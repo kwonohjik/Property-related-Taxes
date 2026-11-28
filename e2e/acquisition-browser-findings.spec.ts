@@ -98,3 +98,46 @@ test("[F-2] 개인 1주택 7.5억 — 결과 화면에 「지방세법 §11①8�
   expect(data.legalBasis as string[]).toContain("지방세법 §11①8호 나목");
   await expect(page.getByText(/§11①8호 나목/).first()).toBeVisible();
 });
+
+/**
+ * V-1 · Q-1 (계획: docs/00-pm/acquisition-residual-values.plan.md) — 별장 중과 폐지는 §20 취득일 기준.
+ * 등기접수일만 넣은 2024년 매매는 폐지 후라 4%이고, 날짜가 하나도 없으면 ⑧이 막는다.
+ */
+async function villaPurchase(page: Page) {
+  await open(page);
+  await page
+    .locator("select")
+    .filter({ has: page.locator("option", { hasText: "건물 (비주거용)" }) })
+    .selectOption("building");
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "300000000");
+}
+
+async function chooseVilla(page: Page) {
+  await turnOn(page, "사치성 재산");
+  await page.getByText("별장 (2023.3.14 이전 취득분에만 적용)").click();
+}
+
+test("[V-1] 별장 매매 · 등기접수일만 2024-01-01 → 폐지 후 4% 13,800,000", async ({ page }) => {
+  await villaPurchase(page);
+  await page.getByPlaceholder("YYYY").nth(1).fill("2024");
+  await page.getByPlaceholder("MM").nth(1).fill("01");
+  await page.getByPlaceholder("DD").nth(1).fill("01");
+  await next(page);
+  await fillAndVerify(page.getByPlaceholder("없으면 신고가액으로 과세"), "300000000");
+  await chooseVilla(page);
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
+
+  const data = await calc(page);
+  expect(data.acquisitionDate).toBe("2024-01-01");
+  expect(data.isSurcharged).toBe(false);
+  expect(data.totalTax).toBe(13_800_000);
+});
+
+test("[Q-1] 별장 매매 · 날짜 없음 → 물건 상세에서 「다음」이 막힌다", async ({ page }) => {
+  await villaPurchase(page);
+  await next(page);
+  await chooseVilla(page);
+  await next(page);
+  await expect(page.getByText(/별장은 취득일이 2023년 3월 14일 전인지/)).toBeVisible();
+});

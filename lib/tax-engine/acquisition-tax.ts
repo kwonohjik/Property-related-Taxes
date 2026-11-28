@@ -419,7 +419,9 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
       acquisitionCause: effectiveInput.acquisitionCause,
       areaSqm: input.areaSqm,
       isRuralRegion: input.isRuralRegion,
+      acquisitionDate: timingResult.acquisitionDate,
     });
+    warnings.push(...bucketResult.warnings);
     acquisitionTax = bucketResult.acquisitionTax;
     deemedBucketAdditional = bucketResult.additional;
     deemedDetailResult = { ...deemedDetailResult!, buckets: bucketResult.buckets };

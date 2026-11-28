@@ -66,7 +66,7 @@ export function computeBurdenedGiftResult(
     const tempTwoHouseExcluded = assessTemporaryTwoHouse({
       houseCount: resolvedHouseCount,
       isTemporaryTwoHouse: input.isTemporaryTwoHouse && !isCorporateHouseAcquirer(input.acquiredBy),
-      balanceDate: input.balancePaymentDate,
+      balanceDate: acquisitionDate, // §28의5① 「신규 주택을 추가로 취득한 후」 — §20 취득일
       previousHouseRegion: input.previousHouseRegion,
       newHouseRegion: input.newHouseRegion,
     }).isExcluded;

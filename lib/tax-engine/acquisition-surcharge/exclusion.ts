@@ -11,6 +11,8 @@
 
 import { ACQUISITION, ACQUISITION_CONST } from "../legal-codes";
 import { getLowValueHouseLimit } from "./low-value-limit";
+import { isVillaLuxurySurchargeApplicable } from "./luxury";
+import { VILLA_ABOLISHED_MESSAGE } from "./luxury";
 
 // ============================================================
 // P1-0: 입력 일관성 검증
@@ -30,7 +32,7 @@ export interface InputValidationResult {
  * 1. 법인 + 가족증여 관계 → 불가 (법인에 가족 개념 없음)
  * 2. 법인 + 생애최초 → 불가 (법인은 생애최초 해당 없음)
  * 3. 부담부증여 + 채무 0 → 불가 (부담이 없으면 부담부증여 아님)
- * 4. 별장 + 2023-03-14 이후 잔금 → 별장 중과 폐지 안내
+ * 4. 별장 + 2023-03-14 이후 취득 → 별장 중과 폐지 안내
  */
 export function validateInputConsistency(input: {
   acquiredBy?: string;
@@ -40,7 +42,8 @@ export function validateInputConsistency(input: {
   encumbrance?: number;
   isLuxuryProperty?: boolean;
   luxuryType?: string;
-  balancePaymentDate?: string;
+  /** §20 취득일 — 별장 폐지 판단 기준 (법률 제19230호 부칙 제2조) */
+  acquisitionDate?: string;
 }): InputValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -69,18 +72,14 @@ export function validateInputConsistency(input: {
     );
   }
 
-  // 규칙 4: 별장 타입 + 2023-03-14 이후 잔금 → 별장 중과 폐지 안내
-  // (지방세법 §13⑤ 별장 중과: 2023.3.14부로 폐지)
+  // 규칙 4: 별장 타입 + 2023-03-14 이후 취득 → 별장 중과 폐지 안내 (기준일 = §20 취득일)
   if (
     input.isLuxuryProperty === true &&
     input.luxuryType === "villa" &&
-    input.balancePaymentDate &&
-    input.balancePaymentDate >= "2023-03-14"
+    input.acquisitionDate &&
+    !isVillaLuxurySurchargeApplicable(input.acquisitionDate)
   ) {
-    warnings.push(
-      "별장 중과세율은 2023년 3월 14일 이후 잔금일부터 폐지되었습니다 (지방세법 §13⑤ 개정). " +
-      "isLuxuryProperty=true 설정이 별장(villa) 유형에 한해 중과 배제됩니다."
-    );
+    warnings.push(VILLA_ABOLISHED_MESSAGE);
   }
 
   return {

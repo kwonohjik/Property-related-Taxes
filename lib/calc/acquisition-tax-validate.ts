@@ -15,6 +15,7 @@ import {
   TEMPORARY_TWO_HOUSE_REGION_MESSAGE,
   missingTemporaryTwoHouseRegions,
 } from "@/lib/calc/acquisition-required-inputs";
+import { hasAcquisitionDateInput } from "@/lib/calc/acquisition-cause-group";
 
 /**
  * 단계 공통 cross-field 검증.
@@ -24,6 +25,21 @@ export function validateAcquisitionCrossFields(
   step: number,
   form: FormState,
 ): string | null {
+  // ── step 1 (물건 상세 — 사치성 재산) ──
+  // 별장 중과 폐지(2023.3.14.)는 §20 취득일로 갈린다(법률 제19230호 부칙 제2조). 취득일을 정할
+  // 날짜가 하나도 없으면 엔진은 오늘을 임시 취득일로 써서 날짜 없이 결과가 정해진다 → 막는다(Q-1).
+  // 과점주주 물건별 구분 모드는 ④가 최상위 사치성 플래그를 보내지 않으므로 행별 별장 선택을 본다.
+  if (step === 1) {
+    const bucketMode =
+      form.acquisitionCause === "deemed_major_shareholder" && form.deemedMajorUseBuckets === true;
+    const villaChosen = bucketMode
+      ? (form.deemedMajorAssetBuckets ?? []).some((r) => r.proviso === "luxury" && r.luxuryType === "villa")
+      : form.isLuxuryProperty && form.luxuryType === "villa";
+    if (villaChosen && !hasAcquisitionDateInput(form)) {
+      return "별장은 취득일이 2023년 3월 14일 전인지에 따라 중과 여부가 갈립니다 — 취득일을 정할 날짜(잔금일·등기접수일·증여계약일·상속개시일·사용승인일 등)를 입력하세요.";
+    }
+  }
+
   // ── step 3 (중과 분기) ──
   if (step === 3) {
     // 일시적 2주택 처분기한(시행령 §28의5)은 종전·신규 주택 지역 조합으로
