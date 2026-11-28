@@ -20,8 +20,9 @@
  * ## 설계
  *
  * 자본적지출과 양도비는 **지출 시점이 다르다**(자본적지출은 보유 중, 양도비는 양도 무렵).
- * 하나로 묶으면 한쪽이 조용히 틀리므로 **각각** 환율을 받는다. 미입력이면 양도일 환율로
- * 떨어져 **기존 계산이 변하지 않는다**(FX-3 이 그것을 고정한다).
+ * 하나로 묶으면 한쪽이 조용히 틀리므로 **각각** 환율을 받는다.
+ * 🔄 2026-11-28 사용자 결정 Q-2: 미입력 시 양도일 환율 대체를 **폐지**했다 — 금액 > 0이면 지출일 환율 필수
+ *   (FX-3 반전 · FX-3b 금액 0이면 묻지 않음 · FX-3c 외국납부세액도 납부일 환율만).
  */
 
 import { describe, it, expect } from "vitest";
@@ -85,10 +86,27 @@ describe("FX-EXP — 필요경비는 지출일 기준환율로 환산한다 (영
     expect(r.necessaryExpensesKrw).toBe(1_100_000 + 260_000);
   });
 
-  it("FX-3 [회귀 방지] 지출일 환율 미입력이면 양도일 환율로 떨어진다 — 기존 계산 불변", () => {
-    const r = calculateForeignStockTax({ ...BASE, transferCostForeign: 200 });
-    // 200 USD × 1,350 = 270,000 — 종전과 같은 값
-    expect(r.necessaryExpensesKrw).toBe(270_000);
+  it("FX-3 (Q-2 반전) 지출일 환율 미입력이면 양도일 환율로 대신하지 않고 «환율 미입력 불가»로 던진다", () => {
+    // 종전: 200 USD × 양도일 1,350 = 270,000. 영 §178의5①은 «지출한 날» 환율이고 대체 근거 조문이 없다.
+    expect(() => calculateForeignStockTax({ ...BASE, transferCostForeign: 200 })).toThrow(
+      /transferCost\.exchangeRate: 0보다 커야 합니다 \(환율 미입력 불가\)/,
+    );
+    expect(() => calculateForeignStockTax({ ...BASE, capitalExpenditureForeign: 5_000 })).toThrow(
+      /capitalExpenditure\.exchangeRate/,
+    );
+  });
+
+  it("FX-3b 금액 0이면 환율을 보지 않는다 — 적용 환율 echo도 없다(남은 칸 값을 «적용»으로 싣지 않는다)", () => {
+    const r = calculateForeignStockTax({ ...BASE, capitalExpenditureExchangeRate: 1_100 });
+    expect(r.necessaryExpensesKrw).toBe(0);
+    expect(r.capitalExpenditureExchangeRateApplied).toBeUndefined();
+    expect(r.transferCostExchangeRateApplied).toBeUndefined();
+  });
+
+  it("FX-3c 외국납부세액도 납부일 환율만 — 양도일 환율로 대신하지 않는다(Q-2-1)", () => {
+    expect(() =>
+      calculateForeignStockTax({ ...BASE, hasForeignTax: true, foreignTaxPaidForeign: 1_000, foreignTaxCurrencyCode: "USD" }),
+    ).toThrow(/foreignTax\.exchangeRate/);
   });
 
   it("FX-4 환산은 항목별로 floor 한다 — 합산 후 floor 가 아니다", () => {

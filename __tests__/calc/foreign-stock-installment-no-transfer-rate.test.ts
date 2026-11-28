@@ -8,7 +8,7 @@
  *   I-3 형제 모순: 필요경비 금액 > 0 · 지출일 환율 없음 · 양도일 환율 없음 → 엔진이 «환율 미입력 불가»로 던진다.
  *       ⑫·⑧이 **같은 칸·같은 메시지**로 막고 route는 400 (엔진 도달 전)
  *   I-4 지출일 환율을 넣으면 통과 · 그 환율로 환산
- *   I-5 양도일 환율이 남아 있으면(단일 모드에서 넣고 전환) 대체가 살아 있으므로 막지 않는다 — 대체 폐지는 Q-2 PR
+ *   I-5 양도일 환율이 남아 있어도(단일 모드에서 넣고 전환) 대신 쓰지 않는다 — 지출일 환율 필수(Q-2 PR-2에서 반전)
  *
  * ⚠️ 기존 패리티 격자(`foreign-stock-fx-limits.parity.test.ts`)의 분할 수령 픽스처는 기본 폼의 양도일 환율 1500을 그대로 들고 있어
  *    이 결함을 가렸다 — 여기서는 `transferExchangeRate: ""`로 **비운다**.
@@ -123,12 +123,14 @@ describe("F-1 분할 수령 — 양도일 기준환율 없이", () => {
     });
   }
 
-  it("I-5 양도일 환율이 남아 있으면 대체가 살아 있다 — 막지 않는다(대체 폐지는 Q-2 PR)", async () => {
+  it("I-5 (Q-2 반전) 양도일 환율이 남아 있어도 대신 쓰지 않는다 — ⑫·⑧ 같은 칸에서 막고 route 400", async () => {
     const f = form({ transferExchangeRate: "1500", transferCostForeign: "1000" });
-    expect(uiErrors(f)).toEqual([]);
-    const res = await post(buildStockTransferApiBody(f));
-    expect(res.status).toBe(200);
-    expect(res.json.result.necessaryExpensesKrw).toBe(1_500_000);
+    const body = buildStockTransferApiBody(f);
+    const parsed = foreignStockInputSchema.safeParse(body);
+    const zod = parsed.success ? undefined : parsed.error.issues.find((i) => i.path.join(".") === "transferCostExchangeRate")?.message;
+    expect(zod).toBeDefined();
+    expect(uiErrors(f).find((e) => e.field === "transferCostExchangeRate")?.message).toBe(zod);
+    expect((await post(body)).status).toBe(400);
   });
 
   it("I-6 다종목 items[] 국외 갈래도 같은 규칙 — 양도일 환율 없이 200", async () => {

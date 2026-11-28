@@ -197,7 +197,12 @@ describe("N — §118②이 준용하는 조문은 그대로여야 한다", () =
 
   it("N-3 §118의4 필요경비 — 자본적지출+양도비이며 개산공제는 발생하지 않는다", () => {
     const r = calculateForeignStockTax(
-      fx(100_000_000, { capitalExpenditureForeign: 300_000, transferCostForeign: 200_000 }),
+      fx(100_000_000, {
+        capitalExpenditureForeign: 300_000,
+        capitalExpenditureExchangeRate: 1, // Q-2: 지출일 환율 필수 — 종전 양도일 대체값(1)과 같다
+        transferCostForeign: 200_000,
+        transferCostExchangeRate: 1,
+      }),
     );
     expect(r.necessaryExpensesKrw).toBe(500_000);
     // 개산공제(§163⑥4호 1%)가 섞이면 이 값이 커진다 — §97② 경로가 아님을 고정

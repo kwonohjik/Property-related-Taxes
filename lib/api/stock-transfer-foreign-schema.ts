@@ -109,8 +109,8 @@ export const foreignStockInputSchema = z.object({
 
   // ── 필요경비 §118의4 ──
   capitalExpenditureForeign: z.number().min(0),
-  // 영 §178의5① 지출일 환율 — optional. **positive** 라야 한다: 0 이 통과하면 엔진의
-  // `?? transferExchangeRate` 가 0 을 유효값으로 받아 필요경비가 0원으로 죽는다.
+  // 영 §178의5① 지출일 환율 — 금액 > 0이면 필수(superRefine `foreignStockExpenseRateIssues`, Q-2). **positive** 라야 한다:
+  // 0 이 통과하면 엔진 leaf가 던져 400이 나지만 ⑧과 메시지가 갈린다.
   capitalExpenditureExchangeRate: z.number().positive().optional(),
   transferCostForeign: z.number().min(0),
   transferCostExchangeRate: z.number().positive().optional(),
@@ -246,7 +246,7 @@ export const foreignStockInputSchema = z.object({
   for (const issue of foreignStockFxIssues(d)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
   }
-  // ⑩ 필요경비 지출일 환율 — 대신 쓸 양도일 환율도 없으면 필수(분할 수령). ⑧ 3단계와 같은 leaf.
+  // ⑩ 필요경비 지출일 환율 — 금액 > 0이면 필수(양도일 환율 대체 폐지 · Q-2). ⑧ 3단계와 같은 leaf.
   for (const issue of foreignStockExpenseRateIssues(d)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
   }

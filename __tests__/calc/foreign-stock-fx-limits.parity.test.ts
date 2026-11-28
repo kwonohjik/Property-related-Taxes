@@ -192,3 +192,32 @@ describe("⑧↔⑫ 패리티 — 통과해야 하는 입력 (양성 대조군)"
     });
   }
 });
+
+/**
+ * Q-2(2026-11-28 사용자 결정) — 필요경비 금액 > 0이면 지출일 환율 필수. 양도일 환율로 대신하지 않는다.
+ * 단일 수령(양도일 환율 있음)에서도 막는다 — ⑧·⑫ 같은 칸·같은 메시지 · route 400(엔진 도달 전).
+ */
+describe("⑧↔⑫ 패리티 — 필요경비 지출일 환율 필수 (Q-2)", () => {
+  for (const c of [
+    { name: "자본적지출", o: { capitalExpenditureForeign: "5000" }, field: "capitalExpenditureExchangeRate" },
+    { name: "양도비", o: { transferCostForeign: "200" }, field: "transferCostExchangeRate" },
+  ] as const) {
+    it(`${c.name} 금액만(단일 수령 · 양도일 환율 1500 있음) → ⑫·⑧ 같은 메시지 · 400`, async () => {
+      const f = form(c.o);
+      const body = buildStockTransferApiBody(f);
+      const parsed = foreignStockInputSchema.safeParse(body);
+      const zod = parsed.success ? undefined : parsed.error.issues.find((i) => i.path.join(".") === c.field)?.message;
+      expect(zod, "⑫가 통과시키면 엔진이 던진다").toBeDefined();
+      const ui = validateAllSteps(f).find((e) => e.severity === "error" && e.field === c.field)?.message;
+      expect(ui).toBe(zod);
+      expect((await post(body)).status).toBe(400);
+    });
+  }
+
+  it("금액 0이면 환율을 묻지 않는다 (⑫·⑧ 모두 통과)", () => {
+    const f = form({ capitalExpenditureForeign: "0", transferCostForeign: "" });
+    const parsed = foreignStockInputSchema.safeParse(buildStockTransferApiBody(f));
+    expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues)).toBe(true);
+    expect(validateAllSteps(f).filter((e) => e.severity === "error")).toEqual([]);
+  });
+});

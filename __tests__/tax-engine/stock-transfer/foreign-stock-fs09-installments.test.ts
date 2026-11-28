@@ -52,6 +52,8 @@ const BASE_INPUT: ForeignStockInput = {
   acquisitionExchangeRate: 1_200,
   capitalExpenditureForeign: 0,
   transferCostForeign: 200,
+  // Q-2(2026-11-28): 지출일 환율 필수 — 종전 양도일 대체와 같은 값을 명시(기대값 불변)
+  transferCostExchangeRate: 1_350,
   hasForeignTax: false,
   foreignTaxMethod: "credit",
   isElectronicFiling: false,

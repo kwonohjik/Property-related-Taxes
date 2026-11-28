@@ -11,6 +11,8 @@
  *
  * ⇒ 이 spec 은 폼 → body → 세액 → 결과 카드까지 **실제 경로**를 따라간다.
  *
+ * 🔄 2026-11-28 Q-2: 금액이 있으면 지출일 환율 **필수**(양도일 환율 대체 폐지) — FXE-3 반전.
+ *
  * 🔑 환율 칸은 **금액을 넣었을 때만** 나타난다. 부정형 단언(「없다」)만 두면 칸이 영원히
  *   안 나와도 초록이므로, **긍정 짝**(넣으면 나타난다)을 함께 둔다
  *   ([[feedback_negative_anchor_needs_positive_twin]]).
@@ -120,12 +122,20 @@ test.describe("국외주식 필요경비 — 지출일 기준환율 (영 §178�
     await expect(page.getByText(/자본적지출 900.*양도비 950/)).toBeVisible({ timeout: 30_000 });
   });
 
-  test("FXE-3 [회귀 방지]: 환율을 비우면 양도일 환율로 환산된다", async ({ page }) => {
+  test("FXE-3 (Q-2 반전): 환율을 비우면 3단계에서 막히고, «양도일 환율과 같음»으로 한 번 기록하면 계산된다", async ({ page }) => {
     test.setTimeout(120_000);
     await reachStep3(page);
 
     await fillByLabel(page, "양도비 (외화)", "1000");
-    // 지출일 환율은 비운 채로 계산 — 차단되지 않아야 한다
+    // 지출일 환율은 비운 채로 — 양도일 환율로 대신하지 않는다(사용자 결정 Q-2, 2026-11-28)
+    await page.getByRole("button", { name: "결과 보기" }).click();
+    await expect(page.getByText(/양도비 지출일 기준환율을 입력하세요/).first()).toBeVisible({ timeout: 10_000 });
+
+    // 보조 버튼은 값을 **한 번 기록**할 뿐이다(자동 대체 아님) — 누르면 칸에 양도일 환율이 들어간다
+    await page.getByRole("button", { name: /양도일 환율과 같음/ }).click();
+    await expect(
+      page.locator(`div:has(> label:has-text('양도비 지출일 기준환율')) input[type="text"]`).first(),
+    ).toHaveValue("1000");
 
     const calcResponse = page.waitForResponse(
       (r) => r.url().includes("/api/calc/stock-transfer") && r.request().method() === "POST",
@@ -134,10 +144,12 @@ test.describe("국외주식 필요경비 — 지출일 기준환율 (영 §178�
     await page.getByRole("button", { name: "결과 보기" }).click();
     const resp = await calcResponse;
     expect(resp.ok()).toBeTruthy();
+    const reqBody = JSON.parse(resp.request().postData() ?? "{}");
+    expect(reqBody.transferCostExchangeRate).toBe(1000);
 
     const json = await resp.json();
-    // 1,000 × 양도일 환율 1,000 = 1,000,000 — 종전과 같은 값
     expect(json.result.necessaryExpensesKrw).toBe(1_000_000);
-    await expect(page.getByText(/지출일 기준환율 1,000/)).toBeVisible({ timeout: 30_000 });
+    // 환산한 항목(양도비)의 환율만 밝힌다 — 금액 0인 자본적지출은 적용 환율이 없다
+    await expect(page.getByText(/양도비 1,000 \(지출일 기준환율/)).toBeVisible({ timeout: 30_000 });
   });
 });
