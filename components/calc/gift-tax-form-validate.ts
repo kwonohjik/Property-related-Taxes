@@ -439,7 +439,7 @@ export function validateStep(step: number, form: FormState): string | null {
         // 증여일 연혁 — ⑫와 같은 조건(2000.4.2. 이전 · §165④3 사유 시행 시기). 입력 누락보다 먼저 알린다.
         const eraError = burdenedUnlistedEraError(sbgt, form.giftDate);
         if (eraError) return `${sbLabel}: ${eraError}`;
-        const missingUnlisted = missingBurdenedUnlistedValuationInputs(sbgt);
+        const missingUnlisted = missingBurdenedUnlistedValuationInputs(sbgt, form.giftDate);
         if (missingUnlisted.length > 0) {
           return `${sbLabel}: ${missingUnlisted[0]}를 입력하세요. (소령 §165④ 비상장 보충적 평가 — 환산취득가 산정)`;
         }

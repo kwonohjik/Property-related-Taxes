@@ -54,6 +54,12 @@ const FILLED = {
   acquisitionYearNetAssetPerShare: 80_000,
 } satisfies Partial<BurdenedGiftStockTransferTaxInput>;
 
+/**
+ * 소칙 §81④1호 토글은 양도·취득 평가액이 같을 때만 화면에 있고 효력이 있다(영 §165⑨ — U-16 형제).
+ * FILLED(460,000 ≠ 92,000)에 토글을 켠 상태는 화면에서 만들 수 없는 결함 상태라 토글 ON 단언은 이 값으로 한다.
+ */
+const SAME = { ...FILLED, acquisitionYearNetIncomePerShare: 500_000, acquisitionYearNetAssetPerShare: 400_000 };
+
 function runFullStack(item: EstateItem) {
   const body = buildGiftStockBurdenedTransferBody(item, { giftDate: GIFT_DATE } as unknown as FormState);
   const parsed = addStockRefines(stockTransferInputSchema).safeParse(body);
@@ -130,7 +136,7 @@ describe("B23 ④ — 비상장 환산 평가 입력이 body에 실린다", () =
     expect(off.body).not.toHaveProperty("prePriorYearNetIncomePerShare");
     expect(off.body).not.toHaveProperty("priorBizYearMonths");
     expect(off.blocked).toBe(false);
-    const on = runFullStack(unlistedItem({ ...FILLED, ...pp, priorBizYearMonths: 12, unlistedSameBizYearToggle: true }));
+    const on = runFullStack(unlistedItem({ ...SAME, ...pp, priorBizYearMonths: 12, unlistedSameBizYearToggle: true }));
     expect(on.body).toMatchObject({ prePriorYearNetIncomePerShare: 90_000, prePriorYearNetAssetPerShare: 70_000, priorBizYearMonths: 12, unlistedSameBizYearToggle: true });
   });
 
@@ -192,7 +198,7 @@ describe("B23 ⑧ — 주식 마법사 ⑧(validateUnlistedSimpleFields)의 거�
   });
 
   it("B23-V5: 동일 사업연도 토글 ON — 전전사업연도 필수 · 월수 1~12 정수", () => {
-    const on = { ...FILLED, unlistedSameBizYearToggle: true };
+    const on = { ...SAME, unlistedSameBizYearToggle: true };
     expect(validateStep(1, formWith(unlistedItem(on)))).toContain("전전사업연도 1주당 순손익가치");
     const pp = { prePriorYearNetIncomePerShare: 1, prePriorYearNetAssetPerShare: 1 };
     expect(validateStep(1, formWith(unlistedItem({ ...on, ...pp })))).toBeNull();

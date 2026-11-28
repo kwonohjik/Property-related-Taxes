@@ -254,7 +254,7 @@ export function buildGiftStockBurdenedTransferBody(
       }
     } else {
       // 비상장 환산 — §165④ 평가 입력(B23). 종전엔 한 필드도 싣지 않아 취득가액 0이었다.
-      Object.assign(body, buildBurdenedUnlistedValuationFields(bgt));
+      Object.assign(body, buildBurdenedUnlistedValuationFields(bgt, transferDate));
     }
   }
 

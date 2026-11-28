@@ -133,4 +133,23 @@ describe("BG-UI-UNL — 비상장 환산 §165④ 입력 (B23)", () => {
     fireEvent.click(screen.getByText("같은 사업연도에 취득·양도 (소칙 §81④ 1호)"));
     expect(h.get().burdenedGiftStockTransferTax!.unlistedSameBizYearToggle).toBe(true);
   });
+
+  it("BG-UI-UNL-7: 토글을 켠 뒤 취득 평가액을 고쳐 달라지면 토글이 사라지고 ④는 효력 없는 토글을 싣지 않는다 (U-16 형제)", () => {
+    const h = renderControlled({
+      transferYearNetIncomePerShare: 100_000,
+      transferYearNetAssetPerShare: 80_000,
+      acquisitionYearNetIncomePerShare: 100_000,
+      acquisitionYearNetAssetPerShare: 80_000,
+    });
+    const TOGGLE = "같은 사업연도에 취득·양도 (소칙 §81④ 1호)";
+    fireEvent.click(screen.getByText(TOGGLE));
+    fireEvent.change(box("1주당 순손익가치 (취득시점)"), { target: { value: "6000" } });
+    expect(screen.queryByText(TOGGLE)).toBeNull();
+    // 저장값은 지우지 않는다(값을 다시 같게 고치면 켜 둔 토글이 다시 보인다) — 읽는 쪽이 무시한다
+    expect(h.get().burdenedGiftStockTransferTax!.unlistedSameBizYearToggle).toBe(true);
+    const body = buildGiftStockBurdenedTransferBody(h.get(), { giftDate: "2025-06-02" } as unknown as FormState);
+    expect(body.unlistedSameBizYearToggle).toBe(false);
+    fireEvent.change(box("1주당 순손익가치 (취득시점)"), { target: { value: "100000" } });
+    expect(screen.queryByText(TOGGLE)).not.toBeNull();
+  });
 });

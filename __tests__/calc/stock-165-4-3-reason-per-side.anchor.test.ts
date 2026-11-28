@@ -257,13 +257,13 @@ describe("PS-9: 증여 부담부 주식 — 시점별 사유 · 종전 레코드
   };
   it("취득 사유 키가 없는 종전 레코드 → 양도 사유가 취득에도 실린다 · 취득 순손익 면제", () => {
     const legacy = { ...base, netAssetOnlyReason: "liquidation_or_owner_death" as const };
-    expect(buildBurdenedUnlistedValuationFields(legacy).acquisitionNetAssetOnlyReason).toBe("liquidation_or_owner_death");
-    expect(missingBurdenedUnlistedValuationInputs(legacy)).toEqual([]);
+    expect(buildBurdenedUnlistedValuationFields(legacy, "2025-06-02").acquisitionNetAssetOnlyReason).toBe("liquidation_or_owner_death");
+    expect(missingBurdenedUnlistedValuationInputs(legacy, "2025-06-02")).toEqual([]);
   });
   it("취득 사유 null(«없음») → 싣지 않는다 · 취득 순손익 필수", () => {
     const fresh = { ...base, netAssetOnlyReason: "liquidation_or_owner_death" as const, acquisitionNetAssetOnlyReason: null };
-    expect("acquisitionNetAssetOnlyReason" in buildBurdenedUnlistedValuationFields(fresh)).toBe(false);
-    expect(missingBurdenedUnlistedValuationInputs(fresh)).toEqual(["취득일 직전 사업연도 1주당 순손익가치"]);
+    expect("acquisitionNetAssetOnlyReason" in buildBurdenedUnlistedValuationFields(fresh, "2025-06-02")).toBe(false);
+    expect(missingBurdenedUnlistedValuationInputs(fresh, "2025-06-02")).toEqual(["취득일 직전 사업연도 1주당 순손익가치"]);
   });
   it("취득만 사유 → 양도 순손익은 필수", () => {
     const acqOnly = {
@@ -271,9 +271,9 @@ describe("PS-9: 증여 부담부 주식 — 시점별 사유 · 종전 레코드
       acquisitionYearNetAssetPerShare: 1,
       acquisitionNetAssetOnlyReason: "no_business_or_short_or_closed" as const,
     };
-    expect(missingBurdenedUnlistedValuationInputs(acqOnly)).toEqual(["양도일(증여일) 직전 사업연도 1주당 순손익가치"]);
-    expect(buildBurdenedUnlistedValuationFields(acqOnly).acquisitionNetAssetOnlyReason).toBe("no_business_or_short_or_closed");
-    expect("netAssetOnlyReason" in buildBurdenedUnlistedValuationFields(acqOnly)).toBe(false);
+    expect(missingBurdenedUnlistedValuationInputs(acqOnly, "2025-06-02")).toEqual(["양도일(증여일) 직전 사업연도 1주당 순손익가치"]);
+    expect(buildBurdenedUnlistedValuationFields(acqOnly, "2025-06-02").acquisitionNetAssetOnlyReason).toBe("no_business_or_short_or_closed");
+    expect("netAssetOnlyReason" in buildBurdenedUnlistedValuationFields(acqOnly, "2025-06-02")).toBe(false);
   });
 });
 
