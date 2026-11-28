@@ -218,12 +218,14 @@ function buildForeignEngineInput(rawInput: Record<string, unknown>): ForeignStoc
 
   // ⑭ FS-09: transferInstallmentReceipts[] 내 receiptDate 개별 toDate() 변환
   // 배열 내 Date는 평면 coerceDates로 미변환 — 배열 map으로 별도 처리 (디자인 R2-04 패턴)
-  type RawReceipt = { receiptDate: unknown; amountForeign: number; exchangeRate: number };
+  type RawReceipt = { receiptDate: unknown; amountForeign: number; exchangeRate?: number; isDownPayment?: boolean };
   const rawReceipts = coerced.transferInstallmentReceipts as RawReceipt[] | undefined;
   const installmentReceipts = rawReceipts?.map((r) => ({
     receiptDate: toDate(r.receiptDate, "transferInstallmentReceipts[].receiptDate"),
     amountForeign: r.amountForeign,
     exchangeRate: r.exchangeRate,
+    // ⑭ 계약금 표시 — 빠뜨리면 장기할부 판정(소칙 §78③1호 «계약금을 제외한»)이 조용히 계약금을 할부금으로 센다
+    isDownPayment: r.isDownPayment,
   }));
 
   return {

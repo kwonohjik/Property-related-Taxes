@@ -6,7 +6,8 @@
  * 여기는 **같은 조문이어도 이 기능이 기대는 항·문구**를 추가로 고정하는 행과, 미등록이던 조문(영 §178의2)이다.
  * 키워드는 모두 KoreanLaw MCP 실독 본문(2026-11-27: 소득세법 MST 280405 · §118의8은 efYd=20260701 ·
  * 소득세법 시행령 MST 290841 · 지방세법 MST 282559)에서 verbatim으로 뽑았다. 법령 상수에 법률번호 괄호는 쓰지 않는다.
- * 영 §162①3호 장기할부 문언은 해석 충돌(계획서 엔진 V-10)이 풀리기 전이라 등록하지 않았다.
+ * 영 §162①3호·소칙 §78③ 장기할부 문언은 국외주식 장기할부 판정(사용자 결정 Q-3, 2026-11-28 — `STOCK_FOREIGN.*`)이
+ * 쓰면서 등록했다(2026-11-29 MCP 실독: 시행령 MST 290841 · 시행규칙 MST 286379). 국외 부동산은 여전히 장기할부 미지원이다.
  */
 
 import type { VerificationRule } from "../verifier-types";
@@ -68,12 +69,30 @@ export const TRANSFER_FOREIGN_REALESTATE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
-    /** U5: 장기할부 미지원 고지의 근거 문언(영 §162①3호 자체는 해석 충돌 V-10으로 미등록) */
+    /** U5: 장기할부 미지원 고지의 근거 문언 · 국외주식 장기할부 양도일 환율 1회(FS-09 Q-3)의 근거 */
     id: "TRANSFER_FOREIGN_RE.DECREE_178_5_2_INSTALLMENT",
     citation: "소득세법 시행령 §178의5 ②",
     keywords: [
       "제162조제1항제3호의 규정에 의한 장기할부조건의 경우에는",
       "양도가액 또는 취득가액을 수령하거나 지출한 날로 본다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    /** 국외주식 장기할부(FS-09 Q-3): 영 §178의5②가 끌어오는 «장기할부조건»의 양도일 — 빠른 날 */
+    id: "STOCK_FOREIGN.DECREE_162_1_3_LONG_TERM_INSTALLMENT",
+    citation: "소득세법 시행령 §162",
+    keywords: ["재정경제부령이 정하는 장기할부조건의 경우에는", "사용수익일중 빠른 날"],
+    keywordMode: "ALL",
+  },
+  {
+    /** 국외주식 장기할부 판정 요건(`judgeLongTermInstallment`) — 1호 계약금 제외 2회 이상 · 2호 다음날부터 1년 이상 */
+    id: "STOCK_FOREIGN.RULE_78_3_LONG_TERM_INSTALLMENT",
+    citation: "소득세법 시행규칙 §78",
+    keywords: [
+      "법 제94조제1항 각호에 규정된 자산의 양도로 인하여",
+      "계약금을 제외한 해당 자산의 양도대금을 2회이상으로 분할하여 수입할 것",
+      "빠른 날의 다음날부터 최종 할부금의 지급기일까지의 기간이 1년 이상인 것",
     ],
     keywordMode: "ALL",
   },

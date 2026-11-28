@@ -17,6 +17,8 @@
 
 import type { ForeignStockResult } from "@/lib/tax-engine/stock-transfer/types/foreign-stock.types";
 import { fmtRate, fxFormula } from "@/components/calc/foreign/fx-formula";
+import { STOCK_FOREIGN } from "@/lib/tax-engine/legal-codes/stock";
+import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import { StockCarryoverComparisonCard } from "@/components/calc/results/StockCarryoverComparisonCard";
 
 interface ForeignStockResultCardProps {
@@ -64,6 +66,69 @@ function Row({
 
 function Divider() {
   return <div className="border-t border-slate-200 my-1" />;
+}
+
+/** 결과가 API JSON·이력 경유면 Date가 ISO 문자열로 온다 — 달력일만 보인다 */
+function dayText(v: Date | string | undefined): string {
+  if (v === undefined) return "—";
+  return (v instanceof Date ? v.toISOString() : String(v)).slice(0, 10);
+}
+
+/**
+ * 분할 수령 환산 표 — 장기할부조건 판정(소칙 §78③) echo에 따라 영 §178의5②(합계 × 양도일 환율 1회) / ①(수령일별).
+ * 판정 echo가 없는 결과는 그 필드 전(2026-11-29) 이력이다 — 그때는 항상 수령일별로 계산했다.
+ */
+function InstallmentReceiptRows({ detail }: { detail: NonNullable<ForeignStockResult["transferReceiptDetail"]> }) {
+  const lt = detail.longTermInstallment;
+  const RE = TRANSFER_FOREIGN_RE;
+  const heading =
+    lt === undefined
+      ? "분할 수령 — 수령일별 기준환율 적용 (장기할부 판정 전 저장된 계산)"
+      : lt.isLongTerm
+        ? `장기할부조건 해당 (${STOCK_FOREIGN.RULE_78_3_LONG_TERM_INSTALLMENT}) — 수령액 합계 × 양도일 기준환율 1회 (${RE.DECREE_178_5_2_INSTALLMENT})`
+        : `장기할부조건 아님 (${STOCK_FOREIGN.RULE_78_3_LONG_TERM_INSTALLMENT}) — 수령일별 기준환율 (${RE.DECREE_178_5_FX_BASE_RATE})`;
+  return (
+    <div className="space-y-1">
+      <p className="text-xs text-fuchsia-700 font-medium mb-1 dark:text-fuchsia-300">{heading}</p>
+      {lt && (
+        <Row
+          label="장기할부 판정 근거"
+          value={`계약금 제외 ${lt.installmentCount}회 · 최종 지급기일 ${dayText(lt.finalDueDate)}`}
+          sub={`양도일 다음날부터 1년이 되는 날 ${dayText(lt.oneYearPeriodEnd)} — ${lt.countMet ? "2회 이상" : "2회 미만"} · ${
+            lt.periodMet ? "1년 이상" : "1년 미만"
+          }`}
+        />
+      )}
+      {detail.receipts.map((r, i) => {
+        const label = `${i + 1}차 수령 (${dayText(r.receiptDate)})${r.isDownPayment ? " · 계약금" : ""}`;
+        return r.amountKrw === undefined ? (
+          <Row key={i} label={label} value={fmt(r.amountForeign)} sub="수령액(외화)" indent={i > 0} />
+        ) : (
+          <Row
+            key={i}
+            label={label}
+            value={`${fmt(r.amountForeign)} × ${fmtRate(r.exchangeRate)} = ${fmt(r.amountKrw)}`}
+            sub="수령액(외화) × 수령일 기준환율"
+            indent={i > 0}
+          />
+        );
+      })}
+      {lt?.isLongTerm && detail.totalForeign !== undefined && (
+        <Row
+          label="수령액 합계 × 양도일 기준환율"
+          value={`${fmt(detail.totalForeign)} × ${fmtRate(detail.appliedExchangeRate)} = ${fmt(detail.totalKrw)}`}
+          sub={`양도일을 수령한 날로 본다 (${RE.DECREE_178_5_2_INSTALLMENT})`}
+        />
+      )}
+      <Divider />
+      <Row
+        label="양도가액 합계 (원화)"
+        value={detail.totalKrw}
+        sub={`${detail.receipts.length}회 분할 수령 합산`}
+        highlight
+      />
+    </div>
+  );
 }
 
 /**
@@ -131,33 +196,7 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
         <p className="text-xs font-semibold text-slate-600 dark:text-slate-400 mb-2">환율 환산 (§178의5)</p>
 
         {result.transferReceiptDetail ? (
-          /* FS-09 §178의5② 분할 수령 — 시점별 환율 표 */
-          <div className="space-y-1">
-            <p className="text-xs text-fuchsia-700 font-medium mb-1 dark:text-fuchsia-300">
-              §178의5② 장기할부 분할 수령 — 수령일별 기준환율 적용
-            </p>
-            {result.transferReceiptDetail.receipts.map((r, i) => {
-              const dateStr = r.receiptDate instanceof Date
-                ? r.receiptDate.toLocaleDateString("ko-KR")
-                : String(r.receiptDate);
-              return (
-                <Row
-                  key={i}
-                  label={`${i + 1}차 수령 (${dateStr})`}
-                  value={`${fmt(r.amountForeign)} × ${fmtRate(r.exchangeRate)} = ${fmt(r.amountKrw)}`}
-                  sub="수령액(외화) × 수령일 기준환율 (§178의5②)"
-                  indent={i > 0}
-                />
-              );
-            })}
-            <Divider />
-            <Row
-              label="양도가액 합계 (원화)"
-              value={result.transferReceiptDetail.totalKrw}
-              sub={`${result.transferReceiptDetail.receipts.length}회 분할 수령 합산`}
-              highlight
-            />
-          </div>
+          <InstallmentReceiptRows detail={result.transferReceiptDetail} />
         ) : (
           /* single 모드 — 기존 단일 환율 표시 */
           <Row

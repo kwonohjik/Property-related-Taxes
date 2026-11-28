@@ -54,7 +54,7 @@ export function ForeignStockPriceBlock({ form, onChange }: ForeignStockSectionPr
         {/* FS-09 §178의5② 수령 방식 선택 — 영향 필드(환율·양도가액) 직전 배치 */}
         <FieldCard
           label="양도가액 수령 방식"
-          hint="장기할부조건(§162①3호)으로 양도 시 각 수령일의 기준환율 적용 (§178의5②)"
+          hint="대금을 나누어 받는 경우 — 장기할부조건이면 양도일 환율 1회, 아니면 수령일별 환율 (영 §178의5)"
           required
           trailing={
             <span className="text-xs text-emerald-700 font-medium bg-emerald-50 px-2 py-0.5 rounded">
@@ -87,11 +87,14 @@ export function ForeignStockPriceBlock({ form, onChange }: ForeignStockSectionPr
         </FieldCard>
 
         {fsTransferReceiptMode === "installments" ? (
-          /* FS-09: §178의5② 분할 수령 매트릭스 */
+          /* FS-09: 분할 수령 — 장기할부조건 판정 후 양도일 환율 1회(영 §178의5②) / 수령일별(①) */
           <InstallmentReceiptsMatrix
             rows={form.fsTransferInstallmentReceipts}
             currencyCode={form.transferCurrencyCode || "USD"}
+            transferDate={form.transferDate}
+            transferExchangeRate={form.transferExchangeRate}
             onChange={(rows) => onChange({ fsTransferInstallmentReceipts: rows })}
+            onTransferExchangeRateChange={(v) => onChange({ transferExchangeRate: v })}
           />
         ) : (
           /* single 모드: 기존 단일 환율 + 양도가액 입력 */

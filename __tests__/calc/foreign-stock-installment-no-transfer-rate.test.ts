@@ -42,7 +42,7 @@ async function post(body: unknown) {
   return { status: res.status, json: await res.json() };
 }
 
-/** 분할 수령 · 양도일 환율 **빈 칸** (화면 신규 입력 그대로) */
+/** 분할 수령 · 양도일 환율 **빈 칸** (화면 신규 입력 그대로) — 최종 수령이 양도일 + 11개월이라 장기할부조건 아님(수령일별) */
 function form(o: Partial<StockTransferFormData> = {}): StockTransferFormData {
   return {
     ...createInitialStockFormData(),
@@ -58,8 +58,8 @@ function form(o: Partial<StockTransferFormData> = {}): StockTransferFormData {
     transferExchangeRate: "",
     fsTransferReceiptMode: "installments",
     fsTransferInstallmentReceipts: [
-      { receiptDate: "2025-09-30", amountForeign: "100000", exchangeRate: "1300" },
-      { receiptDate: "2026-10-30", amountForeign: "100000", exchangeRate: "1350" },
+      { receiptDate: "2025-09-30", amountForeign: "100000", exchangeRate: "1300", isDownPayment: false },
+      { receiptDate: "2026-08-30", amountForeign: "100000", exchangeRate: "1350", isDownPayment: false },
     ],
     perShareAcquisitionPriceForeign: "100",
     acquisitionCurrencyCode: "USD",

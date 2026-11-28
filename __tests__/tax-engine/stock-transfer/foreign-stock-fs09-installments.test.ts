@@ -1,5 +1,9 @@
 /**
- * FS-09 §178의5② 장기할부 분할 수령 — 정식 구현 anchor (2026-05-19)
+ * FS-09 분할 수령 — 정식 구현 anchor (2026-05-19)
+ *
+ * 🔄 2026-11-29 Q-3 정정: 이 파일의 사례는 모두 최종 수령이 양도일 이전이라 장기할부조건(소칙 §78③2호)이 아니다 →
+ *   영 §178의5① 수령일별 환산이 맞다(환산액 불변). 장기할부조건 충족 사례(양도일 환율 1회)는
+ *   `foreign-stock-long-term-installment.anchor.test.ts`. 아래 «§178의5②» 서술은 종전 해석 기록이다.
  *
  * 분리 근거: foreign-stock.test.ts 800줄 정책 준수를 위해 분리
  *
@@ -193,9 +197,12 @@ describe("FS-09b: §178의5② 2회 분할 수령 (환율 1,100 / 1,300)", () =>
     expect(result.transferReceiptDetail?.mode).toBe("installments");
   });
 
-  it("appliedRules에 §178의5② 포함", () => {
-    const hasInstallment = result.appliedRules.some((r) => r.includes("§178의5②"));
-    expect(hasInstallment).toBe(true);
+  it("appliedRules — 장기할부조건 아님(최종 수령이 양도일 이전) → 영 §178의5① 수령일별 (Q-3 정정 2026-11-29)", () => {
+    // 종전 단언은 «§178의5② 포함»이었다 — 이 사례는 소칙 §78③2호(양도일 다음날부터 1년 이상)를 충족하지 못해
+    // 수령일별 환산(①)이 맞다. 환산액 단언은 그대로다.
+    expect(result.transferReceiptDetail?.longTermInstallment?.isLongTerm).toBe(false);
+    expect(result.appliedRules.some((r) => r.includes("§178의5 ①") && r.includes("장기할부조건 아님"))).toBe(true);
+    expect(result.appliedRules.some((r) => r.includes("§178의5 ②"))).toBe(false);
   });
 });
 

@@ -571,7 +571,7 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     donorCapitalExpenditureForeign: strField("donorCapitalExpenditureForeign"),
     donorCapitalExpenditureExchangeRate: strField("donorCapitalExpenditureExchangeRate"),
 
-    // ── FS-09 §178의5② 장기할부 분할 수령 normalize (③ 동기화 지점) ──
+    // ── FS-09 분할 수령 normalize (③ 동기화 지점 — 장기할부조건 판정은 엔진 leaf) ──
     fsTransferReceiptMode: enumField(
       "fsTransferReceiptMode",
       ["single", "installments"],
@@ -594,16 +594,18 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
 
 function normalizeFsInstallmentReceipts(
   raw: unknown,
-): Array<{ receiptDate: string; amountForeign: string; exchangeRate: string }> {
+): Array<{ receiptDate: string; amountForeign: string; exchangeRate: string; isDownPayment: boolean }> {
   if (!Array.isArray(raw)) return [];
   return raw
-    .map((r): { receiptDate: string; amountForeign: string; exchangeRate: string } | null => {
+    .map((r): { receiptDate: string; amountForeign: string; exchangeRate: string; isDownPayment: boolean } | null => {
       if (!r || typeof r !== "object") return null;
       const o = r as Record<string, unknown>;
       return {
         receiptDate: typeof o.receiptDate === "string" ? o.receiptDate : "",
         amountForeign: typeof o.amountForeign === "string" ? o.amountForeign : "",
         exchangeRate: typeof o.exchangeRate === "string" ? o.exchangeRate : "",
+        // 이 필드 전(2026-11-29) 저장 폼에는 없다 → 계약금 아님(장기할부 판정 1호의 «계약금 제외» 대상 없음)
+        isDownPayment: o.isDownPayment === true,
       };
     })
     .filter((item): item is NonNullable<typeof item> => item !== null);

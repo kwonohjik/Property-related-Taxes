@@ -16,7 +16,7 @@
  * 계산 흐름:
  *   STEP 1: 납세의무 확인 (§118② → §118의2 — 5년 이상 거주자)
  *   STEP 2: 양도가액 원화 환산 (영 §178의5)
- *     FS-09: transferReceiptMode="installments" 시 §178의5② 장기할부 시점별 환율 적용
+ *     FS-09: transferReceiptMode="installments" 시 장기할부조건 판정 → §178의5②(양도일 1회) / ①(수령일별)
  *     single: 단일 환율 적용
  *   STEP 3: 취득가액 원화 환산 (영 §178의5)
  *   STEP 4: 필요경비 원화 환산 (§118② → §118의4)
@@ -41,6 +41,9 @@ import type {
 } from "./types/foreign-stock.types";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
 import { toKrwUnlessZero } from "@/lib/tax-engine/fx-krw";
+import { sumForeignExact } from "@/lib/tax-engine/fx-krw";
+import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
+import { judgeLongTermInstallment } from "./foreign-stock-installment";
 import { STOCK_FOREIGN_CARRYOVER } from "@/lib/tax-engine/legal-codes/stock-foreign-carryover";
 import { computeForeignTaxCreditLimits } from "./foreign-tax-credit-limit";
 import {
@@ -71,43 +74,65 @@ function floorTen(n: number): number {
 }
 
 // ============================================================
-// FS-09: §178의5② 장기할부 분할 수령 환산
+// FS-09: 분할 수령 환산 — 장기할부조건 판정 후 영 §178의5② / ①
 // ============================================================
 
 /**
- * §178의5② 장기할부 분할 수령 — 시점별 환율 적용 후 원화 합산
+ * 분할 수령 양도가액 원화 환산
  *
- * 법령: 소득세법 시행령 §178의5②
- *   "장기할부조건의 경우에는 양도일 및 취득일을 양도가액 또는 취득가액을
- *    수령하거나 지출한 날로 본다"
- *   → 각 수령일의 기준환율을 개별 적용하여 원화 환산 후 합산
+ * 소칙 §78③ 장기할부조건(`judgeLongTermInstallment`)이면 영 §178의5② — «동호의 규정에 의한 양도일 … 을 양도가액 …을
+ * 수령 … 한 날로 본다» → 수령액 **합계**(정확 십진 합)를 **양도일 환율 1회**로 환산한다.
+ * 아니면 영 §178의5① — 각 수령액을 **그 수령일** 기준환율로 환산(행별 floor) 후 합산.
  *
- * 정수 연산: 각 수령액 × 환율을 공용 환산 leaf(`fx-krw.ts` — BigInt 정확 곱 floor)로 개별 환산 후 합산
- *
- * @param receipts 분할 수령 배열 (≥2건)
- * @returns { totalKrw, detail }
+ * 환율이 없으면 공용 환산 leaf가 «환율 미입력 불가»로 던진다 — ⑧⑫가 같은 판정으로 먼저 막는다.
  */
-function calcInstallmentTransferPrice(receipts: InstallmentReceipt[]): {
-  totalKrw: number;
-  detail: InstallmentReceiptDetail;
-} {
+function calcInstallmentTransferPrice(
+  receipts: InstallmentReceipt[],
+  transferDate: Date,
+  transferExchangeRate: number | undefined,
+): { totalKrw: number; detail: InstallmentReceiptDetail } {
+  const judgment = judgeLongTermInstallment({ transferDate, receipts });
+  const longTermInstallment = {
+    isLongTerm: judgment.isLongTerm,
+    installmentCount: judgment.installmentCount,
+    countMet: judgment.countMet,
+    finalDueDate: judgment.finalDueDate,
+    oneYearPeriodEnd: judgment.oneYearPeriodEnd,
+    periodMet: judgment.periodMet,
+  };
+
+  if (judgment.isLongTerm) {
+    const totalForeign = sumForeignExact(
+      receipts.map((r) => r.amountForeign),
+      "transferInstallmentReceipts",
+    );
+    const totalKrw = toKrwUnlessZero(totalForeign, transferExchangeRate, "transferPrice");
+    return {
+      totalKrw,
+      detail: {
+        mode: "installments",
+        longTermInstallment,
+        totalForeign,
+        appliedExchangeRate: transferExchangeRate,
+        receipts: receipts.map((r) => ({
+          receiptDate: r.receiptDate,
+          amountForeign: r.amountForeign,
+          isDownPayment: r.isDownPayment === true ? true : undefined,
+        })),
+        totalKrw,
+      },
+    };
+  }
+
   const receiptItems: InstallmentReceiptDetail["receipts"] = receipts.map((r, i) => ({
     receiptDate: r.receiptDate,
     amountForeign: r.amountForeign,
     exchangeRate: r.exchangeRate,
     amountKrw: toKrwUnlessZero(r.amountForeign, r.exchangeRate, `transferInstallmentReceipts[${i}]`),
+    isDownPayment: r.isDownPayment === true ? true : undefined,
   }));
-
-  const totalKrw = receiptItems.reduce((sum, item) => sum + item.amountKrw, 0);
-
-  return {
-    totalKrw,
-    detail: {
-      mode: "installments",
-      receipts: receiptItems,
-      totalKrw,
-    },
-  };
+  const totalKrw = receiptItems.reduce((sum, item) => sum + (item.amountKrw ?? 0), 0);
+  return { totalKrw, detail: { mode: "installments", longTermInstallment, receipts: receiptItems, totalKrw } };
 }
 
 // ============================================================
@@ -165,7 +190,7 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
   // STEP 2: 양도가액 원화 환산 (§178의5)
   //
   // FS-09 분기:
-  //   "installments" → §178의5② 장기할부 시점별 환율 적용 (calcInstallmentTransferPrice)
+  //   "installments" → 장기할부조건 판정 후 §178의5②(양도일 환율 1회) / ①(수령일별) (calcInstallmentTransferPrice)
   //   "single" (또는 미설정) → §178의5① 단일 양도일 기준환율 적용 (기존 동작 유지)
   // ──────────────────────────────────────────────────────────
   let transferPriceKrw: number;
@@ -175,22 +200,31 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
   const receiptMode = input.transferReceiptMode ?? "single";
 
   if (receiptMode === "installments") {
-    // §178의5② 장기할부 분할 수령 — 시점별 환율 적용
+    // 분할 수령 — 장기할부조건(소칙 §78③)이면 영 §178의5②(양도일 환율 1회), 아니면 ①(수령일별)
     const receipts = input.transferInstallmentReceipts ?? [];
 
     // 검증: 배열 최소 2건 (1건은 single 모드와 동일 → 경고)
     if (receipts.length < 2) {
       warnings.push(
-        `§178의5② 장기할부 분할 수령: 수령 건수(${receipts.length}건)가 2건 미만입니다. ` +
+        `분할 수령: 수령 건수(${receipts.length}건)가 2건 미만입니다. ` +
         "단일 수령(single 모드) 사용을 권장합니다.",
       );
     }
 
-    const { totalKrw, detail } = calcInstallmentTransferPrice(receipts);
+    const { totalKrw, detail } = calcInstallmentTransferPrice(receipts, input.transferDate, input.transferExchangeRate);
     transferPriceKrw = totalKrw;
     transferReceiptDetail = detail;
     appliedRules.push(STOCK_FOREIGN.SECTION_178_5_FX_RATE);
-    appliedRules.push("§178의5②(장기할부 분할 수령 — 수령일별 기준환율 적용)");
+    if (detail.longTermInstallment?.isLongTerm) {
+      appliedRules.push(
+        `${TRANSFER_FOREIGN_RE.DECREE_178_5_2_INSTALLMENT} (장기할부조건 — ${STOCK_FOREIGN.RULE_78_3_LONG_TERM_INSTALLMENT} · ` +
+          `${STOCK_FOREIGN.DECREE_162_1_3_LONG_TERM_INSTALLMENT}: 양도일 기준환율 1회)`,
+      );
+    } else {
+      appliedRules.push(
+        `${TRANSFER_FOREIGN_RE.DECREE_178_5_FX_BASE_RATE} (분할 수령 — 장기할부조건 아님(${STOCK_FOREIGN.RULE_78_3_LONG_TERM_INSTALLMENT}): 수령일별 기준환율)`,
+      );
+    }
   } else {
     // §178의5① 단일 양도일 기준환율 (기존 동작 — 회귀 없음)
     if (input.transferPriceMode === "total") {

@@ -9,6 +9,9 @@ import { z } from "zod";
 import { foreignCarryoverIssues } from "@/lib/calc/foreign-stock-carryover-required";
 import { foreignStockFxIssues } from "@/lib/calc/foreign-stock-fx-limits";
 import { foreignStockExpenseRateIssues } from "@/lib/calc/foreign-stock-fx-limits";
+import { FOREIGN_LONG_TERM_TRANSFER_RATE_REQUIRED } from "@/lib/calc/foreign-stock-fx-limits";
+import { foreignInstallmentJudgment } from "@/lib/calc/foreign-stock-installment-facts";
+import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import {
   FOREIGN_STOCK_TRACK_START,
   isBeforeForeignStockTrack,
@@ -50,18 +53,20 @@ export const foreignDonorRelationSchema = z.enum(["spouse", "lineal", "other"]);
 export const transferReceiptModeSchema = z.enum(["single", "installments"]);
 
 /**
- * ⑫ §178의5② 분할 수령 항목 Zod 정의 (TypeScript 미감지 — 배열 내부)
+ * ⑫ 분할 수령 항목 Zod 정의 (TypeScript 미감지 — 배열 내부)
  *
- * route handler에서 receiptDate를 배열 map으로 개별 toDate() 변환 필수.
+ * route handler에서 receiptDate를 배열 map으로 개별 toDate() 변환 필수 · isDownPayment도 ⑭ map에 있어야 한다.
  * 평면 coerceDates로는 배열 내부 Date 미변환 — ⑭ 설계 R2-04 패턴.
  */
 export const installmentReceiptSchema = z.object({
-  /** 수령일 (§178의5② — 이 날짜의 기준환율 적용) */
+  /** 수령일 = 그 회차의 지급기일 (장기할부조건 판정 2호도 이 날짜에서 읽는다) */
   receiptDate: z.union([z.string(), z.date()]),
   /** 수령액 (외화) */
   amountForeign: z.number().positive(),
-  /** 수령일 기준환율 (원/외화) */
-  exchangeRate: z.number().positive(),
+  /** 수령일 기준환율 (원/외화) — 장기할부조건이 아닐 때만 필수(superRefine) */
+  exchangeRate: z.number().positive().optional(),
+  /** 계약금 회차 — 소칙 §78③1호 «계약금을 제외한» */
+  isDownPayment: z.boolean().optional(),
 });
 
 /**
@@ -94,7 +99,7 @@ export const foreignStockInputSchema = z.object({
   // 단일 수령만 필수(superRefine) — 분할 수령은 양도가액을 수령일별 환율로 환산하고 화면도 이 칸을 숨긴다(계획서 F-1).
   transferExchangeRate: z.number().positive().optional(),
 
-  // ── FS-09 §178의5② 장기할부 분할 수령 ──
+  // ── FS-09 분할 수령 ──
   /** 수령 방식: "single"(기본) | "installments"(장기할부) */
   transferReceiptMode: transferReceiptModeSchema.optional().default("single"),
   /** 분할 수령 배열 (transferReceiptMode="installments" 시 필수, ≥2건, 최대 120) */
@@ -157,6 +162,8 @@ export const foreignStockInputSchema = z.object({
   // 납세의무 요건 — 5년 미만은 not_liable 처리이므로 차단하지 않음 (엔진 내부 처리)
 
   const receiptMode = d.transferReceiptMode ?? "single";
+  const longTerm =
+    receiptMode === "installments" && foreignInstallmentJudgment(d.transferDate, d.transferInstallmentReceipts)?.isLongTerm === true;
 
   if (receiptMode === "installments") {
     // FS-09: 분할 수령 모드 — transferInstallmentReceipts 필수 + ≥2건
@@ -165,16 +172,34 @@ export const foreignStockInputSchema = z.object({
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["transferInstallmentReceipts"],
-        message: "§178의5② 장기할부 분할 수령: 수령 내역을 1행 이상 입력하세요",
+        message: "분할 수령: 수령 내역을 1행 이상 입력하세요",
       });
     } else if (receipts.length < 2) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["transferInstallmentReceipts"],
-        message: "§178의5② 장기할부 분할 수령: 수령 건수는 2건 이상이어야 합니다 (1건은 single 모드 사용)",
+        message: "분할 수령: 수령 건수는 2건 이상이어야 합니다 (1건은 single 모드 사용)",
       });
     }
     // 분할 수령 모드에서는 양도가액 필수 검증 생략 (합계 = 배열 합산)
+
+    // 장기할부조건(소칙 §78③) 판정 — ⑧ `validateStep2Foreign`·화면과 같은 함수. 판정 불가는 «아님»과 같게 다룬다.
+    //   장기할부: 양도일 환율 1회(영 §178의5②) 필수 · 행별 환율 불요 / 아님: 행별 환율(①) 필수
+    if (longTerm) {
+      if (d.transferExchangeRate === undefined) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["transferExchangeRate"], message: FOREIGN_LONG_TERM_TRANSFER_RATE_REQUIRED });
+      }
+    } else {
+      (receipts ?? []).forEach((r, i) => {
+        if (r.exchangeRate === undefined) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["transferInstallmentReceipts", i, "exchangeRate"],
+            message: `${i + 1}번째 수령: 수령일 기준환율을 입력하세요 — 장기할부조건이 아니라 수령일별로 환산합니다 (${TRANSFER_FOREIGN_RE.DECREE_178_5_FX_BASE_RATE})`,
+          });
+        }
+      });
+    }
   } else {
     // single 모드 — 양도일 기준환율 필수 (⑧ `validateStep2Foreign`과 같은 조건)
     if (d.transferExchangeRate === undefined) {
@@ -243,7 +268,7 @@ export const foreignStockInputSchema = z.object({
   // ⑩ 외화액·환율 입력 한도(소수 4자리·외화액 1e11·환율 1e7·환산 원화 안전 정수) — 엔진 환산 leaf(`fx-krw.ts`)와
   //    **같은 판정**(⑧ `stock-transfer-tax-validate-foreign.ts`와 단일 소스 `foreign-stock-fx-limits.ts`).
   //    ⑫가 놓치면 엔진이 던진 오류가 route에서 500이 된다. 쌍 구성은 엔진 환산 호출과 1:1이다.
-  for (const issue of foreignStockFxIssues(d)) {
+  for (const issue of foreignStockFxIssues({ ...d, longTermInstallment: longTerm })) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: issue.path, message: issue.message });
   }
   // ⑩ 필요경비 지출일 환율 — 금액 > 0이면 필수(양도일 환율 대체 폐지 · Q-2). ⑧ 3단계와 같은 leaf.

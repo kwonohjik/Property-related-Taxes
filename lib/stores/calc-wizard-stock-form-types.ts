@@ -601,17 +601,17 @@ export interface StockTransferFormData {
   /** 증여자 자본적지출 **지출일** 기준환율 — 금액>0이면 필수(양도일 환율로 대신하지 않는다) */
   donorCapitalExpenditureExchangeRate: string;
 
-  // ── FS-09 §178의5② 장기할부 분할 수령 ──
+  // ── FS-09 분할 수령 (장기할부조건이면 영 §178의5② 양도일 환율 1회 · 아니면 ① 수령일별) ──
   /**
    * 양도가액 수령 방식 (§178의5②)
    * "single": 단일 양도일 기준환율 (기본값, 기존 동작 유지)
-   * "installments": 장기할부 분할 수령 — 시점별 환율 적용
+   * "installments": 분할 수령 — 장기할부조건(소칙 §78③) 판정 후 양도일 환율 1회 또는 수령일별
    * 3중 패턴 default: "single"
    */
   fsTransferReceiptMode: "single" | "installments";
   /**
    * §178의5② 분할 수령 배열
-   * 각 행: { receiptDate: string; amountForeign: string; exchangeRate: string }
+   * 각 행: { receiptDate: string; amountForeign: string; exchangeRate: string; isDownPayment: boolean }
    * 3중 패턴 default: []
    */
   fsTransferInstallmentReceipts: Array<{
@@ -619,8 +619,10 @@ export interface StockTransferFormData {
     receiptDate: string;
     /** 수령액 (외화) — DecimalInput */
     amountForeign: string;
-    /** 수령일 기준환율 (원/외화) — DecimalInput 4자리 */
+    /** 수령일 기준환율 (원/외화) — DecimalInput 4자리. 장기할부조건이면 쓰지 않는다(화면이 칸을 숨기고 ⑧⑫도 요구하지 않는다) */
     exchangeRate: string;
+    /** 계약금 회차 — 소칙 §78③1호 «계약금을 제외한» 분할 횟수에서 뺀다. 3중 패턴 default: false */
+    isDownPayment: boolean;
   }>;
 
   // ── [사례 49] 취득시 장부분실 액면가 + 양도시 보충적 평가 혼합 ──
