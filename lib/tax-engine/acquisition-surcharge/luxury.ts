@@ -44,14 +44,22 @@ export type LuxuryPropertyType =
  * §13의2 다주택 중과 분기에서는 별장 입력 자체가 의미 없음
  * (별장은 주택이 아니므로 다주택 카운트에 미포함).
  *
- * @param balanceDate 잔금일 (YYYY-MM-DD)
+ * 기준일은 **§20 취득일**이다 — 법률 제19230호 부칙 제2조 「이 법 시행 이후 납세의무가 성립하는
+ * 경우부터」 + 지방세기본법 §34①1호 「과세물건을 취득하는 때」(`ACQUISITION.VILLA_ABOLITION_ADDENDA`).
+ * 잔금일이 아니다 — 등기가 잔금보다 앞서면 등기일, 증여는 계약일, 신축은 사용승인일 등이 취득일이다.
+ *
+ * @param acquisitionDate §20 취득일 (YYYY-MM-DD)
  * @returns true이면 별장 중과 여전히 적용, false이면 폐지됨
  */
-export function isVillaLuxurySurchargeApplicable(balanceDate: string | undefined): boolean {
-  if (!balanceDate) return true; // 날짜 미입력 시 보수적으로 적용
-  // 2023.3.14 이후 잔금일: 별장 중과 폐지
-  return balanceDate < "2023-03-14";
+export function isVillaLuxurySurchargeApplicable(acquisitionDate: string | undefined): boolean {
+  if (!acquisitionDate) return true; // 날짜 미입력 시 보수적으로 적용 (화면 경로는 ⑧이 막는다)
+  // 2023.3.14. 이후 취득분: 별장 중과 폐지
+  return acquisitionDate < "2023-03-14";
 }
+
+/** 별장 중과 폐지 안내 — 중과 판정·사치성 세율 두 경로가 같은 문구를 쓴다 */
+export const VILLA_ABOLISHED_MESSAGE =
+  `별장은 2023년 3월 14일 이후 취득분부터 ${ACQUISITION.LUXURY_SURCHARGE} 중과 대상에서 빠졌습니다(${ACQUISITION.VILLA_ABOLITION_ADDENDA} — 취득일 기준). 기본세율 적용.`;
 
 // ============================================================
 // P1-1: 사치성 중과세율 3분기 계산
@@ -69,8 +77,8 @@ export interface LuxuryContext {
   basicRate: number;
   /** 사치성 재산 유형 */
   luxuryType?: LuxuryPropertyType;
-  /** 잔금일 (별장 폐지 판단용) */
-  balanceDate?: string;
+  /** §20 취득일 (별장 폐지 판단용 — `isVillaLuxurySurchargeApplicable`) */
+  acquisitionDate?: string;
 }
 
 /** 사치성 중과 판정 결과 */
@@ -101,16 +109,16 @@ export interface LuxurySurchargeResult {
  * - 대도시 법인 + 사치성 9억 초과 주택 3%: 3% + 12%p = 15%
  */
 export function calcLuxurySurchargeRate(ctx: LuxuryContext): LuxurySurchargeResult {
-  const { basicRate, multiHouseRate, isCorpMetroSurcharge, isHousing, luxuryType, balanceDate } = ctx;
+  const { basicRate, multiHouseRate, isCorpMetroSurcharge, isHousing, luxuryType, acquisitionDate } = ctx;
 
   // 별장 중과 폐지 확인 (§13⑤ 한정)
   if (luxuryType === "villa") {
-    if (!isVillaLuxurySurchargeApplicable(balanceDate)) {
+    if (!isVillaLuxurySurchargeApplicable(acquisitionDate)) {
       return {
         isSurcharged: false,
         appliedBranch: "villa_abolished",
-        reason: "별장 중과세율은 2023년 3월 14일 이후 폐지되었습니다 (지방세법 §13⑤ 개정). 기본세율 적용.",
-        legalBasis: [ACQUISITION.LUXURY_SURCHARGE],
+        reason: VILLA_ABOLISHED_MESSAGE,
+        legalBasis: [ACQUISITION.LUXURY_SURCHARGE, ACQUISITION.VILLA_ABOLITION_ADDENDA],
       };
     }
   }

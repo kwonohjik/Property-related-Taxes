@@ -37,6 +37,7 @@ import {
 import {
   calcLuxurySurchargeRate,
   isVillaLuxurySurchargeApplicable,
+  VILLA_ABOLISHED_MESSAGE,
   type LuxuryPropertyType,
 } from "./luxury";
 import {
@@ -200,7 +201,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     encumbrance: undefined, // SurchargeCheckInput은 encumbrance 없음 (base에서 검증)
     isLuxuryProperty: input.isLuxuryProperty,
     luxuryType: input.luxuryType,
-    balancePaymentDate: input.balanceDate,
+    acquisitionDate: input.acquisitionDate ?? input.balanceDate,
   });
 
   if (!validation.isValid) {
@@ -310,8 +311,9 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
   // ── 5단계: 사치성 재산 중과 (P1-1, §13⑦) ──
   if (input.isLuxuryProperty) {
     // 별장 중과 폐지 시점 확인
-    if (input.luxuryType === "villa" && !isVillaLuxurySurchargeApplicable(input.balanceDate)) {
-      exceptions.push("별장 중과세율은 2023년 3월 14일 이후 폐지되었습니다 (지방세법 §13⑤ 개정). 기본세율 적용.");
+    // 기준일 = §20 취득일 (법률 제19230호 부칙 제2조). balanceDate는 하위 엔진 직접 호출자용 fallback.
+    if (input.luxuryType === "villa" && !isVillaLuxurySurchargeApplicable(input.acquisitionDate ?? input.balanceDate)) {
+      exceptions.push(VILLA_ABOLISHED_MESSAGE);
       const firstHomeReduction = calcFirstHomeReduction(input, undefined);
       return {
         isSurcharged: false,
@@ -366,7 +368,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
       isCorpMetroSurcharge: input.isCorpMetroSurcharge,
       isHousing,
       luxuryType: input.luxuryType,
-      balanceDate: input.balanceDate,
+      acquisitionDate: input.acquisitionDate ?? input.balanceDate,
     });
 
     const branch = luxuryResult.appliedBranch === "luxury_multi"
@@ -438,7 +440,9 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
   const tempTwoHouseResult = assessTemporaryTwoHouse({
     houseCount: input.houseCountAfter ?? 1,
     isTemporaryTwoHouse: input.isTemporaryTwoHouse && !isCorporateHouseAcquirer(input.acquiredBy),
-    balanceDate: input.balanceDate ?? input.acquisitionDate,
+    // 「신규 주택을 추가로 취득한 후」(시행령 §28의5①) · 2년 체제 적용례(대통령령 제36736호 부칙 제2조①
+    // 납세의무 성립) → 기산일·체제 모두 §20 취득일. balanceDate는 하위 엔진 직접 호출자용 fallback.
+    balanceDate: input.acquisitionDate ?? input.balanceDate,
     previousHouseRegion: input.previousHouseRegion,
     newHouseRegion: input.newHouseRegion,
     saleContractDate: input.saleContractDate,

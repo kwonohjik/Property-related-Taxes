@@ -22,6 +22,8 @@ import {
   type AdditionalTaxResult,
 } from "./acquisition-tax-rate";
 import { deemedProvisoRate } from "./acquisition-deemed-proviso";
+import { isVillaLuxurySurchargeApplicable } from "./acquisition-surcharge/luxury";
+import { VILLA_ABOLISHED_MESSAGE } from "./acquisition-surcharge/luxury";
 import type {
   DeemedBucketBreakdown,
   PropertyObjectType,
@@ -34,6 +36,8 @@ export interface DeemedBucketComputation {
   additional: AdditionalTaxResult;
   /** `rate`·`tax`가 채워진 버킷 내역 (결과 카드 표시용) */
   buckets: DeemedBucketBreakdown[];
+  /** 별장 폐지로 단서에서 뺀 버킷 안내 */
+  warnings: string[];
 }
 
 /**
@@ -50,6 +54,8 @@ export function computeDeemedBucketResult(
     acquisitionCause: string;
     areaSqm?: number;
     isRuralRegion?: boolean;
+    /** §20 취득일(과점주주 도달일) — 별장 버킷의 폐지(2023.3.14.) 판정 기준 (법률 제19230호 부칙 제2조) */
+    acquisitionDate?: string;
   },
 ): DeemedBucketComputation {
   const priced: DeemedBucketBreakdown[] = [];
@@ -59,7 +65,14 @@ export function computeDeemedBucketResult(
   const ruralBases: string[] = [];
   const eduBases: string[] = [];
 
-  for (const b of buckets) {
+  const warnings: string[] = [];
+  for (const raw of buckets) {
+    // 별장은 2023.3.14. 이후 취득분부터 §13⑤에서 빠졌다 — 단일 물건 경로(`assessSurcharge`)와 같은 판정.
+    const villaAbolished =
+      raw.proviso === "luxury" && raw.luxuryType === "villa" &&
+      !isVillaLuxurySurchargeApplicable(options.acquisitionDate);
+    const b: DeemedBucketBreakdown = villaAbolished ? { ...raw, proviso: "none", luxuryType: undefined } : raw;
+    if (villaAbolished && !warnings.includes(VILLA_ABOLISHED_MESSAGE)) warnings.push(VILLA_ABOLISHED_MESSAGE);
     const rate = deemedProvisoRate(b.proviso);
     const tax = Math.floor(b.taxBase * rate);
     acquisitionTax += tax;
@@ -104,5 +117,6 @@ export function computeDeemedBucketResult(
       eduTaxBasis: eduBases.join(" · "),
     },
     buckets: priced,
+    warnings,
   };
 }
