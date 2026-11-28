@@ -612,6 +612,10 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
   }));
+  // V-3: 부담부증여는 유상분(§13의2①)·무상분(§13의2②)을 따로 중과 판정한다 — 분리 전 단일 판정
+  // (`surchargeDecision`)은 전체를 무상취득으로 보아 「중과 아님」이 된다. 부분 중 하나라도 중과면 최상위에 싣는다.
+  const burdenedSurchargeReason = describeBurdenedSurcharge(burdenedGiftBreakdown);
+
   const { specialRateDetail, corpSurchargeDetail, selfCultivationReductionDetail } = buildDetailResults({
     input, specialRateType, specialRateResult, basicRateDecision, corpSurchargeResult, selfCultivResult,
   });
@@ -626,10 +630,10 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
 
     appliedRate: finalRate,
     rateType: resolveResultRateType({ input, basicRateDecision, corpSurchargeResult, surchargeDecision }),
-    isSurcharged: corpSurchargeResult.isSurcharged || surchargeDecision.isSurcharged,
+    isSurcharged: corpSurchargeResult.isSurcharged || surchargeDecision.isSurcharged || !!burdenedSurchargeReason,
     surchargeReason: corpSurchargeResult.isSurcharged
       ? corpSurchargeResult.reason
-      : surchargeDecision.surchargeReason,
+      : surchargeDecision.surchargeReason ?? burdenedSurchargeReason,
 
     acquisitionTax,
     ruralSpecialTax,
@@ -671,3 +675,12 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
   };
 }
 
+/** 부담부증여 부분별 중과 사유 — 중과된 부분이 없으면 undefined */
+function describeBurdenedSurcharge(b: BurdenedGiftBreakdown | undefined): string | undefined {
+  if (!b || (!b.onerousSurcharged && !b.gratuitousSurcharged)) return undefined;
+  const pct = (r: number | undefined) => `${Math.floor((r ?? 0) * 100000) / 1000}%`;
+  const parts: string[] = [];
+  if (b.onerousSurcharged) parts.push(`유상분 다주택 중과 ${pct(b.onerousRate)}`);
+  if (b.gratuitousSurcharged) parts.push(`무상분 증여 중과 ${pct(b.gratuitousRate)}`);
+  return `부담부증여 — ${parts.join(" · ")} (부분별 분리 계산)`;
+}

@@ -359,6 +359,11 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
   const isDeemedAcquisition = result.deemedDetail !== undefined ||
     ["deemed_major_shareholder", "deemed_land_category", "deemed_renovation"].includes(result.acquisitionCause);
 
+  // 부담부증여 분리 계산 — 유상분·무상분 세율이 따로다. 최상위 appliedRate는 분리 전 단일 판정이라
+  // 표시하지 않고, 세율 하나를 전제로 한 카드(중과 흐름도·선형보간·주택 수 시나리오표)는 숨긴다(V-3).
+  const bg = result.burdenedGiftBreakdown;
+  const isBurdenedSplit = bg?.onerousRate !== undefined && bg.gratuitousRate !== undefined;
+
   // 선택 항목 PDF 다운로드 — 클라이언트 react-pdf 생성 (로컬 result 기준).
   async function handlePrintPdf(pdfSections: string[]) {
     if (pdfSections.length === 0) return;
@@ -449,12 +454,22 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
           </div>
           <div>
             <span className="text-muted-foreground">적용세율</span>
-            <p className="font-medium">
-              {formatRate(result.appliedRate)}
-              {result.isSurcharged && (
-                <span className="ml-1 text-xs text-destructive font-normal">중과</span>
-              )}
-            </p>
+            {isBurdenedSplit ? (
+              <p className="font-medium">
+                유상분 {formatRate(bg?.onerousRate ?? 0)}
+                {bg?.onerousSurcharged && <span className="ml-1 text-xs text-destructive font-normal">중과</span>}
+                <span className="mx-1 text-muted-foreground">·</span>
+                무상분 {formatRate(bg?.gratuitousRate ?? 0)}
+                {bg?.gratuitousSurcharged && <span className="ml-1 text-xs text-destructive font-normal">중과</span>}
+              </p>
+            ) : (
+              <p className="font-medium">
+                {formatRate(result.appliedRate)}
+                {result.isSurcharged && (
+                  <span className="ml-1 text-xs text-destructive font-normal">중과</span>
+                )}
+              </p>
+            )}
           </div>
           <div>
             <span className="text-muted-foreground">취득일</span>
@@ -577,7 +592,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
       {/* 감면·세율 분석 (선형보간 그래프 + 감면 가능성) — 간주취득 시 숨김 */}
       {!isDeemedAcquisition && (
         <PrintSection id="reduction-panel" selectedIds={selectedPrintIds} className="space-y-4">
-          {result.rateType === "linear_interpolation" && (
+          {result.rateType === "linear_interpolation" && !isBurdenedSplit && (
             <LinearInterpolationGraph
               acquisitionValue={result.acquisitionValue}
               appliedRate={result.appliedRate}
@@ -606,7 +621,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
       )}
 
       {/* 중과 흐름도 — 간주취득 시 숨김 */}
-      {!isDeemedAcquisition && <SurchargeFlowDiagram result={result} />}
+      {!isDeemedAcquisition && !isBurdenedSplit && <SurchargeFlowDiagram result={result} />}
 
       {/* ① 일시적 2주택 처분기한 카드 — 간주취득 시 숨김 */}
       {!isDeemedAcquisition && result.surchargeDetail?.temporaryTwoHouseDeadlineDate && (
@@ -637,12 +652,12 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
             </div>
           )}
           <HouseCountVerifier result={result} />
-          <RateScenarioTable
+          {!isBurdenedSplit && <RateScenarioTable
             result={result}
             isRegulatedArea={isRegulatedArea}
             isCorporation={isCorporation}
             acquisitionValue={result.acquisitionValue}
-          />
+          />}
         </PrintSection>
       )}
 

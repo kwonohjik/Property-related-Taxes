@@ -495,8 +495,14 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
       };
     }
 
-    // 다주택 중과 미해당 — exceptions에 사유 추가
-    exceptions.push(multiResult.reason);
+    // 다주택 중과 미해당 — exceptions에 사유 추가.
+    // 부담부증여(분리 계산)는 유상분 §13의2①을 `acquisition-tax-burdened.ts`가 따로 판정한다 — 전체를
+    // 무상취득으로 본 「미적용」 문구는 사실과 다르다(V-3).
+    exceptions.push(
+      effectiveCause === "burdened_gift"
+        ? "부담부증여 — 유상분(채무 승계액)·무상분 중과는 부분별로 따로 판정합니다 (세액 명세 참고)"
+        : multiResult.reason,
+    );
   } else {
     exceptions.push("비주택 취득 — 다주택 중과 §13의2① 미적용");
   }
