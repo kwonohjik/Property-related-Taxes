@@ -16,6 +16,10 @@ import {
   missingTemporaryTwoHouseRegions,
 } from "@/lib/calc/acquisition-required-inputs";
 import { hasAcquisitionDateInput } from "@/lib/calc/acquisition-cause-group";
+import { isGiftLikeCause } from "@/lib/calc/acquisition-cause-group";
+import { isInheritanceCause } from "@/lib/calc/acquisition-cause-group";
+import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
+import { parseAmount } from "@/lib/calc/number-parse";
 
 /**
  * 단계 공통 cross-field 검증.
@@ -38,6 +42,14 @@ export function validateAcquisitionCrossFields(
     if (villaChosen && !hasAcquisitionDateInput(form)) {
       return "별장은 취득일이 2023년 3월 14일 전인지에 따라 중과 여부가 갈립니다 — 취득일을 정할 날짜(잔금일·등기접수일·증여계약일·상속개시일·사용승인일 등)를 입력하세요.";
     }
+  }
+
+  // ── step 1 (물건 상세) — 과세표준을 정할 값이 하나도 없으면 막는다 (V-4 · Q-2) ──
+  // 엔진은 값이 없으면 과세표준 0원으로 조용히 계산한다. ④가 보내는 칸(`standardValue`·`marketValue`·
+  // `constructionCost`)과 같은 칸을 본다 — ㎡당 단가 입력도 총액이 `standardValue`에 채워진다.
+  if (step === 1) {
+    const msg = missingTaxBaseSourceMessage(form);
+    if (msg) return msg;
   }
 
   // ── step 3 (중과 분기) ──
@@ -120,6 +132,24 @@ function validateOfficeHansi(h: FormState["ownedHouses"][number], index: number)
     if (!h.officeApprovalDate) return `${label} — 사용승인일을 입력하세요 (시행령 §28의4⑥8호).`;
   } else if (!h.officeLeaseRegisteredDate) {
     return `${label} — 임대주택 등록일을 입력하세요 (시행령 §28의4⑥9호).`;
+  }
+  return null;
+}
+
+const positive = (v: string | undefined) => parseAmount(v) > 0;
+
+/** 비유상 원인의 과세표준 원천이 모두 비었으면 안내 문구, 아니면 null */
+function missingTaxBaseSourceMessage(form: FormState): string | null {
+  const cause = form.acquisitionCause;
+  const sv = positive(form.standardValue);
+  if (isGiftLikeCause(cause) && !sv && !positive(form.marketValue)) {
+    return "과세표준을 정할 값이 없습니다 — 시가인정액 또는 시가표준액을 입력하세요.";
+  }
+  if (isInheritanceCause(cause) && !sv) {
+    return "과세표준을 정할 값이 없습니다 — 상속은 시가표준액으로 과세하므로 시가표준액을 입력하세요.";
+  }
+  if (isOriginalCause(cause) && !sv && !positive(form.constructionCost)) {
+    return "과세표준을 정할 값이 없습니다 — 공사비(사실상 취득가액) 또는 시가표준액을 입력하세요.";
   }
   return null;
 }

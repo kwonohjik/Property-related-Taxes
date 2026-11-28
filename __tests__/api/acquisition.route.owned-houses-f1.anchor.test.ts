@@ -335,7 +335,8 @@ describe("OH-27 — 저가주택 한도 연혁(취득하는 주택의 취득일 
   });
 
   // 부담부증여 유상분(§13의2①)도 같은 leaf — 비조정·수도권 외 1.5억, 4주택, 채무 1억
-  const burdened = (balance: string) =>
+  // 부담부증여의 취득일 칸은 증여계약일이다(Step0). 잔금일 칸은 화면에 없어 ④가 보내지 않는다(V-2).
+  const burdened = (contract: string) =>
     baseForm({
       acquisitionCause: "burdened_gift",
       reportedPrice: "",
@@ -347,7 +348,7 @@ describe("OH-27 — 저가주택 한도 연혁(취득하는 주택의 취득일 
       isMetropolitanRegion: false,
       houseCountAfter: "4",
       giftorRelation: "other",
-      balancePaymentDate: balance,
+      contractDate: contract,
     });
 
   it("F1-27g: 🔴 부담부증여 2025-01-01 → 유상분 1억 × 12% = 12,000,000 + 무상분 1,750,000", async () => {

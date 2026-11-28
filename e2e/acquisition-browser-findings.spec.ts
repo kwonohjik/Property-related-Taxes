@@ -141,3 +141,30 @@ test("[Q-1] 별장 매매 · 날짜 없음 → 물건 상세에서 「다음」�
   await next(page);
   await expect(page.getByText(/별장은 취득일이 2023년 3월 14일 전인지/)).toBeVisible();
 });
+
+/**
+ * V-2 (계획 PR-2) — 매매에서 부담부증여로 바꾸면 숨은 잔금일·등기일·거래금액이 계산 요청에 실리지 않는다.
+ */
+test("[V-2] 매매 입력 → 부담부증여 전환 — 요청 body에 숨은 날짜·거래금액 없음", async ({ page }) => {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "500000000");
+  await fillFirstDate(page, "2024", "06", "01"); // 잔금일
+  await page
+    .locator("select")
+    .filter({ has: page.locator("option", { hasText: "농지 상속" }) })
+    .selectOption("burdened_gift");
+  await fillAndVerify(page.getByPlaceholder("부담부증여 전체 시가"), "500000000");
+  await fillAndVerify(page.getByPlaceholder("유상분 (채무 승계 금액)"), "200000000");
+  await fillFirstDate(page, "2026", "11", "01"); // 증여계약일
+
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 6 && !(await calcBtn.isVisible()); i++) await next(page);
+  const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/acquisition") && r.method() === "POST");
+  const data = await calc(page);
+  const body = (await reqP).postDataJSON() as Record<string, unknown>;
+  expect(body.balancePaymentDate).toBeUndefined();
+  expect(body.registrationDate).toBeUndefined();
+  expect(body.reportedPrice).toBe(0);
+  expect(body.contractDate).toBe("2026-11-01");
+  expect(data.acquisitionDate).toBe("2026-11-01");
+});

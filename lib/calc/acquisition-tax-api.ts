@@ -16,6 +16,11 @@ import { isPre17473ContractDate } from "@/lib/calc/acquisition-sale-contract-tra
 import { isPre2026TempTwoHouseContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 // §28의4③ 동시 취득 순서 입력 게이트 leaf — ⑤와 같은 술어
 import { isSameDayOrderCandidate } from "@/lib/calc/acquisition-same-day-order";
+// 원인 묶음 leaf — ⑤·⑧과 같은 술어 (V-2)
+import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
+import { isInheritanceCause } from "@/lib/calc/acquisition-cause-group";
+import { isGiftLikeCause } from "@/lib/calc/acquisition-cause-group";
+import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 import type { HouseCountInput, OwnedHouseInfo as EngineOwnedHouseInfo, RightAsset, OfficeAsset, PendingAcquisition } from "@/lib/tax-engine/house-count/types";
 import { resolveHouseCount } from "@/lib/tax-engine/house-count/index";
@@ -250,7 +255,8 @@ function buildHouseCountInput(form: FormState): HouseCountInput | undefined {
  * 모든 빈 값 / false 값은 undefined로 정규화
  */
 export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown> {
-  const isOriginal = ["new_construction", "extension", "reconstruction", "reclamation"].includes(form.acquisitionCause);
+  const isOriginal = isOriginalCause(form.acquisitionCause);
+  const isOnerous = isOnerousCause(form.acquisitionCause);
   const isBurdened = form.acquisitionCause === "burdened_gift";
   const isGift = form.acquisitionCause === "gift" || form.acquisitionCause === "burdened_gift";
   const isHousing = form.propertyType === "housing";
@@ -261,7 +267,9 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     propertyType: form.propertyType,
     acquisitionCause: form.acquisitionCause,
     acquiredBy: form.acquiredBy,
-    reportedPrice: parseAmount(form.reportedPrice) ?? 0,
+    // 거래금액 칸은 유상 원인에서만 보인다(Step0) — 다른 원인으로 바꾼 뒤 남은 값은 보내지 않는다(V-2).
+    // 부담부증여 전체 가액 fallback(`acquisition-tax-base.ts`)이 숨은 거래금액을 과세표준으로 썼다.
+    reportedPrice: isOnerous ? (parseAmount(form.reportedPrice) ?? 0) : 0,
   };
 
   // 시가인정액
@@ -487,24 +495,36 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
   // ─── 농특세 읍·면 지역 ───
   if (form.isRuralRegion) body.isRuralRegion = true;
 
-  // ─── 취득 시기 ───
-  const bp = strOrUndef(form.balancePaymentDate);
-  if (bp) body.balancePaymentDate = bp;
-  const reg = strOrUndef(form.registrationDate);
-  if (reg) body.registrationDate = reg;
-  const cd = strOrUndef(form.contractDate);
-  if (cd) body.contractDate = cd;
-  const ua = strOrUndef(form.usageApprovalDate);
-  if (ua) body.usageApprovalDate = ua;
+  // ─── 취득 시기 — 원인 묶음별로 화면(Step0)에 보이는 칸만 보낸다 (V-2) ───
+  // 엔진은 빈 칸을 다른 원인의 칸으로 대신 채운다(증여 `contractDate ?? balancePaymentDate`,
+  // 상속 `balancePaymentDate ?? contractDate`, 간주 `balancePaymentDate`). 원인을 바꾼 뒤 남은 숨은
+  // 날짜가 취득일·신고기한·연혁 게이트를 바꾸지 않도록 막는 자리는 ④다. 간주취득은 아래 간주 블록이
+  // 자기 날짜로만 `balancePaymentDate`를 채운다.
+  const cause = form.acquisitionCause;
+  if (isOnerous) {
+    const bp = strOrUndef(form.balancePaymentDate);
+    if (bp && !form.isInstallmentAcquisition) body.balancePaymentDate = bp; // 연부 ON이면 잔금일 칸이 숨는다
+    const reg = strOrUndef(form.registrationDate);
+    if (reg) body.registrationDate = reg;
+  } else if (isInheritanceCause(cause)) {
+    const bp = strOrUndef(form.balancePaymentDate); // 상속개시일 칸이 같은 필드를 쓴다
+    if (bp) body.balancePaymentDate = bp;
+  } else if (isGiftLikeCause(cause)) {
+    const cd = strOrUndef(form.contractDate);
+    if (cd) body.contractDate = cd;
+  } else if (isOriginal) {
+    const ua = strOrUndef(form.usageApprovalDate);
+    if (ua) body.usageApprovalDate = ua;
+    // 사실상 사용 개시일 (원시취득 사용승인 이전 실거주)
+    const aud = form.actualUsageDate ? strOrUndef(form.actualUsageDate) : undefined;
+    if (aud) body.actualUsageDate = aud;
+  }
 
   // ─── P5UI 누락 필드 ───
   // 과점주주 도달일 (휴면법인 인수 시 5년 기산)
   const msd = form.majorShareholderDate ? strOrUndef(form.majorShareholderDate) : undefined;
   if (msd) body.majorShareholderDate = msd;
 
-  // 사실상 사용 개시일 (원시취득 사용승인 이전 실거주)
-  const aud = form.actualUsageDate ? strOrUndef(form.actualUsageDate) : undefined;
-  if (aud) body.actualUsageDate = aud;
 
   // ─── 연부취득 (§10의5) ───
   if (

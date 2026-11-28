@@ -14,6 +14,7 @@ function villa(p: Partial<FormState>): FormState {
     acquiredBy: "individual",
     isLuxuryProperty: true,
     luxuryType: "villa",
+    standardValue: "300000000", // 과세표준 원천(V-4) — 이 파일은 날짜 규칙만 본다
     ...p,
   };
 }
