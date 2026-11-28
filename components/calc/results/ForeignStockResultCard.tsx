@@ -66,6 +66,20 @@ function Divider() {
   return <div className="border-t border-slate-200 my-1" />;
 }
 
+/**
+ * 필요경비 적용 환율 문구 — 환산한 항목(금액 > 0)의 환율만 있다(엔진 echo). 둘 다 없으면 문구도 없다.
+ * 두 항목 환율이 같으면 한 줄, 다르면 병기. 종전(Q-2 전) 이력은 금액 0이어도 양도일 환율이 실려 있을 수 있다 — 그대로 보인다.
+ */
+function expenseRateText(capex: number | undefined, cost: number | undefined): string | null {
+  if (capex === undefined && cost === undefined) return null;
+  if (capex === cost) return `지출일 기준환율 ${fmtRate(capex)} (영 §178의5①)`;
+  const parts = [
+    capex !== undefined ? `자본적지출 ${fmtRate(capex)}` : null,
+    cost !== undefined ? `양도비 ${fmtRate(cost)}` : null,
+  ].filter(Boolean);
+  return `${parts.join(" · ")} (지출일 기준환율, 영 §178의5①)`;
+}
+
 export function ForeignStockResultCard({ result, stockName }: ForeignStockResultCardProps) {
   // 납세의무 없음 (§118의2 5년 미만)
   if (!result.isLiable) {
@@ -207,12 +221,7 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
            * 두 항목의 지출일이 다르면 환율도 다르다 — 그때만 나눠 적는다.
            */
           sub={[
-            result.capitalExpenditureExchangeRateApplied ===
-            result.transferCostExchangeRateApplied
-              ? `지출일 기준환율 ${fmtRate(result.capitalExpenditureExchangeRateApplied)} (영 §178의5①)`
-              : `자본적지출 ${fmtRate(result.capitalExpenditureExchangeRateApplied)} · 양도비 ${fmtRate(
-                  result.transferCostExchangeRateApplied,
-                )} (지출일 기준환율, 영 §178의5①)`,
+            expenseRateText(result.capitalExpenditureExchangeRateApplied, result.transferCostExchangeRateApplied),
             hasForeignTaxExpense ? "외국납부세액 필요경비 산입 포함" : null,
             carryoverDonorCapex > 0
               ? `증여자 자본적지출 ${fmt(carryoverDonorCapex)} (증여자 지출일 기준환율, §97의2①2호)`

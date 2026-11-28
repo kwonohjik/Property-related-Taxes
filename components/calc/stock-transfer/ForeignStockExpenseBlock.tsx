@@ -34,17 +34,22 @@ export function ForeignStockExpenseBlock({ form, onChange }: ForeignStockSection
    */
   const hasAmount = (v: string) => (parseFloat(v) || 0) > 0;
   /**
-   * 비운 지출일 환율을 대신할 양도일 환율이 있는가 — 분할 수령은 그 칸이 없어 비어 있을 수 있다.
-   * 없으면 ⑧⑫(`foreignStockExpenseRateIssues`)가 지출일 환율을 요구하므로 안내도 «필수»로 바꾼다(같은 조건: 양도일 환율 > 0).
+   * 지출일 환율은 금액 > 0이면 **필수**다 — 양도일 환율로 대신하지 않는다(사용자 결정 Q-2, 2026-11-28 · 영 §178의5①
+   * «지출한 날»). ⑧ 3단계·⑫가 같은 조건(`foreignStockExpenseRateIssues`: 금액 > 0 · 환율 없음)으로 막는다.
+   * 지출일이 양도일과 같다면 «양도일 환율과 같음» 버튼으로 **한 번 기록**한다(onClick — effect 미러링·자동 대체 아님).
    */
-  const hasFallbackRate = hasAmount(form.transferExchangeRate);
   // ⚠️ FieldCard 의 hint 는 `<p>{hint}</p>` 평문 렌더다 — 마크다운이 그대로 보인다.
-  const rateHint = (label: string) =>
-    `${label}을 지출한 날의 기준환율 (원/외화) — 영 §178의5①. ` +
-    (hasFallbackRate
-      ? "비워두면 양도일 기준환율로 환산합니다."
-      : "양도일 기준환율이 없어(분할 수령) 비워둘 수 없습니다.");
-  const ratePlaceholder = hasFallbackRate ? "비우면 양도일 기준환율 적용" : "지출일 기준환율";
+  const rateHint = (label: string) => `${label}을 지출한 날의 기준환율 (원/외화) — 영 §178의5①.`;
+  const sameAsTransferRate = (value: string, apply: () => void) =>
+    hasAmount(form.transferExchangeRate) && value !== form.transferExchangeRate ? (
+      <button
+        type="button"
+        onClick={apply}
+        className="mt-1 text-micro text-sky-700 hover:text-sky-800 underline dark:text-sky-300"
+      >
+        양도일 환율과 같음 ({form.transferExchangeRate})
+      </button>
+    ) : null;
 
   return (
     <div className="space-y-5">
@@ -65,7 +70,7 @@ export function ForeignStockExpenseBlock({ form, onChange }: ForeignStockSection
         {hasAmount(form.capitalExpenditureForeign) && (
           <FieldCard
             label="자본적지출 지출일 기준환율"
-            required={!hasFallbackRate}
+            required
             hint={rateHint("자본적지출액")}
             // ⚠️ `unit` 은 주지 않는다 — FieldCard 는 `trailing ? trailing : unit` 이라
             //   조문 배지가 있으면 단위가 렌더되지 않는다. 단위는 hint 가 말한다.
@@ -78,8 +83,11 @@ export function ForeignStockExpenseBlock({ form, onChange }: ForeignStockSection
             <DecimalInput
               value={form.capitalExpenditureExchangeRate}
               onChange={(v) => onChange({ capitalExpenditureExchangeRate: v })}
-              placeholder={ratePlaceholder}
+              placeholder="지출일 기준환율"
             />
+            {sameAsTransferRate(form.capitalExpenditureExchangeRate, () =>
+              onChange({ capitalExpenditureExchangeRate: form.transferExchangeRate }),
+            )}
           </FieldCard>
         )}
 
@@ -98,7 +106,7 @@ export function ForeignStockExpenseBlock({ form, onChange }: ForeignStockSection
         {hasAmount(form.transferCostForeign) && (
           <FieldCard
             label="양도비 지출일 기준환율"
-            required={!hasFallbackRate}
+            required
             hint={rateHint("양도비")}
             trailing={
               <span className="text-xs text-sky-700 font-medium bg-sky-50 px-2 py-0.5 rounded">
@@ -109,8 +117,11 @@ export function ForeignStockExpenseBlock({ form, onChange }: ForeignStockSection
             <DecimalInput
               value={form.transferCostExchangeRate}
               onChange={(v) => onChange({ transferCostExchangeRate: v })}
-              placeholder={ratePlaceholder}
+              placeholder="지출일 기준환율"
             />
+            {sameAsTransferRate(form.transferCostExchangeRate, () =>
+              onChange({ transferCostExchangeRate: form.transferExchangeRate }),
+            )}
           </FieldCard>
         )}
       </SectionBox>

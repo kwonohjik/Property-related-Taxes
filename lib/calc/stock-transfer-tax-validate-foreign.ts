@@ -391,10 +391,10 @@ export function validateStep3Foreign(form: StockTransferFormData): StockValidati
   }
 
   /**
-   * ⑧ 필요경비 **지출일 기준환율** (영 §178의5①) — 비우는 것은 **허용**한다.
+   * ⑧ 필요경비 **지출일 기준환율** (영 §178의5①) — 금액 > 0이면 **필수**(아래 `foreignStockExpenseRateIssues`, 사용자 결정 Q-2).
    *
-   * 미입력은 엔진에서 양도일 환율로 떨어지므로(근사치) 차단할 이유가 없다. 다만 **넣었는데
-   * 0 이하**면 막는다 — 0 은 Zod(`positive()`)에서도 걸리지만, 여기서 막지 않으면 사용자가
+   * 종전에는 비우면 엔진이 양도일 환율로 대신해 허용했다 — 그 대체는 폐지됐다. 여기 `checkExpenseRate`는
+   * **넣었는데 0 이하**만 막는다 — 0 은 Zod(`positive()`)에서도 걸리지만, 여기서 막지 않으면 사용자가
    * 「다음」을 통과한 뒤 API 단계에서야 튕긴다(UI 통과 ↔ 검증 차단 모순).
    *
    * ⚠️ 금액이 0인데 환율만 넣은 경우는 오류가 아니다 — 곱해도 0이고, UI 는 금액이 있을 때만
@@ -408,7 +408,7 @@ export function validateStep3Foreign(form: StockTransferFormData): StockValidati
   };
   checkExpenseRate("capitalExpenditureExchangeRate", "자본적지출 지출일 기준환율");
   checkExpenseRate("transferCostExchangeRate", "양도비 지출일 기준환율");
-  // 대신 쓸 양도일 환율도 없으면(분할 수령) 비울 수 없다 — 서버 ⑫와 같은 leaf (계획서 F-1)
+  // 금액 > 0이면 지출일 환율 필수 — 서버 ⑫와 같은 leaf (Q-2 · 화면이 칸을 보이는 조건 = 금액 > 0과 같다)
   for (const i of foreignStockExpenseRateIssues(foreignFxFacts(form))) {
     errors.push({ field: String(i.path[0]), message: i.message, severity: "error" });
   }

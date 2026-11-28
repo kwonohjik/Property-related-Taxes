@@ -125,7 +125,8 @@ describe("E — 필요경비", () => {
       donorCapitalExpenditureExchangeRate: 1_200, // 1,200,000
       capitalExpenditureForeign: 100,
       capitalExpenditureExchangeRate: 1_300, // 130,000
-      transferCostForeign: 200, // 양도비는 수증자 것만 — 양도일 환율 1,500 → 300,000
+      transferCostForeign: 200, // 양도비는 수증자 것만 — 지출일 환율 1,500 → 300,000
+      transferCostExchangeRate: 1_500, // Q-2: 지출일 환율 필수(종전 양도일 대체값과 같다)
     });
     expect(r.carryoverDonorCapexKrw).toBe(1_200_000);
     expect(r.necessaryExpensesKrw).toBe(1_630_000);
