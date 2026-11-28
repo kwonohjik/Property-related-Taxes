@@ -16,12 +16,16 @@
  *   P16-2  취득 후 상장 간이 — 값을 고쳐 토글이 사라짐 → ⑧ 0 · ④ 미전송 · C-7 경고 없음
  *   U16b-1 취득 후 상장 간이 + 토글 ON + 전전연도 → 보정 분모 4,533 · 1주당 17,648 · 취득가액 21,177,600 · 결정세액 1,229,180
  *   U16b-2 ⑫ — simple 표지가 실려도 간이 필수 칸 검사는 그대로
+ *   U16b-3 실가 취득 모드에 남은 post_listing·토글 → postListingDetail 미전송
+ *   M16-1~4 직전사업연도 월수(같은 섹션 셋째 칸) — 숨김 + 13 → ⑧ 0 · ④ 미전송 · ⑫ 통과 / 보임 + 13 → ⑧ error
+ *   G16-1~3 술어 갈래 — 결산서(full) 모드 · 취득측 공란 · 취득 후 상장 양도일 공란
  */
 
 import { describe, it, expect } from "vitest";
 import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
 import { validateStep2Domestic } from "@/lib/calc/stock-transfer-tax-validate-step2";
-import { stockTransferInputSchema, addStockRefines } from "@/lib/api/stock-transfer-tax-schema";
+import { stockTransferInputSchema } from "@/lib/api/stock-transfer-tax-schema";
+import { addStockRefines } from "@/lib/api/stock-transfer-tax-schema";
 import { coerceDates } from "@/lib/api/date-coerce";
 import { STOCK_DATE_FIELDS } from "@/lib/api/stock-transfer-date-fields";
 import { buildEngineInput } from "@/lib/api/stock-transfer-engine-input";
@@ -288,5 +292,99 @@ describe("U16b: 간이 모드 토글이 엔진에 닿는다 — 화면 폼 → �
     expect(body.postListingDetail).toBeDefined();
     delete body.listingYearNetAssetPerShare;
     expect(runBody(body).issues).toContain("listingYearNetAssetPerShare");
+  });
+
+  it("U16b-3 실가 취득 모드에 남은 post_listing·토글 → postListingDetail 미전송(엔진이 읽지 않는 값)", () => {
+    const body = buildStockTransferApiBody(
+      postListing({ ...PRE_PRIOR_FILLED, acquisitionMode: "actual", acquisitionActualInputMode: "total", acquisitionTotalPrice: "10000000" }),
+    );
+    expect(body.postListingDetail).toBeUndefined();
+  });
+});
+
+describe("M16: 직전사업연도 월수 — 토글 섹션 셋째 칸의 잔존값", () => {
+  it("M16-1 비상장 간이 — 섹션 숨김(170,000 ≠ 8,000) + 월수 13·0 → ⑧ 0 · ④ 미전송 · ⑫ 통과", () => {
+    for (const m of ["13", "0"]) {
+      const f = unlisted({ ...EDITED, priorBizYearMonths: m, prePriorYearNetIncomePerShare: "100000", prePriorYearNetAssetPerShare: "100000" });
+      expect(isUnlistedSection165_9SameStdPrice(f)).toBe(false);
+      const out = run(f);
+      expect(errorFields(out.step2)).toEqual([]);
+      expect(out.body.priorBizYearMonths).toBeUndefined();
+      expect(out.body.prePriorYearNetIncomePerShare).toBeUndefined();
+      expect(out.issues).toEqual([]);
+      expect(out.r?.acquisitionPrice).toBe(282_352_941);
+    }
+  });
+
+  it("M16-2 비상장 간이 — 섹션 보임 + 전전연도 채움 + 월수 13 → ⑧ error (⑫ 범위와 같다)", () => {
+    const out = run(unlisted({ priorBizYearMonths: "13", prePriorYearNetIncomePerShare: "100000", prePriorYearNetAssetPerShare: "100000" }));
+    expect(errorFields(out.step2)).toEqual(["priorBizYearMonths"]);
+    expect(out.issues).toEqual(["priorBizYearMonths"]);
+  });
+
+  it("M16-3 취득 후 상장 간이 — 섹션 숨김(상장 4,000 ≠ 취득 3,200) + 월수 13 → ⑧ 0 · ④ 미전송 · ⑫ 통과", () => {
+    const f = postListing({ ...PRE_PRIOR_FILLED, acquisitionYearNetAssetPerShare: "4000", priorBizYearMonths: "13" });
+    const out = run(f);
+    expect(errorFields(out.step2)).toEqual([]);
+    expect(out.body.priorBizYearMonths).toBeUndefined();
+    expect(out.issues).toEqual([]);
+  });
+
+  it("M16-4 취득 후 상장 간이 — 섹션 보임 + 월수 13 → ⑧ error / 월수 6 → 통과 · 엔진에 6 도달", () => {
+    expect(errorFields(run(postListing({ ...PRE_PRIOR_FILLED, priorBizYearMonths: "13" })).step2)).toEqual(["priorBizYearMonths"]);
+    const ok = run(postListing({ ...PRE_PRIOR_FILLED, priorBizYearMonths: "6" }));
+    expect(errorFields(ok.step2)).toEqual([]);
+    expect(ok.issues).toEqual([]);
+    expect(ok.r?.postListingDetail?.monthlyAccrualDetail?.priorBizYearMonths).toBe(6);
+  });
+});
+
+describe("G16: 술어 갈래", () => {
+  // 결산서(full) 모드 — 간이 칸 값(stale)이 아니라 결산서 집계로 판정한다
+  const statement = (col: "EUTransfer" | "EUAcq", naAsset: string) => ({
+    [`niAddRow1${col}`]: "1200000000",
+    [`niShareCount${col}`]: "8000",
+    [`naAssetTotalRow1${col}`]: naAsset,
+    [`naShareCount${col}`]: "8000",
+  });
+  const full = (acqNaAsset: string, simpleStale: Partial<StockTransferFormData>) =>
+    unlisted({
+      unlistedValuationMode: "full",
+      ...statement("EUTransfer", "1600000000"),
+      ...statement("EUAcq", acqNaAsset),
+      ...simpleStale,
+    } as Partial<StockTransferFormData>);
+
+  it("G16-1a full — 결산서 같음(간이 칸은 다른 stale 값) → 노출 · ⑧ error 2 · ④ true · ⑫ issue 2", () => {
+    const f = full("1600000000", EDITED);
+    expect(isUnlistedSection165_9SameStdPrice(f)).toBe(true);
+    const out = run(f);
+    expect(errorFields(out.step2)).toEqual(PRE_PRIOR);
+    expect(out.body.unlistedSameBizYearToggle).toBe(true);
+    expect(out.issues).toEqual(PRE_PRIOR);
+  });
+
+  it("G16-1b full — 결산서 다름(간이 칸은 같은 stale 값) → 숨김 · ⑧ 0 · ④ false · ⑫ 통과", () => {
+    const f = full("80000000", {});
+    expect(isUnlistedSection165_9SameStdPrice(f)).toBe(false);
+    const out = run(f);
+    expect(errorFields(out.step2)).toEqual([]);
+    expect(out.body.unlistedSameBizYearToggle).toBe(false);
+    expect(out.issues).toEqual([]);
+  });
+
+  it("G16-2 간이 — 취득측 두 칸 공란이면 «같지 않다»(양도측 평가 0이어도 0 = 0으로 읽지 않는다)", () => {
+    const f = unlisted({
+      transferYearNetIncomePerShare: "0",
+      transferYearNetAssetPerShare: "0",
+      acquisitionYearNetIncomePerShare: "",
+      acquisitionYearNetAssetPerShare: "",
+    });
+    expect(isUnlistedSection165_9SameStdPrice(f)).toBe(false);
+    expect(errorFields(validateStep2Domestic(f)).filter((x) => PRE_PRIOR.includes(x))).toEqual([]);
+  });
+
+  it("G16-3 취득 후 상장 간이 — 양도일 공란이면 연혁을 못 재 토글을 노출한다(값이 달라도)", () => {
+    expect(isPostListingAccrualToggleVisible(postListing({ transferDate: "", acquisitionYearNetAssetPerShare: "4000" }))).toBe(true);
   });
 });

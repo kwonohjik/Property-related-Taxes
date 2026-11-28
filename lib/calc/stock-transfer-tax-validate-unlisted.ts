@@ -24,6 +24,8 @@ import type { UnlistedValuationKey } from "./stock-transfer-required-inputs";
 // 취득측 전용 경로의 「평가액 계산」 — ④와 같은 술어(한쪽만 열리면 막다른 길 또는 침묵 strip)
 import { isAcquisitionSideFullValuationForm } from "./stock-transfer-acq-side-valuation";
 import { isUnlistedSameBizYearToggleEffective } from "./stock-transfer-81-4-accrual";
+import { isPriorBizYearMonthsOutOfRange } from "./stock-transfer-81-4-accrual";
+import { PRIOR_BIZ_YEAR_MONTHS_RANGE_MESSAGE } from "./stock-transfer-81-4-accrual";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 
 export function isEmpty(s: string | undefined): boolean {
@@ -127,6 +129,10 @@ export function validateUnlistedValuationFields(
     }
     if (isEmpty(form.prePriorYearNetAssetPerShare)) {
       errors.push({ field: "prePriorYearNetAssetPerShare", message: "전전사업연도 1주당 순자산가치를 입력하세요 (소칙 §81④ 1호 월할 가산)", severity: "error" });
+    }
+    // ⑫ 범위(1~12)와 같은 검사 — 없으면 보이는 월수 칸의 13이 ⑧ 통과 · 서버 400이 된다
+    if (isPriorBizYearMonthsOutOfRange(form)) {
+      errors.push({ field: "priorBizYearMonths", message: PRIOR_BIZ_YEAR_MONTHS_RANGE_MESSAGE, severity: "error" });
     }
   }
 }

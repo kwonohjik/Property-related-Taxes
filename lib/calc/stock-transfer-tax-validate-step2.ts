@@ -13,12 +13,6 @@ import { isBonusTaxedEstimationBlocked } from "./stock-acquisition-cause";
 import { effectiveSingleAcquisitionCause } from "./stock-acquisition-cause";
 import { isBonusTaxedPreDeemedFaceValueMissing } from "./stock-acquisition-cause";
 import { BONUS_TAXED_PRE_DEEMED_FACE_VALUE_REQUIRED_MESSAGE } from "./stock-acquisition-cause";
-// 엔진 단일 진실 — 평가액 동일 판정 재구현 금지 (dual-truth 회피)
-//
-// ⚠️ **`calcUnlistedPerShareWeighted`(본칙 가중평균)를 쓰면 안 된다** — 엔진은 「제4항에 따른
-//    평가액」(단서 80% 하한 + 연혁 게이팅 포함)으로 동일 여부를 판정한다. 본칙만 비교하면
-//    하한이 발동하는 입력에서 **엔진은 「같다」, validate는 「다르다」**가 되어 사용자에게
-//    "토글을 해제하세요"라는 거짓 경고가 뜬다.
 import { isDonorConversionForm } from "./stock-transfer-tax-api-carryover";
 import { isPreDeemedPurchaseForm } from "./stock-transfer-section94-4-form";
 import { validatePreDeemedLotClause1 } from "./stock-transfer-tax-validate-pre-deemed-lots";
@@ -58,7 +52,10 @@ import {
   SIMPLE_FIELD_MESSAGE,
 } from "./stock-transfer-tax-validate-unlisted";
 // §81④ 월할 가산 토글 효력 — ⑤ 노출·④ 전송과 같은 술어(U-16)
+// 평가액 동일 판정(엔진 정본 `calcPostListingSideValue`)은 이 술어 파일이 맡는다 — 여기서 재구현하지 않는다
 import { isPostListingAccrualToggleEffective } from "./stock-transfer-81-4-accrual";
+import { isPriorBizYearMonthsOutOfRange } from "./stock-transfer-81-4-accrual";
+import { PRIOR_BIZ_YEAR_MONTHS_RANGE_MESSAGE } from "./stock-transfer-81-4-accrual";
 
 
 
@@ -464,6 +461,10 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
           }
           if (isEmpty(form.prePriorYearNetAssetPerShare)) {
             errors.push({ field: "prePriorYearNetAssetPerShare", message: "전전사업연도 1주당 순자산가치를 입력하세요 (소칙 §81④ 1호 월할 가산)", severity: "error" });
+          }
+          // ⑫ 범위(1~12)와 같은 검사 — 없으면 보이는 월수 칸의 13이 ⑧ 통과 · 서버 400이 된다
+          if (isPriorBizYearMonthsOutOfRange(form)) {
+            errors.push({ field: "priorBizYearMonths", message: PRIOR_BIZ_YEAR_MONTHS_RANGE_MESSAGE, severity: "error" });
           }
         }
 

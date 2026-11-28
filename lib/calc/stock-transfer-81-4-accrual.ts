@@ -18,6 +18,7 @@ import { netIncomeSkipBySide } from "@/lib/tax-engine/stock-transfer/unlisted-fl
 import { adaptUnlistedFlatToApiBody } from "@/lib/tax-engine/stock-transfer/unlisted-flat-adapter";
 import { calcPostListingSideValue } from "@/lib/tax-engine/stock-transfer/stock-valuation-post-listing";
 import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
+import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
 
 const isBlank = (s: string | undefined) => !s || s.trim() === "";
 
@@ -106,3 +107,27 @@ export function isPostListingAccrualToggleVisible(form: StockTransferFormData): 
 export function isPostListingAccrualToggleEffective(form: StockTransferFormData): boolean {
   return form.monthlyAccrualToggle === true && isPostListingAccrualToggleVisible(form);
 }
+
+/**
+ * §81④1호 입력(전전사업연도 평가 · 직전사업연도 월수)을 엔진에 보낼 자리인가 — ④ 전송.
+ * 두 토글 중 하나라도 효력이 있을 때만 싣는다. 숨은 섹션의 잔존 월수가 ⑫ 범위 검사(1~12)에 걸려
+ * 「⑧ 통과 · 서버 400」이 되지 않게 한다(증여 부담부 ④ `buildBurdenedUnlistedValuationFields`와 같은 방식).
+ * 취득 후 상장 갈래 조건은 ⑧(validate-step2 — 상장 3시장 · `acquisitionStdMode === "post_listing"` 블록)과 같다.
+ */
+export function isMonthlyAccrual81InputEffective(form: StockTransferFormData): boolean {
+  return (
+    isUnlistedSameBizYearToggleEffective(form) ||
+    (isListedStockMarket(form.marketType) &&
+      form.acquisitionStdMode === "post_listing" &&
+      isPostListingAccrualToggleEffective(form))
+  );
+}
+
+/** ⑫ `priorBizYearMonths: z.number().int().min(1).max(12)`와 같은 범위 — ④가 싣는 값(`parseIntOrUndef`)으로 잰다. 공란은 엔진 12 */
+export function isPriorBizYearMonthsOutOfRange(form: StockTransferFormData): boolean {
+  const m = parseIntOrUndef(form.priorBizYearMonths);
+  return m !== undefined && (m < 1 || m > 12);
+}
+
+export const PRIOR_BIZ_YEAR_MONTHS_RANGE_MESSAGE =
+  "직전사업연도 월수는 1~12 사이 정수로 입력하세요 (소칙 §81④ 1호 월할 가산)";
