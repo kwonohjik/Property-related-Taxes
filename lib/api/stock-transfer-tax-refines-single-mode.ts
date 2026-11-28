@@ -24,6 +24,7 @@ import { isNetAssetOnlyReasonInEra } from "@/lib/tax-engine/stock-transfer/net-a
 import { netAssetOnlyReasonSidesRead } from "@/lib/calc/stock-transfer-required-inputs";
 import { isTransferSupplementaryNonPositive } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { isSection165_4EraUnsupported } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
+import { isSupplementarySameStdPrice } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { isSection165_4_1ReversalCorp } from "@/lib/tax-engine/stock-transfer/section165-4-reversal-corp";
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 import {
@@ -60,6 +61,37 @@ const POST_LISTING_SIMPLE_REQUIRED = [
   ["acquisitionYearNetIncomePerShare", "취득연도 1주당 순손익가치를"],
   ["acquisitionYearNetAssetPerShare", "취득연도 1주당 순자산가치를"],
 ] as const;
+
+/**
+ * 영 §165⑨ 트리거(직접 API) — 엔진 `calcUnlistedValuation`이 §165⑨를 보는 갈래(비상장·기타자산 또는 양도일
+ * 거래정지, 장부분실 아님)이고 양도·취득 평가액이 같은가. 평가액은 엔진과 같은 정본(`isSupplementarySameStdPrice`).
+ */
+function isSection165_9TriggeredData(data: StockInput, niSkip: { transfer: boolean; acquisition: boolean }): boolean {
+  const listed = ["kospi", "kosdaq", "konex"].includes(data.marketType as string);
+  if (listed && !data.tradingHaltAtTransfer) return false;
+  if (data.acqFaceValueOnly === true) return false;
+  const td = toOptionalDate(data.transferDate);
+  if (!td || isSection165_4EraUnsupported(td)) return false;
+  return isSupplementarySameStdPrice(
+    {
+      netIncomeValue: data.transferYearNetIncomePerShare ?? 0,
+      netAssetValue: data.transferYearNetAssetPerShare ?? 0,
+      netAssetOnly: niSkip.transfer,
+    },
+    {
+      netIncomeValue: data.acquisitionYearNetIncomePerShare ?? 0,
+      netAssetValue: data.acquisitionYearNetAssetPerShare ?? 0,
+      netAssetOnly: niSkip.acquisition,
+    },
+    isSection165_4_1ReversalCorp({
+      isHeavyRealEstateForValuation: data.isHeavyRealEstateForValuation as boolean | undefined,
+      isQualifyingBlockShareholder: data.isQualifyingBlockShareholder as boolean | undefined,
+      blockShareholderRealEstateRatio: data.blockShareholderRealEstateRatio as number | undefined,
+      isHeavyRealEstateForRate: data.isHeavyRealEstateForRate as boolean | undefined,
+    }),
+    td,
+  );
+}
 
 /**
  * 단일 모드(분할·다건 lot이 아닌 입력)의 필수 입력과 §165④ 연혁 차단.
@@ -135,7 +167,13 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
     }
   }
   // 소칙 §81④1호 월할 가산 — 동일 사업연도 토글이면 전전사업연도 평가가 필요하다.
-  if (data.acquisitionMode === "estimated" && data.unlistedSameBizYearToggle === true) {
+  // 단 §165⑨가 걸릴 때만(양측 보충평가 갈래 · 장부분실 아님 · 양도·취득 평가액 동일 — ⑤·⑧·④와 같은 정본).
+  // 평가액이 다르면 엔진이 토글을 보지 않으므로 막을 사유가 없다(U-16).
+  if (
+    data.acquisitionMode === "estimated" &&
+    data.unlistedSameBizYearToggle === true &&
+    isSection165_9TriggeredData(data, niSkip)
+  ) {
     if (!niSkip.transfer && data.prePriorYearNetIncomePerShare === undefined)
       issue("prePriorYearNetIncomePerShare", "전전사업연도 1주당 순손익가치를 입력하세요 (소득세법 시행규칙 §81④1호)");
     if (data.prePriorYearNetAssetPerShare === undefined)
@@ -194,7 +232,9 @@ export function refineSingleModeRequiredInputs(data: StockInput, ctx: z.Refineme
         issue("transferYearNetAssetPerShare", UNLISTED_MESSAGES.TRANSFER_STD_NON_POSITIVE);
     }
     // 취득 후 상장 간이 입력(시행령 §165⑤) — 상세 모드(`postListingDetail`)는 결산 원자료로 따로 온다.
-    if (listed && data.acquiredBeforeListing && !data.tradingHaltAtTransfer && !data.postListingDetail) {
+    // 간이 모드의 §81④ 토글은 `{ unlistedDetailMode: "simple" }` 표지로만 온다(U-16b) — 원자료가 없으니 간이 필수를 본다.
+    const postListingSimple = !data.postListingDetail || data.postListingDetail.unlistedDetailMode === "simple";
+    if (listed && data.acquiredBeforeListing && !data.tradingHaltAtTransfer && postListingSimple) {
       for (const [key, label] of POST_LISTING_SIMPLE_REQUIRED) {
         // §165④3 사유가 있는 쪽은 순자산가치 단독이라 순손익가치를 요구하지 않는다(엔진 `calcPostListingSideValue` — U-14)
         if (key === "listingYearNetIncomePerShare" && data.listingNetAssetOnlyReason) continue;

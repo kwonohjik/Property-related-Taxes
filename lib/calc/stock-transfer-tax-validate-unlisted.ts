@@ -7,7 +7,6 @@
 
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import type { StockValidationError } from "./stock-transfer-tax-validate";
-import { calcSupplementaryPerShare } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { isTransferSupplementaryNonPositive } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { isSection165_4EraUnsupported } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { isNetAssetOnlyReasonInEra } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
@@ -24,6 +23,7 @@ import { isDonorConversionForm } from "./stock-transfer-tax-api-carryover";
 import type { UnlistedValuationKey } from "./stock-transfer-required-inputs";
 // 취득측 전용 경로의 「평가액 계산」 — ④와 같은 술어(한쪽만 열리면 막다른 길 또는 침묵 strip)
 import { isAcquisitionSideFullValuationForm } from "./stock-transfer-acq-side-valuation";
+import { isUnlistedSameBizYearToggleEffective } from "./stock-transfer-81-4-accrual";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 
 export function isEmpty(s: string | undefined): boolean {
@@ -112,8 +112,10 @@ export function validateUnlistedValuationFields(
 
   validateTransferSupplementaryPositive(form, errors, niSkip.transfer, valuationMode);
 
-  // [B-4 §165⑨ 본체] 양도·취득 기준시가 동일 동일사업연도 토글 ON 시 (M-4 차단 / M-7 경고)
-  if (form.unlistedSameBizYearToggle) {
+  // [B-4 §165⑨ 본체] 양도·취득 기준시가 동일 동일사업연도 토글 ON 시 (M-4 차단)
+  // 평가액이 달라 토글 카드가 사라졌으면(⑤와 같은 술어) 켜 둔 값은 효력이 없다 — 막지 않는다(U-16).
+  // 종전의 「평가액이 달라 … 토글을 해제하세요」 경고는 숨은 토글을 가리켰다 — 이제 그 상태는 이 분기에 오지 않는다.
+  if (isUnlistedSameBizYearToggleEffective(form)) {
     /**
      * 순자산 단독 평가(§165④3)면 순손익가치를 **아예 쓰지 않는다** — UI도 그 칸을 숨긴다.
      * 종전에는 전전연도 NI를 error로 필수화해 「화면엔 칸이 없는데 검증은 요구하는」 상태였다.
@@ -125,17 +127,6 @@ export function validateUnlistedValuationFields(
     }
     if (isEmpty(form.prePriorYearNetAssetPerShare)) {
       errors.push({ field: "prePriorYearNetAssetPerShare", message: "전전사업연도 1주당 순자산가치를 입력하세요 (소칙 §81④ 1호 월할 가산)", severity: "error" });
-    }
-    const td = parseTransferDate(effectiveTransferDate(form));
-    if (valuationMode === "simple" && td && !isSection165_4EraUnsupported(td)) {
-      const heavyRE = isReversalCorpForm(form);
-      // 엔진 단일 진실 — 순자산 단독이면 엔진도 순자산 단독으로 양측을 비교한다.
-      // 여기만 가중평균으로 재면 엔진은 「같다」, validate는 「다르다」가 되어 거짓 경고가 뜬다.
-      const transferEval = calcSupplementaryPerShare(parseF(form.transferYearNetIncomePerShare), parseF(form.transferYearNetAssetPerShare), heavyRE, td, niSkip.transfer);
-      const acqEval = calcSupplementaryPerShare(parseF(form.acquisitionYearNetIncomePerShare), parseF(form.acquisitionYearNetAssetPerShare), heavyRE, td, niSkip.acquisition);
-      if (transferEval > 0 && transferEval !== acqEval) {
-        errors.push({ field: "unlistedSameBizYearToggle", message: "양도연도·취득연도 평가액이 달라 소칙 §81④ 월할 가산이 적용되지 않습니다. 토글을 해제하세요.", severity: "warning" });
-      }
     }
   }
 }

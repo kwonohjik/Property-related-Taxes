@@ -33,11 +33,7 @@ import {
   isGiftLikeEstimationBlocked,
   GIFT_LIKE_ESTIMATION_BLOCKED_MESSAGE,
 } from "@/lib/tax-engine/stock-transfer/gift-acquisition-163-9";
-import { calcPostListingSideValue } from "@/lib/tax-engine/stock-transfer/stock-valuation-post-listing";
-import { isSection165_4EraUnsupported } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { netIncomeSkipBySide } from "@/lib/tax-engine/stock-transfer/unlisted-flat-adapter";
-// §165④1호 괄호(2:3) 대상 법인 — 엔진과 같은 leaf(사용자 신고 · 다목 50% · 라목)
-import { isReversalCorpForm } from "./stock-transfer-section94-4-form";
 import {
   isTradingHaltMarketScopeViolation,
   TRADING_HALT_MARKET_SCOPE_MESSAGE,
@@ -54,7 +50,6 @@ import {
 // 비상장 보충적 평가 검증군 + 공용 파서 — 800줄 정책 분리(동작 변경 없음)
 import {
   isEmpty,
-  parseTransferDate,
   parseF,
   parseI,
   validateUnlistedValuationFields,
@@ -62,7 +57,8 @@ import {
   validateSection165_4Era,
   SIMPLE_FIELD_MESSAGE,
 } from "./stock-transfer-tax-validate-unlisted";
-import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
+// §81④ 월할 가산 토글 효력 — ⑤ 노출·④ 전송과 같은 술어(U-16)
+import { isPostListingAccrualToggleEffective } from "./stock-transfer-81-4-accrual";
 
 
 
@@ -458,24 +454,16 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
           }
         }
 
-        // 소칙 §81④ 1호 월할 가산 — 토글 ON 시 (C-4 차단 / C-7 경고)
-        if (form.monthlyAccrualToggle) {
+        // 소칙 §81④ 1호 월할 가산 — 토글 ON 시 (C-4 차단)
+        // 간이 모드에서 평가액이 달라 토글 카드가 사라졌으면(⑤와 같은 술어) 켜 둔 값은 효력이 없다 — 막지 않는다(U-16).
+        // 종전의 「평가액이 달라 … 토글을 해제하세요」 경고는 숨은 토글을 가리켰다 — 이제 그 상태는 이 분기에 오지 않는다.
+        if (isPostListingAccrualToggleEffective(form)) {
           // C-4: 전전사업연도 평가 필수 (자동 fallback 금지 — 미입력 시 차단)
           if (!listingNaOnly && isEmpty(form.prePriorYearNetIncomePerShare)) {
             errors.push({ field: "prePriorYearNetIncomePerShare", message: "전전사업연도 1주당 순손익가치를 입력하세요 (소칙 §81④ 1호 월할 가산)", severity: "error" });
           }
           if (isEmpty(form.prePriorYearNetAssetPerShare)) {
             errors.push({ field: "prePriorYearNetAssetPerShare", message: "전전사업연도 1주당 순자산가치를 입력하세요 (소칙 §81④ 1호 월할 가산)", severity: "error" });
-          }
-          // C-7 경고: simple 모드 평가액 상이 시 토글 무의미 (full/listing_only는 합성 산출 — 엔진 warning에 위임)
-          const td5 = parseTransferDate(effectiveTransferDate(form));
-          if (detailMode === "simple" && td5 && !isSection165_4EraUnsupported(td5)) {
-            const heavyRE = isReversalCorpForm(form);
-            const listEval = calcPostListingSideValue(parseF(form.listingYearNetIncomePerShare), parseF(form.listingYearNetAssetPerShare), form.listingNetAssetOnlyReason || undefined, heavyRE, td5).value;
-            const acqEval = calcPostListingSideValue(parseF(form.acquisitionYearNetIncomePerShare), parseF(form.acquisitionYearNetAssetPerShare), form.acquisitionNetAssetOnlyReason || undefined, heavyRE, td5).value;
-            if (listEval > 0 && listEval !== acqEval) {
-              errors.push({ field: "monthlyAccrualToggle", message: "취득연도·상장연도 평가액이 달라 소칙 §81④ 월할 가산이 적용되지 않습니다. 토글을 해제하세요.", severity: "warning" });
-            }
           }
         }
 

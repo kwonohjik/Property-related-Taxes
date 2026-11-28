@@ -21,6 +21,7 @@ import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store
 import { EstimatedUnlistedNetIncomeStatement } from "./EstimatedUnlistedNetIncomeStatement";
 import { EstimatedUnlistedNetAssetStatement } from "./EstimatedUnlistedNetAssetStatement";
 import { MonthlyAccrual81Section } from "./MonthlyAccrual81Section";
+import { isUnlistedSection165_9SameStdPrice } from "@/lib/calc/stock-transfer-81-4-accrual";
 import { adaptUnlistedFlatToApiBody } from "@/lib/tax-engine/stock-transfer/unlisted-flat-adapter";
 import { shouldSkipNetIncome } from "@/lib/tax-engine/stock-transfer/unlisted-flat-adapter";
 import { netAssetOnlyCitationLabel } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
@@ -536,11 +537,9 @@ export function EstimatedUnlistedBlock({ form, onChange, simpleOnly = false, acq
       {!acquisitionSideOnly && !transferSideOnly && !acqFaceValueOnly && (
         <MonthlyAccrual81Section
           visible={
-            // §165⑤ 후단·§165⑨는 「평가액이 «같은 경우»」라고만 한다 — 양수 요건이 없다.
-            // null 검사가 이미 「미입력」을 거르므로 `perShare > 0`은 음수 동일 케이스만 막던 잔재였다.
-            transferStdPricePreview !== null &&
-            acquisitionStdPricePreview !== null &&
-            transferStdPricePreview.perShare === acquisitionStdPricePreview
+            // §165⑨는 「평가액이 «같은 경우»」라고만 한다 — 양수 요건이 없다. 미리보기와 같은 정본으로 재는
+            // 술어를 ⑧ 전전연도 필수 · ④ 전송도 부른다 — 숨은 토글의 켜진 값은 그쪽에서 무시된다(U-16).
+            isUnlistedSection165_9SameStdPrice(form, mode)
           }
           checked={form.unlistedSameBizYearToggle}
           onToggle={(v) => onChange({ unlistedSameBizYearToggle: v })}
