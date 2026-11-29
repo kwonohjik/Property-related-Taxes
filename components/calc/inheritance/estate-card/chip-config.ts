@@ -14,6 +14,7 @@ import {
   resolveFinancialEligibility,
   getCategoryDefaultEligibility,
 } from "@/lib/calc/financial-deduction-resolver";
+import { resolveSection22MajorShareholder } from "@/lib/calc/financial-deduction-resolver";
 import { resolveAssetToggleVisibility } from "@/lib/calc/asset-toggle-visibility";
 import { computeEffectiveValuation } from "@/lib/calc/estate-item-valuation";
 import { FAMILY_BUSINESS_INELIGIBLE_CATEGORIES } from "@/components/calc/inheritance/FamilyBusinessCategorySection";
@@ -275,7 +276,8 @@ export function resolveChips({ item, mode, heirsCount, showMajorShareholderChip,
 
   // 8. chip-major-shareholder (PR-B FU-2 — 상장·V1 simple만, V2 formal은 카드 내부 자체 토글)
   if (showMajorShareholderChip) {
-    const isMajor = item.isSection22MajorShareholder === true;
+    // 간편 판정 비상장주식은 직속 칸 미입력 시 숨은 V2 체크를 표시 fallback으로 읽는다(Q-U24-1 b — 저장값은 그대로)
+    const isMajor = resolveSection22MajorShareholder(item);
     chips.push({
       key: "major-shareholder",
       label: "최대주주 §22②",
@@ -311,11 +313,11 @@ export function countNonDefaultOptions(
   if (item.farmingCategory !== undefined) n++;
   if (item.familyBusinessCategory !== undefined) n++;
   if (item.deductSecuredClaimAsDebt === true) n++;
-  // major-shareholder 칩의 isActiveData 술어(:286 `item.isSection22MajorShareholder === true`)와
+  // major-shareholder 칩의 isActiveData 술어(`resolveSection22MajorShareholder(item)`)와
   // 같은 기준. ChipState.isActiveData 주석이 「판정 술어는 countNonDefaultOptions와 동일한
   // item 필드 기준(단일 진실)」이라고 규정하는데 이 한 줄만 빠져 있어, StockItemTableView의
   // «같은 행»에서 칩은 켜져 보이고 ⚙️ 배지 숫자는 그 항목을 세지 않았다.
-  if (item.isSection22MajorShareholder === true) n++;
+  if (resolveSection22MajorShareholder(item)) n++;
   return n;
 }
 

@@ -24,6 +24,7 @@ import {
   isSection22MajorShareholderExcluded,
   FINANCIAL_CATEGORY_DEFAULT,
 } from "@/lib/tax-engine/inheritance-tax-financial-eligibility";
+import { resolveSection22MajorShareholder } from "@/lib/tax-engine/inheritance-tax-financial-eligibility";
 
 // ============================================================
 // EstateItem §22 적격 판정 — 엔진 단일 헬퍼 위임
@@ -31,6 +32,8 @@ import {
 
 // 외부 사이트가 참조하는 isSection22MajorShareholderExcluded 유지 (re-export)
 export { isSection22MajorShareholderExcluded };
+// §22② 직속 칸 유효값(간편 판정 비상장주식은 숨은 V2 체크 fallback — Q-U24-1 b) — 편집 화면 토글·칩 표시용
+export { resolveSection22MajorShareholder };
 
 /**
  * §22 금융재산공제 대상 여부 판정.

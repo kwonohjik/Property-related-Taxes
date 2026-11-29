@@ -13,7 +13,8 @@
  * 동작:
  *   - category !== "unlisted_stock" → item 그대로 반환 (동일 참조)
  *   - mode "simple" (또는 fallback "simple") → unlistedStockValuationV2 키를 제거한 새 객체 반환
- *     (폼 state는 건드리지 않음 — 엔진 전달용 정제만)
+ *     (폼 state는 건드리지 않음 — 엔진 전달용 정제만). 직속 §22② 칸이 미입력이고 숨은 V2 §22② 체크가 켜져 있으면
+ *     직속 칸에 true를 싣는다(Q-U24-1 b · resolveSection22MajorShareholder 단일 소스).
  *   - mode "formal" **명시** + V2 존재 → unlistedStockData(V1) 키를 제거한 새 객체 반환 (U-01)
  *     — 새 카드는 V1 기본값 {totalShares:0, ownedShares:0}을 갖고 정식평가 화면엔 그 칸이 없다.
  *       남겨 두면 ⑫ unlistedStockDataSchema(positive)가 계산 전체를 400으로 막는다.
@@ -28,6 +29,7 @@
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { resolveSection22MajorShareholder } from "@/lib/tax-engine/inheritance-tax-financial-eligibility";
 
 /**
  * 비상장주식 EstateItem에서 비활성 모드의 데이터를 제거해 엔진에 전달할 정제된 객체를 반환.
@@ -63,6 +65,10 @@ export function resolveActiveUnlistedValuation(item: EstateItem): EstateItem {
   if (mode === "simple") {
     // V2 strip — 새 객체 반환 (폼 state 원본은 변경하지 않음)
     const { unlistedStockValuationV2: _omit, ...rest } = item;
+    // Q-U24-1 (b): 직속 §22② 칸이 미입력이면 숨은 V2 체크를 이어받아 싣는다(상증법 §22② — 평가 방식과 무관한 보유자 사실)
+    if (item.isSection22MajorShareholder === undefined && resolveSection22MajorShareholder(item)) {
+      return { ...rest, isSection22MajorShareholder: true } as EstateItem;
+    }
     return rest as EstateItem;
   }
 

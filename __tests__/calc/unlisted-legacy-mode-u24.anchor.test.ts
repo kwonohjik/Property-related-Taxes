@@ -4,8 +4,8 @@
  * 리뷰: docs/review/unlisted-stock-valuation-review-2026-11-28.md 「U-24」 · U-06 남은 한계 ③
  *
  * - 세액: 종전 ④(V1·V2 둘 다 전송)와 지금 ④(V2 strip)의 route 결정세액이 같다 — 엔진은 원래 V1으로 평가했다.
- *         예외: 숨은 V2에 §22② 최대주주 체크(isSection22MajorShareholder)가 남은 레거시는 V2와 함께 그 체크도 빠져
- *         금융재산(상속세 및 증여세법 §22②)에 들어간다 — 평가액은 같고 금융재산공제·결정세액이 바뀐다(명시 간편 항목 U-05와 같은 동작 · 유지 여부는 사용자 결정 대기).
+ *         숨은 V2에 §22② 최대주주 체크(isSection22MajorShareholder)가 남은 레거시도 ④가 그 체크를 직속 칸으로 이어받아
+ *         (Q-U24-1 결정 b · resolveSection22MajorShareholder) 금융재산(상속세 및 증여세법 §22②)에서 계속 빠진다 — 결정세액 그대로.
  * - ⑧: 종전엔 숨은 V2(편집 화면은 간편)를 검사해 고칠 칸 없는 오류를 냈고, 숨은 V1 0주는 보지 않아 ⑫ 400이었다.
  *       지금은 활성 모드(간편)의 V1만 본다 — ⑧ 차단 ↔ ⑫ 차단, ⑧ 통과 ↔ ⑫ 통과.
  */
@@ -144,7 +144,7 @@ describe("U-24 ④ — 레거시는 V2를 빼고 보낸다 · 결정세액은 �
   });
 });
 
-describe("U-24 ④ — 숨은 V2 §22② 최대주주 체크가 남은 레거시(결정세액이 바뀌는 경우)", () => {
+describe("U-24 ④ — 숨은 V2 §22② 최대주주 체크가 남은 레거시(Q-U24-1 b — 직속 칸으로 이어받기)", () => {
   const LEGACY_S22 = {
     ...LEGACY,
     unlistedStockValuationV2: { ...V2_CASE6, isSection22MajorShareholder: true },
@@ -172,11 +172,21 @@ describe("U-24 ④ — 숨은 V2 §22② 최대주주 체크가 남은 레거시
     };
   };
 
-  it("🔑 종전 ④(V2 포함 — §22② 제외) → 지금 ④(V2 strip — 금융재산 포함): 순금융 100,000,000 → 500,000,000 · 결정세액 999,100,000 → 968,060,000", async () => {
+  it("🔑 종전 ④(V2 포함 — §22② 제외) = 지금 ④(V2 strip + 직속 칸 true 이어받기): 순금융 100,000,000 · 결정세액 999,100,000(b 전 V2 strip만 하던 때 500,000,000 · 968,060,000)", async () => {
     const before = await run(LEGACY_S22);
-    const after = await run(resolveActiveUnlistedValuation(LEGACY_S22));
+    const stripped = resolveActiveUnlistedValuation(LEGACY_S22);
+    expect(stripped.unlistedStockValuationV2).toBeUndefined();
+    expect(stripped.isSection22MajorShareholder).toBe(true);
+    const after = await run(stripped);
     expect(before).toEqual({ netFinancialAssets: 100_000_000, valuated: 400_000_000, taxBase: 2_975_000_000, finalTax: 999_100_000 });
-    expect(after).toEqual({ netFinancialAssets: 500_000_000, valuated: 400_000_000, taxBase: 2_895_000_000, finalTax: 968_060_000 });
+    expect(after).toEqual(before);
+  });
+
+  it("직속 칸을 명시적으로 끈 레거시(false) — 직속 값 우선: 금융재산 포함 · 순금융 500,000,000 · 결정세액 968,060,000", async () => {
+    const off = { ...LEGACY_S22, isSection22MajorShareholder: false } as EstateItem;
+    const stripped = resolveActiveUnlistedValuation(off);
+    expect(stripped.isSection22MajorShareholder).toBe(false);
+    expect(await run(stripped)).toEqual({ netFinancialAssets: 500_000_000, valuated: 400_000_000, taxBase: 2_895_000_000, finalTax: 968_060_000 });
   });
 
   it("편집 화면 직속 §22② 토글(item.isSection22MajorShareholder)을 켜면 ④ 뒤에도 제외 — 종전 결정세액과 같다", async () => {

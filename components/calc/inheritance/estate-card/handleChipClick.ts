@@ -21,6 +21,7 @@ import {
   hasDistributableHeir,
   buildInitialHeirAllocations,
 } from "@/components/calc/inheritance/HeirAllocationInput";
+import { resolveSection22MajorShareholder } from "@/lib/calc/financial-deduction-resolver";
 import { cycleSection22, type ChipKey, type ChipState } from "./chip-config";
 
 export interface CreateChipClickHandlerParams {
@@ -71,12 +72,15 @@ export function createChipClickHandler({
     }
 
     if (chip.key === "major-shareholder") {
-      // 즉시 토글 (true ↔ undefined) — 주식 자산 §22② 배제
+      // 즉시 토글 (true ↔ undefined) — 주식 자산 §22② 배제.
+      // 끌 때 미입력(undefined)이 숨은 V2 체크 fallback으로 다시 켜지는 간편 항목은 명시 false로 끈다(Q-U24-1 b).
+      const isOn = resolveSection22MajorShareholder(item);
+      const offValue = resolveSection22MajorShareholder({ ...item, isSection22MajorShareholder: undefined })
+        ? false
+        : undefined;
       onUpdate({
         ...item,
-        isSection22MajorShareholder: item.isSection22MajorShareholder
-          ? undefined
-          : true,
+        isSection22MajorShareholder: isOn ? offValue : true,
       });
       return;
     }

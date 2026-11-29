@@ -51,6 +51,7 @@ import {
   resolveAssetToggleVisibility,
 } from "@/lib/calc/asset-toggle-visibility";
 import { shouldShowMajorShareholderChip } from "@/lib/calc/stock-valuation";
+import { resolveSection22MajorShareholder } from "@/lib/calc/financial-deduction-resolver";
 import {
   STOCK_CATEGORY_ICONS,
   STOCK_CATEGORY_LABELS,
@@ -230,9 +231,10 @@ function EstateCommonAttributesSectionInner({
 
       {/* §22② 최대주주 보유주식 금융재산공제 배제 토글 (D-3, F-1) */}
       {/* 상장·비상장V1(simple)에서만 렌더. 비상장V2(formal)는 UnlistedStockV2Card 내부 담당(S-4). */}
+      {/* 간편 판정 비상장주식은 직속 칸 미입력 시 숨은 V2 체크를 표시 fallback으로 읽는다(Q-U24-1 b · 저장값 불변) */}
       {showSection22Toggle && (
         <MajorShareholderStockToggle
-          checked={item.isSection22MajorShareholder ?? false}
+          checked={resolveSection22MajorShareholder(item)}
           onCheckedChange={(v) => onUpdate({ ...item, isSection22MajorShareholder: v })}
         />
       )}

@@ -27,6 +27,7 @@
  */
 
 import type { AssetCategory, EstateItem } from "./types/inheritance-gift.types";
+import { resolveUnlistedDisplayMode } from "./valuation/resolve-estate-item-value";
 
 // ============================================================
 // 카테고리별 §22 default 매핑 (상증령 §19①)
@@ -50,16 +51,39 @@ export const FINANCIAL_CATEGORY_DEFAULT: Partial<Record<AssetCategory, boolean>>
 // §22② 최대주주 배제 판정
 // ============================================================
 
+/** 간편평가로 판정되는 비상장주식(명시 simple · mode 미저장 레거시 V1 우선) — 엔진 모드 판정 단일 소스 */
+function isSimpleUnlisted(item: EstateItem): boolean {
+  return item.category === "unlisted_stock" && resolveUnlistedDisplayMode(item) === "simple";
+}
+
+/**
+ * §22② 직속 칸(EstateItem.isSection22MajorShareholder)의 유효값 — 편집 화면 토글·칩 표시와 ④ strip이 함께 쓴다.
+ *
+ * 간편 판정 비상장주식(Q-U24-1 결정 b): 직속 칸이 미입력(undefined)이면 숨은 V2 체크
+ * (unlistedStockValuationV2.isSection22MajorShareholder)를 이어받는다. §22②(최대주주 보유 주식등은
+ * 금융재산에 「포함되지 아니한다」)는 평가 방식과 상관없는 보유자 사실이라 정식 → 간편 전환으로 사라지면 안 된다.
+ * 직속 칸을 명시적으로 끈 값(false)은 그대로 존중한다(직속 칸 기본값은 undefined — 토글·칩만 값을 쓴다).
+ * 그 밖(상장·정식평가)은 직속 칸 그대로 — 정식평가는 V2 카드 토글이 담당한다(아래 OR).
+ */
+export function resolveSection22MajorShareholder(item: EstateItem): boolean {
+  if (isSimpleUnlisted(item)) {
+    return (item.isSection22MajorShareholder ?? item.unlistedStockValuationV2?.isSection22MajorShareholder) === true;
+  }
+  return item.isSection22MajorShareholder === true;
+}
+
 /**
  * §22② 최대주주 보유주식 배제 대상 여부 판정 (순수 함수).
  *
  * 상증법 §22② — 최대주주 보유 주식등은 금융재산공제 금융재산에 "포함되지 아니한다".
  *
- * OR 체크 두 경로:
- *   (a) 직속 EstateItem.isSection22MajorShareholder
+ * - 간편 판정 비상장주식: resolveSection22MajorShareholder(직속 칸 명시값 우선, 미입력이면 숨은 V2 체크)
+ *   — ④가 V2를 빼도 같은 값을 직속 칸에 싣는다(resolveActiveUnlistedValuation).
+ * - 그 밖: OR 체크 두 경로 (a) 직속 EstateItem.isSection22MajorShareholder
  *   (b) V2 nested unlistedStockValuationV2.isSection22MajorShareholder — 기존 호환 유지
  */
 export function isSection22MajorShareholderExcluded(item: EstateItem): boolean {
+  if (isSimpleUnlisted(item)) return resolveSection22MajorShareholder(item);
   return (
     item.isSection22MajorShareholder === true ||
     item.unlistedStockValuationV2?.isSection22MajorShareholder === true
