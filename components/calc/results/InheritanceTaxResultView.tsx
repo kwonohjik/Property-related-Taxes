@@ -5,7 +5,8 @@
  * 상속공제 상세 내역 섹션 → DeductionBreakdownSection 위임 (U1 분리)
  */
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
+import { useMemo } from "react";
 import { NavButton, CtaButton } from "@/components/calc/shared/WizardNav";
 import { RestartFromScratchButton } from "@/components/calc/shared/RestartFromScratchButton";
 import { generateResultPdf } from "@/lib/pdf/generate-result-pdf";

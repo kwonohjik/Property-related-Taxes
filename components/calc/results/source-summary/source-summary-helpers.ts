@@ -13,6 +13,7 @@ import {
   type EstateGroupKey,
 } from "./source-summary-constants";
 import { resolveEngineValuatedAmount, resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
+import { extractShares } from "@/lib/calc/stock-valuation-tool";
 
 // ============================================================
 // 평가금액 도출 — Table A 평가금액 열
@@ -53,7 +54,8 @@ function sumAreaM2(allocations?: HeirAllocation[]): number {
 export function formatQuantity(item: EstateItem): string {
   const cat = item.category;
   if (cat === "listed_stock" || cat === "unlisted_stock") {
-    const shares = item.listedStockShares ?? item.unlistedStockData?.ownedShares;
+    // 비상장은 엔진이 평가한 모드(V1·V2)의 주식수 (U-05 후속, extractShares 단일 헬퍼)
+    const shares = item.listedStockShares ?? (cat === "unlisted_stock" ? extractShares(item) : undefined);
     return shares && shares > 0 ? `${shares.toLocaleString()}주` : "";
   }
   if (isRealEstateCategory(cat)) {

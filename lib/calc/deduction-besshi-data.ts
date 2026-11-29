@@ -21,6 +21,7 @@ import {
   resolveFinancialDebt,
 } from "./financial-deduction-resolver";
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { extractShares } from "@/lib/calc/stock-valuation-tool";
 import { sortHeirs } from "./heir-allocation-summary";
 import type {
   FamilyBusinessInheritanceInput,
@@ -391,7 +392,8 @@ export interface Besshi1Data {
 
 /** 마. 수량(면적) 도출 — 주식: 주식수("N주"), 부동산: 면적("N㎡"). 단가 역산용 숫자도 반환. */
 function deriveFamilyBusinessQuantity(e: EstateItem): { quantity?: string; quantityNum?: number } {
-  const shares = e.listedStockShares ?? e.unlistedStockValuationV2?.ownedShares;
+  // 비상장은 엔진이 평가한 모드(V1·V2)의 주식수 — 평가액과 같은 쪽을 읽는다 (U-05 후속, extractShares 단일 헬퍼)
+  const shares = e.listedStockShares ?? (e.category === "unlisted_stock" ? extractShares(e) : undefined);
   if (shares != null && shares > 0) {
     return { quantity: `${shares.toLocaleString("ko-KR")}주`, quantityNum: shares };
   }

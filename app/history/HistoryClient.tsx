@@ -73,7 +73,7 @@ function formatDate(iso: string): string {
 }
 
 /** inputData에서 소재지·날짜 요약 추출 (세목별 필드명 상이) */
-function extractCardSummary(
+export function extractCardSummary(
   taxType: LocalTaxType,
   inputData: Record<string, unknown>
 ): { address: string | null; dateLabel: string | null } {

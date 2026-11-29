@@ -5,7 +5,8 @@
  * estateItems는 결과뷰가 활성 모드로 정제한 목록(resolveActiveUnlistedValuation 뒤)이다 —
  * 간편평가 항목에 남은 V2는 이미 빠져 있어 「비상장주식 별지4 부표3」을 가용으로 잡지 않는다.
  */
-import type { GiftTaxResult, EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { GiftPrintSectionId } from "@/lib/print/gift-print-sections";

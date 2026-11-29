@@ -54,6 +54,11 @@ import { computeStockValuation } from "@/lib/calc/stock-valuation";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import { filterUnlistedStockCandidates } from "@/lib/calc/unlisted-stock-valuation-lookup";
 import { extractStockValuationName } from "@/lib/storage/title-generator";
+import { extractCardSummary } from "@/app/history/HistoryClient";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { buildBesshi1Data } from "@/lib/calc/deduction-besshi-data";
+import { formatQuantity } from "@/components/calc/results/source-summary/source-summary-helpers";
+import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
@@ -331,5 +336,38 @@ describe("U-05 주식 평가 도구 — 평가조서·이력 제목", () => {
   it("이력 제목·목록 요약 — 간편이면 종목명, 정식이면 V2 법인명(수정 전 간편도 ㈜향기)", () => {
     expect(extractStockValuationName({ stockItems: [JSON.parse(JSON.stringify(STALE))] })).toBe("가나 주식");
     expect(extractStockValuationName({ stockItems: [JSON.parse(JSON.stringify(FORMAL))] })).toBe("㈜향기");
+  });
+
+  it("이력 목록 카드 요약 — 같은 헬퍼(간편이면 종목명, 정식이면 V2 법인명)", () => {
+    const summary = (stock: EstateItem) =>
+      extractCardSummary("stock_valuation", { stockItems: [JSON.parse(JSON.stringify(stock))], valuationDate: "2024-01-20" });
+    expect(summary(STALE).address).toBe("가나 주식");
+    expect(summary(FORMAL).address).toBe("㈜향기");
+  });
+});
+
+describe("U-05 후속 — 수량 칸은 엔진이 평가한 모드의 주식수를 읽는다", () => {
+  /** 정식평가 명시 + 간편 복귀용 V1(10,000주)이 남은 항목 */
+  const FORMAL_WITH_V1: EstateItem = { ...FORMAL, unlistedStockData: STALE.unlistedStockData };
+  function besshi1Row(stock: EstateItem, amount: number) {
+    const result = {
+      deductionDetail: { familyBusinessDetail: { deduction: 100_000_000, operatingYears: 20 } },
+      valuationResults: [{ estateItemId: stock.id, valuatedAmount: amount }],
+    } as unknown as InheritanceTaxResult;
+    return buildBesshi1Data(result, [{ ...stock, familyBusinessCategory: "corporate_stock" }])!.assetRows[0];
+  }
+
+  it("별지1 가업상속 재산 — 간편 10,000주·단가 40,000 / 정식 26,000주(수정 전 간편도 V2 26,000주·단가 15,384)", () => {
+    const simple = besshi1Row(STALE, 400_000_000);
+    expect(simple.quantity).toBe("10,000주");
+    expect(simple.unitPrice).toBe(40_000);
+    expect(besshi1Row(resolveActiveUnlistedValuation(STALE), 400_000_000).quantity).toBe("10,000주");
+    expect(besshi1Row(resolveActiveUnlistedValuation(FORMAL_WITH_V1), 340_392_000).quantity).toBe("26,000주");
+  });
+
+  it("상속개시자료 요약 수량 — 간편 10,000주 / 정식 26,000주(수정 전 정식은 V1 10,000주 또는 빈칸)", () => {
+    expect(formatQuantity(STALE)).toBe("10,000주");
+    expect(formatQuantity(FORMAL_WITH_V1)).toBe("26,000주");
+    expect(formatQuantity(resolveActiveUnlistedValuation(FORMAL_WITH_V1))).toBe("26,000주");
   });
 });
