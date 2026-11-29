@@ -535,10 +535,18 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
         {result.reductionAmount > 0 && (
           <>
             <TaxRow
-              label={`${result.reductionType === "first_home" ? "생애최초" : "자경농지"} 감면 (-)`}
+              label={`${result.reductionType === "first_home" ? "생애최초" : "자경농지"} 감면 — 취득세 (-)`}
               amount={result.reductionAmount}
               sub
             />
+            {/* 지방세법 §151①1호 다목1) — 취득세 감면율로 지방교육세 감면 */}
+            {(result.localEducationTaxReduction ?? 0) > 0 && (
+              <TaxRow label="지방교육세 감면 (-)" amount={result.localEducationTaxReduction ?? 0} sub />
+            )}
+            {/* 농어촌특별세법 §5①1호 — 감면세액 × 20% */}
+            {(result.ruralSpecialTaxOnReduction ?? 0) > 0 && (
+              <TaxRow label="감면분 농어촌특별세 (+)" amount={result.ruralSpecialTaxOnReduction ?? 0} sub />
+            )}
             <TaxRow
               label="감면 후 최종 납부세액"
               amount={result.totalTaxAfterReduction}

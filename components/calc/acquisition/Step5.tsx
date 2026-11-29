@@ -221,7 +221,7 @@ export function Step5({
         <ToggleCard
           tone="violet"
           title="수도권 외 도시지역 외 읍·면 지역 소재"
-          description="농특세 비과세 한도 100㎡ 적용 (기본 85㎡에서 확대) — 농어촌특별세법 §4②6호"
+          description="농특세 비과세 한도 100㎡ 적용 (기본 85㎡에서 확대) — 농어촌특별세법 시행령 §4⑤ · 「주택법」 §2 6호 국민주택 규모"
           checked={form.isRuralRegion}
           onCheckedChange={(v) => set("isRuralRegion", v)}
         />

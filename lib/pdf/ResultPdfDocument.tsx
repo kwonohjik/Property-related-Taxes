@@ -130,7 +130,13 @@ function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionId
           <View style={s.rowBg}><Text style={s.lbl}>총 납부세액 (감면 전)</Text><Text style={s.valAccent}>{fmt(r.totalTax)}</Text></View>
         )}
         {num(r.reductionAmount) !== undefined && (r.reductionAmount as number) > 0 && (
-          <View style={s.row}><Text style={s.lbl}>생애최초 감면</Text><Text style={s.val}>- {fmt(r.reductionAmount)}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>{r.reductionType === "self_cultivation" ? "자경농지 감면 — 취득세" : "생애최초 감면 — 취득세"}</Text><Text style={s.val}>- {fmt(r.reductionAmount)}</Text></View>
+        )}
+        {num(r.localEducationTaxReduction) !== undefined && (r.localEducationTaxReduction as number) > 0 && (
+          <View style={s.row}><Text style={s.lbl}>지방교육세 감면</Text><Text style={s.val}>- {fmt(r.localEducationTaxReduction)}</Text></View>
+        )}
+        {num(r.ruralSpecialTaxOnReduction) !== undefined && (r.ruralSpecialTaxOnReduction as number) > 0 && (
+          <View style={s.row}><Text style={s.lbl}>감면분 농어촌특별세</Text><Text style={s.val}>+ {fmt(r.ruralSpecialTaxOnReduction)}</Text></View>
         )}
         {num(r.totalTaxAfterReduction) !== undefined && (r.reductionAmount as number) > 0 && (
           <View style={s.rowLast}><Text style={s.lbl}>감면 후 납부세액</Text><Text style={s.val}>{fmt(r.totalTaxAfterReduction)}</Text></View>
