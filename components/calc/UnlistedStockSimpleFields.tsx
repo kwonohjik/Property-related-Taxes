@@ -33,6 +33,8 @@ import type { EstateItem, UnlistedStockData, UnlistedAssetValueOnlyReason } from
 import { UnlistedStockSpecialReasonSection } from "@/components/calc/inheritance/UnlistedStockSpecialReasonSection";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { section54_1FloorPercentLabel } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
+import { section54_1EraNotices } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 
 // ============================================================
 // §54④ 호별 분류 — 1·2·6호(무조건 순자산) / 3·5호(단서 조건부) / undefined(본칙)
@@ -167,6 +169,8 @@ interface UnlistedPreviewProps {
   isMinValueApplied: boolean;
   /** 회사 전체 3년 가중평균 순손익 (§56①) — 1주당 순손익가치 산출근거 표시용 */
   companyWeightedNetIncome?: number;
+  /** §54①·④ 평가기준일 연혁 고지 (section54_1EraNotices · U-19) */
+  eraNotices?: string[];
 }
 
 export function UnlistedStockPreview({
@@ -176,6 +180,7 @@ export function UnlistedStockPreview({
   isDeficit,
   isMinValueApplied,
   companyWeightedNetIncome,
+  eraNotices,
 }: UnlistedPreviewProps) {
   const totalValue = preview.perShareFinalValue * ownedShares;
   const iw = isRealEstateHeavy ? 2 : 3;
@@ -183,6 +188,9 @@ export function UnlistedStockPreview({
   const goodwill = preview.goodwill;
   const hasGoodwill = goodwill.goodwillFinal > 0;
   const [goodwillOpen, setGoodwillOpen] = useState(false);
+  // §54① 단서 하한율 — 평가기준일 연혁(U-19). 0이면 하한 없음.
+  const hasMinFloor = preview.perShareMinRate > 0;
+  const minPct = section54_1FloorPercentLabel(preview.perShareMinRate);
 
   return (
     <div className="rounded-md bg-gray-50 dark:bg-gray-800 px-3 py-3 text-xs space-y-1.5">
@@ -258,8 +266,8 @@ export function UnlistedStockPreview({
         <span>{preview.perShareWeightedValue.toLocaleString()}</span>
       </div>
       <div className="flex justify-between text-gray-600 dark:text-gray-400">
-        <span>최소값 (순자산가치 × 80%)</span>
-        <span>{preview.perShareMinValue.toLocaleString()}</span>
+        <span>{hasMinFloor ? `최소값 (순자산가치 × ${minPct})` : "최소값 (평가기준일 2017.4.1. 전 — 하한 없음)"}</span>
+        <span>{hasMinFloor ? preview.perShareMinValue.toLocaleString() : "—"}</span>
       </div>
       <div className="flex justify-between font-semibold text-gray-700 dark:text-gray-200 border-t border-gray-200 dark:border-gray-700 pt-1">
         <span>1주당 최종 평가액</span>
@@ -277,7 +285,7 @@ export function UnlistedStockPreview({
       {/* 경고 메시지 */}
       {isDeficit && (
         <p className="text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded px-2 py-1 mt-1">
-          ⚠️ 적자법인 — 순손익가치 0 적용, 최소값(순자산 80%) 기준
+          ⚠️ 적자법인 — 순손익가치 0 적용{hasMinFloor ? `, 최소값(순자산 ${minPct}) 기준` : ""}
           {goodwill.excludedByLaw === "continuous_loss_3y" && " · 영업권 미가산 (§55③ 3호)"}
         </p>
       )}
@@ -289,9 +297,14 @@ export function UnlistedStockPreview({
       )}
       {isMinValueApplied && !isDeficit && (
         <p className="text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded px-2 py-1 mt-1">
-          ⚠️ 가중평균 &lt; 최소값 — 순자산가치 80% 최소값 적용
+          ⚠️ 가중평균 &lt; 최소값 — 순자산가치 {minPct} 최소값 적용
         </p>
       )}
+      {eraNotices?.map((n) => (
+        <p key={n} data-testid="simple-preview-era-notice" className="text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded px-2 py-1 mt-1">
+          ⚠️ {n}
+        </p>
+      ))}
     </div>
   );
 }
@@ -535,7 +548,9 @@ export function UnlistedStockSimpleFields({
             </p>
             {weightedNetIncomePreview <= 0 && (
               <p className="text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded px-2 py-1">
-                ⚠️ 적자법인 — 순손익가치 0 적용, 최소값(순자산 80%) 기준
+                ⚠️ 적자법인 — 순손익가치 0 적용
+                {(preview?.perShareMinRate ?? 0.8) > 0 &&
+                  `, 최소값(순자산 ${section54_1FloorPercentLabel(preview?.perShareMinRate)}) 기준`}
               </p>
             )}
           </div>
@@ -608,8 +623,9 @@ export function UnlistedStockSimpleFields({
           ownedShares={data.ownedShares}
           isRealEstateHeavy={isRealEstateHeavy}
           isDeficit={isDeficit}
-          isMinValueApplied={preview.perShareFinalValue === preview.perShareMinValue}
+          isMinValueApplied={preview.perShareMinRate > 0 && preview.perShareFinalValue === preview.perShareMinValue}
           companyWeightedNetIncome={resolvedNetIncome}
+          eraNotices={section54_1EraNotices(toOptionalDate(valuationDate))}
         />
       )}
     </div>

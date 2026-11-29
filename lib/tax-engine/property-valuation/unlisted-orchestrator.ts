@@ -61,6 +61,9 @@ import { safeMultiply } from "@/lib/tax-engine/tax-utils";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { SECTION_53_8_2_FAIL_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 import { hasSection54_4Proviso } from "./section-54-4-proviso-era";
+import { resolveSection54_1FloorRate } from "./section-54-1-floor-era";
+import { section54_1EraNotices } from "./section-54-1-floor-era";
+import { section54_1FloorPercentLabel } from "./section-54-1-floor-era";
 import { maxShareholderPremiumEraNotices } from "./max-shareholder-premium-era";
 import { resolveSection54_4_2ByBusinessStart } from "./section-54-4-2-business-period";
 import { isSection54_4_2ByBusinessStart } from "./section-54-4-2-business-period";
@@ -76,6 +79,8 @@ export function evaluateUnlistedStockV2(
   const appliedRules: string[] = ["상증법 §63 ① 1호 나목 + 상증령 §54 ①"];
   const capRate = input.capitalizationRate > 0 ? input.capitalizationRate : 0.10;
   const goodwillRate = input.goodwillRate ?? 0.10;
+  // U-19 — §54① 단서 하한율은 평가기준일 연혁대로(2017.4.1. 전 없음 · 2018.3.31.까지 70% · 그 뒤 80%)
+  const floorRate = resolveSection54_1FloorRate(toOptionalDate(input.evaluationDate));
 
   // U-10 — §54④2호(사업개시 전·사업개시 후 3년 미만)는 사업개시일로 판정한다(무조건 사유 · 휴업·폐업은 사용자 선택).
   const businessPeriod = resolveSection54_4_2ByBusinessStart(input.businessStartDate, input.evaluationDate);
@@ -238,6 +243,7 @@ export function evaluateUnlistedStockV2(
       netIncomePerShare,
       isRealEstateHeavy: input.isRealEstateHeavy,
       valuationBasis: netAssetOnlyUnconditional ? "net_asset_only" : "weighted",
+      floorRate,
     },
     input.otherUnlistedHoldings,
   );
@@ -295,7 +301,7 @@ export function evaluateUnlistedStockV2(
     netAssetPerShare,
     input.isRealEstateHeavy,
   );
-  let netAssetFloor80 = calcNetAssetFloor80(netAssetPerShare);
+  let netAssetFloor80 = calcNetAssetFloor80(netAssetPerShare, floorRate);
 
   let finalPerShareValue: number;
   let netAssetFloorApplied = false;
@@ -311,10 +317,11 @@ export function evaluateUnlistedStockV2(
       netIncomeValuePerShare: netIncomePerShare,
       isRealEstateHeavy: input.isRealEstateHeavy,
       netAssetOnly: netAssetOnlyUnconditional,
+      floorRate,
     });
     weightedAvgPerShare = sr.weightedSelfRef;
     netAssetPerShare = sr.selfRefNetAssetPerShare; // self-ref ④
-    netAssetFloor80 = Number((BigInt(sr.selfRefNetAssetPerShare) * 4n) / 5n);
+    netAssetFloor80 = calcNetAssetFloor80(sr.selfRefNetAssetPerShare, floorRate);
     finalPerShareValue = sr.finalPerShareValue;
     netAssetFloorApplied = sr.floor80Applied;
     appliedRules.push(
@@ -322,10 +329,10 @@ export function evaluateUnlistedStockV2(
     );
     if (sr.floor80Applied) {
       appliedRules.push(
-        "재재산-616 — 가중평균이 순자산가치의 80% 미만 → 순자산가치 80% 자기참조 재계산",
+        `재재산-616 — 가중평균이 순자산가치의 ${section54_1FloorPercentLabel(floorRate)} 미만 → 순자산가치 ${section54_1FloorPercentLabel(floorRate)} 자기참조 재계산`,
       );
       warnings.push(
-        "자기주식 일시보유 — 손익가치가 낮아 1주당 순자산가치의 80%로 평가(순자산가치 재계산).",
+        `자기주식 일시보유 — 손익가치가 낮아 1주당 순자산가치의 ${section54_1FloorPercentLabel(floorRate)}로 평가(순자산가치 재계산).`,
       );
     }
     treasuryStockApplied = {
@@ -374,7 +381,7 @@ export function evaluateUnlistedStockV2(
     }
 
     if (netAssetFloorApplied) {
-      appliedRules.push("§54① 단서 — 80% 하한 발동");
+      appliedRules.push(`§54① 단서 — ${section54_1FloorPercentLabel(floorRate)} 하한 발동`);
     }
 
     if (input.treasuryStock?.purpose === "cancellation") {
@@ -476,6 +483,8 @@ export function evaluateUnlistedStockV2(
   });
   appliedRules.push(...businessPeriodNotices.appliedRules);
   warnings.push(...businessPeriodNotices.warnings);
+  // U-19 — §54① 단서 하한 연혁·§54④ 호 구성(2018.2.13. 전) 고지
+  warnings.push(...section54_1EraNotices(toOptionalDate(input.evaluationDate)));
 
   // 경고 메시지
   if (goodwill.excludedByLaw) {
@@ -526,6 +535,7 @@ export function evaluateUnlistedStockV2(
     netIncomePerShare,
     weightedAvgPerShare,
     netAssetFloor80,
+    netAssetFloorRate: floorRate,
     finalPerShareValue,
     perShareValueNonMaxShareholder: premium.perShareValueNonMaxShareholder,
     premiumPerShare: premium.premiumPerShare,

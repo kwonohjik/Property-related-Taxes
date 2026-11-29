@@ -113,7 +113,7 @@ export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionP
                 }
                 value={fmt(result.weightedAvgPerShare)}
               />
-              <ResultTableRow testid="p1-⑥-㉯" cellNum="⑥㉯" label={BESSHI_P1_SECTION3.netAssetFloor80} value={fmt(result.netAssetFloor80)} />
+              <ResultTableRow testid="p1-⑥-㉯" cellNum="⑥㉯" label={BESSHI_P1_SECTION3.netAssetFloor80(result.netAssetFloorRate)} value={fmt(result.netAssetFloor80)} />
               {/* 공식 순서: ⑦ 헤더 → ㉮(⑥×할증율) → ㉯(⑥+㉮) */}
               {result.premiumRate > 0 ? (
                 <>

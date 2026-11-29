@@ -88,7 +88,7 @@ describe("solveSelfReferentialValuation (일시보유 자기참조)", () => {
   it("C-02 일반법인 → 71,739", () => {
     const r = solveSelfReferentialValuation({
       netAssetTotal: A, treasuryShares: T, totalShares: N,
-      netIncomeValuePerShare: P, isRealEstateHeavy: false, netAssetOnly: false,
+      netIncomeValuePerShare: P, isRealEstateHeavy: false, netAssetOnly: false, floorRate: 0.8,
     });
     expect(r.weightedSelfRef).toBe(71_739);
     expect(r.selfRefNetAssetPerShare).toBe(74_347);
@@ -99,7 +99,7 @@ describe("solveSelfReferentialValuation (일시보유 자기참조)", () => {
   it("C-05 80% 하한 재계산 (p=0) → 57,142", () => {
     const r = solveSelfReferentialValuation({
       netAssetTotal: A, treasuryShares: T, totalShares: N,
-      netIncomeValuePerShare: 0, isRealEstateHeavy: false, netAssetOnly: false,
+      netIncomeValuePerShare: 0, isRealEstateHeavy: false, netAssetOnly: false, floorRate: 0.8,
     });
     expect(r.weightedSelfRef).toBe(26_086);
     expect(r.selfRefNetAssetPerShare).toBe(65_217);
@@ -111,7 +111,7 @@ describe("solveSelfReferentialValuation (일시보유 자기참조)", () => {
   it("C-06 부동산과다보유 → 72,727", () => {
     const r = solveSelfReferentialValuation({
       netAssetTotal: A, treasuryShares: T, totalShares: N,
-      netIncomeValuePerShare: P, isRealEstateHeavy: true, netAssetOnly: false,
+      netIncomeValuePerShare: P, isRealEstateHeavy: true, netAssetOnly: false, floorRate: 0.8,
     });
     expect(r.finalPerShareValue).toBe(72_727);
   });
@@ -119,7 +119,7 @@ describe("solveSelfReferentialValuation (일시보유 자기참조)", () => {
   it("C-07 순자산단독 → 75,000", () => {
     const r = solveSelfReferentialValuation({
       netAssetTotal: A, treasuryShares: T, totalShares: N,
-      netIncomeValuePerShare: P, isRealEstateHeavy: false, netAssetOnly: true,
+      netIncomeValuePerShare: P, isRealEstateHeavy: false, netAssetOnly: true, floorRate: 0.8,
     });
     expect(r.finalPerShareValue).toBe(75_000);
   });

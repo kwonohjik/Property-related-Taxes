@@ -27,6 +27,7 @@ import {
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { VALUATION } from "@/lib/tax-engine/legal-codes";
+import { section54_1FloorPercentLabel } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
 import type { AgencyType, EstimatedProfitResult } from "@/lib/tax-engine/property-valuation/estimated-profit-section-56-2";
@@ -91,6 +92,9 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
   const preIpoClause = preIpoIsAssoc ? "§63②2호" : "§63②1호";
   const preIpoLaw = preIpoIsAssoc ? "상증법 §63②2호 + 상증령 §57②" : "상증법 §63②1호 + 상증령 §57①";
   const preIpoLabel = preIpoIsAssoc ? "거래소 상장신청·협회 등록 준비" : "기업공개 준비";
+  // U-19 — §54① 단서 하한율(평가기준일 연혁). 0이면 하한 없음(2017.4.1. 전).
+  const hasFloor = (result.netAssetFloorRate ?? 0.8) > 0;
+  const floorPct = section54_1FloorPercentLabel(result.netAssetFloorRate);
 
   return (
     <div className="rounded-lg border border-indigo-300 bg-indigo-50/60 p-4 space-y-3 dark:bg-indigo-950/40">
@@ -247,9 +251,13 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
         />
         <ResultRow
           cellNum="⑥-㉡"
-          label="80% 하한"
-          value={`${fmt(result.netAssetFloor80)}원`}
-          hint={`④ × 80%${result.netAssetFloorApplied ? " (★ 발동)" : ""}`}
+          label={hasFloor ? `${floorPct} 하한` : "하한 없음"}
+          value={hasFloor ? `${fmt(result.netAssetFloor80)}원` : "—"}
+          hint={
+            hasFloor
+              ? `④ × ${floorPct}${result.netAssetFloorApplied ? " (★ 발동)" : ""}`
+              : "평가기준일 2017.4.1. 전 — §54① 단서 시행 전"
+          }
           law="상증령 §54 ① 단서"
         />
         <ResultRow
@@ -259,7 +267,7 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
           hint={
             result.preIpoListingResult?.applied
               ? `${preIpoClause} ${preIpoLabel} — 공모가격 ${fmt(result.preIpoListingResult.publicOfferingPrice)}원과 보충적평가 ${fmt(result.preIpoListingResult.supplementaryValue)}원 중 큰 금액`
-              : `⑥-㉠과 ⑥-㉡ 중 큰 금액${result.netAssetFloorApplied ? " — 80% 하한 우선" : " — 가중평균 우선"}`
+              : `⑥-㉠과 ⑥-㉡ 중 큰 금액${result.netAssetFloorApplied ? ` — ${floorPct} 하한 우선` : " — 가중평균 우선"}`
           }
           law={result.preIpoListingResult?.applied ? preIpoLaw : "상증령 §54 ①"}
           emphasized
@@ -282,8 +290,8 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
                 </p>
                 {result.treasuryStockApplied.floor80SelfReferentialApplied && (
                   <p className="leading-snug">
-                    손익가치가 낮아 1주당 순자산가치의 80%로 평가 — 순자산가치를 80%로 재계산해
-                    {" "}{fmt(result.treasuryStockApplied.floor80NetAssetValue ?? 0)}원의 80%를 1주당 평가액으로 적용 (재재산-616).
+                    손익가치가 낮아 1주당 순자산가치의 {floorPct}로 평가 — 순자산가치를 {floorPct}로 재계산해
+                    {" "}{fmt(result.treasuryStockApplied.floor80NetAssetValue ?? 0)}원의 {floorPct}를 1주당 평가액으로 적용 (재재산-616).
                   </p>
                 )}
               </>

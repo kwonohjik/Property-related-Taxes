@@ -23,6 +23,9 @@
  * Design: docs/02-design/features/inheritance-unlisted-stock-cross-holding.engine.design.md
  */
 
+import type { Section54_1FloorRate } from "./section-54-1-floor-era";
+import { section54_1FloorTenths } from "./section-54-1-floor-era";
+
 // ─────────────────────────────────────────────────────────────────
 // 공개 타입
 // ─────────────────────────────────────────────────────────────────
@@ -197,7 +200,14 @@ function issuerValueCoef(node: CrossHoldingNode): { base: Rat; slope: Rat } {
   return { base: rat(3 * rho, 5), slope: rat(2, 5) };
 }
 
-export function solveCrossHolding(nodes: CrossHoldingNode[]): CrossHoldingSolution {
+/**
+ * @param floorRate §54① 단서 하한율 — 평가기준일 연혁(resolveSection54_1FloorRate · U-19). 생략 시 현행 80%.
+ *   보유주식 발행법인도 평가대상과 같은 평가기준일로 평가하므로 모든 노드에 같은 율을 쓴다.
+ */
+export function solveCrossHolding(
+  nodes: CrossHoldingNode[],
+  floorRate: Section54_1FloorRate = 0.8,
+): CrossHoldingSolution {
   const warnings: string[] = [];
   if (nodes.length === 0) {
     return { perShareNetAsset: {}, perShareSupplementary: {}, heldValuation: [], warnings };
@@ -275,12 +285,14 @@ export function solveCrossHolding(nodes: CrossHoldingNode[]): CrossHoldingSoluti
       const weighted = node.isRealEstateHeavy
         ? rDiv(rAdd(rMul(rat(3), alphaRat[i]), rat(2 * rho)), rat(5))
         : rDiv(rAdd(rMul(rat(2), alphaRat[i]), rat(3 * rho)), rat(5));
-      // §54① 단서: 가중평균 < 순자산가치×80%이면 순자산가치×80%(=α×4/5)를 가액으로.
+      // §54① 단서: 가중평균 < 순자산가치×하한율이면 순자산가치×하한율(=α×k/10)을 가액으로.
       // 비순환 노드에만 적용 — 순환 노드는 선형해 정합 위해 현행(하한 미적용) 유지.
-      if (reachesSelf(i)) {
+      // 하한율 0(평가기준일 2017.4.1. 전)이면 하한 없음 (U-19).
+      const k = section54_1FloorTenths(floorRate);
+      if (reachesSelf(i) || k === 0) {
         supp = weighted;
       } else {
-        const floor80 = rDiv(rMul(rat(4), alphaRat[i]), rat(5));
+        const floor80 = rDiv(rMul(rat(k), alphaRat[i]), rat(10));
         supp = rLt(weighted, floor80) ? floor80 : weighted;
       }
     }
@@ -330,6 +342,8 @@ export interface CrossHoldingTargetParams {
   netIncomePerShare: number;
   isRealEstateHeavy: boolean;
   valuationBasis: "weighted" | "net_asset_only";
+  /** §54① 단서 하한율 (U-19) — 생략 시 현행 80% */
+  floorRate?: Section54_1FloorRate;
 }
 
 const TARGET_ID = "__TARGET__";
@@ -411,7 +425,7 @@ export function evaluateCrossHoldingReflection(
     });
   }
 
-  const solution = solveCrossHolding(nodes);
+  const solution = solveCrossHolding(nodes, target.floorRate);
   warnings.push(...solution.warnings);
 
   const appliedHoldings = overTen.map((h) => {

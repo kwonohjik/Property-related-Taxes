@@ -172,7 +172,7 @@ function Page1Cover({ input, result, taxKind }: { input: UnlistedStockValuationI
               }
               value={result.weightedAvgPerShare}
             />
-            <ResultRow cellNum="⑥㉯" label={BESSHI_P1_SECTION3.netAssetFloor80} value={result.netAssetFloor80} />
+            <ResultRow cellNum="⑥㉯" label={BESSHI_P1_SECTION3.netAssetFloor80(result.netAssetFloorRate)} value={result.netAssetFloor80} />
             {/* 공식 순서: ⑦ 헤더 → ㉮(⑥×할증율) → ㉯(⑥+㉮) */}
             {result.premiumRate > 0 ? (
               <>

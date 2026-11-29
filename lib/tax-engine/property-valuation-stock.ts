@@ -7,7 +7,7 @@
  * 비상장주식 (§63 ①1호 다목 + 시행령 §54):
  *   1주당 가치 = (순손익가치 × 3 + 순자산가치 × 2) ÷ 5
  *   부동산과다보유법인: (순손익가치 × 2 + 순자산가치 × 3) ÷ 5
- *   최소값: 순자산가치 × 80%
+ *   최소값: 순자산가치 × 하한율 (§54① 단서 — 평가기준일 연혁: 2017.4.1. 전 없음·2018.3.31.까지 70%·그 뒤 80%, U-19)
  *   최댓값: 순자산가치 × 300% (상한 적용 여부는 실무 논란 → 상한 미적용 원칙)
  */
 
@@ -30,6 +30,7 @@ import type {
   UnlistedNetAssetOnlyReason,
 } from "./types/unlisted-stock-valuation.types";
 import { hasSection54_4Proviso } from "./property-valuation/section-54-4-proviso-era";
+import { resolveSection54_1FloorRate } from "./property-valuation/section-54-1-floor-era";
 
 // ============================================================
 // 비상장주식 평가 가중치 상수 (시행령 §54)
@@ -42,9 +43,6 @@ const GENERAL_NET_ASSET_WEIGHT  = 2;   // 2/5 = 40%
 /** 부동산과다보유법인: 순손익가치 40%, 순자산가치 60% */
 const REAL_ESTATE_HEAVY_INCOME_WEIGHT = 2; // 2/5 = 40%
 const REAL_ESTATE_HEAVY_ASSET_WEIGHT  = 3; // 3/5 = 60%
-
-/** 최소 평가 비율: 순자산가치의 80% */
-const MIN_VALUE_RATE = 0.80;
 
 /** 자본환원율 기본값 (연 10%) */
 const DEFAULT_CAPITALIZATION_RATE = 0.10;
@@ -203,6 +201,8 @@ export function calcUnlistedStockPerShareValue(
   perShareAssetValue: number;
   perShareWeightedValue: number;
   perShareMinValue: number;
+  /** §54① 단서 하한율 — 평가기준일 연혁(0·0.7·0.8). 날짜 미전달 시 0.8 (U-19) */
+  perShareMinRate: 0 | 0.7 | 0.8;
   perShareFinalValue: number;
   /** 영업권 평가 결과 (§59②) — 산출근거·§55③ 배제 사유 echo */
   goodwill: UnlistedGoodwillResult;
@@ -276,8 +276,9 @@ export function calcUnlistedStockPerShareValue(
     (perShareIncomeValue * iw + perShareAssetValue * aw) / totalWeight,
   );
 
-  // 최소값: 순자산가치의 80% (§54① 단서)
-  const perShareMinValue = applyRate(perShareAssetValue, MIN_VALUE_RATE);
+  // 최소값: 순자산가치 × 하한율 (§54① 단서 — 평가기준일 연혁 · U-19). 하한율 0이면 하한 없음(0).
+  const perShareMinRate = resolveSection54_1FloorRate(evaluationDate);
+  const perShareMinValue = applyRate(perShareAssetValue, perShareMinRate);
 
   // §54④ 순자산가치만 적용 분기 — 1호·2호·6호 무조건, 3호·5호 단서
   let perShareFinalValue: number;
@@ -300,7 +301,7 @@ export function calcUnlistedStockPerShareValue(
         break;
     }
   } else {
-    // 기본 §54① 본칙: max(가중평균, 1주당 순자산가치 × 80%)
+    // 기본 §54① 본칙: max(가중평균, 1주당 순자산가치 × 하한율)
     perShareFinalValue = Math.max(perShareWeightedValue, perShareMinValue);
   }
 
@@ -309,6 +310,7 @@ export function calcUnlistedStockPerShareValue(
     perShareAssetValue,
     perShareWeightedValue,
     perShareMinValue,
+    perShareMinRate,
     perShareFinalValue,
     goodwill,
     netAssetWithGoodwill,

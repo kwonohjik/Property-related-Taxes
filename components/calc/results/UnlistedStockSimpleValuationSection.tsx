@@ -18,6 +18,7 @@ import { calcUnlistedStockPerShareValue } from "@/lib/tax-engine/property-valuat
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { section54_1FloorPercentLabel } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 
 export interface UnlistedStockSimpleValuationSectionProps {
   estateItems: EstateItem[];
@@ -97,8 +98,12 @@ export function UnlistedStockSimpleValuationSection({
                     <td className={AMT}>{formatKRW(v.perShareWeightedValue)}</td>
                   </tr>
                   <tr className="border-b border-border/60">
-                    <th className={LBL}>순자산가치 80% 하한 (§54①)</th>
-                    <td className={AMT}>{formatKRW(v.perShareMinValue)}</td>
+                    <th className={LBL}>
+                      {v.perShareMinRate > 0
+                        ? `순자산가치 ${section54_1FloorPercentLabel(v.perShareMinRate)} 하한 (§54①)`
+                        : "순자산가치 하한 (§54① — 평가기준일 2017.4.1. 전 하한 없음)"}
+                    </th>
+                    <td className={AMT}>{v.perShareMinRate > 0 ? formatKRW(v.perShareMinValue) : "—"}</td>
                   </tr>
                   <tr className="border-b border-border font-semibold">
                     <th className={LBL}>1주당 평가액</th>

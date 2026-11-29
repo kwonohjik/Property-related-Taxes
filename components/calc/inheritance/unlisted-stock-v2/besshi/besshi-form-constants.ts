@@ -14,6 +14,7 @@
  *   보험사 입력 시 다(⑧−⑲) = 엔진 netAssetBeforeGoodwill → 마(다+라) 자기일관 성립.
  */
 
+import { section54_1FloorPercentLabel } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 import type {
   UnlistedNetAssetOnlyReason,
   FiscalYearBreakdown,
@@ -58,8 +59,11 @@ export const BESSHI_P1_SECTION3 = {
   weightedAvgNormal: "[{(④×2)+(⑤×3)}÷5]",
   /** ⑥㉮ 가중평균 — 부동산과다보유법인 병기 각주 */
   weightedAvgRealEstateNote: "* 부동산과다보유법인 [{(④×3)+(⑤×2)}÷5]",
-  /** ⑥㉯ 80% 하한 */
-  netAssetFloor80: "1주당 순자산가액(④)의 80%",
+  /** ⑥㉯ 순자산가치 하한 — 하한율은 평가기준일 연혁(result.netAssetFloorRate · U-19). 0이면 하한 없음 */
+  netAssetFloor80: (rate: number | undefined) =>
+    rate === 0
+      ? "1주당 순자산가액(④)의 하한 없음 (평가기준일 2017.4.1. 전)"
+      : `1주당 순자산가액(④)의 ${section54_1FloorPercentLabel(rate)}`,
   /** ⑦ 헤더 — 최대주주등 해당 시 */
   maxShareholderHeader: "최대주주등에 해당하는 경우 1주당 평가액",
   /** ⑦㉮ 할증분 (⑥ × 할증율) */
