@@ -20,6 +20,8 @@ import type {
   FiscalYearBreakdown,
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { UnlistedPremiumExclusionReason } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
+import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
+import { renderDelta } from "./BesshiSharedAtoms";
 import { STOCK_PREMIUM_EXCLUSION_SHORT_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 
 // ─────────────────────────────────────────────────────────────────
@@ -294,18 +296,33 @@ export const BESSHI_P5_SECTION6 = {
   // col3 동적 포맷터
   ratePct: (rate: number) => `${(rate * 100).toFixed(0)}%`,
   durationLabel2: (years: number) => `${years}년`,
+  // 합병 합산 행 부기 — 상증통 63-56…12 (합병법인 + 피합병법인 순손익액 합계)
+  mergerRowNote: (acquirer: number, target: number) =>
+    `합병 합산(상증통 63-56…12) · 합병법인 ${renderDelta(acquirer)} ${target < 0 ? "−" : "+"} 피합병법인 안분 ${Math.abs(target).toLocaleString("ko-KR")}`,
 } as const;
 
 /**
  * 제5쪽 가.①②③ 행 — 화면·PDF 단일 출처 (U-20 후속).
  * 가.는 상증규 §17의3②로 1년 환산한 회사 전체 순손익액을 3:2:1 가중평균한다(엔진 annualizedCompanyNetIncome).
  * 행도 같은 환산값을 적어 「(① × 3 + ② × 2 + ③) / 6」이 가.를 재현하게 하고, 환산한 행은 환산 전 금액을 부기한다.
+ * 합병 합산(엔진 mergerResult — 연환산과 상호배타)이면 가.는 합산 순손익액(combined)의 가중평균이므로
+ * 행도 combined를 적고, 피합병 안분액이 있는 연도에 합병법인·피합병법인 내역을 부기한다(상증통 63-56…12).
  */
 export function resolveP5FiscalYearRows(
   fyb: [FiscalYearBreakdown, FiscalYearBreakdown, FiscalYearBreakdown],
   annualizationApplied?: [boolean, boolean, boolean],
   annualizedCompanyNetIncome?: [number, number, number],
+  mergerResult?: MergerNetIncomeResult,
 ): { amount: number; extraLines: string[] }[] {
+  if (mergerResult) {
+    return mergerResult.breakdown.map((b) => ({
+      amount: b.combinedNetIncome,
+      extraLines:
+        b.targetApportioned !== 0
+          ? [BESSHI_P5_SECTION6.mergerRowNote(b.acquirerNetIncome, b.targetApportioned)]
+          : [],
+    }));
+  }
   return fyb.map((fy, i) => {
     const annualized = annualizedCompanyNetIncome?.[i];
     if (annualized === undefined || !annualizationApplied?.[i]) return { amount: fy.finalNetIncome, extraLines: [] };
@@ -380,6 +397,11 @@ export const BESSHI_P6_SECTION7 = {
   annualizedSubNote: "1년 미만 사업연도 ×12/N개월 환산",
   notAnnualizedLabel: "12개월(미환산)",
   annualizedWeightedNote: "※ §17의3② 1년 미만 사업연도 연환산 반영",
+  // 합병 합산 1주당 순손익액 (상증통 63-56…12) — 화면·PDF 공용. 아.는 이 행 값으로 가중평균한다.
+  mergerLabel: "사-합병. 합병 합산 1주당 순손익액 (상증통 63-56…12)",
+  mergerSubNote: (combined: number, shares: number) =>
+    `상증통 63-56…12 · 합산 순손익액 ${renderDelta(combined)} · 적용 주식수 ${shares.toLocaleString("ko-KR")}주`,
+  mergerWeightedNote: "※ 상증통 63-56…12 합병법인·피합병법인 순손익액 합산 1주당 순손익액 반영",
 } as const;
 
 /**

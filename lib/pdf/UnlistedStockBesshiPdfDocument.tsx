@@ -54,6 +54,7 @@ import type {
   UnlistedGoodwillResult,
   FiscalYearBreakdown,
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
+import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
 
 registerFonts();
 
@@ -415,6 +416,7 @@ function Page5Goodwill({
   estimatedProfitAverage,
   annualizationApplied,
   annualizedCompanyNetIncome,
+  mergerResult,
 }: {
   goodwill: UnlistedGoodwillResult;
   fyb: [FiscalYearBreakdown, FiscalYearBreakdown, FiscalYearBreakdown];
@@ -422,9 +424,10 @@ function Page5Goodwill({
   estimatedProfitAverage?: number;
   annualizationApplied?: [boolean, boolean, boolean];
   annualizedCompanyNetIncome?: [number, number, number];
+  mergerResult?: MergerNetIncomeResult;
 }) {
   const P5 = BESSHI_P5_SECTION6;
-  const fyRows = resolveP5FiscalYearRows(fyb, annualizationApplied, annualizedCompanyNetIncome);
+  const fyRows = resolveP5FiscalYearRows(fyb, annualizationApplied, annualizedCompanyNetIncome, mergerResult);
   const naMinusMa = goodwill.weightedAvgHalf - goodwill.selfCapitalRate;
   const showZeroAnomalyFooter = naMinusMa > 0 && goodwill.goodwillFinal === 0 && !goodwill.excludedByLaw;
 
@@ -517,6 +520,8 @@ function Page6NetIncomeBreakdown({ result }: { result: UnlistedStockValuationRes
   const appliedFlags = result.annualizationApplied;
   const annualizedValues = result.annualizedPerShareNetIncome;
   const hasAnnualization = appliedFlags?.some((a) => a) ?? false;
+  // 합병 합산 1주당(상증통 63-56…12) — 아.의 입력값. 화면 Page6NetIncomeBreakdown과 같은 조건·문구
+  const merger = result.mergerApplied ? result.mergerResult : undefined;
 
   return (
     <Page size="A4" style={s.page}>
@@ -623,12 +628,24 @@ function Page6NetIncomeBreakdown({ result }: { result: UnlistedStockValuationRes
           ))}
         </View>
       )}
+      {merger && (
+        <View style={s.tableRow}>
+          <Text style={s.p6Spacer}> </Text>
+          <Text style={s.p6Item}>{P6.mergerLabel}</Text>
+          {merger.breakdown.map((b, i) => (
+            <Text key={i} style={s.p6FyCol}>
+              {`${renderDelta(fyb[i]?.perShareNetIncome ?? 0)} → ${renderDelta(b.perShare)}\n${P6.mergerSubNote(b.combinedNetIncome, b.sharesUsed)}`}
+            </Text>
+          ))}
+        </View>
+      )}
 
       {/* 아·자·차 */}
       <Text style={s.p6TextLine}>
         <Text style={{ fontWeight: 700 }}>{P6.weightedAvgLabel}</Text> = {fmt(result.weightedNetIncomePerShare)}
       </Text>
       {hasAnnualization && <Text style={s.p6TextLine}>{P6.annualizedWeightedNote}</Text>}
+      {merger && <Text style={s.p6TextLine}>{P6.mergerWeightedNote}</Text>}
       <Text style={s.p6TextLine}>
         <Text style={{ fontWeight: 700 }}>{P6.rateLabel}</Text> = {(result.capitalizationRate * 100).toFixed(0)}% (상증규 §17)
       </Text>
@@ -694,6 +711,7 @@ export function UnlistedStockBesshiPages({ input: rawInput, taxKind }: UnlistedS
           estimatedProfitAverage={result.estimatedProfitResult?.estimatedProfitAverage}
           annualizationApplied={result.annualizationApplied}
           annualizedCompanyNetIncome={result.annualizedCompanyNetIncome}
+          mergerResult={result.mergerResult}
         />
       )}
       {result && <Page6NetIncomeBreakdown result={result} />}
