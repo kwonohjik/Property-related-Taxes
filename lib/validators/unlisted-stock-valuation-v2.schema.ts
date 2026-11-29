@@ -19,6 +19,8 @@ import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuatio
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
 import type { OtherUnlistedHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { holdingShareCountConflict } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { holdingShareCountConflictMessage } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 
 /** §54④ 순자산 단독 평가 사유 5종 (4호 삭제 반영) */
 export const unlistedNetAssetOnlyReasonSchema = z.enum([
@@ -159,6 +161,7 @@ export const unlistedNetAssetCalculationSchema = z.object({
  * 화면은 10% 이하가 되면 상대 칸을 숨기고 값은 지우지 않는다. 엔진(`selectCrossHoldingInjectionTargets`)도 그 행을
  * 연립식·장부가액 차감에서 빼므로, 여기서 검사하면 고칠 칸이 없는 400이 된다. 판정은 엔진 술어 그대로다
  * (숫자가 아닌 값은 술어가 대상으로 남겨 아래 스키마가 그 칸을 막는다).
+ * 분모 무효(자기주식 ≥ 발행주식총수) 행도 술어상 대상이 아니라 상대 입력을 읽지 않고, 그 행은 아래 주식수 모순 검사가 막는다.
  */
 function dropIneffectiveCounterparty(row: unknown): unknown {
   if (!row || typeof row !== "object") return row;
@@ -252,6 +255,15 @@ export const unlistedStockValuationV2Schema = z
               crossHeldOfTarget: z.number().int().nonnegative(),
             })
             .optional(),
+        }).superRefine((h, ctx) => {
+          // 자기주식 ≥ 발행주식총수 · 보유 주식수 > 발행 − 자기 — ⑧ validateUnlistedStockV2와 같은 술어·문구
+          const kind = holdingShareCountConflict(h);
+          if (!kind) return;
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: [kind === "treasury" ? "treasuryShares" : "holdingShares"],
+            message: holdingShareCountConflictMessage(h) ?? "",
+          });
         })),
       )
       .optional(),

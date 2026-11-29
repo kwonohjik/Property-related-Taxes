@@ -18,6 +18,8 @@ import type {
   OtherUnlistedHolding,
   OtherUnlistedCounterparty,
 } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { isWithinTenPercentThreshold } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { isOverTenPercentHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 
 const MAX_ROWS = 20;
 
@@ -73,10 +75,10 @@ export function OtherUnlistedHoldingSection({
     onChange(next.length > 0 ? next : undefined);
   };
 
+  // 비율·10% 초과 판정은 엔진 술어 그대로(분모 무효 = 비율 없음 · 초과 아님 — 주입 대상 술어와 같은 판정)
   const ratio = (h: OtherUnlistedHolding): number | null => {
-    const denom = h.totalShares - (h.treasuryShares ?? 0);
-    if (denom <= 0) return null;
-    return h.holdingShares / denom;
+    const t = isWithinTenPercentThreshold(h.holdingShares, h.totalShares, h.treasuryShares ?? 0);
+    return t.effectiveDenominator > 0 ? t.ratio : null;
   };
 
   return (
@@ -110,7 +112,7 @@ export function OtherUnlistedHoldingSection({
 
       {rows.map((h, idx) => {
         const r = ratio(h);
-        const over10 = r !== null && r > 0.1;
+        const over10 = isOverTenPercentHolding(h);
         const hasCounterparty = !!h.counterparty;
         return (
           <div
