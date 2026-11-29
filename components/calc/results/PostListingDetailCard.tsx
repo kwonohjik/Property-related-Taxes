@@ -246,7 +246,7 @@ export function PostListingDetailCard({ result }: PostListingDetailCardProps) {
 
       {/* 80% 하한 미적용 안내 (Round 4 C-05) */}
       <div className="mt-2 pt-2 border-t border-violet-200 text-micro text-violet-700 dark:text-violet-300">
-        ※ 환산「비율」자체에는 80% 하한을 적용하지 않습니다 — 하한은 분자·분모 **각 평가액에 개별로** 걸립니다 (§165④1 단서)
+        ※ 환산「비율」자체에는 80% 하한을 적용하지 않습니다 — 하한은 분자·분모 <strong>각 평가액에 개별로</strong> 걸립니다 (§165④1 단서)
         {post.monthlyAccrualApplied && " · 시행규칙 §81④ 월할 가산 발동"}
       </div>
 
@@ -269,7 +269,7 @@ export function PostListingDetailCard({ result }: PostListingDetailCardProps) {
         />
         <LawArticleModal
           legalBasis="상속세 및 증여세법 시행규칙 §17"
-          label="상증령 §17"
+          label="상증법 시행규칙 §17"
           className="rounded-full bg-violet-200 text-violet-900 px-2 py-0.5 hover:bg-violet-300"
         />
         <LawArticleModal

@@ -228,7 +228,7 @@ export function calcNetIncomePerShare(
   if (shareCount <= 0) return { netIncomeAmount, perShareIncome: 0, perShareValue: 0, ...echo };
   // 「상속세 및 증여세법 시행령」 제56조 제1항 후단 준용 — 음수면 영으로 한다 (행 21)
   const perShareIncome = Math.max(0, Math.floor(netIncomeAmount / shareCount));
-  const discountRate = year.discountRate > 0 ? year.discountRate : 0.10; // 시행규칙 §81② → 상증령 §17
+  const discountRate = year.discountRate > 0 ? year.discountRate : 0.10; // 소득세법 시행규칙 §81② → 상증법 시행규칙 §17
   const perShareValue = Math.floor(perShareIncome / discountRate);
   return { netIncomeAmount, perShareIncome, perShareValue, ...echo };
 }

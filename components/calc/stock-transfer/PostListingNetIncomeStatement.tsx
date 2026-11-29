@@ -15,7 +15,7 @@
  *   행 17 = 순손익액 (A − B)
  *   행 20 = 사업연도말 주식 또는 환산주식수
  *   행 21 = 1주당 순손익액 (17 ÷ 20)
- *   행 23 = 환원율 (default 10% — 시행규칙 §81② → 상증령 §17)
+ *   행 23 = 환원율 (default 10% — 소득세법 시행규칙 §81② → 상증법 시행규칙 §17)
  *   행 24 = 1주당 가액 (21 ÷ 23)
  *
  * 열 수는 **1 또는 2**다 — `mode` / EU wrapper 분기(계획서 §4.2.2).
@@ -286,7 +286,7 @@ export function PostListingNetIncomeStatement({
   return (
     <div className="space-y-3">
       <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
-        순손익 계산서 (PDF 24행 — 소령 §165④1 가목 + 시행규칙 §81② → 상증령 §17)
+        순손익 계산서 (PDF 24행 — 소령 §165④1 가목 + 소득세법 시행규칙 §81② → 상증법 시행규칙 §17)
       </p>
       <NetIncomeStatementTable form={form} onChange={onChange} cols={cols} />
     </div>
