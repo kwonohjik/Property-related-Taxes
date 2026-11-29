@@ -74,8 +74,8 @@ const CARRY: Partial<StockTransferFormData> = {
 const INSTALLMENTS: Partial<StockTransferFormData> = {
   fsTransferReceiptMode: "installments",
   fsTransferInstallmentReceipts: [
-    { receiptDate: "2026-03-01", amountForeign: "100000", exchangeRate: "1300" },
-    { receiptDate: "2026-09-01", amountForeign: "100000", exchangeRate: "1310" },
+    { receiptDate: "2026-03-01", amountForeign: "100000", exchangeRate: "1300", isDownPayment: false },
+    { receiptDate: "2026-09-01", amountForeign: "100000", exchangeRate: "1310", isDownPayment: false },
   ],
 };
 
@@ -105,8 +105,8 @@ const GRID: Row[] = [
   {
     name: "분할 수령 2번째 행 환율 소수 5자리",
     form: form(rows([
-      { receiptDate: "2026-03-01", amountForeign: "100000", exchangeRate: "1300" },
-      { receiptDate: "2026-09-01", amountForeign: "100000", exchangeRate: "1310.12345" },
+      { receiptDate: "2026-03-01", amountForeign: "100000", exchangeRate: "1300", isDownPayment: false },
+      { receiptDate: "2026-09-01", amountForeign: "100000", exchangeRate: "1310.12345", isDownPayment: false },
     ])),
     path: "transferInstallmentReceipts.1.exchangeRate",
     field: "fsTransferInstallmentReceipts[1].exchangeRate",
@@ -114,8 +114,8 @@ const GRID: Row[] = [
   {
     name: "분할 수령 1번째 행 수령액 소수 5자리",
     form: form(rows([
-      { receiptDate: "2026-03-01", amountForeign: "100000.12345", exchangeRate: "1300" },
-      { receiptDate: "2026-09-01", amountForeign: "100000", exchangeRate: "1310" },
+      { receiptDate: "2026-03-01", amountForeign: "100000.12345", exchangeRate: "1300", isDownPayment: false },
+      { receiptDate: "2026-09-01", amountForeign: "100000", exchangeRate: "1310", isDownPayment: false },
     ])),
     path: "transferInstallmentReceipts.0.amountForeign",
     field: "fsTransferInstallmentReceipts[0].amountForeign",

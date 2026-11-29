@@ -139,3 +139,31 @@ export function fxViolation(amountForeign: number, exchangeRate: number, quantit
 export function toKrwUnlessZero(amountForeign: number, exchangeRate: number | undefined, path = "toKrw", quantity = 1): number {
   return amountForeign === 0 ? 0 : toKrw(amountForeign, exchangeRate, path, quantity);
 }
+
+/**
+ * 외화액 여러 건의 **정확한 십진 합** — 부동소수 덧셈(`0.1 + 0.2 = 0.30000000000000004`)을 피한다.
+ * 각 금액을 소수 4자리 이하 십진수로 복원해 BigInt로 더한 뒤 숫자로 돌린다(합이 십진 4자리라 `toKrw`가 다시 정확히 복원한다).
+ * 국외주식 장기할부(영 §178의5②)는 분할 수령액 **합계**를 양도일 환율 1회로 환산한다 — 합을 부동소수로 만들면 1원이 어긋날 수 있다.
+ * 음수·비유한·소수 4자리 초과·안전 정수 초과면 `null`(호출부가 검증 오류로 막는다 — ⑧⑫가 먼저 막는다).
+ */
+export function sumForeignExactOrNull(amounts: readonly number[]): number | null {
+  const SCALE = FX_MAX_DECIMALS;
+  let total = 0n;
+  for (const a of amounts) {
+    if (!(a >= 0) || !Number.isFinite(a)) return null;
+    const d = scaled(a);
+    if (!d) return null;
+    total += d.n * 10n ** BigInt(SCALE - d.k);
+  }
+  if (total > BigInt(Number.MAX_SAFE_INTEGER)) return null;
+  return Number(total) / 10 ** SCALE;
+}
+
+/** `sumForeignExactOrNull`의 엔진용 — 합을 만들 수 없으면 `TaxCalculationError`(INVALID_INPUT) */
+export function sumForeignExact(amounts: readonly number[], path = "sumForeign"): number {
+  const s = sumForeignExactOrNull(amounts);
+  if (s === null) {
+    throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, `${path}: 외화액 합계를 계산할 수 없습니다 (소수 ${FX_MAX_DECIMALS}자리 이하·0 이상)`, { path });
+  }
+  return s;
+}

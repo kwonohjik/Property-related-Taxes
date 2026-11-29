@@ -94,10 +94,14 @@ describe("U-1 분할 수령 행 — 주식 호출부가 정확 환산을 넘긴�
     render(
       <InstallmentReceiptsMatrix
         currencyCode="USD"
+        // 양도일 이후 1년 안에 끝나는 분할 수령 — 장기할부조건 아님 → 수령일별 환율 열이 보인다
+        transferDate="2026-03-01"
+        transferExchangeRate=""
         onChange={() => {}}
+        onTransferExchangeRateChange={() => {}}
         rows={[
-          { receiptDate: "2026-03-01", amountForeign: "400000", exchangeRate: "1300.10" },
-          { receiptDate: "2026-09-01", amountForeign: "100000", exchangeRate: "1200.30" },
+          { receiptDate: "2026-03-01", amountForeign: "400000", exchangeRate: "1300.10", isDownPayment: false },
+          { receiptDate: "2026-09-01", amountForeign: "100000", exchangeRate: "1200.30", isDownPayment: false },
         ]}
       />,
     );
@@ -129,6 +133,19 @@ describe("U-5 StockSidebar — 양도가액(환산 참고)", () => {
     });
     render(<StockSidebar currentStep={2} onStepClick={() => {}} />);
     expect(screen.getByText("520,040,000")).toBeTruthy();
+  });
+
+  it("분할 수령 모드 — 숨은 1주당 단가(stale) × 양도일 환율 미리보기를 띄우지 않는다", () => {
+    useStockTransferStore.setState({
+      formData: foreign({
+        fgTransferPriceMode: "per_share",
+        perShareTransferPriceForeign: "100",
+        transferExchangeRate: "1300.10",
+        fsTransferReceiptMode: "installments",
+      }),
+    });
+    render(<StockSidebar currentStep={2} onStepClick={() => {}} />);
+    expect(screen.queryByText("양도가액(환산 참고)")).toBeNull();
   });
 });
 

@@ -6,44 +6,64 @@
  *       ⚠️ §118의5·§118의7·§118의8은 §118②의 준용 목록에 **없다**(PR #1212).
  * 시행령: §157의3, §178의3, §178의5, §178의7
  *
- * FS-09 §178의5② 장기할부 분할 수령 정식 구현 (2026-05-19):
- *   장기할부조건 양도 시 각 수령일의 기준환율을 개별 적용하여 합산 (시행령 §162①3호 준용)
+ * FS-09 분할 수령 (2026-05-19 · 2026-11-29 정정 — 사용자 결정 Q-3):
+ *   장기할부조건(소칙 §78③)이면 영 §178의5② — 수령액 합계 × **양도일 환율 1회**.
+ *   아니면 영 §178의5① — 각 수령일의 기준환율로 환산해 합산. 판정은 `foreign-stock-installment.ts`.
+ *   (종전에는 §178의5②를 인용하면서 ①의 결과(수령일별)를 냈다 — 인용 조문과 결과가 반대였다.)
  */
 
 // ============================================================
-// FS-09 장기할부 분할 수령 — 시점별 수령 항목
-// 법령: 소득세법 시행령 §178의5② (2026.4.21. 시행)
-// "장기할부조건의 경우 양도일을 수령한 날로 본다 → 수령일 기준환율 각 적용"
+// FS-09 분할 수령 항목 — 장기할부조건이면 영 §178의5②(양도일 환율 1회), 아니면 ①(수령일별)
 // ============================================================
 
 /**
- * §178의5② 장기할부 시점별 수령 항목
+ * 분할 수령 항목 1회분
  *
- * 각 수령일의 기준환율(원/외화)을 수령액에 곱하여 원화 환산.
  * route handler에서 receiptDate는 toDate() 개별 변환 필수 (배열 내 Date 침묵 stripping 방지).
  */
 export type InstallmentReceipt = {
-  /** 수령일 (§178의5② — 이 날짜의 기준환율 적용) */
+  /** 수령일 = 그 회차의 지급기일 (장기할부 판정 2호의 «최종 할부금의 지급기일»도 이 날짜에서 읽는다) */
   receiptDate: Date;
   /** 수령액 (외화) */
   amountForeign: number;
-  /** 수령일 기준환율 (원/외화) — 외국환거래법 기준환율 또는 재정환율 */
-  exchangeRate: number;
+  /**
+   * 수령일 기준환율 (원/외화) — 장기할부조건이 **아닐 때만** 쓴다(영 §178의5①). 장기할부조건이면 양도일 환율 1회라
+   * 이 칸은 쓰지 않는다(⑧⑫도 요구하지 않는다).
+   */
+  exchangeRate?: number;
+  /** 계약금 회차 — 소칙 §78③1호 «계약금을 제외한» 분할 횟수에서 뺀다. 미선언 = 계약금 아님 */
+  isDownPayment?: boolean;
 };
 
 /**
- * §178의5② 분할 수령 결과 detail (결과 카드 표시용)
+ * 분할 수령 결과 detail (결과 카드 표시용)
  */
 export type InstallmentReceiptDetail = {
   /** 수령 모드 */
   mode: "installments";
-  /** 시점별 환산 내역 */
+  /**
+   * 장기할부조건 판정 echo (소칙 §78③) — 결과 카드가 판정 근거를 밝힌다.
+   * optional — 이 필드 전(2026-11-29 Q-3 정정 전) 저장된 이력에는 없다(그때는 항상 수령일별이었다).
+   */
+  longTermInstallment?: {
+    isLongTerm: boolean;
+    installmentCount: number;
+    countMet: boolean;
+    finalDueDate?: Date;
+    oneYearPeriodEnd: Date;
+    periodMet: boolean;
+  };
+  /** 장기할부조건일 때만 — 수령액 외화 합계(정확 십진 합)와 적용한 양도일 환율 (합계 × 환율 = totalKrw) */
+  totalForeign?: number;
+  appliedExchangeRate?: number;
+  /** 회차별 내역 — 수령일별 환산(장기할부 아님)이면 환율·원화가 있고, 장기할부면 없다(합계 1회 환산) */
   receipts: Array<{
     receiptDate: Date;
     amountForeign: number;
-    exchangeRate: number;
-    /** 원화 환산액 = floor(amountForeign × exchangeRate) */
-    amountKrw: number;
+    exchangeRate?: number;
+    /** 원화 환산액 = floor(amountForeign × exchangeRate) — 수령일별 환산일 때만 */
+    amountKrw?: number;
+    isDownPayment?: boolean;
   }>;
   /** 원화 합계 */
   totalKrw: number;
@@ -105,17 +125,17 @@ export type ForeignStockInput = {
    */
   transferExchangeRate?: number;
 
-  // ── FS-09 §178의5② 장기할부 분할 수령 ──
+  // ── FS-09 분할 수령 ──
   /**
-   * 양도가액 수령 방식 (§178의5②)
-   * "single": 단일 수령 — transferExchangeRate 적용 (기존 동작 유지)
-   * "installments": 장기할부 분할 수령 — transferInstallmentReceipts[] 각 수령일 환율 적용
+   * 양도가액 수령 방식
+   * "single": 단일 수령 — transferExchangeRate 적용
+   * "installments": 분할 수령 — 장기할부조건(소칙 §78③)이면 합계 × 양도일 환율(영 §178의5② · transferExchangeRate 필수),
+   *                 아니면 각 수령일 환율(영 §178의5① · 행별 exchangeRate 필수)
    */
   transferReceiptMode?: "single" | "installments";
   /**
-   * §178의5② 장기할부 분할 수령 배열 (transferReceiptMode="installments" 시)
-   * 각 수령일의 기준환율로 원화 환산 후 합산.
-   * route handler에서 receiptDate를 배열 map으로 개별 toDate() 변환 필수.
+   * 분할 수령 배열 (transferReceiptMode="installments" 시)
+   * route handler에서 receiptDate를 배열 map으로 개별 toDate() 변환 필수 · isDownPayment도 ⑭에서 빠뜨리면 침묵 stripping.
    */
   transferInstallmentReceipts?: InstallmentReceipt[];
 
@@ -365,9 +385,9 @@ export type ForeignStockResult = {
   transferCurrencyCode?: string;
   acquisitionCurrencyCode?: string;
 
-  // ── FS-09 §178의5② 장기할부 분할 수령 detail ──
+  // ── FS-09 분할 수령 detail ──
   /**
-   * 분할 수령 모드(installments) 시 시점별 환산 내역.
+   * 분할 수령 모드(installments) 시 판정·환산 내역.
    * single 모드에서는 undefined.
    */
   transferReceiptDetail?: InstallmentReceiptDetail;

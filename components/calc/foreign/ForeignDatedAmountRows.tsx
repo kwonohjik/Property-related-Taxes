@@ -67,6 +67,11 @@ interface ForeignDatedAmountRowsProps {
    * 이후 사용자가 고치면 그대로 둔다). `rate`가 비어 있으면 버튼을 숨긴다. 환율 fallback이 **아니다** — 빈 칸은 그대로 검증이 막는다.
    */
   rateShortcut?: { rate: string; label: string };
+  /**
+   * 기준환율 열(과 행별 원화 미리보기·합계)을 숨긴다 — 주식 장기할부조건(영 §178의5② 양도일 환율 1회)처럼 행별 환율을 쓰지 않을 때.
+   * 숨겨도 행의 `exchangeRate` 값은 건드리지 않는다(다시 보이면 그대로 복원 — effect 미러링 아님). 기본 false(부동산 영향 0).
+   */
+  hideRate?: boolean;
 }
 
 /** 빈 행 팩토리 */
@@ -82,6 +87,7 @@ export function ForeignDatedAmountRows({
   krwOf,
   fieldPrefix,
   rateShortcut,
+  hideRate = false,
 }: ForeignDatedAmountRowsProps) {
   const currency = currencyCode || "USD";
 
@@ -112,7 +118,8 @@ export function ForeignDatedAmountRows({
     return v !== null ? sum + v : sum;
   }, 0);
 
-  const hasAllKrw = rows.length >= 2 && rows.every((r) => rowKrw(r) !== null);
+  const hasAllKrw = !hideRate && rows.length >= 2 && rows.every((r) => rowKrw(r) !== null);
+  const gridCols = hideRate ? "grid-cols-[auto_1fr_1fr_auto]" : "grid-cols-[auto_1fr_1fr_1fr_auto]";
 
   return (
     <div className="space-y-3">
@@ -124,12 +131,12 @@ export function ForeignDatedAmountRows({
       )}
 
       {/* 행 헤더 */}
-      <div className="grid grid-cols-[auto_1fr_1fr_1fr_auto] gap-2 px-1 text-xs font-semibold text-slate-600 dark:text-slate-400">
+      <div className={`grid ${gridCols} gap-2 px-1 text-xs font-semibold text-slate-600 dark:text-slate-400`}>
         <span className="w-6 text-center">#</span>
         <span>{labels.dateHeader}</span>
         <span>{labels.amountHeader} ({currency})</span>
-        <span>기준환율 (KRW/{currency})</span>
-        <span className="w-20 text-right">원화 환산</span>
+        {!hideRate && <span>기준환율 (KRW/{currency})</span>}
+        <span className="w-20 text-right">{hideRate ? "" : "원화 환산"}</span>
       </div>
 
       {/* 행 목록 */}
@@ -139,7 +146,7 @@ export function ForeignDatedAmountRows({
           return (
             <div
               key={idx}
-              className="grid grid-cols-[auto_1fr_1fr_1fr_auto] gap-2 items-start rounded-lg border border-fuchsia-100 bg-white dark:bg-gray-900 px-2 py-2"
+              className={`grid ${gridCols} gap-2 items-start rounded-lg border border-fuchsia-100 bg-white dark:bg-gray-900 px-2 py-2`}
             >
               {/* 행 번호 */}
               <span className="w-6 mt-2 text-center text-xs text-slate-600 dark:text-slate-400 font-medium select-none">
@@ -162,27 +169,29 @@ export function ForeignDatedAmountRows({
               />
 
               {/* 기준환율 */}
-              <div className="space-y-1">
-                <DecimalInput
-                  value={row.exchangeRate}
-                  onChange={(v) => updateRow(idx, { exchangeRate: v })}
-                  placeholder="기준환율"
-                  {...anchor(idx, "rate")}
-                />
-                {rateShortcut && rateShortcut.rate.trim() !== "" && row.exchangeRate !== rateShortcut.rate && (
-                  <button
-                    type="button"
-                    onClick={() => updateRow(idx, { exchangeRate: rateShortcut.rate })}
-                    className="text-micro text-fuchsia-700 hover:text-fuchsia-800 underline dark:text-fuchsia-300"
-                  >
-                    {rateShortcut.label}
-                  </button>
-                )}
-              </div>
+              {!hideRate && (
+                <div className="space-y-1">
+                  <DecimalInput
+                    value={row.exchangeRate}
+                    onChange={(v) => updateRow(idx, { exchangeRate: v })}
+                    placeholder="기준환율"
+                    {...anchor(idx, "rate")}
+                  />
+                  {rateShortcut && rateShortcut.rate.trim() !== "" && row.exchangeRate !== rateShortcut.rate && (
+                    <button
+                      type="button"
+                      onClick={() => updateRow(idx, { exchangeRate: rateShortcut.rate })}
+                      className="text-micro text-fuchsia-700 hover:text-fuchsia-800 underline dark:text-fuchsia-300"
+                    >
+                      {rateShortcut.label}
+                    </button>
+                  )}
+                </div>
+              )}
 
               {/* 원화 환산 미리보기 + 삭제 */}
               <div className="w-20 flex flex-col items-end gap-1">
-                {krw !== null ? (
+                {hideRate ? null : krw !== null ? (
                   <span className="text-xs tabular-nums text-fuchsia-700 font-medium dark:text-fuchsia-300">
                     {krw.toLocaleString()}
                   </span>

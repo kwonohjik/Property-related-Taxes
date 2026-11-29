@@ -191,7 +191,7 @@ UI 변경은 **표시 정직성**만:
 | UQ-3 | 필요경비 환율 fallback keep / remove | **remove 권고**(국외 부동산·이월과세 신규 축·외국세와 일관, 3대 정책 #2). 단 FX-3 «기존 계산 불변» 설계를 **뒤집는 것**이라 사용자 승인 전 착수 금지. keep이면 §2.2 hint 정직화만(UQ-3a 권고 예) |
 | UQ-4 | (remove 시) 「양도일 환율과 같음」 보조 버튼 | **예** — onClick 1회 기록(effect 아님), 부동산 `rateShortcut` 전례. 빈 칸은 계속 ⑧이 막는다 |
 | UQ-5 | 외국납부세액 환산일 문구 = `FOREIGN_TAX_FX_DATE_TEXT` 공유 + 「§178의5」→ 소칙 §60② | **예**(어느 갈래든 독립 적용 가능). 상수 파일 이동은 후속 |
-| UQ-6 | FS-09: 모드 폐지(A) / 환율 열만 제거(B) / 현행 유지(C) | **A 권고**(법문 §3.1 + 죽은 입력 방지). 엔진이 C(유지)면 UI는 문구 정정만. 옛 폼 복원은 총액 모드 변환 + 환율 미채움(⑧ 차단) |
+| UQ-6 | FS-09: 모드 폐지(A) / 환율 열만 제거(B) / 현행 유지(C) | **A 권고**(법문 §3.1 + 죽은 입력 방지). 엔진이 C(유지)면 UI는 문구 정정만. 옛 폼 복원은 총액 모드 변환 + 환율 미채움(⑧ 차단) · **사용자 결정 Q-3(2026-11-28): A 기각 → 모드 유지 + 소칙 §78③ 판정**(PR-3 — 장기할부면 행별 환율 열 숨김·양도일 환율 칸, 아니면 행별 환율) |
 | UQ-7 | 법령 상수 위치(`TRANSFER_FOREIGN_RE` 본체 묶음) · 라벨 풀 표기 · 범위(foreign-options만) | **권고 순서대로 예** |
 
 ## 6. 미검증 레지스터 — V-n (「확인 필요」, 추정 금지)
@@ -204,7 +204,7 @@ UI 변경은 **표시 정직성**만:
 | V-4 | 저장 폼 복원 경로가 `normalizeStockFormData` 단일인지(이월과세 UI 계획 §1.3 실측이 다른 트리) — `calc-wizard-stock-store.ts` persist `version` 유무 | 이 트리에서 재확인 |
 | V-5 | `foreign-wizard-step-layout.anchor.test.tsx`·`foreign-stock-carryover-wiring.anchor.test.ts` 픽스처에 «금액 있음 + 환율 빈 칸»이 있는지(remove 시 깨짐) | 코드 읽기 + remove 가정 dry-run |
 | V-6 | 소득세법 시행규칙 §60②·①(외국납부세액 «납부한 때»·양도소득 명시) — 부동산 계획 V-12 기록에 의존, 이번 세션 미재조회 | KoreanLaw MCP 재조회 |
-| V-7 | «재정경제부령이 정하는 장기할부조건»(소칙 §78③) 요건(2년·2회 이상 등) · 장기할부 «취득일»의 §162①3호 적용 · 양도일 칸 hint 문구 | KoreanLaw MCP 본문 |
+| V-7 ✅ | «재정경제부령이 정하는 장기할부조건»(소칙 §78③) 요건(2년·2회 이상 등) · 장기할부 «취득일»의 §162①3호 적용 · 양도일 칸 hint 문구 | KoreanLaw MCP 본문 · 해소(2026-11-29 실독 MST 286379): 1호 계약금 제외 2회 이상 · 2호 다음날부터 최종 지급기일 1년 이상(«2년» 아님) · 대상 «법 §94① 각호» = 국외주식 §94①3호다목 포함. 취득 쪽은 단일 취득일 환율이라 변경 없음 |
 | V-8 | `transferReceiptDetail`이 IndexedDB 이력 resultData에 실제로 저장·재표시되는 경로 | `lib/storage` + `StockTransferTaxResultView` 읽기 |
 | V-9 | 갈래 A의 deprecate 필드를 남기고 ⑧이 흔적을 읽는 설계가 `normalize` idempotency·다종목 savedItems에 안전한지 | 구현 PR 전 probe |
 | V-10 | 법령 상수 신설 시 `legal-verification-coverage-complete` 게이트의 등록 단위 | 게이트 코드 읽기 후 `npm run verify:legal` |

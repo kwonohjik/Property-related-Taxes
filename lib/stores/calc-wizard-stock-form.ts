@@ -303,7 +303,7 @@ export function createInitialStockFormData(): StockTransferFormData {
     donorCapitalExpenditureForeign: "",
     donorCapitalExpenditureExchangeRate: "",
 
-    // ── FS-09 §178의5② 장기할부 분할 수령 초기값 ──
+    // ── FS-09 분할 수령 초기값 ──
     fsTransferReceiptMode: "single",     // 3중 패턴 default: 단일 수령
     fsTransferInstallmentReceipts: [],   // 3중 패턴 default: 빈 배열
 

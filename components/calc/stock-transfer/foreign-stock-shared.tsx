@@ -22,7 +22,7 @@ export type { StockStepBlockProps as ForeignStockSectionProps } from "./stock-se
 // ── 통화 목록 ──
 
 
-// ── 양도가액 수령 방식 (FS-09 §178의5②) ──
+// ── 양도가액 수령 방식 (FS-09 — 영 §178의5) ──
 export const FS_RECEIPT_MODE_OPTIONS = [
   {
     value: "single",
@@ -31,8 +31,9 @@ export const FS_RECEIPT_MODE_OPTIONS = [
   },
   {
     value: "installments",
-    label: "장기할부 분할 수령 (§178의5②)",
-    description: "수령일별 기준환율 개별 적용 — 장기할부조건 양도",
+    label: "분할 수령",
+    // 판정은 화면 아래 행 입력으로 엔진이 한다(소칙 §78③) — 여기서 «장기할부»를 고르게 하지 않는다(사용자 결정 Q-3)
+    description: "대금을 나누어 받음 — 장기할부조건이면 양도일 환율 1회, 아니면 수령일별 환율",
   },
 ];
 

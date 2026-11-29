@@ -119,16 +119,19 @@ export function buildForeignStockApiBody(form: StockTransferFormData): Record<st
 
   // 양도가액 — 수령 방식에 따라 분기 (TypeScript 미감지 → 자가 grep 점검 필수)
   if (fsTransferReceiptMode === "installments") {
-    // FS-09: §178의5② 장기할부 분할 수령 배열 — ⑬ body spread
+    // FS-09: 분할 수령 배열 — ⑬ body spread
     const receipts = (form.fsTransferInstallmentReceipts || [])
       .map((r) => {
         const amountForeign = parseFloatOrUndef(r.amountForeign);
+        if (amountForeign === undefined) return null;
+        // 환율은 장기할부조건(소칙 §78③)이면 쓰지 않으므로 비어 있을 수 있다 — 빈 칸은 키를 싣지 않는다(0을 싣지 않는다).
+        // 비장기할부인데 비어 있으면 ⑧이 먼저 막고 ⑫도 같은 판정으로 막는다.
         const exchangeRate = parseFloatOrUndef(r.exchangeRate);
-        if (amountForeign === undefined || exchangeRate === undefined) return null;
         return {
           receiptDate: r.receiptDate,      // ISO string — route handler에서 toDate() 변환
           amountForeign,
-          exchangeRate,
+          ...(exchangeRate !== undefined ? { exchangeRate } : {}),
+          ...(r.isDownPayment === true ? { isDownPayment: true } : {}),  // ⑬ — ⑫ schema · ⑭ route map과 짝
         };
       })
       .filter((r): r is NonNullable<typeof r> => r !== null);

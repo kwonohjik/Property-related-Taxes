@@ -200,7 +200,10 @@ export function StockSidebar({
     if (formData.marketType === "foreign_stock") {
       const rate = parseFloat(formData.transferExchangeRate || "0");
       const count = parseInt(formData.shareCount || "0", 10);
-      if (rate > 0 && count > 0) {
+      // 단일 수령만 — 분할 수령은 1주당·총액 칸이 숨겨져 남은 값(stale)이고, 장기할부면 양도일 환율이 정당하게 들어 있어
+      // 둘을 곱하면 틀린 미리보기가 된다(분할 수령 미리보기는 수령 행 아래에 있다 — 계획서 UI §3.4)
+      const singleReceipt = (formData.fsTransferReceiptMode || "single") === "single";
+      if (singleReceipt && rate > 0 && count > 0) {
         const fgMode = formData.fgTransferPriceMode || "per_share";
         let fgKrw: number | null = null;
         if (fgMode === "per_share") {

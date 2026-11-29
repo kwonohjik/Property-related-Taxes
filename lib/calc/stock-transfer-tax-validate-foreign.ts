@@ -26,6 +26,9 @@ import {
 } from "@/lib/tax-engine/data/foreign-stock-track-era";
 import { foreignStockFxIssues, type ForeignStockFxFacts } from "./foreign-stock-fx-limits";
 import { foreignStockExpenseRateIssues } from "./foreign-stock-fx-limits";
+import { FOREIGN_LONG_TERM_TRANSFER_RATE_REQUIRED } from "./foreign-stock-fx-limits";
+import { foreignInstallmentJudgment } from "./foreign-stock-installment-facts";
+import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import { appendForeignCarryoverBody } from "./stock-transfer-tax-api-carryover";
 import { isForeignCarryoverForm } from "./stock-foreign-carryover";
 import { parseFloatOrUndef, parseIntOrUndef } from "./stock-transfer-tax-api-parse";
@@ -82,6 +85,8 @@ function foreignFxFacts(form: StockTransferFormData): ForeignStockFxFacts {
       amountForeign: num(r.amountForeign),
       exchangeRate: num(r.exchangeRate),
     })),
+    longTermInstallment:
+      foreignInstallmentJudgment(form.transferDate, form.fsTransferInstallmentReceipts)?.isLongTerm === true,
     perShareAcquisitionPriceForeign: num(form.perShareAcquisitionPriceForeign),
     acquisitionExchangeRate: num(form.acquisitionExchangeRate),
     capitalExpenditureForeign: num(form.capitalExpenditureForeign) ?? 0,
@@ -105,7 +110,9 @@ function foreignFxLimitErrors(form: StockTransferFormData, step: 1 | 2 | 3): Sto
     .map((i) => ({
       field:
         i.path[0] === "transferInstallmentReceipts"
-          ? `fsTransferInstallmentReceipts[${i.path[1]}].${i.path[2]}`
+          ? i.path.length === 1
+            ? "fsTransferInstallmentReceipts" // 장기할부 수령액 합계
+            : `fsTransferInstallmentReceipts[${i.path[1]}].${i.path[2]}`
           : String(i.path[0]),
       message: i.message,
       severity: "error" as const,
@@ -220,14 +227,16 @@ export function validateStep2Foreign(form: StockTransferFormData): StockValidati
   }
 
   if (fsTransferReceiptMode === "installments") {
-    // ── FS-09 §178의5② 분할 수령 모드 검증 ──
+    // ── FS-09 분할 수령 모드 검증 ──
     // 자동 안분 fallback 금지: 배열 비거나 행 미입력 → 오류 차단
     const receipts = form.fsTransferInstallmentReceipts || [];
+    // 장기할부조건(소칙 §78③) 판정 — ⑫ Zod·화면과 같은 함수. 판정 불가(날짜 미입력)는 «아님»과 같게 행별 환율을 요구한다.
+    const longTerm = foreignInstallmentJudgment(form.transferDate, receipts)?.isLongTerm === true;
 
     if (receipts.length < 2) {
       errors.push({
         field: "fsTransferInstallmentReceipts",
-        message: `§178의5② 장기할부 분할 수령: 수령 건수(${receipts.length}건)가 2건 미만입니다. 2건 이상 입력하세요.`,
+        message: `분할 수령: 수령 건수(${receipts.length}건)가 2건 미만입니다. 2건 이상 입력하세요.`,
         severity: "error",
       });
     }
@@ -256,10 +265,12 @@ export function validateStep2Foreign(form: StockTransferFormData): StockValidati
           });
         }
       }
+      // 장기할부조건이면 행별 환율을 쓰지 않는다(영 §178의5② 양도일 환율 1회) — 화면도 그 열을 숨긴다
+      if (longTerm) return;
       if (isEmpty(r.exchangeRate)) {
         errors.push({
           field: `fsTransferInstallmentReceipts[${i}].exchangeRate`,
-          message: `${i + 1}번째 수령: 기준환율을 입력하세요 (§178의5②)`,
+          message: `${i + 1}번째 수령: 수령일 기준환율을 입력하세요 — 장기할부조건이 아니라 수령일별로 환산합니다 (${TRANSFER_FOREIGN_RE.DECREE_178_5_FX_BASE_RATE})`,
           severity: "error",
         });
       } else {
@@ -273,7 +284,18 @@ export function validateStep2Foreign(form: StockTransferFormData): StockValidati
         }
       }
     });
-    // 분할 수령 모드에서는 단일 양도일 기준환율 검증 생략 (transferExchangeRate은 불필요)
+    // 장기할부조건이면 양도일 기준환율 1회(영 §178의5②) — 필수. 아니면 양도일 환율을 쓰지 않으므로 묻지 않는다.
+    if (longTerm) {
+      if (isEmpty(form.transferExchangeRate)) {
+        errors.push({
+          field: "transferExchangeRate",
+          message: FOREIGN_LONG_TERM_TRANSFER_RATE_REQUIRED,
+          severity: "error",
+        });
+      } else if (parseF(form.transferExchangeRate) <= 0) {
+        errors.push({ field: "transferExchangeRate", message: "양도일 기준환율은 0보다 커야 합니다", severity: "error" });
+      }
+    }
   } else {
     // ── single 모드: 기존 양도일 기준환율 + 양도가액 검증 ──
     if (isEmpty(form.transferExchangeRate)) {

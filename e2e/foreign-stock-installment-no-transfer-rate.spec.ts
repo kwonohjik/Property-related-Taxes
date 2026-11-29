@@ -46,13 +46,14 @@ async function reachStep3Installments(page: Page) {
 
   await page.getByRole("button", { name: /^다음/ }).click();
   await expect(page.getByText("양도가액 — 원화 환산 (§178의5)")).toBeVisible({ timeout: 10_000 });
-  await page.getByRole("radio", { name: /장기할부 분할 수령/ }).click();
+  await page.getByRole("radio", { name: /^분할 수령/ }).click();
   // 양도일 기준환율 칸은 분할 수령 모드에서 보이지 않는다 — 이 spec의 전제
   await expect(page.locator(`div:has(> label:has-text('양도일 기준환율')) input[type="text"]`)).toHaveCount(0);
 
   // 수령 2건: 100,000 USD @1,300 · 100,000 USD @1,350 (2단계에는 이 두 행 외에 날짜 칸이 없다)
   await fillDate(page, 0, "2025", "09", "30");
-  await fillDate(page, 1, "2026", "10", "30");
+  // 최종 수령 = 양도일 + 11개월 → 장기할부조건 아님(소칙 §78③2호) → 수령일별 환율 · 양도일 환율 불요
+  await fillDate(page, 1, "2026", "08", "30");
   const amounts = page.getByPlaceholder("수령액 (USD)");
   const rates = page.getByPlaceholder("기준환율", { exact: true });
   await amounts.nth(0).fill("100000");

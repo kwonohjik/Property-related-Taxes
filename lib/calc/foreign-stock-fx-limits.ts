@@ -12,6 +12,12 @@
  *    필요경비 환율 «미입력» 판정은 아래 `foreignStockExpenseRateIssues`가 맡는다.
  */
 import { fxViolation, type FxViolationTarget } from "@/lib/tax-engine/fx-krw";
+import { sumForeignExactOrNull } from "@/lib/tax-engine/fx-krw";
+import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
+
+/** 장기할부조건(소칙 §78③)인데 양도일 환율이 없을 때 — ⑧ 2단계 · ⑫ Zod 같은 문구 */
+export const FOREIGN_LONG_TERM_TRANSFER_RATE_REQUIRED =
+  `양도일 기준환율을 입력하세요 — 장기할부조건이라 수령액 합계를 양도일 환율 1회로 환산합니다 (${TRANSFER_FOREIGN_RE.DECREE_178_5_2_INSTALLMENT})`;
 
 export interface ForeignStockFxReceiptFacts {
   amountForeign?: number | undefined;
@@ -27,6 +33,11 @@ export interface ForeignStockFxFacts {
   totalTransferPriceForeign?: number | undefined;
   transferExchangeRate?: number | undefined;
   transferInstallmentReceipts?: readonly ForeignStockFxReceiptFacts[] | undefined;
+  /**
+   * 분할 수령이 장기할부조건인가 — 호출부(⑧⑫)가 같은 판정 함수(`foreignInstallmentJudgment`)로 채운다.
+   * true면 엔진이 행별 환율 대신 «수령액 합계 × 양도일 환율»로 환산하므로 한도도 그 쌍으로 본다.
+   */
+  longTermInstallment?: boolean;
   perShareAcquisitionPriceForeign?: number | undefined;
   acquisitionExchangeRate?: number | undefined;
   capitalExpenditureForeign?: number | undefined;
@@ -109,7 +120,31 @@ export function foreignStockFxIssues(f: ForeignStockFxFacts): ForeignStockFxIssu
   const cells = (amountKey: string, rateKey: string) => ({ ...cell(amountKey), ...rateCell(rateKey) });
 
   // ── 양도가액 (영 §178의5①·②) ──
-  if ((f.transferReceiptMode ?? "single") === "installments") {
+  if ((f.transferReceiptMode ?? "single") === "installments" && f.longTermInstallment) {
+    // 장기할부조건(영 §178의5②) — 엔진: toKrw(정확 십진 합, 양도일 환율). 행별 환율 칸은 쓰지 않는다(숨김·stale 값을 막지 않는다).
+    const receipts = f.transferInstallmentReceipts ?? [];
+    receipts.forEach((r, i) => {
+      // 외화액 자릿수·상한은 행 칸에, 양도일 환율 자릿수·상한은 양도일 환율 칸에
+      pair(r.amountForeign, f.transferExchangeRate, 1, {
+        amount: ["transferInstallmentReceipts", i, "amountForeign"],
+        rate: ["transferExchangeRate"],
+        amountLabel: `${i + 1}번째 수령 수령액 (외화)`,
+        rateLabel: LABEL.transferExchangeRate,
+      });
+    });
+    const amounts = receipts.map((r) => r.amountForeign);
+    if (amounts.every(positive)) {
+      const total = sumForeignExactOrNull(amounts as number[]);
+      if (total !== null) {
+        pair(total, f.transferExchangeRate, 1, {
+          amount: ["transferInstallmentReceipts"],
+          rate: ["transferExchangeRate"],
+          amountLabel: "수령액 합계 (외화)",
+          rateLabel: LABEL.transferExchangeRate,
+        });
+      }
+    }
+  } else if ((f.transferReceiptMode ?? "single") === "installments") {
     (f.transferInstallmentReceipts ?? []).forEach((r, i) => {
       const n = `${i + 1}번째 수령`;
       pair(r.amountForeign, r.exchangeRate, 1, {

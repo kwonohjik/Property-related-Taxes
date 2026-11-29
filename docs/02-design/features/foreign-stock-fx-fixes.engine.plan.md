@@ -236,7 +236,7 @@ mutation: M-1 판정 `≥1년` → `>1년` → A-3-3 경계 · M-2 계약금 제
 | **PR-1** | 공용 leaf `fx-krw.ts` + 국외 부동산 `fx.ts` re-export + 주식 엔진·이월과세 환산 교체 + ⑧⑫ 패리티 + (Q-5 (b) 시) route 400 매핑 | 없음(결정 불요) | 엔진 → UI(미리보기 3곳 `ForeignStockPriceBlock`·`ForeignCarryoverBlocks`·`StockSidebar`은 leaf 호출) |
 | **PR-2** ✅ | #2 — Q-2 결과 반영((a) 경고 1건 / (b)(c) 차단 + FX-3 반전 + Q-2-1) · 완료: (b) 금액>0이면 지출일 환율 필수 — 엔진 대체 3곳(자본적지출·양도비·외국세) 삭제 · ⑧⑫ 공용 leaf `foreignStockExpenseRateIssues` · fx-limits 대체 쌍 제거 · 적용 환율 echo=금액>0 항목만 · ⑤ required·«양도일 환율과 같음» 버튼(onClick 1회) · ⑦ 환산 항목 환율만 표시 · FX-3·FXE-3·I-5 반전 · 픽스처 5파일 명시 환율(기대값 불변) · 뮤테이션 6건 | Q-2 | 엔진 → UI |
 | **PR-3a** ✅ | F-1 핫픽스(⑫ `transferExchangeRate` 조건부) — **V-2 브라우저 재현 후**. Q-3 (b)를 곧 할 거면 PR-3로 흡수 · 완료: V-2 재현(POST 400 `transferExchangeRate`) → ⑫ 단일만 필수 · 형제 모순(필요경비 금액>0·지출일 환율 없음·양도일 환율 없음 → 엔진 «환율 미입력 불가») ⑧⑫ 공용 leaf `foreignStockExpenseRateIssues` · 결과 카드 `fmtRate(undefined)` 크래시 가드 | V-2 | 엔진/API |
-| **PR-3** | #3 — Q-3 결과((a) UI 라벨·고지 / (b) 판정 leaf + 14지점) + 법령 상수·manifest | Q-3 · UI 합의 | 엔진 → UI |
+| **PR-3** ✅ | #3 — Q-3 결과((a) UI 라벨·고지 / (b) 판정 leaf + 14지점) + 법령 상수·manifest · 완료(b): 판정 leaf `foreign-stock-installment.ts`(1호 계약금 제외 ≥2 · 2호 `periodEndFrom(양도일,1)` ≤ 최종 지급기일) · 장기할부면 정확 십진 합 × 양도일 환율 1회 · 행 `isDownPayment`·행 환율 optional(①~⑭) · ⑧⑫ 공용 입구 `foreignInstallmentJudgment` · ⑤ 계약금 회차 라디오·판정 카드·장기할부 시 환율 열 숨김+양도일 환율 칸 · ⑥ 사이드바 단일 수령만 · ⑦ 판정 근거 · `STOCK_FOREIGN.DECREE_162_1_3_*`·`RULE_78_3_*` + manifest(verify:legal PASS) · 뮤테이션 9건 | Q-3 · UI 합의 | 엔진 → UI |
 | **PR-4** | #4 라벨 상수 | — | UI |
 
 각 PR: Pre-Do anchor 작성·RED 확인 → 구현 → `npx vitest run __tests__/tax-engine/stock-transfer/ __tests__/tax-engine/foreign-realestate/ __tests__/calc/ __tests__/api/`(국외 부동산 leaf 회귀 포함) → `npx tsc --noEmit` → **브라우저·E2E**(Network 탭 body, 환율 필드). 파일 크기: `foreign-stock.ts` 510줄·`stock-transfer-foreign-schema.ts` 253줄이라 PR-1·2는 800줄 정책 안. PR-3(b)는 판정을 sibling으로 분리해 `foreign-stock.ts`를 늘리지 않는다.
@@ -270,10 +270,10 @@ mutation: M-1 판정 `≥1년` → `>1년` → A-3-3 경계 · M-2 계약금 제
 
 | V | 무엇 | 영향 |
 |---|---|---|
-| V-1 | 폼 `transferDate`가 영 §162①3호 «빠른 날»(명의개서 접수일·인도일·사용수익일 중 빠른 날)인지 대금청산일인지 — 화면 라벨·도움말 실독 안 함 | Q-3 (b) 요건 ② 기간 기산일 |
+| V-1 ✅ | 폼 `transferDate`가 영 §162①3호 «빠른 날»(명의개서 접수일·인도일·사용수익일 중 빠른 날)인지 대금청산일인지 — 화면 라벨·도움말 실독 안 함 | Q-3 (b) 요건 ② 기간 기산일 · 해소(PR-3): 판정 기산은 입력 양도일 — 분할 수령 안내·장기할부 양도일 환율 칸 hint가 «장기할부조건이면 빠른 날을 양도일에 넣으라»고 밝힌다 |
 | V-2 | F-1(분할 수령 + 양도일 환율 없음 → ⑫ 400) 브라우저·Network 재현 — Zod 수준만 실측 | PR-3a 우선순위 |
 | V-3 | 장기할부 양도의 외화환산·분할 수령 환율에 대한 국세청 해석례·판례 — **검색 안 함**(문언만 근거) | Q-3 근거 강도 |
-| V-4 | 소규 §78③ 2호의 «다음날부터 … 1년 이상» 기간 계산(민법 §157·§159 초일불산입·말일 만료) 확정 — `civil-period.ts` 적용 가능 여부 미확인 | A-3-3 경계 값 |
+| V-4 ✅ | 소규 §78③ 2호의 «다음날부터 … 1년 이상» 기간 계산(민법 §157·§159 초일불산입·말일 만료) 확정 — `civil-period.ts` 적용 가능 여부 미확인 | A-3-3 경계 값 · 해소(PR-3): `periodEndFrom(양도일, 1)`(초일불산입 · §160 응당일 전날 · 말일) ≤ 최종 지급기일이면 충족 — 경계 anchor(만료일 당일 충족·전날 불충족·2/28 윤년) |
 | V-5 | 소규 §78③·영 §162①3호의 **양도일 시점 시행본**(2020 이후) 대조 — 현행본만 실독 | 연혁 게이트 필요 여부 |
 | V-6 | 「기준환율 또는 재정환율」정의 본문(외국환거래법 하위 규정) — 부동산 V-15와 동일 미실독 | 입력 칸 hint 문구 |
 | V-7 | 주식 단가 소수 5자리↑ 실사례 | Q-5 |
