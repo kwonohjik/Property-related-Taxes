@@ -14,6 +14,7 @@
 import { fxViolation, type FxViolationTarget } from "@/lib/tax-engine/fx-krw";
 import { sumForeignExactOrNull } from "@/lib/tax-engine/fx-krw";
 import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
+import { STOCK_FOREIGN } from "@/lib/tax-engine/legal-codes/stock";
 
 /**
  * 외국납부세액 환율 미입력 — ⑧ 3단계 · ⑫ Zod 같은 문구. 환산일 근거는 소득세법 시행규칙 §60②
@@ -96,8 +97,9 @@ const positive = (v: number | undefined): v is number => v !== undefined && v > 
 export function foreignStockFxIssues(f: ForeignStockFxFacts): ForeignStockFxIssue[] {
   const out: ForeignStockFxIssue[] = [];
   const seen = new Set<string>();
-  const add = (path: (string | number)[], label: string, reason: string) => {
-    const message = `${label}: ${reason} (소득세법 시행령 §178의5)`;
+  /** 끝 인용 — 양도가액·취득가액·필요경비는 영 §178의5, 외국납부세액은 소칙 §60②(납부한 때 환율 · UQ-5) */
+  const add = (path: (string | number)[], label: string, reason: string, cite: string) => {
+    const message = `${label}: ${reason} (${cite})`;
     const key = `${path.join(".")}|${reason}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -110,14 +112,15 @@ export function foreignStockFxIssues(f: ForeignStockFxFacts): ForeignStockFxIssu
     rate: number | undefined,
     quantity: number | undefined,
     cells: { amount: (string | number)[]; rate: (string | number)[]; amountLabel: string; rateLabel: string },
+    cite: string = STOCK_FOREIGN.SECTION_178_5_FX_RATE,
   ) => {
     if (!positive(amount) || !positive(rate)) return;
     const v = fxViolation(amount, rate, quantity ?? 1);
     if (!v) return;
     const target: FxViolationTarget = v.target;
-    if (target === "rate") add(cells.rate, cells.rateLabel, v.reason);
-    else if (target === "quantity") add(["shareCount"], LABEL.shareCount, v.reason);
-    else add(cells.amount, cells.amountLabel, v.reason);
+    if (target === "rate") add(cells.rate, cells.rateLabel, v.reason, cite);
+    else if (target === "quantity") add(["shareCount"], LABEL.shareCount, v.reason, cite);
+    else add(cells.amount, cells.amountLabel, v.reason, cite);
   };
 
   const cell = (key: string) => ({
@@ -175,9 +178,15 @@ export function foreignStockFxIssues(f: ForeignStockFxFacts): ForeignStockFxIssu
   pair(f.capitalExpenditureForeign, f.capitalExpenditureExchangeRate, 1, cells("capitalExpenditureForeign", "capitalExpenditureExchangeRate"));
   pair(f.transferCostForeign, f.transferCostExchangeRate, 1, cells("transferCostForeign", "transferCostExchangeRate"));
 
-  // ── 외국납부세액 (영 §178의5① · 소득세법 시행규칙 §60②) ──
+  // ── 외국납부세액 (소득세법 시행규칙 §60② — 납부한 때 환율) ──
   if (f.hasForeignTax) {
-    pair(f.foreignTaxPaidForeign, f.foreignTaxExchangeRate, 1, cells("foreignTaxPaidForeign", "foreignTaxExchangeRate"));
+    pair(
+      f.foreignTaxPaidForeign,
+      f.foreignTaxExchangeRate,
+      1,
+      cells("foreignTaxPaidForeign", "foreignTaxExchangeRate"),
+      TRANSFER_FOREIGN_RE.RULE_60_2_FTC_FX_RATE,
+    );
   }
 
   // ── §97의2① 이월과세 — 증여자 취득가액 · 자본적지출 (선언한 종목만) ──
