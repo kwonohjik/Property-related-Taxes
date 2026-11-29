@@ -120,6 +120,8 @@ function unlistedInput(prePrior: { ni: number; na: number }): StockTransferInput
     prePriorYearNetIncomePerShare: prePrior.ni,
     prePriorYearNetAssetPerShare: prePrior.na,
     unlistedSameBizYearToggle: true,
+    // 같은 사업연도 안 취득 — 기본 2020-03-01은 보유 51개월이라 소칙 §81④1호가 성립하지 않는다(법인세법 §6① 단서)
+    acquisitionDate: new Date("2024-01-02"),
   } as Partial<StockTransferInput>);
 }
 

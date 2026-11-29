@@ -61,6 +61,8 @@ import type {
 } from "./types/stock-transfer.types";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { calcAccrualMonths, apply81_4Accrual } from "./apply-81-4-accrual";
+import { isBeyondSameBizYear } from "./apply-81-4-accrual";
+import { beyondSameBizYearWarning } from "./apply-81-4-accrual";
 import { calcSection165_4Value, hasNetAssetZeroFloor } from "./valuation-165-4-basis";
 import { calcNetAssetOnlyValue } from "./valuation-165-4-basis";
 import type { Section165_4Value } from "./valuation-165-4-basis";
@@ -556,6 +558,11 @@ export function calcPostListingConversion(input: StockTransferInput): PostListin
       "취득일·상장일 직전 사업연도 평가액이 동일하나 동일 사업연도 취득·상장(토글)이 아니므로 " +
         "소칙 §81④ 2호에 따라 상장일 평가액을 그대로 적용합니다.",
     );
+  } else if (valuesEqual && accrualToggle && isBeyondSameBizYear(input.acquisitionDate, input.listingDate)) {
+    // 직접 API 방어 — 취득일→상장일 보유월수가 사업연도 상한(12개월)을 넘으면 동일 사업연도 취득·상장일 수 없다(§81④ 2호).
+    // 화면은 토글을 숨기고 ⑧·④도 같은 술어로 토글을 무시한다.
+    appliedRules.push(STOCK.ENFORCEMENT_RULE_81_4_MONTHLY_ACCRUAL);
+    warnings.push(beyondSameBizYearWarning(calcAccrualMonths(input.acquisitionDate, input.listingDate!), "상장일"));
   } else if (valuesEqual && accrualToggle && !hasPrePrior) {
     // C-4: 1호 보정에 필요한 전전연도 평가 또는 상장일 미입력 — 엔진 방어 (validate 1차 차단)
     appliedRules.push(STOCK.ENFORCEMENT_RULE_81_4_MONTHLY_ACCRUAL);

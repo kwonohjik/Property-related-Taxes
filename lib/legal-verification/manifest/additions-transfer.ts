@@ -215,6 +215,14 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // 소칙 §81④1호 «동일한 사업연도 내에 취득하여 양도»의 보유월수 상한 12개월 — `STOCK.CORP_TAX_ACT_6_1_BIZ_YEAR_MAX_1Y`
+    // (`isBeyondSameBizYear`). 원문 MST 280349 제6조① 실독 2026-11-29.
+    id: "STOCK.CORP_TAX_BIZ_YEAR_MAX_1Y",
+    citation: "법인세법 §6",
+    keywords: ["사업연도는 법령이나 법인의 정관(定款) 등에서 정하는 1회계기간으로 한다", "그 기간은 1년을 초과하지 못한다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "TRANSFER.INCOME_AMOUNT_CLASSIFICATION",
     citation: "소득세법 §102",
     keywords: ["양도소득금액", "구분하여 계산", "양도차손", "결손금"],

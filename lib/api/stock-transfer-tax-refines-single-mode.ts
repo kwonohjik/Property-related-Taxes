@@ -26,6 +26,7 @@ import { isTransferSupplementaryNonPositive } from "@/lib/tax-engine/stock-trans
 import { isSection165_4EraUnsupported } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { isSupplementarySameStdPrice } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { isSection165_4_1ReversalCorp } from "@/lib/tax-engine/stock-transfer/section165-4-reversal-corp";
+import { isBeyondSameBizYear } from "@/lib/tax-engine/stock-transfer/apply-81-4-accrual";
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 import {
   isBeforePpiSeries,
@@ -65,6 +66,7 @@ const POST_LISTING_SIMPLE_REQUIRED = [
 /**
  * 영 §165⑨ 트리거(직접 API) — 엔진 `calcUnlistedValuation`이 §165⑨를 보는 갈래(비상장·기타자산 또는 양도일
  * 거래정지, 장부분실 아님)이고 양도·취득 평가액이 같은가. 평가액은 엔진과 같은 정본(`isSupplementarySameStdPrice`).
+ * 보유월수가 12개월을 넘으면(법인세법 §6① 단서) 엔진이 토글을 보지 않고 §81④2호로 계산하므로 트리거가 아니다.
  */
 function isSection165_9TriggeredData(data: StockInput, niSkip: { transfer: boolean; acquisition: boolean }): boolean {
   const listed = ["kospi", "kosdaq", "konex"].includes(data.marketType as string);
@@ -72,6 +74,7 @@ function isSection165_9TriggeredData(data: StockInput, niSkip: { transfer: boole
   if (data.acqFaceValueOnly === true) return false;
   const td = toOptionalDate(data.transferDate);
   if (!td || isSection165_4EraUnsupported(td)) return false;
+  if (isBeyondSameBizYear(toOptionalDate(data.acquisitionDate), td)) return false;
   return isSupplementarySameStdPrice(
     {
       netIncomeValue: data.transferYearNetIncomePerShare ?? 0,

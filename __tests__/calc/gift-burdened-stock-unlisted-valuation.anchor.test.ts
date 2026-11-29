@@ -57,8 +57,10 @@ const FILLED = {
 /**
  * 소칙 §81④1호 토글은 양도·취득 평가액이 같을 때만 화면에 있고 효력이 있다(영 §165⑨ — U-16 형제).
  * FILLED(460,000 ≠ 92,000)에 토글을 켠 상태는 화면에서 만들 수 없는 결함 상태라 토글 ON 단언은 이 값으로 한다.
+ * 취득일도 같은 사업연도 안(2025-02-10 → 증여 2025-06-02)이어야 한다 — 기본 2015-03-02는 보유 123개월이라
+ * 동일 사업연도일 수 없어 토글이 숨는다(법인세법 §6① 단서 · `stock-81-4-same-biz-year.anchor.test.ts`).
  */
-const SAME = { ...FILLED, acquisitionYearNetIncomePerShare: 500_000, acquisitionYearNetAssetPerShare: 400_000 };
+const SAME = { ...FILLED, acquisitionYearNetIncomePerShare: 500_000, acquisitionYearNetAssetPerShare: 400_000, acquisitionDate: "2025-02-10" };
 
 function runFullStack(item: EstateItem) {
   const body = buildGiftStockBurdenedTransferBody(item, { giftDate: GIFT_DATE } as unknown as FormState);

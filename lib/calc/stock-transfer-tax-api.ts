@@ -475,7 +475,7 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     form.acquisitionStdMode === "post_listing" &&
     (form.unlistedDetailMode === "listing_only" || form.unlistedDetailMode === "full")
   ) {
-    const adapted = adaptFlatToApiBody(form, true);
+    const adapted = adaptFlatToApiBody({ ...form, monthlyAccrualToggle: isPostListingAccrualToggleEffective(form) }, true); // 숨은 토글(보유 12개월 초과) 미전송
     body.postListingDetail = adapted.postListingDetail;
     /**
      * 합성된 4 필드로 덮어쓰기 (UI 미리보기와 결과 일치 보장).

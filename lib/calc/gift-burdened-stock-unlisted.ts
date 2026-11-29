@@ -10,7 +10,7 @@
  * 부담부증여 경로는 간이(simple) 입력만 받고 액면가(§99①4 후단) 토글이 없다.
  *   - 순자산가치(양도·취득)는 항상 필수
  *   - 순손익가치(양도·취득)는 그 평가 시점에 §165④3 순자산 단독 사유가 없을 때 필수
- *   - 동일 사업연도 토글(소칙 §81④1호)이 효력 있으면(ON · 양도·취득 평가액 동일 — ⑤ 토글 노출 조건) 전전사업연도
+ *   - 동일 사업연도 토글(소칙 §81④1호)이 효력 있으면(ON · 양도·취득 평가액 동일 · 취득일→증여일 보유 12개월 이하 — ⑤ 토글 노출 조건) 전전사업연도
  *     순자산(+ 사유 없으면 순손익) 필수. 평가액이 달라 토글이 숨으면 켜 둔 값은 지우지 않고 ⑧·④가 무시한다(U-16 형제)
  * 0·음수는 적법한 값이다(결손·자본잠식) — 입력 누락은 「존재」만 본다. 다만 그 값으로 잰 양도기준시가가
  * 0 이하이면 환산 산식의 분모가 0이라 따로 막는다(`burdenedTransferStdNonPositiveError`).
@@ -26,6 +26,7 @@ import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-mess
 import type { BurdenedGiftStockTransferTaxInput } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import { isUnlistedSection165_9SameStdPrice } from "@/lib/calc/stock-transfer-81-4-accrual";
+import { format } from "@/lib/tax-engine/utc-date";
 
 type UnlistedFields = Pick<
   BurdenedGiftStockTransferTaxInput,
@@ -40,7 +41,8 @@ type UnlistedFields = Pick<
   | "prePriorYearNetAssetPerShare"
   | "priorBizYearMonths"
   | "isHeavyRealEstateForValuation"
->;
+> &
+  Partial<Pick<BurdenedGiftStockTransferTaxInput, "acquisitionDate">>;
 
 /**
  * 취득 당시 평가의 §165④3 사유 — 키가 없는 종전 레코드는 양도 사유를 따른다(종전 의미 = 양측).
@@ -63,6 +65,7 @@ export type BlockReadFields = Pick<
   | "isHeavyRealEstateForValuation"
   | "unlistedValuationMode"
   | "transferDate"
+  | "acquisitionDate"
   | "shareCount"
   | "transferYearNetIncomePerShare"
   | "transferYearNetAssetPerShare"
@@ -93,6 +96,8 @@ export function toUnlistedBlockForm(
     isHeavyRealEstateForValuation: bgt.isHeavyRealEstateForValuation === true,
     unlistedValuationMode: "simple",
     transferDate: ctx.transferDate,
+    // 소칙 §81④1호 토글 노출 — 취득일→증여일 보유월수 12개월 초과면 숨긴다(`isUnlistedSection165_9SameStdPrice`)
+    acquisitionDate: bgt.acquisitionDate instanceof Date ? format(bgt.acquisitionDate, "yyyy-MM-dd") : (bgt.acquisitionDate ?? ""),
     shareCount: ctx.ownedShares === undefined ? "" : String(ctx.ownedShares),
     transferYearNetIncomePerShare: numStr(bgt.transferYearNetIncomePerShare),
     transferYearNetAssetPerShare: numStr(bgt.transferYearNetAssetPerShare),

@@ -129,6 +129,7 @@ describe("BG-UI-UNL — 비상장 환산 §165④ 입력 (B23)", () => {
       transferYearNetAssetPerShare: 80_000,
       acquisitionYearNetIncomePerShare: 100_000,
       acquisitionYearNetAssetPerShare: 80_000,
+      acquisitionDate: "2025-02-10", // 같은 사업연도 안 — 보유 12개월 초과면 토글이 숨는다(법인세법 §6① 단서)
     });
     fireEvent.click(screen.getByText("같은 사업연도에 취득·양도 (소칙 §81④ 1호)"));
     expect(h.get().burdenedGiftStockTransferTax!.unlistedSameBizYearToggle).toBe(true);
@@ -140,6 +141,7 @@ describe("BG-UI-UNL — 비상장 환산 §165④ 입력 (B23)", () => {
       transferYearNetAssetPerShare: 80_000,
       acquisitionYearNetIncomePerShare: 100_000,
       acquisitionYearNetAssetPerShare: 80_000,
+      acquisitionDate: "2025-02-10", // 같은 사업연도 안 — 보유 12개월 초과면 토글이 숨는다(법인세법 §6① 단서)
     });
     const TOGGLE = "같은 사업연도에 취득·양도 (소칙 §81④ 1호)";
     fireEvent.click(screen.getByText(TOGGLE));
