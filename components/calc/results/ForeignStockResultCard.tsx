@@ -233,7 +233,7 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
           <Row
             label="외국납부세액 (원화)"
             value={fmt(result.foreignTaxPaidKrw)}
-            sub={`외국납부세액(외화) × 납세일 기준환율 ${result.foreignTaxExchangeRate !== undefined ? fmtRate(result.foreignTaxExchangeRate) : ""}`}
+            sub={`외국납부세액(외화) × 납세일 기준환율 ${result.foreignTaxExchangeRate !== undefined ? fmtRate(result.foreignTaxExchangeRate) : ""} (외국세액을 납부한 때 — ${TRANSFER_FOREIGN_RE.RULE_60_2_FTC_FX_RATE})`}
             indent
           />
         )}
@@ -322,7 +322,7 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
             <Row
               label="외국납부세액 원화 환산"
               value={result.foreignTaxPaidKrw ?? 0}
-              sub="외국납부세액(외화) × 납세일 기준환율"
+              sub={`외국납부세액(외화) × 납세일 기준환율 (${TRANSFER_FOREIGN_RE.RULE_60_2_FTC_FX_RATE})`}
               indent
             />
           </>

@@ -22,6 +22,7 @@ import { isForeignCarryoverForm } from "@/lib/calc/stock-foreign-carryover";
 import { ForeignCarryoverExpenseSection } from "./ForeignCarryoverBlocks";
 import { FOREIGN_TAX_METHOD_OPTIONS } from "@/components/calc/foreign/foreign-options";
 import { SectionBox, type ForeignStockSectionProps } from "./foreign-stock-shared";
+import { FOREIGN_TAX_FX_DATE_TEXT } from "@/lib/calc/transfer-foreign-messages";
 
 export function ForeignStockExpenseBlock({ form, onChange }: ForeignStockSectionProps) {
   const foreignTaxMethod = form.foreignTaxMethod;                // factory: "credit"
@@ -170,7 +171,8 @@ export function ForeignStockExpenseBlock({ form, onChange }: ForeignStockSection
 
           <FieldCard
             label="납세일 기준환율"
-            hint="외국납부세액 납부일 기준 환율 (원/외화). §178의5"
+            // 환산일 근거는 소칙 §60② «외국세액을 납부한 때» — 영 §178의5①은 양도가액·필요경비만 정한다(UQ-5 · 국외 부동산과 같은 문구)
+            hint={FOREIGN_TAX_FX_DATE_TEXT}
             required
             unit={`KRW/${form.foreignTaxCurrencyCode || "USD"}`}
           >

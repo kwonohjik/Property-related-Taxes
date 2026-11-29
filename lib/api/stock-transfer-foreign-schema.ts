@@ -10,6 +10,7 @@ import { foreignCarryoverIssues } from "@/lib/calc/foreign-stock-carryover-requi
 import { foreignStockFxIssues } from "@/lib/calc/foreign-stock-fx-limits";
 import { foreignStockExpenseRateIssues } from "@/lib/calc/foreign-stock-fx-limits";
 import { FOREIGN_LONG_TERM_TRANSFER_RATE_REQUIRED } from "@/lib/calc/foreign-stock-fx-limits";
+import { FOREIGN_STOCK_FTC_RATE_REQUIRED } from "@/lib/calc/foreign-stock-fx-limits";
 import { foreignInstallmentJudgment } from "@/lib/calc/foreign-stock-installment-facts";
 import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import {
@@ -246,13 +247,13 @@ export const foreignStockInputSchema = z.object({
     });
   }
 
-  // 외국납부세액 원화 환산 — 납세일 기준환율(영 §178의5). 비우면 엔진이 양도일 환율로 대신 썼다
+  // 외국납부세액 원화 환산 — 납부한 때의 기준환율(소득세법 시행규칙 §60②). 비우면 엔진이 양도일 환율로 대신 썼다
   // (⑧ `stock-transfer-tax-validate-foreign.ts`는 요구한다 — 2026-09-30).
   if (d.hasForeignTax && !((d.foreignTaxExchangeRate ?? 0) > 0)) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["foreignTaxExchangeRate"],
-      message: "외국납부세액 납세일 기준환율을 입력하세요 (소득세법 시행령 §178의5)",
+      message: FOREIGN_STOCK_FTC_RATE_REQUIRED,
     });
   }
 

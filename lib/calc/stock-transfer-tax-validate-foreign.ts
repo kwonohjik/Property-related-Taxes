@@ -29,6 +29,7 @@ import { foreignStockExpenseRateIssues } from "./foreign-stock-fx-limits";
 import { FOREIGN_LONG_TERM_TRANSFER_RATE_REQUIRED } from "./foreign-stock-fx-limits";
 import { foreignInstallmentJudgment } from "./foreign-stock-installment-facts";
 import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
+import { FOREIGN_STOCK_FTC_RATE_REQUIRED } from "./foreign-stock-fx-limits";
 import { appendForeignCarryoverBody } from "./stock-transfer-tax-api-carryover";
 import { isForeignCarryoverForm } from "./stock-foreign-carryover";
 import { parseFloatOrUndef, parseIntOrUndef } from "./stock-transfer-tax-api-parse";
@@ -459,7 +460,7 @@ export function validateStep3Foreign(form: StockTransferFormData): StockValidati
     if (isEmpty(form.foreignTaxExchangeRate)) {
       errors.push({
         field: "foreignTaxExchangeRate",
-        message: "납세일 기준환율을 입력하세요 (§178의5) — 자동 안분 불가",
+        message: FOREIGN_STOCK_FTC_RATE_REQUIRED,
         severity: "error",
       });
     } else {
