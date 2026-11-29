@@ -76,6 +76,18 @@ function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionId
   if (isExempt) return null;
   // tax-detail 대표 노드 — 선택 필터(POST) 적용 시 미포함이면 null (단일 계산표, 검토 U1)
   if (selectedSectionIds !== undefined && !selectedSectionIds.includes("tax-detail")) return null;
+  const bgRaw = isRecord(r.burdenedGiftBreakdown) ? r.burdenedGiftBreakdown : undefined;
+  const bgSplit =
+    bgRaw && num(bgRaw.onerousRate) !== undefined && num(bgRaw.gratuitousRate) !== undefined
+      ? {
+          onerousRate: bgRaw.onerousRate as number,
+          gratuitousRate: bgRaw.gratuitousRate as number,
+          onerousTax: bgRaw.onerousTax,
+          gratuitousTax: bgRaw.gratuitousTax,
+          onerousSurcharged: bool(bgRaw.onerousSurcharged),
+          gratuitousSurcharged: bool(bgRaw.gratuitousSurcharged),
+        }
+      : undefined;
   return (
     <>
       <Text style={s.sectionTitle}>계산 내역</Text>
@@ -86,11 +98,24 @@ function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionId
         {num(r.taxBase) !== undefined && (
           <View style={s.rowBg}><Text style={s.lbl}>과세표준</Text><Text style={s.valAccent}>{fmt(r.taxBase)}</Text></View>
         )}
-        {num(r.appliedRate) !== undefined && (
+        {num(r.appliedRate) !== undefined && !bgSplit && (
           <View style={s.row}>
             <Text style={s.lbl}>적용 세율{bool(r.isSurcharged) ? " (중과)" : ""}</Text>
             <Text style={s.val}>{fmtRate(r.appliedRate)}</Text>
           </View>
+        )}
+        {/* 부담부증여 분리 계산 — 부분별 세율 (V-3) */}
+        {bgSplit && (
+          <>
+            <View style={s.row}>
+              <Text style={s.lbl}>유상분 세율{bgSplit.onerousSurcharged ? " (중과)" : ""} · 세액</Text>
+              <Text style={s.val}>{fmtRatePrecise(bgSplit.onerousRate)} · {fmt(bgSplit.onerousTax)}</Text>
+            </View>
+            <View style={s.row}>
+              <Text style={s.lbl}>무상분 세율{bgSplit.gratuitousSurcharged ? " (중과)" : ""} · 세액</Text>
+              <Text style={s.val}>{fmtRatePrecise(bgSplit.gratuitousRate)} · {fmt(bgSplit.gratuitousTax)}</Text>
+            </View>
+          </>
         )}
         {num(r.acquisitionTax) !== undefined && (
           <View style={s.row}><Text style={s.lbl}>취득세 본세</Text><Text style={s.val}>{fmt(r.acquisitionTax)}</Text></View>

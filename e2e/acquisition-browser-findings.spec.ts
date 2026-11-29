@@ -168,3 +168,27 @@ test("[V-2] 매매 입력 → 부담부증여 전환 — 요청 body에 숨은 �
   expect(body.contractDate).toBe("2026-11-01");
   expect(data.acquisitionDate).toBe("2026-11-01");
 });
+
+/**
+ * V-3 (계획 PR-3 · Q-3 (가)) — 부담부증여 결과 「과세 정보」는 부분별 세율을 보이고,
+ * 세율 하나를 전제로 한 중과 흐름도는 나오지 않는다.
+ */
+test("[V-3] 부담부증여 결과 — 적용세율 부분별 표시 · 중과 흐름도 숨김", async ({ page }) => {
+  await open(page);
+  await page
+    .locator("select")
+    .filter({ has: page.locator("option", { hasText: "농지 상속" }) })
+    .selectOption("burdened_gift");
+  await fillAndVerify(page.getByPlaceholder("부담부증여 전체 시가"), "500000000");
+  await fillAndVerify(page.getByPlaceholder("유상분 (채무 승계 금액)"), "200000000");
+  await fillFirstDate(page, "2026", "11", "01");
+
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 6 && !(await calcBtn.isVisible()); i++) await next(page);
+  const data = await calc(page);
+  const bg = data.burdenedGiftBreakdown as Record<string, unknown>;
+  expect(typeof bg.onerousRate).toBe("number");
+  expect(typeof bg.gratuitousRate).toBe("number");
+  await expect(page.getByText(/^유상분/).first()).toBeVisible();
+  await expect(page.getByText("중과세율 결정 흐름")).toHaveCount(0);
+});

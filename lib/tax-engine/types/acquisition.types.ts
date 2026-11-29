@@ -587,6 +587,14 @@ export interface BurdenedGiftBreakdown {
   onerousTax: number;            // 유상 취득세 (매매세율 적용)
   gratuitousTaxBase: number;     // 무상 과세표준 (초과분)
   gratuitousTax: number;         // 무상 취득세 (증여세율 적용)
+  /** 유상분 적용 세율 (echo — 세액 산식 불변, 결과 화면 부분별 표시용 · V-3) */
+  onerousRate?: number;
+  /** 유상분 §13의2① 다주택 중과 적용 여부 */
+  onerousSurcharged?: boolean;
+  /** 무상분 적용 세율 (echo) */
+  gratuitousRate?: number;
+  /** 무상분 §13의2② 증여 중과 적용 여부 */
+  gratuitousSurcharged?: boolean;
 }
 
 /**

@@ -132,6 +132,11 @@ export function computeBurdenedGiftResult(
       onerousTax: bg.onerousTax,
       gratuitousTaxBase,
       gratuitousTax: bg.gratuitousTax,
+      // echo — 결과 화면이 부분별 세율·중과를 표시한다(최상위 appliedRate는 분리 전 단일 판정이다)
+      onerousRate: bg.onerousRate,
+      onerousSurcharged: onerousSurchargeRate !== undefined,
+      gratuitousRate: bg.gratuitousRate,
+      gratuitousSurcharged: gratuitousSurchargeRate !== undefined,
     },
     additional: {
       ruralSpecialTax: onerousAdd.ruralSpecialTax + gratuitousAdd.ruralSpecialTax,
