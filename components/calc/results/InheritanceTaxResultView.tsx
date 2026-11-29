@@ -9,6 +9,7 @@ import { useState } from "react";
 import { NavButton, CtaButton } from "@/components/calc/shared/WizardNav";
 import { RestartFromScratchButton } from "@/components/calc/shared/RestartFromScratchButton";
 import { generateResultPdf } from "@/lib/pdf/generate-result-pdf";
+import { buildInheritancePdfInputData } from "@/lib/pdf/inheritance-gift-pdf-input";
 import { formatIsoStamp } from "@/lib/utils/file-download";
 import type { FarmingDeductionDetail } from "@/lib/tax-engine/types/inheritance-farming.types";
 import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business-autoderive";
@@ -90,6 +91,9 @@ export function InheritanceTaxResultView({
 }: InheritanceTaxResultViewProps) {
   const [showValuation, setShowValuation] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  // 별지9호 ㊶ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다(연부연납 ON이면 분납 없음)
+  const ff9SplitPaymentAmount =
+    !installmentEnabled && splitPaymentEnabled && splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined;
 
   // 선택 항목 PDF 다운로드 — 클라이언트 react-pdf 생성(로컬 result 기준, savedId 비의존).
   async function handlePrintPdf(pdfSections: string[]) {
@@ -100,6 +104,13 @@ export function InheritanceTaxResultView({
         taxType: "inheritance",
         taxTypeLabel: "상속세",
         resultData: result as unknown as Record<string, unknown>,
+        // 별지(비상장 부표3·상장·9호·부표2)·상속인별 집계·건물 기준시가는 inputData에서만 재산·상속인을 읽는다(U-12).
+        inputData: buildInheritancePdfInputData({
+          heirs, estateItems, debtItems, priorGifts, exemptions, deathDate, familyBusinessInput,
+          decedentName, decedentResidentNumber, decedentAddress,
+          splitPaymentFilingAmount: ff9SplitPaymentAmount,
+          paymentInKindFilingAmount,
+        }),
         selectedSectionIds: pdfSections,
         filename: `상속세_계산결과_${formatIsoStamp()}.pdf`,
       });
@@ -425,11 +436,7 @@ export function InheritanceTaxResultView({
             decedentName={decedentName}
             decedentResidentNumber={decedentResidentNumber}
             decedentAddress={decedentAddress}
-            splitPaymentAmount={
-              !installmentEnabled && splitPaymentEnabled && splitPaymentAmount
-                ? parseAmount(splitPaymentAmount)
-                : undefined
-            }
+            splitPaymentAmount={ff9SplitPaymentAmount}
             paymentInKindAmount={paymentInKindFilingAmount}
           />
         </PrintSection>

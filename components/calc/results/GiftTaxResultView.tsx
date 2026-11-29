@@ -58,6 +58,7 @@ import { GiftTwoStreamDetailSection } from "@/components/calc/results/GiftTwoStr
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { parseLawRefsForModal } from "@/lib/utils/law-url";
 import { generateResultPdf } from "@/lib/pdf/generate-result-pdf";
+import { buildGiftPdfInputData } from "@/lib/pdf/inheritance-gift-pdf-input";
 import { formatIsoStamp } from "@/lib/utils/file-download";
 import {
   GIFT_PRINT_SECTIONS,
@@ -213,6 +214,7 @@ export function GiftTaxResultView({
         taxType: "gift",
         taxTypeLabel: "증여세",
         resultData: result as unknown as Record<string, unknown>,
+        inputData: buildGiftPdfInputData({ estateItems, priorGifts, giftDate, mainDonor }),
         selectedSectionIds: pdfSections,
         filename: `증여세_계산결과_${formatIsoStamp()}.pdf`,
       });

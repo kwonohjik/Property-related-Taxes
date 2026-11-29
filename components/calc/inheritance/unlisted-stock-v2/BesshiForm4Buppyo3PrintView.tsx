@@ -185,6 +185,7 @@ export function BesshiForm4Buppyo3PrintView({ input, taxKind }: BesshiForm4Buppy
               raw={safe.netAssetValueRaw}
               netAssetTotal={result.netAssetTotal}
               goodwillFinal={result.goodwillCalculation.goodwillFinal}
+              crossHolding={result.crossHoldingReflection?.appliedHoldings}
             />
           )}
 
@@ -192,7 +193,7 @@ export function BesshiForm4Buppyo3PrintView({ input, taxKind }: BesshiForm4Buppy
           <div className="print:break-before-page" aria-hidden="true" />
 
           {/* 제4쪽 — 5.평가차액 (조건부) */}
-          <Page4ValuationDeltaTable raw={safe.netAssetValueRaw} />
+          <Page4ValuationDeltaTable raw={safe.netAssetValueRaw} crossHolding={result?.crossHoldingReflection?.appliedHoldings} />
 
           {/* 제4쪽 → 제5쪽 break */}
           <div className="print:break-before-page" aria-hidden="true" />

@@ -119,6 +119,50 @@ export function resolveEvaluationDelta(input: {
 }
 
 /**
+ * 엔진 ②평가차액 주입액의 보유관계별 내역 — 평가대상이 10% 초과 보유한 다른 비상장주식(상호출자 포함).
+ * `CrossHoldingReflectionResult.appliedHoldings`의 부분집합(주입액 = Σ(적용액 − 장부가액), `cross-holding-equations.ts`).
+ */
+export interface CrossHoldingDeltaSource {
+  rowId: string;
+  issuerCorpName: string;
+  bookValue: number;
+  appliedValue: number;
+}
+
+/**
+ * 별지 제4쪽 5.평가차액 표시용 — 사용자 입력(행 또는 총액)에 엔진이 주입한 10% 초과 보유주식 평가차액을
+ * 자산 행(평가액 = 적용액, 재무상태표상 금액 = 장부가액)으로 더한다. ①·가에 주입액이 들어가
+ * 엔진(`unlisted-orchestrator` STEP 6 — evaluationDelta + 주입액)과 같은 ②가 된다(U-13).
+ */
+export function resolveBesshiEvaluationDelta(
+  raw: { assetValuationDelta: number; evaluationDeltaRows?: EvaluationDeltaRow[] },
+  crossHolding?: readonly CrossHoldingDeltaSource[],
+): EvaluationDeltaResult {
+  const base = resolveEvaluationDelta({
+    assetDeltaRows: raw.evaluationDeltaRows?.filter((r) => r.category === "asset"),
+    liabilityDeltaRows: raw.evaluationDeltaRows?.filter((r) => r.category === "liability"),
+    assetEvaluationDeltaTotal: raw.assetValuationDelta,
+  });
+  const holdingRows = withDelta(
+    (crossHolding ?? []).map((h) => ({
+      rowId: `cross-holding-${h.rowId}`,
+      category: "asset" as const,
+      accountName: `${h.issuerCorpName || "다른 비상장법인"} 주식`,
+      evaluationAmount: h.appliedValue,
+      bookAmount: h.bookValue,
+    })),
+  );
+  if (holdingRows.length === 0) return base;
+  const injection = sumDelta(holdingRows);
+  return {
+    ...base,
+    assetDelta: base.assetDelta + injection,
+    evaluationDelta: base.evaluationDelta + injection,
+    assetRows: [...base.assetRows, ...holdingRows],
+  };
+}
+
+/**
  * 순자산가액 표(별지 2쪽 4.가.②) 표시용 — `assetValuationDelta`(②)를 행 단위 입력 시
  * `resolveEvaluationDelta` 결과(자산 합 − 부채 합)로 치환한 사본을 반환한다.
  *
@@ -127,19 +171,16 @@ export function resolveEvaluationDelta(input: {
  * 행 모드에서 ②=0 stale가 되던 dual-truth 버그를 단일 진실로 해소한다.
  * (엔진 `unlisted-orchestrator`는 이미 동일 보정을 적용 — 최종 세액은 영향 없음, 표시만 정정)
  *
- * - 행 입력 있음(`source === "rows"`): `assetValuationDelta`를 보정값으로 치환한 **새 객체** 반환.
- * - 행 미입력(`source === "total"`): 원본을 **그대로** 반환(참조 동일 — useMemo 안정).
+ * - `crossHolding`(결과 `crossHoldingReflection.appliedHoldings`)이 있으면 그 평가차액도 ②에 더한다(U-13).
+ * - 행 입력 있음 또는 주입 내역 있음: `assetValuationDelta`를 보정값으로 치환한 **새 객체** 반환.
+ * - 둘 다 없음: 원본을 **그대로** 반환(참조 동일 — useMemo 안정).
  *
  * category 자산/부채 행 분리 필터를 본 헬퍼가 단일 처리한다(소비처 중복 제거).
  */
 export function withResolvedEvaluationDelta<
   T extends { assetValuationDelta: number; evaluationDeltaRows?: EvaluationDeltaRow[] },
->(raw: T): T {
-  const resolved = resolveEvaluationDelta({
-    assetDeltaRows: raw.evaluationDeltaRows?.filter((r) => r.category === "asset"),
-    liabilityDeltaRows: raw.evaluationDeltaRows?.filter((r) => r.category === "liability"),
-    assetEvaluationDeltaTotal: raw.assetValuationDelta,
-  });
-  if (resolved.source === "total") return raw;
+>(raw: T, crossHolding?: readonly CrossHoldingDeltaSource[]): T {
+  const resolved = resolveBesshiEvaluationDelta(raw, crossHolding);
+  if (resolved.source === "total" && !crossHolding?.length) return raw;
   return { ...raw, assetValuationDelta: resolved.evaluationDelta };
 }

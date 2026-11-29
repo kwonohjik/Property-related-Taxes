@@ -16,24 +16,22 @@
 import type { UnlistedNetAssetCalculation } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import { fmt, renderDelta, SectionTitle } from "./BesshiSharedAtoms";
 import { BESSHI_P4_SECTION5 } from "./besshi-form-constants";
-import { resolveEvaluationDelta } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { resolveBesshiEvaluationDelta } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import type { CrossHoldingDeltaSource } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 
 export interface Page4ValuationDeltaTableProps {
   raw: UnlistedNetAssetCalculation;
+  /** 엔진이 ②에 주입한 10% 초과 보유주식 평가차액 내역 — 자산 행으로 ①·가에 더한다(U-13) */
+  crossHolding?: readonly CrossHoldingDeltaSource[];
 }
 
 const TD = "border border-black p-1";
 const TD_AMT = `${TD} text-right font-mono tabular-nums`;
 const TD_DIV = `${TD} border-l-2`; // 자산/부채 블록 구분선
 
-export function Page4ValuationDeltaTable({ raw }: Page4ValuationDeltaTableProps) {
+export function Page4ValuationDeltaTable({ raw, crossHolding }: Page4ValuationDeltaTableProps) {
   const C5 = BESSHI_P4_SECTION5;
-  const allRows = raw.evaluationDeltaRows ?? [];
-  const resolved = resolveEvaluationDelta({
-    assetDeltaRows: allRows.filter((r) => r.category === "asset"),
-    liabilityDeltaRows: allRows.filter((r) => r.category === "liability"),
-    assetEvaluationDeltaTotal: raw.assetValuationDelta,
-  });
+  const resolved = resolveBesshiEvaluationDelta(raw, crossHolding);
   const assetRows = resolved.assetRows;
   const liabilityRows = resolved.liabilityRows;
   const isTotalMode = resolved.source === "total";
@@ -112,7 +110,8 @@ export function Page4ValuationDeltaTable({ raw }: Page4ValuationDeltaTableProps)
         </tbody>
       </table>
 
-      {isTotalMode && resolved.evaluationDelta !== 0 && (
+      {/* 사용자 총액분만 본다 — 주입된 보유주식 행은 명세가 있으므로 안내 대상이 아니다(U-13 후속) */}
+      {isTotalMode && raw.assetValuationDelta !== 0 && (
         <p className="text-micro text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mb-3">
           {C5.totalModeNote}
         </p>

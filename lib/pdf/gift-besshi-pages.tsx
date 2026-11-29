@@ -22,6 +22,7 @@ import type {
   PriorGift,
   FilingFormRow,
   PropertyValuationResult,
+  GiftDonorRelation,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 type R = Record<string, unknown>;
@@ -50,6 +51,8 @@ export function GiftSelectedBesshiPages({
   ];
   const priorGiftsArr = (inputData?.priorGifts as unknown as PriorGift[]) ?? [];
   const giftDateStr = str(inputData?.giftDate);
+  // 현 증여자 — 폼 키 `donor`(부표1 A24 행 §47② 합산 판정, 화면과 같다)
+  const currentDonor = str(inputData?.donor) as GiftDonorRelation | undefined;
 
   const besshi10Rows = (giftResult.besshi10Rows ?? []) as FilingFormRow[];
   const valuationResults = (giftResult.valuationResults ?? []) as PropertyValuationResult[];
@@ -116,6 +119,8 @@ export function GiftSelectedBesshiPages({
           publicTrustExclusion={giftResult.publicTrustExclusion}
           disabledTrustExclusion={giftResult.disabledTrustExclusion}
           priorGifts={priorGiftsArr}
+          giftDate={giftDateStr}
+          currentDonor={currentDonor}
         />
       )}
       {listed.map((besshi, i) => (

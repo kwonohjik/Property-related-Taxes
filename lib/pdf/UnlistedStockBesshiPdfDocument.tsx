@@ -39,9 +39,10 @@ import {
   resolveCapitalDisplay,
 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import {
-  resolveEvaluationDelta,
+  resolveBesshiEvaluationDelta,
   withResolvedEvaluationDelta,
 } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import type { CrossHoldingDeltaSource } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 import type {
   UnlistedStockValuationInput,
   UnlistedStockValuationResult,
@@ -213,13 +214,16 @@ function Page2NetAsset({
   raw,
   netAssetTotal,
   goodwillFinal,
+  crossHolding,
 }: {
   raw: UnlistedNetAssetCalculation;
   netAssetTotal: number;
   goodwillFinal: number;
+  crossHolding?: readonly CrossHoldingDeltaSource[];
 }) {
   // ② 평가차액: 행 단위 입력 시 resolveEvaluationDelta 보정값으로 치환 (raw 직접 사용 시 행 모드 stale)
-  const eff = withResolvedEvaluationDelta(raw);
+  //   + 10% 초과 보유주식 주입액(엔진 STEP 6과 같은 ②, U-13) — 화면 Page2NetAssetTable과 같다.
+  const eff = withResolvedEvaluationDelta(raw, crossHolding);
   // 화면·엔진(`net-asset-calc`)과 동일 부호 — ⑮(otherProvision)은 가산 (§17의2 3호 가)
   const assetSubtotal = sumNetAssetRows(BESSHI_P2_ASSET_ROWS, eff);
   const liabilitySubtotal = sumNetAssetRows(BESSHI_P2_LIABILITY_ROWS, eff);
@@ -322,14 +326,9 @@ function P4Row({ left, right, variant }: { left: P4RowCells; right: P4RowCells; 
   );
 }
 
-function Page4ValuationDelta({ raw }: { raw: UnlistedNetAssetCalculation }) {
+function Page4ValuationDelta({ raw, crossHolding }: { raw: UnlistedNetAssetCalculation; crossHolding?: readonly CrossHoldingDeltaSource[] }) {
   // ★ 「①·②·가」는 엔진 resolveEvaluationDelta 단일 도출 (raw.assetValuationDelta 직접 사용 금지 — 행 모드 stale)
-  const allRows = raw.evaluationDeltaRows ?? [];
-  const resolved = resolveEvaluationDelta({
-    assetDeltaRows: allRows.filter((r) => r.category === "asset"),
-    liabilityDeltaRows: allRows.filter((r) => r.category === "liability"),
-    assetEvaluationDeltaTotal: raw.assetValuationDelta,
-  });
+  const resolved = resolveBesshiEvaluationDelta(raw, crossHolding);
   const assetRows = resolved.assetRows;
   const liabilityRows = resolved.liabilityRows;
   const isTotalMode = resolved.source === "total";
@@ -393,7 +392,8 @@ function Page4ValuationDelta({ raw }: { raw: UnlistedNetAssetCalculation }) {
         <Text style={{ ...s.cellLabel, flex: 1 }}>{C5.deltaLabel}</Text>
         <Text style={{ ...s.cellAmount, width: 120 }}>{renderDelta(resolved.evaluationDelta)}</Text>
       </View>
-      {isTotalMode && resolved.evaluationDelta !== 0 && (
+      {/* 사용자 총액분만 본다 — 주입된 보유주식 행은 명세가 있다(화면 Page4ValuationDeltaTable과 같은 조건, U-13 후속) */}
+      {isTotalMode && raw.assetValuationDelta !== 0 && (
         <Text style={s.amberFooter}>{C5.totalModeNote}</Text>
       )}
 
@@ -661,10 +661,11 @@ export function UnlistedStockBesshiPages({ input, taxKind }: UnlistedStockBesshi
           raw={input.netAssetValueRaw}
           netAssetTotal={result.netAssetTotal}
           goodwillFinal={result.goodwillCalculation.goodwillFinal}
+          crossHolding={result.crossHoldingReflection?.appliedHoldings}
         />
       )}
       {/* 제4쪽 평가차액 — raw만 필요 → 항상 표시 (화면 BesshiForm4Buppyo3PrintView와 동일 ungated) */}
-      <Page4ValuationDelta raw={input.netAssetValueRaw} />
+      <Page4ValuationDelta raw={input.netAssetValueRaw} crossHolding={result?.crossHoldingReflection?.appliedHoldings} />
       {result && (
         <Page5Goodwill
           goodwill={result.goodwillCalculation}
