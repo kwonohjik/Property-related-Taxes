@@ -20,6 +20,8 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type { Section165_4Model } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 import { netAssetOnlyRuleRef } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
+import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import type { PostListingWeightedSideBasis } from "@/lib/tax-engine/stock-transfer/types/post-listing-result.types";
 
 interface PostListingDetailCardProps {
   result: StockTransferResult;
@@ -45,19 +47,40 @@ function WeightedAvgRow({
   /** §165④3 사유 echo — 있으면 그 쪽은 순자산가치 단독(가중평균·80% 하한 없음, U-14) */
   netAssetOnlyReason?: Parameters<typeof netAssetOnlyRuleRef>[0];
   label: string;
-  basis?: { netIncomeValue: number; netAssetValue: number; weightedRaw: number };
+  basis?: PostListingWeightedSideBasis;
   model?: Section165_4Model;
   niWeight?: number;
   naWeight?: number;
   floorApplied: boolean;
   value: number;
 }) {
+  // U-37 — 산식에는 0 하한 적용 후 값이 들어간다. 하한으로 바뀐 원값은 산식 앞에 「원값 → 0」으로 밝힌다.
+  const zeroFloorNotes = basis && (
+    <>
+      {basis.netIncomeValueRaw !== undefined && !netAssetOnlyReason && (
+        <p className="text-caption">
+          순손익가치 {basis.netIncomeValueRaw.toLocaleString()} → {basis.netIncomeValue.toLocaleString()} (
+          {STOCK.INH_DECREE_56_1_NET_INCOME_ZERO_FLOOR} 후단 준용)
+        </p>
+      )}
+      {basis.netAssetValueRaw !== undefined && (
+        <p className="text-caption">
+          순자산가치 {basis.netAssetValueRaw.toLocaleString()} → {basis.netAssetValue.toLocaleString()} (
+          {STOCK.INH_DECREE_55_1_NET_ASSET_ZERO_FLOOR} 후단 준용)
+        </p>
+      )}
+    </>
+  );
+
   if (netAssetOnlyReason && basis) {
     return (
-      <p>
-        {label} = 순자산가치 단독 {basis.netAssetValue.toLocaleString()} = <strong>{value.toLocaleString()}</strong>{" "}
-        <span className="text-caption">({netAssetOnlyRuleRef(netAssetOnlyReason)} — 가중평균·80% 하한 대신 순자산가치)</span>
-      </p>
+      <div className="space-y-0.5">
+        {zeroFloorNotes}
+        <p>
+          {label} = 순자산가치 단독 {basis.netAssetValue.toLocaleString()} = <strong>{value.toLocaleString()}</strong>{" "}
+          <span className="text-caption">({netAssetOnlyRuleRef(netAssetOnlyReason)} — 가중평균·80% 하한 대신 순자산가치)</span>
+        </p>
+      </div>
     );
   }
 
@@ -72,16 +95,20 @@ function WeightedAvgRow({
   // 2000.4.3.~2007.2.27. 양도 — 가중치가 없는 산식이다(가중치 0/5로 펼치면 틀린 산식이 된다).
   if (model === "max") {
     return (
-      <p>
-        {label} = 순손익가치 {basis.netIncomeValue.toLocaleString()}·순자산가치{" "}
-        {basis.netAssetValue.toLocaleString()} 중 큰 금액 = <strong>{value.toLocaleString()}</strong>{" "}
-        <span className="text-caption">({UNLISTED_MESSAGES.MAX_MODEL_CAPTION})</span>
-      </p>
+      <div className="space-y-0.5">
+        {zeroFloorNotes}
+        <p>
+          {label} = 순손익가치 {basis.netIncomeValue.toLocaleString()}·순자산가치{" "}
+          {basis.netAssetValue.toLocaleString()} 중 큰 금액 = <strong>{value.toLocaleString()}</strong>{" "}
+          <span className="text-caption">({UNLISTED_MESSAGES.MAX_MODEL_CAPTION})</span>
+        </p>
+      </div>
     );
   }
 
   return (
     <div className="space-y-0.5">
+      {zeroFloorNotes}
       <p>
         {label} = 순손익가치 {basis.netIncomeValue.toLocaleString()} ×{" "}
         <Frac top={niWeight} bottom={5} /> + 순자산가치 {basis.netAssetValue.toLocaleString()} ×{" "}

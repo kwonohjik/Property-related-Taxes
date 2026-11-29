@@ -499,12 +499,20 @@ export function synthesizePostListingInput(input: StockTransferInput): StockTran
   const synthesized = buildPostListingFromDetail(detail);
 
   if (detail.unlistedDetailMode === "listing_only") {
-    // 상장연도만 합성, 취득연도는 사용자 직접 입력 유지
+    // 상장연도만 합성, 취득연도는 사용자 직접 입력 유지.
+    // nested가 있으면 합성값(결손 법인의 0 포함), 없으면 flat — ④ adaptFlatToApiBody와 같은 조건(U-54).
+    //   `합성값 || flat`이면 §56① 후단 준용 0이 falsy라 충돌하는 flat 값으로 바뀐다.
     return {
       ...input,
-      listingDatePriceAvg1Month: synthesized.listingDatePriceAvg1Month || input.listingDatePriceAvg1Month,
-      listingYearNetIncomePerShare: synthesized.listingYearNetIncomePerShare || input.listingYearNetIncomePerShare,
-      listingYearNetAssetPerShare: synthesized.listingYearNetAssetPerShare || input.listingYearNetAssetPerShare,
+      listingDatePriceAvg1Month: detail.closing
+        ? synthesized.listingDatePriceAvg1Month
+        : input.listingDatePriceAvg1Month,
+      listingYearNetIncomePerShare: detail.netIncome?.listing
+        ? synthesized.listingYearNetIncomePerShare
+        : input.listingYearNetIncomePerShare,
+      listingYearNetAssetPerShare: detail.netAsset?.listing
+        ? synthesized.listingYearNetAssetPerShare
+        : input.listingYearNetAssetPerShare,
     };
   }
 

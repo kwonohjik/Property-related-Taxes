@@ -88,19 +88,30 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
                 {" "}= {fmt(detail.conversionAcqStdPerShare)} ({UNLISTED_MESSAGES.MAX_MODEL_CAPTION})
               </p>
             ) : (
-              <p>
-                취득시 보충평가액 (1주당) ={" "}
-                <Frac
-                  top={
-                    <>
-                      순손익가치 {fmt(detail.niPerShare ?? 0)} × {detail.isHeavyRE ? 2 : 3} + 순자산가치{" "}
-                      {fmt(detail.naPerShare ?? 0)} × {detail.isHeavyRE ? 3 : 2}
-                    </>
-                  }
-                  bottom="5"
-                />{" "}
-                = {fmt(detail.conversionAcqStdPerShare)}
-              </p>
+              <>
+                <p>
+                  {/* U-34 — 우변은 가중평균(하한 전). 80% 하한이 걸리면 아래 줄이 최종값을 잇는다 · 구 이력은 가중평균 echo가 없다 */}
+                  취득시 보충평가액 (1주당) ={" "}
+                  <Frac
+                    top={
+                      <>
+                        순손익가치 {fmt(detail.niPerShare ?? 0)} × {detail.isHeavyRE ? 2 : 3} + 순자산가치{" "}
+                        {fmt(detail.naPerShare ?? 0)} × {detail.isHeavyRE ? 3 : 2}
+                      </>
+                    }
+                    bottom="5"
+                  />{" "}
+                  = {fmt(detail.weightedAvgPerShare ?? detail.conversionAcqStdPerShare)}
+                </p>
+                {(detail.acquisitionNetAssetFloorApplied ?? detail.netAssetFloorApplied) &&
+                  detail.weightedAvgPerShare !== undefined && (
+                    <p>
+                      → 순자산가치 {fmt(detail.naPerShare ?? 0)} × <Frac top="80" bottom="100" /> ={" "}
+                      {fmt(detail.conversionAcqStdPerShare)} (가중평균이 순자산가치의 80%에 미달 —{" "}
+                      {STOCK.ENFORCEMENT_DECREE_165_4_1_FLOOR_80})
+                    </p>
+                  )}
+              </>
             )}
             <p>양도시 1개월 종가평균 (1주당) = {fmt(detail.conversionTransferStd ?? 0)}</p>
             <p>

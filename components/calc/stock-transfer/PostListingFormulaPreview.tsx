@@ -156,7 +156,7 @@ export function PostListingFormulaPreview({ form }: PostListingFormulaPreviewPro
 
     const stage4Active = stage1Active && stage2Active && stage3Active && listingEval > 0;
     const ratio = stage4Active ? acqEval / listingEval : 0;
-    const perShareStdPrice = stage4Active ? Math.floor(listingAvg * ratio) : 0;
+    const perShareStdPrice = stage4Active ? Math.floor((listingAvg * acqEval) / listingEval) : 0; // 엔진과 같은 정수 분수식
     const totalAcqPrice = stage4Active && shareCount > 0 ? perShareStdPrice * shareCount : 0;
 
     return {

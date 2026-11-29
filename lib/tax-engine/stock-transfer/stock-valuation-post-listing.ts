@@ -64,6 +64,7 @@ import { calcAccrualMonths, apply81_4Accrual } from "./apply-81-4-accrual";
 import { isBeyondSameBizYear } from "./apply-81-4-accrual";
 import { beyondSameBizYearWarning } from "./apply-81-4-accrual";
 import { calcSection165_4Value, hasNetAssetZeroFloor } from "./valuation-165-4-basis";
+import { zeroFlooredSection165_4Inputs } from "./valuation-165-4-basis";
 import { calcNetAssetOnlyValue } from "./valuation-165-4-basis";
 import type { Section165_4Value } from "./valuation-165-4-basis";
 import { netAssetOnlyRuleRef } from "./net-asset-only-basis";
@@ -482,20 +483,30 @@ export function calcPostListingConversion(input: StockTransferInput): PostListin
 
   // [표시 전용 echo] 결과 카드가 가중평균 산식을 라벨·변수값으로 펼치기 위한 산출 근거.
   // 가중치는 실제 적용값(연혁·§94①4다목 반전 반영)이라 화면이 3/5·2/5를 추정하지 않아도 된다.
+  // 순손익·순자산 값은 calcSection165_4Value와 같은 0 하한(상증령 §56① 후단 준용 · §55① 후단은
+  // 2009.2.4.부터) 적용 후 값이다 — 적힌 숫자로 산식을 계산하면 weightedRaw가 나와야 한다(U-37).
+  // 하한으로 값이 바뀐 쪽만 원값을 *Raw로 남긴다(카드 «원값 → 0» 안내용).
+  const sideBasis = (ni: number | undefined, na: number, weightedRaw: number) => {
+    const niRaw = ni ?? 0;
+    const { netIncomeValue, netAssetValue } = zeroFlooredSection165_4Inputs(niRaw, na, input.transferDate);
+    return {
+      netIncomeValue,
+      netAssetValue,
+      weightedRaw: Math.floor(weightedRaw),
+      ...(netIncomeValue !== niRaw ? { netIncomeValueRaw: niRaw } : {}),
+      ...(netAssetValue !== na ? { netAssetValueRaw: na } : {}),
+    };
+  };
   const weightedBasis: PostListingValuationResult["weightedBasis"] = {
     model: listingEval.model,
     niWeight: listingEval.niWeight,
     naWeight: listingEval.naWeight,
-    listing: {
-      netIncomeValue: listingYearNetIncomePerShare ?? 0,
-      netAssetValue: listingYearNetAssetPerShare,
-      weightedRaw: Math.floor(listingEval.weightedRaw),
-    },
-    acquisition: {
-      netIncomeValue: acquisitionYearNetIncomePerShare ?? 0,
-      netAssetValue: acquisitionYearNetAssetPerShare,
-      weightedRaw: Math.floor(acquisitionEval.weightedRaw),
-    },
+    listing: sideBasis(listingYearNetIncomePerShare, listingYearNetAssetPerShare, listingEval.weightedRaw),
+    acquisition: sideBasis(
+      acquisitionYearNetIncomePerShare,
+      acquisitionYearNetAssetPerShare,
+      acquisitionEval.weightedRaw,
+    ),
   };
 
   if (listingEval.floorApplied || acquisitionEval.floorApplied) {
@@ -627,11 +638,12 @@ export function calcPostListingConversion(input: StockTransferInput): PostListin
   // 부동소수점 정밀도: 비율은 부동소수 echo, 최종 1주당만 floor
   const conversionRatio = acquisitionYearPerShareValue / denominator;
 
-  // 1주당 취득기준시가 = floor(상장일 1개월 종가평균 × 환산비율)
-  //   보정 경로는 분수 정수 연산(분모 교체 — 1원 오차 방지), 비보정 경로는 기존 부동소수 곱 유지(사례 48 불변)
-  const finalPerShareValue = monthlyAccrualApplied
-    ? Math.floor((listingDatePriceAvg1Month * acquisitionYearPerShareValue) / denominator)
-    : Math.floor(listingDatePriceAvg1Month * conversionRatio);
+  // 1주당 취득기준시가 = floor(상장일 1개월 종가평균 × 취득일 평가 / (보정된) 상장일 평가)
+  //   보정·비보정 두 경로 모두 분수 정수 연산(곱 먼저, 나눗셈 1회 — 부동소수 비율 곱의 1원 과소 방지).
+  //   conversionRatio는 표시용 echo로만 남는다.
+  const finalPerShareValue = Math.floor(
+    (listingDatePriceAvg1Month * acquisitionYearPerShareValue) / denominator,
+  );
 
   return {
     listingYearPerShareValue,

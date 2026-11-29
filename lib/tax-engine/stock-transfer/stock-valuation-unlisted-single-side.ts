@@ -13,6 +13,7 @@
  */
 
 import type { StockTransferInput } from "./types/stock-transfer.types";
+import type { StockTransferResult } from "./types/stock-transfer.types";
 import { isSection165_4_1ReversalCorp } from "./section165-4-reversal-corp";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { resolveNetAssetOnlyBasis, netAssetOnlyRuleRef } from "./net-asset-only-basis";
@@ -20,6 +21,8 @@ import {
   calcSection165_4Value,
   calcNetAssetOnlyValue,
 } from "./valuation-165-4-basis";
+import { zeroFlooredSection165_4Inputs } from "./valuation-165-4-basis";
+import { getValuationWeights } from "./valuation-165-4-basis";
 
 // ============================================================
 // 비상장 장부분실 액면가 취득가 + 환산취득가 분리 헬퍼
@@ -179,5 +182,42 @@ export function calcAcquisitionStdPerShareSupplementary(
     floorApplied: evaluated.floorApplied,
     appliedRules,
     warnings,
+  };
+}
+
+/**
+ * [표시 전용 echo] 취득일 거래정지(`halt_acquisition_conversion`) 결과 카드 산식 — 본체(stock-acquisition-basis)와
+ * 비과세 정보용(exempt-informational-acquisition) 두 분기가 이 함수 하나를 spread한다(U-34).
+ *
+ * - `acquisitionNetAssetFloorApplied` — 이 분기의 80% 하한은 **취득**기준시가 쪽이다.
+ * - `niPerShare`·`naPerShare` — 가중평균에 실제로 들어간 0 하한 적용 후 값(적힌 숫자로 계산하면 `weightedAvgPerShare`).
+ */
+export function haltAcquisitionValuationEcho(
+  input: StockTransferInput,
+  acqSide: AcquisitionSideSupplementaryResult,
+): Pick<
+  NonNullable<StockTransferResult["valuationDetail"]>,
+  | "acquisitionNetAssetFloorApplied"
+  | "weightedAvgPerShare"
+  | "niPerShare"
+  | "naPerShare"
+  | "isHeavyRE"
+  | "section165_4Model"
+  | "acquisitionNetAssetOnlyReason"
+> {
+  const floored = zeroFlooredSection165_4Inputs(
+    input.acquisitionYearNetIncomePerShare ?? 0,
+    input.acquisitionYearNetAssetPerShare ?? 0,
+    input.transferDate,
+  );
+  return {
+    acquisitionNetAssetFloorApplied: acqSide.floorApplied,
+    weightedAvgPerShare: Math.floor(acqSide.weightedRaw),
+    niPerShare: floored.netIncomeValue,
+    naPerShare: floored.netAssetValue,
+    isHeavyRE: isSection165_4_1ReversalCorp(input),
+    section165_4Model: getValuationWeights(input.transferDate).model,
+    // 결과뷰가 «순자산 단독» 산식을 고르는 신호 — 엔진 분기와 같은 근거(라목 후단 포함). 취득 당시 평가뿐이다
+    acquisitionNetAssetOnlyReason: resolveNetAssetOnlyBasis(input, "acquisition"),
   };
 }
