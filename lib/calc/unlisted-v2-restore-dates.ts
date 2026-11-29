@@ -9,7 +9,7 @@
  * 로 타입에서 뽑은 «Date 전용 필드»(중첩 포함) 전부를 **필수 키**로 요구한다 — V2 타입에 Date 필드가 추가되면
  * 이 상수가 tsc 오류를 내고, 헬퍼는 상수를 그대로 순회하므로 목록에 넣는 것만으로 복원된다.
  *
- * 범위: 타입이 `Date`만 허용하는 필드. `Date | string`(예: `section53_8_2.saleContractDate`)은 문자열이 이미
+ * 범위: 타입이 `Date`(또는 `Date[]`)만 허용하는 필드. `Date | string`(예: `section53_8_2.saleContractDate`)은 문자열이 이미
  * 타입 계약 안이라(화면·엔진 게이트가 문자열을 받는다) 목록에 들지 않는다.
  */
 
@@ -19,34 +19,37 @@ import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 type Elem<T> = T extends readonly (infer E)[] ? E : T;
 
-/** 값 타입이 `Date`만인(undefined 제외) 키. `Date | string`은 들지 않는다. */
-type DateOnlyKeys<T> = {
-  [K in keyof T]-?: [NonNullable<T[K]>] extends [Date] ? K : never;
-}[keyof T];
+/** 유니언이면 멤버마다 키를 모은다 — 일부 변형에만 있는 Date 필드도 놓치지 않는다. */
+type KeysOfUnion<T> = T extends unknown ? keyof T : never;
 
-/** 하위(배열이면 요소)에 Date 전용 필드가 있는가 — 비분배 조건으로 `Date | string`·원시 타입을 거른다. */
-type HasDateDeep<T> = [T] extends [Date]
+/** 키 K가 있는 유니언 멤버들의 값 타입 */
+type ValueAt<T, K extends PropertyKey> = T extends unknown ? (K extends keyof T ? T[K] : never) : never;
+
+/** 값 타입이 `Date`뿐인가 — 비분배 조건이라 `Date | string`은 false. `never`(값 없는 칸)도 false. */
+type IsDateOnly<V> = [V] extends [never] ? false : [V] extends [Date] ? true : false;
+
+/** 하위(배열이면 요소)에 Date 전용 값이 있는가 — `Date | string`·원시 타입은 거른다. */
+type HasDateDeep<T> = IsDateOnly<T> extends true
   ? true
   : [T] extends [object]
-    ? true extends { [K in keyof T]-?: HasDateDeep<Elem<NonNullable<T[K]>>> }[keyof T]
+    ? true extends { [K in KeysOfUnion<T>]-?: HasDateDeep<Elem<NonNullable<ValueAt<T, K>>>> }[KeysOfUnion<T>]
       ? true
       : false
     : false;
 
-/** Date 전용 필드가 안에 있는 객체·배열 키 */
-type DateContainerKeys<T> = {
-  [K in keyof T]-?: [NonNullable<T[K]>] extends [Date]
-    ? never
-    : HasDateDeep<Elem<NonNullable<T[K]>>> extends true
-      ? K
-      : never;
-}[keyof T];
+/** Date 전용 필드(`Date`·`Date[]`)이거나 그런 필드를 안에 둔 객체·배열 키 */
+type DateKeys<T> = {
+  [K in KeysOfUnion<T>]-?: HasDateDeep<Elem<NonNullable<ValueAt<T, K>>>> extends true ? K : never;
+}[KeysOfUnion<T>];
 
-/** T의 Date 전용 필드·컨테이너를 **전부 필수 키**로 요구하는 명세 */
+/**
+ * T의 Date 전용 필드·컨테이너를 **전부 필수 키**로 요구하는 명세.
+ * `Date`와 `Date[]`는 «"date"», 객체·객체 배열은 하위 명세. 유니언 객체는 멤버별 키를 합쳐 본다.
+ */
 export type DateFieldSpec<T> = {
-  [K in DateOnlyKeys<T> | DateContainerKeys<T>]-?: [NonNullable<T[K]>] extends [Date]
+  [K in DateKeys<T>]-?: IsDateOnly<Elem<NonNullable<ValueAt<T, K>>>> extends true
     ? "date"
-    : DateFieldSpec<Elem<NonNullable<T[K]>>>;
+    : DateFieldSpec<Elem<NonNullable<ValueAt<T, K>>>>;
 };
 
 /** V2 Date 필드 목록 — 단일 소스. 빠지면 `satisfies`가 «Property … is missing»으로 막는다. */
@@ -63,12 +66,12 @@ export const UNLISTED_V2_DATE_FIELDS = {
   },
 } as const satisfies DateFieldSpec<UnlistedStockValuationInput>;
 
-type Spec = "date" | { readonly [key: string]: Spec };
+export type Spec = "date" | { readonly [key: string]: Spec };
 
-/** 문자열만 Date로 되돌린다(빈·잘못된 문자열은 undefined — ⑧이 미입력으로 막는다). Date·null·undefined는 그대로. */
-function reviveBySpec(value: unknown, spec: Spec): unknown {
-  if (spec === "date") return typeof value === "string" ? toOptionalDate(value) : value;
+/** 배열은 요소마다(`Date[]`도 같은 "date" 명세). 문자열만 Date로 되돌린다(빈·잘못된 문자열은 undefined — ⑧이 미입력으로 막는다). Date·null·undefined는 그대로. */
+export function reviveBySpec(value: unknown, spec: Spec): unknown {
   if (Array.isArray(value)) return value.map((v) => reviveBySpec(v, spec));
+  if (spec === "date") return typeof value === "string" ? toOptionalDate(value) : value;
   if (value === null || typeof value !== "object") return value;
   const out: Record<string, unknown> = { ...(value as Record<string, unknown>) };
   for (const [key, sub] of Object.entries(spec)) {

@@ -43,6 +43,7 @@ import { useStockValuationStore } from "@/lib/stores/calc-stock-valuation-store"
 import { resumeCalculationRecord } from "@/lib/calc/history-resume-entry";
 import { UNLISTED_V2_DATE_FIELDS } from "@/lib/calc/unlisted-v2-restore-dates";
 import { reviveUnlistedV2Dates } from "@/lib/calc/unlisted-v2-restore-dates";
+import { reviveBySpec } from "@/lib/calc/unlisted-v2-restore-dates";
 import type { DateFieldSpec } from "@/lib/calc/unlisted-v2-restore-dates";
 import { toDate } from "@/lib/api/date-coerce";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
@@ -207,6 +208,33 @@ describe("U-07·U-08 필드 목록 = 타입의 Date 필드 전부(컴파일 타�
     type WithDateOrString = UnlistedStockValuationInput & { looseDate?: Date | string };
     const loose = UNLISTED_V2_DATE_FIELDS satisfies DateFieldSpec<WithDateOrString>;
     expect([root, nested, loose].every((x) => x === UNLISTED_V2_DATE_FIELDS)).toBe(true);
+  });
+
+  it("리뷰 후속: `Date[]` 필드는 «date» 잎을 요구하고(빈 명세 `{}` 거부) 런타임도 요소마다 되돌린다", () => {
+    type WithDateArray = UnlistedStockValuationInput & { fakeDates?: Date[] };
+    // @ts-expect-error — 새 Date[] 필드 누락
+    const missing = UNLISTED_V2_DATE_FIELDS satisfies DateFieldSpec<WithDateArray>;
+    // @ts-expect-error — Date[]에 빈 명세 `{}`는 잎이 아니다(종전엔 통과해 복원이 아무것도 안 했다)
+    const emptyLeaf = { ...UNLISTED_V2_DATE_FIELDS, fakeDates: {} } as const satisfies DateFieldSpec<WithDateArray>;
+    const listed = { ...UNLISTED_V2_DATE_FIELDS, fakeDates: "date" } as const satisfies DateFieldSpec<WithDateArray>;
+    const revived = reviveBySpec({ fakeDates: ["2024-01-01T00:00:00.000Z"] }, listed) as { fakeDates: unknown[] };
+    expect(revived.fakeDates[0]).toEqual(toDate("2024-01-01", "fakeDates"));
+    expect([missing, emptyLeaf].every(Boolean)).toBe(true);
+  });
+
+  it("리뷰 후속: 유니언 객체의 일부 변형에만 있는 Date 필드도 요구 · 값 없는 칸(`?: undefined`)은 요구하지 않는다", () => {
+    type WithUnion = UnlistedStockValuationInput & { du?: { kind: "a"; d: Date } | { kind: "b" } };
+    // @ts-expect-error — 한 변형에만 있는 Date 필드 누락(종전엔 공통 키만 봐서 통과)
+    const missing = UNLISTED_V2_DATE_FIELDS satisfies DateFieldSpec<WithUnion>;
+    const listed = { ...UNLISTED_V2_DATE_FIELDS, du: { d: "date" } } as const satisfies DateFieldSpec<WithUnion>;
+    const revived = reviveBySpec({ du: [{ kind: "a", d: "2024-01-01T00:00:00.000Z" }, { kind: "b" }] }, { du: listed.du }) as {
+      du: Array<Record<string, unknown>>;
+    };
+    expect(revived.du[0].d).toEqual(toDate("2024-01-01", "d"));
+    expect(revived.du[1]).toEqual({ kind: "b" });
+    type WithNone = UnlistedStockValuationInput & { none?: undefined; nested?: { kind: "b"; d?: undefined } };
+    const none = UNLISTED_V2_DATE_FIELDS satisfies DateFieldSpec<WithNone>;
+    expect([missing, none].every(Boolean)).toBe(true);
   });
 
   it("fixture가 목록의 날짜 칸 12개를 모두 채운다(런타임 경로가 빈 칸을 지나치지 않게)", () => {
