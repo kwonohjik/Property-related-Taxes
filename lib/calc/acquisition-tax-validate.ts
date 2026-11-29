@@ -20,6 +20,9 @@ import { isGiftLikeCause } from "@/lib/calc/acquisition-cause-group";
 import { isInheritanceCause } from "@/lib/calc/acquisition-cause-group";
 import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
+import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
+import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
 
 /**
  * 단계 공통 cross-field 검증.
@@ -50,6 +53,19 @@ export function validateAcquisitionCrossFields(
   if (step === 1) {
     const msg = missingTaxBaseSourceMessage(form);
     if (msg) return msg;
+  }
+
+  // ── step 5 (감면) — 생애최초 소형주택(지특법 §36의3①1호 가~다목) 요건 대조 ──
+  // ⑫(`lib/validators/acquisition-input.ts`)·엔진과 같은 술어. ④가 보내는 조건(주택·생애최초)과 같은 축.
+  if (step === 5 && form.propertyType === "housing" && form.isFirstHome && form.isSmallHouseFirstHome) {
+    const area = parseFloat(form.areaSqm);
+    const small = smallHouseRequirementIssue({
+      areaSqm: Number.isFinite(area) ? area : undefined,
+      // ④가 보내는 값 그대로(비유상 0 · 연부 회차 합산) — ⑫와 같은 가액을 본다
+      acquisitionValue: formReportedPrice(form),
+      isMetropolitanRegion: form.isMetropolitanRegion,
+    });
+    if (small) return smallHouseIssueMessage(small, form.isMetropolitanRegion);
   }
 
   // ── step 3 (중과 분기) ──

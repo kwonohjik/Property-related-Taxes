@@ -1,0 +1,29 @@
+/**
+ * 취득세 화면 입력 → 엔진에 보내는 취득가액(`reportedPrice`) — ④(`acquisition-tax-api.ts`)와 ⑧
+ * (`acquisition-tax-validate.ts` 생애최초 소형주택 대조)이 같은 값을 보도록 한 곳에 둔다.
+ * - 거래금액 칸은 유상 원인에서만 보인다(Step0) — 다른 원인으로 바꾼 뒤 남은 값은 0(V-2)
+ * - 연부취득(§10의5)은 회차 합산 — 지급일·금액이 있는 회차만
+ */
+import type { FormState } from "@/components/calc/acquisition/shared";
+import { parseAmount } from "@/lib/calc/number-parse";
+import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
+
+/** 연부취득 회차 중 지급일·금액이 있는 것 (연부 모드가 아니면 빈 배열) */
+export function formInstallmentPayments(form: FormState): { paymentDate: string; amount: number; label?: string }[] {
+  if (!form.isInstallmentAcquisition || !Array.isArray(form.installments)) return [];
+  return form.installments
+    .filter((p) => p.paymentDate && parseAmount(p.amount) > 0)
+    .map((p) => ({
+      paymentDate: p.paymentDate,
+      amount: parseAmount(p.amount),
+      // label은 엔진 타입에서 optional이므로 있으면 전달 (id는 미전달)
+      ...(p.label ? { label: p.label } : {}),
+    }));
+}
+
+/** ④가 보내는 `reportedPrice` — 연부면 회차 합산, 비유상이면 0, 그 밖은 거래금액 */
+export function formReportedPrice(form: FormState): number {
+  const payments = formInstallmentPayments(form);
+  if (payments.length > 0) return payments.reduce((s, p) => s + p.amount, 0);
+  return isOnerousCause(form.acquisitionCause) ? parseAmount(form.reportedPrice) : 0;
+}

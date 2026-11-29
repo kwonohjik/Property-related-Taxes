@@ -1,6 +1,6 @@
 # 취득세 — 생애최초 소형주택 300만원 한도 요건 대조 계획서
 
-> 상태: 계획 · 결정 (가) 「토글 2개 분리 — 가~다목은 면적·가액 대조 · 라목(인구감소지역)은 2026.1.1. 이후만」 (사용자 2026-11-29) · PR 1개(엔진·⑫ 커밋 + 화면·⑧ 커밋)
+> 상태: 구현 · Q-1 (가) 면적 필수 (사용자 2026-11-29) · 결정 (가) 「토글 2개 분리 — 가~다목은 면적·가액 대조 · 라목(인구감소지역)은 2026.1.1. 이후만」 (사용자 2026-11-29) · PR 1개(엔진·⑫ 커밋 + 화면·⑧ 커밋)
 > 기준 커밋: `a7585772a` (master)
 > 선행: `docs/00-pm/acquisition-first-home-era.plan.md` (구간 단일 소스 `acquisition-first-home-era.ts`) · 메모리 `project_acq_first_home_small_house_check`
 
@@ -83,7 +83,7 @@
 
 | # | 질문 | 선택지 | 추천 |
 |---|---|---|---|
-| Q-1 | 가~다 토글을 켰는데 전용면적이 비어 있을 때 | (가) ⑧·⑫에서 면적 필수로 막는다 / (나) 막지 않고 엔진이 200만 + 「확인 필요」 | (가) — 가~다는 60㎡가 요건이고 면적 칸은 Step1에 이미 있다. 메모리 `feedback_unknown_fact_applies_unfavorably` |
+| Q-1 | 가~다 토글을 켰는데 전용면적이 비어 있을 때 | (가) ⑧·⑫에서 면적 필수로 막는다 / (나) 막지 않고 엔진이 200만 + 「확인 필요」 | ✅ (가) 2026-11-29 |
 
 ## 4. 미검증 (Pre-Do에서 실측)
 
@@ -92,6 +92,20 @@
 - **V-3** 「인구감소지역」 정의 조문(지특법 정의 조항 또는 「인구감소지역 지원 특별법」 §2)을 본문으로 확인한다 → 화면 설명·인용
 - **V-4** manifest 키워드 verbatim — 「전용면적이 60제곱미터 이하이고 취득당시가액이 3억원(수도권은 6억원으로 한다) 이하인」 · 「인구감소지역에 소재하는 주택」 · 뮤테이션 확인
 - **V-5** 생애최초 토글이 있는 ⑧ step 번호(Step5 = validate step 몇)
+
+### 4.1 Pre-Do·구현 결과 (2026-11-29)
+
+- ~~V-1~~ 매매 경로 4종 probe — 과세표준 ≥ 신고가액(특수관계 저가만 시가인정액으로 올라감). ⑧이 엔진이 받아들일 값을 막는 경로 없음. 저가 매입은 ⑧ 통과 → 엔진이 과세표준으로 대조해 200만 + 고지(anchor)
+- ~~V-2~~ Step1 면적 칸은 「전용면적 (㎡)」 하나(`Step1.tsx:77`) — 다가구는 범위 밖 그대로(호수 혼재 다가구 전체 취득은 60㎡ 초과로 막힌다 · 리뷰 확인 필요 항목)
+- ~~V-3~~ 지특법 §2①5의2호 「인구감소지역」 = 「지방자치분권 및 균형성장에 관한 특별법」 §2 12호 (MST 286607 jo=제2조)
+- ~~V-4~~ manifest `ACQUISITION.FIRST_HOME_SMALL_TIER`(`additions-local.ts`) 키워드 2개 — `verify:legal` 572 통과 · 키워드 뮤테이션 실패 확인
+- ~~V-5~~ 생애최초 토글은 `step === 5`(「감면 확인」) — 계산 직전 거쳐온 단계 전부 재검증(`AcquisitionTaxForm.tsx` `firstInvalidStep`)
+- 판정 단일 소스 `smallHouseRequirementIssue`·`smallHouseIssueMessage`(`acquisition-first-home-era.ts`) — ⑧·⑫·엔진 공용 · 결과 `firstHomeReduction.smallTierBasis` echo → 라벨
+- `acquisition-cost-review` FAIL 2건 반영 — ⑧이 숨은 거래금액(비유상)·연부 회차 합산을 ④와 다르게 읽었다 → `lib/calc/acquisition-form-price.ts` `formReportedPrice`(④·⑧ 공용 · 연부 회차 `formInstallmentPayments`) · 대칭 anchor 3건(옛 ⑧로 되돌리면 3건 실패) · MINOR 「가~다 불충족 + 라목 충족」 고지 문구 정정 · 수도권 칸 위치 안내(Step5 설명·⑧ 메시지)
+- anchor `first-home-small-house.anchor.test.ts` 23건(수정 전 15건 실패) · 화면 anchor 3건(Step5 변경 전 실패) · Playwright `[소형주택]`(2025 100㎡ ⑧ 차단)·`[인구감소지역]`(2026 라목 3,800,000) · 취득세 E2E 13건
+- 픽스처 조정 3곳(§5 표대로): P11 반전(1,450,000) · E4 라목 토글 · #E10 59㎡·수도권 보강
+- typecheck 0 · 취득세+components+calc+lib 28,210 통과
+- 리뷰 확인 필요(이번 범위 밖): 수도권 범위(수도권정비계획법 시행령) 본문 미조회 · 면적 소수 자릿수 제한
 
 ## 5. 기존 단언 (반전·픽스처 보강 후보 — Pre-Do `test:acquisition`으로 확정)
 

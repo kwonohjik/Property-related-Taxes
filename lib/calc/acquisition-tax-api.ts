@@ -7,6 +7,8 @@
  */
 
 import { parseAmount } from "@/lib/calc/number-parse";
+import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
+import { formInstallmentPayments } from "@/lib/calc/acquisition-form-price";
 import type { FormState, OwnedHouseInfo as FormOwnedHouseInfo } from "@/components/calc/acquisition/shared";
 // 간주취득 판별 leaf — ⑤·⑧과 같은 술어를 쓴다(손술어 사본 금지)
 import { isDeemedAcquisitionCause } from "@/components/calc/acquisition/shared";
@@ -270,7 +272,8 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     acquiredBy: form.acquiredBy,
     // 거래금액 칸은 유상 원인에서만 보인다(Step0) — 다른 원인으로 바꾼 뒤 남은 값은 보내지 않는다(V-2).
     // 부담부증여 전체 가액 fallback(`acquisition-tax-base.ts`)이 숨은 거래금액을 과세표준으로 썼다.
-    reportedPrice: isOnerous ? (parseAmount(form.reportedPrice) ?? 0) : 0,
+    // 연부취득은 회차 합산(Zod 통과 보장) — ⑧ 생애최초 소형주택 대조와 같은 값(`acquisition-form-price.ts`)
+    reportedPrice: formReportedPrice(form),
   };
 
   // 시가인정액
@@ -493,6 +496,8 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     body.isFirstHome = true;
     if (form.isMetropolitan) body.isMetropolitan = true;
     if (form.isSmallHouseFirstHome) body.isSmallHouseFirstHome = true;
+    // §36의3①1호 라목 — 2026.1.1. 전 취득이면 엔진이 200만원으로 계산·고지(구간 판정은 엔진 단일 소스)
+    if (form.isDepopulationAreaFirstHome) body.isDepopulationAreaFirstHome = true;
     // 종전 §36의3①(2022.6.20. 이전 취득) 소득 요건 — 엔진은 그 구간에서만 읽는다(구간 판정은 엔진 단일 소스)
     if (form.firstHomeIncomeWithin70M) body.firstHomeIncomeWithin70M = true;
   }
@@ -537,19 +542,9 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     Array.isArray(form.installments) &&
     form.installments.length > 0
   ) {
-    const engineInstallments = form.installments
-      .filter((p) => p.paymentDate && (parseAmount(p.amount) ?? 0) > 0)
-      .map((p) => ({
-        paymentDate: p.paymentDate,
-        amount: parseAmount(p.amount) ?? 0,
-        // label은 엔진 타입에서 optional이므로 있으면 전달 (id는 미전달)
-        ...(p.label ? { label: p.label } : {}),
-      }));
-    if (engineInstallments.length > 0) {
-      body.installments = engineInstallments;
-      // 연부취득 시 reportedPrice = 회차 합산으로 덮어쓰기 (Zod 통과 보장)
-      body.reportedPrice = engineInstallments.reduce((s, p) => s + p.amount, 0);
-    }
+    const engineInstallments = formInstallmentPayments(form);
+    // reportedPrice는 회차 합산(`formReportedPrice`) — 위 과세 기본 정보에서 이미 실었다
+    if (engineInstallments.length > 0) body.installments = engineInstallments;
 
     // 마지막 회차 지급일 → balancePaymentDate 자동 설정 (취득시기 결정용)
     const lastPayment = [...form.installments]

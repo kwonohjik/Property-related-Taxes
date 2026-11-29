@@ -90,3 +90,25 @@ describe("⑤ 리뷰 Low-1 — 구간 밖에서 켜 둔 소형주택 토글은 �
     expect(within(off).getByRole("switch", { name: /^소형주택/ }).hasAttribute("data-disabled")).toBe(true);
   });
 });
+
+describe("⑤ 인구감소지역 주택(§36의3①1호 라목) 토글 — 2026.1.1. 이후 취득만", () => {
+  const depopSwitch = (c: HTMLElement) => within(c).getByRole("switch", { name: /^인구감소지역 주택/ });
+
+  it("잔금 2025-06-01 → 비활성 · 2026-03-01 → 활성", () => {
+    expect(depopSwitch(step5(form({ balancePaymentDate: "2025-06-01" }))).hasAttribute("data-disabled")).toBe(true);
+    expect(depopSwitch(step5(form({ balancePaymentDate: "2026-03-01" }))).hasAttribute("data-disabled")).toBe(false);
+  });
+
+  it("잔금 2025-06-01에 켜 둔 값 → 끌 수 있게 활성 + 안내", () => {
+    const c = step5(form({ balancePaymentDate: "2025-06-01", isDepopulationAreaFirstHome: true }));
+    expect(depopSwitch(c).hasAttribute("data-disabled")).toBe(false);
+    expect(c.textContent).toContain("2026.1.1. 이후 취득분부터입니다");
+  });
+
+  it("소형주택 토글 설명은 가~다목만(라목 문구 분리)", () => {
+    const c = step5(form({ balancePaymentDate: "2026-03-01" }));
+    const smallCard = within(c).getByRole("switch", { name: /^소형주택/ }).closest("[class]")?.parentElement?.textContent ?? "";
+    expect(c.textContent).toContain("가~다목");
+    expect(smallCard).not.toContain("또는 인구감소지역 주택");
+  });
+});
