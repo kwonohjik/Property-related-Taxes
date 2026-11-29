@@ -262,3 +262,34 @@ test("[16855] 2019-12-01 분양계약 · 잔금 2022-06-01 · 8억 → 「공동
   expect(data.housingRateEra).toBe("addenda_14");
   expect(data.appliedRate).toBe(0.02);
 });
+
+/**
+ * 생애최초 §36의3 연혁 (계획: docs/00-pm/acquisition-first-home-era.plan.md) — 2022.6.20. 이전 취득은
+ * 종전 ①(부부 합산소득 7천만원 이하 · 3억(수도권 4억) 이하 · 1.5억 초과 50% 경감).
+ */
+test("[36의3] 수도권 3.5억 잔금 2021-03-01 · 생애최초 + 소득 7천만원 이하 → 감면 1,750,000", async ({ page }) => {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "350000000");
+  await fillFirstDate(page, "2021", "03", "01");
+  await next(page);
+  await next(page);
+  await selectHouseCountOne(page);
+  // 종전 3억/수도권 4억 판정 칸 — 「중과 분기」 단계의 「수도권 소재」
+  for (let i = 0; i < 3 && !(await toggleSwitch(page, "수도권 소재").isVisible()); i++) await next(page);
+  await turnOn(page, "수도권 소재");
+  for (let i = 0; i < 5 && !(await toggleSwitch(page, "생애최초 주택 구매 감면 신청").isVisible()); i++) await next(page);
+  await turnOn(page, "생애최초 주택 구매 감면 신청");
+  await expect(toggleSwitch(page, "소형주택 (감면 한도 300만원)")).toBeDisabled();
+  await turnOn(page, "부부 합산소득 7천만원 이하");
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
+
+  const reqP = page.waitForRequest((r) => r.url().includes("/api/calc/acquisition") && r.method() === "POST");
+  const data = await calc(page);
+  const body = (await reqP).postDataJSON() as Record<string, unknown>;
+  expect(body.firstHomeIncomeWithin70M).toBe(true);
+  expect(body.isMetropolitanRegion).toBe(true);
+  expect(data.acquisitionTax).toBe(3_500_000);
+  expect(data.reductionAmount).toBe(1_750_000);
+  expect(data.reductionType).toBe("first_home");
+});

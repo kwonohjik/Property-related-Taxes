@@ -1,13 +1,23 @@
 "use client";
 
+import { useMemo } from "react";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
+import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
+import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
+import { isFirstHomeSmallTierInForce } from "@/lib/tax-engine/acquisition-first-home-era";
+import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
+import { format } from "@/lib/tax-engine/utc-date";
+import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import {
   infoBannerCls,
   warnBannerCls,
   type FormState,
 } from "./shared";
+
+const SMALL_TIER_REASON =
+  "소형주택 300만원 한도는 2025.1.1. 이후 취득분부터입니다 (법률 제20632호) — 이 취득일은 해당하지 않습니다.";
 
 interface Step5Props {
   form: FormState;
@@ -34,6 +44,14 @@ export function Step5({
   isIndividual,
   isFarmland,
 }: Step5Props) {
+  // 지특법 §36의3 연혁 구간 — 엔진 단일 소스(`acquisition-first-home-era.ts`)에 화면 취득일을 넣는다.
+  // 날짜 칸이 비면 엔진은 오늘을 쓴다.
+  const firstHomeRegime = useMemo(
+    () => resolveFirstHomeRegime(formAcquisitionDate(form) ?? format(localTodayAsUtc(), "yyyy-MM-dd")),
+    [form],
+  );
+  const smallTierInForce = isFirstHomeSmallTierInForce(firstHomeRegime);
+  const firstHomeUnavailable = firstHomeRegime === "before_36_3" || firstHomeRegime === "sunset";
   return (
     <div className="space-y-4">
       {/* 생애최초 주택 감면 */}
@@ -41,49 +59,75 @@ export function Step5({
         <ToggleCard
           tone="violet"
           title="생애최초 주택 구매 감면 신청"
-          description="지방세특례제한법 §36의3 — 최대 200만원 (소형주택 300만원)"
+          description={
+            firstHomeRegime === "pre_19232"
+              ? "지방세특례제한법 §36의3 — 2022.6.20. 이전 취득: 1억5천만원 이하 면제 · 초과 50% 경감"
+              : "지방세특례제한법 §36의3 — 최대 200만원 (소형주택 300만원)"
+          }
           checked={form.isFirstHome}
           onCheckedChange={(v) => set("isFirstHome", v)}
           trailing={
             <TaxHelp
               title="생애최초 주택 감면 (지특법 §36의3)"
-              summary="본인·배우자 모두 주택 미보유 시 최대 200만원(소형 300만원) 감면. 추징 주의."
-              details={`## 감면 요건 (지특법 §36의3)
-- 취득자 본인 + 배우자 모두 **주택 미보유** (무주택 세대)
-- 취득가액 **12억 원 이하** 주택
+              summary="취득일에 따라 요건과 감면액이 다릅니다. 추징 주의."
+              details={`## 취득일별 요건 (지특법 §36의3)
+- **2020.7.9. 이전**: §36의3 적용 전 (2020.7.10. 이후 최초 취득분부터 — 법률 제17474호 부칙 제4조)
+- **2020.7.10.~2022.6.20.**: 무주택(2021.12.31.까지는 세대원 전원, 2022.1.1.부터 본인·배우자) + **부부 합산소득 7천만원 이하** + 취득 당시의 가액 **3억 원(수도권 4억 원) 이하** → 1억 5천만 원 이하 **면제**, 초과 **50% 경감**
+- **2022.6.21.~**: 본인·배우자 무주택 + **12억 원 이하** → 최대 **200만 원** 감면 (법률 제19232호 부칙 제5조)
+- **2025.1.1.~**: 소형주택(전용 60㎡ 이하·3억 원(수도권 6억 원) 이하 아파트 외 공동주택·도시형 생활주택·다가구 호수) 최대 **300만 원**
+- **2026.1.1.~**: 인구감소지역 주택도 300만 원 · 본인(대한민국 국민)이 거주할 목적 · 2028.12.31.까지
+- 미성년자(2021년까지 20세 미만) 취득은 제외
 
-## 감면 한도
-- **일반**: 취득세의 최대 **200만 원** 감면
-- **소형주택** (전용면적 60㎡ 이하): 최대 **300만 원** 감면
-
-## 추징 사유 3가지 (§36의3④)
-- 취득일로부터 **3개월 내 전입신고 미이행**
-- 취득일로부터 **3년 내 처분** (매도·경매 등)
-- 취득일로부터 **3년 내 임대** 또는 주거 외 사용
-
-## 취득가액 한도 (폐지 전 구 규정)
-2024년 이전: 수도권 4억·비수도권 3억 이하 한도 있었음.
-현재: 12억 이하로 통합.`}
-              legalBasis="지방세특례제한법 제36조의3"
+## 추징 사유 (§36의3④)
+- **2026.1.1. 이후 취득**: 취득일(임대인 지위 승계 시 남은 임대차기간 만료일)부터 **3년 이내** 매각·증여(배우자 지분 제외)·다른 용도(임대 포함) 사용
+- **그 전 취득**: 3개월 내 상시 거주 미개시·3개월 내 추가 주택 취득(2021년까지는 1가구 1주택 미충족)·상시 거주 3년 미만 상태의 매각·증여·다른 용도 사용`}
+              legalBasis={ACQUISITION.FIRST_HOME_REDUCTION}
             />
           }
         >
-          {/* [L3] '수도권 주택 4억/3억' 토글 제거 — 2022 개정으로 폐지된 구 규정이며
-              현행은 12억 단일 한도(계산 미반영·카드 본문과 모순되던 사문화 컨트롤). */}
+          {firstHomeUnavailable && (
+            <div className={warnBannerCls}>
+              {firstHomeRegime === "before_36_3"
+                ? "이 취득일(2020.7.9. 이전)에는 §36의3 감면이 적용되지 않습니다. 구 §36의2(2013년 생애최초 주택 면제·생애최초 주택 구입 신혼부부 경감)는 이 계산기가 계산하지 않습니다."
+                : "현행 §36의3①은 2028.12.31.까지 취득분을 감면합니다. 그 뒤 취득은 감면 기한 연장 여부를 확인하세요."}
+            </div>
+          )}
+
+          {firstHomeRegime === "pre_19232" && (
+            <ToggleCard
+              tone="violet"
+              size="sm"
+              title="부부 합산소득 7천만원 이하"
+              description="2022.6.20. 이전 취득 — 취득자와 배우자의 급여·상여 등 일체의 소득 합계 (종전 §36의3①·②). 선택하지 않으면 감면하지 않습니다. 수도권 4억/수도권 외 3억 한도는 3단계 「수도권 소재」로 판정합니다."
+              checked={form.firstHomeIncomeWithin70M}
+              onCheckedChange={(v) => set("firstHomeIncomeWithin70M", v)}
+            />
+          )}
 
           <ToggleCard
             tone="violet"
             size="sm"
             title="소형주택 (감면 한도 300만원)"
-            description="전용면적 60㎡ 이하 등 소형주택 — 감면 한도 확대 (§36의3①1호)"
+            description={
+              firstHomeRegime === "small_300_depop"
+                ? "전용 60㎡ 이하·3억 원(수도권 6억 원) 이하 아파트 외 공동주택·도시형 생활주택·다가구 호수, 또는 인구감소지역 주택 (§36의3①1호)"
+                : "전용 60㎡ 이하·3억 원(수도권 6억 원) 이하 아파트 외 공동주택·도시형 생활주택·다가구 호수 (§36의3①1호)"
+            }
             checked={form.isSmallHouseFirstHome}
             onCheckedChange={(v) => set("isSmallHouseFirstHome", v)}
+            // 300만원 구간 밖이면 켤 수 없다 — 다른 취득일에서 켜 둔 값은 끌 수 있게 열어 둔다(엔진은 200만원으로 계산·고지)
+            disabled={!smallTierInForce && !form.isSmallHouseFirstHome}
+            disabledReason={SMALL_TIER_REASON}
           />
+          {!smallTierInForce && form.isSmallHouseFirstHome && (
+            <div className={warnBannerCls}>{SMALL_TIER_REASON} 끄면 이 안내가 사라집니다.</div>
+          )}
 
           <div className={warnBannerCls}>
             <strong>추징 주의사항</strong><br />
-            취득일로부터 <strong>3개월 내 전입</strong> + <strong>3년 내 처분·임대·주거 외 사용 금지</strong>.
-            위반 시 감면세액 추징됩니다 (§36의3④).
+            {firstHomeRegime === "small_300_depop"
+              ? "취득일부터 3년 이내 매각·증여하거나 다른 용도(임대 포함)로 사용하면 감면세액이 추징됩니다 (§36의3④)."
+              : "취득일부터 3개월 내 상시 거주 시작 + 상시 거주 3년 미만 상태의 매각·증여·다른 용도 사용 금지. 위반 시 감면세액이 추징됩니다 (§36의3④)."}
           </div>
         </ToggleCard>
       ) : isHousing && !isIndividual ? (
