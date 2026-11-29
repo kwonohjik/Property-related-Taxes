@@ -178,7 +178,7 @@ export function Page6NetIncomeBreakdown({
               {merger.breakdown.map((b, i) => (
                 <td key={i} className={TD_VAL}>
                   <span className="text-amber-800 font-semibold dark:text-amber-200">
-                    {fmt(fyb[i]?.perShareNetIncome ?? 0)} → {fmt(b.perShare)}
+                    {renderDelta(fyb[i]?.perShareNetIncome ?? 0)} → {renderDelta(b.perShare)}
                     <span className="block text-micro font-normal text-amber-600 dark:text-amber-400">
                       {P6.mergerSubNote(b.combinedNetIncome, b.sharesUsed)}
                     </span>

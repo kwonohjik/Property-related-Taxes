@@ -14,6 +14,8 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { UnlistedStockBesshiPdfDocument } from "@/lib/pdf/UnlistedStockBesshiPdfDocument";
 import { BesshiForm4Buppyo3PrintView } from "@/components/calc/inheritance/unlisted-stock-v2/BesshiForm4Buppyo3PrintView";
 import { resolveP5FiscalYearRows } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
+import { BESSHI_P5_SECTION6 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
+import { BESSHI_P6_SECTION7 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
@@ -189,5 +191,14 @@ describe("(d) 대조군 — 합병 없음은 종전 그대로", () => {
     const text = pdfText(NO_MERGER);
     expect(text).not.toContain("사-합병");
     expect(text).not.toContain("상증통 63-56…12");
+  });
+});
+
+describe("리뷰 nit — 결손 통산 시 부호 표기는 옆 칸과 같은 △", () => {
+  it("제5쪽 부기·제6쪽 부기 음수 = △N (종전 -N)", () => {
+    expect(BESSHI_P5_SECTION6.mergerRowNote(-5_000_000, -3_500_001)).toBe(
+      "합병 합산(상증통 63-56…12) · 합병법인 △5,000,000 − 피합병법인 안분 3,500,001",
+    );
+    expect(BESSHI_P6_SECTION7.mergerSubNote(-8_500_001, 1_500)).toContain("합산 순손익액 △8,500,001");
   });
 });

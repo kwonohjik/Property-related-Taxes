@@ -21,6 +21,7 @@ import type {
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { UnlistedPremiumExclusionReason } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
+import { renderDelta } from "./BesshiSharedAtoms";
 import { STOCK_PREMIUM_EXCLUSION_SHORT_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 
 // ─────────────────────────────────────────────────────────────────
@@ -297,7 +298,7 @@ export const BESSHI_P5_SECTION6 = {
   durationLabel2: (years: number) => `${years}년`,
   // 합병 합산 행 부기 — 상증통 63-56…12 (합병법인 + 피합병법인 순손익액 합계)
   mergerRowNote: (acquirer: number, target: number) =>
-    `합병 합산(상증통 63-56…12) · 합병법인 ${acquirer.toLocaleString("ko-KR")} ${target < 0 ? "−" : "+"} 피합병법인 안분 ${Math.abs(target).toLocaleString("ko-KR")}`,
+    `합병 합산(상증통 63-56…12) · 합병법인 ${renderDelta(acquirer)} ${target < 0 ? "−" : "+"} 피합병법인 안분 ${Math.abs(target).toLocaleString("ko-KR")}`,
 } as const;
 
 /**
@@ -399,7 +400,7 @@ export const BESSHI_P6_SECTION7 = {
   // 합병 합산 1주당 순손익액 (상증통 63-56…12) — 화면·PDF 공용. 아.는 이 행 값으로 가중평균한다.
   mergerLabel: "사-합병. 합병 합산 1주당 순손익액 (상증통 63-56…12)",
   mergerSubNote: (combined: number, shares: number) =>
-    `상증통 63-56…12 · 합산 순손익액 ${combined.toLocaleString("ko-KR")} · 적용 주식수 ${shares.toLocaleString("ko-KR")}주`,
+    `상증통 63-56…12 · 합산 순손익액 ${renderDelta(combined)} · 적용 주식수 ${shares.toLocaleString("ko-KR")}주`,
   mergerWeightedNote: "※ 상증통 63-56…12 합병법인·피합병법인 순손익액 합산 1주당 순손익액 반영",
 } as const;
 
