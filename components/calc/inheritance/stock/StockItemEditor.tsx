@@ -40,6 +40,7 @@ import {
 import { buildDefaultFiscalYears } from "@/lib/tax-engine/property-valuation/fiscal-year-annualize";
 import { computeStockValuation, resolveUnlistedDisplayMode } from "@/lib/calc/stock-valuation";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { resolveSection22MajorShareholder } from "@/lib/calc/financial-deduction-resolver";
 
 // ============================================================
 // 상장주식 자동조회 통합 (종목정보 + inline 버튼 + 결과 카드)
@@ -473,6 +474,15 @@ function UnlistedStockCard({
           // `different_client`로 전부 걸러낸다. 이력은 `clientId: activeClientId`로 저장되므로
           // **세무사 모드에서는 후보가 항상 0건**이 되어 PR-H 자동조회가 전혀 동작하지 않았다.
           currentClientId={activeClientId ?? null}
+          // Q-U24-2 (가): 표시값 = 엔진 판정(직속 || V2) · 끄면 직속·V2 둘 다 false, 켜면 V2만 true — 한 객체로 한 번에 쓴다
+          section22Checked={resolveSection22MajorShareholder(item)}
+          onSection22Change={(checked) =>
+            onUpdate({
+              ...item,
+              ...(checked ? {} : { isSection22MajorShareholder: false }),
+              unlistedStockValuationV2: { ...item.unlistedStockValuationV2!, isSection22MajorShareholder: checked },
+            })
+          }
         />
       )}
 

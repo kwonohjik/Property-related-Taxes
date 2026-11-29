@@ -32,7 +32,7 @@ import { resolveSection22MajorShareholder } from "@/lib/tax-engine/inheritance-t
 
 // 외부 사이트가 참조하는 isSection22MajorShareholderExcluded 유지 (re-export)
 export { isSection22MajorShareholderExcluded };
-// §22② 직속 칸 유효값(간편 판정 비상장주식은 숨은 V2 체크 fallback — Q-U24-1 b) — 편집 화면 토글·칩 표시용
+// 활성 모드 기준 §22② 판정(간편=직속 ?? V2 · 그 밖=직속 || V2 — 엔진 배제 판정과 같은 값) — 편집 화면 토글·칩·⚙️ 배지·정식 V2 카드 토글 표시용
 export { resolveSection22MajorShareholder };
 
 /**

@@ -140,11 +140,12 @@ const clickMajor = (item: EstateItem) => {
 };
 
 describe("Q-U24-1 b — 규칙(resolveSection22MajorShareholder)", () => {
-  it("🔑 레거시·명시 간편은 숨은 V2 체크를 이어받고, 직속 명시 false는 직속 값 우선, 정식은 직속 칸만(V2는 엔진 OR이 따로 본다)", () => {
+  it("🔑 레거시·명시 간편은 숨은 V2 체크를 이어받고, 직속 명시 false는 직속 값 우선, 정식은 직속 || V2(엔진 배제 판정과 같은 값 · Q-U24-2)", () => {
     expect(resolveSection22MajorShareholder(LEGACY)).toBe(true);
     expect(resolveSection22MajorShareholder(SIMPLE)).toBe(true);
     expect(resolveSection22MajorShareholder(SIMPLE_OFF)).toBe(false);
-    expect(resolveSection22MajorShareholder(FORMAL)).toBe(false);
+    // Q-U24-2 (가): 활성 모드 판정 단일 함수 — 정식은 엔진 OR과 같다(종전 직속 칸만 false)
+    expect(resolveSection22MajorShareholder(FORMAL)).toBe(true);
     // V2 체크가 없으면 종전과 같다
     const noV2S22 = { ...SIMPLE, unlistedStockValuationV2: { ...V2_S22, isSection22MajorShareholder: false } } as unknown as EstateItem;
     expect(resolveSection22MajorShareholder(noV2S22)).toBe(false);
