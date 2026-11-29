@@ -19,6 +19,7 @@
  */
 
 import { determineTaxableObject } from "./acquisition-object";
+import { applyRate } from "./tax-utils";
 import { computeDeemedBucketResult } from "./acquisition-deemed-bucket-tax";
 // 800줄 정책 분리(2026-09-12) — 간주취득 Step 2 + 결과 빌더 2종
 import {
@@ -489,8 +490,9 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     // 선형보간 구간 세액 (BigInt 계산) — 세율특례·법인중과 미적용 시에만
     acquisitionTax = calcLinearInterpolationTax(taxBase, shareRateBasis);
   } else {
-    // 일반 세액: 과세표준 × 세율 (원 미만 절사)
-    acquisitionTax = Math.floor(taxBase * finalRate);
+    // 일반 세액: 과세표준 × 세율 (원 미만 절사) — 선형보간 세율 ± 중과·특례 가감은 double로 정수 경계
+    // 바로 아래에 떨어져(0.0233 + 0.04 = 0.06329999…) `Math.floor` 곱이 1원 과소였다.
+    acquisitionTax = applyRate(taxBase, finalRate);
   }
 
   /**

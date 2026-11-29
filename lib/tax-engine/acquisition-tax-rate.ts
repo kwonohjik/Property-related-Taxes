@@ -15,6 +15,7 @@
  */
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { applyRate } from "./tax-utils";
 import { isPre16855MidBracket } from "./acquisition-housing-rate-era";
 import { isHousingShareBasisInForce } from "./acquisition-housing-rate-era";
 import type {
@@ -609,7 +610,7 @@ export function calcBurdenedGiftTax(
   let onerousRate: number;
   if (surchargeRates?.onerousRate !== undefined) {
     onerousRate = surchargeRates.onerousRate;
-    onerousTax = Math.floor(onerousTaxBase * onerousRate);
+    onerousTax = applyRate(onerousTaxBase, onerousRate);
   } else {
     const basic = getBasicRate(propertyType, "purchase", acquisitionValue, {
       pre16855HousingRate: surchargeRates?.pre16855HousingRate,
@@ -623,13 +624,13 @@ export function calcBurdenedGiftTax(
         30_000_000_000n; // round4 세율 × 10000
       onerousTax = Number((BigInt(onerousTaxBase) * rateScaled) / 10_000n);
     } else {
-      onerousTax = Math.floor(onerousTaxBase * onerousRate);
+      onerousTax = applyRate(onerousTaxBase, onerousRate);
     }
   }
 
   // 무상 부분: 증여 중과세율(§13의2②)이 있으면 그 세율, 없으면 증여 3.5%
   const gratuitousRate = surchargeRates?.gratuitousRate ?? 0.035;
-  const gratuitousTax = Math.floor(gratuitousTaxBase * gratuitousRate);
+  const gratuitousTax = applyRate(gratuitousTaxBase, gratuitousRate);
 
   return { onerousTax, gratuitousTax, onerousRate, gratuitousRate };
 }
