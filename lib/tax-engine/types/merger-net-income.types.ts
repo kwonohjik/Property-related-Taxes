@@ -46,7 +46,9 @@ export interface MergerYearEcho {
   acquirerNetIncome: number; // 합병법인 순손익액
   targetApportioned: number; // 피합병 안분 합산액(Σ netIncome × overlap월수/12)
   combinedNetIncome: number; // 합산 순손익액(음수 통산)
-  sharesUsed: number; // 적용 주식수(합병후총수 or 합병법인 당시)
+  sharesUsed: number; // 적용 주식수(합병후총수 or 합병법인 당시 — 無 연도는 상증칙 §17의3⑤ 환산 후)
+  /** 환산 전 합병법인 실제 사업연도말 주식수 — 피합병 사업연도 없는 연도에 환산으로 sharesUsed가 달라졌을 때만 */
+  acquirerSharesBeforeConversion?: number;
   perShare: number; // 1주당 순손익액(floor)
 }
 

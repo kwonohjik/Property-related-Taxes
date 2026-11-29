@@ -201,7 +201,7 @@ export function MergerNetIncomeBlock({
                   <div className="grid grid-cols-2 gap-2">
                     <FieldCard
                       label="발행주식수"
-                      hint="해당 사업연도 종료일 현재 발행주식총수"
+                      hint="그 사업연도 종료일 현재 실제 발행주식총수. 피합병 사업연도가 없는 해는 자본금 변동에 넣은 증자·감자를 상증칙 §17의3⑤로 자동 환산합니다"
                       required
                     >
                       <CurrencyInput
@@ -218,7 +218,7 @@ export function MergerNetIncomeBlock({
                     </FieldCard>
                     <FieldCard
                       label="순손익액"
-                      hint="합병법인 해당 사업연도 순손익액 (결손은 음수 입력)"
+                      hint="합병법인 그 사업연도의 별지 6쪽 「마. 최종 순손익액」(§56④ 가산·차감, §56⑤ 유상증자 반영 후 · 결손은 음수)"
                       required
                     >
                       <CurrencyInput

@@ -8,6 +8,7 @@
  *     targetSum  = Σ 피합병 사업연도: netIncome × (역년과 겹치는 개월수) / 12   // 월수 안분
  *     combined   = 합병법인 순손익액 + targetSum                                // 음수 통산(절단 X)
  *     shares     = 겹침 有 → 합병후 발행주식총수 / 無 → 합병법인 당시 주식수(합병전 단독연도)
+ *                  (無 연도는 그 사업연도 종료일 뒤 자본변동을 상증칙 §17의3⑤로 환산한 값 — merger-share-conversion.ts)
  *     perShare   = floor(combined / shares)
  *   음수→0 절단은 본 모듈이 아니라 최종 calcWeightedAvg3y(§56①)에서만 적용한다.
  *
@@ -39,10 +40,23 @@ function overlapMonths(
   return monthsBetween(s, e, { floorToOne: false });
 }
 
+/** 합병법인 연도별 피합병 사업연도 겹침 여부 [전1년, 전2년, 전3년] — 분모 분기(합병후 총수 / 그 연도말 주식수)의 단일 술어 */
+export function acquirerYearHasTargetOverlap(ctx: MergerNetIncomeContext): [boolean, boolean, boolean] {
+  const has = (i: 0 | 1 | 2) =>
+    ctx.targetFiscalYears.some(
+      (tg) => overlapMonths(tg.startDate, tg.endDate, ctx.acquirer[i].startDate, ctx.acquirer[i].endDate) > 0,
+    );
+  return [has(0), has(1), has(2)];
+}
+
+/**
+ * @param convertedAcquirerShares 겹치지 않는 연도의 §17의3⑤ 환산 분모(convertMergerAcquirerShares). 생략 시 acq.shares.
+ */
 export function computeMergerPerShareNetIncome(
   ctx: MergerNetIncomeContext,
+  convertedAcquirerShares?: readonly [number, number, number],
 ): MergerNetIncomeResult {
-  const breakdown = ctx.acquirer.map((acq): MergerYearEcho => {
+  const breakdown = ctx.acquirer.map((acq, i): MergerYearEcho => {
     let targetApportioned = 0;
     let hasOverlap = false;
     for (const tg of ctx.targetFiscalYears) {
@@ -53,7 +67,8 @@ export function computeMergerPerShareNetIncome(
       targetApportioned += safeMultiplyThenDivide(tg.netIncome, months, 12);
     }
     const combinedNetIncome = acq.netIncome + targetApportioned;
-    const sharesUsed = hasOverlap ? ctx.postMergerShares : acq.shares;
+    const ownShares = convertedAcquirerShares?.[i] ?? acq.shares;
+    const sharesUsed = hasOverlap ? ctx.postMergerShares : ownShares;
     const perShare = sharesUsed > 0 ? Math.floor(combinedNetIncome / sharesUsed) : 0;
     return {
       acquirerNetIncome: acq.netIncome,
@@ -61,6 +76,7 @@ export function computeMergerPerShareNetIncome(
       combinedNetIncome,
       sharesUsed,
       perShare,
+      ...(!hasOverlap && ownShares !== acq.shares ? { acquirerSharesBeforeConversion: acq.shares } : {}),
     };
   }) as [MergerYearEcho, MergerYearEcho, MergerYearEcho];
 
