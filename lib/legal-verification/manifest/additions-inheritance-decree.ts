@@ -295,6 +295,15 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // §63③ 할증 배제 1호 — 간편평가는 순손익액으로 자동 판정하지 않는 근거(MST 290845 실독 2026-11-29, U-26 후속)
+    id: "INH_DECREE.PREMIUM_EXCLUSION_CONTINUOUS_LOSS",
+    citation: "상증령 §53",
+    keywords: [
+      "평가기준일이 속하는 사업연도 전 3년 이내의 사업연도부터 계속하여 「법인세법」 제14조제2항에 따른 결손금이 있는 경우",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH_DECREE.UNLISTED_STOCK_VALUATION",
     citation: "상증령 §54",
     keywords: [

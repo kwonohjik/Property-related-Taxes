@@ -9,6 +9,8 @@ import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { UnlistedStockSimpleFields } from "@/components/calc/UnlistedStockSimpleFields";
 import { computeStockValuation } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { UnlistedStockSimpleValuationSection } from "@/components/calc/results/UnlistedStockSimpleValuationSection";
+import { section54_1EraNotices } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const D = "2026-06-01";
@@ -56,5 +58,32 @@ describe("U-26·U-51 — 간편평가 화면", () => {
     renderWith(item({ isMaxShareholder: true, companySize: "small" }));
     expect(screen.queryByTestId("simple-preview-premium")).toBeNull();
     expect(screen.getByTestId("simple-preview-premium-excluded")).toBeTruthy();
+  });
+});
+
+// 리뷰 후속 U-19 — 결과뷰 간편 평가조서에도 §54①·④ 연혁 고지(종전엔 미리보기에만 있었다)
+describe("U-19 — 결과뷰 간편 평가조서 연혁 고지", () => {
+  afterEach(() => cleanup());
+  const old = () =>
+    item({
+      unlistedStockData: {
+        totalShares: 10_000, ownedShares: 10_000, weightedNetIncome: 0,
+        netIncomeY1: 0, netIncomeY2: 0, netIncomeY3: 0, netAssetValue: 500_000_000,
+      },
+    } as Partial<EstateItem>);
+
+  it("평가기준일 2017-10-01: 70% 부칙 고지 + 「확인 필요」 §54④ 호 구성 고지", () => {
+    render(<UnlistedStockSimpleValuationSection estateItems={[old()]} valuationDate="2017-10-01" />);
+    const text = screen.getByTestId("unlisted-simple-item-0").textContent ?? "";
+    for (const n of section54_1EraNotices(new Date("2017-10-01"))) expect(text).toContain(n);
+    expect(text).toContain("100분의 70");
+    expect(text).toContain("확인 필요");
+  });
+
+  it("평가기준일 2026-06-01: 연혁 고지 없음", () => {
+    render(<UnlistedStockSimpleValuationSection estateItems={[old()]} valuationDate={D} />);
+    const text = screen.getByTestId("unlisted-simple-item-0").textContent ?? "";
+    expect(text).not.toContain("2018.2.13.");
+    expect(text).not.toContain("100분의 70");
   });
 });

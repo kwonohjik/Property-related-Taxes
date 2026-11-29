@@ -15,8 +15,11 @@ import { calcUnlistedStockPerShareValue } from "@/lib/tax-engine/property-valuat
 import { solveSelfReferentialValuation } from "@/lib/tax-engine/property-valuation/treasury-stock";
 import { solveCrossHolding } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
 import { resolveSection54_1FloorRate } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
+import { section54_1EraNotices } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
+import { evaluateAllEstateItems } from "@/lib/tax-engine/property-valuation";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { UnlistedStockData } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const v2 = (evaluationDate: string): UnlistedStockValuationInput => ({
   corpName: "㈜하한",
@@ -106,6 +109,27 @@ describe("U-19 — §54① 단서 하한율 연혁", () => {
     expect(r17.perShareFinalValue).toBe(35_000);
     expect(calcUnlistedStockPerShareValue(v1, false, new Date("2026-06-01")).perShareFinalValue).toBe(40_000);
     expect(calcUnlistedStockPerShareValue(v1, false).perShareFinalValue).toBe(40_000);
+  });
+
+  it("V1 세액 경로 evaluateAllEstateItems warnings에도 V2와 같은 연혁 고지 (리뷰 후속 — 종전 [])", () => {
+    const it1 = {
+      id: "v1", category: "unlisted_stock", name: "간편", unlistedValuationMode: "simple", unlistedStockData: v1,
+    } as unknown as EstateItem;
+    const w17 = evaluateAllEstateItems([it1], "2017-10-01")[0];
+    expect(w17.valuatedAmount).toBe(350_000_000);
+    expect(w17.warnings).toEqual(section54_1EraNotices(new Date("2017-10-01")));
+    expect(w17.warnings.some((w) => w.includes("100분의 70"))).toBe(true);
+    expect(w17.warnings.some((w) => w.startsWith("확인 필요") && w.includes("2018.2.13."))).toBe(true);
+    const w16 = evaluateAllEstateItems([it1], "2016-06-01")[0];
+    expect(w16.valuatedAmount).toBe(200_000_000);
+    expect(w16.warnings.some((w) => w.includes("2017.4.1. 전"))).toBe(true);
+    // 2018-03-31: 70%지만 §54④ 현행 호 구성(2018.2.13.~) → 호 구성 고지 없음
+    const w18 = evaluateAllEstateItems([it1], "2018-03-31")[0].warnings;
+    expect(w18.some((w) => w.includes("100분의 70"))).toBe(true);
+    expect(w18.some((w) => w.includes("2018.2.13."))).toBe(false);
+    expect(evaluateAllEstateItems([it1], "2026-06-01")[0].warnings).toEqual([]);
+    // 명시 시가가 있으면 §54 경로가 아니므로 고지하지 않는다
+    expect(evaluateAllEstateItems([{ ...it1, marketValue: 1_000 } as EstateItem], "2017-10-01")[0].warnings).toEqual([]);
   });
 
   it("자기주식 일시보유 자기참조(p=0, A=1.8B·N=30,000·t=6,000): 70% → floor(floor(10A/(10N−7t)) × 0.7) = 48,836 · 하한 없음 → 26,086", () => {

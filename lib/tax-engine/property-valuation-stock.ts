@@ -318,6 +318,10 @@ export function calcUnlistedStockPerShareValue(
   };
 }
 
+/** 3년 순손익 모두 0 이하인데 §53⑧1호를 고르지 않아 할증한 경우의 고지 (U-26) */
+export const SIMPLE_PREMIUM_CONTINUOUS_LOSS_CHECK_NOTICE =
+  `확인 필요: 3년 순손익액이 모두 0 이하입니다. ${VALUATION.PREMIUM_EXCLUSION_CONTINUOUS_LOSS}(「법인세법」 제14조제2항에 따른 결손금이 3년 이내 사업연도부터 계속 있는 경우)는 순손익액이 아니라 법인세법상 결손금으로 판정하므로 할증을 자동으로 빼지 않았습니다. 해당하면 배제 사유에서 1호를 고르세요.`;
+
 /** 간편평가(V1) 항목 평가 결과 — 1주당 §54 평가 + §63③ 최대주주 할증 (U-26) */
 export interface UnlistedSimpleStockValuation {
   perShare: ReturnType<typeof calcUnlistedStockPerShareValue>;
@@ -336,8 +340,9 @@ export interface UnlistedSimpleStockValuation {
  * 같은 함수를 쓴다(single source · U-26).
  *
  * §63③ 할증은 item 수준 키(isMaxShareholder·companySize·premiumExclusionReason·section53_8_2 — 상장주식과 같은 키)로
- * V2와 같은 `calcMaxShareholderPremium`을 부른다. §53⑧1호 3년 계속 결손은 V1 영업권 판정(§55③3호)과 같은
- * `deriveContinuousLoss`(3년 순손익 모두 0 이하)로 본다 — V2도 한 플래그로 두 조문을 판정한다.
+ * V2와 같은 `calcMaxShareholderPremium`을 부른다. §53⑧1호(「법인세법」 §14② 결손금 3년 계속)는 V2처럼
+ * 사용자 선언(배제 사유 「§53⑧1호」 선택)으로만 본다 — 순손익액(§56④ 차감 후)은 법인세법 결손금이 아니므로
+ * `deriveContinuousLoss`(§55③3호 영업권 판정용)로 자동 배제하지 않고, 3년 순손익이 모두 0 이하이면 「확인 필요」만 고지한다.
  * 기업 규모 미입력 최대주주는 할증하지 않는다(⑧·⑫가 입력을 요구 — 상장 `resolveListedPremiumRate`와 같음).
  */
 export function evaluateUnlistedSimpleStock(
@@ -353,7 +358,8 @@ export function evaluateUnlistedSimpleStock(
     finalPerShareValue: perShare.perShareFinalValue,
     isMaxShareholder: applyPremium,
     companySize: item.companySize ?? "large",
-    isContinuousLossLastThreeYears: deriveContinuousLoss(data),
+    // §53⑧1호는 explicitExclusionReason("continuous_loss_3y")으로만 — 자동 판정 없음
+    isContinuousLossLastThreeYears: false,
     explicitExclusionReason: item.premiumExclusionReason,
     section53_8_2: item.section53_8_2,
     valuationDate: evaluationDate,
@@ -371,6 +377,9 @@ export function evaluateUnlistedSimpleStock(
         valuationDate: evaluationDate,
       }),
     );
+    if (premium.premiumRate > 0 && deriveContinuousLoss(data)) {
+      premiumNotices.push(SIMPLE_PREMIUM_CONTINUOUS_LOSS_CHECK_NOTICE);
+    }
   }
   const perShareForReporting = applyPremium ? premium.premiumPerShare : premium.perShareValueNonMaxShareholder;
   return {

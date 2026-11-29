@@ -20,6 +20,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { section54_1FloorPercentLabel } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
+import { section54_1EraNotices } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 
 export interface UnlistedStockSimpleValuationSectionProps {
   estateItems: EstateItem[];
@@ -38,6 +39,8 @@ export function UnlistedStockSimpleValuationSection({
 
   const simpleItems = estateItems.filter(isSimpleModeUnlisted);
   if (simpleItems.length === 0) return null;
+  // §54①·④ 평가기준일 연혁 고지 — 엔진 V1 warnings·V2 orchestrator와 같은 헬퍼 (U-19)
+  const eraNotices = section54_1EraNotices(toOptionalDate(valuationDate));
 
   return (
     <section
@@ -133,7 +136,7 @@ export function UnlistedStockSimpleValuationSection({
               <p className="mt-2 text-caption text-muted-foreground">
                 ※ 시행령 §54 보충적 평가(간편). 최대주주등이면 §63③ 할증을 반영한 1주당 가액으로 계산했습니다.
               </p>
-              {sv.premiumNotices.map((n) => (
+              {[...eraNotices, ...sv.premiumNotices].map((n) => (
                 <p key={n} className="mt-1 text-caption text-amber-700 dark:text-amber-400">⚠️ {n}</p>
               ))}
             </div>
