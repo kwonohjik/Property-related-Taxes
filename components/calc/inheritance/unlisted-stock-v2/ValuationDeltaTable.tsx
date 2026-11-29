@@ -62,6 +62,11 @@ export interface ValuationDeltaTableProps {
    * 주입 대상에 연결된 행은 ⑧·⑫와 같은 문구로 막는다(evaluation-delta-holding-link.ts).
    */
   otherUnlistedHoldings?: OtherUnlistedHolding[];
+  /**
+   * 「다른 비상장법인 주식 보유」 섹션 DOM id — 보유주식 0건 안내의 「이동」 버튼이 스크롤할 대상.
+   * 그 섹션은 이 표 아래에 있다(보유주식 반영이 ②·순자산가액을 입력으로 쓰는 계산 순서 — unlisted-orchestrator STEP 6).
+   */
+  holdingSectionId?: string;
 }
 
 function makeNewRow(category: "asset" | "liability"): EvaluationDeltaRow {
@@ -86,6 +91,7 @@ export function ValuationDeltaTable({
   sectionNum = 4,
   crossHoldingInjectionNames = [],
   otherUnlistedHoldings = [],
+  holdingSectionId,
 }: ValuationDeltaTableProps) {
   // 행 단위 입력 모드 — derived from rows.length > 0
   // 사용자가 명시적으로 OFF 시 행이 보존되어 있어도 fallback 모드로 (DM3 정정)
@@ -123,6 +129,14 @@ export function ValuationDeltaTable({
   const conflictMessageByRowId = new Map(
     linkedConflicts.map((c) => [evaluationDeltaRows[c.rowIndex].rowId, linkedInjectionConflictMessage(c)]),
   );
+
+  function scrollToHoldingSection() {
+    if (!holdingSectionId) return;
+    const section = document.getElementById(holdingSectionId);
+    section?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // 키보드 사용자도 바로 「+ 다른 비상장법인 주식 보유 추가」를 누를 수 있게 첫 버튼으로 초점을 옮긴다
+    section?.querySelector("button")?.focus({ preventScroll: true });
+  }
 
   function updateRow(rowId: string, patch: Partial<EvaluationDeltaRow>) {
     onRowsChange(
@@ -226,6 +240,26 @@ export function ValuationDeltaTable({
                 + 자산 행 추가
               </button>
             </div>
+
+            {otherUnlistedHoldings.length === 0 && (
+              <ToneCard tone="sky" className="py-2">
+                <p data-testid="valuation-delta-holding-link-hint" className="text-caption">
+                  다른 비상장법인 주식의 평가차액을 행으로 넣는다면 그 주식을 아래 「다른 비상장법인 주식 보유」에 먼저
+                  입력하세요. 입력하면 자산 행마다 「연결할 보유주식」을 고를 수 있고, 자동 반영 중인 주식에 연결하면
+                  중복을 알려 주고 계산을 막습니다.
+                </p>
+                {holdingSectionId && (
+                  <button
+                    type="button"
+                    data-testid="valuation-delta-holding-link-jump"
+                    onClick={scrollToHoldingSection}
+                    className="text-caption font-semibold text-sky-800 underline underline-offset-2 hover:text-sky-900 dark:text-sky-200 dark:hover:text-sky-100"
+                  >
+                    「다른 비상장법인 주식 보유」로 이동
+                  </button>
+                )}
+              </ToneCard>
+            )}
 
             {assetRows.length === 0 && (
               <p className="text-micro text-sky-700 py-2 text-center dark:text-sky-300/70">
