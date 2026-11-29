@@ -45,6 +45,11 @@ export interface ValuationDeltaTableProps {
   onDiscardToTotal: (evaluationDelta: number) => void;
   /** 섹션 번호 (부모 UnlistedStockV2Card 단일 출처 — 다-섹션 카드 패턴) */
   sectionNum?: number;
+  /**
+   * ②평가차액에 엔진이 자동으로 더하는 보유주식(상호출자·10% 초과) 발행법인명.
+   * 같은 주식의 차액을 행·총액에 다시 넣으면 두 번 더해진다 — 식별할 계정 필드가 없어 안내만 한다.
+   */
+  crossHoldingInjectionNames?: string[];
 }
 
 function makeNewRow(category: "asset" | "liability"): EvaluationDeltaRow {
@@ -67,6 +72,7 @@ export function ValuationDeltaTable({
   onFallbackChange,
   onDiscardToTotal,
   sectionNum = 4,
+  crossHoldingInjectionNames = [],
 }: ValuationDeltaTableProps) {
   // 행 단위 입력 모드 — derived from rows.length > 0
   // 사용자가 명시적으로 OFF 시 행이 보존되어 있어도 fallback 모드로 (DM3 정정)
@@ -158,6 +164,16 @@ export function ValuationDeltaTable({
         상증법 §60·§66 평가액 vs 재무상태표 차액. ① 자산 합 − ② 부채 합 = 평가차액 →{" "}
         <strong>2쪽 4.가.② 기재</strong> (상증령 §55② + §17의2)
       </p>
+
+      {crossHoldingInjectionNames.length > 0 && (
+        <ToneCard tone="amber" className="py-2">
+          <p data-testid="valuation-delta-cross-holding-notice" className="text-caption">
+            {crossHoldingInjectionNames.map((n) => `「${n}」`).join("·")} 주식은 「다른 비상장법인 주식 보유」에
+            상호출자·10% 초과 보유주식으로 입력되어, 그 평가차액(적용액 − 장부가액)이 ② 평가차액에 자동으로
+            더해집니다. 같은 주식의 평가차액을 아래 행이나 총액 칸에 다시 넣으면 두 번 더해집니다.
+          </p>
+        </ToneCard>
+      )}
 
       <ToggleCard
         lawLinks="상증법"

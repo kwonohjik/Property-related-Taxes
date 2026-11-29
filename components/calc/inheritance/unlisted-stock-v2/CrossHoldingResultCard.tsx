@@ -75,6 +75,12 @@ export function CrossHoldingResultCard({
         </span>{" "}
         원 (적용액 − 장부가액 합계 — 순자산가액에 반영됨)
       </div>
+      <ToneCard tone="amber" className="py-2">
+        <p data-testid="cross-holding-double-entry-notice" className="text-caption">
+          이 주입액은 순자산가액에 이미 더해졌습니다. 같은 주식의 평가차액을 「평가차액」 행이나 총액 칸에 다시
+          넣으면 두 번 더해집니다.
+        </p>
+      </ToneCard>
     </ToneCard>
   );
 }

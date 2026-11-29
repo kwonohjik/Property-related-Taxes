@@ -25,6 +25,7 @@ import { ValuationDeltaTable } from "./ValuationDeltaTable";
 import { OtherUnlistedHoldingSection } from "./OtherUnlistedHoldingSection";
 import { CrossHoldingResultCard } from "./CrossHoldingResultCard";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
 import { MajorShareholderStockToggle } from "./MajorShareholderStockToggle";
 import { EvaluationCommitteeToggle } from "./EvaluationCommitteeToggle";
 import { EvaluationCommitteeResultCard } from "./EvaluationCommitteeResultCard";
@@ -349,6 +350,10 @@ export function UnlistedStockV2Card({
         onFallbackChange={handleAssetValuationDeltaFallback}
         onDiscardToTotal={handleDiscardEvaluationDeltaRows}
         sectionNum={5}
+        crossHoldingInjectionNames={selectCrossHoldingInjectionTargets(input.otherUnlistedHoldings).map(
+          // CrossHoldingResultCard와 같은 이름 규칙(미입력 시 순번 — rowId는 노출하지 않는다)
+          (h, index) => h.issuerCorpName?.trim() || `발행법인 ${index + 1}`,
+        )}
       />
 
       {/* 6. 자산총액·부채총액 (별지 2쪽) — ② 평가차액은 위 ValuationDeltaTable 결과 자동 반영 */}

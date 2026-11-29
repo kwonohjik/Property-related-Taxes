@@ -350,6 +350,26 @@ export interface CrossHoldingReflectionResult {
 }
 
 /**
+ * ②평가차액 자동 주입 대상 — counterparty 입력 + 실제 10% 초과 보유 행.
+ * 엔진(`evaluateCrossHoldingReflection`)과 입력 화면(같은 주식 차액 중복 입력 안내)이 같은 술어를 쓴다.
+ */
+export function selectCrossHoldingInjectionTargets(
+  holdings: OtherUnlistedHolding[] | undefined,
+): OtherUnlistedHolding[] {
+  // H-2: counterparty 입력 + 실제 10% 초과 보유만 연립 발동 (≤10%는 §54③ 이동평균법 경로).
+  //      UI에서 over10→false 전환 후 counterparty 잔존해도 엔진이 보유비율로 재검증.
+  return (holdings ?? []).filter((h) => {
+    if (!h.counterparty) return false;
+    const { withinThreshold } = isWithinTenPercentThreshold(
+      h.holdingShares,
+      h.totalShares,
+      h.treasuryShares ?? 0,
+    );
+    return !withinThreshold;
+  });
+}
+
+/**
  * 10% 초과 보유(상호출자 포함) 다른 비상장주식을 평가해 평가대상 순자산 ②평가차액 주입액 산정.
  *
  * - counterparty 입력이 있는 holding만 처리 (10% 초과 — Max(장부, 보충적)).
@@ -362,17 +382,7 @@ export function evaluateCrossHoldingReflection(
   target: CrossHoldingTargetParams,
   holdings: OtherUnlistedHolding[] | undefined,
 ): CrossHoldingReflectionResult | undefined {
-  // H-2: counterparty 입력 + 실제 10% 초과 보유만 연립 발동 (≤10%는 §54③ 이동평균법 경로).
-  //      UI에서 over10→false 전환 후 counterparty 잔존해도 엔진이 보유비율로 재검증.
-  const overTen = (holdings ?? []).filter((h) => {
-    if (!h.counterparty) return false;
-    const { withinThreshold } = isWithinTenPercentThreshold(
-      h.holdingShares,
-      h.totalShares,
-      h.treasuryShares ?? 0,
-    );
-    return !withinThreshold;
-  });
+  const overTen = selectCrossHoldingInjectionTargets(holdings);
   if (overTen.length === 0) return undefined;
 
   const warnings: string[] = [];
