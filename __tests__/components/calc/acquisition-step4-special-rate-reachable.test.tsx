@@ -52,6 +52,9 @@ describe("F-1 상속 주택 — 「다음」으로 ⑤ 세율특례에 도달", 
   it("개인·비사치성 상속 → ⑤를 거치고 「세율특례 §15 해당」 토글이 보인다", () => {
     render(<AcquisitionTaxForm />);
     fireEvent.change(screen.getAllByRole("combobox")[1], { target: { value: "inheritance" } });
+    fireEvent.click(screen.getByRole("button", { name: "다음" })); // ① → ② 물건 상세
+    // 상속은 시가표준액으로 과세 — 비우면 ⑧이 막는다(V-4)
+    fireEvent.change(screen.getAllByPlaceholderText("금액 입력")[0], { target: { value: "400000000" } });
     const seen = walkWithNext();
     expect(STEPS[4]).toBe("법인·특수");
     expect(seen, `지나간 단계 ${seen.join(",")}`).toContain(4);

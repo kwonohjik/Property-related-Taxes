@@ -41,6 +41,10 @@ import { Step3 } from "./acquisition/Step3";
 import { Step4 } from "./acquisition/Step4";
 import { Step5 } from "./acquisition/Step5";
 import { AcquisitionSidebar } from "./acquisition/AcquisitionSidebar";
+import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
+import { isInheritanceCause } from "@/lib/calc/acquisition-cause-group";
+import { isGiftLikeCause } from "@/lib/calc/acquisition-cause-group";
+import { isOriginalCause } from "@/lib/calc/acquisition-cause-group";
 
 // ============================================================
 // Skip 로직
@@ -178,11 +182,12 @@ export function AcquisitionTaxForm() {
     }
   };
 
-  const isOriginal = ["new_construction", "extension", "reconstruction", "reclamation"].includes(form.acquisitionCause);
+  // 원인 묶음 — ④·⑧과 같은 leaf (`lib/calc/acquisition-cause-group.ts`)
+  const isOriginal = isOriginalCause(form.acquisitionCause);
   const isBurdened = form.acquisitionCause === "burdened_gift";
-  const isOnerous = ["purchase", "exchange", "auction", "in_kind_investment"].includes(form.acquisitionCause);
-  const isInheritance = ["inheritance", "inheritance_farmland"].includes(form.acquisitionCause);
-  const isGiftLike = ["gift", "burdened_gift", "donation"].includes(form.acquisitionCause);
+  const isOnerous = isOnerousCause(form.acquisitionCause);
+  const isInheritance = isInheritanceCause(form.acquisitionCause);
+  const isGiftLike = isGiftLikeCause(form.acquisitionCause);
   const isHousing = form.propertyType === "housing";
   const isFarmland = form.propertyType === "land_farmland";
   const isLand = form.propertyType === "land" || form.propertyType === "land_farmland";

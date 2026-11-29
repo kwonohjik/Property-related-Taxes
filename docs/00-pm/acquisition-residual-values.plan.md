@@ -162,6 +162,13 @@ anchor:
 - 1.3의 숨은 값 조합 각각에서 숨은 값이 있는 폼과 없는 폼의 응답이 같아야 한다(세액·취득일·신고기한).
 - 「비수도권 1.5억 3주택」 조합은 4,900,000으로 고정한다.
 
+구현 메모(2026-11-29):
+- V-4로 막히게 된 기존 테스트 픽스처 3곳을 화면 경로에 맞게 고쳤다.
+  - `acquisition-step4-special-rate-reachable.test.tsx`: 상속에 시가표준액을 넣었다.
+  - `acquisition-villa-date-required.test.ts`: 시가표준액을 넣었다.
+  - `acquisition.route.owned-houses-f1.anchor.test.ts` F1-27g·h: 부담부증여 날짜를 잔금일 칸이 아니라 증여계약일 칸으로 넣었다.
+- F1-27h는 숨은 잔금일이 오늘로 대체돼도 결과가 같아 우연히 통과하던 경우다.
+
 E2E: 매매 입력 → 부담부증여로 전환 → 계산. 요청 body에 `balancePaymentDate`·`registrationDate`가 없고 `reportedPrice`가 0인지 확인한다.
 
 ### PR-3 — V-3 (엔진 echo + 결과 화면 + PDF, 약 2~3시간)

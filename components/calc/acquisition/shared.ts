@@ -8,6 +8,7 @@
  */
 
 import { validateAcquisitionCrossFields } from "@/lib/calc/acquisition-tax-validate";
+import { isOnerousCause } from "@/lib/calc/acquisition-cause-group";
 import type { DeemedProviso } from "@/lib/tax-engine/acquisition-deemed-proviso";
 
 // ============================================================
@@ -589,7 +590,7 @@ export function validateStep(step: number, form: FormState): string | null {
     if (!form.acquisitionCause) return "취득 원인을 선택하세요.";
     // 간주취득은 취득가액 없음 — skip
     if (!isDeemedAcquisitionCause(form.acquisitionCause)) {
-      const isOnerous = ["purchase", "exchange", "auction", "in_kind_investment"].includes(form.acquisitionCause);
+      const isOnerous = isOnerousCause(form.acquisitionCause);
       // 연부취득: 취득가액 대신 계약일 검증
       if (isOnerous && form.isInstallmentAcquisition) {
         if (!form.installmentContractDate) {
