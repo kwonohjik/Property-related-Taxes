@@ -37,6 +37,8 @@ import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate-unliste
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
+import { collectStepErrors } from "@/components/calc/InheritanceTaxFormErrors";
+import { INITIAL_FORM as INH_INITIAL_FORM } from "@/components/calc/inheritance/shared";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import { giftSimultaneousRequestSchema } from "@/lib/validators/property-valuation-input";
 import { toDate } from "@/lib/api/date-coerce";
@@ -90,7 +92,7 @@ const formal = (p: Partial<UnlistedStockValuationInput>): EstateItem =>
   }) as unknown as EstateItem;
 
 /** 간편평가 카드 — 새 카드 기본값에서 일부만 채운 상태 */
-const simple = (p: { totalShares?: number; ownedShares?: number }): EstateItem =>
+const simple = (p: { totalShares?: number; ownedShares?: number; capitalizationRate?: number }): EstateItem =>
   ({
     id: "u",
     category: "unlisted_stock",
@@ -260,6 +262,10 @@ const CELLS: Cell[] = [
     zodPath: "unlistedStockData.totalShares", message: "총 발행주식 수를 1주 이상 입력해야 합니다." },
   { label: "간편 V1 보유 주식 수 0(기본값)", item: simple({ ownedShares: 0 }),
     zodPath: "unlistedStockData.ownedShares", message: "피상속인·수증자 보유 주식 수를 1주 이상 입력해야 합니다." },
+  { label: "간편 V1 자본환원율 150%(입력 「150」 → 1.5)", item: simple({ capitalizationRate: 1.5 }),
+    zodPath: "unlistedStockData.capitalizationRate", message: "자본환원율은 1% 이상 100% 이하로 입력해야 합니다." },
+  { label: "간편 V1 자본환원율 0.5%(입력 「0.5」 → 0.005)", item: simple({ capitalizationRate: 0.005 }),
+    zodPath: "unlistedStockData.capitalizationRate", message: "자본환원율은 1% 이상 100% 이하로 입력해야 합니다." },
 ];
 const msg = (m: string) => `비상장주식 "비상장" — ${m}`;
 
@@ -296,5 +302,44 @@ describe("U-06 (B) ⑫ 필수값 — ⑧ error와 ⑫ issue가 같은 칸", () =
 
   it("정식평가 카드의 숨은 V1 0주는 ⑧이 보지 않는다(화면에 칸 없음 · ④가 뺀다 · U-01)", () => {
     expect(validateUnlistedStockV2(formal({}), { evaluationDateFallback: DEATH })).toBeNull();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────
+// 리뷰 후속 — ④ 입력값 보존 · 경계 · 상속 Step 1 숨은 V2(U-23)
+// ─────────────────────────────────────────────────────────────
+describe("U-06 리뷰 후속", () => {
+  it("④ inject: 입력한 평가기준일은 상속개시일·증여일로 덮어쓰지 않는다", () => {
+    const kept = injectUnlistedV2EvaluationDate(formal({ evaluationDate: d("2025-01-02") }), DEATH);
+    expect(v2Of(kept)?.evaluationDate?.toISOString()).toBe("2025-01-02T00:00:00.000Z");
+  });
+
+  it("경계: 사업연도 개시일 = 종료일 · 자본환원율 1%·100%는 ⑧·⑫ 모두 통과", () => {
+    const items = [
+      formal({ fiscalYears: [{ ...fy[0], fiscalYearStartDate: d("2024-12-31") }, fy[1], fy[2]] }),
+      simple({ capitalizationRate: 0.01 }),
+      simple({ capitalizationRate: 1 }),
+    ];
+    for (const item of items) {
+      const input = inhInput(inhFourth(item));
+      expect(validateInheritanceTaxInput(input)).toBeNull();
+      expect(inheritanceTaxInputSchema.safeParse(json(input)).success).toBe(true);
+      expect(validateStep(1, giftForm([item]))).toBeNull();
+    }
+  });
+
+  it("상속 Step 1: 간편평가로 돌아간 카드의 숨은 미완성 V2는 막지 않는다 — 최종 ⑧·⑫와 같은 판정", () => {
+    const hidden = (v2: Partial<UnlistedStockValuationInput>): EstateItem =>
+      ({ ...simple({}), unlistedStockValuationV2: { ...V2, corpName: "", totalShares: 0, ownedShares: 0, ...v2 } }) as unknown as EstateItem;
+    const step1 = (item: EstateItem) => collectStepErrors(1, { ...INH_INITIAL_FORM, deathDate: DEATH, stockItems: [item] });
+    for (const item of [hidden({}), hidden({ businessStartDate: undefined })]) {
+      expect(step1(item)).toEqual([]);
+      const input = inhInput(inhFourth(item));
+      expect(validateInheritanceTaxInput(input)).toBeNull();
+      expect(inheritanceTaxInputSchema.safeParse(json(input)).success).toBe(true);
+    }
+    // 활성 모드 검사는 그대로 — 간편 V1 0주·정식 V2 법인명 비움은 Step 1에서 막힌다
+    expect(step1(simple({ totalShares: 0 }))).toEqual([msg("총 발행주식 수를 1주 이상 입력해야 합니다.")]);
+    expect(step1(formal({ corpName: "" }))).toEqual([msg("법인명을 입력해야 합니다.")]);
   });
 });
