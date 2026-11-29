@@ -170,7 +170,8 @@ export function calcPaymentInKindAssessment(
       "관리·처분 부적당 재산은 물납 청구액에서 제외됩니다(상증령 §73③·§71①).",
     );
   }
-  if (assets.section73_4LeaseDepositDeducted) {
+  // 비상장주식이 없으면 §73④ 한도가 걸리지 않으므로 안내하지 않는다
+  if (assets.section73_4LeaseDepositDeducted && unlistedStockValue > 0) {
     warnings.push(
       `비상장주식 물납 한도(${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP})는 비상장주식·상속인 거주주택 가액에서 그 자산에 연결해 공제한 채무(저당 채무 + 임대보증금)를 뺀 가액으로 계산했습니다. 임대보증금이 「해당 자산에 담보된 채무액」에 들어가는지는 확인 필요합니다.`,
     );

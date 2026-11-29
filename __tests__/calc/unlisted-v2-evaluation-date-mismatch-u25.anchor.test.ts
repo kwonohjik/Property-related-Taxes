@@ -140,3 +140,12 @@ describe("U-25 증여 — 본 건 증여일 · 동시증여 추가 건은 그 �
     expect(validateStep(3, sim(formal(d(NEW))))).toBe(`동시증여 건 1: ${MSG(NEW, SUB)}`);
   });
 });
+
+describe("U-25 증여 — 마지막 단계(계산) 재검사: 단계 표시줄로 Step 1을 건너뛰어도 막는다", () => {
+  it("증여일을 고친 뒤 Step 3로 바로 가면 Step 3이 막는다 · 같은 날이면 통과(구별력)", () => {
+    expect(validateStep(3, giftForm([formal(d(OLD))]))).toBe(MSG(OLD, NEW));
+    expect(validateStep(3, giftForm([formal(d(NEW))]))).toBeNull();
+    // 증여재산 칸(giftItems)의 V2도 같다
+    expect(validateStep(3, giftForm([], { giftItems: [formal(d(OLD))] }))).toBe(MSG(OLD, NEW));
+  });
+});

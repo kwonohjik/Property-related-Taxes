@@ -389,7 +389,7 @@ export function UnlistedStockV2Card({
         crossHoldingInjectionNames={crossHoldingInjectionNames}
       />
 
-      {/* 6-2. 다른 비상장법인 주식 보유 (§54③ 10%↓ / 평가준칙 §60² 10%↑·상호출자) — 10% 초과분만 순자산 ②평가차액 자동 주입(10% 이하는 고지만 · U-28)
+      {/* 6-2. 다른 비상장법인 주식 보유 (§54③ 10%↓ / 평가준칙 §60² 10%↑·상호출자) — 10% 초과 + 상호출자(상대 법인 정보 입력) 행만 순자산 ②평가차액 자동 주입(10% 초과 비상호출자는 직접 산정 amber 안내 · 10% 이하는 고지만 · U-28)
           순서: 평가차액(5)·순자산가액(6) 뒤 — 상호출자 연립식이 그 둘로 만든 순자산(주입 전)을 입력으로 쓴다
           (unlisted-orchestrator STEP 6). 5번 행의 「연결할 보유주식」 선택지는 여기서 채운다(5번 0건 안내가 이 id로 이동). */}
       <div id={holdingSectionId} className="scroll-mt-24">

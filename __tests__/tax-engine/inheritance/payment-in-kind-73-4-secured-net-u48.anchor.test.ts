@@ -95,4 +95,20 @@ describe("U-48 §73④ 비상장 물납 한도 — 담보채무 차감 순액", 
     const mortgageOnly = assess([debt(400_000_000)]).r;
     expect(mortgageOnly.warnings.some((w) => w.includes("상증령 §73④"))).toBe(false);
   });
+
+  it("비상장주식이 없으면 임대보증금 채무가 있어도 §73④ 안내 없음(한도가 걸리지 않는다)", () => {
+    const noUnlisted = items(100_000_000).filter((it) => it.id !== "u");
+    const res = result([debt(400_000_000)]);
+    const assets = derivePaymentInKindAssets(
+      noUnlisted,
+      { ...res, valuationResults: res.valuationResults.filter((v) => v.estateItemId !== "u") },
+      0,
+    );
+    expect(assets.unlistedStockValue).toBe(0);
+    const r = calcPaymentInKindAssessment({
+      finalTax: 500_000_000, grossEstateValue: 1_400_000_000, exemptAmount: 0,
+      priorGiftToHeirTotal: 0, taxableEstateValue: 1_000_000_000, assets, requestedAmount: 500_000_000,
+    });
+    expect(r.warnings.some((w) => w.includes("상증령 §73④"))).toBe(false);
+  });
 });

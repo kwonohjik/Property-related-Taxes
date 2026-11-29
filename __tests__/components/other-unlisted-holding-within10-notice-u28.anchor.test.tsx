@@ -47,7 +47,7 @@ describe("U-28 화면 — 10% 이하 행 고지 + 행별 평가액", () => {
     expect(screen.getByTestId("other-holding-within10-notice").textContent).toContain(NOTICE);
   });
 
-  it("10% 초과 행(자동 주입 대상)에는 고지 없음(구별력)", () => {
+  it("10% 초과 행(10% 이하 고지 대상 아님)에는 고지 없음(구별력)", () => {
     render(<OtherUnlistedHoldingSection holdings={[within({ holdingShares: 2_000, bookValue: 50_000_000 })]} onChange={() => {}} />);
     expect(screen.queryByTestId("other-holding-within10-notice")).toBeNull();
   });
