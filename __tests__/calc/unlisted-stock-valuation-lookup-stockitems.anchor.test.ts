@@ -240,6 +240,54 @@ describe("증여 마법사 저장 모양 — form.stockItems · 동시증여 추
   });
 });
 
+/** 평가기준일 칸을 비운 정식 카드 — 화면은 「상속개시일·증여일 자동 적용」, ④가 그 날을 싣는다(U-06) */
+const formalNoDate = (id: string, corpName = V2.corpName): EstateItem => {
+  const it = formal(id, corpName);
+  return { ...it, unlistedStockValuationV2: { ...it.unlistedStockValuationV2!, evaluationDate: undefined } } as unknown as EstateItem;
+};
+
+describe("평가기준일을 비운 정식 카드 — ④와 같은 fallback(U-06)으로 후보", () => {
+  it("상속: 후보 1건 · 평가기준일 = 상속개시일 · 금액 = 엔진 평가액 (수정 전 후보 0 · 「Date 필드 복원 실패」)", async () => {
+    const { form, result } = await inheritanceRecordData([formalNoDate("stk-nodate")]);
+    expect(engineAmountOf(result, "stk-nodate")).toBe(ENGINE_TOTAL);
+    for (const f of [form, json(form)]) {
+      const r = filterUnlistedStockCandidates([record("r-inh", "inheritance", f, json(result))], null, undefined, []);
+      expect(r.candidates.map((c) => [c.calculationId, c.evaluationDate, c.totalValuation, c.finalPerShareValue])).toEqual([
+        ["r-inh-stk-nodate", DEATH, ENGINE_TOTAL, ENGINE_PER_SHARE],
+      ]);
+      expect(r.warnings).toEqual([]);
+    }
+  });
+
+  it("동시증여: 건 0은 그 건 증여일, 추가 건은 그 추가 건 증여일(sub.giftDate) — 건 0 날을 빌리지 않는다", async () => {
+    const form = giftForm([formalNoDate("stk-main")], {
+      simultaneousGiftForms: [subForm([formalNoDate("stk-sub", "㈜추가")])],
+    });
+    const inputs = buildSimultaneousGiftInputs(form);
+    const res = await post(GIFT, "http://localhost/api/calc/gift", { ...inputs[0], simultaneousGiftForms: inputs.slice(1) });
+    expect(engineAmountOf(res.result, "stk-main")).toBe(ENGINE_TOTAL);
+
+    const r = filterUnlistedStockCandidates([record("r-sim", "gift", json(form), res.result)], null, undefined, []);
+    expect(r.candidates.map((c) => [c.calculationId, c.evaluationDate, c.totalValuation])).toEqual([
+      ["r-sim-stk-main", GIFT_DATE, ENGINE_TOTAL],
+      ["r-sim-stk-sub", SUB_GIFT_DATE, 0],
+    ]);
+  });
+
+  it("fallback 날도 없으면(상속개시일 미입력) 후보가 아니다 — 날을 지어내지 않는다", () => {
+    const form = { ...INH_INITIAL_FORM, deathDate: "", stockItems: [formalNoDate("stk-x")] };
+    const r = filterUnlistedStockCandidates([record("r-x", "inheritance", form, {})], null, undefined, []);
+    expect(r.candidates).toEqual([]);
+    expect(r.warnings).toEqual([expect.objectContaining({ calculationId: "r-x-stk-x", reason: "input_missing" })]);
+  });
+
+  it("입력한 평가기준일은 fallback이 덮어쓰지 않는다", () => {
+    const form = { ...INH_INITIAL_FORM, deathDate: "2025-12-31", stockItems: [formal("stk-own")] };
+    const r = filterUnlistedStockCandidates([record("r-own", "inheritance", form, {})], null, undefined, []);
+    expect(r.candidates.map((c) => c.evaluationDate)).toEqual([DEATH]);
+  });
+});
+
 describe("레거시 모양 · 매칭 실패 · 범위 밖 이력", () => {
   it("레거시 {estateItems:[주식]} + 엔진 결과 → 후보 1건 · 엔진 평가액", async () => {
     const { result } = await inheritanceRecordData([formal("stk-leg")]);

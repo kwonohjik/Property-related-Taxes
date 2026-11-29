@@ -24,6 +24,7 @@ import type {
 import type { CalculationRecord } from "@/lib/storage/types";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 
 // ============================================================
 // 공개 타입
@@ -110,7 +111,15 @@ interface ExtractedStockItem {
    * (`GiftTaxForm.tsx` useAutoSaveCalculation `resultData: result`, 추가 건 결과는 `simultaneousResults` state).
    */
   inMainResult: boolean;
+  /**
+   * 이 항목이 속한 폼의 상속개시일·증여일(V2 평가기준일 칸을 비웠을 때 ④가 싣는 날 — U-06).
+   * 동시증여 추가 건은 그 건의 giftDate(`buildSimultaneousGiftInputs` → `buildGiftTaxInput(sub)`).
+   */
+  fallbackEvaluationDate: string | undefined;
 }
+
+/** ④와 같은 fallback 칸 — 상속 `InheritanceTaxForm` buildInput `form.deathDate` · 증여 `buildGiftTaxInput` `form.giftDate` */
+type FallbackDateKey = "deathDate" | "giftDate";
 
 const ITEM_KEYS = ["estateItems", "giftItems", "stockItems"] as const;
 
@@ -118,12 +127,17 @@ function pushItems(
   out: ExtractedStockItem[],
   form: Record<string, unknown>,
   inMainResult: boolean,
+  fallbackKey: FallbackDateKey,
 ): void {
+  const fallback = form[fallbackKey];
+  const fallbackEvaluationDate = typeof fallback === "string" && fallback ? fallback : undefined;
   for (const key of ITEM_KEYS) {
     const arr = form[key];
     if (!Array.isArray(arr)) continue;
     for (const item of arr) {
-      if (item && typeof item === "object") out.push({ item: item as EstateItemLite, inMainResult });
+      if (item && typeof item === "object") {
+        out.push({ item: item as EstateItemLite, inMainResult, fallbackEvaluationDate });
+      }
     }
   }
 }
@@ -134,14 +148,17 @@ function pushItems(
  *   - 증여: giftItems[] + stockItems[] + 동시증여 추가 건 simultaneousGiftForms[].{giftItems, stockItems}
  *   - 레거시 모양(주식이 estateItems·giftItems 안에 있던 이력)도 같은 키로 읽힌다.
  */
-function extractUnlistedStockItems(input: Record<string, unknown> | undefined): ExtractedStockItem[] {
+function extractUnlistedStockItems(
+  input: Record<string, unknown> | undefined,
+  fallbackKey: FallbackDateKey,
+): ExtractedStockItem[] {
   if (!input) return [];
   const out: ExtractedStockItem[] = [];
-  pushItems(out, input, true);
+  pushItems(out, input, true, fallbackKey);
   const subs = input.simultaneousGiftForms;
   if (Array.isArray(subs)) {
     for (const sub of subs) {
-      if (sub && typeof sub === "object") pushItems(out, sub as Record<string, unknown>, false);
+      if (sub && typeof sub === "object") pushItems(out, sub as Record<string, unknown>, false, fallbackKey);
     }
   }
   return out;
@@ -152,7 +169,8 @@ function extractUnlistedStockItems(input: Record<string, unknown> | undefined): 
  * `valuationResults[].estateItemId` = 폼 항목 id(`evaluateAllEstateItems`가 item.id를 싣는다).
  *
  * 결과 구조: { valuationResults: [{ estateItemId, valuatedAmount, breakdown: [{ label, amount }] }] }
- *   또는 { result: { valuationResults: [...] } }
+ *   (자동 저장 `useAutoSaveCalculation`·수동 저장 `save-handler-builders` 모두 엔진 result를 그대로 넣는다.
+ *    아래 `{ result: {...} }` 래퍼 분기는 그 모양을 쓰는 생산 경로가 없다 — 레거시 방어로 남겨 둔 것.)
  * 매칭 실패 → null(금액 없음). 금액을 추정하지 않는다.
  */
 function extractItemResult(
@@ -362,15 +380,19 @@ export function filterUnlistedStockCandidates(
     }
 
     const input = record.inputData as Record<string, unknown> | undefined;
-    const items = extractUnlistedStockItems(input);
+    const items = extractUnlistedStockItems(input, record.taxType === "inheritance" ? "deathDate" : "giftDate");
 
-    for (const { item, inMainResult } of items) {
+    for (const { item, inMainResult, fallbackEvaluationDate } of items) {
       if (item.category !== "unlisted_stock") continue;
       const itemId = typeof item.id === "string" ? item.id : "";
       const calcId = `${record.id}-${itemId}`;
       // 간편평가 항목에 남은 V2는 후보가 아니다 — 그 이력의 평가액은 V1이다 (U-05, 활성 모드 단일 헬퍼)
-      const v2Raw = resolveActiveUnlistedValuation(item as unknown as EstateItem)
-        .unlistedStockValuationV2 as UnlistedStockV2Lite | undefined;
+      // 평가기준일 칸을 비운 정식 카드는 ④와 같은 순서·헬퍼로 상속개시일·증여일을 싣는다 — 엔진이 그 날로 평가했다 (U-06).
+      //   이 날은 후보 표시·정렬에만 쓰이고 대상 폼으로 옮기지 않는다(candidateToUnlistedStockInput ❌ evaluationDate).
+      const v2Raw = injectUnlistedV2EvaluationDate(
+        resolveActiveUnlistedValuation(item as unknown as EstateItem),
+        fallbackEvaluationDate,
+      ).unlistedStockValuationV2 as UnlistedStockV2Lite | undefined;
 
       if (!v2Raw || typeof v2Raw !== "object") {
         warnings.push({
