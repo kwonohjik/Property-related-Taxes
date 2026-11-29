@@ -24,6 +24,7 @@ import {
   isSection22MajorShareholderExcluded,
   FINANCIAL_CATEGORY_DEFAULT,
 } from "@/lib/tax-engine/inheritance-tax-financial-eligibility";
+import { resolveSection22MajorShareholder } from "@/lib/tax-engine/inheritance-tax-financial-eligibility";
 
 // ============================================================
 // EstateItem §22 적격 판정 — 엔진 단일 헬퍼 위임
@@ -31,6 +32,8 @@ import {
 
 // 외부 사이트가 참조하는 isSection22MajorShareholderExcluded 유지 (re-export)
 export { isSection22MajorShareholderExcluded };
+// 활성 모드 기준 §22② 판정(간편=직속 ?? V2 · 그 밖=직속 || V2 — 엔진 배제 판정과 같은 값) — 편집 화면 토글·칩·⚙️ 배지·정식 V2 카드 토글 표시용
+export { resolveSection22MajorShareholder };
 
 /**
  * §22 금융재산공제 대상 여부 판정.

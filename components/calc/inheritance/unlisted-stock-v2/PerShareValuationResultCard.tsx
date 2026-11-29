@@ -57,13 +57,15 @@ export interface PerShareValuationResultCardProps {
   input: UnlistedStockValuationInput;
   /** 섹션 번호 (부모 UnlistedStockV2Card 단일 출처 — 다-섹션 카드 패턴) */
   sectionNum?: number;
+  /** 판정 결과 줄 §22② 값 — 부모 V2 카드 토글과 같은 값(활성 모드 판정). 미전달이면 V2 칸 값. */
+  section22Applied?: boolean;
 }
 
 function fmt(n: number): string {
   return n.toLocaleString();
 }
 
-export function PerShareValuationResultCard({ input, sectionNum = 11 }: PerShareValuationResultCardProps) {
+export function PerShareValuationResultCard({ input, sectionNum = 11, section22Applied }: PerShareValuationResultCardProps) {
   const [rulesOpen, setRulesOpen] = useState(false);
   const result = useMemo(() => {
     try {
@@ -450,7 +452,7 @@ export function PerShareValuationResultCard({ input, sectionNum = 11 }: PerShare
       )}
 
       {/* PR-E·F (UI 통합 v3) — 자동 판정 결과 echo 라인 */}
-      <AutoJudgmentEchoLines input={input} />
+      <AutoJudgmentEchoLines input={input} section22Applied={section22Applied ?? input.isSection22MajorShareholder === true} />
 
       {/* 경고 */}
       {result.warnings.length > 0 && (
@@ -467,9 +469,13 @@ export function PerShareValuationResultCard({ input, sectionNum = 11 }: PerShare
 /**
  * §22② 최대주주(금융재산공제 배제) 현황 + §54① 부동산과다 적용 현황 echo
  */
-function AutoJudgmentEchoLines({ input }: { input: UnlistedStockValuationInput }) {
-  const section22Applied = input.isSection22MajorShareholder === true;
-
+function AutoJudgmentEchoLines({
+  input,
+  section22Applied,
+}: {
+  input: UnlistedStockValuationInput;
+  section22Applied: boolean;
+}) {
   return (
     <div className="rounded border border-violet-200 bg-violet-50/60 p-2 text-caption space-y-1 dark:bg-violet-950/40">
       <p className="font-semibold text-violet-800 dark:text-violet-200">판정 결과</p>

@@ -18,6 +18,9 @@ import type {
   OtherUnlistedHolding,
   OtherUnlistedCounterparty,
 } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { isWithinTenPercentThreshold } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { isOverTenPercentHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { holdingShareCountConflict } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 
 const MAX_ROWS = 20;
 
@@ -73,10 +76,10 @@ export function OtherUnlistedHoldingSection({
     onChange(next.length > 0 ? next : undefined);
   };
 
+  // 비율·10% 초과 판정은 엔진 술어 그대로(분모 무효 = 비율 없음 · 초과 아님 — 주입 대상 술어와 같은 판정)
   const ratio = (h: OtherUnlistedHolding): number | null => {
-    const denom = h.totalShares - (h.treasuryShares ?? 0);
-    if (denom <= 0) return null;
-    return h.holdingShares / denom;
+    const t = isWithinTenPercentThreshold(h.holdingShares, h.totalShares, h.treasuryShares ?? 0);
+    return t.effectiveDenominator > 0 ? t.ratio : null;
   };
 
   return (
@@ -110,7 +113,9 @@ export function OtherUnlistedHoldingSection({
 
       {rows.map((h, idx) => {
         const r = ratio(h);
-        const over10 = r !== null && r > 0.1;
+        const over10 = isOverTenPercentHolding(h);
+        // 주식수 모순(⑧·⑫가 막는 것과 같은 술어) — 상태 칸이 고칠 칸을 가리킨다
+        const conflict = holdingShareCountConflict(h);
         const hasCounterparty = !!h.counterparty;
         return (
           <div
@@ -139,7 +144,11 @@ export function OtherUnlistedHoldingSection({
               <LabeledNum label="발행주식총수" value={h.totalShares} onChange={(v) => setRow(idx, { totalShares: v })} />
               <LabeledNum label="자기주식 (분모제외)" value={h.treasuryShares ?? 0} onChange={(v) => setRow(idx, { treasuryShares: v })} />
               <div className="flex items-end pb-1 text-caption font-medium">
-                {r === null ? (
+                {conflict === "treasury" ? (
+                  <span className="text-rose-700 dark:text-rose-300">자기주식이 발행주식총수 이상</span>
+                ) : conflict === "holding" ? (
+                  <span className="text-rose-700 dark:text-rose-300">보유 주식수가 발행주식총수 − 자기주식보다 많음</span>
+                ) : r === null ? (
                   <span className="text-muted-foreground">발행주식총수 입력 필요</span>
                 ) : (
                   <span className={over10 ? "text-amber-700 dark:text-amber-300" : "text-emerald-700 dark:text-emerald-300"}>

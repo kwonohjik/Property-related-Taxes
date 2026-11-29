@@ -124,6 +124,13 @@ export interface UnlistedStockV2CardProps {
    * StockValuationForm이 mode("inheritance"|"gift")를 주입. 기본 상속.
    */
   taxKind?: "inheritance" | "gift";
+  /**
+   * §22② 토글 표시값 — 부모(StockItemEditor)가 EstateItem 기준 활성 모드 판정(resolveSection22MajorShareholder)을 넘긴다.
+   * 정식 화면에는 직속 칸이 없어 잔존 직속 값까지 엔진과 같게 보여야 한다(Q-U24-2). 미전달이면 V2 칸 값.
+   */
+  section22Checked?: boolean;
+  /** §22② 토글 변경 — 부모가 EstateItem 한 객체로 쓴다(끄면 직속 미입력·V2 false). 미전달이면 V2 칸만 쓴다. */
+  onSection22Change?: (checked: boolean) => void;
 }
 
 export function UnlistedStockV2Card({
@@ -133,6 +140,8 @@ export function UnlistedStockV2Card({
   historyExcludeIds = [],
   valuationDate,
   taxKind = "inheritance",
+  section22Checked,
+  onSection22Change,
 }: UnlistedStockV2CardProps) {
   // 평가차액 표(5)의 보유주식 0건 안내가 스크롤할 「다른 비상장법인 주식 보유」(7) 섹션 id — 카드가 여러 장이어도 겹치지 않게 useId
   const holdingSectionId = useId();
@@ -216,11 +225,13 @@ export function UnlistedStockV2Card({
   };
 
   // §22② 최대주주 해당 여부 토글 (금융재산공제 배제 — isMaxShareholder §63③와 분리)
-  const handleSection22Change = (checked: boolean) => {
-    wrappedOnChange({ ...input, isSection22MajorShareholder: checked });
-  };
+  const handleSection22Change =
+    onSection22Change ??
+    ((checked: boolean) => {
+      wrappedOnChange({ ...input, isSection22MajorShareholder: checked });
+    });
 
-  const isSection22Major = input.isSection22MajorShareholder ?? false;
+  const isSection22Major = section22Checked ?? input.isSection22MajorShareholder ?? false;
 
   // PR-N: 평가차액 행 단위 입력 콜백 (netAssetValueRaw.evaluationDeltaRows 단일 통합 배열)
   const handleEvaluationDeltaRowsChange = (rows: EvaluationDeltaRow[]) => {
@@ -421,7 +432,7 @@ export function UnlistedStockV2Card({
       )}
 
       {/* 11. 결과 카드 — effectiveInput 사용으로 evaluationDate fallback 적용 */}
-      <PerShareValuationResultCard input={effectiveInput} sectionNum={12} />
+      <PerShareValuationResultCard input={effectiveInput} sectionNum={12} section22Applied={isSection22Major} />
 
       {/* 7. 별지 양식 PDF 출력 미리보기 — effectiveInput 사용으로 evaluationDate fallback 적용 */}
       <BesshiForm4Buppyo3PrintView input={effectiveInput} taxKind={taxKind} />

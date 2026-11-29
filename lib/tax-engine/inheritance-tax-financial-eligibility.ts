@@ -27,6 +27,7 @@
  */
 
 import type { AssetCategory, EstateItem } from "./types/inheritance-gift.types";
+import { resolveUnlistedDisplayMode } from "./valuation/resolve-estate-item-value";
 
 // ============================================================
 // 카테고리별 §22 default 매핑 (상증령 §19①)
@@ -50,20 +51,39 @@ export const FINANCIAL_CATEGORY_DEFAULT: Partial<Record<AssetCategory, boolean>>
 // §22② 최대주주 배제 판정
 // ============================================================
 
+/** 간편평가로 판정되는 비상장주식(명시 simple · mode 미저장 레거시 V1 우선) — 엔진 모드 판정 단일 소스 */
+function isSimpleUnlisted(item: EstateItem): boolean {
+  return item.category === "unlisted_stock" && resolveUnlistedDisplayMode(item) === "simple";
+}
+
 /**
- * §22② 최대주주 보유주식 배제 대상 여부 판정 (순수 함수).
+ * 활성 모드 기준 §22② 최대주주 판정 — 엔진 배제 판정(isSection22MajorShareholderExcluded)·④ strip·
+ * 편집 화면 표시(간편 직속 토글·칩·⚙️ 배지·정식 V2 카드 토글·판정 결과 줄)가 함께 쓰는 단일 규칙.
  *
- * 상증법 §22② — 최대주주 보유 주식등은 금융재산공제 금융재산에 "포함되지 아니한다".
+ * 상증법 §22② — 최대주주 보유 주식등은 금융재산에 「포함되지 아니한다」(평가 방식과 무관한 보유자 사실).
  *
- * OR 체크 두 경로:
- *   (a) 직속 EstateItem.isSection22MajorShareholder
- *   (b) V2 nested unlistedStockValuationV2.isSection22MajorShareholder — 기존 호환 유지
+ * - 간편 판정 비상장주식(Q-U24-1 결정 b): 직속 칸(item.isSection22MajorShareholder) 명시값 우선,
+ *   미입력(undefined)이면 숨은 V2 체크(unlistedStockValuationV2.isSection22MajorShareholder).
+ *   직속 칸 기본값은 undefined(토글·칩만 값을 쓴다)라 명시 끔(false)은 그대로 존중한다.
+ * - 그 밖(정식평가·mode 미저장 레거시 V2 단독·상장): 직속 || V2 — 기존 호환.
+ *   정식 화면에는 직속 칸이 없어 V2 카드 토글이 이 값을 표시하고, 끌 때 두 칸을 함께 끈다(직속 미입력·V2 false — Q-U24-2 (가)).
  */
-export function isSection22MajorShareholderExcluded(item: EstateItem): boolean {
+export function resolveSection22MajorShareholder(item: EstateItem): boolean {
+  if (isSimpleUnlisted(item)) {
+    return (item.isSection22MajorShareholder ?? item.unlistedStockValuationV2?.isSection22MajorShareholder) === true;
+  }
   return (
     item.isSection22MajorShareholder === true ||
     item.unlistedStockValuationV2?.isSection22MajorShareholder === true
   );
+}
+
+/**
+ * §22② 최대주주 보유주식 배제 대상 여부 판정 (순수 함수) — resolveSection22MajorShareholder와 같은 값.
+ * 간편 판정 항목은 ④가 V2를 빼도 같은 값을 직속 칸에 싣는다(resolveActiveUnlistedValuation).
+ */
+export function isSection22MajorShareholderExcluded(item: EstateItem): boolean {
+  return resolveSection22MajorShareholder(item);
 }
 
 // ============================================================

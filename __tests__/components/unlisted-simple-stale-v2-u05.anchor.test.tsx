@@ -187,13 +187,13 @@ describe("U-05 상속세 결과뷰 — 화면 별지·인쇄 선택·PDF·§22�
     );
   }
 
-  it("간편 + 잔존 V2 → 별지 섹션·인쇄 선택 없음 · 간편 평가조서만 · PDF 표지 1쪽 · §22② 배지 없음(수정 전 섹션 O·선택 O·6쪽·배지 1)", async () => {
+  it("간편 + 잔존 V2 → 별지 섹션·인쇄 선택 없음 · 간편 평가조서만 · PDF 표지 1쪽 · §22② 배지 1(Q-U24-1 b — 숨은 V2 §22② 체크를 직속 칸으로 이어받는다)", async () => {
     const { container } = renderView(STALE);
     expect(screen.queryByTestId("besshi-result-section")).toBeNull();
     expect(screen.getByTestId("unlisted-simple-valuation-section")).toBeTruthy();
     expect(screen.queryByLabelText(BESSHI_LABEL)).toBeNull();
     expect(screen.getByLabelText(SIMPLE_LABEL)).toBeTruthy();
-    expect(container.querySelectorAll('[data-testid="section22-excluded-badge"]')).toHaveLength(0);
+    expect(container.querySelectorAll('[data-testid="section22-excluded-badge"]')).toHaveLength(1);
     expect(await pdfPagesWithUnlistedBesshi()).toBe(1);
     // 폼 state는 그대로 — V2 보존 설계(C-2/C-5)를 지우지 않는다
     expect(STALE.unlistedStockValuationV2).toBe(V2);
