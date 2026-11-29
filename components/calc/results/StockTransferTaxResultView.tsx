@@ -678,7 +678,9 @@ export function StockTransferTaxResultView({
           floor80Applied={result.valuationDetail.netAssetFloorApplied}
           acquisitionStdPriceTotal={result.valuationDetail.acquisitionStdPriceTotal ?? 0}
           acquisitionPrice={result.acquisitionPrice}
-          expenses={result.expenses}
+          estimatedDeduction={result.estimatedDeduction ?? 0}
+          swapApplied={result.swapApplied === true}
+          directExpenses={result.expenses}
         />
       )}
 
