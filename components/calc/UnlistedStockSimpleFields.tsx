@@ -19,10 +19,11 @@
 import { useMemo, useState, type ReactNode } from "react";
 import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/shared/ExpandToggleButton";
 import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
-import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { IntegerInput } from "@/components/calc/inputs/IntegerInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import {
   calcUnlistedStockPerShareValue,
   calcCompanyWeightedNetIncome3Y,
@@ -556,17 +557,12 @@ export function UnlistedStockSimpleFields({
           </div>
         )}
 
-        {/* 자본환원율 */}
-        <FieldCard label="자본환원율" unit="%" htmlFor="simple-cap-rate" hint="국세청 고시 기준 — 통상 10% 적용" className={FIELD_GRID}>
-          <DecimalInput
-            value={data?.capitalizationRate ? String(data.capitalizationRate * 100) : ""}
-            onChange={(v) => {
-              const pct = parseDecimal(v);
-              setStock({ capitalizationRate: pct > 0 ? pct / 100 : 0.1 });
-            }}
-            placeholder="10"
-          />
-        </FieldCard>
+        {/* 자본환원율 — 상증칙 §17 법정 연 10% 고정(정식평가와 같음). 입력 칸 없음 · 엔진은 저장값을 읽지 않는다 (U-51) */}
+        <ToneCard tone="slate" bodyClassName="space-y-1">
+          <p data-testid="simple-cap-rate-fixed" className="text-xs text-muted-foreground">
+            자본환원율: {VALUATION.UNLISTED_RATE} 법정 고정 — 변경할 수 없습니다.
+          </p>
+        </ToneCard>
       </SimpleSectionCard>
       )}
 

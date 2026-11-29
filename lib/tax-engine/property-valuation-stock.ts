@@ -12,6 +12,7 @@
  */
 
 import { VALUATION } from "./legal-codes";
+import { UNLISTED_STATUTORY_CAPITALIZATION_RATE } from "./legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { applyRate } from "./tax-utils";
 import {
@@ -43,9 +44,6 @@ const GENERAL_NET_ASSET_WEIGHT  = 2;   // 2/5 = 40%
 /** 부동산과다보유법인: 순손익가치 40%, 순자산가치 60% */
 const REAL_ESTATE_HEAVY_INCOME_WEIGHT = 2; // 2/5 = 40%
 const REAL_ESTATE_HEAVY_ASSET_WEIGHT  = 3; // 3/5 = 60%
-
-/** 자본환원율 기본값 (연 10%) */
-const DEFAULT_CAPITALIZATION_RATE = 0.10;
 
 // ============================================================
 // 상장주식 평가 (§63 ①1호 가목) — property-valuation/listed-stock.ts로 분리, 경로 보존 re-export
@@ -209,9 +207,8 @@ export function calcUnlistedStockPerShareValue(
   /** 영업권 포함 후 회사 전체 순자산가액 (㉰ = max(0, netAssetValue + goodwillFinal) — §55① 후단·§55③) */
   netAssetWithGoodwill: number;
 } {
-  const capRate = data.capitalizationRate > 0
-    ? data.capitalizationRate
-    : DEFAULT_CAPITALIZATION_RATE;
+  // 환원율은 상증칙 §17 법정 연 10% 고정 — 저장된 data.capitalizationRate는 읽지 않는다(지우지도 않는다 · U-51)
+  const capRate = UNLISTED_STATUTORY_CAPITALIZATION_RATE;
 
   // 1주당 순손익가치 — 시행령 §54①·§56① (KoreanLaw 검증 mst=283637)
   //
@@ -379,7 +376,7 @@ export function evaluateUnlistedStock(
         label: "1주당 순손익가치",
         amount: perShareIncomeValue,
         lawRef: VALUATION.UNLISTED_FORMULA,
-        note: `가중평균순손익 ÷ 자본환원율 ${(data.capitalizationRate || DEFAULT_CAPITALIZATION_RATE) * 100}%`,
+        note: `가중평균순손익 ÷ 자본환원율 ${UNLISTED_STATUTORY_CAPITALIZATION_RATE * 100}% (${VALUATION.UNLISTED_RATE})`,
       },
       ...(goodwill.goodwillFinal > 0
         ? [

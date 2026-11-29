@@ -63,7 +63,7 @@ export function stockSmeReasonLargeSizeError(item: EstateItem): string | null {
  *
  * 검증 항목:
  *   1) V2·legacy 둘 중 하나 필수 (Zod superRefine와 동일)
- *   1-1) U-06 — ⑫ 필수값 짝: 간편 V1 주식수·자본환원율 / V2 법인명·평가기준일(fallback 뒤)·보유·발행주식수·액면가·
+ *   1-1) U-06 — ⑫ 필수값 짝: 간편 V1 주식수(자본환원율은 U-51로 검사 제거) / V2 법인명·평가기준일(fallback 뒤)·보유·발행주식수·액면가·
  *        사업연도 라벨·개시일 ≤ 종료일·기업공개 준비 공모가
  *   2) 사업연도 종료일 3개 각각 유효 Date 필수 (순서 비교 전 존재 확인)
  *   3) 사업연도 종료일 순서 (1년전 > 2년전 > 3년전)
@@ -100,11 +100,7 @@ export function validateUnlistedStockV2(
     if (!(v1.ownedShares > 0)) {
       return `비상장주식 "${item.name}" — 피상속인·수증자 보유 주식 수를 1주 이상 입력해야 합니다.`;
     }
-    // ⑫ capitalizationRate min(0.01).max(1)과 짝 — 화면 칸은 입력 %를 상·하한 없이 그대로 싣는다(150 → 1.5). 자동 보정 없음.
-    const cap = v1.capitalizationRate;
-    if (cap !== undefined && !(cap >= 0.01 && cap <= 1)) {
-      return `비상장주식 "${item.name}" — 자본환원율은 1% 이상 100% 이하로 입력해야 합니다.`;
-    }
+    // 자본환원율은 검사하지 않는다 — 상증칙 §17 법정 10% 고정이라 화면 칸이 없고 엔진도 저장값을 읽지 않는다(U-51).
   }
 
   // V2 입력이 없으면 추가 검증 없음
