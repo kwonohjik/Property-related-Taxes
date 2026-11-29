@@ -94,6 +94,45 @@ describe("현행 §36의3① 한도 — R ≤ 한도 면제 · 초과면 한도 
   });
 });
 
+describe("구간 보강 — 종전 비수도권 3억 한도 · 2026.1.1. 이후 small_300_depop", () => {
+  const local = { ...income, isMetropolitanRegion: false };
+
+  it("E1 2021 비수도권 2.5억 100㎡ 50% → R 5,000,000 × 50% 재적용 · 6호 감면 250,000 · 1,875,000", () => {
+    const r = buy(250_000_000, "2021-03-01", 100, local);
+    expect(r.reductionAmount).toBe(1_250_000);
+    expect(r.ruralSpecialTax).toBe(500_000);
+    expect(r.ruralSpecialTaxReduction).toBe(250_000);
+    expect(r.ruralSpecialTaxOnReduction).toBe(250_000);
+    expect(r.totalTaxAfterReduction).toBe(1_875_000);
+  });
+
+  it("E2 2021 비수도권 1.5억 100㎡ 면제(취득가액 기준) → 6호 0 · 감면분 농특세만 300,000", () => {
+    const r = buy(150_000_000, "2021-03-01", 100, local);
+    expect(r.ruralSpecialTaxReduction).toBe(300_000);
+    expect(r.totalTaxAfterReduction).toBe(300_000);
+  });
+
+  it("E3 2021 비수도권 3.5억 100㎡ → 3억 초과 감면 없음 · 6호 감면 없음 · 4,550,000", () => {
+    const r = buy(350_000_000, "2021-03-01", 100, local);
+    expect(r.reductionAmount).toBe(0);
+    expect(r.ruralSpecialTaxReduction).toBeUndefined();
+    expect(r.totalTaxAfterReduction).toBe(4_550_000);
+  });
+
+  it("E4 2026 소형주택 300만 한도 2.5억 100㎡ → R 5,000,000 − 3,000,000 · 감면 300,000 · 700,000", () => {
+    const r = buy(250_000_000, "2026-03-01", 100, { isSmallHouseFirstHome: true } as Partial<AcquisitionTaxInput>);
+    expect(r.reductionAmount).toBe(2_500_000);
+    expect(r.ruralSpecialTaxReduction).toBe(300_000);
+    expect(r.totalTaxAfterReduction).toBe(700_000);
+  });
+
+  it("E5 2026 5억 100㎡ 200만 한도 → 6호 감면 200,000 · 4,700,000", () => {
+    const r = buy(500_000_000, "2026-03-01", 100);
+    expect(r.ruralSpecialTaxReduction).toBe(200_000);
+    expect(r.totalTaxAfterReduction).toBe(4_700_000);
+  });
+});
+
 describe("해당 없음 — 6호가 이미 0이거나 생애최초 아님", () => {
   it("P10 5억 59㎡ → 6호 비과세 · 감면 없음 · 3,500,000", () => {
     const r = buy(500_000_000, "2024-06-01", 59);
