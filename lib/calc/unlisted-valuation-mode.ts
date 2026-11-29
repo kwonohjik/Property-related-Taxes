@@ -17,28 +17,29 @@
  *   - mode "formal" **명시** + V2 존재 → unlistedStockData(V1) 키를 제거한 새 객체 반환 (U-01)
  *     — 새 카드는 V1 기본값 {totalShares:0, ownedShares:0}을 갖고 정식평가 화면엔 그 칸이 없다.
  *       남겨 두면 ⑫ unlistedStockDataSchema(positive)가 계산 전체를 400으로 막는다.
- *   - 레거시 fallback "formal"(mode 미저장) → item 그대로 반환 (동일 참조). 엔진
- *     resolveUnlistedDisplayMode는 mode 미저장 + V1 존재를 simple로 읽으므로 V1을 지우면 평가 경로가 바뀐다.
+ *   - 레거시 fallback "formal"(mode 미저장 + V2 단독) → item 그대로 반환 (동일 참조 — 지울 V1이 없다).
  *
- * 레거시 fallback (C-8/C-9):
+ * 레거시 fallback (U-24 — 엔진 resolveUnlistedDisplayMode에 위임):
  *   unlistedValuationMode === undefined 일 때
- *   → unlistedStockValuationV2 존재 시 "formal", 없으면 "simple"
+ *   → unlistedStockData(V1) 존재 시 "simple"(V2가 남아 있어도 V1 우선), V2 단독이면 "formal", 둘 다 없으면 "simple"
+ *   종전 클라이언트 식 `mode ?? (V2 ? "formal" : "simple")`은 V1·V2 공존 레거시에서 엔진(V1)과 반대로 판정했다.
  */
 
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 
 /**
  * 비상장주식 EstateItem에서 비활성 모드의 데이터를 제거해 엔진에 전달할 정제된 객체를 반환.
  *
  * 폼 state는 변경하지 않음. 반환값은 엔진/사이드바 전달용.
  */
-/** 비상장주식 활성 모드 판정 (레거시 fallback 포함) — 단일 source. */
+/**
+ * 비상장주식 활성 모드 판정 (레거시 fallback 포함) — 엔진 `resolveUnlistedDisplayMode`(평가·사이드바·편집 화면)에 위임.
+ * ④ strip·⑧·결과뷰·이력 조회가 엔진과 같은 모드를 쓴다(U-24).
+ */
 export function resolveUnlistedMode(item: EstateItem): "simple" | "formal" {
-  return (
-    item.unlistedValuationMode ??
-    (item.unlistedStockValuationV2 ? "formal" : "simple")
-  );
+  return resolveUnlistedDisplayMode(item);
 }
 
 /**
@@ -71,7 +72,7 @@ export function resolveActiveUnlistedValuation(item: EstateItem): EstateItem {
     return rest as EstateItem;
   }
 
-  // 레거시 fallback formal: 그대로 반환 (동일 참조)
+  // 레거시 fallback formal(mode 미저장 + V2 단독): 그대로 반환 (동일 참조)
   return item;
 }
 

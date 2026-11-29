@@ -9,7 +9,7 @@
  *   C-3: formal 모드 최초 → V2 그대로 유지
  *   C-4: formal 모드 재진입 → V2 그대로
  *   C-5: simple→formal→simple 왕복 → 두 데이터 객체 모두 폼 state에 보존
- *   C-8: 구버전 mode 없음 + V2 있음 → formal로 자동 판정
+ *   C-8: 구버전 mode 없음 + V2 단독 → formal로 자동 판정 (V1이 함께 있으면 엔진처럼 simple — U-24)
  *   C-9: 구버전 mode 없음 + V2 없음 → simple로 자동 판정
  *   비상장이 아닌 category → 변경 없이 그대로 반환
  */
@@ -67,9 +67,10 @@ describe("resolveActiveUnlistedValuation — PR-3 Pre-Do anchor", () => {
     expect(result.unlistedStockValuationV2).toBeUndefined();
   });
 
-  it("C-8: 구버전 mode 없음 + V2 있음 → formal로 판정, V2 그대로 유지", () => {
+  it("C-8: 구버전 mode 없음 + V2 단독(V1 없음) → formal로 판정, V2 그대로 유지", () => {
     const item = makeUnlistedItem({
       // unlistedValuationMode 없음 (구버전)
+      unlistedStockData: undefined,
       unlistedStockValuationV2: STUB_V2,
     });
     const result = resolveActiveUnlistedValuation(item);
@@ -115,10 +116,12 @@ describe("resolveActiveUnlistedValuation — PR-3 Pre-Do anchor", () => {
     expect(result.unlistedStockValuationV2).toBe(STUB_V2);
   });
 
-  it("C-8b: 구버전 mode 없음 + V1·V2 둘 다 → 그대로 (엔진 표시 모드가 V1을 쓰므로 V1 보존)", () => {
+  it("C-8b (U-24): 구버전 mode 없음 + V1·V2 둘 다 → 엔진 판정(V1 우선)대로 simple — V2 strip · V1 보존", () => {
     const item = makeUnlistedItem({ unlistedStockValuationV2: STUB_V2 });
     const result = resolveActiveUnlistedValuation(item);
-    expect(result).toBe(item);
+    expect(result.unlistedStockValuationV2).toBeUndefined();
+    expect(result.unlistedStockData).toBe(item.unlistedStockData);
+    expect(item.unlistedStockValuationV2).toBe(STUB_V2); // 폼 state 보존
   });
 
   it("C-5: simple→formal→simple 왕복 후 두 데이터 객체 모두 보존 (폼 state 시뮬)", () => {
