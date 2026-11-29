@@ -775,6 +775,12 @@ export interface AcquisitionTaxResult {
 
   // ─── 부담부증여 분리 ───
   burdenedGiftBreakdown?: BurdenedGiftBreakdown;
+  /**
+   * echo — §13의2 대신 종전 규정으로 계산한 이유. `before_enforcement` 2020.8.12. 전 취득(법률 제17473호
+   * 부칙 제2조) · `addenda_6` 2020.7.10. 이전 매매계약(같은 법 부칙 제6조). 현행 체계면 undefined.
+   * 결과 화면이 현행 §13의2 체계를 그리는 카드(중과 흐름도·주택 수별 세율표)를 숨기는 데 쓴다.
+   */
+  pre17473Regime?: "before_enforcement" | "addenda_6";
 
   // ─── 연부취득 회차별 신고 스케줄 ───
   /**

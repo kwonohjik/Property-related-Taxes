@@ -142,6 +142,8 @@ export interface SurchargeCheckInput {
    * 판정하지 않는다 — 종전 세율은 호출자가 `basicRate`(4주택 4%)·법인 중과로 넘긴다.
    */
   pre17473Exception?: string;
+  /** 종전 규정을 쓰는 이유 — 근거 조문 선택(부칙 제2조 시행 전 취득 / 부칙 제6조 이전 매매계약) */
+  pre17473Regime?: "before_enforcement" | "addenda_6";
 
   // ── 생애최초 감면 ──
   isFirstHome?: boolean;
@@ -249,7 +251,11 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
       firstHomeReduction: calcFirstHomeReduction(input, undefined),
       exceptions,
       warnings,
-      legalBasis: [ACQUISITION.SURCHARGE_17473_TRANSITION],
+      legalBasis: [
+        input.pre17473Regime === "before_enforcement"
+          ? ACQUISITION.SURCHARGE_17473_GENERAL_APPLICATION
+          : ACQUISITION.SURCHARGE_17473_TRANSITION,
+      ],
     };
   }
 
@@ -344,8 +350,10 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     // [R3-06] 사치성 + 증여 중과 중복(§13의2③): 무상취득(증여) 고급주택이 §13의2②(조정 3억↑
     //   12%)에 해당하면 그 세율을 multiHouseRate로 전달 → calcLuxurySurchargeRate 분기2에서
     //   12% + 중과기준세율×400%(8%p) = 20%. 미전달 시 luxury_solo 11.5%로 과소산정되던 결함.
+    //   2020.8.12. 전 취득(부칙 제2조)에는 §13의2②·③이 없다 → pre17473Exception이면 건너뛴다.
     if (
       multiHouseRateForLuxury === undefined &&
+      !input.pre17473Exception &&
       isHousing &&
       (effectiveCause === "gift" || effectiveCause === "donation")
     ) {
