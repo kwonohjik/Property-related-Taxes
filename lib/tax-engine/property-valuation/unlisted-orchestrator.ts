@@ -172,7 +172,13 @@ export function evaluateUnlistedStockV2(
 
   // 합병 후 3년 미경과 순손익 합산 (상증령 §56③·상증통 63-56…12). 설정 시 1주당 순손익액(사) 대체 + 연환산 skip.
   let perShareForWeighted: [number, number, number] = annualizedPerShare;
-  let companyNetIncomes: [number, number, number] = finalNetIncomes;
+  // U-20: 영업권 가.(§59③)는 §56① 계산식을 준용하므로 그 계산식의 상증칙 §17의3②(1년 미만 사업연도 1년 환산)도
+  //   회사 전체 순손익액에 연도별로 적용한다. 합병 경로는 아래에서 합산값으로 대체(연환산 skip, 1주당과 같다).
+  let companyNetIncomes: [number, number, number] = [
+    annualizePerShareNetIncome(finalNetIncomes[0], input.fiscalYears[0].fiscalYearStartDate, input.fiscalYears[0].fiscalYearEndDate),
+    annualizePerShareNetIncome(finalNetIncomes[1], input.fiscalYears[1].fiscalYearStartDate, input.fiscalYears[1].fiscalYearEndDate),
+    annualizePerShareNetIncome(finalNetIncomes[2], input.fiscalYears[2].fiscalYearStartDate, input.fiscalYears[2].fiscalYearEndDate),
+  ];
   let mergerResult: UnlistedStockValuationResult["mergerResult"];
   if (input.mergerContext) {
     mergerResult = computeMergerPerShareNetIncome(input.mergerContext);
