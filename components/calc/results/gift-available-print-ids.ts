@@ -1,0 +1,83 @@
+/**
+ * 증여세 결과뷰 인쇄 선택 가용 id — GiftTaxResultView에서 분리(800줄 정책, U-05).
+ *
+ * 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §2.1).
+ * estateItems는 결과뷰가 활성 모드로 정제한 목록(resolveActiveUnlistedValuation 뒤)이다 —
+ * 간편평가 항목에 남은 V2는 이미 빠져 있어 「비상장주식 별지4 부표3」을 가용으로 잡지 않는다.
+ */
+import type { GiftTaxResult, EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
+import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import type { GiftPrintSectionId } from "@/lib/print/gift-print-sections";
+import { isSimpleModeUnlisted } from "@/lib/calc/unlisted-valuation-mode";
+import { calcInstallmentPayment } from "@/lib/tax-engine/credits/installment-payment";
+import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
+import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPriceReportSection";
+
+export function buildGiftAvailablePrintIds({
+  result,
+  estateItems,
+  priorGifts,
+  transferTaxResults,
+  transferTaxError,
+  stockTransferTaxResults,
+  simpleGiftResult,
+  simultaneousResults,
+}: {
+  result: GiftTaxResult;
+  estateItems: EstateItem[];
+  priorGifts: unknown[];
+  transferTaxResults: TransferTaxResult[];
+  transferTaxError?: string;
+  stockTransferTaxResults: StockTransferResult[];
+  simpleGiftResult?: GiftTaxResult;
+  simultaneousResults?: GiftTaxResult[];
+}): Set<GiftPrintSectionId> {
+  const s = new Set<GiftPrintSectionId>();
+  const items = estateItems ?? [];
+  s.add("core-result");
+  s.add("tax-summary");
+  if (result.generationSkipSurchargeDetail || result.generationSkipProvisoApplied)
+    s.add("gen-skip-surcharge");
+  if (result.totalTaxCredit > 0) s.add("tax-credit");
+  if (priorGifts.length > 0) s.add("prior-gift");
+  if (result.filingFormRows && result.filingFormRows.length > 0)
+    s.add("filing-form-10");
+  if (result.aggregationExcludedDetail) s.add("aggregation-excluded");
+  if (result.valuationResults.length > 0) s.add("valuation-form");
+  if (hasBuildingStdReport({ estateItems: items })) s.add("building-std-report");
+  if (items.some((it) => it.unlistedStockValuationV2)) s.add("unlisted-stock-besshi");
+  if (items.some(isSimpleModeUnlisted)) s.add("unlisted-stock-simple");
+  if (
+    items.some(
+      (it) =>
+        it.category === "listed_stock" &&
+        (it.listedStockAvgPrice ?? 0) > 0 &&
+        (it.listedStockShares ?? 0) > 0
+    )
+  )
+    s.add("listed-stock-besshi");
+  if (
+    calcInstallmentPayment({ finalTax: result.finalTax, isFamilyBusiness: false })
+      .eligible
+  )
+    s.add("installment");
+  if (isInstallmentSplitEligible(result.finalTax)) s.add("split-payment");
+  if (result.donorPaidTaxGrossUp?.applied) s.add("donor-paid-grossup");
+  if (result.farmlandReductionDetail) s.add("farmland-reduction");
+  if (result.warnings.length > 0) s.add("warnings");
+  if (transferTaxResults.length > 0) s.add("burdened-transfer-tax");
+  if (stockTransferTaxResults.length > 0) s.add("burdened-stock-transfer-tax");
+  // 세부담 비교 카드 — 부동산 또는 주식 양도세가 1건 이상 있어야 노출
+  if (
+    simpleGiftResult != null &&
+    (transferTaxResults.length > 0 || stockTransferTaxResults.length > 0) &&
+    !transferTaxError
+  )
+    s.add("burdened-gift-comparison");
+  // 동시증여 추가 건 별지 제10호서식 (⑦-c 지점)
+  if (simultaneousResults && simultaneousResults.length > 0) {
+    s.add("simultaneous-filing-10");
+  }
+  return s;
+}

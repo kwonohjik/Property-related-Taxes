@@ -1,4 +1,6 @@
 import type { LocalTaxType } from "./types";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { DEEMED_TYPE_META } from "@/lib/calc/gift-deemed-type-meta";
 import type { DeemedGiftType } from "@/lib/tax-engine/gift-deemed/types";
 import {
@@ -167,6 +169,7 @@ export function extractExitTaxDepartureDate(inputData: Record<string, unknown>):
 /**
  * 주식 평가 도구 — 대표 종목(평가대상회사)명 추출.
  * inputData.stockItems[0]에서 상장 companyName → 비상장 V2 corpName → name 순.
+ * V2는 활성 모드일 때만 본다 — 간편평가로 돌아간 종목에 남은 V2 법인명을 쓰지 않는다 (U-05).
  */
 export function extractStockValuationName(inputData: Record<string, unknown>): string | null {
   const items = inputData.stockItems as Array<Record<string, unknown>> | undefined;
@@ -174,8 +177,8 @@ export function extractStockValuationName(inputData: Record<string, unknown>): s
   const first = items[0];
   const companyName = (first.companyName as string | undefined)?.trim();
   const name = (first.name as string | undefined)?.trim();
-  const v2 = first.unlistedStockValuationV2 as Record<string, unknown> | undefined;
-  const corp = (v2?.corpName as string | undefined)?.trim();
+  const v2 = resolveActiveUnlistedValuation(first as unknown as EstateItem).unlistedStockValuationV2;
+  const corp = v2?.corpName?.trim();
   return companyName || corp || name || null;
 }
 

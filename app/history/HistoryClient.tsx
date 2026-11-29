@@ -17,6 +17,7 @@ import { StockHistoryAggregateModal } from "@/components/calc/stock-transfer/Sto
 import type { CalculationRecord, LocalTaxType, Client } from "@/lib/storage/types";
 import { TAX_TYPE_ROUTES } from "@/lib/storage/tax-type-routes";
 import { TAX_LABEL } from "@/lib/storage/title-generator";
+import { extractStockValuationName } from "@/lib/storage/title-generator";
 import { extractForeignRepresentative } from "@/lib/storage/foreign-history";
 import { foreignPlace } from "@/lib/storage/foreign-history";
 import { oneHouseVerdictLabel } from "@/lib/calc/one-house-judgment-verdict";
@@ -159,15 +160,8 @@ function extractCardSummary(
     return { address: null, dateLabel: fmt(inputData.giftDate as string | undefined, "증여일") };
   }
   if (taxType === "stock_valuation") {
-    // 대표 종목(평가대상회사) → address 위치, 평가기준일 → dateLabel
-    const items = inputData.stockItems as Array<Record<string, unknown>> | undefined;
-    const first = Array.isArray(items) && items.length > 0 ? items[0] : null;
-    const v2 = first?.unlistedStockValuationV2 as Record<string, unknown> | undefined;
-    const company =
-      (first?.companyName as string | undefined)?.trim() ||
-      (v2?.corpName as string | undefined)?.trim() ||
-      (first?.name as string | undefined)?.trim() ||
-      null;
+    // 대표 종목(평가대상회사) → address 위치, 평가기준일 → dateLabel — 제목과 같은 헬퍼(간편평가의 잔존 V2 무시, U-05)
+    const company = extractStockValuationName(inputData);
     return { address: company, dateLabel: fmt(inputData.valuationDate as string | undefined, "평가기준일") };
   }
   return { address: null, dateLabel: null };

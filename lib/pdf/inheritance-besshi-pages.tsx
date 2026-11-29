@@ -19,6 +19,7 @@ import {
 } from "@/lib/calc/deduction-besshi-data";
 import { ListedStockBesshiPages } from "./ListedStockBesshiPdfDocument";
 import { UnlistedStockBesshiPages } from "./UnlistedStockBesshiPdfDocument";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { evaluateListedStock } from "@/lib/tax-engine/property-valuation-stock";
 import type {
   Heir,
@@ -57,11 +58,11 @@ export function InheritanceSelectedBesshiPages({
   const heirsArr = Array.isArray(inputData?.heirs)
     ? (inputData!.heirs as unknown as Heir[])
     : [];
-  // 화면 결과뷰와 동일 합성: estateItems = form.estateItems + form.stockItems
+  // 화면 결과뷰와 동일 합성: estateItems = form.estateItems + form.stockItems + 활성 모드 정제(간편평가의 잔존 V2 제외 — U-05)
   const estateItemsArr: EstateItem[] = [
     ...((inputData?.estateItems as unknown as EstateItem[]) ?? []),
     ...((inputData?.stockItems as unknown as EstateItem[]) ?? []),
-  ];
+  ].map(resolveActiveUnlistedValuation);
   const priorGiftsArr = (inputData?.priorGifts as unknown as PriorGift[]) ?? [];
   const exemptionsArr =
     (inputData?.exemptions as unknown as ExemptionCheckedItem[]) ?? [];

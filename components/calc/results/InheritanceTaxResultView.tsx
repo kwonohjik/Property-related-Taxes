@@ -5,7 +5,7 @@
  * 상속공제 상세 내역 섹션 → DeductionBreakdownSection 위임 (U1 분리)
  */
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { NavButton, CtaButton } from "@/components/calc/shared/WizardNav";
 import { RestartFromScratchButton } from "@/components/calc/shared/RestartFromScratchButton";
 import { generateResultPdf } from "@/lib/pdf/generate-result-pdf";
@@ -47,6 +47,7 @@ import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard
 import { expandToggleClass, expandToggleLabel } from "./shared/ExpandToggleButton";
 import { type InheritanceTaxResultViewProps } from "./InheritanceTaxResultView.types";
 import { useInheritanceResultDerived } from "./useInheritanceResultDerived";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { STEPS as INHERITANCE_STEPS } from "@/components/calc/inheritance/shared";
 // re-export 보존 — shared.tsx 에서 실제 구현
 export { Row, formatBillion, LawBadge } from "./deduction-breakdown/shared";
@@ -68,7 +69,7 @@ export function InheritanceTaxResultView({
   showLoginPrompt = false,
   heirs,
   debtItems,
-  estateItems,
+  estateItems: formEstateItems,
   priorGifts,
   exemptions,
   deathDate,
@@ -91,6 +92,8 @@ export function InheritanceTaxResultView({
 }: InheritanceTaxResultViewProps) {
   const [showValuation, setShowValuation] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
+  // 결과 화면·인쇄 선택·PDF는 엔진에 간 활성 모드 자산만 본다 — 간편평가에 남은 V2 별지를 찍지 않는다 (U-05)
+  const estateItems = useMemo(() => formEstateItems?.map(resolveActiveUnlistedValuation), [formEstateItems]);
   // 별지9호 ㊶ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다(연부연납 ON이면 분납 없음)
   const ff9SplitPaymentAmount =
     !installmentEnabled && splitPaymentEnabled && splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined;
