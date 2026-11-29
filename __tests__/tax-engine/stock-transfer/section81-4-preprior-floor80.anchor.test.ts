@@ -42,6 +42,7 @@ import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock
 import { calcPostListingConversion } from "@/lib/tax-engine/stock-transfer/stock-valuation-post-listing";
 import { calcUnlistedValuation } from "@/lib/tax-engine/stock-transfer/stock-valuation-unlisted";
 import type { StockTransferInput } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import { toDate } from "@/lib/api/date-coerce";
 
 /** 하한 구속 조합 — 가중평균 0.6·NI + 0.4·NA < 0.8·NA  ⟺  NI < (2/3)·NA */
 const PREPRIOR_FLOOR_BOUND = { ni: 100_000, na: 300_000 }; // 180,000 < 240,000 ⇒ 하한
@@ -120,6 +121,8 @@ function unlistedInput(prePrior: { ni: number; na: number }): StockTransferInput
     prePriorYearNetIncomePerShare: prePrior.ni,
     prePriorYearNetAssetPerShare: prePrior.na,
     unlistedSameBizYearToggle: true,
+    // 같은 사업연도 안 취득 — 기본 2020-03-01은 보유 51개월이라 소칙 §81④1호가 성립하지 않는다(법인세법 §6① 단서)
+    acquisitionDate: toDate("2024-01-02", "acquisitionDate"),
   } as Partial<StockTransferInput>);
 }
 

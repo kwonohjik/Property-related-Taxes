@@ -364,6 +364,8 @@ describe("RA-9: ⑧·⑫·④ 부수 경로 — 라목 후단이면 순손익을
     form({
       ...OTHER_RA,
       // §165⑨는 양도·취득 평가액이 같을 때만 걸린다 — 다르면 토글이 화면에 없고 ⑧·⑫도 보지 않는다(U-16)
+      // 취득일도 같은 사업연도 안 — 보유 12개월 초과면 소칙 §81④1호가 성립하지 않아 토글이 숨는다(법인세법 §6① 단서)
+      acquisitionDate: "2024-01-02",
       acquisitionYearNetIncomePerShare: "150000",
       acquisitionYearNetAssetPerShare: "200000",
       unlistedSameBizYearToggle: true,
@@ -373,7 +375,7 @@ describe("RA-9: ⑧·⑫·④ 부수 경로 — 라목 후단이면 순손익을
     });
   it("동일 사업연도 월할(⑧ :135 · ⑫ :360) — 전전연도 순손익", () => {
     expect(demanded(sameBiz(), "prePriorYearNetIncomePerShare")).toEqual({ step2: false, zod: false });
-    expect(demanded(sameBiz(PRE), "prePriorYearNetIncomePerShare")).toEqual({ step2: true, zod: true });
+    expect(demanded(sameBiz({ ...PRE, acquisitionDate: "2023-01-02" }), "prePriorYearNetIncomePerShare")).toEqual({ step2: true, zod: true });
   });
 
   const donor = (o: Partial<StockTransferFormData> = {}) =>

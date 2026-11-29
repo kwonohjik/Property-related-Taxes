@@ -32,6 +32,8 @@ import {
   STOCK,
 } from "@/lib/tax-engine/legal-codes/stock";
 import { calcAccrualMonths, apply81_4Accrual } from "./apply-81-4-accrual";
+import { isBeyondSameBizYear } from "./apply-81-4-accrual";
+import { beyondSameBizYearWarning } from "./apply-81-4-accrual";
 // §165④ 가중치·80% 하한 연혁은 §165⑤(취득후상장)·validate·UI 프리뷰와 **공용 정본**이다.
 // 여기에 사본을 두면 같은 조문이 두 곳에서 갈린다. [[feedback_ui_engine_dual_truth_avoidance]]
 import {
@@ -166,6 +168,13 @@ function applySection165_9(
     warningsDelta.push(
       "§165⑨ — 양도·취득 기준시가가 동일하나 동일 사업연도 취득·양도가 아닙니다(§81④ 2호). 양도차익이 0 이하일 수 있습니다.",
     );
+    return { appliedTransferStd: transferStdPricePerShare, appliedRulesDelta, warningsDelta };
+  }
+
+  // 직접 API 방어 — 보유월수가 사업연도 상한(12개월)을 넘으면 «동일한 사업연도 내 취득·양도»일 수 없다(§81④ 2호).
+  // 화면은 토글을 숨기고 ⑧·④·⑫도 같은 술어(`isBeyondSameBizYear`)로 토글을 무시한다.
+  if (isBeyondSameBizYear(input.acquisitionDate, transferDate)) {
+    warningsDelta.push(beyondSameBizYearWarning(calcAccrualMonths(input.acquisitionDate, transferDate), "양도일"));
     return { appliedTransferStd: transferStdPricePerShare, appliedRulesDelta, warningsDelta };
   }
 

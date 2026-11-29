@@ -86,10 +86,15 @@ function unlisted(o: Partial<StockTransferFormData> = {}): StockTransferFormData
   } as StockTransferFormData;
 }
 const EDITED = { acquisitionYearNetIncomePerShare: "6000", acquisitionYearNetAssetPerShare: "10000" };
+/**
+ * 토글이 효력 있는 경로는 같은 사업연도 안 취득 — 기본 취득일(2010-01-01)은 보유 150개월이라 소칙 §81④1호가
+ * 성립할 수 없다(법인세법 §6① 단서 · `isBeyondSameBizYear` — anchor `stock-81-4-same-biz-year.anchor.test.ts`).
+ */
+const SAME_BIZ_YEAR = { acquisitionDate: "2022-01-03" };
 
 describe("U16-1·2: 비상장 §165⑨ 토글 — 화면 폼 → ⑧ → ④ → ⑫ → 엔진", () => {
   it("U16-1 값 같음 + 토글 ON + 전전연도 없음 → 토글 노출 · ⑧ error 2 · ⑫ issue 2", () => {
-    const f = unlisted();
+    const f = unlisted(SAME_BIZ_YEAR);
     expect(isUnlistedSection165_9SameStdPrice(f)).toBe(true);
     const out = run(f);
     expect(errorFields(out.step2)).toEqual(PRE_PRIOR);
@@ -112,7 +117,7 @@ describe("U16-1·2: 비상장 §165⑨ 토글 — 화면 폼 → ⑧ → ④ →
   });
 
   it("U16-2b 전전연도를 채운 정상 경로 — 값 같음이면 보정된다(토글 효력 유지)", () => {
-    const out = run(unlisted({ prePriorYearNetIncomePerShare: "100000", prePriorYearNetAssetPerShare: "100000", acquisitionDate: "2021-03-01" }));
+    const out = run(unlisted({ prePriorYearNetIncomePerShare: "100000", prePriorYearNetAssetPerShare: "100000", ...SAME_BIZ_YEAR }));
     expect(errorFields(out.step2)).toEqual([]);
     expect(out.issues).toEqual([]);
     expect(out.r?.valuationDetail?.section1659Detail).toBeDefined();
@@ -139,7 +144,7 @@ describe("U16-1·2: 비상장 §165⑨ 토글 — 화면 폼 → ⑧ → ④ →
 
 describe("U16-3: ⑫ 직접 API — 평가액이 다르면 §165⑨가 없어 전전연도를 요구하지 않는다", () => {
   const direct = (o: Partial<StockTransferFormData>) => {
-    const body = buildStockTransferApiBody(unlisted(o)) as Record<string, unknown>;
+    const body = buildStockTransferApiBody(unlisted({ ...SAME_BIZ_YEAR, ...o })) as Record<string, unknown>;
     body.unlistedSameBizYearToggle = true; // 화면을 거치지 않은 호출
     return runBody(body);
   };
@@ -153,7 +158,7 @@ describe("U16-3: ⑫ 직접 API — 평가액이 다르면 §165⑨가 없어 �
     expect(direct({}).issues).toEqual(PRE_PRIOR);
   });
   it("양도일 거래정지 갈래(코스닥)도 같은 판정 — 평가액 같음이면 차단", () => {
-    const body = buildStockTransferApiBody(unlisted({})) as Record<string, unknown>;
+    const body = buildStockTransferApiBody(unlisted(SAME_BIZ_YEAR)) as Record<string, unknown>;
     Object.assign(body, { marketType: "kosdaq", securityCode: "000000", tradingHaltAtTransfer: true, unlistedSameBizYearToggle: true });
     expect(runBody(body).issues).toEqual(expect.arrayContaining(PRE_PRIOR));
   });
@@ -317,7 +322,7 @@ describe("M16: 직전사업연도 월수 — 토글 섹션 셋째 칸의 잔존�
   });
 
   it("M16-2 비상장 간이 — 섹션 보임 + 전전연도 채움 + 월수 13 → ⑧ error (⑫ 범위와 같다)", () => {
-    const out = run(unlisted({ priorBizYearMonths: "13", prePriorYearNetIncomePerShare: "100000", prePriorYearNetAssetPerShare: "100000" }));
+    const out = run(unlisted({ ...SAME_BIZ_YEAR, priorBizYearMonths: "13", prePriorYearNetIncomePerShare: "100000", prePriorYearNetAssetPerShare: "100000" }));
     expect(errorFields(out.step2)).toEqual(["priorBizYearMonths"]);
     expect(out.issues).toEqual(["priorBizYearMonths"]);
   });
@@ -356,7 +361,7 @@ describe("G16: 술어 갈래", () => {
     } as Partial<StockTransferFormData>);
 
   it("G16-1a full — 결산서 같음(간이 칸은 다른 stale 값) → 노출 · ⑧ error 2 · ④ true · ⑫ issue 2", () => {
-    const f = full("1600000000", EDITED);
+    const f = full("1600000000", { ...EDITED, ...SAME_BIZ_YEAR });
     expect(isUnlistedSection165_9SameStdPrice(f)).toBe(true);
     const out = run(f);
     expect(errorFields(out.step2)).toEqual(PRE_PRIOR);

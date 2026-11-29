@@ -19,6 +19,7 @@ import { adaptUnlistedFlatToApiBody } from "@/lib/tax-engine/stock-transfer/unli
 import { calcPostListingSideValue } from "@/lib/tax-engine/stock-transfer/stock-valuation-post-listing";
 import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
 import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
+import { isBeyondSameBizYear } from "@/lib/tax-engine/stock-transfer/apply-81-4-accrual";
 
 const isBlank = (s: string | undefined) => !s || s.trim() === "";
 
@@ -31,6 +32,8 @@ function evalDateOf(form: StockTransferFormData): Date | undefined {
 /**
  * 비상장 보충평가(영 §165④) 양도·취득 기준시가가 같은가 — `EstimatedUnlistedBlock`의 §165⑨ 토글 노출 조건.
  * 취득시 장부분실(§99①4호 후단 — 취득측 액면가)이면 엔진이 §165⑨를 보지 않는다. 한쪽 평가가 미입력이면 같지 않다.
+ * 취득일→양도일 보유월수가 12개월을 넘으면(법인세법 §6① 단서 — 사업연도 1년 상한) 소칙 §81④1호 «동일한 사업연도 내
+ * 취득·양도»일 수 없어 토글이 적용될 수 없다 — 평가액이 같아도 false(2호 · 엔진도 같은 술어로 보정하지 않는다).
  * @param mode 화면이 실제로 쓰는 입력 방식(간이 전용 화면은 "simple" 고정)
  */
 export function isUnlistedSection165_9SameStdPrice(
@@ -40,6 +43,7 @@ export function isUnlistedSection165_9SameStdPrice(
   if (form.acqFaceValueOnly === true) return false;
   const td = evalDateOf(form);
   if (!td) return false;
+  if (isBeyondSameBizYear(toOptionalDate(form.acquisitionDate), td)) return false;
   const niSkip = netIncomeSkipBySide(form);
   let values: { tNi: number; tNa: number; aNi: number; aNa: number };
   if (mode === "full") {
@@ -80,8 +84,11 @@ export function isUnlistedSameBizYearToggleEffective(form: StockTransferFormData
  * 취득 후 상장(영 §165⑤) §81④ 토글 노출 조건 — `PostListingValuationCard`.
  * 결산서 모드(full·listing_only)는 평가액을 합성하므로 늘 노출한다(엔진이 상이 시 C-7 경고).
  * 간이 모드는 4칸이 입력되고 상장연도·취득연도 평가액이 같을 때만. 양도일이 없어 연혁을 못 재면 노출한다.
+ * 어느 모드든 취득일→상장일 보유월수가 12개월을 넘으면 숨긴다 — §165⑤ 후단이 §165⑨를 «준용»해 소칙 §81④1호의
+ * 「양도」 자리에 상장이 들어가므로 «동일한 사업연도 내 취득·상장»일 수 없다(법인세법 §6① 단서 · 엔진 같은 술어).
  */
 export function isPostListingAccrualToggleVisible(form: StockTransferFormData): boolean {
+  if (isBeyondSameBizYear(toOptionalDate(form.acquisitionDate), toOptionalDate(form.listingDate))) return false;
   if ((form.unlistedDetailMode || "simple") !== "simple") return true;
   const td = evalDateOf(form);
   if (!td) return true;

@@ -65,6 +65,11 @@ function item(over: Partial<BurdenedGiftStockTransferTaxInput>): EstateItem {
 }
 /** 취득연도를 6,000 / 10,000으로 고침 → 7,600 → 80% 하한 8,000 ≠ 170,000 */
 const EDITED = { acquisitionYearNetIncomePerShare: 6_000, acquisitionYearNetAssetPerShare: 10_000 };
+/**
+ * 토글이 보이는 경로는 같은 사업연도 안 취득(2025-02-10 → 증여 2025-06-02, 보유 4개월). 기본 취득일 2015-03-02는
+ * 보유 123개월이라 소칙 §81④1호가 성립할 수 없어 토글이 숨는다(법인세법 §6① 단서 · `stock-81-4-same-biz-year.anchor.test.ts`).
+ */
+const SAME_BIZ_YEAR = { acquisitionDate: "2025-02-10" };
 
 /** ⑤ 블록의 토글 노출 조건 — 블록이 받는 폼과 같은 어댑터·같은 술어 */
 function toggleVisible(it: EstateItem): boolean {
@@ -113,7 +118,7 @@ describe("GB16 — 증여 부담부 비상장 §81④1호 토글: 화면 → ⑧
   });
 
   it("GB16-3 보임(평가액 같음) + 전전연도 공란 → ⑧ 차단 · ⑫ issue 2 (정상 경로는 여전히 막는다)", () => {
-    const it = item({});
+    const it = item(SAME_BIZ_YEAR);
     expect(toggleVisible(it)).toBe(true);
     const out = run(it);
     expect(out.step).toContain("전전사업연도 1주당 순손익가치");
@@ -122,7 +127,7 @@ describe("GB16 — 증여 부담부 비상장 §81④1호 토글: 화면 → ⑧
   });
 
   it("GB16-4 보임 + 월수 13 → ⑧ 차단 · ⑫ issue 같은 칸", () => {
-    const out = run(item({ prePriorYearNetIncomePerShare: 100_000, prePriorYearNetAssetPerShare: 100_000, priorBizYearMonths: 13 }));
+    const out = run(item({ ...SAME_BIZ_YEAR, prePriorYearNetIncomePerShare: 100_000, prePriorYearNetAssetPerShare: 100_000, priorBizYearMonths: 13 }));
     expect(out.step).toContain("월수");
     expect(out.issues).toEqual(["priorBizYearMonths"]);
   });
@@ -140,6 +145,7 @@ describe("GB16 — 증여 부담부 비상장 §81④1호 토글: 화면 → ⑧
     //   2:3 → 양도 (600,000 + 600,000) / 5 = 240,000 · 취득 (300,000 + 900,000) / 5 = 240,000 (같음)
     //   3:2 → 양도 (900,000 + 400,000) / 5 = 260,000 · 취득 max(210,000, 80% 하한 240,000) = 240,000 (다름)
     const values = {
+      ...SAME_BIZ_YEAR,
       transferYearNetIncomePerShare: 300_000,
       transferYearNetAssetPerShare: 200_000,
       acquisitionYearNetIncomePerShare: 150_000,
