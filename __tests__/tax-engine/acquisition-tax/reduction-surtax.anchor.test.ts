@@ -34,13 +34,14 @@ describe("생애최초 — 종전 ①(2022.6.20. 이전 취득) 면제·50%", ()
     expect(r.legalBasis).toContain("농어촌특별세법 §4 9호");
   });
 
-  // 합계는 §5①6호 농특세(2% 기준 × 10%)를 감면 전 과세표준으로 두는 기존 동작 전제 — 계획서 V-6
-  it("B 3.5억 100㎡ 50% → 교육세 −175,000 · 감면분 농특세 +350,000 · 2,975,000", () => {
+  // 합계에는 §5①6호 농특세 감면(−350,000)도 들어간다 — rural-6ho-after-reduction.anchor.test.ts · 결정 Q-6 (가)
+  it("B 3.5억 100㎡ 50% → 교육세 −175,000 · 감면분 농특세 +350,000 · 6호 −350,000 · 2,625,000", () => {
     const r = buy(350_000_000, "2021-03-01", 100, income);
     expect(r.ruralSpecialTax).toBe(700_000);
     expect(r.localEducationTaxReduction).toBe(175_000);
     expect(r.ruralSpecialTaxOnReduction).toBe(350_000);
-    expect(r.totalTaxAfterReduction).toBe(2_975_000);
+    expect(r.ruralSpecialTaxReduction).toBe(350_000);
+    expect(r.totalTaxAfterReduction).toBe(2_625_000);
     expect(r.steps.some((s) => s.label === "감면분 농어촌특별세" && s.amount === 350_000)).toBe(true);
   });
 
@@ -66,11 +67,12 @@ describe("생애최초 — 현행 ① 면제(결정 (가))·정액 공제", () =
     expect(r.totalTaxAfterReduction).toBe(3_500_000);
   });
 
-  // 합계는 §5①6호 농특세 감면 전 과세표준 전제(기존 동작) — 계획서 V-6
-  it("F 2024 5억 100㎡ 200만 공제 → 감면분 농특세 400,000 · 4,900,000", () => {
+  // 합계에는 §5①6호 농특세 감면(−200,000)도 들어간다 — 결정 Q-6 (가)
+  it("F 2024 5억 100㎡ 200만 공제 → 감면분 농특세 400,000 · 6호 −200,000 · 4,700,000", () => {
     const r = buy(500_000_000, "2024-06-01", 100);
     expect(r.ruralSpecialTaxOnReduction).toBe(400_000);
-    expect(r.totalTaxAfterReduction).toBe(4_900_000);
+    expect(r.ruralSpecialTaxReduction).toBe(200_000);
+    expect(r.totalTaxAfterReduction).toBe(4_700_000);
     expect(r.legalBasis).toContain("농어촌특별세법 §5①1호");
   });
 

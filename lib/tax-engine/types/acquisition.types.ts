@@ -657,7 +657,9 @@ export interface AcquisitionTaxResult {
   localEducationTaxReduction?: number;
   /** 감면분 농어촌특별세 — 농어촌특별세법 §5①1호 감면세액 × 20% (비과세 제외) */
   ruralSpecialTaxOnReduction?: number;
-  totalTaxAfterReduction: number; // 감면 후 최종 납부세액 (본세·교육세 감면 차감, 감면분 농특세 가산)
+  /** 농어촌특별세 부과분(§5①6호) 감면액 — 생애최초 감면 뒤 6호 과세표준 재산정 (`ruralSpecialTax`는 감면 전 유지) */
+  ruralSpecialTaxReduction?: number;
+  totalTaxAfterReduction: number; // 감면 후 최종 납부세액 (본세·교육세·6호 농특세 감면 차감, 감면분 농특세 가산)
 
   // ─── [P3] 주택 수 자동 산정 결과 상세 ───
   /**
