@@ -319,7 +319,7 @@ export function solveCrossHolding(nodes: CrossHoldingNode[]): CrossHoldingSoluti
 // ─────────────────────────────────────────────────────────────────
 
 import type { OtherUnlistedHolding } from "./other-unlisted-holdings";
-import { isWithinTenPercentThreshold } from "./other-unlisted-holdings";
+import { isOverTenPercentHolding } from "./other-unlisted-holdings";
 
 /** 평가대상 법인(TARGET) 노드 파라미터 — 메인 V2 입력에서 도출 */
 export interface CrossHoldingTargetParams {
@@ -358,15 +358,8 @@ export function selectCrossHoldingInjectionTargets(
 ): OtherUnlistedHolding[] {
   // H-2: counterparty 입력 + 실제 10% 초과 보유만 연립 발동 (≤10%는 §54③ 이동평균법 경로).
   //      UI에서 over10→false 전환 후 counterparty 잔존해도 엔진이 보유비율로 재검증.
-  return (holdings ?? []).filter((h) => {
-    if (!h.counterparty) return false;
-    const { withinThreshold } = isWithinTenPercentThreshold(
-      h.holdingShares,
-      h.totalShares,
-      h.treasuryShares ?? 0,
-    );
-    return !withinThreshold;
-  });
+  //      분모 무효(자기주식 ≥ 발행주식총수) 행도 대상 아님 — 화면이 상대 칸을 숨기고, 그 행 장부가는 자산에 그대로 남는다.
+  return (holdings ?? []).filter((h) => !!h.counterparty && isOverTenPercentHolding(h));
 }
 
 /**

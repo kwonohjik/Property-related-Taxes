@@ -8,6 +8,8 @@ import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/ma
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
+import { isOverTenPercentHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { holdingShareCountConflictMessage } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { resolveUnlistedMode } from "@/lib/calc/unlisted-valuation-mode";
@@ -335,8 +337,10 @@ export function validateUnlistedStockV2(
       if (!h.holdingShares || h.holdingShares <= 0 || !h.totalShares || h.totalShares <= 0) {
         return `비상장주식 "${item.name}" — 보유 다른 비상장주식 "${h.issuerCorpName}"의 보유 주식수·발행주식총수를 입력해야 합니다.`;
       }
-      const denom = h.totalShares - (h.treasuryShares ?? 0);
-      const over10 = denom > 0 && h.holdingShares / denom > 0.1;
+      // 자기주식 ≥ 발행주식총수 · 보유 주식수 > 발행 − 자기 — ⑫와 같은 문구(보이는 세 칸을 가리킨다)
+      const shareConflict = holdingShareCountConflictMessage(h);
+      if (shareConflict) return `비상장주식 "${item.name}" — ${shareConflict}`;
+      const over10 = isOverTenPercentHolding(h);
       // 10% 초과 + 상호출자: 상대 법인 재무 필수
       if (over10 && h.counterparty) {
         const cp = h.counterparty;

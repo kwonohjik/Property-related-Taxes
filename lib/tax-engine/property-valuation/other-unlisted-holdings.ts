@@ -122,6 +122,58 @@ export function isWithinTenPercentThreshold(
   return { withinThreshold: ratio <= 0.10, effectiveDenominator, ratio };
 }
 
+type HoldingShareCounts = Pick<OtherUnlistedHolding, "holdingShares" | "totalShares" | "treasuryShares">;
+
+/**
+ * 10% 초과 보유 — 분모(발행주식총수 − 자기주식) > 0일 때만 참.
+ * 분모 무효 행은 10% 이하도 초과도 아니다(⑤ 상태 칸·⑧·⑫ 모두 `holdingShareCountConflict`로 모순을 알린다 — ⑧·⑫는 막는다).
+ * 화면(⑤)·⑧·엔진 주입 대상(`selectCrossHoldingInjectionTargets`)이 같은 판정을 쓴다.
+ */
+export function isOverTenPercentHolding(h: HoldingShareCounts): boolean {
+  const { withinThreshold, effectiveDenominator } = isWithinTenPercentThreshold(
+    h.holdingShares,
+    h.totalShares,
+    h.treasuryShares ?? 0,
+  );
+  return effectiveDenominator > 0 && !withinThreshold;
+}
+
+/**
+ * 보유주식 행 주식수 모순 — 평가대상 법인이 보유한 주식은 발행주식총수에서 자기주식을 뺀 주식 안에 있다.
+ * - "treasury": 자기주식 ≥ 발행주식총수(분모 ≤ 0)
+ * - "holding": 보유 주식수 > 발행주식총수 − 자기주식
+ * 발행주식총수 미입력(0 이하)·숫자가 아닌 값은 여기서 보지 않는다(그 칸의 필수 검사가 막는다).
+ */
+export function holdingShareCountConflict(h: HoldingShareCounts): "treasury" | "holding" | null {
+  const treasury = h.treasuryShares ?? 0;
+  if (typeof h.totalShares !== "number" || typeof h.holdingShares !== "number" || typeof treasury !== "number") {
+    return null;
+  }
+  if (!(h.totalShares > 0)) return null;
+  const outstanding = h.totalShares - treasury;
+  if (outstanding <= 0) return "treasury";
+  if (h.holdingShares > outstanding) return "holding";
+  return null;
+}
+
+/** ⑧·⑫ 공용 문구 본문 — 화면에 보이는 세 칸(보유 주식수·발행주식총수·자기주식 (분모제외)) 이름으로 가리킨다. */
+export function holdingShareCountConflictMessage(h: HoldingShareCounts & { issuerCorpName: string }): string | null {
+  const kind = holdingShareCountConflict(h);
+  if (!kind) return null;
+  const treasury = h.treasuryShares ?? 0;
+  const head = `보유 다른 비상장주식 "${h.issuerCorpName}"의 `;
+  if (kind === "treasury") {
+    return (
+      `${head}자기주식(${treasury.toLocaleString("ko-KR")}주)이 발행주식총수(${h.totalShares.toLocaleString("ko-KR")}주) 이상입니다. ` +
+      `발행주식총수·자기주식 (분모제외) 칸을 확인해야 합니다.`
+    );
+  }
+  return (
+    `${head}보유 주식수(${h.holdingShares.toLocaleString("ko-KR")}주)가 발행주식총수에서 자기주식을 뺀 주식수` +
+    `(${(h.totalShares - treasury).toLocaleString("ko-KR")}주)보다 많습니다. 보유 주식수·발행주식총수·자기주식 (분모제외) 칸을 확인해야 합니다.`
+  );
+}
+
 // ─────────────────────────────────────────────────────────────────
 // 평가
 // ─────────────────────────────────────────────────────────────────
