@@ -90,6 +90,8 @@ export function AcquisitionSurchargeDetailCard({ result, surchargeDetail }: Prop
     rateType,
     reductionType,
     reductionAmount,
+    localEducationTaxReduction,
+    ruralSpecialTaxOnReduction,
     totalTax,
     totalTaxAfterReduction,
   } = result;
@@ -169,9 +171,21 @@ export function AcquisitionSurchargeDetailCard({ result, surchargeDetail }: Prop
               <span>{formatKRW(totalTax)}</span>
             </div>
             <div className="flex justify-between text-green-700 dark:text-green-300 font-medium">
-              <span>감면액 (최대 200만원)</span>
+              <span>취득세 감면액</span>
               <span>- {formatKRW(reductionAmount)}</span>
             </div>
+            {(localEducationTaxReduction ?? 0) > 0 && (
+              <div className="flex justify-between text-green-700 dark:text-green-300">
+                <span>지방교육세 감면 (지방세법 §151①1호 다목)</span>
+                <span>- {formatKRW(localEducationTaxReduction ?? 0)}</span>
+              </div>
+            )}
+            {(ruralSpecialTaxOnReduction ?? 0) > 0 && (
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">감면분 농어촌특별세 (§5①1호 감면세액 × 20%)</span>
+                <span>+ {formatKRW(ruralSpecialTaxOnReduction ?? 0)}</span>
+              </div>
+            )}
             <div className="flex justify-between font-bold border-t pt-1">
               <span>최종 납부세액</span>
               <span className="text-primary">{formatKRW(totalTaxAfterReduction)}</span>

@@ -99,6 +99,13 @@
 - anchor `reduction-surtax.anchor.test.ts` 10건(master 7건 실패) · 기존 단언 반전 4곳: `AT-R3R-09`·`AT-ZOD-02`(자경농지 8,500,000 → 8,000,000), `acquisition-tax.test.ts` 「3억 주택 생애최초」·`#E8`(면적 미입력 감면분 농특세 +400,000)
 - `test:acquisition` 1,827 · `verify:legal` 571 (manifest 키워드 4개 추가)
 
+### 4.2 PR-2 결과 (2026-11-29)
+
+- 결과 화면(`AcquisitionTaxResultView.tsx`)·상세 카드(`AcquisitionSurchargeDetailCard.tsx`)·PDF(`lib/pdf/ResultPdfDocument.tsx`)에 「취득세 감면 (-) · 지방교육세 감면 (-) · 감면분 농어촌특별세 (+)」 분해(0원 행 미표시) · 상세 카드 「감면액 (최대 200만원)」 → 「취득세 감면액」(종전 면제·50% 구간과 모순) · PDF 감면 라벨을 `reductionType`으로(자경농지)
+- `Step5.tsx` 농특세 100㎡ 토글 인용 「§4②6호」 → 「시행령 §4⑤ · 「주택법」 §2 6호」
+- 화면 anchor 3건(수정 전 2건 실패) · components+calc 23,193 · Playwright `[감면부가세]` 2021 수도권 3.5억 100㎡ → 2,975,000 (취득세 E2E 11건)
+- 남은 관찰: 상세 카드는 생애최초 블록만 있어 자경농지 감면은 이 카드에 없다(변경 전부터) · 이력의 과거 결과는 새 필드가 없어 분해 행 미표시(`?? 0` 가드)
+
 ## 5. 범위 밖 (관찰만)
 
 - 중과(>3%)면 생애최초 감면 포기(`acquisition-first-home-era` 계획서 §5 리뷰 C-2)

@@ -293,3 +293,32 @@ test("[36의3] 수도권 3.5억 잔금 2021-03-01 · 생애최초 + 소득 7천�
   expect(data.reductionAmount).toBe(1_750_000);
   expect(data.reductionType).toBe("first_home");
 });
+
+/**
+ * 감면 부가세 (계획: docs/00-pm/acquisition-reduction-surtax.plan.md) — 지방교육세 감면(지방세법 §151①1호 다목1))
+ * · 감면분 농특세(농특세법 §5①1호 · 국민주택 규모 초과라 비과세 아님).
+ */
+test("[감면부가세] 수도권 3.5억 100㎡ 잔금 2021-03-01 · 생애최초 50% → 교육세 감면·감면분 농특세 · 2,975,000", async ({ page }) => {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "350000000");
+  await fillFirstDate(page, "2021", "03", "01");
+  await next(page);
+  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), "100");
+  await next(page);
+  await selectHouseCountOne(page);
+  for (let i = 0; i < 3 && !(await toggleSwitch(page, "수도권 소재").isVisible()); i++) await next(page);
+  await turnOn(page, "수도권 소재");
+  for (let i = 0; i < 5 && !(await toggleSwitch(page, "생애최초 주택 구매 감면 신청").isVisible()); i++) await next(page);
+  await turnOn(page, "생애최초 주택 구매 감면 신청");
+  await turnOn(page, "부부 합산소득 7천만원 이하");
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
+
+  const data = await calc(page);
+  expect(data.reductionAmount).toBe(1_750_000);
+  expect(data.localEducationTaxReduction).toBe(175_000);
+  expect(data.ruralSpecialTaxOnReduction).toBe(350_000);
+  expect(data.totalTaxAfterReduction).toBe(2_975_000);
+  await expect(page.getByText("지방교육세 감면 (-)").first()).toBeVisible();
+  await expect(page.getByText("감면분 농어촌특별세 (+)").first()).toBeVisible();
+});
