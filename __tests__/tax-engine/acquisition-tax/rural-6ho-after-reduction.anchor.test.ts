@@ -87,10 +87,13 @@ describe("현행 §36의3① 한도 — R ≤ 한도 면제 · 초과면 한도 
     expect(r.totalTaxAfterReduction).toBe(4_700_000);
   });
 
-  it("P11 2025 소형주택 300만 한도 2.5억 100㎡ → R 5,000,000 − 3,000,000 · 감면 300,000 · 700,000", () => {
+  // 2025 시행본엔 라목이 없어 100㎡는 소형주택(가~다목 60㎡ 이하)이 아니다 → 200만 한도로 강등
+  // (first-home-small-house.anchor.test.ts S1). 300만 한도 + 6호 재적용 경로는 아래 E4(2026 라목)가 지킨다.
+  it("P11 2025 소형주택 토글 2.5억 100㎡ → 가~다목 요건 불충족 200만 · R 5,000,000 − 2,000,000 · 6호 감면 200,000 · 1,450,000", () => {
     const r = buy(250_000_000, "2025-06-01", 100, { isSmallHouseFirstHome: true } as Partial<AcquisitionTaxInput>);
-    expect(r.ruralSpecialTaxReduction).toBe(300_000);
-    expect(r.totalTaxAfterReduction).toBe(700_000);
+    expect(r.reductionAmount).toBe(2_000_000);
+    expect(r.ruralSpecialTaxReduction).toBe(200_000);
+    expect(r.totalTaxAfterReduction).toBe(1_450_000);
   });
 });
 
@@ -119,8 +122,8 @@ describe("구간 보강 — 종전 비수도권 3억 한도 · 2026.1.1. 이후 
     expect(r.totalTaxAfterReduction).toBe(4_550_000);
   });
 
-  it("E4 2026 소형주택 300만 한도 2.5억 100㎡ → R 5,000,000 − 3,000,000 · 감면 300,000 · 700,000", () => {
-    const r = buy(250_000_000, "2026-03-01", 100, { isSmallHouseFirstHome: true } as Partial<AcquisitionTaxInput>);
+  it("E4 2026 인구감소지역(라목) 300만 한도 2.5억 100㎡ → R 5,000,000 − 3,000,000 · 감면 300,000 · 700,000", () => {
+    const r = buy(250_000_000, "2026-03-01", 100, { isDepopulationAreaFirstHome: true } as Partial<AcquisitionTaxInput>);
     expect(r.reductionAmount).toBe(2_500_000);
     expect(r.ruralSpecialTaxReduction).toBe(300_000);
     expect(r.totalTaxAfterReduction).toBe(700_000);

@@ -156,6 +156,8 @@ export interface SurchargeCheckInput {
   firstHomeIncomeWithin70M?: boolean;
   /** §36의3①1호 소형주택 (2025.1.1. 이후 취득분만 300만원) */
   isSmallHouseFirstHome?: boolean;
+  /** §36의3①1호 라목 인구감소지역 주택 (2026.1.1. 이후 취득분만 300만원) */
+  isDepopulationAreaFirstHome?: boolean;
 }
 
 // ============================================================
@@ -589,6 +591,7 @@ function calcFirstHomeReduction(
   input: Pick<SurchargeCheckInput,
     | "isFirstHome" | "propertyType" | "acquisitionCause" | "acquisitionValue" | "acquisitionTax"
     | "acquisitionDate" | "balanceDate" | "isMetropolitanRegion" | "firstHomeIncomeWithin70M" | "isSmallHouseFirstHome"
+    | "isDepopulationAreaFirstHome" | "areaSqm"
   >,
   surchargeRate: number | undefined
 ): ExtendedSurchargeDecision["firstHomeReduction"] {
@@ -610,6 +613,8 @@ function calcFirstHomeReduction(
     isMetropolitanRegion: input.isMetropolitanRegion,
     incomeWithin70M: input.firstHomeIncomeWithin70M,
     isSmallHouseFirstHome: input.isSmallHouseFirstHome,
+    isDepopulationAreaFirstHome: input.isDepopulationAreaFirstHome,
+    areaSqm: input.areaSqm,
   });
   if (!judged.isEligible) {
     return { isEligible: false, reductionAmount: 0, maxReductionAmount: judged.maxReductionAmount, regime, warnings: judged.warnings };
@@ -640,6 +645,7 @@ function calcFirstHomeReduction(
     isEligible: true,
     reductionAmount,
     maxReductionAmount: judged.maxReductionAmount,
+    smallTierBasis: judged.smallTierBasis,
     regime,
     warnings: judged.warnings,
   };

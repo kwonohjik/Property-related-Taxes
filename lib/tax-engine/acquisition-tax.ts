@@ -385,6 +385,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     // 지특법 §36의3 연혁 — 종전 ①(2022.6.20. 이전 취득) 소득 요건 · ①1호 300만원(2025.1.1.~)
     firstHomeIncomeWithin70M: input.firstHomeIncomeWithin70M,
     isSmallHouseFirstHome: input.isSmallHouseFirstHome,
+    isDepopulationAreaFirstHome: input.isDepopulationAreaFirstHome,
     // [P1-0] 별장 폐지 판단용 잔금일
     balanceDate: input.balancePaymentDate,
     // §28의2 1호 저가주택 한도 연혁(대통령령 제35477호 부칙 제2조) — 취득하는 주택의 §20 취득일
@@ -637,9 +638,11 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
       amount,
       type: "first_home",
       legalBasis: ACQUISITION.FIRST_HOME_REDUCTION,
-      label: firstHomeInfo.maxReductionAmount === ACQUISITION_CONST.FIRST_HOME_MAX_REDUCTION_SMALL
+      label: firstHomeInfo.smallTierBasis === "small_house"
         ? "생애최초 감면 (소형주택 300만 한도)"
-        : "생애최초 감면",
+        : firstHomeInfo.smallTierBasis === "depopulation_area"
+          ? "생애최초 감면 (인구감소지역 300만 한도)"
+          : "생애최초 감면",
       formula,
       reductionRate,
     });

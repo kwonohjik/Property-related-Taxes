@@ -41,10 +41,54 @@ export function isFirstHomeSmallTierInForce(regime: FirstHomeRegime): boolean {
   return regime === "small_300" || regime === "small_300_depop";
 }
 
+/**
+ * §36의3①1호 가~다목 요건 위반 사유 — ⑧(`lib/calc/acquisition-tax-validate.ts`)·⑫(`lib/validators/acquisition-input.ts`)·
+ * 엔진이 같이 쓴다(3중 패턴). 가목 「아파트는 제외」는 주택 종류 칸이 없어 판정하지 않는다(토글 설명 안내).
+ * - 가액: ⑧·⑫는 신고가액, 엔진은 취득당시가액(과세표준) — 매매 경로에서 과세표준 ≥ 신고가액(계획서 V-1)
+ * - 수도권 여부를 모르면 3억~6억 구간을 한쪽으로 읽지 않는다(⑫ 저가주택 규칙과 같은 원칙)
+ */
+export type SmallHouseIssue = "area_missing" | "area_over" | "metro_missing" | "price_over";
+
+export function smallHouseRequirementIssue(p: {
+  areaSqm?: number;
+  acquisitionValue: number;
+  isMetropolitanRegion?: boolean;
+}): SmallHouseIssue | undefined {
+  const C = ACQUISITION_CONST;
+  if (p.areaSqm === undefined || !(p.areaSqm > 0)) return "area_missing";
+  if (p.areaSqm > C.FIRST_HOME_SMALL_AREA_SQM) return "area_over";
+  if (p.acquisitionValue > C.FIRST_HOME_SMALL_PRICE_LIMIT_METRO) return "price_over";
+  if (p.acquisitionValue > C.FIRST_HOME_SMALL_PRICE_LIMIT) {
+    if (p.isMetropolitanRegion === undefined) return "metro_missing";
+    if (!p.isMetropolitanRegion) return "price_over";
+  }
+  return undefined;
+}
+
+/** 위반 사유 문구 — ⑧·⑫·엔진 고지 공용 */
+export function smallHouseIssueMessage(issue: SmallHouseIssue, isMetropolitanRegion?: boolean): string {
+  const basis = ACQUISITION.FIRST_HOME_SMALL_REDUCTION;
+  const depopHint = ` 2026.1.1. 이후 취득한 인구감소지역 주택이면 「인구감소지역 주택 (라목)」을 쓰세요 (${ACQUISITION.FIRST_HOME_DEPOP_HOUSE}).`;
+  switch (issue) {
+    case "area_missing":
+      return `소형주택(가~다목)은 전용 60㎡ 이하가 요건입니다 — 「물건 상세」에 전용면적을 입력하세요 (${basis})`;
+    case "area_over":
+      return `전용면적 60㎡ 초과 — 소형주택(가~다목)이 아닙니다 (${basis}).${depopHint}`;
+    case "metro_missing":
+      return `취득당시가액 3억원 초과 6억원 이하 — 소형주택(가~다목) 한도가 수도권 6억원·수도권 외 3억원이라 수도권 소재 여부가 필요합니다 (${basis})`;
+    case "price_over":
+      return isMetropolitanRegion
+        ? `취득당시가액 6억원(수도권) 초과 — 소형주택(가~다목)이 아닙니다 (${basis}).${depopHint}`
+        : `취득당시가액 3억원(수도권 외) 초과 — 소형주택(가~다목)이 아닙니다 (${basis}). 수도권 주택이면 「중과 분기」의 「수도권 소재」를 켜세요(한도 6억원).${depopHint}`;
+  }
+}
+
 export interface FirstHomeEligibility {
   isEligible: boolean;
   /** 감면 한도 — 종전 구간은 한도가 없어 undefined (면제 또는 50%) */
   maxReductionAmount?: number;
+  /** 300만원 한도 근거 — 가~다목 소형주택 / 라목 인구감소지역 (둘 다 충족이면 가~다) */
+  smallTierBasis?: "small_house" | "depopulation_area";
   warnings: string[];
 }
 
@@ -78,7 +122,12 @@ export function judgeFirstHomeEligibility(args: {
   isMetropolitanRegion?: boolean;
   /** 종전 ① 부부 합산소득 7천만원 이하 — 미입력 = 미충족(확인 필요) */
   incomeWithin70M?: boolean;
+  /** ①1호 가~다목 소형주택 토글 — 면적·가액을 `smallHouseRequirementIssue`로 대조 */
   isSmallHouseFirstHome?: boolean;
+  /** ①1호 라목 인구감소지역 주택 토글 — 2026.1.1. 이후 취득만 */
+  isDepopulationAreaFirstHome?: boolean;
+  /** 전용면적 (㎡) — 가~다목 60㎡ 요건 */
+  areaSqm?: number;
 }): FirstHomeEligibility {
   const { regime, acquisitionValue } = args;
   const C = ACQUISITION_CONST;
@@ -142,11 +191,33 @@ export function judgeFirstHomeEligibility(args: {
       `소형주택 300만원 한도는 2025.1.1. 이후 취득분부터입니다 (${ACQUISITION.FIRST_HOME_20632_APPLICATION}) — 200만원 한도로 계산했습니다.`,
     );
   }
+  // ①1호 라목 — 인구감소지역 주택 (2026.1.1. 이후 취득)
+  const depopInForce = regime === "small_300_depop";
+  const depopMet = args.isDepopulationAreaFirstHome === true && depopInForce;
+  // ①1호 가~다목 — 면적·가액 대조(모순이면 200만원 + 고지 · 라목을 충족하면 라목 300만원)
+  let smallHouseMet = false;
+  if (args.isSmallHouseFirstHome && smallInForce) {
+    const issue = smallHouseRequirementIssue(args);
+    if (issue) {
+      warnings.push(
+        `소형주택(가~다목) 요건 불충족 — ${smallHouseIssueMessage(issue, args.isMetropolitanRegion)} — ${
+          depopMet ? "인구감소지역 주택(라목)으로 300만원 한도를 적용했습니다." : "200만원 한도로 계산했습니다."
+        }`,
+      );
+    } else {
+      smallHouseMet = true;
+    }
+  }
+  if (args.isDepopulationAreaFirstHome && !depopInForce) {
+    warnings.push(
+      `인구감소지역 주택(${ACQUISITION.FIRST_HOME_DEPOP_HOUSE})은 2026.1.1. 이후 취득분부터입니다 (${ACQUISITION.FIRST_HOME_21309_APPLICATION}) — 200만원 한도로 계산했습니다.`,
+    );
+  }
   warnings.push(`생애최초 주택 취득 감면 적용. ${clawbackNotice(args.acquisitionDate)}`);
   return {
     isEligible: true,
-    maxReductionAmount:
-      args.isSmallHouseFirstHome && smallInForce ? C.FIRST_HOME_MAX_REDUCTION_SMALL : C.FIRST_HOME_MAX_REDUCTION,
+    maxReductionAmount: smallHouseMet || depopMet ? C.FIRST_HOME_MAX_REDUCTION_SMALL : C.FIRST_HOME_MAX_REDUCTION,
+    smallTierBasis: smallHouseMet ? "small_house" : depopMet ? "depopulation_area" : undefined,
     warnings,
   };
 }
