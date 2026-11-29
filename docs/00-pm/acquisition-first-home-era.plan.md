@@ -103,6 +103,15 @@ C·D는 소득 토글이 꺼져 있으면 0(「모름」= 혜택 불성립 + 확
 - `acquisition-cost-review`: 세액 FAIL 0 · 고지 경미 FAIL 1건(2021.12.31. 이전 취득 ④ = 2020.8.12. 시행본, 법률 제18656호 부칙 제12조) → 반영. 2022.1.1.~2025.12.31. 취득은 2026.1.1. 이후 발생 사유에 현행 ④(법률 제21309호 부칙 제5조②) 고지
 - `ACQUISITION.FIRST_HOME_CLAWBACK`(§36의3④) verify 규칙 추가 · `npm run verify:legal` 571 통과
 
+### 4.2 PR-2 결과 (2026-11-29)
+
+- ④는 `firstHomeIncomeWithin70M`이 true면 보낸다(구간 판정은 엔진 — 구간 밖 값은 엔진이 읽지 않음, 계획 U-1 「그 구간에서만 전송」에서 변경: ④가 화면 취득일을 판정하려면 `buildAcquisitionTaxBody`를 재귀 호출해야 한다)
+- 화면 취득일 `formAcquisitionDate`를 사이드바에서 `lib/calc/acquisition-form-date.ts`로 옮겨 Step5와 공유(본문 동일)
+- 소형주택 토글: 300만원 구간 밖이면 비활성 — 다른 취득일에서 켜 둔 값은 끌 수 있게 열고 안내(sync-checker Low-1)
+- 결과 「감면 가능성」 패널: 2020.7.10. 전·2029년 이후 취득은 생애최초 제안 없음 · 종전 구간은 「면제·50%」
+- 화면 anchor 7건(Step5 수정 전 5건 실패) · Playwright `[36의3]` — 2021 수도권 3.5억 + 소득 ON → body `firstHomeIncomeWithin70M: true` · 감면 1,750,000
+- `ui-engine-sync-checker`: 14지점 High·Medium 0 · Low-2(날짜 미입력 시 화면은 로컬 오늘, 엔진은 UTC 오늘 — 구간 경계와 멀어 관찰만)
+
 ## 5. 범위 밖 (관찰만)
 
 - 감면분 농특세(농특세법 §5①1호)·지방교육세 처리 — 확인 필요(V-3)

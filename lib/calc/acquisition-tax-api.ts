@@ -493,6 +493,8 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
     body.isFirstHome = true;
     if (form.isMetropolitan) body.isMetropolitan = true;
     if (form.isSmallHouseFirstHome) body.isSmallHouseFirstHome = true;
+    // 종전 §36의3①(2022.6.20. 이전 취득) 소득 요건 — 엔진은 그 구간에서만 읽는다(구간 판정은 엔진 단일 소스)
+    if (form.firstHomeIncomeWithin70M) body.firstHomeIncomeWithin70M = true;
   }
 
   // ─── 농특세 읍·면 지역 ───

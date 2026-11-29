@@ -16,9 +16,7 @@ import { housingShareRateBasis } from "@/lib/tax-engine/acquisition-tax-rate";
 import { SURCHARGE_RATES } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { isCorporateHouseAcquirer } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { resolveFormHouseCount } from "@/lib/calc/acquisition-tax-api";
-import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
-import { hasAcquisitionDateInput } from "@/lib/calc/acquisition-cause-group";
-import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
+import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
 import { resolveTransitional17473 } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
 import { isPre17473FourHouseRuleInForce } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
 import { isOnerousHousingCause } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
@@ -43,28 +41,6 @@ import { assessMajorShareholder } from "@/lib/tax-engine/acquisition-deemed";
 
 function pct(rate: number): string {
   return `${(rate * 100).toFixed(3).replace(/\.?0+$/, "")}%`;
-}
-
-/**
- * 화면 입력으로 정한 §20 취득일이 법률 제17473호 시행(2020.8.12.) 전이라 §13의2가 없는지.
- * 날짜 칸은 ④(`buildAcquisitionTaxBody`)가 보내는 칸, 취득일은 엔진 `determineAcquisitionTiming`,
- * 원인 범위는 엔진 `resolveTransitional17473` — 사이드바가 따로 판정하지 않는다.
- * 날짜가 비면 엔진은 오늘을 쓰므로 현행 체계다.
- */
-function formAcquisitionDate(form: FormState): string | null {
-  if (form.propertyType !== "housing" || !hasAcquisitionDateInput(form)) return null;
-  const body = buildAcquisitionTaxBody(form);
-  const str = (k: string) => (typeof body[k] === "string" ? (body[k] as string) : undefined);
-  const { acquisitionDate } = determineAcquisitionTiming({
-    acquisitionCause: form.acquisitionCause as AcquisitionCause,
-    balancePaymentDate: str("balancePaymentDate"),
-    registrationDate: str("registrationDate"),
-    contractDate: str("contractDate"),
-    usageApprovalDate: str("usageApprovalDate"),
-    actualUsageDate: str("actualUsageDate"),
-    installments: body.installments as Parameters<typeof determineAcquisitionTiming>[0]["installments"],
-  });
-  return acquisitionDate;
 }
 
 function pre17473AcquisitionDate(form: FormState): string | null {

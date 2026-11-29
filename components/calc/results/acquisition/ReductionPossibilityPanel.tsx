@@ -10,6 +10,7 @@
  * - 가능한 항목이 1개 이상일 때만 렌더
  */
 
+import { resolveFirstHomeRegime } from "@/lib/tax-engine/acquisition-first-home-era";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 
 interface Props {
@@ -29,20 +30,33 @@ interface PossibleItem {
 export function ReductionPossibilityPanel({ result, onGoToStep }: Props) {
   const items: PossibleItem[] = [];
 
-  // 생애최초 감면 미적용 (주택 유상취득이고 감면 미적용 시)
+  // 생애최초 감면 미적용 (주택 유상취득이고 감면 미적용 시) — §36의3 연혁 구간은 엔진 단일 소스
+  const firstHomeRegime = resolveFirstHomeRegime(result.acquisitionDate);
   if (
     result.propertyType === "housing" &&
     result.acquisitionCause === "purchase" &&
     result.reductionType !== "first_home" &&
-    result.reductionAmount === 0
+    result.reductionAmount === 0 &&
+    firstHomeRegime !== "before_36_3" &&
+    firstHomeRegime !== "sunset"
   ) {
-    items.push({
-      id: "first_home",
-      label: "생애최초 주택 감면",
-      description: "본인·배우자 모두 무주택이면 최대 200만원(소형 300만원) 감면",
-      step: 5,
-      badge: "최대 200만원",
-    });
+    items.push(
+      firstHomeRegime === "pre_19232"
+        ? {
+            id: "first_home",
+            label: "생애최초 주택 감면",
+            description: "무주택 + 부부 합산소득 7천만원 이하 + 3억(수도권 4억) 이하면 1억5천만원 이하 면제·초과 50% 경감 (2022.6.20. 이전 취득)",
+            step: 5,
+            badge: "면제·50%",
+          }
+        : {
+            id: "first_home",
+            label: "생애최초 주택 감면",
+            description: "본인·배우자 모두 무주택이면 최대 200만원(소형 300만원) 감면",
+            step: 5,
+            badge: "최대 200만원",
+          },
+    );
   }
 
   // 일시적 2주택 (2주택 + 중과 적용 + 일시적2주택 미선택)
