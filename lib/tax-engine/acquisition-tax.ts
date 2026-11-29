@@ -20,6 +20,7 @@
 
 import { determineTaxableObject } from "./acquisition-object";
 import { computeDeemedBucketResult } from "./acquisition-deemed-bucket-tax";
+import { calcFirstHomeReductionAmount } from "./acquisition-first-home-era";
 // 800줄 정책 분리(2026-09-12) — 간주취득 Step 2 + 결과 빌더 2종
 import {
   runDeemedAcquisitionStep,
@@ -379,6 +380,9 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     basicRate: effectiveBasicRate,
     isFirstHome: input.isFirstHome,
     isMetropolitan: input.isMetropolitan,
+    // 지특법 §36의3 연혁 — 종전 ①(2022.6.20. 이전 취득) 소득 요건 · ①1호 300만원(2025.1.1.~)
+    firstHomeIncomeWithin70M: input.firstHomeIncomeWithin70M,
+    isSmallHouseFirstHome: input.isSmallHouseFirstHome,
     // [P1-0] 별장 폐지 판단용 잔금일
     balanceDate: input.balancePaymentDate,
     // §28의2 1호 저가주택 한도 연혁(대통령령 제35477호 부칙 제2조) — 취득하는 주택의 §20 취득일
@@ -607,22 +611,31 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     type: "first_home" | "self_cultivation";
     legalBasis: string;
     label: string;
+    /** 결과 화면 산식 (생애최초 — 구간별 면제·50%·한도) */
+    formula?: string;
   }
   const reductionCandidates: ReductionCandidate[] = [];
 
-  // 후보 1: 생애최초 감면 (§36의3)
-  // [P4-3] 소형주택(isSmallHouseFirstHome) 시 한도 300만 / 일반 시 200만
+  // 후보 1: 생애최초 감면 (§36의3) — 구간·한도·금액은 `acquisition-first-home-era.ts` 단일 소스
+  //   (2022.6.20. 이전 취득은 종전 ① 면제·50% · 300만원 한도는 2025.1.1. 이후 소형주택만)
   const firstHomeInfo = surchargeDecision.firstHomeReduction;
-  if (firstHomeInfo?.isEligible) {
-    const maxReduction = input.isSmallHouseFirstHome
-      ? ACQUISITION_CONST.FIRST_HOME_MAX_REDUCTION_SMALL  // 300만 (§36의3①1호)
-      : ACQUISITION_CONST.FIRST_HOME_MAX_REDUCTION;        // 200만 (§36의3①2호)
-    const amount = Math.min(acquisitionTax, maxReduction);
+  // 판정 고지(구간 미적용·종전 소득 요건·300만원 구간 전·추징 사유)는 종전에 결과에 실리지 않았다
+  if (firstHomeInfo) warnings.push(...firstHomeInfo.warnings);
+  if (firstHomeInfo?.isEligible && firstHomeInfo.regime) {
+    const { amount, formula } = calcFirstHomeReductionAmount({
+      regime: firstHomeInfo.regime,
+      acquisitionTax,
+      acquisitionValue: taxBase,
+      maxReductionAmount: firstHomeInfo.maxReductionAmount,
+    });
     reductionCandidates.push({
       amount,
       type: "first_home",
       legalBasis: ACQUISITION.FIRST_HOME_REDUCTION,
-      label: input.isSmallHouseFirstHome ? "생애최초 감면 (소형주택 300만 한도)" : "생애최초 감면",
+      label: firstHomeInfo.maxReductionAmount === ACQUISITION_CONST.FIRST_HOME_MAX_REDUCTION_SMALL
+        ? "생애최초 감면 (소형주택 300만 한도)"
+        : "생애최초 감면",
+      formula,
     });
   }
 

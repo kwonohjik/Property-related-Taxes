@@ -345,6 +345,12 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "ACQUISITION.FIRST_HOME_CLAWBACK",
+    citation: "지방세특례제한법 §36의3④",
+    keywords: ["감면받은 사람이 해당 주택을 취득한 날", "3년 이내에 해당 주택을 매각ㆍ증여", "감면된 취득세를 추징한다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "LOCAL_SPECIAL.CULTURE_ARTS",
     citation: "지방세특례제한법 §52",
     keywords: ["문화예술단체", "문화예술사업에 직접 사용", "체육단체", "취득세를"],

@@ -23,6 +23,7 @@
  * 28개 지목 전부를 열거하여 문자열 오타를 컴파일 타임에 차단.
  */
 import type { DeemedProviso } from "../acquisition-deemed-proviso";
+import type { FirstHomeRegime } from "../acquisition-first-home-era";
 
 /**
  * 지목변경 간주취득 과세표준의 산정 근거 (「지방세법」 §10의6)
@@ -319,6 +320,11 @@ export interface AcquisitionTaxInput {
   isFirstHome?: boolean;
   /** 수도권 여부 (생애최초 감면 한도 구분) */
   isMetropolitan?: boolean;
+  /**
+   * 종전 지특법 §36의3①(2022.6.20. 이전 취득) — 취득자·배우자 합산소득 7천만원 이하.
+   * 미입력 = 미충족(감면 없음 + 확인 필요). 2022.6.21. 이후 취득은 쓰지 않는다(법률 제19232호 부칙 제5조).
+   */
+  firstHomeIncomeWithin70M?: boolean;
 
   // ─── [P4] 부가세 정밀화 ───
   /**
@@ -569,7 +575,10 @@ export interface SurchargeDecision {
   firstHomeReduction?: {
     isEligible: boolean;
     reductionAmount: number;     // 감면액 (200만원 한도)
-    maxReductionAmount: number;  // 한도 (200만원)
+    /** 한도 — 2022.6.20. 이전 취득(종전 ①: 면제·50%)은 한도가 없어 undefined */
+    maxReductionAmount?: number;
+    /** §36의3 연혁 구간 (`acquisition-first-home-era.ts`) */
+    regime?: FirstHomeRegime;
     warnings: string[];          // 추징 주의사항
   };
   // 일시적 2주택 정보 (P1-5 추가)

@@ -17,6 +17,9 @@
  * 지방세법 §13⑤·§13의2·시행령 §28의2~§28의6
  */
 
+import { resolveFirstHomeRegime } from "../acquisition-first-home-era";
+import { judgeFirstHomeEligibility } from "../acquisition-first-home-era";
+import { calcFirstHomeReductionAmount } from "../acquisition-first-home-era";
 import { ACQUISITION, ACQUISITION_CONST } from "../legal-codes";
 import type { SurchargeDecision } from "../types/acquisition.types";
 
@@ -149,6 +152,10 @@ export interface SurchargeCheckInput {
   isFirstHome?: boolean;
   isMetropolitan?: boolean;
   acquisitionTax?: number;
+  /** 종전 §36의3①(2022.6.20. 이전 취득) 합산소득 7천만원 이하 */
+  firstHomeIncomeWithin70M?: boolean;
+  /** §36의3①1호 소형주택 (2025.1.1. 이후 취득분만 300만원) */
+  isSmallHouseFirstHome?: boolean;
 }
 
 // ============================================================
@@ -580,7 +587,8 @@ function isOnerousForMultiHouseCheck(cause: string): boolean {
  */
 function calcFirstHomeReduction(
   input: Pick<SurchargeCheckInput,
-    "isFirstHome" | "propertyType" | "acquisitionCause" | "acquisitionValue" | "acquisitionTax"
+    | "isFirstHome" | "propertyType" | "acquisitionCause" | "acquisitionValue" | "acquisitionTax"
+    | "acquisitionDate" | "balanceDate" | "isMetropolitanRegion" | "firstHomeIncomeWithin70M" | "isSmallHouseFirstHome"
   >,
   surchargeRate: number | undefined
 ): ExtendedSurchargeDecision["firstHomeReduction"] {
@@ -592,25 +600,28 @@ function calcFirstHomeReduction(
 
   if (!isOnerousHousing) return undefined;
 
-  const priceLimit = ACQUISITION_CONST.FIRST_HOME_PRICE_LIMIT; // 12억
-
-  if (input.acquisitionValue > priceLimit) {
-    return {
-      isEligible: false,
-      reductionAmount: 0,
-      maxReductionAmount: ACQUISITION_CONST.FIRST_HOME_MAX_REDUCTION,
-      warnings: [
-        `생애최초 감면 불가 — 취득가액(${input.acquisitionValue.toLocaleString()}이 한도(${priceLimit.toLocaleString()} 초과`,
-      ],
-    };
+  // §20 취득일 — 미전달 시 잔금일 → 오늘(엔진 취득시기 기본값과 같은 규약)
+  const acquisitionDate = input.acquisitionDate ?? input.balanceDate ?? new Date().toISOString().slice(0, 10);
+  const regime = resolveFirstHomeRegime(acquisitionDate);
+  const judged = judgeFirstHomeEligibility({
+    regime,
+    acquisitionDate,
+    acquisitionValue: input.acquisitionValue,
+    isMetropolitanRegion: input.isMetropolitanRegion,
+    incomeWithin70M: input.firstHomeIncomeWithin70M,
+    isSmallHouseFirstHome: input.isSmallHouseFirstHome,
+  });
+  if (!judged.isEligible) {
+    return { isEligible: false, reductionAmount: 0, maxReductionAmount: judged.maxReductionAmount, regime, warnings: judged.warnings };
   }
 
-  // 중과세가 적용되면 감면 불가
+  // 중과세가 적용되면 감면 불가 (전 구간 ① 「제13조의2의 세율을 적용하지 아니한다」 — 그 밖의 중과)
   if (surchargeRate && surchargeRate > 0.03) {
     return {
       isEligible: false,
       reductionAmount: 0,
-      maxReductionAmount: ACQUISITION_CONST.FIRST_HOME_MAX_REDUCTION,
+      maxReductionAmount: judged.maxReductionAmount,
+      regime,
       warnings: [
         `생애최초 감면 불가 — 중과세율(${(surchargeRate * 100).toFixed(1)}%) 적용 대상 (${ACQUISITION.FIRST_HOME_REDUCTION} 제외 사유)`,
       ],
@@ -618,15 +629,18 @@ function calcFirstHomeReduction(
   }
 
   const acquisitionTax = input.acquisitionTax ?? 0;
-  const reductionAmount = Math.min(acquisitionTax, ACQUISITION_CONST.FIRST_HOME_MAX_REDUCTION);
+  const reductionAmount = calcFirstHomeReductionAmount({
+    regime,
+    acquisitionTax,
+    acquisitionValue: input.acquisitionValue,
+    maxReductionAmount: judged.maxReductionAmount,
+  }).amount;
 
   return {
     isEligible: true,
     reductionAmount,
-    maxReductionAmount: ACQUISITION_CONST.FIRST_HOME_MAX_REDUCTION,
-    warnings: [
-      `생애최초 주택 취득 감면 적용 — 취득일로부터 3개월 내 전입신고 의무 (${ACQUISITION.FIRST_HOME_REDUCTION}②).`,
-      "취득일로부터 3년 내 처분·임대·주거 외 사용 시 감면세액이 추징됩니다.",
-    ],
+    maxReductionAmount: judged.maxReductionAmount,
+    regime,
+    warnings: judged.warnings,
   };
 }
