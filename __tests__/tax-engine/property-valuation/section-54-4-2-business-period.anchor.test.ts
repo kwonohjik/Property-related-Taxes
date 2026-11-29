@@ -307,7 +307,7 @@ describe("U-10 ⑧·⑫ — 「평가기준일 < 사업개시일」 차단 제�
 });
 
 describe("U-10 C20 — 부담부증여 양도세 안분 분모 C(정식평가 V2 평가액)도 따라 바뀐다", () => {
-  it("A1 입력 · 실지취득가 1억 · 채무 2억 → C 500,000,000 기준 1주당 안분취득가 8,000 (종전 C 1,306,860,000 → 3,060)", () => {
+  it("A1 입력 · 실지취득가 1억 · 채무 2억 → C 500,000,000 기준 안분취득가 총액 40,000,000(1주당 8,000) (종전 C 1,306,860,000 → 1주당 3,060)", () => {
     const bg = {
       id: "bg",
       name: "신설법인",
@@ -324,6 +324,8 @@ describe("U-10 C20 — 부담부증여 양도세 안분 분모 C(정식평가 V2
     } as unknown as EstateItem;
     const body = buildGiftStockBurdenedTransferBody(bg, { giftDate: "2025-06-30" } as unknown as FormState);
     expect(body.shareCount).toBe(5_000);
-    expect(body.perShareAcquisitionPrice).toBe(8_000);
+    // U-45 — 총액(A × B/C)을 total 모드로 싣는다(1주당 절사 없음)
+    expect(body.acquisitionActualInputMode).toBe("total");
+    expect(body.acquisitionTotalPrice).toBe(40_000_000);
   });
 });
