@@ -249,9 +249,12 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
 
   // [E-6] 부칙 제6조 적용 시 종전 세율 — 개인 4주택 이상 4%(종전 §11④2호) · 대도시 법인 주택
   //   표준세율 + 중과기준세율×200%(종전 §13② 괄호). §13의2는 아래 assessSurcharge가 건너뛴다.
-  const pre17473 = transitional17473.applies
+  const pre17473 = transitional17473.applies && transitional17473.regime
     ? resolvePre17473Rate({
+        regime: transitional17473.regime,
         acquiredBy: input.acquiredBy,
+        acquisitionCause: effectiveInput.acquisitionCause,
+        acquisitionDate: timingResult.acquisitionDate,
         basicRate: rawBasicRateDecision.appliedRate,
         saleContractDate: input.saleContractDate ?? "",
         houseCount: countHousesForPre17473(input.houseCountInput, input.houseCountAfter),
@@ -274,6 +277,17 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
       surchargeType: "pre17473_metro_corp_housing",
       reason: pre17473.exception,
       legalBasis: [ACQUISITION.PRE_17473_METRO_CORP_HOUSING],
+      isCorpMetroContext: true,
+    };
+  }
+  if (pre17473?.metroCorpGratuitousRate !== undefined) {
+    corpSurchargeResult = {
+      ...corpSurchargeResult,
+      isSurcharged: true,
+      surchargeRate: pre17473.metroCorpGratuitousRate,
+      surchargeType: "pre17473_metro_corp_gratuitous",
+      reason: pre17473.exception,
+      legalBasis: [ACQUISITION.METRO_CORP_SURCHARGE],
       isCorpMetroContext: true,
     };
   }
@@ -371,6 +385,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     specialRateType: input.specialRateType,
     // [E-6] 법률 제17473호 부칙 제6조 — §13의2 대신 종전 규정
     pre17473Exception: pre17473?.exception,
+    pre17473Regime: pre17473 ? transitional17473.regime : undefined,
   });
 
   warnings.push(...surchargeDecision.warnings);
@@ -432,7 +447,8 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
       taxBaseResult.breakdown,
       taxBase,
       resolvedHouseCount,
-      timingResult.acquisitionDate
+      timingResult.acquisitionDate,
+      effectiveCorpMetro === true
     );
     acquisitionTax = bgResult.acquisitionTax;
     burdenedGiftBreakdown = bgResult.breakdown;
@@ -482,6 +498,8 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     if (pre17473?.fourHouseRate !== undefined) return "pre17473_four_house";
     // [E-6] 종전 §13② 대도시 법인 주택 → §151①1가 단서(법인 §11①8호 주택) → 나목 0.4%
     if (corpSurchargeResult.surchargeType === "pre17473_metro_corp_housing") return "pre17473_corp_metro_housing";
+    // 2020.8.12. 전 대도시 법인 무상취득 주택 → 종전 §13② 본문 → §151①1가 본문액×300%(§11①8호 주택 아님)
+    if (corpSurchargeResult.surchargeType === "pre17473_metro_corp_gratuitous") return "section13_gamok";
     // [R3-05] 법인 §13②(대도시 5년내)·§13⑥(본점+대도시 중복) 비주택 중과 → §151①1가 본문×300%.
     //   §13①(본점·공장: headquarters_new_build/factory_*)는 §151①1가 열거 제외 → 본문(0.4%).
     //   §13② 중과는 corpSurchargeResult에서만 isSurcharged=true가 되므로 여기서 매핑.
@@ -614,7 +632,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
   }));
   // V-3: 부담부증여는 유상분(§13의2①)·무상분(§13의2②)을 따로 중과 판정한다 — 분리 전 단일 판정
   // (`surchargeDecision`)은 전체를 무상취득으로 보아 「중과 아님」이 된다. 부분 중 하나라도 중과면 최상위에 싣는다.
-  const burdenedSurchargeReason = describeBurdenedSurcharge(burdenedGiftBreakdown);
+  const burdenedSurchargeReason = describeBurdenedSurcharge(burdenedGiftBreakdown, pre17473 !== undefined);
 
   const { specialRateDetail, corpSurchargeDetail, selfCultivationReductionDetail } = buildDetailResults({
     input, specialRateType, specialRateResult, basicRateDecision, corpSurchargeResult, selfCultivResult,
@@ -659,6 +677,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     houseCountDetail: toHouseCountDetailResult(houseCountDetail),
 
     burdenedGiftBreakdown,
+    pre17473Regime: pre17473 ? transitional17473.regime : undefined,
 
     installmentFilingSchedule: timingResult.filingSchedule,
 
@@ -676,11 +695,15 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
 }
 
 /** 부담부증여 부분별 중과 사유 — 중과된 부분이 없으면 undefined */
-function describeBurdenedSurcharge(b: BurdenedGiftBreakdown | undefined): string | undefined {
+function describeBurdenedSurcharge(
+  b: BurdenedGiftBreakdown | undefined,
+  /** 2020.8.12. 전 취득 — 중과는 §13의2가 아니라 종전 §13②(대도시 법인)뿐이다 */
+  isPre17473 = false
+): string | undefined {
   if (!b || (!b.onerousSurcharged && !b.gratuitousSurcharged)) return undefined;
   const pct = (r: number | undefined) => `${Math.floor((r ?? 0) * 100000) / 1000}%`;
   const parts: string[] = [];
-  if (b.onerousSurcharged) parts.push(`유상분 다주택 중과 ${pct(b.onerousRate)}`);
-  if (b.gratuitousSurcharged) parts.push(`무상분 증여 중과 ${pct(b.gratuitousRate)}`);
+  if (b.onerousSurcharged) parts.push(`유상분 ${isPre17473 ? "대도시 법인 중과(종전 §13②)" : "다주택 중과"} ${pct(b.onerousRate)}`);
+  if (b.gratuitousSurcharged) parts.push(`무상분 ${isPre17473 ? "대도시 법인 중과(종전 §13② 본문)" : "증여 중과"} ${pct(b.gratuitousRate)}`);
   return `부담부증여 — ${parts.join(" · ")} (부분별 분리 계산)`;
 }

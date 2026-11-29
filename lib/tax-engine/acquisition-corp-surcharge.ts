@@ -100,6 +100,8 @@ export interface CorpSurchargeResult {
    */
   surchargeType:
     | "pre17473_metro_corp_housing"
+    // 2020.8.12. 전 대도시 법인 무상취득 주택 — 종전 §13② 본문(표준세율×300% − 중과기준세율×200%)
+    | "pre17473_metro_corp_gratuitous"
     | "headquarters_new_build"
     | "metro_corp_5yr"
     | "headquarters_metro_combined"

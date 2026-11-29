@@ -22,9 +22,12 @@
  *  - 조심 2021지2963(2021.11.29.) — 계약금 지급이 2020.7.15.로 확인 → 단서 불충족(기각)
  *
  * 적용 범위(이 모듈):
- *  - 유상거래 중 **매매**(`purchase`)만 — 부칙 문언이 「매매계약(공동주택 분양계약 포함)」이다.
- *  - 취득일(§20)이 2020.8.12. 이후일 때만 — 그 전 취득은 부칙 제2조(시행 후 납세의무 성립분부터)로
- *    처음부터 종전 규정 대상이다. 이 계산기는 그 시기의 종전 세율을 계산하지 않으므로 **고지만** 한다.
+ *  - 부칙 제6조: 유상거래 중 **매매**(`purchase`)만 — 부칙 문언이 「매매계약(공동주택 분양계약 포함)」이다.
+ *    취득일(§20)이 2020.8.12. 이후일 때만 본다.
+ *  - 부칙 제2조(시행 이후 납세의무 성립분부터): 취득일 < 2020.8.12.이면 §13의2 대상 원인 **전부**
+ *    (유상거래 4원인 + 증여·기부·부담부증여)에 §13의2를 적용하지 않고 종전 규정으로 계산한다
+ *    (계획서 acquisition-pre-17473-era PR-1). 종전 §11④2호(4주택 이상 4%)는 법률 제16855호 시행
+ *    (2020.1.1.) 이후 취득분부터라 그 전 취득에는 쓰지 않는다.
  *  - 「국내에 주택을 1개 이상 소유하고 있는 1세대」는 계약 당시 보유 여부를 **자기선언**으로 받는다
  *    (그 뒤 처분한 주택은 보유 주택 목록에 없어 목록으로는 판정할 수 없다).
  */
@@ -46,21 +49,51 @@ export interface Transitional17473Input {
   ownedHouseAtSaleContract?: boolean;
 }
 
+/**
+ * 종전 규정을 쓰는 이유 — `before_enforcement` 법률 제17473호 시행 전 취득(부칙 제2조) ·
+ * `addenda_6` 2020.7.10. 이전 매매계약 경과조치(부칙 제6조).
+ */
+export type Pre17473Regime = "before_enforcement" | "addenda_6";
+
 export interface Transitional17473Result {
   applies: boolean;
+  regime?: Pre17473Regime;
   warnings: string[];
 }
 
-/** 부칙 제6조 적용 여부 */
+/** §13의2① 유상거래 원인 (다주택 중과 판정 `isOnerousForMultiHouseCheck`와 같은 4원인) */
+export function isOnerousHousingCause(cause: string): boolean {
+  return ["purchase", "exchange", "auction", "in_kind_investment"].includes(cause);
+}
+
+/** §13의2 대상 원인 — ① 유상거래 4원인 + ② 무상취득(증여·기부) + 부담부증여(두 부분) */
+function isSection13of2Cause(cause: string): boolean {
+  return isOnerousHousingCause(cause) || ["gift", "donation", "burdened_gift"].includes(cause);
+}
+
+/** 취득일이 법률 제17473호 시행(2020.8.12.) 전인지 — 그 전 취득에는 §13의2가 없다(부칙 제2조) */
+export function isBeforeSurcharge17473(acquisitionDate: string): boolean {
+  return acquisitionDate < ACQUISITION_CONST.SURCHARGE_17473_FROM;
+}
+
+/** 종전 §11④2호(유상 4주택 이상 4%)가 그 취득일에 시행 중인지 — 법률 제16855호 부칙 제3조 */
+export function isPre17473FourHouseRuleInForce(acquisitionDate: string): boolean {
+  return acquisitionDate >= ACQUISITION_CONST.PRE_17473_FOUR_HOUSE_FROM;
+}
+
+/** 부칙 제2조(시행 전 취득)·제6조(이전 매매계약) 적용 여부 */
 export function resolveTransitional17473(input: Transitional17473Input): Transitional17473Result {
   const warnings: string[] = [];
-  if (input.propertyType !== "housing" || input.acquisitionCause !== "purchase") {
+  if (input.propertyType !== "housing" || !isSection13of2Cause(input.acquisitionCause)) {
     return { applies: false, warnings };
   }
-  if (input.acquisitionDate < ACQUISITION_CONST.SURCHARGE_17473_FROM) {
+  if (isBeforeSurcharge17473(input.acquisitionDate)) {
     warnings.push(
-      `취득일(${input.acquisitionDate})이 2020.8.12. 전입니다 — §13의2(다주택·법인 주택 중과)는 법률 제17473호 시행(2020.8.12.) 이후 취득분부터 적용됩니다(같은 법 부칙 제2조). 이 계산기는 그 전 취득분의 종전 세율을 계산하지 않고 현행 규정으로 계산했습니다 — 확인이 필요합니다.`
+      `취득일(${input.acquisitionDate})이 2020.8.12. 전입니다 — §13의2(다주택·법인 주택·무상취득 중과)는 법률 제17473호 시행(2020.8.12.) 이후 납세의무가 성립하는 분부터 적용되므로(${ACQUISITION.SURCHARGE_17473_GENERAL_APPLICATION}) §13의2를 적용하지 않고 취득 당시 규정으로 계산했습니다.`
     );
+    return { applies: true, regime: "before_enforcement", warnings };
+  }
+  if (input.acquisitionCause !== "purchase") {
     return { applies: false, warnings };
   }
   const contractDate = input.saleContractDate;
@@ -80,7 +113,7 @@ export function resolveTransitional17473(input: Transitional17473Input): Transit
     );
     return { applies: false, warnings };
   }
-  return { applies: true, warnings };
+  return { applies: true, regime: "addenda_6", warnings };
 }
 
 /**
@@ -107,26 +140,67 @@ export interface Pre17473Rate {
   fourHouseRate?: number;
   /** 대도시 법인 종전 §13② 괄호 — 표준세율 + 중과기준세율×200% */
   metroCorpHousingRate?: number;
+  /** 대도시 법인 무상취득 주택 — 종전 §13② 본문 표준세율×300% − 중과기준세율×200% */
+  metroCorpGratuitousRate?: number;
   /** 결과 화면(중과 판정 사유)에 쓸 설명 */
   exception: string;
   warnings: string[];
   legalBasis: string[];
 }
 
-/** 부칙 제6조가 적용될 때의 종전 세율 */
+/**
+ * 종전 규정 세율 — 부칙 제6조(2020.7.10. 이전 매매계약) 또는 부칙 제2조(2020.8.12. 전 취득).
+ *
+ * - 개인 유상 4주택 이상: 종전 §11④2호 4% — 그 취득일에 §11④2호가 시행 중일 때만(2020.1.1.~).
+ * - 대도시 법인 유상 주택: 종전 §13② 괄호(2019년 시행본은 단서) 표준세율 + 중과기준세율×200%.
+ * - 대도시 법인 무상취득 주택: §13② 괄호·단서는 §11①8호 주택 한정이라 본문 — 표준세율×300% − 중과기준세율×200%.
+ * - 그 밖: 표준세율 그대로(§13의2 미적용).
+ */
 export function resolvePre17473Rate(args: {
+  regime: Pre17473Regime;
   acquiredBy: string;
+  acquisitionCause: string;
+  acquisitionDate: string;
   basicRate: number;
   saleContractDate: string;
   houseCount: { count: number; warning?: string };
   isCorpMetro: boolean;
 }): Pre17473Rate {
   const warnings: string[] = [];
-  const legalBasis: string[] = [ACQUISITION.SURCHARGE_17473_TRANSITION];
-  const head = `${args.saleContractDate} 매매계약(계약금 증빙) — ${ACQUISITION.SURCHARGE_17473_TRANSITION}에 따라 §13②·§13의2 개정규정 대신 종전 규정 적용`;
+  const isAddenda6 = args.regime === "addenda_6";
+  const legalBasis: string[] = [
+    isAddenda6 ? ACQUISITION.SURCHARGE_17473_TRANSITION : ACQUISITION.SURCHARGE_17473_GENERAL_APPLICATION,
+  ];
+  const head = isAddenda6
+    ? `${args.saleContractDate} 매매계약(계약금 증빙) — ${ACQUISITION.SURCHARGE_17473_TRANSITION}에 따라 §13②·§13의2 개정규정 대신 종전 규정 적용`
+    : `취득일 ${args.acquisitionDate} — 법률 제17473호 시행(2020.8.12.) 전 취득이라 ${ACQUISITION.SURCHARGE_17473_GENERAL_APPLICATION}에 따라 §13의2 대신 취득 당시 규정 적용`;
   const pct = (r: number) => `${(r * 100).toFixed(4).replace(/\.?0+$/, "")}%`;
+  const isOnerous = isOnerousHousingCause(args.acquisitionCause);
+
+  // 부담부증여는 유상분·무상분 세율을 분리 계산(`acquisition-tax-burdened.ts`)이 정한다 — 여기서는 사유만.
+  if (args.acquisitionCause === "burdened_gift") {
+    return {
+      exception: `${head}: 부담부증여 — 유상분·무상분 모두 §13의2 미적용(부분별 세율은 세액 명세)`,
+      warnings,
+      legalBasis,
+    };
+  }
 
   if (args.acquiredBy === "individual") {
+    if (!isOnerous) {
+      return {
+        exception: `${head}: 무상취득 → §11①2호 ${pct(args.basicRate)} (§13의2② 미적용)`,
+        warnings,
+        legalBasis,
+      };
+    }
+    if (!isPre17473FourHouseRuleInForce(args.acquisitionDate)) {
+      return {
+        exception: `${head}: 종전 §11④2호(4주택 이상 4%)는 2020.1.1. 이후 취득분부터라 적용하지 않음 → §11①8호 ${pct(args.basicRate)}`,
+        warnings,
+        legalBasis,
+      };
+    }
     if (args.houseCount.warning) warnings.push(args.houseCount.warning);
     if (args.houseCount.count >= ACQUISITION_CONST.PRE_17473_FOUR_HOUSE_COUNT) {
       legalBasis.push(ACQUISITION.PRE_17473_FOUR_HOUSE_RATE);
@@ -144,6 +218,19 @@ export function resolvePre17473Rate(args: {
     };
   }
 
+  if (args.isCorpMetro && !isOnerous) {
+    legalBasis.push(ACQUISITION.METRO_CORP_SURCHARGE);
+    const rate = Math.max(
+      0,
+      args.basicRate * ACQUISITION_CONST.METRO_CORP_MULTIPLIER - ACQUISITION_CONST.METRO_CORP_DEDUCTION
+    );
+    return {
+      metroCorpGratuitousRate: rate,
+      exception: `${head}: 대도시 법인 무상취득 주택 → 종전 §13② 본문 — 표준세율 ${pct(args.basicRate)} × 3 − 중과기준세율×200% 4% = ${pct(rate)}`,
+      warnings,
+      legalBasis,
+    };
+  }
   if (args.isCorpMetro) {
     legalBasis.push(ACQUISITION.PRE_17473_METRO_CORP_HOUSING);
     const rate = args.basicRate + ACQUISITION_CONST.HEAVY_TAX_BASE_RATE * 2;
@@ -155,7 +242,9 @@ export function resolvePre17473Rate(args: {
     };
   }
   return {
-    exception: `${head}: 법인 주택 → 종전 §11①8호 ${pct(args.basicRate)} (§13의2①1호 12% 미적용)`,
+    exception: isOnerous
+      ? `${head}: 법인 주택 → 종전 §11①8호 ${pct(args.basicRate)} (§13의2①1호 12% 미적용)`
+      : `${head}: 법인 무상취득 주택 → §11①2호 ${pct(args.basicRate)} (§13의2② 미적용)`,
     warnings,
     legalBasis,
   };
