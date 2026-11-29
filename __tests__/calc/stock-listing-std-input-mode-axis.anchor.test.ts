@@ -19,6 +19,7 @@
 
 import { describe, it, expect } from "vitest";
 import { resolveListingClosingAvg } from "@/lib/tax-engine/stock-transfer/post-listing-flat-adapter";
+import { isListingClosingTableInput } from "@/lib/tax-engine/stock-transfer/post-listing-flat-adapter";
 import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
 import { validateStep2Domestic } from "@/lib/calc/stock-transfer-tax-validate-step2";
 import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
@@ -159,5 +160,31 @@ describe("LSV — ② 축 validate (① `transferStdInputMode`와 같은 형태)
     const fields = fieldsOf(f);
     expect(fields).not.toContain("listingPriceClosing");
     expect(fields).not.toContain("listingDatePriceAvg1Month");
+  });
+});
+
+describe("LSV-B5 — 증자·합병 발생일 필수 = ⑤ 섹션 노출과 같은 술어 (U-36)", () => {
+  const daily = { listingStdInputMode: "daily" as const, listingPriceDates: DATES, listingPriceClosing: CLOSES };
+
+  it("간이 + 일자별 + 증자 토글 ON + 발생일 공란 → 차단 (종전 통과)", () => {
+    const f = postListingForm({ ...daily, listingPriceHasIncrease: true, listingPriceIncreaseDate: "" });
+    expect(isListingClosingTableInput(f)).toBe(true);
+    expect(fieldsOf(f)).toContain("listingPriceIncreaseDate");
+  });
+
+  it("간이 + 일자별 + 발생일 입력 → 통과", () => {
+    const f = postListingForm({ ...daily, listingPriceHasIncrease: true, listingPriceIncreaseDate: "2009-08-27" });
+    expect(fieldsOf(f)).not.toContain("listingPriceIncreaseDate");
+  });
+
+  it("간이 + 직접 입력 — 숨은 섹션의 잔존 토글은 막지 않는다(read-side-ignore)", () => {
+    const f = postListingForm({
+      listingStdInputMode: "direct",
+      listingDatePriceAvg1Month: "8001",
+      listingPriceHasIncrease: true,
+      listingPriceIncreaseDate: "",
+    });
+    expect(isListingClosingTableInput(f)).toBe(false);
+    expect(fieldsOf(f)).not.toContain("listingPriceIncreaseDate");
   });
 });

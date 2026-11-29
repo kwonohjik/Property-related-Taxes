@@ -23,28 +23,29 @@ export interface EvaluationCommitteeFilingGuideCardProps {
   taxKind?: "inheritance" | "gift";
 }
 
-const ATTACHMENT_ITEMS = [
+// 상증령 §49의2⑤2호 가·나·다목 법문 (U-32). desc는 법문이 그 목에 붙인 범위만 적는다.
+const ATTACHMENT_ITEMS: { no: string; title: string; desc?: string }[] = [
   {
     no: "가",
-    title: "평가가액·평가방법 명시 평가서",
-    desc: "신청 평가가액·평가방법·기초 자료 출처 명시",
+    title: "보충적 평가방법에 따른 주식평가액 및 그 평가 부속서류",
+    desc: "상증령 §54①·④, §55, §56에 따라 평가한 비상장주식등의 평가액",
   },
   {
     no: "나",
-    title: "평가 근거 자료",
-    desc: "재무제표·세무조정계산서·매매사례·시장가격·유사상장법인 비교지표 등",
+    title: "보충적 평가방법에 따른 주식평가액이 불합리하다고 인정할 수 있는 근거자료",
   },
   {
     no: "다",
-    title: "기타 평가심의위가 요구하는 자료",
-    desc: "특수관계인 거래 내역·법인 사업계획·감정평가서 등 추가 요청 시 제출",
+    title: "상증령 §54⑥ 각 호의 방법으로 평가한 평가액 및 그 평가 부속서류",
+    desc: "§54⑥ 각 호의 어느 하나의 방법에 따라 평가한 비상장주식등의 평가액",
   },
 ];
 
+// 상증령 §49의2⑦ 1~3호 법문 (U-32)
 const REVIEW_CRITERIA = [
-  "1. 평가방법의 합리성 (해당 업종·규모·재무구조 적합성)",
-  "2. 기초 자료의 신뢰성 (출처·일관성·검증 가능성)",
-  "3. 신청 평가가액의 적정성 (보충적 평가가액 대비 편차 합리성)",
+  "1. 상증법 §63에 따른 유가증권등의 평가방법을 준용하여 평가할 경우 예상되는 적정 평가가액",
+  "2. 상증령 §54~§56에 따라 해당 비상장주식등을 평가할 경우의 적정성 여부",
+  "3. 그 밖에 해당 법인의 업종·사업규모·자산상태 및 사회적인 인식 등을 고려할 때 적정하다고 인정되는 평가가액",
 ];
 
 export function EvaluationCommitteeFilingGuideCard({
@@ -52,8 +53,8 @@ export function EvaluationCommitteeFilingGuideCard({
 }: EvaluationCommitteeFilingGuideCardProps) {
   const deadlineLabel =
     taxKind === "inheritance"
-      ? "신청 4개월 이내 → 통지 1개월 이내"
-      : "신청 70일 이내 → 통지 20일 이내";
+      ? "상속세 과세표준 신고기한 만료 4개월 전까지 신청 → 만료 1개월 전까지 서면 통지"
+      : "증여세 과세표준 신고기한 만료 70일 전까지 신청 → 만료 20일 전까지 서면 통지";
 
   return (
     <div
@@ -63,7 +64,7 @@ export function EvaluationCommitteeFilingGuideCard({
       <div className="flex items-center gap-2 pb-2 border-b border-sky-200">
         <span className="text-sky-700 text-base dark:text-sky-400">📋</span>
         <h4 className="text-sm font-bold text-sky-900 dark:text-sky-200">
-          §49의2 평가심의위 신청 행정 안내
+          상증령 §49의2 평가심의위 신청 행정 안내
         </h4>
       </div>
 
@@ -73,7 +74,7 @@ export function EvaluationCommitteeFilingGuideCard({
         data-testid="evaluation-committee-attachments-checklist"
       >
         <p className="text-xs font-semibold text-sky-800 dark:text-sky-200">
-          ① 첨부 자료 체크리스트 (§49의2⑤2호)
+          ① 첨부 자료 체크리스트 (상증령 §49의2⑤2호)
         </p>
         <ul className="space-y-1.5">
           {ATTACHMENT_ITEMS.map((item) => (
@@ -88,7 +89,9 @@ export function EvaluationCommitteeFilingGuideCard({
                 </span>
                 <div>
                   <p className="font-semibold text-sky-900 dark:text-sky-200">{item.title}</p>
-                  <p className="text-sky-700 text-caption mt-0.5 dark:text-sky-300/80">{item.desc}</p>
+                  {item.desc && (
+                    <p className="text-sky-700 text-caption mt-0.5 dark:text-sky-300/80">{item.desc}</p>
+                  )}
                 </div>
               </div>
             </li>
@@ -102,12 +105,9 @@ export function EvaluationCommitteeFilingGuideCard({
         data-testid="evaluation-committee-deadline-guide"
       >
         <p className="font-semibold text-sky-900 dark:text-sky-200">
-          ② 신청기한 §49의2⑤ · 통지기한 §49의2⑥ ({taxKind === "inheritance" ? "상속세" : "증여세"})
+          ② 신청기한 상증령 §49의2⑤ · 통지기한 상증령 §49의2⑥ ({taxKind === "inheritance" ? "상속세" : "증여세"})
         </p>
         <p className="text-sky-700 dark:text-sky-300">{deadlineLabel}</p>
-        <p className="text-sky-700 text-micro dark:text-sky-300/70">
-          ※ 신청기한 미준수 시 평가심의위 부의 불가 — 보충적 평가가액으로 신고 (§54①·②)
-        </p>
       </section>
 
       {/* §49의2⑦ 심의 고려사항 */}
@@ -115,7 +115,7 @@ export function EvaluationCommitteeFilingGuideCard({
         className="rounded border border-sky-200 bg-white dark:bg-gray-900 p-2.5 text-xs space-y-1"
         data-testid="evaluation-committee-review-criteria"
       >
-        <p className="font-semibold text-sky-900 dark:text-sky-200">③ 심의 고려사항 (§49의2⑦)</p>
+        <p className="font-semibold text-sky-900 dark:text-sky-200">③ 심의 고려사항 (상증령 §49의2⑦)</p>
         <ul className="space-y-0.5 text-sky-700 dark:text-sky-300">
           {REVIEW_CRITERIA.map((c) => (
             <li key={c}>{c}</li>
@@ -129,11 +129,10 @@ export function EvaluationCommitteeFilingGuideCard({
         data-testid="evaluation-committee-credit-rating-notice"
       >
         <p className="font-semibold text-amber-900 dark:text-amber-200">
-          ④ 신용평가전문기관 의뢰 (§49의2⑨)
+          ④ 신용평가전문기관 의뢰 (상증령 §49의2⑨)
         </p>
         <p className="text-amber-800 mt-1 dark:text-amber-200">
-          평가심의위가 신용평가전문기관에 평가 의뢰 결정 시 <strong>수수료는 납세자 부담</strong>.
-          사전 비용 산정·동의 필수.
+          평가심의위가 신용평가전문기관에 평가를 의뢰하는 경우 <strong>평가수수료는 납세자 부담</strong>.
         </p>
       </section>
     </div>

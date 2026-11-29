@@ -36,10 +36,12 @@ import { KiwoomPostListingAutoFetchButton } from "./KiwoomPostListingAutoFetchBu
 import { PostListingNetIncomeStatement } from "./PostListingNetIncomeStatement";
 import { PostListingNetAssetStatement } from "./PostListingNetAssetStatement";
 import { PostListingFormulaPreview } from "./PostListingFormulaPreview";
+import { isListingClosingTableInput } from "@/lib/tax-engine/stock-transfer/post-listing-flat-adapter";
 import { MonthlyAccrual81Section } from "./MonthlyAccrual81Section";
 import { PostListingAmountInputSection } from "./PostListingAmountInputSection";
 import { PostListingNetAssetOnlyReasonFields } from "./PostListingNetAssetOnlyReasonFields";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 
 interface PostListingValuationCardProps {
   form: StockTransferFormData;
@@ -57,7 +59,8 @@ export function PostListingValuationCard({ form, onChange }: PostListingValuatio
     노출하지 않고 표로 고정한다(선택지를 6조합으로 늘리지 않는다).
   */
   const listingStdMode = form.listingStdInputMode || "direct";
-  const listingDaily = mode !== "simple" || listingStdMode === "daily";
+  // ⑧ 증자·합병 발생일 필수와 같은 술어(U-36)
+  const listingDaily = isListingClosingTableInput(form);
 
   // §165④1호 괄호(2:3) — 엔진과 같은 leaf
   const heavyRE = isReversalCorpForm(form);
@@ -129,11 +132,18 @@ export function PostListingValuationCard({ form, onChange }: PostListingValuatio
               [§165⑤] 1주당 취득기준시가 = ①상장일 이후 1개월 종가평균 ×{" "}
               <Frac top="②취득연도 평가" bottom="②상장연도 평가" />
             </p>
-            <p>
-              ②1주당 평가 = 순손익가치 × <Frac top="3" bottom="5" /> + 순자산가치 ×{" "}
-              <Frac top="2" bottom="5" />{" "}
-              {heavyRE && "(부동산등 50% 이상 법인 — 2:3 반전)"}
-            </p>
+            {/* U-55 — 미리보기·엔진(calcSection165_4Value)과 같은 분기: 2007.2.27. 이전 max · §165④1호 괄호 2:3 */}
+            {isMaxModel ? (
+              <p>
+                ②1주당 평가 = 순손익가치·순자산가치 중 큰 금액 ({UNLISTED_MESSAGES.MAX_MODEL_CAPTION})
+              </p>
+            ) : (
+              <p>
+                ②1주당 평가 = 순손익가치 × <Frac top={heavyRE ? "2" : "3"} bottom="5" /> + 순자산가치 ×{" "}
+                <Frac top={heavyRE ? "3" : "2"} bottom="5" />{" "}
+                {heavyRE && "(부동산등 50% 이상 법인 — 2:3 반전)"}
+              </p>
+            )}
             <p>
               [§176의2②1호] 환산취득가 = 양도가 ×{" "}
               <Frac top="1주당 취득기준시가" bottom="양도 당시 기준시가" />

@@ -10,6 +10,19 @@ import type { StockTransferInput } from "./stock-transfer.types";
 
 type NetAssetOnlyReason = NonNullable<StockTransferInput["netAssetOnlyReason"]>;
 
+/**
+ * [표시 전용 echo] §165⑤ 한쪽(상장일·취득일)의 「제4항에 따른 평가액」 산출 근거.
+ * `netIncomeValue`·`netAssetValue`는 0 하한(상증령 §56① 후단 준용 · §55① 후단은 2009.2.4.부터) **적용 후** 값이다.
+ * 하한으로 값이 바뀐 쪽만 원값(`*Raw`)이 있다 — 구 이력에는 없다(U-37).
+ */
+export type PostListingWeightedSideBasis = {
+  netIncomeValue: number;
+  netAssetValue: number;
+  weightedRaw: number;
+  netIncomeValueRaw?: number;
+  netAssetValueRaw?: number;
+};
+
 export type PostListingValuationResult = {
   /** 상장연도 직전 사업연도 1주당 비상장 평가액 (가중평균) */
   listingYearPerShareValue: number;
@@ -17,7 +30,7 @@ export type PostListingValuationResult = {
   acquisitionYearPerShareValue: number;
   /** 환산비율 = 취득연도 평가 / 상장연도 평가 */
   conversionRatio: number;
-  /** 1주당 취득기준시가 = floor(상장일 1개월 종가평균 × 환산비율) */
+  /** 1주당 취득기준시가 = floor(상장일 1개월 종가평균 × 취득일 평가 / (보정된) 상장일 평가) — 정수 분수식(U-35) */
   finalPerShareValue: number;
   /**
    * 월할 가산 적용 여부 (시행규칙 §81④).
@@ -47,8 +60,8 @@ export type PostListingValuationResult = {
     model: Section165_4Model;
     niWeight: number;
     naWeight: number;
-    listing: { netIncomeValue: number; netAssetValue: number; weightedRaw: number };
-    acquisition: { netIncomeValue: number; netAssetValue: number; weightedRaw: number };
+    listing: PostListingWeightedSideBasis;
+    acquisition: PostListingWeightedSideBasis;
   };
   /**
    * [표시 전용 echo] §165⑤ 환산식의 곱셈 대상 — 「상장일 이후 1개월간의 최종시세가액

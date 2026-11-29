@@ -14,6 +14,8 @@
 import { VALUATION } from "./legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { applyRate } from "./tax-utils";
+import { decimalizeRatio } from "./tax-utils";
+import { safeMultiplyThenDivide } from "./tax-utils";
 import {
   calcWeightedAvg3y,
   calcPerShareNetIncomeValue as calcPerShareNetIncomeValueV2,
@@ -239,10 +241,15 @@ export function calcUnlistedStockPerShareValue(
     perShareIncomeValue = calcPerShareNetIncomeValueV2(weighted, capRate); // 차.
   } else {
     // legacy fallback: resolveWeightedNetIncome → 단일 floor
+    // 분모 totalShares × capRate(0.1 등)를 부동소수로 곱하면 정확한 정수 몫이 1원 모자랐다(U-49 · 3주 × 0.1 → 9 vs 10).
+    // 환원율을 정수 분수 n/10^k로 바꿔 floor(순손익 × 10^k ÷ (주식수 × n))로 계산한다 — 단일 floor 의미는 그대로다.
     const resolvedNetIncome = resolveWeightedNetIncome(data);
+    const capRateDec = decimalizeRatio(capRate);
     perShareIncomeValue =
       data.totalShares > 0 && resolvedNetIncome > 0 && capRate > 0
-        ? Math.floor(resolvedNetIncome / (data.totalShares * capRate))
+        ? capRateDec
+          ? safeMultiplyThenDivide(resolvedNetIncome, 10 ** capRateDec.k, data.totalShares * Number(capRateDec.n))
+          : Math.floor(resolvedNetIncome / (data.totalShares * capRate))
         : 0;
   }
   // §55③: 영업권(§59②) 평가 후 순자산 가산

@@ -116,7 +116,9 @@ describe("UI-MX-3: 결과 — 사례 49 산식 카드", () => {
         floor80Applied={false}
         acquisitionStdPriceTotal={100_000_000}
         acquisitionPrice={375_000_000}
-        expenses={1_000_000}
+        estimatedDeduction={1_000_000}
+        swapApplied={false}
+        directExpenses={1_000_000}
       />,
     );
     const text = container.textContent ?? "";

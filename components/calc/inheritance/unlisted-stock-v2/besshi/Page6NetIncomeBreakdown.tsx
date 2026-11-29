@@ -150,7 +150,7 @@ export function Page6NetIncomeBreakdown({
             <tr className="bg-amber-50/60 border-t border-amber-200 dark:bg-amber-950/40">
               <td className={`${TD} bg-amber-50/60 dark:bg-amber-950/40`} aria-hidden />
               <td className={`${TD} text-amber-800 font-semibold dark:text-amber-200`}>
-                사-환산. 연환산 후 1주당 순손익액 (§17의3②)
+                {P6.annualizedLabel}
               </td>
               {annualizedValues.map((val, i) => (
                 <td key={i} className={TD_VAL}>
@@ -158,11 +158,11 @@ export function Page6NetIncomeBreakdown({
                     <span className="text-amber-800 font-semibold dark:text-amber-200">
                       {fmt(fyb[i]?.perShareNetIncome ?? 0)} → {fmt(val)}
                       <span className="block text-micro font-normal text-amber-600 dark:text-amber-400">
-                        1년 미만 사업연도 ×12/N개월 환산
+                        {P6.annualizedSubNote}
                       </span>
                     </span>
                   ) : (
-                    <span className="text-gray-400 text-micro">12개월(미환산)</span>
+                    <span className="text-gray-400 text-micro">{P6.notAnnualizedLabel}</span>
                   )}
                 </td>
               ))}
@@ -173,7 +173,7 @@ export function Page6NetIncomeBreakdown({
       <p className="mb-2">
         <strong>{P6.weightedAvgLabel}</strong> = {fmt(result.weightedNetIncomePerShare)}
         {hasAnnualization && (
-          <span className="ml-2 text-micro text-amber-700 dark:text-amber-300">※ §17의3② 1년 미만 사업연도 연환산 반영</span>
+          <span className="ml-2 text-micro text-amber-700 dark:text-amber-300">{P6.annualizedWeightedNote}</span>
         )}
       </p>
       <p className="mb-2">

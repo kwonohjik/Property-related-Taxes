@@ -14,6 +14,8 @@
  * Plan: docs/00-pm/inheritance-unlisted-stock-evaluation-committee-section-54-6.plan.md
  */
 
+import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+
 // ─────────────────────────────────────────────────────────────────
 // 공개 타입
 // ─────────────────────────────────────────────────────────────────
@@ -74,9 +76,9 @@ export interface EvaluationCommitteeResult {
 /**
  * 70~130% 범위 검증.
  *
- * lower = Math.floor(supplementary * 0.7)
- * upper = Math.floor(supplementary * 1.3)
- * isWithinRange = lower <= taxpayer <= upper
+ * 판정은 정수 비교 — taxpayer×10 ≥ supplementary×7 이고 taxpayer×10 ≤ supplementary×13
+ *   (U-50: 0.7 부동소수 곱을 내림하면 하한이 법정 70%보다 낮아진다. 90×0.7 = 62.99… → 62)
+ * 표시용 lower = 70% 올림(그 이상이어야 범위 안), upper = 130% 내림.
  *
  * 경계: 70%·130% 정확값 = 포함.
  * supplementary <= 0 → isWithinRange=false, lower=upper=0.
@@ -84,15 +86,26 @@ export interface EvaluationCommitteeResult {
 export function validatePerShareRange(
   supplementary: number,
   taxpayer: number,
-): { isWithinRange: boolean; lower: number; upper: number; deviationPct: number } {
+): {
+  isWithinRange: boolean;
+  isBelowLower: boolean;
+  isAboveUpper: boolean;
+  lower: number;
+  upper: number;
+  deviationPct: number;
+} {
   if (supplementary <= 0) {
-    return { isWithinRange: false, lower: 0, upper: 0, deviationPct: 0 };
+    return { isWithinRange: false, isBelowLower: false, isAboveUpper: false, lower: 0, upper: 0, deviationPct: 0 };
   }
-  const lower = Math.floor(supplementary * 0.7);
-  const upper = Math.floor(supplementary * 1.3);
+  const isBelowLower = taxpayer * 10 < supplementary * 7;
+  const isAboveUpper = taxpayer * 10 > supplementary * 13;
+  const lower = Math.ceil((supplementary * 7) / 10);
+  const upper = safeMultiplyThenDivide(supplementary, 13, 10);
   const deviationPct = (taxpayer - supplementary) / supplementary;
   return {
-    isWithinRange: taxpayer >= lower && taxpayer <= upper,
+    isWithinRange: !isBelowLower && !isAboveUpper,
+    isBelowLower,
+    isAboveUpper,
     lower,
     upper,
     deviationPct,
@@ -118,7 +131,7 @@ export function applyEvaluationCommittee(
   supplementary: number,
 ): EvaluationCommitteeResult {
   const warnings: EvaluationCommitteeResult["warnings"] = [];
-  const { isWithinRange, lower, upper, deviationPct } = validatePerShareRange(
+  const { isWithinRange, isBelowLower, isAboveUpper, lower, upper, deviationPct } = validatePerShareRange(
     supplementary,
     input.taxpayerPerShareValuation,
   );
@@ -128,12 +141,12 @@ export function applyEvaluationCommittee(
       reason: "zero_supplementary",
       message: "보충적 평가가액이 0 — §54⑥ 70~130% 범위 계산 불가",
     });
-  } else if (input.taxpayerPerShareValuation < lower) {
+  } else if (isBelowLower) {
     warnings.push({
       reason: "out_of_range_below",
       message: `신청 평가액(${input.taxpayerPerShareValuation}) < 70% 하한(${lower}) — §54⑥ 옵션 미적용`,
     });
-  } else if (input.taxpayerPerShareValuation > upper) {
+  } else if (isAboveUpper) {
     warnings.push({
       reason: "out_of_range_above",
       message: `신청 평가액(${input.taxpayerPerShareValuation}) > 130% 상한(${upper}) — §54⑥ 옵션 미적용`,

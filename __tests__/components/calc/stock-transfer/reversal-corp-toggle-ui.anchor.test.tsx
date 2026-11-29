@@ -108,6 +108,9 @@ describe("UI-RC-6: 상장 후 환산(§165⑤) 카드", () => {
       marketType: "kosdaq",
       acquisitionStdMode: "post_listing",
       isHeavyRealEstateForRate: true,
+      // 간이 칸 값이므로 간이 모드로 둔다 — 초기 폼은 결산서(full) 모드라, 결산서 합성값 대신 간이 칸을 읽던
+      // 미리보기 fallback(U-39에서 제거, ④·엔진은 합성값을 쓴다)에 기대고 있었다.
+      unlistedDetailMode: "simple",
       listingYearNetIncomePerShare: "300",
       listingYearNetAssetPerShare: "100",
     });

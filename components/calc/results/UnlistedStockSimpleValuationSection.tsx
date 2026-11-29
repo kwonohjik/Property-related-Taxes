@@ -18,6 +18,7 @@ import { calcUnlistedStockPerShareValue } from "@/lib/tax-engine/property-valuat
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { section54_4BasisText } from "@/lib/tax-engine/data/section-54-4-basis-labels";
 
 export interface UnlistedStockSimpleValuationSectionProps {
   estateItems: EstateItem[];
@@ -96,10 +97,19 @@ export function UnlistedStockSimpleValuationSection({
                     <th className={LBL}>가중평균 1주당 ({weightLabel})</th>
                     <td className={AMT}>{formatKRW(v.perShareWeightedValue)}</td>
                   </tr>
-                  <tr className="border-b border-border/60">
-                    <th className={LBL}>순자산가치 80% 하한 (§54①)</th>
-                    <td className={AMT}>{formatKRW(v.perShareMinValue)}</td>
-                  </tr>
+                  {/* U-27: §54④ 사유가 있으면 엔진이 §54① 단서 80% 하한을 쓰지 않는다 — 하한 행 대신 §54④ 줄 */}
+                  {data.assetValueOnlyReason ? (
+                    <tr className="border-b border-border/60" data-testid={`unlisted-simple-item-${i}-section-54-4`}>
+                      <th className={LBL} colSpan={2}>
+                        {section54_4BasisText(data.assetValueOnlyReason, v.perShareFinalValue, v.perShareAssetValue)}
+                      </th>
+                    </tr>
+                  ) : (
+                    <tr className="border-b border-border/60">
+                      <th className={LBL}>순자산가치 80% 하한 (§54①)</th>
+                      <td className={AMT}>{formatKRW(v.perShareMinValue)}</td>
+                    </tr>
+                  )}
                   <tr className="border-b border-border font-semibold">
                     <th className={LBL}>1주당 평가액</th>
                     <td className={AMT}>{formatKRW(v.perShareFinalValue)}</td>
