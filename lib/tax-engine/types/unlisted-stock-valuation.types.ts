@@ -315,6 +315,12 @@ export interface UnlistedStockValuationResult {
   premiumPerShare: number;             // ⑧ 최대주주 1주당 평가액 = ⑥ × (1+할증률)
   finalPerShareForReporting: number;   // ⑨ 보충적 평가가액 (⑦ or ⑧)
   netAssetFloorApplied: boolean;
+  /**
+   * U-29: 상증령 §54④로 ⑥ = ④(1주당 순자산가치)가 된 분기 echo (산식 무변경 — 표시용).
+   *   unconditional — 1·2·6호(사업개시일로 성립한 2호 포함) · pre_proviso — 3·5호, 평가기준일 2026.2.27. 전(단서 신설 전)
+   *   · proviso_triggered — 3·5호 단서 발동(가중평균 < ④). 본칙·단서 미발동·자기주식 일시보유는 undefined.
+   */
+  netAssetOnlyBasis?: "unconditional" | "pre_proviso" | "proviso_triggered";
 
   // === 6쪽 순손익가치 명세 ===
   fiscalYearBreakdowns: [FiscalYearBreakdown, FiscalYearBreakdown, FiscalYearBreakdown];

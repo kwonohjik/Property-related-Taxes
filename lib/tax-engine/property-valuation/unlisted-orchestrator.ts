@@ -305,6 +305,7 @@ export function evaluateUnlistedStockV2(
 
   let finalPerShareValue: number;
   let netAssetFloorApplied = false;
+  let netAssetOnlyBasis: UnlistedStockValuationResult["netAssetOnlyBasis"];
   let treasuryStockApplied: UnlistedStockValuationResult["treasuryStockApplied"];
 
   if (input.treasuryStock?.purpose === "temporary_holding") {
@@ -349,6 +350,7 @@ export function evaluateUnlistedStockV2(
       if (netAssetOnlyUnconditional) {
         finalPerShareValue = netAssetPerShare;
         weightedAvgPerShare = 0; // 미적용 표시
+        netAssetOnlyBasis = "unconditional";
         if (userReason === "liquidation" || userReason === "lt3y" || userReason === "remaining_3y") {
           appliedRules.push(`§54④ ${userReason} — 순자산 단독 (무조건)`);
         }
@@ -356,6 +358,7 @@ export function evaluateUnlistedStockV2(
         // 3·5호 + 평가기준일 2026.2.27. 전: 단서 신설 전이라 무조건 순자산 단독 (부칙 <제36131호> 제11조 · U-03)
         finalPerShareValue = netAssetPerShare;
         weightedAvgPerShare = 0; // 미적용 표시
+        netAssetOnlyBasis = "pre_proviso";
         appliedRules.push(
           `§54④ ${input.netAssetOnlyReason} — 순자산 단독 (평가기준일 2026.2.27. 전 · 단서 신설 전)`,
         );
@@ -363,6 +366,7 @@ export function evaluateUnlistedStockV2(
         // 단서 사유 (3·5호): 가중평균 < 순자산일 때만
         if (weightedAvgPerShare < netAssetPerShare) {
           finalPerShareValue = netAssetPerShare;
+          netAssetOnlyBasis = "proviso_triggered";
           appliedRules.push(
             `§54④ ${input.netAssetOnlyReason} 단서 발동 — 가중평균(${weightedAvgPerShare}) < 순자산(${netAssetPerShare})`,
           );
@@ -537,6 +541,7 @@ export function evaluateUnlistedStockV2(
     premiumPerShare: premium.premiumPerShare,
     finalPerShareForReporting,
     netAssetFloorApplied,
+    netAssetOnlyBasis,
     fiscalYearBreakdowns,
     weightedNetIncomePerShare,
     capitalizationRate: capRate,

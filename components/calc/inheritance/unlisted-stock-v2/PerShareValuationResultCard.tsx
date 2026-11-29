@@ -259,9 +259,19 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
           hint={
             result.preIpoListingResult?.applied
               ? `${preIpoClause} ${preIpoLabel} — 공모가격 ${fmt(result.preIpoListingResult.publicOfferingPrice)}원과 보충적평가 ${fmt(result.preIpoListingResult.supplementaryValue)}원 중 큰 금액`
-              : `⑥-㉠과 ⑥-㉡ 중 큰 금액${result.netAssetFloorApplied ? " — 80% 하한 우선" : " — 가중평균 우선"}`
+              : result.netAssetOnlyBasis === "proviso_triggered"
+                ? "가중평균(⑥-㉠) < 1주당 순자산가치(④) — §54④ 단서로 1주당 순자산가치(④)로 평가"
+                : result.netAssetOnlyBasis
+                  ? "§54④ — 1주당 순자산가치(④)로 평가"
+                  : `⑥-㉠과 ⑥-㉡ 중 큰 금액${result.netAssetFloorApplied ? " — 80% 하한 우선" : " — 가중평균 우선"}`
           }
-          law={result.preIpoListingResult?.applied ? preIpoLaw : "상증령 §54 ①"}
+          law={
+            result.preIpoListingResult?.applied
+              ? preIpoLaw
+              : result.netAssetOnlyBasis
+                ? "상증령 §54 ④"
+                : "상증령 §54 ①"
+          }
           emphasized
         />
 
