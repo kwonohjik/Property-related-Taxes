@@ -15,6 +15,7 @@
  *   GB16-3 보임(평가액 같음) + 전전연도 공란 → ⑧ 차단 · ⑫ issue 2
  *   GB16-4 보임 + 월수 13 → ⑧ 차단 · ⑫ issue
  *   GB16-6 보임 + 토글 OFF + 전전연도 공란 → ⑧ 0 · ④ false · ⑫ 통과
+ *   GB16-7 부동산과다(2:3)에서만 평가액이 같음(240,000) → 2:3이면 ⑧ 차단 · ⑫ issue 2 / 3:2면 숨김 · ⑧ 0 · ⑫ 통과
  *   GB16-5 보임 + 전전연도 채움 → §81④1호 보정(양도기준시가 170,000 → 193,333 · 취득가액 879,311,860 · 결정세액 22,957,620)
  *
  * 화면(폼 상태) → ⑧ `validateStep` → ④ `buildGiftStockBurdenedTransferBody` → ⑫ 주식 스키마 → ⑭ → 엔진.
@@ -132,6 +133,32 @@ describe("GB16 — 증여 부담부 비상장 §81④1호 토글: 화면 → ⑧
     expect(out.body.unlistedSameBizYearToggle).toBe(false);
     expect(out.issues).toEqual([]);
     expect(out.r?.valuationDetail?.section1659Detail).toBeUndefined();
+  });
+
+  it("GB16-7 부동산과다(2:3) 가중치가 토글 효력 판정에 닿는다 — 2:3에서만 평가액이 같은 값", () => {
+    // 양도 300,000 / 200,000 · 취득 150,000 / 300,000
+    //   2:3 → 양도 (600,000 + 600,000) / 5 = 240,000 · 취득 (300,000 + 900,000) / 5 = 240,000 (같음)
+    //   3:2 → 양도 (900,000 + 400,000) / 5 = 260,000 · 취득 max(210,000, 80% 하한 240,000) = 240,000 (다름)
+    const values = {
+      transferYearNetIncomePerShare: 300_000,
+      transferYearNetAssetPerShare: 200_000,
+      acquisitionYearNetIncomePerShare: 150_000,
+      acquisitionYearNetAssetPerShare: 300_000,
+    };
+    const heavy = item({ ...values, isHeavyRealEstateForValuation: true });
+    expect(toggleVisible(heavy)).toBe(true);
+    const heavyOut = run(heavy);
+    expect(heavyOut.step).toContain("전전사업연도 1주당 순손익가치");
+    expect(heavyOut.body.unlistedSameBizYearToggle).toBe(true);
+    expect(heavyOut.issues).toEqual(PRE_PRIOR);
+
+    const plain = item(values);
+    expect(toggleVisible(plain)).toBe(false);
+    const plainOut = run(plain);
+    expect(plainOut.step).toBeNull();
+    expect(plainOut.body.unlistedSameBizYearToggle).toBe(false);
+    expect(plainOut.issues).toEqual([]);
+    expect(plainOut.r?.valuationDetail?.section1659Detail).toBeUndefined();
   });
 
   it("GB16-5 보임 + 전전연도 채움 → §81④1호 보정 적용", () => {
