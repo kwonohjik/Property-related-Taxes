@@ -16,6 +16,12 @@ import { housingShareRateBasis } from "@/lib/tax-engine/acquisition-tax-rate";
 import { SURCHARGE_RATES } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { isCorporateHouseAcquirer } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { resolveFormHouseCount } from "@/lib/calc/acquisition-tax-api";
+import { buildAcquisitionTaxBody } from "@/lib/calc/acquisition-tax-api";
+import { hasAcquisitionDateInput } from "@/lib/calc/acquisition-cause-group";
+import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
+import { resolveTransitional17473 } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
+import { isPre17473FourHouseRuleInForce } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
+import { isOnerousHousingCause } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
 import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
 import type { PropertyObjectType, AcquisitionCause } from "@/lib/tax-engine/types/acquisition.types";
 import type { FormState } from "./shared";
@@ -33,6 +39,47 @@ import { assessMajorShareholder } from "@/lib/tax-engine/acquisition-deemed";
 
 function pct(rate: number): string {
   return `${(rate * 100).toFixed(3).replace(/\.?0+$/, "")}%`;
+}
+
+/**
+ * 화면 입력으로 정한 §20 취득일이 법률 제17473호 시행(2020.8.12.) 전이라 §13의2가 없는지.
+ * 날짜 칸은 ④(`buildAcquisitionTaxBody`)가 보내는 칸, 취득일은 엔진 `determineAcquisitionTiming`,
+ * 원인 범위는 엔진 `resolveTransitional17473` — 사이드바가 따로 판정하지 않는다.
+ * 날짜가 비면 엔진은 오늘을 쓰므로 현행 체계다.
+ */
+function pre17473AcquisitionDate(form: FormState): string | null {
+  if (form.propertyType !== "housing" || !hasAcquisitionDateInput(form)) return null;
+  const body = buildAcquisitionTaxBody(form);
+  const str = (k: string) => (typeof body[k] === "string" ? (body[k] as string) : undefined);
+  const { acquisitionDate } = determineAcquisitionTiming({
+    acquisitionCause: form.acquisitionCause as AcquisitionCause,
+    balancePaymentDate: str("balancePaymentDate"),
+    registrationDate: str("registrationDate"),
+    contractDate: str("contractDate"),
+    usageApprovalDate: str("usageApprovalDate"),
+    actualUsageDate: str("actualUsageDate"),
+    installments: body.installments as Parameters<typeof determineAcquisitionTiming>[0]["installments"],
+  });
+  const t = resolveTransitional17473({
+    propertyType: form.propertyType,
+    acquisitionCause: form.acquisitionCause,
+    acquiredBy: form.acquiredBy,
+    acquisitionDate,
+  });
+  return t.regime === "before_enforcement" ? acquisitionDate : null;
+}
+
+/** 2020.8.12. 전 취득 — §13의2 없이 종전 규정(개인 유상 4주택 이상 4%는 2020.1.1.~)만 미리 보인다 */
+function estimatePre17473HousingRateLabel(form: FormState, acqValue: number, houseCount: number, acquisitionDate: string): string {
+  if (
+    form.acquiredBy === "individual" &&
+    isOnerousHousingCause(form.acquisitionCause) &&
+    isPre17473FourHouseRuleInForce(acquisitionDate) &&
+    houseCount >= ACQUISITION_CONST.PRE_17473_FOUR_HOUSE_COUNT
+  ) {
+    return `${pct(ACQUISITION_CONST.PRE_17473_FOUR_HOUSE_RATE)} (2020.8.12. 전 — 종전 4주택 이상)`;
+  }
+  return `${estimateHousingRateLabel(acqValue, 1, false, false)} (2020.8.12. 전 — §13의2 없음)`;
 }
 
 /** 주택 유상취득 예상 세율 라벨 — 중과 임계·선형보간 모두 엔진 값 사용 */
@@ -240,12 +287,15 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
     let estimatedBaseRate: string | null = null;
     if (form.propertyType === "housing" && acqValue) {
       const houseCount = resolveFormHouseCount(form); // U4 — 보유 주택 목록이 있으면 자동 산정 값
-      estimatedBaseRate = estimateHousingRateLabel(
-        housingRateBasisOf(form, acqValue),
-        houseCount,
-        form.isRegulatedArea,
-        isCorporateHouseAcquirer(form.acquiredBy),
-      );
+      const preDate = pre17473AcquisitionDate(form);
+      estimatedBaseRate = preDate
+        ? estimatePre17473HousingRateLabel(form, housingRateBasisOf(form, acqValue), houseCount, preDate)
+        : estimateHousingRateLabel(
+            housingRateBasisOf(form, acqValue),
+            houseCount,
+            form.isRegulatedArea,
+            isCorporateHouseAcquirer(form.acquiredBy),
+          );
     } else {
       estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
     }
@@ -280,12 +330,15 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
   // 대략적인 세율 미리보기 (주택 유상거래 기준) — 엔진 단일 진실
   let estimatedBaseRate: string | null = null;
   if (form.propertyType === "housing" && acqValue) {
-    estimatedBaseRate = estimateHousingRateLabel(
-      housingRateBasisOf(form, acqValue),
-      hcnt ?? 1,
-      form.isRegulatedArea,
-      isCorporateHouseAcquirer(form.acquiredBy),
-    );
+    const preDate = pre17473AcquisitionDate(form);
+    estimatedBaseRate = preDate
+      ? estimatePre17473HousingRateLabel(form, housingRateBasisOf(form, acqValue), hcnt ?? 1, preDate)
+      : estimateHousingRateLabel(
+          housingRateBasisOf(form, acqValue),
+          hcnt ?? 1,
+          form.isRegulatedArea,
+          isCorporateHouseAcquirer(form.acquiredBy),
+        );
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
   }

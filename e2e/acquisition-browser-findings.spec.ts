@@ -192,3 +192,32 @@ test("[V-3] 부담부증여 결과 — 적용세율 부분별 표시 · 중과 �
   await expect(page.getByText(/^유상분/).first()).toBeVisible();
   await expect(page.getByText("중과세율 결정 흐름")).toHaveCount(0);
 });
+
+/**
+ * PR-1·PR-2 (계획: docs/00-pm/acquisition-pre-17473-era.plan.md) — 2020.8.12. 전 취득에는 §13의2가 없다
+ * (법률 제17473호 부칙 제2조). 비조정 4주택 매매 2020-03-01은 현행 12% 대신 종전 §11④2호 4%이고,
+ * 현행 §13의2 체계를 그리는 흐름도·주택 수별 세율표는 나오지 않는다.
+ */
+test("[PRE-17473] 비조정 4주택 매매 2020-03-01 → 종전 4% 23,000,000 · 현행 중과 카드 숨김", async ({ page }) => {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "500000000");
+  await fillFirstDate(page, "2020", "03", "01");
+  await next(page);
+  await next(page);
+  await expect(page.getByText("취득 후 보유 주택 수")).toBeVisible();
+  await page
+    .locator("select")
+    .filter({ has: page.locator("option", { hasText: "1주택 (기본세율)" }) })
+    .selectOption("4");
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
+
+  const data = await calc(page);
+  expect(data.acquisitionDate).toBe("2020-03-01");
+  expect(data.pre17473Regime).toBe("before_enforcement");
+  expect(data.appliedRate).toBe(0.04);
+  expect(data.totalTax).toBe(23_000_000);
+  await expect(page.getByText(/2020\.8\.12\. 전입니다/).first()).toBeVisible();
+  await expect(page.getByText("중과세율 결정 흐름")).toHaveCount(0);
+  await expect(page.getByText("보유 주택 수별 세율 시뮬레이션")).toHaveCount(0);
+});
