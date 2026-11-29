@@ -7,6 +7,7 @@ import {
   isHousingSaleContractAcquisition,
   isPre17473ContractDate,
 } from "@/lib/calc/acquisition-sale-contract-transition";
+import { isPre16855ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { labelCls, type FormState } from "./shared";
 
 /**
@@ -42,6 +43,17 @@ export function SaleContractTransitionBlock({
             (지방세법 부칙 법률 제17473호 제6조).
           </p>
         </div>
+      )}
+
+      {isPre16855ContractDate(form) && (
+        <ToggleCard
+          tone="amber"
+          size="sm"
+          title="공동주택 분양계약"
+          description="2019.12.31. 이전 계약이 공동주택 분양계약이면 2022.12.31.까지, 매매계약이면 2020.3.31.까지 취득한 7억5천만원 초과 9억원 이하 주택에 종전 세율 2%를 적용합니다 (지방세법 부칙 법률 제16855호 제14조)"
+          checked={form.isApartmentPresaleContract}
+          onCheckedChange={(v) => set("isApartmentPresaleContract", v)}
+        />
       )}
 
       {isPre17473ContractDate(form) && (

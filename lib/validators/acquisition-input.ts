@@ -430,6 +430,8 @@ export const acquisitionTaxInputSchema = z.object({
   // ─── [E-6] 법률 제17473호 부칙 제6조 (2020.7.10. 이전 매매계약 경과조치) ───
   saleContractDate: dateStr.optional(),
   ownedHouseAtSaleContract: z.boolean().optional(),
+  // ─── 법률 제16855호 부칙 제14조 (2019.12.31. 이전 매매계약 — 분양 3년 / 매매 3개월) ───
+  isApartmentPresaleContract: z.boolean().optional(),
 
   // ─── [P1] 사치성 + 대도시 법인 중복 (§13⑦) ───
   isCorpMetroSurcharge: z.boolean().optional(),

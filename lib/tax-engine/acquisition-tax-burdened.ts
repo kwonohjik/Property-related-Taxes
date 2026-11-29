@@ -22,6 +22,7 @@ import {
   countHousesForPre17473,
 } from "./acquisition-surcharge/transitional-17473";
 import { ACQUISITION_CONST } from "./legal-codes";
+import { isPre16855HousingRateDate } from "./acquisition-housing-rate-era";
 
 export interface BurdenedGiftComputation {
   acquisitionTax: number;
@@ -61,9 +62,11 @@ export function computeBurdenedGiftResult(
   let onerousPre17473CorpRate: number | undefined;
   let gratuitousPre17473CorpRate: number | undefined;
   const pre17473 = input.propertyType === "housing" && isBeforeSurcharge17473(acquisitionDate);
+  // 유상분 표준세율 — 2020.1.1. 전 취득이면 종전 §11①8호(6억 초과 9억 이하 2%, 법률 제16855호 부칙 제3조)
+  const pre16855HousingRate = input.propertyType === "housing" && isPre16855HousingRateDate(acquisitionDate);
   if (pre17473 && input.acquiredBy !== "individual" && isCorpMetro) {
     onerousPre17473CorpRate =
-      getBasicRate(input.propertyType, "purchase", taxBase).rate + ACQUISITION_CONST.HEAVY_TAX_BASE_RATE * 2;
+      getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate }).rate + ACQUISITION_CONST.HEAVY_TAX_BASE_RATE * 2;
     gratuitousPre17473CorpRate = Math.max(
       0,
       getBasicRate(input.propertyType, "gift", taxBase).rate * ACQUISITION_CONST.METRO_CORP_MULTIPLIER -
@@ -134,6 +137,7 @@ export function computeBurdenedGiftResult(
   const bg = calcBurdenedGiftTax(onerousTaxBase, gratuitousTaxBase, input.propertyType, taxBase, {
     onerousRate: onerousSurchargeRate ?? onerousPre17473FourHouseRate ?? onerousPre17473CorpRate,
     gratuitousRate: gratuitousSurchargeRate ?? gratuitousPre17473CorpRate,
+    pre16855HousingRate,
   });
   const onerousCorpSurcharged = onerousPre17473CorpRate !== undefined;
   const gratuitousCorpSurcharged = gratuitousPre17473CorpRate !== undefined;
@@ -159,7 +163,7 @@ export function computeBurdenedGiftResult(
         onerousSurchargeRate !== undefined
           ? SURCHARGE_BASE_STANDARD_RATE
           : onerousCorpSurcharged
-          ? getBasicRate(input.propertyType, "purchase", taxBase).rate
+          ? getBasicRate(input.propertyType, "purchase", taxBase, { pre16855HousingRate }).rate
           : bg.onerousRate,
     }
   );

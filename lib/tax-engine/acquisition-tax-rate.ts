@@ -15,6 +15,8 @@
  */
 
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { isPre16855MidBracket } from "./acquisition-housing-rate-era";
+import { isHousingShareBasisInForce } from "./acquisition-housing-rate-era";
 import type {
   TaxRateDecision,
   PropertyObjectType,
@@ -59,9 +61,12 @@ export function housingShareRateBasis(input: {
   acquisitionCause: AcquisitionCause;
   taxBase: number;
   acquisitionOwnershipShare?: number;
+  /** §20 취득일 — 후단은 2015.7.24. 이후 취득분부터(법률 제13427호 부칙 제2조). 없으면 현행 */
+  acquisitionDate?: string;
 }): number | undefined {
   const share = input.acquisitionOwnershipShare;
   if (input.propertyType !== "housing") return undefined;
+  if (!isHousingShareBasisInForce(input.acquisitionDate)) return undefined;
   if (!["purchase", "exchange", "auction", "in_kind_investment"].includes(input.acquisitionCause)) return undefined;
   if (share === undefined || !(share > 0 && share < 1)) return undefined;
   return Math.floor(input.taxBase / share);
@@ -111,7 +116,14 @@ export function calcLinearInterpolationTax(
 export function getBasicRate(
   propertyType: PropertyObjectType,
   acquisitionCause: AcquisitionCause,
-  acquisitionValue: number
+  acquisitionValue: number,
+  opts?: {
+    /**
+     * 종전 §11①8호(2020.1.1. 전 취득 · 법률 제16855호 부칙 제14조) — 6억 초과 9억 이하 2%.
+     * 판정은 `acquisition-housing-rate-era.ts`.
+     */
+    pre16855HousingRate?: boolean;
+  }
 ): {
   rate: number;
   isLinearInterpolation: boolean;
@@ -180,6 +192,10 @@ export function getBasicRate(
   // 물건별 세율 분기
   switch (propertyType) {
     case "housing": {
+      // 종전 §11①8호 — 6억원 초과 9억원 이하 1천분의 20 (법률 제16855호 부칙 제3조·제14조)
+      if (opts?.pre16855HousingRate && isPre16855MidBracket(acquisitionValue)) {
+        return { rate: ACQUISITION_CONST.HOUSING_RATE_PRE_16855_MID, isLinearInterpolation: false, legalBasis: ACQUISITION.BASIC_RATE };
+      }
       // 주택 6~9억 선형보간
       if (
         acquisitionValue > ACQUISITION_CONST.HOUSING_BRACKET_LOW &&
@@ -224,6 +240,8 @@ interface RateDecisionInput {
   rateBasisValue?: number;
   isSurcharged?: boolean;
   surchargeRate?: number;
+  /** 종전 §11①8호(6억 초과 9억 이하 2%) — `acquisition-housing-rate-era.ts` */
+  pre16855HousingRate?: boolean;
 }
 
 /**
@@ -250,7 +268,8 @@ export function decideTaxRate(input: RateDecisionInput): TaxRateDecision {
   const { rate, isLinearInterpolation, legalBasis } = getBasicRate(
     propertyType,
     acquisitionCause,
-    input.rateBasisValue ?? acquisitionValue
+    input.rateBasisValue ?? acquisitionValue,
+    { pre16855HousingRate: input.pre16855HousingRate }
   );
 
   return {
@@ -575,6 +594,8 @@ export function calcBurdenedGiftTax(
     onerousRate?: number;
     /** 무상분 §13의2② 증여 중과세율 (해당 시). 없으면 증여 3.5% */
     gratuitousRate?: number;
+    /** 유상분 표준세율에 종전 §11①8호(6억 초과 9억 이하 2%) — 2020.1.1. 전 취득 */
+    pre16855HousingRate?: boolean;
   }
 ): {
   onerousTax: number;
@@ -590,7 +611,9 @@ export function calcBurdenedGiftTax(
     onerousRate = surchargeRates.onerousRate;
     onerousTax = Math.floor(onerousTaxBase * onerousRate);
   } else {
-    const basic = getBasicRate(propertyType, "purchase", acquisitionValue);
+    const basic = getBasicRate(propertyType, "purchase", acquisitionValue, {
+      pre16855HousingRate: surchargeRates?.pre16855HousingRate,
+    });
     onerousRate = basic.rate;
     if (basic.isLinearInterpolation) {
       // [R3-10] 6~9억 선형보간: §11①8나 4자리 확정세율(다섯째자리 반올림) × 유상분.

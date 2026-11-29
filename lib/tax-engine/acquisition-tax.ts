@@ -32,6 +32,7 @@ import {
   type DeemedProviso,
 } from "./acquisition-deemed-proviso";
 import { determineAcquisitionTiming } from "./acquisition-timing";
+import { resolveHousingRateEra } from "./acquisition-housing-rate-era";
 import { determineTaxBase } from "./acquisition-tax-base";
 import {
   decideTaxRate,
@@ -210,16 +211,42 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     acquisitionCause: effectiveInput.acquisitionCause,
     taxBase,
     acquisitionOwnershipShare: input.acquisitionOwnershipShare,
+    acquisitionDate: timingResult.acquisitionDate,
   });
   if (shareRateBasis !== undefined) {
     warnings.push(housingShareRateBasisWarning(shareRateBasis, input.acquisitionOwnershipShare ?? 1));
     legalBasis.push(ACQUISITION.HOUSING_SHARE_RATE_BASIS);
+  }
+  // §11①8호 연혁 — 2020.1.1. 전 취득·법률 제16855호 부칙 제14조면 6억 초과 9억 이하 2% (PR-3)
+  const housingRateEra = resolveHousingRateEra({
+    propertyType: effectiveInput.propertyType,
+    acquisitionCause: effectiveInput.acquisitionCause,
+    acquisitionDate: timingResult.acquisitionDate,
+    rateBasisValue: shareRateBasis ?? taxBase,
+    saleContractDate: input.saleContractDate,
+    isApartmentPresaleContract: input.isApartmentPresaleContract,
+  });
+  warnings.push(...housingRateEra.warnings);
+  legalBasis.push(...housingRateEra.legalBasis);
+  // §11①8호 후단(지분 → 전체가액 기준)은 2015.7.24. 이후 취득분부터 — 그 전 지분 취득은 지분 가액으로 판정
+  const shareBasisIfInForce = housingShareRateBasis({
+    propertyType: effectiveInput.propertyType,
+    acquisitionCause: effectiveInput.acquisitionCause,
+    taxBase,
+    acquisitionOwnershipShare: input.acquisitionOwnershipShare,
+  });
+  if (shareBasisIfInForce !== undefined && shareRateBasis === undefined) {
+    warnings.push(
+      `취득일(${timingResult.acquisitionDate})이 2015.7.24. 전입니다 — 지분 취득 주택을 전체 주택 가액으로 세율 판정하는 §11①8호 후단은 ${ACQUISITION.HOUSING_SHARE_BASIS_13427_APPLICATION}에 따라 그 뒤 취득분부터라 지분 가액으로 판정했습니다.`
+    );
+    legalBasis.push(ACQUISITION.HOUSING_SHARE_BASIS_13427_APPLICATION);
   }
   const rawBasicRateDecision = decideTaxRate({
     propertyType: effectiveInput.propertyType,
     acquisitionCause: effectiveInput.acquisitionCause,
     acquisitionValue: taxBase,
     rateBasisValue: shareRateBasis,
+    pre16855HousingRate: housingRateEra.era !== undefined,
   });
 
   // ── Step 5a: [P2-2] §13①② 법인·공장 중과 판정 ──
@@ -678,6 +705,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
 
     burdenedGiftBreakdown,
     pre17473Regime: pre17473 ? transitional17473.regime : undefined,
+    housingRateEra: housingRateEra.era,
 
     installmentFilingSchedule: timingResult.filingSchedule,
 
