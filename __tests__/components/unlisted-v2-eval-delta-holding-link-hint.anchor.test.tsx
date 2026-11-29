@@ -94,10 +94,16 @@ describe("보유주식 0건 — 5번 표의 입력 순서 안내 + 이동", () =
 
   it("이동 버튼 → 보유주식 섹션(그 섹션을 감싼 id 요소)으로 스크롤 + 「보유 추가」 버튼에 초점", () => {
     render(<UnlistedStockV2Card input={makeInput(undefined, [ASSET])} onChange={() => {}} />);
+    const focusSpy = vi.spyOn(HTMLElement.prototype, "focus");
     fireEvent.click(screen.getByTestId("valuation-delta-holding-link-jump"));
     expect(scrollIntoView).toHaveBeenCalledTimes(1);
     const target = scrollIntoView.mock.contexts[0] as HTMLElement;
     expect(target.id).not.toBe("");
+    // 고정 헤더에 제목이 가리지 않게 스크롤 여백, 초점 이동이 스크롤을 다시 일으키지 않게 preventScroll
+    // (jsdom에는 레이아웃이 없어 클래스·인자로 단언)
+    expect(target.className).toContain("scroll-mt-");
+    expect(focusSpy).toHaveBeenCalledWith({ preventScroll: true });
+    focusSpy.mockRestore();
     expect(target.textContent).toContain("다른 비상장법인 주식 보유 (§54③ · 상호출자 평가준칙 §60②)");
     // 평가차액 표 자체가 아니다
     expect(target.textContent).not.toContain("평가차액 (별지 3쪽");
