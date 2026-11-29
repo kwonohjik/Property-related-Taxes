@@ -26,6 +26,7 @@ import { OtherUnlistedHoldingSection } from "./OtherUnlistedHoldingSection";
 import { CrossHoldingResultCard } from "./CrossHoldingResultCard";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
+import { otherHoldingDisplayName } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { MajorShareholderStockToggle } from "./MajorShareholderStockToggle";
 import { EvaluationCommitteeToggle } from "./EvaluationCommitteeToggle";
 import { EvaluationCommitteeResultCard } from "./EvaluationCommitteeResultCard";
@@ -245,9 +246,10 @@ export function UnlistedStockV2Card({
     });
   };
   // ②평가차액에 엔진이 자동 주입하는 보유주식 이름 — 평가차액 표(5)·순자산가액 표(6) ② 칸 중복 입력 안내 공용.
-  // CrossHoldingResultCard와 같은 이름 규칙(미입력 시 순번 — rowId는 노출하지 않는다)
-  const crossHoldingInjectionNames = selectCrossHoldingInjectionTargets(input.otherUnlistedHoldings).map(
-    (h, index) => h.issuerCorpName?.trim() || `발행법인 ${index + 1}`,
+  // 이름 규칙 = otherHoldingDisplayName(미입력 시 보유주식 전체 목록 순번 — 평가차액 행 「연결할 보유주식」·
+  // CrossHoldingResultCard와 같다, rowId는 노출하지 않는다)
+  const crossHoldingInjectionNames = selectCrossHoldingInjectionTargets(input.otherUnlistedHoldings).map((h) =>
+    otherHoldingDisplayName(input.otherUnlistedHoldings, h.rowId),
   );
 
   return (
@@ -356,6 +358,7 @@ export function UnlistedStockV2Card({
         onDiscardToTotal={handleDiscardEvaluationDeltaRows}
         sectionNum={5}
         crossHoldingInjectionNames={crossHoldingInjectionNames}
+        otherUnlistedHoldings={input.otherUnlistedHoldings}
       />
 
       {/* 6. 자산총액·부채총액 (별지 2쪽) — ② 평가차액은 위 ValuationDeltaTable 결과 자동 반영 */}
