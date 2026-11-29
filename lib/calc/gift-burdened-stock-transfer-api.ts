@@ -15,6 +15,7 @@ import { buildBurdenedUnlistedValuationFields } from "@/lib/calc/gift-burdened-s
 import { computeEffectiveValuation } from "@/lib/calc/estate-item-valuation";
 import { extractShares } from "@/lib/calc/stock-valuation-tool";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { getFilingDeadline } from "@/lib/calc/filing-deadline";
 
 // ─────────────────────────────────────────────────────────────────────────────
 // § 4. 주식 부담부증여 body 구성 (순수 함수)
@@ -31,7 +32,8 @@ import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-e
  *
  * actual 모드:
  *   안분취득가 = safeMultiplyThenDivide(bgt.actualAcquisitionPrice, assumedDebtForGift, valuationAmount) — A × B/C 분수 그대로
- *   perShareAcquisitionPrice = Math.floor(안분취득가 / shareCount)
+ *   acquisitionTotalPrice = 안분취득가 (total 모드 — 1주당 절사 없음, U-45)
+ *   안분취득가 0원이면 per_share 0 (⑫ total 모드는 합계 > 0 필수 — 엔진 취득가액은 같은 0)
  *
  * estimated (상장·비상장 공통):
  *   burdenedGiftValuationAmount = C 전달 → 엔진이 §163⑥4 개산공제 base에 safeMultiplyThenDivide(base, B, C)로 적용(B=transferTotalPrice).
@@ -46,20 +48,29 @@ import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-e
  * isOnMarketTransaction=false 고정: 부담부증여 = 장외 양도 (§94①3가목2)
  */
 /**
- * §105①2호 주식등 예정신고 기한 — 「양도일이 속하는 반기의 말일부터 2개월」.
- * 반환 `YYYY-MM-DD`. 양도일이 비어 있으면 빈 문자열(Zod가 걸러낸다).
+ * 소득세법 §105①3호(부담부증여의 채무액 부분 — 「양도일이 속하는 달의 말일부터 3개월」) 시행일.
+ * 법률 제14389호 부칙 §1(2017.1.1. 시행) · §15(시행 전 부담부증여는 종전 규정).
+ */
+const BURDENED_GIFT_105_1_3_START = "2017-01-01";
+
+/**
+ * 주식 부담부증여 예정신고 기한 — 반환 `YYYY-MM-DD`. 양도일(=증여일)이 비어 있으면 빈 문자열(Zod가 걸러낸다).
+ *
+ * - 2017.1.1. 이후 부담부증여: §105①3호 «달의 말일부터 3개월» — 부동산 경로와 같은 `getFilingDeadline(…, true)`.
+ *   3호는 「제1호 및 제2호에도 불구하고」라 주식(2호 반기 2개월)보다 앞선다(U-57).
+ * - 그 전 부담부증여: 부칙 §15에 따라 종전 §105①2호 «분기의 말일부터 2개월»(2009.3.18.·2016.9.1. 시행본 본문 확인).
+ *
+ * 이 값은 엔진이 읽지 않는다(세액·가산세 영향 없음) — body 필수 칸을 채우는 기한 내 신고 전제값이다.
  */
 function computeStockPreliminaryFilingDueDate(transferDate: string): string {
   if (!transferDate) return "";
+  if (transferDate >= BURDENED_GIFT_105_1_3_START) return getFilingDeadline(transferDate, true);
   const year = Number(transferDate.slice(0, 4));
   const month = Number(transferDate.slice(5, 7));
   if (!Number.isFinite(year) || !Number.isFinite(month)) return "";
-  // 기산일 = 반기 말일의 다음 날 (상반기 → 7/1, 하반기 → 다음 해 1/1)
-  const start =
-    month <= 6 ? new Date(Date.UTC(year, 6, 1)) : new Date(Date.UTC(year + 1, 0, 1));
-  // 2개월이 되는 날의 전일이 만료일
-  const due = new Date(Date.UTC(start.getUTCFullYear(), start.getUTCMonth() + 2, 1));
-  due.setUTCDate(due.getUTCDate() - 1);
+  const quarterEndMonth = Math.ceil(month / 3) * 3; // 3·6·9·12 (1-indexed)
+  // Date.UTC(y, m, 0) = (1-indexed) m월의 말일 → 분기 말월 + 2개월의 말일
+  const due = new Date(Date.UTC(year, quarterEndMonth + 2, 0));
   return due.toISOString().slice(0, 10);
 }
 
@@ -123,9 +134,7 @@ export function buildGiftStockBurdenedTransferBody(
 
   const priorYearEnd = resolveBurdenedGiftJudgmentDate(bgt, transferDate);
 
-  // §105①2호 — 주식등의 예정신고 기한은 「양도일이 속하는 **반기**의 말일부터 2개월」.
-  // 민법 §160② 기산일(반기 말일 다음날)에서 2개월이 되는 날의 전일이 만료일이므로
-  // 상반기 양도 → 8/31, 하반기 양도 → 다음 해 2/28(윤년 2/29).
+  // §105①3호 — 부담부증여의 채무액 부분은 「양도일이 속하는 달의 말일부터 3개월」(2017.1.1. 전 증여는 종전 2호).
   // 기한 내 신고를 전제한 값이다(filingViolation="none"과 짝) — 지연 가산세가 붙지 않는다.
   const filingDate = computeStockPreliminaryFilingDueDate(transferDate);
 
@@ -218,15 +227,21 @@ export function buildGiftStockBurdenedTransferBody(
 
   // ─── 취득가액 모드별 안분 ───
   if (bgt.acquisitionMode === "actual") {
-    // K-4: 실지취득가 × B/C ÷ shareCount (클라이언트 안분) — 소령 §159①1호 `A × B/C`를 소수 비율이 아니라
+    // K-4: 실지취득가 × B/C (클라이언트 안분) — 소령 §159①1호 `A × B/C`를 소수 비율이 아니라
     // 분수 그대로(B·C 원값) 계산한다. 소수 곱은 정수 %(57% 등)에서도 참값이 정수인 곱이 1원 모자랐다(계획서 F3).
+    // 총액을 그대로 total 모드로 보낸다 — 1주당으로 절사한 뒤 엔진이 주식수를 다시 곱하면 법문에 없는
+    // 절사로 최대 (주식수−1)원 모자랐다(U-45 · 1,000,000주 시료 166,000,000 → 166,666,666).
     const actualAcquisitionPrice = bgt.actualAcquisitionPrice ?? 0;
     const proratedAcquisitionPrice = safeMultiplyThenDivide(actualAcquisitionPrice, assumedDebtForGift, valuationAmount);
-    const perShareAcquisitionPrice = shareCount > 0
-      ? Math.floor(proratedAcquisitionPrice / shareCount)
-      : 0;
-    body.acquisitionActualInputMode = "per_share" as const;
-    body.perShareAcquisitionPrice = perShareAcquisitionPrice;
+    if (proratedAcquisitionPrice > 0) {
+      body.acquisitionActualInputMode = "total" as const;
+      body.acquisitionTotalPrice = proratedAcquisitionPrice;
+    } else {
+      // 안분 0원(A × B < C) — ⑫ total 모드는 합계 > 0을 요구해 400이 났다(화면에 고칠 칸 없음).
+      // per_share 0은 ⑫가 허용하고 엔진 취득가액도 같은 0이다.
+      body.acquisitionActualInputMode = "per_share" as const;
+      body.perShareAcquisitionPrice = 0;
+    }
   } else {
     /**
      * K-5(estimated) — §163⑥4 개산공제 base(취득 당시 기준시가 **총액**)에는 전체 주식수가

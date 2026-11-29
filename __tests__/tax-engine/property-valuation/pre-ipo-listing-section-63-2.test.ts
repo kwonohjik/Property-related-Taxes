@@ -170,7 +170,8 @@ describe("PR-L §63② orchestrator override (통합)", () => {
     expect(r.finalPerShareValue).toBe(1_000_000); // override 적용
     // §54⑥ 범위는 보충적평가(baseline) 기준 — override(1,000,000) 아님
     expect(r.evaluationCommitteeApplied?.supplementary).toBe(baseline);
-    expect(r.evaluationCommitteeApplied?.lower).toBe(Math.floor(baseline * 0.7));
+    // U-50: 하한 표시는 70% 올림(정수 판정 taxpayer×10 ≥ supp×7과 같은 경계) — 종전 floor(supp×0.7)는 법정 70%보다 낮았다
+    expect(r.evaluationCommitteeApplied?.lower).toBe(Math.ceil((baseline * 7) / 10));
     expect(r.evaluationCommitteeApplied?.upper).toBe(Math.floor(baseline * 1.3));
   });
 

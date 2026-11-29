@@ -18,6 +18,8 @@ import type {
   UnlistedNetAssetOnlyReason,
   FiscalYearBreakdown,
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
+import type { UnlistedPremiumExclusionReason } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
+import { STOCK_PREMIUM_EXCLUSION_SHORT_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 
 // ─────────────────────────────────────────────────────────────────
 // 2번 — 순자산가치로만 평가하는 경우 [v] (상증령 §54④) 6행 (가~바)
@@ -68,6 +70,8 @@ export const BESSHI_P1_SECTION3 = {
   premiumTotal: "(⑥ + ㉮)",
   /** ⑦ 비최대주주 분기 */
   nonMaxShareholder: "최대주주 해당 없음 (⑥ 적용)",
+  /** ⑦ 최대주주등이지만 상증령 §53⑧ 사유로 할증 배제 (U-53) */
+  maxShareholderExcluded: (reason: string) => `최대주주등 — 할증 배제 (${reason}, ⑥ 적용)`,
   /** ⑨ 보충적 평가가액 */
   reportingValue: "보충적 평가가액",
   /**
@@ -78,6 +82,16 @@ export const BESSHI_P1_SECTION3 = {
   total: (shares: string, taxKind: "inheritance" | "gift" = "inheritance") =>
     `${taxKind === "gift" ? "증여" : "상속"}재산가액 (⑨ × 보유주식수 ${shares}주)`,
 } as const;
+
+/**
+ * ⑦ 할증 없는 행 라벨 — 화면·PDF 단일 출처 (U-53).
+ * 엔진 premiumExclusionReason은 최대주주등일 때만 채워진다(calcMaxShareholderPremium) → 있으면 할증 배제, 없으면 비최대주주.
+ */
+export function resolveNonPremiumRow7Label(exclusionReason: UnlistedPremiumExclusionReason | undefined): string {
+  return exclusionReason
+    ? BESSHI_P1_SECTION3.maxShareholderExcluded(STOCK_PREMIUM_EXCLUSION_SHORT_LABELS[exclusionReason])
+    : BESSHI_P1_SECTION3.nonMaxShareholder;
+}
 
 // ─────────────────────────────────────────────────────────────────
 // 제2쪽 — 4. 순자산가액 (공식 2025.07.10 양식 단일 출처)
@@ -278,6 +292,26 @@ export const BESSHI_P5_SECTION6 = {
   durationLabel2: (years: number) => `${years}년`,
 } as const;
 
+/**
+ * 제5쪽 가.①②③ 행 — 화면·PDF 단일 출처 (U-20 후속).
+ * 가.는 상증규 §17의3②로 1년 환산한 회사 전체 순손익액을 3:2:1 가중평균한다(엔진 annualizedCompanyNetIncome).
+ * 행도 같은 환산값을 적어 「(① × 3 + ② × 2 + ③) / 6」이 가.를 재현하게 하고, 환산한 행은 환산 전 금액을 부기한다.
+ */
+export function resolveP5FiscalYearRows(
+  fyb: [FiscalYearBreakdown, FiscalYearBreakdown, FiscalYearBreakdown],
+  annualizationApplied?: [boolean, boolean, boolean],
+  annualizedCompanyNetIncome?: [number, number, number],
+): { amount: number; extraLines: string[] }[] {
+  return fyb.map((fy, i) => {
+    const annualized = annualizedCompanyNetIncome?.[i];
+    if (annualized === undefined || !annualizationApplied?.[i]) return { amount: fy.finalNetIncome, extraLines: [] };
+    return {
+      amount: annualized,
+      extraLines: [`1년 환산(상증규 §17의3②) · 환산 전 ${fy.finalNetIncome.toLocaleString()}`],
+    };
+  });
+}
+
 // ─────────────────────────────────────────────────────────────────
 // 제6쪽 — 7. 순손익액 (공식 2025.07.10 양식 단일 출처)
 //   상증령 §56④ (가산 ②~⑦ / 차감 ⑧~㉒) · §59 · 상증규 §17. 화면·PDF 공유.
@@ -337,6 +371,11 @@ export const BESSHI_P6_SECTION7 = {
   weightedAvgLabel: "아. 가중평균액  {(㉓ × 3 + ㉔ × 2 + ㉕) / 6}",
   rateLabel: "자. 기획재정부령이 정하는 율",
   finalPerShareLabel: "차. 최근 3년간 순손익액의 가중평균액에 의한 1주당 가액 (아÷자)",
+  // 상증규 §17의3② 1년 미만 사업연도 연환산 — 화면·PDF 공용 (U-31)
+  annualizedLabel: "사-환산. 연환산 후 1주당 순손익액 (§17의3②)",
+  annualizedSubNote: "1년 미만 사업연도 ×12/N개월 환산",
+  notAnnualizedLabel: "12개월(미환산)",
+  annualizedWeightedNote: "※ §17의3② 1년 미만 사업연도 연환산 반영",
 } as const;
 
 /**

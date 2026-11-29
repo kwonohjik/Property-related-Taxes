@@ -172,7 +172,13 @@ export function evaluateUnlistedStockV2(
 
   // 합병 후 3년 미경과 순손익 합산 (상증령 §56③·상증통 63-56…12). 설정 시 1주당 순손익액(사) 대체 + 연환산 skip.
   let perShareForWeighted: [number, number, number] = annualizedPerShare;
-  let companyNetIncomes: [number, number, number] = finalNetIncomes;
+  // U-20: 영업권 가.(§59③)는 §56① 계산식을 준용하므로 그 계산식의 상증칙 §17의3②(1년 미만 사업연도 1년 환산)도
+  //   회사 전체 순손익액에 연도별로 적용한다. 합병 경로는 아래에서 합산값으로 대체(연환산 skip, 1주당과 같다).
+  let companyNetIncomes: [number, number, number] = [
+    annualizePerShareNetIncome(finalNetIncomes[0], input.fiscalYears[0].fiscalYearStartDate, input.fiscalYears[0].fiscalYearEndDate),
+    annualizePerShareNetIncome(finalNetIncomes[1], input.fiscalYears[1].fiscalYearStartDate, input.fiscalYears[1].fiscalYearEndDate),
+    annualizePerShareNetIncome(finalNetIncomes[2], input.fiscalYears[2].fiscalYearStartDate, input.fiscalYears[2].fiscalYearEndDate),
+  ];
   let mergerResult: UnlistedStockValuationResult["mergerResult"];
   if (input.mergerContext) {
     mergerResult = computeMergerPerShareNetIncome(input.mergerContext);
@@ -299,6 +305,7 @@ export function evaluateUnlistedStockV2(
 
   let finalPerShareValue: number;
   let netAssetFloorApplied = false;
+  let netAssetOnlyBasis: UnlistedStockValuationResult["netAssetOnlyBasis"];
   let treasuryStockApplied: UnlistedStockValuationResult["treasuryStockApplied"];
 
   if (input.treasuryStock?.purpose === "temporary_holding") {
@@ -343,6 +350,7 @@ export function evaluateUnlistedStockV2(
       if (netAssetOnlyUnconditional) {
         finalPerShareValue = netAssetPerShare;
         weightedAvgPerShare = 0; // 미적용 표시
+        netAssetOnlyBasis = "unconditional";
         if (userReason === "liquidation" || userReason === "lt3y" || userReason === "remaining_3y") {
           appliedRules.push(`§54④ ${userReason} — 순자산 단독 (무조건)`);
         }
@@ -350,6 +358,7 @@ export function evaluateUnlistedStockV2(
         // 3·5호 + 평가기준일 2026.2.27. 전: 단서 신설 전이라 무조건 순자산 단독 (부칙 <제36131호> 제11조 · U-03)
         finalPerShareValue = netAssetPerShare;
         weightedAvgPerShare = 0; // 미적용 표시
+        netAssetOnlyBasis = "pre_proviso";
         appliedRules.push(
           `§54④ ${input.netAssetOnlyReason} — 순자산 단독 (평가기준일 2026.2.27. 전 · 단서 신설 전)`,
         );
@@ -357,6 +366,7 @@ export function evaluateUnlistedStockV2(
         // 단서 사유 (3·5호): 가중평균 < 순자산일 때만
         if (weightedAvgPerShare < netAssetPerShare) {
           finalPerShareValue = netAssetPerShare;
+          netAssetOnlyBasis = "proviso_triggered";
           appliedRules.push(
             `§54④ ${input.netAssetOnlyReason} 단서 발동 — 가중평균(${weightedAvgPerShare}) < 순자산(${netAssetPerShare})`,
           );
@@ -531,6 +541,7 @@ export function evaluateUnlistedStockV2(
     premiumPerShare: premium.premiumPerShare,
     finalPerShareForReporting,
     netAssetFloorApplied,
+    netAssetOnlyBasis,
     fiscalYearBreakdowns,
     weightedNetIncomePerShare,
     capitalizationRate: capRate,
@@ -539,6 +550,8 @@ export function evaluateUnlistedStockV2(
       !mergerResult && annualizationApplied.some((a) => a) ? annualizationApplied : undefined,
     annualizedPerShareNetIncome:
       !mergerResult && annualizationApplied.some((a) => a) ? annualizedPerShare : undefined,
+    annualizedCompanyNetIncome:
+      !mergerResult && annualizationApplied.some((a) => a) ? companyNetIncomes : undefined,
     // 합병 합산 echo (mergerContext 입력 시) — 연환산과 상호배타
     mergerApplied: mergerResult ? true : undefined,
     mergerResult,

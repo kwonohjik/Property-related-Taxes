@@ -35,7 +35,12 @@ interface CaseFortyNineFormulaCardProps {
   floor80Applied: boolean;
   acquisitionStdPriceTotal: number;
   acquisitionPrice: number;  // 환산취득가
-  expenses: number;           // §163⑥4 개산공제
+  /** §163⑥4 개산공제 echo(`result.estimatedDeduction`) — 단서가 발동해도 개산공제 산식 값 그대로 */
+  estimatedDeduction: number;
+  /** §97②2호 단서 발동 여부(`result.swapApplied`) */
+  swapApplied: boolean;
+  /** 단서 발동 시 필요경비로 한 실제 필요경비(`result.expenses`) */
+  directExpenses: number;
 }
 
 export function CaseFortyNineFormulaCard({
@@ -53,7 +58,9 @@ export function CaseFortyNineFormulaCard({
   floor80Applied,
   acquisitionStdPriceTotal,
   acquisitionPrice,
-  expenses,
+  estimatedDeduction,
+  swapApplied,
+  directExpenses,
 }: CaseFortyNineFormulaCardProps) {
   const niWeight = isHeavyRE ? 2 : 3;
   const naWeight = isHeavyRE ? 3 : 2;
@@ -156,8 +163,14 @@ export function CaseFortyNineFormulaCard({
         </p>
         <p className="text-fuchsia-700 dark:text-fuchsia-300">
           = 취득기준시가 × 1% = {acquisitionStdPriceTotal.toLocaleString()} × 1% ={" "}
-          <strong>{expenses.toLocaleString()}</strong>
+          <strong>{estimatedDeduction.toLocaleString()}</strong>
         </p>
+        {swapApplied && (
+          <p data-testid="case49-swap-note" className="text-rose-700 dark:text-rose-300">
+            ※ §97②2호 단서 — (③ 환산취득가 + ④ 개산공제)보다 실제 필요경비{" "}
+            <strong>{directExpenses.toLocaleString()}</strong>가 커서 그 금액을 필요경비로 합니다. ③·④는 양도차익에서 빼지 않습니다.
+          </p>
+        )}
       </section>
     </div>
   );

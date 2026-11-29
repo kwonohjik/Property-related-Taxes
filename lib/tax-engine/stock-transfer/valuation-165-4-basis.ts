@@ -125,6 +125,22 @@ export function hasNetAssetZeroFloor(evaluationDate: Date): boolean {
   return evaluationDate.getTime() >= INH_DECREE_55_1_ZERO_FLOOR_EFFECTIVE.getTime();
 }
 
+/**
+ * 가중평균(§165④1호) 산식에 들어가는 1주당 순손익가치·순자산가치 — 0 하한 적용 후 값.
+ * 순손익 음수 → 0(상증령 §56① 후단 준용) · 순자산 음수 → 0(§55① 후단, 2009.2.4.부터).
+ * `calcSection165_4Value`와 결과 카드 echo(U-34·U-37)가 이 함수 하나를 쓴다.
+ */
+export function zeroFlooredSection165_4Inputs(
+  netIncomeValueRaw: number,
+  netAssetValueRaw: number,
+  transferDate: Date,
+): { netIncomeValue: number; netAssetValue: number } {
+  return {
+    netIncomeValue: Math.max(0, netIncomeValueRaw),
+    netAssetValue: hasNetAssetZeroFloor(transferDate) ? Math.max(0, netAssetValueRaw) : netAssetValueRaw,
+  };
+}
+
 export interface Section165_4Value {
   /** 「제4항에 따른 평가액」 — 단서(80% 하한)까지 적용한 최종값 (원 미만 절사) */
   value: number;
@@ -183,10 +199,11 @@ export function calcSection165_4Value(
   //    🔴 **두 하한은 연혁이 다르다** — 제56조 제1항 후단은 **처음부터** 있었고,
   //       제55조 제1항 후단은 **2009.2.4. 신설**이다. 한 덩어리로 걸면 2009 이전 평가에
   //       없던 하한을 소급 적용하게 된다. anchor ZF-9
-  const netIncomeValue = Math.max(0, netIncomeValueRaw);
-  const netAssetValue = hasNetAssetZeroFloor(transferDate)
-    ? Math.max(0, netAssetValueRaw)
-    : netAssetValueRaw;
+  const { netIncomeValue, netAssetValue } = zeroFlooredSection165_4Inputs(
+    netIncomeValueRaw,
+    netAssetValueRaw,
+    transferDate,
+  );
   const weights = getValuationWeights(transferDate);
 
   // 2000.4.3.~2007.2.27. — 「1호 가액(순손익가치)이 순자산가치에 미달하면 순자산가치」 = max.

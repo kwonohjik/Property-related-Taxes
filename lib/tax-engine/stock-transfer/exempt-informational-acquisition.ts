@@ -25,6 +25,7 @@ import {
   calcTransferStdPriceForFaceValue,
   calcAcquisitionStdPerShareSupplementary,
 } from "./stock-valuation-unlisted";
+import { haltAcquisitionValuationEcho } from "./stock-valuation-unlisted-single-side";
 
 export interface InformationalAcquisitionResult {
   acquisitionPrice: number;
@@ -162,6 +163,8 @@ export function computeInformationalAcquisition(
             finalPerShareValue: acqSide.perShare,
             conversionAcqStdPerShare: acqSide.perShare,
             conversionTransferStd: haltTransferStd,
+            // 본체 분기와 같은 결과 카드 산식 echo(U-34) — 종전에는 가중평균·변수값이 없어 카드가 0으로 그렸다
+            ...haltAcquisitionValuationEcho(input, acqSide),
           },
         };
       }

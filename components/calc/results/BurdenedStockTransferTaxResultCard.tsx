@@ -18,7 +18,7 @@
  *     종목이 둘 이상이면 aggregate 경로가 먼저 양도한 종목부터 소진시키므로,
  *     뒤 종목은 0이 되고 카드에 「앞 종목에서 한도 소진」으로 표시된다.)
  *   과세표준 = 양도소득금액 − 기본공제
- *   산출세액 = 과세표준 × 세율 (§104①11)
+ *   산출세액 = 과세표준 × 세율 − 누진공제 (§104①11 — 대주주 3억 초과 구간은 누진공제가 있다, U-46)
  *   지방소득세 = 산출세액 × 10%
  *   합계 = 산출세액 + 지방소득세
  *
@@ -89,6 +89,10 @@ function SingleStockTransferResultCard({
   // 세율 표시
   const appliedRate = (result as { appliedRate?: number }).appliedRate ?? 0;
   const rateDisplay = appliedRate > 0 ? `${(appliedRate * 100).toFixed(0)}%` : "세율";
+  // 누진세율 구간(§104①11호 가목2) 3억 초과 등) — 최고세율만 적으면 표시 산식이 산출세액과 맞지 않는다(U-46)
+  const progressiveDeduction = result.progressiveDeduction ?? 0;
+  // 환산(§176의2②1호)이면 당초 취득가액 입력이 없고, 양도가액(=채무액) 기반이라 따로 안분하지 않는다(U-47)
+  const isEstimated = result.usedEstimatedAcquisition === true;
 
   const totalTax = result.finalTax + result.localIncomeTax;
 
@@ -110,7 +114,7 @@ function SingleStockTransferResultCard({
       <div className="divide-y divide-border">
         <Row label="양도가액 (채무인수액)" value={formatKRW(result.transferPrice)} />
         <Row
-          label="취득가액 (채무비율 안분 후)"
+          label={isEstimated ? "취득가액 (환산취득가)" : "취득가액 (채무비율 안분 후)"}
           value={`(−) ${formatKRW(result.acquisitionPrice)}`}
           sub
           deduction
@@ -142,7 +146,11 @@ function SingleStockTransferResultCard({
         )}
         <Row label="양도소득 과세표준" value={formatKRW(result.taxBase)} highlight />
         <Row
-          label={`산출세액 (세율 ${rateDisplay})`}
+          label={
+            progressiveDeduction > 0
+              ? `산출세액 (세율 ${rateDisplay} · 누진공제 ${formatKRW(progressiveDeduction)})`
+              : `산출세액 (세율 ${rateDisplay})`
+          }
           value={formatKRW(result.calculatedTax)}
         />
         <Row label="결정세액" value={formatKRW(result.finalTax)} highlight />
@@ -163,18 +171,35 @@ function SingleStockTransferResultCard({
           <p className="font-semibold text-emerald-700 dark:text-emerald-300 mb-1">
             산식 상세 (소령 §159①1호 안분)
           </p>
-          <p>
-            채무인수분은 소득세법 §88에 따라 증여자의 유상양도로 봅니다.
-            양도가액 = 채무인수액, 취득가액 = 당초취득가 × <Frac top="채무액" bottom="주식평가액" /> 으로
-            안분합니다.
-          </p>
+          {isEstimated ? (
+            <p data-testid="burdened-stock-formula-estimated">
+              채무인수분은 소득세법 §88에 따라 증여자의 유상양도로 봅니다.
+              양도가액 = 채무인수액, 취득가액 = 양도가액(채무인수액) ×{" "}
+              <Frac top="취득 당시 기준시가" bottom="양도 당시 기준시가" /> (소령 §176의2②1호) — 양도가액이 이미
+              채무액이라 따로 안분하지 않습니다. 필요경비(개산공제) = 취득 당시 기준시가 ×{" "}
+              <Frac top="채무액" bottom="증여가액" /> × 1% (소령 §163⑥ · §159①1호)
+            </p>
+          ) : (
+            <p data-testid="burdened-stock-formula-actual">
+              채무인수분은 소득세법 §88에 따라 증여자의 유상양도로 봅니다.
+              양도가액 = 채무인수액, 취득가액 = 당초 취득가액 × <Frac top="채무액" bottom="증여가액" /> 으로
+              안분합니다.
+            </p>
+          )}
           <p>
             과세 구분: 상장주식 §94①3가목2 (장외양도, 소액주주도 과세)
             / 비상장주식 §94①3나목 (전부 과세)
           </p>
           {appliedRate > 0 && (
-            <p>
-              산출세액: 과세표준 × {rateDisplay} (§104①11)
+            <p data-testid="burdened-stock-tax-formula">
+              {progressiveDeduction > 0 ? (
+                <>
+                  산출세액: 과세표준 {formatKRW(result.taxBase)} × {rateDisplay} − 누진공제{" "}
+                  {formatKRW(progressiveDeduction)} = {formatKRW(result.calculatedTax)} (§104①11)
+                </>
+              ) : (
+                <>산출세액: 과세표준 × {rateDisplay} (§104①11)</>
+              )}
             </p>
           )}
           <p className="text-amber-700 dark:text-amber-400">

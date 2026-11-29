@@ -19,6 +19,7 @@ import {
   BESSHI_P1_SECTION3,
   resolveCapitalDisplay,
 } from "./besshi-form-constants";
+import { resolveNonPremiumRow7Label } from "./besshi-form-constants";
 
 export interface Page1CoverSectionProps {
   input: UnlistedStockValuationInput;
@@ -133,7 +134,7 @@ export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionP
                   />
                 </>
               ) : (
-                <ResultTableRow testid="p1-⑦" cellNum="⑦" label={BESSHI_P1_SECTION3.nonMaxShareholder} value="해당없음" unit="" />
+                <ResultTableRow testid="p1-⑦" cellNum="⑦" label={resolveNonPremiumRow7Label(result.premiumExclusionReason)} value={fmt(result.perShareValueNonMaxShareholder)} />
               )}
               <ResultTableRow testid="p1-⑨" cellNum="⑨" label={BESSHI_P1_SECTION3.reportingValue} value={fmt(result.finalPerShareForReporting)} emphasized />
               <ResultTableRow
