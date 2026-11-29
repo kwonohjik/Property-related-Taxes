@@ -309,7 +309,9 @@ export interface UnlistedStockValuationResult {
   netAssetPerShare: number;            // ④ 1주당 순자산가액
   netIncomePerShare: number;           // ⑤ 1주당 최근 3년 순손익가치
   weightedAvgPerShare: number;         // ⑥-㉠ 가중평균 = (⑤×3 + ④×2)/5 (or 부동산 (⑤×2+④×3)/5)
-  netAssetFloor80: number;             // ⑥-㉡ ④ × 80%
+  netAssetFloor80: number;             // ⑥-㉡ ④ × 하한율 (현행 80%)
+  /** §54① 단서 하한율 echo — 평가기준일 연혁 0(2017.4.1. 전 하한 없음)·0.7(2017.4.1.~2018.3.31.)·0.8 (U-19) */
+  netAssetFloorRate?: 0 | 0.7 | 0.8;
   finalPerShareValue: number;          // ⑥ max(㉠, ㉡)
   perShareValueNonMaxShareholder: number; // ⑦ 비최대주주 1주당 평가액 = ⑥
   premiumPerShare: number;             // ⑧ 최대주주 1주당 평가액 = ⑥ × (1+할증률)

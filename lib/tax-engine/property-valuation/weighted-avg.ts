@@ -17,6 +17,8 @@
  * Plan: docs/00-pm/inheritance-unlisted-stock-valuation-besshi-4-buppyo-3.plan.md
  */
 
+import { applyRate } from "@/lib/tax-engine/tax-utils";
+
 /**
  * 3년 가중평균 산정 — §56①
  *
@@ -72,14 +74,15 @@ export function calcPerShareWeightedValuation(
 }
 
 /**
- * 80% 하한 적용 (§54① 단서) — 별지 1쪽 ⑥-㉡
+ * 순자산가치 하한 적용 (§54① 단서) — 별지 1쪽 ⑥-㉡
  *
  * @param netAssetPerShare ④ 1주당 순자산가치
- * @returns ⑥-㉡ = ④ × 0.80
+ * @param floorRate 하한율 — 평가기준일 연혁(resolveSection54_1FloorRate · U-19). 0이면 하한 없음(0 반환).
+ * @returns ⑥-㉡ = floor(④ × 하한율)
  */
-export function calcNetAssetFloor80(netAssetPerShare: number): number {
-  if (netAssetPerShare <= 0) return 0;
-  return Math.floor(netAssetPerShare * 0.8);
+export function calcNetAssetFloor80(netAssetPerShare: number, floorRate: number): number {
+  if (netAssetPerShare <= 0 || floorRate <= 0) return 0;
+  return applyRate(netAssetPerShare, floorRate);
 }
 
 /**

@@ -30,6 +30,9 @@ import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { resolveSection22MajorShareholder } from "@/lib/tax-engine/inheritance-tax-financial-eligibility";
+import { differenceInCalendarDays } from "@/lib/tax-engine/utc-date";
+import { format } from "@/lib/tax-engine/utc-date";
+import { VALUATION } from "@/lib/tax-engine/legal-codes";
 
 /**
  * 비상장주식 EstateItem에서 비활성 모드의 데이터를 제거해 엔진에 전달할 정제된 객체를 반환.
@@ -105,4 +108,25 @@ export function injectUnlistedV2EvaluationDate(item: EstateItem, fallbackISO?: s
   const evaluationDate = resolveUnlistedV2EvaluationDate(undefined, fallbackISO);
   if (!evaluationDate) return item;
   return { ...item, unlistedStockValuationV2: { ...v2, evaluationDate } };
+}
+
+/**
+ * U-25 — 정식평가(V2) 평가기준일 칸에 남은 날짜가 상속개시일·증여일과 다른지(상증법 §60① 평가기준일 = 상속개시일·증여일).
+ * 칸이 비었거나(④·⑧이 fallback으로 채움) 기준일이 없으면 null. UTC 달력일로 비교한다.
+ * 화면(CorporateInfoSection rose 안내)·⑧(validateUnlistedStockV2 ctx.requireEvaluationDateMatch)이 같은 술어를 쓴다.
+ * 저장값은 고치지 않는다(read-side 판정만).
+ */
+export function unlistedV2EvaluationDateMismatch(
+  evaluationDate: unknown,
+  baseISO?: string,
+): { entered: string; base: string } | null {
+  const entered = toOptionalDate(evaluationDate);
+  const base = toOptionalDate(baseISO);
+  if (!entered || !base || differenceInCalendarDays(entered, base) === 0) return null;
+  return { entered: format(entered, "yyyy-MM-dd"), base: format(base, "yyyy-MM-dd") };
+}
+
+/** U-25 — 평가기준일 불일치 안내 문구(화면·⑧ 공용). 고칠 칸 = 정식평가 1번 섹션 「평가대상 비상장법인」의 평가기준일. */
+export function unlistedV2EvaluationDateMismatchMessage(m: { entered: string; base: string }): string {
+  return `평가기준일(${m.entered})이 상속개시일·증여일(${m.base})과 다릅니다(${VALUATION.EVALUATION_DATE} — 평가기준일은 상속개시일 또는 증여일). 정식평가 1번 섹션 「평가대상 비상장법인」의 평가기준일 칸에서 고치세요.`;
 }

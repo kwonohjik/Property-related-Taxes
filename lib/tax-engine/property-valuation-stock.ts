@@ -7,11 +7,12 @@
  * 비상장주식 (§63 ①1호 다목 + 시행령 §54):
  *   1주당 가치 = (순손익가치 × 3 + 순자산가치 × 2) ÷ 5
  *   부동산과다보유법인: (순손익가치 × 2 + 순자산가치 × 3) ÷ 5
- *   최소값: 순자산가치 × 80%
+ *   최소값: 순자산가치 × 하한율 (§54① 단서 — 평가기준일 연혁: 2017.4.1. 전 없음·2018.3.31.까지 70%·그 뒤 80%, U-19)
  *   최댓값: 순자산가치 × 300% (상한 적용 여부는 실무 논란 → 상한 미적용 원칙)
  */
 
 import { VALUATION } from "./legal-codes";
+import { UNLISTED_STATUTORY_CAPITALIZATION_RATE } from "./legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { applyRate } from "./tax-utils";
 import { decimalizeRatio } from "./tax-utils";
@@ -32,6 +33,11 @@ import type {
   UnlistedNetAssetOnlyReason,
 } from "./types/unlisted-stock-valuation.types";
 import { hasSection54_4Proviso } from "./property-valuation/section-54-4-proviso-era";
+import { resolveSection54_1FloorRate } from "./property-valuation/section-54-1-floor-era";
+import { calcMaxShareholderPremium } from "./property-valuation/max-shareholder-premium";
+import type { MaxShareholderPremiumResult } from "./property-valuation/max-shareholder-premium";
+import { maxShareholderPremiumEraNotices } from "./property-valuation/max-shareholder-premium-era";
+import { SECTION_53_8_2_FAIL_LABELS } from "./data/stock-premium-exclusion-labels";
 
 // ============================================================
 // 비상장주식 평가 가중치 상수 (시행령 §54)
@@ -44,12 +50,6 @@ const GENERAL_NET_ASSET_WEIGHT  = 2;   // 2/5 = 40%
 /** 부동산과다보유법인: 순손익가치 40%, 순자산가치 60% */
 const REAL_ESTATE_HEAVY_INCOME_WEIGHT = 2; // 2/5 = 40%
 const REAL_ESTATE_HEAVY_ASSET_WEIGHT  = 3; // 3/5 = 60%
-
-/** 최소 평가 비율: 순자산가치의 80% */
-const MIN_VALUE_RATE = 0.80;
-
-/** 자본환원율 기본값 (연 10%) */
-const DEFAULT_CAPITALIZATION_RATE = 0.10;
 
 // ============================================================
 // 상장주식 평가 (§63 ①1호 가목) — property-valuation/listed-stock.ts로 분리, 경로 보존 re-export
@@ -205,15 +205,16 @@ export function calcUnlistedStockPerShareValue(
   perShareAssetValue: number;
   perShareWeightedValue: number;
   perShareMinValue: number;
+  /** §54① 단서 하한율 — 평가기준일 연혁(0·0.7·0.8). 날짜 미전달 시 0.8 (U-19) */
+  perShareMinRate: 0 | 0.7 | 0.8;
   perShareFinalValue: number;
   /** 영업권 평가 결과 (§59②) — 산출근거·§55③ 배제 사유 echo */
   goodwill: UnlistedGoodwillResult;
   /** 영업권 포함 후 회사 전체 순자산가액 (㉰ = max(0, netAssetValue + goodwillFinal) — §55① 후단·§55③) */
   netAssetWithGoodwill: number;
 } {
-  const capRate = data.capitalizationRate > 0
-    ? data.capitalizationRate
-    : DEFAULT_CAPITALIZATION_RATE;
+  // 환원율은 상증칙 §17 법정 연 10% 고정 — 저장된 data.capitalizationRate는 읽지 않는다(지우지도 않는다 · U-51)
+  const capRate = UNLISTED_STATUTORY_CAPITALIZATION_RATE;
 
   // 1주당 순손익가치 — 시행령 §54①·§56① (KoreanLaw 검증 mst=283637)
   //
@@ -283,8 +284,9 @@ export function calcUnlistedStockPerShareValue(
     (perShareIncomeValue * iw + perShareAssetValue * aw) / totalWeight,
   );
 
-  // 최소값: 순자산가치의 80% (§54① 단서)
-  const perShareMinValue = applyRate(perShareAssetValue, MIN_VALUE_RATE);
+  // 최소값: 순자산가치 × 하한율 (§54① 단서 — 평가기준일 연혁 · U-19). 하한율 0이면 하한 없음(0).
+  const perShareMinRate = resolveSection54_1FloorRate(evaluationDate);
+  const perShareMinValue = applyRate(perShareAssetValue, perShareMinRate);
 
   // §54④ 순자산가치만 적용 분기 — 1호·2호·6호 무조건, 3호·5호 단서
   let perShareFinalValue: number;
@@ -307,7 +309,7 @@ export function calcUnlistedStockPerShareValue(
         break;
     }
   } else {
-    // 기본 §54① 본칙: max(가중평균, 1주당 순자산가치 × 80%)
+    // 기본 §54① 본칙: max(가중평균, 1주당 순자산가치 × 하한율)
     perShareFinalValue = Math.max(perShareWeightedValue, perShareMinValue);
   }
 
@@ -316,9 +318,83 @@ export function calcUnlistedStockPerShareValue(
     perShareAssetValue,
     perShareWeightedValue,
     perShareMinValue,
+    perShareMinRate,
     perShareFinalValue,
     goodwill,
     netAssetWithGoodwill,
+  };
+}
+
+/** 3년 순손익 모두 0 이하인데 §53⑧1호를 고르지 않아 할증한 경우의 고지 (U-26) */
+export const SIMPLE_PREMIUM_CONTINUOUS_LOSS_CHECK_NOTICE =
+  `확인 필요: 3년 순손익액이 모두 0 이하입니다. ${VALUATION.PREMIUM_EXCLUSION_CONTINUOUS_LOSS}(「법인세법」 제14조제2항에 따른 결손금이 3년 이내 사업연도부터 계속 있는 경우)는 순손익액이 아니라 법인세법상 결손금으로 판정하므로 할증을 자동으로 빼지 않았습니다. 해당하면 배제 사유에서 1호를 고르세요.`;
+
+/** 간편평가(V1) 항목 평가 결과 — 1주당 §54 평가 + §63③ 최대주주 할증 (U-26) */
+export interface UnlistedSimpleStockValuation {
+  perShare: ReturnType<typeof calcUnlistedStockPerShareValue>;
+  /** §63③ 할증 판정 — V2와 같은 calcMaxShareholderPremium 결과 */
+  premium: MaxShareholderPremiumResult;
+  /** 보고용 1주당 평가액 (최대주주등이면 할증 후 ⑧, 아니면 ⑥) */
+  perShareForReporting: number;
+  /** 보유주식 평가액 = 보고용 1주당 × 보유주식수 */
+  totalValue: number;
+  /** 할증 관련 고지 — §53⑧2호 요건 미충족 사유·중견기업/100분의 30 연혁 (V2 warnings와 같은 문구) */
+  premiumNotices: string[];
+}
+
+/**
+ * 간편평가(V1) 비상장주식 평가 — 실제 세액 경로(computeStockValuation)·간편 미리보기·사이드바·결과 평가조서가
+ * 같은 함수를 쓴다(single source · U-26).
+ *
+ * §63③ 할증은 item 수준 키(isMaxShareholder·companySize·premiumExclusionReason·section53_8_2 — 상장주식과 같은 키)로
+ * V2와 같은 `calcMaxShareholderPremium`을 부른다. §53⑧1호(「법인세법」 §14② 결손금 3년 계속)는 V2처럼
+ * 사용자 선언(배제 사유 「§53⑧1호」 선택)으로만 본다 — 순손익액(§56④ 차감 후)은 법인세법 결손금이 아니므로
+ * `deriveContinuousLoss`(§55③3호 영업권 판정용)로 자동 배제하지 않고, 3년 순손익이 모두 0 이하이면 「확인 필요」만 고지한다.
+ * 기업 규모 미입력 최대주주는 할증하지 않는다(⑧·⑫가 입력을 요구 — 상장 `resolveListedPremiumRate`와 같음).
+ */
+export function evaluateUnlistedSimpleStock(
+  item: EstateItem,
+  /** 평가기준일(상속개시일·증여일) — §54① 하한율·§54④ 단서·§53⑧2호·중견기업 연혁 */
+  evaluationDate?: Date,
+): UnlistedSimpleStockValuation | null {
+  const data = item.unlistedStockData;
+  if (!data) return null;
+  const perShare = calcUnlistedStockPerShareValue(data, data.isRealEstateHeavy ?? false, evaluationDate);
+  const applyPremium = !!item.isMaxShareholder && !!item.companySize;
+  const premium = calcMaxShareholderPremium({
+    finalPerShareValue: perShare.perShareFinalValue,
+    isMaxShareholder: applyPremium,
+    companySize: item.companySize ?? "large",
+    // §53⑧1호는 explicitExclusionReason("continuous_loss_3y")으로만 — 자동 판정 없음
+    isContinuousLossLastThreeYears: false,
+    explicitExclusionReason: item.premiumExclusionReason,
+    section53_8_2: item.section53_8_2,
+    valuationDate: evaluationDate,
+  });
+  const premiumNotices: string[] = [];
+  if (premium.section53_8_2FailReason) {
+    premiumNotices.push(SECTION_53_8_2_FAIL_LABELS[premium.section53_8_2FailReason]);
+  }
+  if (applyPremium) {
+    premiumNotices.push(
+      ...maxShareholderPremiumEraNotices({
+        companySize: item.companySize,
+        premiumRate: premium.premiumRate,
+        exclusionReason: premium.exclusionReason,
+        valuationDate: evaluationDate,
+      }),
+    );
+    if (premium.premiumRate > 0 && deriveContinuousLoss(data)) {
+      premiumNotices.push(SIMPLE_PREMIUM_CONTINUOUS_LOSS_CHECK_NOTICE);
+    }
+  }
+  const perShareForReporting = applyPremium ? premium.premiumPerShare : premium.perShareValueNonMaxShareholder;
+  return {
+    perShare,
+    premium,
+    perShareForReporting,
+    totalValue: perShareForReporting * data.ownedShares,
+    premiumNotices,
   };
 }
 
@@ -384,7 +460,7 @@ export function evaluateUnlistedStock(
         label: "1주당 순손익가치",
         amount: perShareIncomeValue,
         lawRef: VALUATION.UNLISTED_FORMULA,
-        note: `가중평균순손익 ÷ 자본환원율 ${(data.capitalizationRate || DEFAULT_CAPITALIZATION_RATE) * 100}%`,
+        note: `가중평균순손익 ÷ 자본환원율 ${UNLISTED_STATUTORY_CAPITALIZATION_RATE * 100}% (${VALUATION.UNLISTED_RATE})`,
       },
       ...(goodwill.goodwillFinal > 0
         ? [

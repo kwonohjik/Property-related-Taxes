@@ -40,7 +40,8 @@ export function familyBusinessTotalAssetsMissing(
 export function stockValuationGateError(
   f: Pick<FormState, "giftItems" | "stockItems" | "giftDate">,
 ): string | null {
-  const ctx = { evaluationDateFallback: f.giftDate || undefined };
+  // U-25 — 증여 마법사(본 건·동시증여 추가 건은 그 건의 giftDate): 평가기준일 ≠ 증여일 차단
+  const ctx = { evaluationDateFallback: f.giftDate || undefined, requireEvaluationDateMatch: true };
   for (const raw of [...f.giftItems, ...f.stockItems]) {
     const it = resolveActiveUnlistedValuation(raw);
     const e = validateUnlistedStockV2(it, ctx) ?? validateListedStockBesshi(it);

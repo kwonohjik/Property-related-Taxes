@@ -87,5 +87,9 @@ export function isSmeReasonWithLargeSize(v: {
   );
 }
 
+/** U-26 — 최대주주등인데 기업 규모 미입력 (비상장 간편평가 ⑧·⑫ 공용 문구 — 상장 ⑧과 같은 요구) */
+export const MAX_SHAREHOLDER_COMPANY_SIZE_REQUIRED_MESSAGE =
+  "§63③ 최대주주 할증 — 기업 규모(중소·중견·대기업)를 선택해야 합니다.";
+
 export const SME_REASON_LARGE_SIZE_MESSAGE =
   "할증 배제 사유 「중소·중견기업」(9호)은 기업 규모로 판정합니다 — 기업 규모를 중소기업·중견기업으로 고르거나 배제 사유를 「배제 사유 없음」으로 바꾸세요.";

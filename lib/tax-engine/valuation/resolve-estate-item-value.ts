@@ -28,7 +28,7 @@
 import {
   evaluateListedStockValue,
   evaluateListedStock,
-  calcUnlistedStockPerShareValue,
+  evaluateUnlistedSimpleStock,
 } from "@/lib/tax-engine/property-valuation-stock";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import { applyCapitalIncreaseShareValuation } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
@@ -66,7 +66,7 @@ export function resolveUnlistedDisplayMode(item: EstateItem): "simple" | "formal
  *
  * - 상장: listedStockAvgPrice × listedStockShares (§63①1가)
  * - 비상장 formal(V2): evaluateUnlistedStockV2 → totalValuation (시행령 §54)
- * - 비상장 simple(V1): calcUnlistedStockPerShareValue × ownedShares (시행령 §54)
+ * - 비상장 simple(V1): evaluateUnlistedSimpleStock — §54 1주당 × §63③ 할증 × ownedShares (U-26)
  * - 기타·에러: 0
  *
  * 정밀도: Math.floor는 엔진 내부에서 처리됨.
@@ -131,12 +131,8 @@ export function computeStockValuation(item: EstateItem, valuationDate?: string):
       if (d.totalShares > 0 && d.ownedShares > 0) {
         // 부동산과다보유법인(시행령 §54① 본문 괄호) 가중치 반전 반영. 미지정 시 false(일반 법인).
         // §54④ 단서 연혁 게이트(U-03)용 평가기준일 — 상속개시일·증여일
-        const result = calcUnlistedStockPerShareValue(
-          d,
-          d.isRealEstateHeavy ?? false,
-          toOptionalDate(valuationDate),
-        );
-        return result.perShareFinalValue * d.ownedShares;
+        // §63③ 최대주주 할증도 V2와 같은 함수로 적용 (U-26)
+        return evaluateUnlistedSimpleStock(item, toOptionalDate(valuationDate))?.totalValue ?? 0;
       }
     }
   }

@@ -26,6 +26,8 @@ import {
 import { evaluateConvertibleBond } from "./property-valuation-convertible-bond";
 import { evaluateTrustBenefit } from "./property-valuation-trust-benefit";
 import { evaluatePeriodicPayment } from "./property-valuation-periodic";
+import { section54_1EraNotices } from "./property-valuation/section-54-1-floor-era";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 
 export { evaluateReceivable, resolveReceivableRecoveryYears, evaluateConvertibleBond };
 export { evaluateTrustBenefit, evaluatePeriodicPayment };
@@ -573,10 +575,15 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
         lawRef: isListed ? VALUATION.LISTED_STOCK : VALUATION.UNLISTED_FORMULA,
       },
     ],
-    warnings:
-      amount === 0
+    warnings: [
+      ...(amount === 0
         ? ["주식 평가액 0 — 입력(주식 수·시세 또는 순손익·순자산가치)을 확인하세요."]
-        : [],
+        : []),
+      // 간편평가(V1) §54 보충적 평가 경로 — V2 orchestrator와 같은 §54①·④ 연혁 고지 (U-19)
+      ...(!isListed && method === "book_value" && item.unlistedStockData
+        ? section54_1EraNotices(toOptionalDate(valuationDate))
+        : []),
+    ],
   };
 }
 

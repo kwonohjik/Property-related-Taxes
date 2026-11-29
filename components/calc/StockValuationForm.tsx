@@ -14,7 +14,7 @@
 
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
-import { calcUnlistedStockPerShareValue } from "@/lib/tax-engine/property-valuation-stock";
+import { evaluateUnlistedSimpleStock } from "@/lib/tax-engine/property-valuation-stock";
 import { computeStockValuation, resolveUnlistedDisplayMode } from "@/lib/calc/stock-valuation";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { StockItemTableView } from "@/components/calc/inheritance/stock/StockItemTableView";
@@ -63,12 +63,8 @@ function TotalStockValue({ items, valuationDate }: StockTotal) {
         }
       } else if (item.unlistedStockData) {
         try {
-          const preview = calcUnlistedStockPerShareValue(
-            item.unlistedStockData,
-            item.unlistedStockData.isRealEstateHeavy ?? false,
-            toOptionalDate(valuationDate), // §54④ 단서 연혁 (U-03)
-          );
-          total += preview.perShareFinalValue * item.unlistedStockData.ownedShares;
+          // §54④ 단서 연혁 (U-03) · §63③ 최대주주 할증 (U-26) — 세액 경로와 같은 함수
+          total += evaluateUnlistedSimpleStock(item, toOptionalDate(valuationDate))?.totalValue ?? 0;
         } catch {
           // 입력 미완성 — 무시
         }

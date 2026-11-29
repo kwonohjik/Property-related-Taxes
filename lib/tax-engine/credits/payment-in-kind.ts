@@ -10,6 +10,7 @@
  */
 import { safeMultiplyThenDivide } from "../tax-utils";
 import { buildSummaryCategory } from "../inheritance-asset-category";
+import { TAX_CREDIT } from "../legal-codes";
 import type {
   PaymentInKindAssets,
   PaymentInKindInput,
@@ -93,6 +94,8 @@ export function calcPaymentInKindAssessment(
     grossFinancialValue,
     financialInstitutionDebt,
     heirResidenceValue,
+    unlistedStockNetOfSecured,
+    heirResidenceNetOfSecured,
     ineligibleManagementValue,
   } = assets;
 
@@ -125,9 +128,10 @@ export function calcPaymentInKindAssessment(
   const allowedLimit = Math.max(0, Math.min(limit1, limit2));
 
   // 비상장 캡 (§73④, 기준=상속세 과세가액 taxableEstateValue)
+  //   U-48: 과세가액은 이미 §14 채무를 뺀 값 — 빼는 비상장·거주주택 가액도 「해당 자산에 담보된 채무액을 차감한 가액」(순액)
   const unlistedStockCap = Math.max(
     0,
-    finalTax - (taxableEstateValue - unlistedStockValue - heirResidenceValue),
+    finalTax - (taxableEstateValue - unlistedStockNetOfSecured - heirResidenceNetOfSecured),
   );
 
   // 충당순서 (상증령 §74②)
@@ -164,6 +168,12 @@ export function calcPaymentInKindAssessment(
   if (ineligibleManagementValue > 0) {
     warnings.push(
       "관리·처분 부적당 재산은 물납 청구액에서 제외됩니다(상증령 §73③·§71①).",
+    );
+  }
+  // 비상장주식이 없으면 §73④ 한도가 걸리지 않으므로 안내하지 않는다
+  if (assets.section73_4LeaseDepositDeducted && unlistedStockValue > 0) {
+    warnings.push(
+      `비상장주식 물납 한도(${TAX_CREDIT.PAYMENT_IN_KIND_UNLISTED_CAP})는 비상장주식·상속인 거주주택 가액에서 그 자산에 연결해 공제한 채무(저당 채무 + 임대보증금)를 뺀 가액으로 계산했습니다. 임대보증금이 「해당 자산에 담보된 채무액」에 들어가는지는 확인 필요합니다.`,
     );
   }
   if (eligible && eligibleRealSec < allowedLimit) {
@@ -276,6 +286,19 @@ export function derivePaymentInKindAssets(
   let eligibleSecuritiesValue = 0;
   let governmentBondValue = 0;
   let grossFinancialValue = 0;
+  // U-48 §73④ — 자산별 연결 §14 자동공제 채무(collateralDebtDetail.amount = 저당 + 임대보증금 · 공제를 켠 항목만)
+  const securedDebtById = new Map<string, number>();
+  for (const d of result.collateralDebtDetail ?? []) {
+    securedDebtById.set(d.estateItemId, (securedDebtById.get(d.estateItemId) ?? 0) + d.amount);
+  }
+  let unlistedStockNetOfSecured = 0;
+  let heirResidenceNetOfSecured = 0;
+  let section73_4LeaseDepositDeducted = false;
+  const netOfSecured = (item: EstateItem, v: number): number => {
+    const debt = securedDebtById.get(item.id) ?? 0;
+    if (debt > 0 && (item.leaseDeposit ?? 0) > 0) section73_4LeaseDepositDeducted = true;
+    return Math.max(0, v - debt);
+  };
   for (const item of estateItems) {
     const v = valById.get(item.id) ?? 0;
     // §74①2호 본문 국채·공채 — 카테고리(§22 기준 "financial")와 무관하게 flag가 우선한다.
@@ -304,7 +327,10 @@ export function derivePaymentInKindAssets(
         realEstateValue += v;
         // §74②6호 상속인 거주주택 — realEstateValue에 유지(요건1 분자, §73①1호)하되
         // 별도 추적(충당순서 3호서 제외·6호 분리 + §73④ 캡 차감). subset 태그 (KoreanLaw §73·§74 검증 2026-06-19)
-        if (item.isHeirResidenceProperty) heirResidenceValue += v;
+        if (item.isHeirResidenceProperty) {
+          heirResidenceValue += v;
+          heirResidenceNetOfSecured += netOfSecured(item, v);
+        }
         break;
       case "financial":
         // §73⑤ 금융재산(금전·예금·보험금·특정금전신탁 등) gross — 금융회사 채무는 아래 별도 합산
@@ -322,6 +348,7 @@ export function derivePaymentInKindAssets(
         break;
       case "unlistedStock":
         unlistedStockValue += v;
+        unlistedStockNetOfSecured += netOfSecured(item, v);
         break;
       case "other":
         break; // 충당 불가 — 분자·금융재산 어디에도 미산입(분모 estateBase에는 grossEstateValue로 반영)
@@ -342,6 +369,9 @@ export function derivePaymentInKindAssets(
     grossFinancialValue,
     financialInstitutionDebt,
     heirResidenceValue, // 갭4: isHeirResidenceProperty flag로 자동도출 (subset)
+    unlistedStockNetOfSecured, // U-48 §73④ 전용 순액
+    heirResidenceNetOfSecured, // U-48 §73④ 전용 순액
+    ...(section73_4LeaseDepositDeducted ? { section73_4LeaseDepositDeducted: true as const } : {}),
     ineligibleManagementValue,
   };
 }

@@ -30,7 +30,11 @@ export const unlistedStockDataSchema = z.object({
    * → UI에서 음수를 그대로 입력받고 계산 단계에서만 0 귀결하므로 nonnegative 제약 해제.
    */
   netAssetValue: z.number(),
-  capitalizationRate: z.number().min(0.01).max(1).default(0.10),
+  /**
+   * 환원율 — 상증칙 §17 법정 연 10% 고정이라 엔진이 읽지 않는다(U-51 · 저장값 보존).
+   * 화면 칸이 없으므로 범위 검사를 하지 않는다 — 예전 기록의 값(150% 등)으로 400이 나면 고칠 칸이 없다.
+   */
+  capitalizationRate: z.number().default(0.10),
   /**
    * 부동산과다보유법인 여부 (상증령 §54① 본문 괄호 — 가중치 2:3).
    * ⚠️ plain z.object는 미정의 키를 침묵 제거하므로, 엔진 도달 위해 스키마에 반드시 선언.

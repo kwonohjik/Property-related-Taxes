@@ -46,8 +46,21 @@ export interface PaymentInKindAssets {
    * §22 순금융재산공제의 금융채무(DerivedCollateralDebt.financialDebtAmount)와 동일 근거.
    */
   financialInstitutionDebt: number;
-  /** §73④ 차감 — 상속개시일 현재 상속인 거주 주택·부수토지 (담보채무 차감) */
+  /**
+   * 상속개시일 현재 상속인 거주 주택·부수토지 평가액 **총액** — 충당순서(§74②3호 제외·6호)용.
+   * §73④ 캡은 아래 `heirResidenceNetOfSecured`(담보채무 차감)를 쓴다.
+   */
   heirResidenceValue: number;
+  /**
+   * U-48 — §73④ 전용 순액: 비상장주식 가액에서 그 자산에 연결된 §14 자동공제 채무(collateralDebtDetail.amount
+   * = 저당 채무 + 임대보증금, 공제를 켠 항목만)를 자산별로 max(0, 평가액 − 채무) 해 합한 값.
+   * 「비상장주식등과 … 주택 및 그 부수토지의 가액(해당 자산에 담보된 채무액을 차감한 가액을 말한다)」.
+   */
+  unlistedStockNetOfSecured: number;
+  /** U-48 — §73④ 전용 순액: 상속인 거주 주택·부수토지 (자산별 max(0, 평가액 − 연결 §14 자동공제 채무)) */
+  heirResidenceNetOfSecured: number;
+  /** U-48 — §73④ 순액에서 뺀 채무에 임대보증금이 들어 있음(결과 「확인 필요」 안내). 없으면 생략 */
+  section73_4LeaseDepositDeducted?: true;
   /** §73③·§71 관리처분 부적당으로 청구액에서 제외할 부동산·유가증권 가액 (보정 입력) */
   ineligibleManagementValue: number;
 }

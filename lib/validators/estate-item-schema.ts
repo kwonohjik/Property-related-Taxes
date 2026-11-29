@@ -13,6 +13,9 @@ import { unlistedStockValuationV2Schema } from "./unlisted-stock-valuation-v2.sc
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { MAX_SHAREHOLDER_COMPANY_SIZE_REQUIRED_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export { heirAllocationSchema } from "./estate-item-base-schema";
 
@@ -27,6 +30,42 @@ export const apartmentItemSchema = baseItemSchema.extend({
 export const buildingItemSchema = baseItemSchema.extend({
   category: z.literal("real_estate_building"),
 });
+
+/**
+ * §63③ 최대주주 할증 item 수준 키 — 상장주식과 비상장 간편평가(V1)가 같은 키를 쓴다(U-26).
+ * ⚠️ discriminatedUnion 각 자산 스키마에 선언하지 않으면 z.object가 침묵 strip → 엔진 미도달(⑫).
+ */
+const stockPremiumFields = {
+  isMaxShareholder: z.boolean().optional(),
+  companySize: z.enum(["small", "medium", "large"]).optional(),
+  // §53⑧ 배제사유 — 공용 코드. 레거시(art53_8_*·smb_med)는 preprocess로 매핑(저장값 호환).
+  premiumExclusionReason: z
+    .preprocess(
+      (v) => (typeof v === "string" ? migrateListedPremiumReason(v) : v),
+      z.enum([
+        "none",
+        "continuous_loss_3y",
+        "all_sold_within_6m",
+        "calc_gift_profit",
+        "subsidiary_other_max",
+        "all_negative_op_income_3y",
+        "liquidation_confirmed",
+        "not_max_after_succession",
+        "deemed_gift_nominee",
+        "small_medium_enterprise",
+      ]),
+    )
+    .optional(),
+  // §53⑧2호 전부매각 보조입력 (⑫ Zod 입력객체)
+  section53_8_2: z
+    .object({
+      allSharesSold: z.boolean(),
+      meetsArticle49_1_1: z.boolean(),
+      saleContractDate: z.union([z.string(), z.date()]),
+      transferType: z.enum(["inheritance", "gift"]),
+    })
+    .optional(),
+};
 
 export const listedStockItemSchema = baseItemSchema.extend({
   category: z.literal("listed_stock"),
@@ -59,36 +98,8 @@ export const listedStockItemSchema = baseItemSchema.extend({
   capitalIncreaseDate: z.union([z.string(), z.date()]).optional(),
   mergerDate: z.union([z.string(), z.date()]).optional(),
 
-  // §63③ 최대주주 할증
-  isMaxShareholder: z.boolean().optional(),
-  companySize: z.enum(["small", "medium", "large"]).optional(),
-  // §53⑧ 배제사유 — 공용 코드. 레거시(art53_8_*·smb_med)는 preprocess로 매핑(저장값 호환).
-  premiumExclusionReason: z
-    .preprocess(
-      (v) => (typeof v === "string" ? migrateListedPremiumReason(v) : v),
-      z.enum([
-        "none",
-        "continuous_loss_3y",
-        "all_sold_within_6m",
-        "calc_gift_profit",
-        "subsidiary_other_max",
-        "all_negative_op_income_3y",
-        "liquidation_confirmed",
-        "not_max_after_succession",
-        "deemed_gift_nominee",
-        "small_medium_enterprise",
-      ]),
-    )
-    .optional(),
-  // §53⑧2호 전부매각 보조입력 (⑫ Zod 입력객체)
-  section53_8_2: z
-    .object({
-      allSharesSold: z.boolean(),
-      meetsArticle49_1_1: z.boolean(),
-      saleContractDate: z.union([z.string(), z.date()]),
-      transferType: z.enum(["inheritance", "gift"]),
-    })
-    .optional(),
+  // §63③ 최대주주 할증 — 비상장 간편평가(V1)와 같은 item 수준 키 (U-26)
+  ...stockPremiumFields,
 
   // §63②3호 미상장 신주 — 갑지 ⑪⑬
   priorDividendRate: z.number().nonnegative().optional(),
@@ -139,6 +150,8 @@ export const unlistedStockItemSchema = baseItemSchema.extend({
    *    V1+V2 객체 공존 시 라우팅 오판 위험 → 엔진 도달 위해 스키마 선언 (14지점 ⑫).
    */
   unlistedValuationMode: z.enum(["simple", "formal"]).optional(),
+  // §63③ 최대주주 할증 — 간편평가(V1)에서만 엔진이 읽는다 (정식평가는 V2 안의 같은 키 · U-26)
+  ...stockPremiumFields,
 }).superRefine((item, ctx) => {
   // V1·V2 둘 중 하나는 필수
   if (!item.unlistedStockData && !item.unlistedStockValuationV2) {
@@ -147,6 +160,23 @@ export const unlistedStockItemSchema = baseItemSchema.extend({
       path: ["unlistedStockData"],
       message: "비상장주식은 legacy 입력 또는 V2 입력 중 하나는 필수입니다.",
     });
+  }
+  // U-26 — 간편평가 §63③ 할증 입력 (⑧ unlistedSimplePremiumError와 같은 술어·모드 판정)
+  if (resolveUnlistedDisplayMode(item as unknown as EstateItem) === "simple") {
+    if (item.isMaxShareholder && !item.companySize) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["companySize"],
+        message: MAX_SHAREHOLDER_COMPANY_SIZE_REQUIRED_MESSAGE,
+      });
+    }
+    if (isSmeReasonWithLargeSize(item)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["premiumExclusionReason"],
+        message: SME_REASON_LARGE_SIZE_MESSAGE,
+      });
+    }
   }
 });
 

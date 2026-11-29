@@ -124,6 +124,8 @@ export interface UnlistedStockV2CardProps {
    * StockValuationForm이 mode("inheritance"|"gift")를 주입. 기본 상속.
    */
   taxKind?: "inheritance" | "gift";
+  /** U-25 — 상속·증여 마법사에서 true: 평가기준일 ≠ valuationDate(상속개시일·증여일) rose 안내. 평가 도구는 false. */
+  evaluationDateMustMatch?: boolean;
   /**
    * §22② 토글 표시값 — 부모(StockItemEditor)가 EstateItem 기준 활성 모드 판정(resolveSection22MajorShareholder)을 넘긴다.
    * 정식 화면에는 직속 칸이 없어 잔존 직속 값까지 엔진과 같게 보여야 한다(Q-U24-2). 미전달이면 V2 칸 값.
@@ -140,6 +142,7 @@ export function UnlistedStockV2Card({
   historyExcludeIds = [],
   valuationDate,
   taxKind = "inheritance",
+  evaluationDateMustMatch = false,
   section22Checked,
   onSection22Change,
 }: UnlistedStockV2CardProps) {
@@ -321,6 +324,7 @@ export function UnlistedStockV2Card({
         businessStartDate={input.businessStartDate}
         evaluationDate={input.evaluationDate}
         evaluationDateFallback={valuationDate}
+        evaluationDateMustMatch={evaluationDateMustMatch}
         faceValuePerShare={input.faceValuePerShare}
         totalShares={input.totalShares}
         ownedShares={input.ownedShares}
@@ -385,7 +389,7 @@ export function UnlistedStockV2Card({
         crossHoldingInjectionNames={crossHoldingInjectionNames}
       />
 
-      {/* 6-2. 다른 비상장법인 주식 보유 (§54③ 10%↓ / 평가준칙 §60² 10%↑·상호출자) — 순자산 ②평가차액 자동 주입
+      {/* 6-2. 다른 비상장법인 주식 보유 (§54③ 10%↓ / 평가준칙 §60² 10%↑·상호출자) — 10% 초과 + 상호출자(상대 법인 정보 입력) 행만 순자산 ②평가차액 자동 주입(10% 초과 비상호출자는 직접 산정 amber 안내 · 10% 이하는 고지만 · U-28)
           순서: 평가차액(5)·순자산가액(6) 뒤 — 상호출자 연립식이 그 둘로 만든 순자산(주입 전)을 입력으로 쓴다
           (unlisted-orchestrator STEP 6). 5번 행의 「연결할 보유주식」 선택지는 여기서 채운다(5번 0건 안내가 이 id로 이동). */}
       <div id={holdingSectionId} className="scroll-mt-24">

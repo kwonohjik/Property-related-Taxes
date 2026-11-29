@@ -197,7 +197,7 @@ export function validateInheritanceTaxInput(
   }
   // 비상장주식 V2 입력 검증 (Phase 5-A)
   // ctx.evaluationDateFallback = deathDate — UI display fallback과 동일 fallback 인식 (CLAUDE.md ⑧)
-  const evalCtx = { evaluationDateFallback: input.deathDate };
+  const evalCtx = { evaluationDateFallback: input.deathDate, requireEvaluationDateMatch: true }; // U-25
   for (const item of input.estateItems) {
     const e = validateUnlistedStockV2(item, evalCtx);
     if (e) return e;

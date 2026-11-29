@@ -89,7 +89,7 @@ describe("[U-7] 사례 2 — 가중평균 본칙 + 80% 하한 미발동", () => 
     // (4,840×3 + 5,000×2)/5 = (14,520 + 10,000)/5 = 4,904
     expect(weighted).toBe(4_904);
 
-    const floor80 = calcNetAssetFloor80(naPerShare);
+    const floor80 = calcNetAssetFloor80(naPerShare, 0.8);
     expect(floor80).toBe(4_000); // 5,000 × 0.8
 
     const final = calcFinalPerShareValue(weighted, floor80);
@@ -131,7 +131,7 @@ describe("[U-8] 사례 3 — 순자산 음수 0 처리 (손계산 정합)", () =
     // (2,000×3 + 0×2)/5 = 6,000/5 = 1,200
     expect(weighted).toBe(1_200);
 
-    const floor80 = calcNetAssetFloor80(netAssetPerShare);
+    const floor80 = calcNetAssetFloor80(netAssetPerShare, 0.8);
     expect(floor80).toBe(0);
 
     const final = calcFinalPerShareValue(weighted, floor80);
