@@ -69,12 +69,13 @@ const mockRecords = vi.hoisted(() => [
       ],
     },
     resultData: {
-      estateValuations: [
+      // 엔진 결과 키 = valuationResults · breakdown 행 = { label, amount }
+      valuationResults: [
         {
           estateItemId: "item-1",
           method: "book_value",
           valuatedAmount: 340_392_000,
-          breakdown: [{ label: "1주당 평가액 ⑥", value: 10_910 }],
+          breakdown: [{ label: "1주당 평가액 ⑥", amount: 10_910 }],
         },
       ],
     },

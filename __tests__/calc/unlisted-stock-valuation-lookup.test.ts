@@ -78,14 +78,16 @@ function makeRecord(
         },
       })),
     },
+    // 엔진 결과 키 = valuationResults · breakdown 행 = CalculationStep { label, amount }
+    //   (종전 픽스처 estateValuations·value는 엔진이 만든 적 없는 모양이라 금액 읽기 결함을 가렸다)
     resultData: {
-      estateValuations: items.map((it) => ({
+      valuationResults: items.map((it) => ({
         estateItemId: it.id,
         method: "book_value",
         valuatedAmount: 340_392_000,
         breakdown: [
-          { label: "1주당 평가액 ⑥", value: 10_910 },
-          { label: "1주당 순자산가치 ④", value: 9_787 },
+          { label: "1주당 평가액 ⑥", amount: 10_910 },
+          { label: "1주당 순자산가치 ④", amount: 9_787 },
         ],
       })),
     },

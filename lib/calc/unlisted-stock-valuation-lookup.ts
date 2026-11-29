@@ -3,7 +3,7 @@
  *
  * 책임:
  *   1. IndexedDB의 상속·증여 이력에서 비상장주식 평가 후보 추출
- *   2. 다중 자산(estateItems[] / giftItems[]) 각각을 독립 후보로 분리
+ *   2. 다중 자산(estateItems[] / giftItems[] / stockItems[] / 동시증여 추가 건) 각각을 독립 후보로 분리
  *   3. UnlistedStockCandidate → Partial<UnlistedStockValuationInput> 변환 (Q1 B안 — 법인 정보만)
  *
  * 정책:
@@ -102,32 +102,58 @@ interface UnlistedStockV2Lite {
   [k: string]: unknown;
 }
 
-/**
- * record.inputData에서 비상장주식 V2 자산 목록을 추출.
- * 상속세: estateItems[] / 증여세: giftItems[]
- */
-function extractUnlistedStockItems(input: Record<string, unknown> | undefined): EstateItemLite[] {
-  if (!input) return [];
-  const candidates: EstateItemLite[] = [];
-  for (const key of ["estateItems", "giftItems"]) {
-    const arr = input[key];
-    if (Array.isArray(arr)) {
-      for (const item of arr) {
-        if (item && typeof item === "object") {
-          candidates.push(item as EstateItemLite);
-        }
-      }
+interface ExtractedStockItem {
+  item: EstateItemLite;
+  /**
+   * resultData(그 이력의 엔진 결과)에 이 항목의 평가액이 있을 수 있는가.
+   * 동시증여 추가 건은 false — 자동 저장 resultData는 건 0 결과만 담는다
+   * (`GiftTaxForm.tsx` useAutoSaveCalculation `resultData: result`, 추가 건 결과는 `simultaneousResults` state).
+   */
+  inMainResult: boolean;
+}
+
+const ITEM_KEYS = ["estateItems", "giftItems", "stockItems"] as const;
+
+function pushItems(
+  out: ExtractedStockItem[],
+  form: Record<string, unknown>,
+  inMainResult: boolean,
+): void {
+  for (const key of ITEM_KEYS) {
+    const arr = form[key];
+    if (!Array.isArray(arr)) continue;
+    for (const item of arr) {
+      if (item && typeof item === "object") out.push({ item: item as EstateItemLite, inMainResult });
     }
   }
-  return candidates;
 }
 
 /**
- * record.resultData에서 특정 EstateItem의 평가 결과(1주당·총액) 추출.
- * itemId 매칭 — orchestrator가 estateItemId로 키.
+ * record.inputData(마법사 폼 전체 — 자동 저장 `inputData: form`)에서 자산 목록을 추출.
+ *   - 상속: estateItems[] + stockItems[] (주식은 stockItems — `InheritanceTaxForm` buildInput이 둘을 합쳐 엔진에 넘긴다)
+ *   - 증여: giftItems[] + stockItems[] + 동시증여 추가 건 simultaneousGiftForms[].{giftItems, stockItems}
+ *   - 레거시 모양(주식이 estateItems·giftItems 안에 있던 이력)도 같은 키로 읽힌다.
+ */
+function extractUnlistedStockItems(input: Record<string, unknown> | undefined): ExtractedStockItem[] {
+  if (!input) return [];
+  const out: ExtractedStockItem[] = [];
+  pushItems(out, input, true);
+  const subs = input.simultaneousGiftForms;
+  if (Array.isArray(subs)) {
+    for (const sub of subs) {
+      if (sub && typeof sub === "object") pushItems(out, sub as Record<string, unknown>, false);
+    }
+  }
+  return out;
+}
+
+/**
+ * record.resultData(엔진 결과 — InheritanceTaxResult·GiftTaxResult)에서 특정 항목의 평가 결과 추출.
+ * `valuationResults[].estateItemId` = 폼 항목 id(`evaluateAllEstateItems`가 item.id를 싣는다).
  *
- * 결과 구조: { estateValuations: [{ estateItemId, valuatedAmount, breakdown }] }
- *   또는 { result: { estateValuations: [...] } }
+ * 결과 구조: { valuationResults: [{ estateItemId, valuatedAmount, breakdown: [{ label, amount }] }] }
+ *   또는 { result: { valuationResults: [...] } }
+ * 매칭 실패 → null(금액 없음). 금액을 추정하지 않는다.
  */
 function extractItemResult(
   resultData: Record<string, unknown> | undefined,
@@ -139,7 +165,7 @@ function extractItemResult(
       ? (resultData.result as Record<string, unknown>)
       : resultData;
 
-  const valuations = root.estateValuations;
+  const valuations = root.valuationResults;
   if (!Array.isArray(valuations)) return null;
   const matched = valuations.find(
     (v) =>
@@ -150,7 +176,7 @@ function extractItemResult(
   const totalValuation =
     typeof matched.valuatedAmount === "number" ? matched.valuatedAmount : 0;
 
-  // breakdown에서 "1주당 평가액 ⑥" 라벨로 추출 (정확한 매칭 — Page1CoverSection 라벨과 동일)
+  // breakdown에서 "1주당 평가액 ⑥" 라벨로 추출 (엔진 `evaluateUnlistedStockV2AsPropertyResult` 행 — CalculationStep.amount)
   let finalPerShareValue = 0;
   const breakdown = matched.breakdown;
   if (Array.isArray(breakdown)) {
@@ -161,8 +187,8 @@ function extractItemResult(
         typeof (b as Record<string, unknown>).label === "string" &&
         ((b as Record<string, unknown>).label as string).includes("1주당 평가액"),
     ) as Record<string, unknown> | undefined;
-    if (perShareRow && typeof perShareRow.value === "number") {
-      finalPerShareValue = perShareRow.value;
+    if (perShareRow && typeof perShareRow.amount === "number") {
+      finalPerShareValue = perShareRow.amount;
     }
   }
 
@@ -301,11 +327,12 @@ function restoreUnlistedStockInput(raw: UnlistedStockV2Lite): UnlistedStockValua
  * 알고리즘 (Design §2):
  *   1. taxType !== inheritance && !== gift → silent skip
  *   2. clientId !== currentClientId → warnings.different_client
- *   3. inputData에서 활성 모드 unlistedStockValuationV2 자산 추출 (estateItems / giftItems 양쪽 · 간편평가의 잔존 V2 제외)
+ *   3. inputData에서 활성 모드 unlistedStockValuationV2 자산 추출 (estateItems / giftItems / stockItems /
+ *      simultaneousGiftForms[] · 간편평가의 잔존 V2 제외)
  *   4. 각 자산을 독립 후보로 분리 (calculationId = `${recordId}-${itemId}`)
  *   5. corpName 누락 → warnings.corp_missing
  *   6. totalShares/ownedShares 누락 → warnings.input_missing
- *   7. result 누락 → 카드는 표시하되 finalPerShareValue·totalValuation = 0 (warnings 미푸시)
+ *   7. result 누락·id 매칭 실패·동시증여 추가 건 → 카드는 표시하되 finalPerShareValue·totalValuation = 0 (warnings 미푸시)
  *   8. excludeCalculationIds 포함 → warnings.excluded
  *   9. currentCorpName 지정 + 불일치 → warnings.different_corp (silent — UI에서 "다른 법인" 그룹)
  *
@@ -337,7 +364,7 @@ export function filterUnlistedStockCandidates(
     const input = record.inputData as Record<string, unknown> | undefined;
     const items = extractUnlistedStockItems(input);
 
-    for (const item of items) {
+    for (const { item, inMainResult } of items) {
       if (item.category !== "unlisted_stock") continue;
       const itemId = typeof item.id === "string" ? item.id : "";
       const calcId = `${record.id}-${itemId}`;
@@ -411,9 +438,9 @@ export function filterUnlistedStockCandidates(
       const evalDate = fullInput.evaluationDate;
       const evalDateIso = evalDate.toISOString().slice(0, 10);
 
-      // 결과 추출 (없으면 0 — 카드는 표시)
+      // 결과 추출 (없으면 0 — 카드는 표시). 추가 건은 resultData에 그 건 결과가 없다.
       const resultData = record.resultData as Record<string, unknown> | undefined;
-      const itemResult = extractItemResult(resultData, itemId);
+      const itemResult = inMainResult ? extractItemResult(resultData, itemId) : null;
 
       candidates.push({
         calculationId: calcId,
