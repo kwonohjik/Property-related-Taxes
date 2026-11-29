@@ -33,6 +33,7 @@ import type { EstateItem, UnlistedStockData, UnlistedAssetValueOnlyReason } from
 import { UnlistedStockSpecialReasonSection } from "@/components/calc/inheritance/UnlistedStockSpecialReasonSection";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { section54_4BasisText } from "@/lib/tax-engine/data/section-54-4-basis-labels";
 
 // ============================================================
 // §54④ 호별 분류 — 1·2·6호(무조건 순자산) / 3·5호(단서 조건부) / undefined(본칙)
@@ -157,15 +158,6 @@ const GOODWILL_EXCLUSION_LABEL: Record<
   real_estate_80: "부동산 80% 이상 (§55③ 1호)",
   lt3y: "사업개시 3년 미만 (§55③ 2호)",
   continuous_loss_3y: "직전 3년 계속 결손 (§55③ 3호)",
-};
-
-// U-27: §54④ 사유의 호 — 사유가 있으면 80% 하한(§54① 단서)·적자 경고 대신 이 호로 평가 결과를 적는다
-const SECTION_54_4_HO: Record<UnlistedAssetValueOnlyReason, string> = {
-  liquidation: "1호",
-  lt3y: "2호",
-  real_estate_80: "3호",
-  stock_80: "5호",
-  remaining_3y: "6호",
 };
 
 interface UnlistedPreviewProps {
@@ -294,10 +286,7 @@ export function UnlistedStockPreview({
           data-testid="simple-preview-section-54-4-basis"
           className="text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 rounded px-2 py-1 mt-1"
         >
-          ℹ️ §54④ {SECTION_54_4_HO[assetValueOnlyReason]} —{" "}
-          {preview.perShareFinalValue === preview.perShareAssetValue
-            ? "1주당 순자산가치로 평가"
-            : "가중평균 ≥ 1주당 순자산가치 — 가중평균으로 평가 (단서)"}
+          ℹ️ {section54_4BasisText(assetValueOnlyReason, preview.perShareFinalValue, preview.perShareAssetValue)}
         </p>
       )}
 
@@ -561,7 +550,8 @@ export function UnlistedStockSimpleFields({
                 </span>
               )}
             </p>
-            {weightedNetIncomePreview <= 0 && (
+            {/* U-27: §54④ 사유가 있으면 80% 하한(§54① 단서)을 쓰지 않으므로 적자 경고 대상이 아니다(isDeficit와 같은 게이트) */}
+            {weightedNetIncomePreview <= 0 && !data?.assetValueOnlyReason && (
               <p className="text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded px-2 py-1">
                 ⚠️ 적자법인 — 순손익가치 0 적용, 최소값(순자산 80%) 기준
               </p>

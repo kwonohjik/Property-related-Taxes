@@ -54,9 +54,29 @@ describe("U-27 — §54④ 사유가 있으면 적자·80% 하한 표시 대신 
     expect(screen.queryByText(/적자법인/)).toBeNull();
   });
 
+  // 리뷰 후속: 순손익 칸 안(가중평균 미리보기)의 인라인 적자 경고도 같은 게이트 — 3·5·6호는 그 칸이 보인다
+  it("6호(잔여 3년) · 순손익 3년 0 → 인라인 적자·80% 경고 없음 · 「→ 0 적용」 주석은 유지 · 최종 100,000", () => {
+    renderWith({ assetValueOnlyReason: "remaining_3y", netIncomeY1: 0, netIncomeY2: 0, netIncomeY3: 0 });
+    expect(screen.queryByText(/적자법인/)).toBeNull();
+    expect(screen.getByText(/→ 0 적용 \(음수 시 0, §56① 단서\)/)).toBeInTheDocument();
+    expect(screen.getByTestId("simple-preview-section-54-4-basis").textContent).toContain("§54④ 6호 — 1주당 순자산가치로 평가");
+    expect(screen.getByText("1주당 최종 평가액").closest("div")!.textContent).toContain("100,000");
+  });
+
+  it.each([
+    ["real_estate_80", "3호"],
+    ["stock_80", "5호"],
+  ] as const)("%s(%s) · 단서 시행 뒤 · 순손익 −1억/0/0 → 인라인 적자 경고 없음 · 순자산가치로 평가 · 최종 100,000", (reason, ho) => {
+    renderWith({ assetValueOnlyReason: reason, netIncomeY1: -100_000_000, netIncomeY2: 0, netIncomeY3: 0 }, "2026-06-01");
+    expect(screen.queryByText(/적자법인/)).toBeNull();
+    expect(screen.getByTestId("simple-preview-section-54-4-basis").textContent).toContain(`§54④ ${ho} — 1주당 순자산가치로 평가`);
+    expect(screen.getByText("1주당 최종 평가액").closest("div")!.textContent).toContain("100,000");
+  });
+
   it("대조군 — 사유 없음 · 순손익 0 → 종전대로 적자 경고·80% 행 표시, §54④ 줄 없음", () => {
     renderWith({ netIncomeY1: 0, netIncomeY2: 0, netIncomeY3: 0 });
-    expect(screen.getAllByText(/적자법인 — 순손익가치 0 적용, 최소값\(순자산 80%\) 기준/).length).toBeGreaterThan(0);
+    // 인라인(순손익 칸) + 미리보기 두 곳
+    expect(screen.getAllByText(/적자법인 — 순손익가치 0 적용, 최소값\(순자산 80%\) 기준/)).toHaveLength(2);
     expect(screen.getByText("최소값 (순자산가치 × 80%)")).toBeInTheDocument();
     expect(screen.queryByTestId("simple-preview-section-54-4-basis")).toBeNull();
   });
