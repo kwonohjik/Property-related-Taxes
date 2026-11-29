@@ -49,6 +49,7 @@ import { calcMaxShareholderPremium } from "./max-shareholder-premium";
 import { resolveEvaluationDelta } from "./evaluation-delta";
 import { evaluateOtherUnlistedHoldings } from "./other-unlisted-holdings";
 import { evaluateCrossHoldingReflection } from "./cross-holding-equations";
+import { selectCrossHoldingInjectionTargets } from "./cross-holding-equations";
 import { applyEvaluationCommittee } from "./evaluation-committee-section-54-6";
 import {
   applyEstimatedProfit,
@@ -224,8 +225,9 @@ export function evaluateUnlistedStockV2(
     ...input.netAssetValueRaw,
     assetValuationDelta: evaluationDeltaResolved.evaluationDelta,
   });
-  const crossHoldingBook = (input.otherUnlistedHoldings ?? [])
-    .filter((h) => h.counterparty)
+  // U-21: 연립식(evaluateCrossHoldingReflection)과 같은 술어 — 보유비율 10% 이하로 바뀐 행에 남은 상대 입력은
+  //   연립식에서 빠지므로 장부가액도 빼지 않는다(상증령 §55① — 그 행은 bsTotalAssets에 장부가 그대로 남는다).
+  const crossHoldingBook = selectCrossHoldingInjectionTargets(input.otherUnlistedHoldings)
     .reduce((s, h) => s + (h.bookValue ?? 0), 0);
   const crossHoldingReflection = evaluateCrossHoldingReflection(
     {
