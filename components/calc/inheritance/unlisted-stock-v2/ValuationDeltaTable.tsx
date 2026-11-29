@@ -23,6 +23,12 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import type { OtherUnlistedHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
+import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
+import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
+import { otherHoldingDisplayName } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
+import { resolveLinkedHolding } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 
 // 행 max 제한 (계획서 §6 정책)
 const MAX_ASSET_ROWS = 50;
@@ -47,9 +53,20 @@ export interface ValuationDeltaTableProps {
   sectionNum?: number;
   /**
    * ②평가차액에 엔진이 자동으로 더하는 보유주식(상호출자·10% 초과) 발행법인명.
-   * 같은 주식의 차액을 행·총액에 다시 넣으면 두 번 더해진다 — 식별할 계정 필드가 없어 안내만 한다.
+   * 같은 주식의 차액을 행·총액에 다시 넣으면 두 번 더해진다 — 연결하지 않은 행·총액은 식별할 수 없어
+   * 안내만 한다(연결된 행은 evaluation-delta-holding-link가 막는다).
    */
   crossHoldingInjectionNames?: string[];
+  /**
+   * 「다른 비상장법인 주식 보유」 행 — 자산 행의 「연결할 보유주식」 선택지.
+   * 주입 대상에 연결된 행은 ⑧·⑫와 같은 문구로 막는다(evaluation-delta-holding-link.ts).
+   */
+  otherUnlistedHoldings?: OtherUnlistedHolding[];
+  /**
+   * 「다른 비상장법인 주식 보유」 섹션 DOM id — 보유주식 0건 안내의 「이동」 버튼이 스크롤할 대상.
+   * 그 섹션은 이 표 아래에 있다(보유주식 반영이 ②·순자산가액을 입력으로 쓰는 계산 순서 — unlisted-orchestrator STEP 6).
+   */
+  holdingSectionId?: string;
 }
 
 function makeNewRow(category: "asset" | "liability"): EvaluationDeltaRow {
@@ -73,6 +90,8 @@ export function ValuationDeltaTable({
   onDiscardToTotal,
   sectionNum = 4,
   crossHoldingInjectionNames = [],
+  otherUnlistedHoldings = [],
+  holdingSectionId,
 }: ValuationDeltaTableProps) {
   // 행 단위 입력 모드 — derived from rows.length > 0
   // 사용자가 명시적으로 OFF 시 행이 보존되어 있어도 fallback 모드로 (DM3 정정)
@@ -103,6 +122,21 @@ export function ValuationDeltaTable({
     [liabilityRows],
   );
   const evaluationDelta = assetTotal - liabilityTotal;
+
+  // 보유주식 연결 — 렌더 중 계산(저장값은 지우지 않는다: 삭제된 보유주식 id는 「연결 안 함」으로 보일 뿐)
+  const injectionTargetIds = new Set(selectCrossHoldingInjectionTargets(otherUnlistedHoldings).map((h) => h.rowId));
+  const linkedConflicts = findLinkedInjectionConflicts(evaluationDeltaRows, otherUnlistedHoldings);
+  const conflictMessageByRowId = new Map(
+    linkedConflicts.map((c) => [evaluationDeltaRows[c.rowIndex].rowId, linkedInjectionConflictMessage(c)]),
+  );
+
+  function scrollToHoldingSection() {
+    if (!holdingSectionId) return;
+    const section = document.getElementById(holdingSectionId);
+    section?.scrollIntoView({ behavior: "smooth", block: "start" });
+    // 키보드 사용자도 바로 「+ 다른 비상장법인 주식 보유 추가」를 누를 수 있게 첫 버튼으로 초점을 옮긴다
+    section?.querySelector("button")?.focus({ preventScroll: true });
+  }
 
   function updateRow(rowId: string, patch: Partial<EvaluationDeltaRow>) {
     onRowsChange(
@@ -171,7 +205,8 @@ export function ValuationDeltaTable({
             {crossHoldingInjectionNames.map((n) => `「${n}」`).join("·")} 주식은 「다른 비상장법인 주식 보유」에
             상호출자·10% 초과 보유주식으로 입력되어, 적용액(장부가액과 보충적 평가액 중 큰 금액)이 장부가액보다
             크면 그 차액이 ② 평가차액에 자동으로 더해집니다. 같은 주식의 평가차액을 아래 행·총액 칸이나 순자산가액
-            표의 ② 칸에 다시 넣으면 두 번 더해집니다.
+            표의 ② 칸에 다시 넣으면 두 번 더해집니다. 행 단위 입력에서는 행의 「연결할 보유주식」에서 그 주식을
+            고르면 중복을 알려 주고 계산을 막습니다.
           </p>
         </ToneCard>
       )}
@@ -206,59 +241,107 @@ export function ValuationDeltaTable({
               </button>
             </div>
 
+            {otherUnlistedHoldings.length === 0 && (
+              <ToneCard tone="sky" className="py-2">
+                <p data-testid="valuation-delta-holding-link-hint" className="text-caption">
+                  다른 비상장법인 주식의 평가차액을 행으로 넣는다면 그 주식을 아래 「다른 비상장법인 주식 보유」에 먼저
+                  입력하세요. 입력하면 자산 행마다 「연결할 보유주식」을 고를 수 있고, 자동 반영 중인 주식에 연결하면
+                  중복을 알려 주고 계산을 막습니다.
+                </p>
+                {holdingSectionId && (
+                  <button
+                    type="button"
+                    data-testid="valuation-delta-holding-link-jump"
+                    onClick={scrollToHoldingSection}
+                    className="text-caption font-semibold text-sky-800 underline underline-offset-2 hover:text-sky-900 dark:text-sky-200 dark:hover:text-sky-100"
+                  >
+                    「다른 비상장법인 주식 보유」로 이동
+                  </button>
+                )}
+              </ToneCard>
+            )}
+
             {assetRows.length === 0 && (
               <p className="text-micro text-sky-700 py-2 text-center dark:text-sky-300/70">
                 &quot;+ 자산 행 추가&quot; 버튼으로 계정과목을 입력하세요
               </p>
             )}
 
-            {assetRows.map((row) => {
+            {assetRows.map((row, assetIndex) => {
               const delta = row.evaluationAmount - row.bookAmount;
+              const conflictMessage = conflictMessageByRowId.get(row.rowId);
               return (
-                <div
-                  key={row.rowId}
-                  className="grid grid-cols-[1fr_1fr_1fr_5rem_auto] items-center gap-1.5 py-0.5"
-                >
-                  <input
-                    type="text"
-                    value={row.accountName}
-                    onChange={(e) => updateRow(row.rowId, { accountName: e.target.value })}
-                    placeholder="계정과목"
-                    className="text-caption border border-sky-300 rounded px-1.5 py-0.5"
-                  />
-                  <CurrencyInput
-                    label="평가액"
-                    value={String(row.evaluationAmount || "")}
-                    onChange={(v) =>
-                      updateRow(row.rowId, { evaluationAmount: Number(v.replace(/,/g, "")) || 0 })
-                    }
-                    placeholder="상증법"
-                    hideUnit
-                  />
-                  <CurrencyInput
-                    label="장부"
-                    value={String(row.bookAmount || "")}
-                    onChange={(v) =>
-                      updateRow(row.rowId, { bookAmount: Number(v.replace(/,/g, "")) || 0 })
-                    }
-                    placeholder="금액"
-                    hideUnit
-                  />
-                  <div
-                    className={`text-caption font-mono tabular-nums text-right ${
-                      delta < 0 ? "text-rose-700 dark:text-rose-300" : "text-sky-900 dark:text-sky-200"
-                    }`}
-                  >
-                    {delta < 0 ? `△${Math.abs(delta).toLocaleString()}` : delta.toLocaleString()}
+                <div key={row.rowId} className="space-y-1">
+                  <div className="grid grid-cols-[1fr_1fr_1fr_5rem_auto] items-center gap-1.5 py-0.5">
+                    <input
+                      type="text"
+                      value={row.accountName}
+                      onChange={(e) => updateRow(row.rowId, { accountName: e.target.value })}
+                      placeholder="계정과목"
+                      className="text-caption border border-sky-300 rounded px-1.5 py-0.5"
+                    />
+                    <CurrencyInput
+                      label="평가액"
+                      value={String(row.evaluationAmount || "")}
+                      onChange={(v) =>
+                        updateRow(row.rowId, { evaluationAmount: Number(v.replace(/,/g, "")) || 0 })
+                      }
+                      placeholder="상증법"
+                      hideUnit
+                    />
+                    <CurrencyInput
+                      label="장부"
+                      value={String(row.bookAmount || "")}
+                      onChange={(v) =>
+                        updateRow(row.rowId, { bookAmount: Number(v.replace(/,/g, "")) || 0 })
+                      }
+                      placeholder="금액"
+                      hideUnit
+                    />
+                    <div
+                      className={`text-caption font-mono tabular-nums text-right ${
+                        delta < 0 ? "text-rose-700 dark:text-rose-300" : "text-sky-900 dark:text-sky-200"
+                      }`}
+                    >
+                      {delta < 0 ? `△${Math.abs(delta).toLocaleString()}` : delta.toLocaleString()}
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => removeRow(row.rowId)}
+                      className="text-rose-700 hover:text-rose-800 px-1 text-xs dark:text-rose-400"
+                      aria-label="행 삭제"
+                    >
+                      ×
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => removeRow(row.rowId)}
-                    className="text-rose-700 hover:text-rose-800 px-1 text-xs dark:text-rose-400"
-                    aria-label="행 삭제"
-                  >
-                    ×
-                  </button>
+                  {otherUnlistedHoldings.length > 0 && (
+                    <label className="flex items-center gap-1.5 text-caption text-sky-800 dark:text-sky-200">
+                      <span className="shrink-0">연결할 보유주식</span>
+                      <select
+                        data-testid="valuation-delta-linked-holding"
+                        aria-label={`자산 ${assetIndex + 1}번째 행 연결할 보유주식`}
+                        value={resolveLinkedHolding(row, otherUnlistedHoldings)?.rowId ?? ""}
+                        onChange={(e) => updateRow(row.rowId, { linkedHoldingId: e.target.value || undefined })}
+                        className="min-w-0 flex-1 text-caption border border-sky-300 rounded px-1.5 py-0.5 bg-white dark:bg-gray-900"
+                      >
+                        <option value="">연결 안 함</option>
+                        {otherUnlistedHoldings.map((h) => (
+                          <option key={h.rowId} value={h.rowId}>
+                            {`${otherHoldingDisplayName(otherUnlistedHoldings, h.rowId)}${
+                              injectionTargetIds.has(h.rowId) ? " — 자동 반영 중" : ""
+                            }`}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {conflictMessage && (
+                    <ToneCard tone="rose" className="py-2">
+                      <p data-testid="valuation-delta-linked-injection-error" role="alert" className="text-caption">
+                        {conflictMessage}
+                      </p>
+                    </ToneCard>
+                  )}
                 </div>
               );
             })}
@@ -405,7 +488,12 @@ export function ValuationDeltaTable({
         title="행 단위 입력을 폐기할까요?"
         description={`입력한 계정과목 ${evaluationDeltaRows.length}행이 모두 삭제되고 총액 직접 입력 모드로 돌아갑니다. 현재 계산된 평가차액은 총액 칸으로 이월됩니다 — 총액 칸이 ${
           evaluationDelta < 0 ? `△${Math.abs(evaluationDelta).toLocaleString()}` : evaluationDelta.toLocaleString()
-        }원으로 바뀝니다.`}
+        }원으로 바뀝니다.${
+          // 충돌 행의 차액도 총액으로 옮겨진다 — 총액 모드는 ⑧·⑫가 막지 않으므로 이중 가산을 알린다(조용히 빼지 않는다)
+          linkedConflicts.length > 0
+            ? ` ${[...conflictMessageByRowId.values()].join(" ")} 이 행의 차액까지 총액 칸으로 옮기면 총액 모드에서는 계산이 막히지 않아 그 차액이 두 번 더해집니다.`
+            : ""
+        }`}
         confirmLabel="삭제하고 총액 모드로"
         destructive
         onConfirm={() => {

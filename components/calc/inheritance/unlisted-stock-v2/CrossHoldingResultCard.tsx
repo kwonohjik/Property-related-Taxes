@@ -12,6 +12,7 @@
 import { useMemo } from "react";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { otherHoldingDisplayName } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
 const won = (n: number) => n.toLocaleString("ko-KR");
@@ -51,13 +52,13 @@ export function CrossHoldingResultCard({
           </tr>
         </thead>
         <tbody>
-          {reflection.appliedHoldings.map((h, index) => {
+          {reflection.appliedHoldings.map((h) => {
             const perShare = reflection.solution.perShareSupplementary[h.rowId];
             return (
               <tr key={h.rowId} className="border-t border-emerald-100">
                 {/* rowId는 crypto.randomUUID() 또는 `oh-<타임스탬프>-<랜덤>` 내부 식별자다 —
-                    미입력 fallback으로 화면에 노출하면 안 된다(순번 라벨로 대체). */}
-                <td className="py-1">{h.issuerCorpName?.trim() || `발행법인 ${index + 1}`}</td>
+                    미입력 fallback으로 화면에 노출하면 안 된다(보유주식 전체 목록 순번 라벨 — 평가차액 행 연결 선택과 같다). */}
+                <td className="py-1">{otherHoldingDisplayName(input.otherUnlistedHoldings, h.rowId)}</td>
                 <td className="text-right font-mono tabular-nums">{won(perShare ?? 0)}</td>
                 <td className="text-right font-mono tabular-nums">{won(h.bookValue)}</td>
                 <td className="text-right font-mono tabular-nums">{won(h.supplementaryValue)}</td>

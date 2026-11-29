@@ -32,6 +32,13 @@ export interface EvaluationDeltaRow {
   evaluationAmount: number;
   /** 재무상태표상 금액 */
   bookAmount: number;
+  /**
+   * 이 자산 행이 어느 「다른 비상장법인 주식 보유」 행의 주식인가 — 같은 V2 입력의
+   * `otherUnlistedHoldings[].rowId`. 자산 행에서만 뜻이 있다. 미입력·`""`·목록에 없는 id(삭제된
+   * 보유주식)·부채 행은 «연결 없음»으로 읽는다. 주입 대상에 연결되면 ⑧·⑫가 막는다
+   * (`evaluation-delta-holding-link.ts`). 금액 계산에는 쓰지 않는다.
+   */
+  linkedHoldingId?: string;
   // 차액(evaluationAmount − bookAmount)은 derive — 자동 계산
 }
 

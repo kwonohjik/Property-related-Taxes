@@ -16,6 +16,7 @@ import {
 } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { stockSmeReasonLargeSizeError } from "@/lib/calc/inheritance-validate-unlisted";
+import { unlistedV2LinkedInjectionRowError } from "@/lib/calc/inheritance-validate-unlisted";
 
 export interface StockValuationToolItemResult {
   id: string;
@@ -33,7 +34,8 @@ export interface StockValuationToolResult {
   items: StockValuationToolItemResult[];
   totalValuationAmount: number;
   /**
-   * 계산 전에 막은 종목 — 상속·증여 ⑧·⑫가 막는 입력 조합(U-04 「9호 + 일반기업」).
+   * 계산 전에 막은 종목 — 상속·증여 ⑧·⑫가 막는 입력 조합(U-04 「9호 + 일반기업」 · U-13 후속
+   * 주입 대상 보유주식에 연결된 평가차액 행).
    * 이 종목은 items·합계에서 빠진다(조용히 다른 할증률로 평가하지 않는다).
    */
   errors: { id: string; message: string }[];
@@ -78,7 +80,7 @@ export function buildStockValuationResult(
     // 비상장은 정식평가(V2)로 평가될 때만 V2 칸을 읽는다 — computeStockValuation과 같은 모드 판정
     const blocked =
       item.category === "listed_stock" || resolveUnlistedDisplayMode(item) === "formal"
-        ? stockSmeReasonLargeSizeError(item)
+        ? (stockSmeReasonLargeSizeError(item) ?? unlistedV2LinkedInjectionRowError(item))
         : null;
     if (blocked) {
       errors.push({ id: item.id, message: blocked });
