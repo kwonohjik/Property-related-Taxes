@@ -96,5 +96,8 @@ describe("취득세 계산과정 산식 값 인라인 — 생애최초 감면", 
     expect(f).toContain(result.totalTax.toLocaleString()); // 합계(감면 전)
     expect(f).toContain((2_000_000).toLocaleString()); // 감면액
     expect(f).toContain(result.totalTaxAfterReduction.toLocaleString()); // 결과
+    // 면적 미입력 → 감면분 농특세(농특세법 §5①1호) 항 · 정액 공제라 지방교육세 감면 항 없음(§151①1호 다목)
+    expect(f).toContain(`감면분 농어촌특별세 ${(400_000).toLocaleString()}`);
+    expect(f).not.toContain("지방교육세 감면");
   });
 });

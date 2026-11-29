@@ -6,6 +6,7 @@
  */
 
 import { ACQUISITION } from "./legal-codes";
+import type { ReductionSurtaxResult } from "./acquisition-reduction-surtax";
 import { buildLocalEducationTaxFormula } from "./acquisition-tax-rate";
 import type { AdditionalTaxInput, AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { determineTaxBase } from "./acquisition-tax-base";
@@ -40,12 +41,14 @@ export function buildMainTaxSteps(ctx: {
   reductionAmount: number;
   reductionType: "first_home" | "self_cultivation" | undefined;
   bestReduction: { label: string; legalBasis: string; formula?: string };
+  reductionSurtax: ReductionSurtaxResult;
   totalTaxAfterReduction: number;
 }): AcquisitionCalculationStep[] {
   const {
     input, effectiveInput, taxBaseResult, taxBase, basicRateDecision, corpSurchargeResult, surchargeDecision,
     specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
+    reductionSurtax,
   } = ctx;
   const steps: AcquisitionCalculationStep[] = [];
   // 취득세 본세 세율 표현부(선두 "과세표준 × " 제외) — 과세표준값·결과값 인라인 조립용.
@@ -113,9 +116,28 @@ export function buildMainTaxSteps(ctx: {
       amount: -reductionAmount,
       legalBasis: bestReduction.legalBasis,
     });
+    const { localEducationTaxReduction: eduCut, ruralSpecialTaxOnReduction: ruralAdd } = reductionSurtax;
+    if (eduCut > 0) {
+      steps.push({
+        label: "지방교육세 감면",
+        formula: `지방교육세 ${additional.localEducationTax.toLocaleString()} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString()}`,
+        amount: -eduCut,
+        legalBasis: ACQUISITION.LOCAL_EDU_REDUCTION_LINK,
+      });
+    }
+    if (ruralAdd > 0) {
+      steps.push({
+        label: "감면분 농어촌특별세",
+        formula: `취득세 감면세액 ${reductionAmount.toLocaleString()} × 20% = ${ruralAdd.toLocaleString()}`,
+        amount: ruralAdd,
+        legalBasis: ACQUISITION.RURAL_ON_REDUCTION,
+      });
+    }
     steps.push({
       label: "감면 후 최종 납부세액",
-      formula: `합계 ${totalTax.toLocaleString()} − ${bestReduction.label} ${reductionAmount.toLocaleString()} = ${totalTaxAfterReduction.toLocaleString()}`,
+      formula: `합계 ${totalTax.toLocaleString()} − ${bestReduction.label} ${reductionAmount.toLocaleString()}${
+        eduCut > 0 ? ` − 지방교육세 감면 ${eduCut.toLocaleString()}` : ""
+      }${ruralAdd > 0 ? ` + 감면분 농어촌특별세 ${ruralAdd.toLocaleString()}` : ""} = ${totalTaxAfterReduction.toLocaleString()}`,
       amount: totalTaxAfterReduction,
     });
   }

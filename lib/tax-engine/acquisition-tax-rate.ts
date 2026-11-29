@@ -353,6 +353,22 @@ function resolveRuralStandardRate(input: AdditionalTaxInput, basicRate: number):
 }
 
 /**
+ * 농특세법 §4 9호·11호 「서민주택」 — 영 §4⑤ → 「주택법」 §2 6호 국민주택 규모(주거전용 85㎡ ·
+ * 수도권 외 도시지역이 아닌 읍·면 100㎡) 이하 주택. 면적 미입력이면 false(비과세 불성립).
+ * 6호 농특세 비과세(§4 11호)와 감면분 농특세 비과세(§4 9호)가 같이 쓴다.
+ */
+export function isNationalHousingScale(input: {
+  propertyType: string;
+  areaSqm?: number;
+  isRuralRegion?: boolean;
+}): boolean {
+  const exemptLimitSqm = input.isRuralRegion
+    ? ACQUISITION_CONST.RURAL_RURAL_EXEMPT_AREA_SQM  // 100㎡
+    : ACQUISITION_CONST.RURAL_EXEMPT_AREA_SQM;        // 85㎡
+  return input.propertyType === "housing" && input.areaSqm !== undefined && input.areaSqm <= exemptLimitSqm;
+}
+
+/**
  * 농어촌특별세 계산 (농특세법 §5①6호·§5⑤)
  *
  * 농특세 = (표준세율을 2%로 적용하여 산출한 취득세액) × 10%
@@ -381,20 +397,11 @@ function resolveRuralStandardRate(input: AdditionalTaxInput, basicRate: number):
  *
  * 면제(농특세법 §4):
  * - 전용면적 85㎡ 이하 주택 (전면 면제)
- * - [P4-4] 수도권 외 도시지역 외 읍·면 지역 100㎡ 이하 주택 (§4②, 지방세법 시행령 §92②)
+ * - [P4-4] 수도권 외 도시지역 외 읍·면 지역 100㎡ 이하 주택 (§4 11호 · 영 §4⑤ → 「주택법」 §2 6호)
  */
 export function calcRuralSpecialTax(input: AdditionalTaxInput): number {
-  // [P4-4] 읍·면 지역: 100㎡ 이하 면제 (isRuralRegion = true)
-  const exemptLimitSqm = input.isRuralRegion
-    ? ACQUISITION_CONST.RURAL_RURAL_EXEMPT_AREA_SQM  // 100㎡
-    : ACQUISITION_CONST.RURAL_EXEMPT_AREA_SQM;        // 85㎡
-
-  // 주택 면제 기준 이하
-  if (
-    input.propertyType === "housing" &&
-    input.areaSqm !== undefined &&
-    input.areaSqm <= exemptLimitSqm
-  ) {
+  // 주택 면제 기준 이하 — [P4-4] 읍·면 지역 100㎡
+  if (isNationalHousingScale(input)) {
     return 0;
   }
 

@@ -393,7 +393,10 @@ describe("calcAcquisitionTax — 생애최초 감면", () => {
     // 감면 = min(2,500,000, 2,000,000) = 2,000,000
     expect(result.reductionType).toBe("first_home");
     expect(result.reductionAmount).toBe(2_000_000);
-    expect(result.totalTaxAfterReduction).toBe(result.totalTax - 2_000_000);
+    // 정액 공제 → 지방교육세 감면 없음(§151①1호 다목) · 면적 미입력 → 감면분 농특세 2,000,000 × 20% (농특세법 §5①1호)
+    expect(result.localEducationTaxReduction).toBeUndefined();
+    expect(result.ruralSpecialTaxOnReduction).toBe(400_000);
+    expect(result.totalTaxAfterReduction).toBe(result.totalTax - 2_000_000 + 400_000);
   });
 
   it("4억 주택 생애최초 (현행법 12억 한도 내): 감면 적용", () => {

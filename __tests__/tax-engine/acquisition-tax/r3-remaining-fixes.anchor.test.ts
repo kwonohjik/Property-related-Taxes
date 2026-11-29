@@ -95,7 +95,7 @@ describe("[AT-R3R] R3 잔여 수정 anchor", () => {
     expect(r.taxBase).toBe(700_000_000);
   });
 
-  it("[AT-R3R-09] 자경농지 5억 3% + §6① 감면 → 농특세법 §4 10호 비과세(0) + 감면후 8,500,000", () => {
+  it("[AT-R3R-09] 자경농지 5억 3% + §6① 감면 → 농특세법 §4 10호 비과세(0) · 교육세 50% 감면 · 감면후 8,000,000", () => {
     const r = calcAcquisitionTax({
       ...BASE,
       propertyType: "land_farmland",
@@ -108,9 +108,11 @@ describe("[AT-R3R] R3 잔여 수정 anchor", () => {
     } as AcquisitionTaxInput);
     // 본세 15,000,000 × 50% 감면 = 7,500,000 후 남은 본세 7,500,000
     // 농특세 §4 10호 비과세 = 0 (구값 1,000,000), 교육세 §151①1 본문 0.2% = 1,000,000
+    // → §151①1호 다목1) 취득세 감면율 50%로 교육세 500,000 감면(종전 8,500,000은 미감면 — reduction-surtax 계획서)
     expect(r.ruralSpecialTax).toBe(0);
     expect(r.localEducationTax).toBe(1_000_000);
-    expect(r.totalTaxAfterReduction).toBe(8_500_000);
+    expect(r.localEducationTaxReduction).toBe(500_000);
+    expect(r.totalTaxAfterReduction).toBe(8_000_000);
   });
 
   it("[AT-R3R-10] 주택 7억 유상 → §11①8나 4자리 확정세율 0.0167 → 11,690,000 (구 11,666,666)", () => {

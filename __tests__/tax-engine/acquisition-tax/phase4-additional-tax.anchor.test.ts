@@ -144,7 +144,9 @@ describe("P4-3 생애최초 소형주택 300만원 한도", () => {
     const result = calcAcquisitionTax(input);
     // 4억×1%=400만 → 감면 200만 한도
     expect(result.reductionAmount).toBe(2_000_000);
-    expect(result.totalTaxAfterReduction).toBe(result.totalTax - 2_000_000);
+    // 정액 공제 → 교육세 감면 없음 · 면적 미입력 → 감면분 농특세 400,000 (농특세법 §5①1호)
+    expect(result.ruralSpecialTaxOnReduction).toBe(400_000);
+    expect(result.totalTaxAfterReduction).toBe(result.totalTax - 2_000_000 + 400_000);
   });
 
   it("#E9 소형주택 생애최초: 한도 300만, 본세 200만 → 감면 200만 (전액)", () => {

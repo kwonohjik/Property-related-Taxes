@@ -69,10 +69,11 @@ describe("[AT-ZOD] Zod 스키마 ↔ 엔진 입력 동기화", () => {
     // 농지 매매 3% = 15,000,000 본세 × 50% 감면 (수정 전에는 strip으로 감면 0)
     expect(viaRoute.reductionAmount).toBe(7_500_000);
     // [R3-09] 자경농지 §6① 감면 시 농특세 비과세(농특세법 §4 10호) → 농특세 0.
-    //   감면후본세 7,500,000 + 농특세 0 + 교육세 1,000,000 = 8,500,000.
-    //   교육세 = §151①1 본문 (3%−2%)×20% = 0.2% = 1,000,000 (비과세 대상 아님).
+    //   교육세 = §151①1 본문 (3%−2%)×20% = 0.2% = 1,000,000 → 다목1) 감면율 50%로 500,000 감면.
+    //   감면후본세 7,500,000 + 농특세 0 + 교육세 500,000 = 8,000,000 (reduction-surtax 계획서).
     expect(viaRoute.ruralSpecialTax).toBe(0);
-    expect(viaRoute.totalTaxAfterReduction).toBe(8_500_000);
+    expect(viaRoute.localEducationTaxReduction).toBe(500_000);
+    expect(viaRoute.totalTaxAfterReduction).toBe(8_000_000);
   });
 
   it("[AT-ZOD-03] 읍·면 95㎡ 주택 — 농특세 100㎡ 한도 면제 유지", () => {

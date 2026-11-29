@@ -132,6 +132,9 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
       "감면",
       // 10호의4 — 지방세법 §15①1호~3호 취득세 비과세(acquisition-tax.ts 농특세 분기)
       "「지방세법」 제15조제1항제1호부터 제3호까지의 규정에 따른 취득세",
+      // 9호·10호 — 감면분 농특세 비과세(acquisition-reduction-surtax.ts)
+      "대통령령으로 정하는 서민주택에 대한 취득세",
+      "제6조제1항의 적용대상이 되는 농지 및 임야에 대한 취득세",
     ],
     keywordMode: "ALL",
   },
@@ -524,6 +527,8 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
       "「지방세특례제한법」",
       // ⑦1호(법 §4 12호 위임) 열거 — §98의3·§98의5는 있고 §98의6·§98의7은 없다(US-82/83 · 엔진 `ruralSurtaxExempt`)
       "제95조의2, 제98조의3, 제98조의5, 제99조의9",
+      // ⑤ 법 §4 9호·11호 서민주택 = 국민주택 규모 (ACQUISITION.RURAL_RURAL_REGION_EXEMPT)
+      "「주택법」 제2조제6호에 따른 국민주택 규모",
     ],
     keywordMode: "ALL",
   },
