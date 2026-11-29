@@ -18,6 +18,8 @@ import type {
   UnlistedNetAssetOnlyReason,
   FiscalYearBreakdown,
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
+import type { UnlistedPremiumExclusionReason } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
+import { STOCK_PREMIUM_EXCLUSION_SHORT_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 
 // ─────────────────────────────────────────────────────────────────
 // 2번 — 순자산가치로만 평가하는 경우 [v] (상증령 §54④) 6행 (가~바)
@@ -68,6 +70,8 @@ export const BESSHI_P1_SECTION3 = {
   premiumTotal: "(⑥ + ㉮)",
   /** ⑦ 비최대주주 분기 */
   nonMaxShareholder: "최대주주 해당 없음 (⑥ 적용)",
+  /** ⑦ 최대주주등이지만 상증령 §53⑧ 사유로 할증 배제 (U-53) */
+  maxShareholderExcluded: (reason: string) => `최대주주등 — 할증 배제 (${reason}, ⑥ 적용)`,
   /** ⑨ 보충적 평가가액 */
   reportingValue: "보충적 평가가액",
   /**
@@ -78,6 +82,16 @@ export const BESSHI_P1_SECTION3 = {
   total: (shares: string, taxKind: "inheritance" | "gift" = "inheritance") =>
     `${taxKind === "gift" ? "증여" : "상속"}재산가액 (⑨ × 보유주식수 ${shares}주)`,
 } as const;
+
+/**
+ * ⑦ 할증 없는 행 라벨 — 화면·PDF 단일 출처 (U-53).
+ * 엔진 premiumExclusionReason은 최대주주등일 때만 채워진다(calcMaxShareholderPremium) → 있으면 할증 배제, 없으면 비최대주주.
+ */
+export function resolveNonPremiumRow7Label(exclusionReason: UnlistedPremiumExclusionReason | undefined): string {
+  return exclusionReason
+    ? BESSHI_P1_SECTION3.maxShareholderExcluded(STOCK_PREMIUM_EXCLUSION_SHORT_LABELS[exclusionReason])
+    : BESSHI_P1_SECTION3.nonMaxShareholder;
+}
 
 // ─────────────────────────────────────────────────────────────────
 // 제2쪽 — 4. 순자산가액 (공식 2025.07.10 양식 단일 출처)

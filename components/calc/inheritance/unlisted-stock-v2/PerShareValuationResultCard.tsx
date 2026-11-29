@@ -363,7 +363,7 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
           <>
             <ResultRow
               cellNum="⑦"
-              label="비최대주주 1주당 평가액"
+              label={result.premiumExclusionReason ? "최대주주등 1주당 평가액 (할증 배제)" : "비최대주주 1주당 평가액"}
               value={`${fmt(result.perShareValueNonMaxShareholder)}원`}
               hint={result.premiumExclusionReason ? `최대주주 할증 배제 사유: ${STOCK_PREMIUM_EXCLUSION_SHORT_LABELS[result.premiumExclusionReason]}` : "비최대주주"}
               law="상증법 §63 ③ 본문 + 상증령 §53"

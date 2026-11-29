@@ -38,6 +38,7 @@ import {
   sumNetAssetRows,
   resolveCapitalDisplay,
 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
+import { resolveNonPremiumRow7Label } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import {
   resolveBesshiEvaluationDelta,
   withResolvedEvaluationDelta,
@@ -185,7 +186,7 @@ function Page1Cover({ input, result, taxKind }: { input: UnlistedStockValuationI
                 <ResultRow cellNum="⑦㉯" label={BESSHI_P1_SECTION3.premiumTotal} value={result.premiumPerShare} emphasized />
               </>
             ) : (
-              <ResultRow cellNum="⑦" label={BESSHI_P1_SECTION3.nonMaxShareholder} value={result.perShareValueNonMaxShareholder} />
+              <ResultRow cellNum="⑦" label={resolveNonPremiumRow7Label(result.premiumExclusionReason)} value={result.perShareValueNonMaxShareholder} />
             )}
             <ResultRow cellNum="⑨" label={BESSHI_P1_SECTION3.reportingValue} value={result.finalPerShareForReporting} emphasized />
             <ResultRow cellNum="총" label={BESSHI_P1_SECTION3.total(fmt(input.ownedShares), taxKind)} value={result.totalValuation} emphasized />
