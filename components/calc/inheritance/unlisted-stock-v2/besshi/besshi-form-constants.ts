@@ -292,6 +292,26 @@ export const BESSHI_P5_SECTION6 = {
   durationLabel2: (years: number) => `${years}년`,
 } as const;
 
+/**
+ * 제5쪽 가.①②③ 행 — 화면·PDF 단일 출처 (U-20 후속).
+ * 가.는 상증규 §17의3②로 1년 환산한 회사 전체 순손익액을 3:2:1 가중평균한다(엔진 annualizedCompanyNetIncome).
+ * 행도 같은 환산값을 적어 「(① × 3 + ② × 2 + ③) / 6」이 가.를 재현하게 하고, 환산한 행은 환산 전 금액을 부기한다.
+ */
+export function resolveP5FiscalYearRows(
+  fyb: [FiscalYearBreakdown, FiscalYearBreakdown, FiscalYearBreakdown],
+  annualizationApplied?: [boolean, boolean, boolean],
+  annualizedCompanyNetIncome?: [number, number, number],
+): { amount: number; extraLines: string[] }[] {
+  return fyb.map((fy, i) => {
+    const annualized = annualizedCompanyNetIncome?.[i];
+    if (annualized === undefined || !annualizationApplied?.[i]) return { amount: fy.finalNetIncome, extraLines: [] };
+    return {
+      amount: annualized,
+      extraLines: [`1년 환산(상증규 §17의3②) · 환산 전 ${fy.finalNetIncome.toLocaleString()}`],
+    };
+  });
+}
+
 // ─────────────────────────────────────────────────────────────────
 // 제6쪽 — 7. 순손익액 (공식 2025.07.10 양식 단일 출처)
 //   상증령 §56④ (가산 ②~⑦ / 차감 ⑧~㉒) · §59 · 상증규 §17. 화면·PDF 공유.

@@ -334,6 +334,8 @@ export interface UnlistedStockValuationResult {
    */
   annualizationApplied?: [boolean, boolean, boolean];
   annualizedPerShareNetIncome?: [number, number, number];
+  /** 환산 후 회사 전체 순손익액 — 영업권 가.(§59③ 준용 §56①) 가중평균 입력값. 별지 제5쪽 ①②③ 표시용 */
+  annualizedCompanyNetIncome?: [number, number, number];
 
   /**
    * 합병 후 3년 미경과 순손익 합산 echo (mergerContext 입력 시에만 채움).

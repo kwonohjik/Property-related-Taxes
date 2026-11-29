@@ -39,6 +39,7 @@ import {
   resolveCapitalDisplay,
 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import { resolveNonPremiumRow7Label } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
+import { resolveP5FiscalYearRows } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import {
   resolveBesshiEvaluationDelta,
   withResolvedEvaluationDelta,
@@ -417,13 +418,18 @@ function Page5Goodwill({
   fyb,
   estimatedProfitApplied,
   estimatedProfitAverage,
+  annualizationApplied,
+  annualizedCompanyNetIncome,
 }: {
   goodwill: UnlistedGoodwillResult;
   fyb: [FiscalYearBreakdown, FiscalYearBreakdown, FiscalYearBreakdown];
   estimatedProfitApplied?: boolean;
   estimatedProfitAverage?: number;
+  annualizationApplied?: [boolean, boolean, boolean];
+  annualizedCompanyNetIncome?: [number, number, number];
 }) {
   const P5 = BESSHI_P5_SECTION6;
+  const fyRows = resolveP5FiscalYearRows(fyb, annualizationApplied, annualizedCompanyNetIncome);
   const naMinusMa = goodwill.weightedAvgHalf - goodwill.selfCapitalRate;
   const showZeroAnomalyFooter = naMinusMa > 0 && goodwill.goodwillFinal === 0 && !goodwill.excludedByLaw;
 
@@ -436,9 +442,9 @@ function Page5Goodwill({
       <Text style={s.sectionTitle}>{P5.header}</Text>
 
       <P5Row cellNum="가" labelLines={[P5.weightedAvgLabel]} amount={goodwill.weightedAvg3y} col3={P5.weightedAvgFormula} variant="head" />
-      <P5Row cellNum="①" labelLines={[P5.fy1Label, `(${fyb[0].label})`]} amount={fyb[0].finalNetIncome} />
-      <P5Row cellNum="②" labelLines={[P5.fy2Label, `(${fyb[1].label})`]} amount={fyb[1].finalNetIncome} />
-      <P5Row cellNum="③" labelLines={[P5.fy3Label, `(${fyb[2].label})`]} amount={fyb[2].finalNetIncome} />
+      <P5Row cellNum="①" labelLines={[P5.fy1Label, `(${fyb[0].label})`, ...fyRows[0].extraLines]} amount={fyRows[0].amount} />
+      <P5Row cellNum="②" labelLines={[P5.fy2Label, `(${fyb[1].label})`, ...fyRows[1].extraLines]} amount={fyRows[1].amount} />
+      <P5Row cellNum="③" labelLines={[P5.fy3Label, `(${fyb[2].label})`, ...fyRows[2].extraLines]} amount={fyRows[2].amount} />
       <P5Row cellNum="나" labelLines={[P5.halfLabel]} amount={goodwill.weightedAvgHalf} />
       <P5Row cellNum="다" labelLines={[P5.selfCapitalLabel]} amount={goodwill.selfCapital} />
       {/* 라·바는 금액 아닌 파라미터 → col2 빈칸, 값은 col3 */}
@@ -673,6 +679,8 @@ export function UnlistedStockBesshiPages({ input, taxKind }: UnlistedStockBesshi
           fyb={result.fiscalYearBreakdowns}
           estimatedProfitApplied={result.estimatedProfitResult?.applied}
           estimatedProfitAverage={result.estimatedProfitResult?.estimatedProfitAverage}
+          annualizationApplied={result.annualizationApplied}
+          annualizedCompanyNetIncome={result.annualizedCompanyNetIncome}
         />
       )}
       {result && <Page6NetIncomeBreakdown result={result} />}

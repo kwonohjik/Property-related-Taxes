@@ -205,6 +205,8 @@ export function BesshiForm4Buppyo3PrintView({ input, taxKind }: BesshiForm4Buppy
               fiscalYearBreakdowns={result.fiscalYearBreakdowns}
               estimatedProfitApplied={result.estimatedProfitResult?.applied}
               estimatedProfitAverage={result.estimatedProfitResult?.estimatedProfitAverage}
+              annualizationApplied={result.annualizationApplied}
+              annualizedCompanyNetIncome={result.annualizedCompanyNetIncome}
             />
           )}
 

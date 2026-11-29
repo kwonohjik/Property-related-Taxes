@@ -550,6 +550,8 @@ export function evaluateUnlistedStockV2(
       !mergerResult && annualizationApplied.some((a) => a) ? annualizationApplied : undefined,
     annualizedPerShareNetIncome:
       !mergerResult && annualizationApplied.some((a) => a) ? annualizedPerShare : undefined,
+    annualizedCompanyNetIncome:
+      !mergerResult && annualizationApplied.some((a) => a) ? companyNetIncomes : undefined,
     // 합병 합산 echo (mergerContext 입력 시) — 연환산과 상호배타
     mergerApplied: mergerResult ? true : undefined,
     mergerResult,
