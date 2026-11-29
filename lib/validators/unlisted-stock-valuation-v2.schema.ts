@@ -15,6 +15,8 @@ import { z } from "zod";
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
+import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 
 /** §54④ 순자산 단독 평가 사유 5종 (4호 삭제 반영) */
 export const unlistedNetAssetOnlyReasonSchema = z.enum([
@@ -105,6 +107,9 @@ export const evaluationDeltaRowSchema = z.object({
   accountName: z.string().min(1, { message: "계정과목은 필수입니다." }),
   evaluationAmount: z.number().nonnegative(),
   bookAmount: z.number().nonnegative(),
+  // 보유주식 연결 키(otherUnlistedHoldings[].rowId) — 선언하지 않으면 z.object가 조용히 지워 아래 차단이 통과한다.
+  // "" = 연결 없음(⑧과 같다)이라 min(1)을 두지 않는다.
+  linkedHoldingId: z.string().optional(),
 });
 
 /** 순자산가액 계산 입력 — 별지 2~3쪽 (§55① + §17의2) */
@@ -335,6 +340,17 @@ export const unlistedStockValuationV2Schema = z
         code: z.ZodIssueCode.custom,
         path: ["premiumExclusionReason"],
         message: SME_REASON_LARGE_SIZE_MESSAGE,
+      });
+    }
+    // U-13 후속 — 주입 대상(상호출자·10% 초과) 보유주식에 연결된 평가차액 자산 행 차단(⑧ validateUnlistedStockV2와 같은 술어·문구)
+    for (const c of findLinkedInjectionConflicts(
+      input.netAssetValueRaw.evaluationDeltaRows,
+      input.otherUnlistedHoldings,
+    )) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["netAssetValueRaw", "evaluationDeltaRows", c.rowIndex, "linkedHoldingId"],
+        message: linkedInjectionConflictMessage(c),
       });
     }
     // U-10 — 「평가기준일 < 사업개시일」은 상증령 §54④2호 「사업개시 전의 법인」이라 막지 않는다(⑧과 짝 · 엔진이 순자산가치로 평가)
