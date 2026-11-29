@@ -126,7 +126,7 @@ type HoldingShareCounts = Pick<OtherUnlistedHolding, "holdingShares" | "totalSha
 
 /**
  * 10% 초과 보유 — 분모(발행주식총수 − 자기주식) > 0일 때만 참.
- * 분모 무효 행은 10% 이하도 초과도 아니다(화면 「발행주식총수 입력 필요」 · ⑧·⑫는 `holdingShareCountConflict`로 막는다).
+ * 분모 무효 행은 10% 이하도 초과도 아니다(⑤ 상태 칸·⑧·⑫ 모두 `holdingShareCountConflict`로 모순을 알린다 — ⑧·⑫는 막는다).
  * 화면(⑤)·⑧·엔진 주입 대상(`selectCrossHoldingInjectionTargets`)이 같은 판정을 쓴다.
  */
 export function isOverTenPercentHolding(h: HoldingShareCounts): boolean {
