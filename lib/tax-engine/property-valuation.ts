@@ -27,6 +27,7 @@ import { evaluateConvertibleBond } from "./property-valuation-convertible-bond";
 import { evaluateTrustBenefit } from "./property-valuation-trust-benefit";
 import { evaluatePeriodicPayment } from "./property-valuation-periodic";
 import { section54_1EraNotices } from "./property-valuation/section-54-1-floor-era";
+import { section54_1FloorPercentLabel } from "./property-valuation/section-54-1-floor-era";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 
 export { evaluateReceivable, resolveReceivableRecoveryYears, evaluateConvertibleBond };
@@ -622,7 +623,7 @@ function evaluateUnlistedStockV2AsPropertyResult(
         label: "1주당 평가액 ⑥",
         amount: v2.finalPerShareValue,
         lawRef: VALUATION.UNLISTED_FORMULA,
-        note: v2.netAssetFloorApplied ? "80% 하한 발동" : v2.netAssetOnlyBasis ? "§54④ 순자산가치" : "가중평균 본칙",
+        note: v2.netAssetFloorApplied ? `${section54_1FloorPercentLabel(v2.netAssetFloorRate)} 하한 발동` : v2.netAssetOnlyBasis ? "§54④ 순자산가치" : "가중평균 본칙",
       },
       ...(v2.goodwillCalculation.goodwillFinal > 0
         ? [
