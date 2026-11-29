@@ -112,10 +112,10 @@ describe("V: 평가기준일 fallback (validateUnlistedStockV2 ctx)", () => {
     expect(validateUnlistedStockV2(makeItem(v2), { evaluationDateFallback: "2026-05-01" })).toBeNull();
   });
 
-  test("V-3: evaluationDate 없음 + ctx fallback 없음 → 평가기준일 비교 건너뜀 (undefined < Date = false)", () => {
+  test("V-3 (U-06 반전): evaluationDate 없음 + ctx fallback 없음 → ⑧ 차단 (⑫ z.coerce.date() 필수와 짝)", () => {
     const v2 = makeV2({ evaluationDate: undefined });
-    // evaluationDate도 없고 fallback도 없으면 비교 로직 건너뜀 → null 통과
-    expect(validateUnlistedStockV2(makeItem(v2))).toBeNull();
+    // 종전엔 비교를 건너뛰어 통과시켰지만 ④가 채울 날도 없어 ⑫가 400을 냈다(⑧ 통과 ↔ ⑫ 400 모순)
+    expect(validateUnlistedStockV2(makeItem(v2))).toMatch(/평가기준일을 입력해야 합니다/);
   });
 
   test("V-4 (U-10 반전): evaluationDate ctx fallback < businessStartDate → 차단 없음(§54④2호 사업개시 전의 법인)", () => {

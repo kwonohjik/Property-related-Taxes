@@ -9,6 +9,8 @@ import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuati
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
+import { resolveUnlistedMode } from "@/lib/calc/unlisted-valuation-mode";
 
 /**
  * U-13 후속 ⑧ — 평가차액 자산 행이 «주입 대상»(상호출자·10% 초과) 보유주식에 연결되면 차단.
@@ -59,6 +61,8 @@ export function stockSmeReasonLargeSizeError(item: EstateItem): string | null {
  *
  * 검증 항목:
  *   1) V2·legacy 둘 중 하나 필수 (Zod superRefine와 동일)
+ *   1-1) U-06 — ⑫ 필수값 짝: 간편 V1 주식수 / V2 법인명·평가기준일(fallback 뒤)·보유·발행주식수·액면가·
+ *        사업연도 라벨·개시일 ≤ 종료일·기업공개 준비 공모가
  *   2) 사업연도 종료일 3개 각각 유효 Date 필수 (순서 비교 전 존재 확인)
  *   3) 사업연도 종료일 순서 (1년전 > 2년전 > 3년전)
  *   4) 소유주식수 ≤ 발행주식총수
@@ -84,16 +88,44 @@ export function validateUnlistedStockV2(
     return `비상장주식 "${item.name}" — legacy 입력 또는 V2 입력 중 하나는 필수입니다.`;
   }
 
-  // V2 입력이 없으면 추가 검증 없음 (legacy 검증은 기존 Zod 의존)
+  // U-06 — 간편평가(V1) 주식수: ⑫ unlistedStockDataSchema int().positive()와 짝. 새 카드 기본값이 0주다.
+  //   활성 모드가 간편일 때만 본다 — 정식평가 화면엔 V1 칸이 없고 ④가 formal 명시 항목의 V1을 뺀다(U-01).
+  const v1 = item.unlistedStockData;
+  if (v1 && resolveUnlistedMode(item) === "simple") {
+    if (!(v1.totalShares > 0)) {
+      return `비상장주식 "${item.name}" — 총 발행주식 수를 1주 이상 입력해야 합니다.`;
+    }
+    if (!(v1.ownedShares > 0)) {
+      return `비상장주식 "${item.name}" — 피상속인·수증자 보유 주식 수를 1주 이상 입력해야 합니다.`;
+    }
+  }
+
+  // V2 입력이 없으면 추가 검증 없음
   const v2 = item.unlistedStockValuationV2;
   if (!v2) return null;
 
   // evaluationDate fallback — 미입력 시 ctx.evaluationDateFallback(상속개시일/증여일) 사용
-  // UI display fallback과 동일 fallback 인식: CLAUDE.md ⑧ 정책
-  // toOptionalDate: string ISO → Date 정규화 (sessionStorage 복원 후 string 안전 처리, H-5)
-  let effectiveEvaluationDate: Date | undefined = toOptionalDate(v2.evaluationDate);
-  if (!effectiveEvaluationDate && ctx?.evaluationDateFallback) {
-    effectiveEvaluationDate = toOptionalDate(ctx.evaluationDateFallback);
+  // U-06: 화면·④(injectUnlistedV2EvaluationDate)와 같은 단일 헬퍼 — ④가 이 날을 실어 ⑫ 필수값을 채운다.
+  const effectiveEvaluationDate = resolveUnlistedV2EvaluationDate(
+    v2.evaluationDate,
+    ctx?.evaluationDateFallback,
+  );
+
+  // U-06 — ⑫ 필수값(min(1)·positive·z.coerce.date())과 짝. 화면은 이 칸들에 fallback을 보여 주지 않는다(자동 채움 없음).
+  if (!v2.corpName) {
+    return `비상장주식 "${item.name}" — 법인명을 입력해야 합니다.`;
+  }
+  if (!effectiveEvaluationDate) {
+    return `비상장주식 "${item.name}" — 평가기준일을 입력해야 합니다.`;
+  }
+  if (!(v2.ownedShares > 0)) {
+    return `비상장주식 "${item.name}" — 보유 주식수를 1주 이상 입력해야 합니다.`;
+  }
+  if (!(v2.faceValuePerShare > 0)) {
+    return `비상장주식 "${item.name}" — 1주당 액면가액을 입력해야 합니다.`;
+  }
+  if (!(v2.totalShares > 0)) {
+    return `비상장주식 "${item.name}" — 발행주식총수를 1주 이상 입력해야 합니다.`;
   }
 
   // ① 사업연도 종료일 3개 각각 유효 Date 필수 (순서 비교 전 존재 확인)
@@ -101,9 +133,18 @@ export function validateUnlistedStockV2(
   const YEAR_LABEL = ["1년전", "2년전", "3년전"];
   const resolvedFiscalEndDates: Date[] = [];
   for (let i = 0; i < 3; i++) {
+    // U-06 — 사업연도 라벨 칸(편집 가능)을 비우면 ⑫ fiscalYearLabel min(1)이 막는다
+    if (!v2.fiscalYears[i]?.fiscalYearLabel) {
+      return `비상장주식 "${item.name}" — ${YEAR_LABEL[i]} 사업연도 라벨을 입력해야 합니다.`;
+    }
     const endDate = toOptionalDate(v2.fiscalYears[i]?.fiscalYearEndDate);
     if (!endDate) {
       return `비상장주식 "${item.name}" — ${YEAR_LABEL[i]} 사업연도 종료일을 입력해야 합니다. (§56⑤·환산주식수 계산에 필요)`;
+    }
+    // U-06 — ⑫ fiscalYearAdjustmentSchema superRefine(개시일 > 종료일)과 짝
+    const startDate = toOptionalDate(v2.fiscalYears[i]?.fiscalYearStartDate);
+    if (startDate && startDate > endDate) {
+      return `비상장주식 "${item.name}" — ${YEAR_LABEL[i]} 사업연도 개시일은 종료일 이전이어야 합니다.`;
     }
     resolvedFiscalEndDates.push(endDate);
   }
@@ -271,6 +312,11 @@ export function validateUnlistedStockV2(
     if (ec.method === "other" && (!ec.methodNotes || ec.methodNotes.trim() === "")) {
       return `비상장주식 "${item.name}" — 기타 평가법 선택 시 평가법 사유가 필수입니다. (상증령 §49의2⑤2호)`;
     }
+  }
+
+  // U-06 — 기업공개·상장신청 준비 중 평가 토글 ON 기본값 공모가 0 → ⑫ superRefine(공모가 > 0)과 짝 (IG-057과 같은 구조)
+  if (v2.preIpoListing && !(v2.preIpoListing.publicOfferingPrice > 0)) {
+    return `비상장주식 "${item.name}" — 기업공개·상장신청 준비 중 평가의 공모가격(1주당)을 입력해야 합니다.`;
   }
 
   // PR-Q: 다른 비상장법인 주식 보유 — 행별 필수 입력 (silent omission 차단)

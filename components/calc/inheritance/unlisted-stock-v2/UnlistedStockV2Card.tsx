@@ -36,6 +36,7 @@ import type { EvaluationCommitteeInput } from "@/lib/tax-engine/property-valuati
 import { EstimatedProfitToggle } from "./EstimatedProfitToggle";
 import { PreIpoListingToggle } from "./PreIpoListingToggle";
 import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
+import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import type {
   UnlistedStockValuationInput,
@@ -185,11 +186,10 @@ export function UnlistedStockV2Card({
    * 주입 대상: PerShareValuationResultCard / BesshiForm4Buppyo3PrintView / GoodwillPanel / EvaluationCommitteeResultPanel
    */
   const effectiveInput: UnlistedStockValuationInput = useMemo(() => {
-    if (!input.evaluationDate && valuationDate) {
-      const vd = new Date(valuationDate);
-      if (!isNaN(vd.getTime())) {
-        return { ...input, evaluationDate: vd };
-      }
+    // U-06 — ⑧·④와 같은 fallback 헬퍼(resolveUnlistedV2EvaluationDate)
+    if (!input.evaluationDate) {
+      const vd = resolveUnlistedV2EvaluationDate(undefined, valuationDate);
+      if (vd) return { ...input, evaluationDate: vd };
     }
     return input;
   }, [input, valuationDate]);

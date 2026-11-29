@@ -10,6 +10,7 @@
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { injectSuperficiesRemainingYears, injectIntangibleRemainingYears, injectSavingsAccrualIfAuto, injectReceivableValuationDate, injectCbValuationDate, injectTrustBenefitRemainingYears, injectPeriodicRemainingYears, injectCryptoUnitPriceIfTimeseries } from "@/lib/calc/estate-item-valuation";
 import { buildAppraisalFee } from "@/lib/calc/appraisal-fee-form";
 import { deriveDonorRelation } from "@/components/calc/gift-tax-form-shared";
@@ -54,6 +55,8 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
   const giftDateObj = form.giftDate ? new Date(form.giftDate) : undefined;
   const allItems = [...form.giftItems, ...form.stockItems]
     .map(resolveActiveUnlistedValuation)
+    // U-06 — V2 평가기준일 칸을 비우면 화면·⑧과 같은 fallback(단일 헬퍼)으로 채운다 — ⑫ 필수값
+    .map((i) => injectUnlistedV2EvaluationDate(i, form.giftDate || undefined))
     .map((i) => injectSuperficiesRemainingYears(i, form.giftDate || undefined))
     .map((i) => injectIntangibleRemainingYears(i, form.giftDate || undefined))
     .map((i) => (giftDateObj ? injectSavingsAccrualIfAuto(i, giftDateObj) : i))

@@ -26,6 +26,7 @@
  */
 
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 
 /**
  * 비상장주식 EstateItem에서 비활성 모드의 데이터를 제거해 엔진에 전달할 정제된 객체를 반환.
@@ -72,4 +73,29 @@ export function resolveActiveUnlistedValuation(item: EstateItem): EstateItem {
 
   // 레거시 fallback formal: 그대로 반환 (동일 참조)
   return item;
+}
+
+/**
+ * U-06 — 정식평가(V2) 평가기준일 fallback 단일 소스: 입력값이 없으면 상속개시일·증여일.
+ * 화면(UnlistedStockV2Card·CorporateInfoSection 표시)·⑧(validateUnlistedStockV2)·④(injectUnlistedV2EvaluationDate)가
+ * 같은 함수를 쓴다. 문자열(이력 복원)·Date 모두 받는다.
+ */
+export function resolveUnlistedV2EvaluationDate(
+  evaluationDate: unknown,
+  fallbackISO?: string,
+): Date | undefined {
+  return toOptionalDate(evaluationDate) ?? toOptionalDate(fallbackISO);
+}
+
+/**
+ * U-06 ④ — V2 평가기준일 칸을 비우면 화면은 상속개시일·증여일을 「자동 적용」으로 보여 주고 ⑧도 그 날로 비교한다.
+ * ④도 같은 날을 실어야 ⑫(z.coerce.date() 필수)가 400을 내지 않는다(3중 패턴). 입력값이 있으면 그대로 둔다.
+ * store에는 쓰지 않는다(엔진 전달용 사본).
+ */
+export function injectUnlistedV2EvaluationDate(item: EstateItem, fallbackISO?: string): EstateItem {
+  const v2 = item.category === "unlisted_stock" ? item.unlistedStockValuationV2 : undefined;
+  if (!v2 || toOptionalDate(v2.evaluationDate)) return item;
+  const evaluationDate = resolveUnlistedV2EvaluationDate(undefined, fallbackISO);
+  if (!evaluationDate) return item;
+  return { ...item, unlistedStockValuationV2: { ...v2, evaluationDate } };
 }
