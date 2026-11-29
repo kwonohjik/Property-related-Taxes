@@ -13,8 +13,8 @@
  *    ④ 게이트가 없어 조용히 무시될 칸이라 숨긴다).
  *
  * 블록의 prop 타입이 주식 마법사 폼 전체라서, 블록이 **읽는 필드만** 어댑터로 채우고 캐스트한다.
- * 읽는 필드 목록은 `BlockReadFields`가 정본이며, 블록이 새 필드를 읽기 시작하면
- * `gift-burdened-stock-unlisted-ui.anchor.test.tsx`의 렌더 단언으로 드러난다.
+ * 어댑터 `toUnlistedBlockForm`·읽는 필드 목록 `BlockReadFields`는 `lib/calc/gift-burdened-stock-unlisted.ts`가 정본이다 —
+ * ⑧·④가 같은 폼 모양으로 §81④1호 토글 효력(⑤ 노출 조건)을 잰다(U-16 형제).
  */
 
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -22,34 +22,10 @@ import type { BurdenedGiftStockTransferTaxInput } from "@/lib/tax-engine/types/i
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import { EstimatedUnlistedBlock } from "@/components/calc/stock-transfer/EstimatedUnlistedBlock";
 import { burdenedAcquisitionReason } from "@/lib/calc/gift-burdened-stock-unlisted";
+import { toUnlistedBlockForm } from "@/lib/calc/gift-burdened-stock-unlisted";
 import { extractShares } from "@/lib/calc/stock-valuation-tool";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
-
-type BlockReadFields = Pick<
-  StockTransferFormData,
-  | "netAssetOnlyReason"
-  | "acquisitionNetAssetOnlyReason"
-  | "isHeavyRealEstateForValuation"
-  | "unlistedValuationMode"
-  | "transferDate"
-  | "shareCount"
-  | "transferYearNetIncomePerShare"
-  | "transferYearNetAssetPerShare"
-  | "acquisitionYearNetIncomePerShare"
-  | "acquisitionYearNetAssetPerShare"
-  | "acqFaceValueOnly"
-  | "acqFaceValuePerShare"
-  | "transferActualInputMode"
-  | "transferTotalPrice"
-  | "perShareTransferPrice"
-  | "unlistedSameBizYearToggle"
-  | "prePriorYearNetIncomePerShare"
-  | "prePriorYearNetAssetPerShare"
-  | "priorBizYearMonths"
->;
-
-const numStr = (v: number | undefined) => (v === undefined ? "" : String(v));
 
 /** 입력 문자열 → 숫자. 빈칸·부호만("-")은 미입력(undefined) — 0으로 흡수하지 않는다. */
 function toNum(v: string): number | undefined {
@@ -57,35 +33,6 @@ function toNum(v: string): number | undefined {
   if (t === "" || t === "-") return undefined;
   const n = Number(t);
   return Number.isFinite(n) ? n : undefined;
-}
-
-/** 부담부 입력 → 블록이 읽는 주식 마법사 폼 모양 */
-export function toUnlistedBlockForm(
-  bgt: BurdenedGiftStockTransferTaxInput,
-  ctx: { transferDate: string; ownedShares: number | undefined; assumedDebt: number },
-): BlockReadFields {
-  return {
-    netAssetOnlyReason: bgt.netAssetOnlyReason ?? "",
-    acquisitionNetAssetOnlyReason: burdenedAcquisitionReason(bgt) ?? "",
-    // ④가 엔진에 같은 값을 보낸다 — 미리보기 가중치도 이 값이어야 한다.
-    isHeavyRealEstateForValuation: bgt.isHeavyRealEstateForValuation === true,
-    unlistedValuationMode: "simple",
-    transferDate: ctx.transferDate,
-    shareCount: ctx.ownedShares === undefined ? "" : String(ctx.ownedShares),
-    transferYearNetIncomePerShare: numStr(bgt.transferYearNetIncomePerShare),
-    transferYearNetAssetPerShare: numStr(bgt.transferYearNetAssetPerShare),
-    acquisitionYearNetIncomePerShare: numStr(bgt.acquisitionYearNetIncomePerShare),
-    acquisitionYearNetAssetPerShare: numStr(bgt.acquisitionYearNetAssetPerShare),
-    acqFaceValueOnly: false,
-    acqFaceValuePerShare: "",
-    transferActualInputMode: "total",
-    transferTotalPrice: String(ctx.assumedDebt),
-    perShareTransferPrice: "",
-    unlistedSameBizYearToggle: bgt.unlistedSameBizYearToggle === true,
-    prePriorYearNetIncomePerShare: numStr(bgt.prePriorYearNetIncomePerShare),
-    prePriorYearNetAssetPerShare: numStr(bgt.prePriorYearNetAssetPerShare),
-    priorBizYearMonths: numStr(bgt.priorBizYearMonths),
-  };
 }
 
 /**

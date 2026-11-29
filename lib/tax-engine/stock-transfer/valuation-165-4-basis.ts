@@ -250,3 +250,27 @@ export function isTransferSupplementaryNonPositive(
 ): boolean {
   return calcSupplementaryPerShare(netIncomeValueRaw, netAssetValueRaw, isHeavyRE, transferDate, netAssetOnly) <= 0;
 }
+
+/** 한 평가 시점(양도 당시·취득 당시)의 보충평가 입력 — `isSupplementarySameStdPrice` 인자 */
+export interface SupplementarySide {
+  netIncomeValue: number;
+  netAssetValue: number;
+  netAssetOnly: boolean;
+}
+
+/**
+ * 영 §165⑨ 트리거 — 양도 당시·취득 당시 기준시가(§165④ 평가액)가 같은가.
+ * 엔진 `applySection165_9`가 비교하는 두 값과 같은 정본(`calcSupplementaryPerShare`)으로 잰다.
+ * 같지 않으면 §165⑨가 적용되지 않으므로 소칙 §81④1호 토글은 효력이 없다 — ⑤ 노출 · ⑧ 전전연도 필수 ·
+ * ④ 전송 · ⑫ 필수가 이 하나를 부른다(U-16).
+ */
+export function isSupplementarySameStdPrice(
+  transfer: SupplementarySide,
+  acquisition: SupplementarySide,
+  isHeavyRE: boolean,
+  transferDate: Date,
+): boolean {
+  const value = (s: SupplementarySide) =>
+    calcSupplementaryPerShare(s.netIncomeValue, s.netAssetValue, isHeavyRE, transferDate, s.netAssetOnly);
+  return value(transfer) === value(acquisition);
+}

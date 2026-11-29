@@ -10,7 +10,8 @@
  * 부담부증여 경로는 간이(simple) 입력만 받고 액면가(§99①4 후단) 토글이 없다.
  *   - 순자산가치(양도·취득)는 항상 필수
  *   - 순손익가치(양도·취득)는 그 평가 시점에 §165④3 순자산 단독 사유가 없을 때 필수
- *   - 동일 사업연도 토글(소칙 §81④1호) ON이면 전전사업연도 순자산(+ 사유 없으면 순손익) 필수
+ *   - 동일 사업연도 토글(소칙 §81④1호)이 효력 있으면(ON · 양도·취득 평가액 동일 — ⑤ 토글 노출 조건) 전전사업연도
+ *     순자산(+ 사유 없으면 순손익) 필수. 평가액이 달라 토글이 숨으면 켜 둔 값은 지우지 않고 ⑧·④가 무시한다(U-16 형제)
  * 0·음수는 적법한 값이다(결손·자본잠식) — 입력 누락은 「존재」만 본다. 다만 그 값으로 잰 양도기준시가가
  * 0 이하이면 환산 산식의 분모가 0이라 따로 막는다(`burdenedTransferStdNonPositiveError`).
  */
@@ -23,6 +24,8 @@ import {
 } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 import type { BurdenedGiftStockTransferTaxInput } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
+import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { isUnlistedSection165_9SameStdPrice } from "@/lib/calc/stock-transfer-81-4-accrual";
 
 type UnlistedFields = Pick<
   BurdenedGiftStockTransferTaxInput,
@@ -36,6 +39,7 @@ type UnlistedFields = Pick<
   | "prePriorYearNetIncomePerShare"
   | "prePriorYearNetAssetPerShare"
   | "priorBizYearMonths"
+  | "isHeavyRealEstateForValuation"
 >;
 
 /**
@@ -50,21 +54,90 @@ export function burdenedAcquisitionReason(
     : (bgt.acquisitionNetAssetOnlyReason ?? undefined);
 }
 
+/** 블록(`EstimatedUnlistedBlock`)이 읽는 주식 마법사 폼 필드 — 정본. 블록이 새 필드를 읽기 시작하면
+ * `gift-burdened-stock-unlisted-ui.anchor.test.tsx`의 렌더 단언으로 드러난다. */
+export type BlockReadFields = Pick<
+  StockTransferFormData,
+  | "netAssetOnlyReason"
+  | "acquisitionNetAssetOnlyReason"
+  | "isHeavyRealEstateForValuation"
+  | "unlistedValuationMode"
+  | "transferDate"
+  | "shareCount"
+  | "transferYearNetIncomePerShare"
+  | "transferYearNetAssetPerShare"
+  | "acquisitionYearNetIncomePerShare"
+  | "acquisitionYearNetAssetPerShare"
+  | "acqFaceValueOnly"
+  | "acqFaceValuePerShare"
+  | "transferActualInputMode"
+  | "transferTotalPrice"
+  | "perShareTransferPrice"
+  | "unlistedSameBizYearToggle"
+  | "prePriorYearNetIncomePerShare"
+  | "prePriorYearNetAssetPerShare"
+  | "priorBizYearMonths"
+>;
+
+const numStr = (v: number | undefined) => (v === undefined ? "" : String(v));
+
+/** ⑤ 부담부 입력 → 블록이 읽는 주식 마법사 폼 모양. ⑧·④도 이 모양으로 토글 효력을 잰다(같은 판정). */
+export function toUnlistedBlockForm(
+  bgt: UnlistedFields,
+  ctx: { transferDate: string; ownedShares: number | undefined; assumedDebt: number },
+): BlockReadFields {
+  return {
+    netAssetOnlyReason: bgt.netAssetOnlyReason ?? "",
+    acquisitionNetAssetOnlyReason: burdenedAcquisitionReason(bgt) ?? "",
+    // ④가 엔진에 같은 값을 보낸다 — 미리보기 가중치도 이 값이어야 한다.
+    isHeavyRealEstateForValuation: bgt.isHeavyRealEstateForValuation === true,
+    unlistedValuationMode: "simple",
+    transferDate: ctx.transferDate,
+    shareCount: ctx.ownedShares === undefined ? "" : String(ctx.ownedShares),
+    transferYearNetIncomePerShare: numStr(bgt.transferYearNetIncomePerShare),
+    transferYearNetAssetPerShare: numStr(bgt.transferYearNetAssetPerShare),
+    acquisitionYearNetIncomePerShare: numStr(bgt.acquisitionYearNetIncomePerShare),
+    acquisitionYearNetAssetPerShare: numStr(bgt.acquisitionYearNetAssetPerShare),
+    acqFaceValueOnly: false,
+    acqFaceValuePerShare: "",
+    transferActualInputMode: "total",
+    transferTotalPrice: String(ctx.assumedDebt),
+    perShareTransferPrice: "",
+    unlistedSameBizYearToggle: bgt.unlistedSameBizYearToggle === true,
+    prePriorYearNetIncomePerShare: numStr(bgt.prePriorYearNetIncomePerShare),
+    prePriorYearNetAssetPerShare: numStr(bgt.prePriorYearNetAssetPerShare),
+    priorBizYearMonths: numStr(bgt.priorBizYearMonths),
+  };
+}
+
+/**
+ * 소칙 §81④1호 토글이 켜져 있고 효력이 있는가 — ⑧ 전전연도 필수 · ④ 전송 (U-16 형제).
+ * 효력 판정은 ⑤ 블록의 토글 노출 조건과 같은 술어(`isUnlistedSection165_9SameStdPrice` · 간이)를 같은 폼 모양으로 부른다.
+ * ⑫(`isSection165_9TriggeredData`)도 같은 정본(`isSupplementarySameStdPrice`)으로 평가액 동일일 때만 전전연도를 요구한다.
+ * 주식수·채무액은 평가액 비교에 쓰이지 않는다.
+ */
+export function isBurdenedSameBizYearToggleEffective(bgt: UnlistedFields, giftDate: string | undefined): boolean {
+  if (bgt.unlistedSameBizYearToggle !== true) return false;
+  const form = toUnlistedBlockForm(bgt, { transferDate: giftDate ?? "", ownedShares: undefined, assumedDebt: 0 });
+  return isUnlistedSection165_9SameStdPrice(form as StockTransferFormData, "simple");
+}
+
 /**
  * ④ — 비상장·환산 분기에서 stock-transfer body에 얹을 필드.
  * 미입력(undefined)은 싣지 않는다 — 0으로 채우면 ⑫의 「미입력」 차단을 우회한다.
  */
 export function buildBurdenedUnlistedValuationFields(
   bgt: UnlistedFields,
+  giftDate: string | undefined,
 ): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  const sameBizYear = bgt.unlistedSameBizYearToggle === true;
+  const sameBizYear = isBurdenedSameBizYearToggleEffective(bgt, giftDate);
   const numeric = [
     "transferYearNetIncomePerShare",
     "transferYearNetAssetPerShare",
     "acquisitionYearNetIncomePerShare",
     "acquisitionYearNetAssetPerShare",
-    // §81④1호 입력은 토글 ON일 때만 싣는다 — OFF인데 남은 값(화면에 없는 칸)이
+    // §81④1호 입력은 토글이 효력 있을 때만 싣는다 — OFF이거나 평가액이 달라 섹션이 숨은 채 남은 값(화면에 없는 칸)이
     // ⑫ 범위 검사에 걸려 ⑧은 통과·서버는 400인 막다른 길이 되지 않게 한다.
     ...(sameBizYear
       ? (["prePriorYearNetIncomePerShare", "prePriorYearNetAssetPerShare", "priorBizYearMonths"] as const)
@@ -77,13 +150,13 @@ export function buildBurdenedUnlistedValuationFields(
   if (bgt.netAssetOnlyReason) out.netAssetOnlyReason = bgt.netAssetOnlyReason;
   const acqReason = burdenedAcquisitionReason(bgt);
   if (acqReason) out.acquisitionNetAssetOnlyReason = acqReason;
-  // 주식 마법사 ④와 같이 boolean을 항상 싣는다 (stale 이력의 undefined는 OFF).
+  // 주식 마법사 ④와 같이 효력 boolean을 항상 싣는다 (stale 이력의 undefined·숨은 토글은 OFF).
   out.unlistedSameBizYearToggle = sameBizYear;
   return out;
 }
 
 /** ⑧ — 누락된 입력의 화면 라벨 목록(순서 = 화면 순서). 비어 있으면 통과. */
-export function missingBurdenedUnlistedValuationInputs(bgt: UnlistedFields): string[] {
+export function missingBurdenedUnlistedValuationInputs(bgt: UnlistedFields, giftDate: string | undefined): string[] {
   // 평가 시점마다 따로 — 전전연도는 보정 대상인 양도 기준시가와 같은 기준
   const niSkip = !!bgt.netAssetOnlyReason;
   const niSkipAcq = !!burdenedAcquisitionReason(bgt);
@@ -96,7 +169,8 @@ export function missingBurdenedUnlistedValuationInputs(bgt: UnlistedFields): str
     missing.push("취득일 직전 사업연도 1주당 순손익가치");
   if (bgt.acquisitionYearNetAssetPerShare === undefined)
     missing.push("취득일 직전 사업연도 1주당 순자산가치");
-  if (bgt.unlistedSameBizYearToggle === true) {
+  // 토글이 숨으면(평가액 다름) 칸도 없다 — ④가 싣지 않고 ⑫·엔진도 보지 않으므로 막지 않는다(U-16 형제)
+  if (isBurdenedSameBizYearToggleEffective(bgt, giftDate)) {
     if (!niSkip && bgt.prePriorYearNetIncomePerShare === undefined)
       missing.push("전전사업연도 1주당 순손익가치");
     if (bgt.prePriorYearNetAssetPerShare === undefined)

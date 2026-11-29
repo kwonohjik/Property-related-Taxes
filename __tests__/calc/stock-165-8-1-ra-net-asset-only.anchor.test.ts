@@ -363,6 +363,9 @@ describe("RA-9: ⑧·⑫·④ 부수 경로 — 라목 후단이면 순손익을
   const sameBiz = (o: Partial<StockTransferFormData> = {}) =>
     form({
       ...OTHER_RA,
+      // §165⑨는 양도·취득 평가액이 같을 때만 걸린다 — 다르면 토글이 화면에 없고 ⑧·⑫도 보지 않는다(U-16)
+      acquisitionYearNetIncomePerShare: "150000",
+      acquisitionYearNetAssetPerShare: "200000",
       unlistedSameBizYearToggle: true,
       prePriorYearNetAssetPerShare: "100000",
       prePriorYearNetIncomePerShare: "",

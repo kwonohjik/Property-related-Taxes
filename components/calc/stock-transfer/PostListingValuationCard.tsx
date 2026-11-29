@@ -20,12 +20,11 @@
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
-import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
-// 엔진 단일 진실 — 평가액 동일 판정(토글 노출 조건) 재구현 금지 (dual-truth 회피)
-// ⚠️ 본칙 가중평균(`calcUnlistedPerShareWeighted`)이 아니라 「제4항에 따른 평가액」으로 비교해야
-//    엔진의 §165⑤ 후단 트리거 판정과 일치한다(80% 하한 단서 + 연혁 게이팅 포함).
-import { calcPostListingSideValue } from "@/lib/tax-engine/stock-transfer/stock-valuation-post-listing";
+// 평가액 동일 판정(토글 노출 조건) 재구현 금지 — 엔진 「제4항에 따른 평가액」(`calcPostListingSideValue`)으로 재는
+// 술어 하나를 ⑤·⑧·④가 함께 부른다 (dual-truth 회피)
+import { isPostListingAccrualToggleVisible } from "@/lib/calc/stock-transfer-81-4-accrual";
 import { getValuationWeights } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { isSection165_4EraUnsupported } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
@@ -60,9 +59,6 @@ export function PostListingValuationCard({ form, onChange }: PostListingValuatio
   const listingStdMode = form.listingStdInputMode || "direct";
   const listingDaily = mode !== "simple" || listingStdMode === "daily";
 
-  // §81④ 토글 노출 조건 — simple 모드는 4필드 가중평균이 동일할 때만 노출(활성 우선),
-  // full/listing_only는 합성 산출이라 무조건 노출(엔진 C-7이 평가 상이 시 무시 처리).
-  // 동일 판정은 엔진 헬퍼 단일 진실 (PostListingFormulaPreview와 동일 패턴).
   // §165④1호 괄호(2:3) — 엔진과 같은 leaf
   const heavyRE = isReversalCorpForm(form);
   // 양도일 미입력·형식오류면 연혁 게이팅 기준이 없다 → 판정 불가로 보고 토글을 노출한다
@@ -78,37 +74,9 @@ export function PostListingValuationCard({ form, onChange }: PostListingValuatio
   // §165④3 사유가 있는 쪽은 순자산가치 단독 — 엔진과 같은 함수(U-14). 그 쪽 순손익 칸은 숨긴다(엔진이 쓰지 않는다).
   const listingReason = form.listingNetAssetOnlyReason || undefined;
   const acquisitionReason = form.acquisitionNetAssetOnlyReason || undefined;
-  const simpleListingEval = evalDate
-    ? calcPostListingSideValue(
-        parseAmount(form.listingYearNetIncomePerShare),
-        parseAmount(form.listingYearNetAssetPerShare),
-        listingReason,
-        heavyRE,
-        evalDate,
-      ).value
-    : 0;
-  const simpleAcqEval = evalDate
-    ? calcPostListingSideValue(
-        parseAmount(form.acquisitionYearNetIncomePerShare),
-        parseAmount(form.acquisitionYearNetAssetPerShare),
-        acquisitionReason,
-        heavyRE,
-        evalDate,
-      ).value
-    : 0;
-  // 🔑 **소령 §165⑤ 후단은 「평가액이 «같은 경우»」라고만 한다 — 양수 요건이 없다.**
-  //    종전의 `simpleListingEval > 0`은 「4필드 미입력이면 0 == 0이 되어 헛노출」을 막으려던
-  //    **대용품**이었고, 그 탓에 결손·자본잠식으로 **음수가 같은 경우**를 함께 막았다.
-  //    ⇒ 술어를 의도대로 바꾼다: 「값이 양수인가」 → 「**4필드가 입력되었는가**」. anchor AT-1·AT-2
-  const simpleFourFieldsEntered =
-    (!!form.listingYearNetIncomePerShare || !!listingReason) &&
-    !!form.listingYearNetAssetPerShare &&
-    (!!form.acquisitionYearNetIncomePerShare || !!acquisitionReason) &&
-    !!form.acquisitionYearNetAssetPerShare;
-  const showAccrualToggle =
-    mode !== "simple" ||
-    !evalDate ||
-    (simpleFourFieldsEntered && simpleListingEval === simpleAcqEval);
+  // §81④ 토글 노출 조건 — simple은 4칸 평가액이 같을 때만, full/listing_only는 무조건(엔진 C-7이 상이 시 정리).
+  // ⑧ 전전연도 필수 · ④ 전송이 같은 술어를 부른다 — 숨은 토글의 켜진 값은 그쪽에서 무시된다(U-16·U-16b).
+  const showAccrualToggle = isPostListingAccrualToggleVisible(form);
 
   // Enter 키 → 다음 입력 셀로 포커스 이동 (카드 내 순회).
   // 하위 컴포넌트(NetIncome/NetAsset/ClosingPriceTable)가 이미 자체 handler에서 preventDefault한 경우 패스.

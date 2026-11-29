@@ -24,6 +24,10 @@ import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transf
 import { isTradingHaltMarketScopeViolation } from "@/lib/tax-engine/stock-transfer/trading-halt-market-scope";
 import { usesUnlistedSupplementaryValuation } from "@/lib/tax-engine/stock-transfer/supplementary-valuation-market";
 import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stock-market";
+// §81④ 월할 가산 토글 효력 — ⑤ 노출·⑧ 필수와 같은 술어(U-16·U-16b)
+import { isUnlistedSameBizYearToggleEffective } from "./stock-transfer-81-4-accrual";
+import { isPostListingAccrualToggleEffective } from "./stock-transfer-81-4-accrual";
+import { isMonthlyAccrual81InputEffective } from "./stock-transfer-81-4-accrual";
 
 import {
   parseIntOrUndef,
@@ -327,14 +331,18 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     if (ayNA !== undefined) body.acquisitionYearNetAssetPerShare = ayNA;
     // 소칙 §81④ 1호 월할 가산 — 전전연도 평가(빈값 undefined → 엔진 C-4 방어) + 직전사업연도 월수
     // ⚠ parseAmount(빈값 0) 금지 — 0이면 엔진 C-4 차단 우회 + 오보정
-    const ppNI = parseFloatOrUndef(form.prePriorYearNetIncomePerShare);
-    const ppNA = parseFloatOrUndef(form.prePriorYearNetAssetPerShare);
-    if (ppNI !== undefined) body.prePriorYearNetIncomePerShare = ppNI;
-    if (ppNA !== undefined) body.prePriorYearNetAssetPerShare = ppNA;
-    const pbm = parseIntOrUndef(form.priorBizYearMonths);
-    if (pbm !== undefined) body.priorBizYearMonths = pbm; // 미입력 시 엔진 ?? 12 fallback
+    // 토글이 효력 있을 때만 싣는다 — 숨은 섹션의 잔존 월수가 ⑫ 범위 검사에 걸리지 않게(⑤·⑧과 같은 술어 · U-16)
+    if (isMonthlyAccrual81InputEffective(form)) {
+      const ppNI = parseFloatOrUndef(form.prePriorYearNetIncomePerShare);
+      const ppNA = parseFloatOrUndef(form.prePriorYearNetAssetPerShare);
+      if (ppNI !== undefined) body.prePriorYearNetIncomePerShare = ppNI;
+      if (ppNA !== undefined) body.prePriorYearNetAssetPerShare = ppNA;
+      const pbm = parseIntOrUndef(form.priorBizYearMonths);
+      if (pbm !== undefined) body.priorBizYearMonths = pbm; // 미입력 시 엔진 ?? 12 fallback
+    }
     // [B-4 §165⑨ 본체] 비상장 환산 양도·취득 기준시가 동일 동일사업연도 토글 (top-level bool)
-    body.unlistedSameBizYearToggle = form.unlistedSameBizYearToggle === true;
+    // 토글 카드가 사라진(평가액 상이·장부분실·갈래 밖) 켜진 값은 싣지 않는다 — ⑤·⑧과 같은 술어(U-16)
+    body.unlistedSameBizYearToggle = isUnlistedSameBizYearToggleEffective(form);
   } else if (acquisitionMode === "sale_case") {
     const perAcq = parseIntOrUndef(form.perShareAcquisitionPrice);
     if (perAcq !== undefined) body.perShareAcquisitionPrice = perAcq;
@@ -482,6 +490,18 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
     if (adapted.listingYearNetAssetPerShare !== undefined) body.listingYearNetAssetPerShare = adapted.listingYearNetAssetPerShare;
     if (adapted.acquisitionYearNetIncomePerShare !== undefined) body.acquisitionYearNetIncomePerShare = adapted.acquisitionYearNetIncomePerShare;
     if (adapted.acquisitionYearNetAssetPerShare !== undefined) body.acquisitionYearNetAssetPerShare = adapted.acquisitionYearNetAssetPerShare;
+  } else if (
+    acquisitionMode === "estimated" &&
+    postListingAllowed &&
+    form.acquisitionStdMode === "post_listing" &&
+    isPostListingAccrualToggleEffective(form)
+  ) {
+    /**
+     * U-16b — 간이 모드도 소칙 §81④1호 토글을 엔진에 닿게 한다. 엔진은 `postListingDetail.monthlyAccrualToggle`만
+     * 읽는데 종전에는 결산서 모드에서만 실어, 간이 모드의 토글이 조용히 §81④2호(보정 없음)로 계산됐다.
+     * `unlistedDetailMode: "simple"` = 결산 원자료 없음 — 엔진·합성·⑫ 간이 필수 검사가 «상세 모드 아님»으로 읽는다.
+     */
+    body.postListingDetail = { unlistedDetailMode: "simple", monthlyAccrualToggle: true };
   }
 
   // ── 장부분실 (§99①4 후단) ──
