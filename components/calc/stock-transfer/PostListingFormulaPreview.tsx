@@ -23,6 +23,7 @@ import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 // §165④3 사유가 있는 쪽은 순자산가치 단독 — 엔진과 같은 함수(U-14)
 import { calcPostListingSideValue } from "@/lib/tax-engine/stock-transfer/stock-valuation-post-listing";
 import { isSection165_4EraUnsupported } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
+import { zeroFlooredSection165_4Inputs } from "@/lib/tax-engine/stock-transfer/valuation-165-4-basis";
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 import {
   adaptFlatToPostListingDetail,
@@ -44,6 +45,9 @@ interface StageData {
   listingNA: number;
   acqNI: number;
   acqNA: number;
+  /** 0 하한(§56① 후단 준용)으로 바뀐 순손익가치 원값 — 바뀌지 않았으면 undefined */
+  listingNIRaw?: number;
+  acqNIRaw?: number;
   listingEval: number;
   acqEval: number;
   /** 단서(80% 하한) 적용 전 가중평균 — 하한 발동 시 산식을 두 줄로 보여주기 위해 필요 */
@@ -69,6 +73,16 @@ function NetAssetOnlyRow({ netAsset, value }: { netAsset: number; value: number 
     <p>
       = 순자산가치 {netAsset.toLocaleString()} → <strong>{value.toLocaleString()}</strong>{" "}
       <span className="text-caption">(순자산가치 단독 — 소득세법 시행령 §165④3)</span>
+    </p>
+  );
+}
+
+/** 산식 앞 「원값 → 0」 줄 — 결과 카드(`PostListingDetailCard`, U-37)와 같은 표기 */
+function NetIncomeZeroFloorNote({ raw, value }: { raw?: number; value: number }) {
+  if (raw === undefined) return null;
+  return (
+    <p className="text-caption">
+      순손익가치 {raw.toLocaleString()} → {value.toLocaleString()} ({STOCK.INH_DECREE_56_1_NET_INCOME_ZERO_FLOOR} 후단 준용)
     </p>
   );
 }
@@ -160,6 +174,11 @@ export function PostListingFormulaPreview({ form }: PostListingFormulaPreviewPro
       stage3Active && evalDate
         ? calcPostListingSideValue(acqNI, acqNA, acqReason, isHeavyRE, evalDate)
         : undefined;
+    // 산식 변수값은 엔진과 같은 0 하한 후 값(U-37 결과 카드와 같게). 순자산은 위 게이트(> 0)라 하한이 걸리지 않는다.
+    const listingNIFloored = evalDate
+      ? zeroFlooredSection165_4Inputs(listingNI, listingNA, evalDate).netIncomeValue
+      : listingNI;
+    const acqNIFloored = evalDate ? zeroFlooredSection165_4Inputs(acqNI, acqNA, evalDate).netIncomeValue : acqNI;
     const listingEval = listingSec?.value ?? 0;
     const acqEval = acqSec?.value ?? 0;
 
@@ -169,7 +188,11 @@ export function PostListingFormulaPreview({ form }: PostListingFormulaPreviewPro
     const totalAcqPrice = stage4Active && shareCount > 0 ? perShareStdPrice * shareCount : 0;
 
     return {
-      listingAvg, listingNI, listingNA, acqNI, acqNA,
+      listingAvg, listingNA, acqNA,
+      listingNI: listingNIFloored,
+      acqNI: acqNIFloored,
+      listingNIRaw: listingNIFloored !== listingNI ? listingNI : undefined,
+      acqNIRaw: acqNIFloored !== acqNI ? acqNI : undefined,
       listingEval, acqEval, ratio,
       listingWeightedRaw: Math.floor(listingSec?.weightedRaw ?? 0),
       acqWeightedRaw: Math.floor(acqSec?.weightedRaw ?? 0),
@@ -205,6 +228,9 @@ export function PostListingFormulaPreview({ form }: PostListingFormulaPreviewPro
           <p className="font-medium text-violet-800 dark:text-violet-200">[2] 상장연도 1주당 평가액</p>
           {(data.listingEval ?? 0) > 0 ? (
             <div className="space-y-0.5">
+              {!data.listingNaOnly && (
+                <NetIncomeZeroFloorNote raw={data.listingNIRaw} value={data.listingNI ?? 0} />
+              )}
               {data.listingNaOnly ? (
                 <NetAssetOnlyRow netAsset={data.listingNA ?? 0} value={data.listingEval ?? 0} />
               ) : data.isMaxModel ? (
@@ -234,6 +260,7 @@ export function PostListingFormulaPreview({ form }: PostListingFormulaPreviewPro
           <p className="font-medium text-violet-800 dark:text-violet-200">[3] 취득연도 1주당 평가액</p>
           {(data.acqEval ?? 0) > 0 ? (
             <div className="space-y-0.5">
+              {!data.acqNaOnly && <NetIncomeZeroFloorNote raw={data.acqNIRaw} value={data.acqNI ?? 0} />}
               {data.acqNaOnly ? (
                 <NetAssetOnlyRow netAsset={data.acqNA ?? 0} value={data.acqEval ?? 0} />
               ) : data.isMaxModel ? (

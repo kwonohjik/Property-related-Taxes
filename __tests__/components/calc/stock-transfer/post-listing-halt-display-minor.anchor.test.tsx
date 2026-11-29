@@ -186,6 +186,57 @@ describe("U-39 — 미리보기 결산서 모드 · 결손 법인", () => {
     // 취득연도 5,000×3/5 + 4,000×2/5 = 4,600 → floor(8,001 × 4,600 / 8,000) = 4,600
     expect(text).toContain("= 4,600");
   });
+
+  // 리뷰 후속 — 「입력됨」 게이트로 음수 순손익이 [2]·[3]에 그려진다 ⇒ 결과 카드(U-37)처럼 0 하한 후 값 + «원값 → 0»
+  it("simple 상장연도 순손익 −10,000 → [2] 0×3/5 + 10,000×2/5 = 4,000 → 80% 하한 8,000 · 원값 안내", () => {
+    const form = postForm({
+      unlistedDetailMode: "simple",
+      listingDatePriceAvg1Month: "5000",
+      listingYearNetIncomePerShare: "-10000",
+      listingYearNetAssetPerShare: "10000",
+      acquisitionYearNetIncomePerShare: "5000",
+      acquisitionYearNetAssetPerShare: "4000",
+    });
+    const text = render(<PostListingFormulaPreview form={form} />).container.textContent ?? "";
+    expect(text).toContain("순손익가치 -10,000 → 0 (상속세 및 증여세법 시행령 §56 ① 후단 준용)");
+    expect(text).toContain("= 0×3/5 + 10,000×2/5 = 4,000");
+    expect(text).toContain("→ 순자산가치 10,000 × 80% = 8,000");
+    expect(text).not.toContain("-10,000×3/5");
+    // 취득연도 4,600 → floor(5,000 × 4,600 / 8,000) = 2,875
+    expect(text).toContain("= 2,875");
+  });
+
+  it("listing_only 취득연도 직접 입력 순손익 −5,000 → [3] 0×3/5 + 4,000×2/5 = 1,600 → 80% 하한 3,200", () => {
+    const form = postForm({
+      unlistedDetailMode: "listing_only",
+      listingPriceDates: ["2018-07-02"],
+      listingPriceClosing: ["8000"],
+      niAddRow1Listing: "50000000",
+      niShareCountListing: "1000",
+      naAssetTotalRow1Listing: "10000000",
+      naShareCountListing: "1000",
+      acquisitionYearNetIncomePerShare: "-5000",
+      acquisitionYearNetAssetPerShare: "4000",
+    });
+    const text = render(<PostListingFormulaPreview form={form} />).container.textContent ?? "";
+    expect(text).toContain("순손익가치 -5,000 → 0 (상속세 및 증여세법 시행령 §56 ① 후단 준용)");
+    expect(text).toContain("= 0×3/5 + 4,000×2/5 = 1,600");
+    expect(text).toContain("→ 순자산가치 4,000 × 80% = 3,200");
+    expect(text).not.toContain("-5,000×3/5");
+  });
+
+  it("양수 순손익은 원값 안내 줄이 없다", () => {
+    const form = postForm({
+      unlistedDetailMode: "simple",
+      listingDatePriceAvg1Month: "5000",
+      listingYearNetIncomePerShare: "1000",
+      listingYearNetAssetPerShare: "1000",
+      acquisitionYearNetIncomePerShare: "408",
+      acquisitionYearNetAssetPerShare: "408",
+    });
+    const text = render(<PostListingFormulaPreview form={form} />).container.textContent ?? "";
+    expect(text).not.toContain("후단 준용");
+  });
 });
 
 describe("U-40·U-35 — 미리보기 [4]", () => {
