@@ -622,7 +622,7 @@ function evaluateUnlistedStockV2AsPropertyResult(
         label: "1주당 평가액 ⑥",
         amount: v2.finalPerShareValue,
         lawRef: VALUATION.UNLISTED_FORMULA,
-        note: v2.netAssetFloorApplied ? "80% 하한 발동" : "가중평균 본칙",
+        note: v2.netAssetFloorApplied ? "80% 하한 발동" : v2.netAssetOnlyBasis ? "§54④ 순자산가치" : "가중평균 본칙",
       },
       ...(v2.goodwillCalculation.goodwillFinal > 0
         ? [

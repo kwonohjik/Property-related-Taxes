@@ -28,8 +28,8 @@ import {
   calcTransferStdPriceForFaceValue,
   calcAcquisitionStdPerShareSupplementary,
 } from "./stock-valuation-unlisted";
+import { haltAcquisitionValuationEcho } from "./stock-valuation-unlisted-single-side";
 import { usesUnlistedSupplementaryValuation } from "./supplementary-valuation-market";
-import { resolveNetAssetOnlyBasis } from "./net-asset-only-basis";
 import { isSection165_4_1ReversalCorp } from "./section165-4-reversal-corp";
 import { getValuationWeights } from "./valuation-165-4-basis";
 import { apply163_9Conversion, resolveTransferStd } from "./apply-163-9-conversion";
@@ -294,17 +294,13 @@ export function resolveAcquisitionBasis(
       valuationDetail = {
         method: "halt_acquisition_conversion",
         // §165④1 단서 실제 발동 여부 — 하드코딩 false 였다(하한이 걸려도 결과뷰·신고서가 계속 false).
+        // 구 이력·신고서 호환으로 남긴다 — 취득측 하한은 아래 echo의 acquisitionNetAssetFloorApplied(U-34)
         netAssetFloorApplied: acqSide.floorApplied,
         finalPerShareValue: acqSide.perShare,
         conversionAcqStdPerShare: acqSide.perShare,
         conversionTransferStd: haltTransferStd,
-        weightedAvgPerShare: Math.floor(acqSide.weightedRaw),
-        niPerShare: input.acquisitionYearNetIncomePerShare,
-        naPerShare: input.acquisitionYearNetAssetPerShare,
-        isHeavyRE: isSection165_4_1ReversalCorp(input),
-        section165_4Model: getValuationWeights(input.transferDate).model,
-        // 결과뷰가 «순자산 단독» 산식을 고르는 신호 — 엔진 분기와 같은 근거(라목 후단 포함). 취득 당시 평가뿐이다
-        acquisitionNetAssetOnlyReason: resolveNetAssetOnlyBasis(input, "acquisition"),
+        // 결과 카드 산식 echo(가중평균·0 하한 후 변수값·가중치·연혁·순자산 단독 근거) — 비과세 정보용 분기와 공유
+        ...haltAcquisitionValuationEcho(input, acqSide),
         acquisitionStdPriceTotal: acqSide.perShare * shareCount,
       };
       warningsDelta.push(...acqSide.warnings);

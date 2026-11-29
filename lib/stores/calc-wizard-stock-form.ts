@@ -211,7 +211,7 @@ export function createInitialStockFormData(): StockTransferFormData {
     niSubRow9Listing: "", niSubRow10Listing: "", niSubRow11Listing: "", niSubRow12Listing: "",
     niSubRow13Listing: "", niSubRow14Listing: "", niSubRow15Listing: "", niSubRow16Listing: "",
     niShareCountListing: "",
-    niDiscountRateListing: "10",             // 시행규칙 §81② → 상증령 §17 default 10%
+    niDiscountRateListing: "10",             // 소득세법 시행규칙 §81② → 상증법 시행규칙 §17 default 10%
     niAddRow1Acq: "", niAddRow2Acq: "", niAddRow3Acq: "", niAddRow4Acq: "",
     niSubRow5Acq: "", niSubRow6Acq: "", niSubRow7Acq: "", niSubRow8Acq: "",
     niSubRow9Acq: "", niSubRow10Acq: "", niSubRow11Acq: "", niSubRow12Acq: "",
@@ -318,7 +318,7 @@ export function createInitialStockFormData(): StockTransferFormData {
     niSubRow9EUTransfer: "", niSubRow10EUTransfer: "", niSubRow11EUTransfer: "", niSubRow12EUTransfer: "",
     niSubRow13EUTransfer: "", niSubRow14EUTransfer: "", niSubRow15EUTransfer: "", niSubRow16EUTransfer: "",
     niShareCountEUTransfer: "",
-    niDiscountRateEUTransfer: "10",          // 시행규칙 §81② → 상증령 §17
+    niDiscountRateEUTransfer: "10",          // 소득세법 시행규칙 §81② → 상증법 시행규칙 §17
     niAddRow1EUAcq: "", niAddRow2EUAcq: "", niAddRow3EUAcq: "", niAddRow4EUAcq: "",
     niSubRow5EUAcq: "", niSubRow6EUAcq: "", niSubRow7EUAcq: "", niSubRow8EUAcq: "",
     niSubRow9EUAcq: "", niSubRow10EUAcq: "", niSubRow11EUAcq: "", niSubRow12EUAcq: "",

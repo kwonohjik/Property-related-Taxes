@@ -21,6 +21,7 @@ import type {
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import { fmt, renderDelta, SectionTitle } from "./BesshiSharedAtoms";
 import { BESSHI_P5_SECTION6 } from "./besshi-form-constants";
+import { resolveP5FiscalYearRows } from "./besshi-form-constants";
 
 export interface Page5GoodwillTableProps {
   goodwill: UnlistedGoodwillResult;
@@ -28,6 +29,9 @@ export interface Page5GoodwillTableProps {
   /** PR-G2: §56② 추정이익 갈음 적용 시 가.(weightedAvg3y) §59③ 추정이익 환산 근거 표시 */
   estimatedProfitApplied?: boolean;
   estimatedProfitAverage?: number;
+  /** U-20 후속: §17의3② 연환산 echo — ①②③을 가.와 같은 환산값으로 */
+  annualizationApplied?: [boolean, boolean, boolean];
+  annualizedCompanyNetIncome?: [number, number, number];
 }
 
 const TD = "border border-black p-1";
@@ -83,9 +87,12 @@ export function Page5GoodwillTable({
   fiscalYearBreakdowns,
   estimatedProfitApplied,
   estimatedProfitAverage,
+  annualizationApplied,
+  annualizedCompanyNetIncome,
 }: Page5GoodwillTableProps) {
   const P5 = BESSHI_P5_SECTION6;
   const fyb = fiscalYearBreakdowns;
+  const fyRows = resolveP5FiscalYearRows(fyb, annualizationApplied, annualizedCompanyNetIncome);
   // 사례 6 OQ-1: 나-마 양수인데 자=0 시 footer 안내 조건
   const naMinusMa = goodwill.weightedAvgHalf - goodwill.selfCapitalRate;
   const showZeroAnomalyFooter = naMinusMa > 0 && goodwill.goodwillFinal === 0 && !goodwill.excludedByLaw;
@@ -100,9 +107,9 @@ export function Page5GoodwillTable({
       <table className="w-full border-collapse border border-black mb-3 text-micro">
         <tbody>
           <P5Tr testid="p5-가" cellNum="가" labelLines={[P5.weightedAvgLabel]} amount={goodwill.weightedAvg3y} col3={P5.weightedAvgFormula} variant="head" />
-          <P5Tr testid="p5-가-①" cellNum="①" labelLines={[P5.fy1Label, `(${fyb[0].label})`]} amount={fyb[0].finalNetIncome} />
-          <P5Tr testid="p5-가-②" cellNum="②" labelLines={[P5.fy2Label, `(${fyb[1].label})`]} amount={fyb[1].finalNetIncome} />
-          <P5Tr testid="p5-가-③" cellNum="③" labelLines={[P5.fy3Label, `(${fyb[2].label})`]} amount={fyb[2].finalNetIncome} />
+          <P5Tr testid="p5-가-①" cellNum="①" labelLines={[P5.fy1Label, `(${fyb[0].label})`, ...fyRows[0].extraLines]} amount={fyRows[0].amount} />
+          <P5Tr testid="p5-가-②" cellNum="②" labelLines={[P5.fy2Label, `(${fyb[1].label})`, ...fyRows[1].extraLines]} amount={fyRows[1].amount} />
+          <P5Tr testid="p5-가-③" cellNum="③" labelLines={[P5.fy3Label, `(${fyb[2].label})`, ...fyRows[2].extraLines]} amount={fyRows[2].amount} />
           <P5Tr testid="p5-나" cellNum="나" labelLines={[P5.halfLabel]} amount={goodwill.weightedAvgHalf} />
           <P5Tr testid="p5-다" cellNum="다" labelLines={[P5.selfCapitalLabel]} amount={goodwill.selfCapital} />
           {/* 라·바는 파라미터 → col2 빈칸, 값은 col3 */}

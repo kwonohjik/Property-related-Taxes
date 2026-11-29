@@ -35,6 +35,7 @@ import {
 // ② 종가평균 파생 단일 진실 — 미리보기·API 변환과 **같은 함수**를 쓴다.
 // 여기서 다시 구현하면 「화면은 통과, 서버는 0」 같은 갈림이 생긴다.
 import { resolveListingClosingAvg } from "@/lib/tax-engine/stock-transfer/post-listing-flat-adapter";
+import { isListingClosingTableInput } from "@/lib/tax-engine/stock-transfer/post-listing-flat-adapter";
 // 필수 키 집합은 ⑫(`stock-transfer-tax-refines.ts`)와 공용 술어 — 한쪽만 고치면 3중 패턴이 깨진다.
 import {
   requiredUnlistedValuationKeys,
@@ -468,9 +469,10 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
           }
         }
 
-        // [B-5] 증자·합병 기간 조정 (상증령 §52의2②) — hasIncrease ON 시 발생일 필수 (full/listing_only)
-        // simple 모드는 closing 테이블 부재 → 게이트. 자동 fallback 금지(미입력 차단).
-        if (form.listingPriceHasIncrease && detailMode !== "simple") {
+        // [B-5] 증자·합병 기간 조정 (상증령 §52의2②) — hasIncrease ON 시 발생일 필수. 자동 fallback 금지(미입력 차단).
+        // 게이트는 ⑤가 종가 표·증자 섹션을 그리는 술어와 같다 — 결산서 모드 + 간이 모드의 일자별 입력(U-36).
+        // 간이+직접 입력은 섹션이 숨어 잔존 토글을 쓰지 않으므로(resolveListingClosingAvg) 막지 않는다.
+        if (form.listingPriceHasIncrease && isListingClosingTableInput(form)) {
           if (isEmpty(form.listingPriceIncreaseDate)) {
             errors.push({ field: "listingPriceIncreaseDate", message: "증자·합병 발생일을 입력하세요 (상증령 §52의2② 기간 조정)", severity: "error" });
           }
