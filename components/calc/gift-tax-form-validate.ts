@@ -517,6 +517,10 @@ export function validateStep(step: number, form: FormState): string | null {
     }
   }
   if (step === 3) {
+    // U-25 — 마지막 단계(계산) 재검사: 단계 표시줄(onStepClick)로 Step 0에서 증여일을 고친 뒤
+    //   Step 1을 거치지 않고 계산하면 남은 평가기준일이 통과한다(증여 폼은 제출 전 전체 검증이 없다).
+    const finalStockGateErr = stockValuationGateError(form);
+    if (finalStockGateErr) return finalStockGateErr;
     /**
      * 🔴 G-07 B1 (⑧ 동기화 지점) — 가산세 축 필수 입력.
      *

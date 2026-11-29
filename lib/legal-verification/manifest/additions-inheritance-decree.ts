@@ -416,6 +416,8 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
       "물납을 신청할 수 있는 납부세액",
       "물납에 충당할 수 있는 부동산 및 유가증권",
       "비상장주식등",
+      // U-48 — §73④ 비상장 물납 한도의 거주주택·비상장 가액(담보채무 차감)
+      "해당 자산에 담보된 채무액을 차감한 가액",
     ],
     keywordMode: "ALL",
   },

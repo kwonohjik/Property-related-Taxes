@@ -40,6 +40,9 @@ const base: PaymentInKindInput = {
     grossFinancialValue: 200_000_000,
     financialInstitutionDebt: 0,
     heirResidenceValue: 100_000_000,
+    // §73④ 순액 — 담보채무 없음(= 총액) · U-48
+    unlistedStockNetOfSecured: 200_000_000,
+    heirResidenceNetOfSecured: 100_000_000,
     ineligibleManagementValue: 0,
   },
 };
@@ -136,6 +139,9 @@ describe("물납 — 비상장 별도 캡 (§73④, 기준=과세가액)", () =>
         ...base.assets,
         unlistedStockValue: 300_000_000,
         heirResidenceValue: 100_000_000,
+        // §73④ 순액 — 담보채무 없음(= 총액) · U-48
+        unlistedStockNetOfSecured: 300_000_000,
+        heirResidenceNetOfSecured: 100_000_000,
       },
     });
     expect(r.unlistedStockCap).toBe(300_000_000);
@@ -265,6 +271,9 @@ describe("물납 — 상속인 거주주택 자동분류 (§74②6호, 갭4)", (
           grossFinancialValue: 0,
           financialInstitutionDebt: 0,
           heirResidenceValue,
+          // §73④ 순액 — 담보채무 없음(= 총액) · U-48
+          unlistedStockNetOfSecured: 300_000_000,
+          heirResidenceNetOfSecured: heirResidenceValue,
           ineligibleManagementValue: 0,
         },
       }).unlistedStockCap;
@@ -295,6 +304,9 @@ describe("물납 — 비상장 조건부 충당가능 (§74①2호나목 단서,
       grossFinancialValue: 0,
       financialInstitutionDebt: 0,
       heirResidenceValue: 0,
+      // §73④ 순액 — 담보채무 없음(= 총액) · U-48
+      unlistedStockNetOfSecured: 1_200_000_000,
+      heirResidenceNetOfSecured: 0,
       ineligibleManagementValue: 0,
       ...over,
     },

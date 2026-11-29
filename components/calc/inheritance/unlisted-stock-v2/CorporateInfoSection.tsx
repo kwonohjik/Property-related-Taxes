@@ -31,6 +31,8 @@ import { SECTION_55_3_2_PROVISO_NOTICE } from "@/lib/tax-engine/property-valuati
 import { section54_4_2OverlapNote } from "@/lib/tax-engine/property-valuation/section-54-4-2-business-period";
 import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
+import { unlistedV2EvaluationDateMismatch } from "@/lib/calc/unlisted-valuation-mode";
+import { unlistedV2EvaluationDateMismatchMessage } from "@/lib/calc/unlisted-valuation-mode";
 import type {
   StockPremiumExclusionReason,
   Section53_8_2Input,
@@ -142,6 +144,11 @@ export interface CorporateInfoSectionProps {
    * mirror-pattern: useEffect → store write 금지. display fallback prop 방식.
    */
   evaluationDateFallback?: string;
+  /**
+   * U-25 — 상속·증여 마법사에서만 true. 입력된 평가기준일이 evaluationDateFallback(상속개시일·증여일)과 다르면
+   * rose 안내(⑧ validateUnlistedStockV2 requireEvaluationDateMatch와 같은 술어·문구). 평가 도구는 넘기지 않는다.
+   */
+  evaluationDateMustMatch?: boolean;
   faceValuePerShare: number;
   totalShares: number;
   ownedShares: number;
@@ -190,6 +197,7 @@ export function CorporateInfoSection({
   businessStartDate,
   evaluationDate,
   evaluationDateFallback,
+  evaluationDateMustMatch = false,
   faceValuePerShare,
   totalShares,
   ownedShares,
@@ -235,6 +243,10 @@ export function CorporateInfoSection({
     netAssetOnlyReason,
     resolveUnlistedV2EvaluationDate(evaluationDate, evaluationDateFallback),
   );
+  // U-25 — 표시 파생(useEffect·store 쓰기 없음). 저장값은 그대로 둔다.
+  const evaluationDateMismatch = evaluationDateMustMatch
+    ? unlistedV2EvaluationDateMismatch(evaluationDate, evaluationDateFallback)
+    : null;
   return (
     <div className="space-y-4">
       {/* 1. 평가대상 비상장법인 */}
@@ -311,6 +323,13 @@ export function CorporateInfoSection({
             />
           </FieldCard>
         </div>
+        {evaluationDateMismatch && (
+          <ToneCard tone="rose" title="평가기준일이 상속개시일·증여일과 다릅니다" className="py-2">
+            <p data-testid="unlisted-v2-evaluation-date-mismatch" className="text-xs">
+              {unlistedV2EvaluationDateMismatchMessage(evaluationDateMismatch)}
+            </p>
+          </ToneCard>
+        )}
         {/* 행 3 — 1주당 액면가액·발행주식총수·자본금 (3열, 라벨 상단 stacked, 내부 CurrencyInput 라벨 숨김으로 중복 제거) */}
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           <FieldCard label="1주당 액면가액" required stacked unit="원">
