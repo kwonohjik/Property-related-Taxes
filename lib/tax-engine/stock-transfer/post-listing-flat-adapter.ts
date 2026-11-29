@@ -185,6 +185,15 @@ export function resolveListingClosingAvg(form: PostListingFlatForm): number {
   }).avg;
 }
 
+/**
+ * 상장일 이후 1개월 종가를 **일자별 표**로 입력하는가 — 결산서 모드(full·listing_only)는 늘 표,
+ * 간이 모드는 `listingStdInputMode === "daily"`일 때만. ⑤ 표·증자·합병 섹션 노출과 ⑧ 발생일 필수가
+ * 이 술어 하나를 쓴다(U-36 — 간이+일자별에서 켠 증자·합병 토글의 발생일이 ⑧을 빠져나가던 결함).
+ */
+export function isListingClosingTableInput(form: PostListingFlatForm): boolean {
+  return (form.unlistedDetailMode ?? "simple") !== "simple" || (form.listingStdInputMode ?? "direct") === "daily";
+}
+
 /** 환원율 "10" (%) → 0.10 (decimal). 미입력 또는 0 이하면 default 10%. */
 function toDiscountRate(v: string | undefined): number {
   const n = toNumber(v);
