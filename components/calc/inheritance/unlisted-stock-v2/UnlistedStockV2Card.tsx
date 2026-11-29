@@ -351,7 +351,7 @@ export function UnlistedStockV2Card({
         sectionNum={3}
       />
 
-      {/* 3-1. 합병 후 3년 미경과 순손익 합산 (상증령 §56③) */}
+      {/* 3-1. 합병 후 3년 미경과 순손익 합산 (상증통 63-56…12 제2호) */}
       <MergerNetIncomeBlock
         state={mergerBlock}
         onChange={handleMergerBlockChange}

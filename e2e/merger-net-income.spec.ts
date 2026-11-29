@@ -1,5 +1,5 @@
 /**
- * E2E: 비상장주식 V2 — 합병 후 3년 미경과 순손익 합산 UI (§56③)
+ * E2E: 비상장주식 V2 — 합병 후 3년 미경과 순손익 합산 UI (상증통 63-56…12 제2호)
  *
  * 검증:
  *   1. V2 정식평가 모드 진입 → "합병 후 3년 미경과 순손익 보정" 토글 카드 노출
@@ -50,7 +50,7 @@ async function gotoV2FormalValuationCard(page: Page) {
   await page.getByText("정식평가", { exact: true }).click();
 }
 
-test.describe("비상장주식 V2 — 합병 후 3년 미경과 순손익 합산 (§56③)", () => {
+test.describe("비상장주식 V2 — 합병 후 3년 미경과 순손익 합산 (상증통 63-56…12)", () => {
   test("V2 정식평가 모드 진입 시 합병 토글 카드가 노출된다", async ({ page }) => {
     await gotoV2FormalValuationCard(page);
 
@@ -142,7 +142,7 @@ test.describe("비상장주식 V2 — 합병 후 3년 미경과 순손익 합산
     await mergerToggle.locator('[data-testid="merger-target-1-income"]').fill("-5000000");
 
     // ── 결과 카드 검증 ──
-    // §56③ 합병 합산 명세 카드 노출 확인
+    // 합병 합산 명세 카드 노출 확인
     const breakdownCard = page.locator('[data-testid="merger-breakdown-card"]');
     await expect(breakdownCard).toBeVisible({ timeout: 5_000 });
 
@@ -154,7 +154,7 @@ test.describe("비상장주식 V2 — 합병 후 3년 미경과 순손익 합산
 
     // 합병 합산 명세 카드 헤더 텍스트 확인
     await expect(
-      breakdownCard.getByText("§56③ 합병법인 순손익 합산 내역")
+      breakdownCard.getByText("합병법인 순손익 합산 내역 (상증통 63-56…12)")
     ).toBeVisible();
 
     // 펼치기 버튼 클릭

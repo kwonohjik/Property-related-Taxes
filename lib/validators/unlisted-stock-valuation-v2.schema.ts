@@ -322,7 +322,7 @@ export const unlistedStockValuationV2Schema = z
         purpose: z.enum(["temporary_holding", "cancellation"]),
       })
       .optional(),
-    // 합병 후 3년 미경과 순손익 합산 (상증령 §56③ + 상증통 63-56…12)
+    // 합병 후 3년 미경과 순손익 합산 (상증통 63-56…12 제2호 · 서면4팀-1071)
     mergerContext: z
       .object({
         mergerRegistrationDate: z.coerce.date(),
@@ -444,7 +444,7 @@ export const unlistedStockValuationV2Schema = z
         message: "자기주식수는 발행주식총수 미만이어야 합니다.",
       });
     }
-    // 합병 후 3년 미경과 (§56③): 합병등기일 < 평가기준일, 각 사업연도 개시 ≤ 종료 검증
+    // 합병 후 3년 미경과 (상증통 63-56…12 제2호): 합병등기일 < 평가기준일, 각 사업연도 개시 ≤ 종료 검증
     if (input.mergerContext) {
       const mc = input.mergerContext;
       if (mc.mergerRegistrationDate >= input.evaluationDate) {

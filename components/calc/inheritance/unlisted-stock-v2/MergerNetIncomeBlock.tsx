@@ -3,7 +3,8 @@
 /**
  * MergerNetIncomeBlock — 합병 후 3년 미경과 순손익 합산 입력 블록
  *
- * 법령: 상증령 §56③ + 상증통 63-56…12 + 서서-1071(2004.7.13.) + 재재산-181(2020.2.18.)
+ * 근거: 상증통 63-56…12 제2호 + 서면4팀-1071(2004.7.13.) + 서면4팀-945(2007.3.21.) + 재재산-181(2020.2.18.)
+ *   (상증령 §56③은 각 사업연도 주식수·증자·감자 환산만 정한다 — 합병 합산 규정 아님)
  * "합병법인·피합병법인 순손익액 합계 ÷ 합병후 발행주식총수"
  *
  * UI Design: docs/02-design/features/unlisted-net-income-fiscal-year-change.ui.design.md
@@ -115,12 +116,12 @@ export function MergerNetIncomeBlock({
         checked={enabled}
         onCheckedChange={(v) => onChange({ ...state, enabled: v })}
         title={`${sectionNum !== undefined ? `${sectionNum}. ` : ""}합병 후 3년 미경과 순손익 보정`}
-        description="비상장법인이 최근 3년 내 합병한 경우 합병법인·피합병법인 순손익을 합산해 1주당 순손익액을 재계산합니다. (상증령 §56③, 상증통 63-56…12)"
+        description="비상장법인이 최근 3년 내 합병한 경우 합병법인·피합병법인 순손익을 합산해 1주당 순손익액을 재계산합니다. (상증통 63-56…12 제2호)"
       >
         <div className="space-y-4 mt-2">
           {/* 법령 링크 */}
           <div className="flex flex-wrap gap-1.5">
-            <LawArticleModal legalBasis="상증령 §56" label="상증령 §56③ 합병 순손익 합산" />
+            <LawArticleModal legalBasis="상증령 §56" label="상증령 §56①③ 1주당 순손익액·주식수" />
           </div>
 
           {/* 기본 정보 */}
@@ -141,7 +142,7 @@ export function MergerNetIncomeBlock({
             </div>
             <FieldCard
               label="합병후 발행주식총수"
-              hint="합병 완료 후 합병법인의 총 발행주식수 (§56③ 분모)"
+              hint="합병 완료 후 합병법인의 총 발행주식수 — 피합병 사업연도와 겹치는 해의 분모 (상증통 63-56…12)"
               required
             >
               <CurrencyInput
@@ -201,7 +202,7 @@ export function MergerNetIncomeBlock({
                   <div className="grid grid-cols-2 gap-2">
                     <FieldCard
                       label="발행주식수"
-                      hint="그 사업연도 종료일 현재 실제 발행주식총수. 피합병 사업연도가 없는 해는 자본금 변동에 넣은 증자·감자를 상증칙 §17의3⑤로 자동 환산합니다"
+                      hint="그 사업연도 종료일 현재 실제 발행주식총수. 피합병 사업연도가 없는 해에만 그 해 분모로 씁니다(자본금 변동에 넣은 증자·감자는 상증칙 §17의3⑤로 자동 환산). 피합병 사업연도가 있는 해의 분모는 합병후 발행주식총수입니다"
                       required
                     >
                       <CurrencyInput

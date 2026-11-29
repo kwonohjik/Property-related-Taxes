@@ -224,7 +224,7 @@ export interface UnlistedStockValuationInput {
   };
 
   /**
-   * 합병 후 3년 미경과 합병법인 순손익액 합산 (상증령 §56③, 상증통 63-56…12·서서-1071·재재산-181).
+   * 합병 후 3년 미경과 합병법인 순손익액 합산 (상증통 63-56…12 제2호·서면4팀-1071·재재산-181).
    * undefined = 합병 없음(현행 fiscalYears 기반 순손익 경로 100% 보존).
    * 설정 시 1주당 순손익액(사)을 합병법인+피합병법인 합산값으로 대체 → 연환산(§17의3②) skip.
    * Design: docs/02-design/features/unlisted-net-income-fiscal-year-change.engine.design.md
