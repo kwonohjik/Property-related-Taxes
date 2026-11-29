@@ -66,7 +66,7 @@ function isSimpleUnlisted(item: EstateItem): boolean {
  *   미입력(undefined)이면 숨은 V2 체크(unlistedStockValuationV2.isSection22MajorShareholder).
  *   직속 칸 기본값은 undefined(토글·칩만 값을 쓴다)라 명시 끔(false)은 그대로 존중한다.
  * - 그 밖(정식평가·mode 미저장 레거시 V2 단독·상장): 직속 || V2 — 기존 호환.
- *   정식 화면에는 직속 칸이 없어 V2 카드 토글이 이 값을 표시하고, 끌 때 두 칸을 함께 끈다(Q-U24-2 (가)).
+ *   정식 화면에는 직속 칸이 없어 V2 카드 토글이 이 값을 표시하고, 끌 때 두 칸을 함께 끈다(직속 미입력·V2 false — Q-U24-2 (가)).
  */
 export function resolveSection22MajorShareholder(item: EstateItem): boolean {
   if (isSimpleUnlisted(item)) {

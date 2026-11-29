@@ -474,12 +474,14 @@ function UnlistedStockCard({
           // `different_client`로 전부 걸러낸다. 이력은 `clientId: activeClientId`로 저장되므로
           // **세무사 모드에서는 후보가 항상 0건**이 되어 PR-H 자동조회가 전혀 동작하지 않았다.
           currentClientId={activeClientId ?? null}
-          // Q-U24-2 (가): 표시값 = 엔진 판정(직속 || V2) · 끄면 직속·V2 둘 다 false, 켜면 V2만 true — 한 객체로 한 번에 쓴다
+          // Q-U24-2 (가): 표시값 = 엔진 판정(직속 || V2) · 끄면 직속 미입력(undefined)·V2 false, 켜면 V2만 true — 한 객체로 한 번에 쓴다
+          // 끌 때 직속을 false가 아니라 미입력으로 지운다: 정식·간편 판정은 같고(둘 다 «포함»), 정식 안 «끔 → 켬» 뒤
+          // 간편으로 가도 명시 false가 남지 않아 숨은 V2 체크를 이어받는다(결정 b · 남은 한계 ① 경로를 넓히지 않음)
           section22Checked={resolveSection22MajorShareholder(item)}
           onSection22Change={(checked) =>
             onUpdate({
               ...item,
-              ...(checked ? {} : { isSection22MajorShareholder: false }),
+              ...(checked ? {} : { isSection22MajorShareholder: undefined }),
               unlistedStockValuationV2: { ...item.unlistedStockValuationV2!, isSection22MajorShareholder: checked },
             })
           }

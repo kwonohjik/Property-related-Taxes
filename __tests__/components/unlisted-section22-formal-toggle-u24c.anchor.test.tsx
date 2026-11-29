@@ -1,6 +1,6 @@
 /**
  * U-24 후속 anchor (Q-U24-2 (가)) — 정식평가 V2 카드 §22② 토글이 잔존 직속 값까지 엔진과 같은 판정으로 보이고,
- * 정식 화면에서 끄면 직속·V2 두 칸을 한 번에 끈다.
+ * 정식 화면에서 끄면 직속·V2 두 칸을 한 번에 끈다(직속 미입력·V2 false).
  *
  * 리뷰: docs/review/unlisted-stock-valuation-review-2026-11-28.md 「U-24」 Q-U24-2
  * 법령: 상속세 및 증여세법 §22② — 최대주주 보유 주식등은 금융재산에 「포함되지 아니한다」(평가 방식과 무관한 보유자 사실).
@@ -8,7 +8,8 @@
  * 종전: 간편 단계에서 켠 직속 칸(item.isSection22MajorShareholder = true)이 정식 전환 뒤에도 남는데, 정식 화면은
  *   V2 칸만 읽는 토글(꺼짐)을 보여 주고 엔진·④는 직속 || V2로 «제외» — 정식 화면 안에서 끌 방법이 없었다.
  * 지금: 표시값 = resolveSection22MajorShareholder(엔진 isSection22MajorShareholderExcluded와 같은 단일 함수) ·
- *   끄면 직속·V2 둘 다 false(한 객체로 한 번에 씀) · 켜면 V2만 true(종전 동작) · 세액 규칙(엔진 OR)은 그대로.
+ *   끄면 직속 미입력(undefined)·V2 false(한 객체로 한 번에 씀 — 명시 false를 남기면 정식 «끔 → 켬» 뒤 간편이
+ *   직속 false 우선으로 «포함»이 된다) · 켜면 V2만 true(종전 동작) · 세액 규칙(엔진 OR)은 그대로.
  * 시료(상속 route): 예금 100,000,000 + 현금 3,000,000,000 + 사례 6 V2(340,392,000) · 자녀 1인 · 2024-01-20.
  */
 import { describe } from "vitest";
@@ -38,7 +39,9 @@ import { resolveSection22MajorShareholder } from "@/lib/calc/financial-deduction
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { suggestNetFinancialAssets } from "@/lib/calc/inheritance-deduction-suggest";
 import { countNonDefaultOptions } from "@/components/calc/inheritance/estate-card/chip-config";
+import { createChipClickHandler } from "@/components/calc/inheritance/estate-card/handleChipClick";
 import { toDate } from "@/lib/api/date-coerce";
+import type { ChipState } from "@/components/calc/inheritance/estate-card/chip-config";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 afterEach(() => cleanup());
@@ -72,6 +75,15 @@ const V2 = {
   capitalizationRate: 0.1,
   isMaxShareholder: true,
   companySize: "large",
+};
+/** 간편 V1(순자산가치만 400,000,000원) — 간편 전환 route 시료 */
+const V1 = {
+  totalShares: 10_000,
+  ownedShares: 10_000,
+  weightedNetIncome: 0,
+  netAssetValue: 400_000_000,
+  capitalizationRate: 0.1,
+  assetValueOnlyReason: "liquidation" as const,
 };
 type S22 = boolean | undefined;
 function stock(mode: "formal" | undefined, direct: S22, v2: S22): EstateItem {
@@ -174,11 +186,11 @@ describe("Q-U24-2 (가) — 정식 V2 카드 §22② 토글 표시 = 엔진 판�
 });
 
 describe("Q-U24-2 (가) — 끄기·켜기 이벤트(한 객체로 한 번에 쓴다)", () => {
-  it("🔑 끄기: 직속·V2 둘 다 false · 토글 꺼짐 · 엔진 «포함» · 결정세액 975,972,096 → 949,557,677(순금융 100,000,000 → 440,392,000)", async () => {
+  it("🔑 끄기: 직속 미입력·V2 false · 토글 꺼짐 · 엔진 «포함» · 결정세액 975,972,096 → 949,557,677(순금융 100,000,000 → 440,392,000)", async () => {
     expect(await runInheritance(FORMAL_STALE)).toEqual({ netFinancialAssets: 100_000_000, finalTax: 975_972_096 });
     const ref = mount(FORMAL_STALE);
     clickToggle();
-    expect(ref.item.isSection22MajorShareholder).toBe(false);
+    expect(ref.item.isSection22MajorShareholder).toBeUndefined();
     expect(ref.item.unlistedStockValuationV2?.isSection22MajorShareholder).toBe(false);
     expect(toggleOn()).toBe(false);
     expect(echo()).toBe("미해당");
@@ -186,10 +198,10 @@ describe("Q-U24-2 (가) — 끄기·켜기 이벤트(한 객체로 한 번에 �
     expect(await runInheritance(ref.item)).toEqual({ netFinancialAssets: 440_392_000, finalTax: 949_557_677 });
   });
 
-  it("레거시 V2 단독도 같다: 끄면 둘 다 false · 결정세액 949,557,677", async () => {
+  it("레거시 V2 단독도 같다: 끄면 직속 미입력·V2 false · 결정세액 949,557,677", async () => {
     const ref = mount(LEGACY_V2_ONLY);
     clickToggle();
-    expect(ref.item.isSection22MajorShareholder).toBe(false);
+    expect(ref.item.isSection22MajorShareholder).toBeUndefined();
     expect(ref.item.unlistedStockValuationV2?.isSection22MajorShareholder).toBe(false);
     expect(ref.item.unlistedValuationMode).toBeUndefined();
     expect(toggleOn()).toBe(false);
@@ -213,7 +225,7 @@ describe("Q-U24-2 (가) — 끄기·켜기 이벤트(한 객체로 한 번에 �
 describe("Q-U24-2 (가) × 결정 b — 정식에서 끄거나 켠 뒤 간편 전환 판정", () => {
   const toSimple = () => fireEvent.click(screen.getByText("간편평가"));
 
-  it("🔑 정식에서 끈 뒤 간편: 직속 false 우선 «포함» · 간편 직속 토글 꺼짐(사용자 의도와 일치)", () => {
+  it("🔑 정식에서 끈 뒤 간편: 직속 미입력 → V2 false 이어받기 «포함» · 간편 직속 토글 꺼짐(사용자 의도와 일치)", () => {
     const ref = mount(FORMAL_STALE);
     clickToggle();
     toSimple();
@@ -239,5 +251,43 @@ describe("Q-U24-2 (가) × 결정 b — 정식에서 끄거나 켠 뒤 간편 �
     toSimple();
     expect(isSection22MajorShareholderExcluded(ref.item)).toBe(false);
     expect(toggleOn()).toBe(false);
+  });
+
+  it("🔑 정식 «끔 → 다시 켬» 뒤 간편: 직속 칸에 명시 false가 남지 않아 «제외»(마지막 동작 = 켬) · 결정세액 999,100,000(«포함»이면 968,060,000)", async () => {
+    const ref = mount({ ...stock("formal", undefined, true), unlistedStockData: V1 } as EstateItem);
+    clickToggle();
+    clickToggle();
+    expect(ref.item.isSection22MajorShareholder).toBeUndefined();
+    expect(ref.item.unlistedStockValuationV2?.isSection22MajorShareholder).toBe(true);
+    toSimple();
+    expect(ref.item.unlistedValuationMode).toBe("simple");
+    expect(toggleOn()).toBe(true);
+    expect(isSection22MajorShareholderExcluded(ref.item)).toBe(true);
+    expect(resolveActiveUnlistedValuation(ref.item).isSection22MajorShareholder).toBe(true);
+    expect(await runInheritance(ref.item)).toEqual({ netFinancialAssets: 100_000_000, finalTax: 999_100_000 });
+  });
+
+  it("남은 한계 ⑤(고정): 정식 켬 → 간편 끔 → 정식 — 간편 끄기는 직속 false만 쓰고 V2 체크가 남아 정식은 직속 || V2로 다시 켜짐(화면 = 엔진 · 정식에서 다시 끌 수 있음)", () => {
+    const ref = mount(stock("formal", undefined, false));
+    clickToggle();
+    toSimple();
+    clickToggle();
+    expect(ref.item.isSection22MajorShareholder).toBe(false);
+    expect(ref.item.unlistedStockValuationV2?.isSection22MajorShareholder).toBe(true);
+    expect(isSection22MajorShareholderExcluded(ref.item)).toBe(false);
+    fireEvent.click(screen.getByText("정식평가"));
+    expect(ref.item.unlistedValuationMode).toBe("formal");
+    expect(toggleOn()).toBe(true);
+    expect(echo()).toBe("해당");
+    expect(isSection22MajorShareholderExcluded(ref.item)).toBe(true);
+    // 간편 major-shareholder 칩 끄기도 같다 — 직속 false만 쓰고 V2 칸은 그대로
+    const simpleS22 = { ...stock("formal", undefined, true), unlistedValuationMode: "simple", unlistedStockData: V1 } as EstateItem;
+    const onUpdate = vi.fn();
+    createChipClickHandler({ item: simpleS22, onUpdate, setInlineExpandedKey: () => {} })({ key: "major-shareholder" } as ChipState);
+    const chipOff = onUpdate.mock.calls[0][0] as EstateItem;
+    expect(chipOff.isSection22MajorShareholder).toBe(false);
+    expect(chipOff.unlistedStockValuationV2?.isSection22MajorShareholder).toBe(true);
+    expect(isSection22MajorShareholderExcluded(chipOff)).toBe(false);
+    expect(isSection22MajorShareholderExcluded({ ...chipOff, unlistedValuationMode: "formal" } as EstateItem)).toBe(true);
   });
 });

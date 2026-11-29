@@ -129,7 +129,7 @@ export interface UnlistedStockV2CardProps {
    * 정식 화면에는 직속 칸이 없어 잔존 직속 값까지 엔진과 같게 보여야 한다(Q-U24-2). 미전달이면 V2 칸 값.
    */
   section22Checked?: boolean;
-  /** §22② 토글 변경 — 부모가 EstateItem 한 객체로 쓴다(끄면 직속·V2 둘 다 false). 미전달이면 V2 칸만 쓴다. */
+  /** §22② 토글 변경 — 부모가 EstateItem 한 객체로 쓴다(끄면 직속 미입력·V2 false). 미전달이면 V2 칸만 쓴다. */
   onSection22Change?: (checked: boolean) => void;
 }
 
