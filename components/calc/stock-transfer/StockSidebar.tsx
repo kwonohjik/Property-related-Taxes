@@ -287,6 +287,7 @@ export function StockSidebar({
       let acqPrice: number | null = null;
       /** §97의2④ 가업상속 lot의 의제 취득원가가 합계에 들어갔는가 — 엔진 배정 요약이 있을 때만(상속개시일 2014.1.1. 전 lot은 특례 미적용이라 제외) */
       let hasFbLotImputed = false;
+      const isActualAcq = (formData.acquisitionMode || "actual") === "actual"; // 3중 패턴 default
       if (isLotsModeForm(formData)) {
         // 분할 양도 + lots-only(다건 취득) — 양도한 주식수만큼 **매칭된** 매수 건의 원가. 엔진 매칭과 같은 함수
         // (Step2 카드와 공용 · 의제취득일 전 매수 ②·① 반영). 종전 Σ(전 매수 lot)은 팔지 않은 잔량의 원가까지 더했고
@@ -297,8 +298,8 @@ export function StockSidebar({
       } else {
         // single 모드 — acquisitionActualInputMode 분기 (per_share / total)
         const acqInputMode = formData.acquisitionActualInputMode || "per_share"; // 3중 패턴 default
-        if (acqInputMode === "lots") {
-          // 환산·매매사례 모드에 남은 취득 lot 잔존값 — 계산에 쓰이지 않는다
+        if (!isActualAcq || acqInputMode === "lots") {
+          // 환산·매매사례 모드에 남은 실가 칸·취득 lot 잔존값 — 계산에 쓰이지 않는다(엔진 값은 결과 도착 후 표시)
           acqPrice = null;
         } else if (acqInputMode === "total") {
           // 합계 직접 입력 — 나눗셈 없이 그대로다(양도측 total 과 같은 규약).
@@ -322,7 +323,6 @@ export function StockSidebar({
       }
 
       // 필요경비 (실가 모드만 — [B-2] 환산 모드 실비는 §97②2호 단서 비교 입력이라 차감 확정 전 → 결과 도착 후 표시)
-      const isActualAcq = (formData.acquisitionMode || "actual") === "actual";
       // ① 비교가 켜진 lot 모드는 필요경비가 «개산공제 + 귀속 실비»라 입력 실비 합계와 다르다 — 결과 도착 후 표시
       const expenses = isActualAcq && (formData.expenseMode || "actual") === "actual" && !isPreDeemedLotClause1On(formData)
         ? parseAmount(formData.actualExpenses)
