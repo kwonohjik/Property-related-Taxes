@@ -128,6 +128,42 @@ describe("BD-7 · ④ actual 모드 — 실지취득가 × B/C (정수 %)", () =
     expect(result.calculatedTax).toBe(66_166_660);
     expect(result.localIncomeTax).toBe(6_616_660);
   });
+
+  /**
+   * U-45 후속 — 안분 총액이 0원(A × B < C)이면 ⑫ total 모드(`acquisitionTotalPrice > 0` 필수)가 400을 내
+   * 부담부증여 합산의 전 종목이 실패했다. ⑧(A > 0만 확인)은 통과하고 화면에는 고칠 칸이 없다.
+   * 0원은 per_share 0으로 싣는다(⑫ per_share는 0 허용 · 엔진 취득가액 0 = total 모드 0과 같은 값).
+   */
+  it.each([
+    { debt: 1_000_000, price: 500 },
+    { debt: 10_000_000, price: 99 },
+  ])("🔴 안분 0원 — 시가 10억 · 100주 · 채무 $debt · 실지취득가 $price → per_share 0 · ⑫ 통과 · 엔진 취득가액 0 (옛 ⑫ 400)", ({ debt, price }) => {
+    const zeroItem = item({
+      marketValue: 1_000_000_000,
+      debt,
+      shares: 100,
+      bgt: { acquisitionMode: "actual", actualAcquisitionPrice: price },
+    });
+    expect(truth(price, debt, 1_000_000_000)).toBe(0);
+    const { body, result } = runFullStack(zeroItem);
+    expect(body.acquisitionActualInputMode).toBe("per_share");
+    expect(body.perShareAcquisitionPrice).toBe(0);
+    expect(body.acquisitionTotalPrice).toBeUndefined();
+    expect(result.acquisitionPrice).toBe(0);
+  });
+
+  it("안분 1원 경계 — 시가 10억 · 채무 1,000,000 · 실지취득가 1,000 → total 1 (0원 분기에 걸리지 않는다)", () => {
+    const body = bodyOf(
+      item({
+        marketValue: 1_000_000_000,
+        debt: 1_000_000,
+        shares: 100,
+        bgt: { acquisitionMode: "actual", actualAcquisitionPrice: 1_000 },
+      }),
+    );
+    expect(body.acquisitionActualInputMode).toBe("total");
+    expect(body.acquisitionTotalPrice).toBe(1);
+  });
 });
 
 // ─────────────────────────────────────────────────────────────────────────────

@@ -33,6 +33,7 @@ import { getFilingDeadline } from "@/lib/calc/filing-deadline";
  * actual 모드:
  *   안분취득가 = safeMultiplyThenDivide(bgt.actualAcquisitionPrice, assumedDebtForGift, valuationAmount) — A × B/C 분수 그대로
  *   acquisitionTotalPrice = 안분취득가 (total 모드 — 1주당 절사 없음, U-45)
+ *   안분취득가 0원이면 per_share 0 (⑫ total 모드는 합계 > 0 필수 — 엔진 취득가액은 같은 0)
  *
  * estimated (상장·비상장 공통):
  *   burdenedGiftValuationAmount = C 전달 → 엔진이 §163⑥4 개산공제 base에 safeMultiplyThenDivide(base, B, C)로 적용(B=transferTotalPrice).
@@ -232,8 +233,15 @@ export function buildGiftStockBurdenedTransferBody(
     // 절사로 최대 (주식수−1)원 모자랐다(U-45 · 1,000,000주 시료 166,000,000 → 166,666,666).
     const actualAcquisitionPrice = bgt.actualAcquisitionPrice ?? 0;
     const proratedAcquisitionPrice = safeMultiplyThenDivide(actualAcquisitionPrice, assumedDebtForGift, valuationAmount);
-    body.acquisitionActualInputMode = "total" as const;
-    body.acquisitionTotalPrice = proratedAcquisitionPrice;
+    if (proratedAcquisitionPrice > 0) {
+      body.acquisitionActualInputMode = "total" as const;
+      body.acquisitionTotalPrice = proratedAcquisitionPrice;
+    } else {
+      // 안분 0원(A × B < C) — ⑫ total 모드는 합계 > 0을 요구해 400이 났다(화면에 고칠 칸 없음).
+      // per_share 0은 ⑫가 허용하고 엔진 취득가액도 같은 0이다.
+      body.acquisitionActualInputMode = "per_share" as const;
+      body.perShareAcquisitionPrice = 0;
+    }
   } else {
     /**
      * K-5(estimated) — §163⑥4 개산공제 base(취득 당시 기준시가 **총액**)에는 전체 주식수가
