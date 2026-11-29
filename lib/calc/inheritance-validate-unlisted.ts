@@ -8,14 +8,18 @@ import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/ma
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 
 /**
  * U-13 후속 ⑧ — 평가차액 자산 행이 «주입 대상»(상호출자·10% 초과) 보유주식에 연결되면 차단.
  * ⑫(unlisted-stock-valuation-v2.schema superRefine)와 같은 술어·문구. 첫 충돌만 돌려준다.
  * 상속 ⑧(validateUnlistedStockV2)·주식 평가 도구(buildStockValuationResult)가 부른다.
+ * 활성 모드 자산(④ resolveActiveUnlistedValuation 뒤)만 본다 — 간편평가 모드에 숨은 V2는 엔진·⑫에 닿지 않아
+ * 이중 가산이 없고, 화면에 그 행이 보이지 않아 «이 행을 지우세요»를 따를 수 없다.
  */
 export function unlistedV2LinkedInjectionRowError(item: EstateItem): string | null {
-  const v2 = item.category === "unlisted_stock" ? item.unlistedStockValuationV2 : undefined;
+  const active = resolveActiveUnlistedValuation(item);
+  const v2 = active.category === "unlisted_stock" ? active.unlistedStockValuationV2 : undefined;
   if (!v2) return null;
   const [first] = findLinkedInjectionConflicts(v2.netAssetValueRaw?.evaluationDeltaRows, v2.otherUnlistedHoldings);
   return first ? `비상장주식 "${item.name}" — ${linkedInjectionConflictMessage(first)}` : null;

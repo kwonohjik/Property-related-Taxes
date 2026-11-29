@@ -53,7 +53,8 @@ export interface ValuationDeltaTableProps {
   sectionNum?: number;
   /**
    * ②평가차액에 엔진이 자동으로 더하는 보유주식(상호출자·10% 초과) 발행법인명.
-   * 같은 주식의 차액을 행·총액에 다시 넣으면 두 번 더해진다 — 식별할 계정 필드가 없어 안내만 한다.
+   * 같은 주식의 차액을 행·총액에 다시 넣으면 두 번 더해진다 — 연결하지 않은 행·총액은 식별할 수 없어
+   * 안내만 한다(연결된 행은 evaluation-delta-holding-link가 막는다).
    */
   crossHoldingInjectionNames?: string[];
   /**
@@ -118,11 +119,9 @@ export function ValuationDeltaTable({
 
   // 보유주식 연결 — 렌더 중 계산(저장값은 지우지 않는다: 삭제된 보유주식 id는 「연결 안 함」으로 보일 뿐)
   const injectionTargetIds = new Set(selectCrossHoldingInjectionTargets(otherUnlistedHoldings).map((h) => h.rowId));
+  const linkedConflicts = findLinkedInjectionConflicts(evaluationDeltaRows, otherUnlistedHoldings);
   const conflictMessageByRowId = new Map(
-    findLinkedInjectionConflicts(evaluationDeltaRows, otherUnlistedHoldings).map((c) => [
-      evaluationDeltaRows[c.rowIndex].rowId,
-      linkedInjectionConflictMessage(c),
-    ]),
+    linkedConflicts.map((c) => [evaluationDeltaRows[c.rowIndex].rowId, linkedInjectionConflictMessage(c)]),
   );
 
   function updateRow(rowId: string, patch: Partial<EvaluationDeltaRow>) {
@@ -455,7 +454,12 @@ export function ValuationDeltaTable({
         title="행 단위 입력을 폐기할까요?"
         description={`입력한 계정과목 ${evaluationDeltaRows.length}행이 모두 삭제되고 총액 직접 입력 모드로 돌아갑니다. 현재 계산된 평가차액은 총액 칸으로 이월됩니다 — 총액 칸이 ${
           evaluationDelta < 0 ? `△${Math.abs(evaluationDelta).toLocaleString()}` : evaluationDelta.toLocaleString()
-        }원으로 바뀝니다.`}
+        }원으로 바뀝니다.${
+          // 충돌 행의 차액도 총액으로 옮겨진다 — 총액 모드는 ⑧·⑫가 막지 않으므로 이중 가산을 알린다(조용히 빼지 않는다)
+          linkedConflicts.length > 0
+            ? ` ${[...conflictMessageByRowId.values()].join(" ")} 이 행의 차액까지 총액 칸으로 옮기면 총액 모드에서는 계산이 막히지 않아 그 차액이 두 번 더해집니다.`
+            : ""
+        }`}
         confirmLabel="삭제하고 총액 모드로"
         destructive
         onConfirm={() => {

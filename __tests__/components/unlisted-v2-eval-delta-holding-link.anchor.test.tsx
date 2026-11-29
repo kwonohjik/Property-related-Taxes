@@ -158,3 +158,39 @@ describe("Q-2 이름 규칙 — 보유주식 전체 목록 순번(선택지·안
     expect(screen.getByText("발행법인 2", { selector: "td" })).toBeTruthy();
   });
 });
+
+describe("부채 행이 충돌 자산 행보다 앞 — rose 안내는 자산 행에 붙는다(전체 배열 인덱스)", () => {
+  it("[부채, 대상 연결 자산] → 빨간 안내 1건 · 자산 행의 선택과 같은 행 묶음 안", () => {
+    const liabFirst: EvaluationDeltaRow = { ...LIAB, linkedHoldingId: undefined };
+    render(<UnlistedStockV2Card input={makeInput([B_TARGET], [liabFirst, ASSET("b")])} onChange={() => {}} />);
+    const errs = screen.getAllByTestId("valuation-delta-linked-injection-error");
+    expect(errs).toHaveLength(1);
+    expect(errs[0].closest("div.space-y-1")?.querySelector("[data-testid=valuation-delta-linked-holding]")).toBe(
+      selects()[0],
+    );
+  });
+});
+
+describe("행 모드 폐기 Dialog — 대상에 연결된 행이 있으면 총액 이월 뒤에도 두 번 더해짐을 알린다", () => {
+  const rowModeSwitch = () => {
+    const sw = screen.getAllByRole("switch").find((el) => el.getAttribute("aria-label") === "행 단위 입력 모드");
+    if (!sw) throw new Error("행 단위 입력 모드 스위치 없음");
+    return sw;
+  };
+  const CONFLICT_TAIL = "총액 모드에서는 계산이 막히지 않아 그 차액이 두 번 더해집니다";
+
+  it("🔑 대상 B 연결 행: Dialog 설명에 충돌 문구 + 이월 경고", () => {
+    render(<UnlistedStockV2Card input={makeInput([B_TARGET], [ASSET("b")])} onChange={() => {}} />);
+    const body = screen.getByTestId("valuation-delta-linked-injection-error").textContent!;
+    fireEvent.click(rowModeSwitch());
+    const dialog = screen.getByRole("dialog");
+    expect(dialog.textContent).toContain(body);
+    expect(dialog.textContent).toContain(CONFLICT_TAIL);
+  });
+
+  it("대조군: 비대상(상대 미입력)에 연결 → Dialog에 경고 없음", () => {
+    render(<UnlistedStockV2Card input={makeInput([C_NO_CP], [ASSET("c")])} onChange={() => {}} />);
+    fireEvent.click(rowModeSwitch());
+    expect(screen.getByRole("dialog").textContent).not.toContain(CONFLICT_TAIL);
+  });
+});

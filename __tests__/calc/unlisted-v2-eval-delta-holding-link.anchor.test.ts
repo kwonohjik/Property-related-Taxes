@@ -310,6 +310,39 @@ describe("C7b — 「자산 N번째 행」 순번은 자산 행만 센다(부채
     expect(c.rowIndex).toBe(1);
     expect(linkedInjectionConflictMessage(c)).toContain("평가차액 자산 행 「자산 1번째 행」에 연결한");
   });
+
+  it("🔑 ⑫ issue path = 전체 배열 인덱스(부채 행이 앞이면 …evaluationDeltaRows.1) — 자산 순번(0)이 아니다", () => {
+    const rows = [
+      row(undefined, { rowId: "l1", category: "liability", accountName: "차입금" }),
+      row("b", { rowId: "a1" }),
+    ];
+    expect(zodIssues(withRows([B_TARGET], rows))).toEqual([
+      { path: "netAssetValueRaw.evaluationDeltaRows.1.linkedHoldingId", message: BODY },
+    ]);
+  });
+});
+
+describe("C13 — 간편평가 모드에 숨은 V2(④가 걷어 내 엔진·⑫ 미도달)는 연결 차단을 하지 않는다", () => {
+  const hidden = (v2: UnlistedStockValuationInput): EstateItem =>
+    ({
+      ...item(v2),
+      unlistedValuationMode: "simple",
+      unlistedStockData: { totalShares: 100_000, ownedShares: 10_000 },
+    }) as unknown as EstateItem;
+
+  it("🔑 상속 ⑧·단계 1·증여 ⑧·도구 모두 연결 문구 없음 (정식으로 바꾸면 다시 막힌다)", () => {
+    const v2 = withRows([B_TARGET], [row("b")]);
+    const it0 = hidden(v2);
+    expect(unlistedV2LinkedInjectionRowError(it0)).toBeNull();
+    expect(validateUnlistedStockV2(it0, { evaluationDateFallback: "2024-01-20" })).toBeNull();
+    expect(
+      collectStepErrors(1, { ...INH_INITIAL_FORM, deathDate: "2024-01-20", stockItems: [it0] }),
+    ).toEqual([]);
+    expect(validateStep(1, giftForm([it0]))).toBeNull();
+    expect(buildStockValuationResult([it0], "2024-01-20").errors).toEqual([]);
+    // 같은 V2를 정식평가로 돌리면 차단
+    expect(unlistedV2LinkedInjectionRowError({ ...it0, unlistedValuationMode: "formal" } as EstateItem)).toBe(FE8);
+  });
 });
 
 describe("C8 — 대상 술어 = 엔진 appliedHoldings (상대 OFF·비율 ≤ 10%면 차단이 풀린다)", () => {
