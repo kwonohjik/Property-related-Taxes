@@ -64,10 +64,16 @@ describe("BD-7 · ④ actual 모드 — 실지취득가 × B/C (정수 %)", () =
   const actual = (debt: number, price: number, shares = 1000) =>
     item({ marketValue: 100_000_000, debt, shares, bgt: { acquisitionMode: "actual", actualAcquisitionPrice: price } });
 
-  it("🔴 B/C = 57% · 취득가 40,000,000 · 1,000주 → 1주당 22,800 (옛 22,799 — 1원이 주식수만큼 증폭)", () => {
+  /**
+   * U-45 — ④는 안분 총액 floor(A × B/C)를 total 모드로 싣는다. 종전에는 1주당으로 한 번 더 절사해(per_share)
+   * 엔진이 주식수를 다시 곱했다 — 법문(소령 §159①1호 A × B/C)에 없는 절사로 최대 (주식수−1)원 모자랐다.
+   */
+  it("🔴 B/C = 57% · 취득가 40,000,000 · 1,000주 → 총액 22,800,000 (옛 소수 곱 22,799,999)", () => {
     const body = bodyOf(actual(57_000_000, 40_000_000));
-    expect(body.perShareAcquisitionPrice).toBe(22_800);
-    expect(body.perShareAcquisitionPrice).toBe(Math.floor(truth(40_000_000, 57_000_000, 100_000_000) / 1000));
+    expect(body.acquisitionActualInputMode).toBe("total");
+    expect(body.acquisitionTotalPrice).toBe(22_800_000);
+    expect(body.acquisitionTotalPrice).toBe(truth(40_000_000, 57_000_000, 100_000_000));
+    expect(body.perShareAcquisitionPrice).toBeUndefined();
   });
 
   it("🔴 풀 파이프라인 — 엔진 취득가액 총액 22,800,000 (옛 22,799,000)", () => {
@@ -75,37 +81,88 @@ describe("BD-7 · ④ actual 모드 — 실지취득가 × B/C (정수 %)", () =
     expect(result.acquisitionPrice).toBe(22_800_000);
   });
 
-  it("주식수 경계 — 7주: floor(floor(40,000,000 × 57%) / 7) = 3,257,142", () => {
-    const body = bodyOf(actual(57_000_000, 40_000_000, 7));
-    expect(body.perShareAcquisitionPrice).toBe(Math.floor(truth(40_000_000, 57_000_000, 100_000_000) / 7));
-    expect(body.perShareAcquisitionPrice).toBe(3_257_142);
+  it("🔴 주식수 경계 — 7주: 총액 22,800,000 · 엔진 취득가액 같은 값 (옛 1주당 3,257,142 × 7 = 22,799,994)", () => {
+    const { body, result } = runFullStack(actual(57_000_000, 40_000_000, 7));
+    expect(body.acquisitionTotalPrice).toBe(truth(40_000_000, 57_000_000, 100_000_000));
+    expect(body.acquisitionTotalPrice).toBe(22_800_000);
+    expect(result.acquisitionPrice).toBe(22_800_000);
   });
 
-  it("짧은 소수 회귀 — 10%: 40,000,000 × 10% / 1,000 = 4,000", () => {
-    expect(bodyOf(actual(10_000_000, 40_000_000)).perShareAcquisitionPrice).toBe(4_000);
+  it("짧은 소수 회귀 — 10%: 40,000,000 × 10% = 4,000,000", () => {
+    expect(bodyOf(actual(10_000_000, 40_000_000)).acquisitionTotalPrice).toBe(4_000_000);
   });
 
   it("B = C (r = 1) — 취득가 전액", () => {
-    expect(bodyOf(actual(100_000_000, 40_000_000)).perShareAcquisitionPrice).toBe(40_000);
+    expect(bodyOf(actual(100_000_000, 40_000_000)).acquisitionTotalPrice).toBe(40_000_000);
   });
 
-  it("격자 — B/C 1~99% × 취득가(만원 단위) × 주식수: 이중 floor 참값과 전건 일치", () => {
+  it("격자 — B/C 1~99% × 취득가(만원 단위) × 주식수: 총액 참값 floor(A × B/C)와 전건 일치 (주식수와 무관)", () => {
     const bad: string[] = [];
     let n = 0;
     for (let pct = 1; pct <= 99; pct++) {
       for (const price of [10_000_000, 25_000_000, 40_000_000, 123_450_000]) {
         for (const shares of [1, 7, 1000]) {
           const body = bodyOf(actual(pct * 1_000_000, price, shares));
-          const expected = Math.floor(truth(price, pct * 1_000_000, 100_000_000) / shares);
+          const expected = truth(price, pct * 1_000_000, 100_000_000);
           n++;
-          if (body.perShareAcquisitionPrice !== expected) {
-            bad.push(`pct=${pct} price=${price} shares=${shares} got=${body.perShareAcquisitionPrice} truth=${expected}`);
+          if (body.acquisitionTotalPrice !== expected) {
+            bad.push(`pct=${pct} price=${price} shares=${shares} got=${body.acquisitionTotalPrice} truth=${expected}`);
           }
         }
       }
     }
     expect(n).toBe(99 * 4 * 3);
     expect(bad.slice(0, 5), `${bad.length}건 불일치`).toEqual([]);
+  });
+
+  it("🔴 U-45 — 1,000,000주 · 시가 15억 · 채무 5억 · 실지취득가 5억 → 취득가액 166,666,666 · 산출세액 66,166,660 · 지방소득세 6,616,660 (옛 166,000,000 · 66,300,000 · 6,630,000)", () => {
+    const { result } = runFullStack(
+      item({
+        marketValue: 1_500_000_000,
+        debt: 500_000_000,
+        shares: 1_000_000,
+        bgt: { acquisitionMode: "actual", actualAcquisitionPrice: 500_000_000 },
+      }),
+    );
+    expect(result.acquisitionPrice).toBe(166_666_666);
+    expect(result.calculatedTax).toBe(66_166_660);
+    expect(result.localIncomeTax).toBe(6_616_660);
+  });
+
+  /**
+   * U-45 후속 — 안분 총액이 0원(A × B < C)이면 ⑫ total 모드(`acquisitionTotalPrice > 0` 필수)가 400을 내
+   * 부담부증여 합산의 전 종목이 실패했다. ⑧(A > 0만 확인)은 통과하고 화면에는 고칠 칸이 없다.
+   * 0원은 per_share 0으로 싣는다(⑫ per_share는 0 허용 · 엔진 취득가액 0 = total 모드 0과 같은 값).
+   */
+  it.each([
+    { debt: 1_000_000, price: 500 },
+    { debt: 10_000_000, price: 99 },
+  ])("🔴 안분 0원 — 시가 10억 · 100주 · 채무 $debt · 실지취득가 $price → per_share 0 · ⑫ 통과 · 엔진 취득가액 0 (옛 ⑫ 400)", ({ debt, price }) => {
+    const zeroItem = item({
+      marketValue: 1_000_000_000,
+      debt,
+      shares: 100,
+      bgt: { acquisitionMode: "actual", actualAcquisitionPrice: price },
+    });
+    expect(truth(price, debt, 1_000_000_000)).toBe(0);
+    const { body, result } = runFullStack(zeroItem);
+    expect(body.acquisitionActualInputMode).toBe("per_share");
+    expect(body.perShareAcquisitionPrice).toBe(0);
+    expect(body.acquisitionTotalPrice).toBeUndefined();
+    expect(result.acquisitionPrice).toBe(0);
+  });
+
+  it("안분 1원 경계 — 시가 10억 · 채무 1,000,000 · 실지취득가 1,000 → total 1 (0원 분기에 걸리지 않는다)", () => {
+    const body = bodyOf(
+      item({
+        marketValue: 1_000_000_000,
+        debt: 1_000_000,
+        shares: 100,
+        bgt: { acquisitionMode: "actual", actualAcquisitionPrice: 1_000 },
+      }),
+    );
+    expect(body.acquisitionActualInputMode).toBe("total");
+    expect(body.acquisitionTotalPrice).toBe(1);
   });
 });
 

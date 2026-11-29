@@ -47,11 +47,35 @@ describe("[PR-K-5] EvaluationCommitteeFilingGuideCard", () => {
     expect(notice.textContent).toContain("§49의2⑨");
   });
 
-  it("K-5-회귀: §49의2⑦ 심의 고려사항 3종 렌더", () => {
+  it("K-5-회귀 (U-32): 상증령 §49의2⑦ 심의 고려사항 1~3호 법문", () => {
     render(<EvaluationCommitteeFilingGuideCard />);
     const criteria = screen.getByTestId("evaluation-committee-review-criteria");
-    expect(criteria.textContent).toMatch(/1\..*평가방법.*합리성/);
-    expect(criteria.textContent).toMatch(/2\..*기초.*신뢰성/);
-    expect(criteria.textContent).toMatch(/3\..*적정성/);
+    expect(criteria.textContent).toContain("유가증권등의 평가방법을 준용하여 평가할 경우 예상되는 적정 평가가액");
+    expect(criteria.textContent).toContain("평가할 경우의 적정성 여부");
+    expect(criteria.textContent).toContain("사회적인 인식 등을 고려할 때 적정하다고 인정되는 평가가액");
+    // 법문에 없는 종전 문구 부재
+    expect(criteria.textContent).not.toContain("합리성");
+    expect(criteria.textContent).not.toContain("신뢰성");
+  });
+
+  it("U-32: 상증령 §49의2⑤2호 가·나·다목 법문 · 기한은 «신고기한 만료 N 전»", () => {
+    const { rerender } = render(<EvaluationCommitteeFilingGuideCard taxKind="inheritance" />);
+    expect(screen.getByTestId("evaluation-committee-attachment-가").textContent).toContain(
+      "보충적 평가방법에 따른 주식평가액 및 그 평가 부속서류",
+    );
+    expect(screen.getByTestId("evaluation-committee-attachment-나").textContent).toContain(
+      "보충적 평가방법에 따른 주식평가액이 불합리하다고 인정할 수 있는 근거자료",
+    );
+    expect(screen.getByTestId("evaluation-committee-attachment-다").textContent).toContain("§54⑥ 각 호");
+    let deadline = screen.getByTestId("evaluation-committee-deadline-guide").textContent ?? "";
+    expect(deadline).toContain("신고기한 만료 4개월 전까지 신청");
+    expect(deadline).toContain("만료 1개월 전까지 서면 통지");
+    expect(deadline).not.toContain("이내");
+    expect(deadline).not.toContain("부의 불가");
+    rerender(<EvaluationCommitteeFilingGuideCard taxKind="gift" />);
+    deadline = screen.getByTestId("evaluation-committee-deadline-guide").textContent ?? "";
+    expect(deadline).toContain("신고기한 만료 70일 전까지 신청");
+    expect(deadline).toContain("만료 20일 전까지 서면 통지");
+    expect(screen.getByTestId("evaluation-committee-credit-rating-notice").textContent).not.toContain("동의 필수");
   });
 });

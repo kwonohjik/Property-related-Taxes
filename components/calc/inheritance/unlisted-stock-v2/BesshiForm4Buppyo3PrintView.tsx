@@ -31,7 +31,8 @@ import type {
   UnlistedStockValuationInput,
   UnlistedStockValuationResult,
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
-import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
+import { toDate } from "@/lib/api/date-coerce";
+import { reviveUnlistedV2Dates } from "@/lib/calc/unlisted-v2-restore-dates";
 import dynamic from "next/dynamic";
 import { Page1CoverSection } from "./besshi/Page1CoverSection";
 import { Page2NetAssetTable } from "./besshi/Page2NetAssetTable";
@@ -62,37 +63,15 @@ export interface BesshiForm4Buppyo3PrintViewProps {
 }
 
 /**
- * Date 정규화 (R-3 / F-2·F-3·F-8) — sessionStorage(JSON) 복원 시 Date 필드가 ISO string으로
+ * Date 정규화 (R-3 / F-2·F-3·F-8 · U-33) — sessionStorage(JSON) 복원 시 Date 필드가 ISO string으로
  * 도달하면 `evaluationDate.toISOString()`(Page1CoverSection·PDF 문서·파일명)이 TypeError로 깨진다.
- * `lib/api/date-coerce.ts`의 `toDate`로 string→Date 변환(이미 Date면 idempotent, `new Date()` 직접 호출 금지).
- * F-3: `fiscalYears`는 3-튜플이므로 map 결과를 튜플 타입으로 명시 캐스팅.
+ * 필드 목록은 단일 소스 `reviveUnlistedV2Dates`(`UNLISTED_V2_DATE_FIELDS` — 사업연도 개시일·합병 날짜 포함)에 맡긴다.
+ * F-8: 평가기준일만 `toDate`로 다시 덮어 미입력이면 throw → 호출부가 원본 fallback 하는 종전 동작을 유지한다.
  */
 function normalizeBesshiInput(input: UnlistedStockValuationInput): UnlistedStockValuationInput {
   return {
-    ...input,
+    ...reviveUnlistedV2Dates(input),
     evaluationDate: toDate(input.evaluationDate, "evaluationDate"),
-    // U-10 — 화면 초기값이 비어 있으므로 미입력은 undefined로 둔다(toDate는 throw)
-    businessStartDate: toOptionalDate(input.businessStartDate),
-    fiscalYears: input.fiscalYears.map((fy) => ({
-      ...fy,
-      fiscalYearEndDate: toDate(fy.fiscalYearEndDate, "fiscalYearEndDate"),
-    })) as UnlistedStockValuationInput["fiscalYears"],
-    capitalChanges: input.capitalChanges.map((c) => ({
-      ...c,
-      // changeDate는 optional — 미입력 행은 undefined 보존 (validate가 차단하므로 여기선 강제 throw 금지)
-      changeDate: toOptionalDate(c.changeDate),
-    })),
-    // PR-L (C1): preIpoListing 날짜 정규화 — sessionStorage(JSON) 복원 시 string 도달 방어.
-    //   securitiesFilingDate·listingDate가 string이면 orchestrator 윈도우 비교가 silent-false.
-    preIpoListing: input.preIpoListing
-      ? {
-          ...input.preIpoListing,
-          securitiesFilingDate:
-            toOptionalDate(input.preIpoListing.securitiesFilingDate) ??
-            input.preIpoListing.securitiesFilingDate,
-          listingDate: toOptionalDate(input.preIpoListing.listingDate),
-        }
-      : undefined,
   };
 }
 

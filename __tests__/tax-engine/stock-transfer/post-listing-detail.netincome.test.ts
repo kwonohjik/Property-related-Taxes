@@ -32,7 +32,7 @@ describe("PL-NI — 순손익 1주당 가치 (H-02)", () => {
     expect(result.perShareValue).toBe(44_520);
   });
 
-  it("PL-NI-3 — discountRate default = 0.10 (시행규칙 §81② → 상증령 §17)", () => {
+  it("PL-NI-3 — discountRate default = 0.10 (소득세법 시행규칙 §81② → 상증법 시행규칙 §17)", () => {
     const result = calcNetIncomePerShare({
       addA: [1_000_000],
       subB: [],

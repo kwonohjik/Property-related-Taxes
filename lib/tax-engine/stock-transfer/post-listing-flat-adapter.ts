@@ -185,6 +185,15 @@ export function resolveListingClosingAvg(form: PostListingFlatForm): number {
   }).avg;
 }
 
+/**
+ * 상장일 이후 1개월 종가를 **일자별 표**로 입력하는가 — 결산서 모드(full·listing_only)는 늘 표,
+ * 간이 모드는 `listingStdInputMode === "daily"`일 때만. ⑤ 표·증자·합병 섹션 노출과 ⑧ 발생일 필수가
+ * 이 술어 하나를 쓴다(U-36 — 간이+일자별에서 켠 증자·합병 토글의 발생일이 ⑧을 빠져나가던 결함).
+ */
+export function isListingClosingTableInput(form: PostListingFlatForm): boolean {
+  return (form.unlistedDetailMode ?? "simple") !== "simple" || (form.listingStdInputMode ?? "direct") === "daily";
+}
+
 /** 환원율 "10" (%) → 0.10 (decimal). 미입력 또는 0 이하면 default 10%. */
 function toDiscountRate(v: string | undefined): number {
   const n = toNumber(v);
@@ -499,12 +508,20 @@ export function synthesizePostListingInput(input: StockTransferInput): StockTran
   const synthesized = buildPostListingFromDetail(detail);
 
   if (detail.unlistedDetailMode === "listing_only") {
-    // 상장연도만 합성, 취득연도는 사용자 직접 입력 유지
+    // 상장연도만 합성, 취득연도는 사용자 직접 입력 유지.
+    // nested가 있으면 합성값(결손 법인의 0 포함), 없으면 flat — ④ adaptFlatToApiBody와 같은 조건(U-54).
+    //   `합성값 || flat`이면 §56① 후단 준용 0이 falsy라 충돌하는 flat 값으로 바뀐다.
     return {
       ...input,
-      listingDatePriceAvg1Month: synthesized.listingDatePriceAvg1Month || input.listingDatePriceAvg1Month,
-      listingYearNetIncomePerShare: synthesized.listingYearNetIncomePerShare || input.listingYearNetIncomePerShare,
-      listingYearNetAssetPerShare: synthesized.listingYearNetAssetPerShare || input.listingYearNetAssetPerShare,
+      listingDatePriceAvg1Month: detail.closing
+        ? synthesized.listingDatePriceAvg1Month
+        : input.listingDatePriceAvg1Month,
+      listingYearNetIncomePerShare: detail.netIncome?.listing
+        ? synthesized.listingYearNetIncomePerShare
+        : input.listingYearNetIncomePerShare,
+      listingYearNetAssetPerShare: detail.netAsset?.listing
+        ? synthesized.listingYearNetAssetPerShare
+        : input.listingYearNetAssetPerShare,
     };
   }
 
