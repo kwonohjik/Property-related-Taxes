@@ -218,7 +218,7 @@ export function MergerNetIncomeBlock({
                     </FieldCard>
                     <FieldCard
                       label="순손익액"
-                      hint="합병법인 그 사업연도의 별지 6쪽 「마. 최종 순손익액」(§56④ 가산·차감, §56⑤ 유상증자 반영 후 · 결손은 음수)"
+                      hint="합병법인 그 사업연도의 별지 6쪽 「마. 최종 순손익액」(상증령 §56④ 가산·차감, 상증령 §56⑤ 유상증자 반영 후 · 결손은 음수)"
                       required
                     >
                       <CurrencyInput

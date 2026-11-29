@@ -573,7 +573,14 @@ function MergerBreakdownCard({ mergerResult }: { mergerResult: MergerNetIncomeRe
             <span className="text-gray-600 dark:text-gray-400">합산 순손익액</span>
             <span className="text-right">{fmt(row.combinedNetIncome)}원</span>
             <span className="text-gray-600 dark:text-gray-400">적용 주식수</span>
-            <span className="text-right">{fmt(row.sharesUsed)}주</span>
+            <span className="text-right">
+              {fmt(row.sharesUsed)}주
+              {row.acquirerSharesBeforeConversion !== undefined && (
+                <span className="block text-micro text-gray-500 dark:text-gray-400">
+                  상증칙 §17의3⑤ 환산 · 환산 전 {fmt(row.acquirerSharesBeforeConversion)}주
+                </span>
+              )}
+            </span>
             <span className="font-semibold text-amber-900 dark:text-amber-200">1주당 순손익액</span>
             <span className="text-right font-semibold text-amber-900 dark:text-amber-200">{fmt(row.perShare)}원</span>
           </div>

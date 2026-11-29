@@ -209,7 +209,8 @@ export function evaluateUnlistedStockV2(
       totalShares: input.totalShares,
       evaluationDate: evalDate,
     });
-    warnings.push(...mergerConversion.warnings);
+    // 환산 불가 경고는 비합병 calcConvertedShares와 같은 문구가 나올 수 있다 — 같은 문구는 한 번만
+    warnings.push(...mergerConversion.warnings.filter((w) => !warnings.includes(w)));
     mergerResult = computeMergerPerShareNetIncome(mergerCtx, mergerConversion.shares);
     if (mergerConversion.appliedChangeCount > 0) {
       appliedRules.push(

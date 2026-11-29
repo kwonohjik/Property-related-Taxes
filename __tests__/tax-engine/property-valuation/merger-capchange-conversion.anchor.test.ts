@@ -14,6 +14,7 @@ import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unl
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { UnlistedCapitalChange } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { MergerNetIncomeContext } from "@/lib/tax-engine/types/merger-net-income.types";
+import { BESSHI_P6_SECTION7 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 
@@ -160,5 +161,27 @@ describe("합병 합산 × 자체 자본변동 — §17의3⑤ 환산 분모", (
     const r = evaluateUnlistedStockV2(input([], NO_TARGET));
     expect(r.mergerResult?.breakdown.map((b) => b.sharesUsed)).toEqual([2000, 1000, 1000]);
     expect(r.mergerResult?.breakdown.every((b) => !("acquirerSharesBeforeConversion" in b))).toBe(true);
+  });
+});
+
+describe("리뷰 nit 후속 — 자본변동 여러 건 · 환산 전 주식수 표시", () => {
+  it("[C-8] 2022-03-31 +500(1,000→1,500) · 2023-06-30 +500(1,500→2,000), 등기 2023-01-01 사이 — 분모 [2000,2000,2000]", () => {
+    const caps: UnlistedCapitalChange[] = [
+      { changeType: "free_issue", changeDate: d("2022-03-31"), sharesIssued: 500 },
+      { changeType: "free_issue", changeDate: d("2023-06-30"), sharesIssued: 500 },
+    ];
+    const ctx: MergerNetIncomeContext = { ...NO_TARGET, acquirer: acquirer([2000, 1500, 1000]) };
+    const r = evaluateUnlistedStockV2(input(caps, ctx));
+    // 2021: 1,000 × 1,500/1,000 × 2,000/1,500 = 2,000 · 2022: 1,500 × 2,000/1,500 = 2,000
+    expect(r.mergerResult?.breakdown.map((b) => b.sharesUsed)).toEqual([2000, 2000, 2000]);
+    expect(r.mergerResult?.breakdown.map((b) => b.acquirerSharesBeforeConversion)).toEqual([undefined, 1500, 1000]);
+    expect(r.totalValuation).toBe(evaluateUnlistedStockV2(input(caps)).totalValuation);
+  });
+
+  it("[C-9] 별지 제6쪽 부기 — 환산했으면 환산 전 주식수 병기, 아니면 종전 문구", () => {
+    expect(BESSHI_P6_SECTION7.mergerSubNote(60_000_000, 2000, 1000)).toBe(
+      "상증통 63-56…12 · 합산 순손익액 60,000,000 · 적용 주식수 2,000주(상증칙 §17의3⑤ 환산 · 환산 전 1,000주)",
+    );
+    expect(BESSHI_P6_SECTION7.mergerSubNote(60_000_000, 2000)).toBe("상증통 63-56…12 · 합산 순손익액 60,000,000 · 적용 주식수 2,000주");
   });
 });
