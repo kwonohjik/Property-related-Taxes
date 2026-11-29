@@ -6,7 +6,10 @@
  * - 10% 이하: 시가 우선 → 이동평균법 취득가액 (§54③)
  * - 10% 초과: Max(장부가액, 보충적평가가액). 상호출자 시 다원일차연립방정식 (준칙 §60②)
  *
- * 평가액(Max(장부,보충적)) − 장부 차액이 ②평가차액에 자동 주입됨(C2 자산반영 — orchestrator).
+ * 10% 초과 행만 평가액(Max(장부,보충적)) − 장부 차액이 ②평가차액에 자동 주입됨(C2 자산반영 — orchestrator).
+ * 10% 이하 행의 평가액(시가·이동평균법 취득가액)은 자동 반영하지 않는다(엔진은 참고용 메타만 — U-28 결정 (가)).
+ *   행 아래 고지 + 엔진 evaluateOtherUnlistedHolding으로 계산한 행별 평가액을 보이고, 사용자가 5번 평가차액 표에
+ *   이 주식과 연결한 자산 행으로 (평가액 − 장부가액)을 넣는다.
  *
  * Design: docs/02-design/features/inheritance-unlisted-stock-cross-holding.ui.design.md
  */
@@ -21,6 +24,8 @@ import type {
 import { isWithinTenPercentThreshold } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 import { isOverTenPercentHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 import { holdingShareCountConflict } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { evaluateOtherUnlistedHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { VALUATION } from "@/lib/tax-engine/legal-codes";
 
 const MAX_ROWS = 20;
 
@@ -117,6 +122,8 @@ export function OtherUnlistedHoldingSection({
         // 주식수 모순(⑧·⑫가 막는 것과 같은 술어) — 상태 칸이 고칠 칸을 가리킨다
         const conflict = holdingShareCountConflict(h);
         const hasCounterparty = !!h.counterparty;
+        // U-28 — 10% 이하 행 평가액: 엔진과 같은 함수(단일 소스) · 표시 파생
+        const within = !over10 ? evaluateOtherUnlistedHolding(h) : null;
         return (
           <div
             key={h.rowId}
@@ -164,6 +171,21 @@ export function OtherUnlistedHoldingSection({
                 <LabeledNum label="시가 (있으면 우선)" value={h.marketValue ?? 0} onChange={(v) => setRow(idx, { marketValue: v || undefined })} />
                 <LabeledNum label="이동평균법 취득가액" value={h.movingAverageAcquisitionValue ?? 0} onChange={(v) => setRow(idx, { movingAverageAcquisitionValue: v || undefined })} />
               </div>
+            )}
+            {within && (
+              <ToneCard tone="sky" className="py-2">
+                <div data-testid="other-holding-within10-notice" className="space-y-1 text-xs">
+                  {within.appliedMethod !== "not_applicable" && (
+                    <p data-testid="other-holding-within10-value" className="font-medium">
+                      평가액 {within.valuatedAmount.toLocaleString("ko-KR")}원 (
+                      {within.appliedMethod === "market_value" ? "시가 우선" : "이동평균법 취득가액"})
+                    </p>
+                  )}
+                  <p>
+                    이 평가액은 순자산에 자동 반영되지 않습니다 — (평가액 − 장부가액)을 5번 평가차액 표에 이 주식과 연결한 자산 행으로 넣으세요({VALUATION.UNLISTED_OTHER_HOLDING_10_OR_LESS_MANUAL_DELTA}).
+                  </p>
+                </div>
+              </ToneCard>
             )}
 
             {/* 10% 초과: 장부가액 + Max(장부,보충적), 상호출자 토글 */}
