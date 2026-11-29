@@ -673,12 +673,18 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     propertyType: input.propertyType,
     areaSqm: input.areaSqm,
     isRuralRegion: input.isRuralRegion,
+    ruralSpecialTax,
+    ruralSpecialTaxBase: additional.ruralSpecialTaxBase,
+    firstHome: reductionType === "first_home" && firstHomeInfo?.regime
+      ? { regime: firstHomeInfo.regime, acquisitionValue: taxBase, maxReductionAmount: firstHomeInfo.maxReductionAmount }
+      : undefined,
   });
   warnings.push(...reductionSurtax.warnings);
   if (reductionType) legalBasis.push(...reductionSurtax.legalBasis);
   const totalTaxAfterReduction = Math.max(
     0,
-    totalTax - reductionAmount - reductionSurtax.localEducationTaxReduction + reductionSurtax.ruralSpecialTaxOnReduction,
+    totalTax - reductionAmount - reductionSurtax.localEducationTaxReduction - reductionSurtax.ruralSpecialTaxReduction
+      + reductionSurtax.ruralSpecialTaxOnReduction,
   );
 
   // 자경농지 감면 경고 반영
@@ -725,6 +731,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     reductionAmount,
     localEducationTaxReduction: reductionSurtax.localEducationTaxReduction || undefined,
     ruralSpecialTaxOnReduction: reductionSurtax.ruralSpecialTaxOnReduction || undefined,
+    ruralSpecialTaxReduction: reductionSurtax.ruralSpecialTaxReduction || undefined,
     totalTaxAfterReduction,
 
     // P1 중과 판정 상세 결과

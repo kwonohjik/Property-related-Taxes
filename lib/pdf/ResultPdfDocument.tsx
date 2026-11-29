@@ -135,6 +135,9 @@ function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionId
         {num(r.localEducationTaxReduction) !== undefined && (r.localEducationTaxReduction as number) > 0 && (
           <View style={s.row}><Text style={s.lbl}>지방교육세 감면</Text><Text style={s.val}>- {fmt(r.localEducationTaxReduction)}</Text></View>
         )}
+        {num(r.ruralSpecialTaxReduction) !== undefined && (r.ruralSpecialTaxReduction as number) > 0 && (
+          <View style={s.row}><Text style={s.lbl}>농어촌특별세 부과분 감면</Text><Text style={s.val}>- {fmt(r.ruralSpecialTaxReduction)}</Text></View>
+        )}
         {num(r.ruralSpecialTaxOnReduction) !== undefined && (r.ruralSpecialTaxOnReduction as number) > 0 && (
           <View style={s.row}><Text style={s.lbl}>감면분 농어촌특별세</Text><Text style={s.val}>+ {fmt(r.ruralSpecialTaxOnReduction)}</Text></View>
         )}

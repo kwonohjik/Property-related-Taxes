@@ -7,6 +7,8 @@
  *   - 출력 전용 연결 (엔진·타입·API·validate 변경 0). estateItems만 받는 순수 섹션.
  *   - 상속세(InheritanceTaxResultView)·증여세(GiftTaxResultView) 양쪽 재사용 (R-6).
  *   - 정식평가 V2(unlistedStockValuationV2) 자산만 별지 대상. 간편평가(unlistedStockData)는 자동 제외 (R-7/F-5).
+ *   - 호출자는 활성 모드로 정제한 목록(resolveActiveUnlistedValuation 뒤)을 넘긴다 — 간편평가로 돌아간 항목에 남은 V2는
+ *     엔진이 쓰지 않은 평가액이라 별지에 싣지 않는다 (U-05: 결과뷰 두 곳·주식 평가 도구).
  *   - Date 정규화·크래시 방어는 BesshiForm4Buppyo3PrintView 내부에서 단일 수행 (R-3/F-8).
  *
  * Plan: docs/00-pm/inheritance-besshi-result-view-integration.plan.md

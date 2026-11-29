@@ -10,6 +10,7 @@
  */
 
 import { cn } from "@/lib/utils";
+import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import type { AcquisitionTaxResult, SurchargeDecision } from "@/lib/tax-engine/types/acquisition.types";
 
 // ============================================================
@@ -91,6 +92,7 @@ export function AcquisitionSurchargeDetailCard({ result, surchargeDetail }: Prop
     reductionType,
     reductionAmount,
     localEducationTaxReduction,
+    ruralSpecialTaxReduction,
     ruralSpecialTaxOnReduction,
     totalTax,
     totalTaxAfterReduction,
@@ -178,6 +180,12 @@ export function AcquisitionSurchargeDetailCard({ result, surchargeDetail }: Prop
               <div className="flex justify-between text-green-700 dark:text-green-300">
                 <span>지방교육세 감면 (지방세법 §151①1호 다목)</span>
                 <span>- {formatKRW(localEducationTaxReduction ?? 0)}</span>
+              </div>
+            )}
+            {(ruralSpecialTaxReduction ?? 0) > 0 && (
+              <div className="flex justify-between text-green-700 dark:text-green-300">
+                <span>농어촌특별세 부과분 감면 ({ACQUISITION.RURAL_BASE_AFTER_REDUCTION})</span>
+                <span>- {formatKRW(ruralSpecialTaxReduction ?? 0)}</span>
               </div>
             )}
             {(ruralSpecialTaxOnReduction ?? 0) > 0 && (

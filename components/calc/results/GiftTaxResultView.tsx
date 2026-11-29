@@ -30,16 +30,14 @@ import { GiftTaxValuationFormTable } from "@/components/calc/results/GiftTaxValu
 import { GiftValuationBasisCard } from "@/components/calc/results/GiftValuationBasisCard";
 import { UnlistedStockBesshiResultSection } from "@/components/calc/results/UnlistedStockBesshiResultSection";
 import { UnlistedStockSimpleValuationSection } from "@/components/calc/results/UnlistedStockSimpleValuationSection";
-import { isSimpleModeUnlisted } from "@/lib/calc/unlisted-valuation-mode";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { ListedStockBesshiResultSection } from "@/components/calc/results/ListedStockBesshiResultSection";
 import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalScrollContainer";
-import { calcInstallmentPayment } from "@/lib/tax-engine/credits/installment-payment";
 import {
   LawBadge,
   InstallmentGuide,
   AggregationExcludedCard,
 } from "@/components/calc/results/GiftTaxResultViewHelpers";
-import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
 import { SplitPaymentCard } from "@/components/calc/results/installment/SplitPaymentCard";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { buildDueDatesFrom, getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
@@ -48,10 +46,8 @@ import { SaveToast, type SaveToastMessage } from "@/components/calc/shared/SaveT
 import { formatGiftSaveMessage, useRecordCount } from "@/components/calc/gift-tax-save-handler";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
-import {
-  BuildingStdPriceReportSection,
-  hasBuildingStdReport,
-} from "@/components/calc/results/BuildingStdPriceReportSection";
+import { BuildingStdPriceReportSection } from "@/components/calc/results/BuildingStdPriceReportSection";
+import { buildGiftAvailablePrintIds } from "@/components/calc/results/gift-available-print-ids";
 import { GiftDonorPaidGrossUpSection } from "@/components/calc/results/GiftDonorPaidGrossUpSection";
 import { FarmlandReductionCard } from "@/components/calc/results/FarmlandReductionCard";
 import { GiftTwoStreamDetailSection } from "@/components/calc/results/GiftTwoStreamDetailSection";
@@ -60,10 +56,7 @@ import { parseLawRefsForModal } from "@/lib/utils/law-url";
 import { generateResultPdf } from "@/lib/pdf/generate-result-pdf";
 import { buildGiftPdfInputData } from "@/lib/pdf/inheritance-gift-pdf-input";
 import { formatIsoStamp } from "@/lib/utils/file-download";
-import {
-  GIFT_PRINT_SECTIONS,
-  type GiftPrintSectionId,
-} from "@/lib/print/gift-print-sections";
+import { GIFT_PRINT_SECTIONS } from "@/lib/print/gift-print-sections";
 
 // ============================================================
 // 메인 컴포넌트
@@ -153,7 +146,7 @@ export function GiftTaxResultView({
   autoSaveToast = null,
   savedId,
   showLoginPrompt = false,
-  estateItems = [],
+  estateItems: formEstateItems = [],
   priorGifts = [],
   giftDate,
   statutoryDeadline,
@@ -173,6 +166,8 @@ export function GiftTaxResultView({
     () => new Set()
   );
   const [saveMessage, setSaveMessage] = useState<SaveToastMessage | null>(autoSaveToast);
+  // 결과 화면·인쇄 선택·PDF는 엔진에 간 활성 모드 자산만 본다 — 간편평가에 남은 V2 별지를 찍지 않는다 (U-05)
+  const estateItems = useMemo(() => formEstateItems.map(resolveActiveUnlistedValuation), [formEstateItems]);
 
   // autoSaveToast가 props로 새로 들어오면 표시 — props↔internal state 동기화 (의도된 패턴)
   useEffect(() => {
@@ -226,55 +221,10 @@ export function GiftTaxResultView({
   }
 
   // 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §2.1)
-  const availablePrintIds = useMemo<Set<GiftPrintSectionId>>(() => {
-    const s = new Set<GiftPrintSectionId>();
-    const items = estateItems ?? [];
-    s.add("core-result");
-    s.add("tax-summary");
-    if (result.generationSkipSurchargeDetail || result.generationSkipProvisoApplied)
-      s.add("gen-skip-surcharge");
-    if (result.totalTaxCredit > 0) s.add("tax-credit");
-    if (priorGifts.length > 0) s.add("prior-gift");
-    if (result.filingFormRows && result.filingFormRows.length > 0)
-      s.add("filing-form-10");
-    if (result.aggregationExcludedDetail) s.add("aggregation-excluded");
-    if (result.valuationResults.length > 0) s.add("valuation-form");
-    if (hasBuildingStdReport({ estateItems: items })) s.add("building-std-report");
-    if (items.some((it) => it.unlistedStockValuationV2)) s.add("unlisted-stock-besshi");
-    if (items.some(isSimpleModeUnlisted)) s.add("unlisted-stock-simple");
-    if (
-      items.some(
-        (it) =>
-          it.category === "listed_stock" &&
-          (it.listedStockAvgPrice ?? 0) > 0 &&
-          (it.listedStockShares ?? 0) > 0
-      )
-    )
-      s.add("listed-stock-besshi");
-    if (
-      calcInstallmentPayment({ finalTax: result.finalTax, isFamilyBusiness: false })
-        .eligible
-    )
-      s.add("installment");
-    if (isInstallmentSplitEligible(result.finalTax)) s.add("split-payment");
-    if (result.donorPaidTaxGrossUp?.applied) s.add("donor-paid-grossup");
-    if (result.farmlandReductionDetail) s.add("farmland-reduction");
-    if (result.warnings.length > 0) s.add("warnings");
-    if (transferTaxResults.length > 0) s.add("burdened-transfer-tax");
-    if (stockTransferTaxResults.length > 0) s.add("burdened-stock-transfer-tax");
-    // 세부담 비교 카드 — 부동산 또는 주식 양도세가 1건 이상 있어야 노출
-    if (
-      simpleGiftResult != null &&
-      (transferTaxResults.length > 0 || stockTransferTaxResults.length > 0) &&
-      !transferTaxError
-    )
-      s.add("burdened-gift-comparison");
-    // 동시증여 추가 건 별지 제10호서식 (⑦-c 지점)
-    if (simultaneousResults && simultaneousResults.length > 0) {
-      s.add("simultaneous-filing-10");
-    }
-    return s;
-  }, [result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults]);
+  const availablePrintIds = useMemo(
+    () => buildGiftAvailablePrintIds({ result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults }),
+    [result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults],
+  );
 
   // 신고기한 §68①(증여일 속하는 달의 말일 + 3개월) · 분납기한 §70②(+2개월). giftDate 없으면 undefined.
   // 🔴 SC-K·RC-P: §68①에는 **단서**가 있다 — §45의3·§45의5는 「수혜법인 또는 특정법인의

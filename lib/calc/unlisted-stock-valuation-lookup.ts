@@ -22,6 +22,8 @@ import type {
   UnlistedStockValuationInput,
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { CalculationRecord } from "@/lib/storage/types";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 
 // ============================================================
 // 공개 타입
@@ -299,7 +301,7 @@ function restoreUnlistedStockInput(raw: UnlistedStockV2Lite): UnlistedStockValua
  * 알고리즘 (Design §2):
  *   1. taxType !== inheritance && !== gift → silent skip
  *   2. clientId !== currentClientId → warnings.different_client
- *   3. inputData에서 unlistedStockValuationV2 자산 추출 (estateItems / giftItems 양쪽)
+ *   3. inputData에서 활성 모드 unlistedStockValuationV2 자산 추출 (estateItems / giftItems 양쪽 · 간편평가의 잔존 V2 제외)
  *   4. 각 자산을 독립 후보로 분리 (calculationId = `${recordId}-${itemId}`)
  *   5. corpName 누락 → warnings.corp_missing
  *   6. totalShares/ownedShares 누락 → warnings.input_missing
@@ -339,7 +341,9 @@ export function filterUnlistedStockCandidates(
       if (item.category !== "unlisted_stock") continue;
       const itemId = typeof item.id === "string" ? item.id : "";
       const calcId = `${record.id}-${itemId}`;
-      const v2Raw = item.unlistedStockValuationV2 as UnlistedStockV2Lite | undefined;
+      // 간편평가 항목에 남은 V2는 후보가 아니다 — 그 이력의 평가액은 V1이다 (U-05, 활성 모드 단일 헬퍼)
+      const v2Raw = resolveActiveUnlistedValuation(item as unknown as EstateItem)
+        .unlistedStockValuationV2 as UnlistedStockV2Lite | undefined;
 
       if (!v2Raw || typeof v2Raw !== "object") {
         warnings.push({

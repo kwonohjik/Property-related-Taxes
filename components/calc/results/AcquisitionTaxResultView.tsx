@@ -543,6 +543,10 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
             {(result.localEducationTaxReduction ?? 0) > 0 && (
               <TaxRow label="지방교육세 감면 (-)" amount={result.localEducationTaxReduction ?? 0} sub />
             )}
+            {/* 농어촌특별세법 §5①6호 — 2% 치환 세액에 생애최초 감면 재적용(신고서 「부과분」 ②감면세액) */}
+            {(result.ruralSpecialTaxReduction ?? 0) > 0 && (
+              <TaxRow label="농어촌특별세 부과분 감면 (-)" amount={result.ruralSpecialTaxReduction ?? 0} sub />
+            )}
             {/* 농어촌특별세법 §5①1호 — 감면세액 × 20% */}
             {(result.ruralSpecialTaxOnReduction ?? 0) > 0 && (
               <TaxRow label="감면분 농어촌특별세 (+)" amount={result.ruralSpecialTaxOnReduction ?? 0} sub />
