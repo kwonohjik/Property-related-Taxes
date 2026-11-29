@@ -292,7 +292,7 @@ describe("U-05 이력 조회 모달 후보 — 간편 항목의 잔존 V2를 후
       title: "상속 이력",
       // 이력 저장은 JSON 왕복 — Date는 문자열로 남는다
       inputData: { estateItems: [JSON.parse(JSON.stringify(stock))] },
-      resultData: { estateValuations: [{ estateItemId: stock.id, valuatedAmount: 400_000_000, breakdown: [] }] },
+      resultData: { valuationResults: [{ estateItemId: stock.id, valuatedAmount: 400_000_000, breakdown: [] }] },
       taxLawVersion: "2024-01-01",
       linkedCalculationId: null,
       clientId: null,
