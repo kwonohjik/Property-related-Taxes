@@ -15,6 +15,14 @@ import { fxViolation, type FxViolationTarget } from "@/lib/tax-engine/fx-krw";
 import { sumForeignExactOrNull } from "@/lib/tax-engine/fx-krw";
 import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 
+/**
+ * 외국납부세액 환율 미입력 — ⑧ 3단계 · ⑫ Zod 같은 문구. 환산일 근거는 소득세법 시행규칙 §60②
+ * «외국납부세액의 원화환산은 외국세액을 납부한 때의 …기준환율» (KoreanLaw MCP 2026-11-29 · MST 286379).
+ * 영 §178의5①은 «양도가액 및 필요경비»만 정한다 — 종전 «(§178의5)» 인용은 대상이 달랐다(UI 계획 UQ-5).
+ */
+export const FOREIGN_STOCK_FTC_RATE_REQUIRED =
+  `납세일 기준환율을 입력하세요 — 외국세액을 납부한 때의 기준환율로 환산합니다 (${TRANSFER_FOREIGN_RE.RULE_60_2_FTC_FX_RATE})`;
+
 /** 장기할부조건(소칙 §78③)인데 양도일 환율이 없을 때 — ⑧ 2단계 · ⑫ Zod 같은 문구 */
 export const FOREIGN_LONG_TERM_TRANSFER_RATE_REQUIRED =
   `양도일 기준환율을 입력하세요 — 장기할부조건이라 수령액 합계를 양도일 환율 1회로 환산합니다 (${TRANSFER_FOREIGN_RE.DECREE_178_5_2_INSTALLMENT})`;

@@ -190,7 +190,7 @@ UI 변경은 **표시 정직성**만:
 | UQ-2 | 입력 한도(소수 4자리·1e11·1e7)를 ⑧에 미러할지 / 결과 환율 표시를 4자리로 | **둘 다 예**. ⑧은 엔진 export 상수 import + 주식 parity 테스트. `DecimalInput` 입력 자체 제한은 **하지 않는다**(Surgical — ⑧ 오류로 안내) |
 | UQ-3 | 필요경비 환율 fallback keep / remove | **remove 권고**(국외 부동산·이월과세 신규 축·외국세와 일관, 3대 정책 #2). 단 FX-3 «기존 계산 불변» 설계를 **뒤집는 것**이라 사용자 승인 전 착수 금지. keep이면 §2.2 hint 정직화만(UQ-3a 권고 예) |
 | UQ-4 | (remove 시) 「양도일 환율과 같음」 보조 버튼 | **예** — onClick 1회 기록(effect 아님), 부동산 `rateShortcut` 전례. 빈 칸은 계속 ⑧이 막는다 |
-| UQ-5 | 외국납부세액 환산일 문구 = `FOREIGN_TAX_FX_DATE_TEXT` 공유 + 「§178의5」→ 소칙 §60② | **예**(어느 갈래든 독립 적용 가능). 상수 파일 이동은 후속 |
+| UQ-5 ✅ | 외국납부세액 환산일 문구 = `FOREIGN_TAX_FX_DATE_TEXT` 공유 + 「§178의5」→ 소칙 §60② | **예**(어느 갈래든 독립 적용 가능). 상수 파일 이동은 후속 · 완료(2026-11-29 사용자 «진행해»): ⑤ hint 공유 · ⑧⑫ 공용 문구 `FOREIGN_STOCK_FTC_RATE_REQUIRED` · ⑦ 산식에 §60② · 레이블 «납세일 기준환율» 유지(인용 아님·테스트 의존) · 한도 leaf 공통 꼬리 «(§178의5)»는 미변경(범위 밖) |
 | UQ-6 | FS-09: 모드 폐지(A) / 환율 열만 제거(B) / 현행 유지(C) | **A 권고**(법문 §3.1 + 죽은 입력 방지). 엔진이 C(유지)면 UI는 문구 정정만. 옛 폼 복원은 총액 모드 변환 + 환율 미채움(⑧ 차단) · **사용자 결정 Q-3(2026-11-28): A 기각 → 모드 유지 + 소칙 §78③ 판정**(PR-3 — 장기할부면 행별 환율 열 숨김·양도일 환율 칸, 아니면 행별 환율) |
 | UQ-7 | 법령 상수 위치(`TRANSFER_FOREIGN_RE` 본체 묶음) · 라벨 풀 표기 · 범위(foreign-options만) | **권고 순서대로 예** |
 
@@ -203,7 +203,7 @@ UI 변경은 **표시 정직성**만:
 | V-3 | 결과 echo `transferPriceForeign = perShare × shareCount`(`foreign-stock.ts:205`)가 부동소수라 결과 카드 «외화 × 환율 = 원화» 외화 칸이 `0.30000000000000004`류로 나오는지(`fx-formula.ts`는 소수 4자리 `maximumFractionDigits`라 가려짐) | 엔진 probe + 카드 렌더 anchor |
 | V-4 | 저장 폼 복원 경로가 `normalizeStockFormData` 단일인지(이월과세 UI 계획 §1.3 실측이 다른 트리) — `calc-wizard-stock-store.ts` persist `version` 유무 | 이 트리에서 재확인 |
 | V-5 | `foreign-wizard-step-layout.anchor.test.tsx`·`foreign-stock-carryover-wiring.anchor.test.ts` 픽스처에 «금액 있음 + 환율 빈 칸»이 있는지(remove 시 깨짐) | 코드 읽기 + remove 가정 dry-run |
-| V-6 | 소득세법 시행규칙 §60②·①(외국납부세액 «납부한 때»·양도소득 명시) — 부동산 계획 V-12 기록에 의존, 이번 세션 미재조회 | KoreanLaw MCP 재조회 |
+| V-6 ✅ | 소득세법 시행규칙 §60②·①(외국납부세액 «납부한 때»·양도소득 명시) — 부동산 계획 V-12 기록에 의존, 이번 세션 미재조회 | KoreanLaw MCP 재조회 · 해소(2026-11-29 MST 286379): ② «외국납부세액의 원화환산은 외국세액을 납부한 때의 「외국환거래법」에 의한 기준환율 또는 재정환율에 의한다» · ① «…양도소득금액에 의하여 안분 계산» |
 | V-7 ✅ | «재정경제부령이 정하는 장기할부조건»(소칙 §78③) 요건(2년·2회 이상 등) · 장기할부 «취득일»의 §162①3호 적용 · 양도일 칸 hint 문구 | KoreanLaw MCP 본문 · 해소(2026-11-29 실독 MST 286379): 1호 계약금 제외 2회 이상 · 2호 다음날부터 최종 지급기일 1년 이상(«2년» 아님) · 대상 «법 §94① 각호» = 국외주식 §94①3호다목 포함. 취득 쪽은 단일 취득일 환율이라 변경 없음 |
 | V-8 | `transferReceiptDetail`이 IndexedDB 이력 resultData에 실제로 저장·재표시되는 경로 | `lib/storage` + `StockTransferTaxResultView` 읽기 |
 | V-9 | 갈래 A의 deprecate 필드를 남기고 ⑧이 흔적을 읽는 설계가 `normalize` idempotency·다종목 savedItems에 안전한지 | 구현 PR 전 probe |

@@ -22,6 +22,7 @@ import { ForeignTaxSection } from "@/components/calc/transfer/foreign/ForeignTax
 import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-form";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import { TRANSFER_FOREIGN_RE as RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
+import { FOREIGN_TAX_FX_DATE_TEXT } from "@/lib/calc/transfer-foreign-messages";
 
 afterEach(cleanup);
 
@@ -46,6 +47,13 @@ describe("외국납부세액 처리 방법 라벨 = 법령 상수", () => {
     const t = render(<ForeignTaxSection form={form} onChange={() => {}} />).container.textContent ?? "";
     expect(t).toContain(CREDIT);
     expect(t).toContain(EXPENSE);
+  });
+
+  it("L-4 주식 외국납부세액 환율 칸 안내 = 부동산과 같은 FOREIGN_TAX_FX_DATE_TEXT (소칙 §60②) — UQ-5", () => {
+    const form = { ...createInitialStockFormData(), marketType: "foreign_stock" as const, hasForeignTax: true };
+    const t = render(<ForeignStockExpenseBlock form={form} onChange={() => {}} />).container.textContent ?? "";
+    expect(t).toContain(FOREIGN_TAX_FX_DATE_TEXT);
+    expect(t).not.toContain("납부일 기준 환율 (원/외화). §178의5");
   });
 
   it("L-3 소스 가드 — foreign-options.ts에 §118의6 리터럴 없음", () => {

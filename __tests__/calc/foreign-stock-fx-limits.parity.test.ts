@@ -24,6 +24,7 @@ import { NextRequest } from "next/server";
 import { POST } from "@/app/api/calc/stock-transfer/route";
 import { foreignStockInputSchema } from "@/lib/api/stock-transfer-foreign-schema";
 import { FOREIGN_STOCK_FX_FIELDS } from "@/lib/calc/foreign-stock-fx-limits";
+import { FOREIGN_STOCK_FTC_RATE_REQUIRED } from "@/lib/calc/foreign-stock-fx-limits";
 import { buildStockTransferApiBody } from "@/lib/calc/stock-transfer-tax-api";
 import { validateAllSteps } from "@/lib/calc/stock-transfer-tax-validate";
 import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
@@ -219,5 +220,21 @@ describe("⑧↔⑫ 패리티 — 필요경비 지출일 환율 필수 (Q-2)", (
     const parsed = foreignStockInputSchema.safeParse(buildStockTransferApiBody(f));
     expect(parsed.success, parsed.success ? "" : JSON.stringify(parsed.error.issues)).toBe(true);
     expect(validateAllSteps(f).filter((e) => e.severity === "error")).toEqual([]);
+  });
+});
+
+/**
+ * UQ-5 — 외국납부세액 환산일 근거는 소득세법 시행규칙 §60② «외국세액을 납부한 때»(영 §178의5①은 양도가액·필요경비만).
+ * ⑧·⑫가 같은 문구(`FOREIGN_STOCK_FTC_RATE_REQUIRED`)로 막고, 그 문구가 §60②를 인용하며 §178의5를 인용하지 않는다.
+ */
+describe("⑧↔⑫ 패리티 — 외국납부세액 환율 미입력 (소칙 §60②)", () => {
+  it("hasForeignTax · 납세일 환율 없음 → ⑫·⑧ 같은 메시지 · §60② 인용", () => {
+    const f = form({ hasForeignTax: true, foreignTaxPaidForeign: "1000", foreignTaxCurrencyCode: "USD", foreignTaxExchangeRate: "" });
+    const parsed = foreignStockInputSchema.safeParse(buildStockTransferApiBody(f));
+    const zod = parsed.success ? undefined : parsed.error.issues.find((i) => i.path.join(".") === "foreignTaxExchangeRate")?.message;
+    expect(zod).toBe(FOREIGN_STOCK_FTC_RATE_REQUIRED);
+    expect(validateAllSteps(f).find((e) => e.field === "foreignTaxExchangeRate")?.message).toBe(zod);
+    expect(zod).toContain("소득세법 시행규칙 §60 ②");
+    expect(zod).not.toContain("§178의5");
   });
 });
