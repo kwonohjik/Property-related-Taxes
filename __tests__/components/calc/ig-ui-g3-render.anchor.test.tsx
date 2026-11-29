@@ -146,6 +146,7 @@ describe("[G3-M] IG-060 — 평가차손(음수)을 총액 모드로 입력할 �
         fallbackAssetValuationDelta={0}
         onRowsChange={vi.fn()}
         onFallbackChange={onFallbackChange}
+        onDiscardToTotal={vi.fn()}
       />,
     );
     const input = screen.getByPlaceholderText("평가차액 (자산 − 부채)");
@@ -161,6 +162,7 @@ describe("[G3-M] IG-060 — 평가차손(음수)을 총액 모드로 입력할 �
         fallbackAssetValuationDelta={0}
         onRowsChange={vi.fn()}
         onFallbackChange={onFallbackChange}
+        onDiscardToTotal={vi.fn()}
       />,
     );
     fireEvent.change(screen.getByPlaceholderText("평가차액 (자산 − 부채)"), {

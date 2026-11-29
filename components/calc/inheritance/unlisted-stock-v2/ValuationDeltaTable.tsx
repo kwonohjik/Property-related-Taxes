@@ -37,6 +37,12 @@ export interface ValuationDeltaTableProps {
   onRowsChange: (rows: EvaluationDeltaRow[]) => void;
   /** 총액 fallback 변경 콜백 (행 미입력 시만 사용) */
   onFallbackChange?: (next: number) => void;
+  /**
+   * 행 폐기 + 평가차액 총액 이월을 «한 번의 쓰기»로 — 부모가 행 비움과 총액을 한 객체로 쓴다.
+   * ⚠️ onFallbackChange·onRowsChange를 연달아 부르면 부모 두 콜백이 같은 렌더의 input을
+   *    각자 펼쳐 두 번째 쓰기(옛 총액)가 첫 번째(이월값)를 덮어썼다. (U-11)
+   */
+  onDiscardToTotal: (evaluationDelta: number) => void;
   /** 섹션 번호 (부모 UnlistedStockV2Card 단일 출처 — 다-섹션 카드 패턴) */
   sectionNum?: number;
 }
@@ -59,6 +65,7 @@ export function ValuationDeltaTable({
   fallbackAssetValuationDelta,
   onRowsChange,
   onFallbackChange,
+  onDiscardToTotal,
   sectionNum = 4,
 }: ValuationDeltaTableProps) {
   // 행 단위 입력 모드 — derived from rows.length > 0
@@ -115,9 +122,8 @@ export function ValuationDeltaTable({
    * **stale 총액(대개 0)** 으로 조용히 떨어져 순자산가액·1주당 평가액·세액이 바뀌었다. (IG-061)
    */
   function discardRows() {
-    // 파기 전에 «지금 계산된 평가차액»을 총액 모드로 이월한다 — 값이 0으로 증발하지 않게.
-    onFallbackChange?.(evaluationDelta);
-    onRowsChange([]);
+    // 파기와 함께 «지금 계산된 평가차액»을 총액 모드로 이월한다 — 값이 0으로 증발하지 않게.
+    onDiscardToTotal(evaluationDelta);
   }
 
   function toggleInputMode(next: boolean) {
@@ -136,7 +142,8 @@ export function ValuationDeltaTable({
     } else if (!next && hasRows) {
       // 데이터 없는 빈 행은 확인 없이 즉시 정리한다 —
       // `inputMode = preference || hasRows`이므로 행을 남기면 모드가 꺼지지 않는다.
-      discardRows();
+      // 빈 행이라 이월할 차액이 없다 — 행만 비워 행 모드 전에 넣은 총액을 그대로 둔다.
+      onRowsChange([]);
     }
   }
 

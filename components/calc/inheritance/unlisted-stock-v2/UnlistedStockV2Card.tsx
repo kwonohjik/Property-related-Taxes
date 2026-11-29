@@ -232,6 +232,17 @@ export function UnlistedStockV2Card({
       netAssetValueRaw: { ...input.netAssetValueRaw, assetValuationDelta: next },
     });
   };
+  // U-11: 행 폐기 + 총액 이월은 한 객체로 한 번에 쓴다(두 콜백을 연달아 부르면 뒤 쓰기가 이월값을 덮는다).
+  const handleDiscardEvaluationDeltaRows = (evaluationDelta: number) => {
+    wrappedOnChange({
+      ...input,
+      netAssetValueRaw: {
+        ...input.netAssetValueRaw,
+        evaluationDeltaRows: undefined,
+        assetValuationDelta: evaluationDelta,
+      },
+    });
+  };
 
   return (
     <div className="space-y-4 border-2 border-indigo-300 bg-indigo-50/30 rounded-lg p-4 dark:bg-indigo-950/40">
@@ -336,6 +347,7 @@ export function UnlistedStockV2Card({
         fallbackAssetValuationDelta={input.netAssetValueRaw.assetValuationDelta}
         onRowsChange={handleEvaluationDeltaRowsChange}
         onFallbackChange={handleAssetValuationDeltaFallback}
+        onDiscardToTotal={handleDiscardEvaluationDeltaRows}
         sectionNum={5}
       />
 
