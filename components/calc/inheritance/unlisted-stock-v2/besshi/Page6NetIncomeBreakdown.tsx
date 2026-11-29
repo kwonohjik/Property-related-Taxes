@@ -38,6 +38,8 @@ export function Page6NetIncomeBreakdown({
   const appliedFlags = result.annualizationApplied ?? annualizationApplied;
   const annualizedValues = result.annualizedPerShareNetIncome ?? annualizedPerShareNetIncome;
   const hasAnnualization = appliedFlags?.some((a) => a) ?? false;
+  // 합병 합산 1주당(상증통 63-56…12) — 아.의 입력값(엔진 mergerResult.perShare). 연환산과 상호배타
+  const merger = result.mergerApplied ? result.mergerResult : undefined;
 
   const fyb = result.fiscalYearBreakdowns;
   const echo = (key: keyof FiscalYearBreakdown) =>
@@ -168,12 +170,32 @@ export function Page6NetIncomeBreakdown({
               ))}
             </tr>
           )}
+          {/* 합병 합산 행 — 합병 후 3년 미경과 합산 시에만 표시 */}
+          {merger && (
+            <tr className="bg-amber-50/60 border-t border-amber-200 dark:bg-amber-950/40" data-testid="p6-사-합병">
+              <td className={`${TD} bg-amber-50/60 dark:bg-amber-950/40`} aria-hidden />
+              <td className={`${TD} text-amber-800 font-semibold dark:text-amber-200`}>{P6.mergerLabel}</td>
+              {merger.breakdown.map((b, i) => (
+                <td key={i} className={TD_VAL}>
+                  <span className="text-amber-800 font-semibold dark:text-amber-200">
+                    {fmt(fyb[i]?.perShareNetIncome ?? 0)} → {fmt(b.perShare)}
+                    <span className="block text-micro font-normal text-amber-600 dark:text-amber-400">
+                      {P6.mergerSubNote(b.combinedNetIncome, b.sharesUsed)}
+                    </span>
+                  </span>
+                </td>
+              ))}
+            </tr>
+          )}
         </tbody>
       </table>
       <p className="mb-2">
         <strong>{P6.weightedAvgLabel}</strong> = {fmt(result.weightedNetIncomePerShare)}
         {hasAnnualization && (
           <span className="ml-2 text-micro text-amber-700 dark:text-amber-300">{P6.annualizedWeightedNote}</span>
+        )}
+        {merger && (
+          <span className="ml-2 text-micro text-amber-700 dark:text-amber-300">{P6.mergerWeightedNote}</span>
         )}
       </p>
       <p className="mb-2">

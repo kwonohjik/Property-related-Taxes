@@ -19,6 +19,7 @@ import type {
   UnlistedGoodwillResult,
   FiscalYearBreakdown,
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
+import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
 import { fmt, renderDelta, SectionTitle } from "./BesshiSharedAtoms";
 import { BESSHI_P5_SECTION6 } from "./besshi-form-constants";
 import { resolveP5FiscalYearRows } from "./besshi-form-constants";
@@ -32,6 +33,8 @@ export interface Page5GoodwillTableProps {
   /** U-20 후속: §17의3② 연환산 echo — ①②③을 가.와 같은 환산값으로 */
   annualizationApplied?: [boolean, boolean, boolean];
   annualizedCompanyNetIncome?: [number, number, number];
+  /** 합병 합산 echo(result.mergerResult) — ①②③을 가.와 같은 합산 순손익액으로 (상증통 63-56…12) */
+  mergerResult?: MergerNetIncomeResult;
 }
 
 const TD = "border border-black p-1";
@@ -89,10 +92,11 @@ export function Page5GoodwillTable({
   estimatedProfitAverage,
   annualizationApplied,
   annualizedCompanyNetIncome,
+  mergerResult,
 }: Page5GoodwillTableProps) {
   const P5 = BESSHI_P5_SECTION6;
   const fyb = fiscalYearBreakdowns;
-  const fyRows = resolveP5FiscalYearRows(fyb, annualizationApplied, annualizedCompanyNetIncome);
+  const fyRows = resolveP5FiscalYearRows(fyb, annualizationApplied, annualizedCompanyNetIncome, mergerResult);
   // 사례 6 OQ-1: 나-마 양수인데 자=0 시 footer 안내 조건
   const naMinusMa = goodwill.weightedAvgHalf - goodwill.selfCapitalRate;
   const showZeroAnomalyFooter = naMinusMa > 0 && goodwill.goodwillFinal === 0 && !goodwill.excludedByLaw;
