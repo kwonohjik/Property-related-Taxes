@@ -159,3 +159,17 @@ describe("U-19 — §54① 단서 하한율 연혁", () => {
     expect(solveCrossHolding([B], 0.8).perShareSupplementary.B).toBe(8_000);
   });
 });
+
+describe("범위 밖 ③ — 세액 경로 breakdown ⑥ note 하한율 (종전 율과 무관하게 「80% 하한 발동」)", () => {
+  const note = (date: string) => {
+    const [r] = evaluateAllEstateItems([
+      { id: "s-1", category: "unlisted_stock", name: "㈜하한", unlistedValuationMode: "formal", unlistedStockValuationV2: v2(date) } as EstateItem,
+    ]);
+    return r.breakdown.find((b) => b.label === "1주당 평가액 ⑥")?.note;
+  };
+  it("2017-10-01 → 「70% 하한 발동」 · 2026-06-01 → 「80% 하한 발동」 · 2016-06-01 하한 없음 → 「가중평균 본칙」", () => {
+    expect(note("2017-10-01")).toBe("70% 하한 발동");
+    expect(note("2026-06-01")).toBe("80% 하한 발동");
+    expect(note("2016-06-01")).toBe("가중평균 본칙");
+  });
+});
