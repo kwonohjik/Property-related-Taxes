@@ -49,6 +49,7 @@ import {
   warnCohabitHouseRightType,
 } from "@/lib/calc/inheritance-validate";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { injectSuperficiesRemainingYears, injectIntangibleRemainingYears, injectSavingsAccrualIfAuto, injectReceivableValuationDate, injectCbValuationDate, injectTrustBenefitRemainingYears, injectPeriodicRemainingYears, injectCryptoUnitPriceIfTimeseries } from "@/lib/calc/estate-item-valuation";
 import { buildAppraisalFee } from "@/lib/calc/appraisal-fee-form";
 import {
@@ -241,6 +242,8 @@ export function InheritanceTaxForm() {
     const deathDateObj = form.deathDate ? new Date(form.deathDate) : undefined;
     const allItems = [...form.estateItems, ...form.stockItems]
       .map(resolveActiveUnlistedValuation)
+      // U-06 — V2 평가기준일 칸을 비우면 화면·⑧과 같은 fallback(단일 헬퍼)으로 채운다 — ⑫ 필수값
+      .map((i) => injectUnlistedV2EvaluationDate(i, form.deathDate || undefined))
       .map((i) => injectSuperficiesRemainingYears(i, form.deathDate || undefined))
       .map((i) => injectIntangibleRemainingYears(i, form.deathDate || undefined))
       .map((i) => (deathDateObj ? injectSavingsAccrualIfAuto(i, deathDateObj) : i))

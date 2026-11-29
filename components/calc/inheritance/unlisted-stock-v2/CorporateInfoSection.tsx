@@ -30,7 +30,7 @@ import { isSection54_4_2ByBusinessStart } from "@/lib/tax-engine/property-valuat
 import { SECTION_55_3_2_PROVISO_NOTICE } from "@/lib/tax-engine/property-valuation/section-54-4-2-business-period";
 import { section54_4_2OverlapNote } from "@/lib/tax-engine/property-valuation/section-54-4-2-business-period";
 import { VALUATION } from "@/lib/tax-engine/legal-codes";
-import { toOptionalDate } from "@/lib/api/date-coerce";
+import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import type {
   StockPremiumExclusionReason,
   Section53_8_2Input,
@@ -224,7 +224,7 @@ export function CorporateInfoSection({
     () =>
       resolveSection54_4_2ByBusinessStart(
         businessStartDate,
-        evaluationDate ?? toOptionalDate(evaluationDateFallback),
+        resolveUnlistedV2EvaluationDate(evaluationDate, evaluationDateFallback),
       ),
     [businessStartDate, evaluationDate, evaluationDateFallback],
   );
@@ -233,7 +233,7 @@ export function CorporateInfoSection({
   const goodwillExcludedBy1Ho = netAssetOnlyReason === "liquidation" || netAssetOnlyReason === "real_estate_80";
   const overlapNote = section54_4_2OverlapNote(
     netAssetOnlyReason,
-    toOptionalDate(evaluationDate) ?? toOptionalDate(evaluationDateFallback),
+    resolveUnlistedV2EvaluationDate(evaluationDate, evaluationDateFallback),
   );
   return (
     <div className="space-y-4">

@@ -6,6 +6,7 @@
  */
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { FormState } from "@/components/calc/inheritance/shared";
 
 
@@ -174,9 +175,10 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     } else {
       // 비상장주식 V2 입력 검증 — 진행 차단
       // ctx.evaluationDateFallback = deathDate — display fallback과 동일 fallback 인식 (CLAUDE.md ⑧)
+      // U-23 — ④(buildInput)·증여 stockValuationGateError와 같이 비활성 모드를 걷어낸 자산을 본다(간편평가로 돌아간 카드의 숨은 V2는 검사 안 함).
       const evalCtx = { evaluationDateFallback: form.deathDate || undefined };
       for (const item of [...form.estateItems, ...form.stockItems]) {
-        const e = validateUnlistedStockV2(item, evalCtx);
+        const e = validateUnlistedStockV2(resolveActiveUnlistedValuation(item), evalCtx);
         if (e) errors.push(e);
       }
     }
