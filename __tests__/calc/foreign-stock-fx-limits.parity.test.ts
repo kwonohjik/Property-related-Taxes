@@ -139,8 +139,11 @@ const GRID: Row[] = [
   { name: "증여자 자본적지출 지출일 환율 소수 5자리", form: form({ ...CARRY, donorCapitalExpenditureForeign: "10", donorCapitalExpenditureExchangeRate: "1200.12345" }), path: "donorCapitalExpenditureExchangeRate", field: "donorCapitalExpenditureExchangeRate" },
 ];
 
+/** 환산 근거 인용 표지 — 외국납부세액 칸은 소칙 §60②, 그 밖의 칸은 영 §178의5 */
+const citesFx = (m: string) => m.includes("§178의5") || m.includes("§60 ②");
+
 const fxMessage = (issues: { path: (string | number)[]; message: string }[], path: string) =>
-  issues.find((i) => i.path.join(".") === path && i.message.includes("§178의5"))?.message;
+  issues.find((i) => i.path.join(".") === path && citesFx(i.message))?.message;
 
 describe("⑧↔⑫ 패리티 — 입력 한도 격자 (route의 실제 스키마 × ⑧)", () => {
   for (const r of GRID) {
@@ -152,7 +155,7 @@ describe("⑧↔⑫ 패리티 — 입력 한도 격자 (route의 실제 스키�
       expect(zodMsg, `⑫ 이슈 경로 ${r.path}`).toBeDefined();
 
       const ui = validateAllSteps(r.form).filter((e) => e.severity === "error");
-      const uiMsg = ui.find((e) => e.field === r.field && e.message.includes("§178의5"))?.message;
+      const uiMsg = ui.find((e) => e.field === r.field && citesFx(e.message))?.message;
       expect(uiMsg, `⑧이 ${r.field}를 통과시키면 UI 통과 ↔ API 400 모순`).toBeDefined();
       expect(uiMsg).toBe(zodMsg);
 
@@ -186,9 +189,9 @@ describe("⑧↔⑫ 패리티 — 통과해야 하는 입력 (양성 대조군)"
   for (const o of OK) {
     it(`${o.name}: ⑫ 통과 · ⑧ 한도 오류 없음`, () => {
       const parsed = foreignStockInputSchema.safeParse(buildStockTransferApiBody(o.form));
-      const zodFx = parsed.success ? [] : parsed.error.issues.filter((i) => i.message.includes("§178의5"));
+      const zodFx = parsed.success ? [] : parsed.error.issues.filter((i) => citesFx(i.message));
       expect(zodFx).toEqual([]);
-      const uiFx = validateAllSteps(o.form).filter((e) => e.severity === "error" && e.message.includes("§178의5") && /소수|이하|범위/.test(e.message));
+      const uiFx = validateAllSteps(o.form).filter((e) => e.severity === "error" && citesFx(e.message) && /소수|이하|범위/.test(e.message));
       expect(uiFx).toEqual([]);
     });
   }
@@ -236,5 +239,30 @@ describe("⑧↔⑫ 패리티 — 외국납부세액 환율 미입력 (소칙 §
     expect(validateAllSteps(f).find((e) => e.field === "foreignTaxExchangeRate")?.message).toBe(zod);
     expect(zod).toContain("소득세법 시행규칙 §60 ②");
     expect(zod).not.toContain("§178의5");
+  });
+});
+
+/**
+ * 한도 오류 끝 인용 — 외국납부세액 칸은 소칙 §60②, 그 밖의 칸(양도·취득·필요경비)은 영 §178의5.
+ * 종전에는 공용 접미사 «(소득세법 시행령 §178의5)»가 외국납부세액 칸에도 붙었다(UQ-5 후속).
+ */
+describe("⑧↔⑫ 패리티 — 한도 오류 끝 인용 (칸별 근거 조문)", () => {
+  const msgOf = (f: StockTransferFormData, field: string) => {
+    const parsed = foreignStockInputSchema.safeParse(buildStockTransferApiBody(f));
+    const zod = parsed.success ? undefined : parsed.error.issues.find((i) => i.path.join(".") === field)?.message;
+    expect(validateAllSteps(f).find((e) => e.field === field)?.message).toBe(zod);
+    return zod;
+  };
+  it.each([
+    ["foreignTaxPaidForeign", { foreignTaxPaidForeign: "5000.12345", foreignTaxExchangeRate: "1300" }],
+    ["foreignTaxExchangeRate", { foreignTaxPaidForeign: "5000", foreignTaxExchangeRate: "1300.12345" }],
+  ])("%s 한도 위반 → §60② 인용 · §178의5 없음", (field, v) => {
+    const zod = msgOf(form({ hasForeignTax: true, foreignTaxCurrencyCode: "USD", ...v }), field);
+    expect(zod).toMatch(/\(소득세법 시행규칙 §60 ②\)$/);
+    expect(zod).not.toContain("§178의5");
+  });
+  it("양도비 지출일 환율 한도 위반 → §178의5 인용 유지", () => {
+    const zod = msgOf(form({ transferCostForeign: "100", transferCostExchangeRate: "1300.12345" }), "transferCostExchangeRate");
+    expect(zod).toMatch(/\(소득세법 시행령 §178의5\)$/);
   });
 });
