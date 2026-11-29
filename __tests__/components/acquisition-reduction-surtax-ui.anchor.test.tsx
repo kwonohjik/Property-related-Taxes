@@ -28,7 +28,7 @@ const view = (r: ReturnType<typeof firstHome>) =>
   render(<AcquisitionTaxResultView result={r} isRegulatedArea={false} />).container.textContent ?? "";
 
 describe("⑦ 결과 화면 — 감면 분해 행", () => {
-  it("2021 수도권 3.5억 100㎡ 50% → 교육세 감면·감면분 농특세 행 · 감면 후 2,975,000", () => {
+  it("2021 수도권 3.5억 100㎡ 50% → 교육세 감면·감면분 농특세 행 · 감면 후 2,625,000", () => {
     const r = firstHome(350_000_000, "2021-03-01", 100, { firstHomeIncomeWithin70M: true });
     const t = view(r);
     expect(t).toContain("생애최초 감면 — 취득세 (-)");
@@ -36,7 +36,7 @@ describe("⑦ 결과 화면 — 감면 분해 행", () => {
     expect(t).toContain("175,000");
     expect(t).toContain("감면분 농어촌특별세 (+)");
     expect(t).toContain("350,000");
-    expect(t).toContain("2,975,000");
+    expect(t).toContain("2,625,000");
   });
 
   it("2024 5억 59㎡ 정액 공제 → 교육세 감면·감면분 농특세 행 없음", () => {

@@ -5,12 +5,16 @@
  *   감면율로 감면. 정액 공제(현행 §36의3① 한도 초과분)는 다목 1)~3) 어디에도 해당하지 않아 감면하지 않는다.
  * - 감면분 농특세: 농어촌특별세법 §5①1호 — 감면세액 × 100분의 20. 비과세: 자경농지 §6①(§4 10호),
  *   서민주택(§4 9호 · 영 §4⑤ 국민주택 규모 이하).
+ * - 농특세 부과분(§5①6호) 감면: 생애최초만 — 2% 치환 산출세액에 §36의3① 규칙을 다시 적용한 금액이 6호 과세표준
+ *   (계획: docs/00-pm/acquisition-rural-6ho-after-reduction.plan.md · 결정 Q-6 (가)). 자경농지는 6호가 이미 0(§4 10호).
  *
  * 원 미만: 교육세 감면액을 절사하고 남은 금액 = 교육세 − 감면액 — 본세 감면(§6① 50% 경감액 절사)과 같은 방식.
  */
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { applyRate } from "./tax-utils";
 import { isNationalHousingScale } from "./acquisition-tax-rate";
+import { calcFirstHomeReductionAmount } from "./acquisition-first-home-era";
+import type { FirstHomeRegime } from "./acquisition-first-home-era";
 
 export interface ReductionSurtaxResult {
   /** 지방교육세 감면액 (0이면 감면율 없음 · 감면 없음) */
@@ -19,6 +23,8 @@ export interface ReductionSurtaxResult {
   reductionRate?: number;
   /** 감면분 농어촌특별세 (0이면 비과세 또는 감면 없음) */
   ruralSpecialTaxOnReduction: number;
+  /** 농어촌특별세 부과분(§5①6호) 감면액 = 감면 전 6호 − 감면 후 6호 (생애최초만) */
+  ruralSpecialTaxReduction: number;
   warnings: string[];
   legalBasis: string[];
 }
@@ -34,8 +40,16 @@ export function computeReductionSurtax(args: {
   propertyType: string;
   areaSqm?: number;
   isRuralRegion?: boolean;
+  /** 감면 전 §5①6호 농특세 (비과세면 0) */
+  ruralSpecialTax?: number;
+  /** §5①6호 과세표준 — 2% 치환 산출세액(감면 전) */
+  ruralSpecialTaxBase?: number;
+  /** 생애최초 구간 — §36의3① 규칙을 6호 과세표준에 다시 적용 */
+  firstHome?: { regime: FirstHomeRegime; acquisitionValue: number; maxReductionAmount?: number };
 }): ReductionSurtaxResult {
-  const none: ReductionSurtaxResult = { localEducationTaxReduction: 0, ruralSpecialTaxOnReduction: 0, warnings: [], legalBasis: [] };
+  const none: ReductionSurtaxResult = {
+    localEducationTaxReduction: 0, ruralSpecialTaxOnReduction: 0, ruralSpecialTaxReduction: 0, warnings: [], legalBasis: [],
+  };
   if (!args.reductionType || args.reductionAmount <= 0) return none;
 
   const warnings: string[] = [];
@@ -59,5 +73,18 @@ export function computeReductionSurtax(args: {
       );
     }
   }
-  return { localEducationTaxReduction, reductionRate: args.reductionRate, ruralSpecialTaxOnReduction, warnings, legalBasis };
+
+  // §5①6호 — 「지방세특례제한법」에 따라 산출한 취득세액: 2% 치환 세액 R에 §36의3①(면제·50%·한도 공제)을 다시 적용
+  let ruralSpecialTaxReduction = 0;
+  const ruralBefore = args.ruralSpecialTax ?? 0;
+  if (args.reductionType === "first_home" && args.firstHome && ruralBefore > 0 && args.ruralSpecialTaxBase !== undefined) {
+    const R = args.ruralSpecialTaxBase;
+    const cut = calcFirstHomeReductionAmount({ ...args.firstHome, acquisitionTax: R }).amount;
+    const ruralAfter = applyRate(R - cut, ACQUISITION_CONST.RURAL_SURCHARGE_RATE);
+    ruralSpecialTaxReduction = Math.max(0, ruralBefore - ruralAfter);
+    if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
+  }
+  return {
+    localEducationTaxReduction, reductionRate: args.reductionRate, ruralSpecialTaxOnReduction, ruralSpecialTaxReduction, warnings, legalBasis,
+  };
 }

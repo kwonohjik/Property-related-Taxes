@@ -152,6 +152,9 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
       "100분의 14",
       "이자소득",
       "제15조제2항에 해당하는 경우에는 같은 항에 따라 계산한 취득세액",
+      // 6호 셋째 줄(「…「지방세특례제한법」 및 「조세특례제한법」에 따라 산출한 취득세액」) — 생애최초 감면 뒤 6호 재산정 근거
+      // (acquisition-reduction-surtax.ts) · 표 칸 줄바꿈 때문에 한 줄 안의 조각만 verbatim으로 맞는다
+      "「조세특례제한법」에 따라 산출한 취득세액",
     ],
     keywordMode: "ALL",
   },

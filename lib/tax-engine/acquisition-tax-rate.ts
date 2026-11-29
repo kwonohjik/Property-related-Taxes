@@ -318,6 +318,11 @@ export interface AdditionalTaxInput {
 
 export interface AdditionalTaxResult {
   ruralSpecialTax: number;   // 농어촌특별세
+  /**
+   * 농특세법 §5①6호 과세표준 — 표준세율을 2%로 적용한 취득세액(감면 전 · 비과세 판정 전).
+   * 생애최초 감면 뒤 6호 재산정용(`acquisition-reduction-surtax.ts`) · 부담부증여·간주취득 묶음 경로는 없음
+   */
+  ruralSpecialTaxBase?: number;
   localEducationTax: number; // 지방교육세
   ruralTaxBasis: string;     // 농특세 계산 근거
   eduTaxBasis: string;       // 지방교육세 계산 근거
@@ -369,6 +374,24 @@ export function isNationalHousingScale(input: {
 }
 
 /**
+ * 농특세법 §5①6호 과세표준 — 「표준세율을 100분의 2로 적용하여 … 산출한 취득세액」(감면 전).
+ * = 과세표준 × (2% + 중과분) · 산식 배경은 아래 `calcRuralSpecialTax` 주석.
+ */
+export function calcRuralSpecialTaxBase(input: AdditionalTaxInput): number {
+  // [R3-02] 표준세율 2% 치환 + 중과분 보존. 10만분율(5자리) 정수 연산(선형보간 세율의
+  // 0.5bps 초과분 보존 + 부동소수 오차 방지).
+  const RATE_SCALE = 100_000;
+  const basicRate = input.basicRate ?? input.appliedRate;
+  const stdRate = resolveRuralStandardRate(input, basicRate); // 중과가 사용한 표준세율
+  const appliedPts = Math.round(input.appliedRate * RATE_SCALE);
+  const stdPts = Math.round(stdRate * RATE_SCALE);
+  const surchargePts = Math.max(0, appliedPts - stdPts); // 중과분 (10만분율)
+  const baseRatePts = Math.round(ACQUISITION_CONST.RURAL_STANDARD_RATE * RATE_SCALE); // 2% = 2,000
+  const ruralRatePts = baseRatePts + surchargePts; // 농특세 기준율 = 2% + 중과분
+  return Math.floor((input.taxBase * ruralRatePts) / RATE_SCALE); // 표준2% 치환 취득세액
+}
+
+/**
  * 농어촌특별세 계산 (농특세법 §5①6호·§5⑤)
  *
  * 농특세 = (표준세율을 2%로 적용하여 산출한 취득세액) × 10%
@@ -405,18 +428,7 @@ export function calcRuralSpecialTax(input: AdditionalTaxInput): number {
     return 0;
   }
 
-  // [R3-02] 표준세율 2% 치환 + 중과분 보존. 10만분율(5자리) 정수 연산(선형보간 세율의
-  // 0.5bps 초과분 보존 + 부동소수 오차 방지).
-  const RATE_SCALE = 100_000;
-  const basicRate = input.basicRate ?? input.appliedRate;
-  const stdRate = resolveRuralStandardRate(input, basicRate); // 중과가 사용한 표준세율
-  const appliedPts = Math.round(input.appliedRate * RATE_SCALE);
-  const stdPts = Math.round(stdRate * RATE_SCALE);
-  const surchargePts = Math.max(0, appliedPts - stdPts); // 중과분 (10만분율)
-  const baseRatePts = Math.round(ACQUISITION_CONST.RURAL_STANDARD_RATE * RATE_SCALE); // 2% = 2,000
-  const ruralRatePts = baseRatePts + surchargePts; // 농특세 기준율 = 2% + 중과분
-
-  const ruralBase = Math.floor((input.taxBase * ruralRatePts) / RATE_SCALE); // 표준2% 치환 취득세액
+  const ruralBase = calcRuralSpecialTaxBase(input); // 표준2% 치환 취득세액
   return Math.floor(ruralBase * ACQUISITION_CONST.RURAL_SURCHARGE_RATE); // × 10%
 }
 
@@ -576,6 +588,7 @@ export function calcTaxWithAdditional(
 
   return {
     ruralSpecialTax,
+    ruralSpecialTaxBase: calcRuralSpecialTaxBase(input),
     localEducationTax,
     ruralTaxBasis: ACQUISITION.RURAL_SPECIAL_TAX,
     eduTaxBasis: ACQUISITION.LOCAL_EDUCATION_TAX,

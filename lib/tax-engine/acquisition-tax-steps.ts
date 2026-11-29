@@ -116,13 +116,25 @@ export function buildMainTaxSteps(ctx: {
       amount: -reductionAmount,
       legalBasis: bestReduction.legalBasis,
     });
-    const { localEducationTaxReduction: eduCut, ruralSpecialTaxOnReduction: ruralAdd } = reductionSurtax;
+    const {
+      localEducationTaxReduction: eduCut,
+      ruralSpecialTaxOnReduction: ruralAdd,
+      ruralSpecialTaxReduction: ruralCut,
+    } = reductionSurtax;
     if (eduCut > 0) {
       steps.push({
         label: "지방교육세 감면",
         formula: `지방교육세 ${additional.localEducationTax.toLocaleString()} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString()}`,
         amount: -eduCut,
         legalBasis: ACQUISITION.LOCAL_EDU_REDUCTION_LINK,
+      });
+    }
+    if (ruralCut > 0) {
+      steps.push({
+        label: "농어촌특별세 부과분 감면",
+        formula: `감면 전 농어촌특별세 ${ruralSpecialTax.toLocaleString()} − 2%로 계산한 취득세에 생애최초 감면을 다시 적용한 농어촌특별세 ${(ruralSpecialTax - ruralCut).toLocaleString()} = ${ruralCut.toLocaleString()}`,
+        amount: -ruralCut,
+        legalBasis: ACQUISITION.RURAL_BASE_AFTER_REDUCTION,
       });
     }
     if (ruralAdd > 0) {
@@ -137,7 +149,7 @@ export function buildMainTaxSteps(ctx: {
       label: "감면 후 최종 납부세액",
       formula: `합계 ${totalTax.toLocaleString()} − ${bestReduction.label} ${reductionAmount.toLocaleString()}${
         eduCut > 0 ? ` − 지방교육세 감면 ${eduCut.toLocaleString()}` : ""
-      }${ruralAdd > 0 ? ` + 감면분 농어촌특별세 ${ruralAdd.toLocaleString()}` : ""} = ${totalTaxAfterReduction.toLocaleString()}`,
+      }${ruralCut > 0 ? ` − 농어촌특별세 부과분 감면 ${ruralCut.toLocaleString()}` : ""}${ruralAdd > 0 ? ` + 감면분 농어촌특별세 ${ruralAdd.toLocaleString()}` : ""} = ${totalTaxAfterReduction.toLocaleString()}`,
       amount: totalTaxAfterReduction,
     });
   }

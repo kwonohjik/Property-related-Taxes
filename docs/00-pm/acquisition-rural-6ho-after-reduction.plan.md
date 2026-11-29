@@ -92,6 +92,15 @@
 - **V-3** manifest 키워드 — 6호 표가 칸 줄바꿈으로 나뉘어 저장되므로 verbatim 문구 중 verify:legal이 실제로 맞추는 조각을 실측해 고른다
 - **V-4** (범위 밖 관찰) P11 — 소형주택 토글이 100㎡ 입력과 함께 받아들여진다. 지특법 §36의3①1호 소형주택 면적 요건 본문 확인 필요(이번 PR은 바꾸지 않음)
 
+### 4.1 Pre-Do·PR-1 결과 (2026-11-29)
+
+- ~~V-1~~ 해당 없음 — 생애최초는 `calcFirstHomeReduction`(`acquisition-surcharge/index.ts:588`)이 주택 매매·경매·교환만 받는다. 부담부증여·간주취득 묶음 경로와 함께 나오지 않는다(그 경로는 `ruralSpecialTaxBase`가 없어 6호 감면 0)
+- ~~V-2~~ `R`은 `calcRuralSpecialTax`와 같은 `calcRuralSpecialTaxBase` — 중과분 포함 여부는 기존 6호 계산을 그대로 따른다(별도 분기 없음)
+- ~~V-3~~ manifest 키워드 「「조세특례제한법」에 따라 산출한 취득세액」(6호 셋째 줄) — `verify:legal` 571 통과 · 키워드를 일부러 틀리면 `SURTAX.BASE_AND_RATE` 실패(뮤테이션 확인)
+- anchor `rural-6ho-after-reduction.anchor.test.ts` 13건(수정 전 10건 실패 · 해당 없음 3건 통과) — §2 목표값 전부 일치
+- 기존 단언 반전 5곳: `reduction-surtax.anchor.test.ts` B(2,625,000)·F(4,700,000) · `acquisition-tax.test.ts` 「3억 주택 생애최초」·`#E8`(6호 감면 200,000) · 화면 anchor 합계(2,625,000) · E2E `[감면부가세]`(2,625,000 — 엔진 값이라 PR-1에서 같이 바꿈) · `AC2`는 불변
+- `test:acquisition` 1,843 · typecheck 0
+
 ## 5. 범위 밖
 
 - 자경농지·§15① 특례 — 6호 농특세가 이미 0
