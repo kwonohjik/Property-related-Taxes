@@ -16,24 +16,20 @@
  * # 수정 (1차 근본 수정)
  * 복원 직후 이 함수를 적용해 V2 비상장주식의 Date 필드를 Date 객체로 변환.
  *
- * # 정규화 대상 (UnlistedStockValuationInput 내 Date 타입 필드 전수 열거)
- *   - fiscalYears[0..2].fiscalYearEndDate (Date — 필수)
- *   - fiscalYears[0..2].fiscalYearStartDate (Date | undefined — 선택)
- *   - capitalChanges[].changeDate (Date | undefined — 선택)
- *   - businessStartDate (Date | undefined — 타입상 선택 · 정식평가 ⑧·⑫가 미입력 차단)
- *   - evaluationDate (Date — 필수)
+ * # 정규화 대상
+ *   - V2 비상장주식: `lib/calc/unlisted-v2-restore-dates.ts`의 `UNLISTED_V2_DATE_FIELDS`(타입에서 뽑은 Date 필드 전수 ·
+ *     satisfies 가드) — 주식 평가 도구 store 복원과 같은 헬퍼다(U-07·U-08).
  *
  * # 정책
  * - lib/api/date-coerce.ts 의 toOptionalDate 사용 (new Date(x) 직접 호출 금지)
  * - 정규화 실패(invalid 문자열) 시 undefined로 처리 — validate가 "미입력 오류"로 차단
- * - coerceDates()는 path 배열이 배열 요소를 지원하지만 FiscalYear처럼 고정 인덱스
- *   3개 중 "선택" 필드가 혼재하는 구조에는 수동 순회가 더 명확
  *
  * @param parsed JSON.parse로 복원된 폼 데이터 (Partial<FormState>)
  * @returns Date 필드가 정규화된 새 객체 (원본 불변)
  */
 
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { reviveEstateItemUnlistedV2Dates } from "@/lib/calc/unlisted-v2-restore-dates";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 interface FormLike {
@@ -52,58 +48,8 @@ interface FormLike {
  * - burdenedGiftTransferTax Date 필드 (부담부증여 양도소득세)
  */
 function normalizeEstateItemDates(item: EstateItem): EstateItem {
-  let result: EstateItem = item;
-
-  // unlistedStockValuationV2 Date 정규화
-  const v2 = item.unlistedStockValuationV2;
-  if (v2) {
-    const normalizedFiscalYears = v2.fiscalYears.map((fy) => ({
-      ...fy,
-      fiscalYearEndDate: toOptionalDate(fy.fiscalYearEndDate) ?? fy.fiscalYearEndDate,
-      ...(fy.fiscalYearStartDate !== undefined && fy.fiscalYearStartDate !== null
-        ? { fiscalYearStartDate: toOptionalDate(fy.fiscalYearStartDate) }
-        : {}),
-    })) as typeof v2.fiscalYears;
-
-    const normalizedCapitalChanges = v2.capitalChanges.map((cc) => ({
-      ...cc,
-      changeDate: toOptionalDate(cc.changeDate),
-    }));
-
-    // mergerContext Date 재수화 (합병등기일·사업연도 개시·종료일)
-    const mc = v2.mergerContext;
-    const normalizedMergerContext = mc
-      ? {
-          ...mc,
-          mergerRegistrationDate:
-            toOptionalDate(mc.mergerRegistrationDate) ?? mc.mergerRegistrationDate,
-          acquirer: (mc.acquirer as typeof mc.acquirer).map((yr) => ({
-            ...yr,
-            startDate: toOptionalDate(yr.startDate) ?? yr.startDate,
-            endDate: toOptionalDate(yr.endDate) ?? yr.endDate,
-          })) as typeof mc.acquirer,
-          targetFiscalYears: mc.targetFiscalYears.map((yr) => ({
-            ...yr,
-            startDate: toOptionalDate(yr.startDate) ?? yr.startDate,
-            endDate: toOptionalDate(yr.endDate) ?? yr.endDate,
-          })),
-        }
-      : undefined;
-
-    result = {
-      ...result,
-      unlistedStockValuationV2: {
-        ...v2,
-        businessStartDate: toOptionalDate(v2.businessStartDate) ?? v2.businessStartDate,
-        evaluationDate: toOptionalDate(v2.evaluationDate) ?? v2.evaluationDate,
-        fiscalYears: normalizedFiscalYears,
-        capitalChanges: normalizedCapitalChanges,
-        ...(normalizedMergerContext !== undefined
-          ? { mergerContext: normalizedMergerContext }
-          : {}),
-      },
-    };
-  }
+  // unlistedStockValuationV2 Date 정규화 — 필드 목록·순회는 단일 헬퍼(U-07: preIpoListing 날짜가 빠져 편집 화면이 깨졌다)
+  let result: EstateItem = reviveEstateItemUnlistedV2Dates(item);
 
   // burdenedGiftTransferTax Date 정규화 (부담부증여 양도소득세 함께 계산)
   // sessionStorage JSON.parse 후 acquisitionDate / temporaryTwoHouse 내 Date 필드가 string으로 도달

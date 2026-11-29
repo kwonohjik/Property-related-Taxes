@@ -5,6 +5,7 @@
  *   SV-1: 홈 메뉴 "주식 평가" 카드 → 도구 진입
  *   SV-2: 평가기준일 + 상장주식(종가평균×주식수) 입력 → 요약·합계·평가조서(갑·을) 표시
  *   SV-3: 평가 전용 — 협의분할·부담부증여 채무 섹션 미노출 (valuationOnly)
+ *   SV-4: 비상장 정식평가 종목 → 새로고침 → 편집 모달이 입력값 그대로 열린다 (U-08 — 수정 전 TypeError로 모달 렌더 실패)
  *
  * 정책: [[feedback_browser_verify_with_playwright]]
  * Plan: docs/00-pm/stock-valuation-tool.plan.md §Phase E
@@ -58,5 +59,34 @@ test.describe("SV: 주식 평가 독립 도구", () => {
     // 부담부증여 채무·협의분할(상속인) 섹션 텍스트가 모달에 없어야 함
     await expect(dialog.getByText(/부담부증여 채무|채무 인수/)).toHaveCount(0);
     await expect(dialog.getByText(/협의분할/)).toHaveCount(0);
+  });
+
+  test("SV-4: 비상장 정식평가 → 새로고침 → 편집 모달 정상 (U-08)", async ({ page }) => {
+    test.setTimeout(90_000);
+    const pageErrors: string[] = [];
+    page.on("pageerror", (e) => pageErrors.push(e.message));
+    await page.goto("/tools/stock-valuation");
+    await fillDateAndVerify(page, { year: "2026", month: "6", day: "1" });
+    await page.getByRole("button", { name: /주식·지분 추가/ }).click();
+    await page.getByRole("button", { name: /비상장주식/ }).click();
+    await page.getByText("정식평가", { exact: true }).click();
+    const company = page.getByTestId("unlisted-v2-corp-name");
+    await expect(company).toBeVisible();
+    await company.fill("향기 주식회사");
+    await closeStockModal(page);
+
+    // 새로고침 — store가 sessionStorage(JSON)에서 되살아난다. V2 평가기준일·사업연도 종료일이 문자열로 돌아오던 경로.
+    await page.reload();
+    const row = page.getByTestId("stock-card").first();
+    await expect(row).toBeVisible();
+    await page.waitForFunction(() => {
+      const el = document.querySelector('[data-testid="stock-card"]');
+      return !!el && Object.keys(el).some((k) => k.startsWith("__react"));
+    });
+    await row.click();
+    const dialog = page.getByTestId("stock-edit-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId("unlisted-v2-corp-name")).toHaveValue("향기 주식회사");
+    expect(pageErrors).toEqual([]);
   });
 });
