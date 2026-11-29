@@ -34,6 +34,7 @@ describe("unlisted-stock-v2 토글/표 <ToneCard> 전환 (회귀 0)", () => {
         evaluationDeltaRows={[]}
         fallbackAssetValuationDelta={0}
         onRowsChange={() => {}}
+        onDiscardToTotal={() => {}}
         sectionNum={4}
       />,
     );

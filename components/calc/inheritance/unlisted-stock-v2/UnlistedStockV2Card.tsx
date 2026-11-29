@@ -25,6 +25,7 @@ import { ValuationDeltaTable } from "./ValuationDeltaTable";
 import { OtherUnlistedHoldingSection } from "./OtherUnlistedHoldingSection";
 import { CrossHoldingResultCard } from "./CrossHoldingResultCard";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
 import { MajorShareholderStockToggle } from "./MajorShareholderStockToggle";
 import { EvaluationCommitteeToggle } from "./EvaluationCommitteeToggle";
 import { EvaluationCommitteeResultCard } from "./EvaluationCommitteeResultCard";
@@ -232,6 +233,22 @@ export function UnlistedStockV2Card({
       netAssetValueRaw: { ...input.netAssetValueRaw, assetValuationDelta: next },
     });
   };
+  // U-11: 행 폐기 + 총액 이월은 한 객체로 한 번에 쓴다(두 콜백을 연달아 부르면 뒤 쓰기가 이월값을 덮는다).
+  const handleDiscardEvaluationDeltaRows = (evaluationDelta: number) => {
+    wrappedOnChange({
+      ...input,
+      netAssetValueRaw: {
+        ...input.netAssetValueRaw,
+        evaluationDeltaRows: undefined,
+        assetValuationDelta: evaluationDelta,
+      },
+    });
+  };
+  // ②평가차액에 엔진이 자동 주입하는 보유주식 이름 — 평가차액 표(5)·순자산가액 표(6) ② 칸 중복 입력 안내 공용.
+  // CrossHoldingResultCard와 같은 이름 규칙(미입력 시 순번 — rowId는 노출하지 않는다)
+  const crossHoldingInjectionNames = selectCrossHoldingInjectionTargets(input.otherUnlistedHoldings).map(
+    (h, index) => h.issuerCorpName?.trim() || `발행법인 ${index + 1}`,
+  );
 
   return (
     <div className="space-y-4 border-2 border-indigo-300 bg-indigo-50/30 rounded-lg p-4 dark:bg-indigo-950/40">
@@ -336,7 +353,9 @@ export function UnlistedStockV2Card({
         fallbackAssetValuationDelta={input.netAssetValueRaw.assetValuationDelta}
         onRowsChange={handleEvaluationDeltaRowsChange}
         onFallbackChange={handleAssetValuationDeltaFallback}
+        onDiscardToTotal={handleDiscardEvaluationDeltaRows}
         sectionNum={5}
+        crossHoldingInjectionNames={crossHoldingInjectionNames}
       />
 
       {/* 6. 자산총액·부채총액 (별지 2쪽) — ② 평가차액은 위 ValuationDeltaTable 결과 자동 반영 */}
@@ -344,6 +363,7 @@ export function UnlistedStockV2Card({
         netAssetValueRaw={input.netAssetValueRaw}
         onChange={updateNetAsset}
         sectionNum={6}
+        crossHoldingInjectionNames={crossHoldingInjectionNames}
       />
 
       {/* 6-2. 다른 비상장법인 주식 보유 (§54③ 10%↓ / 평가준칙 §60² 10%↑·상호출자) — 순자산 ②평가차액 자동 주입 */}

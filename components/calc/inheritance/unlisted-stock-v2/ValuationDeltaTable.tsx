@@ -37,8 +37,19 @@ export interface ValuationDeltaTableProps {
   onRowsChange: (rows: EvaluationDeltaRow[]) => void;
   /** 총액 fallback 변경 콜백 (행 미입력 시만 사용) */
   onFallbackChange?: (next: number) => void;
+  /**
+   * 행 폐기 + 평가차액 총액 이월을 «한 번의 쓰기»로 — 부모가 행 비움과 총액을 한 객체로 쓴다.
+   * ⚠️ onFallbackChange·onRowsChange를 연달아 부르면 부모 두 콜백이 같은 렌더의 input을
+   *    각자 펼쳐 두 번째 쓰기(옛 총액)가 첫 번째(이월값)를 덮어썼다. (U-11)
+   */
+  onDiscardToTotal: (evaluationDelta: number) => void;
   /** 섹션 번호 (부모 UnlistedStockV2Card 단일 출처 — 다-섹션 카드 패턴) */
   sectionNum?: number;
+  /**
+   * ②평가차액에 엔진이 자동으로 더하는 보유주식(상호출자·10% 초과) 발행법인명.
+   * 같은 주식의 차액을 행·총액에 다시 넣으면 두 번 더해진다 — 식별할 계정 필드가 없어 안내만 한다.
+   */
+  crossHoldingInjectionNames?: string[];
 }
 
 function makeNewRow(category: "asset" | "liability"): EvaluationDeltaRow {
@@ -59,7 +70,9 @@ export function ValuationDeltaTable({
   fallbackAssetValuationDelta,
   onRowsChange,
   onFallbackChange,
+  onDiscardToTotal,
   sectionNum = 4,
+  crossHoldingInjectionNames = [],
 }: ValuationDeltaTableProps) {
   // 행 단위 입력 모드 — derived from rows.length > 0
   // 사용자가 명시적으로 OFF 시 행이 보존되어 있어도 fallback 모드로 (DM3 정정)
@@ -115,9 +128,8 @@ export function ValuationDeltaTable({
    * **stale 총액(대개 0)** 으로 조용히 떨어져 순자산가액·1주당 평가액·세액이 바뀌었다. (IG-061)
    */
   function discardRows() {
-    // 파기 전에 «지금 계산된 평가차액»을 총액 모드로 이월한다 — 값이 0으로 증발하지 않게.
-    onFallbackChange?.(evaluationDelta);
-    onRowsChange([]);
+    // 파기와 함께 «지금 계산된 평가차액»을 총액 모드로 이월한다 — 값이 0으로 증발하지 않게.
+    onDiscardToTotal(evaluationDelta);
   }
 
   function toggleInputMode(next: boolean) {
@@ -136,7 +148,8 @@ export function ValuationDeltaTable({
     } else if (!next && hasRows) {
       // 데이터 없는 빈 행은 확인 없이 즉시 정리한다 —
       // `inputMode = preference || hasRows`이므로 행을 남기면 모드가 꺼지지 않는다.
-      discardRows();
+      // 빈 행이라 이월할 차액이 없다 — 행만 비워 행 모드 전에 넣은 총액을 그대로 둔다.
+      onRowsChange([]);
     }
   }
 
@@ -151,6 +164,17 @@ export function ValuationDeltaTable({
         상증법 §60·§66 평가액 vs 재무상태표 차액. ① 자산 합 − ② 부채 합 = 평가차액 →{" "}
         <strong>2쪽 4.가.② 기재</strong> (상증령 §55② + §17의2)
       </p>
+
+      {crossHoldingInjectionNames.length > 0 && (
+        <ToneCard tone="amber" className="py-2">
+          <p data-testid="valuation-delta-cross-holding-notice" className="text-caption">
+            {crossHoldingInjectionNames.map((n) => `「${n}」`).join("·")} 주식은 「다른 비상장법인 주식 보유」에
+            상호출자·10% 초과 보유주식으로 입력되어, 적용액(장부가액과 보충적 평가액 중 큰 금액)이 장부가액보다
+            크면 그 차액이 ② 평가차액에 자동으로 더해집니다. 같은 주식의 평가차액을 아래 행·총액 칸이나 순자산가액
+            표의 ② 칸에 다시 넣으면 두 번 더해집니다.
+          </p>
+        </ToneCard>
+      )}
 
       <ToggleCard
         lawLinks="상증법"
@@ -379,7 +403,9 @@ export function ValuationDeltaTable({
         open={discardOpen}
         onOpenChange={setDiscardOpen}
         title="행 단위 입력을 폐기할까요?"
-        description={`입력한 계정과목 ${evaluationDeltaRows.length}행이 모두 삭제되고 총액 직접 입력 모드로 돌아갑니다. 현재 계산된 평가차액은 총액 칸으로 이월됩니다.`}
+        description={`입력한 계정과목 ${evaluationDeltaRows.length}행이 모두 삭제되고 총액 직접 입력 모드로 돌아갑니다. 현재 계산된 평가차액은 총액 칸으로 이월됩니다 — 총액 칸이 ${
+          evaluationDelta < 0 ? `△${Math.abs(evaluationDelta).toLocaleString()}` : evaluationDelta.toLocaleString()
+        }원으로 바뀝니다.`}
         confirmLabel="삭제하고 총액 모드로"
         destructive
         onConfirm={() => {
