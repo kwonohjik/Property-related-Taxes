@@ -29,11 +29,16 @@ import type {
   ExemptionCheckedItem,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { AddressValue } from "@/components/ui/address-search";
 
 type R = Record<string, unknown>;
 
 function str(v: unknown): string | undefined {
   return typeof v === "string" ? v : undefined;
+}
+
+function num(v: unknown): number | undefined {
+  return typeof v === "number" ? v : undefined;
 }
 
 export function InheritanceSelectedBesshiPages({
@@ -62,11 +67,17 @@ export function InheritanceSelectedBesshiPages({
     (inputData?.exemptions as unknown as ExemptionCheckedItem[]) ?? [];
   const debtItemsArr = (inputData?.debtItems as unknown as DebtItem[]) ?? [];
   const deathDateStr = str(inputData?.deathDate);
+  // 피상속인 인적사항·㊵㊶ — 화면 서식(FilingForm9CoverSection·DeductionBesshiFormsSection)과 같은 인자
+  const decedentName = str(inputData?.decedentName);
+  const decedentResidentNumber = str(inputData?.decedentResidentNumber);
+  const decedentAddress = inputData?.decedentAddress as AddressValue | undefined;
+  const splitPaymentAmount = num(inputData?.splitPaymentFilingAmount);
+  const paymentInKindAmount = num(inputData?.paymentInKindFilingAmount);
   const hasAlloc = !!inhResult.heirAllocationResult && heirsArr.length > 0;
 
   // 별지 제9호 (PR-3a)
   const ff9 = want("filing-form-9") && hasAlloc
-    ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr)
+    ? buildFilingForm9Data(inhResult, heirsArr, deathDateStr, decedentName, decedentResidentNumber, splitPaymentAmount, paymentInKindAmount, decedentAddress)
     : null;
 
   // 부표2 — 상속인별 N장
@@ -78,11 +89,14 @@ export function InheritanceSelectedBesshiPages({
   const dedu = want("deduction-besshi") && inhResult.deductionDetail
     ? {
         bp3: buildBuppyo3Data(inhResult, debtItemsArr),
-        b5: buildBesshi5Data(inhResult),
+        b5: buildBesshi5Data(inhResult, estateItemsArr, debtItemsArr, heirsArr, decedentName, decedentResidentNumber, deathDateStr),
         b1: buildBesshi1Data(
           inhResult,
           estateItemsArr,
-          inputData?.familyBusiness as unknown as FamilyBusinessInheritanceInput | undefined
+          inputData?.familyBusiness as unknown as FamilyBusinessInheritanceInput | undefined,
+          heirsArr,
+          decedentName,
+          decedentResidentNumber,
         ),
       }
     : null;

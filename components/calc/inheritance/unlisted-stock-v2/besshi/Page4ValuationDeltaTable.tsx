@@ -110,7 +110,8 @@ export function Page4ValuationDeltaTable({ raw, crossHolding }: Page4ValuationDe
         </tbody>
       </table>
 
-      {isTotalMode && resolved.evaluationDelta !== 0 && (
+      {/* 사용자 총액분만 본다 — 주입된 보유주식 행은 명세가 있으므로 안내 대상이 아니다(U-13 후속) */}
+      {isTotalMode && raw.assetValuationDelta !== 0 && (
         <p className="text-micro text-amber-700 bg-amber-50 border border-amber-200 rounded px-2 py-1 mb-3">
           {C5.totalModeNote}
         </p>

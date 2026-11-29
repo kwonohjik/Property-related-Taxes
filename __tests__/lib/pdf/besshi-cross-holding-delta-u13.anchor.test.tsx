@@ -25,6 +25,7 @@ import { Page4ValuationDeltaTable } from "@/components/calc/inheritance/unlisted
 import { UnlistedStockBesshiPages } from "@/lib/pdf/UnlistedStockBesshiPdfDocument";
 import { BESSHI_P4_SECTION5 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
+import { toDate } from "@/lib/api/date-coerce";
 
 const ZERO_RAW = {
   bsTotalAssets: 0, assetValuationDelta: 0, corpTaxReservedAmount: 0, paidInCapitalIncrease: 0, otherEarnedRights: 0,
@@ -35,16 +36,16 @@ const ZERO_RAW = {
 
 const INPUT: UnlistedStockValuationInput = {
   corpName: "A법인",
-  businessStartDate: new Date("2000-01-01"),
-  evaluationDate: new Date("2024-01-20"),
+  businessStartDate: toDate("2000-01-01", "businessStartDate"),
+  evaluationDate: toDate("2024-01-20", "evaluationDate"),
   faceValuePerShare: 5_000,
   totalShares: 100_000,
   ownedShares: 10_000,
   isRealEstateHeavy: false,
   fiscalYears: [
-    { fiscalYearLabel: "2023", fiscalYearEndDate: new Date("2023-12-31"), taxableIncome: 0 },
-    { fiscalYearLabel: "2022", fiscalYearEndDate: new Date("2022-12-31"), taxableIncome: 0 },
-    { fiscalYearLabel: "2021", fiscalYearEndDate: new Date("2021-12-31"), taxableIncome: 0 },
+    { fiscalYearLabel: "2023", fiscalYearEndDate: toDate("2023-12-31", "fiscalYearEndDate"), taxableIncome: 0 },
+    { fiscalYearLabel: "2022", fiscalYearEndDate: toDate("2022-12-31", "fiscalYearEndDate"), taxableIncome: 0 },
+    { fiscalYearLabel: "2021", fiscalYearEndDate: toDate("2021-12-31", "fiscalYearEndDate"), taxableIncome: 0 },
   ],
   capitalChanges: [],
   netAssetValueRaw: { ...ZERO_RAW, bsTotalAssets: 1_000_000_000, bsTotalLiabilities: 200_000_000 },
@@ -112,6 +113,15 @@ describe("U-13 화면 별지 제2·4쪽", () => {
     const holdingRow = Array.from(container.querySelectorAll("tr")).find((tr) => tr.textContent?.includes("B법인 주식"));
     expect(holdingRow).toBeDefined();
   });
+
+  it("제4쪽 총액 모드 안내 — 주입 행만 있으면 없고, 사용자 총액이 있으면 그대로 나온다", () => {
+    const { container, unmount } = render(<Page4ValuationDeltaTable raw={INPUT.netAssetValueRaw} crossHolding={holdings} />);
+    expect(container.textContent).not.toContain(BESSHI_P4_SECTION5.totalModeNote);
+    unmount();
+    const withTotal = { ...INPUT.netAssetValueRaw, assetValuationDelta: 30_000_000 };
+    const { container: c2 } = render(<Page4ValuationDeltaTable raw={withTotal} crossHolding={holdings} />);
+    expect(c2.textContent).toContain(BESSHI_P4_SECTION5.totalModeNote);
+  });
 });
 
 describe("U-13 화면 인쇄뷰 배관 — 결과 echo(appliedHoldings)가 제2·4쪽까지 닿는다", () => {
@@ -157,5 +167,12 @@ describe("U-13 PDF 별지 제2·4쪽 — 화면과 같은 값", () => {
     const iGa = acc.text.lastIndexOf(BESSHI_P4_SECTION5.deltaLabel);
     expect(acc.text[iGa + 1]).toBe("500,000,000");
     expect(acc.text).toContain("B법인 주식");
+  });
+
+  it("제4쪽 총액 모드 안내 — 주입 행만 있으면 없고, 사용자 총액이 있으면 나온다(화면과 같은 조건)", () => {
+    expect(acc.text).not.toContain(BESSHI_P4_SECTION5.totalModeNote);
+    const acc2 = { page: 0, cells: {} as Record<string, number>, text: [] as string[] };
+    walkPdf(UnlistedStockBesshiPages({ input: { ...INPUT, netAssetValueRaw: { ...INPUT.netAssetValueRaw, assetValuationDelta: 30_000_000 } } }), acc2);
+    expect(acc2.text).toContain(BESSHI_P4_SECTION5.totalModeNote);
   });
 });

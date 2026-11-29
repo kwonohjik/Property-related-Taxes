@@ -214,7 +214,7 @@ export function GiftTaxResultView({
         taxType: "gift",
         taxTypeLabel: "증여세",
         resultData: result as unknown as Record<string, unknown>,
-        inputData: buildGiftPdfInputData({ estateItems, priorGifts, giftDate }),
+        inputData: buildGiftPdfInputData({ estateItems, priorGifts, giftDate, mainDonor }),
         selectedSectionIds: pdfSections,
         filename: `증여세_계산결과_${formatIsoStamp()}.pdf`,
       });

@@ -392,7 +392,8 @@ function Page4ValuationDelta({ raw, crossHolding }: { raw: UnlistedNetAssetCalcu
         <Text style={{ ...s.cellLabel, flex: 1 }}>{C5.deltaLabel}</Text>
         <Text style={{ ...s.cellAmount, width: 120 }}>{renderDelta(resolved.evaluationDelta)}</Text>
       </View>
-      {isTotalMode && resolved.evaluationDelta !== 0 && (
+      {/* 사용자 총액분만 본다 — 주입된 보유주식 행은 명세가 있다(화면 Page4ValuationDeltaTable과 같은 조건, U-13 후속) */}
+      {isTotalMode && raw.assetValuationDelta !== 0 && (
         <Text style={s.amberFooter}>{C5.totalModeNote}</Text>
       )}
 

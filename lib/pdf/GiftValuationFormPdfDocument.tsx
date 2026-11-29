@@ -29,7 +29,9 @@ import type {
   EstateItem,
   PropertyValuationResult,
   PriorGift,
+  GiftDonorRelation,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 
 registerFonts();
 
@@ -205,6 +207,9 @@ export interface GiftValuationFormPdfProps {
   publicTrustExclusion?: number;
   disabledTrustExclusion?: number;
   priorGifts?: PriorGift[];
+  /** 증여일·현 증여자 — 본문 A24 행을 엔진 §47② 합산 회차로 좁힌다(화면 GiftTaxValuationFormTable과 같은 판정, IG-073) */
+  giftDate?: string;
+  currentDonor?: GiftDonorRelation;
 }
 
 /**
@@ -221,8 +226,15 @@ export function GiftValuationFormPdfPage({
   publicInterestExclusion = 0,
   publicTrustExclusion = 0,
   disabledTrustExclusion = 0,
-  priorGifts = [],
+  priorGifts: allPriorGifts = [],
+  giftDate,
+  currentDonor,
 }: GiftValuationFormPdfProps) {
+  // 화면과 같은 판정 — 엔진 헬퍼 단일 소스. 판정 입력이 없으면 좁히지 않는다(화면 하위호환과 같다).
+  const priorGifts =
+    giftDate && currentDonor
+      ? aggregatePriorGiftsForGift(allPriorGifts, giftDate, currentDonor).matchedPriorGifts
+      : allPriorGifts;
   const itemMap = new Map(estateItems.map((it) => [it.id, it]));
   const dataRowCount = valuationResults.length + priorGifts.length;
   const emptyRowCount = Math.max(0, ROWS_FIXED - dataRowCount);
