@@ -399,8 +399,11 @@ export const BESSHI_P6_SECTION7 = {
   annualizedWeightedNote: "※ §17의3② 1년 미만 사업연도 연환산 반영",
   // 합병 합산 1주당 순손익액 (상증통 63-56…12) — 화면·PDF 공용. 아.는 이 행 값으로 가중평균한다.
   mergerLabel: "사-합병. 합병 합산 1주당 순손익액 (상증통 63-56…12)",
-  mergerSubNote: (combined: number, shares: number) =>
-    `상증통 63-56…12 · 합산 순손익액 ${renderDelta(combined)} · 적용 주식수 ${shares.toLocaleString("ko-KR")}주`,
+  mergerSubNote: (combined: number, shares: number, sharesBeforeConversion?: number) =>
+    `상증통 63-56…12 · 합산 순손익액 ${renderDelta(combined)} · 적용 주식수 ${shares.toLocaleString("ko-KR")}주` +
+    (sharesBeforeConversion === undefined
+      ? ""
+      : `(상증칙 §17의3⑤ 환산 · 환산 전 ${sharesBeforeConversion.toLocaleString("ko-KR")}주)`),
   mergerWeightedNote: "※ 상증통 63-56…12 합병법인·피합병법인 순손익액 합산 1주당 순손익액 반영",
 } as const;
 

@@ -634,7 +634,7 @@ function Page6NetIncomeBreakdown({ result }: { result: UnlistedStockValuationRes
           <Text style={s.p6Item}>{P6.mergerLabel}</Text>
           {merger.breakdown.map((b, i) => (
             <Text key={i} style={s.p6FyCol}>
-              {`${renderDelta(fyb[i]?.perShareNetIncome ?? 0)} → ${renderDelta(b.perShare)}\n${P6.mergerSubNote(b.combinedNetIncome, b.sharesUsed)}`}
+              {`${renderDelta(fyb[i]?.perShareNetIncome ?? 0)} → ${renderDelta(b.perShare)}\n${P6.mergerSubNote(b.combinedNetIncome, b.sharesUsed, b.acquirerSharesBeforeConversion)}`}
             </Text>
           ))}
         </View>

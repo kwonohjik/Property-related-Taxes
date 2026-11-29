@@ -180,7 +180,7 @@ export function Page6NetIncomeBreakdown({
                   <span className="text-amber-800 font-semibold dark:text-amber-200">
                     {renderDelta(fyb[i]?.perShareNetIncome ?? 0)} → {renderDelta(b.perShare)}
                     <span className="block text-micro font-normal text-amber-600 dark:text-amber-400">
-                      {P6.mergerSubNote(b.combinedNetIncome, b.sharesUsed)}
+                      {P6.mergerSubNote(b.combinedNetIncome, b.sharesUsed, b.acquirerSharesBeforeConversion)}
                     </span>
                   </span>
                 </td>

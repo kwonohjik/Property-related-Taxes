@@ -35,7 +35,7 @@ import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import type { UnlistedCapitalChange } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
 /** 증자(paid_in·free_issue) +sharesIssued / 감자(capital_reduction·free_reduction) −sharesIssued */
-function signedDelta(ch: UnlistedCapitalChange): number {
+export function signedDelta(ch: UnlistedCapitalChange): number {
   return ch.changeType === "capital_reduction" || ch.changeType === "free_reduction"
     ? -ch.sharesIssued
     : ch.sharesIssued;
@@ -43,6 +43,68 @@ function signedDelta(ch: UnlistedCapitalChange): number {
 
 function fmtDate(d: Date): string {
   return d.toISOString().slice(0, 10);
+}
+
+/** 변동일이 입력된 자본변동 (윈도우 필터 통과분) */
+export type DatedCapitalChange = UnlistedCapitalChange & { changeDate: Date };
+
+/**
+ * STEP 1 윈도우 필터 (단일 소스) — §56③ 단서 「평가기준일이 속하는 사업연도 이전 3년 이내」.
+ *   windowStart = 3년전 사업연도 개시일 (= 3년전 종료일 − 1년 + 1일, 12개월 가정 — §9 한계 공유) ~ 평가기준일.
+ *   변동일 미입력(undefined)·invalid 행은 제외 (validate가 차단하므로 defensive). 변동일 오름차순 정렬.
+ */
+export function filterWindowCapitalChanges(
+  capitalChanges: UnlistedCapitalChange[],
+  fiscalYearEndDates: [Date, Date, Date],
+  evaluationDate: Date,
+): { inWindow: DatedCapitalChange[]; excludedCount: number } {
+  const windowStart = new Date(fiscalYearEndDates[2]);
+  windowStart.setUTCFullYear(windowStart.getUTCFullYear() - 1);
+  windowStart.setUTCDate(windowStart.getUTCDate() + 1);
+  const inWindow = capitalChanges
+    .filter((c): c is DatedCapitalChange =>
+      c.changeDate != null && c.changeDate instanceof Date && !isNaN(c.changeDate.getTime()) &&
+      c.changeDate >= windowStart && c.changeDate <= evaluationDate
+    )
+    .sort((a, b) => a.changeDate.getTime() - b.changeDate.getTime());
+  return { inWindow, excludedCount: capitalChanges.length - inWindow.length };
+}
+
+/** §17의3⑤ 환산 한 단계 — 변동 직전 발행주식총수(countBefore) → 변동 후 발행주식총수(countAfter) */
+export interface ConversionStep {
+  changeDate: Date;
+  countBefore: number;
+  countAfter: number;
+}
+
+/**
+ * STEP 4 누적 환산 (단일 소스 — 비합병 경로·합병 합산 경로 공용).
+ *   각 step(변동일 오름차순)의 비율 countAfter / countBefore 를 그 변동일 **전에 끝난** 사업연도
+ *   주식수에 차례로 곱한다: 환산주식수[i] = 주식수[i] × Π_{변동일 > 종료일[i]} (변동 후 잔고 / 변동 직전 잔고).
+ *   countBefore·countAfter ≤ 0 step은 환산 미반영 + 경고 (자동 보정하지 않음).
+ */
+export function applyConversionSteps(
+  base: readonly number[],
+  yearEndDates: readonly Date[],
+  steps: readonly ConversionStep[],
+  warnings: string[],
+): number[] {
+  const conv = [...base];
+  for (const st of steps) {
+    if (st.countBefore <= 0 || st.countAfter <= 0) {
+      warnings.push(
+        `${fmtDate(st.changeDate)} 자본변동: 직전 주식수가 0 이하로 환산식 적용 불가 — 해당 변동 환산 미반영(자동 보정하지 않음).`,
+      );
+      continue;
+    }
+    for (let i = 0; i < conv.length; i++) {
+      if (yearEndDates[i] < st.changeDate) {
+        // conv[i] × countAfter / countBefore — safeMultiplyThenDivide 로 대용량 정밀도 보장(2^53 초과 BigInt)
+        conv[i] = safeMultiplyThenDivide(conv[i], st.countAfter, st.countBefore);
+      }
+    }
+  }
+  return conv;
 }
 
 export interface CalcConvertedSharesArgs {
@@ -76,20 +138,7 @@ export function calcConvertedShares(args: CalcConvertedSharesArgs): CalcConverte
   const warnings: string[] = [];
 
   // STEP 1: 윈도우 필터 (§56③ 단서 — 평가기준일이 속하는 사업연도 이전 3년 이내)
-  //   windowStart = 3년전 사업연도 개시일 (= 3년전 종료일 − 1년 + 1일, 12개월 가정 — §9 한계 공유)
-  const thirdYearEnd = fiscalYearEndDates[2];
-  const windowStart = new Date(thirdYearEnd);
-  windowStart.setUTCFullYear(windowStart.getUTCFullYear() - 1);
-  windowStart.setUTCDate(windowStart.getUTCDate() + 1);
-
-  // 변동일 미입력(undefined) 행은 §56③ 단서 환산 대상에서 제외 (validate가 차단하므로 defensive)
-  const W = capitalChanges
-    .filter((c): c is typeof c & { changeDate: Date } =>
-      c.changeDate != null && c.changeDate instanceof Date && !isNaN(c.changeDate.getTime()) &&
-      c.changeDate >= windowStart && c.changeDate <= evaluationDate
-    )
-    .sort((a, b) => a.changeDate.getTime() - b.changeDate.getTime());
-  const excludedCount = capitalChanges.length - W.length;
+  const { inWindow: W, excludedCount } = filterWindowCapitalChanges(capitalChanges, fiscalYearEndDates, evaluationDate);
   if (excludedCount > 0) {
     warnings.push(
       `평가기간(3년) 밖 자본변동 ${excludedCount}건은 §56③ 단서에 따라 환산주식수 산정에서 제외했습니다.`,
@@ -108,33 +157,20 @@ export function calcConvertedShares(args: CalcConvertedSharesArgs): CalcConverte
     );
   }
 
-  // STEP 3: 환산주식수 초기화 = 실제주식수
-  const conv: [number, number, number] = [actual[0], actual[1], actual[2]];
-
   // STEP 4: 각 변동의 §17의3⑤ 비율 = (변동 후 잔고 / 변동 직전 잔고)를 "변동 이전 각 사업연도"에 누적 곱.
   //   분모는 변동 직전 **실제 잔고(running)** — 동일 사업연도 복수 변동도 순차 적용되어 telescoping 정합.
   //   (FY말 고정 분모를 쓰면 동일 연도 2건째에서 비율이 어긋남 — 계획서 §8-4 Q4 / 사례 SC-10)
+  const steps: ConversionStep[] = [];
   let countBefore = totalShares - W.reduce((s, c) => s + signedDelta(c), 0); // 첫 변동 직전 잔고
   for (const ch of W) {
-    const delta = signedDelta(ch);
-    const countAfter = countBefore + delta;
-    if (countBefore <= 0 || countAfter <= 0) {
-      warnings.push(
-        `${fmtDate(ch.changeDate)} 자본변동: 직전 주식수가 0 이하로 환산식 적용 불가 — 해당 변동 환산 미반영(자동 보정하지 않음).`,
-      );
-      countBefore = countAfter;
-      continue;
-    }
-    for (let i = 0; i < 3; i++) {
-      if (fiscalYearEndDates[i] < ch.changeDate) {
-        // conv[i] × countAfter / countBefore — safeMultiplyThenDivide 로 대용량 정밀도 보장(2^53 초과 BigInt)
-        conv[i] = safeMultiplyThenDivide(conv[i], countAfter, countBefore);
-      }
-    }
+    const countAfter = countBefore + signedDelta(ch);
+    steps.push({ changeDate: ch.changeDate, countBefore, countAfter });
     countBefore = countAfter;
   }
+  // STEP 3: 환산주식수 = 실제주식수(STEP 2)에서 출발해 위 비율을 누적 곱 (applyConversionSteps — 합병 합산 경로와 공용)
+  const [c0, c1, c2] = applyConversionSteps(actual, fiscalYearEndDates, steps, warnings);
 
-  return { convertedShares: conv, warnings, windowChangeCount: W.length };
+  return { convertedShares: [c0, c1, c2], warnings, windowChangeCount: W.length };
 }
 
 /**
