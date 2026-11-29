@@ -29,6 +29,10 @@ import {
   calcCompanyWeightedNetIncome3Y,
   resolveWeightedNetIncome,
 } from "@/lib/tax-engine/property-valuation-stock";
+import { evaluateUnlistedSimpleStock } from "@/lib/tax-engine/property-valuation-stock";
+import type { UnlistedSimpleStockValuation } from "@/lib/tax-engine/property-valuation-stock";
+import { STOCK_PREMIUM_EXCLUSION_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
+import { StockMaxShareholderPremiumToggle } from "@/components/calc/inheritance/shared/StockMaxShareholderPremiumToggle";
 import { buildDefaultFiscalYears } from "@/lib/tax-engine/property-valuation/fiscal-year-annualize";
 import type { EstateItem, UnlistedStockData, UnlistedAssetValueOnlyReason } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { UnlistedStockSpecialReasonSection } from "@/components/calc/inheritance/UnlistedStockSpecialReasonSection";
@@ -172,6 +176,8 @@ interface UnlistedPreviewProps {
   companyWeightedNetIncome?: number;
   /** §54①·④ 평가기준일 연혁 고지 (section54_1EraNotices · U-19) */
   eraNotices?: string[];
+  /** §63③ 최대주주 할증까지 반영한 평가 (evaluateUnlistedSimpleStock · U-26) — 있으면 총 평가액이 이 값 */
+  simpleValuation?: UnlistedSimpleStockValuation | null;
 }
 
 export function UnlistedStockPreview({
@@ -182,8 +188,10 @@ export function UnlistedStockPreview({
   isMinValueApplied,
   companyWeightedNetIncome,
   eraNotices,
+  simpleValuation,
 }: UnlistedPreviewProps) {
-  const totalValue = preview.perShareFinalValue * ownedShares;
+  const totalValue = simpleValuation ? simpleValuation.totalValue : preview.perShareFinalValue * ownedShares;
+  const premium = simpleValuation?.premium;
   const iw = isRealEstateHeavy ? 2 : 3;
   const aw = isRealEstateHeavy ? 3 : 2;
   const goodwill = preview.goodwill;
@@ -277,6 +285,18 @@ export function UnlistedStockPreview({
           {isMinValueApplied && " (최소값 적용)"}
         </span>
       </div>
+      {premium && premium.premiumRate > 0 && (
+        <div data-testid="simple-preview-premium" className="flex justify-between font-semibold text-gray-700 dark:text-gray-200">
+          <span>최대주주 할증 후 1주당 (§63③ — 1주당 최종 평가액 × {100 + premium.premiumRate * 100}%)</span>
+          <span>{premium.premiumPerShare.toLocaleString()}</span>
+        </div>
+      )}
+      {premium?.exclusionReason && (
+        <div data-testid="simple-preview-premium-excluded" className="flex justify-between text-gray-600 dark:text-gray-400 text-caption">
+          <span>최대주주 할증 배제 (§53⑧ — {STOCK_PREMIUM_EXCLUSION_LABELS[premium.exclusionReason]})</span>
+          <span>0%</span>
+        </div>
+      )}
 
       <div className="flex justify-between font-bold text-base border-t border-gray-300 dark:border-gray-600 pt-2 mt-1">
         <span className="text-gray-700 dark:text-gray-200">총 평가액</span>
@@ -301,6 +321,11 @@ export function UnlistedStockPreview({
           ⚠️ 가중평균 &lt; 최소값 — 순자산가치 {minPct} 최소값 적용
         </p>
       )}
+      {simpleValuation?.premiumNotices.map((n) => (
+        <p key={n} data-testid="simple-preview-premium-notice" className="text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded px-2 py-1 mt-1">
+          ⚠️ {n}
+        </p>
+      ))}
       {eraNotices?.map((n) => (
         <p key={n} data-testid="simple-preview-era-notice" className="text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded px-2 py-1 mt-1">
           ⚠️ {n}
@@ -384,6 +409,16 @@ export function UnlistedStockSimpleFields({
       return null;
     }
   }, [data, isRealEstateHeavy, valuationDate]);
+
+  // §63③ 최대주주 할증까지 — 실제 세액 경로(computeStockValuation)와 같은 함수 (U-26)
+  const simpleValuation = useMemo(() => {
+    if (!data || data.totalShares <= 0) return null;
+    try {
+      return evaluateUnlistedSimpleStock(item, toOptionalDate(valuationDate));
+    } catch {
+      return null;
+    }
+  }, [item, data, valuationDate]);
 
   // 적자법인 판정: resolveWeightedNetIncome 기준 (엔진과 동일 로직)
   const isDeficit = data ? resolveWeightedNetIncome(data) <= 0 : false;
@@ -597,6 +632,9 @@ export function UnlistedStockSimpleFields({
         )}
       </SimpleSectionCard>
 
+      {/* §63③ 최대주주 할증 — 1주당 평가(§54) 다음 단계 (상장주식과 같은 공용 칸 · U-26) */}
+      <StockMaxShareholderPremiumToggle item={item} set={set} taxKind={mode} />
+
       {/* 입력값 0 절사 경고 — 비현실적 입력 감지 */}
       {preview && data && data.totalShares > 0 && data.ownedShares > 0 &&
        data.netAssetValue > 0 && preview.perShareAssetValue === 0 && (
@@ -622,6 +660,7 @@ export function UnlistedStockSimpleFields({
           isMinValueApplied={preview.perShareMinRate > 0 && preview.perShareFinalValue === preview.perShareMinValue}
           companyWeightedNetIncome={resolvedNetIncome}
           eraNotices={section54_1EraNotices(toOptionalDate(valuationDate))}
+          simpleValuation={simpleValuation}
         />
       )}
     </div>

@@ -14,7 +14,8 @@
 import { useState } from "react";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isSimpleModeUnlisted } from "@/lib/calc/unlisted-valuation-mode";
-import { calcUnlistedStockPerShareValue } from "@/lib/tax-engine/property-valuation-stock";
+import { evaluateUnlistedSimpleStock } from "@/lib/tax-engine/property-valuation-stock";
+import { STOCK_PREMIUM_EXCLUSION_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -53,12 +54,10 @@ export function UnlistedStockSimpleValuationSection({
       <div className={open ? "block" : "hidden print:block"}>
         {simpleItems.map((it, i) => {
           const data = it.unlistedStockData!;
-          const v = calcUnlistedStockPerShareValue(
-            data,
-            data.isRealEstateHeavy ?? false,
-            toOptionalDate(valuationDate),
-          );
-          const ownedValue = v.perShareFinalValue * data.ownedShares;
+          // 세액 경로(computeStockValuation)와 같은 함수 — §54 1주당 + §63③ 최대주주 할증 (U-26)
+          const sv = evaluateUnlistedSimpleStock(it, toOptionalDate(valuationDate))!;
+          const v = sv.perShare;
+          const ownedValue = sv.totalValue;
           const weightLabel = data.isRealEstateHeavy
             ? "순손익 2 : 순자산 3 (부동산과다보유법인)"
             : "순손익 3 : 순자산 2";
@@ -109,6 +108,22 @@ export function UnlistedStockSimpleValuationSection({
                     <th className={LBL}>1주당 평가액</th>
                     <td className={AMT}>{formatKRW(v.perShareFinalValue)}</td>
                   </tr>
+                  {sv.premium.premiumRate > 0 && (
+                    <tr className="border-b border-border font-semibold" data-testid={`unlisted-simple-premium-${i}`}>
+                      <th className={LBL}>
+                        최대주주 할증 후 1주당 (§63③ — 1주당 평가액 × {100 + sv.premium.premiumRate * 100}%)
+                      </th>
+                      <td className={AMT}>{formatKRW(sv.premium.premiumPerShare)}</td>
+                    </tr>
+                  )}
+                  {sv.premium.exclusionReason && (
+                    <tr className="border-b border-border/60" data-testid={`unlisted-simple-premium-excluded-${i}`}>
+                      <th className={LBL}>
+                        최대주주 할증 배제 (§53⑧ — {STOCK_PREMIUM_EXCLUSION_LABELS[sv.premium.exclusionReason]})
+                      </th>
+                      <td className={AMT}>0%</td>
+                    </tr>
+                  )}
                   <tr className="font-semibold">
                     <th className={LBL}>보유주식 평가액 (1주당 × 보유주식수)</th>
                     <td className={AMT}>{formatKRW(ownedValue)}</td>
@@ -116,9 +131,11 @@ export function UnlistedStockSimpleValuationSection({
                 </tbody>
               </table>
               <p className="mt-2 text-caption text-muted-foreground">
-                ※ 시행령 §54 보충적 평가(간편). 최대주주 할증(§63③)·최종 평가액은 재산
-                평가 내역을 확인하세요.
+                ※ 시행령 §54 보충적 평가(간편). 최대주주등이면 §63③ 할증을 반영한 1주당 가액으로 계산했습니다.
               </p>
+              {sv.premiumNotices.map((n) => (
+                <p key={n} className="mt-1 text-caption text-amber-700 dark:text-amber-400">⚠️ {n}</p>
+              ))}
             </div>
           );
         })}

@@ -15,7 +15,7 @@ import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInp
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
-import { calcUnlistedStockPerShareValue } from "@/lib/tax-engine/property-valuation-stock";
+import { evaluateUnlistedSimpleStock } from "@/lib/tax-engine/property-valuation-stock";
 import { applyCapitalIncreaseShareValuation } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -365,8 +365,6 @@ function UnlistedStockCard({
 }: UnlistedStockCardProps) {
   const { activeClientId } = useProfessionalStore();
   const currentMode = resolveUnlistedDisplayMode(item);
-  // 부동산과다보유법인 — store(unlistedStockData)에서 read. heavyMap local state 폐지(엔진 도달 보장).
-  const isRealEstateHeavy = item.unlistedStockData?.isRealEstateHeavy ?? false;
 
   // 협의분할 effectiveValuation 계산 — 선택 모드에 따라 다른 평가 함수 사용
   const effectiveValuation = useMemo(() => {
@@ -384,14 +382,14 @@ function UnlistedStockCard({
     const data = item.unlistedStockData;
     if (data && data.totalShares > 0 && data.ownedShares > 0) {
       try {
-        const preview = calcUnlistedStockPerShareValue(data, isRealEstateHeavy, toOptionalDate(valuationDate)); // U-03
-        return preview.perShareFinalValue * data.ownedShares;
+        // §54 1주당 + §63③ 최대주주 할증 — 세액 경로와 같은 함수 (U-03·U-26)
+        return evaluateUnlistedSimpleStock(item, toOptionalDate(valuationDate))?.totalValue ?? 0;
       } catch {
         return 0;
       }
     }
     return 0;
-  }, [currentMode, item, isRealEstateHeavy, valuationDate]);
+  }, [currentMode, item, valuationDate]);
 
   const handleModeChange = (newMode: "simple" | "formal") => {
     if (newMode === "formal" && !item.unlistedStockValuationV2) {

@@ -32,6 +32,10 @@ import type {
 } from "./types/unlisted-stock-valuation.types";
 import { hasSection54_4Proviso } from "./property-valuation/section-54-4-proviso-era";
 import { resolveSection54_1FloorRate } from "./property-valuation/section-54-1-floor-era";
+import { calcMaxShareholderPremium } from "./property-valuation/max-shareholder-premium";
+import type { MaxShareholderPremiumResult } from "./property-valuation/max-shareholder-premium";
+import { maxShareholderPremiumEraNotices } from "./property-valuation/max-shareholder-premium-era";
+import { SECTION_53_8_2_FAIL_LABELS } from "./data/stock-premium-exclusion-labels";
 
 // ============================================================
 // 비상장주식 평가 가중치 상수 (시행령 §54)
@@ -311,6 +315,70 @@ export function calcUnlistedStockPerShareValue(
     perShareFinalValue,
     goodwill,
     netAssetWithGoodwill,
+  };
+}
+
+/** 간편평가(V1) 항목 평가 결과 — 1주당 §54 평가 + §63③ 최대주주 할증 (U-26) */
+export interface UnlistedSimpleStockValuation {
+  perShare: ReturnType<typeof calcUnlistedStockPerShareValue>;
+  /** §63③ 할증 판정 — V2와 같은 calcMaxShareholderPremium 결과 */
+  premium: MaxShareholderPremiumResult;
+  /** 보고용 1주당 평가액 (최대주주등이면 할증 후 ⑧, 아니면 ⑥) */
+  perShareForReporting: number;
+  /** 보유주식 평가액 = 보고용 1주당 × 보유주식수 */
+  totalValue: number;
+  /** 할증 관련 고지 — §53⑧2호 요건 미충족 사유·중견기업/100분의 30 연혁 (V2 warnings와 같은 문구) */
+  premiumNotices: string[];
+}
+
+/**
+ * 간편평가(V1) 비상장주식 평가 — 실제 세액 경로(computeStockValuation)·간편 미리보기·사이드바·결과 평가조서가
+ * 같은 함수를 쓴다(single source · U-26).
+ *
+ * §63③ 할증은 item 수준 키(isMaxShareholder·companySize·premiumExclusionReason·section53_8_2 — 상장주식과 같은 키)로
+ * V2와 같은 `calcMaxShareholderPremium`을 부른다. §53⑧1호 3년 계속 결손은 V1 영업권 판정(§55③3호)과 같은
+ * `deriveContinuousLoss`(3년 순손익 모두 0 이하)로 본다 — V2도 한 플래그로 두 조문을 판정한다.
+ * 기업 규모 미입력 최대주주는 할증하지 않는다(⑧·⑫가 입력을 요구 — 상장 `resolveListedPremiumRate`와 같음).
+ */
+export function evaluateUnlistedSimpleStock(
+  item: EstateItem,
+  /** 평가기준일(상속개시일·증여일) — §54① 하한율·§54④ 단서·§53⑧2호·중견기업 연혁 */
+  evaluationDate?: Date,
+): UnlistedSimpleStockValuation | null {
+  const data = item.unlistedStockData;
+  if (!data) return null;
+  const perShare = calcUnlistedStockPerShareValue(data, data.isRealEstateHeavy ?? false, evaluationDate);
+  const applyPremium = !!item.isMaxShareholder && !!item.companySize;
+  const premium = calcMaxShareholderPremium({
+    finalPerShareValue: perShare.perShareFinalValue,
+    isMaxShareholder: applyPremium,
+    companySize: item.companySize ?? "large",
+    isContinuousLossLastThreeYears: deriveContinuousLoss(data),
+    explicitExclusionReason: item.premiumExclusionReason,
+    section53_8_2: item.section53_8_2,
+    valuationDate: evaluationDate,
+  });
+  const premiumNotices: string[] = [];
+  if (premium.section53_8_2FailReason) {
+    premiumNotices.push(SECTION_53_8_2_FAIL_LABELS[premium.section53_8_2FailReason]);
+  }
+  if (applyPremium) {
+    premiumNotices.push(
+      ...maxShareholderPremiumEraNotices({
+        companySize: item.companySize,
+        premiumRate: premium.premiumRate,
+        exclusionReason: premium.exclusionReason,
+        valuationDate: evaluationDate,
+      }),
+    );
+  }
+  const perShareForReporting = applyPremium ? premium.premiumPerShare : premium.perShareValueNonMaxShareholder;
+  return {
+    perShare,
+    premium,
+    perShareForReporting,
+    totalValue: perShareForReporting * data.ownedShares,
+    premiumNotices,
   };
 }
 

@@ -6,6 +6,8 @@ import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { MAX_SHAREHOLDER_COMPANY_SIZE_REQUIRED_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { isOverTenPercentHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
@@ -38,6 +40,30 @@ export function unlistedV2BusinessStartDateError(item: EstateItem): string | nul
   if (item.category !== "unlisted_stock" || !item.unlistedStockValuationV2) return null;
   if (toOptionalDate(item.unlistedStockValuationV2.businessStartDate)) return null;
   return `비상장주식 "${item.name}" — 사업개시일을 입력해야 합니다.`;
+}
+
+/**
+ * U-26 ⑧ — 간편평가(V1) §63③ 최대주주 할증 입력. V2 ⑧·⑫와 같은 차단 규칙(기업 규모 · §53⑧2호 매매계약일 ·
+ * 「9호 + 일반기업」). ⑫ unlistedStockItemSchema superRefine과 같은 술어(기업 규모·9호)·모드 판정.
+ * 활성 모드가 간편일 때만 본다 — 정식평가는 V2 안의 같은 키가 따로 검사된다.
+ * 상속·증여 ⑧(validateUnlistedStockV2)·주식 평가 도구(buildStockValuationResult)가 부른다.
+ */
+export function unlistedSimplePremiumError(item: EstateItem): string | null {
+  if (item.category !== "unlisted_stock" || resolveUnlistedMode(item) !== "simple") return null;
+  if (!item.isMaxShareholder) return null;
+  if (!item.companySize) {
+    return `비상장주식 "${item.name}" — ${MAX_SHAREHOLDER_COMPANY_SIZE_REQUIRED_MESSAGE}`;
+  }
+  if (
+    migrateListedPremiumReason(item.premiumExclusionReason) === "all_sold_within_6m" &&
+    !item.section53_8_2?.saleContractDate
+  ) {
+    return `비상장주식 "${item.name}" §53⑧2호 — 매매계약일을 입력해야 합니다.`;
+  }
+  if (isSmeReasonWithLargeSize(item)) {
+    return `비상장주식 "${item.name}" — ${SME_REASON_LARGE_SIZE_MESSAGE}`;
+  }
+  return null;
 }
 
 /**
@@ -102,6 +128,9 @@ export function validateUnlistedStockV2(
     }
     // 자본환원율은 검사하지 않는다 — 상증칙 §17 법정 10% 고정이라 화면 칸이 없고 엔진도 저장값을 읽지 않는다(U-51).
   }
+  // U-26 — 간편평가 §63③ 최대주주 할증 입력 (⑫ unlistedStockItemSchema와 같은 술어·모드 판정)
+  const premiumErr = unlistedSimplePremiumError(item);
+  if (premiumErr) return premiumErr;
 
   // V2 입력이 없으면 추가 검증 없음
   const v2 = item.unlistedStockValuationV2;
