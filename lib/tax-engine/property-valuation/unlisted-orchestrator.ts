@@ -309,17 +309,41 @@ export function evaluateUnlistedStockV2(
 
   if (input.treasuryStock?.purpose === "temporary_holding") {
     // 자기주식 일시보유 — ⑥ 블록 전체(㉠·㉡·최종)를 자기참조 solver로 대체 (기존 3함수 우회).
-    //   단서 사유(real_estate_80·stock_holding_80)+일시보유는 MVP 범위 외 → 일반 가중평균(단서 미발동).
-    const sr = solveSelfReferentialValuation({
-      netAssetTotal,
-      treasuryShares: input.treasuryStock.shares,
-      totalShares: input.totalShares,
-      netIncomeValuePerShare: netIncomePerShare,
-      isRealEstateHeavy: input.isRealEstateHeavy,
-      netAssetOnly: netAssetOnlyUnconditional,
-      floorRate,
-    });
-    weightedAvgPerShare = sr.weightedSelfRef;
+    //   §54④ 3·5호(real_estate_80·stock_holding_80)도 자기참조로 판정한다 (U-22):
+    //   - 평가기준일 2026.2.27. 전(단서 신설 전): 무조건 순자산 자기참조 X = floor(A/(N−t)) (부칙 <제36131호> 제11조 · U-03 형제)
+    //   - 단서 시대: 가중평균 자기참조 X_w가 순자산가치보다 낮을 때만 순자산 자기참조.
+    //     X_w < (A + t·X_w)/N ⇔ X_w < A/(N−t) — 비교 기준은 floor(A/(N−t)) 하나로 정해진다.
+    const provisoReason = userReason === "real_estate_80" || userReason === "stock_holding_80";
+    const provisoEra = hasSection54_4Proviso(toOptionalDate(input.evaluationDate));
+    const treasuryShares = input.treasuryStock.shares;
+    const solve = (netAssetOnly: boolean) =>
+      solveSelfReferentialValuation({
+        netAssetTotal,
+        treasuryShares,
+        totalShares: input.totalShares,
+        netIncomeValuePerShare: netIncomePerShare,
+        isRealEstateHeavy: input.isRealEstateHeavy,
+        netAssetOnly,
+        floorRate,
+      });
+    const preProvisoNetAssetOnly = !netAssetOnlyUnconditional && provisoReason && !provisoEra;
+    let sr = solve(netAssetOnlyUnconditional || preProvisoNetAssetOnly);
+    let provisoWeighted: number | undefined;
+    if (preProvisoNetAssetOnly) {
+      appliedRules.push(
+        `§54④ ${userReason} — 순자산 단독 자기참조 (평가기준일 2026.2.27. 전 · 단서 신설 전)`,
+      );
+    } else if (!netAssetOnlyUnconditional && provisoReason) {
+      const srNetAsset = solve(true); // X = floor(A/(N−t))
+      if (sr.weightedSelfRef < srNetAsset.finalPerShareValue) {
+        appliedRules.push(
+          `§54④ ${userReason} 단서 발동 — 가중평균 자기참조(${sr.weightedSelfRef}) < 순자산 자기참조(${srNetAsset.finalPerShareValue})`,
+        );
+        provisoWeighted = sr.weightedSelfRef;
+        sr = srNetAsset;
+      }
+    }
+    weightedAvgPerShare = provisoWeighted ?? sr.weightedSelfRef;
     netAssetPerShare = sr.selfRefNetAssetPerShare; // self-ref ④
     netAssetFloor80 = calcNetAssetFloor80(sr.selfRefNetAssetPerShare, floorRate);
     finalPerShareValue = sr.finalPerShareValue;

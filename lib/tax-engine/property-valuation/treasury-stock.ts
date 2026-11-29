@@ -33,7 +33,7 @@ export interface SelfRefInput {
   netIncomeValuePerShare: number;
   /** §54① 본문 괄호 부동산과다보유법인 여부 */
   isRealEstateHeavy: boolean;
-  /** §54④ 순자산 단독 평가 (무조건 사유만 true) */
+  /** §54④ 순자산 단독 평가 — 무조건 사유(1·2·6호)·단서 신설 전 3·5호·단서 발동 3·5호일 때 true (U-22) */
   netAssetOnly: boolean;
   /** §54① 단서 하한율 — resolveSection54_1FloorRate(평가기준일) (U-19) */
   floorRate: Section54_1FloorRate;
