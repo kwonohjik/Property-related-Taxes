@@ -13,6 +13,7 @@
  * Plan: docs/00-pm/inheritance-unlisted-stock-valuation-besshi-4-buppyo-3.plan.md
  */
 
+import { Fragment } from "react";
 import { useMemo, useState } from "react";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 
@@ -93,12 +94,18 @@ export interface NetAssetCalculationTableProps {
   onChange: (next: UnlistedNetAssetCalculation) => void;
   /** 섹션 번호 (부모 UnlistedStockV2Card 단일 출처 — 다-섹션 카드 패턴) */
   sectionNum?: number;
+  /**
+   * ②평가차액에 엔진이 자동으로 더하는 보유주식(상호출자·10% 초과) 발행법인명 — ② 칸 중복 입력 안내용.
+   * 아래 미리보기(⑧·다)는 입력값만 합산해 그 주입액이 빠져 있다(계산 전이라 주입액이 없다).
+   */
+  crossHoldingInjectionNames?: string[];
 }
 
 export function NetAssetCalculationTable({
   netAssetValueRaw,
   onChange,
   sectionNum = 5,
+  crossHoldingInjectionNames = [],
 }: NetAssetCalculationTableProps) {
   function update<K extends keyof UnlistedNetAssetCalculation>(
     key: K,
@@ -203,7 +210,8 @@ export function NetAssetCalculationTable({
             ? effectiveRaw.assetValuationDelta
             : netAssetValueRaw[row.key];
           return (
-            <div key={row.key} className="grid grid-cols-[16rem_1fr] items-center gap-2 py-0.5">
+            <Fragment key={row.key}>
+            <div className="grid grid-cols-[16rem_1fr] items-center gap-2 py-0.5">
               <div className="text-caption">
                 <span className={`font-mono ${row.sign === "+" ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300"}`}>
                   {row.cellNum} {row.sign}
@@ -229,6 +237,17 @@ export function NetAssetCalculationTable({
                 disabled={isDeltaRowLocked}
               />
             </div>
+            {row.key === "assetValuationDelta" && crossHoldingInjectionNames.length > 0 && (
+              <ToneCard tone="amber" className="py-2">
+                <p data-testid="net-asset-delta-cross-holding-notice" className="text-caption">
+                  {crossHoldingInjectionNames.map((n) => `「${n}」`).join("·")} 주식은 적용액(장부가액과 보충적
+                  평가액 중 큰 금액)이 장부가액보다 크면 그 차액이 ② 평가차액에 자동으로 더해집니다. 같은 주식의
+                  평가차액을 이 칸에 다시 넣으면 두 번 더해집니다. 아래 ⑧ 소계·다 미리보기에는 이 자동 주입액이
+                  빠져 있습니다(「다른 비상장법인 주식 평가」 결과 카드의 자동 주입액 참조).
+                </p>
+              </ToneCard>
+            )}
+            </Fragment>
           );
         })}
         <div className="border-t border-emerald-300 pt-1 mt-1 flex justify-between text-caption font-bold text-emerald-900 dark:text-emerald-200">

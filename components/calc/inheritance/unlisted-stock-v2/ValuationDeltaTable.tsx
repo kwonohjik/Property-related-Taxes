@@ -169,8 +169,9 @@ export function ValuationDeltaTable({
         <ToneCard tone="amber" className="py-2">
           <p data-testid="valuation-delta-cross-holding-notice" className="text-caption">
             {crossHoldingInjectionNames.map((n) => `「${n}」`).join("·")} 주식은 「다른 비상장법인 주식 보유」에
-            상호출자·10% 초과 보유주식으로 입력되어, 그 평가차액(적용액 − 장부가액)이 ② 평가차액에 자동으로
-            더해집니다. 같은 주식의 평가차액을 아래 행이나 총액 칸에 다시 넣으면 두 번 더해집니다.
+            상호출자·10% 초과 보유주식으로 입력되어, 적용액(장부가액과 보충적 평가액 중 큰 금액)이 장부가액보다
+            크면 그 차액이 ② 평가차액에 자동으로 더해집니다. 같은 주식의 평가차액을 아래 행·총액 칸이나 순자산가액
+            표의 ② 칸에 다시 넣으면 두 번 더해집니다.
           </p>
         </ToneCard>
       )}
@@ -402,7 +403,9 @@ export function ValuationDeltaTable({
         open={discardOpen}
         onOpenChange={setDiscardOpen}
         title="행 단위 입력을 폐기할까요?"
-        description={`입력한 계정과목 ${evaluationDeltaRows.length}행이 모두 삭제되고 총액 직접 입력 모드로 돌아갑니다. 현재 계산된 평가차액은 총액 칸으로 이월됩니다.`}
+        description={`입력한 계정과목 ${evaluationDeltaRows.length}행이 모두 삭제되고 총액 직접 입력 모드로 돌아갑니다. 현재 계산된 평가차액은 총액 칸으로 이월됩니다 — 총액 칸이 ${
+          evaluationDelta < 0 ? `△${Math.abs(evaluationDelta).toLocaleString()}` : evaluationDelta.toLocaleString()
+        }원으로 바뀝니다.`}
         confirmLabel="삭제하고 총액 모드로"
         destructive
         onConfirm={() => {

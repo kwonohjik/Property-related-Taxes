@@ -96,7 +96,10 @@ describe("U-11 — UnlistedStockV2Card 실제 상태(useState 하네스)", () =>
   it("🔴 확인 → assetValuationDelta 370,000,000 · 행 비움 · 총평가액 948,000,000 (종전 0 · 800,000,000)", () => {
     let state = makeInput({ evaluationDeltaRows: ROWS });
     render(<Harness initial={state} onState={(v) => (state = v)} />);
-    discardViaDialog();
+    fireEvent.click(rowModeSwitch());
+    // 확인 Dialog가 이월 금액을 보여 준다(바뀔 총액을 사용자가 확인할 수 있게)
+    expect(screen.getByText(/총액 칸이 370,000,000원으로 바뀝니다/)).toBeTruthy();
+    fireEvent.click(screen.getByText("삭제하고 총액 모드로"));
     expect(state.netAssetValueRaw.evaluationDeltaRows).toBeUndefined();
     expect(state.netAssetValueRaw.assetValuationDelta).toBe(370_000_000);
     expect(evaluateUnlistedStockV2(state).totalValuation).toBe(948_000_000);
@@ -119,6 +122,26 @@ describe("U-11 — UnlistedStockV2Card 실제 상태(useState 하네스)", () =>
     expect(screen.queryByText("행 단위 입력을 폐기할까요?")).toBeNull();
     expect(state.netAssetValueRaw.evaluationDeltaRows).toBeUndefined();
     expect(state.netAssetValueRaw.assetValuationDelta).toBe(30_000_000);
+  });
+});
+
+describe("U-11 — 계정과목만 적은 행(금액 0) 폐기: Dialog가 총액이 0원으로 바뀜을 알린다", () => {
+  function Harness({ initial, onState }: { initial: UnlistedStockValuationInput; onState: (v: UnlistedStockValuationInput) => void }) {
+    const [v, setV] = useState(initial);
+    onState(v);
+    return <UnlistedStockV2Card input={v} onChange={setV} />;
+  }
+
+  it("행 모드 전 총액 30,000,000 → 「총액 칸이 0원으로 바뀝니다」 → 확인 뒤 0(행 합 그대로 이월)", () => {
+    let state = makeInput({
+      assetValuationDelta: 30_000_000,
+      evaluationDeltaRows: [{ rowId: "a1", category: "asset", accountName: "미수금", bookAmount: 0, evaluationAmount: 0 }],
+    });
+    render(<Harness initial={state} onState={(v) => (state = v)} />);
+    fireEvent.click(rowModeSwitch());
+    expect(screen.getByText(/총액 칸이 0원으로 바뀝니다/)).toBeTruthy();
+    fireEvent.click(screen.getByText("삭제하고 총액 모드로"));
+    expect(state.netAssetValueRaw.assetValuationDelta).toBe(0);
   });
 });
 
