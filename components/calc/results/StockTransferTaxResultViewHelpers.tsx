@@ -60,11 +60,22 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
 
   const isTradingHaltBypass = result.appliedRules?.includes("거래정지우회");
   const isHaltAcquisition = detail.method === "halt_acquisition_conversion";
+  // 제목 근거는 환산 경로별로 다르다 — §165⑤는 «취득 당시 비상장 · 양도 당시 코스닥·코넥스 상장» 환산에만 해당한다
+  const titleCitation =
+    detail.method === "post_listing_conversion"
+      ? "소령 §165⑤"
+      : isHaltAcquisition
+        ? "소령 §165③·§165④"
+        : detail.method === "monthly_avg_listed"
+          ? "소득세법 §99①3호 · 소령 §176의2②1호"
+          : isTradingHaltBypass
+            ? "소령 §165③·§165④ · §176의2②1호"
+            : "소득세법 §99①4호 · 소령 §165④ · §176의2②1호";
 
   return (
     <div className="rounded-xl border border-amber-200 bg-amber-50/60 px-5 py-4 space-y-2 dark:bg-amber-950/40">
       <p className="font-semibold text-amber-800 text-sm dark:text-amber-200">
-        {isHaltAcquisition ? "환산취득가 산식 분해 (소령 §165③·§165④)" : "환산취득가 산식 분해 (소령 §165⑤)"}
+        환산취득가 산식 분해 ({titleCitation})
       </p>
       {isTradingHaltBypass && (
         <p className="text-xs text-rose-700 dark:text-rose-300">
@@ -123,7 +134,14 @@ export function EstimatedValuationBreakdown({ result }: { result: StockTransferR
         )}
         {detail.netAssetFloorApplied && detail.netAssetFloorValue !== undefined && (
           <p className="text-fuchsia-700 font-semibold dark:text-fuchsia-400">
-            80% 하한 발동: 가중평균 &lt; 순자산 × 80% → max(가중평균, {fmt(detail.netAssetFloorValue)})
+            80% 하한 발동 (양도 당시): 평가액 = 순자산가치 × 80% = {fmt(detail.netAssetFloorValue)} (가중평균이 순자산가치 ×
+            80%보다 적음 — 소령 §165④1호 단서)
+          </p>
+        )}
+        {detail.acquisitionNetAssetFloorApplied && (
+          <p data-testid="acq-net-asset-floor-line" className="text-fuchsia-700 font-semibold dark:text-fuchsia-400">
+            80% 하한 발동 (취득 당시): 가중평균이 순자산가치 × 80%보다 적어 순자산가치 × 80%를 취득기준시가로 합니다
+            (소령 §165④1호 단서)
           </p>
         )}
         {detail.section1659Detail && (
