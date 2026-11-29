@@ -4,6 +4,8 @@
  * 리뷰: docs/review/unlisted-stock-valuation-review-2026-11-28.md 「U-24」 · U-06 남은 한계 ③
  *
  * - 세액: 종전 ④(V1·V2 둘 다 전송)와 지금 ④(V2 strip)의 route 결정세액이 같다 — 엔진은 원래 V1으로 평가했다.
+ *         예외: 숨은 V2에 §22② 최대주주 체크(isSection22MajorShareholder)가 남은 레거시는 V2와 함께 그 체크도 빠져
+ *         금융재산(상속세 및 증여세법 §22②)에 들어간다 — 평가액은 같고 금융재산공제·결정세액이 바뀐다(명시 간편 항목 U-05와 같은 동작 · 유지 여부는 사용자 결정 대기).
  * - ⑧: 종전엔 숨은 V2(편집 화면은 간편)를 검사해 고칠 칸 없는 오류를 냈고, 숨은 V1 0주는 보지 않아 ⑫ 400이었다.
  *       지금은 활성 모드(간편)의 V1만 본다 — ⑧ 차단 ↔ ⑫ 차단, ⑧ 통과 ↔ ⑫ 통과.
  */
@@ -29,6 +31,7 @@ import { INITIAL_FORM as INH_INITIAL_FORM } from "@/components/calc/inheritance/
 import { stockValuationGateError } from "@/components/calc/gift-tax-form-validate-items";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
+import { suggestNetFinancialAssets } from "@/lib/calc/inheritance-deduction-suggest";
 import { createDefaultUnlistedStockV2 } from "@/components/calc/inheritance/unlisted-stock-v2/UnlistedStockV2Card";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -138,6 +141,47 @@ describe("U-24 ④ — 레거시는 V2를 빼고 보낸다 · 결정세액은 �
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
     expect(r.json.result.finalTax).toBeGreaterThan(0);
     expect(r.json.result.finalTax).toBe(v1.json.result.finalTax);
+  });
+});
+
+describe("U-24 ④ — 숨은 V2 §22② 최대주주 체크가 남은 레거시(결정세액이 바뀌는 경우)", () => {
+  const LEGACY_S22 = {
+    ...LEGACY,
+    unlistedStockValuationV2: { ...V2_CASE6, isSection22MajorShareholder: true },
+  } as unknown as EstateItem;
+  /** 화면 buildInput과 같이 ④ 뒤 항목으로 순금융재산 자동값을 낸다(InheritanceTaxForm autoAllItems → autoOrManual) */
+  const run = async (s: EstateItem) => {
+    const items = [
+      { id: "f1", category: "financial", name: "예금", marketValue: 100_000_000 } as EstateItem,
+      { id: "e1", category: "cash", name: "현금", marketValue: 3_000_000_000 } as EstateItem,
+      s,
+    ];
+    const netFinancialAssets = suggestNetFinancialAssets(items, undefined, "2024-01-20").value;
+    const r = await post(INH, "/api/calc/inheritance", {
+      ...inhBody(s),
+      estateItems: items,
+      deductionInput: { heirs: [H], netFinancialAssets },
+    });
+    expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
+    const res = r.json.result;
+    return {
+      netFinancialAssets,
+      valuated: res.valuationResults.find((v: { estateItemId: string }) => v.estateItemId === "s1").valuatedAmount,
+      taxBase: res.taxBase,
+      finalTax: res.finalTax,
+    };
+  };
+
+  it("🔑 종전 ④(V2 포함 — §22② 제외) → 지금 ④(V2 strip — 금융재산 포함): 순금융 100,000,000 → 500,000,000 · 결정세액 999,100,000 → 968,060,000", async () => {
+    const before = await run(LEGACY_S22);
+    const after = await run(resolveActiveUnlistedValuation(LEGACY_S22));
+    expect(before).toEqual({ netFinancialAssets: 100_000_000, valuated: 400_000_000, taxBase: 2_975_000_000, finalTax: 999_100_000 });
+    expect(after).toEqual({ netFinancialAssets: 500_000_000, valuated: 400_000_000, taxBase: 2_895_000_000, finalTax: 968_060_000 });
+  });
+
+  it("편집 화면 직속 §22② 토글(item.isSection22MajorShareholder)을 켜면 ④ 뒤에도 제외 — 종전 결정세액과 같다", async () => {
+    const direct = { ...LEGACY_S22, isSection22MajorShareholder: true } as EstateItem;
+    expect((await run(resolveActiveUnlistedValuation(direct))).finalTax).toBe(999_100_000);
   });
 });
 
