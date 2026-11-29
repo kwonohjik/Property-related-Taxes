@@ -363,6 +363,9 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
   // 표시하지 않고, 세율 하나를 전제로 한 카드(중과 흐름도·선형보간·주택 수 시나리오표)는 숨긴다(V-3).
   const bg = result.burdenedGiftBreakdown;
   const isBurdenedSplit = bg?.onerousRate !== undefined && bg.gratuitousRate !== undefined;
+  // 2020.8.12. 전 취득·2020.7.10. 이전 매매계약은 §13의2 대신 종전 규정으로 계산된다 — 현행 §13의2
+  // 체계(법인 12%·2주택 8%·3주택 12%)를 그리는 흐름도·주택 수별 세율표는 이 결과에 맞지 않는다.
+  const isPre17473Regime = result.pre17473Regime !== undefined;
 
   // 선택 항목 PDF 다운로드 — 클라이언트 react-pdf 생성 (로컬 result 기준).
   async function handlePrintPdf(pdfSections: string[]) {
@@ -621,7 +624,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
       )}
 
       {/* 중과 흐름도 — 간주취득 시 숨김 */}
-      {!isDeemedAcquisition && !isBurdenedSplit && <SurchargeFlowDiagram result={result} />}
+      {!isDeemedAcquisition && !isBurdenedSplit && !isPre17473Regime && <SurchargeFlowDiagram result={result} />}
 
       {/* ① 일시적 2주택 처분기한 카드 — 간주취득 시 숨김 */}
       {!isDeemedAcquisition && result.surchargeDetail?.temporaryTwoHouseDeadlineDate && (
@@ -652,7 +655,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
             </div>
           )}
           <HouseCountVerifier result={result} />
-          {!isBurdenedSplit && <RateScenarioTable
+          {!isBurdenedSplit && !isPre17473Regime && <RateScenarioTable
             result={result}
             isRegulatedArea={isRegulatedArea}
             isCorporation={isCorporation}
