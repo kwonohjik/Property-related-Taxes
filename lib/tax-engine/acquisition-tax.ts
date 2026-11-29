@@ -22,6 +22,7 @@ import { determineTaxableObject } from "./acquisition-object";
 import { applyRate } from "./tax-utils";
 import { computeDeemedBucketResult } from "./acquisition-deemed-bucket-tax";
 import { calcFirstHomeReductionAmount } from "./acquisition-first-home-era";
+import { computeReductionSurtax } from "./acquisition-reduction-surtax";
 // 800줄 정책 분리(2026-09-12) — 간주취득 Step 2 + 결과 빌더 2종
 import {
   runDeemedAcquisitionStep,
@@ -615,6 +616,8 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     label: string;
     /** 결과 화면 산식 (생애최초 — 구간별 면제·50%·한도) */
     formula?: string;
+    /** 감면법령이 정한 취득세 감면율 — 지방교육세 연동(§151①1호 다목1)) · 정액 공제면 undefined */
+    reductionRate?: number;
   }
   const reductionCandidates: ReductionCandidate[] = [];
 
@@ -624,7 +627,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
   // 판정 고지(구간 미적용·종전 소득 요건·300만원 구간 전·추징 사유)는 종전에 결과에 실리지 않았다
   if (firstHomeInfo) warnings.push(...firstHomeInfo.warnings);
   if (firstHomeInfo?.isEligible && firstHomeInfo.regime) {
-    const { amount, formula } = calcFirstHomeReductionAmount({
+    const { amount, formula, reductionRate } = calcFirstHomeReductionAmount({
       regime: firstHomeInfo.regime,
       acquisitionTax,
       acquisitionValue: taxBase,
@@ -638,6 +641,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
         ? "생애최초 감면 (소형주택 300만 한도)"
         : "생애최초 감면",
       formula,
+      reductionRate,
     });
   }
 
@@ -648,6 +652,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
       type: "self_cultivation",
       legalBasis: ACQUISITION.SELF_CULTIVATION_REDUCTION,
       label: "자경농지 감면 (50%)",
+      reductionRate: ACQUISITION_CONST.SELF_CULTIVATION_REDUCTION_RATE,
     });
   }
 
@@ -659,7 +664,22 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
 
   const reductionAmount = bestReduction.amount;
   const reductionType = reductionAmount > 0 ? bestReduction.type : undefined;
-  const totalTaxAfterReduction = Math.max(0, totalTax - reductionAmount);
+  // 감면받은 취득세의 부가세 — 지방교육세 감면(§151①1호 다목1)) · 감면분 농특세(농특세법 §5①1호)
+  const reductionSurtax = computeReductionSurtax({
+    reductionType,
+    reductionAmount,
+    reductionRate: (bestReduction as ReductionCandidate).reductionRate,
+    localEducationTax: additional.localEducationTax,
+    propertyType: input.propertyType,
+    areaSqm: input.areaSqm,
+    isRuralRegion: input.isRuralRegion,
+  });
+  warnings.push(...reductionSurtax.warnings);
+  if (reductionType) legalBasis.push(...reductionSurtax.legalBasis);
+  const totalTaxAfterReduction = Math.max(
+    0,
+    totalTax - reductionAmount - reductionSurtax.localEducationTaxReduction + reductionSurtax.ruralSpecialTaxOnReduction,
+  );
 
   // 자경농지 감면 경고 반영
   if (selfCultivResult.isEligible) {
@@ -671,6 +691,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     input, effectiveInput, taxBaseResult, taxBase, basicRateDecision, corpSurchargeResult, surchargeDecision,
     specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
+    reductionSurtax,
   }));
   // V-3: 부담부증여는 유상분(§13의2①)·무상분(§13의2②)을 따로 중과 판정한다 — 분리 전 단일 판정
   // (`surchargeDecision`)은 전체를 무상취득으로 보아 「중과 아님」이 된다. 부분 중 하나라도 중과면 최상위에 싣는다.
@@ -702,6 +723,8 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
 
     reductionType,
     reductionAmount,
+    localEducationTaxReduction: reductionSurtax.localEducationTaxReduction || undefined,
+    ruralSpecialTaxOnReduction: reductionSurtax.ruralSpecialTaxOnReduction || undefined,
     totalTaxAfterReduction,
 
     // P1 중과 판정 상세 결과

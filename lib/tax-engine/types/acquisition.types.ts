@@ -328,7 +328,7 @@ export interface AcquisitionTaxInput {
 
   // ─── [P4] 부가세 정밀화 ───
   /**
-   * [P4-4] 수도권 외 도시지역 외 읍·면 지역 여부 (농어촌특별세법 §4②6호)
+   * [P4-4] 수도권 외 도시지역 외 읍·면 지역 여부 (농어촌특별세법 시행령 §4⑤ → 「주택법」 §2 6호 100㎡)
    * true 시 전용면적 100㎡ 이하 주택 농특세 비과세 (기본 85㎡에서 확대)
    */
   isRuralRegion?: boolean;
@@ -652,8 +652,12 @@ export interface AcquisitionTaxResult {
 
   // ─── 감면 ───
   reductionType?: "first_home" | "self_cultivation";
-  reductionAmount: number;       // 감면액 (0이면 미적용)
-  totalTaxAfterReduction: number; // 감면 후 최종 납부세액
+  reductionAmount: number;       // 감면액 (0이면 미적용) — 취득세 본세 감면분
+  /** 지방교육세 감면액 — 지방세법 §151①1호 다목1) (감면율 있는 감면만) */
+  localEducationTaxReduction?: number;
+  /** 감면분 농어촌특별세 — 농어촌특별세법 §5①1호 감면세액 × 20% (비과세 제외) */
+  ruralSpecialTaxOnReduction?: number;
+  totalTaxAfterReduction: number; // 감면 후 최종 납부세액 (본세·교육세 감면 차감, 감면분 농특세 가산)
 
   // ─── [P3] 주택 수 자동 산정 결과 상세 ───
   /**

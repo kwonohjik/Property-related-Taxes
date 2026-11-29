@@ -151,32 +151,44 @@ export function judgeFirstHomeEligibility(args: {
   };
 }
 
-/** 감면액과 결과 화면 산식 — 판정이 대상일 때만 호출 */
+/**
+ * 감면액·감면율·결과 화면 산식 — 판정이 대상일 때만 호출.
+ * 감면율(지방세법 §151①1호 다목1) 지방교육세 연동): 종전 ① 면제 1·50% 0.5 · 현행 산출세액이 한도 이하 「면제」 1
+ * (사용자 결정 (가) — `acquisition-reduction-surtax.plan.md`) · 한도 초과 「공제」는 정액이라 undefined.
+ */
 export function calcFirstHomeReductionAmount(args: {
   regime: FirstHomeRegime;
   acquisitionTax: number;
   acquisitionValue: number;
   maxReductionAmount?: number;
-}): { amount: number; formula: string } {
+}): { amount: number; formula: string; reductionRate?: number } {
   const { acquisitionTax } = args;
   const C = ACQUISITION_CONST;
   if (args.regime === "pre_19232") {
     if (args.acquisitionValue <= C.FIRST_HOME_PRE_19232_EXEMPT_LIMIT) {
       return {
         amount: acquisitionTax,
+        reductionRate: 1,
         formula: `취득 당시의 가액 1억5천만원 이하 — 취득세 본세 전액 면제 = ${acquisitionTax.toLocaleString()} (종전 ${ACQUISITION.FIRST_HOME_REDUCTION}①1호)`,
       };
     }
     const amount = applyRate(acquisitionTax, C.FIRST_HOME_PRE_19232_REDUCTION_RATE);
     return {
       amount,
+      reductionRate: C.FIRST_HOME_PRE_19232_REDUCTION_RATE,
       formula: `취득세 본세 ${acquisitionTax.toLocaleString()} × 50% = ${amount.toLocaleString()} (종전 ${ACQUISITION.FIRST_HOME_REDUCTION}①2호)`,
     };
   }
   const cap = args.maxReductionAmount ?? C.FIRST_HOME_MAX_REDUCTION;
-  const amount = Math.min(acquisitionTax, cap);
+  if (acquisitionTax <= cap) {
+    return {
+      amount: acquisitionTax,
+      reductionRate: 1,
+      formula: `산출세액 ${acquisitionTax.toLocaleString()} ≤ ${cap.toLocaleString()}원 — 취득세 전액 감면(면제) = ${acquisitionTax.toLocaleString()}`,
+    };
+  }
   return {
-    amount,
-    formula: `취득세 본세 전액 감면 (한도 ${cap.toLocaleString()}원) = ${amount.toLocaleString()}`,
+    amount: cap,
+    formula: `산출세액 ${acquisitionTax.toLocaleString()} > ${cap.toLocaleString()}원 — ${cap.toLocaleString()}원 공제 감면 = ${cap.toLocaleString()}`,
   };
 }

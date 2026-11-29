@@ -307,6 +307,8 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
       "100분의 20",
       "지방교육세",
       "납부하여야 할",
+      // ①1호 다목1) — 감면율로 지방교육세 감면(acquisition-reduction-surtax.ts)
+      "해당 취득세 감면율로 감면하고 남은 금액",
       // 1항 1호 본문 — 취득분 지방교육세의 기준은 §11·§12 세율(§15① 특례세율 아님, acquisition-tax.ts)
       "제11조제1항제1호부터 제7호까지와 제12조의 세율",
     ],
