@@ -5,7 +5,7 @@
  * 이미 계산된 값을 화면용 구조로 모은다 — 본문은 원래 블록 그대로(무동작 분리).
  */
 
-import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
+import { ACQUISITION } from "./legal-codes";
 import { buildLocalEducationTaxFormula } from "./acquisition-tax-rate";
 import type { AdditionalTaxInput, AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { determineTaxBase } from "./acquisition-tax-base";
@@ -39,7 +39,7 @@ export function buildMainTaxSteps(ctx: {
   surchargeTypeForEdu: AdditionalTaxInput["surchargeType"];
   reductionAmount: number;
   reductionType: "first_home" | "self_cultivation" | undefined;
-  bestReduction: { label: string; legalBasis: string };
+  bestReduction: { label: string; legalBasis: string; formula?: string };
   totalTaxAfterReduction: number;
 }): AcquisitionCalculationStep[] {
   const {
@@ -109,9 +109,7 @@ export function buildMainTaxSteps(ctx: {
       label: bestReduction.label,
       formula: reductionType === "self_cultivation"
         ? `취득세 본세 ${acquisitionTax.toLocaleString()} × 50% = ${reductionAmount.toLocaleString()} (${ACQUISITION.SELF_CULTIVATION_REDUCTION})`
-        : `취득세 본세 전액 감면 (한도 ${(input.isSmallHouseFirstHome
-            ? ACQUISITION_CONST.FIRST_HOME_MAX_REDUCTION_SMALL
-            : ACQUISITION_CONST.FIRST_HOME_MAX_REDUCTION).toLocaleString()}원) = ${reductionAmount.toLocaleString()}`,
+        : bestReduction.formula ?? `취득세 본세 감면 = ${reductionAmount.toLocaleString()}`,
       amount: -reductionAmount,
       legalBasis: bestReduction.legalBasis,
     });

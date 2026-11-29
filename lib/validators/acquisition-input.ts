@@ -396,6 +396,8 @@ export const acquisitionTaxInputSchema = z.object({
   // ─── 감면 ───
   isFirstHome: z.boolean().optional(),
   isMetropolitan: z.boolean().optional(),
+  /** 종전 지특법 §36의3①(2022.6.20. 이전 취득) 합산소득 7천만원 이하 */
+  firstHomeIncomeWithin70M: z.boolean().optional(),
 
   // ─── [P4] 부가세 정밀화 ───
   isRuralRegion: z.boolean().optional(),
