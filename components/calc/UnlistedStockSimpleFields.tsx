@@ -159,6 +159,15 @@ const GOODWILL_EXCLUSION_LABEL: Record<
   continuous_loss_3y: "직전 3년 계속 결손 (§55③ 3호)",
 };
 
+// U-27: §54④ 사유의 호 — 사유가 있으면 80% 하한(§54① 단서)·적자 경고 대신 이 호로 평가 결과를 적는다
+const SECTION_54_4_HO: Record<UnlistedAssetValueOnlyReason, string> = {
+  liquidation: "1호",
+  lt3y: "2호",
+  real_estate_80: "3호",
+  stock_80: "5호",
+  remaining_3y: "6호",
+};
+
 interface UnlistedPreviewProps {
   preview: ReturnType<typeof calcUnlistedStockPerShareValue>;
   ownedShares: number;
@@ -167,6 +176,8 @@ interface UnlistedPreviewProps {
   isMinValueApplied: boolean;
   /** 회사 전체 3년 가중평균 순손익 (§56①) — 1주당 순손익가치 산출근거 표시용 */
   companyWeightedNetIncome?: number;
+  /** §54④ 순자산가치 사유 — 있으면 80% 하한 행·적자 경고 대신 §54④ 평가 줄 (U-27) */
+  assetValueOnlyReason?: UnlistedAssetValueOnlyReason;
 }
 
 export function UnlistedStockPreview({
@@ -176,6 +187,7 @@ export function UnlistedStockPreview({
   isDeficit,
   isMinValueApplied,
   companyWeightedNetIncome,
+  assetValueOnlyReason,
 }: UnlistedPreviewProps) {
   const totalValue = preview.perShareFinalValue * ownedShares;
   const iw = isRealEstateHeavy ? 2 : 3;
@@ -191,9 +203,9 @@ export function UnlistedStockPreview({
       {companyWeightedNetIncome != null && (
         <div className="flex justify-between text-gray-600 dark:text-gray-400 text-caption">
           <span>
-            <Frac top="3년 가중평균 순손익 (회사 전체, §56①)" bottom="발행주식수 × 환원율" />
+            3년 가중평균 순손익 (회사 전체, §56①)
           </span>
-          <span>{Math.round(companyWeightedNetIncome).toLocaleString()}</span>
+          <span>{Math.floor(companyWeightedNetIncome).toLocaleString()}</span>
         </div>
       )}
       <div className="flex justify-between text-gray-600 dark:text-gray-400">
@@ -257,10 +269,12 @@ export function UnlistedStockPreview({
         </span>
         <span>{preview.perShareWeightedValue.toLocaleString()}</span>
       </div>
-      <div className="flex justify-between text-gray-600 dark:text-gray-400">
-        <span>최소값 (순자산가치 × 80%)</span>
-        <span>{preview.perShareMinValue.toLocaleString()}</span>
-      </div>
+      {!assetValueOnlyReason && (
+        <div className="flex justify-between text-gray-600 dark:text-gray-400">
+          <span>최소값 (순자산가치 × 80%)</span>
+          <span>{preview.perShareMinValue.toLocaleString()}</span>
+        </div>
+      )}
       <div className="flex justify-between font-semibold text-gray-700 dark:text-gray-200 border-t border-gray-200 dark:border-gray-700 pt-1">
         <span>1주당 최종 평가액</span>
         <span className={isMinValueApplied ? "text-amber-700 dark:text-amber-400" : ""}>
@@ -274,6 +288,19 @@ export function UnlistedStockPreview({
         <span className="text-indigo-700 dark:text-indigo-300">{formatKRW(totalValue)}</span>
       </div>
 
+      {/* §54④ 사유 — 본칙(§54①) 80% 하한이 아니라 순자산가치로 평가 (3·5호는 단서 비교 결과) */}
+      {assetValueOnlyReason && (
+        <p
+          data-testid="simple-preview-section-54-4-basis"
+          className="text-indigo-700 dark:text-indigo-400 bg-indigo-50 dark:bg-indigo-900/20 rounded px-2 py-1 mt-1"
+        >
+          ℹ️ §54④ {SECTION_54_4_HO[assetValueOnlyReason]} —{" "}
+          {preview.perShareFinalValue === preview.perShareAssetValue
+            ? "1주당 순자산가치로 평가"
+            : "가중평균 ≥ 1주당 순자산가치 — 가중평균으로 평가 (단서)"}
+        </p>
+      )}
+
       {/* 경고 메시지 */}
       {isDeficit && (
         <p className="text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded px-2 py-1 mt-1">
@@ -282,7 +309,7 @@ export function UnlistedStockPreview({
         </p>
       )}
       {/* §55③ 배제 (적자 외 사유 — 청산·부동산80%·3년미만) */}
-      {!isDeficit && goodwill.excludedByLaw && goodwill.excludedByLaw !== "continuous_loss_3y" && (
+      {!isDeficit && goodwill.excludedByLaw && (goodwill.excludedByLaw !== "continuous_loss_3y" || assetValueOnlyReason) && (
         <p className="text-amber-700 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded px-2 py-1 mt-1">
           ⚠️ 영업권 미가산 — {GOODWILL_EXCLUSION_LABEL[goodwill.excludedByLaw]}
         </p>
@@ -372,7 +399,8 @@ export function UnlistedStockSimpleFields({
   }, [data, isRealEstateHeavy, valuationDate]);
 
   // 적자법인 판정: resolveWeightedNetIncome 기준 (엔진과 동일 로직)
-  const isDeficit = data ? resolveWeightedNetIncome(data) <= 0 : false;
+  //   U-27: §54④ 사유가 있으면 엔진이 80% 하한(§54① 단서)을 쓰지 않으므로 적자 경고 대상이 아니다
+  const isDeficit = data && !data.assetValueOnlyReason ? resolveWeightedNetIncome(data) <= 0 : false;
 
   // resolvedNetIncome > 0인데 1주당 순손익가치가 0으로 절사되는 경우
   const resolvedNetIncome = data ? resolveWeightedNetIncome(data) : 0;
@@ -608,8 +636,9 @@ export function UnlistedStockSimpleFields({
           ownedShares={data.ownedShares}
           isRealEstateHeavy={isRealEstateHeavy}
           isDeficit={isDeficit}
-          isMinValueApplied={preview.perShareFinalValue === preview.perShareMinValue}
+          isMinValueApplied={!data.assetValueOnlyReason && preview.perShareFinalValue === preview.perShareMinValue}
           companyWeightedNetIncome={resolvedNetIncome}
+          assetValueOnlyReason={data.assetValueOnlyReason}
         />
       )}
     </div>
