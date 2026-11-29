@@ -46,7 +46,7 @@ export interface MergerNetIncomeContext {
   mergerRegistrationDate: Date;
   acquirer: [MergerAcquirerYear, MergerAcquirerYear, MergerAcquirerYear]; // 전1/2/3년
   targetFiscalYears: MergerTargetYear[];   // 피합병 전체 사업연도(소멸/합병전 미존재 연도는 그냥 목록에 없음)
-  postMergerShares: number;                // 합병후 발행주식총수(§56③)
+  postMergerShares: number;                // 합병후 발행주식총수(상증통 63-56…12 제2호)
 }
 // UnlistedStockValuationInput 에 추가
 mergerContext?: MergerNetIncomeContext;
@@ -89,7 +89,7 @@ return { perShare, combined, breakdown }
 
 **핵심 규칙(PDF 주석 동결):**
 1. (주석1) 합병일이 속한 피합병 사업연도가 1년 미만으로 **합병 후부터 합병법인에 합산** → 연환산 제외. 전1년(합병 완료 후 역년)은 target 안분 0.
-2. (주석2/§56③) 합병 후 연도 주식수 = `postMergerShares`. 합병 전 합병법인 단독 연도는 `acquirer[i].shares`.
+2. (주석2/상증통 63-56…12 제2호 · 서면4팀-945) 합병 후 연도 주식수 = `postMergerShares`. 합병 전 합병법인 단독 연도는 `acquirer[i].shares`.
 3. (주석3) 피합병 결손금은 0으로 보지 않고 **acquirer 이익과 통산**(음수 유지). 음수0 절단은 **최종 `calcWeightedAvg3y`에서만**.
 4. (주석4) 합병 전 연도(피합병 미존재)는 합병법인만으로 계산, 합병법인 그 해 주식수 기준.
 
