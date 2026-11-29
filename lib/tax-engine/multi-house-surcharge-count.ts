@@ -102,7 +102,9 @@ export interface RegionCriteriaDetail {
  * - VALUE:  그 밖의 지역 + 위 괄호의 제외 지역(광역시 소속 군 · 경기 군과 시의 읍·면 · 세종 읍·면)
  *           → 기준시가 합계 3억원 초과만 주택 수 산입
  * - 읍·면은 법정동코드 10자리로만 가린다(`isEupMyeonByRegionCode`) — 5자리면 경기 군·광역시 군만 시군구 단위로 가린다
- * - §167의3은 「수도권」을 따로 정의하지 않는다(12호 다목 괄호 정의는 그 목에만 적용) — 서울·인천·경기 전역으로 읽는다
+ * - 「수도권」 = 「수도권정비계획법」 §2 1호(서울 + 같은 법 시행령 §2 인천·경기 전역). 근거는 영 §9조의2
+ *   「(이하 "수도권"이라 한다)」(범위 한정 없음 · §167의3보다 앞) — 2021.2.16. 전 양도는 §167의3①1호 자체 정의
+ *   「(이하 이 조에서 "수도권"이라 한다)」(대통령령 제31442호로 삭제). 12호 다목 괄호 정의는 그 목에만 적용
  */
 export function classifyRegionCriteriaByCode(regionCode: string): "REGION" | "VALUE" {
   return classifyRegionCriteriaDetail(regionCode).criteria;
