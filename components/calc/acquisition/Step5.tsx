@@ -18,6 +18,7 @@ import {
 
 const SMALL_TIER_REASON =
   "소형주택 300만원 한도는 2025.1.1. 이후 취득분부터입니다 (법률 제20632호) — 이 취득일은 해당하지 않습니다.";
+const DEPOP_TIER_REASON = `인구감소지역 주택(${ACQUISITION.FIRST_HOME_DEPOP_HOUSE})은 2026.1.1. 이후 취득분부터입니다 — 이 취득일은 해당하지 않습니다.`;
 
 interface Step5Props {
   form: FormState;
@@ -51,6 +52,7 @@ export function Step5({
     [form],
   );
   const smallTierInForce = isFirstHomeSmallTierInForce(firstHomeRegime);
+  const depopTierInForce = firstHomeRegime === "small_300_depop";
   const firstHomeUnavailable = firstHomeRegime === "before_36_3" || firstHomeRegime === "sunset";
   return (
     <div className="space-y-4">
@@ -108,11 +110,7 @@ export function Step5({
             tone="violet"
             size="sm"
             title="소형주택 (감면 한도 300만원)"
-            description={
-              firstHomeRegime === "small_300_depop"
-                ? "전용 60㎡ 이하·3억 원(수도권 6억 원) 이하 아파트 외 공동주택·도시형 생활주택·다가구 호수, 또는 인구감소지역 주택 (§36의3①1호)"
-                : "전용 60㎡ 이하·3억 원(수도권 6억 원) 이하 아파트 외 공동주택·도시형 생활주택·다가구 호수 (§36의3①1호)"
-            }
+            description="전용 60㎡ 이하·3억 원(수도권 6억 원) 이하 아파트 외 공동주택·도시형 생활주택·다가구 호수 (§36의3①1호 가~다목) — 「물건 상세」 전용면적·취득가액·「중과 분기」 수도권 소재와 대조합니다"
             checked={form.isSmallHouseFirstHome}
             onCheckedChange={(v) => set("isSmallHouseFirstHome", v)}
             // 300만원 구간 밖이면 켤 수 없다 — 다른 취득일에서 켜 둔 값은 끌 수 있게 열어 둔다(엔진은 200만원으로 계산·고지)
@@ -121,6 +119,21 @@ export function Step5({
           />
           {!smallTierInForce && form.isSmallHouseFirstHome && (
             <div className={warnBannerCls}>{SMALL_TIER_REASON} 끄면 이 안내가 사라집니다.</div>
+          )}
+
+          <ToggleCard
+            tone="violet"
+            size="sm"
+            title="인구감소지역 주택 (감면 한도 300만원)"
+            description={`인구감소지역에 있는 주택 — 면적·가액 요건 없음 · 2026.1.1. 이후 취득 (${ACQUISITION.FIRST_HOME_DEPOP_HOUSE})`}
+            checked={form.isDepopulationAreaFirstHome}
+            onCheckedChange={(v) => set("isDepopulationAreaFirstHome", v)}
+            // 소형주택 토글과 같은 패턴 — 구간 밖에서 켜 둔 값은 끌 수 있게 열어 둔다(엔진은 200만원으로 계산·고지)
+            disabled={!depopTierInForce && !form.isDepopulationAreaFirstHome}
+            disabledReason={DEPOP_TIER_REASON}
+          />
+          {!depopTierInForce && form.isDepopulationAreaFirstHome && (
+            <div className={warnBannerCls}>{DEPOP_TIER_REASON} 끄면 이 안내가 사라집니다.</div>
           )}
 
           <div className={warnBannerCls}>

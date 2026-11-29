@@ -335,9 +335,13 @@ export interface AcquisitionTaxInput {
   /**
    * [P4-3] 생애최초 소형주택 여부 (지방세특례제한법 §36의3①1호)
    * true 시 생애최초 감면 한도 300만원 (기본 200만원에서 확대)
-   * 전용면적 60㎡ 이하 등 소형주택 요건 충족 여부
+   * 전용면적 60㎡ 이하 등 소형주택 요건 충족 여부 — 가~다목(60㎡·3억/수도권 6억)은 엔진이 면적·가액과 대조
    */
   isSmallHouseFirstHome?: boolean;
+  /**
+   * 생애최초 인구감소지역 주택 (지방세특례제한법 §36의3①1호 라목 · 2026.1.1. 이후 취득) — 면적·가액 요건 없이 300만원
+   */
+  isDepopulationAreaFirstHome?: boolean;
 
   // ─── [P1] 다주택·중과 정밀화 ───
   /** [P1-4] 정비구역(재개발·재건축·소규모정비) 소재 여부 — 1억/2억 이하 중과 배제 시 제외 */
@@ -579,6 +583,8 @@ export interface SurchargeDecision {
     maxReductionAmount?: number;
     /** §36의3 연혁 구간 (`acquisition-first-home-era.ts`) */
     regime?: FirstHomeRegime;
+    /** 300만원 한도 근거 — ①1호 가~다목 소형주택 / 라목 인구감소지역 */
+    smallTierBasis?: "small_house" | "depopulation_area";
     warnings: string[];          // 추징 주의사항
   };
   // 일시적 2주택 정보 (P1-5 추가)

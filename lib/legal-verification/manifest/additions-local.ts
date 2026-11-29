@@ -347,6 +347,20 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /**
+     * 생애최초 소형주택 300만원 한도(①1호) — 가~다목 60㎡·3억(수도권 6억) 요건과 라목 인구감소지역
+     * (`acquisition-first-home-era.ts` `smallHouseRequirementIssue` · 계획 acquisition-first-home-small-house-check.plan.md).
+     * 면적·가액이나 라목이 개정되면 ⑧·⑫·엔진 대조가 조용히 어긋난다.
+     */
+    id: "ACQUISITION.FIRST_HOME_SMALL_TIER",
+    citation: "지방세특례제한법 §36의3①1호",
+    keywords: [
+      "전용면적이 60제곱미터 이하이고 취득당시가액이 3억원(수도권은 6억원으로 한다) 이하인 공동주택(아파트는 제외한다)",
+      "인구감소지역에 소재하는 주택",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "ACQUISITION.FIRST_HOME_CLAWBACK",
     citation: "지방세특례제한법 §36의3④",
     keywords: ["감면받은 사람이 해당 주택을 취득한 날", "3년 이내에 해당 주택을 매각ㆍ증여", "감면된 취득세를 추징한다"],

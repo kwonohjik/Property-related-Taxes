@@ -324,3 +324,39 @@ test("[감면부가세] 수도권 3.5억 100㎡ 잔금 2021-03-01 · 생애최�
   await expect(page.getByText("감면분 농어촌특별세 (+)").first()).toBeVisible();
   await expect(page.getByText("농어촌특별세 부과분 감면 (-)").first()).toBeVisible();
 });
+
+/**
+ * 생애최초 소형주택 300만원 한도 요건 대조 (계획: docs/00-pm/acquisition-first-home-small-house-check.plan.md)
+ * — §36의3①1호 가~다목(60㎡·3억/수도권 6억)은 ⑧이 막고, 라목(인구감소지역)은 2026.1.1. 이후 별도 토글.
+ */
+async function toFirstHomeStep(page: Page, price: string, y: string, area: string) {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), price);
+  await fillFirstDate(page, y, "06", "01");
+  await next(page);
+  await fillAndVerify(page.getByPlaceholder("85㎡ 이하이면 농특세 면제"), area);
+  await next(page);
+  await selectHouseCountOne(page);
+  for (let i = 0; i < 6 && !(await toggleSwitch(page, "생애최초 주택 구매 감면 신청").isVisible()); i++) await next(page);
+  await turnOn(page, "생애최초 주택 구매 감면 신청");
+}
+
+test("[소형주택] 2025 비수도권 2.5억 100㎡ · 소형주택 토글 → ⑧ 「전용면적 60㎡ 초과」로 계산 차단", async ({ page }) => {
+  await toFirstHomeStep(page, "250000000", "2025", "100");
+  await turnOn(page, "소형주택 (감면 한도 300만원)");
+  await expect(toggleSwitch(page, "인구감소지역 주택 (감면 한도 300만원)")).toHaveAttribute("data-disabled", "");
+  await page.getByRole("button", { name: /취득세 계산/ }).click();
+  await expect(page.getByText(/전용면적 60㎡ 초과/).first()).toBeVisible();
+  await expect(page.getByText(/최종 납부세액/)).toHaveCount(0);
+});
+
+test("[인구감소지역] 2026 비수도권 5억 100㎡ · 라목 토글 → 300만 한도 · 3,800,000", async ({ page }) => {
+  await toFirstHomeStep(page, "500000000", "2026", "100");
+  await turnOn(page, "인구감소지역 주택 (감면 한도 300만원)");
+  const data = await calc(page);
+  expect(data.reductionAmount).toBe(3_000_000);
+  expect(data.totalTaxAfterReduction).toBe(3_800_000);
+  const steps = data.steps as { label: string }[];
+  expect(steps.some((st) => st.label === "생애최초 감면 (인구감소지역 300만 한도)")).toBe(true);
+  await expect(page.getByText("생애최초 감면 — 취득세 (-)").first()).toBeVisible();
+});

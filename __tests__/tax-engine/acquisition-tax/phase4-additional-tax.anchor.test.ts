@@ -180,6 +180,9 @@ describe("P4-3 생애최초 소형주택 300만원 한도", () => {
       isRegulatedArea: false,
       isFirstHome: true,
       isSmallHouseFirstHome: true,
+      // §36의3①1호 가~다목 요건 — 전용 60㎡ 이하 · 4억은 수도권(6억 이하)이어야 소형주택
+      areaSqm: 59,
+      isMetropolitanRegion: true,
     };
     const result = calcAcquisitionTax(input);
     expect(result.reductionAmount).toBe(3_000_000);

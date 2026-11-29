@@ -18,6 +18,8 @@ import {
   TEMPORARY_TWO_HOUSE_REGION_MESSAGE,
   missingTemporaryTwoHouseRegions,
 } from "@/lib/calc/acquisition-required-inputs";
+import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
+import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
 
 // ============================================================
 // 공통 프리미티브
@@ -402,6 +404,8 @@ export const acquisitionTaxInputSchema = z.object({
   // ─── [P4] 부가세 정밀화 ───
   isRuralRegion: z.boolean().optional(),
   isSmallHouseFirstHome: z.boolean().optional(),
+  /** 지특법 §36의3①1호 라목 인구감소지역 주택 (2026.1.1. 이후 취득) */
+  isDepopulationAreaFirstHome: z.boolean().optional(),
 
   // ─── [P1] 다주택·중과 정밀화 ───
   isUrbanRegenerationArea: z.boolean().optional(),
@@ -541,6 +545,19 @@ export const acquisitionTaxInputSchema = z.object({
   // 저가주택 중과 배제(「지방세법 시행령」 §28의2 1호) — 가목 수도권 소재 1억 / 나목 수도권 외 2억.
   // 조문에 소재지 추정 규정이 없어 미입력을 한쪽으로 읽을 근거가 없다(엔진은 비수도권 2억으로 읽었다).
   // 엔진은 전체 주택 시가표준액이 있을 때만 이 판정을 한다. ④는 주택이면 토글 값을 항상 싣는다.
+  // 생애최초 소형주택(지특법 §36의3①1호 가~다목) — 전용 60㎡·3억(수도권 6억) 요건과 모순이면 300만원 한도가
+  // 조용히 적용됐다. ⑧(`lib/calc/acquisition-tax-validate.ts`)·엔진과 같은 술어(Q-1 (가) 면적 필수).
+  if (d.propertyType === "housing" && d.isFirstHome === true && d.isSmallHouseFirstHome === true) {
+    const small = smallHouseRequirementIssue({
+      areaSqm: d.areaSqm,
+      acquisitionValue: d.reportedPrice,
+      isMetropolitanRegion: d.isMetropolitanRegion,
+    });
+    if (small) {
+      const path = small === "area_missing" || small === "area_over" ? "areaSqm" : small === "metro_missing" ? "isMetropolitanRegion" : "reportedPrice";
+      issue([path], smallHouseIssueMessage(small, d.isMetropolitanRegion));
+    }
+  }
   if (d.propertyType === "housing" && (d.wholeHouseStandardValue ?? 0) > 0 && d.isMetropolitanRegion === undefined)
     issue(
       ["isMetropolitanRegion"],
