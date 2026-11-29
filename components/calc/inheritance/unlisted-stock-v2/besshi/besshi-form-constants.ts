@@ -337,6 +337,11 @@ export const BESSHI_P6_SECTION7 = {
   weightedAvgLabel: "아. 가중평균액  {(㉓ × 3 + ㉔ × 2 + ㉕) / 6}",
   rateLabel: "자. 기획재정부령이 정하는 율",
   finalPerShareLabel: "차. 최근 3년간 순손익액의 가중평균액에 의한 1주당 가액 (아÷자)",
+  // 상증규 §17의3② 1년 미만 사업연도 연환산 — 화면·PDF 공용 (U-31)
+  annualizedLabel: "사-환산. 연환산 후 1주당 순손익액 (§17의3②)",
+  annualizedSubNote: "1년 미만 사업연도 ×12/N개월 환산",
+  notAnnualizedLabel: "12개월(미환산)",
+  annualizedWeightedNote: "※ §17의3② 1년 미만 사업연도 연환산 반영",
 } as const;
 
 /**

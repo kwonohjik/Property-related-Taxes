@@ -23,6 +23,8 @@ import {
 import { registerFonts } from "./fonts";
 import { C, s } from "./besshi-pdf-styles";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { GOODWILL_EXCLUSION_LABELS } from "@/lib/tax-engine/data/goodwill-exclusion-labels";
+import { reviveUnlistedV2Dates } from "@/lib/calc/unlisted-v2-restore-dates";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import {
   NET_ASSET_REASON_ROWS,
@@ -66,13 +68,6 @@ function fmt(n: number): string {
 function renderDelta(n: number): string {
   return n < 0 ? `△${fmt(Math.abs(n))}` : fmt(n);
 }
-
-const EXCLUDED_REASON_LABEL: Record<NonNullable<UnlistedGoodwillResult["excludedByLaw"]>, string> = {
-  liquidation: "§55③ 1호 — 청산절차 진행 → 영업권 가산 없음",
-  real_estate_80: "§55③ 2호 본문 — 부동산 80% 이상 → 영업권 가산 없음",
-  lt3y: "§55③ 2호 단서 — 사업개시 3년 미만·휴·폐업",
-  continuous_loss_3y: "§55③ 3호 — 직전 3년 계속 결손 → 영업권 자동 0",
-};
 
 // ─────────────────────────────────────────────────────────────────
 // 제1쪽 — 평가대상 + 1주당 가액
@@ -455,7 +450,7 @@ function Page5Goodwill({
         </Text>
       )}
       {goodwill.excludedByLaw && (
-        <Text style={s.badge}>⚠ {EXCLUDED_REASON_LABEL[goodwill.excludedByLaw]}</Text>
+        <Text style={s.badge}>⚠ {GOODWILL_EXCLUSION_LABELS[goodwill.excludedByLaw]}</Text>
       )}
       {showZeroAnomalyFooter && (
         <Text style={s.amberFooter}>
@@ -511,6 +506,10 @@ function Page6NetIncomeBreakdown({ result }: { result: UnlistedStockValuationRes
     ));
   const echo = (key: keyof FiscalYearBreakdown) =>
     fyb.map((fy) => (fy[key] as number | undefined) ?? 0);
+  // U-31: §17의3② 연환산 echo — 화면 Page6NetIncomeBreakdown과 같은 조건·문구
+  const appliedFlags = result.annualizationApplied;
+  const annualizedValues = result.annualizedPerShareNetIncome;
+  const hasAnnualization = appliedFlags?.some((a) => a) ?? false;
 
   return (
     <Page size="A4" style={s.page}>
@@ -606,11 +605,23 @@ function Page6NetIncomeBreakdown({ result }: { result: UnlistedStockValuationRes
         <Text style={s.p6Item}>{`${P6.perShareLabel} ${P6.perShareMarkers.join("")}`}</Text>
         {yrCells(fyb.map((fy) => fy.perShareNetIncome))}
       </View>
+      {hasAnnualization && annualizedValues && appliedFlags && (
+        <View style={s.tableRow}>
+          <Text style={s.p6Spacer}> </Text>
+          <Text style={s.p6Item}>{P6.annualizedLabel}</Text>
+          {annualizedValues.map((val, i) => (
+            <Text key={i} style={s.p6FyCol}>
+              {appliedFlags[i] ? `${fmt(fyb[i]?.perShareNetIncome ?? 0)} → ${fmt(val)}` : P6.notAnnualizedLabel}
+            </Text>
+          ))}
+        </View>
+      )}
 
       {/* 아·자·차 */}
       <Text style={s.p6TextLine}>
         <Text style={{ fontWeight: 700 }}>{P6.weightedAvgLabel}</Text> = {fmt(result.weightedNetIncomePerShare)}
       </Text>
+      {hasAnnualization && <Text style={s.p6TextLine}>{P6.annualizedWeightedNote}</Text>}
       <Text style={s.p6TextLine}>
         <Text style={{ fontWeight: 700 }}>{P6.rateLabel}</Text> = {(result.capitalizationRate * 100).toFixed(0)}% (상증규 §17)
       </Text>
@@ -643,7 +654,9 @@ export interface UnlistedStockBesshiPdfDocumentProps {
 }
 
 /** 비상장주식 별지4 부표3 Page 배열 — 통합 결과 PDF에서 재사용 (법인 1건) */
-export function UnlistedStockBesshiPages({ input, taxKind }: UnlistedStockBesshiPdfDocumentProps) {
+export function UnlistedStockBesshiPages({ input: rawInput, taxKind }: UnlistedStockBesshiPdfDocumentProps) {
+  // U-33: JSON 왕복 입력(ISO 문자열 날짜) 방어 — 화면 별지와 같은 단일 소스 헬퍼로 읽을 때만 복원(저장값 불변)
+  const input = reviveUnlistedV2Dates(rawInput);
   let result: UnlistedStockValuationResult | undefined;
   try {
     if (input.totalShares > 0 && input.ownedShares > 0) {
