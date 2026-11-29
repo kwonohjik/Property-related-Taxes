@@ -322,4 +322,5 @@ test("[감면부가세] 수도권 3.5억 100㎡ 잔금 2021-03-01 · 생애최�
   expect(data.totalTaxAfterReduction).toBe(2_625_000);
   await expect(page.getByText("지방교육세 감면 (-)").first()).toBeVisible();
   await expect(page.getByText("감면분 농어촌특별세 (+)").first()).toBeVisible();
+  await expect(page.getByText("농어촌특별세 부과분 감면 (-)").first()).toBeVisible();
 });

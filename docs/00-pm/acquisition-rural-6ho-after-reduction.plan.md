@@ -1,6 +1,6 @@
 # 취득세 — 생애최초 감면 뒤 농어촌특별세 §5①6호 과세표준 계획서
 
-> 상태: 계획 · 결정 Q-6 (가) 「2% 치환 산출세액에 §36의3①을 다시 적용」 (사용자 2026-11-29) · PR 2개
+> 상태: 구현 · 결정 Q-6 (가) 「2% 치환 산출세액에 §36의3①을 다시 적용」 (사용자 2026-11-29) · PR 1개(엔진·화면 커밋 2개 — §4.1 리뷰 지적)
 > 기준 커밋: `5a90c3a1a` (master)
 > 선행: `docs/00-pm/acquisition-reduction-surtax.plan.md` §4 V-6 (#3769 엔진 · #3770 화면)
 
@@ -100,6 +100,14 @@
 - anchor `rural-6ho-after-reduction.anchor.test.ts` 13건(수정 전 10건 실패 · 해당 없음 3건 통과) — §2 목표값 전부 일치
 - 기존 단언 반전 5곳: `reduction-surtax.anchor.test.ts` B(2,625,000)·F(4,700,000) · `acquisition-tax.test.ts` 「3억 주택 생애최초」·`#E8`(6호 감면 200,000) · 화면 anchor 합계(2,625,000) · E2E `[감면부가세]`(2,625,000 — 엔진 값이라 PR-1에서 같이 바꿈) · `AC2`는 불변
 - `test:acquisition` 1,843 · typecheck 0
+- `acquisition-cost-review` — BLOCK 0 · NIT 2건 반영(계산 과정 문구 조사 · manifest 주석) · 「PR-1만 머지하면 화면 분해 행 합 ≠ 최종 납부세액」 지적 → **PR-1·PR-2를 한 PR(커밋 2개)로 묶음**
+
+### 4.2 화면 결과 (2026-11-29)
+
+- 결과 화면·상세 카드(`ACQUISITION.RURAL_BASE_AFTER_REDUCTION` 상수)·PDF에 「농어촌특별세 부과분 감면 (-)」 행(0원 미표시)
+- 화면 anchor 3건(컴포넌트 변경 전 2건 실패) · components+calc+취득세 23,786 · Playwright `[감면부가세]`·`[36의3]` 통과(응답 `ruralSpecialTaxReduction` 350,000 · 합계 2,625,000 · 새 행 표시)
+- `ui-engine-sync-checker`는 돌리지 않았다 — 입력 필드 추가 없음(결과 echo 1개) · 소비처 grep은 `acquisition-cost-review` 6번 항목으로 대신(사이드바·저장소·Zod 소비처 없음 · 간주취득 카드는 생애최초 불가)
+- 남은 관찰: pre_19232 수도권 외(3억) · `small_300_depop` 구간 6호 anchor 없음(같은 헬퍼라 분기 위험 낮음)
 
 ## 5. 범위 밖
 
