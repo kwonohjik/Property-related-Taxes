@@ -576,7 +576,7 @@ function MergerBreakdownCard({ mergerResult }: { mergerResult: MergerNetIncomeRe
             <span className="text-right">
               {fmt(row.sharesUsed)}주
               {row.acquirerSharesBeforeConversion !== undefined && (
-                <span className="block text-micro text-gray-500 dark:text-gray-400">
+                <span className="block text-micro text-gray-600 dark:text-gray-400">
                   상증칙 §17의3⑤ 환산 · 환산 전 {fmt(row.acquirerSharesBeforeConversion)}주
                 </span>
               )}
