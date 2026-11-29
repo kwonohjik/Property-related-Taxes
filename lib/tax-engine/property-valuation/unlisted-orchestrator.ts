@@ -192,21 +192,30 @@ export function evaluateUnlistedStockV2(
   if (input.mergerContext) {
     // 피합병 사업연도 없는 연도 분모 = 그 연도말 실제 주식수의 §17의3⑤ 환산(합병신주 제외) — merger-share-conversion.ts
     const evalDate = toOptionalDate(input.evaluationDate) ?? input.evaluationDate;
-    const hasOverlap = acquirerYearHasTargetOverlap(input.mergerContext);
+    // 날짜 정규화(위 normalizedCapitalChanges와 같은 방어) — string 도달 시 utc-date 헬퍼가 throw한다.
+    const mc = input.mergerContext;
+    const nd = (v: Date) => toOptionalDate(v) ?? v;
+    const mergerCtx: typeof mc = {
+      ...mc,
+      mergerRegistrationDate: nd(mc.mergerRegistrationDate),
+      acquirer: mc.acquirer.map((a) => ({ ...a, startDate: nd(a.startDate), endDate: nd(a.endDate) })) as typeof mc.acquirer,
+      targetFiscalYears: mc.targetFiscalYears.map((t) => ({ ...t, startDate: nd(t.startDate), endDate: nd(t.endDate) })),
+    };
+    const hasOverlap = acquirerYearHasTargetOverlap(mergerCtx);
     const mergerConversion = convertMergerAcquirerShares({
-      ctx: input.mergerContext,
+      ctx: mergerCtx,
       hasOverlap,
       windowChanges: filterWindowCapitalChanges(normalizedCapitalChanges, fiscalYearEndDates, evalDate).inWindow,
       totalShares: input.totalShares,
       evaluationDate: evalDate,
     });
     warnings.push(...mergerConversion.warnings);
-    mergerResult = computeMergerPerShareNetIncome(input.mergerContext, mergerConversion.shares);
+    mergerResult = computeMergerPerShareNetIncome(mergerCtx, mergerConversion.shares);
     if (mergerConversion.appliedChangeCount > 0) {
       appliedRules.push(
         `${VALUATION.UNLISTED_SHARE_CONVERSION_FORMULA} 합병 합산 분모 환산 — 피합병 사업연도 없는 연도 = 그 사업연도말 합병법인 ` +
-          `발행주식총수 × Π(변동 직후 ÷ 변동 직전 발행주식총수), 그 종료일 뒤 자본변동 ${mergerConversion.appliedChangeCount}건 · ` +
-          `합병신주 환산 제외(${VALUATION.UNLISTED_MERGER_NO_TARGET_YEAR_RULING})`,
+          `발행주식총수에 그 종료일 뒤 자본변동마다 변동 직후 발행주식총수를 곱하고 변동 직전 발행주식총수로 나눈 주식수 ` +
+          `(${mergerConversion.appliedChangeCount}건) · 합병신주 환산 제외(${VALUATION.UNLISTED_MERGER_NO_TARGET_YEAR_RULING})`,
       );
     }
     perShareForWeighted = mergerResult.perShare;       // §17의3② 연환산 skip(안분에 월할 내재)

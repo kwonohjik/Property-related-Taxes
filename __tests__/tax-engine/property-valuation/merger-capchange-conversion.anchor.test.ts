@@ -145,6 +145,17 @@ describe("합병 합산 × 자체 자본변동 — §17의3⑤ 환산 분모", (
     expect(r.mergerResult?.perShare).toEqual([20000, 30000, 30000]);
   });
 
+  it("[C-7] JSON 왕복(날짜가 ISO 문자열로 도달) — 합병 경로 날짜도 정규화해 C-1·C-2와 같은 값", () => {
+    const rt = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+    const r1 = evaluateUnlistedStockV2(rt(input([FREE_ISSUE], NO_TARGET)));
+    expect(r1.mergerResult?.breakdown.map((b) => b.sharesUsed)).toEqual([2000, 2000, 2000]);
+    expect(r1.totalValuation).toBe(430_324_000);
+    const r2 = evaluateUnlistedStockV2(rt(input([FREE_ISSUE], WITH_TARGET)));
+    expect(r2.mergerResult?.breakdown.map((b) => b.sharesUsed)).toEqual([2000, 2000, 2000]);
+    expect(r2.mergerResult?.perShare).toEqual([30000, 30000, 30000]);
+    expect(hasWarning(r2.warnings, "합병후 발행주식총수를 그대로")).toBe(true);
+  });
+
   it("[C-6] 자본변동 없음 — 분모·echo 불변(acquirerSharesBeforeConversion 없음)", () => {
     const r = evaluateUnlistedStockV2(input([], NO_TARGET));
     expect(r.mergerResult?.breakdown.map((b) => b.sharesUsed)).toEqual([2000, 1000, 1000]);
