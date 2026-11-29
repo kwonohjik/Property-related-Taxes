@@ -13,6 +13,8 @@ import { holdingShareCountConflictMessage } from "@/lib/tax-engine/property-valu
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { resolveUnlistedMode } from "@/lib/calc/unlisted-valuation-mode";
+import { unlistedV2EvaluationDateMismatch } from "@/lib/calc/unlisted-valuation-mode";
+import { unlistedV2EvaluationDateMismatchMessage } from "@/lib/calc/unlisted-valuation-mode";
 
 /**
  * U-13 후속 ⑧ — 평가차액 자산 행이 «주입 대상»(상호출자·10% 초과) 보유주식에 연결되면 차단.
@@ -78,10 +80,13 @@ export function stockSmeReasonLargeSizeError(item: EstateItem): string | null {
  * @param ctx.evaluationDateFallback — 상속개시일/증여일 (YYYY-MM-DD).
  *   evaluationDate 미입력 시 이 값으로 대체해 비교.
  *   UI display fallback과 동일 fallback 인식 — CLAUDE.md ⑧ 정책.
+ * @param ctx.requireEvaluationDateMatch — U-25: 상속·증여 마법사에서만 true. 입력된 평가기준일이
+ *   evaluationDateFallback(상속개시일·증여일)과 다르면 막는다(상증법 §60①). 평가 도구(/tools/stock-valuation)는
+ *   상속개시일·증여일이 없어 넘기지 않는다. ⑫는 이 검사를 하지 않는다(⑧이 더 엄격 — 막다른 길 없음).
  */
 export function validateUnlistedStockV2(
   item: EstateItem,
-  ctx?: { evaluationDateFallback?: string },
+  ctx?: { evaluationDateFallback?: string; requireEvaluationDateMatch?: boolean },
 ): string | null {
   if (item.category !== "unlisted_stock") return null;
 
@@ -124,6 +129,11 @@ export function validateUnlistedStockV2(
   }
   if (!effectiveEvaluationDate) {
     return `비상장주식 "${item.name}" — 평가기준일을 입력해야 합니다.`;
+  }
+  // U-25 — 남은 평가기준일 ≠ 상속개시일·증여일 차단(화면 CorporateInfoSection 안내와 같은 술어·문구). 저장값은 지우지 않는다.
+  if (ctx?.requireEvaluationDateMatch) {
+    const mismatch = unlistedV2EvaluationDateMismatch(v2.evaluationDate, ctx.evaluationDateFallback);
+    if (mismatch) return `비상장주식 "${item.name}" — ${unlistedV2EvaluationDateMismatchMessage(mismatch)}`;
   }
   if (!(v2.ownedShares > 0)) {
     return `비상장주식 "${item.name}" — 보유 주식수를 1주 이상 입력해야 합니다.`;

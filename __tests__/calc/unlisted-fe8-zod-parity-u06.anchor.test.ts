@@ -133,7 +133,15 @@ const subForm = (stockItems: EstateItem[]): GiftSubFormState => {
   return { ...base, giftDate: SUB_GIFT_DATE, donor: "grandparent", stockItems };
 };
 
-const simForm = (item: EstateItem) => giftForm([], { giftItems: [cash], simultaneousGiftForms: [subForm([item])] });
+/** 추가 건 자산 — 입력된 평가기준일은 그 건의 증여일로 맞춘다(U-25: 평가기준일 ≠ 증여일은 ⑧이 막는다 · 상증법 §60①) */
+const atSubGiftDate = (item: EstateItem): EstateItem => {
+  const v2 = v2Of(item);
+  return v2?.evaluationDate
+    ? ({ ...item, unlistedStockValuationV2: { ...v2, evaluationDate: d(SUB_GIFT_DATE) } } as unknown as EstateItem)
+    : item;
+};
+const simForm = (item: EstateItem) =>
+  giftForm([], { giftItems: [cash], simultaneousGiftForms: [subForm([atSubGiftDate(item)])] });
 const simBody = (f: FormState) => {
   const inputs = buildSimultaneousGiftInputs(f);
   return { ...inputs[0], simultaneousGiftForms: inputs.slice(1) };

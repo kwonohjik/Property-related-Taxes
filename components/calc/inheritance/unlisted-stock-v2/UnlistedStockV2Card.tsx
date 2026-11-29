@@ -124,6 +124,8 @@ export interface UnlistedStockV2CardProps {
    * StockValuationForm이 mode("inheritance"|"gift")를 주입. 기본 상속.
    */
   taxKind?: "inheritance" | "gift";
+  /** U-25 — 상속·증여 마법사에서 true: 평가기준일 ≠ valuationDate(상속개시일·증여일) rose 안내. 평가 도구는 false. */
+  evaluationDateMustMatch?: boolean;
   /**
    * §22② 토글 표시값 — 부모(StockItemEditor)가 EstateItem 기준 활성 모드 판정(resolveSection22MajorShareholder)을 넘긴다.
    * 정식 화면에는 직속 칸이 없어 잔존 직속 값까지 엔진과 같게 보여야 한다(Q-U24-2). 미전달이면 V2 칸 값.
@@ -140,6 +142,7 @@ export function UnlistedStockV2Card({
   historyExcludeIds = [],
   valuationDate,
   taxKind = "inheritance",
+  evaluationDateMustMatch = false,
   section22Checked,
   onSection22Change,
 }: UnlistedStockV2CardProps) {
@@ -321,6 +324,7 @@ export function UnlistedStockV2Card({
         businessStartDate={input.businessStartDate}
         evaluationDate={input.evaluationDate}
         evaluationDateFallback={valuationDate}
+        evaluationDateMustMatch={evaluationDateMustMatch}
         faceValuePerShare={input.faceValuePerShare}
         totalShares={input.totalShares}
         ownedShares={input.ownedShares}
