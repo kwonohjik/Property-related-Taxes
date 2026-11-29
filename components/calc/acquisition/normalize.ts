@@ -172,6 +172,10 @@ export function normalizeAcquisitionForm(
     ownedHouseAtSaleContract: typeof legacy.ownedHouseAtSaleContract === "boolean"
       ? (legacy.ownedHouseAtSaleContract as boolean)
       : INITIAL_FORM.ownedHouseAtSaleContract,
+    // 법률 제16855호 부칙 제14조 (2026-11-29 신규) — 기존 저장본엔 없다
+    isApartmentPresaleContract: typeof legacy.isApartmentPresaleContract === "boolean"
+      ? (legacy.isApartmentPresaleContract as boolean)
+      : INITIAL_FORM.isApartmentPresaleContract,
 
     isCorpMetroSurcharge: typeof legacy.isCorpMetroSurcharge === "boolean"
       ? (legacy.isCorpMetroSurcharge as boolean)

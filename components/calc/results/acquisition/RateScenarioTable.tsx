@@ -10,6 +10,7 @@
 import { linearInterpolationRate } from "@/lib/tax-engine/acquisition-tax-rate";
 import { SURCHARGE_RATES } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
+import { isPre16855MidBracket } from "@/lib/tax-engine/acquisition-housing-rate-era";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 
 interface Props {
@@ -34,7 +35,9 @@ function pctLabel(rate: number): string {
   return `${(rate * 100).toFixed(5).replace(/\.?0+$/, "")}%`;
 }
 
-function getHousingBaseRateLabel(value: number): string {
+function getHousingBaseRateLabel(value: number, pre16855: boolean): string {
+  // 종전 §11①8호(2020.1.1. 전 취득·법률 제16855호 부칙 제14조) — 6억 초과 9억 이하 2% (엔진 housingRateEra)
+  if (pre16855 && isPre16855MidBracket(value)) return `${pctLabel(ACQUISITION_CONST.HOUSING_RATE_PRE_16855_MID)} (종전 세율)`;
   const rate = linearInterpolationRate(value); // 경계 1%·3% 포함 (엔진)
   const isInterpolated =
     value > ACQUISITION_CONST.HOUSING_BRACKET_LOW &&
@@ -48,7 +51,7 @@ function buildScenarioRows(
   isCorp: boolean,
   acqValue: number,
 ): ScenarioRow[] {
-  const baseRateLabel = getHousingBaseRateLabel(acqValue);
+  const baseRateLabel = getHousingBaseRateLabel(acqValue, result.housingRateEra !== undefined);
   const currentSurcharge = result.rateType === "surcharge_regulated";
   const currentCorp = result.rateType === "surcharge_corporate";
 

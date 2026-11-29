@@ -221,3 +221,44 @@ test("[PRE-17473] 비조정 4주택 매매 2020-03-01 → 종전 4% 23,000,000 �
   await expect(page.getByText("중과세율 결정 흐름")).toHaveCount(0);
   await expect(page.getByText("보유 주택 수별 세율 시뮬레이션")).toHaveCount(0);
 });
+
+/**
+ * PR-3 (계획: docs/00-pm/acquisition-pre-17473-era.plan.md · Q-1 (나)) — 2020.1.1. 전 취득한 6억 초과
+ * 9억 이하 주택은 종전 §11①8호 2%(법률 제16855호 부칙 제3조). 2019년 계약 + 공동주택 분양계약이면
+ * 2022.12.31.까지 취득분도 2%(같은 법 부칙 제14조).
+ */
+test("[16855] 8억 매매 잔금 2019-06-01 → 종전 2% 본세 16,000,000", async ({ page }) => {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "800000000");
+  await fillFirstDate(page, "2019", "06", "01");
+  await next(page);
+  await next(page);
+  await selectHouseCountOne(page);
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
+
+  const data = await calc(page);
+  expect(data.housingRateEra).toBe("pre_16855");
+  expect(data.appliedRate).toBe(0.02);
+  expect(data.acquisitionTax).toBe(16_000_000);
+});
+
+test("[16855] 2019-12-01 분양계약 · 잔금 2022-06-01 · 8억 → 「공동주택 분양계약」 켜면 2%", async ({ page }) => {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "800000000");
+  await fillFirstDate(page, "2022", "06", "01");
+  const sale = page.getByTestId("acq-sale-contract-date");
+  await sale.getByPlaceholder("YYYY").fill("2019");
+  await sale.getByPlaceholder("MM").fill("12");
+  await sale.getByPlaceholder("DD").fill("01");
+  await turnOn(page, "공동주택 분양계약");
+  await next(page);
+  await next(page);
+  await selectHouseCountOne(page);
+  const calcBtn = page.getByRole("button", { name: /취득세 계산/ });
+  for (let i = 0; i < 5 && !(await calcBtn.isVisible()); i++) await next(page);
+
+  const data = await calc(page);
+  expect(data.housingRateEra).toBe("addenda_14");
+  expect(data.appliedRate).toBe(0.02);
+});

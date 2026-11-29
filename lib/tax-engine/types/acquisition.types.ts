@@ -376,6 +376,11 @@ export interface AcquisitionTaxInput {
   saleContractDate?: string;
   /** 매매계약 당시 1세대가 국내에 주택을 1개 이상 소유했는지 (개인 — 부칙 제6조 「1세대」 요건) */
   ownedHouseAtSaleContract?: boolean;
+  /**
+   * 매매계약이 공동주택 분양계약인지 — 법률 제16855호 부칙 제14조 기한(분양 3년 / 매매 3개월).
+   * 매매계약일 < 2020-01-01일 때만 의미가 있다.
+   */
+  isApartmentPresaleContract?: boolean;
 
   // ─── [P1 v3] 사치성 + 대도시 법인 중복 (§13⑦) ───
   /** 대도시 법인 중과(§13②) 적용 여부 */
@@ -781,6 +786,11 @@ export interface AcquisitionTaxResult {
    * 결과 화면이 현행 §13의2 체계를 그리는 카드(중과 흐름도·주택 수별 세율표)를 숨기는 데 쓴다.
    */
   pre17473Regime?: "before_enforcement" | "addenda_6";
+  /**
+   * echo — §11①8호 연혁. `pre_16855` 2020.1.1. 전 취득(법률 제16855호 부칙 제3조) · `addenda_14`
+   * 2019.12.31. 이전 매매계약 경과조치(같은 법 부칙 제14조). 6억 초과 9억 이하 주택이면 산식 대신 2%.
+   */
+  housingRateEra?: "pre_16855" | "addenda_14";
 
   // ─── 연부취득 회차별 신고 스케줄 ───
   /**

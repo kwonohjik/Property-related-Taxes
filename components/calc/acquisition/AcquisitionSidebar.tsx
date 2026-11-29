@@ -22,6 +22,10 @@ import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing"
 import { resolveTransitional17473 } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
 import { isPre17473FourHouseRuleInForce } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
 import { isOnerousHousingCause } from "@/lib/tax-engine/acquisition-surcharge/transitional-17473";
+import { resolveHousingRateEra } from "@/lib/tax-engine/acquisition-housing-rate-era";
+import { isPre16855MidBracket } from "@/lib/tax-engine/acquisition-housing-rate-era";
+import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
+import { isPre16855ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
 import type { PropertyObjectType, AcquisitionCause } from "@/lib/tax-engine/types/acquisition.types";
 import type { FormState } from "./shared";
@@ -47,7 +51,7 @@ function pct(rate: number): string {
  * 원인 범위는 엔진 `resolveTransitional17473` — 사이드바가 따로 판정하지 않는다.
  * 날짜가 비면 엔진은 오늘을 쓰므로 현행 체계다.
  */
-function pre17473AcquisitionDate(form: FormState): string | null {
+function formAcquisitionDate(form: FormState): string | null {
   if (form.propertyType !== "housing" || !hasAcquisitionDateInput(form)) return null;
   const body = buildAcquisitionTaxBody(form);
   const str = (k: string) => (typeof body[k] === "string" ? (body[k] as string) : undefined);
@@ -60,6 +64,12 @@ function pre17473AcquisitionDate(form: FormState): string | null {
     actualUsageDate: str("actualUsageDate"),
     installments: body.installments as Parameters<typeof determineAcquisitionTiming>[0]["installments"],
   });
+  return acquisitionDate;
+}
+
+function pre17473AcquisitionDate(form: FormState): string | null {
+  const acquisitionDate = formAcquisitionDate(form);
+  if (!acquisitionDate) return null;
   const t = resolveTransitional17473({
     propertyType: form.propertyType,
     acquisitionCause: form.acquisitionCause,
@@ -79,7 +89,23 @@ function estimatePre17473HousingRateLabel(form: FormState, acqValue: number, hou
   ) {
     return `${pct(ACQUISITION_CONST.PRE_17473_FOUR_HOUSE_RATE)} (2020.8.12. 전 — 종전 4주택 이상)`;
   }
-  return `${estimateHousingRateLabel(acqValue, 1, false, false)} (2020.8.12. 전 — §13의2 없음)`;
+  return `${estimateHousingRateLabel(acqValue, 1, false, false, isPre16855HousingRateForm(form, acqValue))} (2020.8.12. 전 — §13의2 없음)`;
+}
+
+/** §11①8호 연혁(2020.1.1. 전 취득·법률 제16855호 부칙 제14조) — 엔진 `resolveHousingRateEra` 단일 진실 */
+function isPre16855HousingRateForm(form: FormState, rateBasisValue: number): boolean {
+  const acquisitionDate = formAcquisitionDate(form);
+  if (!acquisitionDate) return false;
+  return (
+    resolveHousingRateEra({
+      propertyType: form.propertyType,
+      acquisitionCause: form.acquisitionCause,
+      acquisitionDate,
+      rateBasisValue,
+      saleContractDate: effectiveSaleContractDate(form) || undefined,
+      isApartmentPresaleContract: isPre16855ContractDate(form) && form.isApartmentPresaleContract,
+    }).era !== undefined
+  );
 }
 
 /** 주택 유상취득 예상 세율 라벨 — 중과 임계·선형보간 모두 엔진 값 사용 */
@@ -88,12 +114,16 @@ function estimateHousingRateLabel(
   houseCount: number,
   regulated: boolean,
   isCorp: boolean,
+  pre16855 = false,
 ): string {
   if (isCorp) return `${pct(SURCHARGE_RATES.CORP)} (법인 중과)`;
   if (regulated && houseCount >= 3) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_12)} (조정 3주택+)`;
   if (regulated && houseCount === 2) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_8)} (조정 2주택)`;
   if (!regulated && houseCount >= 4) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_12)} (비조정 4주택+)`;
   if (!regulated && houseCount >= 3) return `${pct(SURCHARGE_RATES.MULTI_HOUSE_8)} (비조정 3주택)`;
+  if (pre16855 && isPre16855MidBracket(acqValue)) {
+    return `${pct(ACQUISITION_CONST.HOUSING_RATE_PRE_16855_MID)} (2020.1.1. 전 종전 세율)`;
+  }
   const rate = linearInterpolationRate(acqValue);
   const isInterpolated =
     acqValue > ACQUISITION_CONST.HOUSING_BRACKET_LOW &&
@@ -108,6 +138,7 @@ function housingRateBasisOf(form: FormState, acqValue: number): number {
     acquisitionCause: form.acquisitionCause as AcquisitionCause,
     taxBase: acqValue,
     acquisitionOwnershipShare: parseFloat(form.acquisitionOwnershipShare),
+    acquisitionDate: formAcquisitionDate(form) ?? undefined,
   }) ?? acqValue;
 }
 
@@ -295,6 +326,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
             houseCount,
             form.isRegulatedArea,
             isCorporateHouseAcquirer(form.acquiredBy),
+            isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
           );
     } else {
       estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);
@@ -338,6 +370,7 @@ export function computeAcquisitionSummary(form: FormState): AcquisitionSummary {
           hcnt ?? 1,
           form.isRegulatedArea,
           isCorporateHouseAcquirer(form.acquiredBy),
+          isPre16855HousingRateForm(form, housingRateBasisOf(form, acqValue)),
         );
   } else {
     estimatedBaseRate = estimateNonHousingRateLabel(form, acqValue ?? 0);

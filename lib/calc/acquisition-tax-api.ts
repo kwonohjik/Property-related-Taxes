@@ -13,6 +13,7 @@ import { isDeemedAcquisitionCause } from "@/components/calc/acquisition/shared";
 // 법률 제17473호 부칙 제6조 입력 게이트 leaf — ⑤와 같은 술어
 import { effectiveSaleContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { isPre17473ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
+import { isPre16855ContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 import { isPre2026TempTwoHouseContractDate } from "@/lib/calc/acquisition-sale-contract-transition";
 // §28의4③ 동시 취득 순서 입력 게이트 leaf — ⑤와 같은 술어
 import { isSameDayOrderCandidate } from "@/lib/calc/acquisition-same-day-order";
@@ -355,6 +356,8 @@ export function buildAcquisitionTaxBody(form: FormState): Record<string, unknown
       if (form.hasContractDepositProof) body.hasContractDepositProof = true;
       if (form.acquiredBy === "individual" && form.ownedHouseAtSaleContract) body.ownedHouseAtSaleContract = true;
     }
+    // 법률 제16855호 부칙 제14조 — ⑤가 2020.1.1. 전 계약일에서만 「공동주택 분양계약」 칸을 보여 준다
+    if (isPre16855ContractDate(form) && form.isApartmentPresaleContract) body.isApartmentPresaleContract = true;
 
     // 공유지분
     const share = parseFloatOrUndef(form.acquisitionOwnershipShare);

@@ -280,6 +280,8 @@ export interface FormState {
   saleContractDate: string;
   /** 매매계약 당시 1세대가 국내에 주택을 1개 이상 소유 (개인) */
   ownedHouseAtSaleContract: boolean;
+  /** 그 계약이 공동주택 분양계약 — 법률 제16855호 부칙 제14조 기한 3년(매매 3개월). 2020.1.1. 전 계약만 */
+  isApartmentPresaleContract: boolean;
 
   // ─── [P1 v3] 사치성 + 대도시 법인 중복 (§13⑦) ───
   /** 대도시 법인 중과 (§13②) 적용 여부 */
@@ -493,6 +495,7 @@ export const INITIAL_FORM: FormState = {
   // E-6 법률 제17473호 부칙 제6조
   saleContractDate: "",
   ownedHouseAtSaleContract: false,
+  isApartmentPresaleContract: false,
 
   // P1 §13⑦
   isCorpMetroSurcharge: false,
