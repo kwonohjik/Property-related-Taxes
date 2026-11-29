@@ -15,6 +15,7 @@ import { FilingForm10PdfPage } from "./GiftFilingForm10PdfDocument";
 import { GiftValuationFormPdfPage } from "./GiftValuationFormPdfDocument";
 import { ListedStockBesshiPages } from "./ListedStockBesshiPdfDocument";
 import { UnlistedStockBesshiPages } from "./UnlistedStockBesshiPdfDocument";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { evaluateListedStock } from "@/lib/tax-engine/property-valuation-stock";
 import type {
   GiftTaxResult,
@@ -44,11 +45,11 @@ export function GiftSelectedBesshiPages({
   const want = (id: string): boolean => selectedSectionIds.includes(id);
 
   const giftResult = r as unknown as GiftTaxResult;
-  // 화면 결과뷰와 동일 합성: estateItems = form.giftItems + form.stockItems
+  // 화면 결과뷰와 동일 합성: estateItems = form.giftItems + form.stockItems + 활성 모드 정제(간편평가의 잔존 V2 제외 — U-05)
   const estateItemsArr: EstateItem[] = [
     ...((inputData?.giftItems as unknown as EstateItem[]) ?? []),
     ...((inputData?.stockItems as unknown as EstateItem[]) ?? []),
-  ];
+  ].map(resolveActiveUnlistedValuation);
   const priorGiftsArr = (inputData?.priorGifts as unknown as PriorGift[]) ?? [];
   const giftDateStr = str(inputData?.giftDate);
   // 현 증여자 — 폼 키 `donor`(부표1 A24 행 §47② 합산 판정, 화면과 같다)
