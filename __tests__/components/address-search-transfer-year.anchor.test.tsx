@@ -76,15 +76,16 @@ const rows = (notice2021: string, estimated = false, notice2020 = "2020-04-29"):
 });
 
 /** 주소 검색·세대 목록·세대 단위 연도별 조회를 나눠 답한다. 세대 단위 조회의 요청 연도를 순서대로 남긴다. */
-function stubFetch(r: Record<string, Row>, gate?: Promise<void>) {
+function stubFetch(r: Record<string, Row>, gate?: Promise<void>, result: typeof RESULT = RESULT, unitThrows = false) {
   const unitYears: string[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-    if (String(url).includes("/api/address/search")) return { ok: true, json: async () => ({ results: [RESULT] }) };
+    if (String(url).includes("/api/address/search")) return { ok: true, json: async () => ({ results: [result] }) };
     const sp = new URL(url, "http://x").searchParams;
     if (!sp.get("ho")) return { ok: true, json: async () => ({ units: [LIST_UNIT] }) };
     const year = sp.get("year") ?? "";
     unitYears.push(year);
     if (gate) await gate;
+    if (unitThrows) throw new Error("network");
     const hit = r[year];
     if (!hit) return { ok: false, json: async () => ({ error: { code: "PRICE_NOT_FOUND", message: "없음" } }) };
     return { ok: true, json: async () => ({ priceType: "apart_housing_price", exclusiveArea: 84.9, ...hit }) };
@@ -286,5 +287,79 @@ describe("buildHouseAddressPatch — 공시가격을 쓰면 연도도 함께 쓴
     const p = buildHouseAddressPatch(base);
     expect("officialPrice" in p).toBe(false);
     expect("officialPriceYear" in p).toBe(false);
+  });
+});
+
+/* ══ 보정 — 조회 대기 중 직접 입력·세대 조회 출처·못 채웠을 때 안내 ══════════════════ */
+
+const priceInput = () => screen.getByRole("textbox", { name: "공시가격" });
+const pendingHint = () => screen.queryByText(/양도일 현재 공시가격을 조회하는 중입니다/);
+const missingHint = () => screen.queryByText(/양도일 현재 공시된 공시가격을 찾지 못했습니다/);
+const noRefHint = () => screen.queryByText(/양도일이 없어 공시가격을 채우지 않았습니다/);
+
+describe("보정 — 주소 경로 공시가격 조회 대기·실패", () => {
+  it("🔴 조회를 기다리는 사이 공시가격을 직접 입력하면 늦은 응답이 덮지 않는다 · 기다리는 동안 「조회 중」 안내", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    stubFetch(rows("2021-04-29"), gate);
+    const ref = renderEditor("2021-03-15");
+    await pickAddressAndHo();
+    await waitFor(() => expect(ref.h.addressHo).toBe("101"));
+    expect(pendingHint()).not.toBeNull();
+    fireEvent.change(priceInput(), { target: { value: "123000000" } });
+    expect(ref.h.officialPrice).toBe("123000000");
+    await act(async () => { release(); await gate; });
+    await act(async () => {});
+    expect(ref.h.officialPrice).toBe("123000000");
+    expect(ref.h.officialPriceYear).toBe("");
+    expect(ref.h.addressLookupFilled).toBe(false);
+    expect(pendingHint()).toBeNull();
+  });
+
+  it("🔴 검색 결과의 지번이 비고 PNU만 있어도 세대 목록과 같은 출처(PNU)로 공시가격을 조회해 채운다", async () => {
+    const unitYears = stubFetch(rows("2021-04-29"), undefined, { ...RESULT, jibun: "" });
+    const ref = renderEditor("2021-03-15");
+    await pickAddressAndHo();
+    await waitFor(() => expect(ref.h.officialPrice).toBe("290000000"));
+    expect(ref.h.officialPriceYear).toBe("2020");
+    expect(unitYears).toEqual(["2020", "2021"]);
+  });
+
+  it("🔴 해당 연도 자료가 없으면 칸을 비운 채 안내한다 · 빈 칸에 공시가격 「조회값」 배지를 달지 않는다", async () => {
+    stubFetch({});
+    const ref = renderEditor("2021-03-15", { officialPrice: "500000000", officialPriceYear: "2019", addressLookupFilled: true });
+    await pickAddressAndHo();
+    await waitFor(() => expect(missingHint()).not.toBeNull());
+    expect(ref.h.officialPrice).toBe("");
+    expect(pendingHint()).toBeNull();
+    // 「조회값」 배지는 전용면적(조회로 채움) 한 곳뿐이다
+    expect(screen.getAllByText(/^조회값/)).toHaveLength(1);
+  });
+
+  it("🔴 세대 단위 조회가 실패해도 같은 안내", async () => {
+    stubFetch(rows("2021-04-29"), undefined, RESULT, true);
+    const ref = renderEditor("2021-03-15");
+    await pickAddressAndHo();
+    await waitFor(() => expect(missingHint()).not.toBeNull());
+    expect(ref.h.officialPrice).toBe("");
+  });
+
+  it("🔴 양도일이 없으면 채우지 않은 이유를 안내하고, 양도일을 넣으면 안내를 거둔다", async () => {
+    stubFetch(rows("2021-04-29"));
+    const ref = renderEditor(undefined);
+    await pickAddressAndHo();
+    await waitFor(() => expect(ref.h.addressHo).toBe("101"));
+    expect(noRefHint()).not.toBeNull();
+    act(() => ref.rerender("2021-03-15"));
+    expect(noRefHint()).toBeNull();
+  });
+
+  it("안내는 공시가격을 채우면 사라진다(찾음 — 안내 없음)", async () => {
+    stubFetch(rows("2021-04-29"));
+    const ref = renderEditor("2021-03-15");
+    await pickAddressAndHo();
+    await waitFor(() => expect(ref.h.officialPrice).toBe("290000000"));
+    expect(pendingHint()).toBeNull();
+    expect(missingHint()).toBeNull();
   });
 });

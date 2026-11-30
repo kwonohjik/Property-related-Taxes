@@ -52,6 +52,12 @@ export interface UnitPriceAsOf {
 }
 
 /**
+ * `unitPriceAsOf` 모드의 호 선택 공시가격 조회 상태(`onUnitPriceStatus`) — "pending"(조회 중) · "found"(채움) ·
+ * "missing"(자료 없음·조회 실패 — 칸은 빈 채) · "no-ref"(기준일 없음 — 채우지 않음)
+ */
+export type UnitPriceStatus = "pending" | "found" | "missing" | "no-ref";
+
+/**
  * 세대로 고를 수 있는 행이 있는가 — **동 또는 호가 있는 행**.
  *
  * 개별주택(단독주택) 공시가격은 동·호가 빈 행으로 온다(`route.ts` 개별주택 fallback).
@@ -134,16 +140,22 @@ interface AddressSearchProps {
    *   추정 공시일이면 바꾸지 않는다.
    * - `null`: 기준일이 없다 — 공시가격을 채우지 않는다.
    * 호 선택 발화는 먼저 `standardPriceYear: ""`(가격 없음)로 나가고, 조회가 끝나면 가격·연도·공시일을 실어 한 번 더 나간다.
-   * 그 사이 주소·동·호·기준을 바꾸면 늦은 응답은 버린다.
+   * 그 사이 주소·동·호·기준을 바꾸면 늦은 응답은 버린다. 조회 상태는 `onUnitPriceStatus`로 알린다.
    * 다른 보유 주택 모달(§167의3①1호 「양도 당시」 기준시가 · 사용자 결정 2026-11-30 (나))이 양도일 기준으로 넘긴다.
    */
   unitPriceAsOf?: UnitPriceAsOf | null;
+  /**
+   * `unitPriceAsOf` 모드에서만 부른다 — 호 선택 직후 "pending"/"no-ref", 조회가 끝나면 "found"(가격 발화 뒤)/"missing".
+   * 늦은 응답(순번이 바뀐 조회)은 알리지 않는다. 호출부는 이 값으로 칸이 빈 이유를 안내하고, 기다리는 사이 칸을 직접 고쳤으면
+   * 뒤따르는 가격 발화를 받지 않는다(다른 보유 주택 모달).
+   */
+  onUnitPriceStatus?: (status: UnitPriceStatus) => void;
 }
 
 /** 세대 목록 조회 결과 — 「없음」은 응답으로 확정된 경우뿐이다. */
 type UnitsOutcome = "found" | "none" | "failed";
 
-export function AddressSearch({ value, onChange, className, disabled, disableUnits, onUnitsResolved, knownHasUnits, hideDetailInput, unitPriceAsOf }: AddressSearchProps) {
+export function AddressSearch({ value, onChange, className, disabled, disableUnits, onUnitsResolved, knownHasUnits, hideDetailInput, unitPriceAsOf, onUnitPriceStatus }: AddressSearchProps) {
   const [query, setQuery] = useState(value.road || value.jibun || "");
   const [results, setResults] = useState<AddressResult[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -169,6 +181,11 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
    * 옛 선택·옛 기준으로 받은 응답이라 채우지 않는다(`HousePriceYearLookup` seqRef와 같은 처리 · store가 아니라 ref만 올린다).
    */
   const priceSeqRef = useRef(0);
+  /**
+   * 세대 목록을 불러온 pnu·jibun(`loadUnits` 인자) — 호 공시가격 조회도 이 출처를 쓴다. `value`에는 pnu를 넘기지 않는 호출부가
+   * 있어(다른 보유 주택 모달) 지번이 빈 검색 결과면 목록은 PNU로 나오는데 가격 조회는 파라미터를 못 만들었다.
+   */
+  const unitsSourceRef = useRef({ pnu: "", jibun: "" });
   const asOfKey = unitPriceAsOf ? `${unitPriceAsOf.year}|${unitPriceAsOf.referenceDate}` : String(unitPriceAsOf);
   useEffect(() => {
     priceSeqRef.current += 1;
@@ -241,6 +258,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
   }
 
   async function loadUnits(pnu: string, jibun: string): Promise<UnitsOutcome> {
+    unitsSourceRef.current = { pnu, jibun };
     setUnitsLoading(true);
     setUnits([]);
     try {
@@ -284,7 +302,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
     ho: string,
     asOf: UnitPriceAsOf,
   ): Promise<{ price: number; year: string; notice: string } | null> {
-    const base = unitsBaseParams(value.pnu ?? "", value.jibun);
+    const base = unitsBaseParams(unitsSourceRef.current.pnu, unitsSourceRef.current.jibun);
     if (!base) return null;
     if (dong) base.set("dong", dong);
     base.set("ho", ho);
@@ -558,10 +576,15 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
                 const seq = ++priceSeqRef.current;
                 const pending: AddressValue = { ...picked, standardPrice: undefined, standardPriceYear: "", standardPriceNotice: "" };
                 onChange(pending);
+                onUnitPriceStatus?.(unitPriceAsOf ? "pending" : "no-ref");
                 if (!unitPriceAsOf) return;
                 const dong = selectedDong;
                 void fetchUnitPriceAsOf(dong, ho, unitPriceAsOf).then((hit) => {
-                  if (!hit || seq !== priceSeqRef.current) return;
+                  if (seq !== priceSeqRef.current) return;
+                  if (!hit) {
+                    onUnitPriceStatus?.("missing");
+                    return;
+                  }
                   // 면적은 위에서 이미 알렸다 — 그 사이 직접 고친 면적을 덮지 않게 싣지 않는다
                   onChange({
                     ...pending,
@@ -570,6 +593,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
                     standardPriceYear: hit.year,
                     standardPriceNotice: hit.notice,
                   });
+                  onUnitPriceStatus?.("found");
                 });
               }}
             />

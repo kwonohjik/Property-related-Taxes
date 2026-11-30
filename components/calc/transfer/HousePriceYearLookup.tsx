@@ -202,7 +202,8 @@ export function HousePriceYearLookup({ house, transferDate, onUpdate, addressFil
     <div className="space-y-1 sm:col-span-3">
       <div className="flex items-center gap-2">
         <label className="text-caption text-muted-foreground font-medium">공시가격</label>
-        {house.addressLookupFilled && (
+        {/* 칸이 비면 달지 않는다 — 주소 경로가 가격을 비워도 면적을 채운 플래그(addressLookupFilled)는 남는다 */}
+        {house.addressLookupFilled && !!house.officialPrice && (
           <span className="text-micro rounded-full bg-green-100 px-1.5 py-0.5 text-green-800 dark:bg-green-900/40 dark:text-green-300">
             조회값{house.officialPriceYear ? ` ${house.officialPriceYear}년` : ""}
           </span>

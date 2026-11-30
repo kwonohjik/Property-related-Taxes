@@ -7,7 +7,7 @@
  * `HouseEntryEditor.tsx`에서 옮겼다(800줄 정책 — 기회주의적 분리). 정책은 그 파일 머리 주석과 같다.
  */
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
@@ -15,6 +15,7 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { AddressSearch, type AddressValue } from "@/components/ui/address-search";
+import type { UnitPriceStatus } from "@/components/ui/address-search";
 import { HousePriceYearLookup } from "@/components/calc/transfer/HousePriceYearLookup";
 import { resolveLookupYear } from "@/components/calc/transfer/HousePriceYearLookup";
 import type { AddressPriceFill } from "@/components/calc/transfer/HousePriceYearLookup";
@@ -49,7 +50,16 @@ export function HouseEntryBasicInfoSection({
    * `n`은 호 선택 공시가격 발화(비움 포함)마다 올려 위젯을 새로 그린다 — 직전의 수동 연도·조회 기록이 남지 않게.
    */
   const [addressFill, setAddressFill] = useState<{ n: number; fill: AddressPriceFill | null }>({ n: 0, fill: null });
+  /** 소재지 호 선택 공시가격 조회 상태 — 칸이 빈 이유 안내용(그때의 양도일과 같을 때만 보인다 · store에 쓰지 않는다) */
+  const [priceStatus, setPriceStatus] = useState<{ status: UnitPriceStatus; td: string } | null>(null);
+  /**
+   * 호 선택 공시가격 조회를 기다리는 중인가 — 그 사이 공시가격 칸을 직접 고치거나 위젯으로 조회하면 내린다. 내려가 있으면
+   * 늦게 온 가격 발화를 받지 않는다(사용자가 넣은 값을 덮지 않게). `onChange` 클로저는 선택 시점의 `house`를 들고 있어 ref로 본다.
+   */
+  const awaitingPriceRef = useRef(false);
   const td = transferDate ?? "";
+  const shownPriceStatus =
+    priceStatus && priceStatus.td === td && house.addressHo && !house.officialPrice ? priceStatus.status : null;
   return (
     <ToneCard tone="sky" sectionNum="①" bodyClassName="space-y-2.5" title="기본 정보">
 
@@ -72,9 +82,17 @@ export function HouseEntryBasicInfoSection({
             } satisfies AddressValue
           }
           // §167의3①1호 기준시가는 「양도 당시」(영 §164③ 직전 기준시가) — 호 선택 공시가격을 위젯과 같은 연도 규칙으로 채운다.
-          // 양도일이 없으면 채우지 않는다(사용자 결정 2026-11-30 (나)).
+          // 양도일이 없으면 채우지 않는다 — 맞는 연도를 정할 수 없고 빈 값은 ⑧이 막는다(구현 판단 · 결정 (나) 후속).
           unitPriceAsOf={/^\d{4}-\d{2}-\d{2}$/.test(td) ? { year: resolveLookupYear(td), referenceDate: td } : null}
+          onUnitPriceStatus={(status) => {
+            // 조회가 끝났는데 그 사이 칸을 직접 고쳤다 — 안내를 띄우지 않는다
+            if ((status === "found" || status === "missing") && !awaitingPriceRef.current) return;
+            awaitingPriceRef.current = status === "pending";
+            setPriceStatus({ status, td });
+          }}
           onChange={(v) => {
+            // 조회 뒤의 가격 발화인데 기다리는 사이 칸을 직접 고쳤다(입력·위젯 조회) — 사용자 값을 덮지 않는다
+            if (v.standardPrice != null && !awaitingPriceRef.current) return;
             onUpdate(buildHouseAddressPatch(v, house.regionCode));
             if (v.standardPriceYear !== undefined) {
               const fill =
@@ -88,6 +106,19 @@ export function HouseEntryBasicInfoSection({
         <p className="text-micro text-muted-foreground">
           공동주택은 동/호 선택 시 양도일 현재 공시된 공시가격·전유면적이 자동 입력됩니다 (개별주택은 수동 입력).
         </p>
+        {shownPriceStatus === "pending" && (
+          <p className="text-caption text-muted-foreground">양도일 현재 공시가격을 조회하는 중입니다…</p>
+        )}
+        {shownPriceStatus === "missing" && (
+          <p className="text-caption text-amber-700 dark:text-amber-300">
+            양도일 현재 공시된 공시가격을 찾지 못했습니다 — 아래 공시가격 칸에서 연도를 골라 조회하거나 직접 입력하세요.
+          </p>
+        )}
+        {shownPriceStatus === "no-ref" && (
+          <p className="text-caption text-amber-700 dark:text-amber-300">
+            양도일이 없어 공시가격을 채우지 않았습니다 — 양도일을 입력한 뒤 아래 공시가격 칸에서 조회하거나 직접 입력하세요.
+          </p>
+        )}
         <DesignatedDistrictQuestion
           regionCode={house.regionCode}
           value={house.inDesignatedDistrict}
@@ -181,7 +212,14 @@ export function HouseEntryBasicInfoSection({
           key={addressFill.n}
           house={house}
           transferDate={transferDate}
-          onUpdate={onUpdate}
+          onUpdate={(patch) => {
+            // 칸을 직접 고치거나 위젯으로 조회했다 — 주소 경로의 기다리던 조회는 이 값을 덮지 않는다(위 awaitingPriceRef)
+            if ("officialPrice" in patch) {
+              awaitingPriceRef.current = false;
+              setPriceStatus(null);
+            }
+            onUpdate(patch);
+          }}
           addressFill={addressFill.fill}
         />
       </div>
