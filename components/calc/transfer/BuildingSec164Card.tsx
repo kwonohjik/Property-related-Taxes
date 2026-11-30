@@ -107,7 +107,7 @@ export function BuildingSec164Card(props: {
       label: "최초공시일",
       year: yearOf(firstRef),
       // 아래 최초공시 공시지가 칸이 실제로 채운 연도(조회 기록 — 결정 5). 모르면 종전 고정 경계.
-      landPriceYear: filledLandPriceYearOf(firstRef, asset.inhHouseValLandPricePerSqmAtFirst, asset.landPriceLookupFills?.inhHouseValLandPricePerSqmAtFirst),
+      landPriceYear: filledLandPriceYearOf(firstRef, asset.inhHouseValLandPricePerSqmAtFirst, asset.inhHouseValLandPricePerSqmAtFirstLookupFill),
       landPricePerM2: asset.inhHouseValLandPricePerSqmAtFirst,
     },
   ];
@@ -191,7 +191,7 @@ export function BuildingSec164Card(props: {
             referenceDate={firstRef}
             pricePerSqm={asset.inhHouseValLandPricePerSqmAtFirst}
             onPricePerSqmChange={(v: string) => onChange({ inhHouseValLandPricePerSqmAtFirst: v })}
-            onLookupFill={(v, f) => onChange(landPriceFillPatch(asset, "inhHouseValLandPricePerSqmAtFirst", v, f))}
+            onLookupFill={(v, f) => onChange(landPriceFillPatch("inhHouseValLandPricePerSqmAtFirst", v, f))}
             area={area || undefined}
             jibun={asset.addressJibun || undefined}
           />

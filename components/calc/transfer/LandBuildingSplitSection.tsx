@@ -172,7 +172,7 @@ export function PartAcqStdPrice(props: {
           pricePerSqm={asset.standardPricePerSqmAtAcq}
           onPricePerSqmChange={(v) => onChange({ standardPricePerSqmAtAcq: v })}
           // 채운 연도를 함께 남긴다 — 건물 계산기 위치지수 공유 판정(`sharesAcqLandPriceYear`)이 그 연도를 읽는다(결정 5)
-          onLookupFill={(v, f) => onChange(landPriceFillPatch(asset, "standardPricePerSqmAtAcq", v, f))}
+          onLookupFill={(v, f) => onChange(landPriceFillPatch("standardPricePerSqmAtAcq", v, f))}
           area={parseDecimal(asset.acquisitionArea) || undefined}
           referenceDate={asset.landAcquisitionDate}
           jibun={asset.addressJibun}

@@ -150,7 +150,6 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
    * 공시지가 prefill: 취득 ≤2000이면 모달 칸이 2001.1.1 기준(위치지수 전용)이라
    * 취득당시 토지값(`cbLandPricePerSqmAtAcq`)을 넣지 않는다 — 트랙이 다르다(§4.3-4).
    */
-  const fills = asset.landPriceLookupFills;
   const acqLandPrefill = isAcq2001LocationIndexTrack(acqYear) ? "" : asset.cbLandPricePerSqmAtAcq;
   const batchPoints = useMemo(
     () => [
@@ -160,25 +159,26 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
         year: acqYear,
         // 공시지가 기준연도 — 아래 ② 공시지가 칸(referenceDate=취득일)이 **실제로 채운 연도**(조회 기록 · 결정 5).
         // 기록이 없거나 칸 값이 기록과 다르면 종전 5/31 고정 경계.
-        landPriceYear: filledLandPriceYearOf(asset.acquisitionDate, acqLandPrefill, fills?.cbLandPricePerSqmAtAcq),
+        landPriceYear: filledLandPriceYearOf(asset.acquisitionDate, acqLandPrefill, asset.cbLandPricePerSqmAtAcqLookupFill),
         landPricePerM2: acqLandPrefill,
       },
       {
         key: "firstDisclosure" as const,
         label: "최초고시(2005)",
         year: COMMERCIAL_FIRST_DISCLOSURE_YEAR,
-        landPriceYear: filledLandPriceYearOf(COMMERCIAL_FIRST_DISCLOSURE_DATE, asset.cbLandPricePerSqmAtFirst, fills?.cbLandPricePerSqmAtFirst),
+        landPriceYear: filledLandPriceYearOf(COMMERCIAL_FIRST_DISCLOSURE_DATE, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtFirstLookupFill),
         landPricePerM2: asset.cbLandPricePerSqmAtFirst,
       },
       {
         key: "transfer" as const,
         label: "양도시",
         year: transYear,
-        landPriceYear: filledLandPriceYearOf(transferDate, asset.cbLandPricePerSqmAtTransfer, fills?.cbLandPricePerSqmAtTransfer),
+        landPriceYear: filledLandPriceYearOf(transferDate, asset.cbLandPricePerSqmAtTransfer, asset.cbLandPricePerSqmAtTransferLookupFill),
         landPricePerM2: asset.cbLandPricePerSqmAtTransfer,
       },
     ],
-    [acqYear, transYear, transferDate, asset.acquisitionDate, acqLandPrefill, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtTransfer, fills],
+    [acqYear, transYear, transferDate, asset.acquisitionDate, acqLandPrefill, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtTransfer,
+      asset.cbLandPricePerSqmAtAcqLookupFill, asset.cbLandPricePerSqmAtFirstLookupFill, asset.cbLandPricePerSqmAtTransferLookupFill],
   );
 
   /**
@@ -335,7 +335,7 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                 data-field="cbLandPricePerSqmAtAcq"
                 pricePerSqm={asset.cbLandPricePerSqmAtAcq || pre1990LandAtAcq}
                 onPricePerSqmChange={(v) => onChange({ cbLandPricePerSqmAtAcq: v })}
-                onLookupFill={(v, f) => onChange(landPriceFillPatch(asset, "cbLandPricePerSqmAtAcq", v, f))}
+                onLookupFill={(v, f) => onChange(landPriceFillPatch("cbLandPricePerSqmAtAcq", v, f))}
                 area={parseFloat(asset.cbLandArea || "0") || undefined}
                 referenceDate={asset.acquisitionDate || undefined}
                 jibun={asset.addressJibun || undefined}
@@ -359,7 +359,7 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                   data-field="cbLandPricePerSqmAtFirst"
                   pricePerSqm={asset.cbLandPricePerSqmAtFirst}
                   onPricePerSqmChange={(v) => onChange({ cbLandPricePerSqmAtFirst: v })}
-                  onLookupFill={(v, f) => onChange(landPriceFillPatch(asset, "cbLandPricePerSqmAtFirst", v, f))}
+                  onLookupFill={(v, f) => onChange(landPriceFillPatch("cbLandPricePerSqmAtFirst", v, f))}
                   area={parseFloat(asset.cbLandArea || "0") || undefined}
                   referenceDate="2005-01-01"
                   jibun={asset.addressJibun || undefined}
@@ -376,7 +376,7 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                 data-field="cbLandPricePerSqmAtTransfer"
                 pricePerSqm={asset.cbLandPricePerSqmAtTransfer}
                 onPricePerSqmChange={(v) => onChange({ cbLandPricePerSqmAtTransfer: v })}
-                onLookupFill={(v, f) => onChange(landPriceFillPatch(asset, "cbLandPricePerSqmAtTransfer", v, f))}
+                onLookupFill={(v, f) => onChange(landPriceFillPatch("cbLandPricePerSqmAtTransfer", v, f))}
                 area={parseFloat(asset.cbLandArea || "0") || undefined}
                 referenceDate={transferDate || undefined}
                 jibun={asset.addressJibun || undefined}

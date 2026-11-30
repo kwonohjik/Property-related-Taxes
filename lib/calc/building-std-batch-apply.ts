@@ -19,6 +19,7 @@
 
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { LandPriceFillField } from "@/lib/stores/calc-wizard-asset";
+import type { LandPriceFillKey } from "@/lib/stores/calc-wizard-asset";
 import type { LandPriceFill } from "@/lib/utils/land-price-year";
 import type {
   MultiPointStdPriceApply,
@@ -53,7 +54,7 @@ export function landPriceYearOf(date: string | undefined): number | undefined {
 }
 
 /**
- * 칸 값이 조회로 채운 값 그대로일 때만 그 조회 기록(`AssetForm.landPriceLookupFills`) — 아니면 undefined.
+ * 칸 값이 조회로 채운 값 그대로일 때만 그 조회 기록(`AssetForm[`${칸}LookupFill`]` · `landPriceFillOf`) — 아니면 undefined.
  * 칸을 직접 고쳤거나 다른 칸이 덮었으면 기록의 연도는 칸 값의 연도가 아니다.
  */
 export function validLandPriceFill(fill: LandPriceFill | undefined, price: string | undefined): LandPriceFill | undefined {
@@ -88,21 +89,28 @@ export function applicableLandPriceYear(date: string | undefined, fill?: LandPri
   return /^\d{8}$/.test(notice) && notice <= date!.replace(/-/g, "") ? Number(dy) : y;
 }
 
-/** 토지 공시지가 칸 조회 → 값과 조회 기록을 **한 patch**로(연속 setter의 stale spread 방지 — 단일 배치 patch 규율). */
-export function landPriceFillPatch(
-  asset: Pick<AssetForm, "landPriceLookupFills">,
+/** 칸(`field`)의 조회 기록 — 칸 값과 맞는지는 읽는 쪽(`validLandPriceFill`·`filledLandPriceYearOf`)이 본다. */
+export function landPriceFillOf(
+  asset: Partial<Pick<AssetForm, LandPriceFillKey>>,
   field: LandPriceFillField,
-  value: string,
-  fill: LandPriceFill,
-): Partial<AssetForm> {
-  return { [field]: value, landPriceLookupFills: { ...asset.landPriceLookupFills, [field]: fill } };
+): LandPriceFill | undefined {
+  return asset[`${field}LookupFill` as LandPriceFillKey];
+}
+
+/**
+ * 토지 공시지가 칸 조회 → 값과 그 칸의 조회 기록을 **한 patch**로(연속 setter의 stale spread 방지 — 단일 배치 patch 규율).
+ * 기록은 칸마다 평면 키라 다른 칸의 기록을 싣지 않는다 — 같은 자산의 두 칸 조회가 겹쳐도 늦게 끝난 patch가 먼저 끝난
+ * 칸의 기록을 지우지 않는다(자산 patch는 얕은 병합).
+ */
+export function landPriceFillPatch(field: LandPriceFillField, value: string, fill: LandPriceFill): Partial<AssetForm> {
+  return { [field]: value, [`${field}LookupFill` as LandPriceFillKey]: fill } as Partial<AssetForm>;
 }
 
 /** 취득시 토지 칸(`standardPricePerSqmAtAcq`)의 유효한 조회 기록 — `sharesAcqLandPriceYear` 두 번째 인자. */
 export function acqLandPriceFillOf(
-  asset: Pick<AssetForm, "standardPricePerSqmAtAcq" | "landPriceLookupFills">,
+  asset: Pick<AssetForm, "standardPricePerSqmAtAcq" | "standardPricePerSqmAtAcqLookupFill">,
 ): LandPriceFill | undefined {
-  return validLandPriceFill(asset.landPriceLookupFills?.standardPricePerSqmAtAcq, asset.standardPricePerSqmAtAcq);
+  return validLandPriceFill(asset.standardPricePerSqmAtAcqLookupFill, asset.standardPricePerSqmAtAcq);
 }
 
 /**

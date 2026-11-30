@@ -71,7 +71,7 @@ import type { AcqPriceConversionFormSlice } from "./calc-wizard-asset-acq-conver
 import type { RentalHousingExceptionFormSlice } from "./calc-wizard-asset-rental-exception";
 import type { PreDeemedPurchaseFormSlice } from "./calc-wizard-asset-pre-deemed-purchase";
 import type { LandPriceFill } from "@/lib/utils/land-price-year";
-/** 조회 기록(`landPriceLookupFills`)을 남기는 토지 공시지가 칸 — 형제 경로가 그 칸의 채운 연도를 읽는 곳만 */
+/** 조회 기록(`${칸}LookupFill`)을 남기는 토지 공시지가 칸 — 형제 경로가 그 칸의 채운 연도를 읽는 곳만 */
 export type LandPriceFillField =
   | "standardPricePerSqmAtAcq"
   | "cbLandPricePerSqmAtAcq"
@@ -80,8 +80,18 @@ export type LandPriceFillField =
   | "inhHouseValLandPricePerSqmAtInheritance"
   | "inhHouseValLandPricePerSqmAtFirst"
   | "inhHouseValLandPricePerSqmAtTransfer";
+/** 칸의 조회 기록 키 — 칸 하나에 평면 키 하나 */
+export type LandPriceFillKey<F extends LandPriceFillField = LandPriceFillField> = `${F}LookupFill`;
+/**
+ * 토지 공시지가 칸이 조회로 채운 기록 — 칸(필드)별(UI 전용, 엔진 미전송 · 결정 5). 형제 경로(일괄 계산기 공시지가
+ * 기준연도·`sharesAcqLandPriceYear`)가 고정 경계 대신 칸이 실제로 채운 연도를 읽는다. 기록 값과 칸 값이 다르거나
+ * 없으면(직접 입력·옛 이력·stale 저장분 `undefined`) 종전 고정 경계. 읽기·쓰기: `lib/calc/building-std-batch-apply.ts`.
+ * 칸마다 평면 키인 이유: 중첩 map 하나로 두면 같은 자산의 두 칸 조회가 겹칠 때 늦게 끝난 patch가 클릭 시점 렌더의
+ * map을 펼쳐 먼저 끝난 칸의 기록을 지운다(자산 patch는 얕은 병합).
+ */
+export type LandPriceLookupFillSlice = { [F in LandPriceFillField as LandPriceFillKey<F>]?: LandPriceFill };
 
-export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice, InheritanceAcquisitionFormSlice, NblOtherFormSlice, GeneralBuildingFormSlice, PartialAreaApportionFormSlice, NblJudgmentFormSlice, CommercialBuildingFormSlice, UsageConversionFormSlice, SellingHouseOriginFormSlice, HousingExcessFormSlice, SplitAcquisitionFormSlice, AcqPriceConversionFormSlice, RentalHousingExceptionFormSlice, PreDeemedPurchaseFormSlice {
+export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice, InheritanceAcquisitionFormSlice, NblOtherFormSlice, GeneralBuildingFormSlice, PartialAreaApportionFormSlice, NblJudgmentFormSlice, CommercialBuildingFormSlice, UsageConversionFormSlice, SellingHouseOriginFormSlice, HousingExcessFormSlice, SplitAcquisitionFormSlice, AcqPriceConversionFormSlice, RentalHousingExceptionFormSlice, PreDeemedPurchaseFormSlice, LandPriceLookupFillSlice {
   assetId: string;
   assetLabel: string;
   /**
@@ -654,12 +664,6 @@ export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice
   standardPricePerSqmAtAcq: string;
   /** 양도 시점 ㎡당 공시지가 (원/㎡, 토지·비주거건물 전용) */
   standardPricePerSqmAtTransfer: string;
-  /**
-   * 토지 공시지가 칸이 조회로 채운 기록 — 칸(필드)별(UI 전용, 엔진 미전송 · 결정 5). 형제 경로(일괄 계산기 공시지가
-   * 기준연도·`sharesAcqLandPriceYear`)가 고정 경계 대신 칸이 실제로 채운 연도를 읽는다. 기록 값과 칸 값이 다르거나
-   * 없으면(직접 입력·옛 이력·stale 저장분 `undefined`) 종전 고정 경계 — 접근부 `?.`. 읽기·쓰기: `lib/calc/building-std-batch-apply.ts`.
-   */
-  landPriceLookupFills?: Partial<Record<LandPriceFillField, LandPriceFill>>;
 
   // ── 상속 주택 환산·1990.8.30. 이전 토지 환산 → AcqPriceConversionFormSlice (calc-wizard-asset-acq-conversion.ts) ──
 

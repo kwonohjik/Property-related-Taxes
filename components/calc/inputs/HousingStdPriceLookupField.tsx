@@ -14,6 +14,8 @@
  */
 
 import { useState } from "react";
+import { useRef } from "react";
+import { useEffect } from "react";
 import {
   Select,
   SelectContent,
@@ -89,6 +91,15 @@ export function HousingStdPriceLookupField({
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [priceType, setPriceType] = useState<string | null>(null);
   const [filled, setFilled] = useState<FilledInfo | null>(null);
+  /**
+   * 조회 순번 — 조회를 시작할 때와 기준일이 바뀔 때 올린다. await 뒤 순번이 바뀌었으면 그 응답은 옛 기준일로 받은
+   * 것이라 칸에 채우지 않는다(`useStandardPriceLookup` seqRef·invalidate와 같은 처리 — 같은 기준일에 두 주택 위젯이
+   * 같은 결과를 내도록 · 결정 4). store가 아니라 ref만 올린다.
+   */
+  const seqRef = useRef(0);
+  useEffect(() => {
+    seqRef.current += 1;
+  }, [referenceDate]);
 
   // 주택가격은 4/30까지 공시 — 토지용(5/31) 추천을 쓰면 5월 기준일에 전년도가 「자동」으로 잡힌다 (US-32)
   const options = referenceDate ? housingPriceYearOptions(referenceDate) : [];
@@ -116,6 +127,7 @@ export function HousingStdPriceLookupField({
 
   async function handleLookup() {
     if (!jibun || !effectiveYear) return;
+    const seq = ++seqRef.current;
     setIsLookingUp(true);
     setLookupError(null);
     try {
@@ -145,6 +157,10 @@ export function HousingStdPriceLookupField({
               upgraded = true;
             }
           } catch { /* 당해분 확인 실패 — 앞 연도 값을 그대로 쓴다 */ }
+        }
+        if (seq !== seqRef.current) {
+          setLookupError("조회하는 사이 기준일이 바뀌어 결과를 채우지 않았습니다 — 다시 조회하세요.");
+          return;
         }
         // ⚠️ 총액(원) 직접 세팅 — 면적곱 금지 (주택 공시가격은 총액)
         onChange(String(json.price));

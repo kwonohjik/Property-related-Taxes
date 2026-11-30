@@ -167,30 +167,29 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
     const acqLandPerM2 =
       acqYear != null && acqYear <= 2000 ? "" : asset.inhHouseValLandPricePerSqmAtInheritance;
     // 공시지가 기준연도(5/31 공시)는 고시 체계 연도와 별개 축 — 아래 각 시점 공시지가 칸이 **실제로 채운 연도**를
-    // 싣는다(조회 기록 `landPriceLookupFills` — 당해분 재조회로 고정 경계보다 한 해 뒤일 수 있다 · 결정 5).
+    // 싣는다(조회 기록 `${칸}LookupFill` — 당해분 재조회로 고정 경계보다 한 해 뒤일 수 있다 · 결정 5).
     // 기록이 없거나 칸 값이 기록과 다르면 종전 고정 경계(referenceDate 동일).
-    const fills = asset.landPriceLookupFills;
     return [
       {
         key: "acquisition" as const,
         // 취득원인을 따른다 — 증여에도 「상속」으로 고정돼 있었다(F-47, 2026-11-30 리뷰). 형제 BuildingSec164Card와 같은 축.
         label: `취득시(${causeLabel})`,
         year: acqYear,
-        landPriceYear: filledLandPriceYearOf(inheritanceDate, acqLandPerM2, fills?.inhHouseValLandPricePerSqmAtInheritance),
+        landPriceYear: filledLandPriceYearOf(inheritanceDate, acqLandPerM2, asset.inhHouseValLandPricePerSqmAtInheritanceLookupFill),
         landPricePerM2: acqLandPerM2,
       },
       {
         key: "firstDisclosure" as const,
         label: "최초공시일",
         year: yearOf(firstRef),
-        landPriceYear: filledLandPriceYearOf(firstRef, asset.inhHouseValLandPricePerSqmAtFirst, fills?.inhHouseValLandPricePerSqmAtFirst),
+        landPriceYear: filledLandPriceYearOf(firstRef, asset.inhHouseValLandPricePerSqmAtFirst, asset.inhHouseValLandPricePerSqmAtFirstLookupFill),
         landPricePerM2: asset.inhHouseValLandPricePerSqmAtFirst,
       },
       {
         key: "transfer" as const,
         label: "양도시",
         year: yearOf(transferDate),
-        landPriceYear: filledLandPriceYearOf(transferDate, asset.inhHouseValLandPricePerSqmAtTransfer, fills?.inhHouseValLandPricePerSqmAtTransfer),
+        landPriceYear: filledLandPriceYearOf(transferDate, asset.inhHouseValLandPricePerSqmAtTransfer, asset.inhHouseValLandPricePerSqmAtTransferLookupFill),
         landPricePerM2: asset.inhHouseValLandPricePerSqmAtTransfer,
       },
     ];
@@ -202,7 +201,9 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
     asset.inhHouseValLandPricePerSqmAtInheritance,
     asset.inhHouseValLandPricePerSqmAtFirst,
     asset.inhHouseValLandPricePerSqmAtTransfer,
-    asset.landPriceLookupFills,
+    asset.inhHouseValLandPricePerSqmAtInheritanceLookupFill,
+    asset.inhHouseValLandPricePerSqmAtFirstLookupFill,
+    asset.inhHouseValLandPricePerSqmAtTransferLookupFill,
   ]);
 
   // F1: 산출값을 3필드에 단일 onChange patch로 병합(3연속 호출 아님 — stale-clobber 차단).
@@ -310,7 +311,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
           referenceDate={transferDate ?? ""}
           pricePerSqm={asset.inhHouseValLandPricePerSqmAtTransfer}
           onPricePerSqmChange={(v: string) => onChange({ inhHouseValLandPricePerSqmAtTransfer: v })}
-          onLookupFill={(v, f) => onChange(landPriceFillPatch(asset, "inhHouseValLandPricePerSqmAtTransfer", v, f))}
+          onLookupFill={(v, f) => onChange(landPriceFillPatch("inhHouseValLandPricePerSqmAtTransfer", v, f))}
           area={parseFloat(asset.inhHouseValLandArea || "0") || undefined}
           jibun={asset.addressJibun || undefined}
         />
@@ -345,7 +346,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
           referenceDate={firstRef}
           pricePerSqm={asset.inhHouseValLandPricePerSqmAtFirst}
           onPricePerSqmChange={(v: string) => onChange({ inhHouseValLandPricePerSqmAtFirst: v })}
-          onLookupFill={(v, f) => onChange(landPriceFillPatch(asset, "inhHouseValLandPricePerSqmAtFirst", v, f))}
+          onLookupFill={(v, f) => onChange(landPriceFillPatch("inhHouseValLandPricePerSqmAtFirst", v, f))}
           area={parseFloat(asset.inhHouseValLandArea || "0") || undefined}
           jibun={asset.addressJibun || undefined}
         />
@@ -438,7 +439,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
             onPricePerSqmChange={(v: string) =>
               onChange({ inhHouseValLandPricePerSqmAtInheritance: v })
             }
-            onLookupFill={(v, f) => onChange(landPriceFillPatch(asset, "inhHouseValLandPricePerSqmAtInheritance", v, f))}
+            onLookupFill={(v, f) => onChange(landPriceFillPatch("inhHouseValLandPricePerSqmAtInheritance", v, f))}
             area={parseFloat(asset.inhHouseValLandArea || "0") || undefined}
             jibun={asset.addressJibun || undefined}
           />
