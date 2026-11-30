@@ -28,6 +28,7 @@ import {
   resolveGrossAreaRate,
   ADJUSTMENT_FEATURE_LABEL,
   pickFeatures,
+  normalUseRatioError,
   BUILDING_WIDE_FEATURE_KEYS,
   PART_FEATURE_KEYS,
 } from "@/lib/tax-engine/data/building-standard-price/special-adjustment-rate";
@@ -56,6 +57,8 @@ interface Props {
 
 type LabeledSelect = { value: string; label: string };
 
+const ratioText = (v: number | undefined) => (v !== undefined ? String(v) : "");
+
 const HOUSE_OPTS: LabeledSelect[] = [
   { value: "", label: "해당없음" },
   { value: "16", label: "단독 264~331㎡ (120)" },
@@ -73,7 +76,7 @@ const COMMERCIAL_OPTS: LabeledSelect[] = [
 const ANCILLARY_OPTS: LabeledSelect[] = [
   { value: "", label: "해당없음" },
   { value: "24", label: "주차장·기계실·옥탑 등 (60)" },
-  { value: "25", label: "주택 간이부속(창고 등) (50)" },
+  { value: "25", label: "주택 간이부속(창고 등) (60)" },
 ];
 const SAFETY_OPTS: LabeledSelect[] = [
   { value: "", label: "해당없음" },
@@ -134,6 +137,9 @@ export function AdjustmentRateModal({
         ? PART_FEATURE_KEYS
         : null; // all = 필터 없음
   const [draft, setDraft] = useState<SpecialAdjustmentFeatures>(initial ?? {});
+  // VI·VII 비율 칸 원문 — draft(number)에서 다시 그리면 「0.」이 「0」이 되어 소수를 칠 수 없다
+  const [wallessText, setWallessText] = useState(ratioText(initial?.wallessRatio));
+  const [normalUseText, setNormalUseText] = useState(ratioText(initial?.normalUseRatio));
   // 주거용/아파트 — 섹션에서 모달 내부로 이동. 열릴 때 props로 seed.
   const [residential, setResidential] = useState(isResidential);
   const [apartment, setApartment] = useState(isApartment);
@@ -144,6 +150,8 @@ export function AdjustmentRateModal({
     setLastOpen(open);
     if (open) {
       setDraft(initial ?? {});
+      setWallessText(ratioText(initial?.wallessRatio));
+      setNormalUseText(ratioText(initial?.normalUseRatio));
       setResidential(isResidential);
       setApartment(isApartment);
     }
@@ -168,14 +176,16 @@ export function AdjustmentRateModal({
     () => (scopeKeys ? (pickFeatures(draft, scopeKeys) ?? {}) : draft),
     [draft, scopeKeys],
   );
+  // 범위 밖 비율은 엔진이 throw 한다 — 렌더 중 오류 대신 안내하고 적용을 막는다(엔진·⑧과 같은 술어)
+  const ratioError = normalUseRatioError(scopedDraft.normalUseRatio);
   const previewRate = useMemo(
-    () => calcSpecialAdjustmentRate(scopedDraft, structureIndex || 100, floorArea, adjCtx),
-    [scopedDraft, structureIndex, floorArea, adjCtx],
+    () => (ratioError ? null : calcSpecialAdjustmentRate(scopedDraft, structureIndex || 100, floorArea, adjCtx)),
+    [ratioError, scopedDraft, structureIndex, floorArea, adjCtx],
   );
   // 적용 내역(엔진 단일 출처 — UI 재구현 금지). "11. 11~15층 & 20. 상가 1층" 형식.
   const previewDesc = useMemo(
-    () => describeSpecialAdjustment(scopedDraft, structureIndex || 100, floorArea, adjCtx),
-    [scopedDraft, structureIndex, floorArea, adjCtx],
+    () => (ratioError ? null : describeSpecialAdjustment(scopedDraft, structureIndex || 100, floorArea, adjCtx)),
+    [ratioError, scopedDraft, structureIndex, floorArea, adjCtx],
   );
   // II 연면적 자동 구간(비주거·면적>0일 때만 — 엔진 조건과 동일).
   const grossAreaNo = !residential && floorArea > 0 ? resolveGrossAreaNo(floorArea) : undefined;
@@ -351,9 +361,13 @@ export function AdjustmentRateModal({
 
           <FieldCard label="VI 무벽건물" hint="무벽면적비율(0~1, 납세자 입증). 1/4 초과부터 적용">
             <DecimalInput
-              value={draft.wallessRatio !== undefined ? String(draft.wallessRatio) : ""}
-              onChange={(v) => set("wallessRatio", v)}
+              value={wallessText}
+              onChange={(v) => {
+                setWallessText(v);
+                set("wallessRatio", v);
+              }}
               placeholder="무벽면적비율"
+              data-testid="bsp-adj-walless-ratio"
             />
           </FieldCard>
 
@@ -368,10 +382,19 @@ export function AdjustmentRateModal({
 
           <FieldCard label="VII 화재·멸실" hint="정상 사용 면적비율(0~1)">
             <DecimalInput
-              value={draft.normalUseRatio !== undefined ? String(draft.normalUseRatio) : ""}
-              onChange={(v) => set("normalUseRatio", v)}
+              value={normalUseText}
+              onChange={(v) => {
+                setNormalUseText(v);
+                set("normalUseRatio", v);
+              }}
               placeholder="정상 사용 면적비율"
+              data-testid="bsp-adj-normal-use-ratio"
             />
+            {ratioError && (
+              <p className="mt-1 text-caption font-medium text-destructive" role="alert" data-testid="bsp-adj-ratio-error">
+                {ratioError}
+              </p>
+            )}
           </FieldCard>
           </>
           )}
@@ -401,7 +424,7 @@ export function AdjustmentRateModal({
         <DialogFooter className="flex-row items-center justify-between sm:justify-between">
           <span className="text-sm font-semibold text-violet-700 dark:text-violet-300">
             {categoryScope === "building" ? "예상 건물 전체 조정률" : categoryScope === "part" ? "예상 부분 조정률" : "예상 조정률"}:{" "}
-            {(previewRate * 100).toFixed(1)}%
+            {previewRate === null ? "—" : `${(previewRate * 100).toFixed(1)}%`}
           </span>
           <div className="flex gap-2">
             <Button variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
@@ -410,6 +433,7 @@ export function AdjustmentRateModal({
             <Button
               variant="default"
               size="sm"
+              disabled={ratioError !== null}
               onClick={() => {
                 onApply(scopedDraft, residential, apartment);
                 onOpenChange(false);

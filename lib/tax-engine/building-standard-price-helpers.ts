@@ -91,11 +91,29 @@ export function calcEffectiveResidualRate(
   if (yearError) throw new BuildingStdPriceError(yearError);
 
   // N·R 은 평가연도로 결정된다(내용연수·최종잔존가치율 모두 시대별).
-  const durableYears = durableForGroup(group, valuationYear);
+  return calcRemodelResidualByDurable(
+    durableForGroup(group, valuationYear),
+    builtYear,
+    valuationYear,
+    remodel.remodelYear,
+  );
+}
+
+/**
+ * 리모델링(대수선) 잔가율 Rn — 내용연수 N 기준 핵심 산식(일반 건물·기계식주차 공용).
+ * 산식·정수 산술 근거는 `calcEffectiveResidualRate` 주석. 범위 검증(remodelYearError)은 호출부 책임.
+ */
+function calcRemodelResidualByDurable(
+  durableYears: number,
+  builtYear: number,
+  valuationYear: number,
+  remodelYear: number,
+): number {
+  const elapsed = valuationYear - builtYear;
   const finalResidual = residualMinByDurable(durableYears, valuationYear);
 
   const remodelElapsed = Math.min(
-    Math.max(0, remodel.remodelYear - builtYear),
+    Math.max(0, remodelYear - builtYear),
     durableYears, // ⓝ은 항상 N보다 작거나 같고
   );
 
@@ -518,18 +536,31 @@ export function normalizeAncillary(
 /**
  * §A' 기계식주차전용빌딩 특수산식. standardPrice = floor(단가 × 잔가율(내용연수그룹) × 주차대수).
  * 구조·용도·위치지수·연면적·조정율 미적용. 단가·내용연수는 연도 가변(D9).
+ *
+ * 대수선(리모델링)은 일반 건물과 같은 고시 제10조② 1호 각주 Rn 산식이다 — 제10조③3호가 기계식주차전용빌딩을
+ * Ⅲ그룹에 넣고, 각주는 1호(상증) 표에만 있다 ⇒ 상증만 Rn, 양도는 신축연도 그대로.
+ * 🔴 종전에는 「대수선연도 = 신축연도」로 치환해 잔가율이 최대 5배 이상 커졌다(리뷰 2026-11 F-2).
  */
 export function calcMechBreakdown(
   year: number,
   parkingLotCount: number,
-  effBuiltYear: number,
+  builtYear: number,
+  remodel?: RemodelInfo,
 ): BuildingStdPriceBreakdown {
   const formula = resolveMechParkingFormula(year);
   if (formula === undefined) {
     throw new BuildingStdPriceError(`기계식주차: ${year}년 특수산식(단가·내용연수) 미수록`);
   }
   // 기계식주차 잔가율 = 내용연수 버킷(연도가변 20/30년)·평가연도 잔존율로 직접 계산(그룹 레터 비경유)
-  const residualRate = calcResidualRateByDurable(formula.durableYears, year - effBuiltYear, year);
+  let residualRate: number;
+  if (remodel?.isInheritanceGift && remodel.remodelYear !== undefined) {
+    // ⑧ validation 과 같은 술어 — 일반 건물(`calcEffectiveResidualRate`)과 동일
+    const yearError = remodelYearError(remodel.remodelYear, builtYear, year);
+    if (yearError) throw new BuildingStdPriceError(yearError);
+    residualRate = calcRemodelResidualByDurable(formula.durableYears, builtYear, year, remodel.remodelYear);
+  } else {
+    residualRate = calcResidualRateByDurable(formula.durableYears, year - builtYear, year);
+  }
   // 잔가율은 `calcResidualRateByDurable` 이 소수 4자리로 양자화하므로 정수 분수로 되돌린다.
   // 이 경로에는 1,000원 절사가 없어 raw float 곱의 1원 손실이 그대로 최종값에 남았다
   // (실측 격자 17,790셀 중 377건 = 2.12%, 전건 1원 과소).

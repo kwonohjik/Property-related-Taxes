@@ -114,7 +114,7 @@ export const COMMERCIAL_FLOOR_RATE: Readonly<Record<20 | 21 | 22 | 23, number>> 
 /** IV 부속·주차 — 번호 → 지수 */
 export const ANCILLARY_RATE: Readonly<Record<24 | 25, number>> = Object.freeze({
   24: 60, // 주차장(지하 포함)·기계실·보일러실·대피소·옥탑·물탱크실
-  25: 50, // 주택간이부속건물(창고·화장실·세면장 등)
+  25: 60, // 주택간이부속건물(창고·화장실·세면장 등) — 고시 제2025-39호 제11조 Ⅳ 「25 60」(종전 50은 오기)
 });
 
 /** IV 특례: 20~23 해당 + 24·25 동시 해당이면 60 (비고) */

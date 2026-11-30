@@ -194,11 +194,16 @@ describe("D9 기계식주차 산식 (연도 가변)", () => {
     expect(resolveMechParkingFormula(2025)).toEqual({ unitPrice: 6_000_000, durableYears: 30 });
     expect(resolveMechParkingFormula(2026)).toEqual({ unitPrice: 6_000_000, durableYears: 30 });
   });
-  it("2001·2002 = 5,000,000 · 내용연수 20년", () => {
-    expect(resolveMechParkingFormula(2001)).toEqual({ unitPrice: 5_000_000, durableYears: 20 });
+  // 2001~2007 = 4,500,000원 — 국세청 「2021 건물기준시가 계산방법 해설서」 연도별 절 구분 Ⅳ 행(리뷰 2026-11 F-1)
+  it("2001·2002 = 4,500,000 · 내용연수 20년", () => {
+    expect(resolveMechParkingFormula(2001)).toEqual({ unitPrice: 4_500_000, durableYears: 20 });
+    expect(resolveMechParkingFormula(2002)).toEqual({ unitPrice: 4_500_000, durableYears: 20 });
   });
-  it("2003~2009 = 5,000,000 · 20년 (각 연도표 구분 IV 비고 행 실측)", () => {
-    for (const y of [2003, 2004, 2005, 2006, 2007, 2008, 2009]) {
+  it("2003~2007 = 4,500,000 · 2008·2009 = 5,000,000 · 20년 (해설 연도별 절 구분 Ⅳ 행)", () => {
+    for (const y of [2003, 2004, 2005, 2006, 2007]) {
+      expect(resolveMechParkingFormula(y)).toEqual({ unitPrice: 4_500_000, durableYears: 20 });
+    }
+    for (const y of [2008, 2009]) {
       expect(resolveMechParkingFormula(y)).toEqual({ unitPrice: 5_000_000, durableYears: 20 });
     }
   });
