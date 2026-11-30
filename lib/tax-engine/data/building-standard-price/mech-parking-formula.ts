@@ -36,7 +36,7 @@ export const MECH_PARKING_FORMULA: Readonly<Record<number, MechParkingFormula>> 
   2008: { unitPrice: 5_000_000, durableYears: 20 }, // (19) IV #45 실측
   2009: { unitPrice: 5_000_000, durableYears: 20 }, // (18) IV #45 실측
   2010: { unitPrice: 5_000_000, durableYears: 20 },
-  2011: { unitPrice: 5_000_000, durableYears: 20 }, // 원본 IV행 부재, 2012와 동일(사용자 확인)
+  2011: { unitPrice: 5_000_000, durableYears: 20 }, // 고시 제2010-38호 6쪽 IV #47 실측
   2012: { unitPrice: 5_000_000, durableYears: 20 },
   2013: { unitPrice: 5_500_000, durableYears: 20 },
   2014: { unitPrice: 5_750_000, durableYears: 20 },
