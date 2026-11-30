@@ -11,7 +11,16 @@ import type {
   AncillaryFacilityKind,
 } from "@/lib/tax-engine/types/building-standard-price.types";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
-import { round2 } from "@/lib/tax-engine/area-utils";
+
+/**
+ * 면적 합의 float 잡음(10.1 + 20.2 = 30.299999999999997)만 지운다 — 엔진이 면적을 곱하는 정밀도
+ * (micro-㎡ 6자리, building-standard-price-helpers.ts `floorAreaProduct`)로 정규화한다.
+ * 2자리(`round2`)로 깎으면 소수 3자리 이상 입력에서 행 ⑨(100.125)와 Ⅲ 합계·Ⅱ 연면적(100.13)이
+ * 한 서식 안에서 어긋난다(F-40 후속).
+ */
+function normalizeAreaSum(area: number): number {
+  return Math.round(area * 1_000_000) / 1_000_000;
+}
 
 /** 부속 종류 한글 라벨 — 계산서 Ⅳ "용도(구분)" 칸 표기용 */
 const ANCILLARY_KIND_LABEL: Record<AncillaryFacilityKind, string> = {
@@ -200,13 +209,13 @@ function fillBody(
   const anc = breakdowns.filter((b) => !isMainRow(b));
   const mainRows = mains.map(toRow);
   const ancillaryRows = anc.map(toRow);
-  // 면적 합은 float 잡음(10.1 + 20.2 = 30.299999999999997)을 round2 로 지운다 — 엔진 안분 합과 같은 규약(F-40).
-  const mainTotalArea = round2(mains.reduce((s, b) => s + (b.floorArea ?? 0), 0));
+  // 면적 합은 float 잡음만 지운다(F-40) — 입력 정밀도는 유지(`normalizeAreaSum`).
+  const mainTotalArea = normalizeAreaSum(mains.reduce((s, b) => s + (b.floorArea ?? 0), 0));
   // 합계는 **행 ⑩(toRow 결과)** 을 더한다 — 엔진 원값을 더하면 취득 ≤2000 단독 경로에서
   // 환산 후 값이 되어 「⑪ = Ⅲ·Ⅳ 합계」(작성요령 Ⅵ-1)·「※(1) = ⑪」(※-2)이 깨진다(F-21, 실측
   // 행 93,366,000 ↔ 합계 92,152,242). 환산 후 값은 ※(3) 에만 둔다.
   const mainTotal = mainRows.reduce((s, r) => s + r.standardPrice, 0);
-  const ancillaryTotalArea = round2(anc.reduce((s, b) => s + (b.floorArea ?? 0), 0));
+  const ancillaryTotalArea = normalizeAreaSum(anc.reduce((s, b) => s + (b.floorArea ?? 0), 0));
   const ancillaryTotal = ancillaryRows.reduce((s, r) => s + r.standardPrice, 0);
   const head = mains[0];
   const structureParts: NtsStructurePart[] = [];
@@ -303,7 +312,7 @@ export function buildNtsReportModel(
         dateLabel: point?.dateLabel ?? "",
         ...land,
         ...body,
-        totalFloorArea: round2(body.mainTotalArea + body.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
+        totalFloorArea: normalizeAreaSum(body.mainTotalArea + body.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
       });
     }
     return { instances, apportionment: result.ancillaryApportionment };
@@ -327,7 +336,7 @@ export function buildNtsReportModel(
       dateLabel: tPoint.dateLabel,
       ...land,
       ...tBody,
-      totalFloorArea: round2(tBody.mainTotalArea + tBody.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
+      totalFloorArea: normalizeAreaSum(tBody.mainTotalArea + tBody.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
     });
   }
 
@@ -347,7 +356,7 @@ export function buildNtsReportModel(
       acqNoteLabel: isPre2001 ? "2001.1.1 건물 기준시가" : undefined,
       ...land,
       ...aBody,
-      totalFloorArea: round2(aBody.mainTotalArea + aBody.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
+      totalFloorArea: normalizeAreaSum(aBody.mainTotalArea + aBody.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
       acqBase: result.acqBaseConversion
         ? (() => {
             const converted = result.acqBaseConversion.convertedTotal;

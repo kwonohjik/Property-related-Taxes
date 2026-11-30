@@ -26,21 +26,28 @@ import { BUILDING_STD_FIRST_YEAR } from "@/lib/calc/phd-building-std-batch";
 import { calcBuildingStandardPrice } from "@/lib/tax-engine/building-standard-price";
 import { buildNtsReportModel, type NtsReportModel, type NtsReportInstance } from "@/lib/calc/nts-report-adapter";
 import { NtsBuildingStdPriceReport } from "@/components/calc/building-std-price/nts-report/NtsBuildingStdPriceReport";
+import { buildBuildingStdReportsFromInput } from "@/lib/calc/building-std-pdf-data";
 
-/** inputData에 소속된 건물 기준시가 스냅샷이 있으면 true (결과뷰 availablePrintIds 판정용). */
+/** inputData에 소속된 건물 기준시가 계산서가 **1벌 이상 나오면** true (결과뷰 availablePrintIds 판정용). */
 export function hasBuildingStdReport(inputData: Record<string, unknown> | undefined): boolean {
   if (!inputData) return false;
   const snapshots = useBuildingStdSnapshotStore.getState().snapshots;
   const keys = Object.keys(snapshots);
   if (keys.length === 0) return false;
   const inputStr = JSON.stringify(inputData);
-  return keys.some((k) => {
-    const id = idOfSnapshotKey(k);
-    // 소속(자산이 존재하는가) + 적용성(그 계산의 **조건이 아직 성립하는가**) 둘 다 봐야 한다.
-    // 적용성 게이트가 없던 동안, 재개발 취득일을 정정해 §164⑦ 트리거가 풀려도 계산서가
-    // 계속 나왔다(2026-08-24 실측). 판정은 `building-std-snapshot-applicability` 단일 소스.
-    return id !== "" && inputStr.includes(id) && isBuildingStdSnapshotApplicable(k, inputData, keys);
-  });
+  const owned = Object.fromEntries(
+    Object.entries(snapshots).filter(([k]) => {
+      const id = idOfSnapshotKey(k);
+      // 소속(자산이 존재하는가) + 적용성(그 계산의 **조건이 아직 성립하는가**) 둘 다 봐야 한다.
+      // 적용성 게이트가 없던 동안, 재개발 취득일을 정정해 §164⑦ 트리거가 풀려도 계산서가
+      // 계속 나왔다(2026-08-24 실측). 판정은 `building-std-snapshot-applicability` 단일 소스.
+      return id !== "" && inputStr.includes(id) && isBuildingStdSnapshotApplicable(k, inputData, keys);
+    }),
+  );
+  // 스냅샷이 있어도 0벌일 수 있다 — 양도시점 전용 키가 §164⑧ 파생(F-23: 양도당시 벌 비생성)이거나
+  // 재계산이 예외로 생략될 때. 그때 섹션 id만 남으면 인쇄 목록에 빈 섹션이 뜬다 ⇒ 렌더·PDF와
+  // **같은 「벌 수 > 0」**(서버 PDF 재유도 `buildBuildingStdReportsFromInput`)로 판정한다.
+  return buildBuildingStdReportsFromInput({ buildingStdSnapshots: owned }).length > 0;
 }
 
 interface Props {
