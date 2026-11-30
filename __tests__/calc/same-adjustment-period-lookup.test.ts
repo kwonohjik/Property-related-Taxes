@@ -12,24 +12,27 @@ import {
 
 describe("§164③ — 고시 연도 선택", () => {
   it("5월 이전은 직전(전년도) 고시분", () => {
-    expect(noticeYearFor("2006-03-24")).toBe(2005);
-    expect(noticeYearFor("1997-02-03")).toBe(1996);
+    expect(noticeYearFor("2006-03-24", "land")).toBe(2005);
+    expect(noticeYearFor("1997-02-03", "land")).toBe(1996);
   });
 
   it("6월 이후는 당해 고시분", () => {
-    expect(noticeYearFor("2005-07-28")).toBe(2005);
-    expect(noticeYearFor("2006-06-10")).toBe(2006);
+    expect(noticeYearFor("2005-07-28", "land")).toBe(2005);
+    expect(noticeYearFor("2006-06-10", "land")).toBe(2006);
   });
 
   it("취득·양도에 **같은 규칙**을 쓴다 (비대칭 금지)", () => {
     // 한쪽만 당해, 다른 쪽만 직전으로 잡으면 환산취득가액이 통째로 어긋난다.
-    expect(noticeYearFor("2006-05-31")).toBe(2005);
-    expect(noticeYearFor("2006-06-01")).toBe(2006);
+    // 5/31(개별공시지가 공시일 당일)은 당해분 — 리뷰 G-0 사용자 결정(재삼46014-35 「고시일이 같은 날이면
+    // 새로운 개별공시지가」). 종전 2005 고정은 「공시일 당일 미공시」 관례에 따른 값이었다.
+    expect(noticeYearFor("2006-05-30", "land")).toBe(2005);
+    expect(noticeYearFor("2006-05-31", "land")).toBe(2006);
+    expect(noticeYearFor("2006-06-01", "land")).toBe(2006);
   });
 
   it("전기는 취득당시 고시연도의 1년 전", () => {
-    expect(priorNoticeYearFor("2005-07-28")).toBe(2004);
-    expect(priorNoticeYearFor("2006-03-24")).toBe(2004);
+    expect(priorNoticeYearFor("2005-07-28", "land")).toBe(2004);
+    expect(priorNoticeYearFor("2006-03-24", "land")).toBe(2004);
   });
 });
 

@@ -126,11 +126,12 @@ export function SameAdjustmentPeriodSection({
     if (!canLookup || !asset.acquisitionDate) return;
     setLookupState({ status: "loading" });
     try {
-      const priorYear = priorNoticeYearFor(asset.acquisitionDate);
-      const acqYear = noticeYearFor(asset.acquisitionDate);
       // 🔴 `propertyType`을 반드시 보낸다 — 미지정 시 route 기본값이 `housing`이라
       //    토지 자산에서 개별공시지가 대신 주택 공시가격이 조회된다.
       const propertyType = assetKind === "land" ? "land" : "housing";
+      // 연도도 같은 종류의 공시 기준으로 고른다(주택 4/30 · 토지 5/31 — 리뷰 F-13)
+      const priorYear = priorNoticeYearFor(asset.acquisitionDate, propertyType);
+      const acqYear = noticeYearFor(asset.acquisitionDate, propertyType);
       const q = (y: number) =>
         `/api/address/standard-price?jibun=${encodeURIComponent(jibun!)}&year=${y}` +
         `&propertyType=${propertyType}` +

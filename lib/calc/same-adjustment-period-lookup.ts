@@ -10,8 +10,10 @@
  * ## §164③ — 어느 연도 고시분을 볼 것인가
  *
  * *"새로운 기준시가가 고시되기 전에 취득 또는 양도하는 경우에는 **직전의 기준시가**에 의한다."*
- * 개별공시지가는 1월 1일 기준이나 고시는 5월 31일경이다 ⇒ 5월 이전 취득·양도는 **전년도**분이
- * 적용된다. `recommendLandPriceYear`가 그 판정의 단일 소스다.
+ * 개별공시지가는 1월 1일 기준이나 고시는 5월 31일까지다 ⇒ 그 전 취득·양도는 **전년도**분이
+ * 적용된다. 토지는 `recommendLandPriceYear`, 주택(공동·개별)은 `recommendHousingPriceYear`
+ * (4월 30일 공시)가 판정의 단일 소스다 — 같은 마법사의 취득시 기준시가 칸과 같은 기준이어야 한다
+ * (리뷰 F-13: 주택에 토지 기준을 쓰면 5월 취득 주택의 전기·취득당시 고시분이 1년 앞당겨졌다).
  *
  * ⚠️ **취득·양도를 비대칭으로 고르지 않는다** — 한쪽만 당해, 다른 쪽만 직전으로 잡으면
  *    환산취득가액이 통째로 어긋난다(memory `feedback_standard_price_year_164_3_prior`).
@@ -23,6 +25,7 @@
  * 월 경계(4/29 ↔ 5/1)에서 1개월이 어긋난다 ⇒ 추정이면 파생을 **끄고 수동 입력**으로 돌린다.
  */
 import { recommendLandPriceYear } from "@/lib/utils/land-price-year";
+import { recommendHousingPriceYear } from "@/lib/utils/land-price-year";
 import { calcStdPriceMonths } from "@/lib/tax-engine/same-adjustment-period-std-price";
 
 export interface StdPriceLookupHit {
@@ -33,14 +36,19 @@ export interface StdPriceLookupHit {
   announcedDateEstimated?: boolean;
 }
 
+/** 조회 API `propertyType` — 토지는 개별공시지가, 그 밖은 주택가격 */
+export type NoticePropertyType = "land" | "housing";
+
 /** §164③ — 기준일에 적용되는 고시 연도 (취득·양도 **같은 규칙**) */
-export function noticeYearFor(referenceDate: string): number {
-  return recommendLandPriceYear(referenceDate);
+export function noticeYearFor(referenceDate: string, propertyType: NoticePropertyType): number {
+  return propertyType === "land"
+    ? recommendLandPriceYear(referenceDate)
+    : recommendHousingPriceYear(referenceDate);
 }
 
 /** 전기(직전 고시분) 연도 — 취득당시 고시 연도의 1년 전 */
-export function priorNoticeYearFor(acquisitionDate: string): number {
-  return noticeYearFor(acquisitionDate) - 1;
+export function priorNoticeYearFor(acquisitionDate: string, propertyType: NoticePropertyType): number {
+  return noticeYearFor(acquisitionDate, propertyType) - 1;
 }
 
 /** "YYYYMMDD" → Date. 형식이 아니면 null */

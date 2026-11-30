@@ -21,8 +21,11 @@ describe("[US-32] recommendHousingPriceYear 경계", () => {
   ])("%s -> %i", (d, y) => {
     expect(recommendHousingPriceYear(d)).toBe(y);
   });
-  it("토지 추천은 바뀌지 않는다 (5/31 이하 전년도)", () => {
-    expect(recommendLandPriceYear("2009-05-31")).toBe(2008);
+  it("토지 추천은 바뀌지 않는다 (5/30 이하 전년도)", () => {
+    // 5/31(공시일 당일)은 당해분 — 리뷰 G-0 사용자 결정(재삼46014-35). 종전 단언 2008은 「공시일 당일 미공시」
+    // 관례를 고정한 값이었고, 이 테스트의 목적(주택 US-32 작업이 토지 추천을 건드리지 않음)과는 무관하다.
+    expect(recommendLandPriceYear("2009-05-30")).toBe(2008);
+    expect(recommendLandPriceYear("2009-05-31")).toBe(2009);
     expect(recommendLandPriceYear("2009-06-01")).toBe(2009);
   });
 });

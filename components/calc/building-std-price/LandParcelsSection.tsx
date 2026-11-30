@@ -16,7 +16,10 @@ import type { LandParcelForm } from "@/lib/calc/building-std-price-form";
 interface Props {
   parcels: LandParcelForm[];
   onChange: (parcels: LandParcelForm[]) => void;
-  /** 소재지 지번(공시지가 조회용) — 대표 지번 기준. 필지별 주소가 다르면 조회값은 대표 지번에만 정확하므로 수동 수정 */
+  /**
+   * 대표 소재지 지번 — 필지 행 조회에는 쓰지 않는다(리뷰 G-3: 모든 행이 대표 지번으로 조회돼
+   * 필지 2~N에 대표 필지 공시지가가 채워졌다). 행 지번 칸 안내에만 쓴다.
+   */
   jibun?: string;
   /** 평가 시점 기준일(공시지가 조회 연도) */
   referenceDate?: string;
@@ -55,6 +58,23 @@ export function LandParcelsSection({ parcels, onChange, jibun, referenceDate }: 
               </button>
             )}
           </div>
+          <FieldCard
+            label="필지 지번"
+            hint={
+              jibun
+                ? `공시지가 조회용 — 시·군·구·동 포함 지번 주소 (대표 소재지: ${jibun})`
+                : "공시지가 조회용 — 시·군·구·동 포함 지번 주소"
+            }
+          >
+            <input
+              type="text"
+              value={p.jibun ?? ""}
+              onChange={(e) => update(i, { jibun: e.target.value })}
+              data-testid={`bsp-land-parcel-jibun-${i}`}
+              aria-label={`필지 ${i + 1} 지번`}
+              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            />
+          </FieldCard>
           <FieldCard label="필지 면적" hint="해당 부속토지 면적">
             <DecimalInput value={p.areaM2} onChange={(v) => update(i, { areaM2: v })} unit="㎡" />
           </FieldCard>
@@ -62,7 +82,7 @@ export function LandParcelsSection({ parcels, onChange, jibun, referenceDate }: 
             pricePerSqm={p.pricePerM2}
             onPricePerSqmChange={(v) => update(i, { pricePerM2: v })}
             area={parseDecimal(p.areaM2) || undefined}
-            jibun={jibun}
+            jibun={p.jibun?.trim() || undefined}
             referenceDate={referenceDate}
             label={`필지 ${i + 1} ㎡당 개별공시지가`}
           />
