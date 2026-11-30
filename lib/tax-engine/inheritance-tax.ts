@@ -47,6 +47,7 @@ import {
 import { calcInheritanceTaxCredits } from "./inheritance-gift-tax-credit";
 import { buildFamilyBusinessPostMgmtMeta } from "./credits/family-business-postmgmt-orchestrator";
 import { computeCorporateExemptionStep } from "./inheritance-corporate-exemption-step";
+import { bequestExemptedPayableTotal } from "./inheritance-corporate-exemption";
 import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemption-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
 import { reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
@@ -433,10 +434,21 @@ export function calcInheritanceTax(
   //
   //   🔑 `finalTax`(결정세액)는 **불변**이다 — 별지9호 ㉕ − ㉘ 축이고 연부연납·분납 base 다.
   //      가산세는 별지9호 ㊴·㊵ 와 `totalPayableWithPenalty`(㊶)로만 나간다.
+  //
+  //   🔴 기준 금액 = 결정세액 + 별지9호 ㊱ 면제분 납부세액(영리법인 유증 §3의2② 지분상당액).
+  //      ㊱은 상속인 등이 같은 신고로 납부할 상속세(별지9호 ㊲ = ㉕+㉖−㉗−㉘+㊱ 뒤에 ㊴·㊵ 가산세 칸 ·
+  //      국기법 §47의2① 「그 신고로 납부하여야 할 세액」). 직접 해석례는 nts·조세심판원·판례·재정경제부
+  //      모두 0건이라 사용자 결정(2026-12-01)으로 포함하고 «확인 필요» 경고를 낸다 — finalTax 자체는 불변.
+  const exemptedPayable = bequestExemptedPayableTotal(corporateExemption, heirAllocationResult?.perHeir);
   const filingPenaltyResult = calcInheritanceGiftFilingPenalty(
-    finalTax,
+    finalTax + exemptedPayable,
     input.filingPenalty ?? { filingStatus: "on_time" },
   );
+  if (exemptedPayable > 0 && filingPenaltyResult.filingPenalty > 0) {
+    allWarnings.push(
+      `신고불성실가산세 ${filingPenaltyResult.filingPenalty.toLocaleString()}원의 기준 금액에 면제분 납부세액(별지 제9호서식 ㊱) ${exemptedPayable.toLocaleString()}원을 포함했습니다 — 지분상당액도 같은 신고로 납부할 상속세이기 때문입니다(국세기본법 §47의2①). 다만 지분상당액에 가산세가 붙는지를 직접 다룬 해석례는 없어 확인 필요입니다.`,
+    );
+  }
 
   // 🔴 G-07 B3 — 납부지연가산세(「국세기본법」 §47의4). 신고불성실과 **독립**이다:
   //    §47의4①1호는 「법정납부기한까지 납부하지 아니한」 사실만 요건으로 하므로,

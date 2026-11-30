@@ -76,3 +76,20 @@ describe("별지 9호 — 영리법인 면제 블록", () => {
     expect(f.values["㊶"]).toBe(f.values["㉕"] - f.values["㉘"] + f.values["㊱"]);
   });
 });
+
+describe("별지 9호 — ㊱ 면제분 납부세액이 신고불성실가산세(㊴) 기준 금액에 포함", () => {
+  // 무신고 20%: 기준 금액 = 결정세액 0 + ㊱ 27,300,000 → ㊴ 5,460,000 · ㊶ = ㊲ − ㊳ + ㊴ + ㊵
+  const late = calcInheritanceTax({ ...input, filingPenalty: { filingStatus: "none" } });
+  const f = buildFilingForm9Data(late, heirs, DEATH);
+  it("㊴ 5,460,000 · ㊲ 27,300,000 · ㊶ 32,760,000", () => {
+    expect(f.values["㊱"]).toBe(27_300_000);
+    expect(f.values["㊴"]).toBe(5_460_000);
+    expect(f.values["㊲"]).toBe(27_300_000);
+    expect(f.values["㊶"]).toBe(f.values["㊲"] - f.values["㊳"] + f.values["㊴"] + f.values["㊵"]);
+    expect(f.values["㊶"]).toBe(32_760_000);
+  });
+  it("결정세액(㉕ − ㉘)은 가산세와 무관하게 0 그대로", () => {
+    expect(f.values["㉕"] - f.values["㉘"]).toBe(late.finalTax);
+    expect(late.finalTax).toBe(0);
+  });
+});
