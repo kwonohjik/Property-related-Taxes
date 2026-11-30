@@ -33,6 +33,7 @@ import {
 } from "@/lib/api/transfer-route-multi-house";
 import { mapSpecialHouseExclusionsToEngine } from "@/lib/api/transfer-route-multi-house";
 import { toEngineSec163_9Inputs } from "./route-inherited-acquisition";
+import { toEngineCommercialBuildingValuation } from "@/lib/api/commercial-valuation-coerce";
 import { toRentalHousingExceptionEngineInput } from "./_rental-engine-input";
 import { propertySchema } from "@/lib/api/transfer-tax-schema";
 import { composeSplitCarryover } from "@/lib/tax-engine/transfer-split-carryover-compose";
@@ -491,8 +492,8 @@ export function buildTransferEngineInput(
     manualHoldingPeriodOverride:
       data.propertyType === "land" && (data.companionAssets?.length ?? 0) > 0 ? data.manualHoldingPeriodOverride : undefined,
     // ⑭ 상업용건물·오피스텔 환산취득가 서브객체 (TypeScript 미감지 — 명시 매핑 필수)
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ...(data.commercialBuildingValuation ? { commercialBuildingValuation: data.commercialBuildingValuation as any } : {}),
+    //    최초고시일(`firstDisclosureDate`, G-12 (b))은 문자열 → Date 변환 필수 — 변환 없이 닿으면 §164⑧ 준용 C가 조용히 빠진다(`toEngineCommercialBuildingValuation`).
+    ...(data.commercialBuildingValuation ? { commercialBuildingValuation: toEngineCommercialBuildingValuation(data.commercialBuildingValuation) } : {}),
     // ⑭ 상업용건물 부수토지 초과분 판정 (「지방세법 시행령」 §101①2호·§101②).
     // Date 변환 없음(면적·용도지역·플래그만). 누락 시 STEP 0.62가 no-op으로 조용히 지나간다.
     ...(data.commercialAppurtenantLand ? { commercialAppurtenantLand: data.commercialAppurtenantLand } : {}),

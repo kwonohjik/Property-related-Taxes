@@ -19,6 +19,12 @@
 import { z } from "zod";
 import { commercialBuildingValuationSchema } from "./transfer-tax-building-schemas";
 import { calcStdPriceSum } from "@/lib/tax-engine/commercial-building-valuation";
+import {
+  COMMERCIAL_FIRST_DISCLOSURE_AFTER_ACQUISITION_MESSAGE,
+  COMMERCIAL_FIRST_DISCLOSURE_RANGE_MESSAGE,
+  commercialFirstDisclosureDateInRange,
+  isCommercialPreFirstDisclosure,
+} from "@/lib/tax-engine/commercial-first-disclosure";
 
 type Cbv = z.infer<typeof commercialBuildingValuationSchema>;
 
@@ -44,3 +50,43 @@ export function refineCommercialSec164_8Proviso(v: Cbv, ctx: z.RefinementCtx): v
 /** 단건·다건 본체(`propertyBaseShape`)와 컴패니언(`companionAssetSchema`)이 **같은 스키마**를 쓴다. */
 export const commercialBuildingValuationRequiredSchema =
   commercialBuildingValuationSchema.superRefine(refineCommercialSec164_8Proviso);
+
+/**
+ * 자산별 최초고시일(리뷰 2026-11 G-12 (b)) — 범위(2005-01-01 ≤ 날짜 ≤ 양도일) + pre_disclosure는 취득일 < 날짜(엄격).
+ * ⑧ `commercialFirstDisclosureIssue`와 **같은 leaf 판정**(`lib/tax-engine/commercial-first-disclosure.ts`)이다 — 「⑧ 통과 ⇒ ⑫ 200」.
+ * 날짜가 없으면 통과(옛 API 호환 — 없음 = 2005-01-01). 단건·다건 본체(`addPropertyRefines`)와 컴패니언 루프가 같은 함수를 부른다.
+ */
+export function refineCommercialFirstDisclosureDate(
+  cbv: { isPreDisclosure?: boolean; firstDisclosureDate?: string } | null | undefined,
+  acquisitionDate: string | undefined,
+  transferDate: string | undefined,
+  ctx: z.RefinementCtx,
+  prefix: (string | number)[] = [],
+): void {
+  const d = cbv?.firstDisclosureDate;
+  if (!d) return;
+  const path = [...prefix, "commercialBuildingValuation", "firstDisclosureDate"];
+  if (!commercialFirstDisclosureDateInRange(d, transferDate)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: COMMERCIAL_FIRST_DISCLOSURE_RANGE_MESSAGE });
+    return;
+  }
+  if (cbv?.isPreDisclosure === true && !isCommercialPreFirstDisclosure(acquisitionDate, d)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: COMMERCIAL_FIRST_DISCLOSURE_AFTER_ACQUISITION_MESSAGE });
+  }
+}
+
+/** 상속·증여 상가 §163⑨2호 최초고시일 범위 — 상속개시일과의 순서는 요구하지 않는다(날짜 ≤ 기준일이면 경계상 §164⑥ 대상이 아닐 뿐 오류가 아니다 — ⑧도 같다). */
+export function refineCommercialInheritanceFirstDisclosureDate(
+  civ: { firstDisclosureDate?: string } | null | undefined,
+  transferDate: string | undefined,
+  ctx: z.RefinementCtx,
+  prefix: (string | number)[] = [],
+): void {
+  const d = civ?.firstDisclosureDate;
+  if (!d || commercialFirstDisclosureDateInRange(d, transferDate)) return;
+  ctx.addIssue({
+    code: z.ZodIssueCode.custom,
+    path: [...prefix, "commercialInheritanceValuation", "firstDisclosureDate"],
+    message: COMMERCIAL_FIRST_DISCLOSURE_RANGE_MESSAGE,
+  });
+}

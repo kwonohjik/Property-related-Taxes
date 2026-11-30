@@ -16,6 +16,8 @@ import {
 } from "./commercial-building-valuation";
 import type { TransferTaxInput } from "./types/transfer.types";
 import { calcStdPriceMonths } from "./same-adjustment-period-std-price";
+import { COMMERCIAL_FIRST_DISCLOSURE_FLOOR } from "./commercial-first-disclosure";
+import { format, parseISO } from "./utc-date";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 import { round2 } from "@/lib/tax-engine/area-utils";
 
@@ -94,12 +96,12 @@ export function runCommercialBuildingStep(
     : undefined;
 
   // §164⑥ 단서 판정용 취득연도 — 이미 있는 acquisitionDate에서 파생한다.
-  // API에 새 필드를 만들지 않으므로 ⑫⑬⑭(Zod·body·Route) 동기화가 불필요하다.
   //
-  // C(취득일 ~ 최초고시일 보유월수)도 같은 이유로 여기서 파생한다 — 상가·오피스텔 최초고시일은
-  // 2005-01-01 고정이므로 별도 입력이 필요 없다. §164⑥ 산식 괄호 단서(§164⑧ 준용)에서만 쓰인다.
-  // ⚠️ 자산의 실제 최초고시일이 2005-01-01보다 늦으면(지방 2023-01-01~ 등) 이 값은 실제 보유월수가 아니다 — 리뷰 2026-11 G-12 (다), 자산별 입력은 별도 결정.
-  const monthsToFirst = monthsBetween(input.acquisitionDate, COMMERCIAL_FIRST_DISCLOSURE_DATE);
+  // C(취득일 ~ 최초고시일 보유월수)는 **자산별 최초고시일**(`commercialBuildingValuation.firstDisclosureDate` — 영 §164⑥ 「해당 자산에 대하여
+  // 국세청장이 최초로 고시한」, 리뷰 2026-11 G-12 (b))에서 파생한다. §164⑥ 산식 괄호 단서(§164⑧ 준용)에서만 쓰인다.
+  // 날짜가 없는 입력(옛 API 호출·이 필드 신설 전 저장분)은 종전 의미인 2005-01-01로 읽는다.
+  const firstDisclosure = resolveFirstDisclosureDate(cbInput.firstDisclosureDate);
+  const monthsToFirst = monthsBetween(input.acquisitionDate, firstDisclosure);
   const detail = calculateCommercialBuildingValuation(
     {
       ...effectiveCbInput,
@@ -116,7 +118,9 @@ export function runCommercialBuildingStep(
   return {
     acquisitionPrice: detail.estimatedAcquisitionTotal,
     lumpSumDeduction: detail.estimatedDeductionTotal,
-    detail,
+    // 표시 echo — 계산은 위 C(`holdingMonthsToFirstDisclosure`)가 이미 반영했다(결과 카드 「최초고시시(YYYY-MM-DD)」 라벨용)
+    //   날짜를 받은 입력만 싣는다 — 날짜 없는 옛 호출의 결과는 종전과 같은 모양이다.
+    detail: cbInput.firstDisclosureDate ? { ...detail, firstDisclosureDate: format(firstDisclosure, "yyyy-MM-dd") } : detail,
     expropriationValuationDetail: exprDetail,
   };
 }
@@ -187,8 +191,18 @@ export function applyCommercialBuildingStep(
   };
 }
 
-/** 상가·오피스텔 호별 기준시가 최초고시일 (국세청 최초 고시 = 2005-01-01). */
-const COMMERCIAL_FIRST_DISCLOSURE_DATE = new Date("2005-01-01");
+/**
+ * 자산별 최초고시일 → Date. 없으면 종전 의미(2005-01-01).
+ * ⚠️ 값이 **있는데** Date가 아니거나 Invalid이면 던진다 — `calcStdPriceMonths`는 그런 입력에 0을 돌려줘 변환 누락이 「C가 조용히 빠짐」으로 나타난다
+ *    (route가 문자열을 그대로 넘기면 `Date < string` silent false와 같은 함정 — `lib/api/date-coerce.ts`의 `toDate`가 ⑭에서 변환한다).
+ */
+function resolveFirstDisclosureDate(value: Date | undefined): Date {
+  if (value === undefined) return parseISO(COMMERCIAL_FIRST_DISCLOSURE_FLOOR);
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
+    throw new Error("commercialBuildingValuation.firstDisclosureDate는 유효한 Date여야 합니다 (⑭ route에서 toDate로 변환)");
+  }
+  return value;
+}
 
 /**
  * 두 날짜 사이 개월 수 — §164⑧ 준용의 C(보유기간 월수).
