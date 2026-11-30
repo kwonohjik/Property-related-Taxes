@@ -6,6 +6,8 @@
  *   당해분의 **실제** 공시일 ≤ 기준일이면 당해분으로 채운다(결정 2 토지 칸과 같은 판정 `currentYearNoticeDate`).
  *   경계는 결정 3(4/30 당일 = 당해). 추정 공시일(`announcedDateEstimated`)은 확인 불가라 바꾸지 않는다.
  *   수동 모드는 고른 연도 그대로(경고만). 두 주택 위젯은 같은 기준일에 같은 연도·값을 채운다.
+ * 결정 5: 고정 경계로 연도를 다시 계산하던 형제 경로 5곳이 칸이 실제로 채운 연도를 단일 출처로 읽는다.
+ *   채운 연도를 모르면(직접 입력·옛 이력) 종전 고정 경계 그대로.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import type { ReactNode } from "react";
@@ -35,10 +37,33 @@ vi.mock("@/components/ui/select", () => {
     SelectLabel: Pass, SelectSeparator: () => null, SelectScrollUpButton: () => null, SelectScrollDownButton: () => null,
   };
 });
+// 일괄 계산기 — 시점 spec(공시지가 기준연도·prefill)만 본다.
+vi.mock("@/components/calc/building-std-price/MultiPointBuildingStdPriceModal", () => ({
+  MultiPointBuildingStdPriceModal: (props: { points: Array<{ key: string; landPriceYear?: number; landPricePerM2: string }> }) => (
+    <div
+      data-testid="mp-stub"
+      data-points={JSON.stringify(props.points.map((p) => ({ key: p.key, y: p.landPriceYear ?? null, v: p.landPricePerM2 })))}
+    />
+  ),
+}));
+// 단일 계산기 — 취득시 위치지수 prefill만 본다.
+vi.mock("@/components/calc/building-std-price/BuildingStdPriceModalButton", () => ({
+  BuildingStdPriceModalButton: (props: { prefill?: { acqLandPricePerSqm?: string } }) => (
+    <span data-testid="bsp-stub" data-acq-land={props.prefill?.acqLandPricePerSqm ?? ""} />
+  ),
+}));
+
 import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput";
 import { HousingStdPriceLookupField } from "@/components/calc/inputs/HousingStdPriceLookupField";
+import { PointBlock } from "@/components/calc/transfer/ThreePointPointBlock";
+import { LandBuildingSplitSection } from "@/components/calc/transfer/LandBuildingSplitSection";
+import { CommercialBuildingBlock } from "@/components/calc/transfer/CommercialBuildingBlock";
+import { BuildingSec164Card } from "@/components/calc/transfer/BuildingSec164Card";
+import { HouseValuationSection } from "@/components/calc/transfer/inheritance/HouseValuationSection";
 import { SameAdjustmentPeriodSection } from "@/components/calc/transfer/SameAdjustmentPeriodSection";
+import { sharesAcqLandPriceYear } from "@/lib/calc/building-std-batch-apply";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 afterEach(() => {
   cleanup();
@@ -208,5 +233,321 @@ describe("(D4-4) §164⑧ 직전 고시분 자동 조회(주택) — 취득시 �
     expect(years[0]).toBe("2025");
     expect(years.slice(1).sort()).toEqual(["2023", "2024"]);
     expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ sapPriorStdPrice: "400000000" }));
+  });
+});
+
+// ── 결정 5 ───────────────────────────────────────────────────────────────
+
+const L_ROWS: Record<string, Row> = {
+  "2023": { price: 800, year: "2023", announcedDate: "2023-05-31" },
+  "2024": { price: 1000, year: "2024", announcedDate: "2024-05-31" },
+  "2025": { price: 1200, year: "2025", announcedDate: "2025-04-30" },
+};
+
+describe("(D5-1) ThreePointPointBlock — 자동 모드 당해분 재조회 · 채운 연도를 연도 칸(phdLandPriceYearAt*)에 남긴다", () => {
+  function renderPoint(over: { selectedYear?: string; isManual?: boolean; referenceDate?: string } = {}) {
+    const onYear = vi.fn();
+    const onPrice = vi.fn();
+    render(
+      <PointBlock
+        label="양도시"
+        referenceDate={over.referenceDate ?? "2025-05-10"}
+        selectedYear={over.selectedYear ?? ""}
+        isManual={over.isManual ?? false}
+        onYearChange={onYear}
+        landPricePerSqm=""
+        onLandPricePerSqmChange={onPrice}
+        buildingStdPrice=""
+        onBuildingStdPriceChange={() => {}}
+        jibun={JIBUN}
+        landOnly
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "공시지가 조회" }));
+    return { onYear, onPrice };
+  }
+
+  it("기준일 2025-05-10: 2024 추천 → 2025년분(공시 4/30)으로 채우고 연도 2025(자동)를 남긴다", async () => {
+    const years = stubFetch(L_ROWS, "land_price");
+    const { onYear, onPrice } = renderPoint();
+    await waitFor(() => expect(onPrice).toHaveBeenCalled());
+    expect(years).toEqual(["2024", "2025"]);
+    expect(onPrice).toHaveBeenLastCalledWith("1200");
+    expect(onYear).toHaveBeenLastCalledWith("2025", false);
+  });
+
+  it("당해분 공시일이 기준일 뒤면 앞 연도 그대로(종전) — 연도 칸 변경 없음", async () => {
+    const years = stubFetch({ ...L_ROWS, "2025": { ...L_ROWS["2025"], announcedDate: "2025-05-30" } }, "land_price");
+    const { onYear, onPrice } = renderPoint();
+    await waitFor(() => expect(onPrice).toHaveBeenCalled());
+    expect(years).toEqual(["2024", "2025"]);
+    expect(onPrice).toHaveBeenLastCalledWith("1000");
+    expect(onYear).not.toHaveBeenCalled();
+  });
+
+  it("수동 모드(2023) — 고른 연도만 조회", async () => {
+    const years = stubFetch(L_ROWS, "land_price");
+    const { onYear, onPrice } = renderPoint({ selectedYear: "2023", isManual: true });
+    await waitFor(() => expect(onPrice).toHaveBeenCalled());
+    expect(years).toEqual(["2023"]);
+    expect(onPrice).toHaveBeenLastCalledWith("800");
+    expect(onYear).not.toHaveBeenCalled();
+  });
+});
+
+const FILL_2025 = { price: "1200", year: "2025", notice: "20250430" };
+
+describe("(D5-2) sharesAcqLandPriceYear — 토지 칸이 채운 연도(+확인된 공시일)로 판정", () => {
+  const a = (land: string, bldg: string) => ({ acquisitionDate: bldg, landAcquisitionDate: land });
+  it("토지 2025-05-10 당해분(2025) 채움 · 건물 2025-06-10(2025) → 공유(종전 고정 경계는 2024≠2025로 불공유)", () => {
+    expect(sharesAcqLandPriceYear(a("2025-05-10", "2025-06-10"), FILL_2025)).toBe(true);
+  });
+  it("토지 2025-05-10 당해분 채움 · 건물 2025-05-20 — 2025년분 공시(4/30)가 건물 취득일 전이라 2025 → 공유", () => {
+    expect(sharesAcqLandPriceYear(a("2025-05-10", "2025-05-20"), FILL_2025)).toBe(true);
+  });
+  it("토지 2025-05-10 앞 연도(2024) 채움 · 당해분 공시 5/28 확인 · 건물 2025-05-30 → 건물은 2025 → 불공유", () => {
+    const fill = { price: "1000", year: "2024", notice: "20240531", probe: { year: "2025", notice: "20250528" } };
+    expect(sharesAcqLandPriceYear(a("2025-05-10", "2025-05-30"), fill)).toBe(false);
+  });
+  it("채운 연도를 모르면 종전 고정 경계(2024 vs 2025 → 불공유 · 2024 vs 2024 → 공유)", () => {
+    expect(sharesAcqLandPriceYear(a("2025-05-10", "2025-06-10"))).toBe(false);
+    expect(sharesAcqLandPriceYear(a("2025-05-10", "2025-05-20"))).toBe(true);
+  });
+});
+
+describe("(D5-2) LandBuildingSplitSection 토지 카드 기록 · AcqBuildingStdField·:401 안내가 그 연도를 읽는다", () => {
+  const noop = () => {};
+  function renderSplit(init: Partial<AssetForm>, onAssetChange: (p: Partial<AssetForm>) => void = noop) {
+    const asset: AssetForm = {
+      ...makeDefaultAsset(1),
+      assetKind: "building",
+      acquisitionCause: "purchase",
+      acquisitionDate: "2025-06-10",
+      landAcquisitionDate: "2025-05-10",
+      hasSeperateLandAcquisitionDate: true,
+      addressJibun: JIBUN,
+      landAcqMode: "actual",
+      buildingAcqMode: "estimated",
+      standardPricePerSqmAtAcq: "1200",
+      acquisitionArea: "200",
+      ...init,
+    } as AssetForm;
+    render(
+      <LandBuildingSplitSection
+        selfOwns="both"
+        landAcqMode="actual"
+        onLandAcqModeChange={noop}
+        buildingAcqMode="estimated"
+        onBuildingAcqModeChange={noop}
+        landAcquisitionPrice="300000000"
+        onLandAcquisitionPriceChange={noop}
+        buildingAcquisitionPrice=""
+        onBuildingAcquisitionPriceChange={noop}
+        landSalesCaseValue=""
+        onLandSalesCaseValueChange={noop}
+        buildingSalesCaseValue=""
+        onBuildingSalesCaseValueChange={noop}
+        landDirectExpenses=""
+        onLandDirectExpensesChange={noop}
+        buildingDirectExpenses=""
+        onBuildingDirectExpensesChange={noop}
+        isSeparateAcq
+        acqStdPriceRequired
+        acqStdRequiredLand={false}
+        acqStdRequiredBuilding
+        isPhdBothEstimated={false}
+        saleStdInLandPart={false}
+        saleStdInBuildingPart={false}
+        asset={asset}
+        onAssetChange={onAssetChange}
+        transferDate="2026-03-06"
+      />,
+    );
+  }
+
+  it("토지 카드가 당해분(2025)을 채우면 값과 채운 연도를 한 patch로 남긴다", async () => {
+    stubFetch(L_ROWS, "land_price");
+    const onAssetChange = vi.fn();
+    renderSplit({ standardPricePerSqmAtAcq: "" }, onAssetChange);
+    fireEvent.click(screen.getByRole("button", { name: "공시지가 조회" }));
+    await waitFor(() => expect(onAssetChange).toHaveBeenCalled());
+    const patch = onAssetChange.mock.calls.find((c) => "standardPricePerSqmAtAcq" in c[0])?.[0];
+    expect(patch).toMatchObject({
+      standardPricePerSqmAtAcq: "1200",
+      landPriceLookupFills: { standardPricePerSqmAtAcq: { price: "1200", year: "2025", notice: "20250430" } },
+    });
+  });
+
+  it("채운 연도 2025 = 건물 취득일 연도 2025 → 건물 계산기에 위치지수 공시지가를 넘기고 안내도 「위치지수·부속토지」", () => {
+    renderSplit({ landPriceLookupFills: { standardPricePerSqmAtAcq: FILL_2025 } } as Partial<AssetForm>);
+    expect(screen.getByTestId("bsp-stub").getAttribute("data-acq-land")).toBe("1200");
+    expect(screen.getByTestId("split-land-std-calc-unused-note").textContent).toContain("위치지수·부속토지");
+  });
+
+  it("칸 값을 직접 고쳤으면(기록과 다름) 채운 연도를 모른다 — 종전 고정 경계(2024≠2025) 그대로", () => {
+    renderSplit({ standardPricePerSqmAtAcq: "1300", landPriceLookupFills: { standardPricePerSqmAtAcq: FILL_2025 } } as Partial<AssetForm>);
+    expect(screen.getByTestId("bsp-stub").getAttribute("data-acq-land")).toBe("");
+    expect(screen.getByTestId("split-land-std-calc-unused-note").textContent).toContain("기준연도가 달라");
+  });
+});
+
+const pointsOf = () =>
+  JSON.parse(screen.getByTestId("mp-stub").getAttribute("data-points") ?? "[]") as Array<{ key: string; y: number | null; v: string }>;
+const yearOf = (key: string) => pointsOf().find((p) => p.key === key)?.y;
+
+describe("(D5-3) CommercialBuildingBlock — 일괄 계산기 공시지가 기준연도 = 아래 공시지가 칸이 채운 연도", () => {
+  const cbAsset = (over: Partial<AssetForm> = {}) =>
+    ({
+      ...makeDefaultAsset(1),
+      assetKind: "commercial_building",
+      acquisitionCause: "purchase",
+      useEstimatedAcquisition: true,
+      acquisitionDate: "2004-05-10", // 일괄 계산기는 최초고시(2005) 전 취득(pre_disclosure)에서만 뜬다
+      cbEra: "pre_disclosure",
+      cbExclusiveArea: "36",
+      cbSharedArea: "33.52",
+      cbLandArea: "12.57",
+      addressJibun: JIBUN,
+      cbLandPricePerSqmAtAcq: "1100",
+      cbLandPricePerSqmAtTransfer: "1200",
+      ...over,
+    }) as AssetForm;
+
+  it("취득·양도 칸이 당해분으로 채웠으면 그 연도(2004·2025)", () => {
+    render(
+      <CommercialBuildingBlock
+        asset={cbAsset({
+          landPriceLookupFills: {
+            cbLandPricePerSqmAtAcq: { price: "1100", year: "2004", notice: "20040430" },
+            cbLandPricePerSqmAtTransfer: FILL_2025,
+          },
+        } as Partial<AssetForm>)}
+        onChange={() => {}}
+        transferDate="2025-05-10"
+      />,
+    );
+    expect(yearOf("acquisition")).toBe(2004);
+    expect(yearOf("transfer")).toBe(2025);
+  });
+
+  it("채운 연도를 모르면 종전 고정 경계(2003·2024)", () => {
+    render(<CommercialBuildingBlock asset={cbAsset()} onChange={() => {}} transferDate="2025-05-10" />);
+    expect(yearOf("acquisition")).toBe(2003);
+    expect(yearOf("transfer")).toBe(2024);
+  });
+
+  it("양도시 공시지가 칸 조회 → 값과 채운 연도를 한 patch로 남긴다", async () => {
+    stubFetch(L_ROWS, "land_price");
+    const onChange = vi.fn();
+    render(<CommercialBuildingBlock asset={cbAsset({ cbLandPricePerSqmAtTransfer: "" })} onChange={onChange} transferDate="2025-05-10" />);
+    const btns = screen.getAllByRole("button", { name: "공시지가 조회" });
+    fireEvent.click(btns[btns.length - 1]);
+    await waitFor(() => expect(onChange.mock.calls.some((c) => "cbLandPricePerSqmAtTransfer" in c[0])).toBe(true));
+    const patch = onChange.mock.calls.find((c) => "cbLandPricePerSqmAtTransfer" in c[0])?.[0];
+    expect(patch).toMatchObject({
+      cbLandPricePerSqmAtTransfer: "1200",
+      landPriceLookupFills: { cbLandPricePerSqmAtTransfer: { year: "2025" } },
+    });
+  });
+});
+
+/** 2005.4.30. 전 상속 주택 건물 + 토지 매매 — building-sec164-card.d2-4b 시드 */
+const sec164Asset = (over: Partial<AssetForm> = {}) =>
+  ({
+    ...makeDefaultAsset(1),
+    addressJibun: JIBUN,
+    assetKind: "housing", acquisitionCause: "inheritance", acquisitionDate: "2003-05-01", inheritanceStartDate: "2003-05-01", inheritanceDate: "2003-05-01",
+    decedentAcquisitionDate: "1990-01-01", landCauseHost: "inheritance", landAcquisitionCause: "purchase", landAcquisitionDate: "2020-01-10",
+    hasSeperateLandAcquisitionDate: true, landAcqMode: "actual", buildingAcqMode: "actual",
+    inheritanceAssetKind: "house_individual", acquisitionArea: "200", transferArea: "200",
+    inhHouseValLandPricePerSqmAtFirst: "1000",
+    ...over,
+  }) as AssetForm;
+
+describe("(D5-4) BuildingSec164Card — 최초공시 시점 공시지가 기준연도 = 최초공시 공시지가 칸이 채운 연도", () => {
+  it("채운 연도(2005)를 읽는다 · 취득시는 prefill이 없어 종전 그대로(2002)", () => {
+    render(
+      <BuildingSec164Card
+        asset={sec164Asset({ landPriceLookupFills: { inhHouseValLandPricePerSqmAtFirst: { price: "1000", year: "2005", notice: "20050428" } } } as Partial<AssetForm>)}
+        onChange={() => {}}
+      />,
+    );
+    expect(yearOf("firstDisclosure")).toBe(2005);
+    expect(yearOf("acquisition")).toBe(2002);
+  });
+
+  it("채운 연도를 모르면 종전 고정 경계(2004)", () => {
+    render(<BuildingSec164Card asset={sec164Asset()} onChange={() => {}} />);
+    expect(yearOf("firstDisclosure")).toBe(2004);
+  });
+
+  it("최초공시 공시지가 칸 조회 → 값과 채운 연도를 한 patch로 남긴다", async () => {
+    stubFetch({ "2004": { price: 900, year: "2004", announcedDate: "2004-05-31" }, "2005": { price: 1000, year: "2005", announcedDate: "2005-04-28" } }, "land_price");
+    const onChange = vi.fn();
+    render(<BuildingSec164Card asset={sec164Asset({ inhHouseValLandPricePerSqmAtFirst: "" })} onChange={onChange} />);
+    fireEvent.click(screen.getByRole("button", { name: "공시지가 조회" }));
+    await waitFor(() => expect(onChange.mock.calls.some((c) => "inhHouseValLandPricePerSqmAtFirst" in c[0])).toBe(true));
+    const patch = onChange.mock.calls.find((c) => "inhHouseValLandPricePerSqmAtFirst" in c[0])?.[0];
+    expect(patch).toMatchObject({
+      inhHouseValLandPricePerSqmAtFirst: "1000",
+      landPriceLookupFills: { inhHouseValLandPricePerSqmAtFirst: { year: "2005", notice: "20050428" } },
+    });
+  });
+});
+
+describe("(D5-5) HouseValuationSection — 3시점 공시지가 기준연도 = 각 시점 공시지가 칸이 채운 연도", () => {
+  const hvAsset = (over: Partial<AssetForm> = {}) =>
+    ({
+      ...makeDefaultAsset(1),
+      addressJibun: JIBUN,
+      assetKind: "housing",
+      acquisitionCause: "inheritance",
+      acquisitionDate: "2003-05-10",
+      inheritanceStartDate: "2003-05-10",
+      inheritanceAssetKind: "house_individual",
+      inhHouseValLandPricePerSqmAtInheritance: "700",
+      inhHouseValLandPricePerSqmAtFirst: "1000",
+      inhHouseValLandPricePerSqmAtTransfer: "1200",
+      ...over,
+    }) as AssetForm;
+
+  it("세 칸이 당해분으로 채웠으면 그 연도(2003·2005·2025)", () => {
+    render(
+      <HouseValuationSection
+        asset={hvAsset({
+          landPriceLookupFills: {
+            inhHouseValLandPricePerSqmAtInheritance: { price: "700", year: "2003", notice: "20030430" },
+            inhHouseValLandPricePerSqmAtFirst: { price: "1000", year: "2005", notice: "20050428" },
+            inhHouseValLandPricePerSqmAtTransfer: FILL_2025,
+          },
+        } as Partial<AssetForm>)}
+        transferDate="2025-05-10"
+        onChange={() => {}}
+      />,
+    );
+    expect(yearOf("acquisition")).toBe(2003);
+    expect(yearOf("firstDisclosure")).toBe(2005);
+    expect(yearOf("transfer")).toBe(2025);
+  });
+
+  it("채운 연도를 모르면 종전 고정 경계(2002·2004·2024)", () => {
+    render(<HouseValuationSection asset={hvAsset()} transferDate="2025-05-10" onChange={() => {}} />);
+    expect(yearOf("acquisition")).toBe(2002);
+    expect(yearOf("firstDisclosure")).toBe(2004);
+    expect(yearOf("transfer")).toBe(2024);
+  });
+
+  it("양도시 공시지가 칸 조회 → 값과 채운 연도를 한 patch로 남긴다", async () => {
+    stubFetch(L_ROWS, "land_price");
+    const onChange = vi.fn();
+    render(<HouseValuationSection asset={hvAsset({ inhHouseValLandPricePerSqmAtTransfer: "" })} transferDate="2025-05-10" onChange={onChange} />);
+    // 양도시 칸이 화면 첫 번째 공시지가 조회 칸이다(HouseValuationSection 렌더 순서)
+    fireEvent.click(screen.getAllByRole("button", { name: "공시지가 조회" })[0]);
+    await waitFor(() => expect(onChange.mock.calls.some((c) => "inhHouseValLandPricePerSqmAtTransfer" in c[0])).toBe(true));
+    const patch = onChange.mock.calls.find((c) => "inhHouseValLandPricePerSqmAtTransfer" in c[0])?.[0];
+    expect(patch).toMatchObject({
+      inhHouseValLandPricePerSqmAtTransfer: "1200",
+      landPriceLookupFills: { inhHouseValLandPricePerSqmAtTransfer: { year: "2025" } },
+    });
   });
 });

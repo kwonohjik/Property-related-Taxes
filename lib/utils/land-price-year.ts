@@ -108,3 +108,22 @@ export function housingPriceYearOptions(
   }
   return result;
 }
+
+/**
+ * 토지 공시지가 칸이 **조회로 채운 기록**(UI 전용 — 엔진 미전송 · 사용자 결정 2026-11-30 결정 5).
+ *
+ * `LandPriceLookupField`는 자동 모드에서 앞 연도를 추천했어도 당해분의 실제 공시일 ≤ 기준일이면 당해분으로 채운다
+ * (리뷰 G-1 (나)). 그래서 같은 화면의 다른 경로(일괄 계산기 공시지가 기준연도·기준연도 공유 판정)가 고정 경계
+ * (`recommendLandPriceYear`)로 연도를 다시 계산하면 칸에 채워진 값의 연도와 어긋난다 — 이 기록을 단일 출처로 읽는다.
+ * 칸 값이 `price`와 다르면(직접 수정·다른 칸이 덮음) 기록은 무효다 — 읽는 쪽은 종전 고정 경계로 돌아간다.
+ */
+export interface LandPriceFill {
+  /** 채운 ㎡당 공시지가 — 칸 값 문자열 그대로 */
+  price: string;
+  /** 채운 값의 공시지가 연도(응답 stdrYear) */
+  year: string;
+  /** 채운 값의 실제 공시일(YYYYMMDD) — 모르면 "" */
+  notice: string;
+  /** 자동 모드 당해분 확인 조회 응답(연도·실제 공시일 YYYYMMDD) — 당해분으로 채우지 않았어도 남긴다 */
+  probe?: { year: string; notice: string };
+}

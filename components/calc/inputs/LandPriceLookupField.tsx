@@ -29,6 +29,7 @@ import { landPriceYearOptions, recommendLandPriceYear } from "@/lib/utils/land-p
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
 import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
+import type { LandPriceFill } from "@/lib/utils/land-price-year";
 
 /** 마지막 조회 결과 — 칸 아래 「YYYY년분 · 공시일」 표시·경고용(리뷰 G-1) */
 interface LookupInfo {
@@ -98,6 +99,12 @@ export interface LandPriceLookupFieldProps {
   pricePerSqmTestId?: string;
   /** 검증 오류 → 입력칸 이동 앵커(`validation-jump.ts`) — ㎡당 공시지가 입력 칸에 단다 */
   "data-field"?: string;
+  /**
+   * 조회로 채울 때 값과 그 조회 기록(채운 연도·실제 공시일)을 함께 받는다 — 지정하면 조회 채움은 `onPricePerSqmChange`
+   * 대신 이것으로 온다(호출부가 값·기록을 한 patch로 남긴다 · `landPriceFillPatch`). 직접 입력은 그대로 `onPricePerSqmChange`.
+   * 형제 경로가 고정 경계 대신 칸이 실제로 채운 연도를 읽게 하는 출처다(결정 5).
+   */
+  onLookupFill?: (pricePerSqm: string, fill: LandPriceFill) => void;
 }
 
 export function LandPriceLookupField({
@@ -115,6 +122,7 @@ export function LandPriceLookupField({
   landStdPriceTestId,
   pricePerSqmTestId,
   "data-field": dataField,
+  onLookupFill,
 }: LandPriceLookupFieldProps) {
   /** 사용자가 고른 연도. "" = 자동(항상 현재 추천 연도를 따른다 — 리뷰 G-2) */
   const [selectedYear, setSelectedYear] = useState("");
@@ -182,7 +190,16 @@ export function LandPriceLookupField({
             }
           } catch { /* 당해분 확인 실패 — 앞 연도 값을 그대로 쓴다 */ }
         }
-        onPricePerSqmChange(String(hit.price));
+        if (onLookupFill) {
+          onLookupFill(String(hit.price), {
+            price: String(hit.price),
+            year: String(hit.year ?? "") || requestedYear,
+            notice: compactDate(String(hit.announcedDate ?? "")),
+            ...(probe ? { probe: { year: probe.year, notice: probe.announcedDate } } : {}),
+          });
+        } else {
+          onPricePerSqmChange(String(hit.price));
+        }
         // 면적 자동 채움 — 빈 값일 때만 (조회된 필지면적 lndpclAr, ㎡)
         if (onAreaChange && typeof hit.area === "number" && hit.area > 0 && !(area && area > 0)) {
           onAreaChange(String(hit.area));
