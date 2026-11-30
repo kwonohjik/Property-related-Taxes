@@ -18,6 +18,7 @@ import { round2 } from "@/lib/tax-engine/area-utils";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { LandPriceLookupField } from "@/components/calc/inputs/LandPriceLookupField";
+import { landPriceFillPatch } from "@/lib/calc/building-std-batch-apply";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { BuildingStdPriceModalButton } from "@/components/calc/building-std-price/BuildingStdPriceModalButton";
@@ -218,6 +219,9 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
               derivePre1990CommercialLandPricePerSqmAtAcqString(asset, transferDate ?? "")
             }
             onPricePerSqmChange={(v) => onChange({ cbLandPricePerSqmAtAcq: v })}
+            // 조회 기록(결정 5) — 같은 칸을 쓰는 환산 블록(`CommercialBuildingBlock`, 2005 전 증여 상가에서 함께 뜬다)의
+            // 일괄 계산기가 이 기록으로 칸이 실제로 채운 연도를 읽는다
+            onLookupFill={(v, f) => onChange(landPriceFillPatch("cbLandPricePerSqmAtAcq", v, f))}
             area={parseFloat(asset.cbLandArea || "0") || undefined}
             referenceDate={asset.acquisitionDate || undefined}
             jibun={asset.addressJibun || undefined}
@@ -230,6 +234,7 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
             data-field="cbLandPricePerSqmAtFirst"
             pricePerSqm={asset.cbLandPricePerSqmAtFirst}
             onPricePerSqmChange={(v) => onChange({ cbLandPricePerSqmAtFirst: v })}
+            onLookupFill={(v, f) => onChange(landPriceFillPatch("cbLandPricePerSqmAtFirst", v, f))}
             area={parseFloat(asset.cbLandArea || "0") || undefined}
             referenceDate="2005-01-01"
             jibun={asset.addressJibun || undefined}
