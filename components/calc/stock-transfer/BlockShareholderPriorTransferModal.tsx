@@ -126,7 +126,8 @@ export function BlockShareholderPriorTransferModal({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-2xl">
+      {/* 폭: 공용 기본값 `sm:max-w-sm`(24rem)은 `sm:` 접두로만 덮인다 — 접두 없는 `max-w-2xl`은 640px 이상에서 무시돼 384px에 묶였다(2026-11-30 실측). */}
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>기신고 이력에서 합산 (영 §158②)</DialogTitle>
           <DialogDescription>

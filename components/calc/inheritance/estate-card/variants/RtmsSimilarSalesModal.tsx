@@ -387,7 +387,9 @@ export function RtmsSimilarSalesModal({
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogContent
-        className="max-w-2xl max-h-[90vh] overflow-y-auto"
+        // 폭: 공용 기본값 `sm:max-w-sm`(24rem)은 `sm:` 접두로만 덮인다 — 접두 없는 `max-w-2xl`은 640px 이상에서
+        //   무시돼 384px에 묶였다(2026-11-30 실측).
+        className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"
         aria-describedby="rtms-modal-description"
       >
         <DialogHeader>

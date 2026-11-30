@@ -129,4 +129,34 @@ test.describe("재산세 비주거용 건축물 시가표준액 ETAX 조회", ()
     await expect(page.getByTestId("etax-stdprice-lookup")).toBeDisabled();
     await expect(page.getByText(/서울 소재 건축물만/)).toBeVisible();
   });
+  test("4: 다중 결과 picker — 표 6열이 가로 스크롤 없이 보인다", async ({ page }) => {
+    // 접두 없는 `max-w-2xl`이면 공용 기본값 `sm:max-w-sm`에 져 384px로 묶이고,
+    // 번호·물건명 열이 가로 스크롤 뒤로 밀렸다(2026-11-30 실측).
+    await mockAddressSearch(page, "1168010100107370000", "서울 강남구 역삼동 737");
+    await page.route("**/api/address/building-standard-price-etax**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({
+          success: true,
+          results: [
+            { no: "1", year: "2025", lot: "0737-0000", dongNo: "0000", ho: "00101", name: "강남구 역삼동 737 강남파이낸스센터", total: 225037140965, building: 223958545915, facility: 1078595050, area: 212615.29 },
+            { no: "2", year: "2025", lot: "0737-0000", dongNo: "0000", ho: "01502", name: "강남구 역삼동 737 강남파이낸스센터", total: 225037140965, building: 223958545915, facility: 1078595050, area: 212615.29 },
+            { no: "3", year: "2025", lot: "0737-0000", dongNo: "0000", ho: "04501", name: "강남구 역삼동 737 강남파이낸스센터", total: 225037140965, building: 223958545915, facility: 1078595050, area: 212615.29 },
+          ],
+        }),
+      }),
+    );
+    await page.goto("/calc/property-tax");
+    await radioCard(page, "건축물 (비주거용)").click();
+    await page.getByPlaceholder(ADDR_PLACEHOLDER).fill("역삼동 737");
+    await page.getByRole("button", { name: /역삼동 737/ }).click();
+    await page.getByTestId("etax-stdprice-lookup").click();
+
+    const dlg = page.getByRole("dialog");
+    await expect(dlg.getByText("조회 결과 선택")).toBeVisible();
+    expect((await dlg.boundingBox())!.width).toBeGreaterThan(600);
+    const tableBox = dlg.locator("table").locator("..");
+    expect(await tableBox.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
 });

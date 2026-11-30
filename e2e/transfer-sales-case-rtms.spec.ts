@@ -144,4 +144,25 @@ test.describe("양도세 매매사례가액 추계(§176의2③1호)", () => {
     await card.getByTestId("sales-case-acq-area").fill("84.99");
     await expect(autoBtn).toBeEnabled();
   });
+  test("모달 폭 — 자동조회 모달이 384px에 묶이지 않는다", async ({ page }) => {
+    // 접두 없는 `max-w-2xl`이면 공용 기본값 `sm:max-w-sm`에 져 384px로 묶였다(2026-11-30 실측).
+    await page.route("**/api/address/apt-trade**", (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: JSON.stringify({ success: true, records: [], months: [] }),
+      }),
+    );
+    await seedAndOpen(page, {
+      address: "경기 수원시 권선구 금곡동 520",
+      sigunguCode: "4111500000",
+      area: "84.99",
+    });
+    const card = page.locator('[data-asset-card-index="0"]');
+    await card.getByRole("button", { name: "실거래가 자동조회 (RTMS)" }).click();
+    const dlg = page.getByRole("dialog");
+    await expect(dlg.getByText("유사 매매사례 자동조회")).toBeVisible();
+    expect((await dlg.boundingBox())!.width).toBeGreaterThan(600);
+    expect(await dlg.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  });
 });
