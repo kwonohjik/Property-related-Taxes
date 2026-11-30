@@ -10,8 +10,10 @@
  * `findUsageNoByLabel` 한 곳을 공유한다):
  *   ① 새 연도 같은 번호의 이름이 이전과 같다 → 유지(안내 없음).
  *   ② 새 연도 표에 같은 이름이 다른 번호로 있다 → 그 번호로 이동. 지수가 달라질 때만 안내.
- *   ③ 같은 이름이 없는데 같은 번호의 지수가 같다 → 유지(표기만 바뀐 같은 번호 — 금액 불변, 안내 없음.
- *      엔진 `resolvePrevUsageNo` 의 「동명 없으면 같은 번호」와 같은 방향).
+ *   ③ 같은 이름이 없는데 같은 번호의 지수가 같다 → 유지(안내 없음). 표기만 바뀐 같은 번호도 있지만
+ *      **실제로 다른 용도인데 지수만 같은 쌍도 섞여 있다**(예 2009→2010 #11 「운수시설」→「도매시장」) —
+ *      어느 쪽이든 이 변경 한 번의 금액은 불변이라 조용히 유지하는 현행 정책이다(엔진 `resolvePrevUsageNo` 의
+ *      「동명 없으면 같은 번호」와 같은 방향). 정책 재검토는 사용자 결정 사항(리뷰 보정 보고 참조).
  *   ④ 그 밖 → 선택 해제 + 안내(사용자가 다시 고른다).
  *
  * 이전 연도가 미확정이거나(복원·최초 입력) 이전 번호의 이름을 알 수 없으면 종전과 같이 「번호 존재」만 본다.
@@ -112,6 +114,19 @@ export function usageIndexYearOf(axis: UsageCarryAxis, year: string): number | u
   return axis === "acquisition" && y <= 2000 ? 2001 : y;
 }
 
+/**
+ * 화면 안내 한 건. `value` = 안내 시점에 그 칸에 들어 있던 값(해제면 ""), `partCount` = 복합 부분 안내일 때의 부분 개수.
+ * 안내는 **그 칸이 아직 같은 값일 때만** 보인다(`visibleUsageNotices`) — 사용자가 다시 고르거나 다른 경로가 값을 바꾸면 사라진다.
+ */
+export interface UsageNoticeEntry {
+  axis: UsageCarryAxis;
+  /** 단일 칸 = 폼 키, 복합 부분 = `부분필드#인덱스` */
+  key: string;
+  text: string;
+  value: string;
+  partCount?: number;
+}
+
 export interface UsageYearCarryResult {
   /** 단일 용도 칸의 새 값(키는 `singleKey`) */
   singleKey: "acqUsageNo" | "transUsageNo" | "valUsageNo";
@@ -119,7 +134,7 @@ export interface UsageYearCarryResult {
   /** 복합 부분 — 바뀐 것이 없으면 입력과 같은 배열 참조 */
   compositeParts: CompositePartForm[];
   /** 화면 한 줄 안내(없으면 빈 배열) */
-  notices: string[];
+  notices: UsageNoticeEntry[];
 }
 
 /**
@@ -135,22 +150,22 @@ export function carryUsagesOnYearChange(
   fieldLabel: string,
 ): UsageYearCarryResult {
   const fields = AXIS_FIELDS[axis];
-  const notices: string[] = [];
-  const note = (label: string, c: UsageCarry) => {
+  const notices: UsageNoticeEntry[] = [];
+  const note = (label: string, c: UsageCarry, key: string, partCount?: number) => {
     if (fromYear === undefined || toYear === undefined) return;
-    const n = usageCarryNotice(label, fromYear, toYear, c);
-    if (n) notices.push(n);
+    const text = usageCarryNotice(label, fromYear, toYear, c);
+    if (text) notices.push({ axis, key, text, value: c.usageNo, ...(partCount !== undefined ? { partCount } : {}) });
   };
 
   const single = carryUsageNo(fromYear, toYear, f[fields.single]);
-  note(fieldLabel, single);
+  note(fieldLabel, single, fields.single);
 
   let changed = false;
   const parts = f.compositeParts.map((p, i) => {
     const c = carryUsageNo(fromYear, toYear, p[fields.part]);
     if (c.usageNo === p[fields.part]) return p;
     changed = true;
-    note(`복합 부분 ${i + 1} ${fieldLabel}`, c);
+    note(`복합 부분 ${i + 1} ${fieldLabel}`, c, `${fields.part}#${i}`, f.compositeParts.length);
     return { ...p, [fields.part]: c.usageNo };
   });
 
@@ -160,4 +175,40 @@ export function carryUsagesOnYearChange(
     compositeParts: changed ? parts : f.compositeParts,
     notices,
   };
+}
+
+/**
+ * 안내 목록 갱신 — 이번에 연도가 바뀐 축(`axis`)의 안내만 새 것으로 바꾸고 다른 축의 안내는 보존한다
+ * (취득연도를 바꾼 뒤 양도연도를 바꿔도 첫 안내가 사라지지 않는다).
+ */
+export function mergeUsageNotices(
+  prev: UsageNoticeEntry[],
+  axis: UsageCarryAxis,
+  next: UsageNoticeEntry[],
+): UsageNoticeEntry[] {
+  return [...prev.filter((e) => e.axis !== axis), ...next];
+}
+
+/**
+ * 지금 화면에 보일 안내 — 안내 시점의 값이 그대로인 칸만. 사용자가 용도를 다시 고르거나(값 변경), 복합 부분을
+ * 추가·삭제하거나, 다른 경로(건축물대장 채움 등)가 값을 바꾸면 그 안내는 사라진다. 렌더 시 순수 파생(미러링 아님).
+ */
+export function visibleUsageNotices(
+  entries: UsageNoticeEntry[],
+  f: Pick<BuildingStdPriceFormState, "acqUsageNo" | "transUsageNo" | "valUsageNo" | "compositeParts">,
+): string[] {
+  const out: string[] = [];
+  for (const e of entries) {
+    const fields = AXIS_FIELDS[e.axis];
+    let current: string | undefined;
+    if (e.partCount !== undefined) {
+      if (f.compositeParts.length !== e.partCount) continue;
+      const [field, idx] = e.key.split("#");
+      current = f.compositeParts[Number(idx)]?.[field as keyof CompositePartForm] as string | undefined;
+    } else {
+      current = f[fields.single];
+    }
+    if (current === e.value && !out.includes(e.text)) out.push(e.text);
+  }
+  return out;
 }

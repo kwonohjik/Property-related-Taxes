@@ -30,8 +30,9 @@ function mount(initialForm: Partial<BuildingStdPriceFormState>, lockedTaxType: B
 }
 
 /** 연도 Select 에서 옵션을 고른다(트리거 = 현재 값 「N년」 텍스트) */
-function pickYear(current: string, next: string) {
-  fireEvent.click(screen.getByText(`${current}년`));
+function pickYear(current: string, next: string, nth = 0) {
+  // 같은 연도 글자가 안내문 등에 또 있을 수 있어 트리거는 첫 번째(폼 위쪽) 것을 쓴다
+  fireEvent.click(screen.getAllByText(`${current}년`)[nth]);
   const opt = screen.getByRole("option", { name: `${next}년` });
   // base-ui Select 는 단순 click 만으로는 선택되지 않는다 — 실제 포인터 순서를 흉내 낸다
   fireEvent.mouseMove(opt);
@@ -107,6 +108,35 @@ describe("F-19 상증 — 평가일 연도 2017→2018 (한 번에 바뀌는 입
     expect(screen.getByTestId("bsp-usage-carry-notice").textContent).toContain("#31");
     expect(screen.getByTestId("bsp-usage-carry-notice").textContent).toContain("#34");
     expect(calc().err).toBeNull();
+  });
+});
+
+describe("F-19 안내 수명 — 축별 보관 · 다시 고르면 사라짐 (리뷰 보정)", () => {
+  it("취득연도로 해제 안내가 뜬 뒤 양도연도를 바꿔도 첫 안내가 남는다", () => {
+    // 취득 2013 #3 → 2014 (같은 이름 없음 → 해제), 이어서 양도연도 2026→2025 (용도 #29 는 같은 이름·같은 번호)
+    mount(
+      { ...TRANS, acquisitionYear: "2013", transferYear: "2026", acqUsageNo: "3", transUsageNo: "29" },
+      "transfer",
+    );
+    pickYear("2013", "2014");
+    expect(screen.getByTestId("bsp-usage-carry-notice").textContent).toContain("취득당시 용도");
+    pickYear("2026", "2025");
+    expect(screen.getByTestId("bsp-usage-carry-notice").textContent).toContain("취득당시 용도");
+  });
+
+  it("해제된 용도를 사용자가 다시 고르면 안내가 사라진다", () => {
+    mount({ ...VAL, eventDate: "2013-06-01", valuationYear: "2013", valUsageNo: "3" }, "inheritance_gift");
+    fireEvent.change(screen.getAllByLabelText("연도")[0], { target: { value: "2014" } });
+    expect(screen.getByTestId("bsp-usage-carry-notice")).toBeTruthy();
+    fireEvent.click(screen.getByText("용도 선택"));
+    const opt = screen.getAllByRole("option")[0];
+    fireEvent.mouseMove(opt);
+    fireEvent.pointerDown(opt);
+    fireEvent.mouseDown(opt);
+    fireEvent.pointerUp(opt);
+    fireEvent.mouseUp(opt);
+    fireEvent.click(opt);
+    expect(screen.queryByTestId("bsp-usage-carry-notice")).toBeNull();
   });
 });
 

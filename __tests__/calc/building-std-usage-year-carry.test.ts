@@ -6,8 +6,10 @@ import { describe, it, expect } from "vitest";
 import {
   carryUsageNo,
   carryUsagesOnYearChange,
+  mergeUsageNotices,
   usageCarryNotice,
   usageIndexYearOf,
+  visibleUsageNotices,
 } from "@/lib/calc/building-std-usage-year-carry";
 import { emptyCompositePart } from "@/lib/calc/building-std-price-form";
 import {
@@ -134,7 +136,7 @@ describe("carryUsagesOnYearChange — 축별 필드", () => {
     const g = { ...f, compositeParts: [{ ...part, usageNo: "3" }] };
     const r = carryUsagesOnYearChange(g, "valuation", 2013, 2014, "건물 용도");
     expect(r.compositeParts[0].usageNo).toBe("");
-    expect(r.notices.some((n) => n.startsWith("복합 부분 1 건물 용도"))).toBe(true);
+    expect(r.notices.some((n) => n.text.startsWith("복합 부분 1 건물 용도"))).toBe(true);
   });
 });
 
@@ -143,5 +145,43 @@ describe("usageIndexYearOf", () => {
     expect(usageIndexYearOf("acquisition", "1995")).toBe(2001);
     expect(usageIndexYearOf("transfer", "1995")).toBe(1995);
     expect(usageIndexYearOf("valuation", "")).toBeUndefined();
+  });
+});
+
+describe("안내 보관 — 축별 갱신 · 값이 바뀌면 사라짐 (리뷰 보정)", () => {
+  const part = { ...emptyCompositePart(), structureKey: "rc", floorArea: "100" };
+  const base = { acqUsageNo: "", transUsageNo: "", valUsageNo: "", compositeParts: [part] };
+
+  it("취득 축 안내는 양도 축 갱신으로 지워지지 않는다", () => {
+    // 2013 #3 → 2014: 같은 이름 없음 → 해제 안내
+    const acq = carryUsagesOnYearChange({ ...base, acqUsageNo: "3" }, "acquisition", 2013, 2014, "취득당시 용도");
+    expect(acq.notices).toHaveLength(1);
+    let entries = mergeUsageNotices([], "acquisition", acq.notices);
+    const trans = carryUsagesOnYearChange({ ...base, transUsageNo: "" }, "transfer", 2013, 2014, "양도당시 용도");
+    entries = mergeUsageNotices(entries, "transfer", trans.notices);
+    expect(visibleUsageNotices(entries, base)).toHaveLength(1);
+  });
+
+  it("같은 축을 다시 바꾸면 그 축의 안내만 새 것으로 바뀐다", () => {
+    const acq = carryUsagesOnYearChange({ ...base, acqUsageNo: "3" }, "acquisition", 2013, 2014, "취득당시 용도");
+    const first = mergeUsageNotices([], "acquisition", acq.notices);
+    expect(mergeUsageNotices(first, "acquisition", [])).toEqual([]);
+  });
+
+  it("사용자가 용도를 다시 고르면(값 변경) 안내가 사라진다", () => {
+    const acq = carryUsagesOnYearChange({ ...base, acqUsageNo: "3" }, "acquisition", 2013, 2014, "취득당시 용도");
+    const entries = mergeUsageNotices([], "acquisition", acq.notices);
+    expect(visibleUsageNotices(entries, base)).toHaveLength(1);
+    expect(visibleUsageNotices(entries, { ...base, acqUsageNo: "5" })).toEqual([]);
+  });
+
+  it("복합 부분 안내는 부분을 추가·삭제하거나 그 칸을 고르면 사라진다", () => {
+    const g = { ...base, compositeParts: [{ ...part, usageNo: "3" }] };
+    const r = carryUsagesOnYearChange(g, "valuation", 2013, 2014, "건물 용도");
+    const entries = mergeUsageNotices([], "valuation", r.notices);
+    const after = { ...base, compositeParts: r.compositeParts };
+    expect(visibleUsageNotices(entries, after)).toHaveLength(1);
+    expect(visibleUsageNotices(entries, { ...after, compositeParts: [...r.compositeParts, part] })).toEqual([]);
+    expect(visibleUsageNotices(entries, { ...after, compositeParts: [{ ...r.compositeParts[0], usageNo: "5" }] })).toEqual([]);
   });
 });

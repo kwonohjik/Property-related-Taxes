@@ -28,7 +28,10 @@ import {
 } from "@/lib/tax-engine/building-standard-price";
 import { listStructureOptions } from "@/lib/tax-engine/data/building-standard-price";
 import { carryUsagesOnYearChange } from "@/lib/calc/building-std-usage-year-carry";
+import { mergeUsageNotices } from "@/lib/calc/building-std-usage-year-carry";
 import { usageIndexYearOf } from "@/lib/calc/building-std-usage-year-carry";
+import { visibleUsageNotices } from "@/lib/calc/building-std-usage-year-carry";
+import type { UsageNoticeEntry } from "@/lib/calc/building-std-usage-year-carry";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 interface Props {
@@ -187,8 +190,9 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
   // 둘째 시점 라벨 접두어 — 섹션 라벨에서 " 시점" 제거("최초고시 시점"→"최초고시"). 기본 "양도".
   const t2 = transferSectionLabel ? transferSectionLabel.replace(/\s*시점$/, "") : "양도";
   // 연도 변경으로 용도번호를 옮기거나 해제했을 때의 화면 안내(사용자가 알 수 있게 — 값을 말없이 바꾸지 않는다).
-  // 다음 연도 변경·세목 전환 때 새로 계산된다(onChange 핸들러에서만 쓴다 — useEffect 미러링 아님).
-  const [usageNotices, setUsageNotices] = useState<string[]>([]);
+  // 축(취득·양도·평가)별로 보관해 변경한 축만 갈아끼우고, 화면에는 그 칸이 안내 시점 값 그대로일 때만 보인다
+  // (사용자가 다시 고르면 사라진다 — visibleUsageNotices 렌더 파생. onChange 핸들러에서만 쓴다 — useEffect 미러링 아님).
+  const [usageNotices, setUsageNotices] = useState<UsageNoticeEntry[]>([]);
 
   // 연도 변경 시 구조 무효화 + 용도 이름 추적 가드(onChange 내 동기 처리) — 양도 전용.
   // 용도는 번호가 아니라 **이름**으로 새 연도 표에서 찾는다(번호 체계가 연도군마다 다르다 — F-19).
@@ -210,7 +214,7 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
       Number.isNaN(iy) ? undefined : iy,
       axis === "acquisition" ? "취득당시 용도" : `${t2}당시 용도`,
     );
-    setUsageNotices(carry.notices);
+    setUsageNotices((prev) => mergeUsageNotices(prev, axis, carry.notices));
     setF((prev) => {
       const next: BuildingStdPriceFormState = {
         ...prev,
@@ -255,7 +259,7 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
   };
   const setEventDateDeriveYear = (v: string) => {
     const { patch, notices } = valuationPatchFromEventDate(v, f);
-    setUsageNotices(notices);
+    setUsageNotices((prev) => mergeUsageNotices(prev, "valuation", notices));
     setF((prev) => ({ ...prev, eventDate: v, ...patch }));
   };
   // 모드 전환 시 평가시점 날짜를 비워 새 입력 강제 — 양도일↔상속·증여일 의미 혼입 방지.
@@ -273,6 +277,7 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
     }));
   };
 
+  const shownUsageNotices = visibleUsageNotices(usageNotices, f);
   const phd = !!transferSectionLabel; // PHD 2시점(취득·최초고시) — 복합·공동주택 환산 토글 숨김
   const sameYear = f.taxType === "transfer" && f.acquisitionYear !== "" && f.acquisitionYear === f.transferYear;
   /** §80①1호 본문 — 취득일이 속하는 연도의 다음 연도 말일 이전 양도(연도 교차 구간) */
@@ -548,10 +553,10 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
         />
       )}
 
-      {usageNotices.length > 0 && (
+      {shownUsageNotices.length > 0 && (
         <ToneCard tone="amber" bodyClassName="space-y-1">
           <div data-testid="bsp-usage-carry-notice" className="space-y-1 text-xs text-amber-800 dark:text-amber-200">
-            {usageNotices.map((n) => (
+            {shownUsageNotices.map((n) => (
               <p key={n}>{n}</p>
             ))}
           </div>
