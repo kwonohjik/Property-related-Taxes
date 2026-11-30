@@ -74,7 +74,7 @@ describe("B3-2 게이트 — 입력이 없으면 만들지 않는다", () => {
     expect(run({ unpaidTax: 0, actualPaymentDate: "2025-08-08" }).penalty).toBe(0);
   });
 
-  it("B3-2-2: 🔑 법정납부기한이 없으면 0 — ⑧ validate 가 사전 차단한다", () => {
+  it("B3-2-2: 🔑 법정납부기한이 없으면 0 — ⑨ validate 가 사전 차단한다", () => {
     expect(
       calcInheritanceGiftLatePayment({
         filingStatus: "on_time",
@@ -203,7 +203,7 @@ describe("B3-5 상속 엔진 결과 배선 (M9)", () => {
   });
 });
 
-describe("B3-6 별지9호 ㊲ 배선 (M10)", () => {
+describe("B3-6 별지9호 ㊵ 배선 (M10)", () => {
   const form9 = (r: ReturnType<typeof calcInheritanceTax>) =>
     buildFilingForm9Data(r, EXAMPLE_INPUT.heirs, EXAMPLE_INPUT.deathDate);
   /** 표 행 — 좌·우를 합쳐 찾는다(㊲ 는 우측이다) */
@@ -212,25 +212,25 @@ describe("B3-6 별지9호 ㊲ 배선 (M10)", () => {
     return [...f.leftRows, ...f.rightRows].find((x) => x.number === n)!;
   };
 
-  it("B3-6-1: 🔴 ㊲ 가 dash 에서 금액으로 바뀐다", () => {
-    expect(cell(calcInheritanceTax(EXAMPLE_INPUT), "㊲").display).toBe("dash");
-    const late = cell(inheritanceWithLate(), "㊲");
+  it("B3-6-1: 🔴 ㊵ 가 dash 에서 금액으로 바뀐다", () => {
+    expect(cell(calcInheritanceTax(EXAMPLE_INPUT), "㊵").display).toBe("dash");
+    const late = cell(inheritanceWithLate(), "㊵");
     expect(late.display).toBe("amount");
     expect(late.amount).toBe(2_156_000);
   });
 
-  it("B3-6-2: 🔑 ㊳ 「납부할세액(합계액)」이 ㊲ 를 포함한다 — 산식이 금액을 재현한다", () => {
+  it("B3-6-2: 🔑 ㊶ 「납부할세액(합계액)」이 ㊵ 를 포함한다 — 산식이 금액을 재현한다", () => {
     const v = form9(inheritanceWithLate()).values;
     // ㊳ = max(0, ㉔ + ㉕ − ㉖ − ㉗) + ㊱ + ㊲
-    expect(v["㊳"]).toBe(
-      Math.max(0, v["㉔"] + v["㉕"] - v["㉖"] - v["㉗"]) + v["㊱"] + v["㊲"],
+    expect(v["㊶"]).toBe(
+      Math.max(0, v["㉕"] + v["㉖"] - v["㉗"] - v["㉘"]) + v["㊴"] + v["㊵"],
     );
     // ⛔ ㊲ 를 상수 0 으로 되돌리면 이 등식이 깨진다
-    expect(v["㊲"]).toBe(2_156_000);
+    expect(v["㊵"]).toBe(2_156_000);
   });
 });
 
-describe("B3-7 ⑧ validate — 납부기한 미입력 차단 (M11)", () => {
+describe("B3-7 ⑨ validate — 납부기한 미입력 차단 (M11)", () => {
   it("B3-7-1: 🔴 미납세액이 있는데 납부기한이 없으면 차단한다", () => {
     const msg = validateInheritanceTaxInput({
       ...EXAMPLE_INPUT,

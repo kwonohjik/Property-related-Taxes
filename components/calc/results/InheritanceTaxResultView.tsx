@@ -96,7 +96,7 @@ export function InheritanceTaxResultView({
   const [pdfBusy, setPdfBusy] = useState(false);
   // 결과 화면·인쇄 선택·PDF는 엔진에 간 활성 모드 자산만 본다 — 간편평가에 남은 V2 별지를 찍지 않는다 (U-05)
   const estateItems = useMemo(() => formEstateItems?.map(resolveActiveUnlistedValuation), [formEstateItems]);
-  // 별지9호 ㊶ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다(연부연납 ON이면 분납 없음)
+  // 별지9호 ㊹ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다(연부연납 ON이면 분납 없음)
   const ff9SplitPaymentAmount =
     !installmentEnabled && splitPaymentEnabled && splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined;
 
@@ -252,9 +252,9 @@ export function InheritanceTaxResultView({
           )}
           <SummaryRow label="결정세액" value={formatKRW(result.finalTax)} highlight />
           {bequestCorporateExemptedPayable(result) > 0 && (
-            // Q-1(2026-11-30): 결정세액에 넣지 않고 따로 보인다 — 영리법인 유증 §3의2② 지분상당액(별지9호 ㉟)
+            // Q-1(2026-11-30): 결정세액에 넣지 않고 따로 보인다 — 영리법인 유증 §3의2② 지분상당액(별지9호 ㊱)
             <SummaryRow
-              label="면제분 납부세액 — 영리법인 주주인 상속인·직계비속 별도 납부 (별지9호 ㉟)"
+              label="면제분 납부세액 — 영리법인 주주인 상속인·직계비속 별도 납부 (별지9호 ㊱)"
               value={formatKRW(bequestCorporateExemptedPayable(result))}
               sub
             />
@@ -269,7 +269,7 @@ export function InheritanceTaxResultView({
               />
               <SummaryRow
                 label="납부할세액 (징수유예 차감)"
-                // H-51: 징수유예(산출세액 기준)가 결정세액 초과 시 음수 방지 — 별지9호 ㊳(b43)와 정합, 납부세액 0 하한
+                // H-51: 징수유예(산출세액 기준)가 결정세액 초과 시 음수 방지 — 별지9호 ㊶(b41)와 정합, 납부세액 0 하한
                 value={formatKRW(
                   netTaxAfterCulturalDeferral(
                     result.finalTax,
@@ -287,7 +287,7 @@ export function InheritanceTaxResultView({
           {/* 게이트를 «가산세 종류별»로 나눈다 (IG-070).
               종전에는 두 행이 `underreportPenalty > 0` 하나에 함께 묶여 있어, 기한 내 정확히
               신고했지만 납부만 늦은 경우(신고불성실 0 · 납부지연 >0) 요약이 «결정세액»에서
-              끝났다 — 사용자가 그 숫자를 실제 납부액으로 오인한다(별지9호 ㊳에 해당하는 값). */}
+              끝났다 — 사용자가 그 숫자를 실제 납부액으로 오인한다(별지9호 ㊶에 해당하는 값). */}
           {(result.underreportPenalty ?? 0) > 0 && (
             <SummaryRow
               label="신고불성실가산세 (국세기본법 §47의2·§47의3)"

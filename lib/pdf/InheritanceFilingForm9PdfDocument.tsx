@@ -81,19 +81,19 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
           <Text style={s.metaValue} />
         </View>
         <View style={s.metaRow}>
-          <Text style={s.metaLabel}>⑦ 피상속인</Text>
+          <Text style={s.metaLabel}>⑧ 피상속인</Text>
           <Text style={s.metaValue}>{data.decedentName}</Text>
-          <Text style={s.metaLabel}>⑧ 주민등록번호</Text>
+          <Text style={s.metaLabel}>⑨ 주민등록번호</Text>
           <Text style={s.metaValue}>{data.decedentResidentNumber}</Text>
         </View>
         <View style={s.metaRow}>
-          <Text style={s.metaLabel}>⑫ 상속개시일</Text>
+          <Text style={s.metaLabel}>⑬ 상속개시일</Text>
           <Text style={s.metaValue}>{data.deathDate}</Text>
           <Text style={s.metaLabel}>신고기한</Text>
           <Text style={s.metaValue}>{data.filingDueDate}</Text>
         </View>
 
-        {/* 세액 계산 (좌 ⑰~㉞ → 우 영리법인면제~㊷) */}
+        {/* 세액 계산 (좌 ⑱~㉟ → 우 영리법인 면제~㊺) */}
         <Text style={s.sectionTitle}>세액 계산</Text>
         <View style={s.tableHeader}>
           <Text style={s.cellNum}>번호</Text>

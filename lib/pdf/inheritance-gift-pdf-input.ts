@@ -33,11 +33,11 @@ export function buildInheritancePdfInputData(p: {
   exemptions?: ExemptionCheckedItem[];
   deathDate?: string;
   familyBusinessInput?: FamilyBusinessInheritanceInput;
-  /** 별지9호 ⑦⑧⑩·별지5호·별지1호 피상속인 인적사항 — 화면 서식과 같은 값(키는 폼 이름) */
+  /** 별지9호 ⑧⑨⑪·별지5호·별지1호 피상속인 인적사항 — 화면 서식과 같은 값(키는 폼 이름) */
   decedentName?: string;
   decedentResidentNumber?: string;
   decedentAddress?: AddressValue;
-  /** 별지9호 ㊶ 분납액·㊵ 물납액 — 결과뷰가 화면 서식에 넘기는 확정값(연부연납 ON이면 분납 없음) */
+  /** 별지9호 ㊹ 분납액·㊸ 물납액 — 결과뷰가 화면 서식에 넘기는 확정값(연부연납 ON이면 분납 없음) */
   splitPaymentFilingAmount?: number;
   paymentInKindFilingAmount?: number;
 }): Record<string, unknown> {

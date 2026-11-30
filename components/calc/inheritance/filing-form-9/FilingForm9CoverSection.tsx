@@ -26,6 +26,7 @@ import {
   FF9_FORM_SUBTITLE,
   FF9_FILING_KINDS,
   FF9_IDENTITY_LABELS as L,
+  FF9_FOREIGN_HEIR_OPTIONS,
   FF9_RESIDENCY_OPTIONS,
   FF9_CAUSE_OPTIONS,
   FF9_SUBMISSION_DOCS,
@@ -49,17 +50,17 @@ const FilingForm9PdfDownloadButton = dynamic(
 interface Props {
   result: InheritanceTaxResult;
   heirs?: Heir[];
-  /** 상속개시일 (ISO) — ⑫·신고기한·분납기한 도출 */
+  /** 상속개시일 (ISO) — ⑬·신고기한·분납기한 도출 */
   deathDate?: string;
-  /** ⑦ 피상속인 성명 (Step1 입력) */
+  /** ⑧ 피상속인 성명 (Step1 입력) */
   decedentName?: string;
-  /** ⑧ 피상속인 주민등록번호 (Step1 입력) */
+  /** ⑨ 피상속인 주민등록번호 (Step1 입력) */
   decedentResidentNumber?: string;
-  /** ⑩ 피상속인 주소 (Vworld AddressValue) — 선택 입력 */
+  /** ⑪ 피상속인 주소 (Vworld AddressValue) — 선택 입력 */
   decedentAddress?: AddressValue;
-  /** ㊶ 분납액 (§70②) — 미입력 시 0 */
+  /** ㊹ 분납액 (§70②) — 미입력 시 0 */
   splitPaymentAmount?: number;
-  /** ㊵ 물납액 (§73) — min(희망액, 허용한도). 미입력 시 0 */
+  /** ㊸ 물납액 (§73) — min(희망액, 허용한도). 미입력 시 0 */
   paymentInKindAmount?: number;
 }
 
@@ -126,9 +127,9 @@ export function FilingForm9CoverSection({
           {/* 식별정보 3블록 */}
           <table className="mb-3 w-full border-collapse text-left">
             <tbody>
-              {/* 신고인 */}
+              {/* 신고인 (2026.3.20. 개정 — ⑦ 외국 주소 상속인 여부 신설) */}
               <tr>
-                <th rowSpan={4} className={`${HEAD} w-16 text-center`}>{L.declarantTitle}</th>
+                <th rowSpan={5} className={`${HEAD} w-16 text-center`}>{L.declarantTitle}</th>
                 <th className={`${HEAD} w-28`}>① {L["①"]}</th>
                 <td className={VAL} data-testid="ff9-①">{data.declarant?.name || ""}</td>
                 <th className={`${HEAD} w-28`}>② {L["②"]}</th>
@@ -150,47 +151,53 @@ export function FilingForm9CoverSection({
                 <th className={HEAD}>{L.postManagement}</th>
                 <td className={VAL}></td>
               </tr>
+              <tr>
+                <th className={HEAD}>⑦ {L["⑦"]}</th>
+                <td className={VAL} colSpan={3} data-testid="ff9-⑦">
+                  {FF9_FOREIGN_HEIR_OPTIONS.map((o) => chk(o, false)).join(" ")}
+                </td>
+              </tr>
 
               {/* 피상속인 */}
               <tr>
                 <th rowSpan={3} className={`${HEAD} text-center`}>{L.decedentTitle}</th>
-                <th className={HEAD}>⑦ {L["⑦"]}</th>
-                <td className={VAL} data-testid="ff9-⑦">{data.decedentName}</td>
                 <th className={HEAD}>⑧ {L["⑧"]}</th>
-                <td className={VAL} data-testid="ff9-⑧">{data.decedentResidentNumber}</td>
+                <td className={VAL} data-testid="ff9-⑧">{data.decedentName}</td>
+                <th className={HEAD}>⑨ {L["⑨"]}</th>
+                <td className={VAL} data-testid="ff9-⑨">{data.decedentResidentNumber}</td>
               </tr>
               <tr>
+                <th className={HEAD}>⑪ {L["⑪"]}</th>
+                <td className={VAL} data-testid="ff9-⑪">{data.decedentAddressText}</td>
                 <th className={HEAD}>⑩ {L["⑩"]}</th>
-                <td className={VAL} data-testid="ff9-⑩">{data.decedentAddressText}</td>
-                <th className={HEAD}>⑨ {L["⑨"]}</th>
-                <td className={VAL} data-testid="ff9-⑨">
+                <td className={VAL} data-testid="ff9-⑩">
                   {FF9_RESIDENCY_OPTIONS.map((o) => chk(o, false)).join(" ")}
                 </td>
               </tr>
               <tr>
-                <th className={HEAD}>⑪ {L["⑪"]}</th>
-                <td className={VAL} data-testid="ff9-⑪">
+                <th className={HEAD}>⑫ {L["⑫"]}</th>
+                <td className={VAL} data-testid="ff9-⑫">
                   {FF9_CAUSE_OPTIONS.map((o) =>
                     chk(o, o === "사망" && data.inheritanceCause === "death"),
                   ).join(" ")}
                 </td>
-                <th className={HEAD}>⑫ {L["⑫"]}</th>
-                <td className={VAL} data-testid="ff9-⑫">{data.deathDate}</td>
+                <th className={HEAD}>⑬ {L["⑬"]}</th>
+                <td className={VAL} data-testid="ff9-⑬">{data.deathDate}</td>
               </tr>
 
               {/* 세무대리인 */}
               <tr>
                 <th rowSpan={2} className={`${HEAD} text-center`}>{L.agentTitle}</th>
-                <th className={HEAD}>⑬ {L["⑬"]}</th>
-                <td className={VAL} data-testid="ff9-⑬"></td>
                 <th className={HEAD}>⑭ {L["⑭"]}</th>
                 <td className={VAL} data-testid="ff9-⑭"></td>
-              </tr>
-              <tr>
                 <th className={HEAD}>⑮ {L["⑮"]}</th>
                 <td className={VAL} data-testid="ff9-⑮"></td>
+              </tr>
+              <tr>
                 <th className={HEAD}>⑯ {L["⑯"]}</th>
                 <td className={VAL} data-testid="ff9-⑯"></td>
+                <th className={HEAD}>⑰ {L["⑰"]}</th>
+                <td className={VAL} data-testid="ff9-⑰"></td>
               </tr>
             </tbody>
           </table>

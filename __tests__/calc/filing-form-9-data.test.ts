@@ -24,60 +24,78 @@ describe("별지 제9호서식 데이터 어댑터 (FF9-1~18)", () => {
   const data = buildFilingForm9Data(result, EXAMPLE_HEIRS, DEATH_DATE);
   const v = data.values;
 
-  it("FF9-1: ⑰ 상속세과세가액 = 8,775,000,000", () => {
-    expect(v["⑰"]).toBe(8_775_000_000);
+  it("FF9-1: ⑱ 상속세과세가액 = 8,775,000,000", () => {
+    expect(v["⑱"]).toBe(8_775_000_000);
   });
-  it("FF9-2: ⑱ 상속공제액 = 4,600,000,000", () => {
-    expect(v["⑱"]).toBe(4_600_000_000);
+  it("FF9-2: ⑲ 상속공제액 = 4,600,000,000", () => {
+    expect(v["⑲"]).toBe(4_600_000_000);
   });
-  it("FF9-3: ⑳ 과세표준 = 4,175,000,000", () => {
-    expect(v["⑳"]).toBe(4_175_000_000);
+  it("FF9-3: ㉑ 과세표준 = 4,175,000,000", () => {
+    expect(v["㉑"]).toBe(4_175_000_000);
   });
-  it("FF9-4: ㉑ 세율 = 0.5 (50%)", () => {
-    expect(v["㉑"]).toBe(0.5);
+  it("FF9-4: ㉒ 세율 = 0.5 (50%)", () => {
+    expect(v["㉒"]).toBe(0.5);
   });
-  it("FF9-5: ㉒ 산출세액 = 1,627,500,000", () => {
-    expect(v["㉒"]).toBe(1_627_500_000);
+  it("FF9-5: ㉓ 산출세액 = 1,627,500,000", () => {
+    expect(v["㉓"]).toBe(1_627_500_000);
   });
-  it("FF9-6: ㉓ 세대생략가산액 = 30,232,198", () => {
-    expect(v["㉓"]).toBe(30_232_198);
+  it("FF9-6: ㉔ 세대생략가산액 = 30,232,198", () => {
+    expect(v["㉔"]).toBe(30_232_198);
   });
-  it("FF9-7: ㉔ 산출세액(㉒+㉓) = 1,657,732,198", () => {
-    expect(v["㉔"]).toBe(1_657_732_198);
+  it("FF9-7: ㉕ 산출세액(㉓+㉔) = 1,657,732,198", () => {
+    expect(v["㉕"]).toBe(1_657_732_198);
   });
-  it("FF9-8: ㉙ §28 증여세액공제 = 592,000,000 (⑩c + ⑫c)", () => {
-    expect(v["㉙"]).toBe(592_000_000);
+  it("FF9-8: ㉚ §28 증여세액공제 = 592,000,000 (⑩c + ⑫c)", () => {
+    expect(v["㉚"]).toBe(592_000_000);
   });
-  it("FF9-9: ㉝ §69 신고세액공제 = 31,971,966", () => {
-    expect(v["㉝"]).toBe(31_971_966);
+  it("FF9-9: ㉞ §69 신고세액공제 = 31,971,966", () => {
+    expect(v["㉞"]).toBe(31_971_966);
   });
-  it("FF9-10: ㉗ 계 = 623,971,966 (㉘ + ㉝) — 사용자 확정값", () => {
-    expect(v["㉗"]).toBe(623_971_966);
+  it("FF9-10: ㉘ 계 = 623,971,966 (㉙ + ㉞) — 사용자 확정값", () => {
+    expect(v["㉘"]).toBe(623_971_966);
   });
-  it("FF9-11: ㊳ 납부할세액 = 1,033,760,232", () => {
-    expect(v["㊳"]).toBe(1_033_760_232);
+  it("FF9-11: ㊶ 납부할세액 = 1,033,760,232", () => {
+    expect(v["㊶"]).toBe(1_033_760_232);
   });
 
   // ── 자기일관성 ──
-  it("FF9-12: 자기일관성 ㉔ − ㉗ === ㊳ (V-3·V-2 정합)", () => {
-    expect(v["㉔"] - v["㉗"]).toBe(v["㊳"]);
+  it("FF9-12: 자기일관성 ㉕ − ㉘ === ㊶ (V-3·V-2 정합)", () => {
+    expect(v["㉕"] - v["㉘"]).toBe(v["㊶"]);
   });
-  it("FF9-18: 자기일관성 ⑰ − ⑱ − ⑲ === ⑳ (과세표준 산식)", () => {
-    expect(v["⑰"] - v["⑱"] - v["⑲"]).toBe(v["⑳"]);
+  it("FF9-18: 자기일관성 ⑱ − ⑲ − ⑳ === ㉑ (과세표준 산식)", () => {
+    expect(v["⑱"] - v["⑲"] - v["⑳"]).toBe(v["㉑"]);
   });
-  it("FF9-자기일관: ㉗ === ㉙ + ㉝ (㉛㉜㉞=0)", () => {
-    expect(v["㉗"]).toBe(v["㉙"] + v["㉝"]);
+  it("FF9-자기일관: ㉘ === ㉚ + ㉞ (㉜㉝㉟=0)", () => {
+    expect(v["㉘"]).toBe(v["㉚"] + v["㉞"]);
   });
-  it("FF9-자기일관: ㉔ === ㉒ + ㉓", () => {
-    expect(v["㉔"]).toBe(v["㉒"] + v["㉓"]);
+  it("FF9-자기일관: ㉕ === ㉓ + ㉔", () => {
+    expect(v["㉕"]).toBe(v["㉓"] + v["㉔"]);
   });
 
-  // ── V-2 해소: ㉟ 면제세액 = 0 (corporate 면제는 ㉙에 포함, 이중계상 0) ──
-  it("FF9-16: ㉟ 면제분 납부세액 = 0 (사전증여 영리법인만 — 면제는 ㉙ §28에 포함)", () => {
-    expect(v["㉟"]).toBe(0);
+  // ── V-2 해소: ㉟ 그 밖의 공제 = 0 (사전증여 영리법인은 ㉚ §28, 이중계상 0) ──
+  it("FF9-16: ㊱ 면제분 납부세액 = 0 (사전증여 영리법인만 — 면제는 ㉚ §28에 포함)", () => {
+    expect(v["㊱"]).toBe(0);
   });
-  it("FF9-17: ㉟ 미중복 → ㉔ − ㉗ + ㉟ === ㊳ (㉟=0이므로 ㉔−㉗과 동일)", () => {
-    expect(v["㉔"] - v["㉗"] + v["㉟"]).toBe(v["㊳"]);
+  it("FF9-17: ㊱ 미중복 → ㉕ − ㉘ + ㊱ === ㊶ (㊱=0이므로 ㉕−㉘과 동일)", () => {
+    expect(v["㉕"] - v["㉘"] + v["㊱"]).toBe(v["㊶"]);
+  });
+
+  // ── 2026.3.20. 개정 신설 칸 ──
+  it("FF9-2026-1: ㊲ 공제·면제 후 납부할 세액 = ㉕ + ㉖ − ㉗ − ㉘ + ㊱", () => {
+    expect(v["㊲"]).toBe(v["㉕"] + v["㉖"] - v["㉗"] - v["㉘"] + v["㊱"]);
+    expect(v["㊲"]).toBe(1_033_760_232);
+  });
+  it("FF9-2026-2: ㊳ 가업상속 납부유예 세액 = 0 (엔진 미지원) · dash", () => {
+    expect(v["㊳"]).toBe(0);
+    expect(data.rightRows.find((r) => r.number === "㊳")?.display).toBe("dash");
+  });
+  it("FF9-2026-3: ㊶ 납부할 세액(합계액) = ㊲ − ㊳ + ㊴ + ㊵", () => {
+    expect(v["㊶"]).toBe(v["㊲"] - v["㊳"] + v["㊴"] + v["㊵"]);
+  });
+  it("FF9-2026-4: 우측 칸 순서 = ㊱ ㊲ ㊳ ㊴ ㊵ ㊶ ㊷ ㊸ ㊹ ㊺", () => {
+    expect(data.rightRows.map((r) => r.number).filter(Boolean)).toEqual([
+      "㊱", "㊲", "㊳", "㊴", "㊵", "㊶", "㊷", "㊸", "㊹", "㊺",
+    ]);
   });
 
   // ── 도출 (식별정보·날짜) ──
@@ -91,10 +109,10 @@ describe("별지 제9호서식 데이터 어댑터 (FF9-1~18)", () => {
     expect(data.declarant).not.toBeNull();
     expect(data.declarant?.relationLabel.length).toBeGreaterThan(0);
   });
-  it("FF9-15b: ⑫ 상속개시일 = 2023-03-05", () => {
+  it("FF9-15b: ⑬ 상속개시일 = 2023-03-05", () => {
     expect(data.deathDate).toBe("2023-03-05");
   });
-  it("FF9-15c: ⑦⑧ 피상속인 인적사항 Step1 입력 pass-through", () => {
+  it("FF9-15c: ⑧⑨ 피상속인 인적사항 Step1 입력 pass-through", () => {
     const d2 = buildFilingForm9Data(result, EXAMPLE_HEIRS, DEATH_DATE, "홍 피상", "350505-1234567");
     expect(d2.decedentName).toBe("홍 피상");
     expect(d2.decedentResidentNumber).toBe("350505-1234567");
@@ -105,14 +123,14 @@ describe("별지 제9호서식 데이터 어댑터 (FF9-1~18)", () => {
   });
 
   // ── 행 빌드 구조 ──
-  it("leftRows 18개(⑰~㉞) · rightRows 영리법인면제·납부방법 헤더 포함", () => {
+  it("leftRows 18개(⑱~㉟) · rightRows 영리법인면제·납부방법 헤더 포함", () => {
     expect(data.leftRows.length).toBe(18);
     expect(data.leftRows.every((r) => r.column === "left")).toBe(true);
     expect(data.rightRows.some((r) => r.display === "header")).toBe(true);
     expect(data.rightRows.every((r) => r.column === "right")).toBe(true);
   });
-  it("㉑ 행은 display='rate' formula='50%'", () => {
-    const r21 = data.leftRows.find((r) => r.number === "㉑");
+  it("㉒ 행은 display='rate' formula='50%'", () => {
+    const r21 = data.leftRows.find((r) => r.number === "㉒");
     expect(r21?.display).toBe("rate");
     expect(r21?.formula).toBe("50%");
   });
@@ -172,7 +190,7 @@ describe("L-10 — §67① 신고기한 edge 케이스 (deriveDueDates / calcInh
 // E2E가 Vworld 외부 API 의존으로 못 한 핵심 표시 로직을 단위 테스트로 검증
 // ============================================================
 
-describe("buildDecedentAddressText — 별지9호 ⑩ 주소 표시", () => {
+describe("buildDecedentAddressText — 별지9호 ⑪ 주소 표시", () => {
   const base = { building: "", lng: "", lat: "" };
 
   it("ADDR-01: undefined → 빈 문자열", () => {
@@ -225,8 +243,8 @@ describe("buildDecedentAddressText — 별지9호 ⑩ 주소 표시", () => {
   });
 });
 
-describe("[H-49] ㉛ 외국납부·㉜ 단기세액공제 서식 노출 (creditDetail 단일진실)", () => {
-  it("㉛ = creditDetail.foreignTaxCredit (하드코딩 0 아님) + ㉗ 계에 반영", () => {
+describe("[H-49] ㉜ 외국납부·㉝ 단기세액공제 서식 노출 (creditDetail 단일진실)", () => {
+  it("㉜ = creditDetail.foreignTaxCredit (하드코딩 0 아님) + ㉘ 계에 반영", () => {
     const input = {
       ...EXAMPLE_INPUT,
       creditInput: {
@@ -239,9 +257,9 @@ describe("[H-49] ㉛ 외국납부·㉜ 단기세액공제 서식 노출 (creditD
     const d = buildFilingForm9Data(r, EXAMPLE_HEIRS, DEATH_DATE);
     expect(r.creditDetail.foreignTaxCredit).toBeGreaterThan(0);
     // 수정 전: ㉛ = 0 (하드코딩) → 엔진 계산 외국납부세액공제 서식 소실
-    expect(d.values["㉛"]).toBe(r.creditDetail.foreignTaxCredit);
-    expect(d.values["㉜"]).toBe(r.creditDetail.shortTermReinheritCredit);
+    expect(d.values["㉜"]).toBe(r.creditDetail.foreignTaxCredit);
+    expect(d.values["㉝"]).toBe(r.creditDetail.shortTermReinheritCredit);
     // ㉗ 계 = ㉘ + ㉛ + ㉜ + ㉝ 에 외국납부분이 포함
-    expect(d.values["㉗"]).toBeGreaterThanOrEqual(r.creditDetail.foreignTaxCredit);
+    expect(d.values["㉘"]).toBeGreaterThanOrEqual(r.creditDetail.foreignTaxCredit);
   });
 });

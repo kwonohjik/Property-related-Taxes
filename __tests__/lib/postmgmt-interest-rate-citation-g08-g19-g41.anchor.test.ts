@@ -115,7 +115,8 @@ describe("G-41 명칭 — 「이자상당액」이지 「가산세」가 아니�
 
   it("G41-3: 서식 상수는 두 칸을 계속 구분한다 (병합 금지)", () => {
     const src = read("components/calc/inheritance/filing-form-9/filing-form-9-constants.ts");
-    expect(src).toContain('"㉕": "이자상당액"');
-    expect(src).toContain('"㊱": "신고불성실가산세"');
+    // 별지 제9호서식 2026.3.20. 개정 번호 — ㉖ 이자상당액 · ㊴ 신고불성실가산세
+    expect(src).toContain('"㉖": "이자상당액"');
+    expect(src).toContain('"㊴": "신고불성실가산세"');
   });
 });

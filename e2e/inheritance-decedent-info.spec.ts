@@ -1,13 +1,13 @@
 /**
- * E2E: 피상속인 인적사항(Step1) 입력 → 별지 제9호서식 ⑦⑧ 칸 반영 full-flow 검증
+ * E2E: 피상속인 인적사항(Step1) 입력 → 별지 제9호서식 ⑧⑨ 칸 반영 full-flow 검증
  *
  * 배경:
  *   별지 제9호서식·별지5호 인적사항 표의 피상속인 성명·주민등록번호가 입력 경로 부재로 공란이었음.
  *   Step0(피상속인·상속인)에 피상속인 성명·주민등록번호 입력 필드 신설 → 엔진 우회 prop 전달 →
- *   FilingForm9 ⑦⑧ / Besshi5 인적사항 칸에 표시.
+ *   FilingForm9 ⑧⑨ / Besshi5 인적사항 칸에 표시.
  *
  * 정책: [[feedback_browser_verify_with_playwright]] — spec 통과로 브라우저 확인 충족.
- *   data-testid 우선(ff9-⑦·ff9-⑧). 펼침 토글 OFF 상태에서도 DOM 텍스트는 존재(hidden print:block) →
+ *   data-testid 우선(ff9-⑧·ff9-⑨). 펼침 토글 OFF 상태에서도 DOM 텍스트는 존재(hidden print:block) →
  *   toHaveText로 검증(가시성 불요).
  */
 
@@ -22,7 +22,7 @@ import {
 
 test.describe("피상속인 인적사항 Step1 입력 → 신고서 반영", () => {
   test(
-    "DI-1: 성명·주민번호 입력 → 별지 제9호서식 ⑦⑧ 칸 표시",
+    "DI-1: 성명·주민번호 입력 → 별지 제9호서식 ⑧⑨ 칸 표시",
     async ({ page }) => {
       test.setTimeout(90_000);
 
@@ -46,9 +46,9 @@ test.describe("피상속인 인적사항 Step1 입력 → 신고서 반영", () 
       await nextSteps(page, 3);
       await calcAndWaitResult(page);
 
-      // ── 검증: 별지 제9호서식 ⑦ 피상속인 성명 · ⑧ 주민등록번호 (hidden 상태에서도 텍스트 존재) ──
-      await expect(page.getByTestId("ff9-⑦")).toHaveText("홍길동");
-      await expect(page.getByTestId("ff9-⑧")).toHaveText("350505-1234567");
+      // ── 검증: 별지 제9호서식 ⑧ 피상속인 성명 · ⑨ 주민등록번호 (hidden 상태에서도 텍스트 존재) ──
+      await expect(page.getByTestId("ff9-⑧")).toHaveText("홍길동");
+      await expect(page.getByTestId("ff9-⑨")).toHaveText("350505-1234567");
       // ② 신고인(대표 상속인) 주민등록번호
       await expect(page.getByTestId("ff9-②")).toHaveText("900202-2000000");
     },

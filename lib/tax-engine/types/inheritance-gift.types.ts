@@ -398,11 +398,11 @@ export interface InheritanceTaxResult extends TaxResultMeta {
     /** ㉠ 과세제외 재산 전체 합 (비과세 + 과세가액불산입) */
     totalExcludedFromTaxation: number;
   };
-  /** 감정평가수수료 공제액 (별지9호 ⑲) — §25①2호·시행령 §20의3 */
+  /** 감정평가수수료 공제액 (별지9호 ⑳) — §25①2호·시행령 §20의3 */
   appraisalFeeDeduction?: number;
   /** 감정평가수수료 호별 내역·경고 (결과 ▼펼침) */
   appraisalFeeDetail?: AppraisalFeeResult;
-  /** §74 징수유예세액 (별지9호 ㉖) — echo, finalTax(결정세액) 불변. 별지9호 ㊳에서 차감 */
+  /** §74 징수유예세액 (별지9호 ㉗) — echo, finalTax(결정세액) 불변. 별지9호 ㊲에서 차감 */
   culturalHeritageDeferredTax?: number;
   /** 🔴 G-07 B1: 신고불성실가산세 (별지9호 ㊱) — 「국세기본법」 §47의2·§47의3. 신고 단위 1회. */
   underreportPenalty?: number;
@@ -421,9 +421,9 @@ export interface InheritanceTaxResult extends TaxResultMeta {
    * 🔴 G-07 B1·B3: **총 납부세액** = `finalTax`(결정세액) + 가산세(신고불성실 + 납부지연).
    * 가산세가 0이면 undefined.
    *
-   * 🔑 `finalTax`는 **결정세액 그대로 둔다** — 별지9호 ㉔ 축이고 연부연납(§71)·분납(§70②)
-   *    산정 base 다. 별지9호 ㊳「납부할세액(합계액)」이 `㉔+㉕−㉖−㉗+㉟+㊱+㊲`이므로
-   *    **그 칸이 이 값**이다(㉖ 징수유예 차감 후).
+   * 🔑 `finalTax`는 **결정세액 그대로 둔다** — 별지9호 ㉕ − ㉘ 축이고 연부연납(§71)·분납(§70②)
+   *    산정 base 다. 별지9호(2026.3.20.) ㊶「납부할 세액(합계액)」이 `㊲ − ㊳ + ㊴ + ㊵`
+   *    (㊲ = ㉕ + ㉖ − ㉗ − ㉘ + ㊱)이므로 **그 칸이 이 값**이다(㉗ 징수유예 차감 후).
    */
   totalPayableWithPenalty?: number;
   /** §74 징수유예 상세 (결과 카드 ▼펼침) */

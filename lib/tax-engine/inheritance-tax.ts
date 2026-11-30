@@ -412,7 +412,7 @@ export function calcInheritanceTax(
   });
 
   // STEP 12.5: §74 지정문화유산 등 징수유예 (상증령 §76① 비례 방식) — appended.
-  //   finalTax(결정세액) 불변 — echo 필드로만 반환. 별지9호 ㉖ 표시 + ㊳(납부세액)에서만 차감.
+  //   finalTax(결정세액) 불변 — echo 필드로만 반환. 별지9호 ㉗ 표시 + ㊲(납부세액)에서만 차감.
   const culturalHeritageDeferral = calcCulturalHeritageDeferral({
     estateItems: input.estateItems,
     valuatedAmountById,
@@ -431,8 +431,8 @@ export function calcInheritanceTax(
   //      납부하여야 할 세액」이고 상속세는 **1건의 신고**이므로, 가산세도 그 신고에 1회 붙는다.
   //      ⇒ `inheritance-allocation.ts`(상속인별 배부표)는 건드리지 않는다.
   //
-  //   🔑 `finalTax`(결정세액)는 **불변**이다 — 별지9호 ㉔ 축이고 연부연납·분납 base 다.
-  //      가산세는 별지9호 ㊱ 과 `totalPayableWithPenalty`(㊳)로만 나간다.
+  //   🔑 `finalTax`(결정세액)는 **불변**이다 — 별지9호 ㉕ − ㉘ 축이고 연부연납·분납 base 다.
+  //      가산세는 별지9호 ㊴·㊵ 와 `totalPayableWithPenalty`(㊶)로만 나간다.
   const filingPenaltyResult = calcInheritanceGiftFilingPenalty(
     finalTax,
     input.filingPenalty ?? { filingStatus: "on_time" },
@@ -481,15 +481,15 @@ export function calcInheritanceTax(
     collateralDebtDetail: collateralDebts.length > 0 ? collateralDebts : undefined,
     // Phase B5 echo
     summaryTable,
-    // §74 징수유예 (echo — finalTax 불변, 별지9호 ㉖·㊳)
+    // §74 징수유예 (echo — finalTax 불변, 별지9호 ㉗·㊲)
     culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
     culturalHeritageDeferralDetail: culturalHeritageDeferral.detail ?? undefined,
-    // 🔴 G-07 B1 — 신고불성실가산세 (별지9호 ㊱). 입력이 없으면 0(종전 동작 보존).
+    // 🔴 G-07 B1 — 신고불성실가산세 (별지9호 ㊴). 입력이 없으면 0(종전 동작 보존).
     underreportPenalty: filingPenaltyResult.filingPenalty,
     ...(filingPenaltyResult.filingPenalty > 0 || filingPenaltyResult.exclusionApplied
       ? { filingPenaltyDetail: filingPenaltyResult }
       : {}),
-    // 🔴 G-07 B3 — 납부지연가산세 (별지9호 ㊲)
+    // 🔴 G-07 B3 — 납부지연가산세 (별지9호 ㊵)
     latePaymentPenalty: latePaymentResult.penalty,
     ...(latePaymentResult.penalty > 0 || latePaymentResult.exclusionApplied
       ? { latePaymentPenaltyDetail: latePaymentResult }

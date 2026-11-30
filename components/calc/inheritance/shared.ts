@@ -28,7 +28,7 @@ export interface FormState extends AppraisalFeeFormFields {
   decedentResidentNumber: string;
   decedentType: "resident" | "non_resident";
   deathDate: string;
-  /** 피상속인 주소 (Vworld 검색). 선택 입력 — 미입력 시 undefined. 별지9호 ⑩칸에 표시. */
+  /** 피상속인 주소 (Vworld 검색). 선택 입력 — 미입력 시 undefined. 별지9호 ⑪칸에 표시. */
   decedentAddress?: AddressValue;
   // Step 1 — 상속재산 + 추정상속재산
   estateItems: EstateItem[];

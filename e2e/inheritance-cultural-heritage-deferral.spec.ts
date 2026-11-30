@@ -6,7 +6,7 @@
  *
  * 검증:
  *   CH-E2E-1  자산카드 ⚙️ → §74 토글 ON(기본 3호 designated) → 4개호 라디오 + 담보면제 배너(§74⑤)
- *   CH-E2E-2  토글 ON → 계산 → 결과 "문화유산 등 징수유예" 카드 + ㉖ 산식 + §74② 사후관리 + 사이드바
+ *   CH-E2E-2  토글 ON → 계산 → 결과 "문화유산 등 징수유예" 카드 + ㉗ 산식 + §74② 사후관리 + 사이드바
  */
 
 import { test, expect, type Page } from "@playwright/test";
@@ -68,8 +68,8 @@ test.describe("§74 지정문화유산 등 징수유예 — UI", () => {
     await calcAndWaitResult(page);
     // 징수유예 결과 카드 (상증령 §76① 산식)
     await expect(page.getByText("문화유산 등 징수유예 (상증법 §74)")).toBeVisible();
-    await expect(page.getByText("= 징수유예세액 (별지9호 ㉖)")).toBeVisible();
-    await expect(page.getByText("= 납부할세액 (별지9호 ㊳)")).toBeVisible();
+    await expect(page.getByText("= 징수유예세액 (별지9호 ㉗)")).toBeVisible();
+    await expect(page.getByText("= 납부할 세액 (별지9호 ㊶)")).toBeVisible();
     // §74② 사후관리 안내
     await expect(page.getByText(/유상양도하거나 인출하는 경우 즉시 징수/)).toBeVisible();
   });
