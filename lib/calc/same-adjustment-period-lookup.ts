@@ -17,12 +17,12 @@
  *
  * 주택 공시일 당일(4/30) = 당해분(사용자 결정 2026-11-30 결정 3) — `StandardPriceInput` 취득시 칸(예: TransferStdPriceCards
  *    house_individual)의 `getDefaultPriceYear`(주택 cutoff "0430")와 여기·`HousingStdPriceLookupField`의
- *    `recommendHousingPriceYear`(4/30부터 당해)가 같은 경계다 — 주택은 취득시 칸과 이 자동 조회가 같은 연도를 고른다.
+ *    `recommendHousingPriceYear`(4/30부터 당해)가 같은 경계다.
  *
- * 토지는 이 헬퍼(고정 경계 5/31)만으로는 취득시 칸과 같지 않다 — 취득시 칸(`StandardPriceInput` 토지 자동 모드)은
- *    취득연도분의 **실제** 공시일 ≤ 취득일이면 취득연도분으로 바꿔 채운다(리뷰 G-1 (나) · 결정 2). 그래서
- *    `SameAdjustmentPeriodSection`이 같은 판정(`currentYearNoticeDate`)으로 취득당시·전기 연도를 한 해 함께 옮긴다.
- *    이 헬퍼는 실제 공시일을 모를 때의 기본 경계다.
+ * 다만 이 헬퍼(고정 경계)만으로는 취득시 칸과 같지 않다 — 취득시 칸(`StandardPriceInput` 자동 모드 — 토지 결정 2 ·
+ *    주택 결정 4)은 취득연도분의 **실제** 공시일 ≤ 취득일이면 취득연도분으로 바꿔 채운다(리뷰 G-1 (나)). 그래서
+ *    `SameAdjustmentPeriodSection`이 같은 판정(`currentYearNoticeDate`)으로 취득당시·전기 연도를 한 해 함께 옮긴다
+ *    (토지·주택 모두 · 개별주택 추정 공시일은 확인 불가라 옮기지 않는다). 이 헬퍼는 실제 공시일을 모를 때의 기본 경계다.
  *
  * ⚠️ **취득·양도를 비대칭으로 고르지 않는다** — 한쪽만 당해, 다른 쪽만 직전으로 잡으면
  *    환산취득가액이 통째로 어긋난다(memory `feedback_standard_price_year_164_3_prior`).

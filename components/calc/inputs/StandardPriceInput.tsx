@@ -172,12 +172,13 @@ export function StandardPriceInput({
 
   // ── 조회 버튼 클릭 ─────────────────────────────────────────────
   async function handleLookup() {
-    // 자동 모드(기준일로 정한 연도 그대로)·토지면 당해분 재조회(리뷰 G-1 (나) — `LandPriceLookupField`와 같은 처리).
-    // 수동(연도를 바꿨거나 forceYear)이면 고른 연도 그대로 — 경고만. 주택은 재조회하지 않는다(결정 범위 = 토지 칸).
+    // 자동 모드(기준일로 정한 연도 그대로)면 당해분 재조회(리뷰 G-1 (나) — `LandPriceLookupField`와 같은 처리).
+    // 토지(결정 2)·주택(결정 4 — 경계 4/30, `HousingStdPriceLookupField`와 같은 판정) 모두. 추정 공시일(개별주택
+    // pblntfDe 없음)은 확인 불가라 바꾸지 않는다(`currentYearNoticeDate`). 수동(연도를 바꿨거나 forceYear)이면 고른 연도 그대로 — 경고만.
     const isAuto = !forceYear && year === getDefaultPriceYear(referenceDate ?? "", propertyType);
     const price = await lookup({
       jibun: jibun ?? "", propertyType, year, dong, ho,
-      currentYearIfPublishedBy: isAuto && propertyType === "land" ? referenceDate : undefined,
+      currentYearIfPublishedBy: isAuto ? referenceDate : undefined,
     });
     if (price === null) return;
 

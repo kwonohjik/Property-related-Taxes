@@ -157,8 +157,11 @@ describe("(d) 당해분 공시일 > 기준일 → 앞 연도 유지", () => {
   });
 });
 
-describe("주택 StandardPriceInput — 재조회 범위 밖(토지만), 기본 경계는 결정 3", () => {
-  it("개별주택 기준일 2025-04-29 → 2024 기본 · 요청 1회", async () => {
+// 결정 4(2026-11-30)로 주택 칸도 자동 모드 당해분 재조회 대상이 됐다 — 종전 단언 「요청 1회(2024만)」는 「주택은 재조회 범위 밖」
+// 잠정 범위를 고정한 값이었다. 기본 경계(결정 3)와 「당해분을 확인하지 못하면 앞 연도 값 그대로」는 그대로 고정한다.
+// 재조회 경계·parity는 price-year-housing-requery-sibling-paths.anchor.test.tsx (D4-*).
+describe("주택 StandardPriceInput — 기본 경계는 결정 3 · 당해분 미확인이면 앞 연도 값 그대로(결정 4)", () => {
+  it("개별주택 기준일 2025-04-29 → 2024 기본 · 2025년분 없음 → 2024년분 채움", async () => {
     const years = stubFetch({ "2024": { price: 300_000_000, year: "2024", announcedDate: "2024-04-30" } });
     const onTotal = vi.fn();
     const { container } = render(
@@ -167,7 +170,9 @@ describe("주택 StandardPriceInput — 재조회 범위 밖(토지만), 기본 
     expect((container.querySelector("select") as HTMLSelectElement).value).toBe("2024");
     fireEvent.click(screen.getByRole("button", { name: "공시가격 조회" }));
     await waitFor(() => expect(onTotal).toHaveBeenCalled());
-    expect(years).toEqual(["2024"]);
+    expect(years).toEqual(["2024", "2025"]);
+    expect(onTotal).toHaveBeenLastCalledWith("300000000");
+    expect((container.querySelector("select") as HTMLSelectElement).value).toBe("2024");
   });
 });
 

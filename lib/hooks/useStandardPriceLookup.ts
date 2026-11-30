@@ -28,7 +28,7 @@ interface LookupOptions {
   /**
    * 기준일(YYYY-MM-DD) — 주면 요청 연도가 기준일 연도보다 앞일 때 당해분을 한 번 더 조회해,
    * 실제 공시일 ≤ 기준일로 확인되면 당해분으로 채운다(리뷰 G-1 (나) · 사용자 결정 2026-11-30 결정 2).
-   * 호출부가 **자동 모드·토지**일 때만 넘긴다 — 수동 모드는 고른 연도 그대로(경고만).
+   * 호출부가 **자동 모드**일 때만 넘긴다(토지 결정 2 · 주택 결정 4) — 수동 모드는 고른 연도 그대로(경고만).
    */
   currentYearIfPublishedBy?: string;
 }
@@ -60,7 +60,8 @@ export function isNoticeAfterReference(noticeDate: string, referenceDate: string
 /**
  * 당해분 확인 조회 응답의 **실제** 공시일(YYYYMMDD) — 쓸 수 없는 응답이면 null(리뷰 G-1 (나)).
  * 응답 연도 = 요청한 당해 연도 · 가격 있음 · 공시일이 실제값(추정 아님)일 때만 돌려준다.
- * 기준일과의 비교(`isNoticeAfterReference`)는 호출부가 한다 — `LandPriceLookupField`·이 훅이 같은 판정을 쓴다.
+ * 기준일과의 비교(`isNoticeAfterReference`)는 호출부가 한다 — `LandPriceLookupField`·이 훅·`HousingStdPriceLookupField`·
+ * `PointBlock`(3시점)이 같은 판정을 쓴다. 개별주택 추정 공시일(`announcedDateEstimated`)은 확인 불가라 null이다.
  * NED `pblntfDe`는 "YYYY-MM-DD"(2026-11-30 실호출) — 대시를 걷어 비교한다.
  */
 export function currentYearNoticeDate(
@@ -137,7 +138,7 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
       const refYear = /^\d{4}-\d{2}-\d{2}$/.test(ref) ? ref.slice(0, 4) : "";
       /**
        * 앞 연도 조회인데 당해분이 기준일 현재 이미 공시됐으면 당해분을 쓴다(리뷰 G-1 (나) — `LandPriceLookupField`와 같은 처리).
-       * 고정 경계(토지 5/31)는 법정기한일 뿐이라 실제 공시일이 빠른 해는 그 사이 기준일에 전년도가 추천된다.
+       * 고정 경계(토지 5/31·주택 4/30)는 법정기한일 뿐이라 실제 공시일이 빠른 해는 그 사이 기준일에 전년도가 추천된다.
        * 응답 공시일 ≤ 기준일로 **확인될 때만** 바꾼다 — 확인 실패·미확인이면 앞 연도 값을 그대로 쓴다.
        */
       if ((data.price ?? data.pricePerSqm ?? 0) > 0 && refYear && Number(lookupYear) < Number(refYear)) {

@@ -140,14 +140,14 @@ export function SameAdjustmentPeriodSection({
         (dong ? `&dong=${encodeURIComponent(dong)}` : "") +
         (ho ? `&ho=${encodeURIComponent(ho)}` : "");
       /**
-       * 토지: 고정 경계(5/31)로 앞 연도를 골랐어도 취득연도분의 **실제** 공시일 ≤ 취득일이면 취득당시 고시분은
-       * 취득연도분이다(§164③ — 취득 전에 이미 고시됨). 취득시 기준시가 칸(`StandardPriceInput` 토지 자동 모드)이
-       * 당해분으로 채우는 판정(`currentYearNoticeDate`·`isNoticeAfterReference`)을 그대로 써서 두 곳이 같은
-       * 연도를 고르게 한다 — 취득당시·전기를 한 해씩 함께 옮긴다. 확인 실패·미확인이면 고정 경계 그대로.
+       * 고정 경계(토지 5/31 · 주택 4/30)로 앞 연도를 골랐어도 취득연도분의 **실제** 공시일 ≤ 취득일이면 취득당시 고시분은
+       * 취득연도분이다(§164③ — 취득 전에 이미 고시됨). 취득시 기준시가 칸(`StandardPriceInput` 자동 모드 — 토지 결정 2 ·
+       * 주택 결정 4)이 당해분으로 채우는 판정(`currentYearNoticeDate`·`isNoticeAfterReference`)을 그대로 써서 두 곳이 같은
+       * 연도를 고르게 한다 — 취득당시·전기를 한 해씩 함께 옮긴다. 확인 실패·미확인(개별주택 추정 공시일 포함)이면 고정 경계 그대로.
        */
       let acqPrefetched: unknown;
       const acqRefYear = Number(asset.acquisitionDate.slice(0, 4));
-      if (propertyType === "land" && acqYear < acqRefYear) {
+      if (acqYear < acqRefYear) {
         try {
           const curRes = await fetch(q(acqRefYear));
           const cur = await curRes.json();
