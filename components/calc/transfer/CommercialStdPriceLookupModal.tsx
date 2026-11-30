@@ -416,17 +416,16 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                   })}
                 </div>
                 {areaMismatch && area && (
-                  <p
-                    data-testid="cb-stdprice-area-mismatch"
-                    className="rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-2 text-caption text-amber-900 dark:text-amber-200"
-                  >
-                    시점마다 고시 면적이 다릅니다 —{" "}
-                    {areasByPoint
-                      .map((a) => `${a.label} 전용 ${a.ea.toLocaleString()}㎡ · 공유 ${a.sa.toLocaleString()}㎡`)
-                      .join(" / ")}
-                    . 환산은 면적 하나로 모든 시점을 계산합니다 — 자동으로 채우는 면적은 양도시 고시분 우선으로 전용{" "}
-                    {area.ea.toLocaleString()}㎡ · 공유 {area.sa.toLocaleString()}㎡입니다. 증축·분할 등 물건 변동이 있었는지 확인하세요.
-                  </p>
+                  <ToneCard tone="amber">
+                    <p data-testid="cb-stdprice-area-mismatch" className="text-caption text-amber-900 dark:text-amber-200">
+                      시점마다 고시 면적이 다릅니다 —{" "}
+                      {areasByPoint
+                        .map((a) => `${a.label} 전용 ${a.ea.toLocaleString()}㎡ · 공유 ${a.sa.toLocaleString()}㎡`)
+                        .join(" / ")}
+                      . 환산은 면적 하나로 모든 시점을 계산합니다 — 자동으로 채우는 면적은 양도시 고시분 우선으로 전용{" "}
+                      {area.ea.toLocaleString()}㎡ · 공유 {area.sa.toLocaleString()}㎡입니다. 증축·분할 등 물건 변동이 있었는지 확인하세요.
+                    </p>
+                  </ToneCard>
                 )}
                 {areaConflict && (
                   <div className="space-y-1 rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-2 text-caption text-amber-900 dark:text-amber-200">

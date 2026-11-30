@@ -157,3 +157,73 @@ describe("F-32 — `-cbinh-first` 스냅샷은 결과탭·PDF 제목이 최초�
     expect(idOfSnapshotKey("bsp-a1-cbinh-first")).toBe("a1");
   });
 });
+
+/**
+ * 리뷰 보정 — F-24·F-32로 둘째 시점이 2005가 되자, 2004년 취득 상가에서 「취득 2004 · 2005」가
+ * 연도 교차 창(취득연도 다음 연도 말일 이전)에 들어가 「최초고시 시점」 모달에
+ * 「동일조정기간 환산 적용 (§164⑧)」 토글이 새로 보였다. §164⑧은 **양도**당시 기준시가가
+ * 취득당시와 같을 때의 환산이다 — 둘째 시점이 양도가 아닌 최초고시·최초공시(`transferSectionLabel`)
+ * 2시점 모달에는 전제가 맞지 않는다. 이미 켜진 플래그는 끌 수 있게 토글을 남긴다(F-16과 같은 규율).
+ */
+describe("리뷰 보정 — 최초고시 시점 모달에는 §164⑧ 연도 교차 토글이 없다", () => {
+  const TOGGLE = /동일조정기간 환산 적용/;
+
+  it("비상속 상가 2004 취득 → `-cb-first` 모달에 토글이 없다", async () => {
+    render(
+      <CommercialBuildingBlock
+        asset={cbAsset({ acquisitionDate: "2004-06-01" })}
+        onChange={() => {}}
+        transferDate={TRANSFER_DATE}
+      />,
+    );
+    await click(launchers()[1]);
+    expect(screen.getByTestId("bsp-section-transfer").textContent).toContain("최초고시연도2005년");
+    expect(screen.queryByText(TOGGLE)).toBeNull();
+  });
+
+  it("상속 상가 2004 상속 → `-cbinh-first` 모달에 토글이 없다", async () => {
+    render(
+      <CommercialInheritanceStdPriceSection
+        asset={inhAsset({ inheritanceStartDate: "2004-06-01", acquisitionDate: "2004-06-01" })}
+        onChange={() => {}}
+        transferDate={TRANSFER_DATE}
+      />,
+    );
+    await click(launchers()[1]);
+    expect(screen.getByTestId("bsp-section-transfer").textContent).toContain("최초고시연도2005년");
+    expect(screen.queryByText(TOGGLE)).toBeNull();
+  });
+
+  it("끄기 경로 보존 — 이미 켜진 채 저장된 스냅샷이면 토글을 남긴다", async () => {
+    useBuildingStdSnapshotStore.getState().saveSnapshot("bsp-a1-cb-first", {
+      ...initialBuildingStdPriceForm,
+      taxType: "transfer",
+      origin: "single",
+      singleTimePoint: "transfer",
+      builtYear: "2003",
+      floorArea: "100",
+      acquisitionYear: "2004",
+      transferYear: "2005",
+      eventDate: "2005-01-01",
+      crossYearSameAdjust: true,
+    });
+    render(
+      <CommercialBuildingBlock
+        asset={cbAsset({ acquisitionDate: "2004-06-01" })}
+        onChange={() => {}}
+        transferDate={TRANSFER_DATE}
+      />,
+    );
+    await click(launchers()[1]);
+    expect(screen.queryByText(TOGGLE)).not.toBeNull();
+  });
+});
+
+describe("리뷰 보정 — `-cbinh-first` 상가 판정은 접두를 명시 열거한다", () => {
+  it("cb·cbinh first는 「최초고시(2005) · 건물」이다", async () => {
+    const { phdTimepointLabel } = await import("@/lib/calc/building-std-snapshot-keys");
+    for (const k of ["bsp-a1-cb-first", "bsp-a1-cbinh-first"]) {
+      expect(phdTimepointLabel(k)).toMatchObject({ timepoint: "최초고시(2005)", categoryLabel: "건물", order: 1 });
+    }
+  });
+});

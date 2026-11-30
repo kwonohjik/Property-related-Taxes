@@ -170,7 +170,9 @@ export function phdTimepointLabel(key: string): {
   //   `-cb-first`와 같은 시점이다 — 빠지면 결과탭·PDF에 「양도당시」 계산서로 표기된다.
   const m = key.match(/-(?:(phd)-(acq|first|transfer)|(cb|cbinh)-(first))(-commercial)?$/);
   if (!m) return null;
-  const isCommercialBuilding = m[3] !== undefined;
+  // 상가 접두는 **명시 열거**한다 — `m[3] !== undefined`로 쓰면 이 그룹에 다른 접두(예: 일반건물 `gb`)가
+  //   합쳐질 때 그 키까지 「최초고시(2005) · 건물」로 조용히 바뀐다(리뷰 2026-11 F-32 보정).
+  const isCommercialBuilding = m[3] === "cb" || m[3] === "cbinh";
   const seg = (m[2] ?? m[4]) as "acq" | "first" | "transfer";
   const category = m[5] ? ("commercial" as const) : ("housing" as const);
   const timepoint =

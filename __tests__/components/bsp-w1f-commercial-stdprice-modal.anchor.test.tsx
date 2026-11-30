@@ -18,6 +18,7 @@ import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { CommercialStdPriceLookupModal } from "@/components/calc/transfer/CommercialStdPriceLookupModal";
 import { useCommercialStdPriceSnapshotStore } from "@/lib/stores/commercial-stdprice-snapshot-store";
+import { TONE } from "@/components/calc/shared/tones";
 
 beforeEach(() => {
   useCommercialStdPriceSnapshotStore.setState({ selections: {} });
@@ -111,6 +112,10 @@ describe("G-13 — 시점별 고시 면적이 다르면 경고하고, 목록 면
     expect(warn).toContain("733.72");
     expect(warn).toContain("10");
     expect(warn).toContain("20");
+    // 리뷰 보정 — 경고는 인라인 톤 박스가 아니라 `<ToneCard tone="amber">`로 감싼다(UI 규칙: 톤 단일 소스).
+    const warnEl = screen.getByTestId("cb-stdprice-area-mismatch");
+    expect(warnEl.className).not.toContain("bg-amber-50");
+    expect(warnEl.parentElement?.className ?? "").toContain(TONE.amber.card);
     await click(screen.getByTestId("cb-stdprice-apply"));
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({ cbExclusiveArea: "733.72", cbSharedArea: "20" }),
