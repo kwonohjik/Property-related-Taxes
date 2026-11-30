@@ -36,9 +36,8 @@ import {
   calcCompositeForYear,
   normalizeAncillary,
 } from "./building-standard-price-helpers";
+import { resolveAdjustmentContext } from "./building-standard-price-special";
 import {
-  isApartmentUsage,
-  isResidentialUsage,
   resolveAcqBaseGroup,
   resolveAcqBaseRate,
 } from "./data/building-standard-price";
@@ -337,14 +336,29 @@ function computeAdjustmentRate(
   //    적용범위 단서에 용도 제한이 없다). 2026년 계산사례 상속 9건이 예외 없이 II 를 받으며,
   //    근생(라멘)№41 은 「9. 1천㎡ 이하」만, 운동시설№24 는 「10. 1천~5천㎡」만으로 붙는다.
   const structureIndex = resolveStructureIndex(year, point.structureKey) ?? 0;
-  return calcSpecialAdjustmentRate(input.specialFeatures ?? {}, structureIndex, input.floorArea, {
-    // 🔑 주거 여부는 **용도번호로 판정**한다 — `isResidentialUse` 는 조정률 모달에서만 설정돼
-    //    모달 미개봉 시 false 로 남는다(초기값). 그대로 두면 단독주택에 9번이 잘못 붙는다.
-    isResidential: isResidentialUsage(year, point.usageNo) || !!input.isResidentialUse,
-    // 🔑 주거 판정과 **짝**이다 — 주거인데 아파트가 아니면 구분 II 가 통째로 빠지므로,
-    //    한쪽만 자동화하면 아파트가 「주거·비아파트」로 오판돼 최고층수까지 사라진다.
-    //    2001~2002 는 번호로 가를 수 없어 undefined ⇒ 사용자 플래그가 정본이다.
-    isApartment: isApartmentUsage(year, point.usageNo) ?? !!input.isApartmentUse,
+  return calcSpecialAdjustmentRate(
+    input.specialFeatures ?? {},
+    structureIndex,
+    input.floorArea,
+    singleAdjustmentCtx(input, year, point),
+  );
+}
+
+/**
+ * 단일 상증 조정률 ctx — 산정(computeAdjustmentRate)과 echo(adjustmentItems·applyNotes)가 공유한다.
+ * 🔑 주거 여부는 **용도번호로 판정**한다 — `isResidentialUse` 는 조정률 모달에서만 설정돼
+ *    모달 미개봉 시 false 로 남는다(초기값). 그대로 두면 단독주택에 9번이 잘못 붙는다.
+ * 🔑 아파트 판정은 주거 판정과 **짝**이다 — 주거인데 아파트가 아니면 구분 II 가 통째로 빠지므로,
+ *    한쪽만 자동화하면 아파트가 「주거·비아파트」로 오판돼 최고층수까지 사라진다.
+ *    2001~2002 는 번호로 가를 수 없어 사용자 플래그가 정본이다.
+ * ⚠️ echo 가 종전에 플래그만으로 ctx 를 만들어 엔진이 곱한 조정률과 다른 항목을 보였다(F-6).
+ */
+function singleAdjustmentCtx(input: BuildingStandardPriceInput, year: number, point: BuildingPointInput) {
+  return resolveAdjustmentContext({
+    year,
+    usageNo: point.usageNo,
+    isResidential: input.isResidentialUse,
+    isApartment: input.isApartmentUse,
     structureKey: point.structureKey, // II 최고층수 통나무조 제외 판정
   });
 }
@@ -389,24 +403,23 @@ export function calcBuildingStandardPrice(
         remodelYear: input.remodelYear,
         isInheritanceGift: true,
       });
-      // 조정율 특성 설명·번호 echo(인쇄·계산서용) — 특성 모드만(직접입력은 undefined)
-      if (input.manualAdjustmentRate == null && input.specialFeatures) {
+      // 조정율 특성 설명·번호 echo(인쇄·계산서용) — 직접입력이면 undefined.
+      // ⚠️ 산정(computeAdjustmentRate)과 **같은 특성·ctx** 로 만든다(F-6) — 특성 미선택(직접입력 빈칸)
+      //    에도 구분 II 는 자동 적용되므로 echo 조건에 specialFeatures 를 걸지 않는다.
+      if (input.manualAdjustmentRate == null) {
+        const features = input.specialFeatures ?? {};
         const structureIndex = resolveStructureIndex(year, point.structureKey) ?? 0;
-        const adjCtx = {
-          isResidential: !!input.isResidentialUse,
-          isApartment: !!input.isApartmentUse,
-          structureKey: point.structureKey,
-        };
+        const adjCtx = singleAdjustmentCtx(input, year, point);
         if (valuation.applyNotes) {
           valuation.applyNotes.adjustment = describeSpecialAdjustment(
-            input.specialFeatures,
+            features,
             structureIndex,
             input.floorArea,
             adjCtx,
           );
         }
         // 계산서 Ⅲ "조정률(번호)" 칸 echo — 단일 경로 누락 방지(복합은 calcCompositeForYear에서 부착)
-        const sel = selectSpecialAdjustment(input.specialFeatures, structureIndex, input.floorArea, adjCtx);
+        const sel = selectSpecialAdjustment(features, structureIndex, input.floorArea, adjCtx);
         if (sel.length > 0) valuation.adjustmentItems = sel.map((s) => ({ nos: s.nos, rate: s.rate }));
       }
     }

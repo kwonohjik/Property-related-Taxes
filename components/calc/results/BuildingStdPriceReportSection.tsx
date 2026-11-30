@@ -19,28 +19,35 @@ import {
   phdTimepointLabel,
   snapshotKeyTimepoint,
   snapshotKindLabel,
-  redPhdArticleLabel,
+  phdConversionSuffix,
 } from "@/lib/calc/building-std-snapshot-keys";
 import { isBuildingStdSnapshotApplicable } from "@/lib/calc/building-std-snapshot-applicability";
 import { BUILDING_STD_FIRST_YEAR } from "@/lib/calc/phd-building-std-batch";
 import { calcBuildingStandardPrice } from "@/lib/tax-engine/building-standard-price";
 import { buildNtsReportModel, type NtsReportModel, type NtsReportInstance } from "@/lib/calc/nts-report-adapter";
 import { NtsBuildingStdPriceReport } from "@/components/calc/building-std-price/nts-report/NtsBuildingStdPriceReport";
+import { buildBuildingStdReportsFromInput } from "@/lib/calc/building-std-pdf-data";
 
-/** inputData에 소속된 건물 기준시가 스냅샷이 있으면 true (결과뷰 availablePrintIds 판정용). */
+/** inputData에 소속된 건물 기준시가 계산서가 **1벌 이상 나오면** true (결과뷰 availablePrintIds 판정용). */
 export function hasBuildingStdReport(inputData: Record<string, unknown> | undefined): boolean {
   if (!inputData) return false;
   const snapshots = useBuildingStdSnapshotStore.getState().snapshots;
   const keys = Object.keys(snapshots);
   if (keys.length === 0) return false;
   const inputStr = JSON.stringify(inputData);
-  return keys.some((k) => {
-    const id = idOfSnapshotKey(k);
-    // 소속(자산이 존재하는가) + 적용성(그 계산의 **조건이 아직 성립하는가**) 둘 다 봐야 한다.
-    // 적용성 게이트가 없던 동안, 재개발 취득일을 정정해 §164⑦ 트리거가 풀려도 계산서가
-    // 계속 나왔다(2026-08-24 실측). 판정은 `building-std-snapshot-applicability` 단일 소스.
-    return id !== "" && inputStr.includes(id) && isBuildingStdSnapshotApplicable(k, inputData, keys);
-  });
+  const owned = Object.fromEntries(
+    Object.entries(snapshots).filter(([k]) => {
+      const id = idOfSnapshotKey(k);
+      // 소속(자산이 존재하는가) + 적용성(그 계산의 **조건이 아직 성립하는가**) 둘 다 봐야 한다.
+      // 적용성 게이트가 없던 동안, 재개발 취득일을 정정해 §164⑦ 트리거가 풀려도 계산서가
+      // 계속 나왔다(2026-08-24 실측). 판정은 `building-std-snapshot-applicability` 단일 소스.
+      return id !== "" && inputStr.includes(id) && isBuildingStdSnapshotApplicable(k, inputData, keys);
+    }),
+  );
+  // 스냅샷이 있어도 0벌일 수 있다 — 양도시점 전용 키가 §164⑧ 파생(F-23: 양도당시 벌 비생성)이거나
+  // 재계산이 예외로 생략될 때. 그때 섹션 id만 남으면 인쇄 목록에 빈 섹션이 뜬다 ⇒ 렌더·PDF와
+  // **같은 「벌 수 > 0」**(서버 PDF 재유도 `buildBuildingStdReportsFromInput`)로 판정한다.
+  return buildBuildingStdReportsFromInput({ buildingStdSnapshots: owned }).length > 0;
 }
 
 interface Props {
@@ -79,7 +86,8 @@ export function BuildingStdPriceReportSection({ inputData }: Props) {
         // 배치 override(markCell acq2000·연도 라벨)는 **배치 전용 키**에만 적용된다.
         // `-cb-acq`·`-gb-acq`는 1시점 모달과 키를 공유해 제외한다(`phdTimepointLabel` 주석 참조) —
         // 그 키는 tp가 null이라 아래 override 자체가 발화하지 않는다.
-        const isTransferAcq = snap.taxType === "transfer" && /-phd-acq(-commercial)?$/.test(key);
+        // `-d24-acq`(D2-4 일괄)도 취득 ≤2000이면 같은 transfer 취득 스냅샷이다(G-7).
+        const isTransferAcq = snap.taxType === "transfer" && /-(?:phd|d24)-acq(-commercial)?$/.test(key);
         // 시점 전용 스냅샷의 반대 시점 인스턴스 제거 — 판정은 `snapshotKeyTimepoint` 단일 소스.
         // PDF 경로(building-std-pdf-data)도 같은 함수를 쓴다(화면↔PDF 어긋남 방지).
         const keyTimepoint = snap.taxType === "transfer" ? snapshotKeyTimepoint(key) : null;
@@ -102,13 +110,9 @@ export function BuildingStdPriceReportSection({ inputData }: Props) {
         // ⚠️ `-red-phd$`는 `-redev-phd`에 매칭되지 않는다(접미가 다르다) — 그래도 아래처럼
         //    긴 쪽(`redev`)을 먼저 시험해 `building-std-snapshot-keys.ts`의 열거 규율과 맞춘다.
         // 감면 PHD는 한 자산에 **두 조문**이 나란히 뜰 수 있다(B-4) — 조문 라벨로 구별한다.
-        const redArticle = redPhdArticleLabel(key);
-        const phdConversionKind = /-redev-phd$/.test(key)
-          ? { suffix: "재개발 환산 §164⑦" }
-          : /-red\d*-phd$/.test(key)
-            ? { suffix: redArticle ? `${redArticle} 감면 최초공시 전 환산 §164⑦` : "감면 최초공시 전 환산 §164⑦" }
-            : null;
-        if (phdConversionKind) {
+        // 판정·제목 접미는 PDF(building-std-pdf-data)와 같은 `phdConversionSuffix` 단일 소스(F-22).
+        const conversionSuffix = phdConversionSuffix(key);
+        if (conversionSuffix) {
           const acqInst = model.instances.find((i) => i.markCell !== "transfer");
           const firstInst = model.instances.find((i) => i.markCell === "transfer");
           const acqIsPre2001 = Number(snap.acquisitionYear) < BUILDING_STD_FIRST_YEAR;
@@ -116,7 +120,7 @@ export function BuildingStdPriceReportSection({ inputData }: Props) {
             out.push({
               key: `${key}-acq`,
               model: { ...model, instances: [acqInst] },
-              titleOverride: `취득시 (${phdConversionKind.suffix})`,
+              titleOverride: `취득시 (${conversionSuffix})`,
               markCellOverride: acqIsPre2001 ? "acq2000" : "acq2001",
               rank: 200 + seq,
             });
@@ -125,7 +129,7 @@ export function BuildingStdPriceReportSection({ inputData }: Props) {
             out.push({
               key: `${key}-first`,
               model: { ...model, instances: [firstInst] },
-              titleOverride: `최초공시일 (${phdConversionKind.suffix})`,
+              titleOverride: `최초공시일 (${conversionSuffix})`,
               markCellOverride: "acq2001",
               rank: 201 + seq,
             });
@@ -157,8 +161,15 @@ export function BuildingStdPriceReportSection({ inputData }: Props) {
          * 취득 시점 이름도 다르다 — 증축분의 취득은 **증축일**이다(영 §162①4호).
          */
         const isExt = isExtensionSnapshotKey(key);
+        /**
+         * 건물 구분 라벨 — 배치 장(tp) 대부분은 null이다(제목이 이미 주택분/상가분을 밝힌다).
+         * 예외 `-gb-first`(일반건물 3시점 일괄의 최초공시 장, G-8)는 형제 `-gb-acq`·`-gb-transfer`와
+         * **같은 꼴**(「일반건물 · 최초공시일 (2005년)」)로 두고 정렬도 형제와 같은 삽입 순서를 따른다 —
+         * 배치 순위(tp.order)를 쓰면 형제(100+)보다 앞에 떠 「최초공시 → 취득 → 양도」가 된다.
+         */
+        const kind = snapshotKindLabel(key);
         const titleOverride = tp
-          ? `${tp.timepoint} · ${tp.categoryLabel}${yearLabel ? ` (${yearLabel}년)` : ""}`
+          ? `${tp.timepoint}${kind ? "" : ` · ${tp.categoryLabel}`}${yearLabel ? ` (${yearLabel}년)` : ""}`
           : reconstructedTimepoint
             ? `${
                 reconstructedTimepoint === "transfer"
@@ -187,10 +198,9 @@ export function BuildingStdPriceReportSection({ inputData }: Props) {
         // 배치 스냅샷은 취득→최초→양도, 주택→상가 순으로 정렬. 비-배치는 삽입 순서 유지.
         // ⚠️ 정렬은 `tp.order`를 쓴다 — 라벨 문자열 매칭은 접두마다 달라(§164⑦ "최초공시일" ↔
         //    §164⑥ "최초고시(2005)") 새 접두가 붙을 때마다 조용히 0으로 떨어진다.
-        const rank = tp ? tp.order * 2 + (tp.category === "commercial" ? 1 : 0) : 100 + seq;
+        const rank = tp && !kind ? tp.order * 2 + (tp.category === "commercial" ? 1 : 0) : 100 + seq;
         seq++;
-        // 배치(tp)는 제목에 이미 주택분/상가분·시점이 있어 구분 라벨을 붙이면 중복된다.
-        const kindLabel = tp ? undefined : (snapshotKindLabel(key) ?? undefined);
+        const kindLabel = kind ?? undefined;
         out.push({ key, model, titleOverride, markCellOverride, kindLabel, rank });
       } catch {
         // 스냅샷이 불완전/구버전이면 graceful 생략 (서식 미표시).

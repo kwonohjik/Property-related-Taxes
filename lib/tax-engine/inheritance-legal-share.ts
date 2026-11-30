@@ -43,6 +43,27 @@ export function isRealHeir(h: Heir): boolean {
 }
 
 /**
+ * §24①1호 「선순위인 상속인이 아닌 자에게 유증등을 한 재산의 가액」 — 협의분할(자산 배분) 중
+ * 상속인 아닌 자(수유자·법인·isHeir===false, `isRealHeir` 단일 진실)에게 배분한 금액 합.
+ * 강행규정이라 토글로 막지 않는다 — 명시 입력(`deductionInput.legateeAmountNonHeir`)이 없을 때의 도출값.
+ * 미배분 자산은 법정상속분(상속인만)으로 가므로 0. 화면 제안(`suggestLegateeAmountNonHeir`)도 이 값을 쓴다.
+ */
+export function deriveLegateeAmountNonHeir(
+  estateItems: ReadonlyArray<{ heirAllocations?: ReadonlyArray<{ heirId: string; amount: number }> }>,
+  heirs: Heir[],
+): number {
+  const nonHeirIds = new Set(heirs.filter((h) => !isRealHeir(h)).map((h) => h.id));
+  if (nonHeirIds.size === 0) return 0;
+  let total = 0;
+  for (const item of estateItems) {
+    for (const a of item.heirAllocations ?? []) {
+      if (nonHeirIds.has(a.heirId)) total += a.amount;
+    }
+  }
+  return total;
+}
+
+/**
  * 법정상속분 산정. legatee(수유자)·corporate(영리법인)·isHeir===false 제외.
  * 반환 비율은 Σnumerator === denominator (자가검증 대상).
  */

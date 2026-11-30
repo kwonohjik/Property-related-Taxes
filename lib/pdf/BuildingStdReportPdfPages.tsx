@@ -24,6 +24,8 @@ const MARK_LABEL: Record<string, string> = {
 
 const fmt = (n: number | undefined) => (n === undefined ? "" : n.toLocaleString("ko-KR"));
 const idx = (n: number | undefined) => (n === undefined ? "" : (n / 100).toFixed(2));
+const parts = (inst: NtsReportInstance, cell: (p: NtsReportInstance["structureParts"][number]) => string) =>
+  inst.structureParts.map(cell).join(" · ") || "-";
 const adj = (items: NtsReportRow["adjustmentItems"]) =>
   !items || items.length === 0
     ? "-"
@@ -94,7 +96,8 @@ function InstancePage({ inst }: { inst: NtsReportInstance }) {
       <Text style={t.sectionTitle}>Ⅱ. 건물 기본현황</Text>
       <View style={t.metaRow}>
         <MetaCell k="소재지" v={inst.address ?? "-"} />
-        <MetaCell k="구조" v={`${inst.structureLabel ?? "-"} (${idx(inst.structureIndex)})`} />
+        {/* 구조가 다른 부분은 각각 적는다(작성요령 Ⅱ-3·Ⅱ-7) — 화면 Ⅱ 와 같은 `structureParts`(F-41). */}
+        <MetaCell k="구조" v={parts(inst, (p) => `${p.structureLabel ?? "-"} (${idx(p.structureIndex)})`)} />
         <MetaCell k="건물용도" v={inst.usageSummary ?? "-"} />
         <MetaCell k="토지면적㎡" v={fmt(inst.landAreaM2)} />
         <MetaCell k="㎡당공시지가" v={fmt(inst.landPricePerM2)} />
@@ -105,9 +108,9 @@ function InstancePage({ inst }: { inst: NtsReportInstance }) {
           k="층수"
           v={`지상 ${inst.floorsAbove ?? "-"} / 지하 ${inst.floorsBelow ?? "-"}`}
         />
-        <MetaCell k="내용연수" v={inst.durableYears ? `${inst.durableYears}년` : "-"} />
+        <MetaCell k="내용연수" v={parts(inst, (p) => (p.durableYears ? `${p.durableYears}년` : "-"))} />
         <MetaCell k="신축연도" v={String(inst.builtYear)} />
-        <MetaCell k="잔가율" v={inst.residualRate !== undefined ? inst.residualRate.toFixed(3) : "-"} />
+        <MetaCell k="잔가율" v={parts(inst, (p) => (p.residualRate !== undefined ? p.residualRate.toFixed(3) : "-"))} />
       </View>
 
       <Text style={t.sectionTitle}>Ⅲ. 건물의 평가</Text>

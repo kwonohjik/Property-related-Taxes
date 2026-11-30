@@ -450,7 +450,10 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                 배치 모달이 게이트를 통과하면 채워지지만, 배치가 지원하지 않는 경로(기계식주차 —
                 모달을 열기 전 판정 불가)와 상속 취득 상가 섹션에는 폴백이 없었다.
                 PHD 선례대로 `transferSectionLabel` 로 둘째 시점을 「최초고시」로 표기해
-                새 `applyTimePoint` 값 없이 배선한다. */}
+                새 `applyTimePoint` 값 없이 배선한다.
+                둘째 시점의 날짜·공시지가는 **최초고시일(2005.1.1.) 값**을 넘긴다(위 `batchPoints`와 같은 고정값) —
+                실제 양도일을 넘기면 「최초고시 시점」 칸이 양도연도로 채워지고, prefill이 복원 스냅샷보다
+                우선해 2005로 고쳐 적용해도 다시 열면 양도연도로 되돌아갔다(리뷰 2026-11 F-24). */}
             <div className="flex justify-end">
               <BuildingStdPriceModalButton
                 lockedTaxType="transfer"
@@ -463,7 +466,8 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                   floorArea: totalFloorArea != null ? String(totalFloorArea) : undefined,
                   landAreaM2: asset.cbLandArea,
                   acquisitionDate: asset.acquisitionDate,
-                  transferDate,
+                  transferDate: COMMERCIAL_FIRST_DISCLOSURE_DATE,
+                  transferLandPricePerSqm: asset.cbLandPricePerSqmAtFirst,
                 }}
                 onApply={(v) => onChange({ cbBuildingStdPriceAtFirst: String(v) })}
               />

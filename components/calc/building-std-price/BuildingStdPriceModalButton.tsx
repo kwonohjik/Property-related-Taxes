@@ -307,7 +307,7 @@ export function BuildingStdPriceModalButton({
                 )}
                 {plan.showTransferOnly && (
                   <Button type="button" size="sm" onClick={() => apply(result.transfer!.standardPrice)}>
-                    양도시 적용 ({fmt(result.transfer!.standardPrice)})
+                    {transferSectionLabel ? transferSectionLabel.replace(/\s*시점$/, "") : "양도시"} 적용 ({fmt(result.transfer!.standardPrice)})
                   </Button>
                 )}
                 {plan.showBothPending && (

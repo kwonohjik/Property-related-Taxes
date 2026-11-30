@@ -37,8 +37,10 @@ async function ancillaryResult(page: Page, option: RegExp) {
   await page.getByText("건물 특성으로 계산", { exact: true }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("개별건물 특성 조정률")).toBeVisible();
-  // 주택간이부속건물 사례 — 주거용 건물을 켜야 Ⅱ 연면적(비주거 전용)이 함께 곱해지지 않는다
-  await dialog.getByText("주거용 건물", { exact: true }).click();
+  // 주택간이부속건물 사례 — 용도 2(주거)는 엔진처럼 용도번호로 주거 판정돼 「주거용 건물」이 켜진 채 잠긴다
+  //   (F-6 묶음 B: 모달 미리보기 ctx = 엔진 ctx) ⇒ Ⅱ 연면적(비주거 전용)이 함께 곱해지지 않는다
+  await expect(dialog.getByRole("switch", { name: "주거용 건물" })).toBeChecked();
+  await expect(dialog.getByRole("switch", { name: "주거용 건물" })).toBeDisabled();
   await dialog.getByText("IV 부속·주차").locator("..").locator("..").getByRole("combobox").click();
   await page.getByRole("option", { name: option }).click();
   await expect(dialog.getByText("예상 조정률: 60.0%")).toBeVisible();

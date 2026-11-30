@@ -46,8 +46,10 @@ describe("nts-report-adapter — 작성례(3) 상속 복합", () => {
     // Ⅱ: ⑤ = floor(130 × 2,500,000) = 325,000,000, ⑥ 위치지수 116
     expect(inst.landValue).toBe(325_000_000);
     expect(inst.locationIndex).toBe(116);
-    expect(inst.residualGroup).toBe("I");
-    expect(inst.durableYears).toBe(50);
+    // Ⅱ 구조 묶음 — 전 부분 rc 라 1개(F-41: 구조가 다르면 부분별로 늘어난다)
+    expect(inst.structureParts).toHaveLength(1);
+    expect(inst.structureParts[0].residualGroup).toBe("I");
+    expect(inst.structureParts[0].durableYears).toBe(50);
     // Ⅲ 지상1: ⑧ 601,000, 조정률 번호 9·20
     const g1 = inst.mainRows.find((r) => r.floorLabel === "지상1")!;
     expect(g1.pricePerM2).toBe(601_000);

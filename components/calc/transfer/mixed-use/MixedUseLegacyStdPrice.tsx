@@ -224,13 +224,16 @@ export function MixedUseLegacyStdPrice({
                 lockedTaxType="transfer"
                 initialAddress={stdPriceAddress}
                 snapshotKey={`${bspPrefix}-acq-commercial`}
+                // onApply가 취득 칸에 고정돼 있으므로 「양도시 적용」을 숨긴다 — 미지정이면 반대 시점 값이
+                // 이 칸에 들어갔다(F-25, 2026-11-30 리뷰). 형제 MixedUseHousingBuildingStdField와 같은 계약.
+                applyTimePoint="acquisition"
                 prefill={{
                   floorArea: asset.nonResidentialFloorArea,
                   landAreaM2: commercialLandArea > 0 ? String(commercialLandArea) : undefined,
                   acquisitionDate: asset.acquisitionDate,
                   transferDate,
-                  // 시점별 모달이지만 폼은 취득·양도 2시점을 함께 계산하므로 양쪽 공시지가를 모두 넘긴다
-                  // (applyTimePoint는 적용 버튼 노출만 제어). 취득 트랙 판정은 모달 단일 게이트(§164⑤).
+                  // 양쪽 공시지가를 모두 넘긴다 — 단일시점 모드라도 §164⑧ 환산 대상이면 폼이 2시점 입력을
+                  // 되살린다(BuildingStdPriceForm `singleActive`). 취득 트랙 판정은 모달 단일 게이트(§164⑤).
                   acqLandPricePerSqm: canPrefillAcqLandPrice
                     ? asset.mixedAcqLandPricePerSqm || asset.phdLandPricePerSqmAtAcq
                     : undefined,
@@ -369,12 +372,14 @@ export function MixedUseLegacyStdPrice({
                 lockedTaxType="transfer"
                 initialAddress={stdPriceAddress}
                 snapshotKey={`${bspPrefix}-transfer-commercial`}
+                // onApply가 양도 칸에 고정 — 「취득시 적용」을 숨긴다(F-25).
+                applyTimePoint="transfer"
                 prefill={{
                   floorArea: asset.nonResidentialFloorArea,
                   landAreaM2: commercialLandArea > 0 ? String(commercialLandArea) : undefined,
                   acquisitionDate: asset.acquisitionDate,
                   transferDate,
-                  // 취득 모달과 동일 — 폼이 2시점을 함께 계산하므로 양쪽 공시지가 전달.
+                  // 취득 모달과 동일 — §164⑧ 환산 대상이면 폼이 2시점을 함께 계산하므로 양쪽 공시지가 전달.
                   acqLandPricePerSqm: canPrefillAcqLandPrice
                     ? asset.mixedAcqLandPricePerSqm || asset.phdLandPricePerSqmAtAcq
                     : undefined,

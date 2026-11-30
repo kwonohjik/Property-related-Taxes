@@ -23,6 +23,7 @@
  *    `BuildingStdPriceModalButton`(범용 폼)이 담당한다 — 호출부는 그 런처를 **보조로 유지**한다.
  */
 import { useState } from "react";
+import { useId } from "react";
 import {
   Dialog,
   DialogContent,
@@ -32,6 +33,8 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import type { RadioCardOption } from "@/components/calc/inputs/RadioCardGroup";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { LandPriceLookupField } from "@/components/calc/inputs/LandPriceLookupField";
@@ -164,6 +167,10 @@ interface PartRow {
 }
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
+const CATEGORY_OPTIONS: RadioCardOption<PhdPartCategory>[] = [
+  { value: "housing", label: "주택" },
+  { value: "commercial", label: "상가" },
+];
 const POINT_LABEL: Record<StdPricePointSpec["key"], string> = {
   acquisition: "취득시",
   firstDisclosure: "최초공시일",
@@ -195,6 +202,8 @@ export function MultiPointBuildingStdPriceModal({
   hideFloorAreaInput,
 }: Props) {
   const [open, setOpen] = useState(false);
+  // 부분 행 구분 라디오 name — 모달 인스턴스 간 충돌 방지(같은 문서의 같은 name 은 한 그룹이 된다).
+  const radioNamePrefix = useId();
   const [builtYear, setBuiltYear] = useState("");
   const [rows, setRows] = useState<PartRow[]>([emptyRow()]);
   // 시점별 공시지가(원/㎡)
@@ -232,8 +241,37 @@ export function MultiPointBuildingStdPriceModal({
   // 단독은 상가 구분이 없어 "주택건물"이 아닌 "건물"로 표기(겸용만 주택/상가 구분).
   const housingNoun = enableCommercial ? "주택건물" : "건물";
 
+  /**
+   * 계산 입력을 고치면 직전 결과를 버린다 — 재계산을 요구한다(F-26, 2026-11-30 리뷰).
+   *
+   * 「모두 적용」은 건물값을 `result`에서, 공시지가 되돌려쓰기를 **현재 편집 상태**에서 가져온다.
+   * 결과를 남겨 두면 계산 뒤 공시지가를 고친 경우 옛 공시지가로 낸 건물값과 새 공시지가가 한 짝으로
+   * 상위 폼에 써졌다(같은 시점의 건물분·토지분이 서로 다른 공시지가를 근거로 하게 된다).
+   * 구조·용도·연면적·신축연도·부분 구성도 같은 뿌리다 — 편집 경로는 모두 이 함수를 거친다.
+   */
+  function invalidateResult() {
+    setResult(null);
+    setComputedInput(null);
+  }
+
   function updateRow(idx: number, patch: Partial<PartRow>) {
+    invalidateResult();
     setRows((rs) => rs.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
+  }
+
+  function editRows(fn: (rs: PartRow[]) => PartRow[]) {
+    invalidateResult();
+    setRows(fn);
+  }
+
+  function editBuiltYear(v: string) {
+    invalidateResult();
+    setBuiltYear(v);
+  }
+
+  function editLandPrice(key: StdPricePointSpec["key"], v: string) {
+    invalidateResult();
+    setLandPrices((s) => ({ ...s, [key]: v }));
   }
 
   function handleCalc() {
@@ -369,8 +407,8 @@ export function MultiPointBuildingStdPriceModal({
    * 자동채움하면 잘못된 지수가 들어간다.
    */
   function applyRegisterPatch(patch: Partial<BuildingStdPriceFormState>) {
-    if (patch.builtYear) setBuiltYear(patch.builtYear);
-    setRows((rs) =>
+    if (patch.builtYear) editBuiltYear(patch.builtYear);
+    editRows((rs) =>
       rs.map((r, i) =>
         i === 0
           ? {
@@ -475,7 +513,7 @@ export function MultiPointBuildingStdPriceModal({
           <div className="space-y-2 rounded-lg border border-sky-200 bg-sky-50/40 p-3 dark:bg-sky-950/40">
             <p className="text-xs font-semibold text-sky-700 dark:text-sky-300">건물 정보 ({pointCount}시점 공통)</p>
             <FieldCard label="신축연도" hint="준공연도 4자리">
-              <DecimalInput value={builtYear} onChange={setBuiltYear} placeholder="신축연도 (4자리)" />
+              <DecimalInput value={builtYear} onChange={editBuiltYear} placeholder="신축연도 (4자리)" />
             </FieldCard>
           </div>
 
@@ -485,7 +523,7 @@ export function MultiPointBuildingStdPriceModal({
               <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">
                 {enableCommercial ? "부분(층/구역) — 구조·용도·연면적·구분" : "부분(층/구역) — 구조·용도·연면적"}
               </p>
-              <Button type="button" variant="outline" size="xs" onClick={() => setRows((rs) => [...rs, emptyRow(rs.length ? rs[rs.length - 1].category : "housing")])}>
+              <Button type="button" variant="outline" size="xs" onClick={() => editRows((rs) => [...rs, emptyRow(rs.length ? rs[rs.length - 1].category : "housing")])}>
                 + 부분 추가
               </Button>
             </div>
@@ -494,23 +532,21 @@ export function MultiPointBuildingStdPriceModal({
                 {(enableCommercial || rows.length > 1) && (
                   <div className="flex items-center justify-between gap-2">
                     {enableCommercial ? (
-                      <div className="inline-flex overflow-hidden rounded-md border border-amber-300 text-xs">
-                        {(["housing", "commercial"] as const).map((cat) => (
-                          <button
-                            key={cat}
-                            type="button"
-                            onClick={() => updateRow(idx, { category: cat })}
-                            className={`px-3 py-1 ${row.category === cat ? "bg-amber-700 text-white" : "bg-amber-50 text-amber-800"}`}
-                          >
-                            {cat === "housing" ? "주택" : "상가"}
-                          </button>
-                        ))}
-                      </div>
+                      // 배타 선택이라 라디오다 — native 버튼 세그먼트는 선택 상태가 보조기기에 드러나지 않았다(F-43).
+                      <RadioCardGroup<PhdPartCategory>
+                        name={`${radioNamePrefix}-cat-${idx}`}
+                        aria-label={`부분 ${idx + 1} 구분`}
+                        layout="inline"
+                        tone="amber"
+                        value={row.category}
+                        onChange={(cat) => updateRow(idx, { category: cat })}
+                        options={CATEGORY_OPTIONS}
+                      />
                     ) : (
                       <span className="text-caption font-medium text-amber-700 dark:text-amber-300">부분 {idx + 1}</span>
                     )}
                     {rows.length > 1 && (
-                      <Button type="button" variant="ghost" size="xs" onClick={() => setRows((rs) => rs.filter((_, i) => i !== idx))}>
+                      <Button type="button" variant="ghost" size="xs" onClick={() => editRows((rs) => rs.filter((_, i) => i !== idx))}>
                         삭제
                       </Button>
                     )}
@@ -603,9 +639,7 @@ export function MultiPointBuildingStdPriceModal({
                       hideLandStdPrice
                       jibun={effJibun}
                       pricePerSqm={landPrices[p.key] ?? ""}
-                      onPricePerSqmChange={(v) =>
-                        setLandPrices((s) => ({ ...s, [p.key]: v }))
-                      }
+                      onPricePerSqmChange={(v) => editLandPrice(p.key, v)}
                       placeholder={isAcqPre2001 ? "2001.1.1. 현재 공시지가" : "원/㎡"}
                     />
                   </div>
@@ -644,7 +678,7 @@ export function MultiPointBuildingStdPriceModal({
                     label=""
                     hideUnit
                     value={landPrices[p.key] ?? ""}
-                    onChange={(v) => setLandPrices((s) => ({ ...s, [p.key]: v }))}
+                    onChange={(v) => editLandPrice(p.key, v)}
                     placeholder="원/㎡"
                   />
                 </FieldCard>

@@ -22,6 +22,7 @@ import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estat
 import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/family-business";
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
 import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
+import { deriveLegateeAmountNonHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import type {
   DebtItem,
   DonorRelation,
@@ -322,6 +323,8 @@ export function suggestLegateeAmountNonHeir(
       isApplicable: false,
     };
   }
+  // 합계는 엔진 도출(§24①1호)과 단일 소스 — 칩 OFF 시 엔진이 같은 값을 자동 반영한다
+  total = deriveLegateeAmountNonHeir(estateItems, heirs);
   breakdown.push(`상속외자 유증 합계: ${formatKrw(total)}원`);
   return {
     value: total,

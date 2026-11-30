@@ -51,7 +51,8 @@ describe("배치 스냅샷은 생산자를 밝힌다", () => {
    * 그쪽은 `buildTransferAcqSnapshot`으로 **`taxType: "transfer"`** 를 낸다 — 즉 #1270의
    * taxType 가드가 **막지 못하는 유일한 배치 출력**이다(valuation 모드는 이미 막혔다).
    * 게다가 `transferYear`가 **2001 더미**라, 복원되면 「양도시 적용」이 더미 데이터로 계산한
-   * 값을 폼에 밀어넣는다(`MixedUseLegacyStdPrice.tsx:193`는 2시점 모달이라 그 버튼이 뜬다).
+   * 값을 폼에 밀어넣는다(종전 `MixedUseLegacyStdPrice` 상가 런처는 2시점 모달이라 그 버튼이 떴다 —
+   * 2026-11-30 리뷰 F-25로 시점별 `applyTimePoint`를 지정했다. 미지정 런처는 여전히 같은 위험이다).
    *
    * ⚠️ 이 케이스가 없으면 그 분기의 `origin` 표식은 **어떤 테스트도 지키지 않는다**
    *    (2026-08-24 리뷰 실측: 태그를 지워도 1,733건 전건 통과했다).

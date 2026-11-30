@@ -15,10 +15,10 @@
  *
  * ⇒ 네 게이트를 **엔진·④변환·⑧검증과 같은 leaf**(`isSameAdjustmentPeriodConversion`)로 통일한다.
  *
- * 🟡 **남은 것(배치 3 — 보고서 축)**: `buildConvertedHousingDetail` 이 아니라
- *   `buildNtsReportContext` 가 `transLandPrice` 를 무조건 읽어 국세청 계산서의 양도당시 벌
- *   개별공시지가 칸으로 stale 값이 새어 나간다. §164⑧ 에서 그 칸이 무엇이어야 하는지는
- *   계산서 서식 확인이 필요해 이번 범위에서 제외했다(F-34 의 부수 항목과 같은 축).
+ * ✅ **해소(배치 3 — 보고서 축)**: `buildNtsReportContext` 가 `transLandPrice` 를 무조건 읽어
+ *   국세청 계산서의 양도당시 벌 개별공시지가 칸으로 stale 값이 새어 나가던 문제는, F-23
+ *   (리뷰 2026-11-30)으로 §164⑧ 파생 양도값(`sameAdjustmentPeriodDerived`)에서는 양도당시 벌
+ *   자체를 만들지 않게 되어 해소됐다(`lib/calc/nts-report-adapter.ts`).
  *
  * 법령: 「소득세법 시행령」 제164조 제8항 · 「소득세법 시행규칙」 제80조 제1항 제1호.
  *

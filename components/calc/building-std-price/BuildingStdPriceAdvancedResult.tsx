@@ -1,14 +1,15 @@
 "use client";
 
 /**
- * 건물 기준시가 — 고급 케이스 결과(복합구조 합산표 / 공동주택 환산 산식 / 다필지 가중평균 echo).
- * 금액 우측정렬(font-mono tabular-nums). 산식은 한국어 풀어쓰기.
+ * 건물 기준시가 — 고급 케이스 결과(복합구조 합산표 / 양도 복합 시점별 표·산정기준율 환산 / 공동주택 환산 산식 /
+ * 다필지 가중평균 echo). 금액 우측정렬(font-mono tabular-nums). 산식은 한국어 풀어쓰기.
  */
 import type {
   BuildingStandardPriceResult,
   BuildingStdPriceBreakdown,
 } from "@/lib/tax-engine/building-standard-price";
 import type { ApartmentConversionResult } from "@/lib/tax-engine/types/building-standard-price.types";
+import type { AcqBaseConversion } from "@/lib/tax-engine/types/building-standard-price.types";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
@@ -18,14 +19,16 @@ function CompositeTable({
   breakdowns,
   total,
   weightedLandPrice,
+  title = "복합구조 부분별 기준시가",
 }: {
   breakdowns: BuildingStdPriceBreakdown[];
   total: number;
   weightedLandPrice?: number;
+  title?: string;
 }) {
   return (
     <div className="rounded-lg border border-violet-200 bg-violet-50/40 p-4 space-y-3 dark:bg-violet-950/40">
-      <h3 className="text-sm font-bold text-violet-800 dark:text-violet-200">복합구조 부분별 기준시가</h3>
+      <h3 className="text-sm font-bold text-violet-800 dark:text-violet-200">{title}</h3>
 
       {weightedLandPrice !== undefined && (
         <p className="text-xs text-violet-700 dark:text-violet-300">
@@ -79,6 +82,44 @@ function CompositeTable({
   );
 }
 
+/** 양도 복합 취득 2000.12.31. 이전 — 2001.1.1. 현재 기준시가에 산정기준율을 곱한 취득당시 기준시가 */
+function AcqBaseConversionLine({ conv }: { conv: AcqBaseConversion }) {
+  return (
+    <div className="rounded-lg border border-amber-200 bg-amber-50/40 p-4 space-y-2 dark:bg-amber-950/40">
+      <h3 className="text-sm font-bold text-amber-800 dark:text-amber-200">취득당시 건물 기준시가 (산정기준율 환산)</h3>
+      <div className="text-right font-mono text-2xl font-bold tabular-nums">{fmt(conv.convertedTotal)}</div>
+      <p className="border-t pt-2 text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+        {conv.acqBaseRate !== undefined ? (
+          <>
+            취득당시 건물 기준시가 = 2001.1.1. 현재 건물 기준시가 <b className="font-mono tabular-nums">{fmt(conv.total2001)}</b> ×
+            산정기준율 <b>{conv.acqBaseRate}</b>(원 미만 절사) ={" "}
+            <b className="font-mono tabular-nums">{fmt(conv.convertedTotal)}</b>
+          </>
+        ) : (
+          <>
+            부분마다 구조의 산정기준율이 달라, 부분별로 2001.1.1. 현재 기준시가 × 그 부분 구조의 산정기준율(원 미만 절사)을
+            구해 더했습니다 = <b className="font-mono tabular-nums">{fmt(conv.convertedTotal)}</b>
+          </>
+        )}
+      </p>
+    </div>
+  );
+}
+
+/**
+ * 다필지만 켠 단일 건물(복합구조 부분 없음) — 엔진은 단일 point를 부분 1개로 복합 경로에 태워
+ * compositeBreakdowns 1행으로 돌려준다(building-standard-price.ts `resolveCompositeParts`).
+ * 이 경우는 복합구조 표가 아니라 단일 건물 풀이 산식 카드로 보여 준다(리뷰 2026-11-30 F-37).
+ * 그 fallback 부분은 label이 없고, 화면 입력(toEngineInput 비복합 분기)은 부속시설을 싣지 않는다 →
+ * 부분 명칭이나 부속시설 안분이 있으면 사용자가 켠 복합구조(부분 1개)이므로 복합 표를 유지한다.
+ * (명칭·부속시설 없는 복합 부분 1개 + 다필지는 결과 모양이 같아 가를 수 없다 — 단일 카드로 표시된다.)
+ */
+export function parcelOnlyBreakdown(result: BuildingStandardPriceResult): BuildingStdPriceBreakdown | undefined {
+  if (result.valuation || result.weightedLandPricePerM2 === undefined || result.ancillaryApportionment) return undefined;
+  const only = result.compositeBreakdowns?.length === 1 ? result.compositeBreakdowns[0] : undefined;
+  return only && !only.label ? only : undefined;
+}
+
 /** 공동주택 고시 전 취득 환산 결과 */
 function ApartmentConversionCard({ ac }: { ac: ApartmentConversionResult }) {
   const denom = ac.firstNoticeLandValue + ac.firstNoticeBuildingValue;
@@ -119,7 +160,12 @@ function ApartmentConversionCard({ ac }: { ac: ApartmentConversionResult }) {
 }
 
 export function BuildingStdPriceAdvancedResult({ result }: { result: BuildingStandardPriceResult }) {
-  const hasComposite = (result.compositeBreakdowns?.length ?? 0) > 0;
+  const hasComposite = (result.compositeBreakdowns?.length ?? 0) > 0 && !parcelOnlyBreakdown(result);
+  // 양도 복합은 transferComposite·acquisitionComposite(·acqBaseConversion)만 돌아온다(리뷰 2026-11-30 F-20).
+  //   단일 건물 양도의 acqBaseConversion은 취득 카드가 산정기준율 줄로 보여 주므로 복합일 때만 따로 그린다.
+  const tc = result.transferComposite;
+  const ac = result.acquisitionComposite;
+  const conv = tc ? result.acqBaseConversion : undefined;
   return (
     <>
       {hasComposite && (
@@ -129,6 +175,15 @@ export function BuildingStdPriceAdvancedResult({ result }: { result: BuildingSta
           weightedLandPrice={result.weightedLandPricePerM2}
         />
       )}
+      {ac && (
+        <CompositeTable
+          breakdowns={ac.breakdowns}
+          total={ac.total}
+          title={conv ? "2001.1.1. 현재 부분별 기준시가 (취득 2000.12.31. 이전)" : "취득당시 부분별 기준시가"}
+        />
+      )}
+      {conv && <AcqBaseConversionLine conv={conv} />}
+      {tc && <CompositeTable breakdowns={tc.breakdowns} total={tc.total} title="양도당시 부분별 기준시가" />}
       {result.apartmentConversion && <ApartmentConversionCard ac={result.apartmentConversion} />}
     </>
   );
