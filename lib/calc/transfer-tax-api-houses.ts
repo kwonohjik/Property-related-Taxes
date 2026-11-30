@@ -403,7 +403,7 @@ export function buildOtherHousesPayload(
       ...rentalGiftDonorPayload(h),
       // P2 특수 배제 (2주택 전용·인구감소) — 독립 플래그, 토글 ON 시 부속값 전달
       isUnavoidableReason: h.isUnavoidableReason,
-      // §167의10①3호는 「**취득 당시** 기준시가 3억 이하」다 — `officialPrice`(양도일 연도 조회값)로
+      // §167의10①3호는 「**취득 당시** 기준시가 3억 이하」다 — `officialPrice`(양도일 현재 공시된 연도 조회값)로
       // 갈음하지 않는다(F-16). 장기임대 9유형(라목)도 같은 칸을 쓰므로 그 게이트 밖에서 전달한다.
       acquisitionOfficialPrice: h.acquisitionOfficialPrice ? parseInt(h.acquisitionOfficialPrice) : undefined,
       unavoidableResidenceYears:

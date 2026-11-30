@@ -12,6 +12,9 @@
  *   (결정 4 주택 위젯과 같은 판정 `currentYearNoticeDate`). 추정 공시일이면 바꾸지 않는다.
  * - 수동(연도를 직접 고름 · 저장된 `officialPriceYear`가 있는 옛 이력)은 고른 연도 그대로.
  * - 조회 중 양도일이 바뀌면 늦은 응답은 채우지 않는다.
+ * - (리뷰 보정) 2006-01-01~04-29 양도는 선택지 하한 2006. 채운 값이 양도일 현재 미공시면 경고만(값은 그대로) —
+ *   이번 조회 값은 실제 공시일로, 저장된 옛 이력·추정 공시일은 연도만 비교(확인 필요).
+ * - 자동/수동 구분·늦은 응답 차단은 모달 한 세션 안에서만 작동한다(모달을 다시 열면 저장 연도 = 수동).
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import type { ReactNode } from "react";
@@ -122,6 +125,14 @@ describe("기본 연도 = 양도일 현재 공시된 연도(결정 3 — 4/30 �
     expect(resolveLookupYear("")).toBe(THIS_YEAR);
     expect(resolveLookupYear("2003-01-01")).toBe(THIS_YEAR);
     expect(resolveLookupYear("2999-01-01")).toBe(THIS_YEAR);
+  });
+  it("🔴 2006-01-01~04-29 양도는 2006(선택지 하한 — 오늘 연도로 떨어지지 않는다 · 리뷰 보정)", () => {
+    const THIS_YEAR = String(new Date().getFullYear());
+    expect(resolveLookupYear("2006-01-01")).toBe("2006");
+    expect(resolveLookupYear("2006-03-01")).toBe("2006");
+    expect(resolveLookupYear("2006-04-29")).toBe("2006");
+    expect(resolveLookupYear("2006-04-30")).toBe("2006");
+    expect(resolveLookupYear("2005-12-31")).toBe(THIS_YEAR);
   });
 });
 
@@ -242,5 +253,77 @@ describe("조회 중 양도일이 바뀌면 늦은 응답은 채우지 않는다
     await act(async () => { release(); await gate; });
     await waitFor(() => expect(screen.getByText(/다시 조회하세요/)).toBeTruthy());
     expect(w.onUpdate).not.toHaveBeenCalled();
+  });
+});
+
+/* ══ 양도일 현재 미공시 경고(값은 바꾸지 않음 · 형제 `HousingStdPriceLookupField` noticeAfterReference) ══ */
+
+describe("채운 공시가격이 양도일 현재 공시되지 않았으면 경고만", () => {
+  const warn = () => screen.queryByTestId("house-price-notice-after-transfer");
+
+  it("🔴 수동 2021 · 실제 공시일(4/29) > 양도일(3/15) → 공시일 경고 · 값은 그대로 3.1억", async () => {
+    stubFetch(rows("2021-04-29"));
+    const w = renderWidget("2021-03-15");
+    w.pick("2021");
+    w.click();
+    await waitFor(() => expect(w.onUpdate).toHaveBeenCalled());
+    expect(w.onUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ officialPrice: "310000000", officialPriceYear: "2021" }));
+    await waitFor(() => expect(warn()?.textContent).toContain("2021.4.29."));
+    expect(warn()?.textContent).toContain("2021.3.15.");
+  });
+
+  it("수동 2021 · 실제 공시일(4/28) ≤ 양도일(4/29) → 경고 없음", async () => {
+    stubFetch(rows("2021-04-28"));
+    const w = renderWidget("2021-04-29");
+    w.pick("2021");
+    w.click();
+    await waitFor(() => expect(w.onUpdate).toHaveBeenCalled());
+    expect(warn()).toBeNull();
+  });
+
+  it("🔴 수동 2021 · 추정 공시일 → 연도만 비교(2021 > 양도일 현재 기본 2020) 확인 필요 경고", async () => {
+    stubFetch(rows("20210428", true));
+    const w = renderWidget("2021-03-15");
+    w.pick("2021");
+    w.click();
+    await waitFor(() => expect(w.onUpdate).toHaveBeenCalled());
+    await waitFor(() => expect(warn()?.textContent).toContain("확인 필요"));
+  });
+
+  it("🔴 옛 이력 저장 연도 2021(양도 2021-03-15) → 조회 전에도 연도 비교 경고 · 다시 조회하면 실제 공시일 경고", async () => {
+    stubFetch(rows("2021-04-29"));
+    const w = renderWidget("2021-03-15", { officialPrice: "310000000", officialPriceYear: "2021", addressLookupFilled: true });
+    expect(warn()?.textContent).toContain("확인 필요");
+    w.click();
+    await waitFor(() => expect(w.onUpdate).toHaveBeenCalled());
+    await waitFor(() => expect(warn()?.textContent).toContain("2021.4.29."));
+  });
+
+  it("옛 이력 저장 연도 2021 · 다시 조회해 실제 공시일(4/28) ≤ 양도일(4/29)이면 경고가 사라진다", async () => {
+    stubFetch(rows("2021-04-28"));
+    const w = renderWidget("2021-04-29", { officialPrice: "310000000", officialPriceYear: "2021", addressLookupFilled: true });
+    expect(warn()).not.toBeNull();
+    w.click();
+    await waitFor(() => expect(w.onUpdate).toHaveBeenCalled());
+    await waitFor(() => expect(warn()).toBeNull());
+  });
+
+  it("저장 연도 2020(양도 2021-03-15 기본과 같음) → 경고 없음", () => {
+    renderWidget("2021-03-15", { officialPrice: "290000000", officialPriceYear: "2020", addressLookupFilled: true });
+    expect(warn()).toBeNull();
+  });
+
+  it("자동 모드 당해분 재조회(공시일 4/28 ≤ 양도일 4/29)로 채운 값 → 경고 없음", async () => {
+    stubFetch(rows("2021-04-28"));
+    const w = renderWidget("2021-04-29");
+    w.click();
+    await waitFor(() => expect(w.onUpdate).toHaveBeenCalled());
+    expect(w.onUpdate).toHaveBeenLastCalledWith(expect.objectContaining({ officialPriceYear: "2021" }));
+    expect(warn()).toBeNull();
+  });
+
+  it("값을 직접 고쳐 조회값이 아니면(addressLookupFilled false) 저장 연도가 늦어도 경고 없음", () => {
+    renderWidget("2021-03-15", { officialPrice: "300000000", officialPriceYear: "2021", addressLookupFilled: false });
+    expect(warn()).toBeNull();
   });
 });
