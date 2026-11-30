@@ -34,16 +34,47 @@ interface ValueButtonProps {
   transferDate: string;
   /** 당해·직전 토지가액(원, 문자열) 채움 콜백 */
   onResult: (currentValue: string, priorValue: string) => void;
-  /** 지금 당해 토지가액 칸 값 — 채운 값과 다르면(직접 고침) 공시 전 경고를 숨긴다 */
+  /** 지금 당해 토지가액 칸 값 — 채운 값과 다르면(직접 고침) 공시 전 경고·다시 조회 안내를 숨긴다 */
   currentValue?: string;
+  /** 지금 직전 토지가액 칸 값 — 채운 값과 다르면(직접 고침) 직전분 다시 조회 안내를 숨긴다 */
+  priorValue?: string;
 }
 
-/** 직전 조회로 채운 당해분 — 경고는 렌더 때 지금 양도일·칸 값으로 판정한다(늦은 응답·양도일 변경에 낡지 않게) */
+/** 직전 조회로 채운 값(당해·직전) — 경고·안내는 렌더 때 지금 양도일·칸 값으로 판정한다(늦은 응답·양도일 변경에 낡지 않게) */
 interface CurrentFill {
   value: number;
   year: string;
   /** 실제 공시일 `YYYYMMDD` — 모르면 undefined(경고하지 않는다) */
   notice?: string;
+  /** 조회 당시 양도일 — 이후 바뀌면 지금 적용될 연도를 다시 판정해 채운 연도와 비교한다 */
+  transferDate: string;
+  /** 당해분 확인 조회 응답(연도·실제 공시일 `YYYYMMDD`) — 채우지 않았어도 남긴다(`lookupNblCurrentLandPrice`) */
+  probe?: { year: string; notice: string };
+  /** 채운 직전 토지가액·그 공시연도 */
+  priorValue: number;
+  priorYear: string;
+}
+
+/**
+ * 지금 양도일로 당해 토지가액에 적용될 공시연도 — 조회 없이 `lookupNblCurrentLandPrice`와 같은 규칙으로 다시 판정한다.
+ * 고정 경계(5/31) 연도가 양도연도보다 앞이면 조회 때 확인된 당해분 실제 공시일(probe)로만 상향하고, 모르면 null(→ 다시 조회 안내).
+ * 양도시 토지 공시지가 칸(`LandPriceLookupField` `applicableYear`)과 같은 판정이다.
+ */
+function applicableCurrentYear(fill: CurrentFill, transferDate: string): string | null {
+  if (fill.transferDate === transferDate) return fill.year;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(transferDate)) return null;
+  const fixed = String(resolveNblLandValueYears(transferDate).currentYear);
+  const refYear = transferDate.slice(0, 4);
+  if (Number(fixed) >= Number(refYear)) return fixed;
+  if (fill.probe?.year === refYear) return isNoticeAfterReference(fill.probe.notice, transferDate) ? fixed : refYear;
+  return null;
+}
+
+/** 지금 양도일로 직전 토지가액에 적용될 공시연도 — 직전 과세기간 종료일(전년 12.31.) 기준이라 양도연도로 정해진다 */
+function applicablePriorYear(fill: CurrentFill, transferDate: string): string | null {
+  if (fill.transferDate === transferDate) return fill.priorYear;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(transferDate)) return null;
+  return String(resolveNblLandValueYears(transferDate).priorYear);
 }
 
 /** "YYYYMMDD" → "YYYY.M.D." (`LandPriceLookupField`와 같은 표기) */
@@ -57,6 +88,7 @@ export function NblLandValueAutoFetchButton({
   transferDate,
   onResult,
   currentValue,
+  priorValue,
 }: ValueButtonProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -89,7 +121,15 @@ export function NblLandValueAutoFetchButton({
       const curVal = multiplyByAreaShare(cur.pricePerSqm, area, ratio);
       const priorVal = multiplyByAreaShare(prior.pricePerSqm, area, ratio);
       onResult(String(curVal), String(priorVal));
-      setFill({ value: curVal, year: cur.year, notice: cur.announcedDate });
+      setFill({
+        value: curVal,
+        year: cur.year,
+        notice: cur.announcedDate,
+        transferDate,
+        probe: cur.probe,
+        priorValue: priorVal,
+        priorYear: prior.year,
+      });
       setInfo(
         `당해 ${cur.year}년 ${cur.pricePerSqm.toLocaleString()}원/㎡ · ` +
           `직전 ${prior.year}년 ${prior.pricePerSqm.toLocaleString()}원/㎡ × ${area}㎡` +
@@ -115,6 +155,24 @@ export function NblLandValueAutoFetchButton({
       ? `당해 ${fill.year}년분 공시일(${dotDate(fill.notice)})이 양도일(${dotDate(transferDate.replace(/-/g, ""))})보다 늦습니다 — 양도일 현재 공시되지 않은 공시지가입니다.`
       : null;
 
+  // 양도일이 바뀌어 채운 값의 공시연도가 지금 양도일에 적용될 연도와 달라지면 다시 조회를 안내한다 — 양도시 토지 공시지가 칸의
+  // 「채운 값은 N년분입니다 — 연도·기준일이 바뀌었으면 다시 조회하세요」와 같은 취지(사용자 결정 2026-11-30). 값은 바꾸지 않는다.
+  // 직전 토지가액도 대상이다 — 직전 과세기간 종료일(전년 12.31.) 기준시가라 양도연도가 바뀌면 공시연도가 바뀐다(`resolveNblLandValueYears`).
+  // 칸을 직접 고쳤으면 그 칸은 채운 값이 아니라 안내하지 않는다. 조회 중에는 보이지 않는다.
+  const edited = (v: string | undefined, filled: number) => v !== undefined && parseAmount(v) !== filled;
+  const staleParts: string[] = [];
+  if (!loading && fill) {
+    if (!edited(currentValue, fill.value) && applicableCurrentYear(fill, transferDate) !== fill.year) {
+      staleParts.push(`당해 토지가액은 ${fill.year}년분`);
+    }
+    if (!edited(priorValue, fill.priorValue) && applicablePriorYear(fill, transferDate) !== fill.priorYear) {
+      staleParts.push(`직전 토지가액은 ${fill.priorYear}년분`);
+    }
+  }
+  const staleNotice = staleParts.length
+    ? `채운 ${staleParts.join(", ")} 공시지가로 계산한 값입니다 — 양도일이 바뀌었으면 다시 조회하세요.`
+    : null;
+
   return (
     <div className="space-y-1">
       <button
@@ -131,11 +189,18 @@ export function NblLandValueAutoFetchButton({
       )}
       {info && <p className="text-caption text-emerald-700 dark:text-emerald-400">{info}</p>}
       {error && <p className="text-caption text-destructive">{error}</p>}
-      {noticeWarning && (
+      {(noticeWarning || staleNotice) && (
         <ToneCard tone="amber">
-          <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="nbl-land-value-notice-warning">
-            {noticeWarning}
-          </p>
+          {noticeWarning && (
+            <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="nbl-land-value-notice-warning">
+              {noticeWarning}
+            </p>
+          )}
+          {staleNotice && (
+            <p className="text-xs text-amber-700 dark:text-amber-300" data-testid="nbl-land-value-stale-year">
+              {staleNotice}
+            </p>
+          )}
         </ToneCard>
       )}
     </div>

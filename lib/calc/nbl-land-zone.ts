@@ -93,9 +93,15 @@ export async function lookupLandPrice(jibun: string, year: string): Promise<Land
  * 고정 경계 연도가 양도연도와 같으면(5/31 이후 양도) 공시일을 확인하지 않고 채운다 — 공시가 5/31보다 늦은 해의 공시 전
  * 양도분은 양도시 칸과 같은 값이고, 화면이 돌려준 실제 공시일(`announcedDate`)로 같은 경고를 한다(사용자 결정 2026-11-30).
  *
+ * 당해분 확인 조회의 실제 공시일은 채우지 않았어도 `probe`로 돌려준다(`LandPriceLookupField` `LookupInfo.probe`와 같다) —
+ * 화면이 양도일이 바뀐 뒤 지금 적용될 연도를 조회 없이 다시 판정하는 근거다.
+ *
  * @param transferDate 양도일 `YYYY-MM-DD`
  */
-export async function lookupNblCurrentLandPrice(jibun: string, transferDate: string): Promise<LandLookupResult> {
+export async function lookupNblCurrentLandPrice(
+  jibun: string,
+  transferDate: string,
+): Promise<LandLookupResult & { probe?: { year: string; notice: string } }> {
   const { currentYear } = resolveNblLandValueYears(transferDate);
   const base = await lookupLandPrice(jibun, String(currentYear));
   const refYear = transferDate.slice(0, 4);
@@ -109,8 +115,10 @@ export async function lookupNblCurrentLandPrice(jibun: string, transferDate: str
         year: refYear,
         zoneName: typeof cur.json.zoneName === "string" ? cur.json.zoneName : undefined,
         announcedDate: d,
+        probe: { year: refYear, notice: d },
       };
     }
+    if (d) return { ...base, probe: { year: refYear, notice: d } };
   } catch { /* 당해분 확인 실패 — 고정 경계 값을 그대로 쓴다 */ }
   return base;
 }
