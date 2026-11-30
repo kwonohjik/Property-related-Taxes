@@ -17,7 +17,7 @@ import type {
 } from "./types/building-standard-price.types";
 import { resolveStructureIndex } from "./data/building-standard-price";
 import { resolveUsageLabel } from "./data/building-standard-price";
-import { listUsageOptions } from "./data/building-standard-price";
+import { findUsageNoByLabel } from "./data/building-standard-price";
 import {
   BUILDING_STD_PRICE_LEGAL_BASIS_TRANSFER,
   BUILDING_STD_PRICE_LEGAL_BASIS_INHERITANCE,
@@ -126,8 +126,8 @@ function resolvePrevUsageNo(
   const label = resolveUsageLabel(acquisitionYear, acqUsageNo);
   if (label === undefined) return acqUsageNo;
 
-  const match = listUsageOptions(prevYear).find((o) => o.label === label);
-  if (match) return match.no;
+  const match = findUsageNoByLabel(prevYear, label);
+  if (match !== undefined) return match;
 
   const prevLabel = resolveUsageLabel(prevYear, acqUsageNo);
   if (prevLabel !== undefined && prevLabel !== label) {
