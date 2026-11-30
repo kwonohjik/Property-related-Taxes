@@ -40,3 +40,19 @@ export function pickNoticeDate(
 export function guessNoticeDate(refDate: string): string | null {
   return /^\d{4}-\d{2}-\d{2}$/.test(refDate) ? `${refDate.slice(0, 4)}-01-01` : null;
 }
+
+/**
+ * 「최초고시」 시점의 고시일자 — 그 시군구에서 처음 고시된 고시일(`availableDates` 최소값). 없으면 null.
+ *
+ * 영 §164⑥은 「해당 자산에 대하여 국세청장이 최초로 고시한 기준시가 고시당시」를 쓴다. 호별 최초 고시일은 2005-01-01
+ * (국세청 최초 고시)로 고정할 수 없다 — 2005~2022년에는 특별·광역시·세종·경기만 고시됐고 지방은 2023-01-01부터다
+ * (`StdPriceNotice.sigungus`). 그래서 2005-01-01 고시분이 있는 시군구는 그날, 없으면 그 시군구의 첫 고시일이 된다.
+ * 이 시군구 안에서 이 **호**가 처음 나오는 고시일은 더 늦을 수 있다 — `findUnitFirstNotice`.
+ */
+export function pickFirstDisclosureNotice(availableDates: readonly string[]): string | null {
+  let first: string | null = null;
+  for (const d of availableDates) {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(d) && (first === null || d < first)) first = d;
+  }
+  return first;
+}

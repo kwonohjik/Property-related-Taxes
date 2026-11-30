@@ -77,7 +77,7 @@ const CB_ERA_OPTIONS = [
   {
     value: "pre_disclosure" as const,
     label: "호별 고시 전 취득 (~2004.12)",
-    description: "2004년 12월 31일 이전 취득 — 토지(개공지×면적)·건물(기준시가 총액) 비율로 역환산 (소득세법 시행령 §164⑥)",
+    description: "2004년 12월 31일 이전 취득 — 토지(개공지×면적)·건물(기준시가 총액) 비율로 역환산 (소득세법 시행령 §164⑥). 취득 당시 이 자산의 기준시가가 아직 고시되기 전이면 2005년 이후 취득도 이 경로일 수 있습니다",
   },
   {
     value: "post_disclosure" as const,
@@ -274,7 +274,7 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                   : "취득시 ㎡당 호별고시가"}
                 unit="원/㎡"
                 hint={isPreDisclosure
-                  ? "2005.1.1 최초 고시 시점 ㎡당 가액. 국세청 고시 이력에서 확인."
+                  ? "해당 자산이 최초로 고시된 시점의 ㎡당 가액(영 §164⑥). 통상 2005.1.1.이지만 지방은 2023.1.1.부터 고시돼 더 늦을 수 있습니다 — 호별 고시가 조회가 그 날짜를 보여 줍니다. 국세청 고시 이력에서 확인."
                   : "취득 당시 ㎡당 호별고시가. 국세청 고시 이력에서 확인."}
               >
                 <CurrencyInput

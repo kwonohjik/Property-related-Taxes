@@ -98,6 +98,7 @@ export function runCommercialBuildingStep(
   //
   // C(취득일 ~ 최초고시일 보유월수)도 같은 이유로 여기서 파생한다 — 상가·오피스텔 최초고시일은
   // 2005-01-01 고정이므로 별도 입력이 필요 없다. §164⑥ 산식 괄호 단서(§164⑧ 준용)에서만 쓰인다.
+  // ⚠️ 자산의 실제 최초고시일이 2005-01-01보다 늦으면(지방 2023-01-01~ 등) 이 값은 실제 보유월수가 아니다 — 리뷰 2026-11 G-12 (다), 자산별 입력은 별도 결정.
   const monthsToFirst = monthsBetween(input.acquisitionDate, COMMERCIAL_FIRST_DISCLOSURE_DATE);
   const detail = calculateCommercialBuildingValuation(
     {
