@@ -29,7 +29,7 @@ const SEC163_9_BG_PAREN_FROM = "2020-02-11";
 const NOT_YET: Record<BgSec163_9ProvisoKind, string> = {
   land: "개별공시지가가 고시되기 전(1990.8.30. 전)",
   house: "이 주택의 개별주택가격이 공시되기 전",
-  commercial: "상가 · 오피스텔 기준시가가 처음 고시되기 전(2005.1.1. 전)",
+  commercial: "상가 · 오피스텔 기준시가가 처음 고시되기 전(통상 2005.1.1. 전)",
   building: "건물 기준시가가 고시되기 전(2000년 이전)",
 };
 

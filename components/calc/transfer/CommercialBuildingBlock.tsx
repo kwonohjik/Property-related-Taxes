@@ -47,8 +47,10 @@ import { derivePre1990CommercialLandPricePerSqmAtAcqString } from "@/lib/calc/tr
 import { isCommercialPre1990Acquisition } from "@/lib/calc/transfer-pre1990-commercial-bridge";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { resolveCbEra } from "@/lib/calc/commercial-cb-era";
-import { COMMERCIAL_FIRST_DISCLOSURE_YEAR } from "@/lib/calc/commercial-cb-era";
-import { COMMERCIAL_FIRST_DISCLOSURE_DATE } from "@/lib/calc/commercial-cb-era";
+import { commercialFirstDisclosureDateOf } from "@/lib/calc/commercial-first-disclosure";
+import { commercialFirstTag } from "@/lib/calc/commercial-first-disclosure";
+import { commercialFirstYear } from "@/lib/calc/commercial-first-disclosure";
+import { CommercialFirstDisclosureDateField } from "@/components/calc/transfer/CommercialFirstDisclosureDateField";
 import { filledLandPriceYearOf } from "@/lib/calc/building-std-batch-apply";
 import { landPriceFillPatch } from "@/lib/calc/building-std-batch-apply";
 import { MultiPointBuildingStdPriceModal } from "@/components/calc/building-std-price/MultiPointBuildingStdPriceModal";
@@ -76,13 +78,13 @@ interface Props {
 const CB_ERA_OPTIONS = [
   {
     value: "pre_disclosure" as const,
-    label: "호별 고시 전 취득 (~2004.12)",
-    description: "2004년 12월 31일 이전 취득 — 토지(개공지×면적)·건물(기준시가 총액) 비율로 역환산 (소득세법 시행령 §164⑥). 취득 당시 이 자산의 기준시가가 아직 고시되기 전이면 2005년 이후 취득도 이 경로일 수 있습니다 — 이때 최초고시일이 2005년보다 늦으면 엔진의 §164⑧ 준용 보유월수(2005.1.1. 기준)가 실제와 달라 환산취득가가 다를 수 있습니다",
+    label: "호별 고시 전 취득",
+    description: "취득 당시 이 자산의 기준시가가 아직 고시되기 전 — 토지(개공지×면적)·건물(기준시가 총액) 비율로 역환산 (소득세법 시행령 §164⑥). 통상 2004년 12월 31일 이전 취득이지만 지방 등 최초 고시가 더 늦은 자산은 2005년 이후 취득도 이 경로입니다 — 아래 「이 자산의 기준시가 최초 고시일」을 입력하세요",
   },
   {
     value: "post_disclosure" as const,
     label: "호별 고시 후 취득 (2005.1~)",
-    description: "2005년 1월 1일 이후 취득 — 호별 ㎡당 고시가 비율로 환산",
+    description: "취득 당시 이 자산의 기준시가가 이미 고시된 후 취득(통상 2005년 1월 1일 이후) — 호별 ㎡당 고시가 비율로 환산",
   },
 ];
 
@@ -96,6 +98,10 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
   const eraAutoDerived = isCbEraAutoDerived(asset);
   const isPreDisclosure = effEra === "pre_disclosure";
   const isPostDisclosure = effEra === "post_disclosure";
+  // 이 자산의 최초고시일(영 §164⑥ · G-12 (b)) — 화면·④·⑧이 같은 단일 소스를 읽는다. 비면 미입력(2005로 대신 채우지 않는다).
+  const firstDate = commercialFirstDisclosureDateOf(asset);
+  const firstTag = commercialFirstTag(firstDate);
+  const firstRaw = asset.cbFirstDisclosureDate ?? "";
   const hasEra = isPreDisclosure || isPostDisclosure;
   // §164⑥ 단서 — 취득연도 ≤2000은 나목(건물 기준시가) 가액이 없어 §164⑤ 준용 산정이 필요하다.
   const needs164_5 = isSec164_5ProvisoApplicable(effEra, asset.acquisitionDate);
@@ -146,7 +152,8 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
     transferYear: transYear,
   });
   /**
-   * 시점 3종 — 최초고시는 2005 고정(「소득세법 시행령」 제164조 제6항 · 국세청 최초 고시).
+   * 시점 3종 — 최초고시는 이 자산의 최초고시일(「소득세법 시행령」 제164조 제6항 「해당 자산에 대하여 … 최초로 고시한」).
+   * 날짜가 비면 그 시점은 계산에서 빠진다(`year` undefined) — 2005로 대신 채우지 않는다.
    * 공시지가 prefill: 취득 ≤2000이면 모달 칸이 2001.1.1 기준(위치지수 전용)이라
    * 취득당시 토지값(`cbLandPricePerSqmAtAcq`)을 넣지 않는다 — 트랙이 다르다(§4.3-4).
    */
@@ -164,10 +171,11 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
       },
       {
         key: "firstDisclosure" as const,
-        label: "최초고시(2005)",
-        year: COMMERCIAL_FIRST_DISCLOSURE_YEAR,
-        landPriceYear: filledLandPriceYearOf(COMMERCIAL_FIRST_DISCLOSURE_DATE, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtFirstLookupFill),
+        label: `최초고시${commercialFirstTag(firstRaw)}`,
+        year: commercialFirstYear(commercialFirstDisclosureDateOf({ cbFirstDisclosureDate: firstRaw })),
+        landPriceYear: filledLandPriceYearOf(commercialFirstDisclosureDateOf({ cbFirstDisclosureDate: firstRaw }) || undefined, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtFirstLookupFill),
         landPricePerM2: asset.cbLandPricePerSqmAtFirst,
+        excludedHint: "위 「이 자산의 기준시가 최초 고시일」을 입력하면 이 시점도 함께 산출됩니다",
       },
       {
         key: "transfer" as const,
@@ -177,7 +185,7 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
         landPricePerM2: asset.cbLandPricePerSqmAtTransfer,
       },
     ],
-    [acqYear, transYear, transferDate, asset.acquisitionDate, acqLandPrefill, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtTransfer,
+    [acqYear, transYear, transferDate, asset.acquisitionDate, acqLandPrefill, firstRaw, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtTransfer,
       asset.cbLandPricePerSqmAtAcqLookupFill, asset.cbLandPricePerSqmAtFirstLookupFill, asset.cbLandPricePerSqmAtTransferLookupFill],
   );
 
@@ -265,16 +273,20 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
               </FieldCard>
             </div>
             )}
-            {/* 최초고시(2005) 또는 취득시 — amber */}
+            {/* 최초고시 또는 취득시 — amber */}
             <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-2 dark:bg-amber-950/40">
+              {/* 이 자산의 최초고시일 — 아래 최초고시 시점 값(호별 고시가·공시지가·건물 기준시가)이 모두 이 날짜 기준이라 그보다 **위**에 둔다(계산 순서 = 표시 순서). */}
+              {isPreDisclosure && (
+                <CommercialFirstDisclosureDateField asset={asset} onChange={onChange} transferDate={transferDate} mode="estimated" />
+              )}
               <FieldCard
                 field="cbUnitPriceAtFirstOrAcq"
                 label={isPreDisclosure
-                  ? "최초고시(2005) ㎡당 호별고시가"
+                  ? `최초고시${firstTag} ㎡당 호별고시가`
                   : "취득시 ㎡당 호별고시가"}
                 unit="원/㎡"
                 hint={isPreDisclosure
-                  ? "해당 자산이 최초로 고시된 시점의 ㎡당 가액(영 §164⑥). 통상 2005.1.1.이지만 지방은 2023.1.1.부터 고시돼 더 늦을 수 있습니다 — 호별 고시가 조회가 그 날짜를 보여 줍니다. 국세청 고시 이력에서 확인."
+                  ? "위 최초고시일 시점의 ㎡당 가액(영 §164⑥). 국세청 고시 이력에서 확인."
                   : "취득 당시 ㎡당 호별고시가. 국세청 고시 이력에서 확인."}
               >
                 <CurrencyInput
@@ -289,7 +301,7 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                   className="mt-1.5 rounded-md border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/30 px-2.5 py-1.5 text-xs text-rose-700 dark:text-rose-300"
                   data-testid="cb-unit-price-inversion-warning"
                 >
-                  {isPreDisclosure ? "최초고시(2005)" : "취득시"} ㎡당 고시가(
+                  {isPreDisclosure ? `최초고시${firstTag}` : "취득시"} ㎡당 고시가(
                   {unitPriceInversion.past.toLocaleString()})가 양도시(
                   {unitPriceInversion.transfer.toLocaleString()})보다 <b>높습니다</b> — 자릿수를
                   확인하세요. 이 경우 환산취득가가 양도가액 이상이 되어 <b>양도차익이 0</b>으로
@@ -350,18 +362,19 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
               />
             </div>
 
-            {/* 최초고시시(2005) — amber (pre_disclosure 시만 필수) */}
+            {/* 최초고시시 — amber (pre_disclosure 시만 필수) */}
             {isPreDisclosure && (
               <div>
-                <p className="mb-1 text-caption font-medium text-amber-700 dark:text-amber-300">최초고시시(2005)</p>
+                <p className="mb-1 text-caption font-medium text-amber-700 dark:text-amber-300">{`최초고시시${firstTag}`}</p>
                 <LandPriceLookupField
-                  label="최초고시시(2005) 개별공시지가"
+                  label={`최초고시시${firstTag} 개별공시지가`}
                   data-field="cbLandPricePerSqmAtFirst"
                   pricePerSqm={asset.cbLandPricePerSqmAtFirst}
                   onPricePerSqmChange={(v) => onChange({ cbLandPricePerSqmAtFirst: v })}
                   onLookupFill={(v, f) => onChange(landPriceFillPatch("cbLandPricePerSqmAtFirst", v, f))}
                   area={parseFloat(asset.cbLandArea || "0") || undefined}
-                  referenceDate="2005-01-01"
+                  referenceDate={firstDate || undefined}
+                  hint={firstDate ? undefined : "위 「이 자산의 기준시가 최초 고시일」을 입력하면 그 날짜 기준 공시지가를 조회할 수 있습니다."}
                   jibun={asset.addressJibun || undefined}
                 />
               </div>
@@ -440,9 +453,9 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
             <div className="flex justify-end">
               <BuildingStdPriceModalButton lockedTaxType="transfer" initialAddress={stdPriceAddress} snapshotKey={`bsp-${asset.assetId}-cb-acq`} applyTimePoint="acquisition" hideFloorAreaInput prefill={{ floorArea: totalFloorArea != null ? String(totalFloorArea) : undefined, landAreaM2: asset.cbLandArea, acquisitionDate: asset.acquisitionDate, transferDate }} onApply={(v) => onChange({ cbBuildingStdPriceAtAcq: String(v) })} />
             </div>
-            {/* 최초고시시(2005) — amber */}
+            {/* 최초고시시 — amber */}
             <FieldCard
-              label="최초고시시(2005) 건물 기준시가"
+              label={`최초고시시${firstTag} 건물 기준시가`}
               field="cbBuildingStdPriceAtFirst"
               unit="원"
             >
@@ -458,9 +471,10 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                 모달을 열기 전 판정 불가)와 상속 취득 상가 섹션에는 폴백이 없었다.
                 PHD 선례대로 `transferSectionLabel` 로 둘째 시점을 「최초고시」로 표기해
                 새 `applyTimePoint` 값 없이 배선한다.
-                둘째 시점의 날짜·공시지가는 **최초고시일(2005.1.1.) 값**을 넘긴다(위 `batchPoints`와 같은 고정값) —
+                둘째 시점의 날짜·공시지가는 **이 자산의 최초고시일 값**을 넘긴다(위 `batchPoints`와 같은 값) —
                 실제 양도일을 넘기면 「최초고시 시점」 칸이 양도연도로 채워지고, prefill이 복원 스냅샷보다
-                우선해 2005로 고쳐 적용해도 다시 열면 양도연도로 되돌아갔다(리뷰 2026-11 F-24). */}
+                우선해 최초고시일로 고쳐 적용해도 다시 열면 양도연도로 되돌아갔다(리뷰 2026-11 F-24).
+                날짜가 비면 미주입(`BuildingStdPriceModalButton`의 「빈 값은 미주입」) — 2005로 대신 채우지 않는다. */}
             <div className="flex justify-end">
               <BuildingStdPriceModalButton
                 lockedTaxType="transfer"
@@ -473,7 +487,7 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                   floorArea: totalFloorArea != null ? String(totalFloorArea) : undefined,
                   landAreaM2: asset.cbLandArea,
                   acquisitionDate: asset.acquisitionDate,
-                  transferDate: COMMERCIAL_FIRST_DISCLOSURE_DATE,
+                  transferDate: firstDate || undefined,
                   transferLandPricePerSqm: asset.cbLandPricePerSqmAtFirst,
                 }}
                 onApply={(v) => onChange({ cbBuildingStdPriceAtFirst: String(v) })}

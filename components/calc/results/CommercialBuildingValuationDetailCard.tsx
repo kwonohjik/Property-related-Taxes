@@ -15,6 +15,7 @@
  */
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { commercialFirstTag } from "@/lib/calc/commercial-first-disclosure";
 import type { CommercialBuildingValuationResult } from "@/lib/tax-engine/types/commercial-building.types";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
@@ -149,7 +150,7 @@ export function CommercialBuildingValuationDetailCard({ detail, transferPrice: t
                 <tr><td className="py-1 text-amber-800 dark:text-amber-200">취득시</td><td className="py-1 text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(detail.combinedStdAtAcq)}</td></tr>
               )}
               {detail.combinedStdAtFirst !== undefined && (
-                <tr><td className="py-1 text-amber-800 dark:text-amber-200">최초고시시(2005)</td><td className="py-1 text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(detail.combinedStdAtFirst)}</td></tr>
+                <tr><td className="py-1 text-amber-800 dark:text-amber-200">{`최초고시시${commercialFirstTag(detail.firstDisclosureDate ?? "")}`}</td><td className="py-1 text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(detail.combinedStdAtFirst)}</td></tr>
               )}
               {detail.combinedStdAtTransfer !== undefined && (
                 <tr><td className="py-1 text-emerald-800 dark:text-emerald-200">양도시</td><td className="py-1 text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(detail.combinedStdAtTransfer)}</td></tr>
