@@ -12,6 +12,7 @@
 import type { BuildingStdPriceFormState } from "@/lib/calc/building-std-price-form";
 import { toEngineInput, buildNtsReportContext } from "@/lib/calc/building-std-price-form";
 import { phdTimepointLabel, snapshotKeyTimepoint } from "@/lib/calc/building-std-snapshot-keys";
+import { phdConversionSuffix } from "@/lib/calc/building-std-snapshot-keys";
 import { BUILDING_STD_FIRST_YEAR } from "@/lib/calc/phd-building-std-batch";
 import { calcBuildingStandardPrice } from "@/lib/tax-engine/building-standard-price";
 import { buildNtsReportModel, type NtsReportModel } from "@/lib/calc/nts-report-adapter";
@@ -37,6 +38,26 @@ export function buildBuildingStdReportsFromInput(
             keyTimepoint === "transfer" ? i.markCell === "transfer" : i.markCell !== "transfer",
           ),
         };
+      }
+      /**
+       * PHD 환산 통합 키(`-red{조문}-phd`·`-redev-phd`) — 엔진 「양도」 인스턴스는 실제로는 **최초공시일** 시점이다
+       * (모달 prefill transferDate = 최초공시일). 화면과 같은 규칙으로 취득시 → 최초공시일 순서·시점 라벨·
+       * 취득당시 칸(취득시=연도별, 최초공시일=acq2001)을 매긴다. 종전에는 이 분기가 화면에만 있어
+       * PDF가 최초공시일 장을 「양도당시」로, 취득시 장 앞에 찍었다(2026-11-30 리뷰 F-22).
+       */
+      const conversionSuffix = phdConversionSuffix(key);
+      if (conversionSuffix) {
+        const acqInst = model.instances.find((i) => i.markCell !== "transfer");
+        const firstInst = model.instances.find((i) => i.markCell === "transfer");
+        const acqMark = Number(snap.acquisitionYear) < BUILDING_STD_FIRST_YEAR ? "acq2000" : "acq2001";
+        const instances = [
+          ...(acqInst ? [{ ...acqInst, markCell: acqMark, timepointLabel: `취득시 (${conversionSuffix})` } as const] : []),
+          ...(firstInst
+            ? [{ ...firstInst, markCell: "acq2001", timepointLabel: `최초공시일 (${conversionSuffix})` } as const]
+            : []),
+        ];
+        if (instances.length > 0) out.push({ ...model, instances });
+        continue;
       }
       /**
        * 🔴 배치(2시점 일괄)는 계산서를 **valuation(taxType=inheritance_gift) 스냅샷으로 재구성**한다.

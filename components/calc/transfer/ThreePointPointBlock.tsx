@@ -122,6 +122,13 @@ interface PointBlockProps {
   stdPriceAddress?: AddressValue;
   /** true 시 이 시점 필드별 계산기 버튼 미표시(3시점 일괄 버튼으로 대체). */
   hideBuildingCalcButton?: boolean;
+  /**
+   * 이 블록의 시점별 계산기를 **그 시점 하나**로 연다(`BuildingStdPriceModalButton` applyTimePoint 계약).
+   * 취득시·최초공시 블록은 "acquisition"(최초공시 칸도 취득 섹션에 최초공시 연도를 넣어 산정), 양도시 블록은 "transfer".
+   * 미지정이면 2시점으로 열려 반대 시점 적용 버튼이 같은 칸으로 값을 넣고, `-phd-first` 계산서에 쓰지 않은
+   * 양도 시점 장이 섞인다(PHD 계산 보조 모드 실측 — 2026-11-30 리뷰 G-10).
+   */
+  buildingCalcApplyTimePoint?: "acquisition" | "transfer";
   /** true 시 토지(연도+공시지가)만 렌더하고 건물·합계는 생략 — asset-major 전치에서 토지 3시점 공용 재사용. */
   landOnly?: boolean;
 }
@@ -154,6 +161,7 @@ export function PointBlock({
   commercialBuildingStdSnapshotKey,
   stdPriceAddress,
   hideBuildingCalcButton,
+  buildingCalcApplyTimePoint,
   landOnly,
 }: PointBlockProps) {
   const toneClasses = tone ? TONE_CLASSES[tone] : null;
@@ -401,6 +409,7 @@ export function PointBlock({
                     lockedTaxType="transfer"
                     initialAddress={stdPriceAddress}
                     snapshotKey={buildingStdSnapshotKey}
+                    applyTimePoint={buildingCalcApplyTimePoint}
                     prefill={{ floorArea: housingFloorArea, landAreaM2: housingLandArea }}
                     onApply={(v) => onBuildingStdPriceChange(String(v))}
                   />
@@ -429,6 +438,7 @@ export function PointBlock({
                     lockedTaxType="transfer"
                     initialAddress={stdPriceAddress}
                     snapshotKey={commercialBuildingStdSnapshotKey}
+                    applyTimePoint={buildingCalcApplyTimePoint}
                     prefill={{ floorArea: commercialFloorArea, landAreaM2: commercialLandArea }}
                     onApply={(v) => onCommercialBuildingStdPriceChange(String(v))}
                   />
@@ -456,6 +466,7 @@ export function PointBlock({
                 lockedTaxType="transfer"
                 initialAddress={stdPriceAddress}
                 snapshotKey={buildingStdSnapshotKey}
+                applyTimePoint={buildingCalcApplyTimePoint}
                 prefill={{ floorArea: housingFloorArea, landAreaM2: landArea }}
                 onApply={(v) => onBuildingStdPriceChange(String(v))}
               />
