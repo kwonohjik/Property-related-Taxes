@@ -241,22 +241,34 @@ export function LandPriceLookupField({
   /**
    * 지금 조회하면 채워질 연도(리뷰 G-1 보정) — 조회 당시 칸 연도만 비교하면 당해분으로 채운 뒤 기준일이
    * 6월로 가도 오경고하고, 앞 연도를 둔 뒤 기준일이 당해 공시일을 넘어도 경고가 없었다.
-   * 조회 입력(연도·기준일·수동)이 그대로면 채운 연도 그대로. 자동 모드에서 앞 연도 추천 구간이면 당해분 공시일을
-   * 아는 경우(probe)에만 판정하고, 모르면 null(→ 다시 조회 안내).
+   * 조회 입력(연도·기준일·수동)이 그대로면 채운 연도 그대로. 자동 모드에서 앞 연도 추천 구간이면 그 해(기준일 연도) 분의
+   * 확인된 공시일 = 당해분 확인 조회(probe)가 그 해 분이면 그 공시일, 아니면 채운 값이 그 해 분일 때 그 실제 공시일로 판정하고,
+   * 모르면 null(→ 다시 조회 안내). 다시 조회해도 그 해 분 응답을 같은 규칙(`currentYearNoticeDate`·`isNoticeAfterReference`)으로
+   * 판정하므로 결과가 같다 — 비사업용 토지 당해 토지가액 버튼(`NblLandAutoFetch` `applicableCurrentYear`)과 같은 규칙(사용자 결정 2026-12-01).
    */
   let applicableYear: string | null = info?.year ?? null;
+  /** 지금 기준일로도 앞 연도 추천 대신 당해분이 적용되는가 — 연도 칸 표시용 */
+  let currentYearApplies = info?.upgraded ?? false;
   if (info && (info.baseYear !== effectiveYear || info.referenceDate !== (referenceDate ?? "") || info.manual !== isManual)) {
     const refYear = refYearOf(referenceDate);
+    currentYearApplies = false;
     if (isManual || fixedYear != null || !refYear || Number(effectiveYear) >= Number(refYear)) {
       applicableYear = effectiveYear;
-    } else if (info.probe?.year === refYear) {
-      applicableYear = isNoticeAfterReference(info.probe.announcedDate, referenceDate!) ? effectiveYear : refYear;
     } else {
-      applicableYear = null;
+      const notice =
+        info.probe?.year === refYear
+          ? info.probe.announcedDate
+          : currentYearNoticeDate(true, { price: info.price, year: info.year, announcedDate: info.announcedDate }, refYear);
+      if (notice) {
+        currentYearApplies = !isNoticeAfterReference(notice, referenceDate!);
+        applicableYear = currentYearApplies ? refYear : effectiveYear;
+      } else {
+        applicableYear = null;
+      }
     }
   }
-  // 당해분으로 채운 동안 연도 칸도 채운 연도를 보인다(앞 연도 「(자동)」으로 보이던 표시 결함)
-  const shownYear = !isManual && info?.upgraded && applicableYear === info.year ? info.year : effectiveYear;
+  // 당해분이 적용되는 동안 연도 칸도 채운 연도를 보인다(앞 연도 「(자동)」으로 보이던 표시 결함) — 5/31 뒤 채운 당해분을 옮긴 때도 같다
+  const shownYear = !isManual && info && currentYearApplies && applicableYear === info.year ? info.year : effectiveYear;
   const lookupWarnings: string[] = [];
   if (info) {
     if (info.year !== info.requestedYear) {

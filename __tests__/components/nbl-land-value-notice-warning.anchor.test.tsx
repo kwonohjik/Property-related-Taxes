@@ -402,10 +402,10 @@ function FieldHarness({ referenceDate }: { referenceDate: string }) {
   );
 }
 
-// 양도시 칸은 당해분 확인 조회(probe)로만 상향한다 — 이 버튼은 채운 값 자체가 그 해 분이면 그 공시일로도 상향하므로
-// 「채운 연도 = 옮긴 양도일의 연도 · 공시일 ≤ 옮긴 양도일」에서만 갈린다(그 칸은 안내·이 버튼은 안내 없음). 그 밖은 같은 때 뜬다.
-// 안내가 없으면 다시 조회해도 같은 당해 값이어야 한다(놓침 없음).
-describe("(Y6) parity — 같은 양도일 변경에서 양도시 칸의 「채운 값은 N년분」 안내와 당해 토지가액 안내가 같은 때 뜬다(위 한 갈래 제외)", () => {
+// 두 곳 모두 옮긴 양도일 연도분의 확인된 공시일(당해분 확인 조회 probe, 아니면 채운 값이 그 해 분일 때 그 공시일)로 상향한다
+// (양도시 칸도 같은 규칙 — 사용자 결정 2026-12-01). #3810 때 「채운 연도 = 옮긴 양도일의 연도 · 공시일 ≤ 옮긴 양도일」 한 갈래가
+// 갈려(그 칸만 안내) 예외로 두었던 것을 없애고 다시 정확히 같은 때 뜬다고 고정한다. 안내가 없으면 다시 조회해도 같은 당해 값(놓침 없음).
+describe("(Y6) parity — 같은 양도일 변경에서 양도시 칸의 「채운 값은 N년분」 안내와 당해 토지가액 안내가 같은 때 뜬다", () => {
   const notices = ["2025-04-30", "2025-05-20", "2025-06-20"];
   const fills = ["2025-03-01", "2025-05-10", "2025-06-05", "2025-07-01"];
   const moves = ["2025-01-10", "2025-05-15", "2025-05-25", "2025-06-10", "2025-12-31", "2024-12-31", "2026-03-01", "2026-07-01"];
@@ -425,8 +425,7 @@ describe("(Y6) parity — 같은 양도일 변경에서 양도시 칸의 「채�
           const { view, onResult } = await runNbl(f, ROWS(n));
           view.rerender(btn(m, onResult));
           const nblStale = stale()?.textContent?.includes("당해 토지가액은") ?? false;
-          const knownSameYear = filledYear === m.slice(0, 4) && n <= m;
-          expect(nblStale).toBe(fieldStale && !knownSameYear);
+          expect(nblStale).toBe(fieldStale);
           if (nblStale) expect(stale()?.textContent).toContain(`당해 토지가액은 ${filledYear}년분`);
           if (!nblStale) {
             const filledCurrent = onResult.mock.calls[0][0];

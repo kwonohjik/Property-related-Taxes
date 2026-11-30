@@ -59,8 +59,8 @@ interface CurrentFill {
  * 지금 양도일(`YYYY-MM-DD`)로 당해 토지가액에 적용될 공시연도 — 조회 없이 `lookupNblCurrentLandPrice`와 같은 규칙으로 다시 판정한다.
  * 고정 경계(5/31) 연도가 양도연도보다 앞이면 조회 때 확인된 그 해 분 실제 공시일로만 상향하고, 모르면 null(→ 다시 조회 안내).
  * 확인된 공시일 = 당해분 확인 조회 응답(probe) 또는 채운 값 자체가 그 해 분일 때 그 공시일 — 다시 조회해도 같은 해 분 응답을
- * 같은 규칙(`isNoticeAfterReference`)으로 판정하므로 결과가 같다. 양도시 토지 공시지가 칸(`LandPriceLookupField` `applicableYear`)은
- * probe만 쓴다 — 5/31 뒤 채움을 같은 해 공시일 이후·5/31 전으로 옮기면 그 칸은 안내하고 이 버튼은 안내하지 않는다.
+ * 같은 규칙(`isNoticeAfterReference`)으로 판정하므로 결과가 같다. 양도시 토지 공시지가 칸(`LandPriceLookupField` `applicableYear`)도
+ * 같은 규칙이다(사용자 결정 2026-12-01).
  */
 function applicableCurrentYear(fill: CurrentFill, transferDate: string): string | null {
   if (fill.transferDate === transferDate) return fill.year;
