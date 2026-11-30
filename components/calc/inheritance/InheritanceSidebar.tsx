@@ -77,7 +77,7 @@ export function InheritanceSidebar({
             value={formatKRW(summary.priorGiftTotal)}
             sub={
               form.priorGifts.some((g) => g.beneficiaryType === "corporate")
-                ? "🏢 일부 영리법인 포함 (§3의2②로 별도 공제)"
+                ? "🏢 일부 영리법인 포함 (§28로 별도 공제)"
                 : undefined
             }
             tone="add"

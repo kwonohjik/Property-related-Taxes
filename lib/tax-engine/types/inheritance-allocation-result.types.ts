@@ -171,14 +171,24 @@ export interface HeirAllocationResult {
 // ============================================================
 
 export interface CorporateExemptionResult {
-  /** 면제세액 = Min(증여세 산출세액, 한도) */
+  /**
+   * 영리법인 관련 산출세액 차감 합계 = 사전증여분 §28 증여세액공제(priorGiftCreditAmount)
+   *   + 유증분 §3의2② 면제(STEP 13.2). §69 기준·결정세액·배부가 이 합계를 쓴다.
+   */
   amount: number;
-  /** 한도 = floor(산출세액 × 영리법인 과세표준 / 상속세 과세표준) */
+  /** 사전증여분 §28② 전단 한도 = floor(산출세액 × 영리법인 증여 과세표준 / 상속세 과세표준) */
   limit: number;
   breakdown: CalculationStep[];
   /**
-   * PR 2 (2026-05-22) — 영리법인 별 분배 명세 (부표 5 양식).
-   * 다수 영리법인 시 corporateGiftTaxBase 비례 안분. 단일 영리법인이면 배열 길이 1.
+   * 사전증여 영리법인 §28 증여세액공제 = Min(증여세 산출세액 상당액, 한도) — §28① 단서(과세가액 5억 이하) 시 0.
+   *   상속증여세과-544 · 재산세과-7 · 서면4팀-662. §3의2② 면제가 아니다(특별연고자·수유자만).
+   */
+  priorGiftCreditAmount?: number;
+  /** 사전증여분 §28 공제의 영리법인별 금액 (배부표 ⑩c 열) — Heir.id → 원 */
+  priorGiftCreditByCorporate?: Record<string, number>;
+  /**
+   * 부표 5 — 유증(분여)받은 영리법인별 §3의2② 면제·주주 ⑪ 명세(작성방법 2: ④ = 분여·유증 재산가액).
+   *   사전증여분은 넣지 않는다.
    */
   perCorporateBreakdown?: PerCorporateExemptionDetail[];
 }
@@ -187,7 +197,7 @@ export interface CorporateExemptionResult {
 export interface PerCorporateExemptionDetail {
   /** Heir.id — 영리법인 식별자 */
   corporateId: string;
-  /** ④ 유증·사전증여 재산가액 (해당 영리법인분) */
+  /** ④ 유증(분여) 재산가액 (해당 영리법인분) */
   inheritedAmount: number;
   /** ⑤ 면제세액 (해당 영리법인분 — 다수 영리법인 시 안분) */
   exemptionAmount: number;

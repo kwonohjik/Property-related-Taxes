@@ -438,7 +438,8 @@ export function buildSummaryTable(
     perHeir: headerOnly(),
   });
 
-  // ⑩a/b/c — 상속인·수유자 외(영리법인 §3의2② + 비상속인 자연인 §28②본문) 증여세액공제.
+  // ⑩a/b/c — 상속인·수유자 외(영리법인 사전증여 + 비상속인 자연인) §28② 전단 증여세액공제
+  //   (영리법인 사전증여도 §28 — 상속증여세과-544, 계획서 inheritance-corporate-prior-gift-section28.plan.md).
   //   isNonPayer = isTaxPayer===false (영리법인 ∪ 후순위 비상속인 자연인).
   const isNonPayer = (id: string) => perHeirEngine[id]?.isTaxPayer === false;
   // 비상속인 자연인 합 (corp는 nonHeirGiftCredit*=undefined → 0)
@@ -477,12 +478,12 @@ export function buildSummaryTable(
     perHeir: buildPerHeir(sorted, (h) => {
       const p = get(h.id);
       if (p?.isTaxPayer !== false) return null;
-      // 자연인 비상속인 §28②본문 한도 / 영리법인 §3의2② 한도
+      // 자연인 비상속인 / 영리법인 사전증여 — 모두 §28② 전단 한도
       return p.nonHeirGiftCreditLimit ?? p.priorGiftCreditLimit ?? null;
     }),
   });
   // 영리법인 유증분 §3의2② 면제(perHeir.corporateBequestExemption)는 증여세액공제가 아니다 —
-  //   corporateExemption(사전증여분+유증분 합산)에서 빼고 ⑩c에는 사전증여분만, 유증분은 ⑩d로.
+  //   ⑩c에는 사전증여분 §28 공제(priorGiftCreditAmount)만, 유증분은 ⑩d로.
   const bequestOf = (id: string) => perHeirEngine[id]?.corporateBequestExemption ?? 0;
   const bequestExemptionTotal = Object.values(perHeirEngine).reduce(
     (s, p) => s + (p?.corporateBequestExemption ?? 0),
@@ -495,20 +496,17 @@ export function buildSummaryTable(
     label: "공제할 증여세액 = Min(a, b)",
     isGroupChild: true,
     total:
-      (result.corporateExemption?.amount ?? 0) - bequestExemptionTotal + nonPayerNaturalCreditSum ||
+      (result.corporateExemption?.priorGiftCreditAmount ?? 0) + nonPayerNaturalCreditSum ||
       null,
     perHeir: buildPerHeir(sorted, (h) => {
       const p = get(h.id);
       if (p?.isTaxPayer !== false) return null;
       if (h.relation === "corporate") {
-        // GAP-2: 다수 영리법인 시 법인별 안분 면제액(perCorporateBreakdown). 단일/누락 시 전체 fallback.
-        const combined =
-          result.corporateExemption?.perCorporateBreakdown?.find(
-            (c) => c.corporateId === h.id,
-          )?.exemptionAmount ??
-          result.corporateExemption?.amount ??
-          0;
-        return combined - bequestOf(h.id);
+        // GAP-2: 다수 영리법인 시 법인별 §28 공제액. doneeId 매핑이 없으면 집계 공제액 fallback.
+        const byCorporate = result.corporateExemption?.priorGiftCreditByCorporate;
+        return byCorporate
+          ? (byCorporate[h.id] ?? 0)
+          : (result.corporateExemption?.priorGiftCreditAmount ?? 0);
       }
       // 비상속인 자연인 §28②본문 공제액
       return p.nonHeirGiftCredit ?? null;

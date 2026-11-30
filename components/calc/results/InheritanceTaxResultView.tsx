@@ -153,6 +153,9 @@ export function InheritanceTaxResultView({
     paymentInKindRequestedAmount,
   });
 
+  // 영리법인 차감 = 사전증여 §28 증여세액공제(상속증여세과-544) + 유증 §3의2② 면제
+  const corpPriorCredit = result.corporateExemption?.priorGiftCreditAmount ?? 0;
+  const corpBequestExempt = (result.corporateExemption?.amount ?? 0) - corpPriorCredit;
   return (
     <div className="space-y-5">
       {/* 출력 항목 선택 패널 (선택 항목만 인쇄·PDF) */}
@@ -234,12 +237,11 @@ export function InheritanceTaxResultView({
               value={`+ ${formatKRW(result.generationSkipSurcharge)}`}
             />
           )}
-          {result.corporateExemption && result.corporateExemption.amount > 0 && (
-            <SummaryRow
-              label="영리법인 면제 (§3의2②)"
-              value={`- ${formatKRW(result.corporateExemption.amount)}`}
-              deduction
-            />
+          {corpPriorCredit > 0 && (
+            <SummaryRow label="영리법인 사전증여 증여세액공제 (§28)" value={`- ${formatKRW(corpPriorCredit)}`} deduction />
+          )}
+          {corpBequestExempt > 0 && (
+            <SummaryRow label="영리법인 면제 (§3의2②)" value={`- ${formatKRW(corpBequestExempt)}`} deduction />
           )}
           {result.totalTaxCredit > 0 && (
             <SummaryRow
@@ -378,7 +380,7 @@ export function InheritanceTaxResultView({
         </PrintSection>
       )}
 
-      {/* 영리법인 상속세 면제 (§3의2②) — 면제 산출 요약 + 부표 5 명세서 단일 섹션 */}
+      {/* 영리법인 사전증여 §28 공제 · 유증 §3의2② 면제 — 산출 요약 + 부표 5(유증분) 단일 섹션 */}
       {result.corporateExemption && result.corporateExemption.amount > 0 && (
         <PrintSection id="corporate-exemption" selectedIds={selectedPrintIds}>
           <CorporateExemptionSection

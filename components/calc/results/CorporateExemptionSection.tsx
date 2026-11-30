@@ -1,8 +1,11 @@
 "use client";
 
 /**
- * CorporateExemptionSection — 영리법인 상속세 면제 (§3의2②) 단일 섹션
- * (면제 산출 요약 + 별지 제9호서식 부표 5 명세서)
+ * CorporateExemptionSection — 영리법인 관련 산출세액 차감 단일 섹션
+ * (사전증여 §28 증여세액공제 + 유증 §3의2② 면제 산출 요약 + 별지 제9호서식 부표 5 명세서)
+ *
+ * 사전증여 영리법인은 §3의2② 면제가 아니라 §28 증여세액공제다(상속증여세과-544 — 계획서
+ * inheritance-corporate-prior-gift-section28.plan.md). 부표 5·⑪은 유증 영리법인만(엔진 perCorporateBreakdown).
  *
  * docs/00-pm/inheritance-corporate-exemption-section-merge.plan.md
  * 분리돼 있던 ①"영리법인 사전증여 면제" 인라인 카드 + ②"부표 5" 표를 단일 섹션으로 통합.
@@ -44,7 +47,7 @@ const SHAREHOLDER_RELATION_LABEL: Record<ShareholderInfo["relation"], string> = 
 };
 
 interface Props {
-  /** §3의2② 영리법인 면제 결과 — 면제 산출 요약(breakdown·amount) + 부표5(perCorporateBreakdown) */
+  /** 영리법인 차감 결과 — 산출 요약(breakdown·amount = 사전증여 §28 + 유증 §3의2②) + 부표5(perCorporateBreakdown, 유증분) */
   corporateExemption: CorporateExemptionResult;
   /** Heir[] — corporate Heir의 법인명·사업자번호·사업장·주주 매핑 조회 */
   heirs?: Heir[];
@@ -63,7 +66,20 @@ export function CorporateExemptionSection({
     return null;
   }
 
-  // 부표5 데이터 — 영리법인 사전증여에 doneeId 미설정 시 빈 배열(요약만 표시).
+  // 사전증여분 §28 공제 / 유증분 §3의2② 면제 구분 (amount = 둘의 합)
+  const priorGiftCredit = corporateExemption.priorGiftCreditAmount ?? 0;
+  const hasBequest = corporateExemption.amount - priorGiftCredit > 0;
+  const lawBadge = hasBequest ? (priorGiftCredit > 0 ? "§28·§3의2②" : "§3의2②") : "§28";
+  const title = hasBequest
+    ? priorGiftCredit > 0
+      ? "영리법인 사전증여 공제(§28) · 유증 면제(§3의2②)"
+      : "영리법인 상속세 면제 (§3의2②)"
+    : "영리법인 사전증여 증여세액공제 (§28)";
+  const subtitle = hasBequest
+    ? `상증령 §3①·② · 상속세 및 증여세법 시행규칙 별지 제9호서식 부표 5${priorGiftCredit > 0 ? " · 사전증여분 상속증여세과-544" : ""}`
+    : "상속증여세과-544 · 재산세과-7 — 사전증여 영리법인은 §3의2② 면제 대상이 아님(특별연고자·수유자만)";
+
+  // 부표5 데이터 — 유증 영리법인만(작성방법 2: ④ = 분여·유증 재산가액).
   const perCorporateBreakdown = corporateExemption.perCorporateBreakdown ?? [];
   const hasFilingForm = perCorporateBreakdown.length > 0;
 
@@ -94,14 +110,14 @@ export function CorporateExemptionSection({
       <div className="px-4 py-3 bg-violet-50 dark:bg-violet-900/20 border-b border-violet-200 dark:border-violet-800 flex items-center gap-2 justify-between">
         <div className="flex items-center gap-2">
           <span className="inline-flex items-center gap-1 text-micro bg-violet-200 text-violet-800 rounded px-2 py-0.5">
-            §3의2②
+            {lawBadge}
           </span>
           <div>
             <p className="text-sm font-semibold text-violet-800 dark:text-violet-200">
-              영리법인 상속세 면제 (§3의2②)
+              {title}
             </p>
             <p className="text-caption text-violet-700 dark:text-violet-300 mt-0.5">
-              상증령 §3①·② · 집행기준 28-0-1 · 상속세 및 증여세법 시행규칙 별지 제9호서식 부표 5
+              {subtitle}
             </p>
           </div>
         </div>
@@ -122,7 +138,7 @@ export function CorporateExemptionSection({
           </div>
         ))}
         <div className="flex justify-between text-sm font-bold text-violet-800 dark:text-violet-200 border-t border-violet-200 dark:border-violet-700 pt-2">
-          <span>상속세 산출세액에서 차감 (면제)</span>
+          <span>상속세 산출세액에서 차감</span>
           <span>− {formatKRW(corporateExemption.amount)}</span>
         </div>
         {totalShareholderPayment > 0 && (

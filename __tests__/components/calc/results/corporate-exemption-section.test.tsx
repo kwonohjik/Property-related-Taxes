@@ -94,6 +94,23 @@ describe("CorporateExemptionSection — 영리법인 면제 단일 섹션", () =
     ).toBeNull();
   });
 
+  it("CES-P: 사전증여 영리법인만(§28 공제) → §28 제목 · 부표 5·면제분 납부세액 미렌더", () => {
+    render(
+      <CorporateExemptionSection
+        corporateExemption={makeExemption({
+          priorGiftCreditAmount: 150_000_000,
+          priorGiftCreditByCorporate: { corp_msa: 150_000_000 },
+          perCorporateBreakdown: [],
+        })}
+        heirs={[baseHeir]}
+      />,
+    );
+    expect(screen.getByText("영리법인 사전증여 증여세액공제 (§28)")).toBeTruthy();
+    expect(screen.queryByText("영리법인 상속세 면제 (§3의2②)")).toBeNull();
+    expect(screen.queryByText(/가\. 상속세 면제대상 영리법인/)).toBeNull();
+    expect(screen.queryByTestId("corp-exemption-shareholder-payment-total")).toBeNull();
+  });
+
   it("CES-3: amount > 0 + 영리법인 1개 + 주주 매핑 → 요약 + 가/나 표 모두 렌더", () => {
     render(
       <CorporateExemptionSection

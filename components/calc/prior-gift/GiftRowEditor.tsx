@@ -243,8 +243,8 @@ export function GiftRowEditor({
             {isCorporate && (
               <span
                 className="inline-flex items-center gap-1 text-micro bg-violet-100 text-violet-800 rounded px-2 py-0.5"
-                title="영리법인 사전증여 — 상증법 §13①2호 5년 합산 · §3의2② + 집행기준 28-0-1 면제"
-                aria-label="영리법인 사전증여 — 상증법 §13① · §3의2② · 집행기준 28-0-1"
+                title="영리법인 사전증여 — 상증법 §13①2호 5년 합산 · §28 증여세액공제(상속증여세과-544)"
+                aria-label="영리법인 사전증여 — 상증법 §13① · §28"
               >
                 🏢 영리법인
               </span>
@@ -603,7 +603,7 @@ export function GiftRowEditor({
               onChange={handleTaxAmountChange}
               hint={
                 isCorporate
-                  ? "영리법인 증여세는 비과세(§4의2③). §3의2② 면제 한도 분자 — 증여재산가액·관계로 자동 산출(수정 가능)."
+                  ? "영리법인 증여세는 비과세(§4의2③). §28 증여세액공제의 증여세 산출세액 상당액 — 증여재산가액·관계로 자동 산출(수정 가능)."
                   : "§28 증여세액공제 계산 — 증여재산가액·수증자 관계로 자동 산출(수정 가능)."
               }
             />

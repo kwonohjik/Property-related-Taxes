@@ -144,7 +144,7 @@ export function PriorGiftSummaryTable({ priorGifts }: Props) {
                   {formatCellOrDash(computedTaxOf(gift))}
                 </td>
                 <td className="border border-slate-200 px-2 py-1.5 text-center text-slate-600 dark:text-slate-400">
-                  {gift.beneficiaryType === "corporate" ? "§3의2②" : ""}
+                  {gift.beneficiaryType === "corporate" ? "§28" : ""}
                 </td>
               </tr>
             );

@@ -155,14 +155,13 @@ describe("CORP-10C §3의2② ⑩c 공제할 증여세액 perHeir 법인별 분�
     const perHeir = tenC(result, heirs);
     // 법인별 면제액이 서로 달라야 함 (전체 amount 중복 아님)
     expect(perHeir["corp1"]).not.toBe(perHeir["corp2"]);
-    // 각 행은 perCorporateBreakdown의 법인별 exemptionAmount와 일치
-    const bd = result.corporateExemption?.perCorporateBreakdown ?? [];
-    expect(perHeir["corp1"]).toBe(
-      bd.find((c) => c.corporateId === "corp1")?.exemptionAmount ?? -1,
-    );
-    expect(perHeir["corp2"]).toBe(
-      bd.find((c) => c.corporateId === "corp2")?.exemptionAmount ?? -1,
-    );
+    // 각 행은 법인별 §28 공제액(priorGiftCreditByCorporate)과 일치 — 사전증여 영리법인은 부표 5 대상이 아니다
+    //   (계획서 inheritance-corporate-prior-gift-section28.plan.md)
+    const byCorp = result.corporateExemption?.priorGiftCreditByCorporate ?? {};
+    expect(perHeir["corp1"]).toBe(byCorp["corp1"] ?? -1);
+    expect(perHeir["corp2"]).toBe(byCorp["corp2"] ?? -1);
+    expect(byCorp["corp1"]! + byCorp["corp2"]!).toBe(result.corporateExemption?.amount);
+    expect(result.corporateExemption?.perCorporateBreakdown ?? []).toEqual([]);
   });
 
   it("CORP-10C-2 (회귀): 영리법인 1개 → ⑩c perHeir == 전체 면제액", () => {

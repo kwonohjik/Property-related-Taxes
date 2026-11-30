@@ -585,7 +585,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
             tone="violet"
             size="sm"
             title="영리법인 여부"
-            description="ON: 영리법인 (사전증여 §3의2② 면제·산출세액 상당액 자동) / OFF: 비영리법인 (§3의2② 미적용)"
+            description="ON: 영리법인 (사전증여 §28 증여세액공제 · 유증 §3의2② 면제) / OFF: 비영리법인 (§3의2② 미적용)"
             checked={heir.isForProfit !== false}
             onCheckedChange={(v) => set({ isForProfit: v ? undefined : false })}
           />
