@@ -481,6 +481,13 @@ export function buildSummaryTable(
       return p.nonHeirGiftCreditLimit ?? p.priorGiftCreditLimit ?? null;
     }),
   });
+  // 영리법인 유증분 §3의2② 면제(perHeir.corporateBequestExemption)는 증여세액공제가 아니다 —
+  //   corporateExemption(사전증여분+유증분 합산)에서 빼고 ⑩c에는 사전증여분만, 유증분은 ⑩d로.
+  const bequestOf = (id: string) => perHeirEngine[id]?.corporateBequestExemption ?? 0;
+  const bequestExemptionTotal = Object.values(perHeirEngine).reduce(
+    (s, p) => s + (p?.corporateBequestExemption ?? 0),
+    0,
+  );
   rows.push({
     rowId: "row-10c-corpCredit",
     groupId: "credit10",
@@ -488,24 +495,37 @@ export function buildSummaryTable(
     label: "공제할 증여세액 = Min(a, b)",
     isGroupChild: true,
     total:
-      (result.corporateExemption?.amount ?? 0) + nonPayerNaturalCreditSum || null,
+      (result.corporateExemption?.amount ?? 0) - bequestExemptionTotal + nonPayerNaturalCreditSum ||
+      null,
     perHeir: buildPerHeir(sorted, (h) => {
       const p = get(h.id);
       if (p?.isTaxPayer !== false) return null;
       if (h.relation === "corporate") {
         // GAP-2: 다수 영리법인 시 법인별 안분 면제액(perCorporateBreakdown). 단일/누락 시 전체 fallback.
-        return (
+        const combined =
           result.corporateExemption?.perCorporateBreakdown?.find(
             (c) => c.corporateId === h.id,
           )?.exemptionAmount ??
           result.corporateExemption?.amount ??
-          0
-        );
+          0;
+        return combined - bequestOf(h.id);
       }
       // 비상속인 자연인 §28②본문 공제액
       return p.nonHeirGiftCredit ?? null;
     }),
   });
+
+  if (bequestExemptionTotal > 0) {
+    rows.push({
+      rowId: "row-10d-corpBequest",
+      groupId: "credit10",
+      rowNo: "d",
+      label: "영리법인 유증분 면제세액 (§3의2②, 상증령 §3① 비율)",
+      isGroupChild: true,
+      total: bequestExemptionTotal,
+      perHeir: buildPerHeir(sorted, (h) => (bequestOf(h.id) > 0 ? bequestOf(h.id) : null)),
+    });
+  }
 
   // ⑪ 산출세액 배부 — 비납세의무자(영리법인·비상속인 자연인) 제외
   const taxAllocTotal = Object.values(perHeirEngine).reduce(

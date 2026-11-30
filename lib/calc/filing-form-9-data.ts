@@ -5,10 +5,13 @@
  * 양식 칸별 값(values)·계산 표 행(FilingFormRow[])·식별정보 도출(신고인·신고기한)을 산출.
  * 화면(`FilingForm9CoverSection`)·PDF가 이 함수 결과만 소비 → 재계산 0, dual-truth 0.
  *
- * V-2 해소(엔진 inheritance-tax.ts:667-669):
+ * V-2 해소(엔진 inheritance-tax.ts STEP 12):
  *   finalTax = computedTax + 세대생략가산 − corporateExemption − totalTaxCredit = ㉔ − ㉗
- *   → ㉗ = totalTaxCredit + corporateExemption. corporate §3의2② 면제는 이미지2 ⑩c→㉙ §28에
- *     포함 표시되므로 ㉟ 면제세액 = 0 (이중계상 방지).
+ *   → ㉗ = totalTaxCredit + corporateExemption. 영리법인 **사전증여분** 면제는 이미지2 ⑩c→㉙ §28에 포함 표시.
+ *   영리법인 **유증분** 면제(⑩d)는 증여세액공제가 아니므로 ㉞ 그 밖의 공제에 둔다(서식상 위치 확인 필요 —
+ *   계획서 inheritance-corporate-bequest-exemption.plan.md V-4).
+ * 영리법인 면제 블록(서식 2024.3.22. 개정본 대조): 「유증 등 재산가액」·「면제세액」은 번호 없는 줄,
+ *   ㉟ = 면제분 납부세액(합계액) = Σ 부표 5 ⑪(유증 영리법인분). ㊳ = ㉔ + ㉕ − ㉖ − ㉗ + ㉟ + ㊱ + ㊲.
  *
  * Plan: docs/00-pm/inheritance-filing-form-9-replica.plan.md §2
  * Design: docs/02-design/features/inheritance-filing-form-9-replica.ui.design.md §3
@@ -61,7 +64,7 @@ export interface FilingForm9Data {
   installmentDueDate: string;
   /** C-4 영리법인 유증 면제 발동 여부 */
   hasCorporateExemption: boolean;
-  /** 영리법인 유증등 재산가액 (C-4, 현 엔진은 0) */
+  /** 영리법인 유증등 재산가액 (C-4) — 유증분 면제가 있는 영리법인의 배분액 합 */
   corporateBequestValue?: number;
 }
 
@@ -136,10 +139,25 @@ export function buildFilingForm9Data(
   const b31 = result.creditDetail.foreignTaxCredit;
   const b32 = result.creditDetail.shortTermReinheritCredit;
   const b33 = rowTotal("row-14-filingCredit"); // ㉝ §69 = ⑭
-  const b27 = b28 + b31 + b32 + b33; // ㉗ 계 = ㉘ + ㉛ + ㉜ + ㉝ + ㉞(0)
+  // ㉞ 그 밖의 공제 = 영리법인 유증분 §3의2② 면제(⑩d) — V-4 확인 필요
+  const b34 = rowTotal("row-10d-corpBequest");
+  const b27 = b28 + b31 + b32 + b33 + b34; // ㉗ 계 = ㉘ + ㉛ + ㉜ + ㉝ + ㉞
 
-  // ── 우측 (V-2: ㉟ 면제세액 = 0, corporate 면제는 ㉙에 표시) ──
-  const b35 = 0; // 면제세액 — 이중계상 방지
+  // 영리법인 면제 블록 — 유증분이 있는 영리법인만 (사전증여 전용 영리법인은 서식 작성방법상 「유증 등」 아님)
+  const bequestCorpRows = Object.entries(result.heirAllocationResult?.perHeir ?? {}).filter(
+    ([, p]) => (p.corporateBequestExemption ?? 0) > 0,
+  );
+  const bequestValue = bequestCorpRows.reduce(
+    (s, [, p]) => s + p.directEstateAmount + p.presumedAmount,
+    0,
+  );
+  const bequestCorpIds = new Set(bequestCorpRows.map(([id]) => id));
+
+  // ── 우측 ──
+  // ㉟ 면제분 납부세액(합계액) = Σ 부표 5 ⑪ (유증 영리법인의 상속인·직계비속 주주 지분상당액)
+  const b35 = (result.corporateExemption?.perCorporateBreakdown ?? [])
+    .filter((d) => bequestCorpIds.has(d.corporateId))
+    .reduce((s, d) => s + d.shareholderPayments.reduce((t, x) => t + x.paymentAmount, 0), 0);
   // ㉖ §74 징수유예세액 — 납부세액(㊳)에서 차감(결정세액 finalTax는 불변, 재결례 940708)
   const b26 = result.culturalHeritageDeferredTax ?? 0;
   // ㊱ 신고불성실가산세 (「국세기본법」 §47의2·§47의3) — 🔴 G-07 B1.
@@ -148,15 +166,15 @@ export function buildFilingForm9Data(
   // ㊲ 납부지연가산세 (「국세기본법」 §47의4) — 🔴 G-07 B3.
   //    ㊱과 같이 신고 **단위** 1회다. 미입력이면 0 → display "dash".
   const b37 = result.latePaymentPenalty ?? 0;
-  // ㊳ = max(0, ㉔ + ㉕ − ㉖ − ㉗) + ㊱ + ㊲
+  // ㊳ = max(0, ㉔ + ㉕ − ㉖ − ㉗) + ㉟ + ㊱ + ㊲
   //    🔑 0 하한은 **가산세 가산 전**에 건다 — 징수유예(산출세액 기준) > 결정세액이어도
   //       가산세는 그대로 납부해야 하므로, 하한이 가산세를 삼키면 안 된다.
-  const b43 = Math.max(0, result.finalTax - b26) + b36 + b37;
+  const b43 = Math.max(0, result.finalTax - b26) + b35 + b36 + b37;
 
   const values: Record<string, number> = {
     "⑰": b17, "⑱": b18, "⑲": b19, "⑳": b20, "㉑": b21Rate,
     "㉒": b22, "㉓": b23, "㉔": b24, "㉕": 0, "㉖": b26,
-    "㉗": b27, "㉘": b28, "㉙": b29, "㉚": 0, "㉛": b31, "㉜": b32, "㉝": b33, "㉞": 0,
+    "㉗": b27, "㉘": b28, "㉙": b29, "㉚": 0, "㉛": b31, "㉜": b32, "㉝": b33, "㉞": b34,
     "㉟": b35, "㊱": b36, "㊲": b37, "㊳": b43,
   };
 
@@ -187,16 +205,28 @@ export function buildFilingForm9Data(
     amtRow("㉛", b31, "left"),
     amtRow("㉜", b32, "left"),
     amtRow("㉝", b33, "left"),
-    amtRow("㉞", 0, "left"),
+    amtRow("㉞", b34, "left"),
   ];
 
   // ── 우측 행 ──
   const dueDates = deriveDueDates(deathDateInput, result.decedentType);
   const rightRows: FilingFormRow[] = [
     headerRow(FF9_CALC_LABELS.corporateExemptionTitle, "right"),
-    { number: "", label: FF9_CALC_LABELS.bequestValue, amount: 0, display: "dash", column: "right" },
+    {
+      number: "",
+      label: FF9_CALC_LABELS.bequestValue,
+      amount: bequestValue,
+      display: bequestValue > 0 ? "amount" : "dash",
+      column: "right",
+    },
+    {
+      number: "",
+      label: FF9_CALC_LABELS.exemptionAmount,
+      amount: b34,
+      display: b34 > 0 ? "amount" : "dash",
+      column: "right",
+    },
     amtRow("㉟", b35, "right", { lawRef: FF9_LAW_REFS["㉟"] }),
-    { number: "", label: FF9_CALC_LABELS.exemptedPayable, amount: 0, display: "dash", column: "right" },
     amtRow("㊱", b36, "right"),
     amtRow("㊲", b37, "right"),
     amtRow("㊳", b43, "right", { forceAmount: true }),
@@ -245,7 +275,7 @@ export function buildFilingForm9Data(
     filingDueDate: dueDates.filingDueDate,
     installmentDueDate: dueDates.installmentDueDate,
     hasCorporateExemption: (result.corporateExemption?.amount ?? 0) > 0,
-    corporateBequestValue: 0,
+    corporateBequestValue: bequestValue,
   };
 }
 

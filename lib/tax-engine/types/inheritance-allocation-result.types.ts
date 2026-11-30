@@ -111,6 +111,12 @@ export interface HeirTaxBreakdown {
   nonHeirGiftCredit?: number;
   /** ⑩ 비상속인 자연인 §28② 본문 공제 한도 = floor(computedTax × giftTaxBase / taxBase) */
   nonHeirGiftCreditLimit?: number;
+  /**
+   * 영리법인 유증분 §3의2② 면제세액 (부표 5 ⑤의 유증분) — 영리법인 행에서만 채운다.
+   * = 유증분 과세표준상당액 기준 상증령 §3① 비율 세액(= 이 행의 computedTaxShare).
+   * 사전증여분 면제(Min(증여세, 한도))는 포함하지 않는다 — corporateExemption에서 합산.
+   */
+  corporateBequestExemption?: number;
 }
 
 /**
@@ -152,6 +158,11 @@ export interface HeirAllocationResult {
   computedTaxShareDenominator: number;
   /** 협의분할 미입력 자산이 법정상속분으로 자동 배분되었는지 (결과 카드 안내용 echo) */
   usedLegalShareFallback: boolean;
+  /**
+   * 영리법인 유증 몫 상한(D-5)으로 깎은 세액 합 — 상속인 과세가액 상당액이 음수(장례비 등 부담 > 받은 재산)여서
+   * Σ배부가 배부대상 산출세액을 넘은 만큼. 0이면 생략. 해석례 미확인(«확인 필요» 경고 근거).
+   */
+  corporateBequestOverflowCapped?: number;
   breakdown: CalculationStep[];
 }
 

@@ -82,6 +82,11 @@ export function CorporateExemptionSection({
     (s, d) => s + d.tenPercentBaseline,
     0,
   );
+  // Q-1: 면제분 납부세액(⑪) 합 — 결정세액에 넣지 않고 주주(상속인·직계비속)가 따로 납부
+  const totalShareholderPayment = perCorporateBreakdown.reduce(
+    (s, d) => s + d.shareholderPayments.reduce((t, p) => t + p.paymentAmount, 0),
+    0,
+  );
 
   return (
     <div className="rounded-lg border border-violet-200 dark:border-violet-800 bg-white dark:bg-gray-900 overflow-hidden">
@@ -96,7 +101,7 @@ export function CorporateExemptionSection({
               영리법인 상속세 면제 (§3의2②)
             </p>
             <p className="text-caption text-violet-700 dark:text-violet-300 mt-0.5">
-              집행기준 28-0-1 · 상속세 및 증여세법 시행규칙 별지 제9호서식 부표 5
+              상증령 §3①·② · 집행기준 28-0-1 · 상속세 및 증여세법 시행규칙 별지 제9호서식 부표 5
             </p>
           </div>
         </div>
@@ -120,6 +125,15 @@ export function CorporateExemptionSection({
           <span>상속세 산출세액에서 차감 (면제)</span>
           <span>− {formatKRW(corporateExemption.amount)}</span>
         </div>
+        {totalShareholderPayment > 0 && (
+          <div
+            data-testid="corp-exemption-shareholder-payment-total"
+            className="flex justify-between text-sm font-semibold text-violet-800 dark:text-violet-200"
+          >
+            <span>면제분 납부세액 합계 (주주인 상속인·직계비속 부담 — 결정세액과 별도 납부)</span>
+            <span className="font-mono tabular-nums">{formatKRW(totalShareholderPayment)}</span>
+          </div>
+        )}
       </div>
 
       {/* 부표 5 명세서 (펼침 — perCorporateBreakdown 있을 때만) */}
