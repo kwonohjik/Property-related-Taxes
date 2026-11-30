@@ -352,7 +352,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
           dong={isApart ? asset.addressDong || undefined : undefined}
           ho={isApart ? asset.addressHo || undefined : undefined}
           referenceDate={firstRef}
-          // 이 날짜는 그 주택의 최초 공시일 자체다 — 그해 공시된 가격을 조회한다(공용 기본값의 「4.29. 전이면 전년도」 규칙을 쓰지 않는다).
+          // 이 날짜는 그 주택의 최초 공시일 자체다 — 그해 공시된 가격을 조회한다(공용 기본값의 「4.30. 전이면 전년도」 규칙을 쓰지 않는다).
           forceYear={firstRef.slice(0, 4)}
           label={`${labels.first.replace("최초공시", "최초 공시된")} ${labels.price}`}
           hint={

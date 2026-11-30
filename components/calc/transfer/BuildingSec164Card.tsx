@@ -177,7 +177,7 @@ export function BuildingSec164Card(props: {
             onTotalPriceChange={(v) => onChange({ inhHouseValHousePriceAtFirst: v })}
             jibun={asset.addressJibun || undefined}
             referenceDate={firstRef}
-            // 이 날짜는 그 주택의 최초 공시일 자체다 — 그해 공시된 가격을 조회한다(공용 기본값의 「4.29. 전이면 전년도」 규칙을 쓰지 않는다).
+            // 이 날짜는 그 주택의 최초 공시일 자체다 — 그해 공시된 가격을 조회한다(공용 기본값의 「4.30. 전이면 전년도」 규칙을 쓰지 않는다).
           forceYear={firstRef.slice(0, 4)}
           label="최초 공시된 개별주택가격"
             hint="홈택스/부동산공시가격알리미 — 최초 공시 시점 개별주택가격(부수토지 포함)"
