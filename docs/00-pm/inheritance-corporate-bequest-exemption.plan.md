@@ -72,7 +72,7 @@ probe: `calcInheritanceTax` 직접 호출, 화면 경로와 같게 `deductionInp
 
 ## 6. 14개 동기화 지점
 
-입력은 이미 있다: 영리법인 `heirAllocations`(배분 화면 `HeirAllocationInput.tsx:91`), 주주 명세 `Heir.shareholders`(`CorporateHeirFields.tsx`, Zod `lib/validators/property-valuation-input.ts`). **①~⑤·⑧~⑭ 변경 없음 예상 → Design에서 grep으로 확인**(특히 ⑫ Zod가 corporate의 `heirAllocations`·`shareholders`를 strip하지 않는지 — 화면 경로 probe로 실측). 변경: ⑦ 결과 카드, ⑥ 사이드바 합계(영리법인 면제 표시 여부 확인).
+~~입력은 이미 있다: 영리법인 `heirAllocations`(배분 화면 `HeirAllocationInput.tsx:91`)~~ **정정(2026-11-30 브라우저 확인)**: `:91`은 라벨 맵뿐이었고 `:112`가 영리법인을 분배 후보에서 **제외**했다(커밋 75dec3cd0 — 엔진이 버리던 시절의 방어). 화면에서는 영리법인 유증을 입력할 수 없었다 → §12. 그 밖:, 주주 명세 `Heir.shareholders`(`CorporateHeirFields.tsx`, Zod `lib/validators/property-valuation-input.ts`). **①~⑤·⑧~⑭ 변경 없음 예상 → Design에서 grep으로 확인**(특히 ⑫ Zod가 corporate의 `heirAllocations`·`shareholders`를 strip하지 않는지 — 화면 경로 probe로 실측). 변경: ⑦ 결과 카드, ⑥ 사이드바 합계(영리법인 면제 표시 여부 확인).
 
 ## 7. 검증 레지스터
 
@@ -131,3 +131,11 @@ PR-1·PR-2를 **한 PR로 묶었다** — 엔진만 먼저 들어가면 별지 9
 **단언 반전 1건**: `nonprofit-heir-allocation.test.ts` A-3이 영리법인 유증분 `directEstateAmount 0`(결함)을 단언하고 있었다 → 유증분 배부·면제로 반전, 형제 안전망(영리법인 finalTax 0·자녀 대칭 몫) 유지.
 
 **남은 것**: V-3(D-5 상한 해석례) · V-4(유증분 면제의 서식상 위치 — ㉞로 둠) · V-6(지분상당액 신고세액공제) · 브라우저 확인 미수행 · §10 별건 2건.
+
+## 12. 브라우저 확인 후속 (2026-11-30)
+
+Playwright로 화면 경로를 확인하다 발견: 상속재산 협의분할 칩 목록이 영리법인을 제외해(`HeirAllocationInput.tsx` `distributableHeirs`) #3790의 엔진 수정이 **화면에서 도달 불가**였다(직접 API만 동작).
+
+- 수정: `HeirAllocationInput`에 `includeForProfitCorporate`(기본 false) — `HeirAllocationToggleSection`(상속재산 자산 카드)만 true. 채무·추정상속재산·비과세 배분은 제외 유지(부담부 유증 Q-4 범위 밖). 토글 설명 「영리법인 제외」 → 「영리법인 유증분은 §3의2② 면제」.
+- E2E `e2e/inheritance-corporate-bequest-exemption.spec.ts` BQ-1: 상속인·주주 입력 → 토지 5억 영리법인 배분 → Step4 「상속외자 유증」 칩 ON → 계산. Network body(영리법인 배분·주주 0.4/0.3·§24 유증액 5억)와 응답(면제 89,000,000·결정세액 0), 결과 요약 「면제분 납부세액」 27,300,000 확인.
+- **별건 발견**: Step4 「상속외자 유증 §19·§24」 칩은 사용자가 켜야만 §24 1호 차감이 들어간다(`isManualItemActive`). 켜지 않으면 이 사례는 과세표준 0(공제한도 미차감 — 엔진 probe 실측). 영리법인뿐 아니라 수유자 유증 전반에 걸린 기존 동작이라 이 PR에서 바꾸지 않는다.
