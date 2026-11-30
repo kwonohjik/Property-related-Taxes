@@ -2,7 +2,7 @@
  * E2E: 증여세 마법사 — 기준시가 공시연도 자동 선택
  *
  * 검증: 증여일을 입력하면 자산 카드 기준시가 연도 select 기본값이
- *       증여일 기준(주택 고시 cutoff 0429)으로 자동 설정되는가.
+ *       증여일 기준(주택 고시 cutoff 0430)으로 자동 설정되는가.
  *       (상속세와 동일 컴포넌트 PropertyValuationForm + valuationDate={form.giftDate})
  *
  * 계획: docs/00-pm/standard-price-notice-year-auto.plan.md
@@ -38,7 +38,7 @@ function noticeYearSelect(page: Page) {
 }
 
 test.describe("증여세 기준시가 공시연도 자동 선택", () => {
-  test("증여일 2023-03-10 → 공시연도 기본값 2022 (주택 cutoff 0429 이전)", async ({ page }) => {
+  test("증여일 2023-03-10 → 공시연도 기본값 2022 (주택 cutoff 0430 이전)", async ({ page }) => {
     await gotoGiftAptCard(page, "2023", "3", "10");
     await expect(noticeYearSelect(page)).toHaveValue("2022");
   });

@@ -28,6 +28,7 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { landPriceYearOptions, recommendLandPriceYear } from "@/lib/utils/land-price-year";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
+import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
 
 /** 마지막 조회 결과 — 칸 아래 「YYYY년분 · 공시일」 표시·경고용(리뷰 G-1) */
 interface LookupInfo {
@@ -171,11 +172,10 @@ export function LandPriceLookupField({
         if (!isManual && fixedYear == null && refYear && Number(effectiveYear) < Number(refYear)) {
           try {
             const cur = await fetchLandPrice(refYear);
-            const d = compactDate(String(cur.json?.announcedDate ?? ""));
-            const valid = cur.res.ok && !cur.json?.error && cur.json?.price > 0 &&
-              String(cur.json.year ?? "") === refYear && d.length === 8;
-            if (valid) probe = { year: refYear, announcedDate: d };
-            if (valid && !isNoticeAfterReference(d, referenceDate!)) {
+            // 판정은 `StandardPriceInput`(useStandardPriceLookup)과 같은 단일 소스 — 같은 기준일에 같은 연도를 고른다
+            const d = currentYearNoticeDate(cur.res.ok, cur.json, refYear);
+            if (d) probe = { year: refYear, announcedDate: d };
+            if (d && !isNoticeAfterReference(d, referenceDate!)) {
               hit = cur.json;
               requestedYear = refYear;
               upgraded = true;

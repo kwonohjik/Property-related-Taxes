@@ -119,7 +119,7 @@ export function StandardPriceInput({
   const [internalPricePerSqm, setInternalPricePerSqm] = useState("");
   const pricePerSqmValue = pricePerSqm ?? internalPricePerSqm;
 
-  const { loading, msg, year, setYear, yearOptions, announcedLabel, noticeDate, lastAreaRef, lookup } =
+  const { loading, msg, year, setYear, yearOptions, announcedLabel, noticeDate, lastAreaRef, lastYearRef, lookup } =
     useStandardPriceLookup(propertyType);
 
   // 조회된 공시가격의 실제 고시일이 평가기준일보다 늦으면(= 평가기준일 시점 미고시) 경고.
@@ -170,7 +170,13 @@ export function StandardPriceInput({
 
   // ── 조회 버튼 클릭 ─────────────────────────────────────────────
   async function handleLookup() {
-    const price = await lookup({ jibun: jibun ?? "", propertyType, year, dong, ho });
+    // 자동 모드(기준일로 정한 연도 그대로)·토지면 당해분 재조회(리뷰 G-1 (나) — `LandPriceLookupField`와 같은 처리).
+    // 수동(연도를 바꿨거나 forceYear)이면 고른 연도 그대로 — 경고만. 주택은 재조회하지 않는다(결정 범위 = 토지 칸).
+    const isAuto = !forceYear && year === getDefaultPriceYear(referenceDate ?? "", propertyType);
+    const price = await lookup({
+      jibun: jibun ?? "", propertyType, year, dong, ho,
+      currentYearIfPublishedBy: isAuto && propertyType === "land" ? referenceDate : undefined,
+    });
     if (price === null) return;
 
     if (isAreaMode) {
@@ -194,7 +200,7 @@ export function StandardPriceInput({
       onTotalPriceChange(String(price));
     }
     onSourceChange?.("lookup");
-    onLookupSuccess?.({ year, price });
+    onLookupSuccess?.({ year: lastYearRef.current || year, price });
   }
 
   const showLookupArea = enableLookup;

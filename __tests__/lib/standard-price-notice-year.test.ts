@@ -11,13 +11,19 @@ import { describe, it, expect } from "vitest";
 import { getDefaultPriceYear, isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
 
 describe("getDefaultPriceYear — 평가기준일 기준 공시연도 기본값", () => {
-  // 주택(공동·개별): cutoff 0429
-  it("주택: 상속개시일 4.28 (cutoff 0429 이전) → 전년도", () => {
+  // 주택(공동·개별): cutoff 0430 — 법정 공시기한(부동산 가격공시에 관한 법률 시행령 §38①·§43①) 당일 = 당해분
+  //   (사용자 결정 2026-11-30 결정 3). 종전 cutoff 0429는 근거 기록 없이 4/29를 당해로 두어
+  //   `recommendHousingPriceYear`(종전 5/1)와 이틀이 갈렸다.
+  it("주택: 상속개시일 4.28 (cutoff 0430 이전) → 전년도", () => {
     expect(getDefaultPriceYear("2023-04-28", "housing")).toBe("2022");
   });
 
-  it("주택: 상속개시일 4.29 (cutoff 당일) → 당해년도", () => {
-    expect(getDefaultPriceYear("2023-04-29", "housing")).toBe("2023");
+  it("주택: 상속개시일 4.29 (cutoff 0430 전날) → 전년도", () => {
+    expect(getDefaultPriceYear("2023-04-29", "housing")).toBe("2022");
+  });
+
+  it("주택: 상속개시일 4.30 (cutoff 당일 = 법정 공시기한) → 당해년도", () => {
+    expect(getDefaultPriceYear("2023-04-30", "housing")).toBe("2023");
   });
 
   it("주택: 상속개시일 6.01 (cutoff 이후) → 당해년도", () => {
