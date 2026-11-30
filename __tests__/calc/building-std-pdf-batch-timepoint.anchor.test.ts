@@ -13,8 +13,10 @@
  *
  * ── 실측 대상 키(전 경로 grep 으로 확정한 20종 중 ① 에만 걸리는 것)
  *   `-phd-first`(§164⑤ 최초공시일) · `-cb-first`(§164⑥ 최초고시) · `-phd-acq` · `-phd-transfer`
- *   ⚠️ 리뷰는 이 결함을 **`-gb-first`** 로 적었으나 그 키는 **어디서도 생성되지 않는다**
- *      (lib·components·app 전 경로 grep). 실재하는 `first` 키는 위 둘뿐이다.
+ *   ⚠️ 당시 리뷰는 이 결함을 **`-gb-first`** 로 적었고, 이 파일은 그 키가 생성되지 않는다고 봤다.
+ *      2026-11-30 리뷰 G-8에서 정정: `phd-batch-snapshots` 템플릿 키로 생성된다
+ *      (`building-std-batch-snapshot-keys.test.ts`가 `bsp-a1-gb-first` 고정). 그 라벨은
+ *      `bsp-w1-d-snapshot-pdf.anchor.test.ts`가 고정한다.
  *
  * ── 왜 markCell 만으로는 부족한가
  *   `-phd-acq` 와 `-phd-first` 는 둘 다 「취득당시」 칸이라, markCell 만 고치면 PDF 에

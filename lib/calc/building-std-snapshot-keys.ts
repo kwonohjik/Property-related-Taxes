@@ -180,12 +180,14 @@ export function phdTimepointLabel(key: string): {
   /** 시점 정렬 순서(취득 0 · 최초 1 · 양도 2) — 라벨 문자열 매칭 금지(접두마다 다르다). */
   order: 0 | 1 | 2;
 } | null {
-  const m = key.match(/-(?:(phd|d24)-(acq|first|transfer)|(cb|gb)-(first))(-commercial)?$/);
+  // `gb-first`는 상가(`cb`) 캡처 그룹과 **따로** 잡는다 — 상가 그룹에 접두가 늘어도
+  //   (예: `m[3] !== undefined`로 상가를 판정) 일반건물이 상가 표기로 새지 않게 한다.
+  const m = key.match(/-(?:(phd|d24)-(acq|first|transfer)|(cb)-(first)|(gb)-(first))(-commercial)?$/);
   if (!m) return null;
   const isCommercialBuilding = m[3] === "cb";
-  const isGeneralBuilding = m[3] === "gb";
-  const seg = (m[2] ?? m[4]) as "acq" | "first" | "transfer";
-  const category = m[5] ? ("commercial" as const) : ("housing" as const);
+  const isGeneralBuilding = m[5] === "gb";
+  const seg = (m[2] ?? m[4] ?? m[6]) as "acq" | "first" | "transfer";
+  const category = m[7] ? ("commercial" as const) : ("housing" as const);
   const timepoint =
     seg === "acq"
       ? "취득시"
