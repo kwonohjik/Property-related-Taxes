@@ -59,7 +59,7 @@ describe("IG-080 · IG-081 — 신고기한·물납액이 화면과 신고서에
     expect(src).not.toMatch(/addMonths\(endOfMonth\(base\), 6\)/); // 종전 6개월 하드코딩
   });
 
-  it("F-5: 물납 요건 미충족이면 ㊵에 금액을 넘기지 않는다", () => {
+  it("F-5: 물납 요건 미충족이면 ㊸에 금액을 넘기지 않는다", () => {
     const src = read("components/calc/results/useInheritanceResultDerived.ts");
     expect(src).toMatch(/if \(!d\.eligible\) return undefined;/);
   });
@@ -83,21 +83,22 @@ describe("IG-039 — 별지6호의2 상속인별 표의 열 수가 맞는다", (
   });
 });
 
-describe("IG-082 — 「납부할세액 (별지9호 ㊳)」이 신고서와 같은 산식이다", () => {
+describe("IG-082 — 「납부할세액 (별지9호 ㊶)」이 신고서와 같은 산식이다", () => {
   it("F-8: 카드가 가산세를 더한다 (0 하한은 가산세 가산 «전»)", () => {
     const src = read("components/calc/results/inheritance/CulturalHeritageDeferralCard.tsx");
     expect(src).toMatch(/const afterDeferral = Math\.max\(0, result\.finalTax - deferred\);/);
     expect(src).toMatch(/afterDeferral \+ exemptedPayable \+ underreportPenalty \+ latePaymentPenalty/);
-    // 신고서 어댑터의 b43과 동형인지 — 같은 형태를 쓰는지 대조
+    // 신고서 어댑터의 ㊲·㊶(2026.3.20. 개정 번호)과 동형인지 — 같은 형태를 쓰는지 대조
     const adapter = read("lib/calc/filing-form-9-data.ts");
-    expect(adapter).toMatch(/Math\.max\(0, result\.finalTax - b26\) \+ b35 \+ b36 \+ b37/);
-    // ㉟ 면제분 납부세액은 두 곳이 같은 헬퍼를 쓴다 (영리법인 유증 §3의2② — 2026-11-30)
+    expect(adapter).toMatch(/const b37 = Math\.max\(0, result\.finalTax - b27\) \+ b36;/);
+    expect(adapter).toMatch(/const b41 = b37 - b38 \+ b39 \+ b40;/);
+    // ㊱ 면제분 납부세액은 두 곳이 같은 헬퍼를 쓴다 (영리법인 유증 §3의2② — 2026-11-30)
     expect(src).toMatch(/bequestCorporateExemptedPayable\(result\)/);
-    expect(adapter).toMatch(/const b35 = bequestCorporateExemptedPayable\(result\)/);
+    expect(adapter).toMatch(/const b36 = bequestCorporateExemptedPayable\(result\)/);
   });
 });
 
-describe("IG-052 — 별지9호 PDF가 ㊵·㊶을 받는다", () => {
+describe("IG-052 — 별지9호 PDF가 ㊸·㊹을 받는다", () => {
   it("F-9: PDF 버튼이 7인자로 어댑터를 부르고 부모가 그 값을 넘긴다", () => {
     const btn = read("components/calc/inheritance/filing-form-9/FilingForm9PdfDownloadButton.tsx");
     expect(btn).toMatch(/splitPaymentAmount,\s*\n\s*paymentInKindAmount,\s*\n\s*\)/);

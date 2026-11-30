@@ -111,7 +111,7 @@ export function useInheritanceResultDerived({
     [debtItems, result.collateralDebtDetail],
   );
 
-  // 별지9호 ㊵ 물납액 (§73) — min(희망액, 허용한도). 화면 카드와 동일 엔진(단일 진실)
+  // 별지9호 ㊸ 물납액 (§73) — min(희망액, 허용한도). 화면 카드와 동일 엔진(단일 진실)
   const paymentInKindFilingAmount = useMemo(() => {
     if (!paymentInKindEnabled) return undefined;
     const assets = derivePaymentInKindAssets(
@@ -132,7 +132,7 @@ export function useInheritanceResultDerived({
     });
     // 요건 미충족이면 신고서 ㊵에 물납액을 찍지 않는다 (IG-081).
     // 엔진은 요건과 무관하게 allowedLimit(=min(한도1,한도2))을 계산하고, 화면 카드는
-    // 「물납 요건 미충족」을 띄우며 한도 블록을 감춘다 — 그런데 별지9호 ㊵에는 양수가
+    // 「물납 요건 미충족」을 띄우며 한도 블록을 감춘다 — 그런데 별지9호 ㊸에는 양수가
     // 인쇄돼, 허가될 수 없는 물납액이 신고서에 기재됐다.
     if (!d.eligible) return undefined;
     return d.acceptedRequest ?? d.allowedLimit;

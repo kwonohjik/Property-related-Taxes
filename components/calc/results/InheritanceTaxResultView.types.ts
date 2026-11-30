@@ -66,7 +66,7 @@ export interface InheritanceTaxResultViewProps {
   decedentName?: string;
   /** 피상속인 주민등록번호 — 각 신고서 인적사항 칸 */
   decedentResidentNumber?: string;
-  /** 피상속인 주소 (Vworld) — 별지9호 ⑩칸. 선택 입력, 미입력 시 빈칸. */
+  /** 피상속인 주소 (Vworld) — 별지9호 ⑪칸. 선택 입력, 미입력 시 빈칸. */
   decedentAddress?: AddressValue;
   /** 저장된 계산 id — 서버 PDF 선택 출력(PR-2)용. 미저장/비로그인 시 undefined */
   savedId?: string;

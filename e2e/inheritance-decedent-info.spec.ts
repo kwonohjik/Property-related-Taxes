@@ -22,7 +22,7 @@ import {
 
 test.describe("피상속인 인적사항 Step1 입력 → 신고서 반영", () => {
   test(
-    "DI-1: 성명·주민번호 입력 → 별지 제9호서식 ⑦⑧ 칸 표시",
+    "DI-1: 성명·주민번호 입력 → 별지 제9호서식 ⑧⑨ 칸 표시",
     async ({ page }) => {
       test.setTimeout(90_000);
 
@@ -47,8 +47,8 @@ test.describe("피상속인 인적사항 Step1 입력 → 신고서 반영", () 
       await calcAndWaitResult(page);
 
       // ── 검증: 별지 제9호서식 ⑦ 피상속인 성명 · ⑧ 주민등록번호 (hidden 상태에서도 텍스트 존재) ──
-      await expect(page.getByTestId("ff9-⑦")).toHaveText("홍길동");
-      await expect(page.getByTestId("ff9-⑧")).toHaveText("350505-1234567");
+      await expect(page.getByTestId("ff9-⑧")).toHaveText("홍길동");
+      await expect(page.getByTestId("ff9-⑨")).toHaveText("350505-1234567");
       // ② 신고인(대표 상속인) 주민등록번호
       await expect(page.getByTestId("ff9-②")).toHaveText("900202-2000000");
     },

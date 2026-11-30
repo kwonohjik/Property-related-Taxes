@@ -190,35 +190,35 @@ describe("B1-I-3 과소신고 — 국세기본법 §47의3①2호 10%", () => {
   });
 });
 
-describe("B1-I-4 별지 제9호서식 ㊱·㊳", () => {
+describe("B1-I-4 별지 제9호서식 ㊴·㊶", () => {
   const get = (rows: { number: string; amount: number }[], n: string) =>
     rows.find((x) => x.number === n)!.amount;
 
-  it("B1-I-4-1: 🔴 ㊱ 신고불성실가산세 칸에 실린다", () => {
+  it("B1-I-4-1: 🔴 ㊴ 신고불성실가산세 칸에 실린다", () => {
     const r = calcInheritanceTax(inh({ filingStatus: "none" }, false));
     const d = buildFilingForm9Data(r, EXAMPLE_INPUT.heirs, EXAMPLE_INPUT.deathDate);
     const rows = [...d.leftRows, ...d.rightRows];
-    expect(get(rows, "㊱")).toBe(213_146_439);
+    expect(get(rows, "㊴")).toBe(213_146_439);
     // ㊲ 납부지연가산세는 B3 — 아직 0이다
-    expect(get(rows, "㊲")).toBe(0);
+    expect(get(rows, "㊵")).toBe(0);
   });
 
-  it("B1-I-4-2: 🔴 ㊳ = 결정세액(㉖ 차감 후) + ㊱ + ㊲ — 총 납부세액이 실린다", () => {
+  it("B1-I-4-2: 🔴 ㊶ = 결정세액(㉗ 차감 후) + ㊴ + ㊵ — 총 납부세액이 실린다", () => {
     const r = calcInheritanceTax(inh({ filingStatus: "none" }, false));
     const d = buildFilingForm9Data(r, EXAMPLE_INPUT.heirs, EXAMPLE_INPUT.deathDate);
     const rows = [...d.leftRows, ...d.rightRows];
     const deferred = r.culturalHeritageDeferredTax ?? 0;
-    expect(get(rows, "㊳")).toBe(
-      Math.max(0, r.finalTax - deferred) + get(rows, "㊱") + get(rows, "㊲"),
+    expect(get(rows, "㊶")).toBe(
+      Math.max(0, r.finalTax - deferred) + get(rows, "㊴") + get(rows, "㊵"),
     );
     // ㊳는 총 납부세액이다 — 결정세액(finalTax)이 아니다
-    expect(get(rows, "㊳")).not.toBe(r.finalTax);
+    expect(get(rows, "㊶")).not.toBe(r.finalTax);
   });
 
-  it("B1-I-4-3: ㊱이 0이면 dash 로 돌아간다 (A안 규칙 유지)", () => {
+  it("B1-I-4-3: ㊴이 0이면 dash 로 돌아간다 (A안 규칙 유지)", () => {
     const r = calcInheritanceTax(inh());
     const d = buildFilingForm9Data(r, EXAMPLE_INPUT.heirs, EXAMPLE_INPUT.deathDate);
-    const row = [...d.leftRows, ...d.rightRows].find((x) => x.number === "㊱")!;
+    const row = [...d.leftRows, ...d.rightRows].find((x) => x.number === "㊴")!;
     expect(row.amount).toBe(0);
     expect(row.display).toBe("dash");
   });

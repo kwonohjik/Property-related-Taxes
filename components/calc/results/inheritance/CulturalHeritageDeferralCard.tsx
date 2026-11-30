@@ -44,14 +44,14 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
   const detail = result.culturalHeritageDeferralDetail;
   const deferred = result.culturalHeritageDeferredTax ?? 0;
   if (!detail || deferred <= 0) return null;
-  // 별지9호 ㊳과 «같은 산식»을 쓴다 (IG-082) — `filing-form-9-data.ts:154`의 b43:
-  //   ㊳ = max(0, 결정세액 − 징수유예) + ㉟ 면제분 납부세액 + ㊱ 신고불성실 + ㊲ 납부지연
-  // 종전에는 가산세를 빼고 계산해, 같은 결과 페이지가 칸 번호 ㊳에 대해 서로 다른 두 금액을
+  // 별지9호 ㊶과 «같은 산식»을 쓴다 (IG-082) — `filing-form-9-data.ts`의 b41(2026.3.20. 개정 번호):
+  //   ㊶ = ㊲(max(0, 결정세액 − 징수유예) + ㊱ 면제분 납부세액) − ㊳(0) + ㊴ 신고불성실 + ㊵ 납부지연
+  // 종전에는 가산세를 빼고 계산해, 같은 결과 페이지가 납부할 세액 칸에 대해 서로 다른 두 금액을
   // 보여줬다. 카드 값을 신고서에 옮겨 적으면 가산세만큼 과소 기재된다.
   // 0 하한은 «가산세 가산 전»에 건다 — 징수유예가 결정세액을 넘어도 가산세는 납부해야 한다.
   const underreportPenalty = result.underreportPenalty ?? 0;
   const latePaymentPenalty = result.latePaymentPenalty ?? 0;
-  // ㉟ 면제분 납부세액(영리법인 유증 주주 지분상당액) — 신고서 어댑터와 같은 헬퍼(단일 소스)
+  // ㊱ 면제분 납부세액(영리법인 유증 주주 지분상당액) — 신고서 어댑터와 같은 헬퍼(단일 소스)
   const exemptedPayable = bequestCorporateExemptedPayable(result);
   const afterDeferral = Math.max(0, result.finalTax - deferred);
   const payable = afterDeferral + exemptedPayable + underreportPenalty + latePaymentPenalty;
@@ -69,20 +69,20 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
           label="÷ 상속재산가액 (§13 가산증여 포함)"
           value={formatKRW(detail.totalEstateWithPriorGifts)}
         />
-        <Row label="= 징수유예세액 (별지9호 ㉖)" value={formatKRW(deferred)} strong />
+        <Row label="= 징수유예세액 (별지9호 ㉗)" value={formatKRW(deferred)} strong />
         <div className="my-1 border-t border-emerald-200 dark:border-emerald-800" />
         <Row label="결정세액" value={formatKRW(result.finalTax)} />
         <Row label="− 징수유예세액" value={formatKRW(deferred)} />
         {exemptedPayable > 0 && (
-          <Row label="+ 면제분 납부세액 (㉟)" value={formatKRW(exemptedPayable)} />
+          <Row label="+ 면제분 납부세액 (㊱)" value={formatKRW(exemptedPayable)} />
         )}
         {underreportPenalty > 0 && (
-          <Row label="+ 신고불성실가산세 (㊱)" value={formatKRW(underreportPenalty)} />
+          <Row label="+ 신고불성실가산세 (㊴)" value={formatKRW(underreportPenalty)} />
         )}
         {latePaymentPenalty > 0 && (
-          <Row label="+ 납부지연가산세 (㊲)" value={formatKRW(latePaymentPenalty)} />
+          <Row label="+ 납부지연가산세 (㊵)" value={formatKRW(latePaymentPenalty)} />
         )}
-        <Row label="= 납부할세액 (별지9호 ㊳)" value={formatKRW(payable)} strong />
+        <Row label="= 납부할 세액 (별지9호 ㊶)" value={formatKRW(payable)} strong />
       </dl>
 
       {detail.items.length > 0 && (

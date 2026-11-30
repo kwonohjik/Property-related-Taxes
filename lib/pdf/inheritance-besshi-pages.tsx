@@ -68,7 +68,7 @@ export function InheritanceSelectedBesshiPages({
     (inputData?.exemptions as unknown as ExemptionCheckedItem[]) ?? [];
   const debtItemsArr = (inputData?.debtItems as unknown as DebtItem[]) ?? [];
   const deathDateStr = str(inputData?.deathDate);
-  // 피상속인 인적사항·㊵㊶ — 화면 서식(FilingForm9CoverSection·DeductionBesshiFormsSection)과 같은 인자
+  // 피상속인 인적사항·㊸㊹ — 화면 서식(FilingForm9CoverSection·DeductionBesshiFormsSection)과 같은 인자
   const decedentName = str(inputData?.decedentName);
   const decedentResidentNumber = str(inputData?.decedentResidentNumber);
   const decedentAddress = inputData?.decedentAddress as AddressValue | undefined;

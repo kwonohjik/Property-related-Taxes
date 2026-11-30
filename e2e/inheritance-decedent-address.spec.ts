@@ -84,7 +84,7 @@ test("DA-2: 거주자 여부 — RadioCardGroup inline 토글 (거주자 ↔ 비
 // DA-3: 주소 미입력 → 계산 통과 + 결과 ⑩칸 빈칸
 // ============================================================
 
-test("DA-3: 주소 미입력 → 계산 통과 + 별지9호 ⑩칸 빈칸", async ({ page }) => {
+test("DA-3: 주소 미입력 → 계산 통과 + 별지9호 ⑪칸 빈칸", async ({ page }) => {
   test.setTimeout(90_000);
 
   await page.goto("/calc/inheritance-tax");
@@ -113,7 +113,7 @@ test("DA-3: 주소 미입력 → 계산 통과 + 별지9호 ⑩칸 빈칸", asyn
   await calcAndWaitResult(page);
 
   // ⑩칸 빈칸 (주소 미입력)
-  const cell10 = page.getByTestId("ff9-⑩");
+  const cell10 = page.getByTestId("ff9-⑪");
   await expect(cell10).toHaveText("");
 });
 

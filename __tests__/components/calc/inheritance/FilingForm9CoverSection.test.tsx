@@ -35,36 +35,40 @@ describe("FilingForm9CoverSection (별지 제9호서식 화면)", () => {
     ).toBeGreaterThan(0);
   });
 
-  it("식별정보 칸 testid ①~⑯ 존재 + ⑫ 상속개시일·⑤ 관계 표시", () => {
+  it("식별정보 칸 testid ①~⑰ 존재 + ⑬ 상속개시일·⑤ 관계 표시", () => {
     renderForm();
-    for (const n of ["①", "②", "⑤", "⑫", "⑯"]) {
+    for (const n of ["①", "②", "⑤", "⑬", "⑰"]) {
       expect(screen.getByTestId(`ff9-${n}`)).toBeTruthy();
     }
-    expect(screen.getByTestId("ff9-⑫").textContent).toContain("2023-03-05");
+    expect(screen.getByTestId("ff9-⑬").textContent).toContain("2023-03-05");
     // ⑤ 관계 라벨 비어있지 않음
     expect((screen.getByTestId("ff9-⑤").textContent ?? "").length).toBeGreaterThan(0);
+    // ⑦ 외국에 주소를 둔 상속인 여부 — 2026.3.20. 개정 신설(입력 없음 → 둘 다 미체크)
+    expect(screen.getByText(/⑦ 외국에 주소를 둔 상속인이 있는지 여부/)).toBeTruthy();
+    expect(screen.getByTestId("ff9-⑦").textContent).toContain("있음");
+    expect(screen.getByText(/<개정 2026\. 3\. 20\.>/)).toBeTruthy();
   });
 
-  it("계산 칸 testid + 이미지1 값 표시 (⑰·㉒·㉔·㉗·㊳)", () => {
+  it("계산 칸 testid + 이미지1 값 표시 (⑱·㉓·㉕·㉘·㊶)", () => {
     renderForm();
-    expect(screen.getByTestId("ff9-⑰").textContent).toContain("8,775,000,000");
-    expect(screen.getByTestId("ff9-㉒").textContent).toContain("1,627,500,000");
-    expect(screen.getByTestId("ff9-㉔").textContent).toContain("1,657,732,198");
-    expect(screen.getByTestId("ff9-㉗").textContent).toContain("623,971,966");
-    expect(screen.getByTestId("ff9-㊳").textContent).toContain("1,033,760,232");
+    expect(screen.getByTestId("ff9-⑱").textContent).toContain("8,775,000,000");
+    expect(screen.getByTestId("ff9-㉓").textContent).toContain("1,627,500,000");
+    expect(screen.getByTestId("ff9-㉕").textContent).toContain("1,657,732,198");
+    expect(screen.getByTestId("ff9-㉘").textContent).toContain("623,971,966");
+    expect(screen.getByTestId("ff9-㊶").textContent).toContain("1,033,760,232");
   });
 
   it("금액 칸 고정폭(font-mono) + 우측정렬 — 콤마 세로 정렬 보장", () => {
     renderForm();
-    const amtCell = screen.getByTestId("ff9-⑰").querySelector("td:last-child");
+    const amtCell = screen.getByTestId("ff9-⑱").querySelector("td:last-child");
     expect(amtCell?.className).toContain("font-mono");
     expect(amtCell?.className).toContain("text-right");
   });
 
-  it("㉟ 면제분 납부세액 = 0 (dash) — 유증 영리법인 없음", () => {
+  it("㊱ 면제분 납부세액 = 0 (dash) — 유증 영리법인 없음", () => {
     renderForm();
     // ㉟ 행 존재 (값 0 → dash). 금액 콤마 없음
-    const cell = screen.getByTestId("ff9-㉟");
+    const cell = screen.getByTestId("ff9-㊱");
     expect(cell.textContent).not.toContain("150,000,000");
   });
 

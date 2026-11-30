@@ -65,14 +65,14 @@ describe("배부표 — 유증분 면제는 증여세액공제(⑩c)가 아니�
 
 describe("별지 9호 — 영리법인 면제 블록", () => {
   const f = buildFilingForm9Data(result, heirs, DEATH);
-  it("㉙ 0 · ㉞ 89,000,000 · ㉔ − ㉗ = 결정세액 0", () => {
-    expect(f.values["㉙"]).toBe(0);
-    expect(f.values["㉞"]).toBe(89_000_000);
-    expect(f.values["㉔"] - f.values["㉗"]).toBe(result.finalTax);
+  it("㉚ 0 · ㉟ 89,000,000 · ㉕ − ㉘ = 결정세액 0", () => {
+    expect(f.values["㉚"]).toBe(0);
+    expect(f.values["㉟"]).toBe(89_000_000);
+    expect(f.values["㉕"] - f.values["㉘"]).toBe(result.finalTax);
   });
-  it("유증 등 재산가액 5억 · ㉟ 면제분 납부세액 27,300,000 · ㊳ = ㉔ − ㉗ + ㉟", () => {
+  it("유증 등 재산가액 5억 · ㊱ 면제분 납부세액 27,300,000 · ㊶ = ㉕ − ㉘ + ㊱", () => {
     expect(f.corporateBequestValue).toBe(500_000_000);
-    expect(f.values["㉟"]).toBe(27_300_000);
-    expect(f.values["㊳"]).toBe(f.values["㉔"] - f.values["㉗"] + f.values["㉟"]);
+    expect(f.values["㊱"]).toBe(27_300_000);
+    expect(f.values["㊶"]).toBe(f.values["㉕"] - f.values["㉘"] + f.values["㊱"]);
   });
 });

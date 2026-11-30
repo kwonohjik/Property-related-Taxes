@@ -124,7 +124,7 @@ export interface PaymentInKindResult {
   /** §74② 충당순서 6단계 */
   fillOrder: FillOrderStep[];
   requestedAmount?: number;
-  /** min(requestedAmount, allowedLimit) — 별지9호 ㊵ 표시값 */
+  /** min(requestedAmount, allowedLimit) — 별지9호 ㊸ 표시값 */
   acceptedRequest?: number;
   warnings: string[];
 }
