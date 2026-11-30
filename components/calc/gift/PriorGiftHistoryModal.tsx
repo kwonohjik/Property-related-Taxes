@@ -198,7 +198,7 @@ function CandidateCard({
             type="button"
             onClick={() => onSelectAsCorporate(candidate)}
             className="rounded-md py-2 px-3 text-xs font-medium bg-violet-100 dark:bg-violet-950/30 text-violet-800 dark:text-violet-200 hover:bg-violet-200 dark:hover:bg-violet-900/50 border border-violet-300 dark:border-violet-800 transition-colors"
-            title="영리법인 사전증여로 가져오기 (§13①2호 + §3의2②). 자연인 정보는 제거되고 산출세액 상당액 입력 필드가 활성화됩니다."
+            title="영리법인 사전증여로 가져오기 (§13①2호 + §28 증여세액공제). 자연인 정보는 제거되고 산출세액 상당액 입력 필드가 활성화됩니다."
           >
             🏢 영리법인
           </button>

@@ -308,9 +308,9 @@ export function candidateToPriorGift(
       isHeir: false, // §13①2호 5년 cutoff 강제
       giftAmount: c.grossGiftValue,
       giftTaxPaid: 0, // §4의2③ 비과세 (영리법인은 법인세 처리)
-      giftTaxBase: c.taxBase, // §3의2② 한도 분자 fallback (corporateGiftComputedTax가 우선)
+      giftTaxBase: c.taxBase, // §28② 한도 분자 fallback (corporateGiftComputedTax가 우선)
       beneficiaryType: "corporate",
-      corporateGiftComputedTax: c.computedTax, // §3의2② 면제 한도용
+      corporateGiftComputedTax: c.computedTax, // §28 증여세 산출세액 상당액
       sourceCalculationId: c.calculationId,
       propertyCategory: c.propertyCategory,
       propertyName: c.propertyName,

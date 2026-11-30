@@ -54,7 +54,7 @@ export function checkCorporateGiftRule(gift: CorporateRuleInput): string | null 
   // 규칙 3: §4의2③ — 법인세 부과로 증여세 미부과, 납부세액은 0이어야 함
   if (gift.giftTaxPaid > 0) {
     return (
-      `영리법인 사전증여 ${gift.giftDate} — giftTaxPaid는 0이어야 합니다 (§4의2③ 비과세, §3의2②로 별도 공제).`
+      `영리법인 사전증여 ${gift.giftDate} — giftTaxPaid는 0이어야 합니다 (§4의2③ 비과세, §28 증여세액공제로 별도 공제).`
     );
   }
 

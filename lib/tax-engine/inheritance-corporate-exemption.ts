@@ -1,22 +1,27 @@
 /**
- * 영리법인 상속세 면제 (§3의2 ②, 집행기준 28-0-1)
+ * 영리법인 사전증여 증여세액공제 (상증법 §28) + 부표 5 ⑪ 산식 모듈
  *
- * §13 ②에 따라 가산된 영리법인 사전증여재산에 대해서는 상속세 면제.
- * 단, 영리법인이 부담한 증여세(법인세) 산출세액 한도 내에서만 면제.
+ * 사전증여 영리법인은 §3의2② 면제 대상이 아니다(§3의2②는 「특별연고자 또는 수유자가 영리법인인 경우」).
+ * §13①2호로 가산한 영리법인 증여재산은 §28에 따라 「증여 당시 증여세 산출세액 상당액」(개인 증여세율로
+ * 계산 — 법인세액 아님)을 상속세 산출세액에서 공제한다 — 상속증여세과-544(2013.9.3.)·재산세과-7(2011.1.5.)·
+ * 서면4팀-662(2005.4.29.). 계획서: docs/00-pm/inheritance-corporate-prior-gift-section28.plan.md
  *
- * 면제 한도 산식 (§28 ① 안분 한도와 동일 구조):
+ * 공제 산식 (§28② 전단):
  *   한도 = floor(상속세 산출세액 × 영리법인 증여 과세표준 / 상속세 과세표준)
- *   면제 = Min(영리법인 증여세 산출세액, 한도)
+ *   공제 = Min(영리법인 증여세 산출세액 상당액, 한도)
+ *   §28① 단서(과세가액 5억 이하 배제)는 호출부(computeCorporateExemptionStep)에서 적용.
  *
  * @example PDF 종합사례 (책 1866 ⑩)
- *   영리법인 증여세 산출세액 = 150,000,000
+ *   영리법인 증여세 산출세액 상당액 = 150,000,000
  *   한도 = floor(1,627,500,000 × 700,000,000 / 4,175,000,000) = 272,874,251
- *   면제세액 = Min(150,000,000, 272,874,251) = 150,000,000
+ *   공제 = Min(150,000,000, 272,874,251) = 150,000,000
+ *
+ * buildPerCorporateDetail(부표 5 ⑥·⑪)은 유증 영리법인 §3의2② 경로(mergeCorporateBequestExemption)가 쓴다.
  *
  * Pure Engine — DB 호출 없음, 순수 함수.
  */
 
-import { INH } from "./legal-codes";
+import { TAX_CREDIT } from "./legal-codes";
 import type {
   CorporateExemptionResult,
   CalculationStep,
@@ -90,9 +95,9 @@ export function calcCorporateExemption(
       limit: 0,
       breakdown: [
         {
-          label: "영리법인 면제 — 미적용 (영리법인 사전증여 없음 또는 과세표준 0)",
+          label: "영리법인 사전증여 증여세액공제 — 미적용 (영리법인 사전증여 없음 또는 과세표준 0)",
           amount: 0,
-          lawRef: INH.TAXPAYER,
+          lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
         },
       ],
     };
@@ -126,20 +131,20 @@ export function calcCorporateExemption(
 
   const breakdown: CalculationStep[] = [
     {
-      label: "영리법인 증여세 산출세액",
+      label: "영리법인 사전증여 — 증여 당시 증여세 산출세액 상당액",
       amount: corporateGiftComputedTax,
-      lawRef: INH.TAXPAYER,
+      lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
     },
     {
-      label: "면제 한도 — 산출세액 × (영리법인 과세표준) ÷ (상속세 과세표준)",
+      label: "공제 한도(§28② 전단) — 산출세액 × (영리법인 증여 과세표준) ÷ (상속세 과세표준)",
       amount: limit,
-      lawRef: INH.TAXPAYER,
+      lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
       note: `${totalComputedTax.toLocaleString()} × ${corporateGiftTaxBase.toLocaleString()} ÷ ${totalTaxBase.toLocaleString()}`,
     },
     {
-      label: "영리법인 면제세액 — 증여세 산출세액과 한도 중 작은 금액",
+      label: "영리법인 사전증여 증여세액공제 — 증여세 산출세액 상당액과 한도 중 작은 금액",
       amount,
-      lawRef: INH.TAXPAYER,
+      lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
     },
   ];
 

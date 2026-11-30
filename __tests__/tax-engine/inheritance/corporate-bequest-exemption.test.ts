@@ -155,8 +155,8 @@ describe("영리법인 2곳 유증 (C-5)", () => {
   });
 });
 
-describe("같은 영리법인 유증 + §13 사전증여 (C-6, Q-3 분리 합산)", () => {
-  it("부표 5 1장: ④ = 사전증여 + 유증 · ⑤ = 사전증여 면제 + 유증 면제", () => {
+describe("같은 영리법인 유증 + §13 사전증여 (C-6 · P-4 — 사전증여분은 §28, 부표 5는 유증분만)", () => {
+  it("부표 5 1장: ④ = 유증 재산가액만 · ⑤ = 유증 면제만 · 사전증여분은 §28 공제로 합계에만", () => {
     const heirs = [GAP, corp("daehan")];
     const gift: PriorGift = {
       giftDate: "2023-05-01",
@@ -180,10 +180,12 @@ describe("같은 영리법인 유증 + §13 사전증여 (C-6, Q-3 분리 합산
     });
     const per = r.corporateExemption?.perCorporateBreakdown ?? [];
     expect(per).toHaveLength(1);
-    expect(per[0].inheritedAmount).toBe(800_000_000);
+    expect(per[0].inheritedAmount).toBe(500_000_000);
     const bequestPart = r.heirAllocationResult?.perHeir["daehan"]?.corporateBequestExemption ?? 0;
     expect(bequestPart).toBeGreaterThan(0);
-    expect(per[0].exemptionAmount).toBe(20_000_000 + bequestPart);
+    expect(per[0].exemptionAmount).toBe(bequestPart);
+    expect(r.corporateExemption?.priorGiftCreditAmount).toBe(20_000_000);
+    expect(r.corporateExemption?.priorGiftCreditByCorporate).toEqual({ daehan: 20_000_000 });
     expect(r.corporateExemption?.amount).toBe(20_000_000 + bequestPart);
   });
 });

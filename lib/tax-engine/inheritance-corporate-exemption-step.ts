@@ -1,10 +1,13 @@
 /**
- * STEP 10: 영리법인 §3의2② 면제 (Phase B). inheritance-tax.ts에서 800줄 정책 분리 (2026-06-09).
+ * STEP 10: 영리법인 사전증여 §28 증여세액공제. inheritance-tax.ts에서 800줄 정책 분리 (2026-06-09).
  *
- * §3의2② + 집행기준 28-0-1 — "§13에 따라 가산된" 영리법인 증여재산만 면제 대상.
- * §13 cutoff 도과 행은 priorGiftAggregated에서 제외되므로 면제 발동도 차단해야 함.
- * isWithin13Cutoff 헬퍼로 aggregatePriorGiftsForInheritance와 단일 진실 유지.
- * perCorporateInputs(부표 5) 매핑 — doneeId로 corporate Heir shareholders 조회.
+ * 사전증여 영리법인은 §3의2② 면제가 아니라 §28 증여세액공제다(§3의2②는 특별연고자·수유자만 —
+ * 상속증여세과-544·재산세과-7·서면4팀-662, 계획서 inheritance-corporate-prior-gift-section28.plan.md).
+ * 그래서 부표 5(④ = 분여·유증 재산가액)·주주 ⑪ 지분상당액을 만들지 않는다.
+ * "§13에 따라 가산된" 증여재산만 대상 — isWithin13Cutoff로 aggregatePriorGiftsForInheritance와 단일 진실.
+ * §28① 단서: 상속세 과세가액 5억원 이하면 공제하지 않는다(calcGiftTaxCredit과 같은 임계 상수).
+ *
+ * STEP 13.2 mergeCorporateBequestExemption: 유증 영리법인 §3의2② 면제 + 부표 5.
  */
 
 import {
@@ -12,17 +15,18 @@ import {
   buildPerCorporateDetail,
 } from "./inheritance-corporate-exemption";
 import { isWithin13Cutoff } from "./inheritance-gift-common";
-import { INH } from "./legal-codes";
+import { INH, TAX_CREDIT } from "./legal-codes";
 import type {
   PriorGift,
   Heir,
   CalculationStep,
   HeirAllocationResult,
   CorporateExemptionResult,
+  PerCorporateExemptionDetail,
 } from "./types/inheritance-gift.types";
 
 export interface CorporateExemptionStepResult {
-  corporateExemption: ReturnType<typeof calcCorporateExemption> | undefined;
+  corporateExemption: CorporateExemptionResult | undefined;
   corporateGiftTaxBase: number;
   breakdown: CalculationStep[];
   appliedLaws: string[];
@@ -31,9 +35,9 @@ export interface CorporateExemptionStepResult {
 export function computeCorporateExemptionStep(
   preGifts: PriorGift[],
   deathDate: string,
-  heirs: Heir[],
   computedTax: number,
   taxBase: number,
+  taxableEstateValue: number,
 ): CorporateExemptionStepResult {
   const breakdown: CalculationStep[] = [];
   const appliedLaws: string[] = [];
@@ -49,79 +53,63 @@ export function computeCorporateExemptionStep(
     (s, g) => s + (g.corporateGiftComputedTax ?? 0),
     0,
   );
-
-  let corporateExemption:
-    | ReturnType<typeof calcCorporateExemption>
-    | undefined;
-  if (corporateGifts.length > 0 && corporateGiftComputedTax > 0) {
-    // PR 2 (2026-05-22) — 영리법인 별 분배 명세 (부표 5) 매핑.
-    // doneeId 로 corporate Heir 의 shareholders 조회. doneeId 누락 시 빈 주주 배열.
-    const perCorporateInputs = (() => {
-      // doneeId 별 corporate 사전증여 합산
-      const byCorporateId = new Map<
-        string,
-        { inheritedAmount: number; taxBase: number; computedTax: number }
-      >();
-      let unassignedAmount = 0;
-      let unassignedBase = 0;
-      let unassignedTax = 0;
-      for (const g of corporateGifts) {
-        const base = g.giftTaxBase ?? g.giftAmount;
-        const tax = g.corporateGiftComputedTax ?? 0;
-        if (g.doneeId) {
-          const prev = byCorporateId.get(g.doneeId) ?? {
-            inheritedAmount: 0,
-            taxBase: 0,
-            computedTax: 0,
-          };
-          byCorporateId.set(g.doneeId, {
-            inheritedAmount: prev.inheritedAmount + g.giftAmount,
-            taxBase: prev.taxBase + base,
-            computedTax: prev.computedTax + tax,
-          });
-        } else {
-          unassignedAmount += g.giftAmount;
-          unassignedBase += base;
-          unassignedTax += tax;
-        }
-      }
-      const items: Parameters<typeof calcCorporateExemption>[1] = {
-        perCorporateInputs: [],
-      };
-      for (const [corporateId, agg] of byCorporateId.entries()) {
-        const corporateHeir = heirs.find(
-          (h) => h.id === corporateId && h.relation === "corporate",
-        );
-        items.perCorporateInputs!.push({
-          corporateId,
-          inheritedAmount: agg.inheritedAmount,
-          taxBase: agg.taxBase,
-          computedTax: agg.computedTax,
-          shareholders: corporateHeir?.shareholders ?? [],
-        });
-      }
-      // doneeId 미설정 사전증여 — 부표 5 행 미생성 (Heir 매핑 없으면 표시 불가).
-      // 합계는 corporateGiftTaxBase·corporateGiftComputedTax 에 이미 포함되어 기본 면제 발동.
-      void unassignedAmount;
-      void unassignedBase;
-      void unassignedTax;
-      return items.perCorporateInputs!.length > 0 ? items : {};
-    })();
-
-    corporateExemption = calcCorporateExemption(
-      {
-        corporateGiftComputedTax,
-        corporateGiftTaxBase,
-        totalComputedTax: computedTax, // 할증 미포함 — PDF 책 1866
-        totalTaxBase: taxBase,
-      },
-      perCorporateInputs,
-    );
-    breakdown.push(...corporateExemption.breakdown);
-    appliedLaws.push(INH.TAXPAYER);
+  if (corporateGifts.length === 0 || corporateGiftComputedTax <= 0) {
+    return { corporateExemption: undefined, corporateGiftTaxBase, breakdown, appliedLaws };
   }
 
-  return { corporateExemption, corporateGiftTaxBase, breakdown, appliedLaws };
+  appliedLaws.push(TAX_CREDIT.GIFT_TAX_CREDIT);
+  if (taxableEstateValue <= TAX_CREDIT.GIFT_TAX_CREDIT_EXCLUSION_THRESHOLD) {
+    breakdown.push({
+      label: `영리법인 사전증여 증여세액공제 배제 — 상속세 과세가액(${taxableEstateValue.toLocaleString()}) ≤ 5억원`,
+      amount: 0,
+      lawRef: `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 단서`,
+    });
+    return { corporateExemption: undefined, corporateGiftTaxBase, breakdown, appliedLaws };
+  }
+
+  // 영리법인(doneeId)별 합산 — 배부표 ⑩c 열의 법인별 금액. doneeId 없는 증여는 집계에만 들어간다.
+  const byCorporateId = new Map<string, { inheritedAmount: number; taxBase: number; computedTax: number }>();
+  for (const g of corporateGifts) {
+    if (!g.doneeId) continue;
+    const prev = byCorporateId.get(g.doneeId) ?? { inheritedAmount: 0, taxBase: 0, computedTax: 0 };
+    byCorporateId.set(g.doneeId, {
+      inheritedAmount: prev.inheritedAmount + g.giftAmount,
+      taxBase: prev.taxBase + (g.giftTaxBase ?? g.giftAmount),
+      computedTax: prev.computedTax + (g.corporateGiftComputedTax ?? 0),
+    });
+  }
+  const perCorporateInputs = [...byCorporateId.entries()].map(([corporateId, agg]) => ({
+    corporateId,
+    ...agg,
+    shareholders: [], // §28 공제 — 주주 지분상당액 없음
+  }));
+
+  const calc = calcCorporateExemption(
+    {
+      corporateGiftComputedTax,
+      corporateGiftTaxBase,
+      totalComputedTax: computedTax, // 할증 미포함 — PDF 책 1866
+      totalTaxBase: taxBase,
+    },
+    perCorporateInputs.length > 0 ? { perCorporateInputs } : {},
+  );
+  breakdown.push(...calc.breakdown);
+  const priorGiftCreditByCorporate = calc.perCorporateBreakdown
+    ? Object.fromEntries(calc.perCorporateBreakdown.map((d) => [d.corporateId, d.exemptionAmount]))
+    : undefined;
+
+  return {
+    corporateExemption: {
+      amount: calc.amount,
+      limit: calc.limit,
+      breakdown: calc.breakdown,
+      priorGiftCreditAmount: calc.amount,
+      ...(priorGiftCreditByCorporate ? { priorGiftCreditByCorporate } : {}),
+    },
+    corporateGiftTaxBase,
+    breakdown,
+    appliedLaws,
+  };
 }
 
 // ────────────────────────────────────────────────────
@@ -129,7 +117,7 @@ export function computeCorporateExemptionStep(
 // ────────────────────────────────────────────────────
 
 export interface CorporateBequestMergeResult {
-  /** 사전증여분(현행) + 유증분 합산 결과. 유증분이 없으면 입력 그대로. */
+  /** 사전증여분(§28) + 유증분(§3의2②) 합산 결과. 유증분이 없으면 입력 그대로. */
   corporateExemption: CorporateExemptionResult | undefined;
   /** 유증분 면제세액 합 (0이면 변경 없음) */
   bequestExemptionTotal: number;
@@ -138,9 +126,10 @@ export interface CorporateBequestMergeResult {
 }
 
 /**
- * 배부 엔진이 산정한 영리법인 유증분 면제(perHeir.corporateBequestExemption)를 사전증여분 면제와 법인별로 합산한다.
- *   부표 5는 영리법인별 1장(작성방법 1) — ④ = 사전증여 + 유증 재산가액, ⑤ = 사전증여 면제 + 유증 면제 (Q-3 분리 계산 후 합산).
- *   ⑪은 합산 ⑤·④로 다시 계산한다(buildPerCorporateDetail 단일 소스).
+ * 배부 엔진이 산정한 영리법인 유증분 §3의2② 면제(perHeir.corporateBequestExemption)를 부표 5로 만들고,
+ *   사전증여분 §28 공제(prior)와 금액만 합산한다(amount — §69 기준·결정세액 단일 값).
+ *   부표 5는 영리법인별 1장(작성방법 1) — ④ = 유증 재산가액, ⑤ = 유증 면제세액(작성방법 2·3). 사전증여분은 넣지 않는다.
+ *   ⑪은 buildPerCorporateDetail 단일 소스.
  */
 export function mergeCorporateBequestExemption(
   prior: CorporateExemptionResult | undefined,
@@ -155,23 +144,14 @@ export function mergeCorporateBequestExemption(
     return { corporateExemption: prior, bequestExemptionTotal: 0, breakdown: [], warnings: [] };
   }
 
-  const perCorporate = [...(prior?.perCorporateBreakdown ?? [])];
+  const perCorporate: PerCorporateExemptionDetail[] = [];
   let bequestExemptionTotal = 0;
   const warnings: string[] = [];
   for (const { heir, row } of rows) {
     const bequestTax = row.corporateBequestExemption ?? 0;
     const bequestValue = row.directEstateAmount + row.presumedAmount;
     bequestExemptionTotal += bequestTax;
-    const idx = perCorporate.findIndex((d) => d.corporateId === heir.id);
-    const prev = idx >= 0 ? perCorporate[idx] : undefined;
-    const detail = buildPerCorporateDetail(
-      heir.id,
-      (prev?.inheritedAmount ?? 0) + bequestValue,
-      (prev?.exemptionAmount ?? 0) + bequestTax,
-      heir.shareholders ?? [],
-    );
-    if (idx >= 0) perCorporate[idx] = detail;
-    else perCorporate.push(detail);
+    perCorporate.push(buildPerCorporateDetail(heir.id, bequestValue, bequestTax, heir.shareholders ?? []));
     if (row.debtShare > 0) {
       warnings.push(
         `영리법인 ${heir.name ?? heir.id}이(가) 채무·공과금·장례비를 분담했습니다. 부담부 유증의 「유증 등 재산가액」(부표 5 ④)을 총액과 순액 중 무엇으로 볼지는 확인 필요 — 총액 ${bequestValue.toLocaleString()}원으로 계산했습니다.`,
@@ -190,7 +170,7 @@ export function mergeCorporateBequestExemption(
       amount: bequestExemptionTotal,
       lawRef: INH.TAXPAYER,
     },
-    { label: "영리법인 면제세액 합계 (사전증여분 + 유증분)", amount, lawRef: INH.TAXPAYER },
+    { label: "영리법인 관련 산출세액 차감 합계 (사전증여 §28 공제 + 유증 §3의2② 면제)", amount, lawRef: INH.TAXPAYER },
   ];
   if (paymentTotal > 0) {
     warnings.push(
@@ -205,6 +185,7 @@ export function mergeCorporateBequestExemption(
 
   return {
     corporateExemption: {
+      ...prior,
       amount,
       limit: prior?.limit ?? 0,
       breakdown: [...(prior?.breakdown ?? []), ...breakdown],

@@ -73,7 +73,7 @@ export function AggregationSummary({
               </div>
               {corporateComputedTaxTotal > 0 && (
                 <div className="flex justify-between text-xs text-indigo-700 dark:text-indigo-300">
-                  <span>↳ 영리법인 증여세 산출세액 합계 (§3의2②)</span>
+                  <span>↳ 영리법인 증여세 산출세액 상당액 합계 (§28)</span>
                   <span>{formatKRW(corporateComputedTaxTotal)}</span>
                 </div>
               )}

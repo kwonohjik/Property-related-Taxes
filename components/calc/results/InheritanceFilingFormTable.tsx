@@ -143,7 +143,7 @@ export function InheritanceFilingFormTable({
               ⓘ §13 합산 기간 도과 — 참고 표시 (상속세 과세가액에 포함되지 않음)
             </p>
             <p className="text-micro text-amber-700 dark:text-amber-400 mt-0.5">
-              상속인 10년 / 비상속인·영리법인 5년 도과 행. 영리법인은 §3의2② 면제도 미발동.
+              상속인 10년 / 비상속인·영리법인 5년 도과 행. 영리법인은 §28 공제도 미발동.
             </p>
           </div>
           <div className="overflow-x-auto">
@@ -244,7 +244,7 @@ function renderGiftRow(
         {dimmed
           ? "§13 합산 기간 도과"
           : isCorporate
-            ? "🏢 §13①2호 · §3의2② 면제"
+            ? "🏢 §13①2호 · §28 공제"
             : ""}
         {/* 조특법 특례 라벨 — §30의5⑨·§30의6⑤ 기간 무관 가산 (상속세 경로 전용) */}
         {!dimmed && !isCorporate && gift.specialTreatmentType === "startup" && (

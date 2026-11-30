@@ -69,7 +69,7 @@ export function ComputedTaxDetailCard({
               값이 0인 항은 적지 않는다. */}
           <DetailRow
             label={
-              `배부대상 산출세액 = ⑦ − 영리법인 면제 ${formatKRW(result.corporateExemption?.amount ?? 0)}` +
+              `배부대상 산출세액 = ⑦ − 영리법인 공제·면제 ${formatKRW(result.corporateExemption?.amount ?? 0)}` +
               (nonPayerNaturalGiftCredit > 0
                 ? ` − 상속인 외 자 증여세액공제 ${formatKRW(nonPayerNaturalGiftCredit)}`
                 : "")

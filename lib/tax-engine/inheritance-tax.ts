@@ -202,14 +202,14 @@ export function calcInheritanceTax(
   if (genSkip.lawApplied) allLaws.add(INH.GENERATION_SKIP);
 
   // ─────────────────────────────────────────────
-  // STEP 10: 영리법인 §3의2② 면제 (Phase B) — inheritance-corporate-exemption-step.ts 분리
+  // STEP 10: 영리법인 사전증여 §28 증여세액공제 — inheritance-corporate-exemption-step.ts 분리
   // ─────────────────────────────────────────────
   const corpStep = computeCorporateExemptionStep(
     preGifts,
     input.deathDate,
-    input.heirs,
     computedTax,
     taxBase,
+    taxableEstateValue,
   );
   let corporateExemption = corpStep.corporateExemption; // STEP 13.2에서 유증분 합산
   const { corporateGiftTaxBase } = corpStep;
