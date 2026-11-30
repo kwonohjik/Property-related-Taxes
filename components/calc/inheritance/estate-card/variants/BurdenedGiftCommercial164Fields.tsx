@@ -94,7 +94,17 @@ export function BurdenedGiftCommercial164Fields({ item, bgt, set, jibun, transfe
           timePointLabel="취득당시 의제취득일"
         />
         <FieldCard label="취득시(의제취득일 1985.1.1.) 건물 기준시가" unit="원" hint="㎡당 단가 × 연면적(보정계수 반영) = 건물 기준시가 총액">
-          <CurrencyInput label="" value={bgt.c164BuildingStdPriceAtAcq ?? ""} onChange={(v) => set({ c164BuildingStdPriceAtAcq: v })} hideUnit data-testid="bg-c164-bld-acq" />
+          {/* 직접 수정하면 계산기가 산정한 값이 아니게 되므로 §164⑤ 준용 확인을 같은 patch로 해제한다 —
+              계획서 building-std-price-modal-multipoint.plan.md §7 Q-1(양도세 `buildAcqBuildingStdEditPatch`와 같은 규칙, 리뷰 F-31). */}
+          <CurrencyInput
+            label=""
+            value={bgt.c164BuildingStdPriceAtAcq ?? ""}
+            onChange={(v) =>
+              set(bgt.c164AcqBuildingStdBy164_5 ? { c164BuildingStdPriceAtAcq: v, c164AcqBuildingStdBy164_5: undefined } : { c164BuildingStdPriceAtAcq: v })
+            }
+            hideUnit
+            data-testid="bg-c164-bld-acq"
+          />
         </FieldCard>
         <div className="flex justify-end">
           <BuildingStdPriceModalButton
