@@ -414,25 +414,26 @@ describe("D3 용도지수 51항목 체계 (2012 단독)", () => {
 });
 
 describe("D3 용도지수 46항목 체계 (2011 단독)", () => {
-  // 단란+유흥+유원+카지노+무도장 통합#13·주점영업#14. #43 원본 건너뜀. 동·식물관련 행 원본 부재(#46까지)
+  // 단란+유흥+유원+카지노+무도장 통합#13·주점영업#14.
+  // 꼬리 #43~#46 은 고시 제2010-38호 6쪽 원문으로 정정(F-9, 2026-11-30) — 종전 「#43 건너뜀·동식물 행 부재」는 교재 부록 전사 결손.
   it("2011: 아파트=110 / 통합위락(#13)=120 / 주점영업(#14)=100 / 무도학원(#15)=80", () => {
     expect(resolveUsageIndex(2011, 1)).toBe(110);
     expect(resolveUsageIndex(2011, 13)).toBe(120);
     expect(resolveUsageIndex(2011, 14)).toBe(100);
     expect(resolveUsageIndex(2011, 15)).toBe(80);
   });
-  it("2011: 종합병원(#22)=120 / 장례식장(#24)=110 / 냉동공장+아파트형공장+발전소(#37)=90 / 주차장(#46)=60", () => {
+  it("2011: 종합병원(#22)=120 / 장례식장(#24)=110 / 냉동공장+아파트형공장+발전소(#37)=90 / 주차장(#45)=60", () => {
     expect(resolveUsageIndex(2011, 22)).toBe(120);
     expect(resolveUsageIndex(2011, 24)).toBe(110);
     expect(resolveUsageIndex(2011, 37)).toBe(90);
-    expect(resolveUsageIndex(2011, 46)).toBe(60);
+    expect(resolveUsageIndex(2011, 45)).toBe(60); // F-9: 고시상 주차장은 #45(종전 #46은 한 칸 밀린 전사)
   });
-  it("2011 #43 원본 건너뜀 → undefined / listUsageOptions = 45항목(#1~46 중 #43 제외)", () => {
-    expect(resolveUsageIndex(2011, 43)).toBeUndefined();
+  it("2011 #43 분뇨처리시설 등=60 / listUsageOptions = 46항목(#1~46) — F-9 고시 원문 정정", () => {
+    expect(resolveUsageIndex(2011, 43)).toBe(60);
     const opts = listUsageOptions(2011);
-    expect(opts.length).toBe(45);
+    expect(opts.length).toBe(46);
   });
-  it("2011 기계식주차 = 5,000,000 · 20년 (원본 IV행 부재, 2012 동일)", () => {
+  it("2011 기계식주차 = 5,000,000 · 20년 (고시 제2010-38호 IV #47, 2012 동일)", () => {
     expect(resolveMechParkingFormula(2011)).toEqual({ unitPrice: 5_000_000, durableYears: 20 });
   });
 });
@@ -534,7 +535,7 @@ describe("D3 용도지수 44항목 체계 (2007·2006·2005)", () => {
 });
 
 describe("D3 용도지수 41/39항목 체계 (2003·2004 / 2001·2002 공통표)", () => {
-  // (23) 2003·2004 공통: #1~40 + 기계식 #41. 목욕장 #28만 별도. ⚠️ #30 화장시설 페이지 경계 누락.
+  // (23) 2003·2004 공통: #1~40 + 기계식 #41. 목욕장 #28 단일 행(면적 구간 없음). ⚠️ #30 화장시설 페이지 경계 누락.
   it("2003·2004 동일 지수: 아파트=110 / 목욕장3000(#28)=110 / 근생(#29)=90 / 냉동공장(#31)=90 / 축사(#40)=40", () => {
     for (const y of [2003, 2004]) {
       expect(resolveUsageIndex(y, 1)).toBe(110);

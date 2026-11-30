@@ -7,7 +7,7 @@
  * mode === "inheritance"이고 heirs 있을 때만 호출.
  *
  * 정책:
- *   - corporate 제외 자연인 1명 이상 필요 (hasDistributableHeir)
+ *   - 영리법인 외 분배 대상 1명 이상 필요 (hasDistributableHeir) · 영리법인도 유증 대상으로 노출(includeForProfitCorporate)
  *   - 평가액 0이면 disabled
  *   - 토글 ON 시 첫 자연인 상속인에게 전액 자동 채움
  *   - 합계 검증은 HeirAllocationInput 내부에서 rose 경고
@@ -62,7 +62,7 @@ export function HeirAllocationToggleSection({
       lawLinks="상증법"
       tone="violet"
       title="협의분할 직접 입력"
-      description="법정상속분(민법 §1009) 대신 상속인·수유자에게 직접 분배(민법 §1013·§1073) · 영리법인 제외"
+      description="법정상속분(민법 §1009) 대신 상속인·수유자에게 직접 분배(민법 §1013·§1073) · 영리법인 유증분은 §3의2② 면제"
       disabled={isDisabled}
       disabledReason={disabledReason}
       checked={!!item.heirAllocations}
@@ -84,6 +84,7 @@ export function HeirAllocationToggleSection({
         heading={null}
         showAreaInput={showAreaInput}
         flush
+        includeForProfitCorporate
       />
     </ToggleCard>
   );

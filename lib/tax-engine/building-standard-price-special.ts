@@ -24,6 +24,8 @@ import {
   resolveWallessRate,
   resolveWallessNo,
   normalUseRatioError,
+  isResidentialUsage,
+  isApartmentUsage,
 } from "./data/building-standard-price";
 import type { SpecialAdjustmentFeatures } from "./types/building-standard-price.types";
 
@@ -41,6 +43,28 @@ export interface AdjustmentContext {
   isApartment: boolean;
   /** 구조키 — II 최고층수 "통나무조(solid_wood) 적용 제외"(원본 비고) 판정용. 미지정 시 제외 안 함 */
   structureKey?: string;
+}
+
+/**
+ * 단일(비복합) 건물의 조정률 ctx — 엔진 산정·echo·섹션 칩·모달 미리보기가 **한 함수**로 만든다(F-6).
+ * 주거·아파트는 **용도번호로 판정**하고 사용자 플래그는 보조다(F-09 — 모달 미개봉 시 플래그는 false).
+ * 2001~2002 는 #1 이 「단독주택·아파트」 통합이라 아파트 여부를 번호로 못 가른다 ⇒ 플래그 정본.
+ * 연도·용도번호가 없으면(화면 미선택) 플래그만 본다.
+ */
+export function resolveAdjustmentContext(args: {
+  year?: number;
+  usageNo?: number;
+  isResidential?: boolean;
+  isApartment?: boolean;
+  structureKey?: string;
+}): AdjustmentContext {
+  const { year, usageNo } = args;
+  const known = year !== undefined && usageNo !== undefined && usageNo > 0;
+  return {
+    isResidential: (known && isResidentialUsage(year, usageNo)) || !!args.isResidential,
+    isApartment: (known ? isApartmentUsage(year, usageNo) : undefined) ?? !!args.isApartment,
+    structureKey: args.structureKey,
+  };
 }
 
 interface AdjustmentSelection {
@@ -69,6 +93,7 @@ export function selectSpecialAdjustment(
 
   // II 최고층수/연면적/지능형: 해당 항목 중 가장 높은 지수 1개
   // 최고층수: 통나무조(solid_wood) 적용 제외(원본 II 비고) · 주거용은 아파트만 적용
+  // 연면적·지능형: 주거용 미적용
   const groupII: { no: number; rate: number }[] = [];
   if (
     features.maxFloors !== undefined &&
@@ -80,7 +105,10 @@ export function selectSpecialAdjustment(
   if (!ctx.isResidential && floorArea > 0) {
     groupII.push({ no: resolveGrossAreaNo(floorArea), rate: resolveGrossAreaRate(floorArea) });
   }
-  if (features.intelligentBuildingGrade !== undefined) {
+  // 지능형: 주거용(아파트 포함) 미적용 — 고시 제11조 구분 II 적용범위 「주거용건물은 아파트에 한해
+  // 최고층수기준만 적용한다」, 2026 해설 적용요령 (4) 「주거용건물에 대해서는 건물 연면적,
+  // 인텔리전트시스템빌딩 조정률을 적용하지 아니한다」(F-5)
+  if (!ctx.isResidential && features.intelligentBuildingGrade !== undefined) {
     groupII.push({
       no: features.intelligentBuildingGrade === "1-2" ? 15 : 14,
       rate: INTELLIGENT_BUILDING_RATE[features.intelligentBuildingGrade],

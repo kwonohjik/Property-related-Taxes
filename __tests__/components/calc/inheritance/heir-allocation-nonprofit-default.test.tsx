@@ -28,7 +28,7 @@ const heirs: Heir[] = [
 ];
 
 describe("[비영리법인·기본값·2열] HeirAllocationInput", () => {
-  it("U-1: 비영리법인 포함 / 영리법인 제외", () => {
+  it("U-1: 기본값(채무·추정·비과세 배분) — 비영리법인 포함 / 영리법인 제외", () => {
     render(
       <HeirAllocationInput
         allocations={[]}
@@ -70,6 +70,21 @@ describe("[비영리법인·기본값·2열] HeirAllocationInput", () => {
     expect(onChange).toHaveBeenCalledWith([
       { heirId: "h-son1", amount: 300_000_000 },
     ]);
+  });
+
+  it("U-4: 상속재산 유증(includeForProfitCorporate) → 영리법인도 분배 후보 (§3의2② 면제는 엔진)", () => {
+    render(
+      <HeirAllocationInput
+        allocations={[]}
+        expectedTotal={300_000_000}
+        heirs={heirs}
+        onChange={vi.fn()}
+        includeForProfitCorporate
+      />,
+    );
+    const rows = screen.getByTestId("heir-allocation-rows");
+    expect(within(rows).getAllByRole("button").length).toBe(3);
+    expect(within(rows).getByText(/○○주식회사/)).toBeTruthy();
   });
 
   it("U-3: 2열 그리드 레이아웃", () => {
