@@ -146,7 +146,8 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
     return {
       ...base,
       ...(transferSectionLabel ? { secondPointFirstNotice: true } : {}),
-      ...(compositeWins ? { crossYearSameAdjust: false } : {}),
+      // 최초고시 모드는 §164⑧ 자체를 적용하지 않는다 — 복원분 opt-in 은 계산에 안 쓰이는 채 토글만 남으므로 끈다.
+      ...(compositeWins || transferSectionLabel ? { crossYearSameAdjust: false } : {}),
       // 상속·증여 평가연도는 eventDate에서 단일 도출(factory=normalize=UI 일치)
       valuationYear: deriveYearFromEventDate(base.eventDate),
     };

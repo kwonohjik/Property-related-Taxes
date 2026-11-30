@@ -559,6 +559,9 @@ export function calcBuildingStandardPrice(
     const formula = input.sameYearFormula ?? "prev";
     // 나목 요건 위반(보유월수 > 조정월수) — 계산하면 양도당시 기준시가가 새 기준시가를 넘는다.
     // 양도세 경로(transfer-tax-same-period-step)와 같은 술어. 법문에 없는 clamp 대신 거부한다.
+    // ※ 양도세 경로는 no-op(⑧ 차단이 사유를 말함)이지만 여기는 throw — 이 엔진은 ⑧ 이 막은 입력만 받는다.
+    //   과거 UI 에는 이 차단이 없어 저장된 스냅샷을 계산서·PDF 가 재계산할 때 throw → 그 항목만 생략된다
+    //   (`buildBuildingStdReportsFromInput` try/catch). 요건 위반 금액을 다시 내는 것보다 생략이 낫다.
     if (isSecondFormulaRequirementViolated(formula, input.holdingMonths, adjustMonths)) {
       throw new BuildingStdPriceError(
         `동일조정기간 제2산식(소득세법 시행규칙 §80①1호나목): 보유월수(${input.holdingMonths})가 조정월수(${adjustMonths})보다 큽니다 — ` +

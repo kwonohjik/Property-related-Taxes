@@ -11,6 +11,7 @@ import { toEngineInput, initialBuildingStdPriceForm } from "@/lib/calc/building-
 import type { BuildingStdPriceFormState } from "@/lib/calc/building-std-price-form";
 import { validateBuildingStdPriceForm } from "@/lib/calc/building-std-price-validate";
 import { calcBuildingStandardPrice } from "@/lib/tax-engine/building-standard-price";
+import { isSec1648Applied } from "@/lib/calc/building-std-price-sec1648";
 
 function form(over: Partial<BuildingStdPriceFormState> = {}): BuildingStdPriceFormState {
   return {
@@ -177,5 +178,48 @@ describe("F-12 최초고시 시점 모드 — 취득연도 = 최초고시연도�
     const f = phdForm({ transferYear: "2011", crossYearSameAdjust: true });
     expect(validateBuildingStdPriceForm(f)).toBeNull();
     expect(toEngineInput(f).holdingMonths).toBeUndefined();
+  });
+});
+
+describe("술어 단위 — 제외 모드(복합구조·최초고시)는 opt-in·동일연도 모두 끈다", () => {
+  const base = { taxType: "transfer", isMechanicalParking: false, apartmentConversionMode: false } as const;
+
+  it("★ 복합구조 + opt-in + 연도교차 → 적용 아님(복합 제외가 술어 안에 있다)", () => {
+    expect(
+      isSec1648Applied({
+        ...base,
+        compositeMode: true,
+        secondPointFirstNotice: false,
+        crossYearSameAdjust: true,
+        acquisitionYear: "2020",
+        transferYear: "2021",
+      }),
+    ).toBe(false);
+  });
+
+  it("★ 복합구조 + 동일연도 → 적용 아님", () => {
+    expect(
+      isSec1648Applied({
+        ...base,
+        compositeMode: true,
+        secondPointFirstNotice: false,
+        crossYearSameAdjust: false,
+        acquisitionYear: "2020",
+        transferYear: "2020",
+      }),
+    ).toBe(false);
+  });
+
+  it("역방향 — 복합 아님·최초고시 아님이면 opt-in 연도교차는 적용", () => {
+    expect(
+      isSec1648Applied({
+        ...base,
+        compositeMode: false,
+        secondPointFirstNotice: false,
+        crossYearSameAdjust: true,
+        acquisitionYear: "2020",
+        transferYear: "2021",
+      }),
+    ).toBe(true);
   });
 });

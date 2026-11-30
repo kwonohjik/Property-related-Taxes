@@ -5,7 +5,7 @@
  * 여기서는 화면이 같은 술어를 쓰는지만 본다: 숨은 칸을 요구하지 않고, 서로 지원하지 않는 두 토글이 함께 켜지지 않는다.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { BuildingStdPriceForm } from "@/components/calc/building-std-price/BuildingStdPriceForm";
 import type { BuildingStdPriceFormState } from "@/lib/calc/building-std-price-form";
 
@@ -77,7 +77,59 @@ describe("F-15 양도 복합구조 × 연도교차 §164⑧", () => {
   });
 });
 
+describe("F-15 보정 — 세션 내 경로로 두 플래그가 함께 켜지지 않는다", () => {
+  it("★ 같은 해(opt-in 숨김)에서 복합을 켠 뒤 연도교차로 돌려도 §164⑧ 토글은 꺼져 있다", async () => {
+    // 복원분: 연도교차에서 켠 opt-in 이 이월된 채 같은 해로 바뀐 상태(토글은 숨김, 복합은 활성)
+    renderWith({ acquisitionYear: "2020", transferYear: "2020", crossYearSameAdjust: true });
+    expect(screen.queryByRole("switch", { name: SEC1648 })).toBeNull();
+    expect(isDisabled(COMPOSITE)).toBe(false);
+    fireEvent.click(screen.getByRole("switch", { name: COMPOSITE }));
+    expect(screen.getByRole("switch", { name: COMPOSITE }).getAttribute("aria-checked")).toBe("true");
+
+    // 양도연도를 2021 로 — 연도교차 창
+    const transferSection = screen.getByTestId("bsp-section-transfer");
+    const trigger = within(transferSection).getAllByRole("combobox")[0];
+    fireEvent.pointerDown(trigger, { button: 0, pointerType: "mouse" });
+    fireEvent.mouseDown(trigger, { button: 0 });
+    fireEvent.click(trigger);
+    const option = await screen.findByRole("option", { name: "2021년" });
+    fireEvent.pointerMove(option, { pointerType: "mouse" });
+    fireEvent.mouseMove(option);
+    fireEvent.pointerDown(option, { button: 0, pointerType: "mouse" });
+    fireEvent.mouseDown(option, { button: 0 });
+    fireEvent.pointerUp(option, { pointerType: "mouse" });
+    fireEvent.mouseUp(option, { button: 0 });
+    fireEvent.click(option);
+    await new Promise((r) => setTimeout(r, 50));
+
+    const toggle = screen.getByRole("switch", { name: SEC1648 });
+    expect(toggle.getAttribute("aria-checked")).toBe("false");
+    expect(isDisabled(SEC1648)).toBe(true);
+    expect(screen.queryByText(SEC1648_SECTION)).toBeNull();
+  });
+});
+
 describe("F-12 최초고시 시점 모드", () => {
+  it("★ 복원분에 켜진 opt-in 은 정규화되어 §164⑧ 토글이 보이지 않는다(적용 라벨인데 효과 없는 토글 금지)", () => {
+    renderWith({ acquisitionYear: "2004", transferYear: "2005", crossYearSameAdjust: true }, "최초고시 시점");
+    expect(screen.queryByRole("switch", { name: SEC1648 })).toBeNull();
+  });
+
+  it("★ 단일시점(양도) 최초고시 모달의 안내문은 §164⑧ 환산을 언급하지 않는다", () => {
+    renderWith(
+      { acquisitionYear: "2004", transferYear: "2005", singleTimePoint: "transfer" },
+      "최초고시 시점",
+    );
+    const note = screen.getByTestId("bsp-transfer-only-note");
+    expect(note.textContent).not.toContain("환산해 쓰므로");
+    expect(note.textContent).toContain("적용하지 않");
+  });
+
+  it("역방향 — 양도 단일시점 안내문은 종전대로 §164⑧ 환산을 말한다", () => {
+    renderWith({ acquisitionYear: "2004", transferYear: "2005", singleTimePoint: "transfer" });
+    expect(screen.getByTestId("bsp-transfer-only-note").textContent).toContain("환산해 쓰므로");
+  });
+
   it("★ 취득연도 = 최초고시연도여도 §164⑧ 섹션·rose 안내가 열리지 않고 최초고시 칸이 있다", () => {
     renderWith({ acquisitionYear: "2010", transferYear: "2010" }, "최초고시 시점");
     expect(screen.queryByText(SEC1648_SECTION)).toBeNull();
