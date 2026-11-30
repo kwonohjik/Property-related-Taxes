@@ -206,9 +206,19 @@ export function ThreePointStandardPriceInput(props: ThreePointStandardPriceInput
    * 토지 취득일, 건물 기준시가·batch는 건물 취득일. `transfer-phd-building-stdprice-calculator`
    * T9가 이 계약을 고정한다). ① 취득시 블록이 채우는 `landPricePerSqmAtAcq`는 **토지 취득일**
    * 기준연도 값이므로, 두 기준연도가 다르면 그대로 쓸 수 없다 — 비우고 조회 필드로 연다.
+   *
+   * 토지 쪽 연도는 칸이 **실제로 채운 연도**다(결정 5): 자동 모드 `PointBlock`은 당해분 재조회로 채우면 그 연도를
+   * 연도 칸에 남긴다. 그 칸 연도로 비교해야 토지 취득일 기준 당해분(예: 토지 5/10 · 2025년분 4/30 공시)을 아직
+   * 공시 전인 건물 취득일(4/20)의 위치지수로 넘기지 않는다. 건물 쪽은 공시일 기록이 없어 고정 경계 그대로다.
+   * 두 취득일이 같으면 같은 연도가 맞으니 종전 판정, 수동 연도도 종전 판정(고른 연도를 그대로 싣는다).
    */
   const acqLandRefDate = props.acqLandReferenceDate ?? props.acquisitionDate;
-  const acqLandYearShared = sameLandPriceYear(props.acquisitionDate, acqLandRefDate);
+  const acqLandFilledYear = props.landPriceYearAtAcqIsManual ? undefined : Number(props.landPriceYearAtAcq) || undefined;
+  const acqBuildingLandPriceYear = landPriceYearOf(props.acquisitionDate);
+  const acqLandYearShared =
+    acqLandFilledYear == null || acqBuildingLandPriceYear == null || acqLandRefDate === props.acquisitionDate
+      ? sameLandPriceYear(props.acquisitionDate, acqLandRefDate)
+      : acqLandFilledYear === acqBuildingLandPriceYear;
   const acqPre2001Track = isAcq2001LocationIndexTrack(acqYear);
   const acqLandPriceSplit = !acqPre2001Track && !acqLandYearShared;
   const batchPoints = [

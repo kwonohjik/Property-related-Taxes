@@ -18,6 +18,9 @@
  */
 
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import type { LandPriceFillField } from "@/lib/stores/calc-wizard-asset";
+import type { LandPriceFillKey } from "@/lib/stores/calc-wizard-asset";
+import type { LandPriceFill } from "@/lib/utils/land-price-year";
 import type {
   MultiPointStdPriceApply,
   StdPricePointSpec,
@@ -37,14 +40,77 @@ export function commercialAcqYear(acquisitionDate: string | undefined): number |
 /**
  * 개별공시지가 **기준연도**(매년 5/31 공시 — 그 이전 날짜면 전년도).
  *
- * 상위 화면 `LandPriceLookupField`가 자동 선택하는 연도와 같은 규칙이다. 건물기준시가 고시
- * 체계 연도(`commercialAcqYear`)와는 **다른 축**이라 섞어 쓰면 라벨·값의 연도가 어긋난다.
+ * 상위 화면 `LandPriceLookupField`가 조회 **전에** 추천하는 연도와 같은 규칙이다(고정 경계). 조회 뒤에는 다를 수
+ * 있다 — `LandPriceLookupField`·`StandardPriceInput`(토지 자동 모드)은 당해분의 실제 공시일 ≤ 기준일이면 당해분으로
+ * 바꿔 채운다(리뷰 G-1 (나)). 이 함수는 실제 공시일을 모르므로 그 경우 칸에 채워진 값보다 한 해 앞을 가리킨다 —
+ * 칸 값의 연도가 필요하면 조회 기록을 읽는 `filledLandPriceYearOf`·`applicableLandPriceYear`를 쓴다(결정 5).
+ * 건물기준시가 고시 체계 연도(`commercialAcqYear`)와는 **다른 축**이라 섞어 쓰면 라벨·값의 연도가 어긋난다.
  * 미완성 날짜는 undefined.
  */
 export function landPriceYearOf(date: string | undefined): number | undefined {
   if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return undefined;
   const y = recommendLandPriceYear(date);
   return Number.isFinite(y) ? y : undefined;
+}
+
+/**
+ * 칸 값이 조회로 채운 값 그대로일 때만 그 조회 기록(`AssetForm[`${칸}LookupFill`]` · `landPriceFillOf`) — 아니면 undefined.
+ * 칸을 직접 고쳤거나 다른 칸이 덮었으면 기록의 연도는 칸 값의 연도가 아니다.
+ */
+export function validLandPriceFill(fill: LandPriceFill | undefined, price: string | undefined): LandPriceFill | undefined {
+  return fill && price && fill.price === price && /^\d{4}$/.test(fill.year) ? fill : undefined;
+}
+
+/**
+ * 칸 값(`price`)의 공시지가 기준연도 — 조회로 채운 값 그대로면 **채운 연도**, 모르면 종전 고정 경계(`landPriceYearOf(date)`).
+ * 일괄 계산기 시점 spec의 `landPriceYear`(prefill 값의 라벨)를 칸이 실제로 채운 연도와 맞춘다(결정 5).
+ * prefill이 빈 시점은 채운 값이 없으니 고정 경계 그대로다.
+ */
+export function filledLandPriceYearOf(
+  date: string | undefined,
+  price: string | undefined,
+  fill: LandPriceFill | undefined,
+): number | undefined {
+  const f = validLandPriceFill(fill, price);
+  return f ? Number(f.year) : landPriceYearOf(date);
+}
+
+/**
+ * `date` 시점에 적용되는 공시지가 기준연도 — 고정 경계에서 시작해, 칸 조회 기록이 `date` 연도분의 **실제** 공시일을
+ * 알고 그 날 ≤ `date`이면 `date` 연도로 올린다(리뷰 G-1 (나) `LandPriceLookupField`·`useStandardPriceLookup`과 같은 상향).
+ * 공시일을 모르면 고정 경계 그대로. 미완성 날짜는 undefined.
+ */
+export function applicableLandPriceYear(date: string | undefined, fill?: LandPriceFill): number | undefined {
+  const y = landPriceYearOf(date);
+  if (y == null || !fill) return y;
+  const dy = date!.slice(0, 4);
+  if (y >= Number(dy)) return y;
+  const notice = fill.year === dy ? fill.notice : fill.probe?.year === dy ? fill.probe.notice : "";
+  return /^\d{8}$/.test(notice) && notice <= date!.replace(/-/g, "") ? Number(dy) : y;
+}
+
+/** 칸(`field`)의 조회 기록 — 칸 값과 맞는지는 읽는 쪽(`validLandPriceFill`·`filledLandPriceYearOf`)이 본다. */
+export function landPriceFillOf(
+  asset: Partial<Pick<AssetForm, LandPriceFillKey>>,
+  field: LandPriceFillField,
+): LandPriceFill | undefined {
+  return asset[`${field}LookupFill` as LandPriceFillKey];
+}
+
+/**
+ * 토지 공시지가 칸 조회 → 값과 그 칸의 조회 기록을 **한 patch**로(연속 setter의 stale spread 방지 — 단일 배치 patch 규율).
+ * 기록은 칸마다 평면 키라 다른 칸의 기록을 싣지 않는다 — 같은 자산의 두 칸 조회가 겹쳐도 늦게 끝난 patch가 먼저 끝난
+ * 칸의 기록을 지우지 않는다(자산 patch는 얕은 병합).
+ */
+export function landPriceFillPatch(field: LandPriceFillField, value: string, fill: LandPriceFill): Partial<AssetForm> {
+  return { [field]: value, [`${field}LookupFill` as LandPriceFillKey]: fill } as Partial<AssetForm>;
+}
+
+/** 취득시 토지 칸(`standardPricePerSqmAtAcq`)의 유효한 조회 기록 — `sharesAcqLandPriceYear` 두 번째 인자. */
+export function acqLandPriceFillOf(
+  asset: Pick<AssetForm, "standardPricePerSqmAtAcq" | "standardPricePerSqmAtAcqLookupFill">,
+): LandPriceFill | undefined {
+  return validLandPriceFill(asset.standardPricePerSqmAtAcqLookupFill, asset.standardPricePerSqmAtAcq);
 }
 
 /**
@@ -58,11 +124,18 @@ export function landPriceYearOf(date: string | undefined): number | undefined {
  * 판정 축이 "취득일이 같은가"가 **아니라** "기준연도가 같은가"인 이유: 5/31 공시 규칙상
  * 2022-01-10과 2022-03-05는 둘 다 2021년 기준으로 같은 공시지가를 쓴다.
  * 판정 불가(날짜 미완성)면 `true` — 종전 동작을 유지한다.
+ *
+ * `landFill`(토지 칸의 유효한 조회 기록 — `acqLandPriceFillOf`)이 있으면 고정 경계로 다시 계산하지 않는다(결정 5):
+ * 토지 쪽 = 칸이 **실제로 채운 연도**, 건물 쪽 = 건물 취득일에 적용되는 연도(`applicableLandPriceYear` — 기록이
+ * 아는 실제 공시일로 당해분 상향). 기록이 없으면(직접 입력·옛 이력) 종전 두 날짜의 고정 경계 비교 그대로.
  */
 export function sharesAcqLandPriceYear(
   asset: Pick<AssetForm, "acquisitionDate" | "landAcquisitionDate">,
+  landFill?: LandPriceFill,
 ): boolean {
-  return sameLandPriceYear(asset.acquisitionDate, asset.landAcquisitionDate);
+  if (!landFill) return sameLandPriceYear(asset.acquisitionDate, asset.landAcquisitionDate);
+  const building = applicableLandPriceYear(asset.acquisitionDate, landFill);
+  return building == null || building === Number(landFill.year);
 }
 
 /**

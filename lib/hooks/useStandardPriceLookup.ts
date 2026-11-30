@@ -7,7 +7,7 @@
  * API: /api/address/standard-price?jibun=&propertyType=&year=&dong=&ho=
  */
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 export interface LookupMsg {
   text: string;
@@ -25,18 +25,25 @@ interface LookupOptions {
   dong?: string;
   /** 공동주택 호수 (선택) */
   ho?: string;
+  /**
+   * 기준일(YYYY-MM-DD) — 주면 요청 연도가 기준일 연도보다 앞일 때 당해분을 한 번 더 조회해,
+   * 실제 공시일 ≤ 기준일로 확인되면 당해분으로 채운다(리뷰 G-1 (나) · 사용자 결정 2026-11-30 결정 2).
+   * 호출부가 **자동 모드**일 때만 넘긴다(토지 결정 2 · 주택 결정 4) — 수동 모드는 고른 연도 그대로(경고만).
+   */
+  currentYearIfPublishedBy?: string;
 }
 
 /**
  * 날짜와 물건 유형으로 공시가격 기본 조회 연도 계산
  * dateStr 미지정 시 오늘 날짜 기준
- * 주택: 공시일 4.29 이전이면 전년도 / 토지: 5.31 이전이면 전년도
+ * 주택: 4.30 전이면 전년도 / 토지: 5.31 전이면 전년도 — 법정 공시기한 당일 = 당해분.
+ * 경계는 `recommendHousingPriceYear`·`recommendLandPriceYear`(lib/utils/land-price-year.ts)와 같다 — 근거는 그쪽 주석.
  */
 export function getDefaultPriceYear(dateStr: string, propertyType: string): string {
   const ref = dateStr && dateStr.length >= 10 ? dateStr : new Date().toISOString().slice(0, 10);
   const year = parseInt(ref.slice(0, 4));
   const mmdd = ref.slice(5, 7) + ref.slice(8, 10);
-  const cutoff = propertyType === "land" || propertyType === "land_farmland" ? "0531" : "0429";
+  const cutoff = propertyType === "land" || propertyType === "land_farmland" ? "0531" : "0430";
   return mmdd < cutoff ? String(year - 1) : String(year);
 }
 
@@ -48,6 +55,24 @@ export function getDefaultPriceYear(dateStr: string, propertyType: string): stri
 export function isNoticeAfterReference(noticeDate: string, referenceDate: string): boolean {
   const ref = (referenceDate ?? "").replace(/-/g, "");
   return ref.length === 8 && noticeDate.length === 8 && noticeDate > ref;
+}
+
+/**
+ * 당해분 확인 조회 응답의 **실제** 공시일(YYYYMMDD) — 쓸 수 없는 응답이면 null(리뷰 G-1 (나)).
+ * 응답 연도 = 요청한 당해 연도 · 가격 있음 · 공시일이 실제값(추정 아님)일 때만 돌려준다.
+ * 기준일과의 비교(`isNoticeAfterReference`)는 호출부가 한다 — `LandPriceLookupField`·이 훅·`HousingStdPriceLookupField`·
+ * `PointBlock`(3시점)이 같은 판정을 쓴다. 개별주택 추정 공시일(`announcedDateEstimated`)은 확인 불가라 null이다.
+ * NED `pblntfDe`는 "YYYY-MM-DD"(2026-11-30 실호출) — 대시를 걷어 비교한다.
+ */
+export function currentYearNoticeDate(
+  ok: boolean,
+  json: { error?: unknown; price?: number; pricePerSqm?: number; year?: unknown; announcedDate?: unknown; announcedDateEstimated?: boolean } | null | undefined,
+  currentYear: string,
+): string | null {
+  if (!ok || !json || json.error || json.announcedDateEstimated) return null;
+  if (!((json.price ?? json.pricePerSqm ?? 0) > 0) || String(json.year ?? "") !== currentYear) return null;
+  const d = String(json.announcedDate ?? "").replace(/-/g, "");
+  return /^\d{8}$/.test(d) ? d : null;
 }
 
 export function useStandardPriceLookup(defaultPropertyType = "housing") {
@@ -62,6 +87,18 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
   const [noticeDate, setNoticeDate] = useState<string>("");
   /** 마지막 land 조회의 필지면적(㎡). await lookup() 직후 동기적으로 읽어 면적 자동 채움에 사용. */
   const lastAreaRef = useRef<number | null>(null);
+  /** 마지막 조회로 채운 연도 — 당해분으로 바꿔 채웠으면 당해 연도. await lookup() 직후 동기적으로 읽는다. */
+  const lastYearRef = useRef<string>("");
+  /**
+   * 조회 순번 — `lookup`이 시작할 때와 `invalidate()`가 불릴 때 올린다. await 뒤 순번이 바뀌었으면
+   * 그 응답은 낡은 입력(바뀌기 전 기준일·연도)으로 받은 것이라 칸·연도·메시지에 반영하지 않는다
+   * (늦게 온 응답이 새 기준일로 다시 정한 연도를 옛 기준일의 당해 연도로 덮지 않게).
+   */
+  const seqRef = useRef(0);
+  /** 조회 입력(기준일·연도 기준)이 바뀌었을 때 호출부가 부른다 — 진행 중 조회의 응답을 버린다. */
+  const invalidate = useCallback(() => {
+    seqRef.current += 1;
+  }, []);
 
   async function lookup(opts: LookupOptions): Promise<number | null> {
     if (!opts.jibun) {
@@ -69,9 +106,11 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
       return null;
     }
 
+    const seq = ++seqRef.current;
     setLoading(true);
     setMsg(null);
     lastAreaRef.current = null;
+    lastYearRef.current = "";
 
     try {
       const apiType = opts.propertyType === "land_farmland" ? "land" : opts.propertyType;
@@ -85,7 +124,7 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
       if (opts.ho) params.set("ho", opts.ho);
 
       const res = await fetch(`/api/address/standard-price?${params}`);
-      const data = await res.json();
+      let data = await res.json();
 
       if (!res.ok) {
         setMsg({ text: data?.error?.message ?? "공시가격 조회 실패", kind: "err" });
@@ -93,12 +132,43 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
         return null;
       }
 
+      let filledYear = lookupYear;
+      let upgraded = false;
+      const ref = opts.currentYearIfPublishedBy ?? "";
+      const refYear = /^\d{4}-\d{2}-\d{2}$/.test(ref) ? ref.slice(0, 4) : "";
+      /**
+       * 앞 연도 조회인데 당해분이 기준일 현재 이미 공시됐으면 당해분을 쓴다(리뷰 G-1 (나) — `LandPriceLookupField`와 같은 처리).
+       * 고정 경계(토지 5/31·주택 4/30)는 법정기한일 뿐이라 실제 공시일이 빠른 해는 그 사이 기준일에 전년도가 추천된다.
+       * 응답 공시일 ≤ 기준일로 **확인될 때만** 바꾼다 — 확인 실패·미확인이면 앞 연도 값을 그대로 쓴다.
+       */
+      if ((data.price ?? data.pricePerSqm ?? 0) > 0 && refYear && Number(lookupYear) < Number(refYear)) {
+        try {
+          params.set("year", refYear);
+          const curRes = await fetch(`/api/address/standard-price?${params}`);
+          const cur = await curRes.json();
+          const d = currentYearNoticeDate(curRes.ok, cur, refYear);
+          if (d && !isNoticeAfterReference(d, ref)) {
+            data = cur;
+            filledYear = refYear;
+            upgraded = true;
+          }
+        } catch { /* 당해분 확인 실패 — 앞 연도 값을 그대로 쓴다 */ }
+      }
+
+      if (seq !== seqRef.current) {
+        setAnnouncedLabel("");
+        setMsg({ text: "조회하는 사이 기준일이 바뀌어 결과를 채우지 않았습니다 — 다시 조회하세요.", kind: "err" });
+        return null;
+      }
+
       const price = data.price ?? data.pricePerSqm ?? 0;
       if (price > 0) {
-        const announcedDate = String(data.announcedDate ?? "");
+        // NED 공시일은 "YYYY-MM-DD" — 대시를 걷어야 실제 공시일로 읽힌다(종전엔 늘 아래 추정일로 떨어졌다).
+        const announcedDate = String(data.announcedDate ?? "").replace(/-/g, "");
+        // 공시일을 모르면 법정 공시기한(토지 5/31·주택 4/30)으로 추정 — `getDefaultPriceYear` 경계와 같다.
         const effectiveDate = announcedDate.length === 8
           ? announcedDate
-          : data.priceType === "land_price" ? `${lookupYear}0531` : `${lookupYear}0429`;
+          : data.priceType === "land_price" ? `${filledYear}0531` : `${filledYear}0430`;
         const typeName =
           data.priceType === "apart_housing_price" ? "공동주택" :
           data.priceType === "indvd_housing_price" ? "개별주택" :
@@ -109,7 +179,13 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
         setNoticeDate(d.length === 8 ? d : "");
         lastAreaRef.current =
           typeof data.area === "number" && data.area > 0 ? data.area : null;
-        setMsg({ text: `${data.message ?? "조회 성공"}: ${price.toLocaleString()}`, kind: "ok" });
+        lastYearRef.current = filledYear;
+        if (upgraded) setYear(filledYear);
+        setMsg({
+          text: `${data.message ?? "조회 성공"}: ${price.toLocaleString()}` +
+            (upgraded ? " — 기준일 현재 당해분이 공시되어 있어 당해분을 채웠습니다." : ""),
+          kind: "ok",
+        });
         return price;
       }
 
@@ -131,5 +207,5 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
     setNoticeDate("");
   }
 
-  return { loading, msg, year, setYear, yearOptions, announcedLabel, noticeDate, lastAreaRef, lookup, reset };
+  return { loading, msg, year, setYear, yearOptions, announcedLabel, noticeDate, lastAreaRef, lastYearRef, lookup, reset, invalidate };
 }

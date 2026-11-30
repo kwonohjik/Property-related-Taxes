@@ -119,7 +119,7 @@ export function StandardPriceInput({
   const [internalPricePerSqm, setInternalPricePerSqm] = useState("");
   const pricePerSqmValue = pricePerSqm ?? internalPricePerSqm;
 
-  const { loading, msg, year, setYear, yearOptions, announcedLabel, noticeDate, lastAreaRef, lookup } =
+  const { loading, msg, year, setYear, yearOptions, announcedLabel, noticeDate, lastAreaRef, lastYearRef, lookup, invalidate } =
     useStandardPriceLookup(propertyType);
 
   // 조회된 공시가격의 실제 고시일이 평가기준일보다 늦으면(= 평가기준일 시점 미고시) 경고.
@@ -127,14 +127,16 @@ export function StandardPriceInput({
   const noticeAfterReference =
     msg?.kind === "ok" && isNoticeAfterReference(noticeDate, referenceDate ?? "");
 
-  // 기준일이 바뀌면 조회 연도 자동 갱신 (forceYear 우선)
+  // 기준일이 바뀌면 조회 연도 자동 갱신 (forceYear 우선) — 진행 중 조회의 응답은 버린다(옛 기준일로 받은 값·연도가
+  // 새 기준일로 정한 연도를 덮지 않게 · 훅 `invalidate`).
   useEffect(() => {
+    invalidate();
     if (forceYear) {
       setYear(forceYear);
     } else {
       setYear(getDefaultPriceYear(referenceDate ?? "", propertyType));
     }
-  }, [referenceDate, propertyType, forceYear, setYear]);
+  }, [referenceDate, propertyType, forceYear, setYear, invalidate]);
 
   // ── 단가 변경 → 총액 자동계산 ──────────────────────────────────
   function handlePricePerSqmChange(v: string) {
@@ -170,7 +172,14 @@ export function StandardPriceInput({
 
   // ── 조회 버튼 클릭 ─────────────────────────────────────────────
   async function handleLookup() {
-    const price = await lookup({ jibun: jibun ?? "", propertyType, year, dong, ho });
+    // 자동 모드(기준일로 정한 연도 그대로)면 당해분 재조회(리뷰 G-1 (나) — `LandPriceLookupField`와 같은 처리).
+    // 토지(결정 2)·주택(결정 4 — 경계 4/30, `HousingStdPriceLookupField`와 같은 판정) 모두. 추정 공시일(개별주택
+    // pblntfDe 없음)은 확인 불가라 바꾸지 않는다(`currentYearNoticeDate`). 수동(연도를 바꿨거나 forceYear)이면 고른 연도 그대로 — 경고만.
+    const isAuto = !forceYear && year === getDefaultPriceYear(referenceDate ?? "", propertyType);
+    const price = await lookup({
+      jibun: jibun ?? "", propertyType, year, dong, ho,
+      currentYearIfPublishedBy: isAuto ? referenceDate : undefined,
+    });
     if (price === null) return;
 
     if (isAreaMode) {
@@ -194,7 +203,7 @@ export function StandardPriceInput({
       onTotalPriceChange(String(price));
     }
     onSourceChange?.("lookup");
-    onLookupSuccess?.({ year, price });
+    onLookupSuccess?.({ year: lastYearRef.current || year, price });
   }
 
   const showLookupArea = enableLookup;

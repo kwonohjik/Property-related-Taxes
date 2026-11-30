@@ -25,6 +25,7 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { BuildingStdPriceModalButton } from "@/components/calc/building-std-price/BuildingStdPriceModalButton";
 import { stdPriceAddressOf } from "@/components/calc/transfer/asset-std-price-address";
 import { sharesAcqLandPriceYear } from "@/lib/calc/building-std-batch-apply";
+import { acqLandPriceFillOf } from "@/lib/calc/building-std-batch-apply";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 interface Props {
@@ -79,8 +80,9 @@ export function AcqBuildingStdField({ asset, onChange, transferDate, variant, pr
             // 취득시 위치지수 소스. 트랙 분기(취득 ≤2000이면 2001 기준)는 모달이 `pickAcqLocationIndexLandPrice`로 처리한다.
             // 별개 취득은 이 칸이 **토지 취득일** 기준 조회값이라, 건물 취득일과 공시지가 기준연도가 다르면
             // 넘기지 않는다(다른 해의 값 → 위치지수 오산, G-9). 형제 일반건물 배치와 같은 leaf.
+            // 토지 칸이 조회로 채운 연도를 알면 그 연도로 판정한다(당해분 재조회 · 결정 5 — `acqLandPriceFillOf`).
             acqLandPricePerSqm:
-              proportional || sharesAcqLandPriceYear(asset) ? asset.standardPricePerSqmAtAcq : undefined,
+              proportional || sharesAcqLandPriceYear(asset, acqLandPriceFillOf(asset)) ? asset.standardPricePerSqmAtAcq : undefined,
           }}
           onApply={(v: number) => onChange({ buildingStandardPriceAtAcq: String(v) })}
         />

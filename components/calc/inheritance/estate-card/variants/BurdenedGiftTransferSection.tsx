@@ -384,6 +384,8 @@ export function BurdenedGiftTransferSection({
                 onPricePerSqmChange={setTransferPricePerSqm}
                 area={item.areaSqm != null ? String(item.areaSqm) : ""}
                 onAreaChange={(v) => onChange({ areaSqm: parseDecimal(v) || undefined })}
+                // 증여일(= 양도일) 기준 — 기본 조회 연도·당해분 재조회·미고시 경고가 이 날짜로 동작한다(종전엔 빠져 오늘 기준)
+                referenceDate={transferDate}
                 jibun={jibun}
                 label="양도시(증여시) 개별공시지가"
                 hint="증여일(양도일) 기준 공시지가 총액. §159 안분·환산(K-5) 분모로 사용됩니다."

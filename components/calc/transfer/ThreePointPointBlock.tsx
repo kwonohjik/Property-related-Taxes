@@ -21,6 +21,8 @@ import { BuildingStdPriceModalButton } from "@/components/calc/building-std-pric
 import type { AddressValue } from "@/components/ui/address-search";
 import { landPriceYearOptions, recommendLandPriceYear } from "@/lib/utils/land-price-year";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
+import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
 
 // ─── 라벨 매핑 ──────────────────────────────────────────────────
 // targetLabel + useWholeBuildingLabels 값에 따라 입력 필드 라벨·hint를 명확화.
@@ -185,25 +187,48 @@ export function PointBlock({
     onYearChange(recommendedYear, false);
   }
 
+  async function fetchLandPrice(year: string) {
+    const params = new URLSearchParams({ jibun: jibun ?? "", propertyType: "land", year });
+    const res = await fetch(`/api/address/standard-price?${params}`);
+    return { res, json: await res.json() };
+  }
+
   async function handleLookup() {
     if (!jibun || !effectiveYear) return;
     setIsLookingUp(true);
     setLookupError(null);
     try {
-      const params = new URLSearchParams({
-        jibun,
-        propertyType: "land",
-        year: effectiveYear,
-      });
-      const res = await fetch(`/api/address/standard-price?${params}`);
-      const json = await res.json();
+      // 자동 모드는 기준일 추천 연도에서 시작한다 — 칸에 남은 연도는 지난 조회가 채운 연도라 기준일이 바뀌었을 수 있다.
+      const baseYear = isManual ? effectiveYear : recommendedYear || effectiveYear;
+      const { res, json } = await fetchLandPrice(baseYear);
       if (!res.ok || json.error) {
         setLookupError(json.error?.message ?? "조회 실패");
         return;
       }
       // json.price: 개별공시지가 (원/㎡)
       if (json.price && json.price > 0) {
-        onLandPricePerSqmChange(String(json.price));
+        let hit = json;
+        let filledYear = "";
+        /**
+         * 자동 모드 · 앞 연도 추천인데 당해분이 기준일 현재 이미 공시됐으면 당해분을 쓴다(리뷰 G-1 (나) — 결정 5).
+         * 같은 기준일의 `LandPriceLookupField`·`StandardPriceInput`(토지)과 같은 판정(`currentYearNoticeDate`) —
+         * 응답 공시일 ≤ 기준일로 **확인될 때만** 바꾼다. 수동 모드는 고른 연도 그대로.
+         */
+        const refYear = /^\d{4}-\d{2}-\d{2}$/.test(referenceDate) ? referenceDate.slice(0, 4) : "";
+        if (!isManual && refYear && Number(baseYear) < Number(refYear)) {
+          try {
+            const cur = await fetchLandPrice(refYear);
+            const d = currentYearNoticeDate(cur.res.ok, cur.json, refYear);
+            if (d && !isNoticeAfterReference(d, referenceDate)) {
+              hit = cur.json;
+              filledYear = refYear;
+            }
+          } catch { /* 당해분 확인 실패 — 앞 연도 값을 그대로 쓴다 */ }
+        }
+        onLandPricePerSqmChange(String(hit.price));
+        // 채운 연도를 연도 칸(`phdLandPriceYearAt*`)에 남긴다 — 일괄 계산기 공시지가 기준연도(`ThreePointStandardPriceInput`
+        // lpYear)가 이 칸을 단일 출처로 읽는다. 추천 연도로 채웠으면 ""(자동 = 기준일 추천을 따른다).
+        if (!isManual && filledYear !== selectedYear) onYearChange(filledYear, false);
         setLookupError(null);
       } else {
         setLookupError("해당 연도 공시지가 없음");

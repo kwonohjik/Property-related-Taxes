@@ -9,7 +9,7 @@
  * 기준일 이하 고시일자 중 최대. 없으면 null.
  *
  * **기존 헬퍼와의 관계 (dual-truth 회피)** — `lib/hooks/useStandardPriceLookup.ts:35`의
- * `getDefaultPriceYear`는 **달력 cutoff**(토지 5/31·주택 4/29)로 공시연도를 *추정*한다.
+ * `getDefaultPriceYear`는 **달력 cutoff**(토지 5/31·주택 4/30)로 공시연도를 *추정*한다.
  * 그 데이터에는 고시일이 없기 때문이다. 상가 기준시가는 **고시일자가 데이터에 실재**하므로
  * 추정이 불필요하다 — 두 헬퍼는 대상이 달라 dual-truth가 아니다.
  *

@@ -14,6 +14,8 @@
  */
 
 import { useState } from "react";
+import { useRef } from "react";
+import { useEffect } from "react";
 import {
   Select,
   SelectContent,
@@ -23,6 +25,26 @@ import {
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { housingPriceYearOptions, recommendHousingPriceYear } from "@/lib/utils/land-price-year";
+import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
+import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
+
+/** 마지막 조회로 채운 값 — 연도 칸 표시·미고시 경고용(`LandPriceLookupField` LookupInfo의 주택판) */
+interface FilledInfo {
+  /** 채운 값 — 칸 값이 이와 다르면(직접 수정) 표시·경고하지 않는다 */
+  value: string;
+  /** 채운 값의 연도 */
+  year: string;
+  /** 채운 값의 실제 공시일(YYYYMMDD) — 추정·미상이면 "" */
+  notice: string;
+  /** 조회 당시 기준일 */
+  referenceDate: string;
+  /** 자동 모드에서 당해분으로 다시 조회해 채웠는가 */
+  upgraded: boolean;
+}
+
+/** "YYYYMMDD" → "YYYY.M.D." */
+const dotDate = (d: string) =>
+  d.length === 8 ? `${d.slice(0, 4)}.${parseInt(d.slice(4, 6), 10)}.${parseInt(d.slice(6, 8), 10)}.` : "";
 
 export interface HousingStdPriceLookupFieldProps {
   /** 기준시가 필드 라벨 */
@@ -68,6 +90,16 @@ export function HousingStdPriceLookupField({
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
   const [priceType, setPriceType] = useState<string | null>(null);
+  const [filled, setFilled] = useState<FilledInfo | null>(null);
+  /**
+   * 조회 순번 — 조회를 시작할 때와 기준일이 바뀔 때 올린다. await 뒤 순번이 바뀌었으면 그 응답은 옛 기준일로 받은
+   * 것이라 칸에 채우지 않는다(`useStandardPriceLookup` seqRef·invalidate와 같은 처리 — 같은 기준일에 두 주택 위젯이
+   * 같은 결과를 내도록 · 결정 4). store가 아니라 ref만 올린다.
+   */
+  const seqRef = useRef(0);
+  useEffect(() => {
+    seqRef.current += 1;
+  }, [referenceDate]);
 
   // 주택가격은 4/30까지 공시 — 토지용(5/31) 추천을 쓰면 5월 기준일에 전년도가 「자동」으로 잡힌다 (US-32)
   const options = referenceDate ? housingPriceYearOptions(referenceDate) : [];
@@ -85,23 +117,60 @@ export function HousingStdPriceLookupField({
     setIsManual(false);
   }
 
+  async function fetchHousingPrice(year: string) {
+    const params = new URLSearchParams({ jibun: jibun ?? "", propertyType: "housing", year });
+    if (dong) params.set("dong", dong);
+    if (ho) params.set("ho", ho);
+    const res = await fetch(`/api/address/standard-price?${params}`);
+    return { res, json: await res.json() };
+  }
+
   async function handleLookup() {
     if (!jibun || !effectiveYear) return;
+    const seq = ++seqRef.current;
     setIsLookingUp(true);
     setLookupError(null);
     try {
-      const params = new URLSearchParams({ jibun, propertyType: "housing", year: effectiveYear });
-      if (dong) params.set("dong", dong);
-      if (ho) params.set("ho", ho);
-      const res = await fetch(`/api/address/standard-price?${params}`);
-      const json = await res.json();
-      if (!res.ok || json.error) {
-        setLookupError(json.error?.message ?? "조회 실패");
+      const { res, json: first } = await fetchHousingPrice(effectiveYear);
+      if (!res.ok || first.error) {
+        setLookupError(first.error?.message ?? "조회 실패");
         return;
       }
-      if (json.price && json.price > 0) {
+      if (first.price && first.price > 0) {
+        let json = first;
+        let filledYear = effectiveYear;
+        let upgraded = false;
+        /**
+         * 자동 모드 · 앞 연도 추천인데 당해분이 기준일 현재 이미 공시됐으면 당해분을 쓴다(결정 4 — 결정 2 토지와 같은 처리).
+         * 고정 경계(4/30, 결정 3)는 법정기한일 뿐이라 실제 공시일이 이른 해(예: 4/28)는 그 사이 기준일에 전년도가 추천된다.
+         * `StandardPriceInput` 주택 칸(useStandardPriceLookup)과 같은 판정(`currentYearNoticeDate`) — 같은 기준일에 같은
+         * 연도를 고른다. 개별주택 추정 공시일은 확인 불가라 바꾸지 않는다. 수동 모드는 고른 연도 그대로(경고만).
+         */
+        const refYear = referenceDate && /^\d{4}-\d{2}-\d{2}$/.test(referenceDate) ? referenceDate.slice(0, 4) : "";
+        if (!isManual && refYear && Number(effectiveYear) < Number(refYear)) {
+          try {
+            const cur = await fetchHousingPrice(refYear);
+            const d = currentYearNoticeDate(cur.res.ok, cur.json, refYear);
+            if (d && !isNoticeAfterReference(d, referenceDate!)) {
+              json = cur.json;
+              filledYear = refYear;
+              upgraded = true;
+            }
+          } catch { /* 당해분 확인 실패 — 앞 연도 값을 그대로 쓴다 */ }
+        }
+        if (seq !== seqRef.current) {
+          setLookupError("조회하는 사이 기준일이 바뀌어 결과를 채우지 않았습니다 — 다시 조회하세요.");
+          return;
+        }
         // ⚠️ 총액(원) 직접 세팅 — 면적곱 금지 (주택 공시가격은 총액)
         onChange(String(json.price));
+        setFilled({
+          value: String(json.price),
+          year: String(json.year ?? "") || filledYear,
+          notice: json.announcedDateEstimated ? "" : String(json.announcedDate ?? "").replace(/-/g, ""),
+          referenceDate: referenceDate ?? "",
+          upgraded,
+        });
         setPriceType(json.priceType ?? null);
         setLookupError(null);
         // 공동주택 응답의 전용면적(㎡) 전달 — 면적 자동채움(있을 때만).
@@ -117,6 +186,13 @@ export function HousingStdPriceLookupField({
       setIsLookingUp(false);
     }
   }
+
+  // 칸 값이 조회값 그대로일 때만 조회 정보를 쓴다(직접 고쳤으면 그 값의 연도·공시일이 아니다)
+  const info = filled && filled.value === value ? filled : null;
+  // 당해분으로 채운 동안(같은 기준일) 연도 칸도 채운 연도를 보인다 — `LandPriceLookupField` shownYear와 같은 처리
+  const shownYear = !isManual && info?.upgraded && info.referenceDate === (referenceDate ?? "") ? info.year : effectiveYear;
+  // 채운 값의 실제 공시일이 기준일보다 늦으면(기준일 현재 미공시) 경고만 — 수동으로 고른 연도도 그대로 둔다
+  const noticeAfterReference = !!info && !!referenceDate && isNoticeAfterReference(info.notice, referenceDate);
 
   const priceTypeLabel =
     priceType === "apart_housing_price" ? "공동주택" : priceType === "indvd_housing_price" ? "개별주택" : null;
@@ -152,10 +228,10 @@ export function HousingStdPriceLookupField({
       <FieldCard label="공시가격 연도" badge={yearBadge} stacked>
         <div className="flex items-center gap-2">
           <div className="flex-1 min-w-0">
-            <Select value={effectiveYear} onValueChange={handleYearSelect} disabled={!referenceDate}>
+            <Select value={shownYear} onValueChange={handleYearSelect} disabled={!referenceDate}>
               <SelectTrigger className="h-9 w-full" data-testid={`${testidPrefix}-year-select`}>
                 <span>
-                  {effectiveYear ? `${effectiveYear}년${!isManual ? " (자동)" : ""}` : "기준일 미입력"}
+                  {shownYear ? `${shownYear}년${!isManual ? " (자동)" : ""}` : "기준일 미입력"}
                 </span>
               </SelectTrigger>
               <SelectContent>
@@ -184,6 +260,16 @@ export function HousingStdPriceLookupField({
         ) : !jibun ? (
           <p className="mt-1 text-caption text-muted-foreground">지번 주소 입력 후 조회 가능합니다.</p>
         ) : null}
+        {info?.upgraded && shownYear === info.year && (
+          <p className="mt-1 text-caption text-muted-foreground" data-testid={`${testidPrefix}-upgraded`}>
+            기준일 현재 {info.year}년분이 공시되어 있어({dotDate(info.notice)}) {info.year}년분을 채웠습니다.
+          </p>
+        )}
+        {noticeAfterReference && (
+          <p className="mt-1 text-caption text-amber-700 dark:text-amber-300" data-testid={`${testidPrefix}-notice-after-ref`}>
+            공시일({dotDate(info!.notice)})이 기준일({dotDate(referenceDate!.replace(/-/g, ""))})보다 늦습니다 — 기준일 현재 공시되지 않은 공시가격입니다.
+          </p>
+        )}
       </FieldCard>
 
       {/* ② 기준시가 (총액, 원) — 조회 결과 직접 세팅·수동수정 가능 */}

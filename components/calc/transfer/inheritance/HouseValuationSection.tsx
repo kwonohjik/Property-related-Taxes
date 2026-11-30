@@ -33,7 +33,8 @@ import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
 import { sec164AcqTimePointLabel } from "@/lib/calc/transfer-163-9-base-date";
 import { isDeemedAcquisitionApplied } from "@/lib/calc/transfer-163-9-base-date";
 import { sec163_9CauseLabel } from "@/lib/calc/transfer-163-9-base-date";
-import { landPriceYearOf } from "@/lib/calc/building-std-batch-apply";
+import { filledLandPriceYearOf } from "@/lib/calc/building-std-batch-apply";
+import { landPriceFillPatch } from "@/lib/calc/building-std-batch-apply";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 // ─── 공시지가 조회 + 토지기준시가 서브 컴포넌트 ──────────────────────────
@@ -165,29 +166,30 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
     const acqYear = yearOf(inheritanceDate);
     const acqLandPerM2 =
       acqYear != null && acqYear <= 2000 ? "" : asset.inhHouseValLandPricePerSqmAtInheritance;
-    // 공시지가 기준연도(5/31 공시)는 고시 체계 연도와 별개 축 — 아래 각 시점 공시지가 칸이
-    // 쓰는 연도(referenceDate 동일)를 그대로 싣는다.
+    // 공시지가 기준연도(5/31 공시)는 고시 체계 연도와 별개 축 — 아래 각 시점 공시지가 칸이 **실제로 채운 연도**를
+    // 싣는다(조회 기록 `${칸}LookupFill` — 당해분 재조회로 고정 경계보다 한 해 뒤일 수 있다 · 결정 5).
+    // 기록이 없거나 칸 값이 기록과 다르면 종전 고정 경계(referenceDate 동일).
     return [
       {
         key: "acquisition" as const,
         // 취득원인을 따른다 — 증여에도 「상속」으로 고정돼 있었다(F-47, 2026-11-30 리뷰). 형제 BuildingSec164Card와 같은 축.
         label: `취득시(${causeLabel})`,
         year: acqYear,
-        landPriceYear: landPriceYearOf(inheritanceDate),
+        landPriceYear: filledLandPriceYearOf(inheritanceDate, acqLandPerM2, asset.inhHouseValLandPricePerSqmAtInheritanceLookupFill),
         landPricePerM2: acqLandPerM2,
       },
       {
         key: "firstDisclosure" as const,
         label: "최초공시일",
         year: yearOf(firstRef),
-        landPriceYear: landPriceYearOf(firstRef),
+        landPriceYear: filledLandPriceYearOf(firstRef, asset.inhHouseValLandPricePerSqmAtFirst, asset.inhHouseValLandPricePerSqmAtFirstLookupFill),
         landPricePerM2: asset.inhHouseValLandPricePerSqmAtFirst,
       },
       {
         key: "transfer" as const,
         label: "양도시",
         year: yearOf(transferDate),
-        landPriceYear: landPriceYearOf(transferDate),
+        landPriceYear: filledLandPriceYearOf(transferDate, asset.inhHouseValLandPricePerSqmAtTransfer, asset.inhHouseValLandPricePerSqmAtTransferLookupFill),
         landPricePerM2: asset.inhHouseValLandPricePerSqmAtTransfer,
       },
     ];
@@ -199,6 +201,9 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
     asset.inhHouseValLandPricePerSqmAtInheritance,
     asset.inhHouseValLandPricePerSqmAtFirst,
     asset.inhHouseValLandPricePerSqmAtTransfer,
+    asset.inhHouseValLandPricePerSqmAtInheritanceLookupFill,
+    asset.inhHouseValLandPricePerSqmAtFirstLookupFill,
+    asset.inhHouseValLandPricePerSqmAtTransferLookupFill,
   ]);
 
   // F1: 산출값을 3필드에 단일 onChange patch로 병합(3연속 호출 아님 — stale-clobber 차단).
@@ -306,6 +311,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
           referenceDate={transferDate ?? ""}
           pricePerSqm={asset.inhHouseValLandPricePerSqmAtTransfer}
           onPricePerSqmChange={(v: string) => onChange({ inhHouseValLandPricePerSqmAtTransfer: v })}
+          onLookupFill={(v, f) => onChange(landPriceFillPatch("inhHouseValLandPricePerSqmAtTransfer", v, f))}
           area={parseFloat(asset.inhHouseValLandArea || "0") || undefined}
           jibun={asset.addressJibun || undefined}
         />
@@ -340,6 +346,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
           referenceDate={firstRef}
           pricePerSqm={asset.inhHouseValLandPricePerSqmAtFirst}
           onPricePerSqmChange={(v: string) => onChange({ inhHouseValLandPricePerSqmAtFirst: v })}
+          onLookupFill={(v, f) => onChange(landPriceFillPatch("inhHouseValLandPricePerSqmAtFirst", v, f))}
           area={parseFloat(asset.inhHouseValLandArea || "0") || undefined}
           jibun={asset.addressJibun || undefined}
         />
@@ -352,7 +359,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
           dong={isApart ? asset.addressDong || undefined : undefined}
           ho={isApart ? asset.addressHo || undefined : undefined}
           referenceDate={firstRef}
-          // 이 날짜는 그 주택의 최초 공시일 자체다 — 그해 공시된 가격을 조회한다(공용 기본값의 「4.29. 전이면 전년도」 규칙을 쓰지 않는다).
+          // 이 날짜는 그 주택의 최초 공시일 자체다 — 그해 공시된 가격을 조회한다(공용 기본값의 「4.30. 전이면 전년도」 규칙을 쓰지 않는다).
           forceYear={firstRef.slice(0, 4)}
           label={`${labels.first.replace("최초공시", "최초 공시된")} ${labels.price}`}
           hint={
@@ -432,6 +439,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
             onPricePerSqmChange={(v: string) =>
               onChange({ inhHouseValLandPricePerSqmAtInheritance: v })
             }
+            onLookupFill={(v, f) => onChange(landPriceFillPatch("inhHouseValLandPricePerSqmAtInheritance", v, f))}
             area={parseFloat(asset.inhHouseValLandArea || "0") || undefined}
             jibun={asset.addressJibun || undefined}
           />

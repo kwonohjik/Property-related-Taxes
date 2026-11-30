@@ -41,6 +41,8 @@ import { getOwnershipRatio } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { sec164BuildingPartStatus } from "@/lib/calc/sec164-required-fields";
 import { isDeemedAcquisitionApplied, sec164AcqTimePointLabel } from "@/lib/calc/transfer-163-9-base-date";
 import { landPriceYearOf } from "@/lib/calc/building-std-batch-apply";
+import { filledLandPriceYearOf } from "@/lib/calc/building-std-batch-apply";
+import { landPriceFillPatch } from "@/lib/calc/building-std-batch-apply";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 import { BUILDING_CAUSE_APARTMENT_MESSAGE } from "@/lib/tax-engine/transfer-split-part-cause";
@@ -104,7 +106,8 @@ export function BuildingSec164Card(props: {
       key: "firstDisclosure" as const,
       label: "최초공시일",
       year: yearOf(firstRef),
-      landPriceYear: landPriceYearOf(firstRef),
+      // 아래 최초공시 공시지가 칸이 실제로 채운 연도(조회 기록 — 결정 5). 모르면 종전 고정 경계.
+      landPriceYear: filledLandPriceYearOf(firstRef, asset.inhHouseValLandPricePerSqmAtFirst, asset.inhHouseValLandPricePerSqmAtFirstLookupFill),
       landPricePerM2: asset.inhHouseValLandPricePerSqmAtFirst,
     },
   ];
@@ -177,7 +180,7 @@ export function BuildingSec164Card(props: {
             onTotalPriceChange={(v) => onChange({ inhHouseValHousePriceAtFirst: v })}
             jibun={asset.addressJibun || undefined}
             referenceDate={firstRef}
-            // 이 날짜는 그 주택의 최초 공시일 자체다 — 그해 공시된 가격을 조회한다(공용 기본값의 「4.29. 전이면 전년도」 규칙을 쓰지 않는다).
+            // 이 날짜는 그 주택의 최초 공시일 자체다 — 그해 공시된 가격을 조회한다(공용 기본값의 「4.30. 전이면 전년도」 규칙을 쓰지 않는다).
           forceYear={firstRef.slice(0, 4)}
           label="최초 공시된 개별주택가격"
             hint="홈택스/부동산공시가격알리미 — 최초 공시 시점 개별주택가격(부수토지 포함)"
@@ -188,6 +191,7 @@ export function BuildingSec164Card(props: {
             referenceDate={firstRef}
             pricePerSqm={asset.inhHouseValLandPricePerSqmAtFirst}
             onPricePerSqmChange={(v: string) => onChange({ inhHouseValLandPricePerSqmAtFirst: v })}
+            onLookupFill={(v, f) => onChange(landPriceFillPatch("inhHouseValLandPricePerSqmAtFirst", v, f))}
             area={area || undefined}
             jibun={asset.addressJibun || undefined}
           />
