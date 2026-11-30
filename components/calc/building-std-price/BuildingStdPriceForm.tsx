@@ -528,6 +528,8 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
         floorArea={parseFloat(f.floorArea.replace(/,/g, "")) || 0}
         isResidential={f.isResidentialUse}
         isApartment={f.isApartmentUse}
+        usageYear={valYear}
+        usageNo={Number(f.valUsageNo) || undefined}
         initial={f.adjustmentFeatures}
         onApply={(features, res, apt) => {
           set("adjustmentFeatures", features);

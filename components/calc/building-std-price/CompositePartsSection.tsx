@@ -205,7 +205,7 @@ export function CompositePartsSection({
               ) : (
                 <>
                   <FieldCard label="조정률(%)" hint="100 = 1.0(미적용). 번호 입력 시 무시. 값을 입력하면 건물 전체 특성 대신 이 값이 적용됩니다(완전 수동). 비우면 건물 전체 특성이 적용됩니다">
-                    <DecimalInput value={p.adjustmentRate} onChange={(v) => update(i, { adjustmentRate: v })} unit="%" placeholder="100" />
+                    <DecimalInput value={p.adjustmentRate} onChange={(v) => update(i, { adjustmentRate: v })} unit="%" data-testid={`bsp-part-adjustment-rate-${i}`} />
                   </FieldCard>
                   <FieldCard label="조정률 번호" hint="쉼표로 구분(예: 9,20). 입력 시 % 대신 번호 지수 곱">
                     <input
@@ -225,7 +225,7 @@ export function CompositePartsSection({
                       value={p.sharedAdjustmentRate}
                       onChange={(v) => update(i, { sharedAdjustmentRate: v })}
                       unit="%"
-                      placeholder="100"
+                      data-testid={`bsp-part-shared-adjustment-rate-${i}`}
                     />
                   </FieldCard>
                   <FieldCard label="공용 조정률 번호" hint="쉼표 구분(예: 9,24)">
