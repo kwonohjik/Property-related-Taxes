@@ -44,9 +44,10 @@ import {
 import { calcSameAdjustmentPeriodStdPrice } from "./same-adjustment-period-std-price";
 import {
   calcPriorStdPriceSubstitute,
+  isSameAdjustmentPeriodConversion,
+  isSecondFormulaRequirementViolated,
   usesPriorStdPriceSubstitute,
 } from "./same-adjustment-period-std-price";
-import { isSameAdjustmentPeriodConversion } from "./same-adjustment-period-std-price";
 
 export type {
   BuildingStandardPriceInput,
@@ -444,6 +445,8 @@ export function calcBuildingStandardPrice(
     input.acquisitionYear,
     input.transferYear,
     input.holdingMonths !== undefined,
+    // 복합구조·최초고시 시점은 §164⑧ 을 적용하지 않는 모드 — ④·⑧·UI 와 같은 값
+    hasComposite(input) || input.secondPointFirstNotice === true,
   );
   if (input.singleTimePoint && !isSec164_8 && !input.isMechanicalParking && !hasComposite(input)) {
     if (input.singleTimePoint === "acquisition") {
@@ -496,6 +499,12 @@ export function calcBuildingStandardPrice(
     if (transferYear === acquisitionYear) {
       throw new BuildingStdPriceError("동일연도 양도(§164⑧)는 복합구조를 지원하지 않습니다.");
     }
+    // 연도교차 opt-in 신호(holdingMonths)가 왔는데 복합이면 환산 입력을 조용히 버리게 된다 — 거부한다.
+    if (input.holdingMonths !== undefined) {
+      throw new BuildingStdPriceError(
+        "복합구조는 동일조정기간 환산(§164⑧)을 지원하지 않습니다 — 복합구조를 끄거나 동일조정기간 환산을 끄세요.",
+      );
+    }
     return calcTransferComposite(input, transferYear, acquisitionYear, warnings);
   }
   if ((input.landParcels?.length ?? 0) > 0) {
@@ -534,12 +543,28 @@ export function calcBuildingStandardPrice(
   //    (2026-08-24 `phd-3point-batch.anchor` 회귀로 실측).
   const isSameYear = transferYear === acquisitionYear;
   const inSameAdjustmentWindow = transferYear <= acquisitionYear + 1;
-  if (isSameYear || (inSameAdjustmentWindow && input.holdingMonths !== undefined)) {
+  if (input.secondPointFirstNotice === true) {
+    // 둘째 시점이 최초고시·최초공시(PHD) — 소령 §164⑦ 괄호 단서는 취득당시 합계액 = 최초공시당시 합계액일 때만
+    // ⑧ 을 준용한다. 건물분만 따로 ⑧ 환산할 근거가 없으므로 같은 해여도 그 시점 고시분으로 독립 산정한다.
+    if (input.holdingMonths !== undefined) {
+      throw new BuildingStdPriceError(
+        "최초고시 시점 산정에는 동일조정기간 환산(§164⑧)을 적용하지 않습니다 — 보유월수를 넘기지 마세요.",
+      );
+    }
+  } else if (isSameYear || (inSameAdjustmentWindow && input.holdingMonths !== undefined)) {
     if (input.holdingMonths === undefined || !(input.holdingMonths > 0)) {
       throw new BuildingStdPriceError("동일조정기간 양도(§164⑧): 보유월수 필수 입력");
     }
     const adjustMonths = input.adjustMonths ?? 12;
     const formula = input.sameYearFormula ?? "prev";
+    // 나목 요건 위반(보유월수 > 조정월수) — 계산하면 양도당시 기준시가가 새 기준시가를 넘는다.
+    // 양도세 경로(transfer-tax-same-period-step)와 같은 술어. 법문에 없는 clamp 대신 거부한다.
+    if (isSecondFormulaRequirementViolated(formula, input.holdingMonths, adjustMonths)) {
+      throw new BuildingStdPriceError(
+        `동일조정기간 제2산식(소득세법 시행규칙 §80①1호나목): 보유월수(${input.holdingMonths})가 조정월수(${adjustMonths})보다 큽니다 — ` +
+          "「양도일부터 2월이 되는 날이 속하는 월의 말일까지 새로운 기준시가가 고시된 경우」 요건에 맞지 않습니다",
+      );
+    }
 
     const acqStd = acquisition.standardPrice;
     let delta: number;
