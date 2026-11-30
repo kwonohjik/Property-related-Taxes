@@ -354,7 +354,8 @@ test.describe("PHD 3시점 건물기준시가 일괄 계산 (양도)", () => {
 
     // 단독에도 부분 추가 노출 + 상가 카테고리는 없음
     await expect(modal.getByRole("button", { name: "+ 부분 추가" })).toHaveCount(1);
-    await expect(modal.getByRole("button", { name: "상가", exact: true })).toHaveCount(0);
+    // 주택/상가 구분은 라디오(F-43) — 버튼 셀렉터로 두면 이 단언이 항상 통과한다.
+    await expect(modal.getByRole("radio", { name: "상가", exact: true })).toHaveCount(0);
 
     await modal.getByPlaceholder("신축연도 (4자리)").fill("2000");
     // 부분1 (1층 주택) — 시점별 3블록 단독
@@ -455,7 +456,8 @@ test.describe("PHD 3시점 건물기준시가 일괄 계산 (양도)", () => {
     await expect(modal).toBeVisible();
 
     // 모달 내부도 주택 전용 — 상가 카테고리 버튼 없음 + 부분 헤더에 "구분"(주택/상가) 없음
-    await expect(modal.getByRole("button", { name: "상가", exact: true })).toHaveCount(0);
+    // 주택/상가 구분은 라디오(F-43) — 버튼 셀렉터로 두면 이 단언이 항상 통과한다.
+    await expect(modal.getByRole("radio", { name: "상가", exact: true })).toHaveCount(0);
     await expect(modal.getByText("부분(층/구역) — 구조·용도·연면적", { exact: true })).toBeVisible();
     await expect(modal.getByRole("button", { name: "+ 부분 추가" })).toHaveCount(1);
   });

@@ -44,6 +44,7 @@ import { houseLandSec164Applies } from "@/lib/calc/transfer-house-land-sec164-br
 import { buildingSec164Applies } from "@/lib/calc/transfer-building-sec164-bridge";
 import { BUILDING_CAUSE_META, LAND_CAUSE_META } from "./land-cause-meta";
 import { isPreDeemedLandPart } from "@/lib/tax-engine/transfer-split-part-cause";
+import { sharesAcqLandPriceYear } from "@/lib/calc/building-std-batch-apply";
 
 export type { PartAcqMode };
 
@@ -251,8 +252,9 @@ export function PartAcqStdPrice(props: {
             acquisitionDate: asset.acquisitionDate,
             transferDate: props.transferDate,
             // 취득시 위치지수 소스. 트랙 분기(취득 ≤2000이면 2001 기준)는 모달이
-            // `pickAcqLocationIndexLandPrice`로 처리한다.
-            acqLandPricePerSqm: asset.standardPricePerSqmAtAcq,
+            // `pickAcqLocationIndexLandPrice`로 처리한다. 이 칸은 **토지 취득일** 기준 조회값이라(위 토지 카드
+            // referenceDate) 건물 취득일과 공시지가 기준연도가 다르면 넘기지 않는다(G-9 — AcqBuildingStdField와 같은 leaf).
+            acqLandPricePerSqm: sharesAcqLandPriceYear(asset) ? asset.standardPricePerSqmAtAcq : undefined,
             ...(both ? { transferLandPricePerSqm: asset.standardPricePerSqmAtTransfer } : {}),
           }}
           onApply={(v: number) => onChange({ buildingStandardPriceAtAcq: String(v) })}

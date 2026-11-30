@@ -6,6 +6,9 @@
  * handleCalc 최상단 rows 기반 가드가 이를 구성 오류로 차단해야 한다.
  *
  * 계획서: docs/02-design/features/phd-mixed-modal-housing-row-guard.plan.md (F1·M2/M3)
+ *
+ * 주택/상가 구분은 native 버튼 세그먼트에서 RadioCardGroup 라디오로 바뀌었다(건물 기준시가 리뷰 2026-11-30 F-43)
+ * — 셀렉터만 role="radio"로 옮겼고 단언은 그대로다.
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, fireEvent, cleanup } from "@testing-library/react";
@@ -41,7 +44,7 @@ describe("겸용 PHD 배치 모달 — 주택 행 부재 가드 (M2/M3)", () => 
   it("M2: 주택 행을 전부 상가로 전환 후 계산 → 가드 오류로 차단", () => {
     openCaseAModal();
     // 자동 시드 2행 중 주택 행(첫 행)의 chip을 상가로 전환 → 전 행 상가
-    fireEvent.click(screen.getAllByRole("button", { name: "상가" })[0]);
+    fireEvent.click(screen.getAllByRole("radio", { name: "상가" })[0]);
     fireEvent.click(screen.getByRole("button", { name: "3시점 계산하기" }));
     expect(screen.getByText(GUARD_ERROR)).toBeTruthy();
   });
@@ -58,11 +61,11 @@ describe("겸용 PHD 배치 모달 — 주택 행 부재 가드 (M2/M3)", () => 
 
   it("경계: 상가 전환으로 가드 오류 → 주택 복귀 시 가드 소멸", () => {
     openCaseAModal();
-    fireEvent.click(screen.getAllByRole("button", { name: "상가" })[0]);
+    fireEvent.click(screen.getAllByRole("radio", { name: "상가" })[0]);
     fireEvent.click(screen.getByRole("button", { name: "3시점 계산하기" }));
     expect(screen.getByText(GUARD_ERROR)).toBeTruthy();
     // 첫 행을 주택으로 복귀 → 가드 통과, 후속 검증(신축연도)으로 진행
-    fireEvent.click(screen.getAllByRole("button", { name: "주택" })[0]);
+    fireEvent.click(screen.getAllByRole("radio", { name: "주택" })[0]);
     fireEvent.click(screen.getByRole("button", { name: "3시점 계산하기" }));
     expect(screen.queryByText(GUARD_ERROR)).toBeNull();
     expect(screen.getByText(BUILT_YEAR_ERROR)).toBeTruthy();
