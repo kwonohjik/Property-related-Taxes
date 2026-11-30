@@ -1,0 +1,218 @@
+/**
+ * 상속인별 배부 — 영리법인 행(§3의2②) + 배부 합 보존(잔액 흡수·영리법인 유증 상한).
+ * inheritance-allocation.ts에서 분리 (File Size Policy, 2026-11-30).
+ *
+ * 영리법인 행은 두 몫을 따로 담는다 (계획서 docs/00-pm/inheritance-corporate-bequest-exemption.plan.md Q-3):
+ *   - 사전증여분: 현행 — 배부에서 빠지고(distributableTax·분모에서 차감) 면제 = Min(증여세, 한도) (corporate-exemption-step).
+ *   - 유증분: 수유자와 같은 간접배부·산출세액 배부에 참여한다. 그 산출세액상당액이 곧 §3의2② 면제세액이다
+ *     (별지 9호 부표 5 작성방법 3: ⑤ = ④를 기준으로 상증령 §3①에 따른 비율에 따라 계산된 세액).
+ *     영리법인은 §3의2① 납부의무가 없으므로 finalTax 0·신고세액공제 0.
+ *
+ * Pure Engine.
+ */
+
+import type { HeirTaxBreakdown } from "./types/inheritance-gift.types";
+import type { CategoryBreakdown } from "./inheritance-asset-category";
+
+/** BigInt 안분 round-half-up (PDF 책 1864 안분식은 소수점 round 적용). */
+export function bigIntRoundDiv(numer: bigint, denom: bigint): number {
+  if (denom === 0n) return 0;
+  const q = numer / denom;
+  const r = numer - q * denom;
+  return r * 2n >= denom ? Number(q) + 1 : Number(q);
+}
+
+export interface CorporateRowInput {
+  heirId: string;
+  categoryBreakdown: CategoryBreakdown;
+  // 사전증여분
+  giftAmount: number;
+  giftTaxBase: number;
+  /** §3의2② 사전증여 면제 한도 echo = floor(산출세액 × 증여 과세표준 / 과세표준) */
+  priorGiftLimit: number;
+  priorGiftComputedTax: number;
+  // 유증분 (협의분할 배분 — 자연인 상속인 분기와 같은 맵에서)
+  directEstateAmount: number;
+  presumedAmount: number;
+  debtPrincipalShare: number;
+  publicChargeShare: number;
+  funeralShare: number;
+  nonTaxableShare: number;
+  notIncludedShare: number;
+  // 배부 공통 분자·분모
+  indirectNumerator: number;
+  indirectDenominator: number;
+  distributableTax: number;
+  computedTaxShareDenominator: number;
+}
+
+/** 영리법인 행 — 사전증여분 echo + 유증분 배부(면제세액). */
+export function buildCorporateRow(c: CorporateRowInput): HeirTaxBreakdown {
+  const debtShare = c.debtPrincipalShare + c.publicChargeShare + c.funeralShare;
+  const exemptShare = c.nonTaxableShare + c.notIncludedShare;
+  // 유증분 과세가액상당액 (사전증여는 직접배부로 따로 — 간접배부 기준에서 제외)
+  const bequestValue = Math.max(
+    0,
+    c.directEstateAmount + c.presumedAmount - debtShare - exemptShare,
+  );
+  const indirectTaxBaseShare =
+    c.indirectDenominator > 0 && bequestValue > 0
+      ? bigIntRoundDiv(
+          BigInt(c.indirectNumerator) * BigInt(bequestValue),
+          BigInt(c.indirectDenominator),
+        )
+      : 0;
+  const bequestTax =
+    c.computedTaxShareDenominator > 0 && indirectTaxBaseShare > 0
+      ? bigIntRoundDiv(
+          BigInt(c.distributableTax) * BigInt(indirectTaxBaseShare),
+          BigInt(c.computedTaxShareDenominator),
+        )
+      : 0;
+  return {
+    heirId: c.heirId,
+    directEstateAmount: c.directEstateAmount,
+    priorGiftAmount: c.giftAmount,
+    presumedAmount: c.presumedAmount,
+    debtShare,
+    excludedFromTaxation: exemptShare,
+    nonTaxableShare: c.nonTaxableShare,
+    notIncludedShare: c.notIncludedShare,
+    debtPrincipalShare: c.debtPrincipalShare,
+    publicChargeShare: c.publicChargeShare,
+    funeralShare: c.funeralShare,
+    taxableValueShare: c.giftAmount + bequestValue,
+    directTaxBaseShare: c.giftTaxBase,
+    indirectTaxBaseShare,
+    taxBaseShare: c.giftTaxBase + indirectTaxBaseShare,
+    computedTaxShare: bequestTax, // 유증분만 (사전증여분은 distributableTax 밖)
+    generationSkipSurcharge: 0, // 영리법인은 §27 무관
+    priorGiftCredit: 0,
+    preFilingCreditTax: 0,
+    filingCredit: 0,
+    finalTax: 0, // §3의2① 납부의무 제외
+    categoryBreakdown: c.categoryBreakdown,
+    grossInheritance:
+      c.categoryBreakdown.financial +
+      c.categoryBreakdown.realEstate +
+      c.categoryBreakdown.stock +
+      c.categoryBreakdown.other,
+    priorGiftCreditLimit: c.priorGiftLimit, // ⑩b 영리법인 적용값 (할증 미포함)
+    priorGiftComputedTax: c.priorGiftComputedTax, // ⑩a
+    isTaxPayer: false,
+    ...(bequestTax > 0 ? { corporateBequestExemption: bequestTax } : {}),
+  };
+}
+
+export interface BalanceInput {
+  perHeir: Record<string, HeirTaxBreakdown>;
+  /** §3의2① 납부의무자(영리법인 외) id — 잔액 흡수 후보 */
+  payerIds: string[];
+  /** 유증 몫이 있는 영리법인 id */
+  corporateBequestIds: string[];
+  indirectNumerator: number;
+  indirectDenominator: number;
+  distributableTax: number;
+  computedTaxShareDenominator: number;
+  isFiledOnTime: boolean;
+  filingRatePct: number;
+  computedTaxByDonee: Map<string, number>;
+}
+
+/**
+ * T10 (N4) 배부 총액 보존 + D-5 영리법인 유증 상한.
+ *
+ * 간접배부·산출세액 배부는 행별 독립 round라 Σ가 분자와 ±N원 어긋난다 → 최다 과세표준상당액 납부의무자가 흡수.
+ * 단, 상속인 과세가액상당액이 음수(장례비 등 부담 > 받은 재산)면 엔진이 0으로 잘라 Σ가 분자를 **넘는다**.
+ * 이 초과분을 흡수 상속인에게 음수로 넘기면 받은 재산 없는 상속인이 음수 세액이 되므로,
+ * 초과분은 영리법인 유증 몫에서 먼저 깎는다(영리법인 비율 상한 100%). 해석례 미확인 — 깎은 합을 반환해 경고 근거로 쓴다.
+ *
+ * @returns 영리법인 유증 몫에서 깎은 산출세액 합 (0이면 상한 미발동)
+ */
+export function balanceAllocationTotals(b: BalanceInput): number {
+  const { perHeir } = b;
+  const payers = b.payerIds.filter((id) => perHeir[id]);
+  const corps = b.corporateBequestIds.filter((id) => perHeir[id]);
+  if (b.indirectDenominator <= 0 || b.computedTaxShareDenominator <= 0) return 0;
+  if (payers.length === 0 && corps.length === 0) return 0;
+
+  const sumOf = (ids: string[], f: (h: HeirTaxBreakdown) => number) =>
+    ids.reduce((s, id) => s + f(perHeir[id]), 0);
+  const corpsByShare = () =>
+    [...corps].sort((a, c) => perHeir[c].indirectTaxBaseShare - perHeir[a].indirectTaxBaseShare);
+  const corpTaxBefore = sumOf(corps, (h) => h.computedTaxShare);
+
+  // (1) 간접배부 초과분 → 영리법인 유증 과세표준상당액에서 차감 후 그 몫 산출세액 재계산
+  let indirectResidual =
+    b.indirectNumerator - sumOf([...payers, ...corps], (h) => h.indirectTaxBaseShare);
+  if (indirectResidual < 0) {
+    for (const id of corpsByShare()) {
+      if (indirectResidual >= 0) break;
+      const h = perHeir[id];
+      const cut = Math.min(-indirectResidual, h.indirectTaxBaseShare);
+      h.indirectTaxBaseShare -= cut;
+      h.taxBaseShare -= cut;
+      indirectResidual += cut;
+      h.computedTaxShare = bigIntRoundDiv(
+        BigInt(b.distributableTax) * BigInt(h.indirectTaxBaseShare),
+        BigInt(b.computedTaxShareDenominator),
+      );
+    }
+  }
+
+  // (2) 산출세액 배부 초과분 → 영리법인 유증 몫에서 차감 (상한 = 배부대상 산출세액)
+  let computedResidual =
+    b.distributableTax - sumOf([...payers, ...corps], (h) => h.computedTaxShare);
+  if (computedResidual < 0) {
+    for (const id of corpsByShare()) {
+      if (computedResidual >= 0) break;
+      const h = perHeir[id];
+      const cut = Math.min(-computedResidual, h.computedTaxShare);
+      h.computedTaxShare -= cut;
+      computedResidual += cut;
+    }
+  }
+  for (const id of corps) {
+    const h = perHeir[id];
+    if (h.computedTaxShare > 0) h.corporateBequestExemption = h.computedTaxShare;
+    else delete h.corporateBequestExemption;
+  }
+
+  // (3) 남은 잔차(round ±N원) → 최다 과세표준상당액 납부의무자. 없으면 최대 영리법인.
+  if (payers.length > 0) {
+    const absorberId = payers.reduce((a, c) =>
+      perHeir[c].taxBaseShare > perHeir[a].taxBaseShare ? c : a,
+    );
+    const ab = perHeir[absorberId];
+    ab.indirectTaxBaseShare += indirectResidual;
+    ab.taxBaseShare += indirectResidual;
+    ab.computedTaxShare += computedResidual;
+
+    // 흡수 상속인 하류 재계산 (preFiling → filing → final → burden → §28 한도 echo)
+    if (ab.taxBaseShare > 0 && ab.directTaxBaseShare > 0) {
+      const newLimit = bigIntRoundDiv(
+        BigInt(ab.computedTaxShare) * BigInt(ab.directTaxBaseShare),
+        BigInt(ab.taxBaseShare),
+      );
+      ab.priorGiftCreditLimit = newLimit;
+      const giftTaxPaidAb = b.computedTaxByDonee.get(absorberId) ?? 0;
+      ab.priorGiftCredit = giftTaxPaidAb > 0 ? Math.min(giftTaxPaidAb, newLimit) : 0;
+    }
+    ab.preFilingCreditTax = ab.computedTaxShare + ab.generationSkipSurcharge - ab.priorGiftCredit;
+    ab.filingCredit = b.isFiledOnTime
+      ? bigIntRoundDiv(BigInt(ab.preFilingCreditTax) * BigInt(b.filingRatePct), 100n)
+      : 0;
+    ab.finalTax = ab.preFilingCreditTax - ab.filingCredit;
+    ab.burdenRatio =
+      Math.floor((ab.taxBaseShare / b.computedTaxShareDenominator) * 10000) / 10000;
+  } else if (corps.length > 0) {
+    const top = perHeir[corpsByShare()[0]];
+    top.indirectTaxBaseShare += indirectResidual;
+    top.taxBaseShare += indirectResidual;
+    top.computedTaxShare += computedResidual;
+    if (top.computedTaxShare > 0) top.corporateBequestExemption = top.computedTaxShare;
+  }
+
+  const corpTaxAfter = sumOf(corps, (h) => h.computedTaxShare);
+  return Math.max(0, corpTaxBefore - corpTaxAfter);
+}

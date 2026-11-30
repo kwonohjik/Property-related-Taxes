@@ -95,17 +95,23 @@ describe("[비영리법인 협의분할] per-heir 과세 게이팅", () => {
     expect(np.finalTax).toBe(310_400_000);
   });
 
-  it("A-3: 영리법인 동일 시나리오 → finalTax=0 (회귀)", () => {
-    const fp = run(forprofit).perHeir["fp1"];
+  it("A-3: 영리법인 동일 시나리오 → finalTax=0 · 유증분은 §3의2② 면제로 (회귀)", () => {
+    const r = run(forprofit);
+    const fp = r.perHeir["fp1"];
     expect(fp.finalTax).toBe(0);
-    expect(fp.directEstateAmount).toBe(0);
+    // 2026-11-30 정정: 종전엔 유증분을 버려(directEstateAmount 0) 자녀가 620,800,000 전액을 졌다(결함).
+    //   유증분은 수유자와 같이 배부되고 그 산출세액상당액이 면제세액이 된다 — 자녀는 대칭 몫만.
+    expect(fp.directEstateAmount).toBe(1_000_000_000);
+    expect(fp.corporateBequestExemption).toBe(fp.computedTaxShare);
+    expect(fp.computedTaxShare).toBe(320_000_000);
+    expect(r.perHeir["c1"].finalTax).toBe(310_400_000);
   });
 
   it("A-4: 총액 보존 — Σ perHeir.finalTax 정합 (비영리=자녀 대칭 50/50)", () => {
     const r = run(nonprofit);
     const sum = Object.values(r.perHeir).reduce((s, h) => s + h.finalTax, 0);
     expect(r.perHeir["c1"].finalTax).toBe(310_400_000);
-    expect(sum).toBe(620_800_000); // 영리법인 단독 케이스(자녀 620,800,000)와 동일 총액
+    expect(sum).toBe(620_800_000); // 자녀·비영리법인 대칭 310,400,000 × 2
   });
 
   it("A-5: 비영리법인 categoryBreakdown·grossInheritance 정상", () => {

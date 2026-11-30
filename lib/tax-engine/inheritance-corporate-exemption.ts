@@ -175,26 +175,37 @@ function distributePerCorporate(
       (totalComputedTax * inp.taxBase) / totalTaxBase,
     );
     const exemptionAmount = Math.min(inp.computedTax, perCorporateLimit);
-    const tenPercentBaseline = Math.floor(inp.inheritedAmount * 0.1);
-    const residualForShareholders = Math.max(
-      0,
-      exemptionAmount - tenPercentBaseline,
-    );
-
-    const shareholderPayments: ShareholderPaymentDetail[] = inp.shareholders.map(
-      (sh) => ({
-        shareholderId: sh.id,
-        shareRatio: sh.shareRatio,
-        paymentAmount: Math.floor(residualForShareholders * sh.shareRatio),
-      }),
-    );
-
-    return {
-      corporateId: inp.corporateId,
-      inheritedAmount: inp.inheritedAmount,
+    return buildPerCorporateDetail(
+      inp.corporateId,
+      inp.inheritedAmount,
       exemptionAmount,
-      tenPercentBaseline,
-      shareholderPayments,
-    };
+      inp.shareholders,
+    );
   });
+}
+
+/**
+ * 부표 5 한 장(영리법인 1곳) — ⑥ = ④ × 10%, ⑪ = (⑤ − ⑥) × ⑩ (상증령 §3②, 부표 5 작성방법 6).
+ *   음수 가드 — (⑤ − ⑥) < 0이면 0. 사전증여 경로·유증 경로(corporate-exemption-step) 공용 단일 소스.
+ */
+export function buildPerCorporateDetail(
+  corporateId: string,
+  inheritedAmount: number,
+  exemptionAmount: number,
+  shareholders: ShareholderInfo[],
+): PerCorporateExemptionDetail {
+  const tenPercentBaseline = Math.floor(inheritedAmount * 0.1);
+  const residualForShareholders = Math.max(0, exemptionAmount - tenPercentBaseline);
+  const shareholderPayments: ShareholderPaymentDetail[] = shareholders.map((sh) => ({
+    shareholderId: sh.id,
+    shareRatio: sh.shareRatio,
+    paymentAmount: Math.floor(residualForShareholders * sh.shareRatio),
+  }));
+  return {
+    corporateId,
+    inheritedAmount,
+    exemptionAmount,
+    tenPercentBaseline,
+    shareholderPayments,
+  };
 }

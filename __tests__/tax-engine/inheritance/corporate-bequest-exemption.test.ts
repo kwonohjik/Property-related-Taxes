@@ -1,0 +1,182 @@
+/**
+ * 영리법인 유증 §3의2② 면제·지분상당액 (부표 5 ⑤·⑪) — 엔진 배부 경로.
+ *
+ * 계획서: docs/00-pm/inheritance-corporate-bequest-exemption.plan.md
+ *
+ * 근거(KoreanLaw 2026-11-30): 상증법 §3의2①② · 상증령 §3①② ·
+ *   별지 9호 부표 5 작성방법 2(④ = 분여·유증 재산가액)·3(⑤ = ④ 기준 령 §3① 비율 세액)·6(⑪).
+ *
+ * ★ Pre-Do anchor — C-1·C-2·C-5·C-6은 수정 전 실패(면제 미발동·상속인 전액 배부)를 확보한다.
+ */
+import { describe, it, expect } from "vitest";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import type {
+  InheritanceTaxInput,
+  Heir,
+  EstateItem,
+  PriorGift,
+  ShareholderInfo,
+} from "@/lib/tax-engine/types/inheritance-gift.types";
+
+const DEATH = "2026-06-01";
+
+const SH_GAP_EUL: ShareholderInfo[] = [
+  { id: "gap", relation: "heir", heirRef: "gap", name: "갑", shareRatio: 0.4 },
+  { id: "eul", relation: "lineal_descendant_of_heir", name: "을", shareRatio: 0.3 },
+];
+
+const GAP: Heir = { id: "gap", relation: "child", name: "갑", birthDate: "1970-01-01", isHeir: true };
+const corp = (id: string, shareholders: ShareholderInfo[] = SH_GAP_EUL, isForProfit = true): Heir => ({
+  id,
+  relation: "corporate",
+  name: `법인${id}`,
+  isHeir: false,
+  isForProfit,
+  shareholders,
+});
+
+function land(id: string, value: number, allocs: { heirId: string; amount: number }[]): EstateItem {
+  return { id, category: "real_estate_land", name: `토지${id}`, marketValue: value, heirAllocations: allocs };
+}
+
+/** 화면 경로와 같게 §24 「상속인 외 유증액」을 영리법인 배분 합으로 넣는다(suggestLegateeAmountNonHeir). */
+function input(heirs: Heir[], estateItems: EstateItem[], over: Partial<InheritanceTaxInput> = {}): InheritanceTaxInput {
+  const nonHeirIds = new Set(heirs.filter((h) => h.relation === "corporate").map((h) => h.id));
+  const legatee = estateItems
+    .flatMap((i) => i.heirAllocations ?? [])
+    .filter((a) => nonHeirIds.has(a.heirId))
+    .reduce((s, a) => s + a.amount, 0);
+  return {
+    decedentType: "resident",
+    deathDate: DEATH,
+    estateItems,
+    funeralExpense: 0,
+    funeralIncludesBongan: false,
+    debts: 0,
+    preGiftsWithin10Years: [],
+    heirs,
+    deductionInput: { heirs, deathDate: DEATH, legateeAmountNonHeir: legatee || undefined },
+    creditInput: { isFiledOnTime: true },
+    ...over,
+  };
+}
+
+describe("영리법인 유증 §3의2② — 교재 사례 (C-1)", () => {
+  // 토지 5억 전부 (주)대한 유증 · 상속인 갑(받은 재산 0) · 장례비 최소 500만 → 과세표준 4.95억 · 산출세액 8,900만
+  const heirs = [GAP, corp("daehan")];
+  const r = calcInheritanceTax(input(heirs, [land("e1", 500_000_000, [{ heirId: "daehan", amount: 500_000_000 }])]));
+
+  it("C-1a 전제: 과세표준 495,000,000 · 산출세액 89,000,000", () => {
+    expect(r.taxBase).toBe(495_000_000);
+    expect(r.computedTax).toBe(89_000_000);
+  });
+  it("C-1b 영리법인 면제 = 산출세액 전액(비율 상한 100% — D-5)", () => {
+    expect(r.corporateExemption?.amount).toBe(89_000_000);
+  });
+  it("C-1c 갑 본인 몫 0 · 결정세액 0", () => {
+    expect(r.heirAllocationResult?.perHeir["gap"]?.finalTax).toBe(0);
+    expect(r.finalTax).toBe(0);
+  });
+  it("C-1d 부표 5: ④ 5억 · ⑥ 5,000만 · ⑪ 갑 15,600,000 / 을 11,700,000", () => {
+    const d = r.corporateExemption?.perCorporateBreakdown?.find((x) => x.corporateId === "daehan");
+    expect(d?.inheritedAmount).toBe(500_000_000);
+    expect(d?.exemptionAmount).toBe(89_000_000);
+    expect(d?.tenPercentBaseline).toBe(50_000_000);
+    const pay = Object.fromEntries((d?.shareholderPayments ?? []).map((p) => [p.shareholderId, p.paymentAmount]));
+    expect(pay).toEqual({ gap: 15_600_000, eul: 11_700_000 });
+  });
+});
+
+describe("영리법인 유증 — 상속인과 나눠 받음 (C-2)", () => {
+  // 자녀 5억 + 영리법인 5억 · 장례비 500만(자녀 부담) · §24 한도 9.95억 − 5억 = 4.95억 → 과세표준 5억 · 산출세액 9,000만
+  // 간접배부: 분자 5억 · 분모 9.95억 → 자녀 round(5억×4.95억/9.95억)=248,743,719 · 법인 251,256,281
+  // 산출세액상당액: 법인 round(9천만×251,256,281/5억)=45,226,131 · 자녀 44,773,869
+  // 자녀 신고세액공제 round(44,773,869×3%)=1,343,216 → 결정세액 43,430,653
+  const heirs = [GAP, corp("daehan")];
+  const r = calcInheritanceTax(
+    input(heirs, [
+      land("e1", 500_000_000, [{ heirId: "gap", amount: 500_000_000 }]),
+      land("e2", 500_000_000, [{ heirId: "daehan", amount: 500_000_000 }]),
+    ]),
+  );
+  it("C-2a 과세표준 500,000,000 · 산출세액 90,000,000", () => {
+    expect(r.taxBase).toBe(500_000_000);
+    expect(r.computedTax).toBe(90_000_000);
+  });
+  it("C-2b 영리법인 면제 = 령 §3① 비율 세액 45,226,131", () => {
+    expect(r.corporateExemption?.amount).toBe(45_226_131);
+  });
+  it("C-2c 자녀 산출세액상당액 44,773,869 · 결정세액 43,430,653 = 전체 결정세액", () => {
+    const g = r.heirAllocationResult?.perHeir["gap"];
+    expect(g?.computedTaxShare).toBe(44_773_869);
+    expect(g?.finalTax).toBe(43_430_653);
+    expect(r.finalTax).toBe(43_430_653);
+  });
+  it("C-2d ⑤ < ④×10% → ⑪ 0 (음수 가드)", () => {
+    const d = r.corporateExemption?.perCorporateBreakdown?.[0];
+    expect(d?.tenPercentBaseline).toBe(50_000_000);
+    expect(d?.shareholderPayments.every((p) => p.paymentAmount === 0)).toBe(true);
+  });
+});
+
+describe("회귀 가드", () => {
+  it("C-4 비영리법인 유증은 면제 없이 수유자로 과세", () => {
+    const heirs = [GAP, corp("np", [], false)];
+    const r = calcInheritanceTax(input(heirs, [land("e1", 500_000_000, [{ heirId: "np", amount: 500_000_000 }])]));
+    expect(r.corporateExemption).toBeUndefined();
+    expect(r.heirAllocationResult?.perHeir["np"]?.finalTax ?? 0).toBeGreaterThan(0);
+    expect(r.finalTax).toBeGreaterThan(0);
+  });
+});
+
+describe("영리법인 2곳 유증 (C-5)", () => {
+  it("법인별 독립 면제 · 합 = 산출세액 · 상속인 0", () => {
+    const heirs = [GAP, corp("c1"), corp("c2", [])];
+    const r = calcInheritanceTax(
+      input(heirs, [
+        land("e1", 300_000_000, [{ heirId: "c1", amount: 300_000_000 }]),
+        land("e2", 200_000_000, [{ heirId: "c2", amount: 200_000_000 }]),
+      ]),
+    );
+    const per = r.corporateExemption?.perCorporateBreakdown ?? [];
+    expect(per.map((d) => d.corporateId).sort()).toEqual(["c1", "c2"]);
+    expect(per.reduce((s, d) => s + d.exemptionAmount, 0)).toBe(r.computedTax);
+    expect(per.find((d) => d.corporateId === "c1")!.exemptionAmount).toBeGreaterThan(
+      per.find((d) => d.corporateId === "c2")!.exemptionAmount,
+    );
+    expect(r.finalTax).toBe(0);
+  });
+});
+
+describe("같은 영리법인 유증 + §13 사전증여 (C-6, Q-3 분리 합산)", () => {
+  it("부표 5 1장: ④ = 사전증여 + 유증 · ⑤ = 사전증여 면제 + 유증 면제", () => {
+    const heirs = [GAP, corp("daehan")];
+    const gift: PriorGift = {
+      giftDate: "2023-05-01",
+      giftAmount: 300_000_000,
+      giftTaxBase: 300_000_000,
+      giftTaxPaid: 0,
+      isHeir: false,
+      beneficiaryType: "corporate",
+      corporateGiftComputedTax: 20_000_000,
+      doneeId: "daehan",
+    };
+    const items = [
+      land("e1", 1_000_000_000, [{ heirId: "gap", amount: 1_000_000_000 }]),
+      land("e2", 500_000_000, [{ heirId: "daehan", amount: 500_000_000 }]),
+    ];
+    const base = input(heirs, items);
+    const r = calcInheritanceTax({
+      ...base,
+      preGiftsWithin10Years: [gift],
+      creditInput: { isFiledOnTime: true, priorGifts: [gift] },
+    });
+    const per = r.corporateExemption?.perCorporateBreakdown ?? [];
+    expect(per).toHaveLength(1);
+    expect(per[0].inheritedAmount).toBe(800_000_000);
+    const bequestPart = r.heirAllocationResult?.perHeir["daehan"]?.corporateBequestExemption ?? 0;
+    expect(bequestPart).toBeGreaterThan(0);
+    expect(per[0].exemptionAmount).toBe(20_000_000 + bequestPart);
+    expect(r.corporateExemption?.amount).toBe(20_000_000 + bequestPart);
+  });
+});

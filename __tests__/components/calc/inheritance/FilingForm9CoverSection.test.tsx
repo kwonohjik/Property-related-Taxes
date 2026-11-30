@@ -61,7 +61,7 @@ describe("FilingForm9CoverSection (별지 제9호서식 화면)", () => {
     expect(amtCell?.className).toContain("text-right");
   });
 
-  it("㉟ 면제세액 = 0 (dash) — 이중계상 없음", () => {
+  it("㉟ 면제분 납부세액 = 0 (dash) — 유증 영리법인 없음", () => {
     renderForm();
     // ㉟ 행 존재 (값 0 → dash). 금액 콤마 없음
     const cell = screen.getByTestId("ff9-㉟");

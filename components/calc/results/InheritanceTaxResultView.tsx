@@ -50,6 +50,7 @@ import { type InheritanceTaxResultViewProps } from "./InheritanceTaxResultView.t
 import { useInheritanceResultDerived } from "./useInheritanceResultDerived";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { STEPS as INHERITANCE_STEPS } from "@/components/calc/inheritance/shared";
+import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 // re-export 보존 — shared.tsx 에서 실제 구현
 export { Row, formatBillion, LawBadge } from "./deduction-breakdown/shared";
 
@@ -248,6 +249,14 @@ export function InheritanceTaxResultView({
             />
           )}
           <SummaryRow label="결정세액" value={formatKRW(result.finalTax)} highlight />
+          {bequestCorporateExemptedPayable(result) > 0 && (
+            // Q-1(2026-11-30): 결정세액에 넣지 않고 따로 보인다 — 영리법인 유증 §3의2② 지분상당액(별지9호 ㉟)
+            <SummaryRow
+              label="면제분 납부세액 — 영리법인 주주인 상속인·직계비속 별도 납부 (별지9호 ㉟)"
+              value={formatKRW(bequestCorporateExemptedPayable(result))}
+              sub
+            />
+          )}
           {(result.culturalHeritageDeferredTax ?? 0) > 0 && (
             <>
               <SummaryRow

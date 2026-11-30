@@ -18,7 +18,14 @@ import {
   findExemptionRuleById,
   getExemptionTreatment,
 } from "./exemption-rules";
+import {
+  buildSummaryCategory,
+  emptyCategoryBreakdown,
+  type CategoryBreakdown,
+} from "./inheritance-asset-category";
 import type {
+  Heir,
+  EstateItem,
   HeirAllocation,
   DebtItem,
   ExemptionCheckedItem,
@@ -156,4 +163,34 @@ export function computeDebtByHeirWithFuneralCap(
   const funeralByHeir = scaleMapToTotal(funeralRawByHeir, funeralDeduction);
 
   return { debtPrincipalByHeir, publicChargeByHeir, funeralByHeir };
+}
+
+/**
+ * Phase B4: 상속인별 자산 4분류 categoryBreakdown 집계 (PDF 표8 상단 4행 echo).
+ * 협의분할 입력 자산은 배분액 그대로, 미입력 자산은 법정상속분(영리법인·수유자 자동 제외 — inheritance-legal-share.ts).
+ */
+export function aggregateCategoryBreakdownByHeir(
+  heirs: Heir[],
+  estateItems: EstateItem[],
+  valuatedAmountById: Map<string, number>,
+  legalShares: LegalShareResult,
+): Map<string, CategoryBreakdown> {
+  const byHeir = new Map<string, CategoryBreakdown>();
+  for (const heir of heirs) byHeir.set(heir.id, emptyCategoryBreakdown());
+  for (const item of estateItems) {
+    const cat = buildSummaryCategory(item);
+    if (item.heirAllocations && item.heirAllocations.length > 0) {
+      for (const alloc of item.heirAllocations) {
+        const bucket = byHeir.get(alloc.heirId);
+        if (bucket) bucket[cat] += alloc.amount;
+      }
+    } else {
+      const amount = valuatedAmountById.get(item.id) ?? 0;
+      for (const [heirId, amt] of distributeByLegalShares(amount, legalShares)) {
+        const bucket = byHeir.get(heirId);
+        if (bucket) bucket[cat] += amt;
+      }
+    }
+  }
+  return byHeir;
 }

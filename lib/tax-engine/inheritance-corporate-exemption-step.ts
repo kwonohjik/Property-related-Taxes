@@ -7,13 +7,18 @@
  * perCorporateInputs(부표 5) 매핑 — doneeId로 corporate Heir shareholders 조회.
  */
 
-import { calcCorporateExemption } from "./inheritance-corporate-exemption";
+import {
+  calcCorporateExemption,
+  buildPerCorporateDetail,
+} from "./inheritance-corporate-exemption";
 import { isWithin13Cutoff } from "./inheritance-gift-common";
 import { INH } from "./legal-codes";
 import type {
   PriorGift,
   Heir,
   CalculationStep,
+  HeirAllocationResult,
+  CorporateExemptionResult,
 } from "./types/inheritance-gift.types";
 
 export interface CorporateExemptionStepResult {
@@ -117,4 +122,96 @@ export function computeCorporateExemptionStep(
   }
 
   return { corporateExemption, corporateGiftTaxBase, breakdown, appliedLaws };
+}
+
+// ────────────────────────────────────────────────────
+// STEP 13.2: 영리법인 유증분 §3의2② 면제 합산 (계획서 inheritance-corporate-bequest-exemption.plan.md)
+// ────────────────────────────────────────────────────
+
+export interface CorporateBequestMergeResult {
+  /** 사전증여분(현행) + 유증분 합산 결과. 유증분이 없으면 입력 그대로. */
+  corporateExemption: CorporateExemptionResult | undefined;
+  /** 유증분 면제세액 합 (0이면 변경 없음) */
+  bequestExemptionTotal: number;
+  breakdown: CalculationStep[];
+  warnings: string[];
+}
+
+/**
+ * 배부 엔진이 산정한 영리법인 유증분 면제(perHeir.corporateBequestExemption)를 사전증여분 면제와 법인별로 합산한다.
+ *   부표 5는 영리법인별 1장(작성방법 1) — ④ = 사전증여 + 유증 재산가액, ⑤ = 사전증여 면제 + 유증 면제 (Q-3 분리 계산 후 합산).
+ *   ⑪은 합산 ⑤·④로 다시 계산한다(buildPerCorporateDetail 단일 소스).
+ */
+export function mergeCorporateBequestExemption(
+  prior: CorporateExemptionResult | undefined,
+  allocation: HeirAllocationResult,
+  heirs: Heir[],
+): CorporateBequestMergeResult {
+  const rows = heirs
+    .filter((h) => h.relation === "corporate")
+    .map((h) => ({ heir: h, row: allocation.perHeir[h.id] }))
+    .filter((x) => (x.row?.corporateBequestExemption ?? 0) > 0);
+  if (rows.length === 0) {
+    return { corporateExemption: prior, bequestExemptionTotal: 0, breakdown: [], warnings: [] };
+  }
+
+  const perCorporate = [...(prior?.perCorporateBreakdown ?? [])];
+  let bequestExemptionTotal = 0;
+  const warnings: string[] = [];
+  for (const { heir, row } of rows) {
+    const bequestTax = row.corporateBequestExemption ?? 0;
+    const bequestValue = row.directEstateAmount + row.presumedAmount;
+    bequestExemptionTotal += bequestTax;
+    const idx = perCorporate.findIndex((d) => d.corporateId === heir.id);
+    const prev = idx >= 0 ? perCorporate[idx] : undefined;
+    const detail = buildPerCorporateDetail(
+      heir.id,
+      (prev?.inheritedAmount ?? 0) + bequestValue,
+      (prev?.exemptionAmount ?? 0) + bequestTax,
+      heir.shareholders ?? [],
+    );
+    if (idx >= 0) perCorporate[idx] = detail;
+    else perCorporate.push(detail);
+    if (row.debtShare > 0) {
+      warnings.push(
+        `영리법인 ${heir.name ?? heir.id}이(가) 채무·공과금·장례비를 분담했습니다. 부담부 유증의 「유증 등 재산가액」(부표 5 ④)을 총액과 순액 중 무엇으로 볼지는 확인 필요 — 총액 ${bequestValue.toLocaleString()}원으로 계산했습니다.`,
+      );
+    }
+  }
+
+  const amount = (prior?.amount ?? 0) + bequestExemptionTotal;
+  const paymentTotal = perCorporate.reduce(
+    (s, d) => s + d.shareholderPayments.reduce((t, p) => t + p.paymentAmount, 0),
+    0,
+  );
+  const breakdown: CalculationStep[] = [
+    {
+      label: "영리법인 유증분 면제세액 — 유증 재산 기준 상증령 §3① 비율 세액",
+      amount: bequestExemptionTotal,
+      lawRef: INH.TAXPAYER,
+    },
+    { label: "영리법인 면제세액 합계 (사전증여분 + 유증분)", amount, lawRef: INH.TAXPAYER },
+  ];
+  if (paymentTotal > 0) {
+    warnings.push(
+      `영리법인 주주인 상속인·직계비속의 면제분 납부세액(지분상당액) 합계 ${paymentTotal.toLocaleString()}원은 결정세액과 별도로 납부합니다. 이 금액에 신고세액공제를 적용하는지는 확인 필요 — 적용하지 않았습니다.`,
+    );
+  }
+  if ((allocation.corporateBequestOverflowCapped ?? 0) > 0) {
+    warnings.push(
+      `상속인의 과세가액 상당액이 음수(장례비·채무 부담이 받은 재산보다 큼)여서 영리법인 유증 몫을 ${allocation.corporateBequestOverflowCapped!.toLocaleString()}원 줄여 산출세액 안으로 맞췄습니다(영리법인 비율 상한 100%). 이 처리의 해석례는 확인 필요입니다.`,
+    );
+  }
+
+  return {
+    corporateExemption: {
+      amount,
+      limit: prior?.limit ?? 0,
+      breakdown: [...(prior?.breakdown ?? []), ...breakdown],
+      perCorporateBreakdown: perCorporate,
+    },
+    bequestExemptionTotal,
+    breakdown,
+    warnings,
+  };
 }

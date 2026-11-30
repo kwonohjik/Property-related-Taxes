@@ -27,16 +27,18 @@ import {
   distributeByLegalShares,
   type LegalShareResult,
 } from "./inheritance-legal-share";
-import {
-  buildSummaryCategory,
-  emptyCategoryBreakdown,
-  type CategoryBreakdown,
-} from "./inheritance-asset-category";
+import { emptyCategoryBreakdown } from "./inheritance-asset-category";
 import { isForProfitCorporate, isInheritanceTaxPayer } from "./inheritance-gift-common";
+import {
+  bigIntRoundDiv,
+  buildCorporateRow,
+  balanceAllocationTotals,
+} from "./inheritance-allocation-corporate";
 import {
   resolveAllocationsByHeir,
   computeExemptByHeir,
   computeDebtByHeirWithFuneralCap,
+  aggregateCategoryBreakdownByHeir,
 } from "./inheritance-allocation-deductions";
 import type {
   Heir,
@@ -51,17 +53,6 @@ import type {
   DebtItem,
   ExemptionCheckedItem,
 } from "./types/inheritance-gift.types";
-
-// ────────────────────────────────────────────────────
-// 헬퍼 — BigInt 안분 round (PDF 책 1864 안분식은 소수점 round 적용)
-// ────────────────────────────────────────────────────
-
-function bigIntRoundDiv(numer: bigint, denom: bigint): number {
-  if (denom === 0n) return 0;
-  const q = numer / denom;
-  const r = numer - q * denom;
-  return r * 2n >= denom ? Number(q) + 1 : Number(q);
-}
 
 // ────────────────────────────────────────────────────
 // PRE-4 anchor용 단독 share 계산 입력
@@ -326,27 +317,12 @@ export function calcHeirAllocation(
   );
 
   // Phase B4: 자산 4분류 categoryBreakdown 집계 (PDF 표8 상단 4행 echo)
-  const categoryBreakdownByHeir = new Map<string, CategoryBreakdown>();
-  for (const heir of heirs) {
-    categoryBreakdownByHeir.set(heir.id, emptyCategoryBreakdown());
-  }
-  for (const item of estateItems) {
-    const cat = buildSummaryCategory(item);
-    const amount = valuatedAmountById.get(item.id) ?? 0;
-    if (item.heirAllocations && item.heirAllocations.length > 0) {
-      for (const alloc of item.heirAllocations) {
-        const bucket = categoryBreakdownByHeir.get(alloc.heirId);
-        if (bucket) bucket[cat] += alloc.amount;
-      }
-    } else {
-      // 법정상속분 fallback (corp·legatee 자동 제외 — inheritance-legal-share.ts:36-37)
-      const dist = distributeByLegalShares(amount, legalShares);
-      for (const [heirId, amt] of dist) {
-        const bucket = categoryBreakdownByHeir.get(heirId);
-        if (bucket) bucket[cat] += amt;
-      }
-    }
-  }
+  const categoryBreakdownByHeir = aggregateCategoryBreakdownByHeir(
+    heirs,
+    estateItems,
+    valuatedAmountById,
+    legalShares,
+  );
   // T7 (R3): 장례비 §14 한도(식대 1천만·봉안 5백만)를 인별 배부에도 적용.
   //   엔진 과세가액 차감(deductedBeforeAggregation)은 capped인데 per-heir debtShare가
   //   uncapped(it.amount)면 ㉡ 합계≠실제공제(18M 갭)·per-heir ④ 과다차감.
@@ -464,37 +440,32 @@ export function calcHeirAllocation(
     const giftTaxBase = taxBaseByDonee.get(heir.id) ?? 0;
 
     if (isCorporate) {
-      // 영리법인: §3의2② 면제. finalTax=0, 사전증여 가액만 표시.
-      // Phase B4 D-6: §3의2② 한도 echo (inheritance-corporate-exemption.ts:101과 동일 산식)
-      const corpLimit =
-        taxBase > 0 && giftTaxBase > 0
-          ? Math.floor((computedTax * giftTaxBase) / taxBase)
-          : 0;
-      perHeir[heir.id] = {
+      // 영리법인: §3의2② — 사전증여분 echo + 유증분 배부(=면제세액). inheritance-allocation-corporate.ts
+      perHeir[heir.id] = buildCorporateRow({
         heirId: heir.id,
-        directEstateAmount: 0,
-        priorGiftAmount: giftAmount,
-        presumedAmount: 0,
-        debtShare: 0,
-        taxableValueShare: giftAmount, // 영리법인은 사전증여만
-        directTaxBaseShare: giftTaxBase,
-        indirectTaxBaseShare: 0,
-        taxBaseShare: giftTaxBase,
-        computedTaxShare: 0,
-        generationSkipSurcharge: 0,
-        priorGiftCredit: 0,
-        preFilingCreditTax: 0,
-        filingCredit: 0,
-        finalTax: 0,
-        // Phase B2 echo — corp 분기
-        categoryBreakdown: emptyCategoryBreakdown(),
-        grossInheritance: 0,
-        priorGiftCreditLimit: corpLimit, // ⑩b 영리법인 적용값 (할증 미포함)
+        categoryBreakdown: categoryBreakdownByHeir.get(heir.id) ?? emptyCategoryBreakdown(),
+        giftAmount,
+        giftTaxBase,
+        // Phase B4 D-6: §3의2② 한도 echo (inheritance-corporate-exemption.ts와 동일 산식)
+        priorGiftLimit:
+          taxBase > 0 && giftTaxBase > 0
+            ? Math.floor((computedTax * giftTaxBase) / taxBase)
+            : 0,
         priorGiftComputedTax:
           corporateComputedTaxByDonee.get(heir.id) ??
           (heir.corporateGiftComputedTax || 0), // ⑩a — PriorGift 단일 진실
-        isTaxPayer: false, // §3의2① 영리법인 납부의무 제외
-      };
+        directEstateAmount: estateByHeir.get(heir.id) ?? 0,
+        presumedAmount: presumedByHeir.get(heir.id) ?? 0,
+        debtPrincipalShare: debtPrincipalByHeir.get(heir.id) ?? 0,
+        publicChargeShare: publicChargeByHeir.get(heir.id) ?? 0,
+        funeralShare: funeralByHeir.get(heir.id) ?? 0,
+        nonTaxableShare: nonTaxableByHeir.get(heir.id) ?? 0,
+        notIncludedShare: notIncludedByHeir.get(heir.id) ?? 0,
+        indirectNumerator,
+        indirectDenominator,
+        distributableTax,
+        computedTaxShareDenominator,
+      });
       continue;
     }
 
@@ -651,56 +622,28 @@ export function calcHeirAllocation(
     };
   }
 
-  // T10 (N4): 배부 총액 보존 — 잔액 흡수.
-  //   간접배부·산출세액 배부는 상속인별 독립 round로 floor 잔차가 남아 Σ가 분자와 ±N원 어긋난다.
-  //   (T2·T7로 Σbase==분모 성립 후엔 잔차만 남음 — 1.435% 과다배부는 T2·T7이 이미 제거.)
-  //   최다 과세표준상당액(taxBaseShare) 비-corp 상속인에 잔차 흡수 → Σ indirect==indirectNumerator,
-  //   Σ computedTaxShare==distributableTax 정확 보존. 흡수 상속인의 하류 필드 재계산.
-  {
-    // §3의2① 납부의무자만 잔액 흡수 대상 (비상속인 사전증여자 등 isTaxPayer=false 제외 — 세액 오귀속 방지)
-    const nonCorp = heirs.filter(
-      (h) => !isForProfitCorporate(h) && perHeir[h.id] && perHeir[h.id].isTaxPayer,
-    );
-    if (nonCorp.length > 0 && indirectDenominator > 0 && computedTaxShareDenominator > 0) {
-      const absorber = nonCorp.reduce((a, b) =>
-        perHeir[b.id].taxBaseShare > perHeir[a.id].taxBaseShare ? b : a,
-      );
-      const ab = perHeir[absorber.id];
-
-      // (1) 간접배부 잔차 → indirect·taxBaseShare
-      const sumIndirect = nonCorp.reduce((s, h) => s + perHeir[h.id].indirectTaxBaseShare, 0);
-      const indirectResidual = indirectNumerator - sumIndirect;
-      ab.indirectTaxBaseShare += indirectResidual;
-      ab.taxBaseShare += indirectResidual;
-
-      // (2) 산출세액 배부 잔차 → computedTaxShare (Σ==distributableTax)
-      const sumComputed = nonCorp.reduce((s, h) => s + perHeir[h.id].computedTaxShare, 0);
-      const computedResidual = distributableTax - sumComputed;
-      ab.computedTaxShare += computedResidual;
-
-      // (3) 흡수 상속인 하류 재계산 (preFiling → filing → final → burden → §28 한도 echo)
-      if (ab.taxBaseShare > 0 && ab.directTaxBaseShare > 0) {
-        const newLimit = bigIntRoundDiv(
-          BigInt(ab.computedTaxShare) * BigInt(ab.directTaxBaseShare),
-          BigInt(ab.taxBaseShare),
-        );
-        ab.priorGiftCreditLimit = newLimit;
-        const giftTaxPaidAb = computedTaxByDonee.get(absorber.id) ?? 0;
-        ab.priorGiftCredit = giftTaxPaidAb > 0 ? Math.min(giftTaxPaidAb, newLimit) : 0;
-      }
-      ab.preFilingCreditTax = ab.computedTaxShare + ab.generationSkipSurcharge - ab.priorGiftCredit;
-      ab.filingCredit = isFiledOnTime
-        ? bigIntRoundDiv(BigInt(ab.preFilingCreditTax) * BigInt(filingRatePct), 100n)
-        : 0;
-      ab.finalTax = ab.preFilingCreditTax - ab.filingCredit;
-      ab.burdenRatio =
-        Math.floor((ab.taxBaseShare / computedTaxShareDenominator) * 10000) / 10000;
-    }
-  }
+  // T10 (N4) 배부 총액 보존 + D-5 영리법인 유증 상한 — inheritance-allocation-corporate.ts
+  //   §3의2① 납부의무자만 잔액 흡수 대상 (비상속인 사전증여자 등 isTaxPayer=false 제외 — 세액 오귀속 방지)
+  const corporateBequestOverflowCapped = balanceAllocationTotals({
+    perHeir,
+    payerIds: heirs
+      .filter((h) => !isForProfitCorporate(h) && perHeir[h.id]?.isTaxPayer)
+      .map((h) => h.id),
+    corporateBequestIds: heirs
+      .filter((h) => isForProfitCorporate(h) && (perHeir[h.id]?.indirectTaxBaseShare ?? 0) > 0)
+      .map((h) => h.id),
+    indirectNumerator,
+    indirectDenominator,
+    distributableTax,
+    computedTaxShareDenominator,
+    isFiledOnTime,
+    filingRatePct,
+    computedTaxByDonee,
+  });
 
   // Phase B4: categoryBreakdown · grossInheritance를 heir 분기에 후입력
   for (const heir of heirs) {
-    if (isForProfitCorporate(heir)) continue; // 영리법인만 제외 — 비영리법인 후입력 포함
+    if (isForProfitCorporate(heir)) continue; // 영리법인은 buildCorporateRow에서 입력 완료
     const bd = categoryBreakdownByHeir.get(heir.id);
     if (bd && perHeir[heir.id]) {
       perHeir[heir.id].categoryBreakdown = bd;
@@ -754,6 +697,7 @@ export function calcHeirAllocation(
     computedTaxShareDenominator,
     usedLegalShareFallback,
     breakdown,
+    ...(corporateBequestOverflowCapped > 0 ? { corporateBequestOverflowCapped } : {}),
     ...(allocationMismatch.length > 0 ? { allocationMismatch } : {}),
   };
 }
