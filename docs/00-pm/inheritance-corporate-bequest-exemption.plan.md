@@ -139,3 +139,12 @@ Playwright로 화면 경로를 확인하다 발견: 상속재산 협의분할 �
 - 수정: `HeirAllocationInput`에 `includeForProfitCorporate`(기본 false) — `HeirAllocationToggleSection`(상속재산 자산 카드)만 true. 채무·추정상속재산·비과세 배분은 제외 유지(부담부 유증 Q-4 범위 밖). 토글 설명 「영리법인 제외」 → 「영리법인 유증분은 §3의2② 면제」.
 - E2E `e2e/inheritance-corporate-bequest-exemption.spec.ts` BQ-1: 상속인·주주 입력 → 토지 5억 영리법인 배분 → Step4 「상속외자 유증」 칩 ON → 계산. Network body(영리법인 배분·주주 0.4/0.3·§24 유증액 5억)와 응답(면제 89,000,000·결정세액 0), 결과 요약 「면제분 납부세액」 27,300,000 확인.
 - **별건 발견**: Step4 「상속외자 유증 §19·§24」 칩은 사용자가 켜야만 §24 1호 차감이 들어간다(`isManualItemActive`). 켜지 않으면 이 사례는 과세표준 0(공제한도 미차감 — 엔진 probe 실측). 영리법인뿐 아니라 수유자 유증 전반에 걸린 기존 동작이라 이 PR에서 바꾸지 않는다.
+
+## 13. 별건 — §24①1호 상속인 외 유증 자동 반영 (2026-11-30)
+
+Step4 「상속외자 유증 §19·§24」 칩이 꺼져 있으면 `legateeAmountNonHeir`가 엔진에 가지 않아 §24 한도·§19 배우자 법정상속분 분자에서 유증분이 빠졌다(교재 사례 과세표준 0). §24①1호는 강행규정 — 토글로 막을 근거가 없다(memory `feedback_toggle_gating_a_mandatory_statute`).
+
+- 엔진: `deriveLegateeAmountNonHeir`(`inheritance-legal-share.ts`, `isRealHeir` 단일 진실) — 명시 입력 우선, 미입력 시 협의분할 배분의 상속인 외 몫 합. §24 3호 `priorGiftDeductionTotal`과 같은 패턴. §19 분자·§24 한도에 같은 값.
+- 화면: 칩은 직접 입력 덮어쓰기 전용으로 남기고, 꺼져 있을 때 「자동 반영 N원」 표시. 화면 제안(`suggestLegateeAmountNonHeir`) 합계도 같은 헬퍼.
+- 수치 영향: 기존 상속세 anchor 356파일 변경 0. 뮤테이션 대조 — 수정 제거 시 L-2(교재)·L-3(수유자) 실패.
+- E2E BQ-2: 칩 OFF 그대로 계산 → 요청 body에 값 없음 · 응답 과세표준 495,000,000 · 면제 89,000,000.

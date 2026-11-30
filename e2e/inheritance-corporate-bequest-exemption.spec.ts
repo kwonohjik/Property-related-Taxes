@@ -107,4 +107,21 @@ test.describe("영리법인 유증 §3의2② — 화면 경로", () => {
     await expect(payableLabel).toBeVisible();
     await expect(payableLabel.locator("..")).toContainText("27,300,000");
   });
+
+  test("BQ-2: 상속외자 유증 칩 OFF 그대로 → §24①1호 자동 반영 · 면제 89,000,000", async ({ page }) => {
+    test.setTimeout(150_000);
+    await setupHeirs(page);
+    await addBequestLand(page);
+    await nextSteps(page, 3); // Step1 → Step4(공제)
+
+    // 칩은 켜지 않는다 — 강행규정이라 협의분할 도출액이 자동 반영됨을 표시
+    await expect(page.getByTestId("manual-chip-auto-legatee")).toHaveText("자동 반영 500,000,000원");
+
+    const { body, result } = await calcCapturing(page);
+    expect(body.deductionInput.legateeAmountNonHeir).toBeUndefined(); // 화면은 보내지 않고 엔진이 도출
+    expect(result.taxBase).toBe(495_000_000);
+    expect(result.computedTax).toBe(89_000_000);
+    expect(result.corporateExemption.amount).toBe(89_000_000);
+    expect(result.finalTax).toBe(0);
+  });
 });

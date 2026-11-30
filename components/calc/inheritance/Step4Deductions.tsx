@@ -216,6 +216,7 @@ export function Step4({
         form={form}
         set={set}
         autoDetected={autoDetected}
+        legateeAutoAmount={autos.legatee.value}
         onAutoChipClick={() => {
           // 자동 항목 칩 클릭 → 그룹 A(deduction) 펼침
           // ★ onClick 핸들러 내 직접 set — useEffect 미러링 금지
