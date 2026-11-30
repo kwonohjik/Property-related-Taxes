@@ -32,6 +32,8 @@ import type { AddressValue } from "@/components/ui/address-search";
 export interface LandParcelForm {
   areaM2: string;
   pricePerM2: string;
+  /** 그 필지의 지번 주소 — 공시지가 조회용(엔진 입력 아님 · 리뷰 G-3). 구버전 스냅샷엔 없다 */
+  jibun?: string;
 }
 
 /** 복합건물 1개 부분(층/구역) — 폼 문자열 */

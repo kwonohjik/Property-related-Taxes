@@ -27,6 +27,37 @@ import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInp
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { landPriceYearOptions, recommendLandPriceYear } from "@/lib/utils/land-price-year";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
+
+/** 마지막 조회 결과 — 칸 아래 「YYYY년분 · 공시일」 표시·경고용(리뷰 G-1) */
+interface LookupInfo {
+  /** 채운 값 — 칸 값이 이와 다르면(직접 수정·행 이동) 표시하지 않는다 */
+  price: number;
+  /** 응답 연도(stdrYear) */
+  year: string;
+  /** 응답 공시일 — NED 실측 형식 "YYYY-MM-DD"(2026-11-30 실호출) */
+  announcedDate: string;
+  /** 그 응답을 요청한 연도 */
+  requestedYear: string;
+  /** 조회 당시 칸의 연도(effectiveYear) */
+  baseYear: string;
+  /** 조회 당시 기준일·수동 여부 — 이후 바뀌면 지금 적용될 연도를 다시 판정해 채운 연도와 비교한다 */
+  referenceDate: string;
+  manual: boolean;
+  /** 자동 모드에서 당해분으로 다시 조회해 채웠는가 */
+  upgraded: boolean;
+  /** 자동 모드 당해분 확인 조회의 응답(연도·공시일 YYYYMMDD) — 채우지 않았어도 남긴다 */
+  probe?: { year: string; announcedDate: string };
+}
+
+/** "YYYY-MM-DD" | "YYYYMMDD" → "YYYYMMDD" */
+const compactDate = (d: string) => d.replace(/-/g, "");
+/** "YYYYMMDD" → "YYYY.M.D." */
+const dotDate = (d: string) =>
+  d.length === 8 ? `${d.slice(0, 4)}.${parseInt(d.slice(4, 6), 10)}.${parseInt(d.slice(6, 8), 10)}.` : "";
+
+/** 완성된 기준일("YYYY-MM-DD")의 연도 — 미완성이면 "" */
+const refYearOf = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0, 4) : "");
 
 export interface LandPriceLookupFieldProps {
   /** 공시지가 (원/㎡) 현재 값 */
@@ -84,10 +115,11 @@ export function LandPriceLookupField({
   pricePerSqmTestId,
   "data-field": dataField,
 }: LandPriceLookupFieldProps) {
+  /** 사용자가 고른 연도. "" = 자동(항상 현재 추천 연도를 따른다 — 리뷰 G-2) */
   const [selectedYear, setSelectedYear] = useState("");
-  const [isManual, setIsManual] = useState(false);
   const [isLookingUp, setIsLookingUp] = useState(false);
   const [lookupError, setLookupError] = useState<string | null>(null);
+  const [lookupInfo, setLookupInfo] = useState<LookupInfo | null>(null);
 
   const options = referenceDate ? landPriceYearOptions(referenceDate) : [];
   const recommendedYear = referenceDate
@@ -96,17 +128,22 @@ export function LandPriceLookupField({
   // fixedYear 주입 시 referenceDate 구동을 우회하고 해당 연도로 고정(선택 불가).
   const effectiveYear =
     fixedYear != null ? String(fixedYear) : selectedYear || recommendedYear;
+  // 추천 연도를 고른 것은 자동과 같다 — selectedYear에 고정하면 기준일이 바뀌어도 옛 연도가 「(자동)」으로 남는다(G-2)
+  const isManual = fixedYear == null && selectedYear !== "";
 
   function handleYearSelect(value: string | null) {
     if (!value) return;
-    const manual = value !== recommendedYear;
-    setSelectedYear(value);
-    setIsManual(manual);
+    setSelectedYear(value === recommendedYear ? "" : value);
   }
 
   function handleResetToAuto() {
-    setSelectedYear(recommendedYear);
-    setIsManual(false);
+    setSelectedYear("");
+  }
+
+  async function fetchLandPrice(year: string) {
+    const params = new URLSearchParams({ jibun: jibun ?? "", propertyType: "land", year });
+    const res = await fetch(`/api/address/standard-price?${params}`);
+    return { res, json: await res.json() };
   }
 
   async function handleLookup() {
@@ -114,23 +151,53 @@ export function LandPriceLookupField({
     setIsLookingUp(true);
     setLookupError(null);
     try {
-      const params = new URLSearchParams({
-        jibun,
-        propertyType: "land",
-        year: effectiveYear,
-      });
-      const res = await fetch(`/api/address/standard-price?${params}`);
-      const json = await res.json();
+      const { res, json } = await fetchLandPrice(effectiveYear);
       if (!res.ok || json.error) {
         setLookupError(json.error?.message ?? "조회 실패");
         return;
       }
       if (json.price && json.price > 0) {
-        onPricePerSqmChange(String(json.price));
-        // 면적 자동 채움 — 빈 값일 때만 (조회된 필지면적 lndpclAr, ㎡)
-        if (onAreaChange && typeof json.area === "number" && json.area > 0 && !(area && area > 0)) {
-          onAreaChange(String(json.area));
+        let hit = json;
+        let requestedYear = effectiveYear;
+        let upgraded = false;
+        let probe: LookupInfo["probe"];
+        /**
+         * 자동 모드 · 앞 연도 추천인데 당해분이 기준일 현재 이미 공시됐으면 당해분을 쓴다(리뷰 G-1 (나)).
+         * 고정 경계(5/31)는 근사라 실제 공시일이 빠른 해(예: 2025.4.30.)는 그 사이 기준일에 전년도가 추천된다.
+         * 해설 p.33 적용요령 (1)·(2) 「양도·취득·상속·증여일 현재 결정·공시되어 있는 … 가장 가까운 시점에
+         * 기 공시된 공시지가」. 응답 공시일 ≤ 기준일로 **확인될 때만** 바꾼다 — 수동 모드는 경고만.
+         */
+        const refYear = refYearOf(referenceDate);
+        if (!isManual && fixedYear == null && refYear && Number(effectiveYear) < Number(refYear)) {
+          try {
+            const cur = await fetchLandPrice(refYear);
+            const d = compactDate(String(cur.json?.announcedDate ?? ""));
+            const valid = cur.res.ok && !cur.json?.error && cur.json?.price > 0 &&
+              String(cur.json.year ?? "") === refYear && d.length === 8;
+            if (valid) probe = { year: refYear, announcedDate: d };
+            if (valid && !isNoticeAfterReference(d, referenceDate!)) {
+              hit = cur.json;
+              requestedYear = refYear;
+              upgraded = true;
+            }
+          } catch { /* 당해분 확인 실패 — 앞 연도 값을 그대로 쓴다 */ }
         }
+        onPricePerSqmChange(String(hit.price));
+        // 면적 자동 채움 — 빈 값일 때만 (조회된 필지면적 lndpclAr, ㎡)
+        if (onAreaChange && typeof hit.area === "number" && hit.area > 0 && !(area && area > 0)) {
+          onAreaChange(String(hit.area));
+        }
+        setLookupInfo({
+          price: Number(hit.price),
+          year: String(hit.year ?? ""),
+          announcedDate: String(hit.announcedDate ?? ""),
+          requestedYear,
+          baseYear: effectiveYear,
+          referenceDate: referenceDate ?? "",
+          manual: isManual,
+          upgraded,
+          probe,
+        });
         setLookupError(null);
       } else {
         setLookupError("해당 연도 공시지가 없음");
@@ -150,6 +217,43 @@ export function LandPriceLookupField({
       : null;
 
   const canLookup = !!jibun && !!effectiveYear;
+
+  // 조회 정보 — 칸 값이 조회값 그대로일 때만(직접 고쳤으면 그 값의 연도·공시일이 아니다)
+  const info = lookupInfo && lookupInfo.year && lookupInfo.price === numericPrice ? lookupInfo : null;
+  const infoNotice = info ? compactDate(info.announcedDate) : "";
+  /**
+   * 지금 조회하면 채워질 연도(리뷰 G-1 보정) — 조회 당시 칸 연도만 비교하면 당해분으로 채운 뒤 기준일이
+   * 6월로 가도 오경고하고, 앞 연도를 둔 뒤 기준일이 당해 공시일을 넘어도 경고가 없었다.
+   * 조회 입력(연도·기준일·수동)이 그대로면 채운 연도 그대로. 자동 모드에서 앞 연도 추천 구간이면 당해분 공시일을
+   * 아는 경우(probe)에만 판정하고, 모르면 null(→ 다시 조회 안내).
+   */
+  let applicableYear: string | null = info?.year ?? null;
+  if (info && (info.baseYear !== effectiveYear || info.referenceDate !== (referenceDate ?? "") || info.manual !== isManual)) {
+    const refYear = refYearOf(referenceDate);
+    if (isManual || fixedYear != null || !refYear || Number(effectiveYear) >= Number(refYear)) {
+      applicableYear = effectiveYear;
+    } else if (info.probe?.year === refYear) {
+      applicableYear = isNoticeAfterReference(info.probe.announcedDate, referenceDate!) ? effectiveYear : refYear;
+    } else {
+      applicableYear = null;
+    }
+  }
+  // 당해분으로 채운 동안 연도 칸도 채운 연도를 보인다(앞 연도 「(자동)」으로 보이던 표시 결함)
+  const shownYear = !isManual && info?.upgraded && applicableYear === info.year ? info.year : effectiveYear;
+  const lookupWarnings: string[] = [];
+  if (info) {
+    if (info.year !== info.requestedYear) {
+      lookupWarnings.push(`${info.requestedYear}년분을 요청했으나 ${info.year}년분이 조회되었습니다 — 연도를 확인하세요.`);
+    }
+    if (referenceDate && isNoticeAfterReference(infoNotice, referenceDate)) {
+      lookupWarnings.push(
+        `공시일(${dotDate(infoNotice)})이 기준일(${dotDate(compactDate(referenceDate))})보다 늦습니다 — 기준일 현재 공시되지 않은 공시지가입니다.`,
+      );
+    }
+    if (applicableYear !== info.year) {
+      lookupWarnings.push(`채운 값은 ${info.year}년분입니다 — 연도·기준일이 바뀌었으면 다시 조회하세요.`);
+    }
+  }
 
   const yearBadge = fixedYear != null ? null : isManual ? (
     <span className="flex items-center gap-1">
@@ -189,8 +293,8 @@ export function LandPriceLookupField({
                 <span>
                   {fixedYear != null
                     ? `${fixedYear}년 (기준)`
-                    : effectiveYear
-                      ? `${effectiveYear}년${!isManual ? " (자동)" : ""}`
+                    : shownYear
+                      ? `${shownYear}년${!isManual ? " (자동)" : ""}`
                       : "기준일 미입력"}
                 </span>
               </SelectTrigger>
@@ -214,6 +318,17 @@ export function LandPriceLookupField({
         </div>
         {lookupError && (
           <p className="mt-1 text-xs text-destructive">{lookupError}</p>
+        )}
+        {info && (
+          <p className="mt-1 text-xs text-muted-foreground" data-testid="land-price-lookup-info">
+            {info.year}년분{infoNotice.length === 8 ? ` · 공시일 ${dotDate(infoNotice)}` : ""}
+            {info.upgraded && " — 기준일 현재 당해분이 공시되어 있어 당해분을 채웠습니다."}
+          </p>
+        )}
+        {lookupWarnings.length > 0 && (
+          <p className="mt-1 text-xs text-amber-700 dark:text-amber-400" data-testid="land-price-lookup-warning">
+            {lookupWarnings.join(" ")}
+          </p>
         )}
       </FieldCard>
 

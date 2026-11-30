@@ -15,8 +15,13 @@ describe("resolveNblLandValueYears — 1~5월 양도분 직전 연도", () => {
   it("2026-02-18 양도: 당해 2025(양도일 시점 공시), 직전 2025 (12.31. 2025 기준시가) — 전전년 2024가 아니다", () => {
     expect(resolveNblLandValueYears("2026-02-18")).toEqual({ currentYear: 2025, priorYear: 2025 });
   });
-  it("2026-05-31 양도(공시일 당일 = 미공시 취급): 당해 2025, 직전 2025", () => {
-    expect(resolveNblLandValueYears("2026-05-31")).toEqual({ currentYear: 2025, priorYear: 2025 });
+  it("2026-05-30 양도: 당해 2025, 직전 2025", () => {
+    expect(resolveNblLandValueYears("2026-05-30")).toEqual({ currentYear: 2025, priorYear: 2025 });
+  });
+  // 5/31(공시일 당일)은 당해분 — 리뷰 G-0 사용자 결정(재삼46014-35 「고시일이 같은 날이면 새로운 개별공시지가」).
+  // 종전 단언(당해 2025)은 「공시일 당일 = 미공시」 관례를 고정한 값이었다.
+  it("2026-05-31 양도(공시일 당일 = 새 공시지가): 당해 2026, 직전 2025", () => {
+    expect(resolveNblLandValueYears("2026-05-31")).toEqual({ currentYear: 2026, priorYear: 2025 });
   });
   it("2026-01-01 양도: 당해 2025, 직전 2025", () => {
     expect(resolveNblLandValueYears("2026-01-01")).toEqual({ currentYear: 2025, priorYear: 2025 });

@@ -24,6 +24,11 @@ interface Props {
   jibun?: string;
   /** 부모 「취득 시점」의 취득연도 — 취득당시 공시지가 조회 기준연도 */
   acquisitionYear?: string;
+  /**
+   * ④ 취득당시 공시지가 조회 기준일 — 형제 취득 칸과 같은 `landRefFromEvent`(실제 취득일, 없으면 연도 6/1).
+   * 리뷰 F-38: 종전엔 취득일을 무시하고 취득연도 6월 1일을 써서 5/30 이전 취득도 당해분이 추천됐다(§164③ 직전 기준시가).
+   */
+  acquisitionReferenceDate?: string;
 }
 
 const Y = APARTMENT_CONVERSION_INDEX_YEAR;
@@ -58,7 +63,7 @@ function MiniCard({
   );
 }
 
-export function ApartmentConversionSection({ value, onChange, jibun, acquisitionYear }: Props) {
+export function ApartmentConversionSection({ value, onChange, jibun, acquisitionYear, acquisitionReferenceDate }: Props) {
   const refDate = (year?: string) => (year ? `${year}-06-01` : undefined);
   return (
     <div className="space-y-2.5">
@@ -128,7 +133,7 @@ export function ApartmentConversionSection({ value, onChange, jibun, acquisition
           onPricePerSqmChange={(v) => onChange({ acquisitionLandPrice: v })}
           area={parseFloat(value.landAreaM2.replace(/,/g, "")) || undefined}
           jibun={jibun}
-          referenceDate={refDate(acquisitionYear)}
+          referenceDate={acquisitionReferenceDate ?? refDate(acquisitionYear)}
           label="취득당시 ㎡당 공시지가"
           hint="④ 토지가액 = 공시지가 × 대지지분면적"
         />

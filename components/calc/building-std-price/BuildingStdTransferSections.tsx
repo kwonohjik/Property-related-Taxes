@@ -239,6 +239,7 @@ export function BuildingStdTransferSections({
             onChange={(patch) => set("apartmentConversion", { ...f.apartmentConversion, ...patch })}
             jibun={jibun}
             acquisitionYear={f.acquisitionYear}
+            acquisitionReferenceDate={landRefFromEvent(f.acquisitionEventDate, f.acquisitionYear)}
           />
         </ToggleCard>
       )}
