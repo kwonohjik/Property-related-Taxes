@@ -128,8 +128,8 @@ test("복합구조 + 공용시설 안분 — 합계 187,640,000", async ({ page 
   await page.getByPlaceholder("부분 면적").fill("100");
   // 부분 조정률 기본값이 「특성으로 계산」(2026-08-12)이라 %·번호 칸은 라디오 전환 후 열린다.
   await page.getByRole("radio", { name: "직접 입력(%·번호)" }).nth(0).check();
-  await page.getByPlaceholder("100").nth(0).fill("108"); // 조정률%
-  await page.getByPlaceholder("100").nth(1).fill("54"); // 공용 조정률%
+  await page.getByTestId("bsp-part-adjustment-rate-0").fill("108"); // 조정률%
+  await page.getByTestId("bsp-part-shared-adjustment-rate-0").fill("54"); // 공용 조정률%
 
   // 부분 2: 2~3층 주택 (단독 #2, 조정 100, 공용 60)
   await page.getByRole("button", { name: "+ 부분 추가" }).click();
@@ -137,8 +137,8 @@ test("복합구조 + 공용시설 안분 — 합계 187,640,000", async ({ page 
   await selectOption(page, "용도 선택", /^2\./);
   await page.getByPlaceholder("부분 면적").nth(1).fill("200");
   await page.getByRole("radio", { name: "직접 입력(%·번호)" }).nth(1).check();
-  await page.getByPlaceholder("100").nth(2).fill("100"); // 부분2 조정률%
-  await page.getByPlaceholder("100").nth(3).fill("60"); // 부분2 공용 조정률%
+  await page.getByTestId("bsp-part-adjustment-rate-1").fill("100"); // 부분2 조정률%
+  await page.getByTestId("bsp-part-shared-adjustment-rate-1").fill("60"); // 부분2 공용 조정률%
 
   await page.getByPlaceholder("원/㎡").fill("2500000"); // 단일 공시지가(위치지수)
 
@@ -382,7 +382,7 @@ test("조정률 — 기본 직접입력 / 건물 특성 라디오 클릭 시 모
   await selectOption(page, "용도 선택", /아파트/);
 
   // 기본값 = 직접 입력(%) → 조정률 DecimalInput 노출, 모달/주거용 토글은 미노출
-  await expect(page.getByPlaceholder("100")).toBeVisible();
+  await expect(page.getByTestId("bsp-manual-adjustment-rate")).toBeVisible();
   await expect(page.getByText("주거용 건물", { exact: true })).toHaveCount(0);
 
   // "건물 특성으로 계산" 라디오 클릭 → 모달 자동 오픈
