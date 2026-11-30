@@ -37,6 +37,14 @@ export interface LandLookupResult {
   year: string;
   /** 용도지역명 (예: "일반상업지역") — vWorld 토지특성정보 prposArea1Nm */
   zoneName?: string;
+  /** 응답의 실제 공시일 `YYYYMMDD`(NED `pblntfDe`) — 응답에 없으면 생략(추정하지 않는다) */
+  announcedDate?: string;
+}
+
+/** 응답 공시일 → `YYYYMMDD` — NED `pblntfDe`는 "YYYY-MM-DD"(`currentYearNoticeDate` 주석). 형식이 아니면 undefined. */
+function noticeOf(json: { announcedDate?: unknown }): string | undefined {
+  const d = String(json.announcedDate ?? "").replace(/-/g, "");
+  return /^\d{8}$/.test(d) ? d : undefined;
 }
 
 /**
@@ -69,6 +77,7 @@ export async function lookupLandPrice(jibun: string, year: string): Promise<Land
     pricePerSqm: price,
     year: String(json.year ?? year),
     zoneName: typeof json.zoneName === "string" ? json.zoneName : undefined,
+    announcedDate: noticeOf(json),
   };
 }
 
@@ -81,6 +90,8 @@ export async function lookupLandPrice(jibun: string, year: string): Promise<Land
  * (`LandPriceLookupField` 자동 모드 · 리뷰 G-1 (나))과 같은 판정(`currentYearNoticeDate`·`isNoticeAfterReference` 단일 소스)이라
  * 두 곳이 같은 연도를 고른다(사용자 결정 2026-11-30 · 결정 5를 이 경로에 적용). 공시일을 모르거나 재조회가 실패하면 고정 경계 값.
  * 직전 토지가액(직전 과세기간 종료일 = 전년 12.31. 기준시가)은 양도일과 무관해 여기서 다루지 않는다.
+ * 고정 경계 연도가 양도연도와 같으면(5/31 이후 양도) 공시일을 확인하지 않고 채운다 — 공시가 5/31보다 늦은 해의 공시 전
+ * 양도분은 양도시 칸과 같은 값이고, 화면이 돌려준 실제 공시일(`announcedDate`)로 같은 경고를 한다(사용자 결정 2026-11-30).
  *
  * @param transferDate 양도일 `YYYY-MM-DD`
  */
@@ -97,6 +108,7 @@ export async function lookupNblCurrentLandPrice(jibun: string, transferDate: str
         pricePerSqm: Number(cur.json.price),
         year: refYear,
         zoneName: typeof cur.json.zoneName === "string" ? cur.json.zoneName : undefined,
+        announcedDate: d,
       };
     }
   } catch { /* 당해분 확인 실패 — 고정 경계 값을 그대로 쓴다 */ }

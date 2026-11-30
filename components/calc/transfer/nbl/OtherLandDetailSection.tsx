@@ -377,6 +377,7 @@ export function OtherLandDetailSection({
               area={parseFloat(asset.acquisitionArea || "0") || 0}
               ratio={getOwnershipRatio(asset)}
               transferDate={transferDate ?? ""}
+              currentValue={asset.nblRevenueCurrentLandValue}
               onResult={(cur, prior) =>
                 onAssetChange({ nblRevenueCurrentLandValue: cur, nblRevenuePriorLandValue: prior })
               }
