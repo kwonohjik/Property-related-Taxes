@@ -106,9 +106,19 @@ export function buildHouseAddressPatch(v: AddressValue, currentRegionCode?: stri
     patch.ruralUrbanZone = undefined;
     patch.ruralOutsideCapitalEupMyeon = undefined;
   }
+  /**
+   * 공시가격을 쓰면 그 연도(`officialPriceYear`)도 함께 쓴다 — 칸 값과 연도가 어긋나면 위젯(`HousePriceYearLookup`) 배지·경고가
+   * 직전 조회의 옛 연도를 보였다. 연도를 모르는 가격(`standardPriceYear` 없는 발화)은 연도를 비운다.
+   * 기준일 모드(`AddressSearch` `unitPriceAsOf`)의 「가격 없음」 발화(`standardPriceYear: ""`)는 직전 세대의 값과 연도를 지운다 —
+   * 남기면 다른 세대·다른 연도의 값이 엔진에 간다(빈 값은 ⑧이 막는다). 가격·연도 모두 없는 발화(주소·동)는 건드리지 않는다.
+   */
   if (v.standardPrice != null) {
     patch.officialPrice = String(v.standardPrice);
+    patch.officialPriceYear = v.standardPriceYear ?? "";
     patch.addressLookupFilled = true;
+  } else if (v.standardPriceYear !== undefined) {
+    patch.officialPrice = "";
+    patch.officialPriceYear = "";
   }
   if (v.exclusiveArea != null) {
     patch.exclusiveArea = String(v.exclusiveArea);

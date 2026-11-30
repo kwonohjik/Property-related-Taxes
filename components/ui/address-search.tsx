@@ -12,13 +12,11 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { cn } from "@/lib/utils";
 import { useHangulTyping } from "@/hooks/use-hangul-typing";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
+import { UnitSelector } from "@/components/ui/address-search-units";
+import { UseTypedAddressButton } from "@/components/ui/address-search-units";
+import type { UnitItem } from "@/components/ui/address-search-units";
+import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
+import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
 
 export interface AddressValue {
   road: string;
@@ -36,17 +34,28 @@ export interface AddressValue {
   exclusiveArea?: number;
   /** 동/호 선택 시 해당 호의 공시가격(원) — 공시가격 자동채움용 (미선택 시 undefined) */
   standardPrice?: number;
+  /**
+   * `unitPriceAsOf`를 준 호출부의 호 선택 발화에만 실린다 — `standardPrice`의 공시 연도.
+   * `""`면 이 발화엔 공시가격이 없다(조회 중·기준일 없음·조회 실패) — 호출부는 직전 세대의 값을 지운다.
+   */
+  standardPriceYear?: string;
+  /** `standardPriceYear`와 같이 실린다 — `standardPrice`의 실제 공시일(YYYYMMDD · 모르거나 추정이면 "") */
+  standardPriceNotice?: string;
 }
 
-interface UnitItem {
-  dong: string;
-  ho: string;
-  floor: string;
-  exclusiveArea?: number;
-  price: number;
+/** `unitPriceAsOf` — 호를 고를 때 채우는 공시가격의 기준(연도·기준일) */
+export interface UnitPriceAsOf {
+  /** 조회할 공시 연도(호출부가 기준일에서 정한다) */
   year: string;
-  announcedDate?: string;
+  /** 기준일(YYYY-MM-DD) — 당해분이 이날 현재 이미 공시됐는지 확인하는 데 쓴다 */
+  referenceDate: string;
 }
+
+/**
+ * `unitPriceAsOf` 모드의 호 선택 공시가격 조회 상태(`onUnitPriceStatus`) — "pending"(조회 중) · "found"(채움) ·
+ * "missing"(자료 없음·조회 실패 — 칸은 빈 채) · "no-ref"(기준일 없음 — 채우지 않음)
+ */
+export type UnitPriceStatus = "pending" | "found" | "missing" | "no-ref";
 
 /**
  * 세대로 고를 수 있는 행이 있는가 — **동 또는 호가 있는 행**.
@@ -58,6 +67,15 @@ interface UnitItem {
  */
 function hasSelectableUnits(units: UnitItem[]): boolean {
   return units.some((u) => u.dong !== "" || u.ho !== "");
+}
+
+/** 세대 조회 기본 파라미터 — jibun 기반 PNU 구성이 Vworld 검색 item.id보다 정확하다. 둘 다 없으면 null */
+function unitsBaseParams(pnu: string, jibun: string): URLSearchParams | null {
+  const base = new URLSearchParams({ propertyType: "housing" });
+  if (jibun) base.set("jibun", jibun);
+  else if (pnu && pnu.length === 19) base.set("pnu", pnu);
+  else return null;
+  return base;
 }
 
 interface AddressResult {
@@ -115,12 +133,29 @@ interface AddressSearchProps {
    * - 취득·재산 1단계 · 임대주택 카드: 무엇을 쳐도 칸이 비워졌다. 계획서 `docs/00-pm/address-detail-dead-input.plan.md` R2
    */
   hideDetailInput?: boolean;
+  /**
+   * 호를 고를 때 채우는 공시가격의 기준 — **주지 않으면 종전 그대로**(세대 목록의 값 = 오늘 연도부터 거슬러 찾은 최신 연도).
+   * - 객체: 그 호의 `year`분을 다시 조회해 채운다. `year`가 기준일 연도보다 앞이면 당해분을 한 번 더 조회해 **실제** 공시일 ≤
+   *   기준일이 확인될 때만 당해분으로 채운다(`currentYearNoticeDate`·`isNoticeAfterReference` — `HousePriceYearLookup`과 같은 판정).
+   *   추정 공시일이면 바꾸지 않는다.
+   * - `null`: 기준일이 없다 — 공시가격을 채우지 않는다.
+   * 호 선택 발화는 먼저 `standardPriceYear: ""`(가격 없음)로 나가고, 조회가 끝나면 가격·연도·공시일을 실어 한 번 더 나간다.
+   * 그 사이 주소·동·호·기준을 바꾸면 늦은 응답은 버린다. 조회 상태는 `onUnitPriceStatus`로 알린다.
+   * 다른 보유 주택 모달(§167의3①1호 「양도 당시」 기준시가 · 사용자 결정 2026-11-30 (나))이 양도일 기준으로 넘긴다.
+   */
+  unitPriceAsOf?: UnitPriceAsOf | null;
+  /**
+   * `unitPriceAsOf` 모드에서만 부른다 — 호 선택 직후 "pending"/"no-ref", 조회가 끝나면 "found"(가격 발화 뒤)/"missing".
+   * 늦은 응답(순번이 바뀐 조회)은 알리지 않는다. 호출부는 이 값으로 칸이 빈 이유를 안내하고, 기다리는 사이 칸을 직접 고쳤으면
+   * 뒤따르는 가격 발화를 받지 않는다(다른 보유 주택 모달).
+   */
+  onUnitPriceStatus?: (status: UnitPriceStatus) => void;
 }
 
 /** 세대 목록 조회 결과 — 「없음」은 응답으로 확정된 경우뿐이다. */
 type UnitsOutcome = "found" | "none" | "failed";
 
-export function AddressSearch({ value, onChange, className, disabled, disableUnits, onUnitsResolved, knownHasUnits, hideDetailInput }: AddressSearchProps) {
+export function AddressSearch({ value, onChange, className, disabled, disableUnits, onUnitsResolved, knownHasUnits, hideDetailInput, unitPriceAsOf, onUnitPriceStatus }: AddressSearchProps) {
   const [query, setQuery] = useState(value.road || value.jibun || "");
   const [results, setResults] = useState<AddressResult[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -141,6 +176,20 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  /**
+   * 호 공시가격 조회 순번(`unitPriceAsOf`) — 호·동·주소를 바꾸거나 기준이 바뀌면 올린다. await 뒤 순번이 바뀌었으면
+   * 옛 선택·옛 기준으로 받은 응답이라 채우지 않는다(`HousePriceYearLookup` seqRef와 같은 처리 · store가 아니라 ref만 올린다).
+   */
+  const priceSeqRef = useRef(0);
+  /**
+   * 세대 목록을 불러온 pnu·jibun(`loadUnits` 인자) — 호 공시가격 조회도 이 출처를 쓴다. `value`에는 pnu를 넘기지 않는 호출부가
+   * 있어(다른 보유 주택 모달) 지번이 빈 검색 결과면 목록은 PNU로 나오는데 가격 조회는 파라미터를 못 만들었다.
+   */
+  const unitsSourceRef = useRef({ pnu: "", jibun: "" });
+  const asOfKey = unitPriceAsOf ? `${unitPriceAsOf.year}|${unitPriceAsOf.referenceDate}` : String(unitPriceAsOf);
+  useEffect(() => {
+    priceSeqRef.current += 1;
+  }, [asOfKey]);
 
   // 외부 클릭 시 드롭다운 닫기
   useEffect(() => {
@@ -209,18 +258,12 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
   }
 
   async function loadUnits(pnu: string, jibun: string): Promise<UnitsOutcome> {
+    unitsSourceRef.current = { pnu, jibun };
     setUnitsLoading(true);
     setUnits([]);
     try {
-      const base = new URLSearchParams({ propertyType: "housing" });
-      // jibun 기반 PNU 구성이 Vworld 검색 item.id보다 정확
-      if (jibun) {
-        base.set("jibun", jibun);
-      } else if (pnu && pnu.length === 19) {
-        base.set("pnu", pnu);
-      } else {
-        return "failed";
-      }
+      const base = unitsBaseParams(pnu, jibun);
+      if (!base) return "failed";
 
       // 현재 연도부터 최대 3년 전까지 순차 시도 (NED 데이터 공표 시차 대응)
       // 「없음」 확정은 모든 연도가 PRICE_NOT_FOUND일 때뿐이다 — 그 밖의 4xx·5xx는 조회 실패다(route.ts `nedFetchFailed` 502 등)
@@ -250,6 +293,48 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
     }
   }
 
+  /**
+   * 고른 호의 `asOf.year`분 공시가격 — 앞 연도면 당해분이 기준일 현재 실제로 공시됐는지 확인해 당해분으로 바꾼다
+   * (`HousePriceYearLookup` 자동 모드 조회와 같은 처리). 값이 없거나 조회에 실패하면 null.
+   */
+  async function fetchUnitPriceAsOf(
+    dong: string,
+    ho: string,
+    asOf: UnitPriceAsOf,
+  ): Promise<{ price: number; year: string; notice: string } | null> {
+    const base = unitsBaseParams(unitsSourceRef.current.pnu, unitsSourceRef.current.jibun);
+    if (!base) return null;
+    if (dong) base.set("dong", dong);
+    base.set("ho", ho);
+    const get = async (y: string) => {
+      const params = new URLSearchParams(base);
+      params.set("year", y);
+      const res = await fetch(`/api/address/standard-price?${params.toString()}`);
+      return { ok: res.ok, json: await res.json() };
+    };
+    try {
+      const first = await get(asOf.year);
+      if (!first.ok || first.json?.error || !(first.json?.price > 0)) return null;
+      let json = first.json;
+      let year = asOf.year;
+      const refYear = /^\d{4}-\d{2}-\d{2}$/.test(asOf.referenceDate) ? asOf.referenceDate.slice(0, 4) : "";
+      if (refYear && Number(year) < Number(refYear)) {
+        try {
+          const cur = await get(refYear);
+          const d = currentYearNoticeDate(cur.ok, cur.json, refYear);
+          if (d && !isNoticeAfterReference(d, asOf.referenceDate)) {
+            json = cur.json;
+            year = refYear;
+          }
+        } catch { /* 당해분 확인 실패 — 앞 연도 값을 그대로 쓴다 */ }
+      }
+      const notice = json.announcedDateEstimated ? "" : String(json.announcedDate ?? "").replace(/-/g, "");
+      return { price: json.price, year, notice: /^\d{8}$/.test(notice) ? notice : "" };
+    } catch {
+      return null;
+    }
+  }
+
   async function fetchUnits(pnu: string, jibun: string) {
     const outcome = await loadUnits(pnu, jibun);
     onUnitsResolved?.(outcome === "found");
@@ -267,6 +352,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
   }, []);
 
   function handleSelect(r: AddressResult) {
+    priceSeqRef.current += 1;
     setQuery(r.road || r.jibun);
     setIsOpen(false);
     setSelectedDong("");
@@ -308,6 +394,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
   }
 
   function handleClear() {
+    priceSeqRef.current += 1;
     setQuery("");
     setResults([]);
     setIsOpen(false);
@@ -461,6 +548,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
               selectedHo={selectedHo}
               disabled={disabled}
               onDongChange={(dong) => {
+                priceSeqRef.current += 1;
                 setSelectedDong(dong);
                 setSelectedHo("");
                 onChange({ ...value, detail: dong, dong, ho: undefined });
@@ -471,7 +559,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
                 const unit = units.find(
                   (u) => u.ho === ho && (!u.dong || u.dong === selectedDong),
                 );
-                onChange({
+                const picked: AddressValue = {
                   ...value,
                   detail: [selectedDong, ho].filter(Boolean).join(" "),
                   dong: selectedDong || undefined,
@@ -479,6 +567,33 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
                   exclusiveArea: unit?.exclusiveArea,
                   standardPrice:
                     unit && unit.price > 0 ? unit.price : undefined,
+                };
+                if (unitPriceAsOf === undefined) {
+                  onChange(picked);
+                  return;
+                }
+                // 기준일 모드 — 목록의 값(최신 연도)은 쓰지 않는다. 먼저 가격 없이 알리고(직전 세대 값을 지운다), 조회가 끝나면 채운다.
+                const seq = ++priceSeqRef.current;
+                const pending: AddressValue = { ...picked, standardPrice: undefined, standardPriceYear: "", standardPriceNotice: "" };
+                onChange(pending);
+                onUnitPriceStatus?.(unitPriceAsOf ? "pending" : "no-ref");
+                if (!unitPriceAsOf) return;
+                const dong = selectedDong;
+                void fetchUnitPriceAsOf(dong, ho, unitPriceAsOf).then((hit) => {
+                  if (seq !== priceSeqRef.current) return;
+                  if (!hit) {
+                    onUnitPriceStatus?.("missing");
+                    return;
+                  }
+                  // 면적은 위에서 이미 알렸다 — 그 사이 직접 고친 면적을 덮지 않게 싣지 않는다
+                  onChange({
+                    ...pending,
+                    exclusiveArea: undefined,
+                    standardPrice: hit.price,
+                    standardPriceYear: hit.year,
+                    standardPriceNotice: hit.notice,
+                  });
+                  onUnitPriceStatus?.("found");
                 });
               }}
             />
@@ -501,229 +616,6 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
           )}
         </div>
       )}
-    </div>
-  );
-}
-
-// ──────────────────────────────────────────────────
-// 동/호수 드롭다운 서브컴포넌트
-// ──────────────────────────────────────────────────
-
-interface UnitSelectorProps {
-  units: UnitItem[];
-  selectedDong: string;
-  selectedHo: string;
-  disabled?: boolean;
-  onDongChange: (dong: string) => void;
-  onHoChange: (ho: string) => void;
-}
-
-// "101동" → 101, "3703호" → 3703, "202" → 202 으로 앞 숫자 추출 후 비교
-function sortNaturalKo(a: string, b: string): number {
-  const na = parseInt(a, 10);
-  const nb = parseInt(b, 10);
-  if (!isNaN(na) && !isNaN(nb)) return na - nb;
-  return a.localeCompare(b, "ko", { numeric: true, sensitivity: "base" });
-}
-
-// 호수에서 층 번호 추출 (1804→"18층", 305→"3층", 기타→"")
-/**
- * 「입력한 주소 그대로 사용」 — 검색 실패·무결과 양쪽에서 같은 문구를 쓴다.
- * 소재지가 ⑧ 필수가 된 뒤 **검색이 막히면 계산도 막히는** 것을 푸는 경로다.
- */
-function UseTypedAddressButton({ onClick, text }: { onClick: () => void; text: string }) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="w-full rounded-md border border-dashed border-border px-3 py-2 text-left text-sm hover:bg-muted"
-    >
-      입력한 주소 <span className="font-medium">「{text}」</span>를 그대로 사용
-    </button>
-  );
-}
-
-function extractFloor(ho: string): string {
-  const num = ho.replace(/[^0-9]/g, "");
-  if (num.length >= 4) return `${parseInt(num.slice(0, num.length - 2), 10)}층`;
-  if (num.length === 3) return `${parseInt(num.slice(0, 1), 10)}층`;
-  return "";
-}
-
-// 층별 네비게이션 바가 있는 호수 커스텀 드롭다운
-function HoSelector({
-  value,
-  hos,
-  disabled,
-  placeholder,
-  onChange,
-}: {
-  value: string;
-  hos: string[];
-  disabled?: boolean;
-  placeholder: string;
-  onChange: (ho: string) => void;
-}) {
-  const [open, setOpen] = useState(false);
-  const scrollRef = useRef<HTMLDivElement>(null);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const floorRefs = useRef<Record<string, HTMLDivElement | null>>({});
-
-  // 층 그룹핑
-  const floorGroups = hos.reduce<Record<string, string[]>>((acc, ho) => {
-    const floor = extractFloor(ho) || "기타";
-    if (!acc[floor]) acc[floor] = [];
-    acc[floor].push(ho);
-    return acc;
-  }, {});
-  const floors = Object.keys(floorGroups);
-  const hasFloors = floors.length > 1;
-
-  // 외부 클릭 닫기
-  useEffect(() => {
-    if (!open) return;
-    const handler = (e: MouseEvent) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(e.target as Node)) {
-        setOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [open]);
-
-  const scrollToFloor = (floor: string) => {
-    const el = floorRefs.current[floor];
-    if (el && scrollRef.current) {
-      const containerTop = scrollRef.current.getBoundingClientRect().top;
-      const elTop = el.getBoundingClientRect().top;
-      scrollRef.current.scrollTop += elTop - containerTop - 4;
-    }
-  };
-
-  if (!hasFloors) {
-    // 층 구분 없으면 기본 Select 유지
-    return (
-      <Select value={value} onValueChange={(v) => v && onChange(v)} disabled={disabled}>
-        <SelectTrigger className="flex-1 text-sm">
-          <SelectValue placeholder={placeholder} />
-        </SelectTrigger>
-        <SelectContent>
-          {hos.map((ho) => (
-            <SelectItem key={ho} value={ho}>
-              {ho}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    );
-  }
-
-  return (
-    <div ref={dropdownRef} className="relative flex-1">
-      {/* 트리거 버튼 */}
-      <button
-        type="button"
-        disabled={disabled}
-        onClick={() => setOpen((o) => !o)}
-        className={cn(
-          "flex h-9 w-full items-center justify-between rounded-md border border-input bg-transparent px-3 py-2 text-sm shadow-xs ring-offset-background",
-          "focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
-          "disabled:cursor-not-allowed disabled:opacity-50",
-          open && "ring-2 ring-ring ring-offset-2"
-        )}
-      >
-        <span className={cn(!value && "text-muted-foreground")}>{value || placeholder}</span>
-        <svg className="h-4 w-4 opacity-50" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M19 9l-7 7-7-7" />
-        </svg>
-      </button>
-
-      {/* 드롭다운 패널 */}
-      {open && (
-        <div className="absolute z-50 mt-1 w-full rounded-md border bg-popover shadow-md overflow-hidden">
-          <div className="flex" style={{ height: "220px" }}>
-            {/* 호수 목록 */}
-            <div ref={scrollRef} className="flex-1 overflow-y-auto py-1">
-              {floors.map((floor) => (
-                <div
-                  key={floor}
-                  ref={(el) => { floorRefs.current[floor] = el; }}
-                >
-                  <div className="px-3 py-0.5 text-micro font-semibold text-muted-foreground bg-muted/50 sticky top-0">
-                    {floor}
-                  </div>
-                  {floorGroups[floor].map((ho) => (
-                    <div
-                      key={ho}
-                      onClick={() => { onChange(ho); setOpen(false); }}
-                      className={cn(
-                        "px-3 py-1.5 text-sm cursor-pointer hover:bg-accent hover:text-accent-foreground",
-                        ho === value && "bg-accent font-medium"
-                      )}
-                    >
-                      {ho}
-                    </div>
-                  ))}
-                </div>
-              ))}
-            </div>
-
-            {/* 층 네비게이션 바 */}
-            <div className="flex flex-col overflow-y-auto border-l bg-muted/30 py-1" style={{ minWidth: "36px" }}>
-              {floors.map((floor) => (
-                <button
-                  key={floor}
-                  type="button"
-                  onClick={() => scrollToFloor(floor)}
-                  className="px-1 py-0.5 text-micro text-muted-foreground hover:text-foreground hover:bg-accent transition-colors text-center leading-tight"
-                >
-                  {floor.replace("층", "")}
-                </button>
-              ))}
-            </div>
-          </div>
-        </div>
-      )}
-    </div>
-  );
-}
-
-function UnitSelector({ units, selectedDong, selectedHo, disabled, onDongChange, onHoChange }: UnitSelectorProps) {
-  // 고유 동 목록 — 숫자 오름차순 (예: 1동 < 2동 < 10동 < 101동)
-  const uniqueDongs = Array.from(new Set(units.map((u) => u.dong))).sort(sortNaturalKo);
-  const hasDongColumn = uniqueDongs.some((d) => d !== "");
-
-  // 선택된 동에 해당하는 호 목록 — 숫자 오름차순
-  const filteredHos = units
-    .filter((u) => !hasDongColumn || u.dong === selectedDong)
-    .map((u) => u.ho)
-    .filter((ho) => ho !== "");
-  const uniqueHos = Array.from(new Set(filteredHos)).sort(sortNaturalKo);
-
-  return (
-    <div className="flex gap-2">
-      {hasDongColumn && (
-        <Select value={selectedDong} onValueChange={(v) => v && onDongChange(v)} disabled={disabled}>
-          <SelectTrigger className="flex-1 text-sm">
-            <SelectValue placeholder="동 선택" />
-          </SelectTrigger>
-          <SelectContent>
-            {uniqueDongs.map((dong) => (
-              <SelectItem key={dong} value={dong}>
-                {dong || "단동"}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      )}
-
-      <HoSelector
-        value={selectedHo}
-        hos={uniqueHos}
-        disabled={disabled || (hasDongColumn && !selectedDong)}
-        placeholder={hasDongColumn && !selectedDong ? "동 먼저 선택" : "호수 선택"}
-        onChange={onHoChange}
-      />
     </div>
   );
 }

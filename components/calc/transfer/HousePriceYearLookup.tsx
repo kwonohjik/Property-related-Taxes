@@ -14,8 +14,9 @@
  * 연도를 직접 고르거나 저장된 officialPriceYear가 있으면(옛 이력 포함) 수동 — 고른 연도 그대로 조회한다.
  * 채운 값이 양도일 현재 공시되지 않았으면 경고만 한다(값은 그대로 · 형제 `HousingStdPriceLookupField` noticeAfterReference).
  *
- * ⚠️ 이 칸만 `house.officialPrice`를 채우는 것은 아니다 — 같은 모달의 소재지 AddressSearch 호 선택도
- *    `buildHouseAddressPatch`로 채운다(오늘 연도부터 거슬러 찾은 값 · officialPriceYear 없음). 그 경로는 이 위젯을 거치지 않는다.
+ * 같은 모달의 소재지 AddressSearch 호 선택도 `house.officialPrice`를 채운다 — 이 위젯과 같은 연도 규칙(`unitPriceAsOf` =
+ * `resolveLookupYear(양도일)` + 당해분 실제 공시일 확인)으로 채우고 `officialPriceYear`를 남긴다. 그 값은 `addressFill`로 받아
+ * 자동 모드처럼 연도 칸·경고를 맞춘다(사용자 결정 2026-11-30 (나)).
  */
 
 import { useState } from "react";
@@ -61,16 +62,34 @@ export function resolveLookupYear(transferDate: string | undefined): string {
   return String(Math.max(y, 2006));
 }
 
+/** 소재지 주소 검색(호 선택)이 이번 모달에서 채운 공시가격 — 칸 값·연도가 그대로일 때만 쓴다 */
+export interface AddressPriceFill {
+  year: string;
+  price: string;
+  /** 실제 공시일(YYYYMMDD · 모르거나 추정이면 "") */
+  notice: string;
+  /** 채울 때의 양도일 — 바뀌면 연도 칸은 새 양도일 기본으로 돌아간다(`upgraded`와 같은 처리) */
+  transferDate: string;
+}
+
 interface Props {
   house: HouseEntry;
   /** 양도일 (YYYY-MM-DD) — 조회 기준연도 기본값 산정용 */
   transferDate?: string;
   onUpdate: (patch: Partial<HouseEntry>) => void;
+  /** 소재지 호 선택이 채운 값 — 그 값이 칸에 그대로면 자동 모드로 보고 연도 칸·경고를 그 연도·공시일로 맞춘다 */
+  addressFill?: AddressPriceFill | null;
 }
 
-export function HousePriceYearLookup({ house, transferDate, onUpdate }: Props) {
-  /** 직접 고른 연도 — 비면 자동(양도일 기준). 저장된 officialPriceYear(옛 이력 포함)는 수동으로 본다 */
-  const [manualYear, setManualYear] = useState(house.officialPriceYear || "");
+export function HousePriceYearLookup({ house, transferDate, onUpdate, addressFill }: Props) {
+  /** 소재지 호 선택이 채운 값이 칸에 그대로인가 */
+  const fromAddress =
+    addressFill && addressFill.year === house.officialPriceYear && addressFill.price === house.officialPrice ? addressFill : null;
+  /**
+   * 직접 고른 연도 — 비면 자동(양도일 기준). 저장된 officialPriceYear(옛 이력 포함)는 수동으로 본다.
+   * 소재지 호 선택이 채운 값은 양도일 기준으로 고른 것이라 자동이다(호출부가 채울 때마다 이 위젯을 새로 그린다).
+   */
+  const [manualYear, setManualYear] = useState(fromAddress ? "" : house.officialPriceYear || "");
   /** 자동 모드에서 당해분으로 다시 조회해 채운 기록 — 같은 양도일·칸 값 그대로일 때만 연도 칸에 그 연도를 보인다 */
   const [upgraded, setUpgraded] = useState<{ year: string; transferDate: string; price: string } | null>(null);
   /** 마지막으로 채운 응답의 실제 공시일(YYYYMMDD · 추정이면 "") — 칸 값·연도가 그대로일 때만 경고 판정에 쓴다 */
@@ -82,14 +101,18 @@ export function HousePriceYearLookup({ house, transferDate, onUpdate }: Props) {
   const shownYear =
     !manualYear && upgraded && upgraded.transferDate === (transferDate ?? "") && upgraded.price === house.officialPrice
       ? upgraded.year
-      : year;
+      : !manualYear && fromAddress && fromAddress.transferDate === (transferDate ?? "")
+        ? fromAddress.year
+        : year;
   /**
    * 채운 값이 양도일 현재 공시되지 않았는가 — 경고만(값은 그대로). 이번에 조회한 값이면 실제 공시일로,
    * 실제 공시일을 모르면(저장된 옛 이력·추정 공시일) 연도만 비교한다(양도일 현재 기본 연도보다 뒤 = 확인 필요).
    */
   const td0 = transferDate ?? "";
   const filledInfo =
-    filledNotice && filledNotice.year === house.officialPriceYear && filledNotice.price === house.officialPrice ? filledNotice : null;
+    filledNotice && filledNotice.year === house.officialPriceYear && filledNotice.price === house.officialPrice
+      ? filledNotice
+      : fromAddress;
   const noticeAfterTransfer =
     !!house.addressLookupFilled && !!house.officialPrice && !!house.officialPriceYear && /^\d{4}-\d{2}-\d{2}$/.test(td0)
       ? filledInfo?.notice
@@ -179,7 +202,8 @@ export function HousePriceYearLookup({ house, transferDate, onUpdate }: Props) {
     <div className="space-y-1 sm:col-span-3">
       <div className="flex items-center gap-2">
         <label className="text-caption text-muted-foreground font-medium">공시가격</label>
-        {house.addressLookupFilled && (
+        {/* 칸이 비면 달지 않는다 — 주소 경로가 가격을 비워도 면적을 채운 플래그(addressLookupFilled)는 남는다 */}
+        {house.addressLookupFilled && !!house.officialPrice && (
           <span className="text-micro rounded-full bg-green-100 px-1.5 py-0.5 text-green-800 dark:bg-green-900/40 dark:text-green-300">
             조회값{house.officialPriceYear ? ` ${house.officialPriceYear}년` : ""}
           </span>
