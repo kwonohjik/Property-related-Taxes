@@ -32,6 +32,7 @@ import {
 import { deriveSec163_9BaseDate } from "@/lib/calc/transfer-163-9-base-date";
 import { sec164AcqTimePointLabel } from "@/lib/calc/transfer-163-9-base-date";
 import { isDeemedAcquisitionApplied } from "@/lib/calc/transfer-163-9-base-date";
+import { sec163_9CauseLabel } from "@/lib/calc/transfer-163-9-base-date";
 import { landPriceYearOf } from "@/lib/calc/building-std-batch-apply";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
@@ -156,6 +157,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
 
   // 3시점 일괄 계산기 points — 취득시 공시지가(위치지수 driver)는 pre-1990이면 등급가액 환산 per-sqm
   // (개별공시지가 미존재) 자동 주입, 그 외는 store의 상속개시일 개별공시지가.
+  const causeLabel = sec163_9CauseLabel(asset);
   const batchPoints = useMemo(() => {
     // 국세청 건물기준시가(신축가격기준액 방식)는 2001.1.1. 최초 고시 → 그 이전 취득 건물의 위치지수
     // 공시지가는 2001.1.1. 현재 공시지가를 사용(§164⑤). 상속개시일 개별공시지가·§164④ 1990.8.30
@@ -168,7 +170,8 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
     return [
       {
         key: "acquisition" as const,
-        label: "취득시(상속)",
+        // 취득원인을 따른다 — 증여에도 「상속」으로 고정돼 있었다(F-47, 2026-11-30 리뷰). 형제 BuildingSec164Card와 같은 축.
+        label: `취득시(${causeLabel})`,
         year: acqYear,
         landPriceYear: landPriceYearOf(inheritanceDate),
         landPricePerM2: acqLandPerM2,
@@ -190,6 +193,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
     ];
   }, [
     inheritanceDate,
+    causeLabel,
     transferDate,
     firstRef,
     asset.inhHouseValLandPricePerSqmAtInheritance,
