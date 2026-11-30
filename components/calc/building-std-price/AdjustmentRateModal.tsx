@@ -23,6 +23,9 @@ import {
   calcSpecialAdjustmentRate,
   describeSpecialAdjustment,
 } from "@/lib/tax-engine/building-standard-price-helpers";
+import { resolveAdjustmentContext } from "@/lib/tax-engine/building-standard-price-helpers";
+import { isResidentialUsage } from "@/lib/tax-engine/data/building-standard-price";
+import { isApartmentUsage } from "@/lib/tax-engine/data/building-standard-price";
 import {
   resolveGrossAreaNo,
   resolveGrossAreaRate,
@@ -53,6 +56,12 @@ interface Props {
   onApply: (features: SpecialAdjustmentFeatures, isResidential: boolean, isApartment: boolean) => void;
   /** 표시 구분 범위 — 복합구조: building(건물 전체)·part(부분). 기본 all(단일). */
   categoryScope?: AdjustmentCategoryScope;
+  /**
+   * 평가연도·용도번호(단일 건물 경로) — 주면 엔진과 같이 주거·아파트를 **용도번호로 판정**한다(F-6).
+   * 복합 건물 전체 모달은 부분마다 용도가 달라 넘기지 않는다(엔진이 부분별로 판정).
+   */
+  usageYear?: number;
+  usageNo?: number;
 }
 
 type LabeledSelect = { value: string; label: string };
@@ -127,6 +136,8 @@ export function AdjustmentRateModal({
   initial,
   onApply,
   categoryScope = "all",
+  usageYear,
+  usageNo,
 }: Props) {
   const showBuilding = categoryScope !== "part"; // I·II·III·주거용 토글
   const showPart = categoryScope !== "building"; // IV·V·VI·VII
@@ -167,10 +178,22 @@ export function AdjustmentRateModal({
       return next;
     });
 
+  // 엔진(단일 경로)과 같은 ctx 조립 함수 — 용도번호 판정 + 사용자 토글 보조(F-6)
   const adjCtx = useMemo(
-    () => ({ isResidential: residential, isApartment: apartment, structureKey }),
-    [residential, apartment, structureKey],
+    () =>
+      resolveAdjustmentContext({
+        year: usageYear,
+        usageNo,
+        isResidential: residential,
+        isApartment: apartment,
+        structureKey,
+      }),
+    [usageYear, usageNo, residential, apartment, structureKey],
   );
+  // 용도번호가 판정을 정하면 토글은 그 값을 보여 주고 잠근다(적용 시 돌려주는 값은 사용자 토글 그대로)
+  const usageKnown = usageYear !== undefined && usageNo !== undefined && usageNo > 0;
+  const residentialByUsage = usageKnown && isResidentialUsage(usageYear, usageNo);
+  const apartmentByUsage = usageKnown && isApartmentUsage(usageYear, usageNo) !== undefined;
   // 표시 구분만 미리보기·적용에 반영(숨긴 구분 draft 잔존 오염 차단)
   const scopedDraft = useMemo(
     () => (scopeKeys ? (pickFeatures(draft, scopeKeys) ?? {}) : draft),
@@ -188,7 +211,7 @@ export function AdjustmentRateModal({
     [ratioError, scopedDraft, structureIndex, floorArea, adjCtx],
   );
   // II 연면적 자동 구간(비주거·면적>0일 때만 — 엔진 조건과 동일).
-  const grossAreaNo = !residential && floorArea > 0 ? resolveGrossAreaNo(floorArea) : undefined;
+  const grossAreaNo = !adjCtx.isResidential && floorArea > 0 ? resolveGrossAreaNo(floorArea) : undefined;
   const grossAreaRate = grossAreaNo !== undefined ? resolveGrossAreaRate(floorArea) : undefined;
 
   return (
@@ -214,20 +237,24 @@ export function AdjustmentRateModal({
         {showBuilding && (
           <div className="flex flex-wrap items-center gap-2">
             <ToggleCard
-              checked={residential}
+              checked={adjCtx.isResidential}
               onCheckedChange={(v) => {
                 setResidential(v);
                 if (!v) setApartment(false);
               }}
+              disabled={residentialByUsage}
+              disabledReason="건물 용도로 자동 판정"
               title="주거용 건물"
               tone="violet"
               variant="chip"
               size="sm"
             />
-            {residential && (
+            {adjCtx.isResidential && (
               <ToggleCard
-                checked={apartment}
+                checked={adjCtx.isApartment}
                 onCheckedChange={setApartment}
+                disabled={apartmentByUsage}
+                disabledReason="건물 용도로 자동 판정"
                 title="아파트"
                 tone="violet"
                 variant="chip"
@@ -237,7 +264,7 @@ export function AdjustmentRateModal({
           </div>
         )}
 
-        {showBuilding && !residential && floorArea <= 0 && (
+        {showBuilding && !adjCtx.isResidential && floorArea <= 0 && (
           <p className="rounded-md bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
             연면적이 아직 입력되지 않아 II구분 연면적 구간은 예상 조정률에 반영되지 않습니다. 실제 계산은
             입력된 연면적 기준으로 적용됩니다.
@@ -290,7 +317,7 @@ export function AdjustmentRateModal({
 
           <FieldCard label="II 연면적" hint="연면적은 본 계산 입력값을 자동 적용(주거용 미적용)">
             <div className="rounded-md bg-violet-50/70 px-2.5 py-2 text-xs text-violet-800 dark:text-violet-200 dark:bg-violet-950/40">
-              {residential
+              {adjCtx.isResidential
                 ? "주거용 건물 — 연면적 조정 미적용"
                 : floorArea > 0 && grossAreaNo !== undefined
                   ? `${floorArea.toLocaleString("ko-KR")}㎡ → ${ADJUSTMENT_FEATURE_LABEL[grossAreaNo]} (지수 ${grossAreaRate}) 자동 적용`
@@ -298,17 +325,29 @@ export function AdjustmentRateModal({
             </div>
           </FieldCard>
 
-          <FieldCard label="II 지능형건축물">
+          <FieldCard
+            label="II 지능형건축물"
+            hint={adjCtx.isResidential ? "주거용 건물(아파트 포함) — 지능형 조정 미적용" : undefined}
+          >
+            {/* 고시 제11조 구분 II 적용범위 「주거용건물은 아파트에 한해 최고층수기준만 적용한다」(F-5) */}
             <RadioCardGroup
               name="intel"
               tone="violet"
               layout="inline"
               value={draft.intelligentBuildingGrade ?? ""}
-              onChange={(v) => setDraft((d) => ({ ...d, intelligentBuildingGrade: v ? (v as "1-2" | "3-4") : undefined }))}
+              onChange={(v) =>
+                setDraft((d) => {
+                  // 「없음」은 키를 지운다 — undefined 로 남기면 칩이 「특성 1개」로 센다(F-46)
+                  const next = { ...d };
+                  if (v) next.intelligentBuildingGrade = v as "1-2" | "3-4";
+                  else delete next.intelligentBuildingGrade;
+                  return next;
+                })
+              }
               options={[
                 { value: "", label: "없음" },
-                { value: "3-4", label: "3·4등급 (110)" },
-                { value: "1-2", label: "1·2등급 (120)" },
+                { value: "3-4", label: "3·4등급 (110)", disabled: adjCtx.isResidential },
+                { value: "1-2", label: "1·2등급 (120)", disabled: adjCtx.isResidential },
               ]}
             />
           </FieldCard>
