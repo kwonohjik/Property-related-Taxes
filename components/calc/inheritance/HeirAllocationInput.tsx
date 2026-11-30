@@ -78,6 +78,13 @@ interface HeirAllocationInputProps {
   heading?: ReactNode | null;
   /** true면 sky 카드 테두리·배경·패딩 제거(평탄화) — 외곽 컨테이너가 이미 카드인 경우. */
   flush?: boolean;
+  /**
+   * 영리법인도 분배 후보에 넣는다 — **상속재산(자산 카드) 유증 전용**.
+   * 영리법인 유증분은 엔진이 배부에 참여시켜 §3의2② 면제세액으로 처리한다
+   * (docs/00-pm/inheritance-corporate-bequest-exemption.plan.md). 채무·추정상속재산·비과세 배분은
+   * 기본값(제외)을 유지한다 — 영리법인 채무 인수(부담부 유증)는 범위 밖(Q-4).
+   */
+  includeForProfitCorporate?: boolean;
 }
 
 export function heirShortLabel(h: Heir): string {
@@ -102,14 +109,17 @@ export function HeirAllocationInput({
   showAreaInput = false,
   heading = "협의분할 (상속인별 분배)",
   flush = false,
+  includeForProfitCorporate = false,
 }: HeirAllocationInputProps) {
   const allocs = allocations ?? [];
   const sum = allocs.reduce((s, a) => s + a.amount, 0);
   const matched = isHeirAllocationMatched(allocs, expectedTotal);
   const hasInput = allocs.length > 0;
 
-  // 영리법인(§3의2② 면제·별도 배부)만 분배 후보에서 제외 — 비영리법인은 수유자로 포함
-  const distributableHeirs = heirs.filter((h) => !isForProfitCorporate(h));
+  // 영리법인은 기본 제외 — 상속재산 유증(includeForProfitCorporate)에서만 포함. 비영리법인은 수유자로 포함
+  const distributableHeirs = includeForProfitCorporate
+    ? heirs
+    : heirs.filter((h) => !isForProfitCorporate(h));
 
   const toggleHeir = (heir: Heir) => {
     if (allocs.find((a) => a.heirId === heir.id)) {
