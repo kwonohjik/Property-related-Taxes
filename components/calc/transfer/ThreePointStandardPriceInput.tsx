@@ -294,6 +294,7 @@ export function ThreePointStandardPriceInput(props: ThreePointStandardPriceInput
       <PointBlock
         label={acqLabel}
         hideBuildingCalcButton={props.enableBatchCalc}
+        buildingCalcApplyTimePoint="acquisition"
         tone="amber"
         referenceDate={props.acqLandReferenceDate ?? props.acquisitionDate}
         selectedYear={props.landPriceYearAtAcq}
@@ -323,6 +324,7 @@ export function ThreePointStandardPriceInput(props: ThreePointStandardPriceInput
       <PointBlock
         label={firstLabel}
         hideBuildingCalcButton={props.enableBatchCalc}
+        buildingCalcApplyTimePoint="acquisition"
         tone="violet"
         referenceDate={props.firstDisclosureDate}
         selectedYear={props.landPriceYearAtFirst}
@@ -353,6 +355,7 @@ export function ThreePointStandardPriceInput(props: ThreePointStandardPriceInput
         <PointBlock
           label={transferLabel}
           hideBuildingCalcButton={props.enableBatchCalc}
+          buildingCalcApplyTimePoint="transfer"
           tone="emerald"
           referenceDate={props.transferDate}
           selectedYear={props.landPriceYearAtTransfer}

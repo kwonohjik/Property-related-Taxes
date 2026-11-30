@@ -5,6 +5,8 @@
  *   · 건물(토지 제외) 상속 · 증여 §164⑤ `bsp-${assetId}-bldinh-acq`(취득 시점 하나).
  *   · 겸용 주택분 주택건물 기준시가(나목) `bsp-${assetId}-mx-housing-{acq|transfer}` — 시점별 2키(S3-2).
  *   · PHD 3시점 `bsp-${assetId}-phd-{acq|first|transfer}` (상가분은 `…-commercial` 접미).
+ *   · D2-4 건물 파트 §164⑦ 2시점 일괄 `bsp-${assetId}-d24-{acq|first}`(`BuildingSec164Card` — 배치 전용 접두).
+ *   · 증여세 부담부증여 §164⑥ 취득시 계산기 `bsp-estate-${id}-c164-acq`(취득 시점 하나).
  *   · 겸용 asset-major 상가 통합 모달 `bsp-${assetId}-mx-commercial` — 취득·양도 2시점을 한 폼에서
  *     계산하므로 시점 세그먼트가 없다(gb/cb와 같은 transfer 모드 단일 스냅샷).
  *     ⚠️ 종전 배치 삭제가 **접두 매칭**이라 phd prefix를 쓰면 `bsp-{id}-phd` 배치에 삭제됐다
@@ -20,7 +22,12 @@
 /** 스냅샷 키에서 자산/재산 id 추출 (소속 판정용). gb/cb/phd + first + -commercial + mx + red-phd + redev-phd 전부 환원. */
 export function idOfSnapshotKey(key: string): string {
   return key.startsWith("bsp-estate-")
-    ? key.slice("bsp-estate-".length)
+    ? key
+        .slice("bsp-estate-".length)
+        // 증여세 부담부증여 §164⑥ 취득시 계산기(`BurdenedGiftCommercial164Fields`) — 접미를 떼야
+        // `estateItems[].id` 매칭이 된다. 종전에는 id가 `{id}-c164-acq`로 남아 결과탭·이력·PDF에서
+        // 계산서가 조용히 빠졌다(2026-11-30 리뷰 F-27).
+        .replace(/-c164-acq$/, "")
     : key
         .replace(/^bsp-/, "")
         // ⚠️ 접두는 **전수 열거**한다 — 누락되면 id가 잘리지 않아 inputData 매칭이 실패하고
@@ -29,7 +36,8 @@ export function idOfSnapshotKey(key: string): string {
         // 🪤 `gb-ext`(증축분 건물2)는 **`gb`보다 앞**이어야 한다 — 짧은 것이 먼저 매칭되면
         //    `-gb-ext-acq`가 통째로 걸리지 않아 id가 `{assetId}-gb-ext`로 잘못 환원되고,
         //    inputData 매칭이 실패해 **증축분 계산서가 조용히 미출력**된다(2026-08-12 실측).
-        .replace(/-(?:gb-ext|gb|cbinh|cb|phd|split|bldinh)-(?:acq|first|transfer)(?:-commercial)?$/, "")
+        // `d24`(D2-4 건물 파트 §164⑦ 일괄)는 2026-11-30 리뷰 G-7에서 편입 — 빠져 있던 동안 계산서가 조용히 미출력됐다.
+        .replace(/-(?:gb-ext|gb|cbinh|cb|phd|d24|split|bldinh)-(?:acq|first|transfer)(?:-commercial)?$/, "")
         .replace(/-mx-commercial$/, "")
         // 겸용 **주택분** 주택건물 기준시가(나목, S3-2) — 칸이 시점별(취득·양도)이라 시점 세그먼트가 있다.
         // `-mx-commercial`(상가 통합 모달 · 시점 없음)과 접미가 겹치지 않는다.
@@ -90,8 +98,9 @@ export function snapshotKeyTimepoint(key: string): "acquisition" | "transfer" | 
   //    `bsp-estate-*`와 같이 상속·증여 맥락 그대로 간다 — 추가하면 **증여 계산서가 양도
   //    계산서로 둔갑**한다. 「대칭을 맞춘다」는 이유로 넣지 말 것.
   // `mx-housing`(겸용 주택분 나목 — 시점별 2키)도 같은 접두 집합에 있어야 한다(한쪽만 고치면 화면·PDF 불일치).
-  if (/-(?:phd|gb-ext|gb|cbinh|cb|split|mx-housing|bldinh)-acq(?:-commercial)?$/.test(key)) return "acquisition";
-  if (/-(?:phd|gb-ext|gb|cbinh|cb|split|mx-housing)-transfer(?:-commercial)?$/.test(key)) return "transfer";
+  // `d24`(D2-4 일괄)도 취득 ≤2000이면 2001 dummy 양도 인스턴스를 가진 transfer 스냅샷이다 — `phd`와 같이 거른다(G-7).
+  if (/-(?:phd|d24|gb-ext|gb|cbinh|cb|split|mx-housing|bldinh)-acq(?:-commercial)?$/.test(key)) return "acquisition";
+  if (/-(?:phd|d24|gb-ext|gb|cbinh|cb|split|mx-housing)-transfer(?:-commercial)?$/.test(key)) return "transfer";
   return null;
 }
 
@@ -107,12 +116,14 @@ export function snapshotKeyTimepoint(key: string): "acquisition" | "transfer" | 
  * ⚠️ 접두 열거 순서는 `idOfSnapshotKey`·`snapshotKeyTimepoint`와 **같은 규율**이다 —
  *    긴 접두(`gb-ext`·`cbinh`)를 짧은 것(`gb`·`cb`)보다 앞에 둔다.
  *
- * 배치(`-phd-*`·`-cb-first`)·PHD 환산(`-red-phd`·`-redev-phd`)·상증(`bsp-estate-*`)은 null이다 —
- * 그 제목이 이미 시점·주택분/상가분·세목을 밝히므로 붙이면 중복된다.
+ * 배치(`-phd-*`·`-d24-*`·`-cb-first`)·PHD 환산(`-red-phd`·`-redev-phd`)·상증(`bsp-estate-*`)은 null이다 —
+ * 그 제목이 이미 시점·주택분/상가분·세목을 밝히므로 붙이면 중복된다. 예외는 `-gb-first`(위 주석).
  */
 export function snapshotKindLabel(key: string): string | null {
   if (/-gb-ext-(?:acq|transfer)$/.test(key)) return "증축분(건물2)";
-  if (/-gb-(?:acq|transfer)$/.test(key)) return "일반건물";
+  // `-gb-first`(3시점 일괄의 최초공시 장)도 같은 건물이다 — 화면은 이 라벨이 있는 배치 장을
+  // 형제(`-gb-acq`·`-gb-transfer`)와 같은 자리·같은 제목 꼴로 둔다(BuildingStdPriceReportSection, G-8).
+  if (/-gb-(?:acq|first|transfer)$/.test(key)) return "일반건물";
   if (/-cbinh-acq$/.test(key)) return "상가건물(상속취득)";
   // 건물(토지 제외) 상속 · 증여 §164⑤ 취득당시 기준시가(`BuildingSec164Section`)
   if (/-bldinh-acq$/.test(key)) return "건물(상속·증여 취득)";
@@ -149,7 +160,11 @@ export function isExtensionSnapshotKey(key: string): boolean {
  *
  * ⇒ 배치만 만드는 키에 한정한다:
  *   `-phd-{acq|first|transfer}` — PHD 배치 전용 접두(1시점 모달이 쓰지 않는다)
+ *   `-d24-{acq|first}`         — D2-4 건물 파트 §164⑦ 2시점 일괄(`BuildingSec164Card`) 전용 접두. 라벨은 PHD와 같다(G-7)
  *   `-cb-first`                — 상가 §164⑥ 최초고시(2005). 1시점 모달에는 `first` 시점이 없다
+ *   `-gb-first`                — 일반건물 3시점 일괄의 최초공시(§99-164-10 주택가격 최초공시). 1시점 모달은
+ *                                `-gb-acq`·`-gb-transfer`만 쓴다. 종전 F-30 종결은 「생성되지 않는다」로 뺐으나
+ *                                `phd-batch-snapshots`의 템플릿 키로 생성된다(2026-11-30 리뷰 G-8)
  *
  * 취득·양도는 기본 제목("취득당시/양도당시 기준시가 계산")이 이미 시점을 밝히므로 정보 손실이 없다.
  */
@@ -165,11 +180,14 @@ export function phdTimepointLabel(key: string): {
   /** 시점 정렬 순서(취득 0 · 최초 1 · 양도 2) — 라벨 문자열 매칭 금지(접두마다 다르다). */
   order: 0 | 1 | 2;
 } | null {
-  const m = key.match(/-(?:(phd)-(acq|first|transfer)|(cb)-(first))(-commercial)?$/);
+  // `gb-first`는 상가(`cb`) 캡처 그룹과 **따로** 잡는다 — 상가 그룹에 접두가 늘어도
+  //   (예: `m[3] !== undefined`로 상가를 판정) 일반건물이 상가 표기로 새지 않게 한다.
+  const m = key.match(/-(?:(phd|d24)-(acq|first|transfer)|(cb)-(first)|(gb)-(first))(-commercial)?$/);
   if (!m) return null;
   const isCommercialBuilding = m[3] === "cb";
-  const seg = (m[2] ?? m[4]) as "acq" | "first" | "transfer";
-  const category = m[5] ? ("commercial" as const) : ("housing" as const);
+  const isGeneralBuilding = m[5] === "gb";
+  const seg = (m[2] ?? m[4] ?? m[6]) as "acq" | "first" | "transfer";
+  const category = m[7] ? ("commercial" as const) : ("housing" as const);
   const timepoint =
     seg === "acq"
       ? "취득시"
@@ -181,9 +199,11 @@ export function phdTimepointLabel(key: string): {
   const order = seg === "acq" ? 0 : seg === "first" ? 1 : 2;
   const categoryLabel = isCommercialBuilding
     ? "건물"
-    : category === "commercial"
-      ? "상가분"
-      : "주택분";
+    : isGeneralBuilding
+      ? "일반건물"
+      : category === "commercial"
+        ? "상가분"
+        : "주택분";
   return { timepoint, category, categoryLabel, order };
 }
 
@@ -211,6 +231,22 @@ const RED_PHD_ARTICLE: Record<string, { label: string; reductionType: string }> 
 
 export function redPhdArticleLabel(key: string): string | null {
   return redPhdArticle(key)?.label ?? null;
+}
+
+/**
+ * PHD 환산 통합 모달 키(취득시+최초공시시 2시점 단일 스냅샷)의 계산서 제목 접미 — 대상이 아니면 null.
+ *   `-redev-phd`      재개발 §166③ 환산의 §164⑦ 본문 — RedevelopmentValuationSection
+ *   `-red{조문}-phd`  감면 조문 PHD 환산(§164⑦) — ReductionPhdInput
+ *
+ * ⚠️ 화면(`BuildingStdPriceReportSection`)과 PDF(`building-std-pdf-data`)가 **함께** 쓴다 — 종전에는
+ *    화면에만 이 분기가 있어 PDF가 최초공시일 장을 「양도당시」로, 취득시 장 앞에 찍었다(2026-11-30 리뷰 F-22).
+ * 🪤 `-redev-phd`를 먼저 시험한다 — 접미는 겹치지 않지만 긴 접두를 앞에 두는 이 파일의 규율을 따른다.
+ */
+export function phdConversionSuffix(key: string): string | null {
+  if (/-redev-phd$/.test(key)) return "재개발 환산 §164⑦";
+  if (!/-red\d*-phd$/.test(key)) return null;
+  const article = redPhdArticleLabel(key);
+  return article ? `${article} 감면 최초공시 전 환산 §164⑦` : "감면 최초공시 전 환산 §164⑦";
 }
 
 /**
