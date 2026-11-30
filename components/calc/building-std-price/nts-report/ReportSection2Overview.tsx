@@ -4,15 +4,21 @@
  * 계산서 Ⅱ. 건물 기본현황 — 소재지·구조·지수·토지(③④⑤)·평균지가·위치지수⑥·연면적·층수·내용연수·신축연도·잔가율⑦.
  */
 import type { NtsReportInstance } from "@/lib/calc/nts-report-adapter";
+import type { NtsStructurePart } from "@/lib/calc/nts-report-adapter";
 import { fmt, idx2, ratio, AMOUNT_CELL } from "./format";
 
 const TD = "border border-neutral-400 px-1.5 py-1 text-center text-caption text-black";
 const TH = "border border-neutral-400 px-1.5 py-1 text-center text-caption font-semibold text-black bg-neutral-100";
 
+/** 구조가 다른 부분은 칸 안에 같은 순서로 나란히 적는다(작성요령 Ⅱ-3·Ⅱ-7 — 각각 기재). */
+const joinParts = (parts: NtsStructurePart[], cell: (p: NtsStructurePart) => string): string =>
+  parts.map(cell).join(" · ");
+
+const groupLabel = (p: NtsStructurePart): string =>
+  p.durableYears ? `${p.durableYears}년${p.residualGroup ? ` (${p.residualGroup}그룹)` : ""}` : "";
+
 export function ReportSection2Overview({ inst }: { inst: NtsReportInstance }) {
-  const groupLabel = inst.durableYears
-    ? `${inst.durableYears}년${inst.residualGroup ? ` (${inst.residualGroup}그룹)` : ""}`
-    : "";
+  const parts = inst.structureParts;
   return (
     <section className="mb-3">
       <h4 className="mb-1 text-xs font-bold text-black">Ⅱ. 건물 기본현황</h4>
@@ -30,8 +36,8 @@ export function ReportSection2Overview({ inst }: { inst: NtsReportInstance }) {
             </tr>
             <tr>
               <td className={TD}>{inst.address ?? ""}</td>
-              <td className={TD}>{inst.structureLabel ?? ""}</td>
-              <td className={TD}>{idx2(inst.structureIndex)}</td>
+              <td className={TD}>{joinParts(parts, (p) => p.structureLabel ?? "")}</td>
+              <td className={TD}>{joinParts(parts, (p) => idx2(p.structureIndex))}</td>
               <td className={TD}>{inst.usageSummary ?? ""}</td>
               <td className={TD}>{inst.usageIndexSummary ?? ""}</td>
               <td className={`${TD} ${AMOUNT_CELL}`}>{inst.landAreaM2 ? `${inst.landAreaM2}㎡` : ""}</td>
@@ -57,9 +63,9 @@ export function ReportSection2Overview({ inst }: { inst: NtsReportInstance }) {
                 {inst.floorsAbove ? `지상 ${inst.floorsAbove}층` : ""}
                 {inst.floorsBelow ? ` / 지하 ${inst.floorsBelow}층` : ""}
               </td>
-              <td className={TD}>{groupLabel}</td>
+              <td className={TD}>{joinParts(parts, groupLabel)}</td>
               <td className={TD}>
-                {inst.builtYear || ""} / {ratio(inst.residualRate)}
+                {inst.builtYear || ""} / {joinParts(parts, (p) => ratio(p.residualRate))}
               </td>
             </tr>
           </tbody>

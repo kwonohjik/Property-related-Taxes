@@ -12,6 +12,16 @@ import type {
 } from "@/lib/tax-engine/types/building-standard-price.types";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 
+/**
+ * 면적 합의 float 잡음(10.1 + 20.2 = 30.299999999999997)만 지운다 — 엔진이 면적을 곱하는 정밀도
+ * (micro-㎡ 6자리, building-standard-price-helpers.ts `floorAreaProduct`)로 정규화한다.
+ * 2자리(`round2`)로 깎으면 소수 3자리 이상 입력에서 행 ⑨(100.125)와 Ⅲ 합계·Ⅱ 연면적(100.13)이
+ * 한 서식 안에서 어긋난다(F-40 후속).
+ */
+function normalizeAreaSum(area: number): number {
+  return Math.round(area * 1_000_000) / 1_000_000;
+}
+
 /** 부속 종류 한글 라벨 — 계산서 Ⅳ "용도(구분)" 칸 표기용 */
 const ANCILLARY_KIND_LABEL: Record<AncillaryFacilityKind, string> = {
   parking: "주차장",
@@ -37,6 +47,19 @@ export interface NtsReportRow {
   standardPrice: number; // ⑩ 기준시가
 }
 
+/**
+ * Ⅱ 구조·구조지수①·내용연수·잔가율⑦ 한 묶음 — 구조가 다른 부분마다 1개(dedup, 첫 등장 순).
+ * 작성요령(「기준시가 서식」 p.83) Ⅱ-3 「층별 구조가 틀린 경우에는 층별로 각각을 기재」 ·
+ * Ⅱ-7 「구조가 달라 내용연수가 서로 다른 경우에는 각각의 내용연수 및 잔가율을 적용」(F-41).
+ */
+export interface NtsStructurePart {
+  structureLabel?: string;
+  structureIndex?: number; // ①
+  durableYears?: number; // 내용연수
+  residualGroup?: string; // 그룹별(I~IV)
+  residualRate?: number; // ⑦
+}
+
 /** Ⅰ 구분 ○ 위치 */
 export type NtsMarkCell = "transfer" | "acq2001" | "acq2000" | "inheritance" | "gift";
 
@@ -54,10 +77,10 @@ export interface NtsReportInstance {
    * 서버 PDF 부제가 이 값을 우선 쓴다. 화면은 자체 `titleOverride` 를 쓴다(단일 출처는 키 파서).
    */
   timepointLabel?: string;
-  // Ⅱ 기본현황(건물 공통 — 첫 주용도 행 기준)
+  // Ⅱ 기본현황(건물 공통)
   address?: string;
-  structureLabel?: string;
-  structureIndex?: number; // ①
+  /** 구조·①·내용연수·⑦ — 주용도 부분별 dedup. 단일 건물이면 1개 */
+  structureParts: NtsStructurePart[];
   usageSummary?: string; // 건물용도 요약
   usageIndexSummary?: string; // ② 용도지수 요약(용도와 같은 순서·dedup, "1.00 · 1.00")
   landAreaM2: number; // ③
@@ -68,10 +91,7 @@ export interface NtsReportInstance {
   totalFloorArea: number; // 건물전체 연면적
   floorsAbove?: number;
   floorsBelow?: number;
-  durableYears?: number; // 내용연수
-  residualGroup?: string; // 그룹별(I~IV)
   builtYear: number;
-  residualRate?: number; // ⑦
   // Ⅲ 주용도
   mainRows: NtsReportRow[];
   mainTotalArea: number;
@@ -180,24 +200,40 @@ function fillBody(
   | "ancillaryTotalArea"
   | "ancillaryTotal"
   | "buildingTotal"
-  | "structureLabel"
-  | "structureIndex"
+  | "structureParts"
   | "usageSummary"
   | "usageIndexSummary"
   | "locationIndex"
-  | "residualRate"
-  | "residualGroup"
-  | "durableYears"
 > {
   const mains = breakdowns.filter(isMainRow);
   const anc = breakdowns.filter((b) => !isMainRow(b));
   const mainRows = mains.map(toRow);
   const ancillaryRows = anc.map(toRow);
-  const mainTotalArea = mains.reduce((s, b) => s + (b.floorArea ?? 0), 0);
-  const mainTotal = mains.reduce((s, b) => s + b.standardPrice, 0);
-  const ancillaryTotalArea = anc.reduce((s, b) => s + (b.floorArea ?? 0), 0);
-  const ancillaryTotal = anc.reduce((s, b) => s + b.standardPrice, 0);
+  // 면적 합은 float 잡음만 지운다(F-40) — 입력 정밀도는 유지(`normalizeAreaSum`).
+  const mainTotalArea = normalizeAreaSum(mains.reduce((s, b) => s + (b.floorArea ?? 0), 0));
+  // 합계는 **행 ⑩(toRow 결과)** 을 더한다 — 엔진 원값을 더하면 취득 ≤2000 단독 경로에서
+  // 환산 후 값이 되어 「⑪ = Ⅲ·Ⅳ 합계」(작성요령 Ⅵ-1)·「※(1) = ⑪」(※-2)이 깨진다(F-21, 실측
+  // 행 93,366,000 ↔ 합계 92,152,242). 환산 후 값은 ※(3) 에만 둔다.
+  const mainTotal = mainRows.reduce((s, r) => s + r.standardPrice, 0);
+  const ancillaryTotalArea = normalizeAreaSum(anc.reduce((s, b) => s + (b.floorArea ?? 0), 0));
+  const ancillaryTotal = ancillaryRows.reduce((s, r) => s + r.standardPrice, 0);
   const head = mains[0];
+  const structureParts: NtsStructurePart[] = [];
+  const seenStructure = new Set<string>();
+  for (const b of mains) {
+    const part: NtsStructurePart = {
+      structureLabel: b.applyNotes?.structure,
+      structureIndex: b.structureIndex,
+      durableYears: b.durableYears,
+      residualGroup: b.residualGroup,
+      residualRate: b.residualRate,
+    };
+    const key = JSON.stringify(part);
+    if (!seenStructure.has(key)) {
+      seenStructure.add(key);
+      structureParts.push(part);
+    }
+  }
   // 용도·용도지수를 같은 순서·dedup(용도 라벨 기준)으로 묶어 Ⅱ 칸에 함께 표기.
   const usagePairs: { usage: string; index?: number }[] = [];
   const seenUsage = new Set<string>();
@@ -216,17 +252,13 @@ function fillBody(
     ancillaryTotalArea,
     ancillaryTotal,
     buildingTotal: mainTotal + ancillaryTotal,
-    structureLabel: head?.applyNotes?.structure,
-    structureIndex: head?.structureIndex,
+    structureParts,
     usageSummary: usagePairs.map((p) => p.usage).join(" · ") || undefined,
     usageIndexSummary:
       usagePairs.length > 0
         ? usagePairs.map((p) => (p.index === undefined ? "" : (p.index / 100).toFixed(2))).join(" · ")
         : undefined,
-    locationIndex: head?.locationIndex,
-    residualRate: head?.residualRate,
-    residualGroup: head?.residualGroup,
-    durableYears: head?.durableYears,
+    locationIndex: head?.locationIndex, // 위치지수는 건물 공통
   };
 }
 
@@ -280,17 +312,21 @@ export function buildNtsReportModel(
         dateLabel: point?.dateLabel ?? "",
         ...land,
         ...body,
-        totalFloorArea: body.mainTotalArea + body.ancillaryTotalArea, // 건물 전체 = 주용도 + 부속
+        totalFloorArea: normalizeAreaSum(body.mainTotalArea + body.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
       });
     }
     return { instances, apportionment: result.ancillaryApportionment };
   }
 
   // 양도 — 양도당시
+  // §164⑧ 동일조정기간 양도값은 취득당시 기준시가에서 **파생**돼 ⑧(㎡당 금액)이 없고 양도당시
+  // 공시지가 칸도 숨겨진다 — 그대로 그리면 ④⑤ = 0, 총합계에서 토지가액이 빠진 서식이 나온다(F-23).
+  // 계획서(building-std-price-nts-report.plan.md §7) 결정 「동일연도 §164⑧ = 본 양식 비대상
+  // (기존 결과 카드 유지)」대로 양도당시 벌은 만들지 않는다. 취득당시 벌은 고유 산정값이라 남긴다.
   const tPoint = ctx.transfer;
   const tBody = result.transferComposite
     ? fillBody(result.transferComposite.breakdowns)
-    : result.transfer
+    : result.transfer && !result.transfer.sameAdjustmentPeriodDerived
       ? fillSingle(result.transfer)
       : undefined;
   if (tBody && tPoint) {
@@ -300,7 +336,7 @@ export function buildNtsReportModel(
       dateLabel: tPoint.dateLabel,
       ...land,
       ...tBody,
-      totalFloorArea: tBody.mainTotalArea + tBody.ancillaryTotalArea, // 건물 전체 = 주용도 + 부속
+      totalFloorArea: normalizeAreaSum(tBody.mainTotalArea + tBody.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
     });
   }
 
@@ -320,7 +356,7 @@ export function buildNtsReportModel(
       acqNoteLabel: isPre2001 ? "2001.1.1 건물 기준시가" : undefined,
       ...land,
       ...aBody,
-      totalFloorArea: aBody.mainTotalArea + aBody.ancillaryTotalArea, // 건물 전체 = 주용도 + 부속
+      totalFloorArea: normalizeAreaSum(aBody.mainTotalArea + aBody.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
       acqBase: result.acqBaseConversion
         ? (() => {
             const converted = result.acqBaseConversion.convertedTotal;
