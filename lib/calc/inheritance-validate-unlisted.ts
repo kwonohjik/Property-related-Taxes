@@ -271,19 +271,19 @@ export function validateUnlistedStockV2(
   // PR-E (UI 통합 v3): §22② 자동 모드 시 보유·발행 주식 수 필수 (사실상 기존 ownedShares/totalShares 검증)
   // 별도 추가 검증 없음 — ownedShares>0 / totalShares>0 보장은 Zod에서 처리.
 
-  // 합병 후 3년 미경과 순손익 합산 (§56③): mergerContext 입력 시 필수 필드 검증
+  // 합병 후 3년 미경과 순손익 합산 (상증통 63-56…12 제2호): mergerContext 입력 시 필수 필드 검증
   // 자동 안분 fallback 금지 — 미입력은 명확한 오류로 차단 (CLAUDE.md 정책)
   const mc = v2.mergerContext;
   if (mc) {
     const mergerRegDate = toOptionalDate(mc.mergerRegistrationDate);
     if (!mergerRegDate) {
-      return `비상장주식 "${item.name}" — 합병등기일을 입력해야 합니다. (§56③)`;
+      return `비상장주식 "${item.name}" — 합병등기일을 입력해야 합니다. (상증통 63-56…12)`;
     }
     if (effectiveEvaluationDate && mergerRegDate >= effectiveEvaluationDate) {
-      return `비상장주식 "${item.name}" — 합병등기일은 평가기준일 이전이어야 합니다. (§56③)`;
+      return `비상장주식 "${item.name}" — 합병등기일은 평가기준일 이전이어야 합니다. (상증통 63-56…12)`;
     }
     if (!mc.postMergerShares || mc.postMergerShares <= 0) {
-      return `비상장주식 "${item.name}" — 합병후 발행주식총수를 1주 이상 입력해야 합니다. (§56③)`;
+      return `비상장주식 "${item.name}" — 합병후 발행주식총수를 1주 이상 입력해야 합니다. (상증통 63-56…12)`;
     }
     for (let i = 0; i < 3; i++) {
       const yr = mc.acquirer[i];

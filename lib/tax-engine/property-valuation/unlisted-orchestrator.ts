@@ -179,7 +179,7 @@ export function evaluateUnlistedStockV2(
     fiscalYearMonths(input.fiscalYears[2].fiscalYearStartDate, input.fiscalYears[2].fiscalYearEndDate) < 12,
   ];
 
-  // 합병 후 3년 미경과 순손익 합산 (상증령 §56③·상증통 63-56…12). 설정 시 1주당 순손익액(사) 대체 + 연환산 skip.
+  // 합병 후 3년 미경과 순손익 합산 (상증통 63-56…12 제2호 · 사업연도 다르면 개월수 안분 서면4팀-1071). 설정 시 1주당 순손익액(사) 대체 + 연환산 skip.
   let perShareForWeighted: [number, number, number] = annualizedPerShare;
   // U-20: 영업권 가.(§59③)는 §56① 계산식을 준용하므로 그 계산식의 상증칙 §17의3②(1년 미만 사업연도 1년 환산)도
   //   회사 전체 순손익액에 연도별로 적용한다. 합병 경로는 아래에서 합산값으로 대체(연환산 skip, 1주당과 같다).
@@ -222,7 +222,9 @@ export function evaluateUnlistedStockV2(
     perShareForWeighted = mergerResult.perShare;       // §17의3② 연환산 skip(안분에 월할 내재)
     companyNetIncomes = mergerResult.combined;          // 영업권 companyWeighted도 합산값 일관 적용
     appliedRules.push(
-      "상증령 §56③ 합병 후 3년 미경과 — 합병법인·피합병법인 순손익액 합산(상증통 63-56…12)",
+      `${VALUATION.UNLISTED_MERGER_COMBINE_RULE} 합병 후 3년 미경과 — 합병법인·피합병법인 순손익액 합계를 ` +
+        `합병후 발행주식총수로 나눈 1주당 순손익액 · 사업연도가 다르면 피합병법인 순손익액을 겹치는 개월수로 안분 ` +
+        `(${VALUATION.UNLISTED_MERGER_TARGET_APPORTION_RULING})`,
     );
   }
   // 아.1주당 가중평균 (§56①, 음수 시 0)

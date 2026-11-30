@@ -238,7 +238,7 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
           </div>
         )}
 
-        {/* §56③ 합병 후 3년 미경과 순손익 합산 명세 카드 — mergerApplied=true 시만 표시 */}
+        {/* 합병 후 3년 미경과 순손익 합산 명세 카드 — mergerApplied=true 시만 표시 */}
         {result.mergerApplied && result.mergerResult && (
           <MergerBreakdownCard mergerResult={result.mergerResult} />
         )}
@@ -526,7 +526,7 @@ function AutoJudgmentEchoLines({
 }
 
 /**
- * §56③ 합병 후 3년 미경과 순손익 합산 명세 카드
+ * 합병 후 3년 미경과 순손익 합산 명세 카드 (상증통 63-56…12 제2호)
  * - amber tone (연환산 카드와 동일 색상 — 상호 배타)
  * - ExpandToggleButton 펼치기/접기
  * - print:block (인쇄 시 항상 노출)
@@ -541,7 +541,7 @@ function MergerBreakdownCard({ mergerResult }: { mergerResult: MergerNetIncomeRe
       data-testid="merger-breakdown-card"
     >
       <div className="flex items-center justify-between">
-        <p className="font-semibold text-amber-800 dark:text-amber-200">§56③ 합병법인 순손익 합산 내역</p>
+        <p className="font-semibold text-amber-800 dark:text-amber-200">합병법인 순손익 합산 내역 (상증통 63-56…12)</p>
         <button
           type="button"
           onClick={() => setOpen((o) => !o)}
