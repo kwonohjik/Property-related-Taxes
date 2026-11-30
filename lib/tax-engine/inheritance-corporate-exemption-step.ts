@@ -194,7 +194,7 @@ export function mergeCorporateBequestExemption(
   ];
   if (paymentTotal > 0) {
     warnings.push(
-      `영리법인 주주인 상속인·직계비속의 면제분 납부세액(지분상당액) 합계 ${paymentTotal.toLocaleString()}원은 결정세액과 별도로 납부합니다. 이 금액에 신고세액공제를 적용하는지는 확인 필요 — 적용하지 않았습니다.`,
+      `영리법인 주주인 상속인 등의 면제분 납부세액(지분상당액) 합계 ${paymentTotal.toLocaleString()}원은 결정세액과 별도로 납부하며 신고세액공제를 적용하지 않습니다 — 상증법 §69①의 공제 대상은 상속세산출세액이고, 별지 제9호서식(2026.3.20. 개정) ㊲은 세액공제 계(㉘)를 뺀 뒤 면제분 납부세액(㊱)을 더합니다.`,
     );
   }
   if ((allocation.corporateBequestOverflowCapped ?? 0) > 0) {
