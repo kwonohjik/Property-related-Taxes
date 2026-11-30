@@ -51,6 +51,7 @@ import { canUseMultiPointStdPrice } from "@/lib/calc/building-std-multipoint-gat
 import { MULTI_POINT_BLOCK_MESSAGE, multiPointBlockReason } from "@/lib/calc/building-std-multipoint-gate";
 import { buildGeneralBuildingBatchPatch, commercialAcqYear } from "@/lib/calc/building-std-batch-apply";
 import { buildGeneralBuildingBatchPoints } from "@/lib/calc/building-std-batch-apply";
+import { landPriceFillPatch } from "@/lib/calc/building-std-batch-apply";
 import { gbBuildingStdPriceFloorArea } from "@/lib/calc/building-std-batch-apply";
 import { GeneralBuildingExtensionSection } from "./GeneralBuildingExtensionSection";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -439,6 +440,8 @@ export function GeneralBuildingBlock({
                   // 부담부증여 · 1990.8.30. 전 상속·증여 토지 — 등급 환산값을 보인다(④·⑧과 같은 leaf · PR-7b-2 G-3)
                   pricePerSqm={asset.gbAcqLandPricePerSqm || (bgPre1990Land ? deriveGbPre1990LandPricePerSqmAtAcqString(asset, transferDate ?? "") : "")}
                   onPricePerSqmChange={(v) => onChange({ gbAcqLandPricePerSqm: v })}
+                  // 조회로 채우면 채운 연도를 함께 남긴다 — 일괄 계산기 취득 시점이 그 연도로 공유를 판정한다(결정 5)
+                  onLookupFill={(v, f) => onChange(landPriceFillPatch("gbAcqLandPricePerSqm", v, f))}
                   area={parseDecimal(asset.gbLandArea) || undefined}
                   referenceDate={asset.landAcquisitionDate}
                   jibun={asset.addressJibun}
@@ -465,6 +468,7 @@ export function GeneralBuildingBlock({
                   label="최초공시시 토지 공시지가"
                   pricePerSqm={asset.gbFirstDisclosureLandPricePerSqm}
                   onPricePerSqmChange={(v) => onChange({ gbFirstDisclosureLandPricePerSqm: v })}
+                  onLookupFill={(v, f) => onChange(landPriceFillPatch("gbFirstDisclosureLandPricePerSqm", v, f))}
                   area={parseDecimal(asset.gbLandArea) || undefined}
                   referenceDate={asset.gbFirstDisclosureDate || undefined}
                   jibun={asset.addressJibun}
@@ -509,6 +513,7 @@ export function GeneralBuildingBlock({
                 label="양도시 토지 공시지가"
                 pricePerSqm={asset.gbTransferLandPricePerSqm}
                 onPricePerSqmChange={(v) => onChange({ gbTransferLandPricePerSqm: v })}
+                onLookupFill={(v, f) => onChange(landPriceFillPatch("gbTransferLandPricePerSqm", v, f))}
                 area={parseDecimal(asset.gbLandArea) || undefined}
                 referenceDate={transferDate}
                 jibun={asset.addressJibun}

@@ -135,6 +135,7 @@ import {
 } from "./GeneralBuildingAcquisitionCardsParts";
 import { gbCarryoverEventSource } from "@/lib/calc/transfer-tax-api-gb-carryover";
 import { bgStdBasis } from "@/lib/calc/bg-163-9-proviso";
+import { landPriceFillPatch } from "@/lib/calc/building-std-batch-apply";
 
 export function GeneralBuildingAcquisitionCards({
   asset,
@@ -532,6 +533,8 @@ export function GeneralBuildingAcquisitionCards({
                 deriveGbPre1990LandPricePerSqmAtAcqString(asset, transferDate ?? "")
               }
               onPricePerSqmChange={(v) => onChange({ gbAcqLandPricePerSqm: v })}
+              // ② 취득시 칸과 같은 필드 — 조회 기록도 같이 남긴다(결정 5 · 일괄 계산기 취득 공유 판정)
+              onLookupFill={(v, f) => onChange(landPriceFillPatch("gbAcqLandPricePerSqm", v, f))}
               area={parseDecimal(asset.gbLandArea) || undefined}
               referenceDate={gbLandAcquisitionDate(asset) || undefined}
               jibun={asset.addressJibun || undefined}

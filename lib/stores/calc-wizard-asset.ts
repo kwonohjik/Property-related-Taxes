@@ -79,7 +79,10 @@ export type LandPriceFillField =
   | "cbLandPricePerSqmAtTransfer"
   | "inhHouseValLandPricePerSqmAtInheritance"
   | "inhHouseValLandPricePerSqmAtFirst"
-  | "inhHouseValLandPricePerSqmAtTransfer";
+  | "inhHouseValLandPricePerSqmAtTransfer"
+  | "gbAcqLandPricePerSqm"
+  | "gbFirstDisclosureLandPricePerSqm"
+  | "gbTransferLandPricePerSqm";
 /** 칸의 조회 기록 키 — 칸 하나에 평면 키 하나 */
 export type LandPriceFillKey<F extends LandPriceFillField = LandPriceFillField> = `${F}LookupFill`;
 /**

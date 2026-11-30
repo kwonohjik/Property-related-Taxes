@@ -113,6 +113,13 @@ export function acqLandPriceFillOf(
   return validLandPriceFill(asset.standardPricePerSqmAtAcqLookupFill, asset.standardPricePerSqmAtAcq);
 }
 
+/** 일반건물 취득시 토지 칸(`gbAcqLandPricePerSqm`)의 유효한 조회 기록 — 일괄 계산기 취득 시점의 `sharesAcqLandPriceYear` 두 번째 인자. */
+export function gbAcqLandPriceFillOf(
+  asset: Partial<Pick<AssetForm, "gbAcqLandPricePerSqm" | "gbAcqLandPricePerSqmLookupFill">>,
+): LandPriceFill | undefined {
+  return validLandPriceFill(asset.gbAcqLandPricePerSqmLookupFill, asset.gbAcqLandPricePerSqm);
+}
+
 /**
  * 취득시 토지 공시지가를 **건물 시점과 공유할 수 있는가**(일반건물 전용).
  *
@@ -232,12 +239,23 @@ export function buildGeneralBuildingBatchPoints(
         AssetForm,
         "gbHasFirstDisclosure" | "gbFirstDisclosureDate" | "gbFirstDisclosureLandPricePerSqm"
       >
+    > &
+    /** gb 3칸의 조회 기록(결정 5) — 없으면 종전 고정 경계 그대로다. */
+    Partial<
+      Pick<
+        AssetForm,
+        | "gbAcqLandPricePerSqmLookupFill"
+        | "gbFirstDisclosureLandPricePerSqmLookupFill"
+        | "gbTransferLandPricePerSqmLookupFill"
+      >
     >,
   transferDate: string | undefined,
 ): StdPricePointSpec[] {
   const acqYear = commercialAcqYear(asset.acquisitionDate);
   const acqPre2001 = isAcq2001LocationIndexTrack(acqYear);
-  const shared = sharesAcqLandPriceYear(asset);
+  // 취득시 토지 칸이 조회로 채운 연도를 알면 그 연도로 공유를 판정한다(결정 5 — 모르면 종전 두 날짜의 고정 경계).
+  const acqLandFill = gbAcqLandPriceFillOf(asset);
+  const shared = sharesAcqLandPriceYear(asset, acqLandFill);
   /**
    * 최초공시 시점(§99-164-10) — **조건부**로 낀다. 2026-08-13 3시점 통합.
    *
@@ -260,7 +278,9 @@ export function buildGeneralBuildingBatchPoints(
       key: "acquisition",
       label: "취득시",
       year: acqYear,
-      landPriceYear: landPriceYearOf(asset.acquisitionDate),
+      // 건물 취득일에 적용되는 공시지가 기준연도 — 공유면 칸이 채운 연도와 같고(공유 판정의 정의), 아니면 그 연도로 조회를
+      // 연다. 칸 기록이 없으면 종전 고정 경계(`applicableLandPriceYear(date, undefined)` = `landPriceYearOf(date)`).
+      landPriceYear: applicableLandPriceYear(asset.acquisitionDate, acqLandFill),
       landPricePerM2: acqPre2001 || !shared ? "" : asset.gbAcqLandPricePerSqm,
       ...(!acqPre2001 && !shared
         ? { lookupLandPrice: true, landPriceHint: SEPARATE_LAND_ACQ_LANDPRICE_HINT }
@@ -272,7 +292,12 @@ export function buildGeneralBuildingBatchPoints(
             key: "firstDisclosure",
             label: "최초공시시",
             year: firstYear,
-            landPriceYear: landPriceYearOf(asset.gbFirstDisclosureDate),
+            // 최초공시 공시지가 칸이 실제로 채운 연도(조회 기록 — 결정 5). 모르면 종전 고정 경계.
+            landPriceYear: filledLandPriceYearOf(
+              asset.gbFirstDisclosureDate,
+              asset.gbFirstDisclosureLandPricePerSqm,
+              asset.gbFirstDisclosureLandPricePerSqmLookupFill,
+            ),
             landPricePerM2: asset.gbFirstDisclosureLandPricePerSqm ?? "",
           },
         ] as StdPricePointSpec[])
@@ -281,7 +306,8 @@ export function buildGeneralBuildingBatchPoints(
       key: "transfer",
       label: "양도시",
       year: commercialAcqYear(transferDate),
-      landPriceYear: landPriceYearOf(transferDate),
+      // 양도시 공시지가 칸이 실제로 채운 연도(조회 기록 — 결정 5). 모르면 종전 고정 경계.
+      landPriceYear: filledLandPriceYearOf(transferDate, asset.gbTransferLandPricePerSqm, asset.gbTransferLandPricePerSqmLookupFill),
       landPricePerM2: asset.gbTransferLandPricePerSqm,
     },
   ];
@@ -318,7 +344,8 @@ export function gbBuildingStdPriceFloorArea(
  * 다만 취득 트랙 게이트(≤2000의 2001.1.1 기준 문제)는 증축일 연도로 다시 판정한다.
  */
 export function buildGeneralBuildingExtensionBatchPoints(
-  asset: Pick<AssetForm, "gbExtensionDate" | "gbTransferLandPricePerSqm">,
+  asset: Pick<AssetForm, "gbExtensionDate" | "gbTransferLandPricePerSqm"> &
+    Partial<Pick<AssetForm, "gbTransferLandPricePerSqmLookupFill">>,
   transferDate: string | undefined,
 ): StdPricePointSpec[] {
   const extYear = commercialAcqYear(asset.gbExtensionDate);
@@ -338,7 +365,8 @@ export function buildGeneralBuildingExtensionBatchPoints(
       key: "transfer",
       label: "양도시",
       year: commercialAcqYear(transferDate),
-      landPriceYear: landPriceYearOf(transferDate),
+      // 원건물과 같은 양도시 칸 — 그 칸이 실제로 채운 연도(결정 5). 증축시는 폼에 칸이 없어 고정 경계 그대로.
+      landPriceYear: filledLandPriceYearOf(transferDate, asset.gbTransferLandPricePerSqm, asset.gbTransferLandPricePerSqmLookupFill),
       landPricePerM2: asset.gbTransferLandPricePerSqm,
     },
   ];
@@ -377,7 +405,8 @@ export function buildGeneralBuildingExtensionBatchPatch(
  */
 export function buildGeneralBuildingBatchPatch(
   v: MultiPointStdPriceApply,
-  asset: Pick<AssetForm, "acquisitionDate" | "landAcquisitionDate">,
+  asset: Pick<AssetForm, "acquisitionDate" | "landAcquisitionDate"> &
+    Partial<Pick<AssetForm, "gbAcqLandPricePerSqm" | "gbAcqLandPricePerSqmLookupFill">>,
 ): Partial<AssetForm> {
   const patch: Partial<AssetForm> = {};
   // 건물 취득일이 따로 있으면 그것이 건물분 기준시가의 시점이다(§166⑥ 별개취득).
@@ -406,7 +435,8 @@ export function buildGeneralBuildingBatchPatch(
   if (
     v.landPrices?.acquisition &&
     !isAcq2001LocationIndexTrack(acqYear) &&
-    sharesAcqLandPriceYear(asset)
+    // 시점 spec(`buildGeneralBuildingBatchPoints`)과 같은 공유 판정 — 토지 칸 조회 기록을 읽는다(결정 5)
+    sharesAcqLandPriceYear(asset, gbAcqLandPriceFillOf(asset))
   )
     patch.gbAcqLandPricePerSqm = v.landPrices.acquisition;
 
