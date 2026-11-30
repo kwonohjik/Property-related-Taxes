@@ -15,6 +15,8 @@ import { useHangulTyping } from "@/hooks/use-hangul-typing";
 import { UnitSelector } from "@/components/ui/address-search-units";
 import { UseTypedAddressButton } from "@/components/ui/address-search-units";
 import type { UnitItem } from "@/components/ui/address-search-units";
+import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
+import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
 
 export interface AddressValue {
   road: string;
@@ -32,6 +34,21 @@ export interface AddressValue {
   exclusiveArea?: number;
   /** 동/호 선택 시 해당 호의 공시가격(원) — 공시가격 자동채움용 (미선택 시 undefined) */
   standardPrice?: number;
+  /**
+   * `unitPriceAsOf`를 준 호출부의 호 선택 발화에만 실린다 — `standardPrice`의 공시 연도.
+   * `""`면 이 발화엔 공시가격이 없다(조회 중·기준일 없음·조회 실패) — 호출부는 직전 세대의 값을 지운다.
+   */
+  standardPriceYear?: string;
+  /** `standardPriceYear`와 같이 실린다 — `standardPrice`의 실제 공시일(YYYYMMDD · 모르거나 추정이면 "") */
+  standardPriceNotice?: string;
+}
+
+/** `unitPriceAsOf` — 호를 고를 때 채우는 공시가격의 기준(연도·기준일) */
+export interface UnitPriceAsOf {
+  /** 조회할 공시 연도(호출부가 기준일에서 정한다) */
+  year: string;
+  /** 기준일(YYYY-MM-DD) — 당해분이 이날 현재 이미 공시됐는지 확인하는 데 쓴다 */
+  referenceDate: string;
 }
 
 /**
@@ -44,6 +61,15 @@ export interface AddressValue {
  */
 function hasSelectableUnits(units: UnitItem[]): boolean {
   return units.some((u) => u.dong !== "" || u.ho !== "");
+}
+
+/** 세대 조회 기본 파라미터 — jibun 기반 PNU 구성이 Vworld 검색 item.id보다 정확하다. 둘 다 없으면 null */
+function unitsBaseParams(pnu: string, jibun: string): URLSearchParams | null {
+  const base = new URLSearchParams({ propertyType: "housing" });
+  if (jibun) base.set("jibun", jibun);
+  else if (pnu && pnu.length === 19) base.set("pnu", pnu);
+  else return null;
+  return base;
 }
 
 interface AddressResult {
@@ -101,12 +127,23 @@ interface AddressSearchProps {
    * - 취득·재산 1단계 · 임대주택 카드: 무엇을 쳐도 칸이 비워졌다. 계획서 `docs/00-pm/address-detail-dead-input.plan.md` R2
    */
   hideDetailInput?: boolean;
+  /**
+   * 호를 고를 때 채우는 공시가격의 기준 — **주지 않으면 종전 그대로**(세대 목록의 값 = 오늘 연도부터 거슬러 찾은 최신 연도).
+   * - 객체: 그 호의 `year`분을 다시 조회해 채운다. `year`가 기준일 연도보다 앞이면 당해분을 한 번 더 조회해 **실제** 공시일 ≤
+   *   기준일이 확인될 때만 당해분으로 채운다(`currentYearNoticeDate`·`isNoticeAfterReference` — `HousePriceYearLookup`과 같은 판정).
+   *   추정 공시일이면 바꾸지 않는다.
+   * - `null`: 기준일이 없다 — 공시가격을 채우지 않는다.
+   * 호 선택 발화는 먼저 `standardPriceYear: ""`(가격 없음)로 나가고, 조회가 끝나면 가격·연도·공시일을 실어 한 번 더 나간다.
+   * 그 사이 주소·동·호·기준을 바꾸면 늦은 응답은 버린다.
+   * 다른 보유 주택 모달(§167의3①1호 「양도 당시」 기준시가 · 사용자 결정 2026-11-30 (나))이 양도일 기준으로 넘긴다.
+   */
+  unitPriceAsOf?: UnitPriceAsOf | null;
 }
 
 /** 세대 목록 조회 결과 — 「없음」은 응답으로 확정된 경우뿐이다. */
 type UnitsOutcome = "found" | "none" | "failed";
 
-export function AddressSearch({ value, onChange, className, disabled, disableUnits, onUnitsResolved, knownHasUnits, hideDetailInput }: AddressSearchProps) {
+export function AddressSearch({ value, onChange, className, disabled, disableUnits, onUnitsResolved, knownHasUnits, hideDetailInput, unitPriceAsOf }: AddressSearchProps) {
   const [query, setQuery] = useState(value.road || value.jibun || "");
   const [results, setResults] = useState<AddressResult[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -127,6 +164,15 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
 
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
+  /**
+   * 호 공시가격 조회 순번(`unitPriceAsOf`) — 호·동·주소를 바꾸거나 기준이 바뀌면 올린다. await 뒤 순번이 바뀌었으면
+   * 옛 선택·옛 기준으로 받은 응답이라 채우지 않는다(`HousePriceYearLookup` seqRef와 같은 처리 · store가 아니라 ref만 올린다).
+   */
+  const priceSeqRef = useRef(0);
+  const asOfKey = unitPriceAsOf ? `${unitPriceAsOf.year}|${unitPriceAsOf.referenceDate}` : String(unitPriceAsOf);
+  useEffect(() => {
+    priceSeqRef.current += 1;
+  }, [asOfKey]);
 
   // 외부 클릭 시 드롭다운 닫기
   useEffect(() => {
@@ -198,15 +244,8 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
     setUnitsLoading(true);
     setUnits([]);
     try {
-      const base = new URLSearchParams({ propertyType: "housing" });
-      // jibun 기반 PNU 구성이 Vworld 검색 item.id보다 정확
-      if (jibun) {
-        base.set("jibun", jibun);
-      } else if (pnu && pnu.length === 19) {
-        base.set("pnu", pnu);
-      } else {
-        return "failed";
-      }
+      const base = unitsBaseParams(pnu, jibun);
+      if (!base) return "failed";
 
       // 현재 연도부터 최대 3년 전까지 순차 시도 (NED 데이터 공표 시차 대응)
       // 「없음」 확정은 모든 연도가 PRICE_NOT_FOUND일 때뿐이다 — 그 밖의 4xx·5xx는 조회 실패다(route.ts `nedFetchFailed` 502 등)
@@ -236,6 +275,48 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
     }
   }
 
+  /**
+   * 고른 호의 `asOf.year`분 공시가격 — 앞 연도면 당해분이 기준일 현재 실제로 공시됐는지 확인해 당해분으로 바꾼다
+   * (`HousePriceYearLookup` 자동 모드 조회와 같은 처리). 값이 없거나 조회에 실패하면 null.
+   */
+  async function fetchUnitPriceAsOf(
+    dong: string,
+    ho: string,
+    asOf: UnitPriceAsOf,
+  ): Promise<{ price: number; year: string; notice: string } | null> {
+    const base = unitsBaseParams(value.pnu ?? "", value.jibun);
+    if (!base) return null;
+    if (dong) base.set("dong", dong);
+    base.set("ho", ho);
+    const get = async (y: string) => {
+      const params = new URLSearchParams(base);
+      params.set("year", y);
+      const res = await fetch(`/api/address/standard-price?${params.toString()}`);
+      return { ok: res.ok, json: await res.json() };
+    };
+    try {
+      const first = await get(asOf.year);
+      if (!first.ok || first.json?.error || !(first.json?.price > 0)) return null;
+      let json = first.json;
+      let year = asOf.year;
+      const refYear = /^\d{4}-\d{2}-\d{2}$/.test(asOf.referenceDate) ? asOf.referenceDate.slice(0, 4) : "";
+      if (refYear && Number(year) < Number(refYear)) {
+        try {
+          const cur = await get(refYear);
+          const d = currentYearNoticeDate(cur.ok, cur.json, refYear);
+          if (d && !isNoticeAfterReference(d, asOf.referenceDate)) {
+            json = cur.json;
+            year = refYear;
+          }
+        } catch { /* 당해분 확인 실패 — 앞 연도 값을 그대로 쓴다 */ }
+      }
+      const notice = json.announcedDateEstimated ? "" : String(json.announcedDate ?? "").replace(/-/g, "");
+      return { price: json.price, year, notice: /^\d{8}$/.test(notice) ? notice : "" };
+    } catch {
+      return null;
+    }
+  }
+
   async function fetchUnits(pnu: string, jibun: string) {
     const outcome = await loadUnits(pnu, jibun);
     onUnitsResolved?.(outcome === "found");
@@ -253,6 +334,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
   }, []);
 
   function handleSelect(r: AddressResult) {
+    priceSeqRef.current += 1;
     setQuery(r.road || r.jibun);
     setIsOpen(false);
     setSelectedDong("");
@@ -294,6 +376,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
   }
 
   function handleClear() {
+    priceSeqRef.current += 1;
     setQuery("");
     setResults([]);
     setIsOpen(false);
@@ -447,6 +530,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
               selectedHo={selectedHo}
               disabled={disabled}
               onDongChange={(dong) => {
+                priceSeqRef.current += 1;
                 setSelectedDong(dong);
                 setSelectedHo("");
                 onChange({ ...value, detail: dong, dong, ho: undefined });
@@ -457,7 +541,7 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
                 const unit = units.find(
                   (u) => u.ho === ho && (!u.dong || u.dong === selectedDong),
                 );
-                onChange({
+                const picked: AddressValue = {
                   ...value,
                   detail: [selectedDong, ho].filter(Boolean).join(" "),
                   dong: selectedDong || undefined,
@@ -465,6 +549,27 @@ export function AddressSearch({ value, onChange, className, disabled, disableUni
                   exclusiveArea: unit?.exclusiveArea,
                   standardPrice:
                     unit && unit.price > 0 ? unit.price : undefined,
+                };
+                if (unitPriceAsOf === undefined) {
+                  onChange(picked);
+                  return;
+                }
+                // 기준일 모드 — 목록의 값(최신 연도)은 쓰지 않는다. 먼저 가격 없이 알리고(직전 세대 값을 지운다), 조회가 끝나면 채운다.
+                const seq = ++priceSeqRef.current;
+                const pending: AddressValue = { ...picked, standardPrice: undefined, standardPriceYear: "", standardPriceNotice: "" };
+                onChange(pending);
+                if (!unitPriceAsOf) return;
+                const dong = selectedDong;
+                void fetchUnitPriceAsOf(dong, ho, unitPriceAsOf).then((hit) => {
+                  if (!hit || seq !== priceSeqRef.current) return;
+                  // 면적은 위에서 이미 알렸다 — 그 사이 직접 고친 면적을 덮지 않게 싣지 않는다
+                  onChange({
+                    ...pending,
+                    exclusiveArea: undefined,
+                    standardPrice: hit.price,
+                    standardPriceYear: hit.year,
+                    standardPriceNotice: hit.notice,
+                  });
                 });
               }}
             />

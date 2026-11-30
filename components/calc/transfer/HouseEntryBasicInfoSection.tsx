@@ -7,6 +7,7 @@
  * `HouseEntryEditor.tsx`에서 옮겼다(800줄 정책 — 기회주의적 분리). 정책은 그 파일 머리 주석과 같다.
  */
 
+import { useState } from "react";
 import { DateInput } from "@/components/ui/date-input";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
@@ -15,6 +16,8 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { AddressSearch, type AddressValue } from "@/components/ui/address-search";
 import { HousePriceYearLookup } from "@/components/calc/transfer/HousePriceYearLookup";
+import { resolveLookupYear } from "@/components/calc/transfer/HousePriceYearLookup";
+import type { AddressPriceFill } from "@/components/calc/transfer/HousePriceYearLookup";
 import { buildHouseAddressPatch } from "@/lib/calc/house-region";
 import { HOUSE_REGION_LABEL } from "@/lib/calc/house-region";
 import { HOUSE_REGION_MANUAL_HINT } from "@/lib/calc/house-region";
@@ -40,6 +43,13 @@ export function HouseEntryBasicInfoSection({
   taxIncentiveRentalEnabled,
   hideSurchargeInputs,
 }: Props) {
+  /**
+   * 소재지 호 선택이 이번 모달에서 채운 공시가격(연도·실제 공시일) — 공시가격 위젯이 연도 칸·경고를 그 값으로 맞춘다.
+   * 칸 값이 바뀌면(직접 수정·위젯 조회) 위젯이 맞춰 보지 않는다. 모달을 다시 열면 사라진다(저장 연도 = 위젯 수동 — 위젯과 같은 한계).
+   * `n`은 호 선택 공시가격 발화(비움 포함)마다 올려 위젯을 새로 그린다 — 직전의 수동 연도·조회 기록이 남지 않게.
+   */
+  const [addressFill, setAddressFill] = useState<{ n: number; fill: AddressPriceFill | null }>({ n: 0, fill: null });
+  const td = transferDate ?? "";
   return (
     <ToneCard tone="sky" sectionNum="①" bodyClassName="space-y-2.5" title="기본 정보">
 
@@ -61,10 +71,22 @@ export function HouseEntryBasicInfoSection({
               ho: house.addressHo || undefined,
             } satisfies AddressValue
           }
-          onChange={(v) => onUpdate(buildHouseAddressPatch(v, house.regionCode))}
+          // §167의3①1호 기준시가는 「양도 당시」(영 §164③ 직전 기준시가) — 호 선택 공시가격을 위젯과 같은 연도 규칙으로 채운다.
+          // 양도일이 없으면 채우지 않는다(사용자 결정 2026-11-30 (나)).
+          unitPriceAsOf={/^\d{4}-\d{2}-\d{2}$/.test(td) ? { year: resolveLookupYear(td), referenceDate: td } : null}
+          onChange={(v) => {
+            onUpdate(buildHouseAddressPatch(v, house.regionCode));
+            if (v.standardPriceYear !== undefined) {
+              const fill =
+                v.standardPrice != null
+                  ? { year: v.standardPriceYear, price: String(v.standardPrice), notice: v.standardPriceNotice ?? "", transferDate: td }
+                  : null;
+              setAddressFill((prev) => ({ n: prev.n + 1, fill }));
+            }
+          }}
         />
         <p className="text-micro text-muted-foreground">
-          공동주택은 동/호 선택 시 공시가격·전유면적이 자동 입력됩니다 (개별주택은 수동 입력).
+          공동주택은 동/호 선택 시 양도일 현재 공시된 공시가격·전유면적이 자동 입력됩니다 (개별주택은 수동 입력).
         </p>
         <DesignatedDistrictQuestion
           regionCode={house.regionCode}
@@ -154,7 +176,14 @@ export function HouseEntryBasicInfoSection({
         </div>
 
         {/* 공시가격 (취득가액과 같은 행) — 기준연도 선택 + Vworld 재조회 */}
-        <HousePriceYearLookup house={house} transferDate={transferDate} onUpdate={onUpdate} />
+        {/* 소재지 호 선택이 값을 채우거나 비울 때마다 새로 그린다 — 직전 조회의 수동 연도·기록이 남지 않게(연도 칸 = 채운 연도) */}
+        <HousePriceYearLookup
+          key={addressFill.n}
+          house={house}
+          transferDate={transferDate}
+          onUpdate={onUpdate}
+          addressFill={addressFill.fill}
+        />
       </div>
 
       {/* 특례 chip */}
