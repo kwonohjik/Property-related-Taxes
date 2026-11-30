@@ -15,6 +15,7 @@ import type {
   AncillaryFacility,
   AncillaryFacilityKind,
   BuildingCompositePart,
+  LandParcel,
 } from "@/lib/tax-engine/types/building-standard-price.types";
 import {
   hasUsageIndexYear,
@@ -497,9 +498,7 @@ export function toEngineInput(f: BuildingStdPriceFormState): BuildingStandardPri
       };
       // 다필지 부속토지(위치지수 면적가중평균) — 단일 공시지가 무시
       if (f.landParcelMode) {
-        base.landParcels = f.landParcels
-          .filter((p) => parseDecimal(p.areaM2) > 0 && parseAmount(p.pricePerM2) > 0)
-          .map((p) => ({ areaM2: parseDecimal(p.areaM2), pricePerM2: parseAmount(p.pricePerM2) }));
+        base.landParcels = validLandParcels(f);
       }
       // 복합구조(층·구역별 구조·용도) + 공용시설 안분
       if (f.compositeMode) {
@@ -625,6 +624,13 @@ function formatEventDate(iso: string, year: number | undefined): string {
   return year !== undefined ? `${year}년` : "";
 }
 
+/** 다필지 입력 중 엔진이 쓰는 필지(면적·㎡당 공시지가 둘 다 > 0) — 엔진 입력과 계산서가 같은 집합을 본다. */
+function validLandParcels(f: BuildingStdPriceFormState): LandParcel[] {
+  return f.landParcels
+    .filter((p) => parseDecimal(p.areaM2) > 0 && parseAmount(p.pricePerM2) > 0)
+    .map((p) => ({ areaM2: parseDecimal(p.areaM2), pricePerM2: parseAmount(p.pricePerM2) }));
+}
+
 /** 폼 → 계산서 어댑터 컨텍스트(표시 전용: 소재지·일자·토지·층수·시점별 공시지가). */
 export function buildNtsReportContext(f: BuildingStdPriceFormState): NtsReportContext {
   const ctx: NtsReportContext = {
@@ -643,6 +649,13 @@ export function buildNtsReportContext(f: BuildingStdPriceFormState): NtsReportCo
       landPricePerM2: parseAmount(f.valLandPrice),
       year: year ?? 0,
     };
+    // 다필지 — 숨은 단일 필드(면적·공시지가)는 계산서에 싣지 않는다. ③④⑤는 필지 배열이 단일 원천(F-17).
+    // 필지 집합은 엔진 입력과 같다(`validLandParcels`) — 위치지수 ⑥ 의 근거와 평균지가가 어긋나지 않는다.
+    if (f.landParcelMode) {
+      ctx.landParcels = validLandParcels(f);
+      ctx.landAreaM2 = 0;
+      point.landPricePerM2 = 0;
+    }
     ctx.valuation = point;
   } else {
     const tYear = intOrUndef(f.transferYear);
