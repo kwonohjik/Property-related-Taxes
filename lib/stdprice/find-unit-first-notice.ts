@@ -41,6 +41,8 @@ export async function findUnitFirstNotice(args: {
   for (let i = 0; i < candidates.length; i += COMMERCIAL_STDPRICE_MAX_DATES) {
     const chunk = candidates.slice(i, i + COMMERCIAL_STDPRICE_MAX_DATES);
     const body = await args.fetchDates(chunk);
+    // 오류 본문(success:false · units 없음)을 「이 호 없음」으로 읽지 않는다 — 못 찾음과 조회 실패는 다르다.
+    if (!body || body.success !== true || !Array.isArray(body.units)) throw new Error("조회에 실패했습니다.");
     const match = body.units.find((u) => !u.ambiguous && sameUnit(u, args.unit));
     if (!match) continue;
     for (const d of chunk) {

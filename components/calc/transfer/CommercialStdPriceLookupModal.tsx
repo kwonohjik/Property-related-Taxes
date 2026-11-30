@@ -90,6 +90,8 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
   const [firstByUnit, setFirstByUnit] = useState<Record<string, UnitFirstNotice | null>>({});
   const [findingFirst, setFindingFirst] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  // 조회 세대 — 새 조회가 시작되면 올라간다. 늦게 도착한 이전 조회의 「첫 고시분 찾기」 결과를 버리는 데 쓴다.
+  const lookupSeq = useRef(0);
 
   const snapshotKey = `cbsp-${asset.assetId}-${variant === "inheritance" ? "cbinh" : "cb"}`;
   const saveSelection = useCommercialStdPriceSnapshotStore((s) => s.saveSelection);
@@ -130,6 +132,8 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
     setPoints([]);
     setSelectedKey(null);
     setFirstByUnit({});
+    setFindingFirst(false);
+    lookupSeq.current += 1;
     try {
       const call = async (dates: string[]) => {
         const q = new URLSearchParams({ pnu: asset.addressPnu!, dates: dates.join(",") });
@@ -143,8 +147,11 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
       let body = await call([...new Set(guessed)]);
 
       // 최초고시 시점은 2005-01-01 고정이 아니라 그 시군구의 첫 고시일이다(영 §164⑥ · G-12).
+      // 첫 고시일이 양도일보다 늦으면 양도 이후 고시가를 최초고시로 채우지 않는다(null).
       const resolved = refPoints.map((p) =>
-        p.first ? pickFirstDisclosureNotice(body.availableDates) : pickNoticeDate(body.availableDates, p.refDate),
+        p.first
+          ? pickFirstDisclosureNotice(body.availableDates, transferDate || undefined)
+          : pickNoticeDate(body.availableDates, p.refDate),
       );
       const wanted = [...new Set(resolved.filter((d): d is string => !!d))];
       if (wanted.length > 0 && wanted.join(",") !== [...new Set(guessed)].join(",")) {
@@ -177,7 +184,7 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
     } finally {
       setLoading(false);
     }
-  }, [asset.addressPnu, refPoints, savedSelection]);
+  }, [asset.addressPnu, refPoints, savedSelection, transferDate]);
 
   const openModal = () => {
     setOpen(true);
@@ -215,6 +222,7 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
     if (!selectedRaw || !res || !firstPoint?.noticeDate || !asset.addressPnu) return;
     const pnu = asset.addressPnu;
     const key = selectedRaw.key;
+    const seq = lookupSeq.current;
     setFindingFirst(true);
     try {
       const found = await findUnitFirstNotice({
@@ -224,14 +232,14 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
         fetchDates: async (dates) => {
           const q = new URLSearchParams({ pnu, dates: dates.join(",") });
           const r = await fetch(`/api/address/commercial-standard-price?${q}`);
-          return (await r.json()) as CommercialStdPriceResponse;
+          return (await r.json().catch(() => null)) as CommercialStdPriceResponse;
         },
       });
-      setFirstByUnit((m) => ({ ...m, [key]: found }));
+      if (seq === lookupSeq.current) setFirstByUnit((m) => ({ ...m, [key]: found }));
     } catch (e) {
-      setError(e instanceof Error ? e.message : "조회에 실패했습니다.");
+      if (seq === lookupSeq.current) setError(e instanceof Error ? e.message : "조회에 실패했습니다.");
     } finally {
-      setFindingFirst(false);
+      if (seq === lookupSeq.current) setFindingFirst(false);
     }
   };
 
@@ -315,12 +323,15 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
    * 이 모달이 `cbEra`를 바꾸지는 않는다 — 대상 여부는 사용자가 확인해 라디오로 고른다(commercial-cb-era.ts).
    */
   const resFirstNotice = res ? pickFirstDisclosureNotice(res.availableDates) : null;
+  /** 첫 고시일이 양도일보다 늦어 최초고시 시점을 못 잡은 경우 — 양도 이후 고시가는 채우지 않는다. */
+  const firstAfterTransfer =
+    !!res && !!transferDate && !!resFirstNotice && resFirstNotice > transferDate && points.some((p) => p.first && p.noticeDate === null);
   const acqHintPoint = variant === "estimated" && era === "post_disclosure" ? viewPoints.find((p) => p.id === "firstOrAcq" && !p.first) : undefined;
   const acqHintReason = !acqHintPoint
     ? null
     : acqHintPoint.noticeDate === null
       ? `취득일(${acqHintPoint.refDate}) 이전에 이 시군구에서 고시된 기준시가가 없습니다${resFirstNotice ? `(첫 고시 ${resFirstNotice})` : ""}.`
-      : selected && !selected.prices[acqHintPoint.noticeDate]
+      : selected && !selected.ambiguous && !selected.prices[acqHintPoint.noticeDate]
         ? `취득시 고시분(${acqHintPoint.noticeDate})에 이 호가 없습니다.`
         : null;
 
@@ -375,7 +386,18 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                 <p data-testid="cb-stdprice-164-6-hint" className="text-caption text-amber-900 dark:text-amber-200">
                   {acqHintReason} 취득 당시 이 자산의 기준시가가 아직 고시되기 전이면 영 §164⑥(해당 자산에 대하여 최초로 고시한
                   기준시가 시점 환산) 대상일 수 있습니다. 그 경우 「호별고시 취득 시점 구분」에서 「호별 고시 전 취득」을 직접 선택하면
-                  이 조회가 이 자산의 최초 고시분을 찾습니다. 대상 여부는 확인이 필요합니다.
+                  이 조회가 이 자산의 최초 고시분을 찾습니다. 대상 여부는 확인이 필요합니다. 다만 계산 엔진의 §164⑧ 준용 보유월수
+                  (취득일부터 최초고시일까지)는 2005.1.1. 기준으로 계산되므로, 최초고시일이 2005년보다 늦은 자산은 취득시·최초고시시
+                  기준시가 합계가 같은 경우 환산취득가가 실제와 다를 수 있습니다.
+                </p>
+              </ToneCard>
+            )}
+
+            {res && firstAfterTransfer && (
+              <ToneCard tone="amber">
+                <p data-testid="cb-stdprice-first-after-transfer" className="text-caption text-amber-900 dark:text-amber-200">
+                  양도일({transferDate}) 이전에 이 시군구에서 고시된 기준시가가 없습니다(첫 고시 {resFirstNotice}). 양도일 이후에 고시된
+                  값은 최초고시시 ㎡당 호별고시가 칸에 채우지 않습니다 — 해당 자산의 기준시가 고시 여부는 홈택스에서 확인해 직접 입력하세요.
                 </p>
               </ToneCard>
             )}
@@ -501,15 +523,23 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                   <p data-testid="cb-stdprice-first-date-notice" className="text-caption text-amber-800 dark:text-amber-200">
                     이 자산의 최초고시 시점은 2005.1.1.이 아니라 <b>{firstPoint.noticeDate}</b>입니다(영 §164⑥ 「해당 자산에 대하여
                     … 최초로 고시한」). 최초고시시 개별공시지가·건물 기준시가 칸과 일괄 계산기는 2005 기준으로 고정돼 있어
-                    자동으로 따라오지 않습니다 — 그 칸들은 {firstPoint.noticeDate} 기준 값을 직접 입력하세요.
+                    자동으로 따라오지 않습니다 — 그 칸들은 {firstPoint.noticeDate} 기준 값을 직접 입력하세요. 계산 엔진의 §164⑧ 준용
+                    보유월수(취득일~최초고시일)도 2005.1.1. 기준이라, 취득시·최초고시시 기준시가 합계가 같으면 환산취득가가 실제와 다를 수 있습니다.
                   </p>
                 )}
                 {firstPriceMissing && firstPoint?.noticeDate && (
                   <div data-testid="cb-stdprice-first-missing" className="space-y-1 text-caption text-amber-800 dark:text-amber-200">
-                    <p>
-                      {firstPoint.noticeDate} 고시분에 이 호가 없어 최초고시 칸은 채우지 않습니다. 영 §164⑥의 최초고시는 이
-                      호(자산)가 처음 고시된 때이므로 더 늦은 고시분일 수 있습니다.
-                    </p>
+                    {selected.ambiguous ? (
+                      <p>
+                        이 호는 같은 고시분에 같은 건물명·동·층·호가 둘 이상(「중복」)이라 시점 간 연결을 하지 않습니다 — {firstPoint.noticeDate}
+                        최초고시 칸은 채우지 않으니 홈택스에서 확인해 직접 입력하세요.
+                      </p>
+                    ) : (
+                      <p>
+                        {firstPoint.noticeDate} 고시분에 이 호가 없어 최초고시 칸은 채우지 않습니다. 영 §164⑥의 최초고시는 이
+                        호(자산)가 처음 고시된 때이므로 더 늦은 고시분일 수 있습니다.
+                      </p>
+                    )}
                     {canFindFirst && (
                       <Button
                         type="button"

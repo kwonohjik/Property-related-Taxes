@@ -18,6 +18,13 @@ describe("pickFirstDisclosureNotice", () => {
     expect(pickFirstDisclosureNotice([])).toBeNull();
     expect(pickFirstDisclosureNotice(["bad", "2024-01-01"])).toBe("2024-01-01");
   });
+  it("onOrBefore(양도일)보다 늦은 첫 고시일은 null · 같은 날은 인정한다", () => {
+    const d = ["2023-01-01", "2024-01-01"];
+    expect(pickFirstDisclosureNotice(d, "2020-05-01")).toBeNull();
+    expect(pickFirstDisclosureNotice(d, "2022-12-31")).toBeNull();
+    expect(pickFirstDisclosureNotice(d, "2023-01-01")).toBe("2023-01-01");
+    expect(pickFirstDisclosureNotice(d, undefined)).toBe("2023-01-01");
+  });
 });
 
 const UNIT = {
@@ -70,5 +77,18 @@ describe("findUnitFirstNotice", () => {
       fetchDates: async () => body([amb]),
     });
     expect(r).toBeNull();
+  });
+
+  it("오류 본문(success:false · units 없음 · null)은 「이 호 없음」이 아니라 조회 실패로 던진다", async () => {
+    for (const bad of [{ success: false, error: "x" }, { success: true }, null]) {
+      await expect(
+        findUnitFirstNotice({
+          unit: UNIT,
+          afterDate: "2005-01-01",
+          availableDates: AVAIL,
+          fetchDates: async () => bad as unknown as CommercialStdPriceResponse,
+        }),
+      ).rejects.toThrow("조회에 실패했습니다.");
+    }
   });
 });
