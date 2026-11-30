@@ -7,9 +7,16 @@
  * 재조회한다. `/api/address/standard-price?propertyType=housing&pnu=&year=&dong=&ho=`.
  * 조회 성공 시 officialPrice·officialPriceYear·(빈 값이면 exclusiveArea) 자동 채움 + 배지.
  * 주소 미선택 시 직접 입력(조회 버튼 비활성).
+ *
+ * 자동 모드(연도를 고르지 않음 · 저장된 officialPriceYear 없음)에서 앞 연도를 조회했으면 당해분을 한 번 더 조회해,
+ * **실제** 공시일 ≤ 양도일로 확인될 때만 당해분으로 채운다(사용자 결정 2026-11-30 — 결정 4 주택 위젯
+ * `HousingStdPriceLookupField`와 같은 판정 `currentYearNoticeDate`). 추정 공시일이면 바꾸지 않는다.
+ * 연도를 직접 고르거나 저장된 officialPriceYear가 있으면(옛 이력 포함) 수동 — 고른 연도 그대로 조회한다.
  */
 
 import { useState } from "react";
+import { useRef } from "react";
+import { useEffect } from "react";
 import {
   Select,
   SelectContent,
@@ -18,22 +25,30 @@ import {
 } from "@/components/ui/select";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
+import { recommendHousingPriceYear } from "@/lib/utils/land-price-year";
+import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
+import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
 
 // 주택 공시가격 공시 개시(공동주택가격 2006~) 이후 연도. new Date는 클라이언트 컴포넌트라 허용.
 const CURRENT_YEAR = new Date().getFullYear();
 const YEAR_OPTIONS = Array.from({ length: CURRENT_YEAR - 2005 }, (_, i) => CURRENT_YEAR - i);
 
 /**
- * 조회 기준연도 기본값 — **양도일이 속한 연도**.
+ * 조회 기준연도 기본값 — **양도일 현재 공시된 주택가격의 연도**(`recommendHousingPriceYear` · 4/30 당일 = 당해).
  *
  * 🔴 종전에는 `CURRENT_YEAR`(오늘 연도)였다(R13). 여기서 채운 `house.officialPrice`는
  *    `transfer-tax-api-houses.ts`를 거쳐 §167의3①1호 다주택 **주택 수 산정의 기준시가**가
  *    되는데, 그 판정 시점은 **양도 당시**다. 과거 연도 양도를 계산하면 조용히 현재
  *    연도 공시가격이 실렸다.
- * 양도일이 비었거나 공시 개시(2006) 이전이면 오늘 연도로 떨어진다.
+ * 🔴 R13은 양도일 **달력 연도**를 골랐다 — 1/1~4/29 양도에서 양도일에 아직 공시되지 않은 당해분이 기본이었다.
+ *    소득세법 시행령 §164③ 「새로운 기준시가가 고시되기 전에 취득 또는 양도하는 경우에는 직전의 기준시가에 의한다」
+ *    (사용자 결정 2026-11-30 · 경계는 결정 3 — 주택가격 공시일 당일 = 당해분).
+ * 양도일이 비었거나 공시 개시(2006) 이전·미래면 오늘 연도로 떨어진다.
  */
 export function resolveLookupYear(transferDate: string | undefined): string {
-  const y = parseInt((transferDate ?? "").slice(0, 4));
+  const td = transferDate ?? "";
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(td)) return String(CURRENT_YEAR);
+  const y = recommendHousingPriceYear(td);
   if (!isFinite(y) || y < 2006 || y > CURRENT_YEAR) return String(CURRENT_YEAR);
   return String(y);
 }
@@ -46,39 +61,85 @@ interface Props {
 }
 
 export function HousePriceYearLookup({ house, transferDate, onUpdate }: Props) {
-  const [year, setYear] = useState(house.officialPriceYear || resolveLookupYear(transferDate));
+  /** 직접 고른 연도 — 비면 자동(양도일 기준). 저장된 officialPriceYear(옛 이력 포함)는 수동으로 본다 */
+  const [manualYear, setManualYear] = useState(house.officialPriceYear || "");
+  /** 자동 모드에서 당해분으로 다시 조회해 채운 기록 — 같은 양도일·칸 값 그대로일 때만 연도 칸에 그 연도를 보인다 */
+  const [upgraded, setUpgraded] = useState<{ year: string; transferDate: string; price: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const autoYear = resolveLookupYear(transferDate);
+  const year = manualYear || autoYear;
+  const shownYear =
+    !manualYear && upgraded && upgraded.transferDate === (transferDate ?? "") && upgraded.price === house.officialPrice
+      ? upgraded.year
+      : year;
   const canLookup = !!house.addressPnu && !loading;
+  /**
+   * 조회 순번 — 조회를 시작할 때와 양도일이 바뀔 때 올린다. await 뒤 순번이 바뀌었으면 옛 양도일로 받은 응답이라
+   * 채우지 않는다(`HousingStdPriceLookupField` seqRef와 같은 처리). store가 아니라 ref만 올린다.
+   */
+  const seqRef = useRef(0);
+  useEffect(() => {
+    seqRef.current += 1;
+  }, [transferDate]);
+
+  async function fetchHousingPrice(lookupYear: string) {
+    const params = new URLSearchParams({
+      pnu: house.addressPnu ?? "",
+      propertyType: "housing",
+      year: lookupYear,
+    });
+    if (house.addressDong) params.set("dong", house.addressDong);
+    if (house.addressHo) params.set("ho", house.addressHo);
+    const res = await fetch(`/api/address/standard-price?${params}`);
+    return { res, json: await res.json() };
+  }
 
   async function handleLookup() {
     if (!house.addressPnu) return;
+    const seq = ++seqRef.current;
+    const td = transferDate ?? "";
     setLoading(true);
     setError(null);
     try {
-      const params = new URLSearchParams({
-        pnu: house.addressPnu,
-        propertyType: "housing",
-        year,
-      });
-      if (house.addressDong) params.set("dong", house.addressDong);
-      if (house.addressHo) params.set("ho", house.addressHo);
-      const res = await fetch(`/api/address/standard-price?${params}`);
-      const json = await res.json();
-      if (!res.ok || json.error) {
-        setError(json.error?.message ?? "조회 실패");
+      const { res, json: first } = await fetchHousingPrice(year);
+      if (!res.ok || first.error) {
+        setError(first.error?.message ?? "조회 실패");
         return;
       }
-      if (json.price && json.price > 0) {
+      if (first.price && first.price > 0) {
+        let json = first;
+        let filledYear = year;
+        /**
+         * 자동 모드 · 앞 연도 조회인데 당해분이 양도일 현재 이미 공시됐으면 당해분을 쓴다(결정 4와 같은 판정).
+         * 고정 경계(4/30)는 법정기한일 뿐이라 실제 공시일이 이른 해는 그 사이 양도일에 전년도가 기본이다.
+         * 추정 공시일은 확인 불가라 바꾸지 않는다(`currentYearNoticeDate` null).
+         */
+        const refYear = /^\d{4}-\d{2}-\d{2}$/.test(td) ? td.slice(0, 4) : "";
+        if (!manualYear && refYear && Number(year) < Number(refYear)) {
+          try {
+            const cur = await fetchHousingPrice(refYear);
+            const d = currentYearNoticeDate(cur.res.ok, cur.json, refYear);
+            if (d && !isNoticeAfterReference(d, td)) {
+              json = cur.json;
+              filledYear = refYear;
+            }
+          } catch { /* 당해분 확인 실패 — 앞 연도 값을 그대로 쓴다 */ }
+        }
+        if (seq !== seqRef.current) {
+          setError("조회하는 사이 양도일이 바뀌어 결과를 채우지 않았습니다 — 다시 조회하세요.");
+          return;
+        }
         const patch: Partial<HouseEntry> = {
           officialPrice: String(json.price),
-          officialPriceYear: year,
+          officialPriceYear: filledYear,
           addressLookupFilled: true,
         };
         if (typeof json.exclusiveArea === "number" && json.exclusiveArea > 0 && !house.exclusiveArea) {
           patch.exclusiveArea = String(json.exclusiveArea);
         }
         onUpdate(patch);
+        setUpgraded(filledYear !== year ? { year: filledYear, transferDate: td, price: patch.officialPrice! } : null);
       } else {
         setError("해당 연도 공시가격 없음");
       }
@@ -100,9 +161,9 @@ export function HousePriceYearLookup({ house, transferDate, onUpdate }: Props) {
         )}
       </div>
       <div className="flex items-center gap-2">
-        <Select value={year} onValueChange={(v) => v && setYear(v)}>
+        <Select value={shownYear} onValueChange={(v) => v && setManualYear(v === autoYear ? "" : v)}>
           <SelectTrigger className="h-9 w-24 shrink-0">
-            <span>{year}년</span>
+            <span>{shownYear}년</span>
           </SelectTrigger>
           <SelectContent>
             {YEAR_OPTIONS.map((y) => (
