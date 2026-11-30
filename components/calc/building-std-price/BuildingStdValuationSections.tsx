@@ -20,6 +20,7 @@ import { CompositePartsSection } from "./CompositePartsSection";
 import { SectionCard } from "./BuildingStdSectionCard";
 import type { BuildingStdPriceFormState } from "@/lib/calc/building-std-price-form";
 import { calcSpecialAdjustmentRate } from "@/lib/tax-engine/building-standard-price-helpers";
+import { resolveAdjustmentContext } from "@/lib/tax-engine/building-standard-price-helpers";
 
 interface Props {
   f: BuildingStdPriceFormState;
@@ -185,13 +186,16 @@ export function BuildingStdValuationSections({
                       f.adjustmentFeatures,
                       valStructureIndex || 100,
                       parseFloat(f.floorArea.replace(/,/g, "")) || 0,
-                      {
+                      // 엔진(단일 경로)과 같은 ctx 조립 함수 — 주거·아파트는 용도번호로 판정(F-6)
+                      resolveAdjustmentContext({
+                        year: valYear,
+                        usageNo: Number(f.valUsageNo) || undefined,
                         isResidential: f.isResidentialUse,
                         isApartment: f.isApartmentUse,
                         // II 최고층수의 통나무조 제외 판정에 필요하다 — 종전에는 칩만 빠뜨려
                         // 같은 화면에서 칩 130% vs 엔진 90% 로 40%p 어긋났다(F-35).
                         structureKey: f.valStructureKey,
-                      },
+                      }),
                     ) * 100
                   ).toFixed(1)}
                   %
@@ -210,8 +214,11 @@ export function BuildingStdValuationSections({
               </Button>
             )
           ) : (
-            <FieldCard label="조정률" hint="100 = 1.0(미적용)">
-              <DecimalInput value={f.manualAdjustmentRate} onChange={(v) => set("manualAdjustmentRate", v)} unit="%" placeholder="100" />
+            <FieldCard
+              label="조정률"
+              hint="비우면 구분 II(연면적, 주거용 제외)가 자동 적용됩니다. 입력하면 그 값이 조정률 전체를 대신합니다(100 = 1.0)"
+            >
+              <DecimalInput value={f.manualAdjustmentRate} onChange={(v) => set("manualAdjustmentRate", v)} unit="%" data-testid="bsp-manual-adjustment-rate" />
             </FieldCard>
           )}
         </SectionCard>
