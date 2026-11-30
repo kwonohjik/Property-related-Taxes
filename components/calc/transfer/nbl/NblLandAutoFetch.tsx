@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { recommendLandPriceYear } from "@/lib/utils/land-price-year";
 import { lookupLandPrice, isUrbanZone, resolveNblLandValueYears } from "@/lib/calc/nbl-land-zone";
+import { lookupNblCurrentLandPrice } from "@/lib/calc/nbl-land-zone";
 import { multiplyByAreaShare } from "@/lib/tax-engine/area-utils";
 
 const BTN_CLASS =
@@ -58,9 +59,10 @@ export function NblLandValueAutoFetchButton({
     setInfo(null);
     try {
       // NBL2611-V6-PU07 — 직전 과세기간 종료일(전년 12.31.) 기준시가의 공시연도. 종전 `curYear - 1`은 1~5월 양도분에 전전년을 채웠다.
-      const { currentYear: curYear, priorYear } = resolveNblLandValueYears(transferDate);
+      const { priorYear } = resolveNblLandValueYears(transferDate);
+      // 당해 = 양도일 현재 공시분 — 양도시 토지 공시지가 칸과 같은 당해분 재조회 판정(결정 5 · `lookupNblCurrentLandPrice`)
       const [cur, prior] = await Promise.all([
-        lookupLandPrice(jibun, String(curYear)),
+        lookupNblCurrentLandPrice(jibun, transferDate),
         lookupLandPrice(jibun, String(priorYear)),
       ]);
       // floor 1회·순서 그대로, 부동소수 1원 과소산정만 제거 (`multiplyByAreaShare` 주석)

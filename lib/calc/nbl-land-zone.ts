@@ -8,6 +8,8 @@
  */
 
 import { recommendLandPriceYear } from "@/lib/utils/land-price-year";
+import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
+import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
 
 /**
  * 수입금액비율 토지가액(당해·직전) 조회 연도 — NBL2611-V6-PU07.
@@ -47,11 +49,16 @@ export function isUrbanZone(zoneName: string): boolean {
   return /주거|상업|공업|녹지/.test(zoneName);
 }
 
-/** 개별공시지가·용도지역 1회 조회 (standard-price land 프록시). */
-export async function lookupLandPrice(jibun: string, year: string): Promise<LandLookupResult> {
+/** standard-price land 프록시 응답 원문 */
+async function fetchLandPriceJson(jibun: string, year: string) {
   const params = new URLSearchParams({ jibun, propertyType: "land", year });
   const res = await fetch(`/api/address/standard-price?${params}`);
-  const json = await res.json();
+  return { res, json: await res.json() };
+}
+
+/** 개별공시지가·용도지역 1회 조회 (standard-price land 프록시). */
+export async function lookupLandPrice(jibun: string, year: string): Promise<LandLookupResult> {
+  const { res, json } = await fetchLandPriceJson(jibun, year);
   if (!res.ok || json.error) {
     throw new Error(json.error?.message ?? "조회 실패");
   }
@@ -62,4 +69,34 @@ export async function lookupLandPrice(jibun: string, year: string): Promise<Land
     year: String(json.year ?? year),
     zoneName: typeof json.zoneName === "string" ? json.zoneName : undefined,
   };
+}
+
+/**
+ * 당해 토지가액용 공시지가 — 양도일 현재 공시된 개별공시지가(§168의11④ 「양도일의 기준시가」 · 「소득세법」 §99①1호가).
+ *
+ * 고정 경계(`resolveNblLandValueYears().currentYear` = 5/31 전이면 전년도)로 조회한 뒤, 그 연도가 양도연도보다 앞이면
+ * 양도연도분을 다시 조회해 **실제** 공시일 ≤ 양도일로 확인될 때만 그 값을 쓴다 — 같은 양도일의 양도시 토지 공시지가 칸
+ * (`LandPriceLookupField` 자동 모드 · 리뷰 G-1 (나))과 같은 판정(`currentYearNoticeDate`·`isNoticeAfterReference` 단일 소스)이라
+ * 두 곳이 같은 연도를 고른다(사용자 결정 2026-11-30 · 결정 5를 이 경로에 적용). 공시일을 모르거나 재조회가 실패하면 고정 경계 값.
+ * 직전 토지가액(직전 과세기간 종료일 = 전년 12.31. 기준시가)은 양도일과 무관해 여기서 다루지 않는다.
+ *
+ * @param transferDate 양도일 `YYYY-MM-DD`
+ */
+export async function lookupNblCurrentLandPrice(jibun: string, transferDate: string): Promise<LandLookupResult> {
+  const { currentYear } = resolveNblLandValueYears(transferDate);
+  const base = await lookupLandPrice(jibun, String(currentYear));
+  const refYear = transferDate.slice(0, 4);
+  if (!(currentYear < Number(refYear))) return base;
+  try {
+    const cur = await fetchLandPriceJson(jibun, refYear);
+    const d = currentYearNoticeDate(cur.res.ok, cur.json, refYear);
+    if (d && !isNoticeAfterReference(d, transferDate)) {
+      return {
+        pricePerSqm: Number(cur.json.price),
+        year: refYear,
+        zoneName: typeof cur.json.zoneName === "string" ? cur.json.zoneName : undefined,
+      };
+    }
+  } catch { /* 당해분 확인 실패 — 고정 경계 값을 그대로 쓴다 */ }
+  return base;
 }
