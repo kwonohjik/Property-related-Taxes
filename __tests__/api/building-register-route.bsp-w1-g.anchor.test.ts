@@ -142,4 +142,17 @@ describe("F-3 — 표제부 다건", () => {
     expect(json.data.floorArea).toBe(2150.32);
     expect(json.data.usageNo).toBe(48);
   });
+
+  // 독립 리뷰 보정: 동 없이 대단지를 조회하면 동 이름 31개가 경고 한 줄에 다 들어갔다(은마 실측).
+  it("동 없이 다건이면 동 이름은 앞 5개만 보이고 나머지는 「외 N건」, 동 입력 안내를 붙인다", async () => {
+    const many = Array.from({ length: 31 }, (_, i) => ({ ...FACTORY, dongNm: `${i + 1}` }));
+    mockTitle(many, 31);
+    const json = await (await GET(req({ dong: "", ho: "" }))).json();
+    expect(json.success).toBe(false);
+    const w: string = json.warnings?.[0] ?? "";
+    expect(w).toContain("31건");
+    expect(w).toContain("1, 2, 3, 4, 5 외 26건");
+    expect(w).not.toContain("5, 6");
+    expect(w).toContain("동을 고른 뒤 다시 조회");
+  });
 });

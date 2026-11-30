@@ -98,4 +98,37 @@ describe("F-37 — 다필지만 켠 단일 건물", () => {
     expect(screen.getByText(/면적가중평균/)).toBeTruthy();
     expect(document.body.textContent).toContain(r.compositeTotal!.toLocaleString("ko-KR"));
   });
+
+  // 독립 리뷰 보정: 복합구조 토글 ON + 부분 1개 + 다필지도 결과 모양이 같다(valuation 없음·가중평균·1행).
+  //   다필지 fallback(resolveCompositeParts)은 label을 비우고 부속시설을 싣지 않으므로(toEngineInput 비복합 분기),
+  //   부분 명칭이나 부속시설 안분이 있으면 사용자가 켠 복합 입력이다 → 복합 표를 유지한다.
+  const compositeOnePart = (label: string | undefined, sharedFacilityArea?: number) =>
+    calcBuildingStandardPrice({
+      taxType: "inheritance_gift",
+      floorArea: 115.16,
+      builtYear: 1991,
+      valuationYear: 2023,
+      landParcels: [
+        { areaM2: 100, pricePerM2: 2_000_000 },
+        { areaM2: 200, pricePerM2: 3_000_000 },
+      ],
+      compositeParts: [{ label, structureKey: "cement_brick", usageNo: 2, floorArea: 115.16 }],
+      ...(sharedFacilityArea !== undefined && { sharedFacilityArea }),
+    });
+
+  it("복합 ON + 부분 1개에 부분 명칭이 있으면 복합구조 표를 유지한다", () => {
+    const r = compositeOnePart("지상1");
+    expect(r.compositeBreakdowns).toHaveLength(1);
+    render(<BuildingStdPriceResultCard result={r} floorArea={115.16} />);
+    expect(screen.getByText("복합구조 부분별 기준시가")).toBeTruthy();
+    expect(screen.getByText("지상1")).toBeTruthy();
+  });
+
+  it("복합 ON + 부분 1개에 부속시설 안분이 있으면(공용 조정률 미지정 → 1행) 복합구조 표를 유지한다", () => {
+    const r = compositeOnePart(undefined, 20);
+    expect(r.compositeBreakdowns).toHaveLength(1);
+    expect(r.ancillaryApportionment).toBeDefined();
+    render(<BuildingStdPriceResultCard result={r} floorArea={115.16} />);
+    expect(screen.getByText("복합구조 부분별 기준시가")).toBeTruthy();
+  });
 });

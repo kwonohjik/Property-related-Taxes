@@ -110,10 +110,14 @@ function AcqBaseConversionLine({ conv }: { conv: AcqBaseConversion }) {
  * 다필지만 켠 단일 건물(복합구조 부분 없음) — 엔진은 단일 point를 부분 1개로 복합 경로에 태워
  * compositeBreakdowns 1행으로 돌려준다(building-standard-price.ts `resolveCompositeParts`).
  * 이 경우는 복합구조 표가 아니라 단일 건물 풀이 산식 카드로 보여 준다(리뷰 2026-11-30 F-37).
+ * 그 fallback 부분은 label이 없고, 화면 입력(toEngineInput 비복합 분기)은 부속시설을 싣지 않는다 →
+ * 부분 명칭이나 부속시설 안분이 있으면 사용자가 켠 복합구조(부분 1개)이므로 복합 표를 유지한다.
+ * (명칭·부속시설 없는 복합 부분 1개 + 다필지는 결과 모양이 같아 가를 수 없다 — 단일 카드로 표시된다.)
  */
 export function parcelOnlyBreakdown(result: BuildingStandardPriceResult): BuildingStdPriceBreakdown | undefined {
-  if (result.valuation || result.weightedLandPricePerM2 === undefined) return undefined;
-  return result.compositeBreakdowns?.length === 1 ? result.compositeBreakdowns[0] : undefined;
+  if (result.valuation || result.weightedLandPricePerM2 === undefined || result.ancillaryApportionment) return undefined;
+  const only = result.compositeBreakdowns?.length === 1 ? result.compositeBreakdowns[0] : undefined;
+  return only && !only.label ? only : undefined;
 }
 
 /** 공동주택 고시 전 취득 환산 결과 */

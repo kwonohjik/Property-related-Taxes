@@ -162,6 +162,9 @@ async function fetchExposPubuseArea(
 /** 표제부 페이지 크기 — 전유공용(EXPOS_MAX_ROWS)과 같은 서버 상한. 기본값(미전송)으로 다건이 잘리지 않게 한다. */
 const TITLE_MAX_ROWS = EXPOS_MAX_ROWS;
 
+/** 다건 경고에 이름을 보일 동 수 — 나머지는 「외 N건」 */
+const TITLE_WARNING_NAME_LIMIT = 5;
+
 /**
  * 표제부 다건 중 평가 대상 1건 고르기 — 고를 수 없으면 경고 문구.
  *
@@ -189,11 +192,14 @@ function pickTitleItem(
       warning: `이 지번의 건축물대장 표제부 ${count}건 중 입력한 동(${dong})과 맞는 건물을 하나로 정할 수 없습니다 — 구조·용도·연면적·신축연도를 직접 입력하세요.`,
     };
   }
-  const names = items
-    .map((it) => String(it.dongNm ?? "").trim() || "동 이름 없음")
-    .join(", ");
+  // 대단지는 표제부가 수십 건이라(은마 31건 실측) 동 이름을 앞 몇 개만 보이고 나머지는 건수로 줄인다.
+  const shown = items
+    .slice(0, TITLE_WARNING_NAME_LIMIT)
+    .map((it) => String(it.dongNm ?? "").trim() || "동 이름 없음");
+  const rest = count - shown.length;
+  const names = `${shown.join(", ")}${rest > 0 ? ` 외 ${rest}건` : ""}`;
   return {
-    warning: `이 지번에 건축물대장 표제부가 ${count}건(${names}${count > items.length ? " 등" : ""}) 있어 평가할 건물을 정할 수 없습니다 — 구조·용도·연면적·신축연도를 직접 입력하세요.`,
+    warning: `이 지번에 건축물대장 표제부가 ${count}건(${names}) 있어 평가할 건물을 정할 수 없습니다 — 주소에서 평가할 동을 고른 뒤 다시 조회하거나, 구조·용도·연면적·신축연도를 직접 입력하세요.`,
   };
 }
 
