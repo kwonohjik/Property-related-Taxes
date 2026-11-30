@@ -395,9 +395,12 @@ export function LandBuildingSplitSection(props: Props) {
               onChange={props.onAssetChange!}
               transferDate={props.transferDate}
               calcUnusedNote={
-                landStdForBuildingPrefillOnly
-                  ? "토지가 실거래가여서 취득가액 계산에는 쓰이지 않습니다. 「건물 기준시가 계산」의 위치지수·부속토지 산정에만 사용됩니다."
-                  : undefined
+                !landStdForBuildingPrefillOnly
+                  ? undefined
+                  : // G-9 — 기준연도가 다르면 건물 계산기가 이 공시지가를 위치지수에 채우지 않는다(런처와 같은 `sharesAcqLandPriceYear` leaf).
+                    sharesAcqLandPriceYear(props.asset!)
+                    ? "토지가 실거래가여서 취득가액 계산에는 쓰이지 않습니다. 「건물 기준시가 계산」의 위치지수·부속토지 산정에만 사용됩니다."
+                    : "토지가 실거래가여서 취득가액 계산에는 쓰이지 않습니다. 토지 면적은 「건물 기준시가 계산」의 부속토지 산정에만 사용됩니다. 토지 취득일과 건물 취득일의 공시지가 기준연도가 달라 이 공시지가는 위치지수에 채우지 않습니다 — 계산기에서 건물 취득일 기준연도로 조회하거나 직접 입력하세요."
               }
             />
           )}
