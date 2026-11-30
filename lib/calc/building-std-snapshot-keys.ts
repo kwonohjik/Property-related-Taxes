@@ -150,6 +150,7 @@ export function isExtensionSnapshotKey(key: string): boolean {
  * ⇒ 배치만 만드는 키에 한정한다:
  *   `-phd-{acq|first|transfer}` — PHD 배치 전용 접두(1시점 모달이 쓰지 않는다)
  *   `-cb-first`                — 상가 §164⑥ 최초고시(2005). 1시점 모달에는 `first` 시점이 없다
+ *   `-cbinh-first`             — 상속·증여 취득 상가 §164⑥ 최초고시(2005) 1시점 계산기(새 키라 구버전 저장분 없음)
  *
  * 취득·양도는 기본 제목("취득당시/양도당시 기준시가 계산")이 이미 시점을 밝히므로 정보 손실이 없다.
  */
@@ -165,9 +166,11 @@ export function phdTimepointLabel(key: string): {
   /** 시점 정렬 순서(취득 0 · 최초 1 · 양도 2) — 라벨 문자열 매칭 금지(접두마다 다르다). */
   order: 0 | 1 | 2;
 } | null {
-  const m = key.match(/-(?:(phd)-(acq|first|transfer)|(cb)-(first))(-commercial)?$/);
+  // `cbinh-first` — 상속·증여 취득 상가 §164⑥ 섹션의 최초고시(2005) 1시점 계산기(리뷰 2026-11 F-32).
+  //   `-cb-first`와 같은 시점이다 — 빠지면 결과탭·PDF에 「양도당시」 계산서로 표기된다.
+  const m = key.match(/-(?:(phd)-(acq|first|transfer)|(cb|cbinh)-(first))(-commercial)?$/);
   if (!m) return null;
-  const isCommercialBuilding = m[3] === "cb";
+  const isCommercialBuilding = m[3] !== undefined;
   const seg = (m[2] ?? m[4]) as "acq" | "first" | "transfer";
   const category = m[5] ? ("commercial" as const) : ("housing" as const);
   const timepoint =

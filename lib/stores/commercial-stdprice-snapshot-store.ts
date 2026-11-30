@@ -17,6 +17,11 @@ export interface CommercialStdPriceSelection {
   unitKey: string;
   /** 목록 복원 실패 시 사용자에게 보여줄 표시 문자열 */
   label: string;
+  /**
+   * 조회한 필지 PNU — 같은 PNU일 때만 복원한다(호 키는 건물명이 빠진 위치 키일 수 있어
+   * 소재지를 바꾸면 다른 건물의 같은 층·호와 겹친다). 없는 구버전 저장분은 복원하지 않는다.
+   */
+  pnu?: string;
 }
 
 interface CommercialStdPriceSnapshotState {

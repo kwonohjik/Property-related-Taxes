@@ -107,6 +107,12 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
     setError(null);
     // 새 조회는 새 호 목록이다 — 옛 검색어를 들고 가면 결과가 이유 없이 비어 보인다.
     setSearch("");
+    // 이전 조회의 목록·시점·선택을 응답 전에 비운다(리뷰 2026-11 G-16) — 남겨 두면 다시 연 직후
+    // 「적용」이 활성이라, 시점이 바뀐 경우(예: 취득일 정정으로 취득시 → 최초고시) 옛 시점의
+    // 단가가 새 칸에 들어간다. 복원은 응답 뒤 아래 `restored`가 한다.
+    setRes(null);
+    setPoints([]);
+    setSelectedKey(null);
     try {
       const call = async (dates: string[]) => {
         const q = new URLSearchParams({ pnu: asset.addressPnu!, dates: dates.join(",") });
@@ -129,9 +135,13 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
       setPoints(refPoints.map((p, i) => ({ ...p, noticeDate: resolved[i] })));
       setShowAll(false);
       setAreaOverride(false);
-      // 이전 선택 복원 — 목록에 그대로 있을 때만(임의 대체 금지)
+      // 이전 선택 복원 — 같은 소재지(PNU)이고 목록에 그대로 있을 때만(임의 대체 금지).
+      // 호 키는 위치가 유일하면 건물명이 빠진 `동|층구분|층|호`라 필지를 바꾸면 다른 건물의
+      // 같은 층·호와 겹친다 — PNU를 함께 본다(리뷰 2026-11 G-17).
       const restored =
-        savedSelection && body.units.some((u) => u.key === savedSelection.unitKey)
+        savedSelection &&
+        savedSelection.pnu === asset.addressPnu &&
+        body.units.some((u) => u.key === savedSelection.unitKey)
           ? savedSelection.unitKey
           : null;
       setSelectedKey(restored);
@@ -188,7 +198,7 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
     }
 
     if (Object.keys(patch).length > 0) onChange(patch);
-    saveSelection(snapshotKey, { unitKey: selected.key, label: unitLabel(selected) });
+    saveSelection(snapshotKey, { unitKey: selected.key, label: unitLabel(selected), pnu: asset.addressPnu });
     setOpen(false);
   };
 
@@ -204,6 +214,26 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
   const filledCount = points.filter(
     (p) => p.noticeDate && selected?.prices[p.noticeDate],
   ).length;
+  /**
+   * G-13 — 시점별 고시 면적. 엔진은 면적 하나를 모든 시점 호별총액에 쓰므로, 시점마다 다르면
+   * 설계(C-12 · ui §7)대로 경고만 한다 — 자동 보정 금지(어느 쪽이 맞는지는 물건 변동 여부에 달렸다).
+   */
+  const areasByPoint = selected
+    ? points.flatMap((p) => {
+        const price = p.noticeDate ? selected.prices[p.noticeDate] : null;
+        return price ? [{ label: p.label, ea: price.ea, sa: price.sa }] : [];
+      })
+    : [];
+  const areaMismatch = areasByPoint.some(
+    (a) => a.ea !== areasByPoint[0].ea || a.sa !== areasByPoint[0].sa,
+  );
+  /**
+   * G-14 — 기준일 연도의 고시분이 자료에 없어 직전 고시분을 고른 시점. 전 고시가 1/1 시행이라
+   * 그해 고시가 났다면 자료가 아직 갱신되지 않은 것이다(직전 고시분 적용은 새 고시 전에만 맞다).
+   */
+  const noticeGaps = points.filter(
+    (p) => p.noticeDate !== null && p.noticeDate.slice(0, 4) < p.refDate.slice(0, 4),
+  );
 
   return (
     <>
@@ -251,6 +281,20 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
 
             <StatusBox loading={loading} error={error} res={res} points={points} />
 
+            {res && noticeGaps.length > 0 && (
+              <ToneCard tone="amber">
+                <div data-testid="cb-stdprice-notice-gap" className="space-y-1 text-caption text-amber-900 dark:text-amber-200">
+                  {noticeGaps.map((p) => (
+                    <p key={p.id}>
+                      {p.label}({p.refDate}): {p.refDate.slice(0, 4)}년 고시분이 조회 자료에 없어 직전 고시분({p.noticeDate})으로
+                      채웁니다. {p.refDate.slice(0, 4)}년 고시가 이미 났다면 자료에 아직 반영되지 않은 것이니 홈택스에서
+                      그해 고시가를 확인하세요.
+                    </p>
+                  ))}
+                </div>
+              </ToneCard>
+            )}
+
             {res && res.units.length > 0 && (
               <ToneCard tone="emerald" sectionNum="1" title="호 목록">
                 {/*
@@ -288,7 +332,9 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                       <span>구분</span>
                     </div>
                     {visible.map((u) => {
-                      const first = firstPrice(u);
+                      // 적용될 면적과 같은 시점(양도시 우선)의 값을 보인다 — 첫 고시분을 보이면
+                      // 시점마다 면적이 다른 호에서 목록과 적용값이 어긋난다(리뷰 2026-11 G-13).
+                      const first = areaSource(u, points);
                       const isSel = u.key === selectedKey;
                       return (
                         <button
@@ -369,6 +415,19 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                     );
                   })}
                 </div>
+                {areaMismatch && area && (
+                  <p
+                    data-testid="cb-stdprice-area-mismatch"
+                    className="rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-2 text-caption text-amber-900 dark:text-amber-200"
+                  >
+                    시점마다 고시 면적이 다릅니다 —{" "}
+                    {areasByPoint
+                      .map((a) => `${a.label} 전용 ${a.ea.toLocaleString()}㎡ · 공유 ${a.sa.toLocaleString()}㎡`)
+                      .join(" / ")}
+                    . 환산은 면적 하나로 모든 시점을 계산합니다 — 자동으로 채우는 면적은 양도시 고시분 우선으로 전용{" "}
+                    {area.ea.toLocaleString()}㎡ · 공유 {area.sa.toLocaleString()}㎡입니다. 증축·분할 등 물건 변동이 있었는지 확인하세요.
+                  </p>
+                )}
                 {areaConflict && (
                   <div className="space-y-1 rounded border border-amber-300 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-2 text-caption text-amber-900 dark:text-amber-200">
                     이미 입력된 면적(전용 {asset.cbExclusiveArea} · 공유 {asset.cbSharedArea})이 조회값과
@@ -491,11 +550,6 @@ function areaSource(
     const price = p.noticeDate ? u.prices[p.noticeDate] : null;
     if (price) return { ea: price.ea, sa: price.sa };
   }
-  return null;
-}
-
-function firstPrice(u: CommercialStdPriceUnitEntry): { price: number; ea: number; sa: number } | null {
-  for (const v of Object.values(u.prices)) if (v) return v;
   return null;
 }
 

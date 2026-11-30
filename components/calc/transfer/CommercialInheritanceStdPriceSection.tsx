@@ -42,6 +42,7 @@ import { bgSec163_9ProvisoKind } from "@/lib/calc/bg-163-9-proviso";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { stdPriceAddressOf } from "@/components/calc/transfer/asset-std-price-address";
 import { DEEMED_ACQUISITION_DATE } from "@/lib/calc/transfer-163-9-base-date";
+import { COMMERCIAL_FIRST_DISCLOSURE_DATE } from "@/lib/calc/commercial-cb-era";
 
 interface Props {
   asset: AssetForm;
@@ -170,6 +171,26 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
         <FieldCard field="cbBuildingStdPriceAtFirst" label="최초고시시(2005) 건물 기준시가" unit="원">
           <CurrencyInput label="" value={asset.cbBuildingStdPriceAtFirst} onChange={(v) => onChange({ cbBuildingStdPriceAtFirst: v })} hideUnit />
         </FieldCard>
+        {/* 최초고시시 칸 계산기 — 이 경로에는 일괄 계산이 없어 칸만 있으면 수동 산정밖에 없었다(리뷰 2026-11 F-32).
+            비상속 블록의 `-cb-first` 런처와 같은 배선: 둘째 시점을 「최초고시 시점」으로 표기하고 2005.1.1. 값을 넘긴다. */}
+        <div className="flex justify-end">
+          <BuildingStdPriceModalButton
+            lockedTaxType="transfer"
+            initialAddress={stdPriceAddress}
+            snapshotKey={`bsp-${asset.assetId}-cbinh-first`}
+            applyTimePoint="transfer"
+            transferSectionLabel="최초고시 시점"
+            hideFloorAreaInput
+            prefill={{
+              floorArea: totalFloorArea != null ? String(totalFloorArea) : undefined,
+              landAreaM2: asset.cbLandArea,
+              acquisitionDate: asset.acquisitionDate,
+              transferDate: COMMERCIAL_FIRST_DISCLOSURE_DATE,
+              transferLandPricePerSqm: asset.cbLandPricePerSqmAtFirst,
+            }}
+            onApply={(v) => onChange({ cbBuildingStdPriceAtFirst: String(v) })}
+          />
+        </div>
       </ToneCard>
 
       {/* ③ 개별공시지가 (취득시·최초고시) */}
