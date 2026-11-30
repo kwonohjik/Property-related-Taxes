@@ -21,6 +21,7 @@ vi.mock("@/components/calc/building-std-price/MultiPointBuildingStdPriceModal", 
 }));
 
 import { GeneralBuildingBlock } from "@/components/calc/transfer/GeneralBuildingBlock";
+import { GeneralBuildingAcquisitionCards } from "@/components/calc/transfer/GeneralBuildingAcquisitionCards";
 import { buildGeneralBuildingBatchPoints } from "@/lib/calc/building-std-batch-apply";
 import { buildGeneralBuildingExtensionBatchPoints } from "@/lib/calc/building-std-batch-apply";
 import { buildGeneralBuildingBatchPatch } from "@/lib/calc/building-std-batch-apply";
@@ -210,5 +211,42 @@ describe("(A5) GeneralBuildingBlock — gb 칸 조회 → 값과 조회 기록�
     );
     const p = JSON.parse(screen.getByTestId("mp-stub").getAttribute("data-points") ?? "[]") as Array<{ key: string; y: number }>;
     expect(p.find((x) => x.key === "transfer")?.y).toBe(2025);
+  });
+});
+
+describe("(A6) GeneralBuildingAcquisitionCards — 1990.8.30. 전 상속 토지 카드의 취득시 칸도 조회 기록을 남긴다", () => {
+  it("gbAcqLandPricePerSqm 칸 조회 → { gbAcqLandPricePerSqm, gbAcqLandPricePerSqmLookupFill }을 한 patch로", async () => {
+    stubFetch({ "1987": { price: 50, year: "1987", announcedDate: "1987-05-30" } });
+    const onChange = vi.fn();
+    const asset = {
+      ...makeDefaultAsset(1),
+      assetKind: "general_building",
+      acquisitionCause: "inheritance",
+      gbBuildingAcquisitionCause: "inheritance",
+      hasSeperateLandAcquisitionDate: false,
+      landAcquisitionDate: "1988-05-01",
+      acquisitionDate: "1988-05-01",
+      landAcqMode: "actual",
+      buildingAcqMode: "actual",
+      gbLandArea: "200",
+      addressJibun: JIBUN,
+    } as AssetForm;
+    const { container } = render(<GeneralBuildingAcquisitionCards asset={asset} onChange={onChange} transferDate="2025-08-01" />);
+    // 이 카드의 취득시 칸(data-field) — 같은 LandPriceLookupField 묶음 안의 조회 버튼을 누른다
+    const cell = container.querySelector('[data-field="gbAcqLandPricePerSqm"]');
+    expect(cell).not.toBeNull();
+    let box: HTMLElement | null = cell as HTMLElement;
+    let btn: HTMLElement | undefined;
+    while (box && !btn) {
+      box = box.parentElement;
+      btn = box ? Array.from(box.querySelectorAll("button")).find((b) => b.textContent === "공시지가 조회") : undefined;
+    }
+    fireEvent.click(btn!);
+    await waitFor(() => expect(onChange.mock.calls.some((c) => "gbAcqLandPricePerSqm" in c[0])).toBe(true));
+    const patch = onChange.mock.calls.find((c) => "gbAcqLandPricePerSqm" in c[0])?.[0];
+    expect(patch).toMatchObject({
+      gbAcqLandPricePerSqm: "50",
+      gbAcqLandPricePerSqmLookupFill: { price: "50", year: "1987", notice: "19870530" },
+    });
   });
 });
