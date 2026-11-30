@@ -85,12 +85,16 @@ describe("영리법인 유증 §3의2② — 교재 사례 (C-1)", () => {
     const pay = Object.fromEntries((d?.shareholderPayments ?? []).map((p) => [p.shareholderId, p.paymentAmount]));
     expect(pay).toEqual({ gap: 15_600_000, eul: 11_700_000 });
   });
-  it("C-1e 경고: 지분상당액 신고세액공제 미적용은 §69①·별지 9호 ㊲ 근거로 확정(V-6) · D-5 상한은 «확인 필요» 유지(V-3)", () => {
+  it("C-1e 경고: 지분상당액 신고세액공제 미적용은 §69①·별지 9호 ㊲ 근거로 확정(V-6) · D-5 상한은 음수 사례만 «확인 필요»(V-3)", () => {
     const share = r.warnings?.find((w) => w.includes("지분상당액"));
     expect(share).toContain("신고세액공제를 적용하지 않습니다");
     expect(share).toContain("§69①");
     expect(share).not.toContain("확인 필요");
-    expect(r.warnings?.find((w) => w.includes("비율 상한 100%"))).toContain("확인 필요");
+    const cap = r.warnings?.find((w) => w.includes("비율 상한 100%"));
+    expect(cap).toContain("확인 필요");
+    // V-3 재조사(2026-11-30): 순재산 0 사례 근거(재삼46014-434)를 밝히고 «확인 필요»는 음수 사례로 좁힌다
+    expect(cap).toContain("재삼46014-434");
+    expect(cap).toContain("순재산이 음수인 경우");
   });
 });
 
