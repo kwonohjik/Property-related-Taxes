@@ -182,10 +182,16 @@ function ManualChip({
   form,
   set,
   onToggle,
+  autoAppliedAmount = 0,
 }: {
   chipKey: ManualChecklistKey;
   form: FormState;
   set: FormSet;
+  /**
+   * 칩이 꺼져 있어도 엔진이 자동 반영하는 금액 — §24①1호 상속인 외 유증(강행규정, 협의분할에서 도출).
+   * 0이면 표시 안 함. 칩을 켜면 직접 입력값이 이 값을 덮어쓴다.
+   */
+  autoAppliedAmount?: number;
   /**
    * 칩 상태 전환 직후 호출되는 콜백.
    * willBeActive: 전환 후의 활성 상태(true=체크됨, false=해제됨).
@@ -264,6 +270,15 @@ function ManualChip({
         {active && "✓"}
       </span>
       <span>{meta.label}</span>
+      {!active && autoAppliedAmount > 0 && (
+        <span
+          data-testid={`manual-chip-auto-${chipKey}`}
+          className="text-micro text-amber-800 dark:text-amber-200"
+          title="협의분할에서 도출해 계산에 자동 반영됩니다(강행규정). 다른 금액이면 칩을 켜고 직접 입력하세요."
+        >
+          자동 반영 {autoAppliedAmount.toLocaleString()}원
+        </span>
+      )}
       {/* 값 있는데 비활성 → amber 경고 점 */}
       {showWarning && (
         <span
@@ -285,9 +300,12 @@ export function Step4DeductionChecklist({
   autoDetected,
   onAutoChipClick,
   onManualChipToggle,
+  legateeAutoAmount = 0,
 }: {
   form: FormState;
   set: FormSet;
+  /** §24①1호 상속인 외 유증 — 협의분할 도출값(엔진 deriveLegateeAmountNonHeir와 같은 값). 칩 OFF여도 반영 */
+  legateeAutoAmount?: number;
   /** 자동 감지 여부 — autos 계산 결과를 호출측(steps.tsx)에서 전달 */
   autoDetected: Record<AutoChecklistKey, boolean>;
   /**
@@ -351,7 +369,14 @@ export function Step4DeductionChecklist({
           {/* §24 각 호 순서: 1호 유증(legatee) · 2호 상속포기(heirWaiver) · 3호 사전증여(priorGiftDeduction) */}
           {(["legatee", "heirWaiver", "priorGiftDeduction", "disasterAdjust", "casualtyLoss", "appraisalFee"] as ManualChecklistKey[]).map(
             (k) => (
-              <ManualChip key={k} chipKey={k} form={form} set={set} onToggle={onManualChipToggle} />
+              <ManualChip
+                key={k}
+                chipKey={k}
+                form={form}
+                set={set}
+                onToggle={onManualChipToggle}
+                autoAppliedAmount={k === "legatee" ? legateeAutoAmount : 0}
+              />
             ),
           )}
         </div>
