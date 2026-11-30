@@ -314,7 +314,13 @@ export function BuildingStdTransferSections({
            `changeYearWithGuard` 는 구조·용도·acqLandPrice 만 초기화한다). F-16.
            선례: `AssetSectionTransfer:221` 이 같은 이유로 같은 조건을 쓴다.
       */}
-      {!sameYear && !isMech && (crossYearWindow || f.crossYearSameAdjust) && (
+      {/*
+        둘째 시점이 양도가 아닌 최초고시·최초공시(`phd` — `transferSectionLabel`)인 2시점 모달에서는
+        창 안이어도 띄우지 않는다 — 토글의 전제는 「양도」당시 기준시가가 취득당시와 같은 경우다.
+        상가 `-cb-first`·`-cbinh-first`는 둘째 시점이 2005라 2004 취득이 창에 들어가 이 토글이 새로 보였다
+        (리뷰 2026-11 F-24 보정). 이미 켜진 플래그는 위 F-16 규율대로 끌 수 있게 남긴다.
+      */}
+      {!sameYear && !isMech && ((!phd && crossYearWindow) || f.crossYearSameAdjust) && (
         <ToggleCard
           checked={f.crossYearSameAdjust}
           onCheckedChange={(v) => set("crossYearSameAdjust", v)}

@@ -25,6 +25,7 @@ import type {
   CommercialBuildingValuationResult,
 } from "./types/commercial-building.types";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { round2 } from "@/lib/tax-engine/area-utils";
 
 /** D 기본값 — 기준시가 조정월수 통상값(시행규칙 §80②1호: 전기 결정일 ~ 취득당시 결정일 전일). */
 export const SEC_164_8_DEFAULT_ADJUST_MONTHS = 12;
@@ -207,8 +208,9 @@ export function calculateCommercialBuildingValuation(
   input: CommercialBuildingValuationInput,
   transferPrice: number,
 ): CommercialBuildingValuationResult {
-  // ── 공통: 연면적 ──
-  const floorAreaTotal = input.exclusiveArea + input.commonArea;
+  // ── 공통: 연면적 ── round2 후 단가 곱셈(float 합 10 + 54.04 = 64.03999…이면 호별총액이 1원 과소 · 리뷰 2026-11 G-15).
+  //    화면 표시(`CommercialBuildingBlock` 연면적 = round2(전용 + 공유))와 같은 값이다.
+  const floorAreaTotal = round2(input.exclusiveArea + input.commonArea);
 
   // ── 공통: 양도시 호별총액 (floor 정합 — 원 단위 정수) ──
   const unitPriceTotalAtTransfer = multiplyByArea(input.unitPriceAtTransfer, floorAreaTotal);

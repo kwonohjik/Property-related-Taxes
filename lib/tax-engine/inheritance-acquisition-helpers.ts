@@ -24,6 +24,7 @@ import { ACQ_BASE_RATE_MAX_ACQ_YEAR } from "./data/building-standard-price/acq-b
 import { isRedevelopmentActive } from "./redevelopment-dispatch";
 import { resolveRedevelopment166_3AcquisitionPrice } from "./redevelopment-166-3-price";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { round2 } from "@/lib/tax-engine/area-utils";
 import { resolveConversionDenominatorAtTransfer } from "./transfer-tax-expropriation-valuation";
 import { burdenedGiftPreDeemedBasis } from "./burdened-gift-valuation";
 
@@ -234,7 +235,8 @@ const LAND_FIRST_DISCLOSURE_DATE = new Date("1990-08-30T00:00:00.000Z");
  * commercial-building-valuation.ts의 기준시가합(법 §99①1호 가목·나목)·§164⑥ 역환산 함수 재사용(single-source).
  */
 export function computeCommercial164_6StdPrice(v: CommercialInheritanceValuationInput): number {
-  const floorAreaTotal = v.exclusiveArea + v.commonArea;
+  // round2 후 단가 곱셈 — float 합이면 최초고시 호별총액이 1원 과소(리뷰 2026-11 G-15).
+  const floorAreaTotal = round2(v.exclusiveArea + v.commonArea);
   const unitTotalAtFirst = multiplyByArea(v.unitPriceAtFirstDisclosure, floorAreaTotal);
   const combinedStdAtAcq = calcStdPriceSum(
     v.landPriceAtAcquisition,

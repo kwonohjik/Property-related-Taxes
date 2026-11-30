@@ -17,6 +17,7 @@ import {
 import type { TransferTaxInput } from "./types/transfer.types";
 import { calcStdPriceMonths } from "./same-adjustment-period-std-price";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
+import { round2 } from "@/lib/tax-engine/area-utils";
 
 export interface CommercialBuildingStepResult {
   /** 엔진 input 덮어쓰기용 업데이트된 acquisitionPrice·expenses */
@@ -66,7 +67,8 @@ export function runCommercialBuildingStep(
   // 공익수용 §164⑨ 1호 — 양도시 호별총액(환산 분모)을 낮춘다. CB의 양도시 기준시가는
   // `unitPriceAtTransfer(원/㎡) × 연면적`이므로(§99①1호다목) 단건과 **동일 함수 재사용**
   // (원/㎡ ← unitPriceAtTransfer, 면적 ← 연면적). min[] 재구현 금지(dual-truth). 미발동 시 null.
-  const floorAreaTotal = cbInput.exclusiveArea + cbInput.commonArea;
+  // 연면적은 CB 엔진(`calculateCommercialBuildingValuation`)과 같은 round2 값 — 분모 표시값이 실제 분모와 같아야 한다(G-15).
+  const floorAreaTotal = round2(cbInput.exclusiveArea + cbInput.commonArea);
   const exprVal = applyExpropriationValuation({
     propertyType: input.propertyType,
     useEstimatedAcquisition: input.useEstimatedAcquisition,
@@ -84,9 +86,9 @@ export function runCommercialBuildingStep(
     : cbInput;
 
   // ⚠️ 표시-엔진 단일 진실: `applyExpropriationValuation`의 detail.denominator는 표시용으로 면적을
-  //    round2(소수 2자리)해 산출한다. 그러나 CB 실제 분모(`commercial-building-valuation.ts:151`)는
-  //    **raw 연면적**을 쓴다 → 연면적이 소수 3자리 이상이면 표시값이 실제와 어긋난다(dual-truth).
-  //    CB에서는 detail.denominator를 **실제 분모(raw)**로 덮어써 결과 카드가 실제 계산과 일치하게 한다.
+  //    round2(소수 2자리)해 산출한다. CB 실제 분모(`calculateCommercialBuildingValuation`)도 2026-11(G-15)부터
+  //    round2 연면적을 쓰지만, 두 곳이 갈라지지 않도록 detail.denominator를 **실제 분모**(위 floorAreaTotal)로
+  //    덮어쓰는 것은 그대로 둔다 — 결과 카드가 실제 계산과 일치하게 한다.
   const exprDetail = exprVal
     ? { ...exprVal.detail, denominator: multiplyByArea(exprVal.detail.chosenPerSqm, floorAreaTotal) }
     : undefined;
