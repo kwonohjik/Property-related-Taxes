@@ -191,9 +191,18 @@ export function mapUsage(
   if (detail !== undefined) return { usageNo: detail, confidence: "high" };
 
   // 5. 공동주택 층수 derive
+  //   grndFlrCnt는 건물 전체 지상층수라 필로티(1층 전부 주차) 층을 뺄 수 없다(건축법 시행령 별표1 제2호 단서,
+  //   「2026년 건물 기준시가 계산방법 해설」 20쪽). 아파트는 「주택으로 쓰는 층수가 5개 층 이상」(같은 호 가목)이라
+  //   지상 5층은 필로티 1층이면 주택 4개 층(#2)일 수 있다 → medium(「확인 권장」 배지).
+  //   필로티 제외는 층수를 줄이기만 하므로 지상 4층 이하(#2)·6층 이상(#1)은 이 단서로 판정이 바뀌지 않는다.
+  //   계획서 building-register-autofill.plan.md:87은 「경계(4~5층) medium」이라 적었으나 4층은 위 이유로 high 유지.
   if (prefix === "02") {
     if (grndFlrCnt === undefined) return null; // 층수 없으면 #1/#2 판정 불가 → 수동
-    return { usageNo: grndFlrCnt >= 5 ? 1 : 2, confidence: "high" };
+    const boundary = grndFlrCnt === 5;
+    return {
+      usageNo: grndFlrCnt >= 5 ? 1 : 2,
+      confidence: boundary ? "medium" : "high",
+    };
   }
 
   // 6. 앞2자리 default
@@ -210,9 +219,9 @@ export function mapUsage(
 
 /** getBrExposPubuseAreaInfo item(필요 필드만). 국토부는 숫자도 문자열 반환. */
 export interface ExposPubuseAreaItem {
-  /** 동명칭 (예 "201동") */
+  /** 동명칭 — 응답은 접미 "동" 없는 꼴(2026-07-28 실측 예 "1") */
   dongNm?: string;
-  /** 호명칭 (예 "3204") */
+  /** 호명칭 — 응답은 접미 "호" 포함(같은 실측 예 "1410호") */
   hoNm?: string;
   /** 전유공용구분코드 "1"=전유 / "2"=공용 */
   exposPubuseGbCd?: string;
@@ -262,8 +271,9 @@ export function toExposQueryHo(ho: string | undefined): string {
  * exposPubuseGbCd "1"(전유)+"2"(공용) 행을 모두 합산한다(전유만 = 과소산정).
  * dong/ho는 정규화 후 일치하는 행만(dong 공란=단동이면 dong 조건 생략). 매칭 행 없으면 null(수동 fallback).
  *
- * ⚠️ dongNm/hoNm 실 형식·area 행 구조(전유 1행 + 공용 다행)는 배포환경 실측 미검증.
- *   route가 서버측 dongNm/hoNm 필터도 병행하나, 형식 불일치 대비 클라이언트에서도 재필터.
+ * 2026-07-28 실 API 실측(은마아파트 1동 1410호): 응답 dongNm "1"·hoNm "1410호", 세대당 전유 1행 + 공용 4행,
+ *   합계 102.5㎡(위 toExposQueryDong/Ho 주석 · building-std-collective-unit-exclusive-area-fix.plan.md §11).
+ *   route가 서버측 dongNm/hoNm 필터도 걸지만, 호만으로 재시도한 응답에는 다른 동이 섞일 수 있어 여기서 동·호를 재필터한다.
  */
 export function sumExclusiveCommonArea(
   items: ExposPubuseAreaItem[],

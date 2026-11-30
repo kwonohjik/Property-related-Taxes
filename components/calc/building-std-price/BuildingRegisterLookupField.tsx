@@ -4,10 +4,10 @@
  * 건축물대장 자동조회 → 건물 기준시가 폼 자동채움 버튼 (인라인).
  *
  * 소재지(PNU) + 시점 연도로 표제부를 1회 조회해 구조·용도·연면적·신축연도·층수를 채운다.
- * 모달 아님(건물 1건 = 선택 단계 불요). LandPriceLookupField 동형(로컬 state + fetch + 다필드 patch).
+ * 모달 아님(표제부가 여러 건이면 route가 동 이름으로 1건을 고르고, 못 고르면 채우지 않고 경고). LandPriceLookupField 동형(로컬 state + fetch + 다필드 patch).
  * 설계: docs/02-design/features/building-register-autofill.design.md §6.
  */
-import { useState } from "react";
+import { useRef, useState } from "react";
 import {
   listStructureOptions,
   listUsageOptions,
@@ -33,6 +33,11 @@ interface Props {
   /** 집합건물 세대 동/호 — 전유공용면적 조회 파라미터(전유+공용 연면적 산출) */
   dong?: string;
   ho?: string;
+  /**
+   * 폼의 현재 연면적 — 집합건물 재조회가 전유+공용을 못 얻었을 때, 이 버튼이 직전에 채운 값(동 전체 연면적 등)이
+   * 그대로 남아 있는지 판단하는 데만 쓴다. 미전달이면 비우지 않는다(종전 동작).
+   */
+  currentFloorArea?: string;
   /** 다필드 patch — setF 직접 주입 */
   onAutoFill: (patch: Partial<BuildingStdPriceFormState>) => void;
 }
@@ -45,6 +50,7 @@ export function BuildingRegisterLookupField({
   isCollectiveUnit,
   dong,
   ho,
+  currentFloorArea,
   onAutoFill,
 }: Props) {
   const [isLookingUp, setIsLookingUp] = useState(false);
@@ -53,6 +59,8 @@ export function BuildingRegisterLookupField({
   const [confidence, setConfidence] = useState<RegisterMapConfidence | null>(
     null,
   );
+  // 이 버튼이 마지막으로 채운 연면적 — 화면 표시와 무관한 비교용 값이라 ref(렌더 불필요).
+  const lastFilledFloorArea = useRef<string | null>(null);
 
   // 표제부(구조·연면적·신축연도·층수)는 시점 무관 → pnu만으로 조회 가능.
   //   year는 구조·용도의 연도별 지수표 매핑에만 필요(있으면 함께 채움, 없으면 나머지만).
@@ -83,7 +91,18 @@ export function BuildingRegisterLookupField({
       const patch: Partial<BuildingStdPriceFormState> = {};
       const hasYear = !Number.isNaN(yearNum);
       // 연면적 — 일반: 표제부 totArea / 집합건물: route가 세대 전유+공용 연면적으로 반환(null이면 미채움·수동)
-      if (d.floorArea !== null) patch.floorArea = String(d.floorArea);
+      if (d.floorArea !== null) {
+        patch.floorArea = String(d.floorArea);
+      } else if (
+        isCollectiveUnit &&
+        lastFilledFloorArea.current !== null &&
+        currentFloorArea === lastFilledFloorArea.current
+      ) {
+        // 집합건물 세대 전유+공용을 못 얻었는데 칸에 직전 조회 값(동·호 고르기 전의 동 전체 연면적 등)이
+        //   그대로 있으면 비운다 — 남겨 두면 세대 기준시가가 동 전체 면적으로 계산된다(리뷰 2026-11-30 F-33).
+        //   사용자가 고친 값은 그대로 둔다.
+        patch.floorArea = "";
+      }
       if (d.builtYear !== null) patch.builtYear = String(d.builtYear);
       if (d.floorsAbove !== null) patch.floorsAbove = String(d.floorsAbove);
       if (d.floorsBelow !== null) patch.floorsBelow = String(d.floorsBelow);
@@ -107,6 +126,8 @@ export function BuildingRegisterLookupField({
       }
 
       onAutoFill(patch); // 무확인 덮어쓰기(명시 버튼 클릭 = 동의)
+      if (patch.floorArea !== undefined)
+        lastFilledFloorArea.current = patch.floorArea || null;
       setConfidence(d.confidence);
       setSummary(buildSummary(d, yearNum, structOk, usageOk, !!isCollectiveUnit));
     } catch {

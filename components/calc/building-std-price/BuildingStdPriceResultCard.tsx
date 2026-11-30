@@ -9,6 +9,7 @@ import type {
   BuildingStdPriceBreakdown,
 } from "@/lib/tax-engine/building-standard-price";
 import { BuildingStdPriceAdvancedResult } from "./BuildingStdPriceAdvancedResult";
+import { parcelOnlyBreakdown } from "./BuildingStdPriceAdvancedResult";
 
 const fmt = (n: number) => n.toLocaleString("ko-KR");
 const idx = (n: number | undefined) => (n === undefined ? "" : (n / 100).toFixed(2));
@@ -19,6 +20,8 @@ interface CardProps {
   bd: BuildingStdPriceBreakdown;
   floorArea: number;
   sameYearBadge?: boolean;
+  /** 다필지 면적가중평균 ㎡당 공시지가(위치지수 산정용) — 다필지만 켠 단일 건물일 때 */
+  weightedLandPrice?: number;
 }
 
 const TONE: Record<CardProps["tone"], { border: string; bg: string; head: string }> = {
@@ -27,7 +30,7 @@ const TONE: Record<CardProps["tone"], { border: string; bg: string; head: string
   sky: { border: "border-sky-200", bg: "bg-sky-50/40 dark:bg-sky-950/40", head: "text-sky-800 dark:text-sky-200" },
 };
 
-function BreakdownCard({ title, tone, bd, floorArea, sameYearBadge }: CardProps) {
+function BreakdownCard({ title, tone, bd, floorArea, sameYearBadge, weightedLandPrice }: CardProps) {
   const t = TONE[tone];
   const isMech = bd.parkingLotCount !== undefined;
 
@@ -89,6 +92,12 @@ function BreakdownCard({ title, tone, bd, floorArea, sameYearBadge }: CardProps)
                 <b className="font-mono tabular-nums">{fmt(bd.standardPrice)}</b>
               </p>
             )}
+            {weightedLandPrice !== undefined && (
+              <p className="text-slate-600 dark:text-slate-400">
+                위치지수 적용 ㎡당 공시지가(다필지 면적가중평균) ={" "}
+                <b className="font-mono tabular-nums">{fmt(weightedLandPrice)}</b> 원/㎡
+              </p>
+            )}
             {bd.appliedLandPriceYear !== undefined && (
               <p className="text-slate-600 dark:text-slate-400">위치지수 적용 공시지가 기준연도: {bd.appliedLandPriceYear}년</p>
             )}
@@ -109,10 +118,20 @@ interface Props {
 export function BuildingStdPriceResultCard({ result, floorArea, transferSectionLabel }: Props) {
   const { valuation, acquisition, transfer, sameYearAdjusted } = result;
   const t2 = transferSectionLabel ? transferSectionLabel.replace(/\s*시점$/, "") : "양도";
+  const parcelOnly = parcelOnlyBreakdown(result);
   return (
     <div className="space-y-4">
       {valuation && (
         <BreakdownCard title="건물 기준시가" tone="emerald" bd={valuation} floorArea={floorArea} />
+      )}
+      {parcelOnly && (
+        <BreakdownCard
+          title="건물 기준시가"
+          tone="emerald"
+          bd={parcelOnly}
+          floorArea={parcelOnly.floorArea ?? floorArea}
+          weightedLandPrice={result.weightedLandPricePerM2}
+        />
       )}
       {acquisition && (
         <BreakdownCard title="취득당시 건물 기준시가" tone="amber" bd={acquisition} floorArea={floorArea} />
