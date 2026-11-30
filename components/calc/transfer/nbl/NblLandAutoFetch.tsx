@@ -44,7 +44,7 @@ interface ValueButtonProps {
 interface CurrentFill {
   value: number;
   year: string;
-  /** 실제 공시일 `YYYYMMDD` — 모르면 undefined(경고하지 않는다) */
+  /** 채운 당해분의 실제 공시일 `YYYYMMDD` — 모르면 undefined(경고하지 않는다). 양도일을 그 해 안으로 옮겼을 때 적용 연도 판정에도 쓴다 */
   notice?: string;
   /** 조회 당시 양도일 — 이후 바뀌면 지금 적용될 연도를 다시 판정해 채운 연도와 비교한다 */
   transferDate: string;
@@ -56,24 +56,25 @@ interface CurrentFill {
 }
 
 /**
- * 지금 양도일로 당해 토지가액에 적용될 공시연도 — 조회 없이 `lookupNblCurrentLandPrice`와 같은 규칙으로 다시 판정한다.
- * 고정 경계(5/31) 연도가 양도연도보다 앞이면 조회 때 확인된 당해분 실제 공시일(probe)로만 상향하고, 모르면 null(→ 다시 조회 안내).
- * 양도시 토지 공시지가 칸(`LandPriceLookupField` `applicableYear`)과 같은 판정이다.
+ * 지금 양도일(`YYYY-MM-DD`)로 당해 토지가액에 적용될 공시연도 — 조회 없이 `lookupNblCurrentLandPrice`와 같은 규칙으로 다시 판정한다.
+ * 고정 경계(5/31) 연도가 양도연도보다 앞이면 조회 때 확인된 그 해 분 실제 공시일로만 상향하고, 모르면 null(→ 다시 조회 안내).
+ * 확인된 공시일 = 당해분 확인 조회 응답(probe) 또는 채운 값 자체가 그 해 분일 때 그 공시일 — 다시 조회해도 같은 해 분 응답을
+ * 같은 규칙(`isNoticeAfterReference`)으로 판정하므로 결과가 같다. 양도시 토지 공시지가 칸(`LandPriceLookupField` `applicableYear`)은
+ * probe만 쓴다 — 5/31 뒤 채움을 같은 해 공시일 이후·5/31 전으로 옮기면 그 칸은 안내하고 이 버튼은 안내하지 않는다.
  */
 function applicableCurrentYear(fill: CurrentFill, transferDate: string): string | null {
   if (fill.transferDate === transferDate) return fill.year;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(transferDate)) return null;
   const fixed = String(resolveNblLandValueYears(transferDate).currentYear);
   const refYear = transferDate.slice(0, 4);
   if (Number(fixed) >= Number(refYear)) return fixed;
-  if (fill.probe?.year === refYear) return isNoticeAfterReference(fill.probe.notice, transferDate) ? fixed : refYear;
+  const notice = fill.probe?.year === refYear ? fill.probe.notice : fill.year === refYear ? fill.notice : undefined;
+  if (notice) return isNoticeAfterReference(notice, transferDate) ? fixed : refYear;
   return null;
 }
 
-/** 지금 양도일로 직전 토지가액에 적용될 공시연도 — 직전 과세기간 종료일(전년 12.31.) 기준이라 양도연도로 정해진다 */
-function applicablePriorYear(fill: CurrentFill, transferDate: string): string | null {
+/** 지금 양도일(`YYYY-MM-DD`)로 직전 토지가액에 적용될 공시연도 — 직전 과세기간 종료일(전년 12.31.) 기준이라 양도연도로 정해진다 */
+function applicablePriorYear(fill: CurrentFill, transferDate: string): string {
   if (fill.transferDate === transferDate) return fill.priorYear;
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(transferDate)) return null;
   return String(resolveNblLandValueYears(transferDate).priorYear);
 }
 
@@ -158,10 +159,10 @@ export function NblLandValueAutoFetchButton({
   // 양도일이 바뀌어 채운 값의 공시연도가 지금 양도일에 적용될 연도와 달라지면 다시 조회를 안내한다 — 양도시 토지 공시지가 칸의
   // 「채운 값은 N년분입니다 — 연도·기준일이 바뀌었으면 다시 조회하세요」와 같은 취지(사용자 결정 2026-11-30). 값은 바꾸지 않는다.
   // 직전 토지가액도 대상이다 — 직전 과세기간 종료일(전년 12.31.) 기준시가라 양도연도가 바뀌면 공시연도가 바뀐다(`resolveNblLandValueYears`).
-  // 칸을 직접 고쳤으면 그 칸은 채운 값이 아니라 안내하지 않는다. 조회 중에는 보이지 않는다.
+  // 칸을 직접 고쳤으면 그 칸은 채운 값이 아니라 안내하지 않는다. 조회 중·양도일을 지운 동안(지금 적용될 연도를 정할 수 없다)에는 보이지 않는다.
   const edited = (v: string | undefined, filled: number) => v !== undefined && parseAmount(v) !== filled;
   const staleParts: string[] = [];
-  if (!loading && fill) {
+  if (!loading && fill && /^\d{4}-\d{2}-\d{2}$/.test(transferDate)) {
     if (!edited(currentValue, fill.value) && applicableCurrentYear(fill, transferDate) !== fill.year) {
       staleParts.push(`당해 토지가액은 ${fill.year}년분`);
     }

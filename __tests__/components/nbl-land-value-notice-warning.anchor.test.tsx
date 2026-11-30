@@ -231,8 +231,8 @@ describe("(W3) 경고가 낡지 않는다", () => {
 
 // ── 양도일 변경 뒤 채운 연도 안내 (사용자 결정 2026-11-30) ─────────────────────────────
 // 양도시 토지 공시지가 칸(`LandPriceLookupField`)의 「채운 값은 N년분입니다 — 연도·기준일이 바뀌었으면 다시 조회하세요」와 같은 취지.
-// 지금 양도일로 적용될 연도를 조회 없이 다시 판정한다 — 당해: 고정 경계(5/31) + 조회 때 확인된 당해분 실제 공시일(probe)로 상향
-// (`lookupNblCurrentLandPrice`와 같은 규칙) · 모르면 안내. 직전: 전년 12.31. 기준(`resolveNblLandValueYears`)이라 양도연도가 바뀌면 어긋난다.
+// 지금 양도일로 적용될 연도를 조회 없이 다시 판정한다 — 당해: 고정 경계(5/31) + 조회 때 확인된 그 해 분 실제 공시일
+// (당해분 확인 조회 probe, 또는 채운 값이 그 해 분이면 그 공시일)로 상향(`lookupNblCurrentLandPrice`와 같은 규칙) · 모르면 안내. 직전: 전년 12.31. 기준(`resolveNblLandValueYears`)이라 양도연도가 바뀌면 어긋난다.
 
 const STALE_ID = "nbl-land-value-stale-year";
 const stale = () => screen.queryByTestId(STALE_ID);
@@ -268,7 +268,7 @@ describe("(Y1) 양도일이 바뀌어 적용 연도가 달라지면 「다시 �
     expect(stale()?.textContent).not.toContain("당해");
   });
 
-  it("6/5 양도(2025년분) → 5/10으로 옮기면 당해분 공시일을 조회로 확인하지 않았으니 안내(양도시 칸과 같다)", async () => {
+  it("6/5 양도(2025년분 · 공시 5/30) → 5/10으로 옮기면 확인된 2025년분 공시일 전이라 2024년분이 적용 — 안내", async () => {
     const { view, onResult } = await runNbl("2025-06-05", ROWS("2025-05-30"));
     view.rerender(btn("2025-05-10", onResult));
     expect(stale()?.textContent).toContain("당해 토지가액은 2025년분");
@@ -293,6 +293,43 @@ describe("(Y2) 양도일이 바뀌어도 적용 연도가 같으면 안내하지
     expect(args).toEqual(["110000", "100000"]);
     view.rerender(btn("2025-06-01", onResult));
     expect(stale()).toBeNull();
+  });
+
+  // 보정 2026-11-30 — 채운 값 자체가 그 해 분이면 그 실제 공시일로 상향한다(다시 조회해도 같은 해 분 응답을 같은 규칙으로 판정)
+  it("6/1 양도(2025년분 · 공시 4/30) → 5/10 — 확인된 공시일 뒤라 여전히 2025년분 · 다시 조회해도 같은 값", async () => {
+    const { view, onResult, args } = await runNbl("2025-06-01", ROWS("2025-04-30"));
+    expect(args).toEqual(["110000", "100000"]);
+    view.rerender(btn("2025-05-10", onResult));
+    expect(stale()).toBeNull();
+    expect(warning()).toBeNull();
+    cleanup();
+    const fresh = await runNbl("2025-05-10", ROWS("2025-04-30"));
+    expect(fresh.args).toEqual(args);
+  });
+
+  it("6/10 양도(2025년분 · 공시 5/20) → 공시일 당일 5/20 — 여전히 2025년분 · 5/19로 옮기면 안내", async () => {
+    const { view, onResult } = await runNbl("2025-06-10", ROWS("2025-05-20"));
+    view.rerender(btn("2025-05-20", onResult));
+    expect(stale()).toBeNull();
+    view.rerender(btn("2025-05-19", onResult));
+    expect(stale()?.textContent).toContain("당해 토지가액은 2025년분");
+  });
+
+  it("2026-03-01 양도(당해 2025년분 · 2026년분 공시 전) → 2025-05-10(공시 4/30) — 당해는 같은 2025년분, 직전만 안내", async () => {
+    const { view, onResult, args } = await runNbl("2026-03-01", ROWS3("2025-04-30"));
+    expect(args).toEqual(["110000", "110000"]);
+    view.rerender(btn("2025-05-10", onResult));
+    expect(stale()?.textContent).not.toContain("당해");
+    expect(stale()?.textContent).toContain("직전 토지가액은 2025년분");
+  });
+
+  it("양도일을 지운 동안에는 안내하지 않는다(지금 적용될 연도를 정할 수 없다) · 다시 넣으면 판정", async () => {
+    const { view, onResult } = await runNbl("2025-07-01", ROWS("2025-05-30"));
+    view.rerender(btn("", onResult));
+    expect(stale()).toBeNull();
+    expect(screen.getByText("양도일을 먼저 입력하세요")).toBeTruthy();
+    view.rerender(btn("2026-07-01", onResult));
+    expect(stale()).not.toBeNull();
   });
 
   it("양도일을 원래대로 되돌리면 안내가 사라진다", async () => {
@@ -365,7 +402,10 @@ function FieldHarness({ referenceDate }: { referenceDate: string }) {
   );
 }
 
-describe("(Y6) parity — 같은 양도일 변경에서 양도시 칸의 「채운 값은 N년분」 안내와 당해 토지가액 안내가 같은 때 뜬다", () => {
+// 양도시 칸은 당해분 확인 조회(probe)로만 상향한다 — 이 버튼은 채운 값 자체가 그 해 분이면 그 공시일로도 상향하므로
+// 「채운 연도 = 옮긴 양도일의 연도 · 공시일 ≤ 옮긴 양도일」에서만 갈린다(그 칸은 안내·이 버튼은 안내 없음). 그 밖은 같은 때 뜬다.
+// 안내가 없으면 다시 조회해도 같은 당해 값이어야 한다(놓침 없음).
+describe("(Y6) parity — 같은 양도일 변경에서 양도시 칸의 「채운 값은 N년분」 안내와 당해 토지가액 안내가 같은 때 뜬다(위 한 갈래 제외)", () => {
   const notices = ["2025-04-30", "2025-05-20", "2025-06-20"];
   const fills = ["2025-03-01", "2025-05-10", "2025-06-05", "2025-07-01"];
   const moves = ["2025-01-10", "2025-05-15", "2025-05-25", "2025-06-10", "2025-12-31", "2024-12-31", "2026-03-01", "2026-07-01"];
@@ -385,8 +425,16 @@ describe("(Y6) parity — 같은 양도일 변경에서 양도시 칸의 「채�
           const { view, onResult } = await runNbl(f, ROWS(n));
           view.rerender(btn(m, onResult));
           const nblStale = stale()?.textContent?.includes("당해 토지가액은") ?? false;
-          expect(nblStale).toBe(fieldStale);
+          const knownSameYear = filledYear === m.slice(0, 4) && n <= m;
+          expect(nblStale).toBe(fieldStale && !knownSameYear);
           if (nblStale) expect(stale()?.textContent).toContain(`당해 토지가액은 ${filledYear}년분`);
+          if (!nblStale) {
+            const filledCurrent = onResult.mock.calls[0][0];
+            cleanup();
+            // 2024-12-31로 옮기면 직전분이 2023년분이라 그 행을 더한다(당해 판정과 무관)
+            const fresh = await runNbl(m, { "2023": { price: 900, year: "2023", announcedDate: "2023-04-28" }, ...ROWS(n) });
+            expect(fresh.args[0]).toBe(filledCurrent);
+          }
         });
       }
     }
