@@ -76,7 +76,7 @@ export function NblLandValueAutoFetchButton({
     setLoading(true);
     setError(null);
     setInfo(null);
-    setFill(null);
+    // fill은 성공할 때만 덮어쓴다 — 실패하면 칸에 앞 조회분이 남으므로 그 경고도 남긴다(`LandPriceLookupField` 실패 분기와 같다)
     try {
       // NBL2611-V6-PU07 — 직전 과세기간 종료일(전년 12.31.) 기준시가의 공시연도. 종전 `curYear - 1`은 1~5월 양도분에 전전년을 채웠다.
       const { priorYear } = resolveNblLandValueYears(transferDate);
@@ -106,7 +106,9 @@ export function NblLandValueAutoFetchButton({
   // 양도시 토지 공시지가 칸(`LandPriceLookupField`)과 같은 판정·같은 취지. 값은 바꾸지 않는다(사용자 결정 2026-11-30).
   // 직전 토지가액은 전년 12.31. 기준이고, 전년 공시분(공시기준일 그 해 1.1.·7.1.)의 법정 공시기한은 그 해 5.31.·10.31.이라
   // (「부동산 가격공시에 관한 법률 시행령」 §21①·§16②1호) 해당 없다.
+  // 조회 중에는 앞 조회의 경고를 보이지 않는다.
   const noticeWarning =
+    !loading &&
     fill?.notice &&
     (currentValue === undefined || parseAmount(currentValue) === fill.value) &&
     isNoticeAfterReference(fill.notice, transferDate)

@@ -192,6 +192,17 @@ describe("(W3) 경고가 낡지 않는다", () => {
     view.unmount();
   });
 
+  it("다시 조회가 실패하면 칸 값(앞 조회분)이 그대로라 경고도 남는다 — LandPriceLookupField 실패 분기와 같다", async () => {
+    const { view, onResult } = await runNbl("2025-06-05", ROWS("2025-06-20"));
+    view.rerender(btn("2025-06-05", onResult, "110000"));
+    expect(warning()).not.toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("네트워크 오류"); }));
+    fireEvent.click(screen.getByRole("button", { name: /토지가액 자동조회/ }));
+    await waitFor(() => expect(screen.getByText("네트워크 오류")).toBeTruthy());
+    expect(onResult).toHaveBeenCalledTimes(1);
+    expect(warning()?.textContent).toContain("2025년분 공시일(2025.6.20.)이 양도일(2025.6.5.)보다 늦습니다");
+  });
+
   it("늦은 응답 — 조회 중 양도일이 공시일 뒤로 바뀌면 응답 도착 뒤에도 경고 없음", async () => {
     const release = stubDeferredFetch(ROWS("2025-06-20"));
     const onResult = vi.fn();
