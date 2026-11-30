@@ -106,6 +106,18 @@ export function buildDecedentAddressText(addr?: AddressValue): string {
   return detail;
 }
 
+/**
+ * 별지 9호 ㉟ 면제분 납부세액(합계액) = Σ 부표 5 ⑪ — **유증분 면제가 있는 영리법인만**
+ * (서식 작성방법: 「유증 등」 재산가액·면제세액 기준. 사전증여 전용 영리법인은 제외 — 계획서 §10).
+ * 신고서 ㊳과 결과 카드 「납부할세액 (별지9호 ㊳)」이 같은 값을 쓰도록 단일 소스로 둔다(IG-082).
+ */
+export function bequestCorporateExemptedPayable(result: InheritanceTaxResult): number {
+  const perHeir = result.heirAllocationResult?.perHeir ?? {};
+  return (result.corporateExemption?.perCorporateBreakdown ?? [])
+    .filter((d) => (perHeir[d.corporateId]?.corporateBequestExemption ?? 0) > 0)
+    .reduce((s, d) => s + d.shareholderPayments.reduce((t, x) => t + x.paymentAmount, 0), 0);
+}
+
 export function buildFilingForm9Data(
   result: InheritanceTaxResult,
   heirs: Heir[],
@@ -151,13 +163,11 @@ export function buildFilingForm9Data(
     (s, [, p]) => s + p.directEstateAmount + p.presumedAmount,
     0,
   );
-  const bequestCorpIds = new Set(bequestCorpRows.map(([id]) => id));
+
 
   // ── 우측 ──
   // ㉟ 면제분 납부세액(합계액) = Σ 부표 5 ⑪ (유증 영리법인의 상속인·직계비속 주주 지분상당액)
-  const b35 = (result.corporateExemption?.perCorporateBreakdown ?? [])
-    .filter((d) => bequestCorpIds.has(d.corporateId))
-    .reduce((s, d) => s + d.shareholderPayments.reduce((t, x) => t + x.paymentAmount, 0), 0);
+  const b35 = bequestCorporateExemptedPayable(result);
   // ㉖ §74 징수유예세액 — 납부세액(㊳)에서 차감(결정세액 finalTax는 불변, 재결례 940708)
   const b26 = result.culturalHeritageDeferredTax ?? 0;
   // ㊱ 신고불성실가산세 (「국세기본법」 §47의2·§47의3) — 🔴 G-07 B1.

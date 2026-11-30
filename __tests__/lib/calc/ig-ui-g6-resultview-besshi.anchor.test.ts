@@ -87,10 +87,13 @@ describe("IG-082 — 「납부할세액 (별지9호 ㊳)」이 신고서와 같�
   it("F-8: 카드가 가산세를 더한다 (0 하한은 가산세 가산 «전»)", () => {
     const src = read("components/calc/results/inheritance/CulturalHeritageDeferralCard.tsx");
     expect(src).toMatch(/const afterDeferral = Math\.max\(0, result\.finalTax - deferred\);/);
-    expect(src).toMatch(/afterDeferral \+ underreportPenalty \+ latePaymentPenalty/);
+    expect(src).toMatch(/afterDeferral \+ exemptedPayable \+ underreportPenalty \+ latePaymentPenalty/);
     // 신고서 어댑터의 b43과 동형인지 — 같은 형태를 쓰는지 대조
     const adapter = read("lib/calc/filing-form-9-data.ts");
-    expect(adapter).toMatch(/Math\.max\(0, result\.finalTax - b26\) \+ b36 \+ b37/);
+    expect(adapter).toMatch(/Math\.max\(0, result\.finalTax - b26\) \+ b35 \+ b36 \+ b37/);
+    // ㉟ 면제분 납부세액은 두 곳이 같은 헬퍼를 쓴다 (영리법인 유증 §3의2② — 2026-11-30)
+    expect(src).toMatch(/bequestCorporateExemptedPayable\(result\)/);
+    expect(adapter).toMatch(/const b35 = bequestCorporateExemptedPayable\(result\)/);
   });
 });
 
