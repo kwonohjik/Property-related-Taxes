@@ -40,7 +40,7 @@ describe("BSP Pre-Do anchor (PDF 2025 손계산) — Phase B 엔진", () => {
 
   // BSP-MECH: 기계식주차전용빌딩 특수산식 (2025 용도지수표 #61 — 실측 재확인)
   // 6,000,000 × 잔가율 0.850(내용연수 30년 그룹·경과5년 — 2025 잔가율표 III) × 주차대수 50 = 255,000,000
-  // ⚠️ 단가·내용연수는 연도 가변(2001~02 #39 = 5,000,000원·내용연수 20년 — 실측). 과거 연도 케이스는 BSP-MECH-Y로 별도 anchor.
+  // ⚠️ 단가·내용연수는 연도 가변(2001~02 #39 = 4,500,000원·내용연수 20년 — 국세청 해설 연도별 절). 과거 연도 케이스는 BSP-MECH-Y로 별도 anchor.
   it("BSP-MECH 기계식주차: 6,000,000 × 0.850 × 50 = 255,000,000", () => {
     const input: BuildingStandardPriceInput = {
       taxType: "inheritance_gift",
@@ -55,10 +55,11 @@ describe("BSP Pre-Do anchor (PDF 2025 손계산) — Phase B 엔진", () => {
     expect(r.valuation?.mechDurableYears).toBe(30);
   });
 
-  // BSP-MECH-Y: 기계식 연도 가변 — 2002년 #39 = 5,000,000원·내용연수 20년
+  // BSP-MECH-Y: 기계식 연도 가변 — 2002년 #39 = 4,500,000원·내용연수 20년
+  //   (종전 5,000,000원은 사설 교재 부록 전사값 — 2021·2023 국세청 해설 대조로 정정, 리뷰 2026-11 F-1)
   //   ★2002년 20년버킷 잔존율 0.20(연도별 잔가율표: 20년 2004년부터 0.10)·step0.04·경과4 → 0.840.
-  // 5,000,000 × 잔가율 0.840(1−4×0.04) × 주차대수 10 = 42,000,000
-  it("BSP-MECH-Y 기계식 연도가변(2002): 5,000,000 × 0.840 × 10 = 42,000,000", () => {
+  // 4,500,000 × 잔가율 0.840(1−4×0.04) × 주차대수 10 = 37,800,000
+  it("BSP-MECH-Y 기계식 연도가변(2002): 4,500,000 × 0.840 × 10 = 37,800,000", () => {
     const input: BuildingStandardPriceInput = {
       taxType: "inheritance_gift",
       floorArea: 0,
@@ -69,7 +70,7 @@ describe("BSP Pre-Do anchor (PDF 2025 손계산) — Phase B 엔진", () => {
     };
     const r = calcBuildingStandardPrice(input);
     expect(r.valuation?.residualRate).toBe(0.84); // 2002 20년버킷 잔존율 0.20
-    expect(r.valuation?.standardPrice).toBe(42_000_000);
+    expect(r.valuation?.standardPrice).toBe(37_800_000);
     expect(r.valuation?.mechDurableYears).toBe(20);
   });
 

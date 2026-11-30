@@ -357,9 +357,6 @@ export function calcBuildingStandardPrice(
   input: BuildingStandardPriceInput,
 ): BuildingStandardPriceResult {
   const warnings: string[] = [];
-  // 기계식주차 전용 — 리모델링 시 신축연도 치환(일반 건물은 calcEffectiveResidualRate에서 할증 처리)
-  const effBuiltYear = input.remodelYear ?? input.builtYear;
-
   if (input.isMechanicalParking) {
     if (input.parkingLotCount === undefined || !(input.parkingLotCount > 0)) {
       throw new BuildingStdPriceError("기계식주차: 주차대수 필수 입력");
@@ -381,7 +378,10 @@ export function calcBuildingStandardPrice(
 
     let valuation: BuildingStdPriceBreakdown;
     if (input.isMechanicalParking) {
-      valuation = calcMechBreakdown(year, input.parkingLotCount!, effBuiltYear);
+      valuation = calcMechBreakdown(year, input.parkingLotCount!, input.builtYear, {
+        remodelYear: input.remodelYear,
+        isInheritanceGift: true,
+      });
     } else {
       const point = validatePoint(input.valuation, "평가");
       const adjRate = computeAdjustmentRate(input, year, point);
@@ -472,8 +472,9 @@ export function calcBuildingStandardPrice(
   const { transferYear, acquisitionYear } = input;
 
   if (input.isMechanicalParking) {
-    const acquisition = calcMechBreakdown(acquisitionYear, input.parkingLotCount!, effBuiltYear);
-    const transfer = calcMechBreakdown(transferYear, input.parkingLotCount!, effBuiltYear);
+    // 양도(소득세법 §99①1호나목 표)는 대수선 각주가 없다 — 신축연도 그대로
+    const acquisition = calcMechBreakdown(acquisitionYear, input.parkingLotCount!, input.builtYear);
+    const transfer = calcMechBreakdown(transferYear, input.parkingLotCount!, input.builtYear);
     return { acquisition, transfer, warnings, legalBasis: BUILDING_STD_PRICE_LEGAL_BASIS_TRANSFER };
   }
 

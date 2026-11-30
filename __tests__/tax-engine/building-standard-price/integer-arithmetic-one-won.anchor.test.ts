@@ -74,13 +74,14 @@ describe("F-31 ㎡당 금액 × 연면적 — §1 정확 정수 (수정 전 실�
 });
 
 describe("F-32 기계식주차 특수산식 — §2 정확 정수 (수정 전 실패)", () => {
-  it("2004년 단가 5,000,000 × 5대 × 잔가율 0.145 = 3,625,000", () => {
-    // 2004 내용연수 버킷 기준 경과연수를 역산해 잔가율 0.145 를 만든다
-    const f = resolveMechParkingFormula(2004)!;
-    const built = Array.from({ length: 40 }, (_, i) => 2004 - i).find(
-      (b) => calcResidualRateByDurable(f.durableYears, 2004 - b, 2004) === 0.145,
+  // 2004년 단가는 4,500,000원(리뷰 2026-11 F-1 정정)이라 같은 float 함정(5,000,000 × 5 × 0.145)을 2008년으로 옮겼다
+  it("2008년 단가 5,000,000 × 5대 × 잔가율 0.145 = 3,625,000", () => {
+    // 2008 내용연수 버킷 기준 경과연수를 역산해 잔가율 0.145 를 만든다
+    const f = resolveMechParkingFormula(2008)!;
+    const built = Array.from({ length: 40 }, (_, i) => 2008 - i).find(
+      (b) => calcResidualRateByDurable(f.durableYears, 2008 - b, 2008) === 0.145,
     )!;
-    expect(calcMechBreakdown(2004, 5, built).standardPrice).toBe(3_625_000);
+    expect(calcMechBreakdown(2008, 5, built).standardPrice).toBe(3_625_000);
   });
 
   it("전수 격자에서 정확값과 일치 — 현재 17,790셀 중 377건(2.12%) 1원 과소", () => {

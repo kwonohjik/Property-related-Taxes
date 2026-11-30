@@ -7,8 +7,10 @@
  * ★ 일반 산식과 완전히 다른 특수산식: `기준시가 = 단가 × 경과연수별잔가율(내용연수 그룹) × 주차대수`.
  *   구조·용도·위치지수·연면적·조정율 모두 미적용. 잔가율 그룹은 내용연수로 결정(`durableYearsToResidualGroup`).
  *
- * ⚠️ **연도 가변**(실측 확정): 2025·2026년 = 6,000,000원·내용연수 30년 / 2001~2013년 = 5,000,000원·내용연수 20년.
- *   2013년부터 단가 상승(5.5백만→5.75백만→6백만), 2016년부터 내용연수 30년. 각 연도표 구분 IV 비고 행 실측.
+ * ⚠️ **연도 가변**(실측 확정): 2025·2026년 = 6,000,000원·내용연수 30년 / 2008~2012년 = 5,000,000원·20년 /
+ *   **2001~2007년 = 4,500,000원·20년**. 2013년부터 단가 상승(5.5백만→5.75백만→6백만), 2016년부터 내용연수 30년.
+ *   2001~2007년 단가는 국세청 「2021 건물기준시가 계산방법 해설서」·「건물 기준시가 계산방법 해설(2023)」
+ *   연도별 절 구분 Ⅳ 행으로 대조했다(2026-11-30). 종전 5,000,000원은 사설 교재 부록 전사값이었다.
  *   미확정 연도는 undefined 반환 → 호출부에서 검증 오류 처리(silent fallback 금지).
  */
 
@@ -24,13 +26,13 @@ export interface MechParkingFormula {
  * ⚠️ 확정 연도만 등재. 중간 연도(2003~2024)는 용도지수 전사(D3) 후 보강.
  */
 export const MECH_PARKING_FORMULA: Readonly<Record<number, MechParkingFormula>> = Object.freeze({
-  2001: { unitPrice: 5_000_000, durableYears: 20 },
-  2002: { unitPrice: 5_000_000, durableYears: 20 },
-  2003: { unitPrice: 5_000_000, durableYears: 20 }, // (23) 2003·2004 공통표 IV #41 실측
-  2004: { unitPrice: 5_000_000, durableYears: 20 },
-  2005: { unitPrice: 5_000_000, durableYears: 20 }, // (22) IV #44 실측
-  2006: { unitPrice: 5_000_000, durableYears: 20 }, // (21) IV #44 실측
-  2007: { unitPrice: 5_000_000, durableYears: 20 }, // (20) IV #44 실측
+  2001: { unitPrice: 4_500_000, durableYears: 20 },
+  2002: { unitPrice: 4_500_000, durableYears: 20 },
+  2003: { unitPrice: 4_500_000, durableYears: 20 }, // (23) 2003·2004 공통표 IV #41 실측
+  2004: { unitPrice: 4_500_000, durableYears: 20 },
+  2005: { unitPrice: 4_500_000, durableYears: 20 }, // (22) IV #44 실측
+  2006: { unitPrice: 4_500_000, durableYears: 20 }, // (21) IV #44 실측
+  2007: { unitPrice: 4_500_000, durableYears: 20 }, // (20) IV #44 실측
   2008: { unitPrice: 5_000_000, durableYears: 20 }, // (19) IV #45 실측
   2009: { unitPrice: 5_000_000, durableYears: 20 }, // (18) IV #45 실측
   2010: { unitPrice: 5_000_000, durableYears: 20 },
