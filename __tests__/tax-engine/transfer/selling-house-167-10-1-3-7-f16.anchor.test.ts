@@ -23,7 +23,7 @@
  * | 양도 주택이 부득이 취득(2.5억·2년 거주) | `surchargeApplicable: true` | **배제** |
  *
  * 3호의 기준시가 시점도 틀렸다 — 법문은 「**취득 당시**」인데 코드는 `officialPrice`를 봤다.
- * 그 칸은 UI에서 **양도일 연도** 공시가격을 채운다(`HousePriceYearLookup.resolveLookupYear` —
+ * 그 칸은 UI에서 **양도일 현재 공시된 연도**(§164③) 공시가격을 채운다(`HousePriceYearLookup.resolveLookupYear` —
  * §167의3①1호 주택 수 산정의 기준시가는 양도 당시다). ⇒ 3호는 `acquisitionOfficialPrice` 전용,
  * 미입력은 「1억 이하」를 미입력으로 읽지 않은 F-3과 같이 **판정 불가**로 다룬다.
  */
