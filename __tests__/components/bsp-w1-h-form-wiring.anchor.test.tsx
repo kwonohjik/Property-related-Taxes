@@ -61,7 +61,8 @@ describe("[G-3] 다필지 행 지번 — 스냅샷 복원 · 엔진 미도달", 
   it("JSON 왕복 스냅샷을 initialForm으로 열면 행 지번이 그대로 보인다", () => {
     const restored = JSON.parse(JSON.stringify(snapshot)) as Partial<BuildingStdPriceFormState>;
     render(<BuildingStdPriceForm onResult={() => {}} lockedTaxType="inheritance_gift" initialForm={restored} />);
-    expect((screen.getByTestId("bsp-land-parcel-jibun-1") as HTMLInputElement).value).toBe("서울특별시 종로구 청진동 2");
+    // 행 지번 칸은 AddressSearch(리뷰 보정 R-1) — 복원된 지번이 선택 요약에 보인다
+    expect(within(screen.getByTestId("bsp-land-parcel-jibun-1")).getByText("서울특별시 종로구 청진동 2")).toBeTruthy();
   });
 
   it("엔진 입력 landParcels에는 지번이 실리지 않는다", () => {

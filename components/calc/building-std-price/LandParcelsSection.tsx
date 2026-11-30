@@ -5,6 +5,7 @@
  * 각 필지 면적 × ㎡당 공시지가 합 ÷ 총면적. 단일 공시지가 대체.
  */
 import { Button } from "@/components/ui/button";
+import { AddressSearch } from "@/components/ui/address-search";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { LandPriceLookupField } from "@/components/calc/inputs/LandPriceLookupField";
@@ -62,18 +63,19 @@ export function LandParcelsSection({ parcels, onChange, jibun, referenceDate }: 
             label="필지 지번"
             hint={
               jibun
-                ? `공시지가 조회용 — 시·군·구·동 포함 지번 주소 (대표 소재지: ${jibun})`
-                : "공시지가 조회용 — 시·군·구·동 포함 지번 주소"
+                ? `공시지가 조회용 — 주소를 검색해 이 필지를 고르세요 (대표 소재지: ${jibun})`
+                : "공시지가 조회용 — 주소를 검색해 이 필지를 고르세요"
             }
           >
-            <input
-              type="text"
-              value={p.jibun ?? ""}
-              onChange={(e) => update(i, { jibun: e.target.value })}
-              data-testid={`bsp-land-parcel-jibun-${i}`}
-              aria-label={`필지 ${i + 1} 지번`}
-              className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            />
+            {/* 공시가격 조회 주소는 AddressSearch 필수(components/calc/CLAUDE.md) — 검색 결과의 지번만 저장한다.
+                동·호·상세주소는 공시지가 조회에 쓰지 않는다(disableUnits). */}
+            <div data-testid={`bsp-land-parcel-jibun-${i}`}>
+              <AddressSearch
+                value={{ road: "", jibun: p.jibun ?? "", building: "", detail: "", lng: "", lat: "", pnu: "" }}
+                onChange={(v) => update(i, { jibun: v.jibun })}
+                disableUnits
+              />
+            </div>
           </FieldCard>
           <FieldCard label="필지 면적" hint="해당 부속토지 면적">
             <DecimalInput value={p.areaM2} onChange={(v) => update(i, { areaM2: v })} unit="㎡" />

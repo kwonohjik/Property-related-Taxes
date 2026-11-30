@@ -39,10 +39,15 @@ interface LookupInfo {
   announcedDate: string;
   /** 그 응답을 요청한 연도 */
   requestedYear: string;
-  /** 조회 당시 칸의 연도(effectiveYear) — 이후 연도·기준일이 바뀌면 다시 조회 안내 */
+  /** 조회 당시 칸의 연도(effectiveYear) */
   baseYear: string;
+  /** 조회 당시 기준일·수동 여부 — 이후 바뀌면 지금 적용될 연도를 다시 판정해 채운 연도와 비교한다 */
+  referenceDate: string;
+  manual: boolean;
   /** 자동 모드에서 당해분으로 다시 조회해 채웠는가 */
   upgraded: boolean;
+  /** 자동 모드 당해분 확인 조회의 응답(연도·공시일 YYYYMMDD) — 채우지 않았어도 남긴다 */
+  probe?: { year: string; announcedDate: string };
 }
 
 /** "YYYY-MM-DD" | "YYYYMMDD" → "YYYYMMDD" */
@@ -50,6 +55,9 @@ const compactDate = (d: string) => d.replace(/-/g, "");
 /** "YYYYMMDD" → "YYYY.M.D." */
 const dotDate = (d: string) =>
   d.length === 8 ? `${d.slice(0, 4)}.${parseInt(d.slice(4, 6), 10)}.${parseInt(d.slice(6, 8), 10)}.` : "";
+
+/** 완성된 기준일("YYYY-MM-DD")의 연도 — 미완성이면 "" */
+const refYearOf = (d?: string) => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.slice(0, 4) : "");
 
 export interface LandPriceLookupFieldProps {
   /** 공시지가 (원/㎡) 현재 값 */
@@ -152,22 +160,22 @@ export function LandPriceLookupField({
         let hit = json;
         let requestedYear = effectiveYear;
         let upgraded = false;
+        let probe: LookupInfo["probe"];
         /**
          * 자동 모드 · 앞 연도 추천인데 당해분이 기준일 현재 이미 공시됐으면 당해분을 쓴다(리뷰 G-1 (나)).
          * 고정 경계(5/31)는 근사라 실제 공시일이 빠른 해(예: 2025.4.30.)는 그 사이 기준일에 전년도가 추천된다.
          * 해설 p.33 적용요령 (1)·(2) 「양도·취득·상속·증여일 현재 결정·공시되어 있는 … 가장 가까운 시점에
          * 기 공시된 공시지가」. 응답 공시일 ≤ 기준일로 **확인될 때만** 바꾼다 — 수동 모드는 경고만.
          */
-        const refYear = referenceDate && /^\d{4}-\d{2}-\d{2}$/.test(referenceDate) ? referenceDate.slice(0, 4) : "";
+        const refYear = refYearOf(referenceDate);
         if (!isManual && fixedYear == null && refYear && Number(effectiveYear) < Number(refYear)) {
           try {
             const cur = await fetchLandPrice(refYear);
             const d = compactDate(String(cur.json?.announcedDate ?? ""));
-            if (
-              cur.res.ok && !cur.json?.error && cur.json?.price > 0 &&
-              String(cur.json.year ?? "") === refYear &&
-              d.length === 8 && !isNoticeAfterReference(d, referenceDate!)
-            ) {
+            const valid = cur.res.ok && !cur.json?.error && cur.json?.price > 0 &&
+              String(cur.json.year ?? "") === refYear && d.length === 8;
+            if (valid) probe = { year: refYear, announcedDate: d };
+            if (valid && !isNoticeAfterReference(d, referenceDate!)) {
               hit = cur.json;
               requestedYear = refYear;
               upgraded = true;
@@ -185,7 +193,10 @@ export function LandPriceLookupField({
           announcedDate: String(hit.announcedDate ?? ""),
           requestedYear,
           baseYear: effectiveYear,
+          referenceDate: referenceDate ?? "",
+          manual: isManual,
           upgraded,
+          probe,
         });
         setLookupError(null);
       } else {
@@ -210,6 +221,25 @@ export function LandPriceLookupField({
   // 조회 정보 — 칸 값이 조회값 그대로일 때만(직접 고쳤으면 그 값의 연도·공시일이 아니다)
   const info = lookupInfo && lookupInfo.year && lookupInfo.price === numericPrice ? lookupInfo : null;
   const infoNotice = info ? compactDate(info.announcedDate) : "";
+  /**
+   * 지금 조회하면 채워질 연도(리뷰 G-1 보정) — 조회 당시 칸 연도만 비교하면 당해분으로 채운 뒤 기준일이
+   * 6월로 가도 오경고하고, 앞 연도를 둔 뒤 기준일이 당해 공시일을 넘어도 경고가 없었다.
+   * 조회 입력(연도·기준일·수동)이 그대로면 채운 연도 그대로. 자동 모드에서 앞 연도 추천 구간이면 당해분 공시일을
+   * 아는 경우(probe)에만 판정하고, 모르면 null(→ 다시 조회 안내).
+   */
+  let applicableYear: string | null = info?.year ?? null;
+  if (info && (info.baseYear !== effectiveYear || info.referenceDate !== (referenceDate ?? "") || info.manual !== isManual)) {
+    const refYear = refYearOf(referenceDate);
+    if (isManual || fixedYear != null || !refYear || Number(effectiveYear) >= Number(refYear)) {
+      applicableYear = effectiveYear;
+    } else if (info.probe?.year === refYear) {
+      applicableYear = isNoticeAfterReference(info.probe.announcedDate, referenceDate!) ? effectiveYear : refYear;
+    } else {
+      applicableYear = null;
+    }
+  }
+  // 당해분으로 채운 동안 연도 칸도 채운 연도를 보인다(앞 연도 「(자동)」으로 보이던 표시 결함)
+  const shownYear = !isManual && info?.upgraded && applicableYear === info.year ? info.year : effectiveYear;
   const lookupWarnings: string[] = [];
   if (info) {
     if (info.year !== info.requestedYear) {
@@ -220,7 +250,7 @@ export function LandPriceLookupField({
         `공시일(${dotDate(infoNotice)})이 기준일(${dotDate(compactDate(referenceDate))})보다 늦습니다 — 기준일 현재 공시되지 않은 공시지가입니다.`,
       );
     }
-    if (info.baseYear !== effectiveYear) {
+    if (applicableYear !== info.year) {
       lookupWarnings.push(`채운 값은 ${info.year}년분입니다 — 연도·기준일이 바뀌었으면 다시 조회하세요.`);
     }
   }
@@ -263,8 +293,8 @@ export function LandPriceLookupField({
                 <span>
                   {fixedYear != null
                     ? `${fixedYear}년 (기준)`
-                    : effectiveYear
-                      ? `${effectiveYear}년${!isManual ? " (자동)" : ""}`
+                    : shownYear
+                      ? `${shownYear}년${!isManual ? " (자동)" : ""}`
                       : "기준일 미입력"}
                 </span>
               </SelectTrigger>

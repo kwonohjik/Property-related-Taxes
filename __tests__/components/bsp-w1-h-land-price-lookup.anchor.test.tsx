@@ -9,7 +9,7 @@
  * G-3: 다필지 부속토지 행마다 지번 칸 — 그 행 지번으로 조회한다(대표 지번으로 나가지 않는다).
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, within, cleanup } from "@testing-library/react";
 import type { ReactNode } from "react";
 import { LandPriceLookupField } from "@/components/calc/inputs/LandPriceLookupField";
 import { LandParcelsSection } from "@/components/calc/building-std-price/LandParcelsSection";
@@ -193,9 +193,10 @@ describe("[G-3] 다필지 부속토지 — 행 지번으로 조회", () => {
         referenceDate="2026-06-01"
       />,
     );
-    const inputs = screen.getAllByTestId(/^bsp-land-parcel-jibun-/);
-    expect(inputs).toHaveLength(2);
-    expect((inputs[0] as HTMLInputElement).value).toBe("서울특별시 종로구 청진동 2");
+    // 행 지번 칸은 AddressSearch(리뷰 보정 R-1) — 고른 지번이 선택 요약에 보인다
+    const rows = screen.getAllByTestId(/^bsp-land-parcel-jibun-/);
+    expect(rows).toHaveLength(2);
+    expect(within(rows[0]).getByText("서울특별시 종로구 청진동 2")).toBeTruthy();
 
     const btns = lookupBtn();
     expect(btns[1]).toHaveProperty("disabled", true);
@@ -203,11 +204,6 @@ describe("[G-3] 다필지 부속토지 — 행 지번으로 조회", () => {
     await waitFor(() => expect(fetchMock).toHaveBeenCalled());
     const url = new URL(String((fetchMock.mock.calls[0] as unknown[])[0]), "http://x");
     expect(url.searchParams.get("jibun")).toBe("서울특별시 종로구 청진동 2");
-
-    fireEvent.change(inputs[1], { target: { value: "서울특별시 종로구 청진동 3" } });
-    expect(onChange).toHaveBeenLastCalledWith([
-      { areaM2: "100", pricePerM2: "", jibun: "서울특별시 종로구 청진동 2" },
-      { areaM2: "100", pricePerM2: "", jibun: "서울특별시 종로구 청진동 3" },
-    ]);
+    // 행 지번 저장 경로(검색 결과 선택)는 bsp-w1-h-review-fix.anchor R-1이 고정한다
   });
 });
