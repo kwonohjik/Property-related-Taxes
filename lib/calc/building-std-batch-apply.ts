@@ -267,7 +267,7 @@ export function buildGeneralBuildingBatchPoints(
    * `year`가 undefined면 그 시점을 계산에서 제외한다. 날짜 미입력 상태에서 빈 시점을
    * 띄우면 사용자가 「칸은 있는데 산출되지 않는」 자리를 보게 된다.
    *
-   * ⚠️ 상가와 달리 **연도를 상수로 고정할 수 없다**(`COMMERCIAL_FIRST_DISCLOSURE_YEAR`).
+   * ⚠️ 상가와 달리 **연도를 상수로 고정할 수 없다**(상가의 자산별 최초고시일(`commercialFirstYear`)).
    *    개별주택가격은 물건별로 최초 공시 시점이 다르다 — 사용자 입력 날짜가 유일한 소스다.
    */
   const firstYear = asset.gbHasFirstDisclosure
@@ -395,7 +395,7 @@ export function buildGeneralBuildingExtensionBatchPatch(
 /**
  * 일반건물 배치 적용 patch.
  *
- * 상가의 §164⑥ 호별고시 최초고시(2005 고정)는 없지만, **§99-164-10 주택가격 최초공시**
+ * 상가의 §164⑥ 호별고시 최초고시(자산별 입력 `cbFirstDisclosureDate`)는 이 일반건물 배치와 별개지만, **§99-164-10 주택가격 최초공시**
  * 시점은 있다(2026-08-13 통합 — `gbHasFirstDisclosure` 시에만 실린다). §164⑤ 준용 확인
  * 토글은 여전히 없다.
  *

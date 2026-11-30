@@ -14,6 +14,7 @@ import { calculatePre1990LandValuation, type LandGradeInput } from "@/lib/tax-en
 import { computeCommercial164_6StdPrice } from "@/lib/tax-engine/inheritance-acquisition-helpers";
 import type { CommercialInheritanceValuationInput } from "@/lib/tax-engine/types/inheritance-acquisition.types";
 import { DEEMED_ACQUISITION_DATE } from "./transfer-163-9-base-date";
+import { commercialFirstDisclosureBoundary } from "@/lib/tax-engine/commercial-first-disclosure";
 import { toDate } from "@/lib/api/date-coerce";
 import { giftBurdenedValuationBasis } from "./gift-burdened-valuation-basis";
 import { parseAmount } from "./number-parse";
@@ -86,6 +87,15 @@ export function giftBgPreDeemedClauseAFilled(item: EstateItem, giftDate: string 
 export function giftBgCommercial164Applies(item: EstateItem): boolean {
   const bgt = item.burdenedGiftTransferTax;
   return item.category === "real_estate_building" && bgt?.isHousing !== true && giftBgPreDeemedInScope(bgt);
+}
+
+/**
+ * 이 상가의 최초고시일 — 입력한 유효 날짜(2005-01-01 이상)가 있으면 그 값, 없으면 종전 의미 2005-01-01.
+ * **화면 표시·조회 기준일 전용**이다(`c164FirstDisclosureDate` 주석) — ④·⑧·엔진은 읽지 않으므로 세액에 영향이 없고 3중 패턴 불일치가 생길 자리가 없다.
+ * 판정은 엔진 leaf `commercialFirstDisclosureBoundary`(유효 ∧ 하한 이상이면 그 날짜, 아니면 2005-01-01).
+ */
+export function giftBgCommercial164FirstDateOf(bgt: Pick<BurdenedGiftTransferTaxInput, "c164FirstDisclosureDate"> | undefined): string {
+  return commercialFirstDisclosureBoundary(bgt?.c164FirstDisclosureDate);
 }
 
 const amount = (v: string | undefined) => parseAmount(v ?? "");

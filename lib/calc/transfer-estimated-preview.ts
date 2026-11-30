@@ -41,6 +41,7 @@ import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { buildCommercialBuildingValuation } from "@/lib/calc/transfer-tax-api-helpers";
 import { buildGeneralBuildingValuation } from "@/lib/calc/transfer-tax-api-gb";
+import { toEngineCommercialBuildingValuation } from "@/lib/api/commercial-valuation-coerce";
 import { applyCommercialBuildingStep } from "@/lib/tax-engine/transfer-tax-commercial-step";
 import { cardDepreciation } from "@/lib/tax-engine/general-building-depreciation";
 import {
@@ -116,7 +117,9 @@ export function previewCommercialBuildingEstimated(
     // §104③ 미등기 → 개산공제율 0.3%(§163⑥1호 단서). 폼-전역 값이 그대로 엔진에 가므로
     // 프리뷰도 같은 값을 봐야 한다 — 빠뜨리면 사이드바 3% vs 결과 0.3%로 10배 어긋난다.
     isUnregistered: form.isUnregistered,
-    commercialBuildingValuation: cbv,
+    // ④ 결과의 최초고시일(문자열)은 엔진 타입(Date)으로 변환한다 — route ⑭와 **같은 leaf**(`toEngineCommercialBuildingValuation`).
+    //   그대로 넣으면 엔진이 던져 프리뷰가 꺼진다(G-12 (b)).
+    commercialBuildingValuation: toEngineCommercialBuildingValuation(cbv as Record<string, unknown>),
   } as unknown as TransferTaxInput;
 
   const { effectiveInput, cbStep } = applyCommercialBuildingStep(input);

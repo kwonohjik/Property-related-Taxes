@@ -191,7 +191,7 @@ describe("역호환 — 이력에 이미 저장된 키는 종전과 같은 id로
       order: 1,
     });
     expect(phdTimepointLabel("bsp-a1-cb-first")).toEqual({
-      timepoint: "최초고시(2005)",
+      timepoint: "최초고시",
       category: "housing",
       categoryLabel: "건물",
       order: 1,

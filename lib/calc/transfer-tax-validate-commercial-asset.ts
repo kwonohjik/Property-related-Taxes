@@ -32,6 +32,10 @@ import { isSec164_5ProvisoApplicable } from "@/lib/calc/commercial-164-6-proviso
 import { isSec164_8ProvisoApplicable } from "@/lib/calc/commercial-164-6-proviso";
 import { isBeforeBuildingStdPriceNotice } from "@/lib/calc/commercial-164-6-proviso";
 import { resolveCbEra } from "@/lib/calc/commercial-cb-era";
+import { commercialFirstDisclosureDateOf } from "@/lib/calc/commercial-first-disclosure";
+import { commercialFirstDisclosureIssue } from "@/lib/calc/commercial-first-disclosure";
+import { commercialFirstDisclosureMessage } from "@/lib/calc/commercial-first-disclosure";
+import { commercialFirstTag } from "@/lib/calc/commercial-first-disclosure";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { sec164CommercialStatus, isFullyFilled } from "./sec164-required-fields";
@@ -182,8 +186,15 @@ export function validateCommercialEstimatedAsset(
   // 호별고시가 공통 필수
   if (!parseAmount(asset.cbUnitPriceAtTransfer))
     return fieldError("cbUnitPriceAtTransfer", `${label}: 양도시 ㎡당 호별고시가를 입력하세요.`);
+  // 이 자산의 최초고시일(영 §164⑥ · G-12 (b)) — 최초고시 칸들 **앞**(화면 순서: 날짜 칸이 최초고시 ㎡당 호별고시가 위). pre_disclosure 환산 경로만.
+  // 미입력·형식·범위(2005-01-01~양도일)·취득일 이후는 ④(`buildCommercialBuildingValuation`)·⑫(`refineCommercialFirstDisclosureDate`)와 같은 leaf 판정이다.
+  if (era === "pre_disclosure") {
+    const dateIssue = commercialFirstDisclosureIssue(asset, formTransferDate);
+    if (dateIssue) return fieldError("cbFirstDisclosureDate", `${label}: ${commercialFirstDisclosureMessage(dateIssue)}`);
+  }
+  const firstTag = commercialFirstTag(commercialFirstDisclosureDateOf(asset));
   if (!parseAmount(asset.cbUnitPriceAtFirstOrAcq))
-    return fieldError("cbUnitPriceAtFirstOrAcq", `${label}: ${era === "pre_disclosure" ? "최초고시(2005)" : "취득시"} ㎡당 호별고시가를 입력하세요.`);
+    return fieldError("cbUnitPriceAtFirstOrAcq", `${label}: ${era === "pre_disclosure" ? `최초고시${firstTag}` : "취득시"} ㎡당 호별고시가를 입력하세요.`);
   // 양도시 개별공시지가 공통 필수
   if (!parseAmount(asset.cbLandPricePerSqmAtTransfer))
     return fieldError("cbLandPricePerSqmAtTransfer", `${label}: 양도시 개별공시지가(원/㎡)를 입력하세요.`);
@@ -193,7 +204,7 @@ export function validateCommercialEstimatedAsset(
     if (!parseAmount(asset.cbBuildingStdPriceAtAcq))
       return fieldError("cbBuildingStdPriceAtAcq", `${label}: 취득시 건물 기준시가(총액)를 입력하세요.`);
     if (!parseAmount(asset.cbBuildingStdPriceAtFirst))
-      return fieldError("cbBuildingStdPriceAtFirst", `${label}: 최초고시시(2005) 건물 기준시가(총액)를 입력하세요.`);
+      return fieldError("cbBuildingStdPriceAtFirst", `${label}: 최초고시시${firstTag} 건물 기준시가(총액)를 입력하세요.`);
     if (!parseAmount(asset.cbBuildingStdPriceAtTransfer))
       return fieldError("cbBuildingStdPriceAtTransfer", `${label}: 양도시 건물 기준시가(총액)를 입력하세요.`);
     // 개별공시지가 3시점 필수.
@@ -207,7 +218,7 @@ export function validateCommercialEstimatedAsset(
           : `${label}: 취득시 개별공시지가(원/㎡)를 입력하세요.`,
       );
     if (!parseAmount(asset.cbLandPricePerSqmAtFirst))
-      return fieldError("cbLandPricePerSqmAtFirst", `${label}: 최초고시시(2005) 개별공시지가(원/㎡)를 입력하세요.`);
+      return fieldError("cbLandPricePerSqmAtFirst", `${label}: 최초고시시${firstTag} 개별공시지가(원/㎡)를 입력하세요.`);
     // §164⑥ 단서 — 취득연도 ≤2000은 나목(건물 기준시가) 가액이 없어 §164⑤ 준용이 필요하다.
     // 준용 산정에는 신축연도·구조·용도가 필요해 엔진이 자동 산정할 수 없으므로(AssetForm 미보유)
     // 사용자의 명시적 확인을 요구한다. 확인 없이 임의 금액이 들어가면 P_A가 조용히 틀린다.

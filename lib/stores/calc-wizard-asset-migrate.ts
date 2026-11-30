@@ -30,6 +30,7 @@ import { effectiveBuildingCauseMix } from "@/lib/calc/transfer-land-part-cause";
 import { isFullFractionalBundle } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { sec164LandLatchClearPatch } from "@/lib/calc/transfer-163-9-base-date";
 import { deriveLandCauseHost } from "./calc-wizard-asset-migrate-land-cause";
+import { legacyCommercialFirstDisclosureDate } from "@/lib/calc/commercial-first-disclosure";
 import { migrateNblB1Fields } from "./calc-wizard-asset-migrate-nbl";
 
 /**
@@ -554,6 +555,8 @@ export function migrateAsset(raw: unknown): AssetForm {
   }
   delete a.cbIsUnregistered;
   if (a.cbEra === undefined) a.cbEra = "";
+  // 자산별 최초고시일(G-12 (b)) — 필드 신설 전 저장분은 종전 의미(2005-01-01 고정)로 이관한다. 키가 **없을 때만**(입력한 값·빈 값은 보존).
+  if (a.cbFirstDisclosureDate === undefined) a.cbFirstDisclosureDate = legacyCommercialFirstDisclosureDate(a);
   // §164⑥ 단서 확인 토글 — 구 세션 미보유 시 false(미확인). 기존 값 보존.
   if (a.cbAcqBuildingStdBy164_5 === undefined) a.cbAcqBuildingStdBy164_5 = false;
   if (a.cbPrevStdPriceSum === undefined) a.cbPrevStdPriceSum = "";
