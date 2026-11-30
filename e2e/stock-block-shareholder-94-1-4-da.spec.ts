@@ -388,6 +388,12 @@ test("B-4: 기신고 1건 선택 → 다섯 칸 자동 채움 → 373,985,000 (B
   await expect(
     page.getByRole("heading", { name: "기신고 이력에서 합산 (영 §158②)" }),
   ).toBeVisible({ timeout: 10_000 });
+  // 모달 폭 — 접두 없는 `max-w-2xl`이면 공용 기본값 `sm:max-w-sm`에 져 384px로 묶인다(2026-11-30)
+  {
+    const dlg = page.getByRole("dialog");
+    expect((await dlg.boundingBox())!.width).toBeGreaterThan(600);
+    expect(await dlg.evaluate((el) => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(0);
+  }
   await page.getByTestId("prior-transfer-e2e-block-prior-1").check();
   await expect(page.getByText(/선택 1건 합계/)).toBeVisible();
   await page.getByRole("button", { name: /선택 1건 합산/ }).click();

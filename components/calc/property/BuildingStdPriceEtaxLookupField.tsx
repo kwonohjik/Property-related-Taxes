@@ -177,7 +177,8 @@ export function BuildingStdPriceEtaxLookupField({
 
       {/* 다중 결과 picker */}
       <Dialog open={pickerOpen} onOpenChange={setPickerOpen}>
-        <DialogContent className="max-w-2xl">
+        {/* 폭: 공용 기본값 `sm:max-w-sm`(24rem)은 `sm:` 접두로만 덮인다 — 접두 없는 `max-w-2xl`은 640px 이상에서 무시돼 384px에 묶였다(2026-11-30 실측). */}
+        <DialogContent className="sm:max-w-2xl">
           <DialogHeader>
             <DialogTitle>조회 결과 선택</DialogTitle>
             <DialogDescription>
