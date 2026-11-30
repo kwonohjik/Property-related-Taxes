@@ -7,7 +7,7 @@
  * API: /api/address/standard-price?jibun=&propertyType=&year=&dong=&ho=
  */
 
-import { useRef, useState } from "react";
+import { useCallback, useRef, useState } from "react";
 
 export interface LookupMsg {
   text: string;
@@ -88,6 +88,16 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
   const lastAreaRef = useRef<number | null>(null);
   /** 마지막 조회로 채운 연도 — 당해분으로 바꿔 채웠으면 당해 연도. await lookup() 직후 동기적으로 읽는다. */
   const lastYearRef = useRef<string>("");
+  /**
+   * 조회 순번 — `lookup`이 시작할 때와 `invalidate()`가 불릴 때 올린다. await 뒤 순번이 바뀌었으면
+   * 그 응답은 낡은 입력(바뀌기 전 기준일·연도)으로 받은 것이라 칸·연도·메시지에 반영하지 않는다
+   * (늦게 온 응답이 새 기준일로 다시 정한 연도를 옛 기준일의 당해 연도로 덮지 않게).
+   */
+  const seqRef = useRef(0);
+  /** 조회 입력(기준일·연도 기준)이 바뀌었을 때 호출부가 부른다 — 진행 중 조회의 응답을 버린다. */
+  const invalidate = useCallback(() => {
+    seqRef.current += 1;
+  }, []);
 
   async function lookup(opts: LookupOptions): Promise<number | null> {
     if (!opts.jibun) {
@@ -95,6 +105,7 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
       return null;
     }
 
+    const seq = ++seqRef.current;
     setLoading(true);
     setMsg(null);
     lastAreaRef.current = null;
@@ -143,6 +154,12 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
         } catch { /* 당해분 확인 실패 — 앞 연도 값을 그대로 쓴다 */ }
       }
 
+      if (seq !== seqRef.current) {
+        setAnnouncedLabel("");
+        setMsg({ text: "조회하는 사이 기준일이 바뀌어 결과를 채우지 않았습니다 — 다시 조회하세요.", kind: "err" });
+        return null;
+      }
+
       const price = data.price ?? data.pricePerSqm ?? 0;
       if (price > 0) {
         // NED 공시일은 "YYYY-MM-DD" — 대시를 걷어야 실제 공시일로 읽힌다(종전엔 늘 아래 추정일로 떨어졌다).
@@ -189,5 +206,5 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
     setNoticeDate("");
   }
 
-  return { loading, msg, year, setYear, yearOptions, announcedLabel, noticeDate, lastAreaRef, lastYearRef, lookup, reset };
+  return { loading, msg, year, setYear, yearOptions, announcedLabel, noticeDate, lastAreaRef, lastYearRef, lookup, reset, invalidate };
 }

@@ -37,8 +37,10 @@ export function commercialAcqYear(acquisitionDate: string | undefined): number |
 /**
  * 개별공시지가 **기준연도**(매년 5/31 공시 — 그 이전 날짜면 전년도).
  *
- * 상위 화면 `LandPriceLookupField`가 자동 선택하는 연도와 같은 규칙이다. 건물기준시가 고시
- * 체계 연도(`commercialAcqYear`)와는 **다른 축**이라 섞어 쓰면 라벨·값의 연도가 어긋난다.
+ * 상위 화면 `LandPriceLookupField`가 조회 **전에** 추천하는 연도와 같은 규칙이다(고정 경계). 조회 뒤에는 다를 수
+ * 있다 — `LandPriceLookupField`·`StandardPriceInput`(토지 자동 모드)은 당해분의 실제 공시일 ≤ 기준일이면 당해분으로
+ * 바꿔 채운다(리뷰 G-1 (나)). 이 함수는 실제 공시일을 모르므로 그 경우 칸에 채워진 값보다 한 해 앞을 가리킨다.
+ * 건물기준시가 고시 체계 연도(`commercialAcqYear`)와는 **다른 축**이라 섞어 쓰면 라벨·값의 연도가 어긋난다.
  * 미완성 날짜는 undefined.
  */
 export function landPriceYearOf(date: string | undefined): number | undefined {

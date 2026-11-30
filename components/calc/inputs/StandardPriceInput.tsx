@@ -119,7 +119,7 @@ export function StandardPriceInput({
   const [internalPricePerSqm, setInternalPricePerSqm] = useState("");
   const pricePerSqmValue = pricePerSqm ?? internalPricePerSqm;
 
-  const { loading, msg, year, setYear, yearOptions, announcedLabel, noticeDate, lastAreaRef, lastYearRef, lookup } =
+  const { loading, msg, year, setYear, yearOptions, announcedLabel, noticeDate, lastAreaRef, lastYearRef, lookup, invalidate } =
     useStandardPriceLookup(propertyType);
 
   // 조회된 공시가격의 실제 고시일이 평가기준일보다 늦으면(= 평가기준일 시점 미고시) 경고.
@@ -127,14 +127,16 @@ export function StandardPriceInput({
   const noticeAfterReference =
     msg?.kind === "ok" && isNoticeAfterReference(noticeDate, referenceDate ?? "");
 
-  // 기준일이 바뀌면 조회 연도 자동 갱신 (forceYear 우선)
+  // 기준일이 바뀌면 조회 연도 자동 갱신 (forceYear 우선) — 진행 중 조회의 응답은 버린다(옛 기준일로 받은 값·연도가
+  // 새 기준일로 정한 연도를 덮지 않게 · 훅 `invalidate`).
   useEffect(() => {
+    invalidate();
     if (forceYear) {
       setYear(forceYear);
     } else {
       setYear(getDefaultPriceYear(referenceDate ?? "", propertyType));
     }
-  }, [referenceDate, propertyType, forceYear, setYear]);
+  }, [referenceDate, propertyType, forceYear, setYear, invalidate]);
 
   // ── 단가 변경 → 총액 자동계산 ──────────────────────────────────
   function handlePricePerSqmChange(v: string) {

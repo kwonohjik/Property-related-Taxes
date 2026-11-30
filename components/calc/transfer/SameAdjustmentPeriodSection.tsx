@@ -35,6 +35,8 @@ import {
   deriveAdjustmentMonths,
 } from "@/lib/calc/same-adjustment-period-lookup";
 import { resolveSapPriorStdPrice } from "@/lib/calc/transfer-same-adjustment-period-input";
+import { currentYearNoticeDate } from "@/lib/hooks/useStandardPriceLookup";
+import { isNoticeAfterReference } from "@/lib/hooks/useStandardPriceLookup";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 
@@ -130,17 +132,40 @@ export function SameAdjustmentPeriodSection({
       //    토지 자산에서 개별공시지가 대신 주택 공시가격이 조회된다.
       const propertyType = assetKind === "land" ? "land" : "housing";
       // 연도도 같은 종류의 공시 기준으로 고른다(주택 4/30 · 토지 5/31 — 리뷰 F-13)
-      const priorYear = priorNoticeYearFor(asset.acquisitionDate, propertyType);
-      const acqYear = noticeYearFor(asset.acquisitionDate, propertyType);
+      let priorYear = priorNoticeYearFor(asset.acquisitionDate, propertyType);
+      let acqYear = noticeYearFor(asset.acquisitionDate, propertyType);
       const q = (y: number) =>
         `/api/address/standard-price?jibun=${encodeURIComponent(jibun!)}&year=${y}` +
         `&propertyType=${propertyType}` +
         (dong ? `&dong=${encodeURIComponent(dong)}` : "") +
         (ho ? `&ho=${encodeURIComponent(ho)}` : "");
-      const [priorRes, acqRes] = await Promise.all([fetch(q(priorYear)), fetch(q(acqYear))]);
+      /**
+       * 토지: 고정 경계(5/31)로 앞 연도를 골랐어도 취득연도분의 **실제** 공시일 ≤ 취득일이면 취득당시 고시분은
+       * 취득연도분이다(§164③ — 취득 전에 이미 고시됨). 취득시 기준시가 칸(`StandardPriceInput` 토지 자동 모드)이
+       * 당해분으로 채우는 판정(`currentYearNoticeDate`·`isNoticeAfterReference`)을 그대로 써서 두 곳이 같은
+       * 연도를 고르게 한다 — 취득당시·전기를 한 해씩 함께 옮긴다. 확인 실패·미확인이면 고정 경계 그대로.
+       */
+      let acqPrefetched: unknown;
+      const acqRefYear = Number(asset.acquisitionDate.slice(0, 4));
+      if (propertyType === "land" && acqYear < acqRefYear) {
+        try {
+          const curRes = await fetch(q(acqRefYear));
+          const cur = await curRes.json();
+          const d = currentYearNoticeDate(curRes.ok, cur, String(acqRefYear));
+          if (d && !isNoticeAfterReference(d, asset.acquisitionDate)) {
+            acqYear = acqRefYear;
+            priorYear = acqRefYear - 1;
+            acqPrefetched = cur;
+          }
+        } catch { /* 취득연도분 확인 실패 — 고정 경계 연도로 조회한다 */ }
+      }
+      const [priorRes, acqRes] = await Promise.all([
+        fetch(q(priorYear)),
+        acqPrefetched === undefined ? fetch(q(acqYear)) : Promise.resolve(undefined),
+      ]);
       if (!priorRes.ok) throw new Error("전기 기준시가를 찾지 못했습니다");
       const prior = await priorRes.json();
-      const acq = acqRes.ok ? await acqRes.json() : undefined;
+      const acq = acqPrefetched ?? (acqRes?.ok ? await acqRes.json() : undefined);
 
       /**
        * 토지 조회 결과는 **원/㎡**다(개별공시지가). 전기의 기준시가는 **총액**이므로

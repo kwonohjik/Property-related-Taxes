@@ -8,13 +8,16 @@
  *   자동 모드에서 앞 연도를 추천했는데 당해분의 실제 공시일 ≤ 기준일이면 당해분으로 채운다. 수동 모드는 경고만.
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, fireEvent, waitFor, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, waitFor, cleanup, within } from "@testing-library/react";
 import { getDefaultPriceYear } from "@/lib/hooks/useStandardPriceLookup";
 import { recommendHousingPriceYear } from "@/lib/utils/land-price-year";
 import { StandardPriceInput } from "@/components/calc/inputs/StandardPriceInput";
 import { NonPurchaseSplitInputsBlock } from "@/components/calc/transfer/NonPurchaseSplitInputsBlock";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import { BurdenedGiftTransferSection } from "@/components/calc/inheritance/estate-card/variants/BurdenedGiftTransferSection";
+import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { SameAdjustmentPeriodSection } from "@/components/calc/transfer/SameAdjustmentPeriodSection";
 
 afterEach(() => {
   cleanup();
@@ -187,5 +190,137 @@ describe("(e) 호출부 실제 렌더 — NonPurchaseSplitInputsBlock(건물 →
     await waitFor(() => expect(onChange).toHaveBeenCalledWith({ standardPricePerSqmAtAcq: "1200" }));
     expect(years).toEqual(["2024", "2025"]);
     expect(onChange).toHaveBeenCalledWith({ standardPriceAtAcq: "120000" });
+  });
+});
+
+describe("(f) BurdenedGiftTransferSection — 양도시(증여시) 토지 칸도 증여일 기준(리뷰 보정 1)", () => {
+  it("증여일 2025-05-10 → 기본 2024 · 조회하면 2025년분(공시 2025.4.30.)으로 채운다", async () => {
+    const years = stubFetch(ROWS_EARLY);
+    const item = {
+      id: "land-1",
+      category: "real_estate_land",
+      name: "테스트 토지",
+      standardPrice: 0,
+      areaSqm: 100,
+      assumedDebtForGift: 10_000,
+      burdenedGiftTransferTax: {
+        acquisitionDate: new Date("2010-03-01"),
+        standardPriceAtAcquisition: 50_000,
+      },
+    } as unknown as EstateItem;
+    render(
+      <BurdenedGiftTransferSection
+        item={item}
+        onChange={() => {}}
+        hasOtherBurdenedGiftTransfer={false}
+        jibun="서울특별시 종로구 청진동 2"
+        transferDate="2025-05-10"
+      />,
+    );
+    const box = within(screen.getByTestId("bg-transfer-transfer-stdprice-land"));
+    const select = screen.getByTestId("bg-transfer-transfer-stdprice-land").querySelector("select") as HTMLSelectElement;
+    expect(select.value).toBe("2024");
+    fireEvent.click(box.getByRole("button", { name: "공시가격 조회" }));
+    await waitFor(() => expect(select.value).toBe("2025"));
+    expect(years).toEqual(["2024", "2025"]);
+    expect(box.getByText(/당해분을 채웠습니다/)).toBeTruthy();
+  });
+});
+
+describe("(g) 조회 중 기준일 변경 — 늦게 온 응답이 새 기준일의 연도를 덮지 않는다(리뷰 보정 2)", () => {
+  it("기준일 2025-05-10에서 조회 → 응답 전에 2024-03-01로 변경 → 연도 2023 유지·채우지 않음·다시 조회 안내", async () => {
+    const pending: Array<() => void> = [];
+    const years: string[] = [];
+    vi.stubGlobal("fetch", vi.fn((url: string) => {
+      const y = new URL(url, "http://x").searchParams.get("year") ?? "";
+      years.push(y);
+      const r = ROWS_EARLY[y];
+      return new Promise((resolve) => {
+        pending.push(() => resolve({
+          ok: true,
+          json: async () => ({ ...r, priceType: "land_price", message: `${r.year}년 개별공시지가 (원/㎡)` }),
+        }));
+      });
+    }));
+    const onPrice = vi.fn();
+    const onSuccess = vi.fn();
+    const props = {
+      propertyKind: "land" as const,
+      totalPrice: "",
+      onTotalPriceChange: () => {},
+      pricePerSqm: "",
+      onPricePerSqmChange: onPrice,
+      area: "100",
+      onAreaChange: () => {},
+      jibun: "서울특별시 종로구 청진동 2",
+      onLookupSuccess: onSuccess,
+    };
+    const view = render(<StandardPriceInput {...props} referenceDate="2025-05-10" />);
+    const select = view.container.querySelector("select") as HTMLSelectElement;
+    fireEvent.click(screen.getByRole("button", { name: "공시가격 조회" }));
+    await waitFor(() => expect(pending.length).toBe(1));
+    view.rerender(<StandardPriceInput {...props} referenceDate="2024-03-01" />);
+    await waitFor(() => expect(select.value).toBe("2023"));
+    pending.shift()!();
+    await waitFor(() => expect(pending.length).toBe(1));
+    pending.shift()!();
+    expect(await screen.findByText(/다시 조회하세요/)).toBeTruthy();
+    expect(years).toEqual(["2024", "2025"]);
+    expect(select.value).toBe("2023");
+    expect(onPrice).not.toHaveBeenCalled();
+    expect(onSuccess).not.toHaveBeenCalled();
+    expect(screen.queryByText(/당해분을 채웠습니다/)).toBeNull();
+  });
+});
+
+describe("(h) §164⑧ 직전 고시분 조회(토지) — 취득시 칸과 같은 취득당시 연도(리뷰 보정 3)", () => {
+  function stubCompact(rows: Record<string, Row>) {
+    const years: string[] = [];
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      const y = new URL(url, "http://x").searchParams.get("year") ?? "";
+      years.push(y);
+      const r = rows[y];
+      if (!r) return { ok: false, json: async () => ({ error: { message: "없음" } }) };
+      return { ok: true, json: async () => ({ ...r, priceType: "land_price" }) };
+    }));
+    return years;
+  }
+  function renderSap(acquisitionDate: string) {
+    const onChange = vi.fn();
+    render(
+      <SameAdjustmentPeriodSection
+        asset={{ ...makeDefaultAsset(1), sapEnabled: true, acquisitionDate }}
+        onChange={onChange}
+        transferDate="2025-12-01"
+        jibun="서울특별시 종로구 청진동 2"
+        assetKind="land"
+        landAreaSqm={100}
+      />,
+    );
+    fireEvent.click(screen.getByRole("button", { name: "직전 고시분 조회" }));
+    return onChange;
+  }
+  // 조정월수 파생은 YYYYMMDD 공시일을 읽는다(deriveAdjustmentMonths)
+  const COMPACT: Record<string, Row> = {
+    "2023": { price: 800, year: "2023", announcedDate: "20230428" },
+    "2024": { price: 1000, year: "2024", announcedDate: "20240430" },
+    "2025": { price: 1200, year: "2025", announcedDate: "20250430" },
+  };
+
+  it("취득일 2025-05-10 · 2025년분 공시 2025.4.30. → 취득당시 2025 · 전기 2024", async () => {
+    const years = stubCompact(COMPACT);
+    const onChange = renderSap("2025-05-10");
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect([...years].sort()).toEqual(["2024", "2025"]);
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ sapPriorStdPrice: "100000", sapAdjustMonths: "12" }));
+  });
+
+  it("2025년분 공시일 2025-05-30 > 취득일 → 고정 경계 그대로(취득당시 2024 · 전기 2023)", async () => {
+    const years = stubCompact({ ...COMPACT, "2025": { price: 1200, year: "2025", announcedDate: "20250530" } });
+    const onChange = renderSap("2025-05-10");
+    await waitFor(() => expect(onChange).toHaveBeenCalled());
+    expect(years[0]).toBe("2025");
+    expect(years.slice(1).sort()).toEqual(["2023", "2024"]);
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ sapPriorStdPrice: "80000" }));
   });
 });
