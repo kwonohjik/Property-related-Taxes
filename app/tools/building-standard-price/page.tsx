@@ -19,6 +19,9 @@ export default function BuildingStandardPricePage() {
   const [floorArea, setFloorArea] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [report, setReport] = useState<NtsReportModel | null>(null);
+  // 계산서 instance가 없는 결과(공동주택 고시 전 취득 환산 등)는 계산서가 그려지지 않으므로
+  //   결과 섹션을 인쇄에 남긴다 — 빼면 인쇄물이 빈 페이지가 된다(리뷰 2026-11-30 F-36).
+  const hasReport = (report?.instances.length ?? 0) > 0;
 
   return (
     <main className="mx-auto w-full max-w-[63rem] px-4 py-6">
@@ -54,8 +57,8 @@ export default function BuildingStandardPricePage() {
 
       {result && (
         <>
-          <section className="mt-6 print:hidden" data-testid="bsp-result">
-            <div className="mb-3 flex justify-end">
+          <section className={hasReport ? "mt-6 print:hidden" : "mt-6"} data-testid="bsp-result">
+            <div className="mb-3 flex justify-end print:hidden">
               <button
                 type="button"
                 onClick={() => window.print()}

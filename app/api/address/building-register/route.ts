@@ -1,7 +1,10 @@
 /**
  * 건축물대장(국토부 건축HUB) 자동조회 프록시 라우트 — 건물 기준시가 폼 자동채움용.
  *
- * PNU → 표제부 getBrTitleInfo(1-call) → 구조·용도·연면적·신축연도·층수 매핑 → 정규화 응답.
+ * PNU → 표제부 getBrTitleInfo(1회) → 구조·용도·연면적·신축연도·층수 매핑 → 정규화 응답.
+ * 집합건물 세대(동·호 있음)면 전유공용면적 getBrExposPubuseAreaInfo를 동+호로 1회, 0건이면 호만으로 1회 더
+ * 불러(최대 2회) 연면적을 세대 전유+공용으로 바꾼다 — 라우트 전체 호출은 최대 3회.
+ * 한 지번에 표제부가 여러 건이면 동 이름으로 1건을 고르고, 못 고르면 채우지 않는다(`pickTitleItem`).
  * env=MOLIT_RTMS_API_KEY(data.go.kr 동일 인증키, 건축HUB 활용신청 승인). 비차단(매핑 실패=warnings).
  *
  * 템플릿: app/api/address/apt-trade/route.ts (env-graceful·resultCode). 차이: 본 라우트는 _type=json.
@@ -156,6 +159,44 @@ async function fetchExposPubuseArea(
   return sumExclusiveCommonArea(r.items, dong, ho);
 }
 
+/** 표제부 페이지 크기 — 전유공용(EXPOS_MAX_ROWS)과 같은 서버 상한. 기본값(미전송)으로 다건이 잘리지 않게 한다. */
+const TITLE_MAX_ROWS = EXPOS_MAX_ROWS;
+
+/**
+ * 표제부 다건 중 평가 대상 1건 고르기 — 고를 수 없으면 경고 문구.
+ *
+ * 한 지번에 동(주건축물·부속건축물)이 여럿이면 응답이 배열로 온다. 종전에는 첫 항목을 경고 없이 썼다
+ * (리뷰 2026-11-30 F-3: [창고 48.5㎡, 공장동 2,150.32㎡]에서 창고 값이 채워짐).
+ * 건물 기준시가는 평가 대상 건물의 면적·구조·용도·신축연도로 산정하므로, 다른 동의 값을 채우면 안 된다.
+ * → 폼의 동(dong)과 표제부 dongNm이 정규화 후 1건으로 맞을 때만 그 건을 쓰고, 아니면 채우지 않는다
+ *   (재산세 ETAX 조회 `BuildingStdPriceEtaxLookupField`의 「다중 결과 자동 채움 금지」와 같은 원칙).
+ * totalCount가 받은 건수보다 크면 나머지 페이지에 같은 동이 더 있을 수 있어도, 받은 범위에서 1건으로 맞으면 쓴다.
+ */
+function pickTitleItem(
+  items: Record<string, unknown>[],
+  totalCount: number,
+  dong: string,
+): { item: Record<string, unknown> } | { warning: string } {
+  const count = Math.max(totalCount, items.length);
+  if (count <= 1 && items.length === 1) return { item: items[0] };
+  const target = toExposQueryDong(dong);
+  if (target) {
+    const matched = items.filter(
+      (it) => toExposQueryDong(String(it.dongNm ?? "")) === target,
+    );
+    if (matched.length === 1) return { item: matched[0] };
+    return {
+      warning: `이 지번의 건축물대장 표제부 ${count}건 중 입력한 동(${dong})과 맞는 건물을 하나로 정할 수 없습니다 — 구조·용도·연면적·신축연도를 직접 입력하세요.`,
+    };
+  }
+  const names = items
+    .map((it) => String(it.dongNm ?? "").trim() || "동 이름 없음")
+    .join(", ");
+  return {
+    warning: `이 지번에 건축물대장 표제부가 ${count}건(${names}${count > items.length ? " 등" : ""}) 있어 평가할 건물을 정할 수 없습니다 — 구조·용도·연면적·신축연도를 직접 입력하세요.`,
+  };
+}
+
 export async function GET(
   request: NextRequest,
 ): Promise<NextResponse<BuildingRegisterLookupResponse>> {
@@ -196,7 +237,7 @@ export async function GET(
     });
   }
 
-  // ④ getBrTitleInfo 호출(F2 동결 7파라미터 — 단건은 페이지네이션 불요)
+  // ④ getBrTitleInfo 호출(F2 동결 7파라미터 + numOfRows·pageNo — 다건 지번이 기본 페이지 크기에 잘리지 않게)
   const qs = new URLSearchParams({
     serviceKey: apiKey,
     sigunguCd: parts.sigunguCd,
@@ -205,6 +246,8 @@ export async function GET(
     bun: parts.bun,
     ji: parts.ji,
     _type: "json",
+    numOfRows: String(TITLE_MAX_ROWS),
+    pageNo: "1",
   });
 
   let res: Response;
@@ -238,7 +281,10 @@ export async function GET(
 
   // resultCode 검증("00"|"000" 성공). _type=json 경로 response.header.resultCode(실측 확인).
   const response = (json as { response?: unknown })?.response as
-    | { header?: { resultCode?: string; resultMsg?: string }; body?: { items?: { item?: unknown } } }
+    | {
+        header?: { resultCode?: string; resultMsg?: string };
+        body?: { items?: { item?: unknown }; totalCount?: number | string };
+      }
     | undefined;
   const resultCode = String(response?.header?.resultCode ?? "").trim();
   if (resultCode && resultCode !== "00" && resultCode !== "000") {
@@ -252,15 +298,24 @@ export async function GET(
 
   // envelope: response.body.items.item (단건 객체 / 다건 배열)
   const rawItem = response?.body?.items?.item;
-  const item = (Array.isArray(rawItem) ? rawItem[0] : rawItem) as
-    | Record<string, unknown>
-    | undefined;
-  if (!item) {
+  const titleItems = (
+    Array.isArray(rawItem) ? rawItem : rawItem ? [rawItem] : []
+  ) as Record<string, unknown>[];
+  if (titleItems.length === 0) {
     return NextResponse.json({
       success: false,
       warnings: ["해당 소재지의 건축물대장 표제부를 찾을 수 없습니다."],
     });
   }
+  const picked = pickTitleItem(
+    titleItems,
+    toIntOrUndef(response?.body?.totalCount) ?? titleItems.length,
+    dong,
+  );
+  if ("warning" in picked) {
+    return NextResponse.json({ success: false, warnings: [picked.warning] });
+  }
+  const item = picked.item;
 
   // ⑤ 필드 추출 + 매핑
   const strctCd = String(item.strctCd ?? "").trim();

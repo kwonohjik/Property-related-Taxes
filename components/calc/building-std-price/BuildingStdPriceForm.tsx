@@ -408,6 +408,7 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
             isCollectiveUnit={!!f.unitDong || !!f.unitHo}
             dong={f.unitDong}
             ho={f.unitHo}
+            currentFloorArea={f.floorArea}
             onAutoFill={(patch) => setF((prev) => ({ ...prev, ...patch }))}
           />
           {(!!f.unitDong || !!f.unitHo) && (
