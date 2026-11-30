@@ -179,7 +179,7 @@ export function mergeCorporateBequestExemption(
   }
   if ((allocation.corporateBequestOverflowCapped ?? 0) > 0) {
     warnings.push(
-      `상속인의 과세가액 상당액이 음수(장례비·채무 부담이 받은 재산보다 큼)여서 영리법인 유증 몫을 ${allocation.corporateBequestOverflowCapped!.toLocaleString()}원 줄여 산출세액 안으로 맞췄습니다(영리법인 비율 상한 100%). 이 처리의 해석례는 확인 필요입니다.`,
+      `상속인의 과세가액 상당액이 음수(장례비·채무 부담이 받은 재산보다 큼)여서 영리법인 유증 몫을 ${allocation.corporateBequestOverflowCapped!.toLocaleString()}원 줄여 산출세액 안으로 맞췄습니다(영리법인 비율 상한 100%). 상속인 순재산이 0인 경우는 국세청 재삼46014-434(순재산 점유비율)와 같은 결과이나, 순재산이 음수인 경우를 직접 다룬 해석례는 없어 확인 필요입니다.`,
     );
   }
 
