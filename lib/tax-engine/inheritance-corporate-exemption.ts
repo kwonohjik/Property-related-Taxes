@@ -214,3 +214,17 @@ export function buildPerCorporateDetail(
     shareholderPayments,
   };
 }
+
+/**
+ * 별지 9호 ㊱ 면제분 납부세액(합계액) = Σ 부표 5 ⑪ — **유증분 면제가 있는 영리법인만**
+ * (서식 작성방법: 「유증 등」 재산가액·면제세액 기준. 사전증여 전용 영리법인은 §28 공제라 제외 — 계획서 §10).
+ * 신고서 ㊱·㊲·㊶, 결과 카드, **신고불성실가산세 기준 금액**(`inheritance-tax.ts` STEP 12.6)이 같은 값을 쓰도록 단일 소스로 둔다.
+ */
+export function bequestExemptedPayableTotal(
+  corporateExemption: Pick<CorporateExemptionResult, "perCorporateBreakdown"> | undefined,
+  perHeir: Record<string, { corporateBequestExemption?: number } | undefined> | undefined,
+): number {
+  return (corporateExemption?.perCorporateBreakdown ?? [])
+    .filter((d) => (perHeir?.[d.corporateId]?.corporateBequestExemption ?? 0) > 0)
+    .reduce((s, d) => s + d.shareholderPayments.reduce((t, x) => t + x.paymentAmount, 0), 0);
+}

@@ -19,6 +19,7 @@
  */
 
 import { format, parseISO } from "@/lib/tax-engine/utc-date";
+import { bequestExemptedPayableTotal } from "@/lib/tax-engine/inheritance-corporate-exemption";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import type {
   FilingFormRow,
@@ -113,10 +114,7 @@ export function buildDecedentAddressText(addr?: AddressValue): string {
  * 신고서 ㊶과 결과 카드 「납부할 세액 (별지9호 ㊶)」이 같은 값을 쓰도록 단일 소스로 둔다(IG-082).
  */
 export function bequestCorporateExemptedPayable(result: InheritanceTaxResult): number {
-  const perHeir = result.heirAllocationResult?.perHeir ?? {};
-  return (result.corporateExemption?.perCorporateBreakdown ?? [])
-    .filter((d) => (perHeir[d.corporateId]?.corporateBequestExemption ?? 0) > 0)
-    .reduce((s, d) => s + d.shareholderPayments.reduce((t, x) => t + x.paymentAmount, 0), 0);
+  return bequestExemptedPayableTotal(result.corporateExemption, result.heirAllocationResult?.perHeir);
 }
 
 export function buildFilingForm9Data(
