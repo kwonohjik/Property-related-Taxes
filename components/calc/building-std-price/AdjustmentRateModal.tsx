@@ -334,7 +334,8 @@ export function AdjustmentRateModal({
               name="intel"
               tone="violet"
               layout="inline"
-              value={draft.intelligentBuildingGrade ?? ""}
+              // 주거면 엔진이 지능형을 무시한다 — 남은 등급을 선택된 채 보이지 않게 「없음」으로 표시(적용 시에도 뺀다)
+              value={adjCtx.isResidential ? "" : (draft.intelligentBuildingGrade ?? "")}
               onChange={(v) =>
                 setDraft((d) => {
                   // 「없음」은 키를 지운다 — undefined 로 남기면 칩이 「특성 1개」로 센다(F-46)
@@ -474,7 +475,10 @@ export function AdjustmentRateModal({
               size="sm"
               disabled={ratioError !== null}
               onClick={() => {
-                onApply(scopedDraft, residential, apartment);
+                // 주거면 지능형 키를 빼고 돌려준다 — 남기면 칩 「특성 N개」가 엔진이 무시하는 항목까지 센다
+                const applied = { ...scopedDraft };
+                if (adjCtx.isResidential) delete applied.intelligentBuildingGrade;
+                onApply(applied, residential, apartment);
                 onOpenChange(false);
               }}
             >

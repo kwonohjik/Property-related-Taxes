@@ -77,6 +77,23 @@ describe("F-5 모달 — 주거용이면 지능형 등급을 고를 수 없다",
     renderModal({ isResidential: false, usageYear: 2026, usageNo: 2 });
     expect(radio("1·2등급 (120)").disabled).toBe(true);
   });
+
+  // 리뷰 보정: 예전에 고른 등급이 draft 에 남으면 비활성 라디오가 선택된 채 보이고, 적용 시 그 키가
+  // 저장돼 칩 「특성 N개」가 엔진이 무시하는 항목까지 셌다(금액 0원 영향).
+  it("주거인데 예전 등급이 남아 있으면 「없음」이 선택돼 보이고, 적용 시 그 키를 빼고 돌려준다", () => {
+    const onApply = renderModal({ initial: { intelligentBuildingGrade: "1-2", houseTypeTier: 17 }, usageYear: 2026, usageNo: 2 });
+    expect(radio("1·2등급 (120)").checked).toBe(false);
+    expect((screen.getAllByRole("radio", { name: "없음" })[0] as HTMLInputElement).checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "적용" }));
+    expect(onApply.mock.calls[0][0]).toEqual({ houseTypeTier: 17 });
+  });
+
+  it("역방향 가드 — 비주거면 예전 등급을 그대로 돌려준다", () => {
+    const onApply = renderModal({ initial: { intelligentBuildingGrade: "1-2" }, usageYear: 2026, usageNo: 28 });
+    expect(radio("1·2등급 (120)").checked).toBe(true);
+    fireEvent.click(screen.getByRole("button", { name: "적용" }));
+    expect(onApply.mock.calls[0][0]).toEqual({ intelligentBuildingGrade: "1-2" });
+  });
 });
 
 describe("F-6 모달 미리보기 = 엔진 조정률 (용도번호 판정 공유)", () => {
