@@ -526,13 +526,14 @@ export function suggestFarmingAssetValue(
 }
 
 // ============================================================
-// A-9: 동거주택 공시가격 후보 §23의2 (필드 #3)
+// A-9: 동거주택 후보 §23의2 (필드 #3)
 // ============================================================
 
 export interface CohabitHouseCandidate {
   itemId: string;
   name: string;
-  stdPrice: number;
+  /** 상속주택가액 — 상속재산 평가액(getValuatedAmount, §60 시가 우선) */
+  houseValue: number;
 }
 
 export interface CohabitHouseCandidates {
@@ -550,12 +551,15 @@ export interface CohabitHouseCandidates {
 /**
  * 동거주택 §23의2 후보 자산 도출.
  * - 주택 카테고리(real_estate_apartment·real_estate_building)
- * - standardPrice 1원 이상
+ * - 상속재산 평가액 1원 이상 — §23의2① 「상속주택가액」. deriveCohabitHouseStdPrice와 같은 기준
+ *   (종전 standardPrice 고정은 시가만 입력한 주택을 후보에서 뺐다)
  * - isCohabitant=true 상속인 존재 (관계 필터 없음 — UI showCohabitant가 적격성 담당)
  */
 export function suggestCohabitHouseCandidates(
   estateItems: EstateItem[],
   heirs: Heir[],
+  /** 상속개시일 — 평가기준일 (getValuatedAmount와 같은 값) */
+  deathDate?: string,
 ): CohabitHouseCandidates {
   // Phase 2: 관계 필터 제거 → isCohabitant=true 전체 (G5 손자녀·대습배우자 포함)
   const hasCohabitantChild = heirs.some(
@@ -569,16 +573,14 @@ export function suggestCohabitHouseCandidates(
     ) {
       continue;
     }
-    if (
-      typeof item.standardPrice !== "number" ||
-      item.standardPrice <= 0
-    ) {
+    const houseValue = getValuatedAmount(item, deathDate);
+    if (houseValue <= 0) {
       continue;
     }
     candidates.push({
       itemId: item.id,
       name: item.name || "(자산명 미입력)",
-      stdPrice: item.standardPrice,
+      houseValue,
     });
   }
   return {
