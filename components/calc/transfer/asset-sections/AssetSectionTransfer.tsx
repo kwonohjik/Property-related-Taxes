@@ -9,6 +9,7 @@ import { TransferModeBlock } from "../TransferModeBlock";
 import { isExprValuationEligibleAssetKind } from "@/lib/tax-engine/expropriation-scope";
 import { CompanionSaleModeBlock, saleModeBlockShowsStdPrice, toPropertyKind, type BundledSaleMode } from "../CompanionSaleModeBlock";
 import { SellingStdPriceField } from "../SellingStdPriceField";
+import { RelatedPartySalePriceSection } from "../RelatedPartySalePriceSection";
 import {
   sellingStdPriceInScope,
   sellingStdPriceInputElsewhere,
@@ -196,6 +197,9 @@ export function AssetSectionTransfer({
           onStandardPricePerSqmAtTransferChange={(v) => onChange({ standardPricePerSqmAtTransfer: v })}
         />
       )}
+
+      {/* 특수관계인 가격 조정(§96③) — 양도가액을 정한 직후(계산 순서). 첫 자산만 · 범위 밖이면 이유 한 줄 */}
+      <RelatedPartySalePriceSection asset={asset} onChange={onChange} isPrimary={isPrimary !== false} />
 
       {showSellingStdPrice && (
         <SellingStdPriceField

@@ -667,3 +667,47 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 
 - F-1 해소: `buildStockScenarioB`가 취득원인을 매매로 되돌리기 전에 원래 입력으로 취득측 구조 범위를 본다(엔진 직접 호출에서 이월과세 × 취득측 조정이 조용히 가산되던 우회 차단). anchor `stock-engine.anchor.test.ts` 2건.
 - 미결(사용자 결정): 취득측 상장주식 차단이 «양도 거래 장소(`isOnMarketTransaction`)»로 판정된다 — 취득 거래 장소는 입력받지 않는다. (a) 상장 취득측 일괄 차단 + 문구 수정 / (b) 취득 거래 장소 입력 신설.
+
+## PR-4 구현 기록 — 양도세 마법사 UI ①②③④⑤⑥⑧⑬ (2026-12-02)
+
+### 구현 요지
+- **단일 소스**: 범위·평가 술어는 PR-2의 `evaluateRelatedPartyPrice`(⑫·route와 같은 함수)다. 이 함수가 받는 것은 API 본문 모양이라, 폼 쪽은 ④가 실제로 보내는 본문을 그대로 넣는다 — 폼 → 본문 조건을 따로 복제하면(다필지·지분·겸용·재개발 등 20여 키) 한 곳만 빠져도 「⑧은 통과, ⑫는 차단」 모순이 생긴다.
+  - ④ 본문 조립을 `buildTransferTaxRequestBody`(동기·순수)로 꺼내고 `callTransferTaxAPI`는 그것을 POST만 한다(동작 불변). 파일: `lib/calc/transfer-tax-api.ts`.
+  - 폼 단위 판정 `lib/calc/related-party-price-form-scope.ts`(`relatedPartyFormScope`)를 ⑤ 안내 · ⑥ 사이드바 · ⑧ validate가 함께 쓴다. 본문 한 번 조립에 약 0.08ms(500회 평균 실측)라 렌더·검증마다 불러도 부담이 없다.
+- **④ 전송 조건**: 상대방이 `none`(미선택·옛 저장본 포함)이면 그 쪽 키를 하나도 싣지 않는다. 골랐으면 그 상대방에 쓰이는 칸만 싣는다(남은 숨은 정당한 사유·소득처분은 싣지 않는다). 범위 밖 구조는 **키를 조용히 떼지 않고** 싣는다 — ⑧(`validateRelatedPartyPrice`)이 같은 술어로 먼저 막고, 놓쳐도 ⑫가 400으로 막는다. 첫 자산만 싣는다(컴패니언·다건 payload는 싣지 않는다).
+- **막다른 길 없음**: 범위 밖 구조에서 상대방이 `none`이면 섹션은 이유 한 줄만 보이고, 이미 상대방을 골라 둔 폼(⑧이 막는 상태)은 라디오를 그려 「해당 없음」으로 되돌릴 수 있다. 취득측 상속·증여·이월과세 취득은 섹션도 안내도 없다(양도측 섹션이 구조 사유를 맡는다), 환산·감정·매매사례 취득은 한 줄로 알린다.
+- **다건**: 다건 ④·⑭는 이 입력을 옮기지 않으므로 `validateMultiSupportedMode`가 상대방을 고른 자산을 막는다(⑫ `MULTI_REJECT_RULES`와 같은 문구).
+- **위치(계산 순서)**: 양도측 `AssetSectionTransfer`의 양도가액 칸 바로 뒤 · 취득측 `AssetSectionAcquisition`의 취득원인·취득가액 섹션 바로 뒤(`CompanionAcqPurchaseBlock`은 건드리지 않는다). tone: 양도측 emerald · 취득측 amber.
+
+### 14지점 (이번 PR)
+| 지점 | 파일 |
+|---|---|
+| ① 폼 상태 | `lib/stores/calc-wizard-asset-related-party-price.ts`(`RelatedPartyPriceFormSlice`) → `AssetForm extends` |
+| ② initial | 같은 파일 `RELATED_PARTY_PRICE_DEFAULTS` → `calc-wizard-asset-factory.ts` spread |
+| ③ normalize | 같은 파일 `migrateRelatedPartyPriceFields` → `calc-wizard-asset-migrate.ts` 한 줄 |
+| ④ API 변환 | `lib/calc/related-party-price-payload.ts` → `transfer-tax-api.ts` 본문 끝 spread |
+| ⑤ UI | `RelatedPartySalePriceSection.tsx` · `RelatedPartyAcqPriceSection.tsx` · `related-party-price/` |
+| ⑥ 사이드바 | `transfer-per-asset-summary-related-party.ts` → `transfer-per-asset-summary.ts`(조정 후 양도가액·취득가액 · 조정 없으면 종전 값) · `acqNote` 문구 |
+| ⑧ validate | `transfer-tax-validate-related-party-price.ts` → `transfer-tax-validate-asset.ts` 한 줄(첫 자산) · `multi-transfer-tax-validate.ts` |
+| ⑬ body spread | `callTransferTaxAPI` ← `buildTransferTaxRequestBody` 끝 `...buildRelatedPartyPricePayload(primary)` |
+| ⑦ 결과 | **PR-5** |
+| ⑨⑩⑪⑫⑭ | PR-2 완료(이번 PR 무변경) |
+- 400 응답 한국어 라벨: `transfer-tax-error-format.ts`에 rp 키 10개 추가(와이어 경로 노출 방지).
+- `computeTransferSummary`(`calc-wizard-store.ts`)는 화면 소비처가 없어(components/calc/transfer/CLAUDE.md) 바꾸지 않았다.
+
+### anchor (이번 PR)
+- `__tests__/calc/related-party-price-form.anchor.test.ts`(13) — 교재 X·Y·B·C·D를 **폼 상태 → ④ 본문 → route**로 실측(총 납부세액 47,245,000 / 173,646,000 / 82,357,000 / 144,606,000 / 203,247,000 = PR-0 probe 표와 일치), ⑥ 사이드바 6.5억·3.5억, ④ 미전송·3중 패턴, `callTransferTaxAPI` 본문 ≡ 빌더.
+- `__tests__/calc/related-party-price-parity.anchor.test.ts`(50) — **⑧ ↔ ⑫ ↔ route 격자**(폼 변형 37종: 정상·필수 누락·연혁 하한 전후·구조 차단 12종·취득측 전용 차단 6종·양쪽). 같은 폼에서 ⑧ 차단 ≡ ⑫ rp 이슈 ≡ route 400 rp 칸이고 ⑧의 첫 이슈 칸이 ⑫ 이슈 목록에 있다. 상대방 `none`이면 어떤 구조에서도 ⑧이 막지 않는다(회귀 0).
+- `__tests__/components/related-party-price-sections.test.tsx`(13) · `__tests__/stores/related-party-price-migrate.test.ts`(4).
+- 뮤테이션 실측(이번 PR 테스트 76건 중 실패 수): ⑧ 항상 통과 28 · ④ 양도측 미전송 19 · ④ 취득측 미전송 7 · ⑥ 조정 미반영 2 · ⑤ 구조 판정 제거 2.
+
+### 브라우저 확인 (Playwright throwaway probe, 삭제함)
+- 토지 단건 시드 → ② 양도정보·③ 취득정보 섹션 노출 · 양도측 특수관계인(개인)+시가 5억 → 미리보기 650,000,000 · 취득측 +증여세 과세받음 → 350,000,000 · 사이드바 양도가액 650,000,000 / 취득가액 350,000,000(「가격 조정 반영」) · Network 본문에 rp 키 6개(양도 2 + 취득 3 + 본문 거래대가 원값) · 결과 총 납부세액 82,357,000(양도차익 300,000,000). 결과의 신고서 양식 표 양도가액·취득가액 칸(1,000,000,000 / 700,000,000)은 아직 조정 전 값으로 보인다 — ⑦(PR-5) 대상.
+
+### 남은 것
+- ⑦ 결과 카드·신고서·PDF 산식(PR-5) · 주식 UI(PR-6) · E2E·브라우저(PR-7) · 이력 불러오기(PR-8).
+- `lib/calc/transfer-tax-api.ts`는 본 PR로 772줄이다(≥750 위험 구간 · 한도 800 이내). 640줄짜리 본문 함수라 분리는 별도 PR 대상이다.
+
+### PR-4 리뷰 반영 (2026-12-02)
+- 고침(안내·문구, 세액 불변): 양도측 시가 hint를 상대방별로 분리 — 특수관계법인(§96③1호)은 「법인세법 §52에 따른 시가」, 그 밖은 상증법 §60~§66(소득세법 MST 280405 §96③ 원문 대조) · 취득측 안내를 특수관계법인이면 「법인세법 §67 처분금액은 계산에서 더합니다」로(증여재산가액 아님) · 「모름」 고지 중복 제거(leaf 문구가 이미 확인 필요를 담으면 생략) · `ScopeNote`를 `ToneCard`로 · 시가 칸 이름을 「양도 당시 시가」·「취득 당시 시가」로 구분 · 옵션 문구 「§96③2호 가목」 → 「§96③2호」(가목·나목 구분은 2026.1.1. 시행분부터라 2017~2025 양도분에 맞지 않음).
+- 안 고침(사용자 판단): ① Q-3 승인안 「2호 나목(2026.1.1. 이후 비특수관계 법인 + 소득처분) ⑧ 차단 + 안내」 미구현 — 상대방이 법인인지 판별할 칸을 새로 둘지·안내만 할지 결정 필요 ② 취득측 특수관계법인의 시가 칸이 계산에 쓰이지 않는데 leaf(`related-party-price-adjustment.ts`)가 필수로 요구 — PR-1/PR-2 계약(leaf·⑫·⑧ 동시 변경) 문제라 이 PR에서 바꾸지 않음. 화면은 hint로 「계산에 쓰이지 않음」을 알린다.

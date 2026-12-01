@@ -41,6 +41,7 @@ import { NonHousingConversionExpandedPanel } from "../NonHousingConversionSectio
 import { DepreciationField } from "../DepreciationField";
 import { fractionalEntryBlockedReason as fractionalEntryBlockedReasonOf } from "./fractional-entry-gate";
 import { bgIgnoresCommercialEstimated } from "@/lib/calc/bg-asset-acq-mode-scope";
+import { RelatedPartyAcqPriceSection } from "../RelatedPartyAcqPriceSection";
 
 interface Props {
   asset: AssetForm;
@@ -210,6 +211,9 @@ export function AssetSectionAcquisition({
         hasCompanions={hasSiblings}
         isFractionalSplit={splitMode === "fractional"}
       />
+
+      {/* 특수관계인 가격 조정(영 §163⑩) — 취득원인·취득일·취득가액을 정한 직후(계산 순서). 첫 자산만 · 매매 + 실지거래가액일 때만 */}
+      <RelatedPartyAcqPriceSection asset={asset} onChange={onChange} isPrimary={isFirst} />
 
       {/* 신축주택 — 부수토지 한도 산정 섹션 (영 §154⑦) */}
       {isNewConstruction && asset.assetKind === "housing" && (

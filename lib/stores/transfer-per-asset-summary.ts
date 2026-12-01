@@ -66,6 +66,7 @@ import { isPlainLumpSumAsset } from "./transfer-per-asset-summary-helpers";
 import { canApportion } from "./transfer-per-asset-summary-helpers";
 import { computeApportionedSaleMap } from "./transfer-per-asset-summary-helpers";
 import { previewStdPriceAtTransfer } from "./transfer-per-asset-summary-helpers";
+import { relatedPartySummaryPrices } from "./transfer-per-asset-summary-related-party";
 
 export interface TransferAssetSummaryRow {
   assetId: string;
@@ -97,6 +98,8 @@ export interface TransferAssetSummaryRow {
    * (예: 「주택분 양도 없음 (채무 귀속: 상가)」). 비과세가 아니라 «양도 여부»다. 없으면 undefined.
    */
   saleTransferNote?: string;
+  /** 취득가액 보조 문구 — 특수관계인 가격 조정(영 §163⑩) 가산 후 값일 때 */
+  acqNote?: string;
   /** < 1 이면 지분 단계취득 → «지분 N%» 라벨 */
   ownershipRatio: number;
 }
@@ -114,6 +117,8 @@ export function computeTransferPerAssetSummary(
   // ④와 같은 입력 — 화면에 없는 총 양도비·꺼진 자산 양도비는 합계에도 넣지 않는다(O-9).
   const formData = withInScopeTransferExpenses(formDataInput);
   const isSingle = formData.assets.length === 1;
+  // 특수관계인 가격 조정(§96③·영 §163⑩) — 입력만으로 계산되는 조정 후 가액. ⑧·⑫와 같은 술어, 첫 자산만(④가 첫 자산만 싣는다).
+  const rpAdj = relatedPartySummaryPrices(formData);
   const bundledResult = result?.mode === "bundled" ? result : null;
   const singleResult = result?.mode === "single" ? result.result : null;
   // 겸용주택(§160①단서)은 별도 mode "mixed-use"(MixedUseGainBreakdown) — single/bundled 어디에도
@@ -333,6 +338,11 @@ export function computeTransferPerAssetSummary(
       salePrice = parseRaw(a.actualSalePrice);
     }
 
+    // 특수관계인 가격 조정 — 조정 후 양도가액(법 §96③ 본문: 그 가액을 양도 당시의 실지거래가액으로 본다)
+    const rpSale = i === 0 ? rpAdj?.sale : undefined;
+    if (rpSale !== undefined) salePrice = rpSale;
+    const rpAcq = i === 0 ? rpAdj?.acq : undefined;
+
     /**
      * §166 재개발·입주권 — 계산 후 합계 취득가액·필요경비 (C1-04).
      *
@@ -355,6 +365,8 @@ export function computeTransferPerAssetSummary(
     // ── 취득가액 ──
     const acqSource = directAcqRaw(a);
     let acqPrice = fractional ? applyRatio(acqSource.value, ratio) : acqSource.value;
+    // 특수관계인 가격 조정 — 거래대가에 증여재산가액 등을 더한 조정 후 취득가액(영 §163⑩, 실지거래가액·매매 취득만 — 범위 밖이면 rpAcq가 없다)
+    if (rpAcq !== undefined) acqPrice = rpAcq;
     // 미확정 파트·필지가 있으면 계산 후 확정 — 부분합을 총액으로 표시하지 않는다.
     let acqPending = acqSource.pending;
     /** 아래 분기가 이미 감가상각비를 공제한 값을 내는가(일반건물 카드 합) — 이중 공제 방지. */
@@ -533,7 +545,7 @@ export function computeTransferPerAssetSummary(
         // ⑥ §164⑧ 동일조정기간 환산 — 사이드바 추정도 엔진과 **같은 leaf**를 쓴다.
         //    안 쓰면 취득·양도 기준시가가 같은 구간에서 사이드바만 「양도차익 0」을 보여준다.
         const stdTransfer = previewStdPriceAtTransfer(a, formData.transferDate);
-        const sale = parseRaw(a.actualSalePrice);
+        const sale = rpSale ?? parseRaw(a.actualSalePrice);
         acqPrice =
           stdAcq > 0 && stdTransfer > 0 && sale > 0
             ? calculateEstimatedAcquisitionPrice(sale, stdAcq, stdTransfer)
@@ -691,7 +703,8 @@ export function computeTransferPerAssetSummary(
       acqPending,
       expensePending,
       saleIsApportioned,
-      ...(saleTransferNote ? { saleTransferNote } : {}),
+      ...(saleTransferNote ? { saleTransferNote } : rpSale !== undefined ? { saleTransferNote: "가격 조정 반영" } : {}),
+      ...(rpAcq !== undefined ? { acqNote: "가격 조정 반영" } : {}),
       ownershipRatio: ratio,
     };
   });

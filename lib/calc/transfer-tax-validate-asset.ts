@@ -39,6 +39,7 @@ import { validateHousingExprAsset } from "./transfer-tax-validate-expropriation"
 import { validateSplitLandExprAsset } from "./transfer-tax-validate-expropriation";
 import { validateRentalHousingException } from "./transfer-tax-validate-rental-exception";
 import { validateDepreciation } from "./transfer-tax-validate-depreciation";
+import { validateRelatedPartyPrice } from "./transfer-tax-validate-related-party-price";
 import { validateHousingExcessSplitInputs } from "./transfer-tax-validate-housing-excess";
 import { appurtenantCardsZoneError } from "./transfer-tax-validate-housing-excess";
 import { validateSeparateLandDateRequired } from "./separate-land-date-required";
@@ -455,6 +456,12 @@ export function validateAssetEntry(
   // ⑧ §97③ 감가상각비 — 입력 가능 구조인지 · 취득가액 한도 (⑤ 게이트와 같은 술어 `depreciation-scope.ts`)
   const depreciationError = validateDepreciation(a, label, { isSingleAsset: form.assets.length === 1 });
   if (depreciationError) return depreciationError;
+
+  // ⑧ 특수관계인 등 고가양도·저가양수 가격 조정(§96③·영 §163⑩) — ④가 첫 자산만 싣는다. ⑫·route와 같은 술어(`evaluateRelatedPartyPrice`)
+  if (index === 0) {
+    const relatedPartyError = validateRelatedPartyPrice(form, label);
+    if (relatedPartyError) return relatedPartyError;
+  }
 
   // ⑧ 겸용주택 양도가액 안분 방식(계약서 구분·감정가액) — ⑤ `MixedUseSaleSplitSection`·④와 같은 범위 술어
   const mixedSaleSplitError = validateMixedSaleSplit(a, label, form);

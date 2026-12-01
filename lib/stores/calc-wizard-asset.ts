@@ -70,6 +70,7 @@ import type { SplitAcquisitionFormSlice } from "./calc-wizard-asset-split-acq";
 import type { AcqPriceConversionFormSlice } from "./calc-wizard-asset-acq-conversion";
 import type { RentalHousingExceptionFormSlice } from "./calc-wizard-asset-rental-exception";
 import type { PreDeemedPurchaseFormSlice } from "./calc-wizard-asset-pre-deemed-purchase";
+import type { RelatedPartyPriceFormSlice } from "./calc-wizard-asset-related-party-price";
 import type { LandPriceFill } from "@/lib/utils/land-price-year";
 /** 조회 기록(`${칸}LookupFill`)을 남기는 토지 공시지가 칸 — 형제 경로가 그 칸의 채운 연도를 읽는 곳만 */
 export type LandPriceFillField =
@@ -94,7 +95,7 @@ export type LandPriceFillKey<F extends LandPriceFillField = LandPriceFillField> 
  */
 export type LandPriceLookupFillSlice = { [F in LandPriceFillField as LandPriceFillKey<F>]?: LandPriceFill };
 
-export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice, InheritanceAcquisitionFormSlice, NblOtherFormSlice, GeneralBuildingFormSlice, PartialAreaApportionFormSlice, NblJudgmentFormSlice, CommercialBuildingFormSlice, UsageConversionFormSlice, SellingHouseOriginFormSlice, HousingExcessFormSlice, SplitAcquisitionFormSlice, AcqPriceConversionFormSlice, RentalHousingExceptionFormSlice, PreDeemedPurchaseFormSlice, LandPriceLookupFillSlice {
+export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice, InheritanceAcquisitionFormSlice, NblOtherFormSlice, GeneralBuildingFormSlice, PartialAreaApportionFormSlice, NblJudgmentFormSlice, CommercialBuildingFormSlice, UsageConversionFormSlice, SellingHouseOriginFormSlice, HousingExcessFormSlice, SplitAcquisitionFormSlice, AcqPriceConversionFormSlice, RentalHousingExceptionFormSlice, PreDeemedPurchaseFormSlice, RelatedPartyPriceFormSlice, LandPriceLookupFillSlice {
   assetId: string;
   assetLabel: string;
   /**
