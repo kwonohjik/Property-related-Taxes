@@ -18,6 +18,7 @@ import type {
   DonorRelation,
   GiftDonorRelation,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
 
 /** Heir.relation이 비상속인(수유자·영리법인)인지 판정 */
 export function isNonHeirRelation(relation: HeirRelation): boolean {
@@ -36,6 +37,9 @@ export function deriveIsHeirFromHeir(h: Heir): boolean {
   // 사전증여 경로엔 그 예외가 없어 합산기간이 10년이 아니라 5년으로 잡혔다
   // (inheritance-gift-common.ts `gift.isHeir ? 10 : 5`). 두 층의 술어를 일치시킨다.
   if (h.substituteGroupId != null) return true;
+  // 상속포기자(직계비속·직계존속 isHeir===false)도 상속인 — 상증법 §2 4호 · 재삼46014-1092(증여받은
+  //   상속인이 상속을 포기해도 증여재산 가산). §13①1호 10년(5년 아님). 엔진 `isRenouncedHeir`와 같은 술어.
+  if (isRenouncedHeir(h)) return true;
   if (h.isHeir !== undefined) return h.isHeir;
   return !isNonHeirRelation(h.relation);
 }
