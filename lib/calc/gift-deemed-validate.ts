@@ -10,8 +10,10 @@ import { validateActiveSameClauseRows } from "./gift-deemed-43-2";
 import {
   bondNeedsConversionInputs,
   convertibleStockNeedsRatioInputs,
+  MERGER_UNDER_RATIO_MESSAGE,
   mergerMajorFaceValueMessage,
   mergerSplitUsesNetAssetRatio,
+  mergerUnderRatioValid,
   trustLifetimeInputsComplete,
   trustNeedsIncomeGiftDate,
   trustNeedsPrincipalGiftDate,
@@ -144,7 +146,8 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
         // 「상증령」§28② — 1% 미만 수증자는 액면가 3억 기준으로 대주주등을 가린다(⑫ 거울 · 판정은 엔진 헬퍼)
         {
           const sh = buildMergerShareholders(form);
-          const undecided = sh.overvalued.find((k) => k.shares > 0 && judgeMergerRecipientMajor(sh, k) === undefined);
+          if (sh.isNewCompanyMerger && !mergerUnderRatioValid(sh.underExchangeRatio)) return MERGER_UNDER_RATIO_MESSAGE;
+          const undecided = sh.overvalued.find((k) => k.shares > 0 && judgeMergerRecipientMajor(sh, k, parseAmount(form.mrgPostMergerTotalShares)) === undefined);
           if (undecided) return mergerMajorFaceValueMessage(undecided.name);
         }
       } else {

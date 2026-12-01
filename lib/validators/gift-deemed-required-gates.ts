@@ -34,6 +34,14 @@ export function mergerMajorFaceValueMessage(name: string): string {
   return `${name.trim() || "주주"}는 특수관계인 포함 지분이 1% 미만이라 대주주등인지 액면가액 3억원 기준으로 가려야 합니다 — 1주당 액면가액을 입력하세요 (상증령 §28②)`;
 }
 
+/** 신설합병 — 과소평가법인 합병전→신설법인 교부 환산비가 유효한지(⑧·⑫ 공통) */
+export function mergerUnderRatioValid(ratio: { numer: number; denom: number } | undefined): boolean {
+  return !!ratio && ratio.numer > 0 && ratio.denom > 0;
+}
+
+export const MERGER_UNDER_RATIO_MESSAGE =
+  "신설합병이면 과소평가법인 교부 환산비(합병 전 몇 주당 신설법인 몇 주)를 입력하세요 — 신설법인 대주주등 판정(상증령 §28②)에 필요합니다";
+
 /** §39①3호 전환주식 고가 — 가목(실권주 재배정) 외 갈래는 두 시점 모두 비율 인자(분자·분모)가 필요하다 */
 export function convertibleStockNeedsRatioInputs(direction: string | undefined, subType: string | undefined): boolean {
   return direction === "high" && subType !== "forfeited_realloc";
