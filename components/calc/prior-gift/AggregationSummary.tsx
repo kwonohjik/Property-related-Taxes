@@ -8,16 +8,29 @@
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { applyCorporateGiftTaxFallback } from "@/lib/calc/prior-gift-auto-tax";
+import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export function AggregationSummary({
-  gifts,
+  gifts: inputGifts,
   mode,
+  deathDate,
 }: {
   gifts: PriorGift[];
   mode: "inheritance" | "gift";
+  /** 상속세 모드 — 상속개시일. 있으면 §13 합산 기간(상속인 10년·비상속인 5년) 밖 증여를 합계에서 뺀다. */
+  deathDate?: string;
 }) {
-  if (gifts.length === 0) return null;
+  if (inputGifts.length === 0) return null;
+
+  // 상속세 모드: §13 합산 기간 밖 증여는 과세가액에 가산되지 않고 §28 공제 대상도 아니다.
+  // 엔진 STEP 4와 같은 isWithin13Cutoff(단일 진실)로 거른다. 상속개시일이 없으면 기간을 가릴 수 없어 전부 합산한다.
+  const outOfWindow =
+    mode === "inheritance" && deathDate
+      ? inputGifts.filter((g) => !isWithin13Cutoff(g, deathDate))
+      : [];
+  const gifts = outOfWindow.length > 0 ? inputGifts.filter((g) => !outOfWindow.includes(g)) : inputGifts;
+  const outOfWindowTotal = outOfWindow.reduce((s, g) => s + g.giftAmount, 0);
 
   const total = gifts.reduce((s, g) => s + g.giftAmount, 0);
   // §28 공제 대상은 제척기간이 «만료되지 않은» 회차뿐이다 — 엔진과 같은 술어로 거른다.
@@ -27,7 +40,7 @@ export function AggregationSummary({
     .filter((g) => g.giftTaxTimeBarred !== true)
     .reduce((s, g) => s + g.giftTaxPaid, 0);
 
-  if (total === 0) return null;
+  if (total === 0 && outOfWindowTotal === 0) return null;
 
   const heirTotal =
     mode === "inheritance"
@@ -80,6 +93,15 @@ export function AggregationSummary({
             </>
           )}
         </>
+      )}
+      {outOfWindow.length > 0 && (
+        <div
+          data-testid="prior-gift-out-of-window"
+          className="flex justify-between text-xs text-indigo-700 dark:text-indigo-400"
+        >
+          <span>합산 기간 밖 {outOfWindow.length}건 (가산 제외)</span>
+          <span>{formatKRW(outOfWindowTotal)}</span>
+        </div>
       )}
       <div className="flex justify-between text-xs font-bold text-indigo-800 dark:text-indigo-200 border-t border-indigo-200 dark:border-indigo-700 pt-2">
         <span>증여가액 총합</span>

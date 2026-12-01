@@ -272,7 +272,7 @@ export function PriorGiftInput({
         사전증여 추가
       </button>
 
-      <AggregationSummary gifts={gifts} mode={mode} />
+      <AggregationSummary gifts={gifts} mode={mode} deathDate={currentDeathDate} />
     </div>
   );
 }
