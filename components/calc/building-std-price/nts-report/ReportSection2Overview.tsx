@@ -40,8 +40,26 @@ export function ReportSection2Overview({ inst }: { inst: NtsReportInstance }) {
               <td className={TD}>{joinParts(parts, (p) => idx2(p.structureIndex))}</td>
               <td className={TD}>{inst.usageSummary ?? ""}</td>
               <td className={TD}>{inst.usageIndexSummary ?? ""}</td>
-              <td className={`${TD} ${AMOUNT_CELL}`}>{inst.landAreaM2 ? `${inst.landAreaM2}㎡` : ""}</td>
-              <td className={`${TD} ${AMOUNT_CELL}`}>{fmt(inst.landPricePerM2)}</td>
+              {inst.landParcels ? (
+                <>
+                  {/* 다필지(상속·증여) — 필지마다 ③④ 한 줄. 서식 ③ 칸은 3행이지만 필지 수를 자르지 않는다(합계 = 전 필지 합). */}
+                  <td className={`${TD} ${AMOUNT_CELL}`} data-testid="nts-bsp-2-no3">
+                    {inst.landParcels.map((r, i) => (
+                      <div key={i} data-testid={`nts-bsp-2-no3-${i}`}>{r.areaM2}㎡</div>
+                    ))}
+                  </td>
+                  <td className={`${TD} ${AMOUNT_CELL}`} data-testid="nts-bsp-2-no4">
+                    {inst.landParcels.map((r, i) => (
+                      <div key={i} data-testid={`nts-bsp-2-no4-${i}`}>{fmt(r.pricePerM2)}</div>
+                    ))}
+                  </td>
+                </>
+              ) : (
+                <>
+                  <td className={`${TD} ${AMOUNT_CELL}`}>{inst.landAreaM2 ? `${inst.landAreaM2}㎡` : ""}</td>
+                  <td className={`${TD} ${AMOUNT_CELL}`}>{fmt(inst.landPricePerM2)}</td>
+                </>
+              )}
             </tr>
             <tr>
               <th className={TH}>토지가액⑤</th>
