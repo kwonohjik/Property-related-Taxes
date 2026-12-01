@@ -188,8 +188,13 @@ describe("F-02 §164⑧ 취득전기 용도번호 — §2 결함 고정 (수정 
   });
 });
 
-describe("F-02 §164⑧ 취득전기 용도번호 — §3 동명 무매칭 characterization (미결)", () => {
+describe("F-02 §164⑧ 취득전기 용도번호 — §3 동명 무매칭 characterization (해소 — 대응표 도입)", () => {
   /**
+   * ✅ 해소(2026-12-01): 동명 무매칭 106행 전부를 국세청 고시 원문으로 대조해 연도 간 대응표
+   *    (`usage-prior-year-links.ts`, 근거 docs/00-pm/building-std-usage-crosswalk-2026-12.md)로 정했다.
+   *    엔진 동작은 `sec164-8-prior-usage-crosswalk.anchor.test.ts`, 등재 가드는 `usage-prior-year-links.guard.test.ts`.
+   *    아래 두 `it` 은 **데이터 사실만** 고정하며 그대로 유효하다(2010 #3 은 대응표에서도 rename → #3, 2010 #7 은 신설).
+   * ──── 이하는 해소 전 서술(역사) ────
    * 🟡 미결 — 수정 방향이 아직 결정되지 않았다. 이 블록은 **현재 동작을 기록만** 한다.
    *
    * 취득연도 라벨과 동명인 항목이 전년도 표에 없는 조합이 실측 95건 있다.
