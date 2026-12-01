@@ -239,6 +239,8 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
       // 취득연도 ≤2000↔≥2001 경계 교차 시 취득 공시지가 초기화 — 2001.1.1 위치지수값과
       // 취득연도 토지값은 의미가 달라 이월하면 오입력(fixedYear=2001 정정과 짝).
       if (yearKey === "acquisitionYear") {
+        // 취득연도가 바뀌면 전년 표도 달라진다 — 취득전기 용도 선택은 다시 고른다
+        next.prevUsageNo = "";
         const oldPre2001 = parseInt(prev.acquisitionYear, 10) <= 2000;
         const newPre2001 = parseInt(newYear, 10) <= 2000;
         if (oldPre2001 !== newPre2001) next.acqLandPrice = "";

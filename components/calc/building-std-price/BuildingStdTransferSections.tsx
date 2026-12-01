@@ -156,7 +156,15 @@ export function BuildingStdTransferSections({
               <BuildingStructureSelect year={acqIndexYear} value={f.acqStructureKey} onChange={(v) => set("acqStructureKey", v)} />
             </FieldCard>
             <FieldCard label="취득당시 용도" stacked>
-              <BuildingUsageSelect year={acqIndexYear} value={f.acqUsageNo} onChange={(v) => set("acqUsageNo", v)} />
+              <BuildingUsageSelect
+                year={acqIndexYear}
+                value={f.acqUsageNo}
+                onChange={(v) => {
+                  set("acqUsageNo", v);
+                  // 건물 용도를 바꾸면 취득전기 용도 선택은 다시 고른다 — 새 용도의 선택지와 겹쳐도 낡은 선택을 이어가지 않는다
+                  set("prevUsageNo", "");
+                }}
+              />
             </FieldCard>
           </div>
         )}

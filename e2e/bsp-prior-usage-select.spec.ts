@@ -80,7 +80,7 @@ test("2012 #42: 전년 대응이 정해져 있어 칸이 없다", async ({ page 
   await expect(page.getByTestId("bsp-error")).toHaveCount(0);
 });
 
-test("용도를 바꾸면 낡은 선택이 남지 않는다 — 2011 #11 에서 #12 를 고른 뒤 정해진 용도로 바꾸면 칸이 사라진다", async ({ page }) => {
+test("정해진 용도로 바꾸면 칸이 사라지고 낡은 선택이 계산에 새지 않는다 — 2011 #11 에서 #12 를 고른 뒤 2011 #5 로", async ({ page }) => {
   await openSameYearForm(page, 2011, /^11\./);
   await page.getByTestId("bsp-prev-usage-select").click();
   await page.getByRole("option", { name: /^12\./ }).click();
@@ -89,4 +89,19 @@ test("용도를 바꾸면 낡은 선택이 남지 않는다 — 2011 #11 에서 
   await expect(page.getByTestId("bsp-prev-usage-select")).toHaveCount(0);
   await page.getByRole("button", { name: "기준시가 계산하기" }).click();
   await expect(page.getByTestId("bsp-result")).toBeVisible();
+});
+
+test("후보가 겹치는 용도로 바꿔도 전년 용도를 다시 고른다 — 2014 #25 에서 #22 를 고른 뒤 #26 으로 바꾸면 미선택", async ({ page }) => {
+  // 2014 #25·#26 은 둘 다 전년 #22·#23 이 후보라 선택값이 새 선택지에서도 유효하다 — 그래도 이어가지 않는다.
+  await openSameYearForm(page, 2014, /^25\./);
+  const select = page.getByTestId("bsp-prev-usage-select");
+  await select.click();
+  await page.getByRole("option", { name: /^22\./ }).click();
+  await page.getByRole("button", { name: "기준시가 계산하기" }).click();
+  await expect(page.getByTestId("bsp-result")).toBeVisible();
+
+  await selectOption(page, "골프장·스키장", /^26\./); // 취득당시 용도 #25 → #26
+  await expect(select).toContainText("취득전기 용도 선택"); // 선택이 비워져 자리표시자
+  await page.getByRole("button", { name: "기준시가 계산하기" }).click();
+  await expect(page.getByTestId("bsp-error")).toContainText("취득전기(2013년) 용도를 선택하세요");
 });
