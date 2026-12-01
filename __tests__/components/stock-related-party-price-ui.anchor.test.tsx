@@ -170,6 +170,13 @@ describe("⑦ StockRelatedPartyPriceResultCard — 한국어 풀어쓰기 산식
     expect(screen.getByTestId("rp-result-sale-formula").textContent).toBe("양도가액 400,000,000 = 거래대가 500,000,000 − 증여재산가액 100,000,000");
     expect(screen.getByTestId("rp-result-sale").textContent).toContain("증권거래세는 조정 전 거래대가 500,000,000 기준");
   });
+  it("양도측 2호 근거 문구는 호 단위 — 2017~2025 양도분에는 가목이 없다(부동산 결과 카드와 같은 표기)", () => {
+    const echo = echoOf("sale", { side: "sale", counterparty: "unrelated", contractPrice: 500_000_000, marketValue: 100_000_000, justifiableReason: "none", tradeDate: d });
+    render(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: echo }} />);
+    const text = screen.getByTestId("rp-result-sale").textContent ?? "";
+    expect(text).toContain("소득세법 §96③2호 (증여재산가액을 양도가액에서 뺌");
+    expect(text).not.toContain("가목");
+  });
   it("취득측 — 「취득가액 = 거래대가 + 증여재산가액」", () => {
     const echo = echoOf("purchase", { side: "purchase", counterparty: "related_person", contractPrice: 100_000_000, marketValue: 500_000_000, giftTaxed: "yes", tradeDate: d });
     render(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: echo }} />);
