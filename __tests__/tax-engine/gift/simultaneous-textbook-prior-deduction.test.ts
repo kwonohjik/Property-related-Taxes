@@ -215,7 +215,9 @@ describe("breakdown 행 합 = 증여재산공제 적용액 (캡 행)", () => {
     expect(breakdown.some((x) => x.label === "과세가액 한도 적용")).toBe(false);
     expect(rowSum(breakdown)).toBe(relationDeduction);
   });
-  it("[한계 ②] 모친 캡 초과분은 조모로 재배분되지 않는다 — 조모 7,500,000", () => {
+  it("[재배분 입력 없는 피어] 피어에 금번 순 과세가액·U가 없으면 재배분 없이 1차 안분만 — 조모 7,500,000", () => {
+    // 캡 초과분 재배분은 피어의 D_j·R_j를 도출할 입력이 있어야 한다(오케스트레이터가 주입). 없으면 종전 동작.
+    // 재배분 있는 경로 anchor: simultaneous-cap-redistribute.test.ts
     expect(calcRelationDeduction(input(0, 10_000_000), 30_000_000, 10_000_000).relationDeduction).toBe(30_000_000);
     expect(calcRelationDeduction(input(20_000_000, 30_000_000), 10_000_000, 10_000_000).relationDeduction).toBe(7_500_000);
   });

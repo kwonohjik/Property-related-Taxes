@@ -20,6 +20,8 @@
  *   공제_i = D_i + floor(R_i × V_i / ΣV), 캡 ≤ V_i
  *     V_i = 합산 후 증여세과세가액, D_i = 합산되는 사전증여 때 이미 받은 공제(시기가 다르면 최초부터 순차 공제),
  *     R_i = 한도 − 기사용 − D_i (동시증여분에 안분할 잔여 한도)
+ *   캡 초과분 재배분(2026-12-01 사용자 결정 — 해석 근거 확인 필요): 캡(V_i)에 걸려 못 쓴 안분 몫은
+ *     같은 풀(같은 관계 한도 공유 동시증여) 상대 건에 V 비율로 다시 안분 — 더 이상 캡에 안 걸릴 때까지 반복(water-filling)
  *
  * 단, 증여세 과세표준이 50만원 미만이면 증여세 부과 안 함 (§55 단서).
  */
@@ -56,6 +58,69 @@ const MARRIAGE_BIRTH_MAX = 100_000_000;
 
 /** 증여세 과세표준 면세 하한 (§55): 50만원 */
 const TAX_BASE_MIN = 500_000;
+
+// ============================================================
+// 동시증여 풀 안분 + 캡 초과분 재배분 (상증령 §46①2호)
+// ============================================================
+
+/** 같은 한도 풀 구성원 — 합산 후 과세가액 V·순차 공제 D·안분 대상 잔여한도 R (§46①1호·2호) */
+interface PoolMember {
+  value: number;
+  priorDeduction: number;
+  remaining: number;
+}
+
+/** D = min(합산 사전증여 P, 한도 − U), R = 한도 − U − D, P = V − 금번 순 과세가액 */
+function toPoolMember(limit: number, value: number, currentNet: number, priorUsed: number): PoolMember {
+  const remainingLimit = Math.max(0, limit - priorUsed);
+  const priorDeduction = Math.min(Math.max(0, value - currentNet), remainingLimit);
+  return { value, priorDeduction, remaining: remainingLimit - priorDeduction };
+}
+
+/** floor(R × V / 분모) — BigInt로 2^53 초과 정밀도 보장 (Math.round 금지) */
+function floorShare(remaining: number, value: number, denominator: number): number {
+  if (denominator <= 0) return 0;
+  return Number(
+    (BigInt(Math.trunc(remaining)) * BigInt(Math.trunc(value))) / BigInt(Math.trunc(denominator)),
+  );
+}
+
+/**
+ * 풀 안분 + 캡 초과분 재배분(water-filling).
+ *   1차: 구성원 i 몫 = floor(R_i × V_i / ΣV). 몫이 여유(V_i − D_i)를 넘는 건은 캡 — 여유만큼만 쓰고 확정.
+ *   재배분: 캡 확정 건의 실사용(여유)을 각 건의 R_i에서 빼고, 분모에서 그 건의 V를 빼 남은 건에 다시 안분.
+ *           새로 캡에 걸리는 건이 없을 때까지 반복(R_i가 건마다 달라도 각 건 자기 R_i 기준, 동시 확정이라 순서 무관).
+ * @returns initial = 1차 몫, final = 확정 몫(캡 건은 캡에 걸린 라운드의 몫, 1차 몫 이상 — 공제는 min(V, D + final))
+ */
+function allocatePool(members: PoolMember[]): { initial: number[]; final: number[] } {
+  const initial: number[] = [];
+  const final: number[] = [];
+  const settled = members.map(() => false);
+  let used = 0;
+  for (let round = 0; ; round++) {
+    const active = members.map((_, i) => i).filter((i) => !settled[i]);
+    if (active.length === 0) break;
+    const denominator = active.reduce((sum, i) => sum + members[i].value, 0);
+    const shares = new Map(
+      active.map((i) => [i, floorShare(Math.max(0, members[i].remaining - used), members[i].value, denominator)]),
+    );
+    if (round === 0) for (const i of active) initial[i] = shares.get(i)!;
+    const capped = active.filter((i) => shares.get(i)! > members[i].value - members[i].priorDeduction);
+    for (const i of capped) {
+      final[i] = shares.get(i)!;
+      settled[i] = true;
+      used += members[i].value - members[i].priorDeduction;
+    }
+    if (capped.length === 0) {
+      for (const i of active) final[i] = shares.get(i)!;
+      break;
+    }
+  }
+  // R_i가 건마다 다른(U 입력 불일치) 풀에서는 풀 공통 used 때문에 후속 라운드 몫이 1차 몫보다 작아질 수 있다.
+  // 재배분은 상대 건이 못 쓴 몫을 받는 것이라 1차 몫 밑으로 내리지 않는다(재배분액 ≥ 0).
+  for (const i of final.keys()) final[i] = Math.max(final[i], initial[i]);
+  return { initial, final };
+}
 
 // ============================================================
 // 관계별 공제 계산
@@ -111,29 +176,38 @@ export function calcRelationDeduction(
   } else {
     // §46①1호 — 이 건에 합산되는 사전증여 P_i는 시기가 다르므로 최초 증여세과세가액부터 순차 공제된다.
     //   그때 받은 공제 D_i = min(P_i, 한도 − 기사용). (실제 받은 총합은 순서와 무관하게 min(한도, 전체 사전증여가액))
-    const priorAdded = Math.max(0, grossGiftValue - currentNetGiftValue);
-    const priorDeduction = Math.min(priorAdded, remaining);
     // §46①2호 — 동시증여분에는 남은 한도 R_i = 한도 − 기사용 − D_i 를 합산 후 과세가액 V_i 비율로 안분
-    const apportionTarget = remaining - priorDeduction;
+    const self = toPoolMember(limit, grossGiftValue, currentNetGiftValue, priorUsed);
+    const priorDeduction = self.priorDeduction;
+    const apportionTarget = self.remaining;
     const denominator = sameGroup.reduce((s, g) => s + g.taxableValue, grossGiftValue);
-    // floor(R × V_i / 분모) — BigInt로 2^53 초과 정밀도 보장 (Math.round 금지)
-    const apportioned =
-      denominator > 0
-        ? Number(
-            (BigInt(Math.trunc(apportionTarget)) * BigInt(Math.trunc(grossGiftValue))) /
-              BigInt(Math.trunc(denominator)),
-          )
-        : 0;
+    // 캡 초과분 재배분은 피어의 D_j·R_j를 도출할 입력(금번 순 과세가액·U_j)이 모두 있을 때만 — 없으면 1차 안분만(종전 동작)
+    const poolComplete = sameGroup.every(
+      (g) => g.currentTaxableValue !== undefined && g.priorUsedDeduction !== undefined,
+    );
+    const apportioned = floorShare(apportionTarget, grossGiftValue, denominator);
+    let finalShare = apportioned;
+    if (poolComplete) {
+      const pool = [
+        self,
+        ...sameGroup.map((g) =>
+          toPoolMember(limit, g.taxableValue, g.currentTaxableValue!, g.priorUsedDeduction!),
+        ),
+      ];
+      finalShare = allocatePool(pool).final[0];
+    }
+    const redistributed = finalShare - apportioned;
     // 과세가액 캡 (공제 합이 합산 후 과세가액 초과 시 전액)
-    relationDeduction = Math.min(priorDeduction + apportioned, grossGiftValue);
+    relationDeduction = Math.min(priorDeduction + finalShare, grossGiftValue);
     apportionment = {
       denominator,
       currentTaxableValue: grossGiftValue,
       priorDeduction,
       remainingLimit: apportionTarget,
       apportionedAmount: apportioned,
+      ...(redistributed !== 0 ? { redistributedAmount: redistributed } : {}),
       // 안분이 실제로 공제를 제한(D + 안분액 < 합산 후 과세가액)하면 실효, 아니면 각자 전액
-      binding: priorDeduction + apportioned < grossGiftValue,
+      binding: priorDeduction + finalShare < grossGiftValue,
     };
     if (priorDeduction > 0) {
       breakdown.push({
@@ -148,8 +222,16 @@ export function calcRelationDeduction(
       note: `${apportionTarget.toLocaleString()} × ${grossGiftValue.toLocaleString()} ÷ ${denominator.toLocaleString()}`,
       lawRef: GIFT.SIMULTANEOUS_APPORTIONMENT,
     });
-    // 캡이 실제로 걸린 경우만 — 순차 + 안분 + 캡 행의 합이 「증여재산공제 적용액」과 같도록 맞춘다
-    const capAdjustment = relationDeduction - (priorDeduction + apportioned);
+    if (redistributed !== 0) {
+      breakdown.push({
+        label: "캡 초과분 재배분",
+        amount: redistributed,
+        note: "같은 한도를 공유하는 동시증여 상대 건이 과세가액 한도로 못 쓴 몫을 V 비율로 다시 안분 (해석 근거 확인 필요)",
+        lawRef: GIFT.SIMULTANEOUS_APPORTIONMENT,
+      });
+    }
+    // 캡이 실제로 걸린 경우만 — 순차 + 안분 + 재배분 + 캡 행의 합이 「증여재산공제 적용액」과 같도록 맞춘다
+    const capAdjustment = relationDeduction - (priorDeduction + finalShare);
     if (capAdjustment < 0) {
       breakdown.push({
         label: "과세가액 한도 적용",
