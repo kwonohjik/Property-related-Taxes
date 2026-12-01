@@ -16,12 +16,17 @@ import {
   commercialFirstDisclosureBoundaryOf,
   commercialFirstDisclosureDateOf,
   commercialFirstDisclosureIssue,
+  commercialFirstDisclosureMessage,
   commercialFirstTag,
   commercialFirstYear,
   commercialInheritanceFirstDisclosureIssue,
   legacyCommercialFirstDisclosureDate,
 } from "@/lib/calc/commercial-first-disclosure";
 import { migrateAsset } from "@/lib/stores/calc-wizard-asset-migrate";
+import { migrateFormAssets } from "@/lib/stores/calc-wizard-asset-migrate";
+import { migratePersistedTransferForm } from "@/lib/stores/calc-wizard-store";
+import { mergePrimaryBasic } from "@/lib/calc/transfer-tax-api-helpers";
+import { refineCommercialFirstDisclosureDate } from "@/lib/api/transfer-tax-schema-commercial-refines";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { buildCommercialBuildingValuation } from "@/lib/calc/transfer-tax-api-commercial";
 import { buildCommercialInheritanceValuationPayload } from "@/lib/calc/transfer-tax-api-inheritance";
@@ -195,6 +200,60 @@ describe("③ migrate 호환 — 필드 신설 전 저장분은 종전 의미(20
   it("legacy 함수 단독", () => {
     expect(legacyCommercialFirstDisclosureDate({ assetKind: "commercial_building", acquisitionDate: "2004-12-31" })).toBe("2005-01-01");
     expect(legacyCommercialFirstDisclosureDate({ assetKind: "commercial_building", acquisitionDate: "2005-01-01" })).toBe("");
+  });
+});
+
+describe("③ migrate 호환 — 축 B 둘째 이후 지분 카드(저장된 assetKind가 기본값 «주택»)는 자산 1의 종류로 읽는다", () => {
+  const rawAsset = (over: Record<string, unknown>) => {
+    const raw = { ...makeDefaultAsset(), ...over } as Record<string, unknown>;
+    delete raw.cbFirstDisclosureDate;
+    return raw;
+  };
+  const bundle = (cardAcq: string, mode?: "companion" | "fractional") => ({
+    assetSplitMode: mode,
+    assets: [
+      rawAsset({ assetKind: "commercial_building", acquisitionDate: "2003-05-01", ownershipNumerator: "60", ownershipDenominator: "100" }),
+      rawAsset({ assetKind: "housing", acquisitionDate: cardAcq, ownershipNumerator: "40", ownershipDenominator: "100" }),
+    ],
+  });
+  it("취득 2003 지분 카드 → 2005-01-01(자산 1은 자산 단위 이관 그대로) · 병합 뒤 ⑧이 막지 않는다", () => {
+    const form = migratePersistedTransferForm(bundle("2003-05-01"));
+    expect(form.assets[0].cbFirstDisclosureDate).toBe("2005-01-01");
+    expect(form.assets[1].cbFirstDisclosureDate).toBe("2005-01-01");
+    const merged = mergePrimaryBasic({ ...form.assets[1], cbEra: "pre_disclosure", useEstimatedAcquisition: true }, form.assets[0]);
+    expect(commercialFirstDisclosureIssue(merged, TD)).toBeNull();
+  });
+  it("취득 2015 지분 카드는 빈 값(⑧이 묻는다) · 이미 값이 있으면 보존 · 함께양도(companion) 모드는 건드리지 않는다", () => {
+    expect(migratePersistedTransferForm(bundle("2015-05-01")).assets[1].cbFirstDisclosureDate).toBe("");
+    const keep = bundle("2003-05-01");
+    (keep.assets[1] as Record<string, unknown>).cbFirstDisclosureDate = "";
+    expect(migratePersistedTransferForm(keep).assets[1].cbFirstDisclosureDate).toBe("");
+    expect(migratePersistedTransferForm(bundle("2003-05-01", "companion")).assets[1].cbFirstDisclosureDate).toBe("");
+  });
+  it("자산 1이 상가가 아니면 카드를 채우지 않는다(상가 지분이 아니다)", () => {
+    const b = bundle("2003-05-01");
+    (b.assets[0] as Record<string, unknown>).assetKind = "housing";
+    expect(migrateFormAssets(b.assets, "fractional")[1].cbFirstDisclosureDate).toBe("");
+  });
+});
+
+describe("⑫ Zod refine — 날짜 없는 pre_disclosure는 취득 2005-01-01 이후면 400(⑧과 대칭), 그 전이면 종전 의미로 통과", () => {
+  const run = (cbv: { isPreDisclosure?: boolean; firstDisclosureDate?: string } | null, acq: string | undefined) => {
+    const issues: string[] = [];
+    const ctx = { addIssue: (i: { message: string }) => issues.push(i.message) } as unknown as Parameters<typeof refineCommercialFirstDisclosureDate>[3];
+    refineCommercialFirstDisclosureDate(cbv, acq, TD, ctx);
+    return issues;
+  };
+  it("pre · 날짜 없음 · 취득 2015 → 최초고시일 입력 요구(⑧ missing과 같은 문구)", () => {
+    expect(run({ isPreDisclosure: true }, "2015-06-01")).toEqual([commercialFirstDisclosureMessage("missing")]);
+    expect(run({ isPreDisclosure: true }, "2005-01-01")).toHaveLength(1);
+  });
+  it("pre · 날짜 없음 · 취득 2004-12-31 → 통과(옛 API 호출 — 없음 = 2005-01-01, 그 값이 C를 실제로 만들던 구간)", () => {
+    expect(run({ isPreDisclosure: true }, "2004-12-31")).toEqual([]);
+  });
+  it("post_disclosure · 날짜 없음 → 통과 · pre + 유효 날짜 → 통과", () => {
+    expect(run({ isPreDisclosure: false }, "2015-06-01")).toEqual([]);
+    expect(run({ isPreDisclosure: true, firstDisclosureDate: "2023-01-01" }, "2015-06-01")).toEqual([]);
   });
 });
 

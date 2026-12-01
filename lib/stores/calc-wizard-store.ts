@@ -14,10 +14,7 @@ import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { computeTransferPerAssetSummary } from "./transfer-per-asset-summary";
 import { migrateLegacyForm, migrateGracePeriod } from "./calc-wizard-migration";
-import {
-  makeDefaultAsset,
-  migrateAsset,
-} from "./calc-wizard-asset";
+import { makeDefaultAsset } from "./calc-wizard-asset";
 import { isSeparateAcquisition, separateAcqPartsSum } from "@/lib/calc/transfer-tax-split-acq-mode";
 import { isMixedUsePerPartAcq, mixedPartAcqSum } from "@/lib/calc/mixed-use-part-acq-split";
 
@@ -55,6 +52,7 @@ import type { TransferFormData } from "./calc-wizard-form.types";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 import { moveLinkedCountExclusionsToRows } from "@/lib/calc/house-count-exclusion-rows";
 import { clearInheritedStaleAcqInputs } from "./calc-wizard-asset-migrate";
+import { migrateFormAssets } from "./calc-wizard-asset-migrate";
 import { FOREIGN_RE_INITIAL, normalizeForeignRealEstate } from "./calc-wizard-form-foreign";
 
 const defaultFormData: TransferFormData = {
@@ -302,7 +300,7 @@ export function migratePersistedTransferForm(raw: unknown): TransferFormData {
     formData = {
       ...defaultFormData,
       ...((raw as TransferFormData | undefined) ?? {}),
-      assets: ((raw as TransferFormData | undefined)?.assets ?? [makeDefaultAsset(1)]).map(migrateAsset),
+      assets: migrateFormAssets((raw as TransferFormData | undefined)?.assets ?? [makeDefaultAsset(1)], (raw as TransferFormData | undefined)?.assetSplitMode),
     };
   }
 

@@ -2,7 +2,7 @@
  * CommercialInheritanceStdPriceSection — 상속·**증여** 상가 §164⑥ 취득당시 기준시가 입력 (소령 §163⑨2호)
  *
  * assetKind === "commercial_building" + 취득원인 ∈ {상속, 증여} 시 렌더 — 본 섹션(§164⑥ 8칸)은 기준일 < 이 상가의 최초고시일(입력 · 없으면 2005-01-01)일 때,
- * 그 밖에는 「이 상가의 기준시가 최초 고시일」 진입 칸만 보인다(리뷰 2026-11 G-12 (b)).
+ * 그 밖에는 닫히고, 「이 상가의 기준시가 최초 고시일」 카드는 늘 이 섹션 위에 보인다(리뷰 2026-11 G-12 (b)).
  * 상가 기준시가 최초고시 전 상속·증여 상가는
  * 취득가액 = max(상속개시일·증여일 상증법 평가액, §164⑥ 취득당시 기준시가).
  *
@@ -79,22 +79,25 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
   }
   const firstDate = commercialFirstDisclosureDateOf(asset);
   const firstTag = commercialFirstTag(firstDate);
-  /** 기준일이 구간의 끝 이후 — 진입 칸만 보인다(날짜를 넣어 구간이 기준일 뒤로 넓어지면 아래 본 섹션이 열린다). */
+  /** 기준일이 구간의 끝 이후 — 본 섹션(8칸)은 닫히고 날짜 칸만 보인다(날짜를 넣어 구간이 기준일 뒤로 넓어지면 본 섹션이 열린다). */
   const outsideRange = inheritanceDate >= commercialFirstDisclosureBoundaryOf(asset);
-  if (outsideRange) {
-    return (
-      <ToneCard tone="amber" title="이 상가의 기준시가 최초 고시일 (선택)">
+  // 날짜 칸은 본 섹션 **밖**, 항상 같은 트리 위치(Fragment 첫 자식)에 둔다 — 이 칸이 본 섹션의 열림 조건(경계)을 쥐고 있어서, 안에 두면 연도를 고치는
+  // 첫 글자(DateInput은 4자리 미만이면 "" 를 내보낸다)에 섹션이 접히며 칸이 새로 마운트돼 입력이 사라진다.
+  const dateCard = (
+    <ToneCard tone="amber" title="이 상가의 기준시가 최초 고시일 (선택)">
+      {outsideRange && (
         <p data-testid="cb164-6-entry-note" className="text-xs text-amber-700 dark:text-amber-300">
           상가 기준시가가 {dateLabel} 뒤에 처음 고시됐다면 그 날짜를 입력하세요(영 §164⑥ 「해당 자산에 대하여 … 최초로 고시한」 · §163⑨2호).
           입력한 날짜 전에 {causeLabel}받은 상가는 아래에 §164⑥ 취득당시 기준시가 입력이 열려 상증법 평가액과 비교합니다.
+          비워 두면 이 비교는 하지 않고 {dateLabel} 상증법 평가액만 적용합니다.
           {firstDate && firstDate <= inheritanceDate && (
             <> 입력한 최초고시일({firstDate})이 {dateLabel}과 같거나 앞서 §164⑥ 대상이 아닙니다 — {dateLabel} 평가액만 적용합니다.</>
           )}
         </p>
-        <CommercialFirstDisclosureDateField asset={asset} onChange={onChange} transferDate={transferDate} mode="inheritance" />
-      </ToneCard>
-    );
-  }
+      )}
+      <CommercialFirstDisclosureDateField asset={asset} onChange={onChange} transferDate={transferDate} mode="inheritance" />
+    </ToneCard>
+  );
 
   const exclusive = parseFloat(asset.cbExclusiveArea || "0") || 0;
   const shared = parseFloat(asset.cbSharedArea || "0") || 0;
@@ -102,7 +105,7 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
   // 건물 기준시가 모달 prefill — 자산 카드 소재지 재사용(CommercialBuildingBlock와 동일 AddressValue).
   const stdPriceAddress = stdPriceAddressOf(asset);
 
-  return (
+  const section = (
     <ToneCard tone="amber" title="§164⑥ 취득당시 기준시가 (선택 — 상증법 평가액과 큰 금액 적용)">
       <div className="flex flex-wrap items-center gap-1.5">
         <LawArticleModal legalBasis="소득세법 시행령 §163 ⑨ 2호" label="§163⑨2호" />
@@ -162,12 +165,11 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
           취득원인 무관 단일 입력 — `asset-sections/AssetAreaCommercial.tsx`.
           ⚠️ `totalFloorArea` 계산은 유지한다 — 아래 기준시가 모달 prefill이 소비한다. */}
 
-      {/* ① 최초고시 ㎡당 호별고시가 — 이 상가의 최초고시일 칸이 맨 위(아래 값이 모두 그 날짜 기준) */}
+      {/* ① 최초고시 ㎡당 호별고시가 — 이 상가의 최초고시일 카드는 이 섹션 위에 따로 있다(아래 값이 모두 그 날짜 기준) */}
       <ToneCard tone="emerald" sectionNum="1" title={`최초고시${firstTag} 호별 ㎡당 고시가 (원/㎡)`}>
         <div className="flex flex-col items-end gap-1">
           <CommercialStdPriceLookupModal asset={asset} onChange={onChange} transferDate={transferDate} variant="inheritance" shareCard={shareCard} />
         </div>
-        <CommercialFirstDisclosureDateField asset={asset} onChange={onChange} transferDate={transferDate} mode="inheritance" />
         <FieldCard field="cbUnitPriceAtFirstOrAcq" label={`최초고시${firstTag} ㎡당 호별고시가`} unit="원/㎡" hint="국세청 고시 이력에서 확인.">
           <CurrencyInput label="" value={asset.cbUnitPriceAtFirstOrAcq} onChange={(v) => onChange({ cbUnitPriceAtFirstOrAcq: v })} hideUnit />
         </FieldCard>
@@ -264,5 +266,13 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
         </div>
       </ToneCard>
     </ToneCard>
+  );
+
+  // 구조가 두 경우 모두 같아야 날짜 칸이 다시 마운트되지 않는다(위 주석).
+  return (
+    <>
+      {dateCard}
+      {!outsideRange && section}
+    </>
   );
 }

@@ -12,7 +12,7 @@ import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 
 const D = (s: string) => new Date(`${s}T00:00:00.000Z`);
 
-function stepOf(acquisitionDate: string, firstDisclosureDate?: Date | string) {
+function stepOf(acquisitionDate: string, firstDisclosureDate?: Date | string, isPreDisclosure = true) {
   const input = {
     propertyType: "commercial_building",
     transferPrice: 500_000_000,
@@ -22,7 +22,8 @@ function stepOf(acquisitionDate: string, firstDisclosureDate?: Date | string) {
     expenses: 0,
     useEstimatedAcquisition: true,
     commercialBuildingValuation: {
-      isPreDisclosure: true,
+      isPreDisclosure,
+      ...(isPreDisclosure ? {} : { unitPriceAtAcquisition: 2_000_000 }),
       exclusiveArea: 60, commonArea: 20, landArea: 20,
       unitPriceAtTransfer: 3_000_000, unitPriceAtFirstDisclosure: 2_500_000,
       landPriceAtTransfer: 3_000_000, landPriceAtAcquisition: 2_000_000, landPriceAtFirstDisclosure: 2_000_000,
@@ -58,6 +59,12 @@ describe("G-12 (b) — C가 이 자산의 최초고시일까지로 계산된다"
   it("echo — 날짜를 받은 입력만 결과에 최초고시일을 싣는다(옛 호출의 결과 모양 불변)", () => {
     expect(stepOf("2015-06-01", D("2023-01-01")).detail.firstDisclosureDate).toBe("2023-01-01");
     expect("firstDisclosureDate" in stepOf("2004-06-01").detail).toBe(false);
+  });
+
+  it("echo — post_disclosure에는 날짜가 와도 싣지 않는다(C를 쓰지 않는 경로 — 결과 카드 라벨이 쓰이지 않는 날짜를 따르지 않는다)", () => {
+    const r = stepOf("2015-06-01", D("2023-01-01"), false);
+    expect(r.detail.holdingMonthsToFirstDisclosure).toBeUndefined();
+    expect("firstDisclosureDate" in r.detail).toBe(false);
   });
 
   it("C/D 100% 한도 — C ≥ 12이면 날짜를 더 늦춰도 같다(취득 2004-06-01: 2005-01-01 C=8 ≠ 2023 C=224)", () => {

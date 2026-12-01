@@ -101,7 +101,6 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
   // 이 자산의 최초고시일(영 §164⑥ · G-12 (b)) — 화면·④·⑧이 같은 단일 소스를 읽는다. 비면 미입력(2005로 대신 채우지 않는다).
   const firstDate = commercialFirstDisclosureDateOf(asset);
   const firstTag = commercialFirstTag(firstDate);
-  const firstRaw = asset.cbFirstDisclosureDate ?? "";
   const hasEra = isPreDisclosure || isPostDisclosure;
   // §164⑥ 단서 — 취득연도 ≤2000은 나목(건물 기준시가) 가액이 없어 §164⑤ 준용 산정이 필요하다.
   const needs164_5 = isSec164_5ProvisoApplicable(effEra, asset.acquisitionDate);
@@ -159,7 +158,9 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
    */
   const acqLandPrefill = isAcq2001LocationIndexTrack(acqYear) ? "" : asset.cbLandPricePerSqmAtAcq;
   const batchPoints = useMemo(
-    () => [
+    () => {
+      const firstMemoDate = commercialFirstDisclosureDateOf({ cbFirstDisclosureDate: asset.cbFirstDisclosureDate });
+      return [
       {
         key: "acquisition" as const,
         label: "취득시",
@@ -171,9 +172,9 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
       },
       {
         key: "firstDisclosure" as const,
-        label: `최초고시${commercialFirstTag(firstRaw)}`,
-        year: commercialFirstYear(commercialFirstDisclosureDateOf({ cbFirstDisclosureDate: firstRaw })),
-        landPriceYear: filledLandPriceYearOf(commercialFirstDisclosureDateOf({ cbFirstDisclosureDate: firstRaw }) || undefined, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtFirstLookupFill),
+        label: `최초고시${commercialFirstTag(firstMemoDate)}`,
+        year: commercialFirstYear(firstMemoDate),
+        landPriceYear: filledLandPriceYearOf(firstMemoDate || undefined, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtFirstLookupFill),
         landPricePerM2: asset.cbLandPricePerSqmAtFirst,
         excludedHint: "위 「이 자산의 기준시가 최초 고시일」을 입력하면 이 시점도 함께 산출됩니다",
       },
@@ -184,8 +185,9 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
         landPriceYear: filledLandPriceYearOf(transferDate, asset.cbLandPricePerSqmAtTransfer, asset.cbLandPricePerSqmAtTransferLookupFill),
         landPricePerM2: asset.cbLandPricePerSqmAtTransfer,
       },
-    ],
-    [acqYear, transYear, transferDate, asset.acquisitionDate, acqLandPrefill, firstRaw, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtTransfer,
+      ];
+    },
+    [acqYear, transYear, transferDate, asset.acquisitionDate, acqLandPrefill, asset.cbFirstDisclosureDate, asset.cbLandPricePerSqmAtFirst, asset.cbLandPricePerSqmAtTransfer,
       asset.cbLandPricePerSqmAtAcqLookupFill, asset.cbLandPricePerSqmAtFirstLookupFill, asset.cbLandPricePerSqmAtTransferLookupFill],
   );
 

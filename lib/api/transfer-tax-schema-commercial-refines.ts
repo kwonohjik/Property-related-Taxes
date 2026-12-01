@@ -19,8 +19,10 @@
 import { z } from "zod";
 import { commercialBuildingValuationSchema } from "./transfer-tax-building-schemas";
 import { calcStdPriceSum } from "@/lib/tax-engine/commercial-building-valuation";
+import { COMMERCIAL_FIRST_DISCLOSURE_MISSING_MESSAGE } from "@/lib/calc/commercial-first-disclosure";
 import {
   COMMERCIAL_FIRST_DISCLOSURE_AFTER_ACQUISITION_MESSAGE,
+  COMMERCIAL_FIRST_DISCLOSURE_FLOOR,
   COMMERCIAL_FIRST_DISCLOSURE_RANGE_MESSAGE,
   commercialFirstDisclosureDateInRange,
   isCommercialPreFirstDisclosure,
@@ -54,7 +56,9 @@ export const commercialBuildingValuationRequiredSchema =
 /**
  * 자산별 최초고시일(리뷰 2026-11 G-12 (b)) — 범위(2005-01-01 ≤ 날짜 ≤ 양도일) + pre_disclosure는 취득일 < 날짜(엄격).
  * ⑧ `commercialFirstDisclosureIssue`와 **같은 leaf 판정**(`lib/tax-engine/commercial-first-disclosure.ts`)이다 — 「⑧ 통과 ⇒ ⑫ 200」.
- * 날짜가 없으면 통과(옛 API 호환 — 없음 = 2005-01-01). 단건·다건 본체(`addPropertyRefines`)와 컴패니언 루프가 같은 함수를 부른다.
+ * 날짜가 없으면: 취득 2005-01-01 전이면 통과(옛 API 호환 — 없음 = 종전 의미 2005-01-01, 그 값이 C를 실제로 만들던 구간) ·
+ * **취득 2005-01-01 이후의 pre_disclosure는 400** — 종전엔 C가 ≤ 0이라 조용히 빠졌고(이 필드를 만든 이유인 오값) ⑧은 같은 입력을 막는다(⑧↔⑫ 대칭).
+ * 단건·다건 본체(`addPropertyRefines`)와 컴패니언 루프가 같은 함수를 부른다.
  */
 export function refineCommercialFirstDisclosureDate(
   cbv: { isPreDisclosure?: boolean; firstDisclosureDate?: string } | null | undefined,
@@ -64,8 +68,14 @@ export function refineCommercialFirstDisclosureDate(
   prefix: (string | number)[] = [],
 ): void {
   const d = cbv?.firstDisclosureDate;
-  if (!d) return;
   const path = [...prefix, "commercialBuildingValuation", "firstDisclosureDate"];
+  if (!d) {
+    const acq = acquisitionDate?.slice(0, 10);
+    if (cbv?.isPreDisclosure === true && acq && acq >= COMMERCIAL_FIRST_DISCLOSURE_FLOOR) {
+      ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: COMMERCIAL_FIRST_DISCLOSURE_MISSING_MESSAGE });
+    }
+    return;
+  }
   if (!commercialFirstDisclosureDateInRange(d, transferDate)) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: COMMERCIAL_FIRST_DISCLOSURE_RANGE_MESSAGE });
     return;

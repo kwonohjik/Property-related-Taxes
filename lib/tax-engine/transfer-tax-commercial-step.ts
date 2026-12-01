@@ -119,8 +119,8 @@ export function runCommercialBuildingStep(
     acquisitionPrice: detail.estimatedAcquisitionTotal,
     lumpSumDeduction: detail.estimatedDeductionTotal,
     // 표시 echo — 계산은 위 C(`holdingMonthsToFirstDisclosure`)가 이미 반영했다(결과 카드 「최초고시시(YYYY-MM-DD)」 라벨용)
-    //   날짜를 받은 입력만 싣는다 — 날짜 없는 옛 호출의 결과는 종전과 같은 모양이다.
-    detail: cbInput.firstDisclosureDate ? { ...detail, firstDisclosureDate: format(firstDisclosure, "yyyy-MM-dd") } : detail,
+    //   날짜를 받은 pre_disclosure 입력만 싣는다 — post_disclosure는 C를 쓰지 않고, 날짜 없는 옛 호출의 결과는 종전과 같은 모양이다.
+    detail: cbInput.isPreDisclosure === true && cbInput.firstDisclosureDate ? { ...detail, firstDisclosureDate: format(firstDisclosure, "yyyy-MM-dd") } : detail,
     expropriationValuationDetail: exprDetail,
   };
 }

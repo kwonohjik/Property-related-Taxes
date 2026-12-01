@@ -7,7 +7,8 @@
  *  · 증여세 계산기 부담부증여 estate card: 화면 전용 선택 칸 — 라벨·조회 기준일만 따른다(비면 종전 2005)
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { useState } from "react";
 
 vi.mock("@/components/calc/building-std-price/MultiPointBuildingStdPriceModal", () => ({
   MultiPointBuildingStdPriceModal: (props: { points: Array<{ key: string; label: string; year?: number; landPriceYear?: number; excludedHint?: string }> }) => (
@@ -116,6 +117,35 @@ describe("상속·증여 섹션 — 기준일이 구간 밖이면 진입 칸만,
     expect(screen.queryByTestId("cb164-6-entry-note")).toBeNull();
     expect(screen.getByTestId("cb-first-disclosure-inheritance")).toBeTruthy();
     expect(screen.getByText("최초고시 ㎡당 호별고시가")).toBeTruthy();
+  });
+});
+
+describe("상속·증여 섹션 — 날짜 칸은 본 섹션의 열림 조건을 쥐고 있어도 편집 중 다시 마운트되지 않는다", () => {
+  function Harness({ initial }: { initial: AssetForm }) {
+    const [asset, setAsset] = useState(initial);
+    return <CommercialInheritanceStdPriceSection asset={asset} onChange={(p) => setAsset((a) => ({ ...a, ...p }))} transferDate="2026-05-01" />;
+  }
+  it("2010 증여 · 최초고시일 2023-01-01(8칸 열림) → 연도를 고치는 첫 글자에 섹션이 접혀도 같은 날짜 칸 · 입력값이 남는다 · 다시 완성하면 열린다", () => {
+    render(<Harness initial={cb({ acquisitionCause: "gift", useEstimatedAcquisition: false, acquisitionDate: "2010-03-01", cbFirstDisclosureDate: "2023-01-01" })} />);
+    expect(screen.queryByTestId("cb164-6-entry-note")).toBeNull();
+    const field = screen.getByTestId("cb-first-disclosure-inheritance");
+    const year = field.querySelector("input") as HTMLInputElement;
+    expect(year.value).toBe("2023");
+    fireEvent.change(year, { target: { value: "2" } });
+    // 날짜가 비어(4자리 미만) 경계가 2005로 돌아가 본 섹션은 접힌다 — 그래도 날짜 칸은 같은 DOM 노드다
+    expect(screen.getByTestId("cb164-6-entry-note")).toBeTruthy();
+    expect(screen.getByTestId("cb-first-disclosure-inheritance")).toBe(field);
+    expect((field.querySelector("input") as HTMLInputElement)).toBe(year);
+    expect(year.value).toBe("2");
+    fireEvent.change(year, { target: { value: "2024" } });
+    expect(screen.queryByTestId("cb164-6-entry-note")).toBeNull();
+    expect(screen.getByTestId("cb-first-disclosure-inheritance")).toBe(field);
+    expect(screen.getByText("최초고시(2024-01-01) ㎡당 호별고시가")).toBeTruthy();
+  });
+  it("진입 안내가 「비우면 평가액만 적용」을 밝힌다", () => {
+    render(<CommercialInheritanceStdPriceSection asset={cb({ acquisitionCause: "gift", useEstimatedAcquisition: false, acquisitionDate: "2015-06-01" })} onChange={() => {}} transferDate="2026-05-01" />);
+    expect(screen.getByTestId("cb164-6-entry-note").textContent).toContain("비워 두면");
+    expect(screen.getByTestId("cb164-6-entry-note").textContent).toContain("평가액만 적용");
   });
 });
 

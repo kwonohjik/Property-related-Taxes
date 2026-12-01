@@ -75,3 +75,16 @@ describe("A5: 엔진 출력 → 카드 계약", () => {
     expect(reachable.length).toBe(7);
   });
 });
+
+describe("최초고시시 라벨 — echo 없는 옛 결과는 종전 「(2005)」, echo가 있으면 그 날짜", () => {
+  const detail = calculateCommercialBuildingValuation(CB_VALUATION_INPUT_C01, TRANSFER_PRICE);
+  it("firstDisclosureDate echo 없음(옛 이력·날짜 없는 옛 API 호출 — 엔진이 2005-01-01로 읽은 결과) → 최초고시시(2005)", () => {
+    expect(detail.combinedStdAtFirst).toBeDefined();
+    render(<CommercialBuildingValuationDetailCard detail={detail} transferPrice={TRANSFER_PRICE} />);
+    expect(screen.getByText("최초고시시(2005)")).toBeTruthy();
+  });
+  it("echo 2023-01-01 → 최초고시시(2023-01-01)", () => {
+    render(<CommercialBuildingValuationDetailCard detail={{ ...detail, firstDisclosureDate: "2023-01-01" }} transferPrice={TRANSFER_PRICE} />);
+    expect(screen.getByText("최초고시시(2023-01-01)")).toBeTruthy();
+  });
+});

@@ -719,6 +719,26 @@ function fillMissingFromFactory(a: Record<string, unknown>): void {
 }
 
 /**
+ * 폼의 자산 배열 전체를 `migrateAsset`으로 정규화한다 — 저장 복원(`migratePersistedTransferForm`)과 이력 편집(`transfer-resume-entry`)이 같이 쓴다.
+ *
+ * 자산 단위 `migrateAsset`이 못 하는 것 하나를 더한다: 축 B(같은 물건 지분 분할) 둘째 이후 지분 카드의 **최초고시일 이관**(G-12 (b)).
+ * 지분 카드는 저장된 `assetKind`가 기본값 «주택»이고 사용 시점에 자산 1의 종류를 받는다(`mergePrimaryBasic`) — 그래서 자산 하나만 보는
+ * `legacyCommercialFirstDisclosureDate`는 이 카드를 상가로 보지 못해 취득 2005-01-01 전 지분 카드가 날짜 없이 ⑧에 막혔다(옛 저장분 회귀).
+ * 키가 **없던**(필드 신설 전) 카드에만 자산 1의 종류로 같은 규칙을 적용한다 — 입력한 값·빈 값은 보존. `migrateAsset`이 원본을 변형하므로 키 유무는 먼저 읽는다.
+ */
+export function migrateFormAssets(rawAssets: unknown[], assetSplitMode?: "companion" | "fractional"): AssetForm[] {
+  const hadFirstDate = rawAssets.map((r) => (r as Record<string, unknown> | undefined)?.cbFirstDisclosureDate !== undefined);
+  const assets = rawAssets.map(migrateAsset);
+  const primaryKind = assets[0]?.assetKind;
+  if (primaryKind !== "commercial_building" || !isFullFractionalBundle(assets, assetSplitMode)) return assets;
+  return assets.map((a, i) =>
+    i > 0 && !hadFirstDate[i]
+      ? { ...a, cbFirstDisclosureDate: legacyCommercialFirstDisclosureDate({ assetKind: primaryKind, acquisitionDate: a.acquisitionDate }) }
+      : a,
+  );
+}
+
+/**
  * 상속(2026-10-26) — 매매에서 남은 산정 방식 플래그·파트 방식·파트 취득가를 복원 때 비운다(화면 전환과 같은 patch `giftEstimationClearPatch`).
  * 상속 카드에는 그 칸이 없어 감정은 서버 400, 환산·매매사례는 화면에 없는 칸 요구로 막히고, 직접 필요경비·소유자 분리 상속에서는 세액을
  * 틀리게 만들었다 — 복원 후 세액이 바로잡힌다(계획서 inherit-stale-acq-mode-flags.plan.md §2).
