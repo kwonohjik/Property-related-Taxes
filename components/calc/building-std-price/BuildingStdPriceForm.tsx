@@ -16,7 +16,7 @@ import { AddressSearch, type AddressValue } from "@/components/ui/address-search
 import { BuildingRegisterLookupField } from "./BuildingRegisterLookupField";
 import { AdjustmentRateModal } from "./AdjustmentRateModal";
 import { SectionCard } from "./BuildingStdSectionCard";
-import { isSameAdjustmentPeriodConversion } from "@/lib/tax-engine/same-adjustment-period-std-price";
+import { isSec1648Applied } from "@/lib/calc/building-std-price-sec1648";
 import { BuildingStdValuationSections } from "./BuildingStdValuationSections";
 import { BuildingStdTransferSections } from "./BuildingStdTransferSections";
 import { type BuildingStdPriceFormState, initialBuildingStdPriceForm, availableYears, deriveYearFromEventDate, toEngineInput, buildNtsReportContext, buildAddressPatch, isRestorableSnapshot } from "@/lib/calc/building-std-price-form";
@@ -26,7 +26,13 @@ import {
   calcBuildingStandardPrice,
   type BuildingStandardPriceResult,
 } from "@/lib/tax-engine/building-standard-price";
-import { listStructureOptions, listUsageOptions } from "@/lib/tax-engine/data/building-standard-price";
+import { listStructureOptions } from "@/lib/tax-engine/data/building-standard-price";
+import { carryUsagesOnYearChange } from "@/lib/calc/building-std-usage-year-carry";
+import { mergeUsageNotices } from "@/lib/calc/building-std-usage-year-carry";
+import { usageIndexYearOf } from "@/lib/calc/building-std-usage-year-carry";
+import { visibleUsageNotices } from "@/lib/calc/building-std-usage-year-carry";
+import type { UsageNoticeEntry } from "@/lib/calc/building-std-usage-year-carry";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 interface Props {
   onResult: (
@@ -138,8 +144,19 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
        */
       ...(lockedTaxType ? { taxType: lockedTaxType } : {}),
     };
-    // 상속·증여 평가연도는 eventDate에서 단일 도출(factory=normalize=UI 일치)
-    return { ...base, valuationYear: deriveYearFromEventDate(base.eventDate) };
+    // 둘째 시점이 최초고시·최초공시인 모달 — 호출부 계약(prop)이 복원분을 이긴다. 폼 상태로 옮겨야
+    // ④·⑧·엔진·계산서 재계산이 같은 모드를 본다(F-12).
+    // 복합구조와 §164⑧ opt-in 은 서로 지원하지 않는다(F-15) — 두 플래그가 함께 켜진 복원분(과거 UI 는 둘 다
+    // 켤 수 있었다)은 이미 복합 2시점으로 계산·저장됐으므로 복합을 남기고 opt-in 을 끈다.
+    const compositeWins = base.compositeMode && base.crossYearSameAdjust;
+    return {
+      ...base,
+      ...(transferSectionLabel ? { secondPointFirstNotice: true } : {}),
+      // 최초고시 모드는 §164⑧ 자체를 적용하지 않는다 — 복원분 opt-in 은 계산에 안 쓰이는 채 토글만 남으므로 끈다.
+      ...(compositeWins || transferSectionLabel ? { crossYearSameAdjust: false } : {}),
+      // 상속·증여 평가연도는 eventDate에서 단일 도출(factory=normalize=UI 일치)
+      valuationYear: deriveYearFromEventDate(base.eventDate),
+    };
   });
   const [adjOpen, setAdjOpen] = useState(false);
 
@@ -181,7 +198,15 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
     return y <= 2000 ? 2001 : y;
   }, [f.acquisitionYear]);
 
-  // 연도 변경 시 구조/용도 무효화 가드(onChange 내 동기 처리) — 양도 전용.
+  // 둘째 시점 라벨 접두어 — 섹션 라벨에서 " 시점" 제거("최초고시 시점"→"최초고시"). 기본 "양도".
+  const t2 = transferSectionLabel ? transferSectionLabel.replace(/\s*시점$/, "") : "양도";
+  // 연도 변경으로 용도번호를 옮기거나 해제했을 때의 화면 안내(사용자가 알 수 있게 — 값을 말없이 바꾸지 않는다).
+  // 축(취득·양도·평가)별로 보관해 변경한 축만 갈아끼우고, 화면에는 그 칸이 안내 시점 값 그대로일 때만 보인다
+  // (사용자가 다시 고르면 사라진다 — visibleUsageNotices 렌더 파생. onChange 핸들러에서만 쓴다 — useEffect 미러링 아님).
+  const [usageNotices, setUsageNotices] = useState<UsageNoticeEntry[]>([]);
+
+  // 연도 변경 시 구조 무효화 + 용도 이름 추적 가드(onChange 내 동기 처리) — 양도 전용.
+  // 용도는 번호가 아니라 **이름**으로 새 연도 표에서 찾는다(번호 체계가 연도군마다 다르다 — F-19).
   // (상속·증여 valuationYear는 valuationPatchFromEventDate 단일 경로로만 도출)
   const changeYearWithGuard = (
     yearKey: "acquisitionYear" | "transferYear",
@@ -192,13 +217,22 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
   ) => {
     const iy = indexYearOverride ?? parseInt(newYear, 10);
     const structOk = !Number.isNaN(iy) && listStructureOptions(iy).some((o) => o.key === f[structKey]);
-    const usageOk = !Number.isNaN(iy) && listUsageOptions(iy).some((o) => String(o.no) === f[usageKey]);
+    const axis = yearKey === "acquisitionYear" ? "acquisition" : "transfer";
+    const carry = carryUsagesOnYearChange(
+      f,
+      axis,
+      usageIndexYearOf(axis, f[yearKey]),
+      Number.isNaN(iy) ? undefined : iy,
+      axis === "acquisition" ? "취득당시 용도" : `${t2}당시 용도`,
+    );
+    setUsageNotices((prev) => mergeUsageNotices(prev, axis, carry.notices));
     setF((prev) => {
       const next: BuildingStdPriceFormState = {
         ...prev,
         [yearKey]: newYear,
         [structKey]: structOk ? prev[structKey] : "",
-        [usageKey]: usageOk ? prev[usageKey] : "",
+        [usageKey]: carry.singleUsageNo,
+        compositeParts: carry.compositeParts,
       };
       // 취득연도 ≤2000↔≥2001 경계 교차 시 취득 공시지가 초기화 — 2001.1.1 위치지수값과
       // 취득연도 토지값은 의미가 달라 이월하면 오입력(fixedYear=2001 정정과 짝).
@@ -211,24 +245,38 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
     });
   };
 
-  // 상속·증여: eventDate → valuationYear 도출 + 새 연도 지수표에 없는 구조/용도 초기화(가드).
+  // 상속·증여: eventDate → valuationYear 도출 + 구조 무효화·용도 이름 추적(가드).
   // valuationYear 단일 writer(날짜 onChange·taxType 전환 공용) — useEffect 미러링 아님.
-  const valuationPatchFromEventDate = (eventDate: string, prev: BuildingStdPriceFormState) => {
+  const valuationPatchFromEventDate = (eventDate: string, cur: BuildingStdPriceFormState) => {
     const derivedYear = deriveYearFromEventDate(eventDate);
     const iy = parseInt(derivedYear, 10);
-    const structOk = !Number.isNaN(iy) && listStructureOptions(iy).some((o) => o.key === prev.valStructureKey);
-    const usageOk = !Number.isNaN(iy) && listUsageOptions(iy).some((o) => String(o.no) === prev.valUsageNo);
+    const structOk = !Number.isNaN(iy) && listStructureOptions(iy).some((o) => o.key === cur.valStructureKey);
+    const carry = carryUsagesOnYearChange(
+      cur,
+      "valuation",
+      usageIndexYearOf("valuation", cur.valuationYear),
+      usageIndexYearOf("valuation", derivedYear),
+      "건물 용도",
+    );
     return {
-      valuationYear: derivedYear,
-      valStructureKey: structOk ? prev.valStructureKey : "",
-      valUsageNo: usageOk ? prev.valUsageNo : "",
+      patch: {
+        valuationYear: derivedYear,
+        valStructureKey: structOk ? cur.valStructureKey : "",
+        valUsageNo: carry.singleUsageNo,
+        compositeParts: carry.compositeParts,
+      },
+      notices: carry.notices,
     };
   };
-  const setEventDateDeriveYear = (v: string) =>
-    setF((prev) => ({ ...prev, eventDate: v, ...valuationPatchFromEventDate(v, prev) }));
+  const setEventDateDeriveYear = (v: string) => {
+    const { patch, notices } = valuationPatchFromEventDate(v, f);
+    setUsageNotices((prev) => mergeUsageNotices(prev, "valuation", notices));
+    setF((prev) => ({ ...prev, eventDate: v, ...patch }));
+  };
   // 모드 전환 시 평가시점 날짜를 비워 새 입력 강제 — 양도일↔상속·증여일 의미 혼입 방지.
   // 날짜가 비므로 valuationYear·평가 구조/용도도 초기화(구조/용도 입력은 새 일자 입력 후 활성).
-  const changeTaxType = (tt: BuildingStdPriceFormState["taxType"]) =>
+  const changeTaxType = (tt: BuildingStdPriceFormState["taxType"]) => {
+    setUsageNotices([]);
     setF((prev) => ({
       ...prev,
       taxType: tt,
@@ -238,10 +286,10 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
       valStructureKey: "",
       valUsageNo: "",
     }));
+  };
 
+  const shownUsageNotices = visibleUsageNotices(usageNotices, f);
   const phd = !!transferSectionLabel; // PHD 2시점(취득·최초고시) — 복합·공동주택 환산 토글 숨김
-  // 둘째 시점 라벨 접두어 — 섹션 라벨에서 " 시점" 제거("최초고시 시점"→"최초고시"). 기본 "양도".
-  const t2 = transferSectionLabel ? transferSectionLabel.replace(/\s*시점$/, "") : "양도";
   const sameYear = f.taxType === "transfer" && f.acquisitionYear !== "" && f.acquisitionYear === f.transferYear;
   /** §80①1호 본문 — 취득일이 속하는 연도의 다음 연도 말일 이전 양도(연도 교차 구간) */
   const crossYearWindow =
@@ -256,12 +304,7 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
    * 종전에는 아래 세 게이트가 `sameYear` 만 봐서, 연도교차 opt-in 에서는 입력이 그대로 노출된 채
    * 폐기되고 안내도 없었다(F-25).
    */
-  const sec1648Active =
-    isSameAdjustmentPeriodConversion(
-      f.acquisitionYear ? Number(f.acquisitionYear) : undefined,
-      f.transferYear ? Number(f.transferYear) : undefined,
-      f.crossYearSameAdjust,
-    ) && !isMech;
+  const sec1648Active = isSec1648Applied(f);
   const valYear = f.valuationYear ? parseInt(f.valuationYear, 10) : undefined;
   // 조정률 모달용 구조지수 — 평가시점 구조 선택값에서 도출(I 지붕재료는 구조지수 100 미만만 활성). 미선택 = 0
   const valStructureIndex = useMemo(() => {
@@ -272,16 +315,12 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
   const composite = f.compositeMode && !isMech && !apartmentConv;
   // 단일 시점 모드 — 모달 applyTimePoint가 폼 상태로 주입. 그 시점 입력만 노출한다.
   // ⚠️ §164⑧ 환산 대상이면 양도값이 취득값에서 파생되므로 2시점 입력을 모두 되살린다.
-  //    엔진·④변환·⑧검증과 **같은 leaf**(`isSameAdjustmentPeriodConversion`)를 같은 인자로 쓴다 —
+  //    엔진·④변환·⑧검증과 **같은 술어**(`isSec1648Applied`)를 쓴다 —
   //    종전에는 여기만 「연도 동일」이라 연도교차 opt-in 시 취득당시 입력이 숨겨진 채
   //    §164⑧ 값이 조용히 버려졌다(엔진만 고치면 「취득시: 구조 미선택」 dead-end가 된다).
   const singleActive =
     !!f.singleTimePoint &&
-    !isSameAdjustmentPeriodConversion(
-      f.acquisitionYear ? Number(f.acquisitionYear) : undefined,
-      f.transferYear ? Number(f.transferYear) : undefined,
-      f.crossYearSameAdjust,
-    ) &&
+    !isSec1648Applied(f) &&
     !isMech &&
     !apartmentConv &&
     // ⚠️ 복합구조도 별도 반환 경로라 단일시점을 지원하지 않는다 — `apartmentConv` 와 대칭이어야 한다.
@@ -514,6 +553,16 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
           landRefFromEvent={landRefFromEvent}
           onOpenAdjustment={() => setAdjOpen(true)}
         />
+      )}
+
+      {shownUsageNotices.length > 0 && (
+        <ToneCard tone="amber" bodyClassName="space-y-1">
+          <div data-testid="bsp-usage-carry-notice" className="space-y-1 text-xs text-amber-800 dark:text-amber-200">
+            {shownUsageNotices.map((n) => (
+              <p key={n}>{n}</p>
+            ))}
+          </div>
+        </ToneCard>
       )}
 
       <Button className="w-full" onClick={handleCalc}>

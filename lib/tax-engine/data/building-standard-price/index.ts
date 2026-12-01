@@ -87,6 +87,7 @@ export {
   hasUsageIndexYear,
   resolveUsageIndex,
   resolveUsageLabel,
+  findUsageNoByLabel,
   isResidentialUsage,
   isApartmentUsage,
   listUsageOptions,

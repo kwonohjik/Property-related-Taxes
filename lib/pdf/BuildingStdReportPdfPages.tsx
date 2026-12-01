@@ -99,8 +99,15 @@ function InstancePage({ inst }: { inst: NtsReportInstance }) {
         {/* 구조가 다른 부분은 각각 적는다(작성요령 Ⅱ-3·Ⅱ-7) — 화면 Ⅱ 와 같은 `structureParts`(F-41). */}
         <MetaCell k="구조" v={parts(inst, (p) => `${p.structureLabel ?? "-"} (${idx(p.structureIndex)})`)} />
         <MetaCell k="건물용도" v={inst.usageSummary ?? "-"} />
-        <MetaCell k="토지면적㎡" v={fmt(inst.landAreaM2)} />
-        <MetaCell k="㎡당공시지가" v={fmt(inst.landPricePerM2)} />
+        {/* 다필지(상속·증여)는 필지마다 한 줄 — 화면 Ⅱ 와 같은 `inst.landParcels` 가 ③④ 의 원천(F-17). */}
+        <MetaCell
+          k="토지면적㎡"
+          v={inst.landParcels ? inst.landParcels.map((r) => fmt(r.areaM2)).join("\n") : fmt(inst.landAreaM2)}
+        />
+        <MetaCell
+          k="㎡당공시지가"
+          v={inst.landParcels ? inst.landParcels.map((r) => fmt(r.pricePerM2)).join("\n") : fmt(inst.landPricePerM2)}
+        />
         <MetaCell k="토지가액" v={fmt(inst.landValue)} />
         <MetaCell k="위치지수" v={idx(inst.locationIndex)} />
         <MetaCell k="건물연면적" v={fmt(inst.totalFloorArea)} />

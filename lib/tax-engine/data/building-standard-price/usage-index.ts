@@ -137,3 +137,14 @@ export function listUsageOptions(
   }
   return out;
 }
+
+/**
+ * 동명 용도번호 — `year` 표에서 표시명이 `label` 과 **정확히 같은** 첫 용도의 번호. 없으면 undefined.
+ *
+ * 번호 체계가 연도군별로 재편되므로(항목 삽입으로 뒤 번호가 밀림) 연도를 넘어 같은 용도를 따라가려면
+ * 번호가 아니라 **이름**으로 찾아야 한다. 엔진 취득전기 해석(`resolvePrevUsageNo`)과 UI 연도 변경 가드
+ * (`lib/calc/building-std-usage-year-carry.ts`)가 이 한 곳을 공유한다 — 이름 일치 규칙을 둘로 두지 않는다.
+ */
+export function findUsageNoByLabel(year: number, label: string): number | undefined {
+  return listUsageOptions(year).find((o) => o.label === label)?.no;
+}

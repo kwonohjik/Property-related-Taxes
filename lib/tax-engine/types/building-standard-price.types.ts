@@ -86,6 +86,14 @@ export interface BuildingStandardPriceInput {
    * 복합구조(compositeParts)·공동주택 환산(apartmentConversion)은 별도 반환 경로라 이 플래그를 무시한다.
    */
   singleTimePoint?: "acquisition" | "transfer";
+  /**
+   * 둘째 시점(`transfer`)이 양도가 아니라 **최초고시·최초공시**(PHD 2시점 모달) — §164⑧ 환산을 적용하지 않는다.
+   *
+   * 취득연도 = 최초고시연도여도 양도 동일연도 환산으로 들어가지 않고 그 시점의 구조·용도·공시지가로 독립 산정한다
+   * (소령 §164⑦ 괄호 단서는 합계액이 같을 때만 ⑧ 을 준용 — 합계 축은 A11 이 맡는다). 폼 상태
+   * `secondPointFirstNotice` 와 같은 값. `holdingMonths` 와 함께 주면 모순이라 거부한다.
+   */
+  secondPointFirstNotice?: boolean;
   /** §164⑧ 동일연도 양도 환산용 보유월수(1월 미만=1월). 동일연도 시 필수 */
   holdingMonths?: number;
   /** §164⑧ 기준시가조정월수(전기 결정일~취득 결정일 전일). 미입력 시 12 */

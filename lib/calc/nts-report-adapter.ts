@@ -9,6 +9,7 @@ import type {
   BuildingStdPriceBreakdown,
   AncillaryApportionment,
   AncillaryFacilityKind,
+  LandParcel,
 } from "@/lib/tax-engine/types/building-standard-price.types";
 import { multiplyByArea } from "@/lib/tax-engine/area-utils";
 
@@ -60,6 +61,13 @@ export interface NtsStructurePart {
   residualRate?: number; // ⑦
 }
 
+/** Ⅱ ③④⑤ 다필지 1행 — ⑤ = floor(③×④) */
+export interface NtsLandRow {
+  areaM2: number; // ③
+  pricePerM2: number; // ④
+  landValue: number; // ⑤ 행별
+}
+
 /** Ⅰ 구분 ○ 위치 */
 export type NtsMarkCell = "transfer" | "acq2001" | "acq2000" | "inheritance" | "gift";
 
@@ -83,10 +91,15 @@ export interface NtsReportInstance {
   structureParts: NtsStructurePart[];
   usageSummary?: string; // 건물용도 요약
   usageIndexSummary?: string; // ② 용도지수 요약(용도와 같은 순서·dedup, "1.00 · 1.00")
-  landAreaM2: number; // ③
-  landPricePerM2: number; // ④
-  landValue: number; // ⑤ = floor(③×④)
-  avgLandPrice: number; // ⑤÷③
+  landAreaM2: number; // ③ (다필지 = Σ③)
+  landPricePerM2: number; // ④ (다필지 = 평균지가 — 행별 ④ 는 `landParcels`)
+  landValue: number; // ⑤ = floor(③×④) (다필지 = Σ floor(③×④))
+  avgLandPrice: number; // ⑤÷③ (다필지 = ⑤÷Σ③)
+  /**
+   * 다필지(상속·증여) 필지별 ③④⑤ — 있으면 ③④ 는 이 행들이 원천이고 위 스칼라는 합·평균이다.
+   * 단일 필지·양도는 undefined(스칼라가 ③④ 그 자체). 렌더러는 이 값의 유무로 행 표기를 가른다.
+   */
+  landParcels?: NtsLandRow[];
   locationIndex?: number; // ⑥
   totalFloorArea: number; // 건물전체 연면적
   floorsAbove?: number;
@@ -144,8 +157,14 @@ export interface NtsReportContext {
   builtYear: number;
   floorsAbove?: number;
   floorsBelow?: number;
-  /** ③ 부속토지 면적(㎡) */
+  /** ③ 부속토지 면적(㎡) — 다필지(`landParcels` 있음)에서는 쓰지 않는다 */
   landAreaM2: number;
+  /**
+   * 다필지 부속토지(상속·증여, 엔진 `landParcels` 와 같은 필터를 거친 필지) — **있으면**(빈 배열 포함)
+   * ③④⑤·평균지가·Ⅵ 토지가액의 단일 원천이다. 화면에서 숨은 단일 필드(`landAreaM2`·시점 공시지가)는
+   * 이때 어떤 경우에도 쓰지 않는다(F-17). 양도 모드는 범위 밖(계획서 :150)이라 싣지 않는다.
+   */
+  landParcels?: LandParcel[];
   /** 상증 1시점 */
   valuation?: NtsPointContext;
   /** 양도 양도시 */
@@ -271,14 +290,32 @@ function landValueOf(areaM2: number, pricePerM2: number): number {
   return multiplyByArea(pricePerM2, areaM2);
 }
 
-function buildLandFields(ctx: NtsReportContext, pricePerM2: number) {
-  const landValue = landValueOf(ctx.landAreaM2, pricePerM2);
+/**
+ * ③④⑤·평균지가. `parcels` 가 있으면(상증 다필지) 필지별 행 + Σ⑤ · ⑤÷Σ③ — 단일 필드는 읽지 않는다.
+ * 없으면 종전 단일 필지 산식 그대로(양도 포함).
+ */
+function buildLandFields(ctx: NtsReportContext, pricePerM2: number, parcels?: LandParcel[]) {
+  let landAreaM2 = ctx.landAreaM2;
+  let landPricePerM2 = pricePerM2;
+  let landValue = landValueOf(ctx.landAreaM2, pricePerM2);
+  let landParcels: NtsLandRow[] | undefined;
+  if (parcels) {
+    landParcels = parcels.map((p) => ({
+      areaM2: p.areaM2,
+      pricePerM2: p.pricePerM2,
+      landValue: landValueOf(p.areaM2, p.pricePerM2),
+    }));
+    landAreaM2 = normalizeAreaSum(parcels.reduce((sum, p) => sum + p.areaM2, 0));
+    landValue = landParcels.reduce((sum, r) => sum + r.landValue, 0);
+    landPricePerM2 = landAreaM2 > 0 ? Math.floor(landValue / landAreaM2) : 0;
+  }
   return {
     address: ctx.address,
-    landAreaM2: ctx.landAreaM2,
-    landPricePerM2: pricePerM2,
+    landAreaM2,
+    landPricePerM2,
     landValue,
-    avgLandPrice: ctx.landAreaM2 > 0 ? Math.floor(landValue / ctx.landAreaM2) : 0,
+    avgLandPrice: landAreaM2 > 0 ? Math.floor(landValue / landAreaM2) : 0,
+    ...(landParcels ? { landParcels } : {}),
     totalFloorArea: 0, // 호출부에서 mainTotalArea로 채움
     floorsAbove: ctx.floorsAbove,
     floorsBelow: ctx.floorsBelow,
@@ -306,7 +343,7 @@ export function buildNtsReportModel(
           ? fillSingle(result.valuation)
           : undefined;
     if (body) {
-      const land = buildLandFields(ctx, price);
+      const land = buildLandFields(ctx, price, ctx.landParcels);
       instances.push({
         markCell: ctx.inheritanceGiftKind === "gift" ? "gift" : "inheritance",
         dateLabel: point?.dateLabel ?? "",

@@ -15,6 +15,7 @@ import type {
   AncillaryFacility,
   AncillaryFacilityKind,
   BuildingCompositePart,
+  LandParcel,
 } from "@/lib/tax-engine/types/building-standard-price.types";
 import {
   hasUsageIndexYear,
@@ -24,7 +25,7 @@ import {
   BUILDING_WIDE_FEATURE_KEYS,
   PART_FEATURE_KEYS,
 } from "@/lib/tax-engine/data/building-standard-price";
-import { isSameAdjustmentPeriodConversion } from "@/lib/tax-engine/same-adjustment-period-std-price";
+import { isSec1648Applied } from "@/lib/calc/building-std-price-sec1648";
 import type { NtsReportContext, NtsPointContext } from "@/lib/calc/nts-report-adapter";
 import type { AddressValue } from "@/components/ui/address-search";
 
@@ -177,6 +178,17 @@ export interface BuildingStdPriceFormState {
    * ⇒ 사용자가 명시할 때만 환산 경로로 간다.
    */
   crossYearSameAdjust: boolean;
+  /**
+   * 둘째 시점(`transfer*` 칸)이 **양도가 아니라 최초고시·최초공시**인가 — PHD 2시점 모달(`transferSectionLabel`).
+   *
+   * true 면 §164⑧ 환산을 적용하지 않는다(동일연도 자동 진입·연도교차 opt-in 모두). 소령 §164⑦ 괄호 단서는
+   * 취득당시 합계액 = 최초공시당시 합계액일 때만 ⑧ 을 준용하므로, 건물분만 따로 ⑧ 환산할 근거가 없다(F-12).
+   *
+   * ⚠️ **prop 이 아닌 폼 상태**여야 한다 — 계산서 서식·PDF 가 저장된 스냅샷으로
+   * `calcBuildingStandardPrice(toEngineInput(snap))` 를 재계산한다(`singleTimePoint` 와 같은 이유).
+   * 미지정(구버전 스냅샷 포함) = 종전(양도 맥락).
+   */
+  secondPointFirstNotice?: boolean;
   holdingMonths: string; // 동일조정기간 환산 — 필수
   adjustMonths: string; // 동일연도 조정월수(기본 "12")
   sameYearFormula: SameYearFormula;
@@ -339,11 +351,7 @@ export function transferYearVisible(f: BuildingStdPriceFormState): boolean {
   if (f.apartmentConversionMode) return false;
   const singleActive =
     !!f.singleTimePoint &&
-    !isSameAdjustmentPeriodConversion(
-      intOrUndef(f.acquisitionYear),
-      intOrUndef(f.transferYear),
-      f.crossYearSameAdjust,
-    ) &&
+    !isSec1648Applied(f) &&
     !f.isMechanicalParking &&
     !f.compositeMode;
   return !(singleActive && f.singleTimePoint === "acquisition");
@@ -497,9 +505,7 @@ export function toEngineInput(f: BuildingStdPriceFormState): BuildingStandardPri
       };
       // 다필지 부속토지(위치지수 면적가중평균) — 단일 공시지가 무시
       if (f.landParcelMode) {
-        base.landParcels = f.landParcels
-          .filter((p) => parseDecimal(p.areaM2) > 0 && parseAmount(p.pricePerM2) > 0)
-          .map((p) => ({ areaM2: parseDecimal(p.areaM2), pricePerM2: parseAmount(p.pricePerM2) }));
+        base.landParcels = validLandParcels(f);
       }
       // 복합구조(층·구역별 구조·용도) + 공용시설 안분
       if (f.compositeMode) {
@@ -526,6 +532,8 @@ export function toEngineInput(f: BuildingStdPriceFormState): BuildingStandardPri
   // 양도
   base.acquisitionYear = intOrUndef(f.acquisitionYear);
   base.transferYear = intOrUndef(f.transferYear);
+  // 둘째 시점이 최초고시·최초공시 — 엔진도 §164⑧ 을 적용하지 않는 모드로 판정하게 한다(F-12).
+  if (f.secondPointFirstNotice) base.secondPointFirstNotice = true;
 
   // 단일 시점 모드 — 반대 시점 point를 구성하지 않는다(엔진 singleTimePoint 분기가 그 시점만 검증).
   // ⚠️ "transfer" 모드에서도 acquisitionYear는 남긴다 — 엔진 §164⑧ 동일연도 판정의 근거다.
@@ -533,7 +541,7 @@ export function toEngineInput(f: BuildingStdPriceFormState): BuildingStandardPri
   //    복합구조·공동주택 환산·기계식주차는 별도 반환 경로라 종전 흐름을 유지한다.
   if (
     f.singleTimePoint &&
-    !isSameAdjustmentPeriodConversion(base.acquisitionYear, base.transferYear, f.crossYearSameAdjust) &&
+    !isSec1648Applied(f) &&
     !f.isMechanicalParking &&
     !f.compositeMode &&
     !f.apartmentConversionMode
@@ -590,9 +598,7 @@ export function toEngineInput(f: BuildingStdPriceFormState): BuildingStandardPri
     };
     // 동일조정기간(§164⑧) 환산 — 양도당시 구조·용도·공시지가 불요(취득 기준시가를 환산).
     // 같은 연도는 자동, 연도 교차(취득연도+1년 이내)는 `crossYearSameAdjust` opt-in.
-    if (
-      isSameAdjustmentPeriodConversion(base.acquisitionYear, base.transferYear, f.crossYearSameAdjust)
-    ) {
+    if (isSec1648Applied(f)) {
       base.holdingMonths = intOrUndef(f.holdingMonths);
       base.adjustMonths = intOrUndef(f.adjustMonths);
       base.sameYearFormula = f.sameYearFormula;
@@ -625,6 +631,13 @@ function formatEventDate(iso: string, year: number | undefined): string {
   return year !== undefined ? `${year}년` : "";
 }
 
+/** 다필지 입력 중 엔진이 쓰는 필지(면적·㎡당 공시지가 둘 다 > 0) — 엔진 입력과 계산서가 같은 집합을 본다. */
+function validLandParcels(f: BuildingStdPriceFormState): LandParcel[] {
+  return f.landParcels
+    .filter((p) => parseDecimal(p.areaM2) > 0 && parseAmount(p.pricePerM2) > 0)
+    .map((p) => ({ areaM2: parseDecimal(p.areaM2), pricePerM2: parseAmount(p.pricePerM2) }));
+}
+
 /** 폼 → 계산서 어댑터 컨텍스트(표시 전용: 소재지·일자·토지·층수·시점별 공시지가). */
 export function buildNtsReportContext(f: BuildingStdPriceFormState): NtsReportContext {
   const ctx: NtsReportContext = {
@@ -643,6 +656,13 @@ export function buildNtsReportContext(f: BuildingStdPriceFormState): NtsReportCo
       landPricePerM2: parseAmount(f.valLandPrice),
       year: year ?? 0,
     };
+    // 다필지 — 숨은 단일 필드(면적·공시지가)는 계산서에 싣지 않는다. ③④⑤는 필지 배열이 단일 원천(F-17).
+    // 필지 집합은 엔진 입력과 같다(`validLandParcels`) — 위치지수 ⑥ 의 근거와 평균지가가 어긋나지 않는다.
+    if (f.landParcelMode) {
+      ctx.landParcels = validLandParcels(f);
+      ctx.landAreaM2 = 0;
+      point.landPricePerM2 = 0;
+    }
     ctx.valuation = point;
   } else {
     const tYear = intOrUndef(f.transferYear);

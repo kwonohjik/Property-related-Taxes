@@ -57,16 +57,43 @@ export type SameAdjustmentPeriodClass =
  *    같은 사실을 전달한다 — 호출부마다 다른 뜻을 넣으면 「술어 공유 ≠ 단일 소스」가 된다.
  *
  * 동일연도는 연 1회 고시 전제상 같은 고시분이 사실상 확정되므로 opt-in 없이 자동 적용된다.
+ *
+ * `excluded` 는 **이 환산을 적용하지 않는 모드**다 — 복합구조(층·구역별 구조·용도 상이, 별도 반환 경로라
+ * §164⑧ 을 지원하지 않는다)와 둘째 시점이 양도가 아닌 「최초고시·최초공시」인 PHD 2시점(소령 §164⑦ 괄호
+ * 단서는 취득당시 합계액 = 최초공시당시 합계액일 때만 ⑧ 을 준용하므로, 건물분만 따로 ⑧ 환산할 근거가 없다).
+ * 모드는 네 층(폼·④·⑧·엔진)이 **같은 값**을 넘겨야 한다 — 한 층만 빠지면 「보이지 않는 칸을 요구하는 차단」
+ * 또는 「입력이 조용히 버려짐」이 된다. 폼 상태에서의 판정은 `lib/calc/building-std-price-sec1648.ts`.
  */
 export function isSameAdjustmentPeriodConversion(
   acquisitionYear: number | undefined,
   transferYear: number | undefined,
   optIn: boolean,
+  excluded = false,
 ): boolean {
+  if (excluded) return false;
   if (acquisitionYear === undefined || transferYear === undefined) return false;
   if (acquisitionYear === transferYear) return true;
   // 하한(양도 ≥ 취득)도 함께 본다 — 상한만 보던 종전 축은 역순 연도(양도 < 취득)를 통과시켰다.
   return optIn && transferYear > acquisitionYear && transferYear <= acquisitionYear + 1;
+}
+
+/**
+ * 나목(§80①1호나목, 제2산식) **요건 위반** 판정 — 보유월수 > 조정월수.
+ *
+ * 나목은 *"양도일부터 2월이 되는 날이 속하는 월의 말일까지 새로운 기준시가가 고시된 경우"*가 전제라
+ * 조정월수(취득 결정일 ~ 새 결정일 전일)가 보유월수를 덮는다. 이를 넘는 조합은 요건이 성립하지 않아
+ * 그대로 계산하면 양도당시 기준시가가 새 기준시가를 넘어선다. 가목은 법문의 100분의 100 한도(cap)로
+ * 처리되므로 이 판정 대상이 아니다. 법문에 없는 clamp 는 넣지 않고 **계산 대상에서 뺀다**(A-9 폐기·M-3).
+ *
+ * 양도세 경로(`transfer-tax-same-period-step` · `transfer-tax-validate-sec164`)와 기준시가 계산기
+ * (`building-std-price-validate` · `building-standard-price`)가 **같은 술어**를 쓴다.
+ */
+export function isSecondFormulaRequirementViolated(
+  formula: SameAdjustmentPeriodFormula,
+  holdingMonths: number,
+  adjustmentMonths: number,
+): boolean {
+  return formula === "new" && holdingMonths > adjustmentMonths;
 }
 
 /**
