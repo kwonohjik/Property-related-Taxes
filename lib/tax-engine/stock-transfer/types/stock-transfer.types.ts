@@ -386,21 +386,21 @@ export type StockTransferInput = {
   //   키 10개는 부동산 API 본문과 같다(`RELATED_PARTY_PRICE_BODY_KEYS` 단일 소스). 상대방 미지정 = "none"(조정 없음).
   //   v1 범위(단건 · 비상장·장외 · 실가 · 매매 취득)는 `lib/calc/stock-related-party-price-scope.ts`가 판정한다.
   // ──────────────────────────────────────────────────────────
-  /** 양도 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계인이 아닌 자 */
+  /** 양도 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계 없는 개인 / 특수관계 없는 법인 */
   rpSaleCounterparty?: "none" | "related_corp" | "related_person" | "unrelated" | "unrelated_corp";
   /** 양도 시가(원) — 상대방을 골랐으면 필수. 자동 채움 없음 */
   rpSaleMarketValue?: number;
-  /** 특수관계인이 아닌 자 한정 — 거래관행상 정당한 사유(상증법 §35②) */
+  /** 특수관계 없는 개인·법인 한정 — 거래관행상 정당한 사유(상증법 §35②) */
   rpSaleJustifiableReason?: "none" | "exists" | "unknown";
-  /** 특수관계법인 한정 — 법인세법 §67 소득처분 금액 유무(법 §96③1호) */
+  /** 특수관계법인(법인세법 §67, 법 §96③1호) · 특수관계 없는 법인 + 2026.1.1. 이후 양도(배당·기타소득 처분, 법 §96③2호 나목) — 후자는 거래대가가 시가보다 높을 때만 필수 */
   rpSaleCorpDisposition?: "yes" | "no" | "unknown";
   /** 취득 상대방 */
   rpAcqCounterparty?: "none" | "related_corp" | "related_person" | "unrelated" | "unrelated_corp";
   /** 취득 시가(원) */
   rpAcqMarketValue?: number;
-  /** 특수관계인이 아닌 자 한정 — 거래관행상 정당한 사유(상증법 §35②) */
+  /** 특수관계 없는 개인·법인 한정 — 거래관행상 정당한 사유(상증법 §35②) */
   rpAcqJustifiableReason?: "none" | "exists" | "unknown";
-  /** 특수관계인·비특수관계인 한정 — 증여세를 과세받았는지(영 §163⑩1호) */
+  /** 특수관계인·특수관계 없는 개인·법인 한정 — 증여세를 과세받았는지(영 §163⑩1호) */
   rpAcqGiftTaxed?: "yes" | "no" | "unknown";
   /** 특수관계법인 한정 — 법인세법 §67 소득처분 금액 유무(영 §163⑩2호) */
   rpAcqCorpDisposition?: "yes" | "no" | "unknown";

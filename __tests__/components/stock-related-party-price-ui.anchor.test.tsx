@@ -119,6 +119,13 @@ describe("⑤ RelatedPartyPriceBlock — 입력·미리보기", () => {
     expect(screen.queryByTestId("rp-sale-corp-disposition")).toBeNull();
     expect(screen.getByTestId("rp-preview").textContent).toContain("조정 후 양도가액 400,000,000");
   });
+  it("특수관계 없는 법인 + 처분 모름 → 조정 후 4억 미리보기에 나목 확인 필요 문구가 함께 보인다(후속 리뷰 F-3)", () => {
+    const corp = { transferRelatedKind: "unrelated_corp" as const, transferMarketValue: "100000000", transferJustifiableReason: "none" as const, transferCorpDisposition: "unknown" as const };
+    render(<RelatedPartyPriceBlock side="sale" form={form(corp)} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-preview").textContent).toContain("조정 후 양도가액 400,000,000");
+    expect(screen.getByTestId("rp-preview-confirm").textContent).toContain("배당·기타소득 처분 여부를 모름");
+    expect(screen.getByTestId("rp-preview-confirm").textContent).toContain("확인 필요");
+  });
   it("취득측 특수관계법인 — 시가 칸은 선택(필수 표시 없음) · 시가 없이 처분금액으로 미리보기 120,000,000 · 그 밖의 상대방은 필수", () => {
     const corp = { acqRelatedKind: "related_corp" as const, acqCorpDisposition: "yes" as const, acqCorpDispositionAmount: "20000000" };
     const { rerender } = render(<RelatedPartyPriceBlock side="purchase" form={form(corp)} onChange={vi.fn()} />);

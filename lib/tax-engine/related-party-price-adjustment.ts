@@ -34,6 +34,7 @@
 
 import { RELATED_PARTY_PRICE } from "./legal-codes/transfer";
 import { detectBargainTransfer } from "./bargain-transfer";
+import { UNRELATED_CORP_DISPOSITION_UNKNOWN_MESSAGE } from "./related-party-price-notices";
 import { isBefore } from "./utc-date";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import type { CalculationStep } from "./types/inheritance-gift.types";
@@ -273,11 +274,11 @@ export function adjustRelatedPartyPrice(input: RelatedPartyPriceInput): RelatedP
 
 // ── 양도측 ────────────────────────────────────────────────────
 
-const UNRELATED_CORP_DISPOSITION_UNKNOWN_MESSAGE = `법인세법상 배당·기타소득 처분 여부를 모름 — ${RELATED_PARTY_PRICE.SEC96_3_CLAUSE2_NA}(영 §161의3) 처분금액 차감은 반영하지 않음, 확인 필요`;
 
 function adjustSale(input: RelatedPartyPriceInput): RelatedPartyPriceAdjustment {
-  // 특수관계 없는 법인 + 2026.1.1. 이후 양도 — §96③2호 나목(영 §161의3) 처분 여부
-  if (asksUnrelatedCorpDisposition(input.counterparty, input.tradeDate)) {
+  // 특수관계 없는 법인 + 2026.1.1. 이후 양도 — §96③2호 나목(영 §161의3) 처분 여부.
+  // 법문이 「시가보다 높은 가격으로 양도한 경우로서 …」라 대가가 시가 이하이면 가목·나목 모두 성립하지 않는다 — 처분 질문·차단·확인 필요를 붙이지 않는다.
+  if (asksUnrelatedCorpDisposition(input.counterparty, input.tradeDate) && input.contractPrice > input.marketValue) {
     if (input.corpDisposition === undefined) {
       return unsupported(input, "corp_disposition_required", "법인세법상 배당·기타소득 처분 여부를 선택해야 함");
     }

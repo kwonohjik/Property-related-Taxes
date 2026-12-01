@@ -195,10 +195,10 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
             {asksDisposition && (
               <FieldCard
                 label={kind === "unrelated_corp" ? "법인세법상 배당·기타소득 처분 금액 (소득세법 §96③2호 나목 · 시행령 §161의3)" : "법인세법 §67 소득처분 금액"}
-                required
+                required={kind !== "unrelated_corp"}
                 hint={
                   kind === "unrelated_corp"
-                    ? "처분금액이 있으면 이 계산에서 지원하지 않습니다(시행령 §161의3 차감은 자동 반영하지 않음). 모름이면 나목 차감은 반영하지 않고 확인 필요로 알립니다."
+                    ? "거래대가가 시가보다 높을 때 선택합니다. 처분금액이 있으면 이 계산에서 지원하지 않고(영 §161의3 차감 미반영), 모름이면 차감 없이 확인 필요로 알립니다."
                     : isSale
                     ? "소득처분이 있어야 시가로 조정합니다. 모름이면 조정하지 않고 확인 필요로 알립니다."
                     : "소득처분 금액이 있으면 그 금액을 취득가액에 더합니다. 모름이면 조정하지 않고 확인 필요로 알립니다."

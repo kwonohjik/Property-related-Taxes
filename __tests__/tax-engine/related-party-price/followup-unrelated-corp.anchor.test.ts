@@ -10,6 +10,7 @@
  * | N-1 | 2026.1.1. 이후 양도 + 특수관계 없는 법인 + 처분 «없음» → 비특수 개인과 같은 경로(교재 B 4억) |
  * | N-2 | 처분 «있음» → v1 미지원(범위 밖) — 영 §161의3 차감은 자동 반영하지 않음 |
  * | N-3 | 처분 «모름» → 가목 경로 그대로 계산 + 나목 차감 미반영 + 확인 필요 |
+ * | N-3b | 대가 ≤ 시가 → 나목 질문·차단·확인 필요 없음(법문 「시가보다 높은 가격으로」) |
  * | N-4 | 2025.12.31. 이전 양도(2017.1.1.~) → 질문 없이 비특수 개인과 같은 경로, 경계 전날·당일 |
  * | N-5 | 취득측 특수관계 없는 법인 → 비특수 개인과 같은 경로(교재 D 2억) |
  * | N-6 | 취득측 특수관계법인 시가 미입력 + 처분금액 → 취득가액 = 대가 + 처분금액 |
@@ -111,11 +112,25 @@ describe("N-1~3 양도측 — 특수관계 없는 법인 · 2026.1.1. 이후 양
     expect(r.message).toContain("배당·기타소득 처분 여부를 모름");
   });
 
-  it("[N-3] 처분 모름 + 시가 이하 양도 → 조정 없음 사유가 사라지지 않는다", () => {
-    const r = adjustRelatedPartyPrice(sale({ corpDisposition: "unknown", contractPrice: 100_000_000 }));
-    expect(r.notAppliedCode).toBe("not_above_market");
-    expect(r.message).toContain("고가양도에 해당하지 않음");
-    expect(r.needsConfirmation).toBe(true);
+  // 법문(§96③2호) 「시가보다 높은 가격으로 양도한 경우로서 …」 — 대가가 시가 이하이면 가목·나목 모두 성립하지 않아 처분 질문·차단·확인 필요가 없다.
+  it.each([
+    ["시가 미만(1억/5억)", 100_000_000, 500_000_000],
+    ["시가와 같음(5억/5억)", 500_000_000, 500_000_000],
+  ])("[N-3b] %s → 처분 있음·미선택·모름 어느 쪽이든 not_above_market, 확인 필요 없음", (_n, price, market) => {
+    for (const corpDisposition of ["yes", undefined, "unknown", "no"] as const) {
+      const r = adjustRelatedPartyPrice(sale({ corpDisposition, contractPrice: price, marketValue: market }));
+      expect(r.status, String(corpDisposition)).toBe("not_applied");
+      expect(r.notAppliedCode).toBe("not_above_market");
+      expect(r.needsConfirmation).toBe(false);
+      expect(r.message).not.toContain("나목");
+      expect(r.adjustedPrice).toBe(price);
+    }
+  });
+
+  it("[N-3b] 시가를 1원 넘으면(5억+1원/5억) 처분 질문이 다시 필수 — 경계", () => {
+    const over = { contractPrice: 500_000_001, marketValue: 500_000_000 };
+    expect(adjustRelatedPartyPrice(sale({ ...over, corpDisposition: undefined })).unsupportedCode).toBe("corp_disposition_required");
+    expect(adjustRelatedPartyPrice(sale({ ...over, corpDisposition: "yes" })).unsupportedCode).toBe("unrelated_corp_disposition_unsupported");
   });
 
   it("시가 미입력이 처분 질문보다 먼저 막는다(자동 채움 없음)", () => {

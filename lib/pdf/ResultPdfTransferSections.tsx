@@ -156,8 +156,12 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
   const relatedPartyEcho = r.relatedPartyPriceAdjustment as Parameters<typeof relatedPartyPriceViews>[0];
   const relatedPartyViews = relatedPartyPriceViews(relatedPartyEcho);
   // PDF 는 warnings 를 싣지 않는다 — 화면 「확인이 필요한 사항」의 가격 조정 고지(증여세 확인·§101① 반대 방향)를 여기서 밝힌다.
-  // 「[양도측]/[취득측]」 모름 고지는 위 미적용 줄(statusLine)이 같은 사유를 이미 담는다.
-  const relatedPartyNotices = relatedPartyEcho ? buildRelatedPartyWarnings(relatedPartyEcho).filter((w) => !w.startsWith("[")) : [];
+  // 「[양도측]/[취득측]」 확인 필요 고지는 위 미적용 줄(statusLine)이 같은 사유를 이미 담는다 — 조정을 적용한 쪽(나목 처분 모름 등)은 그 줄이 없어 여기서 밝힌다.
+  const relatedPartyNotices = relatedPartyEcho
+    ? buildRelatedPartyWarnings(relatedPartyEcho).filter(
+        (w) => !w.startsWith("[") || (w.startsWith("[양도측]") && relatedPartyEcho.sale?.applied) || (w.startsWith("[취득측]") && relatedPartyEcho.purchase?.applied),
+      )
+    : [];
   return (
     <>
       <Text style={s.sectionTitle}>신고서 양식</Text>

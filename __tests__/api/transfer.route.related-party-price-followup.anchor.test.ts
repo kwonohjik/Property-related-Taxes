@@ -74,6 +74,22 @@ describe("양도측 — 특수관계 없는 법인 + 2026.1.1. 이후 양도", (
     expect(JSON.stringify(r.json.error)).toContain("rpSaleCorpDisposition");
   });
 
+  it("대가가 시가 이하(법문 「시가보다 높은 가격으로」 미충족) → 처분 있음·미선택이어도 400이 아니다 · 조정 없음 · 확인 필요 없음", async () => {
+    for (const rpSaleCorpDisposition of ["yes", undefined, "unknown"]) {
+      for (const marketValue of [500_000_000, 800_000_000]) {
+        const body = { ...CORP, rpSaleMarketValue: marketValue, ...(rpSaleCorpDisposition ? { rpSaleCorpDisposition } : {}) };
+        const r = await ok(body);
+        const sale = r.relatedPartyPriceAdjustment.sale;
+        expect(sale.status, `${rpSaleCorpDisposition}/${marketValue}`).toBe("not_applied");
+        expect(sale.notAppliedCode).toBe("not_above_market");
+        expect(sale.needsConfirmation).toBe(false);
+        expect(JSON.stringify(r.warnings ?? [])).not.toContain("나목");
+        // 조정을 쓰지 않은 같은 거래와 세액이 같다
+        expect(r.totalTax).toBe((await ok(BASE)).totalTax);
+      }
+    }
+  });
+
   it("처분 모름 → 4억으로 계산하되 나목 차감 미반영 + 「확인이 필요한」 고지가 warnings에 한 번", async () => {
     const r = await ok({ ...CORP, rpSaleCorpDisposition: "unknown" });
     expect(r.totalTax).toBe(82_357_000);

@@ -54,6 +54,13 @@ function landForm(over: Partial<AssetForm> & { sale: string; acqDate: string; ac
   };
   return { ...createDefaultTransferFormData(), transferDate: "2026-06-01", contractTotalPrice: sale, assets: [a] } as TransferFormData;
 }
+const CORP = (over: Partial<AssetForm> = {}) =>
+  landForm({
+    ...SALE, sale: "500000000",
+    rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "100000000", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "unknown",
+    ...over,
+  });
+
 async function calc(form: TransferFormData): Promise<TransferTaxResult> {
   const res = await POST(
     new NextRequest("http://l/api/calc/transfer", {
@@ -198,6 +205,34 @@ describe("결과뷰 — 카드 · 신고서 표 · 계산 내역서", () => {
     expect(row.textContent).toContain("500,000,000");
   });
 
+  describe("특수관계 없는 법인 + 나목 처분 모름(후속 리뷰 F-1)", () => {
+    it("조정 적용 + 나목 모름: 카드는 산식만 · 「조정하지 않았습니다」 모순 줄이 없다 · 확인 필요는 warnings 한 번", async () => {
+      const form = CORP();
+      const r = await calc(form);
+      expect(r.relatedPartyPriceAdjustment?.sale?.status).toBe("applied");
+      const [v] = relatedPartyPriceViews(r.relatedPartyPriceAdjustment);
+      expect([v.applied, v.needsConfirmation, v.unknownOnly]).toEqual([true, true, false]);
+      renderView(r, form);
+      expect(screen.getByTestId("rp-result-sale-formula").textContent).toContain("양도가액 400,000,000 = 거래대가 500,000,000 − 증여재산가액 100,000,000");
+      expect(screen.queryByTestId("rp-result-sale-unknown")).toBeNull();
+      expect(screen.queryByTestId("rp-result-sale-status")).toBeNull();
+      expect(screen.getByTestId("rp-result-card").textContent).not.toContain("조정하지 않았습니다");
+      expect(bodyText().split("배당·기타소득 처분 여부를 모름").length - 1).toBe(1);
+    });
+
+    it("미적용(정당한 사유 있음) + 나목 모름: 실제 사유가 보이고 「모름으로 선택해 조정하지 않았습니다」로 바뀌지 않는다", async () => {
+      const form = CORP({ rpSaleJustifiableReason: "exists" });
+      const r = await calc(form);
+      const [v] = relatedPartyPriceViews(r.relatedPartyPriceAdjustment);
+      expect([v.applied, v.needsConfirmation, v.unknownOnly]).toEqual([false, true, false]);
+      renderView(r, form);
+      expect(screen.queryByTestId("rp-result-sale-unknown")).toBeNull();
+      const status = screen.getByTestId("rp-result-sale-status").textContent ?? "";
+      expect(status).toContain("정당한 사유 있음");
+      expect(status).toContain("배당·기타소득 처분 여부를 모름");
+    });
+  });
+
   it("조정 미사용(echo 없음): 카드가 없고 신고서 양도가액은 폼 값", async () => {
     const form = landForm({ ...SALE, sale: "700000000" });
     const r = await calc(form);
@@ -252,6 +287,13 @@ describe("PDF 계산 내역 — 신고서 양식 섹션", () => {
     const i = t.indexOf("취득가액");
     expect(t[i + 1]).toBe("350,000,000");
     expect(t.join(" ")).toContain("취득가액 350,000,000 = 거래대가 100,000,000 + 증여재산가액 250,000,000");
+  });
+
+  it("조정 적용 + 나목 모름: PDF 에도 확인 필요 고지가 실린다(PDF 는 warnings 를 싣지 않는다)", async () => {
+    const txt = (await pdfTexts(CORP())).join(" ");
+    expect(txt).toContain("양도가액 400,000,000 = 거래대가 500,000,000 − 증여재산가액 100,000,000");
+    expect(txt).toContain("배당·기타소득 처분 여부를 모름");
+    expect(txt).toContain("확인 필요");
   });
 
   it("모름: 확인 필요 사유가 PDF에도 실린다(PDF 는 warnings 를 싣지 않는다)", async () => {

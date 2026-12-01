@@ -7,7 +7,7 @@
  * 값·문구는 전부 엔진 echo(`relatedPartyPriceAdjustment`)를 `relatedPartyPriceViews`가 풀어 쓴 것이다 — 여기서 새로 계산하지 않는다.
  * echo 가 없으면(조정을 쓰지 않았거나 옛 이력) 아무것도 그리지 않는다.
  *
- * 「모름」으로 조정하지 않은 쪽의 확인 필요 고지는 결과 `warnings`([양도측]/[취득측] 접두)가 「확인이 필요한 사항」 카드로 이미 보여 주므로
+ * 「모름」 하나만으로 조정하지 않은 쪽(`unknownOnly`)의 확인 필요 고지는 결과 `warnings`([양도측]/[취득측] 접두)가 「확인이 필요한 사항」 카드로 이미 보여 주므로
  * 이 카드는 그 줄을 다시 쓰지 않는다(중복 고지 방지).
  * 접힘 상세는 print-only-css-toggle — 버튼 `print:hidden`, 본문 `hidden print:block`(인쇄 시 자동 펼침).
  */
@@ -29,7 +29,7 @@ const SIDE_TONE: Record<RelatedPartyPriceSideView["side"], Tone> = { sale: "emer
 function SideBlock({ view }: { view: RelatedPartyPriceSideView }) {
   const [open, setOpen] = useState(false);
   const tone = SIDE_TONE[view.side];
-  const showStatus = view.statusLine !== undefined && !view.needsConfirmation;
+  const showStatus = view.statusLine !== undefined && !view.unknownOnly;
   return (
     <ToneCard tone={tone} title={`${view.title} — ${SIDE_LAW[view.side]}`} bodyClassName="space-y-1.5">
       <div className="space-y-1.5" data-testid={`rp-result-${view.side}`}>
@@ -49,7 +49,7 @@ function SideBlock({ view }: { view: RelatedPartyPriceSideView }) {
             {view.statusLine}
           </p>
         )}
-        {view.needsConfirmation && (
+        {view.unknownOnly && (
           <p className="text-xs" data-testid={`rp-result-${view.side}-unknown`}>
             {view.priceLabel}은 거래대가 {view.contractPrice.toLocaleString("ko-KR")} 그대로입니다 — 모름으로 선택해 조정하지 않았습니다.
           </p>
