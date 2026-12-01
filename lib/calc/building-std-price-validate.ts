@@ -17,9 +17,10 @@ import {
   builtYearOrderError,
 } from "@/lib/tax-engine/data/building-standard-price";
 import {
-  isSameAdjustmentPeriodConversion,
+  isSecondFormulaRequirementViolated,
   usesPriorStdPriceSubstitute,
 } from "@/lib/tax-engine/same-adjustment-period-std-price";
+import { isSec1648Applied } from "@/lib/calc/building-std-price-sec1648";
 import {
   MAX_YEAR,
   buildAncillary,
@@ -216,7 +217,7 @@ export function validateBuildingStdPriceForm(f: BuildingStdPriceFormState): stri
   // 단일 시점 모드 — 그 시점 필드만 검증한다(반대 시점은 폼에서도 숨겨져 입력 경로가 없다).
   // 동일연도(§164⑧)는 취득값이 양도값의 소스라 예외 없이 아래 2시점 검증을 그대로 적용한다.
   // (복합·공동주택 환산은 위에서 이미 return — 여기 도달하지 않는다.)
-  if (f.singleTimePoint && !isSameAdjustmentPeriodConversion(acqY, transY, f.crossYearSameAdjust) && !f.isMechanicalParking) {
+  if (f.singleTimePoint && !isSec1648Applied(f) && !f.isMechanicalParking) {
     if (f.singleTimePoint === "acquisition") {
       if (acqY === undefined) return "취득연도를 선택하세요.";
       // 취득 ≤2000은 2001년 지수표(산정기준율 환산)라 해당연도 지수 자료를 요구하지 않는다.
@@ -261,7 +262,7 @@ export function validateBuildingStdPriceForm(f: BuildingStdPriceFormState): stri
    * ⚠️ 「양도연도 < 취득연도」 자체의 차단은 **별건**이다 — 이 술어는 역순을 막지 않고
    *    「그때는 §164⑧ 축이 아니라 일반 2시점 축」이라고 네 층이 같은 답을 내게만 한다.
    */
-  const sec1648 = isSameAdjustmentPeriodConversion(acqY, transY, f.crossYearSameAdjust);
+  const sec1648 = isSec1648Applied(f);
   if (!hasUsageIndexYear(transY) || !hasLocationIndexYear(transY)) return `${transY}년 양도시 지수 자료가 없습니다.`;
   if (!sec1648) {
     if (!f.transStructureKey) return "양도당시 건물 구조를 선택하세요.";
@@ -282,6 +283,14 @@ export function validateBuildingStdPriceForm(f: BuildingStdPriceFormState): stri
     if (am === undefined || am <= 0) return "기준시가 조정월수를 입력하세요(연 1회 고시=12).";
     if (f.sameYearFormula === "new") {
       if (!(parseAmount(f.newNoticePrice) > 0)) return "새로운 기준시가 ㎡당 금액을 입력하세요.";
+      // 나목 요건 — 양도세 경로(transfer-tax-validate-sec164)·엔진과 같은 술어. 위반 입력은 계산하지 않는다.
+      if (isSecondFormulaRequirementViolated("new", hm, am)) {
+        return (
+          `보유월수(${hm})가 기준시가 조정월수(${am})보다 큽니다. 제2산식(소득세법 시행규칙 §80①1호나목)은 ` +
+          "「양도일부터 2월이 되는 날이 속하는 월의 말일까지 새로운 기준시가가 고시된 경우」가 전제이므로 " +
+          "이 조합은 성립하지 않습니다. 조정월수를 확인하거나 제1산식(가목)을 선택하세요."
+        );
+      }
     } else if (
       // §80③2호 대체산정 경로에서는 지수표를 쓰지 않으므로 이 입력이 **불요**하다.
       // 엔진(`usesPriorStdPriceSubstitute`)과 **같은 술어·같은 인자**로 물어야 한다 —

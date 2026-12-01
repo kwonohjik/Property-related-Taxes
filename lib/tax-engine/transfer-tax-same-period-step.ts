@@ -34,6 +34,7 @@ import {
   calcStdPriceMonths,
   classifySameAdjustmentPeriod,
   calcSameAdjustmentPeriodStdPrice,
+  isSecondFormulaRequirementViolated,
 } from "./same-adjustment-period-std-price";
 import { TRANSFER } from "./legal-codes/transfer";
 import type { TransferTaxInput, CalculationStep } from "./types/transfer.types";
@@ -117,7 +118,7 @@ export function runSameAdjustmentPeriodStep(
    * ⇒ 법문에 없는 clamp를 넣지 않고, **요건 위반 입력을 계산 대상에서 뺀다**.
    *   사용자에게는 ⑧ validation이 사유를 말한다(침묵 no-op이 아니다).
    */
-  if (formula === "new" && holdingMonths > adjustmentMonths) return undefined;
+  if (isSecondFormulaRequirementViolated(formula, holdingMonths, adjustmentMonths)) return undefined;
 
   const converted = calcSameAdjustmentPeriodStdPrice({
     formula,
