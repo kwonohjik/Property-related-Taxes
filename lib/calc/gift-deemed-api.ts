@@ -3,6 +3,7 @@
  */
 import type { DeemedGiftInput } from "@/lib/tax-engine/gift-deemed/types";
 import type { ContributionParty } from "@/lib/tax-engine/gift-deemed/types";
+import type { MergerShareholders } from "@/lib/tax-engine/gift-deemed/types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
@@ -26,6 +27,33 @@ import { sameClauseGainsFor, rowPriorSameClauseGain, sameClauseFields } from "./
 
 
 /** 폼 상태 → 와이어 입력 (단건 의제 + 증자 cap-table은 캐스트 — route가 Zod 재검증 후 dispatch) */
+/**
+ * 합병 §38 주주 매트릭스 — 폼 행 → 엔진 `MergerShareholders`. ④와 ⑧(대주주등 판정 불가 차단)이 같이 쓴다.
+ * 특수관계인 주식수·1주당 액면가액은 비우면 싣지 않는다(「상증령」§28② 판정 입력 — 0과 미입력을 구별).
+ */
+export function buildMergerShareholders(form: DeemedFormState): MergerShareholders {
+  return {
+    overvalued: form.mrgOverShareholders.map((s) => ({
+      id: s.name.trim(),
+      name: s.name.trim(),
+      shares: parseAmount(s.shares),
+      // 수증자(과대평가) 행만 — 증여자(과소평가) 행에는 싣지 않는다
+      ...(s.isForProfitCorp === true && { isForProfitCorp: true }),
+      priorSameClauseGain: rowPriorSameClauseGain(s.priorSameClauseGain),
+      ...(parseAmount(s.relatedShares ?? "") > 0 && { relatedShares: parseAmount(s.relatedShares ?? "") }),
+    })),
+    undervalued: form.mrgUnderShareholders.map((s) => ({
+      id: s.name.trim(),
+      name: s.name.trim(),
+      shares: parseAmount(s.shares),
+      ...(parseAmount(s.relatedShares ?? "") > 0 && { relatedShares: parseAmount(s.relatedShares ?? "") }),
+    })),
+    exchangeRatio: { numer: parseAmount(form.mrgExchangeNumer), denom: parseAmount(form.mrgExchangeDenom) },
+    overFaceValuePerShare: parseAmount(form.mrgOverFaceValuePerShare) || undefined,
+    underFaceValuePerShare: parseAmount(form.mrgUnderFaceValuePerShare) || undefined,
+  };
+}
+
 /**
  * 1-A — 비율 인자 개방. 어느 갈래에 어떤 인자가 필요한지 한 곳에서 정한다.
  *  · 고가(§39①2호) **전 subType**: 가목=§29②3호 다목 · 나목=§29②4호 · 다·라목=§29②5호 —
@@ -239,19 +267,9 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
       }
       {
         const useSh = form.mrgUseShareholders;
-        const overSh = form.mrgOverShareholders.map((s) => ({
-          id: s.name.trim(),
-          name: s.name.trim(),
-          shares: parseAmount(s.shares),
-          // 수증자(과대평가) 행만 — 증여자(과소평가) 행에는 싣지 않는다
-          ...(s.isForProfitCorp === true && { isForProfitCorp: true }),
-          priorSameClauseGain: rowPriorSameClauseGain(s.priorSameClauseGain),
-        }));
-        const underSh = form.mrgUnderShareholders.map((s) => ({
-          id: s.name.trim(),
-          name: s.name.trim(),
-          shares: parseAmount(s.shares),
-        }));
+        const mergerSh = buildMergerShareholders(form);
+        const overSh = mergerSh.overvalued;
+        const underSh = mergerSh.undervalued;
         // 매트릭스 모드는 auto 강제(㉮ 단순평균액). preShares는 주주 합으로 도출(단일소스).
         const autoEval = useSh || form.mrgMergedPriceMode === "auto";
         return {
@@ -274,11 +292,7 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
             : { mergedSharePrice: parseAmount(form.mrgMergedPrice) }),
           ...sameClauseFields(form, "mrgPriorSameClauseRows"),
           ...(useSh && {
-            shareholders: {
-              overvalued: overSh,
-              undervalued: underSh,
-              exchangeRatio: { numer: parseAmount(form.mrgExchangeNumer), denom: parseAmount(form.mrgExchangeDenom) },
-            },
+            shareholders: mergerSh,
           }),
           ...(form.mrgIsSplitMerger && {
             isSplitMerger: true,

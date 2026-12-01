@@ -10,6 +10,8 @@
  */
 import { z } from "zod";
 import type { DeemedGiftUnionData } from "./gift-deemed-input";
+import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
+import { mergerMajorFaceValueMessage } from "./gift-deemed-required-gates";
 import {
   bondNeedsConversionInputs,
   convertibleStockNeedsRatioInputs,
@@ -119,6 +121,14 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         need(sh.exchangeRatio.numer > 0 && sh.exchangeRatio.denom > 0, ["shareholders", "exchangeRatio"], "교부 환산비가 필요합니다 (상증령 §28③1호)");
         need(sh.overvalued.some((s) => s.name.trim() !== "" && s.shares > 0), ["shareholders", "overvalued"], "과대평가(이익측)법인 주주를 1명 이상 입력하세요");
         need(sh.undervalued.some((s) => s.name.trim() !== "" && s.shares > 0), ["shareholders", "undervalued"], "과소평가(증여자측)법인 주주를 1명 이상 입력하세요");
+        // 「상증령」§28② — 지분 1% 미만 수증자는 액면가 3억 기준으로 대주주등을 가린다. 액면가가 없으면 엔진이
+        //   판정하지 못하고 과세에 남긴다(조용한 과세) ⇒ 판정 불가 행이 있으면 막는다. 판정은 엔진 헬퍼 단일 소스.
+        for (const k of sh.overvalued) {
+          if (k.shares > 0 && judgeMergerRecipientMajor(sh, k) === undefined) {
+            need(false, ["shareholders"], mergerMajorFaceValueMessage(k.name));
+            break;
+          }
+        }
         break;
       }
       // 단일 대주주 — 합병 전·교부 주식수는 union superRefine이 이미 요구한다

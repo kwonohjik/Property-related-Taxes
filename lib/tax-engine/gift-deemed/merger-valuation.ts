@@ -1,7 +1,42 @@
-/** 합병 §38 — 합병후 1주당 평가가액 산정(§28⑤) + 대주주 판정(§28② echo) + 분할합병(§28⑦). */
-import { safeMultiplyThenDivide } from "../tax-utils";
-import { computeMergerSimpleAvg, isSmallShareholder } from "./capital-helpers";
-import type { MergerInput } from "./types";
+/** 합병 §38 — 합병후 1주당 평가가액 산정(§28⑤) + 대주주 판정(§28②) + 분할합병(§28⑦). */
+import { GIFT } from "../legal-codes";
+import { safeMultiply, safeMultiplyThenDivide } from "../tax-utils";
+import { computeMergerSimpleAvg, isSameMergerShareholder, isSmallShareholder } from "./capital-helpers";
+import type { MergerInput, MergerShareholders } from "./types";
+
+const MAJOR_FACE_VALUE_THRESHOLD = 300_000_000;
+
+export const NOT_MAJOR_SHAREHOLDER_REASON = `대주주등 아님 — 특수관계인 포함 지분 1% 미만이고 액면가액 3억원 미만 (${GIFT.MERGER}① · ${GIFT.MERGER_MAJOR_SHAREHOLDER})`;
+
+/** 한 합병당사법인에서의 §28② 판정 — 1% 이상이면 확정, 미만이면 액면가 3억(액면가 미입력 = 판정 불가 undefined) */
+function majorInCompany(owned: number, total: number, faceValuePerShare: number | undefined): boolean | undefined {
+  if (total > 0 && owned * 100 >= total) return true;
+  if (!(faceValuePerShare !== undefined && faceValuePerShare > 0)) return undefined;
+  return safeMultiply(owned, faceValuePerShare) >= MAJOR_FACE_VALUE_THRESHOLD;
+}
+
+/**
+ * 「상증법」§38① · 「상증령」§28② — 매트릭스 수증자가 대주주등인지.
+ * §38①은 「소멸하거나 흡수되는 법인 **또는** 신설되거나 존속하는 법인」의 대주주등을 과세하므로
+ * 과대평가법인 또는 (동일인이 있으면) 과소평가법인 어느 한쪽에서 대주주등이면 대주주등이다(합병 전 보유 기준).
+ * 지분·액면가 모두 본인 + 같은 법인 특수관계인 주식수로 판정한다(사용자 결정 2026-12-02 — 「포함하여」가 두 기준에 걸린다).
+ * 반환: true 대주주등 · false 아님(확정) · undefined 액면가 미입력으로 판정 불가(⑧·Zod가 막는다 — 엔진은 제외하지 않는다).
+ */
+export function judgeMergerRecipientMajor(
+  sh: MergerShareholders,
+  k: MergerShareholders["overvalued"][number],
+): boolean | undefined {
+  const overTotal = sh.overvalued.reduce((s, x) => s + x.shares, 0);
+  const legs = [majorInCompany(k.shares + (k.relatedShares ?? 0), overTotal, sh.overFaceValuePerShare)];
+  const sameUnder = sh.undervalued.find((u) => isSameMergerShareholder(k.id, u.id));
+  if (sameUnder) {
+    const underTotal = sh.undervalued.reduce((s, x) => s + x.shares, 0);
+    legs.push(majorInCompany(sameUnder.shares + (sameUnder.relatedShares ?? 0), underTotal, sh.underFaceValuePerShare));
+  }
+  if (legs.includes(true)) return true;
+  if (legs.includes(undefined)) return undefined;
+  return false;
+}
 
 /**
  * §28⑦ 분할합병 — 분할사업부문 합병직전 1주당 평가가액(과대평가측 베이스).
