@@ -239,8 +239,9 @@ describe("computeInheritanceSummary — 사전증여 §13 합산 기간 컷오�
     giftDate,
     giftAmount,
     isHeir,
-    donorRelation: "ancestor",
-  } as PriorGift);
+    giftTaxBase: giftAmount,
+    giftTaxPaid: 0,
+  });
 
   const base: InheritanceSummaryFormInput = {
     estateItems: [],
