@@ -9,7 +9,8 @@
 import { NextRequest, NextResponse } from "next/server";
 import type { z } from "zod";
 import { preloadTaxRates, loadFallbackTransferRates, type TaxRatesMap } from "@/lib/db/tax-rates";
-import { TaxErrorCode } from "@/lib/tax-engine/tax-errors";
+import { TaxCalculationError, TaxErrorCode } from "@/lib/tax-engine/tax-errors";
+import { isRelatedPartyPriceRequested } from "@/lib/calc/related-party-price-scope";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { checkRateLimit, getClientIp, shouldBypassRateLimit } from "@/lib/api/rate-limit";
 import type { PropertySchemaInput } from "@/lib/api/transfer-tax-schema";
@@ -136,6 +137,12 @@ export function buildJudgmentEngineInput(data: PropertySchemaInput): {
   transferDate: Date;
   isRightSale: boolean;
 } {
+  // 특수관계인 가격 조정(법 §96③·영 §163⑩)은 계산기 route만 치환한다 — 판정 메뉴는 받아서 무시하지 않고 거부한다(계획서 Q-11 후속).
+  if (isRelatedPartyPriceRequested(data as unknown as Record<string, unknown>)) {
+    throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, "판정 메뉴는 특수관계인 가격 조정(소득세법 §96③·시행령 §163⑩)을 받지 않습니다", {
+      path: "rpSaleCounterparty",
+    });
+  }
   const transferDate = toDate(data.transferDate, "transferDate");
   const acquisitionDate = toDate(data.acquisitionDate, "acquisitionDate");
   const assetContractDate = toOptionalDate(data.assetContractDate);
