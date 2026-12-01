@@ -576,3 +576,61 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 
 - 확인된 것: 두 엔진 모두 `transferPrice`·`acquisitionPrice`(주식은 `transferTotalPrice`·`perShareAcquisitionPrice`)만 바꾸면 산출세액이 위 값으로 나온다. 현행 코드는 조정 없이 거래대가를 그대로 양도가액으로 쓴다(X·B 현행값이 같은 것이 그 증거).
 - 확인되지 않은 것: 12억 고가주택 판정(V-14) · 환산취득가 연동(V-15) · 증권거래세(V-16)는 이 probe 범위 밖이다. 주식 표의 «양도소득금액»은 엔진 `result.transferIncome`이며 expenseMode `estimated`의 필요경비는 이 시료에서 0으로 나왔다.
+
+---
+
+## PR-2 구현 기록 — 부동산 양도세 엔진·API (2026-12-02)
+
+### 구현 요지
+- **단일 평가 소스**: `lib/calc/related-party-price-scope.ts`의 `evaluateRelatedPartyPrice(body)` — 구조 범위 술어 → leaf(`adjustRelatedPartyPrice`) 순서. ⑫(Zod refine) · route 치환 · (PR-4) ⑧ validate가 모두 이 함수 하나를 쓴다. 입력은 **API 본문 모양**이다(⑧은 ④ payload 결과를 넣는다).
+- **단일 치환 지점**: `app/api/calc/transfer/related-party-price-substitution.ts` — route 단계 2d(Zod·판정 메뉴 전용 입력 거절 뒤, `toDate` 변환 앞)에서 `transferPrice`·`acquisitionPrice`를 조정값으로 바꾸고 `rp*` 10키를 지운다. `buildTransferEngineInput`이 `rp*`를 읽지 않으므로 이월과세 A/B 재귀가 다시 조정하지 못한다. `transfer-tax.ts` 엔진은 변경 없음.
+- **결과 echo**: `TransferTaxResult.relatedPartyPriceAdjustment?: { sale?, purchase? }`(leaf 결과 그대로 · 세액에 쓰이지 않는 표시용). 확인 필요 고지는 `result.warnings`에 덧붙인다(모름 · §101① 반대 방향 · 양도측 증여세 과세 여부 별도 확인).
+- **다건·판정 메뉴**: 다건(`propertyItemSchema`)은 상대방 키 2개를 `MULTI_REJECT_RULES`로 거부하고 나머지 8키는 `MULTI_IGNORED_KEYS`(상대방 없이 효과 없음). 판정 메뉴(`buildJudgmentEngineInput`)는 받아서 무시하지 않고 400으로 거부한다(Q-11 후속).
+
+### API 입력 계약 (UI ④⑬이 보낼 본문 키 — 전부 optional, 미전송 = 해당 없음)
+| 키 | 값 | 필수 조건 |
+|---|---|---|
+| `rpSaleCounterparty` | `none`·`related_corp`·`related_person`·`unrelated` | — |
+| `rpSaleMarketValue` | 원(정수) | 상대방 선택 시 필수(0·미입력 = 400) |
+| `rpSaleJustifiableReason` | `none`·`exists`·`unknown` | `unrelated` 한정 필수 |
+| `rpSaleCorpDisposition` | `yes`·`no`·`unknown` | `related_corp` 한정 필수 |
+| `rpAcqCounterparty` | 위와 같은 4택 | — |
+| `rpAcqMarketValue` | 원(정수) | 상대방 선택 시 필수 |
+| `rpAcqJustifiableReason` | 3-state | `unrelated` 한정 필수 |
+| `rpAcqGiftTaxed` | `yes`·`no`·`unknown` | `related_person`·`unrelated` 필수 |
+| `rpAcqCorpDisposition` | `yes`·`no`·`unknown` | `related_corp` 필수 |
+| `rpAcqCorpDispositionAmount` | 원(정수) | `rpAcqCorpDisposition = yes`일 때 > 0 |
+
+### v1 구조 범위 (밖은 ⑫ 400 · route 치환도 같은 판정으로 던짐 — 코드 12종, 문구는 `RELATED_PARTY_STRUCTURE_MESSAGES`)
+`asset_type`(토지·건물·주택 단건만) · `companion` · `parcels` · `burdened_gift` · `share`(지분) · `expropriation_auction`(수용·공매) · `land_building_split`(별개취득·소유자 분리·구분 양도가액·파트 이월과세·**같은 날 취득 주택의 배율 초과 부수토지 분리** — 화면 ④가 이 경로에서 `landAcquisitionDate`를 싣는다는 리뷰 실측(F-1)으로 차단 대상 확정) · `carryover_debt` · `special_valuation`(겸용·일반건물·상업용·재개발·의제취득일 전 매수·가업상속) · 취득측 `acq_cause`(매매만 · 직접 지은 건물 `isSelfBuilt` 포함 차단) · `acq_mode`(실가만) · `acq_price_required`. 양도측은 취득 방식과 무관하게 허용(환산 취득·이월과세 포함 — 분자·재귀에 조정값 한 번만 전달).
+
+### 14지점 자가 점검 (⑫⑬⑭ — TypeScript 미감지)
+| 지점 | 이번 PR | 비고 |
+|---|---|---|
+| ⑨⑩ Zod enum | `relatedPartyPriceShape` enum 3종(상대방 4택·3-state 2종) | 컴패니언 경로는 구조 차단(`companion`)으로 거부 |
+| ⑫ Zod 입력 객체 | `propertyBaseShape`에 `...relatedPartyPriceShape` spread + `refineRelatedPartyPrice` | `RELATED_PARTY_PRICE_BODY_KEYS`(10)가 스키마 키와 같은지 anchor로 고정 |
+| ⑭ Route 매핑 | 치환 지점 1곳(`substituteRelatedPartyPrice`) — `engine-input.ts` 무변경 | 엔진 input은 치환된 `data`에서 만든다 |
+| ⑪ `acquisitionDate` fallback | 해당 없음 — 단건은 최상위 `acquisitionDate`가 필수(Zod) | V-24 해소 |
+| ①②③④⑤⑥⑦⑧⑬ | **PR-4~5(UI)로 이월** | 이번 PR은 UI가 이 본문을 보내지 않으므로 종전 동작과 같다 |
+- ⑧ 동기화 규약: ⑧은 `evaluateRelatedPartyPrice`를 그대로 호출한다(입력은 ④ 결과). API에 `?? "none"` fallback이 있는 칸은 ④·③·⑧도 같은 fallback(3중 패턴).
+
+### anchor (이번 PR)
+- `__tests__/api/transfer.route.related-party-price.anchor.test.ts`(20) — 교재 X·Y·B·C·D route 세액·echo(A-1~A-5), 「조정 입력 ≡ 손으로 넣은 가격」 6건, 미적용·모름·반대 방향·경계, A-8(12억)·A-9(환산)·A-11(이월과세 재귀).
+- `__tests__/api/transfer.route.related-party-price-scope-grid.anchor.test.ts`(32) — 구조 차단 격자(평가·⑫·route 3층 일치 · A-10·A-12), leaf 범위 밖 9종, 연혁 경계, ⑩2호, 다건·판정 메뉴 거부, 10키 목록.
+- 뮤테이션 실측(51건 중 실패 수): 치환 안 함 10 · 양도/취득 뒤바꿈 19 · 공통 구조 차단 제거 10 · 취득측 구조 차단 제거 5 · 취득 치환 안 함 6 · route echo 제거 12.
+
+### V 레지스터 갱신
+- V-14(12억): **해소** — 거래대가 13억 · 시가 8억 · 1세대1주택 → 조정 후 10.4억이라 전액 비과세(조정 전 부분과세 세액 773,076원).
+- V-15(환산): **해소** — 5억 → 3억 조정 시 환산취득가 1.25억 → 0.75억, 개산공제(취득 기준시가 5천만 × 3%) 불변. 영 §176의2 문언 대조는 하지 않았다(실측만).
+- V-17(route `transferPrice` 읽는 지점): 치환을 Zod 직후 한 지점에서 하므로 전수 대조 불요. v1은 단건 일반 경로만 열어 `route.ts` 일반건물·겸용 분기는 도달하지 않는다.
+- V-24(⑪): **해소**(단건은 `acquisitionDate` 최상위 필수).
+- V-18·V-19(다건 표시 echo): 다건은 v1 거부라 해당 없음 — 다건을 열 때 확인.
+
+### PR-2 리뷰 반영 (2026-12-02)
+
+- F-1 배율 초과 부수토지 주택: 양쪽 모두 `land_building_split` 차단으로 확정하고 문구에 명시(술어 불변). 같은 날 취득을 «별개 취득 아님»으로 좁혀 여는 안은 취득측 계약서 합 재검사(`housing-excess-acq-contract.ts`)와 충돌 가능해 후속(확인 필요).
+- F-2 `isSelfBuilt: true` 취득측 → `acq_cause` 차단(문구와 술어 일치).
+- F-3 `RELATED_PARTY_SALE_GIFT_TAX_NOTICE`는 `RELATED_PARTY_PRICE.SEC96_3_CLAUSE2_GA` 상수 사용. §101① 인용은 leaf 메시지와 같은 문자열 인용으로 유지(상수·manifest 신설은 별도 판단).
+- F-4 확인 필요 고지에 `[양도측]`/`[취득측]` 접두.
+- F-5 컴패니언 객체의 `rp*` 키: `companionAssetSchema`에 같은 shape을 spread하고 `refineRelatedPartyPrice`가 `companionAssets.{i}.{key}` 400으로 막는다(침묵 strip 방지).
+- F-6 영 §163⑩2호 처분금액 상한: 사실 입력값이라 법령상 상한 근거 미확인 — 검증 추가 안 함(확인 필요).

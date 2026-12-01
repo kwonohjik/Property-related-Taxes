@@ -159,6 +159,15 @@ export interface TransferTaxResult {
    * 차단(throw)이 아닌 정보 전달용.
    */
   warnings?: string[];
+  /**
+   * [echo] 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③ · 시행령 §163⑩) — **route가 입력 가격을 치환한 내역**.
+   * 엔진은 치환된 `transferPrice`·`acquisitionPrice`로만 계산하므로 이 값은 세액에 쓰이지 않는다(표시용).
+   * 상대방을 고른 쪽만 싣는다(해당 없음은 키 없음). 조정하지 않은 경우(요건 미충족·모름)도 사유와 함께 싣는다.
+   */
+  relatedPartyPriceAdjustment?: {
+    sale?: import("../related-party-price-adjustment").RelatedPartyPriceAdjustment;
+    purchase?: import("../related-party-price-adjustment").RelatedPartyPriceAdjustment;
+  };
   /** 양도차익 */
   transferGain: number;
   /**

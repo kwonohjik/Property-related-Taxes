@@ -20,6 +20,7 @@ import { reductionSchema } from "./transfer-tax-schema-reductions";
 import { sec163_9AcquisitionShape } from "./transfer-tax-schema-sec163-9-shape";
 // ⑫ 분리취득 축 — 단건·컴패니언 공용 shape (leaf라 TDZ 안전).
 import { splitAcquisitionShape } from "./transfer-tax-schema-split";
+import { relatedPartyPriceShape } from "./transfer-tax-schema-related-party-price";
 import { nonBusinessLandRawSchema } from "./transfer-tax-schema-nbl";
 
 // ─── 일괄양도 안분 — 상속 보충적평가액 입력 스키마 ───────────────
@@ -74,6 +75,8 @@ export const companionAssetSchema = z.object({
    * ⚠️ 목록을 여기 **복사하지 않는다** — 두 벌이면 단건에 필드가 늘 때 컴패니언만 빠진다.
    */
   ...splitAcquisitionShape,
+  /** 특수관계인 가격 조정 키 — 일괄양도는 v1 범위 밖이라 값이 있으면 `refineRelatedPartyPrice`가 400으로 막는다(침묵 strip 방지) */
+  ...relatedPartyPriceShape,
   assetId: z.string().min(1),
   assetLabel: z.string().min(1),
   /**

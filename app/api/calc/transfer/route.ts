@@ -30,6 +30,7 @@ import {
   propertySchema as inputSchema,
 } from "@/lib/api/transfer-tax-schema";
 import { buildTransferEngineInput } from "./engine-input";
+import { substituteRelatedPartyPrice } from "./related-party-price-substitution";
 import { resolveUnpaidTax } from "@/lib/tax-engine/transfer-tax-unpaid-tax";
 import {
   mixedUseWithSameDayRightWarning,
@@ -154,8 +155,18 @@ export async function POST(request: NextRequest) {
     );
   }
 
+  // 단계 2d: 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③·시행령 §163⑩) — **단일 치환 지점**.
+  //   이후 모든 단계(12억 판정·환산 분자·이월과세 A/B 재귀)가 조정된 양도가액·취득가액을 읽는다. 조정 입력은 여기서 지워 재귀가 다시 조정하지 못한다.
+  let rpSubstitution: ReturnType<typeof substituteRelatedPartyPrice<typeof parsed.data>>;
+  try {
+    rpSubstitution = substituteRelatedPartyPrice(parsed.data);
+  } catch (err) {
+    if (err instanceof TaxCalculationError) return taxCalculationErrorResponse(err);
+    throw err;
+  }
+
   // 단계 3: string → Date 변환 (`lib/api/date-coerce.ts` 헬퍼 — invalid 시 명확한 에러 메시지)
-  const data = parsed.data;
+  const data = rpSubstitution.data;
   const transferDate = toDate(data.transferDate, "transferDate");
   const acquisitionDate = toDate(data.acquisitionDate, "acquisitionDate");
   // Round 9 (2026-05-06): 자산-수준 매매계약일 string → Date 변환
@@ -466,7 +477,11 @@ export async function POST(request: NextRequest) {
     const result = withSameDayRightWarning(engineInput, calculateTransferTax(engineInput, rates), (counterfactual) =>
       calculateTransferTax(counterfactual, rates),
     );
-    return okJson({ data: { mode: "single" as const, result } });
+    // 가격 조정 echo — 치환 내역(조정 전 대가·시가·증여재산가액)과 확인 필요 고지. 세액에는 쓰이지 않는다.
+    const resultWithRp = rpSubstitution.echo
+      ? { ...result, relatedPartyPriceAdjustment: rpSubstitution.echo, warnings: [...(result.warnings ?? []), ...rpSubstitution.warnings] }
+      : result;
+    return okJson({ data: { mode: "single" as const, result: resultWithRp } });
   } catch (err) {
     // 서버 콘솔에 풀 스택 출력 — dev 터미널에서 즉시 원인 식별
     console.error("[/api/calc/transfer] engine error:", err);

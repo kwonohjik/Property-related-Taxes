@@ -23,6 +23,8 @@ import { MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-
 import { MULTI_PHD_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_FAMILY_BUSINESS_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_COMPANION_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
+import { MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE } from "@/lib/calc/related-party-price-scope";
+import { RELATED_PARTY_PRICE_BODY_KEYS } from "@/lib/calc/related-party-price-scope";
 import { MULTI_NON_RESIDENT_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_DEMOLISHED_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
 import { MULTI_RATE_SPECIAL_REDUCTION_UNSUPPORTED_MESSAGE } from "@/lib/calc/multi-transfer-support-messages";
@@ -95,6 +97,10 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
   },
   // 단건 route의 일괄양도 분기는 컴패니언이 1건 이상일 때만 선다(`route.ts` `companions.length > 0`).
   companionAssets: (v) => (Array.isArray(v) && v.length > 0 ? MULTI_COMPANION_UNSUPPORTED_MESSAGE : null),
+  // 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③·시행령 §163⑩) — 단건 route만 치환한다(v1 · 계획서 Q-9). 상대방을 고른 값만 거부 — 해당 없음(none)은 통과.
+  //   나머지 8키는 상대방 없이는 효과가 없다(아래 무효과 목록).
+  rpSaleCounterparty: (v) => (v !== undefined && v !== null && v !== "none" ? MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE : null),
+  rpAcqCounterparty: (v) => (v !== undefined && v !== null && v !== "none" ? MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE : null),
 };
 
 /**
@@ -102,6 +108,13 @@ export const MULTI_REJECT_RULES: Record<string, (v: unknown, data?: Record<strin
  * 근거를 적지 못하는 키는 여기에 넣지 말고 ⑭에 매핑하거나 거부 규칙에 넣는다.
  */
 export const MULTI_IGNORED_KEYS: Record<string, string> = {
+  // 특수관계인 가격 조정의 나머지 입력 — 상대방 키(`rpSaleCounterparty`·`rpAcqCounterparty`)가 거부되므로 단독으로는 아무 효과가 없다(leaf가 상대방 none이면 조정 안 함).
+  ...Object.fromEntries(
+    RELATED_PARTY_PRICE_BODY_KEYS.filter((k) => k !== "rpSaleCounterparty" && k !== "rpAcqCounterparty").map((k) => [
+      k,
+      "상대방 키가 거부되므로 단독으로 효과 없음(특수관계인 가격 조정 · 다건 미지원)",
+    ]),
+  ),
   // 2026-11 리뷰 I-07 — 판정 메뉴 구간 모드만 싣는 거주 구간(기한 말일 현재 거주). 다건 ④는 보내지 않고 ⑭도 옮기지 않는다 — 다건 엔진은 입력 거주 개월로만 판정한다.
   residenceIntervals: "판정 메뉴 전용(기한 말일 현재 거주 · I-07)",
   // 2026-11 리뷰 D-79 안 A — 판정 메뉴 양론 반대 입장 §155① 짝. 엔진은 양론 재판정 입력에만 쓰고 세액 경로는 보지 않는다.
