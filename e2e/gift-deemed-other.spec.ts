@@ -36,6 +36,23 @@ test.describe("증여로 보는 경우 — 기타이익·법인", () => {
     await expect(page.getByTestId("deemed-result-value")).toContainText("700,000,000");
   });
 
+  // 교재 문제05(회계사 20) 주식상장에 따른 증여이익 — 최대주주에게서 1주 5,000원 유상취득 뒤 상장,
+  // 정산기준일(상장일+3개월) 평가액 25,000원은 상증법 평가액 그대로(할증 토글 끔)
+  test("§41의3 교재 문제05 (2.5만−5천−6천)×1만주 → 1억4천만·기준금액 3,300만", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "listing_gain");
+    await page.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("25000");
+    await page.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("5000");
+    await page.getByLabel("1주당 기업가치 실질증가이익", { exact: true }).fill("6000");
+    await page.getByPlaceholder("증여·유상취득 주식수").fill("10000");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("140,000,000");
+    const result = page.getByTestId("deemed-result");
+    await expect(result.getByRole("row").filter({ hasText: "1주당 이익" })).toContainText("14,000");
+    await expect(result.getByRole("row").filter({ hasText: "기준금액" })).toContainText("33,000,000");
+  });
+
   test("§45의5 특정법인 (거래10억−법인세2억)×50% → 4억 + 증여세 연결", async ({ page }) => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "specific_corp");
