@@ -1,0 +1,50 @@
+/**
+ * 검증 매니페스트 추가분 — 소득세법 §96③ · 시행령 §161의3 · 시행령 §163⑩ (특수관계인 등과의 고가양도·저가양수 가격 조정)
+ *
+ * 엔진 `related-party-price-adjustment.ts`와 상수 `RELATED_PARTY_PRICE.*`(`legal-codes/related-party-price.ts`)의 근거 조문이다.
+ * 키워드는 모두 법제처 원문에서 verbatim으로 뽑았다(KoreanLaw MCP 실독 2026-12-01 —
+ * 소득세법 시행 2026.1.1. 본문 MST 280405 · 소득세법 시행령 시행 2026.10.1. 본문 MST 290841).
+ * 가운뎃점(ㆍ)이 든 문구(「상여ㆍ배당」·「증ㆍ감액」)는 표기 차이로 오판정할 수 있어 고르지 않았다.
+ */
+
+import type { VerificationRule } from "../verifier-types";
+
+export const TRANSFER_RELATED_PRICE_ADDITIONS: VerificationRule[] = [
+  {
+    // §96③ 본문 · 1호(특수관계법인 → 시가) · 2호(특수관계법인 외의 자 → 증여재산가액 차감) · 가목(§35) · 나목(영 §161의3 위임)
+    id: "TRANSFER.RELATED_PARTY_PRICE_96_3",
+    citation: "소득세법 §96 ③",
+    keywords: [
+      "그 가액을 해당 자산의 양도 당시의 실지거래가액으로 본다",
+      "같은 법 제52조에 따른 시가",
+      "특수관계법인 외의 자에게 자산을 시가보다 높은 가격으로 양도한 경우로서",
+      "그 양도가액에서 해당 목의 금액을 뺀 금액",
+      "증여재산가액으로 하는 금액",
+      "대통령령으로 정하는 금액",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // 나목 위임 — 배당·기타소득 처분금액 (v1 미구현이지만 ⑧ 차단 안내의 근거 조문)
+    id: "TRANSFER_DECREE.RELATED_PARTY_PRICE_161_3",
+    citation: "소득세법 시행령 §161의3",
+    keywords: [
+      "법 제96조제3항제2호나목에서",
+      "해당 거주자의 배당으로 처분된 금액",
+      "해당 거주자의 기타소득으로 처분된 금액",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // 취득가액 가산 — 1호(상속·증여세 과세 시 증여재산가액 가감) · 2호(특수관계인 취득 시 소득처분 금액 가산)
+    id: "TRANSFER_DECREE.RELATED_PARTY_PRICE_163_10",
+    citation: "소득세법 시행령 §163 ⑩",
+    keywords: [
+      "상속세나 증여세를 과세받은 경우에는 해당 상속재산가액이나 증여재산가액",
+      "취득가액에 더하거나 뺀다",
+      "으로부터 취득한 경우로서 같은 법 제67조에 따라",
+      "을 취득가액에 더한다",
+    ],
+    keywordMode: "ALL",
+  },
+];

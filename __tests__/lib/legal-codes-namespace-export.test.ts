@@ -106,6 +106,8 @@ const MODULES: ReadonlyArray<{
       "ONE_HOUSEHOLD_DEF_CITATION",
       // transfer-gift-resale-101.ts (재수출 · 2026-11-26) — 소득세법 §101② 증여 후 우회양도 부인 판정.
       "GIFT_RESALE_101",
+      // related-party-price.ts (재수출 · 2026-12-01) — 소득세법 §96③·시행령 §161의3·§163⑩ 특수관계인 등 고가양도·저가양수 가격 조정.
+      "RELATED_PARTY_PRICE",
     ],
   },
   {
