@@ -28,6 +28,8 @@ import { bgRedevFilingTransferPrice } from "@/lib/tax-engine/burdened-gift-total
 import { formatRate, downloadSelectedPdf } from "@/components/calc/results/transfer/TransferTaxResultViewHelpers";
 import { buildSingleFilingHeadPdfRows } from "@/components/calc/results/transfer/filing-head-pdf-rows";
 import { SelfBuiltPenaltyCard } from "@/components/calc/results/transfer/SelfBuiltPenaltyCard";
+import { RelatedPartyPriceAdjustmentCard } from "@/components/calc/results/transfer/RelatedPartyPriceAdjustmentCard";
+import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
 import { ParcelDisclosure } from "@/components/calc/results/transfer/ParcelDisclosure";
 import { SingleDetailCards, hasSingleDetailCards } from "@/components/calc/results/transfer/SingleDetailCards";
 import { CarryoverComparisonCard } from "@/components/calc/results/transfer/CarryoverComparisonCard";
@@ -131,7 +133,8 @@ export function TransferTaxResultView({
   // 시나리오 B 카드도 같은 leaf를 태운다(계획서 §6-3 지점 C).
   const receiveOnlyDisplay = resolveReceiveOnlyDisplay(
     result,
-    transferPriceOverride ?? parseAmount(formData?.contractTotalPrice),
+    // 특수관계인 가격 조정이 적용됐으면 조정 후 양도가액(소득세법 §96③) — 폼의 거래대가가 아니다
+    transferPriceOverride ?? relatedPartySaleDisplayPrice(result.relatedPartyPriceAdjustment, parseAmount(formData?.contractTotalPrice)),
     formData?.transferDate ?? "",
   );
 
@@ -431,6 +434,9 @@ export function TransferTaxResultView({
         {!result.transferBurdenedGiftBreakdown && (
           <CalculationWarningsCard warnings={result.warnings} />
         )}
+
+        {/* 특수관계인 등과의 거래대가 조정(소득세법 §96③ · 시행령 §163⑩) — 양도가액·취득가액이 거래대가와 다른 근거. echo 가 있을 때만 뜬다(PR-5). */}
+        <RelatedPartyPriceAdjustmentCard echo={result.relatedPartyPriceAdjustment} />
 
         {/* 일체 주택 본인 신축 §114조의2 가산세(건물분) — 근거 산식·고지. echo 가 있을 때만 뜬다(Q-12 PR-3). */}
         <SelfBuiltPenaltyCard echo={result.selfBuiltHousingPenalty} />

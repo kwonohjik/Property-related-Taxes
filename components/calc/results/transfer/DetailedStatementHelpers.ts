@@ -13,6 +13,8 @@
  */
 
 import { redevInverseTransferPrice } from "@/lib/tax-engine/burdened-gift-totals";
+import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
+import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
 import { multiFormAssetOf } from "./multi-result-groups";
 import type { ReactNode } from "react";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -143,7 +145,12 @@ export function buildStatementItems(
   const receiveOnly = resolveReceiveOnlyDisplay(
     result,
     // 신고서 표와 같은 규칙 — 폼 계약금액은 100% 기준이라 지분 단건은 지분분으로 표시한다
-    transferPriceOverride ?? applyRatio(parseAmount(formData?.contractTotalPrice), ownershipRatioOfAsset(asset ?? formData?.assets[0])),
+    // 특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 조정 후 양도가액 — 신고서 표와 같은 leaf
+    transferPriceOverride ??
+      relatedPartySaleDisplayPrice(
+        result.relatedPartyPriceAdjustment,
+        applyRatio(parseAmount(formData?.contractTotalPrice), ownershipRatioOfAsset(asset ?? formData?.assets[0])),
+      ),
     formData?.transferDate ?? "",
   );
   // 축 B 전 지분 단독 신고 — 합산 결과에는 §166 상세가 자산별로만 있다. 고시일은 전 지분이 같다(⑧·⑫).
@@ -266,6 +273,10 @@ export function buildStatementItems(
 
   // «구분 기재를 골랐으나 양도가액 두 칸이 비어 안분했다» — 신고서 각주·결과 카드와 같은 문장(양도가액 칸이 안분값이라는 사실).
   const unenteredNote = collectSaleSplitUnenteredNotices({ result, formData, asset, aggregate }).join(" / ");
+  // 특수관계인 가격 조정 — 단건만(다건은 v1 거부). 양도가액 줄의 근거 문구가 「사용자 입력」이 아니라 조정 산식이다.
+  const rpViews = isAggregate ? [] : relatedPartyPriceViews(result.relatedPartyPriceAdjustment).filter((v) => v.applied);
+  const rpSaleView = rpViews.find((v) => v.side === "sale");
+  const rpPurchaseView = rpViews.find((v) => v.side === "purchase");
   items.set("transferPrice", {
     label: "양도가액",
     ...(unenteredNote ? { note: unenteredNote } : {}),
@@ -280,7 +291,9 @@ export function buildStatementItems(
           : "자산별 양도가액 합계 — §166⑥ 안분(토지·건물·증축건물 기준시가 비율) 후"
         : ownerSplitTransfer
           ? `본인 소유 파트 양도가 — ${ownerSplitTransfer.parts.map((p) => `${p.label} ${p.transferPrice.toLocaleString()}`).join(" + ")} (일괄양도가액 ${totalTransferPrice.toLocaleString()} 중${ownerSplitApportioned ? ` · ${TRANSFER.BUNDLED_APPORTIONMENT}` : ""})`
-          : "사용자 입력 (실제 매매계약서상 거래금액)",
+          : rpSaleView?.formula
+            ? `${rpSaleView.formula} — ${rpSaleView.law}`
+            : "사용자 입력 (실제 매매계약서상 거래금액)",
     legalBasis: burdenedGift || bgMixed
       ? "소득세법 시행령 §159·§166"
       : "소득세법 시행령 §166",
@@ -384,11 +397,16 @@ export function buildStatementItems(
     ...(result.purchasedPartEchoes ?? []).map(({ label, split }) => ((result.purchasedPartEchoes?.length ?? 0) > 1 ? `[${label}] ` : "") + carryoverPurchasedPartLine(split)),
     ...(splitView ? splitCarryoverDebtNotices(splitView) : []),
   ].join(" / ");
+  // 특수관계인 가격 조정(영 §163⑩) — 실가 산식 뒤에 조정 산식을 덧붙인다(값은 이미 조정 후 값). 실가 모드는 문자열 산식이다.
+  const acqFormulaShown =
+    rpPurchaseView?.rhs && typeof acqFormula === "string"
+      ? `${acqFormula} ※ ${rpPurchaseView.priceLabel} = ${rpPurchaseView.rhs} — ${rpPurchaseView.law}`
+      : acqFormula;
   items.set("acquisitionPrice", {
     label: "취득가액",
     ...(purchasedPartNote ? { note: purchasedPartNote } : {}),
     value: isAggregate ? sumAcq : singleAcq,
-    formula: acqFormula,
+    formula: acqFormulaShown,
     legalBasis: "소득세법 §97 / 시행령 §163·§176의2",
     perAsset: isAggregate
       ? buildPerAssetWithFormula(
