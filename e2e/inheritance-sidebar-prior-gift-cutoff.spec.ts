@@ -1,5 +1,5 @@
 /**
- * E2E: 상속세 사이드바 «+ 사전증여 가산» — §13 합산 기간 밖 증여 제외 (2026-12-01)
+ * E2E: 상속세 사이드바 «+ 사전증여 가산»·합산 요약 패널 — §13 합산 기간 밖 증여 제외 (2026-12-01)
  *
  * 사이드바 합계가 입력한 사전증여를 합산 기간과 무관하게 전부 더하던 결함의 회귀 방지.
  * 엔진은 상속인 10년·비상속인 5년 밖 증여를 가산하지 않는데, 사이드바가 이를 걸러내지 않아
@@ -9,6 +9,7 @@
  *   · 2020-01-01 증여 500,000,000 → 합산 기간 안
  *   · 2010-01-01 증여 300,000,000 → 10년 초과, 합산 안 함
  * 기대: 사이드바 «+ 사전증여 가산» = 500,000,000 (800,000,000이 아니다).
+ *       «사전증여 합산 요약» 패널도 상속인 합계·총합 500,000,000, 10년 밖 3억은 «합산 기간 밖 1건»으로만 표시.
  */
 
 import { test, expect, type Page } from "@playwright/test";
@@ -52,5 +53,11 @@ test.describe("상속세 사이드바 — 사전증여 §13 합산 기간", () =
     // 사이드바 Row = <div><p>라벨</p><span class="font-mono">값</span></div>
     const row = page.locator('div:has(> p:text-is("+ 사전증여 가산")) > span.font-mono');
     await expect(row).toHaveText("500,000,000");
+
+    // «사전증여 합산 요약» 패널도 같은 기준 — 10년 밖 3억은 합계에서 빠지고 «합산 기간 밖»으로만 안내된다.
+    const panel = page.locator("div.rounded-md", { hasText: "사전증여 합산 요약" });
+    await expect(panel).toContainText("상속인 증여 합계 (10년 합산)500,000,000");
+    await expect(panel).toContainText("증여가액 총합500,000,000");
+    await expect(panel.getByTestId("prior-gift-out-of-window")).toContainText("합산 기간 밖 1건 (가산 제외)300,000,000");
   });
 });
