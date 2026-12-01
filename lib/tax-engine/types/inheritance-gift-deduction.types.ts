@@ -304,9 +304,16 @@ export interface GiftDeductionInput {
    * 안분 그룹 키 = donorRelation (현재 신고와 같은 관계인 항목만 분모에 합산).
    * taxableValue = 그 건의 **합산 후** 증여세과세가액 V_j (사전증여 합산분 포함 — 교재 방식, §53 분모).
    * currentTaxableValue = 그 건의 금번 순 과세가액(사전증여 제외) — §53의2 안분 분모용. 미지정 시 taxableValue.
+   * priorUsedDeduction = 그 건의 「이 건에 합산되지 않는 증여에서 받은 공제」 U_j — 캡 초과분 재배분(같은 풀 피어의 D_j·R_j 도출)용.
+   *   currentTaxableValue·priorUsedDeduction 둘 다 있는 피어만으로 구성된 풀에서만 재배분한다(하나라도 없으면 재배분 안 함).
    *   오케스트레이터(`gift-simultaneous.ts`)가 주입하는 엔진 내부 값 — API 입력 필드가 아니다.
    */
-  simultaneousGifts?: Array<{ donorRelation: DonorRelation; taxableValue: number; currentTaxableValue?: number }>;
+  simultaneousGifts?: Array<{
+    donorRelation: DonorRelation;
+    taxableValue: number;
+    currentTaxableValue?: number;
+    priorUsedDeduction?: number;
+  }>;
 }
 
 /** 동시증여 안분 산출근거 (상증령 §46①2호) — echo */
@@ -321,7 +328,12 @@ export interface GiftApportionment {
   remainingLimit: number;
   /** 안분액 = floor(R_i × V_i / denominator). 공제 = min(V_i, D_i + 안분액) */
   apportionedAmount: number;
-  /** D_i + 안분액 < V_i → 안분 실효(true). 아니면 각자 전액(false) */
+  /**
+   * 캡 초과분 재배분액(양수 — 같은 풀의 캡 걸린 건이 못 쓴 몫을 이 건이 V 비율로 더 받은 금액).
+   * 재배분이 없으면 undefined. 공제 = min(V_i, D_i + 안분액 + 재배분액).
+   */
+  redistributedAmount?: number;
+  /** D_i + 안분액(+ 재배분액) < V_i → 안분 실효(true). 아니면 각자 전액(false) */
   binding: boolean;
   /** §53의2 혼인·출산공제 동시증여 안분 후 한도(Phase 2). 혼인/출산공제 미요청 시 undefined */
   marriageBirthApportionedLimit?: number;

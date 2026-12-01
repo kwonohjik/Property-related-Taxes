@@ -13,7 +13,7 @@
  *   STEP 1: 동일인 합산 가드 (getDonorGroup 일치 → 병합 + 경고)
  *   STEP 2 PASS1: 각 건 calcGiftTax (simultaneousGifts 미주입) → netCurrentGiftValue 취득
  *   STEP 2 PASS2: 같은 공제그룹 피어의 합산 후 과세가액(aggregatedGiftValue)을 simultaneousGifts에 주입 후 재계산
- *     (§53 공제 = 합산 사전증여분 D_i + 남은 한도 안분 — gift-deductions.ts 헤더, 교재 방식)
+ *     (§53 공제 = 합산 사전증여분 D_i + 남은 한도 안분 + 캡 초과분 재배분 — gift-deductions.ts 헤더, 교재 방식)
  *
  * @returns GiftTaxResult[] — 신고서 수와 동일 길이. Σ finalTax는 호출자 책임.
  *
@@ -113,12 +113,14 @@ export function calcSimultaneousGifts(
     //   §53 분모 = 피어의 합산 후 과세가액 V_j(상증령 §46①2호 「각각의 증여세과세가액」, 교재 방식).
     //   netCurrentGiftValue를 echo하지 않는 2-스트림(특례) 건은 netCurrent=0 → 필터되어 안분 제외(현행 한계 유지).
     //   §53의2 분모용으로 금번 순 과세가액(currentTaxableValue)도 함께 싣는다.
+    //   캡 초과분 재배분(같은 풀 상대 건의 D_j·R_j 도출)용으로 피어의 기사용 공제 U_j(priorUsedDeduction)도 싣는다.
     const simultaneousGifts = sameGroupPeers.map(({ g, j }) => {
       const peerNet = pass1Results[j].netCurrentGiftValue ?? 0;
       return {
         donorRelation: deriveDonorRelation(g.donor, g.isMinorDonee ?? false),
         taxableValue: peerNet > 0 ? pass1Results[j].aggregatedGiftValue : 0,
         currentTaxableValue: peerNet,
+        priorUsedDeduction: g.deductionInput.priorUsedDeduction ?? 0,
       };
     }).filter((sg) => sg.taxableValue > 0);
 
