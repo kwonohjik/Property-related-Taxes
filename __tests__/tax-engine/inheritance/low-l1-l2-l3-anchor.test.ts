@@ -1,8 +1,9 @@
 /**
  * LOW 3건 수정 Pre-Do anchor
  *
- * L-1: §19 배우자 법정지분 분모 coheirCount — 상속포기(isHeir=false) 미제외 dual-truth 수정
- *   - 정정: isHeir=false 자녀가 있을 때 분모에서 제외 → 배우자공제 증가
+ * L-1: §19 배우자 법정지분 분모 — 상속포기자(isHeir=false 자녀)는 분모에 남긴다
+ *   - §19①1호 D 괄호: 공동상속인 중 상속을 포기한 사람이 있으면 「그 사람이 포기하지 아니한 경우」의
+ *     배우자 법정상속분. 2026-12-01 재정정 — 종전 L-1(민법 §1042로 분모에서 제외)은 이 괄호와 어긋났다.
  *   - 불변: 정상 입력(isHeir 미설정) 흐름에서 결과 동일
  *
  * L-2: 협의분할 추정상속재산(§15) floor 잔액 흡수 누락 수정
@@ -74,20 +75,19 @@ function makeMinimalInput(heirs: Heir[]): InheritanceTaxInput {
 // ─────────────────────────────────────────────────────────────────
 // L-1: §19 배우자 법정지분 분모 coheirCount 상속포기 필터
 // ─────────────────────────────────────────────────────────────────
-describe("L-1: coheirCount 상속포기(isHeir=false) 제외 (민법 §1042·§1043)", () => {
+describe("L-1: 배우자 법정상속분 — 상속포기자도 분모에 포함 (상증법 §19①1호 D 괄호)", () => {
   /**
    * 케이스: 배우자 + 자녀 2명 중 1명 상속포기(isHeir=false).
-   * 상속포기자는 처음부터 상속인 아님 → 분모는 배우자+자녀1명 = 1.5+1 = 2.5.
-   * 수정 후: spouseRatio = 1.5/2.5 = 0.6
+   * §19①1호 D: 포기하지 아니한 경우의 배우자 법정상속분 → 분모 1.5+1+1 = 3.5.
+   * spouseRatio = 1.5/3.5
    *
    * 전체 과세가액 10억(채무·비과세·사전증여 없음). 장례비 없음.
    * inheritance-tax.ts coheirCount 자동 산정 경로(spouseLegalShareOverride=undefined).
-   * 정정: computedSpouseLegalShare = floor(10억 × 1.5/2.5) = 6억
-   *        → 배우자공제 max(5억, min(6억, 30억)) = 6억
-   * 포기 전(buggy): computedSpouseLegalShare = floor(10억 × 1.5/3.5) = 428,571,428
+   * computedSpouseLegalShare = floor(10억 × 1.5/3.5) = 428,571,428
    *        → 배우자공제 max(5억, ...) = 5억 (5억 최소 보장)
+   * 종전(포기자 제외 1.5/2.5): 6억 — §19①1호 D 괄호 위반.
    */
-  it("L-1-A [정정]: 자녀1 상속포기 시 coheirCount=1 → 배우자 법정상속분 6억 (5억 최소 미적용)", () => {
+  it("L-1-A [재정정]: 자녀1 상속포기 → 분모 3.5 유지 → 배우자공제 5억 (1.5/2.5의 6억 아님)", () => {
     const heirs: Heir[] = [
       { id: "sp", relation: "spouse", name: "배우자" },
       { id: "c1", relation: "child", name: "자녀1", isHeir: true },
@@ -95,11 +95,8 @@ describe("L-1: coheirCount 상속포기(isHeir=false) 제외 (민법 §1042·§1
     ];
     const result = calcInheritanceTax(makeMinimalInput(heirs));
 
-    // 수정 후: coheirCount = 1 (상속포기 자녀2 제외)
-    // spouseRatio = 1.5 / (1.5 + 1) = 0.6
-    // computedSpouseLegalShare = floor(10억 × 0.6) = 6억
-    // 배우자공제 = max(5억, min(6억, 30억)) = 6억
-    expect(result.deductionDetail.spouseDeduction).toBe(600_000_000);
+    // spouseRatio = 1.5 / 3.5 → 법정상속분 428,571,428 < 5억 → 5억
+    expect(result.deductionDetail.spouseDeduction).toBe(500_000_000);
   });
 
   /**
@@ -115,10 +112,10 @@ describe("L-1: coheirCount 상속포기(isHeir=false) 제외 (민법 §1042·§1
   });
 
   /**
-   * L-1-C [정합]: coheirCount 0 (배우자 단독) 케이스는 spouseRatio = 1.5/(1.5+0) = 1.
-   * 이미 맞는 동작이지만 필터 추가 후에도 동일 확인.
+   * L-1-C: 자녀 전원 포기로 배우자 혼자 받아도 법정상속분은 포기하지 아니한 경우(1.5/3.5).
+   * 종전 기댓값(spouseRatio = 1 → 10억)은 §19①1호 D 괄호 위반.
    */
-  it("L-1-C [불변]: 배우자 단독 상속(자녀 전원 포기) 시 spouseRatio = 1 → 법정상속분 = 과세가액", () => {
+  it("L-1-C [재정정]: 자녀 전원 포기 → spouseRatio 1.5/3.5 → 배우자공제 5억 (10억 아님)", () => {
     const heirs: Heir[] = [
       { id: "sp", relation: "spouse", name: "배우자" },
       { id: "c1", relation: "child", name: "자녀1", isHeir: false }, // 전원 포기
@@ -126,10 +123,10 @@ describe("L-1: coheirCount 상속포기(isHeir=false) 제외 (민법 §1042·§1
     ];
     const result = calcInheritanceTax(makeMinimalInput(heirs));
 
-    // coheirCount = 0 (자녀 전원 포기), spouseRatio = 1.5/1.5 = 1
-    // computedSpouseLegalShare = floor(10억 × 1) = 10억
-    // 배우자공제 = max(5억, min(10억, 30억)) = 10억
-    expect(result.deductionDetail.spouseDeduction).toBe(1_000_000_000);
+    // 법정상속분 floor(10억 × 1.5/3.5) = 428,571,428 < 5억 → 5억
+    expect(result.deductionDetail.spouseDeduction).toBe(500_000_000);
+    // §21② 배우자 단독 아님(상증법 §2 4호 상속포기자 포함·재삼46014-2305) → 일괄공제 적용
+    expect(result.deductionDetail.chosenMethod).toBe("lump_sum");
   });
 });
 

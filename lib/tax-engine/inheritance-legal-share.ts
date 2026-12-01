@@ -43,8 +43,35 @@ export function isRealHeir(h: Heir): boolean {
 }
 
 /**
+ * 상속을 포기한 1·2순위 혈족 상속인 — 직계비속·직계존속인데 isHeir===false(대습 아님).
+ *   상증법 §2 4호: "상속인"에 「민법」 §1019①에 따라 상속을 포기한 사람을 포함한다.
+ *   "기타"(며느리·사위 등)의 isHeir===false는 비상속인 뜻이라 여기에 넣지 않는다.
+ *   피대습자(사망·결격 자녀)는 Heir로 넣지 않는 계약(`substituteGroupId` 그룹키 방식)이라
+ *   isHeir===false 자녀·직계존속은 포기자로 읽는다.
+ *   쓰는 곳: §21②(배우자 단독) · §19①1호 D(포기하지 아니한 경우의 배우자 법정상속분) ·
+ *   §19①1호 B·§24①1호(상속인이 아닌 자에게 유증 — 포기자는 상속인이라 빠진다).
+ *   민법상 법정상속분 배분(미배분 자산)에는 쓰지 않는다 — 포기자 몫은 다른 상속인에게 귀속(민법 §1043).
+ */
+export function isRenouncedHeir(h: Heir): boolean {
+  return (
+    h.isHeir === false &&
+    h.substituteGroupId == null &&
+    (h.relation === "child" || h.relation === "lineal_ascendant")
+  );
+}
+
+/**
+ * §19①1호 D — 상속포기자를 포기하지 않은 것으로 되돌린 상속인 목록(배우자 법정상속분 산정 전용).
+ */
+export function heirsAsIfNotRenounced(heirs: Heir[]): Heir[] {
+  return heirs.map((h) => (isRenouncedHeir(h) ? { ...h, isHeir: true } : h));
+}
+
+/**
  * §24①1호 「선순위인 상속인이 아닌 자에게 유증등을 한 재산의 가액」 — 협의분할(자산 배분) 중
- * 상속인 아닌 자(수유자·법인·isHeir===false, `isRealHeir` 단일 진실)에게 배분한 금액 합.
+ * 상속인 아닌 자(수유자·법인·isHeir===false 기타, `isRealHeir` 단일 진실)에게 배분한 금액 합.
+ * 상속포기자(`isRenouncedHeir`)는 빼지 않는다 — 상증법 §2 4호가 상속인에 포함하고, §24 2호도
+ * 「선순위인 상속인의 상속 포기」라고 써서 포기자를 선순위 상속인으로 부른다.
  * 강행규정이라 토글로 막지 않는다 — 명시 입력(`deductionInput.legateeAmountNonHeir`)이 없을 때의 도출값.
  * 미배분 자산은 법정상속분(상속인만)으로 가므로 0. 화면 제안(`suggestLegateeAmountNonHeir`)도 이 값을 쓴다.
  */
@@ -52,7 +79,9 @@ export function deriveLegateeAmountNonHeir(
   estateItems: ReadonlyArray<{ heirAllocations?: ReadonlyArray<{ heirId: string; amount: number }> }>,
   heirs: Heir[],
 ): number {
-  const nonHeirIds = new Set(heirs.filter((h) => !isRealHeir(h)).map((h) => h.id));
+  const nonHeirIds = new Set(
+    heirs.filter((h) => !isRealHeir(h) && !isRenouncedHeir(h)).map((h) => h.id),
+  );
   if (nonHeirIds.size === 0) return 0;
   let total = 0;
   for (const item of estateItems) {
