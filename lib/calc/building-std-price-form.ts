@@ -25,7 +25,7 @@ import {
   BUILDING_WIDE_FEATURE_KEYS,
   PART_FEATURE_KEYS,
 } from "@/lib/tax-engine/data/building-standard-price";
-import { isSameAdjustmentPeriodConversion } from "@/lib/tax-engine/same-adjustment-period-std-price";
+import { isSec1648Applied } from "@/lib/calc/building-std-price-sec1648";
 import type { NtsReportContext, NtsPointContext } from "@/lib/calc/nts-report-adapter";
 import type { AddressValue } from "@/components/ui/address-search";
 
@@ -178,6 +178,17 @@ export interface BuildingStdPriceFormState {
    * ⇒ 사용자가 명시할 때만 환산 경로로 간다.
    */
   crossYearSameAdjust: boolean;
+  /**
+   * 둘째 시점(`transfer*` 칸)이 **양도가 아니라 최초고시·최초공시**인가 — PHD 2시점 모달(`transferSectionLabel`).
+   *
+   * true 면 §164⑧ 환산을 적용하지 않는다(동일연도 자동 진입·연도교차 opt-in 모두). 소령 §164⑦ 괄호 단서는
+   * 취득당시 합계액 = 최초공시당시 합계액일 때만 ⑧ 을 준용하므로, 건물분만 따로 ⑧ 환산할 근거가 없다(F-12).
+   *
+   * ⚠️ **prop 이 아닌 폼 상태**여야 한다 — 계산서 서식·PDF 가 저장된 스냅샷으로
+   * `calcBuildingStandardPrice(toEngineInput(snap))` 를 재계산한다(`singleTimePoint` 와 같은 이유).
+   * 미지정(구버전 스냅샷 포함) = 종전(양도 맥락).
+   */
+  secondPointFirstNotice?: boolean;
   holdingMonths: string; // 동일조정기간 환산 — 필수
   adjustMonths: string; // 동일연도 조정월수(기본 "12")
   sameYearFormula: SameYearFormula;
@@ -340,11 +351,7 @@ export function transferYearVisible(f: BuildingStdPriceFormState): boolean {
   if (f.apartmentConversionMode) return false;
   const singleActive =
     !!f.singleTimePoint &&
-    !isSameAdjustmentPeriodConversion(
-      intOrUndef(f.acquisitionYear),
-      intOrUndef(f.transferYear),
-      f.crossYearSameAdjust,
-    ) &&
+    !isSec1648Applied(f) &&
     !f.isMechanicalParking &&
     !f.compositeMode;
   return !(singleActive && f.singleTimePoint === "acquisition");
@@ -525,6 +532,8 @@ export function toEngineInput(f: BuildingStdPriceFormState): BuildingStandardPri
   // 양도
   base.acquisitionYear = intOrUndef(f.acquisitionYear);
   base.transferYear = intOrUndef(f.transferYear);
+  // 둘째 시점이 최초고시·최초공시 — 엔진도 §164⑧ 을 적용하지 않는 모드로 판정하게 한다(F-12).
+  if (f.secondPointFirstNotice) base.secondPointFirstNotice = true;
 
   // 단일 시점 모드 — 반대 시점 point를 구성하지 않는다(엔진 singleTimePoint 분기가 그 시점만 검증).
   // ⚠️ "transfer" 모드에서도 acquisitionYear는 남긴다 — 엔진 §164⑧ 동일연도 판정의 근거다.
@@ -532,7 +541,7 @@ export function toEngineInput(f: BuildingStdPriceFormState): BuildingStandardPri
   //    복합구조·공동주택 환산·기계식주차는 별도 반환 경로라 종전 흐름을 유지한다.
   if (
     f.singleTimePoint &&
-    !isSameAdjustmentPeriodConversion(base.acquisitionYear, base.transferYear, f.crossYearSameAdjust) &&
+    !isSec1648Applied(f) &&
     !f.isMechanicalParking &&
     !f.compositeMode &&
     !f.apartmentConversionMode
@@ -589,9 +598,7 @@ export function toEngineInput(f: BuildingStdPriceFormState): BuildingStandardPri
     };
     // 동일조정기간(§164⑧) 환산 — 양도당시 구조·용도·공시지가 불요(취득 기준시가를 환산).
     // 같은 연도는 자동, 연도 교차(취득연도+1년 이내)는 `crossYearSameAdjust` opt-in.
-    if (
-      isSameAdjustmentPeriodConversion(base.acquisitionYear, base.transferYear, f.crossYearSameAdjust)
-    ) {
+    if (isSec1648Applied(f)) {
       base.holdingMonths = intOrUndef(f.holdingMonths);
       base.adjustMonths = intOrUndef(f.adjustMonths);
       base.sameYearFormula = f.sameYearFormula;

@@ -22,7 +22,10 @@ import {
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { resolveSapPriorStdPrice } from "./transfer-same-adjustment-period-input";
-import { calcStdPriceMonths } from "@/lib/tax-engine/same-adjustment-period-std-price";
+import {
+  calcStdPriceMonths,
+  isSecondFormulaRequirementViolated,
+} from "@/lib/tax-engine/same-adjustment-period-std-price";
 import { hasPre1990LandEstimation } from "./transfer-pre1990-land-gate";
 import { sec164LandFieldsAlwaysOpen } from "./transfer-163-9-base-date";
 import { fieldError, type IssueField } from "./transfer-tax-validate-field";
@@ -171,7 +174,7 @@ export function sameAdjustmentPeriodError(
     const adj = asset.sapAdjustMonths
       ? Number(asset.sapAdjustMonths.replace(/,/g, ""))
       : 12;
-    if (months > 0 && adj > 0 && months > adj) {
+    if (months > 0 && adj > 0 && isSecondFormulaRequirementViolated(formula, months, adj)) {
       return fieldError("sapAdjustMonths", (
         `${label}: 보유기간 월수(${months})가 기준시가 조정월수(${adj})보다 큽니다. ` +
         `제2산식(소득세법 시행규칙 §80①1호나목)은 「양도일부터 2월이 되는 날이 속하는 월의 말일까지 ` +
