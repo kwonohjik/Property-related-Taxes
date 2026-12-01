@@ -23,6 +23,7 @@ import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/fam
 import { resolveEffectiveQualifiedHeirIds } from "@/lib/tax-engine/deductions/inheritance-farming-deduction";
 import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
 import { deriveLegateeAmountNonHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import type {
   DebtItem,
   DonorRelation,
@@ -290,9 +291,10 @@ export function suggestLegateeAmountNonHeir(
   estateItems: EstateItem[],
   heirs: Heir[],
 ): DeductionSuggestion {
-  // 비상속인(수유자·영리법인·isHeir===false) — isStatutoryHeir 단일 진실
+  // 비상속인(수유자·영리법인·isHeir===false 기타) — isStatutoryHeir 단일 진실.
+  //   상속포기자는 상속인(상증법 §2 4호)이라 빼지 않는다 — 엔진 deriveLegateeAmountNonHeir와 같은 술어.
   const nonHeirIds = new Set(
-    heirs.filter((h) => !isStatutoryHeir(h)).map((h) => h.id),
+    heirs.filter((h) => !isStatutoryHeir(h) && !isRenouncedHeir(h)).map((h) => h.id),
   );
   if (nonHeirIds.size === 0) {
     return {

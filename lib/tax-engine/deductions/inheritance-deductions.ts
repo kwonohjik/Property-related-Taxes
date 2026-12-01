@@ -12,6 +12,7 @@
 
 import { INH } from "../legal-codes";
 import { isRealHeir } from "../inheritance-legal-share";
+import { isRenouncedHeir } from "../inheritance-legal-share";
 import type {
   CalculationStep,
   EstateItem,
@@ -157,11 +158,17 @@ export function calcInheritanceDeductions(
   //    기초+인적이 5억을 초과(인적공제 다수)하는 경우만 항목별이 자동 선택됨.
   const itemizedTotal = basicDeduction + personalDeductionTotal;
   // §21② 배우자가 단독으로 상속받는 경우 → 일괄공제 배제, 기초+인적공제만 적용.
-  //    상속인이 배우자 1인(다른 순위 상속인·공동상속인 부존재 또는 전원 상속포기)인 경우.
+  //    상속인이 배우자 1인(다른 순위 상속인·공동상속인 부존재)인 경우.
+  //    상속포기자(직계비속·직계존속 isHeir===false)는 상속인에 포함한다 — 상증법 §2 4호
+  //    「상속을 포기한 사람을 포함」 · 재삼46014-2305(1997.9.29.) 「상속포기·유증 등으로 배우자가
+  //    단독으로 상속받은 경우는 일괄공제 적용」. 포기로 배우자 혼자 받아도 일괄공제 배제 안 함.
+  //    주 근거는 §2 4호 법문이다. 2305 회신 본문은 기준을 「민법 §1003 단독상속인」으로 두는데,
+  //    대법원 2023.3.23. 2020그42 전원합의체(자녀 전원 포기 → 배우자 단독상속인) 이후의 해석례는
+  //    찾지 못했다 — 확인 필요.
   //    수유자(legatee)·영리법인 수증자(corporate)·명시 비상속인(isHeir===false, 예: 며느리 "기타")은
   //    상속인이 아니므로 제외하고 판정. 단 대습상속인(substituteGroupId 보유)은 isHeir 잔재와 무관하게
   //    상속인으로 취급 (isRealHeir 단일 진실 — C-1: 대습 며느리 탈락 → §21② 오판 → 일괄공제 부당 배제 방어).
-  const realHeirs = input.heirs.filter(isRealHeir);
+  const realHeirs = input.heirs.filter((h) => isRealHeir(h) || isRenouncedHeir(h));
   const isSpouseSoleHeir =
     realHeirs.length > 0 && realHeirs.every((h) => h.relation === "spouse");
   // §21① 단서: 정기신고(§67)·기한후신고(국기법 §45의3) 모두 없는 완전 무신고 시 일괄공제 5억 고정.

@@ -25,6 +25,7 @@ import {
   calcFuneralExpenseDeduction,
 } from "./inheritance-gift-common";
 import { computeLegalShares } from "./inheritance-legal-share";
+import { heirsAsIfNotRenounced } from "./inheritance-legal-share";
 import { deriveLegateeAmountNonHeir } from "./inheritance-legal-share";
 import { buildPhaseDFinancialRows } from "./inheritance-tax-financial-rows";
 import { computeTaxIfNoFamilyBusinessDeduction } from "./deductions/family-business-200pct-guard";
@@ -147,9 +148,10 @@ export function runInheritanceDeductionStep(
 
       // I-2 배우자 법정지분 비율 (민법 §1009) — computeLegalShares 재사용(dual-truth 해소).
       //   직접 카운트(childCount/coheirCount) 폐지 → 대습상속(§1001) 피대습 슬롯도 분모에 자동 산입.
-      //   상속포기(isHeir===false)·수유자·법인 제외는 computeLegalShares가 동일 적용.
+      //   수유자·법인 제외는 computeLegalShares가 동일 적용. 상속포기자(직계비속·직계존속 isHeir===false)는
+      //   §19①1호 D 「그 사람이 포기하지 아니한 경우의 배우자 법정상속분」이라 상속인으로 되돌려 센다.
       //   비대습 케이스 결과 불변: 자녀2 → 3/7 = 1.5/3.5 동일.
-      const legalForSpouse = computeLegalShares(input.heirs);
+      const legalForSpouse = computeLegalShares(heirsAsIfNotRenounced(input.heirs));
       const spouseShareEntry = legalForSpouse.shares.find(
         (s) => s.heirId === spouseHeir.id,
       );
