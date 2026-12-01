@@ -88,6 +88,18 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     priorAggregationSourceCount: coerced.priorAggregationSourceCount as number | undefined,
     nblRatioOfCorpAssets: coerced.nblRatioOfCorpAssets as number | undefined,
     crossClause8TaxBase: coerced.crossClause8TaxBase as number | undefined,
+    // ⑭ 특수관계인 등 고가양도·저가양수 가격 조정(법 §96③·영 §163⑩) — 10키. 빠뜨리면 Zod를 통과해도 엔진에 도달하지 않아
+    //    조정이 **조용히 사라진다**(TypeScript 미감지). 키 목록 단일 소스 = `RELATED_PARTY_PRICE_BODY_KEYS` — anchor가 전수 대조한다.
+    rpSaleCounterparty: coerced.rpSaleCounterparty as StockTransferInput["rpSaleCounterparty"],
+    rpSaleMarketValue: coerced.rpSaleMarketValue as number | undefined,
+    rpSaleJustifiableReason: coerced.rpSaleJustifiableReason as StockTransferInput["rpSaleJustifiableReason"],
+    rpSaleCorpDisposition: coerced.rpSaleCorpDisposition as StockTransferInput["rpSaleCorpDisposition"],
+    rpAcqCounterparty: coerced.rpAcqCounterparty as StockTransferInput["rpAcqCounterparty"],
+    rpAcqMarketValue: coerced.rpAcqMarketValue as number | undefined,
+    rpAcqJustifiableReason: coerced.rpAcqJustifiableReason as StockTransferInput["rpAcqJustifiableReason"],
+    rpAcqGiftTaxed: coerced.rpAcqGiftTaxed as StockTransferInput["rpAcqGiftTaxed"],
+    rpAcqCorpDisposition: coerced.rpAcqCorpDisposition as StockTransferInput["rpAcqCorpDisposition"],
+    rpAcqCorpDispositionAmount: coerced.rpAcqCorpDispositionAmount as number | undefined,
     transferPriceMode: coerced.transferPriceMode as StockTransferInput["transferPriceMode"],
     transferActualInputMode: coerced.transferActualInputMode as StockTransferInput["transferActualInputMode"],
     perShareTransferPrice: coerced.perShareTransferPrice as number | undefined,

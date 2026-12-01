@@ -11,6 +11,7 @@
 import { z } from "zod";
 import { foreignStockInputSchema } from "./stock-transfer-foreign-schema";
 import { stockFamilyBusinessInputSchema } from "./stock-transfer-family-business-schema";
+import { stockRelatedPartyPriceShape } from "./stock-transfer-tax-schema-related-party-price";
 
 
 /**
@@ -432,6 +433,9 @@ export const stockTransferInputSchema = z.object({
   // undefined = 일반 주식 양도(안분하지 않는다 — 자동 채움 없음). `.int()`는 걸지 않는다(증여 평가액의 정수성이 확인되지 않았다).
   // 형태 제약(실가·총액 양도·lots 없음)과 0 < B ≤ C 는 `addStockRefines`(⑩)가 본다.
   burdenedGiftValuationAmount: z.number().positive().optional(),
+
+  /** ⑫ 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③·영 §163⑩) — 10키. 누락 시 침묵 strip. 범위 refine은 `addStockRefines` */
+  ...stockRelatedPartyPriceShape,
 });
 
 export type StockTransferInputSchema = z.infer<typeof stockTransferInputSchema>;

@@ -19,7 +19,9 @@ import {
   isRelatedPartyPriceRequested,
   RELATED_PARTY_PRICE_BODY_KEYS,
 } from "@/lib/calc/related-party-price-scope";
-import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
+import { RELATED_PARTY_REVERSE_DIRECTION_NOTICE } from "@/lib/tax-engine/related-party-price-notices";
+import { RELATED_PARTY_SALE_GIFT_TAX_NOTICE } from "@/lib/tax-engine/related-party-price-notices";
+import { buildRelatedPartyWarnings } from "@/lib/tax-engine/related-party-price-notices";
 import { TaxCalculationError, TaxErrorCode } from "@/lib/tax-engine/tax-errors";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer-result.types";
 
@@ -34,9 +36,8 @@ export interface RelatedPartyPriceSubstitution<T extends PriceBody> {
   warnings: string[];
 }
 
-export const RELATED_PARTY_SALE_GIFT_TAX_NOTICE = `양도자가 증여재산가액으로 과세받는지는 별도로 확인이 필요합니다 — 이 계산은 ${RELATED_PARTY_PRICE.SEC96_3_CLAUSE2_GA}에 따라 증여재산가액을 양도가액에서 뺀 것입니다`;
-export const RELATED_PARTY_REVERSE_DIRECTION_NOTICE =
-  "특수관계인과의 저가양도·고가양수는 소득세법 §101①(부당행위계산) 영역이라 이 계산에 자동 반영하지 않았습니다 — 확인이 필요합니다";
+// 고지 문구 단일 소스는 `lib/tax-engine/related-party-price-notices.ts`(주식 엔진과 공용) — 기존 import 경로 유지를 위해 재수출한다
+export { RELATED_PARTY_REVERSE_DIRECTION_NOTICE, RELATED_PARTY_SALE_GIFT_TAX_NOTICE };
 
 export function substituteRelatedPartyPrice<T extends PriceBody>(data: T): RelatedPartyPriceSubstitution<T> {
   const body = data as unknown as Record<string, unknown>;
@@ -56,17 +57,10 @@ export function substituteRelatedPartyPrice<T extends PriceBody>(data: T): Relat
     acquisitionPrice: ev.adjustedAcquisitionPrice,
   } as T;
 
-  const warnings: string[] = [];
-  for (const [label, r] of [["양도측", ev.sale], ["취득측", ev.purchase]] as const) {
-    if (!r) continue;
-    if (r.needsConfirmation && r.message) warnings.push(`[${label}] ${r.message}`);
-    if (r.reverseDirectionNotice) warnings.push(RELATED_PARTY_REVERSE_DIRECTION_NOTICE);
-  }
-  if (ev.sale?.basis === "96_3_2_ga") warnings.push(RELATED_PARTY_SALE_GIFT_TAX_NOTICE);
-
+  const echo = { ...(ev.sale ? { sale: ev.sale } : {}), ...(ev.purchase ? { purchase: ev.purchase } : {}) };
   return {
     data: substituted,
-    echo: { ...(ev.sale ? { sale: ev.sale } : {}), ...(ev.purchase ? { purchase: ev.purchase } : {}) },
-    warnings,
+    echo,
+    warnings: buildRelatedPartyWarnings(echo),
   };
 }

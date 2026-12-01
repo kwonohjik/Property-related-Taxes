@@ -33,6 +33,7 @@ import type { ExitTaxInput } from "@/lib/tax-engine/stock-transfer/types/exit-ta
 import { exitTaxInputSchema } from "@/lib/api/stock-transfer-tax-schema";
 import { buildExitTaxEngineInput } from "@/lib/api/stock-transfer-exit-tax-engine-input";
 import { taxCalculationErrorResponse } from "@/lib/api/tax-error-response";
+import { relatedPartyOutsideSingleIssue } from "@/lib/calc/stock-related-party-price-scope";
 import { toDate } from "@/lib/api/date-coerce";
 
 // ⑭ Route handler 엔진 Date 필드 목록 — 단일 소스는 `lib/api/stock-transfer-date-fields.ts`
@@ -55,6 +56,15 @@ export async function POST(req: NextRequest) {
     body = await req.json();
   } catch {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
+  }
+
+  // 특수관계인 가격 조정(법 §96③·영 §163⑩)은 국내 단건만 — 다종목·국외주식·국외전출세 갈래의 스키마는 모르는 키를 조용히 지우므로 여기서 먼저 막는다.
+  const rpOutside = relatedPartyOutsideSingleIssue(body);
+  if (rpOutside) {
+    return NextResponse.json(
+      { error: "Validation failed", issues: [{ code: "custom", path: rpOutside.path, message: rpOutside.message }] },
+      { status: 400 },
+    );
   }
 
   // 다자산 합산 분기 감지 (items 배열이 있으면 aggregate 모드)

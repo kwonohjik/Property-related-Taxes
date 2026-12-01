@@ -634,3 +634,31 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 - F-4 확인 필요 고지에 `[양도측]`/`[취득측]` 접두.
 - F-5 컴패니언 객체의 `rp*` 키: `companionAssetSchema`에 같은 shape을 spread하고 `refineRelatedPartyPrice`가 `companionAssets.{i}.{key}` 400으로 막는다(침묵 strip 방지).
 - F-6 영 §163⑩2호 처분금액 상한: 사실 입력값이라 법령상 상한 근거 미확인 — 검증 추가 안 함(확인 필요).
+
+## PR-3 구현 기록 — 주식 양도세 엔진·API (2026-12-02)
+
+### 구현 요지
+- **엔진 훅 위치**: `calculateStockTransferTaxInternal` STEP 2 직후(STEP 2.5) `resolveStockRelatedParty` — 양도가액을 조정한 뒤 `resolveAcquisitionBasis`를 부른다(환산 분자·개산공제 연동, R-1). 취득측은 STEP 3 직후 `addStockAcquisitionDelta`로 실지거래가액 취득가액에 가산분을 더한다. 파일: `lib/tax-engine/stock-transfer/stock-related-party-adjust.ts`.
+- **평가 단일 소스**: `lib/calc/stock-related-party-price-scope.ts` `evaluateStockRelatedPartyPrice` — ⑫ refine(`addStockRefines` → `refineStockRelatedPartyPrice`) · 엔진 훅이 같은 함수를 부른다(PR-6 ⑧도 같은 함수). 범위 밖이면 엔진은 `TaxCalculationError(INVALID_INPUT)`을 던져 조용히 조정하지 않는다.
+- **API 키 10개**는 부동산과 같다(`RELATED_PARTY_PRICE_BODY_KEYS` · `relatedPartyPriceShape` 단일 소스). ⑫ `stockTransferInputSchema`에 spread, ⑭ `buildEngineInput`에 명시 매핑 10줄, 결과 `relatedPartyPriceAdjustment: { sale?, purchase? }` echo.
+- **증권거래세는 조정 전 거래대가 기준**이다(`contractTransferPrice`). 실측: X 양도가액 3억이어도 증권거래세는 5억 × 0.35% = 1,750,000(V-16 실측 해소; 증권거래세법 문언 대조는 하지 않았다 — 계획서 §3.3 설계 유지).
+- 고지 문구·접두 조립은 `lib/tax-engine/related-party-price-notices.ts`(`buildRelatedPartyWarnings`)로 옮겨 부동산 route와 공유한다.
+
+### v1 구조 범위 (밖은 ⑫ 400 · 엔진 직접 호출은 throw, 코드 8종 — 문구 `STOCK_RELATED_PARTY_STRUCTURE_MESSAGES`)
+- 공통: `lots`(분할·다건 lot 입력) · `burdened_gift`(`burdenedGiftValuationAmount`) · `listed_on_market`(상장 kospi·kosdaq·konex + `isOnMarketTransaction !== false`).
+- 양도측: `exchange`(교환 양도) · `price_not_integer`.
+- 취득측: `acq_cause`(매매 외·`acquisitionCauseDetail`) · `acq_mode`(실가 외) · `acq_price_required`.
+- route 단: 다종목 합산 `items[]`(상대방을 고른 값만) · `marketType` foreign_stock·exit_tax → 400(`relatedPartyOutsideSingleIssue`). 이 갈래의 스키마는 모르는 키를 지우므로 route가 먼저 본다.
+- K-OTC 중소·중견·벤처 비과세는 STEP 2 전에 조기 반환하므로 조정을 평가하지 않고 «반영하지 않았다» 고지만 붙인다(세액 0).
+
+### V 레지스터 갱신
+- V-10(상증령 §26①2호): **해소** — MST 290845 실독. 가목: 증권시장에서 거래된 것(영 §33②1호 시간외시장 제외), 나목: 다자간매매체결회사 거래 중 일정 매매가격 결정방법. 엔진 `isOnMarketTransaction`은 정규장·시간외시장·다자간매매체결회사를 구분하지 못해 상장 장내 전체를 막는다(상수 `RELATED_PARTY_PRICE.INH_DECREE26_1_2` · manifest `INH_DECREE.RELATED_PARTY_PRICE_26_1_2` 등록).
+- V-26(`TradingVenueBlock`): **해소** — 장내/장외 단일 토글 `isOnMarketTransaction`(기본 true). 시간외시장 값은 없다.
+- V-16(증권거래세): 조정 전 거래대가 유지로 구현·실측(법문 대조는 미수행).
+- V-19(합산 표시 echo): 다종목 `items[]`는 route에서 거부하므로 해당 없음 — 다종목을 열 때 확인.
+- V-27(lots 순서): lots는 v1 거부라 해당 없음.
+
+### 남은 한계
+- `valuationDetail.finalPerShareValue`(취득 1주당 평가 echo)는 입력한 1주당 실가 그대로다 — 가산분을 주식 수로 나눠 단가에 얹지 않는다(자동 안분 금지). UI(PR-6)는 취득가액 산식에 `acquisitionPrice`와 echo `purchase.contractPrice`·`giftAmount`를 쓴다.
+- `appliedRules` 마커는 추가하지 않았다(UI `Record` 강제 — 배지 라벨은 PR-6에서 마커와 함께 추가).
+- `npm run verify:legal`은 law.go.kr 회선 차단(curl 000)으로 실행하지 못했다 — 신규 키워드 2개는 MCP 본문(상증령 §26)과 대조했다.
