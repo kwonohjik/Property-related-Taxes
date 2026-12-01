@@ -8,6 +8,7 @@ import type { sec163_9AcquisitionShape } from "@/lib/api/transfer-tax-schema-sec
 import type { InheritanceAcquisitionInput } from "@/lib/tax-engine/types/inheritance-acquisition.types";
 import type { TransferTaxInput } from "@/lib/tax-engine/transfer-tax";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
+import { toEngineCommercialInheritanceValuation } from "@/lib/api/commercial-valuation-coerce";
 
 export function buildInheritedAcquisition(
   ia: z.infer<typeof inheritedAcquisitionSchema>,
@@ -101,9 +102,9 @@ export function toEngineSec163_9Inputs(
           firstDisclosureDate: toOptionalDate(h.firstDisclosureDate),
         }
       : undefined,
-    // 상속 상가 §164⑥ 취득당시 기준시가 보조 입력 (§163⑨2호 max) — 숫자 payload(Date 변환 불요)
+    // 상속 상가 §164⑥ 취득당시 기준시가 보조 입력 (§163⑨2호 max) — 숫자 payload + 자산별 최초고시일(문자열 → Date, G-12 (b))
     ...(src.commercialInheritanceValuation
-      ? { commercialInheritanceValuation: src.commercialInheritanceValuation }
+      ? { commercialInheritanceValuation: toEngineCommercialInheritanceValuation(src.commercialInheritanceValuation) }
       : {}),
     // 건물 §164⑤ 취득당시 기준시가(§163⑨2호 ②) — 숫자(Date 변환 불요). 범위 판정은 엔진 STEP 0.45가 한다
     ...(src.inheritedBuildingSec164Value ? { inheritedBuildingSec164Value: src.inheritedBuildingSec164Value } : {}),

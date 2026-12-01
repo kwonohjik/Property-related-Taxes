@@ -87,6 +87,12 @@ export interface CommercialBuildingValuationInput {
   /** C — 취득일부터 최초고시일까지 보유기간 월수. 호출부가 취득일·최초고시일에서 파생해 주입. */
   holdingMonthsToFirstDisclosure?: number;
   /**
+   * 이 자산의 기준시가 최초 고시일 — 영 §164⑥ 「해당 자산에 대하여 국세청장이 최초로 고시한」(리뷰 2026-11 G-12 (b)).
+   * `isPreDisclosure === true`일 때 §164⑧ 준용 보유월수 C의 끝(`runCommercialBuildingStep`이 C를 파생해 주입)이다.
+   * 입력 타입은 **Date**다 — route(⑭)가 `toDate`로 변환한다(문자열이 닿으면 던진다). 없으면 종전 의미 2005-01-01.
+   */
+  firstDisclosureDate?: Date;
+  /**
    * 공유지분율 (0 < r ≤ 1, 미전달 시 1). **개산공제(소득령 §163⑥) base 축소 전용**.
    *
    * 기준시가·면적은 물건 전체(100%) 값을 유지한다 — 환산 산식에서 분자·분모로 함께 나타나 상쇄되고,
@@ -211,6 +217,11 @@ export interface CommercialBuildingValuationResult {
    * 준용이 실제로 적용된 경우에만 존재한다(B·C 미입력 시 undefined — 탐지만 하고 계산 미변경).
    */
   sec164_8AdjustedDenominator?: number;
+
+  /** §164⑧ 준용이 적용된 경우의 C — 취득일부터 이 자산의 최초고시일까지 월수(echo, 계산은 분모가 이미 반영). */
+  holdingMonthsToFirstDisclosure?: number;
+  /** 이 자산의 최초고시일(ISO, echo) — 결과 카드 「최초고시시(YYYY-MM-DD)」 라벨용. 날짜를 받은 pre_disclosure 입력만 싣는다(옛 결과·옛 API 호출에는 없다). */
+  firstDisclosureDate?: string;
 
   /**
    * [echo] 환산취득가 산식(§176조의2②2호)에 **실제로 넣은 양도가액** — 표시 전용(산식 불변).

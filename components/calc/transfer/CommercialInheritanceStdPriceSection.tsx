@@ -1,13 +1,14 @@
 /**
  * CommercialInheritanceStdPriceSection — 상속·**증여** 상가 §164⑥ 취득당시 기준시가 입력 (소령 §163⑨2호)
  *
- * assetKind === "commercial_building" + 취득원인 ∈ {상속, 증여} + 기준일 < 2005-01-01 시 렌더.
- * 상가 기준시가 최초고시(2005-01-01) 전 상속·증여 상가는
+ * assetKind === "commercial_building" + 취득원인 ∈ {상속, 증여} 시 렌더 — 본 섹션(§164⑥ 8칸)은 기준일 < 이 상가의 최초고시일(입력 · 없으면 2005-01-01)일 때,
+ * 그 밖에는 닫히고, 「이 상가의 기준시가 최초 고시일」 카드는 늘 이 섹션 위에 보인다(리뷰 2026-11 G-12 (b)).
+ * 상가 기준시가 최초고시 전 상속·증여 상가는
  * 취득가액 = max(상속개시일·증여일 상증법 평가액, §164⑥ 취득당시 기준시가).
  *
  * ⭐ **§163⑨2호는 「상속 또는 증여」다** — 2026-08-06 증여 개방(계획서 U-3). 종전에는 상속만
  *    통과시켜, PR #1097이 API payload 트리거를 열었어도 입력 칸이 없어 도달할 수 없었다.
- * §164⑥ 취득당시 기준시가(P_A)는 최초고시(2005) 역환산으로 산정 → 취득시·최초고시 3시점 기준시가 입력.
+ * §164⑥ 취득당시 기준시가(P_A)는 최초고시 역환산으로 산정 → 취득시·최초고시 3시점 기준시가 입력.
  *
  * cb* 스토어 필드 재사용(환산 섹션과 동일 물리량). opt-in — 미입력 시 상증법 평가액만 사용(Phase 1).
  * 양도시 값·환산 토글은 불요(P_A는 취득시·최초고시만).
@@ -43,7 +44,10 @@ import { bgSec163_9ProvisoKind } from "@/lib/calc/bg-163-9-proviso";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { stdPriceAddressOf } from "@/components/calc/transfer/asset-std-price-address";
 import { DEEMED_ACQUISITION_DATE } from "@/lib/calc/transfer-163-9-base-date";
-import { COMMERCIAL_FIRST_DISCLOSURE_DATE } from "@/lib/calc/commercial-cb-era";
+import { commercialFirstDisclosureBoundaryOf } from "@/lib/calc/commercial-first-disclosure";
+import { commercialFirstDisclosureDateOf } from "@/lib/calc/commercial-first-disclosure";
+import { commercialFirstTag } from "@/lib/calc/commercial-first-disclosure";
+import { CommercialFirstDisclosureDateField } from "@/components/calc/transfer/CommercialFirstDisclosureDateField";
 
 interface Props {
   asset: AssetForm;
@@ -65,15 +69,35 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
   const acqTimeLabel = sec164AcqTimePointLabel(inheritanceDate, dateLabel);
   // 필수 항목 개수는 단일 소스에서 받는다(문구 하드코딩 금지 — 필드가 늘면 자동 추종).
   const sec164Status = sec164CommercialStatus(asset);
-  // 상가 기준시가 최초고시(2005-01-01) 전 상속·증여만 §164⑥ 대상.
+  // 상가 기준시가 최초고시(이 상가의 최초고시일 · 없으면 2005-01-01) 전 상속·증여만 §164⑥ 대상 — `sec164CommercialStatus`·엔진과 같은 경계(`commercialFirstDisclosureBoundaryOf`).
   if (
     asset.assetKind !== "commercial_building" ||
     !isSec163_9Cause(asset.acquisitionCause) ||
-    !inheritanceDate ||
-    inheritanceDate >= "2005-01-01"
+    !inheritanceDate
   ) {
     return null;
   }
+  const firstDate = commercialFirstDisclosureDateOf(asset);
+  const firstTag = commercialFirstTag(firstDate);
+  /** 기준일이 구간의 끝 이후 — 본 섹션(8칸)은 닫히고 날짜 칸만 보인다(날짜를 넣어 구간이 기준일 뒤로 넓어지면 본 섹션이 열린다). */
+  const outsideRange = inheritanceDate >= commercialFirstDisclosureBoundaryOf(asset);
+  // 날짜 칸은 본 섹션 **밖**, 항상 같은 트리 위치(Fragment 첫 자식)에 둔다 — 이 칸이 본 섹션의 열림 조건(경계)을 쥐고 있어서, 안에 두면 연도를 고치는
+  // 첫 글자(DateInput은 4자리 미만이면 "" 를 내보낸다)에 섹션이 접히며 칸이 새로 마운트돼 입력이 사라진다.
+  const dateCard = (
+    <ToneCard tone="amber" title="이 상가의 기준시가 최초 고시일 (선택)">
+      {outsideRange && (
+        <p data-testid="cb164-6-entry-note" className="text-xs text-amber-700 dark:text-amber-300">
+          상가 기준시가가 {dateLabel} 뒤에 처음 고시됐다면 그 날짜를 입력하세요(영 §164⑥ 「해당 자산에 대하여 … 최초로 고시한」 · §163⑨2호).
+          입력한 날짜 전에 {causeLabel}받은 상가는 아래에 §164⑥ 취득당시 기준시가 입력이 열려 상증법 평가액과 비교합니다.
+          비워 두면 이 비교는 하지 않고 {dateLabel} 상증법 평가액만 적용합니다.
+          {firstDate && firstDate <= inheritanceDate && (
+            <> 입력한 최초고시일({firstDate})이 {dateLabel}과 같거나 앞서 §164⑥ 대상이 아닙니다 — {dateLabel} 평가액만 적용합니다.</>
+          )}
+        </p>
+      )}
+      <CommercialFirstDisclosureDateField asset={asset} onChange={onChange} transferDate={transferDate} mode="inheritance" />
+    </ToneCard>
+  );
 
   const exclusive = parseFloat(asset.cbExclusiveArea || "0") || 0;
   const shared = parseFloat(asset.cbSharedArea || "0") || 0;
@@ -81,7 +105,7 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
   // 건물 기준시가 모달 prefill — 자산 카드 소재지 재사용(CommercialBuildingBlock와 동일 AddressValue).
   const stdPriceAddress = stdPriceAddressOf(asset);
 
-  return (
+  const section = (
     <ToneCard tone="amber" title="§164⑥ 취득당시 기준시가 (선택 — 상증법 평가액과 큰 금액 적용)">
       <div className="flex flex-wrap items-center gap-1.5">
         <LawArticleModal legalBasis="소득세법 시행령 §163 ⑨ 2호" label="§163⑨2호" />
@@ -129,8 +153,8 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
         </p>
       ) : (
         <p className="text-xs text-amber-700 dark:text-amber-300">
-          상가 기준시가 최초고시(2005.1.1) 전 {causeLabel}받은 상가는 <b>{dateLabel} 상증법 평가액과 §164⑥ 취득당시 기준시가 중 큰 금액</b>를
-          취득가액으로 봅니다. 취득당시 기준시가는 최초고시(2005) 역환산으로 산정합니다.{" "}
+          상가 기준시가 최초고시{firstDate ? `(${firstDate})` : "(통상 2005.1.1)"} 전 {causeLabel}받은 상가는 <b>{dateLabel} 상증법 평가액과 §164⑥ 취득당시 기준시가 중 큰 금액</b>를
+          취득가액으로 봅니다. 취득당시 기준시가는 최초고시 역환산으로 산정합니다.{" "}
           <b>{sec164Status ? `${sec164Status.total}개 항목을 모두` : "아래 항목을 모두"}</b> 입력한
           경우에만 비교합니다. 전부 비워두면 {dateLabel} 평가액만 사용하고,{" "}
           <b>일부만 입력하면 계산할 때 오류로 안내</b>합니다.
@@ -141,12 +165,12 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
           취득원인 무관 단일 입력 — `asset-sections/AssetAreaCommercial.tsx`.
           ⚠️ `totalFloorArea` 계산은 유지한다 — 아래 기준시가 모달 prefill이 소비한다. */}
 
-      {/* ① 최초고시(2005) ㎡당 호별고시가 */}
-      <ToneCard tone="emerald" sectionNum="1" title="최초고시(2005) 호별 ㎡당 고시가 (원/㎡)">
+      {/* ① 최초고시 ㎡당 호별고시가 — 이 상가의 최초고시일 카드는 이 섹션 위에 따로 있다(아래 값이 모두 그 날짜 기준) */}
+      <ToneCard tone="emerald" sectionNum="1" title={`최초고시${firstTag} 호별 ㎡당 고시가 (원/㎡)`}>
         <div className="flex flex-col items-end gap-1">
           <CommercialStdPriceLookupModal asset={asset} onChange={onChange} transferDate={transferDate} variant="inheritance" shareCard={shareCard} />
         </div>
-        <FieldCard field="cbUnitPriceAtFirstOrAcq" label="최초고시(2005) ㎡당 호별고시가" unit="원/㎡" hint="국세청 고시 이력에서 확인.">
+        <FieldCard field="cbUnitPriceAtFirstOrAcq" label={`최초고시${firstTag} ㎡당 호별고시가`} unit="원/㎡" hint="국세청 고시 이력에서 확인.">
           <CurrencyInput label="" value={asset.cbUnitPriceAtFirstOrAcq} onChange={(v) => onChange({ cbUnitPriceAtFirstOrAcq: v })} hideUnit />
         </FieldCard>
       </ToneCard>
@@ -169,11 +193,11 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
         <div className="flex justify-end">
           <BuildingStdPriceModalButton lockedTaxType="transfer" initialAddress={stdPriceAddress} snapshotKey={`bsp-${asset.assetId}-cbinh-acq`} applyTimePoint="acquisition" hideFloorAreaInput prefill={{ floorArea: totalFloorArea != null ? String(totalFloorArea) : undefined, landAreaM2: asset.cbLandArea, acquisitionDate: asset.acquisitionDate, transferDate }} onApply={(v) => onChange({ cbBuildingStdPriceAtAcq: String(v) })} />
         </div>
-        <FieldCard field="cbBuildingStdPriceAtFirst" label="최초고시시(2005) 건물 기준시가" unit="원">
+        <FieldCard field="cbBuildingStdPriceAtFirst" label={`최초고시시${firstTag} 건물 기준시가`} unit="원">
           <CurrencyInput label="" value={asset.cbBuildingStdPriceAtFirst} onChange={(v) => onChange({ cbBuildingStdPriceAtFirst: v })} hideUnit />
         </FieldCard>
         {/* 최초고시시 칸 계산기 — 이 경로에는 일괄 계산이 없어 칸만 있으면 수동 산정밖에 없었다(리뷰 2026-11 F-32).
-            비상속 블록의 `-cb-first` 런처와 같은 배선: 둘째 시점을 「최초고시 시점」으로 표기하고 2005.1.1. 값을 넘긴다. */}
+            비상속 블록의 `-cb-first` 런처와 같은 배선: 둘째 시점을 「최초고시 시점」으로 표기하고 이 상가의 최초고시일 값을 넘긴다(비면 미주입). */}
         <div className="flex justify-end">
           <BuildingStdPriceModalButton
             lockedTaxType="transfer"
@@ -186,7 +210,7 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
               floorArea: totalFloorArea != null ? String(totalFloorArea) : undefined,
               landAreaM2: asset.cbLandArea,
               acquisitionDate: asset.acquisitionDate,
-              transferDate: COMMERCIAL_FIRST_DISCLOSURE_DATE,
+              transferDate: firstDate || undefined,
               transferLandPricePerSqm: asset.cbLandPricePerSqmAtFirst,
             }}
             onApply={(v) => onChange({ cbBuildingStdPriceAtFirst: String(v) })}
@@ -228,19 +252,27 @@ export function CommercialInheritanceStdPriceSection({ asset, onChange, transfer
           />
         </div>
         <div>
-          <p className="mb-1 text-caption font-medium text-amber-700 dark:text-amber-300">최초고시시(2005)</p>
+          <p className="mb-1 text-caption font-medium text-amber-700 dark:text-amber-300">{`최초고시시${firstTag}`}</p>
           <LandPriceLookupField
-            label="최초고시시(2005) 개별공시지가"
+            label={`최초고시시${firstTag} 개별공시지가`}
             data-field="cbLandPricePerSqmAtFirst"
             pricePerSqm={asset.cbLandPricePerSqmAtFirst}
             onPricePerSqmChange={(v) => onChange({ cbLandPricePerSqmAtFirst: v })}
             onLookupFill={(v, f) => onChange(landPriceFillPatch("cbLandPricePerSqmAtFirst", v, f))}
             area={parseFloat(asset.cbLandArea || "0") || undefined}
-            referenceDate="2005-01-01"
+            referenceDate={firstDate || undefined}
             jibun={asset.addressJibun || undefined}
           />
         </div>
       </ToneCard>
     </ToneCard>
+  );
+
+  // 구조가 두 경우 모두 같아야 날짜 칸이 다시 마운트되지 않는다(위 주석).
+  return (
+    <>
+      {dateCard}
+      {!outsideRange && section}
+    </>
   );
 }

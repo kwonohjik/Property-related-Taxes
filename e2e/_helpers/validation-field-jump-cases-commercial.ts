@@ -30,6 +30,8 @@ const cbPost = (asset: Record<string, unknown>) =>
 const cbPre = (asset: Record<string, unknown>) =>
   cbPost({
     acquisitionDate: "2003-03-01",
+    // 이 자산의 기준시가 최초 고시일(영 §164⑥ · 리뷰 2026-11 G-12 (b)) — pre_disclosure ⑧ 필수. 2005-01-01이면 메시지 라벨이 종전 「최초고시(2005)」와 같다.
+    cbFirstDisclosureDate: "2005-01-01",
     cbLandPricePerSqmAtAcq: "2000000",
     cbLandPricePerSqmAtFirst: "2500000",
     cbBuildingStdPriceAtAcq: "50000000",
@@ -102,6 +104,9 @@ export const COMMERCIAL_FIELD_JUMP_CASES: FieldJumpCase[] = [
   { name: "commercial: cbLandArea", field: "cbLandArea", step: 0, assetIndex: A, message: /^자산: 대지면적을 입력하세요/, form: cbPost({ cbLandArea: "" }) },
   { name: "commercial: cbUnitPriceAtTransfer", field: "cbUnitPriceAtTransfer", step: 0, assetIndex: A, message: /^자산: 양도시 ㎡당 호별고시가/, form: cbPost({ cbUnitPriceAtTransfer: "" }) },
   { name: "commercial: cbUnitPriceAtFirstOrAcq (취득시)", field: "cbUnitPriceAtFirstOrAcq", step: 0, assetIndex: A, message: /^자산: 취득시 ㎡당 호별고시가/, form: cbPost({ cbUnitPriceAtFirstOrAcq: "" }) },
+  { name: "commercial: cbFirstDisclosureDate (미입력)", field: "cbFirstDisclosureDate", step: 0, assetIndex: A, message: /^자산: 이 자산의 기준시가 최초 고시일.*입력하세요/, form: cbPre({ cbFirstDisclosureDate: "" }) },
+  { name: "commercial: cbFirstDisclosureDate (취득일 이후)", field: "cbFirstDisclosureDate", step: 0, assetIndex: A, message: /^자산: 취득일이 최초 고시일과 같거나 그 뒤입니다/, form: cbPre({ cbEra: "pre_disclosure", acquisitionDate: "2010-03-01", cbFirstDisclosureDate: "2010-03-01" }) },
+  { name: "commercial: 상속 cbFirstDisclosureDate (범위)", field: "cbFirstDisclosureDate", step: 0, assetIndex: A, message: /^자산: 이 자산의 기준시가 최초 고시일은 2005\.1\.1\./, form: cbInh({ cbFirstDisclosureDate: "2000-01-01" }) },
   { name: "commercial: cbUnitPriceAtFirstOrAcq (최초고시)", field: "cbUnitPriceAtFirstOrAcq", step: 0, assetIndex: A, message: /^자산: 최초고시\(2005\) ㎡당 호별고시가/, form: cbPre({ cbUnitPriceAtFirstOrAcq: "" }) },
   { name: "commercial: cbLandPricePerSqmAtTransfer", field: "cbLandPricePerSqmAtTransfer", step: 0, assetIndex: A, message: /^자산: 양도시 개별공시지가/, form: cbPost({ cbLandPricePerSqmAtTransfer: "" }) },
   { name: "commercial: cbBuildingStdPriceAtAcq", field: "cbBuildingStdPriceAtAcq", step: 0, assetIndex: A, message: /^자산: 취득시 건물 기준시가\(총액\)/, form: cbPre({ cbBuildingStdPriceAtAcq: "" }) },

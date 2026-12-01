@@ -3,6 +3,7 @@
  */
 
 import { toEngineAppurtenantExcessFacts } from "@/lib/api/appurtenant-excess-coerce";
+import { toEngineCommercialBuildingValuation } from "@/lib/api/commercial-valuation-coerce";
 import { toEngineSec163_9Inputs } from "../route-inherited-acquisition";
 import { toEngineOneHouseExemptionProviso } from "@/lib/api/exemption-proviso-coerce";
 import { toEngineFinalHouseRestart } from "@/lib/api/final-house-restart-coerce";
@@ -409,10 +410,9 @@ export function toMultiEngineItem(
     extensionAppraisalValue: p.extensionAppraisalValue,
     // ⑭ 일체 주택 본인 신축 × §114조의2 가산세 base 건물분(Q-12) — ⑫(단건 shape 공유)를 통과한 값이 여기서 빠지면 침묵 strip. 중첩 객체에 Date 없음.
     selfBuiltHousing: p.selfBuiltHousing,
-    // ⑭ 상업용건물·오피스텔 서브객체 — 단건 `engine-input.ts`와 같은 형태(Date 없음 · TypeScript 미감지라 명시 매핑).
+    // ⑭ 상업용건물·오피스텔 서브객체 — 단건 `engine-input.ts`와 같은 leaf(최초고시일 문자열 → Date, G-12 (b) · TypeScript 미감지라 명시 매핑).
     //    빠지면 엔진 STEP 0.35(§164⑥ 환산)·STEP 0.62(부수토지 초과분)가 조용히 건너뛴다.
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    ...(p.commercialBuildingValuation ? { commercialBuildingValuation: p.commercialBuildingValuation as any } : {}),
+    ...(p.commercialBuildingValuation ? { commercialBuildingValuation: toEngineCommercialBuildingValuation(p.commercialBuildingValuation) } : {}),
     ...(p.commercialAppurtenantLand ? { commercialAppurtenantLand: p.commercialAppurtenantLand } : {}),
     // ⑭ §163⑨ 4키(`pre1990Land`·`inheritedAcquisition`·`inheritedHouseValuation`·`commercialInheritanceValuation`) — 단건·컴패니언과 **같은 leaf**
     //    (Date 변환 포함 · 계획서 multi-sec163-9-support.plan.md). 상가 키(§163⑨2호)도 싣는다(계획서 multi-building-valuation-support 트랙 C).

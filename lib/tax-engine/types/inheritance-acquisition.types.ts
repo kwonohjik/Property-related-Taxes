@@ -46,6 +46,12 @@ export interface CommercialInheritanceValuationInput {
   buildingStdPriceAtAcquisition: number;
   /** 최초고시시(2005) 건물 기준시가 (원, 총액) */
   buildingStdPriceAtFirstDisclosure: number;
+  /**
+   * 이 자산의 기준시가 최초 고시일 — 영 §164⑥ 「해당 자산에 대하여 … 최초로 고시한」(리뷰 2026-11 G-12 (b)).
+   * §163⑨2호 구간의 끝(이 날 **전** 상속·증여 — 엄격 `<`)이다. P_A 산식은 날짜를 쓰지 않는다 — 경계와 화면 조회 기준일만 정한다.
+   * 입력 타입은 **Date**(⑭가 `toDate`로 변환). 없거나 2005-01-01 미만이면 종전 경계 2005-01-01.
+   */
+  firstDisclosureDate?: Date;
 }
 
 /**

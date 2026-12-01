@@ -9,6 +9,7 @@ import { calculateInheritanceAcquisitionPrice } from "./inheritance-acquisition-
 import { DEEMED_ACQUISITION_DATE } from "./types/inheritance-acquisition.types";
 import { calculateInheritanceHouseValuation } from "./inheritance-house-valuation";
 import { houseDisclosureBoundary } from "./transfer-split-part-cause";
+import { COMMERCIAL_FIRST_DISCLOSURE_FLOOR } from "./commercial-first-disclosure";
 import {
   apartSec164Open,
   APART_NTS_PRICE_EXISTED_NOTE,
@@ -218,10 +219,23 @@ function resolvePreDeemedRedevelopment166_3Price(rawInput: TransferTaxInput): nu
 }
 
 /**
- * 상가/오피스텔 기준시가 최초고시일 — 이 날짜 전 상속 상가는 §163⑨2호로 §164⑥ max 대상.
- * (commercial-building.types.ts isPreDisclosure 경계와 동일: 2005-01-01.)
+ * 상가/오피스텔 기준시가 최초고시일의 하한 — 이 날 전 상속 상가는 어느 자산의 최초고시일보다도 앞서므로 §163⑨2호로 §164⑥ max 대상이다.
+ * 자산별 최초고시일(`commercialInheritanceValuation.firstDisclosureDate`)이 더 늦으면 그 날짜 전 상속·증여가 대상이다
+ * (`commercialFirstDisclosureBoundary` 단일 소스 — 없거나 하한 미만이면 이 상수). 엄격 `<`.
  */
-const COMMERCIAL_FIRST_DISCLOSURE_DATE = new Date("2005-01-01T00:00:00.000Z");
+const COMMERCIAL_FIRST_DISCLOSURE_FLOOR_DATE = new Date(`${COMMERCIAL_FIRST_DISCLOSURE_FLOOR}T00:00:00.000Z`);
+
+/**
+ * §163⑨2호 경계 Date — 날짜가 없거나 하한 미만이면 하한(2005-01-01, 종전 의미), 있으면 그 날짜.
+ * ⚠️ 값이 **있는데** Date가 아니면 던진다 — 문자열이 닿으면 `Date < string`처럼 경계가 조용히 사라진다(⑭ `route-inherited-acquisition`이 `toDate`로 변환).
+ */
+function commercialFirstDisclosureBoundaryDate(value: Date | undefined): Date {
+  if (value === undefined) return COMMERCIAL_FIRST_DISCLOSURE_FLOOR_DATE;
+  if (!(value instanceof Date) || Number.isNaN(value.getTime())) {
+    throw new Error("commercialInheritanceValuation.firstDisclosureDate는 유효한 Date여야 합니다 (⑭ route에서 toDate로 변환)");
+  }
+  return value.getTime() > COMMERCIAL_FIRST_DISCLOSURE_FLOOR_DATE.getTime() ? value : COMMERCIAL_FIRST_DISCLOSURE_FLOOR_DATE;
+}
 
 /**
  * 개별공시지가 최초고시일 — 이 날짜 전 상속·증여 토지는 §163⑨**1호**로 §164④ max 대상.
@@ -346,7 +360,7 @@ function resolveInheritedAcquisitionInput(
   const shouldInjectCommercialMax =
     takesCommercial164_6(rawInput) &&
     !!rawInput.commercialInheritanceValuation &&
-    base.inheritanceDate.getTime() < COMMERCIAL_FIRST_DISCLOSURE_DATE.getTime();
+    base.inheritanceDate.getTime() < commercialFirstDisclosureBoundaryDate(rawInput.commercialInheritanceValuation.firstDisclosureDate).getTime();
 
   // case A + 상가 §164⑥: ②와 같은 값을 ③의 분자(의제취득일 기준시가)로도 주입 — 주택 §164⑦(B-2)·토지 §164④와 같은 규칙
   // (사용자 결정 2026-10-24 A안 · 계획서 commercial-pre-deemed-converted-numerator.plan.md). §164⑥은 고시 전 취득 상가의

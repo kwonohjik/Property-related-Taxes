@@ -389,6 +389,8 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
       "직전의 기준시가에 의한다", // ③
       "국세청장이 고시한 기준율", // ⑤
       "기준시가의 상승률을 참작하여", // ⑧
+      // ⑥ — 「해당 자산에 대하여」 최초 고시일이 자산마다 다르다는 근거(상가 cbFirstDisclosureDate · 리뷰 2026-11 G-12 (b)). 산식 박스는 줄바꿈이 있어 후단 문장으로 고정한다.
+      "국세청장이 최초로 고시한 기준시가 고시당시 또는 취득당시의",
     ],
     keywordMode: "ALL",
   },

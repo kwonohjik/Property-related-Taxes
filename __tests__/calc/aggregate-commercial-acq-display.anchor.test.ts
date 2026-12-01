@@ -56,6 +56,7 @@ const POST_DISCLOSURE: Partial<AssetForm> = {
 const PRE_DISCLOSURE: Partial<AssetForm> = {
   ...POST_DISCLOSURE,
   acquisitionDate: "2000-12-07",
+  cbFirstDisclosureDate: "2005-01-01",
   cbBuildingStdPriceAtAcq: "69602660",
   cbBuildingStdPriceAtFirst: "69527856",
   cbBuildingStdPriceAtTransfer: "80000000",

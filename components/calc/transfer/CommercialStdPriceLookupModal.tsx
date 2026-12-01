@@ -6,8 +6,9 @@
  * PNU로 국세청 고시분에서 해당 필지의 호 목록을 받아 사용자가 호를 고르면
  * ㎡당 고시가·전용면적·공유면적을 **단일 배치 onChange**로 폼에 채운다.
  *
- * 배치 A(환산, `variant="estimated"`)  : 양도시 + (취득시 | 최초고시 2005) 2시점
- * 배치 B(상속 §164⑥, `variant="inheritance"`): 최초고시 2005-01-01 1시점
+ * 배치 A(환산, `variant="estimated"`)  : 양도시 + (취득시 | 최초고시) 2시점
+ * 배치 B(상속 §164⑥, `variant="inheritance"`): 최초고시 1시점
+ *   최초고시 시점은 그 시군구·호의 첫 고시분이고, 적용하면 그 고시일을 `cbFirstDisclosureDate`에도 채운다(리뷰 2026-11 G-12 (b)).
  *   ⚠️ 배치 B에는 `cbUnitPriceAtTransfer` 입력이 렌더되지 않으므로 채우지 않는다.
  *
  * 정책:
@@ -35,11 +36,18 @@ import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalSc
 import { guessNoticeDate, pickFirstDisclosureNotice, pickNoticeDate } from "@/lib/stdprice/pick-notice-date";
 import { findUnitFirstNotice, type UnitFirstNotice } from "@/lib/stdprice/find-unit-first-notice";
 import { resolveCbEra } from "@/lib/calc/commercial-cb-era";
+import { commercialFirstTag } from "@/lib/calc/commercial-first-disclosure";
 import { useCommercialStdPriceSnapshotStore } from "@/lib/stores/commercial-stdprice-snapshot-store";
-import type {
-  CommercialStdPriceResponse,
-  CommercialStdPriceUnitEntry,
-} from "@/app/api/address/commercial-standard-price/route";
+import type { CommercialStdPriceResponse } from "@/app/api/address/commercial-standard-price/route";
+import {
+  StatusBox,
+  areaSource,
+  fcCode,
+  handleListKeyDown,
+  hasAreaValue,
+  unitLabel,
+  type TimePoint,
+} from "@/components/calc/transfer/CommercialStdPriceLookupParts";
 
 interface Props {
   asset: AssetForm;
@@ -53,23 +61,12 @@ interface Props {
   shareCard?: boolean;
 }
 
-/** 조회 시점 1개 — 기준일과 확정 고시일자. */
-interface TimePoint {
-  id: "firstOrAcq" | "transfer";
-  label: string;
-  refDate: string;
-  noticeDate: string | null;
-  /** 영 §164⑥ 「최초로 고시한」 시점 — 기준일 2005-01-01이 아니라 그 자산의 첫 고시일로 해석한다. */
-  first?: boolean;
-}
-
 /** 국세청 호별 기준시가 최초 고시일 — 이 날 고시분이 있는 시군구만 최초고시가 이날이다. */
 const FIRST_NOTICE_BASE = "2005-01-01";
 
-/** 최초고시 시점 라벨 — 2005-01-01이 아니면 실제 고시일을 보인다(지방은 2023-01-01부터 고시). */
+/** 최초고시 시점 라벨 — 실제 고시일을 보인다(2005-01-01이면 「(2005)」 · 지방은 2023-01-01부터 고시). 라벨 꼬리표는 `commercialFirstTag` 단일 소스. */
 function firstPointLabel(noticeDate: string | null): string {
-  if (noticeDate === null) return "최초고시";
-  return noticeDate === FIRST_NOTICE_BASE ? "최초고시(2005)" : `최초고시(${noticeDate})`;
+  return `최초고시${commercialFirstTag(noticeDate ?? "")}`;
 }
 
 const RENDER_LIMIT = 200;
@@ -107,11 +104,11 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
   /** 조회할 기준일 — 배치·`cbEra`에 따라 다르다(UI 설계 §1·§5). */
   const refPoints = useMemo<Omit<TimePoint, "noticeDate">[]>(() => {
     if (variant === "inheritance") {
-      return [{ id: "firstOrAcq", label: "최초고시(2005)", refDate: FIRST_NOTICE_BASE, first: true }];
+      return [{ id: "firstOrAcq", label: "최초고시", refDate: FIRST_NOTICE_BASE, first: true }];
     }
     const out: Omit<TimePoint, "noticeDate">[] = [];
     if (era === "pre_disclosure") {
-      out.push({ id: "firstOrAcq", label: "최초고시(2005)", refDate: FIRST_NOTICE_BASE, first: true });
+      out.push({ id: "firstOrAcq", label: "최초고시", refDate: FIRST_NOTICE_BASE, first: true });
     } else if (asset.acquisitionDate) {
       out.push({ id: "firstOrAcq", label: "취득시", refDate: asset.acquisitionDate });
     }
@@ -271,6 +268,9 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
         if (variant === "estimated") patch.cbUnitPriceAtTransfer = String(price.price);
       } else {
         patch.cbUnitPriceAtFirstOrAcq = String(price.price);
+        // 최초고시 시점 가격이 실제로 적용되는 분기에서만 그 고시일을 이 자산의 최초고시일로 쓴다(G-12 (b)) —
+        // 가격과 날짜는 한 쌍이다. 가격이 없는 시점·양도 후 고시분(noticeDate null)·모호 호는 이 자산의 최초고시일이 아니므로 쓰지 않는다.
+        if (p.first && p.noticeDate) patch.cbFirstDisclosureDate = p.noticeDate;
       }
     }
 
@@ -386,9 +386,8 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                 <p data-testid="cb-stdprice-164-6-hint" className="text-caption text-amber-900 dark:text-amber-200">
                   {acqHintReason} 취득 당시 이 자산의 기준시가가 아직 고시되기 전이면 영 §164⑥(해당 자산에 대하여 최초로 고시한
                   기준시가 시점 환산) 대상일 수 있습니다. 그 경우 「호별고시 취득 시점 구분」에서 「호별 고시 전 취득」을 직접 선택하면
-                  이 조회가 이 자산의 최초 고시분을 찾습니다. 대상 여부는 확인이 필요합니다. 다만 계산 엔진의 §164⑧ 준용 보유월수
-                  (취득일부터 최초고시일까지)는 2005.1.1. 기준으로 계산되므로, 최초고시일이 2005년보다 늦은 자산은 취득시·최초고시시
-                  기준시가 합계가 같은 경우 환산취득가가 실제와 다를 수 있습니다.
+                  이 조회가 이 자산의 최초 고시분을 찾고, 그 고시일을 「이 자산의 기준시가 최초 고시일」 칸에 채웁니다(§164⑧ 준용 보유월수·최초고시시
+                  공시지가·건물 기준시가 기준일이 그 날짜를 따릅니다). 대상 여부는 확인이 필요합니다.
                 </p>
               </ToneCard>
             )}
@@ -519,12 +518,15 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                     . 동·층·호가 일치해 같은 물건으로 연결했습니다. 확인해 주세요.
                   </p>
                 )}
-                {firstPoint?.noticeDate && firstPoint.noticeDate !== FIRST_NOTICE_BASE && (
+                {firstPoint?.noticeDate && firstPoint.noticeDate !== FIRST_NOTICE_BASE && !firstPriceMissing && (
                   <p data-testid="cb-stdprice-first-date-notice" className="text-caption text-amber-800 dark:text-amber-200">
                     이 자산의 최초고시 시점은 2005.1.1.이 아니라 <b>{firstPoint.noticeDate}</b>입니다(영 §164⑥ 「해당 자산에 대하여
-                    … 최초로 고시한」). 최초고시시 개별공시지가·건물 기준시가 칸과 일괄 계산기는 2005 기준으로 고정돼 있어
-                    자동으로 따라오지 않습니다 — 그 칸들은 {firstPoint.noticeDate} 기준 값을 직접 입력하세요. 계산 엔진의 §164⑧ 준용
-                    보유월수(취득일~최초고시일)도 2005.1.1. 기준이라, 취득시·최초고시시 기준시가 합계가 같으면 환산취득가가 실제와 다를 수 있습니다.
+                    … 최초로 고시한」). 적용하면 「이 자산의 기준시가 최초 고시일」 칸이 {firstPoint.noticeDate}로 채워지고, 최초고시시
+                    개별공시지가·건물 기준시가 칸과 일괄 계산기, §164⑧ 준용 보유월수(취득일~최초고시일)가 그 날짜를 따릅니다.
+                    {asset.cbFirstDisclosureDate && asset.cbFirstDisclosureDate !== firstPoint.noticeDate && (
+                      <> 입력해 둔 최초고시일({asset.cbFirstDisclosureDate})을 바꿉니다.</>
+                    )}{" "}
+                    이미 입력한 최초고시시 가액은 바뀌지 않으니 그 날짜 기준 값인지 확인하세요.
                   </p>
                 )}
                 {firstPriceMissing && firstPoint?.noticeDate && (
@@ -647,107 +649,4 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
       </Dialog>
     </>
   );
-}
-
-function StatusBox({
-  loading,
-  error,
-  res,
-  points,
-}: {
-  loading: boolean;
-  error: string | null;
-  res: CommercialStdPriceResponse | null;
-  points: TimePoint[];
-}) {
-  let message: string | null = null;
-  let tone: "rose" | "amber" | "sky" = "sky";
-
-  if (loading) message = "조회 중…";
-  else if (error) {
-    message = error;
-    tone = "rose";
-  } else if (res) {
-    if (res.parcelReason === "unjoinable_parcel") {
-      message = "이 지번은 고시 자료 형식상 자동조회할 수 없습니다 — 수기 입력하세요";
-      tone = "amber";
-    } else if (res.parcelReason === "invalid_pnu") {
-      message = "소재지를 다시 선택해 주세요";
-      tone = "rose";
-    } else if (res.parcelReason === "data_unavailable") {
-      message = res.error ?? "기준시가 데이터가 준비되지 않았습니다";
-      tone = "amber";
-    } else if (res.units.length === 0) {
-      const statuses = points.map((p) => (p.noticeDate ? res.dateStatus[p.noticeDate] : "no_notice"));
-      message = statuses.every((s) => s === "no_notice" || s === undefined)
-        ? "미고시 물건입니다 — 수기 입력하세요"
-        : statuses.some((s) => s === "partial_data")
-          ? "해당 연도 자료가 아직 확보되지 않았습니다"
-          : statuses.some((s) => s === "partition_missing")
-            ? "해당 연도 자료가 준비되지 않았습니다"
-            : "미고시 물건입니다 — 수기 입력하세요";
-      tone = "amber";
-    }
-  }
-
-  if (!message) return null;
-  return (
-    <ToneCard tone={tone}>
-      <p className="text-xs" data-testid="cb-stdprice-status">
-        {message}
-      </p>
-    </ToneCard>
-  );
-}
-
-/** 면적 출처 — 양도시 고시분 우선(환산 분모가 양도시 호별총액이므로). 없으면 다른 시점. */
-function areaSource(
-  u: CommercialStdPriceUnitEntry,
-  points: readonly TimePoint[],
-): { ea: number; sa: number } | null {
-  const ordered = [...points].sort((a, b) => (a.id === "transfer" ? -1 : b.id === "transfer" ? 1 : 0));
-  for (const p of ordered) {
-    const price = p.noticeDate ? u.prices[p.noticeDate] : null;
-    if (price) return { ea: price.ea, sa: price.sa };
-  }
-  return null;
-}
-
-function hasAreaValue(asset: AssetForm): boolean {
-  return !!(asset.cbExclusiveArea?.trim() || asset.cbSharedArea?.trim());
-}
-
-function unitLabel(u: CommercialStdPriceUnitEntry): string {
-  return `${u.buildingName || "건물명 없음"} ${u.dong || ""} ${u.floorClass} ${u.floor}층 ${u.ho}호`.replace(
-    /\s+/g,
-    " ",
-  );
-}
-
-function fcCode(label: "지하" | "지상" | "옥탑"): 1 | 4 | 5 {
-  return label === "지하" ? 1 : label === "옥탑" ? 5 : 4;
-}
-
-/** 목록 키보드 이동 — ↑↓로 선택 이동(Enter/Space는 button 기본 동작이 처리). */
-function handleListKeyDown(
-  e: React.KeyboardEvent,
-  visible: readonly CommercialStdPriceUnitEntry[],
-  selectedKey: string | null,
-  setSelectedKey: (k: string) => void,
-) {
-  if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
-  e.preventDefault();
-  if (visible.length === 0) return;
-  const idx = visible.findIndex((u) => u.key === selectedKey);
-  const next =
-    e.key === "ArrowDown"
-      ? Math.min(visible.length - 1, idx + 1)
-      : Math.max(0, (idx === -1 ? 0 : idx) - 1);
-  const target = visible[next];
-  if (!target) return;
-  setSelectedKey(target.key);
-  const el = (e.currentTarget as HTMLElement).querySelector<HTMLElement>(
-    `[data-testid="cb-stdprice-unit-${fcCode(target.floorClass)}__${target.floor}__${target.ho}"]`,
-  );
-  el?.focus();
 }

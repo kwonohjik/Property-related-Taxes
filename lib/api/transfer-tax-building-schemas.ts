@@ -614,6 +614,13 @@ export const commercialBuildingValuationSchema = z.object({
   prevStdPriceSum: z.number().int().positive().optional(),
   /** D — 토지 및 건물 기준시가 조정월수 (미지정 시 엔진이 12 적용) */
   stdPriceAdjustMonths: z.number().int().positive().optional(),
+  /**
+   * 이 자산의 기준시가 최초 고시일 (YYYY-MM-DD) — 영 §164⑥ 「해당 자산에 대하여 국세청장이 최초로 고시한」(리뷰 2026-11 G-12 (b)).
+   * pre_disclosure의 §164⑧ 준용 보유월수 C(취득일~최초고시일)의 끝. optional인 이유: 옛 API 호출자·이 필드 신설 전 저장분은 날짜가 없고, 없음 = 종전 의미 2005-01-01.
+   * 범위(2005-01-01 ≤ 날짜 ≤ 양도일)와 취득일 < 날짜는 ⑩ `refineCommercialFirstDisclosureDate`(⑧과 같은 leaf 판정).
+   * ⚠️ 정의를 빠뜨리면 z.object 기본 strip으로 날짜가 조용히 사라져 C가 2005 기준으로 계산된다.
+   */
+  firstDisclosureDate: z.string().date().optional(),
 });
 
 /**
@@ -720,4 +727,9 @@ export const commercialInheritanceValuationSchema = z.object({
   buildingStdPriceAtAcquisition: z.number().int().positive(),
   /** 최초고시시(2005) 건물 기준시가 (원, 총액) */
   buildingStdPriceAtFirstDisclosure: z.number().int().positive(),
+  /**
+   * 이 자산의 기준시가 최초 고시일 (YYYY-MM-DD) — §163⑨2호 구간의 끝(이 날 전 상속·증여가 §164⑥ max 대상, 엄격 `<`). optional — 없음 = 종전 경계 2005-01-01.
+   * 범위(2005-01-01 ≤ 날짜 ≤ 양도일)는 ⑩ `refineCommercialInheritanceFirstDisclosureDate`. ⚠️ 정의를 빠뜨리면 strip으로 경계가 조용히 2005로 돌아간다.
+   */
+  firstDisclosureDate: z.string().date().optional(),
 });

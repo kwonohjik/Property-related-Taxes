@@ -27,6 +27,7 @@
  */
 
 import { toEngineAppurtenantExcessFacts } from "@/lib/api/appurtenant-excess-coerce";
+import { toEngineCommercialBuildingValuation } from "@/lib/api/commercial-valuation-coerce";
 import type { TransferTaxItemInput } from "@/lib/tax-engine/transfer-tax-aggregate";
 import { toEngineRedevelopment } from "./engine-input";
 import { withRedevCommonExpense } from "./engine-input";
@@ -368,7 +369,8 @@ export function buildCompanionEngineInputs(
     isSuccessorRightToMoveIn: c.isSuccessorRightToMoveIn,
     // ⑭ 상가 서브객체 — 열거 누락 시 침묵 strip이라 그 자산만 §101①·환산을 잃는다.
     commercialAppurtenantLand: c.commercialAppurtenantLand,
-    commercialBuildingValuation: c.commercialBuildingValuation,
+    // 최초고시일(G-12 (b))은 Date로 변환 — 단건·다건과 같은 leaf
+    commercialBuildingValuation: c.commercialBuildingValuation ? toEngineCommercialBuildingValuation(c.commercialBuildingValuation) : undefined,
     burdenedGiftInfo: c.burdenedGiftInfo,
     // ⑭ 가업상속공제 §97의2④ — 물건 전체 값 그대로(엔진 STEP 0.42가 카드 ownershipRatio로 줄인다 · transfer-fb-share Q-5). inheritanceDate는 문자열(주 자산과 같은 경로).
     familyBusinessInheritance: c.familyBusinessInheritance,

@@ -10,6 +10,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { effectiveCommercialLandPriceAtAcq } from "./transfer-pre1990-commercial-bridge";
 import { resolveCbEra } from "./commercial-cb-era";
+import { commercialFirstDisclosureDateOf } from "./commercial-first-disclosure";
 import { judgeAppurtenantLandExcess } from "@/lib/tax-engine/appurtenant-land-excess";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { bgIgnoresCommercialEstimated } from "./bg-asset-acq-mode-scope";
@@ -129,7 +130,7 @@ export function buildCommercialBuildingValuation(
     commonArea: sharedArea,
     landArea,
     unitPriceAtTransfer,
-    // pre_disclosure: unitPriceAtFirstOrAcq = 최초고시(2005) ㎡당 호별고시가
+    // pre_disclosure: unitPriceAtFirstOrAcq = 최초고시 ㎡당 호별고시가
     // post_disclosure: unitPriceAtFirstOrAcq = 취득시 ㎡당 호별고시가
     ...(isPreDisclosure
       ? { unitPriceAtFirstDisclosure: unitPriceAtFirstOrAcq }
@@ -148,6 +149,9 @@ export function buildCommercialBuildingValuation(
         || !landAtAcq || !landAtFirst) {
       return undefined;
     }
+    // 이 자산의 최초고시일(영 §164⑥ · G-12 (b)) — C(§164⑧ 준용 보유월수)의 끝. 비면 미입력 → undefined(⑧이 먼저 막는다 · 2005로 대신 채우지 않는다).
+    const firstDisclosureDate = commercialFirstDisclosureDateOf(asset);
+    if (!firstDisclosureDate) return undefined;
     // §164⑧ 준용(괄호 단서) 보조 입력 — 값이 있을 때만 전달. 미전달 시 엔진은 탐지만 한다.
     const prevSum = parseAmount(asset.cbPrevStdPriceSum);
     const adjustMonths = parseInt((asset.cbStdPriceAdjustMonths || "").replace(/,/g, ""), 10);
@@ -158,6 +162,7 @@ export function buildCommercialBuildingValuation(
       buildingStdPriceAtTransfer: buildingAtTransfer,
       landPriceAtAcquisition: landAtAcq,
       landPriceAtFirstDisclosure: landAtFirst,
+      firstDisclosureDate,
       ...(prevSum > 0 && { prevStdPriceSum: prevSum }),
       ...(Number.isFinite(adjustMonths) && adjustMonths > 0 && { stdPriceAdjustMonths: adjustMonths }),
     };

@@ -139,13 +139,13 @@ describe("phdTimepointLabel — 배치 시점 라벨", () => {
   /**
    * 상가 §164⑥ 배치(2026-08-04 P3) — 같은 `first`가 PHD와 **다른 제도**다.
    *   phd = 「소득세법 시행령」 제164조 제5항 주택 최초공시일
-   *   cb  = 같은 영 제164조 제6항 상업용건물·오피스텔 호별 최초고시(2005)
+   *   cb  = 같은 영 제164조 제6항 상업용건물·오피스텔 호별 최초고시
    * 카테고리 구분이 없어 `housing` 슬롯을 재사용하므로 표기는 "건물"이어야 한다
    * (그대로 두면 계산서에 "주택분"으로 오표시).
    */
-  it("cb-first — 최초고시(2005) 라벨 + 구분 표기는 '건물'", () => {
+  it("cb-first — 최초고시 라벨(연도는 계산서 스냅샷 연도 접미) + 구분 표기는 '건물'", () => {
     expect(phdTimepointLabel("bsp-a1-cb-first")).toEqual({
-      timepoint: "최초고시(2005)",
+      timepoint: "최초고시",
       category: "housing",
       categoryLabel: "건물",
       order: 1,
@@ -165,11 +165,11 @@ describe("phdTimepointLabel — 배치 시점 라벨", () => {
   });
 
   it("정렬 order는 라벨 문자열이 아니라 시점 세그먼트로 결정된다", () => {
-    // "최초고시(2005)"는 종전 라벨 매칭표({최초공시일:1})에 없어 0으로 떨어졌다 — order로 방어.
+    // "최초고시"는 종전 라벨 매칭표({최초공시일:1})에 없어 0으로 떨어졌다 — order로 방어.
     expect(phdTimepointLabel("bsp-a1-cb-first")?.order).toBe(1);
     expect(phdTimepointLabel("bsp-a1-phd-first")?.order).toBe(1);
     expect(phdTimepointLabel("bsp-a1-phd-first")?.timepoint).toBe("최초공시일");
-    expect(phdTimepointLabel("bsp-a1-cb-first")?.timepoint).toBe("최초고시(2005)");
+    expect(phdTimepointLabel("bsp-a1-cb-first")?.timepoint).toBe("최초고시");
   });
 });
 

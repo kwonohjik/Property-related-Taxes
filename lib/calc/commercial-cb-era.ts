@@ -15,26 +15,20 @@
  * 국세청 호별 고시 **대상이 아닌** 물건은 취득이 2005년 이후여도 호별고시가가 없어
  * §164⑥ 경로(`pre_disclosure`)를 써야 하므로, 수동 선택 경로를 남겨둔다.
  *
- * 자산마다 **최초 고시일**은 다를 수 있다(영 §164⑥ 「해당 자산에 대하여 … 최초로 고시한」 — 지방은 2023-01-01부터). 호별 고시가 조회 모달은 그
- * 시군구·호의 실제 첫 고시일(양도일 이전 고시분만)을 보여 주고 채운다. 반면 엔진 `monthsToFirst`(§164⑧ 준용)·3시점 일괄 계산기·최초고시시 공시지가 조회·validate 문구는
- * 아직 2005-01-01 고정이다 — 자산별 최초고시일 입력은 새 필드(14지점)라 별도 결정(리뷰 2026-11 G-12 (다)).
+ * 자산마다 **최초 고시일**은 다르다(영 §164⑥ 「해당 자산에 대하여 … 최초로 고시한」 — 지방은 2023-01-01부터). 그 날짜는 자산별 입력 `cbFirstDisclosureDate`
+ * (`lib/calc/commercial-first-disclosure.ts`)이고, 호별 고시가 조회 모달이 그 시군구·호의 실제 첫 고시일을 채운다. 엔진 §164⑧ 준용 보유월수·3시점 일괄 계산기·
+ * 최초고시시 공시지가 조회·validate 문구·상속 §163⑨2호 경계가 모두 그 입력을 따른다(리뷰 2026-11 G-12 (b)).
  *
- * 경계일 2005-01-01은 엔진(`transfer-tax-commercial-step.ts` `COMMERCIAL_FIRST_DISCLOSURE_DATE`)·
- * 상속 상가 §163⑨2호(`transfer-tax-api-inheritance.ts`)와 같은 값이다.
+ * 이 파일의 2005-01-01은 **취득일 → cbEra 라디오 기본 파생**의 경계일뿐이다(사용자가 라디오로 덮어쓴다). 최초고시일의 하한·종전 의미(날짜 없는 입력)는
+ * `lib/tax-engine/commercial-first-disclosure.ts`의 `COMMERCIAL_FIRST_DISCLOSURE_FLOOR`다.
  */
 
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 export type CbEra = AssetForm["cbEra"];
 
-/** 국세청 상업용건물·오피스텔 호별 기준시가 최초 고시일 (YYYY-MM-DD 문자열 비교용). */
+/** 국세청 호별 기준시가 최초 고시일 하한 — `deriveCbEra`의 기본 파생 경계 (YYYY-MM-DD 문자열 비교용). */
 export const COMMERCIAL_FIRST_DISCLOSURE_DATE = "2005-01-01";
-
-/**
- * 같은 최초 고시일의 **연도**(숫자) — 건물 기준시가 계산기 시점 스펙(`StdPricePointSpec.year`)처럼
- * 숫자를 요구하는 곳에서 쓴다. 문자열 상수에서 매번 `slice(0,4)`로 파싱하면 파싱이 산재한다.
- */
-export const COMMERCIAL_FIRST_DISCLOSURE_YEAR = 2005;
 
 /**
  * 취득일 → 호별고시 시점 구분. 취득일 미입력이면 `""`(판정 불가).

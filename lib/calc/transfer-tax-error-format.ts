@@ -154,7 +154,8 @@ const FIELD_LABEL: Record<string, string> = {
 
   // 상업용건물·오피스텔 환산취득가 §164⑥
   "commercialBuildingValuation.preDisclosure": "호별고시 전 취득 여부",
-  "commercialBuildingValuation.firstDisclosureDate": "호별고시 시작일",
+  "commercialBuildingValuation.firstDisclosureDate": "이 자산의 기준시가 최초 고시일",
+  "commercialInheritanceValuation.firstDisclosureDate": "이 상가의 기준시가 최초 고시일",
   "commercialBuildingValuation.unitArea": "전용면적",
   "commercialBuildingValuation.unitPriceAtTransfer": "양도시 호별 ㎡당 고시가",
   "commercialBuildingValuation.unitPriceAtFirstOrAcq": "취득(또는 최초고시) 시점 호별 ㎡당 고시가",

@@ -1318,11 +1318,17 @@ export interface BurdenedGiftTransferTaxInput {
   c164ExclusiveArea?: string;
   c164SharedArea?: string;
   c164LandArea?: string;
-  /** 최초고시(2005) ㎡당 호별고시가 */
+  /**
+   * 이 상가의 기준시가 최초 고시일(YYYY-MM-DD, 선택 · 리뷰 2026-11 G-12 (b)) — **화면 전용**이다. 엔진·④ payload·⑧에 싣지 않는다:
+   * 취득시가 늘 의제취득일(1985.1.1.)이라 어떤 최초 고시보다 앞서 구간 판정에 무관하고, P_A 산식(`computeCommercial164_6StdPrice`)은 날짜를 쓰지 않는다.
+   * 최초고시 시점 조회 기준일·라벨만 따른다. 비면 종전 의미 2005-01-01로 표시한다(`giftBgCommercial164FirstDateOf`) — 세액에 영향이 없는 표시 fallback.
+   */
+  c164FirstDisclosureDate?: string;
+  /** 최초고시 ㎡당 호별고시가 */
   c164UnitPriceAtFirst?: string;
   /** 취득시(의제취득일 1985.1.1.) 개별공시지가(원/㎡) */
   c164LandPricePerSqmAtAcq?: string;
-  /** 최초고시시(2005) 개별공시지가(원/㎡) */
+  /** 최초고시시 개별공시지가(원/㎡) */
   c164LandPricePerSqmAtFirst?: string;
   /** 취득시(의제취득일) 건물 기준시가 총액 — §164⑥ 단서 · §164⑤ 준용 */
   c164BuildingStdPriceAtAcq?: string;

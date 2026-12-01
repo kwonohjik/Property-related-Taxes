@@ -102,3 +102,47 @@ describe("B — 매매 상가 환산 불변 (회귀)", () => {
     expect(result.commercialBuildingValuationDetail?.estimatedAcquisitionTotal).toBe(135_155_041);
   });
 });
+
+/**
+ * 리뷰 2026-11 G-12 (b) — 이 자산의 최초고시일(`firstDisclosureDate`)이 §163⑨2호 구간의 끝(이 날 **전** 상속·증여, 엄격 `<`)이다.
+ * P_A 산식은 날짜를 쓰지 않는다 — 날짜는 「어느 상속이 §164⑥ max 대상인가」만 정한다. 날짜가 없거나 2005-01-01 미만이면 종전 경계 2005-01-01.
+ */
+describe("G-12 (b) — 상속 §163⑨2호 경계는 이 자산의 최초고시일을 따른다", () => {
+  const D = (s: string) => new Date(`${s}T00:00:00.000Z`);
+  const gain = (inheritanceDate: string, firstDisclosureDate?: string | Date) =>
+    calculateTransferTax(
+      makeCase29Input({
+        acquisitionCause: "inheritance",
+        inheritedAcquisition: { ...inhAcq(100_000_000), inheritanceDate: D(inheritanceDate) },
+        commercialInheritanceValuation: { ...COMMERCIAL_INH_VAL, ...(firstDisclosureDate ? { firstDisclosureDate: firstDisclosureDate as Date } : {}) },
+      }),
+      rates,
+    );
+  const INJECTED = 540_000_000 - P_A; // 420,392,674 — P_A가 ①(100M)보다 커 취득가액 = P_A
+  const NOT_INJECTED = 440_000_000; // ① 단독
+
+  it("날짜 없음(종전) — 2004-12-31 상속은 주입, 2005-01-01 상속은 미주입 (경계 2005-01-01 불변)", () => {
+    expect(gain("2004-12-31").transferGain).toBe(INJECTED);
+    expect(gain("2005-01-01").transferGain).toBe(NOT_INJECTED);
+    expect(gain("2015-06-01").transferGain).toBe(NOT_INJECTED);
+  });
+  it("날짜 2023-01-01 — 2015-06-01 상속도 주입(구간이 늘어난다) · P_A는 날짜 무관 같은 값", () => {
+    const r = gain("2015-06-01", D("2023-01-01"));
+    expect(r.inheritedAcquisitionDetail?.acquisitionPrice).toBe(P_A);
+    expect(r.transferGain).toBe(INJECTED);
+  });
+  it("경계 엄격 `<` — 상속개시일 = 날짜는 미주입, 하루 전은 주입", () => {
+    expect(gain("2023-01-01", D("2023-01-01")).transferGain).toBe(NOT_INJECTED);
+    expect(gain("2022-12-31", D("2023-01-01")).transferGain).toBe(INJECTED);
+  });
+  it("날짜 2005-01-01은 종전과 같다 — 2004-12-31 주입 · 2005-01-01 미주입", () => {
+    expect(gain("2004-12-31", D("2005-01-01")).transferGain).toBe(INJECTED);
+    expect(gain("2005-01-01", D("2005-01-01")).transferGain).toBe(NOT_INJECTED);
+  });
+  it("날짜가 2005-01-01 미만이면 하한 2005-01-01로 읽는다(2004-12-31 상속 주입은 유지)", () => {
+    expect(gain("2004-12-31", D("2003-01-01")).transferGain).toBe(INJECTED);
+  });
+  it("문자열 날짜가 엔진에 닿으면 던진다 — ⑭ 변환 누락이 경계 소실(조용한 미주입)로 나타나지 않는다", () => {
+    expect(() => gain("2015-06-01", "2023-01-01")).toThrow(/Date/);
+  });
+});
