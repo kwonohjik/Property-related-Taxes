@@ -5,7 +5,7 @@
  *
  * 검증 대상은 **UI 배선**이다(산출값은 anchor `phd-3point-batch.anchor.test.ts` 담당):
  *   T1 호별 고시 전 취득(2000) → 배치 런처 노출 + 시점별 계산기(종전 런처) **병존**
- *   T2 모달이 상가 라벨("최초고시(2005)")로 열리고 소재지·건축물대장 조회 블록이 있다
+ *   T2 모달이 상가 라벨(이 자산의 최초고시일 2005-01-01을 넣은 시드 → "최초고시(2005)")로 열리고 소재지·건축물대장 조회 블록이 있다
  *   T3 §164⑧ 동일연도(취득연도 == 양도연도)면 배치 런처 대신 사유가 표시된다
  *
  * worktree 실행: E2E_PORT=3xxx npx playwright test e2e/commercial-building-std-batch.spec.ts
@@ -27,6 +27,9 @@ function seedForm(acquisitionDate: string, transferDate: string) {
             acquisitionDate,
             useEstimatedAcquisition: true,
             cbEra: "", // 취득일 기준 자동 판정(2005-01-01 경계)
+            // 이 자산의 기준시가 최초 고시일(G-12 (b)) — factory 기본값이 빈 문자열이라 시드가 직접 넣는다(키가 있으면 migrate가 채우지 않는다).
+            // 비면 모달 첫 시점 라벨은 꼬리표 없는 「최초고시」다.
+            cbFirstDisclosureDate: "2005-01-01",
             cbExclusiveArea: "36",
             cbSharedArea: "33.52",
             cbLandArea: "12.57",

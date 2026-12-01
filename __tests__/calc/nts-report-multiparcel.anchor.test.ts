@@ -113,7 +113,11 @@ describe("F-17 §2 — 행별 ③④와 평균지가 (수정 전 실패)", () =>
     const f = multiForm({
       landParcels: [...PARCELS, { areaM2: "50", pricePerM2: "" }, { areaM2: "", pricePerM2: "9,000,000" }],
     });
-    const { inst } = reportOf(f);
+    // 화면 경로에서는 한쪽만 입력한 행을 ⑧이 먼저 막는다(리뷰 2026-11 F-16). 여기서는 ⑧ 을 우회한 직접 입력으로
+    // 엔진·계산서가 같은 필지 필터를 쓰는지(방어 일치)만 본다.
+    expect(validateBuildingStdPriceForm(f)).toContain("필지 3");
+    const result = calcBuildingStandardPrice(toEngineInput(f));
+    const inst = buildNtsReportModel(buildNtsReportContext(f), result).instances[0];
     expect(inst.landParcels).toHaveLength(2);
     expect(inst.landValue).toBe(SUM5);
   });

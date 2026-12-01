@@ -41,6 +41,7 @@ function cbAsset(over: Partial<AssetForm> = {}): AssetForm {
     acquisitionCause: "purchase",
     useEstimatedAcquisition: true,
     acquisitionDate: "2003-05-01", // 최초고시(2005.1.1.) 전 → cbEra 자동 pre_disclosure
+    cbFirstDisclosureDate: "2005-01-01", // 이 자산의 최초고시일(G-12 (b)) — 모달 최초고시 시점이 이 날짜를 따른다
     cbExclusiveArea: "60",
     cbSharedArea: "40",
     cbLandArea: "20",
@@ -135,6 +136,21 @@ describe("F-24 — 비상속 상가 `-cb-first` 런처는 최초고시(2005)를 
   });
 });
 
+describe("G-12 (b) — 최초고시 시점 모달은 이 자산의 최초고시일을 따른다", () => {
+  it("최초고시일 2023-01-01 → 모달의 「최초고시 시점」 연도는 2023이다(2005 고정 아님)", async () => {
+    render(<CommercialBuildingBlock asset={cbAsset({ cbFirstDisclosureDate: "2023-01-01" })} onChange={() => {}} transferDate={TRANSFER_DATE} />);
+    await click(launchers()[1]);
+    const section = screen.getByTestId("bsp-section-transfer");
+    expect(section.textContent).toContain("최초고시연도2023년");
+    expect(section.textContent).not.toContain("최초고시연도2005년");
+  });
+  it("최초고시일 미입력 → 모달에 2005를 대신 채우지 않는다(prefill 미주입)", async () => {
+    render(<CommercialBuildingBlock asset={cbAsset({ cbFirstDisclosureDate: "" })} onChange={() => {}} transferDate={TRANSFER_DATE} />);
+    await click(launchers()[1]);
+    expect(screen.getByTestId("bsp-section-transfer").textContent).not.toContain("최초고시연도2005년");
+  });
+});
+
 describe("F-32 — 상속·증여 상가 §164⑥ 섹션의 최초고시시(2005) 칸에도 런처가 있다", () => {
   it("취득시·최초고시시 2개 런처, 최초고시 런처는 2005와 최초고시시 공시지가를 채운다", async () => {
     render(
@@ -150,7 +166,7 @@ describe("F-32 — 상속·증여 상가 §164⑥ 섹션의 최초고시시(2005
   });
 });
 
-describe("F-32 — `-cbinh-first` 스냅샷은 결과탭·PDF 제목이 최초고시(2005)다", () => {
+describe("F-32 — `-cbinh-first` 스냅샷은 결과탭·PDF 제목이 최초고시다", () => {
   it("phdTimepointLabel이 `-cb-first`와 같은 시점 라벨을 준다(미등록이면 양도당시로 표기된다)", async () => {
     const { phdTimepointLabel, idOfSnapshotKey } = await import("@/lib/calc/building-std-snapshot-keys");
     expect(phdTimepointLabel("bsp-a1-cbinh-first")).toEqual(phdTimepointLabel("bsp-a1-cb-first"));
@@ -220,10 +236,10 @@ describe("리뷰 보정 — 최초고시 시점 모달에는 §164⑧ 연도 교
 });
 
 describe("리뷰 보정 — `-cbinh-first` 상가 판정은 접두를 명시 열거한다", () => {
-  it("cb·cbinh first는 「최초고시(2005) · 건물」이다", async () => {
+  it("cb·cbinh first는 「최초고시 · 건물」이다(연도는 계산서 스냅샷 연도 접미 — 자산별 최초고시일이 2005가 아닐 수 있다)", async () => {
     const { phdTimepointLabel } = await import("@/lib/calc/building-std-snapshot-keys");
     for (const k of ["bsp-a1-cb-first", "bsp-a1-cbinh-first"]) {
-      expect(phdTimepointLabel(k)).toMatchObject({ timepoint: "최초고시(2005)", categoryLabel: "건물", order: 1 });
+      expect(phdTimepointLabel(k)).toMatchObject({ timepoint: "최초고시", categoryLabel: "건물", order: 1 });
     }
   });
 });

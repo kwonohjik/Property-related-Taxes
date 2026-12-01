@@ -73,8 +73,28 @@ export function isSameAdjustmentPeriodConversion(
   if (excluded) return false;
   if (acquisitionYear === undefined || transferYear === undefined) return false;
   if (acquisitionYear === transferYear) return true;
-  // 하한(양도 ≥ 취득)도 함께 본다 — 상한만 보던 종전 축은 역순 연도(양도 < 취득)를 통과시켰다.
-  return optIn && transferYear > acquisitionYear && transferYear <= acquisitionYear + 1;
+  return optIn && isCrossYearSameAdjustmentWindow(acquisitionYear, transferYear);
+}
+
+/**
+ * 연도교차 §164⑧ **opt-in 이 열리는 창** — 취득연도 다음 연도 말일 이전 양도(시행규칙 §80①1호 본문) 이면서
+ * 취득이 최초 고시(`STRUCTURE_INDEX_MIN_YEAR`=2001) 이후일 때만이다.
+ *
+ * 취득 ≤2000 이면 최초 고시(2001.1.1.)가 보유기간 중에 있어(취득 2000 · 양도 2001 이 창에 든다) §164⑧ 의
+ * 요건(「보유기간중 새로운 기준시가가 고시되지 아니함으로써 …동일한 경우」)이 성립하지 않는다 — 엔진이 취득당시(산정기준율
+ * 환산값)와 양도당시(2001 고시분)를 서로 다른 값으로 산출한다. 그 조합에서 토글이 열리면 §80③2호 대체산정이
+ * 이미 기준율이 곱해진 취득값에 기준율을 한 번 더 곱했다(리뷰 2026-11 F-29).
+ *
+ * 하한(양도 ≥ 취득)도 함께 본다 — 상한만 보던 종전 축은 역순 연도(양도 < 취득)를 통과시켰다.
+ * UI 토글 렌더 조건도 이 함수를 쓴다(⑧·④·엔진과 같은 창).
+ */
+export function isCrossYearSameAdjustmentWindow(
+  acquisitionYear: number | undefined,
+  transferYear: number | undefined,
+): boolean {
+  if (acquisitionYear === undefined || transferYear === undefined) return false;
+  if (acquisitionYear < STRUCTURE_INDEX_MIN_YEAR) return false;
+  return transferYear > acquisitionYear && transferYear <= acquisitionYear + 1;
 }
 
 /**

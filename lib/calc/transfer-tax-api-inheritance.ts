@@ -11,6 +11,7 @@ import { applyRatio, deriveEngineInheritanceAssetKind } from "./transfer-tax-api
 import { deriveSec163_9BaseDate, isSec163_9Cause, sec164LandAreaField } from "./transfer-163-9-base-date";
 import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
 import { buildApartNtsPricePayload } from "./apart-nts-price";
+import { commercialFirstDisclosureDateOf } from "./commercial-first-disclosure";
 import { isGiftPreDeemedConversionAsset } from "./gift-pre-deemed";
 import { isBgPreDeemedAsset } from "./bg-pre-deemed";
 import { bgSec163_9ProvisoKind, bgSec163_9ReportedField } from "./bg-163-9-proviso";
@@ -169,7 +170,7 @@ export function buildInheritedAcquisitionPayload(
 /**
  * 상속 상가 §164⑥ 취득당시 기준시가 보조 입력 페이로드 빌드 (상업용건물 + 상속개시일 < 2005-01-01).
  *
- * §163⑨2호: 상가 기준시가 최초고시(2005-01-01) 전 상속 상가는 max(상증법 평가액, §164⑥ 취득당시 기준시가).
+ * §163⑨2호: 상가 기준시가 최초고시(이 자산의 최초고시일 · 없으면 2005-01-01) 전 상속 상가는 max(상증법 평가액, §164⑥ 취득당시 기준시가).
  * opt-in — 8필드(면적 3 + 취득시·최초고시 개공지·건물기준시가·최초고시 호별고시가) 모두 입력 시에만 전송
  * (주택 buildInheritedHouseValuationPayload all-or-nothing 미러). cb* 스토어 필드 재사용(환산 섹션과 동일 물리량).
  */
@@ -187,6 +188,8 @@ export function buildCommercialInheritanceValuationPayload(
   const landPriceAtFirstDisclosure = parseAmount(primary.cbLandPricePerSqmAtFirst);
   const buildingStdPriceAtAcquisition = parseAmount(primary.cbBuildingStdPriceAtAcq);
   const buildingStdPriceAtFirstDisclosure = parseAmount(primary.cbBuildingStdPriceAtFirst);
+  // 이 자산의 최초고시일(G-12 (b)) — §163⑨2호 구간의 끝. 입력된 유효 날짜만 싣는다(비면 키 없음 = 종전 payload와 같다 · 엔진 경계 2005-01-01).
+  const firstDisclosureDate = commercialFirstDisclosureDateOf(primary);
 
   // all-or-nothing 검사는 위 `sec164CommercialStatus`가 이미 수행했다(중복 게이트 제거).
 
@@ -200,6 +203,7 @@ export function buildCommercialInheritanceValuationPayload(
       landPriceAtFirstDisclosure,
       buildingStdPriceAtAcquisition,
       buildingStdPriceAtFirstDisclosure,
+      ...(firstDisclosureDate && { firstDisclosureDate }),
     },
   };
 }

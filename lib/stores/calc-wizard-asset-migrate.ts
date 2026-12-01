@@ -30,6 +30,7 @@ import { effectiveBuildingCauseMix } from "@/lib/calc/transfer-land-part-cause";
 import { isFullFractionalBundle } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { sec164LandLatchClearPatch } from "@/lib/calc/transfer-163-9-base-date";
 import { deriveLandCauseHost } from "./calc-wizard-asset-migrate-land-cause";
+import { legacyCommercialFirstDisclosureDate } from "@/lib/calc/commercial-first-disclosure";
 import { migrateNblB1Fields } from "./calc-wizard-asset-migrate-nbl";
 
 /**
@@ -554,6 +555,8 @@ export function migrateAsset(raw: unknown): AssetForm {
   }
   delete a.cbIsUnregistered;
   if (a.cbEra === undefined) a.cbEra = "";
+  // 자산별 최초고시일(G-12 (b)) — 필드 신설 전 저장분은 종전 의미(2005-01-01 고정)로 이관한다. 키가 **없을 때만**(입력한 값·빈 값은 보존).
+  if (a.cbFirstDisclosureDate === undefined) a.cbFirstDisclosureDate = legacyCommercialFirstDisclosureDate(a);
   // §164⑥ 단서 확인 토글 — 구 세션 미보유 시 false(미확인). 기존 값 보존.
   if (a.cbAcqBuildingStdBy164_5 === undefined) a.cbAcqBuildingStdBy164_5 = false;
   if (a.cbPrevStdPriceSum === undefined) a.cbPrevStdPriceSum = "";
@@ -713,6 +716,26 @@ function fillMissingFromFactory(a: Record<string, unknown>): void {
     if (FACTORY_FILL_EXCLUDE.has(key)) continue;
     if (a[key] === undefined) a[key] = defaults[key];
   }
+}
+
+/**
+ * 폼의 자산 배열 전체를 `migrateAsset`으로 정규화한다 — 저장 복원(`migratePersistedTransferForm`)과 이력 편집(`transfer-resume-entry`)이 같이 쓴다.
+ *
+ * 자산 단위 `migrateAsset`이 못 하는 것 하나를 더한다: 축 B(같은 물건 지분 분할) 둘째 이후 지분 카드의 **최초고시일 이관**(G-12 (b)).
+ * 지분 카드는 저장된 `assetKind`가 기본값 «주택»이고 사용 시점에 자산 1의 종류를 받는다(`mergePrimaryBasic`) — 그래서 자산 하나만 보는
+ * `legacyCommercialFirstDisclosureDate`는 이 카드를 상가로 보지 못해 취득 2005-01-01 전 지분 카드가 날짜 없이 ⑧에 막혔다(옛 저장분 회귀).
+ * 키가 **없던**(필드 신설 전) 카드에만 자산 1의 종류로 같은 규칙을 적용한다 — 입력한 값·빈 값은 보존. `migrateAsset`이 원본을 변형하므로 키 유무는 먼저 읽는다.
+ */
+export function migrateFormAssets(rawAssets: unknown[], assetSplitMode?: "companion" | "fractional"): AssetForm[] {
+  const hadFirstDate = rawAssets.map((r) => (r as Record<string, unknown> | undefined)?.cbFirstDisclosureDate !== undefined);
+  const assets = rawAssets.map(migrateAsset);
+  const primaryKind = assets[0]?.assetKind;
+  if (primaryKind !== "commercial_building" || !isFullFractionalBundle(assets, assetSplitMode)) return assets;
+  return assets.map((a, i) =>
+    i > 0 && !hadFirstDate[i]
+      ? { ...a, cbFirstDisclosureDate: legacyCommercialFirstDisclosureDate({ assetKind: primaryKind, acquisitionDate: a.acquisitionDate }) }
+      : a,
+  );
 }
 
 /**

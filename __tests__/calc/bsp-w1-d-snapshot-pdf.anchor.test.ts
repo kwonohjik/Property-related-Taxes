@@ -108,6 +108,20 @@ describe("G-7 · `-d24` 접두 — 소속·시점 판정", () => {
   });
 });
 
+describe("상가 `-cb-first` — PDF 부제가 최초고시 연도를 잃지 않는다(고정 꼬리표 「(2005)」 제거 뒤)", () => {
+  it("부제 = 「최초고시 (스냅샷 연도년) · 건물」 · `-cb-acq` 장은 시점 라벨을 덧씌우지 않는다(종전대로)", () => {
+    const base = phdBatchToSnapshots(D24_INPUT, "bsp-asset-x-d24");
+    const snaps = {
+      "bsp-asset-x-cb-acq": base["bsp-asset-x-d24-acq"],
+      "bsp-asset-x-cb-first": base["bsp-asset-x-d24-first"],
+    };
+    const yr = snaps["bsp-asset-x-cb-first"].valuationYear;
+    expect(yr).toBeTruthy();
+    const insts = buildBuildingStdReportsFromInput({ buildingStdSnapshots: snaps }).flatMap((m) => m.instances);
+    expect(insts.map((i) => i.timepointLabel)).toEqual([undefined, `최초고시 (${yr}년) · 건물`]);
+  });
+});
+
 describe("G-8 · `-gb-first` — 일반건물 최초공시 계산서의 양도 맥락", () => {
   it("phdTimepointLabel이 최초공시일로 인식한다 · 1시점 모달과 공유하는 -gb-acq/-gb-transfer는 null 유지", () => {
     expect(phdTimepointLabel("bsp-a-gb-first")?.timepoint).toBe("최초공시일");
@@ -191,7 +205,7 @@ describe("역호환 — 이력에 이미 저장된 키는 종전과 같은 id로
       order: 1,
     });
     expect(phdTimepointLabel("bsp-a1-cb-first")).toEqual({
-      timepoint: "최초고시(2005)",
+      timepoint: "최초고시",
       category: "housing",
       categoryLabel: "건물",
       order: 1,

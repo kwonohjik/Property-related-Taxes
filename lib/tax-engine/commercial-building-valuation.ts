@@ -358,6 +358,8 @@ function _calcPreDisclosure(
     // §164⑥ 산식 괄호 단서 — 두 합계액이 같으면 §164⑧ 준용 대상이다.
     ...(sec164_8Applicable && { sec164_8ProvisoApplicable: true }),
     ...(adjustedDenominator !== null && { sec164_8AdjustedDenominator: adjustedDenominator }),
+    // §164⑧ 준용 echo — 산식 괄호 단서가 적용된 경우의 C(취득일~최초고시일 월수). 계산은 위 분모가 이미 반영했다.
+    ...(sec164_8Applicable && input.holdingMonthsToFirstDisclosure !== undefined && { holdingMonthsToFirstDisclosure: input.holdingMonthsToFirstDisclosure }),
   };
 }
 

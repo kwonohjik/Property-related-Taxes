@@ -17,9 +17,10 @@ import { BuildingRegisterLookupField } from "./BuildingRegisterLookupField";
 import { AdjustmentRateModal } from "./AdjustmentRateModal";
 import { SectionCard } from "./BuildingStdSectionCard";
 import { isSec1648Applied } from "@/lib/calc/building-std-price-sec1648";
+import { isCrossYearSameAdjustmentWindow } from "@/lib/tax-engine/same-adjustment-period-std-price";
 import { BuildingStdValuationSections } from "./BuildingStdValuationSections";
 import { BuildingStdTransferSections } from "./BuildingStdTransferSections";
-import { type BuildingStdPriceFormState, initialBuildingStdPriceForm, availableYears, deriveYearFromEventDate, toEngineInput, buildNtsReportContext, buildAddressPatch, isRestorableSnapshot } from "@/lib/calc/building-std-price-form";
+import { type BuildingStdPriceFormState, initialBuildingStdPriceForm, availableYears, deriveYearFromEventDate, toEngineInput, buildNtsReportContext, buildAddressPatch, isSingleTransferOnlyMode, isRestorableSnapshot } from "@/lib/calc/building-std-price-form";
 import { validateBuildingStdPriceForm, computeValuationLandTotal } from "@/lib/calc/building-std-price-validate";
 import { buildNtsReportModel, type NtsReportModel } from "@/lib/calc/nts-report-adapter";
 import {
@@ -297,8 +298,7 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
     f.taxType === "transfer" &&
     f.acquisitionYear !== "" &&
     f.transferYear !== "" &&
-    Number(f.transferYear) > Number(f.acquisitionYear) &&
-    Number(f.transferYear) <= Number(f.acquisitionYear) + 1;
+    isCrossYearSameAdjustmentWindow(Number(f.acquisitionYear), Number(f.transferYear));
   /**
    * §164⑧ 환산이 적용되는 축 — 이때 양도당시 구조·용도·공시지가는 **입력이 불요**하다
    * (양도값이 취득값에서 파생되므로). 엔진·④변환·⑧검증과 **같은 leaf** 를 같은 인자로 쓴다.
@@ -329,7 +329,8 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
     //    validate 만 부분 입력을 요구해 세션 내 해소가 불가능했다(F-24).
     //    계획서 C7·C8 은 두 모드 모두 「켜지면 2시점 섹션 복원」으로 결정했는데 C8 만 이행돼 있었다.
     !composite;
-  const transferOnly = singleActive && f.singleTimePoint === "transfer";
+  // ⑧ 의 취득일↔연도 일치 차단(`acquisitionEventDateVisible`)과 같은 술어 — 숨은 취득일 칸으로 막지 않는다(F-30).
+  const transferOnly = isSingleTransferOnlyMode(f);
   // 양도 복합 — 취득시 용도지수표 기준 연도(≤2000=2001)
   const acqUsageYear = acqIndexYear;
   /**
@@ -345,7 +346,8 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
   const hideFloorArea = composite || apartmentConv || !!hideFloorAreaInput;
   // 건물 기본 면적 표시 조건 — 둘 다 보일 때만 한 행에 배치
   const showFloorArea = !isMech && !hideFloorArea;
-  const showLandArea = !isMech && !apartmentConv && !f.landParcelMode;
+  // 다필지 토글은 상증 섹션에만 있다 — 양도로 바꾼 뒤 남은 landParcelMode 로 면적 칸이 사라지면 끌 곳이 없다(F-35).
+  const showLandArea = !isMech && !apartmentConv && !(f.taxType === "inheritance_gift" && f.landParcelMode);
   /**
    * 상위 폼 연면적이 비어 온 경우의 안내 — 칸만 숨기면 연면적 0으로 조용히 오산된다.
    * 복합·공동주택 환산은 자체 연면적 경로라 대상이 아니다(종전 동작 유지).

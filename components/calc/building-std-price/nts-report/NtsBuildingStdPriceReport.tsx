@@ -66,6 +66,10 @@ function ReportInstance({
         />
       )}
       <ReportSection6Total inst={inst} />
+      {/* 양도 복합 — 주용도지수가 시점마다 달라 Ⅴ 도 instance 별이다(상증은 아래 모델 공용 1벌). F-39 */}
+      {inst.apportionment && inst.apportionment.rows.length > 0 && (
+        <ReportSection5Apportion apportionment={inst.apportionment} />
+      )}
     </div>
   );
 }

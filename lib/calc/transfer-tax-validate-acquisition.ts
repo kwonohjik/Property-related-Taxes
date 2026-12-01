@@ -66,6 +66,9 @@ import { fieldError } from "./transfer-tax-validate-field";
 import { buildingOwnerHouseholdError } from "./self-owns-scope";
 import { buildingOwnerMergeError } from "./self-owns-scope";
 import { HOUSE_FIRST_DISCLOSURE_KIND_REQUIRED_MESSAGE, houseFirstDisclosureIssue } from "./house-first-disclosure";
+import { commercialInheritanceFirstDisclosureIssue } from "./commercial-first-disclosure";
+import { commercialFirstDisclosureMessage } from "./commercial-first-disclosure";
+import { isSec163_9Cause } from "./transfer-163-9-base-date";
 import { apartNtsPriceIssue, isApartSec163_9Asset } from "./apart-nts-price";
 import { HOUSE_FIRST_DISCLOSURE_RANGE_MESSAGE } from "@/lib/tax-engine/transfer-split-part-cause";
 import { bgIgnoresAssetAppraisalSalesCase } from "./bg-asset-acq-mode-scope";
@@ -190,6 +193,13 @@ function validateAssetAcquisitionBranches(
   const hfdIssue = isApartSec163_9Asset(asset) ? null : houseFirstDisclosureIssue(asset, formTransferDate);
   if (hfdIssue === "range") return fieldError("inhHouseValFirstDisclosureDate", `${label}: ${HOUSE_FIRST_DISCLOSURE_RANGE_MESSAGE}`);
   if (hfdIssue === "kind") return fieldError("inheritanceAssetKind", `${label}: ${HOUSE_FIRST_DISCLOSURE_KIND_REQUIRED_MESSAGE}`);
+
+  // ── 상가·오피스텔 상속·증여 §163⑨2호 — 이 자산의 최초고시일(G-12 (b))을 **입력했다면** 형식·범위(2005-01-01~양도일)를 본다 ──
+  // 비면 통과(구간의 끝 2005-01-01 — 종전과 같다). ⑫ `refineCommercialInheritanceFirstDisclosureDate`와 같은 leaf 판정.
+  if (asset.assetKind === "commercial_building" && isSec163_9Cause(asset.acquisitionCause)) {
+    const cfdIssue = commercialInheritanceFirstDisclosureIssue(asset, formTransferDate);
+    if (cfdIssue) return fieldError("cbFirstDisclosureDate", `${label}: ${commercialFirstDisclosureMessage(cfdIssue)}`);
+  }
 
   // ── 건물 상속·증여 + 토지 매매(D2) — 자산 단위 상속 요구(아래 §164·E-1·PD-1·post-deemed)보다 **앞**에서 갈라 분리 검증으로 ──
   if (effectiveBuildingCauseMix(asset)) return validateBuildingCauseSplit(asset, label, formTransferDate, { isNonPrimary: isNonPrimaryAsset });

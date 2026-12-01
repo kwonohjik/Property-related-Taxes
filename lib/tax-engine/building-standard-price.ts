@@ -18,6 +18,7 @@ import type {
 import { resolveStructureIndex } from "./data/building-standard-price";
 import { resolveUsageLabel } from "./data/building-standard-price";
 import { findUsageNoByLabel } from "./data/building-standard-price";
+import { TRANSFER } from "./legal-codes/transfer";
 import {
   BUILDING_STD_PRICE_LEGAL_BASIS_TRANSFER,
   BUILDING_STD_PRICE_LEGAL_BASIS_INHERITANCE,
@@ -35,6 +36,7 @@ import {
   calcApartmentConversion,
   calcCompositeForYear,
   normalizeAncillary,
+  applyAcqBaseRate,
 } from "./building-standard-price-helpers";
 import { resolveAdjustmentContext } from "./building-standard-price-special";
 import {
@@ -298,7 +300,7 @@ function calcTransferComposite(
   if (new Set(groups).size === 1) {
     // 단일 그룹 — 합계 × 단일 산정기준율(기존 산식·회귀 0 유지).
     acqBaseRate = rates[0]!;
-    convertedTotal = Math.floor(base2001.total * acqBaseRate);
+    convertedTotal = applyAcqBaseRate(base2001.total, acqBaseRate);
   } else {
     // 부분별 산정기준율 그룹 상이 — 각 부분 2001 기준시가 × 부분 그룹 rate 후 합산.
     // 부속시설 혼재(breakdowns 인터리브) 시 부분 1:1 귀속 불가 → 미지원(명시).
@@ -309,7 +311,7 @@ function calcTransferComposite(
     }
     acqBaseRate = undefined; // 계산서 ※표는 "부분별" 표기
     convertedTotal = base2001.breakdowns.reduce(
-      (s, bd, i) => s + Math.floor(bd.standardPrice * rates[i]!),
+      (s, bd, i) => s + applyAcqBaseRate(bd.standardPrice, rates[i]!),
       0,
     );
   }
@@ -541,8 +543,12 @@ export function calcBuildingStandardPrice(
   //    호출부가 하고, 그 신호가 `holdingMonths`다. 이 가드가 없으면 3시점 배치처럼
   //    보유월수를 쓰지 않는 기존 호출부가 통째로 "보유월수 필수" 오류로 떨어진다
   //    (2026-08-24 `phd-3point-batch.anchor` 회귀로 실측).
-  const isSameYear = transferYear === acquisitionYear;
-  const inSameAdjustmentWindow = transferYear <= acquisitionYear + 1;
+  // 진입 판정은 ④·⑧·UI 와 같은 leaf — 연도교차 opt-in 은 취득 ≥2001 일 때만 성립한다(F-29).
+  const sec1648Path = isSameAdjustmentPeriodConversion(
+    acquisitionYear,
+    transferYear,
+    input.holdingMonths !== undefined,
+  );
   if (input.secondPointFirstNotice === true) {
     // 둘째 시점이 최초고시·최초공시(PHD) — 소령 §164⑦ 괄호 단서는 취득당시 합계액 = 최초공시당시 합계액일 때만
     // ⑧ 을 준용한다. 건물분만 따로 ⑧ 환산할 근거가 없으므로 같은 해여도 그 시점 고시분으로 독립 산정한다.
@@ -551,7 +557,7 @@ export function calcBuildingStandardPrice(
         "최초고시 시점 산정에는 동일조정기간 환산(§164⑧)을 적용하지 않습니다 — 보유월수를 넘기지 마세요.",
       );
     }
-  } else if (isSameYear || (inSameAdjustmentWindow && input.holdingMonths !== undefined)) {
+  } else if (sec1648Path) {
     if (input.holdingMonths === undefined || !(input.holdingMonths > 0)) {
       throw new BuildingStdPriceError("동일조정기간 양도(§164⑧): 보유월수 필수 입력");
     }
@@ -603,7 +609,7 @@ export function calcBuildingStandardPrice(
       });
       if (!sub) {
         throw new BuildingStdPriceError(
-          "동일연도 제1산식: 전기 기준시가 대체산정(소득세법 시행규칙 §80③2호) 불가 — 산정기준율표 미수록 구조",
+          `동일연도 제1산식: 전기 기준시가 대체산정(${TRANSFER.SAME_ADJ_PERIOD_PRIOR_SUBSTITUTE_2}) 불가 — 산정기준율표 미수록 구조`,
         );
       }
       delta = acqStd - sub.value;
@@ -611,7 +617,7 @@ export function calcBuildingStandardPrice(
       // §80①1호 하한이 사실상 항상 걸리므로(2000년 산정기준율은 전 그룹·전 신축연도에서 1 이상),
       // 설명이 없으면 「양도당시 = 취득당시」가 오류로 보인다.
       warnings.push(
-        `취득전기(${acquisitionYear - 1}년) 기준시가는 고시 이전이라 소득세법 시행규칙 §80③2호로 ` +
+        `취득전기(${acquisitionYear - 1}년) 기준시가는 고시 이전이라 ${sub.legalBasis}로 ` +
           `대체산정했습니다 — 최초고시 기준시가 × 기준율 = ${sub.value.toLocaleString()}`,
       );
     } else {

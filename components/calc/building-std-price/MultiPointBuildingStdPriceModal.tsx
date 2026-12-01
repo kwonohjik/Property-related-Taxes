@@ -9,7 +9,7 @@
  *
  * ## 맥락별 시점 구성 (호출부가 `points`로 결정)
  *  - PHD §164⑦ · 겸용 · 상속 주택평가: 취득 · 최초공시 · 양도 3시점
- *  - 상가 §164⑥(호별 고시 전 취득): 취득 · **최초고시(2005)** · 양도 3시점
+ *  - 상가 §164⑥(호별 고시 전 취득): 취득 · **최초고시**(그 자산의 최초고시일 — 비면 이 시점은 계산 제외) · 양도 3시점
  *  - 일반건물 환산: 취득 · 양도 2시점
  *
  * 겸용(`enableCommercial`)은 부분별 주택/상가 카테고리를 구분해 주택분 전 시점 + 상가분
@@ -71,7 +71,7 @@ export interface StdPricePointSpec {
   key: "acquisition" | "firstDisclosure" | "transfer";
   /**
    * 화면 라벨 — 맥락에 따라 같은 `key`도 다르게 부른다.
-   * 예) `firstDisclosure`: PHD §164⑦ "최초공시일" / 상가 §164⑥ "최초고시(2005)".
+   * 예) `firstDisclosure`: PHD §164⑦ "최초공시일" / 상가 §164⑥ "최초고시"+자산별 최초고시일 꼬리표.
    * 미지정 시 `POINT_LABEL` 기본값으로 대체한다.
    */
   label: string;
@@ -89,6 +89,11 @@ export interface StdPricePointSpec {
    * 미지정 시 `year`로 대체(종전 동작).
    */
   landPriceYear?: number;
+  /**
+   * `year`가 비어 이 시점이 계산에서 빠질 때 채울 곳을 알리는 한 줄(선택) — 호출부가 그 시점의 입력 사실을 가장 잘 안다.
+   * 예) 상가 §164⑥ 최초고시 시점: 「이 자산의 기준시가 최초 고시일」 미입력. 없으면 취득시 시점만 종전 문구를 쓴다.
+   */
+  excludedHint?: string;
   /**
    * 공시지가 칸을 Vworld 조회 필드(`LandPriceLookupField`)로 연다 — 기준연도는
    * `landPriceYear ?? year`로 고정. 상위 화면 값을 그대로 쓸 수 없어 prefill을 비운 시점에
@@ -225,7 +230,7 @@ export function MultiPointBuildingStdPriceModal({
 
   /**
    * 시점 라벨 — 호출부 `points[].label` 우선, 없으면 기본값(`POINT_LABEL`).
-   * 같은 `key`라도 맥락에 따라 부르는 이름이 다르다(§상가 "최초고시(2005)" ↔ PHD "최초공시일").
+   * 같은 `key`라도 맥락에 따라 부르는 이름이 다르다(§상가 "최초고시" ↔ PHD "최초공시일").
    */
   const labelOf = (k: StdPricePointSpec["key"]) =>
     points.find((p) => p.key === k)?.label || POINT_LABEL[k];
@@ -667,6 +672,7 @@ export function MultiPointBuildingStdPriceModal({
                             {p.key === "acquisition" && (
                               <> (③ 취득 정보의 「건물 취득일」을 입력하면 취득시점도 함께 산출됩니다)</>
                             )}
+                            {p.excludedHint && <> ({p.excludedHint})</>}
                           </span>
                         )
                       : isFirstPre2001

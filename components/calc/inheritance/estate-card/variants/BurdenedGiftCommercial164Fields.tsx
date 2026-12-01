@@ -19,6 +19,9 @@ import { round2 } from "@/lib/tax-engine/area-utils";
 import { giftBgCommercial164Applies } from "@/lib/calc/gift-burdened-pre-deemed";
 import { giftBgCommercial164Std } from "@/lib/calc/gift-burdened-pre-deemed";
 import { giftBgPreDeemedUsesThreeWay } from "@/lib/calc/gift-burdened-pre-deemed";
+import { giftBgCommercial164FirstDateOf } from "@/lib/calc/gift-burdened-pre-deemed";
+import { commercialFirstTag } from "@/lib/calc/commercial-first-disclosure";
+import { DateInput } from "@/components/ui/date-input";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { BurdenedGiftTransferTaxInput } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
 
@@ -43,6 +46,9 @@ export function BurdenedGiftCommercial164Fields({ item, bgt, set, jibun, transfe
   const shared = parseFloat(bgt.c164SharedArea || "0") || 0;
   const totalFloorArea = exclusive + shared > 0 ? round2(exclusive + shared) : null;
   const landArea = parseFloat(bgt.c164LandArea || "0") || undefined;
+  // 이 상가의 최초고시일 — 조회 기준일·라벨만 따른다(세액·④·⑧ 무관 · 비면 종전 2005-01-01). 같은 함수 한 곳.
+  const firstDate = giftBgCommercial164FirstDateOf(bgt);
+  const firstTag = commercialFirstTag(firstDate);
 
   return (
     <div data-testid="bg-c164">
@@ -54,7 +60,7 @@ export function BurdenedGiftCommercial164Fields({ item, bgt, set, jibun, transfe
       <p data-testid="bg-c164-note" className="text-xs text-amber-700 dark:text-amber-300">
         {threeWay ? (
           <>
-            상가 기준시가 최초고시(2005.1.1.) 전에 상속받은 상가는 이 값이 <b>② 후보</b>이자 <b>③ 환산취득가액의 의제취득일 기준시가</b>입니다
+            상가 기준시가 최초고시 전에 상속받은 상가는 이 값이 <b>② 후보</b>이자 <b>③ 환산취득가액의 의제취득일 기준시가</b>입니다
             — ① 상속개시일 상증법 평가액·② 이 값·③ 환산취득가액 중 큰 금액에 채무비율을 곱합니다.
           </>
         ) : (
@@ -64,7 +70,7 @@ export function BurdenedGiftCommercial164Fields({ item, bgt, set, jibun, transfe
           </>
         )}{" "}
         §164⑥은 국세청장이 토지와 건물을 일괄하여 기준시가를 산정·고시하는 오피스텔·상업용 건물(소득세법 §99①1호 다목)의 규정입니다 — 해당하지 않는 건물이면 비워두세요.
-        취득당시 기준시가는 최초고시(2005) 역환산으로 산정합니다. <b>8개 항목을 모두</b> 입력한 경우에만 쓰고,{" "}
+        취득당시 기준시가는 최초고시 역환산으로 산정합니다. <b>8개 항목을 모두</b> 입력한 경우에만 쓰고,{" "}
         <b>일부만 입력하면 계산할 때 오류로 안내</b>합니다.
       </p>
 
@@ -80,8 +86,15 @@ export function BurdenedGiftCommercial164Fields({ item, bgt, set, jibun, transfe
         </FieldCard>
       </ToneCard>
 
-      <ToneCard tone="emerald" sectionNum="2" title="최초고시(2005) 호별 ㎡당 고시가 (원/㎡)">
-        <FieldCard label="최초고시(2005) ㎡당 호별고시가" unit="원/㎡" hint="국세청 고시 이력에서 확인.">
+      <ToneCard tone="emerald" sectionNum="2" title={`최초고시${firstTag} 호별 ㎡당 고시가 (원/㎡)`}>
+        <FieldCard
+          label="이 상가의 기준시가 최초 고시일 (선택)"
+          stacked
+          hint="영 §164⑥ 「해당 자산에 대하여 국세청장이 최초로 고시한」 날 — 아래 최초고시시 공시지가 조회 기준일과 라벨만 따르며 세액에는 영향이 없습니다. 비워 두면 2005.1.1.로 조회합니다."
+        >
+          <DateInput value={bgt.c164FirstDisclosureDate ?? ""} onChange={(v) => set({ c164FirstDisclosureDate: v || undefined })} />
+        </FieldCard>
+        <FieldCard label={`최초고시${firstTag} ㎡당 호별고시가`} unit="원/㎡" hint="국세청 고시 이력에서 확인.">
           <CurrencyInput label="" value={bgt.c164UnitPriceAtFirst ?? ""} onChange={(v) => set({ c164UnitPriceAtFirst: v })} hideUnit data-testid="bg-c164-unit-first" />
         </FieldCard>
       </ToneCard>
@@ -116,7 +129,7 @@ export function BurdenedGiftCommercial164Fields({ item, bgt, set, jibun, transfe
             onApply={(v) => set({ c164BuildingStdPriceAtAcq: String(v), c164AcqBuildingStdBy164_5: true })}
           />
         </div>
-        <FieldCard label="최초고시시(2005) 건물 기준시가" unit="원">
+        <FieldCard label={`최초고시시${firstTag} 건물 기준시가`} unit="원">
           <CurrencyInput label="" value={bgt.c164BuildingStdPriceAtFirst ?? ""} onChange={(v) => set({ c164BuildingStdPriceAtFirst: v })} hideUnit data-testid="bg-c164-bld-first" />
         </FieldCard>
       </ToneCard>
@@ -133,11 +146,11 @@ export function BurdenedGiftCommercial164Fields({ item, bgt, set, jibun, transfe
           pricePerSqmTestId="bg-c164-land-acq"
         />
         <LandPriceLookupField
-          label="최초고시시(2005) 개별공시지가"
+          label={`최초고시시${firstTag} 개별공시지가`}
           pricePerSqm={bgt.c164LandPricePerSqmAtFirst ?? ""}
           onPricePerSqmChange={(v) => set({ c164LandPricePerSqmAtFirst: v })}
           area={landArea}
-          referenceDate="2005-01-01"
+          referenceDate={firstDate}
           jibun={jibun}
           pricePerSqmTestId="bg-c164-land-first"
         />

@@ -93,6 +93,7 @@ const giftCb = (over: Partial<AssetForm> = {}) =>
     acquisitionDate: "2004-05-10",
     useEstimatedAcquisition: true,
     cbEra: "pre_disclosure",
+    cbFirstDisclosureDate: "2005-01-01", // 이 자산의 최초고시일(G-12 (b)) — 최초고시시 공시지가 조회 기준일·일괄 계산기 첫 시점이 이 날짜를 따른다
     cbExclusiveArea: "36",
     cbSharedArea: "33.52",
     cbLandArea: "12.57",

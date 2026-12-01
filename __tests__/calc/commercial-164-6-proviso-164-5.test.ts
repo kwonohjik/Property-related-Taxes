@@ -57,6 +57,7 @@ function estimatedAsset(over: Partial<AssetForm> = {}): AssetForm {
     useEstimatedAcquisition: true,
     cbEra: "pre_disclosure",
     acquisitionDate: "1998-05-10",
+    cbFirstDisclosureDate: "2005-01-01",
     cbExclusiveArea: "36",
     cbSharedArea: "33.52",
     cbLandArea: "12.57",

@@ -15,6 +15,8 @@ import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { maxPriorResidenceMonthsBetween } from "@/lib/tax-engine/one-house/gift-household-basis";
 
 import { refineRedevelopment166_3Inputs } from "./transfer-tax-schema-redev-166-3-refines";
+import { refineCommercialFirstDisclosureDate } from "./transfer-tax-schema-commercial-refines";
+import { refineCommercialInheritanceFirstDisclosureDate } from "./transfer-tax-schema-commercial-refines";
 import { refineReductionRequiredInputs } from "./transfer-tax-schema-reduction-refines";
 import { refineReductionAssetKindGate, refineReductionTrack127_7 } from "./transfer-tax-schema-reduction-refines";
 import { refineNew994CapitalRegion } from "./transfer-tax-schema-reduction-refines";
@@ -118,6 +120,8 @@ export function addPropertyRefines(
     mixedUse?: { preHousingDisclosure?: { firstDisclosureDate?: string } | null };
     /** ⑩ 상업용건물·오피스텔 환산취득가 서브객체 — era별 필수 필드 검증 */
     commercialBuildingValuation?: Record<string, unknown> | null;
+    /** ⑩ 상속·증여 상가 §163⑨2호 최초고시일 범위 — 상속 서브객체 */
+    commercialInheritanceValuation?: { firstDisclosureDate?: string } | null;
     /** ⑩ 일반건물(토지+건물 일괄) 환산취득가 서브객체 — base 스키마 positive() 제약으로 충분 */
     generalBuildingValuation?: Record<string, unknown> | null;
     /** ⑩ 재개발/재건축 환산취득가 서브객체 (시행령 §166③) — base 스키마 nonnegative()로 충분 */
@@ -455,6 +459,14 @@ export function addPropertyRefines(
     });
   }
   // ⑩ 상업용건물·오피스텔 환산취득가 era별 필수 필드 검증 (API 직접 호출 방어선)
+  // 자산별 최초고시일(G-12 (b)) — 범위 + 취득일 < 날짜. 컴패니언 루프(`transfer-tax-schema.ts`)가 같은 함수를 부른다.
+  refineCommercialFirstDisclosureDate(
+    data.commercialBuildingValuation as { isPreDisclosure?: boolean; firstDisclosureDate?: string } | null | undefined,
+    data.acquisitionDate,
+    data.transferDate,
+    ctx,
+  );
+  refineCommercialInheritanceFirstDisclosureDate(data.commercialInheritanceValuation, data.transferDate, ctx);
   if (data.commercialBuildingValuation) {
     const cbv = data.commercialBuildingValuation;
     // era 무관 공통 필수: 취득시 개별공시지가
@@ -478,7 +490,7 @@ export function addPropertyRefines(
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["commercialBuildingValuation", "buildingStdPriceAtFirstDisclosure"],
-          message: "호별고시 전 취득: 최초고시시(2005) 건물 ㎡당 기준시가 필수",
+          message: "호별고시 전 취득: 최초고시시 건물 ㎡당 기준시가 필수",
         });
       }
       if (!cbv.buildingStdPriceAtTransfer) {
@@ -492,14 +504,14 @@ export function addPropertyRefines(
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["commercialBuildingValuation", "landPriceAtFirstDisclosure"],
-          message: "호별고시 전 취득: 최초고시시(2005) 개별공시지가 필수",
+          message: "호별고시 전 취득: 최초고시시 개별공시지가 필수",
         });
       }
       if (!cbv.unitPriceAtFirstDisclosure) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["commercialBuildingValuation", "unitPriceAtFirstDisclosure"],
-          message: "호별고시 전 취득: 최초고시(2005) ㎡당 호별고시가 필수",
+          message: "호별고시 전 취득: 최초고시 ㎡당 호별고시가 필수",
         });
       }
     }

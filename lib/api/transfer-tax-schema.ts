@@ -50,6 +50,8 @@ import { refineOriginalMemberDeemedPrimary } from "./transfer-tax-schema-origina
 import { refineOriginalMemberDeemedCompanion } from "./transfer-tax-schema-original-member-deemed";
 import { refineOriginalMemberSec164Channel } from "./transfer-tax-schema-original-member-deemed";
 import { refineHouseFirstDisclosureDate, refineSplitPartCause } from "./transfer-tax-schema-required-refines-2a";
+import { refineCommercialFirstDisclosureDate } from "./transfer-tax-schema-commercial-refines";
+import { refineCommercialInheritanceFirstDisclosureDate } from "./transfer-tax-schema-commercial-refines";
 import { refineApartNtsPrice } from "./transfer-tax-schema-required-refines-2a";
 import { refineLandRebuild } from "./transfer-tax-schema-land-rebuild";
 import { refineSplitAcquisitionInputs } from "./transfer-tax-schema-required-refines-2a";
@@ -244,6 +246,9 @@ export const propertySchema = z
       refineLandRebuild(c, c.assetKind === "housing", ctx, ["companionAssets", i], { supported: false });
       // 주택별 개별주택가격 최초공시일 범위(주 자산과 같은 규칙)
       refineHouseFirstDisclosureDate(c.houseFirstDisclosureDate, data.transferDate, ctx, ["companionAssets", i]);
+      // 상가·오피스텔 자산별 최초고시일(G-12 (b)) — 주 자산과 같은 함수(범위 · 취득일 < 날짜 · 상속 서브객체 범위)
+      refineCommercialFirstDisclosureDate(c.commercialBuildingValuation, c.acquisitionDate ?? data.acquisitionDate, data.transferDate, ctx, ["companionAssets", i]);
+      refineCommercialInheritanceFirstDisclosureDate(c.commercialInheritanceValuation, data.transferDate, ctx, ["companionAssets", i]);
       // 공동주택 국세청 고시 가액 유무(영 §163⑨ 단서 2호 — 주 자산과 같은 규칙)
       refineApartNtsPrice(c.inheritedAcquisition, !!c.inheritedHouseValuation, data.transferDate, ctx, ["companionAssets", i]);
       // 소유자 분리·별개 취득 입력 완결(V1~V8) — 종전엔 주 자산에만 걸려 컴패니언은 3종이 비면 엔진이 분리를 조용히 포기하고

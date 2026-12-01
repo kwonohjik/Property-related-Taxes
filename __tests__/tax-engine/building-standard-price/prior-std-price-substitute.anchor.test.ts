@@ -111,7 +111,7 @@ describe("F-18 — §2 대체산정 값 자체 (세액에 드러나지 않는 �
 
   it("대체산정 값이 warnings 로 노출된다 — 세액에 드러나지 않는 축의 유일한 관측 경로", () => {
     const r = calcBuildingStandardPrice(ACQ2001());
-    const w = r.warnings.find((x) => x.includes("§80③2호"));
+    const w = r.warnings.find((x) => x.includes("§80 ③ 2호")  /* legal-codes 상수 표기(F-44) */);
     expect(w).toBeDefined();
     expect(w).toContain("75,128,400");
   });

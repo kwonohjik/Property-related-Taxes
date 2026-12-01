@@ -15,6 +15,15 @@ export interface CommercialBuildingFormSlice {
    * commercial_building + useEstimatedAcquisition=true 시만 의미 있음.
    */
   cbEra: "pre_disclosure" | "post_disclosure" | "";
+  /**
+   * 이 자산의 기준시가 **최초 고시일** (YYYY-MM-DD) — 영 §164⑥ 「해당 자산에 대하여 국세청장이 최초로 고시한 기준시가」(리뷰 2026-11 G-12 (b)).
+   * 자산마다 다르다(2005-01-01은 이 계산기가 가진 고시 자료의 최초 고시분일 뿐 — 지방은 2023-01-01부터). 비어 있으면 **미입력**이다 — 2005로 대신 채우지 않는다.
+   * 쓰이는 곳: ① 양도 환산(pre_disclosure) §164⑧ 준용 보유월수 C(취득일~이 날짜) · ② 상속·증여 §163⑨2호 구간의 끝(이 날 전 상속·증여가 §164⑥ max 대상) ·
+   *   ③ 최초고시 시점의 호별고시가·공시지가·건물 기준시가 조회 기준일·라벨(`lib/calc/commercial-first-disclosure.ts`).
+   * 취득 쪽 칸이다 — 지분 카드(축 B)는 카드별로 입력한다(`CB_SHARE_OBJECT_FIELDS`에 없음).
+   * 필드 신설 전 저장분은 `migrateAsset`이 읽는다(`legacyCommercialFirstDisclosureDate` — 취득 2005-01-01 전이면 2005-01-01).
+   */
+  cbFirstDisclosureDate: string;
   /** 전용면적 (㎡) */
   cbExclusiveArea: string;
   /** 공유면적 (㎡) */

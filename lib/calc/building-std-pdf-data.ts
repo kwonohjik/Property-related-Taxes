@@ -85,7 +85,10 @@ export function buildBuildingStdReportsFromInput(
             : Number(snap.valuationYear) < BUILDING_STD_FIRST_YEAR
               ? "acq2000"
               : "acq2001";
-        const label = `${tp.timepoint} · ${tp.categoryLabel}`;
+        // 상가 최초고시 장은 자산마다 연도가 다르다 — 화면(`BuildingStdPriceReportSection`)이 제목에 붙이는 「(N년)」과 같은 규칙으로 연도를 싣는다
+        //   (라벨에서 「(2005)」 고정 꼬리표를 뺐으므로 PDF에서 연도 정보가 사라지지 않게 한다).
+        const yearSuffix = tp.timepoint === "최초고시" && snap.valuationYear ? ` (${snap.valuationYear}년)` : "";
+        const label = `${tp.timepoint}${yearSuffix} · ${tp.categoryLabel}`;
         model = {
           ...model,
           instances: model.instances.map((i) => ({ ...i, markCell: mark, timepointLabel: label })),

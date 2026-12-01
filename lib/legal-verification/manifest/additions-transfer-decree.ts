@@ -389,6 +389,8 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
       "직전의 기준시가에 의한다", // ③
       "국세청장이 고시한 기준율", // ⑤
       "기준시가의 상승률을 참작하여", // ⑧
+      // ⑥ — 「해당 자산에 대하여」 최초 고시일이 자산마다 다르다는 근거(상가 cbFirstDisclosureDate · 리뷰 2026-11 G-12 (b)). 산식 박스는 줄바꿈이 있어 후단 문장으로 고정한다.
+      "국세청장이 최초로 고시한 기준시가 고시당시 또는 취득당시의",
     ],
     keywordMode: "ALL",
   },
@@ -681,7 +683,14 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_RULE.STD_PRICE_LAND_BUILDING",
     citation: "소득세법 시행규칙 §80",
-    keywords: ["기준시가 조정월수", "전기의 기준시가", "취득당시의 기준시가"],
+    // ③2호(건물 전기 기준시가 대체산정) 문언 — KoreanLaw 현행 본문(시행 2026-07-01) verbatim, 2026-12-01 조회.
+    keywords: [
+      "기준시가 조정월수",
+      "전기의 기준시가",
+      "취득당시의 기준시가",
+      "최초로 고시한 기준시가",
+      "국세청장이 고시한 기준율",
+    ],
     keywordMode: "ALL",
   },
   {

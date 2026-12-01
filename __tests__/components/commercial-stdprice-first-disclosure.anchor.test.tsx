@@ -109,6 +109,8 @@ describe("G-12 — 지방: 시군구 첫 고시가 2023-01-01 (2005 고시분 �
     const patch = onChange.mock.calls[0][0];
     expect(patch.cbUnitPriceAtFirstOrAcq).toBe("1200000");
     expect(patch.cbUnitPriceAtTransfer).toBe("1500000");
+    // G-12 (b) — 최초고시 가격과 한 쌍으로 이 자산의 최초고시일도 채운다
+    expect(patch.cbFirstDisclosureDate).toBe("2023-01-01");
   });
 
   it("2005-01-01 고시분이 있는 시군구는 종전처럼 「최초고시(2005)」이고 날짜 안내가 없다", async () => {
@@ -164,6 +166,8 @@ describe("G-12 — 서울 신축: 시군구는 2005부터 고시, 이 호의 첫
     await click(screen.getByTestId("cb-stdprice-apply"));
     expect(onChange.mock.calls[0][0].cbUnitPriceAtFirstOrAcq).toBe(String(2_000_000 + 2013));
     expect(onChange.mock.calls[0][0].cbUnitPriceAtTransfer).toBe(String(2_000_000 + 2026));
+    // 이 호의 첫 고시분(2013-01-01)을 찾아 적용하면 그 고시일이 이 자산의 최초고시일이다 — 시군구 첫 고시일(2005-01-01)이 아니다
+    expect(onChange.mock.calls[0][0].cbFirstDisclosureDate).toBe("2013-01-01");
   });
 
   it("양도시 고시분에서야 처음 나오는 호도 그 고시일로 잡는다", async () => {
@@ -408,8 +412,8 @@ describe("G-12 보정 3 — 첫 고시분 찾기 조회가 오류 본문이면 T
   });
 });
 
-describe("G-12 보정 4 — 엔진 2005 고정 한계 안내", () => {
-  it("§164⑥ 대상 가능성 안내가 엔진 §164⑧ 준용 보유월수의 2005 기준 한계를 알린다", async () => {
+describe("G-12 보정 4 → (b) — 최초고시일 칸이 생겨 「2005 고정」 한계 안내를 대체한다", () => {
+  it("§164⑥ 대상 가능성 안내가 최초고시일 칸을 채운다고 알린다(2005 고정 한계 문구 없음)", async () => {
     makeFetch(["2023-01-01", "2026-01-01"], { "2026-01-01": P2026 });
     render(
       <CommercialStdPriceLookupModal
@@ -422,11 +426,11 @@ describe("G-12 보정 4 — 엔진 2005 고정 한계 안내", () => {
     await click(screen.getByTestId("cb-stdprice-lookup-open"));
     await waitFor(() => expect(screen.getByTestId("cb-stdprice-164-6-hint")).toBeTruthy());
     const t = screen.getByTestId("cb-stdprice-164-6-hint").textContent ?? "";
-    expect(t).toContain("§164⑧");
-    expect(t).toContain("2005.1.1.");
+    expect(t).toContain("이 자산의 기준시가 최초 고시일");
+    expect(t).not.toContain("2005.1.1. 기준으로 계산");
   });
 
-  it("최초고시일 안내(first-date-notice)도 같은 한계를 알린다", async () => {
+  it("최초고시일 안내(first-date-notice)는 적용하면 그 날짜가 칸에 채워지고 값이 그 날짜를 따른다고 알린다", async () => {
     makeFetch(["2023-01-01", "2026-01-01"], { "2023-01-01": P2023, "2026-01-01": P2026 });
     render(
       <CommercialStdPriceLookupModal
@@ -440,7 +444,8 @@ describe("G-12 보정 4 — 엔진 2005 고정 한계 안내", () => {
     await click(screen.getByTestId("cb-stdprice-unit-4__1__1"));
     const t = screen.getByTestId("cb-stdprice-first-date-notice").textContent ?? "";
     expect(t).toContain("§164⑧");
-    expect(t).toContain("2005.1.1.");
+    expect(t).toContain("이 자산의 기준시가 최초 고시일");
+    expect(t).not.toContain("2005 기준으로 고정");
   });
 });
 

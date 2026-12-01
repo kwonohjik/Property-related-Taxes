@@ -60,7 +60,7 @@ describe("증여 §163⑨2호 — ② 입력 UI 도달 (상가 §164⑥)", () =>
     expect(screen.queryAllByText(SEC_164_6).length).toBeGreaterThan(0);
   });
 
-  it("G2-A neg: 증여 + 상가 + 최초고시(2005) 이후 → 미노출", () => {
+  it("G2-A neg: 증여 + 상가 + 최초고시(2005) 이후 → §164⑥ 8칸 섹션 미노출 · 최초고시일 진입 칸만 노출(G-12 (b))", () => {
     render(
       <CommercialInheritanceStdPriceSection
         asset={commercialAsset({ acquisitionDate: "2010-03-01" })}
@@ -68,7 +68,34 @@ describe("증여 §163⑨2호 — ② 입력 UI 도달 (상가 §164⑥)", () =>
         transferDate="2024-01-01"
       />,
     );
-    expect(screen.queryByText(SEC_164_6)).toBeNull();
+    // 8칸 섹션(제목 「§164⑥ 취득당시 기준시가 (선택 …」)은 없다 — 진입 안내문은 같은 문구를 포함하므로 섹션 제목·8칸 칸으로 본다
+    expect(screen.queryByText(/§164⑥ 취득당시 기준시가 \(선택/)).toBeNull();
+    expect(screen.queryByText("최초고시 ㎡당 호별고시가")).toBeNull();
+    expect(screen.getByTestId("cb164-6-entry-note")).toBeTruthy();
+  });
+
+  it("G-12 (b): 증여 + 상가 + 2005 이후 + 그 상가의 최초고시일(증여일 뒤)을 입력 → §164⑥ 8칸 섹션이 열린다", () => {
+    render(
+      <CommercialInheritanceStdPriceSection
+        asset={commercialAsset({ acquisitionDate: "2010-03-01", cbFirstDisclosureDate: "2023-01-01" })}
+        onChange={() => {}}
+        transferDate="2024-01-01"
+      />,
+    );
+    expect(screen.queryAllByText(/§164⑥ 취득당시 기준시가 \(선택/).length).toBeGreaterThan(0);
+    expect(screen.queryByTestId("cb164-6-entry-note")).toBeNull();
+  });
+
+  it("G-12 (b): 최초고시일이 증여일과 같거나 앞서면 8칸은 열리지 않고 평가액만 적용한다는 안내가 뜬다", () => {
+    render(
+      <CommercialInheritanceStdPriceSection
+        asset={commercialAsset({ acquisitionDate: "2010-03-01", cbFirstDisclosureDate: "2010-03-01" })}
+        onChange={() => {}}
+        transferDate="2024-01-01"
+      />,
+    );
+    expect(screen.queryAllByText(/§164⑥ 취득당시 기준시가 \(선택/)).toHaveLength(0);
+    expect(screen.getByTestId("cb164-6-entry-note").textContent).toContain("대상이 아닙니다");
   });
 
   it("R-1(회귀): 상속 + 상가 + 2005 前 → 종전대로 노출", () => {

@@ -18,6 +18,7 @@
 import { parseAmount } from "@/lib/calc/number-parse";
 import { isSec163_9Cause, deriveSec163_9BaseDate, isSec163_9HouseAsset, isSec163_9LandAsset, sec164LandAreaField } from "./transfer-163-9-base-date";
 import { houseDisclosureBoundaryOf } from "./house-first-disclosure";
+import { commercialFirstDisclosureBoundaryOf } from "./commercial-first-disclosure";
 import { apartSec164FormOpen, isApartSec163_9Asset } from "./apart-nts-price";
 import { isBeforeBuildingStdPriceNotice } from "./commercial-164-6-proviso";
 import { DEEMED_ACQUISITION_DATE } from "./transfer-163-9-base-date";
@@ -25,8 +26,6 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 /** 개별공시지가 최초고시 — 이 날 前 상속·증여 토지가 §163⑨1호(§164④) 대상. */
 const LAND_FIRST_DISCLOSURE = "1990-08-30";
-/** 상가·오피스텔 기준시가 최초고시 — 이 날 前 상속·증여 상가가 §163⑨2호(§164⑥) 대상. */
-const COMMERCIAL_FIRST_DISCLOSURE = "2005-01-01";
 
 /** 한 경로의 opt-in 충족 상태. `total`은 조합에 따라 가변이다(주택 택일 그룹). */
 export interface Sec164FieldStatus {
@@ -166,7 +165,9 @@ export function sec164CommercialStatus(asset: AssetForm): Sec164FieldStatus | nu
     return null;
   }
   const baseDate = deriveSec163_9BaseDate(asset);
-  if (!baseDate || baseDate >= COMMERCIAL_FIRST_DISCLOSURE) return null;
+  // 구간의 끝 = 이 자산의 최초고시일(입력 · 하한 2005-01-01 이상) 또는 2005-01-01 — 이 날 前 상속·증여 상가가 §163⑨2호(§164⑥) 대상.
+  //   엔진 `shouldInjectCommercialMax`와 같은 leaf(`commercialFirstDisclosureBoundary`). ④ 전송·⑤ 섹션 노출·⑧·BG 모드가 이 한 곳을 같이 읽는다.
+  if (!baseDate || baseDate >= commercialFirstDisclosureBoundaryOf(asset)) return null;
 
   return merge(
     "§164⑥",
