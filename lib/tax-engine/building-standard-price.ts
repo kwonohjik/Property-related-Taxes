@@ -122,8 +122,8 @@ function acqBaseConversionOf(bd: BuildingStdPriceBreakdown, floorArea: number) {
  *      화면에서는 사용자가 취득전기 용도를 고르고(`input.prevUsageNo` — 위 ①②③보다 우선) ⑧ 검증이 선택을 필수로 요구하므로
  *      (`lib/calc/building-std-prior-usage.ts`) 이 길은 **직접 호출·옛 이력 재계산**(서버 PDF 등)에만 온다.
  *      엔진이 막지 않는 이유: 선택 칸이 생기기 전에 저장된 이력을 다시 계산할 때 throw 하지 않게 하기 위해서다.
- * 근거 문서: docs/00-pm/building-std-usage-crosswalk-2026-12.md. 표시명이 같아 ②로 통과하지만 대응 범위가 바뀐 행
- * (예: 2015 #11·#15·#20)은 ①에 없다 — 문서의 「미등재 후속」.
+ * 근거 문서: docs/00-pm/building-std-usage-crosswalk-2026-12.md. 표시명이 같지만 대응 범위가 바뀐 동명 행은
+ * 전 연도 쌍 점검(2026-12-02)으로 11행을 ①에 등재했다(지수가 다른 후보가 있는 행만 — 그 밖은 같은 문서 「동명 행 점검」).
  */
 function resolvePrevUsageNo(
   acquisitionYear: number,
@@ -148,21 +148,32 @@ function resolvePrevUsageNo(
     }
   }
 
-  // ② 동명 항목
+  // 대응표가 「하나로 정해지지 않는다」고 한 행(위 ①을 통과하지 못한 link)의 후보 안내
+  const candidatesText = (): string =>
+    link!.prev.length === 0
+      ? "전년 고시에 대응하는 용도가 없습니다(신설)"
+      : `전년 고시상 후보는 ${link!.prev
+          .map((p) => `#${p}(「${resolveUsageLabel(prevYear, p)}」 지수 ${resolveUsageIndex(prevYear, p)})`)
+          .join(" · ")}이며 건물의 실제 용도에 따라 다릅니다`;
+
+  // ② 동명 항목 — 표시명이 같아도 대응표가 「하나로 정해지지 않는다」고 한 행(대응 범위가 바뀐 동명 행)은
+  //    이름으로 임시 연결하되 후보를 알린다(자동으로 고른 것이 아니므로 확인 안내 필수).
   const match = findUsageNoByLabel(prevYear, label);
-  if (match !== undefined) return match;
+  if (match !== undefined) {
+    if (link) {
+      warnings.push(
+        `취득전기(${prevYear}년) 용도가 하나로 정해지지 않습니다 — ${candidatesText()}. ` +
+          `임시로 같은 이름의 #${match}(「${resolveUsageLabel(prevYear, match)}」)의 지수를 적용했으니 확인이 필요합니다.`,
+      );
+    }
+    return match;
+  }
 
   // ③ 같은 번호 fallback + 경고
   const prevLabel = resolveUsageLabel(prevYear, acqUsageNo);
   if (link) {
-    const candidates =
-      link.prev.length === 0
-        ? "전년 고시에 대응하는 용도가 없습니다(신설)"
-        : `전년 고시상 후보는 ${link.prev
-            .map((p) => `#${p}(「${resolveUsageLabel(prevYear, p)}」 지수 ${resolveUsageIndex(prevYear, p)})`)
-            .join(" · ")}이며 건물의 실제 용도에 따라 다릅니다`;
     warnings.push(
-      `취득전기(${prevYear}년) 용도가 하나로 정해지지 않습니다 — ${candidates}. ` +
+      `취득전기(${prevYear}년) 용도가 하나로 정해지지 않습니다 — ${candidatesText()}. ` +
         `임시로 같은 번호 #${acqUsageNo}${prevLabel !== undefined ? `(「${prevLabel}」)` : ""}의 지수를 적용했으니 확인이 필요합니다.`,
     );
   } else if (prevLabel !== undefined && prevLabel !== label) {

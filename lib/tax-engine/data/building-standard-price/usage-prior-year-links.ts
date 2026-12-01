@@ -20,8 +20,10 @@
  * (`lib/calc/building-std-prior-usage.ts` · 입력 칸 `BuildingStdTransferSections`).
  * `interpretive` 는 고시가 대응을 명시하지 않아 문구 대조로 읽은 행이다(사용자에게 확인을 안내한다).
  *
- * ⚠️ 이 표의 키는 「표시명이 같지 않은 행」이다. 표시명이 같아도 대응 범위가 바뀐 행(예: 2015 #11·#15·#20)은
- *    표에 없다 — 문서의 「미등재 후속」 절 참조. 새 연도·용도를 추가하면 가드 테스트가 무매칭 행의 등재를 강제한다.
+ * 이 표의 키는 두 부류다: ⓐ 「표시명이 같지 않은 행」 106개 전부(가드 테스트가 등재를 강제) ⓑ 표시명은 같지만 고시 문구상
+ * 대응 범위가 바뀌어 전년 여러 행(지수 상이)에 걸치는 동명 행 11개(2002 #15 · 2006 #11·#33 · 2012 #7 · 2015 #11·#15·#41·#42·#53 ·
+ * 2016 #10·#12 — 전 연도 쌍 25개 전수 점검 결과). ⓑ는 엔진이 이름 매칭으로 임시 연결하되 후보를 경고하고, 화면은 선택을 요구한다.
+ * 표에 없는 동명 행은 점검에서 이상이 확인되지 않았거나(지수 동일·부분집합) 원문으로 판정 불가여서 제외했다 — 문서 「동명 행 점검」.
  */
 
 import { listUsageOptions, resolveUsageIndex } from "./usage-index";
@@ -39,6 +41,9 @@ export interface PriorUsageLink {
 }
 
 export const PRIOR_USAGE_LINKS: Readonly<Record<number, Readonly<Record<number, PriorUsageLink>>>> = Object.freeze({
+  2002: {
+    15: { prev: [15, 27], relation: "merge", basis: "종교집회장·공연장 300~500㎡가 전년 #27(근린생활 500㎡ 미만)에서 올해 #15로 이동 · 전년 지수 100/90 → 100" },
+  },
   2003: {
     1: { prev: [1], relation: "split", basis: "전년 행이 분할됨 · 전년 지수 100 → 110" },
     2: { prev: [1], relation: "split", basis: "전년 행이 분할됨 · 전년 지수 100 → 100" },
@@ -50,6 +55,10 @@ export const PRIOR_USAGE_LINKS: Readonly<Record<number, Readonly<Record<number, 
     29: { prev: [28], relation: "split", basis: "전년 행이 분할됨 · 전년 지수 110 → 110" },
     30: { prev: [28], relation: "split", basis: "전년 행이 분할됨 · 전년 지수 110 → 100" },
     36: { prev: [34], relation: "split", basis: "전년 행이 분할됨 · 전년 지수 60 → 80", interpretive: true },
+  },
+  2006: {
+    11: { prev: [11, 9], relation: "merge", basis: "전년 #9의 할인점·전문점 아닌 3,000㎡ 이상 소매점이 올해 「기타 판매 및 영업시설」로 옮겨짐 · 전년 지수 90/120 → 100", interpretive: true },
+    33: { prev: [33, 34], relation: "merge", basis: "평면디스플레이 공장 신규 명시(전년 문구상 #34 잔여로 읽음) · 전년 지수 90/60 → 90", interpretive: true },
   },
   2008: {
     9: { prev: [9], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 120 → 120" },
@@ -96,6 +105,7 @@ export const PRIOR_USAGE_LINKS: Readonly<Record<number, Readonly<Record<number, 
     46: { prev: [47], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 40 → 40" },
   },
   2012: {
+    7: { prev: [7, 35], relation: "merge", basis: "고시원 500~1,000㎡가 전년 #35(근린생활 1,000㎡ 미만)에서 올해 #7로 이동 · 전년 지수 100/90 → 100", interpretive: true },
     10: { prev: [10], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 110 → 110" },
     11: { prev: [11], relation: "split", basis: "전년 행이 분할됨 · 전년 지수 90 → 90" },
     12: { prev: [11], relation: "split", basis: "전년 행이 분할됨 · 전년 지수 90 → 80" },
@@ -144,19 +154,28 @@ export const PRIOR_USAGE_LINKS: Readonly<Record<number, Readonly<Record<number, 
     3: { prev: [3], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 140 → 140" },
     4: { prev: [4], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 130 → 130" },
     7: { prev: [7], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 100 → 105" },
+    11: { prev: [11, 12], relation: "merge", basis: "전년 #12(기타 판매 및 영업시설)를 흡수 · 전년 지수 100/95 → 100" },
     12: { prev: [13], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 80 → 80" },
+    15: { prev: [16, 17], relation: "merge", basis: "카지노영업소가 전년 #17에서 올해 #15(유흥주점)로 이동 · 전년 지수 130/120 → 130" },
     21: { prev: [22, 23], relation: "merge", basis: "전년 여러 행이 통합됨 · 전년 지수 110/100 → 110" },
     22: { prev: [23], relation: "split", basis: "전년 행이 분할됨 · 전년 지수 100 → 105" },
     25: { prev: [26], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 100 → 105" },
     30: { prev: [31], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 110 → 110" },
     33: { prev: [34], relation: "split", basis: "전년 행이 분할됨 · 전년 지수 100 → 105" },
     34: { prev: [34], relation: "split", basis: "전년 행이 분할됨 · 전년 지수 100 → 100" },
+    41: { prev: [41, 21], relation: "merge", basis: "비디오물감상실 전부가 전년 #21(공연장)에서 올해 #41로 이동 · 전년 지수 100/120 → 105" },
+    42: { prev: [42, 24, 21], relation: "merge", basis: "종교집회장·공연장 300~500㎡가 전년 #24·#21에서 올해 #42로 이동 · 전년 지수 95/100/120 → 100" },
     44: { prev: [44], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 110 → 115" },
     45: { prev: [45], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 100 → 100" },
     50: { prev: [50, 51], relation: "merge", basis: "전년 여러 행이 통합됨 · 전년 지수 80/70 → 80" },
     51: { prev: [52, 53], relation: "merge", basis: "전년 여러 행이 통합됨 · 전년 지수 90/85 → 90" },
     52: { prev: [54], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 70 → 80" },
+    53: { prev: [55, 34], relation: "merge", basis: "운전·정비관련 직업훈련시설이 전년 #34(제외 문구 없음)에서 올해 #53으로 옮겨진 것으로 읽음 · 전년 지수 70/100 → 70", interpretive: true },
     55: { prev: [57], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 55 → 55" },
+  },
+  2016: {
+    10: { prev: [10, 11], relation: "merge", basis: "「기타 대규모점포」 신규 명시(전년 #11 잔여에서 올라온 것으로 읽음) · 전년 지수 125/100 → 125", interpretive: true },
+    12: { prev: [12, 11], relation: "merge", basis: "농수축화훼공판장·경매장 신규 명시(전년 #11 잔여에서 올라온 것으로 읽음) · 전년 지수 80/100 → 85", interpretive: true },
   },
   2018: {
     4: { prev: [4], relation: "rename", basis: "문구·번호만 변경 · 전년 지수 130 → 130" },
