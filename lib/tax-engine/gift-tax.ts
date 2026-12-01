@@ -180,7 +180,7 @@ export function calcGiftTax(
   const deductionResult = calcGiftDeductions(
     input.deductionInput,
     aggregatedGiftValue,
-    netCurrentGiftValue, // §46①2호 안분 분자·분모는 금번 증여 순 과세가액(사전증여 제외)
+    netCurrentGiftValue, // 합산 사전증여 P_i 도출용(안분 분자·분모는 합산 후 과세가액 V_i 가중)
   );
   const totalDeduction = deductionResult.totalDeduction;
   allBreakdown.push(...deductionResult.breakdown);

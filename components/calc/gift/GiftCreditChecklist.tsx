@@ -467,7 +467,7 @@ export function GiftCreditChecklist({
       <ToggleCard
         tone="sky"
         title="같은 날 다른 분으로부터도 받으셨나요? (동시증여 — 세액 전체 계산)"
-        description="각 건의 산출세액을 전부 계산합니다. 공제 한도는 §46①1호·2호에 따라 합산 사전증여분을 먼저 공제하고 남은 한도를 과세가액 비율로 안분합니다. 사전증여가 있으면 각 건의 「이미 공제받은 금액」에 상대 건의 사전증여 공제분을 입력하세요."
+        description="각 건의 산출세액을 전부 계산합니다. 합산 사전증여분을 먼저 공제하고 남은 한도를 과세가액 비율로 안분합니다(§46①1·2호). 사전증여가 있으면 각 건의 「10년 내 기사용 증여재산공제 합계」에 상대 건 사전증여 공제분을 입력하세요."
         checked={form.simultaneousGiftForms !== undefined}
         onCheckedChange={(v) => set({ simultaneousGiftForms: v ? [] : undefined })}
       >

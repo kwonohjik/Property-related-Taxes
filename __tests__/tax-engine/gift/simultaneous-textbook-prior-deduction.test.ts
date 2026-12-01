@@ -14,7 +14,7 @@
 import { describe, it, expect } from "vitest";
 import { calcSimultaneousGifts } from "@/lib/tax-engine/gift-simultaneous";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
-import { calcGiftDeductions } from "@/lib/tax-engine/deductions/gift-deductions";
+import { calcGiftDeductions, calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductions";
 import { buildSimultaneousGiftInputs } from "@/lib/calc/gift-api";
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
@@ -178,7 +178,7 @@ describe("미성년 한도 20M · R 불일치 경고", () => {
 
   it("교재 입력은 R이 일치해 경고가 없다", () => {
     const results = calcSimultaneousGifts([mother, grandmother]);
-    for (const r of results) expect(r.warnings.some((w) => w.includes("이미 공제받은 금액"))).toBe(false);
+    for (const r of results) expect(r.warnings.some((w) => w.includes("10년 내 기사용 증여재산공제 합계"))).toBe(false);
   });
 
   it("[M2′] 조모 건의 U(부친분 15M)를 빠뜨리면 R 불일치 경고만 — 값은 보정하지 않는다", () => {
@@ -188,6 +188,35 @@ describe("미성년 한도 20M · R 불일치 경고", () => {
     expect(m.totalDeduction).toBe(31_250_000);
     // 조모: D=10M, R=40M → 10M + floor(40M×35/100) = 24,000,000 (조용히 보정하지 않는다)
     expect(g.totalDeduction).toBe(24_000_000);
-    for (const r of [m, g]) expect(r.warnings.some((w) => w.includes("이미 공제받은 금액"))).toBe(true);
+    for (const r of [m, g]) expect(r.warnings.some((w) => w.includes("10년 내 기사용 증여재산공제 합계"))).toBe(true);
+  });
+});
+
+describe("breakdown 행 합 = 증여재산공제 적용액 (캡 행)", () => {
+  const input = (U: number, peerV: number) => ({
+    donorRelation: "lineal_ascendant_adult" as const,
+    priorUsedDeduction: U,
+    simultaneousGifts: [{ donorRelation: "lineal_ascendant_adult" as const, taxableValue: peerV }],
+  });
+  const rowSum = (rows: { label: string; amount: number }[]) =>
+    rows
+      .filter((x) => ["합산 사전증여 때 받은 공제 (순차 공제)", "동시증여 안분", "과세가액 한도 적용"].includes(x.label))
+      .reduce((s, x) => s + x.amount, 0);
+
+  it("[캡 걸림] V=15M, D=10M, 안분 8M → 캡 행 −3,000,000 · 행 합 = 적용액 15,000,000", () => {
+    const { relationDeduction, breakdown } = calcRelationDeduction(input(0, 60_000_000), 15_000_000, 5_000_000);
+    expect(relationDeduction).toBe(15_000_000);
+    expect(breakdown.find((x) => x.label === "과세가액 한도 적용")?.amount).toBe(-3_000_000);
+    expect(rowSum(breakdown)).toBe(relationDeduction);
+  });
+  it("[캡 안 걸림] 캡 행 없음 · 행 합 = 적용액 (교재 모친 31,250,000)", () => {
+    const { relationDeduction, breakdown } = calcRelationDeduction(input(10_000_000, 35_000_000), 65_000_000, 50_000_000);
+    expect(relationDeduction).toBe(31_250_000);
+    expect(breakdown.some((x) => x.label === "과세가액 한도 적용")).toBe(false);
+    expect(rowSum(breakdown)).toBe(relationDeduction);
+  });
+  it("[한계 ②] 모친 캡 초과분은 조모로 재배분되지 않는다 — 조모 7,500,000", () => {
+    expect(calcRelationDeduction(input(0, 10_000_000), 30_000_000, 10_000_000).relationDeduction).toBe(30_000_000);
+    expect(calcRelationDeduction(input(20_000_000, 30_000_000), 10_000_000, 10_000_000).relationDeduction).toBe(7_500_000);
   });
 });
