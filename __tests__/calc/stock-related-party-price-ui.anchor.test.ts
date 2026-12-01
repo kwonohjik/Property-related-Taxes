@@ -282,7 +282,7 @@ describe("D. ⑧↔⑫ 격자 — 같은 입력에서 같은 칸이 막힌다", 
               }
     expect(n).toBe(5 * 5 * 5 * 5 * 4 * 6);
     expect(mismatches.slice(0, 5)).toEqual([]);
-  });
+  }, 60_000); // 12,000건 — CI 샤드(node-isolated)에서 기본 5초를 넘긴다
   it("D-2 격자에 막히는 칸·통과하는 칸이 모두 있다(공허한 일치 방지)", () => {
     const blocked = rpFields(validateStep2(form({ ...B, transferMarketValue: "" })));
     const passed = rpFields(validateStep2(form(B)));
