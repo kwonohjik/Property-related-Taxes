@@ -47,6 +47,13 @@ describe("③ normalize — 옛 저장본·이력 복원", () => {
     });
   });
 
+  it("unrelated_corp는 보존(저장 값 unrelated는 개인으로 그대로) · 알 수 없는 값만 none", () => {
+    const a: Record<string, unknown> = { rpSaleCounterparty: "unrelated_corp", rpAcqCounterparty: "unrelated" };
+    migrateRelatedPartyPriceFields(a);
+    expect(a).toMatchObject({ rpSaleCounterparty: "unrelated_corp", rpAcqCounterparty: "unrelated" });
+    expect(rpCounterpartyOf("unrelated_corp")).toBe("unrelated_corp");
+  });
+
   it("rpCounterpartyOf — undefined·null·알 수 없는 값은 none (④·⑧·⑤ 공용 3중 패턴 읽기)", () => {
     expect(rpCounterpartyOf(undefined)).toBe("none");
     expect(rpCounterpartyOf(null)).toBe("none");

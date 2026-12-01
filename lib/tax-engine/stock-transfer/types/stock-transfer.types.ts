@@ -387,7 +387,7 @@ export type StockTransferInput = {
   //   v1 범위(단건 · 비상장·장외 · 실가 · 매매 취득)는 `lib/calc/stock-related-party-price-scope.ts`가 판정한다.
   // ──────────────────────────────────────────────────────────
   /** 양도 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계인이 아닌 자 */
-  rpSaleCounterparty?: "none" | "related_corp" | "related_person" | "unrelated";
+  rpSaleCounterparty?: "none" | "related_corp" | "related_person" | "unrelated" | "unrelated_corp";
   /** 양도 시가(원) — 상대방을 골랐으면 필수. 자동 채움 없음 */
   rpSaleMarketValue?: number;
   /** 특수관계인이 아닌 자 한정 — 거래관행상 정당한 사유(상증법 §35②) */
@@ -395,7 +395,7 @@ export type StockTransferInput = {
   /** 특수관계법인 한정 — 법인세법 §67 소득처분 금액 유무(법 §96③1호) */
   rpSaleCorpDisposition?: "yes" | "no" | "unknown";
   /** 취득 상대방 */
-  rpAcqCounterparty?: "none" | "related_corp" | "related_person" | "unrelated";
+  rpAcqCounterparty?: "none" | "related_corp" | "related_person" | "unrelated" | "unrelated_corp";
   /** 취득 시가(원) */
   rpAcqMarketValue?: number;
   /** 특수관계인이 아닌 자 한정 — 거래관행상 정당한 사유(상증법 §35②) */

@@ -12,7 +12,9 @@
  *
  *   Y. 양도 — 부친(특수관계인 개인) · 대가 10억 · 시가 5억 → 양도가액 6.5억(증여재산가액 3.5억) · 총 납부세액 173,646,000
  *   C. 취득 — 조부(특수관계인 개인) · 대가 1억 · 시가 5억 · 증여세 과세받음 → 취득가액 3.5억(증여재산가액 2.5억)
- *   M. 양도 — 특수관계인이 아닌 자 · 정당한 사유 「모름」 → 조정하지 않음(양도가액 10억 그대로) + 확인 필요
+ *   M. 양도 — 특수관계 없는 개인 · 정당한 사유 「모름」 → 조정하지 않음(양도가액 10억 그대로) + 확인 필요
+ *   N. 양도 — 특수관계 없는 법인(2026.1.1. 이후 양도 소득세법 §96③2호 나목) · 처분 「없음」 → 8억 / 「있음」 → 차단 + 안내
+ *   P. 취득 — 특수관계법인 · 시가 미입력 + 소득처분 2천만 → 취득가액 1억2천만(시가 선택 입력)
  *
  * 실행: E2E_PORT=3317 npx playwright test e2e/related-party-price-transfer.spec.ts
  */
@@ -174,11 +176,11 @@ test.describe("부동산 양도세 — 특수관계인 가격 조정", () => {
     await expect(filingRow(page, "양도가액")).toContainText("1,000,000,000");
   });
 
-  test("RP-M: 비특수관계인 · 정당한 사유 「모름」 — 조정하지 않고 확인 필요", async ({ page }) => {
+  test("RP-M: 특수관계 없는 개인 · 정당한 사유 「모름」 — 조정하지 않고 확인 필요", async ({ page }) => {
     test.setTimeout(240_000);
     await gotoSeeded(page);
 
-    await pickCounterparty(page, "rpSaleCounterparty", /특수관계인이 아닌 자/);
+    await pickCounterparty(page, "rpSaleCounterparty", /특수관계 없는 개인/);
     await fillMarketValue(page, "rp-sale-market-value", "100000000");
     await page.getByTestId("rpSaleJustifiableReason-group").getByRole("radio", { name: "모름" }).click();
     await expect(page.getByTestId("rp-sale-preview")).toContainText("확인 필요");
@@ -197,5 +199,54 @@ test.describe("부동산 양도세 — 특수관계인 가격 조정", () => {
     expect(echo.sale).toMatchObject({ applied: false, needsConfirmation: true });
     await expect(page.getByTestId("rp-result-sale-unknown")).toContainText("양도가액은 거래대가 1,000,000,000 그대로입니다 — 모름으로 선택해 조정하지 않았습니다");
     await expect(page.getByTestId("rp-result-sale-formula")).toHaveCount(0);
+  });
+
+  test("RP-N: 특수관계 없는 법인(2026 양도) — 처분 「없음」이면 개인과 같은 8억, 「있음」은 차단 + 영 §161의3 안내", async ({ page }) => {
+    test.setTimeout(240_000);
+    await gotoSeeded(page);
+
+    await pickCounterparty(page, "rpSaleCounterparty", /특수관계 없는 법인/);
+    await fillMarketValue(page, "rp-sale-market-value", "500000000");
+    await page.getByTestId("rpSaleJustifiableReason-group").getByRole("radio", { name: "정당한 사유 없음" }).click();
+    // 2026.1.1. 이후 양도 — 처분 여부 칸이 나타난다(미선택이면 미리보기 없음)
+    await expect(page.getByTestId("rpSaleCorpDisposition-group")).toBeVisible();
+    await expect(page.getByTestId("rp-sale-preview")).toHaveCount(0);
+
+    await page.getByTestId("rpSaleCorpDisposition-group").getByRole("radio", { name: "처분금액 있음" }).click();
+    await expect(page.getByTestId("rp-sale-issue")).toContainText("소득세법 시행령 §161의3");
+    await expect(page.getByTestId("rp-sale-preview")).toHaveCount(0);
+
+    await page.getByTestId("rpSaleCorpDisposition-group").getByRole("radio", { name: "처분금액 없음" }).click();
+    await expect(page.getByTestId("rp-sale-preview")).toContainText("800,000,000");
+
+    const { body, result } = await calculate(page);
+    expect(rpKeys(body)).toEqual({
+      rpSaleCounterparty: "unrelated_corp",
+      rpSaleMarketValue: 500_000_000,
+      rpSaleJustifiableReason: "none",
+      rpSaleCorpDisposition: "no",
+    });
+    const echo = result.relatedPartyPriceAdjustment as { sale: { applied: boolean; adjustedPrice: number; giftAmount: number } };
+    expect(echo.sale).toMatchObject({ applied: true, adjustedPrice: 800_000_000, giftAmount: 200_000_000 });
+    expect(result.transferGain).toBe(700_000_000);
+  });
+
+  test("RP-P: 특수관계법인에서 취득 — 시가 미입력 + 소득처분 2천만 → 취득가액 1억2천만 (시가는 선택 입력)", async ({ page }) => {
+    test.setTimeout(240_000);
+    await gotoSeeded(page);
+
+    await pickCounterparty(page, "rpAcqCounterparty", /특수관계법인/);
+    await page.getByTestId("rpAcqCorpDisposition-group").getByRole("radio", { name: "처분금액 있음" }).click();
+    await fillMarketValue(page, "rp-acq-corp-disposition-amount", "20000000");
+    await expect(page.getByTestId("rp-acq-preview")).toContainText("120,000,000");
+
+    const { body, result } = await calculate(page);
+    expect(body.acquisitionPrice).toBe(100_000_000);
+    expect(body.rpAcqCounterparty).toBe("related_corp");
+    expect(body.rpAcqCorpDispositionAmount).toBe(20_000_000);
+    const echo = result.relatedPartyPriceAdjustment as { purchase: { applied: boolean; adjustedPrice: number } };
+    expect(echo.purchase).toMatchObject({ applied: true, adjustedPrice: 120_000_000 });
+    // 양도차익 = 10억 − 1.2억
+    expect(result.transferGain).toBe(880_000_000);
   });
 });

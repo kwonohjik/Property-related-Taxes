@@ -86,7 +86,7 @@ describe("양도측 — 고가양도 이력만", () => {
     const items = within(screen.getByTestId("bg-history-list")).getAllByRole("button");
     expect(items.map((b) => b.getAttribute("data-testid"))).toEqual(["bg-history-item-b", "bg-history-item-y"]);
     expect(screen.getByTestId("bg-history-warning-other_direction").textContent).toContain("1건");
-    expect(screen.getByTestId("bg-history-notice").textContent).toContain("거래대가·증여재산가액은 가져오지 않고");
+    expect(screen.getByTestId("bg-history-notice").textContent).toContain("정당한 사유·거래대가·증여재산가액은 가져오지 않습니다");
   });
 
   it("교재 Y 선택 → 상대방·시가 채움 + 배지 + 미리보기 6.5억 · 거래대가는 건드리지 않는다", async () => {
@@ -102,13 +102,17 @@ describe("양도측 — 고가양도 이력만", () => {
     expect(screen.queryByTestId("bg-history-list")).toBeNull(); // 모달 닫힘
   });
 
-  it("교재 B 선택 → 비특수관계인 · 정당한 사유 «없음» 채움 → 미리보기 4억", async () => {
+  it("교재 B 선택 → 특수관계 없는 개인 · 시가 채움 · 정당한 사유는 비워 둔다(사용자가 «없음»을 직접 고르면 미리보기 4억)", async () => {
     seed({ actualSalePrice: "500000000" });
     render(<Sale />);
     fireEvent.click(screen.getByTestId("bg-history-sale-launch"));
     fireEvent.click(await screen.findByTestId("bg-history-item-b"));
     await waitFor(() => expect(asset0().rpSaleCounterparty).toBe("unrelated"));
+    expect(asset0().rpSaleJustifiableReason).toBe("");
+    expect(screen.queryByTestId("rp-sale-preview")).toBeNull(); // 정당한 사유 미선택 — 조정 전
+    fireEvent.click(screen.getByRole("radio", { name: /정당한 사유 없음/ }));
     expect(asset0().rpSaleJustifiableReason).toBe("none");
+    expect(asset0().rpSaleHistorySource).toBeDefined(); // 정당한 사유는 이력으로 채운 값이 아니라 고쳐도 배지가 남는다
     expect(screen.getByTestId("rp-sale-preview").textContent).toContain("400,000,000");
   });
 
@@ -256,13 +260,14 @@ describe("주식 양도세 카드", () => {
     return <RelatedPartyPriceBlock side={side} form={form} onChange={(p) => setForm((f) => ({ ...f, ...p }))} />;
   }
 
-  it("양도측: 교재 B 선택 → 상대방·시가·정당한 사유 «없음» 채움 + 배지 · 시가를 고치면 배지 제거", async () => {
+  it("양도측: 교재 B 선택 → 상대방·시가 채움(정당한 사유는 비움) + 배지 · 시가를 고치면 배지 제거", async () => {
     render(<Host side="sale" initial={stockForm({ transferTotalPrice: "500000000" })} />);
     fireEvent.click(screen.getByTestId("bg-history-sale-launch"));
     expect(await screen.findAllByRole("button", { name: /증여이익 — / })).toHaveLength(2);
     fireEvent.click(screen.getByTestId("bg-history-item-b"));
     await screen.findByTestId("bg-history-sale-badge");
-    expect(screen.getByLabelText(/특수관계인이 아닌 자/)).toBeChecked();
+    expect(screen.getByLabelText(/특수관계 없는 개인/)).toBeChecked();
+    for (const r of within(screen.getByTestId("rp-sale-justifiable")).getAllByRole("radio")) expect(r).not.toBeChecked(); // 정당한 사유는 비어 있다
     expect((screen.getByTestId("rp-sale-market-value") as HTMLInputElement).value).toContain("100,000,000");
     fireEvent.change(screen.getByTestId("rp-sale-market-value"), { target: { value: "200000000" } });
     expect(screen.queryByTestId("bg-history-sale-badge")).toBeNull();

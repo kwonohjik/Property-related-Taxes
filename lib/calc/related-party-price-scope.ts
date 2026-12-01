@@ -20,6 +20,8 @@
 import { toDate } from "@/lib/api/date-coerce";
 import {
   adjustRelatedPartyPrice,
+  asksUnrelatedCorpDisposition,
+  relatedPartyCounterpartyOf,
   type RelatedPartyCounterparty,
   type RelatedPartyFact,
   type RelatedPartyJustifiableReason,
@@ -88,8 +90,7 @@ const present = (v: unknown): boolean => v !== undefined && v !== null;
 const nonEmpty = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : present(v));
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
-const counterpartyOf = (v: unknown): RelatedPartyCounterparty =>
-  v === "related_corp" || v === "related_person" || v === "unrelated" ? v : "none";
+const counterpartyOf = relatedPartyCounterpartyOf;
 
 const issue = (code: RelatedPartyStructureCode): RelatedPartyStructureIssue => ({ code, message: RELATED_PARTY_STRUCTURE_MESSAGES[code] });
 
@@ -176,6 +177,7 @@ export const UNSUPPORTED_PATH: Record<RelatedPartyUnsupportedCode, { sale: Relat
   market_value_required: { sale: "rpSaleMarketValue", purchase: "rpAcqMarketValue" },
   related_corp_not_above_market: { sale: "rpSaleCounterparty", purchase: "rpAcqCounterparty" },
   corp_disposition_required: { sale: "rpSaleCorpDisposition", purchase: "rpAcqCorpDisposition" },
+  unrelated_corp_disposition_unsupported: { sale: "rpSaleCorpDisposition", purchase: "rpAcqCorpDisposition" },
   justifiable_reason_required: { sale: "rpSaleJustifiableReason", purchase: "rpAcqJustifiableReason" },
   gift_taxed_required: { sale: "rpAcqGiftTaxed", purchase: "rpAcqGiftTaxed" },
   corp_disposition_amount_required: { sale: "rpAcqCorpDispositionAmount", purchase: "rpAcqCorpDispositionAmount" },
@@ -187,6 +189,16 @@ function dateOrNull(v: unknown): Date | null {
   } catch {
     return null; // 날짜 자체의 오류는 기본 필드 검증이 따로 말한다
   }
+}
+
+/**
+ * 양도측에서 법인세법 §67 처분 유무를 묻는가 — 특수관계법인(법 §96③1호) 또는 특수관계 없는 법인 + 2026.1.1. 이후 양도(§96③2호 나목).
+ * ⑤ 노출의 단일 소스다(leaf의 `asksUnrelatedCorpDisposition`과 같은 날짜 술어). 양도일이 읽히지 않으면 묻지 않는다.
+ */
+export function relatedPartySaleAsksDisposition(counterparty: RelatedPartyCounterparty, saleDate: unknown): boolean {
+  if (counterparty === "related_corp") return true;
+  const date = dateOrNull(saleDate);
+  return date !== null && asksUnrelatedCorpDisposition(counterparty, date);
 }
 
 /**

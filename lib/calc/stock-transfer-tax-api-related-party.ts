@@ -16,6 +16,7 @@
  * 3-state 미선택(빈 문자열)은 키를 싣지 않는다 → ⑧·⑫가 «선택하세요»로 막는다. 자동으로 «없음»을 채우지 않는다.
  */
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { isUnrelatedCounterparty } from "@/lib/tax-engine/related-party-price-adjustment";
 import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
 
 export type StockRelatedPartyFormScope = "hidden" | "listed_regular" | "open";
@@ -39,8 +40,9 @@ export function appendRelatedPartyBody(body: Record<string, unknown>, form: Stoc
     const marketValue = parseIntOrUndef(form.transferMarketValue ?? "");
     if (marketValue !== undefined) body.rpSaleMarketValue = marketValue;
     // 상대방별 3-state — 해당하는 칸만 싣는다(다른 상대방일 때 남은 값은 inert)
-    if (saleKind === "unrelated" && form.transferJustifiableReason) body.rpSaleJustifiableReason = form.transferJustifiableReason;
-    if (saleKind === "related_corp" && form.transferCorpDisposition) body.rpSaleCorpDisposition = form.transferCorpDisposition;
+    if (isUnrelatedCounterparty(saleKind) && form.transferJustifiableReason) body.rpSaleJustifiableReason = form.transferJustifiableReason;
+    // 특수관계법인(법 §96③1호) · 특수관계 없는 법인(2026.1.1. 이후 양도 법 §96③2호 나목 — 이전 양도는 leaf가 무시한다)
+    if ((saleKind === "related_corp" || saleKind === "unrelated_corp") && form.transferCorpDisposition) body.rpSaleCorpDisposition = form.transferCorpDisposition;
   }
 
   const acqKind = form.acqRelatedKind || "none";
@@ -48,8 +50,8 @@ export function appendRelatedPartyBody(body: Record<string, unknown>, form: Stoc
     body.rpAcqCounterparty = acqKind;
     const marketValue = parseIntOrUndef(form.acqMarketValue ?? "");
     if (marketValue !== undefined) body.rpAcqMarketValue = marketValue;
-    if (acqKind === "unrelated" && form.acqJustifiableReason) body.rpAcqJustifiableReason = form.acqJustifiableReason;
-    if ((acqKind === "related_person" || acqKind === "unrelated") && form.acqGiftTaxed) body.rpAcqGiftTaxed = form.acqGiftTaxed;
+    if (isUnrelatedCounterparty(acqKind) && form.acqJustifiableReason) body.rpAcqJustifiableReason = form.acqJustifiableReason;
+    if ((acqKind === "related_person" || isUnrelatedCounterparty(acqKind)) && form.acqGiftTaxed) body.rpAcqGiftTaxed = form.acqGiftTaxed;
     if (acqKind === "related_corp" && form.acqCorpDisposition) {
       body.rpAcqCorpDisposition = form.acqCorpDisposition;
       if (form.acqCorpDisposition === "yes") {

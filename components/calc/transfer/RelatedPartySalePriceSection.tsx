@@ -24,7 +24,8 @@ import type {
   RelatedPartyFact,
   RelatedPartyJustifiableReason,
 } from "@/lib/tax-engine/related-party-price-adjustment";
-import type { RelatedPartyBodyKey } from "@/lib/calc/related-party-price-scope";
+import { relatedPartySaleAsksDisposition, type RelatedPartyBodyKey } from "@/lib/calc/related-party-price-scope";
+import { isUnrelatedCounterparty } from "@/lib/tax-engine/related-party-price-adjustment";
 import { CounterpartyRadio, RelatedPartyPreview, ScopeNote, TriStateRadio } from "./related-party-price/RelatedPartyFields";
 import { useRelatedPartyFormScope } from "./related-party-price/use-related-party-form-scope";
 
@@ -34,7 +35,8 @@ const COUNTERPARTY_OPTIONS: RadioCardOption<RelatedPartyCounterparty>[] = [
   { value: "none", label: "해당 없음", description: "일반 거래 — 양도가액을 조정하지 않습니다" },
   { value: "related_corp", label: "특수관계법인", description: "특수관계인에 해당하는 법인에 양도 (소득세법 §96③1호)" },
   { value: "related_person", label: "특수관계인(개인)", description: "배우자·친족 등 개인 특수관계인에게 양도 (§96③2호)" },
-  { value: "unrelated", label: "특수관계인이 아닌 자", description: "그 밖의 제3자에게 양도 (§96③2호 · 상증법 §35②)" },
+  { value: "unrelated", label: "특수관계 없는 개인", description: "특수관계 없는 개인에게 양도 (§96③2호 · 상증법 §35②)" },
+  { value: "unrelated_corp", label: "특수관계 없는 법인", description: "특수관계 없는 법인에 양도 (§96③2호 · 2026.1.1. 이후 양도는 나목 처분 여부 확인)" },
 ];
 
 const REASON_OPTIONS: RadioCardOption<RelatedPartyJustifiableReason>[] = [
@@ -48,6 +50,9 @@ const DISPOSITION_OPTIONS: RadioCardOption<RelatedPartyFact>[] = [
   { value: "no", label: "처분금액 없음" },
   { value: "unknown", label: "모름" },
 ];
+
+/** 특수관계 없는 법인 + 2026.1.1. 이후 양도 — 소득세법 §96③2호 나목 · 시행령 §161의3(배당·기타소득 처분금액) */
+const UNRELATED_CORP_DISPOSITION_LABEL = "법인세법상 배당·기타소득으로 처분된 금액 (소득세법 §96③2호 나목 · 시행령 §161의3)";
 
 /** 시가의 평가 근거는 상대방에 따라 다르다 — 1호(특수관계법인)는 법인세법 §52, 2호는 상증법 §60~§66 */
 const SALE_MARKET_HINT = {
@@ -79,13 +84,13 @@ export function RelatedPartySalePriceSection({ asset, onChange, isPrimary }: Pro
   const structure = scope.commonIssue;
   const evalIssue = scope.evaluation?.issues.find((i) => SALE_KEYS.includes(i.path) && !REQUIRED_CODES.has(i.code));
   const adj = structure ? undefined : scope.evaluation?.sale;
-  // 이력으로 채운 값(상대방·시가·정당한 사유)을 사용자가 직접 고치면 출처 배지를 지운다(onChange 핸들러 — effect 미러링 아님)
+  // 이력으로 채운 값(상대방·시가)을 사용자가 직접 고치면 출처 배지를 지운다(onChange 핸들러 — effect 미러링 아님)
   const edit = (patch: Partial<AssetForm>) => onChange({ ...patch, rpSaleHistorySource: undefined });
+  const asksDisposition = relatedPartySaleAsksDisposition(cp, scope.body?.transferDate);
   const pick = (p: RelatedPartyPrefill) =>
     onChange({
       rpSaleCounterparty: p.counterparty,
       rpSaleMarketValue: p.marketValue,
-      ...(p.justifiableReason ? { rpSaleJustifiableReason: p.justifiableReason } : {}),
       rpSaleHistorySource: p.source,
     });
 
@@ -131,22 +136,22 @@ export function RelatedPartySalePriceSection({ asset, onChange, isPrimary }: Pro
               data-field="rpSaleMarketValue"
               data-testid="rp-sale-market-value"
             />
-            {cp === "unrelated" && (
+            {isUnrelatedCounterparty(cp) && (
               <TriStateRadio<RelatedPartyJustifiableReason>
                 name="rpSaleJustifiableReason"
                 tone="emerald"
                 label="거래관행상 정당한 사유 (상증법 §35②)"
                 value={asset.rpSaleJustifiableReason ?? ""}
-                onChange={(v) => edit({ rpSaleJustifiableReason: v })}
+                onChange={(v) => onChange({ rpSaleJustifiableReason: v })}
                 options={REASON_OPTIONS}
                 dataField="rpSaleJustifiableReason"
               />
             )}
-            {cp === "related_corp" && (
+            {asksDisposition && (
               <TriStateRadio<RelatedPartyFact>
                 name="rpSaleCorpDisposition"
                 tone="emerald"
-                label="법인세법 §67에 따라 상여·배당 등으로 처분된 금액"
+                label={cp === "related_corp" ? "법인세법 §67에 따라 상여·배당 등으로 처분된 금액" : UNRELATED_CORP_DISPOSITION_LABEL}
                 value={asset.rpSaleCorpDisposition ?? ""}
                 onChange={(v) => onChange({ rpSaleCorpDisposition: v })}
                 options={DISPOSITION_OPTIONS}

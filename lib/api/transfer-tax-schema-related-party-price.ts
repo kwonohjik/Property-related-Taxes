@@ -16,25 +16,29 @@ import {
   RELATED_PARTY_PRICE_BODY_KEYS,
   RELATED_PARTY_STRUCTURE_MESSAGES,
 } from "@/lib/calc/related-party-price-scope";
+import {
+  RELATED_PARTY_COUNTERPARTIES,
+  type RelatedPartyCounterparty,
+} from "@/lib/tax-engine/related-party-price-adjustment";
 
-const counterparty = z.enum(["none", "related_corp", "related_person", "unrelated"]);
+const counterparty = z.enum(RELATED_PARTY_COUNTERPARTIES as [RelatedPartyCounterparty, ...RelatedPartyCounterparty[]]);
 const fact = z.enum(["yes", "no", "unknown"]);
 const justifiableReason = z.enum(["none", "exists", "unknown"]);
 
 export const relatedPartyPriceShape = {
-  /** 양도 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계인이 아닌 자 */
+  /** 양도 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계 없는 개인(unrelated) / 특수관계 없는 법인(unrelated_corp) */
   rpSaleCounterparty: counterparty.optional(),
   /** 양도 시가(원) — 상대방을 골랐으면 필수(자동 채움 없음) */
   rpSaleMarketValue: z.number().int().nonnegative().optional(),
-  /** 특수관계인이 아닌 자 한정 — 거래관행상 정당한 사유(상증법 §35②). 미선택 = 400 */
+  /** 특수관계 없는 개인·법인 한정 — 거래관행상 정당한 사유(상증법 §35②). 미선택 = 400 */
   rpSaleJustifiableReason: justifiableReason.optional(),
-  /** 특수관계법인 한정 — 법인세법 §67 소득처분 금액 유무(법 §96③1호). 미선택 = 400 */
+  /** 특수관계법인(법 §96③1호) · 특수관계 없는 법인 + 2026.1.1. 이후 양도(법 §96③2호 나목) 한정 — 법인세법 §67 처분 유무. 미선택 = 400, 나목 «있음» = 400 */
   rpSaleCorpDisposition: fact.optional(),
   /** 취득 상대방 */
   rpAcqCounterparty: counterparty.optional(),
-  /** 취득 시가(원) */
+  /** 취득 시가(원) — 특수관계법인(영 §163⑩2호)은 선택 입력(계산에 쓰이지 않음), 그 밖은 필수 */
   rpAcqMarketValue: z.number().int().nonnegative().optional(),
-  /** 특수관계인이 아닌 자 한정 — 거래관행상 정당한 사유(상증법 §35②) */
+  /** 특수관계 없는 개인·법인 한정 — 거래관행상 정당한 사유(상증법 §35②) */
   rpAcqJustifiableReason: justifiableReason.optional(),
   /** 특수관계인·비특수관계인 한정 — 증여세를 과세받았는지(영 §163⑩1호). 미선택 = 400 */
   rpAcqGiftTaxed: fact.optional(),

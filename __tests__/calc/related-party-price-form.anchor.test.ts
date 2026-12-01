@@ -180,6 +180,51 @@ describe("④ 미전송 · 3중 패턴", () => {
   });
 });
 
+describe("후속 PR-A — 폼 → ④ 본문 → route: 특수관계 없는 법인 · 취득측 특수관계법인 시가 선택", () => {
+  it("비특수 법인 + 2026 양도 + 처분 없음: 5억 → 4억 · 개인 B와 같은 총 납부세액 82,357,000 · 처분·정당한 사유 키를 싣는다", async () => {
+    const form = landForm({
+      ...SALE, sale: "500000000",
+      rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "100000000", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "no",
+    });
+    const body = buildTransferTaxRequestBody(form);
+    expect(body).toMatchObject({ rpSaleCounterparty: "unrelated_corp", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "no" });
+    expect(relatedPartyFormScope(form).evaluation?.adjustedTransferPrice).toBe(400_000_000);
+    const r = await post(JSON.parse(JSON.stringify(body)));
+    expect(r.status, JSON.stringify(r.json.error)).toBe(200);
+    expect(r.json.data.result.totalTax).toBe(82_357_000);
+  });
+
+  it("비특수 법인 + 처분 있음 → ⑧·⑫·route 모두 막는다(칸 rpSaleCorpDisposition) · 개인은 같은 값이 남아도 싣지 않는다", async () => {
+    const corp = landForm({
+      ...SALE, sale: "500000000",
+      rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "100000000", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "yes",
+    });
+    expect(relatedPartyFormScope(corp).evaluation?.issues.map((i) => i.path)).toEqual(["rpSaleCorpDisposition"]);
+    const r = await post(JSON.parse(JSON.stringify(buildTransferTaxRequestBody(corp))));
+    expect(r.status).toBe(400);
+    const person = landForm({
+      ...SALE, sale: "500000000",
+      rpSaleCounterparty: "unrelated", rpSaleMarketValue: "100000000", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "yes",
+    });
+    expect(buildTransferTaxRequestBody(person).rpSaleCorpDisposition).toBeUndefined();
+    expect(relatedPartyFormScope(person).evaluation?.issues).toEqual([]);
+  });
+
+  it("취득측 특수관계법인: 시가 미입력 + 처분금액 2천만 → 취득가액 1억2천만(④는 시가 0을 싣고 ⑫·route가 통과)", async () => {
+    const form = landForm({
+      ...ACQ, acqPrice: "100000000",
+      rpAcqCounterparty: "related_corp", rpAcqCorpDisposition: "yes", rpAcqCorpDispositionAmount: "20000000",
+    });
+    const body = buildTransferTaxRequestBody(form);
+    expect(body).toMatchObject({ rpAcqCounterparty: "related_corp", rpAcqCorpDispositionAmount: 20_000_000 });
+    expect(relatedPartyFormScope(form).evaluation?.issues).toEqual([]);
+    expect(relatedPartySummaryPrices(form)).toEqual({ acq: 120_000_000 });
+    const r = await post(JSON.parse(JSON.stringify(body)));
+    expect(r.status, JSON.stringify(r.json.error)).toBe(200);
+    expect(r.json.data.result.relatedPartyPriceAdjustment.purchase.adjustedPrice).toBe(120_000_000);
+  });
+});
+
 describe("⑥ 사이드바 — 조정 후 가액", () => {
   it("Y: 양도가액 행이 6.5억 · 조정 전 입력(10억)이 아니다", () => {
     const form = landForm({ ...SALE, sale: "1000000000", rpSaleCounterparty: "related_person", rpSaleMarketValue: "500000000" });

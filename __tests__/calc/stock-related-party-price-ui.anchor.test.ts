@@ -98,6 +98,11 @@ describe("A. ② initial · ③ normalize — 3중 패턴 (상대방 none, 3-sta
     expect(n.acqGiftTaxed).toBe("yes");
     expect(n.transferMarketValue).toBe("");
   });
+  it("A-3b unrelated_corp는 보존 · 저장된 unrelated(개인)도 그대로", () => {
+    const n = normalizeStockFormData({ transferRelatedKind: "unrelated_corp", acqRelatedKind: "unrelated" });
+    expect(n.transferRelatedKind).toBe("unrelated_corp");
+    expect(n.acqRelatedKind).toBe("unrelated");
+  });
   it("A-4 손상된 금액 칸(음수·문자) → 빈 칸, ⑧이 던지지 않고 «시가를 입력» 오류로 막는다 · 정상 숫자(콤마 포함)는 보존", () => {
     const n = normalizeStockFormData({ transferMarketValue: "-5", acqMarketValue: "abc", acqCorpDispositionAmount: "-1", transferTotalPrice: "500000000" });
     expect(n.transferMarketValue).toBe("");
@@ -130,6 +135,26 @@ describe("B. ④ body — 노출 범위 안에서 상대방을 고른 쪽만 싣
     expect(acqCorp).toMatchObject({ rpAcqCounterparty: "related_corp", rpAcqCorpDisposition: "yes", rpAcqCorpDispositionAmount: 50_000_000 });
     const acqNo = buildStockTransferApiBody(form({ acqRelatedKind: "related_corp", acqMarketValue: "300000000", acqCorpDisposition: "no", acqCorpDispositionAmount: "50000000" }));
     expect(acqNo.rpAcqCorpDispositionAmount).toBeUndefined();
+  });
+  it("B-2b 특수관계 없는 법인 — 정당한 사유 + 처분 유무(2026.1.1. 이후 양도 법 §96③2호 나목)를 싣는다 · 특수관계 없는 개인은 처분을 싣지 않는다", () => {
+    const corp = buildStockTransferApiBody(
+      form({ transferRelatedKind: "unrelated_corp", transferMarketValue: "100000000", transferJustifiableReason: "none", transferCorpDisposition: "no" }),
+    );
+    expect(corp).toMatchObject({ rpSaleCounterparty: "unrelated_corp", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "no" });
+    const person = buildStockTransferApiBody(
+      form({ transferRelatedKind: "unrelated", transferMarketValue: "100000000", transferJustifiableReason: "none", transferCorpDisposition: "no" }),
+    );
+    expect(person.rpSaleCorpDisposition).toBeUndefined();
+  });
+  it("B-3b 취득측 특수관계 없는 법인 — 정당한 사유 + 증여세 과세 여부(개인과 같다) · 특수관계법인은 시가 없이도 처분금액을 싣는다", () => {
+    expect(buildStockTransferApiBody(form({ ...D, acqRelatedKind: "unrelated_corp" }))).toMatchObject({
+      rpAcqCounterparty: "unrelated_corp", rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes",
+    });
+    const noMv = buildStockTransferApiBody(form({ acqRelatedKind: "related_corp", acqMarketValue: "", acqCorpDisposition: "yes", acqCorpDispositionAmount: "20000000" }));
+    expect(noMv).toMatchObject({ rpAcqCounterparty: "related_corp", rpAcqCorpDisposition: "yes", rpAcqCorpDispositionAmount: 20_000_000 });
+    expect(noMv.rpAcqMarketValue).toBeUndefined();
+    expect(zodRpPaths(form({ acqRelatedKind: "related_corp", acqMarketValue: "", acqCorpDisposition: "yes", acqCorpDispositionAmount: "20000000" }))).toEqual([]);
+    expect(rpFields(validateStep2(form({ acqRelatedKind: "related_corp", acqMarketValue: "", acqCorpDisposition: "yes", acqCorpDispositionAmount: "20000000" })))).toEqual([]);
   });
   it("B-5 상대방이 바뀐 뒤 남은 3-state 값은 싣지 않는다(inert)", () => {
     const body = buildStockTransferApiBody(
@@ -216,17 +241,20 @@ describe("D. ⑧↔⑫ 격자 — 같은 입력에서 같은 칸이 막힌다", 
     { marketType: "other_asset" },
     { lotsMode: "split" },
   ];
-  const kinds = ["none", "related_corp", "related_person", "unrelated"] as const;
+  const kinds = ["none", "related_corp", "related_person", "unrelated", "unrelated_corp"] as const;
   const saleVars: Partial<StockTransferFormData>[] = [
     { transferMarketValue: "" },
     { transferMarketValue: "100000000", transferJustifiableReason: "", transferCorpDisposition: "" },
     { transferMarketValue: "100000000", transferJustifiableReason: "none", transferCorpDisposition: "yes" },
     { transferMarketValue: "600000000", transferJustifiableReason: "exists", transferCorpDisposition: "unknown" },
+    { transferMarketValue: "100000000", transferJustifiableReason: "none", transferCorpDisposition: "no" },
   ];
   const acqVars: Partial<StockTransferFormData>[] = [
     { acqMarketValue: "" },
     { acqMarketValue: "500000000", acqJustifiableReason: "", acqGiftTaxed: "", acqCorpDisposition: "" },
     { acqMarketValue: "500000000", acqJustifiableReason: "none", acqGiftTaxed: "yes", acqCorpDisposition: "yes", acqCorpDispositionAmount: "1000" },
+    // 취득측 특수관계법인은 시가가 선택 입력 — 시가 없이 처분금액만으로 통과해야 한다
+    { acqMarketValue: "", acqJustifiableReason: "none", acqGiftTaxed: "yes", acqCorpDisposition: "yes", acqCorpDispositionAmount: "20000000" },
   ];
   const structures: Partial<StockTransferFormData>[] = [
     {},
@@ -234,9 +262,10 @@ describe("D. ⑧↔⑫ 격자 — 같은 입력에서 같은 칸이 막힌다", 
     { acquisitionCause: "gift" },
     { acquisitionMode: "estimated" },
     { transferDate: "2016-06-01" },
+    { transferDate: "2025-12-31" }, // 나목 시행 전 — 특수관계 없는 법인도 처분 질문 없음
   ];
 
-  it("D-1 격자 전수(시장 5 × 양도 상대방 4 × 양도 변형 4 × 취득 상대방 4 × 취득 변형 3 × 구조 5) — ⑧ rp 칸 집합 = ⑫ rp 경로 집합", () => {
+  it("D-1 격자 전수(시장 5 × 양도 상대방 5 × 양도 변형 5 × 취득 상대방 5 × 취득 변형 4 × 구조 6) — ⑧ rp 칸 집합 = ⑫ rp 경로 집합", () => {
     let n = 0;
     const mismatches: string[] = [];
     for (const m of markets)
@@ -251,7 +280,7 @@ describe("D. ⑧↔⑫ 격자 — 같은 입력에서 같은 칸이 막힌다", 
                 n++;
                 if (JSON.stringify(v8) !== JSON.stringify(vZ)) mismatches.push(`${JSON.stringify({ ...m, ...st, sk, ak })} ⑧=${v8} ⑫=${vZ}`);
               }
-    expect(n).toBe(5 * 4 * 4 * 4 * 3 * 5);
+    expect(n).toBe(5 * 5 * 5 * 5 * 4 * 6);
     expect(mismatches.slice(0, 5)).toEqual([]);
   });
   it("D-2 격자에 막히는 칸·통과하는 칸이 모두 있다(공허한 일치 방지)", () => {

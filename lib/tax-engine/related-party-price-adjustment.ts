@@ -18,7 +18,10 @@
  *  - 「모름」(3-state)은 조정하지 않는다. `BargainTransferInput.hasJustifiableReason`은 undefined를 «사유 없음 → 과세»로
  *    계산하므로, `unknown`이 그대로 넘어가지 않도록 이 래퍼가 호출 전에 끊는다.
  *  - 자동 안분·자동 채움 없음. 시가·소득처분금액 미입력은 `unsupported`로 돌려 ⑧(validation)이 막게 한다.
- *  - v1 미지원: §96③2호 나목(영 §161의3 — 특수관계법인이 아닌 법인의 배당·기타소득 처분금액 차감).
+ *  - 2호 나목(2026.1.1. 이후 양도) — 상대방이 «특수관계 없는 법인»(`unrelated_corp`)이면 법인세법 §67 배당·기타소득 처분 여부를 받는다.
+ *    없음 → 비특수관계 개인과 같은 경로. 있음 → v1 미지원(영 §161의3 처분금액 차감은 자동 반영하지 않음 — `unsupported`).
+ *    모름 → 가목(§35②) 경로는 그대로 계산하고(법문: 각 목의 금액을 각각 «해당 목의 금액» 만큼 뺀다 — 가목 요건은 나목 처분과 별개)
+ *    나목 차감은 반영하지 않으며 «확인 필요»를 덧붙인다. 2017.1.1.~2025.12.31. 양도는 나목이 없어 개인과 같은 경로(처분 질문 없음).
  *
  * 연혁 게이트 (양도측 · 취득측이 다르다 — 계획서 §1.7·V-1·V-2)
  *  - 양도측 2017.1.1. — §96③ 1호·2호가 «특수관계법인»/«특수관계법인 외의 자»로 갈린 것은 제14389호(2016.12.20.) 개정이다
@@ -43,14 +46,43 @@ import type { CalculationStep } from "./types/inheritance-gift.types";
 export const RELATED_PARTY_SALE_EFFECTIVE_FROM = new Date("2017-01-01");
 /** 취득측 지원 하한(취득일) — 상증법 §35 현행 구조(제13557호) 시행일 */
 export const RELATED_PARTY_PURCHASE_EFFECTIVE_FROM = new Date("2016-01-01");
+/** §96③2호 나목 시행일(양도일) — 제21221호(2025.12.23.) 부칙 제6조: 2026.1.1. 이후 양도분부터 */
+export const RELATED_PARTY_SALE_CLAUSE2_NA_EFFECTIVE_FROM = new Date("2026-01-01");
 
 // ============================================================
 // 타입
 // ============================================================
 
 export type RelatedPartySide = "sale" | "purchase";
-/** 거래 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계인이 아닌 자 */
-export type RelatedPartyCounterparty = "none" | "related_corp" | "related_person" | "unrelated";
+/**
+ * 거래 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계 없는 개인 / 특수관계 없는 법인.
+ * `unrelated` 값은 «특수관계 없는 개인»이다(저장 이력·sessionStorage 호환 — 값 유지, 라벨만 정정).
+ */
+export type RelatedPartyCounterparty = "none" | "related_corp" | "related_person" | "unrelated" | "unrelated_corp";
+
+/** 유효한 상대방 값 전체 — ⑫ Zod enum·정규화·술어가 같은 목록을 쓴다 */
+export const RELATED_PARTY_COUNTERPARTIES: readonly RelatedPartyCounterparty[] = [
+  "none",
+  "related_corp",
+  "related_person",
+  "unrelated",
+  "unrelated_corp",
+];
+
+/** 알 수 없는 값·undefined는 `"none"`(3중 패턴 — ⑫·route·⑧·④·③ 모두 같은 fallback) */
+export function relatedPartyCounterpartyOf(v: unknown): RelatedPartyCounterparty {
+  return RELATED_PARTY_COUNTERPARTIES.includes(v as RelatedPartyCounterparty) ? (v as RelatedPartyCounterparty) : "none";
+}
+
+/** 특수관계 없는 상대방(개인·법인) — 상증법 §35② 비특수관계 경로를 쓴다 */
+export function isUnrelatedCounterparty(cp: RelatedPartyCounterparty): boolean {
+  return cp === "unrelated" || cp === "unrelated_corp";
+}
+
+/** 양도 상대방이 «특수관계 없는 법인»일 때 §96③2호 나목 처분 질문이 필요한 양도일인가(2026.1.1. 이후) */
+export function asksUnrelatedCorpDisposition(counterparty: RelatedPartyCounterparty, saleDate: Date): boolean {
+  return counterparty === "unrelated_corp" && !isBefore(saleDate, RELATED_PARTY_SALE_CLAUSE2_NA_EFFECTIVE_FROM);
+}
 /** 3-state — 모름은 조정하지 않고 확인 필요로 고지한다 */
 export type RelatedPartyFact = "yes" | "no" | "unknown";
 /** 거래관행상 정당한 사유(상증법 §35②) — 없음이어야 조정한다 */
@@ -61,11 +93,14 @@ export interface RelatedPartyPriceInput {
   counterparty: RelatedPartyCounterparty;
   /** 실제 거래대가(원, 정수) */
   contractPrice: number;
-  /** 시가(원, 정수) — 사용자 입력. 자동 채움 없음 */
+  /** 시가(원, 정수) — 사용자 입력. 자동 채움 없음. 취득측 특수관계법인(영 §163⑩2호)만 선택 입력(계산에 쓰이지 않음) */
   marketValue: number;
-  /** `unrelated` 한정 — 상증법 §35② 거래관행상 정당한 사유 */
+  /** `unrelated`·`unrelated_corp` 한정 — 상증법 §35② 거래관행상 정당한 사유 */
   justifiableReason?: RelatedPartyJustifiableReason;
-  /** `related_corp` + sale 한정 — 법인세법 §67 소득처분 금액 있음 여부(법 §96③1호) */
+  /**
+   * sale: `related_corp`(법 §96③1호) · `unrelated_corp` + 2026.1.1. 이후 양도(법 §96③2호 나목) 한정 — 법인세법 §67 처분 있음 여부.
+   * purchase: `related_corp`(영 §163⑩2호) 한정.
+   */
   corpDisposition?: RelatedPartyFact;
   /** `related_corp` + purchase 한정 — 법인세법 §67 소득처분 금액(영 §163⑩2호), 사실 입력 */
   corpDispositionAmount?: number;
@@ -98,6 +133,7 @@ export type RelatedPartyUnsupportedCode =
   | "related_corp_not_above_market"
   | "corp_disposition_amount_required"
   | "corp_disposition_required"
+  | "unrelated_corp_disposition_unsupported"
   | "justifiable_reason_required"
   | "gift_taxed_required";
 
@@ -226,8 +262,9 @@ export function adjustRelatedPartyPrice(input: RelatedPartyPriceInput): RelatedP
     );
   }
 
-  // 시가 미입력 — 자동 채움 없음
-  if (input.marketValue <= 0) {
+  // 시가 미입력 — 자동 채움 없음. 취득측 특수관계법인(영 §163⑩2호)은 처분금액만 더하므로 시가를 쓰지 않는다(선택 입력).
+  const marketValueUsed = !(side === "purchase" && counterparty === "related_corp");
+  if (marketValueUsed && input.marketValue <= 0) {
     return unsupported(input, "market_value_required", "시가를 입력해야 조정 여부를 판정할 수 있음");
   }
 
@@ -236,7 +273,33 @@ export function adjustRelatedPartyPrice(input: RelatedPartyPriceInput): RelatedP
 
 // ── 양도측 ────────────────────────────────────────────────────
 
+const UNRELATED_CORP_DISPOSITION_UNKNOWN_MESSAGE = `법인세법상 배당·기타소득 처분 여부를 모름 — ${RELATED_PARTY_PRICE.SEC96_3_CLAUSE2_NA}(영 §161의3) 처분금액 차감은 반영하지 않음, 확인 필요`;
+
 function adjustSale(input: RelatedPartyPriceInput): RelatedPartyPriceAdjustment {
+  // 특수관계 없는 법인 + 2026.1.1. 이후 양도 — §96③2호 나목(영 §161의3) 처분 여부
+  if (asksUnrelatedCorpDisposition(input.counterparty, input.tradeDate)) {
+    if (input.corpDisposition === undefined) {
+      return unsupported(input, "corp_disposition_required", "법인세법상 배당·기타소득 처분 여부를 선택해야 함");
+    }
+    if (input.corpDisposition === "yes") {
+      return unsupported(
+        input,
+        "unrelated_corp_disposition_unsupported",
+        `${RELATED_PARTY_PRICE.DECREE161_3} 처분금액 차감은 자동 반영하지 않음 — 법인세법상 배당·기타소득으로 처분된 금액이 있으면 이 계산을 지원하지 않음`,
+      );
+    }
+    const r = adjustSaleCore(input);
+    if (input.corpDisposition !== "unknown" || r.status === "unsupported") return r;
+    return {
+      ...r,
+      needsConfirmation: true,
+      message: r.message ? `${r.message}; ${UNRELATED_CORP_DISPOSITION_UNKNOWN_MESSAGE}` : UNRELATED_CORP_DISPOSITION_UNKNOWN_MESSAGE,
+    };
+  }
+  return adjustSaleCore(input);
+}
+
+function adjustSaleCore(input: RelatedPartyPriceInput): RelatedPartyPriceAdjustment {
   const { counterparty, contractPrice, marketValue } = input;
 
   if (counterparty === "related_corp") {
@@ -277,7 +340,7 @@ function adjustSale(input: RelatedPartyPriceInput): RelatedPartyPriceAdjustment 
   }
 
   // related_person · unrelated — 법 §96③2호 가목 + 상증법 §35
-  if (counterparty === "unrelated") {
+  if (isUnrelatedCounterparty(counterparty)) {
     if (input.justifiableReason === undefined) {
       return unsupported(input, "justifiable_reason_required", "거래관행상 정당한 사유 유무를 선택해야 함");
     }
@@ -339,7 +402,7 @@ function adjustPurchase(input: RelatedPartyPriceInput): RelatedPartyPriceAdjustm
   }
 
   // related_person · unrelated — 영 §163⑩1호 + 상증법 §35
-  if (counterparty === "unrelated") {
+  if (isUnrelatedCounterparty(counterparty)) {
     if (input.justifiableReason === undefined) {
       return unsupported(input, "justifiable_reason_required", "거래관행상 정당한 사유 유무를 선택해야 함");
     }
