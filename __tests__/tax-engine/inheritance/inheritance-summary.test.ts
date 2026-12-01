@@ -9,8 +9,12 @@ import {
   type InheritanceSummaryFormInput,
 } from "@/lib/stores/inheritance-summary";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
-import type { InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type {
+  InheritanceTaxInput,
+  PriorGift,
+} from "@/lib/tax-engine/types/inheritance-gift.types";
 import {
+  DEATH_DATE,
   EXAMPLE_INPUT,
   EXAMPLE_PRESUMED,
   EXAMPLE_DEBT_ITEMS,
@@ -226,5 +230,82 @@ describe("computeInheritanceSummary — 비과세·불산입 exemptEstimate 자�
     expect(summary.taxableEstateValue).toBe(695_000_000);
     // 엔진 결과와 일치 (자기일관 anchor)
     expect(summary.taxableEstateValue).toBe(engineResult.taxableEstateValue);
+  });
+});
+
+describe("computeInheritanceSummary — 사전증여 §13 합산 기간 컷오프", () => {
+  // 상속개시일 2023-03-05: 상속인 10년 경계 2013-03-05 · 비상속인 5년 경계 2018-03-05 (경계일 포함)
+  const gift = (giftDate: string, isHeir: boolean, giftAmount: number): PriorGift => ({
+    giftDate,
+    giftAmount,
+    isHeir,
+    giftTaxBase: giftAmount,
+    giftTaxPaid: 0,
+  });
+
+  const base: InheritanceSummaryFormInput = {
+    estateItems: [],
+    stockItems: [],
+    presumedItems: [],
+    debtItems: undefined,
+    debts: "",
+    funeralExpense: "",
+    funeralIncludesBongan: false,
+    priorGifts: [],
+    deathDate: DEATH_DATE,
+  };
+
+  it("상속인 10년·비상속인 5년 밖 증여는 합산하지 않는다 (경계일은 포함)", () => {
+    const summary = computeInheritanceSummary(
+      {
+        ...base,
+        priorGifts: [
+          gift("2013-03-05", true, 100_000_000), // 상속인 경계일 → 포함
+          gift("2013-03-04", true, 200_000_000), // 상속인 10년 초과 → 제외
+          gift("2018-03-05", false, 400_000_000), // 비상속인 경계일 → 포함
+          gift("2018-03-04", false, 800_000_000), // 비상속인 5년 초과 → 제외
+        ],
+      },
+      null,
+    );
+    expect(summary.priorGiftTotal).toBe(500_000_000);
+  });
+
+  it("창업자금·가업승계 특례 증여는 기간과 관계없이 합산한다 (조특법 §30의5⑨·§30의6⑤)", () => {
+    const summary = computeInheritanceSummary(
+      {
+        ...base,
+        priorGifts: [{ ...gift("2001-01-01", true, 300_000_000), specialTreatmentType: "startup" }],
+      },
+      null,
+    );
+    expect(summary.priorGiftTotal).toBe(300_000_000);
+  });
+
+  it("상속개시일이 비어 있으면 기간을 가릴 수 없어 입력된 증여를 모두 합산한다", () => {
+    const summary = computeInheritanceSummary(
+      { ...base, deathDate: undefined, priorGifts: [gift("1990-01-01", true, 100_000_000)] },
+      null,
+    );
+    expect(summary.priorGiftTotal).toBe(100_000_000);
+  });
+
+  it("엔진 §13 합산액과 같다 — 기간 안팎이 섞인 입력 (자기일관 anchor)", () => {
+    const priorGifts = [
+      gift("2013-03-04", true, 200_000_000),
+      gift("2020-06-01", true, 150_000_000),
+      gift("2018-03-04", false, 800_000_000),
+      gift("2021-01-01", false, 50_000_000),
+    ];
+    const summary = computeInheritanceSummary({ ...base, priorGifts }, null);
+    const engine = calcInheritanceTax({
+      ...EXAMPLE_INPUT,
+      estateItems: [],
+      presumedInheritance: undefined,
+      debtItems: undefined,
+      preGiftsWithin10Years: priorGifts,
+    } as InheritanceTaxInput);
+    expect(summary.priorGiftTotal).toBe(200_000_000);
+    expect(summary.priorGiftTotal).toBe(engine.priorGiftAggregated);
   });
 });
