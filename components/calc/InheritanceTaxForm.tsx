@@ -255,7 +255,7 @@ export function InheritanceTaxForm() {
     // 자동 도출 (mirror, R4): 빈 문자열(미입력)일 때만 자산·협의분할 기반 자동, "0"·명시값 우선.
     // store는 불변(form 그대로) — useEffect→store 미러링 아님. UI는 자동값을 display fallback으로 표시.
     // autos는 component-scope useMemo와 동일 산식(3중 일치 — display ↔ API autoOrManual).
-    //   명시 "0"은 0으로 보낸다 — 배우자 상속포기(실제 상속액 0)는 §19④ 5억이고, undefined면 엔진이 법정상속분으로 계산한다.
+    //   명시 "0"은 0으로 보낸다 — 배우자 상속포기·분할 미신고(실제 상속액 0)는 §19④ 5억이고, undefined면 엔진이 법정상속분으로 계산한다.
     const autoOrManual = (raw: string, auto: number): number | undefined =>
       raw === "" ? (auto > 0 ? auto : undefined) : parseAmount(raw);
     const spouseAuto = autos.spouse.value;
@@ -265,12 +265,7 @@ export function InheritanceTaxForm() {
       heirs: form.heirs,
       // §20 P1 동거가족 — 별도 배열(옵션 B). inheritance-api.ts:82 deductionInput spread 자동.
       cohabitantDependents: form.cohabitantDependents,
-      // §19④ — 배우자가 실제 상속받은 금액이 없으면(분할 미신고 등) 5억 공제. "0"은 «없음»이라는 명시값이므로
-      // undefined(=법정상속분 안분)로 바꾸지 않는다. 다른 칸은 0과 빈값이 같은 뜻이라 autoOrManual 유지.
-      spouseActualAmount:
-        form.spouseActualAmount === ""
-          ? autoOrManual("", spouseAuto)
-          : parseAmount(form.spouseActualAmount),
+      spouseActualAmount: autoOrManual(form.spouseActualAmount, spouseAuto),
       netFinancialAssets: autoOrManual(form.netFinancialAssets, netFinAuto),
       cohabitHouseStdPrice: autoOrManual(form.cohabitHouseStdPrice, autos.cohabit.value),
       cohabitSecuredDebt: autos.cohabit.securedDebt || undefined,
