@@ -225,7 +225,7 @@ export function CohabitDeductionDetailCard({ detail, triggerLabel, triggerValue 
           )}
 
           <DetailRow
-            label="동거주택 공시가격 (평가액)"
+            label="상속주택가액 (평가액)"
             value={formatKRW(detail.housingValue)}
           />
           {/* Phase 3: G4 부수토지 면적한도 — 초과 차감 또는 한도 이내(차감 없음) */}

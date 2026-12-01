@@ -87,7 +87,23 @@ describe("deriveCohabitHouseStdPrice — §23의2 동거주택 자동도출", ()
     expect(r.securedDebt).toBe(0);
   });
 
-  it("standardPrice 없음 → isApplicable=false", () => {
+  // §23의2① 「상속주택가액」 = 상속재산 평가액(§60 시가 우선) — 종전엔 standardPrice만 읽어 시가만 입력하면 0이었다.
+  it("C-7: 시가만 입력 (3억) → value=3억 (평가액)", () => {
+    const items = [asset({ id: "a1", marketValue: 300_000_000, isCohabitantHouse: true })];
+    const r = deriveCohabitHouseStdPrice(items, [cohabitChild], "2026-06-06");
+    expect(r.value).toBe(300_000_000);
+    expect(r.isApplicable).toBe(true);
+  });
+
+  it("C-8: 시가 5억 + 기준시가 3억 → value=5억 (시가 우선 · 기준시가 아님)", () => {
+    const items = [
+      asset({ id: "a1", marketValue: 500_000_000, standardPrice: 300_000_000, isCohabitantHouse: true }),
+    ];
+    const r = deriveCohabitHouseStdPrice(items, [cohabitChild], "2026-06-06");
+    expect(r.value).toBe(500_000_000);
+  });
+
+  it("평가액 없음(시가·기준시가 모두 없음) → isApplicable=false", () => {
     const items = [asset({ id: "a1", isCohabitantHouse: true })];
     const r = deriveCohabitHouseStdPrice(items, [cohabitChild]);
     expect(r.isApplicable).toBe(false);

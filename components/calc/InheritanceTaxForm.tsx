@@ -228,7 +228,7 @@ export function InheritanceTaxForm() {
     () => ({
       spouse: suggestSpouseActualAmount(autoAllItems, form.heirs, form.debtItems),
       netFin: suggestNetFinancialAssets(autoAllItems, form.debtItems, form.deathDate || undefined),
-      cohabit: deriveCohabitHouseStdPrice(autoAllItems, form.heirs),
+      cohabit: deriveCohabitHouseStdPrice(autoAllItems, form.heirs, form.deathDate || undefined),
       farming: suggestFarmingAssetValue(autoAllItems, form.farming, form.deathDate),
       legatee: suggestLegateeAmountNonHeir(autoAllItems, form.heirs),
     }),
@@ -255,8 +255,9 @@ export function InheritanceTaxForm() {
     // 자동 도출 (mirror, R4): 빈 문자열(미입력)일 때만 자산·협의분할 기반 자동, "0"·명시값 우선.
     // store는 불변(form 그대로) — useEffect→store 미러링 아님. UI는 자동값을 display fallback으로 표시.
     // autos는 component-scope useMemo와 동일 산식(3중 일치 — display ↔ API autoOrManual).
+    //   명시 "0"은 0으로 보낸다 — 배우자 상속포기(실제 상속액 0)는 §19④ 5억이고, undefined면 엔진이 법정상속분으로 계산한다.
     const autoOrManual = (raw: string, auto: number): number | undefined =>
-      raw === "" ? (auto > 0 ? auto : undefined) : parseAmount(raw) || undefined;
+      raw === "" ? (auto > 0 ? auto : undefined) : parseAmount(raw);
     const spouseAuto = autos.spouse.value;
     const netFinAuto = autos.netFin.value;
     const legateeAuto = autos.legatee.value;

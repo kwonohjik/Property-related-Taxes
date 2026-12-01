@@ -53,7 +53,7 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   // ── inheritanceDeductionInputSchema
   spouseActualAmount: "배우자 실제 상속액",
   netFinancialAssets: "순 금융재산",
-  cohabitHouseStdPrice: "동거주택 공시가격",
+  cohabitHouseStdPrice: "상속주택가액",
   cohabitSecuredDebt: "동거주택 담보채무",
   cohabitHouseRightType: "동거주택 권리 유형",
   cohabitDirectAmount: "동거주택공제 직접 입력",

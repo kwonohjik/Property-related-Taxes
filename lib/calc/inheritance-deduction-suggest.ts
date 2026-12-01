@@ -587,13 +587,15 @@ export function suggestCohabitHouseCandidates(
 }
 
 // ============================================================
-// A-9+: 동거주택 공시가격 자동도출 §23의2 (필드 #3, v3)
+// A-9+: 상속주택가액 자동도출 §23의2 (필드 #3, v3)
 // ============================================================
 
 /**
- * §23의2 동거주택 공시가격 자동도출.
+ * §23의2 상속주택가액 자동도출.
  * - `isCohabitantHouse === true` 단일 주택 자산. 복수면 자동도출 포기(isApplicable=false, §23의2 1세대1주택).
- * - `value = standardPrice` (**gross — 담보채무 차감 금지**). securedDebt = mortgageAmount.
+ * - `value = 상속재산 평가액`(getValuatedAmount — §60 시가 → 감정가 → 기준시가 순, **gross — 담보채무 차감 금지**).
+ *   §23의2① 본문이 「상속주택가액」이라 상속재산으로 평가한 가액을 쓴다(종전 standardPrice 고정은 시가만 입력하면
+ *   0, 시가·기준시가 둘 다 입력하면 기준시가로 공제했다). securedDebt = mortgageAmount.
  *   ★ E-1: §23의2① 담보채무 차감은 엔진 calcCohabitationDeduction(deductions.ts:294)이 단일 수행.
  *   derive가 또 빼면 이중차감(5억·저당1억 → 공제 3억, 정답 4억).
  * - 담보채무 = 저당 등 담보권 설정 채무만(KoreanLaw §23의2① mst 276123 검증). 일반 임대보증금(무담보) 제외.
@@ -602,6 +604,8 @@ export function suggestCohabitHouseCandidates(
 export function deriveCohabitHouseStdPrice(
   estateItems: EstateItem[],
   heirs: Heir[],
+  /** 상속개시일 — 평가기준일 (getValuatedAmount와 같은 값) */
+  deathDate?: string,
 ): DeductionSuggestion & { securedDebt: number } {
   const houses = estateItems.filter((i) => i.isCohabitantHouse === true);
   // Phase 2: 관계 필터 제거 → isCohabitant=true 전체
@@ -624,7 +628,7 @@ export function deriveCohabitHouseStdPrice(
       securedDebt: 0,
       reason: "동거주택 복수 지정 — 1건만 선택",
       breakdown: houses.map(
-        (h) => `${h.name || "(자산명 미입력)"}: ${formatKrw(h.standardPrice ?? 0)}원`,
+        (h) => `${h.name || "(자산명 미입력)"}: ${formatKrw(getValuatedAmount(h, deathDate))}원`,
       ),
       isApplicable: false,
       notes: ["⚠️ §23의2는 1세대 1주택 — 동거주택을 1건만 지정하세요."],
@@ -632,15 +636,15 @@ export function deriveCohabitHouseStdPrice(
   }
 
   const h = houses[0];
-  const stdPrice = h.standardPrice ?? 0;
-  if (stdPrice <= 0) {
+  const houseValue = getValuatedAmount(h, deathDate);
+  if (houseValue <= 0) {
     return {
       value: 0,
       securedDebt: 0,
-      reason: "동거주택 공시가격 미입력",
+      reason: "상속주택가액 미입력",
       breakdown: [],
       isApplicable: false,
-      notes: ["주택 자산의 공시가격(기준시가)을 입력하세요."],
+      notes: ["주택 자산의 평가액(시가 또는 기준시가)을 입력하세요."],
     };
   }
 
@@ -648,7 +652,7 @@ export function deriveCohabitHouseStdPrice(
   const securedDebt = h.mortgageAmount ?? 0;
 
   const breakdown: string[] = [
-    `동거주택 공시가격: ${formatKrw(stdPrice)}원`,
+    `상속주택가액: ${formatKrw(houseValue)}원`,
     ...(securedDebt > 0
       ? [`§23의2① 담보채무(저당) 차감(엔진): ${formatKrw(securedDebt)}원`]
       : []),
@@ -661,9 +665,9 @@ export function deriveCohabitHouseStdPrice(
   }
 
   return {
-    value: stdPrice, // ★ gross — securedDebt 차감은 엔진 단일 수행
+    value: houseValue, // ★ gross — securedDebt 차감은 엔진 단일 수행
     securedDebt,
-    reason: "동거주택 공시가격 자동도출 (§23의2)",
+    reason: "상속주택가액 자동도출 (§23의2)",
     breakdown,
     isApplicable: true,
     notes: notes.length > 0 ? notes : undefined,

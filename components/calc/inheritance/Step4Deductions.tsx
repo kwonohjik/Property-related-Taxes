@@ -299,10 +299,10 @@ export function Step4({
             <>
               <div className="space-y-2">
                 <CurrencyInput
-                  label="동거주택 공시가격 (§23의2 · 공제 최대 6억)"
+                  label="상속주택가액 (§23의2 · 공제 최대 6억)"
                   value={autoFillValue(form.cohabitHouseStdPrice, autos.cohabit)}
                   onChange={(v) => set({ cohabitHouseStdPrice: v })}
-                  hint="자산 카드에서 주택을 '동거주택'으로 체크하면 기준시가가 자동 도출됩니다. 공시가 100%(2020.1.1.~)·이전 80%, 담보채무 차감."
+                  hint="자산 카드에서 주택을 '동거주택'으로 체크하면 그 주택의 상속재산 평가액(시가 → 기준시가 순)이 자동 도출됩니다. 공시가 100%(2020.1.1.~)·이전 80%, 담보채무 차감."
                   placeholder="자산 카드 동거주택 체크 또는 직접 입력"
                 />
                 <LawArticleModal legalBasis="상속세및증여세법 §23의2" label="§23의2 동거주택 상속공제" />
@@ -310,14 +310,14 @@ export function Step4({
                   suggestion={autos.cohabit}
                   currentValue={form.cohabitHouseStdPrice}
                   onApply={(v) => set({ cohabitHouseStdPrice: v })}
-                  label="동거주택 공시가격"
+                  label="상속주택가액"
                 />
               </div>
               <CurrencyInput
                 label="동거주택공제 직접 입력 (공제 최대 6억)"
                 value={form.cohabitDirectAmount}
                 onChange={(v) => set({ cohabitDirectAmount: v })}
-                hint="요건 판정 생략 모드 — 입력값 그대로 적용. 공시가격 입력보다 우선."
+                hint="요건 판정 생략 모드 — 입력값 그대로 적용. 상속주택가액 입력보다 우선."
               />
               {/* G4 §23의2① 주택부수토지 면적한도 차감 */}
               <CohabitAncillaryLandBlock
