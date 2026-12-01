@@ -26,6 +26,7 @@ import { foreignDepartureValueKrw } from "@/lib/calc/stock-transfer-exit-tax-fx-
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 import { isStockFbOn, isStockFbImputationEra, previewStockFbAcquisitionPrice } from "@/lib/calc/stock-family-business";
+import { stockRelatedPartySummaryRows } from "@/lib/calc/stock-related-party-price-form";
 
 interface StockSidebarProps {
   currentStep: number;
@@ -246,6 +247,10 @@ export function StockSidebar({
       items.push({ label: "양도가액", value: effectiveTransferPrice });
     }
 
+    // 특수관계인 가격 조정(법 §96③ · 영 §163⑩) — 적용된 쪽만. 결과 전은 조정 후 가액, 결과 후는 조정 전 거래대가 부기
+    const rpRows = stockRelatedPartySummaryRows(formData, result);
+    items.push(...rpRows.sale);
+
     // 결과가 있으면 결과 값 우선 사용
     if (result) {
       // 영 §158② 기신고분 — 합산이 실제로 일어났을 때만 (0원 행 방지)
@@ -258,6 +263,7 @@ export function StockSidebar({
       if (result.acquisitionPrice > 0) {
         items.push({ label: "취득가액", value: result.acquisitionPrice });
       }
+      if (result.acquisitionPrice > 0) items.push(...rpRows.purchase);
       if (result.expenses > 0) {
         items.push({ label: "필요경비", value: result.expenses });
       }
@@ -321,6 +327,8 @@ export function StockSidebar({
       } else if (acqPrice && acqPrice > 0) {
         items.push({ label: hasFbLotImputed ? "취득가액 (§97의2④ 의제 포함)" : "취득가액", value: acqPrice });
       }
+
+      items.push(...rpRows.purchase);
 
       // 필요경비 (실가 모드만 — [B-2] 환산 모드 실비는 §97②2호 단서 비교 입력이라 차감 확정 전 → 결과 도착 후 표시)
       // ① 비교가 켜진 lot 모드는 필요경비가 «개산공제 + 귀속 실비»라 입력 실비 합계와 다르다 — 결과 도착 후 표시

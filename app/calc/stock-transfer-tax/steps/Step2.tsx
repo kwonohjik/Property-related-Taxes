@@ -25,6 +25,7 @@ import { CapitalAdjustmentsBlock } from "@/components/calc/stock-transfer/Capita
 import { AcquisitionLotsMatrix } from "@/components/calc/stock-transfer/AcquisitionLotsMatrix";
 import { ForeignStockPriceBlock } from "@/components/calc/stock-transfer/ForeignStockPriceBlock";
 import { ExitTaxHoldingsBlock } from "@/components/calc/stock-transfer/ExitTaxHoldingsBlock";
+import { RelatedPartyPriceBlock } from "@/components/calc/stock-transfer/RelatedPartyPriceBlock";
 import {
   createEmptyAcquisitionLot,
   type StockTransferFormData,
@@ -49,6 +50,8 @@ import { isListedStockMarket } from "@/lib/tax-engine/stock-transfer/listed-stoc
 interface Step2Props {
   form: StockTransferFormData;
   onChange: (patch: Partial<StockTransferFormData>) => void;
+  /** 확정 종목이 있어 다종목 합산 신고로 가는가 — 특수관계인 가격 조정은 단건만 지원 */
+  isMultiFiling?: boolean;
 }
 
 function SectionTitle({ n, title }: { n: number; title: string }) {
@@ -62,7 +65,7 @@ function SectionTitle({ n, title }: { n: number; title: string }) {
   );
 }
 
-export function Step2({ form, onChange }: Step2Props) {
+export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
   const transferPriceMode = form.transferPriceMode || "actual";
   // 3중 패턴 default — 분할 모드는 lot 단가가 정본이라 per_share 로 파생(④와 같은 leaf · D-4)
   const transferActualInputMode = effectiveTransferActualInputMode(form);
@@ -305,6 +308,9 @@ export function Step2({ form, onChange }: Step2Props) {
               )}
             </div>
           )}
+
+          {/* 특수관계인 등에게 시가보다 높게 양도 — 법 §96③ (양도가액 입력 바로 뒤 · 노출 범위는 블록이 판정) */}
+          <RelatedPartyPriceBlock side="sale" form={form} onChange={onChange} isMultiFiling={isMultiFiling} />
         </div>
       </section>
 
@@ -464,6 +470,9 @@ export function Step2({ form, onChange }: Step2Props) {
               )}
             </div>
           )}
+
+          {/* 특수관계인 등으로부터 시가보다 낮게 취득 — 영 §163⑩ (취득가액 입력 바로 뒤) */}
+          <RelatedPartyPriceBlock side="purchase" form={form} onChange={onChange} isMultiFiling={isMultiFiling} />
 
           {/* §97의2④ 가업상속공제 주식 — 실가 단건 취득 블록 바로 아래(술어·잔존값 inert는 카드·④·⑧ 공유 leaf) */}
           <StockFamilyBusinessCard form={form} onChange={onChange} />

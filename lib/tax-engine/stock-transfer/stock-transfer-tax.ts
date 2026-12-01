@@ -188,6 +188,9 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   const rpAdjust = resolveStockRelatedParty(input, transferPrice);
   transferPrice = rpAdjust.transferPrice;
   warnings.push(...rpAdjust.warnings);
+  // 마커는 «실제로 가액이 바뀐» 경우에만(미적용·모름·요건 미충족은 고지만) — 배지는 `RuleBadges`가 조문 모달로 잇는다
+  if (rpAdjust.echo?.sale?.applied) appliedRules.push("§96③양도가액조정");
+  if (rpAdjust.echo?.purchase?.applied) appliedRules.push("§163⑩취득가액가산");
 
   // ──────────────────────────────────────────────────────────
   // STEP 3: 취득가액 결정 → `stock-acquisition-basis.ts` (800줄 정책 분할)

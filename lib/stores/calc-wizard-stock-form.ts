@@ -11,6 +11,7 @@
  */
 
 import type { AcquisitionStdMode, StockTransferFormData } from "./calc-wizard-stock-form-types";
+import { STOCK_RELATED_PARTY_DEFAULTS } from "./calc-wizard-stock-related-party";
 
 // 소비처는 계속 이 경로에서 타입을 가져온다 — 분할이 새어 나가지 않게 한다.
 export type { AcquisitionStdMode, StockTransferFormData } from "./calc-wizard-stock-form-types";
@@ -345,5 +346,8 @@ export function createInitialStockFormData(): StockTransferFormData {
     naLiabSubRow15EUAcq: "", naLiabSubRow16EUAcq: "", naLiabSubRow17EUAcq: "",
     naGoodwillRow19EUAcq: "",
     naShareCountEUAcq: "",
+
+    // ── 특수관계인 등 고가양도·저가양수 가격 조정 (소득세법 §96③ · 시행령 §163⑩) — 3중 패턴 default ──
+    ...STOCK_RELATED_PARTY_DEFAULTS,
   };
 }

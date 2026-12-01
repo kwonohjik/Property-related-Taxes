@@ -407,7 +407,7 @@ export default function StockTransferTaxCalculator() {
               </>
             )}
             {currentStep === 1 && (
-              <Step2 form={formData} onChange={updateFormData} />
+              <Step2 form={formData} onChange={updateFormData} isMultiFiling={savedItems.length > 0} />
             )}
             {currentStep === 2 && (
               <>

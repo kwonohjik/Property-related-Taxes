@@ -236,7 +236,7 @@ export function buildRows(
   // ── [A]~[D] 자산·양도가액·취득가액·필요경비 (01~17) ──────────────
   //    800줄 정책 분리 — 구간 빌더에 위임한다(`StockFilingFormAssetCostRows.ts`).
   //    `hasPriorAggregation` 은 그 안에서 판정해 돌려받는다 — 행 수 가드가 쓴다.
-  const { hasPriorAggregation } = pushAssetAndCostRows(rows, {
+  const { hasPriorAggregation, relatedPartyRowCount } = pushAssetAndCostRows(rows, {
     result,
     aggregate,
     val,
@@ -767,7 +767,8 @@ export function buildRows(
     exitRowCount +
     // §118의16 납부유예 31-E1~E3 — 실제 push 된 개수를 그대로 쓴다(25-E 계열과 같은 이유).
     deferralRowCount +
-    (hasPriorAggregation ? 6 : 0);
+    (hasPriorAggregation ? 6 : 0) +
+    relatedPartyRowCount; // 07-3·11-3 — 실제 push 된 개수
   if (rows.length !== expectedRows) {
     // 개발 중 경고 — 프로덕션에서도 안전하게 통과
     if (typeof console !== "undefined") {

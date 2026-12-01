@@ -45,11 +45,13 @@ async function rejected(body: unknown, path: string, messagePart?: string): Prom
   expect(hit, `issues=${JSON.stringify(issues).slice(0, 400)}`).toBeDefined();
   if (messagePart) expect(hit!.message).toContain(messagePart);
 }
+/** 조정이 일어났을 때만 붙는 배지 마커 — «조정 입력 ≡ 손으로 넣은 값» 비교에서는 조정 echo처럼 뗀다(PR-6) */
+const RP_MARKERS = ["§96③양도가액조정", "§163⑩취득가액가산"];
 /** 조정 echo·그에 딸린 고지를 뗀 결과 */
 function core(result: J): J {
-  const { relatedPartyPriceAdjustment: echo, warnings, securitiesTransactionTax: stx, transferPrice, acquisitionPrice, ownTransferPrice, ownAcquisitionPrice, ...rest } = result;
+  const { relatedPartyPriceAdjustment: echo, warnings, securitiesTransactionTax: stx, transferPrice, acquisitionPrice, ownTransferPrice, ownAcquisitionPrice, appliedRules, ...rest } = result;
   void echo; void warnings; void stx; void transferPrice; void acquisitionPrice; void ownTransferPrice; void ownAcquisitionPrice;
-  return rest;
+  return { ...rest, appliedRules: (appliedRules as string[]).filter((r) => !RP_MARKERS.includes(r)) };
 }
 
 /** PR-0 probe 가정 — 비상장 소액주주(20%) · 1,000주 · 양도 5억 · 취득 1억 · 취득 2020-01-01 · 양도 2026-06-01 */

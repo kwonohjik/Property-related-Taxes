@@ -23,6 +23,7 @@ import {
   createInitialStockFormData,
 } from "./calc-wizard-stock-store";
 import { normalizeExitTaxFormExtras, normalizeExitTaxHoldings } from "./calc-wizard-stock-normalize-exit";
+import { normalizeStockRelatedPartyFields } from "./calc-wizard-stock-related-party";
 
 // ============================================================
 // normalize — sessionStorage 마이그레이션 호환 (③ 동기화 지점)
@@ -578,6 +579,9 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
       defaults.fsTransferReceiptMode,
     ),
     fsTransferInstallmentReceipts: normalizeFsInstallmentReceipts(d.fsTransferInstallmentReceipts),
+
+    // ── 특수관계인 등 고가양도·저가양수 가격 조정 (③ — 구형 저장본은 새 키가 없다 → 기본값) ──
+    ...normalizeStockRelatedPartyFields(d),
   };
   // 과세 무상주도 같은 규약 — 취득가액이 법정(액면가액)이라 추계 모드는 Step 2 라디오가 막는다.
   // 단 의제취득일 전 취득은 영 §176의2④ ①·② 비교라 추계 모드를 보존한다 — 판정에 시장·취득일·분할 여부가

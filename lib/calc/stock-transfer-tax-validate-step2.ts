@@ -17,6 +17,7 @@ import { isDonorConversionForm } from "./stock-transfer-tax-api-carryover";
 import { isPreDeemedPurchaseForm } from "./stock-transfer-section94-4-form";
 import { validatePreDeemedLotClause1 } from "./stock-transfer-tax-validate-pre-deemed-lots";
 import { validateStockFamilyBusiness, validateStockFamilyBusinessLots } from "./stock-transfer-tax-validate-family-business";
+import { validateStockRelatedParty } from "./stock-transfer-tax-validate-related-party";
 import { isBookLostAtAcquisitionForm } from "./stock-transfer-section94-4-form";
 import { isBeforePpiSeries, PRE_DEEMED_PPI_RATIO_REQUIRED_MESSAGE } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
 import { isPreDeemedLotBeforePpiSeries, PRE_DEEMED_LOT_BEFORE_PPI_MESSAGE } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
@@ -610,6 +611,9 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
       }
     });
   }
+
+  // 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③·시행령 §163⑩) — ⑫·엔진과 같은 평가 함수
+  errors.push(...validateStockRelatedParty(form));
 
   return errors;
 }

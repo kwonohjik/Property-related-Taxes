@@ -42,6 +42,7 @@ import { PreDeemedAcquisitionResultCard } from "@/components/calc/results/PreDee
 import { PreDeemedLotsResultCard } from "@/components/calc/results/PreDeemedLotsResultCard";
 import { LotCapitalAdjustmentsCard } from "@/components/calc/results/LotCapitalAdjustmentsCard";
 import { PostListingDetailCard } from "@/components/calc/results/PostListingDetailCard";
+import { StockRelatedPartyPriceResultCard } from "@/components/calc/results/StockRelatedPartyPriceResultCard";
 import { CaseFortyNineFormulaCard } from "@/components/calc/stock-transfer/CaseFortyNineFormulaCard";
 import { SecuritiesTransactionTaxCard } from "@/components/calc/stock-transfer/SecuritiesTransactionTaxCard";
 import { CrossEngine1045Notice } from "@/components/calc/shared/CrossEngine1045Notice";
@@ -163,7 +164,14 @@ function TransferPriceFormulaCard({
    *    합산분은 아래에 «더하는 줄»로 따로 보여 준다
    *    ([[feedback_aggregate_display_rederives_engine_value]]).
    */
-  const own = result.ownTransferPrice;
+  /**
+   * 특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 «입력한 값 × 주식수» 등식은 조정 전 거래대가와 맺는다 —
+   * `ownTransferPrice`는 조정 «후» 값이라 그대로 쓰면 「1주당 단가 × 주식수 = 총액」이 눈에 보이게 거짓이 된다.
+   * 조정은 바로 아래 `StockRelatedPartyPriceResultCard`가 풀어쓴다.
+   */
+  const rpSale = result.relatedPartyPriceAdjustment?.sale;
+  const rpApplied = rpSale?.applied === true;
+  const own = rpApplied ? rpSale.contractPrice : result.ownTransferPrice;
   const prior = result.priorAggregation?.transferPrice ?? 0;
   return (
     <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 px-4 py-3 text-sm dark:bg-emerald-950/40">
@@ -192,6 +200,11 @@ function TransferPriceFormulaCard({
       )}
       {prior > 0 && (
         <p className="text-emerald-900 mt-1 border-t border-emerald-200 pt-1 dark:text-emerald-200">
+          {rpApplied && (
+            <>
+              조정 후 양도가액 <strong>{fmt(result.ownTransferPrice)}</strong>{" "}
+            </>
+          )}
           + 기신고분 합산 <strong>{fmt(prior)}</strong> (소득세법 시행령 §158②) ={" "}
           <strong>{fmt(result.transferPrice)}</strong>
         </p>
@@ -218,6 +231,9 @@ export function StockTransferTaxResultView({
   acqFaceValueOnly = false,
   aggregate,
 }: StockTransferTaxResultViewProps) {
+  // 증권거래세는 조정 전 거래대가 기준이다(가격 조정이 적용되면 `result.transferPrice`는 조정 «후» 값) — 카드의 «양도가액 × 세율»이 엔진 값과 맞게
+  const rpSaleApplied = result.relatedPartyPriceAdjustment?.sale?.applied === true;
+  const stxBasePrice = rpSaleApplied ? result.relatedPartyPriceAdjustment!.sale!.contractPrice : result.transferPrice;
   const categoryLabel = TAX_CATEGORY_LABEL[result.taxCategory] ?? result.taxCategory;
   const categoryLegalBasis = CATEGORY_LAW_MAP[result.taxCategory] ?? "";
 
@@ -329,6 +345,9 @@ export function StockTransferTaxResultView({
           perShareTransferPrice={perShareTransferPrice}
         />
 
+        {/* 특수관계인 등과의 거래가액 조정 (소득세법 §96③ · 시행령 §163⑩) — 적용·확인 필요가 있을 때만 */}
+        <StockRelatedPartyPriceResultCard result={result} />
+
         {/* 비과세 안내 카드 */}
         <div className="rounded-xl border-2 border-emerald-300 bg-emerald-50 px-6 py-5 dark:bg-emerald-950/40">
           <p className="text-lg font-semibold text-emerald-800 dark:text-emerald-200">비과세 (양도소득세 없음)</p>
@@ -385,7 +404,7 @@ export function StockTransferTaxResultView({
             <SecuritiesTransactionTaxCard
               variant="result"
               stx={stx}
-              transferPrice={result.transferPrice}
+              transferPrice={stxBasePrice}
             />
           </PrintSection>
         )}
@@ -551,6 +570,9 @@ export function StockTransferTaxResultView({
         transferActualInputMode={transferActualInputMode}
         perShareTransferPrice={perShareTransferPrice}
       />
+
+      {/* 특수관계인 등과의 거래가액 조정 (소득세법 §96③ · 시행령 §163⑩) — 적용·확인 필요가 있을 때만 */}
+      <StockRelatedPartyPriceResultCard result={result} />
       </PrintSection>
 
       {/* ── 상세 분해·판정 (환산·누진·매매·자본·가산세·보유기간·로트·취득후상장·사례49·대주주) ── */}
@@ -694,7 +716,7 @@ export function StockTransferTaxResultView({
           <SecuritiesTransactionTaxCard
             variant="result"
             stx={stx}
-            transferPrice={result.transferPrice}
+            transferPrice={stxBasePrice}
           />
         </PrintSection>
       )}
