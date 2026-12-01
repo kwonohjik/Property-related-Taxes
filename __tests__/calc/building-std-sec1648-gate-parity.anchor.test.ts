@@ -175,7 +175,8 @@ describe("F-12 최초고시 시점 모드 — 취득연도 = 최초고시연도�
   });
 
   it("역방향 — 모드여도 opt-in 이 stale 로 켜져 있으면 무시한다(§164⑧ 비적용)", () => {
-    const f = phdForm({ transferYear: "2011", crossYearSameAdjust: true });
+    // 최초고시일도 연도에 맞춘다 — 일자↔연도 불일치는 ⑧이 막는다(F-30), 이 테스트의 축이 아니다.
+    const f = phdForm({ transferYear: "2011", eventDate: "2011-04-30", crossYearSameAdjust: true });
     expect(validateBuildingStdPriceForm(f)).toBeNull();
     expect(toEngineInput(f).holdingMonths).toBeUndefined();
   });

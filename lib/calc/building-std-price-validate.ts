@@ -26,6 +26,8 @@ import {
   buildAncillary,
   intOrUndef,
   transferYearVisible,
+  acquisitionEventDateVisible,
+  deriveYearFromEventDate,
   parseNos,
   type BuildingStdPriceFormState,
 } from "./building-std-price-form";
@@ -81,6 +83,21 @@ export function computeValuationLandTotal(f: BuildingStdPriceFormState): number 
   const area = parseDecimal(f.landAreaM2);
   const price = parseAmount(f.valLandPrice);
   return area > 0 && price > 0 ? multiplyByArea(price, area) : 0;
+}
+
+/**
+ * 계산서 일자(완성형 YYYY-MM-DD)의 연도와 연도 Select 가 다르면 사유를 돌려준다. 미완성·미입력 일자는 판정하지 않는다.
+ * 연도 도출은 상증 평가연도와 같은 `deriveYearFromEventDate` 다.
+ */
+function eventDateYearError(
+  date: string,
+  year: number | undefined,
+  dateLabel: string,
+  yearLabel: string,
+): string | null {
+  const dy = intOrUndef(deriveYearFromEventDate(date));
+  if (dy === undefined || year === undefined || dy === year) return null;
+  return `${dateLabel}(${date})의 연도(${dy})가 ${yearLabel}(${year})와 다릅니다. ${dateLabel} 또는 ${yearLabel}를 맞추세요.`;
 }
 
 /** 검증(⑧). 엔진 silent-fallback 식별표와 동기화. 통과 = null. */
@@ -140,6 +157,14 @@ export function validateBuildingStdPriceForm(f: BuildingStdPriceFormState): stri
 
     // 공시지가: 다필지(면적가중평균) 또는 단일
     if (f.landParcelMode) {
+      // 한쪽만 입력한 행은 ④·합계·미리보기가 조용히 빼 버린다(부수토지·위치지수 가중평균이 달라진다) — 막는다.
+      // 두 칸 모두 빈 행은 입력 없음으로 본다.
+      for (let i = 0; i < f.landParcels.length; i++) {
+        const p = f.landParcels[i];
+        if (parseDecimal(p.areaM2) > 0 !== parseAmount(p.pricePerM2) > 0) {
+          return `다필지: 필지 ${i + 1}의 면적과 ㎡당 공시지가를 모두 입력하세요(한쪽만 입력하면 그 필지가 계산에서 빠집니다).`;
+        }
+      }
       const valid = f.landParcels.filter((p) => parseDecimal(p.areaM2) > 0 && parseAmount(p.pricePerM2) > 0);
       if (valid.length === 0) return "다필지: 면적·㎡당 공시지가를 1개 이상 입력하세요.";
     } else if (!(parseAmount(f.valLandPrice) > 0)) {
@@ -179,6 +204,13 @@ export function validateBuildingStdPriceForm(f: BuildingStdPriceFormState): stri
       const builtErr = builtYearOrderError(builtYear, tY, "양도연도");
       if (builtErr) return builtErr;
     }
+    // 일자 ↔ 연도 일치(F-30) — 두 입력이 따로 움직여 공시지가 조회 기준연도·계산서 Ⅰ 일자가 엔진 연도와 어긋나는 것을 막는다.
+    const tDateErr = eventDateYearError(f.eventDate, tY, f.secondPointFirstNotice ? "최초고시(공시)일" : "양도일", "양도연도");
+    if (tDateErr) return tDateErr;
+  }
+  if (acquisitionEventDateVisible(f)) {
+    const aDateErr = eventDateYearError(f.acquisitionEventDate, acqY, "취득일", "취득연도");
+    if (aDateErr) return aDateErr;
   }
 
   // 공동주택 고시 전 취득 환산(양도 전용) — 취득연도 + 환산 필드만 필요(양도연도 불요)

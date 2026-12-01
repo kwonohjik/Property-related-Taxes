@@ -580,6 +580,14 @@ export function calcMechBreakdown(
 }
 
 /**
+ * 산정기준율(소수 3자리, 고시 §8) 적용 — floor(amount × rate). 정수 분수연산(rate × 1000)으로 double 곱 손실을 피한다.
+ * 예: 23,929,000 × 1.033 = 24,718,656.999999996(double) → floor 24,718,656(1원 과소) / 정수 분수 24,718,657.
+ */
+export function applyAcqBaseRate(amount: number, rate: number): number {
+  return applyRateFraction(amount, Math.round(rate * 1000), 1000);
+}
+
+/**
  * §B 산정기준율 경로 (취득연도 ≤ 2000, 소령 §164⑤ + 고시 §8, D6).
  * pricePerM2(2001년 지수표) × floorArea × 산정기준율. 산정기준율 그룹·신축/취득연도 정규화는 resolveAcqBaseRate 내부.
  */
@@ -655,8 +663,8 @@ export function calcApartmentConversion(
 
   const firstNoticeLandValue = multiplyByArea(ac.firstNoticeLandPrice, ac.landAreaM2);
   const acqLandValue = multiplyByArea(ac.acquisitionLandPrice, ac.landAreaM2);
-  const firstNoticeBuildingValue = Math.floor(base2001 * firstNoticeAcqBaseRate);
-  const acqBuildingValue = Math.floor(base2001 * acquisitionAcqBaseRate);
+  const firstNoticeBuildingValue = applyAcqBaseRate(base2001, firstNoticeAcqBaseRate);
+  const acqBuildingValue = applyAcqBaseRate(base2001, acquisitionAcqBaseRate);
 
   const numerator = acqLandValue + acqBuildingValue;
   const denominator = firstNoticeLandValue + firstNoticeBuildingValue;

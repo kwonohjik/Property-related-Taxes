@@ -26,6 +26,7 @@ import {
   PART_FEATURE_KEYS,
 } from "@/lib/tax-engine/data/building-standard-price";
 import { isSec1648Applied } from "@/lib/calc/building-std-price-sec1648";
+import { isCompositeTransferActive } from "@/lib/calc/building-std-price-sec1648";
 import type { NtsReportContext, NtsPointContext } from "@/lib/calc/nts-report-adapter";
 import type { AddressValue } from "@/components/ui/address-search";
 
@@ -330,6 +331,27 @@ export function availableYears(isMechanical: boolean): number[] {
     if (ok) out.push(y);
   }
   return out.reverse();
+}
+
+/** 양도 전용 단일시점(취득시 값은 상위 폼이 주입) — UI `transferOnly` 와 ⑧이 같은 술어를 쓴다 */
+export function isSingleTransferOnlyMode(f: BuildingStdPriceFormState): boolean {
+  return (
+    f.taxType === "transfer" &&
+    f.singleTimePoint === "transfer" &&
+    !isSec1648Applied(f) &&
+    !f.isMechanicalParking &&
+    !f.apartmentConversionMode &&
+    !isCompositeTransferActive(f)
+  );
+}
+
+/**
+ * **취득일(계산서 일자) 칸이 화면에 있는가** — 양도 전용 단일시점(「취득시 값은 상위 폼이 준다」)에서는 취득연도만 남고 숨는다.
+ * ⑧의 「일자↔연도 일치」 차단과 UI 렌더(`BuildingStdPriceForm` 의 `transferOnly`)가 같은 술어를 쓴다 — 숨은 칸의 stale 값으로
+ * 막으면 화면에 없는 칸 때문에 막히는 dead-end 가 된다.
+ */
+export function acquisitionEventDateVisible(f: BuildingStdPriceFormState): boolean {
+  return f.taxType === "transfer" && !isSingleTransferOnlyMode(f);
 }
 
 /**

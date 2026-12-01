@@ -683,7 +683,14 @@ export const TRANSFER_DECREE_ADDITIONS: VerificationRule[] = [
   {
     id: "TRANSFER_RULE.STD_PRICE_LAND_BUILDING",
     citation: "소득세법 시행규칙 §80",
-    keywords: ["기준시가 조정월수", "전기의 기준시가", "취득당시의 기준시가"],
+    // ③2호(건물 전기 기준시가 대체산정) 문언 — KoreanLaw 현행 본문(시행 2026-07-01) verbatim, 2026-12-01 조회.
+    keywords: [
+      "기준시가 조정월수",
+      "전기의 기준시가",
+      "취득당시의 기준시가",
+      "최초로 고시한 기준시가",
+      "국세청장이 고시한 기준율",
+    ],
     keywordMode: "ALL",
   },
   {

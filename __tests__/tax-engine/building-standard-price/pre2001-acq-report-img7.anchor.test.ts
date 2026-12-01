@@ -59,8 +59,10 @@ describe("A1 이미지7 취득당시(2001 이전) acqBase 재현", () => {
         { structureKey: "brick", usageNo: 2, acqUsageNo: 1, floorArea: 80 }, // II그룹
       ],
     });
-    // 부분별: floor(45,120,000×1.019 rc) + floor(26,480,000×1.032 brick) = 73,304,639
-    expect(r.acqBaseConversion?.convertedTotal).toBe(73_304_639);
+    // 부분별: floor(45,120,000×1.019 rc) + floor(26,480,000×1.032 brick) = 45,977,280 + 27,327,360 = 73,304,640.
+    // 종전 값 73,304,639 는 double 곱 손실(45,120,000×1.019 = 45,977,279.99…)이 만든 1원 과소였다
+    // (리뷰 2026-11 F-28 — 산정기준율은 정수 분수 연산으로 곱한다).
+    expect(r.acqBaseConversion?.convertedTotal).toBe(73_304_640);
     expect(r.acqBaseConversion?.acqBaseRate).toBeUndefined(); // 다그룹 → ※표 "부분별"
     expect(r.acqBaseConversion?.total2001).toBe(71_600_000); // 2001 합계(rate 前)
   });

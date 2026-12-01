@@ -113,6 +113,11 @@ export interface NtsReportInstance {
   ancillaryRows: NtsReportRow[];
   ancillaryTotalArea: number;
   ancillaryTotal: number;
+  /**
+   * Ⅴ 안분계산 — **양도 복합**에서만 시점별로 둔다. 주용도지수(Ⅲ·Ⅳ 의 ② 와 같은 값)가 시점마다 달라(작성례 (1) 95 ↔ (2) 90)
+   * 취득당시 서식에 양도당시 지수가 찍히면 같은 서식 안에서 모순된다(리뷰 2026-11 F-39). 상증은 모델 공용 1벌을 쓴다.
+   */
+  apportionment?: AncillaryApportionment;
   // Ⅵ
   buildingTotal: number; // ⑪ = Ⅲ합 + Ⅳ합
   // ※ 2000.12.31 이전 취득(양도 취득당시 instance)
@@ -129,7 +134,7 @@ export interface NtsReportInstance {
 
 export interface NtsReportModel {
   instances: NtsReportInstance[];
-  /** Ⅴ 안분계산(공용 — 시점 무관 1벌) */
+  /** Ⅴ 안분계산(상증 공용 1벌). 양도 복합은 각 instance 의 `apportionment` — 이 필드는 비운다 */
   apportionment?: AncillaryApportionment;
 }
 
@@ -286,6 +291,20 @@ function fillSingle(bd: BuildingStdPriceBreakdown) {
   return fillBody([bd]);
 }
 
+/**
+ * 시점별 Ⅴ — 엔진은 양도시점 안분표 1벌만 싣는다(면적·비율·종류별 안분면적은 시점 공통). 행의 주용도지수만
+ * 그 시점 breakdown 의 주용도 행(부속 제외) 지수로 바꾼다. 행 수가 어긋나면(일부 부분만 부속 수령) 매핑 불가 — 원본을 그대로 둔다.
+ */
+function apportionmentAtPoint(
+  base: AncillaryApportionment | undefined,
+  breakdowns: BuildingStdPriceBreakdown[],
+): AncillaryApportionment | undefined {
+  if (!base) return undefined;
+  const mains = breakdowns.filter((b) => b.ancillaryKind === undefined);
+  if (mains.length !== base.rows.length) return base;
+  return { ...base, rows: base.rows.map((r, i) => ({ ...r, usageIndex: mains[i].usageIndex ?? r.usageIndex })) };
+}
+
 function landValueOf(areaM2: number, pricePerM2: number): number {
   return multiplyByArea(pricePerM2, areaM2);
 }
@@ -374,6 +393,9 @@ export function buildNtsReportModel(
       ...land,
       ...tBody,
       totalFloorArea: normalizeAreaSum(tBody.mainTotalArea + tBody.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
+      apportionment: result.transferComposite
+        ? apportionmentAtPoint(result.ancillaryApportionment, result.transferComposite.breakdowns)
+        : undefined,
     });
   }
 
@@ -394,6 +416,9 @@ export function buildNtsReportModel(
       ...land,
       ...aBody,
       totalFloorArea: normalizeAreaSum(aBody.mainTotalArea + aBody.ancillaryTotalArea), // 건물 전체 = 주용도 + 부속
+      apportionment: result.acquisitionComposite
+        ? apportionmentAtPoint(result.ancillaryApportionment, result.acquisitionComposite.breakdowns)
+        : undefined,
       acqBase: result.acqBaseConversion
         ? (() => {
             const converted = result.acqBaseConversion.convertedTotal;
@@ -413,5 +438,6 @@ export function buildNtsReportModel(
     });
   }
 
-  return { instances, apportionment: result.ancillaryApportionment };
+  // 양도 복합은 시점별 Ⅴ(각 instance) — 공용 1벌은 두지 않는다. 복합이 아니면 안분표 자체가 없다.
+  return { instances };
 }
