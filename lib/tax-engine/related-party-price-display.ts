@@ -14,10 +14,10 @@ export interface RelatedPartyPriceEcho {
   purchase?: RelatedPartyPriceAdjustment;
 }
 
-/** 근거 조문 이름 — 호별 한 줄 (2호는 가목·나목 구분이 2026.1.1. 시행분부터라 §96③2호 가목은 양도측 근거 표기에만 쓴다) */
+/** 근거 조문 이름 — 호 단위 한 줄 (§96③2호의 가목·나목 구분은 2026.1.1. 시행분부터라 2017~2025 양도분에도 맞도록 호까지만 쓴다) */
 const BASIS_LAW: Record<NonNullable<RelatedPartyPriceAdjustment["basis"]>, string> = {
   "96_3_1": RELATED_PARTY_PRICE.SEC96_3_CLAUSE1,
-  "96_3_2_ga": RELATED_PARTY_PRICE.SEC96_3_CLAUSE2_GA,
+  "96_3_2_ga": RELATED_PARTY_PRICE.SEC96_3_CLAUSE2,
   "163_10_1": RELATED_PARTY_PRICE.DECREE163_10_CLAUSE1,
   "163_10_2": RELATED_PARTY_PRICE.DECREE163_10_CLAUSE2,
 };
@@ -78,7 +78,7 @@ function rhsOf(a: RelatedPartyPriceAdjustment): string | undefined {
 function statusLineOf(a: RelatedPartyPriceAdjustment, priceLabel: string): string | undefined {
   if (a.status === "applied") return undefined;
   const msg = a.message ?? "요건 미충족";
-  return `${priceLabel}은 거래대가 ${won(a.contractPrice)} 그대로입니다 — ${msg}`;
+  return `${priceLabel}은 거래대가 ${won(a.contractPrice)} 그대로입니다. ${msg}`;
 }
 
 export function relatedPartySideView(a: RelatedPartyPriceAdjustment | undefined): RelatedPartyPriceSideView | undefined {

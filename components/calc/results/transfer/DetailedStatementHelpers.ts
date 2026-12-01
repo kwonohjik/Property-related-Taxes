@@ -296,7 +296,9 @@ export function buildStatementItems(
             : "사용자 입력 (실제 매매계약서상 거래금액)",
     legalBasis: burdenedGift || bgMixed
       ? "소득세법 시행령 §159·§166"
-      : "소득세법 시행령 §166",
+      : !isAggregate && !ownerSplitTransfer && rpSaleView?.formula && rpSaleView.law
+        ? rpSaleView.law
+        : "소득세법 시행령 §166",
     perAsset: isAggregate
       ? buildPerAssetWithFormula(
           properties,

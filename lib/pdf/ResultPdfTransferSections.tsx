@@ -58,6 +58,7 @@ import {
 } from "@/lib/tax-engine/transfer-tax-split-carryover-display";
 import { lthdRateShownInPdf } from "./lthd-rate-label";
 import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
+import { buildRelatedPartyWarnings } from "@/lib/tax-engine/related-party-price-notices";
 
 // ─── 세금 유형별 상세 섹션 ────────────────────────────────────────
 
@@ -152,7 +153,11 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
     const v = selfBuiltPenaltyView(echo);
     return v ? [{ label, view: v }] : [];
   });
-  const relatedPartyViews = relatedPartyPriceViews(r.relatedPartyPriceAdjustment as Parameters<typeof relatedPartyPriceViews>[0]);
+  const relatedPartyEcho = r.relatedPartyPriceAdjustment as Parameters<typeof relatedPartyPriceViews>[0];
+  const relatedPartyViews = relatedPartyPriceViews(relatedPartyEcho);
+  // PDF 는 warnings 를 싣지 않는다 — 화면 「확인이 필요한 사항」의 가격 조정 고지(증여세 확인·§101① 반대 방향)를 여기서 밝힌다.
+  // 「[양도측]/[취득측]」 모름 고지는 위 미적용 줄(statusLine)이 같은 사유를 이미 담는다.
+  const relatedPartyNotices = relatedPartyEcho ? buildRelatedPartyWarnings(relatedPartyEcho).filter((w) => !w.startsWith("[")) : [];
   return (
     <>
       <Text style={s.sectionTitle}>신고서 양식</Text>
@@ -166,6 +171,9 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
           <View key={`rp-${v.side}`} style={s.row}>
             <Text style={s.lblSub}>{v.applied && v.formula ? `※ ${v.formula} — ${v.law}` : `※ ${v.title}: ${v.statusLine}`}</Text>
           </View>
+        ))}
+        {relatedPartyNotices.map((w, i) => (
+          <View key={`rp-notice-${i}`} style={s.row}><Text style={s.lblSub}>※ {w}</Text></View>
         ))}
         {/* 화면 신고서 표와 같은 값·주석(`buildFilingHeadPdfRows`) */}
         {headRows?.map((row, i) => (

@@ -16,13 +16,14 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { TONE, type Tone } from "@/components/calc/shared/tones";
 import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
+import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
 import {
   relatedPartyPriceViews,
   type RelatedPartyPriceEcho,
   type RelatedPartyPriceSideView,
 } from "@/lib/tax-engine/related-party-price-display";
 
-const SIDE_LAW: Record<RelatedPartyPriceSideView["side"], string> = { sale: "소득세법 §96③", purchase: "소득세법 시행령 §163⑩" };
+const SIDE_LAW: Record<RelatedPartyPriceSideView["side"], string> = { sale: RELATED_PARTY_PRICE.SEC96_3, purchase: RELATED_PARTY_PRICE.DECREE163_10 };
 const SIDE_TONE: Record<RelatedPartyPriceSideView["side"], Tone> = { sale: "emerald", purchase: "amber" };
 
 function SideBlock({ view }: { view: RelatedPartyPriceSideView }) {

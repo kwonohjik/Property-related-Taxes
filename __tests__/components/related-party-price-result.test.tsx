@@ -93,11 +93,11 @@ function collect(node: unknown, out: string[] = []): string[] {
 }
 
 describe("표시 문구 정본 — 한국어 풀어쓰기 산식 (값은 엔진 echo)", () => {
-  it("Y(부친): 양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000 · 근거 §96③2호 가목", async () => {
+  it("Y(부친): 양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000 · 근거 §96③2호", async () => {
     const r = await calc(Y());
     const [v] = relatedPartyPriceViews(r.relatedPartyPriceAdjustment);
     expect(v.formula).toBe("양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000");
-    expect(v.law).toBe("소득세법 §96 ③ 2호 가목");
+    expect(v.law).toBe("소득세법 §96 ③ 2호");
     // 접힘 상세 — 시가·거래대가·차액·공제·증여재산가액(마지막 「조정 후」 줄은 산식과 겹쳐 뺀다)
     expect(v.steps.map((s) => s.amount)).toEqual([500_000_000, 1_000_000_000, 500_000_000, -150_000_000, 350_000_000]);
   });
@@ -146,7 +146,7 @@ describe("결과뷰 — 카드 · 신고서 표 · 계산 내역서", () => {
     expect(screen.getByTestId("rp-result-sale-formula").textContent).toContain(
       "양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000",
     );
-    expect(screen.getByTestId("rp-result-sale-law").textContent).toContain("소득세법 §96 ③ 2호 가목");
+    expect(screen.getByTestId("rp-result-sale-law").textContent).toContain("소득세법 §96 ③ 2호");
     expect(screen.queryByTestId("rp-result-purchase")).toBeNull();
     // 신고서 양식 표 — 양도가액 행
     const table = document.querySelector("[data-print-section='form-table']")!;
@@ -157,7 +157,7 @@ describe("결과뷰 — 카드 · 신고서 표 · 계산 내역서", () => {
     const acqRow = Array.from(table.querySelectorAll("tr")).find((tr) => tr.textContent?.trim().startsWith("취득가액"))!;
     expect(acqRow.textContent).toContain("100,000,000");
     // 계산 내역서 — 양도가액 줄의 근거 문구가 「사용자 입력」이 아니라 조정 산식
-    expect(bodyText()).toContain("양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000 — 소득세법 §96 ③ 2호 가목");
+    expect(bodyText()).toContain("양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000 — 소득세법 §96 ③ 2호");
     expect(bodyText()).not.toContain("사용자 입력 (실제 매매계약서상 거래금액)");
   });
 
@@ -244,7 +244,7 @@ describe("PDF 계산 내역 — 신고서 양식 섹션", () => {
     const i = t.indexOf("양도가액");
     expect(t[i + 1]).toBe("650,000,000");
     const txt = t.join(" ");
-    expect(txt.split("양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000 — 소득세법 §96 ③ 2호 가목").length - 1).toBe(1);
+    expect(txt.split("양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000 — 소득세법 §96 ③ 2호").length - 1).toBe(1);
   });
 
   it("C: 취득가액 칸 350,000,000 + 취득측 산식 주석", async () => {
@@ -267,8 +267,53 @@ describe("PDF 계산 내역 — 신고서 양식 섹션", () => {
   it("headRows 가 없는 호출(이력 PDF 등)은 적용 산식을 직접 싣는다 · echo 없는 결과는 조정 줄이 없다", async () => {
     const r = await calc(Y());
     const txt = collect(TransferSection({ r: r as unknown as Record<string, unknown> })).join(" ");
-    expect(txt).toContain("※ 양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000 — 소득세법 §96 ③ 2호 가목");
+    expect(txt).toContain("※ 양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000 — 소득세법 §96 ③ 2호");
     const plain = await calc(landForm({ ...SALE, sale: "700000000" }));
     expect(collect(TransferSection({ r: plain as unknown as Record<string, unknown> })).join(" ")).not.toContain("조정");
+  });
+});
+
+describe("리뷰 반영 — 2017~2025 양도분 근거는 호 단위(가목·나목 구분은 2026.1.1. 시행분부터) · PDF 확인 필요 고지", () => {
+  const Y2025 = () => ({ ...Y(), transferDate: "2025-06-01" });
+
+  it("2025 양도: 카드 제목·근거 칩·산식 어디에도 「가목」이 없다", async () => {
+    const form = Y2025();
+    const r = await calc(form);
+    const [v] = relatedPartyPriceViews(r.relatedPartyPriceAdjustment);
+    expect(v.law).toBe("소득세법 §96 ③ 2호");
+    expect(v.laws.join(" ")).not.toContain("가목");
+    renderView(r, form);
+    expect(bodyText()).not.toContain("가목");
+    expect(screen.getByTestId("rp-result-sale-law").textContent).toContain("소득세법 §96 ③ 2호");
+    // 카드 제목과 칩이 같은 표기(「§96 ③」)다
+    expect(bodyText()).toContain("양도가액 조정 — 소득세법 §96 ③");
+    expect((r.warnings ?? []).join(" ")).not.toContain("가목");
+  });
+
+  it("2025 양도: PDF 에도 「가목」이 없다", async () => {
+    const r = await calc(Y2025());
+    const txt = collect(TransferSection({ r: r as unknown as Record<string, unknown> })).join(" ");
+    expect(txt).toContain("소득세법 §96 ③ 2호");
+    expect(txt).not.toContain("가목");
+  });
+
+  it("Y: PDF 에 「증여재산가액으로 과세받는지」 확인 필요 고지가 실린다", async () => {
+    const r = await calc(Y());
+    expect((r.warnings ?? []).join(" ")).toContain("증여재산가액으로 과세받는지");
+    const txt = collect(TransferSection({ r: r as unknown as Record<string, unknown> })).join(" ");
+    expect(txt).toContain("증여재산가액으로 과세받는지는 별도로 확인이 필요합니다");
+  });
+
+  it("특수관계인 저가양도(대가 3억 · 시가 5억): PDF 에 §101① 반대 방향 고지가 실린다", async () => {
+    const r = await calc(landForm({ ...SALE, sale: "300000000", rpSaleCounterparty: "related_person", rpSaleMarketValue: "500000000" }));
+    expect((r.warnings ?? []).join(" ")).toContain("§101①");
+    const txt = collect(TransferSection({ r: r as unknown as Record<string, unknown> })).join(" ");
+    expect(txt).toContain("§101①(부당행위계산)");
+  });
+
+  it("미적용 한 줄에는 구분 줄표(—)가 한 번만 들어간다", async () => {
+    const r = await calc(landForm({ ...SALE, sale: "300000000", rpSaleCounterparty: "related_person", rpSaleMarketValue: "500000000" }));
+    const [v] = relatedPartyPriceViews(r.relatedPartyPriceAdjustment);
+    expect((v.statusLine ?? "").split("—").length - 1).toBeLessThanOrEqual(1);
   });
 });
