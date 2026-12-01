@@ -28,6 +28,8 @@ import {
   computeLegalShares,
   distributeByLegalShares,
 } from "@/lib/tax-engine/inheritance-legal-share";
+import { heirsAsIfNotRenounced } from "@/lib/tax-engine/inheritance-legal-share";
+import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { scaleMapToTotal } from "@/lib/tax-engine/inheritance-allocation-deductions";
 import { findExemptionRuleById } from "@/lib/tax-engine/exemption-rules";
 import { sortHeirs, isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
@@ -192,8 +194,10 @@ export function buildBuppyo2Data(
   priorGifts: PriorGift[],
   exemptions: ExemptionCheckedItem[] = [],
 ): Buppyo2HeirData[] {
-  // 상속인만 — 비상속인(수유자·영리법인·isHeir===false)은 부표2 미작성 (시트·번호·⑦ 분모 모두 상속인 기준)
-  const sorted = sortHeirs(heirs).filter(isStatutoryHeir);
+  // 상속인만 — 비상속인(수유자·영리법인·isHeir===false 기타)은 부표2 미작성 (시트·번호·⑦ 분모 모두 상속인 기준)
+  //   상속포기자(직계비속·직계존속 isHeir===false)도 상속인(상증법 §2 4호)·§3의2① 납부의무자라 시트를 둔다
+  //   (사전증여 A21 가산분이 있으면 그 행만, 상속재산 0).
+  const sorted = sortHeirs(heirs).filter((h) => isStatutoryHeir(h) || isRenouncedHeir(h));
   const perHeir = result.heirAllocationResult?.perHeir ?? {};
   const usedLegalShareFallback =
     result.heirAllocationResult?.usedLegalShareFallback ?? false;
@@ -238,8 +242,12 @@ export function buildBuppyo2Data(
     const scaled = scaleMapToTotal(raw, recognized);
     for (const [heirId, v] of scaled) addExempt(heirId, field, v);
   }
+  // 작성방법 #2 법정상속지분율 — #3 base가 엔진 §19①1호 (A−B+C) echo이므로 지분도 §19①1호 D
+  //   「포기하지 아니한 경우의 배우자 법정상속분」과 같은 기준(포기자를 되돌려 센다). 엔진 legalShareTable과 일치.
+  //   비과세 per-heir 배분(위 distributeByLegalShares)은 실제 귀속이라 `legal`(포기자 제외)을 그대로 쓴다.
+  const legalForColumn = computeLegalShares(heirsAsIfNotRenounced(heirs));
   const numeratorByHeir = new Map<string, number>();
-  for (const s of legal.shares) numeratorByHeir.set(s.heirId, s.numerator);
+  for (const s of legalForColumn.shares) numeratorByHeir.set(s.heirId, s.numerator);
 
   // 작성방법 #3 법정상속재산가액 base — 엔진 §19 echo(numeratorCorrected) 단일 진실.
   //   = (총상속+추정) + 상속인사전증여 − 상속인외유증 − 채무 − 비과세 (heir-독립 공유 base).
@@ -271,11 +279,11 @@ export function buildBuppyo2Data(
     // ── 가 섹션 ──
     const numerator = numeratorByHeir.get(heir.id);
     const legalShareLabel =
-      numerator !== undefined ? `${numerator}/${legal.denominator}` : null;
+      numerator !== undefined ? `${numerator}/${legalForColumn.denominator}` : null;
     // 작성방법 #3 — base(엔진 §19 echo) × 법정지분. legatee·corporate(numerator 없음) → null
     const legalShareAmount =
       numerator !== undefined
-        ? Math.floor((legalShareBase * numerator) / legal.denominator)
+        ? Math.floor((legalShareBase * numerator) / legalForColumn.denominator)
         : null;
     const actualShareRatio = totalGross > 0 ? grossInheritance / totalGross : 0;
 
