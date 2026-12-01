@@ -15,6 +15,8 @@ import { rpCounterpartyOf } from "@/lib/stores/calc-wizard-asset-related-party-p
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import type { RadioCardOption } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { BargainGiftHistoryPicker } from "@/components/calc/shared/BargainGiftHistoryPicker";
+import type { RelatedPartyPrefill } from "@/lib/calc/bargain-gift-history";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import type {
   RelatedPartyCounterparty,
@@ -85,6 +87,15 @@ export function RelatedPartyAcqPriceSection({ asset, onChange, isPrimary }: Prop
   const structure = rawIssue && rawIssue.code !== "acq_price_required" ? rawIssue : null;
   const evalIssue = scope.evaluation?.issues.find((i) => ACQ_KEYS.includes(i.path) && !REQUIRED_CODES.has(i.code));
   const adj = structure ? undefined : scope.evaluation?.purchase;
+  // 이력으로 채운 값(상대방·시가·정당한 사유)을 사용자가 직접 고치면 출처 배지를 지운다(onChange 핸들러 — effect 미러링 아님)
+  const edit = (patch: Partial<AssetForm>) => onChange({ ...patch, rpAcqHistorySource: undefined });
+  const pick = (p: RelatedPartyPrefill) =>
+    onChange({
+      rpAcqCounterparty: p.counterparty,
+      rpAcqMarketValue: p.marketValue,
+      ...(p.justifiableReason ? { rpAcqJustifiableReason: p.justifiableReason } : {}),
+      rpAcqHistorySource: p.source,
+    });
 
   if (structure && cp === "none") {
     // 환산·감정·매매사례 취득은 이유를 알린다. 구조 사유(양도측이 이미 알림)·상속·증여 등 취득원인은 해당 없는 자산이라 조용하다.
@@ -104,11 +115,12 @@ export function RelatedPartyAcqPriceSection({ asset, onChange, isPrimary }: Prop
       className="space-y-3"
     >
       <div data-testid="rp-acq-section" className="space-y-3">
+        {!structure && <BargainGiftHistoryPicker side="purchase" source={asset.rpAcqHistorySource} onPick={pick} />}
         <CounterpartyRadio
           name="rpAcqCounterparty"
           tone="amber"
           value={cp}
-          onChange={(v) => onChange({ rpAcqCounterparty: v })}
+          onChange={(v) => edit({ rpAcqCounterparty: v })}
           options={COUNTERPARTY_OPTIONS}
           dataField="rpAcqCounterparty"
           ariaLabel="취득 거래 상대방"
@@ -128,7 +140,7 @@ export function RelatedPartyAcqPriceSection({ asset, onChange, isPrimary }: Prop
             <CurrencyInput
               label="취득 당시 시가 (원)"
               value={asset.rpAcqMarketValue ?? ""}
-              onChange={(v) => onChange({ rpAcqMarketValue: v })}
+              onChange={(v) => edit({ rpAcqMarketValue: v })}
               required
               hint={
                 cp === "related_corp"
@@ -144,7 +156,7 @@ export function RelatedPartyAcqPriceSection({ asset, onChange, isPrimary }: Prop
                 tone="amber"
                 label="거래관행상 정당한 사유 (상증법 §35②)"
                 value={asset.rpAcqJustifiableReason ?? ""}
-                onChange={(v) => onChange({ rpAcqJustifiableReason: v })}
+                onChange={(v) => edit({ rpAcqJustifiableReason: v })}
                 options={REASON_OPTIONS}
                 dataField="rpAcqJustifiableReason"
               />

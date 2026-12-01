@@ -364,7 +364,7 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 - `history-lookup-modal` 패턴을 쓴다. 신규 `lib/calc/bargain-gift-history.ts`가 `gift_deemed` 중 `resultData.type==="bargain_transfer"`만 후보로 고른다.
   - 방향 필터: 양도측은 `sale`, 취득측은 `purchase`(`deemed-form-state.ts:49-54`의 `bargType`).
   - 의뢰인 격리 규약은 `GiftResaleHistoryModal`과 같다.
-- 채우는 값은 시가, 대가, 관계, 정당한 사유뿐이다(prefill). 증여재산가액은 승계하지 않는다. stale이 될 수 있으므로 엔진이 항상 다시 계산한다.
+- 채우는 값은 시가, 상대방 유형, 정당한 사유뿐이다(prefill). 거래대가·증여재산가액은 승계하지 않는다(PR-8 구현 기록 참조). stale이 될 수 있으므로 엔진이 항상 다시 계산한다.
 - `sourceCalculationId`는 출처 배지에만 쓰고 엔진에는 보내지 않는다. 사용자가 값을 고치면 배지를 지운다.
 - 런처는 `<Button variant="modalLauncher">`다.
 
@@ -759,3 +759,26 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 ### 남은 것
 - PR-8(증여이익 이력 불러오기) · 위 PR-4~PR-6 리뷰의 사용자 판단 항목(M-2·L-2·F-3·F-5·V-20).
 - 다크 모드 시각 확인은 하지 않았다(다크 짝 정적 게이트만).
+
+## PR-8 구현 기록 — 증여이익 이력 불러오기 (2026-12-02)
+
+### 구현 요지
+- **후보 선별(순수)**: `lib/calc/bargain-gift-history.ts` — `filterBargainGiftCandidates(records, side)` · `candidateToRelatedPartyPrefill`. 양도측 = `bargType==="sale"`(고가양도) · 취득측 = `"purchase"`(저가양수). 의뢰인 격리는 `calculationRepository.list({ taxType:"gift_deemed", clientId })`가 맡는다(`GiftResaleHistoryModal`과 같은 규약).
+- **채우는 값**: 시가 · 상대방 유형(특수관계인 간 거래 → `related_person`, 아니면 `unrelated`) · 정당한 사유(비특수관계인일 때만 `exists`/`none`). **증여재산가액·거래대가는 가져오지 않는다**(stale 방지 — 카드에 «참고»로만 보인다). 증여세 과세 여부(영 §163⑩1호)·소득처분은 이력에 없는 사실이라 비워 둔다.
+- **제외 규칙**: 반대 방향 · §35③ 과세제외 거래(`bargExcluded`, 양도세 엔진은 그 전제를 모른다) · 시가 0·비숫자·16자리 이상 · 특수관계 여부가 boolean이 아닌 손상 레코드 — 던지지 않고 건수 고지. 과세요건 미충족 이력은 후보(시가 재사용).
+- **UI**: `components/calc/shared/BargainGiftHistoryModal.tsx`(5상태: 로딩·오류·빈·후보·고지) · `BargainGiftHistoryPicker.tsx`(`<Button variant="modalLauncher">` + 출처 배지). 부동산 `RelatedPartySalePriceSection`·`RelatedPartyAcqPriceSection`(카드 맨 위, 구조 범위 밖이면 없음) · 주식 `RelatedPartyPriceBlock`(섹션이 그려질 때만).
+- **출처 메타**: 폼 상태 옵션 필드 `rpSaleHistorySource`·`rpAcqHistorySource`(부동산) · `transferHistorySource`·`acqHistorySource`(주식), `{id,title}`. 상대방·시가·정당한 사유를 직접 고치면 같은 patch에서 `undefined`로 지운다(onChange 핸들러 — effect 미러링 없음). 증여세 과세 여부·소득처분 칸은 이력으로 채우지 않으므로 고쳐도 배지는 남는다.
+
+### V-29 실측
+`DeemedGiftCalculator`는 `inputData = 폼 전체(DeemedFormState)`, `resultData = 엔진 결과(DeemedGiftResult)`를 저장한다(`useAutoSaveCalculation`). 후보 판별 필드는 `inputData.type`·`resultData.type === "bargain_transfer"`, 값은 `bargMarketValue`(문자열)·`bargPrice`·`bargRelated`·`bargType`·`bargJustifiable`·`bargExcluded`이고 `resultData.deemedGiftValue`·`applied`. 필드명은 `satisfies Record<string, keyof DeemedFormState>`로 고정해 폼 정의가 바뀌면 컴파일이 깨진다. anchor 레코드는 실제 경로(폼 → `buildDeemedGiftInput` → `calcBargainTransferGift`)로 만든다.
+
+### 14지점 (이번 PR)
+- ①②③: 출처 메타 옵션 필드(initial은 undefined) · normalize는 `{id,title}` 문자열 쌍만 통과.
+- ④⑬: 변환이 키를 골라 싣는다 → 출처 메타는 요청 본문에 없다(anchor로 부동산·주식 본문 문자열 단언).
+- ⑤: 모달·런처·배지. ⑥⑦⑧: 변경 없음(메타라 사이드바·결과·validate 대상 아님). ⑨⑩⑪⑫⑭: 변경 없음(엔진 미도달 — grep `HistorySource` 0건).
+
+### anchor
+- `__tests__/calc/bargain-gift-history.anchor.test.ts`(16) · `__tests__/components/bargain-gift-history-picker.test.tsx`(14). 뮤테이션(방향 반전 · 과세제외 무시 · 정당한 사유 반전 · 구조 게이트 제거 · 배지 미삭제(부동산·주식))이 각각 실패로 잡힌다.
+
+### 남은 것
+- 법인 상대방은 증여이익 계산기가 구분하지 않아 개인으로 채운다 — 모달 고지로 알린다. 브라우저·E2E 확인은 하지 않았다(컴포넌트 테스트까지).

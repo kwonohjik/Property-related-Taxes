@@ -16,6 +16,8 @@ import { rpCounterpartyOf } from "@/lib/stores/calc-wizard-asset-related-party-p
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import type { RadioCardOption } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { BargainGiftHistoryPicker } from "@/components/calc/shared/BargainGiftHistoryPicker";
+import type { RelatedPartyPrefill } from "@/lib/calc/bargain-gift-history";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import type {
   RelatedPartyCounterparty,
@@ -77,6 +79,15 @@ export function RelatedPartySalePriceSection({ asset, onChange, isPrimary }: Pro
   const structure = scope.commonIssue;
   const evalIssue = scope.evaluation?.issues.find((i) => SALE_KEYS.includes(i.path) && !REQUIRED_CODES.has(i.code));
   const adj = structure ? undefined : scope.evaluation?.sale;
+  // 이력으로 채운 값(상대방·시가·정당한 사유)을 사용자가 직접 고치면 출처 배지를 지운다(onChange 핸들러 — effect 미러링 아님)
+  const edit = (patch: Partial<AssetForm>) => onChange({ ...patch, rpSaleHistorySource: undefined });
+  const pick = (p: RelatedPartyPrefill) =>
+    onChange({
+      rpSaleCounterparty: p.counterparty,
+      rpSaleMarketValue: p.marketValue,
+      ...(p.justifiableReason ? { rpSaleJustifiableReason: p.justifiableReason } : {}),
+      rpSaleHistorySource: p.source,
+    });
 
   if (structure && cp === "none") {
     return (
@@ -94,11 +105,12 @@ export function RelatedPartySalePriceSection({ asset, onChange, isPrimary }: Pro
       className="space-y-3"
     >
       <div data-testid="rp-sale-section" className="space-y-3">
+        {!structure && <BargainGiftHistoryPicker side="sale" source={asset.rpSaleHistorySource} onPick={pick} />}
         <CounterpartyRadio
           name="rpSaleCounterparty"
           tone="emerald"
           value={cp}
-          onChange={(v) => onChange({ rpSaleCounterparty: v })}
+          onChange={(v) => edit({ rpSaleCounterparty: v })}
           options={COUNTERPARTY_OPTIONS}
           dataField="rpSaleCounterparty"
           ariaLabel="양도 거래 상대방"
@@ -113,7 +125,7 @@ export function RelatedPartySalePriceSection({ asset, onChange, isPrimary }: Pro
             <CurrencyInput
               label="양도 당시 시가 (원)"
               value={asset.rpSaleMarketValue ?? ""}
-              onChange={(v) => onChange({ rpSaleMarketValue: v })}
+              onChange={(v) => edit({ rpSaleMarketValue: v })}
               required
               hint={SALE_MARKET_HINT[cp === "related_corp" ? "related_corp" : "other"]}
               data-field="rpSaleMarketValue"
@@ -125,7 +137,7 @@ export function RelatedPartySalePriceSection({ asset, onChange, isPrimary }: Pro
                 tone="emerald"
                 label="거래관행상 정당한 사유 (상증법 §35②)"
                 value={asset.rpSaleJustifiableReason ?? ""}
-                onChange={(v) => onChange({ rpSaleJustifiableReason: v })}
+                onChange={(v) => edit({ rpSaleJustifiableReason: v })}
                 options={REASON_OPTIONS}
                 dataField="rpSaleJustifiableReason"
               />
