@@ -17,7 +17,10 @@ import type {
 } from "./types/building-standard-price.types";
 import { resolveStructureIndex } from "./data/building-standard-price";
 import { resolveUsageLabel } from "./data/building-standard-price";
+import { resolveUsageIndex } from "./data/building-standard-price";
 import { findUsageNoByLabel } from "./data/building-standard-price";
+import { getPriorUsageLink } from "./data/building-standard-price";
+import { resolveDeterminatePriorUsageNo } from "./data/building-standard-price";
 import { TRANSFER } from "./legal-codes/transfer";
 import {
   BUILDING_STD_PRICE_LEGAL_BASIS_TRANSFER,
@@ -108,17 +111,17 @@ function acqBaseConversionOf(bd: BuildingStdPriceBreakdown, floorArea: number) {
 /**
  * 취득전기(취득연도−1) 용도번호 해석 — 소득세법 시행규칙 §80②2호 「당해양도자산」의 기준시가.
  *
- * 용도번호 체계는 연도군별로 재편된다(항목이 삽입되면 그 뒤 번호가 한 칸씩 밀린다).
- * 같은 번호를 전년도 표에서 그대로 읽으면 **인접한 다른 용도의 지수**가 적용되므로,
- * 취득연도 용도의 **동명 항목**을 전년도 표에서 찾아 그 번호를 쓴다
- * (설계문서 building-standard-price.engine.design.md:203-204).
- * 실측(2026-08-26): 전수 1,341조합 중 지수까지 달라지는 조용한 오산 208건이 이 매칭으로 해소된다.
- *
- * 동명 항목이 없으면 종전대로 같은 번호를 쓰되 **경고를 남긴다**. 검증 오류로 막지 않는 이유는 둘이다.
- *   ① 무매칭 95건의 상당수는 번호는 그대로이고 표기만 바뀐 것이라 같은-번호 fallback 이 오히려 맞다
- *      (2010 #3 「다가구주택…」→「다가구…」 — 지수 100 동일).
- *   ② `prevUsageNo` 입력 위젯이 저장소에 없어 차단하면 사용자가 해소할 수단이 없다(dead-end).
- * 용도 대응표는 국세청 「건물 기준시가 계산방법」 고시에 있으나 **고시 본문 미확인**이다.
+ * 용도번호 체계는 연도군별로 재편된다(항목 삽입·분할·통합·문구 변경). 같은 번호를 전년도 표에서 그대로 읽으면
+ * **인접한 다른 용도의 지수**가 적용되므로 아래 순서로 전년 용도를 찾는다.
+ *   ① 고시 대조 대응표(`PRIOR_USAGE_LINKS`) — 전년 표에 표시명이 같은 행이 없는 106개 행 전부를 고시 원문으로
+ *      대조해 정한 것. 전년 대응이 **하나로 정해지면**(1개, 또는 여러 개이되 지수가 같음) 그 번호를 쓴다.
+ *      고시가 대응을 명시하지 않아 문구 대조로 읽은 행(`interpretive`)은 확인 안내를 남긴다.
+ *   ② 동명 항목 — 취득연도 용도의 표시명이 전년 표에 정확히 같은 행(설계문서 engine.design.md:203-204).
+ *   ③ 같은 번호 fallback + **경고**. 이 길로 오는 것은 ①에서 **하나로 정해지지 않는 행**(전년이 여러 행인데 지수가
+ *      달라 건물의 실제 용도에 따라 갈리는 행, 전년 대응이 없는 신설 용도)뿐이다 — 자동으로 고르지 않고 후보를 알린다.
+ *      검증 오류로 막지 않는 이유는 `prevUsageNo` 입력 위젯이 화면에 없어 사용자가 해소할 수단이 없기 때문이다(dead-end).
+ * 근거 문서: docs/00-pm/building-std-usage-crosswalk-2026-12.md. 표시명이 같아 ②로 통과하지만 대응 범위가 바뀐 행
+ * (예: 2015 #11·#15·#20)은 ①에 없다 — 문서의 「미등재 후속」.
  */
 function resolvePrevUsageNo(
   acquisitionYear: number,
@@ -129,13 +132,40 @@ function resolvePrevUsageNo(
   const label = resolveUsageLabel(acquisitionYear, acqUsageNo);
   if (label === undefined) return acqUsageNo;
 
+  // ① 고시 대조 대응표
+  const link = getPriorUsageLink(acquisitionYear, acqUsageNo);
+  if (link) {
+    const determinate = resolveDeterminatePriorUsageNo(acquisitionYear, link);
+    if (determinate !== undefined) {
+      if (link.interpretive) {
+        warnings.push(
+          `취득전기(${prevYear}년) 용도는 고시가 대응을 명시하지 않아 문구 대조로 #${determinate}(「${resolveUsageLabel(prevYear, determinate)}」)로 읽었습니다. 확인이 필요합니다.`,
+        );
+      }
+      return determinate;
+    }
+  }
+
+  // ② 동명 항목
   const match = findUsageNoByLabel(prevYear, label);
   if (match !== undefined) return match;
 
+  // ③ 같은 번호 fallback + 경고
   const prevLabel = resolveUsageLabel(prevYear, acqUsageNo);
-  if (prevLabel !== undefined && prevLabel !== label) {
+  if (link) {
+    const candidates =
+      link.prev.length === 0
+        ? "전년 고시에 대응하는 용도가 없습니다(신설)"
+        : `전년 고시상 후보는 ${link.prev
+            .map((p) => `#${p}(「${resolveUsageLabel(prevYear, p)}」 지수 ${resolveUsageIndex(prevYear, p)})`)
+            .join(" · ")}이며 건물의 실제 용도에 따라 다릅니다`;
     warnings.push(
-      `취득전기(${prevYear}년) 용도지수표에 「${label}」과 동명인 항목이 없어 같은 번호 #${acqUsageNo}(「${prevLabel}」)의 지수를 적용했습니다. 용도 대응이 다르면 취득전기 용도번호를 직접 지정하세요.`,
+      `취득전기(${prevYear}년) 용도가 하나로 정해지지 않습니다 — ${candidates}. ` +
+        `임시로 같은 번호 #${acqUsageNo}${prevLabel !== undefined ? `(「${prevLabel}」)` : ""}의 지수를 적용했으니 확인이 필요합니다.`,
+    );
+  } else if (prevLabel !== undefined && prevLabel !== label) {
+    warnings.push(
+      `취득전기(${prevYear}년) 용도지수표에 「${label}」과 동명인 항목이 없어 같은 번호 #${acqUsageNo}(「${prevLabel}」)의 지수를 적용했습니다. 용도 대응이 다르면 확인이 필요합니다.`,
     );
   }
   return acqUsageNo;

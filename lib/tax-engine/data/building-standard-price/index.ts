@@ -93,6 +93,15 @@ export {
   listUsageOptions,
 } from "./usage-index";
 
+// D3b 용도번호 연도 간 대응(취득전기 용도 해석) — 고시 대조 결과
+export {
+  PRIOR_USAGE_LINKS,
+  getPriorUsageLink,
+  resolveDeterminatePriorUsageNo,
+  type PriorUsageLink,
+  type PriorUsageRelation,
+} from "./usage-prior-year-links";
+
 // D6 산정기준율
 export { ACQ_BASE_RATE, ACQ_BASE_RATE_MAX_ACQ_YEAR, resolveAcqBaseRate } from "./acq-base-rate";
 
