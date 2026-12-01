@@ -739,7 +739,32 @@ describe("suggestCohabitHouseCandidates", () => {
     expect(r.isApplicable).toBe(false);
   });
 
-  it("standardPrice 0 또는 미입력 → 후보 제외", () => {
+  // §23의2① 「상속주택가액」 = 상속재산 평가액 — deriveCohabitHouseStdPrice(C-7·C-8)와 같은 기준
+  it("시가만 입력 (3억) → 후보 포함 · houseValue 3억", () => {
+    const heirs = [heir({ id: "h1", relation: "child", isCohabitant: true })];
+    const items = [
+      asset({ id: "a1", category: "real_estate_apartment", marketValue: 300_000_000 }),
+    ];
+    const r = suggestCohabitHouseCandidates(items, heirs, "2026-06-06");
+    expect(r.candidates).toEqual([{ itemId: "a1", name: expect.any(String), houseValue: 300_000_000 }]);
+    expect(r.isApplicable).toBe(true);
+  });
+
+  it("시가 5억 + 기준시가 3억 → houseValue 5억 (시가 우선)", () => {
+    const heirs = [heir({ id: "h1", relation: "child", isCohabitant: true })];
+    const items = [
+      asset({
+        id: "a1",
+        category: "real_estate_building",
+        marketValue: 500_000_000,
+        standardPrice: 300_000_000,
+      }),
+    ];
+    const r = suggestCohabitHouseCandidates(items, heirs, "2026-06-06");
+    expect(r.candidates[0]?.houseValue).toBe(500_000_000);
+  });
+
+  it("평가액 0 또는 미입력(시가·기준시가 모두 없음) → 후보 제외", () => {
     const heirs = [heir({ id: "h1", relation: "child", isCohabitant: true })];
     const items = [
       asset({ id: "a1", category: "real_estate_apartment" }),  // standardPrice undefined
