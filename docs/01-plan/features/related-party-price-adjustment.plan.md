@@ -690,7 +690,7 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 | ⑥ 사이드바 | `transfer-per-asset-summary-related-party.ts` → `transfer-per-asset-summary.ts`(조정 후 양도가액·취득가액 · 조정 없으면 종전 값) · `acqNote` 문구 |
 | ⑧ validate | `transfer-tax-validate-related-party-price.ts` → `transfer-tax-validate-asset.ts` 한 줄(첫 자산) · `multi-transfer-tax-validate.ts` |
 | ⑬ body spread | `callTransferTaxAPI` ← `buildTransferTaxRequestBody` 끝 `...buildRelatedPartyPricePayload(primary)` |
-| ⑦ 결과 | **PR-5** |
+| ⑦ 결과 | PR-5 완료(아래 「PR-5 구현 기록」) |
 | ⑨⑩⑪⑫⑭ | PR-2 완료(이번 PR 무변경) |
 - 400 응답 한국어 라벨: `transfer-tax-error-format.ts`에 rp 키 10개 추가(와이어 경로 노출 방지).
 - `computeTransferSummary`(`calc-wizard-store.ts`)는 화면 소비처가 없어(components/calc/transfer/CLAUDE.md) 바꾸지 않았다.
@@ -711,3 +711,28 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 ### PR-4 리뷰 반영 (2026-12-02)
 - 고침(안내·문구, 세액 불변): 양도측 시가 hint를 상대방별로 분리 — 특수관계법인(§96③1호)은 「법인세법 §52에 따른 시가」, 그 밖은 상증법 §60~§66(소득세법 MST 280405 §96③ 원문 대조) · 취득측 안내를 특수관계법인이면 「법인세법 §67 처분금액은 계산에서 더합니다」로(증여재산가액 아님) · 「모름」 고지 중복 제거(leaf 문구가 이미 확인 필요를 담으면 생략) · `ScopeNote`를 `ToneCard`로 · 시가 칸 이름을 「양도 당시 시가」·「취득 당시 시가」로 구분 · 옵션 문구 「§96③2호 가목」 → 「§96③2호」(가목·나목 구분은 2026.1.1. 시행분부터라 2017~2025 양도분에 맞지 않음).
 - 안 고침(사용자 판단): ① Q-3 승인안 「2호 나목(2026.1.1. 이후 비특수관계 법인 + 소득처분) ⑧ 차단 + 안내」 미구현 — 상대방이 법인인지 판별할 칸을 새로 둘지·안내만 할지 결정 필요 ② 취득측 특수관계법인의 시가 칸이 계산에 쓰이지 않는데 leaf(`related-party-price-adjustment.ts`)가 필수로 요구 — PR-1/PR-2 계약(leaf·⑫·⑧ 동시 변경) 문제라 이 PR에서 바꾸지 않음. 화면은 hint로 「계산에 쓰이지 않음」을 알린다.
+
+## PR-5 구현 기록 — 양도세 결과 카드·신고서·계산 내역서·PDF ⑦ (2026-12-02)
+
+### 구현 요지
+- **표시 문구 정본**: `lib/tax-engine/related-party-price-display.ts`(순수) — 엔진 echo(`relatedPartyPriceAdjustment`)를 한국어 풀어쓰기 산식으로 바꾼다. 카드·신고서 주석·계산 내역서·PDF가 같은 문장을 쓴다(값을 다시 계산하지 않는다). 주식 UI(PR-6)도 같은 leaf를 쓸 수 있다.
+  - 2호: 「양도가액 650,000,000 = 거래대가 1,000,000,000 − 증여재산가액 350,000,000」 · 1호: 「양도가액 300,000,000 = 법인세법 §52에 따른 시가 300,000,000 (거래대가 500,000,000을 시가로 대체)」 · 취득측: 「취득가액 350,000,000 = 거래대가 100,000,000 + 증여재산가액 250,000,000」(⑩2호는 「+ 법인세법 §67 소득처분 금액」).
+- **결과 카드**: `RelatedPartyPriceAdjustmentCard`(양도측 emerald · 취득측 amber `ToneCard`)를 `TransferTaxResultView` 「확인이 필요한 사항」 카드 바로 아래에 둔다. 산식 · 근거 칩(조문) · 접힘 상세(시가·거래대가·차액·공제·증여재산가액, 금액 칸 `font-mono tabular-nums` 우측정렬). 상세는 print-only-css-toggle(`hidden print:block`, 버튼 `print:hidden`).
+  - 「모름」으로 조정하지 않은 쪽은 카드에 한 줄(거래대가 그대로)만 쓰고, `[양도측]/[취득측]` 확인 필요 고지는 기존 `warnings` 카드가 맡는다(화면에 한 번만).
+- **신고서 양식 표 · 계산 내역서**: 엔진은 route가 치환한 값으로 계산하지만 두 표시는 폼의 거래대가를 읽어 양도가액 칸이 조정 전 값이었다(PR-4 브라우저 확인). `relatedPartySaleDisplayPrice`를 `FilingFormTableHelpers.buildRows` · `DetailedStatementHelpers` · 결과뷰 `receiveOnlyDisplay` 세 곳에 끼워 조정값을 쓴다. 취득가액 칸은 「양도가액 − 양도차익 − 필요경비」 역산이라 함께 맞는다.
+  - 신고서 양도가액·취득가액 칸은 **조정값 기재**, 행 주석에 거래대가·증여재산가액 산식과 근거 조문을 부기한다(Q-10). 계산 내역서 양도가액 줄의 근거 문구는 「사용자 입력」 대신 조정 산식, 취득가액 줄은 실가 문구 뒤에 조정 산식을 덧붙인다.
+- **PDF**: 화면 신고서 표 행(`buildSingleFilingHeadPdfRows`)이 같은 값·주석을 싣는다. 머리 행 주석에 산식이 없는 호출(이력 PDF 등)과 미적용(모름 포함 — PDF는 `warnings`를 싣지 않는다)은 `TransferSection`이 줄을 직접 쓴다.
+- **V-21 해소(이력 resultData)**: echo는 숫자·문자열·배열뿐(Date 없음)이라 JSON·구조화 복제 왕복에 안전하다. 옛 결과(필드 없음)는 카드·주석·PDF 줄이 모두 사라진다 — 테스트로 고정.
+- **V-20(서식 양도가액 란 기재 방식)**: 확인 필요 — 별지 제84호서식 작성방법 원문은 이번에 조회하지 않았다. 칸 값은 조정값, 거래대가는 행 주석으로 밝히는 Q-10 추천안을 그대로 구현했다(서식 칸 번호·행 구성 불변).
+
+### 14지점 (이번 PR)
+- ⑦ 결과: 카드 · 신고서 표 · 계산 내역서 · PDF — 완료. ①~⑥⑧ · ⑨~⑭ 무변경(PR-2·4 완료분). 주식 ⑦은 PR-6.
+- 다건·일괄 결과뷰는 v1에서 상대방 선택을 막으므로(⑧·⑫) 카드·표시 변경 대상이 아니다.
+
+### anchor
+- `__tests__/components/related-party-price-result.test.tsx`(16) — 실제 route 응답으로 Y·X·C·모름·미사용을 결과뷰·PDF 섹션에서 실측. 뮤테이션 7종(표시가 무시 · 카드 미렌더 · 명세서 양도가액 산식 · PDF 뷰 · 신고서 주석 · 취득 산식 · 신고서 양도가액 override) 모두 실패로 잡힘.
+
+
+### PR-5 리뷰 반영 (2026-12-02)
+- 고침(표시, 세액 불변): ① 근거 조문을 호 단위(「소득세법 §96 ③ 2호」)로 — 2호의 가목·나목 구분은 2026.1.1. 시행본(MST 280405)부터이고 2025.1.1. 시행본(MST 267581)에는 목이 없다. leaf `appliedLaws`·`lawRef`·`RELATED_PARTY_SALE_GIFT_TAX_NOTICE`·표시 정본이 같은 호 단위 표기를 쓴다(카드·신고서 주석·계산 내역서·PDF 4곳 동시). `SEC96_3_CLAUSE2_GA` 상수는 manifest 등록분이라 남긴다(2026 이후 가목 분기 도입 시 사용). ② PDF에 화면 「확인이 필요한 사항」의 가격 조정 고지 2종(증여세 과세 확인 · §101① 반대 방향)을 싣는다. ③ 카드 제목 법령을 `RELATED_PARTY_PRICE` 상수로(칩과 표기 일치). ④ 미적용 한 줄의 줄표 중복 제거 · 계산 내역서 양도가액 줄 `legalBasis`를 적용 시 조정 근거로.
+- 안 고침: 펼치기 버튼 두 개의 접근 가능한 이름 동일(nit 3) — 공용 `ExpandToggleButton`의 기존 패턴(`aria-expanded` 있음). V-20(별지 제84호서식 작성방법) 미조회 — 확인 필요 유지.

@@ -10,6 +10,8 @@
 import { donorBuiltPenaltyFilingNote, resultDonorBuiltEcho } from "@/lib/tax-engine/transfer-tax-carryover-donor-display";
 import { resultSelfBuiltEchoes, selfBuiltPenaltyFilingNote } from "@/lib/tax-engine/transfer-tax-self-built-display";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
+import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
+import { relatedPartySaleDisplayPrice } from "@/lib/tax-engine/related-party-price-display";
 import { separateAcqFilingNotes } from "@/components/calc/results/mixed-use/mixed-use-separate-acq-text";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
@@ -129,9 +131,14 @@ export function buildRows(
   // 양도가액 표시 — 지분 모드(자산 1건 + ratio < 1.0) 방어적 처리:
   //   form.contractTotalPrice는 100% 기준값이므로, 자산이 지분이라면 × ratio 적용해서 본 자산의 지분분 표시.
   //   F4-1 검증으로 본 케이스는 차단되지만, 단독 모드(ratio=1.0)는 무영향이므로 안전한 방어 코드로 유지.
+  // 특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 조정 후 양도가액을 쓴다 — 폼의 거래대가가 아니다.
+  // 취득가액 칸은 아래에서 「양도가액 − 양도차익 − 필요경비」로 역산하므로 이 값이 맞으면 조정된 취득가액(영 §163⑩)도 맞게 나온다.
   const rawTotalPrice =
     transferPriceOverride ??
-    parseAmount(formData?.contractTotalPrice || primary?.actualSalePrice || "0");
+    relatedPartySaleDisplayPrice(
+      result.relatedPartyPriceAdjustment,
+      parseAmount(formData?.contractTotalPrice || primary?.actualSalePrice || "0"),
+    );
   const ownRatio = ownershipRatioOfAsset(primary);
   // receiveOnly(사례 46) — 신고단위 양도가액·양도일은 청산금 분 단독이다(집행기준 100-166-10).
   // ④ API 변환(`transfer-tax-api.ts:332`·`:341`)과 같은 규칙을 ⑦ 표시에 적용한다.
@@ -669,6 +676,14 @@ export function buildRows(
   setNum("localCalculatedTax", "total", result.localIncomeTax);
   setNum("localReduction", "total", 0);
   setNum("localDeterminedTax", "total", result.localIncomeTax);
+
+  // 특수관계인 가격 조정(소득세법 §96③ · 영 §163⑩) — 칸 값은 조정 후 값이다. 거래대가·증여재산가액을 행 주석으로 밝힌다(계획서 Q-10 · 새 수를 만들지 않는다).
+  for (const view of relatedPartyPriceViews(result.relatedPartyPriceAdjustment)) {
+    if (!view.applied || !view.formula) continue;
+    const key = view.side === "sale" ? "transferPrice" : "acquisitionPrice";
+    const prev = roseNotesMap[key]?.total;
+    setRoseNote(key, "total", `${prev ? `${prev} / ` : ""}${view.formula} — ${view.law}`);
+  }
 
   // 단건 — shortTermNote 산출세액 행 주석 (부수토지 일체과세 등 특수 세율)
   const singleTaxNotes: Record<ColumnKey, string> | undefined =

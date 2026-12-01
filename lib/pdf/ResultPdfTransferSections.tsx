@@ -57,6 +57,8 @@ import {
   splitCarryoverView,
 } from "@/lib/tax-engine/transfer-tax-split-carryover-display";
 import { lthdRateShownInPdf } from "./lthd-rate-label";
+import { relatedPartyPriceViews } from "@/lib/tax-engine/related-party-price-display";
+import { buildRelatedPartyWarnings } from "@/lib/tax-engine/related-party-price-notices";
 
 // ─── 세금 유형별 상세 섹션 ────────────────────────────────────────
 
@@ -151,6 +153,11 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
     const v = selfBuiltPenaltyView(echo);
     return v ? [{ label, view: v }] : [];
   });
+  const relatedPartyEcho = r.relatedPartyPriceAdjustment as Parameters<typeof relatedPartyPriceViews>[0];
+  const relatedPartyViews = relatedPartyPriceViews(relatedPartyEcho);
+  // PDF 는 warnings 를 싣지 않는다 — 화면 「확인이 필요한 사항」의 가격 조정 고지(증여세 확인·§101① 반대 방향)를 여기서 밝힌다.
+  // 「[양도측]/[취득측]」 모름 고지는 위 미적용 줄(statusLine)이 같은 사유를 이미 담는다.
+  const relatedPartyNotices = relatedPartyEcho ? buildRelatedPartyWarnings(relatedPartyEcho).filter((w) => !w.startsWith("[")) : [];
   return (
     <>
       <Text style={s.sectionTitle}>신고서 양식</Text>
@@ -158,6 +165,16 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
       <View style={s.table}>
         {num(r.transferPrice) !== undefined && (<View style={s.row}><Text style={s.lbl}>양도가액</Text><Text style={s.val}>{fmt(r.transferPrice)}</Text></View>)}
         {num(r.acquisitionPrice) !== undefined && (<View style={s.row}><Text style={s.lbl}>취득가액</Text><Text style={s.val}>{fmt(r.acquisitionPrice)}</Text></View>)}
+        {/* 특수관계인 가격 조정(소득세법 §96③ · 영 §163⑩) — 위 두 칸은 조정 후 값이다. 화면 카드·신고서 주석과 같은 문구 정본(`relatedPartyPriceViews`).
+            적용 산식은 아래 신고서 머리 행 주석(`headRows`)에 이미 실려 있으면 다시 쓰지 않는다. 미적용(모름 포함)은 PDF에 warnings 가 없어 여기서 밝힌다. */}
+        {relatedPartyViews.filter((v) => !(v.applied && v.formula && headRows?.some((h) => h.note?.includes(v.formula!)))).map((v) => (
+          <View key={`rp-${v.side}`} style={s.row}>
+            <Text style={s.lblSub}>{v.applied && v.formula ? `※ ${v.formula} — ${v.law}` : `※ ${v.title}: ${v.statusLine}`}</Text>
+          </View>
+        ))}
+        {relatedPartyNotices.map((w, i) => (
+          <View key={`rp-notice-${i}`} style={s.row}><Text style={s.lblSub}>※ {w}</Text></View>
+        ))}
         {/* 화면 신고서 표와 같은 값·주석(`buildFilingHeadPdfRows`) */}
         {headRows?.map((row, i) => (
           <Fragment key={`head${i}`}>
