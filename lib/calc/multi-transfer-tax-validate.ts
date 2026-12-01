@@ -23,6 +23,8 @@ import { isMultiSupportedNewHousingReduction } from "./multi-transfer-support-me
 import { multiRosterBlockMessage } from "./multi-roster-parity";
 import { isForeignRealEstateForm } from "./transfer-foreign-scope";
 import { MULTI_FOREIGN_UNSUPPORTED_MESSAGE } from "./transfer-foreign-messages";
+import { MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE } from "./related-party-price-scope";
+import { rpCounterpartyOf } from "@/lib/stores/calc-wizard-asset-related-party-price";
 import { foreignCompletionPercent } from "./transfer-tax-validate-foreign";
 
 /**
@@ -134,6 +136,10 @@ export function validateMultiSupportedMode(form: PropertyItem["form"]): string |
 
   if (a.assetKind === "redevelopment_apt") {
     return MULTI_REDEVELOPMENT_UNSUPPORTED_MESSAGE;
+  }
+  // 특수관계인 가격 조정(§96③·영 §163⑩) — 다건 ④·⑭는 이 입력을 옮기지 않는다(⑫ `MULTI_REJECT_RULES`와 같은 문구). 값을 두고 계산하면 조정 없이 거래대가로 계산된다.
+  if (rpCounterpartyOf(a.rpSaleCounterparty) !== "none" || rpCounterpartyOf(a.rpAcqCounterparty) !== "none") {
+    return MULTI_RELATED_PARTY_PRICE_UNSUPPORTED_MESSAGE;
   }
   // 의제취득일 전 매수 §176조의2④ — 단건과 같은 카드가 뜨지만 다건 ④·⑭는 그 입력을 옮기지 않는다(Q-11 b · 서버 `MULTI_REJECT_RULES`와 같은 문구)
   if (isPreDeemedPurchaseAsset(a)) return MULTI_PRE_DEEMED_PURCHASE_UNSUPPORTED_MESSAGE;

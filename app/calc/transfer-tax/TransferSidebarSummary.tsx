@@ -58,7 +58,7 @@ export function TransferSidebarSummary({ summary }: { summary: TransferPerAssetS
             )}
             {renderSidebarAmount("양도가액", row.salePrice, row.salePending, saleNote)}
             {/* 라벨은 자산 종류별 표시 범위에 따라 갈린다 — 재개발·입주권은 「인가전 분 취득가액」 */}
-            {renderSidebarAmount(row.acqLabel, row.acqPrice, row.acqPending)}
+            {renderSidebarAmount(row.acqLabel, row.acqPrice, row.acqPending, row.acqNote)}
             {renderSidebarAmount("필요경비", row.expense, row.expensePending)}
             {/* 공제·감면 사항 라벨은 항상 표시 (감면 없으면 «-») */}
             <div className="border-t pt-1.5">

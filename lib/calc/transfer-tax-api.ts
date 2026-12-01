@@ -8,6 +8,7 @@
 
 import { inheritedPresalePayload } from "./unsold-98-inherited-presale";
 import { buildPreDeemedPurchasePayload } from "./transfer-pre-deemed-purchase-form";
+import { buildRelatedPartyPricePayload } from "./related-party-price-payload";
 import { sellingHouseStdPricePayload } from "@/lib/calc/selling-std-price-scope";
 import { buildExemptionProvisoPayload } from "./exemption-proviso-payload";
 import { depreciationSupport } from "./depreciation-scope";
@@ -118,7 +119,11 @@ export type TransferAPIResult = SingleTransferResult | BundledTransferResult | M
 
 /** 엔진이 이해하는 3종 assetKind (right_to_move_in / presale_right → housing) */
 
-export async function callTransferTaxAPI(formInput: TransferFormData): Promise<TransferAPIResult> {
+/**
+ * ④ 요청 본문 — 동기·순수. 가격 조정 범위 판정(⑤ 안내 · ⑥ 사이드바 · ⑧ validate — `related-party-price-form-scope.ts`)이
+ * **같은 본문**을 읽는다(계획서 related-party-price-adjustment §4.2 — 술어 단일 소스).
+ */
+export function buildTransferTaxRequestBody(formInput: TransferFormData): Record<string, unknown> {
   // 국외 폼을 국내 경로로 보내면 빈 국내 자산이 조용히 계산된다 — 국외는 `callForeignRealEstateAPI`(④)로만 간다.
   if (isForeignRealEstateForm(formInput)) throw new Error(FOREIGN_DOMESTIC_PATH_GUARD_MESSAGE);
   // 화면에 보이는 양도비만 싣는다 — 숨은 총 양도비·꺼진 자산 양도비를 비운다(O-9, ⑥과 같은 leaf).
@@ -746,7 +751,7 @@ export async function callTransferTaxAPI(formInput: TransferFormData): Promise<T
   };
 
   // ④ 역방향 — 토지를 건물보다 나중에 취득한 주택의 구간 입력은 토지 보유기간과 겹친 거주 개월만 싣는다(직접 입력은 엔진이 보유 개월로 상한). 위 body가 싣는 날짜·소유 축으로 판정한다.
-  return postTransferCalc<TransferAPIResult>({
+  return {
     ...body,
     ...buildLandHoldingResidencePayload(primary, {
       propertyType: body.propertyType,
@@ -754,7 +759,13 @@ export async function callTransferTaxAPI(formInput: TransferFormData): Promise<T
       selfOwns: splitPayload.selfOwns,
       buildingAcquisitionDate: body.acquisitionDate,
     }),
-  });
+    // ⑬ 특수관계인 가격 조정(§96③·영 §163⑩) — 상대방을 고른 쪽만. 범위 밖이면 ⑧·⑫가 같은 술어로 막는다(키를 조용히 떼지 않는다).
+    ...buildRelatedPartyPricePayload(primary),
+  };
+}
+
+export async function callTransferTaxAPI(formInput: TransferFormData): Promise<TransferAPIResult> {
+  return postTransferCalc<TransferAPIResult>(buildTransferTaxRequestBody(formInput));
 }
 
 // 거주요건 판정 입력 빌드 — transfer-tax-api-residence.ts로 격리 (800줄 정책)

@@ -44,6 +44,17 @@ const FIELD_LABEL: Record<string, string> = {
   capitalExpenditure: "자본적 지출",
   depreciationAmount: "감가상각비",
   transferExpense: "양도비",
+  // 특수관계인 가격 조정(소득세법 §96③·영 §163⑩) — ⑧이 먼저 막지만 400이 도달해도 와이어 경로가 보이지 않게 한다
+  rpSaleCounterparty: "양도 거래 상대방",
+  rpSaleMarketValue: "양도 시가",
+  rpSaleJustifiableReason: "양도 거래관행상 정당한 사유",
+  rpSaleCorpDisposition: "양도 법인 소득처분 여부",
+  rpAcqCounterparty: "취득 거래 상대방",
+  rpAcqMarketValue: "취득 시가",
+  rpAcqJustifiableReason: "취득 거래관행상 정당한 사유",
+  rpAcqGiftTaxed: "취득 증여세 과세 여부",
+  rpAcqCorpDisposition: "취득 법인 소득처분 여부",
+  rpAcqCorpDispositionAmount: "취득 법인 소득처분 금액",
 
   // 토지/건물 분리
   landAcquisitionDate: "토지 취득일",
