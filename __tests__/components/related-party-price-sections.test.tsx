@@ -88,6 +88,26 @@ describe("양도측 섹션", () => {
     expect(screen.getByTestId("rp-sale-preview").textContent).toContain("300,000,000");
   });
 
+  it("시가 평가 근거 hint는 상대방별 — 특수관계법인(1호)은 법인세법 §52 · 그 밖은 상증법 §60~§66 · 칸 이름은 양도 당시 시가", () => {
+    seed({ rpSaleCounterparty: "related_corp", actualSalePrice: "500000000" });
+    render(<Sale />);
+    expect(screen.getByRole("textbox", { name: /양도 당시 시가/ })).toBeTruthy();
+    expect(screen.getByTestId("rp-sale-section").textContent).toContain("법인세법 §52");
+    expect(screen.getByTestId("rp-sale-section").textContent).not.toContain("상증법 §60");
+    cleanup();
+    seed({ rpSaleCounterparty: "related_person", actualSalePrice: "500000000" });
+    render(<Sale />);
+    expect(screen.getByTestId("rp-sale-section").textContent).toContain("상증법 §60~§66");
+    expect(screen.getByTestId("rp-sale-section").textContent).not.toContain("법인세법 §52");
+  });
+
+  it("「모름」 고지는 한 번만 — 확인 필요가 두 번 나오지 않는다", () => {
+    seed({ rpSaleCounterparty: "unrelated", rpSaleMarketValue: "100000000", rpSaleJustifiableReason: "unknown", actualSalePrice: "500000000" });
+    render(<Sale />);
+    const text = screen.getByTestId("rp-sale-preview").textContent ?? "";
+    expect(text.split("확인 필요").length - 1).toBe(1);
+  });
+
   it("범위 밖 구조 + 해당 없음 → 입력칸 대신 이유 한 줄", () => {
     seed({ transferType: "burdened_gift" });
     render(<Sale />);
@@ -129,6 +149,15 @@ describe("취득측 섹션", () => {
     fireEvent.click(radio("rpAcqGiftTaxed", "증여세 과세받음"));
     expect(screen.getByTestId("rp-acq-preview").textContent).toContain("350,000,000");
     expect(screen.getByTestId("rp-acq-section").textContent).toContain("실제 지급한 대가만 입력");
+  });
+
+  it("안내 문구는 상대방별 — 특수관계법인은 법인세법 §67 처분금액(증여재산가액 아님) · 칸 이름은 취득 당시 시가", () => {
+    seed({ actualSalePrice: "800000000", acquisitionDate: "2020-01-01", rpAcqCounterparty: "related_corp" });
+    render(<Acq />);
+    const text = screen.getByTestId("rp-acq-section").textContent ?? "";
+    expect(screen.getByRole("textbox", { name: /취득 당시 시가/ })).toBeTruthy();
+    expect(text).toContain("법인세법 §67 처분금액은 계산에서 더합니다");
+    expect(text).not.toContain("증여재산가액은 계산에서 더합니다");
   });
 
   it("특수관계법인 → 소득처분 있음 → 처분금액 칸이 열린다", () => {

@@ -10,6 +10,7 @@
 import type { ReactNode } from "react";
 import { RadioCardGroup, type RadioCardOption } from "@/components/calc/inputs/RadioCardGroup";
 import type { ToggleCardTone } from "@/components/calc/inputs/ToggleCard";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { TONE, type Tone } from "@/components/calc/shared/tones";
 import { cn } from "@/lib/utils";
 import type {
@@ -117,7 +118,8 @@ export function RelatedPartyPreview({
   const finalLabel = sale ? "조정 후 양도가액" : "조정 후 취득가액";
   const contractLabel = sale ? "거래가액(양도가액 칸)" : "거래가액(취득가액 칸)";
   const notices: ReactNode[] = [];
-  if (adj.needsConfirmation) notices.push("「모름」으로 선택해 조정하지 않았습니다 — 확인 필요");
+  // leaf 문구(adj.message)가 이미 「확인 필요」를 담고 있으면 같은 고지를 두 번 보이지 않는다
+  if (adj.needsConfirmation && !adj.message?.includes("확인 필요")) notices.push("「모름」으로 선택해 조정하지 않았습니다 — 확인 필요");
   if (adj.reverseDirectionNotice) notices.push("특수관계인과 저가양도·고가양수 거래는 자동 반영하지 않습니다(소득세법 §101①) — 확인 필요");
   return (
     <div className={cn("rounded-md p-2.5 space-y-1.5", TONE[tone].chip)} data-testid={testId} data-applied={adj.applied || undefined}>
@@ -151,9 +153,10 @@ export function RelatedPartyPreview({
 /** 범위 밖 사유·입력 오류를 같은 톤으로 보이는 한 줄 */
 export function ScopeNote({ tone, title, children, testId }: { tone: Tone; title?: string; children: ReactNode; testId: string }) {
   return (
-    <div className={cn("rounded-lg border p-3 space-y-1", TONE[tone].card)} data-testid={testId}>
-      {title && <p className={cn("text-xs font-semibold", TONE[tone].title)}>{title}</p>}
-      <p className="text-caption text-muted-foreground">{children}</p>
+    <div data-testid={testId}>
+      <ToneCard tone={tone} title={title} bodyClassName="space-y-1">
+        <p className="text-caption text-muted-foreground">{children}</p>
+      </ToneCard>
     </div>
   );
 }

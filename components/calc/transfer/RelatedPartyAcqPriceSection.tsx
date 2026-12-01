@@ -121,14 +121,20 @@ export function RelatedPartyAcqPriceSection({ asset, onChange, isPrimary }: Prop
         {!structure && cp !== "none" && (
           <>
             <p className="text-caption text-muted-foreground">
-              취득가액 칸에는 실제 지급한 대가만 입력하세요 — 증여재산가액은 계산에서 더합니다.
+              {cp === "related_corp"
+                ? "취득가액 칸에는 실제 지급한 대가만 입력하세요 — 법인세법 §67 처분금액은 계산에서 더합니다."
+                : "취득가액 칸에는 실제 지급한 대가만 입력하세요 — 증여재산가액은 계산에서 더합니다."}
             </p>
             <CurrencyInput
-              label="시가 (원)"
+              label="취득 당시 시가 (원)"
               value={asset.rpAcqMarketValue ?? ""}
               onChange={(v) => onChange({ rpAcqMarketValue: v })}
               required
-              hint="취득 당시 시가 — 상증법 §60~§66에 따라 평가한 가액을 직접 입력합니다"
+              hint={
+                cp === "related_corp"
+                  ? "취득 당시 시가 — 특수관계법인에서 취득하면 처분금액을 더하므로 취득가액 계산에는 쓰이지 않습니다"
+                  : "취득 당시 시가 — 상증법 §60~§66에 따라 평가한 가액을 직접 입력합니다"
+              }
               data-field="rpAcqMarketValue"
               data-testid="rp-acq-market-value"
             />

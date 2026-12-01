@@ -31,8 +31,8 @@ const SALE_KEYS: readonly RelatedPartyBodyKey[] = ["rpSaleCounterparty", "rpSale
 const COUNTERPARTY_OPTIONS: RadioCardOption<RelatedPartyCounterparty>[] = [
   { value: "none", label: "해당 없음", description: "일반 거래 — 양도가액을 조정하지 않습니다" },
   { value: "related_corp", label: "특수관계법인", description: "특수관계인에 해당하는 법인에 양도 (소득세법 §96③1호)" },
-  { value: "related_person", label: "특수관계인(개인)", description: "배우자·친족 등 개인 특수관계인에게 양도 (§96③2호 가목)" },
-  { value: "unrelated", label: "특수관계인이 아닌 자", description: "그 밖의 제3자에게 양도 (§96③2호 가목 · 상증법 §35②)" },
+  { value: "related_person", label: "특수관계인(개인)", description: "배우자·친족 등 개인 특수관계인에게 양도 (§96③2호)" },
+  { value: "unrelated", label: "특수관계인이 아닌 자", description: "그 밖의 제3자에게 양도 (§96③2호 · 상증법 §35②)" },
 ];
 
 const REASON_OPTIONS: RadioCardOption<RelatedPartyJustifiableReason>[] = [
@@ -46,6 +46,12 @@ const DISPOSITION_OPTIONS: RadioCardOption<RelatedPartyFact>[] = [
   { value: "no", label: "처분금액 없음" },
   { value: "unknown", label: "모름" },
 ];
+
+/** 시가의 평가 근거는 상대방에 따라 다르다 — 1호(특수관계법인)는 법인세법 §52, 2호는 상증법 §60~§66 */
+const SALE_MARKET_HINT = {
+  related_corp: "양도 당시 시가 — 법인세법 §52에 따른 시가를 직접 입력합니다",
+  other: "양도 당시 시가 — 상증법 §60~§66에 따라 평가한 가액을 직접 입력합니다",
+} as const;
 
 /** 필수 입력 누락은 ⑧이 단계 이동 때 알린다 — 칸을 고르자마자 빨갛게 띄우지 않는다. */
 const REQUIRED_CODES = new Set([
@@ -105,11 +111,11 @@ export function RelatedPartySalePriceSection({ asset, onChange, isPrimary }: Pro
         {!structure && cp !== "none" && (
           <>
             <CurrencyInput
-              label="시가 (원)"
+              label="양도 당시 시가 (원)"
               value={asset.rpSaleMarketValue ?? ""}
               onChange={(v) => onChange({ rpSaleMarketValue: v })}
               required
-              hint="양도 당시 시가 — 상증법 §60~§66에 따라 평가한 가액을 직접 입력합니다"
+              hint={SALE_MARKET_HINT[cp === "related_corp" ? "related_corp" : "other"]}
               data-field="rpSaleMarketValue"
               data-testid="rp-sale-market-value"
             />
