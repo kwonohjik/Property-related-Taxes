@@ -39,6 +39,12 @@ interface Props {
   buttonLabel?: string;
   /** 호출 세목 고정 — 양도="transfer" / 상속·증여="inheritance_gift". 지정 시 세목 라디오 숨김 */
   lockedTaxType?: BuildingStdPriceFormState["taxType"];
+  /**
+   * 상속·증여 모드의 세목 구분 — 증여세 호출부(증여 재산 카드·부담부증여 ④)는 `"gift"`.
+   * 계산서 제목(「증여 건물 기준시가 계산」)·Ⅰ.구분 ○가 이 값에서 정해진다. 미지정이면 폼 기본값(상속).
+   * 호출부 계약이라 prefill 유무와 무관하게, 저장된 스냅샷의 옛 값보다 우선해 주입한다.
+   */
+  inheritanceGiftKind?: BuildingStdPriceFormState["inheritanceGiftKind"];
   /** 부모 자산 카드 소재지 prefill — 모달 이중입력 방지 */
   initialAddress?: AddressValue;
   /**
@@ -100,6 +106,7 @@ export function BuildingStdPriceModalButton({
   applyTimePoint,
   buttonLabel = "건물 기준시가 계산",
   lockedTaxType,
+  inheritanceGiftKind,
   initialAddress,
   snapshotKey,
   prefill,
@@ -148,6 +155,7 @@ export function BuildingStdPriceModalButton({
   const prefillForm: Partial<BuildingStdPriceFormState> = {
     // prefill 유무와 무관하게 주입 — 모드는 자동입력값이 아니라 호출부 계약이다
     ...(singleTimePoint ? { singleTimePoint } : {}),
+    ...(inheritanceGiftKind ? { inheritanceGiftKind } : {}),
     ...(prefill
     ? {
         ...(prefill.floorArea ? { floorArea: prefill.floorArea } : {}),

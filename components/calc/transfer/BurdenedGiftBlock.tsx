@@ -606,6 +606,7 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
               <BuildingStdPriceModalButton
                 buttonLabel="건물 기준시가 계산 (상속·증여)"
                 lockedTaxType="inheritance_gift"
+                inheritanceGiftKind="gift"
                 initialAddress={stdPriceAddress}
                 snapshotKey={`bsp-${asset.assetId}-bggift`}
                 prefill={{

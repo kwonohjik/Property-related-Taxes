@@ -36,6 +36,7 @@ import {
   PART_FEATURE_KEYS,
 } from "@/lib/tax-engine/data/building-standard-price/special-adjustment-rate";
 import type { SpecialAdjustmentFeatures } from "@/lib/tax-engine/types/building-standard-price.types";
+import { BuildingStdToneNote } from "./BuildingStdToneNote";
 
 /** 표시할 조정률 구분 범위 — all(단일) / building(I·II·III) / part(IV·V·VI·VII) */
 export type AdjustmentCategoryScope = "all" | "building" | "part";
@@ -265,10 +266,10 @@ export function AdjustmentRateModal({
         )}
 
         {showBuilding && !adjCtx.isResidential && floorArea <= 0 && (
-          <p className="rounded-md bg-amber-50 dark:bg-amber-950/30 px-2.5 py-1.5 text-xs text-amber-700 dark:text-amber-300">
+          <BuildingStdToneNote tone="amber">
             연면적이 아직 입력되지 않아 II구분 연면적 구간은 예상 조정률에 반영되지 않습니다. 실제 계산은
             입력된 연면적 기준으로 적용됩니다.
-          </p>
+          </BuildingStdToneNote>
         )}
 
         <div className="space-y-3">
@@ -316,13 +317,13 @@ export function AdjustmentRateModal({
           </FieldCard>
 
           <FieldCard label="II 연면적" hint="연면적은 본 계산 입력값을 자동 적용(주거용 미적용)">
-            <div className="rounded-md bg-violet-50/70 px-2.5 py-2 text-xs text-violet-800 dark:text-violet-200 dark:bg-violet-950/40">
+            <BuildingStdToneNote tone="violet">
               {adjCtx.isResidential
                 ? "주거용 건물 — 연면적 조정 미적용"
                 : floorArea > 0 && grossAreaNo !== undefined
                   ? `${floorArea.toLocaleString("ko-KR")}㎡ → ${ADJUSTMENT_FEATURE_LABEL[grossAreaNo]} (지수 ${grossAreaRate}) 자동 적용`
                   : "연면적 미입력 — 본 단계 입력값 기준 자동 적용"}
-            </div>
+            </BuildingStdToneNote>
           </FieldCard>
 
           <FieldCard
@@ -440,7 +441,7 @@ export function AdjustmentRateModal({
           )}
         </div>
 
-        <p className="rounded-md bg-violet-50/60 px-2.5 py-1.5 text-caption text-violet-700 dark:text-violet-300 dark:bg-violet-950/40">
+        <BuildingStdToneNote tone="violet" size="caption">
           {showBuilding && (
             <>II 구분(최고층수·연면적·지능형)은 <b>가장 높은 지수 1개</b>만 적용됩니다(중복 방지).</>
           )}
@@ -459,7 +460,7 @@ export function AdjustmentRateModal({
               적용 내역: {previewDesc}
             </>
           )}
-        </p>
+        </BuildingStdToneNote>
 
         <DialogFooter className="flex-row items-center justify-between sm:justify-between">
           <span className="text-sm font-semibold text-violet-700 dark:text-violet-300">

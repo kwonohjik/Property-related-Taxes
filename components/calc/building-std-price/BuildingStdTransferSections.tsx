@@ -22,6 +22,7 @@ import { ApartmentConversionSection } from "./ApartmentConversionSection";
 import { SectionCard } from "./BuildingStdSectionCard";
 import { type BuildingStdPriceFormState, transferYearVisible } from "@/lib/calc/building-std-price-form";
 import { usesPriorStdPriceSubstitute } from "@/lib/tax-engine/same-adjustment-period-std-price";
+import { BuildingStdToneNote } from "./BuildingStdToneNote";
 
 function YearSelect({
   years,
@@ -118,14 +119,11 @@ export function BuildingStdTransferSections({
         {/* 양도 전용 모드 — 취득 시점은 양도당시 기준시가 산정에 쓰이지 않는다.
             다만 §164⑧(취득연도 == 양도연도) 판정에 취득연도가 필요해 연도 칸만 남긴다. */}
         {transferOnly && (
-          <p
-            className="rounded-md bg-amber-100/60 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-200 dark:bg-amber-900/40"
-            data-testid="bsp-transfer-only-note"
-          >
+          <BuildingStdToneNote tone="amber" testId="bsp-transfer-only-note">
             {phd
               ? `${t2}당시 기준시가는 ${t2} 시점 정보만으로 산정됩니다. 취득연도가 ${t2}연도와 같아도 동일조정기간 환산(§164⑧)은 적용하지 않으므로, 아래 취득연도만 확인합니다.`
               : "양도당시 기준시가는 양도 시점 정보만으로 산정됩니다. 취득연도가 양도연도와 같은 경우에만 취득당시 기준시가를 환산해 쓰므로(소득령 §164⑧), 아래 취득연도만 확인합니다."}
-          </p>
+          </BuildingStdToneNote>
         )}
         <div className={transferOnly ? "" : "grid grid-cols-1 sm:grid-cols-2 gap-2"}>
           <FieldCard label="취득연도" stacked={!transferOnly}>
@@ -144,9 +142,9 @@ export function BuildingStdTransferSections({
           )}
         </div>
         {!transferOnly && acqYearIsPre2001 && !apartmentConv && (
-          <p className="rounded-md bg-violet-50 dark:bg-violet-950/30 px-2.5 py-1.5 text-xs text-violet-700 dark:text-violet-300">
+          <BuildingStdToneNote tone="violet">
             2000년 이전 취득 — 2001.1.1 ㎡당 금액 × 산정기준율로 환산됩니다. 구조·용도는 2001년 지수표 기준입니다.
-          </p>
+          </BuildingStdToneNote>
         )}
         {!transferOnly && !isMech && !apartmentConv && !composite && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
@@ -274,13 +272,13 @@ export function BuildingStdTransferSections({
           </FieldCard>
         </div>
         {sec1648Active && (
-          <p className="rounded-md bg-rose-50 dark:bg-rose-950/30 px-2.5 py-1.5 text-xs text-rose-700 dark:text-rose-300">
+          <BuildingStdToneNote tone="rose">
             {sameYear
               ? "취득연도와 같은 해 양도 — "
               : "동일조정기간 환산(§164⑧)을 적용하는 연도교차 양도 — "}
             양도당시 기준시가는 아래 §164⑧ 환산으로 산정되므로 양도당시 구조·용도·공시지가 입력이
             필요 없습니다.
-          </p>
+          </BuildingStdToneNote>
         )}
         {phd && sameYear && (
           <div data-testid="bsp-first-notice-same-year-note">

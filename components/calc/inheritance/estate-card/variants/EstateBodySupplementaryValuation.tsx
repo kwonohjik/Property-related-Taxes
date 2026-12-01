@@ -38,6 +38,8 @@ interface Props {
   addrValue: AddressValue;
   /** SUPPLEMENTARY_LABEL[cat] — 물건별 보충평가 라벨 (D-2) */
   supplementaryLabel: string;
+  /** 상속세·증여세 계산기 구분 — 건물 기준시가 계산서의 세목 표기(상속/증여)로 전달 */
+  mode?: "inheritance" | "gift";
 }
 
 const CB_ROUTE_OPTIONS = (itemId: string): RadioCardOption<"lump_sum" | "separate">[] => [
@@ -149,6 +151,7 @@ export function EstateBodySupplementaryValuation({
   valuationDate,
   addrValue,
   supplementaryLabel,
+  mode = "inheritance",
 }: Props) {
   const [standardPricePerSqm, setStandardPricePerSqm] = useState("");
   // 부수토지(개별공시지가) 단가 local state — 상업용 건물 경로 B 전용. 총액만 store 저장(StandardPriceInput 내부 곱).
@@ -256,6 +259,7 @@ export function EstateBodySupplementaryValuation({
             <BuildingStdPriceModalButton
               buttonLabel="건물 기준시가 계산"
               lockedTaxType="inheritance_gift"
+              inheritanceGiftKind={mode}
               initialAddress={addrValue}
               snapshotKey={`bsp-estate-${item.id}`}
               prefill={{
