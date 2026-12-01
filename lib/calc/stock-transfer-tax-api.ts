@@ -40,6 +40,7 @@ import {
   appendDonorConversionDenominator,
 } from "./stock-transfer-tax-api-carryover";
 import { appendPreDeemedBody, appendPreDeemedLotClause1Body } from "./stock-transfer-tax-api-pre-deemed";
+import { appendRelatedPartyBody } from "./stock-transfer-tax-api-related-party";
 /**
  * 해외주식·국외전출세 빌더는 **도메인이 갈라져** 형제 파일로 나갔다(800줄 정책).
  * 진입점은 그대로 아래 `buildStockTransferApiBody`의 `marketType` 분기이며,
@@ -625,6 +626,8 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
 
   // 분할·다건 lot ① 비교 (영 §176의2④1호) — transferLots 가 만들어진 뒤
   appendPreDeemedLotClause1Body(body, form);
+
+  appendRelatedPartyBody(body, form); // ⑬ 특수관계인 가격 조정 키 10개(노출 범위 안 · 상대방을 고른 쪽만)
 
   return body;
 }

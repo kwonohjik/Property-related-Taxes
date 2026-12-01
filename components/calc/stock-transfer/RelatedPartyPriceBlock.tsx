@@ -1,0 +1,265 @@
+"use client";
+
+/**
+ * RelatedPartyPriceBlock — 특수관계인 등 고가양도·저가양수 가격 조정 입력 (Step 2 · 소득세법 §96③ · 시행령 §163⑩)
+ *
+ * 계획서: docs/01-plan/features/related-party-price-adjustment.plan.md §4.1 · §4.4 · §5.2 (PR-6)
+ *
+ * - `side="sale"`(emerald) — 양도가액 입력 바로 뒤. 법 §96③: 특수관계법인 고가양도(1호)는 시가로, 그 밖의 고가양도(2호 가목)는 증여재산가액만큼 뺀다.
+ * - `side="purchase"`(amber) — 취득가액(실가) 입력 바로 뒤. 영 §163⑩: 증여세를 과세받은 저가양수는 증여재산가액을, 특수관계법인 소득처분은 처분금액을 더한다.
+ *
+ * 노출 범위·판정은 `evaluateStockRelatedPartyForm`(④ body + `evaluateStockRelatedPartyPrice`)이 단일 소스다 — ④ 전송·⑧ 검증·⑫ Zod와 같다.
+ * 미리보기는 그 평가의 echo를 읽기 전용으로 보여 줄 뿐이고 store에는 쓰지 않는다(useEffect 미러링 금지).
+ * 시가 자동 채움 없음 — 평가 도구로 가는 링크만 둔다. 3-state는 «미선택»이 기본이고 ⑧이 선택을 요구한다.
+ */
+
+import { useMemo } from "react";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { FieldCard } from "@/components/calc/inputs/FieldCard";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { LawArticleModal } from "@/components/ui/law-article-modal";
+import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import type { StockRelatedKind } from "@/lib/stores/calc-wizard-stock-related-party";
+import { evaluateStockRelatedPartyForm, staticStructureIssue } from "@/lib/calc/stock-related-party-price-form";
+import { STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE } from "@/lib/calc/stock-related-party-price-scope";
+import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
+import { RelatedPartyPricePreview } from "./RelatedPartyPricePreview";
+
+interface Props {
+  side: "sale" | "purchase";
+  form: StockTransferFormData;
+  onChange: (patch: Partial<StockTransferFormData>) => void;
+  /** 확정 종목이 있어 다종목 합산 신고로 가는가 — route가 가격 조정 입력을 거부한다 */
+  isMultiFiling?: boolean;
+}
+
+const KIND_OPTIONS: { value: StockRelatedKind; label: string; description?: string }[] = [
+  { value: "none", label: "해당 없음" },
+  { value: "related_corp", label: "특수관계법인", description: "법인세법 §2 12호의 특수관계인에 해당하는 법인" },
+  { value: "related_person", label: "특수관계인(개인)" },
+  { value: "unrelated", label: "특수관계인이 아닌 자" },
+];
+
+const FACT_OPTIONS = [
+  { value: "yes", label: "있음" },
+  { value: "no", label: "없음" },
+  { value: "unknown", label: "모름" },
+] as const;
+
+export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = false }: Props) {
+  const view = useMemo(() => evaluateStockRelatedPartyForm(form), [form]);
+  const isSale = side === "sale";
+  const tone = isSale ? "emerald" : "amber";
+  // 3중 패턴 default — store 초기값·normalize·④·⑧과 같은 `|| "none"`
+  const kind: StockRelatedKind = (isSale ? form.transferRelatedKind : form.acqRelatedKind) || "none";
+
+  // 숨김(국외·분할) — 섹션도 안내도 없다. ④는 보내지 않는다.
+  if (view.scope === "hidden") return null;
+  // 상장 정규장 — 양도측 자리에 근거 한 줄만(상증령 §26①2호 가목 · Q-8). ④는 보내지 않는다.
+  if (view.scope === "listed_regular") {
+    return isSale ? (
+      <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="rp-listed-regular-note">
+        증권시장에서 거래된 상장주식은 {RELATED_PARTY_PRICE.INH_DECREE26_1_2}에 따라 상증법 §35 대상이 아니라서 특수관계인 가격 조정 입력을 받지 않습니다.
+      </p>
+    ) : null;
+  }
+
+  // 다종목 합산 — 상대방을 고른 값이 남아 있으면 지울 수 있게 카드를 보이고, 없으면 안내 한 줄(양도측 자리)
+  if (isMultiFiling && kind === "none") {
+    return isSale ? (
+      <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="rp-multi-note">
+        {STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE}
+      </p>
+    ) : null;
+  }
+
+  const structure = staticStructureIssue(isSale ? view.saleStructure : view.acqStructure);
+  if (structure && kind === "none") {
+    return (
+      <p className="text-xs text-slate-600 dark:text-slate-400" data-testid={`rp-${side}-structure-note`}>
+        {isSale ? "양도가액" : "취득가액"} 특수관계인 가격 조정 — {structure.message}
+      </p>
+    );
+  }
+
+  const echo = isSale ? view.evaluation?.sale : view.evaluation?.purchase;
+  const issues = (view.evaluation?.issues ?? []).filter((i) =>
+    isSale ? i.path.startsWith("rpSale") : i.path.startsWith("rpAcq"),
+  );
+  const issueMessage = (path: string): string | undefined => issues.find((i) => i.path === path)?.message;
+
+  const setKind = (v: StockRelatedKind) => onChange(isSale ? { transferRelatedKind: v } : { acqRelatedKind: v });
+  const marketValue = isSale ? form.transferMarketValue : form.acqMarketValue;
+  const corpDisposition = isSale ? form.transferCorpDisposition : form.acqCorpDisposition;
+  const justifiableReason = isSale ? form.transferJustifiableReason : form.acqJustifiableReason;
+  const p = isSale ? "rpSale" : "rpAcq";
+
+  return (
+    <div data-testid={`rp-${side}-block`}>
+      <ToneCard
+        tone={tone}
+        title={
+          isSale
+            ? "특수관계인 등에게 시가보다 높게 양도 — 양도가액 조정 (소득세법 §96③)"
+            : "특수관계인 등으로부터 시가보다 낮게 취득 — 취득가액 가산 (소득세법 시행령 §163⑩)"
+        }
+        titleExtra={
+          <LawArticleModal
+            legalBasis={isSale ? RELATED_PARTY_PRICE.SEC96_3 : RELATED_PARTY_PRICE.DECREE163_10}
+            label={isSale ? "법 §96③" : "영 §163⑩"}
+          />
+        }
+        bodyClassName="space-y-3"
+      >
+        <FieldCard label="거래 상대방">
+          <RadioCardGroup
+            name={`rp-${side}-kind`}
+            value={kind}
+            onChange={setKind}
+            tone={tone}
+            layout="stack"
+            columns={2}
+            options={KIND_OPTIONS}
+            data-field={`${p}Counterparty`}
+            data-testid={`rp-${side}-kind`}
+          />
+        </FieldCard>
+        {isMultiFiling && (
+          <p className="text-xs text-rose-700 dark:text-rose-300" data-testid="rp-multi-error">
+            {STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE} — 「해당 없음」으로 바꾸세요.
+          </p>
+        )}
+        {issueMessage(`${p}Counterparty`) && (
+          <p className="text-xs text-rose-700 dark:text-rose-300" data-testid={`rp-${side}-structure-error`}>
+            {issueMessage(`${p}Counterparty`)}
+          </p>
+        )}
+
+        {kind !== "none" && !structure && (
+          <>
+            <CurrencyInput
+              label="시가"
+              required
+              hint={
+                kind === "related_corp" && isSale
+                  ? "법인세법 §52에 따른 양도 당시 시가 (원) — 비상장 보충적 평가액과 별개로 직접 입력"
+                  : "상증법 §60~§66에 따라 평가한 거래 당시 시가 (원) — 비상장 보충적 평가액과 별개로 직접 입력"
+              }
+              value={marketValue}
+              onChange={(v) => onChange(isSale ? { transferMarketValue: v } : { acqMarketValue: v })}
+              data-field={`${p}MarketValue`}
+              data-testid={`rp-${side}-market-value`}
+            />
+            <a
+              href="/tools/stock-valuation"
+              target="_blank"
+              rel="noreferrer"
+              className="text-xs text-slate-600 underline dark:text-slate-400"
+            >
+              주식 평가 도구에서 평가액 계산 (값은 자동으로 채우지 않습니다)
+            </a>
+
+            {/* 상대방별 3-state — 미선택은 ⑧이 막는다(자동으로 «없음»을 채우지 않음) */}
+            {kind === "related_corp" && (
+              <FieldCard
+                label="법인세법 §67 소득처분 금액"
+                required
+                hint={
+                  isSale
+                    ? "소득처분이 있어야 시가로 조정합니다. 모름이면 조정하지 않고 확인 필요로 알립니다."
+                    : "소득처분 금액이 있으면 그 금액을 취득가액에 더합니다. 모름이면 조정하지 않고 확인 필요로 알립니다."
+                }
+              >
+                <RadioCardGroup
+                  name={`rp-${side}-corp-disposition`}
+                  value={corpDisposition}
+                  onChange={(v) => onChange(isSale ? { transferCorpDisposition: v } : { acqCorpDisposition: v })}
+                  tone={tone}
+                  layout="inline"
+                  options={[...FACT_OPTIONS]}
+                  data-field={`${p}CorpDisposition`}
+                  data-testid={`rp-${side}-corp-disposition`}
+                />
+              </FieldCard>
+            )}
+            {kind === "related_corp" && !isSale && form.acqCorpDisposition === "yes" && (
+              <CurrencyInput
+                label="소득처분 금액"
+                required
+                hint="법인세법 §67에 따라 상여·배당 등으로 처분된 금액 (원) — 사실 그대로 입력"
+                value={form.acqCorpDispositionAmount}
+                onChange={(v) => onChange({ acqCorpDispositionAmount: v })}
+                data-field="rpAcqCorpDispositionAmount"
+                data-testid="rp-purchase-corp-amount"
+              />
+            )}
+            {kind === "unrelated" && (
+              <FieldCard
+                label="거래관행상 정당한 사유 (상증법 §35②)"
+                required
+                hint="정당한 사유가 있으면 조정하지 않습니다. 모름이면 조정하지 않고 확인 필요로 알립니다."
+              >
+                <RadioCardGroup
+                  name={`rp-${side}-justifiable`}
+                  value={justifiableReason}
+                  onChange={(v) => onChange(isSale ? { transferJustifiableReason: v } : { acqJustifiableReason: v })}
+                  tone={tone}
+                  layout="inline"
+                  options={[
+                    { value: "none", label: "없음" },
+                    { value: "exists", label: "있음" },
+                    { value: "unknown", label: "모름" },
+                  ]}
+                  data-field={`${p}JustifiableReason`}
+                  data-testid={`rp-${side}-justifiable`}
+                />
+              </FieldCard>
+            )}
+            {!isSale && (kind === "related_person" || kind === "unrelated") && (
+              <FieldCard
+                label="증여세를 과세받았는지 (영 §163⑩1호)"
+                required
+                hint="과세받은 경우에만 증여재산가액을 취득가액에 더합니다. 모름이면 조정하지 않고 확인 필요로 알립니다."
+              >
+                <RadioCardGroup
+                  name="rp-purchase-gift-taxed"
+                  value={form.acqGiftTaxed}
+                  onChange={(v) => onChange({ acqGiftTaxed: v })}
+                  tone={tone}
+                  layout="inline"
+                  options={[
+                    { value: "yes", label: "과세받음" },
+                    { value: "no", label: "과세받지 않음" },
+                    { value: "unknown", label: "모름" },
+                  ]}
+                  data-field="rpAcqGiftTaxed"
+                  data-testid="rp-purchase-gift-taxed"
+                />
+              </FieldCard>
+            )}
+
+            {issues
+              .filter((i) => i.path !== `${p}Counterparty`)
+              .map((i) => (
+                <p key={i.path} className="text-xs text-rose-700 dark:text-rose-300" data-testid={`rp-${side}-issue`}>
+                  {i.message}
+                </p>
+              ))}
+            {echo && <RelatedPartyPricePreview echo={echo} tone={tone} />}
+            {isSale && (
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                증권거래세는 조정 전 거래대가 기준으로 계산합니다. 양도자의 증여세 과세 여부는 별도로 확인이 필요합니다.
+              </p>
+            )}
+            {!isSale && (
+              <p className="text-xs text-slate-600 dark:text-slate-400">
+                위 취득가액 칸에는 실제 지급한 대가만 입력하세요. 증여재산가액은 계산할 때 더합니다.
+              </p>
+            )}
+          </>
+        )}
+      </ToneCard>
+    </div>
+  );
+}

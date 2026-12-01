@@ -1,0 +1,197 @@
+/**
+ * ⑤⑦ anchor — 주식 양도세 특수관계인 가격 조정 입력 블록·결과 카드 (PR-6)
+ *
+ * 노출 범위·판정은 lib 술어(`evaluateStockRelatedPartyForm`)가 단일 소스다(`__tests__/calc/stock-related-party-price-ui.anchor.test.ts`).
+ * 여기는 화면이 그 술어를 실제로 읽는지 — 숨김·안내·입력·미리보기·결과 산식 — 만 본다.
+ */
+import "fake-indexeddb/auto";
+import React from "react";
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { Step2 } from "@/app/calc/stock-transfer-tax/steps/Step2";
+import { RelatedPartyPriceBlock } from "@/components/calc/stock-transfer/RelatedPartyPriceBlock";
+import { StockRelatedPartyPriceResultCard } from "@/components/calc/results/StockRelatedPartyPriceResultCard";
+import { createInitialStockFormData } from "@/lib/stores/calc-wizard-stock-store";
+import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
+import { adjustRelatedPartyPrice } from "@/lib/tax-engine/related-party-price-adjustment";
+import { STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE } from "@/lib/calc/stock-related-party-price-scope";
+
+afterEach(cleanup);
+
+function form(o: Partial<StockTransferFormData> = {}): StockTransferFormData {
+  return {
+    ...createInitialStockFormData(),
+    securityName: "예제법인",
+    marketType: "unlisted",
+    acquisitionDate: "2020-01-01",
+    transferDate: "2026-06-01",
+    shareCount: "1000",
+    transferActualInputMode: "total",
+    transferTotalPrice: "500000000",
+    acquisitionActualInputMode: "total",
+    acquisitionTotalPrice: "100000000",
+    ...o,
+  };
+}
+const B: Partial<StockTransferFormData> = { transferRelatedKind: "unrelated", transferMarketValue: "100000000", transferJustifiableReason: "none" };
+const C: Partial<StockTransferFormData> = { acqRelatedKind: "related_person", acqMarketValue: "500000000", acqGiftTaxed: "yes" };
+
+describe("⑤ RelatedPartyPriceBlock — 노출 범위", () => {
+  it("비상장(노출): 양도·취득 카드와 상대방 4택이 그려진다", () => {
+    render(<RelatedPartyPriceBlock side="sale" form={form()} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-sale-block")).toBeTruthy();
+    for (const label of ["해당 없음", "특수관계법인", "특수관계인(개인)", "특수관계인이 아닌 자"]) expect(screen.getByText(label)).toBeTruthy();
+    // 상대방 «해당 없음» — 시가·3-state 칸은 아직 없다
+    expect(screen.queryByTestId("rp-sale-market-value")).toBeNull();
+  });
+  it("상대방을 고르면 onChange가 폼 필드 patch를 낸다(store 미러링 없음)", () => {
+    const onChange = vi.fn();
+    render(<RelatedPartyPriceBlock side="sale" form={form()} onChange={onChange} />);
+    fireEvent.click(screen.getByLabelText(/특수관계인\(개인\)/));
+    expect(onChange).toHaveBeenCalledWith({ transferRelatedKind: "related_person" });
+  });
+  it("상장 정규장 — 섹션을 숨기고 양도측 자리에 근거 한 줄만(취득측은 아무것도 없다)", () => {
+    const f = form({ marketType: "kospi", isOnMarketTransaction: true });
+    const { rerender } = render(<RelatedPartyPriceBlock side="sale" form={f} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-listed-regular-note").textContent).toContain("상증령 §26①2호");
+    expect(screen.queryByTestId("rp-sale-block")).toBeNull();
+    rerender(<RelatedPartyPriceBlock side="purchase" form={f} onChange={vi.fn()} />);
+    expect(screen.queryByTestId("rp-purchase-block")).toBeNull();
+    expect(screen.queryByTestId("rp-listed-regular-note")).toBeNull();
+  });
+  it("상장 장외 거래(isOnMarketTransaction false)는 노출", () => {
+    render(<RelatedPartyPriceBlock side="sale" form={form({ marketType: "kospi", isOnMarketTransaction: false })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-sale-block")).toBeTruthy();
+  });
+  it.each([
+    ["국외주식", { marketType: "foreign_stock" as const }],
+    ["국외전출세", { marketType: "exit_tax" as const }],
+    ["분할(lotsMode split)", { lotsMode: "split" as const }],
+  ])("%s — 아무것도 그리지 않는다", (_n, patch) => {
+    const { container } = render(<RelatedPartyPriceBlock side="sale" form={form(patch)} onChange={vi.fn()} />);
+    expect(container.innerHTML).toBe("");
+  });
+  it("범위 밖 구조(증여 취득)에서 상대방 «해당 없음» — 입력 대신 안내 한 줄", () => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form({ acquisitionCause: "gift" })} onChange={vi.fn()} />);
+    expect(screen.queryByTestId("rp-purchase-block")).toBeNull();
+    expect(screen.getByTestId("rp-purchase-structure-note").textContent).toContain("취득원인이 매매일 때만");
+  });
+  it("범위 밖 구조에서 이미 상대방이 골라져 있으면 카드를 보여 «해당 없음»으로 되돌릴 수 있다 + 이유", () => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form({ ...C, acquisitionCause: "gift" })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-block")).toBeTruthy();
+    expect(screen.getByTestId("rp-purchase-structure-error").textContent).toContain("취득원인이 매매일 때만");
+    expect(screen.queryByTestId("rp-purchase-market-value")).toBeNull();
+  });
+  it("다종목 합산 — 안내 한 줄 · 남은 값이 있으면 카드 + 거부 사유", () => {
+    const { rerender } = render(<RelatedPartyPriceBlock side="sale" form={form()} onChange={vi.fn()} isMultiFiling />);
+    expect(screen.getByTestId("rp-multi-note").textContent).toBe(STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE);
+    rerender(<RelatedPartyPriceBlock side="sale" form={form(B)} onChange={vi.fn()} isMultiFiling />);
+    expect(screen.getByTestId("rp-multi-error").textContent).toContain(STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE);
+  });
+});
+
+describe("⑤ RelatedPartyPriceBlock — 입력·미리보기", () => {
+  it("교재 B — 시가·정당한 사유 칸 + 미리보기(조정 후 양도가액 400,000,000 · 증여재산가액)", () => {
+    render(<RelatedPartyPriceBlock side="sale" form={form(B)} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-sale-market-value")).toBeTruthy();
+    expect(screen.getByTestId("rp-sale-justifiable")).toBeTruthy();
+    const preview = screen.getByTestId("rp-preview").textContent ?? "";
+    expect(preview).toContain("조정 후 양도가액 400,000,000");
+    expect(preview).toContain("증여재산가액");
+  });
+  it("교재 C — 증여세 과세 3-state 칸 + 미리보기(조정 후 취득가액 350,000,000)", () => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form(C)} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-gift-taxed")).toBeTruthy();
+    expect(screen.getByTestId("rp-preview").textContent).toContain("조정 후 취득가액 350,000,000");
+    expect(screen.getByText(/실제 지급한 대가만 입력/)).toBeTruthy();
+  });
+  it("특수관계법인 — 소득처분 3-state, «있음»이면 처분금액 칸(취득측)", () => {
+    const f = form({ acqRelatedKind: "related_corp", acqMarketValue: "300000000", acqCorpDisposition: "yes" });
+    render(<RelatedPartyPriceBlock side="purchase" form={f} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-corp-disposition")).toBeTruthy();
+    expect(screen.getByTestId("rp-purchase-corp-amount")).toBeTruthy();
+  });
+  it("3-state 미선택·시가 미입력 — ⑧과 같은 사유가 입력 칸 아래 오류로 보인다", () => {
+    render(<RelatedPartyPriceBlock side="sale" form={form({ transferRelatedKind: "unrelated" })} onChange={vi.fn()} />);
+    const issues = screen.getAllByTestId("rp-sale-issue").map((n) => n.textContent);
+    expect(issues.length).toBeGreaterThan(0);
+  });
+  it("모름 — 조정 없음 + 확인 필요 사유를 미리보기에 남긴다", () => {
+    render(<RelatedPartyPriceBlock side="sale" form={form({ ...B, transferJustifiableReason: "unknown" })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-preview").textContent).toContain("확인 필요");
+  });
+  it("양도측 안내 — 증권거래세는 조정 전 거래대가 기준", () => {
+    render(<RelatedPartyPriceBlock side="sale" form={form(B)} onChange={vi.fn()} />);
+    expect(screen.getByText(/증권거래세는 조정 전 거래대가 기준/)).toBeTruthy();
+  });
+  it("시가 자동 채움 없음 — 평가 도구 링크만", () => {
+    render(<RelatedPartyPriceBlock side="sale" form={form(B)} onChange={vi.fn()} />);
+    expect(screen.getByText(/주식 평가 도구/).closest("a")?.getAttribute("href")).toBe("/tools/stock-valuation");
+  });
+});
+
+describe("⑤ Step2 통합 — 양도가액 ① 뒤 · 취득가액 ② 뒤에 한 번씩", () => {
+  it("비상장 단건 — 두 블록이 순서대로 그려진다(양도측 → 취득측)", () => {
+    const { container } = render(<Step2 form={form()} onChange={vi.fn()} />);
+    const sale = screen.getByTestId("rp-sale-block");
+    const purchase = screen.getByTestId("rp-purchase-block");
+    expect(sale.compareDocumentPosition(purchase) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(container.querySelectorAll('[data-testid="rp-sale-block"]').length).toBe(1);
+  });
+  it("상장 정규장 — Step2에도 블록이 없고 근거 한 줄만", () => {
+    render(<Step2 form={form({ marketType: "kospi", isOnMarketTransaction: true })} onChange={vi.fn()} />);
+    expect(screen.queryByTestId("rp-sale-block")).toBeNull();
+    expect(screen.queryByTestId("rp-purchase-block")).toBeNull();
+    expect(screen.getByTestId("rp-listed-regular-note")).toBeTruthy();
+  });
+  it("확정 종목이 있으면(isMultiFiling) 합산 거부 안내", () => {
+    render(<Step2 form={form()} onChange={vi.fn()} isMultiFiling />);
+    expect(screen.getByTestId("rp-multi-note")).toBeTruthy();
+  });
+});
+
+describe("⑦ StockRelatedPartyPriceResultCard — 한국어 풀어쓰기 산식", () => {
+  const echoOf = (side: "sale" | "purchase", over: Parameters<typeof adjustRelatedPartyPrice>[0]) => ({ [side]: adjustRelatedPartyPrice(over) });
+  const d = new Date("2026-06-01");
+
+  it("조정 없음(echo 없음) → 렌더 안 함", () => {
+    const { container } = render(<StockRelatedPartyPriceResultCard result={{}} />);
+    expect(container.innerHTML).toBe("");
+  });
+  it("양도측 2호 가목 — 「양도가액 = 거래대가 − 증여재산가액」 · 증권거래세 조정 전 기준 부기", () => {
+    const echo = echoOf("sale", { side: "sale", counterparty: "unrelated", contractPrice: 500_000_000, marketValue: 100_000_000, justifiableReason: "none", tradeDate: d });
+    render(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: echo }} />);
+    expect(screen.getByTestId("rp-result-sale-formula").textContent).toBe("양도가액 400,000,000 = 거래대가 500,000,000 − 증여재산가액 100,000,000");
+    expect(screen.getByTestId("rp-result-sale").textContent).toContain("증권거래세는 조정 전 거래대가 500,000,000 기준");
+  });
+  it("취득측 — 「취득가액 = 거래대가 + 증여재산가액」", () => {
+    const echo = echoOf("purchase", { side: "purchase", counterparty: "related_person", contractPrice: 100_000_000, marketValue: 500_000_000, giftTaxed: "yes", tradeDate: d });
+    render(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: echo }} />);
+    expect(screen.getByTestId("rp-result-purchase-formula").textContent).toBe("취득가액 350,000,000 = 거래대가 100,000,000 + 증여재산가액 250,000,000");
+  });
+  it("미적용(정당한 사유 있음) — 한 줄 사유, 산식 없음 · 숫자 끝 «원» 없음", () => {
+    const echo = echoOf("sale", { side: "sale", counterparty: "unrelated", contractPrice: 500_000_000, marketValue: 100_000_000, justifiableReason: "exists", tradeDate: d });
+    render(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: echo }} />);
+    const line = screen.getByTestId("rp-result-sale-formula").textContent ?? "";
+    expect(line).toContain("양도가액 조정 없음");
+    expect(line).not.toMatch(/\d원/);
+  });
+  it("엔진 결과 echo를 그대로 읽는다 — 교재 B를 엔진에 넣어 나온 echo로 같은 산식", () => {
+    const r = calculateStockTransferTax({
+      marketType: "unlisted", isMajorShareholder: false, selfShareRatio: 0.001, selfMarketCap: 1e8, isLargestShareholderGroup: false,
+      combinedShareRatio: 0, combinedMarketCap: 0, priorYearEndDate: new Date("2025-12-31"),
+      isQualifyingBlockShareholder: false, isHeavyRealEstateForRate: false, isHeavyRealEstateForValuation: false,
+      isSmallMediumEnterprise: false, isMidsizeEnterprise: false, isListedSmallShareholder: false, isVentureCompany: false, isKOTCTrading: false,
+      acquisitionDate: new Date("2020-01-01"), transferDate: d, shareCount: 1000, totalIssuedShares: 1_000_000,
+      acquisitionCause: "purchase", transferPriceMode: "actual", transferActualInputMode: "total", transferTotalPrice: 500_000_000,
+      acquisitionMode: "actual", acquisitionActualInputMode: "total", acquisitionTotalPrice: 100_000_000,
+      expenseMode: "actual", filingType: "preliminary", filingDate: new Date("2026-08-31"), isElectronicFiling: false,
+      filingViolation: "none", isFraudulent: false, isInternationalTransaction: false, realEstateGroupBasicDeductionUsed: 0,
+      rpSaleCounterparty: "unrelated", rpSaleMarketValue: 100_000_000, rpSaleJustifiableReason: "none",
+    } as never);
+    render(<StockRelatedPartyPriceResultCard result={r as unknown as StockTransferResult} />);
+    expect(screen.getByTestId("rp-result-sale-formula").textContent).toBe("양도가액 400,000,000 = 거래대가 500,000,000 − 증여재산가액 100,000,000");
+  });
+});

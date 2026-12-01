@@ -36,6 +36,7 @@ import {
 } from "./stock-transfer-tax-validate-exit";
 import { validateStep1Domestic } from "./stock-transfer-tax-validate-step1";
 import { validateStep2Domestic } from "./stock-transfer-tax-validate-step2";
+import { validateStockRelatedPartyFiling } from "./stock-transfer-tax-validate-related-party";
 import { judgeSplitSalePeriods, splitSalePeriodMessage, splitSalePeriodFacts } from "./stock-split-sale-period-gate";
 
 export interface StockValidationError {
@@ -215,6 +216,7 @@ export function validateFilingItems(
   });
 
   errors.push(...validateForeignTaxMethodUnity(forms));
+  errors.push(...validateStockRelatedPartyFiling(forms));
   return errors;
 }
 

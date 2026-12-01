@@ -12,6 +12,7 @@
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
 import { netAssetOnlyCitationLabel } from "@/lib/tax-engine/stock-transfer/net-asset-only-basis";
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
@@ -295,6 +296,8 @@ const RULE_BADGE: Record<string, string> = {
   "장부분실액면가": "bg-amber-100 text-amber-700 border-amber-200",
   "기타자산우선§55누진": "bg-sky-100 text-sky-700 border-sky-200",
   "기본공제부동산그룹합산": "bg-sky-100 text-sky-700 border-sky-200",
+  "§96③양도가액조정": "bg-emerald-100 text-emerald-700 border-emerald-200",
+  "§163⑩취득가액가산": "bg-amber-100 text-amber-700 border-amber-200",
   "로트개별법": "bg-violet-100 text-violet-700 border-violet-200",
   "로트선입선출": "bg-violet-100 text-violet-700 border-violet-200",
   "로트이동평균": "bg-violet-100 text-violet-700 border-violet-200",
@@ -333,6 +336,9 @@ const RULE_BADGE_LAW_MAP: Record<
   "장부분실액면가": "소득세법 §99①4",
   "기타자산우선§55누진": "소득세법 §55①",
   "기본공제부동산그룹합산": "소득세법 §103①1호",
+  // 소득세법 §96③ / 시행령 §163⑩ — 특수관계인 등과의 고가양도·저가양수 가격 조정(상수는 legal-codes 단일 소스)
+  "§96③양도가액조정": RELATED_PARTY_PRICE.SEC96_3,
+  "§163⑩취득가액가산": RELATED_PARTY_PRICE.DECREE163_10,
   "로트개별법": "소득세법 시행령 §162⑤",
   "로트선입선출": "소득세법 시행령 §162⑤",
   "로트이동평균": "소득세법 시행령 §162⑤",

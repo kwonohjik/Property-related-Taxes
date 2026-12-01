@@ -44,11 +44,12 @@ export interface FilingRowCtx {
  * [A]~[D] 구간(01~17행)을 `rows` 에 밀어 넣는다.
  *
  * @returns `hasPriorAggregation` — [C]·[D] 와 행 수 가드가 함께 쓰는 판정.
+ *          `relatedPartyRowCount` — 07-3·11-3(특수관계인 가격 조정 부기) 중 실제로 push 한 행 수(행 수 가드가 그대로 쓴다).
  */
 export function pushAssetAndCostRows(
   rows: RowDef[],
   ctx: FilingRowCtx,
-): { hasPriorAggregation: boolean } {
+): { hasPriorAggregation: boolean; relatedPartyRowCount: number } {
   const { result, aggregate, val, holdingMonthsStr, basicDeductGroupLabel } = ctx;
 
   // ── [A] 자산 정보 (01~06) ──────────────────────────────────────
@@ -167,7 +168,23 @@ export function pushAssetAndCostRows(
     });
   }
 
-  // 08. 교환 - 부동산 정상가액 (조건부)
+  /**
+   * 07-3 — 특수관계인 가격 조정(소득세법 §96③) 거래대가 부기 (조건부)
+   *
+   * 07행은 **조정 «후» 양도가액**(법 §96③ 본문 — 조정값을 실지거래가액으로 본다)이다. 조정 전 거래대가를 따로 적어
+   * 「입력한 값과 왜 다른가」를 검산할 수 있게 한다. 엔진 echo(`relatedPartyPriceAdjustment.sale`)를 그대로 읽는다.
+   * 서식 칸의 공식 기재 방식은 계획서 V-20(확인 필요) — 07행 값은 바꾸지 않고 부기 행만 둔다. 다종목 합산은 가격 조정을 받지 않는다.
+   */
+  const rpSale = result.relatedPartyPriceAdjustment?.sale;
+  if (rpSale?.applied) {
+    rows.push({
+      label: "07-3.  거래대가 (조정 전 · 소득세법 §96③)",
+      values: val(rpSale.contractPrice, () => null, () => null),
+      indent: true,
+    });
+  }
+
+    // 08. 교환 - 부동산 정상가액 (조건부)
   const hasExchange = result.transferPriceBreakdown !== undefined;
   rows.push({
     label: "08.   교환 — 부동산 정상가액",
@@ -250,6 +267,16 @@ export function pushAssetAndCostRows(
         (agg) => agg.items.reduce((s, r) => s + deductedOwnAcquisitionPrice(r), 0),
         (item) => deductedOwnAcquisitionPrice(item),
       ),
+      indent: true,
+    });
+  }
+
+  // 11-3 — 특수관계인 가격 조정(영 §163⑩) 거래대가 부기 (07-3과 같은 규약 · 11행은 가산 «후» 취득가액)
+  const rpPurchase = result.relatedPartyPriceAdjustment?.purchase;
+  if (rpPurchase?.applied) {
+    rows.push({
+      label: "11-3.  거래대가 (가산 전 · 시행령 §163⑩)",
+      values: val(rpPurchase.contractPrice, () => null, () => null),
       indent: true,
     });
   }
@@ -383,5 +410,5 @@ export function pushAssetAndCostRows(
     separatorAfter: true,
   });
 
-  return { hasPriorAggregation };
+  return { hasPriorAggregation, relatedPartyRowCount: (rpSale?.applied ? 1 : 0) + (rpPurchase?.applied ? 1 : 0) };
 }

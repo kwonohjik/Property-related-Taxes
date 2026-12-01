@@ -22,6 +22,7 @@ import type {
   TransferLotForm,
   SpecificMatchingForm,
 } from "./calc-wizard-stock-types";
+import type { StockRelatedPartyFormSlice } from "./calc-wizard-stock-related-party";
 
 // ============================================================
 // 폼 상태 타입 (① 동기화 지점)
@@ -40,7 +41,7 @@ export type AcquisitionStdMode =
   | "post_listing"
   | "halt_transfer";
 
-export interface StockTransferFormData {
+export interface StockTransferFormData extends StockRelatedPartyFormSlice {
   // ── 종목 메타데이터 (엔진 미전달 — 저장·이력·신고서 표시용) ──
   securityName: string;           // 종목명 (필수 — 빈문자 = 검증 오류)
   securityCode: string;           // 종목코드 (선택) — 키움 자동조회 트리거로 재활용

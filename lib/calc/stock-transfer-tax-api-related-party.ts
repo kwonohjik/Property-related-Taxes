@@ -1,0 +1,61 @@
+/**
+ * 주식 양도세 ④ — 특수관계인 등 고가양도·저가양수 가격 조정 입력 → API body 키 10개 (소득세법 §96③ · 시행령 §163⑩)
+ *
+ * 계획서: docs/01-plan/features/related-party-price-adjustment.plan.md §4.1 · §4.2 · §5.2 (PR-6)
+ *
+ * `stock-transfer-tax-api.ts`(746줄)에서 갈라낸 sibling이다(800줄 정책). 키 10개는 ⑫ 스키마
+ * (`relatedPartyPriceShape`)·`RELATED_PARTY_PRICE_BODY_KEYS`와 같은 목록이다 — 빠지면 Zod가 조용히 지운다.
+ *
+ * ## 노출 범위(`stockRelatedPartyFormScope`) — ⑤ 노출 · ④ 전송 · ⑧ 판정이 같은 술어를 쓴다
+ * - `hidden` — 국외주식·국외전출세·분할(lotsMode split) → 섹션을 그리지 않고 **보내지 않는다**.
+ * - `listed_regular` — 상장 3시장의 증권시장(정규장) 거래 → 상증령 §26①2호 가목으로 §35 대상이 아니다(Q-8) →
+ *   섹션을 숨기고 **보내지 않는다**(숨은 값을 ⑧로 막으면 사용자가 고칠 수 없다).
+ * - `open` — 그 밖(비상장·기타자산·상장 장외 거래). 상대방을 고른 쪽만 보낸다.
+ *
+ * ## 3중 패턴 — 상대방 미지정(undefined·빈 문자열)은 `"none"`이다(⑤ · ④ · ⑧ 모두 `|| "none"`)
+ * 3-state 미선택(빈 문자열)은 키를 싣지 않는다 → ⑧·⑫가 «선택하세요»로 막는다. 자동으로 «없음»을 채우지 않는다.
+ */
+import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
+import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
+
+export type StockRelatedPartyFormScope = "hidden" | "listed_regular" | "open";
+
+/** 폼 수준 노출 범위 — body 구조 판정(`stockRelatedParty*StructureIssue`)과 별개의 «섹션을 아예 그리는가» 기준 */
+export function stockRelatedPartyFormScope(form: StockTransferFormData): StockRelatedPartyFormScope {
+  if (form.marketType === "foreign_stock" || form.marketType === "exit_tax" || form.marketType === "") return "hidden";
+  if ((form.lotsMode || "single") !== "single") return "hidden"; // 3중 패턴 default "single"
+  const listed = form.marketType === "kospi" || form.marketType === "kosdaq" || form.marketType === "konex";
+  if (listed && (form.isOnMarketTransaction ?? true) !== false) return "listed_regular"; // 3중 패턴 default true
+  return "open";
+}
+
+/** 상대방을 고른 쪽의 body 키를 싣는다 — 범위 밖이면 아무것도 싣지 않는다(미전송 ≡ 해당 없음). */
+export function appendRelatedPartyBody(body: Record<string, unknown>, form: StockTransferFormData): void {
+  if (stockRelatedPartyFormScope(form) !== "open") return;
+
+  const saleKind = form.transferRelatedKind || "none";
+  if (saleKind !== "none") {
+    body.rpSaleCounterparty = saleKind;
+    const marketValue = parseIntOrUndef(form.transferMarketValue ?? "");
+    if (marketValue !== undefined) body.rpSaleMarketValue = marketValue;
+    // 상대방별 3-state — 해당하는 칸만 싣는다(다른 상대방일 때 남은 값은 inert)
+    if (saleKind === "unrelated" && form.transferJustifiableReason) body.rpSaleJustifiableReason = form.transferJustifiableReason;
+    if (saleKind === "related_corp" && form.transferCorpDisposition) body.rpSaleCorpDisposition = form.transferCorpDisposition;
+  }
+
+  const acqKind = form.acqRelatedKind || "none";
+  if (acqKind !== "none") {
+    body.rpAcqCounterparty = acqKind;
+    const marketValue = parseIntOrUndef(form.acqMarketValue ?? "");
+    if (marketValue !== undefined) body.rpAcqMarketValue = marketValue;
+    if (acqKind === "unrelated" && form.acqJustifiableReason) body.rpAcqJustifiableReason = form.acqJustifiableReason;
+    if ((acqKind === "related_person" || acqKind === "unrelated") && form.acqGiftTaxed) body.rpAcqGiftTaxed = form.acqGiftTaxed;
+    if (acqKind === "related_corp" && form.acqCorpDisposition) {
+      body.rpAcqCorpDisposition = form.acqCorpDisposition;
+      if (form.acqCorpDisposition === "yes") {
+        const amount = parseIntOrUndef(form.acqCorpDispositionAmount ?? "");
+        if (amount !== undefined) body.rpAcqCorpDispositionAmount = amount;
+      }
+    }
+  }
+}
