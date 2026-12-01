@@ -90,7 +90,7 @@ function floorShare(remaining: number, value: number, denominator: number): numb
  *   1차: 구성원 i 몫 = floor(R_i × V_i / ΣV). 몫이 여유(V_i − D_i)를 넘는 건은 캡 — 여유만큼만 쓰고 확정.
  *   재배분: 캡 확정 건의 실사용(여유)을 각 건의 R_i에서 빼고, 분모에서 그 건의 V를 빼 남은 건에 다시 안분.
  *           새로 캡에 걸리는 건이 없을 때까지 반복(R_i가 건마다 달라도 각 건 자기 R_i 기준, 동시 확정이라 순서 무관).
- * @returns initial = 1차 몫, final = 확정 몫(캡 건은 캡에 걸린 라운드의 몫 — 공제는 min(V, D + final))
+ * @returns initial = 1차 몫, final = 확정 몫(캡 건은 캡에 걸린 라운드의 몫, 1차 몫 이상 — 공제는 min(V, D + final))
  */
 function allocatePool(members: PoolMember[]): { initial: number[]; final: number[] } {
   const initial: number[] = [];
@@ -116,6 +116,9 @@ function allocatePool(members: PoolMember[]): { initial: number[]; final: number
       break;
     }
   }
+  // R_i가 건마다 다른(U 입력 불일치) 풀에서는 풀 공통 used 때문에 후속 라운드 몫이 1차 몫보다 작아질 수 있다.
+  // 재배분은 상대 건이 못 쓴 몫을 받는 것이라 1차 몫 밑으로 내리지 않는다(재배분액 ≥ 0).
+  for (const i of final.keys()) final[i] = Math.max(final[i], initial[i]);
   return { initial, final };
 }
 

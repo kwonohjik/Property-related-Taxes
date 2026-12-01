@@ -147,4 +147,15 @@ describe("캡 초과분 재배분 — R 불일치(U 입력 누락)", () => {
     expect(g.totalDeduction).toBe(10_000_000);
     for (const r of [m, g]) expect(r.warnings.some((w) => w.includes("10년 내 기사용 증여재산공제 합계"))).toBe(true);
   });
+
+  it("조모 U 과대 입력(R=5M) — 재배분은 음수가 되지 않고 1차 몫 이상(공제 1,250,000, 재배분 행 없음)", () => {
+    const [m, g] = calcSimultaneousGifts([
+      gift("mother", 10_000_000, { prior: 20_000_000 }),
+      gift("grandparent", 10_000_000, { U: 45_000_000 }),
+    ]);
+    expect(m.totalDeduction).toBe(30_000_000);
+    expect(g.totalDeduction).toBe(1_250_000);
+    expect(g.breakdown.some((x) => x.label === "캡 초과분 재배분")).toBe(false);
+    for (const r of [m, g]) expect(r.warnings.some((w) => w.includes("10년 내 기사용 증여재산공제 합계"))).toBe(true);
+  });
 });
