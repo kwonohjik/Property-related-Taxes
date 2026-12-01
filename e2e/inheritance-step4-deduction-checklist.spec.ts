@@ -79,7 +79,7 @@ test.describe("Step4 공제 체크리스트 — 자동 항목 칩 클릭 → 그
     // 그룹 A 펼침 → 입력란 노출
     await expect(page.getByText("순 금융재산 (§22 금융재산공제용)")).toBeVisible();
     // 라벨에 한도 안내 접미사 부착됨 ("… (§23의2 · 공제 최대 6억)", "… (§18의3 · 공제 최대 30억)")
-    await expect(page.getByText(/동거주택 공시가격/)).toBeVisible();
+    await expect(page.getByText(/상속주택가액 \(§23의2/)).toBeVisible();
     await expect(page.getByText(/영농상속재산가액/)).toBeVisible();
   });
 });

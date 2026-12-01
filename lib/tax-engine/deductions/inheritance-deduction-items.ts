@@ -289,7 +289,7 @@ export function calcCohabitationDeduction(
   return {
     deduction: cappedDeduction,
     breakdown: [
-      { label: "동거주택 공시가격", amount: cohabitHouseStdPrice },
+      { label: "상속주택가액", amount: cohabitHouseStdPrice },
       ...(effectiveSecuredDebt > 0
         ? [
             {
