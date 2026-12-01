@@ -35,11 +35,11 @@ export function BargainGiftHistoryPicker({
         onClick={() => setOpen(true)}
         data-testid={`bg-history-${side}-launch`}
       >
-        증여이익 이력에서 시가 불러오기
+        {side === "sale" ? "양도" : "취득"} 시가 — 증여이익 이력에서 불러오기
       </Button>
       {source && (
         <p className="text-caption text-muted-foreground" data-testid={`bg-history-${side}-badge`}>
-          이력에서 불러옴: {source.title}
+          이력에서 불러옴: {source.title} · 상대방이 법인이면 «특수관계법인»으로 바꾸세요
         </p>
       )}
       <BargainGiftHistoryModal

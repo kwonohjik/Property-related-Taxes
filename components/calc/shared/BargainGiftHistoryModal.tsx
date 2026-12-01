@@ -91,7 +91,7 @@ export function BargainGiftHistoryModal({
         </DialogHeader>
 
         {state.kind === "loading" && (
-          <p className="py-6 text-center text-sm text-muted-foreground" data-testid="bg-history-loading">
+          <p role="status" className="py-6 text-center text-sm text-muted-foreground" data-testid="bg-history-loading">
             불러오는 중…
           </p>
         )}
@@ -122,6 +122,11 @@ export function BargainGiftHistoryModal({
                           {c.isRelatedParty
                             ? "특수관계인 간 거래"
                             : `특수관계인 외 거래 · 정당한 사유 ${c.hasJustifiableReason ? "있음" : "없음"}`}
+                          {c.giftDate && (
+                            <>
+                              {" · "}증여일 <span className="font-mono tabular-nums">{c.giftDate}</span>
+                            </>
+                          )}
                           {" · "}계산일 <span className="font-mono tabular-nums">{kstDateOfIso(c.createdAt)}</span>
                         </span>
                       </span>

@@ -141,6 +141,16 @@ describe("양도측 — 고가양도 이력만", () => {
     expect((await screen.findByTestId("bg-history-error")).textContent).toContain("직접 입력");
   });
 
+  it("모달 카드에 증여일이 보이고 로딩 문구는 role=status이며, 선택 뒤 배지에 법인 안내가 남는다", async () => {
+    render(<Sale />);
+    fireEvent.click(screen.getByTestId("bg-history-sale-launch"));
+    expect(screen.getByRole("status").textContent).toContain("불러오는 중");
+    const list = await screen.findByTestId("bg-history-list");
+    expect(list.textContent).toContain("증여일 2026-03-01");
+    fireEvent.click(screen.getByTestId("bg-history-item-y"));
+    expect((await screen.findByTestId("bg-history-sale-badge")).textContent).toContain("법인이면");
+  });
+
   it("범위 밖 구조(다필지 등으로 구조 사유가 있는 폼)에서는 런처가 없다", () => {
     seed({ assetKind: "building" });
     useCalcWizardStore.setState((s) => ({
@@ -267,6 +277,19 @@ describe("주식 양도세 카드", () => {
     await screen.findByTestId("bg-history-purchase-badge");
     expect(screen.getByLabelText(/특수관계인\(개인\)/)).toBeChecked();
     expect((screen.getByTestId("rp-purchase-market-value") as HTMLInputElement).value).toContain("500,000,000");
+  });
+
+  it("다종목 합산이면 상대방을 고른 값이 남아 카드가 보여도 런처는 없다(route가 거부하는 상태)", () => {
+    render(
+      <RelatedPartyPriceBlock
+        side="sale"
+        form={stockForm({ transferRelatedKind: "related_person" })}
+        onChange={() => {}}
+        isMultiFiling
+      />,
+    );
+    expect(screen.getByTestId("rp-multi-error")).toBeTruthy();
+    expect(screen.queryByTestId("bg-history-sale-launch")).toBeNull();
   });
 
   it("상장 정규장(섹션 숨김)에서는 런처가 없다", () => {

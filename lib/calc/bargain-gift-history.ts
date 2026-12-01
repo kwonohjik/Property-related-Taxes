@@ -54,7 +54,7 @@ export interface BargainGiftCandidate {
   calculationId: string;
   title: string;
   createdAt: string;
-  /** 증여일(없으면 null) — 카드 표시용 */
+  /** 증여일(없으면 null) — 모달 카드에 «증여일»로 표시 */
   giftDate: string | null;
   side: BargainGiftSide;
   /** 시가(원, 양의 정수) */
@@ -86,7 +86,7 @@ export interface BargainGiftLookupResult {
 /** 모달 문구 정본 — 사유별 한 줄(건수는 앞에 붙는다) */
 export const BARGAIN_GIFT_WARNING_TEXT: Record<BargainGiftWarningReason, string> = {
   other_direction: "반대 방향(고가양도 ↔ 저가양수) 이력은 제외했습니다",
-  excluded_transaction: "§35③ 과세제외 거래로 저장된 이력은 제외했습니다",
+  excluded_transaction: "상속세 및 증여세법 §35③ 과세제외 거래로 저장된 이력은 제외했습니다",
   invalid_input: "시가·특수관계 여부를 읽을 수 없는 이력은 제외했습니다",
 };
 

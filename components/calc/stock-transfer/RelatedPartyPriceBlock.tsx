@@ -133,7 +133,7 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
         }
         bodyClassName="space-y-3"
       >
-        {!structure && (
+        {!structure && !isMultiFiling && (
           <BargainGiftHistoryPicker
             side={side}
             source={isSale ? form.transferHistorySource : form.acqHistorySource}

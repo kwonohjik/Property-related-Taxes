@@ -364,7 +364,7 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 - `history-lookup-modal` 패턴을 쓴다. 신규 `lib/calc/bargain-gift-history.ts`가 `gift_deemed` 중 `resultData.type==="bargain_transfer"`만 후보로 고른다.
   - 방향 필터: 양도측은 `sale`, 취득측은 `purchase`(`deemed-form-state.ts:49-54`의 `bargType`).
   - 의뢰인 격리 규약은 `GiftResaleHistoryModal`과 같다.
-- 채우는 값은 시가, 대가, 관계, 정당한 사유뿐이다(prefill). 증여재산가액은 승계하지 않는다. stale이 될 수 있으므로 엔진이 항상 다시 계산한다.
+- 채우는 값은 시가, 상대방 유형, 정당한 사유뿐이다(prefill). 거래대가·증여재산가액은 승계하지 않는다(PR-8 구현 기록 참조). stale이 될 수 있으므로 엔진이 항상 다시 계산한다.
 - `sourceCalculationId`는 출처 배지에만 쓰고 엔진에는 보내지 않는다. 사용자가 값을 고치면 배지를 지운다.
 - 런처는 `<Button variant="modalLauncher">`다.
 
