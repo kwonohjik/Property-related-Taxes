@@ -93,7 +93,7 @@ BuildingStdPriceFormState {
 - **단일 그룹**: 기존 `floor(base2001.total × rate)` 유지(회귀 0).
 - **다그룹**(예: rc=I·brick=II): 각 부분 `base2001.breakdowns[i].standardPrice × 부분 그룹 rate`를 floor 후 합산. `acqBaseConversion.acqBaseRate=undefined` → 계산서 ※표 "부분별" 표기(`ReportSection6Total`의 `acq.rate ?? "부분별"` fallback 활용).
 - **제약**: 부속시설 혼재(breakdowns 인터리브 → 부분 1:1 귀속 불가) + 다그룹은 미지원(명시적 throw). 배치 스냅샷은 부속 없어 항상 1:1 → 배치 경로는 완전 지원.
-- anchor: 엔진 다그룹(rc 45,120,000×1.019 + brick 26,480,000×1.032 = 73,304,639, rate undefined) + 배치 라운드트립 등가. 회귀 271/271.
+- anchor: 엔진 다그룹(rc 45,120,000×1.019 + brick 26,480,000×1.032 = 73,304,640, rate undefined — 종전 73,304,639는 double 곱 손실 1원 과소였고 F-28로 정수 분수 정확값 45,977,280 + 27,327,360으로 정정) + 배치 라운드트립 등가. 회귀 271/271.
 - 근거: 산정기준율은 (구조군, 신축, 취득연도)별 데이터(`acq-base-rate.ts`) — 부분 구조 상이 시 각 그룹 rate 적용은 그 체계의 자연 확장. 기존 "동일 구조 입력" 제약은 구현 편의였음.
 
 ### 3-8. gb/cb 2시점 스냅샷 중복 제거 (부수 발견) — ✅ 완료 (2026-07-19)
