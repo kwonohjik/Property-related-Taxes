@@ -21,6 +21,8 @@ import {
   usesPriorStdPriceSubstitute,
 } from "@/lib/tax-engine/same-adjustment-period-std-price";
 import { isSec1648Applied } from "@/lib/calc/building-std-price-sec1648";
+import { priorUsageChoiceOf } from "@/lib/calc/building-std-prior-usage";
+import { effectivePrevUsageNo } from "@/lib/calc/building-std-prior-usage";
 import {
   MAX_YEAR,
   buildAncillary,
@@ -331,6 +333,14 @@ export function validateBuildingStdPriceForm(f: BuildingStdPriceFormState): stri
       !(parseAmount(f.prevLandPrice) > 0)
     ) {
       return "취득전기(취득연도-1) ㎡당 공시지가를 입력하세요.";
+    }
+    // 취득전기 용도 — 취득연도 용도가 연도 간 대응표에서 하나로 정해지지 않으면 사용자가 고른다.
+    // 화면(칸 노출)·④(prevUsageNo 전송)와 **같은 술어**(`priorUsageChoiceOf`/`effectivePrevUsageNo`).
+    if (priorUsageChoiceOf(f) && effectivePrevUsageNo(f) === undefined) {
+      return (
+        `취득전기(${(intOrUndef(f.acquisitionYear) ?? 0) - 1}년) 용도를 선택하세요. ` +
+        "취득당시 용도가 전년 고시에서 하나로 정해지지 않아(전년이 여러 용도이거나 신설 용도) 건물의 실제 용도로 골라야 합니다."
+      );
     }
   }
   return null;

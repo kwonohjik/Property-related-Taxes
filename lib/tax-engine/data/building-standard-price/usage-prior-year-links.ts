@@ -16,14 +16,15 @@
  *   new     올해 처음 독립한 용도 — 전년 대응 행 없음(prev 비어 있음)
  *
  * `prev` 가 1개면 확정 대응이다. 여러 개인데 지수가 서로 다르거나(건물의 실제 용도에 따라 전년 행이 갈린다) 비어 있으면
- * **하나로 정해지지 않는다**(`isPriorUsageAmbiguous`) — 엔진은 이를 자동으로 고르지 않는다.
+ * **하나로 정해지지 않는다**(`getPriorUsageChoice`) — 엔진은 이를 자동으로 고르지 않고, 화면은 사용자가 고르게 한다
+ * (`lib/calc/building-std-prior-usage.ts` · 입력 칸 `BuildingStdTransferSections`).
  * `interpretive` 는 고시가 대응을 명시하지 않아 문구 대조로 읽은 행이다(사용자에게 확인을 안내한다).
  *
  * ⚠️ 이 표의 키는 「표시명이 같지 않은 행」이다. 표시명이 같아도 대응 범위가 바뀐 행(예: 2015 #11·#15·#20)은
  *    표에 없다 — 문서의 「미등재 후속」 절 참조. 새 연도·용도를 추가하면 가드 테스트가 무매칭 행의 등재를 강제한다.
  */
 
-import { resolveUsageIndex } from "./usage-index";
+import { listUsageOptions, resolveUsageIndex } from "./usage-index";
 
 export type PriorUsageRelation = "rename" | "split" | "merge" | "moved" | "new";
 
@@ -182,4 +183,23 @@ export function resolveDeterminatePriorUsageNo(year: number, link: PriorUsageLin
   if (link.prev.length === 0) return undefined;
   const indexes = new Set(link.prev.map((p) => resolveUsageIndex(year - 1, p)));
   return indexes.size === 1 ? link.prev[0] : undefined;
+}
+
+/** 취득전기 용도를 사용자가 정해야 하는 경우의 선택지 */
+export interface PriorUsageChoice {
+  /** merge = 전년이 여러 행(지수 상이) · new = 전년에 대응 행 없음(신설) */
+  readonly kind: "merge" | "new";
+  /** 고를 수 있는 전년(Y−1) 용도번호 — merge 는 고시상 후보, new 는 전년 표 전체 */
+  readonly nos: readonly number[];
+}
+
+/**
+ * 취득연도 Y의 용도 n 에 대해 **사용자가 취득전기 용도를 골라야 하면** 그 선택지, 아니면 undefined.
+ * (대응표에 없거나 하나로 정해지는 행은 고를 것이 없다.) 화면·검증·엔진 변환이 이 한 함수를 공유한다.
+ */
+export function getPriorUsageChoice(year: number, usageNo: number): PriorUsageChoice | undefined {
+  const link = getPriorUsageLink(year, usageNo);
+  if (!link || resolveDeterminatePriorUsageNo(year, link) !== undefined) return undefined;
+  if (link.prev.length === 0) return { kind: "new", nos: listUsageOptions(year - 1).map((o) => o.no) };
+  return { kind: "merge", nos: link.prev };
 }

@@ -98,6 +98,8 @@ export {
   PRIOR_USAGE_LINKS,
   getPriorUsageLink,
   resolveDeterminatePriorUsageNo,
+  getPriorUsageChoice,
+  type PriorUsageChoice,
   type PriorUsageLink,
   type PriorUsageRelation,
 } from "./usage-prior-year-links";

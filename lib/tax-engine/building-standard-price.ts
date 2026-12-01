@@ -119,7 +119,9 @@ function acqBaseConversionOf(bd: BuildingStdPriceBreakdown, floorArea: number) {
  *   ② 동명 항목 — 취득연도 용도의 표시명이 전년 표에 정확히 같은 행(설계문서 engine.design.md:203-204).
  *   ③ 같은 번호 fallback + **경고**. 이 길로 오는 것은 ①에서 **하나로 정해지지 않는 행**(전년이 여러 행인데 지수가
  *      달라 건물의 실제 용도에 따라 갈리는 행, 전년 대응이 없는 신설 용도)뿐이다 — 자동으로 고르지 않고 후보를 알린다.
- *      검증 오류로 막지 않는 이유는 `prevUsageNo` 입력 위젯이 화면에 없어 사용자가 해소할 수단이 없기 때문이다(dead-end).
+ *      화면에서는 사용자가 취득전기 용도를 고르고(`input.prevUsageNo` — 위 ①②③보다 우선) ⑧ 검증이 선택을 필수로 요구하므로
+ *      (`lib/calc/building-std-prior-usage.ts`) 이 길은 **직접 호출·옛 이력 재계산**(서버 PDF 등)에만 온다.
+ *      엔진이 막지 않는 이유: 선택 칸이 생기기 전에 저장된 이력을 다시 계산할 때 throw 하지 않게 하기 위해서다.
  * 근거 문서: docs/00-pm/building-std-usage-crosswalk-2026-12.md. 표시명이 같아 ②로 통과하지만 대응 범위가 바뀐 행
  * (예: 2015 #11·#15·#20)은 ①에 없다 — 문서의 「미등재 후속」.
  */

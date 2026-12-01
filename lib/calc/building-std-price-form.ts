@@ -27,6 +27,7 @@ import {
 } from "@/lib/tax-engine/data/building-standard-price";
 import { isSec1648Applied } from "@/lib/calc/building-std-price-sec1648";
 import { isCompositeTransferActive } from "@/lib/calc/building-std-price-sec1648";
+import { effectivePrevUsageNo } from "@/lib/calc/building-std-prior-usage";
 import type { NtsReportContext, NtsPointContext } from "@/lib/calc/nts-report-adapter";
 import type { AddressValue } from "@/components/ui/address-search";
 
@@ -195,6 +196,8 @@ export interface BuildingStdPriceFormState {
   sameYearFormula: SameYearFormula;
   newNoticePrice: string; // 제2산식
   prevLandPrice: string; // 제1산식 취득전기 공시지가
+  /** 제1산식 취득전기 용도번호(문자열) — 취득연도 용도가 연도 간 대응표에서 하나로 정해지지 않을 때만 사용자가 고른다(`building-std-prior-usage.ts`). 구버전 스냅샷에는 없다 */
+  prevUsageNo?: string;
   // 양도 — 공동주택 고시 전 취득 환산(일반 2시점 흐름 대체)
   apartmentConversionMode: boolean;
   apartmentConversion: ApartmentConversionForm;
@@ -291,6 +294,7 @@ export const initialBuildingStdPriceForm: BuildingStdPriceFormState = {
   sameYearFormula: "prev",
   newNoticePrice: "",
   prevLandPrice: "",
+  prevUsageNo: "",
   apartmentConversionMode: false,
   apartmentConversion: { ...initialApartmentConversionForm },
   valuationYear: "",
@@ -628,6 +632,9 @@ export function toEngineInput(f: BuildingStdPriceFormState): BuildingStandardPri
         base.newNoticePricePerM2 = parseAmount(f.newNoticePrice);
       } else {
         base.prevLandPricePerM2 = parseAmount(f.prevLandPrice);
+        // 취득전기 용도 — 사용자가 고른 유효한 값만(낡은 선택이 정해진 대응표 결과를 덮어쓰지 않는다)
+        const prevUsageNo = effectivePrevUsageNo(f);
+        if (prevUsageNo !== undefined) base.prevUsageNo = prevUsageNo;
       }
     } else {
       base.transfer = {
