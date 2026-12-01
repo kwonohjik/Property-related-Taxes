@@ -180,6 +180,14 @@ export function InheritanceTaxResultView({
         </div>
         <div className="divide-y divide-border">
           <SummaryRow label="상속재산 평가액" value={formatKRW(result.grossEstateValue)} />
+          {/* §15 추정상속재산 — 과세가액에 더해지므로 행이 없으면 요약 행 합계가 과세가액과 어긋난다 */}
+          {(result.presumedInheritanceDetail?.total ?? 0) > 0 && (
+            <SummaryRow
+              label="추정상속재산 합산"
+              value={`+ ${formatKRW(result.presumedInheritanceDetail?.total ?? 0)}`}
+              sub
+            />
+          )}
           {result.exemptAmount > 0 &&
             (() => {
               // 과세가액 불산입(§16·§17)이 있으면 비과세/불산입 2행 분리 (작업1)
