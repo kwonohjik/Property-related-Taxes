@@ -122,8 +122,9 @@ export function BuildingStdTransferSections({
             className="rounded-md bg-amber-100/60 px-2.5 py-1.5 text-xs text-amber-800 dark:text-amber-200 dark:bg-amber-900/40"
             data-testid="bsp-transfer-only-note"
           >
-            양도당시 기준시가는 양도 시점 정보만으로 산정됩니다. 취득연도가 양도연도와 같은 경우에만
-            취득당시 기준시가를 환산해 쓰므로(소득령 §164⑧), 아래 취득연도만 확인합니다.
+            {phd
+              ? `${t2}당시 기준시가는 ${t2} 시점 정보만으로 산정됩니다. 취득연도가 ${t2}연도와 같아도 동일조정기간 환산(§164⑧)은 적용하지 않으므로, 아래 취득연도만 확인합니다.`
+              : "양도당시 기준시가는 양도 시점 정보만으로 산정됩니다. 취득연도가 양도연도와 같은 경우에만 취득당시 기준시가를 환산해 쓰므로(소득령 §164⑧), 아래 취득연도만 확인합니다."}
           </p>
         )}
         <div className={transferOnly ? "" : "grid grid-cols-1 sm:grid-cols-2 gap-2"}>
@@ -202,13 +203,22 @@ export function BuildingStdTransferSections({
 
       {/* 양도 복합구조 토글 — 층·구역별 구조·용도 상이(취득/양도 2시점 부분별).
           PHD 2시점·단일 시점 모드는 엔진이 2시점 경로로 되돌리므로 숨김. */}
+      {/* §164⑧ 환산(연도교차 opt-in)과 복합구조는 함께 쓸 수 없다(F-15) — 먼저 켜진 쪽이 이긴다.
+          켜진 opt-in 을 끌 수 있는 위젯(아래 토글)은 항상 보이므로 막다른 길이 아니다. */}
       {!isMech && !apartmentConv && !phd && !singleActive && (
         <ToggleCard
           checked={f.compositeMode}
-          onCheckedChange={(v) => set("compositeMode", v)}
+          onCheckedChange={(v) => {
+            set("compositeMode", v);
+            // 같은 해(opt-in 토글 숨김)에서 이월돼 온 opt-in 은 복합을 켤 때 함께 끈다 — 남기면 연도교차로
+            // 돌아왔을 때 두 플래그가 함께 켜진 채 opt-in 토글이 활성처럼 보인다(계산은 복합 우선). onChange 처리.
+            if (v && f.crossYearSameAdjust) set("crossYearSameAdjust", false);
+          }}
           title="복합구조 (층·구역별 구조·용도 상이)"
           tone="violet"
           variant="card"
+          disabled={!f.compositeMode && f.crossYearSameAdjust && !sameYear}
+          disabledReason="동일조정기간 환산(§164⑧)이 켜져 있어 복합구조를 함께 쓸 수 없습니다 — 아래 §164⑧ 토글을 먼저 끄세요."
         >
           <CompositePartsSection
             year={f.transferYear ? parseInt(f.transferYear, 10) : undefined}
@@ -272,6 +282,14 @@ export function BuildingStdTransferSections({
             필요 없습니다.
           </p>
         )}
+        {phd && sameYear && (
+          <div data-testid="bsp-first-notice-same-year-note">
+            <ToneCard tone="sky">
+              취득연도와 {t2}연도가 같아도 {t2} 시점은 동일조정기간 환산(§164⑧)을 적용하지 않고, 아래 {t2}당시
+              구조·용도·공시지가로 그 시점의 기준시가를 따로 산정합니다.
+            </ToneCard>
+          </div>
+        )}
         {!sec1648Active && !isMech && !composite && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <FieldCard label={`${t2}당시 구조`} stacked>
@@ -319,9 +337,11 @@ export function BuildingStdTransferSections({
         둘째 시점이 양도가 아닌 최초고시·최초공시(`phd` — `transferSectionLabel`)인 2시점 모달에서는
         창 안이어도 띄우지 않는다 — 토글의 전제는 「양도」당시 기준시가가 취득당시와 같은 경우다.
         상가 `-cb-first`·`-cbinh-first`는 둘째 시점이 2005라 2004 취득이 창에 들어가 이 토글이 새로 보였다
-        (리뷰 2026-11 F-24 보정). 이미 켜진 플래그는 위 F-16 규율대로 끌 수 있게 남긴다.
+        (리뷰 2026-11 F-24 보정). 이 모드는 `secondPointFirstNotice` 로 §164⑧ 자체를 적용하지 않으므로(F-12)
+        복원분에 켜진 플래그도 폼 초기화에서 끈다 — 「적용」 라벨인데 계산에 안 쓰이는 토글을 남기지 않는다.
+        (F-16 의 「켜진 건 끌 수 있게 남긴다」는 계산에 쓰이는 모드에만 해당한다.)
       */}
-      {!sameYear && !isMech && ((!phd && crossYearWindow) || f.crossYearSameAdjust) && (
+      {!sameYear && !isMech && !phd && (crossYearWindow || f.crossYearSameAdjust) && (
         <ToggleCard
           checked={f.crossYearSameAdjust}
           onCheckedChange={(v) => set("crossYearSameAdjust", v)}
@@ -329,6 +349,8 @@ export function BuildingStdTransferSections({
           description="보유기간 중 새 기준시가가 고시되지 않아 취득·양도 기준시가가 같은 경우 — 취득일이 속하는 연도의 다음 연도 말일 이전 양도"
           tone="rose"
           lawLinks="소득세법"
+          disabled={composite && !f.crossYearSameAdjust}
+          disabledReason="복합구조가 켜져 있어 동일조정기간 환산(§164⑧)을 함께 쓸 수 없습니다 — 위 복합구조를 먼저 끄세요."
         />
       )}
 

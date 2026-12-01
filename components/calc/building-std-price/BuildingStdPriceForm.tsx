@@ -16,7 +16,7 @@ import { AddressSearch, type AddressValue } from "@/components/ui/address-search
 import { BuildingRegisterLookupField } from "./BuildingRegisterLookupField";
 import { AdjustmentRateModal } from "./AdjustmentRateModal";
 import { SectionCard } from "./BuildingStdSectionCard";
-import { isSameAdjustmentPeriodConversion } from "@/lib/tax-engine/same-adjustment-period-std-price";
+import { isSec1648Applied } from "@/lib/calc/building-std-price-sec1648";
 import { BuildingStdValuationSections } from "./BuildingStdValuationSections";
 import { BuildingStdTransferSections } from "./BuildingStdTransferSections";
 import { type BuildingStdPriceFormState, initialBuildingStdPriceForm, availableYears, deriveYearFromEventDate, toEngineInput, buildNtsReportContext, buildAddressPatch, isRestorableSnapshot } from "@/lib/calc/building-std-price-form";
@@ -144,8 +144,19 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
        */
       ...(lockedTaxType ? { taxType: lockedTaxType } : {}),
     };
-    // 상속·증여 평가연도는 eventDate에서 단일 도출(factory=normalize=UI 일치)
-    return { ...base, valuationYear: deriveYearFromEventDate(base.eventDate) };
+    // 둘째 시점이 최초고시·최초공시인 모달 — 호출부 계약(prop)이 복원분을 이긴다. 폼 상태로 옮겨야
+    // ④·⑧·엔진·계산서 재계산이 같은 모드를 본다(F-12).
+    // 복합구조와 §164⑧ opt-in 은 서로 지원하지 않는다(F-15) — 두 플래그가 함께 켜진 복원분(과거 UI 는 둘 다
+    // 켤 수 있었다)은 이미 복합 2시점으로 계산·저장됐으므로 복합을 남기고 opt-in 을 끈다.
+    const compositeWins = base.compositeMode && base.crossYearSameAdjust;
+    return {
+      ...base,
+      ...(transferSectionLabel ? { secondPointFirstNotice: true } : {}),
+      // 최초고시 모드는 §164⑧ 자체를 적용하지 않는다 — 복원분 opt-in 은 계산에 안 쓰이는 채 토글만 남으므로 끈다.
+      ...(compositeWins || transferSectionLabel ? { crossYearSameAdjust: false } : {}),
+      // 상속·증여 평가연도는 eventDate에서 단일 도출(factory=normalize=UI 일치)
+      valuationYear: deriveYearFromEventDate(base.eventDate),
+    };
   });
   const [adjOpen, setAdjOpen] = useState(false);
 
@@ -293,12 +304,7 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
    * 종전에는 아래 세 게이트가 `sameYear` 만 봐서, 연도교차 opt-in 에서는 입력이 그대로 노출된 채
    * 폐기되고 안내도 없었다(F-25).
    */
-  const sec1648Active =
-    isSameAdjustmentPeriodConversion(
-      f.acquisitionYear ? Number(f.acquisitionYear) : undefined,
-      f.transferYear ? Number(f.transferYear) : undefined,
-      f.crossYearSameAdjust,
-    ) && !isMech;
+  const sec1648Active = isSec1648Applied(f);
   const valYear = f.valuationYear ? parseInt(f.valuationYear, 10) : undefined;
   // 조정률 모달용 구조지수 — 평가시점 구조 선택값에서 도출(I 지붕재료는 구조지수 100 미만만 활성). 미선택 = 0
   const valStructureIndex = useMemo(() => {
@@ -309,16 +315,12 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
   const composite = f.compositeMode && !isMech && !apartmentConv;
   // 단일 시점 모드 — 모달 applyTimePoint가 폼 상태로 주입. 그 시점 입력만 노출한다.
   // ⚠️ §164⑧ 환산 대상이면 양도값이 취득값에서 파생되므로 2시점 입력을 모두 되살린다.
-  //    엔진·④변환·⑧검증과 **같은 leaf**(`isSameAdjustmentPeriodConversion`)를 같은 인자로 쓴다 —
+  //    엔진·④변환·⑧검증과 **같은 술어**(`isSec1648Applied`)를 쓴다 —
   //    종전에는 여기만 「연도 동일」이라 연도교차 opt-in 시 취득당시 입력이 숨겨진 채
   //    §164⑧ 값이 조용히 버려졌다(엔진만 고치면 「취득시: 구조 미선택」 dead-end가 된다).
   const singleActive =
     !!f.singleTimePoint &&
-    !isSameAdjustmentPeriodConversion(
-      f.acquisitionYear ? Number(f.acquisitionYear) : undefined,
-      f.transferYear ? Number(f.transferYear) : undefined,
-      f.crossYearSameAdjust,
-    ) &&
+    !isSec1648Applied(f) &&
     !isMech &&
     !apartmentConv &&
     // ⚠️ 복합구조도 별도 반환 경로라 단일시점을 지원하지 않는다 — `apartmentConv` 와 대칭이어야 한다.

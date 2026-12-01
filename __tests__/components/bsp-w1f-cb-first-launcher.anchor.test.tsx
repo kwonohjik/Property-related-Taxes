@@ -194,7 +194,7 @@ describe("리뷰 보정 — 최초고시 시점 모달에는 §164⑧ 연도 교
     expect(screen.queryByText(TOGGLE)).toBeNull();
   });
 
-  it("끄기 경로 보존 — 이미 켜진 채 저장된 스냅샷이면 토글을 남긴다", async () => {
+  it("복원분 정규화 — 이미 켜진 채 저장된 스냅샷도 최초고시 모달에서는 토글 없이 꺼진다(F-12: 이 모드는 ⑧ 비적용)", async () => {
     useBuildingStdSnapshotStore.getState().saveSnapshot("bsp-a1-cb-first", {
       ...initialBuildingStdPriceForm,
       taxType: "transfer",
@@ -215,7 +215,7 @@ describe("리뷰 보정 — 최초고시 시점 모달에는 §164⑧ 연도 교
       />,
     );
     await click(launchers()[1]);
-    expect(screen.queryByText(TOGGLE)).not.toBeNull();
+    expect(screen.queryByText(TOGGLE)).toBeNull();
   });
 });
 
