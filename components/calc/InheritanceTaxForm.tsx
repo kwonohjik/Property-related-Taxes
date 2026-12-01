@@ -265,7 +265,12 @@ export function InheritanceTaxForm() {
       heirs: form.heirs,
       // §20 P1 동거가족 — 별도 배열(옵션 B). inheritance-api.ts:82 deductionInput spread 자동.
       cohabitantDependents: form.cohabitantDependents,
-      spouseActualAmount: autoOrManual(form.spouseActualAmount, spouseAuto),
+      // §19④ — 배우자가 실제 상속받은 금액이 없으면(분할 미신고 등) 5억 공제. "0"은 «없음»이라는 명시값이므로
+      // undefined(=법정상속분 안분)로 바꾸지 않는다. 다른 칸은 0과 빈값이 같은 뜻이라 autoOrManual 유지.
+      spouseActualAmount:
+        form.spouseActualAmount === ""
+          ? autoOrManual("", spouseAuto)
+          : parseAmount(form.spouseActualAmount),
       netFinancialAssets: autoOrManual(form.netFinancialAssets, netFinAuto),
       cohabitHouseStdPrice: autoOrManual(form.cohabitHouseStdPrice, autos.cohabit.value),
       cohabitSecuredDebt: autos.cohabit.securedDebt || undefined,
