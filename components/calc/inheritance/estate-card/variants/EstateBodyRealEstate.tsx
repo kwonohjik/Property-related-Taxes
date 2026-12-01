@@ -240,6 +240,7 @@ export function EstateBodyRealEstate({
         valuationDate={valuationDate}
         addrValue={addrValue}
         supplementaryLabel={SUPPLEMENTARY_LABEL[cat]}
+        mode={mode}
       />
 
       </EstateBodySection>

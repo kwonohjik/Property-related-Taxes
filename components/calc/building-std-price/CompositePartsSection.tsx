@@ -26,6 +26,8 @@ import type {
   AncillaryFacilityKind,
   SpecialAdjustmentFeatures,
 } from "@/lib/tax-engine/types/building-standard-price.types";
+import { BuildingStdToneNote } from "./BuildingStdToneNote";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 const ANCILLARY_FIELDS: { kind: AncillaryFacilityKind; label: string }[] = [
   { kind: "parking", label: "주차장" },
@@ -104,7 +106,7 @@ export function CompositePartsSection({
     <div className="space-y-2.5">
       {/* 건물 전체 특성(상증) — I 지붕·II·III, 전 부분 공유 */}
       {!forTransfer && onBuildingFeaturesChange && (
-        <div className="rounded-md border border-violet-200 bg-violet-50/40 p-2.5 space-y-2 dark:bg-violet-950/40">
+        <ToneCard tone="violet" className="rounded-md p-2.5">
           <div className="flex items-center justify-between gap-2">
             <p className="text-sm font-bold text-violet-800 dark:text-violet-200">건물 전체 특성 (전 부분 공통)</p>
             <Button
@@ -124,7 +126,7 @@ export function CompositePartsSection({
               건물 특성 {buildingFeatureCount}개 적용
             </span>
           )}
-        </div>
+        </ToneCard>
       )}
 
       {parts.map((p, i) => (
@@ -254,8 +256,7 @@ export function CompositePartsSection({
       </Button>
 
       {/* 부속시설 종류별 면적 — 계산서 Ⅳ·Ⅴ */}
-      <div className="rounded-md border border-violet-200 bg-violet-50/40 p-2.5 space-y-2 dark:bg-violet-950/40">
-        <p className="text-xs font-semibold text-violet-700 dark:text-violet-300">부속시설 면적 (주차장·기계실 등 — 선택)</p>
+      <ToneCard tone="violet" title="부속시설 면적 (주차장·기계실 등 — 선택)" className="rounded-md p-2.5">
         {/* 375에서는 한 열 — 면적을 넣으면 나타나는 층 칸(96px)이 2열 카드(안쪽 85px)를 넘어 페이지 가로 스크롤을 만들었다. */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
           {ANCILLARY_FIELDS.map((a) => {
@@ -279,16 +280,16 @@ export function CompositePartsSection({
           })}
         </div>
         {hasShared && !forTransfer && (
-          <p className="rounded-md bg-violet-50 dark:bg-violet-950/30 px-2.5 py-1.5 text-caption text-violet-700 dark:text-violet-300">
+          <BuildingStdToneNote tone="violet" size="caption">
             부속시설은 각 부분 주용도 면적비율로 안분됩니다. 안분받을 부분에 위 「공용 조정률」을 입력하세요.
-          </p>
+          </BuildingStdToneNote>
         )}
         {hasShared && forTransfer && (
-          <p className="rounded-md bg-violet-50 dark:bg-violet-950/30 px-2.5 py-1.5 text-caption text-violet-700 dark:text-violet-300">
+          <BuildingStdToneNote tone="violet" size="caption">
             부속시설은 전 부분 주용도 면적비율로 안분됩니다(양도 조정률 미적용).
-          </p>
+          </BuildingStdToneNote>
         )}
-      </div>
+      </ToneCard>
 
       {/* 건물 전체 특성 모달(I·II·III) — 지붕은 부분 구조지수<100 부분에만 적용되므로 미리보기 structureIndex=100 */}
       {!forTransfer && onBuildingFeaturesChange && (

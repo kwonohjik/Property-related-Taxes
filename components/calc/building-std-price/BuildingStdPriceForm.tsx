@@ -33,6 +33,7 @@ import { usageIndexYearOf } from "@/lib/calc/building-std-usage-year-carry";
 import { visibleUsageNotices } from "@/lib/calc/building-std-usage-year-carry";
 import type { UsageNoticeEntry } from "@/lib/calc/building-std-usage-year-carry";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { BuildingStdToneNote } from "./BuildingStdToneNote";
 
 interface Props {
   onResult: (
@@ -411,13 +412,7 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
 
       {/* 소재지 — 개별공시지가 자동조회용(건물 단위 1회 입력). 기계식주차는 토지가액 미사용 → 숨김 */}
       {!isMech && (
-        <div className="space-y-1.5 rounded-lg border border-rose-200 bg-rose-50/40 p-3 dark:bg-rose-950/40">
-          <div className="flex items-center gap-2">
-            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-rose-200 text-micro font-bold text-rose-800">
-              ＠
-            </span>
-            <span className="text-sm font-semibold text-rose-700 dark:text-rose-300">소재지 (공시지가 조회용)</span>
-          </div>
+        <ToneCard tone="rose" sectionNum="＠" title="소재지 (공시지가 조회용)" bodyClassName="space-y-1.5">
           <p className="text-caption text-rose-700 dark:text-rose-400/90">
             주소를 입력하면 아래 ㎡당 개별공시지가를 연도별로 자동 조회할 수 있습니다. 미입력 시 직접 입력하세요.
           </p>
@@ -456,7 +451,7 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
               계산방법 고시」상 건물면적 기준). 조회되지 않으면 전유+공용 연면적을 직접 입력하세요.
             </p>
           )}
-        </div>
+        </ToneCard>
       )}
 
       {/* ① 건물 기본 */}
@@ -487,9 +482,9 @@ export function BuildingStdPriceForm({ onResult, lockedTaxType, initialAddress, 
           )}
         </div>
         {showFloorAreaSourceNotice && (
-          <p className="rounded-md bg-amber-100/60 px-2.5 py-1.5 text-caption text-amber-800 dark:text-amber-200 dark:bg-amber-900/40">
+          <BuildingStdToneNote tone="amber" size="caption">
             건물 연면적이 비어 있습니다 — ① 기본정보 「면적·규모」에서 입력하면 이 계산기에 자동 반영됩니다.
-          </p>
+          </BuildingStdToneNote>
         )}
         {!isMech && (
           <div className="grid grid-cols-2 gap-2">

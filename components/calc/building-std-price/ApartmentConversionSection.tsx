@@ -16,6 +16,8 @@ import {
   APARTMENT_CONVERSION_INDEX_YEAR,
   type ApartmentConversionForm,
 } from "@/lib/calc/building-std-price-form";
+import { BuildingStdToneNote } from "./BuildingStdToneNote";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 interface Props {
   value: ApartmentConversionForm;
@@ -44,22 +46,10 @@ function MiniCard({
   tone: "emerald" | "amber" | "sky";
   children: React.ReactNode;
 }) {
-  const T: Record<string, { border: string; bg: string; badge: string; text: string }> = {
-    emerald: { border: "border-emerald-200", bg: "bg-emerald-50/50 dark:bg-emerald-950/40", badge: "bg-emerald-200 text-emerald-800", text: "text-emerald-700 dark:text-emerald-300" },
-    amber: { border: "border-amber-200", bg: "bg-amber-50/50 dark:bg-amber-950/40", badge: "bg-amber-200 text-amber-800", text: "text-amber-700 dark:text-amber-300" },
-    sky: { border: "border-sky-200", bg: "bg-sky-50/50 dark:bg-sky-950/40", badge: "bg-sky-200 text-sky-800", text: "text-sky-700 dark:text-sky-300" },
-  };
-  const t = T[tone];
   return (
-    <div className={`rounded-md border p-2.5 space-y-2 ${t.border} ${t.bg}`}>
-      <div className="flex items-center gap-2">
-        <span className={`flex h-5 w-5 items-center justify-center rounded-full text-micro font-bold ${t.badge}`}>
-          {num}
-        </span>
-        <span className={`text-xs font-semibold ${t.text}`}>{title}</span>
-      </div>
+    <ToneCard tone={tone} sectionNum={num} title={title} className="rounded-md p-2.5">
       {children}
-    </div>
+    </ToneCard>
   );
 }
 
@@ -67,10 +57,10 @@ export function ApartmentConversionSection({ value, onChange, jibun, acquisition
   const refDate = (year?: string) => (year ? `${year}-06-01` : undefined);
   return (
     <div className="space-y-2.5">
-      <p className="rounded-md bg-violet-50 dark:bg-violet-950/30 px-2.5 py-1.5 text-caption text-violet-700 dark:text-violet-300">
+      <BuildingStdToneNote tone="violet" size="caption">
         공동주택기준시가가 고시되기 전에 취득한 경우, 최초고시 기준시가를 토지·건물 비율로 취득당시 가액으로 환산합니다.
         취득연도는 위 「취득 시점」의 취득연도를 사용합니다.
-      </p>
+      </BuildingStdToneNote>
 
       <MiniCard num={1} title="최초고시 공동주택기준시가" tone="emerald">
         <FieldCard label="최초고시 기준시가" hint="국토부 최초 고시 공동주택가격">
