@@ -56,35 +56,47 @@ export interface GiftDeductionResult {
 
   /** §46②2호 안분 산출근거 — 동시증여 없을 땐 undefined(회귀 보존, echo-field-pattern) */
   apportionment?: {
-    denominator: number;   // V_cur + Σ(같은 donorRelation 동시 과세가액)
-    currentTaxableValue: number; // V_cur
-    remainingLimit: number;      // 잔여한도 L'
-    apportionedAmount: number;   // floor(L' × V_cur / denominator)
-    binding: boolean;            // 분모 합 ≥ 잔여한도 → 안분 실효(true). 합<한도면 false(각자 전액)
+    denominator: number;   // V_i + Σ(같은 donorRelation 동시 건의 합산 후 과세가액)  (H-1 번복 2026-12-01)
+    currentTaxableValue: number; // V_i = 합산 후 증여세과세가액
+    priorDeduction: number;      // D_i = min(P_i, 한도 − 기사용) — 합산 사전증여 때 받은 공제
+    remainingLimit: number;      // R_i = max(0, 한도 − 기사용 − D_i)
+    apportionedAmount: number;   // floor(R_i × V_i / denominator)
+    binding: boolean;            // D_i + 안분액 < V_i → 안분 실효(true), 아니면 각자 전액(false)
   };
 }
 ```
 
-> **코드리뷰 환류(H-1)**: 안분 분자·분모는 **현재 증여 순 과세가액(`currentNetGiftValue`)** — 사전증여(§46①1호 순차)는 제외. `calcRelationDeduction(input, grossGiftValue, currentNetGiftValue=grossGiftValue)` 3번째 인자로 주입(gift-tax.ts 두 호출부에서 `netCurrentGiftValue`/`ordinaryNetValue` 전달). 한도 캡(`min(apportioned, grossGiftValue)`)만 10년 합산값 유지. `binding = apportionedAmount < currentNetGiftValue`(H-3 — 경계 정확). C9-fix anchor로 동결.
+> **H-1 번복 (2026-12-01, 교재 방식)**: 종전 H-1은 안분 분자·분모를 금번 순 과세가액(`currentNetGiftValue`)으로 하고 `remaining = 한도 − 기사용` 전체를 안분했다(C9-fix anchor 25,000,000). 교재 해답(거주자 갑 — 모친·조모 동시증여 2026.3.1.)과 어긋나 규칙을 바꾼다.
+>
+> - 근거 법문: 상증령 §46①1호 「2이상의 증여가 그 증여시기를 달리하는 경우에는 2이상의 증여중 최초의 증여세과세가액에서부터 순차로 공제하는 방법」, 2호 「2이상의 증여가 동시에 있는 경우에는 각각의 증여세과세가액에 대하여 안분하여 공제하는 방법」(KoreanLaw MCP, 현행 MST 290845). 상증법 §47②(동일인 합산)·§53(10년 통산 한도).
+> - 규칙: 건 i의 공제 = D_i + floor(R_i × V_i / ΣV), 캡 ≤ V_i. V_i = 합산 후 증여세과세가액(`grossGiftValue`), D_i = 이 건에 합산되는 사전증여 때 받은 공제 = min(P_i, max(0, 한도 − U_i)), P_i = `gross − currentNet`, U_i = `priorUsedDeduction`(이 건에 합산되지 않는 증여에서 받은 공제), R_i = max(0, 한도 − U_i − D_i).
+> - 새 입력 필드 없음 — D_i는 기존 입력(합산 사전증여 금액·`priorUsedDeduction`)에서 도출. 14지점 동기화 불요. 단건 경로(`sameGroup.length === 0`)는 불변(교재 `D + min(R, V_cur)` ≡ 엔진 `min(한도 − U, V_합산)`).
+> - 오케스트레이터(`gift-simultaneous.ts`): 피어 `taxableValue` = 피어의 `aggregatedGiftValue`(netCurrent > 0일 때만 — netCurrent를 echo하지 않는 2-스트림 특례 건은 종전처럼 안분 제외). §53의2 안분 분모용으로 `currentTaxableValue`(피어 금번 순 과세가액)를 함께 싣는다 — §53의2는 현행 유지(Q-1: 교재에 혼인·출산 동시증여 사례 없음, **확인 필요**).
+> - U 입력은 사용자 책임: 같은 풀 건들의 R_i가 서로 다르면 `warnings`에 경고만 하고 값은 보정하지 않는다(자동 안분 fallback 금지, Q-2).
+> - 교재 anchor: `__tests__/tax-engine/gift/simultaneous-textbook-prior-deduction.test.ts` — 모친 공제 31,250,000/과표 33,750,000/산출 3,375,000, 조모 공제 18,750,000/과표 16,250,000/결정 2,112,500(= 16,250,000 × 10% × 1.3).
+> - 한계 ①: D_i는 도출값(min(P_i, 한도 − U_i)) — 사전증여 당시 수증자가 미성년이어서 한도가 2천만원이었던 경우처럼 당시 실제 공제와 다르면 **미지원(정확 입력 경로 없음)**. D_i + R_i는 늘 한도 − U_i라 어떤 U를 넣어도 정확한 값이 나오지 않는다. 정확히 지원하려면 D_i 직접 입력 필드가 있어야 한다.
+> - 한계 ②: 캡(공제 ≤ V_i)으로 남는 초과분은 상대 건으로 재배분하지 않는다 — 법령상 재배분 여부 **확인 필요**. 예(한도 50M): 모친 금번 10M + 사전 20M(V=30M, U 0) / 조모 10M(V=10M, U 20M=모친 사전증여분) → 모친 D=20M·R=30M·분모 40M으로 20M + floor(30M×30/40)=42.5M → 캡 30M(초과 12.5M), 조모 D=0·R=30M으로 floor(30M×10/40)=7.5M. 모친 캡 초과분이 조모 몫으로 넘어가지 않아 조모는 7.5M만 공제받는다.
 
 ## 4. 알고리즘 (`calcRelationDeduction` 분기 — `gift-deductions.ts:58`)
 
 ```
-입력: input(GiftDeductionInput), grossGiftValue(=V_cur)
+입력: input(GiftDeductionInput), grossGiftValue(=V_i 합산 후), currentNetGiftValue
 1. limit   = GIFT_DEDUCTION_LIMIT[input.donorRelation]
 2. priorUsed = input.priorUsedDeduction ?? 0
 3. remaining L' = max(0, limit − priorUsed)                 // 기존 동작
-4. 안분 분기:
+4. 안분 분기 (H-1 번복 2026-12-01 — 교재 방식):
    sameGroup = (input.simultaneousGifts ?? []).filter(g => g.donorRelation === input.donorRelation)
    if sameGroup.length === 0:
-       relationDeduction = min(L', V_cur)                    // ← C8 회귀 경로 (기존과 동일)
+       relationDeduction = min(L', V_i)                      // ← C8 회귀 경로 (기존과 동일)
        apportionment = undefined
    else:
-       denominator = V_cur + Σ sameGroup.taxableValue
-       apportioned = bigintFloorDiv(L' * V_cur, denominator)  // 정수 분수 연산, Math.round 금지, BigInt 경유
-       relationDeduction = min(apportioned, V_cur)           // 과세가액 캡(C7)
-       binding = denominator >= L'                            // L' 초과 분모만 안분 실효(아니면 cap→전액)
-       apportionment = { denominator, currentTaxableValue: V_cur, remainingLimit: L', apportionedAmount: apportioned, binding }
+       P_i = max(0, V_i − currentNet);  D_i = min(P_i, L')    // §46①1호 순차 — 합산 사전증여 때 받은 공제
+       R_i = L' − D_i                                         // 동시증여분에 안분할 잔여 한도
+       denominator = V_i + Σ sameGroup.taxableValue           // taxableValue = 피어의 합산 후 과세가액
+       apportioned = bigintFloorDiv(R_i * V_i, denominator)   // 정수 분수 연산, Math.round 금지, BigInt 경유
+       relationDeduction = min(D_i + apportioned, V_i)        // 과세가액 캡(C7)
+       binding = D_i + apportioned < V_i
+       apportionment = { denominator, currentTaxableValue: V_i, priorDeduction: D_i, remainingLimit: R_i, apportionedAmount: apportioned, binding }
 5. breakdown: 기존 4 step + (안분 시) "동시증여 안분(§46②2호)" step 추가 (lawRef: `legal-codes/inheritance-gift.ts`에 `GIFT.SIMULTANEOUS_APPORTIONMENT="상증령 §46①2호"` 신규 상수 — 문자열 리터럴 금지)
 ```
 
@@ -124,7 +136,7 @@ Phase 2에서 `calcMarriageBirthDeduction` 동일 비율 안분으로 해소.
 
 ## 8. 미해결 / Do 결정 환류
 
-1. **C9 순차(priorUsed)×동시 안분** — 잔여한도 안분 해석 예규 검증. 분자·분모는 H-1로 currentNet 확정(C9-fix anchor 동결)이나, **사전증여 동반 시 캡(`min(apportioned, gross)`)·"각자 전액" 의미의 예규 정합은 Phase 2**(코드리뷰 M-3 stale 관계 갱신 포함).
+1. **C9 순차(priorUsed)×동시 안분** — 잔여한도 안분 해석 예규 검증. H-1은 2026-12-01 교재 방식(§46①1호 순차 + 2호 안분)으로 번복 — 위 H-1 번복 절 참조(C9-fix anchor 기대값 25,000,000 → 50,000,000).
 2. **R1 해소(Do 실측)**: 폼 `donor`는 단일 값(father/mother 택1) — 부+모 native 합산 입력 경로 없음. 그러나 `deriveDonorRelation("father")=deriveDonorRelation("mother")=lineal_ascendant_adult`이므로 **사용자가 한 부모 donor로 합산 과세가액(130,000,000)을 입력**하면 C1 성립. §47② 동일인 합산은 사용자가 값 합산으로 수행 — 현 폼 단일 donor 모델과 정합. **블로커 아님 → Phase 1 native 멀티입력 불요.**
 3. **BigInt 경계** — `calcRelationDeduction`에서 `BigInt(L') * BigInt(V_cur) / BigInt(denominator)` 채택(양수 truncate=floor). `safeMultiply` 미사용(직접 BigInt). 확정.
 4. **§53의2 가드(Phase 1) → 안분(Phase 2 §9)**: Phase 1의 가드(skipMarriageBirth·validation 차단·`marriageBirthSkipped` echo)는 **Phase 2에서 전부 제거**. `calcMarriageBirthDeduction`이 잔여 1억을 §53과 동일 비율 안분, echo는 `marriageBirthApportionedLimit`로 교체. anchor P2-1~P2-5 동결.

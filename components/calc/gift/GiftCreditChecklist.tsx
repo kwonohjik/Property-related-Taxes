@@ -457,7 +457,7 @@ export function GiftCreditChecklist({
             label="10년 내 기사용 증여재산공제 합계"
             value={form.priorUsedDeduction}
             onChange={(v) => set({ priorUsedDeduction: v })}
-            hint="합산 신고 대상이 아닌 동일 그룹에서 10년내 이미 공제 받은 금액"
+            hint="이 건에 합산되지 않는 증여(다른 증여자분, 같은 날 다른 건에 입력한 사전증여분 포함)에서 10년 내 이미 공제받은 금액. 이 건에 합산하는 사전증여 때 받은 공제는 입력하지 않습니다(자동 계산)."
           />
         </div>
       )}
@@ -467,7 +467,7 @@ export function GiftCreditChecklist({
       <ToggleCard
         tone="sky"
         title="같은 날 다른 분으로부터도 받으셨나요? (동시증여 — 세액 전체 계산)"
-        description="각 증여 건의 산출세액을 전부 계산하고 수증자 총 납부세액 합계를 확인합니다. 공제 한도는 §46①2호에 따라 과세가액 비율로 자동 안분됩니다."
+        description="각 건의 산출세액을 전부 계산합니다. 합산 사전증여분을 먼저 공제하고 남은 한도를 과세가액 비율로 안분합니다(§46①1·2호). 사전증여가 있으면 각 건의 「10년 내 기사용 증여재산공제 합계」에 상대 건 사전증여 공제분을 입력하세요."
         checked={form.simultaneousGiftForms !== undefined}
         onCheckedChange={(v) => set({ simultaneousGiftForms: v ? [] : undefined })}
       >

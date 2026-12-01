@@ -16,6 +16,11 @@
  *   잔여공제 = max(0, 관계별한도 - 10년내기사용공제)
  *   실제 공제 = min(잔여공제, 증여재산가액)
  *
+ * 동시증여(상증령 §46①1호·2호, 교재 방식 — 2026-12-01 H-1 번복):
+ *   공제_i = D_i + floor(R_i × V_i / ΣV), 캡 ≤ V_i
+ *     V_i = 합산 후 증여세과세가액, D_i = 합산되는 사전증여 때 이미 받은 공제(시기가 다르면 최초부터 순차 공제),
+ *     R_i = 한도 − 기사용 − D_i (동시증여분에 안분할 잔여 한도)
+ *
  * 단, 증여세 과세표준이 50만원 미만이면 증여세 부과 안 함 (§55 단서).
  */
 
@@ -66,9 +71,9 @@ export function calcRelationDeduction(
   input: GiftDeductionInput,
   grossGiftValue: number,
   /**
-   * §46①2호 안분 분자·분모 기준 = 현재(금번) 증여 순 과세가액.
-   * 사전증여(§46①1호 순차)는 동시증여 안분에서 제외 → grossGiftValue(=10년 합산)와 구분.
-   * 미지정 시 grossGiftValue로 폴백(사전증여 없는 단위테스트·회귀 호환).
+   * 현재(금번) 증여 순 과세가액. grossGiftValue(=10년 합산 후)와의 차 = 합산되는 사전증여 P_i.
+   * P_i는 §46①1호 순차 공제로 D_i를 먼저 가져가고, 나머지 한도만 §46①2호로 안분된다.
+   * 미지정 시 grossGiftValue로 폴백(P_i=0 — 사전증여 없는 단위테스트·회귀 호환).
    */
   currentNetGiftValue: number = grossGiftValue,
 ): { relationDeduction: number; breakdown: CalculationStep[]; apportionment?: GiftApportionment } {
@@ -87,7 +92,7 @@ export function calcRelationDeduction(
     {
       label: "10년 내 기사용 공제",
       amount: -priorUsed,
-      note: "동일 관계 그룹 합산",
+      note: "이 건에 합산되지 않는 증여분",
     },
     { label: "잔여 공제 가능액", amount: remaining },
   ];
@@ -104,32 +109,54 @@ export function calcRelationDeduction(
     // 단건(회귀 경로): 실제 공제액 = min(잔여, 증여재산가액)
     relationDeduction = Math.min(remaining, grossGiftValue);
   } else {
-    // 분자·분모 = 현재 증여 순 과세가액(currentNetGiftValue) — 사전증여 제외(§46①2호 동시증여 한정)
-    const denominator = sameGroup.reduce((s, g) => s + g.taxableValue, currentNetGiftValue);
-    // floor(잔여 × 현재과세가액 / 분모) — BigInt로 2^53 초과 정밀도 보장 (Math.round 금지)
+    // §46①1호 — 이 건에 합산되는 사전증여 P_i는 시기가 다르므로 최초 증여세과세가액부터 순차 공제된다.
+    //   그때 받은 공제 D_i = min(P_i, 한도 − 기사용). (실제 받은 총합은 순서와 무관하게 min(한도, 전체 사전증여가액))
+    const priorAdded = Math.max(0, grossGiftValue - currentNetGiftValue);
+    const priorDeduction = Math.min(priorAdded, remaining);
+    // §46①2호 — 동시증여분에는 남은 한도 R_i = 한도 − 기사용 − D_i 를 합산 후 과세가액 V_i 비율로 안분
+    const apportionTarget = remaining - priorDeduction;
+    const denominator = sameGroup.reduce((s, g) => s + g.taxableValue, grossGiftValue);
+    // floor(R × V_i / 분모) — BigInt로 2^53 초과 정밀도 보장 (Math.round 금지)
     const apportioned =
       denominator > 0
         ? Number(
-            (BigInt(Math.trunc(remaining)) * BigInt(Math.trunc(currentNetGiftValue))) /
+            (BigInt(Math.trunc(apportionTarget)) * BigInt(Math.trunc(grossGiftValue))) /
               BigInt(Math.trunc(denominator)),
           )
         : 0;
-    // 과세가액 캡 (안분액이 과세가액 초과 시 전액) — 캡은 10년 합산 과세표준 기준(grossGiftValue)
-    relationDeduction = Math.min(apportioned, grossGiftValue);
+    // 과세가액 캡 (공제 합이 합산 후 과세가액 초과 시 전액)
+    relationDeduction = Math.min(priorDeduction + apportioned, grossGiftValue);
     apportionment = {
       denominator,
-      currentTaxableValue: currentNetGiftValue,
-      remainingLimit: remaining,
+      currentTaxableValue: grossGiftValue,
+      priorDeduction,
+      remainingLimit: apportionTarget,
       apportionedAmount: apportioned,
-      // 안분이 실제로 공제를 제한(안분액 < 현재 과세가액)하면 실효, 아니면 각자 전액
-      binding: apportioned < currentNetGiftValue,
+      // 안분이 실제로 공제를 제한(D + 안분액 < 합산 후 과세가액)하면 실효, 아니면 각자 전액
+      binding: priorDeduction + apportioned < grossGiftValue,
     };
+    if (priorDeduction > 0) {
+      breakdown.push({
+        label: "합산 사전증여 때 받은 공제 (순차 공제)",
+        amount: priorDeduction,
+        lawRef: GIFT.SEQUENTIAL_DEDUCTION,
+      });
+    }
     breakdown.push({
       label: "동시증여 안분",
-      amount: relationDeduction,
-      note: `${remaining.toLocaleString()} × ${currentNetGiftValue.toLocaleString()} ÷ ${denominator.toLocaleString()}`,
+      amount: apportioned,
+      note: `${apportionTarget.toLocaleString()} × ${grossGiftValue.toLocaleString()} ÷ ${denominator.toLocaleString()}`,
       lawRef: GIFT.SIMULTANEOUS_APPORTIONMENT,
     });
+    // 캡이 실제로 걸린 경우만 — 순차 + 안분 + 캡 행의 합이 「증여재산공제 적용액」과 같도록 맞춘다
+    const capAdjustment = relationDeduction - (priorDeduction + apportioned);
+    if (capAdjustment < 0) {
+      breakdown.push({
+        label: "과세가액 한도 적용",
+        amount: capAdjustment,
+        note: `합산 후 과세가액 ${grossGiftValue.toLocaleString()}원 초과분 차감`,
+      });
+    }
   }
 
   breakdown.push({
@@ -202,7 +229,8 @@ export function calcMarriageBirthDeduction(
   let apportionedLimit: number | undefined;
   let mbDenominator = currentNetGiftValue;
   if (sameGroup.length > 0) {
-    mbDenominator = sameGroup.reduce((s, g) => s + g.taxableValue, currentNetGiftValue);
+    // §53의2는 §53과 달리 금번 순 과세가액 기준 안분(Q-1 — 교재 사례 없음, 현행 유지). 피어도 금번 순 과세가액으로.
+    mbDenominator = sameGroup.reduce((s, g) => s + (g.currentTaxableValue ?? g.taxableValue), currentNetGiftValue);
     effectiveMBLimit =
       mbDenominator > 0
         ? Number(
@@ -286,7 +314,10 @@ export function isBelowMinTaxBase(taxBase: number): boolean {
 export function calcGiftDeductions(
   input: GiftDeductionInput,
   grossGiftValue: number,
-  /** §46①2호 안분 분자·분모 기준 = 현재 증여 순 과세가액. 미지정 시 grossGiftValue 폴백. */
+  /**
+   * 금번 증여 순 과세가액 — grossGiftValue와의 차로 합산 사전증여 P_i를 도출(순차 공제 D_i 계산용).
+   * 안분 분자·분모는 합산 후 과세가액 V_i(grossGiftValue) 가중이며 이 값이 아니다. 미지정 시 grossGiftValue 폴백.
+   */
   currentNetGiftValue: number = grossGiftValue,
 ): GiftDeductionResult {
   const { relationDeduction, breakdown: relBreakdown, apportionment } =
