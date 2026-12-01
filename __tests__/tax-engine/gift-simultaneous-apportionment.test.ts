@@ -157,18 +157,21 @@ describe("§53의2 혼인·출산공제 동시증여 안분 — calcGiftDeductio
   });
 });
 
-describe("동시증여 안분 분자·분모 = 현재 순 과세가액 (사전증여 제외, H-1)", () => {
-  it("[C9-fix] 사전증여 동반 시: 분자·분모는 currentNet(100M), gross(300M)는 캡에만", () => {
-    // 금번 순 과세가액 100M + 동일인 사전증여 200M → gross 300M. 동시(타 동일인) 100M, 한도 50M.
+describe("동시증여 안분 — 합산 사전증여는 순차 공제(§46①1호), 남은 한도만 안분(§46①2호) (교재 방식)", () => {
+  it("[C9-fix] 사전증여 동반 시: 합산 사전증여 200M이 한도 50M을 먼저 소진 → D=50M, R=0, 공제 50M", () => {
+    // 2026-12-01 갱신(H-1 번복): 종전 기대 25,000,000(금번 순 100M 기준 안분)은 사전증여분이 먼저 공제받은 한도를
+    // 무시한 값이었다. 금번 순 100M + 동일인 사전증여 200M → gross 300M. 사전증여 200M ≥ 한도 50M이므로 D=50M, R=0.
     const input = makeInput({
       donorRelation: "lineal_ascendant_adult",
       simultaneousGifts: [{ donorRelation: "lineal_ascendant_adult", taxableValue: 100_000_000 }],
     });
     // calcGiftDeductions(input, grossGiftValue=300M, currentNetGiftValue=100M)
     const result = calcGiftDeductions(input, 300_000_000, 100_000_000);
-    // 분모 = 100M(현재) + 100M(동시) = 200M, 안분 = 50M × 100M ÷ 200M = 25M
-    expect(result.apportionment?.denominator).toBe(200_000_000);
-    expect(result.relationDeduction).toBe(25_000_000);
-    expect(result.apportionment?.currentTaxableValue).toBe(100_000_000);
+    // 분모 = V_i 300M + 피어 V 100M = 400M, 안분 대상 R = 0
+    expect(result.apportionment?.denominator).toBe(400_000_000);
+    expect(result.apportionment?.priorDeduction).toBe(50_000_000);
+    expect(result.apportionment?.remainingLimit).toBe(0);
+    expect(result.relationDeduction).toBe(50_000_000);
+    expect(result.apportionment?.currentTaxableValue).toBe(300_000_000);
   });
 });

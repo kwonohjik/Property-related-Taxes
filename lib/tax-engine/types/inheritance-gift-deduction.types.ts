@@ -302,21 +302,26 @@ export interface GiftDeductionInput {
    * 같은 동일인(부·모)은 현재 신고 grossGiftValue에 이미 합산되므로 여기 넣지 않음.
    * 3-state: undefined=동시증여 없음 / []=ON 빈 / [...]=데이터.
    * 안분 그룹 키 = donorRelation (현재 신고와 같은 관계인 항목만 분모에 합산).
+   * taxableValue = 그 건의 **합산 후** 증여세과세가액 V_j (사전증여 합산분 포함 — 교재 방식, §53 분모).
+   * currentTaxableValue = 그 건의 금번 순 과세가액(사전증여 제외) — §53의2 안분 분모용. 미지정 시 taxableValue.
+   *   오케스트레이터(`gift-simultaneous.ts`)가 주입하는 엔진 내부 값 — API 입력 필드가 아니다.
    */
-  simultaneousGifts?: Array<{ donorRelation: DonorRelation; taxableValue: number }>;
+  simultaneousGifts?: Array<{ donorRelation: DonorRelation; taxableValue: number; currentTaxableValue?: number }>;
 }
 
 /** 동시증여 안분 산출근거 (상증령 §46①2호) — echo */
 export interface GiftApportionment {
-  /** 분모 = 현재 과세가액 + 같은 donorRelation 동시 과세가액 합 */
+  /** 분모 = 합산 후 과세가액(V_i) + 같은 donorRelation 동시 건의 합산 후 과세가액 합 */
   denominator: number;
-  /** 현재 신고 과세가액 (V_cur) */
+  /** 이 건의 합산 후 증여세과세가액 (V_i) — 안분 분자 */
   currentTaxableValue: number;
-  /** 잔여한도 L' = max(0, 한도 − 기사용공제) */
+  /** 합산되는 사전증여 때 받은 공제 D_i = min(P_i, 한도 − 기사용) — §46①1호 순차 공제분 */
+  priorDeduction: number;
+  /** 안분 대상 잔여한도 R_i = max(0, 한도 − 기사용 − D_i) */
   remainingLimit: number;
-  /** 안분액 = floor(L' × V_cur / denominator) */
+  /** 안분액 = floor(R_i × V_i / denominator). 공제 = min(V_i, D_i + 안분액) */
   apportionedAmount: number;
-  /** 분모 합 ≥ 잔여한도 → 안분 실효(true). 합 < 한도면 각자 전액(false) */
+  /** D_i + 안분액 < V_i → 안분 실효(true). 아니면 각자 전액(false) */
   binding: boolean;
   /** §53의2 혼인·출산공제 동시증여 안분 후 한도(Phase 2). 혼인/출산공제 미요청 시 undefined */
   marriageBirthApportionedLimit?: number;

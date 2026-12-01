@@ -12,7 +12,8 @@
  * 알고리즘:
  *   STEP 1: 동일인 합산 가드 (getDonorGroup 일치 → 병합 + 경고)
  *   STEP 2 PASS1: 각 건 calcGiftTax (simultaneousGifts 미주입) → netCurrentGiftValue 취득
- *   STEP 2 PASS2: 같은 공제그룹 피어 netCurrentGiftValue를 simultaneousGifts에 주입 후 재계산
+ *   STEP 2 PASS2: 같은 공제그룹 피어의 합산 후 과세가액(aggregatedGiftValue)을 simultaneousGifts에 주입 후 재계산
+ *     (§53 공제 = 합산 사전증여분 D_i + 남은 한도 안분 — gift-deductions.ts 헤더, 교재 방식)
  *
  * @returns GiftTaxResult[] — 신고서 수와 동일 길이. Σ finalTax는 호출자 책임.
  *
@@ -109,10 +110,17 @@ export function calcSimultaneousGifts(
     }
 
     // 피어들의 PASS1 netCurrentGiftValue를 simultaneousGifts에 주입
-    const simultaneousGifts = sameGroupPeers.map(({ g, j }) => ({
-      donorRelation: deriveDonorRelation(g.donor, g.isMinorDonee ?? false),
-      taxableValue: pass1Results[j].netCurrentGiftValue ?? 0,
-    })).filter((sg) => sg.taxableValue > 0);
+    //   §53 분모 = 피어의 합산 후 과세가액 V_j(상증령 §46①2호 「각각의 증여세과세가액」, 교재 방식).
+    //   netCurrentGiftValue를 echo하지 않는 2-스트림(특례) 건은 netCurrent=0 → 필터되어 안분 제외(현행 한계 유지).
+    //   §53의2 분모용으로 금번 순 과세가액(currentTaxableValue)도 함께 싣는다.
+    const simultaneousGifts = sameGroupPeers.map(({ g, j }) => {
+      const peerNet = pass1Results[j].netCurrentGiftValue ?? 0;
+      return {
+        donorRelation: deriveDonorRelation(g.donor, g.isMinorDonee ?? false),
+        taxableValue: peerNet > 0 ? pass1Results[j].aggregatedGiftValue : 0,
+        currentTaxableValue: peerNet,
+      };
+    }).filter((sg) => sg.taxableValue > 0);
 
     return {
       ...gift,
@@ -125,7 +133,41 @@ export function calcSimultaneousGifts(
   });
 
   // PASS 2 계산
-  return pass2Inputs.map((input) => calcGiftTax(input, options));
+  const pass2Results = pass2Inputs.map((input) => calcGiftTax(input, options));
+  return warnInconsistentRemainingLimit(pass2Inputs, pass2Results);
+}
+
+/**
+ * 같은 공제그룹 동시증여 건들의 안분 대상 잔여한도 R_i가 서로 다르면 경고만 한다.
+ *
+ * R_i = 한도 − 「이 건에 합산되지 않는 증여에서 받은 공제 U_i」 − D_i. 한도·실제 받은 공제 총합은 그룹 공통이므로
+ * 입력이 일관되면 R_i는 같다(교재: 모친 건 U=조부분, 조모 건 U=부친분). 다르면 U(이미 공제받은 금액) 입력 누락이다.
+ * 값은 보정하지 않는다 — 자동 안분 fallback 금지(feedback_no_silent_apportion_fallback).
+ */
+function warnInconsistentRemainingLimit(
+  inputs: GiftTaxInput[],
+  results: GiftTaxResult[],
+): GiftTaxResult[] {
+  const byRelation = new Map<string, Set<number>>();
+  results.forEach((r, i) => {
+    const a = r.deductionDetail?.apportionment;
+    if (!a) return;
+    const key = inputs[i].deductionInput.donorRelation;
+    if (!byRelation.has(key)) byRelation.set(key, new Set());
+    byRelation.get(key)!.add(a.remainingLimit);
+  });
+  return results.map((r, i) => {
+    const a = r.deductionDetail?.apportionment;
+    const set = a ? byRelation.get(inputs[i].deductionInput.donorRelation) : undefined;
+    if (!a || !set || set.size <= 1) return r;
+    return {
+      ...r,
+      warnings: [
+        ...r.warnings,
+        "같은 날 동시증여 건들의 「이미 공제받은 금액」이 서로 맞지 않습니다. 각 건에는 그 건에 합산되지 않는 증여(다른 증여자분·같은 날 다른 건에 입력한 사전증여분)에서 받은 공제를 입력해야 안분 한도가 일치합니다(상증령 §46①1호·2호). 입력을 확인하세요.",
+      ],
+    };
+  });
 }
 
 // ============================================================
