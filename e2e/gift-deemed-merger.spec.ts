@@ -139,4 +139,50 @@ test.describe("합병 §38 — 평가 보조·주주 매트릭스", () => {
     await page.getByTestId("deemed-calc-btn").click();
     await expect(page.getByTestId("deemed-result-value")).toContainText("350,000,000");
   });
+
+  // 교재 문제06(불공정자본거래 — 합병) 물음1: 갑(1주 50만·2,000주)이 을(1주 10만·1,500주·액면 5만)을 3주당 1주로 흡수합병.
+  // 을 주주 X 1,125주 · Y 363주 · Z 12주(0.8% · 액면 합계 60만 → 「상증령」§28② 대주주등 아님).
+  async function fillQ06(page: Page, overFace: string) {
+    await page.getByText("다수 대주주·동일인 자기증여 입력").click();
+    await page.getByTestId("mrg-over-price").fill("100000");
+    await page.getByTestId("mrg-under-price").fill("500000");
+    await page.getByTestId("mrg-post-total").fill("2500");
+    await page.getByTestId("mrg-ex-numer").fill("1");
+    await page.getByTestId("mrg-ex-denom").fill("3");
+    if (overFace) await page.getByTestId("mrg-over-face").fill(overFace);
+    for (const [i, [n, s]] of [["X", "1125"], ["Y", "363"], ["Z", "12"]].entries()) {
+      await page.getByTestId("mrg-over-add").click();
+      await page.getByTestId(`mrg-over-name-${i}`).fill(n);
+      await page.getByTestId(`mrg-over-shares-${i}`).fill(s);
+    }
+    for (const [i, [n, s]] of [["A", "1400"], ["B", "600"]].entries()) {
+      await page.getByTestId("mrg-under-add").click();
+      await page.getByTestId(`mrg-under-name-${i}`).fill(n);
+      await page.getByTestId(`mrg-under-shares-${i}`).fill(s);
+    }
+  }
+
+  test("교재 문제06 — Z(0.8%·액면 60만)는 대주주등 아님 → X 6천만 · Y 1,936만 · 합계 79,360,000", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "merger");
+    await fillQ06(page, "50000");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("79,360,000");
+    const matrix = page.getByTestId("merger-matrix");
+    await expect(matrix.getByRole("row").filter({ hasText: "X" })).toContainText("60,000,000");
+    await expect(matrix.getByRole("row").filter({ hasText: "Y" })).toContainText("19,360,000");
+    await expect(matrix.getByRole("row").filter({ hasText: "Z" })).toContainText("제외 — 대주주등 아님");
+    await expect(matrix).toContainText("B 5,808,000"); // Y ← B (물음2 부당행위 분여이익과 같은 값)
+  });
+
+  test("교재 문제06 — 1% 미만 수증자가 있는데 액면가를 비우면 계산을 막는다 (§28②)", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "merger");
+    await fillQ06(page, "");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-error")).toContainText("Z는 특수관계인 포함 지분이 1% 미만");
+    await expect(page.getByTestId("deemed-result")).toHaveCount(0);
+  });
 });

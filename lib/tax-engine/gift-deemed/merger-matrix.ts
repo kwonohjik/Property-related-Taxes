@@ -6,7 +6,7 @@
 import { GIFT } from "../legal-codes";
 import { applyRate, safeMultiply, safeMultiplyThenDivide, safeMulDivRound } from "../tax-utils";
 import { isSameMergerShareholder } from "./capital-helpers";
-import { resolveMergedPrice } from "./merger-valuation";
+import { judgeMergerRecipientMajor, NOT_MAJOR_SHAREHOLDER_REASON, resolveMergedPrice } from "./merger-valuation";
 import { FOR_PROFIT_DONEE_REASON } from "./taxpayer-gate";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, MergerInput, MergerMatrix } from "./types";
@@ -50,14 +50,18 @@ export function calcMergerMatrix(input: MergerInput): DeemedGiftResult {
     const threshold = Math.min(ratioThreshold, ABSOLUTE_THRESHOLD);
     const meetsThreshold =
       netGain > 0 && (netGain >= ratioThreshold || netGain + (k.priorSameClauseGain ?? 0) >= ABSOLUTE_THRESHOLD);
+    // 「상증법」§38① · 「상증령」§28② — 과세 대상은 대주주등뿐이다. 대주주등 아님이 확정된 행만 빠진다
+    //   (판정 불가 undefined는 빼지 않는다 — ⑧·Zod가 액면가 입력을 요구한다). 이익·안분은 보존.
+    const notMajorOut = netGain > 0 && judgeMergerRecipientMajor(sh, k) === false;
     // 「상증법」§2 9호·§4의2①·③ — 영리법인은 수증자가 아니다. 이 행만 빠지고, 같은 사람이
     // 증여자(undervalued)로서 갖는 몫과 아래 증여자별 안분은 그대로다.
-    const forProfitOut = meetsThreshold && k.isForProfitCorp === true;
-    const applied = meetsThreshold && !forProfitOut;
+    const forProfitOut = !notMajorOut && meetsThreshold && k.isForProfitCorp === true;
+    const applied = meetsThreshold && !notMajorOut && !forProfitOut;
     if (applied) totalDeemedGift += netGain;
 
     recipients.push({
       id: k.id, name: k.name, grossGain, selfGift, netGain, applied, threshold,
+      ...(notMajorOut && { excludedReason: NOT_MAJOR_SHAREHOLDER_REASON }),
       ...(forProfitOut && { excludedReason: FOR_PROFIT_DONEE_REASON }),
     });
 
@@ -87,7 +91,7 @@ export function calcMergerMatrix(input: MergerInput): DeemedGiftResult {
     ...recipients.map((r) => ({
       // 제외된 행은 정의어(§31① 「증여재산가액」)를 달지 않고 금액을 「제외 전」으로 남긴다(7-12와 같은 규칙)
       label: r.excludedReason
-        ? `${r.name} 제외 전 산출 이익 (영리법인 수증자 — 과세 제외)`
+        ? `${r.name} 제외 전 산출 이익 (${r.excludedReason === NOT_MAJOR_SHAREHOLDER_REASON ? "대주주등 아님" : "영리법인 수증자"} — 과세 제외)`
         : `${r.name} 증여재산가액${r.applied ? "" : " (기준금액 미만 제외)"}`,
       amount: r.applied || r.excludedReason ? r.netGain : 0,
       note: r.selfGift > 0 ? `차감전 ${r.grossGain.toLocaleString()} − 자기증여 ${r.selfGift.toLocaleString()}` : undefined,
@@ -103,9 +107,7 @@ export function calcMergerMatrix(input: MergerInput): DeemedGiftResult {
     exclusionReason:
       totalDeemedGift > 0
         ? undefined
-        : recipients.some((r) => r.excludedReason)
-          ? FOR_PROFIT_DONEE_REASON
-          : "전 수증자 이익이 기준금액(합병후평가 30%·3억 중 적은 금액) 미만",
+        : (recipients.find((r) => r.excludedReason)?.excludedReason ?? "전 수증자 이익이 기준금액(합병후평가 30%·3억 중 적은 금액) 미만"),
     legalBasis: GIFT.MERGER,
     mergerMatrix,
     thresholdEcho: computedSimpleAvg !== undefined ? { computedMergedPrice: computedSimpleAvg } : undefined,

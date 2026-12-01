@@ -14,7 +14,7 @@ type SetFn = (patch: Partial<DeemedFormState>) => void;
 type Props = { form: DeemedFormState; set: SetFn };
 
 /** 합병 주주 구성 행 편집 (과대평가·과소평가 법인 공용). id=name 매칭. */
-type ShRow = { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string };
+type ShRow = { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string; relatedShares?: string };
 function ShareholderRows({
   label,
   hint,
@@ -61,6 +61,16 @@ function ShareholderRows({
               삭제
             </button>
           </div>
+          {/* 「상증령」§28② — 대주주등은 본인과 특수관계인의 지분을 합해 1% 이상 또는 액면가액 3억원 이상 */}
+          <CurrencyInput
+            label="같은 법인 특수관계인 보유 주식수 (§28② · 선택)"
+            value={r.relatedShares ?? ""}
+            onChange={(v) => update(i, { relatedShares: v })}
+            hideUnit
+            placeholder="특수관계인 주식수"
+            data-testid={`${testIdPrefix}-related-${i}`}
+            hint="대주주등 판정(지분 1%·액면가액 3억원)에만 본인 주식수에 더합니다 — 특수관계인이 위 목록에 있어도 그 주식수를 여기 적습니다"
+          />
           {/* 「상증법」§2 9호·§4의2①·③ — 영리법인 수증자는 납세의무자가 아니다. 이 행의 과세분만 빠진다 */}
           {/* §43²·영 §32의4 3호 — 수증자별 3억 판정이라 행마다 1년 이내 합병 이익 합계를 받는다 */}
           {forProfitToggle && (
@@ -226,8 +236,22 @@ export function MergerFields({ form, set }: Props) {
                 <div className="w-16"><CurrencyInput label="분모" hideLabel value={form.mrgExchangeDenom} onChange={(v) => set({ mrgExchangeDenom: v })} data-testid="mrg-ex-denom" /></div>
                 <span className="text-xs">주</span>
               </div>
+              <CurrencyInput
+                label="과대평가법인 1주당 액면가액 (§28② 대주주등 판정)"
+                value={form.mrgOverFaceValuePerShare}
+                onChange={(v) => set({ mrgOverFaceValuePerShare: v })}
+                data-testid="mrg-over-face"
+                hint="특수관계인 포함 지분 1% 미만인 수증자가 있으면 필요 — (본인+특수관계인 주식수) × 액면가액이 3억원 이상이면 대주주등"
+              />
               <ShareholderRows label="과대평가(이익측)법인 주주" hint="이익을 얻는 측 — 수증자. 양 법인에 같은 주주명이면 동일인(자기증여 차감)." tone="emerald" rows={form.mrgOverShareholders} onChange={(rows) => set({ mrgOverShareholders: rows })} testIdPrefix="mrg-over" forProfitToggle />
-              <ShareholderRows label="과소평가(증여자측)법인 주주" hint="손해를 보는 측 — 증여자. 안분의 증여자 풀." tone="rose" rows={form.mrgUnderShareholders} onChange={(rows) => set({ mrgUnderShareholders: rows })} testIdPrefix="mrg-under" />
+              <CurrencyInput
+                label="과소평가법인 1주당 액면가액 (§28② 대주주등 판정)"
+                value={form.mrgUnderFaceValuePerShare}
+                onChange={(v) => set({ mrgUnderFaceValuePerShare: v })}
+                data-testid="mrg-under-face"
+                hint="수증자가 이 법인 주주이기도 하고(같은 주주명) 양쪽 모두 특수관계인 포함 지분 1% 미만일 때만 필요합니다"
+              />
+              <ShareholderRows label="과소평가(증여자측)법인 주주" hint="손해를 보는 측 — 증여자. 안분의 증여자 풀. 특수관계인 주식수는 같은 주주명의 수증자 대주주등 판정에만 씁니다." tone="rose" rows={form.mrgUnderShareholders} onChange={(rows) => set({ mrgUnderShareholders: rows })} testIdPrefix="mrg-under" />
             </>
           ) : (
             <CurrencyInput label="대주주등 주식수" value={form.mrgMajorShares} onChange={(v) => set({ mrgMajorShares: v })} placeholder="대주주등 주식수" />

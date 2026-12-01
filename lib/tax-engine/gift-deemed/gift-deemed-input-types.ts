@@ -185,11 +185,18 @@ export interface MergerShareholders {
     isForProfitCorp?: boolean;
     /** §43² — 이 수증자의 소급 1년 이내 합병 이익 합계(윈도는 입력자가 거른 값). 3억 판정에만 합산 */
     priorSameClauseGain?: number;
+    /** 「상증령」§28② — 같은 법인(과대평가법인)의 특수관계인 보유 주식수. 대주주등 판정에만 더한다 */
+    relatedShares?: number;
   }[];
-  /** 과소평가(증여자측) 법인 주주. self·안분의 증여자 풀 */
-  undervalued: { id: string; name: string; shares: number }[];
+  /** 과소평가(증여자측) 법인 주주. self·안분의 증여자 풀.
+   *  `relatedShares` — 같은 법인(과소평가법인)의 특수관계인 보유 주식수. 동일인 수증자의 대주주등 판정에만 쓴다 */
+  undervalued: { id: string; name: string; shares: number; relatedShares?: number }[];
   /** 교부주식 환산비(과대평가법인 합병전→합병후 교부). 사례2 = {numer:1, denom:2}(2주→1주) */
   exchangeRatio: { numer: number; denom: number };
+  /** 「상증령」§28② 액면가액 3억 판정 — 과대평가법인 1주당 액면가액. 미입력이면 그 기준은 판정하지 않는다 */
+  overFaceValuePerShare?: number;
+  /** 「상증령」§28② 액면가액 3억 판정 — 과소평가법인 1주당 액면가액(동일인 수증자 판정용) */
+  underFaceValuePerShare?: number;
 }
 
 /** (8) 증자 §39 — 저가발행(low, ①1호) / 고가발행(high, ①2호) sub-case */

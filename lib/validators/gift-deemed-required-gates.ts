@@ -29,6 +29,11 @@ export function mergerSplitUsesNetAssetRatio(isSplitMerger: boolean | undefined,
   return !!isSplitMerger && mode === "net_asset_ratio";
 }
 
+/** 상증령 §28② — 지분 1% 미만 수증자의 대주주등 판정에 액면가가 없을 때(판정 불가) ⑧·⑫ 공통 문구 */
+export function mergerMajorFaceValueMessage(name: string): string {
+  return `${name.trim() || "주주"}는 특수관계인 포함 지분이 1% 미만이라 대주주등인지 액면가액 3억원 기준으로 가려야 합니다 — 1주당 액면가액을 입력하세요 (상증령 §28②)`;
+}
+
 /** §39①3호 전환주식 고가 — 가목(실권주 재배정) 외 갈래는 두 시점 모두 비율 인자(분자·분모)가 필요하다 */
 export function convertibleStockNeedsRatioInputs(direction: string | undefined, subType: string | undefined): boolean {
   return direction === "high" && subType !== "forfeited_realloc";

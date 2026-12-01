@@ -148,6 +148,7 @@ const mergerShareholderSchema = z.object({
   id: z.string(),
   name: z.string(),
   shares: z.number().nonnegative(),
+  relatedShares: z.number().nonnegative().optional(), // 「상증령」§28② 같은 법인 특수관계인 주식수 — 대주주등 판정
 });
 const mergerSchema = z.object({
   type: z.literal("merger"),
@@ -182,6 +183,9 @@ const mergerSchema = z.object({
       ),
       undervalued: z.array(mergerShareholderSchema),
       exchangeRatio: z.object({ numer: z.number(), denom: z.number() }),
+      // 「상증령」§28② 액면가액 3억 판정 — 1주당 액면가액(법인 단위)
+      overFaceValuePerShare: z.number().nonnegative().optional(),
+      underFaceValuePerShare: z.number().nonnegative().optional(),
     })
     .optional(),
   // Phase C 분할합병 §28⑦

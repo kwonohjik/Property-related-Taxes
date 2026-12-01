@@ -102,10 +102,13 @@ export interface DeemedFormState extends DeemedPhase3Fields {
   // Phase B 주주 매트릭스 (다수 대주주·동일인 자기증여). id=name.trim() 매칭
   mrgUseShareholders: boolean; // ON 시 주주 테이블 모드 (majorShares 무시·auto 강제)
   // isForProfitCorp — 수증자가 영리법인(「상증법」§2 9호·§4의2①·③). 미지정 = 개인. 증여자측 행에는 없다
-  mrgOverShareholders: { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string }[]; // 과대평가(이익측) 법인 주주 · priorSameClauseGain = §43² 1년 이내 합병 이익 합계(매트릭스)
-  mrgUnderShareholders: { name: string; shares: string }[]; // 과소평가(증여자측) 법인 주주
+  // relatedShares — 같은 법인 특수관계인 보유 주식수(「상증령」§28② 대주주등 판정에만 쓴다)
+  mrgOverShareholders: { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string; relatedShares?: string }[]; // 과대평가(이익측) 법인 주주 · priorSameClauseGain = §43² 1년 이내 합병 이익 합계(매트릭스)
+  mrgUnderShareholders: { name: string; shares: string; relatedShares?: string }[]; // 과소평가(증여자측) 법인 주주
   mrgExchangeNumer: string; // 교부 환산비 분자
   mrgExchangeDenom: string; // 교부 환산비 분모
+  mrgOverFaceValuePerShare: string; // 과대평가법인 1주당 액면가액(§28② 3억 판정)
+  mrgUnderFaceValuePerShare: string; // 과소평가법인 1주당 액면가액(§28② 3억 판정 — 동일인 수증자)
   /** 매트릭스 과세 수증자 선택 (prefill 이관용) — 수증자별 독립 납세의무. 선례는 `ciAllocSelectedDoneeIndex` 주석 */
   mrgSelectedDoneeIndex: number;
   // Phase C 분할합병 §28⑦
@@ -350,6 +353,8 @@ export const INITIAL_DEEMED: DeemedFormState = {
   mrgUnderShareholders: [],
   mrgExchangeNumer: "1",
   mrgExchangeDenom: "1",
+  mrgOverFaceValuePerShare: "",
+  mrgUnderFaceValuePerShare: "",
   mrgSelectedDoneeIndex: 0,
   mrgIsSplitMerger: false,
   mrgSplitMode: "supplementary",

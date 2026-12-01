@@ -10,11 +10,14 @@ import { validateActiveSameClauseRows } from "./gift-deemed-43-2";
 import {
   bondNeedsConversionInputs,
   convertibleStockNeedsRatioInputs,
+  mergerMajorFaceValueMessage,
   mergerSplitUsesNetAssetRatio,
   trustLifetimeInputsComplete,
   trustNeedsIncomeGiftDate,
   trustNeedsPrincipalGiftDate,
 } from "@/lib/validators/gift-deemed-required-gates";
+import { buildMergerShareholders } from "./gift-deemed-api";
+import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 
 export function validateDeemedInput(form: DeemedFormState): string | null {
   // 신탁이익(§33)은 공통 증여일 대신 원본·수익 증여시기를 분리 입력(§25①) → 공통 giftDate 검사 skip
@@ -138,6 +141,12 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
           return "과대평가(이익측)법인 주주를 1명 이상 입력하세요";
         if (form.mrgUnderShareholders.filter((s) => s.name.trim() && parseAmount(s.shares) > 0).length === 0)
           return "과소평가(증여자측)법인 주주를 1명 이상 입력하세요";
+        // 「상증령」§28② — 1% 미만 수증자는 액면가 3억 기준으로 대주주등을 가린다(⑫ 거울 · 판정은 엔진 헬퍼)
+        {
+          const sh = buildMergerShareholders(form);
+          const undecided = sh.overvalued.find((k) => k.shares > 0 && judgeMergerRecipientMajor(sh, k) === undefined);
+          if (undecided) return mergerMajorFaceValueMessage(undecided.name);
+        }
       } else {
         if (parseAmount(form.mrgExchangedShares) <= 0) return "교부받은 주식수를 입력하세요";
         // 🔴 IG-017: 단일 대주주 모드에서 majorShares는 엔진 `mergerStock`이 1주당 이익에 곱하는
