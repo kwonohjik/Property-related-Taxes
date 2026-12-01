@@ -7,6 +7,8 @@
  * ④ 변환 · ⑧ validate가 모두 `?? "none"`으로 읽는다. 3-state(정당한 사유·소득처분·과세받음)는 미선택이 `""`이다 — 「모름」은 값이다.
  */
 import type { RelatedPartyCounterparty, RelatedPartyFact, RelatedPartyJustifiableReason } from "@/lib/tax-engine/related-party-price-adjustment";
+import type { BargainGiftHistorySource } from "@/lib/calc/bargain-gift-history";
+import { normalizeBargainGiftHistorySource } from "@/lib/calc/bargain-gift-history";
 
 export interface RelatedPartyPriceFormSlice {
   /** 양도 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계인이 아닌 자 */
@@ -29,6 +31,12 @@ export interface RelatedPartyPriceFormSlice {
   rpAcqCorpDisposition: RelatedPartyFact | "";
   /** 특수관계법인 + 소득처분 있음 — 처분금액(원, 문자열) */
   rpAcqCorpDispositionAmount: string;
+  /**
+   * 증여이익 계산기 이력에서 자동 채운 출처(PR-8) — 배지 표시용 UI 메타. ④가 키를 골라 싣고 ⑫가 모르는 키라 엔진·API로 가지 않는다.
+   * 사용자가 상대방·시가·정당한 사유를 고치면 섹션이 지운다. 옵션 필드 — initial은 undefined(②에 키를 두지 않는다).
+   */
+  rpSaleHistorySource?: BargainGiftHistorySource;
+  rpAcqHistorySource?: BargainGiftHistorySource;
 }
 
 export const RELATED_PARTY_PRICE_DEFAULTS: RelatedPartyPriceFormSlice = {
@@ -65,4 +73,9 @@ export function migrateRelatedPartyPriceFields(a: Record<string, unknown>): void
   if (typeof a.rpSaleCorpDisposition !== "string" || !FACTS.includes(a.rpSaleCorpDisposition)) a.rpSaleCorpDisposition = "";
   if (typeof a.rpAcqGiftTaxed !== "string" || !FACTS.includes(a.rpAcqGiftTaxed)) a.rpAcqGiftTaxed = "";
   if (typeof a.rpAcqCorpDisposition !== "string" || !FACTS.includes(a.rpAcqCorpDisposition)) a.rpAcqCorpDisposition = "";
+  for (const k of ["rpSaleHistorySource", "rpAcqHistorySource"] as const) {
+    const src = normalizeBargainGiftHistorySource(a[k]);
+    if (src) a[k] = src;
+    else delete a[k];
+  }
 }

@@ -20,6 +20,9 @@ export type StockRelatedFact = "" | "yes" | "no" | "unknown";
 /** 거래관행상 정당한 사유(상증법 §35②) 3-state — 빈 문자열 = 미선택 */
 export type StockJustifiableReason = "" | "none" | "exists" | "unknown";
 
+import type { BargainGiftHistorySource } from "@/lib/calc/bargain-gift-history";
+import { normalizeBargainGiftHistorySource } from "@/lib/calc/bargain-gift-history";
+
 export interface StockRelatedPartyFormSlice {
   /** 양도 상대방 → API `rpSaleCounterparty` */
   transferRelatedKind: StockRelatedKind;
@@ -42,6 +45,9 @@ export interface StockRelatedPartyFormSlice {
   acqCorpDisposition: StockRelatedFact;
   /** 특수관계법인 + 소득처분 있음 — 처분금액(원, 사실 입력) → `rpAcqCorpDispositionAmount` */
   acqCorpDispositionAmount: string;
+  /** 증여이익 계산기 이력에서 자동 채운 출처(PR-8) — 배지용 UI 메타(엔진·API로 가지 않는다). 수정하면 지운다. 옵션 — initial은 undefined */
+  transferHistorySource?: BargainGiftHistorySource;
+  acqHistorySource?: BargainGiftHistorySource;
 }
 
 export const STOCK_RELATED_PARTY_DEFAULTS: StockRelatedPartyFormSlice = {
@@ -79,5 +85,7 @@ export function normalizeStockRelatedPartyFields(d: Record<string, unknown>): St
     acqGiftTaxed: pick(d.acqGiftTaxed, FACTS, def.acqGiftTaxed),
     acqCorpDisposition: pick(d.acqCorpDisposition, FACTS, def.acqCorpDisposition),
     acqCorpDispositionAmount: amountStr(d.acqCorpDispositionAmount),
+    transferHistorySource: normalizeBargainGiftHistorySource(d.transferHistorySource),
+    acqHistorySource: normalizeBargainGiftHistorySource(d.acqHistorySource),
   };
 }

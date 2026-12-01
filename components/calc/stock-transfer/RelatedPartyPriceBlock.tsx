@@ -18,6 +18,8 @@ import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { BargainGiftHistoryPicker } from "@/components/calc/shared/BargainGiftHistoryPicker";
+import type { RelatedPartyPrefill } from "@/lib/calc/bargain-gift-history";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import type { StockRelatedKind } from "@/lib/stores/calc-wizard-stock-related-party";
@@ -90,7 +92,25 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
   );
   const issueMessage = (path: string): string | undefined => issues.find((i) => i.path === path)?.message;
 
-  const setKind = (v: StockRelatedKind) => onChange(isSale ? { transferRelatedKind: v } : { acqRelatedKind: v });
+  // 이력으로 채운 값(상대방·시가·정당한 사유)을 사용자가 직접 고치면 출처 배지를 지운다(onChange 핸들러 — effect 미러링 아님)
+  const clearSource: Partial<StockTransferFormData> = isSale ? { transferHistorySource: undefined } : { acqHistorySource: undefined };
+  const setKind = (v: StockRelatedKind) => onChange({ ...(isSale ? { transferRelatedKind: v } : { acqRelatedKind: v }), ...clearSource });
+  const pick = (p: RelatedPartyPrefill) =>
+    onChange(
+      isSale
+        ? {
+            transferRelatedKind: p.counterparty,
+            transferMarketValue: p.marketValue,
+            ...(p.justifiableReason ? { transferJustifiableReason: p.justifiableReason } : {}),
+            transferHistorySource: p.source,
+          }
+        : {
+            acqRelatedKind: p.counterparty,
+            acqMarketValue: p.marketValue,
+            ...(p.justifiableReason ? { acqJustifiableReason: p.justifiableReason } : {}),
+            acqHistorySource: p.source,
+          },
+    );
   const marketValue = isSale ? form.transferMarketValue : form.acqMarketValue;
   const corpDisposition = isSale ? form.transferCorpDisposition : form.acqCorpDisposition;
   const justifiableReason = isSale ? form.transferJustifiableReason : form.acqJustifiableReason;
@@ -113,6 +133,13 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
         }
         bodyClassName="space-y-3"
       >
+        {!structure && (
+          <BargainGiftHistoryPicker
+            side={side}
+            source={isSale ? form.transferHistorySource : form.acqHistorySource}
+            onPick={pick}
+          />
+        )}
         <FieldCard label="거래 상대방">
           <RadioCardGroup
             name={`rp-${side}-kind`}
@@ -148,7 +175,7 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
                   : "상증법 §60~§66에 따라 평가한 거래 당시 시가 (원) — 비상장 보충적 평가액과 별개로 직접 입력"
               }
               value={marketValue}
-              onChange={(v) => onChange(isSale ? { transferMarketValue: v } : { acqMarketValue: v })}
+              onChange={(v) => onChange({ ...(isSale ? { transferMarketValue: v } : { acqMarketValue: v }), ...clearSource })}
               data-field={`${p}MarketValue`}
               data-testid={`rp-${side}-market-value`}
             />
@@ -204,7 +231,7 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
                 <RadioCardGroup
                   name={`rp-${side}-justifiable`}
                   value={justifiableReason}
-                  onChange={(v) => onChange(isSale ? { transferJustifiableReason: v } : { acqJustifiableReason: v })}
+                  onChange={(v) => onChange({ ...(isSale ? { transferJustifiableReason: v } : { acqJustifiableReason: v }), ...clearSource })}
                   tone={tone}
                   layout="inline"
                   options={[
