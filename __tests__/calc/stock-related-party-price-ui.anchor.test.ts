@@ -98,6 +98,16 @@ describe("A. ② initial · ③ normalize — 3중 패턴 (상대방 none, 3-sta
     expect(n.acqGiftTaxed).toBe("yes");
     expect(n.transferMarketValue).toBe("");
   });
+  it("A-4 손상된 금액 칸(음수·문자) → 빈 칸, ⑧이 던지지 않고 «시가를 입력» 오류로 막는다 · 정상 숫자(콤마 포함)는 보존", () => {
+    const n = normalizeStockFormData({ transferMarketValue: "-5", acqMarketValue: "abc", acqCorpDispositionAmount: "-1", transferTotalPrice: "500000000" });
+    expect(n.transferMarketValue).toBe("");
+    expect(n.acqMarketValue).toBe("");
+    expect(n.acqCorpDispositionAmount).toBe("");
+    expect(normalizeStockFormData({ transferMarketValue: "100,000,000" }).transferMarketValue).toBe("100,000,000");
+    const f = { ...form(), ...B, transferMarketValue: n.transferMarketValue };
+    expect(() => validateAllSteps(f)).not.toThrow();
+    expect(rpFields(validateAllSteps(f)).length).toBeGreaterThan(0); // 빈 칸 → 입력 요구 오류
+  });
 });
 
 describe("B. ④ body — 노출 범위 안에서 상대방을 고른 쪽만 싣는다", () => {

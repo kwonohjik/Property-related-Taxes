@@ -12,6 +12,12 @@ import type { RelatedPartyPriceAdjustment } from "@/lib/tax-engine/related-party
 import { TONE, type Tone } from "@/components/calc/shared/tones";
 
 /** 숫자 끝 «원» 표기 금지 — 음수는 «−»로 */
+/** 미적용 한 줄 — 엔진 사유 문구가 이미 「— 조정 없음」으로 끝나므로 접두와 겹치지 않게 뗀다 */
+export function rpNotAppliedLine(sideLabel: string, message: string | undefined): string {
+  const reason = (message ?? "").replace(/\s*—\s*조정 없음$/, "").trim();
+  return reason ? `${sideLabel} 조정 없음 — ${reason}` : `${sideLabel} 조정 없음 — 조정 요건에 해당하지 않음`;
+}
+
 export function fmtRpAmount(n: number): string {
   return n < 0 ? `−${Math.abs(n).toLocaleString()}` : n.toLocaleString();
 }
@@ -32,7 +38,7 @@ export function RelatedPartyPricePreview({
     return (
       <div className={`rounded-md px-3 py-2 text-xs space-y-1 ${chip}`} data-testid={testId}>
         <p>
-          {label} 조정 없음 — {echo.message ?? "조정 요건에 해당하지 않음"}
+          {rpNotAppliedLine(label, echo.message)}
         </p>
         {echo.breakdown.length > 0 && <BreakdownRows echo={echo} />}
       </div>

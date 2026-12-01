@@ -20,6 +20,7 @@ import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/
 import type { RelatedPartyPriceAdjustment } from "@/lib/tax-engine/related-party-price-adjustment";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { fmtRpAmount } from "@/components/calc/stock-transfer/RelatedPartyPricePreview";
+import { rpNotAppliedLine } from "@/components/calc/stock-transfer/RelatedPartyPricePreview";
 
 const fmt = (n: number): string => n.toLocaleString();
 
@@ -55,7 +56,7 @@ function SideRow({ r }: { r: RelatedPartyPriceAdjustment }) {
     <div className="space-y-1" data-testid={tid}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-mono tabular-nums text-slate-800 dark:text-slate-200" data-testid={`${tid}-formula`}>
-          {r.applied ? relatedPartyFormula(r) : `${sideLabel} 조정 없음 — ${r.message ?? "조정 요건에 해당하지 않음"}`}
+          {r.applied ? relatedPartyFormula(r) : rpNotAppliedLine(sideLabel, r.message)}
         </p>
         {r.breakdown.length > 0 && <ExpandToggleButton open={open} onClick={() => setOpen((v) => !v)} tone={r.side === "sale" ? "emerald" : "amber"} />}
       </div>

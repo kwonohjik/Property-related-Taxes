@@ -17,6 +17,7 @@ import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/
 import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
 import { adjustRelatedPartyPrice } from "@/lib/tax-engine/related-party-price-adjustment";
 import { STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE } from "@/lib/calc/stock-related-party-price-scope";
+import { STOCK_RELATED_PARTY_STRUCTURE_MESSAGES } from "@/lib/calc/stock-related-party-price-scope";
 
 afterEach(cleanup);
 
@@ -55,7 +56,10 @@ describe("⑤ RelatedPartyPriceBlock — 노출 범위", () => {
   it("상장 정규장 — 섹션을 숨기고 양도측 자리에 근거 한 줄만(취득측은 아무것도 없다)", () => {
     const f = form({ marketType: "kospi", isOnMarketTransaction: true });
     const { rerender } = render(<RelatedPartyPriceBlock side="sale" form={f} onChange={vi.fn()} />);
-    expect(screen.getByTestId("rp-listed-regular-note").textContent).toContain("상증령 §26①2호");
+    const note = screen.getByTestId("rp-listed-regular-note").textContent ?? "";
+    expect(note).toBe(STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.listed_on_market); // ⑧·⑫ 정본 문구 — 시간외시장·다자간매매체결회사 단서 포함
+    expect(note).toContain("상증령 §26①2호");
+    expect(note).toContain("시간외시장");
     expect(screen.queryByTestId("rp-sale-block")).toBeNull();
     rerender(<RelatedPartyPriceBlock side="purchase" form={f} onChange={vi.fn()} />);
     expect(screen.queryByTestId("rp-purchase-block")).toBeNull();
@@ -176,6 +180,7 @@ describe("⑦ StockRelatedPartyPriceResultCard — 한국어 풀어쓰기 산식
     render(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: echo }} />);
     const line = screen.getByTestId("rp-result-sale-formula").textContent ?? "";
     expect(line).toContain("양도가액 조정 없음");
+    expect(line.match(/조정 없음/g)).toHaveLength(1); // 사유 문구 끝의 «— 조정 없음»과 겹치지 않는다
     expect(line).not.toMatch(/\d원/);
   });
   it("엔진 결과 echo를 그대로 읽는다 — 교재 B를 엔진에 넣어 나온 echo로 같은 산식", () => {

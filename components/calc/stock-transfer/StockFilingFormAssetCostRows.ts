@@ -184,7 +184,7 @@ export function pushAssetAndCostRows(
     });
   }
 
-    // 08. 교환 - 부동산 정상가액 (조건부)
+  // 08. 교환 - 부동산 정상가액 (조건부)
   const hasExchange = result.transferPriceBreakdown !== undefined;
   rows.push({
     label: "08.   교환 — 부동산 정상가액",

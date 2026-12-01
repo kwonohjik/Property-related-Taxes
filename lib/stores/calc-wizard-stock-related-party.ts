@@ -66,17 +66,18 @@ export function normalizeStockRelatedPartyFields(d: Record<string, unknown>): St
   const def = STOCK_RELATED_PARTY_DEFAULTS;
   const pick = <T extends string>(v: unknown, valid: readonly T[], fallback: T): T =>
     typeof v === "string" && (valid as readonly string[]).includes(v) ? (v as T) : fallback;
-  const str = (v: unknown): string => (typeof v === "string" ? v : "");
+  // 금액 칸은 숫자(·콤마)만 — 변조·손상된 저장값(음수·문자)은 빈 칸으로 돌려 ⑤ 렌더·⑧이 던지지 않게 한다
+  const amountStr = (v: unknown): string => (typeof v === "string" && /^[\d,]*$/.test(v) ? v : "");
   return {
     transferRelatedKind: pick(d.transferRelatedKind, KINDS, def.transferRelatedKind),
-    transferMarketValue: str(d.transferMarketValue),
+    transferMarketValue: amountStr(d.transferMarketValue),
     transferJustifiableReason: pick(d.transferJustifiableReason, REASONS, def.transferJustifiableReason),
     transferCorpDisposition: pick(d.transferCorpDisposition, FACTS, def.transferCorpDisposition),
     acqRelatedKind: pick(d.acqRelatedKind, KINDS, def.acqRelatedKind),
-    acqMarketValue: str(d.acqMarketValue),
+    acqMarketValue: amountStr(d.acqMarketValue),
     acqJustifiableReason: pick(d.acqJustifiableReason, REASONS, def.acqJustifiableReason),
     acqGiftTaxed: pick(d.acqGiftTaxed, FACTS, def.acqGiftTaxed),
     acqCorpDisposition: pick(d.acqCorpDisposition, FACTS, def.acqCorpDisposition),
-    acqCorpDispositionAmount: str(d.acqCorpDispositionAmount),
+    acqCorpDispositionAmount: amountStr(d.acqCorpDispositionAmount),
   };
 }

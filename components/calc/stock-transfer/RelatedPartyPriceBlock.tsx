@@ -23,6 +23,7 @@ import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store
 import type { StockRelatedKind } from "@/lib/stores/calc-wizard-stock-related-party";
 import { evaluateStockRelatedPartyForm, staticStructureIssue } from "@/lib/calc/stock-related-party-price-form";
 import { STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE } from "@/lib/calc/stock-related-party-price-scope";
+import { STOCK_RELATED_PARTY_STRUCTURE_MESSAGES } from "@/lib/calc/stock-related-party-price-scope";
 import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
 import { RelatedPartyPricePreview } from "./RelatedPartyPricePreview";
 
@@ -60,7 +61,7 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
   if (view.scope === "listed_regular") {
     return isSale ? (
       <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="rp-listed-regular-note">
-        증권시장에서 거래된 상장주식은 {RELATED_PARTY_PRICE.INH_DECREE26_1_2}에 따라 상증법 §35 대상이 아니라서 특수관계인 가격 조정 입력을 받지 않습니다.
+        {STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.listed_on_market}
       </p>
     ) : null;
   }
