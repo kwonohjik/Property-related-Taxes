@@ -88,3 +88,44 @@ describe("최초고시시 라벨 — echo 없는 옛 결과는 종전 「(2005)�
     expect(screen.getByText("최초고시시(2023-01-01)")).toBeTruthy();
   });
 });
+
+describe("§164⑥ 괄호 단서 안내 — 엔진이 준용 분모를 실었는지에 따라 문구가 갈린다", () => {
+  const sameSums = {
+    isPreDisclosure: true as const,
+    exclusiveArea: 150,
+    commonArea: 50,
+    landArea: 100,
+    unitPriceAtTransfer: 2_500_000,
+    unitPriceAtFirstDisclosure: 1_200_000,
+    buildingStdPriceAtAcquisition: 120_000_000,
+    buildingStdPriceAtFirstDisclosure: 120_000_000,
+    landPriceAtAcquisition: 1_000_000,
+    landPriceAtFirstDisclosure: 1_000_000,
+  };
+
+  it("전기 기준시가합·월수가 있어 준용 분모가 반영되면 「반영하지 않은 값」이라고 말하지 않고 분모를 보인다", () => {
+    const detail = calculateCommercialBuildingValuation(
+      { ...sameSums, prevStdPriceSum: 200_000_000, holdingMonthsToFirstDisclosure: 6, stdPriceAdjustMonths: 12 },
+      1_000_000_000,
+    );
+    expect(detail.sec164_8ProvisoApplicable).toBe(true);
+    expect(detail.sec164_8AdjustedDenominator).toBe(230_000_000);
+    render(<CommercialBuildingValuationDetailCard detail={detail} transferPrice={1_000_000_000} />);
+    expect(screen.getByTestId("cb-164-8-proviso-applied")).toBeTruthy();
+    expect(screen.queryByTestId("cb-164-8-proviso-not-applied")).toBeNull();
+    expect(screen.queryByText(/반영하지 않은 값/)).toBeNull();
+    expect(screen.getAllByText((_, el) => (el?.textContent ?? "").includes("230,000,000")).length).toBeGreaterThan(0);
+    expect(screen.getByText(/§164⑧ 준용 분모 = /)).toBeTruthy();
+  });
+
+  it("준용 분모가 없으면(전기 기준시가합 미입력) 종전대로 「반영하지 않은 값」 안내를 낸다", () => {
+    const detail = calculateCommercialBuildingValuation(sameSums, 1_000_000_000);
+    expect(detail.sec164_8ProvisoApplicable).toBe(true);
+    expect(detail.sec164_8AdjustedDenominator).toBeUndefined();
+    render(<CommercialBuildingValuationDetailCard detail={detail} transferPrice={1_000_000_000} />);
+    expect(screen.getByTestId("cb-164-8-proviso-not-applied")).toBeTruthy();
+    expect(screen.queryByTestId("cb-164-8-proviso-applied")).toBeNull();
+    expect(screen.getByText(/반영하지 않은 값/)).toBeTruthy();
+    expect(screen.queryByText(/§164⑧ 준용 분모 = /)).toBeNull();
+  });
+});
