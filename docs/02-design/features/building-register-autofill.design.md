@@ -88,7 +88,8 @@ export function mapStructure(
 /**
  * 대장 mainPurpsCd(5자리) → 국세청 usageNo.
  * ① PURPS_DETAIL_TO_USAGE[5자리] override → ② 앞2자리 PURPS_PREFIX_TO_USAGE default.
- * - "02"(공동주택) = grndFlrCnt≥5?1:2 derive(high).
+ * - "02"(공동주택) = etcPurps 문구(기숙사·연립·다세대 → 2) 우선, 없으면 grndFlrCnt≥5?1:2 derive(지상 5층은 필로티 가능 구간이라 medium).
+ *   ⚠️ 2026-12-01 실측: 공동주택 주용도는 전부 "02000" 하나 — 하위 구분은 etcPurps 문구에만 있다(리뷰 F-11).
  * - 면적의존(목욕장 등) = totArea 구간(medium).
  * - 미대응("23" 교정·군사·prefix 부재·호텔 등급부재) = null(미채움·수동).
  */
@@ -250,7 +251,8 @@ const BATHHOUSE_DETAIL_CD = "03025";
    - { usageNo, confidence: "high" }
 5. 공동주택 derive: prefix === "02" →
    - grndFlrCnt 미입력 → null (층수 없으면 #1/#2 판정 불가 → 수동)
-   - grndFlrCnt ≥ 5 → { usageNo: 1, confidence: "high" } / else → { usageNo: 2, confidence: "high" }
+   - etcPurps 에 기숙사 → { 2, high }(층수 무관) · 연립/다세대 → { 2, 지상 5층 이상이면 medium else high } · 아파트와 섞이면 신호 무시 + medium
+   - 신호 없으면 grndFlrCnt ≥ 5 → { usageNo: 1 } / else → { usageNo: 2 } (지상 5층·신호 혼재는 medium, 그 밖 high)
 6. 앞2자리 default: PURPS_PREFIX_TO_USAGE[prefix] 존재 →
    - { usageNo, confidence: "medium" }  (대분류 fallback)
 7. 그 외(prefix 미수록 "28" 야영장 등) → null
@@ -443,7 +445,7 @@ const totArea = toFloatOrUndef(item.totArea);
 const useAprDay = String(item.useAprDay ?? "").trim();  // YYYYMMDD
 
 const structResult = mapStructure(strctCd, etcStrct);
-const usageResult = mapUsage(mainPurpsCd, grndFlrCnt, totArea, yearNum);
+const usageResult = mapUsage(mainPurpsCd, grndFlrCnt, totArea, yearNum, etcPurps);
 
 const warnings: string[] = [];
 if (!structResult) warnings.push("건물 구조를 대장에서 매핑할 수 없습니다(직접 선택).");

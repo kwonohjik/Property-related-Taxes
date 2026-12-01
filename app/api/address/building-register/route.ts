@@ -327,6 +327,8 @@ export async function GET(
   const strctCd = String(item.strctCd ?? "").trim();
   const etcStrct = item.etcStrct ? String(item.etcStrct).trim() : undefined;
   const mainPurpsCd = String(item.mainPurpsCd ?? "").trim();
+  // 공동주택 하위 구분(연립·다세대·기숙사)은 주용도 코드가 아니라 기타용도 문구에만 있다(실측: 02000 하나뿐)
+  const etcPurps = item.etcPurps ? String(item.etcPurps).trim() : undefined;
   const grndFlrCnt = toIntOrUndef(item.grndFlrCnt);
   const ugrndFlrCnt = toIntOrUndef(item.ugrndFlrCnt);
   const totArea = toFloatOrUndef(item.totArea);
@@ -336,7 +338,7 @@ export async function GET(
   // 용도 매핑은 연도별 지수 체계 종속 → year 없으면 스킵(구조·연면적·신축연도·층수만 반환)
   const usageResult =
     yearNum !== undefined
-      ? mapUsage(mainPurpsCd, grndFlrCnt, totArea, yearNum)
+      ? mapUsage(mainPurpsCd, grndFlrCnt, totArea, yearNum, etcPurps)
       : null;
 
   const warnings: string[] = [];

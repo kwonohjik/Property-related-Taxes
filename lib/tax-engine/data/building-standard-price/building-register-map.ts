@@ -160,6 +160,24 @@ const PURPS_DETAIL_TO_USAGE: Readonly<Record<string, number>> = Object.freeze({
 const BATHHOUSE_DETAIL_CD = "03025";
 
 /**
+ * 공동주택 기타용도(etcPurps) 문구 → 하위 구분 신호. 공백 제거 후 부분 일치.
+ *   기숙사 → "dorm" · 연립/다세대 → "row" · 아파트와 위 둘이 함께 → "mixed"(신호로 쓰지 않음) · 그 밖 → undefined.
+ * 「공동주택」「공동주택 외1」「주택」 같은 미구분 표기는 신호가 아니다(층수 derive).
+ */
+function housingTextSignal(etcPurps: string | undefined): "dorm" | "row" | "mixed" | undefined {
+  if (!etcPurps) return undefined;
+  const s = etcPurps.replace(/\s/g, "");
+  const dorm = s.includes("기숙사");
+  const row = s.includes("연립") || s.includes("다세대");
+  const apt = s.includes("아파트");
+  if (apt && (dorm || row)) return "mixed";
+  if (dorm && row) return "row"; // 같은 #2 — 층수 확인이 필요한 쪽(연립·다세대 정의)을 따른다
+  if (dorm) return "dorm";
+  if (row) return "row";
+  return undefined;
+}
+
+/**
  * 대장 mainPurpsCd(5자리) → 국세청 usageNo.
  * ① 미대응 prefix → null ② 목욕장 면적의존 ③ 5자리 override ④ 공동주택 층수 derive
  * ⑤ 앞2자리 default ⑥ 미수록 → null. year ∉ 2018~2026 → null(scheme-60 한정).
@@ -169,6 +187,7 @@ export function mapUsage(
   grndFlrCnt: number | undefined,
   totArea: number | undefined,
   year: number,
+  etcPurps?: string,
 ): UsageMapResult | null {
   // 0. 연도 게이트 — scheme-60 외 연도는 용도 비활성
   if (year < SCHEME60_MIN_YEAR || year > SCHEME60_MAX_YEAR) return null;
@@ -196,9 +215,18 @@ export function mapUsage(
   //   지상 5층은 필로티 1층이면 주택 4개 층(#2)일 수 있다 → medium(「확인 권장」 배지).
   //   필로티 제외는 층수를 줄이기만 하므로 지상 4층 이하(#2)·6층 이상(#1)은 이 단서로 판정이 바뀌지 않는다.
   //   계획서 building-register-autofill.plan.md:87은 「경계(4~5층) medium」이라 적었으나 4층은 위 이유로 high 유지.
+  //   공동주택 주용도는 실데이터에서 전부 "02000" 하나라(2026-12-01 실측 · 세부코드 02001~02004 0건) 연립·다세대·기숙사는
+  //   기타용도(etcPurps) 문구로만 구분된다 — 신호가 하나로 정해지면 그것을 쓴다(housingTextSignal).
   if (prefix === "02") {
+    const signal = housingTextSignal(etcPurps);
+    if (signal === "dorm") return { usageNo: 2, confidence: "high" }; // 고시 #2에 기숙사 포함 — 층수 조건 없음
+    if (signal === "row") {
+      // 연립·다세대는 별표1이 4개 층 이하로 정의 — 5층 이상이면 필로티·등록 상태 확인이 필요하다.
+      return { usageNo: 2, confidence: grndFlrCnt !== undefined && grndFlrCnt >= 5 ? "medium" : "high" };
+    }
     if (grndFlrCnt === undefined) return null; // 층수 없으면 #1/#2 판정 불가 → 수동
-    const boundary = grndFlrCnt === 5;
+    // 신호가 서로 엇갈리면(아파트와 연립·다세대·기숙사가 함께 적힘) 층수 derive 이되 확인 권장
+    const boundary = grndFlrCnt === 5 || signal === "mixed";
     return {
       usageNo: grndFlrCnt >= 5 ? 1 : 2,
       confidence: boundary ? "medium" : "high",
