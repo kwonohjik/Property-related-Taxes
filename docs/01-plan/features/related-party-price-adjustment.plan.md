@@ -602,7 +602,7 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 | `rpAcqCorpDispositionAmount` | 원(정수) | `rpAcqCorpDisposition = yes`일 때 > 0 |
 
 ### v1 구조 범위 (밖은 ⑫ 400 · route 치환도 같은 판정으로 던짐 — 코드 12종, 문구는 `RELATED_PARTY_STRUCTURE_MESSAGES`)
-`asset_type`(토지·건물·주택 단건만) · `companion` · `parcels` · `burdened_gift` · `share`(지분) · `expropriation_auction`(수용·공매) · `land_building_split`(별개취득·소유자 분리·구분 양도가액·파트 이월과세) · `carryover_debt` · `special_valuation`(겸용·일반건물·상업용·재개발·의제취득일 전 매수·가업상속) · 취득측 `acq_cause`(매매만) · `acq_mode`(실가만) · `acq_price_required`. 양도측은 취득 방식과 무관하게 허용(환산 취득·이월과세 포함 — 분자·재귀에 조정값 한 번만 전달).
+`asset_type`(토지·건물·주택 단건만) · `companion` · `parcels` · `burdened_gift` · `share`(지분) · `expropriation_auction`(수용·공매) · `land_building_split`(별개취득·소유자 분리·구분 양도가액·파트 이월과세·**같은 날 취득 주택의 배율 초과 부수토지 분리** — 화면 ④가 이 경로에서 `landAcquisitionDate`를 싣는다는 리뷰 실측(F-1)으로 차단 대상 확정) · `carryover_debt` · `special_valuation`(겸용·일반건물·상업용·재개발·의제취득일 전 매수·가업상속) · 취득측 `acq_cause`(매매만 · 직접 지은 건물 `isSelfBuilt` 포함 차단) · `acq_mode`(실가만) · `acq_price_required`. 양도측은 취득 방식과 무관하게 허용(환산 취득·이월과세 포함 — 분자·재귀에 조정값 한 번만 전달).
 
 ### 14지점 자가 점검 (⑫⑬⑭ — TypeScript 미감지)
 | 지점 | 이번 PR | 비고 |
@@ -625,3 +625,12 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 - V-17(route `transferPrice` 읽는 지점): 치환을 Zod 직후 한 지점에서 하므로 전수 대조 불요. v1은 단건 일반 경로만 열어 `route.ts` 일반건물·겸용 분기는 도달하지 않는다.
 - V-24(⑪): **해소**(단건은 `acquisitionDate` 최상위 필수).
 - V-18·V-19(다건 표시 echo): 다건은 v1 거부라 해당 없음 — 다건을 열 때 확인.
+
+### PR-2 리뷰 반영 (2026-12-02)
+
+- F-1 배율 초과 부수토지 주택: 양쪽 모두 `land_building_split` 차단으로 확정하고 문구에 명시(술어 불변). 같은 날 취득을 «별개 취득 아님»으로 좁혀 여는 안은 취득측 계약서 합 재검사(`housing-excess-acq-contract.ts`)와 충돌 가능해 후속(확인 필요).
+- F-2 `isSelfBuilt: true` 취득측 → `acq_cause` 차단(문구와 술어 일치).
+- F-3 `RELATED_PARTY_SALE_GIFT_TAX_NOTICE`는 `RELATED_PARTY_PRICE.SEC96_3_CLAUSE2_GA` 상수 사용. §101① 인용은 leaf 메시지와 같은 문자열 인용으로 유지(상수·manifest 신설은 별도 판단).
+- F-4 확인 필요 고지에 `[양도측]`/`[취득측]` 접두.
+- F-5 컴패니언 객체의 `rp*` 키: `companionAssetSchema`에 같은 shape을 spread하고 `refineRelatedPartyPrice`가 `companionAssets.{i}.{key}` 400으로 막는다(침묵 strip 방지).
+- F-6 영 §163⑩2호 처분금액 상한: 사실 입력값이라 법령상 상한 근거 미확인 — 검증 추가 안 함(확인 필요).

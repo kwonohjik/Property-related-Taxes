@@ -76,6 +76,7 @@ describe("구조 차단 격자 — 평가·⑫·route가 같은 칸에서 같은
     ["land_building_split", { selfOwns: "land_only" }, SALE],
     ["acq_cause", { acquisitionCause: "inheritance", decedentAcquisitionDate: "2010-01-01" }, ACQ],
     ["acq_cause", { acquisitionCause: "gift" }, ACQ],
+    ["acq_cause", { propertyType: "building", isSelfBuilt: true, buildingType: "new", acquisitionCause: "purchase" }, ACQ],
     ["acq_mode", { useEstimatedAcquisition: true, standardPriceAtAcquisition: 50_000_000, standardPriceAtTransfer: 200_000_000 }, ACQ],
     ["acq_mode", { acquisitionMethod: "appraisal", appraisalValue: 100_000_000 }, ACQ],
     ["acq_price_required", { acquisitionPrice: 0 }, ACQ],
@@ -120,6 +121,27 @@ describe("구조 차단 격자 — 평가·⑫·route가 같은 칸에서 같은
       const ev = evaluateRelatedPartyPrice({ ...BASE, ...mod, ...SALE });
       expect(ev.issues.map((i) => i.code), JSON.stringify(mod)).toEqual([code]);
     }
+  });
+
+  it("같은 날 취득 주택의 배율 초과 부수토지 분리(landAcquisitionDate) 차단 문구가 그 구조를 명시한다", () => {
+    const ev = evaluateRelatedPartyPrice({ ...BASE, landAcquisitionDate: "2018-06-01", ...SALE });
+    expect(ev.issues.map((i) => i.code)).toEqual(["land_building_split"]);
+    expect(ev.issues[0].message).toContain("배율 초과 부수토지");
+  });
+
+  it("직접 지은 건물(isSelfBuilt)은 양도측 조정은 막지 않고 취득측만 막는다", () => {
+    const b = { ...BASE, propertyType: "building", isSelfBuilt: true, buildingType: "new" };
+    expect(evaluateRelatedPartyPrice({ ...b, ...SALE }).issues).toEqual([]);
+    expect(evaluateRelatedPartyPrice({ ...b, ...ACQ }).issues.map((i) => i.code)).toEqual(["acq_cause"]);
+  });
+
+  it("함께 양도하는 자산 객체 안의 rp* 키는 침묵 strip되지 않고 400이다(상대방 키가 최상위에 없어도)", async () => {
+    const body = { ...BASE, companionAssets: [{ assetId: "c1", assetLabel: "A", assetKind: "land", transferPrice: 100_000_000, acquisitionPrice: 10_000_000, acquisitionDate: "2018-06-01", rpSaleCounterparty: "related_person", rpSaleMarketValue: 1 }] };
+    const zod = propertySchema.safeParse(body);
+    const paths = zod.success ? [] : zod.error.issues.map((i) => i.path.join("."));
+    expect(paths).toContain("companionAssets.0.rpSaleCounterparty");
+    const bad = await single(body);
+    expect(bad.status).toBe(400);
   });
 
   it("route 안전망 — ⑫가 놓친 조합이 와도 치환 지점이 같은 판정으로 던진다(이중 방어)", () => {

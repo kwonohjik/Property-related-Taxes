@@ -11,7 +11,11 @@
  * 상대방 미지정(undefined) = `"none"` — 기본값을 스키마에 두지 않는다(미전송 ≡ 해당 없음, ⑧·route도 `?? "none"`).
  */
 import { z } from "zod";
-import { evaluateRelatedPartyPrice } from "@/lib/calc/related-party-price-scope";
+import {
+  evaluateRelatedPartyPrice,
+  RELATED_PARTY_PRICE_BODY_KEYS,
+  RELATED_PARTY_STRUCTURE_MESSAGES,
+} from "@/lib/calc/related-party-price-scope";
 
 const counterparty = z.enum(["none", "related_corp", "related_person", "unrelated"]);
 const fact = z.enum(["yes", "no", "unknown"]);
@@ -45,4 +49,16 @@ export function refineRelatedPartyPrice(data: Record<string, unknown>, ctx: z.Re
   for (const i of evaluateRelatedPartyPrice(data).issues) {
     ctx.addIssue({ code: z.ZodIssueCode.custom, path: [i.path], message: i.message });
   }
+  // 함께 양도하는 자산 객체 안의 rp* 키는 조용히 지워지지 않게 400으로 막는다(일괄양도는 v1 범위 밖)
+  const companions = Array.isArray(data.companionAssets) ? (data.companionAssets as Record<string, unknown>[]) : [];
+  companions.forEach((c, idx) => {
+    const key = RELATED_PARTY_PRICE_BODY_KEYS.find((k) => c[k] !== undefined && c[k] !== null);
+    if (key) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["companionAssets", idx, key],
+        message: RELATED_PARTY_STRUCTURE_MESSAGES.companion,
+      });
+    }
+  });
 }

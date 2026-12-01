@@ -19,6 +19,7 @@ import {
   isRelatedPartyPriceRequested,
   RELATED_PARTY_PRICE_BODY_KEYS,
 } from "@/lib/calc/related-party-price-scope";
+import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
 import { TaxCalculationError, TaxErrorCode } from "@/lib/tax-engine/tax-errors";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer-result.types";
 
@@ -33,8 +34,7 @@ export interface RelatedPartyPriceSubstitution<T extends PriceBody> {
   warnings: string[];
 }
 
-export const RELATED_PARTY_SALE_GIFT_TAX_NOTICE =
-  "양도자가 증여재산가액으로 과세받는지는 별도로 확인이 필요합니다 — 이 계산은 소득세법 §96③2호 가목에 따라 증여재산가액을 양도가액에서 뺀 것입니다";
+export const RELATED_PARTY_SALE_GIFT_TAX_NOTICE = `양도자가 증여재산가액으로 과세받는지는 별도로 확인이 필요합니다 — 이 계산은 ${RELATED_PARTY_PRICE.SEC96_3_CLAUSE2_GA}에 따라 증여재산가액을 양도가액에서 뺀 것입니다`;
 export const RELATED_PARTY_REVERSE_DIRECTION_NOTICE =
   "특수관계인과의 저가양도·고가양수는 소득세법 §101①(부당행위계산) 영역이라 이 계산에 자동 반영하지 않았습니다 — 확인이 필요합니다";
 
@@ -57,9 +57,9 @@ export function substituteRelatedPartyPrice<T extends PriceBody>(data: T): Relat
   } as T;
 
   const warnings: string[] = [];
-  for (const r of [ev.sale, ev.purchase]) {
+  for (const [label, r] of [["양도측", ev.sale], ["취득측", ev.purchase]] as const) {
     if (!r) continue;
-    if (r.needsConfirmation && r.message) warnings.push(r.message);
+    if (r.needsConfirmation && r.message) warnings.push(`[${label}] ${r.message}`);
     if (r.reverseDirectionNotice) warnings.push(RELATED_PARTY_REVERSE_DIRECTION_NOTICE);
   }
   if (ev.sale?.basis === "96_3_2_ga") warnings.push(RELATED_PARTY_SALE_GIFT_TAX_NOTICE);

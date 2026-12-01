@@ -69,7 +69,7 @@ export const RELATED_PARTY_STRUCTURE_MESSAGES: Record<RelatedPartyStructureCode,
   share: "지분 양도는 물건 전체 양도가액과 지분 몫을 나누는 구조라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   expropriation_auction: "수용·공매 양도는 보상액·경락가액이 양도가액이라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   land_building_split:
-    "토지·건물을 나누어 계산하는 구조(별개 취득·소유자 분리·구분 양도가액 등)는 조정값을 어느 파트에 넣을지 정하는 안분이 필요해 자동 적용하지 않습니다",
+    "토지·건물을 나누어 계산하는 구조(별개 취득·소유자 분리·구분 양도가액, 같은 날 취득 주택의 배율 초과 부수토지 분리 등)는 조정값을 어느 파트에 넣을지 정하는 안분이 필요해 자동 적용하지 않습니다",
   carryover_debt: "이월과세 중 당초 증여 때 인수한 채무 부분은 증여분·매입분으로 나누는 구조라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   special_valuation:
     "겸용주택·일반건물·상업용건물·재개발·의제취득일 전 매수·가업상속 등 별도 평가 구조는 특수관계인 가격 조정을 자동 적용하지 않습니다",
@@ -139,7 +139,7 @@ export function relatedPartyCommonStructureIssue(b: Body): RelatedPartyStructure
 /** 취득측 전용 — 취득원인이 매매이고 실지거래가액 모드이며 실제 대가가 있는가. */
 export function relatedPartyAcquisitionStructureIssue(b: Body): RelatedPartyStructureIssue | null {
   const cause = b.acquisitionCause;
-  if (cause !== undefined && cause !== "purchase") return issue("acq_cause");
+  if ((cause !== undefined && cause !== "purchase") || b.isSelfBuilt === true) return issue("acq_cause");
   const method = b.acquisitionMethod;
   if (b.useEstimatedAcquisition === true || (method !== undefined && method !== "actual")) return issue("acq_mode");
   if (num(b.acquisitionPrice) <= 0) return issue("acq_price_required");

@@ -154,6 +154,7 @@ describe("조정하지 않는 경우 — 입력 가격 그대로 · 종전 세�
     expect(r.totalTax).toBe(118_206_000);
     expect(r.relatedPartyPriceAdjustment.sale).toMatchObject({ status: "not_applied", needsConfirmation: true });
     expect(r.warnings.some((w: string) => w.includes("확인 필요"))).toBe(true);
+    expect(r.warnings.some((w: string) => w.startsWith("[양도측] "))).toBe(true);
   });
 
   it("소득처분 없음 · 증여세 과세받지 않음 — 조정 없음", async () => {
