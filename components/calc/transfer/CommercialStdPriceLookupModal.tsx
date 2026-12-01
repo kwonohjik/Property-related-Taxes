@@ -32,7 +32,8 @@ import {
 } from "@/components/ui/dialog";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalScrollContainer";
-import { guessNoticeDate, pickNoticeDate } from "@/lib/stdprice/pick-notice-date";
+import { guessNoticeDate, pickFirstDisclosureNotice, pickNoticeDate } from "@/lib/stdprice/pick-notice-date";
+import { findUnitFirstNotice, type UnitFirstNotice } from "@/lib/stdprice/find-unit-first-notice";
 import { resolveCbEra } from "@/lib/calc/commercial-cb-era";
 import { useCommercialStdPriceSnapshotStore } from "@/lib/stores/commercial-stdprice-snapshot-store";
 import type {
@@ -58,6 +59,17 @@ interface TimePoint {
   label: string;
   refDate: string;
   noticeDate: string | null;
+  /** 영 §164⑥ 「최초로 고시한」 시점 — 기준일 2005-01-01이 아니라 그 자산의 첫 고시일로 해석한다. */
+  first?: boolean;
+}
+
+/** 국세청 호별 기준시가 최초 고시일 — 이 날 고시분이 있는 시군구만 최초고시가 이날이다. */
+const FIRST_NOTICE_BASE = "2005-01-01";
+
+/** 최초고시 시점 라벨 — 2005-01-01이 아니면 실제 고시일을 보인다(지방은 2023-01-01부터 고시). */
+function firstPointLabel(noticeDate: string | null): string {
+  if (noticeDate === null) return "최초고시";
+  return noticeDate === FIRST_NOTICE_BASE ? "최초고시(2005)" : `최초고시(${noticeDate})`;
 }
 
 const RENDER_LIMIT = 200;
@@ -74,32 +86,38 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
   const [search, setSearch] = useState("");
   const [showAll, setShowAll] = useState(false);
   const [areaOverride, setAreaOverride] = useState(false);
+  // 호별 첫 고시분(G-12) — 호 키 → 찾은 결과 · 못 찾음(null). 새 조회마다 비운다.
+  const [firstByUnit, setFirstByUnit] = useState<Record<string, UnitFirstNotice | null>>({});
+  const [findingFirst, setFindingFirst] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
+  // 조회 세대 — 새 조회가 시작되면 올라간다. 늦게 도착한 이전 조회의 「첫 고시분 찾기」 결과를 버리는 데 쓴다.
+  const lookupSeq = useRef(0);
 
   const snapshotKey = `cbsp-${asset.assetId}-${variant === "inheritance" ? "cbinh" : "cb"}`;
   const saveSelection = useCommercialStdPriceSnapshotStore((s) => s.saveSelection);
   const savedSelection = useCommercialStdPriceSnapshotStore((s) => s.selections[snapshotKey]);
 
+  // 적용 cbEra — 명시 선택이 없으면 취득일에서 파생(CommercialBuildingBlock 표시와 동일).
+  // 필드 2개만 넘긴다 — `asset` 전체를 참조하면 useMemo deps가 자산 전체로 넓어진다.
+  const era = resolveCbEra({
+    cbEra: asset.cbEra,
+    acquisitionDate: asset.acquisitionDate,
+  });
+
   /** 조회할 기준일 — 배치·`cbEra`에 따라 다르다(UI 설계 §1·§5). */
   const refPoints = useMemo<Omit<TimePoint, "noticeDate">[]>(() => {
     if (variant === "inheritance") {
-      return [{ id: "firstOrAcq", label: "최초고시(2005)", refDate: "2005-01-01" }];
+      return [{ id: "firstOrAcq", label: "최초고시(2005)", refDate: FIRST_NOTICE_BASE, first: true }];
     }
     const out: Omit<TimePoint, "noticeDate">[] = [];
-    // 적용 cbEra — 명시 선택이 없으면 취득일에서 파생(CommercialBuildingBlock 표시와 동일).
-    // 필드 2개만 넘긴다 — `asset` 전체를 참조하면 useMemo deps가 자산 전체로 넓어진다.
-    const era = resolveCbEra({
-      cbEra: asset.cbEra,
-      acquisitionDate: asset.acquisitionDate,
-    });
     if (era === "pre_disclosure") {
-      out.push({ id: "firstOrAcq", label: "최초고시(2005)", refDate: "2005-01-01" });
+      out.push({ id: "firstOrAcq", label: "최초고시(2005)", refDate: FIRST_NOTICE_BASE, first: true });
     } else if (asset.acquisitionDate) {
       out.push({ id: "firstOrAcq", label: "취득시", refDate: asset.acquisitionDate });
     }
     if (transferDate && !shareCard) out.push({ id: "transfer", label: "양도시", refDate: transferDate });
     return out;
-  }, [variant, asset.cbEra, asset.acquisitionDate, transferDate, shareCard]);
+  }, [variant, era, asset.acquisitionDate, transferDate, shareCard]);
 
   const runLookup = useCallback(async () => {
     if (!asset.addressPnu || refPoints.length === 0) return;
@@ -113,6 +131,9 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
     setRes(null);
     setPoints([]);
     setSelectedKey(null);
+    setFirstByUnit({});
+    setFindingFirst(false);
+    lookupSeq.current += 1;
     try {
       const call = async (dates: string[]) => {
         const q = new URLSearchParams({ pnu: asset.addressPnu!, dates: dates.join(",") });
@@ -125,14 +146,26 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
       const guessed = refPoints.map((p) => guessNoticeDate(p.refDate)).filter((d): d is string => !!d);
       let body = await call([...new Set(guessed)]);
 
-      const resolved = refPoints.map((p) => pickNoticeDate(body.availableDates, p.refDate));
+      // 최초고시 시점은 2005-01-01 고정이 아니라 그 시군구의 첫 고시일이다(영 §164⑥ · G-12).
+      // 첫 고시일이 양도일보다 늦으면 양도 이후 고시가를 최초고시로 채우지 않는다(null).
+      const resolved = refPoints.map((p) =>
+        p.first
+          ? pickFirstDisclosureNotice(body.availableDates, transferDate || undefined)
+          : pickNoticeDate(body.availableDates, p.refDate),
+      );
       const wanted = [...new Set(resolved.filter((d): d is string => !!d))];
       if (wanted.length > 0 && wanted.join(",") !== [...new Set(guessed)].join(",")) {
         body = await call(wanted);
       }
 
       setRes(body);
-      setPoints(refPoints.map((p, i) => ({ ...p, noticeDate: resolved[i] })));
+      setPoints(
+        refPoints.map((p, i) => ({
+          ...p,
+          noticeDate: resolved[i],
+          label: p.first ? firstPointLabel(resolved[i]) : p.label,
+        })),
+      );
       setShowAll(false);
       setAreaOverride(false);
       // 이전 선택 복원 — 같은 소재지(PNU)이고 목록에 그대로 있을 때만(임의 대체 금지).
@@ -151,14 +184,64 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
     } finally {
       setLoading(false);
     }
-  }, [asset.addressPnu, refPoints, savedSelection]);
+  }, [asset.addressPnu, refPoints, savedSelection, transferDate]);
 
   const openModal = () => {
     setOpen(true);
     void runLookup();
   };
 
-  const selected = res?.units.find((u) => u.key === selectedKey) ?? null;
+  const selectedRaw = res?.units.find((u) => u.key === selectedKey) ?? null;
+  /** 이 호의 첫 고시분을 찾았으면 그 시점·가격을 최초고시로 쓴다(호마다 다르다 — 목록 전체 시점은 그대로). */
+  const foundFirst = selectedRaw ? firstByUnit[selectedRaw.key] : undefined;
+  const selected = useMemo(
+    () => (selectedRaw && foundFirst ? { ...selectedRaw, prices: { ...selectedRaw.prices, [foundFirst.date]: foundFirst.price } } : selectedRaw),
+    [selectedRaw, foundFirst],
+  );
+  /** 선택한 호 기준 시점 — 호의 첫 고시분을 찾았으면 최초고시 시점만 그 고시일로 바꾼다. */
+  const viewPoints = useMemo(
+    () =>
+      foundFirst
+        ? points.map((p) => (p.first ? { ...p, noticeDate: foundFirst.date, label: firstPointLabel(foundFirst.date) } : p))
+        : points,
+    [points, foundFirst],
+  );
+  const firstPoint = viewPoints.find((p) => p.first);
+  const firstPriceMissing = !!selected && !!firstPoint?.noticeDate && !selected.prices[firstPoint.noticeDate];
+  /** 이 호의 첫 고시분을 더 늦은 고시분에서 찾을 수 있는가 — 아직 안 찾았고(null=찾았으나 없음 포함), 중복 키가 아닌 호. */
+  const canFindFirst =
+    firstPriceMissing &&
+    !!selected &&
+    !selected.ambiguous &&
+    !!firstPoint?.noticeDate &&
+    selectedRaw !== null &&
+    !(selectedRaw.key in firstByUnit) &&
+    (res?.availableDates ?? []).some((d) => d > firstPoint.noticeDate!);
+
+  const findFirst = async () => {
+    if (!selectedRaw || !res || !firstPoint?.noticeDate || !asset.addressPnu) return;
+    const pnu = asset.addressPnu;
+    const key = selectedRaw.key;
+    const seq = lookupSeq.current;
+    setFindingFirst(true);
+    try {
+      const found = await findUnitFirstNotice({
+        unit: selectedRaw,
+        afterDate: firstPoint.noticeDate,
+        availableDates: res.availableDates,
+        fetchDates: async (dates) => {
+          const q = new URLSearchParams({ pnu, dates: dates.join(",") });
+          const r = await fetch(`/api/address/commercial-standard-price?${q}`);
+          return (await r.json().catch(() => null)) as CommercialStdPriceResponse;
+        },
+      });
+      if (seq === lookupSeq.current) setFirstByUnit((m) => ({ ...m, [key]: found }));
+    } catch (e) {
+      if (seq === lookupSeq.current) setError(e instanceof Error ? e.message : "조회에 실패했습니다.");
+    } finally {
+      if (seq === lookupSeq.current) setFindingFirst(false);
+    }
+  };
 
   const filtered = useMemo(() => {
     if (!res) return [];
@@ -180,7 +263,7 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
     if (!selected) return;
     const patch: Partial<AssetForm> = {};
 
-    for (const p of points) {
+    for (const p of viewPoints) {
       const price = p.noticeDate ? selected.prices[p.noticeDate] : null;
       if (!price) continue;
       if (p.id === "transfer") {
@@ -191,7 +274,7 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
       }
     }
 
-    const area = areaSource(selected, points);
+    const area = areaSource(selected, viewPoints);
     if (area && !shareCard && (!hasAreaValue(asset) || areaOverride)) {
       patch.cbExclusiveArea = String(area.ea);
       patch.cbSharedArea = String(area.sa);
@@ -208,10 +291,10 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
       ? "취득일·양도일을 입력하면 조회할 수 있습니다"
       : undefined;
 
-  const area = selected ? areaSource(selected, points) : null;
+  const area = selected ? areaSource(selected, viewPoints) : null;
   const areaConflict =
     !shareCard && !!area && hasAreaValue(asset) && (asset.cbExclusiveArea !== String(area.ea) || asset.cbSharedArea !== String(area.sa));
-  const filledCount = points.filter(
+  const filledCount = viewPoints.filter(
     (p) => p.noticeDate && selected?.prices[p.noticeDate],
   ).length;
   /**
@@ -219,7 +302,7 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
    * 설계(C-12 · ui §7)대로 경고만 한다 — 자동 보정 금지(어느 쪽이 맞는지는 물건 변동 여부에 달렸다).
    */
   const areasByPoint = selected
-    ? points.flatMap((p) => {
+    ? viewPoints.flatMap((p) => {
         const price = p.noticeDate ? selected.prices[p.noticeDate] : null;
         return price ? [{ label: p.label, ea: price.ea, sa: price.sa }] : [];
       })
@@ -231,9 +314,26 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
    * G-14 — 기준일 연도의 고시분이 자료에 없어 직전 고시분을 고른 시점. 전 고시가 1/1 시행이라
    * 그해 고시가 났다면 자료가 아직 갱신되지 않은 것이다(직전 고시분 적용은 새 고시 전에만 맞다).
    */
-  const noticeGaps = points.filter(
+  const noticeGaps = viewPoints.filter(
     (p) => p.noticeDate !== null && p.noticeDate.slice(0, 4) < p.refDate.slice(0, 4),
   );
+
+  /**
+   * G-12 — 취득시(`post_disclosure`) 고시분에 이 호가 없거나 취득시 고시분 자체가 없을 때, §164⑥(최초고시 시점 환산) 대상일 수 있다는 안내.
+   * 이 모달이 `cbEra`를 바꾸지는 않는다 — 대상 여부는 사용자가 확인해 라디오로 고른다(commercial-cb-era.ts).
+   */
+  const resFirstNotice = res ? pickFirstDisclosureNotice(res.availableDates) : null;
+  /** 첫 고시일이 양도일보다 늦어 최초고시 시점을 못 잡은 경우 — 양도 이후 고시가는 채우지 않는다. */
+  const firstAfterTransfer =
+    !!res && !!transferDate && !!resFirstNotice && resFirstNotice > transferDate && points.some((p) => p.first && p.noticeDate === null);
+  const acqHintPoint = variant === "estimated" && era === "post_disclosure" ? viewPoints.find((p) => p.id === "firstOrAcq" && !p.first) : undefined;
+  const acqHintReason = !acqHintPoint
+    ? null
+    : acqHintPoint.noticeDate === null
+      ? `취득일(${acqHintPoint.refDate}) 이전에 이 시군구에서 고시된 기준시가가 없습니다${resFirstNotice ? `(첫 고시 ${resFirstNotice})` : ""}.`
+      : selected && !selected.ambiguous && !selected.prices[acqHintPoint.noticeDate]
+        ? `취득시 고시분(${acqHintPoint.noticeDate})에 이 호가 없습니다.`
+        : null;
 
   return (
     <>
@@ -280,6 +380,27 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
             </ToneCard>
 
             <StatusBox loading={loading} error={error} res={res} points={points} />
+
+            {res && acqHintPoint && acqHintReason && (
+              <ToneCard tone="amber">
+                <p data-testid="cb-stdprice-164-6-hint" className="text-caption text-amber-900 dark:text-amber-200">
+                  {acqHintReason} 취득 당시 이 자산의 기준시가가 아직 고시되기 전이면 영 §164⑥(해당 자산에 대하여 최초로 고시한
+                  기준시가 시점 환산) 대상일 수 있습니다. 그 경우 「호별고시 취득 시점 구분」에서 「호별 고시 전 취득」을 직접 선택하면
+                  이 조회가 이 자산의 최초 고시분을 찾습니다. 대상 여부는 확인이 필요합니다. 다만 계산 엔진의 §164⑧ 준용 보유월수
+                  (취득일부터 최초고시일까지)는 2005.1.1. 기준으로 계산되므로, 최초고시일이 2005년보다 늦은 자산은 취득시·최초고시시
+                  기준시가 합계가 같은 경우 환산취득가가 실제와 다를 수 있습니다.
+                </p>
+              </ToneCard>
+            )}
+
+            {res && firstAfterTransfer && (
+              <ToneCard tone="amber">
+                <p data-testid="cb-stdprice-first-after-transfer" className="text-caption text-amber-900 dark:text-amber-200">
+                  양도일({transferDate}) 이전에 이 시군구에서 고시된 기준시가가 없습니다(첫 고시 {resFirstNotice}). 양도일 이후에 고시된
+                  값은 최초고시시 ㎡당 호별고시가 칸에 채우지 않습니다 — 해당 자산의 기준시가 고시 여부는 홈택스에서 확인해 직접 입력하세요.
+                </p>
+              </ToneCard>
+            )}
 
             {res && noticeGaps.length > 0 && (
               <ToneCard tone="amber">
@@ -398,8 +519,48 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                     . 동·층·호가 일치해 같은 물건으로 연결했습니다. 확인해 주세요.
                   </p>
                 )}
+                {firstPoint?.noticeDate && firstPoint.noticeDate !== FIRST_NOTICE_BASE && (
+                  <p data-testid="cb-stdprice-first-date-notice" className="text-caption text-amber-800 dark:text-amber-200">
+                    이 자산의 최초고시 시점은 2005.1.1.이 아니라 <b>{firstPoint.noticeDate}</b>입니다(영 §164⑥ 「해당 자산에 대하여
+                    … 최초로 고시한」). 최초고시시 개별공시지가·건물 기준시가 칸과 일괄 계산기는 2005 기준으로 고정돼 있어
+                    자동으로 따라오지 않습니다 — 그 칸들은 {firstPoint.noticeDate} 기준 값을 직접 입력하세요. 계산 엔진의 §164⑧ 준용
+                    보유월수(취득일~최초고시일)도 2005.1.1. 기준이라, 취득시·최초고시시 기준시가 합계가 같으면 환산취득가가 실제와 다를 수 있습니다.
+                  </p>
+                )}
+                {firstPriceMissing && firstPoint?.noticeDate && (
+                  <div data-testid="cb-stdprice-first-missing" className="space-y-1 text-caption text-amber-800 dark:text-amber-200">
+                    {selected.ambiguous ? (
+                      <p>
+                        이 호는 같은 고시분에 같은 건물명·동·층·호가 둘 이상(「중복」)이라 시점 간 연결을 하지 않습니다 — {firstPoint.noticeDate}
+                        최초고시 칸은 채우지 않으니 홈택스에서 확인해 직접 입력하세요.
+                      </p>
+                    ) : (
+                      <p>
+                        {firstPoint.noticeDate} 고시분에 이 호가 없어 최초고시 칸은 채우지 않습니다. 영 §164⑥의 최초고시는 이
+                        호(자산)가 처음 고시된 때이므로 더 늦은 고시분일 수 있습니다.
+                      </p>
+                    )}
+                    {canFindFirst && (
+                      <Button
+                        type="button"
+                        variant="modalLauncher"
+                        size="xs"
+                        disabled={findingFirst}
+                        data-testid="cb-stdprice-find-first"
+                        onClick={() => void findFirst()}
+                      >
+                        {findingFirst ? "찾는 중…" : "이 호의 첫 고시분 찾기"}
+                      </Button>
+                    )}
+                    {selectedRaw && selectedRaw.key in firstByUnit && !foundFirst && (
+                      <p data-testid="cb-stdprice-first-not-found">
+                        이후 고시분에서도 같은 건물명·동·층·호의 이 호를 찾지 못했습니다(건물명 표기가 바뀐 경우 포함) — 홈택스에서 확인해 직접 입력하세요.
+                      </p>
+                    )}
+                  </div>
+                )}
                 <div className="space-y-1">
-                  {points.map((p) => {
+                  {viewPoints.map((p) => {
                     const price = p.noticeDate ? selected.prices[p.noticeDate] : null;
                     return (
                       <div key={p.id} className="grid grid-cols-[6rem_7rem_1fr_6rem] gap-2 text-xs">
@@ -464,9 +625,9 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
           </div>
 
           <DialogFooter>
-            {selected && filledCount < points.length && (
+            {selected && filledCount < viewPoints.length && (
               <p className="text-caption text-amber-700 dark:text-amber-300">
-                {points.length}개 시점 중 {filledCount}개만 채워집니다
+                {viewPoints.length}개 시점 중 {filledCount}개만 채워집니다
               </p>
             )}
             <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
