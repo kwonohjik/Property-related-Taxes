@@ -662,3 +662,8 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 - `valuationDetail.finalPerShareValue`(취득 1주당 평가 echo)는 입력한 1주당 실가 그대로다 — 가산분을 주식 수로 나눠 단가에 얹지 않는다(자동 안분 금지). UI(PR-6)는 취득가액 산식에 `acquisitionPrice`와 echo `purchase.contractPrice`·`giftAmount`를 쓴다.
 - `appliedRules` 마커는 추가하지 않았다(UI `Record` 강제 — 배지 라벨은 PR-6에서 마커와 함께 추가).
 - `npm run verify:legal`은 law.go.kr 회선 차단(curl 000)으로 실행하지 못했다 — 신규 키워드 2개는 MCP 본문(상증령 §26)과 대조했다.
+
+### PR-3 리뷰 반영 (2026-12-02)
+
+- F-1 해소: `buildStockScenarioB`가 취득원인을 매매로 되돌리기 전에 원래 입력으로 취득측 구조 범위를 본다(엔진 직접 호출에서 이월과세 × 취득측 조정이 조용히 가산되던 우회 차단). anchor `stock-engine.anchor.test.ts` 2건.
+- 미결(사용자 결정): 취득측 상장주식 차단이 «양도 거래 장소(`isOnMarketTransaction`)»로 판정된다 — 취득 거래 장소는 입력받지 않는다. (a) 상장 취득측 일괄 차단 + 문구 수정 / (b) 취득 거래 장소 입력 신설.

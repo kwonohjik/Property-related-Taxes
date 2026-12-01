@@ -13,6 +13,7 @@
  * per_share 입력이어도 총액에서 증여재산가액을 뺀다 — 주당 단가로 자동 안분하지 않는다.
  */
 import { evaluateStockRelatedPartyPrice } from "@/lib/calc/stock-related-party-price-scope";
+import { stockRelatedPartyAcquisitionStructureIssue } from "@/lib/calc/stock-related-party-price-scope";
 import { isRelatedPartyPriceRequested } from "@/lib/calc/related-party-price-scope";
 import { buildRelatedPartyWarnings } from "../related-party-price-notices";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
@@ -65,4 +66,16 @@ export function stockRelatedPartyExemptNotice(input: StockTransferInput): string
   return isRelatedPartyPriceRequested(input as unknown as Record<string, unknown>)
     ? "비과세 대상이라 특수관계인 가격 조정(소득세법 §96③·시행령 §163⑩)은 계산에 반영하지 않았습니다"
     : undefined;
+}
+
+/**
+ * 이월과세 시나리오 B(`buildStockScenarioB`)가 `acquisitionCause`를 «purchase»로 되돌리기 **전**에 원래 입력으로 취득측
+ * 구조 범위를 본다 — 되돌린 뒤에는 STEP 2.5 훅이 매매로 읽어 `acq_cause` 차단을 우회한다(이월과세·lot 입력은 취득측 조정 범위 밖).
+ * 취득측 상대방이 없으면(기본) 아무것도 하지 않는다.
+ */
+export function assertStockRelatedPartyAcquisitionBeforeCarryoverReset(input: StockTransferInput): void {
+  const cp = (input as { rpAcqCounterparty?: unknown }).rpAcqCounterparty;
+  if (cp === undefined || cp === "none") return;
+  const first = stockRelatedPartyAcquisitionStructureIssue(input as unknown as Record<string, unknown>);
+  if (first) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, first.message, { path: "rpAcqCounterparty" });
 }

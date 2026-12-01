@@ -164,4 +164,25 @@ describe("엔진 직접 호출 — 범위 밖은 조용히 조정하지 않는�
     expect(r.relatedPartyPriceAdjustment?.sale?.status).toBe("applied");
     expect(r.relatedPartyPriceAdjustment?.purchase?.status).toBe("applied");
   });
+  it("이월과세(carryover_gift) + 취득측 조정 → 시나리오 B가 취득원인을 되돌려도 던진다(게이트 미통과·통과 불문)", () => {
+    const input = coerceDates(
+      {
+        ...BODY,
+        acquisitionCause: "carryover_gift",
+        rpAcqCounterparty: "related_person",
+        rpAcqMarketValue: 500_000_000,
+        rpAcqGiftTaxed: "yes",
+      },
+      [...STOCK_DATE_FIELDS],
+    ) as unknown as StockTransferInput;
+    expect(() => calculateStockTransferTax(input)).toThrow(/취득/);
+  });
+  it("이월과세 + 상대방 none → 조정 입력이 없는 것과 같다(회귀 없음)", () => {
+    const base = { ...BODY, acquisitionCause: "carryover_gift" };
+    const plain = calculateStockTransferTax(coerceDates(base, [...STOCK_DATE_FIELDS]) as unknown as StockTransferInput);
+    const none = calculateStockTransferTax(
+      coerceDates({ ...base, rpAcqCounterparty: "none" }, [...STOCK_DATE_FIELDS]) as unknown as StockTransferInput,
+    );
+    expect(none).toEqual(plain);
+  });
 });

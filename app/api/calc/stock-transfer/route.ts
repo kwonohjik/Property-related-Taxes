@@ -58,7 +58,7 @@ export async function POST(req: NextRequest) {
     return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
   }
 
-  // 특수관계인 가격 조정(법 §96③·영 §163⑩)은 국내 단건만 — 다종목·국외주식·국외전출세 갈래의 스키마는 모르는 키를 조용히 지우므로 여기서 먼저 막는다.
+  // 특수관계인 가격 조정(법 §96③·영 §163⑩)은 국내 단건만 — 다종목(합산 엔진이 단건 STEP 2.5를 그대로 타 조정이 실제로 적용된다)·국외주식·국외전출세(스키마가 모르는 키를 지운다) 갈래는 v1 범위 밖이라 여기서 먼저 막는다.
   const rpOutside = relatedPartyOutsideSingleIssue(body);
   if (rpOutside) {
     return NextResponse.json(
