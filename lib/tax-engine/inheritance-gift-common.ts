@@ -26,6 +26,7 @@ import type {
 import type { TaxBracket as TaxBracketBase } from "./types";
 import type { PriorAggregationResult } from "./gift-prior-aggregation";
 import type { LegalShareResult } from "./inheritance-legal-share";
+import { isRenouncedHeir } from "./inheritance-legal-share";
 
 // ============================================================
 // 영리법인 수유자 판정 — UI·엔진 단일 진실
@@ -68,6 +69,9 @@ export function isInheritanceTaxPayer(
   if (isForProfitCorporate(h)) return false; // 영리법인 §3의2① 단서 제외
   // 수유자(유증)·비영리법인은 재산을 받아 §3의2① 납세의무(법정상속분 없어 shares 비멤버).
   if (h.relation === "legatee" || h.relation === "corporate") return true;
+  // 상속포기자(직계비속·직계존속 isHeir===false): 법정상속분은 없지만 상속인(상증법 §2 4호)이라
+  //   §3의2① 「각자가 받았거나 받을 재산」(사전증여 가산분 포함) 기준 납부의무 — 서면-2019-상속증여-1034.
+  if (isRenouncedHeir(h)) return true;
   // 그 외 혈족·인척: 민법 §1000 순위상 실제 상속인(shares 멤버)만.
   //   후순위 other·인척(며느리 등 사전증여만)은 shares 비멤버 → false.
   return legalShares.shares.some((s) => s.heirId === h.id);
