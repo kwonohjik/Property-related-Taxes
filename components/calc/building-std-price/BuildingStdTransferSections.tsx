@@ -22,6 +22,8 @@ import { ApartmentConversionSection } from "./ApartmentConversionSection";
 import { SectionCard } from "./BuildingStdSectionCard";
 import { type BuildingStdPriceFormState, transferYearVisible } from "@/lib/calc/building-std-price-form";
 import { usesPriorStdPriceSubstitute } from "@/lib/tax-engine/same-adjustment-period-std-price";
+import { priorUsageChoiceOf } from "@/lib/calc/building-std-prior-usage";
+import { effectivePrevUsageNo } from "@/lib/calc/building-std-prior-usage";
 import { BuildingStdToneNote } from "./BuildingStdToneNote";
 
 function YearSelect({
@@ -113,6 +115,8 @@ export function BuildingStdTransferSections({
   transferSectionLabel,
   yearOpts,
 }: Props) {
+  // 취득전기 용도 선택지 — 칸 노출·⑧ 요구·④ 전송이 같은 술어를 쓴다(`building-std-prior-usage.ts`)
+  const priorUsageChoice = priorUsageChoiceOf(f);
   return (
     <>
       <SectionCard num={2} title="취득 시점" tone="amber" testId="bsp-section-acq">
@@ -387,6 +391,28 @@ export function BuildingStdTransferSections({
           ) : (
             <FieldCard label="새로운 기준시가 ㎡당 금액">
               <CurrencyInput label="새로운 기준시가" hideLabel value={f.newNoticePrice} onChange={(v) => set("newNoticePrice", v)} />
+            </FieldCard>
+          )}
+          {/* 취득전기 용도 — 취득연도 용도가 연도 간 대응표에서 하나로 정해지지 않을 때만(⑧ validate·④ 와 같은 술어).
+              칸을 보이는 조건 == 선택을 요구하는 조건이어야 「없는 칸을 요구하는 차단」이 없다. */}
+          {priorUsageChoice && (
+            <FieldCard
+              label={`취득전기(${(Number(f.acquisitionYear) || 0) - 1}년) 용도`}
+              hint={
+                priorUsageChoice.kind === "merge"
+                  ? "취득당시 용도가 전년 고시에서는 둘 이상의 용도에 나뉘어 있었고 지수가 달라 자동으로 정할 수 없습니다 — 이 건물이 전년 고시에서 속했을 용도를 고르세요."
+                  : "취득당시 용도는 전년 고시에 독립 항목이 없어 자동으로 정할 수 없습니다 — 이 건물이 전년 고시에서 속했을 용도를 고르세요."
+              }
+            >
+              <BuildingUsageSelect
+                year={(Number(f.acquisitionYear) || 0) - 1 || undefined}
+                value={effectivePrevUsageNo(f)?.toString() ?? ""}
+                onChange={(v) => set("prevUsageNo", v)}
+                onlyNos={priorUsageChoice.nos}
+                placeholder="취득전기 용도 선택"
+                ariaLabel="취득전기 용도"
+                data-testid="bsp-prev-usage-select"
+              />
             </FieldCard>
           )}
           <FieldCard label="보유월수" hint="초일 산입, 1개월 미만 = 1개월">

@@ -15,15 +15,31 @@ interface Props {
   value: string;
   onChange: (usageNo: string) => void;
   placeholder?: string;
+  /** 주면 이 번호들만 보인다(후보 제한 — 취득전기 용도 선택). 미지정 = 전체 */
+  onlyNos?: readonly number[];
+  /** 접근성 이름 — 같은 화면에 용도 드롭다운이 여럿일 때 구별 */
+  ariaLabel?: string;
+  "data-testid"?: string;
 }
 
-export function BuildingUsageSelect({ year, value, onChange, placeholder = "용도 선택" }: Props) {
-  const options = useMemo(() => (year ? listUsageOptions(year) : []), [year]);
+export function BuildingUsageSelect({
+  year,
+  value,
+  onChange,
+  placeholder = "용도 선택",
+  onlyNos,
+  ariaLabel,
+  "data-testid": dataTestId,
+}: Props) {
+  const options = useMemo(() => {
+    const all = year ? listUsageOptions(year) : [];
+    return onlyNos ? all.filter((o) => onlyNos.includes(o.no)) : all;
+  }, [year, onlyNos]);
   const selected = options.find((o) => String(o.no) === value);
 
   return (
     <Select value={value} onValueChange={(v) => onChange(v ?? "")} disabled={!year}>
-      <SelectTrigger className="h-9 w-full">
+      <SelectTrigger className="h-9 w-full" aria-label={ariaLabel} data-testid={dataTestId}>
         <span className={selected ? "" : "text-muted-foreground"}>
           {selected ? `${selected.label} (지수 ${selected.index})` : placeholder}
         </span>
