@@ -31,6 +31,7 @@ import {
 import {
   FUNERAL_MIN,
   calcFuneralExpenseDeduction,
+  isWithin13Cutoff,
 } from "@/lib/tax-engine/inheritance-gift-common";
 
 // ────────────────────────────────────────────────────
@@ -64,6 +65,11 @@ export interface InheritanceSummaryFormInput {
    * mirror-pattern: useEffect 없이 순수 계산 시점에 주입.
    */
   valuationDate?: string;
+  /**
+   * 상속개시일 (YYYY-MM-DD) — 사전증여 §13 합산 기간(상속인 10년·비상속인 5년) 판정 기준.
+   * 비어 있으면 기간을 가릴 수 없어 입력된 사전증여를 모두 합산한다(엔진은 계산 시 상속개시일을 필수로 받는다).
+   */
+  deathDate?: string;
 }
 
 export interface InheritanceSummary {
@@ -79,7 +85,7 @@ export interface InheritanceSummary {
   presumedAdded: number; // §15 가산 합계
   totalDebts: number; // 채무·공과 합계 (장례 한도 적용 전)
   funeralApplied: number; // 장례 한도 적용 후 금액
-  priorGiftTotal: number; // 사전증여 가산가액 (전체)
+  priorGiftTotal: number; // 사전증여 가산가액 (§13 합산 기간 안만)
   /**
    * 비과세·과세가액 불산입 추정액 (상증법 §11·§12·§16·§17)
    * result 도착 전: evaluateExemptions 추정값 / 도착 후: result.exemptAmount
@@ -189,11 +195,11 @@ export function computeInheritanceSummary(
   );
   totalDebts += collateralDebtTotal;
 
-  // ── 사전증여 가산 (전체) ──
-  const priorGiftTotal = form.priorGifts.reduce(
-    (s, g) => s + g.giftAmount,
-    0,
-  );
+  // ── 사전증여 가산 — §13 합산 기간 안의 증여만 (엔진 STEP 4와 같은 isWithin13Cutoff 단일 진실) ──
+  const deathDate = form.deathDate;
+  const priorGiftTotal = form.priorGifts
+    .filter((g) => !deathDate || isWithin13Cutoff(g, deathDate))
+    .reduce((s, g) => s + g.giftAmount, 0);
 
   // ── 총상속재산 (본래+간주+추정) ──
   // 입력 단계에서는 간주상속재산(deemedCategory)도 estateItems에 포함되어 valuation됨
