@@ -14,6 +14,7 @@ import { fmtRatePrecise } from "./ResultPdfPrimitives";
 import { propertyDemolishedVerdictLines } from "@/lib/calc/property-demolished-verdict-text";
 import type { LandDemolishedVerdictEcho } from "@/lib/tax-engine/separate-aggregate-land";
 import { InheritanceHeirAllocationSection } from "@/lib/pdf/sections/inheritance-heir-allocation-section";
+import { buildInheritanceSummaryRows } from "@/lib/pdf/inheritance-summary-rows";
 import { InheritanceSelectedBesshiPages } from "@/lib/pdf/inheritance-besshi-pages";
 import { GiftSelectedBesshiPages } from "@/lib/pdf/gift-besshi-pages";
 import { BuildingStdReportPdfPages } from "@/lib/pdf/BuildingStdReportPdfPages";
@@ -175,24 +176,18 @@ function InheritanceGiftSection({
       {showSummary && (
       <>
       <Text style={s.sectionTitle}>계산 내역</Text>
+      {isInheritance ? (
+        <InheritanceSummaryTable result={r as unknown as InheritanceTaxResult} />
+      ) : (
       <View style={s.table}>
-        {isInheritance && num(r.grossEstateValue) !== undefined && (
-          <View style={s.row}><Text style={s.lbl}>상속재산가액</Text><Text style={s.val}>{fmt(r.grossEstateValue)}</Text></View>
-        )}
         {!isInheritance && num(r.grossGiftValue) !== undefined && (
           <View style={s.row}><Text style={s.lbl}>증여재산가액</Text><Text style={s.val}>{fmt(r.grossGiftValue)}</Text></View>
         )}
         {!isInheritance && num(r.aggregatedGiftValue) !== undefined && (
           <View style={s.row}><Text style={s.lbl}>10년 합산 증여가액</Text><Text style={s.val}>{fmt(r.aggregatedGiftValue)}</Text></View>
         )}
-        {isInheritance && num(r.exemptAmount) !== undefined && (r.exemptAmount as number) > 0 && (
-          <View style={s.row}><Text style={s.lbl}>비과세 차감</Text><Text style={s.val}>- {fmt(r.exemptAmount)}</Text></View>
-        )}
-        {isInheritance && num(r.taxableEstateValue) !== undefined && (
-          <View style={s.row}><Text style={s.lbl}>상속세 과세가액</Text><Text style={s.val}>{fmt(r.taxableEstateValue)}</Text></View>
-        )}
         {num(r.totalDeduction) !== undefined && (
-          <View style={s.row}><Text style={s.lbl}>{isInheritance ? "상속공제" : "증여재산공제"}</Text><Text style={s.val}>- {fmt(r.totalDeduction)}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>증여재산공제</Text><Text style={s.val}>- {fmt(r.totalDeduction)}</Text></View>
         )}
         {num(r.taxBase) !== undefined && (
           <View style={s.rowBg}><Text style={s.lbl}>과세표준</Text><Text style={s.valAccent}>{fmt(r.taxBase)}</Text></View>
@@ -210,6 +205,7 @@ function InheritanceGiftSection({
           <View style={s.rowLast}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.finalTax)}</Text></View>
         )}
       </View>
+      )}
       </>
       )}
 
@@ -221,6 +217,27 @@ function InheritanceGiftSection({
         />
       )}
     </>
+  );
+}
+
+/** 상속세 「계산 내역」 — 결과 카드 「상속세 과세 요약」과 같은 행 구성(buildInheritanceSummaryRows). */
+function InheritanceSummaryTable({ result }: { result: InheritanceTaxResult }) {
+  const rows = buildInheritanceSummaryRows(result);
+  return (
+    <View style={s.table}>
+      {rows.map((row, i) => {
+        const last = i === rows.length - 1;
+        const rowStyle = row.highlight ? s.rowBg : last ? s.rowLast : s.row;
+        return (
+          <View key={row.label} style={rowStyle}>
+            <Text style={row.sub ? s.lblSub : s.lbl}>{row.label}</Text>
+            <Text style={row.highlight ? s.valAccent : s.val}>
+              {row.sign ? `${row.sign} ` : ""}{fmt(row.amount)}
+            </Text>
+          </View>
+        );
+      })}
+    </View>
   );
 }
 
