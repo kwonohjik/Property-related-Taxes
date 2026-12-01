@@ -108,6 +108,8 @@ function Row({ label, value, sub = false, highlight = false }: {
 
 export function CommercialBuildingValuationDetailCard({ detail, transferPrice: transferPriceProp, acquisitionGain, longTermDeduction, taxableIncome, taxBase, taxAmount, localTax, totalTax, holdingYears, holdingMonths, lthdRate, landGain, buildingGain, swapApplied, depreciation, swapDirectSide, basicDeduction, rateClause, appliedRate, localTaxFormula }: Props) {
   const isPreDisclosure = detail.estimatedBasisAtAcq !== undefined;
+  /** §164⑧ 준용이 실제로 분모에 반영됐는가 — 엔진이 준용 분모를 싣는 경우뿐(전기 기준시가합·월수 미입력이면 탐지만 하고 계산은 종전 그대로). */
+  const proviso164_8Applied = detail.sec164_8AdjustedDenominator !== undefined;
   // 산식의 「양도가액」은 엔진이 환산에 넣은 값(지분 적용 후 echo)이 정본이다 — echo 이전 저장 결과만 호출부 값(R-c09-01)
   const transferPrice = detail.transferPrice ?? transferPriceProp;
   /**
@@ -173,8 +175,15 @@ export function CommercialBuildingValuationDetailCard({ detail, transferPrice: t
             <Row label={`양도시 호별총액 = 양도시 ㎡당 호별고시가 × 연면적 ${detail.floorAreaTotal.toFixed(2)} ㎡`} value={detail.unitPriceTotalAtTransfer} />
             {isPreDisclosure && detail.estimatedBasisAtAcq !== undefined && (
               <Row
-                label={<>취득시 환산기준시가 = 최초고시 호별총액 × <Frac top="취득시 기준시가합" bottom="최초고시시 기준시가합" /> — 시행령 §164⑥</>}
+                label={<>취득시 환산기준시가 = 최초고시 호별총액 × <Frac top="취득시 기준시가합" bottom={proviso164_8Applied ? "§164⑧ 준용 분모" : "최초고시시 기준시가합"} /> — 시행령 §164⑥</>}
                 value={detail.estimatedBasisAtAcq}
+                sub
+              />
+            )}
+            {isPreDisclosure && proviso164_8Applied && (
+              <Row
+                label={<>§164⑧ 준용 분모 = 취득시 기준시가합 + (취득시 기준시가합 − 전기 기준시가합) × <Frac top={`취득일부터 최초고시일까지 월수${detail.holdingMonthsToFirstDisclosure !== undefined ? ` ${detail.holdingMonthsToFirstDisclosure}개월` : ""}`} bottom="조정월수" /> (1을 넘으면 1)</>}
+                value={detail.sec164_8AdjustedDenominator}
                 sub
               />
             )}
@@ -198,11 +207,18 @@ export function CommercialBuildingValuationDetailCard({ detail, transferPrice: t
           </tbody>
         </table>
         {detail.sec164_8ProvisoApplicable && (
-          <p className="text-caption text-rose-700 mt-1 dark:text-rose-300">
-            ※ 취득당시 기준시가합과 최초고시당시 기준시가합이 <b>같습니다</b>. 시행령 §164⑥ 산식
-            괄호 단서에 따라 <b>§164⑧(기준시가 상승률 참작)을 준용</b>해야 하는 사안이며, 위 취득시
-            환산기준시가는 그 준용을 반영하지 않은 값입니다 — 별도 검토가 필요합니다.
-          </p>
+          proviso164_8Applied ? (
+            <p className="text-caption text-amber-700 mt-1 dark:text-amber-300" data-testid="cb-164-8-proviso-applied">
+              ※ 취득당시 기준시가합과 최초고시당시 기준시가합이 <b>같으므로</b> 시행령 §164⑥ 산식 괄호
+              단서에 따라 <b>§164⑧을 준용</b>해 위 분모를 대체한 값으로 취득시 환산기준시가를 산정했습니다.
+            </p>
+          ) : (
+            <p className="text-caption text-rose-700 mt-1 dark:text-rose-300" data-testid="cb-164-8-proviso-not-applied">
+              ※ 취득당시 기준시가합과 최초고시당시 기준시가합이 <b>같습니다</b>. 시행령 §164⑥ 산식
+              괄호 단서에 따라 <b>§164⑧(기준시가 상승률 참작)을 준용</b>해야 하는 사안이며, 전기 기준시가합 등이
+              없어 위 취득시 환산기준시가는 그 준용을 반영하지 않은 값입니다 — 별도 검토가 필요합니다.
+            </p>
+          )
         )}
         {detail.sec164_5ProvisoApplicable && (
           <p className="text-caption text-amber-700 mt-1 dark:text-amber-300">
