@@ -348,3 +348,88 @@ describe("[CI-S39-RATIO-ARM] ② 실권처리 — 30% 비율 arm 단독 통과 �
     expect(r.splits.find((s) => s.beneficiaryId === "B")?.excludedReason).toContain("기준금액");
   });
 });
+
+// ── 교재(회계사 16 · 문제 07 «불공정자본거래 — 증자(1)») 해답 원단위 anchor ───────────────────────────
+// 비상장 ㈜한국 · 증자 전 10,000주(갑 4,000·을 3,000·병 2,000·정 1,000) · 신주 10,000주 균등 배정 ·
+// ㉮ 100,000 · ㉰ 50,000 · 갑↔을만 특수관계. 해답의 중간값(81,250·75,000,000)과 증여자별 안분표까지 고정한다.
+describe("[CI-S39-T07-Q1] 교재 문제07 물음1 — 갑 전부 포기 · 실권주 재배정 안 함(나목)", () => {
+  const input = (newSharePrice: number): CapitalIncreaseAllocationInput => ({
+    direction: "low",
+    preIssuePrice: 100_000,
+    newSharePrice,
+    shareholders: [
+      sh("갑", 4_000, 4_000, 0, 0, ["을"]),
+      sh("을", 3_000, 3_000, 3_000, 0, ["갑"]),
+      sh("병", 2_000, 2_000, 2_000, 0, []),
+      sh("정", 1_000, 1_000, 1_000, 0, []),
+    ],
+  });
+  const r = calcCapitalIncreaseAllocation(input(50_000));
+  const delta = (id: string) => r.byShareholder.find((b) => b.id === id)!.delta;
+
+  it("증자 후 주가 81,250 · 분여이익(갑) (100,000−81,250)×4,000주 = 75,000,000", () => {
+    expect(r.perShareAfter).toBe(81_250);
+    expect(delta("갑")).toBe(-75_000_000);
+  });
+  it("분여이익 안분 — 을 30/60 · 병 20/60 · 정 10/60 = 37,500,000 · 25,000,000 · 12,500,000", () => {
+    expect(delta("을")).toBe(37_500_000);
+    expect(delta("병")).toBe(25_000_000);
+    expect(delta("정")).toBe(12_500_000);
+    expect(r.reconciliation.balanced).toBe(true);
+  });
+  it("과세 — 갑의 특수관계인 을만 37,500,000 · 병·정은 특수관계 부재로 0", () => {
+    expect(totals(r).get("을")).toBe(37_500_000);
+    expect(totals(r).get("병")).toBe(0);
+    expect(totals(r).get("정")).toBe(0);
+    expect(donorVal(r, "을", "갑")).toBe(37_500_000);
+    expect(r.splits.find((s) => s.beneficiaryId === "병")?.excludedReason).toContain("특수관계 부재");
+    expect(r.splits.find((s) => s.beneficiaryId === "정")?.excludedReason).toContain("특수관계 부재");
+  });
+  it("현저한 이익 요건 — 해답 (75,000−50,000) ≥ 75,000×30% 충족. 인수가 55,000이면 22,500 < 23,250 → 미과세 (경계 짝)", () => {
+    const r2 = calcCapitalIncreaseAllocation(input(55_000));
+    // 이익 자체는 양(+) 33,750,000이지만 30% 요건·3억 요건 둘 다 미달이라 과세하지 않는다
+    expect(r2.byShareholder.find((b) => b.id === "을")!.delta).toBe(33_750_000);
+    expect(totals(r2).get("을")).toBe(0);
+    expect(r2.splits.find((s) => s.beneficiaryId === "을")?.excludedReason).toContain("기준금액");
+  });
+});
+
+describe("[CI-S39-T07-Q2] 교재 문제07 물음2 — 갑·병 포기 · 을 4,500주·정 1,500주 재배정(가목)", () => {
+  const input = (newSharePrice: number): CapitalIncreaseAllocationInput => ({
+    direction: "low",
+    preIssuePrice: 100_000,
+    newSharePrice,
+    shareholders: [
+      sh("갑", 4_000, 4_000, 0, 0, ["을"]),
+      sh("을", 3_000, 3_000, 7_500, 4_500, ["갑"]),
+      sh("병", 2_000, 2_000, 0, 0, []),
+      sh("정", 1_000, 1_000, 2_500, 1_500, []),
+    ],
+  });
+  const r = calcCapitalIncreaseAllocation(input(50_000));
+  const delta = (id: string) => r.byShareholder.find((b) => b.id === id)!.delta;
+
+  it("증자 후 주가 75,000 · 분여이익 갑 (100,000−75,000)×4,000주 = 100,000,000 · 병 ×2,000주 = 50,000,000", () => {
+    expect(r.perShareAfter).toBe(75_000);
+    expect(delta("갑")).toBe(-100_000_000);
+    expect(delta("병")).toBe(-50_000_000);
+    expect(r.reconciliation.balanced).toBe(true);
+  });
+  it("과세 — 을 112,500,000 · 정 37,500,000 (병은 손해를 본 쪽이라 수증자 행 없음)", () => {
+    expect(totals(r).get("을")).toBe(112_500_000);
+    expect(totals(r).get("정")).toBe(37_500_000);
+    expect(totals(r).has("병")).toBe(false);
+  });
+  it("증여자별 안분표 — 갑→을 75,000,000 · 갑→정 25,000,000 · 병→을 37,500,000 · 병→정 12,500,000", () => {
+    expect(donorVal(r, "을", "갑")).toBe(75_000_000);
+    expect(donorVal(r, "정", "갑")).toBe(25_000_000);
+    expect(donorVal(r, "을", "병")).toBe(37_500_000);
+    expect(donorVal(r, "정", "병")).toBe(12_500_000);
+  });
+  it("재배정은 현저한 이익 여부를 불문하고 과세 — 같은 55,000 인수가(물음1에서는 미과세)에서도 을·정 과세", () => {
+    const r2 = calcCapitalIncreaseAllocation(input(55_000));
+    expect(r2.perShareAfter).toBe(77_500);
+    expect(totals(r2).get("을")).toBe(101_250_000);
+    expect(totals(r2).get("정")).toBe(33_750_000);
+  });
+});
