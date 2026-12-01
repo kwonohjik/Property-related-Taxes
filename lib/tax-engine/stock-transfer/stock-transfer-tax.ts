@@ -50,6 +50,9 @@ import { calcSecuritiesTransactionTax } from "./securities-transaction-tax";
 import { resolveStockCarryover } from "./stock-carryover";
 import { calculateStockFamilyBusiness } from "./stock-family-business";
 import { resolveAcquisitionBasis } from "./stock-acquisition-basis";
+import { resolveStockRelatedParty } from "./stock-related-party-adjust";
+import { addStockAcquisitionDelta } from "./stock-related-party-adjust";
+import { stockRelatedPartyExemptNotice } from "./stock-related-party-adjust";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { stockLossOffsetNotice } from "./loss-offset-notice";
 
@@ -131,7 +134,9 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   // 기존 buildExemptResult 경로 유지하여 그래이스풀하게 처리.
   if (classification.isExempt &&
       (classification.exemptReason === "kotc_sme_mid" || classification.exemptReason === "kotc_venture")) {
-    return buildExemptResult(input, classification);
+    const exempt = buildExemptResult(input, classification);
+    const exemptNotice = stockRelatedPartyExemptNotice(input);
+    return exemptNotice ? { ...exempt, warnings: [...exempt.warnings, exemptNotice] } : exempt;
   }
 
   // ──────────────────────────────────────────────────────────
@@ -178,13 +183,23 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     transferPriceBreakdown = { property, debt, cash };
   }
 
+  // STEP 2.5: 특수관계인 등 고가양도 가격 조정(소득세법 §96③) — 환산 분자·이후 모든 단계가 조정된 양도가액을 쓴다.
+  //   증권거래세는 조정 전 거래대가 기준(`rpAdjust.contractTransferPrice`). 상대방 미지정이면 입력 그대로.
+  const rpAdjust = resolveStockRelatedParty(input, transferPrice);
+  transferPrice = rpAdjust.transferPrice;
+  warnings.push(...rpAdjust.warnings);
+
   // ──────────────────────────────────────────────────────────
   // STEP 3: 취득가액 결정 → `stock-acquisition-basis.ts` (800줄 정책 분할)
   //   acquisitionMode 4종 + 환산 5분기를 그 파일이 가른다. 여기서는 결과만 받는다.
   // ──────────────────────────────────────────────────────────
   // 의제취득일 전 매수는 영 §176의2④ 「① 의제취득일 현재 가액 vs ② 실가 + 생산자물가상승분」 중 큰 쪽(Z-1).
   // 해당 없으면 종전 그대로 — 필요경비(STEP 4)가 읽는 모드는 ② 채택 시 실가·실비로 바뀐다.
-  const baseBasis = resolveAcquisitionBasis(input, transferPrice, lotMatchingDetail);
+  // 취득측 가산(영 §163⑩)은 실지거래가액 취득가액에 더한다 — 범위(실가·매매)는 `resolveStockRelatedParty`가 보장한다.
+  const baseBasis = addStockAcquisitionDelta(
+    resolveAcquisitionBasis(input, transferPrice, lotMatchingDetail),
+    rpAdjust.acquisitionDelta,
+  );
   const preDeemed = resolvePreDeemedBasis(input, is94_4, baseBasis, isSplitMode(input));
   const basis = preDeemed?.basis ?? baseBasis;
   const acquisitionMode = preDeemed?.acquisitionMode ?? input.acquisitionMode;
@@ -501,7 +516,8 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   // ──────────────────────────────────────────────────────────
   // 🔴 **`ownTransferPrice`다** — 증권거래세는 「이번 거래」에만 부과된다(증권거래세법 §7).
   //   기신고분을 더한 총액을 넣으면 앞 회차에서 이미 낸 거래세를 다시 물린다.
-  const stxResult = calcSecuritiesTransactionTax(input, ownTransferPrice);
+  // 🔴 특수관계인 가격 조정이 있으면 **조정 전 거래대가**다(증권거래세법은 실제 양도가액이 과세표준 — 조정은 소득세 양도가액에만 쓴다).
+  const stxResult = calcSecuritiesTransactionTax(input, rpAdjust.contractTransferPrice);
 
   // ──────────────────────────────────────────────────────────
   // §104⑤ 본문 후단 — 8호·9호 **동일 자산 의제** 조정액 (안내 전용)
@@ -588,6 +604,7 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     marketSampleDetail,
     capitalAdjustmentsDetail,
     ...(preDeemed?.detail ? { preDeemedAcquisitionDetail: preDeemed.detail } : {}),
+    ...(rpAdjust.echo ? { relatedPartyPriceAdjustment: rpAdjust.echo } : {}),
     ...(preDeemedLotsDetail ? { preDeemedLotsDetail } : {}),
 
     basicDeductionGroup: classification.basicDeductionGroup,

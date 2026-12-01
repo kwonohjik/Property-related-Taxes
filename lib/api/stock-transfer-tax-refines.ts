@@ -15,6 +15,7 @@ import { toOptionalDate } from "./date-coerce";
 import { refinePreDeemedLotClause1 } from "./stock-transfer-tax-refines-lot-clause1";
 import { refineSingleModeRequiredInputs } from "./stock-transfer-tax-refines-single-mode";
 import { refineStockFamilyBusiness } from "./stock-transfer-tax-refines-family-business";
+import { refineStockRelatedPartyPrice } from "./stock-transfer-tax-schema-related-party-price";
 import { isSection94_4Asset } from "@/lib/tax-engine/stock-transfer/stock-deemed-acquisition-date";
 import { isPreDeemedLotBeforePpiSeries, PRE_DEEMED_LOT_BEFORE_PPI_MESSAGE } from "@/lib/tax-engine/stock-transfer/stock-pre-deemed-acquisition";
 import {
@@ -68,6 +69,9 @@ export function addStockRefines(
   schema: typeof stockTransferInputSchema,
 ) {
   return schema.superRefine((data, ctx) => {
+    // 특수관계인 등 고가양도·저가양수 가격 조정(법 §96③·영 §163⑩) — 범위·필수 입력. 엔진 STEP 훅·⑧과 같은 `evaluateStockRelatedPartyPrice`
+    refineStockRelatedPartyPrice(data as Record<string, unknown>, ctx);
+
     // 외국법인 차단 (UI validate 와 동기 — 3중 패턴)
     if ((data.marketType as string) === "out_of_scope_foreign") {
       ctx.addIssue({

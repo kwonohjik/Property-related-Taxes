@@ -381,6 +381,32 @@ export type StockTransferInput = {
    */
   priorAggregationSourceCount?: number;
 
+  // ──────────────────────────────────────────────────────────
+  // 특수관계인 등 고가양도·저가양수 가격 조정 — 소득세법 §96③ · 시행령 §163⑩ (계획서 related-party-price-adjustment §3.3)
+  //   키 10개는 부동산 API 본문과 같다(`RELATED_PARTY_PRICE_BODY_KEYS` 단일 소스). 상대방 미지정 = "none"(조정 없음).
+  //   v1 범위(단건 · 비상장·장외 · 실가 · 매매 취득)는 `lib/calc/stock-related-party-price-scope.ts`가 판정한다.
+  // ──────────────────────────────────────────────────────────
+  /** 양도 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계인이 아닌 자 */
+  rpSaleCounterparty?: "none" | "related_corp" | "related_person" | "unrelated";
+  /** 양도 시가(원) — 상대방을 골랐으면 필수. 자동 채움 없음 */
+  rpSaleMarketValue?: number;
+  /** 특수관계인이 아닌 자 한정 — 거래관행상 정당한 사유(상증법 §35②) */
+  rpSaleJustifiableReason?: "none" | "exists" | "unknown";
+  /** 특수관계법인 한정 — 법인세법 §67 소득처분 금액 유무(법 §96③1호) */
+  rpSaleCorpDisposition?: "yes" | "no" | "unknown";
+  /** 취득 상대방 */
+  rpAcqCounterparty?: "none" | "related_corp" | "related_person" | "unrelated";
+  /** 취득 시가(원) */
+  rpAcqMarketValue?: number;
+  /** 특수관계인이 아닌 자 한정 — 거래관행상 정당한 사유(상증법 §35②) */
+  rpAcqJustifiableReason?: "none" | "exists" | "unknown";
+  /** 특수관계인·비특수관계인 한정 — 증여세를 과세받았는지(영 §163⑩1호) */
+  rpAcqGiftTaxed?: "yes" | "no" | "unknown";
+  /** 특수관계법인 한정 — 법인세법 §67 소득처분 금액 유무(영 §163⑩2호) */
+  rpAcqCorpDisposition?: "yes" | "no" | "unknown";
+  /** 특수관계법인 + 소득처분 있음 — 처분금액(원, 사실 입력) */
+  rpAcqCorpDispositionAmount?: number;
+
   // 양도가액 모드
   transferPriceMode: "actual" | "exchange";
   /**
@@ -1489,6 +1515,16 @@ export type StockTransferResult = {
      * UI 결과 카드에 "본인 미보유 → 특수관계인 합산 강제" 안내 분기.
      */
     forcedCombinedJudgment?: boolean;
+  };
+
+  /**
+   * [echo] 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③ · 시행령 §163⑩) — 엔진이 양도가액·취득가액에 반영한 내역.
+   * `transferPrice`·`acquisitionPrice`는 조정 **후** 값이고 조정 전 거래대가는 `sale.contractPrice`·`purchase.contractPrice`다.
+   * 증권거래세는 조정 전 거래대가 기준이다(`securitiesTransactionTax`). 상대방을 고른 쪽만 싣는다(해당 없음은 키 없음).
+   */
+  relatedPartyPriceAdjustment?: {
+    sale?: import("../../related-party-price-adjustment").RelatedPartyPriceAdjustment;
+    purchase?: import("../../related-party-price-adjustment").RelatedPartyPriceAdjustment;
   };
 
   // 디버그·경고

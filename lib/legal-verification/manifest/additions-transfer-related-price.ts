@@ -47,4 +47,14 @@ export const TRANSFER_RELATED_PRICE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  {
+    // 주식 가격 조정 v1 범위 — 상장주식 장내 거래는 §35 대상이 아니다(결과·⑫ 안내 문구의 근거)
+    id: "INH_DECREE.RELATED_PARTY_PRICE_26_1_2",
+    citation: "상증령 §26①2호",
+    keywords: [
+      "시간외시장에서 거래된 것은 제외한다",
+      "다자간매매체결회사를 통해 거래된 것",
+    ],
+    keywordMode: "ALL",
+  },
 ];

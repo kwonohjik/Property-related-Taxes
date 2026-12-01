@@ -171,7 +171,7 @@ export interface RelatedPartyPriceEvaluation {
 }
 
 /** leaf의 범위 밖 코드 → 그 이유를 고칠 입력 칸 */
-const UNSUPPORTED_PATH: Record<RelatedPartyUnsupportedCode, { sale: RelatedPartyBodyKey; purchase: RelatedPartyBodyKey }> = {
+export const UNSUPPORTED_PATH: Record<RelatedPartyUnsupportedCode, { sale: RelatedPartyBodyKey; purchase: RelatedPartyBodyKey }> = {
   before_effective_date: { sale: "rpSaleCounterparty", purchase: "rpAcqCounterparty" },
   market_value_required: { sale: "rpSaleMarketValue", purchase: "rpAcqMarketValue" },
   related_corp_not_above_market: { sale: "rpSaleCounterparty", purchase: "rpAcqCounterparty" },
