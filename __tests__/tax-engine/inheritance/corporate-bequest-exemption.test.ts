@@ -193,3 +193,41 @@ describe("같은 영리법인 유증 + §13 사전증여 (C-6 · P-4 — 사전�
     expect(r.corporateExemption?.amount).toBe(20_000_000 + bequestPart);
   });
 });
+
+describe("영리법인에 자기주식 유증 — 교재 문제 10 (회계사 17)", () => {
+  // 갑(피상속인) 보유 ㈜대한 주식 50,000주(50%)를 ㈜대한에 유증 · 을(배우자) 30% · 병(아들) 20% · 다른 상속재산 없음
+  // 주식 평가 (순손익 2만×3 + 순자산 2만×2)÷5 = 2만원/주 · 중소기업이라 최대주주 할증 없음 → 10억 (평가 자체는 이 anchor 범위 밖 — marketValue로 입력)
+  // 과세가액 10억 − 장례비 최소 500만(문제에 언급 없어도 공제) = 9.95억 · §24①1호 한도 9.95억 − 유증 10억 → 0 · 과세표준 9.95억
+  // 산출세액 9,000만 + (9.95억 − 5억)×30% = 238,500,000 = 영리법인 면제세액(법인 100%)
+  // 지분상당액 = (238,500,000 − 10억×10%) × 지분율 — 교재 해설: 자기주식 제외 규정이 없어 제외하지 않고 30%·20% 그대로
+  const EUL: Heir = { id: "eul", relation: "spouse", name: "을", birthDate: "1960-01-01", isHeir: true };
+  const BYEONG: Heir = { id: "byeong", relation: "child", name: "병", birthDate: "1990-01-01", isHeir: true };
+  const SH: ShareholderInfo[] = [
+    { id: "eul", relation: "heir", heirRef: "eul", name: "을", shareRatio: 0.3 },
+    { id: "byeong", relation: "heir", heirRef: "byeong", name: "병", shareRatio: 0.2 },
+  ];
+  const stock: EstateItem = {
+    id: "s1",
+    category: "unlisted_stock",
+    name: "㈜대한 주식",
+    marketValue: 1_000_000_000,
+    heirAllocations: [{ heirId: "daehan", amount: 1_000_000_000 }],
+  };
+  const r = calcInheritanceTax(input([EUL, BYEONG, corp("daehan", SH)], [stock]));
+
+  it("Q10-a 과세표준 995,000,000 · 산출세액 238,500,000 (상속공제 0 — §24 한도)", () => {
+    expect(r.taxBase).toBe(995_000_000);
+    expect(r.computedTax).toBe(238_500_000);
+  });
+  it("Q10-b 영리법인 면제 = 산출세액 전액 · 상속인 결정세액 0", () => {
+    expect(r.corporateExemption?.amount).toBe(238_500_000);
+    expect(r.finalTax).toBe(0);
+  });
+  it("Q10-c 지분상당액(교재 정답) 을 41,550,000 · 병 27,700,000 — 자기주식 제외(60/40) 아님", () => {
+    const d = r.corporateExemption?.perCorporateBreakdown?.find((x) => x.corporateId === "daehan");
+    expect(d?.inheritedAmount).toBe(1_000_000_000);
+    expect(d?.tenPercentBaseline).toBe(100_000_000);
+    const pay = Object.fromEntries((d?.shareholderPayments ?? []).map((p) => [p.shareholderId, p.paymentAmount]));
+    expect(pay).toEqual({ eul: 41_550_000, byeong: 27_700_000 });
+  });
+});
