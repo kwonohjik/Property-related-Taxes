@@ -8,7 +8,7 @@
  * 시료: 비상장 · 100주 · 취득 2021-01-02 / 양도 2025-07-01 · 양도가액 6억 · 취득가액 1억.
  *   SC. 취득 — 조부(특수관계인 개인) · 대가 1억 · 시가 5억 · 증여세 과세받음 → 취득가액 3.5억(증여재산가액 2.5억)
  *       양도소득 = 6억 − 3.5억 = 2.5억
- *   SB. 양도 — 특수관계인이 아닌 자 · 정당한 사유 없음 · 대가 6억 · 시가 1억 → 양도가액 4억(증여재산가액 2억 = 차액 5억 − 3억)
+ *   SB. 양도 — 특수관계 없는 개인 · 정당한 사유 없음 · 대가 6억 · 시가 1억 → 양도가액 4억(증여재산가액 2억 = 차액 5억 − 3억)
  *       교재 B(5억/1억 → 4억)와 대가가 다르다 — 목적은 «양도측 키가 주식 body에 실리고 조정이 적용되는지»다.
  *       증권거래세는 조정 전 거래대가 6억 기준이다(결과 카드 부기).
  *
@@ -101,12 +101,12 @@ test.describe("주식 양도세 — 특수관계인 가격 조정", () => {
     expect(result.transferIncome).toBe(250_000_000);
   });
 
-  test("SB: 특수관계인이 아닌 자에게 고가양도(정당한 사유 없음) — 양도가액 4억 · 요청 본문에 rpSale* · 증권거래세는 조정 전 기준", async ({ page }) => {
+  test("SB: 특수관계 없는 개인에게 고가양도(정당한 사유 없음) — 양도가액 4억 · 요청 본문에 rpSale* · 증권거래세는 조정 전 기준", async ({ page }) => {
     test.setTimeout(120_000);
     await toStep2(page);
 
     await expect(page.getByTestId("rp-sale-block")).toBeVisible();
-    await page.getByTestId("rp-sale-kind").getByRole("radio", { name: /특수관계인이 아닌 자/ }).click();
+    await page.getByTestId("rp-sale-kind").getByRole("radio", { name: /특수관계 없는 개인/ }).click();
     await fillMarketValue(page, "sale", "100000000");
     await page.getByTestId("rp-sale-justifiable").getByRole("radio", { name: "없음" }).click();
     await expect(page.getByTestId("rp-sale-block")).toContainText("조정 후 양도가액");

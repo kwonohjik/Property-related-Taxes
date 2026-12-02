@@ -7,25 +7,26 @@
  * ④ 변환 · ⑧ validate가 모두 `?? "none"`으로 읽는다. 3-state(정당한 사유·소득처분·과세받음)는 미선택이 `""`이다 — 「모름」은 값이다.
  */
 import type { RelatedPartyCounterparty, RelatedPartyFact, RelatedPartyJustifiableReason } from "@/lib/tax-engine/related-party-price-adjustment";
+import { relatedPartyCounterpartyOf } from "@/lib/tax-engine/related-party-price-adjustment";
 import type { BargainGiftHistorySource } from "@/lib/calc/bargain-gift-history";
 import { normalizeBargainGiftHistorySource } from "@/lib/calc/bargain-gift-history";
 
 export interface RelatedPartyPriceFormSlice {
-  /** 양도 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계인이 아닌 자 */
+  /** 양도 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계 없는 개인(`unrelated`) / 특수관계 없는 법인(`unrelated_corp`) */
   rpSaleCounterparty: RelatedPartyCounterparty;
   /** 양도 시가(원, 문자열) — 상대방을 골랐으면 필수 */
   rpSaleMarketValue: string;
-  /** 특수관계인이 아닌 자 한정 — 거래관행상 정당한 사유(상증법 §35②) 3-state · 미선택 `""` */
+  /** 특수관계 없는 개인·법인 한정 — 거래관행상 정당한 사유(상증법 §35②) 3-state · 미선택 `""` */
   rpSaleJustifiableReason: RelatedPartyJustifiableReason | "";
-  /** 특수관계법인 한정 — 법인세법 §67 소득처분 금액 유무 3-state · 미선택 `""` */
+  /** 특수관계법인 · 특수관계 없는 법인(2026.1.1. 이후 양도, 법 §96③2호 나목) 한정 — 법인세법 §67 처분 유무 3-state · 미선택 `""` */
   rpSaleCorpDisposition: RelatedPartyFact | "";
   /** 취득 상대방 */
   rpAcqCounterparty: RelatedPartyCounterparty;
   /** 취득 시가(원, 문자열) */
   rpAcqMarketValue: string;
-  /** 특수관계인이 아닌 자 한정 — 거래관행상 정당한 사유(상증법 §35②) 3-state */
+  /** 특수관계 없는 개인·법인 한정 — 거래관행상 정당한 사유(상증법 §35②) 3-state */
   rpAcqJustifiableReason: RelatedPartyJustifiableReason | "";
-  /** 특수관계인·비특수관계인 한정 — 증여세를 과세받았는지(영 §163⑩1호) 3-state */
+  /** 특수관계인·특수관계 없는 개인·법인 한정 — 증여세를 과세받았는지(영 §163⑩1호) 3-state */
   rpAcqGiftTaxed: RelatedPartyFact | "";
   /** 특수관계법인 한정 — 법인세법 §67 소득처분 금액 유무(영 §163⑩2호) 3-state */
   rpAcqCorpDisposition: RelatedPartyFact | "";
@@ -52,13 +53,12 @@ export const RELATED_PARTY_PRICE_DEFAULTS: RelatedPartyPriceFormSlice = {
   rpAcqCorpDispositionAmount: "",
 };
 
-const COUNTERPARTIES: readonly string[] = ["none", "related_corp", "related_person", "unrelated"];
 const FACTS: readonly string[] = ["yes", "no", "unknown"];
 const REASONS: readonly string[] = ["none", "exists", "unknown"];
 
 /** 상대방 읽기 — 옛 저장본·이력의 undefined·알 수 없는 값은 `"none"`(③ · ④ · ⑧ · ⑤가 모두 이 함수를 쓴다). */
 export function rpCounterpartyOf(v: unknown): RelatedPartyCounterparty {
-  return typeof v === "string" && COUNTERPARTIES.includes(v) ? (v as RelatedPartyCounterparty) : "none";
+  return relatedPartyCounterpartyOf(v);
 }
 
 /** sessionStorage·이력에서 누락된 필드를 기본값으로 채운다 */

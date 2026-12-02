@@ -29,7 +29,7 @@ import {
 import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
 import {
   adjustRelatedPartyPrice,
-  type RelatedPartyCounterparty,
+  relatedPartyCounterpartyOf,
   type RelatedPartyFact,
   type RelatedPartyJustifiableReason,
   type RelatedPartyUnsupportedCode,
@@ -84,8 +84,7 @@ const present = (v: unknown): boolean => v !== undefined && v !== null;
 const nonEmpty = (v: unknown): boolean => (Array.isArray(v) ? v.length > 0 : present(v));
 const num = (v: unknown): number => (typeof v === "number" && Number.isFinite(v) ? v : 0);
 
-const counterpartyOf = (v: unknown): RelatedPartyCounterparty =>
-  v === "related_corp" || v === "related_person" || v === "unrelated" ? v : "none";
+const counterpartyOf = relatedPartyCounterpartyOf;
 
 const issue = (code: StockRelatedPartyStructureCode): StockRelatedPartyStructureIssue => ({
   code,

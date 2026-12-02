@@ -9,6 +9,8 @@ import type { RelatedPartyPriceAdjustment } from "./related-party-price-adjustme
 
 export const RELATED_PARTY_SALE_GIFT_TAX_NOTICE = `양도자가 증여재산가액으로 과세받는지는 별도로 확인이 필요합니다 — 이 계산은 ${RELATED_PARTY_PRICE.SEC96_3_CLAUSE2}에 따라 증여재산가액을 양도가액에서 뺀 것입니다`;
 
+export const UNRELATED_CORP_DISPOSITION_UNKNOWN_MESSAGE = `법인세법상 배당·기타소득 처분 여부를 모름 — ${RELATED_PARTY_PRICE.SEC96_3_CLAUSE2_NA}(영 §161의3) 처분금액 차감은 반영하지 않음, 확인 필요`;
+
 export const RELATED_PARTY_REVERSE_DIRECTION_NOTICE =
   "특수관계인과의 저가양도·고가양수는 소득세법 §101①(부당행위계산) 영역이라 이 계산에 자동 반영하지 않았습니다 — 확인이 필요합니다";
 

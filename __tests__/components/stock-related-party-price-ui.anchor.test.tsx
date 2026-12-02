@@ -40,10 +40,10 @@ const B: Partial<StockTransferFormData> = { transferRelatedKind: "unrelated", tr
 const C: Partial<StockTransferFormData> = { acqRelatedKind: "related_person", acqMarketValue: "500000000", acqGiftTaxed: "yes" };
 
 describe("⑤ RelatedPartyPriceBlock — 노출 범위", () => {
-  it("비상장(노출): 양도·취득 카드와 상대방 4택이 그려진다", () => {
+  it("비상장(노출): 양도·취득 카드와 상대방 5택이 그려진다", () => {
     render(<RelatedPartyPriceBlock side="sale" form={form()} onChange={vi.fn()} />);
     expect(screen.getByTestId("rp-sale-block")).toBeTruthy();
-    for (const label of ["해당 없음", "특수관계법인", "특수관계인(개인)", "특수관계인이 아닌 자"]) expect(screen.getByText(label)).toBeTruthy();
+    for (const label of ["해당 없음", "특수관계법인", "특수관계인(개인)", "특수관계 없는 개인", "특수관계 없는 법인"]) expect(screen.getByText(label)).toBeTruthy();
     // 상대방 «해당 없음» — 시가·3-state 칸은 아직 없다
     expect(screen.queryByTestId("rp-sale-market-value")).toBeNull();
   });
@@ -104,6 +104,37 @@ describe("⑤ RelatedPartyPriceBlock — 입력·미리보기", () => {
     const preview = screen.getByTestId("rp-preview").textContent ?? "";
     expect(preview).toContain("조정 후 양도가액 400,000,000");
     expect(preview).toContain("증여재산가액");
+  });
+  it("특수관계 없는 법인 + 2026 양도 → 정당한 사유·처분 유무(나목) 칸 · 처분 없음 → 4억, 있음 → 안내 · 2025-12-31 양도는 처분 칸 없음", () => {
+    const corp = { transferRelatedKind: "unrelated_corp" as const, transferMarketValue: "100000000", transferJustifiableReason: "none" as const };
+    const { rerender } = render(<RelatedPartyPriceBlock side="sale" form={form(corp)} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-sale-corp-disposition")).toBeTruthy();
+    expect(screen.getByTestId("rp-sale-justifiable")).toBeTruthy();
+    expect(screen.queryByTestId("rp-preview")).toBeNull(); // 처분 미선택 — ⑧이 막는다
+    rerender(<RelatedPartyPriceBlock side="sale" form={form({ ...corp, transferCorpDisposition: "no" })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-preview").textContent).toContain("조정 후 양도가액 400,000,000");
+    rerender(<RelatedPartyPriceBlock side="sale" form={form({ ...corp, transferCorpDisposition: "yes" })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-sale-issue").textContent).toContain("소득세법 시행령 §161의3");
+    rerender(<RelatedPartyPriceBlock side="sale" form={form({ ...corp, transferDate: "2025-12-31" })} onChange={vi.fn()} />);
+    expect(screen.queryByTestId("rp-sale-corp-disposition")).toBeNull();
+    expect(screen.getByTestId("rp-preview").textContent).toContain("조정 후 양도가액 400,000,000");
+  });
+  it("특수관계 없는 법인 + 처분 모름 → 조정 후 4억 미리보기에 나목 확인 필요 문구가 함께 보인다(후속 리뷰 F-3)", () => {
+    const corp = { transferRelatedKind: "unrelated_corp" as const, transferMarketValue: "100000000", transferJustifiableReason: "none" as const, transferCorpDisposition: "unknown" as const };
+    render(<RelatedPartyPriceBlock side="sale" form={form(corp)} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-preview").textContent).toContain("조정 후 양도가액 400,000,000");
+    expect(screen.getByTestId("rp-preview-confirm").textContent).toContain("배당·기타소득 처분 여부를 모름");
+    expect(screen.getByTestId("rp-preview-confirm").textContent).toContain("확인 필요");
+  });
+  it("취득측 특수관계법인 — 시가 칸은 선택(필수 표시 없음) · 시가 없이 처분금액으로 미리보기 120,000,000 · 그 밖의 상대방은 필수", () => {
+    const corp = { acqRelatedKind: "related_corp" as const, acqCorpDisposition: "yes" as const, acqCorpDispositionAmount: "20000000" };
+    const { rerender } = render(<RelatedPartyPriceBlock side="purchase" form={form(corp)} onChange={vi.fn()} />);
+    expect(screen.getByText("시가 (선택)").closest("label")?.textContent).not.toContain("*");
+    expect(screen.getByTestId("rp-preview").textContent).toContain("조정 후 취득가액 120,000,000");
+    rerender(<RelatedPartyPriceBlock side="purchase" form={form({ acqRelatedKind: "unrelated_corp" })} onChange={vi.fn()} />);
+    expect(screen.getByText("시가").closest("label")?.textContent).toContain("*");
+    expect(screen.getByTestId("rp-purchase-gift-taxed")).toBeTruthy();
+    expect(screen.getByTestId("rp-purchase-justifiable")).toBeTruthy();
   });
   it("교재 C — 증여세 과세 3-state 칸 + 미리보기(조정 후 취득가액 350,000,000)", () => {
     render(<RelatedPartyPriceBlock side="purchase" form={form(C)} onChange={vi.fn()} />);

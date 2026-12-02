@@ -5,7 +5,7 @@
  *
  * 증여이익 계산기(`gift_deemed`)에서 저장한 §35 저가양수·고가양도 계산 중 **방향이 맞는 것**만 후보로 보인다.
  * 선별은 `lib/calc/bargain-gift-history.ts`(순수)가 하고, 여기는 읽어서 보여 주기만 한다(이력은 쓰지 않는다).
- * 고른 이력에서는 시가·상대방 유형·정당한 사유만 채운다 — 증여재산가액·거래대가는 가져오지 않는다(stale 위험).
+ * 고른 이력에서는 시가·상대방 유형만 채운다(정당한 사유는 사용자가 직접 고른다) — 증여재산가액·거래대가는 가져오지 않는다(stale 위험).
  *
  * 의뢰인 격리: 세무사 모드에서는 활성 의뢰인의 이력만 연다(`GiftResaleHistoryModal`과 같은 규약).
  * setState는 Promise 콜백·cleanup에서만 부른다(effect 본문 동기 호출 금지).
@@ -26,7 +26,7 @@ import {
 } from "@/lib/calc/bargain-gift-history";
 
 export const BARGAIN_GIFT_HISTORY_NOTICE =
-  "채우는 값은 시가·상대방 유형·정당한 사유뿐입니다. 거래대가·증여재산가액은 가져오지 않고 계산할 때 다시 구합니다. 상대방이 법인이면 직접 바꾸세요.";
+  "채우는 값은 시가·상대방 유형뿐입니다. 정당한 사유·거래대가·증여재산가액은 가져오지 않습니다. 상대방이 법인이면 상대방 유형을 직접 바꾸세요.";
 
 const SIDE_TEXT: Record<BargainGiftSide, { title: string; direction: string; empty: string }> = {
   sale: {
@@ -86,7 +86,7 @@ export function BargainGiftHistoryModal({
         <DialogHeader>
           <DialogTitle>{text.title}</DialogTitle>
           <DialogDescription className="text-xs">
-            증여이익 계산기에서 저장한 «{text.direction}» 계산 이력을 골라 시가·상대방 유형·정당한 사유를 채웁니다.
+            증여이익 계산기에서 저장한 «{text.direction}» 계산 이력을 골라 시가·상대방 유형을 채웁니다.
           </DialogDescription>
         </DialogHeader>
 
@@ -119,9 +119,7 @@ export function BargainGiftHistoryModal({
                       <span className="min-w-0 flex-1">
                         <span className="block text-sm font-medium break-words">{c.title}</span>
                         <span className="mt-1 block text-xs text-muted-foreground">
-                          {c.isRelatedParty
-                            ? "특수관계인 간 거래"
-                            : `특수관계인 외 거래 · 정당한 사유 ${c.hasJustifiableReason ? "있음" : "없음"}`}
+                          {c.isRelatedParty ? "특수관계인 간 거래" : "특수관계인 외 거래"}
                           {c.giftDate && (
                             <>
                               {" · "}증여일 <span className="font-mono tabular-nums">{c.giftDate}</span>

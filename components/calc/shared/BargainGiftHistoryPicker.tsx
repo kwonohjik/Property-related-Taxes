@@ -39,7 +39,7 @@ export function BargainGiftHistoryPicker({
       </Button>
       {source && (
         <p className="text-caption text-muted-foreground" data-testid={`bg-history-${side}-badge`}>
-          이력에서 불러옴: {source.title} · 상대방이 법인이면 «특수관계법인»으로 바꾸세요
+          이력에서 불러옴: {source.title} · 상대방이 법인이면 상대방 유형을 바꾸고, 정당한 사유는 직접 선택하세요
         </p>
       )}
       <BargainGiftHistoryModal

@@ -97,6 +97,23 @@ const GRID: Array<[string, () => TransferFormData]> = [
   ["양도 2017-01-01(양도측 하한 당일)", () => base(SALE, { transferDate: "2017-01-01" })],
   ["취득 2015-12-31(취득측 하한 전)", () => base({ ...ACQ, acquisitionDate: "2015-12-31" })],
   ["취득 2016-01-01(취득측 하한 당일)", () => base({ ...ACQ, acquisitionDate: "2016-01-01" })],
+  // 후속 PR-A — 특수관계 없는 법인(양도측 나목 2026.1.1. 시행 · 취득측 비특수 경로) · 취득측 특수관계법인 시가 선택
+  ["법인(비특수) 2026 양도 · 처분 없음", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "no" })],
+  ["법인(비특수) 2026 양도 · 처분 있음(v1 미지원)", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "yes" })],
+  ["법인(비특수) 2026 양도 · 처분 모름(확인 필요)", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "unknown" })],
+  ["법인(비특수) 2026 양도 · 처분 미선택", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none" })],
+  ["법인(비특수) 2025-12-31 양도 · 처분 미선택(나목 시행 전)", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none" }, { transferDate: "2025-12-31" })],
+  ["법인(비특수) 2025-12-31 양도 · 남은 처분 있음 값 무시", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "yes" }, { transferDate: "2025-12-31" })],
+  ["법인(비특수) 2026-01-01 양도 · 처분 미선택(나목 시행 당일)", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none" }, { transferDate: "2026-01-01" })],
+  ["법인(비특수) 양도 · 정당한 사유 미선택", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleCorpDisposition: "no" })],
+  ["개인(비특수) 2026 양도 · 처분 질문 없음", () => base({ rpSaleCounterparty: "unrelated", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none" })],
+  ["법인(비특수) 양도 2016-12-31(양도측 하한 전)", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none" }, { transferDate: "2016-12-31" })],
+  ["취득측 법인(비특수) 정상", () => base({ rpAcqCounterparty: "unrelated_corp", rpAcqMarketValue: "500000000", rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" })],
+  ["취득측 법인(비특수) 증여세 과세 여부 미선택", () => base({ rpAcqCounterparty: "unrelated_corp", rpAcqMarketValue: "500000000", rpAcqJustifiableReason: "none" })],
+  ["취득측 법인(비특수) 시가 미입력(필수)", () => base({ rpAcqCounterparty: "unrelated_corp", rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" })],
+  ["취득측 특수관계법인 시가 미입력 + 처분금액", () => base({ rpAcqCounterparty: "related_corp", rpAcqCorpDisposition: "yes", rpAcqCorpDispositionAmount: "20000000" })],
+  ["취득측 특수관계법인 시가 미입력 + 처분금액 미입력", () => base({ rpAcqCounterparty: "related_corp", rpAcqCorpDisposition: "yes" })],
+  ["취득측 특수관계법인 시가 미입력 + 처분 없음", () => base({ rpAcqCounterparty: "related_corp", rpAcqCorpDisposition: "no" })],
   // 구조 차단 — 양도측
   ["건물(상업용) 자산", () => base({ ...SALE, assetKind: "commercial_building" })],
   ["일반건물 자산", () => base({ ...SALE, assetKind: "general_building" })],
@@ -142,8 +159,8 @@ describe("⑧ ↔ ⑫ ↔ route 격자 — 폼 단위 전수 대조", () => {
 
   it("격자가 차단·통과를 모두 담는다 (구별력 바닥)", async () => {
     const outcomes = await Promise.all(GRID.map(async ([, make]) => (await layers(make())).v8 !== null));
-    expect(outcomes.filter(Boolean).length).toBeGreaterThanOrEqual(15);
-    expect(outcomes.filter((b) => !b).length).toBeGreaterThanOrEqual(8);
+    expect(outcomes.filter(Boolean).length).toBeGreaterThanOrEqual(22);
+    expect(outcomes.filter((b) => !b).length).toBeGreaterThanOrEqual(15);
   });
 
   it("상대방 해당 없음이면 같은 구조에서도 ⑧이 막지 않는다 — 종전 경로 그대로(회귀 0)", async () => {
@@ -167,6 +184,9 @@ describe("차단 사유 — 대표 코드와 문구", () => {
     ["양도 하한 전", () => base(SALE, { transferDate: "2016-12-31" }), "before_effective_date"],
     ["시가 미입력", () => base({ rpSaleCounterparty: "related_person" }), "market_value_required"],
     ["법인 대가 ≤ 시가", () => base({ rpSaleCounterparty: "related_corp", rpSaleMarketValue: "1000000000", rpSaleCorpDisposition: "yes" }), "related_corp_not_above_market"],
+    ["특수관계 없는 법인 처분 있음(나목)", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none", rpSaleCorpDisposition: "yes" }), "unrelated_corp_disposition_unsupported"],
+    ["특수관계 없는 법인 처분 미선택(2026)", () => base({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "500000000", rpSaleJustifiableReason: "none" }), "corp_disposition_required"],
+    ["취득측 비특수 법인 시가 미입력", () => base({ rpAcqCounterparty: "unrelated_corp", rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" }), "market_value_required"],
   ] as Array<[string, () => TransferFormData, string]>)("%s → %s", (_n, make, code) => {
     expect(codeOf(make())).toBe(code);
   });

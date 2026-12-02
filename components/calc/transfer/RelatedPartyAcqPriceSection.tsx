@@ -24,6 +24,7 @@ import type {
   RelatedPartyJustifiableReason,
 } from "@/lib/tax-engine/related-party-price-adjustment";
 import type { RelatedPartyBodyKey } from "@/lib/calc/related-party-price-scope";
+import { isUnrelatedCounterparty } from "@/lib/tax-engine/related-party-price-adjustment";
 import { CounterpartyRadio, RelatedPartyPreview, ScopeNote, TriStateRadio } from "./related-party-price/RelatedPartyFields";
 import { useRelatedPartyFormScope } from "./related-party-price/use-related-party-form-scope";
 
@@ -40,7 +41,8 @@ const COUNTERPARTY_OPTIONS: RadioCardOption<RelatedPartyCounterparty>[] = [
   { value: "none", label: "해당 없음", description: "일반 거래 — 취득가액을 가산하지 않습니다" },
   { value: "related_corp", label: "특수관계법인", description: "특수관계인에 해당하는 법인에서 취득 (영 §163⑩2호)" },
   { value: "related_person", label: "특수관계인(개인)", description: "개인 특수관계인에게서 시가보다 낮게 취득 (영 §163⑩1호)" },
-  { value: "unrelated", label: "특수관계인이 아닌 자", description: "제3자에게서 시가보다 낮게 취득 (영 §163⑩1호 · 상증법 §35②)" },
+  { value: "unrelated", label: "특수관계 없는 개인", description: "특수관계 없는 개인에게서 시가보다 낮게 취득 (영 §163⑩1호 · 상증법 §35②)" },
+  { value: "unrelated_corp", label: "특수관계 없는 법인", description: "특수관계 없는 법인에서 시가보다 낮게 취득 (영 §163⑩1호 · 상증법 §35②)" },
 ];
 
 const REASON_OPTIONS: RadioCardOption<RelatedPartyJustifiableReason>[] = [
@@ -87,13 +89,12 @@ export function RelatedPartyAcqPriceSection({ asset, onChange, isPrimary }: Prop
   const structure = rawIssue && rawIssue.code !== "acq_price_required" ? rawIssue : null;
   const evalIssue = scope.evaluation?.issues.find((i) => ACQ_KEYS.includes(i.path) && !REQUIRED_CODES.has(i.code));
   const adj = structure ? undefined : scope.evaluation?.purchase;
-  // 이력으로 채운 값(상대방·시가·정당한 사유)을 사용자가 직접 고치면 출처 배지를 지운다(onChange 핸들러 — effect 미러링 아님)
+  // 이력으로 채운 값(상대방·시가)을 사용자가 직접 고치면 출처 배지를 지운다(onChange 핸들러 — effect 미러링 아님)
   const edit = (patch: Partial<AssetForm>) => onChange({ ...patch, rpAcqHistorySource: undefined });
   const pick = (p: RelatedPartyPrefill) =>
     onChange({
       rpAcqCounterparty: p.counterparty,
       rpAcqMarketValue: p.marketValue,
-      ...(p.justifiableReason ? { rpAcqJustifiableReason: p.justifiableReason } : {}),
       rpAcqHistorySource: p.source,
     });
 
@@ -138,10 +139,10 @@ export function RelatedPartyAcqPriceSection({ asset, onChange, isPrimary }: Prop
                 : "취득가액 칸에는 실제 지급한 대가만 입력하세요 — 증여재산가액은 계산에서 더합니다."}
             </p>
             <CurrencyInput
-              label="취득 당시 시가 (원)"
+              label={cp === "related_corp" ? "취득 당시 시가 (원, 선택)" : "취득 당시 시가 (원)"}
               value={asset.rpAcqMarketValue ?? ""}
               onChange={(v) => edit({ rpAcqMarketValue: v })}
-              required
+              required={cp !== "related_corp"}
               hint={
                 cp === "related_corp"
                   ? "취득 당시 시가 — 특수관계법인에서 취득하면 처분금액을 더하므로 취득가액 계산에는 쓰이지 않습니다"
@@ -150,13 +151,13 @@ export function RelatedPartyAcqPriceSection({ asset, onChange, isPrimary }: Prop
               data-field="rpAcqMarketValue"
               data-testid="rp-acq-market-value"
             />
-            {cp === "unrelated" && (
+            {isUnrelatedCounterparty(cp) && (
               <TriStateRadio<RelatedPartyJustifiableReason>
                 name="rpAcqJustifiableReason"
                 tone="amber"
                 label="거래관행상 정당한 사유 (상증법 §35②)"
                 value={asset.rpAcqJustifiableReason ?? ""}
-                onChange={(v) => edit({ rpAcqJustifiableReason: v })}
+                onChange={(v) => onChange({ rpAcqJustifiableReason: v })}
                 options={REASON_OPTIONS}
                 dataField="rpAcqJustifiableReason"
               />

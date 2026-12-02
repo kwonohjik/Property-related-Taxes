@@ -26,7 +26,9 @@ import type { StockRelatedKind } from "@/lib/stores/calc-wizard-stock-related-pa
 import { evaluateStockRelatedPartyForm, staticStructureIssue } from "@/lib/calc/stock-related-party-price-form";
 import { STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE } from "@/lib/calc/stock-related-party-price-scope";
 import { STOCK_RELATED_PARTY_STRUCTURE_MESSAGES } from "@/lib/calc/stock-related-party-price-scope";
+import { relatedPartySaleAsksDisposition } from "@/lib/calc/related-party-price-scope";
 import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
+import { isUnrelatedCounterparty } from "@/lib/tax-engine/related-party-price-adjustment";
 import { RelatedPartyPricePreview } from "./RelatedPartyPricePreview";
 
 interface Props {
@@ -41,7 +43,8 @@ const KIND_OPTIONS: { value: StockRelatedKind; label: string; description?: stri
   { value: "none", label: "해당 없음" },
   { value: "related_corp", label: "특수관계법인", description: "법인세법 §2 12호의 특수관계인에 해당하는 법인" },
   { value: "related_person", label: "특수관계인(개인)" },
-  { value: "unrelated", label: "특수관계인이 아닌 자" },
+  { value: "unrelated", label: "특수관계 없는 개인" },
+  { value: "unrelated_corp", label: "특수관계 없는 법인" },
 ];
 
 const FACT_OPTIONS = [
@@ -92,7 +95,7 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
   );
   const issueMessage = (path: string): string | undefined => issues.find((i) => i.path === path)?.message;
 
-  // 이력으로 채운 값(상대방·시가·정당한 사유)을 사용자가 직접 고치면 출처 배지를 지운다(onChange 핸들러 — effect 미러링 아님)
+  // 이력으로 채운 값(상대방·시가)을 사용자가 직접 고치면 출처 배지를 지운다(onChange 핸들러 — effect 미러링 아님)
   const clearSource: Partial<StockTransferFormData> = isSale ? { transferHistorySource: undefined } : { acqHistorySource: undefined };
   const setKind = (v: StockRelatedKind) => onChange({ ...(isSale ? { transferRelatedKind: v } : { acqRelatedKind: v }), ...clearSource });
   const pick = (p: RelatedPartyPrefill) =>
@@ -101,13 +104,11 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
         ? {
             transferRelatedKind: p.counterparty,
             transferMarketValue: p.marketValue,
-            ...(p.justifiableReason ? { transferJustifiableReason: p.justifiableReason } : {}),
             transferHistorySource: p.source,
           }
         : {
             acqRelatedKind: p.counterparty,
             acqMarketValue: p.marketValue,
-            ...(p.justifiableReason ? { acqJustifiableReason: p.justifiableReason } : {}),
             acqHistorySource: p.source,
           },
     );
@@ -115,6 +116,8 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
   const corpDisposition = isSale ? form.transferCorpDisposition : form.acqCorpDisposition;
   const justifiableReason = isSale ? form.transferJustifiableReason : form.acqJustifiableReason;
   const p = isSale ? "rpSale" : "rpAcq";
+  // 양도측 처분 유무 질문 — 특수관계법인 · 특수관계 없는 법인(2026.1.1. 이후 양도, 법 §96③2호 나목). 취득측은 특수관계법인만(영 §163⑩2호)
+  const asksDisposition = isSale ? relatedPartySaleAsksDisposition(kind, form.transferDate) : kind === "related_corp";
 
   return (
     <div data-testid={`rp-${side}-block`}>
@@ -167,8 +170,8 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
         {kind !== "none" && !structure && (
           <>
             <CurrencyInput
-              label="시가"
-              required
+              label={kind === "related_corp" && !isSale ? "시가 (선택)" : "시가"}
+              required={!(kind === "related_corp" && !isSale)}
               hint={
                 kind === "related_corp" && isSale
                   ? "법인세법 §52에 따른 양도 당시 시가 (원) — 비상장 보충적 평가액과 별개로 직접 입력"
@@ -189,12 +192,14 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
             </a>
 
             {/* 상대방별 3-state — 미선택은 ⑧이 막는다(자동으로 «없음»을 채우지 않음) */}
-            {kind === "related_corp" && (
+            {asksDisposition && (
               <FieldCard
-                label="법인세법 §67 소득처분 금액"
-                required
+                label={kind === "unrelated_corp" ? "법인세법상 배당·기타소득 처분 금액 (소득세법 §96③2호 나목 · 시행령 §161의3)" : "법인세법 §67 소득처분 금액"}
+                required={kind !== "unrelated_corp"}
                 hint={
-                  isSale
+                  kind === "unrelated_corp"
+                    ? "거래대가가 시가보다 높을 때 선택합니다. 처분금액이 있으면 이 계산에서 지원하지 않고(영 §161의3 차감 미반영), 모름이면 차감 없이 확인 필요로 알립니다."
+                    : isSale
                     ? "소득처분이 있어야 시가로 조정합니다. 모름이면 조정하지 않고 확인 필요로 알립니다."
                     : "소득처분 금액이 있으면 그 금액을 취득가액에 더합니다. 모름이면 조정하지 않고 확인 필요로 알립니다."
                 }
@@ -222,7 +227,7 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
                 data-testid="rp-purchase-corp-amount"
               />
             )}
-            {kind === "unrelated" && (
+            {isUnrelatedCounterparty(kind) && (
               <FieldCard
                 label="거래관행상 정당한 사유 (상증법 §35②)"
                 required
@@ -231,7 +236,7 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
                 <RadioCardGroup
                   name={`rp-${side}-justifiable`}
                   value={justifiableReason}
-                  onChange={(v) => onChange({ ...(isSale ? { transferJustifiableReason: v } : { acqJustifiableReason: v }), ...clearSource })}
+                  onChange={(v) => onChange(isSale ? { transferJustifiableReason: v } : { acqJustifiableReason: v })}
                   tone={tone}
                   layout="inline"
                   options={[
@@ -244,7 +249,7 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
                 />
               </FieldCard>
             )}
-            {!isSale && (kind === "related_person" || kind === "unrelated") && (
+            {!isSale && (kind === "related_person" || isUnrelatedCounterparty(kind)) && (
               <FieldCard
                 label="증여세를 과세받았는지 (영 §163⑩1호)"
                 required

@@ -8,6 +8,7 @@
  */
 import { RELATED_PARTY_PRICE } from "./legal-codes/related-party-price";
 import type { RelatedPartyPriceAdjustment, RelatedPartySide } from "./related-party-price-adjustment";
+import { UNRELATED_CORP_DISPOSITION_UNKNOWN_MESSAGE } from "./related-party-price-notices";
 
 export interface RelatedPartyPriceEcho {
   sale?: RelatedPartyPriceAdjustment;
@@ -50,8 +51,10 @@ export interface RelatedPartyPriceSideView {
   law?: string;
   /** 미적용 한 줄 — 「조정하지 않음 — …」 (모름이면 「확인 필요」 포함) */
   statusLine?: string;
-  /** 모름 때문에 조정하지 않음 — 결과 `warnings` 가 같은 사실을 「확인이 필요한 사항」으로 이미 보여 준다(카드는 이 줄을 생략) */
+  /** 확인 필요 — 결과 `warnings` 가 같은 사실을 「확인이 필요한 사항」으로 이미 보여 준다. 적용(나목 모름)일 수도 있다 */
   needsConfirmation: boolean;
+  /** 「모름」 하나만으로 조정하지 않음 — 카드가 statusLine 대신 「모름으로 선택해 조정하지 않았습니다」 한 줄을 쓴다. 적용이거나 다른 사유가 함께 있으면 false */
+  unknownOnly: boolean;
   /** 접힘 상세 — 시가·차액·공제·증여재산가액(최종 「조정 후」 줄은 산식과 겹쳐 뺀다) */
   steps: RelatedPartyPriceStep[];
   /** 적용 조문 목록 */
@@ -81,6 +84,9 @@ function statusLineOf(a: RelatedPartyPriceAdjustment, priceLabel: string): strin
   return `${priceLabel}은 거래대가 ${won(a.contractPrice)} 그대로입니다. ${msg}`;
 }
 
+/** 「모름」 선택 자체가 미적용 사유인 코드 */
+const UNKNOWN_ONLY_CODES: ReadonlySet<string> = new Set(["justifiable_reason_unknown", "corp_disposition_unknown", "gift_taxed_unknown"]);
+
 export function relatedPartySideView(a: RelatedPartyPriceAdjustment | undefined): RelatedPartyPriceSideView | undefined {
   if (!a) return undefined;
   const priceLabel = a.side === "sale" ? "양도가액" : "취득가액";
@@ -105,6 +111,11 @@ export function relatedPartySideView(a: RelatedPartyPriceAdjustment | undefined)
     ...(applied && a.basis ? { law: BASIS_LAW[a.basis] } : {}),
     ...(statusLineOf(a, priceLabel) ? { statusLine: statusLineOf(a, priceLabel) } : {}),
     needsConfirmation: a.needsConfirmation,
+    unknownOnly:
+      !applied &&
+      a.needsConfirmation &&
+      UNKNOWN_ONLY_CODES.has(a.notAppliedCode ?? "") &&
+      !(a.message ?? "").includes(UNRELATED_CORP_DISPOSITION_UNKNOWN_MESSAGE),
     steps,
     laws: a.appliedLaws,
   };

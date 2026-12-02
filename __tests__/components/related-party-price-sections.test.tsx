@@ -3,7 +3,7 @@
  * 섹션은 편집 중인 폼(마법사 store)에서 ④와 같은 본문으로 범위를 판정한다 — 이 테스트는 store에 폼을 넣고 그 경로를 그대로 탄다.
  */
 import { describe, it, expect, afterEach, beforeEach } from "vitest";
-import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent, within } from "@testing-library/react";
 import { RelatedPartySalePriceSection } from "@/components/calc/transfer/RelatedPartySalePriceSection";
 import { RelatedPartyAcqPriceSection } from "@/components/calc/transfer/RelatedPartyAcqPriceSection";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
@@ -88,6 +88,42 @@ describe("양도측 섹션", () => {
     expect(screen.getByTestId("rp-sale-preview").textContent).toContain("300,000,000");
   });
 
+  it("상대방 5택 — 「특수관계 없는 개인」(값 unrelated 유지) · 「특수관계 없는 법인」 · 옛 라벨 「특수관계인이 아닌 자」는 없다", () => {
+    render(<Sale />);
+    for (const label of ["해당 없음", "특수관계법인", "특수관계인\\(개인\\)", "특수관계 없는 개인", "특수관계 없는 법인"]) expect(radio("rpSaleCounterparty", label)).toBeTruthy();
+    expect(screen.queryByText("특수관계인이 아닌 자")).toBeNull();
+    fireEvent.click(radio("rpSaleCounterparty", "특수관계 없는 개인"));
+    expect(useCalcWizardStore.getState().formData.assets[0].rpSaleCounterparty).toBe("unrelated");
+  });
+
+  it("특수관계 없는 법인 + 2026 양도 → 처분 3-state(나목) · 없음 → 교재 B 4억 · 있음 → 안내(v1 미지원) · 모름 → 4억 + 확인 필요", () => {
+    seed({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "100000000", rpSaleJustifiableReason: "none", actualSalePrice: "500000000" });
+    render(<Sale />);
+    expect(screen.getByTestId("rpSaleCorpDisposition-group")).toBeTruthy();
+    expect(screen.queryByTestId("rp-sale-preview")).toBeNull(); // 처분 미선택 — ⑧이 막는다
+    fireEvent.click(radio("rpSaleCorpDisposition", "처분금액 없음"));
+    expect(screen.getByTestId("rp-sale-preview").textContent).toContain("400,000,000");
+    fireEvent.click(within(screen.getByTestId("rpSaleCorpDisposition-group")).getByRole("radio", { name: /모름/ }));
+    const prev = screen.getByTestId("rp-sale-preview").textContent ?? "";
+    expect(prev).toContain("400,000,000");
+    expect(prev).toContain("처분 여부를 모름");
+    fireEvent.click(radio("rpSaleCorpDisposition", "처분금액 있음"));
+    expect(screen.getByTestId("rp-sale-issue").textContent).toContain("소득세법 시행령 §161의3");
+    expect(screen.queryByTestId("rp-sale-preview")).toBeNull();
+  });
+
+  it("특수관계 없는 법인 + 2025-12-31 양도 → 처분 질문 없이 정당한 사유만(나목 시행 전) · 특수관계 없는 개인은 2026에도 처분 질문 없음", () => {
+    seed({ rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: "100000000", rpSaleJustifiableReason: "none", actualSalePrice: "500000000" }, { transferDate: "2025-12-31" });
+    render(<Sale />);
+    expect(screen.queryByTestId("rpSaleCorpDisposition-group")).toBeNull();
+    expect(screen.getByTestId("rp-sale-preview").textContent).toContain("400,000,000");
+    cleanup();
+    seed({ rpSaleCounterparty: "unrelated", rpSaleMarketValue: "100000000", rpSaleJustifiableReason: "none", actualSalePrice: "500000000" });
+    render(<Sale />);
+    expect(screen.queryByTestId("rpSaleCorpDisposition-group")).toBeNull();
+    expect(screen.getByTestId("rp-sale-preview").textContent).toContain("400,000,000");
+  });
+
   it("시가 평가 근거 hint는 상대방별 — 특수관계법인(1호)은 법인세법 §52 · 그 밖은 상증법 §60~§66 · 칸 이름은 양도 당시 시가", () => {
     seed({ rpSaleCounterparty: "related_corp", actualSalePrice: "500000000" });
     render(<Sale />);
@@ -165,6 +201,32 @@ describe("취득측 섹션", () => {
     render(<Acq />);
     expect(screen.getByTestId("rp-acq-corp-disposition-amount")).toBeTruthy();
     expect(screen.getByTestId("rp-acq-preview").textContent).toContain("120,000,000");
+  });
+
+  it("특수관계법인 — 시가 칸은 선택(필수 표시 없음) · 시가 없이 처분금액 2천만만으로 조정 후 취득가액 1억2천만 · 미리보기에 시가 줄 없음", () => {
+    seed({ actualSalePrice: "800000000", acquisitionDate: "2020-01-01", rpAcqCounterparty: "related_corp", rpAcqCorpDisposition: "yes", rpAcqCorpDispositionAmount: "20000000" });
+    render(<Acq />);
+    expect(screen.getByRole("textbox", { name: /취득 당시 시가/ })).toBeTruthy();
+    expect(screen.getByText(/취득 당시 시가 \(원, 선택\)/).closest("label")?.textContent).not.toContain("*"); // 필수 표시 없음
+    expect(screen.getByTestId("rp-acq-section").textContent).toContain("(원, 선택)");
+    expect(screen.getByTestId("rp-acq-section").textContent).toContain("취득가액 계산에는 쓰이지 않습니다");
+    const prev = screen.getByTestId("rp-acq-preview");
+    expect(prev.textContent).toContain("120,000,000");
+    expect(prev.textContent).not.toContain("시가");
+    expect(screen.queryByTestId("rp-acq-issue")).toBeNull();
+  });
+
+  it("그 밖의 상대방(개인·비특수 법인)은 시가 필수 유지 · 비특수 법인은 정당한 사유·증여세 과세 여부를 받는다(교재 D 2억)", () => {
+    seed({ actualSalePrice: "800000000", acquisitionDate: "2020-01-01", rpAcqCounterparty: "unrelated_corp" });
+    render(<Acq />);
+    expect(screen.getByText(/취득 당시 시가 \(원\)/).closest("label")?.textContent).toContain("*"); // 필수 표시
+    expect(screen.getByTestId("rpAcqJustifiableReason-group")).toBeTruthy();
+    expect(screen.getByTestId("rpAcqGiftTaxed-group")).toBeTruthy();
+    expect(screen.queryByTestId("rpAcqCorpDisposition-group")).toBeNull();
+    fireEvent.change(screen.getByRole("textbox", { name: /취득 당시 시가/ }), { target: { value: "500000000" } });
+    fireEvent.click(radio("rpAcqJustifiableReason", "정당한 사유 없음"));
+    fireEvent.click(radio("rpAcqGiftTaxed", "증여세 과세받음"));
+    expect(screen.getByTestId("rp-acq-preview").textContent).toContain("200,000,000");
   });
 
   it("상속·증여 취득은 섹션도 안내도 없다(양도측 섹션이 구조 사유를 맡는다)", () => {

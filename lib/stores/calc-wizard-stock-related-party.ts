@@ -13,13 +13,14 @@
  * 미선택은 ⑧이 «선택하세요» 오류로 막는다(자동 안분·자동 채움 금지).
  */
 
-/** 거래 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계인이 아닌 자 */
-export type StockRelatedKind = "none" | "related_corp" | "related_person" | "unrelated";
+/** 거래 상대방 — 해당 없음 / 특수관계법인 / 특수관계인(개인) / 특수관계 없는 개인(`unrelated`) / 특수관계 없는 법인(`unrelated_corp`) */
+export type StockRelatedKind = "none" | "related_corp" | "related_person" | "unrelated" | "unrelated_corp";
 /** 사실 유무 3-state — 모름은 조정하지 않고 확인 필요로 고지한다. 빈 문자열 = 미선택 */
 export type StockRelatedFact = "" | "yes" | "no" | "unknown";
 /** 거래관행상 정당한 사유(상증법 §35②) 3-state — 빈 문자열 = 미선택 */
 export type StockJustifiableReason = "" | "none" | "exists" | "unknown";
 
+import { RELATED_PARTY_COUNTERPARTIES } from "@/lib/tax-engine/related-party-price-adjustment";
 import type { BargainGiftHistorySource } from "@/lib/calc/bargain-gift-history";
 import { normalizeBargainGiftHistorySource } from "@/lib/calc/bargain-gift-history";
 
@@ -28,18 +29,18 @@ export interface StockRelatedPartyFormSlice {
   transferRelatedKind: StockRelatedKind;
   /** 양도 시가(원 — 정수 문자열) → `rpSaleMarketValue` */
   transferMarketValue: string;
-  /** 비특수관계인 한정 — 정당한 사유 → `rpSaleJustifiableReason` */
+  /** 특수관계 없는 개인·법인 한정 — 정당한 사유 → `rpSaleJustifiableReason` */
   transferJustifiableReason: StockJustifiableReason;
-  /** 특수관계법인 한정 — 법인세법 §67 소득처분 금액 유무 → `rpSaleCorpDisposition` */
+  /** 특수관계법인 · 특수관계 없는 법인(2026.1.1. 이후 양도, 법 §96③2호 나목) 한정 — 법인세법 §67 처분 유무 → `rpSaleCorpDisposition` */
   transferCorpDisposition: StockRelatedFact;
 
   /** 취득 상대방 → `rpAcqCounterparty` */
   acqRelatedKind: StockRelatedKind;
   /** 취득 시가(원) → `rpAcqMarketValue` */
   acqMarketValue: string;
-  /** 비특수관계인 한정 — 정당한 사유 → `rpAcqJustifiableReason` */
+  /** 특수관계 없는 개인·법인 한정 — 정당한 사유 → `rpAcqJustifiableReason` */
   acqJustifiableReason: StockJustifiableReason;
-  /** 특수관계인·비특수관계인 한정 — 증여세 과세 여부(영 §163⑩1호) → `rpAcqGiftTaxed` */
+  /** 특수관계인·특수관계 없는 개인·법인 한정 — 증여세 과세 여부(영 §163⑩1호) → `rpAcqGiftTaxed` */
   acqGiftTaxed: StockRelatedFact;
   /** 특수관계법인 한정 — 법인세법 §67 소득처분 금액 유무(영 §163⑩2호) → `rpAcqCorpDisposition` */
   acqCorpDisposition: StockRelatedFact;
@@ -63,7 +64,7 @@ export const STOCK_RELATED_PARTY_DEFAULTS: StockRelatedPartyFormSlice = {
   acqCorpDispositionAmount: "",
 };
 
-const KINDS: readonly StockRelatedKind[] = ["none", "related_corp", "related_person", "unrelated"];
+const KINDS: readonly StockRelatedKind[] = RELATED_PARTY_COUNTERPARTIES;
 const FACTS: readonly StockRelatedFact[] = ["", "yes", "no", "unknown"];
 const REASONS: readonly StockJustifiableReason[] = ["", "none", "exists", "unknown"];
 

@@ -11,6 +11,7 @@
  */
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { rpCounterpartyOf } from "@/lib/stores/calc-wizard-asset-related-party-price";
+import { isUnrelatedCounterparty } from "@/lib/tax-engine/related-party-price-adjustment";
 import { parseAmount } from "./number-parse";
 
 type Body = Record<string, unknown>;
@@ -22,15 +23,16 @@ export function buildRelatedPartyPricePayload(a: AssetForm): Body {
   if (saleCp !== "none") {
     out.rpSaleCounterparty = saleCp;
     out.rpSaleMarketValue = parseAmount(a.rpSaleMarketValue ?? "");
-    if (saleCp === "unrelated" && a.rpSaleJustifiableReason) out.rpSaleJustifiableReason = a.rpSaleJustifiableReason;
-    if (saleCp === "related_corp" && a.rpSaleCorpDisposition) out.rpSaleCorpDisposition = a.rpSaleCorpDisposition;
+    if (isUnrelatedCounterparty(saleCp) && a.rpSaleJustifiableReason) out.rpSaleJustifiableReason = a.rpSaleJustifiableReason;
+    // 특수관계법인(법 §96③1호) · 특수관계 없는 법인(2026.1.1. 이후 양도 법 §96③2호 나목 — 이전 양도는 leaf가 무시한다)
+    if ((saleCp === "related_corp" || saleCp === "unrelated_corp") && a.rpSaleCorpDisposition) out.rpSaleCorpDisposition = a.rpSaleCorpDisposition;
   }
 
   const acqCp = rpCounterpartyOf(a.rpAcqCounterparty);
   if (acqCp !== "none") {
     out.rpAcqCounterparty = acqCp;
     out.rpAcqMarketValue = parseAmount(a.rpAcqMarketValue ?? "");
-    if (acqCp === "unrelated" && a.rpAcqJustifiableReason) out.rpAcqJustifiableReason = a.rpAcqJustifiableReason;
+    if (isUnrelatedCounterparty(acqCp) && a.rpAcqJustifiableReason) out.rpAcqJustifiableReason = a.rpAcqJustifiableReason;
     if (acqCp !== "related_corp" && a.rpAcqGiftTaxed) out.rpAcqGiftTaxed = a.rpAcqGiftTaxed;
     if (acqCp === "related_corp" && a.rpAcqCorpDisposition) {
       out.rpAcqCorpDisposition = a.rpAcqCorpDisposition;

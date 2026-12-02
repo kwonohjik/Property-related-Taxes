@@ -51,6 +51,7 @@ export function RelatedPartyPricePreview({
         조정 후 {label} {echo.adjustedPrice.toLocaleString()}
       </p>
       <BreakdownRows echo={echo} />
+      {echo.needsConfirmation && echo.message && <p data-testid={`${testId}-confirm`}>{echo.message}</p>}
     </div>
   );
 }

@@ -5,7 +5,8 @@
  * 패턴: skill `history-lookup-modal` (mediator + 순수 필터 + Dialog + 출처 메타 + 수정 시 배지 제거)
  *
  * ## 무엇을 채우나 (prefill만)
- * 시가 · 상대방 유형 · 정당한 사유. **증여재산가액·거래대가는 승계하지 않는다** — 그 값은 양도세 쪽 거래대가·시가가
+ * 시가 · 상대방 유형. **정당한 사유는 채우지 않는다**(증여이익 계산기의 `bargJustifiable`은 기본 false인 2-state라 사용자가 고른 값인지
+ * 알 수 없다 — 양도세 쪽 3-state를 사용자가 직접 고르게 하고 ⑧이 선택을 강제한다). **증여재산가액·거래대가는 승계하지 않는다** — 그 값은 양도세 쪽 거래대가·시가가
  * 바뀌면 stale이 되므로 엔진이 항상 다시 계산한다(계획서 §4.6). 거래대가·증여이익은 후보 카드에 참고로만 보인다.
  *
  * ## 후보 조건 (V-29 실측 — `DeemedGiftCalculator`는 폼 전체(`DeemedFormState`)를 `inputData`로, 엔진 결과를 `resultData`로 저장한다)
@@ -15,14 +16,14 @@
  * | `inputData.type`·`resultData.type`이 `bargain_transfer`가 아님(다른 의제 유형·결과 없음) | 제외(조용히) | — |
  * | `bargType`이 요청 방향과 다름 | 제외 + 건수 고지 | `other_direction` |
  * | `bargExcluded === true`(§35③ 과세제외 거래) | 제외 + 고지 | `excluded_transaction` |
- * | 시가가 0 이하·숫자 아님·15자리 초과, 특수관계 여부(비특수관계면 정당한 사유)가 boolean이 아님 | 제외 + 고지 | `invalid_input` |
+ * | 시가가 0 이하·숫자 아님·15자리 초과, 특수관계 여부가 boolean이 아님 | 제외 + 고지 | `invalid_input` |
  *
  * 방향: 양도측(`sale`) = 고가양도 · 취득측(`purchase`) = 저가양수 — 증여이익 계산기 `bargType`과 같은 말이다.
  *
  * ## 한계(고지로 알린다)
  * - 증여이익 계산기는 «특수관계인 간 거래» 여부만 묻는다 — 상대방이 법인인지 구분하지 않으므로 특수관계는
- *   `related_person`(개인)으로 채운다. 법인이면 사용자가 바꾼다.
- * - 정당한 사유는 비특수관계인(`bargRelated === false`)일 때만 의미가 있어 그때만 채운다.
+ *   `related_person`(개인), 특수관계 없음은 `unrelated`(개인)로 채운다. 법인이면 사용자가 바꾼다.
+ * - 정당한 사유는 채우지 않는다(위). 이력의 정당한 사유 값은 후보 카드에도 보이지 않는다.
  */
 import type { CalculationRecord } from "@/lib/storage/types";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/deemed-form-state";
@@ -37,7 +38,6 @@ const F = {
   price: "bargPrice",
   related: "bargRelated",
   direction: "bargType",
-  justifiable: "bargJustifiable",
   excluded: "bargExcluded",
   giftDate: "giftDate",
 } as const satisfies Record<string, keyof DeemedFormState>;
@@ -63,8 +63,6 @@ export interface BargainGiftCandidate {
   transactionPrice: number;
   /** 특수관계인 간 거래였는가 */
   isRelatedParty: boolean;
-  /** 비특수관계인일 때만 의미 — 정당한 사유 여부 */
-  hasJustifiableReason: boolean;
   /** 그 계산의 증여재산가액(원) — 참고 표시용, 채우지 않는다 */
   deemedGiftValue: number;
   /** 그 계산에서 증여세 과세요건이 충족됐는가 */
@@ -125,13 +123,11 @@ export function filterBargainGiftCandidates(
     const digits = str(input[F.marketValue]).replace(/,/g, "");
     const marketValue = parseAmount(digits);
     const related = input[F.related];
-    const justifiable = input[F.justifiable];
     if (
       !/^\d+$/.test(digits) ||
       marketValue <= 0 ||
       digits.replace(/^0+/, "").length > MAX_DIGITS ||
-      typeof related !== "boolean" ||
-      (related === false && typeof justifiable !== "boolean")
+      typeof related !== "boolean"
     ) {
       counts.invalid_input += 1;
       continue;
@@ -147,7 +143,6 @@ export function filterBargainGiftCandidates(
       marketValue,
       transactionPrice: parseAmount(str(input[F.price])),
       isRelatedParty: related,
-      hasJustifiableReason: justifiable === true,
       deemedGiftValue: typeof gift === "number" && Number.isFinite(gift) ? gift : 0,
       applied: result.applied === true,
     });
@@ -165,8 +160,6 @@ export interface RelatedPartyPrefill {
   counterparty: "related_person" | "unrelated";
   /** 원 단위 정수 문자열(콤마 없음) — CurrencyInput 값과 같은 모양 */
   marketValue: string;
-  /** 비특수관계인(`unrelated`)일 때만 값이 있다 — 특수관계인이면 undefined(기존 칸을 건드리지 않는다) */
-  justifiableReason?: "none" | "exists";
   source: BargainGiftHistorySource;
 }
 
@@ -174,12 +167,7 @@ export function candidateToRelatedPartyPrefill(c: BargainGiftCandidate): Related
   const source = { id: c.calculationId, title: c.title };
   return c.isRelatedParty
     ? { counterparty: "related_person", marketValue: String(c.marketValue), source }
-    : {
-        counterparty: "unrelated",
-        marketValue: String(c.marketValue),
-        justifiableReason: c.hasJustifiableReason ? "exists" : "none",
-        source,
-      };
+    : { counterparty: "unrelated", marketValue: String(c.marketValue), source };
 }
 
 /** ③ normalize — sessionStorage·이력에서 온 출처 메타가 `{id,title}` 문자열 쌍이 아니면 버린다 */

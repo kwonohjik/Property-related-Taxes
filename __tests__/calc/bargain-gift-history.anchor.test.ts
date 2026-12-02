@@ -105,7 +105,7 @@ describe("제외 규칙 — 던지지 않고 건수로 알린다", () => {
   });
 });
 
-describe("candidateToRelatedPartyPrefill — 시가·상대방·정당한 사유만(금액 승계 없음)", () => {
+describe("candidateToRelatedPartyPrefill — 시가·상대방만(정당한 사유·금액 승계 없음)", () => {
   const pick = (r: CalculationRecord, side: "sale" | "purchase") => candidateToRelatedPartyPrefill(filterBargainGiftCandidates([r], side).candidates[0]);
   it("특수관계인 → related_person · 시가 · 정당한 사유는 건드리지 않는다(undefined)", () => {
     expect(pick(bargRecord("y", "2026-03-02T00:00:00.000Z", Y), "sale")).toEqual({
@@ -114,13 +114,19 @@ describe("candidateToRelatedPartyPrefill — 시가·상대방·정당한 사유
       source: { id: "y", title: "증여이익 — 저가양수·고가양도 (y)" },
     });
   });
-  it("비특수관계인 + 정당한 사유 없음 → unrelated / none (교재 B)", () => {
+  it("비특수관계인(교재 B) → unrelated · 시가만 — 정당한 사유는 채우지 않는다(증여이익 계산기 bargJustifiable은 기본 false인 2-state)", () => {
     const p = pick(bargRecord("b", "2026-03-02T00:00:00.000Z", B), "sale");
-    expect(p).toMatchObject({ counterparty: "unrelated", marketValue: "100000000", justifiableReason: "none" });
+    expect(p).toEqual({
+      counterparty: "unrelated",
+      marketValue: "100000000",
+      source: { id: "b", title: "증여이익 — 저가양수·고가양도 (b)" },
+    });
   });
-  it("비특수관계인 + 정당한 사유 있음 → exists", () => {
-    const p = pick(bargRecord("b2", "2026-03-02T00:00:00.000Z", { ...B, bargJustifiable: true }), "sale");
-    expect(p.justifiableReason).toBe("exists");
+  it("정당한 사유 true·false 어느 이력이든 prefill에 정당한 사유 키가 없다", () => {
+    for (const justifiable of [true, false]) {
+      const p = pick(bargRecord("b2", "2026-03-02T00:00:00.000Z", { ...B, bargJustifiable: justifiable }), "sale");
+      expect(Object.keys(p).sort()).toEqual(["counterparty", "marketValue", "source"]);
+    }
   });
   it("prefill에 거래대가·증여재산가액 키가 없다", () => {
     const p = pick(bargRecord("y", "2026-03-02T00:00:00.000Z", Y), "sale");
@@ -133,11 +139,16 @@ describe("candidateToRelatedPartyPrefill — 시가·상대방·정당한 사유
     ).evaluation;
     expect(evY?.adjustedTransferPrice).toBe(650_000_000);
     const b = pick(bargRecord("b", "2026-03-02T00:00:00.000Z", B), "sale");
+    // 정당한 사유는 prefill이 채우지 않는다 — 미선택이면 ⑧이 막고(필수), 사용자가 «없음»을 직접 고르면 교재 B 4억
+    const evBUnset = relatedPartyFormScope(
+      landForm("500000000", { rpSaleCounterparty: b.counterparty, rpSaleMarketValue: b.marketValue }),
+    ).evaluation;
+    expect(evBUnset?.issues.map((i) => i.path)).toEqual(["rpSaleJustifiableReason"]);
     const evB = relatedPartyFormScope(
       landForm("500000000", {
         rpSaleCounterparty: b.counterparty,
         rpSaleMarketValue: b.marketValue,
-        rpSaleJustifiableReason: b.justifiableReason,
+        rpSaleJustifiableReason: "none",
       }),
     ).evaluation;
     expect(evB?.adjustedTransferPrice).toBe(400_000_000);
