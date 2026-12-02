@@ -312,9 +312,37 @@ describe("⑫ 필수 입력 — 자동 채움 없음", () => {
 
 describe("A-S7~A-S9 · 구조 차단 — 조용히 무시하지 않는다(⑫ 400)", () => {
   const LISTED = { ...BASE, marketType: "kospi", isMajorShareholder: true, selfShareRatio: 0.05, selfMarketCap: 2e10, isOnMarketTransaction: true };
-  it("A-S7 상장주식 장내 거래 → 양쪽 400(상증령 §26①2호)", async () => {
+  it("A-S7 상장주식 장내 양도 → 양도측 400(양도 거래 장소) · 취득측은 양도 장소와 무관하게 취득 거래 장소로 판정", async () => {
     await rejected({ ...LISTED, perShareTransferPrice: 1_000_000, ...RP_Y }, "rpSaleCounterparty", "§26①2호");
-    await rejected({ ...LISTED, ...RP_C }, "rpAcqCounterparty", "§26①2호");
+    // 취득 거래 장소 미선택 → 400(자동 채움 없음)
+    await rejected({ ...LISTED, ...RP_C }, "rpAcqVenue", "취득 거래 장소");
+    // 정규장·다자간매매체결회사 → 400 · 시간외시장·장외 → 허용(양도는 장내여도)
+    await rejected({ ...LISTED, ...RP_C, rpAcqVenue: "regular" }, "rpAcqVenue", "정규장");
+    await rejected({ ...LISTED, ...RP_C, acquisitionDate: "2026-03-02", rpAcqVenue: "ats" }, "rpAcqVenue", "다자간매매체결회사");
+    // 나목은 2026.2.27. 시행(상증령 부칙 제36131호 제6조 — 시행 이후 양수부터) — 그 전 취득은 장외와 같이 허용
+    const pre = await ok({ ...LISTED, ...RP_C, acquisitionDate: "2026-02-26", rpAcqVenue: "ats" });
+    expect(pre.acquisitionPrice).toBe(350_000_000);
+    expect(pre.relatedPartyPriceAdjustment.acqVenue).toBe("ats");
+    for (const v of ["after_hours", "otc"] as const) {
+      const r = await ok({ ...LISTED, ...RP_C, rpAcqVenue: v });
+      expect(r.acquisitionPrice).toBe(350_000_000); // 교재 C — 1억 + 증여재산가액 2.5억
+      expect(r.relatedPartyPriceAdjustment.acqVenue).toBe(v);
+    }
+  });
+  it("A-S7b 장외 양도 + 정규장 취득 → 취득측만 400(양도측은 장외 양도라 허용) · 모르는 장소 값 → 400", async () => {
+    const off = { ...LISTED, isOnMarketTransaction: false };
+    await rejected({ ...off, ...RP_C, rpAcqVenue: "regular" }, "rpAcqVenue", "정규장");
+    const sale = await ok({ ...off, perShareTransferPrice: 1_000_000, ...RP_Y });
+    expect(sale.transferPrice).toBe(650_000_000);
+    await rejected({ ...off, ...RP_C, rpAcqVenue: "kospi_main" }, "rpAcqVenue");
+  });
+  it("A-S7c 비상장 — 취득 거래 장소는 묻지 않는다(미전송 허용 · 값이 와도 무시) · 상대방 없음이면 장소도 무시", async () => {
+    const r = await ok({ ...C });
+    expect(r.acquisitionPrice).toBe(350_000_000);
+    expect(r.relatedPartyPriceAdjustment.acqVenue).toBeUndefined();
+    const withVenue = await ok({ ...C, rpAcqVenue: "regular" });
+    expect(withVenue.acquisitionPrice).toBe(350_000_000);
+    await ok({ ...LISTED, rpAcqVenue: "regular" }); // 취득 상대방 없음 — 장소만 와도 조정을 평가하지 않는다
   });
   it("A-S7 상장주식 장외 양도(isOnMarketTransaction=false)는 §35 대상 — 허용", async () => {
     const r = await ok({ ...LISTED, isOnMarketTransaction: false, perShareTransferPrice: 1_000_000, ...RP_Y });

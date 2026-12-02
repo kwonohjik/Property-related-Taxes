@@ -12,6 +12,9 @@
  *       교재 B(5억/1억 → 4억)와 대가가 다르다 — 목적은 «양도측 키가 주식 body에 실리고 조정이 적용되는지»다.
  *       증권거래세는 조정 전 거래대가 6억 기준이다(결과 카드 부기).
  *
+ *   SV. 상장 코스피 대주주 · **장외로 취득**(취득 거래 장소) + 장내 양도 → 취득가액 3.5억(교재 C 수치)
+ *       정규장 취득을 고르면 취득측만 막힌다(양도 거래 장소와 무관 — 상증령 §26①2호).
+ *
  * 실행: E2E_PORT=3317 npx playwright test e2e/related-party-price-stock.spec.ts
  */
 import { test, expect, type Page } from "@playwright/test";
@@ -24,6 +27,21 @@ async function toStep2(page: Page) {
   await expect(page.getByText("양도·취득가액").first()).toBeVisible({ timeout: 10_000 });
   await fillByLabel(page, "양도가액 합계", "600000000");
   // 입력 방식 라디오는 name으로 집는다(양도가액 축에도 같은 라벨이 있다)
+  await page.locator('input[name="acquisitionActualInputMode"][value="total"]').first().check();
+  await fillByLabel(page, "취득가액 합계", "100000000");
+}
+
+/** 상장 코스피 대주주로 2단계까지 — 양도 거래 장소는 기본(장내) 그대로 둔다 */
+async function toStep2Listed(page: Page) {
+  await gotoStockTransferTax(page);
+  await fillStep1(page, "코스피주식", { y: "2025", m: "07", d: "01" });
+  await page.getByRole("radio", { name: "유가증권" }).first().click();
+  // 대주주(지분 5% · 시가총액 200억) — 장내 양도여도 과세 대상이라 엔진이 취득가액·세액까지 계산한다
+  await page.locator('[data-slot="field-card"]').filter({ hasText: "본인 단독 지분율" }).locator("input").first().fill("5");
+  await page.locator('[data-slot="field-card"]').filter({ hasText: "본인 단독 시가총액" }).locator("input").first().fill("20000000000");
+  await page.getByRole("button", { name: /^다음/ }).click();
+  await expect(page.getByText("양도·취득가액").first()).toBeVisible({ timeout: 10_000 });
+  await fillByLabel(page, "양도가액 합계", "600000000");
   await page.locator('input[name="acquisitionActualInputMode"][value="total"]').first().check();
   await fillByLabel(page, "취득가액 합계", "100000000");
 }
@@ -119,5 +137,51 @@ test.describe("주식 양도세 — 특수관계인 가격 조정", () => {
     await expect(page.getByTestId("rp-result-sale-formula")).toContainText("양도가액");
     await expect(page.getByTestId("rp-result-sale")).toContainText("증권거래세는 조정 전 거래대가 600,000,000 기준");
     await expect(page.getByTestId("rp-result-card")).not.toContainText("가목");
+  });
+
+  test("SV: 상장 코스피 — 장외 취득 + 장내 양도 → 취득가액 3.5억 · 정규장 취득은 취득측만 막힌다", async ({ page }) => {
+    test.setTimeout(120_000);
+    await toStep2Listed(page);
+
+    // 양도측은 양도 거래 장소(장내)로 숨겨지고 근거 한 줄만 — 취득측 블록은 그려진다
+    await expect(page.getByTestId("rp-listed-regular-note")).toBeVisible();
+    await expect(page.getByTestId("rp-sale-block")).toHaveCount(0);
+    await expect(page.getByTestId("rp-purchase-block")).toBeVisible();
+
+    await page.getByTestId("rp-purchase-kind").getByRole("radio", { name: /특수관계인\(개인\)/ }).click();
+    // 취득 거래 장소를 고르기 전에는 시가 칸이 없다 — 자동으로 채우지 않는다
+    await expect(page.getByTestId("rp-purchase-venue")).toBeVisible();
+    await expect(page.getByTestId("rp-purchase-market-value")).toHaveCount(0);
+
+    // 정규장 → 사유가 보이고 입력 칸은 그려지지 않는다
+    await page.getByTestId("rp-purchase-venue").getByRole("radio", { name: "증권시장 정규장" }).click();
+    await expect(page.getByTestId("rp-purchase-venue-error")).toContainText("상증령 §26①2호");
+    await expect(page.getByTestId("rp-purchase-market-value")).toHaveCount(0);
+
+    // 장외 → 입력 칸이 열린다
+    await page.getByTestId("rp-purchase-venue").getByRole("radio", { name: /장외 \(증권시장 밖\)/ }).click();
+    await expect(page.getByTestId("rp-purchase-venue-error")).toHaveCount(0);
+    await fillMarketValue(page, "purchase", "500000000");
+    await page.getByTestId("rp-purchase-gift-taxed").getByRole("radio", { name: "과세받음" }).click();
+    await expect(page.getByTestId("rp-purchase-block")).toContainText("조정 후 취득가액 350,000,000");
+
+    const { body, result } = await calculate(page);
+
+    // ④⑬ 요청 본문 — 취득 거래 장소가 실리고 양도측 키는 없다
+    expect(collectRp(body)).toEqual({ rpAcqCounterparty: "related_person", rpAcqVenue: "otc", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" });
+    expect(body.isOnMarketTransaction).toBe(true);
+    expect(result.isExempt).toBe(false); // 대주주 — 장내 양도여도 과세 대상이라 취득측 조정이 세액까지 간다
+
+    // ⑭ 엔진 결과 — 장내 양도여도 취득측은 §35 대상
+    expect(result.acquisitionPrice).toBe(350_000_000);
+    const echo = result.relatedPartyPriceAdjustment as { purchase: { applied: boolean; giftAmount: number }; acqVenue: string };
+    expect(echo.purchase).toMatchObject({ applied: true, giftAmount: 250_000_000 });
+    expect(echo.acqVenue).toBe("otc");
+
+    // ⑦ 결과 카드
+    await expect(page.getByTestId("rp-result-purchase-formula")).toHaveText(
+      "취득가액 350,000,000 = 거래대가 100,000,000 + 증여재산가액 250,000,000",
+    );
+    await expect(page.getByTestId("rp-result-acq-venue")).toContainText("장외(증권시장 밖)");
   });
 });

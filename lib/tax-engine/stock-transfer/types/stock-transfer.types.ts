@@ -396,6 +396,11 @@ export type StockTransferInput = {
   rpSaleCorpDisposition?: "yes" | "no" | "unknown";
   /** 취득 상대방 */
   rpAcqCounterparty?: "none" | "related_corp" | "related_person" | "unrelated" | "unrelated_corp";
+  /**
+   * 상장 3시장(코스피·코스닥·코넥스) + 취득 상대방을 고른 경우 한정 — 취득 거래 장소(상증령 §26①2호). 양도 거래 장소(`isOnMarketTransaction`)와 별개다.
+   * 정규장·다자간매매체결회사·미전송은 취득측 조정을 막고, 시간외시장·장외는 허용한다. 비상장·기타자산은 값이 와도 무시한다.
+   */
+  rpAcqVenue?: "regular" | "after_hours" | "ats" | "otc";
   /** 취득 시가(원) */
   rpAcqMarketValue?: number;
   /** 특수관계 없는 개인·법인 한정 — 거래관행상 정당한 사유(상증법 §35②) */
@@ -1525,6 +1530,8 @@ export type StockTransferResult = {
   relatedPartyPriceAdjustment?: {
     sale?: import("../../related-party-price-adjustment").RelatedPartyPriceAdjustment;
     purchase?: import("../../related-party-price-adjustment").RelatedPartyPriceAdjustment;
+    /** 상장주식 취득측 조정을 적용·평가했을 때만 — 입력한 취득 거래 장소(`rpAcqVenue`). 결과 카드가 «상증령 §26①2호 대상 거래»임을 밝힌다 */
+    acqVenue?: "after_hours" | "otc" | "ats";
   };
 
   // 디버그·경고

@@ -95,6 +95,7 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     rpSaleJustifiableReason: coerced.rpSaleJustifiableReason as StockTransferInput["rpSaleJustifiableReason"],
     rpSaleCorpDisposition: coerced.rpSaleCorpDisposition as StockTransferInput["rpSaleCorpDisposition"],
     rpAcqCounterparty: coerced.rpAcqCounterparty as StockTransferInput["rpAcqCounterparty"],
+    rpAcqVenue: coerced.rpAcqVenue as StockTransferInput["rpAcqVenue"],
     rpAcqMarketValue: coerced.rpAcqMarketValue as number | undefined,
     rpAcqJustifiableReason: coerced.rpAcqJustifiableReason as StockTransferInput["rpAcqJustifiableReason"],
     rpAcqGiftTaxed: coerced.rpAcqGiftTaxed as StockTransferInput["rpAcqGiftTaxed"],

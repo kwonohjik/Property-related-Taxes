@@ -8,33 +8,41 @@
  *
  * ## 노출 범위(`stockRelatedPartyFormScope`) — ⑤ 노출 · ④ 전송 · ⑧ 판정이 같은 술어를 쓴다
  * - `hidden` — 국외주식·국외전출세·분할(lotsMode split) → 섹션을 그리지 않고 **보내지 않는다**.
- * - `listed_regular` — 상장 3시장의 증권시장(정규장) 거래 → 상증령 §26①2호 가목으로 §35 대상이 아니다(Q-8) →
- *   섹션을 숨기고 **보내지 않는다**(숨은 값을 ⑧로 막으면 사용자가 고칠 수 없다).
- * - `open` — 그 밖(비상장·기타자산·상장 장외 거래). 상대방을 고른 쪽만 보낸다.
+ * - `listed_regular` — 상장 3시장을 증권시장(**양도 거래 장소 장내**)에서 양도 → 상증령 §26①2호 가목으로 양도측은 §35 대상이 아니다(Q-8) →
+ *   **양도측** 섹션을 숨기고 양도측 키를 **보내지 않는다**(숨은 값을 ⑧로 막으면 사용자가 고칠 수 없다).
+ *   취득측은 별개의 거래라 열려 있고, 취득 거래 장소(`acqTradeVenue` → `rpAcqVenue`)로 따로 판정한다.
+ * - `open` — 그 밖(비상장·기타자산·상장 장외 양도). 상대방을 고른 쪽만 보낸다.
  *
  * ## 3중 패턴 — 상대방 미지정(undefined·빈 문자열)은 `"none"`이다(⑤ · ④ · ⑧ 모두 `|| "none"`)
  * 3-state 미선택(빈 문자열)은 키를 싣지 않는다 → ⑧·⑫가 «선택하세요»로 막는다. 자동으로 «없음»을 채우지 않는다.
  */
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import { isUnrelatedCounterparty } from "@/lib/tax-engine/related-party-price-adjustment";
+import { isListedStockMarketType } from "@/lib/tax-engine/stock-transfer/stock-related-party-acq-venue";
 import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
 
 export type StockRelatedPartyFormScope = "hidden" | "listed_regular" | "open";
+
+/** 상장 3시장인가 — 취득 거래 장소를 묻는 조건(⑤ 노출 · ④ 전송이 같은 술어를 쓴다) */
+export function stockAsksAcqTradeVenue(form: StockTransferFormData): boolean {
+  return isListedStockMarketType(form.marketType) && (form.acqRelatedKind || "none") !== "none";
+}
 
 /** 폼 수준 노출 범위 — body 구조 판정(`stockRelatedParty*StructureIssue`)과 별개의 «섹션을 아예 그리는가» 기준 */
 export function stockRelatedPartyFormScope(form: StockTransferFormData): StockRelatedPartyFormScope {
   if (form.marketType === "foreign_stock" || form.marketType === "exit_tax" || form.marketType === "") return "hidden";
   if ((form.lotsMode || "single") !== "single") return "hidden"; // 3중 패턴 default "single"
-  const listed = form.marketType === "kospi" || form.marketType === "kosdaq" || form.marketType === "konex";
-  if (listed && (form.isOnMarketTransaction ?? true) !== false) return "listed_regular"; // 3중 패턴 default true
+  if (isListedStockMarketType(form.marketType) && (form.isOnMarketTransaction ?? true) !== false) return "listed_regular"; // 3중 패턴 default true
   return "open";
 }
 
 /** 상대방을 고른 쪽의 body 키를 싣는다 — 범위 밖이면 아무것도 싣지 않는다(미전송 ≡ 해당 없음). */
 export function appendRelatedPartyBody(body: Record<string, unknown>, form: StockTransferFormData): void {
-  if (stockRelatedPartyFormScope(form) !== "open") return;
+  const scope = stockRelatedPartyFormScope(form);
+  if (scope === "hidden") return;
 
-  const saleKind = form.transferRelatedKind || "none";
+  // 양도측 — 상장 + 양도 장내(`listed_regular`)면 숨은 섹션이라 보내지 않는다. 취득측은 별개 거래라 계속 연다.
+  const saleKind = scope === "open" ? form.transferRelatedKind || "none" : "none";
   if (saleKind !== "none") {
     body.rpSaleCounterparty = saleKind;
     const marketValue = parseIntOrUndef(form.transferMarketValue ?? "");
@@ -48,6 +56,8 @@ export function appendRelatedPartyBody(body: Record<string, unknown>, form: Stoc
   const acqKind = form.acqRelatedKind || "none";
   if (acqKind !== "none") {
     body.rpAcqCounterparty = acqKind;
+    // 취득 거래 장소 — 상장 3시장만. 미선택(빈 문자열)은 싣지 않는다 → ⑧·⑫가 «선택하세요»로 막는다(자동 채움 없음)
+    if (stockAsksAcqTradeVenue(form) && form.acqTradeVenue) body.rpAcqVenue = form.acqTradeVenue;
     const marketValue = parseIntOrUndef(form.acqMarketValue ?? "");
     if (marketValue !== undefined) body.rpAcqMarketValue = marketValue;
     if (isUnrelatedCounterparty(acqKind) && form.acqJustifiableReason) body.rpAcqJustifiableReason = form.acqJustifiableReason;

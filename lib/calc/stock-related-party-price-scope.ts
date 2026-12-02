@@ -13,9 +13,12 @@
  * - 단건(`lotsMode` single)만 — 분할·다건 lot은 양도가액·취득가액을 lot별로 나누는 구조라 조정값을 어느 lot에 넣을지 정하는 안분이 된다.
  * - 양도측은 실지거래가액(`transferPriceMode === "actual"`) — 교환 양도는 거래대가가 하나의 가격이 아니다.
  * - 취득측은 취득원인이 매매이고 실지거래가액 모드일 때만 — 영 §163⑩은 «실지거래가액»(법 §97①1호 가목)에 더하는 규정이다.
- * - 상장주식의 증권시장(장내) 거래는 상대방이 누구든 막는다 — 상증법 시행령 §26①2호 가목이 증권시장에서 거래된 상장주식을
- *   §35 대상에서 빼고(시간외시장 제외), 나목이 다자간매매체결회사 거래 일부를 뺀다. 엔진의 `isOnMarketTransaction`은
- *   정규장·시간외시장·다자간매매체결회사를 구분하지 못해(V-26) 장내 전체를 막는다. 장외(`false`)는 §35 대상이다.
+ * - 상장주식의 증권시장 거래는 **거래 한 건마다 그 거래의 장소**로 막는다 — 상증법 시행령 §26①2호 가목이 증권시장에서 거래된
+ *   상장주식을 §35 대상에서 빼고(영 §33②1호의 시간외시장 — 상증칙 §10의6: 시간외대량매매, 당일 종가 매매 제외 — 은 제외), 나목이 다자간매매체결회사 거래 일부를 뺀다.
+ *   · 양도측: 양도 거래 장소(`isOnMarketTransaction`) — 시간외시장을 구분하지 못해(V-26) 장내 전체를 막는다. 장외(`false`)는 §35 대상이다.
+ *   · 취득측: **취득 거래 장소(`rpAcqVenue`)** — 정규장(시간외 종가·단일가 포함)·시간외대량매매(당일 종가 제외)·다자간매매체결회사·장외로 구분해 입력받는다.
+ *     정규장은 막고, 시간외대량매매·장외는 허용하며, 다자간매매체결회사는 2026.2.27. 이후 취득이면 나목의 매매가격 결정방법을 구분하지 못해 막고 그 전 취득은 허용한다. 미선택은 막는다(자동 채움 없음).
+ *   양도 장소와 취득 장소는 서로 영향을 주지 않는다(코스피 주식을 장외로 취득해 장내에서 양도하면 취득측만 §35 대상).
  *
  * ## 3중 패턴 — 상대방 미지정(undefined)은 `"none"`이다 (⑫ · 엔진 · ⑧ 모두 `?? "none"`)
  */
@@ -27,6 +30,7 @@ import {
   type RelatedPartyPriceEvaluation as RealEstateEvaluation,
 } from "@/lib/calc/related-party-price-scope";
 import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
+import { isAtsClauseNaApplicable, isListedStockMarketType } from "@/lib/tax-engine/stock-transfer/stock-related-party-acq-venue";
 import {
   adjustRelatedPartyPrice,
   relatedPartyCounterpartyOf,
@@ -41,6 +45,9 @@ export type StockRelatedPartyStructureCode =
   | "lots"
   | "burdened_gift"
   | "listed_on_market"
+  | "acq_venue_required"
+  | "acq_listed_regular"
+  | "acq_listed_ats"
   | "exchange"
   | "price_not_integer"
   | "acq_cause"
@@ -52,7 +59,13 @@ export const STOCK_RELATED_PARTY_STRUCTURE_MESSAGES: Record<StockRelatedPartyStr
   lots: "분할·다건 매수·매도(lot) 입력은 양도가액·취득가액을 lot별로 나누는 구조라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   burdened_gift: "부담부증여 양도는 채무 인수분만 양도로 보는 구조라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   listed_on_market:
-    `증권시장에서 거래된 상장주식은 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2}에 따라 상증법 §35 대상이 아닙니다(시간외시장·다자간매매체결회사 거래는 대상일 수 있으나 이 계산기에서 구분하지 못해 자동 적용하지 않습니다) — 확인이 필요합니다`,
+    `증권시장에서 양도한 상장주식은 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2}에 따라 상증법 §35 대상이 아닙니다(시간외대량매매·다자간매매체결회사 거래는 대상일 수 있으나 양도 거래 장소는 구분하지 못해 자동 적용하지 않습니다) — 확인이 필요합니다`,
+  acq_venue_required:
+    `상장주식은 취득 거래 장소(정규장·시간외대량매매·다자간매매체결회사·장외)를 선택하세요 — ${RELATED_PARTY_PRICE.INH_DECREE26_1_2}는 증권시장에서 거래된 상장주식(시간외대량매매 제외)을 상증법 §35 대상에서 뺍니다`,
+  acq_listed_regular:
+    `증권시장에서 취득한 상장주식(정규장 · 시간외 종가·단일가 매매 · 당일 종가 시간외대량매매)은 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2} 가목에 따라 상증법 §35 대상이 아니라 취득가액 가산을 적용하지 않습니다 — 당일 종가가 아닌 시간외대량매매나 장외에서 취득했다면 취득 거래 장소를 바꾸세요`,
+  acq_listed_ats:
+    `2026.2.27. 이후 다자간매매체결회사를 통해 취득한 상장주식은 매매가격 결정방법에 따라 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2} 나목으로 상증법 §35 대상에서 빠질 수 있으나 이 계산기에서 구분하지 못해 자동 적용하지 않습니다 — 확인이 필요합니다`,
   exchange: "교환 양도(부동산·채무면제·현금 합계)는 거래대가가 하나의 가격이 아니라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   price_not_integer: "특수관계인 가격 조정은 거래대가가 원 단위 정수로 정해질 때만 지원합니다",
   acq_cause: "취득가액 가산(영 §163⑩)은 취득원인이 매매일 때만 지원합니다 — 상속·증여·이월과세·합병분할·증자 취득은 자동 적용하지 않습니다",
@@ -64,9 +77,12 @@ export const STOCK_RELATED_PARTY_STRUCTURE_MESSAGES: Record<StockRelatedPartyStr
 export const STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE =
   "특수관계인 가격 조정(소득세법 §96③·시행령 §163⑩)은 국내 주식 단건 계산에서만 지원합니다 — 다종목 합산·국외주식·국외전출세는 지원하지 않습니다";
 
+/** 이 파일이 더하는 본문 키 — 취득 거래 장소(상장주식 취득측 한정). 부동산과 공유하는 `RELATED_PARTY_PRICE_BODY_KEYS`에는 없다 */
+export type StockRelatedPartyBodyKey = RelatedPartyBodyKey | "rpAcqVenue";
+
 export interface StockRelatedPartyScopeIssue {
   /** 본문 키(⑫ path · ⑧ 필드) */
-  path: RelatedPartyBodyKey;
+  path: StockRelatedPartyBodyKey;
   message: string;
   /** 구조 차단이면 구조 코드, leaf의 범위 밖이면 leaf 코드 */
   code: StockRelatedPartyStructureCode | RelatedPartyUnsupportedCode;
@@ -107,7 +123,7 @@ export function stockContractAcquisitionPrice(b: Body): number {
   return b.acquisitionActualInputMode === "total" ? num(b.acquisitionTotalPrice) : num(b.perShareAcquisitionPrice) * num(b.shareCount);
 }
 
-/** 양쪽 공통 — 단건이고 상장 장내 거래가 아닌가. 아니면 첫 이유. */
+/** 양쪽 공통 — 단건인가. 아니면 첫 이유. 상장 거래 장소는 양도·취득이 각자 판정한다(양도 `listed_on_market` · 취득 `rpAcqVenue`). */
 export function stockRelatedPartyCommonStructureIssue(b: Body): StockRelatedPartyStructureIssue | null {
   if (
     nonEmpty(b.acquisitionLots) ||
@@ -118,28 +134,51 @@ export function stockRelatedPartyCommonStructureIssue(b: Body): StockRelatedPart
   )
     return issue("lots");
   if (present(b.burdenedGiftValuationAmount)) return issue("burdened_gift");
-  const listed = b.marketType === "kospi" || b.marketType === "kosdaq" || b.marketType === "konex";
-  if (listed && b.isOnMarketTransaction !== false) return issue("listed_on_market");
   return null;
 }
 
-/** 양도측 전용 — 실지거래가액 양도이고 정수인가. */
+/** 양도측 전용 — 상장주식을 증권시장(양도 거래 장소 장내)에서 양도하지 않았고, 실지거래가액 양도이며 정수인가. */
 export function stockRelatedPartySaleStructureIssue(b: Body): StockRelatedPartyStructureIssue | null {
+  if (isListedStockMarketType(b.marketType) && b.isOnMarketTransaction !== false) return issue("listed_on_market");
   if (b.transferPriceMode === "exchange") return issue("exchange");
   if (!Number.isSafeInteger(stockContractTransferPrice(b))) return issue("price_not_integer");
   return null;
 }
 
-/** 취득측 전용 — 취득원인이 매매이고 실지거래가액 모드이며 실제 대가가 있는가. */
-export function stockRelatedPartyAcquisitionStructureIssue(b: Body): StockRelatedPartyStructureIssue | null {
+/** 취득측 전용 ① — 취득원인이 매매이고 실지거래가액 모드인가(정적 구조). */
+export function stockRelatedPartyAcquisitionStaticIssue(b: Body): StockRelatedPartyStructureIssue | null {
   const cause = b.acquisitionCause;
   // `acquisitionCauseDetail`(증자 취득 등 폼 전용 값)은 ④가 매매로 매핑해 보내도 상대방과의 거래가 아니다 — 값이 오면 막는다
   if ((cause !== undefined && cause !== "purchase") || present(b.acquisitionCauseDetail)) return issue("acq_cause");
   if (b.acquisitionMode !== undefined && b.acquisitionMode !== "actual") return issue("acq_mode");
+  return null;
+}
+
+/**
+ * 취득측 전용 ② — 상장주식 **취득 거래 장소**(`rpAcqVenue`). 비상장·기타자산은 묻지 않는다(값이 와도 무시 — inert).
+ * 미선택 → `acq_venue_required` · 정규장 → `acq_listed_regular` · 다자간매매체결회사 → `acq_listed_ats`(나목이 생긴 2026.2.27. 이후 취득만 — 그 전 취득은 장외와 같이 통과) · 시간외대량매매·장외 → 통과.
+ * 모르는 값은 «미선택»과 같이 막는다(⑫ Zod enum이 먼저 거른다).
+ */
+export function stockRelatedPartyAcquisitionVenueIssue(b: Body): StockRelatedPartyStructureIssue | null {
+  if (!isListedStockMarketType(b.marketType)) return null;
+  const v = b.rpAcqVenue;
+  if (v === "regular") return issue("acq_listed_regular");
+  if (v === "ats") return isAtsClauseNaApplicable(dateOrNull(b.acquisitionDate)) ? issue("acq_listed_ats") : null;
+  if (v === "after_hours" || v === "otc") return null;
+  return issue("acq_venue_required");
+}
+
+/** 취득측 전용 ③ — 실제 대가(취득가액)가 정수로 있는가. 입력 미완료일 때의 일시적 차단이다. */
+export function stockRelatedPartyAcquisitionPriceIssue(b: Body): StockRelatedPartyStructureIssue | null {
   const price = stockContractAcquisitionPrice(b);
   if (!Number.isSafeInteger(price)) return issue("price_not_integer");
   if (price <= 0) return issue("acq_price_required");
   return null;
+}
+
+/** 취득측 정적 구조 + 대가 — 거래 장소(`rpAcqVenue`)는 따로 판정한다(칸이 달라 오류가 가리키는 곳이 다르다). */
+export function stockRelatedPartyAcquisitionStructureIssue(b: Body): StockRelatedPartyStructureIssue | null {
+  return stockRelatedPartyAcquisitionStaticIssue(b) ?? stockRelatedPartyAcquisitionPriceIssue(b);
 }
 
 function dateOrNull(v: unknown): Date | null {
@@ -192,8 +231,11 @@ export function evaluateStockRelatedPartyPrice(b: Body): RelatedPartyPriceEvalua
 
   if (acqCp !== "none") {
     const tradeDate = dateOrNull(b.acquisitionDate);
-    const structure = common ?? stockRelatedPartyAcquisitionStructureIssue(b);
-    if (structure) out.issues.push({ path: "rpAcqCounterparty", ...structure });
+    // 순서: 단건 → 취득원인·모드(정적) → 취득 거래 장소 → 대가. 장소 오류는 장소 칸(`rpAcqVenue`)을 가리킨다.
+    const staticIssue = common ?? stockRelatedPartyAcquisitionStaticIssue(b);
+    const venue = staticIssue ? null : stockRelatedPartyAcquisitionVenueIssue(b);
+    const structure = staticIssue ?? venue ?? stockRelatedPartyAcquisitionPriceIssue(b);
+    if (structure) out.issues.push({ path: venue ? "rpAcqVenue" : "rpAcqCounterparty", ...structure });
     else if (tradeDate) {
       const r = adjustRelatedPartyPrice({
         side: "purchase",

@@ -24,9 +24,9 @@ import {
 
 export interface StockRelatedPartyFormView {
   scope: StockRelatedPartyFormScope;
-  /** `open`일 때만 — 상대방을 고른 쪽의 평가(미리보기 echo · ⑧ issues). 그 밖은 null */
+  /** `hidden`이 아닐 때만 — 상대방을 고른 쪽의 평가(미리보기 echo · ⑧ issues). `listed_regular`(상장 + 양도 장내)면 양도측 키를 싣지 않아 취득측만 평가된다. 그 밖은 null */
   evaluation: RelatedPartyPriceEvaluation | null;
-  /** `open`일 때만 — 상대방을 고르지 않아도 알 수 있는 구조 차단(교환 양도·lot 취득 등). 없으면 null */
+  /** `hidden`이 아닐 때만 — 상대방을 고르지 않아도 알 수 있는 구조 차단(교환 양도·lot 취득 등). 없으면 null. 취득 거래 장소(`rpAcqVenue`)는 포함하지 않는다 — `evaluation.issues`가 말한다 */
   saleStructure: StockRelatedPartyStructureIssue | null;
   acqStructure: StockRelatedPartyStructureIssue | null;
 }
@@ -36,7 +36,7 @@ const TRANSIENT_CODES = new Set<StockRelatedPartyStructureIssue["code"]>(["price
 
 export function evaluateStockRelatedPartyForm(form: StockTransferFormData): StockRelatedPartyFormView {
   const scope = stockRelatedPartyFormScope(form);
-  if (scope !== "open") return { scope, evaluation: null, saleStructure: null, acqStructure: null };
+  if (scope === "hidden") return { scope, evaluation: null, saleStructure: null, acqStructure: null };
   const body = buildStockTransferApiBody(form);
   const common = stockRelatedPartyCommonStructureIssue(body);
   return {
