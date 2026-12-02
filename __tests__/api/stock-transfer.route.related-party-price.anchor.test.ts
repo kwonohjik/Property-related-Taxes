@@ -344,6 +344,17 @@ describe("A-S7~A-S9 · 구조 차단 — 조용히 무시하지 않는다(⑫ 40
     expect(withVenue.acquisitionPrice).toBe(350_000_000);
     await ok({ ...LISTED, rpAcqVenue: "regular" }); // 취득 상대방 없음 — 장소만 와도 조정을 평가하지 않는다
   });
+  it("A-S7d 특수관계법인 취득(영 §163⑩2호) — 상장 정규장·장소 미선택이어도 200: 취득가액 = 대가 1억 + 소득처분 2천만 = 120,000,000 · 같은 조건 개인은 400(rpAcqVenue)", async () => {
+    const corp = { ...LISTED, ...RP_C, rpAcqCounterparty: "related_corp", rpAcqMarketValue: undefined, rpAcqGiftTaxed: undefined, rpAcqCorpDisposition: "yes", rpAcqCorpDispositionAmount: 20_000_000 };
+    for (const venue of [undefined, "regular", "otc"] as const) {
+      const r = await ok({ ...corp, rpAcqVenue: venue });
+      expect(r.acquisitionPrice).toBe(120_000_000);
+      expect(r.relatedPartyPriceAdjustment.purchase).toMatchObject({ basis: "163_10_2", disposalAdjustment: 20_000_000 });
+      expect(r.relatedPartyPriceAdjustment.acqVenue).toBeUndefined();
+    }
+    await rejected({ ...LISTED, ...RP_C, rpAcqVenue: "regular" }, "rpAcqVenue", "정규장");
+    await rejected({ ...LISTED, ...RP_C, rpAcqCounterparty: "unrelated_corp", rpAcqJustifiableReason: "none", rpAcqVenue: "regular" }, "rpAcqVenue", "정규장");
+  });
   it("A-S7 상장주식 장외 양도(isOnMarketTransaction=false)는 §35 대상 — 허용", async () => {
     const r = await ok({ ...LISTED, isOnMarketTransaction: false, perShareTransferPrice: 1_000_000, ...RP_Y });
     expect(r.transferPrice).toBe(650_000_000);

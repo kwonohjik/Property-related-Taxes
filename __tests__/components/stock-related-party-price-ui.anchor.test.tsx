@@ -130,6 +130,21 @@ describe("⑤ 취득 거래 장소 — 상장 3시장 + 취득 상대방을 고�
     expect(screen.getByTestId("rp-purchase-market-value")).toBeTruthy();
     expect(screen.queryByTestId("rp-purchase-venue-error")).toBeNull();
   });
+  it("특수관계법인 선택 → 장소 칸을 숨기고(정규장이 남아 있어도) 시가(선택)·소득처분 칸이 바로 열린다 — 영 §163⑩2호는 §35와 무관", () => {
+    const corp: Partial<StockTransferFormData> = { ...L, acqRelatedKind: "related_corp", acqTradeVenue: "regular" };
+    const { rerender } = render(<RelatedPartyPriceBlock side="purchase" form={form(corp)} onChange={vi.fn()} />);
+    expect(screen.queryByTestId("rp-purchase-venue")).toBeNull();
+    expect(screen.queryByTestId("rp-purchase-venue-error")).toBeNull();
+    expect(screen.getByTestId("rp-purchase-market-value")).toBeTruthy();
+    expect(screen.getByTestId("rp-purchase-corp-disposition")).toBeTruthy();
+    // 다른 상대방으로 바꾸면 장소 칸이 다시 나오고 남은 정규장 값이 정본 문구로 막는다(불변)
+    rerender(<RelatedPartyPriceBlock side="purchase" form={form({ ...corp, acqRelatedKind: "related_person" })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-venue")).toBeTruthy();
+    expect(screen.getByTestId("rp-purchase-venue-error").textContent).toBe(STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.acq_listed_regular);
+    expect(screen.queryByTestId("rp-purchase-market-value")).toBeNull();
+    rerender(<RelatedPartyPriceBlock side="purchase" form={form({ ...corp, acqRelatedKind: "unrelated_corp" })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-venue")).toBeTruthy();
+  });
   it("비상장은 장소를 묻지 않는다 — 시가 칸이 바로 보인다", () => {
     render(<RelatedPartyPriceBlock side="purchase" form={form({ ...C, acqTradeVenue: "" })} onChange={vi.fn()} />);
     expect(screen.queryByTestId("rp-purchase-venue")).toBeNull();

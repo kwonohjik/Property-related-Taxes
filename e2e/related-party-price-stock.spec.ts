@@ -14,6 +14,7 @@
  *
  *   SV. 상장 코스피 대주주 · **장외로 취득**(취득 거래 장소) + 장내 양도 → 취득가액 3.5억(교재 C 수치)
  *       정규장 취득을 고르면 취득측만 막힌다(양도 거래 장소와 무관 — 상증령 §26①2호).
+ *   SW. 상장 코스피 · 취득 상대방이 **특수관계법인** + 법인세법 §67 소득처분 2천만 → 장소를 묻지 않고(정규장이 남아 있어도 보내지 않음) 취득가액 1.2억(영 §163⑩2호 — §35 무관)
  *
  * 실행: E2E_PORT=3317 npx playwright test e2e/related-party-price-stock.spec.ts
  */
@@ -183,5 +184,36 @@ test.describe("주식 양도세 — 특수관계인 가격 조정", () => {
       "취득가액 350,000,000 = 거래대가 100,000,000 + 증여재산가액 250,000,000",
     );
     await expect(page.getByTestId("rp-result-acq-venue")).toContainText("장외(증권시장 밖)");
+  });
+
+  test("SW: 상장 코스피 — 특수관계법인 취득은 장소를 묻지 않는다(정규장이 남아 있어도 body에 없음) · 소득처분 2천만 → 취득가액 1.2억", async ({ page }) => {
+    test.setTimeout(120_000);
+    await toStep2Listed(page);
+
+    // 개인 상대방 + 정규장 → 막힌다(불변)
+    await page.getByTestId("rp-purchase-kind").getByRole("radio", { name: /특수관계인\(개인\)/ }).click();
+    await page.getByTestId("rp-purchase-venue").getByRole("radio", { name: "증권시장 정규장" }).click();
+    await expect(page.getByTestId("rp-purchase-venue-error")).toContainText("상증령 §26①2호");
+
+    // 특수관계법인으로 바꾸면 장소 칸이 사라지고 시가(선택)·소득처분 칸이 열린다
+    await page.getByTestId("rp-purchase-kind").getByRole("radio", { name: /특수관계법인/ }).click();
+    await expect(page.getByTestId("rp-purchase-venue")).toHaveCount(0);
+    await expect(page.getByTestId("rp-purchase-venue-error")).toHaveCount(0);
+    await page.getByTestId("rp-purchase-corp-disposition").getByRole("radio", { name: "있음" }).click();
+    const amount = page.getByTestId("rp-purchase-corp-amount");
+    await amount.fill("20000000");
+    await amount.press("Tab");
+    await expect(page.getByTestId("rp-purchase-block")).toContainText("조정 후 취득가액 120,000,000");
+
+    const { body, result } = await calculate(page);
+
+    // ④⑬ — 장소 키는 없고 소득처분 키만 실린다
+    expect(collectRp(body)).toEqual({ rpAcqCounterparty: "related_corp", rpAcqCorpDisposition: "yes", rpAcqCorpDispositionAmount: 20_000_000 });
+    // ⑭ 엔진 결과
+    expect(result.acquisitionPrice).toBe(120_000_000);
+    const echo = result.relatedPartyPriceAdjustment as { purchase: { applied: boolean; basis: string; disposalAdjustment: number }; acqVenue?: string };
+    expect(echo.purchase).toMatchObject({ applied: true, basis: "163_10_2", disposalAdjustment: 20_000_000 });
+    expect(echo.acqVenue).toBeUndefined();
+    await expect(page.getByTestId("rp-result-acq-venue")).toHaveCount(0);
   });
 });

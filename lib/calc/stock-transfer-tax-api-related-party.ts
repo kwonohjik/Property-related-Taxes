@@ -23,9 +23,13 @@ import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
 
 export type StockRelatedPartyFormScope = "hidden" | "listed_regular" | "open";
 
-/** 상장 3시장인가 — 취득 거래 장소를 묻는 조건(⑤ 노출 · ④ 전송이 같은 술어를 쓴다) */
+/**
+ * 상장 3시장 + 취득 상대방이 §35 대상일 수 있는 쪽(개인·비특수 개인·비특수 법인)인가 — 취득 거래 장소를 묻는 조건(⑤ 노출 · ④ 전송이 같은 술어를 쓴다).
+ * 특수관계법인(영 §163⑩2호 — 법인세법 §67 소득처분 가산)은 §35와 무관해 묻지 않는다 — 숨은 값은 ④가 싣지 않고 ⑫·엔진도 무시한다.
+ */
 export function stockAsksAcqTradeVenue(form: StockTransferFormData): boolean {
-  return isListedStockMarketType(form.marketType) && (form.acqRelatedKind || "none") !== "none";
+  const kind = form.acqRelatedKind || "none";
+  return isListedStockMarketType(form.marketType) && kind !== "none" && kind !== "related_corp";
 }
 
 /** 폼 수준 노출 범위 — body 구조 판정(`stockRelatedParty*StructureIssue`)과 별개의 «섹션을 아예 그리는가» 기준 */
