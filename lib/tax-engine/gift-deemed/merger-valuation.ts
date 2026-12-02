@@ -15,16 +15,40 @@ function majorInCompany(owned: number, total: number, faceValuePerShare: number 
   return safeMultiply(owned, faceValuePerShare) >= MAJOR_FACE_VALUE_THRESHOLD;
 }
 
+/** 환산비로 교부받는 주식수 — 1주 미만 버림. 환산비가 없거나 0이면 계산 불가(undefined) */
+function exchangedShares(shares: number, ratio: { numer: number; denom: number } | undefined): number | undefined {
+  if (!ratio || !(ratio.numer > 0 && ratio.denom > 0)) return undefined;
+  return safeMultiplyThenDivide(shares, ratio.numer, ratio.denom);
+}
+
+/** 신설합병 — 신설법인 합병 후 보유 기준 §28② 판정. 주식수·환산비가 없으면 판정 불가(undefined) */
+function majorInNewCompany(
+  sh: MergerShareholders,
+  k: MergerShareholders["overvalued"][number],
+  sameUnder: MergerShareholders["undervalued"][number] | undefined,
+  postTotal: number | undefined,
+): boolean | undefined {
+  if (!(postTotal !== undefined && postTotal > 0)) return undefined;
+  const fromOver = exchangedShares(k.shares, sh.exchangeRatio);
+  const fromUnder = sameUnder ? exchangedShares(sameUnder.shares, sh.underExchangeRatio) : 0;
+  if (fromOver === undefined || fromUnder === undefined) return undefined;
+  return majorInCompany(fromOver + fromUnder + (k.newCompanyRelatedShares ?? 0), postTotal, sh.newCompanyFaceValuePerShare);
+}
+
 /**
  * 「상증법」§38① · 「상증령」§28② — 매트릭스 수증자가 대주주등인지.
  * §38①은 「소멸하거나 흡수되는 법인 **또는** 신설되거나 존속하는 법인」의 대주주등을 과세하므로
  * 과대평가법인 또는 (동일인이 있으면) 과소평가법인 어느 한쪽에서 대주주등이면 대주주등이다(합병 전 보유 기준).
  * 지분·액면가 모두 본인 + 같은 법인 특수관계인 주식수로 판정한다(사용자 결정 2026-12-02 — 「포함하여」가 두 기준에 걸린다).
- * 반환: true 대주주등 · false 아님(확정) · undefined 액면가 미입력으로 판정 불가(⑧·Zod가 막는다 — 엔진은 제외하지 않는다).
+ * 신설합병(`isNewCompanyMerger`)이면 신설법인에서도 판정한다 — 합병 후 본인 주식수 = 과대평가법인 교부분 +
+ * (동일인이면) 과소평가법인 교부분(각각 1주 미만 버림 — 교부주식수 산정과 같은 방식) + 신설법인 특수관계인 주식수,
+ * 분모 = 합병 후 신설법인 주식수(`postMergerTotalShares`). 흡수합병 존속법인은 합병 전 보유로만 본다(사용자 결정 2026-12-02).
+ * 반환: true 대주주등 · false 아님(확정) · undefined 판정 입력 부족(⑧·Zod가 막는다 — 엔진은 제외하지 않는다).
  */
 export function judgeMergerRecipientMajor(
   sh: MergerShareholders,
   k: MergerShareholders["overvalued"][number],
+  postMergerTotalShares?: number,
 ): boolean | undefined {
   const overTotal = sh.overvalued.reduce((s, x) => s + x.shares, 0);
   const legs = [majorInCompany(k.shares + (k.relatedShares ?? 0), overTotal, sh.overFaceValuePerShare)];
@@ -33,6 +57,7 @@ export function judgeMergerRecipientMajor(
     const underTotal = sh.undervalued.reduce((s, x) => s + x.shares, 0);
     legs.push(majorInCompany(sameUnder.shares + (sameUnder.relatedShares ?? 0), underTotal, sh.underFaceValuePerShare));
   }
+  if (sh.isNewCompanyMerger) legs.push(majorInNewCompany(sh, k, sameUnder, postMergerTotalShares));
   if (legs.includes(true)) return true;
   if (legs.includes(undefined)) return undefined;
   return false;

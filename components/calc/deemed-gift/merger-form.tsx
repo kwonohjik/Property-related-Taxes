@@ -14,7 +14,7 @@ type SetFn = (patch: Partial<DeemedFormState>) => void;
 type Props = { form: DeemedFormState; set: SetFn };
 
 /** 합병 주주 구성 행 편집 (과대평가·과소평가 법인 공용). id=name 매칭. */
-type ShRow = { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string; relatedShares?: string };
+type ShRow = { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string; relatedShares?: string; newCompanyRelatedShares?: string };
 function ShareholderRows({
   label,
   hint,
@@ -23,6 +23,7 @@ function ShareholderRows({
   onChange,
   testIdPrefix,
   forProfitToggle = false,
+  newCompanyRelated = false,
 }: {
   label: string;
   hint: string;
@@ -32,6 +33,8 @@ function ShareholderRows({
   testIdPrefix: string;
   /** 수증자(과대평가) 행에만 — 증여자 행에 두면 켜도 엔진이 읽지 않는 거짓 입력 경로가 된다 */
   forProfitToggle?: boolean;
+  /** 신설합병 수증자 행에만 — 신설법인 합병 후 특수관계인 주식수(§28② 신설법인 판정) */
+  newCompanyRelated?: boolean;
 }) {
   const border = tone === "emerald" ? "border-emerald-200 bg-emerald-50/40 dark:bg-emerald-950/40" : "border-rose-200 bg-rose-50/40 dark:bg-rose-950/40";
   const text = tone === "emerald" ? "text-emerald-700 dark:text-emerald-300" : "text-rose-700 dark:text-rose-300";
@@ -51,7 +54,7 @@ function ShareholderRows({
               data-testid={`${testIdPrefix}-name-${i}`}
             />
             <div className="flex-1">
-              <CurrencyInput label="주식수" hideLabel value={r.shares} onChange={(v) => update(i, { shares: v })} placeholder="합병 전 주식수" data-testid={`${testIdPrefix}-shares-${i}`} />
+              <CurrencyInput label="주식수" hideLabel value={r.shares} onChange={(v) => update(i, { shares: v })} hideUnit placeholder="합병 전 주식수" data-testid={`${testIdPrefix}-shares-${i}`} />
             </div>
             <button
               type="button"
@@ -71,6 +74,17 @@ function ShareholderRows({
             data-testid={`${testIdPrefix}-related-${i}`}
             hint="대주주등 판정(지분 1%·액면가액 3억원)에만 본인 주식수에 더합니다 — 특수관계인이 위 목록에 있어도 그 주식수를 여기 적습니다"
           />
+          {newCompanyRelated && (
+            <CurrencyInput
+              label="신설법인 특수관계인 보유 주식수 (합병 후 · §28② · 선택)"
+              value={r.newCompanyRelatedShares ?? ""}
+              onChange={(v) => update(i, { newCompanyRelatedShares: v })}
+              hideUnit
+              placeholder="특수관계인 주식수"
+              data-testid={`${testIdPrefix}-newco-related-${i}`}
+              hint="신설법인 대주주등 판정에만 이 주주의 합병 후 주식수(교부 환산)에 더합니다"
+            />
+          )}
           {/* 「상증법」§2 9호·§4의2①·③ — 영리법인 수증자는 납세의무자가 아니다. 이 행의 과세분만 빠진다 */}
           {/* §43²·영 §32의4 3호 — 수증자별 3억 판정이라 행마다 1년 이내 합병 이익 합계를 받는다 */}
           {forProfitToggle && (
@@ -183,7 +197,7 @@ export function MergerFields({ form, set }: Props) {
           )}
           {!useSh && (
             <>
-              <CurrencyInput label="과대평가법인 합병 전 주식수" value={form.mrgPreShares} onChange={(v) => set({ mrgPreShares: v })} placeholder="합병 전 주식수" />
+              <CurrencyInput label="과대평가법인 합병 전 주식수" value={form.mrgPreShares} onChange={(v) => set({ mrgPreShares: v })} hideUnit placeholder="합병 전 주식수" />
               <CurrencyInput label="교부받은 주식수 (과대평가법인 주주)" value={form.mrgExchangedShares} onChange={(v) => set({ mrgExchangedShares: v })} placeholder="교부받은 주식수" />
             </>
           )}
@@ -192,7 +206,7 @@ export function MergerFields({ form, set }: Props) {
             <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-2 dark:bg-emerald-950/40">
               <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">합병 후 1주당 평가가액 — 단순평균액 (§28⑤)</p>
               <CurrencyInput label="과소평가(반대)법인 1주당 평가가액" value={form.mrgUnderSharePrice} onChange={(v) => set({ mrgUnderSharePrice: v })} placeholder="1주당 평가가액 (원)" data-testid="mrg-under-price" />
-              <CurrencyInput label="합병 후 존속법인 주식수 (합병비율 반영)" value={form.mrgPostMergerTotalShares} onChange={(v) => set({ mrgPostMergerTotalShares: v })} placeholder="합병 후 주식수" data-testid="mrg-post-total" />
+              <CurrencyInput label="합병 후 존속법인 주식수 (합병비율 반영)" value={form.mrgPostMergerTotalShares} onChange={(v) => set({ mrgPostMergerTotalShares: v })} hideUnit placeholder="합병 후 주식수" data-testid="mrg-post-total" />
               <ToggleCard tone="emerald" checked={form.mrgIsListed} onCheckedChange={(v) => set({ mrgIsListed: v })} title="상장법인" description="합병등기일 후 2개월 종가평균과 단순평균액 중 작은 금액 적용">
                 <CurrencyInput label="합병등기일 후 2개월 종가평균" value={form.mrgListedPostAvgPrice} onChange={(v) => set({ mrgListedPostAvgPrice: v })} placeholder="종가평균 (원)" />
               </ToggleCard>
@@ -216,8 +230,8 @@ export function MergerFields({ form, set }: Props) {
                 }
               >
                 <CurrencyInput label="과소평가(반대)법인 1주당 평가가액" value={form.mrgUnderSharePrice} onChange={(v) => set({ mrgUnderSharePrice: v })} placeholder="1주당 평가가액 (원)" />
-                <CurrencyInput label="과소평가법인 합병 전 주식수" value={form.mrgUnderPreShares} onChange={(v) => set({ mrgUnderPreShares: v })} placeholder="합병 전 주식수" />
-                <CurrencyInput label="합병 후 존속법인 주식수 (합병비율 반영)" value={form.mrgPostMergerTotalShares} onChange={(v) => set({ mrgPostMergerTotalShares: v })} placeholder="합병 후 주식수" />
+                <CurrencyInput label="과소평가법인 합병 전 주식수" value={form.mrgUnderPreShares} onChange={(v) => set({ mrgUnderPreShares: v })} hideUnit placeholder="합병 전 주식수" />
+                <CurrencyInput label="합병 후 존속법인 주식수 (합병비율 반영)" value={form.mrgPostMergerTotalShares} onChange={(v) => set({ mrgPostMergerTotalShares: v })} hideUnit placeholder="합병 후 주식수" />
                 <ToggleCard tone="emerald" checked={form.mrgIsListed} onCheckedChange={(v) => set({ mrgIsListed: v })} title="상장법인" description="합병등기일 후 2개월 종가평균과 단순평균액 중 작은 금액 적용">
                   <CurrencyInput label="합병등기일 후 2개월 종가평균" value={form.mrgListedPostAvgPrice} onChange={(v) => set({ mrgListedPostAvgPrice: v })} placeholder="종가평균 (원)" />
                 </ToggleCard>
@@ -231,9 +245,9 @@ export function MergerFields({ form, set }: Props) {
             <>
               <div className="flex items-center gap-2">
                 <span className="text-xs font-medium text-emerald-700 dark:text-emerald-300">교부 환산비 (과대평가법인 합병전→합병후)</span>
-                <div className="w-16"><CurrencyInput label="분자" hideLabel value={form.mrgExchangeNumer} onChange={(v) => set({ mrgExchangeNumer: v })} data-testid="mrg-ex-numer" /></div>
+                <div className="w-16"><CurrencyInput label="분자" hideLabel hideUnit value={form.mrgExchangeNumer} onChange={(v) => set({ mrgExchangeNumer: v })} data-testid="mrg-ex-numer" /></div>
                 <span className="text-xs">주당</span>
-                <div className="w-16"><CurrencyInput label="분모" hideLabel value={form.mrgExchangeDenom} onChange={(v) => set({ mrgExchangeDenom: v })} data-testid="mrg-ex-denom" /></div>
+                <div className="w-16"><CurrencyInput label="분모" hideLabel hideUnit value={form.mrgExchangeDenom} onChange={(v) => set({ mrgExchangeDenom: v })} data-testid="mrg-ex-denom" /></div>
                 <span className="text-xs">주</span>
               </div>
               <CurrencyInput
@@ -243,7 +257,32 @@ export function MergerFields({ form, set }: Props) {
                 data-testid="mrg-over-face"
                 hint="특수관계인 포함 지분 1% 미만인 수증자가 있으면 필요 — (본인+특수관계인 주식수) × 액면가액이 3억원 이상이면 대주주등"
               />
-              <ShareholderRows label="과대평가(이익측)법인 주주" hint="이익을 얻는 측 — 수증자. 양 법인에 같은 주주명이면 동일인(자기증여 차감)." tone="emerald" rows={form.mrgOverShareholders} onChange={(rows) => set({ mrgOverShareholders: rows })} testIdPrefix="mrg-over" forProfitToggle />
+              {/* 「상증법」§38① 「신설되거나 존속하는 법인의 대주주등」 — 신설법인은 합병 후 보유로만 판정한다(주주 행 칸 직전) */}
+              <ToggleCard
+                lawLinks="상증법"
+                tone="sky"
+                checked={form.mrgIsNewCompanyMerger}
+                onCheckedChange={(v) => set({ mrgIsNewCompanyMerger: v })}
+                title="신설합병 — 신설법인 대주주등도 판정 (§38① · §28②)"
+                description="합병 전 두 법인에서 대주주등이 아니어도, 신설법인의 합병 후 주식(교부 환산)으로 1% 이상 또는 액면가액 3억원 이상이면 대주주등"
+                data-testid="mrg-newco-toggle"
+              >
+                <div className="flex items-center gap-2">
+                  <span className="text-xs font-medium text-sky-700 dark:text-sky-300">과소평가법인 교부 환산비 (합병전→신설법인)</span>
+                  <div className="w-16"><CurrencyInput label="과소평가법인 환산비 분자" hideLabel hideUnit value={form.mrgUnderExchangeNumer} onChange={(v) => set({ mrgUnderExchangeNumer: v })} placeholder="" data-testid="mrg-under-ex-numer" /></div>
+                  <span className="text-xs">주당</span>
+                  <div className="w-16"><CurrencyInput label="과소평가법인 환산비 분모" hideLabel hideUnit value={form.mrgUnderExchangeDenom} onChange={(v) => set({ mrgUnderExchangeDenom: v })} placeholder="" data-testid="mrg-under-ex-denom" /></div>
+                  <span className="text-xs">주</span>
+                </div>
+                <CurrencyInput
+                  label="신설법인 1주당 액면가액 (§28② 대주주등 판정)"
+                  value={form.mrgNewCompanyFaceValuePerShare}
+                  onChange={(v) => set({ mrgNewCompanyFaceValuePerShare: v })}
+                  data-testid="mrg-newco-face"
+                  hint="합병 후 특수관계인 포함 지분이 1% 미만인 수증자가 있으면 필요합니다. 합병 후 존속법인 주식수 칸에는 신설법인 주식수를 적습니다"
+                />
+              </ToggleCard>
+              <ShareholderRows label="과대평가(이익측)법인 주주" hint="이익을 얻는 측 — 수증자. 양 법인에 같은 주주명이면 동일인(자기증여 차감)." tone="emerald" rows={form.mrgOverShareholders} onChange={(rows) => set({ mrgOverShareholders: rows })} testIdPrefix="mrg-over" forProfitToggle newCompanyRelated={form.mrgIsNewCompanyMerger} />
               <CurrencyInput
                 label="과소평가법인 1주당 액면가액 (§28② 대주주등 판정)"
                 value={form.mrgUnderFaceValuePerShare}

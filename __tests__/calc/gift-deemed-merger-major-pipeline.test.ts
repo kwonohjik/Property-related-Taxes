@@ -85,4 +85,56 @@ describe("§28② 대주주등 판정 — 폼부터 엔진까지", () => {
     expect(validateDeemedInput(form)).toBeNull();
     expect(pipeline(form).success).toBe(true);
   });
+
+  const NEWCO_FORM: DeemedFormState = {
+    ...Q06_FORM,
+    mrgIsNewCompanyMerger: true,
+    mrgUnderExchangeNumer: "1",
+    mrgUnderExchangeDenom: "1",
+    mrgNewCompanyFaceValuePerShare: "50000",
+    mrgOverShareholders: [
+      { name: "X", shares: "1125" },
+      { name: "Y", shares: "363" },
+      { name: "Z", shares: "12", newCompanyRelatedShares: "21" },
+    ],
+  };
+
+  it("[PIPE-5] 신설합병 칸은 ④→⑫를 지나 엔진에 닿는다 — Z 4 + 21 = 1% → 과세 80,000,000", () => {
+    expect(validateDeemedInput(NEWCO_FORM)).toBeNull();
+    const parsed = pipeline(NEWCO_FORM);
+    expect(parsed.success).toBe(true);
+    expect(calcDeemedGift(parsed.data as Parameters<typeof calcDeemedGift>[0]).deemedGiftValue).toBe(80_000_000);
+  });
+
+  it("[PIPE-6] 신설합병인데 과소평가법인 환산비가 비면 ⑧ 차단 · ⑫ 400 (같은 문구)", () => {
+    const form: DeemedFormState = { ...NEWCO_FORM, mrgUnderExchangeDenom: "" };
+    const msg = validateDeemedInput(form);
+    expect(msg).toContain("과소평가법인 교부 환산비");
+    const parsed = pipeline(form);
+    expect(parsed.success).toBe(false);
+    expect(parsed.error!.issues.map((i) => i.message)).toContain(msg);
+  });
+
+  it("[PIPE-7] 신설합병인데 신설법인 액면가가 비고 합병 후 1% 미만이면 ⑧ 차단 · ⑫ 400", () => {
+    const form: DeemedFormState = {
+      ...NEWCO_FORM,
+      mrgNewCompanyFaceValuePerShare: "",
+      mrgOverShareholders: [
+        { name: "X", shares: "1125" },
+        { name: "Y", shares: "363" },
+        { name: "Z", shares: "12", newCompanyRelatedShares: "20" },
+      ],
+    };
+    expect(validateDeemedInput(form)).toContain("Z는");
+    expect(pipeline(form).success).toBe(false);
+  });
+
+  it("[PIPE-8] 신설합병 토글을 끄면 남은 신설법인 칸을 싣지 않는다 → Z 제외 · 79,360,000", () => {
+    const form: DeemedFormState = { ...NEWCO_FORM, mrgIsNewCompanyMerger: false };
+    const wire = buildDeemedGiftInput(form) as { shareholders?: Record<string, unknown> & { overvalued: Record<string, unknown>[] } };
+    expect(wire.shareholders!.isNewCompanyMerger).toBeUndefined();
+    expect(wire.shareholders!.overvalued[2].newCompanyRelatedShares).toBeUndefined();
+    const parsed = pipeline(form);
+    expect(calcDeemedGift(parsed.data as Parameters<typeof calcDeemedGift>[0]).deemedGiftValue).toBe(79_360_000);
+  });
 });

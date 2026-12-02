@@ -12,6 +12,8 @@ import { z } from "zod";
 import type { DeemedGiftUnionData } from "./gift-deemed-input";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 import { mergerMajorFaceValueMessage } from "./gift-deemed-required-gates";
+import { mergerUnderRatioValid } from "./gift-deemed-required-gates";
+import { MERGER_UNDER_RATIO_MESSAGE } from "./gift-deemed-required-gates";
 import {
   bondNeedsConversionInputs,
   convertibleStockNeedsRatioInputs,
@@ -123,8 +125,13 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         need(sh.undervalued.some((s) => s.name.trim() !== "" && s.shares > 0), ["shareholders", "undervalued"], "과소평가(증여자측)법인 주주를 1명 이상 입력하세요");
         // 「상증령」§28② — 지분 1% 미만 수증자는 액면가 3억 기준으로 대주주등을 가린다. 액면가가 없으면 엔진이
         //   판정하지 못하고 과세에 남긴다(조용한 과세) ⇒ 판정 불가 행이 있으면 막는다. 판정은 엔진 헬퍼 단일 소스.
+        //   신설합병이면 과소평가법인 교부 환산비가 먼저다(없으면 합병 후 주식수를 못 구해 아래 문구가 엉뚱해진다).
+        if (sh.isNewCompanyMerger && !mergerUnderRatioValid(sh.underExchangeRatio)) {
+          need(false, ["shareholders", "underExchangeRatio"], MERGER_UNDER_RATIO_MESSAGE);
+          break;
+        }
         for (const k of sh.overvalued) {
-          if (k.shares > 0 && judgeMergerRecipientMajor(sh, k) === undefined) {
+          if (k.shares > 0 && judgeMergerRecipientMajor(sh, k, data.postMergerTotalShares) === undefined) {
             need(false, ["shareholders"], mergerMajorFaceValueMessage(k.name));
             break;
           }

@@ -179,13 +179,21 @@ const mergerSchema = z.object({
     .object({
       // 영리법인 표지는 수증자(과대평가) 행에만 — 증여자 행에 두면 그 의미가 없다(엔진도 읽지 않는다)
       overvalued: z.array(
-        mergerShareholderSchema.extend({ isForProfitCorp: z.boolean().optional(), priorSameClauseGain: rowPriorSameClauseGain }),
+        mergerShareholderSchema.extend({
+          isForProfitCorp: z.boolean().optional(),
+          priorSameClauseGain: rowPriorSameClauseGain,
+          newCompanyRelatedShares: z.number().nonnegative().optional(), // 신설합병 — 신설법인 특수관계인 주식수
+        }),
       ),
       undervalued: z.array(mergerShareholderSchema),
       exchangeRatio: z.object({ numer: z.number(), denom: z.number() }),
       // 「상증령」§28② 액면가액 3억 판정 — 1주당 액면가액(법인 단위)
       overFaceValuePerShare: z.number().nonnegative().optional(),
       underFaceValuePerShare: z.number().nonnegative().optional(),
+      // 신설합병 — 신설법인 합병 후 보유 기준 §28② 판정
+      isNewCompanyMerger: z.boolean().optional(),
+      underExchangeRatio: z.object({ numer: z.number(), denom: z.number() }).optional(),
+      newCompanyFaceValuePerShare: z.number().nonnegative().optional(),
     })
     .optional(),
   // Phase C 분할합병 §28⑦

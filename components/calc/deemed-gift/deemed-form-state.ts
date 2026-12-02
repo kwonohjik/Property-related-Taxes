@@ -103,12 +103,17 @@ export interface DeemedFormState extends DeemedPhase3Fields {
   mrgUseShareholders: boolean; // ON 시 주주 테이블 모드 (majorShares 무시·auto 강제)
   // isForProfitCorp — 수증자가 영리법인(「상증법」§2 9호·§4의2①·③). 미지정 = 개인. 증여자측 행에는 없다
   // relatedShares — 같은 법인 특수관계인 보유 주식수(「상증령」§28② 대주주등 판정에만 쓴다)
-  mrgOverShareholders: { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string; relatedShares?: string }[]; // 과대평가(이익측) 법인 주주 · priorSameClauseGain = §43² 1년 이내 합병 이익 합계(매트릭스)
+  // newCompanyRelatedShares — 신설합병일 때 신설법인의 합병 후 특수관계인 보유 주식수(§28② 신설법인 판정)
+  mrgOverShareholders: { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string; relatedShares?: string; newCompanyRelatedShares?: string }[]; // 과대평가(이익측) 법인 주주 · priorSameClauseGain = §43² 1년 이내 합병 이익 합계(매트릭스)
   mrgUnderShareholders: { name: string; shares: string; relatedShares?: string }[]; // 과소평가(증여자측) 법인 주주
   mrgExchangeNumer: string; // 교부 환산비 분자
   mrgExchangeDenom: string; // 교부 환산비 분모
   mrgOverFaceValuePerShare: string; // 과대평가법인 1주당 액면가액(§28② 3억 판정)
   mrgUnderFaceValuePerShare: string; // 과소평가법인 1주당 액면가액(§28② 3억 판정 — 동일인 수증자)
+  mrgIsNewCompanyMerger: boolean; // 신설합병 — 신설법인 합병 후 보유 기준 §28② 판정을 더한다
+  mrgUnderExchangeNumer: string; // 신설합병 — 과소평가법인 교부 환산비 분자
+  mrgUnderExchangeDenom: string; // 신설합병 — 과소평가법인 교부 환산비 분모
+  mrgNewCompanyFaceValuePerShare: string; // 신설합병 — 신설법인 1주당 액면가액
   /** 매트릭스 과세 수증자 선택 (prefill 이관용) — 수증자별 독립 납세의무. 선례는 `ciAllocSelectedDoneeIndex` 주석 */
   mrgSelectedDoneeIndex: number;
   // Phase C 분할합병 §28⑦
@@ -355,6 +360,10 @@ export const INITIAL_DEEMED: DeemedFormState = {
   mrgExchangeDenom: "1",
   mrgOverFaceValuePerShare: "",
   mrgUnderFaceValuePerShare: "",
+  mrgIsNewCompanyMerger: false,
+  mrgUnderExchangeNumer: "",
+  mrgUnderExchangeDenom: "",
+  mrgNewCompanyFaceValuePerShare: "",
   mrgSelectedDoneeIndex: 0,
   mrgIsSplitMerger: false,
   mrgSplitMode: "supplementary",

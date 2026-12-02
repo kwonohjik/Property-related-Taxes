@@ -187,6 +187,8 @@ export interface MergerShareholders {
     priorSameClauseGain?: number;
     /** 「상증령」§28② — 같은 법인(과대평가법인)의 특수관계인 보유 주식수. 대주주등 판정에만 더한다 */
     relatedShares?: number;
+    /** 신설합병 — 신설법인의 합병 후 특수관계인 보유 주식수(「상증령」§28② 신설법인 대주주등 판정에만 더한다) */
+    newCompanyRelatedShares?: number;
   }[];
   /** 과소평가(증여자측) 법인 주주. self·안분의 증여자 풀.
    *  `relatedShares` — 같은 법인(과소평가법인)의 특수관계인 보유 주식수. 동일인 수증자의 대주주등 판정에만 쓴다 */
@@ -197,6 +199,15 @@ export interface MergerShareholders {
   overFaceValuePerShare?: number;
   /** 「상증령」§28② 액면가액 3억 판정 — 과소평가법인 1주당 액면가액(동일인 수증자 판정용) */
   underFaceValuePerShare?: number;
+  /**
+   * 신설합병 — 「상증법」§38① 「신설되거나 존속하는 법인의 대주주등」 중 **신설법인**은 합병 전에 없던 법인이라
+   * 합병 후 보유로만 판정한다(사용자 결정 2026-12-02 — 흡수합병 존속법인은 합병 전 보유로만 판정).
+   */
+  isNewCompanyMerger?: boolean;
+  /** 신설합병 — 과소평가법인 합병전→신설법인 교부 환산비(동일인 수증자의 합병 후 주식수 계산) */
+  underExchangeRatio?: { numer: number; denom: number };
+  /** 신설합병 — 신설법인 1주당 액면가액(§28② 3억 판정) */
+  newCompanyFaceValuePerShare?: number;
 }
 
 /** (8) 증자 §39 — 저가발행(low, ①1호) / 고가발행(high, ①2호) sub-case */

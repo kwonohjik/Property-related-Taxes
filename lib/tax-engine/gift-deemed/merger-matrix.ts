@@ -52,7 +52,7 @@ export function calcMergerMatrix(input: MergerInput): DeemedGiftResult {
       netGain > 0 && (netGain >= ratioThreshold || netGain + (k.priorSameClauseGain ?? 0) >= ABSOLUTE_THRESHOLD);
     // 「상증법」§38① · 「상증령」§28② — 과세 대상은 대주주등뿐이다. 대주주등 아님이 확정된 행만 빠진다
     //   (판정 불가 undefined는 빼지 않는다 — ⑧·Zod가 액면가 입력을 요구한다). 이익·안분은 보존.
-    const notMajorOut = netGain > 0 && judgeMergerRecipientMajor(sh, k) === false;
+    const notMajorOut = netGain > 0 && judgeMergerRecipientMajor(sh, k, input.postMergerTotalShares) === false;
     // 「상증법」§2 9호·§4의2①·③ — 영리법인은 수증자가 아니다. 이 행만 빠지고, 같은 사람이
     // 증여자(undervalued)로서 갖는 몫과 아래 증여자별 안분은 그대로다.
     const forProfitOut = !notMajorOut && meetsThreshold && k.isForProfitCorp === true;

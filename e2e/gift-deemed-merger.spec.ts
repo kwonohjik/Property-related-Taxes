@@ -185,4 +185,20 @@ test.describe("합병 §38 — 평가 보조·주주 매트릭스", () => {
     await expect(page.getByTestId("deemed-error")).toContainText("Z는 특수관계인 포함 지분이 1% 미만");
     await expect(page.getByTestId("deemed-result")).toHaveCount(0);
   });
+
+  // 같은 숫자를 신설합병으로 — 신설법인 2,500주 중 Z 합병 후 4주 + 특수관계인 21주 = 25주(1%) → 대주주등(§38①·§28②)
+  test("신설합병 — Z가 신설법인 합병 후 1%(4주+특수관계인 21주)면 대주주등 → 합계 80,000,000", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "merger");
+    await fillQ06(page, "50000");
+    await page.getByRole("switch", { name: "신설합병 — 신설법인 대주주등도 판정 (§38① · §28②)" }).click();
+    await page.getByTestId("mrg-under-ex-numer").fill("1");
+    await page.getByTestId("mrg-under-ex-denom").fill("1");
+    await page.getByTestId("mrg-newco-face").fill("50000");
+    await page.getByTestId("mrg-over-newco-related-2").fill("21");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("80,000,000");
+    await expect(page.getByTestId("merger-matrix").getByRole("row").filter({ hasText: "Z" })).toContainText("과세");
+  });
 });

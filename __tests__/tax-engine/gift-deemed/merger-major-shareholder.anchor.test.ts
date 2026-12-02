@@ -121,3 +121,62 @@ describe("§28② 수증자별 대주주등 판정 — 교재 문제06", () => {
     expect(r.deemedGiftValue).toBe(19_360_000);
   });
 });
+
+/**
+ * 신설합병 — 「상증법」§38① 「신설되거나 존속하는 법인의 대주주등」 중 신설법인은 합병 후 보유로만 판정한다
+ * (사용자 결정 2026-12-02 — 흡수합병 존속법인은 합병 전 보유만). 문제06 숫자를 신설합병으로 읽어
+ * 신설법인 2,500주 · 1% = 25주. Z 합병 후 본인 = 12 × 1/3 = 4주.
+ */
+describe("§28② 신설합병 — 신설법인 합병 후 보유 기준", () => {
+  const newco = (zRelated: number | undefined, over: Partial<MergerShareholders> = {}) =>
+    q06({ isNewCompanyMerger: true, underExchangeRatio: { numer: 1, denom: 1 }, newCompanyFaceValuePerShare: 50_000, ...over }, [
+      { id: "X", name: "X", shares: 1_125 },
+      { id: "Y", name: "Y", shares: 363 },
+      { id: "Z", name: "Z", shares: 12, newCompanyRelatedShares: zRelated },
+    ]);
+
+  it("[NEW-1] Z 4주 + 신설법인 특수관계인 21주 = 25/2,500 = 1% → 대주주등 → 과세 · 합계 80,000,000", () => {
+    const r = calcMergerGift(newco(21));
+    expect(rec(r, "Z")).toMatchObject({ applied: true, netGain: 640_000 });
+    expect(rec(r, "Z").excludedReason).toBeUndefined();
+    expect(r.deemedGiftValue).toBe(80_000_000);
+  });
+
+  it("[NEW-2] 특수관계인 20주(24/2,500 < 1% · 액면 120만) → 대주주등 아님 → 제외", () => {
+    expect(rec(calcMergerGift(newco(20)), "Z").excludedReason).toBe(NOT_MAJOR_SHAREHOLDER_REASON);
+  });
+
+  it("[NEW-3] 신설합병 토글이 꺼져 있으면 신설법인 칸은 판정에 쓰지 않는다 → 21주여도 제외", () => {
+    expect(rec(calcMergerGift(newco(21, { isNewCompanyMerger: false })), "Z").excludedReason).toBe(NOT_MAJOR_SHAREHOLDER_REASON);
+  });
+
+  it("[NEW-4] 신설법인 액면가 미입력 + 합병 후 1% 미만 → 판정 불가 → 빼지 않는다(⑧·⑫가 막는다)", () => {
+    const z = rec(calcMergerGift(newco(20, { newCompanyFaceValuePerShare: undefined })), "Z");
+    expect(z.excludedReason).toBeUndefined();
+    expect(z.applied).toBe(true);
+  });
+
+  it("[NEW-5] 액면가 3억 — 신설법인 액면 12,500,000 × 24주 = 3억 → 대주주등", () => {
+    expect(rec(calcMergerGift(newco(20, { newCompanyFaceValuePerShare: 12_500_000 })), "Z").applied).toBe(true);
+    expect(rec(calcMergerGift(newco(20, { newCompanyFaceValuePerShare: 12_499_999 })), "Z").excludedReason).toBe(
+      NOT_MAJOR_SHAREHOLDER_REASON,
+    );
+  });
+
+  it("[NEW-6] 동일인의 과소평가법인 주식도 환산해 더한다 — 갑 18주(0.9%) × 1/1 + 4 + 3 = 25 → 대주주등 · 환산비 없으면 판정 불가", () => {
+    const input = newco(3, { underFaceValuePerShare: 5_000 });
+    const sh = input.shareholders!;
+    sh.undervalued = [
+      { id: "A", name: "A", shares: 1_400 },
+      { id: "B", name: "B", shares: 582 },
+      { id: "Z", name: "Z", shares: 18 },
+    ];
+    const z = sh.overvalued[2];
+    expect(judgeMergerRecipientMajor(sh, z, 2_500)).toBe(true);
+    sh.overvalued[2] = { ...z, newCompanyRelatedShares: 2 }; // 24주 → 아님
+    expect(judgeMergerRecipientMajor(sh, sh.overvalued[2], 2_500)).toBe(false);
+    sh.underExchangeRatio = undefined;
+    expect(judgeMergerRecipientMajor(sh, sh.overvalued[2], 2_500)).toBeUndefined();
+    expect(judgeMergerRecipientMajor({ ...sh, underExchangeRatio: { numer: 1, denom: 1 } }, sh.overvalued[2], undefined)).toBeUndefined();
+  });
+});

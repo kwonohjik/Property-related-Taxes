@@ -41,6 +41,9 @@ export function buildMergerShareholders(form: DeemedFormState): MergerShareholde
       ...(s.isForProfitCorp === true && { isForProfitCorp: true }),
       priorSameClauseGain: rowPriorSameClauseGain(s.priorSameClauseGain),
       ...(parseAmount(s.relatedShares ?? "") > 0 && { relatedShares: parseAmount(s.relatedShares ?? "") }),
+      // 신설합병일 때만 — 토글을 끈 뒤 남은 값이 판정에 새지 않게 한다
+      ...(form.mrgIsNewCompanyMerger &&
+        parseAmount(s.newCompanyRelatedShares ?? "") > 0 && { newCompanyRelatedShares: parseAmount(s.newCompanyRelatedShares ?? "") }),
     })),
     undervalued: form.mrgUnderShareholders.map((s) => ({
       id: s.name.trim(),
@@ -51,6 +54,11 @@ export function buildMergerShareholders(form: DeemedFormState): MergerShareholde
     exchangeRatio: { numer: parseAmount(form.mrgExchangeNumer), denom: parseAmount(form.mrgExchangeDenom) },
     overFaceValuePerShare: parseAmount(form.mrgOverFaceValuePerShare) || undefined,
     underFaceValuePerShare: parseAmount(form.mrgUnderFaceValuePerShare) || undefined,
+    ...(form.mrgIsNewCompanyMerger && {
+      isNewCompanyMerger: true,
+      underExchangeRatio: { numer: parseAmount(form.mrgUnderExchangeNumer), denom: parseAmount(form.mrgUnderExchangeDenom) },
+      newCompanyFaceValuePerShare: parseAmount(form.mrgNewCompanyFaceValuePerShare) || undefined,
+    }),
   };
 }
 
