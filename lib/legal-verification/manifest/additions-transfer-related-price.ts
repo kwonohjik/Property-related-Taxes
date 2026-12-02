@@ -64,7 +64,7 @@ export const TRANSFER_RELATED_PRICE_ADDITIONS: VerificationRule[] = [
     keywords: [
       "특수관계인 외의 불특정다수인과 계속적으로 거래한 가격",
       "증권시장 외에서 거래하는 방법",
-      "거래소 최종시세가액",
+      "그 거래일의 직전 최종시세가액",
       "그 가액의 100분의 20을 가산한다",
     ],
     keywordMode: "ALL",

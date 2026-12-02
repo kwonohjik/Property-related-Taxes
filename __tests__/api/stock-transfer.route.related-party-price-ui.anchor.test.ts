@@ -153,12 +153,14 @@ describe("④ 미전송 경로 — 숨은 섹션(분할)의 남은 값은 서버
     expect(r.status).toBe(400);
     expect((r.json.issues ?? []).some((i: { path: (string | number)[] }) => i.path.join(".") === "rpSaleCounterparty")).toBe(true);
   });
-  it("상장 정규장 양도 + 특수관계법인 → 200(비과세 분기는 조정을 반영하지 않고 고지) — 상대방만 «해당 없음»이면 키 없이 같은 200", async () => {
+  it("상장 정규장 양도 + 특수관계법인 → 200(비대주주 장내 비과세 분기도 끝까지 계산해 조정을 반영한 뒤 0으로 만든다) — 상대방만 «해당 없음»이면 키 없이 같은 200", async () => {
     const corp = form({ marketType: "kospi", isOnMarketTransaction: true, isMajorShareholder: false, transferRelatedKind: "related_corp", transferMarketValue: "300000000", transferCorpDisposition: "yes" });
     const body = buildStockTransferApiBody(corp);
     expect(body.rpSaleCounterparty).toBe("related_corp");
     const r = await post(body);
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
+    expect(r.json.result.relatedPartyPriceAdjustment?.sale?.applied).toBe(true);
+    expect(r.json.result.transferPrice).toBe(300_000_000);
     const none = await post(buildStockTransferApiBody(form({ marketType: "kospi", isOnMarketTransaction: true, isMajorShareholder: false })));
     expect(none.status).toBe(200);
     expect(none.json.result.relatedPartyPriceAdjustment).toBeUndefined();
