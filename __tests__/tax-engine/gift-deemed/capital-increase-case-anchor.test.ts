@@ -48,6 +48,49 @@ describe("[CI-S39-C1] 사례1 저가 재배정(①)", () => {
   });
 });
 
+/**
+ * [CI-S39-C1-TABLE] 교재 사례1 «검증내역» 표 전체 — 주주별 증자 전·증자금액·증자 후·증감 + 합계 행.
+ * 교재: 갑 750M · − · 500M · −250M / 을 450M · 400M · 1,100M · +250M / 소액주주 300M · 100M · 400M · 0
+ *       합계 1,500M · 500M · 2,000M · 0 (증자 전 + 증자금액 = 합계 칸 750M · 850M · 400M · 2,000M).
+ * 증자 후 지분: 갑 25,000주 25% · 을 55,000주 55% · 소액주주 20,000주 20% (총 100,000주 × 20,000 = 2,000M).
+ */
+describe("[CI-S39-C1-TABLE] 사례1 검증내역 표 전체 · 증자 후 주식가액 합 2,000M", () => {
+  const input: CapitalIncreaseAllocationInput = {
+    direction: "low",
+    preIssuePrice: 30_000,
+    newSharePrice: 10_000,
+    shareholders: [
+      sh("갑", 25_000, 25_000, 0, 0, ["을"]),
+      sh("을", 15_000, 15_000, 40_000, 25_000, ["갑"]),
+      sh("소액주주", 10_000, 10_000, 10_000, 0, []),
+    ],
+  };
+  const r = calcCapitalIncreaseAllocation(input);
+  const row = (id: string) => r.byShareholder.find((b) => b.id === id)!;
+
+  it("갑 — 증자 전 750,000,000 · 납입 0 · 증자 후 500,000,000 · 증감 −250,000,000", () => {
+    expect(row("갑")).toMatchObject({ preValuation: 750_000_000, paidIn: 0, postValuation: 500_000_000, delta: -250_000_000 });
+  });
+  it("을 — 증자 전 450,000,000 · 납입 400,000,000(40,000주) · 증자 후 1,100,000,000 · 증감 +250,000,000", () => {
+    expect(row("을")).toMatchObject({ preValuation: 450_000_000, paidIn: 400_000_000, postValuation: 1_100_000_000, delta: 250_000_000 });
+  });
+  it("소액주주 — 증자 전 300,000,000 · 납입 100,000,000 · 증자 후 400,000,000 · 증감 0", () => {
+    expect(row("소액주주")).toMatchObject({ preValuation: 300_000_000, paidIn: 100_000_000, postValuation: 400_000_000, delta: 0 });
+  });
+  it("합계 행 — 증자 전 1,500,000,000 · 납입 500,000,000 · 증자 후 2,000,000,000 · 증감 0 (증자 전 + 납입 = 증자 후)", () => {
+    const sum = (k: "preValuation" | "paidIn" | "postValuation" | "delta") => r.byShareholder.reduce((a, b) => a + b[k], 0);
+    expect(sum("preValuation")).toBe(1_500_000_000);
+    expect(sum("paidIn")).toBe(500_000_000);
+    expect(sum("postValuation")).toBe(2_000_000_000);
+    expect(sum("delta")).toBe(0);
+    expect(sum("preValuation") + sum("paidIn")).toBe(sum("postValuation"));
+  });
+  it("소액주주 증감 0 → 과세 수증자 아님 (을만 250,000,000, 증여자 갑)", () => {
+    expect([...totals(r)].filter(([, v]) => v > 0)).toEqual([["을", 250_000_000]]);
+    expect(donorVal(r, "을", "갑")).toBe(250_000_000);
+  });
+});
+
 describe("[CI-S39-C2] 사례2 저가 재배정+실권처리(①+②)", () => {
   const r = calcCapitalIncreaseAllocation({
     direction: "low",
