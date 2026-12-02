@@ -18,6 +18,11 @@ async function openContribution(page: Page) {
   return dialog;
 }
 
+/** 계산 내역 표의 「현물출자 후 1주당 가액」 금액 칸 */
+function perShareAfterCell(page: Page) {
+  return page.getByTestId("deemed-result").locator("tr").filter({ hasText: "현물출자 후 1주당 가액" }).locator("td").nth(1);
+}
+
 test.describe("현물출자 §39의3 — 당사자 명부 roster", () => {
   test("계산사례1 저가 roster — gross 500M·A 275M·B 175M·과세 450M + 증여세 handoff", async ({ page }) => {
     const dialog = await openContribution(page);
@@ -140,5 +145,57 @@ test.describe("현물출자 §39의3 — 당사자 명부 roster", () => {
     await expect(page.getByTestId("deemed-result-value")).toContainText("4,000,000");
     // roster無 → 자기지분 포함 전액 amber 경고
     await expect(page.getByTestId("deemed-contribution-roster-warning")).toBeVisible();
+  });
+
+  // 교재 사례3은 600원 인수를 4,000,000(총액)으로 적는다. 갑 자기지분 50%를 빼면 을에게서 받은 2,000,000이다
+  //   (교재 사례1의 검증 방식 — 갑 24,000,000 − 10,000,000 − 출자 12,000,000).
+  test("계산사례3 저가 roster(을) — 총액 4,000,000 · 갑 자기지분 제외 후 2,000,000", async ({ page }) => {
+    const dialog = await openContribution(page);
+    await dialog.getByLabel("현물출자 전 1주당 평가가액", { exact: true }).fill("1000");
+    await dialog.getByPlaceholder("현물출자 전 발행주식총수").fill("20000");
+    await dialog.getByLabel("신주 1주당 인수가액", { exact: true }).fill("600");
+    await dialog.getByPlaceholder("현물출자 주식수").fill("20000");
+    await dialog.getByPlaceholder("배정받은 신주수").fill("20000");
+    await dialog.getByRole("switch", { name: /증여자 명부 직접 입력/ }).click();
+    await dialog.getByRole("button", { name: /증여자 추가/ }).click();
+    await dialog.getByLabel("증여자 1 성명").fill("을");
+    await dialog.getByPlaceholder("주식수 입력").fill("10000");
+    await dialog.getByLabel("1번 관계").selectOption("other");
+
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+
+    await expect(page.getByTestId("deemed-result-value")).toHaveText("2,000,000");
+    await expect(perShareAfterCell(page)).toHaveText("800");
+    await expect(page.getByTestId("deemed-contribution-gross")).toContainText("4,000,000");
+    const rows = page.getByTestId("deemed-contribution-breakdown").locator("tbody tr");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator("td")).toHaveText(["을", "10,000주", "10,000/20,000", "2,000,000"]);
+    await expect(page.getByTestId("deemed-contribution-roster-warning")).toHaveCount(0);
+  });
+
+  test("계산사례3 고가 roster(을) — 총액 10,000,000 · 을 5,000,000", async ({ page }) => {
+    const dialog = await openContribution(page);
+    await dialog.getByTestId("con-case-high").click();
+    await dialog.getByLabel("현물출자 전 1주당 평가가액", { exact: true }).fill("1000");
+    await dialog.getByPlaceholder("현물출자 전 발행주식총수").fill("20000");
+    await dialog.getByLabel("신주 1주당 인수가액", { exact: true }).fill("2000");
+    await dialog.getByPlaceholder("현물출자 주식수").fill("20000");
+    await dialog.getByPlaceholder("인수 신주수").fill("20000");
+    await dialog.getByRole("switch", { name: /수증자 명부 직접 입력/ }).click();
+    await dialog.getByRole("button", { name: /수증자 추가/ }).click();
+    await dialog.getByLabel("수증자 1 성명").fill("을");
+    await dialog.getByPlaceholder("주식수 입력").fill("10000");
+    await dialog.getByLabel("1번 관계").selectOption("other_relative");
+
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+
+    await expect(page.getByTestId("deemed-result-value")).toHaveText("5,000,000");
+    await expect(perShareAfterCell(page)).toHaveText("1,500");
+    await expect(page.getByTestId("deemed-contribution-gross")).toContainText("10,000,000");
+    const rows = page.getByTestId("deemed-contribution-breakdown").locator("tbody tr");
+    await expect(rows).toHaveCount(1);
+    await expect(rows.locator("td")).toHaveText(["을", "10,000주", "10,000/20,000", "5,000,000"]);
   });
 });
