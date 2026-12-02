@@ -59,7 +59,7 @@ describe("⑤ RelatedPartyPriceBlock — 노출 범위", () => {
     const note = screen.getByTestId("rp-listed-regular-note").textContent ?? "";
     expect(note).toBe(STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.listed_on_market); // ⑧·⑫ 정본 문구 — 시간외시장·다자간매매체결회사 단서 포함
     expect(note).toContain("상증령 §26①2호");
-    expect(note).toContain("시간외시장");
+    expect(note).toContain("시간외대량매매");
     expect(screen.queryByTestId("rp-sale-block")).toBeNull();
     rerender(<RelatedPartyPriceBlock side="purchase" form={f} onChange={vi.fn()} />);
     expect(screen.getByTestId("rp-purchase-block")).toBeTruthy();
@@ -102,7 +102,7 @@ describe("⑤ 취득 거래 장소 — 상장 3시장 + 취득 상대방을 고�
   it("상장 + 취득 상대방 → 4택 라디오, 장소를 고르기 전에는 시가·3-state 칸을 그리지 않는다", () => {
     render(<RelatedPartyPriceBlock side="purchase" form={form(L)} onChange={vi.fn()} />);
     expect(screen.getByTestId("rp-purchase-venue")).toBeTruthy();
-    for (const label of ["증권시장 정규장", "시간외시장", "다자간매매체결회사", "장외 (증권시장 밖)"]) expect(screen.getByText(label)).toBeTruthy();
+    for (const label of ["증권시장 정규장 · 시간외 종가·단일가", "시간외대량매매 (당일 종가 제외)", "다자간매매체결회사", "장외 (증권시장 밖)"]) expect(screen.getByText(label)).toBeTruthy();
     expect(screen.queryByTestId("rp-purchase-market-value")).toBeNull();
     expect(screen.queryByTestId("rp-purchase-venue-error")).toBeNull(); // 고르기 전 빨간 글씨 없음(⑧이 막는다)
   });
@@ -121,9 +121,14 @@ describe("⑤ 취득 거래 장소 — 상장 3시장 + 취득 상대방을 고�
     ["regular", "acq_listed_regular"],
     ["ats", "acq_listed_ats"],
   ] as const)("%s → 정본 문구(⑧·⑫와 같은 문장)를 보이고 나머지 칸은 그리지 않는다", (venue, code) => {
-    render(<RelatedPartyPriceBlock side="purchase" form={form({ ...L, acqTradeVenue: venue })} onChange={vi.fn()} />);
+    render(<RelatedPartyPriceBlock side="purchase" form={form({ ...L, acquisitionDate: "2026-03-02", acqTradeVenue: venue })} onChange={vi.fn()} />);
     expect(screen.getByTestId("rp-purchase-venue-error").textContent).toBe(STOCK_RELATED_PARTY_STRUCTURE_MESSAGES[code]);
     expect(screen.queryByTestId("rp-purchase-market-value")).toBeNull();
+  });
+  it("ats + 2026.2.27. 전 취득 → 나목이 없던 때라 장외와 같이 시가 칸이 열리고 장소 오류가 없다", () => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form({ ...L, acquisitionDate: "2026-02-26", acqTradeVenue: "ats" })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-market-value")).toBeTruthy();
+    expect(screen.queryByTestId("rp-purchase-venue-error")).toBeNull();
   });
   it("비상장은 장소를 묻지 않는다 — 시가 칸이 바로 보인다", () => {
     render(<RelatedPartyPriceBlock side="purchase" form={form({ ...C, acqTradeVenue: "" })} onChange={vi.fn()} />);
@@ -259,8 +264,16 @@ describe("⑦ StockRelatedPartyPriceResultCard — 한국어 풀어쓰기 산식
     const { rerender } = render(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: { purchase, acqVenue: "otc" } }} />);
     expect(screen.getByTestId("rp-result-acq-venue").textContent).toContain("장외(증권시장 밖)");
     rerender(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: { purchase, acqVenue: "after_hours" } }} />);
-    expect(screen.getByTestId("rp-result-acq-venue").textContent).toContain("시간외시장");
+    expect(screen.getByTestId("rp-result-acq-venue").textContent).toContain("시간외대량매매(당일 종가 제외)");
+    rerender(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: { purchase, acqVenue: "ats" } }} />);
+    expect(screen.getByTestId("rp-result-acq-venue").textContent).toContain("2026.2.27. 전 취득");
     rerender(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: { purchase } }} />);
+    expect(screen.queryByTestId("rp-result-acq-venue")).toBeNull();
+  });
+  it("취득 거래 장소 한 줄은 증여재산가액을 더한 경우(영 §163⑩1호)만 — 소득세법 시행령 §163⑩2호 소득처분 가산에는 §35 근거를 달지 않는다", () => {
+    const corp = adjustRelatedPartyPrice({ side: "purchase", counterparty: "related_corp", contractPrice: 100_000_000, marketValue: 0, corpDisposition: "yes", corpDispositionAmount: 50_000_000, tradeDate: d });
+    expect(corp.basis).toBe("163_10_2");
+    render(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: { purchase: corp, acqVenue: "otc" } }} />);
     expect(screen.queryByTestId("rp-result-acq-venue")).toBeNull();
   });
   it("미적용(정당한 사유 있음) — 한 줄 사유, 산식 없음 · 숫자 끝 «원» 없음", () => {

@@ -104,9 +104,15 @@ describe("C. ⑧ validate — 상장 취득 장소", () => {
     expect(validateStep2(form({ ...C, acqTradeVenue: "regular" })).find((e) => e.field === "rpAcqVenue")?.message).toBe(
       STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.acq_listed_regular,
     );
-    expect(validateStep2(form({ ...C, acqTradeVenue: "ats" })).find((e) => e.field === "rpAcqVenue")?.message).toBe(
+    expect(validateStep2(form({ ...C, acquisitionDate: "2026-03-02", acqTradeVenue: "ats" })).find((e) => e.field === "rpAcqVenue")?.message).toBe(
       STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.acq_listed_ats,
     );
+  });
+  it("C-2b 다자간매매체결회사 — 나목 시행일(2026.2.27.) 경계: 전날 취득은 통과, 당일은 차단(⑧)", () => {
+    const at = (d: string) => rpFields(validateStep2(form({ ...C, acquisitionDate: d, acqTradeVenue: "ats" })));
+    expect(at("2026-02-26")).toEqual([]);
+    expect(at("2026-02-27")).toEqual(["rpAcqVenue"]);
+    expect(at("2026-03-02")).toEqual(["rpAcqVenue"]);
   });
   it("C-3 시간외시장·장외 → 통과 — 양도가 장내여도 장외여도 같다(양도 장소와 독립)", () => {
     for (const sale of [true, false])
@@ -156,7 +162,15 @@ describe("D·E. ⑫ Zod + 5단 파이프라인 → 엔진 취득가액", () => {
   });
   it("E-4 장소 미선택·다자간매매체결회사 → ⑫ 400(rpAcqVenue)", () => {
     expect(run(form({ ...C, acqTradeVenue: "" }))).toEqual({ ok: false, paths: ["rpAcqVenue"] });
-    expect(run(form({ ...C, acqTradeVenue: "ats" }))).toEqual({ ok: false, paths: ["rpAcqVenue"] });
+    expect(run(form({ ...C, acquisitionDate: "2026-03-02", acqTradeVenue: "ats" }))).toEqual({ ok: false, paths: ["rpAcqVenue"] });
+  });
+  it("E-4b 다자간매매체결회사 + 2026.2.27. 전 취득 → ⑫ 통과 · 350,000,000 · echo ats (나목 신설 전은 장외와 같다)", () => {
+    const r = run(form({ ...C, acquisitionDate: "2026-02-26", acqTradeVenue: "ats" }));
+    expect(r.ok && r.result.acquisitionPrice).toBe(350_000_000);
+    expect(r.ok && r.result.relatedPartyPriceAdjustment?.acqVenue).toBe("ats");
+    // 같은 입력을 장외로 바꾼 값과 취득가액이 같다
+    const o = run(form({ ...C, acquisitionDate: "2026-02-26", acqTradeVenue: "otc" }));
+    expect(o.ok && o.result.acquisitionPrice).toBe(350_000_000);
   });
   it("E-5 비상장 — 질문 없음: 장소 없이 통과, 취득가액 350,000,000, echo에 장소 없음", () => {
     const r = run(form({ ...C, marketType: "unlisted", isMajorShareholder: false, selfShareRatio: "0.1", selfMarketCap: "100000000", acqTradeVenue: "" }));
@@ -197,6 +211,7 @@ describe("F. ⑧↔⑫ 격자 — 시장 × 양도 장소 × 취득 장소 × �
     { acqMarketValue: "500000000", acqJustifiableReason: "none", acqGiftTaxed: "yes", acqCorpDisposition: "yes", acqCorpDispositionAmount: "1000" },
     { acqMarketValue: "500000000", acqJustifiableReason: "", acqGiftTaxed: "", acqCorpDisposition: "" },
     { acquisitionCause: "gift" },
+    { acqMarketValue: "500000000", acqJustifiableReason: "none", acqGiftTaxed: "yes", acquisitionDate: "2026-03-02" }, // 나목 시행 후 취득 — ats 차단
   ];
   it("F-1 격자 전수 — ⑧ rp 칸 집합 = ⑫ rp 경로 집합", () => {
     let n = 0;
@@ -216,7 +231,7 @@ describe("F. ⑧↔⑫ 격자 — 시장 × 양도 장소 × 취득 장소 × �
               if (ak !== "none" && (m === "kospi" || m === "kosdaq" || m === "konex") && (v === "after_hours" || v === "otc") && !av.acquisitionCause && !v8.includes("rpAcqVenue")) passedVenue++;
               if (JSON.stringify(v8) !== JSON.stringify(vZ)) mismatches.push(`${m}/${sale}/${v}/${ak}/${JSON.stringify(av)} ⑧=${v8} ⑫=${vZ}`);
             }
-    expect(n).toBe(5 * 2 * 5 * 5 * 4);
+    expect(n).toBe(5 * 2 * 5 * 5 * 5);
     expect(mismatches.slice(0, 5)).toEqual([]);
     expect(blockedVenue).toBeGreaterThan(0); // 공허한 일치 방지 — 장소 오류가 실제로 나는 칸과 통과하는 칸이 모두 있다
     expect(passedVenue).toBeGreaterThan(0);

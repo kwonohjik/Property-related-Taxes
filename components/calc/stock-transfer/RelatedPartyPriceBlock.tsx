@@ -7,7 +7,7 @@
  *
  * - `side="sale"`(emerald) — 양도가액 입력 바로 뒤. 법 §96③: 특수관계법인 고가양도(1호)는 시가로, 그 밖의 고가양도(2호 가목)는 증여재산가액만큼 뺀다.
  * - `side="purchase"`(amber) — 취득가액(실가) 입력 바로 뒤. 영 §163⑩: 증여세를 과세받은 저가양수는 증여재산가액을, 특수관계법인 소득처분은 처분금액을 더한다.
- *   상장 3시장은 상대방을 고른 뒤 **취득 거래 장소**(정규장·시간외시장·다자간매매체결회사·장외)를 먼저 묻는다 — 상증령 §26①2호가
+ *   상장 3시장은 상대방을 고른 뒤 **취득 거래 장소**(정규장·시간외대량매매·다자간매매체결회사·장외)를 먼저 묻는다 — 상증령 §26①2호가
  *   증권시장 정규장 거래를 §35 대상에서 빼기 때문이다. 양도 거래 장소와는 별개의 입력이다.
  *
  * 노출 범위·판정은 `evaluateStockRelatedPartyForm`(④ body + `evaluateStockRelatedPartyPrice`)이 단일 소스다 — ④ 전송·⑧ 검증·⑫ Zod와 같다.
@@ -52,9 +52,9 @@ const KIND_OPTIONS: { value: StockRelatedKind; label: string; description?: stri
 
 /** 상장주식 취득 거래 장소 — 상증령 §26①2호 가목·나목 구분. 정규장·다자간매매체결회사는 계산하지 않는다 */
 const ACQ_VENUE_OPTIONS: { value: Exclude<StockAcqTradeVenue, "">; label: string; description: string }[] = [
-  { value: "regular", label: "증권시장 정규장", description: "상증법 §35 대상이 아니라 가산하지 않음" },
-  { value: "after_hours", label: "시간외시장", description: "§35 대상 — 가산 계산" },
-  { value: "ats", label: "다자간매매체결회사", description: "매매가격 결정방법에 따라 달라져 자동 적용하지 않음" },
+  { value: "regular", label: "증권시장 정규장 · 시간외 종가·단일가", description: "당일 종가 시간외대량매매 포함 — §35 대상이 아니라 가산하지 않음" },
+  { value: "after_hours", label: "시간외대량매매 (당일 종가 제외)", description: "§35 대상 — 가산 계산" },
+  { value: "ats", label: "다자간매매체결회사", description: "2026.2.27. 이후 취득은 자동 적용하지 않음 · 그 전 취득은 가산 계산" },
   { value: "otc", label: "장외 (증권시장 밖)", description: "§35 대상 — 가산 계산" },
 ];
 
@@ -132,7 +132,8 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
   const asksDisposition = isSale ? relatedPartySaleAsksDisposition(kind, form.transferDate) : kind === "related_corp";
   // 취득 거래 장소 — 상장 3시장 취득측만. 정규장·다자간매매체결회사·미선택이면 나머지 칸을 그리지 않는다(평가가 장소에서 멈춘다)
   const asksVenue = !isSale && stockAsksAcqTradeVenue(form);
-  const venueOpen = !asksVenue || form.acqTradeVenue === "after_hours" || form.acqTradeVenue === "otc";
+  // 평가가 장소를 막지 않을 때만 연다 — 다자간매매체결회사는 취득일(2026.2.27.)에 따라 달라 ⑧·⑫와 같은 평가 결과를 따른다
+  const venueOpen = !asksVenue || (!!form.acqTradeVenue && !(view.evaluation?.issues ?? []).some((i) => i.path === "rpAcqVenue"));
   const venueIssue = form.acqTradeVenue ? issueMessage("rpAcqVenue") : undefined; // 미선택은 ⑧이 막는다 — 고르기 전에는 빨간 글씨를 띄우지 않는다
 
   return (
@@ -187,7 +188,7 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
           <FieldCard
             label="상장주식 취득 거래 장소 (상증령 §26①2호)"
             required
-            hint="정규장에서 취득한 상장주식은 상증법 §35 대상이 아니라 가산하지 않습니다. 시간외시장·장외 취득만 계산합니다."
+            hint="증권시장에서 취득한 상장주식은 상증법 §35 대상이 아니라 가산하지 않습니다. 시간외대량매매·장외 취득만 계산합니다."
           >
             <RadioCardGroup
               name="rp-purchase-venue"

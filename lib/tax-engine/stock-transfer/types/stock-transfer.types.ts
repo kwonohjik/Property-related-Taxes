@@ -1531,7 +1531,7 @@ export type StockTransferResult = {
     sale?: import("../../related-party-price-adjustment").RelatedPartyPriceAdjustment;
     purchase?: import("../../related-party-price-adjustment").RelatedPartyPriceAdjustment;
     /** 상장주식 취득측 조정을 적용·평가했을 때만 — 입력한 취득 거래 장소(`rpAcqVenue`). 결과 카드가 «상증령 §26①2호 대상 거래»임을 밝힌다 */
-    acqVenue?: "after_hours" | "otc";
+    acqVenue?: "after_hours" | "otc" | "ats";
   };
 
   // 디버그·경고

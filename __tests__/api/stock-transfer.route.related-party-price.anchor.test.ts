@@ -318,7 +318,11 @@ describe("A-S7~A-S9 · 구조 차단 — 조용히 무시하지 않는다(⑫ 40
     await rejected({ ...LISTED, ...RP_C }, "rpAcqVenue", "취득 거래 장소");
     // 정규장·다자간매매체결회사 → 400 · 시간외시장·장외 → 허용(양도는 장내여도)
     await rejected({ ...LISTED, ...RP_C, rpAcqVenue: "regular" }, "rpAcqVenue", "정규장");
-    await rejected({ ...LISTED, ...RP_C, rpAcqVenue: "ats" }, "rpAcqVenue", "다자간매매체결회사");
+    await rejected({ ...LISTED, ...RP_C, acquisitionDate: "2026-03-02", rpAcqVenue: "ats" }, "rpAcqVenue", "다자간매매체결회사");
+    // 나목은 2026.2.27. 시행(상증령 부칙 제36131호 제6조 — 시행 이후 양수부터) — 그 전 취득은 장외와 같이 허용
+    const pre = await ok({ ...LISTED, ...RP_C, acquisitionDate: "2026-02-26", rpAcqVenue: "ats" });
+    expect(pre.acquisitionPrice).toBe(350_000_000);
+    expect(pre.relatedPartyPriceAdjustment.acqVenue).toBe("ats");
     for (const v of ["after_hours", "otc"] as const) {
       const r = await ok({ ...LISTED, ...RP_C, rpAcqVenue: v });
       expect(r.acquisitionPrice).toBe(350_000_000); // 교재 C — 1억 + 증여재산가액 2.5억

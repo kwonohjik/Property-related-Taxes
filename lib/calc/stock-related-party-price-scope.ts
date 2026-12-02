@@ -14,10 +14,10 @@
  * - 양도측은 실지거래가액(`transferPriceMode === "actual"`) — 교환 양도는 거래대가가 하나의 가격이 아니다.
  * - 취득측은 취득원인이 매매이고 실지거래가액 모드일 때만 — 영 §163⑩은 «실지거래가액»(법 §97①1호 가목)에 더하는 규정이다.
  * - 상장주식의 증권시장 거래는 **거래 한 건마다 그 거래의 장소**로 막는다 — 상증법 시행령 §26①2호 가목이 증권시장에서 거래된
- *   상장주식을 §35 대상에서 빼고(시간외시장 제외), 나목이 다자간매매체결회사 거래 일부를 뺀다.
+ *   상장주식을 §35 대상에서 빼고(영 §33②1호의 시간외시장 — 상증칙 §10의6: 시간외대량매매, 당일 종가 매매 제외 — 은 제외), 나목이 다자간매매체결회사 거래 일부를 뺀다.
  *   · 양도측: 양도 거래 장소(`isOnMarketTransaction`) — 시간외시장을 구분하지 못해(V-26) 장내 전체를 막는다. 장외(`false`)는 §35 대상이다.
- *   · 취득측: **취득 거래 장소(`rpAcqVenue`)** — 정규장·시간외시장·다자간매매체결회사·장외로 구분해 입력받는다.
- *     정규장은 막고, 시간외시장·장외는 허용하며, 다자간매매체결회사는 나목의 매매가격 결정방법을 구분하지 못해 막는다. 미선택은 막는다(자동 채움 없음).
+ *   · 취득측: **취득 거래 장소(`rpAcqVenue`)** — 정규장(시간외 종가·단일가 포함)·시간외대량매매(당일 종가 제외)·다자간매매체결회사·장외로 구분해 입력받는다.
+ *     정규장은 막고, 시간외대량매매·장외는 허용하며, 다자간매매체결회사는 2026.2.27. 이후 취득이면 나목의 매매가격 결정방법을 구분하지 못해 막고 그 전 취득은 허용한다. 미선택은 막는다(자동 채움 없음).
  *   양도 장소와 취득 장소는 서로 영향을 주지 않는다(코스피 주식을 장외로 취득해 장내에서 양도하면 취득측만 §35 대상).
  *
  * ## 3중 패턴 — 상대방 미지정(undefined)은 `"none"`이다 (⑫ · 엔진 · ⑧ 모두 `?? "none"`)
@@ -30,7 +30,7 @@ import {
   type RelatedPartyPriceEvaluation as RealEstateEvaluation,
 } from "@/lib/calc/related-party-price-scope";
 import { RELATED_PARTY_PRICE } from "@/lib/tax-engine/legal-codes/related-party-price";
-import { isListedStockMarketType } from "@/lib/tax-engine/stock-transfer/stock-related-party-acq-venue";
+import { isAtsClauseNaApplicable, isListedStockMarketType } from "@/lib/tax-engine/stock-transfer/stock-related-party-acq-venue";
 import {
   adjustRelatedPartyPrice,
   relatedPartyCounterpartyOf,
@@ -59,13 +59,13 @@ export const STOCK_RELATED_PARTY_STRUCTURE_MESSAGES: Record<StockRelatedPartyStr
   lots: "분할·다건 매수·매도(lot) 입력은 양도가액·취득가액을 lot별로 나누는 구조라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   burdened_gift: "부담부증여 양도는 채무 인수분만 양도로 보는 구조라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   listed_on_market:
-    `증권시장에서 양도한 상장주식은 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2}에 따라 상증법 §35 대상이 아닙니다(시간외시장·다자간매매체결회사 거래는 대상일 수 있으나 양도 거래 장소는 구분하지 못해 자동 적용하지 않습니다) — 확인이 필요합니다`,
+    `증권시장에서 양도한 상장주식은 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2}에 따라 상증법 §35 대상이 아닙니다(시간외대량매매·다자간매매체결회사 거래는 대상일 수 있으나 양도 거래 장소는 구분하지 못해 자동 적용하지 않습니다) — 확인이 필요합니다`,
   acq_venue_required:
-    `상장주식은 취득 거래 장소(정규장·시간외시장·다자간매매체결회사·장외)를 선택하세요 — ${RELATED_PARTY_PRICE.INH_DECREE26_1_2}는 증권시장에서 거래된 상장주식(시간외시장 제외)을 상증법 §35 대상에서 뺍니다`,
+    `상장주식은 취득 거래 장소(정규장·시간외대량매매·다자간매매체결회사·장외)를 선택하세요 — ${RELATED_PARTY_PRICE.INH_DECREE26_1_2}는 증권시장에서 거래된 상장주식(시간외대량매매 제외)을 상증법 §35 대상에서 뺍니다`,
   acq_listed_regular:
-    `증권시장 정규장에서 취득한 상장주식은 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2} 가목에 따라 상증법 §35 대상이 아니라 취득가액 가산을 적용하지 않습니다 — 시간외시장·장외에서 취득했다면 취득 거래 장소를 바꾸세요`,
+    `증권시장에서 취득한 상장주식(정규장 · 시간외 종가·단일가 매매 · 당일 종가 시간외대량매매)은 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2} 가목에 따라 상증법 §35 대상이 아니라 취득가액 가산을 적용하지 않습니다 — 당일 종가가 아닌 시간외대량매매나 장외에서 취득했다면 취득 거래 장소를 바꾸세요`,
   acq_listed_ats:
-    `다자간매매체결회사를 통해 취득한 상장주식은 매매가격 결정방법에 따라 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2} 나목으로 상증법 §35 대상에서 빠질 수 있으나 이 계산기에서 구분하지 못해 자동 적용하지 않습니다 — 확인이 필요합니다`,
+    `2026.2.27. 이후 다자간매매체결회사를 통해 취득한 상장주식은 매매가격 결정방법에 따라 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2} 나목으로 상증법 §35 대상에서 빠질 수 있으나 이 계산기에서 구분하지 못해 자동 적용하지 않습니다 — 확인이 필요합니다`,
   exchange: "교환 양도(부동산·채무면제·현금 합계)는 거래대가가 하나의 가격이 아니라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   price_not_integer: "특수관계인 가격 조정은 거래대가가 원 단위 정수로 정해질 때만 지원합니다",
   acq_cause: "취득가액 가산(영 §163⑩)은 취득원인이 매매일 때만 지원합니다 — 상속·증여·이월과세·합병분할·증자 취득은 자동 적용하지 않습니다",
@@ -156,14 +156,14 @@ export function stockRelatedPartyAcquisitionStaticIssue(b: Body): StockRelatedPa
 
 /**
  * 취득측 전용 ② — 상장주식 **취득 거래 장소**(`rpAcqVenue`). 비상장·기타자산은 묻지 않는다(값이 와도 무시 — inert).
- * 미선택 → `acq_venue_required` · 정규장 → `acq_listed_regular` · 다자간매매체결회사 → `acq_listed_ats` · 시간외시장·장외 → 통과.
+ * 미선택 → `acq_venue_required` · 정규장 → `acq_listed_regular` · 다자간매매체결회사 → `acq_listed_ats`(나목이 생긴 2026.2.27. 이후 취득만 — 그 전 취득은 장외와 같이 통과) · 시간외대량매매·장외 → 통과.
  * 모르는 값은 «미선택»과 같이 막는다(⑫ Zod enum이 먼저 거른다).
  */
 export function stockRelatedPartyAcquisitionVenueIssue(b: Body): StockRelatedPartyStructureIssue | null {
   if (!isListedStockMarketType(b.marketType)) return null;
   const v = b.rpAcqVenue;
   if (v === "regular") return issue("acq_listed_regular");
-  if (v === "ats") return issue("acq_listed_ats");
+  if (v === "ats") return isAtsClauseNaApplicable(dateOrNull(b.acquisitionDate)) ? issue("acq_listed_ats") : null;
   if (v === "after_hours" || v === "otc") return null;
   return issue("acq_venue_required");
 }
