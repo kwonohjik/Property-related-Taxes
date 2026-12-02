@@ -96,7 +96,7 @@ function CsNumericSection({
         </div>
       )}
       <CurrencyInput label="증자 전 1주당 평가가액" value={v(keys.prePrice)} onChange={on(keys.prePrice)} placeholder={`${ph} 증자 전 1주당 평가가액 (원)`} hint="「상증법」 §60·§63 평가액입니다. 최대주주등 주식이어도 **§63③ 20% 할증을 가산하지 않습니다** — 「상증령」 §53⑧3호가 「제29조에 따른 이익을 계산하는 경우」를 할증 대상에서 제외합니다" />
-      <CurrencyInput label="증자 전 발행주식총수" value={v(keys.preShares)} onChange={on(keys.preShares)} placeholder={`${ph} 증자 전 발행주식총수`} />
+      <CurrencyInput hideUnit label="증자 전 발행주식총수" value={v(keys.preShares)} onChange={on(keys.preShares)} placeholder={`${ph} 증자 전 발행주식총수`} />
       <CurrencyInput label={newPriceLabel} value={v(keys.newPrice)} onChange={on(keys.newPrice)} placeholder={`${ph} ${newPriceLabel} (원)`} />
       {underwriterPriceKey && (
         <CurrencyInput
@@ -107,8 +107,8 @@ function CsNumericSection({
           hint="인수인(또는 제3자에게 취득시킬 목적으로 취득한 자)을 거쳐 전환주식을 인수·취득했다면 그에게 지급한 1주당 가액입니다. 발행 시점 이익은 «증자 후 1주당 가액(발행가 기준) − 이 가액»입니다. 직접 배정받았으면 비워 두세요"
         />
       )}
-      <CurrencyInput label="증자 주식수" value={v(keys.issuedShares)} onChange={on(keys.issuedShares)} placeholder={`${ph} 증자 주식수`} />
-      <CurrencyInput label={sharesLabel} value={v(keys.forfeitedShares)} onChange={on(keys.forfeitedShares)} placeholder={`${ph} ${sharesLabel}`} />
+      <CurrencyInput hideUnit label="증자 주식수" value={v(keys.issuedShares)} onChange={on(keys.issuedShares)} placeholder={`${ph} 증자 주식수`} />
+      <CurrencyInput hideUnit label={sharesLabel} value={v(keys.forfeitedShares)} onChange={on(keys.forfeitedShares)} placeholder={`${ph} ${sharesLabel}`} />
       <RadioCardGroup
         lawLinks="상증법"
         name={`cs-alloc-method-${ph}`}
@@ -150,16 +150,16 @@ function CsNumericSection({
       </ToggleCard>
       {needsRatio && (
         <>
-          <CurrencyInput label="특수관계인이 인수한 신주수" value={v(keys.relatedAcquired)} onChange={on(keys.relatedAcquired)} placeholder={`${ph} 특수관계인이 인수한 신주수`} />
-          <CurrencyInput label="분모 신주수" value={v(keys.ratioDenom)} onChange={on(keys.ratioDenom)} placeholder={`${ph} 분모 신주수`} />
+          <CurrencyInput hideUnit label="특수관계인이 인수한 신주수" value={v(keys.relatedAcquired)} onChange={on(keys.relatedAcquired)} placeholder={`${ph} 특수관계인이 인수한 신주수`} />
+          <CurrencyInput hideUnit label="분모 신주수" value={v(keys.ratioDenom)} onChange={on(keys.ratioDenom)} placeholder={`${ph} 분모 신주수`} />
         </>
       )}
       {needsLowDanmok && (
         <>
-          <CurrencyInput label="균등증자 가정 증가주식수" value={v(keys.equalIssue)} onChange={on(keys.equalIssue)} hint="나목의 증자 후 1주당 가액은 «균등하게 증자했다면 늘었을 주식수» 기준입니다" />
-          <CurrencyInput label="신주인수자의 특수관계인의 실권주수" value={v(keys.relatedAcquired)} onChange={on(keys.relatedAcquired)} hint="다목 = 실권주 총수 × 증자후 신주인수자의 지분비율 × (특수관계인 실권주수를 실권주 총수로 나눈 비율)" placeholder={`${ph} 특수관계인 실권주 주식수`} />
-          <CurrencyInput label="증자 후 신주인수자 보유주식수" value={v(keys.postHeld)} onChange={on(keys.postHeld)} placeholder={`${ph} 증자 후 보유주식수`} />
-          <CurrencyInput label="증자 후 발행주식총수" value={v(keys.postTotal)} onChange={on(keys.postTotal)} placeholder={`${ph} 증자 후 발행주식총수`} />
+          <CurrencyInput hideUnit label="균등증자 가정 증가주식수" value={v(keys.equalIssue)} onChange={on(keys.equalIssue)} hint="나목의 증자 후 1주당 가액은 «균등하게 증자했다면 늘었을 주식수» 기준입니다" />
+          <CurrencyInput hideUnit label="신주인수자의 특수관계인의 실권주수" value={v(keys.relatedAcquired)} onChange={on(keys.relatedAcquired)} hint="다목 = 실권주 총수 × 증자후 신주인수자의 지분비율 × (특수관계인 실권주수를 실권주 총수로 나눈 비율)" placeholder={`${ph} 특수관계인 실권주 주식수`} />
+          <CurrencyInput hideUnit label="증자 후 신주인수자 보유주식수" value={v(keys.postHeld)} onChange={on(keys.postHeld)} placeholder={`${ph} 증자 후 보유주식수`} />
+          <CurrencyInput hideUnit label="증자 후 발행주식총수" value={v(keys.postTotal)} onChange={on(keys.postTotal)} placeholder={`${ph} 증자 후 발행주식총수`} />
         </>
       )}
     </div>

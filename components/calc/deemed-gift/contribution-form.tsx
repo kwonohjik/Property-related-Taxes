@@ -72,7 +72,7 @@ function ConPartyRow({
         `base × preShares / preContribShares` 지분비율의 **분자**가 된다(검증도 Σ ≤ 현물출자 전 발행주식총수).
         고가에서 신주를 인수하는 쪽은 현물출자자(폼-전역 "인수 신주수")이지 수증자가 아니다.
       */}
-      <CurrencyInput
+      <CurrencyInput hideUnit
         label="현물출자 전 보유주식수"
         value={party.shares}
         onChange={(v) => onChange({ ...party, shares: v })}
@@ -165,10 +165,10 @@ export function ContributionFields({ form, set }: Props) {
         ]}
       />
       <CurrencyInput label="현물출자 전 1주당 평가가액" value={form.conPrePrice} onChange={(v) => set({ conPrePrice: v })} />
-      <CurrencyInput label="현물출자 전 발행주식총수" value={form.conPreShares} onChange={(v) => set({ conPreShares: v })} placeholder="현물출자 전 발행주식총수" />
+      <CurrencyInput hideUnit label="현물출자 전 발행주식총수" value={form.conPreShares} onChange={(v) => set({ conPreShares: v })} placeholder="현물출자 전 발행주식총수" />
       <CurrencyInput label="신주 1주당 인수가액" value={form.conNewPrice} onChange={(v) => set({ conNewPrice: v })} />
-      <CurrencyInput label="현물출자 주식수" value={form.conContributedShares} onChange={(v) => set({ conContributedShares: v })} placeholder="현물출자 주식수" />
-      <CurrencyInput label={isHigh ? "인수 신주수" : "배정받은 신주수"} value={form.conAllocatedShares} onChange={(v) => set({ conAllocatedShares: v })} placeholder={isHigh ? "인수 신주수" : "배정받은 신주수"} />
+      <CurrencyInput hideUnit label="현물출자 주식수" value={form.conContributedShares} onChange={(v) => set({ conContributedShares: v })} placeholder="현물출자 주식수" />
+      <CurrencyInput hideUnit label={isHigh ? "인수 신주수" : "배정받은 신주수"} value={form.conAllocatedShares} onChange={(v) => set({ conAllocatedShares: v })} placeholder={isHigh ? "인수 신주수" : "배정받은 신주수"} />
 
       {/* 상장 단서 — 신주수 직후(공모 제외가 그 신주수에 걸린다). UI 순서 = 로직 순서 */}
       <ToggleCard
@@ -222,7 +222,7 @@ export function ContributionFields({ form, set }: Props) {
           onChange={(v) => set({ conListedMarketAvg: v })}
           placeholder="현물출자 납입일 전후 각 2개월 종가평균 (원)"
         />
-        <CurrencyInput
+        <CurrencyInput hideUnit
           label="일반공모 배정 신주수"
           value={form.conPublicOfferingShares}
           onChange={(v) => set({ conPublicOfferingShares: v })}

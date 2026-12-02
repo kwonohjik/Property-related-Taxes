@@ -57,8 +57,8 @@ export function CapitalDecreaseShareholderTable({ shareholders, onChange }: Prop
                 placeholder="이름 (예: 갑·을·병)"
                 className={textInputCls}
               />
-              <CurrencyInput label="감자 전 주식수" value={row.preShares} onChange={(v) => update(i, { preShares: v })} placeholder="감자 전 보유 주식수" />
-              <CurrencyInput label="감자 주식수" value={row.redeemedShares} onChange={(v) => update(i, { redeemedShares: v })} placeholder="소각 주식수 (0이면 잔존주주)" />
+              <CurrencyInput hideUnit label="감자 전 주식수" value={row.preShares} onChange={(v) => update(i, { preShares: v })} placeholder="감자 전 보유 주식수" />
+              <CurrencyInput hideUnit label="감자 주식수" value={row.redeemedShares} onChange={(v) => update(i, { redeemedShares: v })} placeholder="소각 주식수 (0이면 잔존주주)" />
               {!isSurvivor && (
                 <CurrencyInput label="소각대가 (1주당)" value={row.redemptionPrice} onChange={(v) => update(i, { redemptionPrice: v })} placeholder="소각 1주당 지급액" />
               )}
