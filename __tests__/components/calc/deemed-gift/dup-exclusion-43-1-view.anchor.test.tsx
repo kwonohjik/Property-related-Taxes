@@ -21,6 +21,9 @@ describe("[DXV] §43① 공통 고지", () => {
     const n = screen.getByTestId("deemed-dup-exclusion-note");
     expect(n).toHaveTextContent("§43①");
     expect(n).toHaveTextContent("가장 많게");
+    // 인용은 법령 배지 한 번만 — 글자와 배지를 함께 두면 「상증법 §43① 상증법 §43① ↗」로 두 번 읽힌다
+    expect(n.textContent?.match(/§43①/g)).toHaveLength(1);
+    expect(n.querySelector("button")).toHaveTextContent("상증법 §43① ↗");
   });
 
   it("[DXV-2] 긍정 짝 — §45의2 명의신탁은 고지 없음", () => {
