@@ -9,7 +9,8 @@
  * ## 노출 범위(`stockRelatedPartyFormScope`) — ⑤ 노출 · ④ 전송 · ⑧ 판정이 같은 술어를 쓴다
  * - `hidden` — 국외주식·국외전출세·분할(lotsMode split) → 섹션을 그리지 않고 **보내지 않는다**.
  * - `listed_regular` — 상장 3시장을 증권시장(**양도 거래 장소 장내**)에서 양도 → 상증령 §26①2호 가목으로 양도측은 §35 대상이 아니다(Q-8) →
- *   **양도측** 섹션을 숨기고 양도측 키를 **보내지 않는다**(숨은 값을 ⑧로 막으면 사용자가 고칠 수 없다).
+ *   **양도측**은 상대방을 특수관계법인(법 §96③1호 — §35 무관, 사용자 결정 2026-12-02)으로만 고를 수 있다. 섹션은 그리되 선택지를
+ *   「해당 없음 · 특수관계법인」으로 제한한다(⑤). 남아 있는 다른 상대방 값은 ④가 그대로 싣고 ⑧·⑫가 같은 문구로 막는다 — 사용자는 선택지에서 고칠 수 있다.
  *   취득측은 별개의 거래라 열려 있고, 취득 거래 장소(`acqTradeVenue` → `rpAcqVenue`)로 따로 판정한다.
  * - `open` — 그 밖(비상장·기타자산·상장 장외 양도). 상대방을 고른 쪽만 보낸다.
  *
@@ -45,8 +46,8 @@ export function appendRelatedPartyBody(body: Record<string, unknown>, form: Stoc
   const scope = stockRelatedPartyFormScope(form);
   if (scope === "hidden") return;
 
-  // 양도측 — 상장 + 양도 장내(`listed_regular`)면 숨은 섹션이라 보내지 않는다. 취득측은 별개 거래라 계속 연다.
-  const saleKind = scope === "open" ? form.transferRelatedKind || "none" : "none";
+  // 양도측 — 상장 + 양도 장내(`listed_regular`)도 상대방을 고른 값을 싣는다(특수관계법인만 통과 — 판정은 body 구조 판정이 한다)
+  const saleKind = form.transferRelatedKind || "none";
   if (saleKind !== "none") {
     body.rpSaleCounterparty = saleKind;
     const marketValue = parseIntOrUndef(form.transferMarketValue ?? "");

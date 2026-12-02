@@ -53,18 +53,50 @@ describe("⑤ RelatedPartyPriceBlock — 노출 범위", () => {
     fireEvent.click(screen.getByLabelText(/특수관계인\(개인\)/));
     expect(onChange).toHaveBeenCalledWith({ transferRelatedKind: "related_person" });
   });
-  it("상장 양도 장내 — 양도측 섹션을 숨기고 근거 한 줄만(취득측은 별개 거래라 그려진다 — 상대방 «해당 없음»이면 장소 질문 없음)", () => {
+  it("상장 양도 장내 — 양도측 섹션을 그리되 선택지는 «해당 없음·특수관계법인»뿐, 근거 한 줄이 따른다(취득측은 별개 거래 — 상대방 «해당 없음»이면 장소 질문 없음)", () => {
     const f = form({ marketType: "kospi", isOnMarketTransaction: true });
     const { rerender } = render(<RelatedPartyPriceBlock side="sale" form={f} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-sale-block")).toBeTruthy();
     const note = screen.getByTestId("rp-listed-regular-note").textContent ?? "";
     expect(note).toBe(STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.listed_on_market); // ⑧·⑫ 정본 문구 — 시간외시장·다자간매매체결회사 단서 포함
     expect(note).toContain("상증령 §26①2호");
     expect(note).toContain("시간외대량매매");
-    expect(screen.queryByTestId("rp-sale-block")).toBeNull();
+    expect(note).toContain("특수관계법인");
+    const radios = screen.getByTestId("rp-sale-kind").querySelectorAll('input[type="radio"]');
+    expect(radios.length).toBe(2);
+    for (const label of ["해당 없음", "특수관계법인"]) expect(screen.getByText(label)).toBeTruthy();
+    for (const label of ["특수관계인(개인)", "특수관계 없는 개인", "특수관계 없는 법인"]) expect(screen.queryByText(label)).toBeNull();
+    expect(screen.queryByTestId("bg-history-sale")).toBeNull(); // 증여이익 이력은 개인·비특수 값만 채운다 — 전부 막히는 값이라 숨김
+    expect(screen.queryByTestId("rp-sale-structure-error")).toBeNull();
     rerender(<RelatedPartyPriceBlock side="purchase" form={f} onChange={vi.fn()} />);
     expect(screen.getByTestId("rp-purchase-block")).toBeTruthy();
     expect(screen.queryByTestId("rp-purchase-venue")).toBeNull();
     expect(screen.queryByTestId("rp-listed-regular-note")).toBeNull();
+  });
+  it("상장 양도 장내 + 특수관계법인 — 시가·소득처분 칸이 열리고 시가 칸 hint가 법인세법 시행령 §89①(불특정다수 거래가격·거래소 최종시세가액·20% 가산)을 안내한다(150자 미만)", () => {
+    render(<RelatedPartyPriceBlock side="sale" form={form({ marketType: "kospi", isOnMarketTransaction: true, transferRelatedKind: "related_corp" })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-sale-market-value")).toBeTruthy();
+    expect(screen.getByTestId("rp-sale-corp-disposition")).toBeTruthy();
+    expect(screen.queryByTestId("rp-sale-structure-error")).toBeNull();
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("법인세법 시행령 §89");
+    expect(text).toContain("불특정다수 거래가격");
+    expect(text).toContain("거래소 최종시세가액");
+    expect(text).toContain("20% 가산");
+  });
+  it("상장 장외 양도·비상장 + 특수관계법인 — 시가 칸 hint는 기존 문구(법인세법 §52 시가)이고 §89① 안내는 정규장에만", () => {
+    render(<RelatedPartyPriceBlock side="sale" form={form({ transferRelatedKind: "related_corp" })} onChange={vi.fn()} />);
+    expect(document.body.textContent).toContain("법인세법 §52에 따른 양도 당시 시가");
+    expect(document.body.textContent).not.toContain("불특정다수 거래가격");
+  });
+  it("상장 양도 장내 — 남은 개인·비특수 상대방 값은 선택지에 없으니 정본 문구로 막고(고르면 사라진다), 해당 없음을 고르면 patch가 나간다", () => {
+    const onChange = vi.fn();
+    render(<RelatedPartyPriceBlock side="sale" form={form({ ...B, marketType: "kospi", isOnMarketTransaction: true })} onChange={onChange} />);
+    expect(screen.getByTestId("rp-sale-structure-error").textContent).toBe(STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.listed_on_market);
+    expect(screen.queryByTestId("rp-listed-regular-note")).toBeNull(); // 같은 문구 중복 없음
+    expect(screen.queryByTestId("rp-sale-market-value")).toBeNull();
+    fireEvent.click(screen.getByLabelText(/해당 없음/));
+    expect(onChange).toHaveBeenCalledWith({ transferRelatedKind: "none", transferHistorySource: undefined });
   });
   it("상장 장외 거래(isOnMarketTransaction false)는 노출", () => {
     render(<RelatedPartyPriceBlock side="sale" form={form({ marketType: "kospi", isOnMarketTransaction: false })} onChange={vi.fn()} />);
@@ -236,9 +268,9 @@ describe("⑤ Step2 통합 — 양도가액 ① 뒤 · 취득가액 ② 뒤에 �
     expect(sale.compareDocumentPosition(purchase) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(container.querySelectorAll('[data-testid="rp-sale-block"]').length).toBe(1);
   });
-  it("상장 양도 장내 — Step2에는 양도측 근거 한 줄만, 취득측 블록은 그려진다", () => {
+  it("상장 양도 장내 — Step2에 양도측 블록(선택지 제한 + 근거 한 줄)과 취득측 블록이 그려진다", () => {
     render(<Step2 form={form({ marketType: "kospi", isOnMarketTransaction: true })} onChange={vi.fn()} />);
-    expect(screen.queryByTestId("rp-sale-block")).toBeNull();
+    expect(screen.getByTestId("rp-sale-block")).toBeTruthy();
     expect(screen.getByTestId("rp-purchase-block")).toBeTruthy();
     expect(screen.getByTestId("rp-listed-regular-note")).toBeTruthy();
   });

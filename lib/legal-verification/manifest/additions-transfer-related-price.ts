@@ -57,4 +57,16 @@ export const TRANSFER_RELATED_PRICE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  {
+    // 법인세법 §52②의 시가 — 양도측 특수관계법인(법 §96③1호) 시가 칸 안내(주권상장법인 주식 거래가격·거래소 최종시세가액)의 근거. KoreanLaw MST 290843 실독 2026-12-02
+    id: "CORP_DECREE.RELATED_PARTY_PRICE_89_1",
+    citation: "법인세법 시행령 §89 ①",
+    keywords: [
+      "특수관계인 외의 불특정다수인과 계속적으로 거래한 가격",
+      "증권시장 외에서 거래하는 방법",
+      "거래소 최종시세가액",
+      "그 가액의 100분의 20을 가산한다",
+    ],
+    keywordMode: "ALL",
+  },
 ];

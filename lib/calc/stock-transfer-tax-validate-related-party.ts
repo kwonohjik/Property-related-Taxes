@@ -4,7 +4,7 @@
  * 계획서: docs/01-plan/features/related-party-price-adjustment.plan.md §4.2 · §5.2 (PR-6)
  *
  * 판정은 `evaluateStockRelatedPartyForm`(= ④ body + `evaluateStockRelatedPartyPrice`) 하나다 — ⑫ Zod refine · 엔진 훅과
- * 같은 함수라 「UI는 통과, 서버는 400」 모순이 없다. 숨은 섹션(국외·분할·상장 정규장)은 ④가 키를 싣지 않으므로 여기서도 막지 않는다.
+ * 같은 함수라 「UI는 통과, 서버는 400」 모순이 없다. 숨은 섹션(국외·분할)은 ④가 키를 싣지 않으므로 여기서도 막지 않는다.
  * 오류 `field`는 API 본문 키(`rpSaleMarketValue` 등)이고 입력 칸의 `data-field`와 같다.
  */
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";

@@ -178,10 +178,12 @@ describe("B. ④ body — 노출 범위 안에서 상대방을 고른 쪽만 싣
   it.each([
     ["상장 양도 장내(코스피)", { marketType: "kospi" as const, isOnMarketTransaction: true }],
     ["상장 양도 장내(코스닥)", { marketType: "kosdaq" as const, isOnMarketTransaction: true }],
-  ])("B-7b %s → 양도측만 숨김·미전송, 취득측은 열림(취득 거래 장소로 따로 판정)", (_n, patch) => {
+  ])("B-7b %s → 양도측도 상대방을 고른 값은 싣고(특수관계법인만 ⑧·⑫ 통과), 취득측은 취득 거래 장소로 따로 판정", (_n, patch) => {
     const f = form({ ...B, ...C, ...patch, acqTradeVenue: "otc" });
     expect(stockRelatedPartyFormScope(f)).toBe("listed_regular");
-    expect(rpKeys(buildStockTransferApiBody(f))).toEqual(["rpAcqCounterparty", "rpAcqGiftTaxed", "rpAcqMarketValue"]);
+    expect(rpKeys(buildStockTransferApiBody(f))).toEqual([
+      "rpAcqCounterparty", "rpAcqGiftTaxed", "rpAcqMarketValue", "rpSaleCounterparty", "rpSaleJustifiableReason", "rpSaleMarketValue",
+    ]);
     expect(buildStockTransferApiBody(f).rpAcqVenue).toBe("otc");
   });
   it("B-8 상장 장외 거래(isOnMarketTransaction false)는 노출 — 키를 싣는다", () => {
@@ -230,10 +232,13 @@ describe("C. ⑧ validate — ⑫·엔진과 같은 평가 함수", () => {
     expect(rpFields(validateStep2(form({ ...B, transferDate: "2017-01-01" })))).toEqual([]);
     expect(rpFields(validateStep2(form({ ...C, acquisitionDate: "2015-12-31" })))).toEqual(["rpAcqCounterparty"]);
   });
-  it("C-7 숨은 섹션(상장 정규장·국외·분할)의 남은 값은 ⑧이 막지 않는다(고칠 수 없는 오류 금지)", () => {
-    for (const patch of [{ marketType: "kospi" as const }, { lotsMode: "split" as const }]) {
+  it("C-7 숨은 섹션(국외·분할)의 남은 값은 ⑧이 막지 않는다(고칠 수 없는 오류 금지)", () => {
+    for (const patch of [{ lotsMode: "split" as const }, { marketType: "foreign_stock" as const }]) {
       expect(rpFields(validateAllSteps(form({ ...B, transferMarketValue: "", ...patch })))).toEqual([]);
     }
+  });
+  it("C-7b 상장 정규장 양도의 남은 비법인 상대방 값은 ⑧이 막는다 — 숨은 섹션이 아니고 선택지(해당 없음·특수관계법인)에서 고칠 수 있다", () => {
+    expect(rpFields(validateStep2(form({ ...B, marketType: "kospi" })))).toEqual(["rpSaleCounterparty"]);
   });
   it("C-8 반대 방향(특수관계법인에 시가 이하로 양도)은 ⑧이 막는다(R-9)", () => {
     expect(rpFields(validateStep2(form({ ...X, transferTotalPrice: "200000000" })))).toEqual(["rpSaleCounterparty"]);
@@ -315,9 +320,11 @@ describe("E. 다종목 합산 — route(`items[]`)가 거부하므로 ⑧이 계
     expect(validateFilingItems([form({ ...B })]).filter((e) => e.field.startsWith("rp"))).toEqual([]);
     expect(validateFilingItems([form(), form({ securityName: "예제법인2" })]).filter((e) => e.field.startsWith("rp"))).toEqual([]);
   });
-  it("E-3 숨은 섹션(상장 정규장)의 남은 값은 합산에서도 막지 않는다 — ④가 싣지 않으므로", () => {
-    const errs = validateFilingItems([form({ ...B, marketType: "kospi" }), form({ securityName: "예제법인2" })]);
-    expect(errs.filter((e) => e.field.startsWith("rp"))).toEqual([]);
+  it("E-3 숨은 섹션(분할)의 남은 값은 합산에서도 막지 않는다 — ④가 싣지 않으므로 · 상장 정규장 양도의 값은 ④가 실으니 지목한다", () => {
+    const hidden = validateFilingItems([form({ ...B, lotsMode: "split" }), form({ securityName: "예제법인2" })]);
+    expect(hidden.filter((e) => e.field.startsWith("rp"))).toEqual([]);
+    const listed = validateFilingItems([form({ ...X, marketType: "kospi" }), form({ securityName: "예제법인2" })]);
+    expect(listed.filter((e) => e.field.startsWith("rp")).map((e) => e.field)).toEqual(["rpSaleCounterparty"]);
   });
 });
 

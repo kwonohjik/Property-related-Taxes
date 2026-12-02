@@ -6,6 +6,8 @@
  * 계획서: docs/01-plan/features/related-party-price-adjustment.plan.md §4.1 · §4.4 · §5.2 (PR-6)
  *
  * - `side="sale"`(emerald) — 양도가액 입력 바로 뒤. 법 §96③: 특수관계법인 고가양도(1호)는 시가로, 그 밖의 고가양도(2호 가목)는 증여재산가액만큼 뺀다.
+ *   상장주식을 증권시장(양도 거래 장소 장내)에서 양도하면 상증령 §26①2호가 §35 대상에서 빼므로 2호 가목은 적용하지 않는다 — 선택지를
+ *   「해당 없음 · 특수관계법인」으로 제한한다(1호는 §35를 거치지 않는다 · 사용자 결정 2026-12-02). 고를 수 없는 값을 보여 줬다가 막는 막다른 길을 만들지 않는다.
  * - `side="purchase"`(amber) — 취득가액(실가) 입력 바로 뒤. 영 §163⑩: 증여세를 과세받은 저가양수는 증여재산가액을, 특수관계법인 소득처분은 처분금액을 더한다.
  *   상장 3시장은 상대방을 고른 뒤 **취득 거래 장소**(정규장·시간외대량매매·다자간매매체결회사·장외)를 먼저 묻는다 — 상증령 §26①2호가
  *   증권시장 정규장 거래를 §35 대상에서 빼기 때문이다. 양도 거래 장소와는 별개의 입력이다.
@@ -51,6 +53,12 @@ const KIND_OPTIONS: { value: StockRelatedKind; label: string; description?: stri
   { value: "unrelated_corp", label: "특수관계 없는 법인" },
 ];
 
+/** 상장주식 증권시장 양도 — 양도측 선택지는 §35를 거치지 않는 특수관계법인(법 §96③1호)과 «해당 없음»뿐이다 */
+const LISTED_ON_MARKET_SALE_KINDS: ReadonlySet<StockRelatedKind> = new Set<StockRelatedKind>(["none", "related_corp"]);
+
+/** 상장주식 증권시장 양도 + 특수관계법인 — 법인세법 §52 시가 칸 안내(법인세법 시행령 §89①) */
+const LISTED_ON_MARKET_CORP_SALE_HINT = `${RELATED_PARTY_PRICE.CORP_DECREE89_1}: 불특정다수 거래가격이 있으면 그 가격. 증권시장 밖·대량매매는 거래소 최종시세가액(경영권 이전 시 20% 가산) (원)`;
+
 /** 상장주식 취득 거래 장소 — 상증령 §26①2호 가목·나목 구분. 정규장·다자간매매체결회사는 계산하지 않는다 */
 const ACQ_VENUE_OPTIONS: { value: Exclude<StockAcqTradeVenue, "">; label: string; description: string }[] = [
   { value: "regular", label: "증권시장 정규장 · 시간외 종가·단일가", description: "당일 종가 시간외대량매매 포함 — §35 대상이 아니라 가산하지 않음" },
@@ -71,19 +79,11 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
   const tone = isSale ? "emerald" : "amber";
   // 3중 패턴 default — store 초기값·normalize·④·⑧과 같은 `|| "none"`
   const kind: StockRelatedKind = (isSale ? form.transferRelatedKind : form.acqRelatedKind) || "none";
+  // 상장 + 양도 장내 — 양도측 선택지 제한(⑧·⑫ 판정은 `stockRelatedPartySaleStructureIssue`가 단일 소스, 노출 범위는 `listed_regular`)
+  const listedOnMarketSale = isSale && view.scope === "listed_regular";
 
   // 숨김(국외·분할) — 섹션도 안내도 없다. ④는 보내지 않는다.
   if (view.scope === "hidden") return null;
-  // 상장 + 양도 장내 — 양도측 자리에 근거 한 줄만(상증령 §26①2호 가목 · Q-8). ④는 양도측 키를 보내지 않는다.
-  // 취득측은 별개의 거래라 아래에서 그대로 그린다(취득 거래 장소로 따로 판정).
-  if (view.scope === "listed_regular" && isSale) {
-    return (
-      <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="rp-listed-regular-note">
-        {STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.listed_on_market}
-      </p>
-    );
-  }
-
   // 다종목 합산 — 상대방을 고른 값이 남아 있으면 지울 수 있게 카드를 보이고, 없으면 안내 한 줄(양도측 자리)
   if (isMultiFiling && kind === "none") {
     return isSale ? (
@@ -154,7 +154,8 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
         }
         bodyClassName="space-y-3"
       >
-        {!structure && !isMultiFiling && (
+        {/* 증여이익 이력은 개인·비특수 상대방만 채운다(특수관계법인 없음) — 증권시장 양도 양도측은 그 값이 전부 막히므로 보이지 않는다 */}
+        {!structure && !isMultiFiling && !listedOnMarketSale && (
           <BargainGiftHistoryPicker
             side={side}
             source={isSale ? form.transferHistorySource : form.acqHistorySource}
@@ -169,11 +170,16 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
             tone={tone}
             layout="stack"
             columns={2}
-            options={KIND_OPTIONS}
+            options={listedOnMarketSale ? KIND_OPTIONS.filter((o) => LISTED_ON_MARKET_SALE_KINDS.has(o.value)) : KIND_OPTIONS}
             data-field={`${p}Counterparty`}
             data-testid={`rp-${side}-kind`}
           />
         </FieldCard>
+        {listedOnMarketSale && !issueMessage("rpSaleCounterparty") && (
+          <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="rp-listed-regular-note">
+            {STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.listed_on_market}
+          </p>
+        )}
         {isMultiFiling && (
           <p className="text-xs text-rose-700 dark:text-rose-300" data-testid="rp-multi-error">
             {STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE} — 「해당 없음」으로 바꾸세요.
@@ -217,7 +223,9 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
               required={!(kind === "related_corp" && !isSale)}
               hint={
                 kind === "related_corp" && isSale
-                  ? "법인세법 §52에 따른 양도 당시 시가 (원) — 비상장 보충적 평가액과 별개로 직접 입력"
+                  ? listedOnMarketSale
+                    ? LISTED_ON_MARKET_CORP_SALE_HINT
+                    : "법인세법 §52에 따른 양도 당시 시가 (원) — 비상장 보충적 평가액과 별개로 직접 입력"
                   : "상증법 §60~§66에 따라 평가한 거래 당시 시가 (원) — 비상장 보충적 평가액과 별개로 직접 입력"
               }
               value={marketValue}
