@@ -40,7 +40,7 @@ export interface StockRelatedPartyFormSlice {
 
   /** 취득 상대방 → `rpAcqCounterparty` */
   acqRelatedKind: StockRelatedKind;
-  /** 상장 3시장 + 취득 상대방을 고른 경우 한정 — 취득 거래 장소 → `rpAcqVenue`. 양도 거래 장소(`isOnMarketTransaction`)와 별개 */
+  /** 상장 3시장 + 취득 상대방을 고른 경우 한정(특수관계법인 `related_corp`은 제외 — 영 §163⑩2호는 §35 무관) — 취득 거래 장소 → `rpAcqVenue`. 양도 거래 장소(`isOnMarketTransaction`)와 별개 */
   acqTradeVenue: StockAcqTradeVenue;
   /** 취득 시가(원) → `rpAcqMarketValue` */
   acqMarketValue: string;

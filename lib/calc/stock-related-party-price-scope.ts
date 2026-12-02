@@ -18,6 +18,7 @@
  *   · 양도측: 양도 거래 장소(`isOnMarketTransaction`) — 시간외시장을 구분하지 못해(V-26) 장내 전체를 막는다. 장외(`false`)는 §35 대상이다.
  *   · 취득측: **취득 거래 장소(`rpAcqVenue`)** — 정규장(시간외 종가·단일가 포함)·시간외대량매매(당일 종가 제외)·다자간매매체결회사·장외로 구분해 입력받는다.
  *     정규장은 막고, 시간외대량매매·장외는 허용하며, 다자간매매체결회사는 2026.2.27. 이후 취득이면 나목의 매매가격 결정방법을 구분하지 못해 막고 그 전 취득은 허용한다. 미선택은 막는다(자동 채움 없음).
+ *     단 상대방이 특수관계법인(영 §163⑩2호 — 법인세법 §67 소득처분 가산, §35 무관)이면 장소를 묻지 않고 정규장도 허용한다.
  *   양도 장소와 취득 장소는 서로 영향을 주지 않는다(코스피 주식을 장외로 취득해 장내에서 양도하면 취득측만 §35 대상).
  *
  * ## 3중 패턴 — 상대방 미지정(undefined)은 `"none"`이다 (⑫ · 엔진 · ⑧ 모두 `?? "none"`)
@@ -158,9 +159,15 @@ export function stockRelatedPartyAcquisitionStaticIssue(b: Body): StockRelatedPa
  * 취득측 전용 ② — 상장주식 **취득 거래 장소**(`rpAcqVenue`). 비상장·기타자산은 묻지 않는다(값이 와도 무시 — inert).
  * 미선택 → `acq_venue_required` · 정규장 → `acq_listed_regular` · 다자간매매체결회사 → `acq_listed_ats`(나목이 생긴 2026.2.27. 이후 취득만 — 그 전 취득은 장외와 같이 통과) · 시간외대량매매·장외 → 통과.
  * 모르는 값은 «미선택»과 같이 막는다(⑫ Zod enum이 먼저 거른다).
+ *
+ * 상대방이 **특수관계법인(`related_corp`)**이면 장소를 묻지 않고 값이 와도 무시한다(사용자 결정 2026-12-02) — 영 §163⑩2호는
+ * 법인세법 §67에 따라 상여·배당 등으로 처분된 금액을 취득가액에 더하는 규정이라 상증법 §35를 거치지 않는다. 상증령 §26①2호는
+ * 「법 제35조제1항에서 …재산」의 범위(§35 전용)이고, 법인세법 시행령 §88에는 증권시장 거래를 뺀다는 규정이 없다(④는 주권상장법인 주식에
+ * 3억원·5% 요건을 적용하지 않는다는 뜻이다). 가산액은 소득처분 사실 입력이라 정규장·장외 구분이 계산에 쓰이지 않는다.
  */
 export function stockRelatedPartyAcquisitionVenueIssue(b: Body): StockRelatedPartyStructureIssue | null {
   if (!isListedStockMarketType(b.marketType)) return null;
+  if (counterpartyOf(b.rpAcqCounterparty) === "related_corp") return null;
   const v = b.rpAcqVenue;
   if (v === "regular") return issue("acq_listed_regular");
   if (v === "ats") return isAtsClauseNaApplicable(dateOrNull(b.acquisitionDate)) ? issue("acq_listed_ats") : null;

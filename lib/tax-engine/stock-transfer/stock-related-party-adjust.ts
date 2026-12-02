@@ -46,7 +46,8 @@ export function resolveStockRelatedParty(input: StockTransferInput, transferPric
 
   const adjustments = { ...(ev.sale ? { sale: ev.sale } : {}), ...(ev.purchase ? { purchase: ev.purchase } : {}) };
   // 상장주식 취득측은 범위 안(= 시간외대량매매·장외·2026.2.27. 전 취득한 다자간매매체결회사)이어야 여기까지 온다 — 그 장소를 결과에 남긴다
-  const acqVenue = ev.purchase && isListedStockMarketType(input.marketType) && (input.rpAcqVenue === "after_hours" || input.rpAcqVenue === "otc" || input.rpAcqVenue === "ats") ? input.rpAcqVenue : undefined;
+  // 특수관계법인(영 §163⑩2호)은 장소를 묻지 않는다 — 남은 값이 있어도 echo에 싣지 않는다
+  const acqVenue = ev.purchase && isListedStockMarketType(input.marketType) && input.rpAcqCounterparty !== "related_corp" && (input.rpAcqVenue === "after_hours" || input.rpAcqVenue === "otc" || input.rpAcqVenue === "ats") ? input.rpAcqVenue : undefined;
   return {
     transferPrice: ev.sale ? ev.adjustedTransferPrice : transferPrice,
     contractTransferPrice: transferPrice,

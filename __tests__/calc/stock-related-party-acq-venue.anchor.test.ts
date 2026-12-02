@@ -237,3 +237,106 @@ describe("F. ⑧↔⑫ 격자 — 시장 × 양도 장소 × 취득 장소 × �
     expect(passedVenue).toBeGreaterThan(0);
   }, 60_000);
 });
+
+/**
+ * H. 특수관계법인(related_corp) 취득 — 상장 정규장 취득도 허용 (사용자 결정 2026-12-02 「허용」)
+ *
+ * 법령(KoreanLaw MCP 실독 2026-12-02): 소득세법 시행령 §163⑩2호(MST 290841) — 「법 제94조제1항 각 호의 자산을 「법인세법」 제2조제12호에 따른 특수관계인…으로부터 취득한 경우로서
+ * 같은 법 제67조에 따라 거주자의 상여ㆍ배당 등으로 처분된 금액이 있으면 그 …금액을 취득가액에 더한다」 — 상증법 §35를 거치지 않는다.
+ * 상증령 §26①2호(MST 290845)는 「법 제35조제1항에서 …재산」의 범위(§35 전용). 법인세법 시행령 §88(MST 290843)에는 증권시장 거래를 뺀다는 규정이 없다(④는 주권상장법인 주식에 3억원·5% 요건을 적용하지 않는다는 뜻).
+ * 가산액은 소득처분 사실 입력이라 정규장/장외 구분이 계산에 쓰이지 않는다.
+ */
+describe("H. 특수관계법인 취득 — 장소를 묻지 않고 정규장도 허용", () => {
+  /** 특수관계법인 + 소득처분 있음 2천만 — 시가는 선택 입력(비움) */
+  const CORP: Partial<StockTransferFormData> = { acqRelatedKind: "related_corp", acqCorpDisposition: "yes", acqCorpDispositionAmount: "20000000" };
+  const run = (f: StockTransferFormData) => {
+    const parsed = schema.safeParse(buildStockTransferApiBody(f));
+    if (!parsed.success) return { ok: false as const, paths: zodPaths(f) };
+    return { ok: true as const, result: calculateStockTransferTax(toEngineInput(parsed.data)) };
+  };
+
+  it("H-1 ④ — 특수관계법인이면 남은 장소 값(정규장)이 있어도 rpAcqVenue를 싣지 않는다 · 다른 상대방은 그대로 싣는다", () => {
+    const corp = buildStockTransferApiBody(form({ ...CORP, acqTradeVenue: "regular" }));
+    expect(corp.rpAcqVenue).toBeUndefined();
+    expect(corp.rpAcqCounterparty).toBe("related_corp");
+    expect(corp.rpAcqCorpDispositionAmount).toBe(20_000_000);
+    for (const k of ["related_person", "unrelated", "unrelated_corp"] as const)
+      expect(buildStockTransferApiBody(form({ ...C, acqRelatedKind: k, acqTradeVenue: "otc" })).rpAcqVenue).toBe("otc");
+  });
+  it("H-2 ⑧ — 상장 정규장·장소 미선택 + 특수관계법인 → 통과 / 같은 조건 개인·비특수 개인·비특수 법인 → 장소 칸 차단(불변)", () => {
+    for (const v of ["", "regular", "ats", "otc"] as const) expect(rpFields(validateStep2(form({ ...CORP, acqTradeVenue: v })))).toEqual([]);
+    for (const k of ["related_person", "unrelated", "unrelated_corp"] as const)
+      expect(rpFields(validateStep2(form({ ...C, acqRelatedKind: k, acqTradeVenue: "regular", acqJustifiableReason: "none" })))).toEqual(["rpAcqVenue"]);
+  });
+  it("H-3 anchor — 상장 정규장 취득 + 특수관계법인 + 소득처분 2천만 → 취득가액 = 대가 1억 + 2천만 = 120,000,000 (⑧ 통과 · ⑫ 통과 · 엔진)", () => {
+    const f = form({ ...CORP, acqTradeVenue: "regular" });
+    expect(rpFields(validateStep2(f))).toEqual([]);
+    const r = run(f);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(r.result.acquisitionPrice).toBe(120_000_000);
+    expect(r.result.relatedPartyPriceAdjustment?.purchase).toMatchObject({ applied: true, basis: "163_10_2", contractPrice: 100_000_000, disposalAdjustment: 20_000_000 });
+    expect(r.result.relatedPartyPriceAdjustment?.acqVenue).toBeUndefined(); // 장소 줄은 영 §163⑩1호(§35)에만
+    // 장소 미선택·장외와 같은 값 — 정규장/장외 구분이 계산에 무관하다
+    for (const v of ["", "otc", "after_hours"] as const) {
+      const o = run(form({ ...CORP, acqTradeVenue: v }));
+      expect(o.ok && o.result.acquisitionPrice).toBe(120_000_000);
+    }
+  });
+  it("H-4 같은 조건 개인 특수관계(조부 저가양수) + 정규장 → 여전히 ⑫ 400(rpAcqVenue)", () => {
+    expect(run(form({ ...C, acqTradeVenue: "regular" }))).toEqual({ ok: false, paths: ["rpAcqVenue"] });
+  });
+  it("H-5 직접 API — 본문에 rpAcqVenue regular가 와도 특수관계법인이면 ⑫ 통과·엔진 무시(숨은 stale 값) · echo에 장소 없음", () => {
+    for (const venue of ["regular", "otc"] as const) {
+      const parsed = schema.safeParse({ ...buildStockTransferApiBody(form(CORP)), rpAcqVenue: venue });
+      expect(parsed.success).toBe(true);
+      if (!parsed.success) return;
+      const res = calculateStockTransferTax(toEngineInput(parsed.data));
+      expect(res.acquisitionPrice).toBe(120_000_000);
+      expect(res.relatedPartyPriceAdjustment?.acqVenue).toBeUndefined(); // 장외 값이 남아 있어도 echo에 싣지 않는다
+    }
+    // 엔진 직접 호출도 같다 — 같은 정규장 입력에서 상대방만 개인으로 바꾸면 throw
+    const parsed = schema.safeParse({ ...buildStockTransferApiBody(form(CORP)), rpAcqVenue: "regular" });
+    if (!parsed.success) return;
+    expect(() => calculateStockTransferTax({ ...toEngineInput(parsed.data), rpAcqCounterparty: "related_person" })).toThrow();
+  });
+  it("H-6 소득처분 없음·모름 — 정규장이어도 장소 오류는 없고 조정만 안 된다(없음 → 대가 그대로, 모름 → 확인 필요)", () => {
+    const none = run(form({ acqRelatedKind: "related_corp", acqCorpDisposition: "no", acqTradeVenue: "regular" }));
+    expect(none.ok && none.result.acquisitionPrice).toBe(100_000_000);
+    const unknown = run(form({ acqRelatedKind: "related_corp", acqCorpDisposition: "unknown", acqTradeVenue: "regular" }));
+    expect(unknown.ok && unknown.result.acquisitionPrice).toBe(100_000_000);
+  });
+  it("H-7 양도측 정규장(양도 장내) 차단은 불변 — 양도 상대방이 특수관계법인이어도 ④가 싣지 않아 ⑧ 통과, 직접 API는 ⑫ 400(rpSaleCounterparty)", () => {
+    const f = form({ transferRelatedKind: "related_corp", transferCorpDisposition: "yes", transferMarketValue: "600000000", isOnMarketTransaction: true });
+    expect(rpFields(validateStep2(f))).toEqual([]);
+    const body = { ...buildStockTransferApiBody(f), rpSaleCounterparty: "related_corp", rpSaleCorpDisposition: "yes", rpSaleMarketValue: 600_000_000 };
+    const parsed = schema.safeParse(body);
+    expect(parsed.success).toBe(false);
+    if (!parsed.success) expect(parsed.error.issues.some((i) => i.path[0] === "rpSaleCounterparty")).toBe(true);
+  });
+  it("H-8 ⑧↔⑫ 격자 — 시장 5 × 양도 장소 2 × 장소 5 × 취득 변형(소득처분 있음·없음·모름·미선택) — 특수관계법인은 장소 오류가 한 번도 나오지 않고 ⑧ = ⑫", () => {
+    const corpVars: Partial<StockTransferFormData>[] = [
+      { acqCorpDisposition: "yes", acqCorpDispositionAmount: "20000000" },
+      { acqCorpDisposition: "yes", acqCorpDispositionAmount: "" },
+      { acqCorpDisposition: "no" },
+      { acqCorpDisposition: "unknown" },
+      { acqCorpDisposition: "" },
+      { acqCorpDisposition: "yes", acqCorpDispositionAmount: "20000000", acquisitionDate: "2026-03-02" },
+    ];
+    let n = 0;
+    const mismatches: string[] = [];
+    for (const m of ["kospi", "kosdaq", "konex", "unlisted", "other_asset"] as const)
+      for (const sale of [true, false])
+        for (const v of ["", "regular", "after_hours", "ats", "otc"] as const)
+          for (const cv of corpVars) {
+            const f = form({ ...cv, marketType: m, isOnMarketTransaction: sale, acqTradeVenue: v, acqRelatedKind: "related_corp" });
+            const v8 = rpFields(validateStep2(f));
+            const vZ = zodPaths(f);
+            n++;
+            if (v8.includes("rpAcqVenue") || vZ.includes("rpAcqVenue")) mismatches.push(`장소 오류 ${m}/${v}`);
+            if (JSON.stringify(v8) !== JSON.stringify(vZ)) mismatches.push(`${m}/${sale}/${v}/${JSON.stringify(cv)} ⑧=${v8} ⑫=${vZ}`);
+          }
+    expect(n).toBe(5 * 2 * 5 * 6);
+    expect(mismatches.slice(0, 5)).toEqual([]);
+  }, 60_000);
+});
