@@ -118,7 +118,7 @@ export function computeMergerSimpleAvg(
 }
 
 /**
- * 합병 양 당사법인 주주의 동일인 판정 (재산세과-799 자기증여 차감 대상).
+ * 합병 양 당사법인 주주의 동일인 판정 (GIFT.MERGER_SELF_GIFT 자기증여 차감 대상).
  * 식별자(id) 일치로 판정 — UI에서 같은 주주는 같은 id 부여.
  */
 export function isSameMergerShareholder(overId: string, underId: string): boolean {

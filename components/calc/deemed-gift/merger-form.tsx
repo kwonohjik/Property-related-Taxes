@@ -9,6 +9,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type { DeemedFormState } from "./shared";
 import { SameClausePriorTable } from "./SameClausePriorTable";
+import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 
 type SetFn = (patch: Partial<DeemedFormState>) => void;
 type Props = { form: DeemedFormState; set: SetFn };
@@ -157,7 +158,7 @@ export function MergerFields({ form, set }: Props) {
             checked={useSh}
             onCheckedChange={(v) => set({ mrgUseShareholders: v })}
             title="다수 대주주·동일인 자기증여 입력 (주주 매트릭스)"
-            description="OFF: 단일 대주주 / ON: 양 법인 주주 구성 입력 → 수증자별·증여자별 안분, 동일인 자기증여 차감(재산세과-799)"
+            description={`OFF: 단일 대주주 / ON: 양 법인 주주 구성 입력 → 수증자별·증여자별 안분, 동일인 자기증여 차감(${GIFT.MERGER_SELF_GIFT})`}
           />
           {/* Phase C 분할합병 §28⑦ — 과대평가 1주평가 산정 직전 */}
           <ToggleCard
