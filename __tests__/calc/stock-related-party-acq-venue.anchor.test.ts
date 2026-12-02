@@ -127,9 +127,10 @@ describe("C. ⑧ validate — 상장 취득 장소", () => {
     expect(rpFields(errs)).toEqual(["rpAcqCounterparty"]);
     expect(errs.find((e) => e.field === "rpAcqCounterparty")?.message).toBe(STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.acq_cause);
   });
-  it("C-6 양도측은 양도 거래 장소로 — 장내 양도 + 양도 상대방은 ④가 싣지 않아 ⑧이 막지 않는다(숨은 섹션)", () => {
+  it("C-6 양도측은 양도 거래 장소로 — 장내 양도 + 특수관계인(개인) 양도 상대방은 ⑧이 막는다(rpSaleCounterparty) · 장외 양도는 통과", () => {
     const f = form({ transferRelatedKind: "related_person", transferMarketValue: "500000000", isOnMarketTransaction: true });
-    expect(rpFields(validateStep2(f))).toEqual([]);
+    expect(rpFields(validateStep2(f))).toEqual(["rpSaleCounterparty"]);
+    expect(rpFields(validateStep2({ ...f, isOnMarketTransaction: false }))).toEqual([]);
   });
   it("C-7 evaluateStockRelatedPartyForm — 정규장 선택 시 장소 issue만(취득측 시가 등 숨은 칸 오류 없음)", () => {
     const issues = evaluateStockRelatedPartyForm(form({ ...C, acqMarketValue: "", acqGiftTaxed: "", acqTradeVenue: "regular" })).evaluation?.issues ?? [];
@@ -306,11 +307,10 @@ describe("H. 특수관계법인 취득 — 장소를 묻지 않고 정규장도 
     const unknown = run(form({ acqRelatedKind: "related_corp", acqCorpDisposition: "unknown", acqTradeVenue: "regular" }));
     expect(unknown.ok && unknown.result.acquisitionPrice).toBe(100_000_000);
   });
-  it("H-7 양도측 정규장(양도 장내) 차단은 불변 — 양도 상대방이 특수관계법인이어도 ④가 싣지 않아 ⑧ 통과, 직접 API는 ⑫ 400(rpSaleCounterparty)", () => {
-    const f = form({ transferRelatedKind: "related_corp", transferCorpDisposition: "yes", transferMarketValue: "600000000", isOnMarketTransaction: true });
-    expect(rpFields(validateStep2(f))).toEqual([]);
-    const body = { ...buildStockTransferApiBody(f), rpSaleCounterparty: "related_corp", rpSaleCorpDisposition: "yes", rpSaleMarketValue: 600_000_000 };
-    const parsed = schema.safeParse(body);
+  it("H-7 양도측 정규장(양도 장내) 차단은 상대방이 특수관계법인이 아닐 때 불변 — 개인 상대방은 ⑧ 차단 + 직접 API ⑫ 400(rpSaleCounterparty)", () => {
+    const f = form({ transferRelatedKind: "related_person", transferMarketValue: "600000000", isOnMarketTransaction: true });
+    expect(rpFields(validateStep2(f))).toEqual(["rpSaleCounterparty"]);
+    const parsed = schema.safeParse({ ...buildStockTransferApiBody(f), rpSaleCounterparty: "related_person", rpSaleMarketValue: 600_000_000 });
     expect(parsed.success).toBe(false);
     if (!parsed.success) expect(parsed.error.issues.some((i) => i.path[0] === "rpSaleCounterparty")).toBe(true);
   });

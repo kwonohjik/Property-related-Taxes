@@ -15,6 +15,8 @@
  *   SV. 상장 코스피 대주주 · **장외로 취득**(취득 거래 장소) + 장내 양도 → 취득가액 3.5억(교재 C 수치)
  *       정규장 취득을 고르면 취득측만 막힌다(양도 거래 장소와 무관 — 상증령 §26①2호).
  *   SW. 상장 코스피 · 취득 상대방이 **특수관계법인** + 법인세법 §67 소득처분 2천만 → 장소를 묻지 않고(정규장이 남아 있어도 보내지 않음) 취득가액 1.2억(영 §163⑩2호 — §35 무관)
+ *   SX. 상장 코스피 · **양도** 상대방이 **특수관계법인** + 법인세법 §67 소득처분 있음(대가 6억 · 시가 3억) → 정규장(장내) 양도여도 양도가액 3억(법 §96③1호 — §35 무관).
+ *       장내 양도의 상대방 선택지는 «해당 없음·특수관계법인»뿐이다(개인·비특수는 상증령 §26①2호로 계산하지 않아 아예 고를 수 없다 — 막다른 길 없음).
  *
  * 실행: E2E_PORT=3317 npx playwright test e2e/related-party-price-stock.spec.ts
  */
@@ -144,9 +146,9 @@ test.describe("주식 양도세 — 특수관계인 가격 조정", () => {
     test.setTimeout(120_000);
     await toStep2Listed(page);
 
-    // 양도측은 양도 거래 장소(장내)로 숨겨지고 근거 한 줄만 — 취득측 블록은 그려진다
+    // 양도측은 양도 거래 장소(장내)라 선택지가 «해당 없음·특수관계법인»뿐이고 근거 한 줄이 따른다 — 취득측 블록은 별개로 그려진다
     await expect(page.getByTestId("rp-listed-regular-note")).toBeVisible();
-    await expect(page.getByTestId("rp-sale-block")).toHaveCount(0);
+    await expect(page.getByTestId("rp-sale-block")).toBeVisible();
     await expect(page.getByTestId("rp-purchase-block")).toBeVisible();
 
     await page.getByTestId("rp-purchase-kind").getByRole("radio", { name: /특수관계인\(개인\)/ }).click();
@@ -215,5 +217,36 @@ test.describe("주식 양도세 — 특수관계인 가격 조정", () => {
     expect(echo.purchase).toMatchObject({ applied: true, basis: "163_10_2", disposalAdjustment: 20_000_000 });
     expect(echo.acqVenue).toBeUndefined();
     await expect(page.getByTestId("rp-result-acq-venue")).toHaveCount(0);
+  });
+
+  test("SX: 상장 코스피 장내 양도 — 특수관계법인은 허용(양도가액 3억) · 선택지는 해당 없음·특수관계법인뿐 · 시가 칸 hint가 법인세법 시행령 §89①", async ({ page }) => {
+    test.setTimeout(120_000);
+    await toStep2Listed(page);
+
+    const sale = page.getByTestId("rp-sale-block");
+    await expect(sale).toBeVisible();
+    await expect(page.getByTestId("rp-listed-regular-note")).toContainText("특수관계법인");
+    const kind = page.getByTestId("rp-sale-kind");
+    await expect(kind.getByRole("radio")).toHaveCount(2);
+    await expect(kind.getByRole("radio", { name: /특수관계인\(개인\)/ })).toHaveCount(0);
+
+    await kind.getByRole("radio", { name: /특수관계법인/ }).click();
+    await expect(page.getByTestId("rp-sale-structure-error")).toHaveCount(0);
+    await expect(sale).toContainText("법인세법 시행령 §89 ①");
+    await expect(sale).toContainText("불특정다수 거래가격");
+    await expect(sale).toContainText("거래소 최종시세가액");
+    await fillMarketValue(page, "sale", "300000000");
+    await page.getByTestId("rp-sale-corp-disposition").getByRole("radio", { name: "있음" }).click();
+    await expect(sale).toContainText("조정 후 양도가액 300,000,000");
+
+    const { body, result } = await calculate(page);
+
+    // ④⑬ — 장내 양도여도 양도측 키가 실린다
+    expect(collectRp(body)).toEqual({ rpSaleCounterparty: "related_corp", rpSaleMarketValue: 300_000_000, rpSaleCorpDisposition: "yes" });
+    // ⑭ 엔진 결과
+    expect(result.transferPrice).toBe(300_000_000);
+    const echo = result.relatedPartyPriceAdjustment as { sale: { applied: boolean; basis: string; contractPrice: number; adjustedPrice: number } };
+    expect(echo.sale).toMatchObject({ applied: true, basis: "96_3_1", contractPrice: 600_000_000, adjustedPrice: 300_000_000 });
+    await expect(page.getByTestId("rp-result-sale")).toContainText("소득세법 §96③1호");
   });
 });

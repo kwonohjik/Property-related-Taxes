@@ -355,6 +355,18 @@ describe("A-S7~A-S9 · 구조 차단 — 조용히 무시하지 않는다(⑫ 40
     await rejected({ ...LISTED, ...RP_C, rpAcqVenue: "regular" }, "rpAcqVenue", "정규장");
     await rejected({ ...LISTED, ...RP_C, rpAcqCounterparty: "unrelated_corp", rpAcqJustifiableReason: "none", rpAcqVenue: "regular" }, "rpAcqVenue", "정규장");
   });
+  it("A-S7e 특수관계법인 양도(법 §96③1호) — 상장 정규장 양도여도 200: 대가 5억·시가 3억·소득처분 있음 → 양도가액 3억(교재 X) · 같은 조건 개인 특수관계는 400 유지", async () => {
+    const r = await ok({ ...LISTED, ...RP_X });
+    expect(r.transferPrice).toBe(300_000_000);
+    expect(r.relatedPartyPriceAdjustment.sale).toMatchObject({ applied: true, basis: "96_3_1", contractPrice: 500_000_000, adjustedPrice: 300_000_000 });
+    // 같은 입력에서 상대방만 개인 특수관계로 → §26①2호 근거로 400(rpSaleCounterparty)
+    await rejected({ ...LISTED, ...RP_Y, perShareTransferPrice: 500_000 }, "rpSaleCounterparty", "§26①2호");
+    await rejected({ ...LISTED, rpSaleCounterparty: "unrelated", rpSaleMarketValue: 100_000_000, rpSaleJustifiableReason: "none" }, "rpSaleCounterparty", "§26①2호");
+    await rejected({ ...LISTED, rpSaleCounterparty: "unrelated_corp", rpSaleMarketValue: 100_000_000, rpSaleCorpDisposition: "no" }, "rpSaleCounterparty", "§26①2호");
+    // 소득처분 «없음» — 시가로 대체하지 않고 대가 그대로(1호는 처분이 있어야 한다)
+    const none = await ok({ ...LISTED, ...RP_X, rpSaleCorpDisposition: "no" });
+    expect(none.transferPrice).toBe(500_000_000);
+  });
   it("A-S7 상장주식 장외 양도(isOnMarketTransaction=false)는 §35 대상 — 허용", async () => {
     const r = await ok({ ...LISTED, isOnMarketTransaction: false, perShareTransferPrice: 1_000_000, ...RP_Y });
     expect(r.transferPrice).toBe(650_000_000);

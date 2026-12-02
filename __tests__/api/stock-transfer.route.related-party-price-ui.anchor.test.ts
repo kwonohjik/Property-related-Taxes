@@ -144,16 +144,32 @@ describe("미적용·모름 — 조정하지 않고 echo로 사유를 남긴다(
   });
 });
 
-describe("④ 미전송 경로 — 숨은 섹션의 남은 값은 서버에 닿지 않는다(400 없이 조정 없는 계산)", () => {
-  it("상장 정규장(코스피·장내)에 남은 상대방 값 → 보내지 않아 정상 계산(비과세 분기)", async () => {
+describe("④ 미전송 경로 — 숨은 섹션(분할)의 남은 값은 서버에 닿지 않는다(400 없이 조정 없는 계산)", () => {
+  it("상장 정규장(코스피·장내) 양도에 남은 개인·비특수 상대방 값 → ④가 싣고 ⑫가 400(rpSaleCounterparty) — 섹션이 보이므로 선택지에서 고칠 수 있다", async () => {
     const f = form({ ...B, marketType: "kospi", isOnMarketTransaction: true, isMajorShareholder: false });
     const body = buildStockTransferApiBody(f);
-    expect(body.rpSaleCounterparty).toBeUndefined();
+    expect(body.rpSaleCounterparty).toBe("unrelated");
+    const r = await post(body);
+    expect(r.status).toBe(400);
+    expect((r.json.issues ?? []).some((i: { path: (string | number)[] }) => i.path.join(".") === "rpSaleCounterparty")).toBe(true);
+  });
+  it("상장 정규장 양도 + 특수관계법인 → 200(비대주주 장내 비과세 분기도 끝까지 계산해 조정을 반영한 뒤 0으로 만든다) — 상대방만 «해당 없음»이면 키 없이 같은 200", async () => {
+    const corp = form({ marketType: "kospi", isOnMarketTransaction: true, isMajorShareholder: false, transferRelatedKind: "related_corp", transferMarketValue: "300000000", transferCorpDisposition: "yes" });
+    const body = buildStockTransferApiBody(corp);
+    expect(body.rpSaleCounterparty).toBe("related_corp");
     const r = await post(body);
     expect(r.status, JSON.stringify(r.json).slice(0, 300)).toBe(200);
-    expect(r.json.result.relatedPartyPriceAdjustment).toBeUndefined();
+    expect(r.json.result.relatedPartyPriceAdjustment?.sale?.applied).toBe(true);
+    expect(r.json.result.transferPrice).toBe(300_000_000);
+    const none = await post(buildStockTransferApiBody(form({ marketType: "kospi", isOnMarketTransaction: true, isMajorShareholder: false })));
+    expect(none.status).toBe(200);
+    expect(none.json.result.relatedPartyPriceAdjustment).toBeUndefined();
   });
-  it("서버 ⑫ 직접 호출은 같은 입력을 400으로 막는다(상장 정규장 + 상대방)", async () => {
+  it("분할(lotsMode split)의 남은 값은 ④가 싣지 않아 정상 계산", async () => {
+    const body = buildStockTransferApiBody(form({ ...B, lotsMode: "split" }));
+    expect(body.rpSaleCounterparty).toBeUndefined();
+  });
+  it("서버 ⑫ 직접 호출은 같은 입력을 400으로 막는다(상장 정규장 + 개인 상대방)", async () => {
     const body = { ...buildStockTransferApiBody(form({ marketType: "kospi", isOnMarketTransaction: true })), rpSaleCounterparty: "unrelated", rpSaleMarketValue: 100_000_000, rpSaleJustifiableReason: "none" };
     const r = await post(body);
     expect(r.status).toBe(400);

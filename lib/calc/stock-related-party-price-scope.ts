@@ -16,6 +16,8 @@
  * - 상장주식의 증권시장 거래는 **거래 한 건마다 그 거래의 장소**로 막는다 — 상증법 시행령 §26①2호 가목이 증권시장에서 거래된
  *   상장주식을 §35 대상에서 빼고(영 §33②1호의 시간외시장 — 상증칙 §10의6: 시간외대량매매, 당일 종가 매매 제외 — 은 제외), 나목이 다자간매매체결회사 거래 일부를 뺀다.
  *   · 양도측: 양도 거래 장소(`isOnMarketTransaction`) — 시간외시장을 구분하지 못해(V-26) 장내 전체를 막는다. 장외(`false`)는 §35 대상이다.
+ *     단 상대방이 특수관계법인(법 §96③1호 — 법인세법 §67 소득처분 시 같은 법 §52 시가로 대체, §35 무관)이면 장내 양도도 허용한다(사용자 결정 2026-12-02).
+ *     법인세법 시행령 §89①은 정규장 거래가격(불특정다수 거래가격)이 시가일 수 있다는 뜻이지 1호를 배제하는 문언이 아니다.
  *   · 취득측: **취득 거래 장소(`rpAcqVenue`)** — 정규장(시간외 종가·단일가 포함)·시간외대량매매(당일 종가 제외)·다자간매매체결회사·장외로 구분해 입력받는다.
  *     정규장은 막고, 시간외대량매매·장외는 허용하며, 다자간매매체결회사는 2026.2.27. 이후 취득이면 나목의 매매가격 결정방법을 구분하지 못해 막고 그 전 취득은 허용한다. 미선택은 막는다(자동 채움 없음).
  *     단 상대방이 특수관계법인(영 §163⑩2호 — 법인세법 §67 소득처분 가산, §35 무관)이면 장소를 묻지 않고 정규장도 허용한다.
@@ -60,7 +62,7 @@ export const STOCK_RELATED_PARTY_STRUCTURE_MESSAGES: Record<StockRelatedPartyStr
   lots: "분할·다건 매수·매도(lot) 입력은 양도가액·취득가액을 lot별로 나누는 구조라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   burdened_gift: "부담부증여 양도는 채무 인수분만 양도로 보는 구조라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   listed_on_market:
-    `증권시장에서 양도한 상장주식은 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2}에 따라 상증법 §35 대상이 아닙니다(시간외대량매매·다자간매매체결회사 거래는 대상일 수 있으나 양도 거래 장소는 구분하지 못해 자동 적용하지 않습니다) — 확인이 필요합니다`,
+    `증권시장에서 양도한 상장주식은 ${RELATED_PARTY_PRICE.INH_DECREE26_1_2}에 따라 상증법 §35 대상이 아니므로 특수관계법인(${RELATED_PARTY_PRICE.SEC96_3_CLAUSE1}) 외의 상대방은 자동 적용하지 않습니다(시간외대량매매·다자간매매체결회사 거래는 대상일 수 있으나 양도 거래 장소는 구분하지 못합니다) — 확인이 필요합니다`,
   acq_venue_required:
     `상장주식은 취득 거래 장소(정규장·시간외대량매매·다자간매매체결회사·장외)를 선택하세요 — ${RELATED_PARTY_PRICE.INH_DECREE26_1_2}는 증권시장에서 거래된 상장주식(시간외대량매매 제외)을 상증법 §35 대상에서 뺍니다`,
   acq_listed_regular:
@@ -138,9 +140,14 @@ export function stockRelatedPartyCommonStructureIssue(b: Body): StockRelatedPart
   return null;
 }
 
-/** 양도측 전용 — 상장주식을 증권시장(양도 거래 장소 장내)에서 양도하지 않았고, 실지거래가액 양도이며 정수인가. */
+/**
+ * 양도측 전용 — 상장주식을 증권시장(양도 거래 장소 장내)에서 양도했다면 상대방이 특수관계법인(법 §96③1호)일 때만 통과하고,
+ * 실지거래가액 양도이며 정수인가. 상대방을 고르지 않았으면(`none`) 장내 판정은 걸지 않는다(폼이 «구조 차단 안내»로 섹션을 접지 않도록 —
+ * 평가는 상대방을 고른 쪽만 부른다).
+ */
 export function stockRelatedPartySaleStructureIssue(b: Body): StockRelatedPartyStructureIssue | null {
-  if (isListedStockMarketType(b.marketType) && b.isOnMarketTransaction !== false) return issue("listed_on_market");
+  const saleCp = counterpartyOf(b.rpSaleCounterparty);
+  if (isListedStockMarketType(b.marketType) && b.isOnMarketTransaction !== false && saleCp !== "none" && saleCp !== "related_corp") return issue("listed_on_market");
   if (b.transferPriceMode === "exchange") return issue("exchange");
   if (!Number.isSafeInteger(stockContractTransferPrice(b))) return issue("price_not_integer");
   return null;
