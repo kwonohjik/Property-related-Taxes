@@ -1,7 +1,8 @@
 /**
  * 합병 §38 — 주주 매트릭스 (Phase B).
- * 다수 대주주 동시 산출 + 동일인 자기증여 차감(재산세과-799, 2009.4.24.) + 증여자별 안분.
- * 사례2(교재) 전수 동결. 일반성은 KoreanLaw 예규 본문으로 추가 검증.
+ * 다수 대주주 동시 산출 + 동일인 자기증여 차감(GIFT.MERGER_SELF_GIFT) + 증여자별 안분.
+ * 자기증여 산식 = 재삼46014-950·재재산46014-46의 「가액 × (B/A)」(B/A>1이면 1 — 아래 max(0, …)와 동치).
+ * 교재 사례2 해답(갑 4억 = 을 2.4억·소액 1.6억 / 병 6억 = 갑 3억·을 1.8억·소액 1.2억)과 전수 일치(2026-12-02 재대조).
  */
 import { GIFT } from "../legal-codes";
 import { applyRate, safeMultiply, safeMultiplyThenDivide, safeMulDivRound } from "../tax-utils";

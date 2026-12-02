@@ -151,7 +151,7 @@ export interface MergerInput {
   shareholderTotalShares?: number; // 발행주식총수
   faceValueSum?: number; // 액면 합계 (대주주 판정)
 
-  // ── Phase B: 주주 매트릭스(자기증여 차감 재산세과-799) ──
+  // ── Phase B: 주주 매트릭스(자기증여 차감 GIFT.MERGER_SELF_GIFT) ──
   shareholders?: MergerShareholders;
   /** 증여일 — §43② 소급 1년 윈도의 기준일. 없으면 합산하지 않는다 */
   giftDate?: Date;

@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { clickAndExpectUrl } from "./_helpers/navigation";
 import { expectNoPageHScroll } from "./_helpers/no-page-hscroll";
 
-/** E2E: 합병 §38 보완 — 단순평균액 자동(§28⑤) + 주주 매트릭스 자기증여 차감(재산세과-799). */
+/** E2E: 합병 §38 보완 — 단순평균액 자동(§28⑤) + 주주 매트릭스 자기증여 차감(재삼46014-950 등). */
 
 async function openDetail(page: Page, type: string) {
   await page.getByTestId(`deemed-type-${type}`).click();
@@ -60,11 +60,16 @@ test.describe("합병 §38 — 평가 보조·주주 매트릭스", () => {
     await fillMatrixCase2(page);
     await closeDetail(page);
     await page.getByTestId("deemed-calc-btn").click();
+    // 교재 사례2 해답 전수 — 합계·갑 차감전·자기증여(14억 × 50%/70%)까지
+    await expect(page.getByTestId("deemed-result-value")).toContainText("1,000,000,000");
     const matrix = page.getByTestId("merger-matrix");
+    await expect(matrix).toContainText("1,400,000,000"); // 갑 차감전
+    await expect(matrix).toContainText("1,000,000,000"); // 갑 자기증여
     await expect(matrix).toContainText("400,000,000"); // 갑 순이익
     await expect(matrix).toContainText("600,000,000"); // 병 순이익
     await expect(matrix).toContainText("240,000,000"); // 갑 ← 을
     await expect(matrix).toContainText("300,000,000"); // 병 ← 갑
+    await expect(matrix).toContainText("재삼46014-950"); // 산식 원문 예규 표기
     await expectNoPageHScroll(page);
   });
 
