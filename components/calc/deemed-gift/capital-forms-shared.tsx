@@ -44,13 +44,34 @@ export const CI_SHARES_LABEL: Record<"low" | "high", Record<DeemedFormState["ciS
     forfeited_realloc: "포기한 주주의 실권주수", // §29②3호 다목 — 손해자 주주 기준(위 주석)
     third_party: "배정받지 못한 부분의 신주수", // §29②5호 — 손해자 주주 기준
     excess: "미달 배정된 부분의 신주수", // §29②5호 — 손해자 주주 기준
-    no_realloc: "실권주수",
+    no_realloc: "포기한 주주의 실권주수", // §29②4호 — 이익을 얻는 포기자 본인(실권주 총수 아님)
   },
 };
 
-/** ⑤ 위 칸의 안내 — 고가 가목만. 인수자 쪽 수량(분자·분모)과 헷갈리기 쉬운 자리다. */
+/** ⑤ 위 칸의 안내 — 고가 가·나목. 인수자 쪽 수량(분자·분모)·실권주 총수와 헷갈리기 쉬운 자리다. */
+/**
+ * ⑤ 「증자 주식수」 안내 — 고가는 ㉯ 산식(「상증령」§29②3호 나목)의 «증자에 의하여 증가한 주식수»다.
+ * 실권처리(나목)면 소멸한 실권주를 뺀 실제 증가분이라 발행 예정 주식수와 다르다(교재 사례5: 60,000 ≠ 100,000).
+ */
+export function ciIssuedSharesHint(direction: "low" | "high"): string {
+  return direction === "high"
+    ? "「상증령」 §29②3호 나목의 «증자에 의하여 증가한 주식수»(실제로 인수·발행된 신주)입니다. 실권주를 배정하지 않았다면(나목) 소멸한 실권주를 뺀 수로, 발행 예정 주식수와 다릅니다 — 발행 예정(균등 증자) 주식수는 «분모 신주수»에 넣습니다"
+    : "「상증령」 §29②1호 가목의 «증자에 의하여 증가한 주식수»(실제 발행분)입니다. 나목(실권주 미배정)의 «균등증자 가정 증가주식수»는 아래 별도 칸입니다";
+}
+
+/** ⑤ 고가 「분모 신주수」 안내 — 목마다 분모가 다르다. 나목은 실제 증가분이 아니라 균등 증자 시 총수다. */
+export function ciRatioDenomHint(subType: DeemedFormState["ciSubType"]): string {
+  return subType === "no_realloc"
+    ? "나목(「상증령」 §29②4호) — 증자 전 지분비율대로 균등하게 증자했다면 발행됐을 증자 주식총수(발행 예정 주식수)입니다. 위 «증자 주식수»(실제 증가분)가 아닙니다"
+    : "가목=실권주 총수 / 나목=균등증자 증자주식총수 / 다·라목=주주 아닌 자 배정+초과인수 총수";
+}
+
 export function ciSharesHint(direction: "low" | "high", subType: DeemedFormState["ciSubType"]): string | undefined {
-  if (direction !== "high" || subType !== "forfeited_realloc") return undefined;
+  if (direction !== "high") return undefined;
+  if (subType === "no_realloc") {
+    return "「상증령」 §29②4호 — 이익을 얻는 주주(신주인수를 포기한 사람) 본인의 실권주수입니다. 포기된 실권주 전체 수가 아닙니다. 특수관계인이 인수한 몫은 «특수관계인이 인수한 신주수»와 «분모 신주수»(균등 증자 시 증자 주식총수)로 반영합니다";
+  }
+  if (subType !== "forfeited_realloc") return undefined;
   return "「상증령」 §29②3호 다목 — 이익을 얻는 주주(신주인수를 포기한 사람) 본인의 실권주수입니다. 실권주를 인수한 사람이 배정받은 수가 아닙니다. 특수관계인이 인수한 몫은 «특수관계인이 인수한 신주수»와 «분모 신주수»(실권주 총수)로 반영합니다";
 }
 

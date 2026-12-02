@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { CI_SHARES_LABEL, ciSharesHint, allocationMethodHint } from "@/components/calc/deemed-gift/capital-forms-shared";
+import { CI_SHARES_LABEL, ciSharesHint, ciIssuedSharesHint, ciRatioDenomHint, allocationMethodHint } from "@/components/calc/deemed-gift/capital-forms-shared";
 
 /**
  * 「상속세 및 증여세법」§39 리뷰 **4단계** — ⑤ 라벨·안내가 법문·엔진과 어긋난 축.
@@ -42,6 +42,20 @@ describe("[4-A] CI_SHARES_LABEL — direction별 곱셈 인자 (#29·#56)", () =
     expect(CI_SHARES_LABEL.low.third_party).toBe("직접배정 신주수");
     expect(CI_SHARES_LABEL.low.excess).toBe("초과배정 신주수");
     expect(CI_SHARES_LABEL.low.no_realloc).toBe("실권주수");
+  });
+
+  it("[LB-5] 고가 **나목** — 포기자 본인 실권주수 · 증자 주식수=실제 증가분 · 분모=균등 증자 총수 (교재 사례5)", () => {
+    // 「상증령」§29②4호 = (㉰ − ㉯) × 포기한 주주의 실권주수 × (특수관계인이 인수한 신주수 ÷ 균등 증자 시 증자 주식총수).
+    //   ㉯의 «증자에 의하여 증가한 주식수»(§29②3호 나목)는 실제 증가분이다. 교재 사례5에서 발행 예정 100,000을
+    //   «증자 주식수»에 넣으면 180,000,000, 실권주 총수 40,000을 실권주수에 넣으면 300,000,000,
+    //   실제 증가 60,000을 분모에 넣으면 375,000,000이 ⑧을 통과해 나온다(정답 225,000,000).
+    expect(CI_SHARES_LABEL.high.no_realloc).toBe("포기한 주주의 실권주수");
+    expect(ciSharesHint("high", "no_realloc")).toMatch(/§29②4호.*본인의 실권주수.*전체 수가 아닙니다/);
+    expect(ciSharesHint("low", "no_realloc")).toBeUndefined();
+    expect(ciIssuedSharesHint("high")).toMatch(/§29②3호 나목.*발행 예정 주식수와 다릅니다/);
+    expect(ciIssuedSharesHint("low")).toMatch(/§29②1호 가목/); // 저가는 종전 문구 그대로
+    expect(ciRatioDenomHint("no_realloc")).toMatch(/§29②4호.*균등하게 증자.*실제 증가분\)가 아닙니다/);
+    expect(ciRatioDenomHint("forfeited_realloc")).toMatch(/^가목=실권주 총수/);
   });
 });
 
