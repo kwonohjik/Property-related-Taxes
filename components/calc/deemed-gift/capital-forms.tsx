@@ -16,7 +16,7 @@ export { ContributionFields } from "./contribution-form";
 export { ConvertibleStockFields } from "./convertible-stock-form";
 // §38 합병 폼도 분리(800줄 정책 · 7-13). re-export로 import 경로 보존.
 export { MergerFields } from "./merger-form";
-import { CI_SHARES_LABEL, ListedAvgAutoFetch, ALLOCATION_METHOD_OPTIONS, allocationMethodHint } from "./capital-forms-shared";
+import { CI_SHARES_LABEL, ciSharesHint, ListedAvgAutoFetch, ALLOCATION_METHOD_OPTIONS, allocationMethodHint } from "./capital-forms-shared";
 import { CiGiftDateEraNotice } from "./capital-forms-shared";
 import { THIRD_PARTY_UNDERWRITER_NOTE } from "./capital-forms-shared";
 // ⑤가 「주주 여부를 물어야 하는 목인지」를 따로 판단하면 엔진과 두 개의 진실이 생긴다.
@@ -75,7 +75,7 @@ export function CapitalIncreaseFields({ form, set }: Props) {
         />
       )}
       <CurrencyInput hideUnit label="증자 주식수" value={form.ciIssuedShares} onChange={(v) => set({ ciIssuedShares: v })} placeholder="증자 주식수" hint="「상증령」 §29②1호 가목의 «증자에 의하여 증가한 주식수»(실제 발행분)입니다. 나목(실권주 미배정)의 «균등증자 가정 증가주식수»는 아래 별도 칸입니다" />
-      <CurrencyInput hideUnit label={sharesLabel} value={form.ciForfeitedShares} onChange={(v) => set({ ciForfeitedShares: v })} placeholder={sharesLabel} />
+      <CurrencyInput hideUnit label={sharesLabel} value={form.ciForfeitedShares} onChange={(v) => set({ ciForfeitedShares: v })} placeholder={sharesLabel} hint={ciSharesHint(form.ciDirection, form.ciSubType)} />
       <RadioCardGroup
         lawLinks="상증법"
         name="ci-allocation-method"

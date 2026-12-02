@@ -25,9 +25,12 @@ export type Props = { form: DeemedFormState; set: SetFn };
  *     신주수에 미달되게 신주를 배정받은 **주주의** 배정받지 아니하거나 그 미달되게 배정받은
  *     **부분의 신주수**] × (…)」
  *
- * ⚠️ **고가 가목은 바꾸지 않는다.** §29②3호 다목은 「포기자의 실권주수 F × (특수관계인이 인수한
- *    실권주수 R ÷ 실권주 총수 T)」인데 포기자 1인이면 F = T라 F × (R ÷ T) = R이 되어
- *    「배정받은 실권주수」와 **대수적으로 동일**하다. 여기를 「정정」하면 과다과세가 된다.
+ *   「상증령」§29②3호 다목 — 「신주인수를 포기한 주주의 실권주수 × (신주인수를 포기한 주주의
+ *     특수관계인이 인수한 실권주수 ÷ 실권주 총수)」
+ *
+ * ⚠️ **고가 가목도 첫 항은 «포기한 주주» 본인의 실권주수다.** 「배정받은 실권주수」로 부르면 포기자가
+ *    여럿이거나 비특수관계인도 인수한 경우 다른 수를 지시한다(교재 사례: 정 ← 갑에 갑이 배정받은
+ *    30,000주를 넣으면 225,000,000 · 법정 75,000,000). ⑧이 고가의 분자·분모를 필수로 받는다.
  * ⚠️ 저가는 네 목 전부 종전 그대로다.
  */
 export const CI_SHARES_LABEL: Record<"low" | "high", Record<DeemedFormState["ciSubType"], string>> = {
@@ -38,12 +41,18 @@ export const CI_SHARES_LABEL: Record<"low" | "high", Record<DeemedFormState["ciS
     no_realloc: "실권주수",
   },
   high: {
-    forfeited_realloc: "배정받은 실권주수", // §29②3호 다목 — 대수적 동일(위 주석)
+    forfeited_realloc: "포기한 주주의 실권주수", // §29②3호 다목 — 손해자 주주 기준(위 주석)
     third_party: "배정받지 못한 부분의 신주수", // §29②5호 — 손해자 주주 기준
     excess: "미달 배정된 부분의 신주수", // §29②5호 — 손해자 주주 기준
     no_realloc: "실권주수",
   },
 };
+
+/** ⑤ 위 칸의 안내 — 고가 가목만. 인수자 쪽 수량(분자·분모)과 헷갈리기 쉬운 자리다. */
+export function ciSharesHint(direction: "low" | "high", subType: DeemedFormState["ciSubType"]): string | undefined {
+  if (direction !== "high" || subType !== "forfeited_realloc") return undefined;
+  return "「상증령」 §29②3호 다목 — 이익을 얻는 주주(신주인수를 포기한 사람) 본인의 실권주수입니다. 실권주를 인수한 사람이 배정받은 수가 아닙니다. 특수관계인이 인수한 몫은 «특수관계인이 인수한 신주수»와 «분모 신주수»(실권주 총수)로 반영합니다";
+}
 
 /**
  * 「상증법」§39①1호 다목 괄호 — 「직접 배정」에 인수인 경유 인수·취득을 포함한다(「이하 이 항에서 같다」라 2호 다목도 같다).

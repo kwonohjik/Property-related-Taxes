@@ -63,7 +63,7 @@ test.describe("교재 사례 — 고가 증자 · 실권주 재배정", () => {
       await page.getByPlaceholder("증자 전 발행주식총수").fill("100000");
       await page.getByLabel("신주 1주당 인수가액", { exact: true }).fill("30000");
       await page.getByPlaceholder("증자 주식수").fill("100000");
-      await page.getByPlaceholder("배정받은 실권주수").fill(forfeited);
+      await page.getByPlaceholder("포기한 주주의 실권주수").fill(forfeited);
       await page.getByPlaceholder("특수관계인이 인수한 신주수").fill(related);
       await page.getByPlaceholder("분모 신주수").fill("40000");
 

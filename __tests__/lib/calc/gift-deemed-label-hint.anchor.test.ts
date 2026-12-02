@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 
-import { CI_SHARES_LABEL, allocationMethodHint } from "@/components/calc/deemed-gift/capital-forms-shared";
+import { CI_SHARES_LABEL, ciSharesHint, allocationMethodHint } from "@/components/calc/deemed-gift/capital-forms-shared";
 
 /**
  * 「상속세 및 증여세법」§39 리뷰 **4단계** — ⑤ 라벨·안내가 법문·엔진과 어긋난 축.
@@ -26,11 +26,15 @@ describe("[4-A] CI_SHARES_LABEL — direction별 곱셈 인자 (#29·#56)", () =
     expect(CI_SHARES_LABEL.high.excess).not.toBe("초과배정 신주수");
   });
 
-  it("[LB-3] 🔑 고가 **가목**은 현행 라벨을 유지한다 — 대수적으로 동일하기 때문", () => {
-    // §29②3호 다목 = 포기자의 실권주수 F × (특수관계인이 인수한 실권주수 R ÷ 실권주 총수 T).
-    //   포기자 1인이면 F = T이므로 F × (R ÷ T) = R = 「배정받은 실권주수」다.
-    //   여기를 «정정»하면 오히려 과다과세가 된다 — 리뷰 법령 렌즈가 원 지적을 이 범위에서 기각했다.
-    expect(CI_SHARES_LABEL.high.forfeited_realloc).toBe("배정받은 실권주수");
+  it("[LB-3] 🔑 고가 **가목** — 곱셈 첫 항은 «포기한 주주»의 실권주수다", () => {
+    // 「상증령」§29②3호 다목 = 신주인수를 포기한 주주의 실권주수 F × (그의 특수관계인이 인수한 실권주수 ÷
+    //   실권주 총수). 종전 라벨 「배정받은 실권주수」는 포기자가 여럿인 교재 사례에서 다른 수를 지시했다
+    //   (정 ← 갑: 30,000주를 넣으면 225,000,000 · 법정 75,000,000 — capital-increase-textbook-case4.anchor).
+    expect(CI_SHARES_LABEL.high.forfeited_realloc).toBe("포기한 주주의 실권주수");
+    expect(ciSharesHint("high", "forfeited_realloc")).toMatch(/배정받은 수가 아닙니다/);
+    // 저가 가목은 「배정받은 실권주수」가 법정 인자(§29②1호 다목) — 안내를 붙이지 않는다
+    expect(ciSharesHint("low", "forfeited_realloc")).toBeUndefined();
+    expect(ciSharesHint("high", "third_party")).toBeUndefined();
   });
 
   it("[LB-4] 저가는 네 목 전부 종전 라벨 그대로다 — 손해자·수익자가 뒤바뀌지 않는다", () => {
