@@ -124,3 +124,21 @@ export function computeMergerSimpleAvg(
 export function isSameMergerShareholder(overId: string, underId: string): boolean {
   return overId.trim().length > 0 && overId.trim() === underId.trim();
 }
+
+/**
+ * 고가소각(「상증령」§29의2①2호) 1주당 차액에서 **의제배당으로 소득세·법인세가 과세되는 몫**을 뺀 값.
+ *
+ *   의제배당(「소득세법」§17②1호) = 소각 대가 − 그 주식을 취득하기 위하여 사용한 금액(1주당 취득가액)
+ *   증여재산가액은 그 과세분을 차감해 계산한다 — 「상증법」§4의2③ · 국세청 상속증여세과-270(2014.7.22.,
+ *   서면4팀-499 인용). 차감 후 1주당 = max(0, min(대가, 취득가액) − 평가액).
+ *
+ * 취득가액 미입력이면 차감하지 않는다(「모름」 = 혜택 불성립 — 결과에 확인 필요를 붙이는 것은 호출부 몫).
+ * 30%·3억 판정은 차감 **전** 차액으로 한다(§29의2② · §39의2① 단서는 §29의2① 이익 기준 — 이 값은 쓰지 않는다).
+ */
+export function highDecreaseNetPerShare(redemptionPrice: number, evalPrice: number, acquisitionPrice?: number): number {
+  const gross = redemptionPrice - evalPrice;
+  if (gross <= 0) return 0;
+  if (acquisitionPrice == null) return gross;
+  const dividend = Math.max(0, redemptionPrice - acquisitionPrice);
+  return Math.max(0, gross - dividend);
+}

@@ -452,6 +452,7 @@ export function CapitalDecreaseFields({ form, set }: Props) {
           {isHigh ? (
             <>
               <CurrencyInput label="액면가액" value={form.cdFaceValue} onChange={(v) => set({ cdFaceValue: v })} placeholder="고가게이트 §29의2①2호 (평가액 < 액면가 한정)" />
+              <CurrencyInput label="1주당 취득가액 (의제배당 차감 · 선택)" value={form.cdAcquisitionPrice} onChange={(v) => set({ cdAcquisitionPrice: v })} data-testid="cd-acquisition-price" hint="해당 주주가 그 주식을 취득하기 위하여 사용한 1주당 금액(소득세법 §17②1호)입니다. 소각 대가가 이를 넘는 몫은 의제배당으로 소득세가 과세되어 증여재산가액에서 뺍니다(상증법 §4의2③). 비워 두면 빼지 않습니다." />
               <CurrencyInput hideUnit label="해당 주주등 감자 주식수" value={form.cdOwnRedeemedShares} onChange={(v) => set({ cdOwnRedeemedShares: v })} placeholder="해당 주주등 감자 주식수" />
             </>
           ) : (

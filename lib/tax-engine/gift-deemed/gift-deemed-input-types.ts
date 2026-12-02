@@ -441,6 +441,12 @@ export interface CapitalDecreaseInput {
   // 단일 high 전용 (①2호 — 평가액이 액면가 미달 한정)
   faceValue?: number; // 액면가액 (멀티: 고가 게이트 + 대주주 액면 3억 판정)
   ownRedeemedShares?: number; // 해당 주주등의 감자 주식수
+  /**
+   * 단일 high 전용 — 해당 주주등이 감자한 주식의 **1주당 취득가액**(「소득세법」§17②1호 의제배당의 차감 기준).
+   * 대가가 이를 넘는 몫은 의제배당으로 소득세가 과세되므로 증여재산가액에서 뺀다(「상증법」§4의2③ ·
+   * 상속증여세과-270). 미입력 = 차감하지 않음(확인 필요 고지).
+   */
+  acquisitionPricePerShare?: number;
   // 멀티(불균등 감자 N:N) 모드 — shareholders 존재 시 dispatch
   shareholders?: CapitalDecreaseShareholder[]; // 주주 목록 (감자주주 + 잔존주주)
   preTotalShares?: number; // 감자 전 발행주식총수 (멀티 필수)
@@ -457,6 +463,8 @@ export interface CapitalDecreaseShareholder {
   preShares: number; // 감자 전 보유주식수
   redeemedShares: number; // 감자(소각)주식수 (0이면 잔존주주)
   redemptionPricePerShare?: number; // 소각 1주당 대가 (감자주주만)
+  /** 감자주주의 1주당 취득가액 — 고가소각 수증자 행에서 의제배당(「소득세법」§17②1호) 과세분 차감 기준. 미입력 = 차감 없음 */
+  acquisitionPricePerShare?: number;
   relationGroup?: string; // 특수관계 그룹 태그 (같은 문자열 = 특수관계)
   /**
    * 영리법인 — **수증자로서만** 효력이 있다(「상증법」§2 9호·§4의2①·③). 수증자는 저가소각이면
