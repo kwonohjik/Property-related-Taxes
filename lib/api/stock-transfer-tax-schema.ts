@@ -434,7 +434,7 @@ export const stockTransferInputSchema = z.object({
   // 형태 제약(실가·총액 양도·lots 없음)과 0 < B ≤ C 는 `addStockRefines`(⑩)가 본다.
   burdenedGiftValuationAmount: z.number().positive().optional(),
 
-  /** ⑫ 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③·영 §163⑩) — 10키. 누락 시 침묵 strip. 범위 refine은 `addStockRefines` */
+  /** ⑫ 특수관계인 등 고가양도·저가양수 가격 조정(소득세법 §96③·영 §163⑩) — 10키 + 주식 전용 `rpAcqVenue`(취득 거래 장소). 누락 시 침묵 strip. 범위 refine은 `addStockRefines` */
   ...stockRelatedPartyPriceShape,
 });
 

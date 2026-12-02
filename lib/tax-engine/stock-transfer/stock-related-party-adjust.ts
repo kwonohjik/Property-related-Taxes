@@ -15,6 +15,7 @@
 import { evaluateStockRelatedPartyPrice } from "@/lib/calc/stock-related-party-price-scope";
 import { stockRelatedPartyAcquisitionStructureIssue } from "@/lib/calc/stock-related-party-price-scope";
 import { isRelatedPartyPriceRequested } from "@/lib/calc/related-party-price-scope";
+import { isListedStockMarketType } from "./stock-related-party-acq-venue";
 import { buildRelatedPartyWarnings } from "../related-party-price-notices";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
 import type { AcquisitionBasisResult } from "./stock-acquisition-basis";
@@ -43,13 +44,15 @@ export function resolveStockRelatedParty(input: StockTransferInput, transferPric
   const first = ev.issues[0];
   if (first) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, first.message, { path: first.path });
 
-  const echo = { ...(ev.sale ? { sale: ev.sale } : {}), ...(ev.purchase ? { purchase: ev.purchase } : {}) };
+  const adjustments = { ...(ev.sale ? { sale: ev.sale } : {}), ...(ev.purchase ? { purchase: ev.purchase } : {}) };
+  // 상장주식 취득측은 범위 안(= 시간외시장·장외)이어야 여기까지 온다 — 그 장소를 결과에 남긴다
+  const acqVenue = ev.purchase && isListedStockMarketType(input.marketType) && (input.rpAcqVenue === "after_hours" || input.rpAcqVenue === "otc") ? input.rpAcqVenue : undefined;
   return {
     transferPrice: ev.sale ? ev.adjustedTransferPrice : transferPrice,
     contractTransferPrice: transferPrice,
     acquisitionDelta: ev.purchase ? ev.purchase.adjustedPrice - ev.purchase.contractPrice : 0,
-    echo,
-    warnings: buildRelatedPartyWarnings(echo),
+    echo: { ...adjustments, ...(acqVenue ? { acqVenue } : {}) },
+    warnings: buildRelatedPartyWarnings(adjustments),
   };
 }
 

@@ -53,7 +53,7 @@ describe("⑤ RelatedPartyPriceBlock — 노출 범위", () => {
     fireEvent.click(screen.getByLabelText(/특수관계인\(개인\)/));
     expect(onChange).toHaveBeenCalledWith({ transferRelatedKind: "related_person" });
   });
-  it("상장 정규장 — 섹션을 숨기고 양도측 자리에 근거 한 줄만(취득측은 아무것도 없다)", () => {
+  it("상장 양도 장내 — 양도측 섹션을 숨기고 근거 한 줄만(취득측은 별개 거래라 그려진다 — 상대방 «해당 없음»이면 장소 질문 없음)", () => {
     const f = form({ marketType: "kospi", isOnMarketTransaction: true });
     const { rerender } = render(<RelatedPartyPriceBlock side="sale" form={f} onChange={vi.fn()} />);
     const note = screen.getByTestId("rp-listed-regular-note").textContent ?? "";
@@ -62,7 +62,8 @@ describe("⑤ RelatedPartyPriceBlock — 노출 범위", () => {
     expect(note).toContain("시간외시장");
     expect(screen.queryByTestId("rp-sale-block")).toBeNull();
     rerender(<RelatedPartyPriceBlock side="purchase" form={f} onChange={vi.fn()} />);
-    expect(screen.queryByTestId("rp-purchase-block")).toBeNull();
+    expect(screen.getByTestId("rp-purchase-block")).toBeTruthy();
+    expect(screen.queryByTestId("rp-purchase-venue")).toBeNull();
     expect(screen.queryByTestId("rp-listed-regular-note")).toBeNull();
   });
   it("상장 장외 거래(isOnMarketTransaction false)는 노출", () => {
@@ -93,6 +94,46 @@ describe("⑤ RelatedPartyPriceBlock — 노출 범위", () => {
     expect(screen.getByTestId("rp-multi-note").textContent).toBe(STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE);
     rerender(<RelatedPartyPriceBlock side="sale" form={form(B)} onChange={vi.fn()} isMultiFiling />);
     expect(screen.getByTestId("rp-multi-error").textContent).toContain(STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE);
+  });
+});
+
+describe("⑤ 취득 거래 장소 — 상장 3시장 + 취득 상대방을 고른 경우에만(상증령 §26①2호)", () => {
+  const L: Partial<StockTransferFormData> = { marketType: "kospi", isOnMarketTransaction: true, ...C };
+  it("상장 + 취득 상대방 → 4택 라디오, 장소를 고르기 전에는 시가·3-state 칸을 그리지 않는다", () => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form(L)} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-venue")).toBeTruthy();
+    for (const label of ["증권시장 정규장", "시간외시장", "다자간매매체결회사", "장외 (증권시장 밖)"]) expect(screen.getByText(label)).toBeTruthy();
+    expect(screen.queryByTestId("rp-purchase-market-value")).toBeNull();
+    expect(screen.queryByTestId("rp-purchase-venue-error")).toBeNull(); // 고르기 전 빨간 글씨 없음(⑧이 막는다)
+  });
+  it("장소를 고르면 onChange가 폼 필드 patch를 낸다(store 미러링 없음)", () => {
+    const onChange = vi.fn();
+    render(<RelatedPartyPriceBlock side="purchase" form={form(L)} onChange={onChange} />);
+    fireEvent.click(screen.getByLabelText(/장외 \(증권시장 밖\)/));
+    expect(onChange).toHaveBeenCalledWith({ acqTradeVenue: "otc" });
+  });
+  it.each(["after_hours", "otc"] as const)("%s → 시가·3-state 칸이 그려지고 장소 오류는 없다 — 양도 장내여도 같다", (venue) => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form({ ...L, acqTradeVenue: venue })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-market-value")).toBeTruthy();
+    expect(screen.queryByTestId("rp-purchase-venue-error")).toBeNull();
+  });
+  it.each([
+    ["regular", "acq_listed_regular"],
+    ["ats", "acq_listed_ats"],
+  ] as const)("%s → 정본 문구(⑧·⑫와 같은 문장)를 보이고 나머지 칸은 그리지 않는다", (venue, code) => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form({ ...L, acqTradeVenue: venue })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-venue-error").textContent).toBe(STOCK_RELATED_PARTY_STRUCTURE_MESSAGES[code]);
+    expect(screen.queryByTestId("rp-purchase-market-value")).toBeNull();
+  });
+  it("비상장은 장소를 묻지 않는다 — 시가 칸이 바로 보인다", () => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form({ ...C, acqTradeVenue: "" })} onChange={vi.fn()} />);
+    expect(screen.queryByTestId("rp-purchase-venue")).toBeNull();
+    expect(screen.getByTestId("rp-purchase-market-value")).toBeTruthy();
+  });
+  it("양도측 블록에는 장소 칸이 없다(양도 장소는 «거래 장소» 토글이 따로 맡는다)", () => {
+    render(<RelatedPartyPriceBlock side="sale" form={form({ marketType: "kospi", isOnMarketTransaction: false, ...B })} onChange={vi.fn()} />);
+    expect(screen.queryByTestId("rp-purchase-venue")).toBeNull();
+    expect(screen.getByTestId("rp-sale-market-value")).toBeTruthy();
   });
 });
 
@@ -175,10 +216,10 @@ describe("⑤ Step2 통합 — 양도가액 ① 뒤 · 취득가액 ② 뒤에 �
     expect(sale.compareDocumentPosition(purchase) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(container.querySelectorAll('[data-testid="rp-sale-block"]').length).toBe(1);
   });
-  it("상장 정규장 — Step2에도 블록이 없고 근거 한 줄만", () => {
+  it("상장 양도 장내 — Step2에는 양도측 근거 한 줄만, 취득측 블록은 그려진다", () => {
     render(<Step2 form={form({ marketType: "kospi", isOnMarketTransaction: true })} onChange={vi.fn()} />);
     expect(screen.queryByTestId("rp-sale-block")).toBeNull();
-    expect(screen.queryByTestId("rp-purchase-block")).toBeNull();
+    expect(screen.getByTestId("rp-purchase-block")).toBeTruthy();
     expect(screen.getByTestId("rp-listed-regular-note")).toBeTruthy();
   });
   it("확정 종목이 있으면(isMultiFiling) 합산 거부 안내", () => {
@@ -212,6 +253,15 @@ describe("⑦ StockRelatedPartyPriceResultCard — 한국어 풀어쓰기 산식
     const echo = echoOf("purchase", { side: "purchase", counterparty: "related_person", contractPrice: 100_000_000, marketValue: 500_000_000, giftTaxed: "yes", tradeDate: d });
     render(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: echo }} />);
     expect(screen.getByTestId("rp-result-purchase-formula").textContent).toBe("취득가액 350,000,000 = 거래대가 100,000,000 + 증여재산가액 250,000,000");
+  });
+  it("상장주식 취득측 — 취득 거래 장소 한 줄(시간외시장·장외), 장소 없으면 줄 없음", () => {
+    const purchase = adjustRelatedPartyPrice({ side: "purchase", counterparty: "related_person", contractPrice: 100_000_000, marketValue: 500_000_000, giftTaxed: "yes", tradeDate: d });
+    const { rerender } = render(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: { purchase, acqVenue: "otc" } }} />);
+    expect(screen.getByTestId("rp-result-acq-venue").textContent).toContain("장외(증권시장 밖)");
+    rerender(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: { purchase, acqVenue: "after_hours" } }} />);
+    expect(screen.getByTestId("rp-result-acq-venue").textContent).toContain("시간외시장");
+    rerender(<StockRelatedPartyPriceResultCard result={{ relatedPartyPriceAdjustment: { purchase } }} />);
+    expect(screen.queryByTestId("rp-result-acq-venue")).toBeNull();
   });
   it("미적용(정당한 사유 있음) — 한 줄 사유, 산식 없음 · 숫자 끝 «원» 없음", () => {
     const echo = echoOf("sale", { side: "sale", counterparty: "unrelated", contractPrice: 500_000_000, marketValue: 100_000_000, justifiableReason: "exists", tradeDate: d });

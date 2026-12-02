@@ -48,6 +48,12 @@ const BASIS_LABEL: Record<NonNullable<RelatedPartyPriceAdjustment["basis"]>, str
   "163_10_2": "소득세법 시행령 §163⑩2호 (법인세법 §67 소득처분 금액을 취득가액에 더함)",
 };
 
+/** 상장주식 취득 거래 장소 — 취득측 조정이 상증령 §26①2호의 제외 대상이 아닌 거래라는 근거 한 줄 */
+const ACQ_VENUE_NOTE: Record<NonNullable<NonNullable<StockTransferResult["relatedPartyPriceAdjustment"]>["acqVenue"]>, string> = {
+  after_hours: "취득 거래 장소: 시간외시장 — 상증령 §26①2호 가목이 시간외시장 거래를 제외 대상에서 빼므로 상증법 §35 대상입니다",
+  otc: "취득 거래 장소: 장외(증권시장 밖) — 증권시장에서 거래된 것이 아니므로 상증령 §26①2호의 제외 대상이 아니고 상증법 §35 대상입니다",
+};
+
 function SideRow({ r }: { r: RelatedPartyPriceAdjustment }) {
   const [open, setOpen] = useState(false);
   const sideLabel = r.side === "sale" ? "양도가액" : "취득가액";
@@ -92,6 +98,11 @@ export function StockRelatedPartyPriceResultCard({ result }: { result: Pick<Stoc
       <p className="font-semibold text-sm text-emerald-800 dark:text-emerald-200">특수관계인 등과의 거래가액 조정 (소득세법 §96③ · 시행령 §163⑩)</p>
       {echo.sale && <SideRow r={echo.sale} />}
       {echo.purchase && <SideRow r={echo.purchase} />}
+      {echo.purchase && echo.acqVenue && (
+        <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="rp-result-acq-venue">
+          {ACQ_VENUE_NOTE[echo.acqVenue]}
+        </p>
+      )}
     </div>
   );
 }

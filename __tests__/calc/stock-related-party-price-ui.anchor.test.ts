@@ -170,12 +170,19 @@ describe("B. ④ body — 노출 범위 안에서 상대방을 고른 쪽만 싣
     ["국외주식", { marketType: "foreign_stock" as const }],
     ["국외전출세", { marketType: "exit_tax" as const }],
     ["분할(lotsMode split)", { lotsMode: "split" as const }],
-    ["상장 정규장(코스피·장내)", { marketType: "kospi" as const, isOnMarketTransaction: true }],
-    ["상장 정규장(코스닥·장내)", { marketType: "kosdaq" as const, isOnMarketTransaction: true }],
   ])("B-7 %s → 숨김 + 미전송(남은 값이 있어도)", (_n, patch) => {
     const f = form({ ...B, ...C, ...patch });
-    expect(stockRelatedPartyFormScope(f)).not.toBe("open");
+    expect(stockRelatedPartyFormScope(f)).toBe("hidden");
     expect(rpKeys(buildStockTransferApiBody(f))).toEqual([]);
+  });
+  it.each([
+    ["상장 양도 장내(코스피)", { marketType: "kospi" as const, isOnMarketTransaction: true }],
+    ["상장 양도 장내(코스닥)", { marketType: "kosdaq" as const, isOnMarketTransaction: true }],
+  ])("B-7b %s → 양도측만 숨김·미전송, 취득측은 열림(취득 거래 장소로 따로 판정)", (_n, patch) => {
+    const f = form({ ...B, ...C, ...patch, acqTradeVenue: "otc" });
+    expect(stockRelatedPartyFormScope(f)).toBe("listed_regular");
+    expect(rpKeys(buildStockTransferApiBody(f))).toEqual(["rpAcqCounterparty", "rpAcqGiftTaxed", "rpAcqMarketValue"]);
+    expect(buildStockTransferApiBody(f).rpAcqVenue).toBe("otc");
   });
   it("B-8 상장 장외 거래(isOnMarketTransaction false)는 노출 — 키를 싣는다", () => {
     const f = form({ ...B, marketType: "kospi", isOnMarketTransaction: false });
@@ -240,6 +247,12 @@ describe("D. ⑧↔⑫ 격자 — 같은 입력에서 같은 칸이 막힌다", 
     { marketType: "kospi", isOnMarketTransaction: true },
     { marketType: "other_asset" },
     { lotsMode: "split" },
+    // 상장 취득 거래 장소 5값 × 양도 거래 장소(장내/장외) — 취득 장소는 양도 장소와 독립이다
+    { marketType: "kosdaq", isOnMarketTransaction: true, acqTradeVenue: "" },
+    { marketType: "kosdaq", isOnMarketTransaction: true, acqTradeVenue: "regular" },
+    { marketType: "kosdaq", isOnMarketTransaction: true, acqTradeVenue: "after_hours" },
+    { marketType: "kosdaq", isOnMarketTransaction: false, acqTradeVenue: "ats" },
+    { marketType: "konex", isOnMarketTransaction: false, acqTradeVenue: "otc" },
   ];
   const kinds = ["none", "related_corp", "related_person", "unrelated", "unrelated_corp"] as const;
   const saleVars: Partial<StockTransferFormData>[] = [
@@ -265,7 +278,7 @@ describe("D. ⑧↔⑫ 격자 — 같은 입력에서 같은 칸이 막힌다", 
     { transferDate: "2025-12-31" }, // 나목 시행 전 — 특수관계 없는 법인도 처분 질문 없음
   ];
 
-  it("D-1 격자 전수(시장 5 × 양도 상대방 5 × 양도 변형 5 × 취득 상대방 5 × 취득 변형 4 × 구조 6) — ⑧ rp 칸 집합 = ⑫ rp 경로 집합", () => {
+  it("D-1 격자 전수(시장·취득 장소 10 × 양도 상대방 5 × 양도 변형 5 × 취득 상대방 5 × 취득 변형 4 × 구조 6) — ⑧ rp 칸 집합 = ⑫ rp 경로 집합", () => {
     let n = 0;
     const mismatches: string[] = [];
     for (const m of markets)
@@ -280,9 +293,9 @@ describe("D. ⑧↔⑫ 격자 — 같은 입력에서 같은 칸이 막힌다", 
                 n++;
                 if (JSON.stringify(v8) !== JSON.stringify(vZ)) mismatches.push(`${JSON.stringify({ ...m, ...st, sk, ak })} ⑧=${v8} ⑫=${vZ}`);
               }
-    expect(n).toBe(5 * 5 * 5 * 5 * 4 * 6);
+    expect(n).toBe(10 * 5 * 5 * 5 * 4 * 6);
     expect(mismatches.slice(0, 5)).toEqual([]);
-  }, 60_000); // 12,000건 — CI 샤드(node-isolated)에서 기본 5초를 넘긴다
+  }, 120_000); // 24,000건 — CI 샤드(node-isolated)에서 기본 5초를 넘긴다
   it("D-2 격자에 막히는 칸·통과하는 칸이 모두 있다(공허한 일치 방지)", () => {
     const blocked = rpFields(validateStep2(form({ ...B, transferMarketValue: "" })));
     const passed = rpFields(validateStep2(form(B)));

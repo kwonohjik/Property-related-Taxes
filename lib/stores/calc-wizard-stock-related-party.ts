@@ -21,8 +21,12 @@ export type StockRelatedFact = "" | "yes" | "no" | "unknown";
 export type StockJustifiableReason = "" | "none" | "exists" | "unknown";
 
 import { RELATED_PARTY_COUNTERPARTIES } from "@/lib/tax-engine/related-party-price-adjustment";
+import { STOCK_ACQ_VENUES, type StockAcqVenue } from "@/lib/tax-engine/stock-transfer/stock-related-party-acq-venue";
 import type { BargainGiftHistorySource } from "@/lib/calc/bargain-gift-history";
 import { normalizeBargainGiftHistorySource } from "@/lib/calc/bargain-gift-history";
+
+/** 상장주식 취득 거래 장소(상증령 §26①2호) — 빈 문자열 = 미선택(⑧이 «선택하세요»로 막는다, 자동 채움 없음) */
+export type StockAcqTradeVenue = "" | StockAcqVenue;
 
 export interface StockRelatedPartyFormSlice {
   /** 양도 상대방 → API `rpSaleCounterparty` */
@@ -36,6 +40,8 @@ export interface StockRelatedPartyFormSlice {
 
   /** 취득 상대방 → `rpAcqCounterparty` */
   acqRelatedKind: StockRelatedKind;
+  /** 상장 3시장 + 취득 상대방을 고른 경우 한정 — 취득 거래 장소 → `rpAcqVenue`. 양도 거래 장소(`isOnMarketTransaction`)와 별개 */
+  acqTradeVenue: StockAcqTradeVenue;
   /** 취득 시가(원) → `rpAcqMarketValue` */
   acqMarketValue: string;
   /** 특수관계 없는 개인·법인 한정 — 정당한 사유 → `rpAcqJustifiableReason` */
@@ -57,6 +63,7 @@ export const STOCK_RELATED_PARTY_DEFAULTS: StockRelatedPartyFormSlice = {
   transferJustifiableReason: "",
   transferCorpDisposition: "",
   acqRelatedKind: "none",
+  acqTradeVenue: "",
   acqMarketValue: "",
   acqJustifiableReason: "",
   acqGiftTaxed: "",
@@ -66,6 +73,7 @@ export const STOCK_RELATED_PARTY_DEFAULTS: StockRelatedPartyFormSlice = {
 
 const KINDS: readonly StockRelatedKind[] = RELATED_PARTY_COUNTERPARTIES;
 const FACTS: readonly StockRelatedFact[] = ["", "yes", "no", "unknown"];
+const VENUES: readonly StockAcqTradeVenue[] = ["", ...STOCK_ACQ_VENUES];
 const REASONS: readonly StockJustifiableReason[] = ["", "none", "exists", "unknown"];
 
 /** sessionStorage·이력에서 누락·오염된 값을 기본값으로 채운다(③). */
@@ -81,6 +89,7 @@ export function normalizeStockRelatedPartyFields(d: Record<string, unknown>): St
     transferJustifiableReason: pick(d.transferJustifiableReason, REASONS, def.transferJustifiableReason),
     transferCorpDisposition: pick(d.transferCorpDisposition, FACTS, def.transferCorpDisposition),
     acqRelatedKind: pick(d.acqRelatedKind, KINDS, def.acqRelatedKind),
+    acqTradeVenue: pick(d.acqTradeVenue, VENUES, def.acqTradeVenue),
     acqMarketValue: amountStr(d.acqMarketValue),
     acqJustifiableReason: pick(d.acqJustifiableReason, REASONS, def.acqJustifiableReason),
     acqGiftTaxed: pick(d.acqGiftTaxed, FACTS, def.acqGiftTaxed),

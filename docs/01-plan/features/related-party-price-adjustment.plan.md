@@ -666,7 +666,7 @@ KoreanLaw MCP로 소득세법 §96 연혁 시행본을 실독했다(2026-12-01).
 ### PR-3 리뷰 반영 (2026-12-02)
 
 - F-1 해소: `buildStockScenarioB`가 취득원인을 매매로 되돌리기 전에 원래 입력으로 취득측 구조 범위를 본다(엔진 직접 호출에서 이월과세 × 취득측 조정이 조용히 가산되던 우회 차단). anchor `stock-engine.anchor.test.ts` 2건.
-- 미결(사용자 결정): 취득측 상장주식 차단이 «양도 거래 장소(`isOnMarketTransaction`)»로 판정된다 — 취득 거래 장소는 입력받지 않는다. (a) 상장 취득측 일괄 차단 + 문구 수정 / (b) 취득 거래 장소 입력 신설.
+- ~~미결(사용자 결정): 취득측 상장주식 차단이 «양도 거래 장소(`isOnMarketTransaction`)»로 판정된다~~ → **해소(2026-12-02, (b) 취득 거래 장소 입력 신설)** — 아래 「후속 PR-B」.
 
 ## PR-4 구현 기록 — 양도세 마법사 UI ①②③④⑤⑥⑧⑬ (2026-12-02)
 
@@ -823,3 +823,26 @@ leaf 시가 필수 요건을 `side === "purchase" && counterparty === "related_c
 - **F-2 leaf**: 법문 「시가보다 높은 가격으로 양도한 경우로서 …」 — 대가가 시가 이하이면 가목·나목 모두 성립하지 않는다. 나목 질문·차단·확인 필요를 대가 > 시가일 때만 건다(대가 = 시가 경계 포함 이하는 not_above_market). 주식 화면의 처분 칸 필수 표시는 특수관계 없는 법인에 한해 뺐다.
 - **F-3 주식 미리보기**: 조정 적용 + 확인 필요면 `echo.message`를 함께 보인다(부동산 미리보기와 동일).
 - **F-4**: §35③ 요약에서 법문에 없는 「개인과 법인」 한정을 뺐다.
+
+## 후속 PR-B — 상장주식 취득 거래 장소 (2026-12-02)
+
+사용자 결정(2026-12-02): 취득측 상장주식 차단을 «양도 거래 장소(`isOnMarketTransaction`)»가 아니라 «취득 거래 장소»로 판정한다. 전: 코스피 주식을 장외로 취득(교재 C 형태)하고 장내에서 양도하면 취득측 조정이 400(과잉 차단), 장외 양도 + 정규장 취득이면 반대로 통과(과소 차단).
+
+### 법령 근거 (KoreanLaw MCP 실독 2026-12-02, 상속세 및 증여세법 시행령 §26①2호 · MST 290845)
+- 가목: 「…제8조의2제4항제1호에 따른 증권시장에서 거래된 것(제33조제2항제1호에 따른 시간외시장에서 거래된 것은 제외한다)」 → §35 대상이 **아니다**. 시간외시장 거래는 대상이다.
+- 나목: 다자간매매체결회사를 통해 거래된 것으로서 같은 항 1호 또는 2호의 매매가격 결정방법으로 거래되거나 당일 종가로 거래된 것 → 대상이 아니다. 다른 결정방법은 대상이다.
+- 상증령 §26①2호 시행 전(2016.1.1.~) 구조는 PR-1 구현 중 확인(V-2)과 같다. 새 조문 인용은 없다 — 상수 `INH_DECREE26_1_2`·manifest `INH_DECREE.RELATED_PARTY_PRICE_26_1_2` 그대로.
+
+### 설계
+- 입력 `acqTradeVenue`(폼, 빈 문자열 = 미선택) → API `rpAcqVenue`(`regular` · `after_hours` · `ats` · `otc`) → 엔진 `StockTransferInput.rpAcqVenue`. 값 목록 단일 소스 `lib/tax-engine/stock-transfer/stock-related-party-acq-venue.ts`(`STOCK_ACQ_VENUES` · `isListedStockMarketType`).
+- **상장 3시장 + 취득 상대방을 고른 경우에만** 묻는다(`stockAsksAcqTradeVenue` — ⑤ 노출 · ④ 전송이 같은 술어). 비상장·기타자산은 질문 없음(값이 와도 무시). 상대방 «해당 없음»이면 장소도 무시.
+- 판정(`evaluateStockRelatedPartyPrice` 단일 소스 — ⑫·엔진 훅·⑧): 미선택 → `acq_venue_required` · 정규장 → `acq_listed_regular` · **다자간매매체결회사 → `acq_listed_ats`(나목의 매매가격 결정방법을 구분하지 못해 차단 + 확인 필요)** · 시간외시장·장외 → 통과. 오류는 장소 칸(`rpAcqVenue`)을 가리킨다. 순서: 단건(lots) → 취득원인·모드(정적) → 장소 → 대가(일시적). 정적 구조가 먼저라 숨은 칸 오류가 없다.
+- **양도측은 기존대로 양도 거래 장소**(`isOnMarketTransaction`) — `listed_on_market` 코드는 양도측 구조 판정으로 옮겼다(문구에 «양도» 명시). 공통 구조 판정(`stockRelatedPartyCommonStructureIssue`)에서 상장 판정을 뺐다. 폼 노출 범위 `listed_regular`의 뜻이 «양도 장내 → **양도측만** 숨김·미전송»으로 좁아졌고 취득측은 열린다.
+- 결과: 상장주식 취득측 조정이 적용되면 echo에 `acqVenue`(`after_hours` | `otc`)를 싣고 결과 카드가 «취득 거래 장소 … §35 대상» 한 줄을 보인다. 신고서 표·PDF에는 싣지 않는다(칸이 없고 카드가 근거를 말한다 — 필요하면 후속).
+- 기존 저장 이력(필드 없음)은 normalize가 빈 값으로 읽는다 → 상장 + 취득 상대방이면 ⑧이 장소 선택을 요구한다(자동 채움 없음).
+
+### 14지점 (주식 · 이번 PR)
+① `calc-wizard-stock-related-party.ts` `StockRelatedPartyFormSlice.acqTradeVenue` · ② `STOCK_RELATED_PARTY_DEFAULTS` `""` · ③ `normalizeStockRelatedPartyFields` · ④ `appendRelatedPartyBody`(상장 + 취득 상대방 + 선택 시) · ⑤ `RelatedPartyPriceBlock` 4택 RadioCardGroup(`rp-purchase-venue`) · ⑥ 변경 없음(적용된 조정 행만 — 장소는 합계가 아니다) · ⑦ `StockRelatedPartyPriceResultCard` 장소 한 줄 · ⑧ `validateStockRelatedParty`(⑫와 같은 평가 함수) · ⑨⑩ 변경 없음(enum은 ⑫ shape 안 — 컴패니언 `addStockRefines`가 refine 호출) · ⑪ 해당 없음(단건) · ⑫ `stockRelatedPartyPriceShape.rpAcqVenue`(부동산과 공유하는 10키 + 주식 전용 1키) · ⑬ `appendRelatedPartyBody`가 `buildStockTransferApiBody`에서 호출됨 · ⑭ `buildEngineInput` `rpAcqVenue` 매핑.
+
+### anchor · 실측
+- 상장 장외(otc)·시간외시장 취득 + 장내 양도 → 취득가액 **350,000,000**(1억 + 증여재산가액 2.5억, 교재 C 수치) · 상장 정규장·다자간매매체결회사·미선택 → 400 `rpAcqVenue` · 장외 양도 + 정규장 취득 → 취득측만 400 · 비상장 → 질문 없음. `__tests__/calc/stock-related-party-acq-venue.anchor.test.ts`(21) · ⑧↔⑫ 격자 1,000건(시장 5 × 양도 장소 2 × 취득 장소 5 × 취득 상대방 5 × 변형 4).
