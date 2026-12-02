@@ -44,6 +44,35 @@ test.describe("§39의2 감자 다주주(N:N 안분)", () => {
     await page.getByTestId("deemed-calc-btn").click();
     await expect(page.getByTestId("cd-multi-matrix")).toContainText("2,228,571,428");
     await expect(page.getByTestId("cd-multi-post-value")).toContainText("67,143");
+
+    // 수증자 표 — 교재는 감자후 지분율을 85.7%·14.3%로 반올림(병 2,228,200,000), 화면은 정확분수(6/7·1/7)
+    const donees = page.getByTestId("cd-multi-matrix").locator("tbody tr");
+    await expect(donees).toHaveCount(2);
+    await expect(donees.nth(0).locator("td")).toHaveText([
+      "병",
+      "갑 1,714,285,714 · 을 514,285,714",
+      "2,228,571,428",
+      "○ 과세",
+    ]);
+    await expect(donees.nth(1).locator("td")).toHaveText([
+      "소액주주",
+      "참고 371,428,571",
+      "(371,428,571)",
+      "— 비특수관계",
+    ]);
+
+    // 감자 전·후 검증표 — 마지막 잔존주주(소액주주)가 원 미만 잔액을 흡수해 증감 합계 0
+    const verification = page.getByTestId("cd-multi-verification").locator("tbody tr");
+    await expect(verification).toHaveCount(4);
+    const expected = [
+      ["갑", "3,000,000,000", "1,000,000,000", "0", "-2,000,000,000"],
+      ["을", "900,000,000", "300,000,000", "0", "-600,000,000"],
+      ["병", "1,800,000,000", "—", "4,028,571,428", "2,228,571,428"],
+      ["소액주주", "300,000,000", "—", "671,428,572", "371,428,572"],
+    ];
+    for (const [i, cells] of expected.entries()) {
+      await expect(verification.nth(i).locator("td")).toHaveText(cells);
+    }
   });
 
   test("사례2 고가소각 — 병 180,000,000·정 60,000,000 / 감자후평가 4,000", async ({ page }) => {
