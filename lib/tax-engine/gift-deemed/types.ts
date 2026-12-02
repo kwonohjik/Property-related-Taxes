@@ -256,6 +256,10 @@ export interface CapitalDecreaseMultiDonee {
   potentialAmount?: number; // 비과세 수증자 참고 산출액 (게이트 무시 가정치)
   thresholdApplied: number; // 적용 기준금액 (0 또는 300_000_000)
   fromDonors: { donorName: string; amount: number }[]; // 증여자별 분해(floor; 마지막 잔액 흡수)
+  /** 고가소각 — 의제배당(소득세법 §17②1호) 과세분으로 total에서 뺀 금액(상증법 §4의2③). 차감이 없으면 없음 */
+  deemedDividendExcluded?: number;
+  /** 고가소각 과세 수증자인데 1주당 취득가액을 입력하지 않음 — 의제배당 차감 없이 계산(확인 필요) */
+  acquisitionPriceMissing?: true;
 }
 
 export interface CapitalDecreaseVerification {

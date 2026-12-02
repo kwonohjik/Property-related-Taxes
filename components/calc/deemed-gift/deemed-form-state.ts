@@ -195,6 +195,7 @@ export interface DeemedFormState extends DeemedPhase3Fields {
   cdMajorRatioPct: string; // 대주주등 감자후 지분비율 (%)
   cdRelatedShares: string;
   cdOwnRedeemedShares: string; // high 해당 주주등 감자 주식수
+  cdAcquisitionPrice: string; // high 1주당 취득가액 — 의제배당(소득세법 §17②1호) 차감 기준(§4의2③). 빈 칸 = 차감 없음
   // 감자 멀티(불균등 N:N) 모드
   cdMode: "single" | "multi";
   cdFaceValue: string; // 액면가액 (고가 게이트 §29의2①2호 + 대주주 액면 3억 §28②)
@@ -413,6 +414,7 @@ export const INITIAL_DEEMED: DeemedFormState = {
   cdMajorRatioPct: "",
   cdRelatedShares: "",
   cdOwnRedeemedShares: "",
+  cdAcquisitionPrice: "",
   cdMode: "single",
   cdFaceValue: "",
   cdPreTotalShares: "",

@@ -48,6 +48,16 @@ export function CapitalDecreaseMultiResultView({
                       : d.potentialAmount
                         ? `참고 ${formatKRW(d.potentialAmount)}`
                         : "—"}
+                    {d.deemedDividendExcluded != null && (
+                      <span className="block" data-testid={`cd-multi-dividend-${d.name}`}>
+                        의제배당 과세분 {formatKRW(d.deemedDividendExcluded)} 차감 (소득세법 §17②1호 · 상증법 §4의2③)
+                      </span>
+                    )}
+                    {d.acquisitionPriceMissing && (
+                      <span className="block" data-testid={`cd-multi-acq-missing-${d.name}`}>
+                        1주당 취득가액 미입력 — 의제배당 차감 없이 계산 (확인 필요)
+                      </span>
+                    )}
                   </td>
                   <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
                     {d.isTaxable ? formatKRW(d.total) : d.potentialAmount ? `(${formatKRW(d.potentialAmount)})` : "—"}

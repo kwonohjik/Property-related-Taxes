@@ -13,6 +13,8 @@ export interface CdShareholderRow {
   preShares: string;
   redeemedShares: string;
   redemptionPrice: string;
+  /** 감자주주 1주당 취득가액 — 고가소각 의제배당(소득세법 §17②1호) 차감 기준(§4의2③). 구 record엔 없다 · 빈 칸 = 차감 없음 */
+  acquisitionPrice?: string;
   relationGroup: string;
   /** 영리법인 — 수증자로서만 효력(저가=잔존주주·고가=감자주주, 「상증법」§2 9호·§4의2①·③). 미지정 = 개인 */
   isForProfitCorp?: boolean;

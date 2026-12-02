@@ -403,6 +403,8 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
             preShares: parseAmount(row.preShares),
             redeemedShares: parseAmount(row.redeemedShares),
             redemptionPricePerShare: parseAmount(row.redemptionPrice) || undefined,
+            // 고가소각 의제배당 차감(§4의2③) — 빈 칸만 미입력. 0은 취득가액 0(전액 의제배당)이다
+            acquisitionPricePerShare: (row.acquisitionPrice ?? "").trim() === "" ? undefined : parseAmount(row.acquisitionPrice ?? ""),
             relationGroup: row.relationGroup || undefined,
             ...(row.isForProfitCorp === true && { isForProfitCorp: true }),
             priorSameClauseGain: rowPriorSameClauseGain(row.priorSameClauseGain),
@@ -417,6 +419,7 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
             redemptionPrice: parseAmount(form.cdRedemptionPrice),
             ownRedeemedShares: parseAmount(form.cdOwnRedeemedShares),
             faceValue: parseAmount(form.cdFaceValue) || undefined, // §29의2①2호 액면 게이트
+            acquisitionPricePerShare: form.cdAcquisitionPrice.trim() === "" ? undefined : parseAmount(form.cdAcquisitionPrice), // §4의2③ 의제배당 차감
             ...sameClauseFields(form, "cdPriorSameClauseRows"),
           }
         : {

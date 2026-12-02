@@ -6,6 +6,7 @@
 import { GIFT } from "../legal-codes";
 import { applyRate, safeMultiply, safeMultiplyThenDivide } from "../tax-utils";
 import { FOR_PROFIT_DONEE_REASON } from "./taxpayer-gate";
+import { highDecreaseNetPerShare } from "./capital-helpers";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type {
   DeemedGiftResult,
@@ -16,6 +17,8 @@ import type {
 } from "./types";
 
 const ABSOLUTE_THRESHOLD = 300_000_000;
+/** 고가소각 — 차액 전부가 의제배당(소득세법 §17②1호)으로 과세돼 증여재산이 남지 않음(상증법 §4의2③) */
+export const DECREASE_DIVIDEND_ALL_TAXED_REASON = "의제배당 과세분 차감 후 이익 없음(§4의2③)";
 
 const postSharesOf = (s: CapitalDecreaseShareholder) => s.preShares - s.redeemedShares;
 const isRelated = (a: CapitalDecreaseShareholder, b: CapitalDecreaseShareholder) =>
@@ -66,13 +69,19 @@ export function calcCapitalDecreaseMulti(input: CapitalDecreaseInput): DeemedGif
   // ─── (4)(6)(7) 수증자별 산출 ───
   const donees: CapitalDecreaseMultiDonee[] = recipients.map((rcpt) => {
     const relatedDonors = donors.filter((dn) => isRelated(rcpt, dn));
+    // 고가 1주당 차액 — net=true면 의제배당(소득세법 §17②1호) 과세분을 뺀 값(상증법 §4의2③ · 상속증여세과-270).
+    //   30%·3억 판정은 차감 전(gross)으로 한다 — 안분은 1주당 값에서 빼므로 증여자별로 비례 차감된다.
+    const highDiff = (net: boolean): number =>
+      net
+        ? highDecreaseNetPerShare(rcpt.redemptionPricePerShare ?? 0, evalPrice, rcpt.acquisitionPricePerShare)
+        : (rcpt.redemptionPricePerShare ?? 0) - evalPrice;
 
     // 증여자별 분해 amount(i←j) = floor( base(i,j) × ratioShares / postTotal )  ← floor 각 항
     // potential/raw = "한 번에" floor (시행령 산식: 특수관계인 합을 한 번에 곱하고 floor)
     const perDonor = (dn: CapitalDecreaseShareholder): number => {
       if (postTotal <= 0) return 0;
       if (caseType === "high") {
-        const diffI = (rcpt.redemptionPricePerShare ?? 0) - evalPrice; // 수증자(감자) 대가 − 평가
+        const diffI = highDiff(true); // 수증자(감자) 대가 − 평가 − 의제배당 과세분
         if (diffI <= 0) return 0;
         return safeMultiplyThenDivide(safeMultiply(diffI, rcpt.redeemedShares), postSharesOf(dn), postTotal);
       }
@@ -82,10 +91,10 @@ export function calcCapitalDecreaseMulti(input: CapitalDecreaseInput): DeemedGif
     };
 
     // "한 번에" floor 합계 (rawTotal / potentialAmount)
-    const oneShotTotal = (donorSet: CapitalDecreaseShareholder[]): number => {
+    const oneShotTotal = (donorSet: CapitalDecreaseShareholder[], net = true): number => {
       if (postTotal <= 0) return 0;
       if (caseType === "high") {
-        const diffI = (rcpt.redemptionPricePerShare ?? 0) - evalPrice;
+        const diffI = highDiff(net);
         if (diffI <= 0) return 0;
         const baseI = safeMultiply(diffI, rcpt.redeemedShares);
         const sumDonorShares = donorSet.reduce((a, dn) => a + postSharesOf(dn), 0);
@@ -99,7 +108,8 @@ export function calcCapitalDecreaseMulti(input: CapitalDecreaseInput): DeemedGif
     };
 
     const potentialAmount = oneShotTotal(donors); // 게이트 무시 전체 증여자
-    const rawTotal = oneShotTotal(relatedDonors); // 특수관계 증여자만
+    const rawTotal = oneShotTotal(relatedDonors); // 특수관계 증여자만 (고가: 의제배당 차감 후)
+    const grossRawTotal = caseType === "high" ? oneShotTotal(relatedDonors, false) : rawTotal; // 기준금액 판정용
 
     // 게이트 (순서: 액면 → 대주주 → 특수관계 → 기준금액)
     const reject = (reason: string, threshold: number): CapitalDecreaseMultiDonee => ({
@@ -124,11 +134,13 @@ export function calcCapitalDecreaseMulti(input: CapitalDecreaseInput): DeemedGif
           evalPrice - Math.min(...relatedDonors.map((d) => d.redemptionPricePerShare ?? 0));
     const threshold = ratioNumer >= applyRate(evalPrice, 0.3) ? 0 : ABSOLUTE_THRESHOLD;
     // §43² — 3억 쪽 판정에만 이 수증자의 1년 이내 같은 호 선행 이익을 더한다(과세액은 rawTotal 그대로)
-    if (!(rawTotal > 0 && rawTotal + (rcpt.priorSameClauseGain ?? 0) >= threshold)) return reject("기준금액 미달", threshold);
+    if (!(grossRawTotal > 0 && grossRawTotal + (rcpt.priorSameClauseGain ?? 0) >= threshold)) return reject("기준금액 미달", threshold);
     // 「상증법」§2 9호·§4의2①·③ — 과세요건을 다 갖춰도 영리법인은 수증자가 아니다.
     // 요건 게이트 **뒤**에 둔다: 요건 미충족이면 그 사유가 먼저다(납세의무 이전에 이익 자체가 없다).
     // 증여자 행의 표지는 여기에 오지 않는다 — recipients(저가=잔존·고가=감자주주)만 도는 루프다.
     if (rcpt.isForProfitCorp === true) return reject(FOR_PROFIT_DONEE_REASON, threshold);
+    if (rawTotal <= 0) return reject(DECREASE_DIVIDEND_ALL_TAXED_REASON, threshold);
+    const deemedDividendExcluded = grossRawTotal - rawTotal;
 
     // (7) 증여자별 floor 안분 — 마지막 증여자 잔액 흡수
     const fromDonors: { donorName: string; amount: number }[] = [];
@@ -139,7 +151,11 @@ export function calcCapitalDecreaseMulti(input: CapitalDecreaseInput): DeemedGif
       running += amt;
     });
 
-    return { name: rcpt.name, isTaxable: true, total: rawTotal, thresholdApplied: threshold, fromDonors };
+    return {
+      name: rcpt.name, isTaxable: true, total: rawTotal, thresholdApplied: threshold, fromDonors,
+      ...(deemedDividendExcluded > 0 && { deemedDividendExcluded }),
+      ...(caseType === "high" && rcpt.acquisitionPricePerShare == null && { acquisitionPriceMissing: true }),
+    };
   });
 
   // ─── 검증표 (잔존주주 postValue floor + 마지막 잔존 잔액 흡수 → 합계 증감 0) ───

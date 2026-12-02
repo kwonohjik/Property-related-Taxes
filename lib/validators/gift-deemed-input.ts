@@ -384,6 +384,7 @@ const capitalDecreaseShareholderSchema = z.object({
   preShares: z.number().nonnegative(),
   redeemedShares: z.number().nonnegative(),
   redemptionPricePerShare: z.number().nonnegative().optional(),
+  acquisitionPricePerShare: z.number().nonnegative().optional(), // 고가소각 의제배당 차감(§4의2③)
   relationGroup: z.string().optional(),
   isForProfitCorp: z.boolean().optional(), // 「상증법」§2 9호·§4의2①·③ — 수증자로서만 효력(저가=잔존·고가=감자주주)
   priorSameClauseGain: rowPriorSameClauseGain,
@@ -400,6 +401,7 @@ const capitalDecreaseSchema = z.object({
   relatedRedeemedShares: z.number().nonnegative().optional(),
   faceValue: z.number().nonnegative().optional(),
   ownRedeemedShares: z.number().nonnegative().optional(),
+  acquisitionPricePerShare: z.number().nonnegative().optional(), // 고가소각 의제배당 차감(§4의2③)
   // 멀티(불균등 감자 N:N) 모드
   shareholders: z.array(capitalDecreaseShareholderSchema).optional(),
   preTotalShares: z.number().nonnegative().optional(),
