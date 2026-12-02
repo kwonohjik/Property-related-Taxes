@@ -75,7 +75,7 @@ export function NomineeTrustFields({ form, set }: Props) {
             hint="증여일 현재 상증법 §60·§63 평가액 (희석효과 반영 — 인수가·권리락 아님)"
             placeholder="1주당 평가액 (원)"
           />
-          <CurrencyInput
+          <CurrencyInput hideUnit
             label="명의신탁 신주 수"
             value={form.ntNewShares}
             onChange={(v) => set({ ntNewShares: v })}

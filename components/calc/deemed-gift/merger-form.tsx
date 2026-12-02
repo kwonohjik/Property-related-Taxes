@@ -198,7 +198,7 @@ export function MergerFields({ form, set }: Props) {
           {!useSh && (
             <>
               <CurrencyInput label="과대평가법인 합병 전 주식수" value={form.mrgPreShares} onChange={(v) => set({ mrgPreShares: v })} hideUnit placeholder="합병 전 주식수" />
-              <CurrencyInput label="교부받은 주식수 (과대평가법인 주주)" value={form.mrgExchangedShares} onChange={(v) => set({ mrgExchangedShares: v })} placeholder="교부받은 주식수" />
+              <CurrencyInput hideUnit label="교부받은 주식수 (과대평가법인 주주)" value={form.mrgExchangedShares} onChange={(v) => set({ mrgExchangedShares: v })} placeholder="교부받은 주식수" />
             </>
           )}
           {/* 합병 후 1주평가 §28⑤ */}
@@ -293,7 +293,7 @@ export function MergerFields({ form, set }: Props) {
               <ShareholderRows label="과소평가(증여자측)법인 주주" hint="손해를 보는 측 — 증여자. 안분의 증여자 풀. 특수관계인 주식수는 같은 주주명의 수증자 대주주등 판정에만 씁니다." tone="rose" rows={form.mrgUnderShareholders} onChange={(rows) => set({ mrgUnderShareholders: rows })} testIdPrefix="mrg-under" />
             </>
           ) : (
-            <CurrencyInput label="대주주등 주식수" value={form.mrgMajorShares} onChange={(v) => set({ mrgMajorShares: v })} placeholder="대주주등 주식수" />
+            <CurrencyInput hideUnit label="대주주등 주식수" value={form.mrgMajorShares} onChange={(v) => set({ mrgMajorShares: v })} placeholder="대주주등 주식수" />
           )}
         </>
       ) : (
@@ -301,7 +301,7 @@ export function MergerFields({ form, set }: Props) {
           <CurrencyInput label="액면가액" value={form.mrgFaceValue} onChange={(v) => set({ mrgFaceValue: v })} />
           <CurrencyInput label="합병대가 (액면 미달 시 적용)" value={form.mrgConsideration} onChange={(v) => set({ mrgConsideration: v })} />
           <CurrencyInput label="합병당사법인 1주당 평가가액" value={form.mrgOvervaluedPrice} onChange={(v) => set({ mrgOvervaluedPrice: v })} placeholder="1주당 평가가액 (원)" />
-          <CurrencyInput label="대주주등 주식수" value={form.mrgMajorShares} onChange={(v) => set({ mrgMajorShares: v })} placeholder="대주주등 주식수" />
+          <CurrencyInput hideUnit label="대주주등 주식수" value={form.mrgMajorShares} onChange={(v) => set({ mrgMajorShares: v })} placeholder="대주주등 주식수" />
         </>
       )}
       {/* §43²·영 §32의4 3호 — 「합병에 따른 이익」 전체가 한 단위(호 구분 없음). 매트릭스는 수증자 행 칸 */}

@@ -335,7 +335,7 @@ export function SpecificCorpFields({ form, set }: Props) {
         )}
         {isRoster && (
           <>
-            <CurrencyInput
+            <CurrencyInput hideUnit
               label="발행주식 총수"
               value={form.scTotalShares}
               onChange={(v) => set({ scTotalShares: v })}

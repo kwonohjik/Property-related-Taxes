@@ -162,7 +162,7 @@ export function CapitalIncreaseFields({ form, set }: Props) {
       </ToggleCard>
       {needsRatio && (
         <>
-          <CurrencyInput label="특수관계인이 인수한 신주수" value={form.ciRelatedAcquiredShares} onChange={(v) => set({ ciRelatedAcquiredShares: v })} placeholder="특수관계인이 인수한 신주수" />
+          <CurrencyInput hideUnit label="특수관계인이 인수한 신주수" value={form.ciRelatedAcquiredShares} onChange={(v) => set({ ciRelatedAcquiredShares: v })} placeholder="특수관계인이 인수한 신주수" />
           <CurrencyInput hideUnit label="분모 신주수" value={form.ciRatioDenomShares} onChange={(v) => set({ ciRatioDenomShares: v })} hint="가목=실권주 총수 / 나목=균등증자 증자주식총수 / 다·라목=주주 아닌 자 배정+초과인수 총수" placeholder="분모 신주수" />
         </>
       )}
@@ -170,7 +170,7 @@ export function CapitalIncreaseFields({ form, set }: Props) {
         <>
           <CurrencyInput hideUnit label="균등증자 가정 증가주식수" value={form.ciEqualIssueShares} onChange={(v) => set({ ciEqualIssueShares: v })} hint="나목의 증자 후 1주당 가액은 «증자전 지분비율대로 균등하게 증자했다면 늘었을 주식수» 기준입니다 — 위 «증자 주식수»(실제 증가분)와 다릅니다" />
           <CurrencyInput hideUnit label="신주인수자의 특수관계인의 실권주수" value={form.ciRelatedAcquiredShares} onChange={(v) => set({ ciRelatedAcquiredShares: v })} hint="다목 = 실권주 총수 × 증자후 신주인수자의 지분비율 × (특수관계인 실권주수를 실권주 총수로 나눈 비율)" placeholder="특수관계인 실권주 주식수" />
-          <CurrencyInput label="증자 후 신주인수자 보유주식수" value={form.ciPostHeldShares} onChange={(v) => set({ ciPostHeldShares: v })} />
+          <CurrencyInput hideUnit label="증자 후 신주인수자 보유주식수" value={form.ciPostHeldShares} onChange={(v) => set({ ciPostHeldShares: v })} />
           <CurrencyInput hideUnit label="증자 후 발행주식총수" value={form.ciPostTotalShares} onChange={(v) => set({ ciPostTotalShares: v })} hint="실권주를 배정하지 않아 소멸한 분을 뺀 실제 증자 후 총수입니다" />
         </>
       )}
@@ -430,7 +430,7 @@ export function CapitalDecreaseFields({ form, set }: Props) {
         <>
           <CurrencyInput label="감자주식 1주당 평가액" value={form.cdSharePrice} onChange={(v) => set({ cdSharePrice: v })} placeholder="할증 미적용(§53⑧3호)·§60 평가액" />
           <CurrencyInput label="액면가액" value={form.cdFaceValue} onChange={(v) => set({ cdFaceValue: v })} placeholder="고가게이트 §29의2①2호 + 대주주 액면 3억 §28②" />
-          <CurrencyInput label="감자 전 발행주식총수" value={form.cdPreTotalShares} onChange={(v) => set({ cdPreTotalShares: v })} placeholder="감자 전 발행주식총수" />
+          <CurrencyInput hideUnit label="감자 전 발행주식총수" value={form.cdPreTotalShares} onChange={(v) => set({ cdPreTotalShares: v })} placeholder="감자 전 발행주식총수" />
           <CapitalDecreaseShareholderTable shareholders={form.cdShareholders} onChange={(rows) => set({ cdShareholders: rows })} />
         </>
       ) : (
@@ -452,15 +452,15 @@ export function CapitalDecreaseFields({ form, set }: Props) {
           {isHigh ? (
             <>
               <CurrencyInput label="액면가액" value={form.cdFaceValue} onChange={(v) => set({ cdFaceValue: v })} placeholder="고가게이트 §29의2①2호 (평가액 < 액면가 한정)" />
-              <CurrencyInput label="해당 주주등 감자 주식수" value={form.cdOwnRedeemedShares} onChange={(v) => set({ cdOwnRedeemedShares: v })} placeholder="해당 주주등 감자 주식수" />
+              <CurrencyInput hideUnit label="해당 주주등 감자 주식수" value={form.cdOwnRedeemedShares} onChange={(v) => set({ cdOwnRedeemedShares: v })} placeholder="해당 주주등 감자 주식수" />
             </>
           ) : (
             <>
-              <CurrencyInput label="총감자 주식수" value={form.cdTotalShares} onChange={(v) => set({ cdTotalShares: v })} placeholder="총감자 주식수" />
+              <CurrencyInput hideUnit label="총감자 주식수" value={form.cdTotalShares} onChange={(v) => set({ cdTotalShares: v })} placeholder="총감자 주식수" />
               <FieldCard label="대주주등 감자후 지분비율" hint="감자 후 대주주등의 지분율" unit="%">
                 <DecimalInput value={form.cdMajorRatioPct} onChange={(v) => set({ cdMajorRatioPct: v })} />
               </FieldCard>
-              <CurrencyInput label="대주주등 특수관계인 감자 주식수" value={form.cdRelatedShares} onChange={(v) => set({ cdRelatedShares: v })} placeholder="대주주등 특수관계인 감자 주식수" />
+              <CurrencyInput hideUnit label="대주주등 특수관계인 감자 주식수" value={form.cdRelatedShares} onChange={(v) => set({ cdRelatedShares: v })} placeholder="대주주등 특수관계인 감자 주식수" />
             </>
           )}
           {/* §43²·영 §32의4 5호 — 같은 호(저가/고가) 선행 감자. 멀티는 주주 행 칸 */}
@@ -582,9 +582,9 @@ export function ConvertibleBondFields({ form, set }: Props) {
       {isConversion && (
         <>
           <CurrencyInput label="전환등 전 1주당 평가가액" value={form.cbPreConvPrice} onChange={(v) => set({ cbPreConvPrice: v })} />
-          <CurrencyInput label="전환등 전 발행주식총수" value={form.cbPreConvShares} onChange={(v) => set({ cbPreConvShares: v })} placeholder="전환등 전 발행주식총수" />
+          <CurrencyInput hideUnit label="전환등 전 발행주식총수" value={form.cbPreConvShares} onChange={(v) => set({ cbPreConvShares: v })} placeholder="전환등 전 발행주식총수" />
           <CurrencyInput label="1주당 전환가액등" value={form.cbConversionPrice} onChange={(v) => set({ cbConversionPrice: v })} />
-          <CurrencyInput label="전환등 증가주식수 (㉡ 가중평균 분모)" value={form.cbIncreasedShares} onChange={(v) => set({ cbIncreasedShares: v })} placeholder="전환등 증가주식수" />
+          <CurrencyInput hideUnit label="전환등 증가주식수 (㉡ 가중평균 분모)" value={form.cbIncreasedShares} onChange={(v) => set({ cbIncreasedShares: v })} placeholder="전환등 증가주식수" />
           <ToggleCard
             tone="emerald"
             checked={form.cbIsListed}
@@ -609,14 +609,14 @@ export function ConvertibleBondFields({ form, set }: Props) {
             title="균등지분 초과분 자동산정 (⑤ §40①2호나)"
             description="ON: 인수·총인수가능·본인지분율로 초과분 자동. OFF: 교부받은 주식수 직접입력"
           >
-            <CurrencyInput label="인수(전환) 주식수" value={form.cbSubscribedShares} onChange={(v) => set({ cbSubscribedShares: v })} placeholder="인수(전환) 주식수" />
-            <CurrencyInput label="총인수가능 주식수" value={form.cbTotalSubscribable} onChange={(v) => set({ cbTotalSubscribable: v })} placeholder="총인수가능 주식수" />
+            <CurrencyInput hideUnit label="인수(전환) 주식수" value={form.cbSubscribedShares} onChange={(v) => set({ cbSubscribedShares: v })} placeholder="인수(전환) 주식수" />
+            <CurrencyInput hideUnit label="총인수가능 주식수" value={form.cbTotalSubscribable} onChange={(v) => set({ cbTotalSubscribable: v })} placeholder="총인수가능 주식수" />
             <FieldCard label="본인 전환전 지분율" hint="균등배정 산정" unit="%">
               <DecimalInput value={form.cbOwnPreRatioPct} onChange={(v) => set({ cbOwnPreRatioPct: v })} />
             </FieldCard>
           </ToggleCard>
           {!form.cbAutoExcess && (
-            <CurrencyInput label="교부받은 주식수 (초과분; 미입력 시 증가주식수)" value={form.cbCreditedShares} onChange={(v) => set({ cbCreditedShares: v })} placeholder="교부받은 주식수" />
+            <CurrencyInput hideUnit label="교부받은 주식수 (초과분; 미입력 시 증가주식수)" value={form.cbCreditedShares} onChange={(v) => set({ cbCreditedShares: v })} placeholder="교부받은 주식수" />
           )}
           <ToggleCard
             tone="amber"

@@ -129,7 +129,7 @@ export function SpecificCorpShareholderTable({ rows, onChange }: Props) {
             </div>
 
             {/* 주식수 — 직접보유분. 간접분은 아래 「간접출자관계」에서 표현한다 */}
-            <CurrencyInput
+            <CurrencyInput hideUnit
               label="직접보유 주식수"
               value={row.shares}
               onChange={(v) => update(i, { shares: v })}
