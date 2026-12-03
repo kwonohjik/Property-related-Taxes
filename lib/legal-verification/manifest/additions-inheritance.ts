@@ -345,7 +345,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.GIFT_DEEMED_MERGER_LISTING_GAIN",
     citation: "상증법 §41의5",
-    keywords: ["합병에 따른 상장 등 이익의 증여", "주권상장법인과 합병되어 그 주식등의 가액이 증가"],
+    keywords: ["합병에 따른 상장 등 이익의 증여", "주권상장법인과 합병되어 그 주식등의 가액이 증가", "제41조의3제3항부터 제9항까지의 규정을 준용"],
     keywordMode: "ALL",
   },
   {

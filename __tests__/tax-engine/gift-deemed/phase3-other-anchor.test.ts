@@ -111,6 +111,29 @@ describe("§41의3 상장 / §41의5 합병상장 이익 (시행령 §31의3·§
   it("[LG-FAIL] 1주당 이익 1천 × 2만 = 2천만 < 기준 9천만(=3억×30%) → 0", () => {
     expect(calcListingGainGift({ settlementPerSharePrice: 16_000, perShareAcqValue: 10_000, perShareCorpGrowth: 5_000, shares: 20_000 }).deemedGiftValue).toBe(0);
   });
+  // 교재(국세청 2016 주식변동실무해설 p.85) 비상장·상장법인 합병 상장차익 — 증여 5,000원×30만주, 정산기준일 30,000원, 기업가치 실질증가 20,000원
+  it("[LG-MERGER-TB] 교재 p.85: (30,000−(5,000+20,000))×30만주 = 15억, 기준금액 Min(22.5억, 3억) = 3억 → 과세", () => {
+    const r = calcListingGainGift({ eventType: "merger", settlementPerSharePrice: 30_000, perShareAcqValue: 5_000, perShareCorpGrowth: 20_000, shares: 300_000 });
+    expect(r.direction).toBe("taxation");
+    expect(r.deemedGiftValue).toBe(1_500_000_000);
+    expect(r.thresholdEcho).toEqual({ gain: 1_500_000_000, threshold: 300_000_000 });
+    expect(r.legalBasis).toBe("상증법 §41의5");
+    expect(r.breakdown.at(-1)?.note).toContain("상증법 §41의5② 준용 §41의3④");
+  });
+  // 교재 환급 시나리오(정산기준일 3,000원). 환급 대상액=(B+C)−A: 기업가치 증가 0 가정(교재에 값 없음)이면 (5,000−3,000)×30만주=6억 ≥ 기준 3억.
+  // 교재 환급세액 1.712억(=당초 증여세 4.28억×2,000/5,000)은 엔진이 계산하지 않는다(당초 증여세 입력 없음).
+  it("[LG-MERGER-TB-R] 교재 환급 시나리오: 정산 3,000(C=0) → refund, 환급 대상액 6억, 근거 §41의5② 준용", () => {
+    const r = calcListingGainGift({ eventType: "merger", settlementPerSharePrice: 3_000, perShareAcqValue: 5_000, perShareCorpGrowth: 0, shares: 300_000 });
+    expect(r.direction).toBe("refund");
+    expect(r.refundBase).toBe(600_000_000);
+    expect(r.deemedGiftValue).toBe(0);
+    expect(r.breakdown.at(-1)?.note).toContain("상증법 §41의5② 준용 §41의3④ 단서");
+  });
+  it("[LG-R1-LABEL] 상장(§41의3) 환급 note는 §41의3④ 단서 그대로(준용 표기 없음)", () => {
+    const r = calcListingGainGift({ settlementPerSharePrice: 5_000, perShareAcqValue: 10_000, perShareCorpGrowth: 0, shares: 100_000 });
+    expect(r.breakdown.at(-1)?.note).toContain("§41의3④ 단서");
+    expect(r.breakdown.at(-1)?.note).not.toContain("준용");
+  });
   // §41의3④ 단서·령§31의3⑥ 환급(평가손실): 정산기준일 가액 < 당초 과세가액, 차액 ≥ 기준금액
   it("[LG-T1-DIR] 과세 케이스 direction=taxation", () => {
     const r = calcListingGainGift({ settlementPerSharePrice: 50_000, perShareAcqValue: 10_000, perShareCorpGrowth: 5_000, shares: 20_000 });
