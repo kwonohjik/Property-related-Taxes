@@ -7,6 +7,7 @@
  */
 
 import { useMemo } from "react";
+import { calcPerShareCorpGrowth } from "@/lib/tax-engine/gift-deemed/listing-gain";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
@@ -283,12 +284,15 @@ export function ExcessDividendFields({ form, set }: Props) {
 /** §41의3 상장이익 / §41의5 합병상장이익 */
 export function ListingGainFields({ form, set }: Props) {
   // 령§31의3⑤ 자동계산 echo — (순손익 합계 ÷ 분모월수) × 곱수월수 (1월미만=1월)
-  const autoCorpGrowth = useMemo(() => {
-    const total = parseAmount(form.lgTotalNetIncome);
-    const denom = Math.max(1, parseAmount(form.lgMonthsBusinessStart));
-    const mult = Math.max(1, parseAmount(form.lgMonthsAcqToSettlement));
-    return Math.floor(total / denom) * mult;
-  }, [form.lgTotalNetIncome, form.lgMonthsBusinessStart, form.lgMonthsAcqToSettlement]);
+  const autoCorpGrowth = useMemo(
+    () =>
+      calcPerShareCorpGrowth({
+        totalNetIncomePerShare: parseAmount(form.lgTotalNetIncome),
+        monthsBusinessStartToListingPrevDay: parseAmount(form.lgMonthsBusinessStart),
+        monthsAcqToSettlement: parseAmount(form.lgMonthsAcqToSettlement),
+      }),
+    [form.lgTotalNetIncome, form.lgMonthsBusinessStart, form.lgMonthsAcqToSettlement],
+  );
 
   return (
     <ToneCard tone="emerald" bodyClassName="space-y-3">
