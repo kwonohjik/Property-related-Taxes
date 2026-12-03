@@ -19,6 +19,7 @@ import {
   runLegacyCredit,
 } from "./excess-dividend-settlement";
 import { FOR_PROFIT_DONEE_REASON } from "./taxpayer-gate";
+import { EXCESS_DIVIDEND_CURRENT_METHOD_FROM } from "../excess-dividend-gift-tax-credit";
 import type {
   DeemedGiftResult,
   ExcessDividendInput,
@@ -26,8 +27,7 @@ import type {
   ShareholderDividend,
 } from "./types";
 
-/** 현행(과세표준차감) 시행일 — 이 날 전 증여분은 종전 규정(법률 제17654호 부칙 §6) */
-const CURRENT_METHOD_FROM = new Date("2021-01-01");
+const CURRENT_METHOD_FROM = new Date(EXCESS_DIVIDEND_CURRENT_METHOD_FROM);
 
 /**
  * 구법 §41의2③은 증여세액과 소득세 상당액을 비교해야 과세 여부가 정해진다 — 증여자 관계가 필수다(⑧·⑫ 공용).

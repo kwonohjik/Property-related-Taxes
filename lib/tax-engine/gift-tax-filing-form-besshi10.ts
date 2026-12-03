@@ -18,6 +18,7 @@ import type {
   GiftTaxResult,
 } from "./types/inheritance-gift.types";
 import type { TaxBracket } from "./types";
+import { GIFT } from "./legal-codes";
 
 // ============================================================
 // donor 그룹 (GiftDonorRelation 실측 8값 — lineal_ascendant 는 enum 에 없음)
@@ -192,7 +193,7 @@ export function buildBesshi10Rows(
     { number: "㊳", column: "right", label: "기납부세액",                     amount: r.creditDetail.giftTaxCredit,              display: "amount", lawRef: "§58" },
     { number: "㊴", column: "right", label: "외국납부세액공제",               amount: r.creditDetail.foreignTaxCredit,           display: "amount", lawRef: "§59" },
     { number: "㊵", column: "right", label: "신고세액공제",                   amount: r.creditDetail.filingCredit,               display: "amount", lawRef: "§69" },
-    { number: "㊶", column: "right", label: "그 밖의 공제·감면세액",          amount: r.creditDetail.specialTreatmentCredit + farmlandReduction, display: "amount", lawRef: "조특법 §30의5·§30의6·§71" },
+    { number: "㊶", column: "right", label: "그 밖의 공제·감면세액",          amount: r.creditDetail.specialTreatmentCredit + farmlandReduction + (r.creditDetail.excessDividendIncomeTaxCredit ?? 0), display: "amount", lawRef: r.creditDetail.excessDividendIncomeTaxCredit ? GIFT.EXCESS_DIVIDEND_OLD_INCOME_TAX_CREDIT : "조특법 §30의5·§30의6·§71" },
     // 🔴 G-07: 이 세 칸은 **현 엔진이 산출하지 않는다**(placeholder 0). `display: "amount"`로
     //   고정돼 있어 「—」가 아니라 **「0」**을 인쇄했다 — 계산 결과처럼 읽힌다.
     //   별지9호는 같은 상태를 dash로 인쇄한다(`filing-form-9-data.ts:79` `amtRow`) — 그쪽이 옳다.

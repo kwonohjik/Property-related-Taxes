@@ -54,6 +54,7 @@ import {
 } from "./gift-tax-helpers";
 import { calcGiftTaxTwoStream } from "./gift-tax-two-stream";
 import { resolveDeemedGiftTaxCap, deemedGiftTaxCapWarning } from "./deemed-gift-tax-cap";
+import { resolveExcessDividendIncomeTaxCredit } from "./excess-dividend-gift-tax-credit";
 
 // 대납 gross-up 엔진 re-export (분리 파일 — 800줄 정책)
 export { calcGiftTaxWithDonorPaidTax } from "./gift-tax-grossup";
@@ -349,7 +350,16 @@ export function calcGiftTax(
   // ─────────────────────────────────────────────
   // STEP 8: 세액공제 — §58 안분 한도 + §69 (⑭⑮⑯⑰)
   // ─────────────────────────────────────────────
+  // 구 §41의2② — 증여의제 화면이 이관한 초과배당 소득세 상당액 (산출세액 + 할증에서 공제)
+  const dividendCredit = resolveExcessDividendIncomeTaxCredit({
+    items: input.giftItems,
+    giftDate: input.giftDate,
+    computedTaxWithSurcharge: totalComputedTaxWithSurcharge,
+  });
+  if (dividendCredit.warning) allWarnings.push(dividendCredit.warning);
+
   const creditResult = calcGiftTaxCredits({
+    excessDividendIncomeTaxCredit: dividendCredit.amount,
     creditInput: input.creditInput,
     computedTax: cappedComputedTax, // §45의5② 한도 적용 후 — §69 공제는 잘린 세액 기준이다
     generationSkipSurcharge: cappedSurcharge,
@@ -447,6 +457,7 @@ export function calcGiftTax(
     filingCreditBase: creditResult.filingCreditBase,
     filingCreditRate: creditResult.filingCreditRate,
     foreignTaxCredit: creditResult.foreignTaxCredit,
+    excessDividendCredit: creditResult.excessDividendIncomeTaxCredit,
     // ⑤ formula 표시 정합 — 비과세·감정평가수수료 차감 표기 (0이면 생략)
     exemptTotal: exemptAmount,
     appraisalFeeTotal: appraisalFee.total,

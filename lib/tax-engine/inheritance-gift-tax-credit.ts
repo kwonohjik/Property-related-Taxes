@@ -431,6 +431,11 @@ export interface GiftTaxCreditParams {
    * 미입력/0 = 농지 감면 없음(기존 동작 불변).
    */
   farmlandReductionAmount?: number;
+  /**
+   * 구 §41의2② 초과배당 소득세 상당액 — §58·§59 차감 후 잔액 한도로 공제하고 §69 기준에서도 뺀다
+   * (§69②2호 「산출세액에서 공제되거나 감면되는 금액」).
+   */
+  excessDividendIncomeTaxCredit?: number;
 }
 
 /**
@@ -451,6 +456,7 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
     priorGiftAddedTaxBase = 0,
     aggregatedTaxBase = 0,
     farmlandReductionAmount = 0,
+    excessDividendIncomeTaxCredit = 0,
   } = params;
 
   const totalComputedTax = computedTax + generationSkipSurcharge;
@@ -520,6 +526,18 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
   // priorPaidCredit를 반드시 remainingTax에서 차감해야 함.
   let remainingTax = Math.max(0, totalComputedTax - priorPaidCredit - foreignTaxCredit);
 
+  // 1.2 구 §41의2② 초과배당 소득세 상당액 공제
+  const dividendIncomeTaxCredit = Math.min(excessDividendIncomeTaxCredit, remainingTax);
+  if (dividendIncomeTaxCredit > 0) {
+    remainingTax -= dividendIncomeTaxCredit;
+    allBreakdown.push({
+      label: "초과배당 소득세 상당액 공제",
+      amount: -dividendIncomeTaxCredit,
+      lawRef: GIFT_LAW.EXCESS_DIVIDEND_OLD_INCOME_TAX_CREDIT,
+    });
+    appliedLaws.add(GIFT_LAW.EXCESS_DIVIDEND_OLD_INCOME_TAX_CREDIT);
+  }
+
   // 1.5 조특법 §71 농지 감면세액 — §69 기준에서 차감 (G-5). 산식·산출세액 영향 없음(§69 base만 축소).
   if (farmlandReductionAmount > 0) {
     remainingTax = Math.max(0, remainingTax - farmlandReductionAmount);
@@ -580,7 +598,7 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
   if (filingCredit > 0) appliedLaws.add(TAX_CREDIT.FILING_CREDIT);
 
   const totalCredit =
-    priorPaidCredit + foreignTaxCredit + specialTreatmentCredit + filingCredit;
+    priorPaidCredit + foreignTaxCredit + dividendIncomeTaxCredit + specialTreatmentCredit + filingCredit;
 
   allBreakdown.push({
     label: "세액공제 합계",
@@ -593,6 +611,7 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
     shortTermReinheritCredit: 0, // 증여세: 단기재상속 없음
     filingCredit,
     specialTreatmentCredit,
+    ...(dividendIncomeTaxCredit > 0 ? { excessDividendIncomeTaxCredit: dividendIncomeTaxCredit } : {}),
     totalCredit,
     breakdown: allBreakdown,
     appliedLaws: Array.from(appliedLaws),

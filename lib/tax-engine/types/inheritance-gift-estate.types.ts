@@ -772,6 +772,12 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    */
   deemedGiftTaxCap?: import("../deemed-gift-tax-cap").DeemedGiftTaxCap;
 
+  /**
+   * 구 상증법 §41의2② (2020.12.31. 이전 초과배당) — 산출세액에서 공제할 소득세 상당액.
+   * 증여의제 화면이 이관한다. 적용 판정은 `lib/tax-engine/excess-dividend-gift-tax-credit.ts`.
+   */
+  excessDividendIncomeTaxCredit?: import("../excess-dividend-gift-tax-credit").ExcessDividendIncomeTaxCarry;
+
   // ===== §47① 부담부증여 채무인수 (gift-burdened-debt-47-1) =====
   /**
    * §47① 부담부증여 수증자 인수 채무액 (원).
