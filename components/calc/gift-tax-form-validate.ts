@@ -22,6 +22,9 @@ import { validateFinancialSavingsFields, validateCryptoFields } from "@/lib/calc
 import { isSameDonorGroup, getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { missingPriorRoundInputs } from "@/lib/calc/gift-required-inputs";
+import { prefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
+import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
+import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { nomineeEraBlockMessage } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
 import { belowThresholdPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
@@ -518,6 +521,12 @@ export function validateStep(step: number, form: FormState): string | null {
       if (missing.includes("additionalGenerationSkipSurcharge")) {
         return `사전증여 ${i + 1}: 세대생략 회차이면 추가 할증세액 ⑫를 입력하세요.`;
       }
+      // ⑤·⑦ 자동 채움(단독·현행 한도 추정)이 그대로인데 앞 회차 합산·과거 한도·미성년 회차면 신고서 값 요구
+      const prefillIssue = prefilledPriorRoundIssue(form.priorGifts, i, {
+        residentNumber: form.doneeResidentNumber,
+        isMinorNow: resolveIsMinorDonee(form),
+      });
+      if (prefillIssue) return prefillIssue;
     }
     const nomineeBlock = form.donor ? nomineeEraBlockMessage(form.giftItems, form.priorGifts, form.giftDate, form.donor) : undefined;
     if (nomineeBlock) return nomineeBlock;
@@ -687,6 +696,8 @@ export function validateStep(step: number, form: FormState): string | null {
         // 추가 건도 ⑩(giftSubFormSchema = giftTaxInputSchema)이 재산 종류·총자산을 같은 술어로 막는다 — UI 통과 ↔ API 400 방지
         const subStockGateErr = stockValuationGateError(sub);
         if (subStockGateErr) return `동시증여 건 ${i + 1}: ${subStockGateErr}`;
+        const subPrefillIssue = firstPrefilledPriorRoundIssue(sub);
+        if (subPrefillIssue) return `동시증여 건 ${i + 1}: ${subPrefillIssue}`;
         const subUnassignedMessage = unassignedSpecialItemsMessage(sub);
         if (subUnassignedMessage) return `동시증여 건 ${i + 1}: ${subUnassignedMessage}`;
         const subIneligibleMessage = ineligibleSpecialCategoryMessage(sub);

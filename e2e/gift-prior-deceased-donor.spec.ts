@@ -51,6 +51,8 @@ async function addPriorGift(
     day: string;
     amount: string;
     deceased?: { year: string; month: string; day: string };
+    /** 앞 회차와 합산된 회차 — 자동 채움(단독 추정) 대신 신고서 ⑤·⑦ (⑧ 게이트) */
+    filed?: { taxBase: string; computedTax: string };
   },
 ): Promise<void> {
   await page.getByRole("button", { name: /사전증여 추가/ }).click();
@@ -66,6 +68,15 @@ async function addPriorGift(
   const amountInput = dialog.getByPlaceholder("금액 입력").first();
   await amountInput.fill(opts.amount);
   await amountInput.press("Tab");
+
+  if (opts.filed) {
+    const taxBase = dialog.getByRole("textbox", { name: "과세표준 ⑤" });
+    await taxBase.click(); // 포커스 전환 재렌더(콤마 → raw) 후 입력
+    await fillAndVerify(taxBase, opts.filed.taxBase);
+    const computedTax = dialog.getByRole("textbox", { name: "산출세액 ⑦" });
+    await computedTax.click();
+    await fillAndVerify(computedTax, opts.filed.computedTax);
+  }
 
   if (opts.deceased) {
     // 사망 토글 ON → children DateInput(두 번째 연/월/일) 노출
@@ -125,6 +136,8 @@ test.describe("증여자 사망 합산제외 + 곱셈 안분", () => {
       month: "5",
       day: "2",
       amount: "400000000",
+      // 2018 부 620M과 합산된 회차: (620M + 400M − 공제 5천만) = 970M → 970M × 30% − 6천만 = 231M
+      filed: { taxBase: "970000000", computedTax: "231000000" },
     });
 
     await page.getByRole("button", { name: /^다음/ }).click(); // → Step3
@@ -174,6 +187,8 @@ test.describe("증여자 사망 합산제외 + 곱셈 안분", () => {
       month: "5",
       day: "2",
       amount: "400000000",
+      // 2018 부 620M과 합산된 회차: (620M + 400M − 공제 5천만) = 970M → 970M × 30% − 6천만 = 231M
+      filed: { taxBase: "970000000", computedTax: "231000000" },
     });
 
     await page.getByRole("button", { name: /^다음/ }).click();

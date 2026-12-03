@@ -62,6 +62,12 @@ export interface PriorGift {
    * priorGiftSchema에도 optional로 정의되어 있음 (지점 ⑨ 안전망).
    */
   sourceCalculationId?: string;
+  /**
+   * 증여세 모드 ⑤·⑦이 자동 채움(단독 1건·현행 §53 한도 추정) 값 그대로 남아 있음 — UI 메타, 엔진은 무시.
+   * 사용자가 ⑤ 또는 ⑦을 직접 고치면 해제. ⑧이 「추정이 틀릴 수 있는 회차」(앞 회차 합산·과거 한도·미성년)를
+   * 차단하는 근거(`lib/calc/gift-prior-prefill-gate.ts`). ④(`buildGiftTaxInput`)에서 strip.
+   */
+  baseTaxPrefilled?: boolean;
 
   // 신고서 부표 1 표시 메타 (2026-05-20) — 엔진 무관. 사전증여 행 ②/③ 컬럼.
   /** ② 재산종류코드. 미입력 시 fallback "12 기타재산". */

@@ -35,9 +35,9 @@ import {
   deriveBeneficiaryTypeFromHeir,
   deriveDoneeRelationFromHeir,
 } from "@/lib/calc/prior-gift-donee-derive";
+import { buildPriorBaseTaxPrefillPatch } from "@/lib/calc/gift-prior-prefill-gate";
 import {
   autoComputePriorGiftTax,
-  computePriorGiftBaseTaxPrefill,
 } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
@@ -128,21 +128,14 @@ export function GiftRowEditor({
    * 증여세 모드 ⑤·⑦ prefill patch (store commit — D1).
    *   donor + 증여재산가액에서 §53 관계 도출 → 단순 1건 ⑤·⑦ 추정값을 실제 store에 반영.
    *   표시 fallback이 아니라 store commit이라야 validate(동일그룹 ⑤·⑦ 필수)를 통과한다.
-   *   게이트: 증여세 모드 + 미터치 + 비특례 + donor·가액 존재 (computePriorGiftBaseTaxPrefill).
+   *   게이트: 증여세 모드 + 미터치 + 비특례 + donor·가액 존재 (buildPriorBaseTaxPrefillPatch).
+   *   공제 이하 회차도 0으로 채우고 `baseTaxPrefilled` 표시 — ⑧이 앞 회차 합산·과거 한도·미성년 회차면
+   *   신고서 값 입력을 요구한다(`lib/calc/gift-prior-prefill-gate.ts`).
    */
   function computeBaseTaxPatch(next: PriorGift): Partial<PriorGift> {
     if (!showGiftPhaseA || userTouchedBaseTax) return {};
     if (next.specialTreatmentType) return {}; // 특례는 §47 합산 제외 → prefill 불필요
-    const prefill = computePriorGiftBaseTaxPrefill(
-      next.donor,
-      next.giftAmount ?? 0,
-    );
-    if (!prefill) return {};
-    // 과세표준 0(공제 이하)은 빈칸 유지 → 사용자 직접 입력 유도 (validate >0 정합)
-    return {
-      giftTaxBase: prefill.giftTaxBase || undefined,
-      computedTax: prefill.computedTax || undefined,
-    };
+    return buildPriorBaseTaxPrefillPatch(next);
   }
 
   // ============================================================
@@ -462,7 +455,8 @@ export function GiftRowEditor({
             onChange={(v) => {
               setUserTouchedBaseTax(true);
               // 공제 범위 안 회차는 실제 0 — 빈칸만 미입력(undefined), "0"은 0으로 보존(⑧·⑫ 존재 요구)
-              set({ giftTaxBase: amountOrUndefined(v) });
+              // 직접 입력 = 자동 채움 표시 해제(같은 값을 다시 입력해도 「확인함」으로 본다)
+              set({ giftTaxBase: amountOrUndefined(v), baseTaxPrefilled: undefined });
             }}
           />
           <CurrencyInput
@@ -470,9 +464,14 @@ export function GiftRowEditor({
             value={gift.computedTax != null ? String(gift.computedTax) : ""}
             onChange={(v) => {
               setUserTouchedBaseTax(true);
-              set({ computedTax: amountOrUndefined(v) });
+              set({ computedTax: amountOrUndefined(v), baseTaxPrefilled: undefined });
             }}
           />
+          {gift.baseTaxPrefilled && (
+            <p className="text-caption text-emerald-700 dark:text-emerald-400">
+              🧮 자동 채움 — 이 회차 단독·현행 공제 한도 기준 추정입니다. 앞 회차와 합산 신고했다면 신고서의 ⑤·⑦로 고치세요.
+            </p>
+          )}
         </>
       )}
 
