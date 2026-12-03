@@ -10,8 +10,10 @@
  *    공익목적사업에 사용한 실적(…재산을 취득한 경우를 포함…)이 **매각대금의 100분의 90에 미달**
  *    하는 경우」
  * · **상증령 §40①3호** — 과세가액
- *   가목: 「사용기준금액 × (공익목적사업외에 사용한 금액 / 매각대금)」
- *   나목: 「당해 **미달사용금액**」
+ *   가목: 「공익목적사업외에 사용한 **분**: 사용기준금액 × (외부사용액 / 매각대금)」
+ *   나목: 「사용기준금액에 미달하게 사용한 **분**: 당해 **미달사용금액**」
+ *   → 두 「분」을 함께 계산해 더한다. 미달사용금액 = 사용기준금액 − 직접사용실적 − 가목
+ *     − 1·2년차 미달로 납부한 가산세 (국세청 2019 공익법인 세무안내 p.122~123 계산사례, SP-3·SP-8·SP-9)
  * · **법 §55②** — 「과세표준이 50만원 미만이면 증여세를 부과하지 아니한다」
  *
  * ## 이 파일이 고정하는 네 가지 — 전부 **§48②1호와 다른 축**이다
@@ -50,8 +52,9 @@ function mk(over: Partial<PublicInterestSaleProceedsInput> = {}): PublicInterest
     saleDate: "2021-05-20",
     fiscalYearEndDate: "2021-12-31",
     assessmentDate: "2026-06-30",
-    violation: "under_use_threshold",
     directUseAmount: 800_000_000,
+    outsideUseAmount: 0,
+    paidPenaltyAmount: 0,
     ...over,
   };
 }
@@ -126,31 +129,45 @@ describe("SP-2 — 나목: 과세가액은 「미달사용금액」 (상증령 �
   });
 });
 
-describe("SP-3 — 가목: 공익목적사업 외 사용분은 안분한다 (상증령 §40①3호 가목)", () => {
-  it("사용기준금액 × (외부사용액 / 매각대금)", () => {
+describe("SP-3 — 가목(목적 외 사용분)과 나목(미달사용분)을 함께 계산해 더한다 (상증령 §40①3호)", () => {
+  it("가목 = 사용기준금액 × (외부사용액 / 매각대금), 나목 = 기준 − 직접사용 − 가목", () => {
     const r = calcPublicInterestSaleProceeds(
-      mk({ violation: "used_outside_purpose", outsideUseAmount: 200_000_000 }),
+      mk({ directUseAmount: 500_000_000, outsideUseAmount: 200_000_000 }),
     );
-    // 9억 × 2억/10억 = 1.8억
+    // 가: 9억 × 2억/10억 = 1.8억 / 나: 9억 − 5억 − 1.8억 = 2.2억
     expect(r.outsideUseTaxable).toBe(180_000_000);
-    expect(r.clawbackBase).toBe(180_000_000);
-    // 1.8억 × 20% − 누진공제 1천만 = 2,600만
-    expect(r.giftTax).toBe(26_000_000);
+    expect(r.shortfall).toBe(220_000_000);
+    expect(r.clawbackBase).toBe(400_000_000);
+    // 4억 × 20% − 누진공제 1천만 = 7,000만
+    expect(r.giftTax).toBe(70_000_000);
   });
 
-  it("🔑 가목을 고르면 나목(미달사용)은 계산하지 않는다 — §40①3호는 「각목의 **구분**에 따라」", () => {
+  it("직접사용 + 가목이 기준 이상이면 나목은 0 — 가목만 남는다", () => {
     const r = calcPublicInterestSaleProceeds(
-      mk({ violation: "used_outside_purpose", outsideUseAmount: 200_000_000, directUseAmount: 0 }),
+      mk({ directUseAmount: 800_000_000, outsideUseAmount: 200_000_000 }),
     );
+    expect(r.outsideUseTaxable).toBe(180_000_000);
+    expect(r.shortfall).toBe(0);
     expect(r.clawbackBase).toBe(180_000_000);
-    expect(r.shortfall).toBe(0); // 나목 값이 섞여 들어오지 않는다
   });
 
-  it("외부사용액이 매각대금 전액이면 안분액 = 사용기준금액", () => {
+  it("외부사용액이 매각대금 전액이면 과세가액 = 사용기준금액 (나목 0)", () => {
     const r = calcPublicInterestSaleProceeds(
-      mk({ violation: "used_outside_purpose", outsideUseAmount: PROCEEDS }),
+      mk({ directUseAmount: 0, outsideUseAmount: PROCEEDS }),
     );
     expect(r.outsideUseTaxable).toBe(THRESHOLD);
+    expect(r.shortfall).toBe(0);
+    expect(r.clawbackBase).toBe(THRESHOLD);
+  });
+
+  it("가목에 원 미만이 생기면 버리고, 나목이 그 차이를 흡수해 합계는 기준 − 직접사용", () => {
+    const r = calcPublicInterestSaleProceeds(
+      mk({ saleProceeds: 7_000_000, directUseAmount: 1_000_000, outsideUseAmount: 1_000_001 }),
+    );
+    // 기준 6,300,000 × 1,000,001 / 7,000,000 = 900,000.9 → 900,000
+    expect(r.outsideUseTaxable).toBe(900_000);
+    expect(r.shortfall).toBe(4_400_000);
+    expect(r.clawbackBase).toBe(5_300_000);
   });
 });
 
@@ -204,12 +221,69 @@ describe("SP-6 — §55② 과세최저한 50만원", () => {
   });
 });
 
-describe("SP-7 — 위반 유형 라벨이 상증령 §40①3호 각 목과 대응한다", () => {
-  it.each([
-    ["used_outside_purpose", /가목/],
-    ["under_use_threshold", /나목/],
-  ] as const)("%s → %s", (violation, pattern) => {
-    const r = calcPublicInterestSaleProceeds(mk({ violation, outsideUseAmount: 100_000_000 }));
-    expect(r.steps[0].formula).toMatch(pattern);
+describe("SP-7 — 산출 근거가 상증령 §40①3호 각 목과 대응한다", () => {
+  it("가목·나목 단계가 둘 다 있고 금액이 각각 실린다", () => {
+    const r = calcPublicInterestSaleProceeds(
+      mk({ directUseAmount: 500_000_000, outsideUseAmount: 200_000_000 }),
+    );
+    expect(r.steps.find((st) => st.legalBasis === "상증령 §40①3호 가목")?.amount).toBe(180_000_000);
+    expect(r.steps.find((st) => st.legalBasis === "상증령 §40①3호 나목")?.amount).toBe(220_000_000);
+    expect(r.steps.find((st) => st.label === "과세가액 (가목 + 나목)")?.amount).toBe(400_000_000);
+  });
+});
+
+describe("SP-8 — 국세청 2019 공익법인 세무안내 계산사례 (p.122~123)", () => {
+  it("① 매각대금 900만 · 직접사용 500만 · 목적 외 200만 → 180만 + 130만 = 310만", () => {
+    const r = calcPublicInterestSaleProceeds(
+      mk({
+        saleProceeds: 9_000_000,
+        saleDate: "2012-01-01",
+        fiscalYearEndDate: "2012-12-31",
+        assessmentDate: "2016-01-01",
+        directUseAmount: 5_000_000,
+        outsideUseAmount: 2_000_000,
+      }),
+    );
+    expect(r.outsideUseTaxable).toBe(1_800_000);
+    expect(r.shortfall).toBe(1_300_000);
+    expect(r.clawbackBase).toBe(3_100_000);
+    expect(r.giftTax).toBe(310_000);
+  });
+
+  it("② 직접사용 600만 · 목적 외 100만 · 납부한 가산세 4만 → 90만 + 116만 = 206만", () => {
+    const r = calcPublicInterestSaleProceeds(
+      mk({
+        saleProceeds: 9_000_000,
+        saleDate: "2015-05-01",
+        fiscalYearEndDate: "2015-12-31",
+        assessmentDate: "2019-01-01",
+        directUseAmount: 6_000_000,
+        outsideUseAmount: 1_000_000,
+        paidPenaltyAmount: 40_000,
+      }),
+    );
+    expect(r.outsideUseTaxable).toBe(900_000);
+    expect(r.shortfall).toBe(1_160_000);
+    expect(r.clawbackBase).toBe(2_060_000);
+    expect(r.giftTax).toBe(206_000);
+  });
+});
+
+describe("SP-9 — 납부한 가산세는 미달사용분(나목)에서만 뺀다", () => {
+  it("가목은 그대로이고 나목만 줄어든다", () => {
+    const r = calcPublicInterestSaleProceeds(
+      mk({ directUseAmount: 500_000_000, outsideUseAmount: 200_000_000, paidPenaltyAmount: 6_000_000 }),
+    );
+    expect(r.outsideUseTaxable).toBe(180_000_000);
+    expect(r.shortfall).toBe(214_000_000);
+    expect(r.clawbackBase).toBe(394_000_000);
+  });
+
+  it("가산세가 남은 미달액보다 크면 나목은 0 (음수가 가목을 깎지 않는다)", () => {
+    const r = calcPublicInterestSaleProceeds(
+      mk({ directUseAmount: 700_000_000, outsideUseAmount: 200_000_000, paidPenaltyAmount: 50_000_000 }),
+    );
+    expect(r.shortfall).toBe(0);
+    expect(r.clawbackBase).toBe(180_000_000);
   });
 });
