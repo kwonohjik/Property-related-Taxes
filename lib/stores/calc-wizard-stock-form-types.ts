@@ -236,6 +236,12 @@ export interface StockTransferFormData extends StockRelatedPartyFormSlice {
   acquisitionTotalPrice: string;     // 원 — total 모드 시 취득가액 합계 직접 입력 (양도측 transferTotalPrice와 대구)
   perShareAcquisitionPrice: string;  // 실가 취득가
 
+  // ── 상증법 §45의3~§45의5 증여의제이익 취득가액 가산 (소득세법 시행령 §163⑩1호) ──
+  //    노출·전송·검증 술어 = `lib/calc/stock-deemed-profit-45-3-form.ts` (④⑤⑧ 공유)
+  deemedProfit453On: boolean;          // 3중 패턴 default: false
+  deemedProfit453: string;             // 원 — 이 주식으로 과세받은 증여의제이익
+  deemedProfit453HeldShares: string;   // 주 — 증여의제이익 계산 당시 보유 주식수
+
   // ── 환산 — 상장 (1개월 종가평균) ──
   transferDatePriceAvg1Month: string;    // 양도일 직전 1개월 평균 (원) — 환산 분모 (영 §176의2②1호)
   acquisitionDatePriceAvg1Month: string; // 취득일 직전 1개월 평균 (원) — 환산 분자 (영 §176의2②1호)

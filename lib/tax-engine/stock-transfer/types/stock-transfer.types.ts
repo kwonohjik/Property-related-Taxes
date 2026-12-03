@@ -413,6 +413,13 @@ export type StockTransferInput = {
   /** 특수관계법인 + 소득처분 있음 — 처분금액(원, 사실 입력) */
   rpAcqCorpDispositionAmount?: number;
 
+  // 상증법 §45의3~§45의5 증여의제이익 취득가액 가산 — 소득세법 시행령 §163⑩1호 (`stock-deemed-profit-45-3.ts`)
+  //   둘 다 없으면 가산 없음. 하나만 오거나 범위 밖(실가·매매·단건 외)이면 엔진이 막는다.
+  /** 이 주식으로 증여세를 과세받은 증여의제이익(원) */
+  deemedProfit453?: number;
+  /** 증여의제이익을 계산할 때(수혜법인 사업연도 말)의 보유 주식수 — 양도분 안분의 분모 */
+  deemedProfit453HeldShares?: number;
+
   // 양도가액 모드
   transferPriceMode: "actual" | "exchange";
   /**
@@ -1535,6 +1542,17 @@ export type StockTransferResult = {
     acqVenue?: "after_hours" | "otc" | "ats";
   };
 
+  /**
+   * [echo] 상증법 §45의3~§45의5 증여의제이익 취득가액 가산(소득세법 시행령 §163⑩1호) — 입력이 있을 때만.
+   * `acquisitionPrice`는 가산 **후** 값이다. addition = floor(deemedProfit × soldShares ÷ heldShares).
+   */
+  deemedProfit453Addition?: {
+    deemedProfit: number;
+    heldShares: number;
+    soldShares: number;
+    addition: number;
+  };
+
   // 디버그·경고
   warnings: string[];
   appliedRules: Array<
@@ -1566,6 +1584,8 @@ export type StockTransferResult = {
     // 소득세법 §96③ 양도가액 조정 · 시행령 §163⑩ 취득가액 가산 — 특수관계인 등과의 고가양도·저가양수(실제 조정이 일어났을 때만)
     | "§96③양도가액조정"
     | "§163⑩취득가액가산"
+    // 시행령 §163⑩1호 — 상증법 §45의3~§45의5 증여의제이익 중 양도분을 취득가액에 더함
+    | "§163⑩1호증여의제이익가산"
     | "로트개별법"
     | "로트선입선출"
     | "로트이동평균"

@@ -768,7 +768,7 @@ export function buildRows(
     // §118의16 납부유예 31-E1~E3 — 실제 push 된 개수를 그대로 쓴다(25-E 계열과 같은 이유).
     deferralRowCount +
     (hasPriorAggregation ? 6 : 0) +
-    relatedPartyRowCount; // 07-3·11-3 — 실제 push 된 개수
+    relatedPartyRowCount; // 07-3·11-3·11-4 — 실제 push 된 개수
   if (rows.length !== expectedRows) {
     // 개발 중 경고 — 프로덕션에서도 안전하게 통과
     if (typeof console !== "undefined") {
