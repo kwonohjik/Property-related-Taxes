@@ -83,9 +83,11 @@ describe("[3-B] 고가 비율 가중 — 분자 가드와 분자 ≤ 분모 상�
   });
 
   it("[VL-B2] 양성 짝 — 분자를 채우면 통과", () => {
+    // 분모 60,000 = 증자 주식수 50,000 + 실권 10,000(나목은 실권주가 소멸하므로 균등 가정 총수가 그만큼 크다).
+    //   종전 픽스처 50,000은 「실권 10,000이 소멸했는데 균등 가정 = 실제 증가」라 법문상 성립하지 않는다([VL-B6]).
     expect(
       validateDeemedInput(
-        D({ ...hiBase, ciSubType: "no_realloc", ciRatioDenomShares: "50000", ciRelatedAcquiredShares: "15000" }),
+        D({ ...hiBase, ciSubType: "no_realloc", ciRatioDenomShares: "60000", ciRelatedAcquiredShares: "15000" }),
       ),
     ).toBeNull();
   });
@@ -115,6 +117,73 @@ describe("[3-B] 고가 비율 가중 — 분자 가드와 분자 ≤ 분모 상�
         D({ ...hiBase, ciSubType: "excess", ciIssuedShares: "50000", ciRatioDenomShares: "40000", ciRelatedAcquiredShares: "20000" }),
       ),
     ).toBeNull();
+  });
+});
+
+// ════════════════════════════════════════════════════════════
+// 고가 나목 분모 하한 — 분모 ≥ 증자 주식수 + 포기한 주주의 실권주수 (교재 사례5)
+// ════════════════════════════════════════════════════════════
+
+/**
+ * 「상증령」§29②4호 분모 = 「증자전의 지분비율대로 균등하게 증자하는 경우의 증자 주식총수」.
+ * 나목은 실권주를 배정하지 않으므로 그 총수 = 실제 증가주식수 + 실권주 총수 ≥ 증자 주식수 + 이 수증자의 실권주수.
+ * 교재 사례5(증자 전 100,000주 × 10,000 · 신주 100,000주 × 30,000 · 병 30,000·소액 10,000 실권 → 실제 증가 60,000):
+ * 정답 병 225,000,000. 아래 오입력은 종전 ⑧·⑫를 통과해 틀린 금액이 나왔다(엔진 실측).
+ */
+describe("[VL-B6] 고가 나목 분모 하한 — 교재 사례5 오입력", () => {
+  const case5 = { ...ciBase, ciDirection: "high" as const, ciSubType: "no_realloc" as const, ciNewPrice: "30000",
+    ciIssuedShares: "60000", ciForfeitedShares: "30000", ciRelatedAcquiredShares: "60000", ciRatioDenomShares: "100000" };
+  const MSG = "분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
+  const zodCase5 = { type: "capital_increase", direction: "high", subType: "no_realloc", preIssuePrice: 10_000, preIssueShares: 100_000,
+    newSharePrice: 30_000, issuedShares: 60_000, forfeitedShares: 30_000, relatedAcquiredShares: 60_000, ratioDenomShares: 100_000, giftDate: "2025-07-01" };
+  const zodMsgs = (v: object) => {
+    const r = deemedGiftInputSchema.safeParse(v);
+    return r.success ? [] : r.error.issues.map((i) => i.message);
+  };
+
+  it("정답 입력은 통과 — ⑧·⑫ 모두 (엔진 225,000,000)", () => {
+    expect(validateDeemedInput(D(case5))).toBeNull();
+    expect(zodMsgs(zodCase5)).toEqual([]);
+    expect(calcCapitalIncreaseGift({ direction: "high", subType: "no_realloc", preIssuePrice: 10_000, preIssueShares: 100_000,
+      newSharePrice: 30_000, issuedShares: 60_000, forfeitedShares: 30_000, relatedAcquiredShares: 60_000, ratioDenomShares: 100_000 }).deemedGiftValue)
+      .toBe(225_000_000);
+  });
+
+  it.each([
+    ["증자 주식수에 발행 예정 100,000 (종전 180,000,000)", { ciIssuedShares: "100000" }, { issuedShares: 100_000 }],
+    ["분모에 실제 증가 60,000 (종전 375,000,000)", { ciRatioDenomShares: "60000" }, { ratioDenomShares: 60_000 }],
+    ["경계 — 분모 89,999 < 60,000 + 30,000", { ciRatioDenomShares: "89999" }, { ratioDenomShares: 89_999 }],
+  ])("%s → ⑧·⑫ 같은 사유로 차단", (_l, formPatch, apiPatch) => {
+    expect(validateDeemedInput(D({ ...case5, ...formPatch }))).toBe(MSG);
+    expect(zodMsgs({ ...zodCase5, ...apiPatch })).toContain(MSG);
+  });
+
+  it("경계 — 분모 = 증자 주식수 + 실권주수(90,000)는 통과 (실권주가 이 수증자 것뿐인 경우)", () => {
+    expect(validateDeemedInput(D({ ...case5, ciRatioDenomShares: "90000" }))).toBeNull();
+    expect(zodMsgs({ ...zodCase5, ratioDenomShares: 90_000 })).toEqual([]);
+  });
+
+  it("⚠️ 한계 — 실권주수에 실권주 총수 40,000(종전 300,000,000)은 60,000 + 40,000 = 100,000이라 못 막는다 (라벨·안내 몫)", () => {
+    expect(validateDeemedInput(D({ ...case5, ciForfeitedShares: "40000" }))).toBeNull();
+  });
+
+  it("다·라목·가목에는 걸지 않는다 — 분모가 증가주식수의 부분집합이거나 실권주 총수다", () => {
+    for (const ciSubType of ["third_party", "excess", "forfeited_realloc"] as const) {
+      expect(validateDeemedInput(D({ ...case5, ciSubType, ciRatioDenomShares: "60000", ciRelatedAcquiredShares: "30000" }))).toBeNull();
+    }
+  });
+
+  it("전환주식 고가 나목 — 시점마다 같은 하한(⑫ `refineCapitalIncrease`가 두 시점에 걸리는 것과 정합)", () => {
+    const cs = D({
+      type: "convertible_stock", csDirection: "high", csSubType: "no_realloc", csIssuanceDate: "2017-03-02",
+      csConvPrePrice: "10000", csConvPreShares: "100000", csConvNewPrice: "30000", csConvIssuedShares: "60000", csConvForfeitedShares: "30000",
+      csConvRelatedAcquiredShares: "60000", csConvRatioDenomShares: "100000",
+      csIssuePrePrice: "10000", csIssuePreShares: "100000", csIssueNewPrice: "20000", csIssueIssuedShares: "60000", csIssueForfeitedShares: "30000",
+      csIssueRelatedAcquiredShares: "60000", csIssueRatioDenomShares: "100000",
+    });
+    expect(validateDeemedInput(cs)).toBeNull();
+    expect(validateDeemedInput({ ...cs, csConvRatioDenomShares: "60000" })).toBe(`전환 시점 ${MSG}`);
+    expect(validateDeemedInput({ ...cs, csIssueIssuedShares: "100000" })).toBe(`발행 시점 ${MSG}`);
   });
 });
 
