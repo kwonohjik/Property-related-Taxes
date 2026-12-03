@@ -63,4 +63,22 @@ test.describe("증여로 보는 경우 — 추정·의제", () => {
     // #112 긍정 짝 — §45의2는 §43① 열거 밖(§45 다음이 §45의3)이라 중복적용 배제 고지가 없어야 한다
     await expect(page.getByTestId("deemed-dup-exclusion-note")).toHaveCount(0);
   });
+
+  test("§45의2 2019.1.1. 전 명의개서(2015) — 명의자 납세·합산 대상 안내", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "nominee_trust");
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await dialog.getByLabel("연도").fill("2015");
+    await dialog.getByLabel("월").fill("12");
+    await dialog.getByLabel("일", { exact: true }).fill("1");
+    await page.getByTestId("nt-mode-per_share").click();
+    await page.getByPlaceholder("1주당 평가액 (원)").fill("15000");
+    await page.getByLabel("명의신탁 신주 수", { exact: true }).fill("18375");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("275,625,000");
+    const section = page.getByTestId("nominee-capital-increase");
+    await expect(section).toContainText("납세의무자=명의자(수증자), 실제소유자 연대납부");
+    await expect(section).not.toContainText("§4의2②");
+  });
 });

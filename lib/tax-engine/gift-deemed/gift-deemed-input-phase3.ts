@@ -28,6 +28,8 @@ export interface NomineeTrustInput {
   propertyValue?: number;
   hasTaxAvoidancePurpose: boolean; // §45의2③ 조세회피목적 (타인명의 등기 시 추정 true)
   isExcluded?: boolean; // §45의2①1·3·4 배제 (신탁등기·비거주자 법정대리인 등)
+  /** 증여의제일(명의개서일) — 2019.1.1. 전이면 개정 전 납세의무·합산 규정 안내. 미전달이면 현행 */
+  giftDate?: Date;
   /**
    * 평가 모드 (3-state, feedback_three_state_optional_mode_toggle).
    * undefined/"total" = 재산가액 총액 직접(현행) / "per_share" = 유상증자 신주 명의신탁

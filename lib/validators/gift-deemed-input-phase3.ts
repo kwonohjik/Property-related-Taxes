@@ -21,6 +21,7 @@ export const nomineeTrustSchema = z
     propertyValue: z.number().nonnegative().optional(),
     hasTaxAvoidancePurpose: z.boolean(),
     isExcluded: z.boolean().optional(),
+    giftDate: z.coerce.date().optional(),
     valuationMode: z.enum(["total", "per_share"]).optional(),
     perSharePrice: z.number().nonnegative().optional(),
     nomineeShares: z.number().nonnegative().optional(),

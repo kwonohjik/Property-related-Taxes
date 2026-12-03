@@ -30,6 +30,7 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         ...(ntPerShare ? {} : { propertyValue: parseAmount(form.ntPropertyValue) }),
         hasTaxAvoidancePurpose: form.ntTaxAvoidance,
         isExcluded: form.ntExcluded,
+        giftDate: toOptionalDate(form.giftDate || undefined),
         valuationMode: form.ntValuationMode,
         ...(ntPerShare
           ? {
