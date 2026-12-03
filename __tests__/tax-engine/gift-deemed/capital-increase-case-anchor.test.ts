@@ -264,14 +264,16 @@ describe("[CI-S39-GATE-EXCLUDED] ② 실권처리 30%·3억 미충족 배제", (
  *
  * 「상증령」§29②2호 verbatim: "…차감한 가액이 가목의 규정에 의하여 계산한 가액의 100분의 30 이상**이거나**
  *  그 가액에 다목의 규정에 의한 실권주수를 곱하여 계산한 가액이 **3억원 이상**인 경우의 당해 금액"
- *  ⇒ 30%·3억은 독립 OR 2항이고, 3억 판정 단위는 **수증자 집계**다(증여자별로 쪼개 탈락시키지 않는다).
+ *  ⇒ 30%·3억은 독립 OR 2항이다.
+ *  🔄 2026-12-03 사용자 결정 — 3억 판정 단위는 **증여자·수증자 쌍**이다(설계서 B2 「수증자 집계」를 대체).
+ *     명문·직접 해석례는 없고, 국세청 「포기한 자 1인별로 계산」(서면4팀-1495 · 재삼46014-1833) 방향을 따랐다.
  *
  * ⚠️ 이 anchor 이전에는 3억 arm의 구별력이 **0**이었다 — 유일한 게이트 픽스처
  *    [CI-S39-GATE-EXCLUDED]의 이익이 25,000원이라 생존 밴드가 [25,001, ∞)로 열려 있어
  *    `ABSOLUTE_THRESHOLD`를 100억으로 바꿔도 전건 초록이었다(2026-09-21 리뷰 뮤테이션 실측).
  */
-describe("[CI-S39-GATE-AGGREGATE] ② 실권처리·30% 미충족 — 3억 게이트는 «집계» 기준", () => {
-  const mk = (preShares: number) =>
+describe("[CI-S39-GATE-AGGREGATE] ② 실권처리·30% 미충족 — 3억 게이트는 증여자·수증자 «쌍별»", () => {
+  const mk = (preShares: number, priorFromA?: number) =>
     calcCapitalIncreaseAllocation({
       direction: "low",
       preIssuePrice: 1_000_000,
@@ -281,18 +283,23 @@ describe("[CI-S39-GATE-AGGREGATE] ② 실권처리·30% 미충족 — 3억 게�
         sh("A", preShares, preShares / 2, 0, 0, ["C"]),
         sh("B", preShares, preShares / 2, 0, 0, ["C"]),
         // C 자기 몫만 인수 → 수증자
-        sh("C", preShares, preShares / 2, preShares / 2, 0, ["A", "B"]),
+        { ...sh("C", preShares, preShares / 2, preShares / 2, 0, ["A", "B"]), ...(priorFromA != null ? { priorSameClauseGainByDonor: { A: priorFromA } } : {}) },
       ],
     });
 
-  it("집계 302,852,600 ≥ 3억 · 증여자별 151,426,300 < 3억 → 집계 기준으로 «과세»", () => {
+  it("합계 302,852,600 ≥ 3억이어도 쌍마다 151,426,300 < 3억 → «미과세» (종전 집계 기준 과세)", () => {
     const r = mk(5_300);
-    // ㉯ 971,428 · 차액 171,428 < 30%(291,428) ⇒ 비율 arm 미충족 — 3억 arm이 «유일한» 통과 사유
+    // ㉯ 971,428 · 차액 171,428 < 30%(291,428) ⇒ 비율 arm 미충족 — 3억 arm만 남는다
     expect(r.perShareAfter).toBe(971_428);
-    expect(totals(r).get("C")).toBe(302_852_600);
-    // 증여자별로는 둘 다 3억 «미만»인데도 탈락하지 않는다(설계서 B2 「증여자별 탈락 금지」)
-    expect(donorVal(r, "C", "A")).toBe(151_426_300);
-    expect(donorVal(r, "C", "B")).toBe(151_426_300);
+    expect(totals(r).get("C")).toBe(0);
+    expect(donorVal(r, "C", "A")).toBe(0);
+    expect(r.splits.find((s) => s.beneficiaryId === "C")?.excludedReason).toContain("기준금액");
+  });
+
+  it("A 쌍만 선행 이익과 합쳐 정확히 3억 → A분 151,426,300만 과세 · 1원 모자라면 0 (3억 arm 경계 구별력)", () => {
+    expect(donorVal(mk(5_300, 148_573_700), "C", "A")).toBe(151_426_300);
+    expect(donorVal(mk(5_300, 148_573_700), "C", "B")).toBe(0);
+    expect(totals(mk(5_300, 148_573_699)).get("C")).toBe(0);
   });
 
   it("집계 297,138,400 < 3억 → 미과세 (경계 짝)", () => {

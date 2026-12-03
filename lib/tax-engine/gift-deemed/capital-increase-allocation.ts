@@ -25,6 +25,7 @@ import type {
 } from "./types";
 
 const ABSOLUTE_THRESHOLD = 300_000_000; // §29②2·4 3억원
+const PER_PAIR_THRESHOLD_NOTICE = `기준금액(3억원)은 증여자·수증자별로 판정했습니다 (${GIFT.CI_THRESHOLD_PER_PAIR})`;
 
 /** 주주의 실권주수 = max(0, 당초배정 − 본인 당초배정분 인수) */
 function forfeitedBy(s: CapShareholder): number {
@@ -171,8 +172,9 @@ export function calcCapitalIncreaseAllocation(
   //    증여자가 「신주를 인수한 자」로 사람 자체가 바뀐다. 범위를 넓히면 근거 없는 병합이 된다.
   // ⚠️ **총액은 바뀌지 않는다.** §29② 각 호 산식에 「증여자 수」가 들어가지 않고 증여자측 수량은
   //    전부 주식수의 합(실권주 총수·특수관계인의 실권주수)이라, N명을 1명으로 보아도 합이 같다.
-  //    ⇒ 병합은 **요건 판정·게이트를 모두 거친 뒤** 행을 합치는 자리에서만 한다. 게이트보다 앞서
+  //    ⇒ **행** 병합은 요건 판정·게이트를 모두 거친 뒤 합치는 자리에서만 한다. 게이트보다 앞서
   //       합치면 각자에 대해 따로 판정해야 할 특수관계·공모·영리법인 축이 뭉개진다.
+  //    ⇒ 단, 3억 금액기준은 증여자·수증자 쌍별 판정이라(아래 `unitOf`) 이 집합을 **한 증여자로** 묶어 판정한다.
   // ⚠️ 액면가액 합계 **미입력은 「소액주주 아님」**이다 — 요건 입증 없이 의제할 수 없다(타입 주석).
   //   ℹ️ 「2명 이상인 경우」 요건은 이 집합이 아니라 `mergeSmallShareholderDonors`가 **단독으로**
   //      판정한다. 양쪽에 두면 한쪽이 죽은 조건이 되어 뮤테이션에서 구별력 0으로 측정된다
@@ -256,11 +258,33 @@ export function calcCapitalIncreaseAllocation(
     // 기준금액(3억) 게이트(§29②2호 다목·4호) — 판정 대상은 **특수관계인 몫으로 가중한 뒤의 금액**이다.
     //   종전에는 분할 **전** `b.delta`로 봐서 비특수관계 증여자 몫까지 합산됐고,
     //   `b.delta ≥ 특수관계 가중액`이 항상 성립하므로 오차가 **게이트가 헐거워지는 한 방향**으로만 났다.
-    const relatedForfeitSum = donors.reduce((a, d, i) => (isRelatedTo(d.id) ? a + rawForfeit[i] : a), 0);
-    // §43② · 영 §32의4 4호 — 3억 금액기준만 이 수증자의 1년 이내 같은 호 선행 이익을 더해 판정한다(비율은 건별 ·
-    //   과세는 당해 이익 — #19). cap-table 행에는 날짜 표가 없어 윈도 안 합계를 사용자가 넣는다.
-    const priorSameClause = shareholderById.get(b.id)?.priorSameClauseGain ?? 0;
-    const gatedOut = hasForfeitProcessing && !ratioMet && relatedForfeitSum + priorSameClause < ABSOLUTE_THRESHOLD;
+    // 판정 단위 = **증여자·수증자 쌍**(사용자 결정 2026-12-03). 명문·직접 해석례는 없다. 국세청은 「신주인수권을
+    //   포기한 자가 2인 이상인 때에는 그 포기한 자 1인별로 계산」(서면4팀-1495 · 재삼46014-1833 — 1833은 금액
+    //   기준을 「증여자 기준 vs 수증자 누적」으로 물은 질의)해 왔다. §39② 소액주주 2명 이상은 **1명으로 보고**
+    //   계산하므로 한 단위로 묶는다(저가 한정 — `smallShareholderDonorIds`가 고가에서 비어 있다).
+    //   종전에는 수증자 1명의 특수관계 증여자 몫을 모두 합쳐 판정했다(각 2.14억 두 명 → 428,000,000 과세).
+    const smallUnit = smallShareholderDonorIds.size >= 2; // `mergeSmallShareholderDonors`의 「2명 이상」과 같은 판정
+    const unitOf = (donorId: string) => (smallUnit && smallShareholderDonorIds.has(donorId) ? "§39②" : donorId);
+    // §43② · 영 §32의4 4호 — 3억 금액기준만 1년 이내 같은 호 선행 이익을 더해 판정한다(비율은 건별 · 과세는
+    //   당해 이익 — #19). 쌍 단위이므로 **그 증여자에게서 받은 것만** 그 쌍에 더한다.
+    // ⚠️ 판정 금액은 `rawForfeit`(마지막 증여자가 floor 잔액을 흡수)가 아니라 **단위 손해비례 그 자체의 floor**다.
+    //   잔액 흡수분으로 판정하면 사실관계가 같은 두 증여자 중 **행 순서상 마지막** 쪽만 1원 차로 3억을
+    //   넘는다(실측: 각 299,999,999.5원 → 한쪽만 300,000,000 과세, 순서를 바꾸면 반대쪽). 잔액은 과세액
+    //   배분에만 쓰고 기준금액 판정에는 쓰지 않는다.
+    const priorByDonor = shareholderById.get(b.id)?.priorSameClauseGainByDonor ?? {};
+    const unitLoss = new Map<string, number>(); // 단위의 특수관계 증여자 손해 합
+    const unitPrior = new Map<string, number>();
+    for (const d of donors) {
+      const u = unitOf(d.id);
+      if (isRelatedTo(d.id)) unitLoss.set(u, (unitLoss.get(u) ?? 0) + -d.delta);
+      unitPrior.set(u, (unitPrior.get(u) ?? 0) + (priorByDonor[d.id] ?? 0));
+    }
+    const unitAmount = (u: string) =>
+      safeMultiplyThenDivide(forfeitGain, unitLoss.get(u) ?? 0, totalLoss) + (unitPrior.get(u) ?? 0);
+    // 특수관계가 없는 증여자 쌍은 기준금액을 따질 대상이 아니다 — 사유는 「특수관계 부재」가 맞다
+    //   (종전 수증자 합산에서는 관계 있는 몫이 3억을 넘으면 게이트가 열려 이 행이 「특수관계 부재」로 표시됐다).
+    const gatedOutFor = (donorId: string) =>
+      hasForfeitProcessing && !ratioMet && isRelatedTo(donorId) && unitAmount(unitOf(donorId)) < ABSOLUTE_THRESHOLD;
 
     const byDonor: DonationSplit[] = donors.map((d, i) => {
       // §39① 적용 제외 — 제외 대상은 **배정 행위**이므로 「배정받은 자」 행으로 판정한다.
@@ -272,6 +296,7 @@ export function calcCapitalIncreaseAllocation(
       const publicOfferingOut = publicOfferingIds.has(direction === "high" ? d.id : b.id);
       const isRelated = isRelatedTo(d.id);
       const relationExcluded = relationGateApplies && !isRelated;
+      const gatedOut = gatedOutFor(d.id);
       // 가·다·라목분은 저가에서 특수관계·기준금액 어느 게이트도 받지 않는다.
       //   고가 가목분은 기준금액만 받지 않는다 — 특수관계는 §39①2호 가목의 요건이다.
       const taxableRealloc =
@@ -317,6 +342,7 @@ export function calcCapitalIncreaseAllocation(
     donorJointLiabilityExempt: jointLiabilityExemptForDeemedType("capital_increase_allocation"),
     dupExclusionApplies: dupExclusionAppliesToDeemedType("capital_increase_allocation"),
     splits,
+    ...(hasForfeitProcessing && !ratioMet ? { thresholdPerPairNotice: PER_PAIR_THRESHOLD_NOTICE } : {}),
     ...capitalIncreaseLawDateEcho(input.giftDate),
   };
 }

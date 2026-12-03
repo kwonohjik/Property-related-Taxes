@@ -41,6 +41,11 @@ export function AllocationResultView({
         <div className="mt-2 flex justify-end">
           <LawArticleModal legalBasis="상증법 §39" />
         </div>
+        {result.thresholdPerPairNotice && (
+          <p className="mt-2 text-xs text-rose-800 dark:text-rose-200" data-testid="ci-alloc-threshold-per-pair">
+            {result.thresholdPerPairNotice}
+          </p>
+        )}
         <div className="mt-3 space-y-3">
           {result.perBeneficiary.map((b) => (
             <div key={b.beneficiaryId} className="rounded-md border border-rose-100 bg-white/60 dark:bg-white/5 p-3" data-testid={`ci-alloc-beneficiary-${b.beneficiaryId}`}>

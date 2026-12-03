@@ -18,6 +18,7 @@ export { ConvertibleStockFields } from "./convertible-stock-form";
 export { MergerFields } from "./merger-form";
 import { CI_SHARES_LABEL, ciSharesHint, ciIssuedSharesHint, ciRatioDenomHint, ListedAvgAutoFetch, ALLOCATION_METHOD_OPTIONS, allocationMethodHint } from "./capital-forms-shared";
 import { CiGiftDateEraNotice } from "./capital-forms-shared";
+import { ciRelatedPerDonorHint } from "./capital-forms-shared";
 import { THIRD_PARTY_UNDERWRITER_NOTE } from "./capital-forms-shared";
 // ⑤가 「주주 여부를 물어야 하는 목인지」를 따로 판단하면 엔진과 두 개의 진실이 생긴다.
 // 판정표는 엔진 모듈 하나가 갖는다.
@@ -162,14 +163,14 @@ export function CapitalIncreaseFields({ form, set }: Props) {
       </ToggleCard>
       {needsRatio && (
         <>
-          <CurrencyInput hideUnit label="특수관계인이 인수한 신주수" value={form.ciRelatedAcquiredShares} onChange={(v) => set({ ciRelatedAcquiredShares: v })} placeholder="특수관계인이 인수한 신주수" />
+          <CurrencyInput hideUnit label="특수관계인이 인수한 신주수" value={form.ciRelatedAcquiredShares} onChange={(v) => set({ ciRelatedAcquiredShares: v })} hint={ciRelatedPerDonorHint(form.ciDirection, form.ciSubType)} placeholder="특수관계인이 인수한 신주수" />
           <CurrencyInput hideUnit label="분모 신주수" value={form.ciRatioDenomShares} onChange={(v) => set({ ciRatioDenomShares: v })} hint={ciRatioDenomHint(form.ciSubType)} placeholder="분모 신주수" />
         </>
       )}
       {needsLowDanmok && (
         <>
           <CurrencyInput hideUnit label="균등증자 가정 증가주식수" value={form.ciEqualIssueShares} onChange={(v) => set({ ciEqualIssueShares: v })} hint="나목의 증자 후 1주당 가액은 «증자전 지분비율대로 균등하게 증자했다면 늘었을 주식수» 기준입니다 — 위 «증자 주식수»(실제 증가분)와 다릅니다" />
-          <CurrencyInput hideUnit label="신주인수자의 특수관계인의 실권주수" value={form.ciRelatedAcquiredShares} onChange={(v) => set({ ciRelatedAcquiredShares: v })} hint="다목 = 실권주 총수 × 증자후 신주인수자의 지분비율 × (특수관계인 실권주수를 실권주 총수로 나눈 비율)" placeholder="특수관계인 실권주 주식수" />
+          <CurrencyInput hideUnit label="신주인수자의 특수관계인의 실권주수" value={form.ciRelatedAcquiredShares} onChange={(v) => set({ ciRelatedAcquiredShares: v })} hint={ciRelatedPerDonorHint("low", "no_realloc")} placeholder="특수관계인 실권주 주식수" />
           <CurrencyInput hideUnit label="증자 후 신주인수자 보유주식수" value={form.ciPostHeldShares} onChange={(v) => set({ ciPostHeldShares: v })} />
           <CurrencyInput hideUnit label="증자 후 발행주식총수" value={form.ciPostTotalShares} onChange={(v) => set({ ciPostTotalShares: v })} hint="실권주를 배정하지 않아 소멸한 분을 뺀 실제 증자 후 총수입니다" />
         </>
@@ -179,7 +180,7 @@ export function CapitalIncreaseFields({ form, set }: Props) {
         form={form}
         set={set}
         rowsKey="ciPriorSameClauseRows"
-        benefitHint={`같은 호(${isHigh ? "고가발행 §39①2호" : "저가발행 §39①1호"})의 이익만 — 3억 금액기준 판정에만 합산하고 과세는 이번 증자분입니다`}
+        benefitHint={`같은 호(${isHigh ? "고가발행 §39①2호" : "저가발행 §39①1호"})의 이익 중 이번 증여자에게서 받은 것만 — 3억 금액기준 판정에만 합산하고 과세는 이번 증자분입니다. 이번 증자의 다른 증여자 몫은 넣지 마세요(증여자별로 따로 계산)`}
       />
       {!isHigh && (
         <ToggleCard
@@ -188,7 +189,7 @@ export function CapitalIncreaseFields({ form, set }: Props) {
           checked={form.ciSmallImputation}
           onCheckedChange={(v) => set({ ciSmallImputation: v })}
           title="소액주주 1인 의제 (§39②)"
-          description="이익을 증여한 소액주주(1%·액면3억 미만)가 2명 이상이면 1명으로 보고 계산"
+          description="이익을 증여한 소액주주(1%·액면3억 미만)가 2명 이상이면 1명으로 보고 계산 — 그 소액주주들 몫을 합쳐 한 건으로 입력하세요. 이 토글은 금액을 바꾸지 않고 1인 의제 사실만 표시합니다"
         />
       )}
     </ToneCard>
@@ -211,7 +212,11 @@ export function CapitalIncreaseAllocationFields({ form, set }: Props) {
     set({
       ciAllocRows: rows
         .filter((r) => r.id !== id)
-        .map((r) => ({ ...r, relatedTo: r.relatedTo.filter((rid) => rid !== id) })),
+        // 지운 주주를 증여자로 한 선행 이익도 함께 지운다 — 다음에 추가한 행이 같은 id를 받아 그 값을 물려받지 않게
+        .map((r) => {
+          const { [id]: _removed, ...prior } = r.priorSameClauseGainByDonor ?? {};
+          return { ...r, relatedTo: r.relatedTo.filter((rid) => rid !== id), priorSameClauseGainByDonor: prior };
+        }),
     });
   // 특수관계는 대칭이다(「상증법」§2제10호 후단) — 어느 행에 저장됐든 두 행 모두 켜진 것으로 보이고,
   //   끌 때는 **두 행의 기록을 한 번의 set으로** 함께 지운다(엔진도 양쪽을 읽는다 — #44·#53).
@@ -345,14 +350,32 @@ export function CapitalIncreaseAllocationFields({ form, set }: Props) {
                 hint="미입력이면 소액주주로 보지 않아 §39② 1인 의제를 적용하지 않습니다"
               />
             )}
-            {/* §43②·영 §32의4 4호 — 행에는 날짜 표를 두지 않고 윈도 안 합계를 받는다(#19) */}
-            <CurrencyInput
-              label="1년 이내 같은 호 증자로 얻은 이익 합계 (§43② · 선택)"
-              value={r.priorSameClauseGain ?? ""}
-              onChange={(v) => updateRow(r.id, { priorSameClauseGain: v })}
-              data-testid={`ci-alloc-prior-${idx}`}
-              hint="이 주주가 수증자로서 증여일 전 1년 이내 같은 호(저가·고가) 증자로 얻은 이익 — 실권처리(나목) 3억 금액기준 판정에만 더하고, 과세는 이번 이익입니다"
-            />
+            {/* §43²·영 §32의4 4호 — 행에는 날짜 표를 두지 않고 윈도 안 합계를 받는다(#19).
+                3억은 증여자·수증자 쌍별 판정이라(사용자 결정 2026-12-03) 특수관계 주주마다 따로 받는다.
+                관계가 없는 주주 몫은 나목 과세 대상이 아니므로 칸을 두지 않는다. */}
+            {rows
+              .filter((o) => o.id !== r.id && isRelatedPair(r, o))
+              .map((o) => (
+                <CurrencyInput
+                  key={o.id}
+                  label={`${o.name.trim() || "(이름 없음)"}에게서 1년 이내 같은 호 증자로 얻은 이익 (§43② · 선택)`}
+                  value={r.priorSameClauseGainByDonor?.[o.id] ?? ""}
+                  onChange={(v) => updateRow(r.id, { priorSameClauseGainByDonor: { ...r.priorSameClauseGainByDonor, [o.id]: v } })}
+                  data-testid={`ci-alloc-prior-${idx}-${o.id}`}
+                  hint="이 주주가 수증자로서 증여일 전 1년 이내 같은 호(저가·고가) 증자로 이 주주에게서 얻은 이익 — 실권처리(나목) 3억 금액기준을 이 증여자 몫과 합쳐 판정할 때만 더하고, 과세는 이번 이익입니다"
+                />
+              ))}
+            {(r.priorSameClauseGain ?? "").trim() !== "" && (
+              <ToneCard tone="amber">
+                <CurrencyInput
+                  label="종전 칸 — 1년 이내 같은 호 증자로 얻은 이익 합계"
+                  value={r.priorSameClauseGain ?? ""}
+                  onChange={(v) => updateRow(r.id, { priorSameClauseGain: v })}
+                  data-testid={`ci-alloc-prior-${idx}`}
+                  hint="3억 금액기준을 증여자·수증자별로 판정하게 되어 이 합계는 쓰지 않습니다. 위 특수관계 주주별 칸에 나눠 넣고 이 칸을 비우세요"
+                />
+              </ToneCard>
+            )}
             <div className="space-y-1">
               <p className="text-caption text-emerald-700 dark:text-emerald-300">배정 방법 (§39① 공모 모집 제외)</p>
               <select
@@ -403,6 +426,10 @@ export function CapitalIncreaseAllocationFields({ form, set }: Props) {
         ))}
         <p className="text-caption text-muted-foreground">증자 후 1주당 평가가액·증여재산가액은 입력값으로 자동 계산(자동 안분 없음). 특수관계인 없는 자에게 귀속된 이익은 과세 제외.</p>
         <p className="text-caption text-muted-foreground">특수관계는 한쪽 주주에만 표시해도 두 주주 모두 서로의 특수관계인으로 봅니다(상증법 §2제10호 후단).</p>
+        <p className="text-caption text-muted-foreground">
+          실권처리(나목) 3억 금액기준은 증여자·수증자별로 판정합니다.
+          {form.ciAllocDirection === "low" && " 소액주주 증여자 2명 이상(액면 입력 시)은 1명으로 봅니다(상증법 §39② — 저가 발행만)."}
+        </p>
       </ToneCard>
     </div>
   );

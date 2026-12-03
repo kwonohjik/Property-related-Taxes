@@ -236,6 +236,11 @@ export interface CapitalIncreaseAllocationResult {
   byShareholder: Array<{ id: string; name?: string; preValuation: number; paidIn: number; postValuation: number; delta: number }>;
   reconciliation: { totalGain: number; totalLoss: number; balanced: boolean };
   splits: DonationSplit[];
+  /**
+   * 「상증령」§29②2호·4호 3억원 금액기준을 **증여자·수증자 쌍별**로 판정했다는 고지(사용자 결정 2026-12-03).
+   * 실권처리가 있고 30% 요건이 미달이라 3억 판정이 실제로 결론을 정한 결과에만 붙는다.
+   */
+  thresholdPerPairNotice?: string;
   /** 적용 법령 기준일 = §29①에 따른 증여일(#37·#94) — `DeemedGiftResult.appliedLawDate`와 같은 의미 */
   appliedLawDate?: string;
   /** 2017.2.7. 전 증여일이면 「현행 산식으로 계산」 고지 */

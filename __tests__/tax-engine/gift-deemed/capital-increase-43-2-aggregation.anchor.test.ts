@@ -86,7 +86,8 @@ describe("#19 §43② 1년 합산 — cap-table", () => {
       shareholders: [
         { id: "A", name: "A", preShares: 900_000, entitledShares: 180_000, subscribedShares: 0, reallocatedShares: 0 },
         { id: "B", name: "B", preShares: 100_000, entitledShares: 20_000, subscribedShares: 20_000, reallocatedShares: 0, relatedTo: ["A"],
-          ...(prior != null ? { priorSameClauseGain: prior } : {}) },
+          // 3억은 증여자·수증자 쌍별(사용자 결정 2026-12-03) — 선행 이익도 그 증여자(A)에게서 받은 것만 더한다
+          ...(prior != null ? { priorSameClauseGainByDonor: { A: prior } } : {}) },
       ],
     });
   const total = (r: ReturnType<typeof base>) => r.perBeneficiary.find((p) => p.beneficiaryId === "B")?.total;
@@ -106,5 +107,18 @@ describe("#19 §43② 1년 합산 — cap-table", () => {
   it("[AGC-3] 합산해도 1원 모자라면 0", () => {
     const delta = base().byShareholder.find((s) => s.id === "B")!.delta;
     expect(total(base(300_000_000 - delta - 1))).toBe(0);
+  });
+
+  it("[AGC-4] 다른 증여자에게서 받은 선행 이익은 이 쌍에 더하지 않는다 (쌍별 판정)", () => {
+    const delta = base().byShareholder.find((s) => s.id === "B")!.delta;
+    const r = calcCapitalIncreaseAllocation({
+      direction: "low", preIssuePrice: 100_000, newSharePrice: 90_000, giftDate: new Date("2026-03-02"),
+      shareholders: [
+        { id: "A", name: "A", preShares: 900_000, entitledShares: 180_000, subscribedShares: 0, reallocatedShares: 0 },
+        { id: "B", name: "B", preShares: 100_000, entitledShares: 20_000, subscribedShares: 20_000, reallocatedShares: 0, relatedTo: ["A"],
+          priorSameClauseGainByDonor: { Z: 300_000_000 - delta } },
+      ],
+    });
+    expect(total(r)).toBe(0);
   });
 });

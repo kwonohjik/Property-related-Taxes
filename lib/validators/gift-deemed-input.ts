@@ -325,8 +325,13 @@ const capShareholderSchema = z.object({
   subscribedShares: z.number().int().nonnegative(),
   reallocatedShares: z.number().int().nonnegative().optional(),
   relatedTo: z.array(z.string()).optional(),
-  // §43②·영 §32의4 4호 — 수증자로서 1년 이내 같은 호 선행 이익 합계(#19) — ⑫ strip 방지
-  priorSameClauseGain: z.number().nonnegative().optional(),
+  // §43²·영 §32의4 4호 — 수증자로서 1년 이내 같은 호 선행 이익을 **증여자별로**(키=증여자 주주 id · #19) — ⑫ strip 방지.
+  //   3억은 증여자·수증자 쌍별 판정(사용자 결정 2026-12-03)이라 종전 수증자 합계 필드는 거절한다 —
+  //   strip하면 직접 API 호출의 선행 이익이 조용히 사라져 3억 판정이 바뀐다.
+  priorSameClauseGainByDonor: z.record(z.string(), z.number().nonnegative()).optional(),
+  priorSameClauseGain: z
+    .undefined({ error: "priorSameClauseGain은 쓰지 않습니다 — 증여자별 priorSameClauseGainByDonor로 보내세요 (3억 판정은 증여자·수증자 쌍별)" })
+    .optional(),
   // 행별 §39① 공모 제외 — 한 증자에 공모 배정과 특정 배정이 섞일 수 있다
   allocationMethod: z.enum(["normal", "public_offering", "deemed_public_offering"]).optional(),
   // 행별 §4의2①·③ 영리법인 — 이익·검증내역은 보존하고 과세분만 0이 된다

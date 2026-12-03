@@ -382,8 +382,9 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
           subscribedShares: parseAmount(r.subscribedShares),
           reallocatedShares: parseAmount(r.reallocatedShares) || undefined,
           relatedTo: r.relatedTo.length > 0 ? r.relatedTo : undefined,
-          // §43② — 0·빈 칸은 보내지 않는다(구 record엔 필드가 없다 · #19)
-          priorSameClauseGain: parseAmount(r.priorSameClauseGain ?? "") > 0 ? parseAmount(r.priorSameClauseGain ?? "") : undefined,
+          // §43② — 증여자·수증자 쌍별(사용자 결정 2026-12-03). 지금 특수관계로 묶인 주주 몫만, 0·빈 칸은 빼고 보낸다
+          //   (관계를 끄거나 행을 지운 뒤 남은 값은 화면에 보이지 않으므로 싣지 않는다 · 구 record엔 필드가 없다 · #19)
+          priorSameClauseGainByDonor: priorByRelatedDonor(r, form.ciAllocRows),
           allocationMethod: r.allocationMethod,
           isCorporate: r.isCorporate || undefined,
           // 「상증령」§29⑤ 액면 요건 — 0·공란은 「미입력」이라 undefined로 보낸다(판정 불가 → 의제 없음)
@@ -611,6 +612,20 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
   }
 }
 
+
+/** cap-table 행의 쌍별 선행 이익 — 현재 특수관계인 행(양방향 기록)의 양수 값만. 비면 undefined */
+function priorByRelatedDonor(
+  r: DeemedFormState["ciAllocRows"][number],
+  rows: DeemedFormState["ciAllocRows"],
+): Record<string, number> | undefined {
+  const out: Record<string, number> = {};
+  for (const o of rows) {
+    if (o.id === r.id || !(r.relatedTo.includes(o.id) || o.relatedTo.includes(r.id))) continue;
+    const v = parseAmount(r.priorSameClauseGainByDonor?.[o.id] ?? "");
+    if (v > 0) out[o.id] = v;
+  }
+  return Object.keys(out).length > 0 ? out : undefined;
+}
 
 // prefill 어댑터는 800줄 정책으로 분리 — import 경로 보존을 위해 re-export한다.
 export { buildGiftWizardPrefill } from "./gift-deemed-prefill";

@@ -280,6 +280,11 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
       const ids = new Set(rows.map((r) => r.id));
       if (rows.some((r) => r.relatedTo.some((rid) => !ids.has(rid))))
         return "특수관계인 선택이 올바르지 않습니다";
+      // 3억을 증여자·수증자 쌍별로 판정하게 되면서(사용자 결정 2026-12-03) 종전 「수증자 합계」 칸은 쓸 수 없다.
+      //   어느 증여자 몫인지 알 수 없어 옮기지 않고 막는다 — ⑫도 이 필드를 거절한다.
+      const legacyPrior = rows.find((r) => (r.priorSameClauseGain ?? "").trim() !== "");
+      if (legacyPrior)
+        return `${legacyPrior.name.trim() || "주주"}: 1년 이내 같은 호 증자 이익을 특수관계 주주별 칸에 다시 입력하고 종전 합계 칸을 비우세요`;
       // 신주인수권을 포기하면 그 증자에서 더는 인수할 수 없다 ⇒ **포기와 재배정 수령은 병존 불가**.
       //   당초배정분 인수 = 실제인수 − 재배정분. 그것이 당초배정에 미달하면 「일부 포기」다.
       //   포기했는데 재배정까지 받은 입력은 현실에서 성립하지 않으므로 차단한다.

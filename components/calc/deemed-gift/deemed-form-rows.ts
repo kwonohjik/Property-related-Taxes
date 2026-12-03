@@ -31,8 +31,14 @@ export interface CapTableRow {
   subscribedShares: string; // 실제 인수 신주수
   reallocatedShares: string; // 재배정/제3자/초과로 받은 신주수
   relatedTo: string[]; // 특수관계인 주주 id 목록
-  /** §43②·영 §32의4 4호 — 이 주주가 수증자로서 1년 이내 같은 호 증자로 얻은 이익 합계(#19). 구 record엔 없다 */
+  /**
+   * ⚠️ 종전 칸 — 이 주주가 수증자로서 1년 이내 같은 호 증자로 얻은 이익 **합계**(#19). 3억을 증여자·수증자 쌍별로
+   * 판정하게 되면서(사용자 결정 2026-12-03) 쓰지 않는다. 구 이력에 값이 남아 있으면 화면이 그 칸을 다시 보여 주고
+   * ⑧이 막는다(증여자별로 다시 넣고 비우도록) — 어느 증여자 몫인지 알 수 없어 자동으로 옮기지 않는다.
+   */
   priorSameClauseGain?: string;
+  /** §43②·영 §32의4 4호 — 이 주주가 수증자로서 1년 이내 같은 호 증자로 **그 특수관계 주주(키=행 id)에게서** 얻은 이익. 구 record엔 없다 */
+  priorSameClauseGainByDonor?: Record<string, string>;
   allocationMethod: ShareAllocationMethod; // §39① 공모 모집 배정 제외 판정 (행별)
   /**
    * 영리법인 주주 — 「상증법」§2 9호·§4의2①·③상 증여세 납세의무자가 아니다(이익·검증내역은 보존).
@@ -50,7 +56,7 @@ export interface CapTableRow {
 }
 
 export function makeCapTableRow(id: string): CapTableRow {
-  return { id, name: "", preShares: "", entitledShares: "", subscribedShares: "", reallocatedShares: "", relatedTo: [], allocationMethod: "normal", isCorporate: false, faceValueSum: "", priorSameClauseGain: "" };
+  return { id, name: "", preShares: "", entitledShares: "", subscribedShares: "", reallocatedShares: "", relatedTo: [], allocationMethod: "normal", isCorporate: false, faceValueSum: "", priorSameClauseGainByDonor: {} };
 }
 
 /**
