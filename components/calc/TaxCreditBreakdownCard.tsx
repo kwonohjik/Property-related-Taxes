@@ -506,7 +506,7 @@ export function TaxCreditBreakdownCard({
         <CreditRow
           label="초과배당 소득세 상당액 공제"
           amount={credit.excessDividendIncomeTaxCredit ?? 0}
-          lawRef="구 상증법 §41의2②"
+          lawRef="상증법 §41의2②(2020.12.22. 개정 전)"
         />
         <CreditRow
           label={`신고세액공제 (${ratePercent(credit.filingCreditRate ?? 0.03)}%)`}
