@@ -3,7 +3,7 @@
  *
  * 책임:
  *   1. IndexedDB의 증여세 이력(CalculationRecord[])에서 §47 합산 후보를 추출
- *   2. 엔진 헬퍼(isSameDonorGroup)·§47 일 단위 cutoff를 single source of truth로 재사용
+ *   2. 엔진 헬퍼(isSameDonorGroup)·§47② 합산기간(isWithinSec47Window)을 single source of truth로 재사용
  *   3. PriorGiftCandidate → PriorGift 변환
  *
  * 정책:
@@ -17,6 +17,7 @@
  */
 
 import { isBefore, subYears } from "@/lib/tax-engine/utc-date";
+import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
 import type {
   DonorRelation,
   GiftDonorRelation,
@@ -70,6 +71,7 @@ export type LookupWarningReason =
   | "result_missing"
   | "future_date"
   | "exceed_10y"
+  | "exceed_5y_pre1999"
   | "excluded"
   | "different_client";
 
@@ -121,7 +123,8 @@ function isValidDonor(v: unknown): v is GiftDonorRelation {
  *   4. donor 누락 또는 비-enum → warnings.donor_missing
  *   5. result.taxBase/computedTax/grossGiftValue 누락 → warnings.result_missing
  *   6. priorDate >= current → warnings.future_date (sanity)
- *   7. §47 일 단위 cutoff 초과(isBefore(priorDate, subYears(current, 10))) → warnings.exceed_10y
+ *   7. §47② 합산기간 밖(엔진 isWithinSec47Window) → warnings.exceed_10y,
+ *      10년 안이지만 1999.1.1. 전 증여분이라 5년이 지났으면 warnings.exceed_5y_pre1999
  *   8. 위 모두 통과 → candidates.push
  *
  * 정렬: giftDate desc → createdAt desc
@@ -208,11 +211,14 @@ export function filterPriorGiftCandidates(
       continue;
     }
 
-    if (isBefore(priorDate, subYears(current, 10))) {
+    if (!isWithinSec47Window(inputGiftDate, current)) {
+      const overTenYears = isBefore(priorDate, subYears(current, 10));
       warnings.push({
         calculationId: record.id,
-        reason: "exceed_10y",
-        message: `${record.title}: 10년 초과 (${inputGiftDate})`,
+        reason: overTenYears ? "exceed_10y" : "exceed_5y_pre1999",
+        message: overTenYears
+          ? `${record.title}: 10년 초과 (${inputGiftDate})`
+          : `${record.title}: 1999.1.1. 전 증여분 — 합산기간 5년 초과 (${inputGiftDate})`,
       });
       continue;
     }

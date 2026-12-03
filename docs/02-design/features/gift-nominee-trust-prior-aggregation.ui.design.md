@@ -56,7 +56,7 @@ Prop 추가 `nomineeAggregation?: boolean`. `Step2`(`:538`)가 엔진 술어(§7
 - 이력 조회 모달이 합산배제 이력을 거르지 않으므로(§8 범위 밖 1) 본문에 `이력에서 조회로 불러온 행도 같은 기준으로 확인하세요.`를 덧붙인다.
 
 **(b) `nomineeAggregation`일 때** — 접지 않는 `<ToneCard tone="sky" title="명의신탁 증여의제 합산 — 입력 방법">` · `data-testid="gift-nominee-prior-guide"`
-1. 같은 실제소유자(같은 사람)로부터 10년 내 받은 증여만 입력합니다. 관계 선택이 같아도 다른 사람이면 넣지 않습니다. (엔진의 동일인 판정은 관계 그룹이라 「타인」은 한 묶음이 된다 — `gift-prior-aggregation.ts` `getDonorGroup`)
+1. 같은 실제소유자로부터 10년 내 받은 증여만 입력합니다(§47② 동일인 — 직계존속이면 그 배우자 포함). 관계 선택이 같아도 동일인이 아니면 넣지 않습니다. (엔진의 동일인 판정은 관계 그룹이라 「타인」은 한 묶음이 된다 — `gift-prior-aggregation.ts` `getDonorGroup`. 구현에서 정정: 종전 초안 「다른 사람이면」은 §47② 괄호의 배우자 포함과 어긋난다)
 2. 가장 최근 회차의 과세표준 ⑤·산출세액 ⑦은 그 회차 신고서·결정 내역의 **합산 후 누적 금액**입니다.
 3. 그 회차가 합산한 더 이전 증여는, 지금 합산기간(10년, 1999.1.1. 전 증여분은 5년)이 지났더라도 각각 행으로 남깁니다.
 4. 증여재산공제 등을 적용받은 회차가 있으면 이 합산 계산은 지원하지 않습니다.
@@ -73,14 +73,17 @@ Prop 추가 `nomineeAggregation?: boolean`. `Step2`(`:538`)가 엔진 술어(§7
 | 1999 전 안내 | `<ToneCard tone="amber">` · `gift-prior-pre1999-notice` | 증여세 모드 · 행 증여일(10자리) < `1999-01-01` |
 
 1999 전 안내 문구(C6):
-> 1999.1.1. 전 증여분은 종전 합산기간(5년)을 적용합니다(법률 제5582호 부칙 ④). 5년이 지났어도 가장 최근 회차가 이 증여를 합산했다면 행을 지우지 마세요. 그 회차 산출세액에서 이 행의 산출세액을 빼는 데 씁니다.
+> 1999.1.1. 전 증여분은 §47② 합산과 §53① 증여재산공제 한도의 합산기간이 모두 종전 5년입니다(법률 제5582호 부칙 ④). 5년이 지났어도 가장 최근 회차가 이 증여를 합산했다면 행을 지우지 마세요. 그 회차 산출세액에서 이 행의 산출세액을 빼는 데 씁니다.
 
 - 이 행도 ⑤·⑦ 필수다(`lib/calc/gift-required-inputs.ts` `missingPriorRoundInputs`는 날짜를 보지 않는다).
 - 기존 행의 추정값은 자동 삭제하지 않는다(사용자 입력 보존). 공제가 빠진 값은 C4가 잡는다.
-- 파일 크기: 743줄 → 기회주의적 분리. `⑤·⑦ + §71 블록`(`:455-507`)을 `prior-gift/GiftRowGiftAmounts.tsx`로 옮기고 ⑤·⑦ 추정 상태(`userTouchedBaseTax`·patch)는 Editor에 둔다. 착지 ≤700.
+- 파일 크기: 743줄 → 682줄. `prior-gift/GiftRowGiftAmounts.tsx`(130줄)에 1999 전 안내·`⑤·⑦ + §71` 블록·세대생략 §57+⑫ 블록을 옮겼다(⑤·⑦ + §71만으로는 ≤700에 못 미쳤다). ⑤·⑦ 추정 상태(`userTouchedBaseTax`·patch)는 Editor에 남긴다. 1999 전 안내의 경계값은 엔진 `TEN_YEAR_PERIOD_FROM`(export)을 쓴다.
+- §2.1·2.2·2.5 안내 4종은 `gift/NomineeAggregationNotices.tsx`에 모았다.
 - ⑤·⑦ `CurrencyInput`에 `data-testid` `gift-prior-tax-base`·`gift-prior-computed-tax` 부여.
 
 ### 2.4 부표·합산 요약
+
+이력에서 사전증여 조회(`lib/calc/prior-gift-lookup.ts` `filterPriorGiftCandidates`)는 합산기간 판정을 엔진 `isWithinSec47Window`로 한다. 10년 이내지만 부칙 ④ 5년을 지난 1999.1.1. 전 이력은 사유 `exceed_5y_pre1999`(「1999.1.1. 전 증여분 — 합산기간 5년 초과」)로 빠지고, 모달 필터 요약에 「1999.1.1. 전 증여분은 5년 이내」를 덧붙인다(10년 창이 1999.1.1. 앞에 걸칠 때만). 상속세 §13 조회(`filterInheritancePriorGiftCandidates`)는 바꾸지 않는다.
 
 `PriorGiftTableView`·`AggregationSummary`는 바꾸지 않는다. 증여세 모드 요약의 「증여가액 총합」은 입력 전 행의 합이며 합산액이 아니다(현행). 합산 제외는 결과의 근거 카드와 주의 사항에서 보인다.
 
@@ -142,7 +145,8 @@ Prop 추가 `nomineeAggregation?: boolean`. `Step2`(`:538`)가 엔진 술어(§7
 | 공제 0 | `nominee-basis-no-deduction` | `증여재산공제·혼인·출산 증여재산공제·재해손실공제: 0원 — 명의신탁재산의 금액이 과세표준입니다(§55①1호).` |
 | 합산 | `nominee-basis-aggregated` | 있음: `같은 증여자의 10년 내 증여 {n}건 {금액}을 가산했습니다(§47②).` 없음: `합산 대상 사전증여가 없습니다.` |
 | 5년 제외 | `nominee-basis-five-year` | 행마다 `{증여일} {가액}: 1999.1.1. 전 증여분으로 합산기간 5년이 지나 가산하지 않았습니다(법률 제5582호 부칙 ④).` |
-| 공제 산식 | `nominee-basis-credit` | `공제 대상 산출세액 = 가장 최근 회차 산출세액 − 합산기간이 지난 회차 산출세액` (차감 있을 때) / `가산한 증여재산의 산출세액 공제 = 공제 대상 산출세액과 한도 중 작은 금액 · 한도 = 산출세액 × 가산한 증여재산의 과세표준 ÷ 합산 과세표준`(§58) |
+| 공제 산식 | `nominee-basis-credit` | `공제 대상 산출세액 = 가장 최근 회차 산출세액 − 합산기간이 지난 회차 산출세액` (차감 있을 때) / `가산한 증여재산의 산출세액 공제 = 공제 대상 산출세액과 한도 중 작은 금액 · 한도 = 산출세액 × 가산한 증여재산의 과세표준 ÷ 합산 과세표준`(§58). 증여자 사망 안분이면 `공제 대상 산출세액 = 가장 최근 회차 산출세액 × 생존 증여자분 가액 / 부·모 합산 증여재산가액`을 함께 보인다. 나눗셈은 `Frac` 분수 표기(리터럴 `÷` 게이트) |
+| 50만원 미만 | (`nominee-basis-taxbase` 안) | 식의 값이 양수인데 과세표준이 0이면 `50만원 미만이라 과세표준은 0원입니다(§55).` |
 | 근거 | `nominee-basis-authority` | `합산배제증여재산 편입은 2019.1.1. 이후 의제분부터입니다. 그 전 의제분의 10년 내 재차 증여에는 §47②를 적용합니다(대법원 2019.6.13. 2018두47974).` |
 
 `LawArticleModal`은 §47·§55·§58을 각각 단다(판례 병기 상수를 배지에 통째로 넣지 않는다). 모달은 현행 본문이므로 카드 각주 `조문 링크는 현행 본문입니다.`를 둔다.
@@ -150,6 +154,7 @@ Prop 추가 `nomineeAggregation?: boolean`. `Step2`(`:538`)가 엔진 술어(§7
 ### 4.3 합산배제 카드 정리 · 저장 이력
 
 - 증여세 이력 열기는 `inputData`만 sessionStorage로 마법사에 복원하고 재계산한다(`lib/calc/history-resume-entry.ts:66-71`). `app/` 아래에 저장 `resultData`로 증여세 결과뷰를 그리는 경로는 grep에서 나오지 않았다 → `preAmendmentNominee` 분기·prop·결과 타입 필드를 제거해도 저장 이력 표시에 영향 없음.
+- 구현 단계 확인(엔진 설계 §1의 「저장 이력을 다시 열면 합산배제 문구로 렌더」 주장 검증): `GiftTaxResultView` 렌더처는 `components/calc/GiftTaxForm.tsx:336` 한 곳이고, 그 `result`(`:61`)는 API 응답(`:183`) 아니면 null이다. 이력 열기는 `inputData`만 넘기고(`lib/calc/history-resume-entry.ts:68`) 마법사가 입력만 복원한다(`GiftTaxForm.tsx:77`). `components/history/HistoryDetailDrawer.tsx:142-149`는 합계 숫자만 보인다. **저장 `resultData`로 카드를 그리는 경로는 없다 — 코드 수정 없음.**
 - 이력 목록 세액은 저장값 그대로다. 다시 계산하면 C1은 같은 세액에 화면 구성만 §4.1처럼 바뀐다. 예외: 외국납부세액이 있는 건은 공제가 적용되어 세액이 달라지고(엔진 설계 NA-19), 대납(연대 OFF)은 차단된다.
 - 차단돼 있던 임시저장(2004~2018 + 사전증여)은 C2·C3이면 계산된다. 예전에 추정 ⑤·⑦이 저장된 행은 C4가 잡는다.
 - 이력 → 사전증여 가져오기는 `result.taxBase`·`computedTax`·`grossGiftValue`를 쓴다(`lib/calc/prior-gift-lookup.ts:324-329`). 명의신탁 단독 건은 개편 전후 값이 같을 것으로 보이나 E-5 anchor로 확인한다.
@@ -202,6 +207,8 @@ Prop 추가 `nomineeAggregation?: boolean`. `Step2`(`:538`)가 엔진 술어(§7
 | UA-7 | §53 후단 게이트: 명의신탁 일반 스트림 통과 / 긍정 짝: 일반 증여 차단 유지 |
 | UA-8 | 근거 카드: echo 없음 → 미렌더, 무합산·합산·5년 제외 3형 |
 | UA-9 | 이관 payload → 폼 → ④ → ⑫ → 엔진 → 결과뷰: 합산배제 카드 없음, 인쇄 가용 id에서 `aggregation-excluded` 없음 |
+
+구현 위치: UA-1~4·8·9와 부표1 A24(1998-12-31 행 없음)는 `__tests__/components/calc/gift-nominee-aggregation-ui.anchor.test.tsx`, UA-5·6과 이력 조회 5년 창은 `__tests__/calc/gift-nominee-aggregation-gate-parity.anchor.test.ts`, UA-7은 엔진 anchor NA-21. PDF 부표1도 같은 헬퍼를 쓴다(`lib/pdf/gift-besshi-pages.tsx:122-124` → `GiftValuationFormPdfDocument.tsx:236`).
 
 기존 `nominee-trust-era.anchor.test.ts`의 NTE-5~9(차단 문구·`preAmendmentNominee`)와 선행 변경의 `aggregation-excluded-card.anchor.test.tsx` 중 해당 분기는 갱신 대상.
 

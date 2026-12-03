@@ -73,7 +73,7 @@ function priorAggregatedValue(p: PriorGift): number {
 // ============================================================
 
 /** 합산기간 5년 → 10년 연장의 적용 기준일 — 이 날 전 증여분은 종전 5년 */
-const TEN_YEAR_PERIOD_FROM = "1999-01-01";
+export const TEN_YEAR_PERIOD_FROM = "1999-01-01";
 
 /**
  * 사전증여가 `ref`(증여일) 기준 §47② 합산기간 안에 있는가. 경계일 당일 포함.

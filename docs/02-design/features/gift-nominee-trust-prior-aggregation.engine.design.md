@@ -112,7 +112,7 @@ export function isNomineeGeneralStreamFiling(giftItems: NomineeItem[], giftDate:
 | 감정평가수수료·분납·가산세 | 산식 불변(base = 결정세액) |
 | 이력 → 사전증여 자동채움 | `prior-gift-lookup.ts:324` `giftAmount = grossGiftValue`, 과표·산출 = 합계 — 정합 |
 
-`preAmendmentNominee`(E-5): C7 전면 차단이면 개정 전 명의신탁은 일반 스트림 또는 차단뿐이다. `gift-aggregation-excluded-stream.ts`의 필드·명칭 분기, `gift-tax.ts:559`·`gift-tax-two-stream.ts:548`, 결과 타입, 카드 분기를 제거한다. UI·API를 거치지 않는 엔진 직접 호출(특례·2004 전)은 「합산배제」 명칭이 된다. #3907 이후 저장된 이력(`preAmendmentNominee: true`)을 다시 열면 카드는 합산배제 문구로 렌더된다(저장 세액은 같음).
+`preAmendmentNominee`(E-5): C7 전면 차단이면 개정 전 명의신탁은 일반 스트림 또는 차단뿐이다. `gift-aggregation-excluded-stream.ts`의 필드·명칭 분기, `gift-tax.ts:559`·`gift-tax-two-stream.ts:548`, 결과 타입, 카드 분기를 제거한다. UI·API를 거치지 않는 엔진 직접 호출(특례·2004 전)은 「합산배제」 명칭이 된다. #3907 이후 저장된 이력(`preAmendmentNominee: true`)은 결과 카드로 다시 렌더되지 않는다 — 이력 열기는 `inputData`만 복원해 재계산한다(UI 설계 §4.3, 구현 단계 확인. 종전의 「합산배제 문구로 렌더된다」 서술은 틀렸다).
 
 ## 2. D-2 부칙 ④ (E-2)
 
