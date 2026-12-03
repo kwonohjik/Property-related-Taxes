@@ -10,6 +10,7 @@ import { resolveScEraExclusion } from "@/lib/tax-engine/gift-deemed/specific-cor
 import { resolveRcEraExclusion } from "@/lib/tax-engine/gift-deemed/related-corp-era";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { resolveExcessDividendEraExclusion } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { DeemedFormState, EdShareholderRow } from "@/components/calc/deemed-gift/shared";
 import { validatePriorSameClauseRows } from "./gift-deemed-43-2";
@@ -55,6 +56,9 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       }
       break;
     case "excess_dividend": {
+      // ⑧ F0: §41의2 시행(2016.1.1.) 전 배당 — 엔진도 같은 술어로 막는다
+      const eraBlock = resolveExcessDividendEraExclusion(form.giftDate);
+      if (eraBlock) return eraBlock;
       // ⑧ F1: 주주 목록 필수 — 엔진 요구사항 동기화 (API fallback: edShareholders ?? [])
       const edRows: EdShareholderRow[] = form.edShareholders ?? [];
       if (edRows.length === 0) return "주주를 1명 이상 추가하세요";

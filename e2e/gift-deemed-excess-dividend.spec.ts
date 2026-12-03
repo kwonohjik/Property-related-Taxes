@@ -79,6 +79,21 @@ async function addShareholder(
 }
 
 test.describe("§41의2 초과배당 — E2E spec", () => {
+  test("2015.12.31. 배당: §41의2 시행 전이라 계산 차단", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2015", "12", "31");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "800000000", ratio: "50" });
+    await dialog.getByTestId("ed-rel-lineal-adult").click();
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+
+    await expect(page.getByText("법률 제13557호 부칙 §2", { exact: false }).first()).toBeVisible();
+    await expect(page.getByTestId("deemed-result-value")).toHaveCount(0);
+  });
+
   test("구법(2019 배당): 증여세 < 소득세 상당액 → 과세 제외, 관계 미선택은 차단", async ({ page }) => {
     // 초과배당 4억 · 소득세 상당액 134,600,000 > 증여세 60,000,000 (개정 전 §41의2③)
     await page.goto("/calc/gift-deemed");
