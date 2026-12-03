@@ -30,6 +30,12 @@ function form(patch: Partial<Form> = {}): Form {
   } as Form;
 }
 
+/** 초과배당 100억 — 과세분이 있어야 마법사로 넘어간다 */
+const BIG = [
+  { id: "m", role: "major_shareholder", name: "갑", ownershipRatioPctStr: "50", actualDividendStr: "0" },
+  { id: "r", role: "related_party", name: "자녀", ownershipRatioPctStr: "50", actualDividendStr: "20000000000" },
+] as Form["edShareholders"];
+
 const PRIOR = {
   id: "p1",
   giftDate: "2015-05-01",
@@ -104,6 +110,14 @@ describe("구 §41의2③ 비교 증여세 — 10년 합산", () => {
     ["과세표준 0인데 산출세액", { giftTaxBase: "0" }],
   ])("⑧ 차단 — %s", (_label, patch) => {
     expect(validateDeemedInput(form({ edPriorGifts: [{ ...PRIOR, ...patch }] }))).toContain("사전증여 1");
+  });
+
+  it("⑧ §53 후단 — 합산에서 빠지는 1천만원 미만 사전증여는 기적용 공제 공란을 막는다(0은 통과)", () => {
+    const small = { ...PRIOR, giftAmount: "9000000", giftTaxBase: "0", computedTax: "0" };
+    expect(validateDeemedInput(form({ edPriorGifts: [small] }))).toContain("§53");
+    expect(validateDeemedInput(form({ edPriorGifts: [small], edPriorDeductionApplied: "0" }))).toBeNull();
+    const { tax } = wizard(form({ edPriorGifts: [small], edPriorDeductionApplied: "9000000", edShareholders: BIG }));
+    expect(tax.totalDeduction).toBe(41_000_000);
   });
 
   it("⑧ 차단 — 세대생략이면 당시 할증세액 필수", () => {

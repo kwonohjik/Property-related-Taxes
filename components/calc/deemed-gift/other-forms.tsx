@@ -227,7 +227,7 @@ export function ExcessDividendFields({ form, set }: Props) {
               onChange={(v) => set({ edPriorDeductionApplied: v })}
               hint={
                 edContextRequired
-                  ? "아래 사전증여로 입력하지 않는 증여에서 이미 적용된 공제 합계액"
+                  ? "아래에서 합산되지 않는 증여(입력하지 않은 증여·합계 1천만원 미만 사전증여)에서 이미 적용된 공제 합계액"
                   : "과거 10년 내 동일인으로부터 받은 증여에서 이미 적용된 공제 합계액"
               }
             />
