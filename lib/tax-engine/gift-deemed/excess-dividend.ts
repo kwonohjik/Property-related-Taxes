@@ -2,16 +2,17 @@
  * §41의2 초과배당에 따른 이익의 증여 — 순수 계산 엔진
  *
  * 법령 근거:
- * - 상증법 §41의2: 초과배당 과세 (현행 2021.1.1~: 과세표준차감 / 구법 2018~2020: 산출세액공제)
+ * - 상증법 §41의2: 초과배당 과세 (현행 2021.1.1~: 과세표준차감 / 구법 2016~2020: 산출세액공제)
  * - 시행령 §31의2②: 초과배당금액 자동산정 (주주 비율 안분)
- * - 시행규칙 §10의3①: 소득세 상당액 율표 (6구간 2018~2024.3.21 / 7구간 2024.3.22~)
+ * - 시행규칙 §10의3①: 소득세 상당액 율표 (2016 / 2017 / 2018~2021.3.15 / 2021.3.16~2024.3.21 / 2024.3.22~)
  */
 import { GIFT } from "../legal-codes";
 import { safeMultiplyThenDivide } from "../tax-utils";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import {
   applyExcessDividendRateTable,
-  resolveExcessDividendRateTable,
+  resolveExcessDividendRateTableEntry,
+  isBeforeExcessDividendRateRule,
   resolveComprehensiveIncomeTaxBrackets,
 } from "../data/gift-deemed-rates";
 import {
@@ -113,7 +114,7 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
   // ② 소득세 상당액 산정 (시행규칙 §10의3)
   const incomeTaxResult = computeIncomeTaxEquivalent(input, excessDividendAmount, dividendDate);
 
-  // ③ 시기 분기 — 현행(2021~) vs 구법(2018~2020)
+  // ③ 시기 분기 — 현행(2021~) vs 구법(2016~2020)
   const isCurrentMethod = dividendDate >= CURRENT_METHOD_FROM;
   const taxMethod: ExcessDividendDetail["taxMethod"] = isCurrentMethod
     ? "current_deduction_from_base"
@@ -164,6 +165,10 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
     ...amountDetail,
     incomeTaxMode,
     appliedRateTableSet: incomeTaxResult.appliedRateTableSet,
+    rateTableBeforeRuleEffective:
+      incomeTaxResult.appliedRateTableSet !== null && isBeforeExcessDividendRateRule(dividendDate)
+        ? true
+        : undefined,
     incomeTaxEquivalent: incomeTaxResult.incomeTaxEquivalent,
     comprehensiveMaxDetail: incomeTaxResult.comprehensiveMaxDetail,
     taxMethod,
@@ -194,7 +199,7 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
       lawRef: GIFT.EXCESS_DIVIDEND,
       note: isCurrentMethod
         ? "§41의2① 현행(2021~): 과세표준차감 방식"
-        : "§41의2 구법(2018~2020): 산출세액공제 방식",
+        : "§41의2 구법(2016~2020): 산출세액공제 방식",
     },
   ];
 
@@ -361,9 +366,7 @@ function computeIncomeTaxEquivalent(
   }
 
   // undetermined (기본): 율표 자동 적용
-  const table = resolveExcessDividendRateTable(dividendDate);
-  const rateTableSet =
-    table.length === 7 ? ("7bracket_2024" as const) : ("6bracket_2018" as const);
+  const { table, set: rateTableSet } = resolveExcessDividendRateTableEntry(dividendDate);
   const incomeTaxEquivalent = applyExcessDividendRateTable(excessDividendAmount, table);
 
   return { incomeTaxEquivalent, appliedRateTableSet: rateTableSet };

@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   EXCESS_DIVIDEND_RATE_TABLE_6BRACKET,
   EXCESS_DIVIDEND_RATE_TABLE_7BRACKET,
+  EXCESS_DIVIDEND_RATE_TABLE_7BRACKET_2021,
   applyExcessDividendRateTable,
   resolveExcessDividendRateTable,
 } from "@/lib/tax-engine/data/gift-deemed-rates";
@@ -49,13 +50,13 @@ describe("§41의2 소득세상당액 율표 (시행규칙 §10의3①)", () => 
     );
   });
 
-  // 율표 선택: 2024-03-22 경계
-  it("[A1-set] 2024-03-22 이후 → 7구간 / 이전 → 6구간", () => {
+  // 율표 선택: 2024-03-22 경계 (직전은 2021.3.16.자 7구간 — 상증칙 제832호)
+  it("[A1-set] 2024-03-22 이후 → 현행 7구간 / 직전 → 2021년 7구간", () => {
     expect(resolveExcessDividendRateTable(new Date("2024-03-22"))).toBe(
       EXCESS_DIVIDEND_RATE_TABLE_7BRACKET,
     );
     expect(resolveExcessDividendRateTable(new Date("2024-03-21"))).toBe(
-      EXCESS_DIVIDEND_RATE_TABLE_6BRACKET,
+      EXCESS_DIVIDEND_RATE_TABLE_7BRACKET_2021,
     );
   });
 });

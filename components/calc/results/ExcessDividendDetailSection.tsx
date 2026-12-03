@@ -15,11 +15,17 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
 
   // 율표 세트 표시 라벨
   const rateTableLabel =
-    detail.appliedRateTableSet === "6bracket_2018"
-      ? "6구간 율표 (2018~2024.3.21 시행)"
-      : detail.appliedRateTableSet === "7bracket_2024"
-        ? "7구간 율표 (2024.3.22 이후)"
-        : null;
+    detail.appliedRateTableSet === "4bracket_2016"
+      ? "4구간 율표 (2016년 배당)"
+      : detail.appliedRateTableSet === "5bracket_2017"
+        ? "5구간 율표 (2017년 배당)"
+        : detail.appliedRateTableSet === "6bracket_2018"
+          ? "6구간 율표 (2018.1.1.~2021.3.15. 배당)"
+          : detail.appliedRateTableSet === "7bracket_2021"
+            ? "7구간 율표 (2021.3.16.~2024.3.21. 배당)"
+            : detail.appliedRateTableSet === "7bracket_2024"
+              ? "7구간 율표 (2024.3.22 이후)"
+              : null;
 
   // 소득세 모드 표시 라벨
   const incomeTaxModeLabel: Record<string, string> = {
@@ -192,9 +198,18 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
             </tr>
           </tbody>
         </table>
+        {detail.rateTableBeforeRuleEffective && (
+          <p
+            className="mt-2 text-xs text-amber-800 dark:text-amber-200"
+            data-testid="ed-rate-before-rule-notice"
+          >
+            확인 필요: 2016년 율표를 정한 시행규칙(제557호) 부칙 §2는 2016.3.21. 이후 증여받는 경우부터 적용한다고
+            정합니다. 2016.1.1.~3.20. 배당에도 같은 율표를 적용해 계산했습니다.
+          </p>
+        )}
       </div>
 
-      {/* ── C: 구법(2018~2020) 산출세액공제 ── */}
+      {/* ── C: 구법(2016~2020) 산출세액공제 ── */}
       {detail.taxMethod === "legacy_credit_from_tax" && detail.legacyCredit && (
         <div
           className="rounded-lg border border-violet-200 bg-violet-50/40 p-4 dark:bg-violet-950/40"
@@ -203,12 +218,12 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
           <p className="text-sm font-semibold text-violet-800 dark:text-violet-200">
             {detail.legacyCredit.isBelowIncomeTax
               ? "구법 적용 — 증여세액과 소득세 상당액 비교 (2020.12.31. 이전 배당)"
-              : "구법 적용 — 소득세 상당액 산출세액공제 (2018~2020 배당)"}
+              : "구법 적용 — 소득세 상당액 산출세액공제 (2016~2020 배당)"}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
             {detail.legacyCredit.isBelowIncomeTax
               ? "초과배당금액에 대한 증여세액이 소득세 상당액보다 적어 제1항을 적용하지 않습니다 (2020.12.22. 개정 전 상증법 §41의2③)."
-              : "구법(2018~2020): 소득세 상당액을 과세표준에서 차감하지 않고 산출세액에서 직접 공제합니다."}
+              : "구법(2016~2020): 소득세 상당액을 과세표준에서 차감하지 않고 산출세액에서 직접 공제합니다."}
           </p>
           <table className="mt-2 w-full text-sm">
             <tbody>

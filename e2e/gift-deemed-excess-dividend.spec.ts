@@ -104,6 +104,39 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await expect(page.getByTestId("ed-aggregation-excluded")).toBeVisible();
   });
 
+  test("구법(2016.2.1. 배당): 4구간 율표 소득세 상당액 3,780,600,000 + 시행규칙 시행 전 확인 필요 고지", async ({ page }) => {
+    // 초과배당 100억 · 3,760만 + (100억 − 1.5억) × 38% = 3,780,600,000 (2018년 6구간이면 4,164,600,000)
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2016", "2", "1");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "20000000000", ratio: "50" });
+    await dialog.getByTestId("ed-rel-lineal-adult").click();
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+
+    await expect(page.getByTestId("ed-legacy-credit")).toContainText("3,780,600,000", { timeout: 15_000 });
+    await expect(page.getByText("4구간 율표 (2016년 배당)")).toBeVisible();
+    await expect(page.getByTestId("ed-rate-before-rule-notice")).toContainText("2016.3.21.");
+  });
+
+  test("2022 배당 20억: 2021.3.16.자 7구간 율표(10억 초과 45%) → 소득세 상당액 834,600,000", async ({ page }) => {
+    // 3억8,460만 + (20억 − 10억) × 45% = 834,600,000 → 증여재산가액 1,165,400,000
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2022", "6", "1");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "4000000000", ratio: "50" });
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+
+    await expect(page.getByTestId("deemed-result-value")).toContainText("1,165,400,000", { timeout: 15_000 });
+    await expect(page.getByText("7구간 율표 (2021.3.16.~2024.3.21. 배당)")).toBeVisible();
+    await expect(page.getByText("834,600,000").first()).toBeVisible();
+  });
+
   test("구법(2019 배당) 과세분 → 증여세 계산기: 소득세 상당액이 산출세액에서 공제된다", async ({ page }) => {
     // 초과배당 100억 · 산출 4,515,000,000 − 소득세 상당액 4,164,600,000 → 신고세액공제 3% → 339,888,000
     test.setTimeout(120_000);
