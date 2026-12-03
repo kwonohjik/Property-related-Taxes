@@ -192,7 +192,7 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         need(pos(data.preConvPrice), ["preConvPrice"], "전환등 전 1주당 평가가액이 필요합니다 (상증령 §30⑤1)");
         need(pos(data.conversionPrice), ["conversionPrice"], "1주당 전환가액등이 필요합니다 (상증령 §30①2·3)");
         need(pos(data.increasedShares), ["increasedShares"], "전환등 증가주식수가 필요합니다 (상증령 §30⑤1)");
-        if (data.isListed) need(pos(data.listedMarketAvg), ["listedMarketAvg"], "전환일 전후 2개월 종가평균이 필요합니다 (상증령 §30⑤1 단서)");
+        if (data.isListed) need(pos(data.listedMarketAvg), ["listedMarketAvg"], "전환일 이후 2개월 종가평균이 필요합니다 (상증령 §30⑤1 단서)");
       }
       if (ct === "conversion_reverse")
         need(pos(data.relatedPreRatio?.numer), ["relatedPreRatio"], "특수관계인 전환 전 지분비율이 필요합니다 (상증령 §30①3)");

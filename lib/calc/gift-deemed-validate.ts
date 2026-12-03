@@ -429,7 +429,7 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
         if (parseAmount(form.cbConversionPrice) <= 0) return "1주당 전환가액등을 입력하세요";
         if (parseAmount(form.cbIncreasedShares) <= 0) return "전환등 증가주식수를 입력하세요";
         // 상장 Min/Max 단서 — 종가평균 필요. creditedShares는 non-required(미입력=증가주식수)
-        if (form.cbIsListed && parseAmount(form.cbListedMarketAvg) <= 0) return "전환일 전후 2개월 종가평균을 입력하세요";
+        if (form.cbIsListed && parseAmount(form.cbListedMarketAvg) <= 0) return "전환일 이후 2개월 종가평균을 입력하세요";
       }
       if (form.cbCaseType === "conversion") {
         if (form.cbAutoExcess) {

@@ -572,7 +572,7 @@ export interface ConvertibleBondInput {
   increasedShares?: number; // 전환등 증가주식수 (㉡ §30⑤1 가중평균 분모/분자)
   creditedShares?: number; // 교부받은 주식수=이익승수 (미입력=increasedShares; ④⑥ 전부 / ⑤ 초과분)
   isListed?: boolean; // 주권상장법인 — §30⑤1 단서 Min(가나다)/Max(라목)
-  listedMarketAvg?: number; // 전환일 전후 2개월 종가평균(㉠) — 상장 Min/Max용
+  listedMarketAvg?: number; // 전환일 이후 2개월 종가평균(㉠) — 상장 Min/Max용
   interestLoss?: number; // 이자손실분 (시행규칙 §10의2) — 최종값(초과분 안분 포함, 엔진 재안분 금지). conversion 차감
   acquisitionGainPrior?: number; // §30①1호 이익(인수 시 기과세분) — conversion 차감
   bondTransferGainForCap?: number; // 전환가능기간 전환사채 양도차익(양도가−취득가) — Min cap 한도 (영§30①2 단서)
