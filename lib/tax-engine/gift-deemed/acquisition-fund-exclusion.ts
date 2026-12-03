@@ -9,7 +9,7 @@ import type { AcquisitionFundPresumptionInput } from "./types";
 type AgeBand = "under30" | "age30to39" | "age40plus";
 type Category = "house" | "other" | "debt" | "total";
 
-/** 원문 표는 이미지다 — 수치는 세무 교재의 「증여추정배제기준」 표(2020.7.20. 개정)를 옮겼다 */
+/** 사무처리규정 §42① 【증여추정배제기준】(훈령 제2760호) — 12칸을 2026-12-03 법제처 원문 화면과 대조했다 */
 const LIMITS: Record<AgeBand, Record<Category, number>> = {
   under30: { house: 50_000_000, other: 50_000_000, debt: 50_000_000, total: 100_000_000 },
   age30to39: { house: 150_000_000, other: 50_000_000, debt: 50_000_000, total: 200_000_000 },
