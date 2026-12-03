@@ -118,9 +118,9 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
     ...(refundTaxEstimate !== undefined
       ? [
           {
-            label: "환급세액 추정 (당초 납부 증여세 × (당초 과세가액 − 정산기준일 가액) ÷ 당초 과세가액)",
+            label: "환급세액 추정 (당초 납부 증여세 × 하락률)",
             amount: refundTaxEstimate,
-            note: "추정 — 법령에 환급액 계산식이 없어 국세청 2016 주식변동실무해설 p.85 비례식을 적용. 집행기준 원문 확인 필요",
+            note: "추정 — 하락률은 (당초 과세가액 − 정산기준일 가액)을 당초 과세가액으로 나눈 값. 법령에 환급액 계산식이 없어 국세청 2016 주식변동실무해설 p.85 비례식을 적용. 집행기준 원문 확인 필요",
           },
         ]
       : []),

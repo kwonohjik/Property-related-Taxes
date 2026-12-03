@@ -92,7 +92,7 @@ export function DeemedGiftResultView({
         )}
         {isRefund && result.refundTaxEstimate !== undefined && (
           <p className="mt-1 text-xs text-blue-700 dark:text-blue-300" data-testid="deemed-result-refund-tax">
-            환급세액 추정 {formatKRW(result.refundTaxEstimate)} — 법령에 환급액 계산식이 없어 교재 비례식(당초 증여세 × (당초 과세가액 − 정산기준일 가액) ÷ 당초 과세가액)으로 추정한 값입니다. 집행기준 원문 확인 필요.
+            환급세액 추정 {formatKRW(result.refundTaxEstimate)} — 법령에 환급액 계산식이 없어 교재 비례식(당초 증여세에 하락률을 곱함 — 하락률은 당초 과세가액에서 정산기준일 가액을 뺀 금액을 당초 과세가액으로 나눈 값)으로 추정한 값입니다. 집행기준 원문 확인 필요.
           </p>
         )}
 
