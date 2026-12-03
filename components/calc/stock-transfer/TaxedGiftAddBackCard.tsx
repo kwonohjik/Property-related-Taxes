@@ -76,6 +76,15 @@ export function TaxedGiftAddBackCard({ form, onChange }: Props) {
             }))}
           />
         </FieldCard>
+        {form.taxedGiftProvision === "other" && (
+          <ToneCard tone="amber">
+            <p className="text-xs" data-testid="tg163-other-relevance-notice">
+              서울고등법원 2025누6217(2025.11.28.)은 그 증여세가 양도자산의 취득이나 가치증가분과 관련된 것인지에 따라 1호 적용 여부를
+              판단했고, §37 부동산 무상사용이익은 취득가액에 가산하지 않았습니다(판결 확정 여부는 확인 필요) — 이 주식과 관련된 과세인지
+              확인하세요
+            </p>
+          </ToneCard>
+        )}
         <FieldCard label="가산·차감" required field="taxedGiftDirection">
           <RadioCardGroup<TaxedGiftDirection>
             name="taxedGiftDirection"
