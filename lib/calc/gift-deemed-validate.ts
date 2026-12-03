@@ -211,12 +211,16 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
         //   「… 인수한 신주수 ÷ (그 신주수를 포함하는 총수)」 형태라 분자 ≤ 분모가 법문상 자명하다.
         if (numer > denom) return "특수관계인이 인수한 신주수가 분모 신주수를 초과합니다";
         // 3-B — **나목 한정** 하한. §29②4호의 분모는 「증자전의 지분비율대로 균등하게 증자하는
-        //   경우의 증자 주식총수」라 실권주 소멸분을 포함하므로 실제 증가주식수 **이상**이다.
+        //   경우의 증자 주식총수」다. 나목은 실권주를 배정하지 않으므로 그 총수 = 실제 증가주식수 +
+        //   실권주 총수이고, 실권주 총수 ≥ 이 수증자(포기한 주주)의 실권주수다 ⇒ 분모 ≥ 증자 주식수 + 실권주수.
+        //   교재 사례5(정답 225,000,000): 증자 주식수에 발행 예정 100,000(→180,000,000)이나 분모에
+        //   실제 증가 60,000(→375,000,000)을 넣는 오입력을 막는다. 실권주 총수 40,000을 실권주수에
+        //   넣는 오입력(100,000 = 60,000 + 40,000)은 등식이라 못 막는다 — 라벨·안내가 맡는다.
         //   ⚠️ 다·라목(§29②5호)에 걸면 안 된다 — 그 분모는 「주주가 아닌 자에게 배정된 신주 및
         //      … 초과하여 인수한 신주의 총수」로 증가주식수의 **부분집합**이라 더 작은 것이 정상이다
         //      (anchor `[CI-HIGH-TPE]`가 denom 40,000 < issued 50,000을 법정 정답으로 고정한다).
-        if (form.ciSubType === "no_realloc" && denom < parseAmount(form.ciIssuedShares))
-          return "분모(균등증자 가정 증자 주식총수)는 증자 주식수보다 작을 수 없습니다";
+        if (form.ciSubType === "no_realloc" && denom < parseAmount(form.ciIssuedShares) + parseAmount(form.ciForfeitedShares))
+          return "분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
       }
       // 저가 나목 §29②2호 다목 — 세 인자 중 하나만 비어도 엔진이 종전(가중 없음) 동작으로
       //   되돌아가 **과다과세**가 되므로, 부분 입력을 통과시키지 않는다.
@@ -404,6 +408,14 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
           return "전환 시점 특수관계인이 인수한 신주수가 분모 신주수를 초과합니다";
         if (parseAmount(form.csIssueRelatedAcquiredShares) > parseAmount(form.csIssueRatioDenomShares))
           return "발행 시점 특수관계인이 인수한 신주수가 분모 신주수를 초과합니다";
+        // 고가 나목 하한 — 증자(capital_increase) 분기와 같은 항등식. ⑫(`refineCapitalIncrease`)는
+        //   두 시점에 같은 규칙을 걸고 있으므로 여기도 시점마다 건다(⑧↔⑫ 정합).
+        if (form.csDirection === "high" && form.csSubType === "no_realloc") {
+          if (parseAmount(form.csConvRatioDenomShares) < parseAmount(form.csConvIssuedShares) + parseAmount(form.csConvForfeitedShares))
+            return "전환 시점 분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
+          if (parseAmount(form.csIssueRatioDenomShares) < parseAmount(form.csIssueIssuedShares) + parseAmount(form.csIssueForfeitedShares))
+            return "발행 시점 분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
+        }
       }
       // #25 — 발행일은 §39①3호 적용 요건이다(「상증법」 법률 제14388호 부칙 §5② — 2017.1.1. 이후 발행분).
       //   엔진은 미입력을 「적용」으로 읽으므로(leaf 호환) UI 경로에서는 여기서 막아야 판정이 성립한다.

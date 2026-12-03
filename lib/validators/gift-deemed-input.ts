@@ -258,6 +258,7 @@ function refineCapitalIncrease(
     direction?: "low" | "high";
     subType?: "forfeited_realloc" | "third_party" | "excess" | "no_realloc";
     issuedShares: number;
+    forfeitedShares: number;
     relatedAcquiredShares?: number;
     ratioDenomShares?: number;
     isListed?: boolean;
@@ -277,13 +278,20 @@ function refineCapitalIncrease(
       message: "특수관계인이 인수한 신주수가 분모 신주수를 초과할 수 없습니다",
     });
   }
-  // 3-B — **나목 한정** 하한. §29②4호 분모는 균등증자 가정 총수라 실제 증가주식수 이상이다.
+  // 3-B — **나목 한정** 하한. §29②4호 분모(균등증자 가정 총수) = 실제 증가주식수 + 실권주 총수
+  //   ≥ 실제 증가주식수 + 이 수증자의 실권주수(⑧ `gift-deemed-validate.ts`와 같은 항등식).
   //   ⚠️ 다·라목(§29②5호) 분모는 증가주식수의 부분집합이므로 걸면 안 된다.
-  if (val.direction === "high" && val.subType === "no_realloc" && denom != null && denom > 0 && denom < val.issuedShares) {
+  if (
+    val.direction === "high" &&
+    val.subType === "no_realloc" &&
+    denom != null &&
+    denom > 0 &&
+    denom < val.issuedShares + val.forfeitedShares
+  ) {
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["ratioDenomShares"],
-      message: "분모(균등증자 가정 증자 주식총수)는 증자 주식수보다 작을 수 없습니다",
+      message: "분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다",
     });
   }
   // 3-C·3-D — 상장이면 「상증령」§29②1가·3나 단서의 종가평균이 필요하다. 없으면 엔진이
