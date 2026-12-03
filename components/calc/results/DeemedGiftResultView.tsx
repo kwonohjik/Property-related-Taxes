@@ -87,7 +87,7 @@ export function DeemedGiftResultView({
         </div>
         {isRefund && (
           <p className="mt-2 text-xs text-blue-700 dark:text-blue-300" data-testid="deemed-result-refund-notice">
-            정산기준일 가액이 당초 증여세 과세가액보다 하락하여 그 차액이 기준금액 이상입니다. 당초 납부한 증여세액을 경정청구로 환급받을 수 있습니다 (§41의3④ 단서).
+            정산기준일 가액이 당초 증여세 과세가액보다 하락하여 그 차액이 기준금액 이상입니다. 당초 납부한 증여세액을 경정청구로 환급받을 수 있습니다 ({result.legalBasis === GIFT.MERGER_LISTING_GAIN ? `${GIFT.MERGER_LISTING_GAIN_SETTLEMENT} 준용 §41의3④ 단서` : "§41의3④ 단서"}).
           </p>
         )}
 

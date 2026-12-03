@@ -15,6 +15,8 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
+import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import { KiwoomValuationAutoFetchButton } from "@/components/calc/KiwoomValuationAutoFetchButton";
 import { ExcessShareholderTable } from "./ExcessShareholderTable";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
@@ -30,6 +32,9 @@ type Props = { form: DeemedFormState; set: SetFn };
 export function ExcessDividendFields({ form, set }: Props) {
   const incomeTaxMode = form.edIncomeTaxMode;
   const edRelatedRows = (form.edShareholders ?? []).filter((r) => r.role === "related_party");
+  const edDate = toOptionalDate(form.giftDate);
+  const edContextRequired =
+    !!edDate && excessDividendNeedsGiftContext(edDate, form.edShareholders ?? [], form.edTargetDoneeId);
 
   return (
     <div className="space-y-3">
@@ -158,7 +163,15 @@ export function ExcessDividendFields({ form, set }: Props) {
       </ToneCard>
 
       {/* ── 섹션 4: 증여세 계산 맥락 (giftTaxContext) — 정산·구법 결과 표시용 ── */}
-      <ToneCard tone="violet" sectionNum="3" title="증여자와의 관계 (선택 — 입력 시 정산·구법 세액 추가 표시)">
+      <ToneCard
+        tone="violet"
+        sectionNum="3"
+        title={
+          edContextRequired
+            ? "증여자와의 관계 (필수 — 2020.12.31. 이전 배당은 과세 여부 판정에 필요)"
+            : "증여자와의 관계 (선택 — 입력 시 정산·구법 세액 추가 표시)"
+        }
+      >
         <RadioCardGroup
           name="ed-donor-relationship"
           tone="violet"

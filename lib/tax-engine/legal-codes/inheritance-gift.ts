@@ -277,6 +277,8 @@ export const GIFT = {
   EXCESS_DIVIDEND_AUTO_COMPUTE: "상증령 §31의2②",
   LISTING_GAIN: "상증법 §41의3",
   MERGER_LISTING_GAIN: "상증법 §41의5",
+  /** 상증법 §41의5② — §41의3③~⑨ 준용(「상장일」→「합병등기일」) — 합병상장이익 정산·환급의 근거 */
+  MERGER_LISTING_GAIN_SETTLEMENT: "상증법 §41의5②",
   PROPERTY_SERVICE_USE: "상증법 §42",
   ORG_CHANGE: "상증법 §42의2",
   VALUE_INCREASE: "상증법 §42의3",

@@ -26,6 +26,24 @@ import type {
   ShareholderDividend,
 } from "./types";
 
+/** 현행(과세표준차감) 시행일 — 이 날 전 증여분은 종전 규정(법률 제17654호 부칙 §6) */
+const CURRENT_METHOD_FROM = new Date("2021-01-01");
+
+/**
+ * 구법 §41의2③은 증여세액과 소득세 상당액을 비교해야 과세 여부가 정해진다 — 증여자 관계가 필수다(⑧·⑫ 공용).
+ * 계산 대상이 영리법인이면 납세의무자가 아니라 비교 자체가 없다.
+ */
+export function excessDividendNeedsGiftContext(
+  dividendDate: Date,
+  shareholders: { id: string; role: string; isForProfitCorp?: boolean }[],
+  targetDoneeId?: string,
+): boolean {
+  if (dividendDate >= CURRENT_METHOD_FROM) return false;
+  const related = shareholders.filter((s) => s.role === "related_party");
+  const picked = related.find((s) => s.id === targetDoneeId);
+  return picked ? !picked.isForProfitCorp : related.some((s) => !s.isForProfitCorp);
+}
+
 // ──────────────────────────────────────────────────────────────
 // 공개 진입점
 // ──────────────────────────────────────────────────────────────
@@ -33,7 +51,7 @@ import type {
 /**
  * §41의2 초과배당 메인 계산.
  * 시기 분기: dividendDate >= 2021-01-01 → 현행(과세표준차감)
- *            dividendDate < 2021-01-01  → 구법(산출세액공제, settlement 필요)
+ *            dividendDate < 2021-01-01  → 구법(산출세액공제 · 증여세액 < 소득세 상당액이면 미적용)
  */
 export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftResult {
   const { shareholders, dividendDate, incomeTaxMode } = input;
@@ -76,7 +94,7 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
   const incomeTaxResult = computeIncomeTaxEquivalent(input, excessDividendAmount, dividendDate);
 
   // ③ 시기 분기 — 현행(2021~) vs 구법(2018~2020)
-  const isCurrentMethod = dividendDate >= new Date("2021-01-01");
+  const isCurrentMethod = dividendDate >= CURRENT_METHOD_FROM;
   const taxMethod: ExcessDividendDetail["taxMethod"] = isCurrentMethod
     ? "current_deduction_from_base"
     : "legacy_credit_from_tax";
@@ -91,8 +109,6 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
     // 구법: 과세표준 = 초과배당금액 전액 (소득세 미차감)
     deemedGiftValue = excessDividendAmount;
   }
-
-  const applied = deemedGiftValue > 0 && !targetIsForProfitCorp;
 
   // ⑤ 정산 2-pass (현행 + giftTaxContext 제공 시) — settlement 파일에서 처리
   let settlementResult: ExcessDividendDetail["settlement"] = undefined;
@@ -119,6 +135,10 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
     }
   }
 
+  const belowIncomeTax = legacyCreditResult?.isBelowIncomeTax === true;
+  const excluded = targetIsForProfitCorp || belowIncomeTax;
+  const applied = deemedGiftValue > 0 && !excluded;
+
   // ⑥ 결과 조립
   const detail: ExcessDividendDetail = {
     ...amountDetail,
@@ -129,8 +149,9 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
     taxMethod,
     settlement: settlementResult,
     legacyCredit: legacyCreditResult,
-    // §47② 합산배제 안내는 「초과배당금액 ≤ 소득세 상당액」일 때뿐 — 영리법인 제외와 섞지 않는다
-    isAggregationExcluded: deemedGiftValue <= 0,
+    // §47② 합산배제 안내는 소득세와의 비교로 §41의2가 빠질 때뿐(현행: 초과배당금액 ≤ 소득세 상당액 ·
+    // 구법: 증여세액 < 소득세 상당액) — 영리법인 제외와 섞지 않는다
+    isAggregationExcluded: deemedGiftValue <= 0 || belowIncomeTax,
   };
 
   const breakdown: CalculationStep[] = [
@@ -146,7 +167,7 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
     },
     {
       // 제외되면 정의어(§31① 「증여재산가액」)를 달지 않고 금액을 「제외 전」으로 남긴다(7-12와 같은 규칙)
-      label: `${targetIsForProfitCorp ? "제외 전 산출 이익" : "증여재산가액"} ${
+      label: `${excluded ? "제외 전 산출 이익" : "증여재산가액"} ${
         isCurrentMethod ? "(초과배당금액 − 소득세상당액)" : "(초과배당금액 전액, 산출세액에서 소득세 공제)"
       }`,
       amount: deemedGiftValue,
@@ -166,7 +187,9 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
       ? undefined
       : targetIsForProfitCorp
         ? FOR_PROFIT_DONEE_REASON
-        : "초과배당금액이 소득세 상당액 이하 — §47② 재차증여 합산 배제 해당",
+        : belowIncomeTax
+          ? "초과배당금액에 대한 증여세액이 소득세 상당액보다 적어 제1항을 적용하지 않습니다 (2020.12.22. 개정 전 상증법 §41의2③)"
+          : "초과배당금액이 소득세 상당액 이하 — §47② 재차증여 합산 배제 해당",
     legalBasis: GIFT.EXCESS_DIVIDEND,
     thresholdEcho: {
       excessDividendAmount,
