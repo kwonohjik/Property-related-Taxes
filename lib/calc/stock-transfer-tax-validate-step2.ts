@@ -59,6 +59,7 @@ import { isPostListingAccrualToggleEffective } from "./stock-transfer-81-4-accru
 import { isPriorBizYearMonthsOutOfRange } from "./stock-transfer-81-4-accrual";
 import { PRIOR_BIZ_YEAR_MONTHS_RANGE_MESSAGE } from "./stock-transfer-81-4-accrual";
 import { deemedProfit453FormIssue } from "./stock-deemed-profit-45-3-form";
+import { validateStockTaxedGift } from "./stock-taxed-gift-163-10-form";
 
 
 
@@ -266,6 +267,8 @@ export function validateStep2Domestic(form: StockTransferFormData): StockValidat
     // §45의3~§45의5 증여의제이익 가산(영 §163⑩1호) — 카드가 보이고 켜졌을 때만, 엔진과 같은 판정
     const dp453 = deemedProfit453FormIssue(form);
     if (dp453) errors.push({ field: dp453.path, message: dp453.message, severity: "error" });
+    // 과세받은 증여재산가액 가산·차감(영 §163⑩1호) — 카드가 보이고 켜졌을 때만, ⑫·엔진과 같은 판정
+    errors.push(...validateStockTaxedGift(form));
   } else if (acquisitionMode === "estimated") {
     const isListed = ["kospi", "kosdaq", "konex"].includes(form.marketType);
     if (isListed) {

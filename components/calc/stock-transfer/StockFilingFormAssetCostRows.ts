@@ -44,7 +44,7 @@ export interface FilingRowCtx {
  * [A]~[D] 구간(01~17행)을 `rows` 에 밀어 넣는다.
  *
  * @returns `hasPriorAggregation` — [C]·[D] 와 행 수 가드가 함께 쓰는 판정.
- *          `relatedPartyRowCount` — 07-3·11-3(특수관계인 가격 조정 부기)·11-4(§163⑩1호 증여의제이익 가산) 중 실제로 push 한 행 수(행 수 가드가 그대로 쓴다).
+ *          `relatedPartyRowCount` — 07-3·11-3(특수관계인 가격 조정 부기)·11-4(§163⑩1호 증여의제이익 가산)·11-5(§163⑩1호 증여재산가액 가산·차감) 중 실제로 push 한 행 수(행 수 가드가 그대로 쓴다).
  */
 export function pushAssetAndCostRows(
   rows: RowDef[],
@@ -297,6 +297,22 @@ export function pushAssetAndCostRows(
     });
   }
 
+  // 11-5 — 과세받은 증여재산가액 중 양도분(영 §163⑩1호) 부기. 차감은 음수. 다건 표시는 11-4와 같은 규약
+  const tg163 =
+    result.taxedGiftAdjustmentDetail !== undefined ||
+    (aggregate?.items.some((r) => r.taxedGiftAdjustmentDetail !== undefined) ?? false);
+  if (tg163) {
+    rows.push({
+      label: "11-5.  증여재산가액 가산·차감 (시행령 §163⑩1호)",
+      values: val(
+        result.taxedGiftAdjustmentDetail?.signedDelta ?? null,
+        (agg) => agg.items.reduce((s, r) => s + (r.taxedGiftAdjustmentDetail?.signedDelta ?? 0), 0),
+        (item) => item.taxedGiftAdjustmentDetail?.signedDelta ?? null,
+      ),
+      indent: true,
+    });
+  }
+
   // 12~13. 환산취득가액 산식(영 §176의2②1호) — 분자·분모 (모두 **1주당**)
   //
   // 종전에는 「12. 환산 base (취득기준시가)」 한 줄에 **총액**을 보여줬다. 라벨이 「환산…」으로
@@ -426,5 +442,6 @@ export function pushAssetAndCostRows(
     separatorAfter: true,
   });
 
-  return { hasPriorAggregation, relatedPartyRowCount: (rpSale?.applied ? 1 : 0) + (rpPurchase?.applied ? 1 : 0) + (dp453 ? 1 : 0) };
+  const relatedPartyRowCount = (rpSale?.applied ? 1 : 0) + (rpPurchase?.applied ? 1 : 0) + (dp453 ? 1 : 0) + (tg163 ? 1 : 0);
+  return { hasPriorAggregation, relatedPartyRowCount };
 }

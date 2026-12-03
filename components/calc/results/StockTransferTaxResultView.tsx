@@ -44,6 +44,7 @@ import { LotCapitalAdjustmentsCard } from "@/components/calc/results/LotCapitalA
 import { PostListingDetailCard } from "@/components/calc/results/PostListingDetailCard";
 import { StockRelatedPartyPriceResultCard } from "@/components/calc/results/StockRelatedPartyPriceResultCard";
 import { StockDeemedProfit453ResultCard } from "@/components/calc/results/StockDeemedProfit453ResultCard";
+import { StockTaxedGiftResultCard } from "@/components/calc/results/StockTaxedGiftResultCard";
 import { CaseFortyNineFormulaCard } from "@/components/calc/stock-transfer/CaseFortyNineFormulaCard";
 import { SecuritiesTransactionTaxCard } from "@/components/calc/stock-transfer/SecuritiesTransactionTaxCard";
 import { CrossEngine1045Notice } from "@/components/calc/shared/CrossEngine1045Notice";
@@ -574,8 +575,9 @@ export function StockTransferTaxResultView({
 
       {/* 특수관계인 등과의 거래가액 조정 (소득세법 §96③ · 시행령 §163⑩) — 적용·확인 필요가 있을 때만 */}
       <StockRelatedPartyPriceResultCard result={result} />
-      {/* 증여의제이익 취득가액 가산 (시행령 §163⑩1호) — 입력했을 때만 */}
+      {/* 증여의제이익 가산 · 과세받은 증여재산가액 가산·차감 (시행령 §163⑩1호) — 입력했을 때만 */}
       <StockDeemedProfit453ResultCard result={result} />
+      <StockTaxedGiftResultCard result={result} />
       </PrintSection>
 
       {/* ── 상세 분해·판정 (환산·누진·매매·자본·가산세·보유기간·로트·취득후상장·사례49·대주주) ── */}

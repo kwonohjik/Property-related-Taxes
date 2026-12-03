@@ -118,6 +118,8 @@ export function buildEngineInput(coerced: Record<string, unknown>): StockTransfe
     // ⑭ §163⑩1호 증여의제이익 가산 — 누락 시 가산 없이 조용히 계산된다
     deemedProfit453: coerced.deemedProfit453 as number | undefined,
     deemedProfit453HeldShares: coerced.deemedProfit453HeldShares as number | undefined,
+    // ⑭ §163⑩1호 과세받은 증여재산가액 가산·차감 — 객체 통째(Date 없음). 누락 시 가감 없이 조용히 계산된다
+    taxedGiftAdjustment: coerced.taxedGiftAdjustment as StockTransferInput["taxedGiftAdjustment"],
     transferDatePriceAvg1Month: coerced.transferDatePriceAvg1Month as number | undefined,
     acquisitionDatePriceAvg1Month: coerced.acquisitionDatePriceAvg1Month as number | undefined,
     transferStdInputMode: coerced.transferStdInputMode as "direct" | "daily" | undefined,
