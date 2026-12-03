@@ -337,6 +337,35 @@ describe("증여의제 ⑫ — 엔진이 필요로 하는 값 (2차 #19~#32)", (
     }
   });
 
+  // 시점별 특수관계 토글(사용자 결정 2026-12-03) — OFF 시점은 특수관계 전용 칸이 없어도 200이고, 결과는
+  //   그 시점 이익 0 + 새 사유다. ⑫가 플래그를 strip하면 아래 금액·사유가 깨진다(누락 가드).
+  it("#31 전환주식 시점별 특수관계 OFF — 칸 누락 200 · 금액 = 그 시점 이익 0 · ON이면 400", async () => {
+    const strip = (leg: Record<string, unknown>) => {
+      const { relatedAcquiredShares: _a, ratioDenomShares: _b, equalIssueShares: _c, postIssueSubscriberRatio: _d, ...rest } = leg;
+      return rest;
+    };
+    for (const [base, leg, flag] of [[CS_HIGH, "atIssuance", "relatedAtIssuance"], [CS_HIGH_GA, "atConversion", "relatedAtConversion"], [CS_NR, "atIssuance", "relatedAtIssuance"]] as const) {
+      const zero = await post({ ...base, [leg]: { ...base[leg], relatedAcquiredShares: 0 } });
+      const off = await post({ ...base, [flag]: false, [leg]: strip(base[leg]) });
+      expect(off.status, JSON.stringify(off.json).slice(0, 300)).toBe(200);
+      const label = leg === "atIssuance" ? "발행" : "전환";
+      const note = off.json.result.breakdown[leg === "atIssuance" ? 2 : 1].note;
+      expect(note).toMatch(new RegExp(`${label} 시점 특수관계 없음`));
+      // 칸을 다 뺀 OFF 결과가 동반 칸을 채운 rel=0 결과 이상이어야 한다 — 플래그 경로는 fallback 부풀림이 없다
+      if (leg === "atIssuance") expect(off.json.result.deemedGiftValue).toBe(zero.json.result.deemedGiftValue);
+      else expect(off.json.result.deemedGiftValue).toBe(0);
+      const on = await post({ ...base, [flag]: true, [leg]: strip(base[leg]) });
+      expect(on.status).toBe(400);
+    }
+  });
+
+  it("#31 비의존 갈래(저가 가목)에 stale false — 요구를 풀지 않고 계산에도 영향 없음", async () => {
+    const r = await post({ ...CS, relatedAtIssuance: false, relatedAtConversion: false });
+    const base = await post(CS);
+    expect(r.status).toBe(200);
+    expect(r.json.result.deemedGiftValue).toBe(base.json.result.deemedGiftValue);
+  });
+
   it("#29 정산 — 관계가 있으면 정산 결과가 나온다 (종전 관계 없이 보내면 결과 소실)", async () => {
     const r = await post(ED_SETTLE);
     expect(r.json.result.excessDividendDetail.settlement.settlementDue).toBe(7_760_000);

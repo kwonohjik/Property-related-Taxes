@@ -262,6 +262,27 @@ describe("[G3-D] IG-018 — 전환주식은 한 시점만 비어도 결과가 �
         ciNewPrice: "12000", ciIssuedShares: "5000", ciForfeitedShares: "1000", ciRelatedAcquiredShares: "0", ciRatioDenomShares: "100" })),
     ).toBe("특수관계인이 인수한 신주수를 입력하세요");
   });
+
+  // 시점별 특수관계 토글(사용자 결정 2026-12-03) — 「없음」 시점은 특수관계 전용 칸을 요구하지 않는다.
+  //   ON 시점은 종전 규칙 그대로(D-1·D-2·D-8 메시지 회귀 방지). 비의존 갈래의 stale false는 아무것도 풀지 않는다.
+  const highBlank = { ...base, csConvRatioDenomShares: "100", csConvRelatedAcquiredShares: "50", csIssueRatioDenomShares: "", csIssueRelatedAcquiredShares: "" };
+  const lowIssueBlank = { ...lowNr, csIssueEqualIssueShares: "", csIssueRelatedAcquiredShares: "", csIssuePostHeldShares: "", csIssuePostTotalShares: "" };
+  it.each([
+    ["고가 다목 발행 OFF · 분자·분모 공란", { ...highBlank, csIssueHasRelated: false }],
+    ["고가 다목 발행 OFF · 분자 > 분모 stale", { ...highBlank, csIssueHasRelated: false, csIssueRatioDenomShares: "10", csIssueRelatedAcquiredShares: "50" }],
+    ["고가 나목 발행 OFF · 하한 위반 stale", { ...highBlank, csSubType: "no_realloc" as const, csConvRatioDenomShares: "6000", csIssueHasRelated: false, csIssueRatioDenomShares: "1" }],
+    ["저가 나목 발행 OFF · 네 칸 공란", { ...lowIssueBlank, csIssueHasRelated: false }],
+    ["고가 다목 전환 OFF · 분자·분모 공란", { ...base, ...numer, csIssueRatioDenomShares: "100", csConvRatioDenomShares: "", csConvRelatedAcquiredShares: "", csConvHasRelated: false }],
+  ])("D-10: %s → 통과", (_l, form) => {
+    expect(validateDeemedInput(D(form))).toBeNull();
+  });
+  it("D-10: ON 시점은 그대로 막는다 — 발행 OFF여도 전환 시점 공란은 차단", () => {
+    expect(validateDeemedInput(D({ ...highBlank, csIssueHasRelated: false, csConvRatioDenomShares: "" }))).toBe("전환 시점 분모 신주수를 입력하세요");
+    expect(validateDeemedInput(D({ ...lowIssueBlank, csIssueHasRelated: true }))).toBe("발행 시점 균등증자 가정 증가주식수를 입력하세요");
+  });
+  it("D-10: OFF여도 실권주수·인수가액 등 특수관계 아닌 칸은 그대로 필수 (Q-9 범위 가)", () => {
+    expect(validateDeemedInput(D({ ...highBlank, csIssueHasRelated: false, csIssueForfeitedShares: "" }))).toMatch(/발행 시점 .*입력하세요/);
+  });
 });
 
 // ════════════════════════════════════════════════════

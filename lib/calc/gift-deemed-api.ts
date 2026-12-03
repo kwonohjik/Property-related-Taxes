@@ -23,6 +23,7 @@ import {
 /** 폼 상태 → 와이어 입력 (단건 의제 + 증자 cap-table은 캐스트 — route가 Zod 재검증 후 dispatch) */
 import { buildPhase3DeemedInput } from "./gift-deemed-api-phase3";
 import { commonForProfitDoneeGateApplies } from "@/lib/tax-engine/gift-deemed/taxpayer-gate";
+import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
 import { sameClauseGainsFor, rowPriorSameClauseGain, sameClauseFields } from "./gift-deemed-43-2";
 
 
@@ -556,7 +557,13 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
       const { needsRatio, needsLowDanmok } = capitalRatioNeeds(form.csDirection, form.csSubType);
       // 전환주식은 시점마다 적용법이 다르다 — 전환 시점은 증여일(§29①2호 「전환한 날」),
       //   발행 시점은 「전환주식 발행 당시」(§29②6호 나목)다. 한 날짜를 양쪽에 쓰면 안 된다.
-      const side = (k: { prePrice: string; preShares: string; newPrice: string; issuedShares: string; forfeitedShares: string; relatedAcquired: string; ratioDenom: string; equalIssue: string; postHeld: string; postTotal: string; asOf: string; isListed: boolean; listedMarketAvg: string; allocationMethod: DeemedFormState["ciAllocationMethod"] }) => ({
+      // 시점별 특수관계(사용자 결정 2026-12-03) — 엔진과 같은 술어로만 OFF가 듣는다. OFF 시점은 특수관계
+      //   전용 칸을 보내지 않는다: 숨겨진 stale 값이 ⑫ 분자≤분모·나목 하한에 걸려 400이 나지 않게.
+      const legOff = (hasRelated: boolean) =>
+        !hasRelated && capitalBranchNeedsRelatedParty(form.csDirection, form.csSubType);
+      const convOff = legOff(form.csConvHasRelated);
+      const issueOff = legOff(form.csIssueHasRelated);
+      const side = (k: { off: boolean; prePrice: string; preShares: string; newPrice: string; issuedShares: string; forfeitedShares: string; relatedAcquired: string; ratioDenom: string; equalIssue: string; postHeld: string; postTotal: string; asOf: string; isListed: boolean; listedMarketAvg: string; allocationMethod: DeemedFormState["ciAllocationMethod"] }) => ({
         direction: form.csDirection,
         subType: form.csSubType,
         giftDate: toOptionalDate(k.asOf || undefined),
@@ -565,12 +572,12 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
         newSharePrice: parseAmount(k.newPrice),
         issuedShares: parseAmount(k.issuedShares),
         forfeitedShares: parseAmount(k.forfeitedShares),
-        relatedAcquiredShares: needsRatio || needsLowDanmok ? parseAmount(k.relatedAcquired) : undefined,
-        ratioDenomShares: needsRatio ? parseAmount(k.ratioDenom) : undefined,
+        relatedAcquiredShares: !k.off && (needsRatio || needsLowDanmok) ? parseAmount(k.relatedAcquired) : undefined,
+        ratioDenomShares: !k.off && needsRatio ? parseAmount(k.ratioDenom) : undefined,
         equalIssueShares:
-          needsLowDanmok && parseAmount(k.equalIssue) > 0 ? parseAmount(k.equalIssue) : undefined,
+          !k.off && needsLowDanmok && parseAmount(k.equalIssue) > 0 ? parseAmount(k.equalIssue) : undefined,
         postIssueSubscriberRatio:
-          needsLowDanmok && parseAmount(k.postTotal) > 0
+          !k.off && needsLowDanmok && parseAmount(k.postTotal) > 0
             ? { numer: parseAmount(k.postHeld), denom: parseAmount(k.postTotal) }
             : undefined,
         // §29②6이 §29②1~5를 상속하므로 시점별로 단서가 각각 걸린다
@@ -586,10 +593,12 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
       });
       return {
         type: "convertible_stock",
-        atConversion: side({ prePrice: form.csConvPrePrice, preShares: form.csConvPreShares, newPrice: form.csConvNewPrice, issuedShares: form.csConvIssuedShares, forfeitedShares: form.csConvForfeitedShares, relatedAcquired: form.csConvRelatedAcquiredShares, ratioDenom: form.csConvRatioDenomShares, equalIssue: form.csConvEqualIssueShares, postHeld: form.csConvPostHeldShares, postTotal: form.csConvPostTotalShares, asOf: form.giftDate, isListed: form.csConvIsListed, listedMarketAvg: form.csConvListedMarketAvg, allocationMethod: form.csConvAllocationMethod }),
+        ...(convOff ? { relatedAtConversion: false } : {}),
+        ...(issueOff ? { relatedAtIssuance: false } : {}),
+        atConversion: side({ off: convOff, prePrice: form.csConvPrePrice, preShares: form.csConvPreShares, newPrice: form.csConvNewPrice, issuedShares: form.csConvIssuedShares, forfeitedShares: form.csConvForfeitedShares, relatedAcquired: form.csConvRelatedAcquiredShares, ratioDenom: form.csConvRatioDenomShares, equalIssue: form.csConvEqualIssueShares, postHeld: form.csConvPostHeldShares, postTotal: form.csConvPostTotalShares, asOf: form.giftDate, isListed: form.csConvIsListed, listedMarketAvg: form.csConvListedMarketAvg, allocationMethod: form.csConvAllocationMethod }),
         // §29④ 인수인 매입가 — 발행 시점 leg에만, ⑤와 같은 술어(저가 다목)일 때만. 공란은 보내지 않는다.
         atIssuance: {
-          ...side({ prePrice: form.csIssuePrePrice, preShares: form.csIssuePreShares, newPrice: form.csIssueNewPrice, issuedShares: form.csIssueIssuedShares, forfeitedShares: form.csIssueForfeitedShares, relatedAcquired: form.csIssueRelatedAcquiredShares, ratioDenom: form.csIssueRatioDenomShares, equalIssue: form.csIssueEqualIssueShares, postHeld: form.csIssuePostHeldShares, postTotal: form.csIssuePostTotalShares, asOf: form.csIssuanceDate, isListed: form.csIssueIsListed, listedMarketAvg: form.csIssueListedMarketAvg, allocationMethod: form.csIssueAllocationMethod }),
+          ...side({ off: issueOff, prePrice: form.csIssuePrePrice, preShares: form.csIssuePreShares, newPrice: form.csIssueNewPrice, issuedShares: form.csIssueIssuedShares, forfeitedShares: form.csIssueForfeitedShares, relatedAcquired: form.csIssueRelatedAcquiredShares, ratioDenom: form.csIssueRatioDenomShares, equalIssue: form.csIssueEqualIssueShares, postHeld: form.csIssuePostHeldShares, postTotal: form.csIssuePostTotalShares, asOf: form.csIssuanceDate, isListed: form.csIssueIsListed, listedMarketAvg: form.csIssueListedMarketAvg, allocationMethod: form.csIssueAllocationMethod }),
           underwriterAcquisitionPrice:
             !isHigh && form.csSubType === "third_party" && form.csIssueUnderwriterPrice.trim() !== ""
               ? parseAmount(form.csIssueUnderwriterPrice)

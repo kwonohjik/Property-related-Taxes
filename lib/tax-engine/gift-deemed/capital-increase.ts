@@ -100,7 +100,7 @@ export function capitalIncreaseLawDateEcho(giftDate: Date | undefined): { applie
  *         공모로 배정한 사안은 오히려 **나목 요건을 충족**한다 ⇒ 과세
  *    (anchor PO-S39-NOREALLOC-LOW·HIGH — 각 300,000,000 · 500,000,000이 0이 되던 것)
  */
-function publicOfferingExcluded(input: CapitalIncreaseInput): boolean {
+export function publicOfferingExcluded(input: CapitalIncreaseInput): boolean {
   if (input.isListed !== true) return false;
   if ((input.subType ?? "forfeited_realloc") === "no_realloc") return false;
   if (input.allocationMethod === "public_offering") return true;
