@@ -282,6 +282,21 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
           </p>
           <table className="mt-2 w-full text-sm">
             <tbody>
+              {detail.settlement.priorAggregation &&
+                (
+                  [
+                    ["합산한 10년 이내 사전증여가액 (§47②)", detail.settlement.priorAggregation.priorGiftValue],
+                    ["당초 합산 산출세액 (세대생략 할증 포함)", detail.settlement.priorAggregation.initialAggregatedTax],
+                    ["당초 기납부세액공제 (§58)", detail.settlement.priorAggregation.initialPriorTaxCredit],
+                    ["정산 합산 산출세액 (세대생략 할증 포함)", detail.settlement.priorAggregation.settlementAggregatedTax],
+                    ["정산 기납부세액공제 (§58)", detail.settlement.priorAggregation.settlementPriorTaxCredit],
+                  ] as const
+                ).map(([label, amount]) => (
+                  <tr key={label} className="border-t border-emerald-100 dark:border-emerald-900">
+                    <td className="py-1.5 pr-2 text-muted-foreground">{label}</td>
+                    <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(amount)}</td>
+                  </tr>
+                ))}
               <tr className="border-t border-emerald-100">
                 <td className="py-1.5 pr-2 text-muted-foreground">㉮ 당초 증여세액 (율표 소득세 기준)</td>
                 <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
@@ -317,6 +332,13 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
               </tr>
             </tbody>
           </table>
+          <p className="mt-2 text-xs text-amber-700 dark:text-amber-300" data-testid="ed-settlement-prior-notice">
+            {!detail.settlement.priorAggregation
+              ? "사전증여를 입력하지 않아 10년 합산(§47②) 없이 계산했습니다. 같은 증여자의 10년 이내 증여가 있으면 입력하세요 — 세액이 달라집니다."
+              : detail.settlement.priorAggregation.priorGiftValue > 0
+                ? "10년 이내 동일인 사전증여를 합산해 당초·정산 증여세를 계산했습니다 (§47②)."
+                : "입력한 사전증여는 10년이 지났거나 합계가 1천만원 미만이라 합산하지 않았습니다 (§47②)."}
+          </p>
         </div>
       )}
 

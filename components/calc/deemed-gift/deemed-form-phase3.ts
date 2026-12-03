@@ -53,7 +53,7 @@ export interface DeemedPhase3Fields {
     | "other_relative"
     | undefined;
   edPriorDeductionApplied: string; // 10년 내 기적용 공제 누계
-  edPriorGifts?: EdPriorGiftRow[]; // 구법 비교 증여세에 §47② 가산할 동일인 사전증여
+  edPriorGifts?: EdPriorGiftRow[]; // 구법 비교·현행 정산 증여세에 §47② 가산할 동일인 사전증여
   edIsGenerationSkip: boolean; // 세대생략 여부
   edIsMinorGenerationSkip: boolean; // 미성년 세대생략 할증 (§57①)
   edIsWithinFilingDeadline: boolean; // 기한내신고 예정 (신고세액공제 3%)

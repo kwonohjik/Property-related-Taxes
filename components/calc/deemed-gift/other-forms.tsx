@@ -16,6 +16,7 @@ import { ListingGainGuide } from "./ListingGainGuide";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { KiwoomValuationAutoFetchButton } from "@/components/calc/KiwoomValuationAutoFetchButton";
 import { ExcessShareholderTable } from "./ExcessShareholderTable";
@@ -37,6 +38,8 @@ export function ExcessDividendFields({ form, set }: Props) {
   const edDate = toOptionalDate(form.giftDate);
   const edContextRequired =
     !!edDate && excessDividendNeedsGiftContext(edDate, form.edShareholders ?? [], form.edTargetDoneeId);
+  const edUsesPriorGifts =
+    !!edDate && excessDividendUsesPriorGifts(edDate, form.edShareholders ?? [], form.edTargetDoneeId, form.edSettlementMode);
 
   return (
     <div className="space-y-3">
@@ -226,7 +229,7 @@ export function ExcessDividendFields({ form, set }: Props) {
               value={form.edPriorDeductionApplied}
               onChange={(v) => set({ edPriorDeductionApplied: v })}
               hint={
-                edContextRequired
+                edUsesPriorGifts
                   ? "아래에서 합산되지 않는 증여(입력하지 않은 증여·합계 1천만원 미만 사전증여)에서 이미 적용된 공제 합계액"
                   : "과거 10년 내 동일인으로부터 받은 증여에서 이미 적용된 공제 합계액"
               }
@@ -247,13 +250,6 @@ export function ExcessDividendFields({ form, set }: Props) {
                 title="미성년 세대생략 할증 (§57①)"
                 description="수증자가 미성년자이고 20억 초과인 경우 40% 할증 적용"
                 data-testid="ed-minor-generation-skip-toggle"
-              />
-            )}
-            {edContextRequired && (
-              <ExcessDividendPriorGiftRows
-                rows={form.edPriorGifts ?? []}
-                onChange={(rows) => set({ edPriorGifts: rows })}
-                needsSurcharge={excessDividendPriorNeedsSurcharge(form)}
               />
             )}
           </div>
@@ -290,6 +286,14 @@ export function ExcessDividendFields({ form, set }: Props) {
           </p>
         </div>
       </ToggleCard>
+
+      {form.edDonorRelationship && edUsesPriorGifts && (
+        <ExcessDividendPriorGiftRows
+          rows={form.edPriorGifts ?? []}
+          onChange={(rows) => set({ edPriorGifts: rows })}
+          needsSurcharge={excessDividendPriorNeedsSurcharge(form)}
+        />
+      )}
     </div>
   );
 }

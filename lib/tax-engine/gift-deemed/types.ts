@@ -133,6 +133,14 @@ export interface ExcessDividendDetail {
     settlementGiftTax: number; // ⑭ 정산 증여세액
     settlementDue: number;    // 정산 납부액 (음수=환급)
     isRefund: boolean;
+    /** §47② 10년 합산 내역 — 사전증여를 입력한 경우만 */
+    priorAggregation?: {
+      priorGiftValue: number;           // 합산한 사전증여가액 (10년 밖·1천만원 미만이면 0)
+      initialAggregatedTax: number;     // 당초 합산 산출세액 (§57 할증 포함)
+      initialPriorTaxCredit: number;    // 당초 §58 기납부세액공제
+      settlementAggregatedTax: number;  // 정산 합산 산출세액
+      settlementPriorTaxCredit: number; // 정산 §58 기납부세액공제
+    };
   };
 
   // 구법 산출세액공제 (2018~2020, giftTaxContext 제공 시)

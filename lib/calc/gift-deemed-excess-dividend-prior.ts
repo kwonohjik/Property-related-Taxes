@@ -1,5 +1,5 @@
 /**
- * §41의2 구법 사전증여 행 — ④ 변환 · ⑧ 검증 · ⑤ 표시 조건의 단일 소스.
+ * §41의2 사전증여 행(구법 비교·현행 정산) — ④ 변환 · ⑧ 검증 · ⑤ 표시 조건의 단일 소스.
  */
 import { parseAmount } from "@/lib/calc/number-parse";
 import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";

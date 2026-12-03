@@ -39,9 +39,29 @@ export function excessDividendNeedsGiftContext(
   targetDoneeId?: string,
 ): boolean {
   if (dividendDate >= CURRENT_METHOD_FROM) return false;
+  return isTargetTaxable(shareholders, targetDoneeId);
+}
+
+function isTargetTaxable(
+  shareholders: { id: string; role: string; isForProfitCorp?: boolean }[],
+  targetDoneeId?: string,
+): boolean {
   const related = shareholders.filter((s) => s.role === "related_party");
   const picked = related.find((s) => s.id === targetDoneeId);
   return picked ? !picked.isForProfitCorp : related.some((s) => !s.isForProfitCorp);
+}
+
+/**
+ * 증여의제 화면이 증여세를 계산해 §47② 사전증여를 받는 경우(④⑤⑧ 공용) — 구법의 ③ 비교, 현행의 ② 정산.
+ */
+export function excessDividendUsesPriorGifts(
+  dividendDate: Date,
+  shareholders: { id: string; role: string; isForProfitCorp?: boolean }[],
+  targetDoneeId: string | undefined,
+  hasSettlement: boolean,
+): boolean {
+  if (dividendDate >= CURRENT_METHOD_FROM && !hasSettlement) return false;
+  return isTargetTaxable(shareholders, targetDoneeId);
 }
 
 // ──────────────────────────────────────────────────────────────
