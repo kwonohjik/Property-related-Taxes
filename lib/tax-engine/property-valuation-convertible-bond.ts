@@ -17,7 +17,7 @@
 import { differenceInDays, parseISO, format } from "./utc-date";
 import { VALUATION } from "./legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
-import { resolveReceivableDiscountRate } from "./data/gift-deemed-rates";
+import { resolveConvertibleBondDiscountRate } from "./data/gift-deemed-rates";
 import { receivablePV } from "./property-valuation-receivable";
 import type {
   EstateItem,
@@ -142,7 +142,7 @@ export function evaluateConvertibleBond(item: EstateItem): PropertyValuationResu
   }
 
   // ── B. 비거래소 (§58의2②) ──
-  const rFrac = resolveReceivableDiscountRate(
+  const rFrac = resolveConvertibleBondDiscountRate(
     valDate ? format(valDate, "yyyy-MM-dd") : "2999-12-31",
   );
   const rPercent = (rFrac.numer * 100) / rFrac.denom;
