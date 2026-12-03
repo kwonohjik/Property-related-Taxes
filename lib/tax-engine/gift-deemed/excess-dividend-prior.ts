@@ -1,5 +1,5 @@
 /**
- * §41의2 초과배당 — 구법 비교 증여세의 §47② 사전증여 매핑.
+ * §41의2 초과배당 — 구법 비교·현행 정산 증여세의 §47② 사전증여 매핑.
  * 증여의제 엔진과 증여세 마법사 이관(lib/calc)이 같은 매핑을 쓴다.
  */
 import type { GiftDonorRelation, PriorGift } from "../types/inheritance-gift.types";

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * §41의2 구법(2020.12.31. 이전 배당) — 비교 증여세에 §47②로 가산할 동일인 10년 이내 사전증여.
+ * §41의2 — 증여세(구법 ③ 비교 · 현행 ② 정산)에 §47②로 가산할 동일인 10년 이내 사전증여.
  */
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";

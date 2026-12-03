@@ -88,7 +88,7 @@ export interface ShareholderDividend {
 }
 
 /**
- * 구 §41의2③(2020.12.22. 개정 전) 비교 증여세에 §47②로 가산할 동일인 사전증여 1건.
+ * §41의2 증여세(구법 ③ 비교 · 현행 ② 정산)에 §47②로 가산할 동일인 사전증여 1건.
  * 과세표준·산출세액은 그 회차 신고 값(그 회차에서 합산한 이전 증여분 포함) — §58 기납부세액공제용.
  */
 export interface ExcessDividendPriorGift {
@@ -117,7 +117,7 @@ export interface ExcessDividendGiftTaxContext {
   isMinorGenerationSkip?: boolean;
   /** 신고기한 내 신고 예정 여부 (신고세액공제 3% 적용). 기본 true. */
   isWithinFilingDeadline?: boolean;
-  /** 10년 이내 동일인 사전증여 — 2020.12.31. 이전 배당의 비교 증여세에만 쓴다 */
+  /** 10년 이내 동일인 사전증여 — 구법 비교 증여세와 현행 정산 증여세에 쓴다 */
   priorGifts?: ExcessDividendPriorGift[];
 }
 

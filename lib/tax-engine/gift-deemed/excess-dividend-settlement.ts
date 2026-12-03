@@ -2,7 +2,7 @@
  * §41의2 초과배당 — 정산 2-pass 및 구법 산출세액공제
  *
  * 단방향 의존: gift-deemed/ → gift-tax.ts (역방향 아님)
- * 현행(2021~): 율표 소득세 기준 당초 증여세 → 실제소득세 기준 정산 증여세
+ * 현행(2021~): 율표 소득세 기준 당초 증여세 → 실제소득세 기준 정산 증여세 (둘 다 §47② 합산·§57)
  * 구법(2018~2020): calcGiftTax 1회 → min(소득세상당액, 산출세액) 공제
  */
 import { calcGiftTax } from "../gift-tax";
@@ -46,11 +46,12 @@ function buildMinimalGiftTaxInput(
   return {
     giftDate: giftDateStr,
     donorRelation,
-    donor: "other", // 법인 배당 → 증여자는 법인/기타
+    // §47② 동일인 그룹 · §57 세대생략 — 증여의제 화면의 관계에서 파생
+    donor: excessDividendDonor(context),
     giftItems: [giftItem],
-    priorGiftsWithin10Years: [],
+    priorGiftsWithin10Years: toExcessDividendPriorGifts(context),
     isGenerationSkip: context.isGenerationSkip ?? false,
-    isMinorDonee: context.isMinorGenerationSkip ?? false,
+    isMinorDonee: isExcessDividendMinorDonee(context),
     deductionInput: {
       donorRelation,
       priorUsedDeduction: priorDeductionApplied,
@@ -102,6 +103,15 @@ export function runSettlement2Pass(params: {
     settlementGiftTax,
     settlementDue,
     isRefund,
+    ...(pass1Input.priorGiftsWithin10Years.length > 0 && {
+      priorAggregation: {
+        priorGiftValue: pass1Result.aggregatedGiftValue - initialDeemedValue,
+        initialAggregatedTax: pass1Result.computedTax + pass1Result.generationSkipSurcharge,
+        initialPriorTaxCredit: pass1Result.creditDetail.giftTaxCredit,
+        settlementAggregatedTax: pass2Result.computedTax + pass2Result.generationSkipSurcharge,
+        settlementPriorTaxCredit: pass2Result.creditDetail.giftTaxCredit,
+      },
+    }),
   };
 }
 
@@ -128,13 +138,7 @@ export function runLegacyCredit(params: {
   const { excessDividendAmount, incomeTaxEquivalent, dividendDate, giftTaxContext } = params;
 
   // 과세표준 = 초과배당금액 전액 (구법: 소득세 미차감)
-  const priorGifts = toExcessDividendPriorGifts(giftTaxContext);
-  const giftInput: GiftTaxInput = {
-    ...buildMinimalGiftTaxInput(excessDividendAmount, dividendDate, giftTaxContext),
-    donor: excessDividendDonor(giftTaxContext),
-    isMinorDonee: isExcessDividendMinorDonee(giftTaxContext),
-    priorGiftsWithin10Years: priorGifts,
-  };
+  const giftInput = buildMinimalGiftTaxInput(excessDividendAmount, dividendDate, giftTaxContext);
   const giftResult = calcGiftTax(giftInput);
   // ③의 증여세액은 §47② 10년 합산으로 계산하고 §58 기납부세액을 뺀다 (대법원 2024.3.12. 2022두32931)
   const aggregatedTax = giftResult.computedTax + giftResult.generationSkipSurcharge;
@@ -152,7 +156,7 @@ export function runLegacyCredit(params: {
     finalTax,
     // 구 §41의2③ — 「적은 경우에는 제1항을 적용하지 아니한다」(같으면 적용)
     isBelowIncomeTax: grossGiftTax < incomeTaxEquivalent,
-    ...(priorGifts.length > 0 && {
+    ...(giftInput.priorGiftsWithin10Years.length > 0 && {
       priorAggregation: {
         priorGiftValue: giftResult.aggregatedGiftValue - excessDividendAmount,
         aggregatedTaxBase: giftResult.taxBase,

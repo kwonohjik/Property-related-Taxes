@@ -143,7 +143,7 @@ export interface EdShareholderRow {
   isForProfitCorp?: boolean;
 }
 
-/** §41의2 구법(2020.12.31. 이전) — 10년 이내 동일인 사전증여 1행 (전부 string) */
+/** §41의2 구법 비교·현행 정산 — 10년 이내 동일인 사전증여 1행 (전부 string) */
 export interface EdPriorGiftRow {
   id: string;
   giftDate: string;

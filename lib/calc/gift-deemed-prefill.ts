@@ -124,11 +124,11 @@ function excessDividendCarry(result: DeemedGiftAnyResult) {
 }
 
 /**
- * 구법 배당에서 10년 합산한 사전증여는 마법사로도 넘긴다 — 안 넘기면 마법사가 합산 없이 ③을 다시 판정한다.
+ * 10년 합산한 사전증여는 마법사로도 넘긴다 — 안 넘기면 마법사가 합산 없이 다시 계산한다(구법은 ③ 판정까지).
  * 증여자·공제 기사용액은 합산과 같은 화면 입력에서 파생시킨다.
  */
 function excessDividendPriorFields(form: DeemedFormState, result: DeemedGiftAnyResult) {
-  if (result.type !== "excess_dividend" || !result.excessDividendDetail?.legacyCredit) return {};
+  if (result.type !== "excess_dividend") return {};
   const input = buildDeemedGiftInput(form);
   const context = input.type === "excess_dividend" ? input.giftTaxContext : undefined;
   if (!context?.priorGifts?.length) return {};
