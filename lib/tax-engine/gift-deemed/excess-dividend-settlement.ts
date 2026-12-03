@@ -140,5 +140,7 @@ export function runLegacyCredit(params: {
     grossGiftTax,
     legacyCreditAmount,
     finalTax,
+    // 구 §41의2③ — 「적은 경우에는 제1항을 적용하지 아니한다」(같으면 적용)
+    isBelowIncomeTax: grossGiftTax < incomeTaxEquivalent,
   };
 }

@@ -8,6 +8,8 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { resolveScEraExclusion } from "@/lib/tax-engine/gift-deemed/specific-corp-era";
 import { resolveRcEraExclusion } from "@/lib/tax-engine/gift-deemed/related-corp-era";
+import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { DeemedFormState, EdShareholderRow } from "@/components/calc/deemed-gift/shared";
 import { validatePriorSameClauseRows } from "./gift-deemed-43-2";
 
@@ -83,6 +85,10 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       // 단언한다 ⇒ 정산을 쓰려면 §3 관계 선택은 「선택」이 아니라 필수다.
       if (form.edSettlementMode && !form.edDonorRelationship)
         return "정산 계산에는 증여자와의 관계 선택이 필요합니다";
+      // ⑧ F8: 구법(2020.12.31. 이전) 배당 — 과세 여부 판정에 증여세액이 필요(⑫와 같은 술어)
+      const edDate = toOptionalDate(form.giftDate);
+      if (edDate && !form.edDonorRelationship && excessDividendNeedsGiftContext(edDate, edRows, form.edTargetDoneeId))
+        return "2020.12.31. 이전 배당은 과세 여부 판정에 증여자와의 관계 선택이 필요합니다";
 
       break;
     }

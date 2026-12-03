@@ -201,10 +201,14 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
           data-testid="ed-legacy-credit"
         >
           <p className="text-sm font-semibold text-violet-800 dark:text-violet-200">
-            구법 적용 — 소득세 상당액 산출세액공제 (2018~2020 배당)
+            {detail.legacyCredit.isBelowIncomeTax
+              ? "구법 적용 — 증여세액과 소득세 상당액 비교 (2020.12.31. 이전 배당)"
+              : "구법 적용 — 소득세 상당액 산출세액공제 (2018~2020 배당)"}
           </p>
           <p className="mt-1 text-xs text-muted-foreground">
-            구법(2018~2020): 소득세 상당액을 과세표준에서 차감하지 않고 산출세액에서 직접 공제합니다.
+            {detail.legacyCredit.isBelowIncomeTax
+              ? "초과배당금액에 대한 증여세액이 소득세 상당액보다 적어 제1항을 적용하지 않습니다 (2020.12.22. 개정 전 상증법 §41의2③)."
+              : "구법(2018~2020): 소득세 상당액을 과세표준에서 차감하지 않고 산출세액에서 직접 공제합니다."}
           </p>
           <table className="mt-2 w-full text-sm">
             <tbody>
@@ -214,22 +218,37 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
                   {formatKRW(detail.legacyCredit.grossGiftTax)}
                 </td>
               </tr>
-              <tr className="border-t border-violet-100">
-                <td className="py-1.5 pr-2 text-muted-foreground">
-                  소득세 상당액 공제 (산출세액과 소득세 중 작은 값)
-                </td>
-                <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                  {formatKRW(detail.legacyCredit.legacyCreditAmount)}
-                </td>
-              </tr>
-              <tr className="border-t border-violet-200 bg-violet-50 dark:bg-violet-950/40">
-                <td className="py-1.5 pr-2 font-semibold text-violet-900 dark:text-violet-200">공제 후 산출세액</td>
-                <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap font-bold text-violet-900 dark:text-violet-200">
-                  {formatKRW(detail.legacyCredit.finalTax)}
-                </td>
-              </tr>
+              {detail.legacyCredit.isBelowIncomeTax ? (
+                <tr className="border-t border-violet-100">
+                  <td className="py-1.5 pr-2 text-muted-foreground">비교 대상 소득세 상당액</td>
+                  <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
+                    {formatKRW(detail.incomeTaxEquivalent)}
+                  </td>
+                </tr>
+              ) : (
+                <>
+                  <tr className="border-t border-violet-100">
+                    <td className="py-1.5 pr-2 text-muted-foreground">
+                      소득세 상당액 공제 (산출세액과 소득세 중 작은 값)
+                    </td>
+                    <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
+                      {formatKRW(detail.legacyCredit.legacyCreditAmount)}
+                    </td>
+                  </tr>
+                  <tr className="border-t border-violet-200 bg-violet-50 dark:bg-violet-950/40">
+                    <td className="py-1.5 pr-2 font-semibold text-violet-900 dark:text-violet-200">공제 후 산출세액</td>
+                    <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap font-bold text-violet-900 dark:text-violet-200">
+                      {formatKRW(detail.legacyCredit.finalTax)}
+                    </td>
+                  </tr>
+                </>
+              )}
             </tbody>
           </table>
+          <p className="mt-2 text-xs text-amber-700 dark:text-amber-300" data-testid="ed-legacy-prior-gift-notice">
+            확인 필요 — 위 증여세액은 10년 이내 동일인 사전증여 가산(§47②)을 반영하지 않았습니다. 사전증여가 있으면
+            과세 여부와 세액이 달라질 수 있습니다.
+          </p>
         </div>
       )}
 

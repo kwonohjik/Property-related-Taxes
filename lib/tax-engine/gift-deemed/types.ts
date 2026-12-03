@@ -138,6 +138,8 @@ export interface ExcessDividendDetail {
     grossGiftTax: number;       // 할증포함 산출세액
     legacyCreditAmount: number; // min(소득세상당액, 산출세액)
     finalTax: number;           // 산출세액 − 공제액
+    /** 구 §41의2③ — 증여세액이 소득세 상당액보다 적어 제1항 미적용(과세·§47② 합산 제외) */
+    isBelowIncomeTax?: boolean;
   };
 
   // §47② 합산배제 안내

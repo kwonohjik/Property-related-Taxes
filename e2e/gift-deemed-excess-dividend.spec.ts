@@ -78,6 +78,31 @@ async function addShareholder(
 }
 
 test.describe("§41의2 초과배당 — E2E spec", () => {
+  test("구법(2019 배당): 증여세 < 소득세 상당액 → 과세 제외, 관계 미선택은 차단", async ({ page }) => {
+    // 초과배당 4억 · 소득세 상당액 134,600,000 > 증여세 60,000,000 (개정 전 §41의2③)
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2019", "6", "1");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "800000000", ratio: "50" });
+    await expect(dialog.getByText("증여자와의 관계 (필수", { exact: false })).toBeVisible();
+
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByText("과세 여부 판정에 증여자와의 관계 선택이 필요합니다").first()).toBeVisible();
+
+    if (!(await dialog.isVisible())) await page.getByTestId("deemed-type-excess_dividend").click();
+    await dialog.getByTestId("ed-rel-lineal-adult").click();
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+
+    await expect(page.getByTestId("deemed-exclusion")).toContainText("소득세 상당액보다 적어", { timeout: 15_000 });
+    await expect(page.getByTestId("ed-legacy-credit")).toContainText("60,000,000");
+    await expect(page.getByTestId("ed-legacy-credit")).toContainText("134,600,000");
+    await expect(page.getByTestId("ed-aggregation-excluded")).toBeVisible();
+  });
+
   test("주 케이스: 주주 3명 + 소득세 비과세 → 증여재산가액 63,000,000", async ({ page }) => {
     await page.goto("/calc/gift-deemed");
 
