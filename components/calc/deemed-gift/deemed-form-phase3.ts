@@ -59,6 +59,8 @@ export interface DeemedPhase3Fields {
   lgAcqValue: string;
   lgCorpGrowth: string;
   lgShares: string;
+  /** 당초 납부 증여세액 — 평가손실 환급세액 추정용(선택, §41의3④ 단서) */
+  lgOriginalGiftTax: string;
   // 령§31의3⑤ 기업가치 자동계산 (direct=직접입력 / auto=월수산식)
   lgCorpGrowthMode: "direct" | "auto";
   lgTotalNetIncome: string; // 사업연도별 1주당 순손익 합계
@@ -212,6 +214,7 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   lgAcqValue: "",
   lgCorpGrowth: "",
   lgShares: "",
+  lgOriginalGiftTax: "",
   lgCorpGrowthMode: "direct",
   lgTotalNetIncome: "",
   lgMonthsBusinessStart: "",

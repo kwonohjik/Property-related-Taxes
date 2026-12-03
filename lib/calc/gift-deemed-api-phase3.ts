@@ -131,6 +131,8 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         perShareAcqValue: parseAmount(form.lgAcqValue),
         perShareCorpGrowth: parseAmount(form.lgCorpGrowth),
         shares: parseAmount(form.lgShares),
+        // 환급세액 추정용 당초 납부 증여세(선택) — 양수일 때만 전송
+        ...(parseAmount(form.lgOriginalGiftTax) > 0 ? { originalGiftTaxPaid: parseAmount(form.lgOriginalGiftTax) } : {}),
         ...(form.lgMajorShareholder ? { isMajorShareholder: true } : {}),
         ...(form.lgSurchargeExempt ? { isSurchargeExemptEntity: true } : {}),
         // 령§31의3⑤ 자동계산 모드 — corpGrowthAuto 지정 시 엔진이 perShareCorpGrowth 무시

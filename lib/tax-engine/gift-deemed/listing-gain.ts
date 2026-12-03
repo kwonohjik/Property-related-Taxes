@@ -46,17 +46,30 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
   const deductBase = safeMultiply(Math.max(0, perShareAcqValue + perShareCorpGrowth), shares);
   const threshold = Math.min(safeMultiplyThenDivide(deductBase, 30, 100), ABSOLUTE_THRESHOLD);
 
+  // 법 §41의3④ 단서 선행요건 — 정산기준일 가액(A, 할증 반영)이 당초 증여세 과세가액(B)보다 **적을** 것.
+  // 판정 측정값(령§31의3⑥ — 기업가치 C 포함)과 별개의 요건이라 C>0이면 측정값이 음수여도 A≥B일 수 있다.
+  const belowAcqValue = effectiveSettlement < perShareAcqValue;
   let direction: "taxation" | "refund" | "none";
   let value: number;
   let refundBase: number;
+  let refundTaxEstimate: number | undefined;
   if (totalGain > 0 && totalGain >= threshold) {
     direction = "taxation";
     value = totalGain;
     refundBase = 0;
-  } else if (totalGain < 0 && -totalGain >= threshold) {
+  } else if (totalGain < 0 && -totalGain >= threshold && belowAcqValue) {
     direction = "refund";
     value = 0;
-    refundBase = -totalGain;
+    // 환급 대상 차액 = 법문 「차액」(B−A)×주식수 — C 불포함. (판정 측정값 −totalGain=(B+C−A)×주식수와 C>0에서 다르다)
+    refundBase = safeMultiply(perShareAcqValue - effectiveSettlement, shares);
+    // 환급세액 추정(교재 비례식) — 당초 증여세가 양수로 입력된 때만. 1주당 값 비율이라 주식수는 약분된다.
+    if (input.originalGiftTaxPaid !== undefined && input.originalGiftTaxPaid > 0) {
+      refundTaxEstimate = safeMultiplyThenDivide(
+        input.originalGiftTaxPaid,
+        perShareAcqValue - effectiveSettlement,
+        perShareAcqValue,
+      );
+    }
   } else {
     direction = "none";
     value = 0;
@@ -89,7 +102,11 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
           label: "평가손실 환급 대상액",
           amount: refundBase,
           lawRef: legalBasis,
-          note: `${label} (${settleRef} 단서 — 당초 납부세액 환급)`,
+          note:
+            `${label} (${settleRef} 단서 — 당초 납부세액 환급, 차액=(당초 과세가액−정산기준일 가액)×주식수)` +
+            (perShareCorpGrowth > 0
+              ? ` · 기업가치 실질증가(C)가 있어 판정 측정값 ${-totalGain.toLocaleString("ko-KR")}원과 차액이 다름 — 확인 필요`
+              : ""),
         }
       : {
           label: "증여재산가액",
@@ -97,6 +114,16 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
           lawRef: legalBasis,
           note: `${label} (정산 ${settleRef} 가산)`,
         },
+    // 환급세액 추정 — 법령에 계산식이 없어 lawRef를 붙이지 않는다(교재 비례식·「추정」 표기)
+    ...(refundTaxEstimate !== undefined
+      ? [
+          {
+            label: "환급세액 추정 (당초 납부 증여세 × (당초 과세가액 − 정산기준일 가액) ÷ 당초 과세가액)",
+            amount: refundTaxEstimate,
+            note: "추정 — 법령에 환급액 계산식이 없어 국세청 2016 주식변동실무해설 p.85 비례식을 적용. 집행기준 원문 확인 필요",
+          },
+        ]
+      : []),
   ];
   return {
     type: "listing_gain",
@@ -104,13 +131,16 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
     deemedGiftValue: value,
     breakdown,
     exclusionReason:
-      direction === "none"
-        ? "이익·손실이 기준금액(차감가액합 30%·3억 중 적은 금액) 미만"
-        : undefined,
+      direction !== "none"
+        ? undefined
+        : totalGain < 0 && -totalGain >= threshold && !belowAcqValue
+          ? `정산기준일 가액이 당초 증여세 과세가액 이상이어서 환급 요건 불충족 (${settleRef} 단서: 가액이 당초 과세가액보다 적은 경우)`
+          : "이익·손실이 기준금액(차감가액합 30%·3억 중 적은 금액) 미만",
     legalBasis,
     thresholdEcho: { gain: totalGain, threshold },
     aggregationExcluded: true, // §47① 합산배제증여재산 — 본세 §55①3호 스트림 연계
     direction,
     refundBase,
+    ...(refundTaxEstimate !== undefined ? { refundTaxEstimate } : {}),
   };
 }

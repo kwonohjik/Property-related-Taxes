@@ -90,6 +90,7 @@ export const listingGainSchema = z.object({
   shares: z.number().nonnegative(),
   isMajorShareholder: z.boolean().optional(), // §63③ 최대주주 20% 할증
   isSurchargeExemptEntity: z.boolean().optional(), // §63③ 단서 배제(중소·중견·결손)
+  originalGiftTaxPaid: z.number().nonnegative().optional(), // 당초 납부 증여세(환급세액 추정용, 선택)
   // 령§31의3⑤ 기업가치 자동계산 (지정 시 perShareCorpGrowth 대신)
   corpGrowthAuto: z
     .object({
