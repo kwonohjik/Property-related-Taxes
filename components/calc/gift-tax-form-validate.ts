@@ -25,6 +25,7 @@ import { missingPriorRoundInputs } from "@/lib/calc/gift-required-inputs";
 import { hasPreAmendmentNomineePriorConflict } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
+import { belowThresholdPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
 import { resolvePropertyType } from "@/lib/calc/gift-burdened-transfer-api";
 import {
   burdenedTransferStdNonPositiveError,
@@ -579,6 +580,21 @@ export function validateStep(step: number, form: FormState): string | null {
       return "이미 공제받은 혼인·출산 공제액은 0원 이상이어야 합니다.";
     }
     // 1억 초과 입력은 엔진 가드(min 처리)로 안전 처리됨 — UI 차단 없음 (모순 방지)
+
+    // 상증법 §53 후단 — §47② 미달로 합산에서 빠진 동일인 회차의 공제는 10년 한도에 들어간다.
+    //   공란이면 엔진이 한도 전액을 다시 공제한다(조용한 과소과세) → 차단. 「0」 입력은 통과.
+    const belowThresholdAmount = belowThresholdPriorNeedsUsedDeduction(
+      form.priorGifts,
+      form.giftDate,
+      form.donor,
+      form.priorUsedDeduction,
+    );
+    if (belowThresholdAmount > 0) {
+      return (
+        `동일인 사전증여 합계 ${belowThresholdAmount.toLocaleString()}원이 1천만원 미만이라 과세가액에 합산되지 않지만, ` +
+        "그때 받은 증여재산공제는 10년 공제 한도에 들어갑니다. 「10년 내 기사용 공제」에 그 회차에서 공제받은 금액을 입력하세요(없었으면 0). (상증법 §53 후단)"
+      );
+    }
 
     // §59 외국납부세액공제 §21① 점유비 한도 (H-32): foreignTaxPaid>0이면 국외 증여재산 과세표준 필수.
     // 미입력 시 엔진이 한도 미적용(전액 공제)하므로, 침묵 과다공제 방지 위해 입력 요구.
