@@ -12,6 +12,7 @@ import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form-types";
 import { isDeemedProfit453CardVisible } from "@/lib/calc/stock-deemed-profit-45-3-form";
 import { previewDeemedProfit453Addition } from "@/lib/calc/stock-deemed-profit-45-3-form";
+import { Frac } from "@/components/calc/results/shared/FormulaParts";
 
 interface Props {
   form: StockTransferFormData;
@@ -51,8 +52,11 @@ export function DeemedProfit453Card({ form, onChange }: Props) {
         </FieldCard>
         {addition !== null && (
           <p className="text-xs font-mono tabular-nums text-amber-800 dark:text-amber-200" data-testid="dp453-preview">
-            취득가액 가산액 {fmt(addition)} = 증여의제이익 {fmt(Number(form.deemedProfit453.replace(/,/g, "")))} × 양도 주식수{" "}
-            {fmt(Number(form.shareCount.replace(/,/g, "")))} ÷ 보유 주식수 {fmt(Number(form.deemedProfit453HeldShares.replace(/,/g, "")))}
+            취득가액 가산액 {fmt(addition)} = 증여의제이익 {fmt(Number(form.deemedProfit453.replace(/,/g, "")))} ×{" "}
+            <Frac
+              top={`양도 주식수 ${fmt(Number(form.shareCount.replace(/,/g, "")))}`}
+              bottom={`보유 주식수 ${fmt(Number(form.deemedProfit453HeldShares.replace(/,/g, "")))}`}
+            />
           </p>
         )}
       </div>

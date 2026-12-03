@@ -58,9 +58,11 @@ test.describe("주식 양도세 — §45의3 증여의제이익 가산", () => {
     expect(result.deemedProfit453Addition).toEqual({ deemedProfit: 300_000_000, heldShares: 200_000, soldShares: 100_000, addition: 150_000_000 });
 
     // ⑦ 결과 카드
-    await expect(page.getByTestId("dp453-result-formula")).toHaveText(
-      "가산액 150,000,000 = 증여의제이익 300,000,000 × 양도 주식수 100,000 ÷ 보유 주식수 200,000",
-    );
+    // 분수는 세로 `<Frac>`이라 텍스트가 이어 붙는다 — 조각별로 본다
+    const formula = page.getByTestId("dp453-result-formula");
+    await expect(formula).toContainText("가산액 150,000,000 = 증여의제이익 300,000,000 ×");
+    await expect(formula).toContainText("양도 주식수 100,000");
+    await expect(formula).toContainText("보유 주식수 200,000");
   });
 
   test("양도 주식수가 보유 주식수보다 많으면 ⑧이 막고 다음 단계로 가지 않는다", async ({ page }) => {
