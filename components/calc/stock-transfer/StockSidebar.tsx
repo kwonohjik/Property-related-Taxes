@@ -27,6 +27,7 @@ import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form"
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 import { isStockFbOn, isStockFbImputationEra, previewStockFbAcquisitionPrice } from "@/lib/calc/stock-family-business";
 import { stockRelatedPartySummaryRows } from "@/lib/calc/stock-related-party-price-form";
+import { previewDeemedProfit453Addition } from "@/lib/calc/stock-deemed-profit-45-3-form";
 
 interface StockSidebarProps {
   currentStep: number;
@@ -327,6 +328,9 @@ export function StockSidebar({
       } else if (acqPrice && acqPrice > 0) {
         items.push({ label: hasFbLotImputed ? "취득가액 (§97의2④ 의제 포함)" : "취득가액", value: acqPrice });
       }
+      // 영 §163⑩1호 — 증여의제이익 중 양도분(엔진과 같은 술어·절사). 계산 가능할 때만 행을 띄운다
+      const dp453 = previewDeemedProfit453Addition(formData);
+      if (dp453 !== null && dp453 > 0) items.push({ label: "증여의제이익 가산 (§163⑩1호)", value: dp453 });
 
       items.push(...rpRows.purchase);
 

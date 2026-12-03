@@ -41,6 +41,7 @@ import { applyStockTaxRate } from "./stock-transfer-rate-calc";
 import { finalizeStockTax } from "./stock-transfer-finalize";
 import { buildPr2Detail } from "./stock-transfer-pr2-detail";
 import { resolvePreDeemedBasis } from "./stock-pre-deemed-acquisition";
+import { isPreDeemedPurchase } from "./stock-pre-deemed-acquisition";
 import { resolveStockExpenses } from "./stock-transfer-expenses";
 import { prepareSplitLots, type SplitPrepared } from "./stock-transfer-split-prepare";
 import { resolveSplitRateResult } from "./lot-allocation-tax";
@@ -53,6 +54,7 @@ import { resolveAcquisitionBasis } from "./stock-acquisition-basis";
 import { resolveStockRelatedParty } from "./stock-related-party-adjust";
 import { addStockAcquisitionDelta } from "./stock-related-party-adjust";
 import { stockRelatedPartyExemptNotice } from "./stock-related-party-adjust";
+import { resolveDeemedProfit453 } from "./stock-deemed-profit-45-3";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { stockLossOffsetNotice } from "./loss-offset-notice";
 
@@ -135,8 +137,13 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   if (classification.isExempt &&
       (classification.exemptReason === "kotc_sme_mid" || classification.exemptReason === "kotc_venture")) {
     const exempt = buildExemptResult(input, classification);
-    const exemptNotice = stockRelatedPartyExemptNotice(input);
-    return exemptNotice ? { ...exempt, warnings: [...exempt.warnings, exemptNotice] } : exempt;
+    const exemptNotices = [
+      stockRelatedPartyExemptNotice(input),
+      input.deemedProfit453 !== undefined || input.deemedProfit453HeldShares !== undefined
+        ? "비과세 대상이라 증여의제이익 가산(소득세법 시행령 §163⑩1호)은 계산에 반영하지 않았습니다"
+        : undefined,
+    ].filter((n): n is string => n !== undefined);
+    return exemptNotices.length > 0 ? { ...exempt, warnings: [...exempt.warnings, ...exemptNotices] } : exempt;
   }
 
   // ──────────────────────────────────────────────────────────
@@ -199,9 +206,22 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   // 의제취득일 전 매수는 영 §176의2④ 「① 의제취득일 현재 가액 vs ② 실가 + 생산자물가상승분」 중 큰 쪽(Z-1).
   // 해당 없으면 종전 그대로 — 필요경비(STEP 4)가 읽는 모드는 ② 채택 시 실가·실비로 바뀐다.
   // 취득측 가산(영 §163⑩)은 실지거래가액 취득가액에 더한다 — 범위(실가·매매)는 `resolveStockRelatedParty`가 보장한다.
+  // 상증법 §45의3~§45의5 증여의제이익 중 양도분(영 §163⑩1호) — 범위 밖 입력은 여기서 막힌다
+  const deemedProfit453 = resolveDeemedProfit453(
+    input,
+    isSplitMode(input) || (input.acquisitionLots?.length ?? 0) > 0,
+    isPreDeemedPurchase({
+      marketType: input.marketType,
+      acquisitionCause: input.acquisitionCause,
+      acquisitionDate: input.acquisitionDate,
+      is94_4,
+      isSplitOrLots: isSplitMode(input),
+    }),
+  );
+  if (deemedProfit453.echo) appliedRules.push("§163⑩1호증여의제이익가산");
   const baseBasis = addStockAcquisitionDelta(
     resolveAcquisitionBasis(input, transferPrice, lotMatchingDetail),
-    rpAdjust.acquisitionDelta,
+    rpAdjust.acquisitionDelta + deemedProfit453.delta,
   );
   const preDeemed = resolvePreDeemedBasis(input, is94_4, baseBasis, isSplitMode(input));
   const basis = preDeemed?.basis ?? baseBasis;
@@ -608,6 +628,7 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
     capitalAdjustmentsDetail,
     ...(preDeemed?.detail ? { preDeemedAcquisitionDetail: preDeemed.detail } : {}),
     ...(rpAdjust.echo ? { relatedPartyPriceAdjustment: rpAdjust.echo } : {}),
+    ...(deemedProfit453.echo ? { deemedProfit453Addition: deemedProfit453.echo } : {}),
     ...(preDeemedLotsDetail ? { preDeemedLotsDetail } : {}),
 
     basicDeductionGroup: classification.basicDeductionGroup,

@@ -264,6 +264,10 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     ),
     acquisitionTotalPrice: strField("acquisitionTotalPrice"),
     perShareAcquisitionPrice: strField("perShareAcquisitionPrice"),
+    // §45의3~§45의5 증여의제이익 취득가액 가산 (영 §163⑩1호) — 구 이력에는 키가 없다 → 꺼짐
+    deemedProfit453On: boolField("deemedProfit453On", false),
+    deemedProfit453: strField("deemedProfit453"),
+    deemedProfit453HeldShares: strField("deemedProfit453HeldShares"),
     // 의제취득일 전 매수 (영 §176의2④ — Z-1)
     preDeemedActualPricePerShare: strField("preDeemedActualPricePerShare"),
     preDeemedPpiRatio: strField("preDeemedPpiRatio"),

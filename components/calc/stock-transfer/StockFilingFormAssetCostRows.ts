@@ -44,7 +44,7 @@ export interface FilingRowCtx {
  * [A]~[D] 구간(01~17행)을 `rows` 에 밀어 넣는다.
  *
  * @returns `hasPriorAggregation` — [C]·[D] 와 행 수 가드가 함께 쓰는 판정.
- *          `relatedPartyRowCount` — 07-3·11-3(특수관계인 가격 조정 부기) 중 실제로 push 한 행 수(행 수 가드가 그대로 쓴다).
+ *          `relatedPartyRowCount` — 07-3·11-3(특수관계인 가격 조정 부기)·11-4(§163⑩1호 증여의제이익 가산) 중 실제로 push 한 행 수(행 수 가드가 그대로 쓴다).
  */
 export function pushAssetAndCostRows(
   rows: RowDef[],
@@ -280,6 +280,22 @@ export function pushAssetAndCostRows(
       indent: true,
     });
   }
+  // 11-4 — 상증법 §45의3~§45의5 증여의제이익 중 양도분(영 §163⑩1호) 부기 (11행은 가산 «후» 취득가액)
+  //   다건 신고는 종목마다 따로 입력하므로 합계 열은 종목 합, 종목 열은 그 종목 값이다(한 종목이라도 있으면 행을 띄운다)
+  const dp453 =
+    result.deemedProfit453Addition !== undefined ||
+    (aggregate?.items.some((r) => r.deemedProfit453Addition !== undefined) ?? false);
+  if (dp453) {
+    rows.push({
+      label: "11-4.  증여의제이익 가산 (시행령 §163⑩1호)",
+      values: val(
+        result.deemedProfit453Addition?.addition ?? null,
+        (agg) => agg.items.reduce((s, r) => s + (r.deemedProfit453Addition?.addition ?? 0), 0),
+        (item) => item.deemedProfit453Addition?.addition ?? null,
+      ),
+      indent: true,
+    });
+  }
 
   // 12~13. 환산취득가액 산식(영 §176의2②1호) — 분자·분모 (모두 **1주당**)
   //
@@ -410,5 +426,5 @@ export function pushAssetAndCostRows(
     separatorAfter: true,
   });
 
-  return { hasPriorAggregation, relatedPartyRowCount: (rpSale?.applied ? 1 : 0) + (rpPurchase?.applied ? 1 : 0) };
+  return { hasPriorAggregation, relatedPartyRowCount: (rpSale?.applied ? 1 : 0) + (rpPurchase?.applied ? 1 : 0) + (dp453 ? 1 : 0) };
 }

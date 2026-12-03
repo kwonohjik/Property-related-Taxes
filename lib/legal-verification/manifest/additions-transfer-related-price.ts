@@ -41,6 +41,8 @@ export const TRANSFER_RELATED_PRICE_ADDITIONS: VerificationRule[] = [
     citation: "소득세법 시행령 §163 ⑩",
     keywords: [
       "상속세나 증여세를 과세받은 경우에는 해당 상속재산가액이나 증여재산가액",
+      // 1호 괄호 — 상증법 §45의3~§45의5는 «증여의제이익»을 더한다(주식 양도세 `stock-deemed-profit-45-3.ts`의 근거)
+      "증여세를 과세받은 경우에는 증여의제이익을 말한다",
       "취득가액에 더하거나 뺀다",
       "으로부터 취득한 경우로서 같은 법 제67조에 따라",
       "을 취득가액에 더한다",

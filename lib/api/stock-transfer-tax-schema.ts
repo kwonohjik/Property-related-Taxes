@@ -330,6 +330,9 @@ export const stockTransferInputSchema = z.object({
    * 양도측 `transferTotalPrice`(:280)와 같은 규약 — 정수·0 이상.
    */
   acquisitionTotalPrice: z.number().int().min(0).optional(),
+  // ⑫ 상증법 §45의3~§45의5 증여의제이익 취득가액 가산(소득세법 시행령 §163⑩1호) — 범위·짝 판정은 엔진(`stock-deemed-profit-45-3.ts`)
+  deemedProfit453: z.number().int().positive().optional(),
+  deemedProfit453HeldShares: z.number().int().positive().optional(),
 
   // 의제취득일 전 매수 — 영 §176의2④ ② 「실가 + 생산자물가상승분」 (Z-1). 침묵 stripping 방지 명시 선언.
   preDeemedActualPricePerShare: z.number().min(0).optional(),

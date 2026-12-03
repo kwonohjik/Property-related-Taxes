@@ -33,6 +33,7 @@ import { isStockCarryoverEra, isWithinCarryoverPeriod } from "../data/carryover-
 import { isBookLostAtAcquisition } from "./gift-acquisition-163-9";
 import { isGiftLikeEstimationBlocked } from "./gift-acquisition-163-9";
 import { assertStockRelatedPartyAcquisitionBeforeCarryoverReset } from "./stock-related-party-adjust";
+import { resolveDeemedProfit453 } from "./stock-deemed-profit-45-3";
 import type { StockTransferInput, AcquisitionLot } from "./types/stock-transfer.types";
 import type { ForeignStockInput } from "./types/foreign-stock.types";
 import { isForeignStockItem, type AggregateStockItemInput } from "./foreign-stock-aggregate-adapter";
@@ -207,6 +208,11 @@ export function apportionStockGiftTax(input: StockTransferInput): number {
 export function buildStockScenarioB(input: StockTransferInput): StockTransferInput {
   // 특수관계인 가격 조정 취득측(영 §163⑩) — 아래에서 취득원인을 매매로 되돌리기 전에 범위를 본다
   assertStockRelatedPartyAcquisitionBeforeCarryoverReset(input);
+  // 영 §163⑩1호 증여의제이익 가산도 «매매» 취득만 받는다 — 매매로 되돌린 뒤에는 범위 판정을 우회하므로 원래 입력으로 먼저 막는다
+  if (input.deemedProfit453 !== undefined || input.deemedProfit453HeldShares !== undefined) {
+    // 취득원인이 «purchase»가 아니라 의제취득일 판정 전에 범위 밖으로 막힌다 — 그래서 false로 둔다
+    resolveDeemedProfit453(input, (input.acquisitionLots?.length ?? 0) > 0, false);
+  }
   /**
    * 영 §163⑨ — B의 취득가액은 증여일 상증법 평가액이고 이를 «실지거래가액으로 본다»(가목).
    * 수증자 측에는 나목(매매사례·환산)이 들어설 자리가 없다(국심2007중1761). UI·⑧·⑫가 이 조합을

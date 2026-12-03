@@ -26,6 +26,7 @@ import { AcquisitionLotsMatrix } from "@/components/calc/stock-transfer/Acquisit
 import { ForeignStockPriceBlock } from "@/components/calc/stock-transfer/ForeignStockPriceBlock";
 import { ExitTaxHoldingsBlock } from "@/components/calc/stock-transfer/ExitTaxHoldingsBlock";
 import { RelatedPartyPriceBlock } from "@/components/calc/stock-transfer/RelatedPartyPriceBlock";
+import { DeemedProfit453Card } from "@/components/calc/stock-transfer/DeemedProfit453Card";
 import {
   createEmptyAcquisitionLot,
   type StockTransferFormData,
@@ -473,6 +474,9 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
 
           {/* 특수관계인 등으로부터 시가보다 낮게 취득 — 영 §163⑩ (취득가액 입력 바로 뒤) */}
           <RelatedPartyPriceBlock side="purchase" form={form} onChange={onChange} isMultiFiling={isMultiFiling} />
+
+          {/* 상증법 §45의3~§45의5 증여의제이익 중 양도분 — 영 §163⑩1호 (실가·매매·단건 입력일 때만 보인다) */}
+          <DeemedProfit453Card form={form} onChange={onChange} />
 
           {/* §97의2④ 가업상속공제 주식 — 실가 단건 취득 블록 바로 아래(술어·잔존값 inert는 카드·④·⑧ 공유 leaf) */}
           <StockFamilyBusinessCard form={form} onChange={onChange} />
