@@ -66,6 +66,8 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
 
   const legalBasis = eventType === "merger" ? GIFT.MERGER_LISTING_GAIN : GIFT.LISTING_GAIN;
   const label = eventType === "merger" ? "§41의5 합병상장이익" : "§41의3 상장이익";
+  // 합병상장은 §41의5②가 §41의3③~⑨를 준용하므로 정산·환급 근거에 준용 조문을 함께 적는다
+  const settleRef = eventType === "merger" ? `${GIFT.MERGER_LISTING_GAIN_SETTLEMENT} 준용 §41의3④` : "§41의3④";
   const breakdown: CalculationStep[] = [
     { label: "정산기준일 1주당 평가가액", amount: settlementPerSharePrice, lawRef: legalBasis },
     ...(settlementSurcharge
@@ -87,13 +89,13 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
           label: "평가손실 환급 대상액",
           amount: refundBase,
           lawRef: legalBasis,
-          note: `${label} (§41의3④ 단서 — 당초 납부세액 환급)`,
+          note: `${label} (${settleRef} 단서 — 당초 납부세액 환급)`,
         }
       : {
           label: "증여재산가액",
           amount: value,
           lawRef: legalBasis,
-          note: `${label} (정산 §41의3④ 가산)`,
+          note: `${label} (정산 ${settleRef} 가산)`,
         },
   ];
   return {
