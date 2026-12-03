@@ -75,4 +75,9 @@ describe("④ 전송 · ⑤ 노출 · ⑧ 검증", () => {
     expect(n.deemedProfit453).toBe("");
     expect(n.deemedProfit453HeldShares).toBe("");
   });
+
+  it("[DPF-7] 의제취득일(1986.1.1.) 전 매수면 카드가 숨는다", () => {
+    expect(isDeemedProfit453CardVisible(form({ acquisitionDate: "1980-05-01" }))).toBe(false);
+    expect(isDeemedProfit453CardVisible(form({ acquisitionDate: "2021-07-01" }))).toBe(true);
+  });
 });

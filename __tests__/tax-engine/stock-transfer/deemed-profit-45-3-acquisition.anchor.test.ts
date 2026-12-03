@@ -102,11 +102,29 @@ describe("§163⑩1호 — 범위 밖·값 오류는 막는다 (조용히 무시
   });
 
   it("[DP453-E3] 환산취득가액 · 상속 취득 · 일자별 다건 → 범위 밖", () => {
-    const f = { acquisitionMode: "actual" as const, acquisitionCause: "purchase" as const, hasLots: false };
+    const f = { acquisitionMode: "actual" as const, acquisitionCause: "purchase" as const, hasLots: false, isPreDeemedPurchase: false };
     expect(deemedProfit453Issue({ ...f, acquisitionMode: "estimated", shareCount: 1, deemedProfit: 1, heldShares: 1 })?.message).toMatch(/실지거래가액/);
     expect(deemedProfit453Issue({ ...f, acquisitionCause: "inheritance", shareCount: 1, deemedProfit: 1, heldShares: 1 })?.message).toMatch(/매매로 취득한/);
     expect(deemedProfit453Issue({ ...f, acquisitionActualInputMode: "lots", shareCount: 1, deemedProfit: 1, heldShares: 1 })?.message).toMatch(/일자별 다건/);
     expect(deemedProfit453Issue({ ...f, hasLots: true, shareCount: 1, deemedProfit: 1, heldShares: 1 })?.message).toMatch(/일자별 다건/);
     expect(() => calculateStockTransferTax(base({ acquisitionCause: "inheritance", ...TEXTBOOK }))).toThrow(/매매로 취득한/);
+  });
+
+  it("[DP453-E4] 의제취득일 전 매수 → 범위 밖 (PR #3902 리뷰 실측: 영 §176의2④ ② 재산정이 가산분을 버렸다)", () => {
+    // 1980-05-01 · 1주 10,000 × 10,000주 · 2023-06-01 양도 1주 230,000 — 종전에는 echo 300,000,000인데 취득가액 129,235,880 그대로
+    const pre = base({
+      acquisitionDate: new Date("1980-05-01"),
+      transferDate: new Date("2023-06-01"),
+      filingDate: new Date("2023-08-31"),
+      shareCount: 10_000,
+      acquisitionActualInputMode: "per_share",
+      acquisitionTotalPrice: undefined,
+      perShareAcquisitionPrice: 10_000,
+      transferActualInputMode: "per_share",
+      transferTotalPrice: undefined,
+      perShareTransferPrice: 230_000,
+    });
+    expect(() => calculateStockTransferTax({ ...pre, deemedProfit453: 300_000_000, deemedProfit453HeldShares: 10_000 })).toThrow(/의제취득일 전에 매수한/);
+    expect(deemedProfit453Issue({ acquisitionMode: "actual", acquisitionCause: "purchase", hasLots: false, isPreDeemedPurchase: true, shareCount: 1, deemedProfit: 1, heldShares: 1 })?.message).toMatch(/의제취득일 전/);
   });
 });

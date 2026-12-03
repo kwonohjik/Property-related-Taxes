@@ -41,6 +41,7 @@ import { applyStockTaxRate } from "./stock-transfer-rate-calc";
 import { finalizeStockTax } from "./stock-transfer-finalize";
 import { buildPr2Detail } from "./stock-transfer-pr2-detail";
 import { resolvePreDeemedBasis } from "./stock-pre-deemed-acquisition";
+import { isPreDeemedPurchase } from "./stock-pre-deemed-acquisition";
 import { resolveStockExpenses } from "./stock-transfer-expenses";
 import { prepareSplitLots, type SplitPrepared } from "./stock-transfer-split-prepare";
 import { resolveSplitRateResult } from "./lot-allocation-tax";
@@ -206,7 +207,17 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
   // 해당 없으면 종전 그대로 — 필요경비(STEP 4)가 읽는 모드는 ② 채택 시 실가·실비로 바뀐다.
   // 취득측 가산(영 §163⑩)은 실지거래가액 취득가액에 더한다 — 범위(실가·매매)는 `resolveStockRelatedParty`가 보장한다.
   // 상증법 §45의3~§45의5 증여의제이익 중 양도분(영 §163⑩1호) — 범위 밖 입력은 여기서 막힌다
-  const deemedProfit453 = resolveDeemedProfit453(input, isSplitMode(input) || (input.acquisitionLots?.length ?? 0) > 0);
+  const deemedProfit453 = resolveDeemedProfit453(
+    input,
+    isSplitMode(input) || (input.acquisitionLots?.length ?? 0) > 0,
+    isPreDeemedPurchase({
+      marketType: input.marketType,
+      acquisitionCause: input.acquisitionCause,
+      acquisitionDate: input.acquisitionDate,
+      is94_4,
+      isSplitOrLots: isSplitMode(input),
+    }),
+  );
   if (deemedProfit453.echo) appliedRules.push("§163⑩1호증여의제이익가산");
   const baseBasis = addStockAcquisitionDelta(
     resolveAcquisitionBasis(input, transferPrice, lotMatchingDetail),

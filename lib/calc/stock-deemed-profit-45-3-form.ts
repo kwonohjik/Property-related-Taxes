@@ -13,6 +13,7 @@ import {
 } from "@/lib/tax-engine/stock-transfer/stock-deemed-profit-45-3";
 import { effectiveSingleAcquisitionCause, toEngineAcquisitionCause } from "./stock-acquisition-cause";
 import { isLotsModeForm } from "./stock-transfer-section94-4-form";
+import { isPreDeemedPurchaseForm } from "./stock-transfer-section94-4-form";
 import { parseIntOrUndef } from "./stock-transfer-tax-api-parse";
 
 type Form = StockTransferFormData;
@@ -23,6 +24,7 @@ function scopeFacts(form: Form): DeemedProfit453ScopeFacts {
     acquisitionActualInputMode: form.acquisitionActualInputMode,
     acquisitionCause: toEngineAcquisitionCause(effectiveSingleAcquisitionCause(form)),
     hasLots: isLotsModeForm(form),
+    isPreDeemedPurchase: isPreDeemedPurchaseForm(form),
   };
 }
 

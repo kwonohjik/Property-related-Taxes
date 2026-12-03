@@ -22,6 +22,12 @@ export interface DeemedProfit453ScopeFacts {
   acquisitionCause: string;
   /** 일자별 다건 취득 또는 분할 양도 입력 */
   hasLots: boolean;
+  /**
+   * 의제취득일 전 매수(`isPreDeemedPurchase`) — 영 §176의2④가 취득가액을 ①·② 중 큰 금액으로 **새로 정해**
+   * 실가에 더한 가산분이 사라진다(PR #3902 리뷰 실측). 의제취득가액에 증여의제이익을 어떻게 더하는지는
+   * 근거 미확보라 v1 범위에서 막는다.
+   */
+  isPreDeemedPurchase: boolean;
 }
 
 export interface DeemedProfit453Issue {
@@ -38,6 +44,8 @@ export function deemedProfit453ScopeIssue(f: DeemedProfit453ScopeFacts): DeemedP
     return { path, message: "일자별 다건·분할 양도 입력에서는 증여의제이익 가산을 지원하지 않습니다 — 취득가액을 합계 또는 1주당 단가로 입력하세요" };
   if (f.acquisitionCause !== "purchase")
     return { path, message: "증여의제이익 가산은 매매로 취득한 주식만 지원합니다 — 상속·증여·합병으로 취득한 주식은 확인 필요" };
+  if (f.isPreDeemedPurchase)
+    return { path, message: "의제취득일 전에 매수한 주식은 증여의제이익 가산을 지원하지 않습니다 — 의제취득가액(소득세법 시행령 §176의2④)과 함께 적용하는 방법은 확인 필요" };
   return null;
 }
 
@@ -61,7 +69,11 @@ export function deemedProfit453Issue(
 export type DeemedProfit453Echo = NonNullable<StockTransferResult["deemedProfit453Addition"]>;
 
 /** STEP 3 직전 호출 — 취득가액에 더할 금액. 입력이 없으면 0 */
-export function resolveDeemedProfit453(input: StockTransferInput, hasLots: boolean): { delta: number; echo?: DeemedProfit453Echo } {
+export function resolveDeemedProfit453(
+  input: StockTransferInput,
+  hasLots: boolean,
+  isPreDeemedPurchase: boolean,
+): { delta: number; echo?: DeemedProfit453Echo } {
   const deemedProfit = input.deemedProfit453;
   const heldShares = input.deemedProfit453HeldShares;
   if (deemedProfit === undefined && heldShares === undefined) return { delta: 0 };
@@ -70,6 +82,7 @@ export function resolveDeemedProfit453(input: StockTransferInput, hasLots: boole
     acquisitionActualInputMode: input.acquisitionActualInputMode,
     acquisitionCause: input.acquisitionCause,
     hasLots,
+    isPreDeemedPurchase,
     deemedProfit,
     heldShares,
     shareCount: input.shareCount,
