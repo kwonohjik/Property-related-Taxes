@@ -62,7 +62,10 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       need(data.atIssuance.giftDate != null, ["atIssuance", "giftDate"], "전환주식 발행일이 필요합니다 (상증법 법률 제14388호 부칙 §5②)");
       for (const leg of ["atConversion", "atIssuance"] as const) {
         const s = data[leg];
-        if (!convertibleStockNeedsRatioInputs(s.direction ?? "low", s.subType ?? "forfeited_realloc")) continue;
+        // 증자 단건 #31과 같다 — 0이면 그 시점 이익이 0이 되어 「전환 − 발행」 차가 조용히 틀어진다
+        //   (발행 시점이 비면 차감할 이익이 사라져 과다과세). 갈래별 수량 의미는 증자 단건 라벨과 같다.
+        need(pos(s.forfeitedShares), [leg, "forfeitedShares"], "1주당 이익에 곱할 주식수(실권주·배정 신주수)가 필요합니다 (상증령 §29②6호·§29②)");
+        if (!convertibleStockNeedsRatioInputs(s.direction ?? "low")) continue;
         need(pos(s.ratioDenomShares), [leg, "ratioDenomShares"], "분모 신주수가 필요합니다 (상증령 §29②6호)");
         need(pos(s.relatedAcquiredShares), [leg, "relatedAcquiredShares"], "특수관계인이 인수한 신주수가 필요합니다 (상증령 §29②6호)");
       }

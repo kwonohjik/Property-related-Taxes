@@ -116,6 +116,8 @@ const csLeg = (d: string) => ({ direction: "low", subType: "forfeited_realloc", 
 const CS = { type: "convertible_stock", atConversion: csLeg("2024-06-01"), atIssuance: { ...csLeg("2020-01-01"), preIssuePrice: 8000 } };
 const csHi = (d: string) => ({ ...csLeg(d), direction: "high", subType: "third_party", preIssuePrice: 5000, newSharePrice: 20000, relatedAcquiredShares: 10000, ratioDenomShares: 20000 });
 const CS_HIGH = { type: "convertible_stock", atConversion: csHi("2024-06-01"), atIssuance: { ...csHi("2020-01-01"), newSharePrice: 8000 } };
+const csHiGa = (d: string) => ({ ...csHi(d), subType: "forfeited_realloc" });
+const CS_HIGH_GA = { type: "convertible_stock", atConversion: csHiGa("2024-06-01"), atIssuance: { ...csHiGa("2020-01-01"), newSharePrice: 8000 } };
 const CON_LOW = { type: "contribution", caseType: "low", preContribPrice: 20000, preContribShares: 100000, newSharePrice: 5000, contributedShares: 50000, allocatedShares: 50000 };
 const CON_HIGH = { type: "contribution", caseType: "high", preContribPrice: 10000, preContribShares: 100000, newSharePrice: 30000, contributedShares: 50000, allocatedShares: 50000, relatedRatio: { numer: 5000, denom: 10000 } };
 const CON_HIGH_P = { ...w(CON_HIGH, "relatedRatio"), parties: [{ name: "a", preShares: 50000, relation: "father" }] };
@@ -277,6 +279,14 @@ const CASES: Case[] = [
     ["전환 시점 분모 없음", { ...CS_HIGH, atConversion: w(CS_HIGH.atConversion, "ratioDenomShares") }, "atConversion.ratioDenomShares", 0],
     ["발행 시점 분모 없음", { ...CS_HIGH, atIssuance: w(CS_HIGH.atIssuance, "ratioDenomShares") }, "atIssuance.ratioDenomShares", 150_000_000],
     ["전환 시점 분자 없음", { ...CS_HIGH, atConversion: w(CS_HIGH.atConversion, "relatedAcquiredShares") }, "atConversion.relatedAcquiredShares", 0],
+  ] },
+  { id: "#31", title: "전환주식 두 시점 수량(실권주·배정 신주수)", base: CS_HIGH, value: 120_000_000, misses: [
+    ["전환 시점 수량 0", { ...CS_HIGH, atConversion: { ...CS_HIGH.atConversion, forfeitedShares: 0 } }, "atConversion.forfeitedShares", 0],
+    ["발행 시점 수량 0", { ...CS_HIGH, atIssuance: { ...CS_HIGH.atIssuance, forfeitedShares: 0 } }, "atIssuance.forfeitedShares", 150_000_000],
+  ] },
+  { id: "#31", title: "전환주식 고가 가목 비율 인자", base: CS_HIGH_GA, value: 120_000_000, misses: [
+    ["전환 시점 분모 없음", { ...CS_HIGH_GA, atConversion: w(CS_HIGH_GA.atConversion, "ratioDenomShares") }, "atConversion.ratioDenomShares", 270_000_000],
+    ["발행 시점 분자 없음", { ...CS_HIGH_GA, atIssuance: w(CS_HIGH_GA.atIssuance, "relatedAcquiredShares") }, "atIssuance.relatedAcquiredShares", 90_000_000],
   ] },
   { id: "#31", title: "현물출자 저가 수량", base: CON_LOW, value: 500_000_000, misses: [
     ["현물출자 주식수 0", { ...CON_LOW, contributedShares: 0 }, "contributedShares", 750_000_000],

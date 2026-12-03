@@ -375,6 +375,12 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
       // 3-A 대칭 — 전환주식은 「전환 시점 이익 − 발행 시점 이익」이라 한 시점만 비어도 결과가 뒤집힌다.
       if (parseAmount(form.csConvIssuedShares) <= 0) return "전환 시점 증자 주식수를 입력하세요";
       if (parseAmount(form.csIssueIssuedShares) <= 0) return "발행 시점 증자 주식수를 입력하세요";
+      // IG-016 대칭(증자 단건) — 비면 그 시점 이익이 0이 된다. 발행 시점이 비면 차감할 이익이 사라져
+      //   「전환 − 발행」이 조용히 과다해진다. 라벨은 화면 칸과 같은 `CI_SHARES_LABEL`(⑫ `refineDeemedRequired`와 짝).
+      if (parseAmount(form.csConvForfeitedShares) <= 0)
+        return `전환 시점 ${CI_SHARES_LABEL[form.csDirection][form.csSubType]}을(를) 입력하세요`;
+      if (parseAmount(form.csIssueForfeitedShares) <= 0)
+        return `발행 시점 ${CI_SHARES_LABEL[form.csDirection][form.csSubType]}을(를) 입력하세요`;
       if (form.csConvNewPrice.trim() === "") return "전환 시점 신주 1주당 인수가액을 입력하세요";
       if (form.csIssueNewPrice.trim() === "") return "발행 시점 신주 1주당 인수가액을 입력하세요";
       // 3-D 대칭 — 공모 배정이면 종가평균이 세액에 닿지 않는다(§39① 괄호로 적용 제외).
@@ -394,7 +400,7 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
       // `denom > 0 ? safeMultiplyThenDivide(...) : 0`으로 읽는다 — 0이면 조용히 0을 낸다.
       // 전환주식은 「전환 시점 − 발행 시점」이라 **한 시점만 비어도 결과가 뒤집힌다**.
       // 증자 §39는 같은 조건으로 이미 차단하고 있었다(capital_increase 분기) — 여기만 빠져 있었다.
-      if (convertibleStockNeedsRatioInputs(form.csDirection, form.csSubType)) {
+      if (convertibleStockNeedsRatioInputs(form.csDirection)) {
         if (parseAmount(form.csConvRatioDenomShares) <= 0)
           return "전환 시점 분모 신주수를 입력하세요";
         if (parseAmount(form.csIssueRatioDenomShares) <= 0)
