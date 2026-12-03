@@ -65,6 +65,19 @@ export function excessDividendUsesPriorGifts(
   return isTargetTaxable(shareholders, targetDoneeId);
 }
 
+/** §41의2 신설(법률 제13557호) 시행일 — 부칙 §2: 이 법 시행 이후 증여받는 경우부터 적용 */
+const EXCESS_DIVIDEND_EFFECTIVE_FROM = "2016-01-01";
+
+/** 시행 전 배당이면 차단 사유(⑧·엔진 공용) */
+export function resolveExcessDividendEraExclusion(dividendDate: string): string | undefined {
+  const d = dividendDate.slice(0, 10);
+  if (!d || d >= EXCESS_DIVIDEND_EFFECTIVE_FROM) return undefined;
+  return (
+    `배당 지급일 ${d}은 상증법 §41의2(초과배당에 따른 이익의 증여) 시행 전입니다 — 이 조문은 ` +
+    "2016.1.1. 이후 증여받는 경우부터 적용합니다(법률 제13557호 부칙 §2). 이 화면은 그 전 배당을 계산하지 않습니다."
+  );
+}
+
 // ──────────────────────────────────────────────────────────────
 // 공개 진입점
 // ──────────────────────────────────────────────────────────────
@@ -76,6 +89,18 @@ export function excessDividendUsesPriorGifts(
  */
 export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftResult {
   const { shareholders, dividendDate, incomeTaxMode } = input;
+
+  const eraExclusion = resolveExcessDividendEraExclusion(dividendDate.toISOString());
+  if (eraExclusion) {
+    return {
+      type: "excess_dividend",
+      applied: false,
+      deemedGiftValue: 0,
+      breakdown: [],
+      exclusionReason: eraExclusion,
+      legalBasis: GIFT.EXCESS_DIVIDEND,
+    };
+  }
 
   // ① 초과배당금액 자동산정 (시행령 §31의2②) — 계산 대상 수증자 1인분
   const amountDetail = computeExcessDividendAmount(shareholders, input.targetDoneeId);
