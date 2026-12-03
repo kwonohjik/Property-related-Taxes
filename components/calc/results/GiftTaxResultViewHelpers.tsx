@@ -121,6 +121,7 @@ export function AggregationExcludedCard({
   detail: {
     finalTax: number;
     breakdown: { label: string; amount: number; note?: string; lawRef?: string }[];
+    preAmendmentNominee?: boolean;
   };
 }) {
   return (
@@ -130,12 +131,16 @@ export function AggregationExcludedCard({
     >
       <div className="flex items-center gap-2">
         <span className="text-sm font-semibold text-emerald-800 dark:text-emerald-200">
-          합산배제증여재산 (§41의3·§41의5) — 개별 건별 과세
+          {detail.preAmendmentNominee
+            ? "명의신탁 증여의제 (2019.1.1. 전) — 증여재산공제 없음"
+            : "합산배제증여재산 (§41의3·§41의5) — 개별 건별 과세"}
         </span>
-        <LawArticleModal legalBasis="상증법 §47" label="§47①" />
+        <LawArticleModal legalBasis="상증법 §47" label={detail.preAmendmentNominee ? "§47②" : "§47①"} />
       </div>
       <p className="mt-1 text-xs text-emerald-700 dark:text-emerald-300">
-        §47① 10년 합산 제외 · §55①3호 별도 과세표준(증여이익 − 3천만원, §53 미적용)
+        {detail.preAmendmentNominee
+          ? "§55①1호 과세표준 = 명의신탁재산의 금액 · 합산배제가 아니며 §47② 합산 대상 사전증여가 없는 경우의 계산"
+          : "§47① 10년 합산 제외 · §55①3호 별도 과세표준(증여이익 − 3천만원, §53 미적용)"}
       </p>
       <p
         className="mt-2 text-right font-mono text-2xl font-bold tabular-nums whitespace-nowrap text-emerald-900 dark:text-emerald-200"
