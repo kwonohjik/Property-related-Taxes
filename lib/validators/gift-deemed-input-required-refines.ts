@@ -10,6 +10,7 @@
  */
 import { z } from "zod";
 import type { DeemedGiftUnionData } from "./gift-deemed-input";
+import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 import { mergerMajorFaceValueMessage } from "./gift-deemed-required-gates";
 import { mergerUnderRatioValid } from "./gift-deemed-required-gates";
@@ -233,6 +234,8 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         need(pos(data.comprehensiveTaxBase), ["comprehensiveTaxBase"], "종합과세 과세표준이 필요합니다 (상증령 §31의2②)");
       if (data.actualIncomeTax !== undefined)
         need(data.giftTaxContext !== undefined, ["giftTaxContext"], "정산 계산에는 증여자와의 관계가 필요합니다 (§41의2③)");
+      if (excessDividendNeedsGiftContext(data.dividendDate, data.shareholders, data.targetDoneeId))
+        need(data.giftTaxContext !== undefined, ["giftTaxContext"], "2020.12.31. 이전 배당은 과세 여부 판정에 증여자와의 관계가 필요합니다 (개정 전 §41의2③)");
       break;
     // #30 상장차익
     case "listing_gain":
