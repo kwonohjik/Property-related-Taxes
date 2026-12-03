@@ -117,6 +117,8 @@ export interface TaxCreditResult {
   specialTreatmentCredit: number;   // 조특법 §30의5·§30의6
   /** 구 상증법 §41의2② 초과배당 소득세 상당액 공제 (증여세 · 2020.12.31. 이전 배당) */
   excessDividendIncomeTaxCredit?: number;
+  /** 위 공제를 하지 않았거나 과세 대상이 아닌 사유 */
+  excessDividendWarning?: string;
   totalCredit: number;
   breakdown: CalculationStep[];
   appliedLaws: string[];

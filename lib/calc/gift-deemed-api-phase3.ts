@@ -10,6 +10,8 @@ import type { DeemedGiftInput, RcExclusionType } from "@/lib/tax-engine/gift-dee
 import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { toExcessDividendPriorInput } from "./gift-deemed-excess-dividend-prior";
 import { sameClauseFields } from "./gift-deemed-43-2";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 
@@ -117,6 +119,11 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
             isGenerationSkip: form.edIsGenerationSkip || undefined,
             isMinorGenerationSkip: form.edIsMinorGenerationSkip || undefined,
             isWithinFilingDeadline: form.edIsWithinFilingDeadline,
+            // 구법 배당에서만 — 2021년 이후로 바꿔 남은 stale 행은 싣지 않는다
+            ...(excessDividendNeedsGiftContext(toOptionalDate(form.giftDate) ?? new Date(), shareholders, targetDoneeId) &&
+              (form.edPriorGifts?.length ?? 0) > 0 && {
+                priorGifts: toExcessDividendPriorInput(form),
+              }),
           }
         : undefined;
 

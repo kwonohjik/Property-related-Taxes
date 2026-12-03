@@ -11,6 +11,7 @@ import type {
   EstateItem,
 } from "../types/inheritance-gift.types";
 import type { ExcessDividendGiftTaxContext, ExcessDividendDetail } from "./types";
+import { excessDividendDonor, isExcessDividendMinorDonee, toExcessDividendPriorGifts } from "./excess-dividend-prior";
 import type { DonorRelation } from "../types/inheritance-gift-deduction.types";
 
 // ──────────────────────────────────────────────────────────────
@@ -110,7 +111,7 @@ export function runSettlement2Pass(params: {
 
 /**
  * 구법 §41의2 산출세액공제.
- * 과세표준 = 초과배당금액 전액 → calcGiftTax → 산출세액 산정
+ * 초과배당금액 전액 + 10년 동일인 사전증여 → calcGiftTax → 산출세액(할증) − §58
  * legacyCreditAmount = min(소득세상당액, 산출세액)
  * finalTax = 산출세액 − legacyCreditAmount (0 미만 없음)
  *
@@ -127,9 +128,18 @@ export function runLegacyCredit(params: {
   const { excessDividendAmount, incomeTaxEquivalent, dividendDate, giftTaxContext } = params;
 
   // 과세표준 = 초과배당금액 전액 (구법: 소득세 미차감)
-  const giftInput = buildMinimalGiftTaxInput(excessDividendAmount, dividendDate, giftTaxContext);
+  const priorGifts = toExcessDividendPriorGifts(giftTaxContext);
+  const giftInput: GiftTaxInput = {
+    ...buildMinimalGiftTaxInput(excessDividendAmount, dividendDate, giftTaxContext),
+    donor: excessDividendDonor(giftTaxContext),
+    isMinorDonee: isExcessDividendMinorDonee(giftTaxContext),
+    priorGiftsWithin10Years: priorGifts,
+  };
   const giftResult = calcGiftTax(giftInput);
-  const grossGiftTax = giftResult.computedTax + giftResult.generationSkipSurcharge;
+  // ③의 증여세액은 §47② 10년 합산으로 계산하고 §58 기납부세액을 뺀다 (대법원 2024.3.12. 2022두32931)
+  const aggregatedTax = giftResult.computedTax + giftResult.generationSkipSurcharge;
+  const priorTaxCredit = giftResult.creditDetail.giftTaxCredit;
+  const grossGiftTax = Math.max(0, aggregatedTax - priorTaxCredit);
 
   // legacyCreditAmount = min(소득세상당액, 산출세액) — 상한: 산출세액
   const legacyCreditAmount = Math.min(incomeTaxEquivalent, grossGiftTax);
@@ -142,5 +152,13 @@ export function runLegacyCredit(params: {
     finalTax,
     // 구 §41의2③ — 「적은 경우에는 제1항을 적용하지 아니한다」(같으면 적용)
     isBelowIncomeTax: grossGiftTax < incomeTaxEquivalent,
+    ...(priorGifts.length > 0 && {
+      priorAggregation: {
+        priorGiftValue: giftResult.aggregatedGiftValue - excessDividendAmount,
+        aggregatedTaxBase: giftResult.taxBase,
+        aggregatedTax,
+        priorTaxCredit,
+      },
+    }),
   };
 }

@@ -212,8 +212,24 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
           </p>
           <table className="mt-2 w-full text-sm">
             <tbody>
+              {detail.legacyCredit.priorAggregation &&
+                (
+                  [
+                    ["합산한 10년 이내 사전증여가액 (§47②)", detail.legacyCredit.priorAggregation.priorGiftValue],
+                    ["합산 과세표준", detail.legacyCredit.priorAggregation.aggregatedTaxBase],
+                    ["합산 산출세액 (세대생략 할증 포함)", detail.legacyCredit.priorAggregation.aggregatedTax],
+                    ["기납부세액공제 (§58)", detail.legacyCredit.priorAggregation.priorTaxCredit],
+                  ] as const
+                ).map(([label, amount]) => (
+                  <tr key={label} className="border-t border-violet-100 dark:border-violet-900">
+                    <td className="py-1.5 pr-2 text-muted-foreground">{label}</td>
+                    <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(amount)}</td>
+                  </tr>
+                ))}
               <tr className="border-t border-violet-100">
-                <td className="py-1.5 pr-2 text-muted-foreground">할증 포함 산출세액</td>
+                <td className="py-1.5 pr-2 text-muted-foreground">
+                  {detail.legacyCredit.priorAggregation ? "비교 증여세액 (합산 산출세액 − 기납부세액공제)" : "할증 포함 산출세액"}
+                </td>
                 <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
                   {formatKRW(detail.legacyCredit.grossGiftTax)}
                 </td>
@@ -246,8 +262,11 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
             </tbody>
           </table>
           <p className="mt-2 text-xs text-amber-700 dark:text-amber-300" data-testid="ed-legacy-prior-gift-notice">
-            확인 필요 — 위 증여세액은 10년 이내 동일인 사전증여 가산(§47②)을 반영하지 않았습니다. 사전증여가 있으면
-            과세 여부와 세액이 달라질 수 있습니다.
+            {!detail.legacyCredit.priorAggregation
+              ? "사전증여를 입력하지 않아 10년 합산(§47②) 없이 계산했습니다. 같은 증여자의 10년 이내 증여가 있으면 입력하세요 — 과세 여부와 세액이 달라집니다."
+              : detail.legacyCredit.priorAggregation.priorGiftValue > 0
+                ? "10년 이내 동일인 사전증여를 합산해 판정했습니다 (§47② · 대법원 2024.3.12. 2022두32931)."
+                : "입력한 사전증여는 10년이 지났거나 합계가 1천만원 미만이라 합산하지 않았습니다 (§47②)."}
           </p>
         </div>
       )}

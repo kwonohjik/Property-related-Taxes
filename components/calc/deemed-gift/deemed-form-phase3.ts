@@ -7,7 +7,7 @@
  * 타입·초기값을 **한 파일에 짝으로** 두어 한쪽만 추가하는 누락을 막는다.
  */
 import type { ValueIncreaseAcquisitionCause, ValueIncreaseReason } from "@/lib/tax-engine/gift-deemed/types";
-import type { EdShareholderRow, RcIntermediaryRow, RcSalesRow, RcShareholderRow, ScIntermediaryRow, ScPriorTxRow, ScShareholderRow } from "./deemed-form-rows";
+import type { EdPriorGiftRow, EdShareholderRow, RcIntermediaryRow, RcSalesRow, RcShareholderRow, ScIntermediaryRow, ScPriorTxRow, ScShareholderRow } from "./deemed-form-rows";
 import type { ScCounterparty, ScTransactionType } from "@/lib/tax-engine/gift-deemed/types";
 
 export interface DeemedPhase3Fields {
@@ -53,6 +53,7 @@ export interface DeemedPhase3Fields {
     | "other_relative"
     | undefined;
   edPriorDeductionApplied: string; // 10년 내 기적용 공제 누계
+  edPriorGifts?: EdPriorGiftRow[]; // 구법 비교 증여세에 §47② 가산할 동일인 사전증여
   edIsGenerationSkip: boolean; // 세대생략 여부
   edIsMinorGenerationSkip: boolean; // 미성년 세대생략 할증 (§57①)
   edIsWithinFilingDeadline: boolean; // 기한내신고 예정 (신고세액공제 3%)
@@ -214,6 +215,7 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   edActualIncomeTax: "",
   edDonorRelationship: undefined,
   edPriorDeductionApplied: "",
+  edPriorGifts: undefined,
   edIsGenerationSkip: false,
   edIsMinorGenerationSkip: false,
   edIsWithinFilingDeadline: true,

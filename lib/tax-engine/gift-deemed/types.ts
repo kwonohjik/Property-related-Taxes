@@ -37,6 +37,7 @@ export type {
   NomineeTrustInput,
   ShareholderDividend,
   ExcessDividendGiftTaxContext,
+  ExcessDividendPriorGift,
   ExcessDividendInput,
   ListingGainInput,
   PropertyServiceUseInput,
@@ -136,7 +137,14 @@ export interface ExcessDividendDetail {
 
   // 구법 산출세액공제 (2018~2020, giftTaxContext 제공 시)
   legacyCredit?: {
-    grossGiftTax: number;       // 할증포함 산출세액
+    grossGiftTax: number;       // 비교 증여세 = 할증포함 산출세액 − §58 기납부세액공제
+    /** §47② 10년 합산 내역 — 사전증여를 입력한 경우만 */
+    priorAggregation?: {
+      priorGiftValue: number;     // 합산한 사전증여가액 (10년 밖·1천만원 미만이면 0)
+      aggregatedTaxBase: number;  // 합산 과세표준
+      aggregatedTax: number;      // 합산 산출세액 (§57 할증 포함)
+      priorTaxCredit: number;     // §58 기납부세액공제
+    };
     legacyCreditAmount: number; // min(소득세상당액, 산출세액)
     finalTax: number;           // 산출세액 − 공제액
     /** 구 §41의2③ — 증여세액이 소득세 상당액보다 적어 제1항 미적용(과세·§47② 합산 제외) */
