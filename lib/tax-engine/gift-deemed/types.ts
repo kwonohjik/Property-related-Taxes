@@ -566,6 +566,8 @@ export interface DeemedGiftResult {
     subscriptionPrice?: number;
     theoreticalExRightsPrice?: number;
     preIncreasePerShare?: number;
+    /** 납세의무자·10년 합산 안내 — 증여의제일에 따라 갈린다(2019.1.1.) */
+    liabilityText: string;
   };
   /**
    * §42의3 재산취득 후 가치증가 — 적용요건 echo (산식 불변, feedback_engine_result_map_json_loss: plain 값만).

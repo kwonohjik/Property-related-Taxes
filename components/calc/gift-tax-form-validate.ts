@@ -22,6 +22,8 @@ import { validateFinancialSavingsFields, validateCryptoFields } from "@/lib/calc
 import { isSameDonorGroup, getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { missingPriorRoundInputs } from "@/lib/calc/gift-required-inputs";
+import { hasPreAmendmentNomineePriorConflict } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
 import { belowThresholdPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
 import { resolvePropertyType } from "@/lib/calc/gift-burdened-transfer-api";
@@ -515,6 +517,9 @@ export function validateStep(step: number, form: FormState): string | null {
       if (missing.includes("additionalGenerationSkipSurcharge")) {
         return `사전증여 ${i + 1}: 세대생략 회차이면 추가 할증세액 ⑫를 입력하세요.`;
       }
+    }
+    if (form.donor && hasPreAmendmentNomineePriorConflict(form.giftItems, form.priorGifts, form.giftDate, form.donor)) {
+      return PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE;
     }
   }
   if (step === 3) {

@@ -224,6 +224,44 @@ describe("[G3-D] IG-018 — 전환주식은 한 시점만 비어도 결과가 �
     );
     expect(err).toBe(`${leg} ${CI_SHARES_LABEL[dir][sub]}을(를) 입력하세요`);
   });
+  // 2026-12-03 저가 나목(§29②6호 → §29②2호 가·다목) — 증자 단건과 같은 네 칸을 시점마다 요구한다.
+  //   비면 그 시점 이익이 가중 없이 커진다 — 전환 시점이면 과다, 발행 시점이면 과소과세(⑫ #31 「전환주식 저가 나목」 줄과 짝).
+  const lowNr = {
+    ...base, csDirection: "low" as const, csSubType: "no_realloc" as const, csConvNewPrice: "8000", csIssueNewPrice: "8000",
+    csConvEqualIssueShares: "6000", csConvRelatedAcquiredShares: "1000", csConvPostHeldShares: "3000", csConvPostTotalShares: "15000",
+    csIssueEqualIssueShares: "6000", csIssueRelatedAcquiredShares: "1000", csIssuePostHeldShares: "3000", csIssuePostTotalShares: "15000",
+  };
+  it("D-7: 양성 — 저가 나목 두 시점 네 칸이 차면 통과", () => {
+    expect(validateDeemedInput(D(lowNr))).toBeNull();
+  });
+  it.each([
+    [{ csConvEqualIssueShares: "" }, "전환 시점 균등증자 가정 증가주식수를 입력하세요"],
+    [{ csIssueEqualIssueShares: "4000" }, "발행 시점 균등증자 가정 증가주식수는 실제 증자 주식수보다 작을 수 없습니다"],
+    [{ csConvRelatedAcquiredShares: "" }, "전환 시점 신주인수자의 특수관계인의 실권주수를 입력하세요"],
+    [{ csIssuePostHeldShares: "" }, "발행 시점 증자 후 신주인수자 보유주식수를 입력하세요"],
+    [{ csConvPostTotalShares: "" }, "전환 시점 증자 후 발행주식총수를 입력하세요"],
+    [{ csIssuePostHeldShares: "15001" }, "발행 시점 증자 후 신주인수자 보유주식수가 발행주식총수를 초과할 수 없습니다"],
+  ] as const)("D-8: 🔴 저가 나목 %o → 차단", (over, msg) => {
+    expect(validateDeemedInput(D({ ...lowNr, ...over }))).toBe(msg);
+  });
+  // 사용자 결정(2026-12-03): 전환주식 특수관계인 칸은 **공란만** 막고 0은 허용한다. 한 시점만 특수관계가
+  //   없으면(예: 발행 당시 특수관계 없음) 그 시점 이익이 정당하게 0이다. 증자 단건은 0이면 요건 불성립이라 >0 유지.
+  it.each([
+    ["고가 다목 발행 시점", { ...base, ...numer, csConvRatioDenomShares: "100", csIssueRatioDenomShares: "100", csIssueRelatedAcquiredShares: "0" }],
+    ["고가 가목 전환 시점", { ...base, ...numer, csSubType: "forfeited_realloc" as const, csConvRatioDenomShares: "100", csIssueRatioDenomShares: "100", csConvRelatedAcquiredShares: "0" }],
+    ["저가 나목 발행 시점", { ...lowNr, csIssueRelatedAcquiredShares: "0" }],
+  ])("D-9: %s 특수관계인 칸 0 → 통과 · 공란 → 차단", (_l, form) => {
+    expect(validateDeemedInput(D(form))).toBeNull();
+    const blankKey = Object.entries(form).find(([k, v]) => k.endsWith("RelatedAcquiredShares") && v === "0")![0];
+    expect(validateDeemedInput(D({ ...form, [blankKey]: "" }))).toMatch(/특수관계인.*입력하세요/);
+  });
+
+  it("D-9: 증자 단건은 종전대로 0도 차단한다 (§39①1호 나목 — 0이면 요건 불성립)", () => {
+    expect(
+      validateDeemedInput(D({ type: "capital_increase", ciDirection: "high", ciSubType: "third_party", ciPrePrice: "10000", ciPreShares: "10000",
+        ciNewPrice: "12000", ciIssuedShares: "5000", ciForfeitedShares: "1000", ciRelatedAcquiredShares: "0", ciRatioDenomShares: "100" })),
+    ).toBe("특수관계인이 인수한 신주수를 입력하세요");
+  });
 });
 
 // ════════════════════════════════════════════════════
