@@ -125,3 +125,25 @@ export function otherGroupSamePoolPriorNeedsUsedDeduction(
     )
     .reduce((s, p) => s + p.giftAmount, 0);
 }
+
+/**
+ * 상증법 §53 후단 — 같은 동일인 그룹이지만 증여자가 금번 증여일 전 사망해 §47② 합산에서 빠진
+ * 10년 내 회차가 있는데 「10년 내 기사용 공제」가 공란이면 그 회차 증여재산가액 합(> 0)을 돌려준다.
+ * 해당 없으면 0. 「0」 입력은 통과. 같은 그룹이면 §53 같은 호이므로 호 비교는 필요 없다.
+ *
+ * 합산은 안 되지만 그 회차 공제는 10년 한도에 들어간다 — 조심2011서0221(부 사망 후 모 증여: 공제 배제 정당,
+ * 가산세만 경정)·조심2019인2710(기각). 공란이면 엔진이 한도 전액을 다시 공제한다
+ * (실측: 모 4,500만 + 사망한 부 2,000만 → 1,350,000원 과소). ⑧ 전용인 이유는 위 두 술어와 같다.
+ */
+export function deceasedDonorPriorNeedsUsedDeduction(
+  priorGifts: PriorGift[],
+  giftDate: string,
+  donor: GiftDonorRelation | "",
+  priorUsedDeductionText: string,
+): number {
+  if (!giftDate || !donor || priorGifts.length === 0) return 0;
+  if (priorUsedDeductionText.trim() !== "") return 0;
+  return aggregatePriorGiftsForGift(priorGifts, giftDate, donor)
+    .deceasedExcludedPriorGifts.filter((p) => p.giftDate < giftDate)
+    .reduce((s, p) => s + p.giftAmount, 0);
+}

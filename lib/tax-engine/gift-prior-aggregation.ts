@@ -136,6 +136,12 @@ export interface PriorAggregationResult {
    * ⑧이 「10년 내 기사용 공제」 입력을 요구하는 근거. 조특법 특례 회차·증여자 미입력 회차는 넣지 않는다.
    */
   otherGroupPriorGifts: PriorGift[];
+  /**
+   * 10년 이내 같은 그룹이지만 증여자가 금번 증여일 전 사망해 합산에서 빠진 회차 (echo — 산식 불변).
+   * 합산은 안 되지만 그 회차 공제는 §53 후단 10년 한도에 들어간다(조심2011서0221·조심2019인2710) —
+   * ⑧이 「10년 내 기사용 공제」 입력을 요구하는 근거.
+   */
+  deceasedExcludedPriorGifts: PriorGift[];
   breakdown: CalculationStep[];
   /** 다른 그룹 priorGifts 무시 안내 등 */
   warnings: string[];
@@ -166,6 +172,7 @@ export function aggregatePriorGiftsForGift(
   const boundary47 = subYears(current, 10);
   const matched: PriorGift[] = [];
   const otherGroupPriorGifts: PriorGift[] = [];
+  const deceasedExcludedPriorGifts: PriorGift[] = [];
   const warnings: string[] = [];
 
   for (const gift of priorGifts) {
@@ -206,6 +213,7 @@ export function aggregatePriorGiftsForGift(
       warnings.push(
         `사전증여 ${gift.giftDate} (증여자=${gift.donor}) — 증여자가 금번 증여일 전 사망(${gift.donorDeceasedDate}) → §47② 합산 제외 (재산-58·재삼46014-1228)`,
       );
+      deceasedExcludedPriorGifts.push(gift);
       continue;
     }
 
@@ -343,6 +351,7 @@ export function aggregatePriorGiftsForGift(
     nonParentLinealAmount,
     belowThresholdExcludedAmount,
     otherGroupPriorGifts,
+    deceasedExcludedPriorGifts,
     breakdown,
     warnings,
   };
