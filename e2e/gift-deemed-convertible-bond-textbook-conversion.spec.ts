@@ -34,7 +34,7 @@ async function fillCase4(page: Page) {
   await money("1주당 전환가액등", "5000");
   await dialog.getByPlaceholder("전환등 증가주식수", { exact: true }).fill("1000000");
   await dialog.getByRole("switch", { name: /주권상장법인/ }).click();
-  await money("전환일 전후 2개월 종가평균", "8200");
+  await money("전환일 이후 2개월 종가평균", "8200");
 
   await dialog.getByRole("switch", { name: /초과분 자동산정/ }).click();
   await dialog.getByPlaceholder("인수(전환) 주식수", { exact: true }).fill("1000000");
