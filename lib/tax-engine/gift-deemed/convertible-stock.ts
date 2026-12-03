@@ -2,10 +2,12 @@
 import { GIFT } from "../legal-codes";
 import { calcCapitalIncreaseGift } from "./capital-increase";
 import { capitalIncreaseLawDateEcho } from "./capital-increase";
+import { publicOfferingExcluded } from "./capital-increase";
+import { capitalBranchNeedsRelatedParty } from "./capital-helpers";
 import { shareholderOfTaxedCorpExcluded } from "./taxpayer-gate";
 import { jointLiabilityExemptForDeemedType } from "./taxpayer-gate";
 import type { CalculationStep } from "../types/inheritance-gift.types";
-import type { DeemedGiftResult, ConvertibleStockInput } from "./types";
+import type { DeemedGiftResult, ConvertibleStockInput, CapitalIncreaseInput } from "./types";
 
 /**
  * §39①3호 행위시법 — 날짜 축이 **둘**이다(두 부칙 모두 개정본 MST 부칙단위 실독 2026-09-28).
@@ -33,6 +35,32 @@ function convertibleStockEraExclusion(input: ConvertibleStockInput): string | un
     return `전환일(증여일)이 2017.2.7. 전 — 계산방법(상증령 §29②6호) 신설 전이라 계산하지 않음, 직접 검토 필요 (${GIFT.CS_CALC_ERA_ADDENDA_27835})`;
   return undefined;
 }
+
+type LegOutcome = Pick<DeemedGiftResult, "deemedGiftValue" | "exclusionReason">;
+
+/**
+ * 시점별 특수관계 「없음」(사용자 결정 2026-12-03 · 계획서 convertible-stock-leg-relation-toggle).
+ *   §29②6호 가·나목은 시점마다 제1호~제5호 산식을 돌리라고 정한다. 그 산식 중 특수관계 인자가 있는
+ *   갈래에서 그 시점에 특수관계가 없으면 그 시점 이익은 0이다.
+ *   ⚠️ 특수관계인 칸에 0을 넣어 흉내 내지 않는다 — 동반 칸(분모·지분비율)이 없으면 하위 산식의
+ *      fallback이 차감항을 부풀려 결과가 0이 되고(실측 475,000,000 · 13,340,000), 사유 문구도
+ *      「기준금액 미만」처럼 다른 원인을 가리킨다. 그래서 그 시점 산식을 **호출하지 않는다**.
+ *   공모 제외(§39① 괄호)가 걸리는 시점은 그 사유가 먼저다 — 금액은 어느 쪽이든 0이다.
+ */
+function noRelatedPartyAt(
+  flag: boolean | undefined,
+  leg: CapitalIncreaseInput,
+  label: "전환" | "발행",
+): LegOutcome | undefined {
+  if (flag !== false || !capitalBranchNeedsRelatedParty(leg.direction, leg.subType)) return undefined;
+  if (publicOfferingExcluded(leg)) return undefined;
+  const lawRef = (leg.direction ?? "low") === "high" ? GIFT.CS_LEG_NO_RELATION_HIGH : GIFT.CS_LEG_NO_RELATION_LOW;
+  return { deemedGiftValue: 0, exclusionReason: `${label} 시점 특수관계 없음 — ${label} 시점 이익 0 (${lawRef})` };
+}
+
+/** 시점별 판정을 적용한 사안에만 붙이는 고지 — 계산 규칙이 시점마다 따로 돈다는 사실과 입력 반영 사실 */
+const PER_LEG_RELATION_NOTICE =
+  "§29②6호 가목·나목은 각 시점을 제1호부터 제5호까지에 따라 계산합니다. 각 시점의 특수관계 여부는 입력하신 대로 적용했습니다";
 
 /**
  * §29②6: 가목(전환 후 교부받은 주식을 신주로 보아 §29②1~5 계산한 이익)에서
@@ -74,7 +102,10 @@ export function calcConvertibleStockGift(input: ConvertibleStockInput): DeemedGi
   //   ⚠️ ①③도 같다 — `side()`가 두 leg에 플래그를 각각 실으므로 그대로 두면 각 leg가 0을 내고
   //      **산출근거가 통째로 소실**된다(실측: 500,000,000·300,000,000 두 행이 전부 0).
   //      이 파일의 규칙은 「과세분만 0, 이익의 존재는 부정하지 않는다」다.
-  const conversion = calcCapitalIncreaseGift({
+  const conversionOff = noRelatedPartyAt(input.relatedAtConversion, input.atConversion, "전환");
+  // 차감항은 배정방법을 normal로 계산하므로(아래) 공모 제외 판정도 normal 기준이다.
+  const issuanceOff = noRelatedPartyAt(input.relatedAtIssuance, { ...input.atIssuance, allocationMethod: "normal" }, "발행");
+  const conversion: LegOutcome = conversionOff ?? calcCapitalIncreaseGift({
     ...input.atConversion,
     // 「상증령」§29④ 인수인 매입가는 **발행 시점 leg에만** 쓴다(사용자 결정 2026-09-29) — 인수인에게서
     //   사는 것은 전환주식 자체이고, 전환 시점의 「신주 1주당 인수가액」은 전환가액등이다.
@@ -89,7 +120,7 @@ export function calcConvertibleStockGift(input: ConvertibleStockInput): DeemedGi
   //      필터가 준용된다면 두 leg 모두 0이라 0 − 0 = 0이고, 준용되지 않는다면 둘 다 산식값이다.
   //      실측: 발행 시점만 공모로 두면 200,000,000이 500,000,000으로 뛰었다(차감액 전액 소멸).
   //      기준금액 게이트(30%·3억)는 §29②2호·4호 **안에** 있으므로 그대로 준용된다 — 떼지 말 것.
-  const issuance = calcCapitalIncreaseGift({
+  const issuance: LegOutcome = issuanceOff ?? calcCapitalIncreaseGift({
     ...input.atIssuance,
     allocationMethod: "normal",
     doneeIsForProfitCorp: false, // 위 주석 — leg에 남기면 산출근거가 0으로 소실된다
@@ -122,7 +153,12 @@ export function calcConvertibleStockGift(input: ConvertibleStockInput): DeemedGi
       // 차감항은 기준선이라 배정방법 요건을 태우지 않는다(위 주석) — 그 사실도 함께 남긴다.
       note: issuance.exclusionReason ?? "차감 기준선 — 배정방법 요건 미적용 (§29②6호 나목)",
     },
-    { label: "증여재산가액 (전환후 − 발행당시, 영 이하면 0)", amount: value, lawRef: GIFT.CAPITAL_INCREASE, note: "§39①3호 전환주식" },
+    {
+      label: "증여재산가액 (전환후 − 발행당시, 영 이하면 0)",
+      amount: value,
+      lawRef: GIFT.CAPITAL_INCREASE,
+      note: conversionOff || issuanceOff ? `§39①3호 전환주식 — ${PER_LEG_RELATION_NOTICE}` : "§39①3호 전환주식",
+    },
   ];
   // 「상증법」§31①은 「증여재산가액」을 **과세대상 가액**으로 한정 정의한다 ⇒ 제외되면 그 이름이
   //   성립하지 않는다. 단건 경로의 `excludedResult`가 하는 라벨 전환을 여기서도 한다.
@@ -158,7 +194,10 @@ export function calcConvertibleStockGift(input: ConvertibleStockInput): DeemedGi
     applied,
     deemedGiftValue: value,
     breakdown,
-    exclusionReason: applied ? undefined : "전환후 이익이 발행당시 이익 이하 — 추가 이익 없음",
+    // Q-4 — 전환 시점에 특수관계가 없어 0이면 그 사유가 원인이다(일반 문구는 원인을 가린다).
+    exclusionReason: applied
+      ? undefined
+      : (conversionOff?.exclusionReason ?? "전환후 이익이 발행당시 이익 이하 — 추가 이익 없음"),
     legalBasis: GIFT.CAPITAL_INCREASE,
     // §4의2⑥ 단서 — §39①3호도 「제35조부터 제39조까지」에 든다
     donorJointLiabilityExempt: jointLiabilityExemptForDeemedType("convertible_stock"),
