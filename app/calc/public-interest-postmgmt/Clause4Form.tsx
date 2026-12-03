@@ -11,61 +11,47 @@ import { useMemo, useState } from "react";
 
 import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
-import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { Button } from "@/components/ui/button";
 import { PublicInterestStepList } from "@/components/calc/shared/PublicInterestStepList";
 import { calcPublicInterestSaleProceeds } from "@/lib/tax-engine/deductions/public-interest-post-mgmt";
 import type {
   PublicInterestSaleProceedsInput,
   PublicInterestSaleProceedsResult,
-  SaleProceedsViolation,
 } from "@/lib/tax-engine/types/public-interest-post-mgmt.types";
-
-const SALE_VIOLATION_OPTIONS: Array<{
-  value: SaleProceedsViolation;
-  label: string;
-  description: string;
-}> = [
-  {
-    value: "under_use_threshold",
-    label: "사용기준금액(90%) 미달",
-    description:
-      "3년 이내 직접 공익목적사업 사용실적이 매각대금의 90%에 미달 — 미달사용금액이 과세가액 (상증령 §40①3호 나목)",
-  },
-  {
-    value: "used_outside_purpose",
-    label: "공익목적사업 외 사용",
-    description:
-      "매각대금을 직접 공익목적사업 외에 사용 — 사용기준금액 × (외부사용액 ÷ 매각대금) (상증령 §40①3호 가목)",
-  },
-];
 
 export function Clause4Form() {
   const [saleProceeds, setSaleProceeds] = useState("");
   const [saleDate, setSaleDate] = useState("");
   const [fiscalYearEndDate, setFiscalYearEndDate] = useState("");
   const [assessmentDate, setAssessmentDate] = useState("");
-  const [violation, setViolation] = useState<SaleProceedsViolation>("under_use_threshold");
   const [directUseAmount, setDirectUseAmount] = useState("");
   const [outsideUseAmount, setOutsideUseAmount] = useState("");
+  const [paidPenaltyAmount, setPaidPenaltyAmount] = useState("");
 
   const [result, setResult] = useState<PublicInterestSaleProceedsResult | null>(null);
+
+  // 두 금액은 모두 「매각대금 중」 사용분이라 합계가 매각대금을 넘을 수 없다.
+  const useExceedsProceeds =
+    parseAmount(saleProceeds) > 0 &&
+    parseAmount(directUseAmount) + parseAmount(outsideUseAmount) > parseAmount(saleProceeds);
 
   const canCalculate = useMemo(() => {
     if (saleDate.length !== 10 || fiscalYearEndDate.length !== 10) return false;
     if (assessmentDate.length !== 10) return false;
     if (parseAmount(saleProceeds) <= 0) return false;
     // 0도 유효값이라 「비어있지 않음」으로 판정한다(빈칸 → silent 0 방지).
-    const required = violation === "used_outside_purpose" ? outsideUseAmount : directUseAmount;
-    return required.trim().length > 0;
+    if (directUseAmount.trim().length === 0 || outsideUseAmount.trim().length === 0) return false;
+    if (paidPenaltyAmount.trim().length === 0) return false;
+    return !useExceedsProceeds;
   }, [
     saleDate,
     fiscalYearEndDate,
     assessmentDate,
     saleProceeds,
-    violation,
     directUseAmount,
     outsideUseAmount,
+    paidPenaltyAmount,
+    useExceedsProceeds,
   ]);
 
   const handleCalculate = () => {
@@ -74,11 +60,9 @@ export function Clause4Form() {
       saleDate,
       fiscalYearEndDate,
       assessmentDate,
-      violation,
-      directUseAmount:
-        violation === "under_use_threshold" ? parseAmount(directUseAmount) : undefined,
-      outsideUseAmount:
-        violation === "used_outside_purpose" ? parseAmount(outsideUseAmount) : undefined,
+      directUseAmount: parseAmount(directUseAmount),
+      outsideUseAmount: parseAmount(outsideUseAmount),
+      paidPenaltyAmount: parseAmount(paidPenaltyAmount),
     };
     setResult(calcPublicInterestSaleProceeds(input));
   };
@@ -125,35 +109,38 @@ export function Clause4Form() {
           <DateInput value={assessmentDate} onChange={setAssessmentDate} data-testid="pi4-assessment-date" />
         </label>
 
-        <div className="space-y-1">
-          <span className="text-sm font-medium">위반 유형 (상증령 §40①3호)</span>
-          <RadioCardGroup
-            name="pi4-violation"
-            layout="stack"
-            value={violation}
-            onChange={(v) => setViolation(v as SaleProceedsViolation)}
-            options={SALE_VIOLATION_OPTIONS}
-          />
-        </div>
+        <label className="block space-y-1">
+          <span className="text-sm font-medium">3년 이내 직접 공익목적사업 사용실적</span>
+          <span className="block text-caption text-muted-foreground">
+            매각대금으로 직접 공익목적사업용·수익용·수익사업용 재산을 취득한 금액을 포함합니다.
+            일시 취득한 재산과, 공시대상기업집단 동일인관련자 관계인 경우 그 기업집단 소속 법인의
+            의결권 있는 주식 취득분은 제외합니다(상증령 §38④). 목적 외에 사용한 금액은 아래 칸에
+            입력합니다. 없으면 0을 입력합니다.
+          </span>
+          <CurrencyInput label="" hideUnit value={directUseAmount} onChange={setDirectUseAmount} data-testid="pi4-direct-use" />
+        </label>
 
-        {violation === "under_use_threshold" ? (
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">3년 이내 직접 공익목적사업 사용실적</span>
-            <span className="block text-caption text-muted-foreground">
-              매각대금으로 직접 공익목적사업용·수익용·수익사업용 재산을 취득한 금액을 포함합니다.
-              일시 취득한 재산과, 공시대상기업집단 동일인관련자 관계인 경우 그 기업집단 소속 법인의
-              의결권 있는 주식 취득분은 제외합니다(상증령 §38④).
-            </span>
-            <CurrencyInput label="" hideUnit value={directUseAmount} onChange={setDirectUseAmount} data-testid="pi4-direct-use" />
-          </label>
-        ) : (
-          <label className="block space-y-1">
-            <span className="text-sm font-medium">공익목적사업 외에 사용한 금액</span>
-            <span className="block text-caption text-muted-foreground">
-              매각대금 중 직접 공익목적사업 외의 용도로 사용한 금액입니다. 매각대금을 넘을 수 없습니다.
-            </span>
-            <CurrencyInput label="" hideUnit value={outsideUseAmount} onChange={setOutsideUseAmount} data-testid="pi4-outside-use" />
-          </label>
+        <label className="block space-y-1">
+          <span className="text-sm font-medium">공익목적사업 외에 사용한 금액</span>
+          <span className="block text-caption text-muted-foreground">
+            매각대금 중 직접 공익목적사업 외의 용도로 사용한 금액입니다. 없으면 0을 입력합니다.
+          </span>
+          <CurrencyInput label="" hideUnit value={outsideUseAmount} onChange={setOutsideUseAmount} data-testid="pi4-outside-use" />
+        </label>
+
+        <label className="block space-y-1">
+          <span className="text-sm font-medium">1·2년차 미달로 납부한 가산세</span>
+          <span className="block text-caption text-muted-foreground">
+            같은 매각대금의 1년 30%·2년 60% 미달로 납부한 가산세(§78⑨2호) 합계입니다. 미달사용분에서
+            뺍니다. 없으면 0을 입력합니다.
+          </span>
+          <CurrencyInput label="" hideUnit value={paidPenaltyAmount} onChange={setPaidPenaltyAmount} data-testid="pi4-paid-penalty" />
+        </label>
+
+        {useExceedsProceeds && (
+          <p className="text-caption text-rose-700 dark:text-rose-300" data-testid="pi4-use-exceeds">
+            직접 사용실적과 목적 외 사용액의 합계가 매각대금을 넘습니다.
+          </p>
         )}
 
         <Button onClick={handleCalculate} disabled={!canCalculate} className="w-full">
@@ -171,11 +158,7 @@ export function Clause4Form() {
             }
           >
             <p className="text-sm font-semibold">
-              {result.isClawback
-                ? "추징 대상입니다"
-                : violation === "under_use_threshold"
-                  ? "추징 대상 아님 (사용기준금액 90% 충족)"
-                  : "추징 대상 아님 (공익목적사업 외 사용 없음)"}
+              {result.isClawback ? "추징 대상입니다" : "추징 대상 아님 (사용기준금액 90% 충족)"}
             </p>
             <p className="text-caption text-muted-foreground">추징 증여세</p>
             <p className="text-2xl font-bold tabular-nums" data-testid="pi4-gift-tax">
