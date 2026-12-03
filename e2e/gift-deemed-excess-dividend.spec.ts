@@ -379,4 +379,39 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await expect(donees).toContainText("450,000,000"); // 을
     await expect(donees.locator("tr", { hasText: "병" })).toContainText("계산 대상");
   });
+
+  test("2020 배당 + 1년 이내 과세된 초과배당(§43②): 합산 소득세 상당액 → 이번 회차 2,100,000,000", async ({ page }) => {
+    // 1차 100억(공제 4,164,600,000) + 2차 50억 → 합산 150억 율표 6,264,600,000 − 4,164,600,000
+    test.setTimeout(120_000);
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2020", "8", "28");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "10000000000", ratio: "50" });
+    await dialog.getByTestId("ed-rel-lineal-adult").click();
+    await dialog.getByTestId("ed-prior-add").click();
+    await fillGiftDate(dialog.getByTestId("ed-prior-date-0"), "2020", "3", "27");
+    await dialog.getByTestId("ed-prior-amount-0").fill("10000000000");
+    await dialog.getByTestId("ed-prior-base-0").fill("9950000000");
+    await dialog.getByTestId("ed-prior-tax-0").fill("4515000000");
+    await dialog.getByTestId("ed-prior-excess-0").click();
+    await dialog.getByTestId("ed-prior-credited-0").fill("4164600000");
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("5,000,000,000", { timeout: 15_000 });
+    await expect(page.getByTestId("ed-annual-aggregation-row")).toHaveCount(4);
+    await expect(page.getByTestId("ed-income-tax-detail")).toContainText("2,100,000,000");
+    await expect(page.getByTestId("ed-legacy-credit")).toContainText("400,000,000");
+    await expect(page.getByTestId("ed-annual-aggregation-notice")).toContainText("과세되지 않은 초과배당");
+
+    await page.getByText("이 금액으로 증여세 계산하기").click();
+    await page.waitForURL(/gift-tax/, { timeout: 20_000 });
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 증여재산
+    await expect(page.getByText("초과배당에 따른 이익 증여이익").first()).toBeVisible();
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
+    await calcAndWaitResult(page, { taxType: "gift" });
+    await expect(page.getByTestId("besshi10-0-㊶")).toContainText("2,100,000,000");
+  });
 });

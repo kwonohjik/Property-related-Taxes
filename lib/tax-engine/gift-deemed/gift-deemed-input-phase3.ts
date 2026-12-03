@@ -98,6 +98,11 @@ export interface ExcessDividendPriorGift {
   computedTax: number;
   /** 그 회차의 §57 세대생략 할증세액 (세대생략일 때) */
   additionalGenerationSkipSurcharge?: number;
+  /**
+   * 그 회차가 **과세된 초과배당**일 때 산출세액에서 공제한 소득세 상당액. 있으면 §43② 소급 1년 합산 대상이다
+   * (2020년 배당만 — `excess-dividend-annual.ts`). 이때 `giftAmount`는 그 회차의 초과배당금액이다.
+   */
+  excessDividendCreditedIncomeTax?: number;
 }
 
 /** 정산 2-pass 계산을 위한 증여세 과세 맥락 */

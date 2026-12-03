@@ -260,6 +260,10 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         need(p.computedTax === 0 || p.giftTaxBase > 0, at("giftTaxBase"), "산출세액이 있으면 과세표준도 0보다 커야 합니다");
         if (excessDividendDonor(data.giftTaxContext!) === "grandparent")
           need(p.additionalGenerationSkipSurcharge !== undefined, at("additionalGenerationSkipSurcharge"), "당시 세대생략 할증세액이 필요합니다 (§57)");
+        if (p.excessDividendCreditedIncomeTax !== undefined) {
+          need(data.incomeTaxMode === "undetermined", at("excessDividendCreditedIncomeTax"), "초과배당 1년 합산은 율표 방식(미확정)에서만 계산합니다 (§43②)");
+          need(p.excessDividendCreditedIncomeTax <= p.giftAmount, at("excessDividendCreditedIncomeTax"), "공제한 소득세 상당액은 초과배당금액보다 클 수 없습니다");
+        }
       });
       break;
     // #30 상장차익
