@@ -22,8 +22,7 @@ import { validateFinancialSavingsFields, validateCryptoFields } from "@/lib/calc
 import { isSameDonorGroup, getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { missingPriorRoundInputs } from "@/lib/calc/gift-required-inputs";
-import { hasPreAmendmentNomineePriorConflict } from "@/lib/tax-engine/gift-nominee-trust-era";
-import { PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { nomineeEraBlockMessage } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
 import { belowThresholdPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
 import { otherGroupSamePoolPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
@@ -520,9 +519,8 @@ export function validateStep(step: number, form: FormState): string | null {
         return `사전증여 ${i + 1}: 세대생략 회차이면 추가 할증세액 ⑫를 입력하세요.`;
       }
     }
-    if (form.donor && hasPreAmendmentNomineePriorConflict(form.giftItems, form.priorGifts, form.giftDate, form.donor)) {
-      return PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE;
-    }
+    const nomineeBlock = form.donor ? nomineeEraBlockMessage(form.giftItems, form.priorGifts, form.giftDate, form.donor) : undefined;
+    if (nomineeBlock) return nomineeBlock;
   }
   if (step === 3) {
     // U-25 — 마지막 단계(계산) 재검사: 단계 표시줄(onStepClick)로 Step 0에서 증여일을 고친 뒤

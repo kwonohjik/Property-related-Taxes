@@ -5,8 +5,7 @@
  * `estate-item-vacancy-validate.ts`). 여기서는 경로만 붙인다.
  * 800줄 정책으로 `property-valuation-input.ts`·`estate-item-schema.ts`에서 분리.
  */
-import { hasPreAmendmentNomineePriorConflict } from "@/lib/tax-engine/gift-nominee-trust-era";
-import { PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { nomineeEraBlockMessage } from "@/lib/tax-engine/gift-nominee-trust-era";
 import type { z } from "zod";
 import {
   ancillaryLandMissingKeys,
@@ -78,9 +77,9 @@ const PRIOR_MESSAGES: Record<PriorRoundRequiredField, string> = {
 interface GiftRequiredShape {
   donor: GiftDonorRelation;
   giftDate: string;
-  giftItems: Parameters<typeof hasPreAmendmentNomineePriorConflict>[0];
+  giftItems: Parameters<typeof nomineeEraBlockMessage>[0];
   priorGiftsWithin10Years: (Parameters<typeof missingPriorRoundInputs>[0] &
-    Parameters<typeof hasPreAmendmentNomineePriorConflict>[1][number])[];
+    Parameters<typeof nomineeEraBlockMessage>[1][number])[];
   creditInput: { foreignTaxPaid?: number; foreignGiftTaxBase?: number };
 }
 
@@ -90,8 +89,8 @@ export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): voi
     for (const f of missingPriorRoundInputs(p, data.donor))
       add(ctx, ["priorGiftsWithin10Years", i, f], PRIOR_MESSAGES[f]);
   });
-  if (hasPreAmendmentNomineePriorConflict(data.giftItems, data.priorGiftsWithin10Years, data.giftDate, data.donor))
-    add(ctx, ["priorGiftsWithin10Years"], PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE);
+  const nomineeBlock = nomineeEraBlockMessage(data.giftItems, data.priorGiftsWithin10Years, data.giftDate, data.donor);
+  if (nomineeBlock) add(ctx, ["giftDate"], nomineeBlock);
   if (foreignGiftTaxBaseMissing(data.creditInput.foreignTaxPaid, data.creditInput.foreignGiftTaxBase))
     add(ctx, ["creditInput", "foreignGiftTaxBase"], "외국납부세액이 있으면 국외 증여재산 과세표준이 필요합니다 (상속세 및 증여세법 §59 · 같은 법 시행령 §48에서 준용하는 §21① 한도)");
 }

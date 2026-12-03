@@ -159,7 +159,7 @@ export function DeemedGiftResultView({
             </div>
           )}
           <p className="mt-2 text-caption text-muted-foreground">
-            증여의제 수증자 = 명의자. {result.nomineeCapitalIncrease.liabilityText} 증여재산공제 없음(§55①1호).
+            증여의제 수증자 = 명의자. {result.nomineeCapitalIncrease.liabilityText}
           </p>
         </div>
       )}
