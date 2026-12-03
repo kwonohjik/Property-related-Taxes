@@ -6,6 +6,7 @@
  * cross-field 검증은 union 전체에 .superRefine()을 한 번만 적용한다.
  */
 import { z } from "zod";
+import { HIGH_DANMOK_DENOM_FLOOR_MESSAGE } from "./gift-deemed-required-gates";
 import { forProfitDoneeShape, incomeTaxedDoneeShape, ratioSchema, sameClausePriorShape } from "./gift-deemed-input-shared";
 import {
   acquisitionFundSchema,
@@ -291,7 +292,7 @@ function refineCapitalIncrease(
     ctx.addIssue({
       code: z.ZodIssueCode.custom,
       path: ["ratioDenomShares"],
-      message: "분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다",
+      message: HIGH_DANMOK_DENOM_FLOOR_MESSAGE,
     });
   }
   // 3-C·3-D — 상장이면 「상증령」§29②1가·3나 단서의 종가평균이 필요하다. 없으면 엔진이

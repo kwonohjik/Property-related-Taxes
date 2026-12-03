@@ -52,3 +52,12 @@ export const MERGER_UNDER_RATIO_MESSAGE =
 export function convertibleStockNeedsRatioInputs(direction: string | undefined): boolean {
   return direction === "high";
 }
+
+/**
+ * 고가 나목(「상증령」§29②4호) 분모 하한 위반 문구 — ⑧(`gift-deemed-validate.ts`)·⑫(`refineCapitalIncrease`) 공용(3중 일치).
+ *   실권주 일부를 재배정한 혼합 증자에서 본인 실권주 **전체**를 넣으면 재배정분이 가목(§29②3호)과 나목에
+ *   이중으로 들어가 이 하한에 걸린다(실측: 이익 합계 344,472,000 > 실제 이익 266,640,000). 막힌 뒤 분모를 키우면
+ *   하한을 통과하는 다른 오답이 나오므로(121,221,818) 문구가 맞는 입력을 직접 가리킨다(사용자 결정 2026-12-03).
+ */
+export const HIGH_DANMOK_DENOM_FLOOR_MESSAGE =
+  "분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다 — 실권주 일부를 재배정했다면 «포기한 주주의 실권주수»에는 소멸한 몫만 넣고, 재배정분은 «실권주 재배정 (가목)»으로 따로 계산하세요(분모를 키워 맞추지 마세요)";
