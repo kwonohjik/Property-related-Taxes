@@ -42,7 +42,13 @@ export function mergerUnderRatioValid(ratio: { numer: number; denom: number } | 
 export const MERGER_UNDER_RATIO_MESSAGE =
   "신설합병이면 과소평가법인 교부 환산비(합병 전 몇 주당 신설법인 몇 주)를 입력하세요 — 신설법인 대주주등 판정(상증령 §28②)에 필요합니다";
 
-/** §39①3호 전환주식 고가 — 가목(실권주 재배정) 외 갈래는 두 시점 모두 비율 인자(분자·분모)가 필요하다 */
-export function convertibleStockNeedsRatioInputs(direction: string | undefined, subType: string | undefined): boolean {
-  return direction === "high" && subType !== "forfeited_realloc";
+/**
+ * §39①3호 전환주식 고가 — **전 갈래**가 두 시점 모두 비율 인자(분자·분모)가 필요하다.
+ * 각 시점 이익은 「상증령」§29②6호가 §29②1~5호로 계산하고, 고가는 가목(§29②3호 다목)·나목(4호)·
+ * 다·라목(5호) 모두 「특수관계인이 인수한 … ÷ …」 비율을 곱한다(증자 단건 1-A와 같다).
+ * 종전에는 가목을 뺐다 — 화면은 가목에도 두 칸을 보여 주고 ④도 실어 보내는데 ⑧은 분자 ≤ 분모를
+ * 보지 않아 ⑫만 400을 내는 비대칭이 있었다.
+ */
+export function convertibleStockNeedsRatioInputs(direction: string | undefined): boolean {
+  return direction === "high";
 }

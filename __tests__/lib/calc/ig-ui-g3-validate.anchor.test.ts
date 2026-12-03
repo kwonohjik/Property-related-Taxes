@@ -154,6 +154,9 @@ describe("[G3-D] IG-018 — 전환주식은 한 시점만 비어도 결과가 �
     csIssuePreShares: "10000",
     csIssueNewPrice: "11000",
     csIssueIssuedShares: "5000",
+    // 2026-12-03 두 시점 실권주수(배정 신주수)가 필수가 됐다(증자 단건 IG-016 대칭) — 비우면 분모 축 전에 막힌다.
+    csConvForfeitedShares: "1000",
+    csIssueForfeitedShares: "1000",
     // #25(2026-09-28)로 발행일이 필수가 됐다 — 비우면 양성 쌍둥이가 분모 축이 아니라 이 칸에서 막힌다.
     csIssuanceDate: "2017-06-01",
   };
@@ -180,16 +183,46 @@ describe("[G3-D] IG-018 — 전환주식은 한 시점만 비어도 결과가 �
     expect(err).toBeNull();
   });
 
-  it("D-4: 양성 쌍둥이 — 실권주 미배정(needsRatio=false)은 요구하지 않는다", () => {
+  // 🔄 2026-12-03 반전: 종전 D-4는 「고가 **가목**은 분모를 요구하지 않는다」를 고정했다. 그런데 가목도
+  //    「상증령」§29②3호 다목 비율(특수관계인이 인수한 실권주수 ÷ 실권주 총수)을 곱하고, 화면은 가목에도
+  //    두 칸을 그리며 ④도 실어 보낸다 — ⑫ `refineCapitalIncrease`는 분자 > 분모를 갈래 무관하게 막는데
+  //    ⑧만 가목을 안 봐서 「⑧ 통과·⑫ 400」 비대칭이 있었다. 증자 단건(1-A)은 이미 고가 전 갈래 필수다.
+  //    ⇒ 「요구하지 않는다」 쪽 안전망은 **저가**로 옮긴다(D-4). 가목 요구는 D-5가 고정한다.
+  it("D-4: 양성 쌍둥이 — 저가는 분모·분자를 요구하지 않는다", () => {
     const err = validateDeemedInput(
       D({
         ...base,
+        csDirection: "low",
         csSubType: "forfeited_realloc",
+        csConvNewPrice: "8000",
+        csIssueNewPrice: "8000",
         csConvRatioDenomShares: "",
         csIssueRatioDenomShares: "",
       }),
     );
     expect(err).toBeNull();
+  });
+
+  it("D-5: 🔴 고가 **가목**도 두 시점 분모 필수 · 분자 > 분모 차단 (⑫와 같은 판정)", () => {
+    const ga = { ...base, ...numer, csSubType: "forfeited_realloc" as const };
+    expect(validateDeemedInput(D({ ...ga, csConvRatioDenomShares: "", csIssueRatioDenomShares: "100" }))).toBe(
+      "전환 시점 분모 신주수를 입력하세요",
+    );
+    expect(validateDeemedInput(D({ ...ga, csConvRatioDenomShares: "100", csIssueRatioDenomShares: "40" }))).toBe(
+      "발행 시점 특수관계인이 인수한 신주수가 분모 신주수를 초과합니다",
+    );
+    expect(validateDeemedInput(D({ ...ga, csConvRatioDenomShares: "100", csIssueRatioDenomShares: "100" }))).toBeNull();
+  });
+
+  it.each([
+    ["전환 시점", { csConvForfeitedShares: "" }, "high", "third_party"],
+    ["발행 시점", { csIssueForfeitedShares: "0" }, "high", "third_party"],
+    ["발행 시점", { csIssueForfeitedShares: "" }, "low", "forfeited_realloc"],
+  ] as const)("D-6: 🔴 %s 실권주수(배정 신주수) 미입력 → 그 시점 라벨로 차단 (%s·%s)", (leg, over, dir, sub) => {
+    const err = validateDeemedInput(
+      D({ ...base, ...numer, csDirection: dir, csSubType: sub, csConvRatioDenomShares: "100", csIssueRatioDenomShares: "100", ...over }),
+    );
+    expect(err).toBe(`${leg} ${CI_SHARES_LABEL[dir][sub]}을(를) 입력하세요`);
   });
 });
 
