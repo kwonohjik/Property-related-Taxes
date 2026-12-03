@@ -54,6 +54,10 @@ import {
 } from "./gift-tax-helpers";
 import { calcGiftTaxTwoStream } from "./gift-tax-two-stream";
 import { resolveDeemedGiftTaxCap, deemedGiftTaxCapWarning } from "./deemed-gift-tax-cap";
+import { isNomineeGeneralStreamFiling } from "./gift-nominee-trust-era";
+import { nomineeNoDeduction } from "./gift-nominee-trust-era";
+import { nomineeIgnoredInputWarnings } from "./gift-nominee-trust-era";
+import { buildNomineeAggregationDetail } from "./gift-nominee-trust-era";
 
 // 대납 gross-up 엔진 re-export (분리 파일 — 800줄 정책)
 export { calcGiftTaxWithDonorPaidTax } from "./gift-tax-grossup";
@@ -86,12 +90,17 @@ export function calcGiftTax(
   const allWarnings: string[] = [];
   const allLaws: Set<string> = new Set([GIFT_LAW.TAXABLE_VALUE]);
 
+  // 2004.1.1.~2018.12.31. 의제분 명의신탁만의 신고 — 합산배제가 아니다: 일반 스트림(§47② 합산),
+  // 과세표준은 명의신탁재산의 금액(§55①1호)이라 비과세·채무·증여재산공제를 적용하지 않는다.
+  const nomineeStream = isNomineeGeneralStreamFiling(input.giftItems, input.giftDate);
+  if (nomineeStream) allWarnings.push(...nomineeIgnoredInputWarnings(input));
+
   // 합산배제증여재산(§41의3·§41의5) 분리 — §47② 격리·§55①3호 별도 과세표준.
   // 빈 배열이면 ordinaryGiftItems === giftItems → 현행 동작 100% 보존.
-  const aggExclItems = input.giftItems.filter((i) => i.isAggregationExcludedGift);
-  const ordinaryGiftItems = input.giftItems.filter(
-    (i) => !i.isAggregationExcludedGift,
-  );
+  const aggExclItems = nomineeStream ? [] : input.giftItems.filter((i) => i.isAggregationExcludedGift);
+  const ordinaryGiftItems = nomineeStream
+    ? input.giftItems
+    : input.giftItems.filter((i) => !i.isAggregationExcludedGift);
 
   // ─────────────────────────────────────────────
   // STEP 1: 재산 평가
@@ -115,7 +124,7 @@ export function calcGiftTax(
   // STEP 2: 비과세 차감
   // ─────────────────────────────────────────────
   let exemptAmount = 0;
-  if (input.exemptions && input.exemptions.length > 0) {
+  if (!nomineeStream && input.exemptions && input.exemptions.length > 0) {
     const { totalExemptAmount, breakdown: exemptBreakdown } =
       evaluateExemptions(input.exemptions, grossGiftValue, "gift");
     exemptAmount = totalExemptAmount;
@@ -127,13 +136,15 @@ export function calcGiftTax(
   //   법령: 상증법 §47① — "증여재산에 담보된 채무로서 수증자가 인수한 금액을 뺀 금액"
   //   자산별 assumedDebtForGift 합산 → 음수 가드
   // ─────────────────────────────────────────────
-  const assumedDebtTotal = Math.max(
-    0,
-    ordinaryGiftItems.reduce(
-      (sum, item) => sum + (item.assumedDebtForGift ?? 0),
-      0,
-    ),
-  );
+  const assumedDebtTotal = nomineeStream
+    ? 0
+    : Math.max(
+        0,
+        ordinaryGiftItems.reduce(
+          (sum, item) => sum + (item.assumedDebtForGift ?? 0),
+          0,
+        ),
+      );
   if (assumedDebtTotal > 0) {
     allBreakdown.push({
       label: "부담부증여 수증자 인수 채무 ②",
@@ -154,6 +165,14 @@ export function calcGiftTax(
   allBreakdown.push(...priorAggregation.breakdown);
   allWarnings.push(...priorAggregation.warnings);
   allLaws.add(GIFT_LAW.AGGREGATION_SAME_PERSON);
+  if (nomineeStream && priorAggregation.matchedPriorGifts.length > 0) {
+    allBreakdown.push({
+      label: "§47② 합산 (대법원 2018두47974)",
+      amount: priorAggregation.totalAmount,
+      lawRef: GIFT_LAW.NOMINEE_TRUST_AGGREGATION_BEFORE_2019,
+    });
+    allLaws.add(GIFT_LAW.NOMINEE_TRUST_AGGREGATION_BEFORE_2019);
+  }
 
   // §47① 채무인수 차감 후 순 과세가액 산출 (음수 불가)
   const netCurrentGiftValue = Math.max(
@@ -177,11 +196,13 @@ export function calcGiftTax(
   // ─────────────────────────────────────────────
   // STEP 4: 증여재산공제 ④ (§53·§53의2)
   // ─────────────────────────────────────────────
-  const deductionResult = calcGiftDeductions(
-    input.deductionInput,
-    aggregatedGiftValue,
-    netCurrentGiftValue, // 합산 사전증여 P_i 도출용(안분 분자·분모는 합산 후 과세가액 V_i 가중)
-  );
+  const deductionResult = nomineeStream
+    ? nomineeNoDeduction()
+    : calcGiftDeductions(
+        input.deductionInput,
+        aggregatedGiftValue,
+        netCurrentGiftValue, // 합산 사전증여 P_i 도출용(안분 분자·분모는 합산 후 과세가액 V_i 가중)
+      );
   const totalDeduction = deductionResult.totalDeduction;
   allBreakdown.push(...deductionResult.breakdown);
   for (const law of deductionResult.appliedLaws) allLaws.add(law);
@@ -511,6 +532,9 @@ export function calcGiftTax(
     generationSkipProvisoApplied: input.isSubstituteGift === true ? true : undefined,
     priorGiftCreditDetail,
     filingFormRows,
+    ...(nomineeStream
+      ? { nomineeAggregationDetail: buildNomineeAggregationDetail(priorAggregation, appraisalFee.total) }
+      : {}),
     // 동시증여 2-pass 안분 분모 산출용 echo (gift-tax.ts STEP 3 계산값 노출 — 산식 영향 0)
     netCurrentGiftValue,
     // 별지 제10호서식 표시 전용 (default 0)
@@ -556,7 +580,6 @@ export function calcGiftTax(
           totalCredit: aggExcl.totalCredit,
           finalTax: aggExcl.finalTax,
           breakdown: aggExcl.breakdown,
-          preAmendmentNominee: aggExcl.preAmendmentNominee,
           classes: aggExcl.classes,
         }
       : undefined,

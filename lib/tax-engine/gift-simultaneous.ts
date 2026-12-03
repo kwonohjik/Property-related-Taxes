@@ -25,6 +25,7 @@ import type { GiftTaxEngineOptions } from "./gift-tax";
 import { calcGiftTax } from "./gift-tax";
 import { getDonorGroup } from "./gift-prior-aggregation";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
+import { isNomineeGeneralStreamFiling } from "./gift-nominee-trust-era";
 
 // ============================================================
 // 공개 API
@@ -115,7 +116,8 @@ export function calcSimultaneousGifts(
     //   §53의2 분모용으로 금번 순 과세가액(currentTaxableValue)도 함께 싣는다.
     //   캡 초과분 재배분(같은 풀 상대 건의 D_j·R_j 도출)용으로 피어의 기사용 공제 U_j(priorUsedDeduction)도 싣는다.
     const simultaneousGifts = sameGroupPeers.map(({ g, j }) => {
-      const peerNet = pass1Results[j].netCurrentGiftValue ?? 0;
+      // 2004~2018 명의신탁만의 건은 일반 스트림이지만 증여재산공제가 없다(§55①1호) — §46① 안분 풀에서 뺀다
+      const peerNet = isNomineeGeneralStreamFiling(g.giftItems, g.giftDate) ? 0 : (pass1Results[j].netCurrentGiftValue ?? 0);
       return {
         donorRelation: deriveDonorRelation(g.donor, g.isMinorDonee ?? false),
         taxableValue: peerNet > 0 ? pass1Results[j].aggregatedGiftValue : 0,
