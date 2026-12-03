@@ -13,6 +13,8 @@ import { deemedGiftInputSchema } from "@/lib/validators/gift-deemed-input";
 import {
   hasPreAmendmentNomineePriorConflict,
   PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE,
+  PRE_2004_NOMINEE_TAX_MESSAGE,
+  nomineeEraBlockMessage,
 } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { validateStep } from "@/components/calc/gift-tax-form-validate";
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
@@ -126,5 +128,46 @@ describe("§45의2 개정 전 의제분 — 마법사 §47② 합산 대상 차�
     expect(r.finalTax).toBe(45_125_000);
     expect(r.aggregationExcludedDetail?.preAmendmentNominee).toBe(before);
     expect(r.aggregationExcludedDetail?.breakdown.map((s) => s.label)).toContain(label);
+  });
+});
+
+describe("§45의2 2004.1.1. 전 의제분 — 증여재산가액만, 세액 계산 차단", () => {
+  const prefill = (date: string) => {
+    const { form, result } = run(date);
+    return buildGiftWizardPrefill(form, result).giftItems!;
+  };
+
+  it("[NT04-1] 2003-12-31 — 가액은 같고 안내가 공제 적용·미지원을 말한다", () => {
+    const { result, text } = run("2003-12-31");
+    expect(result.deemedGiftValue).toBe(275_625_000);
+    expect(text).toContain("1997~2003년: 증여재산공제·재해손실공제를 뺀 금액, 구 상증법 §55①");
+    expect(text).toContain("세액 계산 미지원");
+    expect(text).not.toContain("증여재산공제 없음");
+    expect(text).not.toContain("§47②");
+  });
+
+  it("[NT04-2] 경계 2004-01-01 — 공제 없음(§55①1호), 개정 전 합산 안내", () => {
+    const { text } = run("2004-01-01");
+    expect(text).toContain("증여재산공제 없음(§55①1호)");
+    expect(text).toContain("합산배제증여재산이 아니며");
+    expect(nomineeEraBlockMessage(prefill("2004-01-01"), [], "2004-01-01", "other")).toBeUndefined();
+  });
+
+  it("[NT04-3] ⑧·⑫ — 사전증여가 없어도 차단", () => {
+    const items = prefill("2003-12-31");
+    const form = { ...INITIAL_FORM, giftDate: "2003-12-31", donor: "other" as const, giftItems: items };
+    expect([0, 1, 2, 3].map((s) => validateStep(s, form))).toContain(PRE_2004_NOMINEE_TAX_MESSAGE);
+    const messages: string[] = [];
+    refineGiftRequiredInputs(
+      { donor: "other", giftDate: "2003-12-31", giftItems: items, priorGiftsWithin10Years: [], creditInput: {} },
+      { addIssue: (i: { message?: string }) => messages.push(i.message ?? "") } as unknown as Parameters<typeof refineGiftRequiredInputs>[1],
+    );
+    expect(messages).toContain(PRE_2004_NOMINEE_TAX_MESSAGE);
+  });
+
+  it("[NT04-4] 긍정 짝: 2004 전이라도 명의신탁 항목이 아니면 비대상", () => {
+    expect(
+      nomineeEraBlockMessage([{ isAggregationExcludedGift: true, aggregationExcludedClass: "general" }], [], "2003-12-31", "other"),
+    ).toBeUndefined();
   });
 });

@@ -42,7 +42,7 @@ const AGG_EXCL_DEDUCTION = 30_000_000;
 const TAX_BASE_MIN = 500_000;
 
 /** §55① 호분기 그룹 키 (표시·계산 순서: 3호 → 1호 → 2호) */
-type AggExclClass = "general" | "nominee_trust" | "deemed_profit";
+export type AggExclClass = "general" | "nominee_trust" | "deemed_profit";
 const CLASS_ORDER: AggExclClass[] = ["general", "nominee_trust", "deemed_profit"];
 const CLASS_LABEL: Record<AggExclClass, string> = {
   general: "합산배제(§55①3호)",
@@ -76,6 +76,8 @@ export interface AggregationExcludedStreamResult {
   warnings: string[];
   /** 전 항목이 2019.1.1. 전 명의신탁 — 법적으로 합산배제가 아니므로 화면 명칭을 바꾼다 */
   preAmendmentNominee: boolean;
+  /** 평가액이 있는 §55① 호분기 그룹 (표시 순서) — 화면 문구가 호를 따라간다 */
+  classes: AggExclClass[];
 }
 
 /**
@@ -221,5 +223,6 @@ export function calcAggregationExcludedStream(
     breakdown,
     warnings,
     preAmendmentNominee,
+    classes: CLASS_ORDER.filter((c) => (grossByClass.get(c) ?? 0) > 0),
   };
 }

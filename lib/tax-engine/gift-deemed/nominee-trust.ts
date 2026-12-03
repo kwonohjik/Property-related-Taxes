@@ -3,6 +3,7 @@ import { GIFT } from "../legal-codes";
 import { safeMultiply } from "../tax-utils";
 import { isPreAmendmentNomineeDate } from "../gift-nominee-trust-era";
 import { isNomineeTransitionDate } from "../gift-nominee-trust-era";
+import { isPre2004NomineeDate } from "../gift-nominee-trust-era";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, NomineeTrustInput } from "./types";
 
@@ -30,10 +31,13 @@ export function calcNomineeTrustGift(input: NomineeTrustInput): DeemedGiftResult
 
   // 행위시법 — 납세의무자·10년 합산이 2019.1.1. 의제분을 경계로 갈린다(증여재산가액은 동일).
   const beforeAmendment = isPreAmendmentNomineeDate(input.giftDate);
-  const liabilityText = beforeAmendment
+  const liabilityText = isPre2004NomineeDate(input.giftDate)
+    ? `2004.1.1. 전 증여의제분 — 납세의무자=명의자(수증자). 과세표준 계산이 현행과 다르며(1997~2003년: 증여재산공제·재해손실공제를 뺀 금액, ${GIFT.NOMINEE_TRUST_BEFORE_2004}) ` +
+      `이 계산기는 증여재산가액만 산정합니다(세액 계산 미지원).`
+    : beforeAmendment
     ? `2019.1.1. 전 증여의제분 — 납세의무자=명의자(수증자), 실제소유자 연대납부(${GIFT.NOMINEE_TRUST_TAXPAYER_BEFORE_2019}). ` +
-      `합산배제증여재산이 아니며 동일인 10년 내 증여와 합산(${GIFT.NOMINEE_TRUST_AGGREGATION_BEFORE_2019}).`
-    : `납세의무자=실제소유자(${GIFT.NOMINEE_TRUST_TAXPAYER}), 합산배제증여재산(${GIFT.NOMINEE_TRUST_AGGREGATION_EXCLUSION}).` +
+      `합산배제증여재산이 아니며 동일인 10년 내 증여와 합산(${GIFT.NOMINEE_TRUST_AGGREGATION_BEFORE_2019}). 증여재산공제 없음(§55①1호).`
+    : `납세의무자=실제소유자(${GIFT.NOMINEE_TRUST_TAXPAYER}), 합산배제증여재산(${GIFT.NOMINEE_TRUST_AGGREGATION_EXCLUSION}). 증여재산공제 없음(§55①1호).` +
       (isNomineeTransitionDate(input.giftDate)
         ? " 2019.1.1. 전에 소유권을 취득하고 명의개서를 하지 않아 이 날 의제되는 분이면 개정 전 규정을 따릅니다(2018.12.31. 개정 부칙 §6)."
         : "");

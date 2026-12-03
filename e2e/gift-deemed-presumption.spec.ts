@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 
 import { clickAndExpectUrl } from "./_helpers/navigation";
+import { calcAndWaitResult, fillDateAndVerify } from "./_helpers/tax-flow";
 
 /** E2E: 증여로 보는 경우 — Phase 3 추정·의제 (§45 재산취득자금·§45의2 명의신탁). 상세 입력은 모달 안. */
 
@@ -93,5 +94,43 @@ test.describe("증여로 보는 경우 — 추정·의제", () => {
     const section = page.getByTestId("nominee-capital-increase");
     await expect(section).toContainText("납세의무자=명의자(수증자), 실제소유자 연대납부");
     await expect(section).not.toContainText("§4의2②");
+  });
+
+  test("§45의2 → 증여세 마법사 결과 카드: §55①1호 문구, 3천만원 공제 문구 없음", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "nominee_trust");
+    await page.getByLabel("명의신탁 재산 가액", { exact: true }).fill("500000000");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await clickAndExpectUrl(page, page.getByTestId("deemed-to-wizard"), /\/calc\/gift-tax/);
+    await fillDateAndVerify(page, { year: "2025", month: "3", day: "15" });
+    await page.locator("select").first().selectOption("other");
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: /^다음/ }).click();
+    await calcAndWaitResult(page, { taxType: "gift" });
+    const heading = page.getByTestId("aggregation-excluded-heading");
+    await expect(heading).toContainText("합산배제증여재산 (§45의2 명의신탁)");
+    await expect(heading).toContainText("§55①1호 과세표준 = 명의신탁재산의 금액(3천만원 공제 없음)");
+    await expect(heading).not.toContainText("§41의3");
+  });
+
+  test("§45의2 2004.1.1. 전 의제분 — 증여재산가액만, 마법사 세액 계산 차단", async ({ page }) => {
+    test.setTimeout(90_000);
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "nominee_trust");
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await dialog.getByLabel("연도").fill("2003");
+    await page.getByTestId("nt-mode-per_share").click();
+    await page.getByPlaceholder("1주당 평가액 (원)").fill("15000");
+    await page.getByLabel("명의신탁 신주 수", { exact: true }).fill("18375");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("275,625,000");
+    await expect(page.getByTestId("nominee-capital-increase")).toContainText("세액 계산 미지원");
+    await clickAndExpectUrl(page, page.getByTestId("deemed-to-wizard"), /\/calc\/gift-tax/);
+    await fillDateAndVerify(page, { year: "2003", month: "3", day: "15" });
+    await page.locator("select").first().selectOption("other");
+    for (let i = 0; i < 3; i++) await page.getByRole("button", { name: /^다음/ }).click();
+    await expect(page.getByText(/2004\.1\.1\. 전 명의신탁 증여의제는/).first()).toBeVisible();
   });
 });
