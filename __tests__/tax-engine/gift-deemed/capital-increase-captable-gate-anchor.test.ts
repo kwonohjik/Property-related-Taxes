@@ -75,19 +75,27 @@ describe("[CT-S39-GATE-SPLIT] #15 3억 판정을 특수관계 증여자 분할 �
     expect(totals(r).get("병")).toBe(0);
   });
 
-  // 긍정 짝 — 특수관계 증여자분만으로 3억 이상이면 그대로 과세된다(게이트를 조이기만 하는 것이 아님).
-  it("[CT-S39-GATE-SPLIT-KEEP] 긍정 짝: 특수관계 증여자분이 3억 이상이면 과세 유지", () => {
-    const r = calcCapitalIncreaseAllocation({
+  // 긍정 짝 — 특수관계 증여자분이 3억 이상이면 그대로 과세된다(게이트를 조이기만 하는 것이 아님).
+  //   🔄 2026-12-03 사용자 결정: 3억은 **증여자·수증자 쌍별**이다. 갑 250,000,000·을 50,000,000이 둘 다
+  //      특수관계여도 쌍마다 3억 미만이라 0이다(종전 수증자 합산 300,000,000 과세).
+  //      긍정 짝은 갑 쌍에 1년 이내 같은 호 선행 이익 50,000,000을 더해 갑 쌍만 정확히 3억이 되는 경우로 옮긴다.
+  const keepCase = (priorFromGap?: number) =>
+    calcCapitalIncreaseAllocation({
       direction: "high",
       preIssuePrice: 10_000,
       newSharePrice: 12_000,
       shareholders: [
         sh("갑", 500_000, 500_000, 500_000, 0, ["병"]),
         sh("을", 100_000, 100_000, 100_000, 0, ["병"]), // 이번엔 을도 특수관계
-        sh("병", 400_000, 400_000, 0, 0, ["갑", "을"]),
+        { ...sh("병", 400_000, 400_000, 0, 0, ["갑", "을"]), ...(priorFromGap != null ? { priorSameClauseGainByDonor: { 갑: priorFromGap } } : {}) },
       ],
     });
-    expect(totals(r).get("병")).toBe(300_000_000);
+  it("[CT-S39-GATE-SPLIT-KEEP] 특수관계 증여자 둘이 각 3억 미만이면 쌍별로 0 (종전 합산 300,000,000)", () => {
+    expect(totals(keepCase()).get("병")).toBe(0);
+  });
+  it("[CT-S39-GATE-SPLIT-KEEP] 긍정 짝: 갑 쌍이 선행 이익과 합쳐 정확히 3억이면 갑분만 과세 · 1원 모자라면 0", () => {
+    expect(totals(keepCase(50_000_000)).get("병")).toBe(250_000_000);
+    expect(totals(keepCase(49_999_999)).get("병")).toBe(0);
   });
 });
 

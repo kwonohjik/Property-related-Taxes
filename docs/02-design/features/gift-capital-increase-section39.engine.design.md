@@ -30,7 +30,7 @@
 | C5 | 고가 실권처리(⑤) 2증여자 + 특수관계 없는 자 미과세 | 영 §29②4호(§39①2호 나) `[확인]` + §39①2호 특수관계 요건 | 교재 사례5: 병 225,000,000(부187.5M+모37.5M). 소액주주 산식 75M(부62.5M+모12.5M)→특수관계 부재 **과세 0** | `capital-increase-case-anchor.test.ts` `[CI-S39-C5-...-NO-RELATED-PARTY-EXCLUDED]` | ☐ |
 | C6 | 고가 제3자직접배정+초과배정(⑥) 2수증자×2증여자 | 영 §29②5호(§39①2호 다·라) `[확인]` | 교재 사례6: 병 200,000,000(갑80M+을120M)·정 50,000,000 | `capital-increase-case-anchor.test.ts` | ☐ |
 | B1 | **floor 비정수 가중** 잔액 흡수 | `feedback_floor_residual_absorption` | 3증여자 1:1:1, base 100M → 합 === 100,000,000(99,999,999 아님) | `capital-increase-case-anchor.test.ts` | ☐ Pre-Do |
-| B2 | **집계 30%·3억 게이트** | 영 §29②2·4호 `[확인]` | 집계 ≥3억·증여자별 <3억·ratio 미충족 → 게이트 집계 판정 | `capital-increase-case-anchor.test.ts` | ☐ Pre-Do |
+| B2 | ~~**집계 30%·3억 게이트**~~ → **3억은 증여자·수증자 쌍별** (🔄 사용자 결정 2026-12-03) | 영 §29②2·4호 — 판정 단위 명문·직접 해석례 없음. 국세청 「포기한 자 1인별로 계산」(서면4팀-1495 · 재삼46014-1833) 방향 · §39② 소액주주 2명 이상=1 단위 · §43② 선행 이익도 증여자별 칸 | 합계 ≥3억·쌍별 <3억·ratio 미충족 → **미과세** (종전 집계 과세) | `capital-increase-case-anchor.test.ts` `[CI-S39-GATE-AGGREGATE]` · `capital-increase-allocation-3eok-per-pair.anchor.test.ts` | ✅ |
 | B3 | **② 다증여자** 환산 경로 | 지분비율배분 `[교재만/통칙]` | ② 증여자 2명 → 환산 forfeitedShares 분할 합 === 집계 | `capital-increase-case-anchor.test.ts` | ☐ |
 | B4 | 30%·3억 미충족 배제(②) | 영 §29②2호 `[확인]` | 차액 <30% AND 가중이익 <3억 → 0 + exclusionReason | `capital-increase-subcase-anchor.test.ts` | ☐ |
 | B5 | §39② 고가 비대상 | §39②"제1항제1호" `[확인]` | 고가 input imputation 필드 미사용 | `capital-increase-case-anchor.test.ts` | ☐ |

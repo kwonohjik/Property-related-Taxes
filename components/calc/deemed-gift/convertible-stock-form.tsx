@@ -10,6 +10,7 @@ import { DateInput } from "@/components/ui/date-input";
 import type { DeemedFormState } from "./shared";
 import { CI_SHARES_LABEL, ciSharesHint, ListedAvgAutoFetch, ALLOCATION_METHOD_OPTIONS, allocationMethodHint, type Props, type SetFn } from "./capital-forms-shared";
 import { THIRD_PARTY_UNDERWRITER_NOTE } from "./capital-forms-shared";
+import { ciRelatedPerDonorHint } from "./capital-forms-shared";
 import { statuteFixesShareholderStatus } from "@/lib/tax-engine/gift-deemed/taxpayer-gate";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
 
@@ -165,14 +166,14 @@ function CsNumericSection({
         >
       {needsRatio && (
         <>
-          <CurrencyInput hideUnit label="특수관계인이 인수한 신주수" value={v(keys.relatedAcquired)} onChange={on(keys.relatedAcquired)} placeholder={`${ph} 특수관계인이 인수한 신주수`} />
+          <CurrencyInput hideUnit label="특수관계인이 인수한 신주수" value={v(keys.relatedAcquired)} onChange={on(keys.relatedAcquired)} hint={ciRelatedPerDonorHint(form.csDirection, form.csSubType)} placeholder={`${ph} 특수관계인이 인수한 신주수`} />
           <CurrencyInput hideUnit label="분모 신주수" value={v(keys.ratioDenom)} onChange={on(keys.ratioDenom)} placeholder={`${ph} 분모 신주수`} />
         </>
       )}
       {needsLowDanmok && (
         <>
           <CurrencyInput hideUnit label="균등증자 가정 증가주식수" value={v(keys.equalIssue)} onChange={on(keys.equalIssue)} hint="나목의 증자 후 1주당 가액은 «균등하게 증자했다면 늘었을 주식수» 기준입니다" />
-          <CurrencyInput hideUnit label="신주인수자의 특수관계인의 실권주수" value={v(keys.relatedAcquired)} onChange={on(keys.relatedAcquired)} hint="다목 = 실권주 총수 × 증자후 신주인수자의 지분비율 × (특수관계인 실권주수를 실권주 총수로 나눈 비율)" placeholder={`${ph} 특수관계인 실권주 주식수`} />
+          <CurrencyInput hideUnit label="신주인수자의 특수관계인의 실권주수" value={v(keys.relatedAcquired)} onChange={on(keys.relatedAcquired)} hint={ciRelatedPerDonorHint("low", "no_realloc")} placeholder={`${ph} 특수관계인 실권주 주식수`} />
           <CurrencyInput hideUnit label="증자 후 신주인수자 보유주식수" value={v(keys.postHeld)} onChange={on(keys.postHeld)} placeholder={`${ph} 증자 후 보유주식수`} />
           <CurrencyInput hideUnit label="증자 후 발행주식총수" value={v(keys.postTotal)} onChange={on(keys.postTotal)} placeholder={`${ph} 증자 후 발행주식총수`} />
         </>
