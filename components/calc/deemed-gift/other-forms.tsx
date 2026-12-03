@@ -19,6 +19,8 @@ import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/exc
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { KiwoomValuationAutoFetchButton } from "@/components/calc/KiwoomValuationAutoFetchButton";
 import { ExcessShareholderTable } from "./ExcessShareholderTable";
+import { ExcessDividendPriorGiftRows } from "./ExcessDividendPriorGiftRows";
+import { excessDividendPriorNeedsSurcharge } from "@/lib/calc/gift-deemed-excess-dividend-prior";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type { DeemedFormState } from "./shared";
 import { SameClausePriorTable } from "./SameClausePriorTable";
@@ -223,7 +225,11 @@ export function ExcessDividendFields({ form, set }: Props) {
               label="10년 내 기적용 공제 누계 (선택)"
               value={form.edPriorDeductionApplied}
               onChange={(v) => set({ edPriorDeductionApplied: v })}
-              hint="과거 10년 내 동일인으로부터 받은 증여에서 이미 적용된 공제 합계액"
+              hint={
+                edContextRequired
+                  ? "아래 사전증여로 입력하지 않는 증여에서 이미 적용된 공제 합계액"
+                  : "과거 10년 내 동일인으로부터 받은 증여에서 이미 적용된 공제 합계액"
+              }
             />
             <ToggleCard
               tone="rose"
@@ -241,6 +247,13 @@ export function ExcessDividendFields({ form, set }: Props) {
                 title="미성년 세대생략 할증 (§57①)"
                 description="수증자가 미성년자이고 20억 초과인 경우 40% 할증 적용"
                 data-testid="ed-minor-generation-skip-toggle"
+              />
+            )}
+            {edContextRequired && (
+              <ExcessDividendPriorGiftRows
+                rows={form.edPriorGifts ?? []}
+                onChange={(rows) => set({ edPriorGifts: rows })}
+                needsSurcharge={excessDividendPriorNeedsSurcharge(form)}
               />
             )}
           </div>

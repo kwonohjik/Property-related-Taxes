@@ -593,6 +593,7 @@ export type {
   NomineeTrustInput,
   ShareholderDividend,
   ExcessDividendGiftTaxContext,
+  ExcessDividendPriorGift,
   ExcessDividendInput,
   ListingGainInput,
   PropertyServiceUseInput,

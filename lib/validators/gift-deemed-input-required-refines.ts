@@ -11,6 +11,7 @@
 import { z } from "zod";
 import type { DeemedGiftUnionData } from "./gift-deemed-input";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 import { mergerMajorFaceValueMessage } from "./gift-deemed-required-gates";
 import { mergerUnderRatioValid } from "./gift-deemed-required-gates";
@@ -239,6 +240,13 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         need(data.giftTaxContext !== undefined, ["giftTaxContext"], "정산 계산에는 증여자와의 관계가 필요합니다 (§41의2③)");
       if (excessDividendNeedsGiftContext(data.dividendDate, data.shareholders, data.targetDoneeId))
         need(data.giftTaxContext !== undefined, ["giftTaxContext"], "2020.12.31. 이전 배당은 과세 여부 판정에 증여자와의 관계가 필요합니다 (개정 전 §41의2③)");
+      data.giftTaxContext?.priorGifts?.forEach((p, i) => {
+        const at = (field: string) => ["giftTaxContext", "priorGifts", i, field];
+        need(p.giftDate <= data.dividendDate.toISOString().slice(0, 10), at("giftDate"), "사전증여일은 배당 지급일 이전이어야 합니다 (§47②)");
+        need(p.computedTax === 0 || p.giftTaxBase > 0, at("giftTaxBase"), "산출세액이 있으면 과세표준도 0보다 커야 합니다");
+        if (excessDividendDonor(data.giftTaxContext!) === "grandparent")
+          need(p.additionalGenerationSkipSurcharge !== undefined, at("additionalGenerationSkipSurcharge"), "당시 세대생략 할증세액이 필요합니다 (§57)");
+      });
       break;
     // #30 상장차익
     case "listing_gain":

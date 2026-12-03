@@ -35,7 +35,6 @@ import {
 } from "./gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
-import { resolveExcessDividendIncomeTaxCredit } from "./excess-dividend-gift-tax-credit";
 import { buildFilingFormRows } from "./gift-filing-form-rows";
 import { buildBesshi10Rows } from "./gift-tax-filing-form-besshi10";
 import {
@@ -363,14 +362,8 @@ export function calcGiftTaxTwoStream(
     specialTreatment: undefined as undefined, // T-09: 2-스트림 시 일반 스트림에서 특례 크레딧 0
   };
   // 구 §41의2② 초과배당 소득세 상당액 — 일반 스트림 산출세액에서 공제
-  const dividendCredit = resolveExcessDividendIncomeTaxCredit({
-    items: input.giftItems,
-    giftDate: input.giftDate,
-    computedTaxWithSurcharge: ordinaryTotalWithSurcharge,
-  });
-  if (dividendCredit.warning) allWarnings.push(dividendCredit.warning);
   const creditResult = calcGiftTaxCredits({
-    excessDividendIncomeTaxCredit: dividendCredit.amount,
+    excessDividend: { items: input.giftItems, giftDate: input.giftDate },
     creditInput: ordinaryCreditInput,
     computedTax: ordinaryComputedTax,
     generationSkipSurcharge: surchargeResult.additionalSurcharge,
@@ -383,6 +376,7 @@ export function calcGiftTaxTwoStream(
   });
   allBreakdown.push(...creditResult.breakdown);
   for (const law of creditResult.appliedLaws) allLaws.add(law);
+  if (creditResult.excessDividendWarning) allWarnings.push(creditResult.excessDividendWarning);
 
   // ─────────────────────────────────────────────
   // STEP 8: 최종 납부세액 합산

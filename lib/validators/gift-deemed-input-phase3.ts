@@ -76,6 +76,17 @@ const excessDividendGiftTaxContextSchema = z.object({
   isGenerationSkip: z.boolean().optional(),
   isMinorGenerationSkip: z.boolean().optional(),
   isWithinFilingDeadline: z.boolean().optional(),
+  priorGifts: z
+    .array(
+      z.object({
+        giftDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "YYYY-MM-DD 형식"),
+        giftAmount: z.number().positive(),
+        giftTaxBase: z.number().nonnegative(),
+        computedTax: z.number().nonnegative(),
+        additionalGenerationSkipSurcharge: z.number().nonnegative().optional(),
+      }),
+    )
+    .optional(),
 });
 
 export const excessDividendSchema = z.object({

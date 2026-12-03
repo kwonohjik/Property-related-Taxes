@@ -25,8 +25,8 @@ export interface ExcessDividendIncomeTaxCarry {
 export function resolveExcessDividendIncomeTaxCredit(args: {
   items: EstateItem[];
   giftDate: string;
-  /** 산출세액 + 세대생략 할증 (§56·§57) */
-  computedTaxWithSurcharge: number;
+  /** 구 §41의2③의 증여세액 = 합산 산출세액(§56·§57) − §58 기납부세액공제 */
+  giftTaxAmount: number;
 }): { amount: number; warning?: string } {
   const carried = args.items.filter((i) => i.excessDividendIncomeTaxCredit);
   if (carried.length === 0) return { amount: 0 };
@@ -41,13 +41,13 @@ export function resolveExcessDividendIncomeTaxCredit(args: {
     return skip("증여일이 2021.1.1. 이후라 산출세액 공제 방식이 아닙니다. 증여의제 화면에서 다시 계산하십시오.");
   if (item.marketValue !== carry.basis.deemedGiftValue)
     return skip("증여재산가액이 증여의제 화면과 달라졌습니다. 증여의제 화면에서 다시 계산하십시오.");
-  if (args.computedTaxWithSurcharge >= carry.amount) return { amount: carry.amount };
+  if (args.giftTaxAmount >= carry.amount) return { amount: carry.amount };
 
   // 구 §41의2③ — 증여세액이 소득세 상당액보다 적으면 제1항 자체를 적용하지 않는다
-  const reason = "산출세액이 소득세 상당액보다 적어 이 초과배당은 과세 대상이 아닙니다 (2020.12.22. 개정 전 상증법 §41의2③)";
+  const reason = "증여세액(산출세액 − 기납부세액공제)이 소득세 상당액보다 적어 이 초과배당은 과세 대상이 아닙니다 (2020.12.22. 개정 전 상증법 §41의2③)";
   if (args.items.length > 1) return skip(`${reason}. 이 항목을 삭제하고 다시 계산하십시오.`);
   return {
-    amount: args.computedTaxWithSurcharge,
+    amount: args.giftTaxAmount,
     warning: `${reason}. 납부세액은 0원이며, 10년 이내 증여재산 합산(§47②) 대상에도 넣지 않습니다.`,
   };
 }

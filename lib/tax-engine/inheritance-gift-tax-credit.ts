@@ -12,6 +12,8 @@
  */
 
 import { TAX_CREDIT, GIFT as GIFT_LAW } from "./legal-codes";
+import { resolveExcessDividendIncomeTaxCredit } from "./excess-dividend-gift-tax-credit";
+import type { EstateItem } from "./types/inheritance-gift.types";
 import { isWithin13Cutoff } from "./inheritance-gift-common";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import type {
@@ -432,10 +434,10 @@ export interface GiftTaxCreditParams {
    */
   farmlandReductionAmount?: number;
   /**
-   * 구 §41의2② 초과배당 소득세 상당액 — §58·§59 차감 후 잔액 한도로 공제하고 §69 기준에서도 뺀다
-   * (§69②2호 「산출세액에서 공제되거나 감면되는 금액」).
+   * 구 §41의2② 초과배당 소득세 상당액(이관 항목) — §58·§59 차감 후 잔액 한도로 공제하고 §69 기준에서도 뺀다
+   * (§69②2호 「산출세액에서 공제되거나 감면되는 금액」). ③ 판정은 §58 차감 후 세액으로 한다.
    */
-  excessDividendIncomeTaxCredit?: number;
+  excessDividend?: { items: EstateItem[]; giftDate: string };
 }
 
 /**
@@ -456,7 +458,7 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
     priorGiftAddedTaxBase = 0,
     aggregatedTaxBase = 0,
     farmlandReductionAmount = 0,
-    excessDividendIncomeTaxCredit = 0,
+    excessDividend,
   } = params;
 
   const totalComputedTax = computedTax + generationSkipSurcharge;
@@ -527,7 +529,10 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
   let remainingTax = Math.max(0, totalComputedTax - priorPaidCredit - foreignTaxCredit);
 
   // 1.2 구 §41의2② 초과배당 소득세 상당액 공제
-  const dividendIncomeTaxCredit = Math.min(excessDividendIncomeTaxCredit, remainingTax);
+  const dividend = excessDividend
+    ? resolveExcessDividendIncomeTaxCredit({ ...excessDividend, giftTaxAmount: Math.max(0, totalComputedTax - priorPaidCredit) })
+    : { amount: 0, warning: undefined };
+  const dividendIncomeTaxCredit = Math.min(dividend.amount, remainingTax);
   if (dividendIncomeTaxCredit > 0) {
     remainingTax -= dividendIncomeTaxCredit;
     allBreakdown.push({
@@ -612,6 +617,7 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
     filingCredit,
     specialTreatmentCredit,
     ...(dividendIncomeTaxCredit > 0 ? { excessDividendIncomeTaxCredit: dividendIncomeTaxCredit } : {}),
+    ...(dividend.warning ? { excessDividendWarning: dividend.warning } : {}),
     totalCredit,
     breakdown: allBreakdown,
     appliedLaws: Array.from(appliedLaws),
