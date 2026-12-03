@@ -10,6 +10,7 @@ import { validateActiveSameClauseRows } from "./gift-deemed-43-2";
 import {
   bondNeedsConversionInputs,
   convertibleStockNeedsRatioInputs,
+  HIGH_DANMOK_DENOM_FLOOR_MESSAGE,
   MERGER_UNDER_RATIO_MESSAGE,
   mergerMajorFaceValueMessage,
   mergerSplitUsesNetAssetRatio,
@@ -242,7 +243,7 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
         //      … 초과하여 인수한 신주의 총수」로 증가주식수의 **부분집합**이라 더 작은 것이 정상이다
         //      (anchor `[CI-HIGH-TPE]`가 denom 40,000 < issued 50,000을 법정 정답으로 고정한다).
         if (form.ciSubType === "no_realloc" && denom < parseAmount(form.ciIssuedShares) + parseAmount(form.ciForfeitedShares))
-          return "분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
+          return HIGH_DANMOK_DENOM_FLOOR_MESSAGE;
       }
       // 저가 나목 §29②2호 다목 — 세 인자 중 하나만 비어도 엔진이 종전(가중 없음) 동작으로
       //   되돌아가 **과다과세**가 되므로, 부분 입력을 통과시키지 않는다.
@@ -449,9 +450,9 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
         //   두 시점에 같은 규칙을 걸고 있으므로 여기도 시점마다 건다(⑧↔⑫ 정합).
         if (form.csDirection === "high" && form.csSubType === "no_realloc") {
           if (convRel && parseAmount(form.csConvRatioDenomShares) < parseAmount(form.csConvIssuedShares) + parseAmount(form.csConvForfeitedShares))
-            return "전환 시점 분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
+            return `전환 시점 ${HIGH_DANMOK_DENOM_FLOOR_MESSAGE}`;
           if (issueRel && parseAmount(form.csIssueRatioDenomShares) < parseAmount(form.csIssueIssuedShares) + parseAmount(form.csIssueForfeitedShares))
-            return "발행 시점 분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
+            return `발행 시점 ${HIGH_DANMOK_DENOM_FLOOR_MESSAGE}`;
         }
       }
       // 저가 나목 — 증자 단건과 같은 네 칸(§29②2호 가·다목)을 시점마다 요구한다. §29②6호가 각 시점을
