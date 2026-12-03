@@ -72,8 +72,11 @@ test.describe("교재 사례6 — 고가 증자 · 초과배정 + 제3자 직접
   test("특수관계 없음 — 병·정 과세 제외(§39①2호 특수관계 요건) · 검증내역은 보존", async ({ page }) => {
     await calcCapTable(page, false);
 
-    await expect(page.getByTestId("ci-alloc-total-sh-3")).toHaveCount(0);
-    await expect(page.getByTestId("ci-alloc-total-sh-4")).toHaveCount(0);
+    // 수증자 블록은 남되 0원 — 증여자별 행에 제외 사유가 붙는다 (부재 단언 `toHaveCount(0)`은 결과 렌더 전에도 참이라 쓰지 않는다)
+    await expect(page.getByTestId("ci-alloc-total-sh-3")).toHaveText("0"); // 병
+    await expect(page.getByTestId("ci-alloc-total-sh-4")).toHaveText("0"); // 정
+    await expect(page.getByTestId("ci-alloc-split-sh-3-sh-1")).toContainText("특수관계 부재(§39①2호)"); // 병 ← 갑
+    await expect(page.getByTestId("ci-alloc-split-value-sh-3-sh-1")).toHaveText("0");
     const rec = page.getByTestId("ci-alloc-reconciliation");
     await expect(rec.getByRole("row").filter({ hasText: "병" }).locator("td")).toHaveText(["병", "400,000,000", "0", "600,000,000", "200,000,000"]);
   });
