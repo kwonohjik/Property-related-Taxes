@@ -86,6 +86,39 @@ test.describe("증여로 보는 경우 — 기타이익·법인", () => {
     await expect(page.getByTestId("deemed-result-refund-notice")).toContainText("§41의5② 준용 §41의3④ 단서");
   });
 
+  // 환급세액 추정 — 당초 납부 증여세 4.28억 입력 → 4.28억 × (5,000−3,000) ÷ 5,000 = 1.712억(교재 p.85, 「추정」 표기)
+  test("§41의5 교재 p.85 환급세액 추정 — 당초 증여세 4.28억 → 1.712억·본문 요청에 originalGiftTaxPaid 전송", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "listing_gain");
+    await page.getByTestId("lg-event-merger").click();
+    await page.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("3000");
+    await page.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("5000");
+    await page.getByLabel("1주당 기업가치 실질증가이익", { exact: true }).fill("0");
+    await page.getByPlaceholder("증여·유상취득 주식수").fill("300000");
+    await page.getByLabel("당초 납부한 증여세액 (선택)", { exact: true }).fill("428000000");
+    await closeDetail(page);
+    const request = page.waitForRequest((r) => r.url().includes("/api/calc/") && r.method() === "POST");
+    await page.getByTestId("deemed-calc-btn").click();
+    expect((await request).postDataJSON()).toMatchObject({ type: "listing_gain", originalGiftTaxPaid: 428_000_000 });
+    await expect(page.getByTestId("deemed-result-value")).toContainText("600,000,000");
+    const tax = page.getByTestId("deemed-result-refund-tax");
+    await expect(tax).toContainText("171,200,000");
+    await expect(tax).toContainText("추정");
+  });
+
+  // 1주당 취득가를 비우면 0으로 변환돼 이익이 과대 산정되므로 계산 전에 막는다(0 입력은 허용)
+  test("§41의3 1주당 취득가 공란 → 계산 차단 안내", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "listing_gain");
+    await page.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("30000");
+    await page.getByLabel("1주당 기업가치 실질증가이익", { exact: true }).fill("20000");
+    await page.getByPlaceholder("증여·유상취득 주식수").fill("300000");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-error")).toContainText("과세가액(취득가액)");
+    await expect(page.getByTestId("deemed-result-value")).toHaveCount(0);
+  });
+
   test("§45의5 특정법인 (거래10억−법인세2억)×50% → 4억 + 증여세 연결", async ({ page }) => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "specific_corp");

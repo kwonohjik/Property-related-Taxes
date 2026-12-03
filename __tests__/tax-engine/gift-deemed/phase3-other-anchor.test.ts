@@ -129,6 +129,76 @@ describe("§41의3 상장 / §41의5 합병상장 이익 (시행령 §31의3·§
     expect(r.deemedGiftValue).toBe(0);
     expect(r.breakdown.at(-1)?.note).toContain("상증법 §41의5② 준용 §41의3④ 단서");
   });
+  // ── 법 §41의3④ 단서: 환급 선행요건 = 정산기준일 가액(A) < 당초 증여세 과세가액(B), 환급 대상 차액 = B−A(C 불포함).
+  //    판정 측정값·기준금액은 령§31의3①③⑥ 그대로 (B+C−A)×주식수 vs Min((B+C)×주식수×30%, 3억).
+  it("[LG-RF-1] C>0 환급: A=3,000<B=5,000·C=20,000 → 판정 66억≥3억 → refund, 환급 대상액=(B−A)×주식수=6억(C 불포함)", () => {
+    const r = calcListingGainGift({ eventType: "merger", settlementPerSharePrice: 3_000, perShareAcqValue: 5_000, perShareCorpGrowth: 20_000, shares: 300_000 });
+    expect(r.direction).toBe("refund");
+    expect(r.refundBase).toBe(600_000_000);
+    expect(r.thresholdEcho).toEqual({ gain: -6_600_000_000, threshold: 300_000_000 });
+  });
+  it("[LG-RF-2] 법 단서 선행요건 미충족: A=6,000≥B=5,000이면 C>0로 측정값이 음수여도 환급 아님 → none", () => {
+    const r = calcListingGainGift({ settlementPerSharePrice: 6_000, perShareAcqValue: 5_000, perShareCorpGrowth: 20_000, shares: 300_000 });
+    expect(r.direction).toBe("none");
+    expect(r.refundBase).toBe(0);
+    expect(r.deemedGiftValue).toBe(0);
+    expect(r.exclusionReason).toContain("당초 증여세 과세가액 이상");
+  });
+  it("[LG-RF-3] A=B이면 환급 아님(적은 경우만) → none", () => {
+    const r = calcListingGainGift({ settlementPerSharePrice: 5_000, perShareAcqValue: 5_000, perShareCorpGrowth: 0, shares: 300_000 });
+    expect(r.direction).toBe("none");
+  });
+  it("[LG-RF-4] 판정(측정값)과 대상액 분리: B−A=1억이어도 측정값 3억≥기준 2.1억이면 refund, 대상액은 1억", () => {
+    const r = calcListingGainGift({ settlementPerSharePrice: 4_000, perShareAcqValue: 5_000, perShareCorpGrowth: 2_000, shares: 100_000 });
+    expect(r.direction).toBe("refund");
+    expect(r.refundBase).toBe(100_000_000);
+    expect(r.thresholdEcho).toEqual({ gain: -300_000_000, threshold: 210_000_000 });
+  });
+  it("[LG-RF-5] 측정값 1.5억 < 기준 1.65억 → none (B−A=1억 여부와 무관)", () => {
+    const r = calcListingGainGift({ settlementPerSharePrice: 4_000, perShareAcqValue: 5_000, perShareCorpGrowth: 500, shares: 100_000 });
+    expect(r.direction).toBe("none");
+    expect(r.refundBase).toBe(0);
+  });
+  it("[LG-RF-6] 최대주주 할증 반영 A로 선행요건 비교: 원가 4,300×1.2=5,160≥B=5,000 → none, 할증 배제법인이면 refund", () => {
+    const base = { settlementPerSharePrice: 4_300, perShareAcqValue: 5_000, perShareCorpGrowth: 0, shares: 600_000 };
+    expect(calcListingGainGift({ ...base, isMajorShareholder: true }).direction).toBe("none");
+    const ex = calcListingGainGift({ ...base, isMajorShareholder: true, isSurchargeExemptEntity: true });
+    expect(ex.direction).toBe("refund");
+    expect(ex.refundBase).toBe(420_000_000); // (5,000−4,300)×60만주=4.2억 ≥ 기준 3억
+  });
+
+  // ── 환급세액 추정 — 법령에 계산식이 없고 교재 p.85 비례식(당초 증여세 × (B−A) ÷ B)만 근거 → 선택 입력 + 「추정」 표기
+  it("[LG-RT-1] 교재 p.85: 당초 증여세 4.28억 × (5,000−3,000) ÷ 5,000 = 1.712억", () => {
+    const r = calcListingGainGift({ eventType: "merger", settlementPerSharePrice: 3_000, perShareAcqValue: 5_000, perShareCorpGrowth: 0, shares: 300_000, originalGiftTaxPaid: 428_000_000 });
+    expect(r.direction).toBe("refund");
+    expect(r.refundTaxEstimate).toBe(171_200_000);
+    const row = r.breakdown.find((b) => b.label.includes("환급세액"));
+    expect(row?.amount).toBe(171_200_000);
+    expect(row?.note).toContain("추정");
+    expect(row?.lawRef).toBeUndefined(); // 비례식 자체에는 법령 근거 표기를 붙이지 않는다
+  });
+  it("[LG-RT-2] 당초 증여세 미입력 → 환급세액 미계산(자동 추정 금지)", () => {
+    const r = calcListingGainGift({ settlementPerSharePrice: 3_000, perShareAcqValue: 5_000, perShareCorpGrowth: 0, shares: 300_000 });
+    expect(r.refundTaxEstimate).toBeUndefined();
+    expect(r.breakdown.some((b) => b.label.includes("환급세액"))).toBe(false);
+  });
+  it("[LG-RT-3] 환급이 아니면 당초 증여세 입력은 무시 (과세·none)", () => {
+    const t = calcListingGainGift({ settlementPerSharePrice: 50_000, perShareAcqValue: 10_000, perShareCorpGrowth: 5_000, shares: 20_000, originalGiftTaxPaid: 100_000_000 });
+    expect(t.direction).toBe("taxation");
+    expect(t.refundTaxEstimate).toBeUndefined();
+    const n = calcListingGainGift({ settlementPerSharePrice: 9_000, perShareAcqValue: 10_000, perShareCorpGrowth: 0, shares: 100_000, originalGiftTaxPaid: 100_000_000 });
+    expect(n.direction).toBe("none");
+    expect(n.refundTaxEstimate).toBeUndefined();
+  });
+  it("[LG-RT-4] 원 미만 절사: 100원 × (3−1) ÷ 3 = 66", () => {
+    const r = calcListingGainGift({ settlementPerSharePrice: 1, perShareAcqValue: 3, perShareCorpGrowth: 0, shares: 300_000, originalGiftTaxPaid: 100 });
+    expect(r.direction).toBe("refund");
+    expect(r.refundTaxEstimate).toBe(66);
+  });
+  it("[LG-RT-5] 당초 증여세 0 입력 → 환급세액 0원 추정을 만들지 않는다", () => {
+    const r = calcListingGainGift({ settlementPerSharePrice: 3_000, perShareAcqValue: 5_000, perShareCorpGrowth: 0, shares: 300_000, originalGiftTaxPaid: 0 });
+    expect(r.refundTaxEstimate).toBeUndefined();
+  });
   it("[LG-R1-LABEL] 상장(§41의3) 환급 note는 §41의3④ 단서 그대로(준용 표기 없음)", () => {
     const r = calcListingGainGift({ settlementPerSharePrice: 5_000, perShareAcqValue: 10_000, perShareCorpGrowth: 0, shares: 100_000 });
     expect(r.breakdown.at(-1)?.note).toContain("§41의3④ 단서");

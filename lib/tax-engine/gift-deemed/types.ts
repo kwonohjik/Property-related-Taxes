@@ -395,8 +395,13 @@ export interface DeemedGiftResult {
   fundExclusion?: import("./acquisition-fund-exclusion").FundExclusionJudgment;
   /** §41의3 정산 방향 — taxation(과세)/refund(평가손실 환급)/none(기준미달). 미설정 시 일반 의제 */
   direction?: "taxation" | "refund" | "none";
-  /** §41의3④ 단서·령§31의3⑥ 환급 대상액(=평가손실 (B+C)−A). direction==="refund"만 > 0 */
+  /** §41의3④ 단서 환급 대상 차액 = (당초 증여세 과세가액 B − 정산기준일 가액 A) × 주식수 (C 불포함). direction==="refund"만 > 0 */
   refundBase?: number;
+  /**
+   * 환급세액 **추정**(원) = 당초 납부 증여세 × (B−A) ÷ B. 법령에 계산식이 없고 교재(국세청 2016 주식변동실무해설 p.85)
+   * 비례식뿐이다. direction==="refund"이고 당초 증여세(`originalGiftTaxPaid`)가 입력된 때만 있다.
+   */
+  refundTaxEstimate?: number;
   /** 증여세 합산배제 대상 여부 (§47① — §40①2·3호=true / §40①1호=false). 증여세 연계 echo */
   aggregationExcluded?: boolean;
   /**

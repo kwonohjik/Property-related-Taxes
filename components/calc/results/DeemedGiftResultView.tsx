@@ -88,7 +88,12 @@ export function DeemedGiftResultView({
         </div>
         {isRefund && (
           <p className="mt-2 text-xs text-blue-700 dark:text-blue-300" data-testid="deemed-result-refund-notice">
-            정산기준일 가액이 당초 증여세 과세가액보다 하락하여 그 차액이 기준금액 이상입니다. 당초 납부한 증여세액을 경정청구로 환급받을 수 있습니다 ({result.legalBasis === GIFT.MERGER_LISTING_GAIN ? `${GIFT.MERGER_LISTING_GAIN_SETTLEMENT} 준용 §41의3④ 단서` : "§41의3④ 단서"}).
+            정산기준일 가액이 당초 증여세 과세가액보다 하락하였고 평가손실이 기준금액 이상입니다. 당초 납부한 증여세액 중 그 차액에 상당하는 세액을 환급받을 수 있습니다 ({result.legalBasis === GIFT.MERGER_LISTING_GAIN ? `${GIFT.MERGER_LISTING_GAIN_SETTLEMENT} 준용 §41의3④ 단서` : "§41의3④ 단서"}).
+          </p>
+        )}
+        {isRefund && result.refundTaxEstimate !== undefined && (
+          <p className="mt-1 text-xs text-blue-700 dark:text-blue-300" data-testid="deemed-result-refund-tax">
+            환급세액 추정 {formatKRW(result.refundTaxEstimate)} — 법령에 환급액 계산식이 없어 교재 비례식(당초 증여세에 하락률을 곱함 — 하락률은 당초 과세가액에서 정산기준일 가액을 뺀 금액을 당초 과세가액으로 나눈 값)으로 추정한 값입니다. 집행기준 원문 확인 필요.
           </p>
         )}
 

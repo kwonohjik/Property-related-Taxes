@@ -100,6 +100,8 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
     }
     case "listing_gain":
       if (parseAmount(form.lgSettlementPrice) <= 0) return "정산기준일 1주당 평가가액을 입력하세요";
+      // 공란만 차단 — 공란이 0으로 변환돼 이익이 과대 산정되는 것을 막는다(0 입력은 허용)
+      if (form.lgAcqValue.trim() === "") return "1주당 증여세 과세가액(취득가액)을 입력하세요 (0원이면 0 입력)";
       if (parseAmount(form.lgShares) <= 0) return "증여·유상취득 주식수를 입력하세요";
       if (form.lgCorpGrowthMode === "auto") {
         if (parseAmount(form.lgMonthsBusinessStart) <= 0)

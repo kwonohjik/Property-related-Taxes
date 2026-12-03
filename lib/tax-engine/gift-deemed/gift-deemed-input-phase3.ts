@@ -179,6 +179,11 @@ export interface ListingGainInput {
   isMajorShareholder?: boolean;
   /** §63③ 단서 할증 배제 대상(중소기업·중견기업·3년연속 결손법인) — true면 최대주주여도 할증 미적용 */
   isSurchargeExemptEntity?: boolean;
+  /**
+   * 증여받은 때 납부한 당초 증여세액(원, 선택) — 평가손실 환급(§41의3④ 단서) 시 환급세액 **추정**에만 쓴다.
+   * 미입력이면 환급세액을 계산하지 않는다(자동 추정 금지). 법령에 환급세액 계산식이 없어 교재 비례식을 쓴다.
+   */
+  originalGiftTaxPaid?: number;
 }
 
 /** §42 재산사용·용역제공 */

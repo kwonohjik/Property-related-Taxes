@@ -351,7 +351,7 @@ export function ListingGainFields({ form, set }: Props) {
           data-testid="lg-surcharge-exempt-toggle"
         />
       )}
-      <CurrencyInput label="1주당 증여세 과세가액(취득가액)" value={form.lgAcqValue} onChange={(v) => set({ lgAcqValue: v })} placeholder="1주당 과세가액(취득가액) (원)" />
+      <CurrencyInput label="1주당 증여세 과세가액(취득가액)" value={form.lgAcqValue} onChange={(v) => set({ lgAcqValue: v })} placeholder="1주당 과세가액(취득가액) (원)" hint="필수 — 해당 금액이 0원이면 0 입력" />
 
       {/* 1주당 기업가치 실질증가이익 — 직접입력 / 월수 산식 자동계산 (령§31의3⑤) */}
       <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/60 p-2 dark:bg-emerald-950/40">
@@ -381,6 +381,9 @@ export function ListingGainFields({ form, set }: Props) {
       </div>
 
       <CurrencyInput hideUnit label="증여·유상취득 주식수" value={form.lgShares} onChange={(v) => set({ lgShares: v })} placeholder="증여·유상취득 주식수" />
+
+      {/* 환급세액 추정용(선택) — 정산기준일 가액이 당초 과세가액보다 낮아 환급 판정일 때만 쓴다 */}
+      <CurrencyInput label="당초 납부한 증여세액 (선택)" value={form.lgOriginalGiftTax} onChange={(v) => set({ lgOriginalGiftTax: v })} hint="평가손실 환급(정산기준일 가액 < 당초 과세가액)일 때만 사용 — 입력하면 환급세액을 추정해 보여줌" />
 
       {/* 무상주 환산 안내 (령§31의3⑦ → 칙§17의3⑤) — 환산은 §56 평가의 발행주식총수 조정이라 1주당 입력값에 반영 */}
       <div
