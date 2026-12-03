@@ -545,6 +545,7 @@ export function calcGiftTaxTwoStream(
           totalCredit: aggExcl.totalCredit,
           finalTax: aggExcl.finalTax,
           breakdown: aggExcl.breakdown,
+          preAmendmentNominee: aggExcl.preAmendmentNominee,
         }
       : undefined,
     // 2-스트림 전용 결과 필드 (T-03)

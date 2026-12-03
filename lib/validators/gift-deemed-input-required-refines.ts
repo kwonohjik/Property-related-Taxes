@@ -66,9 +66,17 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         // 증자 단건 #31과 같다 — 0이면 그 시점 이익이 0이 되어 「전환 − 발행」 차가 조용히 틀어진다
         //   (발행 시점이 비면 차감할 이익이 사라져 과다과세). 갈래별 수량 의미는 증자 단건 라벨과 같다.
         need(pos(s.forfeitedShares), [leg, "forfeitedShares"], "1주당 이익에 곱할 주식수(실권주·배정 신주수)가 필요합니다 (상증령 §29②6호·§29②)");
+        // 저가 나목 — 증자 단건(위 capital_increase)과 같은 세 축을 시점마다 요구한다(§29②6호 → §29②2호 가·다목)
+        if ((s.direction ?? "low") === "low" && (s.subType ?? "forfeited_realloc") === "no_realloc") {
+          need(pos(s.equalIssueShares), [leg, "equalIssueShares"], "균등증자 가정 증가주식수가 필요합니다 (상증령 §29②6호·§29②2호 가목)");
+          // 0 허용·누락만 차단(⑧은 공란 차단 — ④가 공란을 0으로 싣는다). 한 시점만 특수관계가 없으면 그 시점 이익이 0이다.
+          need(s.relatedAcquiredShares != null, [leg, "relatedAcquiredShares"], "신주인수자의 특수관계인의 실권주수가 필요합니다 (상증령 §29②6호·§29②2호 다목)");
+          need(pos(s.postIssueSubscriberRatio?.numer), [leg, "postIssueSubscriberRatio"], "증자 후 신주인수자 보유주식수·발행주식총수가 필요합니다 (상증령 §29②6호·§29②2호 다목)");
+        }
         if (!convertibleStockNeedsRatioInputs(s.direction ?? "low")) continue;
         need(pos(s.ratioDenomShares), [leg, "ratioDenomShares"], "분모 신주수가 필요합니다 (상증령 §29②6호)");
-        need(pos(s.relatedAcquiredShares), [leg, "relatedAcquiredShares"], "특수관계인이 인수한 신주수가 필요합니다 (상증령 §29②6호)");
+        // 0 허용·누락만 차단 — 위 저가 나목과 같은 이유(사용자 결정 2026-12-03)
+        need(s.relatedAcquiredShares != null, [leg, "relatedAcquiredShares"], "특수관계인이 인수한 신주수가 필요합니다 (상증령 §29②6호)");
       }
       break;
     case "specific_corp": {

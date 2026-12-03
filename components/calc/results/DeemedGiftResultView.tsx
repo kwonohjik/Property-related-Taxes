@@ -159,7 +159,7 @@ export function DeemedGiftResultView({
             </div>
           )}
           <p className="mt-2 text-caption text-muted-foreground">
-            증여의제 수증자 = 명의자 / 납세의무자 = 실제소유자 (§4의2②, 2018.12.31 개정 후). 합산배제증여재산 — 동일인 10년 합산·증여재산공제 비적용 (§47①).
+            증여의제 수증자 = 명의자. {result.nomineeCapitalIncrease.liabilityText} 증여재산공제 없음(§55①1호).
           </p>
         </div>
       )}

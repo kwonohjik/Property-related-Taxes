@@ -556,6 +556,7 @@ export function calcGiftTax(
           totalCredit: aggExcl.totalCredit,
           finalTax: aggExcl.finalTax,
           breakdown: aggExcl.breakdown,
+          preAmendmentNominee: aggExcl.preAmendmentNominee,
         }
       : undefined,
     ...(options._echoGrossUp !== undefined ? { donorPaidTaxGrossUp: options._echoGrossUp } : {}), // gross-up echo 주입 → derivePriorGiftAddition 참조

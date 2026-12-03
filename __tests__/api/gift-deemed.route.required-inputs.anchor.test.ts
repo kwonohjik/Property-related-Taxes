@@ -116,6 +116,8 @@ const csLeg = (d: string) => ({ direction: "low", subType: "forfeited_realloc", 
 const CS = { type: "convertible_stock", atConversion: csLeg("2024-06-01"), atIssuance: { ...csLeg("2020-01-01"), preIssuePrice: 8000 } };
 const csHi = (d: string) => ({ ...csLeg(d), direction: "high", subType: "third_party", preIssuePrice: 5000, newSharePrice: 20000, relatedAcquiredShares: 10000, ratioDenomShares: 20000 });
 const CS_HIGH = { type: "convertible_stock", atConversion: csHi("2024-06-01"), atIssuance: { ...csHi("2020-01-01"), newSharePrice: 8000 } };
+const csNr = (d: string) => ({ ...csLeg(d), subType: "no_realloc", equalIssueShares: 60000, relatedAcquiredShares: 10000, postIssueSubscriberRatio: { numer: 50000, denom: 150000 } });
+const CS_NR = { type: "convertible_stock", atConversion: csNr("2024-06-01"), atIssuance: { ...csNr("2020-01-01"), preIssuePrice: 8000 } };
 const csHiGa = (d: string) => ({ ...csHi(d), subType: "forfeited_realloc" });
 const CS_HIGH_GA = { type: "convertible_stock", atConversion: csHiGa("2024-06-01"), atIssuance: { ...csHiGa("2020-01-01"), newSharePrice: 8000 } };
 const CON_LOW = { type: "contribution", caseType: "low", preContribPrice: 20000, preContribShares: 100000, newSharePrice: 5000, contributedShares: 50000, allocatedShares: 50000 };
@@ -284,6 +286,11 @@ const CASES: Case[] = [
     ["전환 시점 수량 0", { ...CS_HIGH, atConversion: { ...CS_HIGH.atConversion, forfeitedShares: 0 } }, "atConversion.forfeitedShares", 0],
     ["발행 시점 수량 0", { ...CS_HIGH, atIssuance: { ...CS_HIGH.atIssuance, forfeitedShares: 0 } }, "atIssuance.forfeitedShares", 150_000_000],
   ] },
+  { id: "#31", title: "전환주식 저가 나목 비율 인자", base: CS_NR, value: 31_246_875, misses: [
+    ["전환 시점 균등증자 가정 증가주식수 없음", { ...CS_NR, atConversion: w(CS_NR.atConversion, "equalIssueShares") }, "atConversion.equalIssueShares", 33_330_000],
+    ["발행 시점 특수관계인 실권주수 없음 (이 시료는 발행 시점 이익이 같아 가액 불변)", { ...CS_NR, atIssuance: w(CS_NR.atIssuance, "relatedAcquiredShares") }, "atIssuance.relatedAcquiredShares", 31_246_875],
+    ["전환 시점 증자 후 지분비율 없음", { ...CS_NR, atConversion: w(CS_NR.atConversion, "postIssueSubscriberRatio") }, "atConversion.postIssueSubscriberRatio", 281_250_000],
+  ] },
   { id: "#31", title: "전환주식 고가 가목 비율 인자", base: CS_HIGH_GA, value: 120_000_000, misses: [
     ["전환 시점 분모 없음", { ...CS_HIGH_GA, atConversion: w(CS_HIGH_GA.atConversion, "ratioDenomShares") }, "atConversion.ratioDenomShares", 270_000_000],
     ["발행 시점 분자 없음", { ...CS_HIGH_GA, atIssuance: w(CS_HIGH_GA.atIssuance, "relatedAcquiredShares") }, "atIssuance.relatedAcquiredShares", 90_000_000],
@@ -318,6 +325,17 @@ describe("증여의제 ⑫ — 엔진이 필요로 하는 값 (2차 #19~#32)", (
       await runCase(c);
     });
   }
+
+  it("#31 전환주식 특수관계인 칸 — 0은 통과(한 시점만 특수관계 없음 · 그 시점 이익 0) · 누락은 400", async () => {
+    for (const [base, leg] of [[CS_HIGH, "atIssuance"], [CS_HIGH_GA, "atConversion"], [CS_NR, "atIssuance"]] as const) {
+      const zero = { ...base, [leg]: { ...base[leg], relatedAcquiredShares: 0 } };
+      const ok = await post(zero);
+      expect(ok.status, JSON.stringify(ok.json).slice(0, 300)).toBe(200);
+      const miss = await post({ ...base, [leg]: w(base[leg], "relatedAcquiredShares") });
+      expect(miss.status).toBe(400);
+      expect(paths(miss.json)).toContain(`${leg}.relatedAcquiredShares`);
+    }
+  });
 
   it("#29 정산 — 관계가 있으면 정산 결과가 나온다 (종전 관계 없이 보내면 결과 소실)", async () => {
     const r = await post(ED_SETTLE);

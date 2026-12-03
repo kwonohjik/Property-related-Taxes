@@ -123,6 +123,13 @@ export interface PriorAggregationResult {
    * 그룹 B (조부모) 합산 시 totalAmount와 동일, 그 외 0.
    */
   nonParentLinealAmount: number;
+  /**
+   * §47② 1천만원 미달로 합산에서 빠진 동일인 회차들의 증여재산가액 합 (echo — 산식 불변).
+   * 합산은 안 되지만 §53 후단 「10년 이내에 공제받은 금액」에는 들어간다 —
+   * 그 회차의 공제는 엔진이 모르므로 ⑧이 「10년 내 기사용 공제」 입력을 요구하는 근거.
+   * 미달 제외 없으면 0.
+   */
+  belowThresholdExcludedAmount: number;
   breakdown: CalculationStep[];
   /** 다른 그룹 priorGifts 무시 안내 등 */
   warnings: string[];
@@ -207,11 +214,13 @@ export function aggregatePriorGiftsForGift(
     (s, p) => s + priorAggregatedValue(p),
     0,
   );
+  let belowThresholdExcludedAmount = 0;
   if (rawAggregatedTotal < GIFT.AGGREGATION_THRESHOLD) {
     if (matched.length > 0) {
       warnings.push(
-        `동일인 10년 이내 사전증여 합계 ${rawAggregatedTotal.toLocaleString()}원 < 1천만원 → §47② 미달로 합산 제외 (기납부세액공제·세대생략 한도 연계값 무력화)`,
+        `동일인 10년 이내 사전증여 합계 ${rawAggregatedTotal.toLocaleString()}원 < 1천만원 → §47② 미달로 합산 제외 (기납부세액공제·세대생략 한도 연계값 무력화). 그 회차에서 받은 증여재산공제는 §53 후단 10년 한도에 들어가므로 「10년 내 기사용 공제」로 입력해야 합니다.`,
       );
+      belowThresholdExcludedAmount = rawAggregatedTotal;
       matched.length = 0;
     }
   }
@@ -324,6 +333,7 @@ export function aggregatePriorGiftsForGift(
     priorAddedTaxBase,
     totalAdditionalSurcharge,
     nonParentLinealAmount,
+    belowThresholdExcludedAmount,
     breakdown,
     warnings,
   };

@@ -21,6 +21,27 @@ import {
 import { buildMergerShareholders } from "./gift-deemed-api";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 
+/**
+ * 저가 나목(「상증령」§29②2호 가·다목) 입력 — 증자 단건과 전환주식 두 시점이 같은 규칙을 쓴다.
+ * 세 인자 중 하나만 비어도 엔진이 그 이익을 종전(가중 없음) 동작으로 계산해 **커진다**
+ * (§29②2호 가목 균등증자 가정 증가주식수가 비면 ㉯가 실제 증가주식수로 잡힌다). 증자 단건은 그대로 과다과세다.
+ * 전환주식은 「전환 − 발행」이라 전환 시점이 비면 과다, 발행 시점이 비면 **과소**과세가 된다(둘 다 막는다).
+ */
+function lowDanmokInputError(
+  v: { equalIssue: string; issued: string; related: string; postHeld: string; postTotal: string },
+  opts: { allowZeroRelated?: boolean } = {},
+): string | null {
+  if (parseAmount(v.equalIssue) <= 0) return "균등증자 가정 증가주식수를 입력하세요";
+  if (parseAmount(v.equalIssue) < parseAmount(v.issued)) return "균등증자 가정 증가주식수는 실제 증자 주식수보다 작을 수 없습니다";
+  // 전환주식은 0 허용(공란만 차단) — 한 시점만 특수관계가 없으면 그 시점 이익이 정당하게 0이다.
+  if (opts.allowZeroRelated ? v.related.trim() === "" : parseAmount(v.related) <= 0)
+    return "신주인수자의 특수관계인의 실권주수를 입력하세요";
+  if (parseAmount(v.postHeld) <= 0) return "증자 후 신주인수자 보유주식수를 입력하세요";
+  if (parseAmount(v.postTotal) <= 0) return "증자 후 발행주식총수를 입력하세요";
+  if (parseAmount(v.postHeld) > parseAmount(v.postTotal)) return "증자 후 신주인수자 보유주식수가 발행주식총수를 초과할 수 없습니다";
+  return null;
+}
+
 export function validateDeemedInput(form: DeemedFormState): string | null {
   // 신탁이익(§33)은 공통 증여일 대신 원본·수익 증여시기를 분리 입력(§25①) → 공통 giftDate 검사 skip
   if (form.type !== "trust_benefit" && !form.giftDate) return "증여일을 입력하세요";
@@ -225,17 +246,14 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
       // 저가 나목 §29②2호 다목 — 세 인자 중 하나만 비어도 엔진이 종전(가중 없음) 동작으로
       //   되돌아가 **과다과세**가 되므로, 부분 입력을 통과시키지 않는다.
       if (form.ciDirection === "low" && form.ciSubType === "no_realloc") {
-        // §29②2호 가목 — 미입력이면 엔진이 실제 증가주식수로 되돌아가 ㉯가 높게 잡히고,
-        //   차액·30% 기준선·증여재산가액이 **한 방향으로** 치우친다(과다과세).
-        if (parseAmount(form.ciEqualIssueShares) <= 0) return "균등증자 가정 증가주식수를 입력하세요";
-        if (parseAmount(form.ciEqualIssueShares) < parseAmount(form.ciIssuedShares))
-          return "균등증자 가정 증가주식수는 실제 증자 주식수보다 작을 수 없습니다";
-        if (parseAmount(form.ciRelatedAcquiredShares) <= 0)
-          return "신주인수자의 특수관계인의 실권주수를 입력하세요";
-        if (parseAmount(form.ciPostHeldShares) <= 0) return "증자 후 신주인수자 보유주식수를 입력하세요";
-        if (parseAmount(form.ciPostTotalShares) <= 0) return "증자 후 발행주식총수를 입력하세요";
-        if (parseAmount(form.ciPostHeldShares) > parseAmount(form.ciPostTotalShares))
-          return "증자 후 신주인수자 보유주식수가 발행주식총수를 초과할 수 없습니다";
+        const err = lowDanmokInputError({
+          equalIssue: form.ciEqualIssueShares,
+          issued: form.ciIssuedShares,
+          related: form.ciRelatedAcquiredShares,
+          postHeld: form.ciPostHeldShares,
+          postTotal: form.ciPostTotalShares,
+        });
+        if (err) return err;
       }
       // 상장 ON인데 평균액 미입력이면 엔진이 조용히 이론값으로 통과한다(§29②1가·3나 단서 미발동)
       // 3-D — 다만 **공모 배정**은 「상증법」§39① 괄호로 적용 자체가 제외되므로 이 칸이 세액에
@@ -406,9 +424,11 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
         if (parseAmount(form.csIssueRatioDenomShares) <= 0)
           return "발행 시점 분모 신주수를 입력하세요";
         // 3-B 대칭 — 분자가 비면 그 시점 이익이 0이 되어 「전환 − 발행」 차가 통째로 틀어진다.
-        if (parseAmount(form.csConvRelatedAcquiredShares) <= 0)
+        // 공란만 막는다 — 0은 허용(사용자 결정 2026-12-03). 한 시점만 특수관계가 없으면(예: 발행 당시 특수관계 없음)
+        //   그 시점 이익이 정당하게 0이다. 증자 단건은 0이면 요건 자체가 불성립이라 >0을 유지한다.
+        if (form.csConvRelatedAcquiredShares.trim() === "")
           return "전환 시점 특수관계인이 인수한 신주수를 입력하세요";
-        if (parseAmount(form.csIssueRelatedAcquiredShares) <= 0)
+        if (form.csIssueRelatedAcquiredShares.trim() === "")
           return "발행 시점 특수관계인이 인수한 신주수를 입력하세요";
         if (parseAmount(form.csConvRelatedAcquiredShares) > parseAmount(form.csConvRatioDenomShares))
           return "전환 시점 특수관계인이 인수한 신주수가 분모 신주수를 초과합니다";
@@ -421,6 +441,17 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
             return "전환 시점 분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
           if (parseAmount(form.csIssueRatioDenomShares) < parseAmount(form.csIssueIssuedShares) + parseAmount(form.csIssueForfeitedShares))
             return "발행 시점 분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
+        }
+      }
+      // 저가 나목 — 증자 단건과 같은 네 칸(§29②2호 가·다목)을 시점마다 요구한다. §29②6호가 각 시점을
+      //   §29②1~5호로 계산하므로 한 시점만 비어도 그 시점 이익이 커진다 — 전환 시점이면 과다, 발행 시점이면 과소과세.
+      if (form.csDirection === "low" && form.csSubType === "no_realloc") {
+        for (const [leg, k] of [
+          ["전환 시점", { equalIssue: form.csConvEqualIssueShares, issued: form.csConvIssuedShares, related: form.csConvRelatedAcquiredShares, postHeld: form.csConvPostHeldShares, postTotal: form.csConvPostTotalShares }],
+          ["발행 시점", { equalIssue: form.csIssueEqualIssueShares, issued: form.csIssueIssuedShares, related: form.csIssueRelatedAcquiredShares, postHeld: form.csIssuePostHeldShares, postTotal: form.csIssuePostTotalShares }],
+        ] as const) {
+          const err = lowDanmokInputError(k, { allowZeroRelated: true });
+          if (err) return `${leg} ${err}`;
         }
       }
       // #25 — 발행일은 §39①3호 적용 요건이다(「상증법」 법률 제14388호 부칙 §5② — 2017.1.1. 이후 발행분).

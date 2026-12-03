@@ -119,6 +119,31 @@ test.describe("증여로 보는 경우 — 기타이익·법인", () => {
     await expect(page.getByTestId("deemed-result-value")).toHaveCount(0);
   });
 
+  // 국세청 집행기준 41의3-31의3-1~4 · 41의5-0-1·0-2 문구 안내 카드 — 모드에 따라 문구가 바뀌고 펼침 시 보인다
+  test("§41의3·§41의5 적용 요건 안내 카드 — 상장은 코넥스 제외·합병은 4유형·정산기준일 라벨에 예외 표기", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "listing_gain");
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await expect(dialog.getByText("3개월 내 사망·증여·양도 시 그 날")).toBeVisible();
+
+    await dialog.getByRole("button", { name: /§41의3 적용 요건·특례/ }).click();
+    const listing = dialog.getByTestId("lg-guide-listing");
+    await expect(listing).toBeVisible();
+    await expect(listing).toContainText("상장(코넥스시장 제외)");
+    await expect(listing).toContainText("소급하여 3년 이내 증여받은 재산");
+    await expect(listing).not.toContainText("증여시기는 당초 증여일");
+
+    // 모드를 바꿔도 카드의 펼침 상태는 유지된다 — 요약만 §41의5로 바뀐다
+    await page.getByTestId("lg-event-merger").click();
+    await expect(dialog.getByRole("button", { name: /§41의5 적용 요건·특례/ })).toBeVisible();
+    const merger = dialog.getByTestId("lg-guide-merger");
+    await expect(merger).toBeVisible();
+    await expect(merger).toContainText("특수관계에 있는 상장법인과 합병");
+    await expect(merger).toContainText("비상장법인 주식 등의 양도");
+    await expect(merger).toContainText("합병등기일부터 3개월이 되는 날");
+    await expect(merger).not.toContainText("코넥스");
+  });
+
   test("§45의5 특정법인 (거래10억−법인세2억)×50% → 4억 + 증여세 연결", async ({ page }) => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "specific_corp");
