@@ -185,6 +185,11 @@ describe("[UA-3] PriorGiftInput 안내", () => {
   ] as const)("%s · nomineeAggregation %s → 범위 hint %s · 입력 방법 %s", (mode, flag, hint, guide) => {
     render(<PriorGiftInput gifts={[]} onChange={() => {}} mode={mode} nomineeAggregation={flag} />);
     expect(screen.queryByTestId("gift-prior-nominee-scope-hint") !== null).toBe(hint);
+    if (hint) {
+      const text = screen.getByTestId("gift-prior-nominee-scope-hint").textContent;
+      expect(text).toContain("2019.1.1. 이후 의제분은 합산배제증여재산이라 입력하지 않습니다"); // C9
+      expect(text).toContain("사전증여로 입력합니다(§47②"); // C5
+    }
     expect(screen.queryByTestId("gift-nominee-prior-guide") !== null).toBe(guide);
   });
 });

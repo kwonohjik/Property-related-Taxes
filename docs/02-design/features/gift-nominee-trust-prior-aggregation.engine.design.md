@@ -133,6 +133,8 @@ export function isWithinSec47Window(priorGiftDate: string, ref: Date): boolean;
 - §57: `totalAdditionalSurcharge`는 매칭 회차 합, 한도 분자는 보정된 `priorAddedTaxBase`(`gift-tax.ts:248-273`). §71 한도는 `priorAggregation.totalComputedTax`(보정 전) — 명의신탁에는 무관, 기존 동작.
 - 적용 범위(Q-2 확정): **전 증여**, **별도 커밋**(1999~2008년 금번 일반증여 결과가 바뀐다). `__tests__/{tax-engine,calc,lib}`에서 `giftDate: "199x"` 리터럴 grep 0건(날짜 생성식까지는 확인 안 함). 1999 전 회차 중 5년이 지난 것의 공제는 §53 후단 한도에도 넣지 않는다(부칙 ④ — 경고 문구에 명시). 상속 §13은 범위 밖.
 
+- 증여세 메뉴 밖 호출처: `lib/tax-engine/burdened-gift-gift-tax.ts:85`(양도세 화면 부담부증여의 증여분)가 `calcGiftTax`에 사전증여를 넘기므로 같은 5년 창이 적용된다(Q-2 범위).
+
 ## 3. V-3 C4 판별 (E-3)
 
 `giftTaxBase`는 회차 누적 과표다. 후보 비교:

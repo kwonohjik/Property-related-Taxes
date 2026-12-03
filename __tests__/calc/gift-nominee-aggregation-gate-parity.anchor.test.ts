@@ -59,7 +59,8 @@ const GRID: [string, FormState, NomineeGateCode | undefined, boolean][] = [
   ["C2 공제 없던 명의신탁 회차", form({ priorGifts: [prior()] }), undefined, false],
   ["C3 공제 0 일반증여(부)", form({ donor: "father", priorGifts: [prior({ donor: "father" })] }), undefined, false],
   ["C4 공제받은 회차", form({ priorGifts: [prior({ giftTaxBase: 50_000_000 })] }), "C4", true],
-  ["C6 부칙 ④ 제외 회차만", form({ giftDate: "2004-06-01", priorGifts: [prior({ giftDate: "1998-12-31" })] }), undefined, false],
+  // ⑤ ≠ 가액 — 5년 창이 없으면 이 회차가 합산돼 C4가 된다
+  ["C6 부칙 ④ 제외 회차만", form({ giftDate: "2004-06-01", priorGifts: [prior({ giftDate: "1998-12-31", giftTaxBase: 50_000_000 })] }), undefined, false],
   ["C7 주식 칸 혼합", form({ stockItems: [cash] }), "C7", true],
   ["C8 조특법 특례", form({ specialTreatment: "startup" }), "C8", false],
   ["C10 2004 전 의제분", form({ giftDate: "2003-12-31" }), "C10", true],

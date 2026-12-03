@@ -315,7 +315,11 @@ describe("C2·C3 — 공제 없던 회차와 합산", () => {
 
   it.each(["other", "father"] as const)("[NA-6] 공제 0인 사전증여(%s) — 같은 산식, 차단 없음", (donor) => {
     const priors = [prior("2012-05-01", { donor, giftTaxBase: 100_000_000, computedTax: 10_000_000 })];
-    expectNa5(calcGiftTax(input("2015-12-01", [nominee(275_625_000)], priors, { donor })));
+    // 부는 성년 직계존속 공제 대상 관계 — 명의신탁 일반 스트림이 공제를 0으로 두지 않으면 값이 달라진다
+    const relation = donor === "father" ? ("lineal_ascendant_adult" as const) : ("none" as const);
+    expectNa5(
+      calcGiftTax(input("2015-12-01", [nominee(275_625_000)], priors, { donor, donorRelation: relation, deductionInput: { donorRelation: relation } })),
+    );
     expect(gate("2015-12-01", priors, { donor })).toBeUndefined();
   });
 
