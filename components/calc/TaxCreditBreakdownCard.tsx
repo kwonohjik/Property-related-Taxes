@@ -269,6 +269,7 @@ function buildSection69Formula(
   const giftCredit = credit.giftTaxCredit;
   const foreign = credit.foreignTaxCredit;
   const special = credit.specialTreatmentCredit;
+  const dividend = credit.excessDividendIncomeTaxCredit ?? 0;
   // 상속세 전용 — 단기재상속세액공제(§30). 증여세는 항상 0이라 분기 비활성(무영향).
   const shortTerm = credit.shortTermReinheritCredit;
   // 영리법인 면제(§3의2②) — §69①2호 "산출세액에서 공제·감면되는 금액"에 포함 → 기준세액에서 차감.
@@ -301,6 +302,7 @@ function buildSection69Formula(
         {shortTerm > 0 && <> − 단기재상속세액공제</>}
         {special > 0 && <> − 조특 특례공제</>}
         {farmlandReduction > 0 && <> − 농지 감면세액</>}
+        {dividend > 0 && <> − 초과배당 소득세 상당액</>}
       </div>
       <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400">
         = <Amt val={totalWithSurcharge} /> − <Amt val={giftCredit} />
@@ -309,6 +311,7 @@ function buildSection69Formula(
         {shortTerm > 0 && <> − <Amt val={shortTerm} /></>}
         {special > 0 && <> − <Amt val={special} /></>}
         {farmlandReduction > 0 && <> − <Amt val={farmlandReduction} /></>}
+        {dividend > 0 && <> − <Amt val={dividend} /></>}
         {" "}= <Amt val={base} />
       </div>
       <div className="text-micro text-gray-600 dark:text-gray-400">
@@ -499,6 +502,11 @@ export function TaxCreditBreakdownCard({
           amount={credit.shortTermReinheritCredit}
           lawRef="§30"
           formula={section30Formula}
+        />
+        <CreditRow
+          label="초과배당 소득세 상당액 공제"
+          amount={credit.excessDividendIncomeTaxCredit ?? 0}
+          lawRef="구 상증법 §41의2②"
         />
         <CreditRow
           label={`신고세액공제 (${ratePercent(credit.filingCreditRate ?? 0.03)}%)`}

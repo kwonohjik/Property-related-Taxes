@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { calcAndWaitResult } from "./_helpers/tax-flow";
 
 /**
  * E2E: §41의2 초과배당 증여 — 주주 테이블 자동산정·소득세 모드·결과 검증
@@ -101,6 +102,36 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await expect(page.getByTestId("ed-legacy-credit")).toContainText("60,000,000");
     await expect(page.getByTestId("ed-legacy-credit")).toContainText("134,600,000");
     await expect(page.getByTestId("ed-aggregation-excluded")).toBeVisible();
+  });
+
+  test("구법(2019 배당) 과세분 → 증여세 계산기: 소득세 상당액이 산출세액에서 공제된다", async ({ page }) => {
+    // 초과배당 100억 · 산출 4,515,000,000 − 소득세 상당액 4,164,600,000 → 신고세액공제 3% → 339,888,000
+    test.setTimeout(120_000);
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2019", "6", "1");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "20000000000", ratio: "50" });
+    await dialog.getByTestId("ed-rel-lineal-adult").click();
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("10,000,000,000", { timeout: 15_000 });
+
+    await page.getByText("이 금액으로 증여세 계산하기").click();
+    await page.waitForURL(/gift-tax/, { timeout: 20_000 });
+    await page.locator("select").first().selectOption("father");
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 증여재산
+    await expect(page.getByText("초과배당에 따른 이익 증여이익").first()).toBeVisible();
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
+    await calcAndWaitResult(page, { taxType: "gift" });
+
+    await expect(page.getByTestId("besshi10-0-㉜")).toContainText("4,515,000,000");
+    await expect(page.getByTestId("besshi10-0-㊵")).toContainText("10,512,000");
+    await expect(page.getByTestId("besshi10-0-㊶")).toContainText("4,164,600,000");
+    await expect(page.getByText("초과배당 소득세 상당액 공제").first()).toBeVisible();
+    await expect(page.getByText("339,888,000").first()).toBeVisible();
   });
 
   test("주 케이스: 주주 3명 + 소득세 비과세 → 증여재산가액 63,000,000", async ({ page }) => {

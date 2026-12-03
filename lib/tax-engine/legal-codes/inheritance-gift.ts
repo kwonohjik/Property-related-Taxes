@@ -271,6 +271,8 @@ export const GIFT = {
   EXCESS_DIVIDEND: "상증법 §41의2",
   /** 시행규칙 §10의3① — 초과배당 소득세 상당액 율표 */
   EXCESS_DIVIDEND_INCOME_TAX_RATE: "상증칙 §10의3①",
+  /** 2020.12.22. 개정 전 §41의2② — 소득세 상당액 산출세액공제 (2020.12.31. 이전 배당) */
+  EXCESS_DIVIDEND_OLD_INCOME_TAX_CREDIT: "구 상증법 §41의2②",
   /** 상증법 §41의2②③ — 초과배당 정산 증여세 */
   EXCESS_DIVIDEND_SETTLEMENT: "상증법 §41의2②③",
   /** 시행령 §31의2② — 초과배당금액 자동산정 (주주 비율 안분) */

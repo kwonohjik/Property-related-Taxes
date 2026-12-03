@@ -44,6 +44,8 @@ export interface FilingFormRowsInput {
    * filingCreditBase가 전달된 경우 formula에 반영.
    */
   foreignTaxCredit?: number;
+  /** 구 §41의2② 초과배당 소득세 상당액 공제 — 0 초과 시 결정세액·§69 산식에 차감 항 표기 */
+  excessDividendCredit?: number;
   /**
    * 비과세재산가액 합계 (§46) — ⑤ formula 표시 정합용.
    * 0 초과 시 ⑤ 산식에 "− 비과세재산가액" 표기 (①은 비과세 차감 전 가액이므로).
@@ -73,9 +75,11 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
     filingCreditBase,
     filingCreditRate,
     foreignTaxCredit,
+    excessDividendCredit,
     exemptTotal,
     appraisalFeeTotal,
   } = input;
+  const dividendTerm = (excessDividendCredit ?? 0) > 0 ? " − 초과배당 소득세 상당액" : "";
 
   // §69 적용율 (연도별, 미전달 이력 호환 fallback 3%).
   const filingRatePct = ratePercent(filingCreditRate ?? 0.03);
@@ -87,9 +91,9 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
     if (filingCreditBase !== undefined) {
       const hasForeign = (foreignTaxCredit ?? 0) > 0;
       if (hasForeign) {
-        return `(${baseRow} − §59 외국납부세액) × ${filingRatePct}%`;
+        return `(${baseRow} − §59 외국납부세액${dividendTerm}) × ${filingRatePct}%`;
       }
-      return `${baseRow} × ${filingRatePct}%`;
+      return dividendTerm ? `(${baseRow}${dividendTerm}) × ${filingRatePct}%` : `${baseRow} × ${filingRatePct}%`;
     }
     // filingCreditBase 미전달 시 종전 formula
     return baseRow;
@@ -248,7 +252,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       label: "차가감자진납부세액",
       amount: finalTax,
       display: "amount",
-      formula: "⑬ − ⑯ − ⑰",
+      formula: `⑬ − ⑯${dividendTerm} − ⑰`,
     });
   } else {
     // 12행 매핑: ⑧~⑫ (사례 1)
@@ -287,7 +291,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       label: "차가감자진납부세액",
       amount: finalTax,
       display: "amount",
-      formula: "⑦ − ⑩ − ⑪",
+      formula: `⑦ − ⑩${dividendTerm} − ⑪`,
     });
   }
 

@@ -35,6 +35,7 @@ import {
 } from "./gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
+import { resolveExcessDividendIncomeTaxCredit } from "./excess-dividend-gift-tax-credit";
 import { buildFilingFormRows } from "./gift-filing-form-rows";
 import { buildBesshi10Rows } from "./gift-tax-filing-form-besshi10";
 import {
@@ -361,7 +362,15 @@ export function calcGiftTaxTwoStream(
     ...input.creditInput!,
     specialTreatment: undefined as undefined, // T-09: 2-스트림 시 일반 스트림에서 특례 크레딧 0
   };
+  // 구 §41의2② 초과배당 소득세 상당액 — 일반 스트림 산출세액에서 공제
+  const dividendCredit = resolveExcessDividendIncomeTaxCredit({
+    items: input.giftItems,
+    giftDate: input.giftDate,
+    computedTaxWithSurcharge: ordinaryTotalWithSurcharge,
+  });
+  if (dividendCredit.warning) allWarnings.push(dividendCredit.warning);
   const creditResult = calcGiftTaxCredits({
+    excessDividendIncomeTaxCredit: dividendCredit.amount,
     creditInput: ordinaryCreditInput,
     computedTax: ordinaryComputedTax,
     generationSkipSurcharge: surchargeResult.additionalSurcharge,
@@ -448,6 +457,7 @@ export function calcGiftTaxTwoStream(
     //   계산이 적용한 증여연도별 율(2017 7%·2018 5%)과 어긋난다 (메인 경로 gift-tax.ts:403과 동일 전달).
     filingCreditRate: creditResult.filingCreditRate,
     foreignTaxCredit: creditResult.foreignTaxCredit,
+    excessDividendCredit: creditResult.excessDividendIncomeTaxCredit,
     exemptTotal: exemptAmount,
     appraisalFeeTotal: appraisalFee.total,
   });

@@ -66,6 +66,13 @@ export const baseItemSchema = z.object({
       }),
     })
     .optional(),
+  // 구 §41의2② 초과배당 소득세 상당액 공제 이관분 — ⑫ strip 방지(빠지면 마법사가 공제 없이 계산한다)
+  excessDividendIncomeTaxCredit: z
+    .object({
+      amount: z.number().nonnegative(),
+      basis: z.object({ deemedGiftValue: z.number().nonnegative() }),
+    })
+    .optional(),
   monthlyRent: z.number().nonnegative().optional(), // §61⑤ 임대료환산
   // §61⑤ 미임대(공실) 부분 — 1동 건물 일부 임대 시 미임대분 기준시가 합산용. 누락 시 silent strip.
   totalBuildingArea: z.number().nonnegative().optional(), // 전체 건물 연면적(㎡) — 토지 안분 분모
