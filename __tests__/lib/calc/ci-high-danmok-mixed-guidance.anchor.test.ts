@@ -42,7 +42,7 @@ describe("[MIX] 고가 혼합 증자 — 분모 하한과 안내", () => {
   });
 
   it("[MIX-3] 안내 문구 — ① 실권주수·인수 신주수 · ③ 제3자 혼합 분모(문언대로 · 확인 필요)", () => {
-    expect(ciSharesHint("high", "no_realloc")).toMatch(/소멸한 몫\(본인 실권주수 × 소멸한 실권주 ÷ 실권주 총수\)만/);
+    expect(ciSharesHint("high", "no_realloc")).toMatch(/소멸한 몫\(본인 실권주수 × 소멸한 실권주를 실권주 총수로 나눈 비율\)만/);
     expect(ciRelatedPerDonorHint("high", "no_realloc")).toMatch(/재배정받아 인수한 신주는 빼세요/);
     expect(ciRatioDenomHint("no_realloc")).toMatch(/제3자에게 직접 배정한 신주가 섞여 있어도 그 몫을 포함한 발행 예정 총수/);
     expect(ciRatioDenomHint("no_realloc")).toMatch(/확인이 필요합니다/);

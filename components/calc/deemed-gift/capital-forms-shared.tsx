@@ -69,7 +69,7 @@ export function ciRatioDenomHint(subType: DeemedFormState["ciSubType"]): string 
 export function ciSharesHint(direction: "low" | "high", subType: DeemedFormState["ciSubType"]): string | undefined {
   if (direction !== "high") return undefined;
   if (subType === "no_realloc") {
-    return "「상증령」 §29②4호 — 이익을 얻는 주주(신주인수를 포기한 사람) 본인의 실권주수입니다. 포기된 실권주 전체 수가 아닙니다. 특수관계인이 인수한 몫은 «특수관계인이 인수한 신주수»와 «분모 신주수»(균등 증자 시 증자 주식총수)로 반영합니다. 실권주 일부를 재배정하고 나머지를 소멸시켰다면 여기에는 소멸한 몫(본인 실권주수 × 소멸한 실권주 ÷ 실권주 총수)만 넣고, 재배정분은 «실권주 재배정 (가목)»으로 따로 계산해 합산하세요";
+    return "「상증령」 §29②4호 — 이익을 얻는 주주(신주인수를 포기한 사람) 본인의 실권주수입니다. 포기된 실권주 전체 수가 아닙니다. 특수관계인이 인수한 몫은 «특수관계인이 인수한 신주수»와 «분모 신주수»(균등 증자 시 증자 주식총수)로 반영합니다. 실권주 일부를 재배정하고 나머지를 소멸시켰다면 여기에는 소멸한 몫(본인 실권주수 × 소멸한 실권주를 실권주 총수로 나눈 비율)만 넣고, 재배정분은 «실권주 재배정 (가목)»으로 따로 계산해 합산하세요";
   }
   if (subType !== "forfeited_realloc") return undefined;
   return "「상증령」 §29②3호 다목 — 이익을 얻는 주주(신주인수를 포기한 사람) 본인의 실권주수입니다. 실권주를 인수한 사람이 배정받은 수가 아닙니다. 특수관계인이 인수한 몫은 «특수관계인이 인수한 신주수»와 «분모 신주수»(실권주 총수)로 반영합니다";
