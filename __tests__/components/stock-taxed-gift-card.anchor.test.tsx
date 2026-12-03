@@ -79,6 +79,17 @@ describe("⑤ 입력 카드", () => {
     rerender(<AcquisitionAddBackCards form={form({ acquisitionMode: "estimated", taxedGiftOn: false })} onChange={vi.fn()} />);
     expect(screen.queryByTestId("tg163-hidden-note")).toBeNull();
   });
+
+  it("[TGC-11] «그 밖의 1호 열거 조문»만 자산 관련성 판결 안내 — 다른 조문·미선택에는 없다", () => {
+    const { rerender } = render(<AcquisitionAddBackCards form={form({ taxedGiftProvision: "other" })} onChange={vi.fn()} />);
+    expect(text("tg163-other-relevance-notice")).toContain("서울고등법원 2025누6217(2025.11.28.)");
+    expect(text("tg163-other-relevance-notice")).toContain("§37 부동산 무상사용이익은 취득가액에 가산하지 않았습니다");
+    expect(text("tg163-other-relevance-notice")).toContain("확정 여부는 확인 필요");
+    for (const taxedGiftProvision of ["s41_3_5", "s35", ""] as const) {
+      rerender(<AcquisitionAddBackCards form={form({ taxedGiftProvision })} onChange={vi.fn()} />);
+      expect(screen.queryByTestId("tg163-other-relevance-notice")).toBeNull();
+    }
+  });
 });
 
 describe("기존 문구", () => {
