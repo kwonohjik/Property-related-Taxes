@@ -18,6 +18,13 @@
 import type { VerificationRule } from "../verifier-types";
 
 export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
+  // ── 공익법인 운용소득 사용기준 — KoreanLaw MST 290845 실독(2026-12-04) ──
+  {
+    id: "INH_DECREE.PUBLIC_INTEREST_OPERATING_INCOME",
+    citation: "상증령 §38",
+    keywords: ["100분의 80에 상당하는 금액", "법 제78조제9항에 따른 가산세를 뺀 금액을 말한다", "직전 4과세기간 또는 사업연도와의 5년간의 평균금액"],
+    keywordMode: "ALL",
+  },
   // ── 재산취득자금 등의 증여추정 — KoreanLaw MST 290845 실독(2026-12-03) ──
   {
     id: "INH.GIFT_PRESUMED_ACQUISITION_FUND_DECREE",

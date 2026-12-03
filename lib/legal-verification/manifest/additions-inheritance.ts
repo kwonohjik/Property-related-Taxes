@@ -378,6 +378,12 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "INH.PUBLIC_INTEREST_PENALTY",
+    citation: "상증법 §78",
+    keywords: ["운용소득 중 사용하지 아니한 금액", "제1호와 제3호에 동시에 해당하는 경우에는 더 큰 금액으로 한다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH.GIFT_PRESUMED_ACQUISITION_FUND",
     citation: "상증법 §45",
     keywords: ["재산 취득자금 등의 증여 추정", "자력으로 취득하였다고 인정하기 어려운 경우", "그 재산의 취득자금을 그 재산 취득자가 증여받은 것으로 추정"],

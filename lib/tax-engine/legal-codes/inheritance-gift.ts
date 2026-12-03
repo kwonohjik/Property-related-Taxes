@@ -597,6 +597,12 @@ export const EXEMPTION = {
   DISABLED_TRUST_REVOKE: "상증법 §52의2④",
   /** 상증법 §48 — 공익법인 출연재산 사후관리 */
   PUBLIC_FOLLOWUP:     "상증법 §48",
+  /** 상증법 §78⑨ — 공익법인 운용소득·매각대금·의무지출 기준 미달 가산세 */
+  PUBLIC_INTEREST_PENALTY: "상증법 §78⑨",
+  /** 운용소득 사용기준금액(70%·80%)과 미달사용액 이월 */
+  PUBLIC_INTEREST_USE_THRESHOLD: "상증령 §38⑤",
+  /** 운용소득 사용실적·기준금액의 5년 평균 */
+  PUBLIC_INTEREST_USE_AVERAGE: "상증령 §38⑥",
   /**
    * 상증법 §16 ② — 공익법인 특수관계법인 주식 한도 초과분 과세
    *
