@@ -18,6 +18,13 @@
 import type { VerificationRule } from "../verifier-types";
 
 export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
+  // ── 재산취득자금 등의 증여추정 — KoreanLaw MST 290845 실독(2026-12-03) ──
+  {
+    id: "INH.GIFT_PRESUMED_ACQUISITION_FUND_DECREE",
+    citation: "상증령 §34",
+    keywords: ["100분의 20에 상당하는 금액과 2억원중 적은 금액", "재산취득일 전 또는 채무상환일 전 10년 이내", "국세청장이 정하는 금액"],
+    keywordMode: "ALL",
+  },
   // ── 가업상속 재산가액(법인가업 사업무관자산)·§18의2⑩ 양도소득세 상당액 — KoreanLaw MST 290845 실독(2026-11-26) ──
   {
     id: "INH_DECREE.FAMILY_BUSINESS_NON_BUSINESS_ASSETS",

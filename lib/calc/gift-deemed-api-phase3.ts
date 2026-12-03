@@ -15,13 +15,27 @@ import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 
 export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput | null {
   switch (form.type) {
-    case "acquisition_fund_presumption":
+    case "acquisition_fund_presumption": {
+      const afDate = toOptionalDate(form.giftDate);
       return {
         type: "acquisition_fund_presumption",
         subType: form.afSubType,
         acquisitionValue: parseAmount(form.afAcquisitionValue),
         provenAmount: parseAmount(form.afProvenAmount),
+        ...(form.afAgeBand && afDate
+          ? {
+              exclusionCheck: {
+                acquisitionDate: afDate,
+                ageBand: form.afAgeBand,
+                assetClass: form.afSubType === "acquisition" ? form.afAssetClass || undefined : undefined,
+                priorHouseAmount: parseAmount(form.afPriorHouse),
+                priorOtherAmount: parseAmount(form.afPriorOther),
+                priorDebtAmount: parseAmount(form.afPriorDebt),
+              },
+            }
+          : {}),
       };
+    }
     case "nominee_trust": {
       const ntPerShare = form.ntValuationMode === "per_share";
       return {

@@ -16,6 +16,11 @@ export interface DeemedPhase3Fields {
   afSubType: "acquisition" | "debt_repayment";
   afAcquisitionValue: string;
   afProvenAmount: string;
+  afAgeBand: "" | "under30" | "age30to39" | "age40plus"; // 배제기준 판정 연령 ("" = 판정 안 함)
+  afAssetClass: "" | "house" | "other"; // 이번 취득재산 구분
+  afPriorHouse: string; // 직전 10년 합계(이번 건 제외) — "" = 미입력, "0" = 없음
+  afPriorOther: string;
+  afPriorDebt: string;
   // 명의신탁 증여의제 §45의2
   ntPropertyValue: string;
   ntTaxAvoidance: boolean; // §45의2③ 조세회피목적 (타인명의 등기 시 추정 true)
@@ -182,6 +187,11 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   afSubType: "acquisition",
   afAcquisitionValue: "",
   afProvenAmount: "",
+  afAgeBand: "",
+  afAssetClass: "",
+  afPriorHouse: "",
+  afPriorOther: "",
+  afPriorDebt: "",
   ntPropertyValue: "",
   ntTaxAvoidance: true,
   ntExcluded: false,

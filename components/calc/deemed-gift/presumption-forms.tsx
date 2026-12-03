@@ -33,7 +33,7 @@ export function AcquisitionFundFields({ form, set }: Props) {
         data-testid="af-acquisition-value"
         value={form.afAcquisitionValue}
         onChange={(v) => set({ afAcquisitionValue: v })}
-        hint="미입증액이 취득가액(상환금액) 20%·2억 중 적은 금액 이상이면 증여추정 (§45③)"
+        hint="미입증액이 취득가액(상환금액) 20%·2억 중 적은 금액 이상이면 증여추정 (상증령 §34①)"
       />
       <CurrencyInput
         label="입증된 금액 (소득·상속수증·처분대가)"
@@ -41,6 +41,71 @@ export function AcquisitionFundFields({ form, set }: Props) {
         onChange={(v) => set({ afProvenAmount: v })}
         placeholder="입증된 금액 (원)"
       />
+      <FundExclusionFields form={form} set={set} />
+    </ToneCard>
+  );
+}
+
+/** §45③ 증여추정 배제기준 (사무처리규정 §42) 판정 입력 */
+function FundExclusionFields({ form, set }: Props) {
+  return (
+    <ToneCard tone="emerald" bodyClassName="space-y-3">
+      <p className="text-sm font-medium text-emerald-900 dark:text-emerald-200">
+        증여추정 배제기준 (사무처리규정 §42) — 취득일(상환일) 현재 연령
+      </p>
+      <RadioCardGroup
+        name="af-age-band"
+        tone="emerald"
+        layout="inline"
+        aria-label="취득일(상환일) 현재 연령"
+        value={form.afAgeBand}
+        onChange={(v) => set({ afAgeBand: v })}
+        options={[
+          { value: "", label: "판정 안 함", testId: "af-age-none" },
+          { value: "under30", label: "30세 미만", testId: "af-age-under30" },
+          { value: "age30to39", label: "30세 이상 40세 미만", testId: "af-age-30" },
+          { value: "age40plus", label: "40세 이상", testId: "af-age-40" },
+        ]}
+      />
+      {form.afAgeBand && (
+        <>
+          {form.afSubType === "acquisition" && (
+            <RadioCardGroup
+              name="af-asset-class"
+              tone="emerald"
+              layout="inline"
+              aria-label="이번 취득재산 구분"
+              value={form.afAssetClass}
+              onChange={(v) => set({ afAssetClass: v })}
+              options={[
+                { value: "house", label: "이번 취득재산: 주택", testId: "af-class-house" },
+                { value: "other", label: "이번 취득재산: 기타재산", testId: "af-class-other" },
+              ]}
+            />
+          )}
+          <CurrencyInput
+            label="직전 10년 주택 취득가액 합계"
+            data-testid="af-prior-house"
+            value={form.afPriorHouse}
+            onChange={(v) => set({ afPriorHouse: v })}
+            hint="이번 건은 빼고 입력 — 없으면 0"
+          />
+          <CurrencyInput
+            label="직전 10년 기타재산 취득가액 합계"
+            data-testid="af-prior-other"
+            value={form.afPriorOther}
+            onChange={(v) => set({ afPriorOther: v })}
+            hint="이번 건은 빼고 입력 — 없으면 0"
+          />
+          <CurrencyInput
+            label="직전 10년 채무상환금액 합계"
+            data-testid="af-prior-debt"
+            value={form.afPriorDebt}
+            onChange={(v) => set({ afPriorDebt: v })}
+            hint="이번 건은 빼고 입력 — 없으면 0"
+          />
+        </>
+      )}
     </ToneCard>
   );
 }

@@ -20,6 +20,19 @@ export interface AcquisitionFundPresumptionInput {
   subType: "acquisition" | "debt_repayment"; // §45① 재산취득자금 / §45② 채무상환자금
   acquisitionValue: number; // 취득재산가액 또는 채무상환금액
   provenAmount: number; // 입증된 금액 합계 (소득·상속수증·처분대가)
+  /** 증여추정 배제기준(사무처리규정 §42) 판정 입력. 미입력이면 판정하지 않는다 */
+  exclusionCheck?: AcquisitionFundExclusionCheck;
+}
+
+/** 「상속세 및 증여세 사무처리규정」§42① 배제기준 판정 입력 */
+export interface AcquisitionFundExclusionCheck {
+  acquisitionDate: Date; // 취득일·상환일 (= 증여일)
+  ageBand: "under30" | "age30to39" | "age40plus"; // 취득일·상환일 현재 연령
+  assetClass?: "house" | "other"; // 이번 취득재산 구분 — subType "acquisition"일 때 필요
+  // 아래 3개는 직전 10년 합계(이번 건 제외)
+  priorHouseAmount: number;
+  priorOtherAmount: number;
+  priorDebtAmount: number;
 }
 
 /** §45의2 명의신탁재산 증여의제 */
