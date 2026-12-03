@@ -212,7 +212,11 @@ export function CapitalIncreaseAllocationFields({ form, set }: Props) {
     set({
       ciAllocRows: rows
         .filter((r) => r.id !== id)
-        .map((r) => ({ ...r, relatedTo: r.relatedTo.filter((rid) => rid !== id) })),
+        // 지운 주주를 증여자로 한 선행 이익도 함께 지운다 — 다음에 추가한 행이 같은 id를 받아 그 값을 물려받지 않게
+        .map((r) => {
+          const { [id]: _removed, ...prior } = r.priorSameClauseGainByDonor ?? {};
+          return { ...r, relatedTo: r.relatedTo.filter((rid) => rid !== id), priorSameClauseGainByDonor: prior };
+        }),
     });
   // 특수관계는 대칭이다(「상증법」§2제10호 후단) — 어느 행에 저장됐든 두 행 모두 켜진 것으로 보이고,
   //   끌 때는 **두 행의 기록을 한 번의 set으로** 함께 지운다(엔진도 양쪽을 읽는다 — #44·#53).
@@ -422,7 +426,10 @@ export function CapitalIncreaseAllocationFields({ form, set }: Props) {
         ))}
         <p className="text-caption text-muted-foreground">증자 후 1주당 평가가액·증여재산가액은 입력값으로 자동 계산(자동 안분 없음). 특수관계인 없는 자에게 귀속된 이익은 과세 제외.</p>
         <p className="text-caption text-muted-foreground">특수관계는 한쪽 주주에만 표시해도 두 주주 모두 서로의 특수관계인으로 봅니다(상증법 §2제10호 후단).</p>
-        <p className="text-caption text-muted-foreground">실권처리(나목) 3억 금액기준은 증여자·수증자별로 판정합니다. 소액주주 증여자 2명 이상(액면 입력 시)은 1명으로 봅니다(상증법 §39②).</p>
+        <p className="text-caption text-muted-foreground">
+          실권처리(나목) 3억 금액기준은 증여자·수증자별로 판정합니다.
+          {form.ciAllocDirection === "low" && " 소액주주 증여자 2명 이상(액면 입력 시)은 1명으로 봅니다(상증법 §39② — 저가 발행만)."}
+        </p>
       </ToneCard>
     </div>
   );

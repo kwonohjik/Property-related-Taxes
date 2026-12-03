@@ -72,14 +72,15 @@ describe("#19 단건 배관", () => {
 describe("#19 cap-table 배관", () => {
   const rows = (prior: string) => [
     { ...makeCapTableRow("A"), name: "A", preShares: "900,000", entitledShares: "180,000", subscribedShares: "0" },
-    { ...makeCapTableRow("B"), name: "B", preShares: "100,000", entitledShares: "20,000", subscribedShares: "20,000", relatedTo: ["A"], priorSameClauseGain: prior },
+    { ...makeCapTableRow("B"), name: "B", preShares: "100,000", entitledShares: "20,000", subscribedShares: "20,000", relatedTo: ["A"], priorSameClauseGainByDonor: { A: prior } },
   ];
   const form = (prior: string): DeemedFormState => ({
     ...INITIAL_DEEMED, type: "capital_increase_allocation", giftDate: "2026-03-02", ciAllocDirection: "low",
     ciAllocPrePrice: "100,000", ciAllocNewPrice: "90,000", ciAllocRows: rows(prior),
   });
 
-  it("[APC-1] 🔴 행의 선행 이익 합계가 ④·⑫를 지나 게이트에 닿는다 — B 176,360,000 과세", () => {
+  // 🔄 2026-12-03 — 3억 쌍별 판정으로 선행 이익이 증여자별 칸(priorSameClauseGainByDonor)이 됐다
+  it("[APC-1] 🔴 행의 증여자별 선행 이익이 ④·⑫를 지나 게이트에 닿는다 — B 176,360,000 과세", () => {
     const body = JSON.parse(JSON.stringify(buildDeemedGiftInput(form("123,640,000"))));
     const parsed = deemedGiftInputSchema.safeParse(body);
     expect(parsed.success).toBe(true);
@@ -89,13 +90,13 @@ describe("#19 cap-table 배관", () => {
   });
 
   it("[APC-2] 짝 — 빈 칸이면 보내지 않고 B는 0", () => {
-    const body = buildDeemedGiftInput(form("")) as unknown as { shareholders: { priorSameClauseGain?: number }[] };
-    expect(body.shareholders[1].priorSameClauseGain).toBeUndefined();
+    const body = buildDeemedGiftInput(form("")) as unknown as { shareholders: { priorSameClauseGainByDonor?: unknown }[] };
+    expect(body.shareholders[1].priorSameClauseGainByDonor).toBeUndefined();
   });
 
-  it("[APC-3] ⑤ — 각 행에 선행 이익 합계 칸이 있다", () => {
+  it("[APC-3] ⑤ — 특수관계로 묶인 두 행에 서로를 증여자로 한 선행 이익 칸이 있다", () => {
     render(<CapitalIncreaseAllocationFields form={form("")} set={() => {}} />);
-    expect(screen.getByTestId("ci-alloc-prior-0")).toBeInTheDocument();
-    expect(screen.getByTestId("ci-alloc-prior-1")).toBeInTheDocument();
+    expect(screen.getByTestId("ci-alloc-prior-0-B")).toBeInTheDocument();
+    expect(screen.getByTestId("ci-alloc-prior-1-A")).toBeInTheDocument();
   });
 });

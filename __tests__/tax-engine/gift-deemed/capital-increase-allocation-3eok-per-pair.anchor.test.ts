@@ -87,6 +87,28 @@ describe("[CT-3EOK-PAIR] §29②2호·4호 3억 — 증여자·수증자 쌍별"
     expect(byDonor(r, "A").G1.value).toBeGreaterThanOrEqual(300_000_000);
   });
 
+  it("[P-10] 특수관계 없는 증여자 행의 사유는 「특수관계 부재」 — 기준금액 사유로 덮지 않는다 (리뷰 확정)", () => {
+    const r = run("low", 7500, [
+      { id: "A", preShares: 400000, entitledShares: 400000, subscribedShares: 400000, relatedTo: ["G1"] },
+      { id: "G1", preShares: 600000, entitledShares: 600000, subscribedShares: 0 },
+      { id: "C", preShares: 600000, entitledShares: 600000, subscribedShares: 0 },
+    ]);
+    const d = byDonor(r, "A");
+    expect(d.G1.value).toBe(300_000_000);
+    expect(d.C.value).toBe(0);
+    expect(d.C.excludedReason).toMatch(/특수관계 부재/);
+  });
+
+  it("[P-11] 사실관계가 같은 두 증여자는 행 순서와 무관하게 같은 판정 — floor 잔액은 기준금액 판정에 쓰지 않는다 (리뷰 확정)", () => {
+    // 각 증여자 몫 299,999,999.5원 → 둘 다 3억 미만 (종전 구현은 마지막 행만 잔액 1원으로 300,000,000 과세)
+    const A: CapShareholder = { id: "A", preShares: 6185567, entitledShares: 6185567, subscribedShares: 6185567, relatedTo: ["G1", "G2"] };
+    const g = (id: string): CapShareholder => ({ id, preShares: 315458, entitledShares: 315458, subscribedShares: 0 });
+    for (const rows of [[A, g("G1"), g("G2")], [A, g("G2"), g("G1")]]) {
+      const d = byDonor(run("low", 8001, rows), "A");
+      expect([d.G1.value, d.G2.value]).toEqual([0, 0]);
+    }
+  });
+
   it("[P-9] 판정 단위 고지 — 3억으로 결론이 갈린 결과에만 echo", () => {
     expect(run("low", 7500, lowS1()).thresholdPerPairNotice).toMatch(/증여자·수증자별/);
     // 30% 이상이면 3억 판정을 하지 않는다 — 고지 없음 (인수가 5,000 → 차액 33% 이상)

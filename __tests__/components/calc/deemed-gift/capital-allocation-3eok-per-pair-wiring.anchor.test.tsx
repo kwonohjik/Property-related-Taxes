@@ -3,7 +3,7 @@
  * 사용자 결정(2026-12-03): 3억은 증여자·수증자 쌍별 · §43② 선행 이익도 증여자별 칸 · 결과에 판정 단위 고지.
  */
 import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { CapitalIncreaseAllocationFields } from "@/components/calc/deemed-gift/capital-forms";
 import { AllocationResultView } from "@/components/calc/results/AllocationResultView";
 import { INITIAL_DEEMED, type DeemedFormState } from "@/components/calc/deemed-gift/shared";
@@ -82,6 +82,14 @@ describe("[CTP] cap-table 3억 쌍별 판정 배선", () => {
     const f = capForm(over as Partial<Row>);
     expect(validateDeemedInput(f)).toBeNull();
     expect(total(viaPipeline(f), "A")).toBe(value);
+  });
+
+  it("[CTP-7] ⑤ 행을 지우면 그 주주를 증여자로 한 선행 이익도 지운다 — 같은 id로 새로 추가한 행이 물려받지 않는다 (리뷰 확정)", () => {
+    let next: Partial<DeemedFormState> = {};
+    const f = capForm({ priorSameClauseGainByDonor: { G1: "100000000", G2: "5" } });
+    render(<CapitalIncreaseAllocationFields form={f} set={(p) => { next = p; }} />);
+    fireEvent.click(screen.getByTestId("ci-alloc-remove-2")); // G2 삭제
+    expect(next.ciAllocRows?.[0].priorSameClauseGainByDonor).toEqual({ G1: "100000000" });
   });
 
   it("[CTP-6] ⑦ 3억으로 결론이 갈린 결과에 판정 단위 고지", () => {

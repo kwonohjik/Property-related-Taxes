@@ -267,15 +267,24 @@ export function calcCapitalIncreaseAllocation(
     const unitOf = (donorId: string) => (smallUnit && smallShareholderDonorIds.has(donorId) ? "§39②" : donorId);
     // §43② · 영 §32의4 4호 — 3억 금액기준만 1년 이내 같은 호 선행 이익을 더해 판정한다(비율은 건별 · 과세는
     //   당해 이익 — #19). 쌍 단위이므로 **그 증여자에게서 받은 것만** 그 쌍에 더한다.
+    // ⚠️ 판정 금액은 `rawForfeit`(마지막 증여자가 floor 잔액을 흡수)가 아니라 **단위 손해비례 그 자체의 floor**다.
+    //   잔액 흡수분으로 판정하면 사실관계가 같은 두 증여자 중 **행 순서상 마지막** 쪽만 1원 차로 3억을
+    //   넘는다(실측: 각 299,999,999.5원 → 한쪽만 300,000,000 과세, 순서를 바꾸면 반대쪽). 잔액은 과세액
+    //   배분에만 쓰고 기준금액 판정에는 쓰지 않는다.
     const priorByDonor = shareholderById.get(b.id)?.priorSameClauseGainByDonor ?? {};
-    const unitSum = new Map<string, number>();
-    donors.forEach((d, i) => {
+    const unitLoss = new Map<string, number>(); // 단위의 특수관계 증여자 손해 합
+    const unitPrior = new Map<string, number>();
+    for (const d of donors) {
       const u = unitOf(d.id);
-      const related = isRelatedTo(d.id) ? rawForfeit[i] : 0;
-      unitSum.set(u, (unitSum.get(u) ?? 0) + related + (priorByDonor[d.id] ?? 0));
-    });
+      if (isRelatedTo(d.id)) unitLoss.set(u, (unitLoss.get(u) ?? 0) + -d.delta);
+      unitPrior.set(u, (unitPrior.get(u) ?? 0) + (priorByDonor[d.id] ?? 0));
+    }
+    const unitAmount = (u: string) =>
+      safeMultiplyThenDivide(forfeitGain, unitLoss.get(u) ?? 0, totalLoss) + (unitPrior.get(u) ?? 0);
+    // 특수관계가 없는 증여자 쌍은 기준금액을 따질 대상이 아니다 — 사유는 「특수관계 부재」가 맞다
+    //   (종전 수증자 합산에서는 관계 있는 몫이 3억을 넘으면 게이트가 열려 이 행이 「특수관계 부재」로 표시됐다).
     const gatedOutFor = (donorId: string) =>
-      hasForfeitProcessing && !ratioMet && (unitSum.get(unitOf(donorId)) ?? 0) < ABSOLUTE_THRESHOLD;
+      hasForfeitProcessing && !ratioMet && isRelatedTo(donorId) && unitAmount(unitOf(donorId)) < ABSOLUTE_THRESHOLD;
 
     const byDonor: DonationSplit[] = donors.map((d, i) => {
       // §39① 적용 제외 — 제외 대상은 **배정 행위**이므로 「배정받은 자」 행으로 판정한다.
