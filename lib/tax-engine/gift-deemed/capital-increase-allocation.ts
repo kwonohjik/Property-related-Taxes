@@ -246,7 +246,21 @@ export function calcCapitalIncreaseAllocation(
       rawRealloc = splitByLoss(reallocGain);
     }
     const forfeitGain = b.delta - rawRealloc.reduce((a, v) => a + v, 0); // 나목분(§29②2호·4호)
-    const rawForfeit = splitByLoss(forfeitGain);
+    // 나목분 배분 가중치 — 저가는 손해비례(포기자 손해 ∝ 실권주수). 고가는 「상증령」§29②4호의
+    //   「신주인수를 포기한 주주의 특수관계인이 인수한 신주수」 = **자기 몫으로 인수한 신주수**(인수 − 재배정)다.
+    //   손해비례로 나누면 일부 재배정 혼합에서 이미 가목(§29②3호)으로 귀속한 재배정 손해가 가중치에 다시
+    //   들어가 재배정 인수자에게 나목분이 쏠린다(실측: 갑→을 227,748,341 · 호별 손계산 200,016,000 —
+    //   사용자 결정 2026-12-04). 재배정이 없으면 손해 ∝ 자기 몫 인수라 두 가중치가 같다(순수 나목·교재 사례 불변).
+    const rawForfeit =
+      direction === "high"
+        ? splitByWeights(
+            forfeitGain,
+            donors.map((d) => {
+              const s = shareholderById.get(d.id);
+              return (s?.subscribedShares ?? 0) - (s?.reallocatedShares ?? 0);
+            }),
+          )
+        : splitByLoss(forfeitGain);
     // 특수관계는 **대칭**이다 — 「상증법」§2제10호 후단 「이 경우 본인도 특수관계인의 특수관계인으로
     //   본다」(2012~2015는 「국세기본법」§2제20호 후단, 그 전 「상증령」§29①도 「인수하거나 인수하지
     //   아니한 자와 … 관계에 있는 자」로 양 당사자 어느 쪽 기준이든 성립). 수증자 행에 증여자를 적든
