@@ -427,6 +427,13 @@ export interface ConvertibleStockInput {
   atConversion: CapitalIncreaseInput;
   /** 나목: 전환주식 발행 당시 §29②1~5로 계산한 이익 입력(저가/고가 sub-case) */
   atIssuance: CapitalIncreaseInput;
+  /**
+   * 시점별 특수관계(사용자 결정 2026-12-03) — `false`이면 그 시점의 특수관계 의존 이익을 0으로 본다.
+   * 미입력은 「있음」이다. 특수관계 인자가 없는 갈래(저가 가·다·라목)에서는 무시한다
+   * (`capitalBranchNeedsRelatedParty`).
+   */
+  relatedAtConversion?: boolean;
+  relatedAtIssuance?: boolean;
 }
 
 /** (9) 감자 §39의2 — 저가소각(low, ①1호) / 고가소각(high, ①2호) */
@@ -593,6 +600,7 @@ export type {
   NomineeTrustInput,
   ShareholderDividend,
   ExcessDividendGiftTaxContext,
+  ExcessDividendPriorGift,
   ExcessDividendInput,
   ListingGainInput,
   PropertyServiceUseInput,

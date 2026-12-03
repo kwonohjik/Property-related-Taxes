@@ -11,6 +11,8 @@
 import { z } from "zod";
 import type { DeemedGiftUnionData } from "./gift-deemed-input";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
+import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 import { mergerMajorFaceValueMessage } from "./gift-deemed-required-gates";
 import { mergerUnderRatioValid } from "./gift-deemed-required-gates";
@@ -62,10 +64,15 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       need(data.atIssuance.giftDate != null, ["atIssuance", "giftDate"], "전환주식 발행일이 필요합니다 (상증법 법률 제14388호 부칙 §5②)");
       for (const leg of ["atConversion", "atIssuance"] as const) {
         const s = data[leg];
+        // 시점별 특수관계 「없음」 — 그 시점은 특수관계 전용 칸을 요구하지 않는다(엔진이 그 시점 산식을
+        //   부르지 않는다). 술어는 엔진과 같다 — 인자가 없는 갈래의 stale false는 요구를 풀지 않는다.
+        const flag = leg === "atConversion" ? data.relatedAtConversion : data.relatedAtIssuance;
+        const relOff = flag === false && capitalBranchNeedsRelatedParty(s.direction, s.subType);
         // 증자 단건 #31과 같다 — 0이면 그 시점 이익이 0이 되어 「전환 − 발행」 차가 조용히 틀어진다
         //   (발행 시점이 비면 차감할 이익이 사라져 과다과세). 갈래별 수량 의미는 증자 단건 라벨과 같다.
         need(pos(s.forfeitedShares), [leg, "forfeitedShares"], "1주당 이익에 곱할 주식수(실권주·배정 신주수)가 필요합니다 (상증령 §29②6호·§29②)");
         // 저가 나목 — 증자 단건(위 capital_increase)과 같은 세 축을 시점마다 요구한다(§29②6호 → §29②2호 가·다목)
+        if (relOff) continue;
         if ((s.direction ?? "low") === "low" && (s.subType ?? "forfeited_realloc") === "no_realloc") {
           need(pos(s.equalIssueShares), [leg, "equalIssueShares"], "균등증자 가정 증가주식수가 필요합니다 (상증령 §29②6호·§29②2호 가목)");
           // 0 허용·누락만 차단(⑧은 공란 차단 — ④가 공란을 0으로 싣는다). 한 시점만 특수관계가 없으면 그 시점 이익이 0이다.
@@ -247,6 +254,13 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         need(data.giftTaxContext !== undefined, ["giftTaxContext"], "정산 계산에는 증여자와의 관계가 필요합니다 (§41의2③)");
       if (excessDividendNeedsGiftContext(data.dividendDate, data.shareholders, data.targetDoneeId))
         need(data.giftTaxContext !== undefined, ["giftTaxContext"], "2020.12.31. 이전 배당은 과세 여부 판정에 증여자와의 관계가 필요합니다 (개정 전 §41의2③)");
+      data.giftTaxContext?.priorGifts?.forEach((p, i) => {
+        const at = (field: string) => ["giftTaxContext", "priorGifts", i, field];
+        need(p.giftDate <= data.dividendDate.toISOString().slice(0, 10), at("giftDate"), "사전증여일은 배당 지급일 이전이어야 합니다 (§47②)");
+        need(p.computedTax === 0 || p.giftTaxBase > 0, at("giftTaxBase"), "산출세액이 있으면 과세표준도 0보다 커야 합니다");
+        if (excessDividendDonor(data.giftTaxContext!) === "grandparent")
+          need(p.additionalGenerationSkipSurcharge !== undefined, at("additionalGenerationSkipSurcharge"), "당시 세대생략 할증세액이 필요합니다 (§57)");
+      });
       break;
     // #30 상장차익
     case "listing_gain":

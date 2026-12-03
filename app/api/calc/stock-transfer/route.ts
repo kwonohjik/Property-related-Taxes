@@ -34,6 +34,7 @@ import { exitTaxInputSchema } from "@/lib/api/stock-transfer-tax-schema";
 import { buildExitTaxEngineInput } from "@/lib/api/stock-transfer-exit-tax-engine-input";
 import { taxCalculationErrorResponse } from "@/lib/api/tax-error-response";
 import { relatedPartyOutsideSingleIssue } from "@/lib/calc/stock-related-party-price-scope";
+import { taxedGiftOutsideDomesticIssue } from "@/lib/tax-engine/stock-transfer/stock-taxed-gift-163-10";
 import { toDate } from "@/lib/api/date-coerce";
 
 // ⑭ Route handler 엔진 Date 필드 목록 — 단일 소스는 `lib/api/stock-transfer-date-fields.ts`
@@ -59,10 +60,11 @@ export async function POST(req: NextRequest) {
   }
 
   // 특수관계인 가격 조정(법 §96③·영 §163⑩)은 국내 단건만 — 다종목(합산 엔진이 단건 STEP 2.5를 그대로 타 조정이 실제로 적용된다)·국외주식·국외전출세(스키마가 모르는 키를 지운다) 갈래는 v1 범위 밖이라 여기서 먼저 막는다.
-  const rpOutside = relatedPartyOutsideSingleIssue(body);
-  if (rpOutside) {
+  //   과세받은 증여재산가액 가감(영 §163⑩1호)은 국내만(다종목 가능) — 국외주식·국외전출세 갈래의 조용한 strip을 막는다.
+  const outsideScope = relatedPartyOutsideSingleIssue(body) ?? taxedGiftOutsideDomesticIssue(body);
+  if (outsideScope) {
     return NextResponse.json(
-      { error: "Validation failed", issues: [{ code: "custom", path: rpOutside.path, message: rpOutside.message }] },
+      { error: "Validation failed", issues: [{ code: "custom", path: outsideScope.path, message: outsideScope.message }] },
       { status: 400 },
     );
   }

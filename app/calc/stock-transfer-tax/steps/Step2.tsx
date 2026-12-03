@@ -26,7 +26,8 @@ import { AcquisitionLotsMatrix } from "@/components/calc/stock-transfer/Acquisit
 import { ForeignStockPriceBlock } from "@/components/calc/stock-transfer/ForeignStockPriceBlock";
 import { ExitTaxHoldingsBlock } from "@/components/calc/stock-transfer/ExitTaxHoldingsBlock";
 import { RelatedPartyPriceBlock } from "@/components/calc/stock-transfer/RelatedPartyPriceBlock";
-import { DeemedProfit453Card } from "@/components/calc/stock-transfer/DeemedProfit453Card";
+import { AcquisitionAddBackCards } from "@/components/calc/stock-transfer/AcquisitionAddBackCards";
+import { evaluateStockTaxedGiftForm } from "@/lib/calc/stock-taxed-gift-163-10-form";
 import {
   createEmptyAcquisitionLot,
   type StockTransferFormData,
@@ -100,12 +101,17 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
    * (영 §176의2④ · 사전-2015-법령해석재산-0242). 저장값은 사용자가 입력한 날짜 그대로라 여기서 파생한다.
    */
   const acqStdBaseDate = resolveStockDeemedDateString(form.acquisitionDate, is94_4).effectiveDate;
+  // 증여 취득 + 가산·차감 카드가 보일 때만 — 과세받은 증여재산가액을 평가액 칸에 합쳐 넣지 않게(이월과세에는 붙이지 않는다)
+  const taxedGiftHint =
+    singleCause === "gift" && evaluateStockTaxedGiftForm(form).visible
+      ? " · 과세받은 증여재산가액은 이 칸에 더하지 말고 아래 칸에 입력하세요"
+      : "";
   // 단건 「1주당 취득가액」 안내 — 분할 lot 카드(`AcquisitionLotCard.tsx`)와 같은 원인별 문구
   const perShareAcqHint =
     singleCause === "inheritance"
       ? "상속개시일 「상속세 및 증여세법」 §60~66 평가가액 (원) — 소득세법 시행령 §163⑨"
       : singleCause === "gift" || singleCause === "carryover_gift"
-        ? "증여일 「상속세 및 증여세법」 §60~66 평가가액 (원) — 소득세법 시행령 §163⑨"
+        ? `증여일 「상속세 및 증여세법」 §60~66 평가가액 (원) — 소득세법 시행령 §163⑨${taxedGiftHint}`
         : singleCause === "rights_issue"
           ? "1주당 신주 발행가액 — 납입한 인수가액 (원)"
           : singleCause === "bonus_taxed"
@@ -115,7 +121,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
     singleCause === "inheritance"
       ? "상속개시일 「상속세 및 증여세법」 §60~66 평가가액 합계 (원) — 소득세법 시행령 §163⑨"
       : singleCause === "gift" || singleCause === "carryover_gift"
-        ? "증여일 「상속세 및 증여세법」 §60~66 평가가액 합계 (원) — 소득세법 시행령 §163⑨"
+        ? `증여일 「상속세 및 증여세법」 §60~66 평가가액 합계 (원) — 소득세법 시행령 §163⑨${taxedGiftHint}`
         : singleCause === "rights_issue"
           ? "납입한 신주 인수대금 합계 (원)"
           : singleCause === "bonus_taxed"
@@ -353,6 +359,8 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
               (소득세법 §99①4 후단 · 시행령 §163⑨).
               {singleCause === "carryover_gift" &&
                 " 이월과세 적용 시의 증여자 취득가액은 1단계 「증여자 취득가액 산정 방식」에서 정합니다."}
+              {singleCause === "gift" &&
+                " 다만 「상속세 및 증여세법」 제34조~제39조·제39조의2·제39조의3·제40조·제41조의2~제41조의5·제42조·제42조의2·제42조의3에 따른 증여로 받은 주식은 이 평가액 의제 대상이 아닙니다(시행령 §163⑨ 괄호). 증여세를 과세받은 증여재산가액은 평가액에 합치지 않고 시행령 §163⑩1호에 따라 따로 가산·차감합니다."}
             </p>
           )}
 
@@ -475,8 +483,8 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
           {/* 특수관계인 등으로부터 시가보다 낮게 취득 — 영 §163⑩ (취득가액 입력 바로 뒤) */}
           <RelatedPartyPriceBlock side="purchase" form={form} onChange={onChange} isMultiFiling={isMultiFiling} />
 
-          {/* 상증법 §45의3~§45의5 증여의제이익 중 양도분 — 영 §163⑩1호 (실가·매매·단건 입력일 때만 보인다) */}
-          <DeemedProfit453Card form={form} onChange={onChange} />
+          {/* 과세받은 증여재산가액·증여의제이익의 가산·차감 — 영 §163⑩1호 */}
+          <AcquisitionAddBackCards form={form} onChange={onChange} />
 
           {/* §97의2④ 가업상속공제 주식 — 실가 단건 취득 블록 바로 아래(술어·잔존값 inert는 카드·④·⑧ 공유 leaf) */}
           <StockFamilyBusinessCard form={form} onChange={onChange} />

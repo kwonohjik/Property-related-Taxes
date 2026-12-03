@@ -28,6 +28,7 @@ import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-
 import { isStockFbOn, isStockFbImputationEra, previewStockFbAcquisitionPrice } from "@/lib/calc/stock-family-business";
 import { stockRelatedPartySummaryRows } from "@/lib/calc/stock-related-party-price-form";
 import { previewDeemedProfit453Addition } from "@/lib/calc/stock-deemed-profit-45-3-form";
+import { stockTaxedGiftSummaryRows } from "@/lib/calc/stock-taxed-gift-163-10-form";
 
 interface StockSidebarProps {
   currentStep: number;
@@ -265,6 +266,7 @@ export function StockSidebar({
         items.push({ label: "취득가액", value: result.acquisitionPrice });
       }
       if (result.acquisitionPrice > 0) items.push(...rpRows.purchase);
+      items.push(...stockTaxedGiftSummaryRows(formData, result)); // 영 §163⑩1호 — 취득가액에 반영한 가감분
       if (result.expenses > 0) {
         items.push({ label: "필요경비", value: result.expenses });
       }
@@ -331,6 +333,7 @@ export function StockSidebar({
       // 영 §163⑩1호 — 증여의제이익 중 양도분(엔진과 같은 술어·절사). 계산 가능할 때만 행을 띄운다
       const dp453 = previewDeemedProfit453Addition(formData);
       if (dp453 !== null && dp453 > 0) items.push({ label: "증여의제이익 가산 (§163⑩1호)", value: dp453 });
+      items.push(...stockTaxedGiftSummaryRows(formData, null)); // 영 §163⑩1호 — 과세받은 증여재산가액 가산·차감
 
       items.push(...rpRows.purchase);
 

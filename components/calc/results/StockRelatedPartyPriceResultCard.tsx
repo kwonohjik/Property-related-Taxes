@@ -11,6 +11,7 @@
  *   · 법 §96③1호         「양도가액 300,000,000 = 법인세법 §52 시가 300,000,000 (거래대가 500,000,000)」
  *   · 영 §163⑩1호        「취득가액 350,000,000 = 거래대가 100,000,000 + 증여재산가액 250,000,000」
  *   · 영 §163⑩2호        「취득가액 … = 거래대가 … + 소득처분 금액 …」
+ * 취득측에 다른 가산·차감(영 §163⑩1호)이 겹치면 좌변은 최종 취득가액이 아니라 «가산 후 거래대가»다.
  * 접힘 상세는 `breakdown`(시가 / 차액 / 공제 / 증여재산가액)이고 인쇄 시 자동으로 펼친다(print-only-css-toggle).
  * 증권거래세는 조정 전 거래대가 기준이다 — 양도가액 줄 옆에 그 사실을 적는다. 결과는 중립적 사실만 쓴다.
  */
@@ -24,9 +25,16 @@ import { rpNotAppliedLine } from "@/components/calc/stock-transfer/RelatedPartyP
 
 const fmt = (n: number): string => n.toLocaleString();
 
-/** 적용된 조정의 산식 한 줄 — basis별 풀어쓰기 */
-export function relatedPartyFormula(r: RelatedPartyPriceAdjustment): string {
-  const label = r.side === "sale" ? "양도가액" : "취득가액";
+/** 적용된 조정의 산식 한 줄 — basis별 풀어쓰기. `stacked` = 취득가액에 다른 가산·차감이 더 겹친다 */
+export function relatedPartyFormula(r: RelatedPartyPriceAdjustment, stacked = false): string {
+  const label =
+    r.side === "sale"
+      ? "양도가액"
+      : !stacked
+        ? "취득가액"
+        : r.basis === "163_10_2"
+          ? "소득처분 가산 후 거래대가"
+          : "§35 가산 후 거래대가";
   switch (r.basis) {
     case "96_3_1":
       return `${label} ${fmt(r.adjustedPrice)} = 법인세법 §52 시가 ${fmt(r.marketValue)} (거래대가 ${fmt(r.contractPrice)})`;
@@ -55,7 +63,7 @@ const ACQ_VENUE_NOTE: Record<NonNullable<NonNullable<StockTransferResult["relate
   otc: "취득 거래 장소: 장외(증권시장 밖) — 증권시장에서 거래된 것이 아니므로 상증령 §26①2호의 제외 대상이 아니고 상증법 §35 대상입니다",
 };
 
-function SideRow({ r }: { r: RelatedPartyPriceAdjustment }) {
+function SideRow({ r, stacked = false }: { r: RelatedPartyPriceAdjustment; stacked?: boolean }) {
   const [open, setOpen] = useState(false);
   const sideLabel = r.side === "sale" ? "양도가액" : "취득가액";
   const tid = `rp-result-${r.side}`;
@@ -63,7 +71,7 @@ function SideRow({ r }: { r: RelatedPartyPriceAdjustment }) {
     <div className="space-y-1" data-testid={tid}>
       <div className="flex items-start justify-between gap-3">
         <p className="text-sm font-mono tabular-nums text-slate-800 dark:text-slate-200" data-testid={`${tid}-formula`}>
-          {r.applied ? relatedPartyFormula(r) : rpNotAppliedLine(sideLabel, r.message)}
+          {r.applied ? relatedPartyFormula(r, stacked) : rpNotAppliedLine(sideLabel, r.message)}
         </p>
         {r.breakdown.length > 0 && <ExpandToggleButton open={open} onClick={() => setOpen((v) => !v)} tone={r.side === "sale" ? "emerald" : "amber"} />}
       </div>
@@ -88,9 +96,14 @@ function SideRow({ r }: { r: RelatedPartyPriceAdjustment }) {
   );
 }
 
-export function StockRelatedPartyPriceResultCard({ result }: { result: Pick<StockTransferResult, "relatedPartyPriceAdjustment"> }) {
+export function StockRelatedPartyPriceResultCard({
+  result,
+}: {
+  result: Pick<StockTransferResult, "relatedPartyPriceAdjustment" | "deemedProfit453Addition" | "taxedGiftAdjustmentDetail">;
+}) {
   const echo = result.relatedPartyPriceAdjustment;
   if (!echo || (!echo.sale && !echo.purchase)) return null;
+  const purchaseStacked = result.deemedProfit453Addition !== undefined || result.taxedGiftAdjustmentDetail !== undefined;
   return (
     <div
       className="rounded-xl border border-emerald-200 bg-emerald-50/40 px-5 py-4 space-y-3 dark:border-emerald-800 dark:bg-emerald-950/30"
@@ -98,7 +111,7 @@ export function StockRelatedPartyPriceResultCard({ result }: { result: Pick<Stoc
     >
       <p className="font-semibold text-sm text-emerald-800 dark:text-emerald-200">특수관계인 등과의 거래가액 조정 (소득세법 §96③ · 시행령 §163⑩)</p>
       {echo.sale && <SideRow r={echo.sale} />}
-      {echo.purchase && <SideRow r={echo.purchase} />}
+      {echo.purchase && <SideRow r={echo.purchase} stacked={purchaseStacked} />}
       {/* 증여재산가액을 더한 경우(영 §163⑩1호 — 상증법 §35)만 — 법인세법 §67 소득처분 가산(2호)은 §35 근거가 아니다 */}
       {echo.purchase && echo.acqVenue && echo.purchase.basis === "163_10_1" && (
         <p className="text-xs text-slate-600 dark:text-slate-400" data-testid="rp-result-acq-venue">

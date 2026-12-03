@@ -14,6 +14,7 @@
  */
 import { test, expect, type Page } from "@playwright/test";
 import { fillDateAndVerify, calcAndWaitResult } from "./_helpers/tax-flow";
+import { fillAndVerify } from "./_helpers/tax-flow";
 
 // 현금 증여재산 1건 추가 (gift-prior-gift-field-cleanup.spec.ts 패턴)
 async function addCashAsset(
@@ -127,6 +128,14 @@ test.describe("증여자 사망 합산제외 + 곱셈 안분", () => {
     });
 
     await page.getByRole("button", { name: /^다음/ }).click(); // → Step3
+
+    // 사망한 부의 2018 회차 공제 5천만도 §53 후단 10년 한도에 들어간다(조심2011서0221) —
+    //   공란이면 ⑧이 막으므로 그 회차 공제액을 「10년 내 기사용 공제」에 입력한다.
+    await page.getByRole("button", { name: /10년 내 기사용 공제/ }).click();
+    await fillAndVerify(
+      page.getByRole("textbox", { name: "10년 내 기사용 증여재산공제 합계" }),
+      "50000000",
+    );
 
     // 계산 통과 = 사망 토글(donorDeceasedDate)이 폼→Zod→엔진 도달 + validate 차단 없음
     await calcAndWaitResult(page, { taxType: "gift" });

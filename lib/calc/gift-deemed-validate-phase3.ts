@@ -9,9 +9,11 @@ import { parseDecimal } from "@/lib/calc/number-parse";
 import { resolveScEraExclusion } from "@/lib/tax-engine/gift-deemed/specific-corp-era";
 import { resolveRcEraExclusion } from "@/lib/tax-engine/gift-deemed/related-corp-era";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { DeemedFormState, EdShareholderRow } from "@/components/calc/deemed-gift/shared";
 import { validatePriorSameClauseRows } from "./gift-deemed-43-2";
+import { validateExcessDividendPriorGifts } from "./gift-deemed-excess-dividend-prior";
 
 /**
  * 영 §34의5④2호가목 — 「산출세액(「법인세법」 §55의2에 따른 토지등 양도소득에 대한 법인세액은
@@ -95,6 +97,11 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       const edDate = toOptionalDate(form.giftDate);
       if (edDate && !form.edDonorRelationship && excessDividendNeedsGiftContext(edDate, edRows, form.edTargetDoneeId))
         return "2020.12.31. 이전 배당은 과세 여부 판정에 증여자와의 관계 선택이 필요합니다";
+      // ⑧ F9: 구법 비교·현행 정산 증여세의 §47② 사전증여 행 (④가 싣는 조건과 같다)
+      if (form.edDonorRelationship && edDate && excessDividendUsesPriorGifts(edDate, edRows, form.edTargetDoneeId, form.edSettlementMode)) {
+        const priorError = validateExcessDividendPriorGifts(form);
+        if (priorError) return priorError;
+      }
 
       break;
     }

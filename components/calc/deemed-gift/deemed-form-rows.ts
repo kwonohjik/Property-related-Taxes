@@ -143,6 +143,17 @@ export interface EdShareholderRow {
   isForProfitCorp?: boolean;
 }
 
+/** §41의2 구법 비교·현행 정산 — 10년 이내 동일인 사전증여 1행 (전부 string) */
+export interface EdPriorGiftRow {
+  id: string;
+  giftDate: string;
+  giftAmount: string;
+  giftTaxBase: string;
+  computedTax: string;
+  /** §57 세대생략 할증세액 — 조부모 증여일 때만 */
+  surcharge: string;
+}
+
 /** §45의3 일감몰아주기 — 주주 roster 1행 (전부 string) */
 export interface RcShareholderRow {
   id: string;

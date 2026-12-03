@@ -370,6 +370,9 @@ const convertibleStockSchema = z
     ...incomeTaxedDoneeShape,
     atConversion: capitalIncreaseInnerSchema,
     atIssuance: capitalIncreaseInnerSchema,
+    // 시점별 특수관계(엔진 `ConvertibleStockInput`) — 빠뜨리면 strip으로 조용히 사라진다
+    relatedAtConversion: z.boolean().optional(),
+    relatedAtIssuance: z.boolean().optional(),
   })
   // 3-C — 「상증법」§39①3호는 **가목(저가)과 나목(고가)을 택일**한다. 두 시점은 같은 전환주식
   //   한 건의 전후이므로 발행이 저가인데 전환이 고가일 수 없다. 종전에는 두 시점의 `direction`이

@@ -9,6 +9,7 @@ import { DEEMED_TYPE_META, type DeemedFormState } from "@/components/calc/deemed
 import type { FormState as GiftFormState } from "@/components/calc/gift-tax-form-shared";
 import { getSec68ProvisoGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
+import { excessDividendDonor, isExcessDividendMinorDonee, toExcessDividendPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 // ⚠️ `gift-deemed-api.ts`가 이 파일을 재수출하므로 순환이지만, 호출 시점에만 쓰여 ESM에서 안전하다.
 import { buildDeemedGiftInput } from "@/lib/calc/gift-deemed-api";
 
@@ -119,6 +120,26 @@ function excessDividendCarry(result: DeemedGiftAnyResult) {
       amount: d.incomeTaxEquivalent,
       basis: { deemedGiftValue: result.deemedGiftValue },
     },
+  };
+}
+
+/**
+ * 10년 합산한 사전증여는 마법사로도 넘긴다 — 안 넘기면 마법사가 합산 없이 다시 계산한다(구법은 ③ 판정까지).
+ * 증여자·공제 기사용액은 합산과 같은 화면 입력에서 파생시킨다.
+ */
+function excessDividendPriorFields(form: DeemedFormState, result: DeemedGiftAnyResult) {
+  if (result.type !== "excess_dividend") return {};
+  const input = buildDeemedGiftInput(form);
+  const context = input.type === "excess_dividend" ? input.giftTaxContext : undefined;
+  if (!context?.priorGifts?.length) return {};
+  const donor = excessDividendDonor(context);
+  const isMinorDonee = isExcessDividendMinorDonee(context);
+  return {
+    donor,
+    donorRelation: deriveDonorRelation(donor, isMinorDonee),
+    isMinorDonee,
+    priorGifts: toExcessDividendPriorGifts(context),
+    priorUsedDeduction: form.edPriorDeductionApplied,
   };
 }
 
@@ -412,6 +433,7 @@ function buildPrefillCore(
     ...(result.type === "related_corp" || result.type === "specific_corp"
       ? sec68ProvisoFields(form)
       : {}),
+    ...excessDividendPriorFields(form, result),
     giftItems: [
       {
         id: `deemed-${result.type}`,

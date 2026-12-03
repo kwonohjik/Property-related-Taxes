@@ -134,6 +134,76 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await expect(page.getByText("339,888,000").first()).toBeVisible();
   });
 
+  test("구법 + 10년 사전증여(§47②): 합산 비교세액 4,200,000 ≥ 소득세 2,940,000 → 과세·이관 1,222,200", async ({ page }) => {
+    // 서면-2017-상속증여-2493 사실관계 — 합산하지 않으면 과세 제외가 되는 구간
+    test.setTimeout(120_000);
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2019", "3", "25");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "42000000", ratio: "50" });
+    await dialog.getByTestId("ed-rel-lineal-adult").click();
+    await dialog.getByTestId("ed-prior-add").click();
+    await fillGiftDate(dialog.getByTestId("ed-prior-date-0"), "2015", "5", "1");
+    await dialog.getByTestId("ed-prior-amount-0").fill("230000000");
+    await dialog.getByTestId("ed-prior-base-0").fill("180000000");
+    await dialog.getByTestId("ed-prior-tax-0").fill("26000000");
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+
+    const legacy = page.getByTestId("ed-legacy-credit");
+    await expect(legacy).toContainText("30,200,000", { timeout: 15_000 });
+    await expect(legacy).toContainText("26,000,000");
+    await expect(legacy).toContainText("4,200,000");
+    await expect(legacy).toContainText("1,260,000");
+
+    await page.getByText("이 금액으로 증여세 계산하기").click();
+    await page.waitForURL(/gift-tax/, { timeout: 20_000 });
+    await expect(page.locator("select").first()).toHaveValue("father");
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 증여재산
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
+    await calcAndWaitResult(page, { taxType: "gift" });
+    await expect(page.getByTestId("besshi10-0-㊶")).toContainText("2,940,000");
+    await expect(page.getByText("1,222,200").first()).toBeVisible();
+  });
+
+  test("현행(2025) 정산 + 10년 사전증여: 당초 27,924,360 → 정산 환급 2,704,360 · 이관 결정세액 일치", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2025", "6", "30");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "400000000", ratio: "50" });
+    await dialog.getByTestId("ed-rel-lineal-adult").click();
+    await expect(dialog.getByTestId("ed-prior-gifts")).toHaveCount(0); // 정산을 켜기 전
+    await dialog.getByTestId("ed-settlement-toggle").click();
+    await dialog.getByLabel("실제 소득세납부세액 (§31의2④)").fill("70000000");
+    await dialog.getByTestId("ed-prior-add").click();
+    await fillGiftDate(dialog.getByTestId("ed-prior-date-0"), "2020", "5", "1");
+    await dialog.getByTestId("ed-prior-amount-0").fill("150000000");
+    await dialog.getByTestId("ed-prior-base-0").fill("100000000");
+    await dialog.getByTestId("ed-prior-tax-0").fill("10000000");
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+
+    const settlement = page.getByTestId("ed-settlement");
+    await expect(settlement).toContainText("27,924,360", { timeout: 15_000 });
+    await expect(settlement).toContainText("25,220,000");
+    await expect(settlement).toContainText("2,704,360");
+
+    await page.getByText("이 금액으로 증여세 계산하기").click();
+    await page.waitForURL(/gift-tax/, { timeout: 20_000 });
+    await expect(page.locator("select").first()).toHaveValue("father");
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 증여재산
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
+    await calcAndWaitResult(page, { taxType: "gift" });
+    await expect(page.getByText("27,924,360").first()).toBeVisible();
+  });
+
   test("주 케이스: 주주 3명 + 소득세 비과세 → 증여재산가액 63,000,000", async ({ page }) => {
     await page.goto("/calc/gift-deemed");
 

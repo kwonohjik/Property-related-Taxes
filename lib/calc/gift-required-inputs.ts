@@ -10,6 +10,7 @@ import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 
 /** 사전증여 회차에서 누락을 판정하는 필드 — 반환 순서가 ⑧ 메시지 우선순위다. */
 export type PriorRoundRequiredField =
@@ -95,4 +96,54 @@ export function belowThresholdPriorNeedsUsedDeduction(
   if (!giftDate || !donor || priorGifts.length === 0) return 0;
   if (priorUsedDeductionText.trim() !== "") return 0;
   return aggregatePriorGiftsForGift(priorGifts, giftDate, donor).belowThresholdExcludedAmount;
+}
+
+/**
+ * 상증법 §53 후단 — 다른 §47 동일인 그룹이라 합산에서 빠졌지만 §53 **같은 호**인 10년 내 사전증여
+ * (예: 금번 부, 사전 조부 — 둘 다 2호 직계존속)가 있는데 「10년 내 기사용 공제」가 공란이면
+ * 그 회차 증여재산가액 합(> 0)을 돌려준다. 해당 없으면 0. 「0」 입력은 통과.
+ *
+ * 공제 한도는 「수증자를 기준으로」 호마다 통산되므로 그 회차 공제는 한도에 들어간다. 엔진은 그 공제액을
+ * 모르므로 공란이면 한도 전액을 다시 공제한다(실측: 부 4,500만 + 조부 2,000만 → 1,350,000원 과소).
+ * 호 비교는 `deriveDonorRelation`(④와 같은 매핑) — 미성년 여부는 같은 2호이므로 성년으로 맞춰 비교.
+ * 같은 날(금번 증여일) 회차는 「증여를 받기 전」이 아니므로 제외(동시증여 경로).
+ * ⑧ 전용인 이유는 `belowThresholdPriorNeedsUsedDeduction`과 같다.
+ */
+export function otherGroupSamePoolPriorNeedsUsedDeduction(
+  priorGifts: PriorGift[],
+  giftDate: string,
+  donor: GiftDonorRelation | "",
+  priorUsedDeductionText: string,
+): number {
+  if (!giftDate || !donor || priorGifts.length === 0) return 0;
+  if (priorUsedDeductionText.trim() !== "") return 0;
+  const pool = deriveDonorRelation(donor, false);
+  if (pool === "none") return 0;
+  return aggregatePriorGiftsForGift(priorGifts, giftDate, donor)
+    .otherGroupPriorGifts.filter(
+      (p) => p.giftDate < giftDate && p.donor && deriveDonorRelation(p.donor, false) === pool,
+    )
+    .reduce((s, p) => s + p.giftAmount, 0);
+}
+
+/**
+ * 상증법 §53 후단 — 같은 동일인 그룹이지만 증여자가 금번 증여일 전 사망해 §47② 합산에서 빠진
+ * 10년 내 회차가 있는데 「10년 내 기사용 공제」가 공란이면 그 회차 증여재산가액 합(> 0)을 돌려준다.
+ * 해당 없으면 0. 「0」 입력은 통과. 같은 그룹이면 §53 같은 호이므로 호 비교는 필요 없다.
+ *
+ * 합산은 안 되지만 그 회차 공제는 10년 한도에 들어간다 — 조심2011서0221(부 사망 후 모 증여: 공제 배제 정당,
+ * 가산세만 경정)·조심2019인2710(기각). 공란이면 엔진이 한도 전액을 다시 공제한다
+ * (실측: 모 4,500만 + 사망한 부 2,000만 → 1,350,000원 과소). ⑧ 전용인 이유는 위 두 술어와 같다.
+ */
+export function deceasedDonorPriorNeedsUsedDeduction(
+  priorGifts: PriorGift[],
+  giftDate: string,
+  donor: GiftDonorRelation | "",
+  priorUsedDeductionText: string,
+): number {
+  if (!giftDate || !donor || priorGifts.length === 0) return 0;
+  if (priorUsedDeductionText.trim() !== "") return 0;
+  return aggregatePriorGiftsForGift(priorGifts, giftDate, donor)
+    .deceasedExcludedPriorGifts.filter((p) => p.giftDate < giftDate)
+    .reduce((s, p) => s + p.giftAmount, 0);
 }

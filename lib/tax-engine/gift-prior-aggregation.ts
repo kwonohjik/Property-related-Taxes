@@ -130,6 +130,18 @@ export interface PriorAggregationResult {
    * 미달 제외 없으면 0.
    */
   belowThresholdExcludedAmount: number;
+  /**
+   * 10년 이내지만 다른 §47 동일인 그룹이라 합산에서 빠진 회차 (echo — 산식 불변).
+   * 그룹은 달라도 §53 같은 호(예: 부와 조부 = 2호 직계존속)면 그 회차 공제는 10년 한도에 들어간다 —
+   * ⑧이 「10년 내 기사용 공제」 입력을 요구하는 근거. 조특법 특례 회차·증여자 미입력 회차는 넣지 않는다.
+   */
+  otherGroupPriorGifts: PriorGift[];
+  /**
+   * 10년 이내 같은 그룹이지만 증여자가 금번 증여일 전 사망해 합산에서 빠진 회차 (echo — 산식 불변).
+   * 합산은 안 되지만 그 회차 공제는 §53 후단 10년 한도에 들어간다(조심2011서0221·조심2019인2710) —
+   * ⑧이 「10년 내 기사용 공제」 입력을 요구하는 근거.
+   */
+  deceasedExcludedPriorGifts: PriorGift[];
   breakdown: CalculationStep[];
   /** 다른 그룹 priorGifts 무시 안내 등 */
   warnings: string[];
@@ -159,6 +171,8 @@ export function aggregatePriorGiftsForGift(
   // 수정: differenceInYears(만 연수 절사 버그) → isBefore(일 단위, 경계일 전일 제외).
   const boundary47 = subYears(current, 10);
   const matched: PriorGift[] = [];
+  const otherGroupPriorGifts: PriorGift[] = [];
+  const deceasedExcludedPriorGifts: PriorGift[] = [];
   const warnings: string[] = [];
 
   for (const gift of priorGifts) {
@@ -185,6 +199,7 @@ export function aggregatePriorGiftsForGift(
       warnings.push(
         `사전증여 ${gift.giftDate} (증여자=${gift.donor})는 현 증여자(${currentDonor})와 다른 동일인 그룹 — §47 합산 제외, 별개 신고 대상`,
       );
+      otherGroupPriorGifts.push(gift);
       continue;
     }
 
@@ -198,6 +213,7 @@ export function aggregatePriorGiftsForGift(
       warnings.push(
         `사전증여 ${gift.giftDate} (증여자=${gift.donor}) — 증여자가 금번 증여일 전 사망(${gift.donorDeceasedDate}) → §47② 합산 제외 (재산-58·재삼46014-1228)`,
       );
+      deceasedExcludedPriorGifts.push(gift);
       continue;
     }
 
@@ -334,6 +350,8 @@ export function aggregatePriorGiftsForGift(
     totalAdditionalSurcharge,
     nonParentLinealAmount,
     belowThresholdExcludedAmount,
+    otherGroupPriorGifts,
+    deceasedExcludedPriorGifts,
     breakdown,
     warnings,
   };

@@ -142,3 +142,15 @@ export function highDecreaseNetPerShare(redemptionPrice: number, evalPrice: numb
   const dividend = Math.max(0, redemptionPrice - acquisitionPrice);
   return Math.max(0, gross - dividend);
 }
+
+/**
+ * §39①3호 전환주식 시점별 특수관계 판정(`relatedAtConversion`·`relatedAtIssuance`)이 듣는 갈래.
+ *   특수관계 인자가 산식에 있는 갈래 — 저가 나목(「상증령」§29②2호 다목 「신주인수자의 특수관계인의
+ *   실권주수」)과 고가 전부(§29②3호 다목·4호·5호). 저가 가·다·라목(§29②1호)에는 인자가 없다.
+ *   기본값은 엔진과 같다(direction 미입력=low, subType 미입력=forfeited_realloc).
+ *   UI(⑤)·API 변환(④)·validate(⑧)·Zod(⑫)가 이 함수를 그대로 쓴다 — 갈래 판정을 따로 만들지 말 것.
+ */
+export function capitalBranchNeedsRelatedParty(direction: string | undefined, subType: string | undefined): boolean {
+  if ((direction ?? "low") === "high") return true;
+  return (subType ?? "forfeited_realloc") === "no_realloc";
+}

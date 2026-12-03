@@ -24,6 +24,9 @@ import {
 } from "./calc-wizard-stock-store";
 import { normalizeExitTaxFormExtras, normalizeExitTaxHoldings } from "./calc-wizard-stock-normalize-exit";
 import { normalizeStockRelatedPartyFields } from "./calc-wizard-stock-related-party";
+import { TAXED_GIFT_PROVISIONS } from "@/lib/tax-engine/stock-transfer/stock-taxed-gift-163-10";
+import { TAXED_GIFT_DIRECTIONS } from "@/lib/tax-engine/stock-transfer/stock-taxed-gift-163-10";
+import { TAXED_GIFT_DEFAULT_DIRECTION } from "@/lib/tax-engine/stock-transfer/stock-taxed-gift-163-10";
 
 // ============================================================
 // normalize — sessionStorage 마이그레이션 호환 (③ 동기화 지점)
@@ -268,6 +271,12 @@ export function normalizeStockFormData(raw: unknown): StockTransferFormData {
     deemedProfit453On: boolField("deemedProfit453On", false),
     deemedProfit453: strField("deemedProfit453"),
     deemedProfit453HeldShares: strField("deemedProfit453HeldShares"),
+    // 과세받은 증여재산가액 가산·차감 (영 §163⑩1호) — 구 이력에는 키가 없다 → 꺼짐
+    taxedGiftOn: boolField("taxedGiftOn", false),
+    taxedGiftProvision: enumField("taxedGiftProvision", ["", ...TAXED_GIFT_PROVISIONS], ""),
+    taxedGiftDirection: enumField("taxedGiftDirection", TAXED_GIFT_DIRECTIONS, TAXED_GIFT_DEFAULT_DIRECTION),
+    taxedGiftAmount: strField("taxedGiftAmount"),
+    taxedGiftTargetShares: strField("taxedGiftTargetShares"),
     // 의제취득일 전 매수 (영 §176의2④ — Z-1)
     preDeemedActualPricePerShare: strField("preDeemedActualPricePerShare"),
     preDeemedPpiRatio: strField("preDeemedPpiRatio"),

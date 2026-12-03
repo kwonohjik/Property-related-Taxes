@@ -40,8 +40,7 @@ import {
   appendDonorConversionDenominator,
 } from "./stock-transfer-tax-api-carryover";
 import { appendPreDeemedBody, appendPreDeemedLotClause1Body } from "./stock-transfer-tax-api-pre-deemed";
-import { appendRelatedPartyBody } from "./stock-transfer-tax-api-related-party";
-import { appendDeemedProfit453Body } from "./stock-deemed-profit-45-3-form";
+import { appendAcquisitionAddBackBody } from "./stock-transfer-tax-api-add-backs";
 /**
  * 해외주식·국외전출세 빌더는 **도메인이 갈라져** 형제 파일로 나갔다(800줄 정책).
  * 진입점은 그대로 아래 `buildStockTransferApiBody`의 `marketType` 분기이며,
@@ -628,8 +627,7 @@ export function buildStockTransferApiBody(form: StockTransferFormData): Record<s
   // 분할·다건 lot ① 비교 (영 §176의2④1호) — transferLots 가 만들어진 뒤
   appendPreDeemedLotClause1Body(body, form);
 
-  appendRelatedPartyBody(body, form); // ⑬ 특수관계인 가격 조정 키 10개(노출 범위 안 · 상대방을 고른 쪽만)
-  appendDeemedProfit453Body(body, form); // ⑬ §163⑩1호 증여의제이익 가산(카드가 보이고 켜졌을 때만)
+  appendAcquisitionAddBackBody(body, form); // ⑬ 취득가액 가산·차감(특수관계인 · §163⑩1호) — 구조 키가 모두 실린 뒤
 
   return body;
 }

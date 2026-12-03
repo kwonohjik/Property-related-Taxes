@@ -20,6 +20,7 @@ import {
 } from "@/lib/validators/gift-deemed-required-gates";
 import { buildMergerShareholders } from "./gift-deemed-api";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
+import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
 
 /**
  * 저가 나목(「상증령」§29②2호 가·다목) 입력 — 증자 단건과 전환주식 두 시점이 같은 규칙을 쓴다.
@@ -418,38 +419,44 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
       // `denom > 0 ? safeMultiplyThenDivide(...) : 0`으로 읽는다 — 0이면 조용히 0을 낸다.
       // 전환주식은 「전환 시점 − 발행 시점」이라 **한 시점만 비어도 결과가 뒤집힌다**.
       // 증자 §39는 같은 조건으로 이미 차단하고 있었다(capital_increase 분기) — 여기만 빠져 있었다.
+      // 시점별 특수관계(사용자 결정 2026-12-03) — 「없음」 시점은 특수관계 전용 칸(분자·분모, 저가 나목 4칸)을
+      //   요구하지 않는다. ④·⑫·엔진과 같은 술어(`capitalBranchNeedsRelatedParty`)로만 풀린다.
+      const relGate = capitalBranchNeedsRelatedParty(form.csDirection, form.csSubType);
+      const convRel = !relGate || form.csConvHasRelated;
+      const issueRel = !relGate || form.csIssueHasRelated;
       if (convertibleStockNeedsRatioInputs(form.csDirection)) {
-        if (parseAmount(form.csConvRatioDenomShares) <= 0)
+        if (convRel && parseAmount(form.csConvRatioDenomShares) <= 0)
           return "전환 시점 분모 신주수를 입력하세요";
-        if (parseAmount(form.csIssueRatioDenomShares) <= 0)
+        if (issueRel && parseAmount(form.csIssueRatioDenomShares) <= 0)
           return "발행 시점 분모 신주수를 입력하세요";
         // 3-B 대칭 — 분자가 비면 그 시점 이익이 0이 되어 「전환 − 발행」 차가 통째로 틀어진다.
         // 공란만 막는다 — 0은 허용(사용자 결정 2026-12-03). 한 시점만 특수관계가 없으면(예: 발행 당시 특수관계 없음)
         //   그 시점 이익이 정당하게 0이다. 증자 단건은 0이면 요건 자체가 불성립이라 >0을 유지한다.
-        if (form.csConvRelatedAcquiredShares.trim() === "")
+        if (convRel && form.csConvRelatedAcquiredShares.trim() === "")
           return "전환 시점 특수관계인이 인수한 신주수를 입력하세요";
-        if (form.csIssueRelatedAcquiredShares.trim() === "")
+        if (issueRel && form.csIssueRelatedAcquiredShares.trim() === "")
           return "발행 시점 특수관계인이 인수한 신주수를 입력하세요";
-        if (parseAmount(form.csConvRelatedAcquiredShares) > parseAmount(form.csConvRatioDenomShares))
+        if (convRel && parseAmount(form.csConvRelatedAcquiredShares) > parseAmount(form.csConvRatioDenomShares))
           return "전환 시점 특수관계인이 인수한 신주수가 분모 신주수를 초과합니다";
-        if (parseAmount(form.csIssueRelatedAcquiredShares) > parseAmount(form.csIssueRatioDenomShares))
+        if (issueRel && parseAmount(form.csIssueRelatedAcquiredShares) > parseAmount(form.csIssueRatioDenomShares))
           return "발행 시점 특수관계인이 인수한 신주수가 분모 신주수를 초과합니다";
         // 고가 나목 하한 — 증자(capital_increase) 분기와 같은 항등식. ⑫(`refineCapitalIncrease`)는
         //   두 시점에 같은 규칙을 걸고 있으므로 여기도 시점마다 건다(⑧↔⑫ 정합).
         if (form.csDirection === "high" && form.csSubType === "no_realloc") {
-          if (parseAmount(form.csConvRatioDenomShares) < parseAmount(form.csConvIssuedShares) + parseAmount(form.csConvForfeitedShares))
+          if (convRel && parseAmount(form.csConvRatioDenomShares) < parseAmount(form.csConvIssuedShares) + parseAmount(form.csConvForfeitedShares))
             return "전환 시점 분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
-          if (parseAmount(form.csIssueRatioDenomShares) < parseAmount(form.csIssueIssuedShares) + parseAmount(form.csIssueForfeitedShares))
+          if (issueRel && parseAmount(form.csIssueRatioDenomShares) < parseAmount(form.csIssueIssuedShares) + parseAmount(form.csIssueForfeitedShares))
             return "발행 시점 분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
         }
       }
       // 저가 나목 — 증자 단건과 같은 네 칸(§29②2호 가·다목)을 시점마다 요구한다. §29②6호가 각 시점을
       //   §29②1~5호로 계산하므로 한 시점만 비어도 그 시점 이익이 커진다 — 전환 시점이면 과다, 발행 시점이면 과소과세.
       if (form.csDirection === "low" && form.csSubType === "no_realloc") {
-        for (const [leg, k] of [
-          ["전환 시점", { equalIssue: form.csConvEqualIssueShares, issued: form.csConvIssuedShares, related: form.csConvRelatedAcquiredShares, postHeld: form.csConvPostHeldShares, postTotal: form.csConvPostTotalShares }],
-          ["발행 시점", { equalIssue: form.csIssueEqualIssueShares, issued: form.csIssueIssuedShares, related: form.csIssueRelatedAcquiredShares, postHeld: form.csIssuePostHeldShares, postTotal: form.csIssuePostTotalShares }],
+        for (const [leg, has, k] of [
+          ["전환 시점", convRel, { equalIssue: form.csConvEqualIssueShares, issued: form.csConvIssuedShares, related: form.csConvRelatedAcquiredShares, postHeld: form.csConvPostHeldShares, postTotal: form.csConvPostTotalShares }],
+          ["발행 시점", issueRel, { equalIssue: form.csIssueEqualIssueShares, issued: form.csIssueIssuedShares, related: form.csIssueRelatedAcquiredShares, postHeld: form.csIssuePostHeldShares, postTotal: form.csIssuePostTotalShares }],
         ] as const) {
+          if (!has) continue;
           const err = lowDanmokInputError(k, { allowZeroRelated: true });
           if (err) return `${leg} ${err}`;
         }

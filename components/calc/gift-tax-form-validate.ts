@@ -25,6 +25,8 @@ import { missingPriorRoundInputs } from "@/lib/calc/gift-required-inputs";
 import { nomineeEraBlockMessage } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
 import { belowThresholdPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
+import { otherGroupSamePoolPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
+import { deceasedDonorPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
 import { resolvePropertyType } from "@/lib/calc/gift-burdened-transfer-api";
 import {
   burdenedTransferStdNonPositiveError,
@@ -591,6 +593,33 @@ export function validateStep(step: number, form: FormState): string | null {
       return (
         `동일인 사전증여 합계 ${belowThresholdAmount.toLocaleString()}원이 1천만원 미만이라 과세가액에 합산되지 않지만, ` +
         "그때 받은 증여재산공제는 10년 공제 한도에 들어갑니다. 「10년 내 기사용 공제」에 그 회차에서 공제받은 금액을 입력하세요(없었으면 0). (상증법 §53 후단)"
+      );
+    }
+    // 상증법 §53 후단 — 다른 동일인(§47)이라 합산되지 않아도 §53 같은 호(예: 부·조부 = 직계존속)면
+    //   그 회차 공제는 같은 10년 한도에 들어간다. 공란이면 엔진이 한도 전액을 다시 공제한다 → 차단.
+    const otherGroupAmount = otherGroupSamePoolPriorNeedsUsedDeduction(
+      form.priorGifts,
+      form.giftDate,
+      form.donor,
+      form.priorUsedDeduction,
+    );
+    if (otherGroupAmount > 0) {
+      return (
+        `다른 증여자(같은 공제 구분)로부터 10년 내 받은 사전증여 ${otherGroupAmount.toLocaleString()}원은 합산되지 않지만, ` +
+        "그때 받은 증여재산공제는 같은 10년 공제 한도에 들어갑니다. 「10년 내 기사용 공제」에 그 회차에서 공제받은 금액을 입력하세요(없었으면 0). (상증법 §53 후단)"
+      );
+    }
+    // 상증법 §53 후단 — 증여자 사망으로 합산에서 빠진 회차의 공제도 10년 한도에 들어간다(조심2011서0221).
+    const deceasedAmount = deceasedDonorPriorNeedsUsedDeduction(
+      form.priorGifts,
+      form.giftDate,
+      form.donor,
+      form.priorUsedDeduction,
+    );
+    if (deceasedAmount > 0) {
+      return (
+        `증여자 사망으로 합산되지 않는 10년 내 사전증여 ${deceasedAmount.toLocaleString()}원도 그때 받은 증여재산공제는 ` +
+        "10년 공제 한도에 들어갑니다. 「10년 내 기사용 공제」에 그 회차에서 공제받은 금액을 입력하세요(없었으면 0). (상증법 §53 후단)"
       );
     }
 
