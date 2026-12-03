@@ -13,6 +13,7 @@
  * 일반 스트림과 독립: §47② prior 격리, §53 증여재산공제 미적용.
  */
 import { GIFT as GIFT_LAW } from "./legal-codes";
+import { isPreAmendmentNomineeDate } from "./gift-nominee-trust-era";
 import {
   evaluateAllEstateItems,
   resolveValuationMethod,
@@ -73,6 +74,8 @@ export interface AggregationExcludedStreamResult {
   finalTax: number;
   breakdown: CalculationStep[];
   warnings: string[];
+  /** 전 항목이 2019.1.1. 전 명의신탁 — 법적으로 합산배제가 아니므로 화면 명칭을 바꾼다 */
+  preAmendmentNominee: boolean;
 }
 
 /**
@@ -91,6 +94,10 @@ export function calcAggregationExcludedStream(
   const breakdown: CalculationStep[] = [];
   const warnings: string[] = [];
 
+  const preAmendmentNominee =
+    isPreAmendmentNomineeDate(input.giftDate) && items.every((i) => resolveAggExclClass(i) === "nominee_trust");
+  const streamName = preAmendmentNominee ? "명의신탁" : "합산배제";
+
   // 평가
   const valuationResults = evaluateAllEstateItems(items, input.giftDate);
   const grossValue = valuationResults.reduce((s, v) => s + v.valuatedAmount, 0);
@@ -98,7 +105,7 @@ export function calcAggregationExcludedStream(
   for (const vr of valuationResults)
     warnings.push(...vr.warnings.filter((w) => w !== COLLATERAL_DEBT_NOTICE));
   breakdown.push({
-    label: "합산배제증여재산 평가액 (§47①)",
+    label: preAmendmentNominee ? "명의신탁재산 평가액 (§55①1호)" : "합산배제증여재산 평가액 (§47①)",
     amount: grossValue,
     lawRef: GIFT_LAW.TAXABLE_VALUE,
   });
@@ -155,7 +162,7 @@ export function calcAggregationExcludedStream(
     });
   }
   breakdown.push({
-    label: "합산배제 산출세액",
+    label: `${streamName} 산출세액`,
     amount: computedTax,
     lawRef: GIFT_LAW.TAX_RATE,
     note: "호별 과세표준 산출세액 합계 (§56)",
@@ -198,7 +205,7 @@ export function calcAggregationExcludedStream(
     computedTax + surchargeResult.additionalSurcharge - creditResult.totalCredit,
   );
   breakdown.push({
-    label: "합산배제 결정세액",
+    label: `${streamName} 결정세액`,
     amount: finalTax,
     note: "= 산출세액 + 세대생략 할증 − 세액공제",
   });
@@ -213,5 +220,6 @@ export function calcAggregationExcludedStream(
     finalTax,
     breakdown,
     warnings,
+    preAmendmentNominee,
   };
 }
