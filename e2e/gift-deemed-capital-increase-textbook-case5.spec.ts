@@ -69,9 +69,15 @@ test.describe("교재 사례 — 고가 증자 · 실권주 실권처리", () =>
       await page.getByPlaceholder("증자 전 발행주식총수").fill("100000");
       await page.getByLabel("신주 1주당 인수가액", { exact: true }).fill("30000");
       await page.getByPlaceholder("증자 주식수").fill("60000"); // 실제 증가분 — 발행예정 100,000이 아니다
-      await page.getByPlaceholder("실권주수", { exact: true }).fill(forfeited);
+      await page.getByPlaceholder("포기한 주주의 실권주수", { exact: true }).fill(forfeited);
       await page.getByPlaceholder("특수관계인이 인수한 신주수").fill(related);
       await page.getByPlaceholder("분모 신주수").fill("100000"); // 균등 증자 시 증자주식 총수
+
+      // 나목 입력 함정 3곳 안내(증자 주식수=실제 증가분 · 포기자 본인 실권주수 · 분모=균등 증자 총수)
+      const dialog = page.getByTestId("deemed-detail-dialog");
+      await expect(dialog.getByText(/발행 예정 주식수와 다릅니다/)).toBeVisible();
+      await expect(dialog.getByText(/본인의 실권주수입니다\. 포기된 실권주 전체 수가 아닙니다/)).toBeVisible();
+      await expect(dialog.getByText(/균등하게 증자했다면 발행됐을 증자 주식총수/)).toBeVisible();
 
       await page.getByTestId("deemed-detail-confirm").click();
       await page.getByTestId("deemed-calc-btn").click();

@@ -256,9 +256,10 @@ test.describe("증여로 보는 경우 — 자본거래", () => {
     await page.getByTestId("ci-subtype-third_party").click();
     await expect(page.getByPlaceholder("배정받지 못한 부분의 신주수")).toBeVisible();
 
-    // ④ 고가 가목은 종전 라벨 유지(§29②3호 다목 — 대수적 동일)
+    // ④ 고가 가목 — 「포기한 주주의 실권주수」(§29②3호 다목의 곱셈 첫 항) + 안내
     await page.getByTestId("ci-subtype-forfeited_realloc").click();
-    await expect(page.getByPlaceholder("배정받은 실권주수")).toBeVisible();
+    await expect(page.getByPlaceholder("포기한 주주의 실권주수")).toBeVisible();
+    await expect(page.getByTestId("deemed-detail-dialog")).toContainText("실권주를 인수한 사람이 배정받은 수가 아닙니다");
 
     // ⑤ 공모 배정 + **비상장** → 「0이 됩니다」라고 말하면 안 된다(§39① 괄호는 AND 조건)
     const dlg = page.getByTestId("deemed-detail-dialog");
@@ -336,7 +337,7 @@ test.describe("증여로 보는 경우 — 자본거래", () => {
     await page.getByPlaceholder("증자 전 발행주식총수").fill("100000");
     await page.getByLabel("신주 1주당 인수가액", { exact: true }).fill("20000");
     await page.getByPlaceholder("증자 주식수").fill("50000");
-    await page.getByPlaceholder("배정받은 실권주수").fill("30000");
+    await page.getByPlaceholder("포기한 주주의 실권주수").fill("30000");
     await page.getByPlaceholder("특수관계인이 인수한 신주수").fill("10000");
     await page.getByPlaceholder("분모 신주수").fill("30000");
     await closeDetail(page);
