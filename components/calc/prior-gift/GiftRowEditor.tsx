@@ -43,11 +43,10 @@ import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gi
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
 import { MinorAtGiftToggleBlock } from "@/components/calc/prior-gift/MinorAtGiftToggleBlock";
 import { GiftRowBesshiSection } from "@/components/calc/prior-gift/GiftRowBesshiSection";
+import { GiftRowPre1999Notice } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
+import { GiftRowTaxBaseBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
+import { GiftRowGenerationSkipBlock } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-
-/** 빈칸만 미입력(undefined) — 명시 "0"은 0으로 보존한다(⑤·⑦·⑫는 공제 범위 안 회차가 실제 0). */
-const amountOrUndefined = (v: string): number | undefined =>
-  v.trim() === "" ? undefined : parseAmount(v);
 
 // ============================================================
 // 수증자 select 헬퍼 — 파생 로직은 lib/calc/prior-gift-donee-derive.ts 단일 진실,
@@ -73,6 +72,8 @@ export interface GiftRowEditorProps {
   onRemove: () => void;
   /** 상속세 모드 — 영리법인 doneeId select 옵션 (PR-C) */
   heirs?: Heir[];
+  /** 증여세 모드 — 금번이 2004~2018 명의신탁 증여의제 일반 스트림: ⑤·⑦ 자동 추정을 끈다 */
+  nomineeAggregation?: boolean;
 }
 
 export function GiftRowEditor({
@@ -85,6 +86,7 @@ export function GiftRowEditor({
   onUpdate,
   onRemove,
   heirs,
+  nomineeAggregation = false,
 }: GiftRowEditorProps) {
   const set = (patch: Partial<PriorGift>) => onUpdate({ ...gift, ...patch });
 
@@ -129,9 +131,10 @@ export function GiftRowEditor({
    *   donor + 증여재산가액에서 §53 관계 도출 → 단순 1건 ⑤·⑦ 추정값을 실제 store에 반영.
    *   표시 fallback이 아니라 store commit이라야 validate(동일그룹 ⑤·⑦ 필수)를 통과한다.
    *   게이트: 증여세 모드 + 미터치 + 비특례 + donor·가액 존재 (computePriorGiftBaseTaxPrefill).
+   *   명의신탁 일반 스트림은 추정하지 않는다 — 추정값은 §53 공제를 뺀 현행 세율 단건값이라 누적 ⑤·⑦이 아니다.
    */
   function computeBaseTaxPatch(next: PriorGift): Partial<PriorGift> {
-    if (!showGiftPhaseA || userTouchedBaseTax) return {};
+    if (!showGiftPhaseA || nomineeAggregation || userTouchedBaseTax) return {};
     if (next.specialTreatmentType) return {}; // 특례는 §47 합산 제외 → prefill 불필요
     const prefill = computePriorGiftBaseTaxPrefill(
       next.donor,
@@ -273,6 +276,7 @@ export function GiftRowEditor({
           onChange={(v) => set({ giftDate: v })}
         />
       </div>
+      {showGiftPhaseA && <GiftRowPre1999Notice giftDate={gift.giftDate} />}
 
       {/* 증여자(donor) — 증여세 모드 전용. 증여일 직후 배치 = "누가 줬나" 단일 입력.
        *  §47 동일인 합산 그룹 판정 + §53 증여재산공제 관계(deriveDonorRelation)를 모두 이 값에서 도출.
@@ -443,67 +447,25 @@ export function GiftRowEditor({
         </>
       )}
 
-      {/* 증여가액 — 입력 시 자동 세액 재계산. 증여세 모드는 hint 생략(입력 간결화). */}
+      {/* 증여가액 — 입력 시 자동 세액 재계산. 증여세 모드는 hint 생략(명의신탁 합산만 누적 아님을 안내). */}
       <CurrencyInput
         label="증여재산가액"
         value={gift.giftAmount > 0 ? String(gift.giftAmount) : ""}
         onChange={handleGiftAmountChange}
         required
-        hint={showGiftPhaseA ? undefined : "증여 당시 평가액 (시가 기준)"}
+        hint={
+          !showGiftPhaseA
+            ? "증여 당시 평가액 (시가 기준)"
+            : nomineeAggregation
+              ? "그 회차에 증여(의제)받은 가액만 입력합니다. 누적 금액이 아닙니다."
+              : undefined
+        }
       />
 
-      {/* ⑤·⑦ 과세표준·산출세액 — 증여세 모드 전용. 증여재산가액 흐름에 연속 배치(카드 래퍼 없음).
-       *  D2: 조특법 특례 회차는 §47 합산 제외 → 숨김. prefill(store commit)·userTouchedBaseTax 유지. */}
+      {/* ⑤·⑦·§71 — 증여세 모드 전용. D2: 조특법 특례 회차는 §47 합산 제외 → 숨김.
+       *  prefill(store commit)·userTouchedBaseTax는 이 Editor가 유지. */}
       {showGiftPhaseA && !gift.specialTreatmentType && (
-        <>
-          <CurrencyInput
-            label="과세표준 ⑤"
-            value={gift.giftTaxBase != null ? String(gift.giftTaxBase) : ""}
-            onChange={(v) => {
-              setUserTouchedBaseTax(true);
-              // 공제 범위 안 회차는 실제 0 — 빈칸만 미입력(undefined), "0"은 0으로 보존(⑧·⑫ 존재 요구)
-              set({ giftTaxBase: amountOrUndefined(v) });
-            }}
-          />
-          <CurrencyInput
-            label="산출세액 ⑦"
-            value={gift.computedTax != null ? String(gift.computedTax) : ""}
-            onChange={(v) => {
-              setUserTouchedBaseTax(true);
-              set({ computedTax: amountOrUndefined(v) });
-            }}
-          />
-        </>
-      )}
-
-      {/* 조특법 §71 농지 감면 회차 — 증여세 모드 (금번 5년 1억 한도 누계용) */}
-      {showGiftPhaseA && !gift.specialTreatmentType && (
-        <ToggleCard
-          tone="emerald"
-          title="이 회차 §71 농지 감면 적용"
-          description="이 사전증여가 조특법 §71 농지 감면 회차면 선택 — 감면세액이 금번 5년 1억원 한도 누계에 반영됩니다."
-          checked={gift.farmlandReductionApplied === true}
-          onCheckedChange={(on) =>
-            set({
-              farmlandReductionApplied: on || undefined,
-              farmlandReductionAmount: on ? gift.farmlandReductionAmount : undefined,
-              farmlandTaxablePortion: on ? gift.farmlandTaxablePortion : undefined,
-            })
-          }
-        >
-          <CurrencyInput
-            label="감면받은 증여세액"
-            value={gift.farmlandReductionAmount ? String(gift.farmlandReductionAmount) : ""}
-            onChange={(v) => set({ farmlandReductionAmount: parseAmount(v) || undefined })}
-          />
-          {/* §71⑥ 과세부분 ㉯ — 설정 시 §47② 합산에 전액 대신 이 값 사용 (3차+ 증여, 감면농지 prior) */}
-          <CurrencyInput
-            label="과세부분 농지가액 ㉯ (선택 — §71⑥ 합산용)"
-            value={gift.farmlandTaxablePortion ? String(gift.farmlandTaxablePortion) : ""}
-            onChange={(v) => set({ farmlandTaxablePortion: parseAmount(v) || undefined })}
-            hint="조특법 §71⑥ — 이 감면농지를 동일인 합산할 때 감면부분 제외, 과세부분(초과분)만 합산. 결과 화면 ㉯(감면한도 초과분) 값을 입력. 미입력 시 전액 합산."
-          />
-        </ToggleCard>
+        <GiftRowTaxBaseBlock gift={gift} set={set} onBaseTouched={() => setUserTouchedBaseTax(true)} />
       )}
 
       {/* [B] 과세표준 산정 방식 — 상속세 모드(showIsHeir) 전용.
@@ -709,30 +671,7 @@ export function GiftRowEditor({
       {/* 세대생략 할증 — 증여세 모드 전용, §30 다음 독립 배치 (구 §47 카드에서 분리).
        *  D2: 조특법 특례 회차는 §47 합산 제외 → 숨김. */}
       {showGiftPhaseA && !gift.specialTreatmentType && (
-        <>
-          {/* 세대생략 토글 */}
-          <ToggleCard
-            tone="rose"
-            title="그 회차에 세대생략 할증 적용 (§57)"
-            description="조부모→손자 등 세대생략 증여 회차였으면 ON. donor=조부모 시 자동 ON 권장."
-            checked={gift.wasGenerationSkip ?? false}
-            onCheckedChange={(v) => set({ wasGenerationSkip: v })}
-          />
-
-          {/* ⑫ 추가 할증세액 (할증 ON 시만) */}
-          {gift.wasGenerationSkip && (
-            <CurrencyInput
-              label="그 회차 추가 할증세액 ⑫"
-              value={
-                gift.additionalGenerationSkipSurcharge != null
-                  ? String(gift.additionalGenerationSkipSurcharge)
-                  : ""
-              }
-              onChange={(v) => set({ additionalGenerationSkipSurcharge: amountOrUndefined(v) })}
-              hint="신고서 ⑱ 값. §57 누적 기할증과세액 ⑨ 산정용."
-            />
-          )}
-        </>
+        <GiftRowGenerationSkipBlock gift={gift} set={set} />
       )}
 
       {/* 신고서 부표 1 (별지 제10호서식 부표 1) 표시 메타 — 800줄 분할로 GiftRowBesshiSection 추출 */}
