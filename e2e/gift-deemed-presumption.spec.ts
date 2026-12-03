@@ -36,6 +36,19 @@ test.describe("증여로 보는 경우 — 추정·의제", () => {
     await expect(page.getByTestId("deemed-result-value")).toHaveText("0");
   });
 
+  test("§45 배제기준 40세 이상 주택 2억·입증0 → 배제", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "acquisition_fund_presumption");
+    await page.getByTestId("af-acquisition-value").fill("200000000");
+    await page.getByTestId("af-age-40").click();
+    await page.getByTestId("af-class-house").click();
+    for (const id of ["af-prior-house", "af-prior-other", "af-prior-debt"]) await page.getByTestId(id).fill("0");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toHaveText("0");
+    await expect(page.getByTestId("deemed-fund-exclusion")).toContainText("배제기준 (사무처리규정 §42) — 배제");
+  });
+
   test("§45의2 명의신탁 증여의제 재산5억·조세회피목적 → 5억", async ({ page }) => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "nominee_trust");

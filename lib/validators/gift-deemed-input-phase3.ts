@@ -13,6 +13,19 @@ export const acquisitionFundSchema = z.object({
   subType: z.enum(["acquisition", "debt_repayment"]),
   acquisitionValue: z.number().positive({ message: "취득재산가액(채무상환금액)은 0보다 커야 합니다" }),
   provenAmount: z.number().nonnegative(),
+  exclusionCheck: z
+    .object({
+      acquisitionDate: z.coerce.date(),
+      ageBand: z.enum(["under30", "age30to39", "age40plus"]),
+      assetClass: z.enum(["house", "other"]).optional(),
+      priorHouseAmount: z.number().nonnegative(),
+      priorOtherAmount: z.number().nonnegative(),
+      priorDebtAmount: z.number().nonnegative(),
+    })
+    .optional(),
+}).superRefine((val, ctx) => {
+  if (val.subType === "acquisition" && val.exclusionCheck && !val.exclusionCheck.assetClass)
+    ctx.addIssue({ code: z.ZodIssueCode.custom, message: "취득재산 구분(주택·기타재산)을 선택하세요", path: ["exclusionCheck", "assetClass"] });
 });
 export const nomineeTrustSchema = z
   .object({

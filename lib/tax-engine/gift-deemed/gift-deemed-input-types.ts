@@ -589,6 +589,7 @@ export interface ConvertibleBondInput {
 //    신규 Phase 3 타입을 추가하면 이 목록에도 반드시 넣을 것.
 export type {
   AcquisitionFundPresumptionInput,
+  AcquisitionFundExclusionCheck,
   NomineeTrustInput,
   ShareholderDividend,
   ExcessDividendGiftTaxContext,
