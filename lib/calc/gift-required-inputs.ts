@@ -7,7 +7,9 @@
  * 2026-09-30 Zod↔엔진 필수 점검 2차(#16·#17·#18 + §4.3 동일인 합산 회차 존재 요구).
  */
 import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
+import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 /** 사전증여 회차에서 누락을 판정하는 필드 — 반환 순서가 ⑧ 메시지 우선순위다. */
 export type PriorRoundRequiredField =
@@ -70,4 +72,27 @@ export function foreignGiftTaxBaseMissing(
   foreignGiftTaxBase: number | undefined,
 ): boolean {
   return (foreignTaxPaid ?? 0) > 0 && !((foreignGiftTaxBase ?? 0) > 0);
+}
+
+/**
+ * 상증법 §53 후단 — §47② 1천만원 미달로 합산에서 빠진 동일인 회차가 있는데 「10년 내 기사용 공제」가
+ * **공란**이면 그 회차 증여재산가액 합(> 0)을 돌려준다. 해당 없으면 0.
+ *
+ * 그 회차는 과세가액에 가산되지 않지만 그때 받은 증여재산공제는 10년 한도에 들어간다.
+ * 엔진은 그 회차의 공제액을 알 수 없으므로(과세표준 칸·감정평가수수료 등이 섞임 — 자동 추정 금지)
+ * 공란이면 한도 전액을 다시 공제해 조용히 과소과세가 된다(교재 사례: 과세표준 4,000,000 → 0).
+ * 「0」 입력은 통과(그 회차에 공제가 없었던 경우).
+ *
+ * ⑧ 전용: ④가 `parseAmount(..) || undefined`로 「0」과 공란을 같은 undefined로 보내므로 ⑫에서는 구분할 수 없다.
+ * 판정은 엔진 합산 헬퍼(`aggregatePriorGiftsForGift`)의 echo를 그대로 쓴다(단일 소스).
+ */
+export function belowThresholdPriorNeedsUsedDeduction(
+  priorGifts: PriorGift[],
+  giftDate: string,
+  donor: GiftDonorRelation | "",
+  priorUsedDeductionText: string,
+): number {
+  if (!giftDate || !donor || priorGifts.length === 0) return 0;
+  if (priorUsedDeductionText.trim() !== "") return 0;
+  return aggregatePriorGiftsForGift(priorGifts, giftDate, donor).belowThresholdExcludedAmount;
 }
