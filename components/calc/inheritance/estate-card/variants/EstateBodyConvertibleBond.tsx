@@ -16,7 +16,7 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DateInput } from "@/components/ui/date-input";
-import { resolveReceivableDiscountRate } from "@/lib/tax-engine/data/gift-deemed-rates";
+import { resolveConvertibleBondDiscountRate } from "@/lib/tax-engine/data/gift-deemed-rates";
 import type { CbSecurityType } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
@@ -43,7 +43,7 @@ export function EstateBodyConvertibleBond({ item, onUpdate, valuationDate }: Var
   const traded = item.cbTradedOnExchange ?? false;
 
   // 평가기준일 기준 자동 적정할인율 (엔진과 동일 헬퍼 — dual-truth 금지)
-  const autoRate = valuationDate ? resolveReceivableDiscountRate(valuationDate) : undefined;
+  const autoRate = valuationDate ? resolveConvertibleBondDiscountRate(valuationDate) : undefined;
   const autoRatePct = autoRate ? (autoRate.numer * 100) / autoRate.denom : undefined;
 
   return (

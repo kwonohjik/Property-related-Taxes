@@ -32,9 +32,8 @@ export function resolveFreeLoanRate(giftDate: string): RateFraction {
   return resolved;
 }
 
-// 전환사채등 §40 적정할인율(상증칙 §18의3: 2010.11.5~ 8% / 과거 6.5·7·7.5%)은
-// 이자손실분 자동계산이 "적정할인율 현가계수"를 직접 input으로 받으므로(0원 정확 재현)
-// 별도 시대표 상수·룩업 함수를 두지 않는다(현가계수에 율·기간이 내재).
+// 전환사채등 §40 이자손실분 자동계산(증여의제)은 "적정할인율 현가계수"를 직접 input으로 받는다(0원 정확 재현).
+// 전환사채등 **평가**(상증령 §58의2②1호가목)의 시점별 적정할인율은 아래 `CONVERTIBLE_BOND_DISCOUNT_RATE_HISTORY`.
 
 /**
  * 장기채권 적정할인율 시점별 (상증칙 §18의2②1호 → 영 §58의2②1호가목 → 상증칙 §18의3) — 평가기준일 기준 lookup.
@@ -53,9 +52,31 @@ export const RECEIVABLE_DISCOUNT_RATE_HISTORY: ReadonlyArray<{ from: string; rat
 
 /** 평가기준일(YYYY-MM-DD) 기준 장기채권 적정할인율 룩업 — 해당일 이전 가장 최근 고시 */
 export function resolveReceivableDiscountRate(valuationDate: string): RateFraction {
-  let resolved = RECEIVABLE_DISCOUNT_RATE_HISTORY[0].rate;
-  for (const entry of RECEIVABLE_DISCOUNT_RATE_HISTORY) {
-    if (valuationDate >= entry.from) resolved = entry.rate;
+  return lookupRate(RECEIVABLE_DISCOUNT_RATE_HISTORY, valuationDate);
+}
+
+/**
+ * 전환사채등 적정할인율 시점별 (상증령 §58의2②1호가목 → 상증칙 §18의3 「연간 100분의 8」) — 평가기준일 기준.
+ *
+ * 장기채권 표(`RECEIVABLE_DISCOUNT_RATE_HISTORY`)와 **8% 시작일만 다르다**: 전환사채등은 **2010.11.5.**부터 8%
+ * (교재 전환사채 계산사례 이자율표 「6.5%(2002.11.8.~2010.11.4.) · 8%(2010.11.5.~)」). 종전에는 장기채권 표를 공유해
+ * 2010.11.5.~2011.7.25. 평가분이 6.5%로 계산됐다(사용자 결정 2026-12-03: 전용 표로 분리).
+ * ⚠️ 확인 필요: 고시 원문 시행일(§18의3 신설 전 고시 — 법제처 미수록). 2010.11.4. 이전 율·구간은 장기채권 표와 같게 둔다.
+ */
+export const CONVERTIBLE_BOND_DISCOUNT_RATE_HISTORY: ReadonlyArray<{ from: string; rate: RateFraction }> = [
+  ...RECEIVABLE_DISCOUNT_RATE_HISTORY.filter((e) => e.from < "2010-11-05"),
+  { from: "2010-11-05", rate: { numer: 80, denom: 1000 } }, // 8.0%
+];
+
+/** 평가기준일(YYYY-MM-DD) 기준 전환사채등 적정할인율 룩업 */
+export function resolveConvertibleBondDiscountRate(valuationDate: string): RateFraction {
+  return lookupRate(CONVERTIBLE_BOND_DISCOUNT_RATE_HISTORY, valuationDate);
+}
+
+function lookupRate(history: ReadonlyArray<{ from: string; rate: RateFraction }>, date: string): RateFraction {
+  let resolved = history[0].rate;
+  for (const entry of history) {
+    if (date >= entry.from) resolved = entry.rate;
   }
   return resolved;
 }
