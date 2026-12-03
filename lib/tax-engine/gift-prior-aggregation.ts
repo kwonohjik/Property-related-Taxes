@@ -106,6 +106,8 @@ export interface PriorAggregationResult {
    * (예: 1차 2013·2차 2020·3차 2024 → 1차는 3차 10년 밖·2차 10년 내. 재재산-610.)
    */
   priorRoundHadDropout: boolean;
+  /** drop-out 시 직전회차에서 빼는 탈락 회차 (echo — 산식 불변). 없으면 undefined */
+  droppedSubPrior?: PriorGift;
   /**
    * drop-out 시 가산재산 산출세액 ⑭ = matched[0].computedTax − 탈락한 직전 사전증여 computedTax.
    * 직전회차 전체값(totalComputedTax)이 아닌 그 회차의 순증 산출세액 (§58 ⑭ 정합).
@@ -283,12 +285,13 @@ export function aggregatePriorGiftsForGift(
   //   직전회차(matched[0])가 그 자신의 사전증여를 합산했고, 그 사전증여가 금번 합산기간에서
   //   탈락한 경우 → matched[0].computedTax는 그 사전증여분을 포함 → 가산재산 산출세액 ⑭은 순증분으로 축소.
   let priorRoundHadDropout = false;
+  let droppedSubPrior: PriorGift | undefined;
   let marginalPriorComputedTax = totalComputedTax;
   const mostRecent = matched[0];
   if (mostRecent) {
     const mostRecentDate = parseISO(mostRecent.giftDate);
     // 금번 합산기간 밖 + 직전회차 합산기간 안 + 직전회차보다 이전 + 동일 그룹
-    const droppedSubPrior = priorGifts
+    droppedSubPrior = priorGifts
       .filter((g) => {
         if (g.specialTreatmentType !== undefined) return false;
         if (!g.donor || !isSameDonorGroup(g.donor, currentDonor)) return false;
@@ -371,6 +374,7 @@ export function aggregatePriorGiftsForGift(
     totalTaxPaid,
     totalComputedTax,
     priorRoundHadDropout,
+    droppedSubPrior,
     marginalPriorComputedTax,
     priorRoundHadDeceasedExclusion,
     deceasedMarginalComputedTax,

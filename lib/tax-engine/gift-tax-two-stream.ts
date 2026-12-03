@@ -545,7 +545,6 @@ export function calcGiftTaxTwoStream(
           totalCredit: aggExcl.totalCredit,
           finalTax: aggExcl.finalTax,
           breakdown: aggExcl.breakdown,
-          preAmendmentNominee: aggExcl.preAmendmentNominee,
           classes: aggExcl.classes,
         }
       : undefined,

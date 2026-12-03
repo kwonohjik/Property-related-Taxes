@@ -110,7 +110,8 @@ Prop 추가 `nomineeAggregation?: boolean`. `Step2`(`:538`)가 엔진 술어(§7
 - 1999 전 행을 올바로 넣은 계획 §2 사례는 통과해야 한다(2003 회차 ⑤ 11,704,996,000 = 2000~2003 가액 8,644,168,000 + 1998 가액 3,060,828,000).
 - 호출 위치: `step === 2`의 현행 `:522` 블록과 `step === 3` 선두(`stockValuationGateError` 재검사 `:529` 옆). 단계 표시줄로 되돌아가 고치면 step 2가 다시 돌지 않고, C8은 step 3에서 고른다.
 - C1·C2·C3은 통과. C11(2019.1.1. 이후)·C5는 불변.
-- §53 후단 게이트 2종(master:587·601)은 `!isNomineeGeneralStreamFiling(...)`일 때만. 두 게이트는 ⑧ 전용이라 ⑫ 변경 없음.
+- §53 후단 게이트 3종(미달·타그룹·사망)은 `!isNomineeGeneralStreamFiling(...)`일 때만. ⑧ 전용이라 ⑫ 변경 없음.
+- 구현됨(엔진 커밋): `giftNomineeBlockMessage` — step 2는 C8·GROSSUP 미판정, step 3·동시증여 추가 건은 전부 판정.
 - C9는 차단하지 않는다(행만으로 명의신탁 여부를 알 수 없다). 안내 위치는 §2.2(a).
 - `PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE`·`hasPreAmendmentNomineePriorConflict`는 제거(엔진). `gift-tax-form-validate.ts`는 master 726줄 + 선행분이므로 조건은 `lib/` 함수에 두고 호출만 추가한다. 750을 넘으면 step 2 사전증여 블록을 `gift-tax-form-validate-items.ts`로 옮긴다.
 

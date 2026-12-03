@@ -7,6 +7,7 @@
 UI 측은 [UI 설계](gift-nominee-trust-prior-aggregation.ui.design.md)이며, 그 §7 엔진 요청 E-1~E-6의 답은 아래 §6에 있다.
 
 - **선행 조건**: `fix/gift-agg-excluded-card-label`(`PRT-aggexcl-card`, 미커밋)의 `nomineeEraBlockMessage`·`classes` 머지.
+- **구현(2026-12-03)**: `3ef44d459`(master `28a025b5b` + 설계) 위. #3913·#3916·#3919 반영분에서 구현했다.
 - **기준선**: 아래 file:line은 이 브랜치(`eceb9349c`) 기준. `origin/master`는 `ae0ef51d9`(#3913)로 2커밋 앞서며, #3913이 `gift-prior-aggregation.ts`·`gift-tax-form-validate.ts`·`gift-required-inputs.ts`를 바꿨다. 선행 브랜치는 master보다 9커밋 뒤라 `gift-tax-form-validate.ts` 충돌 가능 — Do는 둘 다 반영한 master에서 시작한다.
 
 ## 확정 결정
@@ -25,29 +26,29 @@ UI 측은 [UI 설계](gift-nominee-trust-prior-aggregation.ui.design.md)이며, 
 
 | # | 시나리오 | 근거 | anchor(원) | ID | 상태 |
 |---|---|---|---|---|---|
-| 1 | 판결 사례(1998~2003 4회차 + 2004.12.31. 2,035,688,512) | §47②·§58②·부칙 ④ | 과표 10,679,856,512 · 산출 4,879,928,256 · 공제 3,949,764,645 · **결정 930,163,611** | NA-1 | ☐ |
-| 2 | C1 사전증여 없음, 2015.12.1. 275,625,000 | §55①1호 | 45,125,000(불변) | NA-2 | ☐ |
-| 3 | C1 2,035,688,512 / 조부·신고 / 감정수수료 300만 | 〃 | 654,275,404 / 765,502,223 / 653,075,404(불변) | NA-3 | ☐ |
-| 4 | C1 부·성년, 기사용 공제 공란 | §55①1호 | `totalDeduction` 0 | NA-4 | ☐ |
-| 5 | C2 사전 명의신탁 2012 1억(과표 1억·산출 1천만) + 2015 275,625,000 | §47②·§58 | 과표 375,625,000 · 산출 65,125,000 · **결정 55,125,000** | NA-5 | ☐ |
-| 6 | C3 사전 일반증여 공제 0(비친족 현금), 부 명의신탁 연쇄(공제 0) | 〃 | NA-5와 같은 산식 / 통과 | NA-6 | ☐ |
-| 7 | C4 부→성년 1억(과표 5천만) | Q-1 | 차단(deducted) | NA-7 | ☐ |
-| 8 | C4 drop-out 안의 공제: 2003.6.1. 8천만(과표 8천만) · 2012.6.1. 1억(과표 1.3억) · 금번 2014 | §58 | 차단(deducted) | NA-8 | ☐ |
-| 9 | 누락 회차: 판결에서 1998 미입력 + 2003 과표 11,704,996,000 | §58② | 차단(exceeds) — 현행 산식은 결정 0 | NA-9 | ☐ |
-| 10 | 짝: 1998 미입력 + 2003 과표 8,644,168,000(자기정합) | 〃 | 통과 · 1,017,844,256 | NA-10 | ☐ |
-| 11 | C6 경계: (금번, 사전) = (2003-12-31, 1998-12-31) 합산 / (2004-01-01, 1998-12-31) 제외 / (2003-12-31, 1998-12-30) 제외 / (2008-12-31, 1999-01-01) 합산 | 부칙 ④ | `matchedPriorGifts` | NA-11 | ☐ |
-| 12 | C7 명의신탁 3억 + 현금 3억 + 사전증여 있음 | — | 차단(mixed) | NA-12 | ☐ |
-| 13 | C7 같은 구성, 사전증여 없음 | Q-3 | 차단(mixed). 현행 2분 100,000,000 ↔ 한 과세표준 120,000,000 | NA-13 | ☐ |
-| 14 | C8 조특법 특례 동시(사전증여 유무 무관) | — | ⑧ step 3·⑫ 차단 | NA-14 | ☐ |
-| 15 | 대납 gross-up(연대납세의무 OFF) / ON | 구 상증법 §4·§4의2 | 차단 / 통과 | NA-15 | ☐ |
-| 16 | 사망 안분 단일 생존 회차: 부 2010.5.1. 5억(과표 5억·2013 사망) · 모 2012.5.1. 3억(과표 8억) · 금번 2015 모 10억 | 서일46014-11750 | 결정 292,500,000 | NA-16 | ☐ |
-| 17 | 사망 안분 + drop-out 동시, 또는 합산 회차 2건 이상 | — | 차단(deceased) | NA-17 | ☐ |
-| 18 | 동시증여: 형제 명의신탁 3억 + 기타친족 현금 1억 | §46① | 50,000,000 / 9,000,000(불변) | NA-18 | ☐ |
-| 19 | C1 + 외국납부 1천만(국외분 = 전액)·신고 | §59 | **579,847,864**(현행 588,847,864 — 변경) | NA-19 | ☐ |
-| 20 | C1 + `assumedDebtForGift` 1억 | §55①1호 | 654,275,404(불변) + 경고 | NA-20 | ☐ |
-| 21 | ⑧: 부 명의신탁 + 조부 사전증여 + 기사용 공제 공란 | §55①1호 | #3913 게이트 미발동 | NA-21 | ☐ |
-| 22 | C10 2003.12.31. 의제분 / C11 2019.1.1.(혼합 포함) | — | 계속 차단 / 합산배제 스트림 불변 | 기존 NT04·NTE-9 | ☐ |
-| 23 | C5 일반증여 + 사전 2012 명의신탁(P6) | §47② | 10,000,000(불변) | NA-22 | ☐ |
+| 1 | 판결 사례(1998~2003 4회차 + 2004.12.31. 2,035,688,512) | §47②·§58②·부칙 ④ | 과표 10,679,856,512 · 산출 4,879,928,256 · 공제 3,949,764,645 · **결정 930,163,611** | NA-1 | ☑ |
+| 2 | C1 사전증여 없음, 2015.12.1. 275,625,000 | §55①1호 | 45,125,000(불변) | NA-2 | ☑ |
+| 3 | C1 2,035,688,512 / 조부·신고 / 감정수수료 300만 | 〃 | 654,275,404 / 765,502,223 / 653,075,404(불변) | NA-3 | ☑ |
+| 4 | C1 부·성년, 기사용 공제 공란 | §55①1호 | `totalDeduction` 0 | NA-4 | ☑ |
+| 5 | C2 사전 명의신탁 2012 1억(과표 1억·산출 1천만) + 2015 275,625,000 | §47②·§58 | 과표 375,625,000 · 산출 65,125,000 · **결정 55,125,000** | NA-5 | ☑ |
+| 6 | C3 사전 일반증여 공제 0(비친족 현금), 부 명의신탁 연쇄(공제 0) | 〃 | NA-5와 같은 산식 / 통과 | NA-6 | ☑ |
+| 7 | C4 부→성년 1억(과표 5천만) | Q-1 | 차단(deducted) | NA-7 | ☑ |
+| 8 | C4 drop-out 안의 공제: 2003.6.1. 8천만(과표 8천만) · 2012.6.1. 1억(과표 1.3억) · 금번 2014 | §58 | 차단(deducted) | NA-8 | ☑ |
+| 9 | 누락 회차: 판결에서 1998 미입력 + 2003 과표 11,704,996,000 | §58② | 차단(exceeds) — 현행 산식은 결정 0 | NA-9 | ☑ |
+| 10 | 짝: 1998 미입력 + 2003 과표 8,644,168,000(자기정합) | 〃 | 통과 · 1,017,844,256 | NA-10 | ☑ |
+| 11 | C6 경계: (금번, 사전) = (2003-12-31, 1998-12-31) 합산 / (2004-01-01, 1998-12-31) 제외 / (2003-12-31, 1998-12-30) 제외 / (2008-12-31, 1999-01-01) 합산 | 부칙 ④ | `matchedPriorGifts` | NA-11 | ☑ |
+| 12 | C7 명의신탁 3억 + 현금 3억 + 사전증여 있음 | — | 차단(mixed) | NA-12 | ☑ |
+| 13 | C7 같은 구성, 사전증여 없음 | Q-3 | 차단(mixed). 현행 2분 100,000,000 ↔ 한 과세표준 120,000,000 | NA-13 | ☑ |
+| 14 | C8 조특법 특례 동시(사전증여 유무 무관) | — | ⑧ step 3·⑫ 차단 | NA-14 | ☑ |
+| 15 | 대납 gross-up(연대납세의무 OFF) / ON | 구 상증법 §4·§4의2 | 차단 / 통과 | NA-15 | ☑ |
+| 16 | 사망 안분 단일 생존 회차: 부 2010.5.1. 5억(과표 5억·2013 사망) · 모 2012.5.1. 3억(과표 8억) · 금번 2015 모 10억 | 서일46014-11750 | 결정 292,500,000 | NA-16 | ☑ |
+| 17 | 사망 안분 + drop-out 동시, 또는 합산 회차 2건 이상 | — | 차단(deceased) | NA-17 | ☑ |
+| 18 | 동시증여: 형제 명의신탁 3억 + 기타친족 현금 1억 | §46① | 50,000,000 / 9,000,000(불변) | NA-18 | ☑ |
+| 19 | C1 + 외국납부 1천만(국외분 = 전액)·신고 | §59 | **579,847,864**(현행 588,847,864 — 변경) | NA-19 | ☑ |
+| 20 | C1 + `assumedDebtForGift` 1억 | §55①1호 | 654,275,404(불변) + 경고 | NA-20 | ☑ |
+| 21 | ⑧: 부 명의신탁 + 조부 사전증여 + 기사용 공제 공란 | §55①1호 | #3913 게이트 미발동 | NA-21 | ☑ |
+| 22 | C10 2003.12.31. 의제분 / C11 2019.1.1.(혼합 포함) | — | 계속 차단 / 합산배제 스트림 불변 | 기존 NT04·NTE-9 | ☑ |
+| 23 | C5 일반증여 + 사전 2012 명의신탁(P6) | §47② | 10,000,000(불변) | NA-22 | ☑ |
 | 24 | C9 일반증여 + 2019 이후 명의신탁 | §47① | 화면 안내만(판정 필드 없음) | UI | ☐ |
 
 NA-1의 처분 본세는 930,163,602원이고 계산은 930,163,611원이다(9원 차이, 원인 미확인 — V-1). anchor는 계산값을 고정하고 주석에 남긴다.
@@ -61,7 +62,7 @@ NA-1은 2003 회차가 1998분을 합산했다는 가정(V-2)이고, 1998·2003 
 
 ## 엔진 input / result
 
-Input 타입 변경 없음. Result에 `nomineeAggregationDetail?: NomineeAggregationDetail` 1줄(`types/inheritance-gift.types.ts`, 현재 791줄). 타입 본문은 `gift-nominee-trust-era.ts`에 둔다.
+Input 타입 변경 없음. Result에 `nomineeAggregationDetail?: NomineeAggregationDetail`. 타입 본문은 `gift-nominee-trust-era.ts`에 둔다. `types/inheritance-gift.types.ts`(791줄)가 더 커지므로 `GiftTaxInput`·`GiftTaxResult`를 `types/inheritance-gift-gift-tax.types.ts`로 분리하고 barrel이 re-export한다(498 / 315줄).
 
 ```ts
 export interface NomineeAggregationDetail {   // 일반 스트림 모드에서만 설정(사전증여 0건 포함)
@@ -111,7 +112,7 @@ export function isNomineeGeneralStreamFiling(giftItems: NomineeItem[], giftDate:
 | 감정평가수수료·분납·가산세 | 산식 불변(base = 결정세액) |
 | 이력 → 사전증여 자동채움 | `prior-gift-lookup.ts:324` `giftAmount = grossGiftValue`, 과표·산출 = 합계 — 정합 |
 
-`preAmendmentNominee`(E-5): C7 전면 차단이면 개정 전 명의신탁은 일반 스트림 또는 차단뿐이다. `gift-aggregation-excluded-stream.ts`의 필드·명칭 분기, `gift-tax.ts:559`·`gift-tax-two-stream.ts:548`, 결과 타입, 카드 분기를 제거한다. UI·API를 거치지 않는 엔진 직접 호출(특례·2004 전)은 「합산배제」 명칭이 된다.
+`preAmendmentNominee`(E-5): C7 전면 차단이면 개정 전 명의신탁은 일반 스트림 또는 차단뿐이다. `gift-aggregation-excluded-stream.ts`의 필드·명칭 분기, `gift-tax.ts:559`·`gift-tax-two-stream.ts:548`, 결과 타입, 카드 분기를 제거한다. UI·API를 거치지 않는 엔진 직접 호출(특례·2004 전)은 「합산배제」 명칭이 된다. #3907 이후 저장된 이력(`preAmendmentNominee: true`)을 다시 열면 카드는 합산배제 문구로 렌더된다(저장 세액은 같음).
 
 ## 2. D-2 부칙 ④ (E-2)
 
@@ -189,13 +190,13 @@ export function nomineeAggregationGate(args: {
 | 6 | §47② 매칭 0건 | 통과(C1) |
 | 7 | E-3 | DECEASED / C12(gap<0) / C4(gap>0) · `priorGiftsWithin10Years` |
 
-문구는 UI 설계 §3 초안을 쓴다. 단 C4·C12의 `{x}`는 drop-out이면 「⑤ − 합산기간이 지난 회차 ⑤」(순증 과세표준)이고 `{y}`는 `total`이다. 비교식은 §3의 gap이다 — 「직전 ⑤ 대 그 ⑤가 설명되는 행 합」으로 구현하면 탈락 회차만 공제받은 입력을 잘못 막는다.
+문구는 UI 설계 §3 초안을 쓴다. 단 C4·C12의 `{x}`는 drop-out이면 「가장 최근 사전증여 회차의 과세표준 ⑤에서 합산기간이 지난 회차의 ⑤를 뺀 금액」(순증 과세표준)이고 `{y}`는 `total`이다. 사망 안분이면 `{y}`는 「합산 대상·사망 제외 증여재산가액 합계」(`total` + 사망제외분)다. 비교식은 §3의 gap이다 — 「직전 ⑤ 대 그 ⑤가 설명되는 행 합」으로 구현하면 탈락 회차만 공제받은 입력을 잘못 막는다.
 
 호출부:
 
-- ⑧ `gift-tax-form-validate.ts` step 2(현 :521) **및 step 3** — 특례·대납은 step 3 입력이고 제출 시 현재 단계만 검사한다(`GiftTaxForm.tsx:123-136`). step 3의 `simultaneousGiftForms` 각 건에도 호출(⑫는 `giftSubFormSchema`로 이미 적용 → 현재 UI 통과↔API 400 가능).
+- ⑧ `gift-tax-form-validate.ts` step 2 **및 step 3** — 특례·대납은 step 3 입력이고 제출 시 현재 단계만 검사한다(`GiftTaxForm.tsx:123-136`). 호출은 `lib/calc/gift-required-inputs.ts` `giftNomineeBlockMessage(form, includeCreditInputs)`. step 2는 C8·GROSSUP을 판정하지 않는다(step 3에서만 고칠 수 있는 입력이라, step 2에서 막으면 「다음」으로 4단계에 갈 수 없다). step 3의 `simultaneousGiftForms` 각 건에도 호출(⑫는 `giftSubFormSchema`로 이미 적용 → 현재 UI 통과↔API 400 가능).
 - ⑧ 인자: `[...form.giftItems, ...form.stockItems]`(④ `gift-api.ts:56`와 동일 — 부동산 목록만 넘기면 혼합을 단독으로 오판). `donorHasJointLiability`는 ④(`gift-api.ts:152`)와 같은 fallback.
-- ⑧ `isNomineeGeneralStreamFiling`이면 `belowThresholdPriorNeedsUsedDeduction`(:586)·`otherGroupSamePoolPriorNeedsUsedDeduction`(#3913) 건너뜀 — 공제가 없는 신고에 기사용 공제를 요구하지 않는다.
+- ⑧ `isNomineeGeneralStreamFiling`이면 §53 후단 게이트 3종(`belowThresholdPriorNeedsUsedDeduction`·`otherGroupSamePoolPriorNeedsUsedDeduction`(#3913)·`deceasedDonorPriorNeedsUsedDeduction`(#3916))을 건너뜀 — 공제가 없는 신고에 기사용 공제를 요구하지 않는다.
 - ⑫ `inheritance-gift-required-refines.ts` `refineGiftRequiredInputs` — `GiftRequiredShape`에 `creditInput.specialTreatment`·`donorPaysGiftTax`·`donorHasJointLiability` 추가.
 
 ## 6. UI 설계 §7 요청에 대한 답
