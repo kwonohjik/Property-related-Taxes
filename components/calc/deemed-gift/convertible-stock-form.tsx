@@ -160,7 +160,7 @@ function CsNumericSection({
           checked={form[keys.hasRelated] !== false}
           onCheckedChange={(val) => set({ [keys.hasRelated]: val } as Partial<DeemedFormState>)}
           title={`${ph} 시점에 특수관계 있음`}
-          description={`이 시점의 사실로 판정합니다(「상증령」§29②6호 가목·나목은 시점마다 제1호~제5호를 적용). 끄면 ${ph} 시점의 특수관계 의존 이익을 0으로 계산하고 아래 칸을 받지 않습니다.`}
+          description={`이 시점의 사실로 판정합니다(상증령 §29②6호 가목·나목은 시점마다 제1호~제5호를 적용). 끄면 ${ph} 시점의 특수관계 의존 이익을 0으로 계산하고 아래 칸을 받지 않습니다.`}
           data-testid={`cs-${legId}-has-related`}
         >
       {needsRatio && (

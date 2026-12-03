@@ -1,6 +1,6 @@
 # 전환주식(§39①3호) 시점별 특수관계 판정 — 계획서
 
-- 작성일: 2026-12-03 · 상태: **Plan (Do 착수 전 · 사용자 결정 Q-n 대기)**
+- 작성일: 2026-12-03 · 상태: **Do 완료** — Q-1~Q-12 전건 권고안 승인(사용자 2026-12-03 「권고안대로」), 브랜치 `fix/cs-leg-relation-toggle`
 - 기준 코드: 워크트리 `/Users/mynote/workspace/PRT-cs-low`, 브랜치 `fix/cs-low-danmok-required`, HEAD `9f79bbac9` (master `994d225cf` + 커밋 1건: 「전환주식 저가 나목 두 시점 입력 필수 · 특수관계인 칸 0 허용(공란만 차단)」). 이 문서의 file:line은 모두 이 HEAD에서 직접 읽어 확인했다.
 - 실측: 이 문서의 금액은 모두 위 HEAD에서 `npx tsx`로 엔진을 직접 호출해 2026-12-03에 다시 실행한 값이다(probe: `/private/tmp/claude-501/-Users-mynote-workspace-Property-related-Taxes/a61d9fed-a2db-4573-af4d-520063e5f290/scratchpad/plan-probe/p.ts`, `p2.ts`). 아직 토글이 없으므로 「OFF」 금액은 **특수관계인 칸 0을 넣은 값**으로 쟀다. OFF의 기대 사유 문구는 새로 만드는 것이라 실측값이 없다.
 - 입력 자료: 같은 날 수행한 읽기 전용 조사 3건(법령·엔진·UI)이다. 세 조사가 서로 다르게 판단한 곳은 §9에 모았다.

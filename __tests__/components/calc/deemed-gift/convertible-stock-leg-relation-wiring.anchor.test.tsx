@@ -12,6 +12,7 @@ import { buildDeemedGiftInput } from "@/lib/calc/gift-deemed-api";
 import { validateDeemedInput } from "@/lib/calc/gift-deemed-validate";
 import { deemedGiftInputSchema } from "@/lib/validators/gift-deemed-input";
 import { calcDeemedGift } from "@/lib/tax-engine/gift-deemed/router";
+import { extractInlineLawRefs } from "@/lib/utils/law-url";
 
 afterEach(cleanup);
 
@@ -76,6 +77,14 @@ describe("[CSR] 전환주식 시점별 특수관계 배선", () => {
     expect(screen.queryByTestId("cs-conv-has-related")).toBeNull();
     expect(screen.queryByTestId("cs-issue-has-related")).toBeNull();
     expect(screen.getByTestId("cs-relation-na-note")).toBeInTheDocument();
+  });
+
+  it("[CSR-4b] ⑤ 토글 법령 배지 = 상증령 §29② (「」로 감싸면 기본 법 상증법으로 오귀속)", () => {
+    render(<ConvertibleStockFields form={htForm()} set={() => {}} />);
+    const text = screen.getByTestId("cs-issue-has-related").textContent ?? "";
+    const desc = text.slice(text.indexOf("이 시점의 사실로"));
+    const refs = extractInlineLawRefs(desc, "상증법");
+    expect(refs.map((r) => r.legalBasis)).toEqual(["상속세및증여세법 시행령 §29②"]);
   });
 
   it("[CSR-5] ④ ON — 플래그 키가 없고 특수관계 칸을 싣는다", () => {
