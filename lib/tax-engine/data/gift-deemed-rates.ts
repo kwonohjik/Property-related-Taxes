@@ -100,7 +100,7 @@ export const RECT_MONTHS_COLLATERAL = 12;
 
 // ─────────────────────────────────────────────────────────────
 // §41의2 소득세 상당액 율표 (시행규칙 §10의3①)
-// anchor: 교재 img26(현행 7구간) · img29(구법 6구간)
+// anchor: 교재 img26(현행 7구간) · img29(구법 6구간) · 757쪽(2016·2017)
 // 누진공제식: base + floor((금액 − threshold) × rate)
 // 오름차순 정렬 (feedback_progressive_bracket_sort_enforcement)
 // ─────────────────────────────────────────────────────────────
@@ -117,7 +117,30 @@ export interface ExcessDividendRateBracket {
 }
 
 /**
- * 2018.1.1 ~ 2024.3.21 (6구간)
+ * 2016년 (4구간) — 기획재정부령 제557호(2016.3.21.)
+ * anchor: 교재 757쪽 ㉰
+ */
+export const EXCESS_DIVIDEND_RATE_TABLE_4BRACKET: readonly ExcessDividendRateBracket[] = [
+  { max: 52_200_000,    base: 0,           rate: 0.14, threshold: 0           },
+  { max: 88_000_000,    base: 7_310_000,   rate: 0.24, threshold: 52_200_000  },
+  { max: 150_000_000,   base: 15_900_000,  rate: 0.35, threshold: 88_000_000  },
+  { max: null,          base: 37_600_000,  rate: 0.38, threshold: 150_000_000 },
+];
+
+/**
+ * 2017년 (5구간) — 제605호(2017.3.10.), 부칙 §3: 2017.1.1. 이후 증여받는 경우에도 적용
+ * anchor: 교재 757쪽 ㉯
+ */
+export const EXCESS_DIVIDEND_RATE_TABLE_5BRACKET: readonly ExcessDividendRateBracket[] = [
+  { max: 52_200_000,    base: 0,           rate: 0.14, threshold: 0           },
+  { max: 88_000_000,    base: 7_310_000,   rate: 0.24, threshold: 52_200_000  },
+  { max: 150_000_000,   base: 15_900_000,  rate: 0.35, threshold: 88_000_000  },
+  { max: 500_000_000,   base: 37_600_000,  rate: 0.38, threshold: 150_000_000 },
+  { max: null,          base: 170_600_000, rate: 0.40, threshold: 500_000_000 },
+];
+
+/**
+ * 2018.1.1 ~ 2021.3.15 (6구간) — 제658호(2018.3.19.), 부칙 §2: 2018.1.1. 이후 증여받는 경우에도 적용
  * anchor: 교재 img29
  */
 export const EXCESS_DIVIDEND_RATE_TABLE_6BRACKET: readonly ExcessDividendRateBracket[] = [
@@ -127,6 +150,19 @@ export const EXCESS_DIVIDEND_RATE_TABLE_6BRACKET: readonly ExcessDividendRateBra
   { max: 300_000_000,   base: 37_600_000,  rate: 0.38, threshold: 150_000_000 },
   { max: 500_000_000,   base: 94_600_000,  rate: 0.40, threshold: 300_000_000 },
   { max: null,          base: 174_600_000, rate: 0.42, threshold: 500_000_000 },
+];
+
+/**
+ * 2021.3.16 ~ 2024.3.21 (7구간, 10억 초과 45%) — 제832호(2021.3.16.), 부칙에 소급 적용례 없음
+ */
+export const EXCESS_DIVIDEND_RATE_TABLE_7BRACKET_2021: readonly ExcessDividendRateBracket[] = [
+  { max: 52_200_000,    base: 0,           rate: 0.14, threshold: 0           },
+  { max: 88_000_000,    base: 7_310_000,   rate: 0.24, threshold: 52_200_000  },
+  { max: 150_000_000,   base: 15_900_000,  rate: 0.35, threshold: 88_000_000  },
+  { max: 300_000_000,   base: 37_600_000,  rate: 0.38, threshold: 150_000_000 },
+  { max: 500_000_000,   base: 94_600_000,  rate: 0.40, threshold: 300_000_000 },
+  { max: 1_000_000_000, base: 174_600_000, rate: 0.42, threshold: 500_000_000 },
+  { max: null,          base: 384_600_000, rate: 0.45, threshold: 1_000_000_000 },
 ];
 
 /**
@@ -159,14 +195,47 @@ export function applyExcessDividendRateTable(
   return bracket.base + excessTax;
 }
 
-/** 증여일 기준 율표 선택 (2024.3.22 경계) */
+export type ExcessDividendRateTableSet =
+  | "4bracket_2016"
+  | "5bracket_2017"
+  | "6bracket_2018"
+  | "7bracket_2021"
+  | "7bracket_2024";
+
+/** 적용 시작일(증여일) 내림차순 */
+const EXCESS_DIVIDEND_RATE_TABLE_HISTORY: readonly {
+  from: string;
+  set: ExcessDividendRateTableSet;
+  table: readonly ExcessDividendRateBracket[];
+}[] = [
+  { from: "2024-03-22", set: "7bracket_2024", table: EXCESS_DIVIDEND_RATE_TABLE_7BRACKET },
+  { from: "2021-03-16", set: "7bracket_2021", table: EXCESS_DIVIDEND_RATE_TABLE_7BRACKET_2021 },
+  { from: "2018-01-01", set: "6bracket_2018", table: EXCESS_DIVIDEND_RATE_TABLE_6BRACKET },
+  { from: "2017-01-01", set: "5bracket_2017", table: EXCESS_DIVIDEND_RATE_TABLE_5BRACKET },
+  { from: "", set: "4bracket_2016", table: EXCESS_DIVIDEND_RATE_TABLE_4BRACKET },
+];
+
+/** 증여일 기준 율표와 구분값 */
+export function resolveExcessDividendRateTableEntry(dividendDate: Date) {
+  const date = dividendDate.toISOString().slice(0, 10);
+  const last = EXCESS_DIVIDEND_RATE_TABLE_HISTORY[EXCESS_DIVIDEND_RATE_TABLE_HISTORY.length - 1];
+  return EXCESS_DIVIDEND_RATE_TABLE_HISTORY.find((e) => date >= e.from) ?? last;
+}
+
+/** 증여일 기준 율표 선택 */
 export function resolveExcessDividendRateTable(
   dividendDate: Date,
 ): readonly ExcessDividendRateBracket[] {
-  const cutoff = new Date("2024-03-22");
-  return dividendDate >= cutoff
-    ? EXCESS_DIVIDEND_RATE_TABLE_7BRACKET
-    : EXCESS_DIVIDEND_RATE_TABLE_6BRACKET;
+  return resolveExcessDividendRateTableEntry(dividendDate).table;
+}
+
+/**
+ * 2016.1.1.(§41의2 시행) ~ 2016.3.20. — 율표를 정한 제557호 부칙 §2는 시행(2016.3.21.) 이후 증여분부터다.
+ * 이 기간에도 2016년 율표를 적용하되(교재 757쪽: 2016.1.1.~12.31.) 확인 필요를 고지한다.
+ */
+export function isBeforeExcessDividendRateRule(dividendDate: Date): boolean {
+  const date = dividendDate.toISOString().slice(0, 10);
+  return date >= "2016-01-01" && date < "2016-03-21";
 }
 
 // ─────────────────────────────────────────────────────────────
@@ -181,7 +250,28 @@ export interface ComprehensiveIncomeTaxBrackets {
 
 export const COMPREHENSIVE_INCOME_TAX_BRACKETS_HISTORY: readonly ComprehensiveIncomeTaxBrackets[] = [
   {
-    fromYear: 2014, // ~2020: 7구간
+    fromYear: 2014, // ~2016: 5구간 (1.5억 초과 38%)
+    brackets: [
+      { max: 12_000_000,    rate: 0.06, deduction: 0          },
+      { max: 46_000_000,    rate: 0.15, deduction: 1_080_000  },
+      { max: 88_000_000,    rate: 0.24, deduction: 5_220_000  },
+      { max: 150_000_000,   rate: 0.35, deduction: 14_900_000 },
+      { max: null,          rate: 0.38, deduction: 19_400_000 },
+    ],
+  },
+  {
+    fromYear: 2017, // 6구간 (5억 초과 40%)
+    brackets: [
+      { max: 12_000_000,    rate: 0.06, deduction: 0          },
+      { max: 46_000_000,    rate: 0.15, deduction: 1_080_000  },
+      { max: 88_000_000,    rate: 0.24, deduction: 5_220_000  },
+      { max: 150_000_000,   rate: 0.35, deduction: 14_900_000 },
+      { max: 500_000_000,   rate: 0.38, deduction: 19_400_000 },
+      { max: null,          rate: 0.40, deduction: 29_400_000 },
+    ],
+  },
+  {
+    fromYear: 2018, // ~2020: 7구간 (3억 초과 40% · 5억 초과 42%)
     brackets: [
       { max: 12_000_000,    rate: 0.06, deduction: 0          },
       { max: 46_000_000,    rate: 0.15, deduction: 1_080_000  },
@@ -193,7 +283,7 @@ export const COMPREHENSIVE_INCOME_TAX_BRACKETS_HISTORY: readonly ComprehensiveIn
     ],
   },
   {
-    fromYear: 2021, // ~현행: 8구간 (10억 초과 45%)
+    fromYear: 2021, // ~2022: 8구간 (10억 초과 45%)
     brackets: [
       { max: 12_000_000,    rate: 0.06, deduction: 0          },
       { max: 46_000_000,    rate: 0.15, deduction: 1_080_000  },
@@ -203,6 +293,19 @@ export const COMPREHENSIVE_INCOME_TAX_BRACKETS_HISTORY: readonly ComprehensiveIn
       { max: 500_000_000,   rate: 0.40, deduction: 25_400_000 },
       { max: 1_000_000_000, rate: 0.42, deduction: 35_400_000 },
       { max: null,          rate: 0.45, deduction: 65_400_000 },
+    ],
+  },
+  {
+    fromYear: 2023, // ~현행: 8구간 (하위 구간 1,400만·5,000만)
+    brackets: [
+      { max: 14_000_000,    rate: 0.06, deduction: 0          },
+      { max: 50_000_000,    rate: 0.15, deduction: 1_260_000  },
+      { max: 88_000_000,    rate: 0.24, deduction: 5_760_000  },
+      { max: 150_000_000,   rate: 0.35, deduction: 15_440_000 },
+      { max: 300_000_000,   rate: 0.38, deduction: 19_940_000 },
+      { max: 500_000_000,   rate: 0.40, deduction: 25_940_000 },
+      { max: 1_000_000_000, rate: 0.42, deduction: 35_940_000 },
+      { max: null,          rate: 0.45, deduction: 65_940_000 },
     ],
   },
 ];

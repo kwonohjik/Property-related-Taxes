@@ -114,7 +114,10 @@ export interface ExcessDividendDetail {
 
   // 소득세 상당액 산정 내역
   incomeTaxMode: "undetermined" | "separate" | "comprehensive" | "exempt";
-  appliedRateTableSet: "6bracket_2018" | "7bracket_2024" | null;
+  appliedRateTableSet:
+    | "4bracket_2016" | "5bracket_2017" | "6bracket_2018" | "7bracket_2021" | "7bracket_2024" | null;
+  /** 율표를 적용한 2016.1.1.~3.20. 배당 — 시행규칙 부칙상 확인 필요 */
+  rateTableBeforeRuleEffective?: boolean;
   incomeTaxEquivalent: number; // 소득세 상당액 (원)
   comprehensiveMaxDetail?: {   // 종합과세 Max 계산 내역
     taxA: number;              // ⓐ과세표준×세율
@@ -143,7 +146,7 @@ export interface ExcessDividendDetail {
     };
   };
 
-  // 구법 산출세액공제 (2018~2020, giftTaxContext 제공 시)
+  // 구법 산출세액공제 (2016~2020, giftTaxContext 제공 시)
   legacyCredit?: {
     grossGiftTax: number;       // 비교 증여세 = 할증포함 산출세액 − §58 기납부세액공제
     /** §47② 10년 합산 내역 — 사전증여를 입력한 경우만 */
