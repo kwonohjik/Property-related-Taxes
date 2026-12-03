@@ -37,6 +37,12 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
     case "acquisition_fund_presumption":
       if (parseAmount(form.afAcquisitionValue) <= 0)
         return form.afSubType === "debt_repayment" ? "채무상환금액을 입력하세요" : "취득재산가액을 입력하세요";
+      if (form.afAgeBand) {
+        if (form.afSubType === "acquisition" && !form.afAssetClass) return "취득재산 구분(주택·기타재산)을 선택하세요";
+        if (!form.afPriorHouse) return "직전 10년 주택 취득가액 합계를 입력하세요 (없으면 0)";
+        if (!form.afPriorOther) return "직전 10년 기타재산 취득가액 합계를 입력하세요 (없으면 0)";
+        if (!form.afPriorDebt) return "직전 10년 채무상환금액 합계를 입력하세요 (없으면 0)";
+      }
       break;
     case "nominee_trust":
       if (form.ntValuationMode === "per_share") {

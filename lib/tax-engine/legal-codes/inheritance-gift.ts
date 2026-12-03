@@ -232,6 +232,10 @@ export const GIFT = {
   TRUST_BENEFIT_RATE: "상증칙 §19의2",
   // ── 증여로 보는 경우 (Phase 3: 추정·의제) ──
   ACQUISITION_FUND_PRESUMPTION: "상증법 §45",
+  /** 입증 부족액이 취득가액(상환금액) 20%·2억원 중 적은 금액에 미달하면 추정 제외 */
+  ACQUISITION_FUND_THRESHOLD: "상증령 §34①",
+  /** 연령·재산구분별 증여추정 배제기준 — 국세청 훈령(§45③·상증령 §34②의 「국세청장이 정하는 금액」) */
+  ACQUISITION_FUND_EXCLUSION_CRITERIA: "상증 사무처리규정 §42",
   NOMINEE_TRUST: "상증법 §45의2",
   /** 상증법 §60·§63 — 명의신탁 신주 증여재산가액 평가(증여일 현재, 발행가액·권리락 아님) */
   NOMINEE_TRUST_VALUATION: "상증법 §60·§63",

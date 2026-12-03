@@ -33,6 +33,7 @@ export type {
   ConvertibleBondInput,
   ConvertibleBondClause,
   AcquisitionFundPresumptionInput,
+  AcquisitionFundExclusionCheck,
   NomineeTrustInput,
   ShareholderDividend,
   ExcessDividendGiftTaxContext,
@@ -390,6 +391,8 @@ export interface DeemedGiftResult {
   appliedLawDate?: string;
   /** 임계 판정 근거 echo */
   thresholdEcho?: Record<string, number | boolean>;
+  /** §45 증여추정 배제기준(사무처리규정 §42) 판정 echo */
+  fundExclusion?: import("./acquisition-fund-exclusion").FundExclusionJudgment;
   /** §41의3 정산 방향 — taxation(과세)/refund(평가손실 환급)/none(기준미달). 미설정 시 일반 의제 */
   direction?: "taxation" | "refund" | "none";
   /** §41의3④ 단서·령§31의3⑥ 환급 대상액(=평가손실 (B+C)−A). direction==="refund"만 > 0 */
