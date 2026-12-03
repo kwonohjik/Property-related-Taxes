@@ -6,13 +6,15 @@ import type { DeemedGiftResult, ListingGainInput } from "./types";
 
 const ABSOLUTE_THRESHOLD = 300_000_000;
 
-/** 령§31의3⑤ 1주당 기업가치 실질증가이익 = (사업연도별 1주당 순손익 합계 ÷ 분모월수) × 곱수월수 (1월미만=1월). */
-function calcPerShareCorpGrowth(
+/**
+ * 령§31의3⑤ 1주당 기업가치 실질증가이익 = (사업연도별 1주당 순손익 합계 ÷ 분모월수) × 곱수월수 (1월미만=1월).
+ * 월평균을 먼저 절사하라는 규정이 없어 곱한 뒤 원 미만을 한 번만 절사한다. 화면 미리보기도 이 함수를 쓴다.
+ */
+export function calcPerShareCorpGrowth(
   a: NonNullable<ListingGainInput["corpGrowthAuto"]>,
 ): number {
   const denomMonths = Math.max(1, a.monthsBusinessStartToListingPrevDay);
-  const perMonth = Math.floor(a.totalNetIncomePerShare / denomMonths);
-  return perMonth * Math.max(1, a.monthsAcqToSettlement);
+  return safeMultiplyThenDivide(a.totalNetIncomePerShare, Math.max(1, a.monthsAcqToSettlement), denomMonths);
 }
 
 /**

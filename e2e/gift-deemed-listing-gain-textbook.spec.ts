@@ -42,3 +42,27 @@ test("§41의3 교재 사례(2) — 월수 산식 자동계산 27,000 → 증여
   await expect(result.getByRole("row").filter({ hasText: "1주당 이익" })).toContainText("13,000");
   await expect(result.getByRole("row").filter({ hasText: "기준금액" })).toContainText("300,000,000");
 });
+
+// 나누어떨어지지 않는 합계 — 월평균을 먼저 절사하지 않는다(31,000 ÷ 30 × 27 = 27,900). 화면 미리보기와 결과가 같아야 한다.
+test("§41의3 월수 산식 — 나누어떨어지지 않아도 미리보기·결과 27,900 → 605,000,000", async ({ page }) => {
+  await page.goto("/calc/gift-deemed");
+  await page.getByTestId("deemed-type-listing_gain").click();
+  const dialog = page.getByTestId("deemed-detail-dialog");
+  const giftDate = dialog.getByTestId("deemed-gift-date");
+  await giftDate.getByLabel("연도").fill("2021");
+  await giftDate.getByLabel("월").fill("7");
+  await giftDate.getByLabel("일", { exact: true }).fill("1");
+
+  await dialog.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("50000");
+  await dialog.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("10000");
+  await dialog.getByTestId("lg-corp-growth-mode-auto").click();
+  await dialog.getByLabel("사업연도별 1주당 순손익액 합계", { exact: true }).fill("31000");
+  await dialog.getByLabel("사업연도개시일~상장전일 월수", { exact: true }).fill("30");
+  await dialog.getByLabel("증여·취득일~정산기준일 월수", { exact: true }).fill("27");
+  await dialog.getByPlaceholder("증여·유상취득 주식수").fill("50000");
+  await expect(dialog.getByTestId("lg-corp-growth-echo")).toContainText("27,900");
+  await page.getByTestId("deemed-detail-confirm").click();
+  await page.getByTestId("deemed-calc-btn").click();
+
+  await expect(page.getByTestId("deemed-result-value")).toContainText("605,000,000");
+});
