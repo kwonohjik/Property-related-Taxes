@@ -11,6 +11,7 @@ import type { DeemedFormState } from "./shared";
 import { CI_SHARES_LABEL, ciSharesHint, ListedAvgAutoFetch, ALLOCATION_METHOD_OPTIONS, allocationMethodHint, type Props, type SetFn } from "./capital-forms-shared";
 import { THIRD_PARTY_UNDERWRITER_NOTE } from "./capital-forms-shared";
 import { statuteFixesShareholderStatus } from "@/lib/tax-engine/gift-deemed/taxpayer-gate";
+import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
 
 const CS_SECTION_TONE = {
   sky: { box: "border-sky-200 bg-sky-50/40 dark:bg-sky-950/40", badge: "bg-sky-200 text-sky-800", title: "text-sky-700 dark:text-sky-300" },
@@ -32,6 +33,7 @@ type CsKeys = {
   listedMarketAvg: keyof DeemedFormState;
   valuationEventDate: keyof DeemedFormState;
   allocationMethod: keyof DeemedFormState;
+  hasRelated: keyof DeemedFormState;
 };
 
 /** 전환주식 한 시점(전환/발행)의 §29②1~5 산식 입력 구간 */
@@ -76,6 +78,7 @@ function CsNumericSection({
   underwriterPriceKey?: keyof DeemedFormState;
 }) {
   const t = CS_SECTION_TONE[tone];
+  const legId = keys.hasRelated === "csIssueHasRelated" ? "issue" : "conv";
   const v = (k: keyof DeemedFormState) => String(form[k]);
   const on = (k: keyof DeemedFormState) => (val: string) => set({ [k]: val } as Partial<DeemedFormState>);
   return (
@@ -148,6 +151,18 @@ function CsNumericSection({
           placeholder={`${ph} 시점 전후 각 2개월 종가평균 (원)`}
         />
       </ToggleCard>
+      {/* 시점별 특수관계(사용자 결정 2026-12-03) — 특수관계 인자가 있는 갈래에서만 토글을 둔다.
+          끄면 이 시점의 특수관계 전용 칸을 숨기고(값은 지우지 않는다) 엔진이 이 시점 이익을 0으로 본다. */}
+      {(needsRatio || needsLowDanmok) && (
+        <ToggleCard
+          lawLinks="상증법"
+          tone="violet"
+          checked={form[keys.hasRelated] !== false}
+          onCheckedChange={(val) => set({ [keys.hasRelated]: val } as Partial<DeemedFormState>)}
+          title={`${ph} 시점에 특수관계 있음`}
+          description={`이 시점의 사실로 판정합니다(상증령 §29②6호 가목·나목은 시점마다 제1호~제5호를 적용). 끄면 ${ph} 시점의 특수관계 의존 이익을 0으로 계산하고 아래 칸을 받지 않습니다.`}
+          data-testid={`cs-${legId}-has-related`}
+        >
       {needsRatio && (
         <>
           <CurrencyInput hideUnit label="특수관계인이 인수한 신주수" value={v(keys.relatedAcquired)} onChange={on(keys.relatedAcquired)} placeholder={`${ph} 특수관계인이 인수한 신주수`} />
@@ -162,6 +177,15 @@ function CsNumericSection({
           <CurrencyInput hideUnit label="증자 후 발행주식총수" value={v(keys.postTotal)} onChange={on(keys.postTotal)} placeholder={`${ph} 증자 후 발행주식총수`} />
         </>
       )}
+        </ToggleCard>
+      )}
+      {legId === "issue" && (needsRatio || needsLowDanmok) && form[keys.hasRelated] === false && (
+        <ToneCard tone="amber">
+          <p className="text-xs" data-testid="cs-issue-no-related-warning">
+            발행 시점을 특수관계 없음으로 두면 차감할 이익이 0이 되어 전환 시점 이익이 그대로 증여재산가액이 됩니다.
+          </p>
+        </ToneCard>
+      )}
     </div>
   );
 }
@@ -171,6 +195,8 @@ export function ConvertibleStockFields({ form, set }: Props) {
   const isHigh = form.csDirection === "high";
   const needsRatio = isHigh; // 1-A — 고가 전 subType(가목 §29②3호 다목 포함)
   const needsLowDanmok = !isHigh && form.csSubType === "no_realloc"; // §29②2호 다목
+  // 시점별 특수관계 토글이 듣는 갈래 — 엔진과 같은 술어(needsRatio || needsLowDanmok와 같은 값)
+  const relationApplies = capitalBranchNeedsRelatedParty(form.csDirection, form.csSubType);
   const sharesLabel = CI_SHARES_LABEL[form.csDirection][form.csSubType];
   return (
     <ToneCard tone="rose" bodyClassName="space-y-3">
@@ -200,6 +226,11 @@ export function ConvertibleStockFields({ form, set }: Props) {
         ]}
       />
       <p className="text-xs text-muted-foreground">증여이익 = 전환 시점 이익 − 발행 시점 이익 (음수면 0)</p>
+      {!relationApplies && (
+        <p className="text-xs text-muted-foreground" data-testid="cs-relation-na-note">
+          이 목은 특수관계 요건이 없어 시점별 특수관계 판정이 없습니다(「상증령」§29②1호).
+        </p>
+      )}
       <CsNumericSection
         form={form}
         set={set}
@@ -231,6 +262,7 @@ export function ConvertibleStockFields({ form, set }: Props) {
           listedMarketAvg: "csConvListedMarketAvg",
           valuationEventDate: "csConvValuationEventDate",
           allocationMethod: "csConvAllocationMethod",
+          hasRelated: "csConvHasRelated",
         }}
       />
       <CsNumericSection
@@ -266,6 +298,7 @@ export function ConvertibleStockFields({ form, set }: Props) {
           listedMarketAvg: "csIssueListedMarketAvg",
           valuationEventDate: "csIssueValuationEventDate",
           allocationMethod: "csIssueAllocationMethod",
+          hasRelated: "csIssueHasRelated",
         }}
       />
       {/*

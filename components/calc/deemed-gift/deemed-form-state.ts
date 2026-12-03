@@ -265,6 +265,7 @@ export interface DeemedFormState extends DeemedPhase3Fields {
   csConvPostHeldShares: string; // 전환 시점 저가 나목 §29②2호 다목 분자
   csConvPostTotalShares: string; // 전환 시점 저가 나목 §29②2호 다목 분모
   csConvIsListed: boolean; // 전환 시점 주권상장법인등 (§29②6 → §29②1~5 상속)
+  csConvHasRelated: boolean; // 전환 시점 특수관계 있음 — 저가 나목·고가 전부에서만 의미(capitalBranchNeedsRelatedParty)
   csConvListedMarketAvg: string;
   csIssuePrePrice: string;
   csIssuePreShares: string;
@@ -278,6 +279,7 @@ export interface DeemedFormState extends DeemedPhase3Fields {
   csIssuePostHeldShares: string; // 발행 시점 저가 나목 §29②2호 다목 분자
   csIssuePostTotalShares: string; // 발행 시점 저가 나목 §29②2호 다목 분모
   csIssueIsListed: boolean; // 발행 시점 주권상장법인등
+  csIssueHasRelated: boolean; // 발행 시점 특수관계 있음 — 위와 같다
   csIssueListedMarketAvg: string;
   csStockCode: string; // 키움 자동조회용 종목코드 (양 시점 공용 — 같은 법인)
   // 「상증령」§52의2② 사유발생일은 **시점별**이다 — 평가기준일이 다르므로 전후 2개월 창도 다르다 (UI 전용·선택)
@@ -474,6 +476,7 @@ export const INITIAL_DEEMED: DeemedFormState = {
   csConvPostHeldShares: "",
   csConvPostTotalShares: "",
   csConvIsListed: false,
+  csConvHasRelated: true,
   csConvListedMarketAvg: "",
   csIssuePrePrice: "",
   csIssuePreShares: "",
@@ -487,6 +490,7 @@ export const INITIAL_DEEMED: DeemedFormState = {
   csIssuePostHeldShares: "",
   csIssuePostTotalShares: "",
   csIssueIsListed: false,
+  csIssueHasRelated: true,
   csIssueListedMarketAvg: "",
   csStockCode: "",
   csConvValuationEventDate: "",
