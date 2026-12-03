@@ -57,7 +57,7 @@ NA-1은 2003 회차가 1998분을 합산했다는 가정(V-2)이고, 1998·2003 
 ## 법령 근거와 상수
 
 - `GIFT.NOMINEE_TRUST_AGGREGATION_BEFORE_2019`(`legal-codes/inheritance-gift.ts:247`), `GIFT.TAX_BASE`(:84), `GIFT.AGGREGATION_SAME_PERSON`.
-- 신규 `GIFT.AGGREGATION_PERIOD_BEFORE_1999 = "구 상증법 부칙(1998.12.28. 개정) 제4항"` 형태. 법률 제5582호의 공포일은 이번에 확인하지 않았으므로 **문구는 Do에서 본문 대조 후 확정**(확인 필요). 「(법률 제N호…)」 괄호 표기 금지. manifest/`coverage.ts` 「구 상증법」 항목 등록 + `npm run verify:legal`.
+- 신규 `GIFT.AGGREGATION_PERIOD_BEFORE_1999 = "상증법 법률 제5582호 부칙 ④"`. 본문은 Do 착수 전 KoreanLaw MCP로 확인(2026-12-03): 부칙 <제5582호, 1998.12.28> ④(합산기간연장에 따른 경과조치)는 §13①·§14①3호·§47②·**§53①**의 합산기간을 함께 정하고, 시행 1999.1.1. 부칙은 조문 API 대상이 아니라 `coverage.ts` 「상증법 법률」(UNVERIFIABLE) 항목에 근거를 추가했다. 1998.4.1. 시행본 §47②는 5년.
 
 ## 엔진 input / result
 
@@ -107,7 +107,7 @@ export function isNomineeGeneralStreamFiling(giftItems: NomineeItem[], giftDate:
 | 별지10호·12/18행 표 | 일반 스트림 값이 채워진다(현행 0). `computePriorGiftAddition`은 채무 0 전제에서 ㉓ = 사전증여 합 |
 | 결과 필드 | `aggregatedGiftValue`·`netCurrentGiftValue`가 0 → 가액. `aggregationExcludedDetail` 없음 |
 | **동시증여** | `gift-simultaneous.ts:117-121` — `netCurrentGiftValue`가 생겨 명의신탁이 §46①2호 풀에 들어가고 상대 건 공제가 줄어든다(모사: 9,000,000 → 9,750,000). **피어가 일반 스트림 명의신탁이면 `taxableValue: 0`**(기존 filter로 제외) |
-| **대납 gross-up** | `gift-tax-grossup.ts:79-80` — 현행 848,964,862 → 이동 후 1,115,688,511. 개정 전은 실제소유자(증여자)가 연대납세의무자(2015·2017 시행본, `gift-nominee-trust-era.ts` 헤더)이므로 연대 OFF 대납은 **차단**. 2004~2014 연대 조문은 확인 필요 |
+| **대납 gross-up** | `gift-tax-grossup.ts:79-80` — 현행 848,964,862 → 이동 후 1,115,688,511. 개정 전은 실제소유자(증여자)가 연대납세의무자(2004.1.1. 시행본 §4⑤ · 2015·2017 시행본)이므로 연대 OFF 대납은 **차단** |
 | 감정평가수수료·분납·가산세 | 산식 불변(base = 결정세액) |
 | 이력 → 사전증여 자동채움 | `prior-gift-lookup.ts:324` `giftAmount = grossGiftValue`, 과표·산출 = 합계 — 정합 |
 
@@ -122,7 +122,7 @@ export function isWithinSec47Window(priorGiftDate: string, ref: Date): boolean;
 
 `gift-prior-aggregation.ts` 적용 3곳:
 
-1. 합산 대상: 기존 10년 cutoff(`:175`)와 그룹 검사는 **그대로** 두고, 그룹 검사 뒤에 `!isWithinSec47Window(g, current)`면 경고 후 `continue`. #3913의 `otherGroupPriorGifts`(§53 후단 10년)를 바꾸지 않기 위한 순서다.
+1. 합산 대상: 기존 10년 cutoff·증여자 검사는 그대로 두고, `!isWithinSec47Window(g, current)`인 회차는 같은 그룹이면 `fiveYearExpired`에 담고 경고 후 `continue`, 다른 그룹이면 `otherGroupPriorGifts`에 담지 않는다. 사망 판정보다 앞이므로 `deceasedExcludedPriorGifts`·`belowThresholdExcludedAmount`에도 들어가지 않는다. 부칙 ④가 §53①의 합산기간도 정하므로 §53 후단 ⑧ 술어 3종(미달·타그룹 같은 호·사망)이 같은 창을 쓴다.
 2. R-6 `droppedSubPrior`(`:242-253`): `!isWithinSec47Window(g, current) && isWithinSec47Window(g, 직전회차일)` && 직전회차보다 이전 && 같은 그룹.
 3. 사망 안분 `deceasedDropped`(`:282-286`): `isWithinSec47Window(g, 직전회차일)`.
 
@@ -130,7 +130,7 @@ export function isWithinSec47Window(priorGiftDate: string, ref: Date): boolean;
 - 판결 경로: 매칭 2000·2001·2003 → 직전회차 2003의 5년 창에 1998-12-31 포함, 2004 창에는 없음 → drop-out → ⑭ = 5,392,498,000 − 1,070,414,000 = 4,322,084,000, 분자 = 8,644,168,000, §58② 한도 3,949,764,645가 공제액.
 - 사용자가 1998 회차를 지우면 R-6이 동작하지 않는다 → E-3의 exceeds 차단이 받는다.
 - §57: `totalAdditionalSurcharge`는 매칭 회차 합, 한도 분자는 보정된 `priorAddedTaxBase`(`gift-tax.ts:248-273`). §71 한도는 `priorAggregation.totalComputedTax`(보정 전) — 명의신탁에는 무관, 기존 동작.
-- 적용 범위(Q-2 확정): **전 증여**, **별도 커밋**(1999~2008년 금번 일반증여 결과가 바뀐다). `__tests__/{tax-engine,calc,lib}`에서 `giftDate: "199x"` 리터럴 grep 0건(날짜 생성식까지는 확인 안 함). 같은 그룹 1999 전 회차가 빠질 때 그 공제의 §53 후단 취급은 확인 필요(경고 문구에 명시). 상속 §13은 범위 밖.
+- 적용 범위(Q-2 확정): **전 증여**, **별도 커밋**(1999~2008년 금번 일반증여 결과가 바뀐다). `__tests__/{tax-engine,calc,lib}`에서 `giftDate: "199x"` 리터럴 grep 0건(날짜 생성식까지는 확인 안 함). 1999 전 회차 중 5년이 지난 것의 공제는 §53 후단 한도에도 넣지 않는다(부칙 ④ — 경고 문구에 명시). 상속 §13은 범위 밖.
 
 ## 3. V-3 C4 판별 (E-3)
 
@@ -247,7 +247,7 @@ export function nomineeAggregationGate(args: {
 | Q-3 | 혼합 신고 — **확정: 사전증여 유무와 무관하게 차단**. 다른 합산배제 분류와의 혼합까지 막는다. 2분 계산과 합산 계산 어느 쪽도 근거 미확인(NA-13) |
 | Q-4 | 지난 회차 누락(C12) — **확정: 차단** |
 | V-1·V-2 | 9원 차이 · 2003 회차의 1998분 합산 여부 |
-| V-4 | 부칙 상수 문구 · 2004~2014 연대납부 조문 · 1999 전 회차 공제의 §53 후단 취급 |
+| V-4 | 해소(2026-12-03): 부칙 상수·1999 전 회차 공제(부칙 ④ §53①) · 연대납부 조문(2004.1.1. 시행본 §4⑤, 2015·2017 시행본) |
 
 ## UI 통합 위임
 
