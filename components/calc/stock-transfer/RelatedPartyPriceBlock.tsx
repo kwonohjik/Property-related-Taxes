@@ -338,7 +338,7 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
             )}
             {!isSale && (
               <p className="text-xs text-slate-600 dark:text-slate-400">
-                위 취득가액 칸에는 실제 지급한 대가만 입력하세요. 증여재산가액은 계산할 때 더합니다.
+                위 취득가액 칸에는 실제 지급한 대가만 입력하세요. 증여재산가액은 계산할 때 더합니다. 이 자동 가산분을 아래 칸에 다시 넣지 마세요.
               </p>
             )}
           </>

@@ -12,6 +12,7 @@ import { z } from "zod";
 import { foreignStockInputSchema } from "./stock-transfer-foreign-schema";
 import { stockFamilyBusinessInputSchema } from "./stock-transfer-family-business-schema";
 import { stockRelatedPartyPriceShape } from "./stock-transfer-tax-schema-related-party-price";
+import { stockTaxedGiftAdjustmentSchema } from "./stock-transfer-tax-schema-taxed-gift";
 
 
 /**
@@ -333,6 +334,8 @@ export const stockTransferInputSchema = z.object({
   // ⑫ 상증법 §45의3~§45의5 증여의제이익 취득가액 가산(소득세법 시행령 §163⑩1호) — 범위·짝 판정은 엔진(`stock-deemed-profit-45-3.ts`)
   deemedProfit453: z.number().int().positive().optional(),
   deemedProfit453HeldShares: z.number().int().positive().optional(),
+  // ⑫ 과세받은 증여재산가액의 취득가액 가산·차감(소득세법 시행령 §163⑩1호) — 범위·값 판정은 `refineStockTaxedGift`
+  taxedGiftAdjustment: stockTaxedGiftAdjustmentSchema.optional(),
 
   // 의제취득일 전 매수 — 영 §176의2④ ② 「실가 + 생산자물가상승분」 (Z-1). 침묵 stripping 방지 명시 선언.
   preDeemedActualPricePerShare: z.number().min(0).optional(),

@@ -420,6 +420,12 @@ export type StockTransferInput = {
   /** 증여의제이익을 계산할 때(수혜법인 사업연도 말)의 보유 주식수 — 양도분 안분의 분모 */
   deemedProfit453HeldShares?: number;
 
+  /**
+   * 과세받은 증여재산가액의 취득가액 가산·차감 — 소득세법 시행령 §163⑩1호 (`stock-taxed-gift-163-10.ts`).
+   * §45의3~§45의5는 위 `deemedProfit453`이 맡는다. 범위(국내·매매/증여·실가·단건) 밖이면 엔진이 막는다.
+   */
+  taxedGiftAdjustment?: import("./stock-taxed-gift-163-10.types").TaxedGiftAdjustmentInput;
+
   // 양도가액 모드
   transferPriceMode: "actual" | "exchange";
   /**
@@ -1553,6 +1559,12 @@ export type StockTransferResult = {
     addition: number;
   };
 
+  /**
+   * [echo] 과세받은 증여재산가액의 취득가액 가산·차감(소득세법 시행령 §163⑩1호) — 입력이 있을 때만.
+   * `acquisitionPrice`는 가감 **후** 값이다(당회차분은 `ownAcquisitionPrice`).
+   */
+  taxedGiftAdjustmentDetail?: import("./stock-taxed-gift-163-10.types").TaxedGiftAdjustmentDetail;
+
   // 디버그·경고
   warnings: string[];
   appliedRules: Array<
@@ -1586,6 +1598,8 @@ export type StockTransferResult = {
     | "§163⑩취득가액가산"
     // 시행령 §163⑩1호 — 상증법 §45의3~§45의5 증여의제이익 중 양도분을 취득가액에 더함
     | "§163⑩1호증여의제이익가산"
+    // 시행령 §163⑩1호 — 과세받은 증여재산가액(또는 그 증·감액) 중 양도분을 취득가액에 더하거나 뺌
+    | "§163⑩1호증여재산가액가감"
     | "로트개별법"
     | "로트선입선출"
     | "로트이동평균"

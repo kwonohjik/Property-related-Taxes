@@ -23,6 +23,8 @@ import type {
   SpecificMatchingForm,
 } from "./calc-wizard-stock-types";
 import type { StockRelatedPartyFormSlice } from "./calc-wizard-stock-related-party";
+import type { TaxedGiftProvision } from "@/lib/tax-engine/stock-transfer/types/stock-taxed-gift-163-10.types";
+import type { TaxedGiftDirection } from "@/lib/tax-engine/stock-transfer/types/stock-taxed-gift-163-10.types";
 
 // ============================================================
 // 폼 상태 타입 (① 동기화 지점)
@@ -241,6 +243,14 @@ export interface StockTransferFormData extends StockRelatedPartyFormSlice {
   deemedProfit453On: boolean;          // 3중 패턴 default: false
   deemedProfit453: string;             // 원 — 이 주식으로 과세받은 증여의제이익
   deemedProfit453HeldShares: string;   // 주 — 증여의제이익 계산 당시 보유 주식수
+
+  // ── 과세받은 증여재산가액 취득가액 가산·차감 (소득세법 시행령 §163⑩1호) ──
+  //    노출·전송 = `lib/calc/stock-transfer-tax-api-taxed-gift.ts` · ⑤⑥⑧ = `lib/calc/stock-taxed-gift-163-10-form.ts`
+  taxedGiftOn: boolean;                                // 3중 패턴 default: false
+  taxedGiftProvision: "" | TaxedGiftProvision;         // 적용 조문 — 미선택("") 시작, ⑧이 차단
+  taxedGiftDirection: TaxedGiftDirection;              // 3중 패턴 default: "add"
+  taxedGiftAmount: string;                             // 원 — 과세받은 증여재산가액(또는 그 증·감액) 총액
+  taxedGiftTargetShares: string;                       // 주 — 그 과세 대상 주식수(자동 채움 없음)
 
   // ── 환산 — 상장 (1개월 종가평균) ──
   transferDatePriceAvg1Month: string;    // 양도일 직전 1개월 평균 (원) — 환산 분모 (영 §176의2②1호)

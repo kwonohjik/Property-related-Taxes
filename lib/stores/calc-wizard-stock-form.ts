@@ -128,6 +128,12 @@ export function createInitialStockFormData(): StockTransferFormData {
     deemedProfit453On: false,
     deemedProfit453: "",
     deemedProfit453HeldShares: "",
+    // 과세받은 증여재산가액 가산·차감 (영 §163⑩1호)
+    taxedGiftOn: false,
+    taxedGiftProvision: "",
+    taxedGiftDirection: "add",           // 3중 패턴 default
+    taxedGiftAmount: "",
+    taxedGiftTargetShares: "",
     // 의제취득일 전 매수 (영 §176의2④ — Z-1)
     preDeemedActualPricePerShare: "",
     preDeemedPpiRatio: "",
