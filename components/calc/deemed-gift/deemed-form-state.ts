@@ -240,7 +240,7 @@ export interface DeemedFormState extends DeemedPhase3Fields {
   // §40 보완 — 교부주식수 분리·상장 Min/Max·양도 cap·자동계산 모드
   cbCreditedShares: string; // 교부받은 주식수(초과분; 미입력=증가주식수)
   cbIsListed: boolean; // 주권상장법인 (§30⑤1 Min/Max 단서)
-  cbListedMarketAvg: string; // 전환일 전후 2개월 종가평균(㉠)
+  cbListedMarketAvg: string; // 전환일 이후 2개월 종가평균(㉠)
   cbTransferGainForCap: string; // 전환가능기간 전환사채 양도차익(양도 cap §30①2 단서)
   cbAutoInterestLoss: boolean; // 이자손실분 자동계산(PV §10의2) 모드
   cbBondMaturity: string; // 만기상환금액(원금)

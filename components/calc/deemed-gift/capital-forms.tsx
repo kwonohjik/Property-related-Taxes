@@ -597,7 +597,7 @@ export function ConvertibleBondFields({ form, set }: Props) {
                 : "가·나·다목: 종가평균과 이론주가 중 작은 금액"
             }
           >
-            <CurrencyInput label="전환일 전후 2개월 종가평균" value={form.cbListedMarketAvg} onChange={(v) => set({ cbListedMarketAvg: v })} />
+            <CurrencyInput label="전환일 이후 2개월 종가평균" value={form.cbListedMarketAvg} onChange={(v) => set({ cbListedMarketAvg: v })} />
           </ToggleCard>
         </>
       )}
