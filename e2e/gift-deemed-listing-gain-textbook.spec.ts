@@ -1,0 +1,44 @@
+import { test, expect } from "@playwright/test";
+
+/**
+ * E2E: 교재 계산사례 「주식 등의 상장 등에 따른 이익의 증여」 (2) — 「상증법」§41의3, 「상증령」§31의3⑤ 자동계산.
+ * 증여일 2021.7.1 · 1주당 증여재산가액 10,000 · 50,000주 · 정산기준일(2023.9.30) 평가액 50,000.
+ * 1주당 기업가치 실질증가이익 = (10,000 + 15,000 + 5,000) ÷ 30개월 × 27개월 = 27,000.
+ * 증여이익 = (50,000 − 10,000 − 27,000) × 50,000 = 650,000,000 ≥ 기준금액 min(555,000,000, 3억) = 3억.
+ */
+test("§41의3 교재 사례(2) — 월수 산식 자동계산 27,000 → 증여이익 650,000,000", async ({ page }) => {
+  await page.goto("/calc/gift-deemed");
+  await page.getByTestId("deemed-type-listing_gain").click();
+  const dialog = page.getByTestId("deemed-detail-dialog");
+  const giftDate = dialog.getByTestId("deemed-gift-date");
+  await giftDate.getByLabel("연도").fill("2021");
+  await giftDate.getByLabel("월").fill("7");
+  await giftDate.getByLabel("일", { exact: true }).fill("1");
+
+  await dialog.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("50000");
+  await dialog.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("10000");
+  await dialog.getByTestId("lg-corp-growth-mode-auto").click();
+  await dialog.getByLabel("사업연도별 1주당 순손익액 합계", { exact: true }).fill("30000");
+  await dialog.getByLabel("사업연도개시일~상장전일 월수", { exact: true }).fill("30");
+  await dialog.getByLabel("증여·취득일~정산기준일 월수", { exact: true }).fill("27");
+  await dialog.getByPlaceholder("증여·유상취득 주식수").fill("50000");
+  await expect(dialog.getByTestId("lg-corp-growth-echo")).toContainText("27,000");
+  await page.getByTestId("deemed-detail-confirm").click();
+
+  const request = page.waitForRequest((r) => r.url().includes("/api/calc/") && r.method() === "POST");
+  await page.getByTestId("deemed-calc-btn").click();
+  expect((await request).postDataJSON()).toMatchObject({
+    type: "listing_gain",
+    corpGrowthAuto: {
+      totalNetIncomePerShare: 30_000,
+      monthsBusinessStartToListingPrevDay: 30,
+      monthsAcqToSettlement: 27,
+    },
+  });
+
+  await expect(page.getByTestId("deemed-result-value")).toContainText("650,000,000");
+  const result = page.getByTestId("deemed-result");
+  await expect(result.getByRole("row").filter({ hasText: "1주당 기업가치 실질증가이익" })).toContainText("27,000");
+  await expect(result.getByRole("row").filter({ hasText: "1주당 이익" })).toContainText("13,000");
+  await expect(result.getByRole("row").filter({ hasText: "기준금액" })).toContainText("300,000,000");
+});
