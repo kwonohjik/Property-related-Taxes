@@ -171,7 +171,7 @@ export function apportionAcquisitionPrice(
   asset: MixedUseAssetInput,
   acqDerived: MixedUseDerivedAreas,
   acqStdOverride?: { housingStd?: number; commercialStd?: number },
-): { housingRatio: number; housingAcqPrice: number; commercialAcqPrice: number } {
+): { housingRatio: number; housingAcqPrice: number; commercialAcqPrice: number; housingStd: number; commercialStd: number } {
   const housingStd = acqStdOverride?.housingStd ?? (asset.acquisitionStandardPrice.housingPrice ?? 0);
   const commercialLandStd = multiplyByArea(asset.acquisitionStandardPrice.landPricePerSqm, acqDerived.commercialLandArea);
   const commercialStd =
@@ -188,6 +188,8 @@ export function apportionAcquisitionPrice(
     housingRatio,
     housingAcqPrice,
     commercialAcqPrice: totalAcqPrice - housingAcqPrice, // 잔액 흡수
+    housingStd,
+    commercialStd,
   };
 }
 
