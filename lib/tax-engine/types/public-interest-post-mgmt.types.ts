@@ -566,6 +566,8 @@ export interface OperatingIncomeYear {
   income: number;
   /** 1년 이내 직접 공익목적사업 사용실적 (원) — 상증령 §38⑥ */
   usedAmount: number;
+  /** 이 사업연도 운용소득 중 불법행위·분실·도난으로 사용할 수 없게 된 금액 (원) — 상증령 §38⑨ */
+  excludedAmount?: number;
 }
 
 export interface PublicInterestPenaltyInput {
@@ -585,6 +587,8 @@ export interface PublicInterestPenaltyInput {
     usedWithin1y: number;
     /** 같은 기산점부터 **2년 이내** 사용실적 **누계**. */
     usedWithin2y: number;
+    /** 상증령 §38⑨ 차감액 (원) — 1년 판정과 2년 판정(누계)에서 뺄 금액을 따로 받는다 */
+    excluded?: { within1y: number; within2y: number };
   };
 
   /** §78⑨3호 — 의무지출(§48②7호). 해당 없으면 생략. */
@@ -618,6 +622,8 @@ export interface PublicInterestPenaltyInput {
      * 공익목적사업 개시 후 5년이 지난 경우, 2024-01-01 이후 개시한 사업연도부터(상증령 §38⑲).
      */
     priorUsedForAverage?: number[];
+    /** 「출연받은 재산의 가액」 중 불법행위·분실·도난으로 사용할 수 없게 된 금액 (원) — 상증령 §38⑨ */
+    excludedAmount?: number;
   };
 }
 
@@ -634,6 +640,8 @@ export interface OperatingIncomeRow {
   incomeYearStart: string;
   /** 음수를 0으로 본 운용소득 */
   income: number;
+  /** §38⑨ 차감액 — 사용기준금액은 `income − excluded`에 비율을 곱한 값 */
+  excluded: number;
   usePercent: OperatingUsePercent;
   /** 사용기준금액 */
   threshold: number;
@@ -675,6 +683,9 @@ export interface PublicInterestPenaltyResult {
     penalty2y: number;
     /** penalty1y + penalty2y. */
     penalty: number;
+    /** §38⑨ 차감액 — 각 기준금액은 매각대금에서 이 금액을 뺀 뒤 계산했다 */
+    excluded1y: number;
+    excluded2y: number;
   };
   /** §78⑨3호 — 의무지출. */
   mandatoryDistribution?: PenaltyClauseResult & {
@@ -682,6 +693,8 @@ export interface PublicInterestPenaltyResult {
     rateNumer: number;
     /** 가산세율 — 10 또는 200 (%). */
     penaltyRatePercent: number;
+    /** §38⑨ 차감액 — 기준금액은 출연받은 재산의 가액에서 뺀 뒤 계산했다 */
+    excluded: number;
     /** 5년 평균을 적용한 경우. `used`는 해당 사업연도 사용액과 `average` 중 큰 금액이다 */
     fiveYear?: { currentUsed: number; priorUsed: number[]; average: number };
   };

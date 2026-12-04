@@ -71,6 +71,21 @@ test.describe("공익법인 사후관리 가산세 (§78⑨)", () => {
     await expect(page.getByRole("switch", { name: /5년 평균으로도 계산/ })).toHaveCount(0);
   });
 
+  test("PN-E2E-15: 3호 §38⑨ 차감 — 가액 100억 − 20억 → 기준 8천만, 가산세 400만", async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await fillMandatory(page);
+    await page.getByRole("switch", { name: /출연재산 가액에서 §38⑨ 차감/ }).click();
+    await expect(page.getByTestId("pn-missing")).toContainText("§38⑨ 차감액을 입력하세요");
+    await page.getByTestId("pn-md-excluded").fill("20000000000");
+    await expect(page.getByTestId("pn-missing")).toContainText("클 수 없습니다");
+    await page.getByTestId("pn-md-excluded").fill("2000000000");
+    await calculate(page);
+
+    await expect(page.getByTestId("pn-total-penalty")).toHaveText(/4,000,000/);
+    await expect(page.getByTestId("pn-result")).toContainText("§38⑨ 차감 후");
+  });
+
   test("PN-E2E-1: 3호 — 100억 × 1% = 1억 기준, 사용 4천만 → 6천만 × 10%", async ({ page }) => {
     test.setTimeout(90_000);
     await open(page);

@@ -11,6 +11,7 @@ import {
   operatingUsePercent,
 } from "@/lib/tax-engine/deductions/public-interest-penalty-operating";
 import { AmountField } from "./AmountField";
+import { LOSS_EXCLUSION_DESCRIPTION } from "./LossExclusionFields";
 import type { OperatingForm, OperatingYearForm } from "./operating-income-form";
 
 function ratioText(startDate: string): string {
@@ -28,6 +29,7 @@ function YearFields({
   dateHint,
   incomeHint,
   usedHint,
+  showExcluded,
 }: {
   year: OperatingYearForm;
   onChange: (patch: Partial<OperatingYearForm>) => void;
@@ -37,6 +39,7 @@ function YearFields({
   dateHint?: string;
   incomeHint?: string;
   usedHint?: string;
+  showExcluded: boolean;
 }) {
   const labelId = `${idPrefix}-date-label`;
   return (
@@ -71,6 +74,15 @@ function YearFields({
         onChange={(v) => onChange({ used: v })}
         testId={idPrefix === "pn-op" ? "pn-operating-used" : `${idPrefix}-used`}
       />
+      {showExcluded && (
+        <AmountField
+          label={`${prefix}§38⑨ 차감액`}
+          hint="이 사업연도 운용소득 중 사용할 수 없게 된 금액 (없으면 0)"
+          value={year.excluded}
+          onChange={(v) => onChange({ excluded: v })}
+          testId={`${idPrefix}-excluded`}
+        />
+      )}
     </div>
   );
 }
@@ -81,9 +93,20 @@ export function OperatingIncomeFields({ form, onChange }: { form: OperatingForm;
 
   return (
     <div className="space-y-3">
+      <ToggleCard
+        tone="amber"
+        variant="chip"
+        title="운용소득에서 §38⑨ 차감"
+        description={LOSS_EXCLUSION_DESCRIPTION}
+        checked={form.useExclusion}
+        onCheckedChange={(v) => onChange({ ...form, useExclusion: v })}
+        data-testid="pn-op-exclusion"
+      />
+
       <ToneCard tone="sky" sectionNum={1} title="해당 사업연도" bodyClassName="space-y-3">
         <YearFields
           year={form.current}
+          showExcluded={form.useExclusion}
           onChange={(patch) => onChange({ ...form, current: { ...form.current, ...patch } })}
           prefix=""
           idPrefix="pn-op"
@@ -105,7 +128,7 @@ export function OperatingIncomeFields({ form, onChange }: { form: OperatingForm;
       {form.useFiveYear &&
         form.prior.map((year, i) => (
           <ToneCard key={i} tone="sky" sectionNum={i + 2} title={`${i + 1}년 전 사업연도`} bodyClassName="space-y-3">
-            <YearFields year={year} onChange={(patch) => patchPrior(i, patch)} prefix={`${i + 1}년 전 `} idPrefix={`pn-op-prior-${i + 1}`} />
+            <YearFields year={year} showExcluded={form.useExclusion} onChange={(patch) => patchPrior(i, patch)} prefix={`${i + 1}년 전 `} idPrefix={`pn-op-prior-${i + 1}`} />
           </ToneCard>
         ))}
     </div>
