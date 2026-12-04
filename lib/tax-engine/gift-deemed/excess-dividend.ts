@@ -27,6 +27,8 @@ import type {
   ExcessDividendDetail,
   ShareholderDividend,
 } from "./types";
+import { aggregateExcessDividendIncomeTax } from "./excess-dividend-annual";
+import { excessDividendAnnualNotice } from "./excess-dividend-annual";
 
 const CURRENT_METHOD_FROM = new Date(EXCESS_DIVIDEND_CURRENT_METHOD_FROM);
 
@@ -137,7 +139,15 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
   }
 
   // ② 소득세 상당액 산정 (시행규칙 §10의3)
-  const incomeTaxResult = computeIncomeTaxEquivalent(input, excessDividendAmount, dividendDate);
+  const singleIncomeTax = computeIncomeTaxEquivalent(input, excessDividendAmount, dividendDate);
+  // §43② 소급 1년 합산(2020년 배당) — 율표 방식에서만 합산 금액의 율표값으로 바꾼다
+  const annual =
+    incomeTaxMode === "undetermined" && !targetIsForProfitCorp
+      ? aggregateExcessDividendIncomeTax(dividendDate, excessDividendAmount, input.giftTaxContext?.priorGifts)
+      : undefined;
+  const incomeTaxResult = annual
+    ? { ...singleIncomeTax, incomeTaxEquivalent: annual.incomeTaxEquivalent }
+    : singleIncomeTax;
 
   // ③ 시기 분기 — 현행(2021~) vs 구법(2016~2020)
   const isCurrentMethod = dividendDate >= CURRENT_METHOD_FROM;
@@ -197,6 +207,8 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
     incomeTaxEquivalent: incomeTaxResult.incomeTaxEquivalent,
     comprehensiveMaxDetail: incomeTaxResult.comprehensiveMaxDetail,
     taxMethod,
+    annualAggregation: annual?.aggregation,
+    annualAggregationNotice: targetIsForProfitCorp ? undefined : excessDividendAnnualNotice(dividendDate),
     settlement: settlementResult,
     legacyCredit: legacyCreditResult,
     // §47② 합산배제 안내는 소득세와의 비교로 §41의2가 빠질 때뿐(현행: 초과배당금액 ≤ 소득세 상당액 ·
@@ -210,8 +222,19 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
       amount: excessDividendAmount,
       lawRef: GIFT.EXCESS_DIVIDEND_AUTO_COMPUTE,
     },
+    ...(annual
+      ? [
+          {
+            label: `§43② 1년 합산 초과배당금액 (이전 ${annual.aggregation.priorCount}건 포함)`,
+            amount: annual.aggregation.combinedDividendAmount,
+            lawRef: GIFT.DUP_EXCLUSION_ANNUAL,
+          },
+          { label: "합산 초과배당금액의 소득세 상당액", amount: annual.aggregation.combinedIncomeTax, lawRef: GIFT.EXCESS_DIVIDEND_INCOME_TAX_RATE },
+          { label: "이전 회차에서 공제한 소득세 상당액", amount: annual.aggregation.priorCreditedIncomeTax, lawRef: GIFT.DUP_EXCLUSION_ANNUAL },
+        ]
+      : []),
     {
-      label: "소득세 상당액",
+      label: annual ? "소득세 상당액 (이번 회차분 = 합산분 − 이전 공제액)" : "소득세 상당액",
       amount: incomeTaxResult.incomeTaxEquivalent,
       lawRef: GIFT.EXCESS_DIVIDEND_INCOME_TAX_RATE,
     },

@@ -5,6 +5,8 @@
  */
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
+import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { isExcessDividendAnnualPrior } from "@/lib/tax-engine/gift-deemed/excess-dividend-annual";
 import type { EdPriorGiftRow } from "./deemed-form-rows";
 
 type Props = {
@@ -12,12 +14,14 @@ type Props = {
   onChange: (rows: EdPriorGiftRow[]) => void;
   /** 조부모 증여(세대생략) — 당시 §57 할증세액 칸을 보인다 */
   needsSurcharge: boolean;
+  /** 당해 배당 지급일 — §43② 1년 합산 칸의 노출 조건 */
+  dividendDate: string;
 };
 
 const BUTTON =
   "rounded-md border border-violet-300 dark:border-violet-800 bg-violet-50 dark:bg-violet-950/30 px-3 py-1 text-xs font-medium text-violet-800 dark:text-violet-200 hover:bg-violet-100/60";
 
-export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge }: Props) {
+export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge, dividendDate }: Props) {
   const update = (i: number, patch: Partial<EdPriorGiftRow>) =>
     onChange(rows.map((r, idx) => (idx === i ? { ...r, ...patch } : r)));
   const add = () =>
@@ -93,6 +97,23 @@ export function ExcessDividendPriorGiftRows({ rows, onChange, needsSurcharge }: 
               hint="없으면 0"
               data-testid={`ed-prior-surcharge-${i}`}
             />
+          )}
+          {isExcessDividendAnnualPrior(dividendDate, row.giftDate) && (
+            <ToggleCard
+              tone="violet"
+              checked={!!row.isExcessDividend}
+              onCheckedChange={(v) => update(i, { isExcessDividend: v })}
+              title="과세된 초과배당 (§43② 1년 합산)"
+              description="합산한 초과배당금액에 율표를 곱해 소득세 상당액을 구합니다. 증여재산가액에는 그 회차의 초과배당금액을 넣습니다"
+              data-testid={`ed-prior-excess-${i}`}
+            >
+              <CurrencyInput
+                label="당시 산출세액에서 공제한 소득세 상당액"
+                value={row.creditedIncomeTax ?? ""}
+                onChange={(v) => update(i, { creditedIncomeTax: v })}
+                data-testid={`ed-prior-credited-${i}`}
+              />
+            </ToggleCard>
           )}
         </div>
       ))}

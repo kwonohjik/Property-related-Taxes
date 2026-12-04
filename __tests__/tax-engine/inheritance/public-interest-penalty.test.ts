@@ -41,10 +41,14 @@ import { describe, it, expect } from "vitest";
 import { calcPublicInterestPenalty } from "@/lib/tax-engine/deductions/public-interest-penalty";
 import type { PublicInterestPenaltyInput } from "@/lib/tax-engine/types/public-interest-post-mgmt.types";
 
-const OPERATING: NonNullable<PublicInterestPenaltyInput["operatingIncome"]> = {
-  income: 100_000_000,
-  usedAmount: 60_000_000,
-};
+/** 2023 개시 사업연도(80%) · 5년 평균 미적용 */
+const operating = (income: number, usedAmount: number): NonNullable<PublicInterestPenaltyInput["operatingIncome"]> => ({
+  incomeYearStart: "2023-01-01",
+  income,
+  usedAmount,
+  fiveYearAverage: { applies: false },
+});
+const OPERATING = operating(100_000_000, 60_000_000);
 
 const SALE: NonNullable<PublicInterestPenaltyInput["saleProceeds"]> = {
   proceeds: 1_000_000_000,
@@ -59,7 +63,7 @@ const MANDATORY: NonNullable<PublicInterestPenaltyInput["mandatoryDistribution"]
   usedAmount: 40_000_000,
 };
 
-describe("PN-1 — §78⑨1호: 운용소득 사용기준금액(80%) 미달", () => {
+describe("PN-1 — §78⑨1호: 운용소득 사용기준금액(2023 개시 80%) 미달", () => {
   it("기준금액 = 운용소득 × 80% (상증령 §38⑤)", () => {
     const r = calcPublicInterestPenalty({ operatingIncome: OPERATING });
     expect(r.operatingIncome?.threshold).toBe(80_000_000);
@@ -75,7 +79,7 @@ describe("PN-1 — §78⑨1호: 운용소득 사용기준금액(80%) 미달", ()
 
   it("기준금액을 채우면 가산세가 없다", () => {
     const r = calcPublicInterestPenalty({
-      operatingIncome: { income: 100_000_000, usedAmount: 80_000_000 },
+      operatingIncome: operating(100_000_000, 80_000_000),
     });
     expect(r.operatingIncome?.shortfall).toBe(0);
     expect(r.operatingIncome?.penalty).toBe(0);
@@ -84,7 +88,7 @@ describe("PN-1 — §78⑨1호: 운용소득 사용기준금액(80%) 미달", ()
 
   it("운용소득이 음수면 0으로 본다 (서면-2021-법규법인-7926)", () => {
     const r = calcPublicInterestPenalty({
-      operatingIncome: { income: -50_000_000, usedAmount: 0 },
+      operatingIncome: operating(-50_000_000, 0),
     });
     expect(r.operatingIncome?.threshold).toBe(0);
     expect(r.operatingIncome?.penalty).toBe(0);
@@ -176,7 +180,7 @@ describe("PN-5 — ⭐ §78⑨ 후단: 1호와 3호는 **더 큰 금액**, 2호�
 
   it("1호가 더 크면 1호가 채택된다 (양성 대조군 — 방향이 고정돼 있지 않다)", () => {
     const r = calcPublicInterestPenalty({
-      operatingIncome: { income: 1_000_000_000, usedAmount: 0 }, // 기준 8억 → 8천만
+      operatingIncome: operating(1_000_000_000, 0), // 기준 8억 → 8천만
       mandatoryDistribution: MANDATORY, // 6백만
     });
     expect(r.clause1And3Applied).toBe("clause1");
@@ -212,7 +216,7 @@ describe("PN-6 — 증여세 규정이 가산세에 섞이지 않는다", () => 
   it("⭐ §55② 과세최저한(50만원)은 **증여세** 규정이라 가산세에는 적용되지 않는다", () => {
     // 미달 30만원 → 가산세 3만원. 증여세였다면 0이 됐을 구간이다.
     const r = calcPublicInterestPenalty({
-      operatingIncome: { income: 1_000_000, usedAmount: 500_000 },
+      operatingIncome: operating(1_000_000, 500_000),
     });
     expect(r.operatingIncome?.shortfall).toBe(300_000); // 80만 − 50만
     expect(r.operatingIncome?.penalty).toBe(30_000);

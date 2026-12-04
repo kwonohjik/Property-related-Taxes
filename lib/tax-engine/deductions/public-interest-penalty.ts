@@ -19,7 +19,7 @@
  * >  3. 제48조제2항제7호에 해당하는 경우: 기준금액에서 직접 공익목적사업에 사용한 금액을 차감한 금액
  *
  * **상증령 §80⑬⑭** — 1호 기준금액 = §38⑤ 사용기준금액 / 2호 기준금액 = §38⑦ 사용기준 상당액
- * **상증령 §38⑤** — 운용소득의 **100분의 80**
+ * **상증령 §38⑤** — 운용소득의 100분의 80(2022.1.1. 전 개시 사업연도 70) — `./public-interest-penalty-operating`
  * **상증령 §38⑦** — 과세기간·사업연도 종료일부터 **1년 이내 30%**, **2년 이내 60%**
  * **법 §48②7호** — 기준금액 = 「출연받은 재산의 가액」(상증령 §38⑱) × **1%**
  *   (§16②2호가목 공익법인등이 발행주식총수등의 **10% 초과** 보유 시 **3%**)
@@ -51,6 +51,7 @@
  */
 
 import { applyRateFraction } from "../tax-utils";
+import { calcOperatingIncomeClause } from "./public-interest-penalty-operating";
 import type {
   PenaltyClauseResult,
   PublicInterestPenaltyInput,
@@ -63,8 +64,6 @@ const PENALTY_RATE_DEFAULT = 10;
 /** §78⑨ 괄호 — §48②7호가목 공익법인등이 3호에 해당하는 경우 200%. */
 const PENALTY_RATE_CLAUSE_GA = 200;
 
-/** 상증령 §38⑤ — 운용소득 사용기준금액 비율. */
-const OPERATING_INCOME_USE_PERCENT = 80;
 /** 상증령 §38⑦ — 매각대금 1년·2년 사용기준 비율. */
 const SALE_USE_PERCENT_1Y = 30;
 const SALE_USE_PERCENT_2Y = 60;
@@ -88,31 +87,13 @@ export function calcPublicInterestPenalty(
   const steps: PublicInterestStep[] = [];
   const warnings: string[] = [];
 
-  // ── §78⑨1호 — 운용소득 (상증령 §38⑤·§80⑬) ──────────────────────────────────
+  // ── §78⑨1호 — 운용소득 (상증령 §38⑤⑥·§80⑬) ────────────────────────────────
   let operatingIncome: PublicInterestPenaltyResult["operatingIncome"];
   if (input.operatingIncome) {
-    // 운용소득이 음수면 0으로 본다 (국세청 서면-2021-법규법인-7926).
-    const income = nonNegative(input.operatingIncome.income);
-    const threshold = applyRateFraction(income, OPERATING_INCOME_USE_PERCENT, 100);
-    operatingIncome = clauseResult(
-      threshold,
-      nonNegative(input.operatingIncome.usedAmount),
-      PENALTY_RATE_DEFAULT,
-    );
-    steps.push({
-      label: "1호 운용소득 사용기준금액",
-      formula: `운용소득 ${income.toLocaleString()} × ${OPERATING_INCOME_USE_PERCENT}%`,
-      amount: threshold,
-      legalBasis: "상증령 §38⑤ · §80⑬",
-    });
-    steps.push({
-      label: "1호 가산세",
-      formula:
-        `(기준금액 ${threshold.toLocaleString()} − 사용실적 ${operatingIncome.used.toLocaleString()})` +
-        ` × ${PENALTY_RATE_DEFAULT}%`,
-      amount: operatingIncome.penalty,
-      legalBasis: "상증법 §78⑨1호",
-    });
+    const clause = calcOperatingIncomeClause(input.operatingIncome);
+    operatingIncome = clause.result;
+    steps.push(...clause.steps);
+    warnings.push(...clause.warnings);
   }
 
   // ── §78⑨2호 — 매각대금 (상증령 §38⑦·§80⑭) ─────────────────────────────────
@@ -224,6 +205,12 @@ export function calcPublicInterestPenalty(
     });
     warnings.push(
       "1호(운용소득)와 3호(의무지출)에 **동시에 해당**해 §78⑨ 후단에 따라 **더 큰 금액**만 부과했습니다(합산하지 않습니다).",
+    );
+  }
+
+  if (clause1And3Applied === "clause3" && p1 > 0) {
+    warnings.push(
+      "1호·3호 택일에서 3호가 채택됐습니다. 다음 사업연도 이월액은 신고서식(1호 미달액의 10% 차감) 기준으로 계산했으며, 택일 때의 이월액을 직접 다룬 해석은 확인하지 못했습니다.",
     );
   }
 

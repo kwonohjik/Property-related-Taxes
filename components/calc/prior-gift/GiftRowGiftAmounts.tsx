@@ -55,7 +55,8 @@ export function GiftRowTaxBaseBlock({
         onChange={(v) => {
           onBaseTouched();
           // 공제 범위 안 회차는 실제 0 — 빈칸만 미입력(undefined), "0"은 0으로 보존(⑧·⑫ 존재 요구)
-          set({ giftTaxBase: amountOrUndefined(v) });
+          // 직접 입력 = 자동 채움 표시 해제(같은 값을 다시 입력해도 「확인함」으로 본다 — ⑧ 자동 채움 게이트)
+          set({ giftTaxBase: amountOrUndefined(v), baseTaxPrefilled: undefined });
         }}
         hint="그 회차 신고서·결정 내역의 과세표준입니다. 그 회차가 더 이전 증여를 합산했으면 합산 후 누적 금액이며, 그 회차분만의 금액이 아닙니다."
       />
@@ -65,10 +66,15 @@ export function GiftRowTaxBaseBlock({
         value={gift.computedTax != null ? String(gift.computedTax) : ""}
         onChange={(v) => {
           onBaseTouched();
-          set({ computedTax: amountOrUndefined(v) });
+          set({ computedTax: amountOrUndefined(v), baseTaxPrefilled: undefined });
         }}
         hint="위 과세표준에 대한 산출세액입니다(세대생략 할증·세액공제 반영 전). 납부한 세액이 아닙니다."
       />
+      {gift.baseTaxPrefilled && (
+        <p className="text-caption text-emerald-700 dark:text-emerald-400">
+          🧮 자동 채움 — 이 회차 단독·현행 공제 한도 기준 추정입니다. 앞 회차와 합산 신고했다면 신고서의 ⑤·⑦로 고치세요.
+        </p>
+      )}
 
       {/* 조특법 §71 농지 감면 회차 — 금번 5년 1억 한도 누계용 */}
       <ToggleCard
