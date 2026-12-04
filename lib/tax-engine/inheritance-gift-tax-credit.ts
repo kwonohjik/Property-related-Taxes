@@ -530,7 +530,7 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
 
   // 1.2 구 §41의2② 초과배당 소득세 상당액 공제
   const dividend = excessDividend
-    ? resolveExcessDividendIncomeTaxCredit({ ...excessDividend, giftTaxAmount: Math.max(0, totalComputedTax - priorPaidCredit) })
+    ? resolveExcessDividendIncomeTaxCredit({ ...excessDividend, giftTaxAmount: Math.max(0, totalComputedTax - priorPaidCredit), generationSkipSurcharge })
     : { amount: 0, warning: undefined };
   const dividendIncomeTaxCredit = Math.min(dividend.amount, remainingTax);
   if (dividendIncomeTaxCredit > 0) {

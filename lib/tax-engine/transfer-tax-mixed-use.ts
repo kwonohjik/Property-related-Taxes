@@ -642,6 +642,9 @@ function calcMixedUseCore(
     splitMode: "post-2022",
     ...(necessaryExpenseProviso ? { necessaryExpenseProviso } : {}),
     apportionment,
+    ...(acqApportionment
+      ? { acquisitionApportionment: { totalAcqPrice: asset.acquisitionActualTotalPrice ?? 0, housingStd: acqApportionment.housingStd, commercialStd: acqApportionment.commercialStd } }
+      : {}),
     // 비과세 근거 echo — 결과 「근거:」 줄(`mixed-use-exempt-basis-row.plan.md`). 세액 불변.
     housingPart: { ...housingPart, ...(exemptBasis ? { exemptBasis } : {}), ...(article89ExceptionApplied ? { article89ExceptionApplied } : {}) },
     // 함께 양도 파트 카드는 서브엔진 `warnings`를 버린다 — ⑳·0061 고지를 판정 뒤 문형 그대로 넘긴다(D-72).

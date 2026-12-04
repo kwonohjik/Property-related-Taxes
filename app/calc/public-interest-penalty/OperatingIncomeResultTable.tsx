@@ -10,6 +10,7 @@ interface Column {
   title: string;
   sub: string;
   income: number;
+  excluded: number;
   threshold: number;
   used: number;
   diff: string;
@@ -27,6 +28,7 @@ function columnsOf(r: OperatingIncomeClauseResult): Column[] {
     title: i === 0 ? "해당 사업연도" : `${i}년 전`,
     sub: `${row.incomeYearStart} 개시 · ${row.usePercent}%`,
     income: row.income,
+    excluded: row.excluded,
     threshold: row.threshold,
     used: row.used,
     diff: diffText(row.threshold - row.used, row.used - row.threshold),
@@ -38,6 +40,7 @@ function columnsOf(r: OperatingIncomeClauseResult): Column[] {
       title: "5년 평균",
       sub: "",
       income: Math.floor(r.fiveYear.rows.reduce((sum, row) => sum + row.income, 0) / 5),
+      excluded: Math.floor(r.fiveYear.rows.reduce((sum, row) => sum + row.excluded, 0) / 5),
       threshold: Math.floor(thresholdTotal / 5),
       used: Math.floor(usedTotal / 5),
       diff: diffText(averageShortfall, Math.floor((usedTotal - thresholdTotal) / 5)),
@@ -55,8 +58,9 @@ function basisText(r: OperatingIncomeClauseResult): string {
     : "5년 평균 미달액이 없습니다 — 위반이 아닙니다";
 }
 
-const LINES: { key: "income" | "threshold" | "used" | "diff"; label: string }[] = [
+const LINES: { key: "income" | "excluded" | "threshold" | "used" | "diff"; label: string }[] = [
   { key: "income", label: "① 운용소득" },
+  { key: "excluded", label: "①에서 뺀 금액 (§38⑨)" },
   { key: "threshold", label: "② 사용기준금액" },
   { key: "used", label: "③ 1년 내 사용실적" },
   { key: "diff", label: "④ 과부족액" },
@@ -64,6 +68,8 @@ const LINES: { key: "income" | "threshold" | "used" | "diff"; label: string }[] 
 
 export function OperatingIncomeResultTable({ result }: { result: OperatingIncomeClauseResult }) {
   const columns = columnsOf(result);
+  const hasExclusion = columns.some((c) => c.excluded > 0);
+  const lines = LINES.filter((l) => l.key !== "excluded" || hasExclusion);
   return (
     <div className="rounded-lg border border-border bg-card p-4 space-y-3">
       <p className="text-sm font-semibold">운용소득 사용 명세 (상증칙 별지 제25호의4서식 1번 배열)</p>
@@ -81,7 +87,7 @@ export function OperatingIncomeResultTable({ result }: { result: OperatingIncome
             </tr>
           </thead>
           <tbody>
-            {LINES.map((line) => (
+            {lines.map((line) => (
               <tr key={line.key} className="border-b border-border">
                 <td className="py-1.5 pr-3 whitespace-nowrap">{line.label}</td>
                 {columns.map((c) => (

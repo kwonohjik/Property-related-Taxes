@@ -47,7 +47,7 @@ import {
 import { calcAggregationExcludedStream } from "./gift-aggregation-excluded-stream";
 import { applyFamilyBusinessAssetEquivalent } from "./gift-family-business-asset-equivalent";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_WARNING } from "./gift-family-business-asset-equivalent";
-import { formatBracketRate, TAX_BASE_MIN, type GiftTaxEngineOptions } from "./gift-tax-helpers";
+import { formatBracketRate, giftTaxBaseMinimum, type GiftTaxEngineOptions } from "./gift-tax-helpers";
 
 /**
  * 2-스트림 분리과세:
@@ -315,7 +315,7 @@ export function calcGiftTaxTwoStream(
     aggregatedOrdinaryValue - totalDeduction - appraisalFee.total,
   );
   const ordinaryTaxBase =
-    rawOrdinaryTaxBase < TAX_BASE_MIN ? 0 : rawOrdinaryTaxBase;
+    rawOrdinaryTaxBase < giftTaxBaseMinimum(input.giftDate) ? 0 : rawOrdinaryTaxBase;
   allBreakdown.push({
     label: "일반 스트림 과세표준",
     amount: ordinaryTaxBase,

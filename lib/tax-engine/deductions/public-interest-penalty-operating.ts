@@ -14,6 +14,7 @@
 import { EXEMPTION } from "../legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
 import { applyRateFraction } from "../tax-utils";
+import { applyLossExclusion, lossExclusionStep } from "./public-interest-loss-exclusion";
 import { parseISO } from "../utc-date";
 import type {
   OperatingIncomeClauseResult,
@@ -50,11 +51,13 @@ function toRow(year: OperatingIncomeYear): OperatingIncomeRow {
     throw new TaxCalculationError(TaxErrorCode.INVALID_DATE, "2001.1.1. 전에 개시한 사업연도는 계산하지 않습니다.");
   const income = nonNegative(year.income);
   const usePercent = operatingUsePercent(year.incomeYearStart);
+  const { excluded, net } = applyLossExclusion(income, year.excludedAmount, `${year.incomeYearStart} 개시 사업연도의 운용소득`);
   return {
     incomeYearStart: year.incomeYearStart,
     income,
+    excluded,
     usePercent,
-    threshold: applyRateFraction(income, usePercent, 100),
+    threshold: applyRateFraction(net, usePercent, 100),
     used: nonNegative(year.usedAmount),
   };
 }
@@ -87,11 +90,15 @@ export function calcOperatingIncomeClause(
   const carryForward = shortfall - penalty;
 
   const n = (v: number) => v.toLocaleString();
+  const exclusionSteps = (fiveYear ? fiveYear.rows : [current])
+    .filter((row) => row.excluded > 0)
+    .map((row) => lossExclusionStep(`1호 ${row.incomeYearStart} 개시 사업연도 운용소득`, row.income, row.excluded));
   const steps: PublicInterestStep[] = [
+    ...exclusionSteps,
     {
       label: "1호 운용소득 사용기준금액",
       formula:
-        `운용소득 ${n(current.income)} × ${current.usePercent}%` +
+        `운용소득 ${n(current.income - current.excluded)}${current.excluded > 0 ? "(§38⑨ 차감 후)" : ""} × ${current.usePercent}%` +
         (current.usePercent === 80 ? " (2022.1.1. 이후 개시 사업연도)" : " (2022.1.1. 전 개시 사업연도)"),
       amount: current.threshold,
       legalBasis: EXEMPTION.PUBLIC_INTEREST_USE_THRESHOLD,
@@ -128,10 +135,6 @@ export function calcOperatingIncomeClause(
   const warnings: string[] = [];
   if (!fiveYear)
     warnings.push("5년 평균(상증령 §38⑥)은 적용하지 않았습니다 — 사업개시 후 5년이 지났다면 선택할 수 있습니다.");
-  if (current.used < current.threshold || fiveYear)
-    warnings.push(
-      "불법행위(출연자 등의 행위는 제외)·분실·도난으로 사용할 수 없게 된 금액은 기준에서 빼야 합니다(상증령 §38⑨) — 이 계산에는 반영하지 않았습니다.",
-    );
 
   return {
     result: { ...current, shortfall, penalty, currentShortfall, fiveYear, basis, carryForward },

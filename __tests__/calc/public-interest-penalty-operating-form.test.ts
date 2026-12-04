@@ -1,10 +1,11 @@
 import { describe, it, expect } from "vitest";
 import { INITIAL_OPERATING_FORM, getOperatingMissing, toOperatingInput, type OperatingForm } from "@/app/calc/public-interest-penalty/operating-income-form";
 
-const y = (startDate: string, income = "100", used = "0") => ({ startDate, income, used });
+const y = (startDate: string, income = "100", used = "0", excluded = "") => ({ startDate, income, used, excluded });
 const five: OperatingForm = {
   current: y("2025-01-01"),
   useFiveYear: true,
+  useExclusion: false,
   prior: [y("2024-01-01"), y("2023-01-01"), y("2022-01-01"), y("2021-01-01")],
 };
 
@@ -29,6 +30,15 @@ describe("§78⑨1호 운용소득 폼 — 검증·변환", () => {
     const input = toOperatingInput(five);
     if (!input.fiveYearAverage.applies) throw new Error("applies");
     expect(input.fiveYearAverage.priorYears.map((x) => x.incomeYearStart)).toEqual(["2021-01-01", "2022-01-01", "2023-01-01", "2024-01-01"]);
+  });
+
+  it("§38⑨ 차감은 켰을 때만 요구·전송하고, 운용소득을 넘으면 막는다", () => {
+    expect(toOperatingInput({ ...five, current: y("2025-01-01", "100", "0", "30") }).excludedAmount).toBeUndefined();
+    const on = { ...five, useExclusion: true };
+    expect(getOperatingMissing(on)).toHaveLength(5);
+    const filled = { ...on, current: y("2025-01-01", "100", "0", "101"), prior: five.prior.map((p) => ({ ...p, excluded: "0" })) };
+    expect(getOperatingMissing(filled)).toEqual(["해당 사업연도: §38⑨ 차감액은 운용소득보다 클 수 없습니다"]);
+    expect(toOperatingInput({ ...filled, current: y("2025-01-01", "100", "0", "30") }).excludedAmount).toBe(30);
   });
 
   it("토글을 끄면 직전 연도를 보내지 않고, 음수 운용소득은 부호를 유지한다", () => {
