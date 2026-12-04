@@ -5,7 +5,7 @@
  *
  * 재재산-1454 해설 표 재현:
  *   ㉡ 합산 산출세액 − 직전 회차 산출세액 ㉠ = 농지분 산출세액 ㉣
- *   ㉤ 감면세액 = min(㉣, 5년 한도 잔여) / 누적 1억 한도(§71②)
+ *   ㉤ 감면세액 = min(㉣, 5년 한도 잔여) / 누적 1억 한도(조특법 §133 — 증여일 시행본 항, 엔진 echo `limitLawRef`)
  *   ㉮ 감면범위 = 농지가액 × ㉤ / ㉣ / ㉯ 초과분 = 농지가액 − ㉮ (일반 증여세 합산과세)
  *
  * 차감세액(§69 전) = ㉡ − §58 − ㉤. 결정세액(§69 후)은 본표 참조.
@@ -29,6 +29,8 @@ export function FarmlandReductionCard({ detail, computedTax, priorTaxCredit }: P
   // 차감세액(§69 전) = ㉡ − §58 − ㉤
   const reducedTax = computedTax - priorTaxCredit - detail.reductionAmount;
   const limitReached = detail.cumulative5yrReduction >= 100_000_000;
+  // 한도 조문 — 엔진이 증여일 시행본 항(②·③·④)을 고른다. 이 필드 도입 전 저장 결과는 항 없이 표시.
+  const limitLawRef = detail.limitLawRef ?? "조특법 §133";
 
   return (
     <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 space-y-3 dark:border-emerald-800 dark:bg-emerald-950/20">
@@ -37,7 +39,7 @@ export function FarmlandReductionCard({ detail, computedTax, priorTaxCredit }: P
       </h3>
       <p className="text-xs text-emerald-700 dark:text-emerald-400">
         합산 산출세액에서 직전 회차 농지 산출세액을 뺀 농지분 산출세액을 기준으로, 5년 합계 1억원
-        한도(§71②) 내에서 감면합니다. 한도 초과분 농지가액은 일반 증여재산과 합산과세됩니다.
+        한도({limitLawRef}) 내에서 감면합니다. 한도 초과분 농지가액은 일반 증여재산과 합산과세됩니다.
       </p>
 
       <div className="space-y-1.5 text-sm">
@@ -63,7 +65,7 @@ export function FarmlandReductionCard({ detail, computedTax, priorTaxCredit }: P
           <span className="font-mono tabular-nums">{formatKRW(detail.reductionLimitRemaining)}</span>
         </div>
         <div className="flex items-center justify-between px-3 py-2 font-semibold text-emerald-700 dark:text-emerald-300">
-          <span>농지 감면세액 ㉤ = ㉣과 잔여 중 작은 금액 · §71②</span>
+          <span>농지 감면세액 ㉤ = ㉣과 잔여 중 작은 금액 · {limitLawRef}</span>
           <span className="font-mono tabular-nums">{formatKRW(detail.reductionAmount)}</span>
         </div>
         <div
@@ -93,7 +95,7 @@ export function FarmlandReductionCard({ detail, computedTax, priorTaxCredit }: P
           />
         </div>
         <div className="flex items-center justify-between px-3 py-2">
-          <span>감면한도 초과분 농지가액 ㉯ (일반 증여세 합산과세) · §133②</span>
+          <span>감면한도 초과분 농지가액 ㉯ (일반 증여세 합산과세) · {limitLawRef}</span>
           <span className="font-mono tabular-nums">{formatKRW(detail.excessFarmlandValue)}</span>
         </div>
       </div>
