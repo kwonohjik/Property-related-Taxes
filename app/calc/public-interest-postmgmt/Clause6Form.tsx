@@ -18,6 +18,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { Button } from "@/components/ui/button";
 import { PublicInterestStepList } from "@/components/calc/shared/PublicInterestStepList";
+import { EmphasisText } from "@/components/calc/shared/EmphasisText";
 import { calcPublicInterestVotingRights } from "@/lib/tax-engine/deductions/public-interest-voting-rights";
 import type {
   PublicInterestVotingRightsInput,
@@ -170,7 +171,7 @@ export function Clause6Form() {
               </>
             ) : (
               <p className="text-caption" data-testid="pi6-non-applicable">
-                {result.nonApplicableReason}
+                <EmphasisText value={result.nonApplicableReason} />
               </p>
             )}
           </div>

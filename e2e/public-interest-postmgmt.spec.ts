@@ -351,6 +351,8 @@ test.describe("공익법인 출연주식 의결권 행사 (§48②6호)", () => 
     await expect(box).toBeVisible();
     await expect(box.getByText(/§48②6호 대상이 아닙니다/)).toBeVisible();
     await expect(page.getByTestId("pi6-non-applicable")).toContainText("나목");
+    await expect(page.getByTestId("pi6-non-applicable").locator("strong")).toHaveText("제외");
+    await expect(page.locator("body")).not.toContainText("**");
     // 세액 표시 자체가 사라진다
     await expect(page.getByTestId("pi6-gift-tax")).toHaveCount(0);
   });
@@ -555,6 +557,8 @@ test.describe("공익법인 주식등 취득 보유비율 초과 (§48②2호)",
     const box = page.getByTestId("pi2-result");
     await expect(box.getByText(/§48②2호 대상이 아닙니다/)).toBeVisible();
     await expect(page.getByTestId("pi2-non-applicable")).toContainText("제1호");
+    await expect(page.getByTestId("pi2-non-applicable").locator("strong")).toHaveText("제1호");
+    await expect(page.locator("body")).not.toContainText("**");
     await expect(page.getByTestId("pi2-gift-tax")).toHaveCount(0);
   });
 

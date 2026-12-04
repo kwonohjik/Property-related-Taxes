@@ -9,6 +9,7 @@
  */
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { EmphasisText } from "@/components/calc/shared/EmphasisText";
 import type { PublicInterestStep } from "@/lib/tax-engine/types/public-interest-post-mgmt.types";
 import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 
@@ -28,7 +29,14 @@ export function PublicInterestStepList({
             <span className="text-muted-foreground">
               {s.label}
               <span className="ml-1 text-micro text-blue-700 dark:text-blue-300">{s.legalBasis}</span>
-              <span className="block text-caption"><FormulaText value={s.formula} /></span>
+              <span className="block text-caption">
+                {/* 사유 문장이 산식 자리에 오는 단계가 있다 — 강조가 든 문장은 분수 치환 대상이 아니다 */}
+                {s.formula.includes("**") ? (
+                  <EmphasisText value={s.formula} />
+                ) : (
+                  <FormulaText value={s.formula} />
+                )}
+              </span>
             </span>
             {s.amount > 0 && (
               <span className="tabular-nums font-medium whitespace-nowrap">
@@ -43,7 +51,7 @@ export function PublicInterestStepList({
         <div className="rounded-md border border-amber-200 bg-amber-50/40 p-3 space-y-1 dark:bg-amber-950/40">
           {warnings.map((w, i) => (
             <p key={i} className="text-caption text-amber-800 dark:text-amber-200">
-              · {w}
+              · <EmphasisText value={w} />
             </p>
           ))}
         </div>

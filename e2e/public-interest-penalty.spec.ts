@@ -50,6 +50,16 @@ async function fillMandatory(page: Page, year = "2024") {
 }
 
 test.describe("공익법인 사후관리 가산세 (§78⑨)", () => {
+  test("PN-E2E-12: 경고 문구의 강조는 별표가 아니라 굵은 글씨로 보인다", async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await fillMandatory(page);
+    await calculate(page);
+
+    await expect(page.locator("strong", { hasText: "증여세" }).first()).toBeVisible();
+    await expect(page.locator("body")).not.toContainText("**");
+  });
+
   test("PN-E2E-1: 3호 — 100억 × 1% = 1억 기준, 사용 4천만 → 6천만 × 10%", async ({ page }) => {
     test.setTimeout(90_000);
     await open(page);
