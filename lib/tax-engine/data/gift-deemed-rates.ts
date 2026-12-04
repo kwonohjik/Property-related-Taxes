@@ -6,6 +6,8 @@
  * ⚠️ Do 단계 KoreanLaw·기재부고시 교차검증 대상: 2001~2010 구간 율, §37 시행규칙 환산율.
  */
 
+import { applyRate } from "../tax-utils";
+
 export interface RateFraction {
   numer: number;
   denom: number;
@@ -191,7 +193,7 @@ export function applyExcessDividendRateTable(
   // 오름차순 정렬 전제 — 첫 번째 매칭 구간 선택
   const bracket = table.find((b) => b.max === null || amount <= b.max) ?? table[table.length - 1];
   const excess = amount - bracket.threshold;
-  const excessTax = Math.floor(excess * bracket.rate);
+  const excessTax = applyRate(excess, bracket.rate);
   return bracket.base + excessTax;
 }
 
