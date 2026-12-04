@@ -39,6 +39,7 @@ import {
   type PriorGiftCandidate,
   type LookupWarning,
 } from "@/lib/calc/prior-gift-lookup";
+import { TEN_YEAR_PERIOD_FROM } from "@/lib/tax-engine/gift-prior-aggregation";
 import type {
   GiftDonorRelation,
   PriorGift,
@@ -346,6 +347,7 @@ export function PriorGiftHistoryModal({
               </div>
               <div className="text-sky-700 dark:text-sky-400">
                 필터: 10년 이내 ({tenYearsAgo} 이후) + 동일 수증자(=의뢰인)
+                {tenYearsAgo < TEN_YEAR_PERIOD_FROM && " · 1999.1.1. 전 증여분은 5년 이내"}
               </div>
             </>
           )}

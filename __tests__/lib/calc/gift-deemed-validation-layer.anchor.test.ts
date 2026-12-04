@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { HIGH_DANMOK_DENOM_FLOOR_MESSAGE } from "@/lib/validators/gift-deemed-required-gates";
 
 import { validateDeemedInput } from "@/lib/calc/gift-deemed-validate";
 import { deemedGiftInputSchema } from "@/lib/validators/gift-deemed-input";
@@ -133,7 +134,7 @@ describe("[3-B] 고가 비율 가중 — 분자 가드와 분자 ≤ 분모 상�
 describe("[VL-B6] 고가 나목 분모 하한 — 교재 사례5 오입력", () => {
   const case5 = { ...ciBase, ciDirection: "high" as const, ciSubType: "no_realloc" as const, ciNewPrice: "30000",
     ciIssuedShares: "60000", ciForfeitedShares: "30000", ciRelatedAcquiredShares: "60000", ciRatioDenomShares: "100000" };
-  const MSG = "분모(균등증자 가정 증자 주식총수)는 증자 주식수와 포기한 주주의 실권주수를 더한 수보다 작을 수 없습니다";
+  const MSG = HIGH_DANMOK_DENOM_FLOOR_MESSAGE; // ⑧·⑫ 공용 상수(2026-12-03 혼합 재배정 안내 추가)
   const zodCase5 = { type: "capital_increase", direction: "high", subType: "no_realloc", preIssuePrice: 10_000, preIssueShares: 100_000,
     newSharePrice: 30_000, issuedShares: 60_000, forfeitedShares: 30_000, relatedAcquiredShares: 60_000, ratioDenomShares: 100_000, giftDate: "2025-07-01" };
   const zodMsgs = (v: object) => {

@@ -11,6 +11,8 @@
 
 import { useMemo, useState } from "react";
 import { PriorGiftHistoryModal } from "@/components/calc/gift/PriorGiftHistoryModal";
+import { NomineePriorScopeHint } from "@/components/calc/gift/NomineeAggregationNotices";
+import { NomineePriorInputGuide } from "@/components/calc/gift/NomineeAggregationNotices";
 import { Button } from "@/components/ui/button";
 import { GiftRowEditor } from "@/components/calc/prior-gift/GiftRowEditor";
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
@@ -61,6 +63,11 @@ export interface PriorGiftInputProps {
    * 영리법인 Heir 존재 시 InheritanceTaxForm 에서 자동 true.
    */
   allowCorporateImport?: boolean;
+  /**
+   * 증여세 모드 — 금번 신고가 2004~2018 명의신탁 증여의제만인 일반 스트림. 입력 방법 안내를 띄우고
+   * 행의 ⑤·⑦ 자동 추정(§53 공제를 뺀 현행 세율 단건값)을 끈다.
+   */
+  nomineeAggregation?: boolean;
 }
 
 export function PriorGiftInput({
@@ -73,6 +80,7 @@ export function PriorGiftInput({
   heirs,
   currentDeathDate,
   allowCorporateImport,
+  nomineeAggregation = false,
 }: PriorGiftInputProps) {
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
   // 편집 모달 대상 — PriorGift에 행 id가 없어 index 기반 (UI ephemeral, zustand 금지)
@@ -171,6 +179,9 @@ export function PriorGiftInput({
         </p>
       )}
 
+      {mode === "gift" && <NomineePriorScopeHint />}
+      {mode === "gift" && nomineeAggregation && <NomineePriorInputGuide />}
+
       {/* 이력 조회 모달 — 증여세: §47 동일인 매칭 / 상속세: 옵션 B 전수 조회 */}
       {mode === "gift" && canLookup && (
         <PriorGiftHistoryModal
@@ -236,6 +247,7 @@ export function PriorGiftInput({
                 showIsHeir={mode === "inheritance"}
                 showGiftPhaseA={mode === "gift"}
                 showSpecialType={mode === "inheritance"}
+                nomineeAggregation={mode === "gift" && nomineeAggregation}
                 onUpdate={(updated) => handleUpdate(selectedIndex, updated)}
                 onRemove={() => handleRemove(selectedIndex)}
                 heirs={heirs}

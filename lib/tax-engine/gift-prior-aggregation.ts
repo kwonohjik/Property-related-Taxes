@@ -69,6 +69,22 @@ function priorAggregatedValue(p: PriorGift): number {
 }
 
 // ============================================================
+// §47② 합산기간
+// ============================================================
+
+/** 합산기간 5년 → 10년 연장의 적용 기준일 — 이 날 전 증여분은 종전 5년 */
+export const TEN_YEAR_PERIOD_FROM = "1999-01-01";
+
+/**
+ * 사전증여가 `ref`(증여일) 기준 §47② 합산기간 안에 있는가. 경계일 당일 포함.
+ * 1999.1.1. 전 증여분은 5년, 이후 증여분은 10년 (상증법 법률 제5582호 부칙 ④ — §47②·§53① 합산기간).
+ */
+export function isWithinSec47Window(priorGiftDate: string, ref: Date): boolean {
+  const years = priorGiftDate < TEN_YEAR_PERIOD_FROM ? 5 : 10;
+  return !isBefore(parseISO(priorGiftDate), subYears(ref, years));
+}
+
+// ============================================================
 // 합산 결과 타입
 // ============================================================
 
@@ -90,6 +106,8 @@ export interface PriorAggregationResult {
    * (예: 1차 2013·2차 2020·3차 2024 → 1차는 3차 10년 밖·2차 10년 내. 재재산-610.)
    */
   priorRoundHadDropout: boolean;
+  /** drop-out 시 직전회차에서 빼는 탈락 회차 (echo — 산식 불변). 없으면 undefined */
+  droppedSubPrior?: PriorGift;
   /**
    * drop-out 시 가산재산 산출세액 ⑭ = matched[0].computedTax − 탈락한 직전 사전증여 computedTax.
    * 직전회차 전체값(totalComputedTax)이 아닌 그 회차의 순증 산출세액 (§58 ⑭ 정합).
@@ -142,6 +160,11 @@ export interface PriorAggregationResult {
    * ⑧이 「10년 내 기사용 공제」 입력을 요구하는 근거.
    */
   deceasedExcludedPriorGifts: PriorGift[];
+  /**
+   * 같은 그룹이고 10년 안이지만 1999.1.1. 전 증여분이라 종전 합산기간(5년)이 지나 빠진 회차 (echo).
+   * 합산에도 §53 후단 10년 공제 한도에도 들어가지 않는다 (법률 제5582호 부칙 ④는 §53①의 합산기간도 포함).
+   */
+  fiveYearExpired: PriorGift[];
   breakdown: CalculationStep[];
   /** 다른 그룹 priorGifts 무시 안내 등 */
   warnings: string[];
@@ -173,6 +196,7 @@ export function aggregatePriorGiftsForGift(
   const matched: PriorGift[] = [];
   const otherGroupPriorGifts: PriorGift[] = [];
   const deceasedExcludedPriorGifts: PriorGift[] = [];
+  const fiveYearExpired: PriorGift[] = [];
   const warnings: string[] = [];
 
   for (const gift of priorGifts) {
@@ -195,11 +219,22 @@ export function aggregatePriorGiftsForGift(
       continue;
     }
 
+    // 10년 안이어도 1999.1.1. 전 증여분은 종전 5년 — 합산·§53 후단 echo 모두에서 뺀다
+    const expiredByAddendum = !isWithinSec47Window(gift.giftDate, current);
+
     if (!isSameDonorGroup(gift.donor, currentDonor)) {
       warnings.push(
         `사전증여 ${gift.giftDate} (증여자=${gift.donor})는 현 증여자(${currentDonor})와 다른 동일인 그룹 — §47 합산 제외, 별개 신고 대상`,
       );
-      otherGroupPriorGifts.push(gift);
+      if (!expiredByAddendum) otherGroupPriorGifts.push(gift);
+      continue;
+    }
+
+    if (expiredByAddendum) {
+      warnings.push(
+        `사전증여 ${gift.giftDate} — 1999.1.1. 전 증여분은 종전 합산기간 5년이 지나 §47② 합산과 §53 공제 한도에서 제외 (${GIFT.AGGREGATION_PERIOD_BEFORE_1999})`,
+      );
+      fiveYearExpired.push(gift);
       continue;
     }
 
@@ -247,22 +282,22 @@ export function aggregatePriorGiftsForGift(
   const priorAddedTaxBase = matched[0]?.giftTaxBase ?? 0;
 
   // R-6: 재차증여 체인 drop-out 감지 (재재산-610)
-  //   직전회차(matched[0])가 그 자신의 사전증여를 합산했고, 그 사전증여가 금번 cutoff(boundary47)에서
+  //   직전회차(matched[0])가 그 자신의 사전증여를 합산했고, 그 사전증여가 금번 합산기간에서
   //   탈락한 경우 → matched[0].computedTax는 그 사전증여분을 포함 → 가산재산 산출세액 ⑭은 순증분으로 축소.
   let priorRoundHadDropout = false;
+  let droppedSubPrior: PriorGift | undefined;
   let marginalPriorComputedTax = totalComputedTax;
   const mostRecent = matched[0];
   if (mostRecent) {
-    const subBoundary47 = subYears(parseISO(mostRecent.giftDate), 10); // 직전회차의 10년 창
-    // 금번 cutoff 탈락(boundary47 이전) + 직전회차 10년 내 + 직전회차보다 이전 + 동일 그룹
-    const droppedSubPrior = priorGifts
+    const mostRecentDate = parseISO(mostRecent.giftDate);
+    // 금번 합산기간 밖 + 직전회차 합산기간 안 + 직전회차보다 이전 + 동일 그룹
+    droppedSubPrior = priorGifts
       .filter((g) => {
         if (g.specialTreatmentType !== undefined) return false;
         if (!g.donor || !isSameDonorGroup(g.donor, currentDonor)) return false;
-        const d = parseISO(g.giftDate);
         return (
-          isBefore(d, boundary47) && // 금번 10년 밖 (matched에서 탈락)
-          !isBefore(d, subBoundary47) && // 직전회차 10년 내 (직전 합산에 포함됐던 회차)
+          !isWithinSec47Window(g.giftDate, current) && // 금번 합산기간 밖 (matched에서 탈락)
+          isWithinSec47Window(g.giftDate, mostRecentDate) && // 직전 합산에 포함됐던 회차
           g.giftDate < mostRecent.giftDate // 직전회차보다 이전
         );
       })
@@ -286,7 +321,6 @@ export function aggregatePriorGiftsForGift(
   let deceasedSurvivingPriorAmount = 0;
   let deceasedAggregationDenominator = 0;
   if (mostRecent) {
-    const subBoundaryDeceased = subYears(parseISO(mostRecent.giftDate), 10); // 직전회차 합산창
     const deceasedDropped = priorGifts.filter((g) => {
       if (g.specialTreatmentType !== undefined) return false;
       if (!g.donor || !isSameDonorGroup(g.donor, currentDonor)) return false;
@@ -295,9 +329,8 @@ export function aggregatePriorGiftsForGift(
       // 직전회차 증여일 당시 생존해야 그 회차 ⑦(부·모 합산)에 포함됨 — 그 전 사망이면 이미 제외돼
       // 곱셈안분 분모(gross)에 넣으면 ⑧ 과소 산정(서일46014-11750 '직전회차=합산' 전제 불성립).
       if (isBefore(parseISO(g.donorDeceasedDate), parseISO(mostRecent.giftDate))) return false;
-      const d = parseISO(g.giftDate);
       return (
-        !isBefore(d, subBoundaryDeceased) && // 직전회차 10년 내 (직전 합산에 포함됐던 회차)
+        isWithinSec47Window(g.giftDate, parseISO(mostRecent.giftDate)) && // 직전 합산에 포함됐던 회차
         g.giftDate < mostRecent.giftDate // 직전회차보다 이전
       );
     });
@@ -341,6 +374,7 @@ export function aggregatePriorGiftsForGift(
     totalTaxPaid,
     totalComputedTax,
     priorRoundHadDropout,
+    droppedSubPrior,
     marginalPriorComputedTax,
     priorRoundHadDeceasedExclusion,
     deceasedMarginalComputedTax,
@@ -352,6 +386,7 @@ export function aggregatePriorGiftsForGift(
     belowThresholdExcludedAmount,
     otherGroupPriorGifts,
     deceasedExcludedPriorGifts,
+    fiveYearExpired,
     breakdown,
     warnings,
   };

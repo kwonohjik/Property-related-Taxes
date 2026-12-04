@@ -11,6 +11,9 @@ import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregat
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
+import { jointLiabilityStatutorilyExempt } from "@/lib/calc/gift-joint-liability-exempt";
+import { nomineeAggregationGate } from "@/lib/tax-engine/gift-nominee-trust-era";
+import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 
 /** 사전증여 회차에서 누락을 판정하는 필드 — 반환 순서가 ⑧ 메시지 우선순위다. */
 export type PriorRoundRequiredField =
@@ -146,4 +149,24 @@ export function deceasedDonorPriorNeedsUsedDeduction(
   return aggregatePriorGiftsForGift(priorGifts, giftDate, donor)
     .deceasedExcludedPriorGifts.filter((p) => p.giftDate < giftDate)
     .reduce((s, p) => s + p.giftAmount, 0);
+}
+
+/**
+ * 명의신탁 증여의제 차단(`nomineeAggregationGate`, ⑫와 같은 함수)의 ⑧ 호출 — 인자는 ④(`gift-api.ts`)와 같은 변환.
+ * `includeCreditInputs`가 false면 4단계 입력(과세특례·대납)은 판정하지 않는다 — 그 단계에서만 고칠 수 있어
+ * 3단계에서 막으면 「다음」으로 넘어갈 수 없다.
+ */
+export function giftNomineeBlockMessage(form: GiftSubFormState, includeCreditInputs: boolean): string | undefined {
+  if (!form.donor) return undefined;
+  const hasJointLiability = jointLiabilityStatutorilyExempt(form.giftItems, form.stockItems)
+    ? false
+    : form.donorHasJointLiability;
+  return nomineeAggregationGate({
+    giftItems: [...form.giftItems, ...form.stockItems],
+    priorGifts: form.priorGifts,
+    giftDate: form.giftDate,
+    donor: form.donor,
+    specialTreatment: includeCreditInputs ? form.specialTreatment || undefined : undefined,
+    grossUp: includeCreditInputs && form.donorPaysGiftTax === true && hasJointLiability !== true,
+  })?.message;
 }

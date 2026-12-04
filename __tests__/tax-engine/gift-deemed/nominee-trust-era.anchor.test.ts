@@ -10,12 +10,8 @@ import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { buildGiftWizardPrefill } from "@/lib/calc/gift-deemed-prefill";
 import { calcDeemedGift } from "@/lib/tax-engine/gift-deemed";
 import { deemedGiftInputSchema } from "@/lib/validators/gift-deemed-input";
-import {
-  hasPreAmendmentNomineePriorConflict,
-  PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE,
-  PRE_2004_NOMINEE_TAX_MESSAGE,
-  nomineeEraBlockMessage,
-} from "@/lib/tax-engine/gift-nominee-trust-era";
+import { PRE_2004_NOMINEE_TAX_MESSAGE } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { nomineeAggregationGate } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { validateStep } from "@/components/calc/gift-tax-form-validate";
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import { refineGiftRequiredInputs } from "@/lib/validators/inheritance-gift-required-refines";
@@ -64,7 +60,7 @@ describe("§45의2 명의신탁 — 행위시법", () => {
   });
 });
 
-describe("§45의2 개정 전 의제분 — 마법사 §47② 합산 대상 차단", () => {
+describe("§45의2 개정 전 의제분 — 마법사 §47② 합산", () => {
   const prior = (over: Partial<PriorGift> = {}): PriorGift => ({
     giftDate: "2012-05-01",
     isHeir: false,
@@ -75,44 +71,50 @@ describe("§45의2 개정 전 의제분 — 마법사 §47② 합산 대상 차�
     computedTax: 10_000_000,
     ...over,
   });
+  /** 증여재산공제를 받은 회차 — 과세표준 < 가액 */
+  const deducted = () => prior({ giftTaxBase: 50_000_000, computedTax: 5_000_000 });
   const items = () => {
     const { form, result } = run("2015-12-01");
     return buildGiftWizardPrefill(form, result).giftItems!;
   };
+  const gate = (priors: PriorGift[], date = "2015-12-01") =>
+    nomineeAggregationGate({ giftItems: items(), priorGifts: priors, giftDate: date, donor: "other", specialTreatment: undefined, grossUp: false });
 
-  it("[NTE-5] 같은 증여자 10년 내 사전증여 → 대상", () => {
-    expect(hasPreAmendmentNomineePriorConflict(items(), [prior()], "2015-12-01", "other")).toBe(true);
+  it("[NTE-5] 비친족 · 공제 없던 사전증여 → 계산(차단 아님)", () => {
+    expect(gate([prior()])).toBeUndefined();
   });
 
   it.each([
-    ["다른 증여자", [prior({ donor: "spouse" })], "2015-12-01"],
-    ["10년 경과", [prior({ giftDate: "2005-11-30" })], "2015-12-01"],
-    ["합계 1천만원 미만", [prior({ giftAmount: 9_999_999 })], "2015-12-01"],
-    ["2019.1.1. 이후 의제분", [prior()], "2019-01-01"],
+    ["다른 증여자", [prior({ donor: "spouse" as const, giftTaxBase: 0 })], "2015-12-01"],
+    ["10년 경과", [prior({ giftDate: "2005-11-30", giftTaxBase: 0 })], "2015-12-01"],
+    ["합계 1천만원 미만", [prior({ giftAmount: 9_999_999, giftTaxBase: 0 })], "2015-12-01"],
+    ["2019.1.1. 이후 의제분", [prior({ giftTaxBase: 0 })], "2019-01-01"],
     ["사전증여 없음", [], "2015-12-01"],
-  ])("[NTE-6] 긍정 짝: %s → 비대상", (_n, priors, date) => {
-    expect(hasPreAmendmentNomineePriorConflict(items(), priors as PriorGift[], date as string, "other")).toBe(false);
+  ])("[NTE-6] 긍정 짝: %s → 과세표준 대조 대상 아님", (_n, priors, date) => {
+    expect(gate(priors as PriorGift[], date as string)).toBeUndefined();
   });
 
-  it("[NTE-7] ⑧ validateStep이 같은 문구로 차단", () => {
-    const form = { ...INITIAL_FORM, giftDate: "2015-12-01", donor: "other" as const, giftItems: items(), priorGifts: [prior()] };
-    const messages = [0, 1, 2, 3].map((s) => validateStep(s, form));
-    expect(messages).toContain(PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE);
+  it("[NTE-7] ⑧ validateStep이 공제받은 회차(C4)를 같은 문구로 차단", () => {
+    const form = { ...INITIAL_FORM, giftDate: "2015-12-01", donor: "other" as const, giftItems: items(), priorGifts: [deducted()] };
+    const message = gate([deducted()])!.message;
+    expect(gate([deducted()])!.code).toBe("C4");
+    expect(validateStep(2, form)).toBe(message);
+    expect(validateStep(3, form)).toBe(message);
   });
 
-  it("[NTE-8] ⑫ refine도 같은 문구로 차단", () => {
-    const messages: string[] = [];
+  it("[NTE-8] ⑫ refine도 같은 문구·path로 차단", () => {
+    const issues: { message?: string; path?: (string | number)[] }[] = [];
     refineGiftRequiredInputs(
-      { donor: "other", giftDate: "2015-12-01", giftItems: items(), priorGiftsWithin10Years: [prior()], creditInput: {} },
-      { addIssue: (i: { message?: string }) => messages.push(i.message ?? "") } as unknown as Parameters<typeof refineGiftRequiredInputs>[1],
+      { donor: "other", giftDate: "2015-12-01", giftItems: items(), priorGiftsWithin10Years: [deducted()], creditInput: {} },
+      { addIssue: (i: { message?: string; path?: (string | number)[] }) => issues.push(i) } as unknown as Parameters<typeof refineGiftRequiredInputs>[1],
     );
-    expect(messages).toContain(PRE_AMENDMENT_NOMINEE_PRIOR_MESSAGE);
+    expect(issues).toEqual([expect.objectContaining({ path: ["priorGiftsWithin10Years"], message: gate([deducted()])!.message })]);
   });
 
   it.each([
-    ["2015-12-01", true, "명의신탁 결정세액"],
+    ["2015-12-01", true, "증여세 결정세액"],
     ["2025-03-15", false, "합산배제 결정세액"],
-  ])("[NTE-9] %s 본세 — 세액 산식은 같고 명칭만 갈린다", (giftDate, before, label) => {
+  ])("[NTE-9] %s 본세 — 개정 전은 일반 스트림, 이후는 합산배제 스트림", (giftDate, before, label) => {
     const r = calcGiftTax({
       giftDate,
       donorRelation: "other_relative",
@@ -126,12 +128,15 @@ describe("§45의2 개정 전 의제분 — 마법사 §47② 합산 대상 차�
     });
     // 275,625,000 × 20% − 1천만 = 45,125,000 (§55①1호 — 공제 없음)
     expect(r.finalTax).toBe(45_125_000);
-    expect(r.aggregationExcludedDetail?.preAmendmentNominee).toBe(before);
-    expect(r.aggregationExcludedDetail?.breakdown.map((s) => s.label)).toContain(label);
+    expect(r.aggregationExcludedDetail === undefined).toBe(before);
+    expect(r.nomineeAggregationDetail !== undefined).toBe(before);
+    expect((r.aggregationExcludedDetail?.breakdown ?? r.breakdown).map((s) => s.label)).toContain(label);
   });
 });
 
 describe("§45의2 2004.1.1. 전 의제분 — 증여재산가액만, 세액 계산 차단", () => {
+  const eraGate = (giftItems: Parameters<typeof nomineeAggregationGate>[0]["giftItems"], giftDate: string) =>
+    nomineeAggregationGate({ giftItems, priorGifts: [], giftDate, donor: "other", specialTreatment: undefined, grossUp: false });
   const prefill = (date: string) => {
     const { form, result } = run(date);
     return buildGiftWizardPrefill(form, result).giftItems!;
@@ -150,7 +155,7 @@ describe("§45의2 2004.1.1. 전 의제분 — 증여재산가액만, 세액 계
     const { text } = run("2004-01-01");
     expect(text).toContain("증여재산공제 없음(§55①1호)");
     expect(text).toContain("합산배제증여재산이 아니며");
-    expect(nomineeEraBlockMessage(prefill("2004-01-01"), [], "2004-01-01", "other")).toBeUndefined();
+    expect(eraGate(prefill("2004-01-01"), "2004-01-01")).toBeUndefined();
   });
 
   it("[NT04-3] ⑧·⑫ — 사전증여가 없어도 차단", () => {
@@ -166,8 +171,6 @@ describe("§45의2 2004.1.1. 전 의제분 — 증여재산가액만, 세액 계
   });
 
   it("[NT04-4] 긍정 짝: 2004 전이라도 명의신탁 항목이 아니면 비대상", () => {
-    expect(
-      nomineeEraBlockMessage([{ isAggregationExcludedGift: true, aggregationExcludedClass: "general" }], [], "2003-12-31", "other"),
-    ).toBeUndefined();
+    expect(eraGate([{ isAggregationExcludedGift: true, aggregationExcludedClass: "general" }], "2003-12-31")).toBeUndefined();
   });
 });

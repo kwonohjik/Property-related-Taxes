@@ -29,6 +29,9 @@ import { INITIAL_APPRAISAL_FEE_FIELDS } from "@/lib/calc/appraisal-fee-form";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { GiftCreditChecklist } from "@/components/calc/gift/GiftCreditChecklist";
 import { DoneeMinorField } from "@/components/calc/gift/DoneeMinorField";
+import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { NomineeDonorNotice } from "@/components/calc/gift/NomineeAggregationNotices";
+import { NomineeDeductionNotice } from "@/components/calc/gift/NomineeAggregationNotices";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 // ============================================================
@@ -311,6 +314,11 @@ export { formatGiftApiError } from "@/components/calc/gift/gift-api-error-format
 
 export { validateStep } from "@/components/calc/gift-tax-form-validate";
 
+/** 2004~2018 명의신탁 증여의제만의 신고 — 안내·자동추정 끄기의 판정(⑧·⑫·엔진과 같은 술어, 합친 재산 배열) */
+function isNomineeForm(form: FormState): boolean {
+  return isNomineeGeneralStreamFiling([...form.giftItems, ...form.stockItems], form.giftDate);
+}
+
 // ============================================================
 // Step 0 — 증여 기본 정보
 // ============================================================
@@ -370,6 +378,7 @@ export function Step0({
             </option>
           ))}
         </select>
+        {isNomineeForm(form) && <NomineeDonorNotice />}
         {/* G-M2b: 세대생략 §57은 donor=grandparent이면 자동 적용됨을 안내 */}
         {form.donor === "grandparent" && (
           <p className="text-caption text-rose-700 bg-rose-50/70 rounded px-2 py-1 dark:text-rose-300 dark:bg-rose-950/40">
@@ -559,6 +568,7 @@ export function Step2({
           currentGiftDate={form.giftDate}
           currentDonor={form.donor || undefined}
           currentClientId={activeClientId}
+          nomineeAggregation={isNomineeForm(form)}
         />
       </div>
     </div>
@@ -577,5 +587,10 @@ export function Step3({
   set: (p: Partial<FormState>) => void;
 }) {
   // Step4(공제·세액공제)는 칩 체크리스트로 컴팩트화 — GiftCreditChecklist로 분리(800줄 정책).
-  return <GiftCreditChecklist form={form} set={set} />;
+  return (
+    <div className="space-y-4">
+      {isNomineeForm(form) && <NomineeDeductionNotice />}
+      <GiftCreditChecklist form={form} set={set} />
+    </div>
+  );
 }

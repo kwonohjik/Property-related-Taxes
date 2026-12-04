@@ -22,10 +22,9 @@ import { validateFinancialSavingsFields, validateCryptoFields } from "@/lib/calc
 import { isSameDonorGroup, getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { missingPriorRoundInputs } from "@/lib/calc/gift-required-inputs";
-import { prefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
 import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
-import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
-import { nomineeEraBlockMessage } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { giftNomineeBlockMessage } from "@/lib/calc/gift-required-inputs";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
 import { belowThresholdPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
 import { otherGroupSamePoolPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
@@ -521,14 +520,11 @@ export function validateStep(step: number, form: FormState): string | null {
       if (missing.includes("additionalGenerationSkipSurcharge")) {
         return `사전증여 ${i + 1}: 세대생략 회차이면 추가 할증세액 ⑫를 입력하세요.`;
       }
-      // ⑤·⑦ 자동 채움(단독·현행 한도 추정)이 그대로인데 앞 회차 합산·과거 한도·미성년 회차면 신고서 값 요구
-      const prefillIssue = prefilledPriorRoundIssue(form.priorGifts, i, {
-        residentNumber: form.doneeResidentNumber,
-        isMinorNow: resolveIsMinorDonee(form),
-      });
-      if (prefillIssue) return prefillIssue;
     }
-    const nomineeBlock = form.donor ? nomineeEraBlockMessage(form.giftItems, form.priorGifts, form.giftDate, form.donor) : undefined;
+    // ⑤·⑦ 자동 채움(단독·현행 한도 추정) 그대로인데 앞 회차 합산·과거 한도·미성년 회차면 신고서 값 요구
+    const prefillIssue = firstPrefilledPriorRoundIssue(form);
+    if (prefillIssue) return prefillIssue;
+    const nomineeBlock = giftNomineeBlockMessage(form, false);
     if (nomineeBlock) return nomineeBlock;
   }
   if (step === 3) {
@@ -536,6 +532,9 @@ export function validateStep(step: number, form: FormState): string | null {
     //   Step 1을 거치지 않고 계산하면 남은 평가기준일이 통과한다(증여 폼은 제출 전 전체 검증이 없다).
     const finalStockGateErr = stockValuationGateError(form);
     if (finalStockGateErr) return finalStockGateErr;
+    // 명의신탁 증여의제 — 과세특례·대납은 이 단계에서 고르고, 앞 단계를 단계 표시줄로 고치면 재검사가 필요하다
+    const finalNomineeBlock = giftNomineeBlockMessage(form, true);
+    if (finalNomineeBlock) return finalNomineeBlock;
     /**
      * 🔴 G-07 B1 (⑧ 동기화 지점) — 가산세 축 필수 입력.
      *
@@ -590,10 +589,15 @@ export function validateStep(step: number, form: FormState): string | null {
     }
     // 1억 초과 입력은 엔진 가드(min 처리)로 안전 처리됨 — UI 차단 없음 (모순 방지)
 
+    // 일반 스트림 명의신탁은 증여재산공제가 없어(§55①1호) 아래 §53 후단 「10년 내 기사용 공제」를 요구하지 않는다.
+    const priorGiftsFor53 = isNomineeGeneralStreamFiling([...form.giftItems, ...form.stockItems], form.giftDate)
+      ? []
+      : form.priorGifts;
+
     // 상증법 §53 후단 — §47② 미달로 합산에서 빠진 동일인 회차의 공제는 10년 한도에 들어간다.
     //   공란이면 엔진이 한도 전액을 다시 공제한다(조용한 과소과세) → 차단. 「0」 입력은 통과.
     const belowThresholdAmount = belowThresholdPriorNeedsUsedDeduction(
-      form.priorGifts,
+      priorGiftsFor53,
       form.giftDate,
       form.donor,
       form.priorUsedDeduction,
@@ -607,7 +611,7 @@ export function validateStep(step: number, form: FormState): string | null {
     // 상증법 §53 후단 — 다른 동일인(§47)이라 합산되지 않아도 §53 같은 호(예: 부·조부 = 직계존속)면
     //   그 회차 공제는 같은 10년 한도에 들어간다. 공란이면 엔진이 한도 전액을 다시 공제한다 → 차단.
     const otherGroupAmount = otherGroupSamePoolPriorNeedsUsedDeduction(
-      form.priorGifts,
+      priorGiftsFor53,
       form.giftDate,
       form.donor,
       form.priorUsedDeduction,
@@ -620,7 +624,7 @@ export function validateStep(step: number, form: FormState): string | null {
     }
     // 상증법 §53 후단 — 증여자 사망으로 합산에서 빠진 회차의 공제도 10년 한도에 들어간다(조심2011서0221).
     const deceasedAmount = deceasedDonorPriorNeedsUsedDeduction(
-      form.priorGifts,
+      priorGiftsFor53,
       form.giftDate,
       form.donor,
       form.priorUsedDeduction,
@@ -698,6 +702,8 @@ export function validateStep(step: number, form: FormState): string | null {
         if (subStockGateErr) return `동시증여 건 ${i + 1}: ${subStockGateErr}`;
         const subPrefillIssue = firstPrefilledPriorRoundIssue(sub);
         if (subPrefillIssue) return `동시증여 건 ${i + 1}: ${subPrefillIssue}`;
+        const subNomineeBlock = giftNomineeBlockMessage(sub, true);
+        if (subNomineeBlock) return `동시증여 건 ${i + 1}: ${subNomineeBlock}`;
         const subUnassignedMessage = unassignedSpecialItemsMessage(sub);
         if (subUnassignedMessage) return `동시증여 건 ${i + 1}: ${subUnassignedMessage}`;
         const subIneligibleMessage = ineligibleSpecialCategoryMessage(sub);
