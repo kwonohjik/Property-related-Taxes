@@ -28,6 +28,7 @@ import {
   getDonorGroup,
 } from "./gift-prior-aggregation";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
+import { giftTaxBaseMinimum } from "./gift-tax-helpers";
 import type {
   EstateItem,
   GiftTaxInput,
@@ -37,8 +38,6 @@ import type { TaxBracket } from "./types";
 
 /** §55①3호 합산배제증여재산 정액공제 */
 const AGG_EXCL_DEDUCTION = 30_000_000;
-/** §55② 과세최저한 */
-const TAX_BASE_MIN = 500_000;
 
 /** §55① 호분기 그룹 키 (표시·계산 순서: 3호 → 1호 → 2호) */
 export type AggExclClass = "general" | "nominee_trust" | "deemed_profit";
@@ -140,7 +139,7 @@ export function calcAggregationExcludedStream(
     if (gross <= 0) continue;
     const feeForClass = cls === feeClass ? appraisalFee : 0;
     const rawBase = Math.max(0, gross - feeForClass - classDeduction(cls));
-    const classBase = rawBase < TAX_BASE_MIN ? 0 : rawBase;
+    const classBase = rawBase < giftTaxBaseMinimum(input.giftDate) ? 0 : rawBase; // §55② — 증여일별
     const classTax = calcInheritanceGiftTax(classBase, brackets);
     taxBase += classBase;
     computedTax += classTax;

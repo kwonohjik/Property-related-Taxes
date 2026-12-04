@@ -6,7 +6,7 @@
  *   2. 비과세 차감 (exemption-evaluator.ts)
  *   3. 동일인 10년 합산 (§47 ② 그룹화) — gift-prior-aggregation.ts
  *   4. 증여재산공제 (§53·§53의2)
- *   5. 과세표준 (50만원 미만이면 0)
+ *   5. 과세표준 (§55② 과세최저한 미만이면 0 — 증여일 2004.1.1. 전 20만원·이후 50만원)
  *   6. 산출세액 ⑦ (§56 = §26 준용)
  *   7. 세대생략 할증 ⑧⑨⑩⑪⑫⑬ (§57 + 한도 안분)
  *   8. 세액공제 ⑭⑮⑯⑰ (§58 안분 한도 + §69)
@@ -49,7 +49,8 @@ import { deriveFarmlandReduction, toFarmlandReductionDetail } from "./gift-farml
 import { calcAggregationExcludedStream } from "./gift-aggregation-excluded-stream";
 import {
   formatBracketRate,
-  TAX_BASE_MIN,
+  giftTaxBaseMinimum,
+  belowTaxBaseMinimumNote,
   type GiftTaxEngineOptions,
 } from "./gift-tax-helpers";
 import { calcGiftTaxTwoStream } from "./gift-tax-two-stream";
@@ -223,7 +224,8 @@ export function calcGiftTax(
     0,
     aggregatedGiftValue - totalDeduction - appraisalFee.total,
   );
-  const taxBase = rawTaxBase < TAX_BASE_MIN ? 0 : rawTaxBase;
+  const taxBaseMinimum = giftTaxBaseMinimum(input.giftDate);
+  const taxBase = rawTaxBase < taxBaseMinimum ? 0 : rawTaxBase;
   if (appraisalFee.total > 0) {
     allBreakdown.push({
       label: "감정평가수수료 공제",
@@ -238,7 +240,7 @@ export function calcGiftTax(
     lawRef: GIFT_LAW.TAX_BASE,
     note:
       taxBase === 0 && rawTaxBase > 0
-        ? `50만원 미만(${rawTaxBase.toLocaleString()}) — 과세 없음`
+        ? belowTaxBaseMinimumNote(rawTaxBase, taxBaseMinimum)
         : undefined,
   });
 
