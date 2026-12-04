@@ -1,0 +1,134 @@
+/**
+ * E2E: 연도별 증여재산공제 (상증법 §53 · §53의2 · 법률 제6780호 부칙 §10)
+ * 계획: docs/00-pm/gift-deduction-by-year.plan.md
+ */
+import { test, expect } from "@playwright/test";
+import type { Page } from "@playwright/test";
+import { fillDateAndVerify } from "./_helpers/tax-flow";
+import { nextSteps } from "./_helpers/tax-flow";
+import { calcAndWaitResult } from "./_helpers/tax-flow";
+
+const SPOUSE_LABEL = "2002.12.31. 이전 배우자 증여에서 공제받은 금액";
+
+/** Step0(증여일·증여자) → Step1(현금) → Step3(공제·세액공제) */
+async function toStep3(page: Page, date: { year: string; month: string; day: string }, donor: string, cash: string) {
+  await page.goto("/calc/gift-tax");
+  await fillDateAndVerify(page, date);
+  await page.getByTestId("gift-donor-select").selectOption(donor);
+  await page.getByRole("button", { name: /^다음/ }).click();
+
+  await page.getByRole("button", { name: /증여재산 추가/ }).click();
+  await page.getByRole("button", { name: /현금/ }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByRole("textbox", { name: "현금 금액" }).fill(cash);
+  await dialog.getByRole("button", { name: "닫기" }).click();
+  await expect(dialog).toBeHidden();
+
+  await nextSteps(page, 2);
+  await expect(page.getByText("공제·세액공제 항목 선택")).toBeVisible();
+}
+
+const calc = (page: Page) => calcAndWaitResult(page, { taxType: "gift", timeout: 60_000 });
+const cell = (page: Page, no: string) => page.locator(`[data-testid="besshi10-0-${no}"]`);
+const currency = (page: Page, label: string) =>
+  page.getByText(label, { exact: true }).locator("xpath=following-sibling::div//input");
+
+test.describe("연도별 증여재산공제", () => {
+  test("DY-1: 2012년 부→성년 1억 — 공제 3천만 · 결정세액 6,300,000", async ({ page }) => {
+    test.setTimeout(120_000);
+    await toStep3(page, { year: "2012", month: "5", day: "1" }, "father", "100000000");
+    // 2024 전 — 혼인·출산 칩 없음, 기사용 공제 안내는 증여일에 맞는 문구
+    await expect(page.getByText("혼인·출산 공제 (§53의2)")).toHaveCount(0);
+    await page.getByRole("button", { name: /10년 내 기사용 공제/ }).click();
+    await expect(page.getByTestId("gift-prior-used-clause-hint")).toContainText("같은 호");
+
+    await calc(page);
+    await expect(cell(page, "㉖")).toContainText("30,000,000");
+    await expect(cell(page, "㊺")).toContainText("6,300,000");
+  });
+
+  test("DY-2: 2005년 배우자 10억 — 부칙 §10 칸 미입력 차단 → 0 입력 → 공제 3억", async ({ page }) => {
+    test.setTimeout(120_000);
+    await toStep3(page, { year: "2005", month: "3", day: "2" }, "spouse", "1000000000");
+    const field = page.getByTestId("gift-spouse-before-2003");
+    await expect(field).toBeVisible();
+
+    await page.getByRole("button", { name: /계산하기/ }).click();
+    await expect(page.locator("div.text-destructive")).toContainText(`${SPOUSE_LABEL}`);
+
+    await field.getByRole("textbox").fill("0");
+    await calc(page);
+    await expect(cell(page, "㉕")).toContainText("300,000,000");
+    await expect(cell(page, "㊺")).toContainText("135,000,000");
+    await expect(page.getByTestId("gift-spouse-transition-note")).toHaveCount(0);
+  });
+
+  test("DY-3: 2005년 배우자 5억 · 2002년 이전 공제 5억 — 한도 5억이 결과에 보인다", async ({ page }) => {
+    test.setTimeout(120_000);
+    await toStep3(page, { year: "2005", month: "3", day: "2" }, "spouse", "500000000");
+    await page.getByTestId("gift-spouse-before-2003").getByRole("textbox").fill("500000000");
+    await page.getByRole("button", { name: /10년 내 기사용 공제/ }).click();
+    await currency(page, "10년 내 기사용 증여재산공제 합계").fill("500000000");
+
+    await calc(page);
+    await expect(cell(page, "㊺")).toContainText("81,000,000");
+    await expect(page.getByTestId("gift-spouse-transition-note")).toContainText("500,000,000원 적용");
+  });
+
+  test("DY-4: 혼인공제 입력 뒤 증여일을 2023년으로 — 차단 → 지우기 → 계산", async ({ page }) => {
+    test.setTimeout(150_000);
+    await toStep3(page, { year: "2024", month: "5", day: "1" }, "father", "100000000");
+    await page.getByRole("button", { name: /혼인·출산 공제 \(§53의2\)/ }).click();
+    await currency(page, "혼인공제").fill("50000000");
+
+    const back = page.getByRole("button", { name: "이전 단계로 이동" }).first();
+    await back.click();
+    await back.click();
+    await back.click();
+    await fillDateAndVerify(page, { year: "2023", month: "5", day: "1" });
+    await nextSteps(page, 3);
+
+    const notice = page.getByTestId("gift-marriage-birth-before-era");
+    await expect(notice).toBeVisible();
+    await page.getByRole("button", { name: /계산하기/ }).click();
+    await expect(page.locator("div.text-destructive")).toContainText("혼인·출산 증여재산공제가 없습니다");
+
+    await page.getByRole("button", { name: "혼인·출산 공제 입력 지우기" }).click();
+    await expect(page.getByTestId("gift-marriage-birth-block")).toHaveCount(0);
+    await calc(page);
+    await expect(cell(page, "㉖")).toContainText("50,000,000");
+    await expect(cell(page, "㊺")).toContainText("4,850,000");
+  });
+
+  test("DY-5: 동시증여 추가 건 — 첫 건 증여일 표시 · 배우자 칸은 접힘 밖", async ({ page }) => {
+    test.setTimeout(150_000);
+    await toStep3(page, { year: "2005", month: "5", day: "1" }, "father", "100000000");
+    await page.getByRole("switch", { name: /같은 날 다른 분으로부터도/ }).click();
+    await page.getByRole("button", { name: "+ 동시증여 추가" }).click();
+    await expect(page.getByTestId("sim-card-0-gift-date")).toContainText("2005-05-01");
+
+    await page.getByTestId("sim-card-0-donor-spouse").click();
+    await page.getByRole("button", { name: "+ 증여재산 추가" }).last().click();
+    await page.getByRole("button", { name: /현금/ }).last().click();
+    const modal = page.getByRole("dialog");
+    await modal.getByRole("textbox", { name: "현금 금액" }).fill("500000000");
+    await modal.getByRole("button", { name: "닫기" }).click();
+    await expect(modal).toBeHidden();
+
+    const field = page.getByTestId("gift-spouse-before-2003");
+    await expect(field).toHaveCount(1);
+    await page.getByRole("button", { name: /계산하기/ }).click();
+    await expect(page.locator("div.text-destructive")).toContainText(`${SPOUSE_LABEL}`);
+    await field.getByRole("textbox").fill("0");
+
+    await calc(page);
+    await expect(page.getByTestId("sim-result-header-0")).toBeVisible();
+    await expect(page.locator('[data-testid="besshi10-1-㉕"]')).toContainText("300,000,000");
+  });
+
+  test("DY-6: 2000.1.1. 전 증여일 — 첫 단계에 이유 안내", async ({ page }) => {
+    await page.goto("/calc/gift-tax");
+    await fillDateAndVerify(page, { year: "1999", month: "12", day: "31" });
+    await expect(page.getByTestId("gift-date-floor-notice")).toBeVisible();
+  });
+});

@@ -17,6 +17,10 @@
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { civilAdultAge } from "@/lib/tax-engine/civil-adult-age";
+import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
+import { formatDeductionLimit } from "@/lib/calc/gift-deduction-era-notes";
+import { hasGiftDate } from "@/lib/calc/gift-deduction-era-notes";
+import { linealAscendantDeductionText } from "@/lib/calc/gift-deduction-era-notes";
 import { differenceInYears } from "@/lib/tax-engine/utc-date";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -25,6 +29,14 @@ interface MinorAtGiftToggleBlockProps {
   set: (patch: Partial<PriorGift>) => void;
   /** 매칭된 Heir의 생년월일 (있으면 자동 도출, 없으면 토글 표시) */
   heirBirthDate?: string;
+}
+
+/** 자동 판정 결과의 §53 한도 — 사전증여일 기준 */
+function adultLimitText(giftDate: string, minor: boolean): string {
+  if (!hasGiftDate(giftDate)) return "";
+  const { limits } = resolveGiftDeductionRule(giftDate);
+  const limit = minor ? limits.lineal_ascendant_minor : limits.lineal_ascendant_adult;
+  return ` ${minor ? "미성년" : "성년"} 직계존속 공제 ${formatDeductionLimit(limit)} 원 적용.`;
 }
 
 export function MinorAtGiftToggleBlock({
@@ -41,9 +53,7 @@ export function MinorAtGiftToggleBlock({
     return (
       <p className="text-caption text-emerald-700 dark:text-emerald-400">
         ⓘ 증여 당시 만 {ageAtGift}세 (자동 판정 — §53 공제 자동 적용).
-        {ageAtGift < civilAdultAge(gift.giftDate)
-          ? " 미성년 직계존속 공제 2천만 원 적용."
-          : " 성년 직계존속 공제 5천만 원 적용."}
+        {adultLimitText(gift.giftDate, ageAtGift < civilAdultAge(gift.giftDate))}
       </p>
     );
   }
@@ -53,7 +63,7 @@ export function MinorAtGiftToggleBlock({
     <ToggleCard
       tone="amber"
       title="증여 당시 미성년이었음"
-      description="§53 직계존속 공제: 성년 5천만 원 / 미성년(만 19세 미만) 2천만 원. 수증자(상속인) 생년월일 미입력 시 토글로 지정하세요."
+      description={`${linealAscendantDeductionText(gift.giftDate)} 수증자(상속인) 생년월일 미입력 시 토글로 지정하세요.`}
       checked={gift.doneeWasMinorAtGift === true}
       onCheckedChange={(v) => set({ doneeWasMinorAtGift: v || undefined })}
     />

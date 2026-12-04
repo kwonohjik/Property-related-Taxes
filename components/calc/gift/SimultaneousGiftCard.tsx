@@ -15,6 +15,7 @@
  *   - useEffect → store 미러링 금지 (mirror-pattern)
  *   - 자동 안분 fallback 금지 — 미입력은 validateStep에서 차단
  *   - donor === "grandparent" → 세대생략 할증(§57) 자동 처리는 엔진(buildGiftTaxInput)
+ *   - 증여일은 첫 번째 건의 것(`mainGiftDate`) — 표시·평가기준일·시세 조회·공제 판정 모두. 저장하지 않는다
  *   - 동일 그룹 차단: 1차 인라인 경고, 2차 validateStep(3)
  *   - 800줄 정책 준수
  */
@@ -22,6 +23,7 @@
 import { useState, useMemo } from "react";
 import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/shared/ExpandToggleButton";
 import { cn } from "@/lib/utils";
+import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import {
   DONOR_LABELS,
@@ -36,6 +38,8 @@ import { ExemptionChecklist } from "@/components/calc/exemption/ExemptionCheckli
 import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
 import { GiftCreditChecklist } from "@/components/calc/gift/GiftCreditChecklist";
 import { sumEstateItemsValuation } from "@/lib/stores/inheritance-summary";
+import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gift/GiftDeductionEraFields";
+import { hasMarriageBirthResidue } from "@/lib/calc/gift-credit-checklist";
 
 // ============================================================
 // Props
@@ -49,6 +53,8 @@ export interface SimultaneousGiftCardProps {
   /** 건 0의 donor — 동일 그룹 경고 기준 */
   /** 주 건 증여자 — 증여의제 이관 직후에는 미선택("")일 수 있다 */
   mainDonor: GiftDonorRelation | "";
+  /** 건 0의 증여일 — 동시증여는 같은 날이다(④가 같은 값을 싣는다) */
+  mainGiftDate: string;
   /** 서브폼 부분 업데이트 콜백 */
   onChange: (partial: Partial<GiftSubFormState>) => void;
   /** 이 건 삭제 콜백 */
@@ -88,9 +94,12 @@ export function SimultaneousGiftCard({
   index,
   sub,
   mainDonor,
+  mainGiftDate,
   onChange,
   onDelete,
 }: SimultaneousGiftCardProps) {
+  // 화면이 읽는 서브폼 — 증여일만 건 0의 것으로 바꾼 파생값(store에 되쓰지 않는다)
+  const view = { ...sub, giftDate: mainGiftDate } as FormState;
   // 비과세·사전증여 / 공제 섹션 기본 접힘 (경량 뷰 우선)
   const [exemptionOpen, setExemptionOpen] = useState(false);
   const [creditOpen, setCreditOpen] = useState(false);
@@ -103,12 +112,12 @@ export function SimultaneousGiftCard({
 
   // 재산 합계 — 헤더 요약용 (useMemo, useEffect 금지)
   const giftTotal = useMemo(
-    () => sumEstateItemsValuation(sub.giftItems, sub.giftDate),
-    [sub.giftItems, sub.giftDate],
+    () => sumEstateItemsValuation(sub.giftItems, mainGiftDate),
+    [sub.giftItems, mainGiftDate],
   );
   const stockTotal = useMemo(
-    () => sumEstateItemsValuation(sub.stockItems, sub.giftDate),
-    [sub.stockItems, sub.giftDate],
+    () => sumEstateItemsValuation(sub.stockItems, mainGiftDate),
+    [sub.stockItems, mainGiftDate],
   );
   const totalValue = giftTotal + stockTotal;
 
@@ -142,6 +151,12 @@ export function SimultaneousGiftCard({
           삭제
         </button>
       </div>
+
+      {/* 증여일 — 첫 번째 건과 같다(수정 불가) */}
+      <p className="text-xs text-sky-800 dark:text-sky-200" data-testid={`sim-card-${index}-gift-date`}>
+        증여일 <span className="font-semibold">{mainGiftDate || "미입력"}</span> — 첫 번째 건과 같은 날(동시증여)이라
+        1단계에서 바꿉니다.
+      </p>
 
       {/* ① 증여자 관계 (RadioCardGroup) */}
       <div className="space-y-1">
@@ -188,7 +203,7 @@ export function SimultaneousGiftCard({
           items={sub.giftItems}
           onChange={(items) => onChange({ giftItems: items })}
           mode="gift"
-          valuationDate={sub.giftDate || undefined}
+          valuationDate={mainGiftDate || undefined}
           hideHeader
           addPanelOpen={giftAddOpen}
           onAddPanelOpenChange={setGiftAddOpen}
@@ -218,7 +233,7 @@ export function SimultaneousGiftCard({
           items={sub.stockItems}
           onChange={(items) => onChange({ stockItems: items })}
           mode="gift"
-          valuationDate={sub.giftDate || undefined}
+          valuationDate={mainGiftDate || undefined}
           hideHeader
           addPanelOpen={stockAddOpen}
           onAddPanelOpenChange={setStockAddOpen}
@@ -253,13 +268,17 @@ export function SimultaneousGiftCard({
                 gifts={sub.priorGifts}
                 onChange={(gifts) => onChange({ priorGifts: gifts })}
                 mode="gift"
-                currentGiftDate={sub.giftDate}
+                currentGiftDate={mainGiftDate}
                 currentDonor={sub.donor || undefined}
               />
             </div>
           </div>
         )}
       </div>
+
+      {/* 증여일에 따라 ⑧이 차단할 수 있는 공제 칸 — 접힘 섹션 밖 */}
+      <SpouseBefore2003Field form={view} set={onChange} />
+      {hasMarriageBirthResidue(view) && <MarriageBirthBlock form={view} set={onChange} />}
 
       {/* ④ 공제·세액공제 (기본 접힘) */}
       <div className="space-y-2">
@@ -273,9 +292,10 @@ export function SimultaneousGiftCard({
             {/* 서브폼에는 `simultaneousGiftForms`가 없다(GiftSubFormState). 중첩 동시증여는
                 ④·⑧ 어느 쪽에도 도달하지 못하므로 입력 경로를 닫는다 (IG-024). */}
             <GiftCreditChecklist
-              form={sub as import("@/components/calc/gift-tax-form-shared").FormState}
+              form={view}
               set={(partial) => onChange(partial)}
               hideSimultaneous
+              eraFieldsOutside
             />
           </div>
         )}

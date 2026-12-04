@@ -653,7 +653,7 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
       )}
 
       {/* ⑤ Phase 3 — 증여세 통합 입력 (수증자 정보) */}
-      <BurdenedGiftDonorTaxBlock asset={asset} onChange={onChange} />
+      <BurdenedGiftDonorTaxBlock asset={asset} onChange={onChange} transferDate={transferDate} />
 
       {/* ⑤ Phase 3 후속 — 10년 이내 사전증여 (상증법 §47② 합산) */}
       <BurdenedGiftPriorGiftsBlock asset={asset} onChange={onChange} />

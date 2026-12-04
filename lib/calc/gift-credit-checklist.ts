@@ -12,6 +12,12 @@
  * "안 보이는 입력으로 차단" 모순이 없다 → creditItemHasValue가 이를 보장.
  */
 
+import { isBeforeMarriageBirthEra } from "@/lib/calc/gift-deduction-era-notes";
+import { parseAmount } from "@/lib/calc/number-parse";
+import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
+import { isMarriageBirthEligibleRelation } from "@/lib/tax-engine/deductions/gift-deductions";
+import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
+
 export type GiftCreditKey =
   | "marriageBirth"
   | "priorUsed"
@@ -40,7 +46,10 @@ export const GIFT_CREDIT_ITEMS: GiftCreditItemMeta[] = [
 
 /** Step4 칩 게이트에 필요한 최소 폼 슬라이스 (full FormState 미참조) */
 export interface GiftCreditFormSlice {
-  donorRelation: string;
+  /** 증여자 — 혼인·출산 칩의 관계는 여기서 도출한다(④와 동일). 저장된 `donorRelation`은 읽지 않는다 */
+  donor?: GiftDonorRelation | "";
+  /** §53의2 시행(2024.1.1.) 전이면 칩을 숨긴다 — 값이 남아 있으면 유지 */
+  giftDate: string;
   marriageExemption: string;
   birthExemption: string;
   priorUsedMarriageBirthDeduction: string;
@@ -55,11 +64,17 @@ export interface GiftCreditFormSlice {
 
 const hasText = (v: string | undefined): boolean => (v ?? "").trim() !== "";
 
-/** 직계존속 공여자 — 혼인·출산 공제 칩 노출 조건 (§53의2) */
+/** 직계존속 공여자 — 혼인·출산 공제 칩 노출 조건 (§53의2). 미성년 여부는 적격성에 영향 없다 */
 export function isLinealAscendantDonor(slice: GiftCreditFormSlice): boolean {
+  return slice.donor ? isMarriageBirthEligibleRelation(deriveDonorRelation(slice.donor, false)) : false;
+}
+
+/** 2024.1.1. 전 증여일에 혼인·출산 공제액이 남아 있는가 — 칸을 유지해 지울 수 있게 한다 */
+export function hasMarriageBirthResidue(slice: GiftCreditFormSlice): boolean {
   return (
-    slice.donorRelation === "lineal_ascendant_adult" ||
-    slice.donorRelation === "lineal_ascendant_minor"
+    isBeforeMarriageBirthEra(slice.giftDate) &&
+    isLinealAscendantDonor(slice) &&
+    parseAmount(slice.marriageExemption) + parseAmount(slice.birthExemption) > 0
   );
 }
 
@@ -104,11 +119,15 @@ export function isCreditItemActive(
   return manuallyOpen.has(key) || creditItemHasValue(slice, key);
 }
 
-/** 노출할 칩 목록 — 혼인·출산은 직계존속 공여자만 */
+/**
+ * 노출할 칩 목록 — 혼인·출산은 직계존속 공여자만. 2024.1.1. 전 증여일이면 남은 공제액이 있을 때만.
+ * 항목의 입력 블록은 이 목록에 있을 때만 그린다.
+ */
 export function visibleCreditItems(
   slice: GiftCreditFormSlice,
 ): GiftCreditItemMeta[] {
-  return GIFT_CREDIT_ITEMS.filter(
-    (it) => it.key !== "marriageBirth" || isLinealAscendantDonor(slice),
-  );
+  const marriageBirth =
+    isLinealAscendantDonor(slice) &&
+    (!isBeforeMarriageBirthEra(slice.giftDate) || hasMarriageBirthResidue(slice));
+  return GIFT_CREDIT_ITEMS.filter((it) => it.key !== "marriageBirth" || marriageBirth);
 }

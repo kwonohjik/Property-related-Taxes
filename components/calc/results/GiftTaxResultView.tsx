@@ -51,6 +51,7 @@ import { buildGiftAvailablePrintIds } from "@/components/calc/results/gift-avail
 import { GiftDonorPaidGrossUpSection } from "@/components/calc/results/GiftDonorPaidGrossUpSection";
 import { FarmlandReductionCard } from "@/components/calc/results/FarmlandReductionCard";
 import { NomineeAggregationBasisCard } from "@/components/calc/results/NomineeAggregationBasisCard";
+import { GiftDeductionTransitionNote } from "@/components/calc/results/GiftDeductionTransitionNote";
 import { GiftTwoStreamDetailSection } from "@/components/calc/results/GiftTwoStreamDetailSection";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { parseLawRefsForModal } from "@/lib/utils/law-url";
@@ -312,6 +313,9 @@ export function GiftTaxResultView({
 
       {/* 2004~2018 명의신탁 증여의제(일반 스트림) 근거 — core-result 안이라 인쇄에 함께 나간다 */}
       <NomineeAggregationBasisCard result={result} />
+
+      {/* 법률 제6780호 부칙 §10 — 배우자 한도가 3억원을 넘게 적용된 계산 */}
+      <GiftDeductionTransitionNote result={result} />
 
       {/**
        * 🔴 G-07 B1: 신고불성실가산세 산출근거 — 국세기본법 §47의2·§47의3.

@@ -32,6 +32,8 @@ import { DoneeMinorField } from "@/components/calc/gift/DoneeMinorField";
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { NomineeDonorNotice } from "@/components/calc/gift/NomineeAggregationNotices";
 import { NomineeDeductionNotice } from "@/components/calc/gift/NomineeAggregationNotices";
+import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
+import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 // ============================================================
@@ -276,11 +278,11 @@ export const STEPS = ["증여 정보", "증여재산", "비과세·합산", "공
 // ============================================================
 
 export const RELATION_LABELS: Record<DonorRelation, string> = {
-  spouse: "배우자 (6억 공제)",
-  lineal_ascendant_adult: "직계존속 — 성인 수증자 (5천만원)",
-  lineal_ascendant_minor: "직계존속 — 미성년 수증자 (2천만원)",
-  lineal_descendant: "직계비속 (5천만원)",
-  other_relative: "기타 친족 (1천만원)",
+  spouse: "배우자",
+  lineal_ascendant_adult: "직계존속 — 성인 수증자",
+  lineal_ascendant_minor: "직계존속 — 미성년 수증자",
+  lineal_descendant: "직계비속",
+  other_relative: "기타 친족",
   none: "비친족 — 증여재산공제 없음",
 };
 
@@ -353,6 +355,14 @@ export function Step0({
         <p className="text-xs text-muted-foreground">
           신고기한(3개월) · 10년 합산 기준일
         </p>
+        {/* 세액 계산 하한 — ⑧(Step 0·3)·⑫와 같은 술어·문구 */}
+        {giftDateBelowTaxFloor(form.giftDate) && (
+          <div data-testid="gift-date-floor-notice">
+            <ToneCard tone="rose">
+              <p className="text-xs">{PRE_2000_GIFT_TAX_MESSAGE}</p>
+            </ToneCard>
+          </div>
+        )}
       </div>
 
       {/* Phase A: 증여자 (donor) — §47 합산 그룹 + §57 적용 판정
@@ -403,7 +413,7 @@ export function Step0({
         )}
       </ToneCard>
 
-      {/* G-M2: 수증자 미성년 — 주민번호 자동판정(증여일 기준 만19세) 우선 + 수동 토글 fallback(D-1).
+      {/* G-M2: 수증자 미성년 — 주민번호 자동판정(증여일의 성년 연령) 우선 + 수동 토글 fallback(D-1).
           donor=grandparent 포함 직계존속 전체 노출 (§57① 40% 판정: 미성년 AND 20억 초과) */}
       {(form.donor === "father" ||
         form.donor === "mother" ||

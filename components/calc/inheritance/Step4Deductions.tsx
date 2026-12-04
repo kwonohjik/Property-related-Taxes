@@ -465,7 +465,7 @@ export function Step4({
                 label="사전증여 증여재산공제 합계 (§24 분자 차감)"
                 value={form.priorGiftDeductionTotal}
                 onChange={(v) => set({ priorGiftDeductionTotal: v })}
-                hint="배우자 6억·직계비속 5천만 등 사전증여 시 적용된 증여재산공제 합"
+                hint="사전증여마다 그 증여일의 한도로 적용받은 증여재산공제의 합"
               />
             )}
 

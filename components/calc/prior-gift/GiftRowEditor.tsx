@@ -43,6 +43,7 @@ import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
+import { GiftRowMarriageBirthBlock } from "@/components/calc/prior-gift/GiftRowMarriageBirthBlock";
 import { MinorAtGiftToggleBlock } from "@/components/calc/prior-gift/MinorAtGiftToggleBlock";
 import { GiftRowBesshiSection } from "@/components/calc/prior-gift/GiftRowBesshiSection";
 import { GiftRowPre1999Notice } from "@/components/calc/prior-gift/GiftRowGiftAmounts";
@@ -517,42 +518,8 @@ export function GiftRowEditor({
           );
         })()}
 
-      {/* §53의2 혼인·출산 증여재산공제 — 상속세 모드 + 피상속인의 직계비속(자녀 등)만 노출 (2026-06-07)
-       * 게이트: showIsHeir(상속세) AND doneeRelation===lineal_descendant (피상속인 관점 — 수증자가 피상속인의 직계비속)
-       * 자녀가 피상속인(=자녀의 직계존속)으로부터 받은 사전증여가 §53의2 주 케이스.
-       * giftTaxBase 입력 건은 §53의2 이미 반영 → 위젯 숨김 + 안내 표시 */}
-      {showIsHeir &&
-        isInheritancePriorGiftMarriageBirthEligible(gift.doneeRelation) && (
-          <ToneCard tone="sky" sectionNum="§53의2" title="혼인·출산 증여재산공제 (직계존속 한정)" bodyClassName="space-y-2">
-            {gift.giftTaxBase != null ? (
-              <p className="text-caption text-sky-700 dark:text-sky-400">
-                ⓘ 과세표준을 직접 입력한 경우 §53의2는 이미 반영된 것으로 간주합니다.
-              </p>
-            ) : (
-              <CurrencyInput
-                label="§53의2 적용액 (혼인·출산 합산 최대 1억)"
-                value={
-                  gift.marriageBirthDeduction && gift.marriageBirthDeduction > 0
-                    ? String(gift.marriageBirthDeduction)
-                    : ""
-                }
-                onChange={(v) =>
-                  set({ marriageBirthDeduction: parseAmount(v) || undefined })
-                }
-                hint="직계존속으로부터 혼인일 전후 2년 / 출생·입양 2년 내 증여에 적용된 §53의2 공제액. 합산 1억 한도."
-              />
-            )}
-            {/* MBC-07 — 수동 경로(doneeId 없음)는 동일 수증자 합산 1억 캡 보장 불가 안내 */}
-            {!gift.doneeId &&
-              gift.marriageBirthDeduction != null &&
-              gift.marriageBirthDeduction > 0 && (
-                <p className="text-caption text-sky-700 dark:text-sky-400">
-                  ⓘ 동일 수증자에게 혼인·출산을 여러 건 입력할 때는 위 <strong>수증자 선택</strong>으로
-                  지정하세요. 수증자를 지정하지 않으면 합산 1억 한도가 건별로 적용됩니다(§53의2③).
-                </p>
-              )}
-          </ToneCard>
-        )}
+      {/* §53의2 혼인·출산 증여재산공제 — 상속세 모드 전용. 노출 조건(수증자 관계·증여일)은 블록 안 */}
+      {showIsHeir && <GiftRowMarriageBirthBlock gift={gift} set={set} />}
 
       {/* 세액 입력란 — 자동계산(수정 가능). 영리법인은 §3의2② 산출세액 상당액, 그 외는 기납부 증여세.
        * userTouchedTax 미터치 시 giftAmount·doneeRelation 변경마다 자동 재계산. 수동 수정 시 고정.
@@ -586,13 +553,13 @@ export function GiftRowEditor({
               onChange={handleTaxAmountChange}
               hint={
                 isCorporate
-                  ? "영리법인 증여세는 비과세(§4의2③). §28 증여세액공제의 증여세 산출세액 상당액 — 증여재산가액·관계로 자동 산출(수정 가능)."
-                  : "§28 증여세액공제 계산 — 증여재산가액·수증자 관계로 자동 산출(수정 가능)."
+                  ? "영리법인 증여세는 비과세(§4의2③). §28 증여세액공제의 증여세 산출세액 상당액 — 증여일·증여재산가액·관계로 자동 산출(수정 가능)."
+                  : "§28 증여세액공제 계산 — 증여일·증여재산가액·수증자 관계로 자동 산출(수정 가능)."
               }
             />
             {showAutoBadge && (
               <p className="text-caption text-emerald-700 dark:text-emerald-400">
-                🧮 자동계산 (증여재산가액 − §53 공제 → §56 세율). 직접 입력 시 자동 갱신 중지.
+                🧮 자동계산 (증여재산가액 − 증여일의 §53 공제 → §56 세율). 직접 입력 시 자동 갱신 중지.
               </p>
             )}
           </div>

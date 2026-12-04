@@ -8,7 +8,8 @@ import {
 } from "@/lib/calc/gift-credit-checklist";
 
 const EMPTY: GiftCreditFormSlice = {
-  donorRelation: "spouse",
+  donor: "spouse",
+  giftDate: "",
   marriageExemption: "",
   birthExemption: "",
   priorUsedMarriageBirthDeduction: "",
@@ -45,7 +46,7 @@ describe("gift-credit-checklist", () => {
   });
 
   it("[C1] priorUsedMarriageBirthDeduction 값 → 혼인·출산 항상 active", () => {
-    const s = { ...EMPTY, donorRelation: "lineal_ascendant_adult", priorUsedMarriageBirthDeduction: "5000000" };
+    const s: GiftCreditFormSlice = { ...EMPTY, donor: "father", priorUsedMarriageBirthDeduction: "5000000" };
     expect(isCreditItemActive(s, "marriageBirth", NONE)).toBe(true);
   });
 
@@ -58,8 +59,19 @@ describe("gift-credit-checklist", () => {
   it("혼인·출산 칩 — 직계존속 공여자만 노출", () => {
     expect(visibleCreditItems(EMPTY).some((i) => i.key === "marriageBirth")).toBe(false);
     expect(isLinealAscendantDonor(EMPTY)).toBe(false);
-    const asc = { ...EMPTY, donorRelation: "lineal_ascendant_minor" };
+    const asc: GiftCreditFormSlice = { ...EMPTY, donor: "grandparent" };
     expect(visibleCreditItems(asc).some((i) => i.key === "marriageBirth")).toBe(true);
     expect(isLinealAscendantDonor(asc)).toBe(true);
+    expect(visibleCreditItems({ ...EMPTY, donor: "" }).some((i) => i.key === "marriageBirth")).toBe(false);
+  });
+
+  it("2024.1.1. 전 증여일 — 혼인·출산 칩은 남은 공제액이 있을 때만", () => {
+    const asc: GiftCreditFormSlice = { ...EMPTY, donor: "father", giftDate: "2023-12-31" };
+    const shown = (s: GiftCreditFormSlice) => visibleCreditItems(s).some((i) => i.key === "marriageBirth");
+    expect(shown(asc)).toBe(false);
+    expect(shown({ ...asc, birthExemption: "1000000" })).toBe(true);
+    expect(shown({ ...asc, giftDate: "2024-01-01" })).toBe(true);
+    // 기사용분만 남은 폼은 ④가 싣지 않아 ⑧이 막지 않는다 — 칸도 내지 않는다
+    expect(shown({ ...asc, priorUsedMarriageBirthDeduction: "1000000" })).toBe(false);
   });
 });
