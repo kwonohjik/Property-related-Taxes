@@ -15,6 +15,7 @@ import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { Button } from "@/components/ui/button";
+import { EmphasisText } from "@/components/calc/shared/PublicInterestStepList";
 import { PublicInterestStepList } from "@/components/calc/shared/PublicInterestStepList";
 import { calcPublicInterestOperationViolation } from "@/lib/tax-engine/deductions/public-interest-operation-violation";
 import type {
@@ -198,7 +199,7 @@ export function Clause8Form() {
             </p>
             {result.exemptReason ? (
               <p className="text-caption" data-testid="pi8-exempt-reason">
-                {result.exemptReason}
+                <EmphasisText value={result.exemptReason} />
               </p>
             ) : (
               <>
