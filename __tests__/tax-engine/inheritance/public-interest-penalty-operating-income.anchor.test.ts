@@ -132,7 +132,7 @@ describe("산출 근거", () => {
 });
 
 describe("1호·3호 택일", () => {
-  const MANDATORY = { assetBase: 10_000_000_000, exceedsTenPercentHolding: false, isClauseGaCorp: false, usedAmount: 40 * M };
+  const MANDATORY = { fiscalYearStart: "2024-01-01", fiscalYearEnd: "2024-12-31", assetBase: 10_000_000_000, exceedsTenPercentHolding: false, isClauseGaCorp: false, usedAmount: 40 * M };
 
   it("T1 3호가 채택돼도 이월액은 1호 10%를 뺀 값 + 확인 안내", () => {
     const r = calcPublicInterestPenalty({

@@ -671,6 +671,14 @@ export const giftSimultaneousRequestSchema = giftTaxInputSchema
       }
       // 추가 건 대납 차단
       data.simultaneousGiftForms.forEach((sub, i) => {
+        // 동시증여는 같은 날 증여다 — §53 한도·동시증여 안분이 증여일을 기준으로 한다(④가 건 0의 날짜를 싣는다)
+        if (sub.giftDate !== data.giftDate) {
+          ctx.addIssue({
+            code: z.ZodIssueCode.custom,
+            path: ["simultaneousGiftForms", i, "giftDate"],
+            message: "동시증여 추가 건의 증여일은 첫 번째 건의 증여일과 같아야 합니다.",
+          });
+        }
         if (sub.donorPaysGiftTax === true) {
           ctx.addIssue({
             code: z.ZodIssueCode.custom,

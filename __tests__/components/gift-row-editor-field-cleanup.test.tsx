@@ -67,7 +67,8 @@ describe("증여세 사전증여 필드 정리 — Pre-Do anchor", () => {
 
   it("AC-3: donor=father + 증여재산가액 입력 → ⑤·⑦ store commit prefill (D1) [구현 전 FAIL]", () => {
     const onUpdate = vi.fn();
-    renderGiftMode({ ...makeEmptyGift(), donor: "father" }, onUpdate);
+    // §53 한도는 증여일마다 달라 증여일이 있어야 추정한다
+    renderGiftMode({ ...makeEmptyGift(), donor: "father", giftDate: "2024-06-01" }, onUpdate);
 
     const amtInput = findGiftAmountInput();
     fireEvent.focus(amtInput);
@@ -76,11 +77,24 @@ describe("증여세 사전증여 필드 정리 — Pre-Do anchor", () => {
     const last = onUpdate.mock.calls.at(-1)![0] as PriorGift;
     // 표시 fallback이 아니라 실제 store(onUpdate payload)에 반영되어야 validate 통과
     expect(last.giftTaxBase).toBe(
-      autoComputeGiftTaxBase(150_000_000, "lineal_ascendant_adult"),
+      autoComputeGiftTaxBase(150_000_000, "lineal_ascendant_adult", "2024-06-01"),
     );
     expect(last.computedTax).toBe(
-      autoComputePriorGiftTax(150_000_000, "lineal_ascendant_adult"),
+      autoComputePriorGiftTax(150_000_000, "lineal_ascendant_adult", "2024-06-01"),
     );
+  });
+
+  it("AC-3c: 증여일이 비어 있으면 ⑤·⑦을 추정하지 않는다", () => {
+    const onUpdate = vi.fn();
+    renderGiftMode({ ...makeEmptyGift(), donor: "father" }, onUpdate);
+
+    const amtInput = findGiftAmountInput();
+    fireEvent.focus(amtInput);
+    fireEvent.change(amtInput, { target: { value: "150000000" } });
+
+    const last = onUpdate.mock.calls.at(-1)![0] as PriorGift;
+    expect(last.giftTaxBase).toBeUndefined();
+    expect(last.computedTax).toBeUndefined();
   });
 
   it("AC-3b: donor 미선택이면 prefill 게이트로 ⑤·⑦ 미채움 [대조·PASS]", () => {

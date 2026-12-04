@@ -16,6 +16,7 @@ import {
   parseAmount,
 } from "@/components/calc/inputs/CurrencyInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { isBeforeMarriageBirthEra } from "@/lib/calc/gift-deduction-era-notes";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 interface GiftTaxBaseModeBlockProps {
@@ -77,7 +78,11 @@ export function GiftTaxBaseModeBlock({
           onChange={(v) =>
             set({ giftTaxBase: parseAmount(v) || undefined })
           }
-          hint="증여세 신고서 과세표준 ⑤ 값. 입력 시 §53의2 혼인·출산 위젯은 자동 숨김(이미 반영)."
+          hint={
+            isBeforeMarriageBirthEra(gift.giftDate)
+              ? "증여세 신고서 과세표준 ⑤ 값."
+              : "증여세 신고서 과세표준 ⑤ 값. 입력 시 §53의2 혼인·출산 위젯은 자동 숨김(이미 반영)."
+          }
         />
       )}
 

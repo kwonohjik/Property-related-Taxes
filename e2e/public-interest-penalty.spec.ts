@@ -16,7 +16,8 @@ async function open(page: Page) {
 
 /** ① 사업연도 개시일 — prefix: "pn-op"(해당) · "pn-op-prior-1"… */
 async function fillStart(page: Page, prefix: string, year: string, month = "1", day = "1") {
-  await fillDateAndVerify(page, { year, month, day }, { scope: page.getByTestId(`${prefix}-start-date`) });
+  const testId = prefix === "pn-md" ? "pn-md-start" : `${prefix}-start-date`;
+  await fillDateAndVerify(page, { year, month, day }, { scope: page.getByTestId(testId) });
 }
 
 async function openOperating(page: Page, year: string, income: string, used: string) {
@@ -39,9 +40,11 @@ async function fillFiveYears(page: Page, priorUsed: string[]) {
 
 const calculate = (page: Page) => page.getByRole("button", { name: "가산세 계산" }).click();
 
-/** ③ 의무지출: 출연재산가액 100억 · 사용액 4천만 */
-async function fillMandatory(page: Page) {
+/** ③ 의무지출: 출연재산가액 100억 · 사용액 4천만 (기본 2024 사업연도) */
+async function fillMandatory(page: Page, year = "2024") {
   await page.getByRole("switch", { name: /의무지출 기준금액 미달/ }).click();
+  await fillStart(page, "pn-md", year);
+  await fillDateAndVerify(page, { year, month: "12", day: "31" }, { scope: page.getByTestId("pn-md-end") });
   await page.getByTestId("pn-asset-base").fill("10000000000");
   await page.getByTestId("pn-mandatory-used").fill("40000000");
 }
@@ -182,5 +185,28 @@ test.describe("공익법인 사후관리 가산세 (§78⑨)", () => {
     await expect(page.getByTestId("pn-operating-income")).toHaveValue("-50,000,000");
     await calculate(page);
     await expect(page.getByTestId("pn-total-penalty")).toHaveText("0");
+  });
+
+  test("PN-E2E-11: 2023 사업연도는 가목 구분이 없고 10% — 2024는 200%를 고를 수 있다", async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await fillMandatory(page, "2023");
+    await expect(page.getByTestId("pn-md-era")).toContainText("종전 규정");
+    await expect(page.getByRole("switch", { name: /가목의 공익법인등/ })).toHaveCount(0);
+    await calculate(page);
+    await expect(page.getByTestId("pn-total-penalty")).toHaveText("6,000,000");
+
+    await fillStart(page, "pn-md", "2024");
+    await fillDateAndVerify(page, { year: "2024", month: "12", day: "31" }, { scope: page.getByTestId("pn-md-end") });
+    await page.getByRole("switch", { name: /가목의 공익법인등/ }).click();
+    await calculate(page);
+    await expect(page.getByTestId("pn-total-penalty")).toHaveText("120,000,000");
+
+    // 가목을 켠 채 2023으로 되돌려도 10%
+    await fillStart(page, "pn-md", "2023");
+    await fillDateAndVerify(page, { year: "2023", month: "12", day: "31" }, { scope: page.getByTestId("pn-md-end") });
+    await calculate(page);
+    await expect(page.getByTestId("pn-total-penalty")).toHaveText("6,000,000");
+    await expect(page.getByTestId("pn-result").getByText(/종전 규정\(10%\)을 적용했습니다/).first()).toBeVisible();
   });
 });

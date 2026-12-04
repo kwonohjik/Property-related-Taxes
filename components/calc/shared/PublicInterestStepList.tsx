@@ -8,9 +8,23 @@
  * 한다 — 갈라 두면 조문 근거 배지·금액 정렬이 페이지마다 어긋난다.
  */
 
+import { Fragment } from "react";
+
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { PublicInterestStep } from "@/lib/tax-engine/types/public-interest-post-mgmt.types";
 import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
+
+/** 엔진이 낸 산식·안내·사유 문구의 `**강조**`를 굵은 글씨로 표시한다. `formula`면 분수 치환도 한다. */
+export function EmphasisText({ value, formula }: { value?: string; formula?: boolean }) {
+  return (
+    <>
+      {value?.split(/\*\*(.+?)\*\*/g).map((part, i) => {
+        const body = formula ? <FormulaText value={part} /> : part;
+        return i % 2 ? <strong key={i}>{body}</strong> : <Fragment key={i}>{body}</Fragment>;
+      })}
+    </>
+  );
+}
 
 export function PublicInterestStepList({
   steps,
@@ -28,7 +42,7 @@ export function PublicInterestStepList({
             <span className="text-muted-foreground">
               {s.label}
               <span className="ml-1 text-micro text-blue-700 dark:text-blue-300">{s.legalBasis}</span>
-              <span className="block text-caption"><FormulaText value={s.formula} /></span>
+              <span className="block text-caption"><EmphasisText value={s.formula} formula /></span>
             </span>
             {s.amount > 0 && (
               <span className="tabular-nums font-medium whitespace-nowrap">
@@ -43,7 +57,7 @@ export function PublicInterestStepList({
         <div className="rounded-md border border-amber-200 bg-amber-50/40 p-3 space-y-1 dark:bg-amber-950/40">
           {warnings.map((w, i) => (
             <p key={i} className="text-caption text-amber-800 dark:text-amber-200">
-              · {w}
+              · <EmphasisText value={w} />
             </p>
           ))}
         </div>

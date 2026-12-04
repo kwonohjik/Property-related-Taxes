@@ -169,7 +169,10 @@ export interface BurdenedGiftFormSlice {
   bgHousingAppraisalValue: string;
 
   // ── 증여세 통합 입력 (Phase 3) ──
-  /** 증여자-수증자 관계 (상증법 §53 증여재산공제). "" = 미선택 (엔진 default: lineal_descendant). */
+  /**
+   * 증여자-수증자 관계 (상증법 §53 증여재산공제) — **증여자**가 수증자의 무엇인가
+   * (`lineal_descendant` = 증여자가 직계비속). "" = 미선택(⑧ 차단 · 엔진 default: lineal_ascendant_adult).
+   */
   bgDonorRelation:
     | ""
     | "spouse"

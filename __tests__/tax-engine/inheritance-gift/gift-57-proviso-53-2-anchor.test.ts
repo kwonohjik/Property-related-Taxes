@@ -312,7 +312,7 @@ describe("[ANCHOR B] §53의2③ 기공제 누적 차감 구현 검증", () => {
       priorUsedMarriageBirthDeduction: 60_000_000,
     };
 
-    const result = calcGiftDeductions(deductionInput, 150_000_000);
+    const result = calcGiftDeductions(deductionInput, 150_000_000, "2024-06-01");
 
     expect(result.relationDeduction).toBe(50_000_000);
     expect(result.marriageBirthDeduction).toBe(40_000_000); // 기공제 차감 후 잔여
@@ -327,7 +327,7 @@ describe("[ANCHOR B] §53의2③ 기공제 누적 차감 구현 검증", () => {
       priorUsedMarriageBirthDeduction: 100_000_000,
     };
 
-    const result = calcGiftDeductions(deductionInput, 150_000_000);
+    const result = calcGiftDeductions(deductionInput, 150_000_000, "2024-06-01");
 
     expect(result.relationDeduction).toBe(50_000_000);
     expect(result.marriageBirthDeduction).toBe(0);
@@ -342,7 +342,7 @@ describe("[ANCHOR B] §53의2③ 기공제 누적 차감 구현 검증", () => {
       // priorUsedMarriageBirthDeduction 미입력
     };
 
-    const result = calcGiftDeductions(deductionInput, 150_000_000);
+    const result = calcGiftDeductions(deductionInput, 150_000_000, "2024-06-01");
 
     expect(result.relationDeduction).toBe(50_000_000);
     expect(result.marriageBirthDeduction).toBe(100_000_000); // 미입력 → 기존과 동일
@@ -413,7 +413,7 @@ describe("[ANCHOR PRE-DO → 정식 변환] 5건 기대값 검증", () => {
       priorUsedMarriageBirthDeduction: 60_000_000,
     };
 
-    const result = calcGiftDeductions(deductionInput, 150_000_000);
+    const result = calcGiftDeductions(deductionInput, 150_000_000, "2024-06-01");
 
     expect(result.relationDeduction).toBe(50_000_000);
     // 기대값: 4천만 (기공제 6천만 차감)

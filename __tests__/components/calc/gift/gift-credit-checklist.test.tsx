@@ -73,10 +73,10 @@ describe("GiftCreditChecklist — Step4 칩 컴팩트", () => {
   });
 
   it("혼인·출산 칩: 비-직계존속이면 미노출 / 직계존속이면 노출", () => {
-    renderChecklist({ donorRelation: "spouse" });
+    renderChecklist({ donor: "spouse" });
     expect(screen.queryByText("혼인·출산 공제 (§53의2)")).toBeNull();
     cleanup();
-    renderChecklist({ donorRelation: "lineal_ascendant_adult" });
+    renderChecklist({ donor: "father" });
     expect(screen.getByText("혼인·출산 공제 (§53의2)")).toBeTruthy();
   });
 

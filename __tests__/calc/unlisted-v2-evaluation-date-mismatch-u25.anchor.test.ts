@@ -125,19 +125,19 @@ describe("U-25 상속 — 상속개시일을 고친 뒤 남은 평가기준일",
   });
 });
 
-describe("U-25 증여 — 본 건 증여일 · 동시증여 추가 건은 그 건의 증여일", () => {
+describe("U-25 증여 — 본 건 증여일 · 동시증여 추가 건도 본 건 증여일(같은 날 증여)", () => {
   it("본 건: 증여일과 다르면 Step 1 차단 · 같으면 통과 · ⑫는 통과", () => {
     expect(validateStep(1, giftForm([formal(d(OLD))]))).toBe(MSG(OLD, NEW));
     expect(validateStep(1, giftForm([formal(d(NEW))]))).toBeNull();
     expect(giftSimultaneousRequestSchema.safeParse(json(buildGiftTaxInput(giftForm([formal(d(OLD))])))).success).toBe(true);
   });
 
-  it("추가 건: 그 건의 증여일(본 건과 다름)과 비교한다", () => {
+  it("추가 건: 추가 건에 남은 날짜가 아니라 본 건 증여일과 비교한다", () => {
     const SUB = "2025-05-15";
     const sim = (item: EstateItem) =>
       giftForm([], { giftItems: [cash], simultaneousGiftForms: [subForm([item], SUB)] });
-    expect(validateStep(3, sim(formal(d(SUB))))).toBeNull();
-    expect(validateStep(3, sim(formal(d(NEW))))).toBe(`동시증여 건 1: ${MSG(NEW, SUB)}`);
+    expect(validateStep(3, sim(formal(d(NEW))))).toBeNull();
+    expect(validateStep(3, sim(formal(d(SUB))))).toBe(`동시증여 건 1: ${MSG(SUB, NEW)}`);
   });
 });
 

@@ -29,7 +29,7 @@ describe("동시증여 증여재산공제 안분 — calcRelationDeduction (상�
       donorRelation: "lineal_ascendant_adult",
       simultaneousGifts: [{ donorRelation: "lineal_ascendant_adult", taxableValue: 70_000_000 }],
     });
-    const { relationDeduction, apportionment } = calcRelationDeduction(input, 130_000_000);
+    const { relationDeduction, apportionment } = calcRelationDeduction(input, 130_000_000, "2024-06-01");
     expect(relationDeduction).toBe(32_500_000);
     expect(apportionment?.denominator).toBe(200_000_000);
     expect(apportionment?.binding).toBe(true);
@@ -40,7 +40,7 @@ describe("동시증여 증여재산공제 안분 — calcRelationDeduction (상�
       donorRelation: "lineal_ascendant_adult",
       simultaneousGifts: [{ donorRelation: "lineal_ascendant_adult", taxableValue: 130_000_000 }],
     });
-    const { relationDeduction } = calcRelationDeduction(input, 70_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 70_000_000, "2024-06-01");
     expect(relationDeduction).toBe(17_500_000);
   });
 
@@ -49,7 +49,7 @@ describe("동시증여 증여재산공제 안분 — calcRelationDeduction (상�
       donorRelation: "lineal_descendant",
       simultaneousGifts: [{ donorRelation: "lineal_descendant", taxableValue: 40_000_000 }],
     });
-    const { relationDeduction } = calcRelationDeduction(input, 60_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 60_000_000, "2024-06-01");
     expect(relationDeduction).toBe(30_000_000);
   });
 
@@ -58,7 +58,7 @@ describe("동시증여 증여재산공제 안분 — calcRelationDeduction (상�
       donorRelation: "lineal_descendant",
       simultaneousGifts: [{ donorRelation: "lineal_descendant", taxableValue: 60_000_000 }],
     });
-    const { relationDeduction } = calcRelationDeduction(input, 40_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 40_000_000, "2024-06-01");
     expect(relationDeduction).toBe(20_000_000);
   });
 
@@ -67,7 +67,7 @@ describe("동시증여 증여재산공제 안분 — calcRelationDeduction (상�
       donorRelation: "lineal_ascendant_minor",
       simultaneousGifts: [{ donorRelation: "lineal_ascendant_minor", taxableValue: 70_000_000 }],
     });
-    const { relationDeduction } = calcRelationDeduction(input, 130_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 130_000_000, "2024-06-01");
     expect(relationDeduction).toBe(13_000_000);
   });
 
@@ -76,7 +76,7 @@ describe("동시증여 증여재산공제 안분 — calcRelationDeduction (상�
       donorRelation: "lineal_ascendant_adult",
       simultaneousGifts: [{ donorRelation: "other_relative", taxableValue: 30_000_000 }],
     });
-    const { relationDeduction, apportionment } = calcRelationDeduction(input, 100_000_000);
+    const { relationDeduction, apportionment } = calcRelationDeduction(input, 100_000_000, "2024-06-01");
     expect(relationDeduction).toBe(50_000_000);
     expect(apportionment).toBeUndefined();
   });
@@ -86,14 +86,14 @@ describe("동시증여 증여재산공제 안분 — calcRelationDeduction (상�
       donorRelation: "lineal_ascendant_adult",
       simultaneousGifts: [{ donorRelation: "lineal_ascendant_adult", taxableValue: 10_000_000 }],
     });
-    const { relationDeduction, apportionment } = calcRelationDeduction(input, 20_000_000);
+    const { relationDeduction, apportionment } = calcRelationDeduction(input, 20_000_000, "2024-06-01");
     expect(relationDeduction).toBe(20_000_000);
     expect(apportionment?.binding).toBe(false);
   });
 
   it("[C8] 회귀(동시증여 없음): 기존 단건 공제 불변 50,000,000, apportionment undefined", () => {
     const input = makeInput({ donorRelation: "lineal_ascendant_adult" });
-    const { relationDeduction, apportionment } = calcRelationDeduction(input, 100_000_000);
+    const { relationDeduction, apportionment } = calcRelationDeduction(input, 100_000_000, "2024-06-01");
     expect(relationDeduction).toBe(50_000_000);
     expect(apportionment).toBeUndefined();
   });
@@ -106,7 +106,7 @@ describe("§53의2 혼인·출산공제 동시증여 안분 — calcGiftDeductio
       marriageExemption: 100_000_000,
       simultaneousGifts: [{ donorRelation: "lineal_ascendant_adult", taxableValue: 70_000_000 }],
     });
-    const result = calcGiftDeductions(input, 130_000_000);
+    const result = calcGiftDeductions(input, 130_000_000, "2024-06-01");
     expect(result.relationDeduction).toBe(32_500_000);
     // §53의2: floor(1억 × 130M ÷ 200M) = 65M
     expect(result.marriageBirthDeduction).toBe(65_000_000);
@@ -119,7 +119,7 @@ describe("§53의2 혼인·출산공제 동시증여 안분 — calcGiftDeductio
       marriageExemption: 100_000_000,
       simultaneousGifts: [{ donorRelation: "lineal_ascendant_adult", taxableValue: 130_000_000 }],
     });
-    const result = calcGiftDeductions(input, 70_000_000);
+    const result = calcGiftDeductions(input, 70_000_000, "2024-06-01");
     expect(result.marriageBirthDeduction).toBe(35_000_000);
     expect(result.totalDeduction).toBe(52_500_000);
   });
@@ -131,7 +131,7 @@ describe("§53의2 혼인·출산공제 동시증여 안분 — calcGiftDeductio
       priorUsedMarriageBirthDeduction: 40_000_000,
       simultaneousGifts: [{ donorRelation: "lineal_ascendant_adult", taxableValue: 70_000_000 }],
     });
-    const result = calcGiftDeductions(input, 130_000_000);
+    const result = calcGiftDeductions(input, 130_000_000, "2024-06-01");
     expect(result.marriageBirthDeduction).toBe(39_000_000);
   });
 
@@ -141,7 +141,7 @@ describe("§53의2 혼인·출산공제 동시증여 안분 — calcGiftDeductio
       marriageExemption: 100_000_000,
       simultaneousGifts: [{ donorRelation: "lineal_ascendant_adult", taxableValue: 70_000_000 }],
     });
-    const result = calcGiftDeductions(input, 30_000_000);
+    const result = calcGiftDeductions(input, 30_000_000, "2024-06-01");
     expect(result.totalDeduction).toBe(30_000_000);
   });
 
@@ -150,7 +150,7 @@ describe("§53의2 혼인·출산공제 동시증여 안분 — calcGiftDeductio
       donorRelation: "lineal_ascendant_adult",
       marriageExemption: 100_000_000,
     });
-    const result = calcGiftDeductions(input, 300_000_000);
+    const result = calcGiftDeductions(input, 300_000_000, "2024-06-01");
     expect(result.relationDeduction).toBe(50_000_000);
     expect(result.marriageBirthDeduction).toBe(100_000_000);
     expect(result.apportionment).toBeUndefined();
@@ -166,7 +166,7 @@ describe("동시증여 안분 — 합산 사전증여는 순차 공제(§46①1�
       simultaneousGifts: [{ donorRelation: "lineal_ascendant_adult", taxableValue: 100_000_000 }],
     });
     // calcGiftDeductions(input, grossGiftValue=300M, currentNetGiftValue=100M)
-    const result = calcGiftDeductions(input, 300_000_000, 100_000_000);
+    const result = calcGiftDeductions(input, 300_000_000, "2024-06-01", 100_000_000);
     // 분모 = V_i 300M + 피어 V 100M = 400M, 안분 대상 R = 0
     expect(result.apportionment?.denominator).toBe(400_000_000);
     expect(result.apportionment?.priorDeduction).toBe(50_000_000);

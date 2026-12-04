@@ -25,6 +25,9 @@ import { missingPriorRoundInputs } from "@/lib/calc/gift-required-inputs";
 import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { giftNomineeBlockMessage } from "@/lib/calc/gift-required-inputs";
+import { giftDeductionEraError } from "@/lib/calc/gift-required-inputs";
+import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
+import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { foreignGiftTaxBaseMissing } from "@/lib/calc/gift-required-inputs";
 import { belowThresholdPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
 import { otherGroupSamePoolPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
@@ -91,6 +94,7 @@ import { unassignedSpecialItemsMessage } from "@/components/calc/gift-tax-form-v
 export function validateStep(step: number, form: FormState): string | null {
   if (step === 0) {
     if (!form.giftDate) return "증여일을 입력하세요.";
+    if (giftDateBelowTaxFloor(form.giftDate)) return PRE_2000_GIFT_TAX_MESSAGE;
     if (!form.donor) return "증여자를 선택하세요.";
     // §57① 단서 (isSubstituteGift): donor !== "grandparent"이면 UI가 토글 미노출.
     // API 변환(④)에서 undefined strip되므로 여기서 추가 검증 불필요 — 3중 패턴 준수.
@@ -535,6 +539,9 @@ export function validateStep(step: number, form: FormState): string | null {
     // 명의신탁 증여의제 — 과세특례·대납은 이 단계에서 고르고, 앞 단계를 단계 표시줄로 고치면 재검사가 필요하다
     const finalNomineeBlock = giftNomineeBlockMessage(form, true);
     if (finalNomineeBlock) return finalNomineeBlock;
+    // 증여일 연혁 게이트 — 하한(2000.1.1.) · 부칙 §10 필수 입력 · §53의2 시행 전 공제액 (⑫와 같은 술어)
+    const eraErr = giftDeductionEraError(form);
+    if (eraErr) return eraErr;
     /**
      * 🔴 G-07 B1 (⑧ 동기화 지점) — 가산세 축 필수 입력.
      *
@@ -680,7 +687,8 @@ export function validateStep(step: number, form: FormState): string | null {
     // D-2: 동시증여 다중 건 검증 (⑧ 지점) — 3-state: undefined skip, [] skip, [...] 전수 검증
     if (form.simultaneousGiftForms && form.simultaneousGiftForms.length > 0) {
       for (let i = 0; i < form.simultaneousGiftForms.length; i++) {
-        const sub = form.simultaneousGiftForms[i];
+        // 증여일은 첫 번째 건의 것(④와 동일) — 추가 건에 남은 날짜로 검사하지 않는다
+        const sub = { ...form.simultaneousGiftForms[i], giftDate: form.giftDate };
         // 증여자 관계 필수
         if (!sub.donor) {
           return `동시증여 건 ${i + 1}: 증여자 관계를 선택하세요.`;
@@ -704,6 +712,8 @@ export function validateStep(step: number, form: FormState): string | null {
         if (subPrefillIssue) return `동시증여 건 ${i + 1}: ${subPrefillIssue}`;
         const subNomineeBlock = giftNomineeBlockMessage(sub, true);
         if (subNomineeBlock) return `동시증여 건 ${i + 1}: ${subNomineeBlock}`;
+        const subEraErr = giftDeductionEraError(sub);
+        if (subEraErr) return `동시증여 건 ${i + 1}: ${subEraErr}`;
         const subUnassignedMessage = unassignedSpecialItemsMessage(sub);
         if (subUnassignedMessage) return `동시증여 건 ${i + 1}: ${subUnassignedMessage}`;
         const subIneligibleMessage = ineligibleSpecialCategoryMessage(sub);

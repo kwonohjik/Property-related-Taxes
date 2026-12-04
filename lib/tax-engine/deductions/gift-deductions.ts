@@ -1,7 +1,7 @@
 /**
  * 증여재산공제 (상증법 §53·§53의2)
  *
- * 관계별 한도 (10년 통산):
+ * 관계별 한도 (10년 통산 · 현행) — 증여일별 값은 `resolveGiftDeductionRule`(단일 소스):
  *   배우자              : 600,000,000원
  *   직계존속 (성년)     : 50,000,000원
  *   직계존속 (미성년)   : 20,000,000원
@@ -27,6 +27,9 @@
  */
 
 import { GIFT } from "../legal-codes";
+import { isWithinSec47Window } from "../gift-prior-aggregation";
+import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
+import { parseISO } from "../utc-date";
 import type {
   CalculationStep,
   DonorRelation,
@@ -40,7 +43,8 @@ import type {
 // ============================================================
 
 /**
- * §53 관계별 공제 한도(10년 통산). §45의5② 한도 패널(`specific-corp.ts`)도 이 맵을 쓴다 —
+ * §53 관계별 공제 한도(10년 통산) — **현행(2016.1.1.~) 값**. 증여재산공제 계산은 `resolveGiftDeductionRule`을 쓴다.
+ * §45의5② 한도 패널(`specific-corp.ts`)만 이 맵을 직접 쓴다(§45의5는 2020.2.11. 전 증여를 차단한다) —
  * 수증자별 §53 구분이 갈릴 때 값을 따로 정의하면 두 개의 진실이 생긴다.
  */
 export const GIFT_DEDUCTION_LIMIT: Record<DonorRelation, number> = {
@@ -58,6 +62,142 @@ const MARRIAGE_BIRTH_MAX = 100_000_000;
 
 /** 증여세 과세표준 면세 하한 (§55): 50만원 */
 const TAX_BASE_MIN = 500_000;
+
+// ============================================================
+// 증여일별 §53·§53의2 규칙 (단일 소스) — docs/00-pm/gift-deduction-by-year.plan.md §1
+//   각 개정은 「시행 이후 상속이 개시되거나 증여받는 분부터」 — 기준일은 증여일(상속은 각 사전증여일).
+//   경계는 ISO 문자열 비교. 1997.1.1. 전(구 상속세법)은 확인하지 않았다 — 1997년 규칙을 적용한다
+//   (증여세 마법사의 금번 증여일은 ⑧·⑫가 2000.1.1. 전을 차단하고, 상속의 사전증여일만 닿는다).
+// ============================================================
+
+/** 배우자 5억 → 3억 (법률 제6780호) */
+const SPOUSE_300M_FROM = "2003-01-01";
+/** 배우자 3억 → 6억 */
+const SPOUSE_600M_FROM = "2008-01-01";
+/** 직계존속(2호)·직계비속(3호) 분리, 직계존속 5천만(미성년 2천만) */
+const LINEAL_SPLIT_FROM = "2014-01-01";
+/** 직계비속 5천만 · 기타친족 1천만 */
+const DESCENDANT_50M_FROM = "2016-01-01";
+/** §53의2 혼인·출산 공제 시행 (법률 제19932호 부칙 §3) */
+export const MARRIAGE_BIRTH_FROM = "2024-01-01";
+
+const ISO_DATE_PREFIX = /^\d{4}-\d{2}-\d{2}/;
+
+export interface GiftDeductionRule {
+  /** 관계별 한도 (10년 통산 · 1999.1.1. 전 증여분은 5년) */
+  limits: Record<DonorRelation, number>;
+  /** 직계존속·직계비속이 같은 호(「직계존비속」)인가 — 2014.1.1. 전 */
+  linealMerged: boolean;
+  /** §53의2 혼인·출산 공제가 있는가 */
+  marriageBirth: boolean;
+}
+
+/** §53의2 적용 시기 — 빈 값은 false */
+export function isMarriageBirthEraDate(giftDate: string): boolean {
+  return giftDate >= MARRIAGE_BIRTH_FROM;
+}
+
+/** 법률 제6780호 부칙 §10이 닿는 증여일(배우자 한도 3억 기간) */
+export function isSpouseTransitionDate(giftDate: string): boolean {
+  return giftDate >= SPOUSE_300M_FROM && giftDate < SPOUSE_600M_FROM;
+}
+
+/**
+ * 증여일의 §53 규칙. 날짜가 비었거나 형식이 아니면 던진다 — 어느 시기의 한도인지 알 수 없다
+ * (현행 값으로 되메우지 않는다). 입력 중인 화면 헬퍼는 호출 전에 날짜를 확인한다.
+ */
+export function resolveGiftDeductionRule(giftDate: string): GiftDeductionRule {
+  if (!ISO_DATE_PREFIX.test(giftDate)) {
+    throw new TaxCalculationError(
+      TaxErrorCode.INVALID_DATE,
+      "증여재산공제 한도를 정할 증여일(YYYY-MM-DD)이 없습니다.",
+    );
+  }
+  const linealMerged = giftDate < LINEAL_SPLIT_FROM;
+  const before2016 = giftDate < DESCENDANT_50M_FROM;
+  const limits: Record<DonorRelation, number> = { ...GIFT_DEDUCTION_LIMIT };
+  if (isSpouseTransitionDate(giftDate)) limits.spouse = 300_000_000;
+  else if (giftDate < SPOUSE_300M_FROM) limits.spouse = 500_000_000;
+  if (linealMerged) {
+    limits.lineal_ascendant_adult = 30_000_000;
+    limits.lineal_ascendant_minor = 15_000_000;
+  }
+  if (before2016) {
+    limits.lineal_descendant = 30_000_000;
+    limits.other_relative = 5_000_000;
+  }
+  return { limits, linealMerged, marriageBirth: isMarriageBirthEraDate(giftDate) };
+}
+
+/**
+ * 두 관계가 §53의 **같은 호**인가 — 판정 기준은 금번 증여일의 호 구성이다(Q-1).
+ * 직계존속 성년·미성년은 항상 같은 호, 2014.1.1. 전에는 직계비속도 같은 호.
+ */
+export function isSameDeductionClause(
+  a: DonorRelation,
+  b: DonorRelation,
+  currentGiftDate: string,
+): boolean {
+  const merged = resolveGiftDeductionRule(currentGiftDate).linealMerged;
+  const clause = (r: DonorRelation): string => {
+    if (r === "lineal_ascendant_adult" || r === "lineal_ascendant_minor") return "lineal_ascendant";
+    if (r === "lineal_descendant" && merged) return "lineal_ascendant";
+    return r;
+  };
+  return clause(a) === clause(b);
+}
+
+/**
+ * 관계별 한도. 2003~2007 배우자는 법률 제6780호 부칙 §10에 따라 max(3억, 2002.12.31. 이전 배우자 증여에서
+ * 받은 공제)다(Q-2). 그 공제액은 종전 한도 5억을 넘을 수 없다.
+ */
+export function relationDeductionLimit(
+  relation: DonorRelation,
+  giftDate: string,
+  spouseDeductedBefore2003?: number,
+): number {
+  const limit = resolveGiftDeductionRule(giftDate).limits[relation];
+  if (relation !== "spouse" || !isSpouseTransitionDate(giftDate)) return limit;
+  const formerLimit = resolveGiftDeductionRule("2002-12-31").limits.spouse;
+  return Math.max(limit, Math.min(spouseDeductedBefore2003 ?? 0, formerLimit));
+}
+
+/** 순차 공제 대상 1건 — `donorRelation`은 §53 관계(수증자 관점) */
+export interface SequentialDeductionRow {
+  giftDate: string;
+  donorRelation: DonorRelation;
+  giftAmount: number;
+}
+
+/**
+ * 한 수증자의 여러 증여에 §53 공제를 **날짜순**으로 적용한다 (상증령 §46①1호 · 상속 사전증여용).
+ * 각 증여일의 한도에서, 그 증여 전 합산기간(10년 · 1999.1.1. 전 증여분 5년) 안의 같은 호 공제를 뺀다.
+ * 같은 날은 입력 순서. 증여일이 비어 있는 행은 공제 0(입력 중인 화면).
+ *
+ * @returns 입력 순서와 같은 공제액 배열
+ */
+export function sequentialRelationDeductions(rows: SequentialDeductionRow[]): number[] {
+  const deductions = rows.map(() => 0);
+  const order = rows
+    .map((_, i) => i)
+    .filter((i) => rows[i].giftDate)
+    .sort((a, b) => rows[a].giftDate.localeCompare(rows[b].giftDate));
+  order.forEach((i, position) => {
+    const row = rows[i];
+    const ref = parseISO(row.giftDate);
+    const used = order
+      .slice(0, position)
+      .filter(
+        (j) =>
+          isWithinSec47Window(rows[j].giftDate, ref) &&
+          isSameDeductionClause(rows[j].donorRelation, row.donorRelation, row.giftDate),
+      )
+      .reduce((s, j) => s + deductions[j], 0);
+    const remaining = Math.max(0, relationDeductionLimit(row.donorRelation, row.giftDate) - used);
+    deductions[i] = Math.max(0, Math.min(row.giftAmount, remaining));
+  });
+  return deductions;
+}
 
 // ============================================================
 // 동시증여 풀 안분 + 캡 초과분 재배분 (상증령 §46①2호)
@@ -131,10 +271,12 @@ function allocatePool(members: PoolMember[]): { initial: number[]; final: number
  *
  * @param input 증여공제 입력
  * @param grossGiftValue 증여재산가액 (평가 후 총액)
+ * @param giftDate 금번 증여일 — 한도·호 구성의 기준
  */
 export function calcRelationDeduction(
   input: GiftDeductionInput,
   grossGiftValue: number,
+  giftDate: string,
   /**
    * 현재(금번) 증여 순 과세가액. grossGiftValue(=10년 합산 후)와의 차 = 합산되는 사전증여 P_i.
    * P_i는 §46①1호 순차 공제로 D_i를 먼저 가져가고, 나머지 한도만 §46①2호로 안분된다.
@@ -142,7 +284,8 @@ export function calcRelationDeduction(
    */
   currentNetGiftValue: number = grossGiftValue,
 ): { relationDeduction: number; breakdown: CalculationStep[]; apportionment?: GiftApportionment } {
-  const limit = GIFT_DEDUCTION_LIMIT[input.donorRelation];
+  const limit = relationDeductionLimit(input.donorRelation, giftDate, input.spouseDeductedBefore2003);
+  const transitionRaised = limit > resolveGiftDeductionRule(giftDate).limits[input.donorRelation];
   const priorUsed = input.priorUsedDeduction ?? 0;
 
   // 잔여 공제 가능액
@@ -152,7 +295,10 @@ export function calcRelationDeduction(
     {
       label: `증여재산공제 한도 (${getDonorRelationLabel(input.donorRelation)})`,
       amount: limit,
-      lawRef: GIFT.GIFT_DEDUCTION,
+      lawRef: transitionRaised ? GIFT.SPOUSE_DEDUCTION_TRANSITION_ADDENDA : GIFT.GIFT_DEDUCTION,
+      ...(transitionRaised
+        ? { note: "2002.12.31. 이전 배우자 증여에서 받은 공제가 3억원을 넘어 그 금액까지" }
+        : {}),
     },
     {
       label: "10년 내 기사용 공제",
@@ -162,9 +308,9 @@ export function calcRelationDeduction(
     { label: "잔여 공제 가능액", amount: remaining },
   ];
 
-  // 상증령 §46①2호 — 동시증여 안분: 같은 donorRelation 동시증여만 분모에 합산
+  // 상증령 §46①2호 — 동시증여 안분: §53 같은 호(증여일 기준) 동시증여만 분모에 합산
   const sameGroup = (input.simultaneousGifts ?? []).filter(
-    (g) => g.donorRelation === input.donorRelation && g.taxableValue > 0,
+    (g) => isSameDeductionClause(g.donorRelation, input.donorRelation, giftDate) && g.taxableValue > 0,
   );
 
   let relationDeduction: number;
@@ -392,10 +538,12 @@ export function isBelowMinTaxBase(taxBase: number): boolean {
  *
  * @param input 증여공제 입력
  * @param grossGiftValue 증여재산가액 (비과세 차감 전 평가 합계)
+ * @param giftDate 금번 증여일 — §53 한도·호 구성과 §53의2 적용 여부의 기준
  */
 export function calcGiftDeductions(
   input: GiftDeductionInput,
   grossGiftValue: number,
+  giftDate: string,
   /**
    * 금번 증여 순 과세가액 — grossGiftValue와의 차로 합산 사전증여 P_i를 도출(순차 공제 D_i 계산용).
    * 안분 분자·분모는 합산 후 과세가액 V_i(grossGiftValue) 가중이며 이 값이 아니다. 미지정 시 grossGiftValue 폴백.
@@ -403,22 +551,33 @@ export function calcGiftDeductions(
   currentNetGiftValue: number = grossGiftValue,
 ): GiftDeductionResult {
   const { relationDeduction, breakdown: relBreakdown, apportionment } =
-    calcRelationDeduction(input, grossGiftValue, currentNetGiftValue);
+    calcRelationDeduction(input, grossGiftValue, giftDate, currentNetGiftValue);
+  const { marriageBirth: marriageBirthEra } = resolveGiftDeductionRule(giftDate);
+  const transitionRaised =
+    relationDeductionLimit(input.donorRelation, giftDate, input.spouseDeductedBefore2003) >
+    resolveGiftDeductionRule(giftDate).limits[input.donorRelation];
 
   // §46①2호 (Phase 2): 동시증여 시 §53의2(혼인·출산) 1억 한도도 §53과 동일 비율 안분.
   const {
     deduction: marriageBirthDeduction,
     breakdown: mbBreakdown,
     apportionedLimit: marriageBirthApportionedLimit,
-  } = calcMarriageBirthDeduction(
-    input.donorRelation,
-    grossGiftValue,
-    input.marriageExemption,
-    input.birthExemption,
-    input.priorUsedMarriageBirthDeduction,
-    input.simultaneousGifts,
-    currentNetGiftValue,
-  );
+    // §53의2 게이트 — 2024.1.1. 전 증여에는 이 공제가 없다 (법률 제19932호 부칙 §3)
+  } = marriageBirthEra
+    ? calcMarriageBirthDeduction(
+        input.donorRelation,
+        grossGiftValue,
+        input.marriageExemption,
+        input.birthExemption,
+        input.priorUsedMarriageBirthDeduction,
+        input.simultaneousGifts,
+        currentNetGiftValue,
+      )
+    : { deduction: 0, breakdown: [] as CalculationStep[], apportionedLimit: undefined };
+  const marriageBirthIgnored =
+    !marriageBirthEra &&
+    isMarriageBirthEligibleRelation(input.donorRelation) &&
+    (input.marriageExemption ?? 0) + (input.birthExemption ?? 0) > 0;
 
   // 합계가 합산 증여재산가액을 초과하지 않도록 캡 적용
   // (관계공제 + 혼인·출산공제 각각 캡이 있어도, 합산 시 초과 가능)
@@ -432,9 +591,23 @@ export function calcGiftDeductions(
     breakdown: [
       ...relBreakdown,
       ...mbBreakdown,
+      ...(marriageBirthIgnored
+        ? [{ label: "혼인·출산 증여재산공제 — 2024.1.1. 전 증여라 적용 없음", amount: 0, lawRef: GIFT.MARRIAGE_BIRTH_ERA_ADDENDA }]
+        : []),
       { label: "증여재산공제 합계", amount: totalDeduction, lawRef: GIFT.GIFT_DEDUCTION },
     ],
-    appliedLaws: [GIFT.GIFT_DEDUCTION, GIFT.MARRIAGE_DEDUCTION],
+    appliedLaws: [
+      GIFT.GIFT_DEDUCTION,
+      ...(marriageBirthEra ? [GIFT.MARRIAGE_DEDUCTION] : []),
+      ...(transitionRaised ? [GIFT.SPOUSE_DEDUCTION_TRANSITION_ADDENDA] : []),
+    ],
+    ...(marriageBirthIgnored
+      ? {
+          warnings: [
+            `혼인·출산 증여재산공제는 2024.1.1. 이후 증여받는 경우부터 적용되어 입력한 공제액을 반영하지 않았습니다 (${GIFT.MARRIAGE_BIRTH_ERA_ADDENDA}).`,
+          ],
+        }
+      : {}),
     // 불변식: §53의2 안분 조건(직계존속 게이트 + sameGroup>0)은 §53 안분 조건(sameGroup>0, 전 관계)의
     // 부분집합 → marriageBirthApportionedLimit이 set이면 apportionment는 항상 존재. 침묵 소실 불가.
     apportionment: apportionment
@@ -471,7 +644,7 @@ function getDonorRelationLabel(relation: DonorRelation): string {
     spouse: "배우자",
     lineal_ascendant_adult: "직계존속(성년 수증자)",
     lineal_ascendant_minor: "직계존속(미성년 수증자)",
-    lineal_descendant: "직계비속(성년 수증자)",
+    lineal_descendant: "직계비속(자녀→부모 증여)",
     other_relative: "기타친족",
     none: "증여재산공제 없음(비친족)",
   };

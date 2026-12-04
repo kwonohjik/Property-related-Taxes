@@ -164,7 +164,8 @@ describe("R-5b — housing 축 B·C 신설 (Phase F1)", () => {
   it("housing: 축 C(건물 바닥면적) 입력이 렌더된다 — §154⑦ 부수토지 한도", () => {
     renderBasic("housing");
     expect(screen.getByTestId("basic-building-footprint-area")).toBeInTheDocument();
-    expect(screen.getByText(/정착면적/)).toBeInTheDocument();
+    // 증축 토글(보유 중 정착면적 증가) 설명에도 «정착면적»이 들어간다 — 축 C 라벨만 본다.
+    expect(screen.getByText(/건물 바닥면적 \(정착면적/)).toBeInTheDocument();
   });
 
   it("housing: 축 C 미입력 시 거동을 안내한다 (전량 부수토지 가정)", () => {

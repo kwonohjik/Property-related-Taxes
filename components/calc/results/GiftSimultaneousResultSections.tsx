@@ -12,6 +12,7 @@ import { GIFT_DONOR_LABELS } from "@/components/calc/prior-gift/meta";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { GiftTaxFilingFormTable } from "@/components/calc/results/GiftTaxFilingFormTable";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
+import { GiftDeductionTransitionNote } from "@/components/calc/results/GiftDeductionTransitionNote";
 
 interface Props {
   /** 건 0(주 건)의 결과 — 합계 카드의 건 0 결정세액 */
@@ -50,6 +51,7 @@ export function GiftSimultaneousResultSections({
                     </span>
                   )}
                 </div>
+                <GiftDeductionTransitionNote result={sr} />
                 <GiftTaxFilingFormTable
                   rows={sr.besshi10Rows}
                   warnings={sr.warnings}

@@ -34,10 +34,16 @@ import { resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
 import {
   isCreditItemActive,
   visibleCreditItems,
+  hasMarriageBirthResidue,
   type GiftCreditKey,
   type GiftCreditGroup,
   type GiftCreditItemMeta,
 } from "@/lib/calc/gift-credit-checklist";
+import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gift/GiftDeductionEraFields";
+import { priorUsedClauseHint } from "@/lib/calc/gift-deduction-era-notes";
+import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
+import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
+import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { jointLiabilityExemptMixed, jointLiabilityStatutorilyExempt } from "@/lib/calc/gift-joint-liability-exempt";
 
 // ────────────────────────────────────────────────────
@@ -109,6 +115,7 @@ export function GiftCreditChecklist({
   form,
   set,
   hideSimultaneous = false,
+  eraFieldsOutside = false,
 }: {
   form: FormState;
   set: (p: Partial<FormState>) => void;
@@ -122,13 +129,20 @@ export function GiftCreditChecklist({
    * 순회해 경고 한 줄 없이 사라진다 ⇒ 입력 경로 자체를 닫는다.
    */
   hideSimultaneous?: boolean;
+  /** 동시증여 추가 건 — 증여일 연혁 칸(부칙 §10 · 시행 전 §53의2 잔존값)은 호출부가 접힘 섹션 밖에 그린다 */
+  eraFieldsOutside?: boolean;
 }) {
   // 「상증법」§4의2⑥ 단서 — UI와 ④ API 변환이 **같은 술어**를 쓴다(두 진실 회피).
   const jointLiabilityLocked = jointLiabilityStatutorilyExempt(form.giftItems, form.stockItems);
   const jointLiabilityMixed = jointLiabilityExemptMixed(form.giftItems, form.stockItems);
   const [openSet, setOpenSet] = useState<Set<GiftCreditKey>>(new Set());
 
-  const items = visibleCreditItems(form);
+  const marriageBirthOutside = eraFieldsOutside && hasMarriageBirthResidue(form);
+  const items = visibleCreditItems(form).filter((i) => !(marriageBirthOutside && i.key === "marriageBirth"));
+  // 관계는 ④처럼 증여자에서 도출한다 — 추가 건은 증여자를 바꿔도 저장된 `donorRelation`이 남는다
+  const clauseHint = form.donor
+    ? priorUsedClauseHint(form.giftDate, deriveDonorRelation(form.donor, resolveIsMinorDonee(form)))
+    : undefined;
   const active = (key: GiftCreditKey) => isCreditItemActive(form, key, openSet);
   const toggle = (key: GiftCreditKey) =>
     setOpenSet((prev) => {
@@ -179,6 +193,9 @@ export function GiftCreditChecklist({
         </div>
       </div>
 
+      {/* 법률 제6780호 부칙 §10 — 필수 입력이라 칩 밖 상시 노출 */}
+      {!eraFieldsOutside && <SpouseBefore2003Field form={form} set={set} />}
+
       {/**
        * 신고 상태 — 칩 밖 상시 노출 (결정 A: 기본공제 누락 방지).
        *
@@ -219,8 +236,7 @@ export function GiftCreditChecklist({
             {
               value: "on_time",
               label: "법정기한 내 신고 (정기신고)",
-              description:
-                "증여받은 날이 속하는 달의 말일부터 3개월 이내 신고 — 산출세액의 3% 신고세액공제 (상증법 §68①·§69)",
+              description: `증여받은 날이 속하는 달의 말일부터 3개월 이내 신고 — 산출세액의 ${filingCreditPercent(form.giftDate)}% 신고세액공제 (상증법 §68①·§69)`,
             },
             {
               value: "late",
@@ -423,31 +439,9 @@ export function GiftCreditChecklist({
 
       {/* ── 활성 항목 입력 블록 ── */}
 
-      {/* 혼인·출산 공제 (직계존속만 칩 노출) */}
-      {active("marriageBirth") && (
-        <div className="rounded-lg border border-sky-200 bg-sky-50/40 p-4 space-y-3 dark:bg-sky-950/40">
-          <h4 className="text-sm font-semibold text-sky-700 dark:text-sky-300">
-            혼인·출산 공제 (§53의2, 최대 1억원)
-          </h4>
-          <p className="text-xs text-gray-600 dark:text-gray-400">
-            직계존속으로부터 증여 시 적용. 혼인신고일 전후 2년 이내 / 자녀 출생일로부터 2년 이내 증여분. 합산 1억 한도.
-          </p>
-          <CurrencyInput
-            label="혼인공제"
-            value={form.marriageExemption}
-            onChange={(v) => set({ marriageExemption: v })}
-          />
-          <CurrencyInput
-            label="출산공제"
-            value={form.birthExemption}
-            onChange={(v) => set({ birthExemption: v })}
-          />
-          <CurrencyInput
-            label="이미 공제받은 혼인·출산 공제액 (§53의2③)"
-            value={form.priorUsedMarriageBirthDeduction}
-            onChange={(v) => set({ priorUsedMarriageBirthDeduction: v })}
-          />
-        </div>
+      {/* 혼인·출산 공제 (직계존속만 칩 노출 · 2024.1.1. 전 증여일은 남은 값이 있을 때만) */}
+      {items.some((i) => i.key === "marriageBirth") && active("marriageBirth") && (
+        <MarriageBirthBlock form={form} set={set} />
       )}
 
       {/* 10년 내 기사용 공제 */}
@@ -459,6 +453,11 @@ export function GiftCreditChecklist({
             onChange={(v) => set({ priorUsedDeduction: v })}
             hint="이 건에 합산되지 않는 증여(다른 증여자분, 같은 날 다른 건에 입력한 사전증여분, 1천만원 미만·증여자 사망으로 합산되지 않는 사전증여분)에서 10년 내 이미 공제받은 금액. 이 건에 합산하는 사전증여 때 받은 공제는 자동 계산합니다."
           />
+          {clauseHint && (
+            <p className="mt-1 text-xs text-sky-700 dark:text-sky-300" data-testid="gift-prior-used-clause-hint">
+              {clauseHint}
+            </p>
+          )}
         </div>
       )}
 
@@ -487,6 +486,7 @@ export function GiftCreditChecklist({
               index={i}
               sub={sub as GiftSubFormState}
               mainDonor={form.donor}
+              mainGiftDate={form.giftDate}
               onChange={(partial) => {
                 const next = [...(form.simultaneousGiftForms ?? [])];
                 next[i] = { ...next[i], ...partial } as GiftSubFormState;
@@ -506,7 +506,7 @@ export function GiftCreditChecklist({
           <button
             type="button"
             onClick={() => {
-              // 건0의 giftDate를 동시증여 추가 건 초기값으로 주입 (Zod YYYY-MM-DD 검증 통과).
+              // 추가 건의 증여일은 화면·④·⑧ 모두 건0의 것을 쓴다(저장값은 읽지 않는다).
               // donor는 비운다 — INITIAL_FORM의 "father"를 물려받으면 주 건(기본값도 "father")과
               // 즉시 §47② 동일인 그룹이 되어 생성 직후부터 막힌다 (IG-103).
               const newSub: GiftSubFormState = {

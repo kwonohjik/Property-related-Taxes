@@ -196,12 +196,13 @@ describe("[NA-8] C4 — 합산기간이 지난 회차 안에 감춰진 공제", 
 });
 
 describe("[NA-18] 동시증여 — 일반 스트림 명의신탁은 §46① 안분 풀에 들어가지 않는다", () => {
-  it("형제 명의신탁 3억 50,000,000 · 기타친족 현금 1억 9,000,000", () => {
+  // 2015.12.1. 증여 — 기타친족 공제는 500만원(§53, 2016.1.1. 전): (1억 − 500만) × 10% = 950만
+  it("형제 명의신탁 3억 50,000,000 · 기타친족 현금 1억 9,500,000", () => {
     const base = (donor: GiftDonorRelation, items: EstateItem[]) =>
       input("2015-12-01", items, [], { donor, donorRelation: "other_relative", deductionInput: { donorRelation: "other_relative" } });
     const [a, b] = calcSimultaneousGifts([base("sibling", [nominee(300_000_000)]), base("other_relative", [cash(100_000_000)])]);
     expect(a.finalTax).toBe(50_000_000);
-    expect(b.finalTax).toBe(9_000_000);
+    expect(b.finalTax).toBe(9_500_000);
   });
 });
 

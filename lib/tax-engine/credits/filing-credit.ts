@@ -120,3 +120,8 @@ export function calcFilingCredit(input: FilingCreditInput): FilingCreditResult {
     ],
   };
 }
+
+/** 화면 표시용 공제율(%) — `resolveFilingCreditRate`의 정수 퍼센트. */
+export function filingCreditPercent(referenceDate?: string): string {
+  return (resolveFilingCreditRate(referenceDate) * 100).toFixed(0);
+}

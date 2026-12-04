@@ -1730,6 +1730,17 @@ export interface TransferTaxInput {
    */
   buildingFootprintArea?: number;
   /**
+   * 보유 중 **수평 증축**으로 정착면적이 늘었다 — 늘어난 한도 내 부수토지는 증축일부터 보유요건(영 §154① 2년 · 2012-06-29 전 양도 3년)을
+   * 채워야 1세대1주택 비과세다(국세청 재일46014-165 · 재일46014-1298). `buildingFootprintArea`는 증축 후(양도일 현재) 정착면적이다.
+   * 판정: `resolveHouseExtensionLandExclusion`(`transfer-tax-appurtenant-land.ts`).
+   */
+  houseFootprintExtension?: {
+    /** 증축 부분 취득일 — 사용승인서 교부일, 그 전에 사실상 사용·임시사용승인이면 그중 빠른 날(영 §162①4호) */
+    extensionDate: Date;
+    /** 증축 전 건물 정착면적(㎡) — `buildingFootprintArea`보다 작아야 한다 */
+    preExtensionFootprintArea: number;
+  };
+  /**
    * @deprecated 배율 3단계(3/5/10배)를 boolean으로 표현 못함 (영 §167의5·§168의12·§154⑦ 공통).
    * 신규 코드는 appurtenantLandZone 사용.
    */

@@ -23,12 +23,12 @@ const rates = makeMockRates();
 // ============================================================
 // 시나리오 (케이스 4 동일):
 //   주택, 채무 500M, 평가 max 1B → gratuitousPortion = 500M
-//   donorRelation = "lineal_descendant" (default)
+//   donorRelation = "lineal_ascendant_adult" (default — 증여자가 직계존속)
 //   isGenerationSkip = false, isMinorDonee = false (default)
 //   isFiledOnTime = true (default)
 //
 // 증여세 산식 (상증법 §53·§56·§69):
-//   과세표준 = 500,000,000 − 50,000,000 (직계비속 공제) = 450,000,000
+//   과세표준 = 500,000,000 − 50,000,000 (직계존속 → 성년 자녀 공제) = 450,000,000
 //   §56 누진세율 (1억~5억 구간 20%, 누진공제 10,000,000):
 //     산출세액 = 450,000,000 × 0.2 − 10,000,000 = 80,000,000
 //   §69 신고세액공제 3%: 80,000,000 × 0.03 = 2,400,000
@@ -47,7 +47,7 @@ describe("P3-1 — 직계비속 부담부증여 + 신고기한 내", () => {
     buildingStdPriceAtTransfer: 1_000_000_000,
     landStdPriceAtAcquisition: 0,
     buildingStdPriceAtAcquisition: 500_000_000,
-    // Phase 3 신규: 모두 default 사용 (lineal_descendant·신고기한 내)
+    // Phase 3 신규: 모두 default 사용 (lineal_ascendant_adult·신고기한 내)
   };
 
   const input = baseTransferInput({
@@ -71,10 +71,10 @@ describe("P3-1 — 직계비속 부담부증여 + 신고기한 내", () => {
     expect(bg.gratuitousPortion).toBe(500_000_000);
   });
 
-  it("증여세 결과 객체 존재 + donorRelation = lineal_descendant (default)", () => {
+  it("증여세 결과 객체 존재 + donorRelation = lineal_ascendant_adult (default · 증여자가 직계존속)", () => {
     const result = calculateTransferTax(input, rates);
     const gt = result.transferBurdenedGiftBreakdown!.giftTax!;
-    expect(gt.donorRelation).toBe("lineal_descendant");
+    expect(gt.donorRelation).toBe("lineal_ascendant_adult");
     // §47① — 채무 차감 전 총 평가액(C). 무상이전분(C − B)은 gratuitousPortion이 갖는다.
     expect(gt.grossGiftValue).toBe(1_000_000_000);
   });

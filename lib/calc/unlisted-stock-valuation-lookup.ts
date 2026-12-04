@@ -113,7 +113,7 @@ interface ExtractedStockItem {
   inMainResult: boolean;
   /**
    * 이 항목이 속한 폼의 상속개시일·증여일(V2 평가기준일 칸을 비웠을 때 ④가 싣는 날 — U-06).
-   * 동시증여 추가 건은 그 건의 giftDate(`buildSimultaneousGiftInputs` → `buildGiftTaxInput(sub)`).
+   * 동시증여 추가 건도 첫 건의 giftDate(`buildSimultaneousGiftInputs`가 첫 건 날짜로 덮어쓴다).
    */
   fallbackEvaluationDate: string | undefined;
 }
@@ -158,7 +158,9 @@ function extractUnlistedStockItems(
   const subs = input.simultaneousGiftForms;
   if (Array.isArray(subs)) {
     for (const sub of subs) {
-      if (sub && typeof sub === "object") pushItems(out, sub as Record<string, unknown>, false, fallbackKey);
+      if (sub && typeof sub === "object") {
+        pushItems(out, { ...(sub as Record<string, unknown>), [fallbackKey]: input[fallbackKey] }, false, fallbackKey);
+      }
     }
   }
   return out;

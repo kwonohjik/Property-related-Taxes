@@ -44,13 +44,13 @@ describe("상속공제 4,600m 정합 — 6개 수정 anchor", () => {
   // ── 버그③ 배우자 사전증여 과세표준 ──
   describe("CI-3 autoComputeGiftTaxBase", () => {
     it("CI-3 배우자 760m → 160m (§53 6억)", () => {
-      expect(autoComputeGiftTaxBase(760_000_000, "spouse")).toBe(160_000_000);
+      expect(autoComputeGiftTaxBase(760_000_000, "spouse", "2024-06-01")).toBe(160_000_000);
     });
     it("CI-3 관계없음(영리법인) → 가액 700m", () => {
-      expect(autoComputeGiftTaxBase(700_000_000, undefined)).toBe(700_000_000);
+      expect(autoComputeGiftTaxBase(700_000_000, undefined, "2024-06-01")).toBe(700_000_000);
     });
     it("CI-3 직계비속 500m → 450m (§53 5천만)", () => {
-      expect(autoComputeGiftTaxBase(500_000_000, "lineal_descendant")).toBe(450_000_000);
+      expect(autoComputeGiftTaxBase(500_000_000, "lineal_descendant", "2024-06-01")).toBe(450_000_000);
     });
   });
 

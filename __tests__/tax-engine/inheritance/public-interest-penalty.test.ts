@@ -57,6 +57,8 @@ const SALE: NonNullable<PublicInterestPenaltyInput["saleProceeds"]> = {
 };
 
 const MANDATORY: NonNullable<PublicInterestPenaltyInput["mandatoryDistribution"]> = {
+  fiscalYearStart: "2024-01-01",
+  fiscalYearEnd: "2024-12-31",
   assetBase: 10_000_000_000,
   exceedsTenPercentHolding: false,
   isClauseGaCorp: false,

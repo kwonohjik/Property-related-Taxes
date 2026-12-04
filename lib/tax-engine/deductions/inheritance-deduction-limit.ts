@@ -12,9 +12,11 @@
 
 import type { DonorRelation, PriorGift } from "../types/inheritance-gift.types";
 import type { DeductionLimitCeilingDetail } from "../types/inheritance-deduction-detail.types";
-import { calcRelationDeduction } from "./gift-deductions";
+import { sequentialRelationDeductions } from "./gift-deductions";
 import { isWithin13Cutoff } from "../inheritance-gift-common";
 import { makeMarriageBirthCapper } from "@/lib/calc/prior-gift-marriage-birth-cap";
+import { isDoneeMinorAtGift } from "@/lib/calc/prior-gift-deduction-perspective";
+import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 
 /**
  * §24 종합한도 계산 (Phase D — PDF 책 1864 표 산식)
@@ -114,12 +116,49 @@ export function applyDeductionLimit(
 export const SECTION24_GIFT_DEDUCTION_THRESHOLD = 500_000_000;
 
 /**
+ * 사전증여를 `doneeRelation`(피상속인 관점)별로 묶어 §53 공제를 도출한다 — §24 3호와 화면 제안의 공용 산식.
+ * 묶음 안에서 **각 사전증여일**의 한도로 날짜순 순차 공제하며, 관계는 수증자 관점으로 바꿔 넣는다.
+ * `doneeRelation`이 없는 건은 빠진다.
+ */
+export function priorGiftRelationDeductions(
+  gifts: PriorGift[],
+): Map<DonorRelation, { giftAmount: number; deduction: number }> {
+  const groups = new Map<DonorRelation, PriorGift[]>();
+  for (const g of gifts) {
+    if (!g.doneeRelation) continue;
+    groups.set(g.doneeRelation, [...(groups.get(g.doneeRelation) ?? []), g]);
+  }
+  return new Map(
+    [...groups].map(([relation, rows]) => {
+      const deductions = sequentialRelationDeductions(
+        rows.map((g) => ({
+          giftDate: g.giftDate,
+          donorRelation: toGiftDeductionDonorRelation(
+            relation,
+            isDoneeMinorAtGift({ giftDate: g.giftDate, doneeWasMinorAtGift: g.doneeWasMinorAtGift }),
+          ),
+          giftAmount: g.giftAmount,
+        })),
+      );
+      return [
+        relation,
+        {
+          giftAmount: rows.reduce((s, g) => s + g.giftAmount, 0),
+          deduction: deductions.reduce((s, d) => s + d, 0),
+        },
+      ];
+    }),
+  );
+}
+
+/**
  * §24 3호: 상속세 과세가액에서 차감할 「가산 증여재산가액 − 증여재산공제(§53·§53의2·§54)」 중
  * **증여재산공제 합계**를 사전증여 내역에서 자동 도출한다.
  *
  * 배우자 법정상속분 분자(inheritance-tax.ts:263~)와 동일한 건별 우선순위:
  *   1. giftTaxBase 명시 → max(0, giftAmount − giftTaxBase)  (그 증여의 실제 공제 실액)
- *   2. giftTaxBase 없고 doneeRelation 있음 → 관계별 그룹 합산 후 calcRelationDeduction (§53 관계한도 1회)
+ *   2. giftTaxBase 없고 doneeRelation 있음 → 관계별 묶음에 각 사전증여일 한도로 순차 공제
+ *      (`priorGiftRelationDeductions` — 화면 제안과 공용)
  *   3. 둘 다 없음 → 0 (보수적 — 화면에 안 보이는 미입력 건의 과대공제 차단)
  *
  * §13 cutoff(상속인 10년·비상속인 5년) 통과 건만 — totalPriorGiftAmount(가산가액)와 동일 모집단.
@@ -137,7 +176,7 @@ export function computePriorGiftDeductionForLimit(
   if (!preGifts || preGifts.length === 0) return 0;
 
   let explicitTotal = 0; // giftTaxBase 명시 건의 공제 합
-  const relationSums = new Map<DonorRelation, number>(); // 관계별 gross 합 (giftTaxBase 미명시 건)
+  const derivable: PriorGift[] = []; // giftTaxBase 미명시 + 관계 있는 건
   // §53의2③ 수증자별 합산 1억 캡 (per-gift → per-donee). branch 2에서만 take.
   const mbCapper = makeMarriageBirthCapper();
 
@@ -149,10 +188,7 @@ export function computePriorGiftDeductionForLimit(
     if (g.giftTaxBase !== undefined) {
       explicitTotal += Math.max(0, g.giftAmount - g.giftTaxBase);
     } else if (g.doneeRelation) {
-      relationSums.set(
-        g.doneeRelation,
-        (relationSums.get(g.doneeRelation) ?? 0) + g.giftAmount,
-      );
+      derivable.push(g);
       // §53의2 (직계존속 혼인·출산) — branch 2(giftTaxBase 미설정)에서만 가산.
       // branch 1(giftTaxBase 명시)은 과세표준에 이미 반영 → 무시(이중차감 금지).
       // 수증자별 합산 1억 캡: §53의2③ 통합한도 (capper.take — doneeId 기준 누적).
@@ -161,13 +197,10 @@ export function computePriorGiftDeductionForLimit(
     // 둘 다 미입력 → 공제 0 (보수적)
   }
 
-  let groupedTotal = 0;
-  for (const [rel, sum] of relationSums.entries()) {
-    groupedTotal += calcRelationDeduction(
-      { donorRelation: rel, priorUsedDeduction: 0 },
-      sum,
-    ).relationDeduction;
-  }
+  const groupedTotal = [...priorGiftRelationDeductions(derivable).values()].reduce(
+    (s, group) => s + group.deduction,
+    0,
+  );
 
   return explicitTotal + groupedTotal;
 }

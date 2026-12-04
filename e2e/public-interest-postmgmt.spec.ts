@@ -137,6 +137,9 @@ test.describe("공익법인 매각대금 사후관리 (§48②4호)", () => {
     await expect(resultBox.getByText(/2024-12-31/).first()).toBeVisible();
     // ❌ 매각일(2021-05-20) 기산이면 2024-05-20이 나온다 — 부재를 함께 단언한다.
     await expect(resultBox.getByText(/2024-05-20/)).toHaveCount(0);
+    // 안내 문구의 **강조**는 별표가 아니라 굵은 글씨로 보인다.
+    await expect(resultBox.locator("strong", { hasText: "매각한 날이 속하는" })).toBeVisible();
+    await expect(resultBox).not.toContainText("**");
   });
 
   test("PI4-E2E-3: ⭐ 교재 사례 — 목적 외 사용분(가목) + 미달사용분(나목)을 함께 과세", async ({
@@ -351,6 +354,7 @@ test.describe("공익법인 출연주식 의결권 행사 (§48②6호)", () => 
     await expect(box).toBeVisible();
     await expect(box.getByText(/§48②6호 대상이 아닙니다/)).toBeVisible();
     await expect(page.getByTestId("pi6-non-applicable")).toContainText("나목");
+    await expect(box).not.toContainText("**");
     // 세액 표시 자체가 사라진다
     await expect(page.getByTestId("pi6-gift-tax")).toHaveCount(0);
   });
@@ -555,6 +559,7 @@ test.describe("공익법인 주식등 취득 보유비율 초과 (§48②2호)",
     const box = page.getByTestId("pi2-result");
     await expect(box.getByText(/§48②2호 대상이 아닙니다/)).toBeVisible();
     await expect(page.getByTestId("pi2-non-applicable")).toContainText("제1호");
+    await expect(box).not.toContainText("**");
     await expect(page.getByTestId("pi2-gift-tax")).toHaveCount(0);
   });
 

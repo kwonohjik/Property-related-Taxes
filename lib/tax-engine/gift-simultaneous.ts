@@ -12,7 +12,8 @@
  * 알고리즘:
  *   STEP 1: 동일인 합산 가드 (getDonorGroup 일치 → 병합 + 경고)
  *   STEP 2 PASS1: 각 건 calcGiftTax (simultaneousGifts 미주입) → netCurrentGiftValue 취득
- *   STEP 2 PASS2: 같은 공제그룹 피어의 합산 후 과세가액(aggregatedGiftValue)을 simultaneousGifts에 주입 후 재계산
+ *   STEP 2 PASS2: §53 같은 호(증여일 기준 — 2014.1.1. 전은 직계존·비속이 한 호) 피어의 합산 후
+ *     과세가액(aggregatedGiftValue)을 simultaneousGifts에 주입 후 재계산
  *     (§53 공제 = 합산 사전증여분 D_i + 남은 한도 안분 + 캡 초과분 재배분 — gift-deductions.ts 헤더, 교재 방식)
  *
  * @returns GiftTaxResult[] — 신고서 수와 동일 길이. Σ finalTax는 호출자 책임.
@@ -24,6 +25,7 @@ import type { GiftTaxInput, GiftTaxResult } from "./types/inheritance-gift.types
 import type { GiftTaxEngineOptions } from "./gift-tax";
 import { calcGiftTax } from "./gift-tax";
 import { getDonorGroup } from "./gift-prior-aggregation";
+import { isSameDeductionClause } from "./deductions/gift-deductions";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { isNomineeGeneralStreamFiling } from "./gift-nominee-trust-era";
 
@@ -80,7 +82,7 @@ export function calcSimultaneousGifts(
 
   // ─────────────────────────────────────────────
   // STEP 2 PASS 2: netCurrentGiftValue를 simultaneousGifts에 주입 후 재계산
-  //   공제그룹(deriveDonorRelation 기준) 일치 건만 안분 주입.
+  //   §53 같은 호(deriveDonorRelation → isSameDeductionClause) 건만 안분 주입.
   //   완전 별도 그룹(sameGroupPeers 없음) 건은 simultaneousGifts = undefined.
   // ─────────────────────────────────────────────
   const pass2Inputs = mergedGifts.map((gift, i) => {
@@ -89,13 +91,13 @@ export function calcSimultaneousGifts(
       gift.isMinorDonee ?? false,
     );
 
-    // 같은 공제그룹 피어 (i 제외)
+    // §53 같은 호 피어 (i 제외)
     const sameGroupPeers = mergedGifts
       .map((g, j) => ({ g, j }))
       .filter(({ g, j }) => {
         if (j === i) return false;
         const rel = deriveDonorRelation(g.donor, g.isMinorDonee ?? false);
-        return rel === donorRelationI;
+        return isSameDeductionClause(rel, donorRelationI, gift.giftDate);
       });
 
     if (sameGroupPeers.length === 0) {
@@ -142,7 +144,7 @@ export function calcSimultaneousGifts(
 }
 
 /**
- * 같은 공제그룹 동시증여 건들의 안분 대상 잔여한도 R_i가 서로 다르면 경고만 한다.
+ * §53 같은 호 동시증여 건들의 안분 대상 잔여한도 R_i가 서로 다르면 경고만 한다.
  *
  * R_i = 한도 − 「이 건에 합산되지 않는 증여에서 받은 공제 U_i」 − D_i. 한도·실제 받은 공제 총합은 그룹 공통이므로
  * 입력이 일관되면 R_i는 같다(교재: 모친 건 U=조부분, 조모 건 U=부친분). 다르면 U(「10년 내 기사용 증여재산공제 합계」) 입력 누락이다.
@@ -152,18 +154,21 @@ function warnInconsistentRemainingLimit(
   inputs: GiftTaxInput[],
   results: GiftTaxResult[],
 ): GiftTaxResult[] {
-  const byRelation = new Map<string, Set<number>>();
-  results.forEach((r, i) => {
-    const a = r.deductionDetail?.apportionment;
-    if (!a) return;
-    const key = inputs[i].deductionInput.donorRelation;
-    if (!byRelation.has(key)) byRelation.set(key, new Set());
-    byRelation.get(key)!.add(a.remainingLimit);
-  });
   return results.map((r, i) => {
     const a = r.deductionDetail?.apportionment;
-    const set = a ? byRelation.get(inputs[i].deductionInput.donorRelation) : undefined;
-    if (!a || !set || set.size <= 1) return r;
+    if (!a) return r;
+    const set = new Set(
+      results.flatMap((other, j) => {
+        const b = other.deductionDetail?.apportionment;
+        const sameClause = isSameDeductionClause(
+          inputs[j].deductionInput.donorRelation,
+          inputs[i].deductionInput.donorRelation,
+          inputs[i].giftDate,
+        );
+        return b && sameClause ? [b.remainingLimit] : [];
+      }),
+    );
+    if (set.size <= 1) return r;
     return {
       ...r,
       warnings: [
