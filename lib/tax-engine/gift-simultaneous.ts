@@ -125,6 +125,7 @@ export function calcSimultaneousGifts(
         taxableValue: peerNet > 0 ? pass1Results[j].aggregatedGiftValue : 0,
         currentTaxableValue: peerNet,
         priorUsedDeduction: g.deductionInput.priorUsedDeduction ?? 0,
+        priorUndeductedAmount: pass1Results[j].priorUndeductedAmount ?? 0,
       };
     }).filter((sg) => sg.taxableValue > 0);
 

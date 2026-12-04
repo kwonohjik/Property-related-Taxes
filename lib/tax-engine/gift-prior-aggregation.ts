@@ -69,7 +69,7 @@ export function farmlandAggregationExclusionLawRef(giftDate: string): string {
     : GIFT.FARMLAND_AGGREGATION_EXCLUSION;
 }
 
-function priorAggregatedValue(p: PriorGift): number {
+export function priorAggregatedValue(p: PriorGift): number {
   return p.farmlandReductionApplied && p.farmlandTaxablePortion != null
     ? p.farmlandTaxablePortion
     : p.giftAmount;

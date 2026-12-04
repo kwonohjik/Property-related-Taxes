@@ -19,6 +19,7 @@ import type { TaxBracket } from "./types";
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
+import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
 import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
 import { calcInstallmentSplit } from "./credits/installment-split";
 import {
@@ -281,6 +282,7 @@ export function calcGiftTaxTwoStream(
     aggregatedOrdinaryValue,
     input.giftDate,
     ordinaryNetValue, // 합산 사전증여 P_i 도출용(안분 분자·분모는 합산 후 과세가액 V_i 가중)
+    priorUndeductedAmount(input.priorGiftsWithin10Years, priorAggregation, input.deductionInput.donorRelation),
   );
   const totalDeduction = deductionResult.totalDeduction;
   allBreakdown.push(...deductionResult.breakdown);

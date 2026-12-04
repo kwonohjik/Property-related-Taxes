@@ -45,7 +45,7 @@ const gift1_grandparent70M_withPrior: GiftTaxInput = {
       giftAmount: 30_000_000,
       donor: "grandparent",
       giftTaxPaid: 0,
-      giftTaxBase: 30_000_000,
+      giftTaxBase: 0, // 그때 30M 전액 공제 — ⑤가 있으면 그만큼은 미공제분이다
       isHeir: false,
     },
   ],
