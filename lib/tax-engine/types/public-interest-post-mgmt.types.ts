@@ -57,7 +57,7 @@ export interface PublicInterestPostMgmtInput {
 export interface PublicInterestPostMgmtResult {
   /** 추징 사유가 발생했는가 — 단서 충족 시 false. */
   isClawback: boolean;
-  /** 과세표준이 §55② 과세최저한(50만원) 미만이라 세액이 0인가. */
+  /** 과세표준이 §55② 과세최저한 미만이라 세액이 0인가. */
   belowMinimumTaxBase: boolean;
   /** 단서로 제외된 경우의 사유 문구. 추징이면 undefined. */
   exemptReason?: string;
@@ -143,8 +143,10 @@ export interface PublicInterestSaleProceedsInput {
 export interface PublicInterestSaleProceedsResult {
   /** 추징 사유가 발생했는가 (과세가액 > 0). */
   isClawback: boolean;
-  /** 과세표준이 §55② 과세최저한(50만원) 미만이라 세액이 0인가. */
+  /** 과세표준이 §55② 과세최저한 미만이라 세액이 0인가. */
   belowMinimumTaxBase: boolean;
+  /** 적용한 §55② 과세최저한 (원) — 판정 기준일 2003.12.31.까지 20만원, 그 뒤 50만원. */
+  taxBaseMinimum: number;
   /** 상증령 §38④ — 과세기간 종료일부터 3년이 되는 날 (ISO). */
   threeYearDeadline: string;
   /** 판정 기준일이 위 기한을 지났는가. */
@@ -224,7 +226,7 @@ export interface PublicInterestOperatingIncomeInput {
 export interface PublicInterestOperatingIncomeResult {
   /** 추징 사유가 발생했는가 (과세가액 > 0). */
   isClawback: boolean;
-  /** 과세표준이 §55② 과세최저한(50만원) 미만이라 세액이 0인가. */
+  /** 과세표준이 §55② 과세최저한 미만이라 세액이 0인가. */
   belowMinimumTaxBase: boolean;
   /** 상증칙 §13② 단서(제4장 평가액 대체)가 발동했는가. */
   chapter4ClauseApplied: boolean;
@@ -294,7 +296,7 @@ export interface PublicInterestVotingRightsResult {
   nonApplicableReason?: string;
   /** 추징 사유가 발생했는가 (과세가액 > 0). */
   isClawback: boolean;
-  /** 과세표준이 §55② 과세최저한(50만원) 미만이라 세액이 0인가. */
+  /** 과세표준이 §55② 과세최저한 미만이라 세액이 0인가. */
   belowMinimumTaxBase: boolean;
   /** 의결권을 행사한 날 (ISO) — echo. */
   exerciseDate: string;
@@ -367,7 +369,7 @@ export interface PublicInterestOperationViolationResult {
   isClawback: boolean;
   /** 2호 단서로 제외된 경우의 사유 문구. */
   exemptReason?: string;
-  /** 과세표준이 §55② 과세최저한(50만원) 미만이라 세액이 0인가. */
+  /** 과세표준이 §55② 과세최저한 미만이라 세액이 0인가. */
   belowMinimumTaxBase: boolean;
   /** 선택한 유형의 과세가액 (상증령 §40①4호·5호). 단서 충족 시 0. */
   clawbackBase: number;
@@ -502,7 +504,7 @@ export interface PublicInterestStockAcquisitionResult {
   nonApplicableReason?: string;
   /** 추징 사유가 발생했는가 (과세가액 > 0). */
   isClawback: boolean;
-  /** 과세표준이 §55② 과세최저한(50만원) 미만이라 세액이 0인가. */
+  /** 과세표준이 §55② 과세최저한 미만이라 세액이 0인가. */
   belowMinimumTaxBase: boolean;
   /** 판정 기준일 (ISO) — echo. */
   assessmentDate: string;

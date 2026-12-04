@@ -47,7 +47,7 @@
  * 및 **제8호**」를 지목). 입증책임이 공익법인등에 있으므로 입력 단계에서 차감해 넣어야 한다.
  */
 
-import { applyMinimumTaxBase, GIFT_TAX_BASE_MIN } from "./public-interest-gift-tax-base";
+import { applyMinimumTaxBase } from "./public-interest-gift-tax-base";
 import type {
   OperationViolationKind,
   PublicInterestOperationViolationInput,
@@ -144,12 +144,12 @@ export function calcPublicInterestOperationViolation(
     legalBasis: VALUE_BASIS[input.violation],
   });
 
-  const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase } =
-    applyMinimumTaxBase(clawbackBase);
+  const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase, minimum } =
+    applyMinimumTaxBase(clawbackBase, null);
 
   if (belowMinimumTaxBase) {
     warnings.push(
-      `과세표준이 ${GIFT_TAX_BASE_MIN.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `과세표준이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 

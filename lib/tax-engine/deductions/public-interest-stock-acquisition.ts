@@ -67,7 +67,7 @@
  */
 
 import { safeMultiplyThenDivide } from "../tax-utils";
-import { applyMinimumTaxBase, GIFT_TAX_BASE_MIN } from "./public-interest-gift-tax-base";
+import { applyMinimumTaxBase } from "./public-interest-gift-tax-base";
 import type {
   HoldingRatioClause,
   PublicInterestStockAcquisitionInput,
@@ -274,12 +274,12 @@ export function calcPublicInterestStockAcquisition(
     legalBasis: usedChapter4Value ? "상증칙 §13①" : "상증령 §40①2호",
   });
 
-  const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase } =
-    applyMinimumTaxBase(clawbackBase);
+  const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase, minimum } =
+    applyMinimumTaxBase(clawbackBase, input.assessmentDate);
 
   if (belowMinimumTaxBase) {
     warnings.push(
-      `과세표준이 ${GIFT_TAX_BASE_MIN.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `과세표준이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 
