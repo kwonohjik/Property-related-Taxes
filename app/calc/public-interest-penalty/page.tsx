@@ -3,7 +3,7 @@
 /**
  * 공익법인등 사후관리 **가산세** 계산기 — 상증법 §48②5호·7호 → §78⑨
  *
- * 법령 (KoreanLaw 실측 2026-08-10): 법 §78⑨ · 상증령 §80⑬⑭ · §38⑤⑥⑦⑱⑲ · 법 §48②5호·7호
+ * 법령 (KoreanLaw 실측 2026-08-10, §38⑤⑥은 2026-12-04): 법 §78⑨ · 상증령 §80⑬⑭ · §38⑤⑥⑦⑱⑲ · 법 §48②5호·7호
  * 집행기준 48-38-6(운용소득 사용기준금액)·48-38-7(매각대금 사용기준금액)
  *
  * ## ⚠️ 왜 `/calc/public-interest-postmgmt`와 별도 페이지인가
@@ -17,7 +17,7 @@
 import { useMemo, useState } from "react";
 import Link from "next/link";
 
-import { CurrencyInput, parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { Button } from "@/components/ui/button";
 import { HomeButton } from "@/components/calc/shared/HomeButton";
@@ -28,35 +28,15 @@ import type {
   PublicInterestPenaltyInput,
   PublicInterestPenaltyResult,
 } from "@/lib/tax-engine/types/public-interest-post-mgmt.types";
-
-/** 금액 입력 한 줄 — 이 페이지 전용(빈칸 → silent 0 방지는 `canCalculate`가 맡는다). */
-function AmountField({
-  label,
-  hint,
-  value,
-  onChange,
-  testId,
-}: {
-  label: string;
-  hint?: string;
-  value: string;
-  onChange: (v: string) => void;
-  testId: string;
-}) {
-  return (
-    <label className="block space-y-1">
-      <span className="text-sm font-medium">{label}</span>
-      {hint && <span className="block text-caption text-muted-foreground">{hint}</span>}
-      <CurrencyInput label="" hideUnit value={value} onChange={onChange} data-testid={testId} />
-    </label>
-  );
-}
+import { AmountField } from "./AmountField";
+import { OperatingIncomeFields } from "./OperatingIncomeFields";
+import { OperatingIncomeResultTable } from "./OperatingIncomeResultTable";
+import { INITIAL_OPERATING_FORM, getOperatingMissing, toOperatingInput } from "./operating-income-form";
 
 export default function PublicInterestPenaltyPage() {
   // §78⑨1호 — 운용소득
   const [hasOperating, setHasOperating] = useState(false);
-  const [operatingIncome, setOperatingIncome] = useState("");
-  const [operatingUsed, setOperatingUsed] = useState("");
+  const [operating, setOperating] = useState(INITIAL_OPERATING_FORM);
 
   // §78⑨2호 — 매각대금
   const [hasSale, setHasSale] = useState(false);
@@ -73,10 +53,12 @@ export default function PublicInterestPenaltyPage() {
 
   const [result, setResult] = useState<PublicInterestPenaltyResult | null>(null);
 
+  const operatingMissing = useMemo(() => (hasOperating ? getOperatingMissing(operating) : []), [hasOperating, operating]);
+
   const canCalculate = useMemo(() => {
     if (!hasOperating && !hasSale && !hasMandatory) return false;
     // 사용실적은 0도 유효값이라 「비어있지 않음」으로 판정한다.
-    if (hasOperating && (operatingIncome.trim() === "" || operatingUsed.trim() === "")) return false;
+    if (operatingMissing.length > 0) return false;
     if (hasSale && (saleProceeds.trim() === "" || saleUsed1y.trim() === "" || saleUsed2y.trim() === ""))
       return false;
     if (hasMandatory && (assetBase.trim() === "" || mandatoryUsed.trim() === "")) return false;
@@ -85,8 +67,7 @@ export default function PublicInterestPenaltyPage() {
     hasOperating,
     hasSale,
     hasMandatory,
-    operatingIncome,
-    operatingUsed,
+    operatingMissing,
     saleProceeds,
     saleUsed1y,
     saleUsed2y,
@@ -96,9 +77,7 @@ export default function PublicInterestPenaltyPage() {
 
   const handleCalculate = () => {
     const input: PublicInterestPenaltyInput = {
-      operatingIncome: hasOperating
-        ? { income: parseAmount(operatingIncome), usedAmount: parseAmount(operatingUsed) }
-        : undefined,
+      operatingIncome: hasOperating ? toOperatingInput(operating) : undefined,
       saleProceeds: hasSale
         ? {
             proceeds: parseAmount(saleProceeds),
@@ -148,26 +127,11 @@ export default function PublicInterestPenaltyPage() {
         <ToggleCard
           tone="amber"
           title="① 운용소득 기준금액 미달 (§78⑨1호)"
-          description="출연받은 재산을 수익용·수익사업용으로 운용해 생긴 운용소득을 사용기준금액(운용소득의 80%)에 미달하게 사용한 경우"
+          description="출연받은 재산을 수익용·수익사업용으로 운용해 생긴 운용소득을 사용기준금액(운용소득의 70% 또는 80% — 사업연도 개시일에 따름)에 미달하게 사용한 경우"
           checked={hasOperating}
           onCheckedChange={setHasOperating}
         >
-          <div className="space-y-3">
-            <AmountField
-              label="운용소득"
-              hint="상증령 §38⑤ — 차가감 소득금액 − 법인세등·이월결손금 + 직전 사업연도 미달사용액(가산세 차감). 음수이면 0으로 봅니다."
-              value={operatingIncome}
-              onChange={setOperatingIncome}
-              testId="pn-operating-income"
-            />
-            <AmountField
-              label="직접 공익목적사업 사용실적"
-              hint="상증령 §38⑥ — 그 소득이 발생한 과세기간·사업연도 종료일부터 1년 이내 사용분. 사업개시 5년 경과 시 당해 + 직전 4개 사업연도의 5년 평균으로 계산할 수 있습니다."
-              value={operatingUsed}
-              onChange={setOperatingUsed}
-              testId="pn-operating-used"
-            />
-          </div>
+          <OperatingIncomeFields form={operating} onChange={setOperating} />
         </ToggleCard>
 
         <ToggleCard
@@ -252,6 +216,14 @@ export default function PublicInterestPenaltyPage() {
           </div>
         </ToggleCard>
 
+        {operatingMissing.length > 0 && (
+          <ul className="list-disc space-y-0.5 pl-5 text-caption text-rose-700 dark:text-rose-300" data-testid="pn-missing">
+            {operatingMissing.map((m) => (
+              <li key={m}>{m}</li>
+            ))}
+          </ul>
+        )}
+
         <Button onClick={handleCalculate} disabled={!canCalculate} className="w-full">
           가산세 계산
         </Button>
@@ -281,6 +253,8 @@ export default function PublicInterestPenaltyPage() {
               </p>
             )}
           </div>
+
+          {result.operatingIncome && <OperatingIncomeResultTable result={result.operatingIncome} />}
 
           <PublicInterestStepList steps={result.steps} warnings={result.warnings} />
         </section>

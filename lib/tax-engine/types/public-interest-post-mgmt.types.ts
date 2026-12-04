@@ -186,7 +186,7 @@ export interface PublicInterestSaleProceedsResult {
  *
  * | | **3호 (이 타입)** | 5호 전단 |
  * |---|---|---|
- * | 사유 | 운용소득을 공익목적사업 **외**에 사용 | 운용소득을 사용기준금액(80%)에 **미달** 사용 |
+ * | 사유 | 운용소득을 공익목적사업 **외**에 사용 | 운용소득을 사용기준금액(70%·80%)에 **미달** 사용 |
  * | 세목 | **증여세** | **가산세**(§78⑨1호) |
  * | 과세가액 | 출연재산 **평가가액** × (외부사용액 ÷ 운용소득) | 미달사용액 × 10% |
  *
@@ -555,21 +555,26 @@ export interface PublicInterestStockAcquisitionResult {
  * | 2년 이내 | 60% | **가산세**(미달사용액 × 10%) ← 이 엔진 |
  * | 3년 이내 | 90% | **증여세**(미달사용액) ← `calcPublicInterestSaleProceeds` |
  */
+/** 사용기준비율 — 70%(2022.1.1. 전 개시 사업연도) · 80%(그 이후) */
+export type OperatingUsePercent = 70 | 80;
+
+/** 한 사업연도의 운용소득과 그 사용실적 — 상증칙 별지 제25호의4서식 1번 표의 한 열 */
+export interface OperatingIncomeYear {
+  /** **운용소득이 발생한** 사업연도 개시일 (YYYY-MM-DD). 서식의 「⑤ 해당 사업연도」 열이면 그 직전 사업연도 */
+  incomeYearStart: string;
+  /** 운용소득 (원) — 상증령 §38⑤. 직전 이월분이 더해진 금액(서식 ㉕). 음수는 0 */
+  income: number;
+  /** 1년 이내 직접 공익목적사업 사용실적 (원) — 상증령 §38⑥ */
+  usedAmount: number;
+}
+
 export interface PublicInterestPenaltyInput {
   /** §78⑨1호 — 운용소득(§48②5호 전단). 해당 없으면 생략. */
-  operatingIncome?: {
-    /**
-     * 운용소득 (원) — 상증령 §38⑤ 「제1호 − 제2호」.
-     *
-     * 집행기준 48-38-6 산식: ①차가감 소득금액 − ②법인세등·이월결손금 + ③직전 사업연도
-     * 미달사용액(가산세 차감). 음수면 0으로 본다(서면-2021-법규법인-7926).
-     */
-    income: number;
-    /**
-     * 사용실적 (원) — 상증령 §38⑥ 「그 소득이 발생한 과세기간·사업연도 종료일부터 **1년 이내**」.
-     * 사업개시 5년 경과 시 당해 + 직전 4개 = **5년 평균**으로 계산할 수 있다.
-     */
-    usedAmount: number;
+  operatingIncome?: OperatingIncomeYear & {
+    /** 상증령 §38⑥ 5년 평균 선택 — 사업개시 후 5년이 지난 경우. priorYears는 **오래된 → 직전** 순 */
+    fiveYearAverage:
+      | { applies: false }
+      | { applies: true; priorYears: OperatingIncomeYear[] };
   };
 
   /** §78⑨2호 — 매각대금(§48②5호 후단). 해당 없으면 생략. */
@@ -615,9 +620,40 @@ export interface PenaltyClauseResult {
   penalty: number;
 }
 
+/** 사업연도 한 열의 계산값 */
+export interface OperatingIncomeRow {
+  incomeYearStart: string;
+  /** 음수를 0으로 본 운용소득 */
+  income: number;
+  usePercent: OperatingUsePercent;
+  /** 사용기준금액 */
+  threshold: number;
+  used: number;
+}
+
+/**
+ * §78⑨1호 결과. `threshold`·`used`는 해당 사업연도, `shortfall`은 기준미달사용액(서식 ㉒)이다 —
+ * 5년 평균을 적용하면 `shortfall ≠ threshold − used`일 수 있다.
+ */
+export interface OperatingIncomeClauseResult extends PenaltyClauseResult, OperatingIncomeRow {
+  /** 해당 사업연도만 본 미달액 */
+  currentShortfall: number;
+  fiveYear?: {
+    /** 오래된 → 해당 사업연도 (5개) */
+    rows: OperatingIncomeRow[];
+    thresholdTotal: number;
+    usedTotal: number;
+    /** (기준금액 합계 − 사용실적 합계) ÷ 5, 음수면 0 */
+    averageShortfall: number;
+  };
+  basis: "current" | "fiveYearAverage" | "none";
+  /** 다음 사업연도 운용소득에 가산할 금액 = 기준미달사용액 − 1호 가산세 (서식 ㉔) */
+  carryForward: number;
+}
+
 export interface PublicInterestPenaltyResult {
   /** §78⑨1호 — 운용소득. 입력이 없으면 undefined. */
-  operatingIncome?: PenaltyClauseResult;
+  operatingIncome?: OperatingIncomeClauseResult;
   /** §78⑨2호 — 매각대금. 1년·2년은 **별개 사업연도에 각각** 부과된다. */
   saleProceeds?: {
     threshold1y: number;
