@@ -104,12 +104,6 @@ export interface PublicInterestStep {
  *
  * 기산점 차이는 12월 결산 법인에서 최대 1년 가까이 벌어진다.
  */
-export type SaleProceedsViolation =
-  /** 가목 — 매각대금을 직접 공익목적사업 **외**에 사용 */
-  | "used_outside_purpose"
-  /** 나목 — 3년 이내 사용실적이 사용기준금액(90%)에 **미달** */
-  | "under_use_threshold";
-
 export interface PublicInterestSaleProceedsInput {
   /**
    * 매각대금 (원).
@@ -129,18 +123,21 @@ export interface PublicInterestSaleProceedsInput {
   fiscalYearEndDate: string;
   /** 판정 기준일 (ISO). */
   assessmentDate: string;
-  /** 위반 유형 (상증령 §40①3호 가·나목). */
-  violation: SaleProceedsViolation;
   /**
-   * 나목 — 3년 이내 **직접 공익목적사업에 사용한 실적** 누계 (원).
+   * 3년 이내 **직접 공익목적사업에 사용한 실적** 누계 (원). 목적 외 사용액은 넣지 않는다.
    *
    * 상증령 §38④: 매각대금으로 직접 공익목적사업용·수익용·수익사업용 재산을 취득한 경우를
    * 포함하되, ① 공시대상기업집단 동일인관련자 관계인 공익법인이 그 기업집단 소속 법인의
    * 의결권 있는 주식등을 취득한 경우와 ② 일시 취득한 재산은 **제외**한다.
    */
-  directUseAmount?: number;
-  /** 가목 — 직접 공익목적사업 **외**에 사용한 금액 (원). */
-  outsideUseAmount?: number;
+  directUseAmount: number;
+  /** 매각대금 중 직접 공익목적사업 **외**에 사용한 금액 (원). 없으면 0. */
+  outsideUseAmount: number;
+  /**
+   * 같은 매각대금의 1년 30%·2년 60% 미달로 **납부한 가산세**(§78⑨2호) 합계 (원). 없으면 0.
+   * 미달사용분(나목)에서 뺀다 — 가산세로 낸 돈은 사용할 수 있는 금액에서 빠진다.
+   */
+  paidPenaltyAmount: number;
 }
 
 export interface PublicInterestSaleProceedsResult {
@@ -158,11 +155,13 @@ export interface PublicInterestSaleProceedsResult {
   cappedDirectUse: number;
   /** 매각대금 상한을 적용한 공익목적사업 외 사용금액. */
   cappedOutsideUse: number;
-  /** 나목 — 미달사용금액 = max(0, 사용기준금액 − 사용실적). */
+  /** 나목 — 미달사용금액 = max(0, 사용기준금액 − 사용실적 − 가목 − 납부한 가산세). */
   shortfall: number;
+  /** 매각대금 상한을 적용한 납부 가산세. */
+  cappedPaidPenalty: number;
   /** 가목 — 사용기준금액 × (외부사용액 / 매각대금). */
   outsideUseTaxable: number;
-  /** 선택한 목에 따른 과세가액. */
+  /** 과세가액 = 가목 + 나목. */
   clawbackBase: number;
   /** 증여세 과세표준 — §55② 미달 시 0. */
   taxBase: number;

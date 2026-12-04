@@ -54,7 +54,6 @@ import type {
   PublicInterestSaleProceedsInput,
   PublicInterestSaleProceedsResult,
   PublicInterestViolation,
-  SaleProceedsViolation,
 } from "../types/public-interest-post-mgmt.types";
 
 /** 상증령 §40①1호 각 목 라벨 */
@@ -235,12 +234,6 @@ export function calcPublicInterestPostMgmt(
  */
 const SALE_PROCEEDS_USE_RATIO = { numer: 90, denom: 100 } as const;
 
-/** 상증령 §40①3호 각 목 라벨 */
-const SALE_PROCEEDS_LABELS: Record<SaleProceedsViolation, string> = {
-  used_outside_purpose: "매각대금을 직접 공익목적사업 외에 사용 (상증령 §40①3호 가목)",
-  under_use_threshold: "3년 이내 사용기준금액(90%) 미달 사용 (상증령 §40①3호 나목)",
-};
-
 /**
  * 공익법인등 출연재산 **매각대금** 사후관리 추징 — 상증법 §48②4호.
  *
@@ -260,6 +253,14 @@ const SALE_PROCEEDS_LABELS: Record<SaleProceedsViolation, string> = {
  * > "가. 공익목적사업외에 사용한 분 : 제38조제4항의 규정에 의한 **사용기준금액 ×
  * >     (공익목적사업외에 사용한 금액 ÷ 제38조제4항의 규정에 의한 매각대금)**
  * >  나. 제38조제4항의 규정에 의한 사용기준금액에 미달하게 사용한 분 : 당해 **미달사용금액**"
+ *
+ * ## 가목과 나목은 **함께** 계산해 더한다
+ *
+ * 각 목은 「공익목적사업외에 사용한 **분**」·「사용기준금액에 미달하게 사용한 **분**」이다.
+ * 미달사용금액은 가목으로 이미 과세한 금액과, 1·2년차 미달로 납부한 가산세를 빼서 구한다:
+ * `max(0, 사용기준금액 − 직접사용실적 − 가목 − 납부한 가산세)`
+ * (국세청 2019 공익법인 세무안내 p.122~123 계산사례 · 사용자 결정 2026-12-04: 가산세로 낸 돈은
+ * 사용할 수 있는 금액에서 빠진다. 상증령 §38⑤ 후단도 운용소득 이월에서 가산세를 뺀다).
  *
  * ## ⚠️ 기산점이 「매각한 날」이 아니다
  *
@@ -315,24 +316,19 @@ export function calcPublicInterestSaleProceeds(
 
   const cappedDirectUse = capToProceeds(input.directUseAmount, "직접 공익목적사업 사용실적");
   const cappedOutsideUse = capToProceeds(input.outsideUseAmount, "공익목적사업 외 사용금액");
+  const cappedPaidPenalty = capToProceeds(input.paidPenaltyAmount, "납부한 가산세");
 
-  // ── 상증령 §40①3호 각 목 ───────────────────────────────────────────────────
-  // 「각목의 **구분**에 따라」이므로 선택한 목만 과세가액이 된다(가목+나목 합산 아님).
-  const shortfall =
-    input.violation === "under_use_threshold" ? Math.max(0, useThreshold - cappedDirectUse) : 0;
+  // ── 상증령 §40①3호 가목 + 나목 ─────────────────────────────────────────────
   const outsideUseTaxable =
-    input.violation === "used_outside_purpose"
+    cappedOutsideUse > 0
       ? safeMultiplyThenDivide(useThreshold, cappedOutsideUse, saleProceeds)
       : 0;
-  const clawbackBase =
-    input.violation === "used_outside_purpose" ? outsideUseTaxable : shortfall;
+  const shortfall = Math.max(
+    0,
+    useThreshold - cappedDirectUse - outsideUseTaxable - cappedPaidPenalty,
+  );
+  const clawbackBase = outsideUseTaxable + shortfall;
 
-  steps.push({
-    label: "위반 유형",
-    formula: SALE_PROCEEDS_LABELS[input.violation],
-    amount: 0,
-    legalBasis: "상증법 §48②4호",
-  });
   steps.push({
     label: "3년 경과 판정",
     formula:
@@ -349,26 +345,31 @@ export function calcPublicInterestSaleProceeds(
     legalBasis: "상증령 §38④",
   });
 
-  if (input.violation === "used_outside_purpose") {
-    steps.push({
-      label: "과세가액 (가목 안분)",
-      formula:
-        `사용기준금액 ${useThreshold.toLocaleString()} ×` +
-        ` (공익목적사업 외 사용액 ${cappedOutsideUse.toLocaleString()}` +
-        ` ÷ 매각대금 ${saleProceeds.toLocaleString()})`,
-      amount: outsideUseTaxable,
-      legalBasis: "상증령 §40①3호 가목",
-    });
-  } else {
-    steps.push({
-      label: "과세가액 (나목 미달사용금액)",
-      formula:
-        `사용기준금액 ${useThreshold.toLocaleString()} −` +
-        ` 사용실적 ${cappedDirectUse.toLocaleString()}`,
-      amount: shortfall,
-      legalBasis: "상증령 §40①3호 나목",
-    });
-  }
+  steps.push({
+    label: "공익목적사업 외 사용분 (가목)",
+    formula:
+      `사용기준금액 ${useThreshold.toLocaleString()} ×` +
+      ` (공익목적사업 외 사용액 ${cappedOutsideUse.toLocaleString()}` +
+      ` ÷ 매각대금 ${saleProceeds.toLocaleString()})`,
+    amount: outsideUseTaxable,
+    legalBasis: "상증령 §40①3호 가목",
+  });
+  steps.push({
+    label: "미달사용분 (나목)",
+    formula:
+      `사용기준금액 ${useThreshold.toLocaleString()} −` +
+      ` 직접 사용실적 ${cappedDirectUse.toLocaleString()} −` +
+      ` 가목 ${outsideUseTaxable.toLocaleString()} −` +
+      ` 납부한 가산세 ${cappedPaidPenalty.toLocaleString()} (0보다 작으면 0)`,
+    amount: shortfall,
+    legalBasis: "상증령 §40①3호 나목",
+  });
+  steps.push({
+    label: "과세가액 (가목 + 나목)",
+    formula: `${outsideUseTaxable.toLocaleString()} + ${shortfall.toLocaleString()}`,
+    amount: clawbackBase,
+    legalBasis: "상증령 §40①3호",
+  });
 
   // 공익법인등은 §53 증여재산공제 대상이 아니므로 과세가액 = 과세표준(§55② 최저한만 적용).
   const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase } =
@@ -398,7 +399,7 @@ export function calcPublicInterestSaleProceeds(
     "3년 기산점은 **매각한 날이 아니라 매각한 날이 속하는 과세기간·사업연도의 종료일**입니다(상증령 §38④).",
   );
   warnings.push(
-    "매각한 날이 속하는 과세기간 종료일부터 **1년 이내 30%·2년 이내 60%**에 미달하면 §48②**5호**에 따른 **가산세**(§78⑨)가 별도로 부과됩니다 — 이 계산에는 포함하지 않았습니다.",
+    "매각한 날이 속하는 과세기간 종료일부터 1년 이내 30%·2년 이내 60%에 미달하면 §48②5호에 따른 가산세(§78⑨)가 별도로 부과됩니다 — 가산세액은 여기서 계산하지 않으며, 이미 납부한 금액은 입력 칸에 넣으면 미달사용분에서 뺍니다.",
   );
   warnings.push(
     "영농(§18의3)·가업(§18의2) 사후관리와 달리 §48②에는 **이자상당액 가산 규정이 없습니다**. 이 계산에도 가산하지 않았습니다.",
@@ -408,7 +409,7 @@ export function calcPublicInterestSaleProceeds(
   );
   if (!isAfterThreeYears) {
     warnings.push(
-      "판정일이 아직 3년 이내입니다 — 기한 내에 사용기준금액(90%)을 채우면 추징 대상이 아닙니다.",
+      "판정일이 아직 3년 이내입니다 — 미달사용분(나목)은 3년이 지나야 확정됩니다.",
     );
   }
 
@@ -420,6 +421,7 @@ export function calcPublicInterestSaleProceeds(
     useThreshold,
     cappedDirectUse,
     cappedOutsideUse,
+    cappedPaidPenalty,
     shortfall,
     outsideUseTaxable,
     clawbackBase,
