@@ -22,6 +22,7 @@ import {
   isLaterAcquiredLandHeldTooShort,
   landCoveredByExpropriationProviso,
 } from "./transfer-tax-appurtenant-land";
+import { houseExtensionLandHeldTooShort } from "./house-extension-land";
 import { meetsOneHouseHoldingResidence, resolveDeemedOneHouseBy155 } from "./transfer-tax-exemption";
 import { resolveExemptionHoldingStartDate } from "./transfer-tax-exemption-holding";
 import { resolveWasRegulatedAtAcquisition } from "./transfer-tax-exemption-holding";
@@ -121,6 +122,11 @@ export function judgeMixedUseOneHouseExemption(
   mergeRentalNotice: string | undefined;
   /** 주택보다 나중에 취득한 부수토지가 보유요건(영 §154①) 미만 — 그 토지분은 비과세에서 뺀다(분리취득 G-3과 같은 술어). */
   laterLandExemptExcluded: boolean;
+  /**
+   * 주택 부분 증축(`asset.houseExtension`)으로 늘어난 주택부수토지가 증축일(토지가 더 늦으면 토지 취득일)부터 보유요건 미만이고 수용 단서가 덮지 않는다 —
+   * 면적은 배율·본문 여부가 정해진 뒤 오케스트레이터가 잰다(`mixedUseExtensionAddedLandArea`). G-3이 토지 전체를 이미 뺐으면 false.
+   */
+  extensionLandHeldTooShort: boolean;
   /** 영 §167의10①15호 ① 요소 — §155①④⑤ 의제 또는 §155②③ 상속주택 경로. */
   surchargeDeemedOneHouseBy155: DeemedOneHouseBasis | undefined;
   /** `surchargeDeemedOneHouseBy155`의 표시용 근거 조문 — 조특법 감면주택 · §156의2·§156의3 경로(E-14a · E-7) */
@@ -656,6 +662,13 @@ export function judgeMixedUseOneHouseExemption(
     );
   }
 
+  // 증축 증가분(2단계) — 1단계 단독주택(`resolveHouseExtensionLandExclusion`)과 같은 기산·같은 단서.
+  const ext = asset.houseExtension;
+  const extStart = ext && (ext.extensionDate.getTime() >= asset.landAcquisitionDate.getTime() ? ext.extensionDate : asset.landAcquisitionDate);
+  const extensionLandHeldTooShort =
+    !!extStart && isOneHouseExempt && !laterLandExemptExcluded && houseExtensionLandHeldTooShort(extStart, transferDate) &&
+    !landCoveredByExpropriationProviso(extStart, expropriationProvisoLandCutoff(exemptionReqInput));
+
   return {
     meetsOneHouseRequirements,
     isUnregistered,
@@ -669,6 +682,7 @@ export function judgeMixedUseOneHouseExemption(
         ? mergeRentalCarveoutNotice(asset.rentalResidenceInput, deemedAppliedIds(deemedOneHouseBy155))
         : undefined,
     laterLandExemptExcluded,
+    extensionLandHeldTooShort,
     // E-14d — §155②③(상속주택 + 일반주택)은 주택 수가 1로 줄어 §155①④⑤ 의제 분기에 걸리지 않는다
     //   ⇒ 단건(`resolveSurchargeDeemedOneHouse`)과 같은 술어로 경로를 연다.
     surchargeDeemedOneHouseBy155: surchargeBlocked

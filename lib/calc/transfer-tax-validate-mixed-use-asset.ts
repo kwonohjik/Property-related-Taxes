@@ -29,6 +29,7 @@ import { fieldError } from "./transfer-tax-validate-field";
 import { isMixedUsePerPartAcq, mixedUsePhdEffective } from "./mixed-use-part-acq-split";
 import { validateMixedUsePartAcq } from "./transfer-tax-validate-mixed-use-part-acq";
 import { isMixedUseSplitTransfer } from "@/lib/tax-engine/data/mixed-use-split-era";
+import { mixedUseExtensionError } from "./house-footprint-extension";
 
 /**
  * 겸용 공통 앞부분 — 건물 취득일 · 토지 취득일 · 면적. `validateMixedUseAsset`과 부담부증여 전용 검증(`validateMixedUseBurdenedGift`)이 **같은 함수**를 쓴다.
@@ -53,6 +54,9 @@ export function validateMixedUseDatesAndAreas(
     return fieldError("landAcquisitionDate", `${label}: 토지 취득일을 입력하세요.`);
   const areaErr = validateMixedUseAreas(asset, label, formTransferDate);
   if (areaErr) return areaErr;
+  // 주택 부분 증축(계획서 §11) — ⑤ 칸 노출·④ 전송과 같은 술어(`mixedUseExtensionActive`).
+  const extensionErr = mixedUseExtensionError(asset, { transferDate: formTransferDate });
+  if (extensionErr) return fieldError(extensionErr.field, `${label}: ${extensionErr.message}`);
   return null;
 }
 

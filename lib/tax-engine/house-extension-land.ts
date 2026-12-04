@@ -13,6 +13,7 @@
  */
 import { appurtenantLandMultiplier, type AppurtenantLandZone } from "./appurtenant-land-rate";
 import { areaTimes, minArea, subtractAreas, toAreaMicro } from "./area-limit";
+import { round2 } from "./area-utils";
 import { resolveOneHouseMinHoldingYears } from "./data/one-house-holding-residence-era";
 import { calculateHoldingPeriod, safeMultiplyThenDivide } from "./tax-utils";
 
@@ -76,4 +77,78 @@ export function houseExtensionSplitAreaM2(p: {
   });
   if (!area || !houseExtensionLandHeldTooShort(p.extension.extensionDate, p.transferDate)) return 0;
   return area.addedArea;
+}
+
+/**
+ * 겸용주택(「소득세법 시행령」 제154조 제3항·제4항) 주택 부분 증축 — 늘어난 한도 내 주택부수토지(2단계 · 계획서 §11 Q-10 a · Q-11 a).
+ *
+ * 겸용주택의 주택부수토지는 토지 × 주택 연면적 ÷ 전체 연면적이라 **층만 올린 증축**으로도 늘어난다. 국세청 재일46014-2028(1996.9.5.)은
+ * 증축분 보유요건 미달이면 «그 증축으로 인하여 증가된 주택부수토지»를 비과세에서 빼라고 회신했고, 질의서의 기존 주택분 산식은
+ * 토지 × **증축 전 주택 연면적 ÷ 현재 전체 연면적**이다(157㎡ × 118.68 ÷ 303.60 = 61.37㎡). 증축으로 주택 연면적이 주택 외보다 커져
+ * 건물 전부가 주택이 됐으면(재일46014-1298) 현재 한도 내 토지 전부에서 증축 전 주택부수토지를 뺀 몫이 늘어난 토지다(Q-11 a).
+ *
+ * · 현재 한도 내 = 본문(건물 전부 주택)이면 min(토지, 정착면적 × 배율), 단서면 min(주택부수토지, 주택 정착면적 × 배율) — 엔진 `excessResult`와 같은 면적.
+ * · 증축 전 한도 내 = 증축 전에도 주택 연면적이 더 컸고 지금 본문이면 min(토지, 증축 전 정착면적 × 배율)(1단계 단독주택과 같은 축),
+ *   아니면 min(토지 × 증축 전 주택 연면적 ÷ 현재 전체 연면적(2028 산식 — 주택부수토지 수동 지정이 있으면 그 값 × 증축 전 ÷ 현재 주택 연면적),
+ *   증축 전 정착면적 × 증축 전 주택 연면적 비율 × 배율).
+ *   주택 외 연면적은 증축으로 바뀌지 않았다고 본다(회신 사안 모두 주택 부분 증축).
+ */
+export function mixedUseExtensionAddedLandArea(p: {
+  totalLandArea: number;
+  buildingFootprintArea: number;
+  residentialFloorArea: number;
+  nonResidentialFloorArea: number;
+  /** 현재(양도일) 주택부수토지·주택 정착면적 — 엔진 `computeDerivedAreas` 값(수동 지정 반영) */
+  residentialLandArea: number;
+  residentialFootprintArea: number;
+  /** 주택부수토지 수동 지정 — 있으면 기존 주택분은 그 값 × 증축 전 ÷ 현재 주택 연면적, 없으면 토지 × 증축 전 주택 연면적 ÷ 현재 전체 연면적 */
+  residentialLandAreaOverride?: number;
+  preExtensionResidentialFloorArea: number;
+  preExtensionFootprintArea: number;
+  multiplier: number;
+  /** 지금 건물 전부를 주택으로 보는가(§154③ 본문 — 엔진 `wholeBuildingDeemedHouse`) */
+  wholeBuildingDeemedHouse: boolean;
+}): HouseExtensionLandArea | null {
+  const res = p.residentialFloorArea;
+  const preRes = p.preExtensionResidentialFloorArea;
+  const nonRes = p.nonResidentialFloorArea;
+  if (!(res > 0) || !(preRes > 0) || !(preRes < res) || !(p.preExtensionFootprintArea > 0)) return null;
+  const m = p.multiplier;
+  const withinLimitArea = p.wholeBuildingDeemedHouse
+    ? minArea(p.totalLandArea, areaTimes(p.buildingFootprintArea, m))
+    : minArea(p.residentialLandArea, areaTimes(p.residentialFootprintArea, m));
+  const beforeArea =
+    p.wholeBuildingDeemedHouse && preRes > nonRes
+      ? minArea(p.totalLandArea, areaTimes(p.preExtensionFootprintArea, m))
+      : minArea(
+          p.residentialLandAreaOverride !== undefined
+            ? round2((p.residentialLandAreaOverride * preRes) / res)
+            : round2((p.totalLandArea * preRes) / (res + nonRes)),
+          areaTimes(round2((p.preExtensionFootprintArea * preRes) / (preRes + nonRes)), m),
+        );
+  const addedArea = subtractAreas(withinLimitArea, beforeArea);
+  if (!(addedArea > 0)) return null;
+  return { addedArea, withinLimitArea };
+}
+
+/**
+ * 겸용주택 증축 증가분 고지(2단계) — 뗀 면적·몫과, 해석례가 다루지 않은 축(거주요건·세율·장기보유특별공제 기산 · 전부 주택 전환 사안의 범위)을
+ * 종전대로 계산했다는 사실. 세액 불변 문구.
+ */
+export function mixedUseExtensionLandNotice(p: {
+  area: HouseExtensionLandArea;
+  housingGain: number;
+  commercialGain: number | undefined;
+}): string {
+  const total = p.housingGain + (p.commercialGain ?? 0);
+  return (
+    `주택 부분 증축으로 늘어난 주택부수토지 ${p.area.addedArea.toFixed(2)}㎡(한도 내 ${p.area.withinLimitArea.toFixed(2)}㎡ 중)는 증축일부터 ` +
+    "「소득세법 시행령」 제154조 제1항 보유요건에 못 미쳐 1세대1주택 비과세에서 제외하고 그 몫의 양도차익 " +
+    `${total.toLocaleString()}원을 고가주택 안분 없이 과세했습니다(국세청 재일46014-2028 · 재일46014-1298). 증축 전 주택분 토지는 ` +
+    "토지 면적에 증축 전 주택 연면적이 현재 전체 연면적에서 차지하는 비율을 곱해 셉니다(재일46014-2028 질의 산식)" +
+    (p.commercialGain !== undefined
+      ? " — 증축으로 건물 전부가 주택이 된 경우 늘어난 몫만 뺐습니다(재일46014-1298은 범위를 적지 않음)"
+      : "") +
+    ". 그 토지분에 조정대상지역 거주요건을 따로 거는지, 세율·장기보유특별공제 보유기간을 증축일부터 세는지는 해석례를 확인하지 못해 종전대로 계산했습니다 — 확인 필요"
+  );
 }
