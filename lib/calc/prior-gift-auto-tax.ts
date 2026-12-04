@@ -16,6 +16,8 @@
 
 import { calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductions";
 import { calcInheritanceGiftTax } from "@/lib/tax-engine/inheritance-gift-common";
+import { giftTaxBaseMinimum } from "@/lib/tax-engine/gift-tax-helpers";
+import { TAX_BASE_MIN } from "@/lib/tax-engine/gift-tax-helpers";
 import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import type {
@@ -44,11 +46,8 @@ function estimateTaxBase(
   return Math.max(0, giftAmount - relationDeduction);
 }
 
-/** §55② 과세최저한이 50만원이 된 날 — 법률 제7010호 부칙 §2(시행 이후 증여분). 그 전은 20만원 */
-const TAX_BASE_MIN_500K_FROM = "2004-01-01";
-
 function estimateTax(taxBase: number, giftDate: string): number {
-  const minimum = giftDate && giftDate < TAX_BASE_MIN_500K_FROM ? 200_000 : 500_000;
+  const minimum = giftDate ? giftTaxBaseMinimum(giftDate) : TAX_BASE_MIN;
   if (taxBase < minimum) return 0; // §55② 과세최저한 — 미만이면 부과하지 않음
   return calcInheritanceGiftTax(taxBase); // §56 누진세율 (brackets 기본값 = 현행 · 2000.1.1.부터 같음)
 }

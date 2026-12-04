@@ -32,6 +32,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywords: ["공익법인등이 해당 공익목적사업 개시 후 5년이 지난 경우", "직전 4개 과세기간 또는 사업연도의 5년간 평균금액을 기준으로 계산할 수 있다"],
     keywordMode: "ALL",
   },
+  // ── 공익법인 불법행위·분실·도난 차감(§38⑨) — KoreanLaw MST 290845 실독(2026-12-04) ──
+  {
+    id: "INH_DECREE.PUBLIC_INTEREST_LOSS_EXCLUSION",
+    citation: "상증령 §38",
+    keywords: ["이사 또는 사용인의 불법행위로 인하여 출연받은 재산등이 감소된 경우", "출연받은 재산등을 분실하거나 도난당한 경우", "해당 금액을 출연받은 재산등의 가액에서 뺀 금액을 기준으로 한다"],
+    keywordMode: "ALL",
+  },
   // ── 재산취득자금 등의 증여추정 — KoreanLaw MST 290845 실독(2026-12-03) ──
   {
     id: "INH.GIFT_PRESUMED_ACQUISITION_FUND_DECREE",

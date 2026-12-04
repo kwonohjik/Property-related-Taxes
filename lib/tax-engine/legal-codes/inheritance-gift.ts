@@ -632,6 +632,8 @@ export const EXEMPTION = {
   PUBLIC_INTEREST_USE_THRESHOLD: "상증령 §38⑤",
   /** 운용소득 사용실적·기준금액의 5년 평균 */
   PUBLIC_INTEREST_USE_AVERAGE: "상증령 §38⑥",
+  /** 불법행위·분실·도난으로 사용할 수 없게 된 금액의 차감 */
+  PUBLIC_INTEREST_LOSS_EXCLUSION: "상증령 §38⑨",
   /** §48②7호 직접 공익목적사업 사용실적의 5년 평균 */
   PUBLIC_INTEREST_MANDATORY_AVERAGE: "상증령 §38⑲",
   /**

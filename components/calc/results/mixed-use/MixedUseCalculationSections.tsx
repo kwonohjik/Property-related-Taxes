@@ -34,6 +34,7 @@ import { MixedUseOneHouseExemptRow } from "@/components/calc/results/mixed-use/M
 import { MixedUseExtensionExemptRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseExtensionProratedFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseExtensionCommercialRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
+import { acqApportionFormula } from "@/components/calc/results/mixed-use/MixedUseAcqApportionFormula";
 import {
   MixedUseApportionSection,
   MixedBuildingExtrasNote,
@@ -136,6 +137,7 @@ export function MixedUseCalculationSections({
               const base = deemedAcqBase(h.inheritedAcquisitionDetail, acqRoute === "inheritance_phd_max" || acqRoute === "gift_phd_max");
               return `${base} — 취득당시 실지거래가액으로 의제 (소령 §163⑨)`;
             }
+            const apF = acqApportionFormula(breakdown, "housing"); if (apF) return apF; // 총액 안분(§100②) — 환산 산식 줄로 떨어지지 않게
             if (isAppraisalSalesAcq) {
               return `감정가액·매매사례가액 총액을 법 §100²에 따라 취득시 기준시가 비율로 주택분에 안분 (§176의2②③ 추계)`;
             }
@@ -596,6 +598,7 @@ export function MixedUseCalculationSections({
               if (isDeemedAcq && c.inheritedAcquisitionDetail) {
                 return `${deemedAcqBase(c.inheritedAcquisitionDetail, false)} — 취득당시 실지거래가액으로 의제 (소령 §163⑨)`;
               }
+              const apF = acqApportionFormula(breakdown, "commercial"); if (apF) return apF; // 총액 안분(§100②) — 환산 산식 줄로 떨어지지 않게
               if (perPartConversion) {
                 return (
                   <PerPartConversionFormula

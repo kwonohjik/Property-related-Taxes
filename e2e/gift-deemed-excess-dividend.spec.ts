@@ -182,6 +182,38 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await expect(page.getByText("339,888,000").first()).toBeVisible();
   });
 
+  test("2017 손자녀 배당: 소득세 상당액은 §56 산출세액까지만 — 화면·계산기 모두 할증액이 남는다", async ({ page }) => {
+    // 초과배당 30억 · §56 1,020,000,000 · §57 306,000,000 · 소득세 상당액 1,170,600,000 (2017.12.19. 개정 전 §41의2②)
+    test.setTimeout(120_000);
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2017", "6", "1");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "6000000000", ratio: "50" });
+    await dialog.getByTestId("ed-rel-lineal-adult").click();
+    await dialog.getByTestId("ed-generation-skip-toggle").click();
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+
+    const credit = page.getByTestId("ed-legacy-credit");
+    await expect(credit).toContainText("할증 제외 산출세액 한도", { timeout: 15_000 });
+    await expect(credit).toContainText("1,020,000,000");
+    await expect(page.getByTestId("ed-legacy-surcharge-notice")).toContainText("306,000,000");
+
+    await page.getByText("이 금액으로 증여세 계산하기").click();
+    await page.waitForURL(/gift-tax/, { timeout: 20_000 });
+    await page.locator("select").first().selectOption("grandparent");
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 증여재산
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
+    await calcAndWaitResult(page, { taxType: "gift" });
+
+    await expect(page.getByTestId("besshi10-0-㊶")).toContainText("1,020,000,000");
+    await expect(page.getByText("284,580,000").first()).toBeVisible();
+    await expect(page.getByText("§56 산출세액(기납부세액공제 후)", { exact: false }).first()).toBeVisible();
+  });
+
   test("구법 + 10년 사전증여(§47②): 합산 비교세액 4,200,000 ≥ 소득세 2,940,000 → 과세·이관 1,222,200", async ({ page }) => {
     // 서면-2017-상속증여-2493 사실관계 — 합산하지 않으면 과세 제외가 되는 구간
     test.setTimeout(120_000);

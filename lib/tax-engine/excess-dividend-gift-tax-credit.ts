@@ -1,6 +1,7 @@
 /**
  * 구 「상증법」§41의2② (2020.12.22. 개정 전) — 「초과배당금액에 대하여 증여세를 부과할 때 해당 초과배당금액에
- * 대한 소득세 상당액은 제56조 및 제57조에 따른 증여세산출세액에서 공제한다」.
+ * 대한 소득세 상당액은 제56조 및 제57조에 따른 증여세산출세액에서 공제한다」(2018.1.1. 이후 증여분.
+ * 그 전 시행본은 「제56조에 따른 증여세산출세액」만 — `excessDividendCreditableTax`).
  * 증여의제 화면이 이관한 소득세 상당액을 증여세 본엔진의 산출세액에 적용할지 판정한다.
  *
  * 다른 증여재산이 함께 있어도 그대로 공제한다 — 이관분은 증여의제 화면에서 §41의2③(증여세액 ≥ 소득세 상당액)을
@@ -12,6 +13,25 @@ import type { EstateItem } from "./types/inheritance-gift.types";
 
 /** 현행(과세표준차감) 시행일 — 이 날 전 증여분은 종전 규정(법률 제17654호 부칙 §6) */
 export const EXCESS_DIVIDEND_CURRENT_METHOD_FROM = "2021-01-01";
+
+/** 구 §41의2②에 §57이 들어온 시행일 — 법률 제15224호 부칙 §1·§2 (시행 이후 증여받는 경우부터) */
+export const EXCESS_DIVIDEND_SURCHARGE_CREDIT_FROM = "2018-01-01";
+
+/**
+ * 구 §41의2② 소득세 상당액을 공제할 수 있는 세액. 2017.12.31. 이전 증여분은 「제56조에 따른 증여세산출세액」에서만
+ * 공제하므로 §57 세대생략 할증액은 남는다. ③의 비교 증여세액에는 쓰지 않는다(할증 포함).
+ */
+export function excessDividendCreditableTax(args: {
+  giftDate: string;
+  /** 합산 산출세액(§56·§57) − §58 기납부세액공제 */
+  taxAfterPriorCredit: number;
+  /** 이번 회차의 §57 할증세액 */
+  surcharge: number;
+}): number {
+  return args.giftDate.slice(0, 10) < EXCESS_DIVIDEND_SURCHARGE_CREDIT_FROM
+    ? Math.max(0, args.taxAfterPriorCredit - args.surcharge)
+    : args.taxAfterPriorCredit;
+}
 
 /** 증여의제 화면이 이관하는 소득세 상당액 + staleness 근거 */
 export interface ExcessDividendIncomeTaxCarry {
@@ -27,6 +47,8 @@ export function resolveExcessDividendIncomeTaxCredit(args: {
   giftDate: string;
   /** 구 §41의2③의 증여세액 = 합산 산출세액(§56·§57) − §58 기납부세액공제 */
   giftTaxAmount: number;
+  /** giftTaxAmount에 들어 있는 §57 할증세액 — 2017.12.31. 이전은 공제 대상에서 뺀다 */
+  generationSkipSurcharge: number;
 }): { amount: number; warning?: string } {
   const carried = args.items.filter((i) => i.excessDividendIncomeTaxCredit);
   if (carried.length === 0) return { amount: 0 };
@@ -41,7 +63,18 @@ export function resolveExcessDividendIncomeTaxCredit(args: {
     return skip("증여일이 2021.1.1. 이후라 산출세액 공제 방식이 아닙니다. 증여의제 화면에서 다시 계산하십시오.");
   if (item.marketValue !== carry.basis.deemedGiftValue)
     return skip("증여재산가액이 증여의제 화면과 달라졌습니다. 증여의제 화면에서 다시 계산하십시오.");
-  if (args.giftTaxAmount >= carry.amount) return { amount: carry.amount };
+  if (args.giftTaxAmount >= carry.amount) {
+    const creditable = excessDividendCreditableTax({
+      giftDate: args.giftDate,
+      taxAfterPriorCredit: args.giftTaxAmount,
+      surcharge: args.generationSkipSurcharge,
+    });
+    if (creditable >= carry.amount) return { amount: carry.amount };
+    return {
+      amount: creditable,
+      warning: `2017.12.31. 이전 증여분이라 초과배당 소득세 상당액을 §56 산출세액(기납부세액공제 후) ${creditable.toLocaleString()}원까지만 공제했습니다. 세대생략 할증액은 공제하지 않습니다 (2017.12.19. 개정 전 상증법 §41의2②).`,
+    };
+  }
 
   // 구 §41의2③ — 증여세액이 소득세 상당액보다 적으면 제1항 자체를 적용하지 않는다
   const reason = "증여세액(산출세액 − 기납부세액공제)이 소득세 상당액보다 적어 이 초과배당은 과세 대상이 아닙니다 (2020.12.22. 개정 전 상증법 §41의2③)";

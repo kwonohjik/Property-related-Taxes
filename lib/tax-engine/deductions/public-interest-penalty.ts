@@ -27,6 +27,9 @@
  *   가목 200%는 2024.1.1. 이후 부과사유 발생분(법률 제19932호 부칙 §4) — 그 전은 구분 없이 10%
  *   (§16②2호가목 공익법인등이 발행주식총수등의 **10% 초과** 보유 시 **3%**)
  *
+ * **상증령 §38⑨** — 불법행위·분실·도난으로 사용할 수 없게 된 금액은 세 호의 기준 가액에서 먼저 뺀다
+ * (`./public-interest-loss-exclusion`). 2호는 1년·2년(누계) 판정에서 뺄 금액을 따로 받는다
+ *
  * ## 🔑 가산세 base는 「미달사용액」이다
  *
  * §78⑨1·2호의 문언(「운용소득/매각대금 **중** 사용하지 아니한 금액」)만 보면 전액 대비
@@ -56,6 +59,13 @@
 import { applyRateFraction } from "../tax-utils";
 import { EXEMPTION } from "../legal-codes";
 import { calcOperatingIncomeClause, isRealIsoDate } from "./public-interest-penalty-operating";
+import {
+  LOSS_EXCLUSION_HINT_WARNING,
+  LOSS_EXCLUSION_WARNING,
+  SALE_EXCLUSION_ORDER_ERROR,
+  applyLossExclusion,
+  lossExclusionStep,
+} from "./public-interest-loss-exclusion";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
 import type {
   PenaltyClauseResult,
@@ -148,8 +158,14 @@ export function calcPublicInterestPenalty(
   let saleProceeds: PublicInterestPenaltyResult["saleProceeds"];
   if (input.saleProceeds) {
     const proceeds = nonNegative(input.saleProceeds.proceeds);
-    const threshold1y = applyRateFraction(proceeds, SALE_USE_PERCENT_1Y, 100);
-    const threshold2y = applyRateFraction(proceeds, SALE_USE_PERCENT_2Y, 100);
+    const excluded = input.saleProceeds.excluded;
+    const ex1 = applyLossExclusion(proceeds, excluded?.within1y, "매각대금");
+    const ex2 = applyLossExclusion(proceeds, excluded?.within2y, "매각대금");
+    if (ex2.excluded < ex1.excluded) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, SALE_EXCLUSION_ORDER_ERROR);
+    if (ex1.excluded > 0) steps.push(lossExclusionStep("2호 1년 판정 매각대금", proceeds, ex1.excluded));
+    if (ex2.excluded > 0) steps.push(lossExclusionStep("2호 2년 판정 매각대금", proceeds, ex2.excluded));
+    const threshold1y = applyRateFraction(ex1.net, SALE_USE_PERCENT_1Y, 100);
+    const threshold2y = applyRateFraction(ex2.net, SALE_USE_PERCENT_2Y, 100);
     const y1 = clauseResult(
       threshold1y,
       nonNegative(input.saleProceeds.usedWithin1y),
@@ -170,11 +186,13 @@ export function calcPublicInterestPenalty(
       shortfall2y: y2.shortfall,
       penalty2y: y2.penalty,
       penalty: y1.penalty + y2.penalty,
+      excluded1y: ex1.excluded,
+      excluded2y: ex2.excluded,
     };
     steps.push({
       label: "2호 매각대금 1년 이내",
       formula:
-        `기준 ${proceeds.toLocaleString()} × ${SALE_USE_PERCENT_1Y}% = ${threshold1y.toLocaleString()}` +
+        `기준 ${ex1.net.toLocaleString()} × ${SALE_USE_PERCENT_1Y}% = ${threshold1y.toLocaleString()}` +
         ` − 사용실적 ${y1.used.toLocaleString()} → 미달 ${y1.shortfall.toLocaleString()} × ${PENALTY_RATE_DEFAULT}%`,
       amount: y1.penalty,
       legalBasis: "상증령 §38⑦ · 상증법 §78⑨2호",
@@ -182,7 +200,7 @@ export function calcPublicInterestPenalty(
     steps.push({
       label: "2호 매각대금 2년 이내",
       formula:
-        `기준 ${proceeds.toLocaleString()} × ${SALE_USE_PERCENT_2Y}% = ${threshold2y.toLocaleString()}` +
+        `기준 ${ex2.net.toLocaleString()} × ${SALE_USE_PERCENT_2Y}% = ${threshold2y.toLocaleString()}` +
         ` − 사용실적(누계) ${y2.used.toLocaleString()} → 미달 ${y2.shortfall.toLocaleString()} × ${PENALTY_RATE_DEFAULT}%`,
       amount: y2.penalty,
       legalBasis: "상증령 §38⑦ · 상증법 §78⑨2호",
@@ -205,7 +223,8 @@ export function calcPublicInterestPenalty(
     const gaRate = revised && md.isClauseGaCorp;
     const assetBase = nonNegative(md.assetBase);
     const rateNumer = md.exceedsTenPercentHolding ? 3 : 1;
-    const threshold = applyRateFraction(assetBase, rateNumer, 100);
+    const exclusion = applyLossExclusion(assetBase, md.excludedAmount, "출연받은 재산의 가액");
+    const threshold = applyRateFraction(exclusion.net, rateNumer, 100);
     const penaltyRatePercent = gaRate ? PENALTY_RATE_CLAUSE_GA : PENALTY_RATE_DEFAULT;
     const currentUsed = nonNegative(md.usedAmount);
     const average = md.priorUsedForAverage
@@ -213,11 +232,12 @@ export function calcPublicInterestPenalty(
       : undefined;
     // 평균은 「할 수 있다」 — 서식 작성방법대로 해당 사업연도 사용액과 평균 중 큰 금액이 사용실적이다
     const base = clauseResult(threshold, average ? Math.max(currentUsed, average.average) : currentUsed, penaltyRatePercent);
-    mandatoryDistribution = { ...base, rateNumer, penaltyRatePercent, fiveYear: average };
+    mandatoryDistribution = { ...base, rateNumer, penaltyRatePercent, excluded: exclusion.excluded, fiveYear: average };
+    if (exclusion.excluded > 0) steps.push(lossExclusionStep("3호 출연받은 재산의 가액", assetBase, exclusion.excluded));
     steps.push({
       label: "3호 의무지출 기준금액",
       formula:
-        `출연받은 재산의 가액 ${assetBase.toLocaleString()} × ${rateNumer}%` +
+        `출연받은 재산의 가액 ${exclusion.net.toLocaleString()}${exclusion.excluded > 0 ? "(§38⑨ 차감 후)" : ""} × ${rateNumer}%` +
         (md.exceedsTenPercentHolding ? " (발행주식총수등 10% 초과 보유)" : ""),
       amount: threshold,
       legalBasis: "상증법 §48②7호 · 상증령 §38⑱",
@@ -300,6 +320,13 @@ export function calcPublicInterestPenalty(
     amount: totalPenalty,
     legalBasis: "상증법 §78⑨",
   });
+
+  const excludedTotal =
+    (operatingIncome ? (operatingIncome.fiveYear?.rows ?? [operatingIncome]).reduce((sum, r) => sum + r.excluded, 0) : 0) +
+    (saleProceeds ? saleProceeds.excluded2y : 0) +
+    (mandatoryDistribution?.excluded ?? 0);
+  if (excludedTotal > 0) warnings.push(LOSS_EXCLUSION_WARNING);
+  else if (totalPenalty > 0) warnings.push(LOSS_EXCLUSION_HINT_WARNING);
 
   warnings.push(
     "§55② 과세최저한(50만원)·§56 누진세율은 **증여세** 규정이라 가산세에는 적용되지 않습니다 — 소액이어도 정률로 부과됩니다.",

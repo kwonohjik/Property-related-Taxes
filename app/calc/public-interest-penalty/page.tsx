@@ -42,6 +42,16 @@ import {
   getMandatoryAverageMissing,
   toPriorUsedForAverage,
 } from "./MandatoryAverageFields";
+import {
+  INITIAL_MANDATORY_EXCLUSION,
+  INITIAL_SALE_EXCLUSION,
+  MandatoryExclusionFields,
+  SaleExclusionFields,
+  getMandatoryExclusionMissing,
+  getSaleExclusionMissing,
+  toMandatoryExclusion,
+  toSaleExclusion,
+} from "./LossExclusionFields";
 import { INITIAL_OPERATING_FORM, getOperatingMissing, toOperatingInput } from "./operating-income-form";
 
 export default function PublicInterestPenaltyPage() {
@@ -54,12 +64,14 @@ export default function PublicInterestPenaltyPage() {
   const [saleProceeds, setSaleProceeds] = useState("");
   const [saleUsed1y, setSaleUsed1y] = useState("");
   const [saleUsed2y, setSaleUsed2y] = useState("");
+  const [saleExclusion, setSaleExclusion] = useState(INITIAL_SALE_EXCLUSION);
 
   // §78⑨3호 — 의무지출
   const [hasMandatory, setHasMandatory] = useState(false);
   const [assetBase, setAssetBase] = useState("");
   const [mandatoryUsed, setMandatoryUsed] = useState("");
   const [mandatoryAverage, setMandatoryAverage] = useState(INITIAL_MANDATORY_AVERAGE);
+  const [mandatoryExclusion, setMandatoryExclusion] = useState(INITIAL_MANDATORY_EXCLUSION);
   const [mandatoryStart, setMandatoryStart] = useState("");
   const [mandatoryEnd, setMandatoryEnd] = useState("");
   const [exceedsTen, setExceedsTen] = useState(false);
@@ -69,14 +81,16 @@ export default function PublicInterestPenaltyPage() {
 
   const operatingMissing = useMemo(() => (hasOperating ? getOperatingMissing(operating) : []), [hasOperating, operating]);
   const missing = useMemo(() => {
-    if (!hasMandatory) return operatingMissing;
+    const base = [...operatingMissing, ...(hasSale ? getSaleExclusionMissing(saleExclusion, saleProceeds) : [])];
+    if (!hasMandatory) return base;
     const periodError = clause3PeriodError(mandatoryStart, mandatoryEnd);
     return [
-      ...operatingMissing,
+      ...base,
       ...(periodError ? [periodError] : []),
       ...getMandatoryAverageMissing(mandatoryAverage, mandatoryStart),
+      ...getMandatoryExclusionMissing(mandatoryExclusion, assetBase),
     ];
-  }, [hasMandatory, mandatoryStart, mandatoryEnd, mandatoryAverage, operatingMissing]);
+  }, [hasSale, saleExclusion, saleProceeds, hasMandatory, mandatoryStart, mandatoryEnd, mandatoryAverage, mandatoryExclusion, assetBase, operatingMissing]);
   // 종료일이 정해져야 가목(200%) 여부를 묻는다 — 2024.1.1. 전에는 그 구분이 없었다
   const clause3Revised = clause3PeriodError(mandatoryStart, mandatoryEnd) === null && isClause3Revised(mandatoryEnd);
 
@@ -108,6 +122,7 @@ export default function PublicInterestPenaltyPage() {
             proceeds: parseAmount(saleProceeds),
             usedWithin1y: parseAmount(saleUsed1y),
             usedWithin2y: parseAmount(saleUsed2y),
+            excluded: toSaleExclusion(saleExclusion),
           }
         : undefined,
       mandatoryDistribution: hasMandatory
@@ -119,6 +134,7 @@ export default function PublicInterestPenaltyPage() {
             isClauseGaCorp: isClauseGa,
             usedAmount: parseAmount(mandatoryUsed),
             priorUsedForAverage: toPriorUsedForAverage(mandatoryAverage, mandatoryStart),
+            excludedAmount: toMandatoryExclusion(mandatoryExclusion),
           }
         : undefined,
     };
@@ -191,6 +207,7 @@ export default function PublicInterestPenaltyPage() {
               onChange={setSaleUsed2y}
               testId="pn-sale-used-2y"
             />
+            <SaleExclusionFields form={saleExclusion} onChange={setSaleExclusion} />
           </div>
         </ToggleCard>
 
@@ -237,6 +254,7 @@ export default function PublicInterestPenaltyPage() {
                 <li>2024.2.29. 개정 전 시행령은 3년 이상 보유 상장주식을 직전 3개 평균으로 했습니다 — 해당 사업연도의 규정을 확인하세요.</li>
               </ul>
             </CollapsibleHintCard>
+            <MandatoryExclusionFields form={mandatoryExclusion} onChange={setMandatoryExclusion} />
             <ToggleCard
               tone="sky"
               variant="chip"
