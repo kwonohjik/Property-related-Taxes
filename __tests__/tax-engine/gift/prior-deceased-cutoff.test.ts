@@ -150,3 +150,120 @@ describe("사례3 — 부 사망 후 모 재차증여 (사망 합산제외 + 곱
     expect(r3.finalTax).toBe(34_317_932);
   });
 });
+
+// ════════════════════════════════════════════════════════
+// 사례3·4 1·2차 회차 — 교재 표의 앞 열. 교재 오류 2건은 엔진(법령) 값으로 고정.
+//   ① 사례3 1차(2018.5.2.) 신고세액공제: 교재 3%(3,330천) → 2018년 증여는 5%
+//      (법률 제14388호 §69②, filing-credit.ts). 교재 사례2는 같은 날짜에 5%.
+//   ② 사례4 1차(2012.5.2.) 증여재산공제: 교재 5천만 → 2014.1.1. 전 직계존속→성년 3천만
+//      (gift-deductions.ts LINEAL_SPLIT_FROM). 여파로 2차 ⑧·한도·결정세액도 교재와 다르다.
+// ════════════════════════════════════════════════════════
+describe("사례3 1·2차 — 부친 2018 · 모친 2020 (부친 사망 2022는 2차 뒤)", () => {
+  const r1 = calcGiftTax(parentGift("2018-05-02", "father", 620_000_000, []));
+
+  it("1차 ⑤ 570M · ⑦ 111M (교재 일치)", () => {
+    expect(r1.totalDeduction).toBe(50_000_000);
+    expect(r1.taxBase).toBe(570_000_000);
+    expect(r1.computedTax).toBe(111_000_000);
+  });
+
+  it("1차 신고세액공제 2018년 5% = 5,550,000 · 결정세액 105,450,000 (교재 3% 3,330천은 오류)", () => {
+    expect(r1.creditDetail.filingCreditRate).toBe(0.05);
+    expect(r1.creditDetail.filingCredit).toBe(5_550_000);
+    expect(r1.finalTax).toBe(105_450_000);
+  });
+
+  // 부친 사망일(2022)은 2차 증여일(2020) 뒤 → 2차에서는 합산 제외 아님
+  const prior1: PriorGift = {
+    giftDate: "2018-05-02",
+    donor: "father",
+    isHeir: false,
+    giftAmount: 620_000_000,
+    giftTaxPaid: 0,
+    computedTax: r1.computedTax,
+    giftTaxBase: r1.taxBase,
+    donorDeceasedDate: "2022-05-02",
+  };
+  const r2 = calcGiftTax(parentGift("2020-05-02", "mother", 400_000_000, [prior1]));
+
+  it("2차 ⑤ 970M · ⑦ 231M · 사망 분기 미발동 (교재 일치)", () => {
+    expect(r2.taxBase).toBe(970_000_000);
+    expect(r2.computedTax).toBe(231_000_000);
+    expect(r2.priorGiftCreditDetail?.deceasedExclusion).toBeUndefined();
+  });
+
+  it("2차 §58 ⑧ 111M · ⑨ 231M×570/970 = 135,742,268 · ⑩ 111M (교재 111,000·135,742천)", () => {
+    expect(r2.priorGiftCreditDetail?.priorComputedTax).toBe(111_000_000);
+    expect(r2.priorGiftCreditDetail?.priorAddedTaxBase).toBe(570_000_000);
+    expect(r2.priorGiftCreditDetail?.creditLimit).toBe(135_742_268);
+    expect(r2.priorGiftCreditDetail?.priorPaidCredit).toBe(111_000_000);
+  });
+
+  it("2차 ⑪ 신고세액공제 3,600,000 · ⑫ 116,400,000 (교재 일치)", () => {
+    expect(r2.creditDetail.filingCredit).toBe(3_600_000);
+    expect(r2.finalTax).toBe(116_400_000);
+  });
+});
+
+describe("사례4 1·2차 — 부친 2012 · 모친 2021 (1차 공제는 2012년 한도 3천만)", () => {
+  const r1 = calcGiftTax(parentGift("2012-05-02", "father", 820_000_000, []));
+
+  it("1차 증여재산공제 3천만(2014.1.1. 전) → ⑤ 790M · ⑦ 177M (교재 5천만·770M·171M은 오류)", () => {
+    expect(r1.totalDeduction).toBe(30_000_000);
+    expect(r1.taxBase).toBe(790_000_000);
+    expect(r1.computedTax).toBe(177_000_000);
+  });
+
+  it("1차 신고세액공제 2012년 10% = 17,700,000 · 결정세액 159,300,000", () => {
+    expect(r1.creditDetail.filingCreditRate).toBe(0.1);
+    expect(r1.creditDetail.filingCredit).toBe(17_700_000);
+    expect(r1.finalTax).toBe(159_300_000);
+  });
+
+  const q1: PriorGift = {
+    giftDate: "2012-05-02",
+    donor: "father",
+    isHeir: false,
+    giftAmount: 820_000_000,
+    giftTaxPaid: 0,
+    computedTax: r1.computedTax,
+    giftTaxBase: r1.taxBase,
+  };
+  const r2 = calcGiftTax(parentGift("2021-05-02", "mother", 600_000_000, [q1]));
+
+  it("2차 합산 1,420M − 공제 5천만 → ⑤ 1,370M · ⑦ 388M (교재 일치)", () => {
+    expect(r2.totalDeduction).toBe(50_000_000);
+    expect(r2.taxBase).toBe(1_370_000_000);
+    expect(r2.computedTax).toBe(388_000_000);
+  });
+
+  it("2차 §58 ⑧ 177M · ⑨ 388M×790/1,370 = 223,737,226 · ⑩ 177M (1차 공제 차이의 여파)", () => {
+    expect(r2.priorGiftCreditDetail?.priorComputedTax).toBe(177_000_000);
+    expect(r2.priorGiftCreditDetail?.priorAddedTaxBase).toBe(790_000_000);
+    expect(r2.priorGiftCreditDetail?.creditLimit).toBe(223_737_226);
+    expect(r2.priorGiftCreditDetail?.priorPaidCredit).toBe(177_000_000);
+  });
+
+  it("2차 ⑪ 신고세액공제 6,330,000 · ⑫ 204,670,000", () => {
+    expect(r2.creditDetail.filingCredit).toBe(6_330_000);
+    expect(r2.finalTax).toBe(204_670_000);
+  });
+
+  const q2: PriorGift = {
+    giftDate: "2021-05-02",
+    donor: "mother",
+    isHeir: false,
+    giftAmount: 600_000_000,
+    giftTaxPaid: 0,
+    computedTax: r2.computedTax,
+    giftTaxBase: r2.taxBase,
+  };
+  const r3 = calcGiftTax(parentGift("2023-05-02", "mother", 420_000_000, [q1, q2]));
+
+  it("3차(엔진 1·2차 값으로 연결) ⑧ 388M − 177M = 211M — 한도 135,882,352에 걸려 ⑫ 92,264,119 그대로", () => {
+    expect(r3.priorGiftCreditDetail?.priorComputedTax).toBe(211_000_000);
+    expect(r3.priorGiftCreditDetail?.creditLimit).toBe(135_882_352);
+    expect(r3.priorGiftCreditDetail?.priorPaidCredit).toBe(135_882_352);
+    expect(r3.finalTax).toBe(92_264_119);
+  });
+});
