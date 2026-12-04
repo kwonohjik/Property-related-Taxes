@@ -91,7 +91,9 @@ describe("§41의2 종합과세 확정 — 초과배당 발생 연도의 「소�
         { id: "m", role: "major_shareholder", ownershipRatio: { numer: 1, denom: 2 }, actualDividend: 0 },
         { id: "r", role: "related_party", ownershipRatio: { numer: 1, denom: 2 }, actualDividend: excess * 2 },
       ],
-      dividendDate: new Date(date),
+      // 2020.12.31. 이전 배당은 종합과세 확정 모드가 없다 — 그 연도 세율표는 귀속연도 입력으로 닿는다
+      dividendDate: new Date(date < "2021-01-01" ? "2021-06-30" : date),
+      incomeTaxYear: Number(date.slice(0, 4)),
       incomeTaxMode: "comprehensive",
       comprehensiveTaxBase: base,
       giftTaxContext: { donorRelationship: "lineal_ascendant_adult" },

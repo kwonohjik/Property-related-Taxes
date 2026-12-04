@@ -67,6 +67,19 @@ export function excessDividendUsesPriorGifts(
   return isTargetTaxable(shareholders, targetDoneeId);
 }
 
+/**
+ * 2020.12.31. 이전 배당의 소득세 상당액은 시행규칙 §10의3의 율표뿐이다(시행령 §31의2③). 확정 소득세(비과세·
+ * 분리과세·종합과세)를 반영하는 방식은 개정 후에 생겼고, 개정 전 §41의2②의 공제액은 실제 납부 소득세가 아니다
+ * (부산고등법원 2024누20536). ⑤ 표시 · ④ 변환 · ⑧ 검증 · 엔진 공용 — 날짜를 바꿔 남은 선택값은 쓰지 않는다.
+ */
+export function resolveExcessDividendIncomeTaxMode(
+  dividendDate: string,
+  mode: ExcessDividendInput["incomeTaxMode"],
+): ExcessDividendInput["incomeTaxMode"] {
+  const d = dividendDate.slice(0, 10);
+  return d && d < EXCESS_DIVIDEND_CURRENT_METHOD_FROM ? "undetermined" : mode;
+}
+
 /** §41의2 신설(법률 제13557호) 시행일 — 부칙 §2: 이 법 시행 이후 증여받는 경우부터 적용 */
 const EXCESS_DIVIDEND_EFFECTIVE_FROM = "2016-01-01";
 
@@ -90,7 +103,8 @@ export function resolveExcessDividendEraExclusion(dividendDate: string): string 
  *            dividendDate < 2021-01-01  → 구법(산출세액공제 · 증여세액 < 소득세 상당액이면 미적용)
  */
 export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftResult {
-  const { shareholders, dividendDate, incomeTaxMode } = input;
+  const { shareholders, dividendDate } = input;
+  const incomeTaxMode = resolveExcessDividendIncomeTaxMode(dividendDate.toISOString(), input.incomeTaxMode);
 
   const eraExclusion = resolveExcessDividendEraExclusion(dividendDate.toISOString());
   if (eraExclusion) {
@@ -139,12 +153,11 @@ export function calcExcessDividendGift(input: ExcessDividendInput): DeemedGiftRe
   }
 
   // ② 소득세 상당액 산정 (시행규칙 §10의3)
-  const singleIncomeTax = computeIncomeTaxEquivalent(input, excessDividendAmount, dividendDate);
-  // §43② 소급 1년 합산(2020년 배당) — 율표 방식에서만 합산 금액의 율표값으로 바꾼다
-  const annual =
-    incomeTaxMode === "undetermined" && !targetIsForProfitCorp
-      ? aggregateExcessDividendIncomeTax(dividendDate, excessDividendAmount, input.giftTaxContext?.priorGifts)
-      : undefined;
+  const singleIncomeTax = computeIncomeTaxEquivalent({ ...input, incomeTaxMode }, excessDividendAmount, dividendDate);
+  // §43② 소급 1년 합산(2020년 배당) — 합산 금액의 율표값으로 바꾼다
+  const annual = targetIsForProfitCorp
+    ? undefined
+    : aggregateExcessDividendIncomeTax(dividendDate, excessDividendAmount, input.giftTaxContext?.priorGifts);
   const incomeTaxResult = annual
     ? { ...singleIncomeTax, incomeTaxEquivalent: annual.incomeTaxEquivalent }
     : singleIncomeTax;
