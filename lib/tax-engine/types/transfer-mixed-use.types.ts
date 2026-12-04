@@ -156,6 +156,20 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
    */
   residentialFootprintOverride?: number;
 
+  /**
+   * 보유 중 **주택 부분 증축** — 늘어난 주택부수토지는 증축일부터 1세대1주택 보유요건(「소득세법 시행령」 제154조 제1항)을 따진다
+   * (국세청 재일46014-2028 · 재일46014-1298 — 계획서 `docs/00-pm/house-extension-appurtenant-land-holding.plan.md` §11).
+   * 면적은 `mixedUseExtensionAddedLandArea`(`house-extension-land.ts`). 현재 면적 칸(`residentialFloorArea`·`buildingFootprintArea`)은 증축 후 값이다.
+   */
+  houseExtension?: {
+    /** 증축 부분 취득일(사용승인일 등 — 「소득세법 시행령」 제162조 제1항 제4호) */
+    extensionDate: Date;
+    /** 증축 전 주택 연면적(㎡) — 현재 주택 연면적보다 작다 */
+    preExtensionResidentialFloorArea: number;
+    /** 증축 전 건물 정착면적(㎡) — 층만 올렸으면 현재와 같다 */
+    preExtensionFootprintArea: number;
+  };
+
   // ── 분리 취득일 ──
   /** 토지 취득일. 사례14 = 1992-01-01 */
   landAcquisitionDate: Date;
@@ -789,6 +803,11 @@ export interface MixedUseHousingPart {
    */
   laterLandExemptExcluded?: true;
   /**
+   * [echo] 주택 부분 증축으로 늘어난 한도 내 주택부수토지가 증축일부터 보유요건 미만 — 그 몫(`gain`)은 비과세에서 빼 12억 안분 없이 전액 과세했다
+   * (재일46014-2028 · 재일46014-1298 — 계획서 §11). 면적은 ㎡, `gain` = 한도 내 주택 토지분 양도차익 × 늘어난 면적 ÷ 한도 내 면적(원 미만 절사).
+   */
+  extensionLandPart?: { addedArea: number; withinLimitArea: number; gain: number };
+  /**
    * 고가주택(12억 초과 부분과세) + 배율 초과 부수토지 — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식을 적용했을 때만 존재하는 echo(세액 불변 · 표시 전용).
    * 기준면적 이내 토지분 과세 양도차익 = 전체 부수토지 양도차익(`wholeLandGain` — 이내분 + 초과분)의 안분값(`wholeLandProrated`) − 초과분 양도차익
    * (`nonBusinessTransferredGain`, 음수면 0). 건물분은 안분값. 표시 지점은 이 값을 읽고 다시 만들지 않는다(「집계·표시가 엔진 산식 재작성」 방지).
@@ -892,6 +911,11 @@ export interface MixedPartLthd {
 export interface MixedUseCommercialPart {
   /** 파트별 장특 echo(표시 전용 — 표1이라 거주분 0). 옛 결과(`resultData`)에는 없다. */
   partLthd?: MixedPartLthd;
+  /**
+   * [echo] §154③ 본문으로 주택이 된 상가 부분의 토지 중 주택 부분 증축으로 늘어난 주택부수토지 몫 — 보유요건 미만이라 비과세에서 빼 과세했다
+   * (`exemptCommercialPartAsHouse` · 계획서 §11 Q-11 a). 장기보유특별공제는 그 상가 토지분의 종전 공제율이다.
+   */
+  extensionLandGain?: number;
   /** 상가부분 환산취득가액 */
   estimatedAcquisitionPrice: number;
   /** 상가부분 양도차익 합계 */

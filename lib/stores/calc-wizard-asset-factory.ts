@@ -187,6 +187,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     hasFootprintExtension: false,
     footprintExtensionDate: "",
     preExtensionFootprintArea: "",
+    preExtensionResidentialFloorArea: "",
     // companion 토지 세율 수동 오버라이드 — 사례 28
     manualHoldingPeriodOverride: undefined,
     // 토지 자산 성격 — 부수토지 vs 독립 나대지 (사례 28 landNature 명시 입력 정책)

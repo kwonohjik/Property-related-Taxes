@@ -75,6 +75,8 @@ import { hasMixedBuildingExtras, isConversionAcq, prepareMixedSaleSplit, salePar
 import { assetContractDateForCause } from "./transfer-reductions/asset-contract-date";
 import { mixedNblDeemNotices, resolveMixedNblRate } from "./transfer-tax-mixed-use-nbl-rate";
 import { assertMixedMetroSelected } from "./mixed-use-metro-required";
+import { mixedUseExtensionAddedLandArea } from "./house-extension-land";
+import { mixedUseExtensionLandNotice } from "./house-extension-land";
 import { mixedCommercialLandUnjudgedNotice, mixedWholeBuildingLandBasisNotice } from "./transfer-tax-mixed-use-nbl-notices";
 
 // ──────────────────────────────────────────
@@ -172,6 +174,7 @@ function calcMixedUseCore(
     article89ExceptionApplied,
     mergeRentalNotice,
     laterLandExemptExcluded,
+    extensionLandHeldTooShort,
     surchargeDeemedOneHouseBy155,
     surchargeDeemedOneHouseSource,
     surchargeDeemedRestsOnInheritedExclusion,
@@ -367,6 +370,19 @@ function calcMixedUseCore(
   const excessResult = wholeBuildingDeemedHouse
     ? calcWholeBuildingExcessLand(asset, splitExcessResult.multiplier)
     : splitExcessResult;
+  // 주택 부분 증축(계획서 §11) — 늘어난 한도 내 주택부수토지. 보유요건 판정은 위 비과세 판정, 면적은 본문 여부·배율이 정해진 여기서 잰다.
+  const extensionLand =
+    extensionLandHeldTooShort && asset.houseExtension
+      ? (mixedUseExtensionAddedLandArea({
+          ...asset,
+          residentialLandArea: derived.residentialLandArea,
+          residentialFootprintArea: derived.residentialFootprintArea,
+          preExtensionResidentialFloorArea: asset.houseExtension.preExtensionResidentialFloorArea,
+          preExtensionFootprintArea: asset.houseExtension.preExtensionFootprintArea,
+          multiplier: excessResult.multiplier,
+          wholeBuildingDeemedHouse,
+        }) ?? undefined)
+      : undefined;
 
   // STEP 7-prep: 상가부분 양도차익 (period-split에서도 housing 직전 commercial gain 필요)
   let commercialGainSplit = calcCommercialGainSplit(
@@ -444,6 +460,7 @@ function calcMixedUseCore(
     laterLandExemptExcluded,
     // 토지를 건물보다 나중에 취득했으면 주택분 토지 거주분은 토지 보유기간 중 거주(분리취득과 같은 leaf · 검증 위반이면 throw)
     resolveMixedLandHoldingResidence(asset, transferDate),
+    extensionLand,
   );
   const landCapNotice = landHoldingResidenceCapNotice(housingPart.landHoldingResidenceCap, "years"); // 겸용은 정수 연수 입력 — 연 단위로 적는다
   if (landCapNotice && !housingPart.isExempt) warnings.push(landCapNotice);
@@ -463,9 +480,12 @@ function calcMixedUseCore(
   }
   // OH-17 — §154③ 본문 + 전체 12억 이하 비과세: 상가 부분도 주택 → 소득금액 0, 배율 초과 토지분만 비사토로.
   const commercialAsHouse = wholeBuildingDeemedHouse
-    ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExemptExcluded)
+    ? exemptCommercialPartAsHouse(splitCommercialPart, excessResult.nonBizRatio, laterLandExemptExcluded, extensionLand)
     : undefined;
   const commercialPart = commercialAsHouse?.part ?? splitCommercialPart;
+  if (housingPart.extensionLandPart) {
+    warnings.push(mixedUseExtensionLandNotice({ area: housingPart.extensionLandPart, housingGain: housingPart.extensionLandPart.gain, commercialGain: commercialAsHouse?.part.extensionLandGain }));
+  }
   if (commercialAsHouse) {
     warnings.push(
       `주택 연면적(${asset.residentialFloorArea}㎡)이 주택 외 연면적(${asset.nonResidentialFloorArea}㎡)보다 커 ` +

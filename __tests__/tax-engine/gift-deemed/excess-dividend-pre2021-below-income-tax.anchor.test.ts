@@ -49,11 +49,13 @@ describe("구법 §41의2③ — 증여세액 < 소득세 상당액이면 제1�
     expect(r.excessDividendDetail?.legacyCredit?.finalTax).toBe(350_400_000);
   });
 
+  // 초과배당 56.2억: 증여세 55.7억×50%−4.6억 = 2,325,000,000 = 율표 174,600,000 + 51.2억×42%
   it.each([
-    [60_000_000, true],
-    [60_000_001, false],
-  ])("경계: 분리과세 소득세 %i → applied %s (「적은 경우」만 제외, 같으면 적용)", (tax, applied) => {
-    const r = run("2019-06-01", 800_000_000, { incomeTaxMode: "separate", separateIncomeTax: tax });
+    [11_240_000_000, 2_325_000_000, true],
+    [11_239_999_800, 2_324_999_950, false],
+  ])("경계: 실수령 %i → 증여세 %i · applied %s (「적은 경우」만 제외, 같으면 적용)", (dividend, gift, applied) => {
+    const r = run("2019-06-01", dividend);
+    expect(r.excessDividendDetail?.legacyCredit?.grossGiftTax).toBe(gift);
     expect(r.applied).toBe(applied);
   });
 

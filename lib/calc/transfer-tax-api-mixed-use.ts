@@ -9,6 +9,7 @@
  *    `?.trim()` 금지 — undefined일 때 `undefined !== ""` → true가 되어 0을 전송한다.
  */
 
+import { mixedUseExtensionPayload } from "./house-footprint-extension";
 import { buildMixedLandHoldingResidencePayload } from "./transfer-land-holding-residence-scope";
 import { cohabitationResidenceMonthsCap } from "@/lib/tax-engine/one-house/residence-months";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -176,6 +177,8 @@ export function buildMixedUsePayload(primary: AssetForm, form: TransferFormData)
       : {}),
     landAcquisitionDate: primary.landAcquisitionDate || primary.acquisitionDate,
     buildingAcquisitionDate: primary.acquisitionDate,
+    // 주택 부분 증축(계획서 §11) — ⑤·⑧과 같은 술어(`mixedUseExtensionActive`). 키는 술어가 참이고 칸이 다 찼을 때만.
+    ...mixedUseExtensionPayload(primary),
     transferStandardPrice: {
       housingPrice: parseAmount(primary.mixedTransferHousingPrice) || 0,
       commercialBuildingPrice: parseAmount(primary.mixedTransferCommercialBuildingPrice) || 0,

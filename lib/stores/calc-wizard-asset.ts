@@ -499,12 +499,14 @@ export interface AssetForm extends BurdenedGiftFormSlice, RedevelopmentFormSlice
     | undefined;
 
   // ── 보유 중 수평 증축(정착면적 증가) — 늘어난 부수토지는 증축일부터 보유요건(영 §154①) ──
-  /** 보유 중 증축으로 건물 정착면적이 늘었다(주택 · 겸용 아님 · 첫 자산). 판정은 `lib/calc/house-footprint-extension.ts`. */
+  /** 보유 중 증축(일반 주택: 정착면적 증가 · 겸용: 주택 부분 증축 — 첫 자산). 판정은 `lib/calc/house-footprint-extension.ts`. */
   hasFootprintExtension: boolean;
   /** 증축 부분 취득일(YYYY-MM-DD) — 사용승인서 교부일, 그 전 사실상 사용·임시사용승인이면 그중 빠른 날(영 §162①4호) */
   footprintExtensionDate: string;
-  /** 증축 전 건물 정착면적(㎡) — 현재 정착면적(`buildingFootprintArea`)보다 작아야 한다 */
+  /** 증축 전 건물 정착면적(㎡) — 일반 주택은 현재 정착면적(`buildingFootprintArea`)보다 작아야 하고, 겸용은 같아도 된다(층만 올린 증축) */
   preExtensionFootprintArea: string;
+  /** 겸용주택 — 증축 전 주택 연면적(㎡). 현재 주택 연면적(`residentialFloorArea`)보다 작다(계획서 §11) */
+  preExtensionResidentialFloorArea: string;
 
   // ── companion 토지 세율 수동 오버라이드 ──
   /**

@@ -21,6 +21,7 @@ import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-u
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import type { mixedUseAssetSchema } from "@/lib/api/transfer-tax-schema-mixed-use";
 import type { z } from "zod";
+import { toDate } from "@/lib/api/date-coerce";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { qualifiesUnavoidableOutsideCapital } from "@/lib/tax-engine/transfer-tax-exemption-requirements";
 
@@ -274,6 +275,13 @@ export function buildMixedUseAssetInput(s: MixedUseAssetInputSources): MixedUseA
     },
     landAcquisitionDate: new Date(s.mixedUse.landAcquisitionDate),
     buildingAcquisitionDate: new Date(s.mixedUse.buildingAcquisitionDate),
+    // ⑭ 주택 부분 증축(계획서 §11) — 날짜는 Date로. 누락 시 침묵 strip(늘어난 주택부수토지 비과세 — 과소).
+    houseExtension: s.mixedUse.houseExtension
+      ? {
+          ...s.mixedUse.houseExtension,
+          extensionDate: toDate(s.mixedUse.houseExtension.extensionDate, "mixedUse.houseExtension.extensionDate"),
+        }
+      : undefined,
     // ⑭ 상속 겸용 — 피상속인 취득일(단기세율 §104②1호 · 감면 §77⑨). 종전에는 최상위 본문에만 있고 겸용 엔진에 닿지 않았다.
     decedentAcquisitionDate: s.decedentAcquisitionDate,
     nonHeirBequest: s.nonHeirBequest,

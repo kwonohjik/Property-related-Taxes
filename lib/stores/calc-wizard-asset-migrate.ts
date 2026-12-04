@@ -316,6 +316,7 @@ export function migrateAsset(raw: unknown): AssetForm {
   if (typeof a.hasFootprintExtension !== "boolean") a.hasFootprintExtension = false;
   if (typeof a.footprintExtensionDate !== "string") a.footprintExtensionDate = "";
   if (typeof a.preExtensionFootprintArea !== "string") a.preExtensionFootprintArea = "";
+  if (typeof a.preExtensionResidentialFloorArea !== "string") a.preExtensionResidentialFloorArea = "";
   if (a.manualHoldingPeriodOverride === undefined || a.manualHoldingPeriodOverride === "") {
     a.manualHoldingPeriodOverride = undefined; // 빈 문자열 → undefined 변환
   }

@@ -138,8 +138,9 @@ export function fourPartFinancials(
       : Math.floor(cp.incomeAmount * cpBuildRatio);
   setNum("ltDeduction", "housingLand", hpLtLand + nbLtDeduction);
   setNum("ltDeduction", "housingBuilding", hpLtBuilding);
-  setNum("ltDeduction", "commercialLand", cpPart ? cpPart.land.longTermDeduction : Math.floor(cp.longTermDeductionAmount * cpLandRatio));
-  setNum("ltDeduction", "commercialBuilding", cpPart ? cpPart.building.longTermDeduction : Math.floor(cp.longTermDeductionAmount * cpBuildRatio));
+  // 주택으로 본 상가 부분은 건물분이 비과세라 장특(증축 증가분 토지 몫 — 계획서 §11)은 전부 토지 열이다. 종전 결과는 0이라 값 불변.
+  setNum("ltDeduction", "commercialLand", commercialExempt ? cp.longTermDeductionAmount : cpPart ? cpPart.land.longTermDeduction : Math.floor(cp.longTermDeductionAmount * cpLandRatio));
+  setNum("ltDeduction", "commercialBuilding", commercialExempt ? 0 : cpPart ? cpPart.building.longTermDeduction : Math.floor(cp.longTermDeductionAmount * cpBuildRatio));
   setNum("incomeAmount", "housingLand", hpIncomeLand + nbIncome);
   setNum("incomeAmount", "housingBuilding", hpIncomeBuilding);
   setNum("incomeAmount", "commercialLand", cpIncomeLand);

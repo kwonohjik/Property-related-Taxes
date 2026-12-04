@@ -147,7 +147,7 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
             <tr className="border-t border-amber-100">
               <td className="py-1.5 pr-2 text-muted-foreground">확정 유형</td>
               <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                {incomeTaxModeLabel[detail.incomeTaxMode] ?? detail.incomeTaxMode}
+                {detail.taxMethod === "legacy_credit_from_tax" ? "율표 (개정 전 §41의2)" : (incomeTaxModeLabel[detail.incomeTaxMode] ?? detail.incomeTaxMode)}
               </td>
             </tr>
             {rateTableLabel && (
@@ -214,6 +214,12 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
             </tr>
           </tbody>
         </table>
+        {detail.taxMethod === "legacy_credit_from_tax" && (
+          <p className="mt-2 text-xs text-amber-800 dark:text-amber-200" data-testid="ed-legacy-rate-only-notice">
+            2020.12.31. 이전 배당에서 공제하는 소득세 상당액은 시행규칙 §10의3의 율표로 산출한 금액이며, 실제 납부한
+            소득세가 아닙니다 (부산고등법원 2024누20536).
+          </p>
+        )}
         {detail.rateTableBeforeRuleEffective && (
           <p
             className="mt-2 text-xs text-amber-800 dark:text-amber-200"

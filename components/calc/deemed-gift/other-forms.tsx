@@ -17,6 +17,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { KiwoomValuationAutoFetchButton } from "@/components/calc/KiwoomValuationAutoFetchButton";
 import { ExcessShareholderTable } from "./ExcessShareholderTable";
@@ -33,7 +34,9 @@ type Props = { form: DeemedFormState; set: SetFn };
 
 /** §41의2 초과배당 */
 export function ExcessDividendFields({ form, set }: Props) {
-  const incomeTaxMode = form.edIncomeTaxMode;
+  const incomeTaxMode = resolveExcessDividendIncomeTaxMode(form.giftDate, form.edIncomeTaxMode);
+  // 개정 전 배당은 율표뿐 — 선택지를 보이지 않는다
+  const edTableOnly = resolveExcessDividendIncomeTaxMode(form.giftDate, "exempt") === "undetermined";
   const edRelatedRows = (form.edShareholders ?? []).filter((r) => r.role === "related_party");
   const edDate = toOptionalDate(form.giftDate);
   const edContextRequired =
@@ -80,42 +83,49 @@ export function ExcessDividendFields({ form, set }: Props) {
 
       {/* ── 섹션 3: 소득세 상당액 모드 ── */}
       <ToneCard tone="amber" sectionNum="2" title="소득세 상당액 확정 여부 — 시행규칙 §10의3">
-        <RadioCardGroup
-          name="ed-income-tax-mode"
-          tone="amber"
-          value={incomeTaxMode ?? "undetermined"}
-          onChange={(v) =>
-            set({
-              edIncomeTaxMode: v as DeemedFormState["edIncomeTaxMode"],
-            })
-          }
-          options={[
-            {
-              value: "undetermined",
-              label: "미확정 — 율표 자동 (시행규칙 §10의3①)",
-              description: "증여일 연도 율표에 따라 소득세 상당액을 자동 산정합니다",
-              testId: "ed-mode-undetermined",
-            },
-            {
-              value: "exempt",
-              label: "비과세 — 소득세 0원 (규칙 §10의3②1호)",
-              description: "해당 배당이 소득세 비과세에 해당하는 경우",
-              testId: "ed-mode-exempt",
-            },
-            {
-              value: "separate",
-              label: "분리과세 확정 — 실제 세액 입력 (규칙 §10의3②2호)",
-              description: "분리과세로 납부한 실제 소득세액을 직접 입력합니다",
-              testId: "ed-mode-separate",
-            },
-            {
-              value: "comprehensive",
-              label: "종합과세 확정 — ⓐ−ⓑ와 14% 상당액 중 큰 금액 (규칙 §10의3②3호)",
-              description: "종합소득과세표준을 입력하면 둘 중 큰 금액으로 자동 계산합니다",
-              testId: "ed-mode-comprehensive",
-            },
-          ]}
-        />
+        {edTableOnly ? (
+          <p className="text-xs text-amber-800 dark:text-amber-200" data-testid="ed-legacy-mode-notice">
+            2020.12.31. 이전 배당의 소득세 상당액은 시행규칙 §10의3의 율표로 산정합니다. 실제 납부한 소득세(분리과세·
+            종합과세·비과세)를 대신 반영하지 않습니다 (부산고등법원 2024누20536).
+          </p>
+        ) : (
+          <RadioCardGroup
+            name="ed-income-tax-mode"
+            tone="amber"
+            value={incomeTaxMode ?? "undetermined"}
+            onChange={(v) =>
+              set({
+                edIncomeTaxMode: v as DeemedFormState["edIncomeTaxMode"],
+              })
+            }
+            options={[
+              {
+                value: "undetermined",
+                label: "미확정 — 율표 자동 (시행규칙 §10의3①)",
+                description: "증여일 연도 율표에 따라 소득세 상당액을 자동 산정합니다",
+                testId: "ed-mode-undetermined",
+              },
+              {
+                value: "exempt",
+                label: "비과세 — 소득세 0원 (규칙 §10의3②1호)",
+                description: "해당 배당이 소득세 비과세에 해당하는 경우",
+                testId: "ed-mode-exempt",
+              },
+              {
+                value: "separate",
+                label: "분리과세 확정 — 실제 세액 입력 (규칙 §10의3②2호)",
+                description: "분리과세로 납부한 실제 소득세액을 직접 입력합니다",
+                testId: "ed-mode-separate",
+              },
+              {
+                value: "comprehensive",
+                label: "종합과세 확정 — ⓐ−ⓑ와 14% 상당액 중 큰 금액 (규칙 §10의3②3호)",
+                description: "종합소득과세표준을 입력하면 둘 중 큰 금액으로 자동 계산합니다",
+                testId: "ed-mode-comprehensive",
+              },
+            ]}
+          />
+        )}
 
         {/* 분리과세 세액 직접입력 */}
         {incomeTaxMode === "separate" && (

@@ -11,6 +11,7 @@ import { resolveRcEraExclusion } from "@/lib/tax-engine/gift-deemed/related-corp
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { resolveExcessDividendEraExclusion } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { DeemedFormState, EdShareholderRow } from "@/components/calc/deemed-gift/shared";
 import { validatePriorSameClauseRows } from "./gift-deemed-43-2";
@@ -83,9 +84,10 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       // (feedback_store_default_vs_ui_display_fallback — display fallback과 모순되는 명시 선택 강제는 금지)
 
       // ⑧ F6: 모드별 조건부 필드
-      if (form.edIncomeTaxMode === "separate" && parseAmount(form.edSeparateTaxAmount) < 0)
+      const edMode = resolveExcessDividendIncomeTaxMode(form.giftDate, form.edIncomeTaxMode);
+      if (edMode === "separate" && parseAmount(form.edSeparateTaxAmount) < 0)
         return "분리과세 소득세액은 0 이상이어야 합니다";
-      if (form.edIncomeTaxMode === "comprehensive" && parseAmount(form.edComprehensiveTaxBase) <= 0)
+      if (edMode === "comprehensive" && parseAmount(form.edComprehensiveTaxBase) <= 0)
         return "종합과세 과세표준을 입력하세요 (양수여야 합니다)";
 
       // ⑧ F7: 정산 모드 — 실제 소득세 필수 (0은 유효)
