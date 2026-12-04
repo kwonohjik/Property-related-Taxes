@@ -22,6 +22,8 @@
  * **상증령 §38⑤** — 운용소득의 100분의 80(2022.1.1. 전 개시 사업연도 70) — `./public-interest-penalty-operating`
  * **상증령 §38⑦** — 과세기간·사업연도 종료일부터 **1년 이내 30%**, **2년 이내 60%**
  * **법 §48②7호** — 기준금액 = 「출연받은 재산의 가액」(상증령 §38⑱) × **1%**
+ * **상증령 §38⑲** — 사용실적은 5년 평균으로도 계산(개시 후 5년 경과 · 2024.1.1. 이후 개시 사업연도).
+ *   별지 제31호서식 부표4 작성방법: 해당 사업연도 사용액과 평균 중 **큰 금액**. 기준금액은 평균하지 않는다
  *   가목 200%는 2024.1.1. 이후 부과사유 발생분(법률 제19932호 부칙 §4) — 그 전은 구분 없이 10%
  *   (§16②2호가목 공익법인등이 발행주식총수등의 **10% 초과** 보유 시 **3%**)
  *
@@ -52,6 +54,7 @@
  */
 
 import { applyRateFraction } from "../tax-utils";
+import { EXEMPTION } from "../legal-codes";
 import { calcOperatingIncomeClause, isRealIsoDate } from "./public-interest-penalty-operating";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
 import type {
@@ -74,6 +77,13 @@ const SALE_USE_PERCENT_2Y = 60;
 const CLAUSE3_REVISION_FROM = "2024-01-01";
 /** 종전 §48②7호가 전체 공익법인에 적용되기 시작한 사업연도(법률 제17654호 부칙 §3). 그 전은 구 성실공익법인 규정 */
 const CLAUSE3_MIN_START = "2021-01-01";
+/** §38⑲ 사용실적 5년 평균 — 대통령령 제34267호 부칙 §3 */
+const CLAUSE3_AVERAGE_MIN_START = "2024-01-01";
+const CLAUSE3_AVERAGE_PRIOR_YEARS = 4;
+
+export function isClause3AverageAvailable(fiscalYearStart: string): boolean {
+  return isRealIsoDate(fiscalYearStart) && fiscalYearStart >= CLAUSE3_AVERAGE_MIN_START;
+}
 
 /** 부과사유 발생일(사업연도 종료일)에 2023.12.31. 개정 규정이 적용되는가 — 화면도 이 함수를 쓴다 */
 export function isClause3Revised(fiscalYearEnd: string): boolean {
@@ -100,6 +110,23 @@ function penaltyOf(shortfall: number, ratePercent: number): number {
 function clauseResult(threshold: number, used: number, ratePercent: number): PenaltyClauseResult {
   const shortfall = Math.max(0, threshold - used);
   return { threshold, used, shortfall, penalty: penaltyOf(shortfall, ratePercent) };
+}
+
+function clause3FiveYearAverage(
+  fiscalYearStart: string,
+  currentUsed: number,
+  priorUsed: number[],
+): NonNullable<NonNullable<PublicInterestPenaltyResult["mandatoryDistribution"]>["fiveYear"]> {
+  if (!isClause3AverageAvailable(fiscalYearStart))
+    throw new TaxCalculationError(
+      TaxErrorCode.INVALID_DATE,
+      "3호 사용실적의 5년 평균은 2024.1.1. 이후 개시하는 사업연도부터 적용합니다 (대통령령 제34267호 부칙 §3)",
+    );
+  if (priorUsed.length !== CLAUSE3_AVERAGE_PRIOR_YEARS)
+    throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, "5년 평균은 직전 4개 사업연도의 사용액이 모두 필요합니다");
+  const prior = priorUsed.map(nonNegative);
+  const average = Math.floor(prior.reduce((sum, v) => sum + v, currentUsed) / (CLAUSE3_AVERAGE_PRIOR_YEARS + 1));
+  return { currentUsed, priorUsed: prior, average };
 }
 
 export function calcPublicInterestPenalty(
@@ -180,8 +207,13 @@ export function calcPublicInterestPenalty(
     const rateNumer = md.exceedsTenPercentHolding ? 3 : 1;
     const threshold = applyRateFraction(assetBase, rateNumer, 100);
     const penaltyRatePercent = gaRate ? PENALTY_RATE_CLAUSE_GA : PENALTY_RATE_DEFAULT;
-    const base = clauseResult(threshold, nonNegative(md.usedAmount), penaltyRatePercent);
-    mandatoryDistribution = { ...base, rateNumer, penaltyRatePercent };
+    const currentUsed = nonNegative(md.usedAmount);
+    const average = md.priorUsedForAverage
+      ? clause3FiveYearAverage(md.fiscalYearStart, currentUsed, md.priorUsedForAverage)
+      : undefined;
+    // 평균은 「할 수 있다」 — 서식 작성방법대로 해당 사업연도 사용액과 평균 중 큰 금액이 사용실적이다
+    const base = clauseResult(threshold, average ? Math.max(currentUsed, average.average) : currentUsed, penaltyRatePercent);
+    mandatoryDistribution = { ...base, rateNumer, penaltyRatePercent, fiveYear: average };
     steps.push({
       label: "3호 의무지출 기준금액",
       formula:
@@ -190,6 +222,17 @@ export function calcPublicInterestPenalty(
       amount: threshold,
       legalBasis: "상증법 §48②7호 · 상증령 §38⑱",
     });
+    if (average) {
+      steps.push({
+        label: "3호 5년 평균 사용실적",
+        formula:
+          `5개 사업연도 사용액 합계 ${average.priorUsed.reduce((sum, v) => sum + v, currentUsed).toLocaleString()}` +
+          ` ÷ 5 = 평균 ${average.average.toLocaleString()}` +
+          ` → 해당 사업연도 ${currentUsed.toLocaleString()}, 둘 중 큰 금액 ${base.used.toLocaleString()}`,
+        amount: base.used,
+        legalBasis: EXEMPTION.PUBLIC_INTEREST_MANDATORY_AVERAGE,
+      });
+    }
     steps.push({
       label: "3호 가산세",
       formula:

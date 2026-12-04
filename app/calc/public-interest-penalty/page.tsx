@@ -36,6 +36,12 @@ import type {
 import { AmountField } from "./AmountField";
 import { OperatingIncomeFields } from "./OperatingIncomeFields";
 import { OperatingIncomeResultTable } from "./OperatingIncomeResultTable";
+import {
+  INITIAL_MANDATORY_AVERAGE,
+  MandatoryAverageFields,
+  getMandatoryAverageMissing,
+  toPriorUsedForAverage,
+} from "./MandatoryAverageFields";
 import { INITIAL_OPERATING_FORM, getOperatingMissing, toOperatingInput } from "./operating-income-form";
 
 export default function PublicInterestPenaltyPage() {
@@ -53,6 +59,7 @@ export default function PublicInterestPenaltyPage() {
   const [hasMandatory, setHasMandatory] = useState(false);
   const [assetBase, setAssetBase] = useState("");
   const [mandatoryUsed, setMandatoryUsed] = useState("");
+  const [mandatoryAverage, setMandatoryAverage] = useState(INITIAL_MANDATORY_AVERAGE);
   const [mandatoryStart, setMandatoryStart] = useState("");
   const [mandatoryEnd, setMandatoryEnd] = useState("");
   const [exceedsTen, setExceedsTen] = useState(false);
@@ -62,9 +69,14 @@ export default function PublicInterestPenaltyPage() {
 
   const operatingMissing = useMemo(() => (hasOperating ? getOperatingMissing(operating) : []), [hasOperating, operating]);
   const missing = useMemo(() => {
-    const periodError = hasMandatory ? clause3PeriodError(mandatoryStart, mandatoryEnd) : null;
-    return periodError ? [...operatingMissing, periodError] : operatingMissing;
-  }, [hasMandatory, mandatoryStart, mandatoryEnd, operatingMissing]);
+    if (!hasMandatory) return operatingMissing;
+    const periodError = clause3PeriodError(mandatoryStart, mandatoryEnd);
+    return [
+      ...operatingMissing,
+      ...(periodError ? [periodError] : []),
+      ...getMandatoryAverageMissing(mandatoryAverage, mandatoryStart),
+    ];
+  }, [hasMandatory, mandatoryStart, mandatoryEnd, mandatoryAverage, operatingMissing]);
   // 종료일이 정해져야 가목(200%) 여부를 묻는다 — 2024.1.1. 전에는 그 구분이 없었다
   const clause3Revised = clause3PeriodError(mandatoryStart, mandatoryEnd) === null && isClause3Revised(mandatoryEnd);
 
@@ -106,6 +118,7 @@ export default function PublicInterestPenaltyPage() {
             exceedsTenPercentHolding: exceedsTen,
             isClauseGaCorp: isClauseGa,
             usedAmount: parseAmount(mandatoryUsed),
+            priorUsedForAverage: toPriorUsedForAverage(mandatoryAverage, mandatoryStart),
           }
         : undefined,
     };
@@ -244,11 +257,12 @@ export default function PublicInterestPenaltyPage() {
             )}
             <AmountField
               label="직접 공익목적사업 사용액"
-              hint="상증령 §38⑲ — 고유목적사업비로 지출해 손금에 산입한 금액을 포함합니다."
+              hint="해당 사업연도분. 상증령 §38⑲ — 고유목적사업비로 지출해 손금에 산입한 금액을 포함합니다."
               value={mandatoryUsed}
               onChange={setMandatoryUsed}
               testId="pn-mandatory-used"
             />
+            <MandatoryAverageFields form={mandatoryAverage} onChange={setMandatoryAverage} fiscalYearStart={mandatoryStart} />
           </div>
         </ToggleCard>
 

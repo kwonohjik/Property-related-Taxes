@@ -613,6 +613,8 @@ export const EXEMPTION = {
   PUBLIC_INTEREST_USE_THRESHOLD: "상증령 §38⑤",
   /** 운용소득 사용실적·기준금액의 5년 평균 */
   PUBLIC_INTEREST_USE_AVERAGE: "상증령 §38⑥",
+  /** §48②7호 직접 공익목적사업 사용실적의 5년 평균 */
+  PUBLIC_INTEREST_MANDATORY_AVERAGE: "상증령 §38⑲",
   /**
    * 상증법 §16 ② — 공익법인 특수관계법인 주식 한도 초과분 과세
    *
