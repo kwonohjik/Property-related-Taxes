@@ -166,7 +166,7 @@ export function Clause4Form() {
             </p>
             {result.belowMinimumTaxBase && (
               <p className="text-caption">
-                과세표준이 50만원 미만이라 증여세를 부과하지 않습니다 (상증법 §55②).
+                과세표준이 {result.taxBaseMinimum / 10_000}만원 미만이라 증여세를 부과하지 않습니다 (상증법 §55②).
               </p>
             )}
           </div>

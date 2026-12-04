@@ -45,7 +45,7 @@ import { addYears, format, isAfter, parseISO } from "../utc-date";
 
 import { EXEMPTION } from "../legal-codes";
 import { applyRateFraction, safeMultiplyThenDivide } from "../tax-utils";
-import { applyMinimumTaxBase, GIFT_TAX_BASE_MIN } from "./public-interest-gift-tax-base";
+import { applyMinimumTaxBase } from "./public-interest-gift-tax-base";
 import type {
   PublicInterestOperatingIncomeInput,
   PublicInterestOperatingIncomeResult,
@@ -176,13 +176,14 @@ export function calcPublicInterestPostMgmt(
    *
    * §53 증여재산공제는 「거주자가 배우자·직계존비속·기타친족으로부터 증여받은 경우」의
    * 인적공제라 **공익법인등에는 적용되지 않는다**. 그래서 과세가액이 곧 과세표준이다.
-   * 다만 §55② 과세최저한(50만원)은 증여세 일반 규정이라 그대로 걸린다.
+   * 다만 §55② 과세최저한은 증여세 일반 규정이라 그대로 걸린다 — 판정 기준일(사유 발생일)이
+   * 2003.12.31. 이전이면 20만원, 그 뒤면 50만원.
    */
-  const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase } =
-    applyMinimumTaxBase(clawbackBase);
+  const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase, minimum } =
+    applyMinimumTaxBase(clawbackBase, input.assessmentDate);
   if (belowMinimumTaxBase) {
     warnings.push(
-      `추징 대상 가액이 ${GIFT_TAX_BASE_MIN.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `추징 대상 가액이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 
@@ -372,12 +373,12 @@ export function calcPublicInterestSaleProceeds(
   });
 
   // 공익법인등은 §53 증여재산공제 대상이 아니므로 과세가액 = 과세표준(§55② 최저한만 적용).
-  const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase } =
-    applyMinimumTaxBase(clawbackBase);
+  const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase, minimum } =
+    applyMinimumTaxBase(clawbackBase, input.assessmentDate);
 
   if (belowMinimumTaxBase) {
     warnings.push(
-      `과세표준이 ${GIFT_TAX_BASE_MIN.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `과세표준이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 
@@ -416,6 +417,7 @@ export function calcPublicInterestSaleProceeds(
   return {
     isClawback: clawbackBase > 0,
     belowMinimumTaxBase,
+    taxBaseMinimum: minimum,
     threeYearDeadline,
     isAfterThreeYears,
     useThreshold,
@@ -552,12 +554,12 @@ export function calcPublicInterestOperatingIncome(
     legalBasis: "상증령 §40①2의2호",
   });
 
-  const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase } =
-    applyMinimumTaxBase(clawbackBase);
+  const { taxBase, giftTax, rate, deduction, belowMinimumTaxBase, minimum } =
+    applyMinimumTaxBase(clawbackBase, null);
 
   if (belowMinimumTaxBase) {
     warnings.push(
-      `과세표준이 ${GIFT_TAX_BASE_MIN.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `과세표준이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 

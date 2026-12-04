@@ -202,6 +202,37 @@ test.describe("공익법인 매각대금 사후관리 (§48②4호)", () => {
     await expect(page.getByTestId("pi4-gift-tax")).toHaveText(/206,000/);
     await expect(page.getByTestId("pi4-result").getByText("1,160,000", { exact: true })).toBeVisible();
   });
+
+  test("PI4-E2E-6: §55② 과세최저한은 판정 기준일별 — 2003년 20만원 · 2004년 50만원", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openClause4(page);
+    await page.getByTestId("pi4-sale-proceeds").fill("10000000");
+    await fillDateAndVerify(page, { year: "1999", month: "5", day: "20" }, {
+      scope: page.getByTestId("pi4-sale-date"),
+    });
+    await fillDateAndVerify(page, { year: "1999", month: "12", day: "31" }, {
+      scope: page.getByTestId("pi4-fiscal-year-end"),
+    });
+    await fillDateAndVerify(page, { year: "2003", month: "12", day: "31" }, {
+      scope: page.getByTestId("pi4-assessment-date"),
+    });
+    await page.getByTestId("pi4-direct-use").fill("8700000");
+    await page.getByTestId("pi4-outside-use").fill("0");
+    await page.getByTestId("pi4-paid-penalty").fill("0");
+    await page.getByRole("button", { name: "추징세액 계산" }).click();
+
+    // 사용기준금액 900만 − 870만 = 30만 → 2003년 사유는 20만원 기준이라 과세: 30만 × 10%
+    await expect(page.getByTestId("pi4-gift-tax")).toHaveText(/30,000/);
+
+    await fillDateAndVerify(page, { year: "2004", month: "1", day: "1" }, {
+      scope: page.getByTestId("pi4-assessment-date"),
+    });
+    await page.getByRole("button", { name: "추징세액 계산" }).click();
+    await expect(page.getByTestId("pi4-gift-tax")).toHaveText("0");
+    await expect(
+      page.getByTestId("pi4-result").getByText("과세표준이 50만원 미만이라 증여세를 부과하지 않습니다 (상증법 §55②).", { exact: true }),
+    ).toBeVisible();
+  });
 });
 
 /**
