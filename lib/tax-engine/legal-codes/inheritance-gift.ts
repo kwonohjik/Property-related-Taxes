@@ -146,6 +146,15 @@ export const GIFT = {
   FARMLAND_REDUCTION_LIMIT_2024: "조특법 §133 ③",
   /** 현행(2025.3.14.~) */
   FARMLAND_REDUCTION_LIMIT: "조특법 §133 ④",
+  /**
+   * 조특법 §71 — 감면받은 농지등은 §47② 10년 합산 증여재산가액에 포함하지 않는다.
+   * 항 번호는 금번 증여일 시행본마다 다르다 — `farmlandAggregationExclusionLawRef(giftDate)`로 고른다
+   * (KoreanLaw 시행본 대조): 2006.12.30. 본조신설~2022.12.31. ⑥ (MST 93520·109448·197415·228245·237393)
+   * · 2023.1.1.~ ⑦ (MST 247473, 2022.12.31. 개정 — 신고·납부 ③ 신설). 현행 ⑥은 상속세 §13① 가산 제외 조항.
+   */
+  FARMLAND_AGGREGATION_EXCLUSION_PRE_2023: "조특법 §71 ⑥",
+  /** 현행(2023.1.1.~) */
+  FARMLAND_AGGREGATION_EXCLUSION: "조특법 §71 ⑦",
   /** 조특령 §68⑧ — 2필지 이상 동시증여 시 가액 높은 순 감면신청 의제 (Phase 1 범위 외) */
   FARMLAND_REDUCTION_ORDER: "조특령 §68 ⑧",
   // ── 증여로 보는 경우 (Phase 1: 예시·추정·의제) — §35는 BARGAIN_TRANSFER 재사용 ──

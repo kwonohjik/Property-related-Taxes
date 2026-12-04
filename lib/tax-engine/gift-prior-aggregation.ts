@@ -57,11 +57,18 @@ export function isSameDonorGroup(
 }
 
 /**
- * §71⑦ — §47② 합산 가액. 감면농지 회차(farmlandReductionApplied)이고 과세부분(㉯)이 설정되면
- * giftAmount(전액) 대신 ㉯(farmlandTaxablePortion)로 합산 (감면부분 ㉮ 제외, 조특법 §71⑦).
- *   (§71⑥은 상속세 §13① 가산 제외 규정 — 증여 §47② 합산 제외는 §71⑦.)
+ * 조특법 §71 합산 배제 — §47② 합산 가액. 감면농지 회차(farmlandReductionApplied)이고 과세부분(㉯)이 설정되면
+ * giftAmount(전액) 대신 ㉯(farmlandTaxablePortion)로 합산 (감면부분 ㉮ 제외).
+ *   항 번호는 금번 증여일 시행본 기준 — 2022.12.31.까지 ⑥, 2023.1.1.부터 ⑦ (`farmlandAggregationExclusionLawRef`).
  * 미설정/비감면이면 giftAmount 전액 (2차 = 재재산-1454 불변). 예규 재산세과-2450·법규재산-2314.
  */
+/** 조특법 §71 합산 배제 항 — 금번 증여일 시행본 (2022.12.31.까지 ⑥ · 2023.1.1.부터 ⑦). */
+export function farmlandAggregationExclusionLawRef(giftDate: string): string {
+  return giftDate < "2023-01-01"
+    ? GIFT.FARMLAND_AGGREGATION_EXCLUSION_PRE_2023
+    : GIFT.FARMLAND_AGGREGATION_EXCLUSION;
+}
+
 function priorAggregatedValue(p: PriorGift): number {
   return p.farmlandReductionApplied && p.farmlandTaxablePortion != null
     ? p.farmlandTaxablePortion
@@ -362,7 +369,7 @@ export function aggregatePriorGiftsForGift(
   const breakdown: CalculationStep[] = matched.map((p) => ({
     label:
       p.farmlandReductionApplied && p.farmlandTaxablePortion != null
-        ? `§47 합산 (${p.giftDate}, 증여자=${p.donor}, §71⑦ 농지 과세부분 ㉯)`
+        ? `§47 합산 (${p.giftDate}, 증여자=${p.donor}, ${farmlandAggregationExclusionLawRef(giftDate)} 농지 과세부분 ㉯)`
         : `§47 합산 (${p.giftDate}, 증여자=${p.donor})`,
     amount: priorAggregatedValue(p),
     lawRef: GIFT.AGGREGATION_SAME_PERSON,
