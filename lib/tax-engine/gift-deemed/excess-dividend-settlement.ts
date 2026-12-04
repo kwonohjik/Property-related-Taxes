@@ -3,9 +3,10 @@
  *
  * 단방향 의존: gift-deemed/ → gift-tax.ts (역방향 아님)
  * 현행(2021~): 율표 소득세 기준 당초 증여세 → 실제소득세 기준 정산 증여세 (둘 다 §47② 합산·§57)
- * 구법(2016~2020): calcGiftTax 1회 → min(소득세상당액, 산출세액) 공제
+ * 구법(2016~2020): calcGiftTax 1회 → min(소득세상당액, 공제 가능 세액) 공제 (2017까지는 §56만)
  */
 import { calcGiftTax } from "../gift-tax";
+import { excessDividendCreditableTax } from "../excess-dividend-gift-tax-credit";
 import type {
   GiftTaxInput,
   EstateItem,
@@ -122,7 +123,7 @@ export function runSettlement2Pass(params: {
 /**
  * 구법 §41의2 산출세액공제.
  * 초과배당금액 전액 + 10년 동일인 사전증여 → calcGiftTax → 산출세액(할증) − §58
- * legacyCreditAmount = min(소득세상당액, 산출세액)
+ * legacyCreditAmount = min(소득세상당액, 산출세액) — 2017.12.31. 이전은 산출세액에서 §57 할증을 뺀 값이 한도
  * finalTax = 산출세액 − legacyCreditAmount (0 미만 없음)
  *
  * anchor A5: excessDividendAmount=400M, incomeTaxEquivalent=134.6M
@@ -145,8 +146,13 @@ export function runLegacyCredit(params: {
   const priorTaxCredit = giftResult.creditDetail.giftTaxCredit;
   const grossGiftTax = Math.max(0, aggregatedTax - priorTaxCredit);
 
-  // legacyCreditAmount = min(소득세상당액, 산출세액) — 상한: 산출세액
-  const legacyCreditAmount = Math.min(incomeTaxEquivalent, grossGiftTax);
+  // 구 §41의2② — 2017.12.31. 이전 증여분은 §57 할증액에서 공제하지 않는다
+  const surcharge = giftResult.generationSkipSurcharge;
+  const creditable = excessDividendCreditableTax({ giftDate: giftInput.giftDate, taxAfterPriorCredit: grossGiftTax, surcharge });
+  const legacyCreditAmount = Math.min(incomeTaxEquivalent, creditable);
+  // 구 §41의2③ — 「적은 경우에는 제1항을 적용하지 아니한다」(같으면 적용). 비교 증여세액은 할증 포함
+  const isBelowIncomeTax = grossGiftTax < incomeTaxEquivalent;
+  const surchargeBinds = !isBelowIncomeTax && legacyCreditAmount < incomeTaxEquivalent;
   // finalTax = 산출세액 − 공제 (0 미만 없음)
   const finalTax = Math.max(0, grossGiftTax - legacyCreditAmount);
 
@@ -154,8 +160,8 @@ export function runLegacyCredit(params: {
     grossGiftTax,
     legacyCreditAmount,
     finalTax,
-    // 구 §41의2③ — 「적은 경우에는 제1항을 적용하지 아니한다」(같으면 적용)
-    isBelowIncomeTax: grossGiftTax < incomeTaxEquivalent,
+    isBelowIncomeTax,
+    ...(surchargeBinds && { surchargeNotCredited: surcharge }),
     ...(giftInput.priorGiftsWithin10Years.length > 0 && {
       priorAggregation: {
         priorGiftValue: giftResult.aggregatedGiftValue - excessDividendAmount,

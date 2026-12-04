@@ -169,10 +169,12 @@ export interface ExcessDividendDetail {
       aggregatedTax: number;      // 합산 산출세액 (§57 할증 포함)
       priorTaxCredit: number;     // §58 기납부세액공제
     };
-    legacyCreditAmount: number; // min(소득세상당액, 산출세액)
+    legacyCreditAmount: number; // min(소득세상당액, 공제 가능 세액)
     finalTax: number;           // 산출세액 − 공제액
     /** 구 §41의2③ — 증여세액이 소득세 상당액보다 적어 제1항 미적용(과세·§47② 합산 제외) */
     isBelowIncomeTax?: boolean;
+    /** 2017.12.31. 이전 — 소득세 상당액이 §56 산출세액 한도에 걸려 공제하지 못한 §57 할증세액 */
+    surchargeNotCredited?: number;
   };
 
   // §47② 합산배제 안내
