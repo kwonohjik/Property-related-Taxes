@@ -119,8 +119,9 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
     exemptions: form.exemptionItems.length > 0 ? form.exemptionItems : undefined,
     // sourceCalculationId(UI 메타)는 엔진 입력에서 strip (지점 ④).
     // specialTreatmentType·priorSpecialTaxPaid는 엔진 필요 필드 — strip 금지.
+    // baseTaxPrefilled(⑤·⑦ 자동 채움 표시)도 UI 메타 — ⑧ 게이트 전용, 엔진 비전달.
     priorGiftsWithin10Years: form.priorGifts.map(
-      ({ sourceCalculationId: _src, ...rest }) => rest,
+      ({ sourceCalculationId: _src, baseTaxPrefilled: _prefilled, ...rest }) => rest,
     ),
     // G-M2b: isGenerationSkip → donor === "grandparent" 자동 파생
     isGenerationSkip: form.donor === "grandparent",
