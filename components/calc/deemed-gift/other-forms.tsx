@@ -292,6 +292,7 @@ export function ExcessDividendFields({ form, set }: Props) {
           rows={form.edPriorGifts ?? []}
           onChange={(rows) => set({ edPriorGifts: rows })}
           needsSurcharge={excessDividendPriorNeedsSurcharge(form)}
+          dividendDate={form.giftDate}
         />
       )}
     </div>

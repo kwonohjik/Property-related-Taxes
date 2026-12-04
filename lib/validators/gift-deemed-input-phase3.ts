@@ -85,6 +85,7 @@ const excessDividendGiftTaxContextSchema = z.object({
         giftTaxBase: z.number().nonnegative(),
         computedTax: z.number().nonnegative(),
         additionalGenerationSkipSurcharge: z.number().nonnegative().optional(),
+        excessDividendCreditedIncomeTax: z.number().positive().optional(),
       }),
     )
     .optional(),

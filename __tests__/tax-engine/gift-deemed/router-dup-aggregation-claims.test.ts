@@ -106,7 +106,7 @@ describe("주장④ 주석이 배선된 두 축을 «이름으로» 적는다", 
 
   it("[X-4] §41의4·§45의5·§39·자본거래 4축·§37·§42 무상이 배선 축으로, 금액기준 없는 축과 §35가 「대상 없음」으로 명시돼 있다", () => {
     const src = read(`${GD}/router.ts`);
-    expect(src).toMatch(/배선된 것은 \*\*9개\*\*/);
+    expect(src).toMatch(/배선된 것은 \*\*10개\*\*/);
     expect(src).toMatch(/§37 무상사용 1억·무상담보 1천만원/);
     // §35는 「대상 없음(대수적 무효)」으로 닫았다 — 정책 (a) 아래 합산해도 과세액이 같다
     // (`sec43-2-sec35-no-op.anchor.test.ts`가 실측으로 고정). 12개 축에 미배선이 남지 않는다.
@@ -116,7 +116,7 @@ describe("주장④ 주석이 배선된 두 축을 «이름으로» 적는다", 
     expect(src).toMatch(/§45의5/);
     expect(src).toMatch(/§39 — `same-clause-43-2\.ts`/);
     expect(src).toMatch(/§38·§39의2·§39의3·§40 — 같은 헬퍼/);
-    expect(src).toMatch(/§41의2 초과배당 — 기준금액 없음/);
+    expect(src).toMatch(/§41의2 — 2020년 배당만/);
     // §43①의 미배선 서술은 «여전히 참»이므로 남아 있어야 한다([X-0]이 뒷받침).
     expect(src).toMatch(/호출처가 0건/);
   });

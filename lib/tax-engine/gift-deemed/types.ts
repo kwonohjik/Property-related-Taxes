@@ -86,7 +86,20 @@ export type DeemedGiftType =
   | "related_corp"; // §45의3 특수관계법인과의 거래(일감몰아주기) (Phase 3)
 
 /** §41의2 초과배당 결과 상세 (DeemedGiftResult.excessDividendDetail) */
+/** §41의2 × §43② 소급 1년 합산 내역 */
+export interface ExcessDividendAnnualAggregation {
+  priorCount: number;
+  priorDividendTotal: number;
+  combinedDividendAmount: number;
+  combinedIncomeTax: number;
+  priorCreditedIncomeTax: number;
+}
+
 export interface ExcessDividendDetail {
+  /** §43② 합산이 있었을 때만 — 이때 `incomeTaxEquivalent`는 이번 회차분이다 */
+  annualAggregation?: ExcessDividendAnnualAggregation;
+  /** §43② 관련 「확인 필요」 안내 (2020.1.1. 이후 배당) */
+  annualAggregationNotice?: string;
   // 초과배당금액 자동산정 내역
   totalDividend: number;        // 법인 전체 배당총액
   proportionalDividend: number; // 특수관계인 비례 배당(지분×총배당)

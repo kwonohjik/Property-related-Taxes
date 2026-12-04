@@ -158,6 +158,10 @@ export interface EdPriorGiftRow {
   computedTax: string;
   /** §57 세대생략 할증세액 — 조부모 증여일 때만 */
   surcharge: string;
+  /** 과세된 초과배당 회차 — §43② 1년 합산(2020년 배당) */
+  isExcessDividend?: boolean;
+  /** 그 회차에서 공제한 소득세 상당액 */
+  creditedIncomeTax?: string;
 }
 
 /** §45의3 일감몰아주기 — 주주 roster 1행 (전부 string) */

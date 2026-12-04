@@ -190,8 +190,24 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
                 </tr>
               </>
             )}
+            {detail.annualAggregation &&
+              (
+                [
+                  [`1년 이내 과세된 초과배당 ${detail.annualAggregation.priorCount}건 (§43②)`, detail.annualAggregation.priorDividendTotal],
+                  ["합산 초과배당금액", detail.annualAggregation.combinedDividendAmount],
+                  ["합산 금액의 소득세 상당액 (율표)", detail.annualAggregation.combinedIncomeTax],
+                  ["이전 회차에서 공제한 소득세 상당액 (차감)", detail.annualAggregation.priorCreditedIncomeTax],
+                ] as const
+              ).map(([label, amount]) => (
+                <tr key={label} className="border-t border-amber-100" data-testid="ed-annual-aggregation-row">
+                  <td className="py-1.5 pr-2 text-muted-foreground">{label}</td>
+                  <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(amount)}</td>
+                </tr>
+              ))}
             <tr className="border-t border-amber-200 bg-amber-50 dark:bg-amber-950/40">
-              <td className="py-1.5 pr-2 font-semibold text-amber-900 dark:text-amber-200">소득세 상당액</td>
+              <td className="py-1.5 pr-2 font-semibold text-amber-900 dark:text-amber-200">
+                {detail.annualAggregation ? "소득세 상당액 (이번 회차분)" : "소득세 상당액"}
+              </td>
               <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap font-bold text-amber-900 dark:text-amber-200">
                 {formatKRW(detail.incomeTaxEquivalent)}
               </td>
@@ -205,6 +221,11 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
           >
             확인 필요: 2016년 율표를 정한 시행규칙(제557호) 부칙 §2는 2016.3.21. 이후 증여받는 경우부터 적용한다고
             정합니다. 2016.1.1.~3.20. 배당에도 같은 율표를 적용해 계산했습니다.
+          </p>
+        )}
+        {detail.annualAggregationNotice && (
+          <p className="mt-2 text-xs text-amber-800 dark:text-amber-200" data-testid="ed-annual-aggregation-notice">
+            {detail.annualAggregationNotice}
           </p>
         )}
       </div>
