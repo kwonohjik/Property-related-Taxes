@@ -209,4 +209,15 @@ test.describe("공익법인 사후관리 가산세 (§78⑨)", () => {
     await expect(page.getByTestId("pn-total-penalty")).toHaveText("6,000,000");
     await expect(page.getByTestId("pn-result").getByText(/종전 규정\(10%\)을 적용했습니다/).first()).toBeVisible();
   });
+
+  test("PN-E2E-12: 안내 문구의 강조는 별표가 아니라 굵은 글씨로 보인다", async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await fillMandatory(page);
+    await calculate(page);
+
+    const resultBox = page.getByTestId("pn-result");
+    await expect(resultBox.locator("strong", { hasText: "증여세" }).first()).toBeVisible();
+    await expect(resultBox).not.toContainText("**");
+  });
 });
