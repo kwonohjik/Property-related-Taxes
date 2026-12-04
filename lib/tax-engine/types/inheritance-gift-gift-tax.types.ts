@@ -310,6 +310,8 @@ export interface GiftTaxResult extends TaxResultMeta {
     reductionAmount: number; // ㉤ 감면세액=min(㉣,잔여)
     reducedFarmlandValue: number; // ㉮ 감면범위=farmlandValue×㉤/㉣
     excessFarmlandValue: number; // ㉯ 초과분=farmlandValue−㉮
+    /** 5년 1억 한도 조문(증여일 시행본 조특법 §133 ②·③·④). 이 필드 도입 전 저장된 결과엔 없음 → 화면은 「조특법 §133」 */
+    limitLawRef?: string;
     cumulative5yrReduction: number; // 5년 누적 감면 echo(1억 도달)
   } | null;
 }

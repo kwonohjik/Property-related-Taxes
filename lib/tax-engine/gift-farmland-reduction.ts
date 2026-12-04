@@ -3,7 +3,7 @@
  *
  * 법령 근거:
  *   §71①   — 자경농민등이 영농자녀등에게 증여하는 농지등 가액의 증여세 100% 감면
- *   §71②·§133② — 감면받을 + 증여일 전 5년간 기감면 증여세액 합계 1억원 한도, 초과분 미감면
+ *   조특법 §133(증여일 시행본에 따라 ②·③·④항) — 감면받을 + 증여일 전 5년간 기감면 증여세액 합계 1억원 한도, 초과분 미감면
  *   예규: 재재산-1454(2022.11.22) · 법규재산-2314(2023.9.21)
  *
  * 재차증여 계산 (정상 §47② 합산·§56 누진 파이프라인 내 산출세액 감면):
@@ -24,8 +24,18 @@ import { safeMultiplyThenDivide } from "./tax-utils";
 import type { CalculationStep, EstateItem } from "./types/inheritance-gift.types";
 import type { PriorGift } from "./types/inheritance-prior-gift.types";
 
-/** §71② 5년 감면한도 1억원 */
+/** 조특법 §133 5년 감면한도 1억원 (§71②는 추징 조항 — 한도 아님) */
 export const FARMLAND_GIFT_REDUCTION_LIMIT_5YR = 100_000_000;
+
+/**
+ * 증여일에 시행 중이던 §133 한도 항 — ~2023.12.31. ② · 2024.1.1.~2025.3.13. ③ · 2025.3.14.~ ④.
+ * (`GIFT.FARMLAND_REDUCTION_LIMIT*` 주석의 MST 대조)
+ */
+export function farmlandReductionLimitLawRef(giftDate: string): string {
+  if (giftDate < "2024-01-01") return GIFT.FARMLAND_REDUCTION_LIMIT_PRE_2024;
+  if (giftDate < "2025-03-14") return GIFT.FARMLAND_REDUCTION_LIMIT_2024;
+  return GIFT.FARMLAND_REDUCTION_LIMIT;
+}
 
 export interface FarmlandGiftReductionInput {
   /** 금번 감면농지 평가액 합계(원) = isFarmlandGiftReduction 자산 합 */
@@ -41,6 +51,8 @@ export interface FarmlandGiftReductionInput {
    * 단일 농지(=farmlandValue)면 ratio=1 → ㉣=full marginal (무회귀).
    */
   currentTotalGiftValue: number;
+  /** 한도 조문 인용(증여일 시행본) — 미지정 시 현행 `GIFT.FARMLAND_REDUCTION_LIMIT` */
+  limitLawRef?: string;
 }
 
 export interface FarmlandGiftReductionResult {
@@ -56,6 +68,8 @@ export interface FarmlandGiftReductionResult {
   reducedFarmlandValue: number;
   /** ㉯ 감면한도 초과분 농지가액 */
   excessFarmlandValue: number;
+  /** 5년 1억 한도 조문 인용(증여일 시행본 §133 항) — 결과 카드 표시용 echo */
+  limitLawRef: string;
   /** 5년 누적 감면 (기감면 + ㉤) */
   cumulative5yrReduction: number;
   breakdown: CalculationStep[];
@@ -80,6 +94,7 @@ export function calcFarmlandGiftReduction(
     priorReductionWithin5Years,
     currentTotalGiftValue,
   } = input;
+  const limitLawRef = input.limitLawRef ?? GIFT.FARMLAND_REDUCTION_LIMIT;
 
   const breakdown: CalculationStep[] = [];
   const warnings: string[] = [];
@@ -112,7 +127,7 @@ export function calcFarmlandGiftReduction(
   );
   if (reductionLimitRemaining === 0) {
     warnings.push(
-      "조특법 §71② 5년 감면한도(1억원)가 기감면으로 소진 — 농지 감면세액 0, 농지가액 전부 일반 증여세 과세",
+      `${limitLawRef} 5년 감면한도(1억원)가 기감면으로 소진 — 농지 감면세액 0, 농지가액 전부 일반 증여세 과세`,
     );
   }
 
@@ -121,7 +136,7 @@ export function calcFarmlandGiftReduction(
   breakdown.push({
     label: "농지 감면세액 ㉤ = ㉣ 농지분 산출세액과 5년 한도 잔여 중 작은 금액",
     amount: reductionAmount,
-    lawRef: GIFT.FARMLAND_REDUCTION_LIMIT,
+    lawRef: limitLawRef,
     note: `${farmlandComputedTax.toLocaleString()}과 ${reductionLimitRemaining.toLocaleString()} 중 작은 금액`,
   });
 
@@ -148,7 +163,7 @@ export function calcFarmlandGiftReduction(
       {
         label: "감면한도 초과분 농지가액 ㉯ (일반 증여재산과 합산과세)",
         amount: excessFarmlandValue,
-        lawRef: GIFT.FARMLAND_REDUCTION_LIMIT,
+        lawRef: limitLawRef,
       },
     );
   }
@@ -163,6 +178,7 @@ export function calcFarmlandGiftReduction(
     reductionAmount,
     reducedFarmlandValue,
     excessFarmlandValue,
+    limitLawRef,
     cumulative5yrReduction,
     breakdown,
     warnings,
@@ -173,7 +189,7 @@ export function calcFarmlandGiftReduction(
  * gift-tax.ts STEP 7.5 orchestrator 헬퍼 — 감면농지 평가액 집계 + 5년 기감면 필터 + 감면 계산.
  *
  * - farmlandValue = Σ valuatedAmounts[idx] (giftItems[idx].isFarmlandGiftReduction)
- * - priorReductionWithin5Years = Σ farmlandReductionAmount (giftDate 전 5년 이내, §71② 수증자별 누계)
+ * - priorReductionWithin5Years = Σ farmlandReductionAmount (giftDate 전 5년 이내, §133 수증자별 누계)
  * - 감면농지 없으면(farmlandValue=0) null 반환 → 기존 동작 불변.
  *
  * @param giftItems 금번 증여 자산
@@ -201,7 +217,7 @@ export function deriveFarmlandReduction(
   // R-2: 금번 증여 총 평가액(농지+비농지) — ㉣ 안분 분모
   const currentTotalGiftValue = valuatedAmounts.reduce((s, v) => s + (v ?? 0), 0);
 
-  // §71② 5년 기감면 누계 (수증자별, donor 무관). §47② 10년 합산과 별개 비대칭.
+  // §133 5년 기감면 누계 (수증자별, donor 무관). §47② 10년 합산과 별개 비대칭.
   // new Date(x) 직접호출 금지(CLAUDE.md) — parseISO 통일 (gift-prior-aggregation §47② 경계와 동일 패턴)
   const boundary5yr = subYears(parseISO(giftDate), 5);
   const priorReductionWithin5Years = priorGifts.reduce((s, p) => {
@@ -216,10 +232,11 @@ export function deriveFarmlandReduction(
     priorComputedTax,
     priorReductionWithin5Years,
     currentTotalGiftValue,
+    limitLawRef: farmlandReductionLimitLawRef(giftDate),
   });
 }
 
-/** GiftTaxResult.farmlandReductionDetail 매핑 — breakdown·warnings 제외 7필드 (orchestrator 1줄용) */
+/** GiftTaxResult.farmlandReductionDetail 매핑 — breakdown·warnings 제외 8필드 (orchestrator 1줄용) */
 export function toFarmlandReductionDetail(
   r: FarmlandGiftReductionResult,
 ): Omit<FarmlandGiftReductionResult, "breakdown" | "warnings"> {
@@ -230,6 +247,7 @@ export function toFarmlandReductionDetail(
     reductionAmount: r.reductionAmount,
     reducedFarmlandValue: r.reducedFarmlandValue,
     excessFarmlandValue: r.excessFarmlandValue,
+    limitLawRef: r.limitLawRef,
     cumulative5yrReduction: r.cumulative5yrReduction,
   };
 }
