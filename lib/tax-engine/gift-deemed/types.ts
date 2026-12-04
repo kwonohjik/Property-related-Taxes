@@ -441,6 +441,8 @@ export interface DeemedGiftResult {
    * 비례식뿐이다. direction==="refund"이고 당초 증여세(`originalGiftTaxPaid`)가 입력된 때만 있다.
    */
   refundTaxEstimate?: number;
+  /** §41의3·§41의5 요건 판정 (S1 — 기간·시장·연혁·정산기준일). 판정 날짜가 없으면 undefined */
+  listingGainJudgment?: import("./listing-gain-judge").ListingGainJudgment;
   /** 증여세 합산배제 대상 여부 (§47① — §40①2·3호=true / §40①1호=false). 증여세 연계 echo */
   aggregationExcluded?: boolean;
   /**
