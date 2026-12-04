@@ -47,6 +47,8 @@ function form(over: Record<string, unknown> = {}) {
   });
 }
 const issuesText = (r: Awaited<ReturnType<typeof runCalc>>) => JSON.stringify(r.issues);
+type MixedBody = { mixedUse: { houseExtension?: Record<string, unknown> } & Record<string, unknown> };
+const mixedOf = (r: Awaited<ReturnType<typeof runCalc>>) => (r.body as unknown as MixedBody).mixedUse;
 
 describe("겸용 주택 부분 증축 — 늘어난 주택부수토지 보유요건", () => {
   it("증축 후 6개월 → 늘어난 137.50㎡ 몫이 주택분·상가분 토지에서 비과세 제외", async () => {
@@ -57,7 +59,7 @@ describe("겸용 주택 부분 증축 — 늘어난 주택부수토지 보유요
     expect(r.issues, issuesText(r)).toEqual([]);
     expect(r.status).toBe(200);
     // ④ — 겸용 페이로드 안에만 싣는다(일반 주택 축 `houseFootprintExtension`은 없다)
-    expect(r.body.mixedUse.houseExtension).toEqual({ extensionDate: "2022-09-20", preExtensionResidentialFloorArea: 50, preExtensionFootprintArea: 100 });
+    expect(mixedOf(r).houseExtension).toEqual({ extensionDate: "2022-09-20", preExtensionResidentialFloorArea: 50, preExtensionFootprintArea: 100 });
     expect(r.body.houseFootprintExtension).toBeUndefined();
     const hp = r.result.housingPart;
     const cp = r.result.commercialPart;
@@ -79,7 +81,7 @@ describe("겸용 주택 부분 증축 — 늘어난 주택부수토지 보유요
   it("짝 — 토글 끔이면 칸 값이 남아 있어도 전송·요구하지 않는다", async () => {
     const r = await runCalc(form({ ...EXT("2022-09-20"), hasFootprintExtension: false }));
     expect(r.issues, issuesText(r)).toEqual([]);
-    expect(r.body.mixedUse.houseExtension).toBeUndefined();
+    expect(mixedOf(r).houseExtension).toBeUndefined();
     expect(r.result.total.determinedTax).toBe(0);
   });
 
@@ -103,7 +105,8 @@ describe("겸용 주택 부분 증축 — 늘어난 주택부수토지 보유요
     [{ extensionDate: "2023-03-21" }],
   ])("⑫ — 직접 API %o 이면 400", async (over) => {
     const r0 = await runCalc(form(EXT("2022-09-20")));
-    const res = await postTransfer({ ...r0.body, mixedUse: { ...r0.body.mixedUse, houseExtension: { ...r0.body.mixedUse.houseExtension, ...over } } });
+    const m = mixedOf(r0);
+    const res = await postTransfer({ ...r0.body, mixedUse: { ...m, houseExtension: { ...m.houseExtension, ...over } } });
     expect(res.status).toBe(400);
   });
 });
