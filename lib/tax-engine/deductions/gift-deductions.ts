@@ -644,7 +644,7 @@ function getDonorRelationLabel(relation: DonorRelation): string {
     spouse: "배우자",
     lineal_ascendant_adult: "직계존속(성년 수증자)",
     lineal_ascendant_minor: "직계존속(미성년 수증자)",
-    lineal_descendant: "직계비속(성년 수증자)",
+    lineal_descendant: "직계비속(자녀→부모 증여)",
     other_relative: "기타친족",
     none: "증여재산공제 없음(비친족)",
   };

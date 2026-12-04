@@ -43,6 +43,7 @@ import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gif
 import { priorUsedClauseHint } from "@/lib/calc/gift-deduction-era-notes";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
+import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { jointLiabilityExemptMixed, jointLiabilityStatutorilyExempt } from "@/lib/calc/gift-joint-liability-exempt";
 
 // ────────────────────────────────────────────────────
@@ -235,8 +236,7 @@ export function GiftCreditChecklist({
             {
               value: "on_time",
               label: "법정기한 내 신고 (정기신고)",
-              description:
-                "증여받은 날이 속하는 달의 말일부터 3개월 이내 신고 — 산출세액의 3% 신고세액공제 (상증법 §68①·§69)",
+              description: `증여받은 날이 속하는 달의 말일부터 3개월 이내 신고 — 산출세액의 ${filingCreditPercent(form.giftDate)}% 신고세액공제 (상증법 §68①·§69)`,
             },
             {
               value: "late",

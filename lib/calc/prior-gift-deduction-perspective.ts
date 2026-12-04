@@ -47,6 +47,23 @@ export function toGiftDeductionDonorRelation(
 }
 
 /**
+ * 증여세 신고의 관계(수증자 관점) → 상속 사전증여의 doneeRelation(피상속인 관점).
+ * `toGiftDeductionDonorRelation`의 역방향 — 증여자(=피상속인)가 직계존속이면 수증자는 그의 직계비속.
+ * 증여자가 직계비속(자녀)이면 수증자는 부모이므로 성년으로 둔다.
+ */
+export function toDoneeRelationFromGiftDonorRelation(donorRelation: DonorRelation): DonorRelation {
+  switch (donorRelation) {
+    case "lineal_ascendant_adult":
+    case "lineal_ascendant_minor":
+      return "lineal_descendant";
+    case "lineal_descendant":
+      return "lineal_ascendant_adult";
+    default:
+      return donorRelation;
+  }
+}
+
+/**
  * 증여 당시 수증자 미성년 여부 — birthDate + giftDate 도출 우선, 미입력 시 명시 토글 fallback.
  * 민법 §4: 증여일의 성년 연령 미만(2013.7.1. 전 20세 · 이후 19세 — `civilAdultAge`).
  */

@@ -289,7 +289,7 @@ export function PriorGiftHistoryModal({
   }, [currentGiftDate]);
 
   const handleSelect = (c: PriorGiftCandidate) => {
-    const priorGift = candidateToPriorGift(c);
+    const priorGift = candidateToPriorGift(c, { forInheritance: isInheritanceMode });
     onSelect(priorGift);
     onOpenChange(false);
   };

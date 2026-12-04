@@ -67,6 +67,14 @@ describe("[GDY] 연도별 증여재산공제 — 첫 anchor", () => {
     );
     expect(deduction).toBe(300_000_000);
   });
+
+  it("I4 — 도출 과세표준 7억(= 10억 − 3억)", () => {
+    const [row] = derivePriorGiftTaxBase(
+      [{ giftDate: "2005-06-01", isHeir: true, giftAmount: 1_000_000_000, giftTaxPaid: 0, doneeRelation: "spouse" }],
+      [],
+    );
+    expect(row.giftTaxBase).toBe(700_000_000);
+  });
 });
 
 const WON_100M = 100_000_000;

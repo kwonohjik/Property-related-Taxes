@@ -259,7 +259,7 @@ describe("평가기준일을 비운 정식 카드 — ④와 같은 fallback(U-0
     }
   });
 
-  it("동시증여: 건 0은 그 건 증여일, 추가 건은 그 추가 건 증여일(sub.giftDate) — 건 0 날을 빌리지 않는다", async () => {
+  it("동시증여: 추가 건도 ④와 같이 첫 건 증여일 — 폼에 남은 옛 sub.giftDate를 쓰지 않는다", async () => {
     const form = giftForm([formalNoDate("stk-main")], {
       simultaneousGiftForms: [subForm([formalNoDate("stk-sub", "㈜추가")])],
     });
@@ -270,8 +270,10 @@ describe("평가기준일을 비운 정식 카드 — ④와 같은 fallback(U-0
     const r = filterUnlistedStockCandidates([record("r-sim", "gift", json(form), res.result)], null, undefined, []);
     expect(r.candidates.map((c) => [c.calculationId, c.evaluationDate, c.totalValuation])).toEqual([
       ["r-sim-stk-main", GIFT_DATE, ENGINE_TOTAL],
-      ["r-sim-stk-sub", SUB_GIFT_DATE, 0],
+      ["r-sim-stk-sub", GIFT_DATE, 0],
     ]);
+    expect(inputs[1].giftDate).toBe(GIFT_DATE);
+    expect(SUB_GIFT_DATE).not.toBe(GIFT_DATE);
   });
 
   it("fallback 날도 없으면(상속개시일 미입력) 후보가 아니다 — 날을 지어내지 않는다", () => {

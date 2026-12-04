@@ -14,6 +14,7 @@ import { burdenedDescendantRecheckNotice } from "@/lib/calc/gift-deduction-era-n
 import { formatDeductionLimit } from "@/lib/calc/gift-deduction-era-notes";
 import { hasGiftDate } from "@/lib/calc/gift-deduction-era-notes";
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
+import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { DONOR_RELATION_OPTIONS } from "./burdened-gift-block-options";
 
 interface Props {
@@ -113,7 +114,7 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange, transferDate }: Pro
               size="sm"
               tone="emerald"
               title="법정신고기한 내 신고"
-              description="§69 신고세액공제 3%"
+              description={`§69 신고세액공제 ${filingCreditPercent(transferDate)}%`}
               checked={asset.bgIsFiledOnTime}
               onCheckedChange={(v) => onChange({ bgIsFiledOnTime: v })}
             />
