@@ -11,6 +11,7 @@
 import { z } from "zod";
 import type { DeemedGiftUnionData } from "./gift-deemed-input";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { excessDividendDonor } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
@@ -248,6 +249,7 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       need(data.shareholders.some((s) => s.role === "major_shareholder"), ["shareholders"], "최대주주등(배당 포기·과소수령) 주주가 1명 이상 필요합니다 (§41의2①)");
       need(data.shareholders.some((s) => s.role === "related_party"), ["shareholders"], "초과배당을 수령한 특수관계인 주주가 1명 이상 필요합니다 (§41의2①)");
       data.shareholders.forEach((s, i) => need(s.ownershipRatio.numer > 0, ["shareholders", i, "ownershipRatio"], `${i + 1}번째 주주의 지분율이 필요합니다`));
+      need(resolveExcessDividendIncomeTaxMode(data.dividendDate.toISOString(), data.incomeTaxMode) === data.incomeTaxMode, ["incomeTaxMode"], "2020.12.31. 이전 배당의 소득세 상당액은 율표(미확정)로만 산정합니다 (시행규칙 §10의3)");
       if (data.incomeTaxMode === "comprehensive")
         need(pos(data.comprehensiveTaxBase), ["comprehensiveTaxBase"], "종합과세 과세표준이 필요합니다 (상증령 §31의2②)");
       if (data.actualIncomeTax !== undefined)
@@ -261,7 +263,6 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         if (excessDividendDonor(data.giftTaxContext!) === "grandparent")
           need(p.additionalGenerationSkipSurcharge !== undefined, at("additionalGenerationSkipSurcharge"), "당시 세대생략 할증세액이 필요합니다 (§57)");
         if (p.excessDividendCreditedIncomeTax !== undefined) {
-          need(data.incomeTaxMode === "undetermined", at("excessDividendCreditedIncomeTax"), "초과배당 1년 합산은 율표 방식(미확정)에서만 계산합니다 (§43②)");
           need(p.excessDividendCreditedIncomeTax <= p.giftAmount, at("excessDividendCreditedIncomeTax"), "공제한 소득세 상당액은 초과배당금액보다 클 수 없습니다");
         }
       });

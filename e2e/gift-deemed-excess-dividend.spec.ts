@@ -414,4 +414,25 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await calcAndWaitResult(page, { taxType: "gift" });
     await expect(page.getByTestId("besshi10-0-㊶")).toContainText("2,100,000,000");
   });
+
+  test("비과세를 고른 뒤 2019 배당으로 바꾸면 선택지가 사라지고 율표로 계산한다", async ({ page }) => {
+    test.setTimeout(120_000);
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2025", "3", "15");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "20000000000", ratio: "50" });
+    await dialog.getByTestId("ed-mode-exempt").click();
+    await fillGiftDate(dialog, "2019", "6", "1");
+    await expect(dialog.getByTestId("ed-legacy-mode-notice")).toBeVisible();
+    await expect(dialog.getByTestId("ed-mode-exempt")).toHaveCount(0);
+    await dialog.getByTestId("ed-rel-lineal-adult").click();
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("10,000,000,000", { timeout: 15_000 });
+    await expect(page.getByTestId("ed-income-tax-detail")).toContainText("율표 (개정 전 §41의2)");
+    await expect(page.getByTestId("ed-income-tax-detail")).toContainText("4,164,600,000");
+    await expect(page.getByTestId("ed-legacy-rate-only-notice")).toContainText("2024누20536");
+  });
 });

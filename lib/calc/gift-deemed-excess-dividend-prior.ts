@@ -17,8 +17,6 @@ function isMarkedAnnualPrior(dividendDate: string, row: EdPriorGiftRow): boolean
 
 function validateAnnualPrior(form: DeemedFormState, row: EdPriorGiftRow, label: string): string | null {
   if (!isMarkedAnnualPrior(form.giftDate, row)) return null;
-  if (form.edIncomeTaxMode !== "undetermined")
-    return `${label}: 초과배당 1년 합산(§43②)은 합산 금액에 율표를 적용합니다. 소득세 상당액 유형을 「미확정(율표)」로 선택하세요`;
   const credited = parseAmount(row.creditedIncomeTax ?? "");
   if (credited <= 0) return `${label}: 그때 산출세액에서 공제한 소득세 상당액을 입력하세요`;
   if (credited > parseAmount(row.giftAmount)) return `${label}: 공제한 소득세 상당액은 초과배당금액보다 클 수 없습니다`;

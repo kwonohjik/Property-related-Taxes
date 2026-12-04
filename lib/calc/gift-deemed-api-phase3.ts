@@ -11,6 +11,7 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { parseDecimal } from "@/lib/calc/number-parse";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend";
+import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { toExcessDividendPriorInput } from "./gift-deemed-excess-dividend-prior";
 import { sameClauseFields } from "./gift-deemed-43-2";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
@@ -86,7 +87,7 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         : undefined;
 
       // ② 소득세 모드별 조건부 필드
-      const incomeTaxMode = form.edIncomeTaxMode ?? "undetermined";
+      const incomeTaxMode = resolveExcessDividendIncomeTaxMode(form.giftDate, form.edIncomeTaxMode ?? "undetermined");
       const separateIncomeTax =
         incomeTaxMode === "separate"
           ? parseAmount(form.edSeparateTaxAmount)

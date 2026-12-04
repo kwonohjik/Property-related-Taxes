@@ -82,9 +82,9 @@ describe("§41의2 × §43② — 2020년 배당의 소득세 상당액은 합�
     expect(r.excessDividendDetail!.annualAggregation?.priorCount).toBe(1);
   });
 
-  it("율표(미확정)가 아닌 모드에는 합산하지 않는다", () => {
+  it("2020 배당에 분리과세 모드를 보내도 율표로 합산한다", () => {
     const d = run("2020-08-28", 5_000_000_000, [first], { incomeTaxMode: "separate", separateIncomeTax: 1 }).excessDividendDetail!;
-    expect(d.annualAggregation).toBeUndefined();
+    expect(d.incomeTaxEquivalent).toBe(2_100_000_000);
   });
 
   it("안내: 2020년은 과세 제외분 확인 필요 · 2021년 이후는 합산 안 함 · 2019년은 없음", () => {
@@ -140,7 +140,6 @@ describe("④⑧⑫ — 입력 배선", () => {
   it.each([
     ["공제액 공란", {}, { creditedIncomeTax: "" }, "공제한 소득세 상당액"],
     ["공제액 > 초과배당금액", {}, { creditedIncomeTax: "10,000,000,001" }, "클 수 없습니다"],
-    ["분리과세 모드", { edIncomeTaxMode: "separate", edSeparateTaxAmount: "1" }, {}, "율표"],
   ])("⑧ %s → 차단", (_label, patch, row, message) => {
     expect(validateDeemedInput(form(patch as Partial<DeemedFormState>, row))).toContain(message);
   });
@@ -149,7 +148,7 @@ describe("④⑧⑫ — 입력 배선", () => {
     expect(validateDeemedInput(form())).toBeNull();
   });
 
-  it("⑫ 공제액이 있는데 분리과세면 거부", () => {
+  it("⑫ 2020 배당에 분리과세면 거부", () => {
     const body = JSON.parse(JSON.stringify(buildDeemedGiftInput(form())));
     body.incomeTaxMode = "separate";
     body.separateIncomeTax = 1;
