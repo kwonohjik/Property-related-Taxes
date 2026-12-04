@@ -611,8 +611,13 @@ export interface PublicInterestPenaltyInput {
      * 참이면 §78⑨3호 가산세율이 10% → **200%**가 된다 — 2024.1.1. 이후 부과사유 발생분만.
      */
     isClauseGaCorp: boolean;
-    /** 직접 공익목적사업에 사용한 금액 (원) — 상증령 §38⑲. */
+    /** 직접 공익목적사업에 사용한 금액 (원) — 상증령 §38⑲. 해당 사업연도분. */
     usedAmount: number;
+    /**
+     * 사용실적을 5년 평균으로도 계산할 때만 — 직전 4개 사업연도의 사용액 (원) [1년 전 … 4년 전].
+     * 공익목적사업 개시 후 5년이 지난 경우, 2024-01-01 이후 개시한 사업연도부터(상증령 §38⑲).
+     */
+    priorUsedForAverage?: number[];
   };
 }
 
@@ -677,6 +682,8 @@ export interface PublicInterestPenaltyResult {
     rateNumer: number;
     /** 가산세율 — 10 또는 200 (%). */
     penaltyRatePercent: number;
+    /** 5년 평균을 적용한 경우. `used`는 해당 사업연도 사용액과 `average` 중 큰 금액이다 */
+    fiveYear?: { currentUsed: number; priorUsed: number[]; average: number };
   };
   /** §78⑨ 후단 택일 결과 — 1호·3호 중 더 큰 쪽. */
   clause1And3Applied: "clause1" | "clause3" | "none";

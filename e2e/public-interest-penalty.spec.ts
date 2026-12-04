@@ -50,6 +50,27 @@ async function fillMandatory(page: Page, year = "2024") {
 }
 
 test.describe("공익법인 사후관리 가산세 (§78⑨)", () => {
+  test("PN-E2E-13: 3호 5년 평균 — 평균 5,600만이 당해 4천만보다 커 가산세 440만", async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await fillMandatory(page);
+    await page.getByRole("switch", { name: /5년 평균으로도 계산/ }).click();
+    await expect(page.getByTestId("pn-missing")).toContainText("1년 전 사업연도 사용액");
+    for (const i of [1, 2, 3, 4]) await page.getByTestId(`pn-md-prior-${i}`).fill("60000000");
+    await calculate(page);
+
+    await expect(page.getByTestId("pn-total-penalty")).toHaveText(/4,400,000/);
+    await expect(page.getByTestId("pn-result")).toContainText("3호 5년 평균 사용실적");
+  });
+
+  test("PN-E2E-14: 2023 개시 사업연도에는 5년 평균 선택지가 없다", async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await fillMandatory(page, "2023");
+    await expect(page.getByTestId("pn-md-five-year-unavailable")).toBeVisible();
+    await expect(page.getByRole("switch", { name: /5년 평균으로도 계산/ })).toHaveCount(0);
+  });
+
   test("PN-E2E-1: 3호 — 100억 × 1% = 1억 기준, 사용 4천만 → 6천만 × 10%", async ({ page }) => {
     test.setTimeout(90_000);
     await open(page);
@@ -208,5 +229,16 @@ test.describe("공익법인 사후관리 가산세 (§78⑨)", () => {
     await calculate(page);
     await expect(page.getByTestId("pn-total-penalty")).toHaveText("6,000,000");
     await expect(page.getByTestId("pn-result").getByText(/종전 규정\(10%\)을 적용했습니다/).first()).toBeVisible();
+  });
+
+  test("PN-E2E-12: 안내 문구의 강조는 별표가 아니라 굵은 글씨로 보인다", async ({ page }) => {
+    test.setTimeout(90_000);
+    await open(page);
+    await fillMandatory(page);
+    await calculate(page);
+
+    const resultBox = page.getByTestId("pn-result");
+    await expect(resultBox.locator("strong", { hasText: "증여세" }).first()).toBeVisible();
+    await expect(resultBox).not.toContainText("**");
   });
 });

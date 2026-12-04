@@ -25,6 +25,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywords: ["100분의 80에 상당하는 금액", "법 제78조제9항에 따른 가산세를 뺀 금액을 말한다", "직전 4과세기간 또는 사업연도와의 5년간의 평균금액"],
     keywordMode: "ALL",
   },
+  // ── 공익법인 의무지출 사용실적 5년 평균(§38⑲) — KoreanLaw MST 290845 실독(2026-12-04) ──
+  {
+    id: "INH_DECREE.PUBLIC_INTEREST_MANDATORY_AVERAGE",
+    citation: "상증령 §38",
+    keywords: ["공익법인등이 해당 공익목적사업 개시 후 5년이 지난 경우", "직전 4개 과세기간 또는 사업연도의 5년간 평균금액을 기준으로 계산할 수 있다"],
+    keywordMode: "ALL",
+  },
   // ── 재산취득자금 등의 증여추정 — KoreanLaw MST 290845 실독(2026-12-03) ──
   {
     id: "INH.GIFT_PRESUMED_ACQUISITION_FUND_DECREE",

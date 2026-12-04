@@ -134,7 +134,7 @@ export function GiftRowEditor({
    *   donor + 증여재산가액에서 §53 관계 도출 → 단순 1건 ⑤·⑦ 추정값을 실제 store에 반영.
    *   표시 fallback이 아니라 store commit이라야 validate(동일그룹 ⑤·⑦ 필수)를 통과한다.
    *   게이트: 증여세 모드 + 미터치 + 비특례 + donor·가액 존재 (buildPriorBaseTaxPrefillPatch).
-   *   공제 이하 회차도 0으로 채우고 `baseTaxPrefilled` 표시 — ⑧이 앞 회차 합산·과거 한도·미성년 회차면
+   *   공제 이하 회차도 0으로 채우고 `baseTaxPrefilled` 표시 — ⑧이 앞 회차 합산·2000.1.1. 전·미성년 회차면
    *   신고서 값 입력을 요구한다(`lib/calc/gift-prior-prefill-gate.ts`).
    *   명의신탁 일반 스트림은 추정하지 않는다 — 추정값은 §53 공제를 뺀 현행 세율 단건값이라 누적 ⑤·⑦이 아니다.
    */

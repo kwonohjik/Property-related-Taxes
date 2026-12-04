@@ -1,5 +1,5 @@
 /**
- * 사전증여 ⑤·⑦ 자동 채움 — 다회차·과거 한도·미성년 회차 차단 anchor
+ * 사전증여 ⑤·⑦ 자동 채움 — 다회차·2000.1.1. 전·미성년 회차 차단 anchor
  * 계획: docs/00-pm/gift-prior-round-prefill-multi-round.plan.md (Q-1 = A 차단, Q-2 = 0 채움 포함)
  *
  * 교재 「농지를 재차 증여한 경우 감면세액」(재재산-1454): 부 → 자녀
@@ -124,22 +124,74 @@ describe("앞 회차 조건 경계", () => {
   });
 });
 
-describe("과거 §53 한도 시기·미성년 회차", () => {
-  it("C8: 2013 부 단독 회차 자동 채움 → 차단 (직계존속 2014.1.1. 전 3천만원)", () => {
-    const form = makeForm([prefilled("2013-06-30", 40_000_000)], { giftDate: "2016-07-01" });
-    expect(validateStep(2, form)).toContain("2014.1.1.");
+describe("과거 §53 한도 시기 회차 — 증여일의 한도로 추정하므로 2000.1.1. 이후는 통과 (사용자 결정 2026-12-04)", () => {
+  // [증여일, 금액, 증여자, ⑤, ⑦] — ⑤ = 금액 − 그 증여일의 §53 한도, ⑦ = ⑤ × 10%
+  const rows: Array<[string, number, GiftDonorRelation, number, number, string]> = [
+    ["2013-06-30", 40_000_000, "father", 10_000_000, 1_000_000, "2016-07-01"], // C8 직계존속 3천만원
+    ["2015-06-30", 8_000_000, "other_relative", 3_000_000, 300_000, "2020-07-01"], // C9 기타친족 500만원
+    ["2007-06-30", 400_000_000, "spouse", 100_000_000, 10_000_000, "2016-07-01"], // C15 배우자 3억원
+    ["2000-01-01", 40_000_000, "father", 10_000_000, 1_000_000, "2008-07-01"], // 세율 경계일
+  ];
+
+  it.each(rows)("%s %i원 → ⑤·⑦ 자동 채움 통과", (date, amount, donor, base, tax, giftDate) => {
+    const row = prefilled(date, amount, donor);
+    expect(row).toMatchObject({ giftTaxBase: base, computedTax: tax, baseTaxPrefilled: true });
+    expect(validateStep(2, makeForm([row], { giftDate, donor }))).toBeNull();
   });
 
-  it("C9: 2015 기타친족 단독 회차 → 차단 (2016.1.1. 전 500만원)", () => {
-    const form = makeForm([prefilled("2015-06-30", 8_000_000, "other_relative")], { giftDate: "2020-07-01", donor: "other_relative" });
-    expect(validateStep(2, form)).toContain("2016.1.1.");
+  it.each([
+    ["father", 60_000_000],
+    ["other", 10_000_000], // 비친족(공제 없음)도 세율은 같은 시기 조건
+  ] as const)("1999.12.31. %s 회차 → 차단 (§26 세율 2000.1.1. 개정 전)", (donor, amount) => {
+    const form = makeForm([prefilled("1999-12-31", amount, donor)], { giftDate: "2008-07-01", donor });
+    expect(validateStep(2, form)).toContain("2000.1.1.");
   });
 
-  it("C15: 배우자 2007 회차 → 차단 (2008.1.1. 전 3억원)", () => {
-    const form = makeForm([prefilled("2007-06-30", 400_000_000, "spouse")], { giftDate: "2016-07-01", donor: "spouse" });
-    expect(validateStep(2, form)).toContain("2008.1.1.");
+  it("2014 전은 직계존속·직계비속이 같은 호 — 앞 직계존속 회차가 있는 2012 직계비속 회차는 차단", () => {
+    const form = makeForm(
+      [prefilled("2010-01-01", 20_000_000, "father"), prefilled("2012-01-01", 50_000_000, "lineal_descendant")],
+      { giftDate: "2018-07-01" },
+    );
+    expect(validateStep(2, form)).toContain("사전증여 2");
   });
 
+  it("2014 이후 직계비속 회차는 앞 직계존속 회차와 다른 호 → 통과", () => {
+    const form = makeForm(
+      [prefilled("2012-01-01", 20_000_000, "father"), prefilled("2017-01-01", 60_000_000, "lineal_descendant")],
+      { giftDate: "2018-07-01" },
+    );
+    expect(validateStep(2, form)).toBeNull();
+  });
+
+  it("저장된 자동 채움 값이 증여일 기준 추정과 다르면 차단 (현행 한도로 채워 둔 이력)", () => {
+    const stale: PriorGift = { ...prefilled("2013-06-30", 40_000_000), giftTaxBase: 0, computedTax: 0 };
+    expect(validateStep(2, makeForm([stale], { giftDate: "2016-07-01" }))).toContain("다시");
+  });
+
+  it("2012 직계존속 회차 당시 미성년 → 당시 한도로 안내하고 차단", () => {
+    const form = makeForm([prefilled("2012-01-01", 40_000_000)], {
+      giftDate: "2018-07-01",
+      doneeResidentNumber: "980301-1000000",
+    });
+    const msg = validateStep(2, form);
+    expect(msg).toContain("1,500만원");
+    expect(msg).toContain("3,000만원");
+  });
+});
+
+describe("§55② 과세최저한 — 2004.1.1. 전 증여는 20만원 미만 (법률 제7010호 부칙 §2)", () => {
+  it("과세표준 30만원: 2003.12.31. → ⑦ 30,000 · 2004.1.1. → ⑦ 0", () => {
+    expect(prefilled("2003-12-31", 30_300_000)).toMatchObject({ giftTaxBase: 300_000, computedTax: 30_000 });
+    expect(prefilled("2004-01-01", 30_300_000)).toMatchObject({ giftTaxBase: 300_000, computedTax: 0 });
+  });
+
+  it("과세표준 20만원 경계: 199,999 → 0 · 200,000 → 20,000", () => {
+    expect(prefilled("2002-01-01", 30_199_999).computedTax).toBe(0);
+    expect(prefilled("2002-01-01", 30_200_000).computedTax).toBe(20_000);
+  });
+});
+
+describe("미성년 회차", () => {
   it("C13: 직계존속 회차 당시 미성년(주민등록번호 판정) → 차단", () => {
     // 2005.3.1. 출생 → 2020.1.1.에 만 14세(미성년), 금번 2024.5.1.에 만 19세(성년)
     const form = makeForm([prefilled("2020-01-01", 30_000_000)], {

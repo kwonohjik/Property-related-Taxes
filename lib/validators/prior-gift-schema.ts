@@ -99,7 +99,7 @@ export const priorGiftSchema = z
     farmlandReductionApplied: z.boolean().optional(),
     /** 그 회차 감면받은 증여세액 — farmlandReductionApplied=true 시 필수(client validate ⑧) */
     farmlandReductionAmount: z.number().nonnegative().optional(),
-    /** §71⑥ 그 회차 농지 과세부분(㉯) — 설정 시 §47② 합산에 giftAmount 대신 사용 (감면농지 prior) */
+    /** 조특법 §71⑦(2022.12.31.까지 ⑥) 그 회차 농지 과세부분(㉯) — 설정 시 §47② 합산에 giftAmount 대신 사용 (감면농지 prior) */
     farmlandTaxablePortion: z.number().nonnegative().optional(),
     /**
      * 그 회차 증여자 사망일 — 재산-58·서일46014-11750. 금번 증여일 전 사망 시 §47② 합산 제외.
