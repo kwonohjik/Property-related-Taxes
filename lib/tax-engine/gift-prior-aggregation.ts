@@ -149,6 +149,11 @@ export interface PriorAggregationResult {
    */
   nonParentLinealAmount: number;
   /**
+   * nonParentLinealAmount 중 2016.1.1. 전에 받은 회차 ① 합계 — 상증령 부칙(제26960호) §9.
+   * §57 40% 대상이어도 이 부분은 30%로 계산한다. 그룹 B 아니면 0.
+   */
+  nonParentLinealPre2016Amount: number;
+  /**
    * §47② 1천만원 미달로 합산에서 빠진 동일인 회차들의 증여재산가액 합 (echo — 산식 불변).
    * 합산은 안 되지만 §53 후단 「10년 이내에 공제받은 금액」에는 들어간다 —
    * 그 회차의 공제는 엔진이 모르므로 ⑧이 「10년 내 기사용 공제」 입력을 요구하는 근거.
@@ -365,6 +370,12 @@ export function aggregatePriorGiftsForGift(
   );
   const nonParentLinealAmount =
     getDonorGroup(currentDonor) === "B" ? totalAmount : 0;
+  const nonParentLinealPre2016Amount =
+    getDonorGroup(currentDonor) === "B"
+      ? matched
+          .filter((p) => p.giftDate < "2016-01-01")
+          .reduce((s, p) => s + priorAggregatedValue(p), 0)
+      : 0;
 
   const breakdown: CalculationStep[] = matched.map((p) => ({
     label:
@@ -390,6 +401,7 @@ export function aggregatePriorGiftsForGift(
     priorAddedTaxBase,
     totalAdditionalSurcharge,
     nonParentLinealAmount,
+    nonParentLinealPre2016Amount,
     belowThresholdExcludedAmount,
     otherGroupPriorGifts,
     deceasedExcludedPriorGifts,

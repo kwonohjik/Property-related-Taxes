@@ -173,6 +173,7 @@ export function calcAggregationExcludedStream(
     grossValue,
     emptyPrior,
     taxBase,
+    input.giftDate,
     input.isSubstituteGift,
   );
   breakdown.push(...surchargeResult.breakdown);

@@ -342,6 +342,7 @@ export function calcGiftTaxTwoStream(
     effectiveOrdinaryGrossValue,
     priorAggregation,
     ordinaryTaxBase,
+    input.giftDate,
     input.isSubstituteGift,
   );
   allBreakdown.push(...surchargeResult.breakdown);

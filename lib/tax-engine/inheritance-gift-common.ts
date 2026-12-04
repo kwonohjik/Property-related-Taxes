@@ -264,7 +264,13 @@ export function calcGenerationSkipSurcharge(
  * @param currentGiftValue 금번 증여재산가액 ① (할증율 40% 판정 기준)
  * @param priorAggregation 사전증여 합산 결과
  * @param aggregatedTaxBase 금번 합산과세표준 ⑤
+ * @param giftDate 금번 증여일 (YYYY-MM-DD) — 40% 시행일·§46의3① 시행일·부칙 §9 판정
  * @param isSubstituteGift §57① 단서 — 최근친 직계비속 사망 시 할증 배제 여부
+ *
+ * 40% (상증법 §57① 괄호, 2016.1.1. 이후 증여분 — 법률 제13557호 부칙 §2):
+ *   미성년 + 증여재산가액 20억 초과. 2016.2.5. 이후 증여는 그 가액에 §47② 가산분을 포함한다(상증령 §46의3①).
+ *   2016.1.1.~2.4. 증여는 §46의3① 시행 전이라 금번 증여분만으로 판정한다.
+ *   40%여도 2016.1.1. 전 증여분은 30%로 안분 계산한다(상증령 부칙(제26960호) §9 · 법령해석과-3102).
  */
 export function calcGiftGenerationSkipSurchargeWithLimit(
   computedTax: number,
@@ -273,6 +279,7 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
   currentGiftValue: number,
   priorAggregation: PriorAggregationResult,
   aggregatedTaxBase: number,
+  giftDate: string,
   isSubstituteGift?: boolean,
 ): {
   detail: GenerationSkipSurchargeDetail | null;
@@ -301,29 +308,48 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
   }
 
   const SURCHARGE_THRESHOLD_FOR_40 = 2_000_000_000;
-  const surchargeRate =
-    isMinorDonee && currentGiftValue > SURCHARGE_THRESHOLD_FOR_40 ? 0.4 : 0.3;
-
   // 비율 분자: 부모 제외 직계존속 ① 누계 + 현 회차 ① (donorGroup="B" 이므로 현 회차 ① 전체 포함)
   const nonParentLinealTotal =
     priorAggregation.nonParentLinealAmount + currentGiftValue;
   const totalGiftAmount = priorAggregation.totalAmount + currentGiftValue;
+  const thresholdValue =
+    giftDate >= "2016-02-05" ? totalGiftAmount : currentGiftValue;
+  const surchargeRate =
+    isMinorDonee &&
+    giftDate >= "2016-01-01" &&
+    thresholdValue > SURCHARGE_THRESHOLD_FOR_40
+      ? 0.4
+      : 0.3;
   const ratio = totalGiftAmount === 0 ? 0 : nonParentLinealTotal / totalGiftAmount; // 표시(⑧ 라벨·detail)용
   const surchargeRateTenths = Math.round(surchargeRate * 10); // 0.3 → 3, 0.4 → 4
 
   // ⑧ 단일 floor — ⑩과 동일하게 할증율 정수(×10) + safeMultiplyThenDivide BigInt 경로.
   //   종전 float 곱(computedTax × ratio × rate)은 큰 값에서 1원 미달 가능·⑩과 방식 불일치 (P-12).
   //   floor(computedTax × 비부모직계 / 전체 × rate) = safeMultiplyThenDivide(computedTax×tenths, 비부모직계, 전체×10).
-  const surchargeBase =
+  //   40%인데 2016.1.1. 전 증여분이 있으면 그 부분만 30% — 두 부분을 각각 절사해 더한다(부칙 §9).
+  const pre2016Amount =
+    surchargeRate === 0.4 ? priorAggregation.nonParentLinealPre2016Amount : 0;
+  const portion = (amount: number, tenths: number) =>
     totalGiftAmount === 0
       ? 0
-      : safeMultiplyThenDivide(
-          computedTax * surchargeRateTenths,
-          nonParentLinealTotal,
-          totalGiftAmount * 10,
-        );
+      : safeMultiplyThenDivide(computedTax * tenths, amount, totalGiftAmount * 10);
+  const pre2016Split =
+    pre2016Amount > 0
+      ? {
+          pre2016Amount,
+          laterAmount: nonParentLinealTotal - pre2016Amount,
+          totalAmount: totalGiftAmount,
+          pre2016Surcharge: portion(pre2016Amount, 3),
+          laterSurcharge: portion(nonParentLinealTotal - pre2016Amount, 4),
+        }
+      : undefined;
+  const surchargeBase = pre2016Split
+    ? pre2016Split.pre2016Surcharge + pre2016Split.laterSurcharge
+    : portion(nonParentLinealTotal, surchargeRateTenths);
 
   // ⑩ 한도 = ⑦ × ⑤_prior / ⑤ × 할증율 (단일 floor)
+  //   부칙 §9 분리 때도 할증율은 surchargeRate(40%) 그대로 — 2016.2.5. 이후 한도식 적용 여부 자체가 확인 필요라
+  //   종전 동작을 바꾸지 않는다(legal-codes GENERATION_SKIP_LIMIT_FORMULA 주석).
   // 곱셈이 MAX_SAFE_INTEGER 초과 가능 → 할증율을 정수 분자(×10)로 올려
   // safeMultiplyThenDivide BigInt 경로에서 단일 floor 의미 보존
   const surchargeCreditLimit =
@@ -353,14 +379,25 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
     priorSurchargeCredit,
     additionalSurcharge,
     totalComputedTaxWithSurcharge: computedTax + additionalSurcharge,
+    ...(pre2016Split ? { pre2016Split } : {}),
   };
 
   const breakdown: CalculationStep[] = [
-    {
-      label: `⑧ 할증과세 (⑦ × ${(ratio * 100).toFixed(0)}% × ${surchargeRate * 100}%)`,
-      amount: surchargeBase,
-      lawRef: GIFT.GENERATION_SKIP,
-    },
+    pre2016Split
+      ? {
+          label: "⑧ 할증과세 (2016.1.1. 전 증여분 30% + 그 밖의 증여분 40%)",
+          amount: surchargeBase,
+          lawRef: GIFT.SURCHARGE_MINOR_PRE2016_ADDENDA,
+          note: `${pre2016Split.pre2016Surcharge.toLocaleString()} + ${pre2016Split.laterSurcharge.toLocaleString()}`,
+        }
+      : {
+          label: `⑧ 할증과세 (⑦ × ${(ratio * 100).toFixed(0)}% × ${surchargeRate * 100}%)`,
+          amount: surchargeBase,
+          lawRef:
+            surchargeRate === 0.4 && giftDate >= "2016-02-05" && thresholdValue > currentGiftValue
+              ? GIFT.SURCHARGE_MINOR_AGGREGATED_VALUE
+              : GIFT.GENERATION_SKIP,
+        },
     {
       label: "⑨ 누적 기할증과세액 (Σ⑫_prior)",
       amount: priorAggregation.totalAdditionalSurcharge,
