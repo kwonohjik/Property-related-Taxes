@@ -4,6 +4,7 @@
  */
 
 import { refineHouseFootprintExtension } from "./transfer-tax-schema-house-extension";
+import { refineMixedUseHouseExtension } from "./transfer-tax-schema-house-extension";
 import { z } from "zod";
 import { isPhdEligible } from "@/lib/calc/phd-eligibility";
 import { decedentOrderBasisDate } from "@/lib/calc/decedent-order-basis";
@@ -118,7 +119,14 @@ export function addPropertyRefines(
     /** 이월과세(§97의2) — PHD 게이트 비교일 = 증여자 취득일 */
     carryoverTaxation?: { donorAcquisitionDate?: string; donorBuilt?: DonorBuiltWire } | null;
     /** 겸용주택 PHD — mixedUse.preHousingDisclosure 위치 (동일 §164⑦ 게이트 적용) */
-    mixedUse?: { preHousingDisclosure?: { firstDisclosureDate?: string } | null };
+    mixedUse?: {
+      preHousingDisclosure?: { firstDisclosureDate?: string } | null;
+      /** 주택 부분 증축(`refineMixedUseHouseExtension`) */
+      houseExtension?: { extensionDate: string; preExtensionResidentialFloorArea: number; preExtensionFootprintArea: number } | null;
+      residentialFloorArea?: number;
+      buildingFootprintArea?: number;
+      buildingAcquisitionDate?: string;
+    };
     /** ⑩ 상업용건물·오피스텔 환산취득가 서브객체 — era별 필수 필드 검증 */
     commercialBuildingValuation?: Record<string, unknown> | null;
     /** ⑩ 상속·증여 상가 §163⑨2호 최초고시일 범위 — 상속 서브객체 */
@@ -157,6 +165,7 @@ export function addPropertyRefines(
 ) {
   refineTemporaryTwoHouseCross(data, ctx);
   refineHouseFootprintExtension(data, ctx);
+  refineMixedUseHouseExtension(data, ctx);
   // 보유 주택 명부 — 상속주택이면 상속개시일 (⑧ `transfer-tax-validate.ts` 명부 검증·
   // `one-house-exemption-validate.ts`와 같은 조건). 비우면 엔진이 「상속 당시 보유」로 읽어
   // 주택 수·비과세 판정이 바뀌었다(`inheritance-general-house-era.ts` — 2026-09-30).

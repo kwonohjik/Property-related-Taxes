@@ -10,6 +10,8 @@ import { highValueExcessLandTaxableGain } from "./high-value-excess-land";
 import { applyFairMarketRatio } from "./tax-utils"; // 장특 공제율 × 차익 — double 공제율(0.68 등)의 1원 과소 방지(일반 경로 `applyLthdRate`와 같은 leaf)
 import { calculateProration } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
+import { houseExtensionLandGain } from "./house-extension-land";
+import type { HouseExtensionLandArea } from "./house-extension-land";
 import { getHousingMultiplier } from "./non-business-land/urban-area";
 import { resolveAppurtenantLandLthdRate, resolveAppurtenantLthdNoticeBasis } from "./appurtenant-land-lthd-rate";
 import {
@@ -296,6 +298,11 @@ export function buildHousingPart(
    * 건물분·표2 대상 판정(`table2ResidenceYears`)에는 쓰지 않는다. `cap`은 직접 입력 상한 사실 — 공제율이 실제로 바뀔 때만 echo한다.
    */
   landResidence?: { years: number; applies?: boolean; cap?: { directMonths: number; cappedMonths: number; landHoldingMonths: number } },
+  /**
+   * 주택 부분 증축으로 늘어난 한도 내 주택부수토지(보유요건 미만 확정분 — 오케스트레이터가 판정). 그 몫은 안분 전에 떼어 전액 과세한다
+   * (1단계 `applyHousingLandExclusions` ①′와 같은 처리 · Q-6 a). 장특 공제율은 토지분 종전 공제율 그대로다(Q-7 a).
+   */
+  extensionLand?: HouseExtensionLandArea,
 ): MixedUseHousingPart {
   // 주택분에 걸리는 §95② 배제 사유 합집합 — 아래 4개 calcLongTermRate 호출의 단일 소스.
   const housingLthdExcluded = isUnregistered || surchargeLthdExcluded;
@@ -386,9 +393,14 @@ export function buildHousingPart(
   const proratePart = (gain: number) => prorateTaxable(gain, proratio);
   const rulingApplies =
     nonBusinessTransferredGain !== 0 && isOneHouseExempt && !isExempt && !laterLandExemptExcluded;
-  const proratedLandGain = rulingApplies
-    ? highValueExcessLandTaxableGain({ landGain: gainSplit.landGain, excessGain: nonBusinessTransferredGain, prorate: proratePart })
-    : prorateTaxable(housingLandGainAfterNB, landProratio);
+  // 증축 증가분 — 한도 내 토지분 중 늘어난 면적의 몫을 떼어 전액 과세하고, «전체 부수토지»(회신 산식)에서도 뺀다. 없으면 0이라 종전과 같다.
+  const extGain = extensionLand ? houseExtensionLandGain(housingLandGainAfterNB, extensionLand) : 0;
+  const wholeLandGain = housingLandGainAfterNB - extGain + nonBusinessTransferredGain;
+  const proratedLandGain =
+    extGain +
+    (rulingApplies
+      ? highValueExcessLandTaxableGain({ landGain: wholeLandGain, excessGain: nonBusinessTransferredGain, prorate: proratePart })
+      : prorateTaxable(housingLandGainAfterNB - extGain, landProratio));
   const proratedBuildingGain = prorateTaxable(gainSplit.buildingGain, proratio);
   const proratedTaxableGain = proratedLandGain + proratedBuildingGain;
 
@@ -495,12 +507,13 @@ export function buildHousingPart(
     ...(gainSplit.housingStdSplit ? { housingStdSplit: gainSplit.housingStdSplit } : {}),
     isExempt,
     ...(laterLandExemptExcluded ? { laterLandExemptExcluded: true as const } : {}),
+    ...(extensionLand ? { extensionLandPart: { addedArea: extensionLand.addedArea, withinLimitArea: extensionLand.withinLimitArea, gain: extGain } } : {}),
     // 재산세제과-915 회신 방식 echo — 결과 화면·신고서가 산식을 다시 만들지 않고 이 값을 읽는다(세액 불변).
     ...(rulingApplies
       ? {
           highValueExcessRuling: {
-            wholeLandGain: gainSplit.landGain,
-            wholeLandProrated: proratePart(gainSplit.landGain),
+            wholeLandGain,
+            wholeLandProrated: proratePart(wholeLandGain),
             landTaxableGain: proratedLandGain,
             buildingTaxableGain: proratedBuildingGain,
             landLongTermDeduction: landDeductionAmount,
@@ -630,19 +643,28 @@ export function exemptCommercialPartAsHouse(
    * §154③은 「법 제89조제1항제3호를 적용할 때」 주택으로 보는 규정이다.
    */
   laterLandExemptExcluded = false,
+  /**
+   * 주택 부분 증축으로 늘어난 한도 내 주택부수토지(Q-11 a) — 상가 부분 토지 중 그 몫(배율 초과 몫을 뺀 토지분 × 늘어난 면적 ÷ 한도 내 면적)은
+   * 비과세 대상이 아니라 과세하고, 장기보유특별공제는 그 상가 토지분의 종전 공제율이다(Q-7 a — 기산 해석례 미확인).
+   */
+  extensionLand?: HouseExtensionLandArea,
 ): { part: MixedUseCommercialPart; nonBusinessTransferredGain: number } {
   // 토지 차손이면 배율 초과 몫도 차손이다 — 주택 부분 ①(`buildHousingPart`)과 같이 부호 그대로 옮긴다(비사업용 토지는 비과세 대상이 아니라
   //   과세분 차손 — 계획서 p3 §1). 비과세인 나머지 토지분 차손은 통산하지 않는다(0 — 상속증여세과-209). G-3이면 나머지 토지분도 비과세 대상이
   //   아니라 차손 그대로 둔다.
   const nonBusinessTransferredGain = Math.floor(part.landTransferGain * nonBizRatio);
-  const landIncomeAmount = laterLandExemptExcluded ? part.landTransferGain - nonBusinessTransferredGain : 0;
+  const extGain = !laterLandExemptExcluded && extensionLand ? houseExtensionLandGain(part.landTransferGain - nonBusinessTransferredGain, extensionLand) : 0;
+  const extRate = extGain > 0 ? (part.partLthd?.land.longTermRate ?? 0) : 0;
+  const extDeduction = applyFairMarketRatio(Math.max(extGain, 0), extRate);
+  const landIncomeAmount = laterLandExemptExcluded ? part.landTransferGain - nonBusinessTransferredGain : extGain - extDeduction;
   return {
     part: {
       ...part,
       landIncomeAmount,
       buildingIncomeAmount: 0,
-      longTermDeductionRate: 0,
-      longTermDeductionAmount: 0,
+      longTermDeductionRate: extRate,
+      longTermDeductionAmount: extDeduction,
+      ...(extensionLand && !laterLandExemptExcluded ? { extensionLandGain: extGain } : {}),
       // 위 스프레드가 실어 온 상가 파트 장특 echo는 더 이상 사실이 아니다(장특 0) — 남기지 않는다. 신고서는 이 경우 자체 분기를 쓴다.
       partLthd: undefined,
       incomeAmount: landIncomeAmount,

@@ -6,6 +6,7 @@
 import type { MixedUseSaleSplitFields } from "@/lib/tax-engine/types/transfer-mixed-use-sale-split.types";
 import { hasMixedBuildingExtras, hasMixedSaleSplitInput, mixedSaleSplitBlockedReason } from "@/lib/tax-engine/mixed-use-sale-split";
 import { z } from "zod";
+import { mixedUseHouseExtensionSchema } from "./transfer-tax-schema-house-extension";
 import { mixedLandHoldingResidenceIssue } from "@/lib/tax-engine/transfer-land-holding-residence";
 import { isBuildingDayLandPriceRequired } from "@/lib/tax-engine/mixed-use-acq-date";
 import {
@@ -68,6 +69,8 @@ export const mixedUseAssetSchema = z.object({
   residentialFootprintOverride: z.number().nonnegative().optional(),
   landAcquisitionDate: z.string().date(),
   buildingAcquisitionDate: z.string().date(),
+  /** ⑫ 보유 중 주택 부분 증축(계획서 §11) — 교차 검증은 `refineMixedUseHouseExtension`(최상위 `addPropertyRefines` · 양도일 필요). */
+  houseExtension: mixedUseHouseExtensionSchema.optional(),
   transferStandardPrice: mixedUseStandardPriceSchema,
   acquisitionStandardPrice: mixedUseStandardPriceSchema.extend({
     housingPrice: z.number().int().nonnegative().optional(),

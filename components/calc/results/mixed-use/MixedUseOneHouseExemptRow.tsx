@@ -35,10 +35,14 @@ export function MixedUseOneHouseExemptRow({
           : breakdown.calculationRoute.highValueRule === "below_threshold_exempt"
             ? h.laterLandExemptExcluded
               ? "적용 (12억 이하 비과세 — 나중에 취득한 부수토지분은 보유요건 미달로 과세)"
-              : "적용 (12억 이하 비과세)"
+              : h.extensionLandPart
+                ? "적용 (12억 이하 비과세 — 증축으로 늘어난 주택부수토지분은 보유요건 미달로 과세)"
+                : "적용 (12억 이하 비과세)"
             : h.laterLandExemptExcluded
               ? "적용 (12억 초과 안분 과세 — 나중에 취득한 부수토지분은 보유요건 미달로 전액 과세)"
-              : "적용 (12억 초과 안분 과세)"}
+              : h.extensionLandPart
+                ? "적용 (12억 초과 안분 과세 — 증축으로 늘어난 주택부수토지분은 보유요건 미달로 전액 과세)"
+                : "적용 (12억 초과 안분 과세)"}
       </span>
       {/* 비과세 근거 — 일반 주택 결과의 `exemptReason`에 해당(`mixed-use-exempt-basis-row.plan.md`). 엔진 echo 그대로 싣는다. */}
       {breakdown.calculationRoute.highValueRule !== "non_one_house_full_taxation" && h.exemptBasis && (

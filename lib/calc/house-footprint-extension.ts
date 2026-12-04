@@ -4,7 +4,8 @@
  * 칸 노출(⑤) · 필수(⑧) · 전송(④)이 같은 술어를 읽어 «칸이 없는 요구»와 «칸은 있는데 전송 안 함»이 없다. 판정 규칙(늘어난 면적·보유요건)은
  * 엔진 leaf(`lib/tax-engine/house-extension-land.ts`)다 — 여기는 `AssetForm` → 사실 변환뿐이다.
  *
- * 범위(Q-8 a): 일반 주택(겸용 아님)의 첫 자산. 함께 양도 주택 카드·겸용주택은 이 칸을 그리지 않는다(2단계·범위 밖).
+ * 범위(Q-8 a): 일반 주택의 첫 자산(1단계) · 겸용주택 첫 자산(2단계 — `mixedUseExtension*`, 계획서 §11). 함께 양도 주택 카드는 그리지 않는다(범위 밖).
+ * 겸용은 같은 토글·증축일·증축 전 정착면적 칸에 «증축 전 주택 연면적» 칸을 더하고, 전송 위치가 `mixedUse.houseExtension`이다.
  */
 import { houseExtensionSplitAreaM2 } from "@/lib/tax-engine/house-extension-land";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -79,4 +80,50 @@ export function footprintExtensionSplitReason(asset: AssetForm, transferDate: st
     `증축으로 늘어난 부수토지 ${area.toFixed(2)}㎡는 증축일부터 보유요건(「소득세법 시행령」 제154조 제1항)에 못 미쳐 1세대1주택 비과세에서 제외되므로, ` +
     "그 몫을 떼려면 토지·건물 가액을 나눌 기준시가가 필요합니다"
   );
+}
+
+// ── 2단계: 겸용주택 주택 부분 증축(계획서 §11 Q-10 a · Q-11 a) ──
+
+/** ⑤ 겸용 증축 칸을 그리는가 — 주택 · 겸용 · 첫 자산. */
+export function mixedUseExtensionApplicable(asset: AssetForm, isNonPrimary = false): boolean {
+  return !isNonPrimary && asset.assetKind === "housing" && asset.isMixedUseHouse === true;
+}
+
+/** 겸용 증축 축이 살아 있는가 — ⑧ 요구와 ④ 전송의 조건. */
+export function mixedUseExtensionActive(asset: AssetForm, isNonPrimary = false): boolean {
+  return mixedUseExtensionApplicable(asset, isNonPrimary) && asset.hasFootprintExtension === true;
+}
+
+function preResidentialArea(asset: AssetForm): number {
+  return parseFloat(asset.preExtensionResidentialFloorArea) || 0;
+}
+
+/** ④ — 겸용 엔진 `houseExtension`(`buildMixedUsePayload`가 펼친다). 칸이 비면 싣지 않는다(⑧이 먼저 막는다). */
+export function mixedUseExtensionPayload(asset: AssetForm, isNonPrimary = false): object {
+  if (!mixedUseExtensionActive(asset, isNonPrimary) || !asset.footprintExtensionDate || !(preResidentialArea(asset) > 0) || !(preArea(asset) > 0)) return {};
+  return {
+    houseExtension: {
+      extensionDate: asset.footprintExtensionDate,
+      preExtensionResidentialFloorArea: preResidentialArea(asset),
+      preExtensionFootprintArea: preArea(asset),
+    },
+  };
+}
+
+/** ⑧ — 겸용 증축 칸 오류(첫 오류 하나 · ⑫ `refineMixedUseHouseExtension`과 같은 규칙). 현재 면적 칸은 겸용 면적 검증이 먼저 요구한다. */
+export function mixedUseExtensionError(
+  asset: AssetForm,
+  ctx: { transferDate: string | undefined; isNonPrimary?: boolean },
+): { field: keyof AssetForm; message: string } | null {
+  if (!mixedUseExtensionActive(asset, ctx.isNonPrimary)) return null;
+  const residential = parseFloat(asset.residentialFloorArea) || 0;
+  const footprint = parseFloat(asset.buildingFootprintArea) || 0;
+  if (!(preResidentialArea(asset) > 0)) return { field: "preExtensionResidentialFloorArea", message: "증축 전 주택 연면적을 입력하세요" };
+  if (!(preResidentialArea(asset) < residential)) return { field: "preExtensionResidentialFloorArea", message: "증축 전 주택 연면적은 현재(증축 후) 주택 연면적보다 작아야 합니다 — 주택 부분을 늘린 증축만 입력합니다" };
+  if (!(preArea(asset) > 0)) return { field: "preExtensionFootprintArea", message: "증축 전 건물 정착면적을 입력하세요 — 층만 올렸으면 현재 정착면적과 같은 값입니다" };
+  if (preArea(asset) > footprint) return { field: "preExtensionFootprintArea", message: "증축 전 정착면적은 현재(증축 후) 정착면적보다 클 수 없습니다" };
+  if (!asset.footprintExtensionDate) return { field: "footprintExtensionDate", message: "증축 부분 취득일(사용승인일)을 입력하세요" };
+  if (asset.acquisitionDate && asset.footprintExtensionDate < asset.acquisitionDate) return { field: "footprintExtensionDate", message: "증축 부분 취득일은 건물 취득일 이후여야 합니다 — 보유 중 증축만 입력합니다" };
+  if (ctx.transferDate && asset.footprintExtensionDate > ctx.transferDate) return { field: "footprintExtensionDate", message: "증축 부분 취득일은 양도일 이전이어야 합니다" };
+  return null;
 }
