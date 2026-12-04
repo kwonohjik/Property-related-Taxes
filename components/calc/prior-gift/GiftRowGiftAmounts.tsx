@@ -72,7 +72,7 @@ export function GiftRowTaxBaseBlock({
       />
       {gift.baseTaxPrefilled && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
-          🧮 자동 채움 — 이 회차 단독·현행 공제 한도 기준 추정입니다. 앞 회차와 합산 신고했다면 신고서의 ⑤·⑦로 고치세요.
+          🧮 자동 채움 — 이 회차 단독·증여일의 공제 한도 기준 추정입니다. 앞 회차와 합산 신고했다면 신고서의 ⑤·⑦로 고치세요.
         </p>
       )}
 

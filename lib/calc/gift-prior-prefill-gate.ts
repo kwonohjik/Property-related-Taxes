@@ -1,13 +1,15 @@
 /**
  * 증여세 모드 사전증여 ⑤ 합산과세표준·⑦ 산출세액 자동 채움 + 「추정이 틀릴 수 있는 회차」 ⑧ 게이트.
  *
- * 자동 채움은 그 회차 «단독 1건» · «그 증여일의 §53 한도» · «현행 §56 세율» 추정이다(`computePriorGiftBaseTaxPrefill`).
+ * 자동 채움은 그 회차 «단독 1건» · «그 증여일의 §53 한도·§55② 과세최저한» · «현행 §56 세율» 추정이다
+ * (`computePriorGiftBaseTaxPrefill`).
  * 아래 회차는 실제 신고서 ⑤·⑦과 달라질 수 있어, 자동 채움 값이 그대로 남아 있으면 ⑧이 막는다
  * (사용자 결정 2026-12-04 — 추정 대신 신고서 값 입력 요구. 계획: docs/00-pm/gift-prior-round-prefill-multi-round.plan.md).
  *   1. 앞 회차 — 그 회차 증여일 전 10년 이내에 §47 같은 동일인 그룹 또는 §53 같은 호의 다른 회차가 있다
  *      (합산·공제 한도 통산으로 ⑤·⑦이 달라진다. 실측: 교재 재재산-1454 2019 회차 — 차감세액 10,000,000원 과다).
- *   2. 과거 한도 — 그 회차 증여일이 그 §53 구분의 현행 한도 시행일 전.
- *   3. 미성년 — 직계존속 회차인데 그 증여일에 수증자가 미성년(한도 2천만원 — 자동 채움은 성년 5천만원 기준).
+ *   2. 과거 세율 — 그 회차 증여일이 2000.1.1. 전(과거 §53 한도는 추정에 반영하므로 막지 않는다 — 사용자 결정 2026-12-04).
+ *   3. 낡은 값 — 저장된 ⑤·⑦이 지금 산식의 추정과 다르다(종전 산식으로 채워 둔 이력·저장분).
+ *   4. 미성년 — 직계존속 회차인데 그 증여일에 수증자가 미성년(자동 채움은 그 증여일의 성년 한도 기준).
  *
  * ⑧ 전용: `baseTaxPrefilled`는 UI 메타라 ④에서 strip된다(⑫는 볼 수 없다).
  */
@@ -16,27 +18,26 @@ import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { computeAutoMinor } from "@/lib/calc/gift-donee-minor";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
+import { isSameDeductionClause } from "@/lib/tax-engine/deductions/gift-deductions";
+import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { isBefore, parseISO, subYears } from "@/lib/tax-engine/utc-date";
-import type { DonorRelation, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 /**
- * 현행 §53 한도가 시행된 날 (상증법 시행본 대조, KoreanLaw):
- *   배우자 6억 — 2008.1.1.(MST 82362, 직전 3억) · 직계존속 5천만/미성년 2천만 — 2014.1.1.(MST 149360, 직전 3천만/1,500만)
- *   직계비속 5천만·기타친족 1천만 — 2016.1.1.(MST 177183, 직전 3천만·500만). 비친족(none)은 공제 없음 — 시기 무관.
+ * 현행 §56(→§26) 세율표가 시행된 날 — 법률 제6048호 부칙 §1·§2(2000.1.1. 이후 증여분).
+ * 그 전(MST 51687)은 최고구간이 「50억원 초과 45%」였다.
  */
-const CURRENT_LIMIT_SINCE: Record<DonorRelation, string | null> = {
-  spouse: "2008-01-01",
-  lineal_ascendant_adult: "2014-01-01",
-  lineal_ascendant_minor: "2014-01-01",
-  lineal_descendant: "2016-01-01",
-  other_relative: "2016-01-01",
-  none: null,
-};
+const CURRENT_TAX_RATE_FROM = "2000-01-01";
 
-/** 표시용 「2014.1.1.」 */
+/** 표시용 「2000.1.1.」 */
 function dotDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number);
   return `${y}.${m}.${d}.`;
+}
+
+/** 표시용 「1,500만원」 */
+function manWon(amount: number): string {
+  return `${(amount / 10_000).toLocaleString("ko-KR")}만원`;
 }
 
 /**
@@ -81,7 +82,8 @@ export function prefilledPriorRoundIssue(
       if (isBefore(parseISO(p.giftDate), boundary)) return false;
       return (
         isSameDonorGroup(p.donor, g.donor!) ||
-        (pool !== "none" && deriveDonorRelation(p.donor, false) === pool)
+        // §53 같은 호인지는 «이 회차 증여일»의 호 구성이다 — 2014.1.1. 전에는 직계존속·직계비속이 한 호
+        (pool !== "none" && isSameDeductionClause(deriveDonorRelation(p.donor, false), pool, g.giftDate))
       );
     })
     .sort((a, b) => b.giftDate.localeCompare(a.giftDate))[0];
@@ -92,22 +94,28 @@ export function prefilledPriorRoundIssue(
     );
   }
 
-  // 2. 과거 §53 한도 시기
-  const since = CURRENT_LIMIT_SINCE[pool];
-  if (since && g.giftDate < since) {
+  // 2. 현행 세율표 시행 전
+  if (g.giftDate < CURRENT_TAX_RATE_FROM) {
     return (
-      `${label}: ${dotDate(since)} 전 증여라 당시 증여재산공제 한도가 현행과 달라 ` +
-      `자동 채움 값과 실제 ⑤·⑦이 다를 수 있습니다. ${ask} (상증법 §53)`
+      `${label}: ${dotDate(CURRENT_TAX_RATE_FROM)} 전 증여라 당시 세율이 현행과 달라 ` +
+      `자동 채움 값과 실제 ⑤·⑦이 다를 수 있습니다. ${ask} (상증법 §56)`
     );
   }
 
-  // 3. 직계존속 회차 당시 미성년 (자동 채움은 성년 한도 기준)
+  // 3. 지금 산식의 추정과 다른 저장값
+  const fresh = computePriorGiftBaseTaxPrefill(g.donor, g.giftAmount ?? 0, g.giftDate);
+  if (!fresh || fresh.giftTaxBase !== (g.giftTaxBase ?? 0) || fresh.computedTax !== (g.computedTax ?? 0)) {
+    return `${label}: 저장된 자동 채움 값이 증여일 기준 추정과 다릅니다. 증여재산가액을 다시 입력하거나, ${ask}`;
+  }
+
+  // 4. 직계존속 회차 당시 미성년 (자동 채움은 성년 한도 기준)
   if (pool === "lineal_ascendant_adult") {
     const minorThen = computeAutoMinor(donee.residentNumber, g.giftDate) ?? (donee.isMinorNow ? true : null);
     if (minorThen === true) {
+      const { limits } = resolveGiftDeductionRule(g.giftDate);
       return (
-        `${label}: 그 증여일에 수증자가 미성년이라 공제 한도가 2천만원인데 자동 채움 값은 성년 한도(5천만원) 기준입니다. ` +
-        `${ask} (상증법 §53)`
+        `${label}: 그 증여일에 수증자가 미성년이라 공제 한도가 ${manWon(limits.lineal_ascendant_minor)}인데 ` +
+        `자동 채움 값은 성년 한도(${manWon(limits.lineal_ascendant_adult)}) 기준입니다. ${ask} (상증법 §53)`
       );
     }
   }

@@ -44,9 +44,13 @@ function estimateTaxBase(
   return Math.max(0, giftAmount - relationDeduction);
 }
 
-function estimateTax(taxBase: number): number {
-  if (taxBase < 500_000) return 0; // §55 단서 — 과세표준 50만원 미만 비과세
-  return calcInheritanceGiftTax(taxBase); // §56 누진세율 (brackets 기본값 = 현행)
+/** §55② 과세최저한이 50만원이 된 날 — 법률 제7010호 부칙 §2(시행 이후 증여분). 그 전은 20만원 */
+const TAX_BASE_MIN_500K_FROM = "2004-01-01";
+
+function estimateTax(taxBase: number, giftDate: string): number {
+  const minimum = giftDate && giftDate < TAX_BASE_MIN_500K_FROM ? 200_000 : 500_000;
+  if (taxBase < minimum) return 0; // §55② 과세최저한 — 미만이면 부과하지 않음
+  return calcInheritanceGiftTax(taxBase); // §56 누진세율 (brackets 기본값 = 현행 · 2000.1.1.부터 같음)
 }
 
 /** 상속세 사전증여의 `doneeRelation`(피상속인 관점) → §53 관계. 미성년은 반영하지 않는다(성년 기준 추정). */
@@ -78,14 +82,14 @@ export function autoComputeGiftTaxBase(
  * @param giftAmount 증여재산가액 (원)
  * @param doneeRelation 수증자 관계(**피상속인 관점**). undefined(영리법인·비친족 수유자) → 공제 0.
  * @param giftDate 증여일 — §53 한도 기준. 관계가 있는데 비어 있으면 0.
- * @returns 산출세액 (원, 정수). giftAmount ≤ 0 또는 과세표준 < 50만원(§55 단서) → 0.
+ * @returns 산출세액 (원, 정수). giftAmount ≤ 0 또는 과세표준이 §55② 과세최저한 미만 → 0.
  */
 export function autoComputePriorGiftTax(
   giftAmount: number,
   doneeRelation: DonorRelation | undefined,
   giftDate: string,
 ): number {
-  return estimateTax(autoComputeGiftTaxBase(giftAmount, doneeRelation, giftDate));
+  return estimateTax(autoComputeGiftTaxBase(giftAmount, doneeRelation, giftDate), giftDate);
 }
 
 /**
@@ -131,7 +135,7 @@ export function applyCorporateGiftTaxFallback(gifts: PriorGift[]): PriorGift[] {
  *
  * 게이트: donor 미선택·giftAmount ≤ 0·증여일 공란 → null (prefill 안 함).
  * 미성년 직계존속 공제는 성인 기준 추정 — 사용자 수정으로 커버.
- * 그 회차가 또 합산됐거나 과거 세율이면 실제 신고서 ⑤·⑦로 수정 필요(추정값 한계).
+ * 그 회차가 또 합산됐거나 2000.1.1. 전 세율이면 실제 신고서 ⑤·⑦로 수정 필요(⑧ `gift-prior-prefill-gate.ts`).
  *
  * @returns { giftTaxBase, computedTax } 또는 null (게이트 미충족)
  */
@@ -143,7 +147,7 @@ export function computePriorGiftBaseTaxPrefill(
   if (!donor || giftAmount <= 0 || !giftDate) return null;
   // deriveDonorRelation은 이미 수증자 관점 — 다시 뒤집지 않는다.
   const giftTaxBase = estimateTaxBase(giftAmount, deriveDonorRelation(donor, false), giftDate);
-  return { giftTaxBase, computedTax: estimateTax(giftTaxBase) };
+  return { giftTaxBase, computedTax: estimateTax(giftTaxBase, giftDate) };
 }
 
 /** 증여일 규칙이 갈리는 시기의 대표 날짜 — 저장된 값이 «자동 추정값»인지 가리는 데만 쓴다 */

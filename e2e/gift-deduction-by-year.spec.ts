@@ -7,6 +7,7 @@ import type { Page } from "@playwright/test";
 import { fillDateAndVerify } from "./_helpers/tax-flow";
 import { nextSteps } from "./_helpers/tax-flow";
 import { calcAndWaitResult } from "./_helpers/tax-flow";
+import { closePriorGiftModal } from "./_helpers/tax-flow";
 
 const SPOUSE_LABEL = "2002.12.31. 이전 배우자 증여에서 공제받은 금액";
 
@@ -130,5 +131,52 @@ test.describe("연도별 증여재산공제", () => {
     await page.goto("/calc/gift-tax");
     await fillDateAndVerify(page, { year: "1999", month: "12", day: "31" });
     await expect(page.getByTestId("gift-date-floor-notice")).toBeVisible();
+  });
+
+  /** Step0 → Step1(현금) → Step2에서 부(父) 사전증여 1건 입력(⑤·⑦은 자동 채움) */
+  async function addPriorFromFather(
+    page: Page,
+    current: { year: string; month: string; day: string },
+    prior: { year: string; month: string; day: string; amount: string },
+  ) {
+    await toStep3(page, current, "father", "100000000");
+    await page.getByRole("button", { name: "이전 단계로 이동" }).first().click();
+    await page.getByRole("button", { name: /사전증여 추가/ }).click();
+    const dialog = page.getByTestId("prior-gift-edit-dialog");
+    await dialog.getByTestId("gift-prior-donor-select").selectOption("father");
+    await dialog.getByRole("textbox", { name: "연도" }).fill(prior.year);
+    await dialog.getByRole("textbox", { name: "월" }).fill(prior.month);
+    await dialog.getByRole("textbox", { name: "일" }).fill(prior.day);
+    const amount = dialog.getByPlaceholder("금액 입력").first();
+    await amount.fill(prior.amount);
+    await amount.press("Tab");
+    return dialog;
+  }
+
+  test("DY-7: 2013년 사전증여는 당시 한도(3천만)로 자동 채움 → 그대로 계산", async ({ page }) => {
+    test.setTimeout(150_000);
+    const dialog = await addPriorFromFather(
+      page,
+      { year: "2016", month: "7", day: "1" },
+      { year: "2013", month: "6", day: "30", amount: "40000000" },
+    );
+    await expect(dialog.getByTestId("gift-prior-computed-tax")).toHaveValue("1,000,000");
+    await expect(dialog.getByText("증여일의 공제 한도 기준 추정")).toBeVisible();
+    await closePriorGiftModal(page);
+    await nextSteps(page, 1);
+    await calc(page);
+    await expect(cell(page, "㊺")).toContainText("7,200,000");
+  });
+
+  test("DY-8: 1999.12.31. 사전증여의 자동 채움 값은 차단 → 신고서 값 입력 요구", async ({ page }) => {
+    test.setTimeout(150_000);
+    await addPriorFromFather(
+      page,
+      { year: "2008", month: "7", day: "1" },
+      { year: "1999", month: "12", day: "31", amount: "60000000" },
+    );
+    await closePriorGiftModal(page);
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await expect(page.locator("div.text-destructive")).toContainText("2000.1.1. 전 증여라 당시 세율");
   });
 });

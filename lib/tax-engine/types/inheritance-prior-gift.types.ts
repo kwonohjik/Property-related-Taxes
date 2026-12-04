@@ -63,8 +63,8 @@ export interface PriorGift {
    */
   sourceCalculationId?: string;
   /**
-   * 증여세 모드 ⑤·⑦이 자동 채움(단독 1건·현행 §53 한도 추정) 값 그대로 남아 있음 — UI 메타, 엔진은 무시.
-   * 사용자가 ⑤ 또는 ⑦을 직접 고치면 해제. ⑧이 「추정이 틀릴 수 있는 회차」(앞 회차 합산·과거 한도·미성년)를
+   * 증여세 모드 ⑤·⑦이 자동 채움(단독 1건·증여일의 §53 한도 추정) 값 그대로 남아 있음 — UI 메타, 엔진은 무시.
+   * 사용자가 ⑤ 또는 ⑦을 직접 고치면 해제. ⑧이 「추정이 틀릴 수 있는 회차」(앞 회차 합산·2000.1.1. 전·낡은 값·미성년)를
    * 차단하는 근거(`lib/calc/gift-prior-prefill-gate.ts`). ④(`buildGiftTaxInput`)에서 strip.
    */
   baseTaxPrefilled?: boolean;
