@@ -19,11 +19,16 @@ import Link from "next/link";
 
 import { parseAmount, formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { DateInput } from "@/components/ui/date-input";
 import { Button } from "@/components/ui/button";
 import { HomeButton } from "@/components/calc/shared/HomeButton";
 import { PublicInterestStepList } from "@/components/calc/shared/PublicInterestStepList";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
-import { calcPublicInterestPenalty } from "@/lib/tax-engine/deductions/public-interest-penalty";
+import {
+  calcPublicInterestPenalty,
+  clause3PeriodError,
+  isClause3Revised,
+} from "@/lib/tax-engine/deductions/public-interest-penalty";
 import type {
   PublicInterestPenaltyInput,
   PublicInterestPenaltyResult,
@@ -48,17 +53,25 @@ export default function PublicInterestPenaltyPage() {
   const [hasMandatory, setHasMandatory] = useState(false);
   const [assetBase, setAssetBase] = useState("");
   const [mandatoryUsed, setMandatoryUsed] = useState("");
+  const [mandatoryStart, setMandatoryStart] = useState("");
+  const [mandatoryEnd, setMandatoryEnd] = useState("");
   const [exceedsTen, setExceedsTen] = useState(false);
   const [isClauseGa, setIsClauseGa] = useState(false);
 
   const [result, setResult] = useState<PublicInterestPenaltyResult | null>(null);
 
   const operatingMissing = useMemo(() => (hasOperating ? getOperatingMissing(operating) : []), [hasOperating, operating]);
+  const missing = useMemo(() => {
+    const periodError = hasMandatory ? clause3PeriodError(mandatoryStart, mandatoryEnd) : null;
+    return periodError ? [...operatingMissing, periodError] : operatingMissing;
+  }, [hasMandatory, mandatoryStart, mandatoryEnd, operatingMissing]);
+  // 종료일이 정해져야 가목(200%) 여부를 묻는다 — 2024.1.1. 전에는 그 구분이 없었다
+  const clause3Revised = clause3PeriodError(mandatoryStart, mandatoryEnd) === null && isClause3Revised(mandatoryEnd);
 
   const canCalculate = useMemo(() => {
     if (!hasOperating && !hasSale && !hasMandatory) return false;
     // 사용실적은 0도 유효값이라 「비어있지 않음」으로 판정한다.
-    if (operatingMissing.length > 0) return false;
+    if (missing.length > 0) return false;
     if (hasSale && (saleProceeds.trim() === "" || saleUsed1y.trim() === "" || saleUsed2y.trim() === ""))
       return false;
     if (hasMandatory && (assetBase.trim() === "" || mandatoryUsed.trim() === "")) return false;
@@ -67,7 +80,7 @@ export default function PublicInterestPenaltyPage() {
     hasOperating,
     hasSale,
     hasMandatory,
-    operatingMissing,
+    missing,
     saleProceeds,
     saleUsed1y,
     saleUsed2y,
@@ -87,6 +100,8 @@ export default function PublicInterestPenaltyPage() {
         : undefined,
       mandatoryDistribution: hasMandatory
         ? {
+            fiscalYearStart: mandatoryStart,
+            fiscalYearEnd: mandatoryEnd,
             assetBase: parseAmount(assetBase),
             exceedsTenPercentHolding: exceedsTen,
             isClauseGaCorp: isClauseGa,
@@ -174,6 +189,24 @@ export default function PublicInterestPenaltyPage() {
           onCheckedChange={setHasMandatory}
         >
           <div className="space-y-3">
+            {[
+              { id: "pn-md-start", label: "의무지출해야 할 사업연도 개시일", value: mandatoryStart, onChange: setMandatoryStart },
+              { id: "pn-md-end", label: "같은 사업연도 종료일", value: mandatoryEnd, onChange: setMandatoryEnd },
+            ].map((d) => (
+              <div key={d.id} className="space-y-1">
+                <span id={`${d.id}-label`} className="block text-sm font-medium">
+                  {d.label}
+                </span>
+                <DateInput value={d.value} onChange={d.onChange} data-testid={d.id} aria-labelledby={`${d.id}-label`} />
+              </div>
+            ))}
+            <p className="text-caption font-medium" data-testid="pn-md-era">
+              {clause3PeriodError(mandatoryStart, mandatoryEnd) !== null
+                ? "사업연도를 입력하면 적용 규정이 정해집니다. 가산세 부과사유는 종료일에 발생합니다."
+                : clause3Revised
+                  ? "2024.1.1. 이후 종료 — 개정 규정: §48②7호 가목은 200%, 그 밖은 10%입니다."
+                  : "2024.1.1. 전 종료 — 종전 규정: 가목 구분 없이 10%입니다."}
+            </p>
             <AmountField
               label="출연받은 재산의 가액"
               hint="수익용·수익사업용 운용재산의 「총자산가액 − (부채가액 + 당기순이익)」입니다."
@@ -188,6 +221,7 @@ export default function PublicInterestPenaltyPage() {
                 <li>직전 과세기간·사업연도 종료일 현재 재무상태표·운영성과표 기준입니다.</li>
                 <li>직접 공익목적사업용 재산은 제외합니다.</li>
                 <li>보유 3년 이상 5년 미만 상장주식은 직전 3개, 5년 이상은 직전 5개 종료일 평균액으로 합니다.</li>
+                <li>2024.2.29. 개정 전 시행령은 3년 이상 보유 상장주식을 직전 3개 평균으로 했습니다 — 해당 사업연도의 규정을 확인하세요.</li>
               </ul>
             </CollapsibleHintCard>
             <ToggleCard
@@ -198,14 +232,16 @@ export default function PublicInterestPenaltyPage() {
               checked={exceedsTen}
               onCheckedChange={setExceedsTen}
             />
-            <ToggleCard
-              tone="fuchsia"
-              variant="chip"
-              title="§48②7호 가목의 공익법인등 (가산세율 200%)"
-              description="주식등 보유비율이 발행주식총수등의 5%를 초과하는 공익법인등(상증령 §38⑳). 3호 가산세율이 10% → 200%가 됩니다."
-              checked={isClauseGa}
-              onCheckedChange={setIsClauseGa}
-            />
+            {clause3Revised && (
+              <ToggleCard
+                tone="fuchsia"
+                variant="chip"
+                title="§48②7호 가목의 공익법인등 (가산세율 200%)"
+                description="주식등 보유비율이 발행주식총수등의 5%를 초과하는 공익법인등(상증령 §38⑳). 3호 가산세율이 10% → 200%가 됩니다."
+                checked={isClauseGa}
+                onCheckedChange={setIsClauseGa}
+              />
+            )}
             <AmountField
               label="직접 공익목적사업 사용액"
               hint="상증령 §38⑲ — 고유목적사업비로 지출해 손금에 산입한 금액을 포함합니다."
@@ -216,9 +252,9 @@ export default function PublicInterestPenaltyPage() {
           </div>
         </ToggleCard>
 
-        {operatingMissing.length > 0 && (
+        {missing.length > 0 && (
           <ul className="list-disc space-y-0.5 pl-5 text-caption text-rose-700 dark:text-rose-300" data-testid="pn-missing">
-            {operatingMissing.map((m) => (
+            {missing.map((m) => (
               <li key={m}>{m}</li>
             ))}
           </ul>

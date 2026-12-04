@@ -589,6 +589,10 @@ export interface PublicInterestPenaltyInput {
 
   /** §78⑨3호 — 의무지출(§48②7호). 해당 없으면 생략. */
   mandatoryDistribution?: {
+    /** 직접 공익목적사업에 사용해야 할 사업연도의 개시일 (YYYY-MM-DD). 2021-01-01 이후만 계산 */
+    fiscalYearStart: string;
+    /** 같은 사업연도의 종료일 — 가산세 부과사유 발생일. 2024-01-01 이후면 개정 규정(가목 200%) */
+    fiscalYearEnd: string;
     /**
      * 「출연받은 재산의 가액」 (원) — 상증령 §38⑱.
      *
@@ -604,7 +608,7 @@ export interface PublicInterestPenaltyInput {
     exceedsTenPercentHolding: boolean;
     /**
      * §48②7호 **가목**의 공익법인등인가(주식등 보유비율 5% 초과 — 상증령 §38⑳).
-     * 참이면 §78⑨3호 가산세율이 10% → **200%**가 된다.
+     * 참이면 §78⑨3호 가산세율이 10% → **200%**가 된다 — 2024.1.1. 이후 부과사유 발생분만.
      */
     isClauseGaCorp: boolean;
     /** 직접 공익목적사업에 사용한 금액 (원) — 상증령 §38⑲. */
