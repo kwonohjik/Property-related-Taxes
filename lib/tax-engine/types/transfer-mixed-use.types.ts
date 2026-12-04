@@ -1269,6 +1269,11 @@ export interface MixedUseGainBreakdown {
 
   /** 양도가액 안분 결과 */
   apportionment: MixedUseApportionment;
+  /**
+   * 취득가액 총액 안분(법 §100②) echo — 실거래가·감정/매매사례 총액 경로에서만 있다. 결과 카드 산식이 이 값을
+   * 그대로 그린다(종전에는 환산 산식 줄로 떨어져 「취득시 개별주택공시가격 0 (미공시)」가 나왔다). 세액 불변.
+   */
+  acquisitionApportionment?: { totalAcqPrice: number; housingStd: number; commercialStd: number };
   /** 주택부분 결과 */
   housingPart: MixedUseHousingPart;
   /** 상가부분 결과 */
