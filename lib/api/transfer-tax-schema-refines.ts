@@ -3,6 +3,7 @@
  * transfer-tax-schema-sub.ts 800줄 정책에 따라 분리 (2026-05-08).
  */
 
+import { refineHouseFootprintExtension } from "./transfer-tax-schema-house-extension";
 import { z } from "zod";
 import { isPhdEligible } from "@/lib/calc/phd-eligibility";
 import { decedentOrderBasisDate } from "@/lib/calc/decedent-order-basis";
@@ -147,10 +148,15 @@ export function addPropertyRefines(
     householdHousingCount?: number;
     temporaryTwoHouse?: { newAcquisitionDate: string } | null;
     oneHouseExemptionProviso?: { reason?: string } | null;
+    /** 보유 중 수평 증축(`refineHouseFootprintExtension`) */
+    houseFootprintExtension?: { extensionDate: string; preExtensionFootprintArea: number } | null;
+    buildingFootprintArea?: number;
+    appurtenantLandZone?: string;
   },
   ctx: z.RefinementCtx,
 ) {
   refineTemporaryTwoHouseCross(data, ctx);
+  refineHouseFootprintExtension(data, ctx);
   // 보유 주택 명부 — 상속주택이면 상속개시일 (⑧ `transfer-tax-validate.ts` 명부 검증·
   // `one-house-exemption-validate.ts`와 같은 조건). 비우면 엔진이 「상속 당시 보유」로 읽어
   // 주택 수·비과세 판정이 바뀌었다(`inheritance-general-house-era.ts` — 2026-09-30).

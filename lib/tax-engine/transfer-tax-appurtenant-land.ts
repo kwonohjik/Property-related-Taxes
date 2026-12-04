@@ -30,6 +30,7 @@ import { TRANSFER } from "./legal-codes";
 import { appurtenantLandFactsOfInput, housingExcessSplitAppliesToInput } from "./housing-excess-split";
 import type { DeemedBusinessExcess, SplitGainResult } from "./types/transfer-split-gain.types";
 import { highValueExcessLandTaxableGain } from "./high-value-excess-land";
+import { houseExtensionAddedLandArea, houseExtensionLandGain, houseExtensionLandHeldTooShort, type HouseExtensionLandArea } from "./house-extension-land";
 export { highValueExcessLandTaxableGain, allocateUnitExcessShares } from "./high-value-excess-land";
 export { housingExcessAcqContractNotice } from "./housing-excess-acq-contract";
 export {
@@ -227,6 +228,70 @@ export function landCoveredByExpropriationProviso(landAcquisitionDate: Date, cut
 
 function laterLandCoveredByExpropriationProviso(input: TransferTaxInput): boolean {
   return !!input.landAcquisitionDate && landCoveredByExpropriationProviso(input.landAcquisitionDate, expropriationProvisoLandCutoff(input));
+}
+
+/** 증축으로 늘어난 한도 내 부수토지의 비과세 제외 판정 결과(`resolveHouseExtensionLandExclusion`) */
+export interface HouseExtensionLandExclusion extends HouseExtensionLandArea {
+  /** 늘어난 토지를 「주택부수토지로서」 보유하기 시작한 날 = max(증축일, 토지 보유 시작일) */
+  startDate: Date;
+}
+
+/**
+ * 증축 증가분 — 보유 중 수평 증축으로 한도 안에 새로 들어온 토지가 그 날부터 보유요건(영 §154①)에 못 미치면 비과세에서 뺀다.
+ * G-3(토지 전체를 나중에 취득)과 같은 축의 부분 버전이라 같은 게이트(주택 · 건물만 본인 아님 · 부담부증여 아님)와 같은 수용 단서(5A)를 쓴다(Q-5 a).
+ * G-3이 토지 전체를 이미 뺐으면 호출부가 이 판정을 쓰지 않는다. 조정대상지역 거주요건은 걸지 않는다(Q-4 a — 회신이 보유기간만 말한다).
+ */
+export function resolveHouseExtensionLandExclusion(input: TransferTaxInput): HouseExtensionLandExclusion | null {
+  const ext = input.houseFootprintExtension;
+  if (!ext || input.propertyType !== "housing" || input.selfOwns === "building_only") return null;
+  if (input.burdenedGiftDenominator !== undefined) return null;
+  if (input.transferType === "burdened_gift" || input.acquisitionCause === "burdened_gift") return null;
+  const facts = appurtenantLandFactsOfInput(input);
+  const area = houseExtensionAddedLandArea({
+    zone: facts.zone,
+    landAreaM2: facts.landAreaM2,
+    footprintM2: facts.footprintM2,
+    preExtensionFootprintM2: ext.preExtensionFootprintArea,
+    transferDate: input.transferDate,
+  });
+  if (!area) return null;
+  const landStart = laterOfMergeDate(input.landAcquisitionDate ?? input.acquisitionDate, landOnlyHouseholdMergeDate(input));
+  const startDate = ext.extensionDate.getTime() >= landStart.getTime() ? ext.extensionDate : landStart;
+  if (!houseExtensionLandHeldTooShort(startDate, input.transferDate)) return null;
+  if (landCoveredByExpropriationProviso(startDate, expropriationProvisoLandCutoff(input))) return null;
+  return { ...area, startDate };
+}
+
+/** 증축 증가분 제외 사유 문구 — `extGain`은 비과세에서 빠져 전액 과세되는 몫이다. */
+function extensionLandExclusionReason(ext: HouseExtensionLandExclusion, extGain: number, transferDate: Date): string {
+  const held = calculateHoldingPeriod(ext.startDate, transferDate);
+  return (
+    `증축으로 늘어난 부수토지 ${ext.addedArea.toFixed(2)}㎡(한도 내 토지 ${ext.withinLimitArea.toFixed(2)}㎡ 중 — 증축 후 보유 ${held.years}년 ${held.months}개월)는 ` +
+    `「소득세법 시행령」 제154조 제1항 보유요건 미충족으로 1세대1주택 비과세 대상이 아님(국세청 재일46014-165 · 재일46014-1298) — ` +
+    `한도 내 토지분 양도차익 × ${ext.addedArea.toFixed(2)} / ${ext.withinLimitArea.toFixed(2)}(늘어난 면적 / 한도 내 토지 면적, ㎡) = ${extGain.toLocaleString()}을 고가주택 안분 없이 전액 과세`
+  );
+}
+
+/**
+ * 증축 증가분 고지(세액 불변) — 비과세 대상 주택에서 증축 증가분 판정이 성립할 때.
+ * · 뗐으면: 거주요건(Q-4 a)·그 토지분의 세율·장기보유특별공제 기산(Q-7 a)은 해석례를 확인하지 못해 종전대로 계산했다는 사실.
+ * · 못 뗐으면(토지·건물 가액 구분 경로가 없는 조합): 미분리(과소 가능) — 같은 날 취득 초과분 미분리 고지와 같은 처리.
+ */
+export function houseExtensionLandNotice(input: TransferTaxInput, splitDetail: SplitGainResult | undefined, exemptApplies: boolean): string | null {
+  if (!exemptApplies || isLaterAcquiredLandExemptExcluded(input)) return null;
+  const ext = resolveHouseExtensionLandExclusion(input);
+  if (!ext) return null;
+  if (splitDetail?.extensionLandPart) {
+    return (
+      "증축으로 늘어난 부수토지분은 증축일부터 보유요건만 판정했습니다 — 조정대상지역 거주요건을 그 토지분에 따로 거는지, 그 토지분의 세율·장기보유특별공제 " +
+      "보유기간을 증축일부터 계산하는지는 해석례를 확인하지 못해 종전(토지 취득일 기준)대로 계산했습니다 — 확인 필요"
+    );
+  }
+  return (
+    `증축으로 늘어난 부수토지 ${ext.addedArea.toFixed(2)}㎡는 증축 후 보유요건(「소득세법 시행령」 제154조 제1항)에 못 미쳐 비과세 대상이 아니지만, ` +
+    "이 입력 조합(지분·부담부증여·소유자 분리·개별공시지가 최초 고시(1990-08-30) 전 취득[개별주택가격 미공시 환산 제외]·상속·증여 평가·수용·공매·경락 환산 등)은 " +
+    "토지·건물 가액 구분 입력 경로가 없어 그 몫을 분리하지 못했습니다 — 미분리(과소 가능), 확인 필요"
+  );
 }
 
 /**
@@ -437,7 +502,7 @@ export interface HousingLandExclusionResult {
 }
 
 /**
- * 주택 부수토지 중 **1세대1주택 비과세 대상이 아닌 부분**을 분리한다 (G-2 + G-3).
+ * 주택 부수토지 중 **1세대1주택 비과세 대상이 아닌 부분**을 분리한다 (G-2 + G-3 + 증축 증가분).
  *
  * 겸용주택 정본(`buildHousingPart`)의 ①→② 순서를 그대로 따른다:
  *   ① 비과세 비대상분을 **안분 전** 양도차익에서 분리 — 전액 과세
@@ -467,9 +532,11 @@ export function applyHousingLandExclusions(args: {
   if (!splitDetail) return null;
   const excess = resolveAppurtenantLandExcess(input);
   const laterLand = isLaterAcquiredLandExemptExcluded(input);
+  // 증축 증가분 — 비과세 대상 주택일 때만 의미가 있고, G-3이 토지 전체를 이미 뺐으면 볼 것이 없다.
+  const ext = laterLand || !(isExempt || isPartialExempt) ? null : resolveHouseExtensionLandExclusion(input);
   // 함께 양도 1세대1주택 단위의 다른 카드(배율 초과분 · 다른 부수토지 카드)가 있어 합산 엔진이 이 주택 카드 토지분의 몫을 실은 경우 — 자기 초과가 없어도 처리한다.
   const unitShare = input.highValueExcessShare !== undefined && input.highValueExcessShare !== 0 ? input.highValueExcessShare : undefined;
-  if (!excess && !laterLand && unitShare === undefined) return null;
+  if (!excess && !laterLand && unitShare === undefined && !ext) return null;
 
   // 파트 차손은 **과세분만** 남긴다 — 하류 파트 세율 판정이 「소득세법 시행령」 §167의2①로 다른 파트에서 공제한다(계획서 `transfer-split-part-loss-offset-p2.plan.md` Q-1).
   //   비과세분 차손은 과세분과 통산하지 않는다(상속증여세과-209) — 12억 초과 고가주택이면 차손도 양도차익과 같은 비율로 안분해 과세분만 남는다.
@@ -482,6 +549,9 @@ export function applyHousingLandExclusions(args: {
   // ① 배율 초과분을 비사업용 토지로 이전 (12억 안분 대상 아님)
   const nonBusinessGain = excess ? Math.floor(landGain * excess.nonBizRatio) : 0;
   const housingLandGain = landGain - nonBusinessGain;
+  // ①' 증축 증가분 — 한도 내 토지분 중 늘어난 면적의 몫을 안분 전에 떼어 전액 과세(G-3과 같은 처리 · Q-6 a). 차손이면 같은 비율의 차손이다.
+  const extGain = ext ? houseExtensionLandGain(housingLandGain, ext) : 0;
+  const remainingLandGain = housingLandGain - extGain;
 
   // ② 잔여 주택분 — 비과세 대상이면 안분(전액 비과세면 0), 아니면 전액 과세
   const exemptApplies = isExempt || isPartialExempt;
@@ -493,13 +563,15 @@ export function applyHousingLandExclusions(args: {
   const rulingApplies = (excess !== null || unitShare !== undefined) && isPartialExempt && !isExempt && !laterLand;
   //   단위 몫(`highValueExcessShare`)이 있으면 한도 내 토지분(자기 토지 − 자기 초과분)에 그 몫을 더해 «전체 부수토지»를 이룬다. 없으면 몫 = 자기 초과분이라 종전과 같다.
   const excessForRuling = unitShare ?? nonBusinessGain;
-  const wholeLandGain = housingLandGain + excessForRuling;
+  //   증축 증가분은 비과세 대상이 아니라 «전체 부수토지»에서 뺀다(그 몫은 위에서 전액 과세).
+  const wholeLandGain = remainingLandGain + excessForRuling;
   const wholeLandProrated = rulingApplies ? prorate(wholeLandGain) : 0;
   const landTaxableGain = !exemptApplies || laterLand
     ? housingLandGain
-    : rulingApplies
-      ? highValueExcessLandTaxableGain({ landGain: wholeLandGain, excessGain: excessForRuling, prorate })
-      : applyExempt(housingLandGain);
+    : extGain +
+      (rulingApplies
+        ? highValueExcessLandTaxableGain({ landGain: wholeLandGain, excessGain: excessForRuling, prorate })
+        : applyExempt(remainingLandGain));
   //   토지만 본인은 건물을 갖지 않는다 — 건물분은 본인 신고분이 아니다(`transfer-tax.ts` 소유자 분리 · 소령 §166⑥).
   const buildingTaxableGain = input.selfOwns === "land_only" ? 0 : !exemptApplies ? buildingGain : applyExempt(buildingGain);
 
@@ -543,6 +615,10 @@ export function applyHousingLandExclusions(args: {
     );
   }
   if (laterLand) reasons.push(laterLandExclusionReason(input, housingLandGain));
+  if (ext) {
+    splitDetail.extensionLandPart = { addedArea: ext.addedArea, withinLimitArea: ext.withinLimitArea, gain: extGain };
+    reasons.push(extensionLandExclusionReason(ext, extGain, input.transferDate));
+  }
   const taxableGain = nonBusinessGain + landTaxableGain + buildingTaxableGain;
   return {
     nonBusinessGain,
@@ -558,7 +634,7 @@ export function applyHousingLandExclusions(args: {
   };
 }
 
-/** STEP 1a 전액 비과세 조기 반환을 억제해야 하는가 (G-2 또는 G-3) */
+/** STEP 1a 전액 비과세 조기 반환을 억제해야 하는가 (G-2 · G-3 · 증축 증가분) */
 export function hasHousingLandExemptExclusion(input: TransferTaxInput): boolean {
-  return isLaterAcquiredLandExemptExcluded(input) || resolveAppurtenantLandExcess(input) !== null;
+  return isLaterAcquiredLandExemptExcluded(input) || resolveAppurtenantLandExcess(input) !== null || resolveHouseExtensionLandExclusion(input) !== null;
 }

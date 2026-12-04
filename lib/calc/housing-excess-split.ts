@@ -38,6 +38,7 @@ import { usesPhdGate } from "./transfer-lump-sum-base-gate";
 import { hasPre1990LandEstimation } from "./transfer-pre1990-land-gate";
 import { getOwnershipRatio } from "./transfer-tax-api-helpers";
 import { appurtenantCardAreaM2 } from "./transfer-tax-api-helpers";
+import { footprintExtensionSplitAreaOfAsset } from "./house-footprint-extension";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 
 function parseFormDate(v: string | undefined): Date | undefined {
@@ -89,7 +90,7 @@ function suppValuedInheritedAsset(asset: AssetForm, isNonPrimary: boolean): bool
   );
 }
 
-function factsOf(asset: AssetForm, excessAreaM2: number, isNonPrimary: boolean) {
+function factsOf(asset: AssetForm, excessAreaM2: number, isNonPrimary: boolean, transferDate: string | undefined) {
   return {
     isPlainHousing: asset.assetKind === "housing" && !asset.isMixedUseHouse && !hasPre1990LandEstimation(asset),
     usesPhd: usesPhdSplit(asset, isNonPrimary),
@@ -107,6 +108,8 @@ function factsOf(asset: AssetForm, excessAreaM2: number, isNonPrimary: boolean) 
     acquiredBeforeLandFirstDisclosure: isBeforeLandPriceFirstDisclosure(asset.acquisitionDate),
     acquiredBeforeFirstDisclosure: isBeforeHousePriceFirstDisclosure(asset.acquisitionDate),
     excessAreaM2,
+    // 증축 증가분(보유요건 미달)도 토지·건물 가액 구분이 필요하다 — 엔진 어댑터와 같은 leaf(`houseExtensionSplitAreaM2`).
+    extensionAddedAreaM2: footprintExtensionSplitAreaOfAsset(asset, transferDate, isNonPrimary),
   };
 }
 
@@ -116,7 +119,7 @@ function factsOf(asset: AssetForm, excessAreaM2: number, isNonPrimary: boolean) 
  * `isNonPrimary` = 첫 자산이 아님(함께 양도 카드) — PHD는 첫 자산에만 닿는다(`usesPhdGate`).
  */
 export function housingExcessNeedsLandSplit(asset: AssetForm, transferDate: string | undefined, isNonPrimary = false): boolean {
-  return housingExcessNeedsStdInputs(factsOf(asset, housingExcessAreaOfAsset(asset, transferDate), isNonPrimary));
+  return housingExcessNeedsStdInputs(factsOf(asset, housingExcessAreaOfAsset(asset, transferDate), isNonPrimary, transferDate));
 }
 
 /**
@@ -136,7 +139,7 @@ export function housingExcessInheritedTotal(asset: AssetForm, transferDate: stri
 
 /** 배율 초과분을 §164⑦ PHD 3시점 환산 값으로 나누는 자산인가(5칸 없음 — 카드는 안내만) — 엔진 `phdSplitPathTaken ∧ housingExcessSplitApplies`와 같은 사실. */
 export function housingExcessUsesPhdSplit(asset: AssetForm, transferDate: string | undefined, isNonPrimary = false): boolean {
-  const f = factsOf(asset, housingExcessAreaOfAsset(asset, transferDate), isNonPrimary);
+  const f = factsOf(asset, housingExcessAreaOfAsset(asset, transferDate), isNonPrimary, transferDate);
   return housingExcessSplitApplies(f) && f.usesPhd;
 }
 
@@ -191,7 +194,7 @@ export function housingExcessZonePending(asset: AssetForm, isNonPrimary = false)
   const footprint = parseFloat(asset.buildingFootprintArea) || 0;
   const landArea = resolveAcqAreaForStdPrice(asset) ?? 0;
   if (!(footprint > 0) || !(landArea > footprint * 3)) return false;
-  return housingExcessSplitApplies(factsOf(asset, 1, isNonPrimary));
+  return housingExcessSplitApplies(factsOf(asset, 1, isNonPrimary, undefined));
 }
 
 /**

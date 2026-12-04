@@ -17,7 +17,9 @@ export function LandExclusionExemptBasisCard({
 }) {
   const ex = result.housingLandExemptExclusion;
   if (!ex) return null;
-  const exemptParts = [!ex.landOnly && "건물분", !ex.laterLand && "배율 이내 부수토지분"].filter(Boolean).join("과 ");
+  const exemptParts = [!ex.landOnly && "건물분", !ex.laterLand && (ex.extensionLand ? "배율 이내 부수토지분(증축으로 늘어난 몫 제외)" : "배율 이내 부수토지분")]
+    .filter(Boolean)
+    .join("과 ");
   return (
     <div data-testid="calc-land-exclusion-exempt-basis">
       <ToneCard tone="emerald" title={`1세대1주택 특례 적용 — ${result.exemptReason ?? "1세대1주택 비과세"}`} bodyClassName="space-y-0.5">
@@ -28,6 +30,9 @@ export function LandExclusionExemptBasisCard({
           {ex.excessLand && <li>건물 정착면적의 지역별 배율을 넘는 부수토지분 — 비과세 범위 밖({TRANSFER.APPURTENANT_LAND_LIMIT})</li>}
           {ex.laterLand && (
             <li>주택을 취득한 뒤 취득해 보유기간 요건을 채우지 못한 부수토지분 — 비과세 대상 아님({TRANSFER.ONE_HOUSE_REQUIREMENT}①)</li>
+          )}
+          {ex.extensionLand && (
+            <li>보유 중 증축으로 늘어난 정착면적만큼 새로 부수토지가 되어 증축일부터 보유기간 요건을 채우지 못한 토지분 — 비과세 대상 아님({TRANSFER.ONE_HOUSE_REQUIREMENT}①)</li>
           )}
         </ul>
         {/* §89② 예외(§156의2·§156의3) 근거 — 제목의 사유 문구는 본체 특례만 말한다. */}

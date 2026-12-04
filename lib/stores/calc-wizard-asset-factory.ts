@@ -184,6 +184,9 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     // 부수토지 한도 산정 (영 §167의5 — 세율 축) — 사례 28
     isUrbanArea: undefined,
     appurtenantLandZone: undefined,
+    hasFootprintExtension: false,
+    footprintExtensionDate: "",
+    preExtensionFootprintArea: "",
     // companion 토지 세율 수동 오버라이드 — 사례 28
     manualHoldingPeriodOverride: undefined,
     // 토지 자산 성격 — 부수토지 vs 독립 나대지 (사례 28 landNature 명시 입력 정책)
