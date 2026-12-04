@@ -20,6 +20,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { Button } from "@/components/ui/button";
+import { EmphasisText } from "@/components/calc/shared/PublicInterestStepList";
 import { PublicInterestStepList } from "@/components/calc/shared/PublicInterestStepList";
 import { calcPublicInterestStockAcquisition } from "@/lib/tax-engine/deductions/public-interest-stock-acquisition";
 import type {
@@ -395,7 +396,7 @@ export function Clause2Form() {
               </>
             ) : (
               <p className="text-caption" data-testid="pi2-non-applicable">
-                {result.exemptReason ?? result.nonApplicableReason}
+                <EmphasisText value={result.exemptReason ?? result.nonApplicableReason} />
               </p>
             )}
           </div>
