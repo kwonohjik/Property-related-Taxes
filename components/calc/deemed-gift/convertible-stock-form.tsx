@@ -113,6 +113,16 @@ function CsNumericSection({
       )}
       <CurrencyInput hideUnit label="증자 주식수" value={v(keys.issuedShares)} onChange={on(keys.issuedShares)} placeholder={`${ph} 증자 주식수`} />
       <CurrencyInput hideUnit label={sharesLabel} value={v(keys.forfeitedShares)} onChange={on(keys.forfeitedShares)} placeholder={`${ph} ${sharesLabel}`} hint={ciSharesHint(form.csDirection, form.csSubType)} />
+      {/* 발행 뒤 양수인이 전환한 경우(사용자 결정 2026-12-04) — 명문·해석례 없음(KoreanLaw MCP 조회).
+          근거는 조심 2023서10122가 인용한 기재부 2017 개정안 설명: 저가 = (전환 당시 교부받은 주식 평가가액 −
+          당초 증자 시 주식 평가가액) × 교부받은 주식수. 고가 산식은 실권주주 쪽 수량이라 이 안내를 붙이지 않는다. */}
+      {legId === "issue" && form.csDirection === "low" && (
+        <ToneCard tone="amber">
+          <p className="text-xs" data-testid="cs-issue-transferee-qty-note">
+            발행 뒤 전환주식을 넘겨받아 전환했다면(발행 당시 배정받은 주식이 없다면) 이 칸에도 전환해 교부받은 주식수를 넣으세요. 발행 시점 이익을 같은 주식수로 계산해야 전환 시점 이익에서 같은 주식분을 뺍니다. 명문 규정·해석례는 없고 기재부 2017년 개정안 설명(교부받은 주식수 기준)에 따른 것이라 확인이 필요합니다.
+          </p>
+        </ToneCard>
+      )}
       <RadioCardGroup
         lawLinks="상증법"
         name={`cs-alloc-method-${ph}`}
