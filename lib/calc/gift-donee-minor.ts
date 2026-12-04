@@ -2,7 +2,7 @@
  * gift-donee-minor.ts — 수증자 미성년 자동판정 (클라이언트 전용)
  *
  * 수증자 주민등록번호 앞 7자리에서 생년월일을 도출(parseResidentNumber)하고,
- * 증여일(giftDate) 기준 만 19세 미만이면 미성년으로 자동판정한다.
+ * 증여일(giftDate)의 성년 연령(2013.7.1. 전 20세 · 이후 19세) 미만이면 미성년으로 자동판정한다.
  *
  * 단일 진실(single-source): resolveIsMinorDonee 를 UI 표시·API 변환(④·④'·④'')에서
  * 동일 호출하여 fallback 일치(3중 패턴). 자동판정은 항상 derive — store 미러링 금지.
@@ -10,14 +10,15 @@
  * 주민번호 자체는 엔진에 전송하지 않는다(클라이언트 derive 전용 → ⑨~⑭ 무변경).
  * 체크섬 검증은 생략(요구사항) — 앞 7자리만 사용.
  *
- * 관련 법령: 민법 §4(성년 19세) · 상증법 §57①(미성년+증여재산가액 20억 초과 40% 할증).
+ * 관련 법령: 민법 §4(성년 연령) · 상증법 §57①(미성년+증여재산가액 20억 초과 40% 할증).
  */
 
+import { civilAdultAge } from "@/lib/tax-engine/civil-adult-age";
 import { differenceInYears, parseISO } from "@/lib/tax-engine/utc-date";
 import { parseResidentNumber } from "./resident-number";
 
 /**
- * 주민번호+기준일(증여일)에서 미성년(만 19세 미만) 자동판정.
+ * 주민번호+기준일(증여일)에서 미성년(그날의 성년 연령 미만) 자동판정.
  * 파싱 불가·기준일 부재·잘못된 날짜면 null(판정 불가 → 호출부에서 수동 fallback).
  */
 export function computeAutoMinor(
@@ -30,7 +31,7 @@ export function computeAutoMinor(
   const base = parseISO(baseDate);
   const birth = parseISO(parsed.birthDate);
   if (isNaN(base.getTime()) || isNaN(birth.getTime())) return null;
-  return differenceInYears(base, birth) < 19; // 민법 §4 성년 19세 (생일 당일=성년)
+  return differenceInYears(base, birth) < civilAdultAge(baseDate); // 민법 §4 (생일 당일=성년)
 }
 
 /**

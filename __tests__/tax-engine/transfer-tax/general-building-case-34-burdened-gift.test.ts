@@ -196,15 +196,15 @@ describe("사례 34 — 통합 anchor (PDF p.534·537·538)", () => {
     expect(gt.computedTax).toBe(1_744_147_680); // §56 누진세율 50% 구간
     expect(gt.filingCredit).toBe(52_324_430);   // §69 3%
     expect(gt.finalTax).toBe(1_691_823_250);    // PDF p.534 정확 일치
-    expect(gt.donorRelation).toBe("lineal_descendant");
+    expect(gt.donorRelation).toBe("lineal_ascendant_adult");
   });
 
-  it("Phase 2 — donorRelation 미입력 시 lineal_descendant 기본값", () => {
+  it("Phase 2 — donorRelation 미입력 시 lineal_ascendant_adult 기본값(증여자가 직계존속)", () => {
     const input = makeCase34Input({
       burdenedGiftInfo: { ...burdenedGiftInfo, donorRelation: undefined },
     });
     const result = calculateTransferTax(input, rates);
-    expect(result.transferBurdenedGiftBreakdown?.giftTax?.donorRelation).toBe("lineal_descendant");
+    expect(result.transferBurdenedGiftBreakdown?.giftTax?.donorRelation).toBe("lineal_ascendant_adult");
     expect(result.transferBurdenedGiftBreakdown?.giftTax?.finalTax).toBe(1_691_823_250);
   });
 
@@ -426,7 +426,7 @@ describe("시가 모드 — sangjeungbeop_market", () => {
     expect(transferTotal).toBeLessThanOrEqual(4_120_000_000);
     // Phase 2 증여세 — 무상이전분 58.8억 케이스
     // 58.8억 - 5천만 = 58.3억 → 50% × 58.3억 - 4.6억 = 24.55억
-    expect(b.giftTax?.donorRelation).toBe("lineal_descendant");
+    expect(b.giftTax?.donorRelation).toBe("lineal_ascendant_adult");
     // §47① — 채무 차감 전 총 평가액(C = 100억). 무상이전분 58.8억은 gratuitousPortion(위 단언).
     expect(b.giftTax?.grossGiftValue).toBe(10_000_000_000);
     // 산출세액 정수 양수 보장 (회귀 가드)

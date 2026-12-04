@@ -27,17 +27,18 @@ export function buildBurdenedGiftGiftTax(params: {
   const { info, giftDate, giftValuationMax, assumedDebtAmount, gratuitousPortion } = params;
   if (!(giftDate && gratuitousPortion > 0)) return undefined;
 
-  const donorRelation = info.donorRelation ?? "lineal_descendant";
+  // 관계의 뜻은 §53 그대로 — 「증여자」가 수증자의 무엇인가. 미입력 기본값은 직계존속(성년 수증자).
+  const donorRelation = info.donorRelation ?? "lineal_ascendant_adult";
   // G-M9 수정: toISOString()은 UTC 변환으로 KST 자정 → 전날로 롤백.
   // date-fns format()은 로컬 시간 기준 포맷 → 로컬 날짜 보존.
   const giftDateStr = format(giftDate, "yyyy-MM-dd");
   // Phase A: donor 매핑 (DonorRelation → GiftDonorRelation)
-  //   donorRelation은 수증자 관점, donor는 증여자 관점.
+  //   donorRelation·donor 모두 「증여자가 수증자의 무엇인가」다.
   //   부담부증여 일반 시나리오: 증여자가 부모인 경우 "father" (단순화, 양친 구분 후속 PR).
   //   isGenerationSkip=true 면 donor=grandparent.
   // 수증자 관점 DonorRelation → 증여자 관점 GiftDonorRelation (deriveDonorRelation의 역).
   //   증여자가 직계존속(수증자 기준 lineal_ascendant_*) → "father"(그룹 A 대표).
-  //   수증자가 직계비속(donorRelation === lineal_descendant) → "lineal_descendant"(그룹 D).
+  //   증여자가 직계비속(donorRelation === lineal_descendant — 자녀가 부모에게) → "lineal_descendant"(그룹 D).
   const giftDonor: import("./types/inheritance-gift.types").GiftDonorRelation =
     info.isGenerationSkip
       ? "grandparent"

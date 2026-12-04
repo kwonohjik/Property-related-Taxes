@@ -18,6 +18,8 @@
  */
 import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isMarriageBirthEligibleRelation } from "@/lib/tax-engine/deductions/gift-deductions";
+import { isMarriageBirthEraDate } from "@/lib/tax-engine/deductions/gift-deductions";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 
 /** §53의2 한도 (혼인+출산 합산) */
@@ -43,10 +45,15 @@ export function isInheritancePriorGiftMarriageBirthEligible(
  * @param gift marriageBirthDeduction·doneeRelation 보유 객체 (PriorGift 또는 Zod data)
  */
 export function checkMarriageBirthGiftRule(gift: {
+  giftDate?: string;
   marriageBirthDeduction?: number;
   doneeRelation?: DonorRelation;
 }): string | null {
   if (gift.marriageBirthDeduction == null) return null;
+  // (0) 2024.1.1. 전 증여에는 §53의2가 없다. 증여일 공란은 증여일 검증이 따로 막는다.
+  if (gift.marriageBirthDeduction > 0 && gift.giftDate && !isMarriageBirthEraDate(gift.giftDate)) {
+    return `2024.1.1. 전 증여에는 §53의2 혼인·출산 증여재산공제가 없습니다 (${GIFT.MARRIAGE_BIRTH_ERA_ADDENDA}). 입력한 혼인·출산 공제액을 지워 주세요.`;
+  }
   // (a) 1억 한도 초과 차단
   if (gift.marriageBirthDeduction > MARRIAGE_BIRTH_MAX) {
     return "§53의2 혼인·출산 증여재산공제는 합산 최대 1억원입니다.";

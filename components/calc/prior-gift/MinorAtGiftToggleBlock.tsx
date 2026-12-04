@@ -16,6 +16,7 @@
  */
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { civilAdultAge } from "@/lib/tax-engine/civil-adult-age";
 import { differenceInYears } from "@/lib/tax-engine/utc-date";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -40,7 +41,7 @@ export function MinorAtGiftToggleBlock({
     return (
       <p className="text-caption text-emerald-700 dark:text-emerald-400">
         ⓘ 증여 당시 만 {ageAtGift}세 (자동 판정 — §53 공제 자동 적용).
-        {ageAtGift < 19
+        {ageAtGift < civilAdultAge(gift.giftDate)
           ? " 미성년 직계존속 공제 2천만 원 적용."
           : " 성년 직계존속 공제 5천만 원 적용."}
       </p>

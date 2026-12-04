@@ -22,6 +22,13 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // common.ts CIVIL_ADULT_AGE_4 — 성년 19세(§53 직계존속 미성년 공제·§57① 미성년 판정, civil-adult-age.ts)
+    id: "CIVIL.ADULT_AGE",
+    citation: "민법 §4",
+    keywords: ["19세로 성년에 이르게 된다"],
+    keywordMode: "ALL",
+  },
+  {
     // common.ts DEADLINE_HOLIDAY_EXTENSION_161 — 「~이내」 기한 말일 토요일·공휴일 → 익일(L-1)
     id: "CIVIL.DEADLINE_HOLIDAY_EXTENSION",
     citation: "민법 §161",

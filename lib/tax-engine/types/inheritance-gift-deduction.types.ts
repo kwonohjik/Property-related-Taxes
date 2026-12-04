@@ -289,6 +289,12 @@ export interface GiftDeductionInput {
   /** 10년 이내 동일인(동일 관계 그룹)에 대한 기사용 공제 합산 */
   priorUsedDeduction?: number;
   /**
+   * 2002.12.31. 이전 배우자 증여에서 공제받은 금액 — 배우자 · 증여일 2003~2007일 때만 읽는다.
+   * 법률 제6780호 부칙 §10: 그 금액이 3억원을 넘으면 배우자 한도는 그 금액이다(max(3억, 이 값) · 최대 5억).
+   * 합산 회차에는 공제액 칸이 없어 「가액 − 과세표준」으로 역산하지 않는다. ⑧·⑫는 해당 조건에서 공란을 차단한다.
+   */
+  spouseDeductedBefore2003?: number;
+  /**
    * §53의2③ 수증자 통산 기공제액 (혼인+출산 합산 한도 1억).
    * 과거 증여에서 이미 적용된 §53의2 공제 누계액.
    * 미입력(undefined) 시 0으로 처리 — 기존 동작 100% 보존.
@@ -348,4 +354,6 @@ export interface GiftDeductionResult {
   appliedLaws: string[];
   /** §46①2호 안분 산출근거 — 동시증여 없을 땐 undefined (회귀 보존) */
   apportionment?: GiftApportionment;
+  /** 입력값을 반영하지 않은 사유 안내(§53의2 시행 전 증여) — 없으면 undefined */
+  warnings?: string[];
 }

@@ -20,7 +20,7 @@ describe("§53의2③ per-donee 합산 1억 캡 — anchor MBC", () => {
   it("MBC-01 동일 수증자(doneeId) 혼인 7천+출산 7천 → §53의2 합산 1억 캡 (§53 직계비속 5천 + §53의2 1억 = 1.5억)", () => {
     const gifts: PriorGift[] = [
       {
-        giftDate: "2023-03-10",
+        giftDate: "2024-02-10",
         isHeir: true,
         doneeId: "child-1",
         giftAmount: 70_000_000,
@@ -29,7 +29,7 @@ describe("§53의2③ per-donee 합산 1억 캡 — anchor MBC", () => {
         marriageBirthDeduction: 70_000_000, // 혼인 7천
       } as PriorGift,
       {
-        giftDate: "2023-09-10",
+        giftDate: "2024-04-10",
         isHeir: true,
         doneeId: "child-1", // 동일 수증자
         giftAmount: 70_000_000,
@@ -48,7 +48,7 @@ describe("§53의2③ per-donee 합산 1억 캡 — anchor MBC", () => {
   it("MBC-03 서로 다른 수증자 각 1억 → 수증자별 독립 캡 (합산 캡 미적용)", () => {
     const gifts: PriorGift[] = [
       {
-        giftDate: "2023-03-10",
+        giftDate: "2024-02-10",
         isHeir: true,
         doneeId: "child-1",
         giftAmount: 100_000_000,
@@ -57,7 +57,7 @@ describe("§53의2③ per-donee 합산 1억 캡 — anchor MBC", () => {
         marriageBirthDeduction: 100_000_000,
       } as PriorGift,
       {
-        giftDate: "2023-09-10",
+        giftDate: "2024-04-10",
         isHeir: true,
         doneeId: "child-2", // 다른 수증자
         giftAmount: 100_000_000,
@@ -75,7 +75,7 @@ describe("§53의2③ per-donee 합산 1억 캡 — anchor MBC", () => {
   it("MBC-08 giftTaxBase 명시(branch 1) + marriageBirthDeduction 동시 → capper 미호출, giftTaxBase만 사용", () => {
     const gifts: PriorGift[] = [
       {
-        giftDate: "2023-08-10",
+        giftDate: "2024-03-10",
         isHeir: true,
         doneeId: "child-1",
         giftAmount: 150_000_000,
@@ -91,7 +91,7 @@ describe("§53의2③ per-donee 합산 1억 캡 — anchor MBC", () => {
   it("MBC-02 단건 1.5억 오입력 → per-gift 1억 캡 (§53 5천 + §53의2 1억 = 1.5억)", () => {
     const gifts: PriorGift[] = [
       {
-        giftDate: "2023-08-10",
+        giftDate: "2024-03-10",
         isHeir: true,
         doneeId: "child-1",
         giftAmount: 200_000_000,
@@ -107,7 +107,7 @@ describe("§53의2③ per-donee 합산 1억 캡 — anchor MBC", () => {
   it("MBC-04 doneeId 없는 단건(수동 경로) → solo 키 per-gift 1억", () => {
     const gifts: PriorGift[] = [
       {
-        giftDate: "2023-08-10",
+        giftDate: "2024-03-10",
         isHeir: true,
         giftAmount: 200_000_000,
         giftTaxPaid: 0,
@@ -122,7 +122,7 @@ describe("§53의2③ per-donee 합산 1억 캡 — anchor MBC", () => {
   it("MBC-05 회귀 — 1건 5천(캡 미도달) → 5천 불변 (§53 5천 + §53의2 5천 = 1억)", () => {
     const gifts: PriorGift[] = [
       {
-        giftDate: "2023-08-10",
+        giftDate: "2024-03-10",
         isHeir: true,
         doneeId: "child-1",
         giftAmount: 100_000_000,
@@ -133,5 +133,20 @@ describe("§53의2③ per-donee 합산 1억 캡 — anchor MBC", () => {
     ];
     // §53 5천 + §53의2 5천 = 1억
     expect(computePriorGiftDeductionForLimit(gifts, DEATH)).toBe(100_000_000);
+  });
+
+  it("MBC-09 2023 증여의 §53의2 입력은 1억 한도를 쓰지 않는다 — 2024 증여분 1억 전액", () => {
+    const gift = (giftDate: string): PriorGift =>
+      ({
+        giftDate,
+        isHeir: true,
+        doneeId: "child-1",
+        giftAmount: 150_000_000,
+        giftTaxPaid: 0,
+        doneeRelation: "lineal_descendant",
+        marriageBirthDeduction: 100_000_000,
+      }) as PriorGift;
+    // §53 5천 + §53의2 1억(2024분만). 2023분이 한도를 먼저 쓰거나 더해지면 값이 달라진다
+    expect(computePriorGiftDeductionForLimit([gift("2023-09-10"), gift("2024-02-10")], DEATH)).toBe(150_000_000);
   });
 });

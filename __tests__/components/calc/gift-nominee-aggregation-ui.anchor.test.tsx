@@ -137,11 +137,12 @@ describe("[UA-1] 사전증여 행 ⑤·⑦ 자동 추정", () => {
     expect([seen?.giftTaxBase, seen?.computedTax]).toEqual([7, 3]);
   });
 
-  it("긍정 짝: 일반 증여는 현행 추정(부 1억 → ⑤ 5천만 · ⑦ 5백만)", () => {
+  // 2012.5.1. 부 → 성년 자녀 공제 3천만(§53, 2014.1.1. 전): ⑤ 1억 − 3천만 = 7천만 · ⑦ 700만
+  it("긍정 짝: 일반 증여는 증여일 기준 추정(2012년 부 1억 → ⑤ 7천만 · ⑦ 7백만)", () => {
     let seen: PriorGift | undefined;
     render(<Editor initial={{ giftDate: "2012-05-01" }} mode="gift" onSeen={(g) => (seen = g)} />);
     typeDonorAndAmount();
-    expect([seen?.giftTaxBase, seen?.computedTax]).toEqual([50_000_000, 5_000_000]);
+    expect([seen?.giftTaxBase, seen?.computedTax]).toEqual([70_000_000, 7_000_000]);
   });
 });
 

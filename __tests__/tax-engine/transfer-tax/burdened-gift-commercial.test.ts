@@ -122,7 +122,7 @@ describe("F-3-1 — 상업용건물 부담부증여 + §95 표1", () => {
 
   // Phase 3 (2026-05-12): 증여세 통합 anchor
   // gratuitousPortion = 1B − 400M = 600,000,000
-  // donorRelation default "lineal_descendant" 공제 50M → 과세표준 550,000,000
+  // donorRelation default "lineal_ascendant_adult"(부모 → 성년 자녀) 공제 50M → 과세표준 550,000,000
   // §56 5억~10억 30% (누진공제 60M): 550M × 0.3 − 60M = 165M − 60M = 105,000,000
   // §69 신고세액공제 3%: 105M × 0.03 = 3,150,000 → 결정세액 101,850,000
   it("Phase 3 증여세 통합 — gratuitousPortion 600M, finalTax 101,850,000", () => {
@@ -130,7 +130,7 @@ describe("F-3-1 — 상업용건물 부담부증여 + §95 표1", () => {
     const bg = result.transferBurdenedGiftBreakdown!;
     expect(bg.gratuitousPortion).toBe(600_000_000);
     const gt = bg.giftTax!;
-    expect(gt.donorRelation).toBe("lineal_descendant");
+    expect(gt.donorRelation).toBe("lineal_ascendant_adult");
     // §47① — grossGiftValue는 **채무 차감 전 총 평가액(C)**이다. 차감은 과세가액에서 이뤄진다.
     // (2026-08-12 정정: 종전에는 C − B를 넣어 별지10호 ⑰에 이미 뺀 값이 표시됐다)
     expect(gt.grossGiftValue).toBe(1_000_000_000); // C = 10억, B = 4억 → 무상 6억

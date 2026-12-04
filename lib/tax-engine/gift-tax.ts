@@ -201,11 +201,13 @@ export function calcGiftTax(
     : calcGiftDeductions(
         input.deductionInput,
         aggregatedGiftValue,
+        input.giftDate,
         netCurrentGiftValue, // 합산 사전증여 P_i 도출용(안분 분자·분모는 합산 후 과세가액 V_i 가중)
       );
   const totalDeduction = deductionResult.totalDeduction;
   allBreakdown.push(...deductionResult.breakdown);
   for (const law of deductionResult.appliedLaws) allLaws.add(law);
+  allWarnings.push(...(deductionResult.warnings ?? []));
 
   // ─────────────────────────────────────────────
   // STEP 5: 과세표준 ⑤ (§55 ② — §55① 감정평가수수료 차감, 시행령 §46의2 → §20의3 준용)

@@ -15,13 +15,14 @@
  * ⚠️ doneeRelation 자체는 **절대 덮지 않음** — 신고서 표시(InheritanceFilingFormTable RELATION_LABEL)가
  *    수증자 관점으로 바뀌면 표시가 깨짐. 변환값은 §53/§53의2 계산에만 사용.
  */
-import { differenceInYears } from "@/lib/tax-engine/utc-date";
+import { civilAdultAge } from "@/lib/tax-engine/civil-adult-age";
+import { differenceInYears, parseISO } from "@/lib/tax-engine/utc-date";
 import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 /**
  * 피상속인 관점 doneeRelation → 수증자 관점 §53/§53의2 공제 관계.
  * @param doneeRelation     피상속인 관점 라벨 (deriveDoneeRelationFromHeir 산출)
- * @param isDoneeMinorAtGift 증여 당시 수증자(상속인)가 만 19세 미만이었는지 (직계비속→직계존속 변환 시만 영향)
+ * @param isDoneeMinorAtGift 증여 당시 수증자(상속인)가 미성년이었는지 (직계비속→직계존속 변환 시만 영향)
  */
 export function toGiftDeductionDonorRelation(
   doneeRelation: DonorRelation,
@@ -47,7 +48,7 @@ export function toGiftDeductionDonorRelation(
 
 /**
  * 증여 당시 수증자 미성년 여부 — birthDate + giftDate 도출 우선, 미입력 시 명시 토글 fallback.
- * 민법 §4: 만 19세 미만. (§20 미성년자공제·§27 isMinorOverride와 동일 differenceInYears 산식)
+ * 민법 §4: 증여일의 성년 연령 미만(2013.7.1. 전 20세 · 이후 19세 — `civilAdultAge`).
  */
 export function isDoneeMinorAtGift(args: {
   giftDate?: string;
@@ -56,7 +57,7 @@ export function isDoneeMinorAtGift(args: {
 }): boolean {
   const { giftDate, birthDate, doneeWasMinorAtGift } = args;
   if (birthDate && giftDate) {
-    return differenceInYears(new Date(giftDate), new Date(birthDate)) < 19;
+    return differenceInYears(parseISO(giftDate), parseISO(birthDate)) < civilAdultAge(giftDate);
   }
   return doneeWasMinorAtGift === true;
 }

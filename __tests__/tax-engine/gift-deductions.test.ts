@@ -37,37 +37,37 @@ const makeInput = (
 describe("관계별 증여재산공제 — calcRelationDeduction (§53)", () => {
   it("[G1] 배우자 6억 전액 공제", () => {
     const input = makeInput({ donorRelation: "spouse" });
-    const { relationDeduction } = calcRelationDeduction(input, 600_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 600_000_000, "2024-06-01");
     expect(relationDeduction).toBe(600_000_000);
   });
 
   it("[G2] 배우자 6억 초과 → 한도(6억) 적용", () => {
     const input = makeInput({ donorRelation: "spouse" });
-    const { relationDeduction } = calcRelationDeduction(input, 1_000_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 1_000_000_000, "2024-06-01");
     expect(relationDeduction).toBe(600_000_000); // 한도 초과 → 6억
   });
 
   it("[G3] 직계존속 성년 5천만원 공제", () => {
     const input = makeInput({ donorRelation: "lineal_ascendant_adult" });
-    const { relationDeduction } = calcRelationDeduction(input, 80_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 80_000_000, "2024-06-01");
     expect(relationDeduction).toBe(50_000_000);
   });
 
   it("[G4] 직계존속 미성년 2천만원 공제", () => {
     const input = makeInput({ donorRelation: "lineal_ascendant_minor" });
-    const { relationDeduction } = calcRelationDeduction(input, 50_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 50_000_000, "2024-06-01");
     expect(relationDeduction).toBe(20_000_000);
   });
 
   it("[G5] 직계비속 5천만원 공제", () => {
     const input = makeInput({ donorRelation: "lineal_descendant" });
-    const { relationDeduction } = calcRelationDeduction(input, 30_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 30_000_000, "2024-06-01");
     expect(relationDeduction).toBe(30_000_000); // 증여가액 < 한도 → 증여가액 전액
   });
 
   it("[G6] 기타친족 1천만원 공제", () => {
     const input = makeInput({ donorRelation: "other_relative" });
-    const { relationDeduction } = calcRelationDeduction(input, 50_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 50_000_000, "2024-06-01");
     expect(relationDeduction).toBe(10_000_000);
   });
 
@@ -77,7 +77,7 @@ describe("관계별 증여재산공제 — calcRelationDeduction (§53)", () => 
       donorRelation: "lineal_ascendant_adult",
       priorUsedDeduction: 30_000_000,
     });
-    const { relationDeduction } = calcRelationDeduction(input, 50_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 50_000_000, "2024-06-01");
     expect(relationDeduction).toBe(20_000_000);
   });
 
@@ -86,20 +86,20 @@ describe("관계별 증여재산공제 — calcRelationDeduction (§53)", () => 
       donorRelation: "lineal_ascendant_adult",
       priorUsedDeduction: 50_000_000, // 이미 한도 소진
     });
-    const { relationDeduction } = calcRelationDeduction(input, 30_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 30_000_000, "2024-06-01");
     expect(relationDeduction).toBe(0);
   });
 
   it("[G9] 증여가액이 잔여공제보다 작으면 증여가액만큼 공제", () => {
     // 잔여 5천만 but 증여가액 1천만 → 1천만 공제
     const input = makeInput({ donorRelation: "lineal_ascendant_adult" });
-    const { relationDeduction } = calcRelationDeduction(input, 10_000_000);
+    const { relationDeduction } = calcRelationDeduction(input, 10_000_000, "2024-06-01");
     expect(relationDeduction).toBe(10_000_000);
   });
 
   it("[G10] breakdown 배열이 반환됨", () => {
     const input = makeInput({ donorRelation: "spouse" });
-    const { breakdown } = calcRelationDeduction(input, 100_000_000);
+    const { breakdown } = calcRelationDeduction(input, 100_000_000, "2024-06-01");
     expect(breakdown.length).toBeGreaterThan(0);
   });
 });
@@ -195,7 +195,7 @@ describe("통합 증여재산공제 — calcGiftDeductions", () => {
       priorUsedDeduction: 0,
       marriageExemption: 100_000_000,
     };
-    const result = calcGiftDeductions(input, 700_000_000);
+    const result = calcGiftDeductions(input, 700_000_000, "2024-06-01");
     expect(result.relationDeduction).toBe(600_000_000); // §53① 배우자 6억
     expect(result.marriageBirthDeduction).toBe(0);       // §53의2 비적격
     expect(result.totalDeduction).toBe(600_000_000);
@@ -208,7 +208,7 @@ describe("통합 증여재산공제 — calcGiftDeductions", () => {
       priorUsedDeduction: 0,
       marriageExemption: 100_000_000,
     };
-    const result = calcGiftDeductions(input, 200_000_000);
+    const result = calcGiftDeductions(input, 200_000_000, "2024-06-01");
     expect(result.relationDeduction).toBe(50_000_000);    // §53② 직계존속 5천만
     expect(result.marriageBirthDeduction).toBe(100_000_000); // §53의2① 혼인공제 1억
     expect(result.totalDeduction).toBe(150_000_000);     // 합계 1.5억 (grossGiftValue 2억 이상이므로 캡 미적용)
@@ -222,7 +222,7 @@ describe("통합 증여재산공제 — calcGiftDeductions", () => {
       priorUsedDeduction: 0,
       marriageExemption: 100_000_000,
     };
-    const result = calcGiftDeductions(input, 120_000_000);
+    const result = calcGiftDeductions(input, 120_000_000, "2024-06-01");
     expect(result.totalDeduction).toBe(120_000_000); // 증여가액 한도 캡
     expect(result.totalDeduction).toBeLessThanOrEqual(120_000_000);
   });
@@ -232,7 +232,7 @@ describe("통합 증여재산공제 — calcGiftDeductions", () => {
       donorRelation: "lineal_ascendant_adult",
       priorUsedDeduction: 0,
     };
-    const result = calcGiftDeductions(input, 60_000_000);
+    const result = calcGiftDeductions(input, 60_000_000, "2024-06-01");
     expect(result.relationDeduction).toBe(50_000_000);
     expect(result.marriageBirthDeduction).toBe(0);
     expect(result.totalDeduction).toBe(50_000_000);
@@ -244,7 +244,7 @@ describe("통합 증여재산공제 — calcGiftDeductions", () => {
       priorUsedDeduction: 30_000_000, // 잔여 2천만
       birthExemption: 50_000_000,
     };
-    const result = calcGiftDeductions(input, 100_000_000);
+    const result = calcGiftDeductions(input, 100_000_000, "2024-06-01");
     expect(result.relationDeduction).toBe(20_000_000); // 잔여 2천만
     expect(result.marriageBirthDeduction).toBe(50_000_000);
     expect(result.totalDeduction).toBe(70_000_000);
@@ -252,13 +252,13 @@ describe("통합 증여재산공제 — calcGiftDeductions", () => {
 
   it("[G21] appliedLaws 배열 반환", () => {
     const input = makeInput({ donorRelation: "lineal_descendant" });
-    const result = calcGiftDeductions(input, 30_000_000);
+    const result = calcGiftDeductions(input, 30_000_000, "2024-06-01");
     expect(result.appliedLaws.length).toBeGreaterThan(0);
   });
 
   it("[G22] breakdown 배열 반환", () => {
     const input = makeInput({ donorRelation: "lineal_descendant" });
-    const result = calcGiftDeductions(input, 30_000_000);
+    const result = calcGiftDeductions(input, 30_000_000, "2024-06-01");
     expect(result.breakdown.length).toBeGreaterThan(0);
   });
 });

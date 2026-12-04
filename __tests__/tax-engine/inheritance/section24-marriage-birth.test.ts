@@ -29,7 +29,7 @@ describe("§24 분자 §53의2 자동 차감 — anchor MB-01~04", () => {
   it("MB-01 자녀 혼인증여 1.5억(§53 5천만+§53의2 1억)·giftTaxBase 미설정 → 공제 합계 1.5억", () => {
     const gifts: PriorGift[] = [
       {
-        giftDate: "2023-08-10",
+        giftDate: "2024-03-10",
         isHeir: true,
         giftAmount: 150_000_000,
         giftTaxPaid: 0,
@@ -45,7 +45,7 @@ describe("§24 분자 §53의2 자동 차감 — anchor MB-01~04", () => {
   it("MB-02 branch1 이중차감 0 — giftTaxBase=0 + marriageBirthDeduction=1억 → 공제 1.5억, §53의2 미참조", () => {
     const gifts: PriorGift[] = [
       {
-        giftDate: "2023-08-10",
+        giftDate: "2024-03-10",
         isHeir: true,
         giftAmount: 150_000_000,
         giftTaxPaid: 0,
@@ -60,7 +60,7 @@ describe("§24 분자 §53의2 자동 차감 — anchor MB-01~04", () => {
   it("MB-03 per-gift 1억 캡 — marriageBirthDeduction=1.5억 오입력 → 1억으로 캡(§53의2③)", () => {
     const gifts: PriorGift[] = [
       {
-        giftDate: "2023-08-10",
+        giftDate: "2024-03-10",
         isHeir: true,
         giftAmount: 200_000_000,
         giftTaxPaid: 0,
@@ -75,7 +75,7 @@ describe("§24 분자 §53의2 자동 차감 — anchor MB-01~04", () => {
   it("MB-04 §24 단서(과세가액 ≤ 5억) — computePriorGiftDeductionForLimit 반환값 자체는 정상(차단은 호출처 applyDeductionLimit)", () => {
     const gifts: PriorGift[] = [
       {
-        giftDate: "2023-08-10",
+        giftDate: "2024-03-10",
         isHeir: true,
         giftAmount: 100_000_000,
         giftTaxPaid: 0,
@@ -123,7 +123,7 @@ describe("§24 한도 통합 §53의2 — anchor MB-05 (full pipeline, 자녀 �
   it("MB-05 자녀 혼인증여 §53의2 → §24 한도 분자 증여재산공제에 1억 추가 반영", () => {
     const childGift = (mb?: number): PriorGift =>
       ({
-        giftDate: "2023-06-10",
+        giftDate: "2024-03-10",
         isHeir: true,
         giftAmount: 150_000_000,
         giftTaxPaid: 0,
@@ -147,6 +147,27 @@ describe("§24 한도 통합 §53의2 — anchor MB-05 (full pipeline, 자녀 �
     // §53(5천만) + §53의2(1억) = 1.5억
     expect(dedWith).toBe(150_000_000);
     expect(dedWithout).toBe(50_000_000);
+  });
+});
+
+describe("§53의2 시행 전 사전증여 — 법률 제19932호 부칙 §3", () => {
+  const before = (giftDate: string): PriorGift[] => [
+    {
+      giftDate,
+      isHeir: true,
+      giftAmount: 150_000_000,
+      giftTaxPaid: 0,
+      doneeRelation: "lineal_descendant",
+      marriageBirthDeduction: 100_000_000,
+    } as PriorGift,
+  ];
+
+  it("MB-07 2023.12.31. 증여는 §53 5천만만 — §53의2 1억 미차감", () => {
+    expect(computePriorGiftDeductionForLimit(before("2023-12-31"), DEATH)).toBe(50_000_000);
+  });
+
+  it("MB-08 경계 2024.1.1. 증여부터 §53의2 1억 가산", () => {
+    expect(computePriorGiftDeductionForLimit(before("2024-01-01"), DEATH)).toBe(150_000_000);
   });
 });
 

@@ -39,6 +39,8 @@ import {
   autoComputePriorGiftTax,
   computePriorGiftBaseTaxPrefill,
 } from "@/lib/calc/prior-gift-auto-tax";
+import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
+import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
 import { MinorAtGiftToggleBlock } from "@/components/calc/prior-gift/MinorAtGiftToggleBlock";
@@ -109,7 +111,7 @@ export function GiftRowEditor({
    */
   function computeTaxPatch(next: PriorGift): Partial<PriorGift> {
     if (userTouchedTax) return {};
-    const tax = autoComputePriorGiftTax(next.giftAmount ?? 0, next.doneeRelation);
+    const tax = autoComputePriorGiftTax(next.giftAmount ?? 0, next.doneeRelation, next.giftDate);
     if (next.beneficiaryType === "corporate") {
       // 세액 0(가액 미입력 등)이면 cgct를 undefined로 — 0 store 잔재 예방(빈칸 버그 발생 경로 차단).
       return {
@@ -139,6 +141,7 @@ export function GiftRowEditor({
     const prefill = computePriorGiftBaseTaxPrefill(
       next.donor,
       next.giftAmount ?? 0,
+      next.giftDate,
     );
     if (!prefill) return {};
     // 과세표준 0(공제 이하)은 빈칸 유지 → 사용자 직접 입력 유도 (validate >0 정합)
@@ -146,6 +149,24 @@ export function GiftRowEditor({
       giftTaxBase: prefill.giftTaxBase || undefined,
       computedTax: prefill.computedTax || undefined,
     };
+  }
+
+  /**
+   * 증여일 onChange — §53 한도가 증여일마다 달라 추정값을 다시 계산한다.
+   * 이력에서 채운 행과, 어느 시기의 추정값도 아닌 값(신고서에서 옮긴 값)은 덮지 않는다.
+   */
+  function handleGiftDateChange(giftDate: string) {
+    const next = { ...gift, giftDate };
+    const replaceable =
+      Boolean(giftDate) &&
+      !gift.sourceCalculationId &&
+      (showGiftPhaseA
+        ? isReplaceablePriorGiftBaseTax(gift, gift.donor, gift.giftAmount ?? 0)
+        : isCorporate
+          ? isReplaceablePriorGiftTax(gift.corporateGiftComputedTax, gift.giftAmount ?? 0, gift.doneeRelation)
+          : isReplaceablePriorGiftTax(gift.giftTaxPaid, gift.giftAmount ?? 0, gift.doneeRelation));
+    const patch = !replaceable ? {} : showGiftPhaseA ? computeBaseTaxPatch(next) : computeTaxPatch(next);
+    set({ giftDate, ...patch });
   }
 
   // ============================================================
@@ -273,7 +294,7 @@ export function GiftRowEditor({
         </label>
         <DateInput
           value={gift.giftDate}
-          onChange={(v) => set({ giftDate: v })}
+          onChange={handleGiftDateChange}
         />
       </div>
       {showGiftPhaseA && <GiftRowPre1999Notice giftDate={gift.giftDate} />}
@@ -548,7 +569,7 @@ export function GiftRowEditor({
           (gift.giftAmount ?? 0) > 0 &&
           !userTouchedTax;
         const taxValue = corpNeedsFallback
-          ? autoComputePriorGiftTax(gift.giftAmount ?? 0, gift.doneeRelation)
+          ? autoComputePriorGiftTax(gift.giftAmount ?? 0, gift.doneeRelation, gift.giftDate)
           : isCorporate
             ? gift.corporateGiftComputedTax ?? 0
             : gift.giftTaxPaid;
