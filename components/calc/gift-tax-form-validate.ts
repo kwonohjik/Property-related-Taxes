@@ -502,7 +502,7 @@ export function validateStep(step: number, form: FormState): string | null {
       if (missing.includes("farmlandReductionAmount")) {
         return `사전증여 ${i + 1}: §71 농지 감면 회차이면 감면받은 증여세액을 입력하세요.`;
       }
-      // §71⑥ 과세부분 ㉯ — 설정 시 전액(giftAmount) 이하 (㉯ = 농지가액 − 감면부분 ㉮)
+      // 조특법 §71 합산 배제(2022.12.31.까지 ⑥ · 2023.1.1.부터 ⑦) 과세부분 ㉯ — 설정 시 전액(giftAmount) 이하 (㉯ = 농지가액 − 감면부분 ㉮)
       if (
         p.giftAmount > 0 &&
         p.farmlandReductionApplied &&
