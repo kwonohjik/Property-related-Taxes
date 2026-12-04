@@ -139,27 +139,27 @@ describe("calcGiftDeductions 직접 — 경계 매트릭스 (한도 50M)", () =>
   });
 
   it("[M1] 사전증여 없는 동시증여 50M+25M = 33,333,333 (불변)", () => {
-    expect(calcGiftDeductions(input(0, 25_000_000), 50_000_000, 50_000_000).relationDeduction).toBe(33_333_333);
+    expect(calcGiftDeductions(input(0, 25_000_000), 50_000_000, "2024-06-01", 50_000_000).relationDeduction).toBe(33_333_333);
   });
   it("[M2] A(50M, P 15M, U 0) + 피어 V 25M(P 0, U 15M): A 40,277,777", () => {
     // V_A=65M, D=15M, R=35M, 분모 90M → 15M + floor(35M×65/90)=25,277,777
-    expect(calcGiftDeductions(input(0, 25_000_000), 65_000_000, 50_000_000).relationDeduction).toBe(40_277_777);
+    expect(calcGiftDeductions(input(0, 25_000_000), 65_000_000, "2024-06-01", 50_000_000).relationDeduction).toBe(40_277_777);
   });
   it("[M2 상대] B(25M, P 0, U 15M) + 피어 V 65M: B 9,722,222", () => {
     // D=0, R=35M, 분모 90M → floor(35M×25/90)
-    expect(calcGiftDeductions(input(15_000_000, 65_000_000), 25_000_000, 25_000_000).relationDeduction).toBe(9_722_222);
+    expect(calcGiftDeductions(input(15_000_000, 65_000_000), 25_000_000, "2024-06-01", 25_000_000).relationDeduction).toBe(9_722_222);
   });
   it("[M6] 캡: A(5M, P 10M, U 0) V=15M → min(15M, …) = 15,000,000", () => {
-    expect(calcGiftDeductions(input(0, 60_000_000), 15_000_000, 5_000_000).relationDeduction).toBe(15_000_000);
+    expect(calcGiftDeductions(input(0, 60_000_000), 15_000_000, "2024-06-01", 5_000_000).relationDeduction).toBe(15_000_000);
   });
   it("[M7] 한도 소진 U=40M, P=15M → D=10M, R=0 → 10,000,000", () => {
-    expect(calcGiftDeductions(input(40_000_000, 25_000_000), 65_000_000, 50_000_000).relationDeduction).toBe(10_000_000);
+    expect(calcGiftDeductions(input(40_000_000, 25_000_000), 65_000_000, "2024-06-01", 50_000_000).relationDeduction).toBe(10_000_000);
   });
   it("[M8] P가 한도 초과(60M) → D=50M, R=0 → 50,000,000", () => {
-    expect(calcGiftDeductions(input(0, 25_000_000), 110_000_000, 50_000_000).relationDeduction).toBe(50_000_000);
+    expect(calcGiftDeductions(input(0, 25_000_000), 110_000_000, "2024-06-01", 50_000_000).relationDeduction).toBe(50_000_000);
   });
   it("[C9-fix] gross 300M · currentNet 100M · 피어 V 100M · U=0 → D=50M · 50,000,000", () => {
-    expect(calcGiftDeductions(input(0, 100_000_000), 300_000_000, 100_000_000).relationDeduction).toBe(50_000_000);
+    expect(calcGiftDeductions(input(0, 100_000_000), 300_000_000, "2024-06-01", 100_000_000).relationDeduction).toBe(50_000_000);
   });
 });
 
@@ -172,8 +172,8 @@ describe("미성년 한도 20M · R 불일치 경고", () => {
 
   it("[M5] A(30M, P 10M, U 0) + B(30M, P 0, U 10M): A 15,714,285 / B 4,285,714", () => {
     // 한도 20M · D_A=10M · R=10M · 분모 70M
-    expect(calcGiftDeductions(minor(0, 30_000_000), 40_000_000, 30_000_000).relationDeduction).toBe(15_714_285);
-    expect(calcGiftDeductions(minor(10_000_000, 40_000_000), 30_000_000, 30_000_000).relationDeduction).toBe(4_285_714);
+    expect(calcGiftDeductions(minor(0, 30_000_000), 40_000_000, "2024-06-01", 30_000_000).relationDeduction).toBe(15_714_285);
+    expect(calcGiftDeductions(minor(10_000_000, 40_000_000), 30_000_000, "2024-06-01", 30_000_000).relationDeduction).toBe(4_285_714);
   });
 
   it("교재 입력은 R이 일치해 경고가 없다", () => {
@@ -204,13 +204,13 @@ describe("breakdown 행 합 = 증여재산공제 적용액 (캡 행)", () => {
       .reduce((s, x) => s + x.amount, 0);
 
   it("[캡 걸림] V=15M, D=10M, 안분 8M → 캡 행 −3,000,000 · 행 합 = 적용액 15,000,000", () => {
-    const { relationDeduction, breakdown } = calcRelationDeduction(input(0, 60_000_000), 15_000_000, 5_000_000);
+    const { relationDeduction, breakdown } = calcRelationDeduction(input(0, 60_000_000), 15_000_000, "2024-06-01", 5_000_000);
     expect(relationDeduction).toBe(15_000_000);
     expect(breakdown.find((x) => x.label === "과세가액 한도 적용")?.amount).toBe(-3_000_000);
     expect(rowSum(breakdown)).toBe(relationDeduction);
   });
   it("[캡 안 걸림] 캡 행 없음 · 행 합 = 적용액 (교재 모친 31,250,000)", () => {
-    const { relationDeduction, breakdown } = calcRelationDeduction(input(10_000_000, 35_000_000), 65_000_000, 50_000_000);
+    const { relationDeduction, breakdown } = calcRelationDeduction(input(10_000_000, 35_000_000), 65_000_000, "2024-06-01", 50_000_000);
     expect(relationDeduction).toBe(31_250_000);
     expect(breakdown.some((x) => x.label === "과세가액 한도 적용")).toBe(false);
     expect(rowSum(breakdown)).toBe(relationDeduction);
@@ -218,7 +218,7 @@ describe("breakdown 행 합 = 증여재산공제 적용액 (캡 행)", () => {
   it("[재배분 입력 없는 피어] 피어에 금번 순 과세가액·U가 없으면 재배분 없이 1차 안분만 — 조모 7,500,000", () => {
     // 캡 초과분 재배분은 피어의 D_j·R_j를 도출할 입력이 있어야 한다(오케스트레이터가 주입). 없으면 종전 동작.
     // 재배분 있는 경로 anchor: simultaneous-cap-redistribute.test.ts
-    expect(calcRelationDeduction(input(0, 10_000_000), 30_000_000, 10_000_000).relationDeduction).toBe(30_000_000);
-    expect(calcRelationDeduction(input(20_000_000, 30_000_000), 10_000_000, 10_000_000).relationDeduction).toBe(7_500_000);
+    expect(calcRelationDeduction(input(0, 10_000_000), 30_000_000, "2024-06-01", 10_000_000).relationDeduction).toBe(30_000_000);
+    expect(calcRelationDeduction(input(20_000_000, 30_000_000), 10_000_000, "2024-06-01", 10_000_000).relationDeduction).toBe(7_500_000);
   });
 });

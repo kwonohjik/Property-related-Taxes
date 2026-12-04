@@ -455,7 +455,7 @@ describe("증여재산공제 (§53·§53의2)", () => {
   it("[D22] 배우자 공제: 한도 6억, 기사용 1억 → 잔여 5억", () => {
     const result = calcRelationDeduction(
       { donorRelation: "spouse", priorUsedDeduction: 100_000_000 },
-      600_000_000,
+      600_000_000, "2024-06-01",
     );
     expect(result.relationDeduction).toBe(500_000_000);
   });
@@ -463,7 +463,7 @@ describe("증여재산공제 (§53·§53의2)", () => {
   it("[D23] 직계존속 성년 공제: 한도 5천만, 기사용 0 → 증여가액 3천만이면 3천만", () => {
     const result = calcRelationDeduction(
       { donorRelation: "lineal_ascendant_adult" },
-      30_000_000,
+      30_000_000, "2024-06-01",
     );
     expect(result.relationDeduction).toBe(30_000_000);
   });
@@ -471,7 +471,7 @@ describe("증여재산공제 (§53·§53의2)", () => {
   it("[D24] 직계존속 미성년 공제: 한도 2천만, 기사용 2천만 → 잔여 0", () => {
     const result = calcRelationDeduction(
       { donorRelation: "lineal_ascendant_minor", priorUsedDeduction: 20_000_000 },
-      10_000_000,
+      10_000_000, "2024-06-01",
     );
     expect(result.relationDeduction).toBe(0);
   });
@@ -479,7 +479,7 @@ describe("증여재산공제 (§53·§53의2)", () => {
   it("[D25] 기타친족: 한도 1천만", () => {
     const result = calcRelationDeduction(
       { donorRelation: "other_relative" },
-      50_000_000,
+      50_000_000, "2024-06-01",
     );
     expect(result.relationDeduction).toBe(10_000_000);
   });

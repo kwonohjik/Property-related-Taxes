@@ -127,13 +127,14 @@ export interface BurdenedGiftInfo {
 
   // === Phase 2 증여세 통합용 필드 ===
   /**
-   * 증여자-수증자 관계 (상증법 §53). 증여재산공제 산정.
-   * - "lineal_descendant": 직계비속 (성인 자녀·손자녀 등) — 사례 34 (장남). 공제 5천만.
-   * - "lineal_ascendant_adult": 성인 직계존속 (조부모·부모 등). 공제 5천만.
-   * - "lineal_ascendant_minor": 미성년자가 직계존속에게서 받는 경우. 공제 2천만.
+   * 증여자-수증자 관계 (상증법 §53) — **증여자**가 수증자의 무엇인가. 증여재산공제 산정.
+   * 아래 금액은 현행(2016.1.1.~) — 증여일별 값은 `resolveGiftDeductionRule`.
+   * - "lineal_ascendant_adult": 증여자가 직계존속(부모·조부모), 수증자 성년. 공제 5천만.
+   * - "lineal_ascendant_minor": 증여자가 직계존속, 수증자 미성년. 공제 2천만.
+   * - "lineal_descendant": 증여자가 직계비속(자녀·손자녀가 부모·조부모에게). 공제 5천만.
    * - "spouse": 배우자. 공제 6억.
    * - "other_relative": 기타 친족 (6촌 이내 혈족·4촌 이내 인척). 공제 1천만.
-   * 미입력 시 "lineal_descendant" 기본값 (가장 흔한 케이스).
+   * 미입력 시 "lineal_ascendant_adult" 기본값(부모 → 성년 자녀).
    */
   donorRelation?:
     | "spouse"
@@ -655,7 +656,7 @@ export interface TransferBurdenedGiftBreakdown {
    * 채워지는 조건은 **증여일 + 무상이전분 > 0**이다
    * (`burdened-gift-apportionment.ts:437` `params.giftDate && gratuitousPortion > 0`).
    * ⚠️ 종전 주석은 "donorRelation 제공 시만"이라 적혀 있었으나 **부정확**하다 —
-   * 같은 파일 `:438`에 `info.donorRelation ?? "lineal_descendant"` fallback이 있어
+   * `burdened-gift-gift-tax.ts`에 `info.donorRelation ?? "lineal_ascendant_adult"` fallback이 있어
    * 관계를 고르지 않아도 채워진다. 채무액이 증여가액 전부를 덮으면(B = C) 무상이전분이
    * 0이 되어 이 필드가 undefined가 된다(anchor BG-B10-5).
    */

@@ -105,7 +105,7 @@ describe("§45의2 개정 전 의제분 — 마법사 §47② 합산", () => {
   it("[NTE-8] ⑫ refine도 같은 문구·path로 차단", () => {
     const issues: { message?: string; path?: (string | number)[] }[] = [];
     refineGiftRequiredInputs(
-      { donor: "other", giftDate: "2015-12-01", giftItems: items(), priorGiftsWithin10Years: [deducted()], creditInput: {} },
+      { donor: "other", giftDate: "2015-12-01", giftItems: items(), priorGiftsWithin10Years: [deducted()], creditInput: {}, deductionInput: { donorRelation: "none" } },
       { addIssue: (i: { message?: string; path?: (string | number)[] }) => issues.push(i) } as unknown as Parameters<typeof refineGiftRequiredInputs>[1],
     );
     expect(issues).toEqual([expect.objectContaining({ path: ["priorGiftsWithin10Years"], message: gate([deducted()])!.message })]);
@@ -164,7 +164,7 @@ describe("§45의2 2004.1.1. 전 의제분 — 증여재산가액만, 세액 계
     expect([0, 1, 2, 3].map((s) => validateStep(s, form))).toContain(PRE_2004_NOMINEE_TAX_MESSAGE);
     const messages: string[] = [];
     refineGiftRequiredInputs(
-      { donor: "other", giftDate: "2003-12-31", giftItems: items, priorGiftsWithin10Years: [], creditInput: {} },
+      { donor: "other", giftDate: "2003-12-31", giftItems: items, priorGiftsWithin10Years: [], creditInput: {}, deductionInput: { donorRelation: "none" } },
       { addIssue: (i: { message?: string }) => messages.push(i.message ?? "") } as unknown as Parameters<typeof refineGiftRequiredInputs>[1],
     );
     expect(messages).toContain(PRE_2004_NOMINEE_TAX_MESSAGE);

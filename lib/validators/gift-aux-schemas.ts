@@ -33,6 +33,11 @@ export const giftDeductionInputSchema = z.object({
   birthExemption: z.number().min(0).max(100_000_000).optional(),
   priorUsedDeduction: z.number().nonnegative().optional(),
   /**
+   * 법률 제6780호 부칙 §10 — 2002.12.31. 이전 배우자 증여에서 공제받은 금액.
+   * 배우자·증여일 2003~2007이면 필수(0 허용) — 조건 검사는 `refineGiftRequiredInputs`(⑧과 같은 술어). **⑫**
+   */
+  spouseDeductedBefore2003: z.number().int().nonnegative().optional(),
+  /**
    * §53의2③ 수증자 통산 기공제액 (혼인+출산 합산 한도 1억).
    * 엔진이 min(priorUsed, 1억) 가드를 처리하므로 Zod max 적용 안 함
    * (1억 초과 입력도 엔진에서 안전 처리, validation은 UI ⑧에서).

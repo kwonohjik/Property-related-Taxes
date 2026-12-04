@@ -9,14 +9,27 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { burdenedDescendantRecheckNotice } from "@/lib/calc/gift-deduction-era-notes";
+import { formatDeductionLimit } from "@/lib/calc/gift-deduction-era-notes";
+import { hasGiftDate } from "@/lib/calc/gift-deduction-era-notes";
+import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
+import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
 import { DONOR_RELATION_OPTIONS } from "./burdened-gift-block-options";
 
 interface Props {
   asset: AssetForm;
   onChange: (patch: Partial<AssetForm>) => void;
+  /** 양도일 = 증여일 — §53 공제 한도·관계 재확인 안내의 기준 */
+  transferDate?: string;
 }
 
-export function BurdenedGiftDonorTaxBlock({ asset, onChange }: Props) {
+export function BurdenedGiftDonorTaxBlock({ asset, onChange, transferDate }: Props) {
+  const recheckNotice = burdenedDescendantRecheckNotice(asset.bgDonorRelation, transferDate);
+  const limits = hasGiftDate(transferDate) ? resolveGiftDeductionRule(transferDate).limits : undefined;
+  const spreadText = limits
+    ? `양도일(증여일) 기준 ${formatDeductionLimit(limits.other_relative)} ↔ ${formatDeductionLimit(limits.spouse)} 원으로 `
+    : "";
   return (
         <div className="rounded-lg border border-violet-200 bg-violet-50/60 p-3 space-y-2 dark:bg-violet-950/40">
           <div className="flex flex-wrap items-center gap-2">
@@ -43,7 +56,7 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange }: Props) {
 
             저장소 정책 둘이 충돌하는 자리다: 3중 패턴은 「④·엔진 fallback이 있으면 validate도
             인정하라」, 루트 규약은 「미입력은 검증 오류로 차단하라」. **후자를 택했다** —
-            상증법 §53 증여재산공제가 관계에 따라 **5천만 ↔ 6억**으로 갈리므로 사용자가 모르고
+            상증법 §53 증여재산공제가 관계에 따라 크게 갈리므로(현행 1천만 ↔ 6억) 사용자가 모르고
             지나가면 안 되는 크기다. ⇒ 기본값 문장을 걷고 필수로 표기한다.
 
             ④·엔진의 기본값은 남긴다 — 마법사를 거치지 않고 조립된 입력(직접 fixture)용 안전망이다.
@@ -52,7 +65,7 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange }: Props) {
             stacked
             required
             label="증여자-수증자 관계"
-            hint="상증법 §53 증여재산공제가 관계에 따라 5천만 ↔ 6억으로 갈립니다. 반드시 선택하세요."
+            hint={`상증법 §53 증여재산공제가 관계에 따라 ${spreadText}갈립니다. 반드시 선택하세요.`}
           >
             <RadioCardGroup
               name={`bgDonorRelation-${asset.assetId ?? "primary"}`} data-field="bgDonorRelation"
@@ -68,6 +81,13 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange }: Props) {
               }))}
             />
           </FieldCard>
+          {recheckNotice && (
+            <div data-testid="bg-descendant-recheck">
+              <ToneCard tone="amber">
+                <p className="text-xs">{recheckNotice}</p>
+              </ToneCard>
+            </div>
+          )}
           <div className="space-y-2">
             {/* 세대생략 증여 — ON 시 미성년 토글 펼침 (children은 checked일 때만 렌더) */}
             <ToggleCard
@@ -94,7 +114,7 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange }: Props) {
               size="sm"
               tone="emerald"
               title="법정신고기한 내 신고"
-              description="§69 신고세액공제 3%"
+              description={`§69 신고세액공제 ${filingCreditPercent(transferDate)}%`}
               checked={asset.bgIsFiledOnTime}
               onCheckedChange={(v) => onChange({ bgIsFiledOnTime: v })}
             />

@@ -25,6 +25,7 @@ import type {
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { CalculationRecord } from "@/lib/storage/types";
+import { toDoneeRelationFromGiftDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 
 // ============================================================
 // 공개 타입
@@ -302,11 +303,13 @@ export function filterPriorGiftCandidates(
  *     · `beneficiaryType="corporate"` set
  *     · `corporateGiftComputedTax = c.computedTax` 매핑 (§3의2② 한도 분자)
  *     · 자연인 enum 필드(donor·doneeRelation)는 set 안 함
+ *   - `forInheritance: true` — 상속세 사전증여. `doneeRelation`은 피상속인 관점이므로 뒤집고,
+ *     미성년 직계존속 증여였으면 `doneeWasMinorAtGift`를 남긴다.
  *   - 옵션 없음 — 자연인 사전증여 (기존 동작 보존)
  */
 export function candidateToPriorGift(
   c: PriorGiftCandidate,
-  options: { asCorporate?: boolean } = {},
+  options: { asCorporate?: boolean; forInheritance?: boolean } = {},
 ): PriorGift {
   if (options.asCorporate) {
     return {
@@ -330,7 +333,13 @@ export function candidateToPriorGift(
     giftAmount: c.grossGiftValue,
     giftTaxPaid: c.finalTax,
     giftTaxBase: c.taxBase, // ⑤
-    doneeRelation: c.donorRelation,
+    doneeRelation:
+      options.forInheritance && c.donorRelation
+        ? toDoneeRelationFromGiftDonorRelation(c.donorRelation)
+        : c.donorRelation,
+    ...(options.forInheritance && c.donorRelation === "lineal_ascendant_minor"
+      ? { doneeWasMinorAtGift: true }
+      : {}),
     donor: c.donor,
     computedTax: c.computedTax, // ⑦
     additionalGenerationSkipSurcharge: c.additionalGenerationSkipSurcharge, // ⑫

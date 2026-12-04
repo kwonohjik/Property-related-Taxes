@@ -18,7 +18,8 @@ import {
   calcInheritanceDeductions,
   computePriorGiftDeductionForLimit,
 } from "./deductions/inheritance-deductions";
-import { calcRelationDeduction } from "./deductions/gift-deductions";
+import { sequentialRelationDeductions } from "./deductions/gift-deductions";
+import { toGiftDeductionDonorRelation } from "@/lib/calc/prior-gift-deduction-perspective";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import {
   aggregatePriorGiftsForInheritance,
@@ -98,14 +99,20 @@ export function runInheritanceDeductionStep(
       // (상속세 모드엔 giftTaxBase 입력 UI 없어 가액 fallback 시 과대 차감되던 버그 차단. 배우자 760m → 160m)
       // §53의2③ 수증자별 합산 1억 캡 — spouse doneeId 기준 누적(캡 독립이라 다른 호출처와 정합).
       const spouseMbCapper = makeMarriageBirthCapper();
-      const spouseGiftTaxBase = (cutoffFilteredGifts ?? []).reduce((s, g) => {
-        if (g.doneeId !== spouseHeir.id) return s;
+      const spouseGifts = (cutoffFilteredGifts ?? []).filter((g) => g.doneeId === spouseHeir.id);
+      // §53 — 과세표준이 없는 건만, 각 사전증여일의 한도로 날짜순 순차 공제
+      const derivable = spouseGifts.filter((g) => g.giftTaxBase === undefined && g.doneeRelation);
+      const derivedDeductions = sequentialRelationDeductions(
+        derivable.map((g) => ({
+          giftDate: g.giftDate,
+          donorRelation: toGiftDeductionDonorRelation(g.doneeRelation!, false),
+          giftAmount: g.giftAmount,
+        })),
+      );
+      const spouseGiftTaxBase = spouseGifts.reduce((s, g) => {
         if (g.giftTaxBase !== undefined) return s + g.giftTaxBase;
         if (!g.doneeRelation) return s + g.giftAmount;
-        const ded = calcRelationDeduction(
-          { donorRelation: g.doneeRelation, priorUsedDeduction: 0 },
-          g.giftAmount,
-        ).relationDeduction;
+        const ded = derivedDeductions[derivable.indexOf(g)];
         // §53의2 (직계존속 혼인·출산) — branch 2(giftTaxBase 미설정)에서만 적용.
         // branch 1(giftTaxBase 명시)은 과세표준에 이미 반영 → 무시(이중차감 금지).
         // 수증자별 합산 1억 캡: §53의2③ (capper.take — doneeId 기준 누적).

@@ -1,14 +1,16 @@
 import { GiftTaxForm } from "@/components/calc/GiftTaxForm";
 import { ProfessionalClientGate } from "@/components/calc/ProfessionalClientGate";
 
+/** 공제액은 증여일마다 다르다 — 검색 설명의 금액은 현행 기준임을 밝힌다 */
+const DESCRIPTION =
+  "증여세 자동 계산 — 증여일 기준 관계별 증여재산공제(현행 기준 배우자 6억·직계존속 5천만), 세대생략 할증(30%), 10년 합산 (상증법 §53~§58)";
+
 export const metadata = {
   title: "증여세 계산기",
-  description:
-    "증여세 자동 계산 — 관계별 증여재산공제(배우자 6억·직계존속 5천만), 세대생략 할증(30%), 10년 합산 (상증법 §53~§58)",
+  description: DESCRIPTION,
   openGraph: {
     title: "증여세 계산기",
-    description:
-      "증여세 자동 계산 — 관계별 증여재산공제(배우자 6억·직계존속 5천만), 세대생략 할증(30%), 10년 합산 (상증법 §53~§58)",
+    description: DESCRIPTION,
     type: "website",
   },
 };

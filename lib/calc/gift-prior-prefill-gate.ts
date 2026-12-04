@@ -1,7 +1,7 @@
 /**
  * 증여세 모드 사전증여 ⑤ 합산과세표준·⑦ 산출세액 자동 채움 + 「추정이 틀릴 수 있는 회차」 ⑧ 게이트.
  *
- * 자동 채움은 그 회차 «단독 1건» · «현행 §53 한도» 추정이다(`computePriorGiftBaseTaxPrefill`).
+ * 자동 채움은 그 회차 «단독 1건» · «그 증여일의 §53 한도» · «현행 §56 세율» 추정이다(`computePriorGiftBaseTaxPrefill`).
  * 아래 회차는 실제 신고서 ⑤·⑦과 달라질 수 있어, 자동 채움 값이 그대로 남아 있으면 ⑧이 막는다
  * (사용자 결정 2026-12-04 — 추정 대신 신고서 값 입력 요구. 계획: docs/00-pm/gift-prior-round-prefill-multi-round.plan.md).
  *   1. 앞 회차 — 그 회차 증여일 전 10년 이내에 §47 같은 동일인 그룹 또는 §53 같은 호의 다른 회차가 있다
@@ -42,10 +42,10 @@ function dotDate(iso: string): string {
 /**
  * 증여세 모드 ⑤·⑦ 자동 채움 patch — 금액·증여자가 바뀔 때 미터치 회차에 store commit.
  * 공제 이하 회차도 0으로 채운다(⑧은 존재만 요구 — 빈칸이면 「⑤을 입력하세요」로 막혔다).
- * 게이트 미충족(증여자·금액 없음)이면 빈 patch.
+ * 게이트 미충족(증여자·금액·증여일 없음)이면 빈 patch.
  */
 export function buildPriorBaseTaxPrefillPatch(next: PriorGift): Partial<PriorGift> {
-  const prefill = computePriorGiftBaseTaxPrefill(next.donor, next.giftAmount ?? 0);
+  const prefill = computePriorGiftBaseTaxPrefill(next.donor, next.giftAmount ?? 0, next.giftDate);
   if (!prefill) return {};
   return {
     giftTaxBase: prefill.giftTaxBase,

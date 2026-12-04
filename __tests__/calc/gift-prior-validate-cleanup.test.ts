@@ -30,6 +30,7 @@ function makeForm(overrides: Partial<FormState> = {}): FormState {
     birthExemption: "",
     priorUsedDeduction: "",
     priorUsedMarriageBirthDeduction: "",
+    spouseDeductedBefore2003: "",
     // 🔴 G-07 B1: `isFiledOnTime: boolean` → `filingStatus` 3-state 승격
     filingStatus: "on_time",
     lateFilingDate: "",

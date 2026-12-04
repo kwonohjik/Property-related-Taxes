@@ -63,36 +63,36 @@ export const OWNER_SPLIT_GIFT_STD_FIELD = {
 } as const;
 
 // Phase 3: 증여자-수증자 관계 (상증법 §53 증여재산공제)
-// 주의: enum 값 의미
-//   lineal_descendant       = 수증자가 직계비속(성년) — 증여자가 직계비속(자녀→부모 방향) (§53③)
-//   lineal_ascendant_adult  = 증여자가 직계존속, 수증자 성년 (§53② 본문)
-//   lineal_ascendant_minor  = 증여자가 직계존속, 수증자 미성년 (§53② 단서)
+// 주의: enum 값은 **증여자**가 수증자의 무엇인가
+//   lineal_descendant       = 증여자가 직계비속 (자녀→부모 증여) (§53 직계비속)
+//   lineal_ascendant_adult  = 증여자가 직계존속, 수증자 성년 (§53 직계존속)
+//   lineal_ascendant_minor  = 증여자가 직계존속, 수증자 미성년 (§53 직계존속 단서)
 // `description`은 화면에 렌더하지 않는다(2026-08-12 — 3열 배치로 옵션 카드 폭이 좁아져 제거).
-// 공제액 근거로 남겨둔다 — 되살리려면 RadioCardGroup options에 description을 다시 매핑하면 된다.
+// 공제액은 증여일마다 달라 여기에 적지 않는다(`resolveGiftDeductionRule`).
 export const DONOR_RELATION_OPTIONS = [
   {
     value: "lineal_descendant",
-    label: "직계비속 (성년 수증자)",
-    description: "수증자가 성년 직계비속(자녀·손자녀) — 증여재산공제 5천만 원",
+    label: "직계비속 (자녀→부모 증여)",
+    description: "증여자가 직계비속(자녀·손자녀)",
   },
   {
     value: "lineal_ascendant_minor",
     label: "직계존속 (미성년 수증자)",
-    description: "증여자가 직계존속, 수증자가 미성년 — 증여재산공제 2천만 원 (§53② 단서)",
+    description: "증여자가 직계존속, 수증자가 미성년",
   },
   {
     value: "lineal_ascendant_adult",
     label: "직계존속 (성년 수증자)",
-    description: "증여자가 직계존속(부모·조부모), 수증자 성년 — 증여재산공제 5천만 원 (§53② 본문)",
+    description: "증여자가 직계존속(부모·조부모), 수증자 성년",
   },
   {
     value: "spouse",
     label: "배우자",
-    description: "법률혼 배우자 — 증여재산공제 6억 원",
+    description: "법률혼 배우자",
   },
   {
     value: "other_relative",
     label: "기타 친족",
-    description: "6촌 이내 혈족·4촌 이내 인척 — 증여재산공제 1천만 원",
+    description: "6촌 이내 혈족·4촌 이내 인척",
   },
 ] as const;

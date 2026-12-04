@@ -279,11 +279,13 @@ export function calcGiftTaxTwoStream(
   const deductionResult = calcGiftDeductions(
     input.deductionInput,
     aggregatedOrdinaryValue,
+    input.giftDate,
     ordinaryNetValue, // 합산 사전증여 P_i 도출용(안분 분자·분모는 합산 후 과세가액 V_i 가중)
   );
   const totalDeduction = deductionResult.totalDeduction;
   allBreakdown.push(...deductionResult.breakdown);
   for (const law of deductionResult.appliedLaws) allLaws.add(law);
+  allWarnings.push(...(deductionResult.warnings ?? []));
 
   // ─────────────────────────────────────────────
   // STEP 4 (일반 스트림): 과세표준 (§55)

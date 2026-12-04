@@ -36,9 +36,9 @@ test.describe("상속세 §53의2 혼인·출산 증여재산공제", () => {
       timeout: 5_000,
     });
 
-    // 증여일 2023-6-10 (모달 내부 DateInput = 사전증여 행)
-    await page.getByRole("textbox", { name: "연도" }).last().fill("2023");
-    await page.getByRole("textbox", { name: "월" }).last().fill("6");
+    // 증여일 2024-1-10 (모달 내부 DateInput = 사전증여 행) — §53의2는 2024.1.1. 이후 증여분
+    await page.getByRole("textbox", { name: "연도" }).last().fill("2024");
+    await page.getByRole("textbox", { name: "월" }).last().fill("1");
     await page.getByRole("textbox", { name: "일" }).last().fill("10");
 
     // 수증자(doneeId) select = 자녀 → doneeRelation lineal_descendant 파생 (옵션 "자녀" 보유 combobox)

@@ -18,12 +18,19 @@ import {
   missingPriorRoundInputs,
   type PriorRoundRequiredField,
 } from "@/lib/calc/gift-required-inputs";
+import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
+import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
+import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
+import { spouseDeductedBefore2003Issue } from "@/lib/calc/gift-required-inputs";
+import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
+import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { vacancyPortionIssue } from "@/lib/calc/estate-item-vacancy-validate";
 import type {
   EstateItem,
   GiftDonorRelation,
   Heir,
   InheritanceDeductionInput,
+  GiftDeductionInput,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 type Ctx = z.RefinementCtx;
@@ -81,12 +88,14 @@ interface GiftRequiredShape {
   priorGiftsWithin10Years: (Parameters<typeof missingPriorRoundInputs>[0] &
     Parameters<typeof nomineeAggregationGate>[0]["priorGifts"][number])[];
   creditInput: { foreignTaxPaid?: number; foreignGiftTaxBase?: number; specialTreatment?: "startup" | "family_business" };
+  deductionInput: Pick<GiftDeductionInput, "donorRelation" | "spouseDeductedBefore2003" | "marriageExemption" | "birthExemption">;
   donorPaysGiftTax?: boolean;
   donorHasJointLiability?: boolean;
 }
 
 /** 증여세 본체(`giftTaxInputSchema`) superRefine 에서 호출 — ⑧ `gift-tax-form-validate.ts` 사전증여·외국납부 블록의 거울 */
 export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): void {
+  refineGiftDateEraInputs(data, ctx);
   data.priorGiftsWithin10Years.forEach((p, i) => {
     for (const f of missingPriorRoundInputs(p, data.donor))
       add(ctx, ["priorGiftsWithin10Years", i, f], PRIOR_MESSAGES[f]);
@@ -102,4 +111,18 @@ export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): voi
   if (nomineeBlock) add(ctx, nomineeBlock.path, nomineeBlock.message);
   if (foreignGiftTaxBaseMissing(data.creditInput.foreignTaxPaid, data.creditInput.foreignGiftTaxBase))
     add(ctx, ["creditInput", "foreignGiftTaxBase"], "외국납부세액이 있으면 국외 증여재산 과세표준이 필요합니다 (상속세 및 증여세법 §59 · 같은 법 시행령 §48에서 준용하는 §21① 한도)");
+}
+
+/** 증여일 연혁 게이트 — ⑧ `gift-tax-form-validate.ts`와 같은 술어(금번 증여일 하한 · 부칙 §10 · §53의2) */
+function refineGiftDateEraInputs(data: GiftRequiredShape, ctx: Ctx): void {
+  if (giftDateBelowTaxFloor(data.giftDate)) add(ctx, ["giftDate"], PRE_2000_GIFT_TAX_MESSAGE);
+  const d = data.deductionInput;
+  if (spouseDeductedBefore2003Required(data.giftItems, d.donorRelation, data.giftDate)) {
+    const issue = spouseDeductedBefore2003Issue(d.spouseDeductedBefore2003);
+    if (issue) add(ctx, ["deductionInput", "spouseDeductedBefore2003"], issue);
+  }
+  if (marriageBirthBeforeEra(data.giftDate, d.donorRelation, d.marriageExemption, d.birthExemption)) {
+    const field = (d.marriageExemption ?? 0) > 0 ? "marriageExemption" : "birthExemption";
+    add(ctx, ["deductionInput", field], MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE);
+  }
 }

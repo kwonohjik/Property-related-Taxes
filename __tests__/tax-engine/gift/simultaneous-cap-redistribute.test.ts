@@ -87,7 +87,7 @@ describe("캡 초과분 재배분 — 반복(water-filling) 직접 경로 (한�
   const calc = (self: M, others: M[]) =>
     calcRelationDeduction(
       { donorRelation: "lineal_ascendant_adult", priorUsedDeduction: self.U, simultaneousGifts: others.map(peer) },
-      self.V,
+      self.V, "2024-06-01",
       self.net,
     );
 

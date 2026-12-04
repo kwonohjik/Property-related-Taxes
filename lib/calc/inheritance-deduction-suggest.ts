@@ -16,7 +16,7 @@ import {
 } from "@/lib/calc/financial-deduction-resolver";
 import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { sumCollateralFinancialDebt } from "@/lib/tax-engine/inheritance-collateral-debt";
-import { calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductions";
+import { priorGiftRelationDeductions } from "@/lib/tax-engine/deductions/inheritance-deduction-limit";
 import { calcCorporateStockAdjustedValue } from "@/lib/tax-engine/property-valuation-corporate";
 import { resolveEstateItemValue } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { resolveFamilyBusinessAssetValue } from "@/lib/tax-engine/deductions/family-business";
@@ -183,14 +183,8 @@ const DONOR_RELATION_LABEL: Record<DonorRelation, string> = {
 };
 
 /**
- * 사전증여 증여재산공제 합계 자동 도출 — §53 관계별 한도 그룹화.
- *
- * 산식: priorGifts를 doneeRelation 그룹별로 합산 →
- *       각 그룹별 calcRelationDeduction (priorUsed=0, grossGiftValue=group sum) →
- *       relationDeduction 합산.
- *
- * single-source-engine-helper: calcRelationDeduction 엔진 헬퍼 직접 재사용.
- * 엔진 한도(배우자 6억·직계비속 5천만 등) 개정 시 자동 추종.
+ * 사전증여 증여재산공제 합계 자동 도출 — §24 3호와 같은 산식(`priorGiftRelationDeductions`):
+ * 관계별로 묶어 각 사전증여일의 §53 한도로 날짜순 순차 공제한다. 증여일이 빈 건은 합계에서 뺀다.
  */
 export function suggestPriorGiftDeductionTotal(
   priorGifts: PriorGift[],
@@ -204,37 +198,28 @@ export function suggestPriorGiftDeductionTotal(
     };
   }
 
-  // doneeRelation별 그룹화 (미입력은 "other_relative"로 fallback — 가장 보수적)
-  const groups = new Map<DonorRelation, number>();
-  let unknownTotal = 0;
-  let unknownCount = 0;
-  for (const g of priorGifts) {
-    const rel: DonorRelation | undefined = g.doneeRelation;
-    if (!rel) {
-      unknownTotal += g.giftAmount;
-      unknownCount += 1;
-      continue;
-    }
-    groups.set(rel, (groups.get(rel) ?? 0) + g.giftAmount);
-  }
+  const unknown = priorGifts.filter((g) => !g.doneeRelation);
+  const undated = priorGifts.filter((g) => g.doneeRelation && !g.giftDate);
+  const sumAmount = (rows: PriorGift[]) => rows.reduce((s, g) => s + g.giftAmount, 0);
 
   let total = 0;
   const breakdown: string[] = [];
-  for (const [rel, sum] of groups.entries()) {
-    const { relationDeduction } = calcRelationDeduction(
-      { donorRelation: rel, priorUsedDeduction: 0 },
-      sum,
-    );
-    total += relationDeduction;
+  for (const [rel, group] of priorGiftRelationDeductions(priorGifts.filter((g) => g.giftDate))) {
+    total += group.deduction;
     breakdown.push(
-      `${DONOR_RELATION_LABEL[rel]}: 증여재산 ${formatKrw(sum)}원 → 공제 ${formatKrw(relationDeduction)}원`,
+      `${DONOR_RELATION_LABEL[rel]}: 증여재산 ${formatKrw(group.giftAmount)}원 → 공제 ${formatKrw(group.deduction)}원`,
     );
   }
 
   const notes: string[] = [];
-  if (unknownCount > 0) {
+  if (unknown.length > 0) {
     notes.push(
-      `⚠️ 수증자 관계 미입력 ${unknownCount}건(${formatKrw(unknownTotal)}원)은 자동 합계에서 제외 — Step3에서 관계 입력 후 재제안 받으세요.`,
+      `⚠️ 수증자 관계 미입력 ${unknown.length}건(${formatKrw(sumAmount(unknown))}원)은 자동 합계에서 제외 — Step3에서 관계 입력 후 재제안 받으세요.`,
+    );
+  }
+  if (undated.length > 0) {
+    notes.push(
+      `증여일 미입력 ${undated.length}건(${formatKrw(sumAmount(undated))}원)은 자동 합계에서 제외 — 증여일 입력 후 재제안 받으세요.`,
     );
   }
   breakdown.push(`사전증여 공제 합계: ${formatKrw(total)}원`);

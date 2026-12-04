@@ -133,15 +133,18 @@ const subForm = (stockItems: EstateItem[]): GiftSubFormState => {
   return { ...base, giftDate: SUB_GIFT_DATE, donor: "grandparent", stockItems };
 };
 
-/** 추가 건 자산 — 입력된 평가기준일은 그 건의 증여일로 맞춘다(U-25: 평가기준일 ≠ 증여일은 ⑧이 막는다 · 상증법 §60①) */
-const atSubGiftDate = (item: EstateItem): EstateItem => {
+/**
+ * 추가 건 자산 — 입력된 평가기준일은 증여일로 맞춘다(U-25: 평가기준일 ≠ 증여일은 ⑧이 막는다 · 상증법 §60①).
+ * 동시증여는 같은 날 증여라 추가 건의 증여일은 본 건의 것이다 — 추가 건에 남은 날짜(SUB_GIFT_DATE)는 쓰지 않는다.
+ */
+const atMainGiftDate = (item: EstateItem): EstateItem => {
   const v2 = v2Of(item);
   return v2?.evaluationDate
-    ? ({ ...item, unlistedStockValuationV2: { ...v2, evaluationDate: d(SUB_GIFT_DATE) } } as unknown as EstateItem)
+    ? ({ ...item, unlistedStockValuationV2: { ...v2, evaluationDate: d(GIFT_DATE) } } as unknown as EstateItem)
     : item;
 };
 const simForm = (item: EstateItem) =>
-  giftForm([], { giftItems: [cash], simultaneousGiftForms: [subForm([atSubGiftDate(item)])] });
+  giftForm([], { giftItems: [cash], simultaneousGiftForms: [subForm([atMainGiftDate(item)])] });
 const simBody = (f: FormState) => {
   const inputs = buildSimultaneousGiftInputs(f);
   return { ...inputs[0], simultaneousGiftForms: inputs.slice(1) };
@@ -220,12 +223,12 @@ describe("U-06 (A) V2 평가기준일 비움 → ④가 화면·⑧과 같은 fa
     expect(r1.json.result).toEqual(explicit.json.result);
   });
 
-  it("동시증여 추가 건: 그 건의 증여일(본 건과 다름)로 채운다 — 같은 규칙", async () => {
+  it("동시증여 추가 건: 추가 건에 남은 날짜가 아니라 본 건 증여일로 채운다 — 같은 규칙", async () => {
     const f = simForm(cleared);
     expect(validateStep(3, f)).toBeNull();
     const body = simBody(f);
     expect(v2Of(body.simultaneousGiftForms[0].giftItems[0])?.evaluationDate?.toISOString()).toBe(
-      "2025-05-15T00:00:00.000Z",
+      "2025-06-30T00:00:00.000Z",
     );
     const r0 = await postGift({
       ...body,
@@ -234,7 +237,7 @@ describe("U-06 (A) V2 평가기준일 비움 → ④가 화면·⑧과 같은 fa
     expect(r0.status).toBe(400);
     const r1 = await postGift(body);
     expect(r1.status, JSON.stringify(r1.json).slice(0, 300)).toBe(200);
-    const explicit = await postGift(simBody(simForm(formal({ evaluationDate: d(SUB_GIFT_DATE) }))));
+    const explicit = await postGift(simBody(simForm(formal({ evaluationDate: d(GIFT_DATE) }))));
     expect(r1.json.simultaneousResults).toEqual(explicit.json.simultaneousResults);
   });
 
