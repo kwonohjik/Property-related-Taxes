@@ -260,6 +260,8 @@ export interface GiftTaxResult extends TaxResultMeta {
    * calcSimultaneousGifts PASS1에서 정확한 안분 분모를 얻기 위해 사용.
    */
   netCurrentGiftValue?: number;
+  /** 합산 사전증여 중 그때 공제받지 못한 금액 (echo — 동시증여 2-pass 입력) */
+  priorUndeductedAmount?: number;
 
   /**
    * 대납 gross-up 상세 (echo — UI 표시 전용, 미적용 시 applied=false).

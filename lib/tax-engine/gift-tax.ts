@@ -26,6 +26,7 @@ import type {
 import { evaluateAllEstateItems, resolveValuationMethod, COLLATERAL_DEBT_NOTICE } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
+import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
 import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
 import { calcInstallmentSplit } from "./credits/installment-split";
 import {
@@ -194,6 +195,12 @@ export function calcGiftTax(
   const aggregatedNote = `금번 ${netCurrentGiftValue.toLocaleString()} + 기증여 ${priorAggregation.totalAmount.toLocaleString()}${donorPaidTaxAddition > 0 ? ` + 대납가산 ${donorPaidTaxAddition.toLocaleString()}` : ""}`;
   allBreakdown.push({ label: "10년 합산 증여가액 ③", amount: aggregatedGiftValue, lawRef: GIFT_LAW.TAXABLE_VALUE, note: aggregatedNote });
 
+  const undeductedPrior = priorUndeductedAmount(
+    input.priorGiftsWithin10Years,
+    priorAggregation,
+    input.deductionInput.donorRelation,
+  );
+
   // ─────────────────────────────────────────────
   // STEP 4: 증여재산공제 ④ (§53·§53의2)
   // ─────────────────────────────────────────────
@@ -204,6 +211,7 @@ export function calcGiftTax(
         aggregatedGiftValue,
         input.giftDate,
         netCurrentGiftValue, // 합산 사전증여 P_i 도출용(안분 분자·분모는 합산 후 과세가액 V_i 가중)
+        undeductedPrior,
       );
   const totalDeduction = deductionResult.totalDeduction;
   allBreakdown.push(...deductionResult.breakdown);
@@ -542,6 +550,7 @@ export function calcGiftTax(
       : {}),
     // 동시증여 2-pass 안분 분모 산출용 echo (gift-tax.ts STEP 3 계산값 노출 — 산식 영향 0)
     netCurrentGiftValue,
+    priorUndeductedAmount: undeductedPrior,
     // 별지 제10호서식 표시 전용 (default 0)
     publicInterestExclusion: 0,
     publicTrustExclusion: 0,

@@ -138,8 +138,9 @@ test.describe("연도별 증여재산공제", () => {
     page: Page,
     current: { year: string; month: string; day: string },
     prior: { year: string; month: string; day: string; amount: string },
+    cash = "100000000",
   ) {
-    await toStep3(page, current, "father", "100000000");
+    await toStep3(page, current, "father", cash);
     await page.getByRole("button", { name: "이전 단계로 이동" }).first().click();
     await page.getByRole("button", { name: /사전증여 추가/ }).click();
     const dialog = page.getByTestId("prior-gift-edit-dialog");
@@ -178,5 +179,21 @@ test.describe("연도별 증여재산공제", () => {
     await closePriorGiftModal(page);
     await page.getByRole("button", { name: /^다음/ }).click();
     await expect(page.locator("div.text-destructive")).toContainText("2000.1.1. 전 증여라 당시 세율");
+  });
+
+  test("DY-9: 한도 인상 뒤 합산 — 추가 공제는 금번 증여가액까지 (2012 5천만 → 2015 1천만)", async ({ page }) => {
+    test.setTimeout(150_000);
+    await addPriorFromFather(
+      page,
+      { year: "2015", month: "7", day: "1" },
+      { year: "2012", month: "6", day: "1", amount: "50000000" },
+      "10000000",
+    );
+    await closePriorGiftModal(page);
+    await nextSteps(page, 1);
+    await calc(page);
+    // 3천만(2012) + 1천만(금번) = 4천만 — 합산 6천만 − 4천만 = 과세표준 2천만
+    await expect(cell(page, "㉖")).toContainText("40,000,000");
+    await expect(page.getByTestId("gift-prior-undeducted-note")).toContainText("당시 공제받지 못한 20,000,000원");
   });
 });

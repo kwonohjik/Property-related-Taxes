@@ -319,6 +319,8 @@ export interface GiftDeductionInput {
     taxableValue: number;
     currentTaxableValue?: number;
     priorUsedDeduction?: number;
+    /** 피어의 합산 사전증여 중 당시 미공제분 — 오케스트레이터가 채운다 */
+    priorUndeductedAmount?: number;
   }>;
 }
 

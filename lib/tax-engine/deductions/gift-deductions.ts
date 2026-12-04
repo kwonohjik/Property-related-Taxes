@@ -14,10 +14,10 @@
  *
  * 공제 계산:
  *   잔여공제 = max(0, 관계별한도 - 10년내기사용공제)
- *   실제 공제 = min(잔여공제, 증여재산가액)
+ *   실제 공제 = min(잔여공제, 합산 증여재산가액 − 합산 사전증여 중 당시 미공제분(`priorUndeductedAmount`))
  *
  * 동시증여(상증령 §46①1호·2호, 교재 방식 — 2026-12-01 H-1 번복):
- *   공제_i = D_i + floor(R_i × V_i / ΣV), 캡 ≤ V_i
+ *   공제_i = D_i + floor(R_i × V_i / ΣV), 캡 ≤ V_i − 당시 미공제분
  *     V_i = 합산 후 증여세과세가액, D_i = 합산되는 사전증여 때 이미 받은 공제(시기가 다르면 최초부터 순차 공제),
  *     R_i = 한도 − 기사용 − D_i (동시증여분에 안분할 잔여 한도)
  *   캡 초과분 재배분(2026-12-01 사용자 결정 — 해석 근거 확인 필요): 캡(V_i)에 걸려 못 쓴 안분 몫은
@@ -203,18 +203,30 @@ export function sequentialRelationDeductions(rows: SequentialDeductionRow[]): nu
 // 동시증여 풀 안분 + 캡 초과분 재배분 (상증령 §46①2호)
 // ============================================================
 
-/** 같은 한도 풀 구성원 — 합산 후 과세가액 V·순차 공제 D·안분 대상 잔여한도 R (§46①1호·2호) */
+/** 같은 한도 풀 구성원 — 합산 후 과세가액 V·순차 공제 D·안분 대상 잔여한도 R·더 받을 수 있는 여유 (§46①1호·2호) */
 interface PoolMember {
   value: number;
   priorDeduction: number;
   remaining: number;
+  capacity: number;
 }
 
-/** D = min(합산 사전증여 P, 한도 − U), R = 한도 − U − D, P = V − 금번 순 과세가액 */
-function toPoolMember(limit: number, value: number, currentNet: number, priorUsed: number): PoolMember {
+/** D = min(합산 사전증여 P − 미공제분 N, 한도 − U), R = 한도 − U − D, 여유 = V − N − D, P = V − 금번 순 과세가액 */
+function toPoolMember(
+  limit: number,
+  value: number,
+  currentNet: number,
+  priorUsed: number,
+  undeducted: number,
+): PoolMember {
   const remainingLimit = Math.max(0, limit - priorUsed);
-  const priorDeduction = Math.min(Math.max(0, value - currentNet), remainingLimit);
-  return { value, priorDeduction, remaining: remainingLimit - priorDeduction };
+  const priorDeduction = Math.min(Math.max(0, value - currentNet - undeducted), remainingLimit);
+  return {
+    value,
+    priorDeduction,
+    remaining: remainingLimit - priorDeduction,
+    capacity: Math.max(0, value - undeducted - priorDeduction),
+  };
 }
 
 /** floor(R × V / 분모) — BigInt로 2^53 초과 정밀도 보장 (Math.round 금지) */
@@ -227,7 +239,7 @@ function floorShare(remaining: number, value: number, denominator: number): numb
 
 /**
  * 풀 안분 + 캡 초과분 재배분(water-filling).
- *   1차: 구성원 i 몫 = floor(R_i × V_i / ΣV). 몫이 여유(V_i − D_i)를 넘는 건은 캡 — 여유만큼만 쓰고 확정.
+ *   1차: 구성원 i 몫 = floor(R_i × V_i / ΣV). 몫이 여유(V_i − N_i − D_i)를 넘는 건은 캡 — 여유만큼만 쓰고 확정.
  *   재배분: 캡 확정 건의 실사용(여유)을 각 건의 R_i에서 빼고, 분모에서 그 건의 V를 빼 남은 건에 다시 안분.
  *           새로 캡에 걸리는 건이 없을 때까지 반복(R_i가 건마다 달라도 각 건 자기 R_i 기준, 동시 확정이라 순서 무관).
  * @returns initial = 1차 몫, final = 확정 몫(캡 건은 캡에 걸린 라운드의 몫, 1차 몫 이상 — 공제는 min(V, D + final))
@@ -245,11 +257,11 @@ function allocatePool(members: PoolMember[]): { initial: number[]; final: number
       active.map((i) => [i, floorShare(Math.max(0, members[i].remaining - used), members[i].value, denominator)]),
     );
     if (round === 0) for (const i of active) initial[i] = shares.get(i)!;
-    const capped = active.filter((i) => shares.get(i)! > members[i].value - members[i].priorDeduction);
+    const capped = active.filter((i) => shares.get(i)! > members[i].capacity);
     for (const i of capped) {
       final[i] = shares.get(i)!;
       settled[i] = true;
-      used += members[i].value - members[i].priorDeduction;
+      used += members[i].capacity;
     }
     if (capped.length === 0) {
       for (const i of active) final[i] = shares.get(i)!;
@@ -265,6 +277,9 @@ function allocatePool(members: PoolMember[]): { initial: number[]; final: number
 // ============================================================
 // 관계별 공제 계산
 // ============================================================
+
+/** 당시 미공제분 때문에 공제가 줄 때만 breakdown에 넣는 행 — 결과 화면 안내가 이 라벨로 찾는다 */
+export const DEDUCTIBLE_VALUE_STEP_LABEL = "공제 대상 증여가액";
 
 /**
  * 관계별 기본 공제 (§53)
@@ -283,6 +298,8 @@ export function calcRelationDeduction(
    * 미지정 시 grossGiftValue로 폴백(P_i=0 — 사전증여 없는 단위테스트·회귀 호환).
    */
   currentNetGiftValue: number = grossGiftValue,
+  /** 합산 사전증여 중 그때 공제받지 못한 금액 — 이번 공제 대상이 아니다 (`priorUndeductedAmount`) */
+  priorUndeducted: number = 0,
 ): { relationDeduction: number; breakdown: CalculationStep[]; apportionment?: GiftApportionment } {
   const limit = relationDeductionLimit(input.donorRelation, giftDate, input.spouseDeductedBefore2003);
   const transitionRaised = limit > resolveGiftDeductionRule(giftDate).limits[input.donorRelation];
@@ -308,6 +325,17 @@ export function calcRelationDeduction(
     { label: "잔여 공제 가능액", amount: remaining },
   ];
 
+  // §53 후단 「해당 증여가액에서 공제받을 금액」 — 당시 미공제분은 다시 공제하지 않는다
+  const deductibleValue = Math.max(0, grossGiftValue - priorUndeducted);
+  if (deductibleValue < Math.min(remaining, grossGiftValue)) {
+    breakdown.push({
+      label: DEDUCTIBLE_VALUE_STEP_LABEL,
+      amount: deductibleValue,
+      note: `합산 과세가액 ${grossGiftValue.toLocaleString()}원 − 합산 사전증여 중 당시 공제받지 못한 ${priorUndeducted.toLocaleString()}원`,
+      lawRef: GIFT.GIFT_DEDUCTION,
+    });
+  }
+
   // 상증령 §46①2호 — 동시증여 안분: §53 같은 호(증여일 기준) 동시증여만 분모에 합산
   const sameGroup = (input.simultaneousGifts ?? []).filter(
     (g) => isSameDeductionClause(g.donorRelation, input.donorRelation, giftDate) && g.taxableValue > 0,
@@ -318,12 +346,12 @@ export function calcRelationDeduction(
 
   if (sameGroup.length === 0) {
     // 단건(회귀 경로): 실제 공제액 = min(잔여, 증여재산가액)
-    relationDeduction = Math.min(remaining, grossGiftValue);
+    relationDeduction = Math.min(remaining, deductibleValue);
   } else {
     // §46①1호 — 이 건에 합산되는 사전증여 P_i는 시기가 다르므로 최초 증여세과세가액부터 순차 공제된다.
     //   그때 받은 공제 D_i = min(P_i, 한도 − 기사용). (실제 받은 총합은 순서와 무관하게 min(한도, 전체 사전증여가액))
     // §46①2호 — 동시증여분에는 남은 한도 R_i = 한도 − 기사용 − D_i 를 합산 후 과세가액 V_i 비율로 안분
-    const self = toPoolMember(limit, grossGiftValue, currentNetGiftValue, priorUsed);
+    const self = toPoolMember(limit, grossGiftValue, currentNetGiftValue, priorUsed, priorUndeducted);
     const priorDeduction = self.priorDeduction;
     const apportionTarget = self.remaining;
     const denominator = sameGroup.reduce((s, g) => s + g.taxableValue, grossGiftValue);
@@ -337,14 +365,14 @@ export function calcRelationDeduction(
       const pool = [
         self,
         ...sameGroup.map((g) =>
-          toPoolMember(limit, g.taxableValue, g.currentTaxableValue!, g.priorUsedDeduction!),
+          toPoolMember(limit, g.taxableValue, g.currentTaxableValue!, g.priorUsedDeduction!, g.priorUndeductedAmount ?? 0),
         ),
       ];
       finalShare = allocatePool(pool).final[0];
     }
     const redistributed = finalShare - apportioned;
     // 과세가액 캡 (공제 합이 합산 후 과세가액 초과 시 전액)
-    relationDeduction = Math.min(priorDeduction + finalShare, grossGiftValue);
+    relationDeduction = Math.min(priorDeduction + finalShare, deductibleValue);
     apportionment = {
       denominator,
       currentTaxableValue: grossGiftValue,
@@ -353,7 +381,7 @@ export function calcRelationDeduction(
       apportionedAmount: apportioned,
       ...(redistributed !== 0 ? { redistributedAmount: redistributed } : {}),
       // 안분이 실제로 공제를 제한(D + 안분액 < 합산 후 과세가액)하면 실효, 아니면 각자 전액
-      binding: priorDeduction + finalShare < grossGiftValue,
+      binding: priorDeduction + finalShare < deductibleValue,
     };
     if (priorDeduction > 0) {
       breakdown.push({
@@ -382,7 +410,7 @@ export function calcRelationDeduction(
       breakdown.push({
         label: "과세가액 한도 적용",
         amount: capAdjustment,
-        note: `합산 후 과세가액 ${grossGiftValue.toLocaleString()}원 초과분 차감`,
+        note: `공제 대상 증여가액 ${deductibleValue.toLocaleString()}원 초과분 차감`,
       });
     }
   }
@@ -549,9 +577,11 @@ export function calcGiftDeductions(
    * 안분 분자·분모는 합산 후 과세가액 V_i(grossGiftValue) 가중이며 이 값이 아니다. 미지정 시 grossGiftValue 폴백.
    */
   currentNetGiftValue: number = grossGiftValue,
+  /** 합산 사전증여 중 당시 미공제분 — §53 관계공제에만 쓴다 (`priorUndeductedAmount`) */
+  priorUndeducted: number = 0,
 ): GiftDeductionResult {
   const { relationDeduction, breakdown: relBreakdown, apportionment } =
-    calcRelationDeduction(input, grossGiftValue, giftDate, currentNetGiftValue);
+    calcRelationDeduction(input, grossGiftValue, giftDate, currentNetGiftValue, priorUndeducted);
   const { marriageBirth: marriageBirthEra } = resolveGiftDeductionRule(giftDate);
   const transitionRaised =
     relationDeductionLimit(input.donorRelation, giftDate, input.spouseDeductedBefore2003) >
