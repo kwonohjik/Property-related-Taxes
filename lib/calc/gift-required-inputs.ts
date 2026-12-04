@@ -13,7 +13,17 @@ import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { jointLiabilityStatutorilyExempt } from "@/lib/calc/gift-joint-liability-exempt";
 import { nomineeAggregationGate } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
+import { isMarriageBirthEligibleRelation } from "@/lib/tax-engine/deductions/gift-deductions";
+import { isMarriageBirthEraDate } from "@/lib/tax-engine/deductions/gift-deductions";
+import { isSameDeductionClause } from "@/lib/tax-engine/deductions/gift-deductions";
+import { isSpouseTransitionDate } from "@/lib/tax-engine/deductions/gift-deductions";
+import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
+import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
+import { parseAmount } from "@/lib/calc/number-parse";
+import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 
 /** 사전증여 회차에서 누락을 판정하는 필드 — 반환 순서가 ⑧ 메시지 우선순위다. */
 export type PriorRoundRequiredField =
@@ -103,12 +113,13 @@ export function belowThresholdPriorNeedsUsedDeduction(
 
 /**
  * 상증법 §53 후단 — 다른 §47 동일인 그룹이라 합산에서 빠졌지만 §53 **같은 호**인 10년 내 사전증여
- * (예: 금번 부, 사전 조부 — 둘 다 2호 직계존속)가 있는데 「10년 내 기사용 공제」가 공란이면
+ * (예: 금번 부, 사전 조부 — 둘 다 직계존속. 2014.1.1. 전 금번 증여는 자녀에게서 받은 회차도 같은 호)가 있는데 「10년 내 기사용 공제」가 공란이면
  * 그 회차 증여재산가액 합(> 0)을 돌려준다. 해당 없으면 0. 「0」 입력은 통과.
  *
  * 공제 한도는 「수증자를 기준으로」 호마다 통산되므로 그 회차 공제는 한도에 들어간다. 엔진은 그 공제액을
  * 모르므로 공란이면 한도 전액을 다시 공제한다(실측: 부 4,500만 + 조부 2,000만 → 1,350,000원 과소).
- * 호 비교는 `deriveDonorRelation`(④와 같은 매핑) — 미성년 여부는 같은 2호이므로 성년으로 맞춰 비교.
+ * 호 비교는 `deriveDonorRelation`(④와 같은 매핑) + `isSameDeductionClause`(금번 증여일의 호 구성 — Q-1).
+ * 미성년 여부는 같은 호이므로 성년으로 맞춰 비교.
  * 같은 날(금번 증여일) 회차는 「증여를 받기 전」이 아니므로 제외(동시증여 경로).
  * ⑧ 전용인 이유는 `belowThresholdPriorNeedsUsedDeduction`과 같다.
  */
@@ -124,7 +135,10 @@ export function otherGroupSamePoolPriorNeedsUsedDeduction(
   if (pool === "none") return 0;
   return aggregatePriorGiftsForGift(priorGifts, giftDate, donor)
     .otherGroupPriorGifts.filter(
-      (p) => p.giftDate < giftDate && p.donor && deriveDonorRelation(p.donor, false) === pool,
+      (p) =>
+        p.giftDate < giftDate &&
+        p.donor &&
+        isSameDeductionClause(deriveDonorRelation(p.donor, false), pool, giftDate),
     )
     .reduce((s, p) => s + p.giftAmount, 0);
 }
@@ -169,4 +183,102 @@ export function giftNomineeBlockMessage(form: GiftSubFormState, includeCreditInp
     specialTreatment: includeCreditInputs ? form.specialTreatment || undefined : undefined,
     grossUp: includeCreditInputs && form.donorPaysGiftTax === true && hasJointLiability !== true,
   })?.message;
+}
+
+// ============================================================
+// 증여일 연혁 게이트 (⑧·⑫ 단일 소스) — docs/00-pm/gift-deduction-by-year.plan.md §6
+// ============================================================
+
+const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 증여세 세액 계산이 지원하는 가장 이른 금번 증여일 (Q-3) */
+export const GIFT_TAX_MIN_DATE = "2000-01-01";
+
+export const PRE_2000_GIFT_TAX_MESSAGE =
+  "증여일이 2000.1.1. 전인 증여세 계산은 지원하지 않습니다. 당시 세율은 과세표준 30억원을 넘는 구간이 현행과 다릅니다 (상속세 및 증여세법 §26).";
+
+/** 금번 증여일이 세액 계산 하한 전인가. 상속세의 사전증여일에는 쓰지 않는다. */
+export function giftDateBelowTaxFloor(giftDate: string): boolean {
+  return ISO_DATE.test(giftDate) && giftDate < GIFT_TAX_MIN_DATE;
+}
+
+/**
+ * 「2002.12.31. 이전 배우자 증여에서 공제받은 금액」을 물어야 하는 신고인가 (Q-2).
+ * 명의신탁 일반 스트림은 증여재산공제가 없어(§55①1호) 묻지 않는다.
+ */
+export function spouseDeductedBefore2003Required(
+  giftItems: Parameters<typeof isNomineeGeneralStreamFiling>[0],
+  donorRelation: DonorRelation,
+  giftDate: string,
+): boolean {
+  return (
+    donorRelation === "spouse" &&
+    ISO_DATE.test(giftDate) &&
+    isSpouseTransitionDate(giftDate) &&
+    !isNomineeGeneralStreamFiling(giftItems, giftDate)
+  );
+}
+
+export const SPOUSE_BEFORE_2003_MISSING_MESSAGE =
+  `2002.12.31. 이전 배우자 증여에서 공제받은 금액을 입력하세요. 없었다면 0을 입력합니다 (${GIFT.SPOUSE_DEDUCTION_TRANSITION_ADDENDA}).`;
+export const SPOUSE_BEFORE_2003_OVER_MESSAGE =
+  "2002.12.31. 이전 배우자 증여공제액은 당시 한도 5억원을 넘을 수 없습니다.";
+/** 2002.12.31. 이전 배우자 공제 한도 */
+export const SPOUSE_BEFORE_2003_MAX = resolveGiftDeductionRule("2002-12-31").limits.spouse;
+
+/**
+ * `spouseDeductedBefore2003Required`가 참일 때의 값 검사. 문제가 없으면 undefined.
+ * @param value 공란은 undefined — 0은 「없었음」으로 통과한다. 합산 회차에서 역산하지 않는다.
+ */
+export function spouseDeductedBefore2003Issue(value: number | undefined): string | undefined {
+  if (value === undefined) return SPOUSE_BEFORE_2003_MISSING_MESSAGE;
+  return value > SPOUSE_BEFORE_2003_MAX ? SPOUSE_BEFORE_2003_OVER_MESSAGE : undefined;
+}
+
+export const MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE =
+  `2024.1.1. 전 증여에는 혼인·출산 증여재산공제가 없습니다 (${GIFT.MARRIAGE_BIRTH_ERA_ADDENDA}). 입력한 혼인·출산 공제액을 지워 주세요.`;
+
+/**
+ * 2024.1.1. 전 증여에 §53의2 공제액이 남아 있는가 (Q-4). 직계존속 증여가 아니면 엔진이 읽지 않으므로
+ * 막지 않는다(그 관계에서는 입력칸도 없다). 기공제액만 남은 경우는 ④가 싣지 않는다.
+ */
+export function marriageBirthBeforeEra(
+  giftDate: string,
+  donorRelation: DonorRelation,
+  marriageExemption: number | undefined,
+  birthExemption: number | undefined,
+): boolean {
+  return (
+    ISO_DATE.test(giftDate) &&
+    !isMarriageBirthEraDate(giftDate) &&
+    isMarriageBirthEligibleRelation(donorRelation) &&
+    (marriageExemption ?? 0) + (birthExemption ?? 0) > 0
+  );
+}
+
+/** 폼 문자열 → `spouseDeductedBefore2003`. 공란은 undefined, 「0」은 0 — ④·⑧ 공용(「0」 보존) */
+export function parseSpouseDeductedBefore2003(text: string | undefined): number | undefined {
+  return (text ?? "").trim() === "" ? undefined : parseAmount(text);
+}
+
+/**
+ * ⑧ — 위 연혁 게이트를 폼 1건에 적용한다. 관계·재산은 ④(`gift-api.ts`)와 같은 변환.
+ * 동시증여 추가 건은 호출처가 증여일을 첫 번째 건의 것으로 바꿔 넘긴다(④와 동일).
+ */
+export function giftDeductionEraError(form: GiftSubFormState): string | undefined {
+  if (giftDateBelowTaxFloor(form.giftDate)) return PRE_2000_GIFT_TAX_MESSAGE;
+  if (!form.donor) return undefined;
+  const relation = deriveDonorRelation(form.donor, resolveIsMinorDonee(form));
+  if (spouseDeductedBefore2003Required([...form.giftItems, ...form.stockItems], relation, form.giftDate)) {
+    const issue = spouseDeductedBefore2003Issue(parseSpouseDeductedBefore2003(form.spouseDeductedBefore2003));
+    if (issue) return issue;
+  }
+  return marriageBirthBeforeEra(
+    form.giftDate,
+    relation,
+    parseAmount(form.marriageExemption),
+    parseAmount(form.birthExemption),
+  )
+    ? MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE
+    : undefined;
 }

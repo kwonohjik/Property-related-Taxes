@@ -26,6 +26,9 @@ import type {
 import type { FormState, GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { jointLiabilityStatutorilyExempt } from "@/lib/calc/gift-joint-liability-exempt";
+import { parseSpouseDeductedBefore2003 } from "@/lib/calc/gift-required-inputs";
+import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
+import { isMarriageBirthEraDate } from "@/lib/tax-engine/deductions/gift-deductions";
 
 // GiftSubForm re-export — gift-api.ts 공개 계약 (⑬ 지점에서 참조)
 export type { GiftSubFormState as GiftSubForm };
@@ -42,6 +45,8 @@ export type { FormState as GiftTaxFormState };
  *   - donorRelation: deriveDonorRelation(donor, isMinorDonee) 자동 파생 (G-M3)
  *   - marriageExemption / birthExemption: parseAmount || undefined (직계존속 여부는 UI가 통제)
  *   - priorUsedDeduction: parseAmount || undefined
+ *   - spouseDeductedBefore2003: 배우자·증여일 2003~2007일 때만 전달 — 「0」 보존, 공란 → undefined(⑧·⑫ 차단)
+ *   - priorUsedMarriageBirthDeduction: 2024.1.1. 전 증여면 전달하지 않음(§53의2 없음)
  *   - foreignTaxPaid: parseAmount || undefined
  *   - specialTreatment: "" → undefined
  *   - startupInvestmentCompleted: specialTreatment==="startup"일 때만 전달, 아니면 undefined
@@ -71,13 +76,24 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
   // 🚫 기본값 되메움 금지 — 「부」 고정이 증여의제 이관 과소과세의 원인이었다(리뷰 #1).
   const donor = form.donor as GiftDonorRelation;
 
+  const donorRelation = deriveDonorRelation(donor, resolveIsMinorDonee(form));
   const deductionInput: GiftDeductionInput = {
-    donorRelation: deriveDonorRelation(donor, resolveIsMinorDonee(form)),
+    donorRelation,
     marriageExemption: parseAmount(form.marriageExemption) || undefined,
     birthExemption: parseAmount(form.birthExemption) || undefined,
     priorUsedDeduction: parseAmount(form.priorUsedDeduction) || undefined,
     // §53의2③ 기공제 누적 — 3중 패턴: 빈값/0이면 undefined → 엔진 기본(기공제 0) 유지
-    priorUsedMarriageBirthDeduction: parseAmount(form.priorUsedMarriageBirthDeduction) || undefined,
+    // 2024.1.1. 전 증여에는 §53의2가 없어 남은 기공제액은 싣지 않는다(금번 공제액이 남으면 ⑧·⑫가 차단)
+    priorUsedMarriageBirthDeduction: isMarriageBirthEraDate(form.giftDate)
+      ? parseAmount(form.priorUsedMarriageBirthDeduction) || undefined
+      : undefined,
+    spouseDeductedBefore2003: spouseDeductedBefore2003Required(
+      [...form.giftItems, ...form.stockItems],
+      donorRelation,
+      form.giftDate,
+    )
+      ? parseSpouseDeductedBefore2003(form.spouseDeductedBefore2003)
+      : undefined,
     // 상증령 §46①2호 동시증여 안분 — 3-state 보존(OFF=undefined). string→number 변환.
     // taxableValue ≤ 0 항목 제거(엔진 필터·Zod positive 정합 — 빈/0행은 "없음" 동일 취급).
     simultaneousGifts: form.simultaneousGifts
@@ -113,7 +129,7 @@ export function buildGiftTaxInput(form: FormState): GiftTaxInput {
 
   return {
     giftDate: form.giftDate,
-    donorRelation: deriveDonorRelation(donor, resolveIsMinorDonee(form)),
+    donorRelation,
     donor,
     giftItems: allItems,
     exemptions: form.exemptionItems.length > 0 ? form.exemptionItems : undefined,
@@ -187,6 +203,7 @@ function buildFilingPenalty(form: FormState): { filingPenalty?: InheritanceGiftP
  * UI 설계 §2(④): 동시증여 다중 건 세액 계산에서 호출.
  * buildGiftTaxInput을 건 0 + 각 추가 건에 모두 적용.
  * 동시증여 없음(undefined/[]) → [건0] 단건 반환.
+ * 동시증여는 같은 날 증여라 추가 건의 증여일은 항상 건 0의 것을 싣는다(⑫가 동일일 검사).
  *
  * ⑬ 지점: Route body에 포함될 inputs 배열 직렬화는 호출부(GiftTaxForm.tsx)에서 처리.
  */
@@ -198,7 +215,7 @@ export function buildSimultaneousGiftInputs(form: FormState): GiftTaxInput[] {
   const additional = form.simultaneousGiftForms.map((sub) =>
     // simultaneousGiftForms는 Omit<FormState, "simultaneousGiftForms">
     // buildGiftTaxInput은 simultaneousGiftForms 필드를 사용하지 않으므로 spread로 확장
-    buildGiftTaxInput({ ...sub, simultaneousGiftForms: undefined } as FormState),
+    buildGiftTaxInput({ ...sub, giftDate: form.giftDate, simultaneousGiftForms: undefined } as FormState),
   );
   return [base, ...additional];
 }

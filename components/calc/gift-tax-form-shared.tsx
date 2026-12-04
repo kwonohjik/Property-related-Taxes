@@ -58,7 +58,7 @@ export interface FormState extends AppraisalFeeFormFields {
   isGenerationSkip: boolean;
   isMinorDonee: boolean;
   /**
-   * 수증자 주민등록번호 — 앞 7자리로 미성년 자동판정(증여일 기준 만 19세 미만).
+   * 수증자 주민등록번호 — 앞 7자리로 미성년 자동판정(증여일의 성년 연령 미만 — 2013.7.1. 전 20세 · 이후 19세).
    * 클라이언트 derive 전용(엔진 미전송)·체크섬 검증 생략. 파싱불가/미입력 시 isMinorDonee 수동 fallback.
    * optional — 기존 신규 필드 패턴(donorPaysGiftTax 등) 일관. INITIAL_FORM은 "".
    */
@@ -79,6 +79,11 @@ export interface FormState extends AppraisalFeeFormFields {
   marriageExemption: string;
   birthExemption: string;
   priorUsedDeduction: string;
+  /**
+   * 법률 제6780호 부칙 §10 — 2002.12.31. 이전 배우자 증여에서 공제받은 금액.
+   * 배우자·증여일 2003~2007일 때만 묻는다(`spouseDeductedBefore2003Required`). ""=미입력(차단) · "0"=없었음.
+   */
+  spouseDeductedBefore2003: string;
   /**
    * §53의2③ 수증자 통산 기공제액 — 과거 다른 증여에서 이미 공제받은 혼인·출산 공제 합계.
    * CurrencyInput 규약에 따라 string 타입. parseAmount → number | undefined 변환은 API 변환 ④에서.
@@ -232,6 +237,7 @@ export const INITIAL_FORM: FormState = {
   marriageExemption: "",
   birthExemption: "",
   priorUsedDeduction: "",
+  spouseDeductedBefore2003: "",
   priorUsedMarriageBirthDeduction: "",
   filingStatus: "on_time",
   lateFilingDate: "",
