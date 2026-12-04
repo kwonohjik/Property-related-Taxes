@@ -287,7 +287,9 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
                 <>
                   <tr className="border-t border-violet-100">
                     <td className="py-1.5 pr-2 text-muted-foreground">
-                      소득세 상당액 공제 (산출세액과 소득세 중 작은 값)
+                      {detail.legacyCredit.surchargeNotCredited === undefined
+                        ? "소득세 상당액 공제 (산출세액과 소득세 중 작은 값)"
+                        : "소득세 상당액 공제 (할증 제외 산출세액 한도)"}
                     </td>
                     <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
                       {formatKRW(detail.legacyCredit.legacyCreditAmount)}
@@ -303,6 +305,13 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
               )}
             </tbody>
           </table>
+          {detail.legacyCredit.surchargeNotCredited !== undefined && (
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-300" data-testid="ed-legacy-surcharge-notice">
+              2017.12.31. 이전 배당은 소득세 상당액을 §56 산출세액에서만 공제합니다 (2017.12.19. 개정 전 상증법 §41의2②,
+              법률 제15224호 부칙 §2). 세대생략 할증액 {formatKRW(detail.legacyCredit.surchargeNotCredited)}은 공제하지
+              않았습니다.
+            </p>
+          )}
           <p className="mt-2 text-xs text-amber-700 dark:text-amber-300" data-testid="ed-legacy-prior-gift-notice">
             {!detail.legacyCredit.priorAggregation
               ? "사전증여를 입력하지 않아 10년 합산(§47②) 없이 계산했습니다. 같은 증여자의 10년 이내 증여가 있으면 입력하세요 — 과세 여부와 세액이 달라집니다."
