@@ -166,6 +166,10 @@ export function toMultiEngineItem(
     acquisitionArea: p.acquisitionArea,
     // 부수토지 배율 한도(영 §168의12) — 분리 축(별개 취득)에서 엔진이 소비
     buildingFootprintArea: p.buildingFootprintArea,
+    // ⑭ 보유 중 수평 증축 — Date 변환(단건 `engine-input.ts`와 같다)
+    houseFootprintExtension: p.houseFootprintExtension
+      ? { extensionDate: toDate(p.houseFootprintExtension.extensionDate, "houseFootprintExtension.extensionDate"), preExtensionFootprintArea: p.houseFootprintExtension.preExtensionFootprintArea }
+      : undefined,
     isUrbanArea: p.isUrbanArea,
     appurtenantLandZone: p.appurtenantLandZone,
     householdHousingCount: p.householdHousingCount,

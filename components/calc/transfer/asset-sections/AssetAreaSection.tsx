@@ -26,6 +26,7 @@
  */
 
 import { HousingExcessSplitCard } from "../HousingExcessSplitCard";
+import { FootprintExtensionSection } from "./FootprintExtensionSection";
 import { cn } from "@/lib/utils";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import {
@@ -538,6 +539,8 @@ export function AssetAreaSection({ asset, onChange, onAddAsset, hasIncrementAsse
           )}
         </div>
       )}
+      {/* 보유 중 수평 증축(정착면적 증가) — 늘어난 부수토지의 보유요건. 증축 증가분이 있으면 아래 분리 카드도 열린다(같은 술어). */}
+      <FootprintExtensionSection asset={asset} onChange={onChange} isNonPrimary={isNonPrimary} />
       {/* #17 — 같은 날 취득 주택의 배율 초과분 분리 입력(기준시가 5칸). 소재지 구분·정착면적·토지 면적이 정해진 뒤에만 열린다(③ 노출 ⇔ ⑧ 필수 ⇔ ④ 전송 ⇔ 엔진). */}
       <HousingExcessSplitCard asset={asset} onChange={onChange} transferDate={transferDate} isNonPrimary={isNonPrimary} />
       {/* 양도일 2009.3.16.~2015.12.31.이고 배율 초과분이 있는 주택 — 초과분(비사업용 토지)의 8호 중과 유예 요건(지정지역 여부). 초과 판정은 위 카드와 같은 함수다. */}

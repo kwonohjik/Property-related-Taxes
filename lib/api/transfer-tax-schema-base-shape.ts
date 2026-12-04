@@ -9,6 +9,7 @@
  *    동기화 지점이다(루트 CLAUDE.md 14지점). 필드를 더할 때 ④⑬⑭도 함께 볼 것.
  */
 
+import { houseFootprintExtensionSchema } from "./transfer-tax-schema-house-extension";
 import { appurtenantExcessFactsSchema } from "./transfer-tax-schema-appurtenant-excess";
 import { preDeemedPurchaseSchema } from "./transfer-tax-schema-pre-deemed-purchase";
 import { relatedPartyPriceShape } from "./transfer-tax-schema-related-party-price";
@@ -500,6 +501,8 @@ export const propertyBaseShape = {
    * ⑫ TypeScript 미감지 — 미정의 시 침묵 stripping 발생하므로 명시적 선언 필수.
    */
   buildingFootprintArea: z.number().positive().optional(),
+  /** ⑫ 보유 중 수평 증축(정착면적 증가) — 교차 검증은 `refineHouseFootprintExtension`(`addPropertyRefines`). */
+  houseFootprintExtension: houseFootprintExtensionSchema.optional(),
   /**
    * 도시지역 여부 — 부수토지 배율 결정 (영 §154⑦).
    * true: 도시지역(5배 한도), false: 도시지역 외(10배 한도).
