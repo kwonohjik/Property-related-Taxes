@@ -39,6 +39,7 @@
  */
 import { appurtenantLandMultiplier, type AppurtenantLandZone } from "./appurtenant-land-rate";
 import { areaTimes, judgeAreaLimit } from "./area-limit";
+import { houseExtensionSplitAreaM2 } from "./house-extension-land";
 import { round2 } from "./area-utils";
 import { SEC_163_9_BUILDING_FIRST_DISCLOSURE, SEC_163_9_LAND_FIRST_DISCLOSURE } from "./transfer-split-part-cause";
 import { deriveLegacyAcqMode, type PartAcqMode } from "./transfer-tax-split-acq-price";
@@ -102,6 +103,11 @@ export interface HousingExcessSplitFacts {
    */
   usesPhd: boolean;
   excessAreaM2: number;
+  /**
+   * 증축으로 늘어난 한도 내 토지 중 증축일부터 보유요건에 못 미치는 면적(`houseExtensionSplitAreaM2`) — 배율 초과가 없어도 이 몫을 떼려면
+   * 토지·건물 가액 구분이 필요하므로 같은 분리 경로를 연다(계획서 house-extension Q-9 a).
+   */
+  extensionAddedAreaM2: number;
 }
 
 /** 취득일(ISO `YYYY-MM-DD…`)이 개별공시지가 최초 고시일(1990-08-30) 전인가 — ⑧·④·엔진이 같은 상수·같은 비교를 쓴다. */
@@ -134,7 +140,7 @@ export function housingExcessSplitApplies(f: HousingExcessSplitFacts): boolean {
     !f.isFractional &&
     // 1990-08-30 전 취득은 PHD 환산을 쓸 때만 — 취득 당시 ㎡당 개별공시지가가 없어 5칸 안분을 줄 수 없고, PHD가 §164④ 등급가액 환산까지 파생한다(#17-5 ①).
     (f.usesPhd || !f.acquiredBeforeLandFirstDisclosure) &&
-    f.excessAreaM2 > 0
+    (f.excessAreaM2 > 0 || f.extensionAddedAreaM2 > 0)
   );
 }
 
@@ -201,6 +207,7 @@ type EngineFacts = Pick<
   | "companionHousingLand"
   | "transferDate"
   | "acquisitionDate"
+  | "houseFootprintExtension"
 >;
 
 /**
@@ -268,6 +275,7 @@ export function housingExcessSplitAppliesToInput(input: EngineFacts): boolean {
     acquiredBeforeFirstDisclosure: isBeforeHousePriceFirstDisclosure(input.acquisitionDate),
     usesPhd: phdSplitPathTaken(input),
     excessAreaM2: housingExcessAreaOfInput(input),
+    extensionAddedAreaM2: input.propertyType === "housing" ? houseExtensionSplitAreaM2({ ...appurtenantLandFactsOfInput(input), extension: input.houseFootprintExtension, transferDate: input.transferDate }) : 0,
   });
 }
 

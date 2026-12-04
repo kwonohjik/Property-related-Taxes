@@ -312,6 +312,10 @@ export function migrateAsset(raw: unknown): AssetForm {
   if (a.actualUseDate === undefined) a.actualUseDate = "";
   if (a.isUrbanArea === undefined) a.isUrbanArea = undefined; // undefined 보존 (자동 분기 비활성 상태)
   if (a.appurtenantLandZone === undefined) a.appurtenantLandZone = undefined;
+  // 보유 중 수평 증축(정착면적 증가) — 신규 필드(2026-12-04)
+  if (typeof a.hasFootprintExtension !== "boolean") a.hasFootprintExtension = false;
+  if (typeof a.footprintExtensionDate !== "string") a.footprintExtensionDate = "";
+  if (typeof a.preExtensionFootprintArea !== "string") a.preExtensionFootprintArea = "";
   if (a.manualHoldingPeriodOverride === undefined || a.manualHoldingPeriodOverride === "") {
     a.manualHoldingPeriodOverride = undefined; // 빈 문자열 → undefined 변환
   }

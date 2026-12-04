@@ -443,6 +443,11 @@ export interface SplitGainResult {
   /** G-3 나중 취득 부수토지분 — §155⑳ 특례 경로가 비과세에서 뗄 때만 (`SplitLaterLandPart`) */
   laterLandPart?: SplitLaterLandPart;
   /**
+   * [echo] 증축으로 늘어난 한도 내 부수토지분 — 증축 후 보유요건 미달로 비과세에서 빠져 전액 과세된 몫(`applyHousingLandExclusions`).
+   * `land.taxableGainAfterProration`에 이미 들어 있다(따로 더하지 않는다). 함께 양도 단위의 재산세제과-915 조각이 이 몫을 뺀다.
+   */
+  extensionLandPart?: { addedArea: number; withinLimitArea: number; gain: number };
+  /**
    * 취득시 기준시가 안분비율. **파트별 실지거래가액을 아는 경우에는 안분 자체를 하지 않으므로
    * 존재하지 않는다**(계획서 transfer-split-acq-std-gate-relaxation §4.3 — `{0,0}` 금지).
    */

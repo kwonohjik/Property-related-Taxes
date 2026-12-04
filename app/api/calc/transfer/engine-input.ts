@@ -481,6 +481,10 @@ export function buildTransferEngineInput(
     rentalHousingException: toRentalHousingExceptionEngineInput(data.rentalHousingException),
     // ⑭ 사례 28 — 부수토지 한도 산정 (영 §154⑦). occupancyApprovalDate 등은 UI에서 acquisitionDate로 변환됨.
     buildingFootprintArea: data.buildingFootprintArea,
+    // ⑭ 보유 중 수평 증축 — Date 변환
+    houseFootprintExtension: data.houseFootprintExtension
+      ? { extensionDate: toDate(data.houseFootprintExtension.extensionDate, "houseFootprintExtension.extensionDate"), preExtensionFootprintArea: data.houseFootprintExtension.preExtensionFootprintArea }
+      : undefined,
     isUrbanArea: data.isUrbanArea,
     appurtenantLandZone: data.appurtenantLandZone,
     // ⑭ 부수토지 일체과세 판정 (§89①3호·영§154⑦) — landNature는 Zod 검증되나 매핑 누락 시 엔진 미도달.

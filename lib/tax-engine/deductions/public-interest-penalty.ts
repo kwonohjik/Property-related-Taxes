@@ -22,6 +22,7 @@
  * **상증령 §38⑤** — 운용소득의 100분의 80(2022.1.1. 전 개시 사업연도 70) — `./public-interest-penalty-operating`
  * **상증령 §38⑦** — 과세기간·사업연도 종료일부터 **1년 이내 30%**, **2년 이내 60%**
  * **법 §48②7호** — 기준금액 = 「출연받은 재산의 가액」(상증령 §38⑱) × **1%**
+ *   가목 200%는 2024.1.1. 이후 부과사유 발생분(법률 제19932호 부칙 §4) — 그 전은 구분 없이 10%
  *   (§16②2호가목 공익법인등이 발행주식총수등의 **10% 초과** 보유 시 **3%**)
  *
  * ## 🔑 가산세 base는 「미달사용액」이다
@@ -51,7 +52,8 @@
  */
 
 import { applyRateFraction } from "../tax-utils";
-import { calcOperatingIncomeClause } from "./public-interest-penalty-operating";
+import { calcOperatingIncomeClause, isRealIsoDate } from "./public-interest-penalty-operating";
+import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
 import type {
   PenaltyClauseResult,
   PublicInterestPenaltyInput,
@@ -67,6 +69,25 @@ const PENALTY_RATE_CLAUSE_GA = 200;
 /** 상증령 §38⑦ — 매각대금 1년·2년 사용기준 비율. */
 const SALE_USE_PERCENT_1Y = 30;
 const SALE_USE_PERCENT_2Y = 60;
+
+/** 법률 제19932호(2023.12.31.) 시행일 — 이 날 전에 부과사유가 발생하면 종전 규정(부칙 §4) */
+const CLAUSE3_REVISION_FROM = "2024-01-01";
+/** 종전 §48②7호가 전체 공익법인에 적용되기 시작한 사업연도(법률 제17654호 부칙 §3). 그 전은 구 성실공익법인 규정 */
+const CLAUSE3_MIN_START = "2021-01-01";
+
+/** 부과사유 발생일(사업연도 종료일)에 2023.12.31. 개정 규정이 적용되는가 — 화면도 이 함수를 쓴다 */
+export function isClause3Revised(fiscalYearEnd: string): boolean {
+  return fiscalYearEnd >= CLAUSE3_REVISION_FROM;
+}
+
+/** 3호 사업연도 입력 오류 — 없으면 null. 화면 검증과 엔진이 함께 쓴다 */
+export function clause3PeriodError(start: string, end: string): string | null {
+  if (!isRealIsoDate(start)) return "의무지출 사업연도 개시일을 입력하세요";
+  if (!isRealIsoDate(end)) return "의무지출 사업연도 종료일을 입력하세요";
+  if (start < CLAUSE3_MIN_START) return "2021.1.1. 전에 개시한 사업연도의 의무지출은 계산하지 않습니다";
+  if (end <= start) return "의무지출 사업연도 종료일은 개시일보다 뒤여야 합니다";
+  return null;
+}
 
 const nonNegative = (n: number) => Math.max(0, Math.floor(n));
 
@@ -151,10 +172,14 @@ export function calcPublicInterestPenalty(
   let mandatoryDistribution: PublicInterestPenaltyResult["mandatoryDistribution"];
   if (input.mandatoryDistribution) {
     const md = input.mandatoryDistribution;
+    const periodError = clause3PeriodError(md.fiscalYearStart, md.fiscalYearEnd);
+    if (periodError) throw new TaxCalculationError(TaxErrorCode.INVALID_DATE, periodError);
+    const revised = isClause3Revised(md.fiscalYearEnd);
+    const gaRate = revised && md.isClauseGaCorp;
     const assetBase = nonNegative(md.assetBase);
     const rateNumer = md.exceedsTenPercentHolding ? 3 : 1;
     const threshold = applyRateFraction(assetBase, rateNumer, 100);
-    const penaltyRatePercent = md.isClauseGaCorp ? PENALTY_RATE_CLAUSE_GA : PENALTY_RATE_DEFAULT;
+    const penaltyRatePercent = gaRate ? PENALTY_RATE_CLAUSE_GA : PENALTY_RATE_DEFAULT;
     const base = clauseResult(threshold, nonNegative(md.usedAmount), penaltyRatePercent);
     mandatoryDistribution = { ...base, rateNumer, penaltyRatePercent };
     steps.push({
@@ -170,13 +195,22 @@ export function calcPublicInterestPenalty(
       formula:
         `(기준금액 ${threshold.toLocaleString()} − 사용액 ${base.used.toLocaleString()})` +
         ` × ${penaltyRatePercent}%` +
-        (md.isClauseGaCorp ? " (§48②7호 가목 공익법인등)" : ""),
+        (gaRate ? " (§48②7호 가목 공익법인등)" : "") +
+        (revised ? "" : " (2024.1.1. 전 부과사유 — 종전 규정)"),
       amount: base.penalty,
       legalBasis: "상증법 §78⑨3호",
     });
-    if (md.isClauseGaCorp) {
+    if (gaRate) {
       warnings.push(
-        "§48②7호 **가목** 공익법인등이라 3호 가산세율이 **200%**입니다(나목 10%의 20배). 1호·2호 가산세율은 그대로 10%입니다.",
+        "§48②7호 가목 공익법인등이라 3호 가산세율이 200%입니다(나목 10%의 20배). 1호·2호 가산세율은 그대로 10%입니다.",
+      );
+      if (md.fiscalYearStart < CLAUSE3_REVISION_FROM)
+        warnings.push(
+          "2023년에 개시해 2024년에 끝나는 사업연도는 부과사유가 종료일에 발생한 것으로 보아 개정 규정(200%)을 적용했습니다 — 이 경우를 직접 다룬 해석은 확인하지 못했습니다.",
+        );
+    } else if (md.isClauseGaCorp) {
+      warnings.push(
+        "2024.1.1. 전에 가산세 부과사유가 발생해 종전 규정(10%)을 적용했습니다 — 가목 200%는 2023.12.31. 개정분입니다(법률 제19932호 부칙 §4).",
       );
     }
   }

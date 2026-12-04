@@ -18,6 +18,7 @@
  * #17-6 — 실지거래가액 취득이면 취득 당시 계약서의 토지·건물 구분금액(선택)을 더 받아 「소득세법」 §100③(30% 이상 차이 → 불분명 의제)로 판정한다.
  * 노출 술어 `housingExcessNeedsAcqContract`는 ④·⑧과 같다. 양도 쪽 구분금액은 받지 않는다(양도 당시 토지·건물 기준시가는 종전처럼 항상 필요).
  */
+import { footprintExtensionSplitReason } from "@/lib/calc/house-footprint-extension";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { parseDecimal } from "@/components/calc/inputs/DecimalInput";
@@ -67,12 +68,20 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
   // §164⑦ 개별주택가격 미공시 3시점 환산 — 분리 경로는 타지만 받을 칸이 없다(환산 칸의 토지 값·건물 값으로 나눈다). 안내만 한다(#17-5).
   // 이 경로는 PHD 입력 패널이 같은 화면에 있어 이름도 그 패널의 주택유형 라디오(`phdHousingType`)를 따른다 — 패널·결과 화면과 같은 단일 정의.
   if (housingExcessUsesPhdSplit(asset, transferDate, isNonPrimary)) {
+    const phdExtReason = footprintExtensionSplitReason(asset, transferDate, housingExcessAreaOfAsset(asset, transferDate), isNonPrimary);
     const disclosedName = phdDisclosedPriceName(isPhdApartment(asset));
     return (
-      <ToneCard tone="amber" title={`배율 초과 부수토지 분리 — ${disclosedName} 미공시 환산 값으로 분리`} bodyClassName="space-y-2">
+      <ToneCard tone="amber" title={`${phdExtReason ? "증축으로 늘어난 부수토지" : "배율 초과 부수토지"} 분리 — ${disclosedName} 미공시 환산 값으로 분리`} bodyClassName="space-y-2">
         <p className="text-caption text-amber-900 leading-relaxed dark:text-amber-200" data-testid="housing-excess-phd-card">
-          토지 면적이 건물 정착면적의 지역별 배율 한도를 <strong>{housingExcessAreaOfAsset(asset, transferDate).toFixed(2)}㎡</strong> 넘습니다.
-          한도 초과분은 1세대1주택 비과세에서 제외되고 비사업용 토지(소득세법 §104의3①5호)로 분리 과세합니다. 이 자산은 취득 당시 {disclosedName}이 공시되기 전이라
+          {phdExtReason ? (
+            <>{phdExtReason}.</>
+          ) : (
+            <>
+              토지 면적이 건물 정착면적의 지역별 배율 한도를 <strong>{housingExcessAreaOfAsset(asset, transferDate).toFixed(2)}㎡</strong> 넘습니다.
+              한도 초과분은 1세대1주택 비과세에서 제외되고 비사업용 토지(소득세법 §104의3①5호)로 분리 과세합니다.
+            </>
+          )}{" "}
+          이 자산은 취득 당시 {disclosedName}이 공시되기 전이라
           §164⑦ 3시점 환산을 쓰므로, 위 환산 칸의 토지 값·건물 값으로 양도가액과 환산취득가액을 토지분·건물분으로 나누어 초과분을 분리합니다 — 이 카드에서 따로
           입력할 칸은 없습니다.
         </p>
@@ -86,6 +95,7 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
   const disclosedName = housingDisclosedPriceName(kind);
   const convertedName = housingConvertedPriceName(kind);
   const excess = housingExcessAreaOfAsset(asset, transferDate);
+  const extReason = footprintExtensionSplitReason(asset, transferDate, excess, isNonPrimary);
   const landArea = parseDecimal(asset.transferArea) || parseDecimal(asset.acquisitionArea) || undefined;
   // 환산·감정·매매사례면 취득시 개별주택가격은 취득가액 칸의 «취득시 기준시가»가 받는다 — 여기서 다시 그리지 않는다.
   // 개별주택가격(보충적 평가)으로 평가한 상속·증여 주택(#17-5 ②)이면 그 총액이 곧 상속·증여 평가액이다 — 같은 값을 두 번 받지 않는다.
@@ -100,11 +110,17 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
   const contract = housingExcessAcqContractParts(asset);
   const contractEra = housingExcessAcqContractEra(transferDate);
   return (
-    <ToneCard tone="amber" title="배율 초과 부수토지 분리 — 토지·건물 기준시가 입력" bodyClassName="space-y-3">
+    <ToneCard tone="amber" title={`${extReason ? "증축으로 늘어난 부수토지" : "배율 초과 부수토지"} 분리 — 토지·건물 기준시가 입력`} bodyClassName="space-y-3">
       <div data-testid="housing-excess-split-card" className="space-y-3">
         <p className="text-caption text-amber-900 leading-relaxed dark:text-amber-200">
-          토지 면적이 건물 정착면적의 지역별 배율 한도를 <strong>{excess.toFixed(2)}㎡</strong> 넘습니다. 한도 초과분은 1세대1주택 비과세에서 제외되고
-          비사업용 토지(소득세법 §104의3①5호)로 과세되므로, 토지·건물 가액을 기준시가 비율로 나눠 초과분을 분리합니다
+          {extReason ? (
+            <>{extReason} — 토지·건물 가액을 기준시가 비율로 나눠 그 몫을 분리합니다</>
+          ) : (
+            <>
+              토지 면적이 건물 정착면적의 지역별 배율 한도를 <strong>{excess.toFixed(2)}㎡</strong> 넘습니다. 한도 초과분은 1세대1주택 비과세에서 제외되고
+              비사업용 토지(소득세법 §104의3①5호)로 과세되므로, 토지·건물 가액을 기준시가 비율로 나눠 초과분을 분리합니다
+            </>
+          )}
           {inheritedTotal
             ? " (상속·증여 평가액을 건물 기준시가와 토지 개별공시지가로 안분 — 상속세및증여세법 §61①4호, 서면인터넷방문상담4팀-688)."
             : " (소득세법 시행령 §166⑥ · 부가가치세법 시행령 §64①1호)."}{" "}
