@@ -41,6 +41,7 @@ import { validateRentalHousingException } from "./transfer-tax-validate-rental-e
 import { validateDepreciation } from "./transfer-tax-validate-depreciation";
 import { validateRelatedPartyPrice } from "./transfer-tax-validate-related-party-price";
 import { validateHousingExcessSplitInputs } from "./transfer-tax-validate-housing-excess";
+import { footprintExtensionError } from "./house-footprint-extension";
 import { appurtenantCardsZoneError } from "./transfer-tax-validate-housing-excess";
 import { validateSeparateLandDateRequired } from "./separate-land-date-required";
 import type { TransferFormData, AssetForm } from "@/lib/stores/calc-wizard-store";
@@ -338,6 +339,9 @@ export function validateAssetEntry(
   if (separateLandDateError) return separateLandDateError;
 
   // #17 — 같은 날 취득 주택의 배율 초과분 분리 입력(기준시가 5칸) 필수. ⑤ 카드 노출·④ 전송·엔진 게이트와 같은 술어.
+  // 보유 중 수평 증축 — ⑤ 칸 노출·④ 전송과 같은 술어(`footprintExtensionActive`). 분리 5칸(아래)보다 먼저 소재지·면적을 요구한다.
+  const extensionError = footprintExtensionError(a, { transferDate: form.transferDate, isNonPrimary: index > 0 });
+  if (extensionError) return fieldError(extensionError.field, `${label}: ${extensionError.message}`);
   const housingExcessError = validateHousingExcessSplitInputs(a, label, form.transferDate, index > 0);
   if (housingExcessError) return housingExcessError;
 

@@ -6,6 +6,7 @@
  * 조건 미충족 시 `{}`를 반환해 필드를 아예 보내지 않는다(Zod optional 계약).
  * 선례: `buildReplacementHousePayload`(transfer-tax-api-helpers.ts).
  */
+import { footprintExtensionPayload } from "./house-footprint-extension";
 import { parseAmount } from "@/lib/calc/number-parse";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TemporaryTwoHouseDelayReason } from "@/lib/tax-engine/types/transfer.types";
@@ -429,5 +430,7 @@ export function buildNewConstructionPayload(primary: AssetForm): object {
   ...(primary.appurtenantLandZone !== undefined
     ? { appurtenantLandZone: primary.appurtenantLandZone }
     : {}),
+  // 보유 중 수평 증축(정착면적 증가) — ⑤·⑧과 같은 술어(`footprintExtensionActive`). 첫 자산 전용 블록이다.
+  ...footprintExtensionPayload(primary),
   };
 }

@@ -7,6 +7,7 @@
  * 요구는 ⑤ 입력 카드(`HousingExcessSplitCard`)가 열리는 조건과 **같은 술어**(`housingExcessNeedsLandSplit`)에서만 걸린다 —
  * 노출 ⇔ 요구 ⇔ ④ 전송 ⇔ 엔진 게이트가 한 값이라 칸 없는 요구(막다른 길)가 없다. 입력 순서는 계산 순서(취득시 → 양도시)다.
  */
+import { footprintExtensionSplitReason } from "./house-footprint-extension";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { housingExcessAreaOfAsset, housingExcessNeedsLandSplit, housingExcessUsesInheritedTotal, housingExcessZonePending } from "./housing-excess-split";
 import { housingExcessCapexParts, housingExcessNeedsCapexSplit } from "./housing-excess-split";
@@ -66,7 +67,8 @@ export function validateHousingExcessSplitInputs(
   }
   if (!housingExcessNeedsLandSplit(a, transferDate, isNonPrimary)) return null;
   const excess = housingExcessAreaOfAsset(a, transferDate);
-  const head =
+  const extensionReason = footprintExtensionSplitReason(a, transferDate, excess, isNonPrimary);
+  const head = extensionReason ? `${label}: ${extensionReason} (소득세법 §89①3호·시행령 §166⑥).` :
     `${label}: 토지 면적이 건물 정착면적의 지역별 배율 한도를 ${excess.toFixed(2)}㎡ 넘습니다 — 한도 초과분은 1세대1주택 비과세에서 제외되고 비사업용 토지로 분리 과세하므로 ` +
     "토지·건물 가액을 나눌 기준시가가 필요합니다 (소득세법 §89①3호·§104의3①5호·시행령 §166⑥).";
   const kind = resolveHousingKind(a);

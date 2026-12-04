@@ -143,7 +143,7 @@ export interface TransferTaxResult {
    * 정상 경로를 타지만 부수토지 제외 없이 전액 과세된다. `landOnly`는 토지만 본인 소유(건물분은 본인 신고분이 아니다)다 — 토지만 본인 × G-3처럼
    * 비과세로 남는 몫이 없으면 싣지 않는다. 결과 화면의 비과세 사유 카드(`LandExclusionExemptBasisCard`)만 읽는다. 세액 계산에는 미사용.
    */
-  housingLandExemptExclusion?: { excessLand: boolean; laterLand: boolean; landOnly?: true };
+  housingLandExemptExclusion?: { excessLand: boolean; laterLand: boolean; landOnly?: true; extensionLand?: true };
   /** 비과세 사유 */
   exemptReason?: string;
   /**

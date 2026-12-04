@@ -1,6 +1,6 @@
 # 1세대1주택 — 증축으로 늘어난 부수토지의 보유요건 (계획서)
 
-- 상태: **결정 대기**(Q-1~Q-8). 코드 변경 없음. 기준 master `1b86b09cb`(조사), 측정은 `fad38dfa3`.
+- 상태: **1단계 구현 완료**(Q-1~Q-9 전부 권장안 — 사용자 «권장안으로», 2026-12-04). 결과는 §10. 기준 master `1b86b09cb`(조사), 측정은 `fad38dfa3`.
 - 출처: 사용자 질문(2026-12-03) «단독주택을 증축한 경우 건물은 증축 전후 보유기간을 통산하고, 증축 후 늘어난 부수토지는 증축 후 보유기간을 충족해야 하는데 구현은?»
 
 ## 0. 결론
@@ -122,3 +122,38 @@
 | T-8 | 수평 + 수용 단서(Q-5) | 90㎡ | 1년 | 증축일 < 고시일이면 비과세 |
 | T-9 | 수평 + 배율 초과 | 일부 | 1년 | 초과분 NBL · 증가분 과세 · 나머지 비과세 |
 | T-10 | 다건 같은 사실 | 90㎡ | 1년 | 단건과 같은 세액 |
+
+## 10. 구현 결과 (1단계, 2026-12-04) [직접]
+
+### 10.1 바뀐 것
+
+| 지점 | 파일 |
+|---|---|
+| 엔진 leaf(면적식·연혁 보유요건·몫 절사·분리 면적) | `lib/tax-engine/house-extension-land.ts` |
+| 판정 `resolveHouseExtensionLandExclusion` · 제외 `applyHousingLandExclusions` ①′ · 조기반환 억제 · 고지 `houseExtensionLandNotice` | `lib/tax-engine/transfer-tax-appurtenant-land.ts` |
+| 같은 날 취득 분리 게이트(`excessAreaM2 > 0 ∨ extensionAddedAreaM2 > 0`) | `lib/tax-engine/housing-excess-split.ts` · `lib/calc/housing-excess-split.ts` |
+| echo `splitDetail.extensionLandPart` · `housingLandExemptExclusion.extensionLand` · 함께 양도 915 조각에서 증가분 제외 | `transfer-tax-normal-return.ts` · `transfer-tax-one-house-unit.ts` · 타입 3곳 |
+| ①②③ 폼 `hasFootprintExtension`·`footprintExtensionDate`·`preExtensionFootprintArea` | `calc-wizard-asset.ts` · `-factory.ts` · `-migrate.ts` |
+| ④⑤⑧ 단일 술어 | `lib/calc/house-footprint-extension.ts`(④ `transfer-tax-api-body-blocks.ts` — 단건·다건 공용 · ⑧ `transfer-tax-validate-asset.ts` · ⑤ `FootprintExtensionSection.tsx`) |
+| ⑤ 분리 카드·⑧ 머리말 문구(증축만 열었을 때) | `HousingExcessSplitCard.tsx` · `transfer-tax-validate-housing-excess.ts` |
+| ⑦ 결과 사유 카드 줄 | `LandExclusionExemptBasisCard.tsx` |
+| ⑫ Zod + 교차 검증 · ⑭ 단건·다건 Date 변환 | `transfer-tax-schema-house-extension.ts` · `-base-shape.ts` · `-refines.ts` · `engine-input.ts` · `multi/route-property-input.ts` |
+
+⑥ 사이드바·⑨⑩⑪⑬은 해당 없음(새 enum·컴패니언 필드 없음, ⑬은 ④ 블록 spread로 실린다).
+
+### 10.2 실측 (§4 시료를 토지 300㎡ · 증축 전 60㎡ · 증축 2025-06-01로)
+
+| 시료 | 수정 전 | 수정 후 |
+|---|---|---|
+| 10억 양도 | 세액 0 | 늘어난 몫 61,111,111(= 토지 차익 152,777,779 × 120/300) 전액 과세 → 과표 9,722,223 → **641,666** |
+| 15억 양도(고가) | — | 늘어난 몫 136,111,111 전액 + 나머지 토지 40,833,333 + 건물 131,944,444 → **9,313,332** |
+| 증축 2023-06-01(2년 8개월) | 0 | 0 (불변) |
+
+anchor: `__tests__/calc/house-footprint-extension-land.anchor.test.ts`(폼→⑧→④→⑫→⑭→엔진 12건) · `__tests__/tax-engine/transfer/house-extension-land-leaf.anchor.test.ts`(10건). 뮤테이션 3종(몫 0 · 기산일 = 토지 취득일 · 분리 게이트 원복) 모두 실패로 잡힘. E2E `e2e/house-footprint-extension-land.spec.ts`.
+
+### 10.3 남은 한계 (1단계 범위 밖 — 결과 고지 또는 미지원)
+
+- 겸용주택 증축(2단계 — Q-8) · 함께 양도 주택 카드 · 판정 메뉴: 칸 없음.
+- §155⑳ 거주주택 특례 경로(`transfer-tax-rental-housing-*`)·§97의2 이월과세 시나리오(`transfer-tax-split-carryover.ts`)는 증가분을 따로 떼지 않는다 — 확인 필요.
+- 분리 경로가 없는 조합(지분·부담부증여·1990-08-30 전 취득 비PHD 등): 떼지 않고 «미분리(과소 가능)» 고지.
+- 고가주택 + 배율 초과 + 증축: 증가분을 «전체 부수토지»에서 빼고 재산세제과-915 방식을 나머지에 적용(해석례 없음 — 이 계획의 설계).

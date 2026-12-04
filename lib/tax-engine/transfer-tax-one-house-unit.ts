@@ -206,7 +206,8 @@ function unitExcessFacts(
   const pieces: { idx: number; gain: number }[] = [];
   const houseLand = house.splitDetail?.land;
   if (houseLand && !isLaterAcquiredLandExemptExcluded(items[unit.houseIdx] as unknown as TransferTaxInput)) {
-    const w = houseLand.gain - ownExcess;
+    // 증축 증가분(비과세 대상 아님 — 전액 과세)은 한도 내 조각에서 뺀다(`applyHousingLandExclusions`와 같다).
+    const w = houseLand.gain - ownExcess - (house.splitDetail?.extensionLandPart?.gain ?? 0);
     if (w !== 0) pieces.push({ idx: unit.houseIdx, gain: w });
   }
   for (const i of unit.landIdxs) {

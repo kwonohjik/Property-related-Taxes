@@ -73,9 +73,17 @@ function landExclusionEcho(
   const excessLand = splitDetail.nonBusinessLandPart !== undefined;
   const laterLand = isLaterAcquiredLandExemptExcluded(effectiveInput);
   const landOnly = effectiveInput.selfOwns === "land_only";
-  if (!excessLand && !laterLand) return {};
+  const extensionLand = splitDetail.extensionLandPart !== undefined;
+  if (!excessLand && !laterLand && !extensionLand) return {};
   if (landOnly && laterLand) return {};
-  return { housingLandExemptExclusion: { excessLand, laterLand, ...(landOnly ? { landOnly: true as const } : {}) } };
+  return {
+    housingLandExemptExclusion: {
+      excessLand,
+      laterLand,
+      ...(landOnly ? { landOnly: true as const } : {}),
+      ...(extensionLand ? { extensionLand: true as const } : {}),
+    },
+  };
 }
 
 export function buildNormalTransferTaxResult(args: NormalReturnArgs): TransferTaxResult {
