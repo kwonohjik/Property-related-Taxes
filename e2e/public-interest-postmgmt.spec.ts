@@ -91,9 +91,9 @@ async function openClause4(page: Page) {
   await page.getByRole("radio", { name: /매각대금 \(§48②4호\)/ }).check();
 }
 
-/** 매각대금 10억 · 2021-05-20 매각 · 12월 결산 · 2026-06-30 판정 */
-async function fillClause4Base(page: Page) {
-  await page.getByTestId("pi4-sale-proceeds").fill("1000000000");
+/** 매각대금 10억(기본) · 2021-05-20 매각 · 12월 결산 · 2026-06-30 판정 */
+async function fillClause4Base(page: Page, proceeds = "1000000000") {
+  await page.getByTestId("pi4-sale-proceeds").fill(proceeds);
   await fillDateAndVerify(page, { year: "2021", month: "5", day: "20" }, {
     scope: page.getByTestId("pi4-sale-date"),
   });
@@ -106,11 +106,13 @@ async function fillClause4Base(page: Page) {
 }
 
 test.describe("공익법인 매각대금 사후관리 (§48②4호)", () => {
-  test("PI4-E2E-1: 나목 — 사용실적 8억 → 미달 1억 → 추징세액 1천만원", async ({ page }) => {
+  test("PI4-E2E-1: 사용실적 8억·목적 외 0 → 미달 1억 → 추징세액 1천만원", async ({ page }) => {
     test.setTimeout(90_000);
     await openClause4(page);
     await fillClause4Base(page);
     await page.getByTestId("pi4-direct-use").fill("800000000");
+    await page.getByTestId("pi4-outside-use").fill("0");
+    await page.getByTestId("pi4-paid-penalty").fill("0");
     await page.getByRole("button", { name: "추징세액 계산" }).click();
 
     const resultBox = page.getByTestId("pi4-result");
@@ -125,6 +127,8 @@ test.describe("공익법인 매각대금 사후관리 (§48②4호)", () => {
     await openClause4(page);
     await fillClause4Base(page);
     await page.getByTestId("pi4-direct-use").fill("800000000");
+    await page.getByTestId("pi4-outside-use").fill("0");
+    await page.getByTestId("pi4-paid-penalty").fill("0");
     await page.getByRole("button", { name: "추징세액 계산" }).click();
 
     const resultBox = page.getByTestId("pi4-result");
@@ -135,22 +139,34 @@ test.describe("공익법인 매각대금 사후관리 (§48②4호)", () => {
     await expect(resultBox.getByText(/2024-05-20/)).toHaveCount(0);
   });
 
-  test("PI4-E2E-3: 가목 — 라디오를 바꾸면 입력 필드가 바뀌고 안분액이 나온다", async ({ page }) => {
+  test("PI4-E2E-3: ⭐ 교재 사례 — 목적 외 사용분(가목) + 미달사용분(나목)을 함께 과세", async ({
+    page,
+  }) => {
     test.setTimeout(90_000);
     await openClause4(page);
-    await fillClause4Base(page);
-
-    await page.getByRole("radio", { name: /공익목적사업 외 사용/ }).check();
-    // 나목 필드가 사라지고 가목 필드가 나타난다 (라디오만 있고 입력 경로가 없으면 no-op).
-    await expect(page.getByTestId("pi4-direct-use")).toHaveCount(0);
-    await page.getByTestId("pi4-outside-use").fill("200000000");
+    await fillClause4Base(page, "9000000");
+    await page.getByTestId("pi4-direct-use").fill("5000000");
+    // 한 칸만 채우면 계산할 수 없다 (빈칸 → 0 간주 금지)
+    await expect(page.getByRole("button", { name: "추징세액 계산" })).toBeDisabled();
+    await page.getByTestId("pi4-outside-use").fill("2000000");
+    await page.getByTestId("pi4-paid-penalty").fill("0");
     await page.getByRole("button", { name: "추징세액 계산" }).click();
 
-    // 9억 × 2억/10억 = 1.8억 → 1.8억 × 20% − 1천만 = 26,000,000
-    await expect(page.getByTestId("pi4-gift-tax")).toHaveText(/26,000,000/);
-    await expect(
-      page.getByTestId("pi4-result").getByText(/상증령 §40①3호 가목/).first(),
-    ).toBeVisible();
+    // 가 810만×200만/900만=180만 · 나 810만−500만−180만=130만 → 310만 × 10%
+    await expect(page.getByTestId("pi4-gift-tax")).toHaveText(/310,000/);
+    const box = page.getByTestId("pi4-result");
+    await expect(box.getByText("1,800,000", { exact: true })).toBeVisible();
+    await expect(box.getByText("1,300,000", { exact: true })).toBeVisible();
+    await expect(box.getByText("3,100,000", { exact: true })).toBeVisible();
+
+    // 합계가 매각대금을 넘으면 차단한다
+    // 이미 값이 있는 금액 칸은 포커스를 먼저 줘야 fill이 덧붙지 않는다 (포커스 시 콤마 해제 재렌더)
+    const outside = page.getByTestId("pi4-outside-use");
+    await outside.focus();
+    await outside.fill("5000000");
+    await expect(outside).toHaveValue("5000000");
+    await expect(page.getByTestId("pi4-use-exceeds")).toBeVisible();
+    await expect(page.getByRole("button", { name: "추징세액 계산" })).toBeDisabled();
   });
 
   test("PI4-E2E-4: 90%를 채우면 추징 대상이 아니다 (양성 대조군)", async ({ page }) => {
@@ -158,12 +174,30 @@ test.describe("공익법인 매각대금 사후관리 (§48②4호)", () => {
     await openClause4(page);
     await fillClause4Base(page);
     await page.getByTestId("pi4-direct-use").fill("900000000");
+    await page.getByTestId("pi4-outside-use").fill("0");
+    await page.getByTestId("pi4-paid-penalty").fill("0");
     await page.getByRole("button", { name: "추징세액 계산" }).click();
 
     const resultBox = page.getByTestId("pi4-result");
     await expect(resultBox).toBeVisible();
     await expect(resultBox.getByText(/추징 대상 아님/)).toBeVisible();
     await expect(page.getByTestId("pi4-gift-tax")).toHaveText(/^0/);
+  });
+
+  test("PI4-E2E-5: ⭐ 교재 사례 ② — 납부한 가산세를 미달사용분에서 뺀다", async ({ page }) => {
+    test.setTimeout(90_000);
+    await openClause4(page);
+    await fillClause4Base(page, "9000000");
+    await page.getByTestId("pi4-direct-use").fill("6000000");
+    await page.getByTestId("pi4-outside-use").fill("1000000");
+    // 가산세 칸이 비어 있으면 계산할 수 없다
+    await expect(page.getByRole("button", { name: "추징세액 계산" })).toBeDisabled();
+    await page.getByTestId("pi4-paid-penalty").fill("40000");
+    await page.getByRole("button", { name: "추징세액 계산" }).click();
+
+    // 가 90만 + 나(810만−600만−90만−4만=116만) = 206만 × 10%
+    await expect(page.getByTestId("pi4-gift-tax")).toHaveText(/206,000/);
+    await expect(page.getByTestId("pi4-result").getByText("1,160,000", { exact: true })).toBeVisible();
   });
 });
 
