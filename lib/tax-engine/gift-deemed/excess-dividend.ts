@@ -8,6 +8,7 @@
  */
 import { GIFT } from "../legal-codes";
 import { safeMultiplyThenDivide } from "../tax-utils";
+import { applyRate } from "../tax-utils";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import {
   applyExcessDividendRateTable,
@@ -487,11 +488,11 @@ function computeProgressiveTaxWithDeduction(
   if (amount <= 0) return 0;
   for (const b of brackets) {
     if (b.max === null || amount <= b.max) {
-      return Math.max(0, Math.floor(amount * b.rate) - b.deduction);
+      return Math.max(0, applyRate(amount, b.rate) - b.deduction);
     }
   }
   const last = brackets[brackets.length - 1];
-  return Math.max(0, Math.floor(amount * last.rate) - last.deduction);
+  return Math.max(0, applyRate(amount, last.rate) - last.deduction);
 }
 
 /** 신고기한구분 분기 — 영§31의2③1호 해당 여부 (현행 법령상 항상 false) */
