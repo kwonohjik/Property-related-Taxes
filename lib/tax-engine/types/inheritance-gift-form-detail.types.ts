@@ -54,6 +54,22 @@ export interface GenerationSkipSurchargeDetail {
   additionalSurcharge: number;
   /** ⑬ 산출세액합계 = ⑦ + ⑫ */
   totalComputedTaxWithSurcharge: number;
+  /**
+   * 40% 대상인데 2016.1.1. 전 증여분이 합산된 경우만 — 상증령 부칙(제26960호) §9.
+   * ⑧ = ⑦ × 2016 전분/총증여재산가액 × 30% + ⑦ × 나머지/총증여재산가액 × 40% (각각 원 미만 절사).
+   */
+  pre2016Split?: {
+    /** 2016.1.1. 전에 받은 부모 외 직계존속 증여재산가액 */
+    pre2016Amount: number;
+    /** 그 밖의 부모 외 직계존속 증여재산가액 (금번분 포함) */
+    laterAmount: number;
+    /** 총증여재산가액 (안분 분모) */
+    totalAmount: number;
+    /** 2016 전분 × 30% */
+    pre2016Surcharge: number;
+    /** 나머지 × 40% */
+    laterSurcharge: number;
+  };
 }
 
 // ============================================================

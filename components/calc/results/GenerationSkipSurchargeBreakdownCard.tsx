@@ -89,6 +89,38 @@ export function GenerationSkipSurchargeBreakdownCard({
             label="할증과세"
             amount={detail.surchargeBase}
             formula={
+              detail.pre2016Split ? (
+                <>
+                  <div>
+                    ⑧ 할증과세 = 산출세액 ×{" "}
+                    <Frac top="2016.1.1. 전 증여재산가액" bottom="총증여재산가액" /> × 30% + 산출세액 ×{" "}
+                    <Frac top="그 밖의 증여재산가액" bottom="총증여재산가액" /> × 40%
+                  </div>
+                  <div
+                    className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400"
+                    data-testid="gen-skip-pre2016-split"
+                  >
+                    = <Amt val={computedTax} /> ×{" "}
+                    <Frac
+                      top={<Amt val={detail.pre2016Split.pre2016Amount} />}
+                      bottom={<Amt val={detail.pre2016Split.totalAmount} />}
+                    />{" "}
+                    × 30% + <Amt val={computedTax} /> ×{" "}
+                    <Frac
+                      top={<Amt val={detail.pre2016Split.laterAmount} />}
+                      bottom={<Amt val={detail.pre2016Split.totalAmount} />}
+                    />{" "}
+                    × 40% = <Amt val={detail.pre2016Split.pre2016Surcharge} /> +{" "}
+                    <Amt val={detail.pre2016Split.laterSurcharge} /> ={" "}
+                    <span className="font-semibold">
+                      <Amt val={detail.surchargeBase} />
+                    </span>
+                  </div>
+                  <div className="text-gray-600 dark:text-gray-400">
+                     2016.1.1. 전에 받은 증여분은 40% 대상이어도 종전 30%로 계산합니다(상증령 부칙(제26960호) §9).
+                  </div>
+                </>
+              ) : (
               <>
                 <div>
                   ⑧ 할증과세 = 산출세액 ×{" "}
@@ -112,6 +144,7 @@ export function GenerationSkipSurchargeBreakdownCard({
                   </div>
                 )}
               </>
+              )
             }
           />
 
@@ -209,7 +242,8 @@ export function GenerationSkipSurchargeBreakdownCard({
             <div className="font-semibold mb-1">참고 — 상증법 §57 산식</div>
             <div>
               할증과세액 = 증여세 산출세액 ×{" "}
-              <Frac top="수증자 부모 제외 직계존속으로부터 증여받은 재산가액" bottom="총증여재산가액" /> × {ratePct}% −
+              <Frac top="수증자 부모 제외 직계존속으로부터 증여받은 재산가액" bottom="총증여재산가액" /> ×{" "}
+              {detail.pre2016Split ? "30%(2016.1.1. 전 증여분)·40%(그 밖의 증여분)" : `${ratePct}%`} −
               기할증과세액
             </div>
           </div>

@@ -295,6 +295,7 @@ export function calcGiftTax(
     grossGiftValue,
     effectivePriorAggregation,
     taxBase,
+    input.giftDate,
     input.isSubstituteGift,
   );
   allBreakdown.push(...surchargeResult.breakdown);

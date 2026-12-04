@@ -101,6 +101,17 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywords: ["증여재산의 감정평가 수수료", "제20조의3에 따른 수수료"],
     keywordMode: "ALL",
   },
+  {
+    // GIFT.SURCHARGE_MINOR_AGGREGATED_VALUE — §57 40% 판정 가액에 §47② 가산분 포함 (2016.2.5. 신설)
+    id: "INH_DECREE.GIFT_GENERATION_SKIP_SURCHARGE_METHOD",
+    citation: "상증령 §46의3",
+    keywords: [
+      "법 제47조제2항에 따라 증여세 과세가액에 가산하는 증여재산을 포함한다",
+      "증여재산가액이 20억원을 초과하는 경우",
+      "종전에 납부한 할증과세액",
+    ],
+    keywordMode: "ALL",
+  },
 
   // ── 증여의제 이익 계산 ─────────────────────────────────────────────
   {
