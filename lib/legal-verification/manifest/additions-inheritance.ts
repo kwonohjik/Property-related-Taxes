@@ -335,6 +335,13 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywords: ["초과배당금액", "균등하지 아니한 조건으로 배당등을 받은", "정산증여재산가액"],
     keywordMode: "ALL",
   },
+  // §68① 단서 — §41의3·§41의5 정산 신고기한 (KoreanLaw 시행 2026.1.2. 본문 실독 2026-12-05)
+  {
+    id: "INH.GIFT_FILING_SEC68_PROVISO_SETTLEMENT",
+    citation: "상증법 §68",
+    keywords: ["증여세 과세표준 정산 신고기한은 정산기준일이 속하는 달의 말일부터 3개월이 되는 날로 하며"],
+    keywordMode: "ALL",
+  },
   {
     id: "INH.GIFT_DEEMED_LISTING_GAIN",
     citation: "상증법 §41의3",

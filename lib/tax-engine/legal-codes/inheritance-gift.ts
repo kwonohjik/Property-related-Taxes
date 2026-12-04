@@ -327,6 +327,10 @@ export const GIFT = {
   /** 시행령 §31의2② — 초과배당금액 자동산정 (주주 비율 안분) */
   EXCESS_DIVIDEND_AUTO_COMPUTE: "상증령 §31의2②",
   LISTING_GAIN: "상증법 §41의3",
+  /** 상증령 §31의3② — §41의3①의 증권시장 = 유가증권시장 및 코스닥시장(코넥스 제외) */
+  LISTING_GAIN_MARKET: "상증령 §31의3②",
+  /** 상증법 §68① 단서 — §41의3·§41의5 정산 신고기한 = 정산기준일이 속하는 달의 말일부터 3개월 */
+  LISTING_GAIN_SETTLEMENT_FILING: "상증법 §68① 단서",
   MERGER_LISTING_GAIN: "상증법 §41의5",
   /** 상증법 §41의5② — §41의3③~⑨ 준용(「상장일」→「합병등기일」) — 합병상장이익 정산·환급의 근거 */
   MERGER_LISTING_GAIN_SETTLEMENT: "상증법 §41의5②",

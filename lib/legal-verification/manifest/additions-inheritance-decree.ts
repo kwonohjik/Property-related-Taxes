@@ -18,6 +18,13 @@
 import type { VerificationRule } from "../verifier-types";
 
 export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
+  // ── §41의3 증권시장(유가증권·코스닥) — KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-05) ──
+  {
+    id: "INH_DECREE.LISTING_GAIN_MARKET",
+    citation: "상증령 §31의3",
+    keywords: ["대통령령으로 정하는 증권시장", "유가증권시장 및 코스닥시장을 말한다"],
+    keywordMode: "ALL",
+  },
   // ── 공익법인 운용소득 사용기준 — KoreanLaw MST 290845 실독(2026-12-04) ──
   {
     id: "INH_DECREE.PUBLIC_INTEREST_OPERATING_INCOME",

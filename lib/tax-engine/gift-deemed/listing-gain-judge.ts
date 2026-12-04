@@ -18,6 +18,7 @@
 import { format, isRealIsoDate } from "../utc-date";
 import { isWithinPeriod, isWithinPeriodMonths, periodEndFrom, periodEndFromMonths } from "../civil-period";
 import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
+import { GIFT } from "../legal-codes/inheritance-gift";
 import type { ListingGainInput } from "./types";
 
 /** 이 날 전에 취득한 주식은 구 상증령 §31의6 구간이라 계산하지 않는다(령 제26960호 시행일). */
@@ -69,6 +70,11 @@ function invalid(message: string): never {
 /** 상장일(합병등기일)부터 3개월이 되는 날 — 민법 기간(말일 상장이면 만료 월 말일) */
 export function settlementBaseDate(eventDate: string): string {
   return format(periodEndFromMonths(utc(eventDate), 3), "yyyy-MM-dd");
+}
+
+/** 증여·취득일부터 5년이 되는 날(민법, 만료일 당일까지 요건 충족) */
+export function fiveYearDeadline(acquisitionDate: string): string {
+  return format(periodEndFrom(utc(acquisitionDate), 5), "yyyy-MM-dd");
 }
 
 /**
@@ -138,12 +144,12 @@ export function judgeListingGainRequirements(input: ListingGainInput): ListingGa
     market = { fact, market: input.listedMarket };
     if (fact === "unmet")
       unmet.push(
-        "코넥스시장 상장은 §41의3①의 증권시장 상장이 아닙니다(상증령 §31의3② 유가증권시장·코스닥시장, 2017.2.7. 전 상장분은 조심2019중0344) — 코넥스 상장 뒤 유가증권·코스닥시장으로 이전상장했다면 이전상장한 시장과 그 시장의 첫 매매거래일을 입력하세요",
+        `코넥스시장 상장은 §41의3①의 증권시장 상장이 아닙니다(${GIFT.LISTING_GAIN_MARKET} 유가증권시장·코스닥시장, 2017.2.7. 전 상장분은 조심2019중0344) — 코넥스 상장 뒤 유가증권·코스닥시장으로 이전상장했다면 이전상장한 시장과 그 시장의 첫 매매거래일을 입력하세요`,
       );
   }
 
   // ④ 5년 — 「증여받거나 취득한 날부터 5년 이내」(초일 불산입, 만료일 당일까지)
-  const deadline = format(periodEndFrom(utc(acquisitionDate), 5), "yyyy-MM-dd");
+  const deadline = fiveYearDeadline(acquisitionDate);
   const periodMet = isWithinPeriod(utc(acquisitionDate), 5, utc(eventDate));
   if (!periodMet)
     unmet.push(

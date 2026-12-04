@@ -22,6 +22,9 @@ const form = (over: Partial<DeemedFormState> = {}): DeemedFormState => ({
   lgAcqValue: "5000",
   lgCorpGrowth: "0",
   lgShares: "300000",
+  // 요건 판정(S1) 사실 — 합병이라 시장은 없다
+  lgEventDate: "2026-01-05",
+  lgSettlementKind: "three_months",
   ...over,
 });
 

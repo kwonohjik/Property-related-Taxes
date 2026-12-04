@@ -1,13 +1,14 @@
 import { test, expect, type Page } from "@playwright/test";
 
 import { clickAndExpectUrl } from "./_helpers/navigation";
+import { fillListingFacts } from "./_helpers/listing-gain-facts";
 
 /** E2E: 증여로 보는 경우 — Phase 3 기타이익·자본거래연계·법인 (§42·§41의3·§45의5). 상세 입력은 모달 안. */
 
 async function openDetail(page: Page, type: string) {
   await page.getByTestId(`deemed-type-${type}`).click();
   const dialog = page.getByTestId("deemed-detail-dialog");
-  // listing_gain은 증여일+정산기준일 2개 DateInput → 증여일(첫 번째)만 채움(.first())
+  // listing_gain은 증여일 + 요건 판정 DateInput(상장일 등) → 증여일(첫 번째)만 채움(.first())
   await dialog.getByLabel("연도").first().fill("2025");
   await dialog.getByLabel("월").first().fill("3");
   await dialog.getByLabel("일", { exact: true }).first().fill("15");
@@ -27,6 +28,7 @@ test.describe("증여로 보는 경우 — 기타이익·법인", () => {
   test("§41의3 상장이익 (정산5만−과세1만−기업5천)×2만주 → 7억", async ({ page }) => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "listing_gain");
+    await fillListingFacts(page, { event: ["2026", "6", "1"], market: "kospi" });
     await page.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("50000");
     await page.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("10000");
     await page.getByLabel("1주당 기업가치 실질증가이익", { exact: true }).fill("5000");
@@ -41,6 +43,7 @@ test.describe("증여로 보는 경우 — 기타이익·법인", () => {
   test("§41의3 교재 문제05 (2.5만−5천−6천)×1만주 → 1억4천만·기준금액 3,300만", async ({ page }) => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "listing_gain");
+    await fillListingFacts(page, { event: ["2026", "6", "1"], market: "kospi" });
     await page.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("25000");
     await page.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("5000");
     await page.getByLabel("1주당 기업가치 실질증가이익", { exact: true }).fill("6000");
@@ -58,6 +61,7 @@ test.describe("증여로 보는 경우 — 기타이익·법인", () => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "listing_gain");
     await page.getByTestId("lg-event-merger").click();
+    await fillListingFacts(page, { event: ["2026", "6", "1"] });
     await page.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("30000");
     await page.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("5000");
     await page.getByLabel("1주당 기업가치 실질증가이익", { exact: true }).fill("20000");
@@ -76,6 +80,7 @@ test.describe("증여로 보는 경우 — 기타이익·법인", () => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "listing_gain");
     await page.getByTestId("lg-event-merger").click();
+    await fillListingFacts(page, { event: ["2026", "6", "1"] });
     await page.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("3000");
     await page.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("5000");
     await page.getByLabel("1주당 기업가치 실질증가이익", { exact: true }).fill("0");
@@ -91,6 +96,7 @@ test.describe("증여로 보는 경우 — 기타이익·법인", () => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "listing_gain");
     await page.getByTestId("lg-event-merger").click();
+    await fillListingFacts(page, { event: ["2026", "6", "1"] });
     await page.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("3000");
     await page.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("5000");
     await page.getByLabel("1주당 기업가치 실질증가이익", { exact: true }).fill("0");
@@ -110,6 +116,7 @@ test.describe("증여로 보는 경우 — 기타이익·법인", () => {
   test("§41의3 1주당 취득가 공란 → 계산 차단 안내", async ({ page }) => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "listing_gain");
+    await fillListingFacts(page, { event: ["2026", "6", "1"], market: "kospi" });
     await page.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("30000");
     await page.getByLabel("1주당 기업가치 실질증가이익", { exact: true }).fill("20000");
     await page.getByPlaceholder("증여·유상취득 주식수").fill("300000");
@@ -124,7 +131,8 @@ test.describe("증여로 보는 경우 — 기타이익·법인", () => {
     await page.goto("/calc/gift-deemed");
     await openDetail(page, "listing_gain");
     const dialog = page.getByTestId("deemed-detail-dialog");
-    await expect(dialog.getByText("3개월 내 사망·증여·양도 시 그 날")).toBeVisible();
+    // 정산기준일 예외(§41의3③)는 보유자 사유 질문으로 받는다 — 정산기준일은 입력받지 않고 파생한다
+    await expect(dialog.getByText("상장일부터 3개월 안에 주식 보유자가 사망하거나 그 주식을 증여·양도했나요?", { exact: false })).toBeVisible();
 
     await dialog.getByRole("button", { name: /§41의3 적용 요건·특례/ }).click();
     const listing = dialog.getByTestId("lg-guide-listing");

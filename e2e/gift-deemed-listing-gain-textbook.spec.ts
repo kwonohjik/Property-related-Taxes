@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { fillListingFacts } from "./_helpers/listing-gain-facts";
 
 /**
  * E2E: 교재 계산사례 「주식 등의 상장 등에 따른 이익의 증여」 (2) — 「상증법」§41의3, 「상증령」§31의3⑤ 자동계산.
@@ -14,6 +15,8 @@ test("§41의3 교재 사례(2) — 월수 산식 자동계산 27,000 → 증여
   await giftDate.getByLabel("연도").fill("2021");
   await giftDate.getByLabel("월").fill("7");
   await giftDate.getByLabel("일", { exact: true }).fill("1");
+  // 정산기준일 2023.9.30 = 상장일 2023.6.30부터 3개월이 되는 날
+  await fillListingFacts(page, { event: ["2023", "6", "30"], market: "kosdaq" });
 
   await dialog.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("50000");
   await dialog.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("10000");
@@ -52,6 +55,8 @@ test("§41의3 월수 산식 — 나누어떨어지지 않아도 미리보기·�
   await giftDate.getByLabel("연도").fill("2021");
   await giftDate.getByLabel("월").fill("7");
   await giftDate.getByLabel("일", { exact: true }).fill("1");
+  // 정산기준일 2023.9.30 = 상장일 2023.6.30부터 3개월이 되는 날
+  await fillListingFacts(page, { event: ["2023", "6", "30"], market: "kosdaq" });
 
   await dialog.getByLabel("정산기준일 1주당 평가가액", { exact: true }).fill("50000");
   await dialog.getByPlaceholder("1주당 과세가액(취득가액) (원)").fill("10000");
