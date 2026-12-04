@@ -116,7 +116,7 @@ export function GenerationSkipSurchargeBreakdownCard({
                       <Amt val={detail.surchargeBase} />
                     </span>
                   </div>
-                  <div className="text-gray-500 dark:text-gray-400">
+                  <div className="text-gray-600 dark:text-gray-400">
                      2016.1.1. 전에 받은 증여분은 40% 대상이어도 종전 30%로 계산합니다(상증령 부칙(제26960호) §9).
                   </div>
                 </>
