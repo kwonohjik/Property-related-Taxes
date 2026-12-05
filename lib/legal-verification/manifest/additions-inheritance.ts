@@ -345,7 +345,14 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.GIFT_DEEMED_LISTING_GAIN",
     citation: "상증법 §41의3",
-    keywords: ["주식등의 상장 등에 따른 이익의 증여", "상장됨에 따라 그 가액이 증가", "정산기준일"],
+    // ⑨ 문구 — KoreanLaw 시행 2026.1.2. 본문 실독 2026-12-05(S3 ⑨ 판정 근거)
+    keywords: [
+      "주식등의 상장 등에 따른 이익의 증여",
+      "상장됨에 따라 그 가액이 증가",
+      "정산기준일",
+      "특수관계인이 아닌 자 간의 증여에 대해서도 제1항 및 제2항을 적용한다",
+      "제1항 중 기간에 관한 규정은 없는 것으로 본다",
+    ],
     keywordMode: "ALL",
   },
   {

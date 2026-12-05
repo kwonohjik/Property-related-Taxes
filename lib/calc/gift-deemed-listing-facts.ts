@@ -19,6 +19,7 @@ export const LISTING_FACT_FORM_KEY = {
   otherCorpHeldByMajor: "lgOtherCorpHeld",
   becomesMajorOfOtherCorp: "lgBecomesMajor",
   mergerCounterpartRelated: "lgMergerCounterpart",
+  unfairMethodRecognized: "lgUnfairMethod",
 } as const satisfies Record<ListingFactKey, keyof DeemedFormState>;
 
 /** 현재 경로가 묻는 사실 키(경로 미선택·잘못된 경로면 빈 배열) */

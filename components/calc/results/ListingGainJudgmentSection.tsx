@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * §41의3·§41의5 요건 판정표(S1 기간·시장 · S2 관계·경로·합병 상대) — 엔진 `listingGainJudgment` echo만 읽는다(화면이 다시 판정하지 않는다).
+ * §41의3·§41의5 요건 판정표(S1 기간·시장 · S2 관계·경로·합병 상대 · S3 ⑨ 거짓·부정 방법) — 엔진 `listingGainJudgment` echo만 읽는다(화면이 다시 판정하지 않는다).
  * 판정 날짜 없이 계산한 이력(echo 없음)에는 아무것도 그리지 않는다.
  */
 import { ToneCard } from "@/components/calc/shared/ToneCard";
@@ -26,6 +26,13 @@ const SETTLEMENT_KIND: Record<"death" | "gift" | "transfer", string> = {
   transfer: "양도일",
 };
 
+const UNFAIR_RELIEF: Record<NonNullable<ListingGainJudgment["unfairMethod"]>["relief"], string> = {
+  met: "인정됨 — 특수관계인이 아닌 자 간의 증여라 관계 요건과 5년 기간을 적용하지 않음",
+  unmet: "인정됨 — 적용하지 않음",
+  unknown: "인정됨 — 「모름」으로 답한 사실에 따라 적용 여부가 달라짐",
+  not_needed: "인정됨 — 특수관계인이고 5년 이내라 따로 적용할 필요 없음",
+};
+
 function routeText(j: ListingGainJudgment): string {
   const r = j.route;
   if (!r.selected) return "";
@@ -40,13 +47,15 @@ export function ListingGainJudgmentSection({ result }: { result: DeemedGiftResul
   const j = result.listingGainJudgment;
   if (!j) return null;
   const eventLabel = j.eventType === "merger" ? "합병등기일" : "상장일";
-  const tone = j.eraBlocked || j.confirmation ? "amber" : j.verdict === "not_established" ? "rose" : "emerald";
+  const unfairNote = j.unfairMethod?.note;
+  const unfairBasis = j.eventType === "merger" ? `${GIFT.MERGER_LISTING_GAIN_SETTLEMENT} 준용 ${GIFT.LISTING_GAIN_UNFAIR_METHOD}` : GIFT.LISTING_GAIN_UNFAIR_METHOD;
+  const tone = j.eraBlocked || j.confirmation || unfairNote ? "amber" : j.verdict === "not_established" ? "rose" : "emerald";
   const unknown = j.unknown ?? []; // S1 이력 echo에는 없다
 
   const rows: Array<{ label: string; value: string; fact?: JudgeFact; testId: string }> = [
     {
       label: `5년 이내 ${j.eventType === "merger" ? "합병" : "상장"}`,
-      value: `증여·취득일 ${j.acquisitionDate} → ${eventLabel} ${j.eventDate} (5년이 되는 날 ${j.period.deadline})`,
+      value: `증여·취득일 ${j.acquisitionDate} → ${eventLabel} ${j.eventDate} (5년이 되는 날 ${j.period.deadline})${j.period.waived ? ` — ${unfairBasis}로 기간 규정 없음` : ""}`,
       fact: j.period.fact,
       testId: "lg-judge-period",
     },
@@ -89,6 +98,15 @@ export function ListingGainJudgmentSection({ result }: { result: DeemedGiftResul
                   value: `특수관계에 있는 주권상장법인 (${GIFT.MERGER_LISTING_GAIN_COUNTERPART})`,
                   fact: j.mergerCounterpart.fact,
                   testId: "lg-judge-counterpart",
+                },
+              ]
+            : []),
+          ...(j.unfairMethod
+            ? [
+                {
+                  label: `거짓·부정 방법 (${unfairBasis})`,
+                  value: UNFAIR_RELIEF[j.unfairMethod.relief],
+                  testId: "lg-judge-unfair",
                 },
               ]
             : []),
@@ -138,6 +156,13 @@ export function ListingGainJudgmentSection({ result }: { result: DeemedGiftResul
                     ? `「모름」으로 답한 사실이 있습니다 — ${unknown.join(", ")}.`
                     : "기간·시장 요건은 충족합니다. 최대주주등의 특수관계인 여부와 취득 경로는 판정하지 않았습니다."}
             </p>
+            {unfairNote && (
+              <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-200" data-testid="lg-judge-unfair-note">
+                {unfairNote === "related_period_not_waived"
+                  ? `확인 필요 — ${unfairBasis}의 「기간에 관한 규정은 없는 것으로 본다」는 「특수관계인이 아닌 자 간의 증여」에 붙은 문언이라 특수관계인의 5년 초과분에는 적용하지 않았습니다. 직접 해석례를 찾지 못했습니다.`
+                  : `확인 필요 — ${unfairBasis}는 「특수관계인이 아닌 자 간의 증여」에 적용하는 문언이라 유상으로 취득한 주식에는 적용하지 않았습니다. 직접 해석례를 찾지 못했습니다.`}
+              </p>
+            )}
             {j.confirmation && (
               <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-200" data-testid="lg-judge-confirmation">
                 {j.confirmation === "taxation_kept"

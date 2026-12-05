@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * §41의3·§41의5 요건 판정 S2 입력 — 관계·취득 경로·3년 소급·합병 상대.
+ * §41의3·§41의5 요건 판정 S2·S3 입력 — 관계·취득 경로·3년 소급·합병 상대·⑨ 거짓·부정 방법.
  * 어떤 질문을 보여 줄지는 엔진 `listingRequiredFacts`(④·⑧·⑫와 같은 목록)가 정한다.
  * 「요건 충족」 토글은 만들지 않고 사실만 묻는다(D-3). 「모름」은 결론을 바꿀 수 있을 때만 결과에 고지된다(D-2).
  */
@@ -162,6 +162,29 @@ export function ListingRelationFields({ form, set }: Props) {
               : "")
           }
         />
+      )}
+      {keys.includes("unfairMethodRecognized") && (
+        <div data-testid="lg-unfair-method">
+          <p className="mb-1 text-sm font-medium">
+            거짓이나 그 밖의 부정한 방법으로 증여세를 감소시킨 것으로 인정되나요? ({GIFT.LISTING_GAIN_UNFAIR_METHOD}
+            {isMerger ? ` — ${GIFT.MERGER_LISTING_GAIN_SETTLEMENT} 준용` : ""})
+          </p>
+          <RadioCardGroup<"" | "recognized" | "none">
+            name="lg-unfair-method"
+            tone="emerald"
+            layout="inline"
+            value={form.lgUnfairMethod}
+            onChange={(v) => set({ lgUnfairMethod: v })}
+            options={[
+              { value: "none", label: "해당 없음", testId: "lg-unfair-method-none" },
+              { value: "recognized", label: "인정됨", testId: "lg-unfair-method-recognized" },
+            ]}
+          />
+          <p className="mt-1 text-xs text-muted-foreground">
+            인정되면 특수관계인이 아닌 자 간의 증여에도 요건을 적용하고 5년 기간 제한을 두지 않습니다. 특수관계인의 5년 초과분과
+            유상으로 취득한 주식에는 적용하지 않고 확인 필요로 표시합니다.
+          </p>
+        </div>
       )}
       {isFund && (
         <p className="text-xs text-muted-foreground">

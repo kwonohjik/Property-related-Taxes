@@ -23,7 +23,7 @@ export const FOR_PROFIT_DONEE_APPLIED: Record<string, DeemedGiftInput> = {
   free_loan: { type: "free_loan", loanAmount: 2_000_000_000, actualInterestPaid: 0, appropriateRate: R, isRelatedParty: true },
   free_loan_aggregated: { type: "free_loan_aggregated", loans: [{ loanDate: "2025-01-01", loanAmount: 2_000_000_000, actualInterestPaid: 0, appropriateRate: R, isRelatedParty: true }] },
   convertible_bond: { type: "convertible_bond", caseType: "acquisition", bondMarketValue: 1_000_000_000, acquisitionPrice: 500_000_000 },
-  listing_gain: { type: "listing_gain", settlementPerSharePrice: 20_000, perShareAcqValue: 5_000, perShareCorpGrowth: 1_000, shares: 100_000, totalNetIncomePerShare: 1_000, monthsBusinessStartToListingPrevDay: 60, monthsAcqToSettlement: 36, acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", acquisitionRoute: "gift_from_major", relatedToMajor: "yes", sourceIsMajor: "yes" },
+  listing_gain: { type: "listing_gain", settlementPerSharePrice: 20_000, perShareAcqValue: 5_000, perShareCorpGrowth: 1_000, shares: 100_000, totalNetIncomePerShare: 1_000, monthsBusinessStartToListingPrevDay: 60, monthsAcqToSettlement: 36, acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", acquisitionRoute: "gift_from_major", relatedToMajor: "yes", sourceIsMajor: "yes", unfairMethodRecognized: "none" },
   property_service_use: { type: "property_service_use", subType: "free_use", marketValue: 1_000_000_000 },
   org_change: { type: "org_change", subType: "value_change", baseValue: 100_000_000, preValue: 100_000_000, postValue: 500_000_000 },
   value_increase: { type: "value_increase", currentValue: 3_000_000_000, acquisitionCost: 1_000_000_000, normalIncrease: 100_000_000, contribution: 0 },

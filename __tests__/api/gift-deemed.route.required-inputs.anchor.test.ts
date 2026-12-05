@@ -58,8 +58,8 @@ async function runCase(c: Case) {
 }
 
 // ── 공통 픽스처 ──
-/** §41의3 요건 판정 S2 — 1호 증여·관계 yes */
-const LG_S2 = { acquisitionRoute: "gift_from_major", relatedToMajor: "yes", sourceIsMajor: "yes" } as const;
+/** §41의3 요건 판정 S2 — 1호 증여·관계 yes · S3 ⑨ 해당 없음 */
+const LG_S2 = { acquisitionRoute: "gift_from_major", relatedToMajor: "yes", sourceIsMajor: "yes", unfairMethodRecognized: "none" } as const;
 const MERGER_DIRECT = { type: "merger", caseType: "stock", mergedPriceMode: "direct", overvaluedSharePrice: 10000, exchangedShares: 100000, majorShares: 20000, mergedSharePrice: 45000, preMergerShares: 200000 };
 const MERGER_AUTO = { ...w(MERGER_DIRECT, "mergedSharePrice"), mergedPriceMode: "auto", underSharePrice: 100000, underPreShares: 100000, postMergerTotalShares: 300000 };
 const MERGER_NON_STOCK = { type: "merger", caseType: "non_stock", overvaluedSharePrice: 1000, majorShares: 100000, faceValue: 5000 };
@@ -270,11 +270,12 @@ const CASES: Case[] = [
     ["상장일 없음", { type: "listing_gain", ...LG_S2, acquisitionDate: "2020-03-15", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "eventDate", 0],
     ["상장 시장 없음", { type: "listing_gain", ...LG_S2, acquisitionDate: "2020-03-15", eventDate: "2023-06-01", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "listedMarket", 0],
     ["상장일이 취득일보다 앞", { type: "listing_gain", ...LG_S2, acquisitionDate: "2024-06-01", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "eventDate", 0],
-    ["취득 경로 없음", { type: "listing_gain", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", relatedToMajor: "yes", sourceIsMajor: "yes", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "acquisitionRoute", 0],
+    ["취득 경로 없음", { type: "listing_gain", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", relatedToMajor: "yes", sourceIsMajor: "yes", unfairMethodRecognized: "none", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "acquisitionRoute", 0],
     ["특수관계 답 없음", { type: "listing_gain", ...LG_S2, relatedToMajor: undefined, acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "relatedToMajor", 0],
     ["2호 자금 증여일 없음", { type: "listing_gain", ...LG_S2, acquisitionRoute: "fund_gift", sellerIsMajor: "no", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "fundGiftDate", 0],
     ["3호는 상장에 없음", { type: "listing_gain", ...LG_S2, acquisitionRoute: "fund_gift_other_corp", fundGiftDate: "2019-01-02", sellerIsMajor: "no", otherCorpHeldByMajor: "yes", becomesMajorOfOtherCorp: "yes", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "acquisitionRoute", 0],
     ["합병 상대 답 없음", { type: "listing_gain", ...LG_S2, eventType: "merger", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "mergerCounterpartRelated", 0],
+    ["⑨ 답 없음", { type: "listing_gain", ...LG_S2, unfairMethodRecognized: undefined, acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "unfairMethodRecognized", 0],
   ] },
   // #31 증자·전환주식·현물출자
   { id: "#31", title: "증자 저가 실권주 재배정", base: CI_LOW, value: 300_000_000, misses: [["배정 신주수 0", { ...CI_LOW, forfeitedShares: 0 }, "forfeitedShares", 0]] },

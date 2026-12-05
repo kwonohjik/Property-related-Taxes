@@ -48,10 +48,11 @@ describe("상장(§41의3) 안내 — 집행기준 41의3-31의3-1~4", () => {
   it("[GL-6] 계산기 사실 서술은 별도 문단으로 분리되고 관계·경로를 입력한 사실로 판정함을 밝힌다(S2)", () => {
     render(<ListingGainGuide eventType="listing" />);
     const facts = screen.getAllByText(/^※ 이 계산기는/);
-    expect(facts.length).toBe(2); // 5년·코넥스·관계 / 자금 증여 경로
+    expect(facts.length).toBe(3); // 5년·코넥스·관계 / 자금 증여 경로 / ⑨(S3)
     expect(facts[0].textContent).toContain("입력한 사실로 판정합니다");
     expect(facts[0].textContent).not.toContain("판정하지 않습니다");
     expect(facts[1].textContent).toContain("3년 이내 취득인지 판정");
+    expect(facts[2].textContent).toContain("유상으로 취득한 주식에는 적용하지 않고 확인 필요");
   });
   it("[GL-7] 법 본문에 없던 「증여시기는 당초 증여일」 단정은 더 이상 쓰지 않는다", () => {
     expect(text()).not.toContain("증여시기는 당초 증여일");
@@ -105,8 +106,9 @@ describe("합병(§41의5) 안내 — 집행기준 41의5-0-1·0-2·31의5-1", (
   it("[GM-7] 계산기 사실 서술 — 5년·특수관계·합병 상대 판정, 유형을 취득 경로로 판정(S2)", () => {
     render(<ListingGainGuide eventType="merger" />);
     const facts = screen.getAllByText(/^※ 이 계산기는/);
-    expect(facts.length).toBe(2);
+    expect(facts.length).toBe(3); // ⑨ 준용(S3) 포함
     expect(facts[0].textContent).toContain("입력한 사실로 판정합니다");
     expect(facts[1].textContent).toContain("취득 경로로 입력받아 판정");
+    expect(facts[2].textContent).toContain("특수관계인의 5년 초과분");
   });
 });

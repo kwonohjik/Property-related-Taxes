@@ -341,6 +341,8 @@ export const GIFT = {
   LISTING_GAIN_ROUTE: "상증법 §41의3②",
   /** 상증법 §41의3④ — 정산·환급(단서: 증여받은 때에 납부한 당초의 증여세액 환급) */
   LISTING_GAIN_SETTLEMENT: "상증법 §41의3④",
+  /** 상증법 §41의3⑨ — 거짓·부정 방법: 특수관계인이 아닌 자 간의 증여에도 ①② 적용, ①의 기간 규정 없음(§41의5② 준용) */
+  LISTING_GAIN_UNFAIR_METHOD: "상증법 §41의3⑨",
   MERGER_LISTING_GAIN: "상증법 §41의5",
   /** 상증법 §41의5① — 합병상장이익 요건(1~3호 경로 · 특수관계에 있는 주권상장법인과 합병) */
   MERGER_LISTING_GAIN_REQUIREMENT: "상증법 §41의5①",

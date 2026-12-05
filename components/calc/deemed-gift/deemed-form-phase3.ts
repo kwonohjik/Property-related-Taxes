@@ -95,6 +95,8 @@ export interface DeemedPhase3Fields {
   lgOtherCorpHeld: "" | "yes" | "no" | "unknown";
   lgBecomesMajor: "" | "yes" | "no" | "unknown";
   lgMergerCounterpart: "" | "yes" | "no" | "unknown";
+  /** 요건 판정(S3) — §41의3⑨ 거짓·부정 방법 인정 여부(「모름」 없음, ⑧ 필수) */
+  lgUnfairMethod: "" | "recognized" | "none";
   // 재산사용·용역 §42
   psuSubType: "free_use" | "low_price" | "high_price";
   psuMarketValue: string;
@@ -265,6 +267,7 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   lgOtherCorpHeld: "",
   lgBecomesMajor: "",
   lgMergerCounterpart: "",
+  lgUnfairMethod: "",
   psuSubType: "free_use",
   psuMarketValue: "",
   psuConsideration: "",
