@@ -16,6 +16,7 @@ import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { DeemedFormState, EdShareholderRow } from "@/components/calc/deemed-gift/shared";
 import { validatePriorSameClauseRows } from "./gift-deemed-43-2";
 import { validateExcessDividendPriorGifts } from "./gift-deemed-excess-dividend-prior";
+import { listingGainDateError } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 
 /**
  * 영 §34의5④2호가목 — 「산출세액(「법인세법」 §55의2에 따른 토지등 양도소득에 대한 법인세액은
@@ -121,6 +122,20 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
           return "사업연도개시일~상장전일 월수를 입력하세요";
         if (parseAmount(form.lgMonthsAcqToSettlement) <= 0)
           return "증여·취득일~정산기준일 월수를 입력하세요";
+      }
+      // 요건 판정(S1) — ⑫ required-refines와 같은 칸·같은 술어(`listingGainDateError`)
+      if (!form.lgEventDate) return form.lgEventType === "merger" ? "합병등기일을 입력하세요" : "상장일을 입력하세요";
+      if (form.lgEventType === "listing" && !form.lgListedMarket) return "상장한 시장을 선택하세요";
+      if (!form.lgSettlementKind) return "상장일부터 3개월 안에 보유자의 사망·증여·양도가 있었는지 선택하세요";
+      if (form.lgSettlementKind !== "three_months" && !form.lgSettlementDate) return "사망·증여·양도한 날을 입력하세요";
+      if (form.giftDate) {
+        const dateError = listingGainDateError(
+          form.giftDate,
+          form.lgEventDate,
+          form.lgEventType,
+          form.lgSettlementKind === "three_months" ? undefined : { kind: form.lgSettlementKind, date: form.lgSettlementDate },
+        );
+        if (dateError) return dateError;
       }
       break;
     case "property_service_use":

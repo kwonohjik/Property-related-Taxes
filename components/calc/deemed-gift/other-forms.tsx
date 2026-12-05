@@ -13,6 +13,8 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ListingGainGuide } from "./ListingGainGuide";
+import { ListingEligibilityFields } from "./ListingEligibilityFields";
+import { listingSettlementDateFromForm } from "./ListingEligibilityFields";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
 import { excessDividendNeedsGiftContext } from "@/lib/tax-engine/gift-deemed/excess-dividend";
@@ -321,6 +323,8 @@ export function ListingGainFields({ form, set }: Props) {
       }),
     [form.lgTotalNetIncome, form.lgMonthsBusinessStart, form.lgMonthsAcqToSettlement],
   );
+  // 정산기준일 — 엔진 `deriveSettlementDate`와 같은 함수(D-4). 키움 조회 기준일·곱수 월수 힌트에 쓴다
+  const settlementDate = useMemo(() => listingSettlementDateFromForm(form), [form]);
 
   return (
     <ToneCard tone="emerald" bodyClassName="space-y-3">
@@ -335,6 +339,7 @@ export function ListingGainFields({ form, set }: Props) {
           { value: "merger", label: "합병상장 (§41의5)", testId: "lg-event-merger" },
         ]}
       />
+      <ListingEligibilityFields form={form} set={set} />
       {/* §63①1 정산기준일 평가가액 키움 자동조회 (선택) — onFill로 lgSettlementPrice 자동채움, 미설정 시 수동 입력 */}
       <div className="space-y-2 rounded-lg border border-emerald-200 bg-emerald-50/40 p-2 dark:bg-emerald-950/40">
         <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">§63①1 정산기준일 평가가액 자동조회 (키움, 선택)</p>
@@ -348,14 +353,13 @@ export function ListingGainFields({ form, set }: Props) {
           className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
           data-testid="lg-stock-code"
         />
-        <div>
-          <label className="mb-1 block text-xs text-muted-foreground">정산기준일 (상장일·합병등기일 +3개월 — 3개월 내 사망·증여·양도 시 그 날)</label>
-          <DateInput value={form.lgSettlementDate} onChange={(v) => set({ lgSettlementDate: v })} />
-        </div>
+        <p className="text-xs text-muted-foreground">
+          조회 기준일 = 위 요건 판정의 정산기준일{settlementDate ? ` (${settlementDate})` : " — 날짜를 모두 입력하면 조회할 수 있습니다"}
+        </p>
         <KiwoomValuationAutoFetchButton
           variant="card"
           stockCode={form.lgStockCode}
-          valuationDate={form.lgSettlementDate}
+          valuationDate={settlementDate ?? ""}
           onFill={(patch) => set({ lgSettlementPrice: String(patch.listedStockAvgPrice) })}
         />
       </div>
@@ -400,7 +404,7 @@ export function ListingGainFields({ form, set }: Props) {
           <>
             <CurrencyInput label="사업연도별 1주당 순손익액 합계" allowNegative value={form.lgTotalNetIncome} onChange={(v) => set({ lgTotalNetIncome: v })} hint="증여·취득일 속한 사업연도개시일~상장전일 합계 (령§31의3⑤1, 결손 시 음수)" />
             <CurrencyInput hideUnit label="사업연도개시일~상장전일 월수" value={form.lgMonthsBusinessStart} onChange={(v) => set({ lgMonthsBusinessStart: v })} hint="분모 월수 (1월미만은 1월)" placeholder="월수" />
-            <CurrencyInput hideUnit label="증여·취득일~정산기준일 월수" value={form.lgMonthsAcqToSettlement} onChange={(v) => set({ lgMonthsAcqToSettlement: v })} hint="곱수 월수 (령§31의3⑤2, 1월미만은 1월)" placeholder="월수" />
+            <CurrencyInput hideUnit label="증여·취득일~정산기준일 월수" value={form.lgMonthsAcqToSettlement} onChange={(v) => set({ lgMonthsAcqToSettlement: v })} hint={`곱수 월수 (령§31의3⑤2, 1월미만은 1월)${form.giftDate && settlementDate ? ` — 증여·취득일 ${form.giftDate}부터 정산기준일 ${settlementDate}까지` : ""}`} placeholder="월수" />
             <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200" data-testid="lg-corp-growth-echo">
               → 1주당 기업가치 실질증가이익 {autoCorpGrowth.toLocaleString()}
             </p>

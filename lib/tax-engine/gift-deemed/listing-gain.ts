@@ -3,6 +3,7 @@ import { GIFT, VALUATION } from "../legal-codes";
 import { safeMultiply, safeMultiplyThenDivide } from "../tax-utils";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, ListingGainInput } from "./types";
+import { judgeListingGainRequirements } from "./listing-gain-judge";
 
 const ABSOLUTE_THRESHOLD = 300_000_000;
 
@@ -28,6 +29,26 @@ export function calcPerShareCorpGrowth(
  */
 export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
   const eventType = input.eventType ?? "listing";
+  // 요건 판정(S1) — 판정 날짜가 없으면 undefined(종전대로 계산). 불성립이면 과세·환급 모두 막는다(D-1).
+  const judgment = judgeListingGainRequirements(input);
+  if (judgment?.eraBlocked) {
+    return {
+      type: "listing_gain",
+      applied: false,
+      deemedGiftValue: 0,
+      breakdown: [],
+      exclusionReason:
+        "2016.2.5. 전에 증여받거나 취득한 주식 — 구 상증령 §31의6(기준금액 30% 또는 3억원 이상) 구간이라 계산하지 않음, 직접 검토 필요",
+      legalBasis: eventType === "merger" ? GIFT.MERGER_LISTING_GAIN : GIFT.LISTING_GAIN,
+      // 과세요건 판정이 아니라 적용 법령의 문제임을 명시한다(D-7)
+      eraBlocked: true,
+      aggregationExcluded: true,
+      direction: "none",
+      refundBase: 0,
+      listingGainJudgment: judgment,
+    };
+  }
+  const notEstablished = judgment?.verdict === "not_established";
   const { settlementPerSharePrice, perShareAcqValue, shares } = input;
   // 령§31의3⑤ 자동계산(corpGrowthAuto) 우선, 없으면 직접입력 perShareCorpGrowth
   const perShareCorpGrowth = input.corpGrowthAuto
@@ -55,7 +76,12 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
   let value: number;
   let refundBase: number;
   let refundTaxEstimate: number | undefined;
-  if (totalGain > 0 && totalGain >= threshold) {
+  if (notEstablished) {
+    // 요건 불충족 — §41의3①의 이익이 없고 ④ 정산·환급도 「제1항에 따른 이익을 얻은 자」가 대상이다
+    direction = "none";
+    value = 0;
+    refundBase = 0;
+  } else if (totalGain > 0 && totalGain >= threshold) {
     direction = "taxation";
     value = totalGain;
     refundBase = 0;
@@ -135,7 +161,9 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
     exclusionReason:
       direction !== "none"
         ? undefined
-        : totalGain < 0 && -totalGain >= threshold && !belowAcqValue
+        : notEstablished
+          ? `요건 불충족 — ${(judgment?.unmet ?? []).join(" / ")}`
+          : totalGain < 0 && -totalGain >= threshold && !belowAcqValue
           ? `정산기준일 가액이 당초 증여세 과세가액 이상이어서 환급 요건 불충족 (${settleRef} 단서: 가액이 당초 과세가액보다 적은 경우)`
           : "이익·손실이 기준금액(차감가액합 30%·3억 중 적은 금액) 미만",
     legalBasis,
@@ -144,5 +172,6 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
     direction,
     refundBase,
     ...(refundTaxEstimate !== undefined ? { refundTaxEstimate } : {}),
+    ...(judgment ? { listingGainJudgment: judgment } : {}),
   };
 }

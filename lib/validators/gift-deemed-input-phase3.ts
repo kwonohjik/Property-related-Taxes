@@ -125,6 +125,13 @@ export const listingGainSchema = z.object({
       monthsAcqToSettlement: z.number().nonnegative(),
     })
     .optional(),
+  // 요건 판정(S1) — 날짜는 문자열 그대로 엔진이 해석한다. 필수 여부·날짜 오류는 required-refines(⑧과 같은 술어)
+  acquisitionDate: z.string().optional(),
+  eventDate: z.string().optional(),
+  listedMarket: z.enum(["kospi", "kosdaq", "konex"]).optional(),
+  settlementEvent: z
+    .object({ kind: z.enum(["death", "gift", "transfer"]), date: z.string() })
+    .optional(),
 });
 export const propertyServiceUseSchema = z.object({
   type: z.literal("property_service_use"),

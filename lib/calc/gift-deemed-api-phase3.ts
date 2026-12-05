@@ -168,6 +168,13 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
               },
             }
           : {}),
+        // 요건 판정(S1) — 취득일은 공통 증여일(D-5). 공란은 ⑧이 막는다
+        acquisitionDate: form.giftDate,
+        eventDate: form.lgEventDate,
+        ...(form.lgEventType === "listing" && form.lgListedMarket ? { listedMarket: form.lgListedMarket } : {}),
+        ...(form.lgSettlementKind === "death" || form.lgSettlementKind === "gift" || form.lgSettlementKind === "transfer"
+          ? { settlementEvent: { kind: form.lgSettlementKind, date: form.lgSettlementDate } }
+          : {}),
       };
     case "property_service_use":
       return {

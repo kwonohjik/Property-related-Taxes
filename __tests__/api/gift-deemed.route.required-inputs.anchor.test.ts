@@ -260,11 +260,14 @@ const CASES: Case[] = [
     ["관계 없음 (정산 결과 소실 — 가액은 같다)", w(ED_SETTLE, "giftTaxContext"), "giftTaxContext", 460_000_000],
   ] },
   // #30 상장차익
-  { id: "#30", title: "상장차익", base: { type: "listing_gain", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000, corpGrowthAuto: { totalNetIncomePerShare: 12000, monthsBusinessStartToListingPrevDay: 24, monthsAcqToSettlement: 12 } }, value: 3_400_000_000, misses: [
-    ["정산기준일 평가가액 0", { type: "listing_gain", settlementPerSharePrice: 0, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "settlementPerSharePrice", 0],
-    ["주식수 0", { type: "listing_gain", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 0 }, "shares", 0],
-    ["월수(분모) 0", { type: "listing_gain", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000, corpGrowthAuto: { totalNetIncomePerShare: 12000, monthsBusinessStartToListingPrevDay: 0, monthsAcqToSettlement: 12 } }, "corpGrowthAuto.monthsBusinessStartToListingPrevDay", 0],
-    ["월수(곱수) 0", { type: "listing_gain", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000, corpGrowthAuto: { totalNetIncomePerShare: 12000, monthsBusinessStartToListingPrevDay: 24, monthsAcqToSettlement: 0 } }, "corpGrowthAuto.monthsAcqToSettlement", 3_950_000_000],
+  { id: "#30", title: "상장차익", base: { type: "listing_gain", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000, corpGrowthAuto: { totalNetIncomePerShare: 12000, monthsBusinessStartToListingPrevDay: 24, monthsAcqToSettlement: 12 } }, value: 3_400_000_000, misses: [
+    ["정산기준일 평가가액 0", { type: "listing_gain", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 0, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "settlementPerSharePrice", 0],
+    ["주식수 0", { type: "listing_gain", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 0 }, "shares", 0],
+    ["월수(분모) 0", { type: "listing_gain", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000, corpGrowthAuto: { totalNetIncomePerShare: 12000, monthsBusinessStartToListingPrevDay: 0, monthsAcqToSettlement: 12 } }, "corpGrowthAuto.monthsBusinessStartToListingPrevDay", 0],
+    ["월수(곱수) 0", { type: "listing_gain", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000, corpGrowthAuto: { totalNetIncomePerShare: 12000, monthsBusinessStartToListingPrevDay: 24, monthsAcqToSettlement: 0 } }, "corpGrowthAuto.monthsAcqToSettlement", 3_950_000_000],
+    ["상장일 없음", { type: "listing_gain", acquisitionDate: "2020-03-15", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "eventDate", 0],
+    ["상장 시장 없음", { type: "listing_gain", acquisitionDate: "2020-03-15", eventDate: "2023-06-01", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "listedMarket", 0],
+    ["상장일이 취득일보다 앞", { type: "listing_gain", acquisitionDate: "2024-06-01", eventDate: "2023-06-01", listedMarket: "kospi", settlementPerSharePrice: 50000, perShareAcqValue: 10000, perShareCorpGrowth: 5000, shares: 100000 }, "eventDate", 0],
   ] },
   // #31 증자·전환주식·현물출자
   { id: "#31", title: "증자 저가 실권주 재배정", base: CI_LOW, value: 300_000_000, misses: [["배정 신주수 0", { ...CI_LOW, forfeitedShares: 0 }, "forfeitedShares", 0]] },

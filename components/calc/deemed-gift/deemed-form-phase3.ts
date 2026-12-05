@@ -75,7 +75,15 @@ export interface DeemedPhase3Fields {
   lgMajorShareholder: boolean; // §63③ 최대주주 20% 할증
   lgSurchargeExempt: boolean; // §63③ 단서 배제(중소·중견·결손)
   lgStockCode: string; // 키움 §63①1 자동조회용 종목코드 (조회 보조 — 엔진 미전달)
-  lgSettlementDate: string; // 키움 §63①1 자동조회용 정산기준일 (상장일+3개월)
+  /** §41의3③ 괄호 — 보유자 사유일(사망·증여·양도). 사유가 없으면 쓰지 않는다(정산기준일은 엔진이 도출) */
+  lgSettlementDate: string;
+  // 요건 판정(S1) — 취득일은 공통 `giftDate`(D-5)
+  /** 상장일(§41의3⑤ 첫 매매거래일 · 이전상장이면 이전상장일) 또는 합병등기일 */
+  lgEventDate: string;
+  /** 상장한 시장(listing만, 령 §31의3②) */
+  lgListedMarket: "" | "kospi" | "kosdaq" | "konex";
+  /** 정산기준일 사유 — three_months = 상장일부터 3개월 안에 사망·증여·양도 없음 */
+  lgSettlementKind: "" | "three_months" | "death" | "gift" | "transfer";
   // 재산사용·용역 §42
   psuSubType: "free_use" | "low_price" | "high_price";
   psuMarketValue: string;
@@ -235,6 +243,9 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   lgSurchargeExempt: false,
   lgStockCode: "",
   lgSettlementDate: "",
+  lgEventDate: "",
+  lgListedMarket: "",
+  lgSettlementKind: "",
   psuSubType: "free_use",
   psuMarketValue: "",
   psuConsideration: "",

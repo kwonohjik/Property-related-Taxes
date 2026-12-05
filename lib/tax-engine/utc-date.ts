@@ -246,3 +246,11 @@ export function format(date: Date, pattern: "yyyy-MM-dd" | "yyyy.MM.dd"): string
   if (sep === undefined) throw new RangeError(`utc-date format: 지원하지 않는 패턴 ${String(pattern)}`);
   return `${pad(date.getUTCFullYear(), 4)}${sep}${pad(date.getUTCMonth() + 1, 2)}${sep}${pad(date.getUTCDate(), 2)}`;
 }
+
+/** 달력에 있는 `YYYY-MM-DD`인가 — `2026-02-30`은 형식은 맞지만 달력에 없다 */
+export function isRealIsoDate(s: string): boolean {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(s)) return false;
+  const [y, m, d] = s.split("-").map(Number);
+  const t = new Date(Date.UTC(y, m - 1, d));
+  return t.getUTCFullYear() === y && t.getUTCMonth() === m - 1 && t.getUTCDate() === d;
+}

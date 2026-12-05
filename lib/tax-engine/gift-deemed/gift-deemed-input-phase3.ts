@@ -206,6 +206,16 @@ export interface ListingGainInput {
    * 미입력이면 환급세액을 계산하지 않는다(자동 추정 금지). 법령에 환급세액 계산식이 없어 교재 비례식을 쓴다.
    */
   originalGiftTaxPaid?: number;
+
+  // ── 요건 판정 (S1) — `acquisitionDate`·`eventDate`가 둘 다 있을 때만 판정한다(없으면 종전대로 계산) ──
+  /** 주식등을 증여받거나 취득한 날 (YYYY-MM-DD) — §41의3① 5년 기산·연혁 기준일 */
+  acquisitionDate?: string;
+  /** 상장일(§41의3⑤ 첫 매매거래일 — 코넥스에서 이전상장했으면 이전상장일) 또는 합병등기일 (YYYY-MM-DD) */
+  eventDate?: string;
+  /** 상장한 시장 — listing 전용(령 §31의3②). 코넥스는 요건 불충족 */
+  listedMarket?: "kospi" | "kosdaq" | "konex";
+  /** §41의3③ 괄호 — 상장일(합병등기일)부터 3개월 이내 보유자의 사망·증여·양도. 있으면 그날이 정산기준일 */
+  settlementEvent?: { kind: "death" | "gift" | "transfer"; date: string };
 }
 
 /** §42 재산사용·용역제공 */

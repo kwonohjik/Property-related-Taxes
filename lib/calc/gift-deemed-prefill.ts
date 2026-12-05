@@ -8,6 +8,7 @@ import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.
 import { DEEMED_TYPE_META, type DeemedFormState } from "@/components/calc/deemed-gift/shared";
 import type { FormState as GiftFormState } from "@/components/calc/gift-tax-form-shared";
 import { getSec68ProvisoGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { excessDividendDonor, isExcessDividendMinorDonee, toExcessDividendPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
 // ⚠️ `gift-deemed-api.ts`가 이 파일을 재수출하므로 순환이지만, 호출 시점에만 쓰여 ESM에서 안전하다.
@@ -91,6 +92,21 @@ function sec68ProvisoFields(
     filingDeadlineBasis: "sec68_1_proviso",
     ...(due ? { statutoryDeadline: due.filing } : {}),
   };
+}
+
+/**
+ * `GIFT.LISTING_GAIN_SETTLEMENT_FILING`(§68① 단서 전단) — §41의3·§41의5 정산 신고기한은 「정산기준일이 속하는 달의 말일부터 3개월이 되는 날」.
+ * 정산기준일은 엔진 판정 echo(`listingGainJudgment.settlement.date` — `deriveSettlementDate`)만 쓴다.
+ * echo가 없으면(판정 날짜 없이 계산한 결과) 기한을 싣지 않는다 — 증여일 기준 본문 기한으로 되메우지 않는다.
+ * 마법사 `giftDate`는 주식을 증여받거나 취득한 날 그대로다(대법원 2015두3096 — 납세의무 성립시기는 증여·취득 시).
+ */
+function listingGainDeadlineFields(
+  result: DeemedGiftAnyResult,
+): Pick<GiftFormState, "statutoryDeadline" | "filingDeadlineBasis"> {
+  if (result.type !== "listing_gain" || !("listingGainJudgment" in result)) return {};
+  const settlementDate = result.listingGainJudgment?.settlement.date;
+  const due = settlementDate ? getGiftFilingDueDates(settlementDate) : undefined;
+  return due ? { filingDeadlineBasis: "sec68_1_proviso", statutoryDeadline: due.filing } : {};
 }
 
 /**
@@ -433,6 +449,7 @@ function buildPrefillCore(
     ...(result.type === "related_corp" || result.type === "specific_corp"
       ? sec68ProvisoFields(form)
       : {}),
+    ...listingGainDeadlineFields(result),
     ...excessDividendPriorFields(form, result),
     giftItems: [
       {

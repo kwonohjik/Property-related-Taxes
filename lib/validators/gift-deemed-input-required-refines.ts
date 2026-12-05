@@ -18,6 +18,7 @@ import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-v
 import { mergerMajorFaceValueMessage } from "./gift-deemed-required-gates";
 import { mergerUnderRatioValid } from "./gift-deemed-required-gates";
 import { MERGER_UNDER_RATIO_MESSAGE } from "./gift-deemed-required-gates";
+import { listingGainDateError } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import {
   bondNeedsConversionInputs,
   convertibleStockNeedsRatioInputs,
@@ -274,6 +275,15 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       if (data.corpGrowthAuto) {
         need(data.corpGrowthAuto.monthsBusinessStartToListingPrevDay > 0, ["corpGrowthAuto", "monthsBusinessStartToListingPrevDay"], "사업연도개시일~상장전일 월수가 필요합니다 (상증령 §31의3⑤)");
         need(data.corpGrowthAuto.monthsAcqToSettlement > 0, ["corpGrowthAuto", "monthsAcqToSettlement"], "증여·취득일~정산기준일 월수가 필요합니다 (상증령 §31의3⑤)");
+      }
+      // 요건 판정(S1) — ⑧ `gift-deemed-validate-phase3`와 같은 칸·같은 술어(`listingGainDateError`)
+      need(!!data.acquisitionDate, ["acquisitionDate"], "주식등을 증여받거나 취득한 날이 필요합니다 (§41의3①)");
+      need(!!data.eventDate, ["eventDate"], (data.eventType ?? "listing") === "merger" ? "합병등기일이 필요합니다 (§41의5①)" : "상장일이 필요합니다 (§41의3⑤)");
+      if ((data.eventType ?? "listing") === "listing")
+        need(data.listedMarket !== undefined, ["listedMarket"], "상장한 시장이 필요합니다 (상증령 §31의3②)");
+      if (data.acquisitionDate && data.eventDate) {
+        const dateError = listingGainDateError(data.acquisitionDate, data.eventDate, data.eventType ?? "listing", data.settlementEvent);
+        need(dateError === undefined, ["eventDate"], dateError ?? "");
       }
       break;
     // #32 기타

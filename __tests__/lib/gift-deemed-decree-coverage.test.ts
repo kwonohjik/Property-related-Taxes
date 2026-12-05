@@ -27,8 +27,10 @@ const MANIFEST = "lib/legal-verification/manifest/additions-inheritance-decree.t
  *
  * - §34의2: 2019년 이전 일감몰아주기(현행 §34의3). `related-corp-era.ts`가 구법 구간을
  *   **차단**하면서 그 근거로만 인용한다(계산에 쓰지 않는다).
+ * - §31의6: 2016.2.5. 전 상장이익 계산(현행 §31의3 — 현행 본문 NOT_FOUND, KoreanLaw 2026-12-05).
+ *   `listing-gain-judge.ts`·`listing-gain.ts`가 취득 2016.2.5. 전 구간을 **차단**하는 문구에만 인용한다.
  */
-const HISTORICAL_ONLY = new Set(["34의2"]);
+const HISTORICAL_ONLY = new Set(["34의2", "31의6"]);
 
 function engineSources(): { file: string; src: string }[] {
   return readdirSync(ENGINE_DIR)

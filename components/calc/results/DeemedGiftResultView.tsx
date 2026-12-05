@@ -20,6 +20,7 @@ import { FOR_PROFIT_DONEE_REASON } from "@/lib/tax-engine/gift-deemed/taxpayer-g
 import { DupExclusionNote } from "./DupExclusionNote";
 import { MergerMatrixResultSection } from "./MergerMatrixResultSection";
 import { FundExclusionSection } from "./FundExclusionSection";
+import { ListingGainJudgmentSection } from "./ListingGainJudgmentSection";
 
 // ─────────────────────────────────────────────────────────────
 // 날짜 포맷 헬퍼
@@ -654,6 +655,7 @@ export function DeemedGiftResultView({
       )}
 
       <FundExclusionSection result={result} />
+      <ListingGainJudgmentSection result={result} />
 
       {/* ── §41의2 초과배당 전용 상세 섹션 ── */}
       {result.excessDividendDetail && (
