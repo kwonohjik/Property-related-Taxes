@@ -132,11 +132,11 @@ export async function parseAnnexPdf(
   // legacy build 사용 (Node 서버 환경에서 경고 없음)
   const pdfjs = (await import("pdfjs-dist/legacy/build/pdf.mjs")) as {
     getDocument: (arg: { data: Uint8Array }) => { promise: Promise<PdfDocument> };
-    GlobalWorkerOptions?: { workerSrc?: string };
   };
-  if (pdfjs.GlobalWorkerOptions) {
-    pdfjs.GlobalWorkerOptions.workerSrc = "";
-  }
+  // Node 서버에는 Web Worker가 없어 pdfjs가 같은 프로세스 안의 가짜 worker를 쓴다.
+  // worker 모듈을 미리 불러 두면 `globalThis.pdfjsWorker`가 등록돼 가짜 worker가 그것을 쓴다.
+  // 종전 `GlobalWorkerOptions.workerSrc = ""`는 v5·v6 모두 "No workerSrc specified"로 실패했다(2026-12 실측).
+  await import("pdfjs-dist/legacy/build/pdf.worker.mjs");
 
   const loadingTask = pdfjs.getDocument({ data: new Uint8Array(buf) });
   const doc = await loadingTask.promise;
