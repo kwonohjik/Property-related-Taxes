@@ -8,6 +8,8 @@ import { useEffect, useMemo, useState } from "react";
 import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/shared/ExpandToggleButton";
 import { NavButton, CtaButton } from "@/components/calc/shared/WizardNav";
 import { RestartFromScratchButton } from "@/components/calc/shared/RestartFromScratchButton";
+import { isAnsweredDifferentDonor } from "@/lib/tax-engine/gift-prior-aggregation";
+import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftTaxResult, EstateItem, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
@@ -95,6 +97,7 @@ interface Props {
      *  계 영역 ⑭·⑮(엔진 값 역산)와 본문 행 합이 어긋난 신고서가 출력됐다. */
     specialTreatmentType?: PriorGift["specialTreatmentType"];
     donorDeceasedDate?: string;
+    sameDonorAsCurrent?: boolean;
     // PR 3 (2026-05-22): 부표 1 양식 정합 — 04 개별주택·06 오피스텔·08 부동산 권리 신규
     propertyCategory?:
       | "cash"
@@ -386,6 +389,14 @@ export function GiftTaxResultView({
                   <span className="text-gray-600 dark:text-gray-400">
                     {pg.giftDate} {pg.donor && `· ${GIFT_DONOR_LABELS[pg.donor]}`}
                   </span>
+                  {mainDonor && needsSameDonorAnswer(pg, mainDonor, giftDate ?? "") && isAnsweredDifferentDonor(pg) && (
+                    <span
+                      className="inline-flex items-center text-micro border border-violet-300 text-violet-800 dark:border-violet-700 dark:text-violet-300 rounded px-1.5 py-0.5"
+                      data-testid={`gift-result-prior-different-donor-${i}`}
+                    >
+                      다른 사람 · 합산 제외
+                    </span>
+                  )}
                   {pg.sourceCalculationId && (
                     <span
                       className="inline-flex items-center gap-0.5 text-micro bg-violet-100 text-violet-800 rounded px-1.5 py-0.5"
@@ -558,6 +569,7 @@ export function GiftTaxResultView({
                 donor: pg.donor,
                 specialTreatmentType: pg.specialTreatmentType,
                 donorDeceasedDate: pg.donorDeceasedDate,
+                sameDonorAsCurrent: pg.sameDonorAsCurrent,
                 propertyCategory: pg.propertyCategory,
                 propertyName: pg.propertyName,
                 propertyLocation: pg.propertyLocation,
@@ -587,6 +599,7 @@ export function GiftTaxResultView({
                 donor: pg.donor,
                 specialTreatmentType: pg.specialTreatmentType,
                 donorDeceasedDate: pg.donorDeceasedDate,
+                sameDonorAsCurrent: pg.sameDonorAsCurrent,
                 propertyCategory: pg.propertyCategory,
                 propertyName: pg.propertyName,
                 propertyLocation: pg.propertyLocation,

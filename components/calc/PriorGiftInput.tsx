@@ -220,6 +220,8 @@ export function PriorGiftInput({
         onSelect={(index) => setSelectedIndex(index)}
         mode={mode}
         heirs={heirs}
+        currentDonor={mode === "gift" ? currentDonor : undefined}
+        currentGiftDate={currentGiftDate}
       />
 
       {/* 편집 모달 — 행 클릭 또는 추가 직후 자동 오픈. GiftRowEditor 본문 그대로(hideHeader). */}
@@ -248,6 +250,8 @@ export function PriorGiftInput({
                 showGiftPhaseA={mode === "gift"}
                 showSpecialType={mode === "inheritance"}
                 nomineeAggregation={mode === "gift" && nomineeAggregation}
+                currentDonor={mode === "gift" ? currentDonor : undefined}
+                currentGiftDate={currentGiftDate}
                 onUpdate={(updated) => handleUpdate(selectedIndex, updated)}
                 onRemove={() => handleRemove(selectedIndex)}
                 heirs={heirs}

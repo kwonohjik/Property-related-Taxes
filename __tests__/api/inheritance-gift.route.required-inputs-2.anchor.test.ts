@@ -238,7 +238,7 @@ describe("#16 사전증여 §71 농지 감면세액 (조특법 §133④ 5년 1�
 
 describe("#17 세대생략 회차 추가 할증세액 (상증법 §57)", () => {
   const GS = { ...GIFT_BASE, donor: "grandparent", isGenerationSkip: true };
-  const PG = { ...P, donor: "grandparent", wasGenerationSkip: true };
+  const PG = { ...P, donor: "grandparent", sameDonorAsCurrent: true, wasGenerationSkip: true };
   it("🟢 24,000,000 → 428,740,000", async () => {
     expect(await finalTax(GIFT, { ...GS, priorGiftsWithin10Years: [{ ...PG, additionalGenerationSkipSurcharge: 2.4e7 }] })).toBe(428_740_000);
   });

@@ -213,10 +213,11 @@ export function buildSimultaneousGiftInputs(form: FormState): GiftTaxInput[] {
   if (!form.simultaneousGiftForms || form.simultaneousGiftForms.length === 0) {
     return [base];
   }
-  const additional = form.simultaneousGiftForms.map((sub) =>
+  const additional = form.simultaneousGiftForms.map((sub) => ({
     // simultaneousGiftForms는 Omit<FormState, "simultaneousGiftForms">
     // buildGiftTaxInput은 simultaneousGiftForms 필드를 사용하지 않으므로 spread로 확장
-    buildGiftTaxInput({ ...sub, giftDate: form.giftDate, simultaneousGiftForms: undefined } as FormState),
-  );
+    ...buildGiftTaxInput({ ...sub, giftDate: form.giftDate, simultaneousGiftForms: undefined } as FormState),
+    isDifferentDonorFromEarlier: sub.isDifferentDonorFromEarlier || undefined,
+  }));
   return [base, ...additional];
 }

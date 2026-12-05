@@ -56,6 +56,59 @@ export function isSameDonorGroup(
   return getDonorGroup(a) === getDonorGroup(b);
 }
 
+// ============================================================
+// §47② 「동일인」 — 관계 그룹이 같아도 다른 사람일 수 있다
+// ============================================================
+
+/**
+ * «이번 증여자와 같은 사람인가»를 묻는 그룹 — 한 관계 값에 부부가 아닌 두 사람이 섞인다
+ * (친·외조부모, 자녀 여럿, 형제자매 여럿, 친족·타인).
+ * 부·모(A)와 배우자(C)는 묻지 않는다: 이혼 뒤의 합산 회차는 직전 ⑦ 안분(§58) 근거를 확인하기 전까지
+ * 분리하지 않는다 (docs/00-pm/gift-same-donor-aggregation.plan.md §3.2).
+ */
+const SAME_DONOR_ASKED_GROUPS: ReadonlySet<DonorGroup> = new Set<DonorGroup>(["B", "D", "E", "F", "G"]);
+
+/** 관계만으로는 사람을 구별할 수 없는 증여자인가 — «다른 사람»이라는 답을 받는 그룹 */
+export function canBeDifferentPerson(donor: GiftDonorRelation): boolean {
+  return SAME_DONOR_ASKED_GROUPS.has(getDonorGroup(donor));
+}
+
+type SameDonorRow = Pick<PriorGift, "donor" | "sameDonorAsCurrent" | "donorDeceasedDate" | "specialTreatmentType">;
+
+/** 묻는 그룹에서 «다른 사람»이라고 답한 회차인가 */
+export function isAnsweredDifferentDonor(p: Pick<PriorGift, "donor" | "sameDonorAsCurrent">): boolean {
+  return p.sameDonorAsCurrent === false && !!p.donor && SAME_DONOR_ASKED_GROUPS.has(getDonorGroup(p.donor));
+}
+
+/** §47② 합산 대상 증여자인가 — 같은 관계 그룹이고 «다른 사람»이라고 답하지 않았다 */
+export function isAggregationDonor(
+  p: Pick<PriorGift, "donor" | "sameDonorAsCurrent">,
+  currentDonor: GiftDonorRelation,
+): boolean {
+  return !!p.donor && isSameDonorGroup(p.donor, currentDonor) && !isAnsweredDifferentDonor(p);
+}
+
+/**
+ * 금번 증여일 전에 사망했고 부부 합산이 없는 그룹(직계비속·형제자매·친족·타인)의 증여자 —
+ * 살아서 이번 증여를 한 사람일 수 없다. 직계존속은 그 배우자가 이번 증여자일 수 있다.
+ */
+function isDeceasedOtherPerson(p: SameDonorRow, giftDate: string): boolean {
+  if (!p.donor || !p.donorDeceasedDate || p.donorDeceasedDate >= giftDate) return false;
+  const group = getDonorGroup(p.donor);
+  return group !== "A" && group !== "B" && group !== "C";
+}
+
+/** «같은 사람인가» 답이 필요한 회차인가 — ⑤·⑧·⑫ 공용 */
+export function needsSameDonorAnswer(
+  p: SameDonorRow,
+  currentDonor: GiftDonorRelation,
+  giftDate: string,
+): boolean {
+  if (!p.donor || p.specialTreatmentType) return false;
+  if (!isSameDonorGroup(p.donor, currentDonor)) return false;
+  return SAME_DONOR_ASKED_GROUPS.has(getDonorGroup(p.donor)) && !isDeceasedOtherPerson(p, giftDate);
+}
+
 /**
  * 조특법 §71 합산 배제 — §47② 합산 가액. 감면농지 회차(farmlandReductionApplied)이고 과세부분(㉯)이 설정되면
  * giftAmount(전액) 대신 ㉯(farmlandTaxablePortion)로 합산 (감면부분 ㉮ 제외).
@@ -234,9 +287,11 @@ export function aggregatePriorGiftsForGift(
     // 10년 안이어도 1999.1.1. 전 증여분은 종전 5년 — 합산·§53 후단 echo 모두에서 뺀다
     const expiredByAddendum = !isWithinSec47Window(gift.giftDate, current);
 
-    if (!isSameDonorGroup(gift.donor, currentDonor)) {
+    if (!isAggregationDonor(gift, currentDonor)) {
       warnings.push(
-        `사전증여 ${gift.giftDate} (증여자=${gift.donor})는 현 증여자(${currentDonor})와 다른 동일인 그룹 — §47 합산 제외, 별개 신고 대상`,
+        isSameDonorGroup(gift.donor, currentDonor)
+          ? `사전증여 ${gift.giftDate} (증여자=${gift.donor}) — 이번 증여자와 다른 사람 → §47② 합산 제외, 별개 신고 대상`
+          : `사전증여 ${gift.giftDate} (증여자=${gift.donor})는 현 증여자(${currentDonor})와 다른 동일인 그룹 — §47 합산 제외, 별개 신고 대상`,
       );
       if (!expiredByAddendum) otherGroupPriorGifts.push(gift);
       continue;
@@ -306,7 +361,7 @@ export function aggregatePriorGiftsForGift(
     droppedSubPrior = priorGifts
       .filter((g) => {
         if (g.specialTreatmentType !== undefined) return false;
-        if (!g.donor || !isSameDonorGroup(g.donor, currentDonor)) return false;
+        if (!isAggregationDonor(g, currentDonor) || isDeceasedOtherPerson(g, giftDate)) return false;
         return (
           !isWithinSec47Window(g.giftDate, current) && // 금번 합산기간 밖 (matched에서 탈락)
           isWithinSec47Window(g.giftDate, mostRecentDate) && // 직전 합산에 포함됐던 회차
@@ -335,7 +390,8 @@ export function aggregatePriorGiftsForGift(
   if (mostRecent) {
     const deceasedDropped = priorGifts.filter((g) => {
       if (g.specialTreatmentType !== undefined) return false;
-      if (!g.donor || !isSameDonorGroup(g.donor, currentDonor)) return false;
+      // 부부가 아닌 사망자는 직전 회차(이번 증여자의 증여)에 합산됐을 수 없다
+      if (!isAggregationDonor(g, currentDonor) || isDeceasedOtherPerson(g, giftDate)) return false;
       if (!g.donorDeceasedDate) return false;
       if (!isBefore(parseISO(g.donorDeceasedDate), current)) return false; // 금번 전 사망
       // 직전회차 증여일 당시 생존해야 그 회차 ⑦(부·모 합산)에 포함됨 — 그 전 사망이면 이미 제외돼

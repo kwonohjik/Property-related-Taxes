@@ -44,5 +44,6 @@ export function toExcessDividendPriorGifts(context: ExcessDividendGiftTaxContext
     computedTax: p.computedTax,
     additionalGenerationSkipSurcharge: p.additionalGenerationSkipSurcharge,
     donor,
+    sameDonorAsCurrent: true,
   }));
 }

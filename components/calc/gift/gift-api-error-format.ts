@@ -30,6 +30,8 @@ const GIFT_FIELD_LABELS: Record<string, string> = {
   specialTaxRegime: "조특법 과세특례",
   priorGifts: "사전증여",
   giftAmount: "사전증여 금액",
+  priorGiftsWithin10Years: "사전증여",
+  sameDonorAsCurrent: "이번 증여자와 같은 사람인지",
   giftTaxBase: "그 회차 합산과세표준 ⑤",
   computedTax: "그 회차 산출세액 ⑦",
   filedWithinDeadline: "법정신고기한 내 신고",

@@ -43,6 +43,8 @@ export const priorGiftSchema = z
       .optional(),
     // Phase A: 동일인 §47 합산 + §58/§57 한도 산식용
     donor: giftDonorRelationSchema.optional(),
+    /** §47② 이번 증여자와 같은 사람인가 — 동기화 지점 ⑫(strip 방지). 필수 여부는 증여 route의 required refine */
+    sameDonorAsCurrent: z.boolean().optional(),
     computedTax: z.number().nonnegative().optional(),
     additionalGenerationSkipSurcharge: z.number().nonnegative().optional(),
     wasGenerationSkip: z.boolean().optional(),

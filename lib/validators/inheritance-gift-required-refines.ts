@@ -76,6 +76,7 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
 const PRIOR_MESSAGES: Record<PriorRoundRequiredField, string> = {
   donor: "사전증여 증여자(donor)가 필요합니다 (§47 합산 그룹 판정)",
   farmlandReductionAmount: "§71 농지 감면 회차는 감면받은 증여세액이 필요합니다 (조세특례제한법 §133④ 5년간 증여세감면한도액 1억원)",
+  sameDonorAsCurrent: "이번 증여자와 같은 사람인지(sameDonorAsCurrent)를 지정해야 합니다 (상속세 및 증여세법 §47② 동일인 합산)",
   giftTaxBase: "동일인 합산 회차는 그 회차 합산과세표준이 필요합니다 (상속세 및 증여세법 §58②)",
   computedTax: "동일인 합산 회차는 그 회차 산출세액이 필요합니다 (상속세 및 증여세법 §58①)",
   additionalGenerationSkipSurcharge: "세대생략 회차는 그 회차 추가 할증세액이 필요합니다 (상속세 및 증여세법 §57)",
@@ -97,7 +98,7 @@ interface GiftRequiredShape {
 export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): void {
   refineGiftDateEraInputs(data, ctx);
   data.priorGiftsWithin10Years.forEach((p, i) => {
-    for (const f of missingPriorRoundInputs(p, data.donor))
+    for (const f of missingPriorRoundInputs(p, data.donor, data.giftDate))
       add(ctx, ["priorGiftsWithin10Years", i, f], PRIOR_MESSAGES[f]);
   });
   const nomineeBlock = nomineeAggregationGate({

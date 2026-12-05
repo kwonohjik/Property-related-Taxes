@@ -12,6 +12,9 @@
  */
 
 import type { ChipTone } from "@/components/calc/inheritance/estate-card/chip-config";
+import { isAnsweredDifferentDonor } from "@/lib/tax-engine/gift-prior-aggregation";
+import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
+import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export interface PriorGiftBadge {
@@ -27,8 +30,18 @@ export interface PriorGiftBadge {
 export function resolvePriorGiftBadges(
   gift: PriorGift,
   mode: "inheritance" | "gift",
+  current?: { donor?: GiftDonorRelation; giftDate?: string },
 ): PriorGiftBadge[] {
   const badges: PriorGiftBadge[] = [];
+
+  // §47② 동일인 — 라디오가 편집 모달 안에 있어, ⑧이 가리키는 행을 표에서 찾을 수 있어야 한다
+  if (mode === "gift" && current?.donor && needsSameDonorAnswer(gift, current.donor, current.giftDate ?? "")) {
+    if (gift.sameDonorAsCurrent === undefined) {
+      badges.push({ key: "sameDonorPending", label: "같은 사람 여부 선택", tone: "amber" });
+    } else if (isAnsweredDifferentDonor(gift)) {
+      badges.push({ key: "differentDonor", label: "다른 사람 · 합산 제외", tone: "violet" });
+    }
+  }
 
   // 이력 기반 자동 입력
   if (gift.sourceCalculationId) {
@@ -78,6 +91,7 @@ export function resolvePriorGiftBadges(
 export function countPriorGiftOptions(
   gift: PriorGift,
   mode: "inheritance" | "gift",
+  current?: { donor?: GiftDonorRelation; giftDate?: string },
 ): number {
-  return resolvePriorGiftBadges(gift, mode).length;
+  return resolvePriorGiftBadges(gift, mode, current).length;
 }
