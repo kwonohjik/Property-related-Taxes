@@ -246,6 +246,9 @@ export function calcGenerationSkipSurcharge(
 // §57 할증과세 한도 산식 (Phase A — 사례 2 PDF ⑧⑨⑩⑪⑫⑬ 재현용)
 // ============================================================
 
+/** 상증령 §46의3② 시행일(대통령령 제26960호, 2016.2.5.) — 이날부터 ⑩ 공제한도 없이 종전 할증과세액 전액 차감 */
+const SURCHARGE_PRIOR_PAID_FROM = "2016-02-05";
+
 /**
  * 증여세 §57 세대생략 할증과세 + 한도 안분 (donorGroup="B" 일 때만 활성).
  *
@@ -253,8 +256,8 @@ export function calcGenerationSkipSurcharge(
  *   ⑧ surchargeBase = floor(⑦ × 비율 × 할증율)
  *     비율 = (부모 제외 직계존속 ① 누계 + 현 회차 ①) / (priorTotal + 현 회차 ①)
  *     할증율 = 0.30 원칙 / 0.40 미성년+20억 초과
- *   ⑩ surchargeCreditLimit = floor(⑦ × ⑤_prior / ⑤ × 할증율)
- *   ⑪ priorSurchargeCredit = Min(⑨, ⑩)
+ *   ⑩ surchargeCreditLimit = floor(⑦ × ⑤_prior / ⑤ × 할증율) — 2016.2.5. 전 증여만 (이후는 null)
+ *   ⑪ priorSurchargeCredit = Min(⑨, ⑩) — 2016.2.5. 이후 증여는 ⑨ 그대로 (상증령 §46의3②)
  *   ⑫ additionalSurcharge = Max(0, ⑧ − ⑪)
  *   ⑬ totalComputedTaxWithSurcharge = ⑦ + ⑫
  *
@@ -347,13 +350,17 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
     ? pre2016Split.pre2016Surcharge + pre2016Split.laterSurcharge
     : portion(nonParentLinealTotal, surchargeRateTenths);
 
-  // ⑩ 한도 = ⑦ × ⑤_prior / ⑤ × 할증율 (단일 floor)
-  //   부칙 §9 분리 때도 할증율은 surchargeRate(40%) 그대로 — 2016.2.5. 이후 한도식 적용 여부 자체가 확인 필요라
-  //   종전 동작을 바꾸지 않는다(legal-codes GENERATION_SKIP_LIMIT_FORMULA 주석).
+  // ⑩ 한도 = ⑦ × ⑤_prior / ⑤ × 할증율 (단일 floor) — 2016.2.5. 전 증여만.
+  //   한도식 근거는 시행령 신설 전 해석(서면4팀-3707·재산세과-818)뿐이다. 2016.2.5. 신설된
+  //   상증령 §46의3②는 「− 종전에 납부한 할증과세액(음수면 영)」만 정하고 한도를 두지 않으므로
+  //   그 이후 증여는 문언대로 ⑨ 전액을 뺀다(사용자 결정 2026-12-05).
+  //   2016.1.1.~2.4. 40%(부칙 §9 분리 포함)는 한도 할증율도 40% 그대로 — 종전 동작 유지.
   // 곱셈이 MAX_SAFE_INTEGER 초과 가능 → 할증율을 정수 분자(×10)로 올려
   // safeMultiplyThenDivide BigInt 경로에서 단일 floor 의미 보존
-  const surchargeCreditLimit =
-    aggregatedTaxBase === 0
+  const limitApplies = giftDate < SURCHARGE_PRIOR_PAID_FROM;
+  const surchargeCreditLimit = !limitApplies
+    ? null
+    : aggregatedTaxBase === 0
       ? 0
       : safeMultiplyThenDivide(
           computedTax * surchargeRateTenths,
@@ -362,10 +369,10 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
         );
 
   // ⑪ 차감 기할증과세액
-  const priorSurchargeCredit = Math.min(
-    priorAggregation.totalAdditionalSurcharge,
-    surchargeCreditLimit,
-  );
+  const priorSurchargeCredit =
+    surchargeCreditLimit === null
+      ? priorAggregation.totalAdditionalSurcharge
+      : Math.min(priorAggregation.totalAdditionalSurcharge, surchargeCreditLimit);
 
   // ⑫ 추가 할증세액
   const additionalSurcharge = Math.max(0, surchargeBase - priorSurchargeCredit);
@@ -402,14 +409,24 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
       label: "⑨ 누적 기할증과세액 (Σ⑫_prior)",
       amount: priorAggregation.totalAdditionalSurcharge,
     },
+    surchargeCreditLimit === null
+      ? {
+          label: "⑩ 공제한도 — 2016.2.5. 이후 증여는 적용 안 함",
+          amount: 0,
+          lawRef: GIFT.SURCHARGE_PRIOR_PAID_DEDUCTION,
+        }
+      : {
+          label: "⑩ 공제한도 (⑦ × (가산과표) / (합산과표) × 할증율)",
+          amount: surchargeCreditLimit,
+          lawRef: GIFT.GENERATION_SKIP_LIMIT_FORMULA,
+        },
     {
-      label: "⑩ 공제한도 (⑦ × (가산과표) / (합산과표) × 할증율)",
-      amount: surchargeCreditLimit,
-      lawRef: GIFT.GENERATION_SKIP_LIMIT_FORMULA,
-    },
-    {
-      label: "⑪ 차감 기할증과세액 — ⑨와 ⑩ 중 작은 금액",
+      label:
+        surchargeCreditLimit === null
+          ? "⑪ 차감 기할증과세액 — 종전에 납부한 할증과세액(⑨) 전액"
+          : "⑪ 차감 기할증과세액 — ⑨와 ⑩ 중 작은 금액",
       amount: priorSurchargeCredit,
+      ...(surchargeCreditLimit === null ? { lawRef: GIFT.SURCHARGE_PRIOR_PAID_DEDUCTION } : {}),
     },
     {
       label: "⑫ 추가 할증세액 (⑧ − ⑪)",

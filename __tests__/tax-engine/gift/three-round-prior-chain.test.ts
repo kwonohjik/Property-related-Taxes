@@ -85,15 +85,44 @@ describe("R-6 — 3차(직전=2차 합산회차, 1차 금번 cutoff 탈락 → m
     expect(r3.priorGiftCreditDetail?.priorPaidCredit).toBe(45_000_000);
   });
 
-  it("§57 ⑩ 한도 = 45M × 30% = 13.5M / ⑪ = min(⑨ 34.5M, ⑩ 13.5M) = 13.5M / ⑫ = ⑧18M − 13.5M = 4.5M", () => {
-    expect(r3.generationSkipSurchargeDetail?.surchargeCreditLimit).toBe(13_500_000);
-    expect(r3.generationSkipSurchargeDetail?.priorSurchargeCredit).toBe(13_500_000);
-    expect(r3.generationSkipSurchargeDetail?.additionalSurcharge).toBe(4_500_000);
-    expect(r3.additionalGenerationSkipSurcharge).toBe(4_500_000);
+  // 2016.2.5. 이후 증여 — ⑩ 한도 없음(상증령 §46의3②). 종전 한도식이면 ⑩ 13.5M → ⑫ 4.5M이었다.
+  it("§57 ⑩ 한도 없음(2016.2.5. 이후) / ⑪ = ⑨ 34.5M / ⑫ = Max(0, ⑧18M − 34.5M) = 0", () => {
+    expect(r3.generationSkipSurchargeDetail?.surchargeCreditLimit).toBeNull();
+    expect(r3.generationSkipSurchargeDetail?.priorSurchargeCredit).toBe(34_500_000);
+    expect(r3.generationSkipSurchargeDetail?.additionalSurcharge).toBe(0);
+    expect(r3.additionalGenerationSkipSurcharge).toBe(0);
   });
 
-  it("결정세액 = ⑬ 64.5M − ⑯ 45M = 19.5M (신고세액공제 없음)", () => {
+  it("결정세액 = ⑬ 60M − ⑯ 45M = 15M (신고세액공제 없음)", () => {
     expect(r3.totalTaxCredit).toBe(45_000_000);
-    expect(r3.finalTax).toBe(19_500_000);
+    expect(r3.finalTax).toBe(15_000_000);
+  });
+});
+
+/**
+ * §57 ⑩ 한도 시행일 경계 — 상증령 §46의3②(2016.2.5. 신설)는 「− 종전에 납부한 할증과세액」만 정하고
+ * 한도식이 없다. 2016.2.4. 증여까지는 종전 해석(서면4팀-3707·재산세과-818)의 한도식을 쓴다.
+ * R-6 체인을 날짜만 옮긴 것(1차 2005 → 3차 cutoff에서 탈락), 세액 구조는 위와 같다.
+ */
+describe("§57 ⑩ 한도 — 2016.2.4. 증여는 한도, 2016.2.5. 증여는 한도 없음", () => {
+  const shifted = [
+    { ...prior1, giftDate: "2005-01-01" },
+    { ...prior2, giftDate: "2012-01-01" },
+  ];
+  const before = calcGiftTax(base("2016-02-04", 100_000_000, shifted));
+  const after = calcGiftTax(base("2016-02-05", 100_000_000, shifted));
+
+  it("2016.2.4.: ⑩ 13.5M → ⑪ 13.5M → ⑫ 4.5M · 결정세액 19.5M", () => {
+    expect(before.generationSkipSurchargeDetail?.surchargeCreditLimit).toBe(13_500_000);
+    expect(before.generationSkipSurchargeDetail?.priorSurchargeCredit).toBe(13_500_000);
+    expect(before.generationSkipSurchargeDetail?.additionalSurcharge).toBe(4_500_000);
+    expect(before.finalTax).toBe(19_500_000);
+  });
+
+  it("2016.2.5.: ⑩ 없음 → ⑪ = ⑨ 34.5M → ⑫ 0 · 결정세액 15M", () => {
+    expect(after.generationSkipSurchargeDetail?.surchargeCreditLimit).toBeNull();
+    expect(after.generationSkipSurchargeDetail?.priorSurchargeCredit).toBe(34_500_000);
+    expect(after.generationSkipSurchargeDetail?.additionalSurcharge).toBe(0);
+    expect(after.finalTax).toBe(15_000_000);
   });
 });

@@ -46,9 +46,12 @@ export interface GenerationSkipSurchargeDetail {
   surchargeRate: number;
   /** ⑨ 누적 기할증과세액 = Σ⑫_prior (사전증여 회차들의 추가할증 누계) */
   priorAdditionalCumulative: number;
-  /** ⑩ 공제한도 = ⑦ × ⑤_prior / ⑤ × 할증율 */
-  surchargeCreditLimit: number;
-  /** ⑪ 차감 기할증과세액 = Min(⑨, ⑩) */
+  /**
+   * ⑩ 공제한도 = ⑦ × ⑤_prior / ⑤ × 할증율 — 2016.2.5. 전 증여만.
+   * null = 2016.2.5. 이후 증여라 한도 없음(상증령 §46의3②) → ⑪ = ⑨.
+   */
+  surchargeCreditLimit: number | null;
+  /** ⑪ 차감 기할증과세액 = Min(⑨, ⑩) — 한도 없으면 ⑨ */
   priorSurchargeCredit: number;
   /** ⑫ 추가 할증세액 = Max(0, ⑧ − ⑪) */
   additionalSurcharge: number;

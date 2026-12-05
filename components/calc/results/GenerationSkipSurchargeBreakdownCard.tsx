@@ -161,31 +161,45 @@ export function GenerationSkipSurchargeBreakdownCard({
             }
           />
 
-          {/* ⑩ */}
-          <Row
-            number="⑩"
-            label="할증과세공제 한도액"
-            amount={detail.surchargeCreditLimit}
-            muted={detail.surchargeCreditLimit === 0}
-            formula={
-              <>
+          {/* ⑩ — 2016.2.5. 이후 증여는 한도 없음(상증령 §46의3②) */}
+          {detail.surchargeCreditLimit === null ? (
+            <Row
+              number="⑩"
+              label="할증과세공제 한도액"
+              amount={null}
+              muted
+              formula={
                 <div>
-                  ⑩ 한도액 = 산출세액 ×{" "}
-                  <Frac top="가산 증여재산 과세표준" bottom="합산 후 과세표준" /> × {ratePct}%
+                  2016.2.5. 이후 증여는 한도 없이 종전에 납부한 할증과세액 전액을 뺍니다(상증령 §46의3②).
                 </div>
-                {priorAddedTaxBase !== undefined && aggregatedTaxBase !== undefined && aggregatedTaxBase > 0 ? (
-                  <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400">
-                    = <Amt val={computedTax} /> ×{" "}
-                    <Frac top={<Amt val={priorAddedTaxBase} />} bottom={<Amt val={aggregatedTaxBase} />} /> ×{" "}
-                    {ratePct}% ={" "}
-                    <span className="font-semibold">
-                      <Amt val={detail.surchargeCreditLimit} />
-                    </span>
+              }
+            />
+          ) : (
+            <Row
+              number="⑩"
+              label="할증과세공제 한도액"
+              amount={detail.surchargeCreditLimit}
+              muted={detail.surchargeCreditLimit === 0}
+              formula={
+                <>
+                  <div>
+                    ⑩ 한도액 = 산출세액 ×{" "}
+                    <Frac top="가산 증여재산 과세표준" bottom="합산 후 과세표준" /> × {ratePct}%
                   </div>
-                ) : null}
-              </>
-            }
-          />
+                  {priorAddedTaxBase !== undefined && aggregatedTaxBase !== undefined && aggregatedTaxBase > 0 ? (
+                    <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400">
+                      = <Amt val={computedTax} /> ×{" "}
+                      <Frac top={<Amt val={priorAddedTaxBase} />} bottom={<Amt val={aggregatedTaxBase} />} /> ×{" "}
+                      {ratePct}% ={" "}
+                      <span className="font-semibold">
+                        <Amt val={detail.surchargeCreditLimit} />
+                      </span>
+                    </div>
+                  ) : null}
+                </>
+              }
+            />
+          )}
 
           {/* ⑪ */}
           <Row
@@ -195,8 +209,16 @@ export function GenerationSkipSurchargeBreakdownCard({
             muted={detail.priorSurchargeCredit === 0}
             formula={
               <div className="flex flex-wrap items-baseline gap-x-1">
-                ⑪ = Min(⑨, ⑩) = Min(<Amt val={detail.priorAdditionalCumulative} />,{" "}
-                <Amt val={detail.surchargeCreditLimit} />) ={" "}
+                {detail.surchargeCreditLimit === null ? (
+                  <>
+                    ⑪ = ⑨ 기할증과세액 누계 ={" "}
+                  </>
+                ) : (
+                  <>
+                    ⑪ = Min(⑨, ⑩) = Min(<Amt val={detail.priorAdditionalCumulative} />,{" "}
+                    <Amt val={detail.surchargeCreditLimit} />) ={" "}
+                  </>
+                )}
                 <span className="font-semibold">
                   <Amt val={detail.priorSurchargeCredit} />
                 </span>
@@ -259,7 +281,8 @@ export function GenerationSkipSurchargeBreakdownCard({
 interface RowProps {
   number: string;
   label: string;
-  amount: number;
+  /** null = 해당 없음(「—」 표시) */
+  amount: number | null;
   highlight?: boolean;
   muted?: boolean;
   formula?: React.ReactNode;
@@ -320,7 +343,7 @@ function Row({ number, label, amount, highlight, muted, formula }: RowProps) {
                 : "text-gray-800 dark:text-gray-200"
           }`}
         >
-          {amount.toLocaleString()}
+          {amount === null ? "—" : amount.toLocaleString()}
         </span>
       </div>
       {expanded && formula && (
