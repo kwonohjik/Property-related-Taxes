@@ -9,6 +9,7 @@ import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/
 import { NavButton, CtaButton } from "@/components/calc/shared/WizardNav";
 import { RestartFromScratchButton } from "@/components/calc/shared/RestartFromScratchButton";
 import { isAnsweredDifferentDonor } from "@/lib/tax-engine/gift-prior-aggregation";
+import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftTaxResult, EstateItem, PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
@@ -388,7 +389,7 @@ export function GiftTaxResultView({
                   <span className="text-gray-600 dark:text-gray-400">
                     {pg.giftDate} {pg.donor && `· ${GIFT_DONOR_LABELS[pg.donor]}`}
                   </span>
-                  {isAnsweredDifferentDonor(pg) && (
+                  {mainDonor && needsSameDonorAnswer(pg, mainDonor, giftDate ?? "") && isAnsweredDifferentDonor(pg) && (
                     <span
                       className="inline-flex items-center text-micro border border-violet-300 text-violet-800 dark:border-violet-700 dark:text-violet-300 rounded px-1.5 py-0.5"
                       data-testid={`gift-result-prior-different-donor-${i}`}

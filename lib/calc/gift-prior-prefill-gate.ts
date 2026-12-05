@@ -84,7 +84,7 @@ export function prefilledPriorRoundIssue(
       if (p.giftDate >= g.giftDate) return false;
       if (isBefore(parseISO(p.giftDate), boundary)) return false;
       return (
-        isSameDonorGroup(p.donor, g.donor!) ||
+        (isSameDonorGroup(p.donor, g.donor!) && !isAnsweredDifferentDonor(p)) ||
         // §53 같은 호인지는 «이 회차 증여일»의 호 구성이다 — 2014.1.1. 전에는 직계존속·직계비속이 한 호
         (pool !== "none" && isSameDeductionClause(deriveDonorRelation(p.donor, false), pool, g.giftDate))
       );

@@ -43,6 +43,7 @@ import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
+import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { GiftRowSameDonorBlock } from "@/components/calc/prior-gift/GiftRowSameDonorBlock";
 import { GiftRowMarriageBirthBlock } from "@/components/calc/prior-gift/GiftRowMarriageBirthBlock";
 import { MinorAtGiftToggleBlock } from "@/components/calc/prior-gift/MinorAtGiftToggleBlock";
@@ -368,7 +369,16 @@ export function GiftRowEditor({
             </label>
             <DateInput
               value={gift.donorDeceasedDate ?? ""}
-              onChange={(v) => set({ donorDeceasedDate: v })}
+              onChange={(v) =>
+                set({
+                  donorDeceasedDate: v,
+                  // 사망일 때문에 «같은 사람인가» 질문이 사라지면 낡은 답을 남기지 않는다
+                  ...(currentDonor &&
+                  !needsSameDonorAnswer({ ...gift, donorDeceasedDate: v }, currentDonor, currentGiftDate ?? "")
+                    ? { sameDonorAsCurrent: undefined }
+                    : {}),
+                })
+              }
             />
           </div>
         </ToggleCard>

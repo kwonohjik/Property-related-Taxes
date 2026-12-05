@@ -23,6 +23,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
+import { GiftCreditChecklist } from "@/components/calc/gift/GiftCreditChecklist";
 import { SimultaneousGiftCard } from "@/components/calc/gift/SimultaneousGiftCard";
 import { formatGiftApiError } from "@/components/calc/gift/gift-api-error-format";
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
@@ -133,7 +134,7 @@ describe("[SDU-2] 선택 · 지우기", () => {
   it("동시증여 추가 건의 증여자를 바꾸면 그 건의 답을 지운다", () => {
     const onChange = vi.fn();
     const sub = { ...INITIAL_FORM, donor: "sibling", priorGifts: [row("sibling", { sameDonorAsCurrent: true })] } as GiftSubFormState;
-    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor="father" mainGiftDate="2023-02-02" onChange={onChange} onDelete={() => {}} />);
+    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor="father" earlierSubs={[]} mainGiftDate="2023-02-02" onChange={onChange} onDelete={() => {}} />);
     fireEvent.click(screen.getByTestId("sim-card-0-donor-other"));
     expect(onChange.mock.calls[0][0].priorGifts[0].sameDonorAsCurrent).toBeUndefined();
   });
@@ -159,5 +160,94 @@ describe("[SDU-3] 결과 · 오류 문구", () => {
   it("API 400 문구의 경로를 한국어로 보인다", () => {
     const text = formatGiftApiError({ issues: [{ path: ["priorGiftsWithin10Years", "0", "sameDonorAsCurrent"], message: "필요" }] });
     expect(text).toContain("사전증여 › 1번 › 이번 증여자와 같은 사람인지");
+  });
+});
+
+describe("[SDU-4] 동시증여 «다른 사람» 질문", () => {
+  const sim = (donor: GiftDonorRelation, mainDonor: GiftDonorRelation, different?: boolean) => {
+    const onChange = vi.fn();
+    const sub = { ...INITIAL_FORM, donor, isDifferentDonorFromEarlier: different } as GiftSubFormState;
+    render(<SimultaneousGiftCard index={0} sub={sub} mainDonor={mainDonor} earlierSubs={[]} mainGiftDate="2023-02-02" onChange={onChange} onDelete={() => {}} />);
+    return onChange;
+  };
+
+  it("같은 관계: 질문 · 기본값 없음 · 차단 안내 없음 → 「다른 사람」", () => {
+    const onChange = sim("sibling", "sibling");
+    expect(screen.getByTestId("sim-card-0-same-donor-different")).not.toBeChecked();
+    expect(screen.getByTestId("sim-card-0-same-donor-same")).not.toBeChecked();
+    expect(screen.queryByTestId("sim-card-0-same-donor-blocked")).toBeNull();
+    fireEvent.click(screen.getByTestId("sim-card-0-same-donor-different"));
+    expect(onChange).toHaveBeenCalledWith({ isDifferentDonorFromEarlier: true });
+  });
+
+  it("「같은 사람」이면 한 건 입력 안내", () => {
+    sim("grandparent", "grandparent", false);
+    expect(screen.getByTestId("sim-card-0-same-donor-blocked").textContent).toContain("동일인 그룹");
+  });
+
+  it("부·모는 묻지 않고 차단", () => {
+    sim("mother", "father");
+    expect(screen.queryByTestId("sim-card-0-same-donor")).toBeNull();
+    expect(screen.getByTestId("sim-card-0-same-donor-blocked").textContent).toContain("현재 신고 건의 부");
+  });
+
+  it("다른 관계는 질문도 안내도 없다", () => {
+    sim("sibling", "father");
+    expect(screen.queryByTestId("sim-card-0-same-donor")).toBeNull();
+    expect(screen.queryByTestId("sim-card-0-same-donor-blocked")).toBeNull();
+  });
+
+  it("앞 건 삭제 · 앞 건 증여자 변경 · 이번 증여자 변경은 답을 지운다", () => {
+    const card = (donor: GiftDonorRelation) => ({ ...INITIAL_FORM, donor, isDifferentDonorFromEarlier: true }) as GiftSubFormState;
+    const set = vi.fn();
+    const form = { ...INITIAL_FORM, donor: "sibling" as const, simultaneousGiftForms: [card("sibling"), card("sibling")] };
+    render(<GiftCreditChecklist form={form} set={set} />);
+    const flags = () => set.mock.calls.at(-1)![0].simultaneousGiftForms.map((s: GiftSubFormState) => s.isDifferentDonorFromEarlier);
+    fireEvent.click(screen.getByTestId("sim-card-0-donor-other"));
+    expect(flags()).toEqual([undefined, undefined]);
+    fireEvent.click(screen.getAllByRole("button", { name: "삭제" })[0]);
+    expect(flags()).toEqual([undefined]);
+    cleanup();
+    render(<Step0 form={form} set={set} />);
+    fireEvent.change(screen.getByTestId("gift-donor-select"), { target: { value: "other" } });
+    expect(flags()).toEqual([undefined, undefined]);
+  });
+});
+
+describe("[SDU-5] 사망일 입력 — 질문이 사라지면 낡은 답을 남기지 않는다", () => {
+  const typeDeathDate = (year: string, month: string, day: string) => {
+    fireEvent.change(screen.getAllByLabelText("연도").at(-1)!, { target: { value: year } });
+    fireEvent.change(screen.getAllByLabelText("월").at(-1)!, { target: { value: month } });
+    fireEvent.change(screen.getAllByLabelText("일").at(-1)!, { target: { value: day } });
+  };
+
+  it("형제 · 증여일 전 사망일 → 답 지움", () => {
+    const { last } = open("sibling", row("sibling", { sameDonorAsCurrent: false, donorDeceasedDate: "" }));
+    typeDeathDate("2022", "12", "01");
+    expect(last().donorDeceasedDate).toBe("2022-12-01");
+    expect(last().sameDonorAsCurrent).toBeUndefined();
+    expect(screen.queryByTestId("gift-prior-same-donor")).toBeNull();
+  });
+
+  it("조부모는 배우자가 남아 있을 수 있어 답을 유지", () => {
+    const { last } = open("grandparent", row("grandparent", { sameDonorAsCurrent: false, donorDeceasedDate: "" }));
+    typeDeathDate("2022", "12", "01");
+    expect(last().donorDeceasedDate).toBe("2022-12-01");
+    expect(last().sameDonorAsCurrent).toBe(false);
+  });
+
+  it("결과 배지는 목록 표와 같은 술어 — 답이 필요 없는 행에는 붙이지 않는다", () => {
+    const priorGifts = [row("sibling", { sameDonorAsCurrent: false, donorDeceasedDate: "2022-12-01" })];
+    const result = calcGiftTax(
+      buildGiftTaxInput({
+        ...INITIAL_FORM,
+        giftDate: "2023-02-02",
+        donor: "sibling",
+        giftItems: [{ id: "c", category: "cash", name: "현금", marketValue: 100_000_000 }],
+        priorGifts,
+      }),
+    );
+    render(<GiftTaxResultView result={result} onReset={() => {}} onBack={() => {}} priorGifts={priorGifts} giftDate="2023-02-02" mainDonor="sibling" />);
+    expect(screen.queryByTestId("gift-result-prior-different-donor-0")).toBeNull();
   });
 });

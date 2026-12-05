@@ -12,6 +12,7 @@ import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { buildGiftTaxInput } from "@/lib/calc/gift-api";
 import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
+import { prefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import { toExcessDividendPriorGifts } from "@/lib/tax-engine/gift-deemed/excess-dividend-prior";
@@ -207,5 +208,33 @@ describe("[SD-7] 연계 경로", () => {
   it("자동 채움 ⑤·⑦ 게이트 — 합산하지 않는 «다른 사람» 회차에는 신고서 값을 요구하지 않는다", () => {
     expect(firstPrefilledPriorRoundIssue({ priorGifts: prefilled(false), giftDate: DATE, isMinorDonee: false })).toBeNull();
     expect(firstPrefilledPriorRoundIssue({ priorGifts: prefilled(true), giftDate: DATE, isMinorDonee: false })).toContain("앞 회차");
+  });
+});
+
+describe("[SD-8] 자동 채움 게이트 — «다른 사람» 앞 회차", () => {
+  const filled = (giftDate: string, donor: GiftDonorRelation, sameDonorAsCurrent: boolean): PriorGift => ({
+    giftDate,
+    isHeir: false,
+    giftAmount: 100_000_000,
+    giftTaxPaid: 0,
+    donor,
+    sameDonorAsCurrent,
+    // 자동 채움 추정과 같은 값 — 타인은 §53 공제가 없고, 형제는 1천만원
+    giftTaxBase: donor === "other" ? 100_000_000 : 90_000_000,
+    computedTax: donor === "other" ? 10_000_000 : 9_000_000,
+    baseTaxPrefilled: true,
+  });
+  const issue = (donor: GiftDonorRelation, earlierSame: boolean) =>
+    prefilledPriorRoundIssue([filled("2021-05-02", donor, earlierSame), filled("2022-05-02", donor, true)], 1, {
+      isMinorNow: false,
+    });
+
+  it("타인 — 합산도 §53 한도 공유도 없으면 막지 않는다", () => {
+    expect(issue("other", false)).toBeNull();
+    expect(issue("other", true)).toContain("앞 회차(2021.5.2.)");
+  });
+
+  it("형제 — 다른 사람이어도 §53 한도를 함께 써서 막는다", () => {
+    expect(issue("sibling", false)).toContain("앞 회차(2021.5.2.)");
   });
 });

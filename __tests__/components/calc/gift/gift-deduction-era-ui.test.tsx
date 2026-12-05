@@ -30,6 +30,7 @@ function renderSub(sub: Partial<GiftSubFormState>, mainGiftDate: string) {
   void _omit;
   render(
     <SimultaneousGiftCard
+      earlierSubs={[]}
       index={0}
       mainDonor="father"
       mainGiftDate={mainGiftDate}

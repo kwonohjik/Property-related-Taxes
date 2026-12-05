@@ -73,3 +73,39 @@ test.describe("§47② 관계가 같은 다른 사람", () => {
     await expect(page.getByTestId("gift-result-prior-different-donor-0")).toHaveCount(0);
   });
 });
+
+test.describe("§47② 동시증여 — 관계가 같은 다른 사람", () => {
+  test("SDA-3: 형 + 누나 각 1억 — 답 없이는 차단 → 「다른 사람」 → 건별 9,215,000", async ({ page }) => {
+    test.setTimeout(150_000);
+    await page.goto("/calc/gift-tax");
+    await fillDateAndVerify(page, { year: "2023", month: "2", day: "2" });
+    await page.getByTestId("gift-donor-select").selectOption("sibling");
+    await next(page);
+
+    const addCash = async () => {
+      const dialog = page.getByRole("dialog");
+      await page.getByRole("button", { name: /현금/ }).first().click();
+      await dialog.getByRole("textbox", { name: "현금 금액" }).fill("100000000");
+      await dialog.getByRole("button", { name: "닫기" }).click();
+      await expect(dialog).toBeHidden();
+    };
+    await page.getByRole("button", { name: /증여재산 추가/ }).click();
+    await addCash();
+    await nextSteps(page, 2);
+
+    await page.getByRole("switch", { name: /같은 날 다른 분으로부터도/ }).click();
+    await page.getByRole("button", { name: "+ 동시증여 추가" }).click();
+    await page.getByTestId("sim-card-0-donor-sibling").check();
+    await page.getByRole("button", { name: "+ 증여재산 추가" }).click();
+    await addCash();
+
+    await page.getByRole("button", { name: /계산하기/ }).click();
+    await expect(page.locator("div.text-destructive")).toContainText("다른 사람인지 선택하세요");
+
+    await page.getByTestId("sim-card-0-same-donor-different").check();
+    await calcAndWaitResult(page, { taxType: "gift", timeout: 60_000 });
+    await expect(cell(page, "㊺")).toContainText("9,215,000");
+    await expect(page.getByTestId("sim-result-header-0")).toBeVisible();
+    await expect(page.getByText("18,430,000").first()).toBeVisible();
+  });
+});

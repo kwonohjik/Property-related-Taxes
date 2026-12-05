@@ -31,7 +31,9 @@ import {
 } from "@/components/calc/gift-tax-form-shared";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { clearSameDonorAnswers } from "@/lib/calc/gift-same-donor-answer";
-import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
+import { earlierSameGroupGifts } from "@/lib/calc/gift-same-donor-answer";
+import { canBeDifferentPerson } from "@/lib/tax-engine/gift-prior-aggregation";
+import { SimultaneousSameDonorBlock } from "@/components/calc/gift/SimultaneousSameDonorBlock";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { PropertyValuationForm } from "@/components/calc/PropertyValuationForm";
 import { StockValuationForm } from "@/components/calc/StockValuationForm";
@@ -54,6 +56,8 @@ export interface SimultaneousGiftCardProps {
   /** 건 0의 donor — 동일 그룹 경고 기준 */
   /** 주 건 증여자 — 증여의제 이관 직후에는 미선택("")일 수 있다 */
   mainDonor: GiftDonorRelation | "";
+  /** 앞선 추가 건 — 같은 관계 그룹이 있으면 «다른 사람인가»를 묻는다 */
+  earlierSubs: GiftSubFormState[];
   /** 건 0의 증여일 — 동시증여는 같은 날이다(④가 같은 값을 싣는다) */
   mainGiftDate: string;
   /** 서브폼 부분 업데이트 콜백 */
@@ -95,6 +99,7 @@ export function SimultaneousGiftCard({
   index,
   sub,
   mainDonor,
+  earlierSubs,
   mainGiftDate,
   onChange,
   onDelete,
@@ -107,9 +112,10 @@ export function SimultaneousGiftCard({
   const [giftAddOpen, setGiftAddOpen] = useState(false);
   const [stockAddOpen, setStockAddOpen] = useState(false);
 
-  // 동일 그룹 검사 — donor 선택 직후 인라인 경고 (1차 방어)
-  const isSameGroup =
-    sub.donor && !!mainDonor && isSameDonorGroup(sub.donor, mainDonor);
+  // 동일 그룹 검사 — donor 선택 직후 인라인 안내 (1차 방어, ⑧과 같은 술어)
+  const sameGroup = sub.donor ? earlierSameGroupGifts(sub.donor, mainDonor, earlierSubs) : [];
+  const askable = !!sub.donor && canBeDifferentPerson(sub.donor);
+  const isBlocked = sameGroup.length > 0 && (!askable || sub.isDifferentDonorFromEarlier === false);
 
   // 재산 합계 — 헤더 요약용 (useMemo, useEffect 금지)
   const giftTotal = useMemo(
@@ -129,7 +135,7 @@ export function SimultaneousGiftCard({
     <div
       className={cn(
         "rounded-xl border-2 p-4 space-y-4",
-        isSameGroup
+        isBlocked
           ? "border-rose-300 bg-rose-50/40 dark:border-rose-700 dark:bg-rose-900/20"
           : "border-sky-200 bg-sky-50/30 dark:border-sky-800 dark:bg-sky-900/20",
       )}
@@ -185,10 +191,24 @@ export function SimultaneousGiftCard({
         )}
       </div>
 
+      {/* §47② — 관계만으로 사람을 구별할 수 없으면 묻는다 */}
+      {askable && sub.donor && sameGroup.length > 0 && (
+        <SimultaneousSameDonorBlock
+          index={index}
+          donor={sub.donor}
+          others={sameGroup.map((g) => g.label)}
+          value={sub.isDifferentDonorFromEarlier}
+          onChange={(isDifferentDonorFromEarlier) => onChange({ isDifferentDonorFromEarlier })}
+        />
+      )}
+
       {/* D-2: 동일 그룹 인라인 경고 (1차 방어) */}
-      {isSameGroup && sub.donor && (
-        <div className="rounded-md border border-rose-200 bg-rose-50/60 p-3 text-xs font-medium text-rose-700 dark:border-rose-700 dark:bg-rose-900/30 dark:text-rose-300 whitespace-pre-line">
-          {`${DONOR_LABELS[sub.donor]}와 현재 신고의 ${DONOR_LABELS[mainDonor]}는 상증법 §47② 동일인 그룹입니다.\n동일인의 증여는 현재 신고 증여재산에 합산하고 여기에 입력하지 마세요.`}
+      {isBlocked && sub.donor && (
+        <div
+          className="rounded-md border border-rose-200 bg-rose-50/60 p-3 text-xs font-medium text-rose-700 dark:border-rose-700 dark:bg-rose-900/30 dark:text-rose-300 whitespace-pre-line"
+          data-testid={`sim-card-${index}-same-donor-blocked`}
+        >
+          {`${DONOR_LABELS[sub.donor]}와 ${sameGroup[0].label}의 ${DONOR_LABELS[sameGroup[0].donor]}는 상증법 §47② 동일인 그룹입니다.\n동일인의 증여는 ${sameGroup[0].label}의 증여재산에 합산하고 여기에 입력하지 마세요.`}
         </div>
       )}
 

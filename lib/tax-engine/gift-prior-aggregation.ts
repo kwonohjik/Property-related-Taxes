@@ -68,6 +68,11 @@ export function isSameDonorGroup(
  */
 const SAME_DONOR_ASKED_GROUPS: ReadonlySet<DonorGroup> = new Set<DonorGroup>(["B", "D", "E", "F", "G"]);
 
+/** 관계만으로는 사람을 구별할 수 없는 증여자인가 — «다른 사람»이라는 답을 받는 그룹 */
+export function canBeDifferentPerson(donor: GiftDonorRelation): boolean {
+  return SAME_DONOR_ASKED_GROUPS.has(getDonorGroup(donor));
+}
+
 type SameDonorRow = Pick<PriorGift, "donor" | "sameDonorAsCurrent" | "donorDeceasedDate" | "specialTreatmentType">;
 
 /** 묻는 그룹에서 «다른 사람»이라고 답한 회차인가 */

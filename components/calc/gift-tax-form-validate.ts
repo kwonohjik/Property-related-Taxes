@@ -19,7 +19,9 @@ import { parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { evaluateAllEstateItems } from "@/lib/tax-engine/property-valuation";
 import { computeEffectiveValuation } from "@/lib/calc/estate-item-valuation";
 import { validateFinancialSavingsFields, validateCryptoFields } from "@/lib/calc/inheritance-validate";
-import { isSameDonorGroup, getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
+import { canBeDifferentPerson } from "@/lib/tax-engine/gift-prior-aggregation";
+import { getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
+import { earlierSameGroupGifts } from "@/lib/calc/gift-same-donor-answer";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE } from "@/lib/tax-engine/gift-family-business-asset-equivalent";
 import { firstPrefilledPriorRoundIssue } from "@/lib/calc/gift-prior-prefill-gate";
 import { giftNomineeBlockMessage } from "@/lib/calc/gift-required-inputs";
@@ -85,7 +87,7 @@ import { ineligibleSpecialCategoryMessage } from "@/components/calc/gift-tax-for
 import { unassignedSpecialItemsMessage } from "@/components/calc/gift-tax-form-validate-items";
 
 /**
- * G-M4: 동일그룹 판정을 isSameDonorGroup 엔진 헬퍼로 재사용.
+ * G-M4: 동일그룹 판정은 isSameDonorGroup 엔진 헬퍼 재사용(동시증여는 earlierSameGroupGifts 경유).
  * 기존 하드코딩 (A=부/모, B=조부모) → 전 그룹 자동 적용.
  */
 export function validateStep(step: number, form: FormState): string | null {
@@ -614,12 +616,17 @@ export function validateStep(step: number, form: FormState): string | null {
         if (!sub.donor) {
           return `동시증여 건 ${i + 1}: 증여자 관계를 선택하세요.`;
         }
-        // 동일 그룹 차단 — 건 0(j=-1) + 앞선 모든 추가 건과 비교
-        for (let j = -1; j < i; j++) {
-          const otherDonor = j === -1 ? form.donor : form.simultaneousGiftForms[j].donor;
-          if (otherDonor && isSameDonorGroup(sub.donor, otherDonor)) {
-            const otherLabel = j === -1 ? "현재 신고 건" : `동시증여 건 ${j + 1}`;
-            return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]})이 ${otherLabel}(${DONOR_LABELS[otherDonor]})과 같은 동일인 그룹(상증법 §47②)입니다. 동일인의 증여는 한 건으로 합산해 입력하세요.`;
+        // 동일 그룹 — 건 0 + 앞선 모든 추가 건과 비교. 관계만으로 사람을 구별할 수 없으면 «다른 사람» 답을 받는다
+        const subSameGroup = earlierSameGroupGifts(sub.donor, form.donor, form.simultaneousGiftForms.slice(0, i));
+        if (subSameGroup.length > 0) {
+          const askable = canBeDifferentPerson(sub.donor);
+          if (askable && sub.isDifferentDonorFromEarlier === undefined) {
+            const others = subSameGroup.map((g) => g.label).join("·");
+            return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]}): ${others}과 다른 사람인지 선택하세요 (상증법 §47② 동일인 합산).`;
+          }
+          if (!askable || sub.isDifferentDonorFromEarlier === false) {
+            const first = subSameGroup[0];
+            return `동시증여 건 ${i + 1}(${DONOR_LABELS[sub.donor]})이 ${first.label}(${DONOR_LABELS[first.donor]})과 같은 동일인 그룹(상증법 §47②)입니다. 동일인의 증여는 한 건으로 합산해 입력하세요.`;
           }
         }
         // 증여재산 필수 (자동 안분 fallback 금지 정책 — ⑧)
