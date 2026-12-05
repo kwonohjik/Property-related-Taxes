@@ -45,11 +45,13 @@ describe("상장(§41의3) 안내 — 집행기준 41의3-31의3-1~4", () => {
     expect(t).toContain("정산기준일에 전환된 것으로 보아");
     expect(t).toContain("만기일까지 전환되지 않으면 정산기준일을 기준으로 과세한 증여세액을 환급");
   });
-  it("[GL-6] 계산기 사실 서술은 별도 문단으로 분리되고 판정하지 않음을 밝힌다", () => {
+  it("[GL-6] 계산기 사실 서술은 별도 문단으로 분리되고 관계·경로를 입력한 사실로 판정함을 밝힌다(S2)", () => {
     render(<ListingGainGuide eventType="listing" />);
     const facts = screen.getAllByText(/^※ 이 계산기는/);
-    expect(facts.length).toBe(2); // 5년·코넥스 / 자금 증여 경로
-    expect(facts[0].textContent).toContain("판정하지 않습니다");
+    expect(facts.length).toBe(2); // 5년·코넥스·관계 / 자금 증여 경로
+    expect(facts[0].textContent).toContain("입력한 사실로 판정합니다");
+    expect(facts[0].textContent).not.toContain("판정하지 않습니다");
+    expect(facts[1].textContent).toContain("3년 이내 취득인지 판정");
   });
   it("[GL-7] 법 본문에 없던 「증여시기는 당초 증여일」 단정은 더 이상 쓰지 않는다", () => {
     expect(text()).not.toContain("증여시기는 당초 증여일");
@@ -100,11 +102,11 @@ describe("합병(§41의5) 안내 — 집행기준 41의5-0-1·0-2·31의5-1", (
     expect(t).toContain("합산배제증여재산 (§47①)");
     expect(t).toContain("§41의3⑨ 준용");
   });
-  it("[GM-7] 계산기 사실 서술 — 5년·특수관계 판정 안 함, 유형 구분 안 함", () => {
+  it("[GM-7] 계산기 사실 서술 — 5년·특수관계·합병 상대 판정, 유형을 취득 경로로 판정(S2)", () => {
     render(<ListingGainGuide eventType="merger" />);
     const facts = screen.getAllByText(/^※ 이 계산기는/);
     expect(facts.length).toBe(2);
-    expect(facts[0].textContent).toContain("판정하지 않습니다");
-    expect(facts[1].textContent).toContain("구분하지 않고");
+    expect(facts[0].textContent).toContain("입력한 사실로 판정합니다");
+    expect(facts[1].textContent).toContain("취득 경로로 입력받아 판정");
   });
 });

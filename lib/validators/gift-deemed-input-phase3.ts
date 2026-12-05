@@ -105,6 +105,7 @@ export const excessDividendSchema = z.object({
   actualIncomeTax: z.number().nonnegative().optional(),
   giftTaxContext: excessDividendGiftTaxContextSchema.optional(),
 });
+const triStateSchema = z.enum(["yes", "no", "unknown"]);
 export const listingGainSchema = z.object({
   type: z.literal("listing_gain"),
   ...forProfitDoneeShape,
@@ -132,6 +133,15 @@ export const listingGainSchema = z.object({
   settlementEvent: z
     .object({ kind: z.enum(["death", "gift", "transfer"]), date: z.string() })
     .optional(),
+  // 요건 판정(S2) — 경로·사실. 경로별 필수는 required-refines(`listingRequiredFacts` — ⑧과 같은 목록)
+  acquisitionRoute: z.enum(["gift_from_major", "purchase_from_major", "fund_gift", "fund_gift_other_corp"]).optional(),
+  fundGiftDate: z.string().optional(),
+  relatedToMajor: triStateSchema.optional(),
+  sourceIsMajor: triStateSchema.optional(),
+  sellerIsMajor: triStateSchema.optional(),
+  otherCorpHeldByMajor: triStateSchema.optional(),
+  becomesMajorOfOtherCorp: triStateSchema.optional(),
+  mergerCounterpartRelated: triStateSchema.optional(),
 });
 export const propertyServiceUseSchema = z.object({
   type: z.literal("property_service_use"),

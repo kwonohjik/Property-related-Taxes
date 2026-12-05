@@ -14,6 +14,7 @@ import { excessDividendUsesPriorGifts } from "@/lib/tax-engine/gift-deemed/exces
 import { resolveExcessDividendIncomeTaxMode } from "@/lib/tax-engine/gift-deemed/excess-dividend";
 import { toExcessDividendPriorInput } from "./gift-deemed-excess-dividend-prior";
 import { sameClauseFields } from "./gift-deemed-43-2";
+import { listingFactsFromForm } from "./gift-deemed-listing-facts";
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 
 export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput | null {
@@ -175,6 +176,8 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         ...(form.lgSettlementKind === "death" || form.lgSettlementKind === "gift" || form.lgSettlementKind === "transfer"
           ? { settlementEvent: { kind: form.lgSettlementKind, date: form.lgSettlementDate } }
           : {}),
+        // 요건 판정(S2) — 경로가 묻는 사실만 싣는다(⑤·⑧·⑫와 같은 `listingRequiredFacts`). 공란은 ⑧이 막는다
+        ...(form.lgAcqRoute ? { acquisitionRoute: form.lgAcqRoute, ...listingFactsFromForm(form) } : {}),
       };
     case "property_service_use":
       return {

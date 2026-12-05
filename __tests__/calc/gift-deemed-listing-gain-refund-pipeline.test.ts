@@ -25,6 +25,11 @@ const form = (over: Partial<DeemedFormState> = {}): DeemedFormState => ({
   // 요건 판정(S1) 사실 — 합병이라 시장은 없다
   lgEventDate: "2026-01-05",
   lgSettlementKind: "three_months",
+  // 요건 판정(S2) 사실 — 1호 증여(환급 규칙 allowed)·합병 상대 특수관계
+  lgAcqRoute: "gift_from_major",
+  lgRelatedToMajor: "yes",
+  lgSourceIsMajor: "yes",
+  lgMergerCounterpart: "yes",
   ...over,
 });
 

@@ -167,8 +167,44 @@ export function listingGainDateError(
   return undefined;
 }
 
-const isFundRoute = (r: AcquisitionRoute | undefined): r is "fund_gift" | "fund_gift_other_corp" =>
+export const isFundRoute = (r: AcquisitionRoute | undefined | ""): r is "fund_gift" | "fund_gift_other_corp" =>
   r === "fund_gift" || r === "fund_gift_other_corp";
+
+export type ListingFactKey =
+  | "relatedToMajor"
+  | "sourceIsMajor"
+  | "fundGiftDate"
+  | "sellerIsMajor"
+  | "otherCorpHeldByMajor"
+  | "becomesMajorOfOtherCorp"
+  | "mergerCounterpartRelated";
+
+/**
+ * S2 — 경로별로 답해야 하는 사실(엔진 입력 키). ④(전송)·⑤(화면 질문)·⑧·⑫(공란 차단)가 같은 목록을 쓴다.
+ * 3호(`fund_gift_other_corp`)는 합병에만 있다 — listing이면 undefined(경로 자체가 잘못).
+ */
+export function listingRequiredFacts(
+  eventType: "listing" | "merger",
+  route: AcquisitionRoute,
+): ListingFactKey[] | undefined {
+  if (route === "fund_gift_other_corp" && eventType !== "merger") return undefined;
+  const keys: ListingFactKey[] = ["relatedToMajor", "sourceIsMajor"];
+  if (isFundRoute(route)) keys.push("fundGiftDate", "sellerIsMajor");
+  if (route === "fund_gift_other_corp") keys.push("otherCorpHeldByMajor", "becomesMajorOfOtherCorp");
+  if (eventType === "merger") keys.push("mergerCounterpartRelated");
+  return keys;
+}
+
+/** 사실 칸 공란 문구 — ⑧·⑫ 공용 */
+export const LISTING_FACT_BLANK_MESSAGE: Record<ListingFactKey, string> = {
+  relatedToMajor: "취득자가 최대주주등의 특수관계인인지 선택하세요",
+  sourceIsMajor: "증여·양도한 사람(자금 증여자)이 최대주주등인지 선택하세요",
+  fundGiftDate: "자금을 증여받은 날을 입력하세요",
+  sellerIsMajor: "주식을 판 사람이 최대주주등인지 선택하세요",
+  otherCorpHeldByMajor: "최대주주등이 그 다른 법인의 주식등을 보유하고 있었는지 선택하세요",
+  becomesMajorOfOtherCorp: "합하여 그 다른 법인의 최대주주등이 되었는지 선택하세요",
+  mergerCounterpartRelated: "합병 상대가 특수관계에 있는 주권상장법인인지 선택하세요",
+};
 
 /** S2 — 관계·경로·합병 상대. 불충족 사유·모름 항목을 `unmet`·`unknown`에 넣는다. */
 function judgeRelationAndRoute(

@@ -1,7 +1,7 @@
 "use client";
 
 /**
- * §41의3·§41의5 요건 판정 입력(S1) — 상장일·합병등기일, 상장 시장, 정산기준일 사유.
+ * §41의3·§41의5 요건 판정 입력 — 상장일·합병등기일, 상장 시장(S1), 관계·취득 경로(S2 `ListingRelationFields`), 정산기준일 사유.
  * 취득일은 모달 상단 공통 「증여·취득일」(`giftDate`)을 쓴다(D-5).
  * 정산기준일은 입력받지 않고 `deriveSettlementDate`로 보여 준다(D-4 — 엔진·검증·이관과 같은 함수).
  */
@@ -14,6 +14,7 @@ import { listingGainDateError } from "@/lib/tax-engine/gift-deemed/listing-gain-
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import type { DeemedFormState } from "./shared";
+import { ListingRelationFields } from "./ListingRelationFields";
 
 interface Props {
   form: DeemedFormState;
@@ -44,7 +45,7 @@ export function ListingEligibilityFields({ form, set }: Props) {
       data-testid="lg-eligibility"
     >
       <p className="text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-        요건 판정 — {isMerger ? "5년 이내 합병 (§41의5①)" : "5년 이내 유가증권·코스닥시장 상장 (§41의3①)"}
+        요건 판정 — {isMerger ? "5년 이내 특수관계 상장법인과 합병 (§41의5①)" : "5년 이내 유가증권·코스닥시장 상장 (§41의3①)"}
       </p>
 
       <div>
@@ -79,6 +80,8 @@ export function ListingEligibilityFields({ form, set }: Props) {
           </p>
         </div>
       )}
+
+      <ListingRelationFields form={form} set={set} />
 
       <div>
         <p className="mb-1 text-sm font-medium">

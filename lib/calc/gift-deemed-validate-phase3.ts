@@ -17,6 +17,8 @@ import type { DeemedFormState, EdShareholderRow } from "@/components/calc/deemed
 import { validatePriorSameClauseRows } from "./gift-deemed-43-2";
 import { validateExcessDividendPriorGifts } from "./gift-deemed-excess-dividend-prior";
 import { listingGainDateError } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
+import { isFundRoute } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
+import { listingFactsBlankError } from "./gift-deemed-listing-facts";
 
 /**
  * 영 §34의5④2호가목 — 「산출세액(「법인세법」 §55의2에 따른 토지등 양도소득에 대한 법인세액은
@@ -134,8 +136,14 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
           form.lgEventDate,
           form.lgEventType,
           form.lgSettlementKind === "three_months" ? undefined : { kind: form.lgSettlementKind, date: form.lgSettlementDate },
+          isFundRoute(form.lgAcqRoute) && form.lgFundGiftDate ? form.lgFundGiftDate : undefined,
         );
         if (dateError) return dateError;
+      }
+      // 요건 판정(S2) — 경로·사실 공란. 묻는 칸은 엔진 `listingRequiredFacts`(⑫와 같음)
+      {
+        const factError = listingFactsBlankError(form);
+        if (factError) return factError;
       }
       break;
     case "property_service_use":
