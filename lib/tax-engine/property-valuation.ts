@@ -179,7 +179,6 @@ function applyCollateralFloor(
 /** §61⑤ 임대료환산·§63② 신용보증 차감 breakdown 행 (4 평가 함수 공통, raised 행 앞에 삽입) */
 function extraCollateralRows(
   item: EstateItem,
-  valuatedAmount: number,
   rentalRaised: boolean,
 ): CalculationStep[] {
   const rows: CalculationStep[] = [];
@@ -207,7 +206,9 @@ function extraCollateralRows(
         lawRef: VALUATION.RENTAL_CONVERSION,
       });
     } else {
-      rows.push({ label: "§61⑤ 임대료환산가액 적용", amount: valuatedAmount, lawRef: VALUATION.RENTAL_CONVERSION });
+      // 환산가액 자체를 보인다 — 최종 평가액은 §66 담보채권액 하한이 더 크면 그 값이라
+      // 이 행에 넣으면 환산가액이 담보채권액으로 둔갑한다(교재 저당권 사례: 환산 5억 → 5.2억 표시).
+      rows.push({ label: "§61⑤ 임대료환산가액 적용", amount: rentalValue, lawRef: VALUATION.RENTAL_CONVERSION });
     }
   }
   const cg = item.creditGuaranteeAmount ?? 0;
@@ -246,7 +247,7 @@ export function evaluateLand(item: EstateItem): PropertyValuationResult {
     valuatedAmount,
     breakdown: [
       { label: "토지 평가액", amount, lawRef: VALUATION.REAL_ESTATE_SUPP },
-      ...extraCollateralRows(item, valuatedAmount, rentalRaised),
+      ...extraCollateralRows(item, rentalRaised),
       ...(raised
         ? [{ label: "§66 담보채권액 하한 적용", amount: valuatedAmount, lawRef: VALUATION.COLLATERAL_SPECIAL }]
         : []),
@@ -288,7 +289,7 @@ export function evaluateApartment(item: EstateItem): PropertyValuationResult {
     valuatedAmount,
     breakdown: [
       { label: "아파트 평가액", amount, lawRef: VALUATION.PRINCIPLE },
-      ...extraCollateralRows(item, valuatedAmount, rentalRaised),
+      ...extraCollateralRows(item, rentalRaised),
       ...(raised
         ? [{ label: "§66·§63② 담보채권액(저당+임대보증금) 하한 적용", amount: valuatedAmount, lawRef: VALUATION.COLLATERAL_SPECIAL }]
         : []),
@@ -330,7 +331,7 @@ export function evaluateDetachedHouse(item: EstateItem): PropertyValuationResult
             { label: "부수토지 개별공시지가", amount: landAddon, lawRef: VALUATION.REAL_ESTATE_SUPP },
           ]
         : [{ label: "단독주택 평가액", amount, lawRef: VALUATION.REAL_ESTATE_SUPP }]),
-      ...extraCollateralRows(item, valuatedAmount, rentalRaised),
+      ...extraCollateralRows(item, rentalRaised),
       ...(raised
         ? [{ label: "§66·§63② 담보채권액(저당+임대보증금) 하한 적용", amount: valuatedAmount, lawRef: VALUATION.COLLATERAL_SPECIAL }]
         : []),
@@ -363,7 +364,7 @@ export function evaluateBuilding(item: EstateItem): PropertyValuationResult {
     valuatedAmount,
     breakdown: [
       { label: "건물 평가액", amount, lawRef: VALUATION.REAL_ESTATE_SUPP },
-      ...extraCollateralRows(item, valuatedAmount, rentalRaised),
+      ...extraCollateralRows(item, rentalRaised),
       ...(raised
         ? [{ label: "§66 담보채권액 하한 적용", amount: valuatedAmount, lawRef: VALUATION.COLLATERAL_SPECIAL }]
         : []),

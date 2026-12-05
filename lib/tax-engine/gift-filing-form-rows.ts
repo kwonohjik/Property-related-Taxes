@@ -183,20 +183,22 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       display: "amount", // priorGifts=0 이면 0 표기 (옵션 A)
       formula: "Σ 직전 ⑫",
     });
+    // 2016.2.5. 이후 증여는 ⑩ 한도 없음(상증령 §46의3②) — ⑩ 빈칸, ⑪ = ⑨
+    const noLimit = d.surchargeCreditLimit === null;
     rows.push({
       number: "⑩",
       label: "공제한도",
-      amount: d.surchargeCreditLimit,
-      display: hasPriorGifts ? "amount" : "dash",
-      formula: "⑦ × (직전 ⑤) / (⑤) × 할증율",
-      lawRef: GIFT.GENERATION_SKIP_LIMIT_FORMULA,
+      amount: d.surchargeCreditLimit ?? 0,
+      display: hasPriorGifts && !noLimit ? "amount" : "dash",
+      formula: noLimit ? "2016.2.5. 이후 증여는 한도 없음" : "⑦ × (직전 ⑤) / (⑤) × 할증율",
+      lawRef: noLimit ? GIFT.SURCHARGE_PRIOR_PAID_DEDUCTION : GIFT.GENERATION_SKIP_LIMIT_FORMULA,
     });
     rows.push({
       number: "⑪",
       label: "차감 기할증과세액",
       amount: d.priorSurchargeCredit,
       display: hasPriorGifts ? "amount" : "dash",
-      formula: "⑨와 ⑩ 중 적은 금액",
+      formula: noLimit ? "⑨ 전액" : "⑨와 ⑩ 중 적은 금액",
     });
     rows.push({
       number: "⑫",

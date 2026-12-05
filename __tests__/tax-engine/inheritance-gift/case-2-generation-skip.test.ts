@@ -119,10 +119,9 @@ describe("PDF 사례 2 — 조부모→손자 세대생략 재차증여", () => 
         result.generationSkipSurchargeDetail?.priorAdditionalCumulative,
       ).toBe(12_000_000);
     });
-    it("⑩ 공제한도 = 171M × 250M/770M × 30% = 16,655,844", () => {
-      expect(result.generationSkipSurchargeDetail?.surchargeCreditLimit).toBe(
-        16_655_844,
-      );
+    // PDF는 ⑩ 16,655,844을 적지만 2016.2.5. 이후 증여는 한도 없음(상증령 §46의3②) — ⑪ = ⑨라 세액 동일
+    it("⑩ 공제한도 없음 (2016.2.5. 이후 증여)", () => {
+      expect(result.generationSkipSurchargeDetail?.surchargeCreditLimit).toBeNull();
     });
     it("⑪ 차감 기할증 = Min(12M, 16.6M) = 12,000,000", () => {
       expect(result.generationSkipSurchargeDetail?.priorSurchargeCredit).toBe(
@@ -219,10 +218,9 @@ describe("PDF 사례 2 — 조부모→손자 세대생략 재차증여", () => 
         result.generationSkipSurchargeDetail?.priorAdditionalCumulative,
       ).toBe(51_300_000);
     });
-    it("⑩ 공제한도 = 548M × 770M/1770M × 30% = 71,518,644", () => {
-      expect(result.generationSkipSurchargeDetail?.surchargeCreditLimit).toBe(
-        71_518_644,
-      );
+    // PDF는 ⑩ 71,518,644을 적지만 2016.2.5. 이후 증여는 한도 없음(상증령 §46의3②) — ⑪ = ⑨라 세액 동일
+    it("⑩ 공제한도 없음 (2016.2.5. 이후 증여)", () => {
+      expect(result.generationSkipSurchargeDetail?.surchargeCreditLimit).toBeNull();
     });
     it("⑪ 차감 기할증 = Min(51.3M, 71.5M) = 51,300,000", () => {
       expect(result.generationSkipSurchargeDetail?.priorSurchargeCredit).toBe(

@@ -132,7 +132,7 @@ describe("교재 사례2 — 2차 증여 (2020.5.2, 5억, 1차 합산)", () => {
     const s = r.generationSkipSurchargeDetail!;
     expect(s.surchargeBase).toBe(51_300_000);
     expect(s.priorAdditionalCumulative).toBe(13_200_000);
-    expect(s.surchargeCreditLimit).toBe(17_988_311); // 교재 반올림 17,988천
+    expect(s.surchargeCreditLimit).toBeNull(); // 교재는 ⑩ 17,988천을 적지만 2016.2.5. 이후 한도 없음(상증령 §46의3②) — ⑪=⑨라 세액 동일
     expect(s.priorSurchargeCredit).toBe(13_200_000);
     expect(s.additionalSurcharge).toBe(38_100_000);
     expect(s.totalComputedTaxWithSurcharge).toBe(209_100_000);
@@ -163,7 +163,7 @@ describe("교재 사례2 — 3차 증여 (2023.5.2, 9.8억, 1·2차 합산)", ()
     const s = r.generationSkipSurchargeDetail!;
     expect(s.surchargeBase).toBe(162_000_000);
     expect(s.priorAdditionalCumulative).toBe(51_300_000);
-    expect(s.surchargeCreditLimit).toBe(71_280_000);
+    expect(s.surchargeCreditLimit).toBeNull(); // 교재 ⑩ 71,280천 — 위와 같음
     expect(s.priorSurchargeCredit).toBe(51_300_000);
     expect(s.additionalSurcharge).toBe(110_700_000);
     expect(s.totalComputedTaxWithSurcharge).toBe(650_700_000);
