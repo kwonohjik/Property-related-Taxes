@@ -8,6 +8,10 @@
  *   우측 소계 (이후 2월): 359,540
  *   ⑩ = ⑰ = ⑨ = 8,452 (할증 0% — 개인 또는 중소·중견기업)
  *
+ * ⚠️ 위 교재 인쇄값(우측 소계 359,540·합계 710,030·평균 8,452)은 교재 오기다 — 일별 종가를 더하면
+ *    우측 소계 367,900, 평균 718,390 ÷ 84 = 8,552(D 양쪽 카운트). 일별 종가 anchor는
+ *    `__tests__/lib/kiwoom/two-month-grouping.test.ts`. 이 파일은 ⑨ 입력 → ⑩ 산식 전달만 본다.
+ *
  * Plan: docs/00-pm/listed-stock-besshi-form-replica.plan.md §2 LS-01
  * Design: docs/02-design/features/listed-stock-besshi-form-replica.engine.design.md §1, §7
  */

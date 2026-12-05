@@ -21,6 +21,7 @@ import { DupExclusionNote } from "./DupExclusionNote";
 import { MergerMatrixResultSection } from "./MergerMatrixResultSection";
 import { FundExclusionSection } from "./FundExclusionSection";
 import { ListingGainJudgmentSection } from "./ListingGainJudgmentSection";
+import { ListingSettlementAggregationNotice } from "./ListingSettlementAggregationNotice";
 
 // ─────────────────────────────────────────────────────────────
 // 날짜 포맷 헬퍼
@@ -656,6 +657,7 @@ export function DeemedGiftResultView({
 
       <FundExclusionSection result={result} />
       <ListingGainJudgmentSection result={result} />
+      {result.type === "listing_gain" && result.applied && <ListingSettlementAggregationNotice />}
 
       {/* ── §41의2 초과배당 전용 상세 섹션 ── */}
       {result.excessDividendDetail && (

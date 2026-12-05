@@ -4,6 +4,7 @@ import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import type { ExcessDividendDetail } from "@/lib/tax-engine/gift-deemed/types";
+import { EXCESS_DIVIDEND_PRE2018_SURCHARGE_CHECK } from "@/lib/tax-engine/excess-dividend-gift-tax-credit";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 
 // ─────────────────────────────────────────────────────────────
@@ -310,6 +311,12 @@ export function ExcessDividendDetailSection({ detail }: { detail: ExcessDividend
               2017.12.31. 이전 배당은 소득세 상당액을 §56 산출세액에서만 공제합니다 (2017.12.19. 개정 전 상증법 §41의2②,
               법률 제15224호 부칙 §2). 세대생략 할증액 {formatKRW(detail.legacyCredit.surchargeNotCredited)}은 공제하지
               않았습니다.
+            </p>
+          )}
+          {detail.legacyCredit.pre2018SurchargeToVerify !== undefined && (
+            <p className="mt-2 text-xs text-amber-700 dark:text-amber-300" data-testid="ed-legacy-surcharge-check">
+              {EXCESS_DIVIDEND_PRE2018_SURCHARGE_CHECK} 이번 계산의 세대생략 할증액은{" "}
+              {formatKRW(detail.legacyCredit.pre2018SurchargeToVerify)}원입니다.
             </p>
           )}
           <p className="mt-2 text-xs text-amber-700 dark:text-amber-300" data-testid="ed-legacy-prior-gift-notice">

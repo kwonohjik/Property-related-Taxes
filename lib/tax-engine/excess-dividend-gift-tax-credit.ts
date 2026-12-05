@@ -33,6 +33,18 @@ export function excessDividendCreditableTax(args: {
     : args.taxAfterPriorCredit;
 }
 
+/**
+ * 2017.12.31. 이전 증여분의 §57 할증 안내. 계산은 개정 전 문언대로 둔다(할증 부과 · §56까지만 공제 · ③ 비교는 할증 포함).
+ * 「2018 개정세법 해설」은 법률 제15224호 개정을 「초과배당에 대한 세대생략 할증과세 적용 명확화」라 하면서
+ * 2018.1.1. 이후 증여받는 분부터 적용한다고 적는다(종전란에는 할증이 없다).
+ */
+export const EXCESS_DIVIDEND_PRE2018_SURCHARGE_CHECK =
+  "확인 필요 — 2017.12.31. 이전 배당의 세대생략 할증(§57)은 개정 전 문언대로 부과했고, 상증법 §41의2③의 비교 증여세액에도 넣었습니다. 2018 개정세법 해설은 2017.12.19. 개정을 ‘초과배당에 대한 세대생략 할증과세 적용 명확화’라 하면서 2018.1.1. 이후 증여받는 분부터 적용한다고 적고 있어, 개정 전 증여분은 해석에 따라 세액이 달라질 수 있습니다. 신고 전에 확인하십시오.";
+
+export function needsPre2018SurchargeCheck(giftDate: string, surcharge: number): boolean {
+  return surcharge > 0 && giftDate.slice(0, 10) < EXCESS_DIVIDEND_SURCHARGE_CREDIT_FROM;
+}
+
 /** 증여의제 화면이 이관하는 소득세 상당액 + staleness 근거 */
 export interface ExcessDividendIncomeTaxCarry {
   amount: number;
@@ -69,11 +81,12 @@ export function resolveExcessDividendIncomeTaxCredit(args: {
       taxAfterPriorCredit: args.giftTaxAmount,
       surcharge: args.generationSkipSurcharge,
     });
-    if (creditable >= carry.amount) return { amount: carry.amount };
-    return {
-      amount: creditable,
-      warning: `2017.12.31. 이전 증여분이라 초과배당 소득세 상당액을 §56 산출세액(기납부세액공제 후) ${creditable.toLocaleString()}원까지만 공제했습니다. 세대생략 할증액은 공제하지 않습니다 (2017.12.19. 개정 전 상증법 §41의2②).`,
-    };
+    const check = needsPre2018SurchargeCheck(args.giftDate, args.generationSkipSurcharge)
+      ? `${EXCESS_DIVIDEND_PRE2018_SURCHARGE_CHECK} 이번 계산의 세대생략 할증액은 ${args.generationSkipSurcharge.toLocaleString()}원입니다.`
+      : undefined;
+    if (creditable >= carry.amount) return { amount: carry.amount, ...(check && { warning: check }) };
+    const limited = `2017.12.31. 이전 증여분이라 초과배당 소득세 상당액을 §56 산출세액(기납부세액공제 후) ${creditable.toLocaleString()}원까지만 공제했습니다. 세대생략 할증액은 공제하지 않습니다 (2017.12.19. 개정 전 상증법 §41의2②).`;
+    return { amount: creditable, warning: check ? `${limited} ${check}` : limited };
   }
 
   // 구 §41의2③ — 증여세액이 소득세 상당액보다 적으면 제1항 자체를 적용하지 않는다
