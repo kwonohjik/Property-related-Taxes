@@ -2,7 +2,7 @@
 
 > 작성 2026-12-04 · 워크트리 `PRT-lg-judge` (브랜치 `docs/listing-gain-requirement-plan`, 기준 origin/master `28a025b5b`)
 > 선행: [gift-listing-gain-41-3-settlement.plan.md](gift-listing-gain-41-3-settlement.plan.md)(정산·환급) · #3897·#3905(환급 판정) · #3911(집행기준 안내)
-> 상태: **S1 머지 #3956 · S2 머지 #3958 · S3 구현(2026-12-05, 브랜치 `feat/listing-gain-judge-s3`)** — §12 사용자 결정 확정(2026-12-04·05). V-2·V-7·V-9·V-11·V-13 닫힘(V-13은 별도 과제로 분리).
+> 상태: **S1 머지 #3956 · S2 머지 #3958 · S3 머지 #3966(2026-12-05)** — §12 사용자 결정 확정(2026-12-04·05). V-2·V-7·V-9·V-11·V-13 닫힘(V-13은 별도 과제로 분리).
 >
 > **S3 구현 메모** (구현이 정본):
 > - 입력 `unfairMethodRecognized`(`"recognized" | "none"`, 폼 `lgUnfairMethod` initial `""`)는 `listingRequiredFacts`의 마지막 키로 **모든 경로**에서 묻는다 — ④·⑤·⑧·⑫가 S2와 같은 목록을 쓴다. 엔진 직접 호출에서 없으면 「해당 없음」.
