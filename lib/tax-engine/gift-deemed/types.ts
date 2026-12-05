@@ -175,6 +175,8 @@ export interface ExcessDividendDetail {
     isBelowIncomeTax?: boolean;
     /** 2017.12.31. 이전 — 소득세 상당액이 §56 산출세액 한도에 걸려 공제하지 못한 §57 할증세액 */
     surchargeNotCredited?: number;
+    /** 2017.12.31. 이전 과세분의 §57 할증세액 — 「확인 필요」 안내 대상(계산에는 영향 없음) */
+    pre2018SurchargeToVerify?: number;
   };
 
   // §47② 합산배제 안내

@@ -7,6 +7,7 @@
  */
 import { calcGiftTax } from "../gift-tax";
 import { excessDividendCreditableTax } from "../excess-dividend-gift-tax-credit";
+import { needsPre2018SurchargeCheck } from "../excess-dividend-gift-tax-credit";
 import type {
   GiftTaxInput,
   EstateItem,
@@ -162,6 +163,7 @@ export function runLegacyCredit(params: {
     finalTax,
     isBelowIncomeTax,
     ...(surchargeBinds && { surchargeNotCredited: surcharge }),
+    ...(!isBelowIncomeTax && needsPre2018SurchargeCheck(giftInput.giftDate, surcharge) && { pre2018SurchargeToVerify: surcharge }),
     ...(giftInput.priorGiftsWithin10Years.length > 0 && {
       priorAggregation: {
         priorGiftValue: giftResult.aggregatedGiftValue - excessDividendAmount,
