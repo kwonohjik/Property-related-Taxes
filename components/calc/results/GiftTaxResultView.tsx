@@ -41,6 +41,8 @@ import {
   AggregationExcludedCard,
 } from "@/components/calc/results/GiftTaxResultViewHelpers";
 import { SplitPaymentCard } from "@/components/calc/results/installment/SplitPaymentCard";
+import { ListingSettlementAggregationNotice } from "@/components/calc/results/ListingSettlementAggregationNotice";
+import { hasListingGainTransferredItem } from "@/components/calc/results/ListingSettlementAggregationNotice";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { buildDueDatesFrom, getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { SaveButton } from "@/components/calc/shared/SaveButton";
@@ -356,6 +358,7 @@ export function GiftTaxResultView({
       {result.aggregationExcludedDetail && (
         <PrintSection id="aggregation-excluded" selectedIds={selectedPrintIds}>
           <AggregationExcludedCard detail={result.aggregationExcludedDetail} />
+          {hasListingGainTransferredItem(estateItems) && <ListingSettlementAggregationNotice />}
         </PrintSection>
       )}
 
