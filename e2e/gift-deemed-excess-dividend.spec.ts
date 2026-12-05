@@ -200,6 +200,8 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await expect(credit).toContainText("할증 제외 산출세액 한도", { timeout: 15_000 });
     await expect(credit).toContainText("1,020,000,000");
     await expect(page.getByTestId("ed-legacy-surcharge-notice")).toContainText("306,000,000");
+    await expect(page.getByTestId("ed-legacy-surcharge-check")).toContainText("확인 필요");
+    await expect(page.getByTestId("ed-legacy-surcharge-check")).toContainText("306,000,000");
 
     await page.getByText("이 금액으로 증여세 계산하기").click();
     await page.waitForURL(/gift-tax/, { timeout: 20_000 });
@@ -212,6 +214,7 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await expect(page.getByTestId("besshi10-0-㊶")).toContainText("1,020,000,000");
     await expect(page.getByText("284,580,000").first()).toBeVisible();
     await expect(page.getByText("§56 산출세액(기납부세액공제 후)", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("확인 필요 — 2017.12.31. 이전 배당의 세대생략 할증", { exact: false }).first()).toBeVisible();
   });
 
   test("구법 + 10년 사전증여(§47②): 합산 비교세액 4,200,000 ≥ 소득세 2,940,000 → 과세·이관 1,222,200", async ({ page }) => {

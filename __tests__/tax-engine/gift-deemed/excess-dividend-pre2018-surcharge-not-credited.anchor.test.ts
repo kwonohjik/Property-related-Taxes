@@ -87,6 +87,13 @@ describe("증여의제 화면 — 2017.12.31. 이전은 세대생략 할증액�
   });
 });
 
+const dividendOf = (won: string): Partial<DeemedFormState> => ({
+  edShareholders: [
+    { id: "m", role: "major_shareholder", name: "갑", ownershipRatioPctStr: "50", actualDividendStr: "0" },
+    { id: "r", role: "related_party", name: "을", ownershipRatioPctStr: "50", actualDividendStr: won },
+  ] as DeemedFormState["edShareholders"],
+});
+
 const form = (giftDate: string) =>
   ({
     ...INITIAL_DEEMED,
@@ -100,8 +107,8 @@ const form = (giftDate: string) =>
     ],
   }) as DeemedFormState;
 
-function wizard(giftDate: string) {
-  const f = form(giftDate);
+function wizard(giftDate: string, patch: Partial<DeemedFormState> = {}) {
+  const f = { ...form(giftDate), ...patch };
   const deemed = calcExcessDividendGift(buildDeemedGiftInput(f) as Parameters<typeof calcExcessDividendGift>[0]);
   const item = estateItemSchema.parse(buildGiftWizardPrefill(f, deemed).giftItems![0]) as EstateItem;
   return calcGiftTax({
@@ -133,5 +140,41 @@ describe("증여세 계산기 이관 — 같은 한도", () => {
     expect(r.creditDetail.excessDividendIncomeTaxCredit).toBe(1_224_600_000);
     expect(r.finalTax).toBe(96_330_000);
     expect(r.warnings.some((w) => w.includes("§56 산출세액"))).toBe(false);
+  });
+});
+
+describe("2017.12.31. 이전 세대생략 할증 — 확인 필요 안내 (「2018 개정세법 해설」 명확화·2018.1.1. 적용)", () => {
+  const verify = (...args: Parameters<typeof run>) => legacy(...args).pre2018SurchargeToVerify;
+  const warnings = (r: ReturnType<typeof wizard>) => r.warnings.filter((w) => w.includes("확인 필요 — 2017.12.31. 이전"));
+
+  it("과세되는 2016·2017 손자녀 배당: 할증액을 안내 대상으로 알린다", () => {
+    expect(verify("2017-06-01", 3_000_000_000)).toBe(306_000_000);
+    expect(verify("2016-06-01", 3_000_000_000)).toBe(306_000_000);
+    // 소득세 상당액 ≤ §56 산출세액이라 공제 한도에는 안 걸려도 할증 부과 자체는 확인 대상
+    expect(verify("2017-06-01", 5_000_000_000)).toBe(604_500_000);
+    expect(verify("2017-12-31", 3_000_000_000)).toBe(306_000_000);
+  });
+
+  it("안내하지 않는 경우: 2018.1.1. 이후 · 세대생략 아님 · ③ 과세 제외", () => {
+    expect(verify("2018-01-01", 3_000_000_000)).toBeUndefined();
+    expect(verify("2017-06-01", 5_000_000_000, { donorRelationship: "lineal_ascendant_adult", isGenerationSkip: false })).toBeUndefined();
+    expect(verify("2017-06-01", 500_000_000)).toBeUndefined();
+  });
+
+  it("안내만 붙고 세액은 그대로", () => {
+    expect(legacy("2017-06-01", 3_000_000_000).finalTax).toBe(306_000_000);
+    expect(wizard("2017-06-01").finalTax).toBe(284_580_000);
+  });
+
+  it("증여세 계산기: 공제 한도에 걸린 건·걸리지 않은 건 모두 안내 1건, 2018 이후는 없음", () => {
+    const bound = warnings(wizard("2017-06-01"));
+    expect(bound).toHaveLength(1);
+    expect(bound[0]).toContain("§56 산출세액");
+    expect(bound[0]).toContain("306,000,000원");
+    const unbound = wizard("2017-06-01", dividendOf("10000000000"));
+    expect(unbound.creditDetail.excessDividendIncomeTaxCredit).toBe(1_970_600_000);
+    expect(warnings(unbound)).toHaveLength(1);
+    expect(warnings(unbound)[0]).toContain("604,500,000원");
+    expect(warnings(wizard("2018-06-01"))).toHaveLength(0);
   });
 });
