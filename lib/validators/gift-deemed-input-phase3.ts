@@ -142,6 +142,8 @@ export const listingGainSchema = z.object({
   otherCorpHeldByMajor: triStateSchema.optional(),
   becomesMajorOfOtherCorp: triStateSchema.optional(),
   mergerCounterpartRelated: triStateSchema.optional(),
+  // 요건 판정(S3) — §41의3⑨. 필수 여부는 required-refines(`listingRequiredFacts`)
+  unfairMethodRecognized: z.enum(["recognized", "none"]).optional(),
 });
 export const propertyServiceUseSchema = z.object({
   type: z.literal("property_service_use"),

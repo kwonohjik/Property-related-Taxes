@@ -30,6 +30,8 @@ const form = (over: Partial<DeemedFormState> = {}): DeemedFormState => ({
   lgRelatedToMajor: "yes",
   lgSourceIsMajor: "yes",
   lgMergerCounterpart: "yes",
+  // 요건 판정(S3) — ⑨ 해당 없음
+  lgUnfairMethod: "none",
   ...over,
 });
 

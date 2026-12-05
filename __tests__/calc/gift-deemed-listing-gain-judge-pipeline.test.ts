@@ -32,6 +32,8 @@ const form = (over: Partial<DeemedFormState> = {}): DeemedFormState => ({
   lgRelatedToMajor: "yes",
   lgSourceIsMajor: "yes",
   lgMergerCounterpart: "yes",
+  // S3 — ⑨ 해당 없음
+  lgUnfairMethod: "none",
   ...over,
 });
 
@@ -197,6 +199,7 @@ describe("S2 — 관계·경로 (④·⑧·⑫)", () => {
       { lgBecomesMajor: "" },
       { lgMergerCounterpart: "" },
       { lgFundGiftDate: "" },
+      { lgUnfairMethod: "" },
     ];
     const fundDates = ["2019-03-09", "2019-03-10", "2020-03-15", "2020-03-16", "2020-02-30"];
     let blocked = 0;
@@ -229,5 +232,32 @@ describe("S2 — 관계·경로 (④·⑧·⑫)", () => {
     const r = calcDeemedGift(parsed as Parameters<typeof calcDeemedGift>[0]);
     expect(r.applied).toBe(false);
     expect(r.exclusionReason).toContain("소급하여 3년 이내");
+  });
+});
+
+describe("S3 — ⑨ 거짓·부정 방법 (④·⑧·⑫)", () => {
+  it("[JU-1] ⑧ ⑨ 공란 차단 · ⑫도 차단", () => {
+    const f = form({ lgUnfairMethod: "" });
+    expect(validateDeemedInput(f)).toContain("부정한 방법");
+    expect(zodBlocks(f)).toBe(true);
+  });
+  it("[JU-2] J-50 화면 경로 — 비특수관계 + 8년 + ⑨ 인정 → ⑫ 키 보존 · 엔진 700,000,000 · 이관 대상", () => {
+    const f = form({ giftDate: "2017-01-10", lgEventDate: "2025-06-02", lgRelatedToMajor: "no", lgUnfairMethod: "recognized" });
+    expect(validateDeemedInput(f)).toBeNull();
+    const parsed = deemedGiftInputSchema.parse(JSON.parse(JSON.stringify(buildDeemedGiftInput(f))));
+    expect(parsed).toMatchObject({ relatedToMajor: "no", unfairMethodRecognized: "recognized" });
+    const r = calcDeemedGift(parsed as Parameters<typeof calcDeemedGift>[0]);
+    expect(r.deemedGiftValue).toBe(700_000_000);
+    expect(r.listingGainJudgment?.period.waived).toBe(true);
+    const p = buildGiftWizardPrefill(f, r);
+    expect(p.giftDate).toBe("2017-01-10");
+    expect(p.statutoryDeadline).toBe(getGiftFilingDueDates("2025-09-02")?.filing);
+  });
+  it("[JU-3] J-51 화면 경로 — 특수관계인 + 8년 + ⑨ 인정 → 0 · 확인 필요", () => {
+    const f = form({ giftDate: "2017-01-10", lgEventDate: "2025-06-02", lgUnfairMethod: "recognized" });
+    const parsed = deemedGiftInputSchema.parse(JSON.parse(JSON.stringify(buildDeemedGiftInput(f))));
+    const r = calcDeemedGift(parsed as Parameters<typeof calcDeemedGift>[0]);
+    expect(r.applied).toBe(false);
+    expect(r.listingGainJudgment?.unfairMethod?.note).toBe("related_period_not_waived");
   });
 });

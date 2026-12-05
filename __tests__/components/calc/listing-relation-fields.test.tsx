@@ -41,4 +41,15 @@ describe("ListingRelationFields", () => {
     fireEvent.click(screen.getByTestId("lg-related-yes"));
     expect(set).toHaveBeenCalledWith({ lgRelatedToMajor: "yes" });
   });
+  it("[LR-4] S3 ⑨ — 모든 경로에서 묻고 값은 엔진 enum(none·recognized), 「모름」 없음 · 클릭이 폼 칸에 쓴다", () => {
+    const set = vi.fn();
+    const { container } = render(<ListingRelationFields form={form({ lgAcqRoute: "purchase_from_major" })} set={set} />);
+    expect(radioValues(container, "lg-unfair-method")).toEqual(["none", "recognized"]);
+    fireEvent.click(screen.getByTestId("lg-unfair-method-recognized"));
+    expect(set).toHaveBeenCalledWith({ lgUnfairMethod: "recognized" });
+  });
+  it("[LR-5] 경로 미선택이면 ⑨ 질문도 없음", () => {
+    render(<ListingRelationFields form={form()} set={() => {}} />);
+    expect(screen.queryByTestId("lg-unfair-method")).toBeNull();
+  });
 });

@@ -17,6 +17,12 @@
  *   자로부터 취득 / §41의5①3호 다른 법인 주식 취득으로 그 다른 법인의 최대주주등이 됨. 2·3호에서 판 사람이 최대주주등이면
  *   1호 유상취득으로 판정한다(불성립이 아니다).
  *
+ * - S3 ⑨(법 §41의3⑨ — §41의5②가 준용): 「거짓이나 그 밖의 부정한 방법으로 증여세를 감소시킨 것으로 인정되는 경우에는
+ *   특수관계인이 아닌 자 간의 증여에 대해서도 제1항 및 제2항을 적용한다. 이 경우 제1항 중 기간에 관한 규정은 없는 것으로
+ *   본다.」 — 사용자 결정(2026-12-05, V-11): 관계 요건과 5년 기간을 **특수관계인이 아닌 자 간의 증여에만** 푼다.
+ *   특수관계인이 5년을 넘긴 경우·유상취득(1호 유상, 판 사람이 최대주주등인 2·3호)은 ⑨를 적용하지 않고 확인 필요로
+ *   표시한다(문언이 「증여」 — 근거 없는 불리 적용 금지). ② 경로(최대주주등으로부터)는 ⑨에서도 그대로 요구한다.
+ *
  * `acquisitionRoute`가 없으면 관계·경로는 `not_judged`(S1 동작, 엔진 직접 호출 하위호환).
  */
 import { format, isRealIsoDate } from "../utc-date";
@@ -41,8 +47,8 @@ export interface ListingGainJudgment {
   eraBlocked?: true;
   acquisitionDate: string;
   eventDate: string;
-  /** 5년 — 만료일(민법) */
-  period: { fact: JudgeFact; deadline: string };
+  /** 5년 — 만료일(민법). `waived`는 ⑨로 기간 규정이 없는 것으로 본 경우 */
+  period: { fact: JudgeFact; deadline: string; waived?: true };
   /** listing만 */
   market?: { fact: JudgeFact; market: ListingMarket };
   relation: { fact: JudgeFact };
@@ -58,6 +64,15 @@ export interface ListingGainJudgment {
   };
   /** merger만(S2) — 합병 상대가 령 §31의5③ 특수관계 주권상장법인인가 */
   mergerCounterpart?: { fact: JudgeFact };
+  /**
+   * S3 — ⑨ 거짓·부정 방법이 **인정됨**으로 답했을 때만. `relief`: 관계·기간 완화를 적용함(met) / 적용하지 않음(unmet) /
+   * 모름에 따라 달라짐(unknown) / 특수관계인이고 5년 이내라 완화가 필요 없음(not_needed).
+   * `note`: 적용하지 않은 이유 — 특수관계인의 5년 초과(V-11) · 유상취득(문언 「증여」).
+   */
+  unfairMethod?: {
+    relief: "met" | "unmet" | "unknown" | "not_needed";
+    note?: "related_period_not_waived" | "purchase_not_covered";
+  };
   /** S2 — 환급 방향일 때의 경로별 규칙(§41의3④ 단서 「증여받은 때에 납부한 당초의 증여세액」) */
   refundRule?: "allowed" | "no_original_tax" | "needs_fund_gift_value";
   settlement: { date: string; basis: "event_plus_3m" | "holder_event"; kind?: SettlementEventKind };
@@ -177,7 +192,8 @@ export type ListingFactKey =
   | "sellerIsMajor"
   | "otherCorpHeldByMajor"
   | "becomesMajorOfOtherCorp"
-  | "mergerCounterpartRelated";
+  | "mergerCounterpartRelated"
+  | "unfairMethodRecognized";
 
 /**
  * S2 — 경로별로 답해야 하는 사실(엔진 입력 키). ④(전송)·⑤(화면 질문)·⑧·⑫(공란 차단)가 같은 목록을 쓴다.
@@ -192,6 +208,7 @@ export function listingRequiredFacts(
   if (isFundRoute(route)) keys.push("fundGiftDate", "sellerIsMajor");
   if (route === "fund_gift_other_corp") keys.push("otherCorpHeldByMajor", "becomesMajorOfOtherCorp");
   if (eventType === "merger") keys.push("mergerCounterpartRelated");
+  keys.push("unfairMethodRecognized");
   return keys;
 }
 
@@ -204,6 +221,7 @@ export const LISTING_FACT_BLANK_MESSAGE: Record<ListingFactKey, string> = {
   otherCorpHeldByMajor: "최대주주등이 그 다른 법인의 주식등을 보유하고 있었는지 선택하세요",
   becomesMajorOfOtherCorp: "합하여 그 다른 법인의 최대주주등이 되었는지 선택하세요",
   mergerCounterpartRelated: "합병 상대가 특수관계에 있는 주권상장법인인지 선택하세요",
+  unfairMethodRecognized: "거짓이나 그 밖의 부정한 방법으로 증여세를 감소시킨 것으로 인정되는지 선택하세요",
 };
 
 /** S2 — 관계·경로·합병 상대. 불충족 사유·모름 항목을 `unmet`·`unknown`에 넣는다. */
@@ -211,22 +229,28 @@ function judgeRelationAndRoute(
   input: ListingGainInput,
   acquisitionDate: string,
   eventType: "listing" | "merger",
+  periodMet: boolean,
+  periodMsg: string,
   unmet: string[],
   unknown: string[],
-): Pick<ListingGainJudgment, "relation" | "route" | "mergerCounterpart" | "refundRule"> {
+): Pick<ListingGainJudgment, "relation" | "route" | "mergerCounterpart" | "refundRule" | "unfairMethod"> & {
+  periodFact: JudgeFact;
+  waived: boolean;
+} {
   const route = input.acquisitionRoute;
-  if (route === undefined) return { relation: { fact: "not_judged" }, route: { fact: "not_judged" } };
+  if (route === undefined) {
+    if (!periodMet) unmet.push(periodMsg);
+    return { relation: { fact: "not_judged" }, route: { fact: "not_judged" }, periodFact: periodMet ? "met" : "unmet", waived: false };
+  }
   const basis = eventType === "merger" ? GIFT.MERGER_LISTING_GAIN_REQUIREMENT : GIFT.LISTING_GAIN;
   const routeBasis = eventType === "merger" ? GIFT.MERGER_LISTING_GAIN_REQUIREMENT : GIFT.LISTING_GAIN_ROUTE;
   if (route === "fund_gift_other_corp" && eventType !== "merger")
     invalid(`다른 법인 주식 취득(${GIFT.MERGER_LISTING_GAIN_REQUIREMENT} 3호)은 합병상장이익에만 있습니다`);
   if (isFundRoute(route) && input.fundGiftDate === undefined) invalid("자금을 증여받은 날을 입력하세요");
 
-  // 관계 — 취득자가 최대주주등의 특수관계인
-  const relation = tri(input.relatedToMajor);
-  if (relation === "unmet") unmet.push(`취득자가 최대주주등의 특수관계인이 아닙니다(${basis})`);
-  if (relation === "unknown") unknown.push("취득자가 최대주주등의 특수관계인인지");
-
+  // 경로 문구는 관계 문구 뒤에 싣는다(화면 순서: 기간 → 관계 → 경로 → 합병 상대)
+  const rUnmet: string[] = [];
+  const rUnknown: string[] = [];
   // 경로
   let routeFact: JudgeFact;
   let resolved: AcquisitionRoute = route;
@@ -234,8 +258,8 @@ function judgeRelationAndRoute(
   if (!isFundRoute(route)) {
     routeFact = tri(input.sourceIsMajor);
     const who = route === "gift_from_major" ? "증여한 사람" : "주식을 판 사람";
-    if (routeFact === "unmet") unmet.push(`${who}이 최대주주등이 아닙니다(${routeBasis} 1호)`);
-    if (routeFact === "unknown") unknown.push(`${who}이 최대주주등인지`);
+    if (routeFact === "unmet") rUnmet.push(`${who}이 최대주주등이 아닙니다(${routeBasis} 1호)`);
+    if (routeFact === "unknown") rUnknown.push(`${who}이 최대주주등인지`);
   } else {
     const fundGiftDate = input.fundGiftDate as string;
     const deadline = fundGiftDeadline(fundGiftDate);
@@ -276,17 +300,84 @@ function judgeRelationAndRoute(
       resolved = "purchase_from_major";
     } else if (seller === "no") {
       routeFact = conj;
-      if (conj === "unmet") for (const [f, msg] of parts) if (f === "unmet") unmet.push(msg);
-      if (conj === "unknown") for (const [f, , q] of parts) if (f === "unknown") unknown.push(q);
+      if (conj === "unmet") for (const [f, msg] of parts) if (f === "unmet") rUnmet.push(msg);
+      if (conj === "unknown") for (const [f, , q] of parts) if (f === "unknown") rUnknown.push(q);
     } else {
       // 판 사람이 최대주주등이면 1호로 충족 — 2·3호 사실이 모두 충족이면 어느 쪽이든 충족
       routeFact = conj === "met" ? "met" : "unknown";
       if (routeFact === "unknown") {
-        unknown.push("주식을 판 사람이 최대주주등인지(그렇다면 1호 유상취득)");
-        for (const [f, , q] of parts) if (f === "unknown") unknown.push(q);
+        rUnknown.push("주식을 판 사람이 최대주주등인지(그렇다면 1호 유상취득)");
+        for (const [f, , q] of parts) if (f === "unknown") rUnknown.push(q);
       }
     }
   }
+
+
+  // 관계·기간 — ⑨(S3). 「인정됨」이면 특수관계인이 아닌 자 간의 **증여**에 관계 요건·5년 기간을 풀어 준다(V-11).
+  // 유상취득은 ⑨ 문언(「증여」) 밖이라 풀지 않는다 — 판 사람 모름(2·3호)이면 유상취득인지 모름.
+  const unfair = input.unfairMethodRecognized === "recognized";
+  const rel = input.relatedToMajor ?? "unknown";
+  const sellerUnknown = isFundRoute(route) && (input.sellerIsMajor ?? "unknown") === "unknown";
+  const coverage: JudgeFact = resolved === "purchase_from_major" ? "unmet" : sellerUnknown ? "unknown" : "met";
+  // 관계 「아니오」일 때 ⑨로 풀리는가
+  const reliefIfUnrelated: JudgeFact = unfair ? coverage : "unmet";
+  // 관계: 예 → met / 아니오 → ⑨ 완화 / 모름 → 둘을 합친다(같으면 그 값, 다르면 모름)
+  const merge = (a: JudgeFact, b: JudgeFact): JudgeFact => (a === b ? a : "unknown");
+  const relation: JudgeFact =
+    rel === "yes" ? "met" : rel === "no" ? reliefIfUnrelated : merge("met", reliefIfUnrelated);
+  // 기간: 5년 이내면 met. 넘었으면 특수관계인은 불충족(⑨ 기간 면제는 비특수관계 증여만), 아니오는 ⑨ 완화를 따른다
+  const periodFact: JudgeFact = periodMet
+    ? "met"
+    : rel === "yes"
+      ? "unmet"
+      : rel === "no"
+        ? reliefIfUnrelated
+        : merge("unmet", reliefIfUnrelated);
+  const waived = !periodMet && periodFact === "met";
+
+  const unfairBasis = eventType === "merger" ? `${GIFT.MERGER_LISTING_GAIN_SETTLEMENT} 준용 ${GIFT.LISTING_GAIN_UNFAIR_METHOD}` : GIFT.LISTING_GAIN_UNFAIR_METHOD;
+  let note: NonNullable<ListingGainJudgment["unfairMethod"]>["note"];
+  if (unfair && !periodMet && rel !== "no" && periodFact !== "met") note = "related_period_not_waived";
+  if (unfair && rel !== "yes" && coverage === "unmet") note = "purchase_not_covered";
+
+  if (periodFact === "unmet") {
+    const tail =
+      note === "related_period_not_waived" && rel === "yes"
+        ? ` — 확인 필요: ${unfairBasis}의 「기간에 관한 규정은 없는 것으로 본다」는 「특수관계인이 아닌 자 간의 증여」에 붙은 문언이라 특수관계인에게는 적용하지 않았습니다`
+        : "";
+    unmet.push(periodMsg + tail);
+  }
+  if (periodFact === "unknown" && rel === "unknown")
+    unknown.push(`취득자가 최대주주등의 특수관계인인지(아니라면 ${unfairBasis}로 5년 기간 제한 없음)`);
+  if (relation === "unmet")
+    unmet.push(
+      note === "purchase_not_covered"
+        ? `취득자가 최대주주등의 특수관계인이 아닙니다(${basis}) — 확인 필요: ${unfairBasis}는 「특수관계인이 아닌 자 간의 증여」에 적용하는 문언이라 유상으로 취득한 주식에는 적용하지 않았습니다`
+        : `취득자가 최대주주등의 특수관계인이 아닙니다(${basis})`,
+    );
+  if (relation === "unknown" && rel === "unknown" && periodFact !== "unknown") unknown.push("취득자가 최대주주등의 특수관계인인지");
+  if (relation === "unknown" && coverage === "unknown" && rUnknown.length === 0)
+    rUnknown.push(`주식을 판 사람이 최대주주등인지(그렇다면 유상취득이라 ${unfairBasis} 미적용)`);
+  unmet.push(...rUnmet);
+  unknown.push(...rUnknown);
+
+  const unfairMethod: ListingGainJudgment["unfairMethod"] = unfair
+    ? {
+        relief:
+          rel === "yes"
+            ? periodMet
+              ? "not_needed"
+              : "unmet"
+            : rel === "no"
+              ? reliefIfUnrelated
+              : relation === "unknown" || periodFact === "unknown"
+                ? "unknown"
+                : relation === "met" && periodFact === "met"
+                  ? "met"
+                  : "unmet",
+        ...(note ? { note } : {}),
+      }
+    : undefined;
 
   // 합병 상대 — 령 §31의5③
   let mergerCounterpart: ListingGainJudgment["mergerCounterpart"];
@@ -306,6 +397,9 @@ function judgeRelationAndRoute(
     route: { fact: routeFact, selected: route, resolved, ...(fundWithin3y ? { fundWithin3y } : {}) },
     ...(mergerCounterpart ? { mergerCounterpart } : {}),
     refundRule,
+    ...(unfairMethod ? { unfairMethod } : {}),
+    periodFact,
+    waived,
   };
 }
 
@@ -348,13 +442,10 @@ export function judgeListingGainRequirements(input: ListingGainInput): ListingGa
   // ④ 5년 — 「증여받거나 취득한 날부터 5년 이내」(초일 불산입, 만료일 당일까지)
   const deadline = fiveYearDeadline(acquisitionDate);
   const periodMet = isWithinPeriod(utc(acquisitionDate), 5, utc(eventDate));
-  if (!periodMet)
-    unmet.push(
-      `증여·취득일(${acquisitionDate})부터 5년 이내(${deadline}까지)에 ${eventLabel}하지 않았습니다(${eventType === "merger" ? "§41의5①" : "§41의3①"})`,
-    );
+  const periodMsg = `증여·취득일(${acquisitionDate})부터 5년 이내(${deadline}까지)에 ${eventLabel}하지 않았습니다(${eventType === "merger" ? "§41의5①" : "§41의3①"})`;
 
-  // ⑤ 관계·경로·합병 상대 (S2)
-  const s2 = judgeRelationAndRoute(input, acquisitionDate, eventType, unmet, unknown);
+  // ⑤ 기간(⑨ 반영)·관계·경로·합병 상대 (S2·S3) — 기간 문구도 여기서 싣는다
+  const { periodFact, waived, ...s2 } = judgeRelationAndRoute(input, acquisitionDate, eventType, periodMet, periodMsg, unmet, unknown);
 
   const settlement: ListingGainJudgment["settlement"] = ev
     ? { date: ev.date, basis: "holder_event", kind: ev.kind }
@@ -375,7 +466,7 @@ export function judgeListingGainRequirements(input: ListingGainInput): ListingGa
     ...(eraBlocked ? { eraBlocked: true as const } : {}),
     acquisitionDate,
     eventDate,
-    period: { fact: periodMet ? "met" : "unmet", deadline },
+    period: { fact: periodFact, deadline, ...(waived ? { waived: true as const } : {}) },
     ...(market ? { market } : {}),
     ...s2,
     settlement,

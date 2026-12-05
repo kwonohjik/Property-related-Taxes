@@ -237,6 +237,13 @@ export interface ListingGainInput {
   becomesMajorOfOtherCorp?: "yes" | "no" | "unknown";
   /** merger: 합병 상대가 령 §31의5③의 특수관계에 있는 주권상장법인인가 */
   mergerCounterpartRelated?: "yes" | "no" | "unknown";
+
+  // ── 요건 판정 (S3) ──
+  /**
+   * §41의3⑨(§41의5② 준용) — 거짓이나 그 밖의 부정한 방법으로 증여세를 감소시킨 것으로 인정되는가.
+   * 「인정됨」이면 특수관계인이 아닌 자 간의 증여에 관계 요건·5년 기간을 풀어 준다(V-11). 없으면 「해당 없음」과 같다.
+   */
+  unfairMethodRecognized?: "recognized" | "none";
 }
 
 /** §42 재산사용·용역제공 */

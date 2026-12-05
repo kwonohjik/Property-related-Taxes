@@ -2,7 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { fillListingFacts } from "./_helpers/listing-gain-facts";
 
 /**
- * E2E: §41의3·§41의5 요건 판정 S1·S2 — 상장일·시장·관계·경로 입력 → request body → 결과 요건 판정표.
+ * E2E: §41의3·§41의5 요건 판정 S1·S2·S3 — 상장일·시장·관계·경로·⑨ 입력 → request body → 결과 요건 판정표.
  * 계획서: docs/02-design/features/gift-listing-gain-requirement-judgement.plan.md
  */
 async function openListing(page: Page) {
@@ -81,5 +81,20 @@ test.describe("§41의3 요건 판정 S1·S2", () => {
     await page.getByTestId("deemed-calc-btn").click();
     await expect(page.getByTestId("deemed-result-value")).toContainText("700,000,000");
     await expect(page.getByTestId("lg-judge-confirmation")).toContainText("과세로 두었습니다");
+  });
+
+  test("LJ-5 ⑨ 비특수관계 + 5년 초과 + 인정됨 → 7억 · 기간 규정 없음 · body 전송", async ({ page }) => {
+    await openListing(page);
+    await fillListingFacts(page, { event: ["2025", "6", "2"], market: "kospi" });
+    const box = page.getByTestId("deemed-detail-dialog").getByTestId("lg-eligibility");
+    await box.getByTestId("lg-related-no").click();
+    await box.getByTestId("lg-unfair-method-recognized").click();
+    await page.getByTestId("deemed-detail-confirm").click();
+    const request = page.waitForRequest((r) => r.url().includes("/api/calc/") && r.method() === "POST");
+    await page.getByTestId("deemed-calc-btn").click();
+    expect((await request).postDataJSON()).toMatchObject({ relatedToMajor: "no", unfairMethodRecognized: "recognized" });
+    await expect(page.getByTestId("deemed-result-value")).toContainText("700,000,000");
+    await expect(page.getByTestId("lg-judge-period")).toContainText("기간 규정 없음");
+    await expect(page.getByTestId("lg-judge-unfair")).toContainText("관계 요건과 5년 기간을 적용하지 않음");
   });
 });

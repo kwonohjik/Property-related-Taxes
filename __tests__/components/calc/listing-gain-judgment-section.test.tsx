@@ -75,4 +75,32 @@ describe("ListingGainJudgmentSection", () => {
     expect(screen.getByTestId("lg-judge-route").textContent).toContain("2022-03-09 — 불충족");
     expect(screen.getByTestId("lg-judge-verdict").textContent).toContain("소급하여 3년 이내");
   });
+  const S3 = {
+    acquisitionDate: "2017-01-10",
+    eventDate: "2025-06-02",
+    listedMarket: "kospi",
+    acquisitionRoute: "gift_from_major",
+    sourceIsMajor: "yes",
+    unfairMethodRecognized: "recognized",
+  } as const;
+  it("[LS-S3-1] ⑨ 비특수관계 8년 — 기간 「기간 규정 없음」 충족 · ⑨ 행 · 확인 필요 없음", () => {
+    show(calcListingGainGift({ ...T, ...S3, relatedToMajor: "no" }));
+    expect(screen.getByTestId("lg-judge-period").textContent).toContain("기간 규정 없음");
+    expect(screen.getByTestId("lg-judge-period").textContent).toContain("충족");
+    expect(screen.getByTestId("lg-judge-unfair").textContent).toContain("관계 요건과 5년 기간을 적용하지 않음");
+    expect(screen.queryByTestId("lg-judge-unfair-note")).toBeNull();
+  });
+  it("[LS-S3-2] ⑨ 특수관계인 8년 — 불충족 · 확인 필요 고지", () => {
+    show(calcListingGainGift({ ...T, ...S3, relatedToMajor: "yes" }));
+    expect(screen.getByTestId("lg-judge-period").textContent).toContain("불충족");
+    expect(screen.getByTestId("lg-judge-unfair-note").textContent).toContain("특수관계인의 5년 초과분");
+  });
+  it("[LS-S3-3] ⑨ 유상취득 — 확인 필요 고지", () => {
+    show(calcListingGainGift({ ...T, ...S3, acquisitionDate: "2022-01-10", eventDate: "2024-06-03", acquisitionRoute: "purchase_from_major", relatedToMajor: "no" }));
+    expect(screen.getByTestId("lg-judge-unfair-note").textContent).toContain("유상으로 취득한 주식");
+  });
+  it("[LS-S3-4] ⑨ 해당 없음 → ⑨ 행 없음", () => {
+    show(calcListingGainGift({ ...T, ...S3, relatedToMajor: "yes", acquisitionDate: "2022-01-10", eventDate: "2024-06-03", unfairMethodRecognized: "none" }));
+    expect(screen.queryByTestId("lg-judge-unfair")).toBeNull();
+  });
 });
