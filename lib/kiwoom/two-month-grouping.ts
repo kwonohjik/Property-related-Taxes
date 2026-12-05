@@ -10,8 +10,13 @@
  *   afterM1:  NO 1 = D, NO k = D + (k−1) 캘린더일
  *   afterM2:  NO 1 = D + 31일, NO k = D + (30 + k) 캘린더일
  *
- * ★ D 종가는 좌(beforeM1 NO 1)·우(afterM1 NO 1) 양쪽에 표시 + 평균 산식 양쪽 카운트.
- *   이미지 H사 검증: 좌소계 350,490 + 우소계 359,540 = 710,030, floor(710,030/84) = 8,452 ✓
+ * 둘째 달(beforeM2·afterM2)은 31행 고정이 아니다 — slotDates의 첫날·마지막날(법정 기간 경계)까지
+ * 행을 늘린다. 2개월이 62일인 구간(예: 7/6 → 9/6)은 32행이다. 31행 고정이면 법정 기간 경계일의
+ * 종가를 조회해 놓고도 평균에서 빠진다(2026-12-05 실측: 2022-07-06의 9/6 누락).
+ *
+ * ★ D 종가는 좌(beforeM1 NO 1)·우(afterM1 NO 1) 양쪽에 표시 + 평균 산식 양쪽 카운트(사용자 결정 2026-12-05).
+ *   교재 H사 일별 종가로 검증: 좌소계 350,490 + 우소계 367,900 = 718,390, floor(718,390/84) = 8,552.
+ *   교재 인쇄값 우소계 359,540·평균 8,452는 우소계에서 D 종가를 뺀 교재 오기다(일수 84는 D 양쪽 카운트).
  *
  * Plan: docs/00-pm/listed-stock-besshi-form-replica.plan.md §3-3
  * Design: docs/02-design/features/listed-stock-besshi-form-replica.engine.design.md §4
@@ -32,6 +37,12 @@ function isoOffsetDays(baseIso: string, offsetDays: number): string {
   const mm = String(dt.getUTCMonth() + 1).padStart(2, "0");
   const dd = String(dt.getUTCDate()).padStart(2, "0");
   return `${yy}-${mm}-${dd}`;
+}
+
+function daysBetween(fromIso: string, toIso: string): number {
+  const [fy, fm, fd] = fromIso.split("-").map(Number);
+  const [ty, tm, td] = toIso.split("-").map(Number);
+  return Math.round((Date.UTC(ty, tm - 1, td) - Date.UTC(fy, fm - 1, fd)) / 86_400_000);
 }
 
 function formatMonthDay(iso: string): string {
@@ -97,10 +108,24 @@ export function splitTwoMonthSurroundingByMonthGroup(
   const afterM1: ListedStockDailyRow[] = [];
   const afterM2: ListedStockDailyRow[] = [];
 
+  // 둘째 달 행 수 = 법정 기간 경계(slotDates 첫날·마지막날)까지. 최소 31행(양식 기본).
+  const beforeM2Rows =
+    slotDates.length > 0
+      ? Math.max(ROWS_PER_GROUP, daysBetween(slotDates[0], valuationDateIso) - 30)
+      : ROWS_PER_GROUP;
+  const afterM2Rows =
+    slotDates.length > 0
+      ? Math.max(ROWS_PER_GROUP, daysBetween(valuationDateIso, slotDates[slotDates.length - 1]) - 30)
+      : ROWS_PER_GROUP;
+
   for (let k = 1; k <= ROWS_PER_GROUP; k++) {
     beforeM1.push(buildRow(k, isoOffsetDays(valuationDateIso, -(k - 1)), true));
-    beforeM2.push(buildRow(k, isoOffsetDays(valuationDateIso, -(30 + k)), true));
     afterM1.push(buildRow(k, isoOffsetDays(valuationDateIso, k - 1), false));
+  }
+  for (let k = 1; k <= beforeM2Rows; k++) {
+    beforeM2.push(buildRow(k, isoOffsetDays(valuationDateIso, -(30 + k)), true));
+  }
+  for (let k = 1; k <= afterM2Rows; k++) {
     afterM2.push(buildRow(k, isoOffsetDays(valuationDateIso, 30 + k), false));
   }
 
