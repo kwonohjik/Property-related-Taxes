@@ -17,13 +17,13 @@ import type { GiftDonorRelation, PriorGift } from "@/lib/tax-engine/types/inheri
 
 /** 금액만 넣은 회차 = 자동 채움 patch를 그대로 적용한 회차 (UI GiftRowEditor와 같은 함수) */
 function prefilled(giftDate: string, giftAmount: number, donor: GiftDonorRelation = "father"): PriorGift {
-  const base: PriorGift = { giftDate, giftAmount, donor, giftTaxPaid: 0, isHeir: false };
+  const base: PriorGift = { giftDate, giftAmount, donor, giftTaxPaid: 0, isHeir: false, sameDonorAsCurrent: true };
   return { ...base, ...buildPriorBaseTaxPrefillPatch(base) };
 }
 
 /** 신고서 값을 직접 입력한 회차 */
 function filed(giftDate: string, giftAmount: number, giftTaxBase: number, computedTax: number, donor: GiftDonorRelation = "father"): PriorGift {
-  return { giftDate, giftAmount, donor, giftTaxPaid: 0, isHeir: false, giftTaxBase, computedTax };
+  return { giftDate, giftAmount, donor, giftTaxPaid: 0, isHeir: false, sameDonorAsCurrent: true, giftTaxBase, computedTax };
 }
 
 function makeForm(priorGifts: PriorGift[], extra: Partial<FormState> = {}): FormState {

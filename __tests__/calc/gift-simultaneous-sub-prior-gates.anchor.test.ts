@@ -76,12 +76,12 @@ describe("[SP-1] 추가 건 §53 후단 — 「10년 내 기사용 공제」 공
   });
 
   it("동일인 1천만원 미달 회차", () => {
-    const f = form(sub([prior({ donor: "grandparent", giftAmount: 9_000_000, giftTaxBase: 0, computedTax: 0 })]));
+    const f = form(sub([prior({ donor: "grandparent", sameDonorAsCurrent: true, giftAmount: 9_000_000, giftTaxBase: 0, computedTax: 0 })]));
     expect(validateStep(3, f)).toMatch(/^동시증여 건 1: 동일인 사전증여 합계 9,000,000원/);
   });
 
   it("증여자 사망 합산 제외 회차", () => {
-    const f = form(sub([prior({ donor: "grandparent", donorDeceasedDate: "2022-12-01" })]));
+    const f = form(sub([prior({ donor: "grandparent", sameDonorAsCurrent: true, donorDeceasedDate: "2022-12-01" })]));
     expect(validateStep(3, f)).toMatch(/^동시증여 건 1: 증여자 사망으로 합산되지 않는/);
   });
 
@@ -95,7 +95,7 @@ describe("[SP-1] 추가 건 §53 후단 — 「10년 내 기사용 공제」 공
 });
 
 describe("[SP-2] 추가 건 사전증여 회차 필수 입력 — ⑧ ↔ ⑫", () => {
-  const sameDonor = (over: Partial<PriorGift>) => form(sub([prior({ donor: "grandparent", ...over })]));
+  const sameDonor = (over: Partial<PriorGift>) => form(sub([prior({ donor: "grandparent", sameDonorAsCurrent: true, ...over })]));
 
   it.each([
     ["donor", { donor: undefined }, "증여자를 선택하세요"],

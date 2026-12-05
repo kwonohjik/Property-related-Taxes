@@ -20,6 +20,7 @@ import {
   GIFT_DONOR_LABELS,
   donorSummaryLabel,
 } from "@/components/calc/prior-gift/meta";
+import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import {
   resolvePriorGiftBadges,
   countPriorGiftOptions,
@@ -106,6 +107,7 @@ interface PriorGiftTableRowProps {
   onSelect: () => void;
   mode: "inheritance" | "gift";
   heirs?: Heir[];
+  current?: { donor?: GiftDonorRelation; giftDate?: string };
 }
 
 function PriorGiftTableRow({
@@ -115,10 +117,11 @@ function PriorGiftTableRow({
   onSelect,
   mode,
   heirs,
+  current,
 }: PriorGiftTableRowProps) {
   const donee = resolveDoneeDisplay(gift, mode, heirs);
-  const badges = resolvePriorGiftBadges(gift, mode);
-  const optionCount = countPriorGiftOptions(gift, mode);
+  const badges = resolvePriorGiftBadges(gift, mode, current);
+  const optionCount = countPriorGiftOptions(gift, mode, current);
 
   const handleKeyDown = (e: React.KeyboardEvent<HTMLTableRowElement>) => {
     if (e.key === "Enter" || e.key === " ") {
@@ -203,6 +206,9 @@ export interface PriorGiftTableViewProps {
   mode: "inheritance" | "gift";
   /** 상속세 모드 — 수증자 Heir 매칭용. 증여세 모드는 undefined. */
   heirs?: Heir[];
+  /** 증여세 모드 — 이번 증여자·증여일 (§47② 동일인 배지) */
+  currentDonor?: GiftDonorRelation;
+  currentGiftDate?: string;
 }
 
 export function PriorGiftTableView({
@@ -211,6 +217,8 @@ export function PriorGiftTableView({
   onSelect,
   mode,
   heirs,
+  currentDonor,
+  currentGiftDate,
 }: PriorGiftTableViewProps) {
   if (gifts.length === 0) return null;
 
@@ -246,6 +254,7 @@ export function PriorGiftTableView({
               onSelect={() => onSelect(index)}
               mode={mode}
               heirs={heirs}
+              current={{ donor: currentDonor, giftDate: currentGiftDate }}
             />
           ))}
         </tbody>

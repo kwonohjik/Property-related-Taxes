@@ -30,6 +30,7 @@ import {
   DONOR_OPTIONS,
 } from "@/components/calc/gift-tax-form-shared";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { clearSameDonorAnswers } from "@/lib/calc/gift-same-donor-answer";
 import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { PropertyValuationForm } from "@/components/calc/PropertyValuationForm";
@@ -171,7 +172,9 @@ export function SimultaneousGiftCard({
             testId: `sim-card-${index}-donor-${d}`,
           }))}
           value={sub.donor ?? ""}
-          onChange={(v) => onChange({ donor: v as GiftDonorRelation })}
+          onChange={(v) =>
+            onChange({ donor: v as GiftDonorRelation, priorGifts: clearSameDonorAnswers(sub.priorGifts) })
+          }
           tone="sky"
         />
         {/* 세대생략 안내 */}

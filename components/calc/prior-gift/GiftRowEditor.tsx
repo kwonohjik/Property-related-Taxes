@@ -43,6 +43,7 @@ import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
+import { GiftRowSameDonorBlock } from "@/components/calc/prior-gift/GiftRowSameDonorBlock";
 import { GiftRowMarriageBirthBlock } from "@/components/calc/prior-gift/GiftRowMarriageBirthBlock";
 import { MinorAtGiftToggleBlock } from "@/components/calc/prior-gift/MinorAtGiftToggleBlock";
 import { GiftRowBesshiSection } from "@/components/calc/prior-gift/GiftRowBesshiSection";
@@ -77,6 +78,9 @@ export interface GiftRowEditorProps {
   heirs?: Heir[];
   /** 증여세 모드 — 금번이 2004~2018 명의신탁 증여의제 일반 스트림: ⑤·⑦ 자동 추정을 끈다 */
   nomineeAggregation?: boolean;
+  /** 증여세 모드 — 이번 증여자·증여일. «같은 사람인가» 질문의 노출 조건 */
+  currentDonor?: GiftDonorRelation;
+  currentGiftDate?: string;
 }
 
 export function GiftRowEditor({
@@ -90,6 +94,8 @@ export function GiftRowEditor({
   onRemove,
   heirs,
   nomineeAggregation = false,
+  currentDonor,
+  currentGiftDate,
 }: GiftRowEditorProps) {
   const set = (patch: Partial<PriorGift>) => onUpdate({ ...gift, ...patch });
 
@@ -313,6 +319,7 @@ export function GiftRowEditor({
               // 그 날짜를 넣거나 토글을 끌 UI가 화면에 없는 상태로. (IG-139)
               set({
                 donor,
+                sameDonorAsCurrent: undefined,
                 ...(donor ? {} : { donorDeceasedDate: undefined }),
                 ...computeBaseTaxPatch({ ...gift, donor }),
               });
@@ -327,9 +334,19 @@ export function GiftRowEditor({
             ))}
           </select>
           <p className="text-caption text-gray-600 dark:text-gray-400">
-            현재 증여자와 동일인 그룹(부·모 또는 조부모)만 §47 합산 대상. §53 증여재산공제 관계도 이 값에서 자동 도출됩니다.
+            §47② 합산은 같은 사람(직계존속은 그 배우자 포함)의 증여만 대상입니다. §53 증여재산공제 관계도 이 값에서 자동 도출됩니다.
           </p>
         </div>
+      )}
+
+      {showGiftPhaseA && (
+        <GiftRowSameDonorBlock
+          gift={gift}
+          index={index}
+          currentDonor={currentDonor}
+          currentGiftDate={currentGiftDate}
+          set={set}
+        />
       )}
 
       {/* 증여자 사망 합산제외 (재산-58·재삼46014-1228·서일46014-11750) — 증여세 모드 전용.

@@ -21,7 +21,7 @@ export function priorGiftRowsError(form: GiftSubFormState): string | null {
   // D2: 조특법 특례(§30의5/6) 회차는 §47 합산 제외 → §47 카드 미노출 → ⑤·⑦ 검증 면제(술어 안).
   for (let i = 0; i < form.priorGifts.length; i++) {
     const p = form.priorGifts[i];
-    const missing = missingPriorRoundInputs(p, form.donor);
+    const missing = missingPriorRoundInputs(p, form.donor, form.giftDate);
     if (missing.includes("donor")) {
       return `사전증여 ${i + 1}: 증여자를 선택하세요 (§47 합산 그룹 판정).`;
     }
@@ -37,6 +37,9 @@ export function priorGiftRowsError(form: GiftSubFormState): string | null {
       p.farmlandTaxablePortion > p.giftAmount
     ) {
       return `사전증여 ${i + 1}: 과세부분 농지가액 ㉯은 증여재산가액 이하여야 합니다.`;
+    }
+    if (missing.includes("sameDonorAsCurrent")) {
+      return `사전증여 ${i + 1}: 이번 증여자와 같은 사람인지 선택하세요 (상증법 §47② 동일인 합산).`;
     }
     if (missing.includes("giftTaxBase")) {
       return `사전증여 ${i + 1}: 동일인 합산 — 그 회차 합산과세표준 ⑤을 입력하세요.`;

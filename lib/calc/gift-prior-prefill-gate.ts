@@ -18,6 +18,7 @@ import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { computeAutoMinor } from "@/lib/calc/gift-donee-minor";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
+import { isAnsweredDifferentDonor } from "@/lib/tax-engine/gift-prior-aggregation";
 import { isSameDeductionClause } from "@/lib/tax-engine/deductions/gift-deductions";
 import { resolveGiftDeductionRule } from "@/lib/tax-engine/deductions/gift-deductions";
 import { isBefore, parseISO, subYears } from "@/lib/tax-engine/utc-date";
@@ -68,6 +69,8 @@ export function prefilledPriorRoundIssue(
 ): string | null {
   const g = priorGifts[index];
   if (!g?.baseTaxPrefilled || g.specialTreatmentType || !g.donor || !g.giftDate) return null;
+  // 이번 증여자와 다른 사람의 회차는 합산하지 않으므로 그 ⑤·⑦을 계산에 쓰지 않는다
+  if (isAnsweredDifferentDonor(g)) return null;
   const label = `사전증여 ${index + 1}`;
   const ask = "그 회차 신고서의 과세표준 ⑤·산출세액 ⑦을 입력하세요.";
   const pool = deriveDonorRelation(g.donor, false);

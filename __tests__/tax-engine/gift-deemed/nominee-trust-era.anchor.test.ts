@@ -67,6 +67,7 @@ describe("§45의2 개정 전 의제분 — 마법사 §47② 합산", () => {
     giftAmount: 100_000_000,
     giftTaxPaid: 0,
     donor: "other",
+    sameDonorAsCurrent: true,
     giftTaxBase: 100_000_000,
     computedTax: 10_000_000,
     ...over,

@@ -358,6 +358,7 @@ export function GiftTaxForm() {
           // 행 합과 ⑭·⑮가 어긋난다 (IG-073 · feedback_explicit_prop_mapping_strip).
           specialTreatmentType: pg.specialTreatmentType,
           donorDeceasedDate: pg.donorDeceasedDate,
+          sameDonorAsCurrent: pg.sameDonorAsCurrent,
           // 부표 1 표시 메타 (2026-05-20) — 결과 화면 ②/③ 컬럼 표시용
           propertyCategory: pg.propertyCategory,
           propertyName: pg.propertyName,

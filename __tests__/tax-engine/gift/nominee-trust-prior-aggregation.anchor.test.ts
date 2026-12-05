@@ -29,6 +29,7 @@ const prior = (giftDate: string, over: Partial<PriorGift> = {}): PriorGift => ({
   giftAmount: 100_000_000,
   giftTaxPaid: 0,
   donor: "father",
+  sameDonorAsCurrent: true,
   giftTaxBase: 50_000_000,
   computedTax: 5_000_000,
   ...over,

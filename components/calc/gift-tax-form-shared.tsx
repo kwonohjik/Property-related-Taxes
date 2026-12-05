@@ -26,6 +26,7 @@ import { sumEstateItemsValuation } from "@/lib/stores/inheritance-summary";
 import { ExemptionChecklist } from "@/components/calc/exemption/ExemptionChecklist";
 import { PriorGiftInput } from "@/components/calc/PriorGiftInput";
 import { INITIAL_APPRAISAL_FEE_FIELDS } from "@/lib/calc/appraisal-fee-form";
+import { clearSameDonorAnswers } from "@/lib/calc/gift-same-donor-answer";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { GiftCreditChecklist } from "@/components/calc/gift/GiftCreditChecklist";
 import { DoneeMinorField } from "@/components/calc/gift/DoneeMinorField";
@@ -381,6 +382,8 @@ export function Step0({
             set({
               donor: newDonor,
               donorRelation: newDonorRelation,
+              // «같은 사람인가» 답은 종전 증여자 기준이다
+              priorGifts: clearSameDonorAnswers(form.priorGifts),
               ...(!isAscendant ? { marriageExemption: "", birthExemption: "" } : {}),
             });
           }}
