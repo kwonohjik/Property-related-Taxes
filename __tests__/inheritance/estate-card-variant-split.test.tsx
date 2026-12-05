@@ -177,10 +177,13 @@ describe("EstateBodyDeposit — 전세보증금", () => {
 });
 
 describe("EstateBodyRealEstate — 부동산 3종", () => {
-  it("real_estate_land → AddressSearch + 임대보증금 input 미노출 [UV2-1]", () => {
+  it("real_estate_land → 임대보증금·월 임대료 input 노출 (§61⑤ — UV2-1 토지 미노출 철회)", () => {
+    // §61⑤는 「사실상 임대차계약이 체결되거나 임차권이 등기된 재산」 전부 — 토지를 빼지 않는다
+    // (상증령 §50⑧도 토지·건물 각각의 환산가액을 전제). 교재 「임대한 재산의 평가」 사례가 토지다.
+    // 담보·임대 토글은 접혀 있으면 칸이 렌더되지 않으므로 월세를 미리 넣어 자동 펼침으로 확인한다.
     render(
       <EstateBodyRealEstate
-        item={makeItem("real_estate_land")}
+        item={{ ...makeItem("real_estate_land"), monthlyRent: 3_000_000 }}
         onUpdate={() => {}}
         showCollateralDeductToggle={false}
         mode="inheritance"
@@ -189,8 +192,8 @@ describe("EstateBodyRealEstate — 부동산 3종", () => {
     expect(
       screen.getByTestId("estate-body-variant-realestate-t-real_estate_land"),
     ).toBeInTheDocument();
-    // 토지는 임대보증금 input 미노출 — "임대보증금 (세입자 있는 경우)" 라벨 부재
-    expect(screen.queryByText("임대보증금 (세입자 있는 경우)")).toBeNull();
+    expect(screen.getByText("임대보증금 (세입자 있는 경우)")).toBeInTheDocument();
+    expect(screen.getByText("월 임대료 (원)")).toBeInTheDocument();
   });
 
   it("real_estate_apartment → 임대보증금 input 노출 (advanced ON 또는 leaseDeposit 사전세팅) [UX3-Issue3 정정]", () => {
