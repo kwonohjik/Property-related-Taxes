@@ -6,7 +6,8 @@
  *
  * 2026-09-30 Zod↔엔진 필수 점검 2차(#16·#17·#18 + §4.3 동일인 합산 회차 존재 요구).
  */
-import { isSameDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
+import { isAggregationDonor } from "@/lib/tax-engine/gift-prior-aggregation";
+import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -29,6 +30,7 @@ import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 export type PriorRoundRequiredField =
   | "donor"
   | "farmlandReductionAmount"
+  | "sameDonorAsCurrent"
   | "giftTaxBase"
   | "computedTax"
   | "additionalGenerationSkipSurcharge";
@@ -36,6 +38,8 @@ export type PriorRoundRequiredField =
 interface PriorRoundLike {
   giftAmount: number;
   donor?: GiftDonorRelation;
+  sameDonorAsCurrent?: boolean;
+  donorDeceasedDate?: string;
   specialTreatmentType?: "startup" | "family_business";
   giftTaxBase?: number;
   computedTax?: number;
@@ -52,6 +56,8 @@ interface PriorRoundLike {
  * - §71 농지 감면 회차의 감면세액 — 없으면 조세특례제한법 §133④ 5년간 1억원 한도 누계가 0으로
  *   읽혀 금번 감면이 커진다.
  *   「감면 적용」 회차의 감면세액은 정의상 0보다 크다(`> 0`).
+ * - 관계 값만으로 사람을 구별할 수 없는 회차의 «이번 증여자와 같은 사람인가» — 비우면 같은 관계의
+ *   다른 사람 증여가 §47②로 합산된다.
  * - 동일인 합산 회차(비특례)의 과세표준 ⑤·산출세액 ⑦·(세대생략 회차) 추가 할증세액 ⑫ —
  *   상속세 및 증여세법 §58①·② 납부세액공제·한도와 §57 할증 산식에 쓰인다. **값의 존재만** 요구한다:
  *   공제 범위 안의 회차는 과세표준·산출세액·할증세액이 실제로 0이다.
@@ -59,6 +65,7 @@ interface PriorRoundLike {
 export function missingPriorRoundInputs(
   p: PriorRoundLike,
   currentDonor: GiftDonorRelation | "" | undefined,
+  giftDate: string,
 ): PriorRoundRequiredField[] {
   if (!(p.giftAmount > 0)) return [];
   if (!p.donor) return ["donor"];
@@ -66,7 +73,10 @@ export function missingPriorRoundInputs(
   if (p.farmlandReductionApplied && !((p.farmlandReductionAmount ?? 0) > 0)) {
     missing.push("farmlandReductionAmount");
   }
-  if (currentDonor && isSameDonorGroup(p.donor, currentDonor) && !p.specialTreatmentType) {
+  if (currentDonor && p.sameDonorAsCurrent === undefined && needsSameDonorAnswer(p, currentDonor, giftDate)) {
+    missing.push("sameDonorAsCurrent");
+  }
+  if (currentDonor && isAggregationDonor(p, currentDonor) && !p.specialTreatmentType) {
     if (p.giftTaxBase == null) missing.push("giftTaxBase");
     if (p.computedTax == null) missing.push("computedTax");
     if (p.wasGenerationSkip && p.additionalGenerationSkipSurcharge == null) {

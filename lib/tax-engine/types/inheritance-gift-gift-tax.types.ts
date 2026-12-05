@@ -72,6 +72,11 @@ export interface GiftTaxInput {
   applyInstallmentSplit?: boolean;
   /** 분납 희망액 (§70② "이하" 범위 — 미입력 시 최대 분납액) */
   requestedSplitAmount?: number;
+  /**
+   * 동시증여 추가 건 — 앞선 모든 같은 관계 그룹 건의 증여자와 «다른 사람».
+   * true면 §47② 병합 대신 상증령 §46①2호 안분. 부·모와 배우자 그룹에서는 무시한다.
+   */
+  isDifferentDonorFromEarlier?: boolean;
   /** 증여자가 수증자의 증여세를 대신 납부하는지 (대납 — §36 채무면제 재차증여) */
   donorPaysGiftTax?: boolean;
   /**

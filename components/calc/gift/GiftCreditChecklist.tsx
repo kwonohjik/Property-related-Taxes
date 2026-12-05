@@ -18,6 +18,7 @@ import { cn } from "@/lib/utils";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
+import { clearDifferentDonorFlags } from "@/lib/calc/gift-same-donor-answer";
 import { SimultaneousGiftCard } from "@/components/calc/gift/SimultaneousGiftCard";
 import { FilingPenaltyFraudFields } from "@/components/calc/shared/FilingPenaltyFraudFields";
 import { LatePaymentPenaltyFields } from "@/components/calc/shared/LatePaymentPenaltyFields";
@@ -486,18 +487,18 @@ export function GiftCreditChecklist({
               index={i}
               sub={sub as GiftSubFormState}
               mainDonor={form.donor}
+              earlierSubs={(form.simultaneousGiftForms ?? []).slice(0, i)}
               mainGiftDate={form.giftDate}
               onChange={(partial) => {
                 const next = [...(form.simultaneousGiftForms ?? [])];
+                const donorChanged = partial.donor !== undefined && partial.donor !== next[i].donor;
                 next[i] = { ...next[i], ...partial } as GiftSubFormState;
-                set({ simultaneousGiftForms: next });
+                // 이 건과 뒤 건의 «다른 사람» 답은 종전 증여자 기준이다
+                set({ simultaneousGiftForms: donorChanged ? clearDifferentDonorFlags(next, i) : next });
               }}
               onDelete={() => {
-                set({
-                  simultaneousGiftForms: (form.simultaneousGiftForms ?? []).filter(
-                    (_, j) => j !== i,
-                  ),
-                });
+                const rest = (form.simultaneousGiftForms ?? []).filter((_, j) => j !== i);
+                set({ simultaneousGiftForms: clearDifferentDonorFlags(rest, i) });
               }}
             />
           ))}

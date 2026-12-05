@@ -593,6 +593,8 @@ export const giftTaxInputObjectSchema = z
      * true 시 gift-tax-grossup.ts에서 고정점 수렴 계산 적용.
      */
     donorPaysGiftTax: z.boolean().optional(),
+    /** 동시증여 추가 건 — 앞선 같은 관계 건의 증여자와 다른 사람 (§47② 병합 제외) */
+    isDifferentDonorFromEarlier: z.boolean().optional(),
     /**
      * §4의2⑥ 연대납세의무 — true 시 대납이 재차증여가 아님(국세청 해석[207328]) → gross-up 미적용.
      * donorPaysGiftTax=true 이어야 유효.

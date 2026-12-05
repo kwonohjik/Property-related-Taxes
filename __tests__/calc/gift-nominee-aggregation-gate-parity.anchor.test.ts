@@ -34,6 +34,7 @@ const prior = (over: Partial<PriorGift> = {}): PriorGift => ({
   giftAmount: 100_000_000,
   giftTaxPaid: 0,
   donor: "other",
+  sameDonorAsCurrent: true,
   giftTaxBase: 100_000_000,
   computedTax: 10_000_000,
   ...over,

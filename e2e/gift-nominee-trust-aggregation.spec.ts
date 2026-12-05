@@ -40,6 +40,8 @@ async function openPrior(page: Page, row: PriorRow) {
   await expect(modal).toBeVisible();
   await fillDateAndVerify(page, ymd(row.date), { scope: modal });
   await modal.getByTestId("gift-prior-donor-select").selectOption(row.donor ?? "other");
+  // §47② 타인끼리는 사람을 구별할 수 없어 답을 요구한다 — 명의신탁 회차는 같은 실제소유자의 것
+  if ((row.donor ?? "other") === "other") await modal.getByTestId("gift-prior-same-donor-yes").check();
   await fillAndVerify(modal.getByRole("textbox", { name: "증여재산가액" }), row.amount);
   if (row.taxBase) await fillAndVerify(modal.getByTestId("gift-prior-tax-base"), row.taxBase);
   if (row.computedTax) await fillAndVerify(modal.getByTestId("gift-prior-computed-tax"), row.computedTax);

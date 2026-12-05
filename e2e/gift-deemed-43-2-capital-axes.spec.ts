@@ -103,6 +103,8 @@ test.describe("§43² 1년 합산 — 자본거래 4축", () => {
     await expect(page.getByTestId("deemed-result-value")).toContainText("600,000,000");
 
     await page.getByTestId("deemed-edit-btn").click();
+    // 재오픈한 대화상자는 한 프레임 뒤 「증여일 연도」로 초점을 옮긴다 — 그 전에 fill하면 값이 연도 칸에 들어간다.
+    await expect(page.getByTestId("deemed-detail-dialog").getByTestId("deemed-gift-date").getByLabel("연도")).toBeFocused();
     await page.getByTestId("mrg-over-prior-0").fill("100000000");
     await closeDetail(page);
     await page.getByTestId("deemed-calc-btn").click();

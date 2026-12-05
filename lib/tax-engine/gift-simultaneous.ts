@@ -10,7 +10,7 @@
  *   상증법 §69     : 신고세액공제 3%
  *
  * 알고리즘:
- *   STEP 1: 동일인 합산 가드 (getDonorGroup 일치 → 병합 + 경고)
+ *   STEP 1: 동일인 합산 가드 (getDonorGroup 일치 → 병합 + 경고. «다른 사람»이라고 답한 건은 제외)
  *   STEP 2 PASS1: 각 건 calcGiftTax (simultaneousGifts 미주입) → netCurrentGiftValue 취득
  *   STEP 2 PASS2: §53 같은 호(증여일 기준 — 2014.1.1. 전은 직계존·비속이 한 호) 피어의 합산 후
  *     과세가액(aggregatedGiftValue)을 simultaneousGifts에 주입 후 재계산
@@ -24,6 +24,7 @@
 import type { GiftTaxInput, GiftTaxResult } from "./types/inheritance-gift.types";
 import type { GiftTaxEngineOptions } from "./gift-tax";
 import { calcGiftTax } from "./gift-tax";
+import { canBeDifferentPerson } from "./gift-prior-aggregation";
 import { getDonorGroup } from "./gift-prior-aggregation";
 import { isSameDeductionClause } from "./deductions/gift-deductions";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
@@ -206,8 +207,12 @@ function mergeSameDonorGroupGifts(gifts: GiftTaxInput[]): MergeResult {
   const groupOrder: string[] = [];
   const groupBuckets = new Map<string, GiftTaxInput[]>();
 
-  for (const gift of gifts) {
-    const group = getDonorGroup(gift.donor);
+  for (const [index, gift] of gifts.entries()) {
+    let group: string = getDonorGroup(gift.donor);
+    // 앞선 같은 그룹 건과 «다른 사람»이라고 답한 건은 따로 계산한다(§46①2호 안분 대상)
+    if (groupBuckets.has(group) && gift.isDifferentDonorFromEarlier === true && canBeDifferentPerson(gift.donor)) {
+      group = `${group}#${index}`;
+    }
     if (!groupBuckets.has(group)) {
       groupBuckets.set(group, []);
       groupOrder.push(group);
