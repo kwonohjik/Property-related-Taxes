@@ -44,6 +44,8 @@ test("§41의3 교재 사례(2) — 월수 산식 자동계산 27,000 → 증여
   await expect(result.getByRole("row").filter({ hasText: "1주당 기업가치 실질증가이익" })).toContainText("27,000");
   await expect(result.getByRole("row").filter({ hasText: "1주당 이익" })).toContainText("13,000");
   await expect(result.getByRole("row").filter({ hasText: "기준금액" })).toContainText("300,000,000");
+  // V-13 0단계 — 당초 증여 가산 정산 고지(세액 변화 없음)
+  await expect(page.getByTestId("listing-settlement-notice")).toContainText("당초 증여세 과세가액에 더해 다시 계산");
 });
 
 // 나누어떨어지지 않는 합계 — 월평균을 먼저 절사하지 않는다(31,000 ÷ 30 × 27 = 27,900). 화면 미리보기와 결과가 같아야 한다.

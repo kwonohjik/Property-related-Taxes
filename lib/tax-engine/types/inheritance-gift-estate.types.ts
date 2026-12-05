@@ -730,7 +730,8 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    */
   isStatutoryFormulaValue?: boolean;
   /**
-   * 증여이익 계산기에서 이관된 항목의 **출처**(#100 · 계획서 R12) — 표시·계산에 쓰지 않는 보존 전용.
+   * 증여이익 계산기에서 이관된 항목의 **출처**(#100 · 계획서 R12) — 계산에 쓰지 않는다. 표시 소비자는 `type`만 본다:
+   * 결과 화면 상장이익 정산 고지(`hasListingGainTransferredItem`, `type === "listing_gain"`).
    *
    * 「상증령」§29②1호처럼 (가 − 나) × 다의 **곱**인 산식은 인자가 달라도 금액이 같을 수 있다.
    * 금액만 실으면 사실관계가 다른 두 건의 증여세 이력이 contentHash로 1건에 합쳐졌다.
@@ -738,7 +739,7 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    *
    * ⚠️ `sourceCalculationId`만으로는 해시가 갈리지 않는다 — `content-hash.ts` `VOLATILE_ID_KEY`가 `…Id` 값을 토큰화한다.
    * ⚠️ 이관 후 사용자가 금액을 고치면 `input`과 금액이 어긋난다. 소비자를 만들 때는 이 금액을
-   *    재산정해 대조할 것(현재 소비자 없음). Zod는 이 키를 모르므로 서버 엔진에는 닿지 않는다.
+   *    재산정해 대조할 것(`input` 소비자는 현재 없음). Zod는 이 키를 모르므로 서버 엔진에는 닿지 않는다.
    */
   deemedSource?: {
     type: string;
