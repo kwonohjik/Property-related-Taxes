@@ -9,7 +9,7 @@
  *   - 소재지 (AddressSearch — fishing 분기 시 "선적지·어장 연안 검색" 라벨)
  *   - 시가 · 감정평가액
  *   - 보충적 평가 (StandardPriceInput — 자동조회 + 단가 local state)
- *   - 임대보증금 (apartment·building만 노출, land 미노출)
+ *   - 임대보증금·월 임대료 (토지·건물·아파트 공통 — §61⑤는 「임대차계약이 체결된 재산」 전부. 토지 미노출[UV2-1]은 철회)
  *   - 저당권 채권액
  *   - §14 자동공제 ToggleCard (조건부)
  */
@@ -151,9 +151,6 @@ export function EstateBodyRealEstate({
       lat: latLng ? String(latLng.lat) : "",
     };
   });
-  const showLeaseDeposit =
-    cat === "real_estate_apartment" || cat === "real_estate_building";
-
   return (
     <div
       data-testid={`estate-body-variant-realestate-${item.id}`}
@@ -249,10 +246,9 @@ export function EstateBodyRealEstate({
       <CollateralLeaseFields
         item={item}
         set={set}
-        showLeaseDeposit={showLeaseDeposit}
         showCollateralDeductToggle={showCollateralDeductToggle}
-        // §23의2는 «주택»을 요구한다 — 임대보증금 노출축(apartment||building, 실질은
-        // 「land가 아님」)을 재사용하면 상업용 건물 카드에도 토글이 열린다. 하류에는
+        // §23의2는 «주택»을 요구한다 — 임대보증금 노출축(부동산 3종 공통)을
+        // 재사용하면 상업용 건물·토지 카드에도 토글이 열린다. 하류에는
         // 카테고리 필터가 전혀 없어(inheritance-deduction-suggest·validate) 그대로 최대
         // 6억 공제가 도출된다. 저장소 카테고리 정의상 「주택」은 apartment뿐이다. (IG-043)
         showCohabitToggle={cat === "real_estate_apartment" && mode === "inheritance"}
@@ -281,7 +277,6 @@ export function EstateBodyRealEstate({
 interface RealEstateAdvancedFieldsProps {
   item: EstateItem;
   set: (patch: Partial<EstateItem>) => void;
-  showLeaseDeposit: boolean;
   showCollateralDeductToggle: boolean;
   /** §23의2 동거주택 체크 노출 — «주택»(apartment)에만. 상업용 건물(building)은 대상이 아니다. */
   showCohabitToggle: boolean;
@@ -300,7 +295,6 @@ interface RealEstateAdvancedFieldsProps {
 function CollateralLeaseFields({
   item,
   set,
-  showLeaseDeposit,
   showCollateralDeductToggle,
   showCohabitToggle,
   hasCohabitantChild,
@@ -337,49 +331,45 @@ function CollateralLeaseFields({
       checked={open}
       onCheckedChange={setOpen}
     >
-      {/* 임대보증금 (apartment·building만 — land 미노출 [UV2-1]) */}
-      {showLeaseDeposit && (
-        <FieldCard
+      {/* 임대보증금 — 부동산 3종 공통(§61⑤ 「임대차계약이 체결된 재산」에 토지 포함) */}
+      <FieldCard
+        label="임대보증금 (세입자 있는 경우)"
+        unit="원"
+        hint={
+          mode === "gift"
+            ? "§66 임대료환산 평가 하한에 사용됩니다. §47① 수증자 채무인수 차감은 아래 별도 입력란에 입력하세요."
+            : "평가액에서 차감됨"
+        }
+      >
+        <CurrencyInput
           label="임대보증금 (세입자 있는 경우)"
-          unit="원"
-          hint={
-            mode === "gift"
-              ? "§66 임대료환산 평가 하한에 사용됩니다. §47① 수증자 채무인수 차감은 아래 별도 입력란에 입력하세요."
-              : "평가액에서 차감됨"
-          }
-        >
-          <CurrencyInput
-            label="임대보증금 (세입자 있는 경우)"
-            value={item.leaseDeposit != null ? String(item.leaseDeposit) : ""}
-            onChange={(v) => set({ leaseDeposit: parseAmount(v) || undefined })}
-            hideLabel
-            hideUnit
-          />
-        </FieldCard>
-      )}
+          value={item.leaseDeposit != null ? String(item.leaseDeposit) : ""}
+          onChange={(v) => set({ leaseDeposit: parseAmount(v) || undefined })}
+          hideLabel
+          hideUnit
+        />
+      </FieldCard>
 
-      {/* 월 임대료 (§61⑤ 임대료환산 — 주택만, D-UI1) */}
-      {showLeaseDeposit && (
-        <FieldCard
+      {/* 월 임대료 (§61⑤ 임대료환산 — 부동산 3종 공통) */}
+      <FieldCard
+        label="월 임대료 (원)"
+        unit="원"
+        badge={<LawArticleModal legalBasis="상증법 §61" label="§61⑤" />}
+        hint={
+          <>
+            임대 부동산 §61⑤ — <Frac top="월세 × 12" bottom="12%" /> + 임대보증금이
+            보충평가(공시지가)보다 크면 평가액으로 채택
+          </>
+        }
+      >
+        <CurrencyInput
           label="월 임대료 (원)"
-          unit="원"
-          badge={<LawArticleModal legalBasis="상증법 §61" label="§61⑤" />}
-          hint={
-            <>
-              임대 부동산 §61⑤ — <Frac top="월세 × 12" bottom="12%" /> + 임대보증금이
-              보충평가(공시지가)보다 크면 평가액으로 채택
-            </>
-          }
-        >
-          <CurrencyInput
-            label="월 임대료 (원)"
-            value={item.monthlyRent != null ? String(item.monthlyRent) : ""}
-            onChange={(v) => set({ monthlyRent: parseAmount(v) || undefined })}
-            hideLabel
-            hideUnit
-          />
-        </FieldCard>
-      )}
+          value={item.monthlyRent != null ? String(item.monthlyRent) : ""}
+          onChange={(v) => set({ monthlyRent: parseAmount(v) || undefined })}
+          hideLabel
+          hideUnit
+        />
+      </FieldCard>
 
       {/* 저당권 */}
       <FieldCard

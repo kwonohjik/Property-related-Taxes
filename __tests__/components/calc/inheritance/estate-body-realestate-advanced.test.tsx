@@ -198,7 +198,7 @@ describe("[VAC·CL] EstateBodyRealEstate 평가 아코디언 + 보충적 평가�
     ).not.toBeNull();
   });
 
-  it("VAC-3b: 담보·임대 ON + land → 임대보증금 비노출 (D-UI1)", () => {
+  it("VAC-3b: 담보·임대 ON + land → 임대보증금 노출 (§61⑤ — D-UI1 토지 비노출 철회)", () => {
     render(
       <EstateBodyRealEstate
         item={makeRealEstateItem({
@@ -210,7 +210,7 @@ describe("[VAC·CL] EstateBodyRealEstate 평가 아코디언 + 보충적 평가�
         mode="inheritance"
       />,
     );
-    expect(screen.queryByText(/임대보증금 \(세입자 있는 경우\)/)).toBeNull();
+    expect(screen.queryByText(/임대보증금 \(세입자 있는 경우\)/)).not.toBeNull();
   });
 
   it("CL-1: 담보·임대 ON + showCollateralDeductToggle=true → §14 토글 노출", () => {
@@ -253,7 +253,7 @@ describe("[VAC·CL] EstateBodyRealEstate 평가 아코디언 + 보충적 평가�
     expect(screen.queryByText(/월 임대료/)).not.toBeNull();
   });
 
-  it("CL-4: 담보·임대 ON + land → 월 임대료 칸 비노출 (주택 한정 D-UI1)", () => {
+  it("CL-4: 담보·임대 ON + land → 월 임대료 칸 노출 (§61⑤ — D-UI1 주택 한정 철회)", () => {
     render(
       <EstateBodyRealEstate
         item={makeRealEstateItem({
@@ -265,7 +265,7 @@ describe("[VAC·CL] EstateBodyRealEstate 평가 아코디언 + 보충적 평가�
         mode="inheritance"
       />,
     );
-    expect(screen.queryByText(/월 임대료/)).toBeNull();
+    expect(screen.queryByText(/월 임대료/)).not.toBeNull();
   });
 
   it("CL-5: 담보·임대 ON + land → 신용보증기관 보증액 칸 노출 (§63②)", () => {
