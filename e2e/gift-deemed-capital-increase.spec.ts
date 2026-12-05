@@ -269,6 +269,8 @@ test.describe("§39 증자 이익 cap-table", () => {
 
     // ② 액면가액 합계 입력(각 5,000,000 < 3억) → 소액주주 2명 ⇒ 1인 의제로 **1행**
     await page.getByTestId("deemed-edit-btn").click();
+    // 재오픈한 대화상자는 한 프레임 뒤 「증여일 연도」로 초점을 옮긴다 — 그 전에 fill하면 값이 연도 칸에 들어간다.
+    await expect(page.getByTestId("deemed-detail-dialog").getByTestId("deemed-gift-date").getByLabel("연도")).toBeFocused();
     await page.getByTestId("ci-alloc-face-1").fill("5000000");
     await page.getByTestId("ci-alloc-face-2").fill("5000000");
     await page.getByTestId("deemed-detail-confirm").click();
