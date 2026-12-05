@@ -331,7 +331,15 @@ export const GIFT = {
   LISTING_GAIN_MARKET: "상증령 §31의3②",
   /** 상증법 §68① 단서 — §41의3·§41의5 정산 신고기한 = 정산기준일이 속하는 달의 말일부터 3개월 */
   LISTING_GAIN_SETTLEMENT_FILING: "상증법 §68① 단서",
+  /** 상증법 §41의3② — 취득 경로(1호 최대주주등으로부터 증여·유상취득 / 2호 3년 이내 증여받은 재산으로 취득) */
+  LISTING_GAIN_ROUTE: "상증법 §41의3②",
+  /** 상증법 §41의3④ — 정산·환급(단서: 증여받은 때에 납부한 당초의 증여세액 환급) */
+  LISTING_GAIN_SETTLEMENT: "상증법 §41의3④",
   MERGER_LISTING_GAIN: "상증법 §41의5",
+  /** 상증법 §41의5① — 합병상장이익 요건(1~3호 경로 · 특수관계에 있는 주권상장법인과 합병) */
+  MERGER_LISTING_GAIN_REQUIREMENT: "상증법 §41의5①",
+  /** 상증령 §31의5③ — 합병 상대 「특수관계에 있는 주권상장법인」 */
+  MERGER_LISTING_GAIN_COUNTERPART: "상증령 §31의5③",
   /** 상증법 §41의5② — §41의3③~⑨ 준용(「상장일」→「합병등기일」) — 합병상장이익 정산·환급의 근거 */
   MERGER_LISTING_GAIN_SETTLEMENT: "상증법 §41의5②",
   PROPERTY_SERVICE_USE: "상증법 §42",

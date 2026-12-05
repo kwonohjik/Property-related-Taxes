@@ -1,14 +1,16 @@
 "use client";
 
 /**
- * §41의3·§41의5 요건 판정표(S1) — 엔진 `listingGainJudgment` echo만 읽는다(화면이 다시 판정하지 않는다).
+ * §41의3·§41의5 요건 판정표(S1 기간·시장 · S2 관계·경로·합병 상대) — 엔진 `listingGainJudgment` echo만 읽는다(화면이 다시 판정하지 않는다).
  * 판정 날짜 없이 계산한 이력(echo 없음)에는 아무것도 그리지 않는다.
  */
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { MARKET_LABEL } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
+import { ROUTE_LABEL } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import { getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import type { JudgeFact } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
+import type { ListingGainJudgment } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import type { DeemedGiftResult } from "@/lib/tax-engine/gift-deemed/types";
 
 const FACT_LABEL: Record<JudgeFact, string> = {
@@ -24,11 +26,22 @@ const SETTLEMENT_KIND: Record<"death" | "gift" | "transfer", string> = {
   transfer: "양도일",
 };
 
+function routeText(j: ListingGainJudgment): string {
+  const r = j.route;
+  if (!r.selected) return "";
+  const parts = [ROUTE_LABEL[r.selected]];
+  if (r.resolved && r.resolved !== r.selected) parts.push(`→ 판 사람이 최대주주등이라 ${ROUTE_LABEL[r.resolved]}로 판정`);
+  if (r.fundWithin3y)
+    parts.push(`자금 증여일부터 3년이 되는 날 ${r.fundWithin3y.deadline} — ${FACT_LABEL[r.fundWithin3y.fact]}`);
+  return parts.join(" · ");
+}
+
 export function ListingGainJudgmentSection({ result }: { result: DeemedGiftResult }) {
   const j = result.listingGainJudgment;
   if (!j) return null;
   const eventLabel = j.eventType === "merger" ? "합병등기일" : "상장일";
-  const tone = j.eraBlocked ? "amber" : j.verdict === "not_established" ? "rose" : "emerald";
+  const tone = j.eraBlocked || j.confirmation ? "amber" : j.verdict === "not_established" ? "rose" : "emerald";
+  const unknown = j.unknown ?? []; // S1 이력 echo에는 없다
 
   const rows: Array<{ label: string; value: string; fact?: JudgeFact; testId: string }> = [
     {
@@ -47,12 +60,39 @@ export function ListingGainJudgmentSection({ result }: { result: DeemedGiftResul
           },
         ]
       : []),
-    {
-      label: "최대주주등의 특수관계인 · 취득 경로",
-      value: "입력받지 않아 판정하지 않았습니다 — 요건 충족을 확인하세요",
-      fact: "not_judged",
-      testId: "lg-judge-relation",
-    },
+    ...(j.relation.fact === "not_judged"
+      ? [
+          {
+            label: "최대주주등의 특수관계인 · 취득 경로",
+            value: "입력받지 않아 판정하지 않았습니다 — 요건 충족을 확인하세요",
+            fact: "not_judged" as const,
+            testId: "lg-judge-relation",
+          },
+        ]
+      : [
+          {
+            label: "최대주주등의 특수관계인",
+            value: "주식을 받은(취득한) 사람",
+            fact: j.relation.fact,
+            testId: "lg-judge-relation",
+          },
+          {
+            label: "취득 경로",
+            value: routeText(j),
+            fact: j.route.fact,
+            testId: "lg-judge-route",
+          },
+          ...(j.mergerCounterpart
+            ? [
+                {
+                  label: "합병 상대",
+                  value: `특수관계에 있는 주권상장법인 (${GIFT.MERGER_LISTING_GAIN_COUNTERPART})`,
+                  fact: j.mergerCounterpart.fact,
+                  testId: "lg-judge-counterpart",
+                },
+              ]
+            : []),
+        ]),
     {
       label: "정산기준일",
       value:
@@ -92,8 +132,19 @@ export function ListingGainJudgmentSection({ result }: { result: DeemedGiftResul
             <p className="mt-2 text-xs" data-testid="lg-judge-verdict">
               {j.verdict === "not_established"
                 ? `요건 불충족 — ${j.unmet.join(" / ")}. 상장이익 증여세를 과세하지 않고 환급도 하지 않습니다(§41의3④는 제1항에 따른 이익을 얻은 자가 대상).`
-                : "기간·시장 요건은 충족합니다. 최대주주등의 특수관계인 여부와 취득 경로는 판정하지 않았습니다."}
+                : j.verdict === "established"
+                  ? "요건을 모두 충족합니다."
+                  : j.verdict === "undetermined"
+                    ? `「모름」으로 답한 사실이 있습니다 — ${unknown.join(", ")}.`
+                    : "기간·시장 요건은 충족합니다. 최대주주등의 특수관계인 여부와 취득 경로는 판정하지 않았습니다."}
             </p>
+            {j.confirmation && (
+              <p className="mt-1 text-xs font-medium text-amber-800 dark:text-amber-200" data-testid="lg-judge-confirmation">
+                {j.confirmation === "taxation_kept"
+                  ? "확인 필요 — 위 사실 중 하나라도 충족되지 않으면 상장이익 증여세가 과세되지 않습니다. 이 계산은 과세로 두었습니다."
+                  : "확인 필요 — 위 사실이 모두 충족되면 평가손실 환급 대상입니다. 이 계산은 환급을 보류했습니다."}
+              </p>
+            )}
           </>
         )}
       </ToneCard>

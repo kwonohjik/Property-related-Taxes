@@ -36,4 +36,43 @@ describe("ListingGainJudgmentSection", () => {
     expect(screen.getByTestId("lg-judge-era").textContent).toContain("구 상증령 §31의6");
     expect(screen.queryByTestId("lg-judge-period")).toBeNull();
   });
+  const S2 = { acquisitionDate: "2022-03-10", eventDate: "2024-06-03", relatedToMajor: "yes", sourceIsMajor: "yes" } as const;
+  it("[LS-5] S2 충족 — 관계·경로(재분류)·합병 상대 행 · 요건 모두 충족", () => {
+    show(
+      calcListingGainGift({
+        ...T,
+        ...S2,
+        eventType: "merger",
+        acquisitionRoute: "fund_gift",
+        fundGiftDate: "2019-03-10",
+        sellerIsMajor: "yes",
+        mergerCounterpartRelated: "yes",
+      }),
+    );
+    expect(screen.getByTestId("lg-judge-relation").textContent).toContain("충족");
+    expect(screen.getByTestId("lg-judge-route").textContent).toContain("최대주주등으로부터 유상으로 취득 (1호)로 판정");
+    expect(screen.getByTestId("lg-judge-counterpart").textContent).toContain("상증령 §31의5③");
+    expect(screen.getByTestId("lg-judge-verdict").textContent).toContain("요건을 모두 충족합니다");
+    expect(screen.queryByTestId("lg-judge-confirmation")).toBeNull();
+  });
+  it("[LS-6] 관계 모름 + 과세 → 과세 유지 고지", () => {
+    show(calcListingGainGift({ ...T, ...S2, listedMarket: "kospi", acquisitionRoute: "gift_from_major", relatedToMajor: "unknown" }));
+    expect(screen.getByTestId("lg-judge-relation").textContent).toContain("확인 필요");
+    expect(screen.getByTestId("lg-judge-verdict").textContent).toContain("특수관계인인지");
+    expect(screen.getByTestId("lg-judge-confirmation").textContent).toContain("과세로 두었습니다");
+  });
+  it("[LS-7] 2호 3년 밖 → 경로 불충족 · 3년 기한 표시", () => {
+    show(
+      calcListingGainGift({
+        ...T,
+        ...S2,
+        listedMarket: "kospi",
+        acquisitionRoute: "fund_gift",
+        fundGiftDate: "2019-03-09",
+        sellerIsMajor: "no",
+      }),
+    );
+    expect(screen.getByTestId("lg-judge-route").textContent).toContain("2022-03-09 — 불충족");
+    expect(screen.getByTestId("lg-judge-verdict").textContent).toContain("소급하여 3년 이내");
+  });
 });

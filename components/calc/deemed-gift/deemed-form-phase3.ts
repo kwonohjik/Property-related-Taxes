@@ -84,6 +84,17 @@ export interface DeemedPhase3Fields {
   lgListedMarket: "" | "kospi" | "kosdaq" | "konex";
   /** 정산기준일 사유 — three_months = 상장일부터 3개월 안에 사망·증여·양도 없음 */
   lgSettlementKind: "" | "three_months" | "death" | "gift" | "transfer";
+  // 요건 판정(S2) — 관계·취득 경로. 어떤 칸을 묻는지는 엔진 `listingRequiredFacts`가 정한다
+  /** 취득 경로 — §41의3②1·2호 · §41의5①3호(merger만) */
+  lgAcqRoute: "" | "gift_from_major" | "purchase_from_major" | "fund_gift" | "fund_gift_other_corp";
+  /** 자금(증여받은 재산)을 증여받은 날 — 2·3호 */
+  lgFundGiftDate: string;
+  lgRelatedToMajor: "" | "yes" | "no" | "unknown";
+  lgSourceIsMajor: "" | "yes" | "no" | "unknown";
+  lgSellerIsMajor: "" | "yes" | "no" | "unknown";
+  lgOtherCorpHeld: "" | "yes" | "no" | "unknown";
+  lgBecomesMajor: "" | "yes" | "no" | "unknown";
+  lgMergerCounterpart: "" | "yes" | "no" | "unknown";
   // 재산사용·용역 §42
   psuSubType: "free_use" | "low_price" | "high_price";
   psuMarketValue: string;
@@ -246,6 +257,14 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   lgEventDate: "",
   lgListedMarket: "",
   lgSettlementKind: "",
+  lgAcqRoute: "",
+  lgFundGiftDate: "",
+  lgRelatedToMajor: "",
+  lgSourceIsMajor: "",
+  lgSellerIsMajor: "",
+  lgOtherCorpHeld: "",
+  lgBecomesMajor: "",
+  lgMergerCounterpart: "",
   psuSubType: "free_use",
   psuMarketValue: "",
   psuConsideration: "",

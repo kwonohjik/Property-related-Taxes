@@ -19,6 +19,9 @@ import { mergerMajorFaceValueMessage } from "./gift-deemed-required-gates";
 import { mergerUnderRatioValid } from "./gift-deemed-required-gates";
 import { MERGER_UNDER_RATIO_MESSAGE } from "./gift-deemed-required-gates";
 import { listingGainDateError } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
+import { isFundRoute } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
+import { listingRequiredFacts } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
+import { LISTING_FACT_BLANK_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import {
   bondNeedsConversionInputs,
   convertibleStockNeedsRatioInputs,
@@ -282,8 +285,22 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
       if ((data.eventType ?? "listing") === "listing")
         need(data.listedMarket !== undefined, ["listedMarket"], "상장한 시장이 필요합니다 (상증령 §31의3②)");
       if (data.acquisitionDate && data.eventDate) {
-        const dateError = listingGainDateError(data.acquisitionDate, data.eventDate, data.eventType ?? "listing", data.settlementEvent);
+        const dateError = listingGainDateError(
+          data.acquisitionDate,
+          data.eventDate,
+          data.eventType ?? "listing",
+          data.settlementEvent,
+          isFundRoute(data.acquisitionRoute) ? data.fundGiftDate : undefined,
+        );
         need(dateError === undefined, ["eventDate"], dateError ?? "");
+      }
+      // 요건 판정(S2) — 경로·경로별 사실(⑧ `listingFactsBlankError`와 같은 `listingRequiredFacts`)
+      if (data.acquisitionRoute === undefined) {
+        need(false, ["acquisitionRoute"], "취득 경로가 필요합니다 (§41의3② · §41의5①)");
+      } else {
+        const keys = listingRequiredFacts(data.eventType ?? "listing", data.acquisitionRoute);
+        need(keys !== undefined, ["acquisitionRoute"], "다른 법인 주식 취득(3호)은 합병상장이익에만 있습니다 (§41의5①3호)");
+        for (const key of keys ?? []) need(!!data[key], [key], LISTING_FACT_BLANK_MESSAGE[key]);
       }
       break;
     // #32 기타

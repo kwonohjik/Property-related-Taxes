@@ -103,12 +103,33 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
     value = 0;
     refundBase = 0;
   }
-  const applied = direction === "taxation";
 
   const legalBasis = eventType === "merger" ? GIFT.MERGER_LISTING_GAIN : GIFT.LISTING_GAIN;
   const label = eventType === "merger" ? "§41의5 합병상장이익" : "§41의3 상장이익";
   // 합병상장은 §41의5②가 §41의3③~⑨를 준용하므로 정산·환급 근거에 준용 조문을 함께 적는다
   const settleRef = eventType === "merger" ? `${GIFT.MERGER_LISTING_GAIN_SETTLEMENT} 준용 §41의3④` : "§41의3④";
+
+  // S2 — 경로별 환급 규칙·「모름」 고지(D-2: 결론을 바꿀 수 있을 때만)
+  let routeReason: string | undefined;
+  let confirmation: "taxation_kept" | "refund_held" | undefined;
+  if (direction === "refund" && judgment?.refundRule && judgment.refundRule !== "allowed") {
+    routeReason =
+      judgment.refundRule === "no_original_tax"
+        ? `유상으로 취득한 주식 — 환급 대상 아님: ${GIFT.LISTING_GAIN_SETTLEMENT} 단서는 「증여받은 때에 납부한 당초의 증여세액」을 돌려주는데 유상취득분은 당초 증여세가 없음(서울고법 2015누60848)`
+        : `환급 보류 — 확인 필요: 증여받은 재산으로 취득한 주식은 비교 기준이 「그 증여받은 재산에 대한 증여세 과세가액」(${GIFT.LISTING_GAIN_SETTLEMENT} 괄호)이라 입력한 1주당 취득가액으로 차액을 계산할 수 없음`;
+  } else if (direction === "refund" && judgment?.verdict === "undetermined") {
+    confirmation = "refund_held";
+    routeReason = `환급 보류 — 확인 필요: ${judgment.unknown.join(", ")} (모두 충족이면 ${settleRef} 단서 환급 대상)`;
+  } else if (direction === "taxation" && judgment?.verdict === "undetermined") {
+    confirmation = "taxation_kept";
+  }
+  if (routeReason) {
+    direction = "none";
+    refundBase = 0;
+    refundTaxEstimate = undefined;
+  }
+  const applied = direction === "taxation";
+
   const breakdown: CalculationStep[] = [
     { label: "정산기준일 1주당 평가가액", amount: settlementPerSharePrice, lawRef: legalBasis },
     ...(settlementSurcharge
@@ -163,6 +184,8 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
         ? undefined
         : notEstablished
           ? `요건 불충족 — ${(judgment?.unmet ?? []).join(" / ")}`
+          : routeReason
+          ? routeReason
           : totalGain < 0 && -totalGain >= threshold && !belowAcqValue
           ? `정산기준일 가액이 당초 증여세 과세가액 이상이어서 환급 요건 불충족 (${settleRef} 단서: 가액이 당초 과세가액보다 적은 경우)`
           : "이익·손실이 기준금액(차감가액합 30%·3억 중 적은 금액) 미만",
@@ -172,6 +195,6 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
     direction,
     refundBase,
     ...(refundTaxEstimate !== undefined ? { refundTaxEstimate } : {}),
-    ...(judgment ? { listingGainJudgment: judgment } : {}),
+    ...(judgment ? { listingGainJudgment: confirmation ? { ...judgment, confirmation } : judgment } : {}),
   };
 }

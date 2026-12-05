@@ -216,6 +216,27 @@ export interface ListingGainInput {
   listedMarket?: "kospi" | "kosdaq" | "konex";
   /** §41의3③ 괄호 — 상장일(합병등기일)부터 3개월 이내 보유자의 사망·증여·양도. 있으면 그날이 정산기준일 */
   settlementEvent?: { kind: "death" | "gift" | "transfer"; date: string };
+
+  // ── 요건 판정 (S2) — 관계·취득 경로. `acquisitionRoute`가 없으면 관계·경로는 판정하지 않는다(S1과 같음) ──
+  /**
+   * 취득 경로 — §41의3②1호(최대주주등으로부터 증여 / 유상취득) · 2호(증여받은 재산으로 최대주주등이 아닌 자로부터 취득)
+   * · §41의5①3호(증여받은 재산으로 다른 법인 주식 취득 → 그 다른 법인의 최대주주등이 됨, merger만)
+   */
+  acquisitionRoute?: "gift_from_major" | "purchase_from_major" | "fund_gift" | "fund_gift_other_corp";
+  /** 자금(증여받은 재산)을 증여받은 날 — fund_* 경로. §41의3②2호 괄호 「소급하여 3년 이내」 */
+  fundGiftDate?: string;
+  /** 취득자가 최대주주등의 특수관계인인가 (§41의3① · §41의5①) */
+  relatedToMajor?: "yes" | "no" | "unknown";
+  /** 1호: 증여자·양도자가 최대주주등인가 / 2호·3호: 자금을 증여한 사람이 최대주주등인가 */
+  sourceIsMajor?: "yes" | "no" | "unknown";
+  /** 2호·3호: 주식을 판 사람이 최대주주등인가 — yes면 1호 유상취득으로 판정한다 */
+  sellerIsMajor?: "yes" | "no" | "unknown";
+  /** §41의5①3호: 최대주주등이 그 다른 법인의 주식등을 보유하고 있었는가 */
+  otherCorpHeldByMajor?: "yes" | "no" | "unknown";
+  /** §41의5①3호: 최대주주등과 그의 특수관계인이 보유한 주식등을 합하여 그 다른 법인의 최대주주등이 되었는가 */
+  becomesMajorOfOtherCorp?: "yes" | "no" | "unknown";
+  /** merger: 합병 상대가 령 §31의5③의 특수관계에 있는 주권상장법인인가 */
+  mergerCounterpartRelated?: "yes" | "no" | "unknown";
 }
 
 /** §42 재산사용·용역제공 */
