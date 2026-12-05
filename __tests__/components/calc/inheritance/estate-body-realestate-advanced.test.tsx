@@ -213,6 +213,19 @@ describe("[VAC·CL] EstateBodyRealEstate 평가 아코디언 + 보충적 평가�
     expect(screen.queryByText(/임대보증금 \(세입자 있는 경우\)/)).not.toBeNull();
   });
 
+  it("VAC-3c: 상속 모드 임대보증금 안내 — 환산가액·담보채권액 가산, 「차감」 아님(§61⑤·§66)", () => {
+    render(
+      <EstateBodyRealEstate
+        item={makeRealEstateItem({ category: "real_estate_land", mortgageAmount: 500_000 })}
+        onUpdate={vi.fn()}
+        showCollateralDeductToggle={false}
+        mode="inheritance"
+      />,
+    );
+    expect(screen.queryByText(/§61⑤ 임대료환산가액과 §66 담보채권액에 더해집니다/)).not.toBeNull();
+    expect(screen.queryByText("평가액에서 차감됨")).toBeNull();
+  });
+
   it("CL-1: 담보·임대 ON + showCollateralDeductToggle=true → §14 토글 노출", () => {
     render(
       <EstateBodyRealEstate
