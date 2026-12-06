@@ -60,8 +60,8 @@ export interface DeductionSuggestion {
  * 우선순위:
  *   1. marketValue (시가 직접 입력 — AN-2 보존: 명시값이 있으면 항상 우선)
  *   2. appraisedValue (감정평가액)
- *   3. standardPrice (기준시가)
- *   4. 주식 카테고리(listed_stock·unlisted_stock): computeStockValuation(item) fallback
+ *   3. 주식 카테고리(listed_stock·unlisted_stock): computeStockValuation(item) — 주식은 standardPrice를 쓰지 않는다(§63)
+ *   4. standardPrice (기준시가 — 주식 외)
  *      — 상장 avg×shares / 비상장 V2 evaluateUnlistedStockV2 / V1 calcUnlistedStockPerShareValue
  *   5. 0 (도출 불가)
  *
