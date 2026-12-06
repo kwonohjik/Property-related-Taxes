@@ -15,7 +15,9 @@ import { resolveArticle89Clause2 } from "./transfer-tax-89-2-exclusion";
 import { clause2BlocksSurchargeDeeming, clause2SurchargeDeemed } from "./transfer-tax-89-2-consequences";
 import {
   judgeRentalHousingEligibility,
+  judgeRentalHousingUnmet,
   rentalUnitsToRestore,
+  rosterCountsRentalUnits,
   surchargeDeemingHouseCount,
 } from "./transfer-tax-rental-housing-judge";
 import { rentalCardSurchargeRows } from "./rental-card-surcharge-rows";
@@ -78,7 +80,7 @@ export function resolveSurchargeDeemedOneHouseDetail(
    * 종전에는 임대주택을 뺀 수로 §155①②·조특법 의제를 세워 중과를 배제했다 — 요건(호별·거주)을 못 갖췄거나 3중첩이라 비과세는 거둬도
    * 중과 배제는 남았다(STEP 0.5가 STEP 0.96·D12 회수보다 먼저 돌아 두 철회가 닿지 않았다). 영 §155⑳은 요건을 충족한 때만 「1개의 주택을
    * 소유하고 있는 것으로 보아」이므로 불성립이면 임대주택도 주택이고 §155①·②의 「1주택」이 서지 않는다(조심 2021서1571).
-   * 중과 주택 수 자체는 STEP 0.5가 카드 행을 명부에 더해 반영한다(`unmetRentalSurchargeHouses` — 결정 #20 C).
+   * 중과 주택 수 자체는 STEP 0.5가 카드 행을 명부에 더해 반영한다(`cardRentalSurchargeHouses` — 결정 #20 C).
    */
   const count = surchargeDeemingHouseCount(
     workingInput,
@@ -198,7 +200,20 @@ function qualifiesRentalResidenceDeeming(
   if (!workingInput.isOneHousehold || workingInput.isUnregistered) return false;
   if (rhe?.applyException !== true || rhe.scenario !== "A") return false;
   if (judgeRentalHousingEligibility(workingInput)?.passed !== true) return false;
-  return resolveRentalResidenceComposition(workingInput, parsedRates, generalHouseAcquisitionDate).status === "met";
+  const composition = resolveRentalResidenceComposition(workingInput, parsedRates, generalHouseAcquisitionDate);
+  if (composition.status === "met") return true;
+  /**
+   * MHS2612-MS-12 R4 ① 열기 — 명부 없음 · 세대 주택 수 1 · 카드 ≥ 1호. 카드는 임대주택을 세대 주택 수에서 뺀 채로 입력받으므로
+   * (불성립 경로 `rentalUnitsToRestore`와 같은 관례 — 1이면 거주주택만 센 값) 「그 밖의 주택」은 0이다. 구성 판정(`resolveWithoutRoster`)은
+   * 이 입력을 `others < 0`으로 읽어 판정 보류를 내므로, 그것만 중과 쪽 술어에서 연다. 비과세 STEP 2.5·판정 메뉴가 쓰는
+   * `resolveRentalResidenceComposition`은 건드리지 않는다(P-05-V15 — 비과세 값 불변).
+   */
+  return (
+    composition.status === "undetermined" &&
+    (workingInput.houses?.length ?? 0) === 0 &&
+    workingInput.householdHousingCount === 1 &&
+    (rhe.rentalUnits?.length ?? 0) >= 1
+  );
 }
 
 /**
@@ -209,37 +224,25 @@ function qualifiesRentalResidenceDeeming(
  *    적용되는 주택으로서 같은 항의 요건을 모두 충족하는 주택」)로 배제되는데(102,086,600), 명부가 없으면 같은 사실에
  *    2주택 중과(167,360,600)였다.
  *
- * 열리는 조건 — `qualifiesRentalResidenceDeeming`(§155⑳ 요건 판정 통과 + 세대 구성 `met`). 명부 없는 `met`은
- * 「세대 주택 수 = 거주주택 1 + 임대주택 카드 수」일 때만이다(`resolveRentalResidenceComposition`). 그 밖에는
+ * 열리는 조건 — `qualifiesRentalResidenceDeeming`(§155⑳ 요건 판정 통과 + 세대 구성 `met` 또는 카드 관례의 ① 열기). 그 밖에는
  * 종전대로 원시 플래그다.
  *
- * 행 구성 — 모르는 사실은 **불리한 쪽**으로 둔다(사용자 결정 2026-10-04):
- * - 양도 주택: 명부 경로 ④(`buildHousesPayload`)의 양도 행과 같은 원천(취득일 · 양도 당시 기준시가 · 법정동코드).
- * - 임대주택(카드마다 1행): 소재지·양도 당시 기준시가를 모른다 → 지역기준(REGION, 무조건 산입)으로 둔다
- *   (§167의10① 본문 괄호 1호 불산입을 주지 않는다). 영 §167의3①2호 사실(유형 매트릭스)이 없으므로 10호 판정에서
- *   빠지지 않는다. 취득일을 모른다 → 양도일로 둔다(합가 차감 단서 「혼인 후 취득」에 걸리는 쪽).
- *   이 셋은 15호(13호)가 서면 결론을 바꾸지 않는다 — 배제의 근거는 양도 주택의 의제다.
+ * 행 구성 — 양도 주택은 명부 경로 ④(`buildHousesPayload`)의 양도 행과 같은 원천(취득일 · 양도 당시 기준시가 · 법정동코드)이다.
+ * 임대주택은 카드마다 1행이고 **카드가 입력한 사실 그대로**(`rentalCardSurchargeRows` — 소재지·기준시가·등록 사실, 모르는 것은 불리한 쪽 —
+ * 사용자 결정 2026-10-04) 싣는다.
+ *
+ * MHS2612-MS-12 R4 — 종전에는 임대 행을 `officialPrice: 0`·`REGION`·`isLongTermRental`만 싣는 행으로 구성하고 「이 셋은 15호(13호)가 서면
+ * 결론을 바꾸지 않는다」고 적었다. 그것은 2021.2.17. 이후 양도에서만 맞다 — 2020.7.1. 시행본 §167의3①에는 13호·구 14호가 없어(1호뿐)
+ * 2호 판정이 갈린다. 그래서 카드의 2호 사실을 그대로 싣는다.
  */
 function noRosterRentalResidenceHouses(
   workingInput: TransferTaxInput,
   parsedRates: ParsedRates,
   generalHouseAcquisitionDate?: Date,
-): NonNullable<TransferTaxInput["houses"]> | undefined {
+): { houses: NonNullable<TransferTaxInput["houses"]>; cardRentalHouseIds: string[] } | undefined {
   if (!qualifiesRentalResidenceDeeming(workingInput, parsedRates, generalHouseAcquisitionDate)) return undefined;
-  const selling = noRosterSellingHouse(workingInput);
-  const rentals = workingInput.rentalHousingException!.rentalUnits.map((u, i) => ({
-    id: `no-roster-rental-${i + 1}`,
-    acquisitionDate: workingInput.transferDate,
-    officialPrice: 0,
-    region: "capital" as const,
-    regionCriteria: "REGION" as const,
-    isInherited: false,
-    isLongTermRental: true,
-    isApartment: u.isApartment,
-    isOfficetel: false,
-    isUnsoldHousing: false,
-  }));
-  return [selling, ...rentals];
+  const rows = rentalCardSurchargeRows(workingInput.rentalHousingException!.rentalUnits, workingInput.transferDate);
+  return { houses: [noRosterSellingHouse(workingInput), ...rows], cardRentalHouseIds: rows.map((r) => r.id) };
 }
 
 /** 명부 없는 구성의 양도 주택 행 — 명부 경로 ④(`buildHousesPayload`)의 양도 행과 같은 원천(취득일 · 양도 당시 기준시가 · 법정동코드). */
@@ -262,23 +265,34 @@ function noRosterSellingHouse(workingInput: TransferTaxInput): NonNullable<Trans
 }
 
 /**
- * §155⑳ **불성립** — 카드의 임대 호를 중과 판정 명부에 더한다(결정 #20 C · 사용자 결정 2026-10-12 A·B 모두).
+ * 카드의 임대 호를 중과 판정 주택 집합에 더한다 (MHS2612-MS-12 · MS-19 — 결정 #20 C · 사용자 결정 2026-10-12 A·B 모두).
  *
- * 불성립이면 임대주택은 그냥 주택이라 중과 주택 수에 들어간다(영 §167의3① 본문 · §167의10① 본문, 조심 2021서1571).
- * 2호 장기임대주택이면 중과 대상에서 빠지고 주택 수에는 남으며, 그것을 빼고 남은 주택이 양도 주택 하나면 10호로 배제된다 —
- * 2호 여부는 중과 술어로 판정한다(`rentalCardSurchargeRows`).
+ * 영 §167의3① 본문이 주택 수에서 빼는 것은 현행 「제1호 또는 제12호」(2020.7.1. 시행본은 「제1호」)뿐이다. 그러므로 ⑳ 성립 여부와
+ * 무관하게 카드의 임대 호는 중과 주택 수에 들어가야 한다. 그중 2호 장기임대주택인지는 카드 사실로 따로 판정하고(`rentalCardSurchargeRows`),
+ * ⑳ 성립은 ① 요소(`deemedOneHouseBy155 = long_term_rental_residence`)로만 작용한다.
  *
- * 되돌림 규칙은 비과세(STEP 0.96)·① 요소와 같은 `rentalUnitsToRestore`다(이중 계상 방지):
- * - 명부가 있으면 장기임대로 표시한 행이 없을 때만 → 명부 + 카드 행.
- * - 명부가 없으면 세대 주택 수가 정확히 1일 때만 → 양도 주택 + 카드 행. 2 이상은 임대주택이 이미 들어 있는 수로 보아
- *   (결정 #20 하위 가) 종전대로 원시 플래그로 판정한다.
+ * 규칙(이중 계상 방지 조건은 모두 같은 술어 `rosterCountsRentalUnits` · 세대 주택 수 1이다):
+ * - R1 ⑳ 선언 + **불성립**(A·B) — `rentalUnitsToRestore`(비과세 STEP 0.96·① 요소와 같은 규칙).
+ * - R2 ⑳ **A** 선언 + 불성립 아님(성립 또는 판정 보류) + 1세대 + 등기 + 명부 있음 + 명부에 「장기임대」 표시 행 없음.
+ * - R3 합가 carveout 표식 `mergeRentalCarveout.cardUnits`(임대가 명부 밖인 0061 — ⑳ 선언을 걷은 입력).
+ * - R5 1세대가 **아님**(Q-4 — 중과 결론은 1세대 아님이어도 유지) + 등기 + ⑳ 선언 + 카드 호 — R1과 같은 이중 계상 규칙(A·B).
+ * B 성립에는 넣지 않는다(사용자 결정 2026-10-14 — 재제안 금지: `qualifiesRentalResidenceDeeming` 주석).
  */
-function unmetRentalSurchargeHouses(
+function cardRentalSurchargeHouses(
   workingInput: TransferTaxInput,
   parsedRates: ParsedRates,
   generalHouseAcquisitionDate: Date | undefined,
   roster: NonNullable<TransferTaxInput["houses"]> | undefined,
-): NonNullable<TransferTaxInput["houses"]> | undefined {
+): { houses: NonNullable<TransferTaxInput["houses"]>; cardRentalHouseIds: string[] } | undefined {
+  const withRows = (units: Parameters<typeof rentalCardSurchargeRows>[0]) => {
+    const rows = rentalCardSurchargeRows(units, workingInput.transferDate);
+    return { houses: [...(roster ?? [noRosterSellingHouse(workingInput)]), ...rows], cardRentalHouseIds: rows.map((r) => r.id) };
+  };
+  // R3 — 합가 carveout(임대가 명부 밖). 카드를 걷은 입력이라 R1·R2는 닿지 않는다.
+  const carveCards = workingInput.mergeRentalCarveout?.cardUnits;
+  if (carveCards && carveCards.length > 0) return withRows(carveCards);
+
+  const rhe = workingInput.rentalHousingException;
   const restore = rentalUnitsToRestore({
     effectiveInput: workingInput,
     parsedRates,
@@ -286,9 +300,29 @@ function unmetRentalSurchargeHouses(
     judgeHouseCount: workingInput.householdHousingCount,
     scenarios: ["A", "B"],
   });
-  if (!restore) return undefined;
-  const rows = rentalCardSurchargeRows(workingInput.rentalHousingException!.rentalUnits, workingInput.transferDate);
-  return [...(roster ?? [noRosterSellingHouse(workingInput)]), ...rows];
+  // R1 — 불성립(현행 유지)
+  if (restore) return withRows(rhe!.rentalUnits);
+
+  const units = rhe?.rentalUnits ?? [];
+  if (rhe?.applyException !== true || units.length === 0 || workingInput.isUnregistered) return undefined;
+  const unmet = judgeRentalHousingUnmet(workingInput, parsedRates, generalHouseAcquisitionDate);
+  // 불성립인데 R1이 이중 계상 규칙으로 막았다 — R2·R5도 같은 규칙이라 더하지 않는다.
+  if (unmet) return undefined;
+  // R2 — ⑳ A 성립·판정 보류 + 명부 있음
+  if (
+    workingInput.isOneHousehold &&
+    rhe.scenario === "A" &&
+    roster &&
+    judgeRentalHousingEligibility(workingInput) &&
+    !rosterCountsRentalUnits(workingInput)
+  ) {
+    return withRows(units);
+  }
+  // R5 — 1세대 아님(⑳ 의제가 서지 않아 임대주택은 일반 주택이다 — `judgeRentalHousingUnmet`은 1세대가 아니면 불성립으로 보지 않는다)
+  if (!workingInput.isOneHousehold && (roster ? !rosterCountsRentalUnits(workingInput) : workingInput.householdHousingCount === 1)) {
+    return withRows(units);
+  }
+  return undefined;
 }
 
 /**
@@ -414,10 +448,15 @@ export interface SurchargeHouseSet {
   rawHouses: NonNullable<TransferTaxInput["houses"]>;
   /** 명부 없는 §155①⑦·조특법 제외 의제 구성 행이 만들어졌는가 — 그렇다면 중과가 배제될 때만 결과를 쓴다(`runMultiHouseSurchargeStep`) */
   fromTwoHouseDeeming: boolean;
+  /**
+   * MHS2612-MS-12 · MS-45 — 이 집합에 더한 §155⑳ 카드 임대 호의 행 id(`임대주택 N호`). 표에는 행이 없고 설명문·요약 줄·계산기 카드가 출처를 밝힌다.
+   * 카드 호를 더하지 않았으면 없다. 혼인 차감 창(§167의3⑨)은 이 행을 「혼인 뒤 취득」 단서로 읽지 않는다(취득일이 양도일 자리값).
+   */
+  cardRentalHouseIds?: string[];
 }
 
 /**
- * STEP 0.5의 주택 집합 조립 — 명부 · §155⑳ 불성립 임대 호(`unmetRentalSurchargeHouses`) · 명부 없는 §155⑳ 거주주택
+ * STEP 0.5의 주택 집합 조립 — 명부 · §155⑳ 카드 임대 호(`cardRentalSurchargeHouses` — R1·R2·R3·R5) · 명부 없는 §155⑳ 거주주택
  * (`noRosterRentalResidenceHouses`) · §155①⑦ 의제 구성 행(`noRosterTwoHouseDeemingHouses`) · 권리 보유 1주택 세대의 양도 행
  * (`noRosterRightHolderHouses`) 순. 없으면 undefined.
  */
@@ -427,17 +466,25 @@ export function assembleSurchargeHouseSet(
   generalHouseAcquisitionDate?: Date,
 ): SurchargeHouseSet | undefined {
   const roster = workingInput.houses && workingInput.houses.length > 0 ? workingInput.houses : undefined;
-  const unmetRentalHouses = unmetRentalSurchargeHouses(workingInput, parsedRates, generalHouseAcquisitionDate, roster);
-  const rentalResidenceHouses = roster
+  const cardRental = cardRentalSurchargeHouses(workingInput, parsedRates, generalHouseAcquisitionDate, roster);
+  const rentalResidence = roster
     ? undefined
     : noRosterRentalResidenceHouses(workingInput, parsedRates, generalHouseAcquisitionDate);
+  const rentalResidenceHouses = rentalResidence?.houses;
   const twoHouseDeemingHouses =
     roster || rentalResidenceHouses
       ? undefined
       : noRosterTwoHouseDeemingHouses(workingInput, parsedRates, generalHouseAcquisitionDate);
   const rightHolderHouses =
-    roster || unmetRentalHouses || rentalResidenceHouses || twoHouseDeemingHouses ? undefined : noRosterRightHolderHouses(workingInput);
-  const rawHouses = unmetRentalHouses ?? roster ?? rentalResidenceHouses ?? twoHouseDeemingHouses ?? rightHolderHouses;
+    roster || cardRental || rentalResidenceHouses || twoHouseDeemingHouses ? undefined : noRosterRightHolderHouses(workingInput);
+  const rawHouses = cardRental?.houses ?? roster ?? rentalResidenceHouses ?? twoHouseDeemingHouses ?? rightHolderHouses;
+  const cardRentalHouseIds = cardRental?.cardRentalHouseIds ?? (roster ? undefined : rentalResidence?.cardRentalHouseIds);
   // `fromTwoHouseDeeming`은 구성 행이 **만들어졌는가**다(집합으로 쓰였는지가 아니다) — 종전 `twoHouseDeemingHouses &&` 분기 그대로.
-  return rawHouses ? { rawHouses, fromTwoHouseDeeming: !!twoHouseDeemingHouses } : undefined;
+  return rawHouses
+    ? {
+        rawHouses,
+        fromTwoHouseDeeming: !!twoHouseDeemingHouses,
+        ...(cardRentalHouseIds && cardRentalHouseIds.length > 0 ? { cardRentalHouseIds } : {}),
+      }
+    : undefined;
 }

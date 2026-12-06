@@ -202,6 +202,8 @@ export function buildMixedUseAssetInput(s: MixedUseAssetInputSources): MixedUseA
           marriageMerge: s.marriageMerge,
           parentalCareMerge: s.parentalCareMerge,
           mergedHouseholdFirstHouse: s.mergedHouseholdFirstHouse, // MHS2612-MS-09
+          // MHS2612-MS-12 — 명부 경로는 카드 임대 호 행을 더하지 않는다(겸용 `:102` 명부 있음 — 갈림이 있으면 P-05-e). 가드 키 커버리지용 명시.
+          cardRentalHouseIds: undefined,
           gracePeriod: s.gracePeriod,
           /**
            * §167의10①4호 — **비과세와 같은 정본 함수**를 태운다(2주택·해소 3년 기한 규칙을

@@ -136,6 +136,22 @@ describe("⑳ 거주주택 — 겸용을 거주주택으로", () => {
     expect(r.result.multiHouseSurcharge?.surchargeApplicable).toBe(false);
     expect(payable(r)).toBe(payable(await runCalc(form({ ...opt, rhe: null }))));
   });
+  // MHS2612-MS-12 P-05-b 겸용 `:102` probe — 명부 없음 · 세대 구성 met 경로는 R4가 REGION 행을 카드 행으로 바꾼다. 수정 전·후 같은 값(2026-06 · 13호)을 고정한다.
+  it("MX-17a (MHS2612-MS-12 R4 기준값) 명부 없음 · 주택 수 2 · 카드 1호 · 2026-06 → 주택 수 2 · 13호 배제 · 총세액 수정 전·후 같음(148,976,416 — 같은 시료 실측)", async () => {
+    const opt = { region: GANGNAM, res: R30, price: "2000000000", extra: BIG, transfer: "2026-06-01" };
+    const r = await runCalc(form({ ...opt, count: "2" }));
+    expect(r.result.multiHouseSurcharge).toMatchObject({ effectiveHouseCount: 2, rawHouseCount: 2, surchargeType: "none", surchargeApplicable: false });
+    expect(r.result.multiHouseSurcharge.exclusionReasons.map((e: { type: string }) => e.type)).toEqual(["long_term_rental_residence"]);
+    expect(payable(r)).toBe(148_976_416);
+  });
+  it("MX-17b (MHS2612-MS-12 · 겸용 형제 경로 probe) 2018.4.1.~2021.2.16. 양도(G2-03형)는 겸용 분리계산 범위 밖 — 2022.1.1. 이전 양도분은 계산하지 않는다(그래서 R4가 겸용에서 세액을 바꾸는 시기가 없다)", async () => {
+    const r = await runCalc(
+      form({ region: GANGNAM, res: { residencePeriods: [{ moveInDate: "2015-01-01", moveOutDate: "2017-07-01" }] }, price: "2000000000", extra: { ...BIG, acquisitionDate: "2015-01-01" }, transfer: "2020-08-03", count: "2" }),
+    );
+    expect(r.status).toBe(200);
+    expect(w(r)).toContain("2022.1.1 이전 양도분은 겸용주택 분리계산 범위 외입니다");
+    expect(r.result.multiHouseSurcharge).toBeUndefined();
+  });
   it("MX-18 불성립 · 카드만 · 강남 2026-06 · 거주 0 → 임대를 더한 2주택으로 판정 · 일반 주택과 같은 중과 결론", async () => {
     const opt = { region: GANGNAM, price: "2000000000", transfer: "2026-06-01" };
     const r = await runCalc(form({ ...opt, extra: BIG }));

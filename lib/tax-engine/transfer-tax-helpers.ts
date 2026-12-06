@@ -556,6 +556,7 @@ export function buildMultiHouseSurchargeDetail(
     warnings: result.warnings,
     excludedPresaleRights: result.excludedPresaleRights,
     marriageSubtractionStatus: result.marriageSubtractionStatus,
+    cardRentalHouseIds: result.cardRentalHouseIds,
     rateSurchargeStatutoryExcluded: result.rateSurchargeStatutoryExcluded,
   };
 }

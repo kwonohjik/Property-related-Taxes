@@ -103,7 +103,7 @@ function withCarryoverHoldingStart(
 
 /**
  * STEP 0.5 — houses[] + 주택 수 산정 규칙이 모두 있을 때만 정밀 중과 판정.
- * §155⑳ 불성립이면 카드의 임대 호를 명부에 더한다(`unmetRentalSurchargeHouses`). 명부가 없어도 §155⑳ 거주주택 의제(`noRosterRentalResidenceHouses`)·§155①⑦ 의제와 조특법 제외만의 1주택 의제
+ * §155⑳ 카드의 임대 호는 성립 여부와 무관하게 중과 주택 집합에 더한다(`cardRentalSurchargeHouses` R1~R5 — MHS2612-MS-12·MS-19). 명부가 없어도 §155⑳ 거주주택 의제(`noRosterRentalResidenceHouses`)·§155①⑦ 의제와 조특법 제외만의 1주택 의제
  * (확인된 조특법 제외 주택 포함 — `noRosterTwoHouseDeemingHouses`)가 서면 입력된 사실로 행을 구성해 판정한다.
  */
 export function runMultiHouseSurchargeStep(
@@ -179,6 +179,8 @@ export function runMultiHouseSurchargeStep(
       }),
       rightDeemingCitedByOldClause1: deemed?.citedByOldClause1,
       marriageMerge: workingInput.marriageMerge,
+      // MHS2612-MS-12 — 카드 임대 호 행은 혼인 차감 창의 「혼인 뒤 취득」 단서가 아니라 혼인일 현재 보유로 센다(응답이 덮는다).
+      cardRentalHouseIds: houseSet.cardRentalHouseIds,
       parentalCareMerge: workingInput.parentalCareMerge,
       // MHS2612-MS-09 — 구 §167의11①6·7호 합가 전 보유 구성(미선택은 모름 = 불성립)
       mergedHouseholdFirstHouse: workingInput.mergedHouseholdFirstHouse,
@@ -210,6 +212,10 @@ export function runMultiHouseSurchargeStep(
       sellingId,
       judge,
     );
+    // MHS2612-MS-12·MS-45 echo — 더한 카드 임대 호 id(표시 전용 · 세액 불변)
+    if (houseSet.cardRentalHouseIds) {
+      multiHouseSurchargeResult = { ...multiHouseSurchargeResult, cardRentalHouseIds: houseSet.cardRentalHouseIds };
+    }
     // 구 8호(2023.2.28. 전 양도분)는 신규 주택의 취득 경위 갈래 분리를 적용하지 않는다 — 비과세는 그 갈래로 불성립인데 8호가 성립한 경우만 알린다(결정 #43 하위 1 나).
     if (mhInput.oldClause8TemporaryTwoHouse === true && workingInput.temporaryTwoHouse?.newHouseOrigin) {
       // 짝의 1년 요건 면제와 같은 술어 — D8 상대 쪽 짝이면 A의 단서로 면제하지 않는다(J-3).

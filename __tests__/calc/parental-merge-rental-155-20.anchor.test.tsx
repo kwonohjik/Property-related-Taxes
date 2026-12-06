@@ -183,6 +183,39 @@ describe("중과 고지 — 임대를 뺀 것은 비과세 주택 수뿐", () =>
   });
 });
 
+// MHS2612-MS-19 — 임대가 명부 밖(카드만)이어도 중과 판정 주택 수에 들어간다(명부 행과 같은 결론). 카드만 시료는 임대 1호 `mergeOrigin: counterpart_side`.
+describe("MHS2612-MS-19 카드만 = 명부 행 — 중과 판정 주택 수 (0061)", () => {
+  const P4 = { officialPrice: "400000000", region: "capital", regionCode: GANGNAM, isApartment: true };
+  const rosterRows = [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", ...P4 }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, ...P4 })];
+  const cardRhe = RHE("yes", { rentalUnits: [unit({ mergeOrigin: "counterpart_side" })] });
+  const cardOnly = (o: object = {}) => form({ region: GANGNAM, transfer: "2026-06-18", houses: [rosterRows[0]], rhe: cardRhe, ...o });
+  const rosterForm = (o: object = {}) => form({ region: GANGNAM, transfer: "2026-06-18", houses: rosterRows, ...o });
+  const ev = (r: { result: { multiHouseSurchargeEvaluation?: { effectiveHouseCount: number; surchargeType: string; exclusionReasons: { type: string }[]; cardRentalHouseIds?: string[] } } }) => r.result.multiHouseSurchargeEvaluation!;
+
+  it("MR-22a ★ §154① 미충족(강남 거주 0) 2026-06 — 카드만도 3주택 이상 중과 · 명부 행과 같은 세액(수정 전 카드만 2주택 중과)", async () => {
+    const card = await runCalc(cardOnly());
+    const roster = await runCalc(rosterForm());
+    expect(ev(card)).toMatchObject({ effectiveHouseCount: 3, surchargeType: "multi_house_3plus", cardRentalHouseIds: ["임대주택 1호"] });
+    expect(ev(roster)).toMatchObject({ effectiveHouseCount: 3, surchargeType: "multi_house_3plus" });
+    expect(card.result.totalTax).toBe(roster.result.totalTax);
+    // 계산기 고지의 주택 수도 3 — 「중과 판정의 주택 수는 따로 세어 3주택으로 보고」
+    expect(w(card.result)).toContain("3주택으로 보고 중과세율을 적용했습니다");
+  });
+  it("MR-22b 합가 2020-06 · 양도 2021-09 · 취득 2019-08 — 카드만 = 명부 행 = 3주택 이상 중과(수정 전 카드만 합가 15호로 배제)", async () => {
+    const o = { transfer: "2021-09-01", merge: { ...PARENTAL, parentalCareMergeDate: "2020-06-28" } };
+    const card = await runCalc(cardOnly(o));
+    const roster = await runCalc(rosterForm(o));
+    expect(ev(card)).toMatchObject({ effectiveHouseCount: 3, surchargeType: "multi_house_3plus" });
+    expect(ev(roster)).toMatchObject({ effectiveHouseCount: 3, surchargeType: "multi_house_3plus" });
+    expect(card.result.totalTax).toBe(roster.result.totalTax);
+  });
+  it("MR-22c 역단언 — ⑳ 미선언이면 carveout이 서지 않아 카드 행이 없다", async () => {
+    const o = await runCalc(cardOnly({ rhe: null }));
+    expect(ev(o).cardRentalHouseIds).toBeUndefined();
+    expect(ev(o).effectiveHouseCount).toBe(2);
+  });
+});
+
 describe("불성립 — 현행 유지", () => {
   it("MR-8 ⑳ 미선언 → 과세 + 입력 안내(Q-3 a) · 안내는 결론을 가를 때만", async () => {
     const r = await runCalc(form({ rhe: null }));

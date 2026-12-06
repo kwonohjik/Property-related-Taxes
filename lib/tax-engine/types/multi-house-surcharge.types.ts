@@ -762,6 +762,12 @@ export interface MultiHouseSurchargeInput {
    * §156의2③·④ 또는 §156의3②·③에서 **직접**(⑦⑩⑪ 준용 아님) 섰는가(E-14f). 미제공은 `false`.
    */
   rightDeemingCitedByOldClause1?: boolean;
+  /**
+   * MHS2612-MS-12 — 이 입력의 `houses`에 STEP 0.5가 더한 §155⑳ 카드 임대 호의 행 id(`임대주택 N호`). 취득일이 양도일 자리값이라
+   * 혼인 차감 창(§167의3⑨)이 「혼인 뒤 취득」 단서로 읽지 않고 혼인일 현재 보유로 센다 — 카드 호는 「혼인한 날부터 양도일까지 새로 취득한
+   * 주택」 응답(`marriageMerge.newAcquisitionSinceMarriage`)이 덮는다(「예」·「모름」·미응답이면 응답 사유로 창이 닫힌다).
+   */
+  cardRentalHouseIds?: readonly string[];
   /** 혼인합가 정보 */
   marriageMerge?: {
     marriageDate: Date;
@@ -948,6 +954,11 @@ export interface MultiHouseSurchargeResult {
    * 세액 불변 — 설명문·계산기 카드가 같은 문장을 쓴다(`marriageSubtractionStatusSentences`).
    */
   marriageSubtractionStatus?: MarriageSubtractionStatus;
+  /**
+   * [echo] MHS2612-MS-12·MS-45 — 중과 판정 주택 집합에 STEP 0.5가 더한 §155⑳ 장기임대주택 카드의 임대 호 행 id(`임대주택 N호`).
+   * 표에는 행이 없다(입력 명부가 아니다). 설명문·요약 줄·계산기 카드가 출처를 밝히는 데 쓴다. 더한 호가 없으면 싣지 않는다. 세액 불변.
+   */
+  cardRentalHouseIds?: string[];
   /**
    * [echo] 주택 수에 산입된 조합원입주권·분양권 수 — Step 4 이후 산정값(`isPresaleRightCounted` − ⑨ 차감분) 그대로. 0이면 싣지 않는다.
    * 중과 유형이 정해진 반환(Step 7)에만 싣는다 — 신고서 ③ «주택과 조합원입주권 또는 분양권» 코드 표시 전용(R-c10-04). 세액 불변.

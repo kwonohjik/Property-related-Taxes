@@ -244,7 +244,9 @@ describe("명부 없음 · §155⑳ 거주주택 — 사실이 입력돼 있으�
   it("N-5 거주 + 임대 2 (세대 3채) → 102,086,600 (수정 전 199,997,600 — 원시 3주택 중과) = 명부 경로", async () => {
     const s = await single(form({ count: 3, units: 2 }));
     expect(s).toMatchObject({ totalTax: EXCLUDED_15, rentalApplied: true, evaluated: true });
-    expect(s.exclusions).toEqual(["long_term_rental_residence"]);
+    // MHS2612-MS-12 R4 — 명부 없는 구성의 임대 행을 카드의 2호 사실 행으로 바꿨다(종전: 사실 없는 REGION 행 → 13호/15호 ① 요소). 세액은 불변이고
+    //   배제 사유만 「양도 주택 외 남은 주택이 임대(2호)뿐」(10호 · only_one_remaining)로 바뀐다. 명부 행은 2호 사실이 없어 ① 요소 그대로다.
+    expect(s.exclusions).toEqual(["only_one_remaining"]);
     const roster = await single(form({ count: 3, units: 2, houses: [RENTAL_ROW, { ...RENTAL_ROW, id: "h5" }] }));
     expect(roster).toMatchObject({ totalTax: EXCLUDED_15, exclusions: ["long_term_rental_residence"] });
   });

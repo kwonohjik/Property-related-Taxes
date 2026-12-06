@@ -83,7 +83,7 @@ describe("MH-P3·P10 행 간이 판정의 집합과 정밀 판정 일치", () =>
 });
 
 describe("MH-P10 명부와 판정 집합이 갈리는 경우 — §155⑳ 불성립 임대 호(카드)", () => {
-  // 가목 2019 등록 · 요건 미확인 → §155⑳ 불성립 → STEP 0.5가 카드 임대 호를 명부에 더한다(`unmetRentalSurchargeHouses`).
+  // 가목 2019 등록 · 요건 미확인 → §155⑳ 불성립 → STEP 0.5가 카드 임대 호를 명부에 더한다(`cardRentalSurchargeHouses`).
   const UNIT = {
     businessRegistrationDate: new Date("2019-03-01"), rentalRegistrationDate: new Date("2019-03-01"),
     rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro",

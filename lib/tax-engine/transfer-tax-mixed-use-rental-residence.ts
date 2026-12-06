@@ -42,6 +42,8 @@ export interface MixedUseRentalResidence {
   mergeRentalRowId?: string;
   /** 명부 없음 · 불성립 카드 행처럼 명부와 다른 중과 판정 주택 집합 */
   surchargeHouses?: NonNullable<TransferTaxInput["houses"]>;
+  /** MHS2612-MS-12 — `surchargeHouses`에 더한 카드 임대 호 행 id(혼인 차감 창이 「혼인 뒤 취득」 단서로 읽지 않는다) */
+  surchargeCardRentalHouseIds?: string[];
   notices: string[];
 }
 
@@ -80,10 +82,12 @@ export function resolveMixedUseRentalResidence(asset: MixedUseAssetInput, parsed
       scenarios: ["A"],
     });
     const premise = restoreRentalUnitsToHouseCount(source, source, parsedRates, generalDate).notice;
+    const restoredSet = restore ? assembleSurchargeHouseSet(source, parsedRates, generalDate) : undefined;
     return {
       ...NONE,
       restoredUnits: restore?.units ?? 0,
-      surchargeHouses: restore ? assembleSurchargeHouseSet(source, parsedRates, generalDate)?.rawHouses : undefined,
+      surchargeHouses: restoredSet?.rawHouses,
+      surchargeCardRentalHouseIds: restoredSet?.cardRentalHouseIds,
       notices: [
         `장기임대주택 거주주택 특례(${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20})를 적용하지 않았습니다 — ${reason}`,
         ...(premise ? [premise] : []),
@@ -96,10 +100,12 @@ export function resolveMixedUseRentalResidence(asset: MixedUseAssetInput, parsed
   const applied =
     `장기임대주택 ${rhe.rentalUnits.length}호를 ${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20}에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 ` +
     `1세대1주택 비과세 요건(${TRANSFER.ONE_HOUSE_REQUIREMENT})을 적용했습니다(${MIXED_USE.HOUSE_RANGE_154_3}).`;
+  const deemedSet = roster || composition.status !== "met" ? undefined : assembleSurchargeHouseSet(source, parsedRates, generalDate);
   return {
     ...NONE,
     deemed: true,
-    surchargeHouses: roster || composition.status !== "met" ? undefined : assembleSurchargeHouseSet(source, parsedRates, generalDate)?.rawHouses,
+    surchargeHouses: deemedSet?.rawHouses,
+    surchargeCardRentalHouseIds: deemedSet?.cardRentalHouseIds,
     notices: [applied, ...notices],
   };
 }
@@ -122,6 +128,7 @@ export function withRentalResidenceSurchargeHouses(
     marriageMerge: source.marriageMerge,
     parentalCareMerge: source.parentalCareMerge,
     mergedHouseholdFirstHouse: source.mergedHouseholdFirstHouse, // MHS2612-MS-09
+    cardRentalHouseIds: rental?.surchargeCardRentalHouseIds, // MHS2612-MS-12
     gracePeriod: source.gracePeriod,
     unavoidableOutsideCapitalHouse: false,
   } satisfies NonNullable<MixedUseAssetInput["multiHouse"]>;

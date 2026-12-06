@@ -472,6 +472,8 @@ export interface TransferTaxResult {
     excludedPresaleRights?: Array<{ id: string; reason: string }>; // #2b §167의4⑤ 배우자 분양권/입주권 차감
     /** MHS2612-MS-14·MS-55 — 혼인 배우자 차감 창의 열림·닫힘 사유 echo(세액 불변) */
     marriageSubtractionStatus?: MarriageSubtractionStatus;
+    /** MHS2612-MS-12·MS-45 — 중과 판정 주택 집합에 더한 §155⑳ 카드 임대 호 행 id(출처 표시 전용 · 세액 불변) */
+    cardRentalHouseIds?: string[];
     /** 부칙 §9270호 §14① — 2009.3.16~2012.12.31 취득 주택 세율 중과배제(기본세율). 장특 배제는 유지. */
     rateSurchargeStatutoryExcluded?: boolean;
   };

@@ -1796,7 +1796,14 @@ export interface TransferTaxInput {
    * 엔진 내부 표식 — §155④⑤ × ⑳ 합가 상대 쪽 임대 1채를 빼고 합가 의제로 판정한다(`one-house/merge-rental-carveout.ts`).
    * `withMergeRentalCarveout`만 싣는다. API로 받지 않는다. 임대가 명부 밖이면 `rentalRowId`가 없다.
    */
-  mergeRentalCarveout?: { rentalRowId?: string };
+  mergeRentalCarveout?: {
+    rentalRowId?: string;
+    /**
+     * MHS2612-MS-19 — 임대가 명부 밖(카드에만 있음)이면 그 임대 카드 호. `rentalRowId`와 배타다(명부 행 변형은 행 id로 뺀다).
+     * 다주택 중과 주택 집합(STEP 0.5)이 이 호를 카드 행으로 더한다(`assembleSurchargeHouseSet` R3).
+     */
+    cardUnits?: readonly import("../transfer-tax/rental-housing-exception/types").RentalUnitInput[];
+  };
 
   // ── 부수토지 일체과세 — companion 전용 필드 (사례 28, 세율 축: §104①2호 괄호·영 §167의5) ──
   /**
