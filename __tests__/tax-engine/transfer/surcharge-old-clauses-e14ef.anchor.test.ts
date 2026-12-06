@@ -268,7 +268,7 @@ describe("E-14f 구 §167의11①1호 — 「제156조의2제3항부터 제5항�
 
 describe("E-14f 구 §167의11①6호(동거봉양 10년)·7호(혼인 5년) — 합침으로써 주택 1 + 권리 1", () => {
   // 「먼저 양도하는 주택」 선언은 §156의2⑨ 본문 공통 요건이다 — 날짜 게이트(먼저 양도 → 합가 이후 → N년)가 합가 전 구성 판정보다 먼저라
-  // (S05-6), 선언이 없으면 구성을 묻기 전에 §89② 배제가 확정된다. 이 anchor는 구성 미선언(판정 보류) 경로를 본다.
+  // (S05-6), 선언이 없으면 구성을 묻기 전에 §89② 배제가 확정된다. 양성 사례는 `house_only` 선언(HO)을 넣고, 음성 사례(F2-1n·F2-1k·F2-W·F2-B 미선언)가 구성 미선언(판정 보류) 경로를 본다.
   const marriage = (d: string) => ({
     wasRegulatedAtAcquisition: false,
     isFirstTransferredInMerge: true,
@@ -287,6 +287,12 @@ describe("E-14f 구 §167의11①6호(동거봉양 10년)·7호(혼인 5년) —
   it("F2-1n MHS2612-MS-09 [음성] 같은 시료 · 합가 전 보유 구성 미선택 → 모름 = 불성립 · 2주택 중과 1,141,772,500 (종전 7호 배제 667,342,500)", () => {
     const r = calc(oneRight("2016-01-01", "2019-01-01", "2022-03-02", marriage("2020-05-01")));
     expect(r).toMatchObject({ totalTax: SURCHARGED_2022, reasons: "", surchargeType: "multi_house_2" });
+  });
+
+  it("F2-1f MHS2612-MS-09 같은 시료 · house_only · 「먼저 양도」 미선언 → 7호 배제는 서고(중과 none) §89②는 불성립 — 장기보유특별공제 표1 667,342,500(두 축이 갈린다)", () => {
+    // 구 7호는 「먼저 양도」 요건이 없어 중과 배제는 서지만, §156의2⑨ 본문 공통 요건이 없어 합가 예외(표2)는 서지 않는다.
+    const r = calc(oneRight("2016-01-01", "2019-01-01", "2022-03-02", { ...marriage("2020-05-01"), isFirstTransferredInMerge: false, ...HO }));
+    expect(r).toMatchObject({ totalTax: 667_342_500, reasons: "marriage_merge", surchargeType: "none" });
   });
 
   it("F2-1k MHS2612-MS-09 [음성] 선언이 있어도 「주택 1채만」이 아니면 불성립 — 어느 갈래도 7호 배제 없음(중과 축만 단언)", () => {

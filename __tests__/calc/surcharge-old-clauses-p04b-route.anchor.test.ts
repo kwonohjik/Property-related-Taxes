@@ -20,13 +20,15 @@ vi.mock("@/lib/api/rate-limit", async (importOriginal) => ({
   shouldBypassRateLimit: vi.fn().mockReturnValue(false),
 }));
 
-import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { toDate } from "@/lib/api/date-coerce";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes";
-import { observeCase, buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
+import { buildCaseForm } from "./one-house-rulings/harness";
+import type { RulingCase } from "./one-house-rulings/harness";
 
 const GANGNAM = "1168010100";
 const SEOCHO = "1165010100";
@@ -50,6 +52,8 @@ type Over = {
   rightAcq?: string;
   /** MS-15 — 혼인 뒤 새 취득 응답(배우자 차감 시료) */
   marriageNew?: "" | "no";
+  /** 계획 §5 시료 B는 「먼저 양도」 미선언 — 기본은 미선언, 09-4·09-10 양성 대조에서만 true */
+  firstTransferred?: boolean;
   houses?: Record<string, unknown>[];
   asset?: Record<string, unknown>;
   rights?: Record<string, unknown>[];
@@ -66,7 +70,7 @@ const menuCase = (o: Over): RulingCase =>
       contractTotalPrice: "900000000",
       ...(o.marriageDate === "" ? {} : { marriageDate: o.marriageDate ?? "2019-06-01" }),
       ...(o.parental ? { parentalCareMergeDate: o.parental.date, parentalCareParentAge: o.parental.age } : {}),
-      isFirstTransferredInMerge: true,
+      ...(o.firstTransferred ? { isFirstTransferredInMerge: true } : {}),
       mergedHouseholdFirstHouseKind: o.kind ?? "",
       ...(o.marriageNew ? { marriageNewAcquisition: o.marriageNew } : {}),
       presaleRights: o.rights ?? [RIGHT(o.rightAcq ?? "2015-01-01")],
@@ -102,6 +106,7 @@ describe("MHS2612-MS-09 판정 메뉴 — 시료 B(강남 주택 + 광명 입주
     const d = await menu({ marriageDate: "", kind: "" });
     expect(d.headline.result.surchargeType).toBe("multi_house_2");
     expect(notices(d)).toEqual([]);
+    expect(tax(d)).toBe(368_555_000);
   });
   it("09-2 B 미선택 — 구 7호 배제 없음 · 2주택 중과 · 고지 1건(채널 중립: 판정 메뉴 공용 입력 · 「보유 주택·권리」 단계)", async () => {
     const d = await menu({ kind: "" });
@@ -113,6 +118,7 @@ describe("MHS2612-MS-09 판정 메뉴 — 시료 B(강남 주택 + 광명 입주
     expect(notices(d)[0]).toContain(MULTI_HOUSE.HOUSE_RIGHT_MARRIAGE_MERGE_BASIS_OLD);
     // 표 ⑤는 양도 주택 행 하나(headline)뿐이라 narrative 배선은 이 시료로 잡을 수 없다(RW-*)
     expect(d.rows.houses.map((r: { basis: string }) => r.basis)).toEqual(["headline"]);
+    expect(tax(d)).toBe(368_555_000);
     expect(tax(d)).toBe(tax(await menu({ marriageDate: "", kind: "" }))); // 중과 세액 = 합가 없는 대조와 같다
   });
   it("09-3 none · 입주권 갈래 · right_only — 사실 불성립 · 중과 · 고지 없음", async () => {
@@ -125,11 +131,18 @@ describe("MHS2612-MS-09 판정 메뉴 — 시료 B(강남 주택 + 광명 입주
       expect(tax(d), kind).toBe(base);
     }
   });
-  it("09-4 house_only — 구 7호 배제(양성) · 고지 없음", async () => {
+  it("09-4 house_only — 구 7호 배제(양성 · 7호 · 203,841,000) · 고지 없음", async () => {
     const d = await menu({ kind: "house_only" });
     expect(d.headline.result.surchargeType).toBe("none");
     expect(reasons(d)).toContain("marriage_merge");
     expect(notices(d)).toEqual([]);
+    expect(tax(d)).toBe(203_841_000);
+  });
+  it("09-4f 「먼저 양도」 선언을 더하면 §89② 합가 예외로 비과세(0원) — 7호 배제는 같다(선언 유무로 두 축이 갈린다)", async () => {
+    const d = await menu({ kind: "house_only", firstTransferred: true });
+    expect(d.headline.result.surchargeType).toBe("none");
+    expect(reasons(d)).toContain("marriage_merge");
+    expect(tax(d)).toBe(0);
   });
   it("09-5 동거봉양(6호) 미선택 → 중과 + 고지 · house_only → 6호 배제", async () => {
     const pc = { marriageDate: "", parental: { date: "2015-06-01", age: "over_60" as const } };
@@ -141,7 +154,9 @@ describe("MHS2612-MS-09 판정 메뉴 — 시료 B(강남 주택 + 광명 입주
     expect(reasons(ho)).toContain("parental_care_merge");
   });
   it("09-7 양도 2020-06-01 미선택 → 중과 · house_only → 7호 배제 / 09-9 2023-03-01 시기 경계 — house_only여도 구 호 없음", async () => {
-    expect((await menu({ transferDate: "2020-06-01", kind: "" })).headline.result.surchargeType).toBe("multi_house_2");
+    const blank7 = await menu({ transferDate: "2020-06-01", kind: "" });
+    expect(blank7.headline.result.surchargeType).toBe("multi_house_2");
+    expect(tax(blank7)).toBe(302_830_000);
     expect(reasons(await menu({ transferDate: "2020-06-01", kind: "house_only" }))).toContain("marriage_merge");
     const late = await menu({ transferDate: "2023-03-01", kind: "house_only" });
     expect(reasons(late)).not.toContain("marriage_merge");
@@ -150,6 +165,7 @@ describe("MHS2612-MS-09 판정 메뉴 — 시료 B(강남 주택 + 광명 입주
   it("09-8 양도 2022-06-01(보유 2년 이상) 미선택 — 한시 유예 true · 고지 없음(유예 = 결론 같음)", async () => {
     const d = await menu({ transferDate: "2022-06-01", kind: "" });
     expect(d.headline.result.isSurchargeSuspended).toBe(true);
+    expect(tax(d)).toBe(198_297_000);
     expect(notices(d)).toEqual([]);
   });
 });
@@ -161,6 +177,7 @@ describe("MHS2612-MS-09 판정 메뉴 — 시료 B(강남 주택 + 광명 입주
 describe("MHS2612-MS-09 09-10·09-11 A2 — 배우자 차감 가드", () => {
   const SPOUSE = { id: "sp", region: "capital", regionCode: SEOCHO, acquisitionDate: "2016-01-01", officialPrice: "300000000", isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" };
   const a2 = (kind: Kind, marriageNew: "" | "no" = "no") => menu({ kind, marriageNew, houses: [SPOUSE] });
+  // 「먼저 양도」 미선언(계획 시료 B). 선언하면 §89② 합가 예외로 simulation이 0원 — 판정(surchargeType)은 같다
 
   it("09-10 house_only · 차감 발생 단언(effectiveHouseCount 2 · 배우자 차감 행) → 7호 가드 c: 구 7호 배제 없음 · 중과 · 고지 없음", async () => {
     const d = await a2("house_only");
@@ -195,6 +212,7 @@ describe("MHS2612-MS-09 RW — 표 ⑤ 행 S7", () => {
   const GN = { id: "gn", region: "capital", regionCode: GANGNAM, acquisitionDate: "2015-01-01", officialPrice: "500000000", isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false };
   const rw = (o: Over = {}) => menu({ asset: JEONJU_ASSET, houses: [GN], ...o });
   const gn = (d: Menu) => d.rows.houses.find((r: { houseId: string }) => r.houseId === "gn");
+  const gn2 = (d: Menu) => d.rows.houses.find((r: { houseId: string }) => r.houseId === "gnm");
   const ids = (r: { sensitivity: { id: string }[] }) => r.sensitivity.map((s) => s.id);
 
   it("RW-1 미선택 — gn 행은 간이 판정 · 중과 · S7(구 7호 근거 상수)", async () => {
@@ -210,6 +228,20 @@ describe("MHS2612-MS-09 RW — 표 ⑤ 행 S7", () => {
     const declared = gn(await rw({ kind: "house_only" }));
     expect(declared.basis).toBe("simplified");
     expect(declared.result.surchargeType).toBe(blank.result.surchargeType);
+    expect(ids(declared)).toEqual(ids(blank));
+  });
+  /** RW-3 — 입주권 양도 표: 「합가 전 보유 구성」 카드가 숨어 선언을 낼 수 없다(막다른 길 방지). 행은 간이 판정 · S2 + S7 */
+  const RIGHT_SALE = { assetKind: "right_to_move_in", regionCode: GWANGMYEONG, standardPriceAtTransfer: "500000000" };
+  const GNM = { id: "gnm", region: "capital", regionCode: GANGNAM, acquisitionDate: "2015-01-01", officialPrice: "500000000", isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false };
+  it("RW-3 입주권 양도 표 — gnm 행 간이 판정 · 2주택 중과 · S2·S7 · house_only 선언이 넘어가도 같다", async () => {
+    const blank = gn2(await menu({ asset: RIGHT_SALE, rights: [], houses: [GNM] }));
+    expect(blank.basis).toBe("simplified");
+    expect(blank.result.surchargeType).toBe("multi_house_2");
+    expect(ids(blank)).toEqual(expect.arrayContaining(["S2", "S7"]));
+    expect(blank.sensitivity.find((x: { id: string }) => x.id === "S7").message).toContain(MULTI_HOUSE.HOUSE_RIGHT_MARRIAGE_MERGE_BASIS_OLD);
+    const declared = gn2(await menu({ kind: "house_only", asset: RIGHT_SALE, rights: [], houses: [GNM] }));
+    expect(declared.basis).toBe("simplified");
+    expect(declared.result.surchargeType).toBe("multi_house_2");
     expect(ids(declared)).toEqual(ids(blank));
   });
   it("RW-4 양도 2023-03-01(구 호 시기 밖) — S7 없음", async () => {
