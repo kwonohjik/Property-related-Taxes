@@ -362,6 +362,7 @@ export interface UnlistedStockValuationResult {
     shares: number;
     effectiveTotalShares: number;      // 일시보유=N, 소각·감자=N−t
     selfReferentialValue?: number;     // 일시보유 X(=⑥). 소각은 undefined
+    revaluationPerShare?: number;      // 일시보유 ④에 넣은 자기주식 1주당 재평가액 — ④=floor((③+t·이 값)/N)
     floor80SelfReferentialApplied?: boolean;
     floor80NetAssetValue?: number;     // NA80 = floor(A/(N−0.8t))
   };

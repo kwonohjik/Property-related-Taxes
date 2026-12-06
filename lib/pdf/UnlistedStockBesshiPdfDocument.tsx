@@ -42,6 +42,8 @@ import {
 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import { resolveNonPremiumRow7Label } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import { resolveP5FiscalYearRows } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
+import { buildTreasuryFormNotes } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-treasury-notes";
+import { resolveIssuedSharesDisplay } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-treasury-notes";
 import {
   resolveBesshiEvaluationDelta,
   withResolvedEvaluationDelta,
@@ -116,7 +118,7 @@ function Page1Cover({ input, result, taxKind }: { input: UnlistedStockValuationI
         </View>
         <View style={{ flexDirection: "row" }}>
           <Text style={m6Label}>① 발행주식총수</Text>
-          <Text style={m6Value}>{fmt(input.totalShares)}주</Text>
+          <Text style={m6Value}>{fmt(resolveIssuedSharesDisplay(input, result))}주</Text>
           <Text style={m6Label}>1주당 액면가</Text>
           <Text style={m6Value}>{fmt(input.faceValuePerShare)}</Text>
           <Text style={m6Label}>자본금</Text>
@@ -188,6 +190,9 @@ function Page1Cover({ input, result, taxKind }: { input: UnlistedStockValuationI
             <ResultRow cellNum="⑨" label={BESSHI_P1_SECTION3.reportingValue} value={result.finalPerShareForReporting} emphasized />
             <ResultRow cellNum="총" label={BESSHI_P1_SECTION3.total(fmt(input.ownedShares), taxKind)} value={result.totalValuation} emphasized />
           </View>
+          {buildTreasuryFormNotes(input, result).map((note) => (
+            <Text key={note} style={{ fontSize: 7, marginTop: 2 }}>※ {note}</Text>
+          ))}
         </>
       )}
     </Page>

@@ -267,6 +267,8 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
           hint={
             result.preIpoListingResult?.applied
               ? `${preIpoClause} ${preIpoLabel} — 공모가격 ${fmt(result.preIpoListingResult.publicOfferingPrice)}원과 보충적평가 ${fmt(result.preIpoListingResult.supplementaryValue)}원 중 큰 금액`
+              : result.treasuryStockApplied?.floor80SelfReferentialApplied
+                ? `자기주식 일시보유 ${floorPct} 재계산 — 재계산한 순자산가치 ${fmt(result.treasuryStockApplied.floor80NetAssetValue ?? 0)}원의 ${floorPct}`
               : result.netAssetOnlyBasis === "proviso_triggered"
                 ? "가중평균(⑥-㉠) < 1주당 순자산가치(④) — §54④ 단서로 1주당 순자산가치(④)로 평가"
                 : result.netAssetOnlyBasis
