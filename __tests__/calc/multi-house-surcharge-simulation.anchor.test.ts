@@ -8,11 +8,14 @@
  * - S-5 1주택 비과세(2023-06-01 · 12억 이하) — 두 쪽 모두 비과세 · 0
  * - S-6 `simulation` 없음 → 응답에 없다(판정만) · S-7 판정 범위 밖(2018.4.1. 전) → 싣지 않는다
  * - S-8 상속 취득(본문에 원인이 실린다) → route가 `unsupported` · S-9 Zod — 취득가액 0은 400
+ * - MHS2612-MS-26 S-10~S-17 공동명의 지분 — ④ 본문(`toSurchargeSimulationPayload(SIM, form)`)을 거쳐 route가 계산기와 같은 leaf로 안분한다.
+ *   기대값 = 같은 사실을 양도세 계산기 route에 넣은 totalTax(P09M-01 실측). S-16·S-17은 ⑫ 날것 본문.
  */
 import { describe, it, expect } from "vitest";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { toSurchargeSimulationPayload } from "@/lib/calc/surcharge-simulation-input";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
@@ -108,5 +111,56 @@ describe("MH-P6 세부담 시뮬레이션", () => {
     const r = await post({ ...buildMultiHouseSurchargeApiBody(form(2, "2021-06-01")), simulation: { acquisitionPrice: 0, expenses: 0 } });
     expect(r.status).toBe(400);
     expect(Object.keys(r.json.error.fieldErrors)).toContain("simulation.acquisitionPrice");
+  });
+});
+
+// MHS2612-MS-26 — 공동명의 지분. ④ 변환을 거친 본문으로 보낸다(금액은 100% 기준 그대로, 지분율만 따로).
+const share = (pct: string) => ({ ownershipRemainderThirdParty: "yes", ownershipNumerator: pct, ownershipDenominator: "100" });
+const withPrice = (f: OneHouseJudgmentFormData, price: string): OneHouseJudgmentFormData => ({ ...f, contractTotalPrice: price });
+async function simulateViaPayload(f: OneHouseJudgmentFormData) {
+  const d = await simulate(f, toSurchargeSimulationPayload(SIM_FORM, f));
+  const s = computed(d);
+  return [s.withSurcharge.totalTax, s.withoutSurcharge.totalTax];
+}
+const SIM_FORM = { acquisitionPrice: "500000000", expenses: "10000000" };
+
+describe("MHS2612-MS-26 공동명의 지분 — ⑤ A·B가 계산기와 같다", () => {
+  it("[S-10] 단독(대조군) — 본문에 ownershipRatio 키가 없고 값 불변", async () => {
+    const f = form(2, "2021-06-01");
+    expect(toSurchargeSimulationPayload(SIM_FORM, f)).toEqual(SIM);
+    expect(await simulateViaPayload(f)).toEqual([347_435_000, 160_688_000]);
+  });
+  it("[S-11] 3주택 · 50%", async () => {
+    const f = form(2, "2021-06-01", share("50"));
+    expect(toSurchargeSimulationPayload(SIM_FORM, f)).toEqual({ ...SIM, ownershipRatio: 0.5 });
+    expect(await simulateViaPayload(f)).toEqual([160_050_000, 67_735_800]);
+  });
+  it("[S-12] 3주택 · 30%", async () => {
+    expect(await simulateViaPayload(form(2, "2021-06-01", share("30")))).toEqual([86_927_500, 32_451_100]);
+  });
+  it("[S-13] 2주택 · 50%", async () => {
+    expect(await simulateViaPayload(form(1, "2021-06-01", share("50")))).toEqual([133_375_000, 67_735_800]);
+  });
+  it("[S-14] 1주택 20억 · 2023-06-01 · 50% — 12억 안분 분모는 주택 전체 가액", async () => {
+    const [a, b] = await simulateViaPayload(withPrice(form(0, "2023-06-01", share("50")), "2000000000"));
+    expect([a, b]).toEqual([81_654_760, 81_654_760]);
+  });
+  it("[S-15] 3주택 한시 유예 창 · 50%", async () => {
+    expect(await simulateViaPayload(form(2, "2023-06-01", share("50")))).toEqual([63_045_400, 63_045_400]);
+  });
+  it("[S-16] ⑫ 가드 — 본문에 ownershipRatio를 직접 실으면 route가 받는다", async () => {
+    const s = computed(await simulate(form(2, "2021-06-01"), { ...SIM, ownershipRatio: 0.5 }));
+    expect(s.withSurcharge.totalTax).toBe(160_050_000);
+  });
+  it.each([1, 0])("[S-17] ⑫ 범위 — ownershipRatio %s는 400", async (ratio) => {
+    const r = await post({ ...buildMultiHouseSurchargeApiBody(form(2, "2021-06-01")), simulation: { ...SIM, ownershipRatio: ratio } });
+    expect(r.status).toBe(400);
+    expect(Object.keys(r.json.error.fieldErrors)).toContain("simulation.ownershipRatio");
+  });
+  it("[S-18] P-09-V1 — 필요경비 합계에 지분율 한 번(⑤)과 자본적지출·양도비 따로(계산기)는 30%·3,333,333+1,000,001에서 세액이 같다", async () => {
+    // 계산기 쪽 값은 같은 엔진 입력에 expenses = floor(3,333,333×0.3)+floor(1,000,001×0.3) = 1,299,999를 넣은 실측(합 1,300,000과도 같음).
+    const f = form(2, "2021-06-01", share("30"));
+    const s = computed(await simulate(f, toSurchargeSimulationPayload({ acquisitionPrice: "500000000", expenses: String(3_333_333 + 1_000_001) }, f)));
+    expect(s.withSurcharge.totalTax).toBe(88_143_000);
   });
 });

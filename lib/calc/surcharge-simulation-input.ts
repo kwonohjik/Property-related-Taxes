@@ -6,6 +6,7 @@
  */
 import { parseAmount } from "./number-parse";
 import { judgmentDemolishedStatusRuleApplies } from "./one-house-demolished";
+import { judgmentSimulationOwnershipRatio } from "./judgment-ownership-share";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 
@@ -59,7 +60,18 @@ export function surchargeSimulationInputError(input: SurchargeSimulationInputFor
   return parseAmount(input.acquisitionPrice) > 0 ? null : "취득가액(실지거래가액)을 입력하세요.";
 }
 
-/** ④ 본문의 `simulation` 블록 */
-export function toSurchargeSimulationPayload(input: SurchargeSimulationInputForm): { acquisitionPrice: number; expenses: number } {
-  return { acquisitionPrice: parseAmount(input.acquisitionPrice), expenses: parseAmount(input.expenses) };
+/**
+ * ④ 본문의 `simulation` 블록.
+ * MHS2612-MS-26 — 공동명의면 `ownershipRatio`를 더한다. 금액은 100% 기준 그대로 보낸다(계산기 규약 — route가 지분율을 곱한다).
+ */
+export function toSurchargeSimulationPayload(
+  input: SurchargeSimulationInputForm,
+  form: OneHouseJudgmentFormData,
+): { acquisitionPrice: number; expenses: number; ownershipRatio?: number } {
+  const ownershipRatio = judgmentSimulationOwnershipRatio(form.assets?.[0]);
+  return {
+    acquisitionPrice: parseAmount(input.acquisitionPrice),
+    expenses: parseAmount(input.expenses),
+    ...(ownershipRatio !== undefined ? { ownershipRatio } : {}),
+  };
 }

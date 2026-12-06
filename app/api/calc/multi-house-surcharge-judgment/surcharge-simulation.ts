@@ -10,6 +10,7 @@
  * 연간 기본공제는 이 양도에 처음 쓰는 것으로 본다(판정 본문 `annualBasicDeductionUsed: 0`).
  */
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { isDemolishedLandSale } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
@@ -19,6 +20,8 @@ export interface SurchargeSimulationInput {
   acquisitionPrice: number;
   /** 필요경비 합계(자본적지출액 + 양도비) */
   expenses: number;
+  /** MHS2612-MS-26 — 공동명의 본인 지분율(0 초과 1 미만). 금액 3종은 100% 기준이고 여기서 곱한다. */
+  ownershipRatio?: number;
 }
 
 /** 한쪽(A 또는 B)의 세액 — 엔진 결과 그대로 옮긴다(화면은 다시 계산하지 않는다) */
@@ -79,12 +82,20 @@ export function runSurchargeSimulation(
   //   사유 순서는 화면 술어(`surchargeSimulationUnsupportedReason`)와 같다: 주택 아님 → 상속·증여 → 비거주자 → 멸실.
   if (engineInput.transferorNonResidentAtTransfer === true) return { status: "unsupported", reason: "non_resident" };
   if (isDemolishedLandSale(engineInput)) return { status: "unsupported", reason: "demolished_before_balance" };
-  const input: TransferTaxInput = {
-    ...engineInput,
-    acquisitionPrice: sim.acquisitionPrice,
-    expenses: sim.expenses,
-    useEstimatedAcquisition: false,
-  };
+  // MHS2612-MS-26 — 계산기 ④(`transfer-tax-api.ts`)와 같다: 양도가액·취득가액·필요경비 × 지분율, 12억 안분 분모는 주택 전체 가액.
+  const r = sim.ownershipRatio;
+  const input: TransferTaxInput =
+    r === undefined
+      ? { ...engineInput, acquisitionPrice: sim.acquisitionPrice, expenses: sim.expenses, useEstimatedAcquisition: false }
+      : {
+          ...engineInput,
+          transferPrice: applyRatio(engineInput.transferPrice, r),
+          totalPropertyTransferPrice: engineInput.transferPrice,
+          ownershipRatio: r,
+          acquisitionPrice: applyRatio(sim.acquisitionPrice, r),
+          expenses: applyRatio(sim.expenses, r),
+          useEstimatedAcquisition: false,
+        };
   const a = calculateTransferTax(input, rates);
   const b = calculateTransferTax({ ...input, forceNoMultiHouseSurcharge: true }, rates);
   return {
