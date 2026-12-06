@@ -17,6 +17,7 @@ import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-m
 import { resolveUnlistedMode } from "@/lib/calc/unlisted-valuation-mode";
 import { unlistedV2EvaluationDateMismatch } from "@/lib/calc/unlisted-valuation-mode";
 import { unlistedV2EvaluationDateMismatchMessage } from "@/lib/calc/unlisted-valuation-mode";
+import { hasSection56PaidInRule } from "@/lib/tax-engine/property-valuation/section-56-paid-in-era";
 
 /**
  * U-13 후속 ⑧ — 평가차액 자산 행이 «주입 대상»(상호출자·10% 초과) 보유주식에 연결되면 차단.
@@ -218,6 +219,8 @@ export function validateUnlistedStockV2(
   if (startDateErr) return startDateErr;
 
   // ⑤ 자본금 변동 — 변동일·주식수·1주당 금액 검증
+  //   1주당 납입·지급금액은 §56⑤ 가산에만 쓴다 — 2011.7.25. 전 평가는 필수 아님(부칙 <제23040호> 제5조, ⑫·화면과 짝)
+  const paidPriceRequired = hasSection56PaidInRule(effectiveEvaluationDate);
   for (let i = 0; i < v2.capitalChanges.length; i++) {
     const c = v2.capitalChanges[i];
     const typeLabel =
@@ -243,11 +246,11 @@ export function validateUnlistedStockV2(
     }
 
     // 유상증자 — 1주당 납입금액 필수 (§56⑤)
-    if (c.changeType === "paid_in" && (!c.pricePerShare || c.pricePerShare <= 0)) {
+    if (paidPriceRequired && c.changeType === "paid_in" && (!c.pricePerShare || c.pricePerShare <= 0)) {
       return `비상장주식 "${item.name}" — 유상증자(${i + 1}번째)는 1주당 납입금액을 입력해야 합니다. (§56⑤)`;
     }
     // 유상감자 — 1주당 지급금액 필수 (§56⑤ 준용)
-    if (c.changeType === "capital_reduction" && (!c.pricePerShare || c.pricePerShare <= 0)) {
+    if (paidPriceRequired && c.changeType === "capital_reduction" && (!c.pricePerShare || c.pricePerShare <= 0)) {
       return `비상장주식 "${item.name}" — 유상감자(${i + 1}번째)는 1주당 지급금액을 입력해야 합니다. (§56⑤)`;
     }
   }
