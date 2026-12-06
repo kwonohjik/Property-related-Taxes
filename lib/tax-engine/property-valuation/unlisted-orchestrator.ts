@@ -63,11 +63,14 @@ import {
 import { applyPreIpoListing } from "./pre-ipo-listing-section-63-2";
 import type { PreIpoListingResult } from "./pre-ipo-listing-section-63-2";
 import { safeMultiply } from "@/lib/tax-engine/tax-utils";
+import { truncateTowardZero } from "@/lib/tax-engine/tax-utils";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { SECTION_53_8_2_FAIL_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 import { hasSection54_4Proviso } from "./section-54-4-proviso-era";
 import { resolveSection54_1FloorRate } from "./section-54-1-floor-era";
 import { section54_1EraNotices } from "./section-54-1-floor-era";
+import { hasSection56PaidInRule } from "./section-56-paid-in-era";
+import { section56PaidInEraNotice } from "./section-56-paid-in-era";
 import { section54_1FloorPercentLabel } from "./section-54-1-floor-era";
 import { maxShareholderPremiumEraNotices } from "./max-shareholder-premium-era";
 import { resolveSection54_4_2ByBusinessStart } from "./section-54-4-2-business-period";
@@ -133,8 +136,10 @@ export function evaluateUnlistedStockV2(
     toOptionalDate(input.fiscalYears[1].fiscalYearStartDate),
     toOptionalDate(input.fiscalYears[2].fiscalYearStartDate),
   ];
+  // §56③·⑤ 개정규정은 2011.7.25. 이후 상속·증여분부터(부칙 <제23040호> 제5조) — 그 전은 유상 변동 가산·환산 없음.
+  const paidInEra = hasSection56PaidInRule(toOptionalDate(input.evaluationDate));
   const capitalAdjustments = calcCapitalIncreaseAdjustment(
-    normalizedCapitalChanges,
+    paidInEra ? normalizedCapitalChanges : [],
     fiscalYearEndDates,
     capRate,
     fiscalYearStartDates,
@@ -154,6 +159,7 @@ export function evaluateUnlistedStockV2(
     fiscalYearEndDates,
     evaluationDate: toOptionalDate(input.evaluationDate) ?? input.evaluationDate,
     capitalChanges: normalizedCapitalChanges,
+    convertPaidChanges: paidInEra,
   });
   const convertedShares = conversionResult.convertedShares;
   warnings.push(...conversionResult.warnings);
@@ -161,11 +167,11 @@ export function evaluateUnlistedStockV2(
     `상증규 §17의3⑤ 환산주식수 — 평가기간(3년) 내 자본변동 ${conversionResult.windowChangeCount}건 반영`,
   );
 
-  // STEP 5: 사.1주당 순손익액
+  // STEP 5: 사.1주당 순손익액 — 원 미만 끝수 버림(결손도 0 쪽: △106.24 → △106, 교재 종합평가사례)
   const perShareNetIncomes: [number, number, number] = [
-    convertedShares[0] > 0 ? Math.floor(finalNetIncomes[0] / convertedShares[0]) : 0,
-    convertedShares[1] > 0 ? Math.floor(finalNetIncomes[1] / convertedShares[1]) : 0,
-    convertedShares[2] > 0 ? Math.floor(finalNetIncomes[2] / convertedShares[2]) : 0,
+    convertedShares[0] > 0 ? truncateTowardZero(finalNetIncomes[0] / convertedShares[0]) : 0,
+    convertedShares[1] > 0 ? truncateTowardZero(finalNetIncomes[1] / convertedShares[1]) : 0,
+    convertedShares[2] > 0 ? truncateTowardZero(finalNetIncomes[2] / convertedShares[2]) : 0,
   ];
 
   // §17의3② 1년 미만 사업연도 연환산 (1주당 산출 후·가중평균 직전, §56④→⑤→환산주식수→1주당→§17의3②→§56①)
@@ -209,6 +215,7 @@ export function evaluateUnlistedStockV2(
       windowChanges: filterWindowCapitalChanges(normalizedCapitalChanges, fiscalYearEndDates, evalDate).inWindow,
       totalShares: input.totalShares,
       evaluationDate: evalDate,
+      convertPaidChanges: paidInEra,
     });
     // 환산 불가 경고는 비합병 calcConvertedShares와 같은 문구가 나올 수 있다 — 같은 문구는 한 번만
     warnings.push(...mergerConversion.warnings.filter((w) => !warnings.includes(w)));
@@ -511,13 +518,14 @@ export function evaluateUnlistedStockV2(
     explicitExclusionReason: input.premiumExclusionReason,
     section53_8_2: input.section53_8_2,
     valuationDate: toOptionalDate(input.evaluationDate),
+    isMaxShareholderOver50: input.isMaxShareholderOver50,
   };
   const premium = calcMaxShareholderPremium(premiumArgs);
 
   if (premium.exclusionReason) {
     appliedRules.push(`§53⑧ ${premium.exclusionReason} — 할증 배제`);
   } else if (premium.premiumRate > 0) {
-    appliedRules.push("§63③ 최대주주 할증 ×120%");
+    appliedRules.push(`§63③ 최대주주 할증 ×${100 + premium.premiumPercent}%`);
   }
   if (premium.section53_8_2FailReason) {
     warnings.push(SECTION_53_8_2_FAIL_LABELS[premium.section53_8_2FailReason]);
@@ -530,6 +538,9 @@ export function evaluateUnlistedStockV2(
         premiumRate: premium.premiumRate,
         exclusionReason: premium.exclusionReason,
         valuationDate: toOptionalDate(input.evaluationDate),
+        isOver50: input.isMaxShareholderOver50,
+        reasonIgnored: premium.reasonIgnored,
+        smeExcludedBy: premium.smeExcludedBy,
       }),
     );
   }
@@ -563,6 +574,7 @@ export function evaluateUnlistedStockV2(
   warnings.push(...businessPeriodNotices.warnings);
   // U-19 — §54① 단서 하한 연혁·§54④ 호 구성(2018.2.13. 전) 고지
   warnings.push(...section54_1EraNotices(toOptionalDate(input.evaluationDate)));
+  warnings.push(...section56PaidInEraNotice(toOptionalDate(input.evaluationDate), input.capitalChanges));
 
   // 경고 메시지
   if (goodwill.excludedByLaw) {
@@ -661,7 +673,9 @@ export function evaluateUnlistedStockV2(
     mergerResult,
     goodwillCalculation: goodwill,
     premiumRate: premium.premiumRate,
+    premiumPercent: premium.premiumPercent,
     premiumExclusionReason: premium.exclusionReason,
+    premiumSmeExcludedBy: premium.smeExcludedBy,
     totalValuation,
     treasuryStockApplied,
     warnings,

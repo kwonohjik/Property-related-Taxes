@@ -27,10 +27,16 @@ import type {
 } from "../types/stock-premium-exclusion.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { migrateListedPremiumReason } from "../types/stock-premium-exclusion.types";
-import {
-  isMidSizedPremiumExcluded,
-  maxShareholderPremiumEraNotices,
-} from "./max-shareholder-premium-era";
+import { applyPremiumPercent } from "./max-shareholder-premium-era";
+import { effectivePremiumReason } from "./max-shareholder-premium-era";
+import { isCompanySizeRelevant } from "./max-shareholder-premium-era";
+import { isPremiumExclusionUnavailable } from "./max-shareholder-premium-era";
+import { maxShareholderPremiumEraNotices } from "./max-shareholder-premium-era";
+import { premiumRateOf } from "./max-shareholder-premium-era";
+import { resolveMaxShareholderPremiumEra } from "./max-shareholder-premium-era";
+import { smePremiumExclusionBasisLabel } from "./max-shareholder-premium-era";
+import type { PremiumEraRate } from "./max-shareholder-premium-era";
+import type { PremiumPercent } from "./max-shareholder-premium-era";
 
 // ============================================================
 // 상장주식 평가 (§63 ①1호 가목)
@@ -55,9 +61,9 @@ export function evaluateListedStockValue(
  *
  * 우선순위:
  *   1) isMaxShareholder=false → 0
- *   2) premiumExclusionReason ∈ §53⑧ 1~8호 → 0 (9호는 3)에서 규모·날짜로 판정 — U-04)
- *   3) small → 0 · medium → 평가기준일 2023.1.1. 이후(날짜 없음 포함)만 0 (§53⑧9호)
- *   4) large, 또는 2023.1.1. 전 medium + 배제 사유 없음 → 0.20
+ *   2) premiumExclusionReason ∈ §53⑧ 1~8호 → 0 (9호는 3)에서 규모·날짜로 판정 — U-04). 평가기준일 당시 없던 사유는 무시
+ *   3) 평가기준일별 가산율(`resolveMaxShareholderPremiumEra`) — 1997~1999 10% · 2000~2019 20%(50% 초과 30%, 중소 2003~2004 10/15,
+ *      2005~2019 중소 조특법 §100의2·§101 제외) · 2020~ 20%(중소 §53⑧9호 · 중견 2023.1.1.~ 제외)
  */
 type ListedPremiumResolution = ReturnType<typeof resolveListedPremiumRate>;
 
@@ -65,20 +71,27 @@ function resolveListedPremiumRate(
   item: EstateItem,
   valuationDate?: Date | string,
 ): {
-  premiumRate: 0 | 0.2;
+  premiumRate: 0 | 0.1 | 0.15 | 0.2 | 0.3;
+  premiumPercent: PremiumPercent;
   exclusionReason?: StockPremiumExclusionReason;
   section53_8_2FailReason?: Section53_8_2FailReason;
+  smeExcludedBy?: PremiumEraRate["smeExcludedBy"];
+  reasonIgnored?: boolean;
+  over50Missing?: boolean;
 } {
-  if (!item.isMaxShareholder) return { premiumRate: 0 };
+  if (!item.isMaxShareholder) return { premiumRate: 0, premiumPercent: 0 };
 
+  const D = toOptionalDate(valuationDate);
   // 레거시 저장 코드(smb_med 등)는 ⑫ preprocess와 같은 매핑으로 공용 코드로 바꾼 뒤 비교한다(U-04).
-  let exclusionEffective =
+  const migrated =
     item.premiumExclusionReason === undefined ? undefined : migrateListedPremiumReason(item.premiumExclusionReason);
+  // 평가기준일 당시 없던 사유는 무시하고 고지한다(⑧·⑫가 계산 전에 막는 입력)
+  let exclusionEffective = effectivePremiumReason(migrated, D) as StockPremiumExclusionReason | undefined;
+  const reasonIgnored = isPremiumExclusionUnavailable(item, D) || undefined;
   let section53_8_2FailReason: Section53_8_2FailReason | undefined;
 
   // §53⑧2호: 게이트 통과해야만 유효한 배제. 실패 시 explicit 무효화 후 일반 분기로.
   if (exclusionEffective === "all_sold_within_6m") {
-    const D = toOptionalDate(valuationDate);
     // saleContractDate는 JSON 경유 시 string 도달 가능 → toOptionalDate로 Date 보장.
     const saleDate = toOptionalDate(item.section53_8_2?.saleContractDate);
     if (!D || !item.section53_8_2 || !saleDate) {
@@ -102,23 +115,37 @@ function resolveListedPremiumRate(
     exclusionEffective !== "none" &&
     exclusionEffective !== "small_medium_enterprise"
   ) {
-    return { premiumRate: 0, exclusionReason: exclusionEffective, section53_8_2FailReason };
+    return { premiumRate: 0, premiumPercent: 0, exclusionReason: exclusionEffective, section53_8_2FailReason, reasonIgnored };
   }
 
-  if (
-    item.companySize === "small" ||
-    (item.companySize === "medium" && isMidSizedPremiumExcluded(toOptionalDate(valuationDate)))
-  ) {
-    return { premiumRate: 0, exclusionReason: "small_medium_enterprise", section53_8_2FailReason };
+  // 규모 미입력 + 규모가 가산율에 쓰이는 2003.1.1. 이후 → 보수적으로 0 (validate에서 입력 요구)
+  if (!item.companySize && isCompanySizeRelevant(D)) {
+    return { premiumRate: 0, premiumPercent: 0, section53_8_2FailReason, reasonIgnored };
   }
 
-  // large(또는 2023.1.1. 전 medium) + isMaxShareholder + 배제 사유 없음 → §63③ 본문 20%
-  if (item.companySize === "large" || item.companySize === "medium") {
-    return { premiumRate: 0.2, section53_8_2FailReason };
+  const era = resolveMaxShareholderPremiumEra({
+    valuationDate: D,
+    companySize: item.companySize,
+    isOver50: item.isMaxShareholderOver50,
+  });
+  if (era.smeExcludedBy) {
+    return {
+      premiumRate: 0,
+      premiumPercent: 0,
+      exclusionReason: "small_medium_enterprise",
+      section53_8_2FailReason,
+      smeExcludedBy: era.smeExcludedBy,
+      reasonIgnored,
+    };
   }
 
-  // companySize 미입력 + isMaxShareholder=true → 보수적으로 0 (validate에서 입력 요구)
-  return { premiumRate: 0, section53_8_2FailReason };
+  return {
+    premiumRate: premiumRateOf(era.percent) as 0 | 0.1 | 0.15 | 0.2 | 0.3,
+    premiumPercent: era.percent,
+    section53_8_2FailReason,
+    reasonIgnored,
+    over50Missing: era.over50Missing || undefined,
+  };
 }
 
 /**
@@ -161,14 +188,15 @@ function computeListedBesshiPage1Values(
   dividendDifference?: number;
   perShareValue?: number;
   perShareMajorShareholderUnlisted?: number;
-  majorShareholderRate: 0 | 0.2;
+  majorShareholderRate: 0 | 0.1 | 0.15 | 0.2 | 0.3;
+  majorShareholderPercent: PremiumPercent;
   premiumExclusionLabel?: string;
   section53_8_2FailLabel?: string;
 } {
-  const { premiumRate, exclusionReason, section53_8_2FailReason } = premium;
+  const { premiumRate, premiumPercent, exclusionReason, section53_8_2FailReason, smeExcludedBy } = premium;
   // SSOT — groups.closingAverage 우선, tradingDays === 0 시 avgPrice fallback
   const closingAvg = resolveClosingAvg(groups, avgPrice);
-  const perShareMajorShareholder = Math.floor(closingAvg * (1 + premiumRate));
+  const perShareMajorShareholder = applyPremiumPercent(closingAvg, premiumPercent);
 
   // §53⑧2호 게이트 실패 안내 (할증 적용됨 — rose tone 결과 표시·warnings용)
   const section53_8_2FailLabel = section53_8_2FailReason
@@ -177,7 +205,9 @@ function computeListedBesshiPage1Values(
 
   const premiumExclusionLabel =
     premiumRate === 0 && exclusionReason
-      ? STOCK_PREMIUM_EXCLUSION_LABELS[exclusionReason]
+      ? exclusionReason === "small_medium_enterprise" && smeExcludedBy === "tax_special"
+        ? smePremiumExclusionBasisLabel(smeExcludedBy) // 2005~2019 — 근거는 구 조특법(상증령 §53⑧9호 아님)
+        : STOCK_PREMIUM_EXCLUSION_LABELS[exclusionReason]
       : undefined;
 
   // §63②3호 미상장 신주 분기 — ⑪~⑰ derive
@@ -186,6 +216,7 @@ function computeListedBesshiPage1Values(
       closingAvg,
       perShareMajorShareholder,
       majorShareholderRate: premiumRate,
+      majorShareholderPercent: premiumPercent,
       premiumExclusionLabel,
       section53_8_2FailLabel,
     };
@@ -220,7 +251,7 @@ function computeListedBesshiPage1Values(
     item.dividendBaseDateSameAsListed ?? false,
   );
   const dividendDifference = effectiveDividendDifference;
-  const perShareMajorShareholderUnlisted = Math.floor(perShareValue * (1 + premiumRate));
+  const perShareMajorShareholderUnlisted = applyPremiumPercent(perShareValue, premiumPercent);
 
   return {
     closingAvg,
@@ -234,6 +265,7 @@ function computeListedBesshiPage1Values(
     perShareValue,
     perShareMajorShareholderUnlisted,
     majorShareholderRate: premiumRate,
+    majorShareholderPercent: premiumPercent,
     premiumExclusionLabel,
     section53_8_2FailLabel,
   };
@@ -275,9 +307,9 @@ export function evaluateListedStock(
   const page1Values = computeListedBesshiPage1Values(item, avgPrice, context, premium, groups);
   // U-04 — §63③ 할증 적용 고지 + 중견기업 배제 연혁·2020 전 100분의 30 단계 고지 (비상장 V2와 같은 문구)
   const premiumNotices: string[] = [];
-  if (page1Values.majorShareholderRate === 0.2) {
+  if (page1Values.majorShareholderPercent > 0) {
     premiumNotices.push(
-      `${VALUATION.LISTED_STOCK_PREMIUM} 최대주주 등 할증 20% 적용 (${item.companySize === "medium" ? "중견기업" : "대기업"}).`,
+      `${VALUATION.LISTED_STOCK_PREMIUM} 최대주주 등 할증 ${page1Values.majorShareholderPercent}% 적용${item.companySize ? ` (${{ small: "중소기업", medium: "중견기업", large: "대기업" }[item.companySize]})` : ""}.`,
     );
   }
   if (item.isMaxShareholder) {
@@ -287,6 +319,10 @@ export function evaluateListedStock(
         premiumRate: premium.premiumRate,
         exclusionReason: premium.exclusionReason,
         valuationDate: toOptionalDate(context.valuationDate),
+        isOver50: item.isMaxShareholderOver50,
+        isListed: true,
+        reasonIgnored: premium.reasonIgnored,
+        smeExcludedBy: premium.smeExcludedBy,
       }),
     );
   }
@@ -351,7 +387,7 @@ export function evaluateListedStock(
           lawRef: VALUATION.CAPITAL_INCREASE_UNLISTED,
         },
         {
-          label: `⑰ 최대주주 1주당 평가액 (⑯ × ${page1Values.majorShareholderRate === 0.2 ? "120%" : "100%"})`,
+          label: `⑰ 최대주주 1주당 평가액 (⑯ × ${100 + page1Values.majorShareholderPercent}%)`,
           amount: page1Values.perShareMajorShareholderUnlisted ?? 0,
           lawRef: VALUATION.LISTED_STOCK_PREMIUM,
           note: page1Values.premiumExclusionLabel,
@@ -392,7 +428,7 @@ export function evaluateListedStock(
         note: "주당 평균 종가 (원)",
       },
       {
-        label: `⑩ 최대주주 1주당 평가액 (⑨ × ${page1Values.majorShareholderRate === 0.2 ? "120%" : "100%"})`,
+        label: `⑩ 최대주주 1주당 평가액 (⑨ × ${100 + page1Values.majorShareholderPercent}%)`,
         amount: page1Values.perShareMajorShareholder,
         lawRef: VALUATION.LISTED_STOCK_PREMIUM,
         note: page1Values.premiumExclusionLabel,

@@ -62,7 +62,7 @@
 - 교차 의존 실측(2026-12-06 grep): vitest는 `e2e/_helpers/validation-field-jump-cases*`를 import하고(5개 테스트 파일) `playwright.config.ts`도 import한다 → 헬퍼·설정 변경은 vitest도 전체. E2E는 `__tests__`를 import하지 않는다(주석 언급만).
 - **안전측 폴백**: `scope` job이 실패하면 `test`·`e2e`는 `needs.scope.result != 'success'`로 **전체**를 돈다. typecheck + lint는 판정과 무관하게 항상 돈다.
 - 생략된 job은 체크에 `SKIPPED`로 남는다. 머지 판정은 「`typecheck + lint` SUCCESS + 나머지 SUCCESS/SKIPPED」다 — draft PR은 전 job이 SKIPPED라 typecheck SUCCESS 조건이 둘을 가른다.
-- ⚠️ pre-push 판정(`select-test-scope.sh`)은 `e2e/*` 전체를 vitest 무관으로 본다 — `e2e/_helpers` 변경 시 pre-push는 vitest를 건너뛰지만 CI는 전체를 돈다. pre-push 쪽은 손대지 않았다(별도 판단).
+- pre-push 판정(`select-test-scope.sh`)도 `e2e/_helpers/**`를 **전체**로 본다(2026-12-06 수정 — 종전에는 `e2e/*` 전체를 vitest 무관으로 봐서 헬퍼만 바꾸면 pre-push가 vitest를 건너뛰었다).
 
 **함께 검토하고 보류한 안 — E2E 프로덕션 빌드(`next build`+`start`)**: 맥미니 실측(샤드 5/12, 2 worker, 2026-12-06 1회)에서 dev 5.9분 → prod 4.6분(**−21%**), 빌드 70초(그중 타입 검사 53초는 `check` job과 중복). 그러나 ① `next start`는 NODE_ENV=production이라 `shouldBypassRateLimit`가 항상 false(`lib/api/rate-limit.ts:117` 보안 불변식)여서 그대로는 rate limit에 걸린다 — 불변식을 바꿔야 한다. ② prod 1회에서 `e2e/mixed-use-asset-major-commercial-modal.spec.ts:36`이 flaky(드롭다운 옵션 not visible, 재시도 통과). ③ Mac 비율이라 2코어 러너 효과는 미측정. 다시 꺼낸다면 CI 실험 PR로 호스팅 러너에서 잴 것.
 
@@ -237,7 +237,7 @@ pre-push에는 넣지 않는다 — 매 푸시에 붙으면 개발 흐름이 끊
 **pre-push는 변경 경로로 범위를 자동 판정**한다(`scripts/select-test-scope.sh`, 판정 회귀 테스트 `scripts/select-test-scope.test.sh` 14케이스):
 
 - `components/calc/{tax}/**` · `app/calc/{tax}-tax/**` · `app/api/calc/{tax}/**` · `lib/calc/{tax}-tax*` · `__tests__/**/{tax}*` **만** 바뀌면 → 그 세목 스크립트만
-- `docs/**`·`*.md`·`e2e/**`만 바뀌면 → vitest 생략(typecheck는 수행)
+- `docs/**`·`*.md`·`e2e/**`만 바뀌면 → vitest 생략(typecheck는 수행). 단 `e2e/_helpers/**`는 vitest가 import하므로 전체
 - **`lib/tax-engine/**` · `lib/api/**` · `lib/stores/**` · `types/**` · 설정 파일이 하나라도 걸리면 전체** — 세목 간 공유(종부세→재산세 의존, 상속·증여 `property-valuation` 공유, `legal-codes`·`date-coerce` 공용) 때문에 좁히면 타 세목 회귀를 놓친다
 - 두 세목 동시 변경·미분류 신규 경로·판정 불가 → **전체**(안전측 기본값)
 - 강제 전체: `FULL_TEST=1 git push`

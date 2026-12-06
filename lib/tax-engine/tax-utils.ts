@@ -259,6 +259,14 @@ export function truncateToWon(amount: number): number {
   return Math.floor(amount);
 }
 
+/**
+ * 원 미만 끝수 버림 — 음수도 0 쪽(△106.24 → △106). 비상장 「사. 1주당 순손익액」(결손 연도) 전용.
+ * `Math.trunc(−0.5)`의 −0은 화면에 「-0」으로 찍히므로 +0으로 바꾼다.
+ */
+export function truncateTowardZero(amount: number): number {
+  return Math.trunc(amount) + 0;
+}
+
 // 면적 안분 유틸(round2 · residualArea)은 `./area-utils` — 무의존 leaf(클라이언트 번들 안전).
 
 // ============================================================

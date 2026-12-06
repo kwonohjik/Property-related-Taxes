@@ -20,6 +20,7 @@ import {
   resolveCapitalDisplay,
 } from "./besshi-form-constants";
 import { resolveNonPremiumRow7Label } from "./besshi-form-constants";
+import { resolvePremiumPercent } from "@/lib/calc/max-shareholder-premium-display";
 import { buildTreasuryFormNotes } from "./besshi-treasury-notes";
 import { resolveIssuedSharesDisplay } from "./besshi-treasury-notes";
 
@@ -125,7 +126,7 @@ export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionP
                   <ResultTableRow
                     testid="p1-⑦-㉮"
                     cellNum="⑦㉮"
-                    label={BESSHI_P1_SECTION3.premiumSurcharge((result.premiumRate * 100).toFixed(0))}
+                    label={BESSHI_P1_SECTION3.premiumSurcharge(String(resolvePremiumPercent({ percent: result.premiumPercent, rate: result.premiumRate })))}
                     value={fmt(result.premiumPerShare - result.finalPerShareValue)}
                   />
                   <ResultTableRow
@@ -137,7 +138,7 @@ export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionP
                   />
                 </>
               ) : (
-                <ResultTableRow testid="p1-⑦" cellNum="⑦" label={resolveNonPremiumRow7Label(result.premiumExclusionReason)} value={fmt(result.perShareValueNonMaxShareholder)} />
+                <ResultTableRow testid="p1-⑦" cellNum="⑦" label={resolveNonPremiumRow7Label(result.premiumExclusionReason, result.premiumSmeExcludedBy)} value={fmt(result.perShareValueNonMaxShareholder)} />
               )}
               <ResultTableRow testid="p1-⑨" cellNum="⑨" label={BESSHI_P1_SECTION3.reportingValue} value={fmt(result.finalPerShareForReporting)} emphasized />
               <ResultTableRow

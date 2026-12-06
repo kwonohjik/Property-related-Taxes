@@ -32,6 +32,7 @@
  */
 
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import { isPaidCapitalChange } from "./section-56-paid-in-era";
 import type { UnlistedCapitalChange } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
 /** 증자(paid_in·free_issue) +sharesIssued / 감자(capital_reduction·free_reduction) −sharesIssued */
@@ -116,13 +117,19 @@ export interface CalcConvertedSharesArgs {
   evaluationDate: Date;
   /** 자본금 변동 (유상증자·무상증자·감자) */
   capitalChanges: UnlistedCapitalChange[];
+  /**
+   * 유상증자·유상감자도 환산하는지 (기본 true = 현행 §56③).
+   * false(평가기준일 2011.7.25. 전 — section-56-paid-in-era.ts)면 그 변동은 연도말 실제 주식수 역산·변동 직전 잔고에만
+   * 쓰고 환산 비율은 곱하지 않는다 — 종전 §56② 단서는 무상증자·무상감자만 환산했다.
+   */
+  convertPaidChanges?: boolean;
 }
 
 export interface CalcConvertedSharesResult {
   /** 환산주식수 [1년전, 2년전, 3년전] */
   convertedShares: [number, number, number];
   warnings: string[];
-  /** 환산에 반영된(윈도우 내) 변동 건수 */
+  /** 환산에 반영된(윈도우 내·환산 대상) 변동 건수 */
   windowChangeCount: number;
 }
 
@@ -134,7 +141,7 @@ export interface CalcConvertedSharesResult {
  *   → [180,000, 180,000, 180,000] (telescoping 균등)
  */
 export function calcConvertedShares(args: CalcConvertedSharesArgs): CalcConvertedSharesResult {
-  const { totalShares, fiscalYearEndDates, evaluationDate, capitalChanges } = args;
+  const { totalShares, fiscalYearEndDates, evaluationDate, capitalChanges, convertPaidChanges = true } = args;
   const warnings: string[] = [];
 
   // STEP 1: 윈도우 필터 (§56③ 단서 — 평가기준일이 속하는 사업연도 이전 3년 이내)
@@ -164,13 +171,15 @@ export function calcConvertedShares(args: CalcConvertedSharesArgs): CalcConverte
   let countBefore = totalShares - W.reduce((s, c) => s + signedDelta(c), 0); // 첫 변동 직전 잔고
   for (const ch of W) {
     const countAfter = countBefore + signedDelta(ch);
-    steps.push({ changeDate: ch.changeDate, countBefore, countAfter });
+    if (convertPaidChanges || !isPaidCapitalChange(ch)) {
+      steps.push({ changeDate: ch.changeDate, countBefore, countAfter });
+    }
     countBefore = countAfter;
   }
   // STEP 3: 환산주식수 = 실제주식수(STEP 2)에서 출발해 위 비율을 누적 곱 (applyConversionSteps — 합병 합산 경로와 공용)
   const [c0, c1, c2] = applyConversionSteps(actual, fiscalYearEndDates, steps, warnings);
 
-  return { convertedShares: [c0, c1, c2], warnings, windowChangeCount: W.length };
+  return { convertedShares: [c0, c1, c2], warnings, windowChangeCount: steps.length };
 }
 
 /**

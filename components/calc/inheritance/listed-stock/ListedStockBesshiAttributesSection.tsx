@@ -30,6 +30,8 @@ interface Props {
   onUpdate: (patch: Partial<EstateItem>) => void;
   /** 계산 세목 — §53⑧2호 transferType 초기값 seed */
   taxKind?: "inheritance" | "gift";
+  /** 평가기준일(상속개시일·증여일, YYYY-MM-DD) — §63③ 최대주주 할증 연혁별 칸 노출 */
+  valuationDate?: string;
 }
 
 const STOCK_CLASS_OPTIONS: Array<{
@@ -65,7 +67,7 @@ function isoOrEmpty(v: Date | string | undefined): string {
   return v;
 }
 
-export function ListedStockBesshiAttributesSection({ item, onUpdate, taxKind }: Props) {
+export function ListedStockBesshiAttributesSection({ item, onUpdate, taxKind, valuationDate }: Props) {
   const set = (patch: Partial<EstateItem>) => onUpdate(patch);
 
   // 갑지 정보 — 어떤 필드라도 입력되면 ON 간주
@@ -160,7 +162,7 @@ export function ListedStockBesshiAttributesSection({ item, onUpdate, taxKind }: 
       </ToggleCard>
 
       {/* 2. §63③ 최대주주 할증 — 비상장 간편평가와 같은 공용 컴포넌트 (U-26) */}
-      <StockMaxShareholderPremiumToggle item={item} set={set} taxKind={taxKind} />
+      <StockMaxShareholderPremiumToggle item={item} set={set} taxKind={taxKind} valuationDate={valuationDate} />
 
       {/* 3. §63②3호 미상장 신주 */}
       <FieldCard label="§63②3호 미상장 신주">

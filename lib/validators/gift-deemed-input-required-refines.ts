@@ -22,6 +22,8 @@ import { listingGainDateError } from "@/lib/tax-engine/gift-deemed/listing-gain-
 import { isFundRoute } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import { listingRequiredFacts } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import { LISTING_FACT_BLANK_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
+import { isListingGainOver50Required } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
+import { LISTING_GAIN_OVER_50_REQUIRED_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
 import {
   bondNeedsConversionInputs,
   convertibleStockNeedsRatioInputs,
@@ -294,6 +296,12 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         );
         need(dateError === undefined, ["eventDate"], dateError ?? "");
       }
+      // §63③ 최대주주 할증 — 정산기준일 2019.12.31. 이전이면 50% 초과 여부 필수(⑧ `validateDeemedGiftPhase3`와 같은 `isListingGainOver50Required`)
+      need(
+        !isListingGainOver50Required(data) || data.isMajorShareholderOver50 !== undefined,
+        ["isMajorShareholderOver50"],
+        LISTING_GAIN_OVER_50_REQUIRED_MESSAGE,
+      );
       // 요건 판정(S2) — 경로·경로별 사실(⑧ `listingFactsBlankError`와 같은 `listingRequiredFacts`)
       if (data.acquisitionRoute === undefined) {
         need(false, ["acquisitionRoute"], "취득 경로가 필요합니다 (§41의3② · §41의5①)");

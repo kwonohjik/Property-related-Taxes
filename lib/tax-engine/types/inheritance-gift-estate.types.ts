@@ -203,6 +203,12 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   isMaxShareholder?: boolean;
   /** 기업 규모 — §53⑧9호 할증 배제: 중소 / 중견은 평가기준일 2023.1.1. 이후만(상증법 법률 제19195호 부칙 §2, U-04) */
   companySize?: ListedCompanySize;
+  /**
+   * 최대주주등이 발행주식총수등의 100분의 50을 초과 보유하는가 — 평가기준일 2000.1.1.~2019.12.31.에만 가산율이 갈린다
+   * (100분의 20 ↔ 30, 2003~2004 중소기업 10 ↔ 15). 3-state(미선택=undefined, 기본값 없음).
+   * 필수 여부는 `isOver50InputRequired`(max-shareholder-premium-era.ts) 단일 술어.
+   */
+  isMaxShareholderOver50?: boolean;
   /** §53⑧ 1~9호 + 중소·중견 배제 사유 */
   premiumExclusionReason?: ListedPremiumExclusionReason;
   /** §53⑧2호 전부매각 보조입력 — premiumExclusionReason==="all_sold_within_6m" 시에만 (optional 3-state) */

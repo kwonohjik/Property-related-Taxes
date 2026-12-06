@@ -14,6 +14,8 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ListingGainGuide } from "./ListingGainGuide";
 import { ListingEligibilityFields } from "./ListingEligibilityFields";
+import { MaxShareholderOver50Field } from "@/components/calc/inheritance/shared/MaxShareholderOver50Field";
+import { listingGainOver50Needed } from "@/lib/calc/gift-deemed-listing-premium";
 import { listingSettlementDateFromForm } from "./ListingEligibilityFields";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { DateInput } from "@/components/ui/date-input";
@@ -365,13 +367,19 @@ export function ListingGainFields({ form, set }: Props) {
         />
       </div>
       <CurrencyInput label="정산기준일 1주당 평가가액" value={form.lgSettlementPrice} onChange={(v) => set({ lgSettlementPrice: v })} hint={form.lgEventType === "merger" ? "합병등기일 +3개월 (§63 평가)" : "상장일 +3개월 (§63 평가)"} />
-      {/* §63③ 최대주주 20% 할증 (정산기준일 평가가액에 적용) */}
+      {/* §63③ 최대주주 할증 (정산기준일 평가가액에 정산기준일별 가산율 적용) */}
       <ToggleCard
         tone="amber"
         checked={form.lgMajorShareholder}
-        onCheckedChange={(v) => set({ lgMajorShareholder: v, lgSurchargeExempt: v ? form.lgSurchargeExempt : false })}
-        title="최대주주 등 — 정산기준일 평가가액 20% 할증 (§63③)"
-        description="최대주주·특수관계인 주식은 §63 평가가액에 20% 가산"
+        onCheckedChange={(v) =>
+          set({
+            lgMajorShareholder: v,
+            lgSurchargeExempt: v ? form.lgSurchargeExempt : false,
+            ...(v ? {} : { lgMajorShareholderOver50: "" as const }),
+          })
+        }
+        title="최대주주 등 — 정산기준일 평가가액 할증 (§63③)"
+        description="최대주주·특수관계인 주식은 §63 평가가액에 정산기준일별 가산율을 가산 (100분의 20 · 정산기준일 2019.12.31. 이전 50% 초과 100분의 30)"
         data-testid="lg-major-shareholder-toggle"
       />
       {form.lgMajorShareholder && (
@@ -380,8 +388,17 @@ export function ListingGainFields({ form, set }: Props) {
           checked={form.lgSurchargeExempt}
           onCheckedChange={(v) => set({ lgSurchargeExempt: v })}
           title="중소·중견기업 또는 3년연속 결손법인 — 할증 배제 (§63③ 단서)"
-          description="해당 시 최대주주여도 20% 할증 미적용"
+          description="해당 시 최대주주여도 할증 미적용"
           data-testid="lg-surcharge-exempt-toggle"
+        />
+      )}
+      {listingGainOver50Needed(form) && (
+        <MaxShareholderOver50Field
+          value={form.lgMajorShareholderOver50 === "" ? undefined : form.lgMajorShareholderOver50 === "over"}
+          onChange={(v) => set({ lgMajorShareholderOver50: v ? "over" : "within" })}
+          name="lg-major-shareholder-over50"
+          tone="amber"
+          field="lgMajorShareholderOver50"
         />
       )}
       <CurrencyInput label="1주당 증여세 과세가액(취득가액)" value={form.lgAcqValue} onChange={(v) => set({ lgAcqValue: v })} placeholder="1주당 과세가액(취득가액) (원)" hint="필수 — 해당 금액이 0원이면 0 입력 · 저가로 취득해 취득 때 증여세가 과세됐으면 그 증여재산가액을 더한 금액(집행기준 41의3-31의3-5 — 확인 필요)" />

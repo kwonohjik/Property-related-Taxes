@@ -10,6 +10,9 @@
  * Design UI: docs/02-design/features/listed-stock-besshi-form-replica.ui.design.md §1·§2
  */
 
+import { resolvePremiumPercent } from "@/lib/calc/max-shareholder-premium-display";
+import type { ListedStockBesshiPage1Values } from "@/lib/tax-engine/types/listed-stock-valuation.types";
+
 // ============================================================
 // 갑지 (Page 1) — 18칸 라벨
 // ============================================================
@@ -91,3 +94,20 @@ export const LS_RESULT_LABELS = {
   premiumRateLabel: "§63③ 적용 할증률",
   premiumExclusionLabel: "할증 배제 사유",
 } as const;
+
+/**
+ * 갑지 ⑩·⑰ 적용 할증률 줄 — 화면·PDF 단일 출처. 공식 서식 ⑩ 라벨은 「⑨ × 할증률」이라 평가기준일별 가산율
+ * (10·15·20·30)이 화면에 안 나오면 금액을 검증할 수 없다. 할증이 적용된 때만 낸다(배제·비최대주주는 undefined).
+ * 정수 퍼센트 echo가 없는 구 저장 결과는 소수 할증률에서 복원한다.
+ */
+export function listedPremiumRateLine(
+  v: Pick<ListedStockBesshiPage1Values, "majorShareholderRate" | "majorShareholderPercent" | "perShareMajorShareholderUnlisted">,
+): string | undefined {
+  const percent = resolvePremiumPercent({ percent: v.majorShareholderPercent, rate: v.majorShareholderRate });
+  if (percent <= 0) return undefined;
+  const mult = 100 + percent;
+  const formulas = v.perShareMajorShareholderUnlisted != null
+    ? `⑩ = ⑨ × ${mult}% · ⑰ = ⑯ × ${mult}%`
+    : `⑩ = ⑨ × ${mult}%`;
+  return `${LS_RESULT_LABELS.premiumRateLabel}: ${percent}% (${formulas})`;
+}

@@ -72,7 +72,9 @@ export interface DeemedPhase3Fields {
   lgTotalNetIncome: string; // 사업연도별 1주당 순손익 합계
   lgMonthsBusinessStart: string; // 분모 월수 (사업연도개시일~상장전일)
   lgMonthsAcqToSettlement: string; // 곱수 월수 (증여·취득일~정산기준일)
-  lgMajorShareholder: boolean; // §63③ 최대주주 20% 할증
+  lgMajorShareholder: boolean; // §63③ 최대주주 할증(정산기준일별 가산율)
+  /** §63③ 최대주주등 100분의 50 초과 보유 — 정산기준일 2019.12.31. 이전에만 필요. 3-state(""=미선택, 기본값 없음) */
+  lgMajorShareholderOver50: "" | "over" | "within";
   lgSurchargeExempt: boolean; // §63③ 단서 배제(중소·중견·결손)
   lgStockCode: string; // 키움 §63①1 자동조회용 종목코드 (조회 보조 — 엔진 미전달)
   /** §41의3③ 괄호 — 보유자 사유일(사망·증여·양도). 사유가 없으면 쓰지 않는다(정산기준일은 엔진이 도출) */
@@ -253,6 +255,7 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   lgMonthsBusinessStart: "",
   lgMonthsAcqToSettlement: "",
   lgMajorShareholder: false,
+  lgMajorShareholderOver50: "",
   lgSurchargeExempt: false,
   lgStockCode: "",
   lgSettlementDate: "",

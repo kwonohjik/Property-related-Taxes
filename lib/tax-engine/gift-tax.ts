@@ -41,6 +41,7 @@ import {
 import {
   aggregatePriorGiftsForGift,
   getDonorGroup,
+  resolveEffectivePriorAggregation,
 } from "./gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
@@ -265,32 +266,13 @@ export function calcGiftTax(
 
   // ─────────────────────────────────────────────
   // STEP 6.5: 가산재산 산출세액 marginal 보정 — 사망 안분 / R-6 drop-out 배타 분기
-  //   ① 증여자 사망 합산제외(서일46014-11750): ⑧ = 직전회차 ⑦ × 생존(모)분/(부+모) gross 가액 (곱셈 안분).
-  //   ② R-6 drop-out(재재산-610): ⑧ = 직전회차 ⑦ − 금번 cutoff 탈락분 ⑦ (뺄셈 marginal).
-  //   ①②는 배타(if/else if) — 사망 prior는 §47② matched에서 이미 제외돼 cutoff와 중복 평가 불요(C3).
-  //   ⑤_prior(가산재산 과표) = ⑤ × 가산재산/(가산재산 + 순현재) (안분공제 차감과 동치, 양 분기 공통).
+  //   산식·근거: resolveEffectivePriorAggregation (2-스트림 일반 스트림과 공용 — 2026-12-06)
   // ─────────────────────────────────────────────
-  const marginalPriorAddedTaxBase =
-    priorAggregation.totalAmount + netCurrentGiftValue > 0
-      ? safeMultiplyThenDivide(
-          taxBase,
-          priorAggregation.totalAmount,
-          priorAggregation.totalAmount + netCurrentGiftValue,
-        )
-      : 0;
-  const effectivePriorAggregation = priorAggregation.priorRoundHadDeceasedExclusion
-    ? {
-        ...priorAggregation,
-        totalComputedTax: priorAggregation.deceasedMarginalComputedTax,
-        priorAddedTaxBase: marginalPriorAddedTaxBase,
-      }
-    : priorAggregation.priorRoundHadDropout
-      ? {
-          ...priorAggregation,
-          totalComputedTax: priorAggregation.marginalPriorComputedTax,
-          priorAddedTaxBase: marginalPriorAddedTaxBase,
-        }
-      : priorAggregation;
+  const effectivePriorAggregation = resolveEffectivePriorAggregation(
+    priorAggregation,
+    taxBase,
+    netCurrentGiftValue,
+  );
 
   // ─────────────────────────────────────────────
   // STEP 7: §57 세대생략 할증 + 한도 안분 (⑧⑨⑩⑪⑫⑬)
