@@ -279,7 +279,12 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         if (parseAmount(form.paymentInKindSecNoticeUnitValue) <= 0) {
           errors.push("물납허가통지서 발송일 전일 1주당 평가액을 입력하세요.");
         }
-        if (parseAmount(form.paymentInKindSecOtherEstateValue) < 0) {
+        // 빈칸을 0으로 보면 「다른 재산 없음」으로 굳어 근거 없이 미달 세액이 가산된다(§75①3호 후단) — 명시 입력
+        if (form.paymentInKindSecOtherEstateValue.trim() === "") {
+          errors.push(
+            "물납 신청 주식 외 상속받은 다른 재산 가액을 입력하세요 — 없으면 0을 입력합니다(미달 세액 가산 판정에 씁니다).",
+          );
+        } else if (parseAmount(form.paymentInKindSecOtherEstateValue) < 0) {
           errors.push("물납 신청 주식 외 상속받은 다른 재산 가액은 0 이상으로 입력하세요.");
         }
       }

@@ -69,7 +69,16 @@ export function PaymentInKindAcceptanceBlock({
       </p>
     );
   }
+  // 검증(⑧)과 같은 기준 — 빈칸을 0으로 보지 않는다(근거 없는 미달 세액 가산 방지)
+  if (inputs.otherEstateValue.trim() === "") {
+    return (
+      <p className="text-xs text-rose-700 dark:text-rose-300" data-testid="pik-sec-missing-other">
+        물납 신청 주식 외 상속받은 다른 재산 가액을 입력해야 미달 세액 가산 여부를 판정합니다 — 없으면 0을 입력하세요.
+      </p>
+    );
+  }
   const noticeUnitValue = parseAmount(inputs.noticeUnitValue);
+  const otherEstateValue = parseAmount(inputs.otherEstateValue);
   const baseTotalValue =
     result.valuationResults.find((v) => v.estateItemId === item.id)?.valuatedAmount ?? 0;
   const r = calcSecuritiesAcceptance({
@@ -79,7 +88,7 @@ export function PaymentInKindAcceptanceBlock({
     baseTotalValue,
     noticeUnitValue,
     declineReasonApplies: inputs.declineReasonApplies,
-    otherEstateValue: parseAmount(inputs.otherEstateValue),
+    otherEstateValue,
   });
   const thresholdAmount =
     r.thresholdPercent != null ? Math.floor((baseTotalValue * r.thresholdPercent) / 100) : 0;
@@ -119,13 +128,28 @@ export function PaymentInKindAcceptanceBlock({
       <p className="text-xs text-gray-700 dark:text-gray-300" data-testid="pik-sec-verdict">
         → {verdict}
       </p>
+      {r.revalued && r.noticeTotalValue < requestedTax && (
+        <Row label="물납 신청 주식 외 상속받은 다른 재산 가액" value={formatKRW(otherEstateValue)} />
+      )}
       {r.shortfallAddition > 0 && (
         <Row
-          label="미달 세액 가산 (전체평가액·다른 상속재산을 합해도 물납신청세액에 모자란 금액)"
+          label={`미달 세액 가산 = 물납신청세액 ${formatKRW(requestedTax)}원 − 발송일 전일 전체평가액 ${formatKRW(r.noticeTotalValue)}원 − 다른 재산 ${formatKRW(otherEstateValue)}원`}
           value={formatKRW(r.shortfallAddition)}
         />
       )}
-      <Row label="수납가액 (종목 전체)" value={formatKRW(r.acceptanceTotalValue)} />
+      {r.revalued && r.noticeTotalValue < requestedTax && r.shortfallAddition === 0 && (
+        <p className="text-xs text-gray-700 dark:text-gray-300" data-testid="pik-sec-no-addition">
+          → 다른 재산을 합하면 물납신청세액 이상이라 미달 세액을 가산하지 않음
+        </p>
+      )}
+      <Row
+        label={
+          r.shortfallAddition > 0
+            ? `수납가액 (종목 전체) = ${formatKRW(r.noticeTotalValue)}원 + ${formatKRW(r.shortfallAddition)}원`
+            : "수납가액 (종목 전체)"
+        }
+        value={formatKRW(r.acceptanceTotalValue)}
+      />
       <Row
         label={
           <>
