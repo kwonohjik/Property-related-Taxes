@@ -27,6 +27,7 @@ import { evaluateConvertibleBond } from "./property-valuation-convertible-bond";
 import { evaluateTrustBenefit } from "./property-valuation-trust-benefit";
 import { evaluatePeriodicPayment } from "./property-valuation-periodic";
 import { section54_1FloorPercentLabel } from "./property-valuation/section-54-1-floor-era";
+import { resolveStockMarketValuePremium } from "./property-valuation/stock-market-value-premium";
 
 export { evaluateReceivable, resolveReceivableRecoveryYears, evaluateConvertibleBond };
 export { evaluateTrustBenefit, evaluatePeriodicPayment };
@@ -605,12 +606,19 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
   // (§63③ 할증·1997~1999 「평가기준일 전 3개월」 확인 필요 등)가 결과에서 사라졌다.
   // 간편평가(V1)는 §54①·④ 연혁(U-19) + §63③ 할증 고지 — 결과 화면 간편 평가조서와 같은 목록.
   let engineNotices: string[] = [];
-  if (typeof item.marketValue === "number" && item.marketValue > 0) {
+  // §60② 시가(시가·감정가액·매매사례가액) — 최대주주 할증·연혁 고지는 평가액과 같은 헬퍼(resolveEstateItemValue)
+  const stockMv = resolveStockMarketValuePremium(item, valuationDate);
+  const mvSuffix = stockMv && stockMv.percent > 0 ? ` (최대주주 할증 ${stockMv.percent}% 포함)` : "";
+  if (stockMv) engineNotices = stockMv.notices;
+  if (stockMv?.source === "market_value") {
     method = "market_value";
-    label = isListed ? "상장주식 시가 (명시)" : "비상장주식 시가 (명시)";
-  } else if (typeof item.appraisedValue === "number" && item.appraisedValue > 0) {
+    label = (isListed ? "상장주식 시가 (명시)" : "비상장주식 시가 (명시)") + mvSuffix;
+  } else if (stockMv?.source === "appraisal") {
     method = "appraisal";
-    label = isListed ? "상장주식 감정가액" : "비상장주식 감정가액";
+    label = (isListed ? "상장주식 감정가액" : "비상장주식 감정가액") + mvSuffix;
+  } else if (stockMv?.source === "similar_sales") {
+    method = "similar_sales";
+    label = (isListed ? "상장주식 매매사례가액" : "비상장주식 매매사례가액") + mvSuffix;
   } else if (typeof item.standardPrice === "number" && item.standardPrice > 0) {
     method = "standard_price";
     label = isListed ? "상장주식 기준시가" : "비상장주식 기준시가";

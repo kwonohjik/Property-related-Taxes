@@ -40,6 +40,7 @@ import {
   isCollectiveInvestmentItem,
 } from "@/lib/tax-engine/property-valuation-fund";
 import { resolveSavingsStatutoryValue } from "@/lib/tax-engine/property-valuation-deposit";
+import { resolveStockMarketValuePremium } from "@/lib/tax-engine/property-valuation/stock-market-value-premium";
 
 /**
  * 비상장주식 표시 모드 도출 — 단일 진실 헬퍼.
@@ -204,6 +205,9 @@ export function resolveEstateItemValue(
   // 예금 §63④ 정밀평가(auto·manual) — 엔진 evaluateFinancial과 같은 값(잔액 칸 무시).
   const savings = resolveSavingsStatutoryValue(item, valuationDate);
   if (savings != null) return savings;
+  // 주식 §60② 시가(시가·감정가액·매매사례가액) — 최대주주면 §63③ 할증(2009.1.1. 이후 평가기준일)
+  const stockMv = resolveStockMarketValuePremium(item, valuationDate);
+  if (stockMv) return stockMv.amount;
   if (typeof item.marketValue === "number" && item.marketValue > 0) {
     return item.marketValue;
   }
