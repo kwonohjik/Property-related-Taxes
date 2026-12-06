@@ -162,7 +162,13 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         ...(form.lgMajorShareholder && form.lgMajorShareholderOver50
           ? { isMajorShareholderOver50: form.lgMajorShareholderOver50 === "over" }
           : {}),
-        ...(form.lgSurchargeExempt ? { isSurchargeExemptEntity: true } : {}),
+        // §63③ 단서 배제 — 사유 구분 미선택은 ⑧이 막는다(기본값 fallback 없음)
+        ...(form.lgSurchargeExempt
+          ? {
+              isSurchargeExemptEntity: true,
+              ...(form.lgSurchargeExemptKind ? { surchargeExemptKind: form.lgSurchargeExemptKind } : {}),
+            }
+          : {}),
         // 령§31의3⑤ 자동계산 모드 — corpGrowthAuto 지정 시 엔진이 perShareCorpGrowth 무시
         ...(form.lgCorpGrowthMode === "auto"
           ? {

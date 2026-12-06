@@ -76,6 +76,7 @@ export interface DeemedPhase3Fields {
   /** §63③ 최대주주등 100분의 50 초과 보유 — 정산기준일 2019.12.31. 이전에만 필요. 3-state(""=미선택, 기본값 없음) */
   lgMajorShareholderOver50: "" | "over" | "within";
   lgSurchargeExempt: boolean; // §63③ 단서 배제(중소·중견·결손)
+  lgSurchargeExemptKind: "" | "sme_or_loss" | "mid_sized"; // 배제 사유 구분 — 중견은 정산기준일 2023.1.1. 이후만(미선택은 ⑧이 막는다)
   lgStockCode: string; // 키움 §63①1 자동조회용 종목코드 (조회 보조 — 엔진 미전달)
   /** §41의3③ 괄호 — 보유자 사유일(사망·증여·양도). 사유가 없으면 쓰지 않는다(정산기준일은 엔진이 도출) */
   lgSettlementDate: string;
@@ -257,6 +258,7 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   lgMajorShareholder: false,
   lgMajorShareholderOver50: "",
   lgSurchargeExempt: false,
+  lgSurchargeExemptKind: "",
   lgStockCode: "",
   lgSettlementDate: "",
   lgEventDate: "",

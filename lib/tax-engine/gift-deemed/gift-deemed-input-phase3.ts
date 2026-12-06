@@ -204,8 +204,13 @@ export interface ListingGainInput {
    * (100분의 20 ↔ 30). 3-state(미선택=undefined, 기본값 없음). 필요 여부는 `isListingGainOver50Required`.
    */
   isMajorShareholderOver50?: boolean;
-  /** §63③ 단서 할증 배제 대상(중소기업·중견기업·3년연속 결손법인) — true면 최대주주여도 할증 미적용 */
+  /** §63③ 단서 할증 배제 대상(중소기업·중견기업·3년연속 결손법인) — true면 최대주주여도 할증 미적용(중견기업은 정산기준일 2023.1.1. 이후만) */
   isSurchargeExemptEntity?: boolean;
+  /**
+   * 배제 사유 구분 — `mid_sized`(중견기업)는 정산기준일 2023.1.1. 이후만 배제(법률 제19195호 부칙 §2), 그 전은 일반기업과 같이 할증.
+   * 미지정 = `sme_or_loss`(종전 호출 호환). 화면·API는 `isSurchargeExemptEntity`일 때 반드시 보낸다(⑧·⑫).
+   */
+  surchargeExemptKind?: "sme_or_loss" | "mid_sized";
   /**
    * 증여받은 때 납부한 당초 증여세액(원, 선택) — 평가손실 환급(§41의3④ 단서) 시 환급세액 **추정**에만 쓴다.
    * 미입력이면 환급세액을 계산하지 않는다(자동 추정 금지). 법령에 환급세액 계산식이 없어 교재 비례식을 쓴다.

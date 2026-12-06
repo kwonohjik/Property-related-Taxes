@@ -375,6 +375,7 @@ export function ListingGainFields({ form, set }: Props) {
           set({
             lgMajorShareholder: v,
             lgSurchargeExempt: v ? form.lgSurchargeExempt : false,
+            ...(v ? {} : { lgSurchargeExemptKind: "" as const }),
             ...(v ? {} : { lgMajorShareholderOver50: "" as const }),
           })
         }
@@ -386,11 +387,32 @@ export function ListingGainFields({ form, set }: Props) {
         <ToggleCard
           tone="amber"
           checked={form.lgSurchargeExempt}
-          onCheckedChange={(v) => set({ lgSurchargeExempt: v })}
+          onCheckedChange={(v) => set({ lgSurchargeExempt: v, ...(v ? {} : { lgSurchargeExemptKind: "" as const }) })}
           title="중소·중견기업 또는 3년연속 결손법인 — 할증 배제 (§63③ 단서)"
           description="해당 시 최대주주여도 할증 미적용 — 중소기업·3년연속 결손법인은 정산기준일과 관계없이, 중견기업은 정산기준일 2023.1.1. 이후만 배제"
           data-testid="lg-surcharge-exempt-toggle"
-        />
+        >
+          <RadioCardGroup
+            name="lg-surcharge-exempt-kind"
+            tone="amber"
+            value={form.lgSurchargeExemptKind}
+            onChange={(v) => set({ lgSurchargeExemptKind: v as DeemedFormState["lgSurchargeExemptKind"] })}
+            options={[
+              {
+                value: "sme_or_loss",
+                label: "중소기업 또는 3년연속 결손법인",
+                description: "정산기준일과 관계없이 할증하지 않습니다",
+                testId: "lg-surcharge-exempt-kind-sme-or-loss",
+              },
+              {
+                value: "mid_sized",
+                label: "중견기업",
+                description: "정산기준일 2023.1.1. 이후만 할증하지 않습니다 — 그 전은 일반기업과 같이 가산",
+                testId: "lg-surcharge-exempt-kind-mid-sized",
+              },
+            ]}
+          />
+        </ToggleCard>
       )}
       {listingGainOver50Needed(form) && (
         <MaxShareholderOver50Field
