@@ -31,8 +31,9 @@ import {
 } from "@/lib/tax-engine/property-valuation-stock";
 import { evaluateUnlistedSimpleStock } from "@/lib/tax-engine/property-valuation-stock";
 import type { UnlistedSimpleStockValuation } from "@/lib/tax-engine/property-valuation-stock";
-import { STOCK_PREMIUM_EXCLUSION_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 import { StockMaxShareholderPremiumToggle } from "@/components/calc/inheritance/shared/StockMaxShareholderPremiumToggle";
+import { premiumMultiplierPercentLabel } from "@/lib/calc/max-shareholder-premium-display";
+import { premiumExclusionDisplayLabel } from "@/lib/calc/max-shareholder-premium-display";
 import { buildDefaultFiscalYears } from "@/lib/tax-engine/property-valuation/fiscal-year-annualize";
 import type { EstateItem, UnlistedStockData, UnlistedAssetValueOnlyReason } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { UnlistedStockSpecialReasonSection } from "@/components/calc/inheritance/UnlistedStockSpecialReasonSection";
@@ -293,13 +294,13 @@ export function UnlistedStockPreview({
       </div>
       {premium && premium.premiumRate > 0 && (
         <div data-testid="simple-preview-premium" className="flex justify-between font-semibold text-gray-700 dark:text-gray-200">
-          <span>최대주주 할증 후 1주당 (§63③ — 1주당 최종 평가액 × {100 + premium.premiumRate * 100}%)</span>
+          <span>최대주주 할증 후 1주당 (§63③ — 1주당 최종 평가액 × {premiumMultiplierPercentLabel(premium.premiumPercent)})</span>
           <span>{premium.premiumPerShare.toLocaleString()}</span>
         </div>
       )}
       {premium?.exclusionReason && (
         <div data-testid="simple-preview-premium-excluded" className="flex justify-between text-gray-600 dark:text-gray-400 text-caption">
-          <span>최대주주 할증 배제 (§53⑧ — {STOCK_PREMIUM_EXCLUSION_LABELS[premium.exclusionReason]})</span>
+          <span>최대주주 할증 배제 ({premiumExclusionDisplayLabel(premium.exclusionReason, premium.smeExcludedBy)})</span>
           <span>0%</span>
         </div>
       )}
@@ -650,7 +651,7 @@ export function UnlistedStockSimpleFields({
       </SimpleSectionCard>
 
       {/* §63③ 최대주주 할증 — 1주당 평가(§54) 다음 단계 (상장주식과 같은 공용 칸 · U-26) */}
-      <StockMaxShareholderPremiumToggle item={item} set={set} taxKind={mode} />
+      <StockMaxShareholderPremiumToggle item={item} set={set} taxKind={mode} valuationDate={valuationDate} />
 
       {/* 입력값 0 절사 경고 — 비현실적 입력 감지 */}
       {preview && data && data.totalShares > 0 && data.ownedShares > 0 &&

@@ -13,10 +13,7 @@
 // 사유 라벨은 단일 출처에서 import한다 — 종전에는 enum 식별자("real_estate_80"·
 // "subsidiary_other_max" 등)가 화면에 그대로 출력됐다.
 import { GOODWILL_EXCLUSION_LABELS } from "@/lib/tax-engine/data/goodwill-exclusion-labels";
-import {
-  STOCK_PREMIUM_EXCLUSION_LABELS,
-  STOCK_PREMIUM_EXCLUSION_SHORT_LABELS,
-} from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
+import { STOCK_PREMIUM_EXCLUSION_SHORT_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 import { useMemo, useState } from "react";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { parseLawRefsForModal } from "@/lib/utils/law-url";
@@ -28,6 +25,9 @@ import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unl
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import { section54_1FloorPercentLabel } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
+import { resolvePremiumPercent } from "@/lib/calc/max-shareholder-premium-display";
+import { premiumMultiplierFixed2 } from "@/lib/calc/max-shareholder-premium-display";
+import { premiumExclusionDisplayLabel } from "@/lib/calc/max-shareholder-premium-display";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
 import type { AgencyType, EstimatedProfitResult } from "@/lib/tax-engine/property-valuation/estimated-profit-section-56-2";
@@ -95,6 +95,8 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
   // U-19 — §54① 단서 하한율(평가기준일 연혁). 0이면 하한 없음(2017.4.1. 전).
   const hasFloor = (result.netAssetFloorRate ?? 0.8) > 0;
   const floorPct = section54_1FloorPercentLabel(result.netAssetFloorRate);
+  // §63③ 할증 정수 퍼센트(10·15·20·30) — 라벨은 엔진 echo에서만 파생(구 저장 결과는 소수 할증률에서 복원)
+  const premiumPercent = resolvePremiumPercent({ percent: result.premiumPercent, rate: result.premiumRate });
 
   return (
     <div className="rounded-lg border border-indigo-300 bg-indigo-50/60 p-4 space-y-3 dark:bg-indigo-950/40">
@@ -365,7 +367,7 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
               cellNum="⑧"
               label="최대주주 할증평가"
               value={`${fmt(result.premiumPerShare)}원`}
-              hint={`⑥ × (1 + ${(result.premiumRate * 100).toFixed(0)}%) = ${fmt(result.finalPerShareValue)} × 1.${(result.premiumRate * 100).toFixed(0)}`}
+              hint={`⑥ × (1 + ${premiumPercent}%) = ${fmt(result.finalPerShareValue)} × ${premiumMultiplierFixed2(premiumPercent)}`}
               law="상증법 §63 ③"
             />
           </>
@@ -442,7 +444,7 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
       {/* 할증 배제 안내 */}
       {result.premiumExclusionReason && (
         <div className="rounded border border-violet-300 bg-violet-100/60 p-2 text-caption text-violet-800 dark:text-violet-200 dark:bg-violet-900/40">
-          ℹ️ 최대주주 할증평가 배제 — {STOCK_PREMIUM_EXCLUSION_LABELS[result.premiumExclusionReason]}
+          ℹ️ 최대주주 할증평가 배제 — {premiumExclusionDisplayLabel(result.premiumExclusionReason, result.premiumSmeExcludedBy)}
         </div>
       )}
 

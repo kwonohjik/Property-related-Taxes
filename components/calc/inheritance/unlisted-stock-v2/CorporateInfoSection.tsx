@@ -21,6 +21,15 @@ import { RadioCardGroup, type RadioCardOption } from "@/components/calc/inputs/R
 import { DateInput } from "@/components/ui/date-input";
 import { CapitalChangeTable } from "./CapitalChangeTable";
 import { Section53_8_2Fields } from "@/components/calc/inheritance/shared/Section53_8_2Fields";
+import { MaxShareholderOver50Field } from "@/components/calc/inheritance/shared/MaxShareholderOver50Field";
+import { MaxShareholderEraNotice } from "@/components/calc/inheritance/shared/MaxShareholderEraNotice";
+import { isOver50InputRequired } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { isCompanySizeRelevant } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { premiumReasonScope } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { isPremiumReasonSelectable } from "@/lib/calc/max-shareholder-premium-display";
+import { smallCompanyPremiumDescription } from "@/lib/calc/max-shareholder-premium-display";
+import { MEDIUM_COMPANY_PREMIUM_DESCRIPTION } from "@/lib/calc/max-shareholder-premium-display";
+import { LARGE_COMPANY_PREMIUM_DESCRIPTION } from "@/lib/calc/max-shareholder-premium-display";
 import {
   STOCK_PREMIUM_EXCLUSION_LABELS,
 } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
@@ -113,23 +122,22 @@ const TREASURY_PURPOSE_OPTIONS: RadioCardOption<"temporary_holding" | "cancellat
   },
 ];
 
-const COMPANY_SIZE_OPTIONS: RadioCardOption<"small" | "medium" | "large">[] = [
-  {
-    value: "small",
-    label: "중소기업",
-    description: "「중소기업기본법」 §2 — 상증법 §63③ 할증 배제 (상증령 §53⑥·§53⑧9호)",
-  },
-  {
-    value: "medium",
-    label: "중견기업 (매출 5천억 미만)",
-    description: "「중견기업 성장촉진법」 §2 + 직전 3개 사업연도 매출 평균 5천억 미만 — 상증령 §53⑦·§53⑧9호 할증 배제(평가기준일 2023.1.1. 이후 상속·증여분부터, 그 전은 ×120%)",
-  },
-  {
-    value: "large",
-    label: "일반기업",
-    description: "중소·중견 아님 — 최대주주 시 ×120% 할증 (§63③)",
-  },
-];
+/** 평가기준일별 규모 옵션 — 설명 문구는 공용 토글(상장·간편)과 같은 출처 */
+function companySizeOptions(date: Date | undefined): RadioCardOption<"small" | "medium" | "large">[] {
+  return [
+    {
+      value: "small",
+      label: "중소기업",
+      description: `「중소기업기본법」 §2 — ${smallCompanyPremiumDescription(date)}`,
+    },
+    {
+      value: "medium",
+      label: "중견기업 (매출 5천억 미만)",
+      description: `「중견기업 성장촉진법」 §2 + 직전 3개 사업연도 매출 평균 5천억 미만 — 상증령 §53⑦ · ${MEDIUM_COMPANY_PREMIUM_DESCRIPTION}`,
+    },
+    { value: "large", label: "일반기업", description: `중소·중견 아님 — ${LARGE_COMPANY_PREMIUM_DESCRIPTION} (§63③)` },
+  ];
+}
 
 export interface CorporateInfoSectionProps {
   corpName: string;
@@ -156,6 +164,8 @@ export interface CorporateInfoSectionProps {
   netAssetOnlyReason?: UnlistedNetAssetOnlyReason;
   isMaxShareholder: boolean;
   companySize: "small" | "medium" | "large";
+  /** §63③ 100분의 50 초과 보유 — 평가기준일 2000.1.1.~2019.12.31.에만 쓰이는 3-state(미선택=undefined) */
+  isMaxShareholderOver50?: boolean;
   isContinuousLossLastThreeYears: boolean;
   /** §53⑧ 배제 사유 (수동 선택) */
   premiumExclusionReason?: StockPremiumExclusionReason;
@@ -182,6 +192,7 @@ export interface CorporateInfoSectionProps {
     netAssetOnlyReason?: UnlistedNetAssetOnlyReason | undefined;
     isMaxShareholder?: boolean;
     companySize?: "small" | "medium" | "large";
+    isMaxShareholderOver50?: boolean | undefined;
     isContinuousLossLastThreeYears?: boolean;
     premiumExclusionReason?: StockPremiumExclusionReason;
     section53_8_2?: Section53_8_2Input | undefined;
@@ -205,6 +216,7 @@ export function CorporateInfoSection({
   netAssetOnlyReason,
   isMaxShareholder,
   companySize,
+  isMaxShareholderOver50,
   isContinuousLossLastThreeYears,
   premiumExclusionReason,
   section53_8_2,
@@ -247,6 +259,18 @@ export function CorporateInfoSection({
   const evaluationDateMismatch = evaluationDateMustMatch
     ? unlistedV2EvaluationDateMismatch(evaluationDate, evaluationDateFallback)
     : null;
+  // §63③ 연혁별 칸 노출 — 엔진 era 술어(⑧·⑫와 같은 술어). 평가기준일 = 입력값 ?? 상속개시일·증여일(⑧·④와 같은 fallback). 표시 파생이라 store 쓰기 없음.
+  const premiumDate = resolveUnlistedV2EvaluationDate(evaluationDate, evaluationDateFallback);
+  const premiumSubject = {
+    isMaxShareholder,
+    companySize,
+    premiumExclusionReason,
+    isContinuousLossLastThreeYears,
+    isMaxShareholderOver50,
+  };
+  const premiumSizeRelevant = isCompanySizeRelevant(premiumDate);
+  const premiumScope = premiumReasonScope(premiumDate);
+  const showOver50 = isOver50InputRequired(premiumSubject, premiumDate);
   return (
     <div className="space-y-4">
       {/* 1. 평가대상 비상장법인 */}
@@ -478,8 +502,8 @@ export function CorporateInfoSection({
               tone="violet"
               label="최대주주 등 해당"
               checked={isMaxShareholder}
-              onCheckedChange={(on) => onChange({ isMaxShareholder: on })}
-              title="상증령 §53④ — 보유주식 가장 많은 1인 + §53⑤ 평가기준일 소급 1년 내 양도·증여 합산. 해당 시 ×120% 할증(§63③)."
+              onCheckedChange={(on) => onChange(on ? { isMaxShareholder: true } : { isMaxShareholder: false, isMaxShareholderOver50: undefined })}
+              title="상증령 §53④ — 보유주식 가장 많은 1인 + §53⑤ 평가기준일 소급 1년 내 양도·증여 합산. 해당 시 평가기준일별 가산율로 할증(§63③)."
             />
           </div>
         </div>
@@ -548,14 +572,17 @@ export function CorporateInfoSection({
             <p className="text-caption font-semibold text-violet-700 dark:text-violet-300">
               최대주주 — 회사 규모 (할증 배제 판정)
             </p>
-            <RadioCardGroup<"small" | "medium" | "large">
-              name="v2-companySize"
-              tone="violet"
-              options={COMPANY_SIZE_OPTIONS}
-              value={companySize}
-              onChange={(next) => onChange({ companySize: next })}
-              layout="stack"
-            />
+            <MaxShareholderEraNotice subject={premiumSubject} date={premiumDate} />
+            {premiumSizeRelevant && (
+              <RadioCardGroup<"small" | "medium" | "large">
+                name="v2-companySize"
+                tone="violet"
+                options={companySizeOptions(premiumDate)}
+                value={companySize}
+                onChange={(next) => onChange({ companySize: next })}
+                layout="stack"
+              />
+            )}
             <FieldCard label="배제 사유 (§53⑧ — 해당 시)" stacked>
               <select
                 value={premiumExclusionReason ?? "none"}
@@ -570,12 +597,21 @@ export function CorporateInfoSection({
                 data-testid="unlisted-premium-exclusion-select"
               >
                 {PREMIUM_EXCLUSION_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
+                  <option key={o.value} value={o.value} disabled={!isPremiumReasonSelectable(o.value, premiumScope)}>
                     {o.label}
                   </option>
                 ))}
               </select>
             </FieldCard>
+            {showOver50 && (
+              <MaxShareholderOver50Field
+                value={isMaxShareholderOver50}
+                onChange={(v) => onChange({ isMaxShareholderOver50: v })}
+                name="v2-max-shareholder-over50"
+                tone="violet"
+                field="isMaxShareholderOver50"
+              />
+            )}
             {premiumExclusionReason === "all_sold_within_6m" && (
               <Section53_8_2Fields
                 value={section53_8_2}

@@ -36,7 +36,7 @@ export function MajorShareholderStockToggle({
     >
       <p className="text-caption text-violet-700 dark:text-violet-300/80">
         ⓘ 상증법 <strong>§22②</strong> — 최대주주가 보유한 주식은 금융재산 상속공제 대상에서{" "}
-        <strong>제외</strong>됩니다. (§63③ 할증평가 ×120%는 별도 개념)
+        <strong>제외</strong>됩니다. (§63③ 최대주주 할증평가는 별도 개념)
       </p>
       <div className="flex flex-wrap gap-1.5">
         <LawArticleModal legalBasis="상증법 §22" label="§22② 금융재산 상속공제" />

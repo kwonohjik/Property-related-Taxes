@@ -4,6 +4,7 @@ import { safeMultiply, safeMultiplyThenDivide } from "../tax-utils";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, ListingGainInput } from "./types";
 import { judgeListingGainRequirements } from "./listing-gain-judge";
+import { resolveListingGainPremium } from "./listing-gain-premium";
 
 const ABSOLUTE_THRESHOLD = 300_000_000;
 
@@ -54,12 +55,11 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
   const perShareCorpGrowth = input.corpGrowthAuto
     ? calcPerShareCorpGrowth(input.corpGrowthAuto)
     : input.perShareCorpGrowth;
-  // §63③ 최대주주 20% 할증 — 정산기준일 평가가액에만 적용 (중소·중견·결손법인 배제 제외)
-  const settlementSurcharge =
-    input.isMajorShareholder === true && input.isSurchargeExemptEntity !== true;
-  const effectiveSettlement = settlementSurcharge
-    ? safeMultiplyThenDivide(settlementPerSharePrice, 120, 100)
-    : settlementPerSharePrice;
+  // §63③ 최대주주 할증 — 정산기준일 평가가액에만 적용 (중소·중견·결손법인 배제 제외). 가산율은 정산기준일별(령 §31의3① 1호) —
+  // 2020.1.1. 이후 100분의 20, 2019.12.31. 이전은 50% 초과 시 100분의 30
+  const premium = resolveListingGainPremium(input);
+  const settlementSurcharge = premium.percent > 0;
+  const effectiveSettlement = premium.apply(settlementPerSharePrice);
   const perShareGain = effectiveSettlement - perShareAcqValue - perShareCorpGrowth;
   // 부호 유지 — 음수(손실)는 환급 판정용. safeMultiply는 비음수 입력 전제 → 절댓값 후 부호 복원.
   const absTotal = safeMultiply(Math.abs(perShareGain), shares);
@@ -135,9 +135,16 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
     ...(settlementSurcharge
       ? [
           {
-            label: "최대주주 할증 (20% 가산)",
+            label: `최대주주 할증 (${premium.percent}% 가산)`,
             amount: effectiveSettlement - settlementPerSharePrice,
             lawRef: VALUATION.LISTED_STOCK_PREMIUM,
+            ...(premium.over50Missing
+              ? {
+                  note: `확인 필요: 정산기준일(${premium.settlementDate})이 2019.12.31. 이전이면 최대주주등이 100분의 50을 초과 보유할 때 100분의 30 — 50% 초과 보유 여부 입력이 없어 100분의 20으로 계산했습니다.`,
+                }
+              : premium.percent === 30
+                ? { note: `정산기준일(${premium.settlementDate})이 2019.12.31. 이전이고 최대주주등이 100분의 50을 초과 보유(입력) — 100분의 30 가산 (법률 제16846호 부칙 §2로 2020.1.1. 폐지)` }
+                : {}),
           },
         ]
       : []),

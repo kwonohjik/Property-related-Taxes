@@ -197,8 +197,13 @@ export interface ListingGainInput {
     monthsBusinessStartToListingPrevDay: number; // 분모 월수 — 사업연도개시일~상장전일(1월미만=1월)
     monthsAcqToSettlement: number; // 곱수 월수 — 증여·취득일~정산기준일(령§31의3⑤2, 1월미만=1월)
   };
-  /** §63③ 최대주주등 — true면 정산기준일 평가가액에 20% 가산(할증) */
+  /** §63③ 최대주주등 — true면 정산기준일 평가가액에 평가기준일(=정산기준일)별 가산율(100분의 20, 2019.12.31. 이전 50% 초과 30) 가산 */
   isMajorShareholder?: boolean;
+  /**
+   * 최대주주등이 발행주식총수등의 100분의 50을 초과 보유하는가 — 정산기준일이 2019.12.31. 이전일 때만 가산율이 갈린다
+   * (100분의 20 ↔ 30). 3-state(미선택=undefined, 기본값 없음). 필요 여부는 `isListingGainOver50Required`.
+   */
+  isMajorShareholderOver50?: boolean;
   /** §63③ 단서 할증 배제 대상(중소기업·중견기업·3년연속 결손법인) — true면 최대주주여도 할증 미적용 */
   isSurchargeExemptEntity?: boolean;
   /**

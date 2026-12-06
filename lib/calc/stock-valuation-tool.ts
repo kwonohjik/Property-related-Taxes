@@ -16,8 +16,11 @@ import {
 } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { stockSmeReasonLargeSizeError } from "@/lib/calc/inheritance-validate-unlisted";
+import { listedStockPremiumError } from "@/lib/calc/inheritance-validate-unlisted";
 import { unlistedSimplePremiumError } from "@/lib/calc/inheritance-validate-unlisted";
 import { unlistedV2LinkedInjectionRowError } from "@/lib/calc/inheritance-validate-unlisted";
+import { unlistedV2PremiumEraError } from "@/lib/calc/inheritance-validate-unlisted";
+import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 
 export interface StockValuationToolItemResult {
   id: string;
@@ -80,10 +83,18 @@ export function buildStockValuationResult(
     if (item.category !== "listed_stock" && item.category !== "unlisted_stock") continue;
     // 비상장은 정식평가(V2)로 평가될 때만 V2 칸을 읽는다 — computeStockValuation과 같은 모드 판정
     // 간편평가는 item 수준 §63③ 할증 입력을 본다(U-26 — 상속·증여 ⑧과 같은 술어)
+    const premiumDate = valuationDate || undefined;
     const blocked =
-      item.category === "listed_stock" || resolveUnlistedDisplayMode(item) === "formal"
-        ? (stockSmeReasonLargeSizeError(item) ?? unlistedV2LinkedInjectionRowError(item))
-        : unlistedSimplePremiumError(item);
+      item.category === "listed_stock"
+        ? listedStockPremiumError(item, premiumDate)
+        : resolveUnlistedDisplayMode(item) === "formal"
+          ? (unlistedV2PremiumEraError(
+              item,
+              resolveUnlistedV2EvaluationDate(item.unlistedStockValuationV2?.evaluationDate, premiumDate),
+            ) ??
+            stockSmeReasonLargeSizeError(item) ??
+            unlistedV2LinkedInjectionRowError(item))
+          : unlistedSimplePremiumError(item, premiumDate);
     if (blocked) {
       errors.push({ id: item.id, message: blocked });
       continue;

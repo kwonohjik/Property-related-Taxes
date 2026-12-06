@@ -506,7 +506,7 @@ export function filterUnlistedStockCandidates(
  *           isRealEstateHeavy·isSection22MajorShareholder·netAssetOnlyReason·
  *           fiscalYears·capitalChanges·netAssetValueRaw(17 + evaluationDeltaRows + 보험 3)·
  *           isContinuousLossLastThreeYears·capitalizationRate·goodwillRate·companySize
- *   ❌ 제외: evaluationDate·ownedShares·isMaxShareholder (사용자 입력 보존 — Q1·Q7 B안)
+ *   ❌ 제외: evaluationDate·ownedShares·isMaxShareholder·isMaxShareholderOver50 (사용자 입력 보존 — Q1·Q7 B안, 50% 초과는 평가기준일의 보유비율)
  */
 export function candidateToUnlistedStockInput(
   c: UnlistedStockCandidate,
@@ -541,6 +541,6 @@ export function candidateToUnlistedStockInput(
     companySize: src.companySize,
 
     // ❌ 제외 — 사용자 입력 보존
-    // evaluationDate, ownedShares, isMaxShareholder
+    // evaluationDate, ownedShares, isMaxShareholder, isMaxShareholderOver50
   };
 }

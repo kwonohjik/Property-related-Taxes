@@ -6,7 +6,7 @@ import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
-import { MAX_SHAREHOLDER_COMPANY_SIZE_REQUIRED_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
@@ -49,13 +49,14 @@ export function unlistedV2BusinessStartDateError(item: EstateItem): string | nul
  * 「9호 + 일반기업」). ⑫ unlistedStockItemSchema superRefine과 같은 술어(기업 규모·9호)·모드 판정.
  * 활성 모드가 간편일 때만 본다 — 정식평가는 V2 안의 같은 키가 따로 검사된다.
  * 상속·증여 ⑧(validateUnlistedStockV2)·주식 평가 도구(buildStockValuationResult)가 부른다.
+ * `evaluationDate`(상속개시일·증여일·평가기준일)를 넘기면 §63③ 평가기준일별 할증 연혁 입력도 본다(없으면 현행으로 보고 규모만 요구).
  */
-export function unlistedSimplePremiumError(item: EstateItem): string | null {
+export function unlistedSimplePremiumError(item: EstateItem, evaluationDate?: string): string | null {
   if (item.category !== "unlisted_stock" || resolveUnlistedMode(item) !== "simple") return null;
   if (!item.isMaxShareholder) return null;
-  if (!item.companySize) {
-    return `비상장주식 "${item.name}" — ${MAX_SHAREHOLDER_COMPANY_SIZE_REQUIRED_MESSAGE}`;
-  }
+  // 평가기준일별 연혁 입력(1997 전 차단 · 규모(2003.1.1.~ 필수) · 당시 없던 배제 사유 · 50% 초과) — ⑫ 루트 refine과 같은 술어
+  const era = premiumEraInputIssues(item, evaluationDate, { requireSize: true })[0];
+  if (era) return `비상장주식 "${item.name}" — ${era.message}`;
   if (
     migrateListedPremiumReason(item.premiumExclusionReason) === "all_sold_within_6m" &&
     !item.section53_8_2?.saleContractDate
@@ -72,6 +73,17 @@ export function unlistedSimplePremiumError(item: EstateItem): string | null {
  * U-04 ⑧ — 「9호(중소·중견기업) + 일반기업」 차단. ⑫(estate-item-schema · unlisted-stock-valuation-v2.schema)와 같은 술어.
  * 상장은 자산 필드, 비상장은 V2 필드를 본다. 상속·증여 ⑧ 공용 문구.
  */
+/**
+ * 비상장 정식평가(V2) §63③ 평가기준일별 연혁 입력 ⑧ — 상속·증여 ⑧(validateUnlistedStockV2)·주식 평가 도구가 같이 부른다.
+ * 평가기준일은 V2 evaluationDate 우선, 없으면 호출처가 준 날(상속개시일·증여일·도구 평가기준일).
+ */
+export function unlistedV2PremiumEraError(item: EstateItem, evaluationDate?: Date | string): string | null {
+  const v2 = item.category === "unlisted_stock" ? item.unlistedStockValuationV2 : undefined;
+  if (!v2?.isMaxShareholder) return null;
+  const era = premiumEraInputIssues(v2, evaluationDate)[0];
+  return era ? `비상장주식 "${item.name}" — ${era.message}` : null;
+}
+
 export function stockSmeReasonLargeSizeError(item: EstateItem): string | null {
   if (item.category === "listed_stock" && isSmeReasonWithLargeSize(item)) {
     return `자산 "${item.name}" — ${SME_REASON_LARGE_SIZE_MESSAGE}`;
@@ -79,6 +91,37 @@ export function stockSmeReasonLargeSizeError(item: EstateItem): string | null {
   const v2 = item.category === "unlisted_stock" ? item.unlistedStockValuationV2 : undefined;
   if (v2 && isSmeReasonWithLargeSize(v2)) {
     return `비상장주식 "${item.name}" — ${SME_REASON_LARGE_SIZE_MESSAGE}`;
+  }
+  return null;
+}
+
+/**
+ * 상장주식 §63③ 최대주주 할증 입력 ⑧ — 평가기준일별 연혁(1997 전 차단 · 규모(2003.1.1.~ 필수) · 당시 없던 배제 사유 · 50% 초과)·
+ * 「9호 + 일반기업」·§53⑧2호 매매계약일. ⑫ 루트 refine(`refineStockPremiumEra`)과 같은 술어다.
+ * 상속·증여 ⑧(validateListedStockBesshi)·주식 평가 도구(buildStockValuationResult)가 부른다 —
+ * 평가 도구는 이 검사가 없어 규모 미입력 최대주주가 조용히 0% 할증으로 평가됐다.
+ */
+export function listedStockPremiumError(item: EstateItem, evaluationDate?: string): string | null {
+  if (item.category !== "listed_stock") return null;
+  const era = premiumEraInputIssues(item, evaluationDate, { requireSize: true })[0];
+  if (era) {
+    return era.field === "companySize"
+      ? `자산 "${item.name}" §63③ — 기업 규모 (중소·중견·대기업) 입력 필요`
+      : `자산 "${item.name}" — ${era.message}`;
+  }
+  // U-04 — 「9호 + 대기업」 차단 (⑫ estate-item-schema와 같은 술어)
+  const smeErr = stockSmeReasonLargeSizeError(item);
+  if (smeErr) return smeErr;
+
+  // §53⑧2호 전부매각 — 선택 시 매매계약일 필수 (게이트 missing_input 차단).
+  // isMaxShareholder 가드: 엔진(resolveListedPremiumRate)이 최대주주 아니면 2호를 읽지 않음 — 정합.
+  // allSharesSold·meetsArticle49_1_1 미체크는 차단 아님(요건 불충족=할증 적용).
+  if (
+    item.isMaxShareholder &&
+    item.premiumExclusionReason === "all_sold_within_6m" &&
+    !item.section53_8_2?.saleContractDate
+  ) {
+    return `자산 "${item.name}" §53⑧2호 — 매매계약일 입력 필요`;
   }
   return null;
 }
@@ -134,7 +177,7 @@ export function validateUnlistedStockV2(
     // 자본환원율은 검사하지 않는다 — 상증칙 §17 법정 10% 고정이라 화면 칸이 없고 엔진도 저장값을 읽지 않는다(U-51).
   }
   // U-26 — 간편평가 §63③ 최대주주 할증 입력 (⑫ unlistedStockItemSchema와 같은 술어·모드 판정)
-  const premiumErr = unlistedSimplePremiumError(item);
+  const premiumErr = unlistedSimplePremiumError(item, ctx?.evaluationDateFallback);
   if (premiumErr) return premiumErr;
 
   // V2 입력이 없으면 추가 검증 없음
@@ -263,6 +306,10 @@ export function validateUnlistedStockV2(
       return `비상장주식 "${item.name}" §53⑧2호 — 평가기준일이 필요합니다(전부매각 기간 판정).`;
     }
   }
+
+  // §63③ 평가기준일별 연혁 입력 — 1997 전 차단 · 당시 없던 배제 사유 · 50% 초과 (⑫ V2 스키마와 같은 술어)
+  const eraErr = unlistedV2PremiumEraError(item, effectiveEvaluationDate);
+  if (eraErr) return eraErr;
 
   // U-04 — 9호는 규모·날짜로만 판정(엔진) → 「9호 + 일반기업」은 ⑫와 같은 술어로 차단
   const smeErr = stockSmeReasonLargeSizeError(item);

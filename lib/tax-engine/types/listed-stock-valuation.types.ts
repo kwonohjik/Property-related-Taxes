@@ -133,8 +133,10 @@ export interface ListedStockBesshiPage1Values {
   perShareValue?: number;
   /** ⑰ = floor(⑯ × (1 + premiumRate)) */
   perShareMajorShareholderUnlisted?: number;
-  /** §63③ 적용 할증률 (0 또는 0.20) */
-  majorShareholderRate: 0 | 0.2;
+  /** §63③ 적용 할증률 — 평가기준일별(0 · 0.10 · 0.15 · 0.20 · 0.30). 라벨은 `majorShareholderPercent`에서 파생한다 */
+  majorShareholderRate: 0 | 0.1 | 0.15 | 0.2 | 0.3;
+  /** §63③ 적용 할증 정수 퍼센트 echo (0 · 10 · 15 · 20 · 30) */
+  majorShareholderPercent?: 0 | 10 | 15 | 20 | 30;
   /** §53⑧ 배제 사유 라벨 (premiumRate=0 이고 사유 있는 경우만) */
   premiumExclusionLabel?: string;
   /** §53⑧2호 게이트 실패 안내 (요건 미충족 → 할증 적용 사유) */
