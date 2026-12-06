@@ -30,9 +30,17 @@ const TRUST_RATE = { numer: 30, denom: 1000 } as const;
 /**
  * §61① 단서(철회·해지·취소 일시금) 적용 시작 — 대통령령 제29533호(2019.2.12.) 부칙 제10조:
  * 「제61조 … 개정규정은 이 영 시행 이후 상속이 개시되거나 증여받는 분을 평가하는 경우부터 적용」.
- * 평가기준일 미주입(직접 호출)이면 단서를 적용한다(현행).
+ * 평가기준일 미주입(직접 호출)이면 단서를 적용한다(현행). §33 증여의제 경로(gift-deemed/trust-benefit.ts)도 같은 상수.
  */
-const SURRENDER_PROVISO_START = parseISO("2019-02-12");
+export const TRUST_SURRENDER_PROVISO_START = "2019-02-12";
+const SURRENDER_PROVISO_START = parseISO(TRUST_SURRENDER_PROVISO_START);
+
+/**
+ * 상증칙 §19의2① 신탁 이자율(1,000분의 30) 신설일. 그 전 시행본(2016.12.27. 시행)에는 영 §61 계산식의
+ * 「기획재정부령으로 정하는 이자율」 규정이 없다 — 부칙 <제605호, 2017.3.10.> 제2조: 시행 이후 상속개시·증여분부터.
+ * ⑧·⑫ 공용 leaf(lib/calc/estate-item-trust-validate)와 §33 증여의제 경로가 같이 쓴다.
+ */
+export const TRUST_RATE_RULE_START = "2017-03-10";
 
 /** 결정 B 경량 — 신탁재산 구성 항목 평가액 합 = 평가기준일 현재 신탁재산 가액(§61①·법 §60~65) */
 function sumTrustAssets(item: EstateItem): number {

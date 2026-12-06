@@ -19,6 +19,7 @@ import {
   trustNeedsIncomeGiftDate,
   trustNeedsPrincipalGiftDate,
 } from "@/lib/validators/gift-deemed-required-gates";
+import { trustRateEraMessage } from "@/lib/validators/gift-deemed-required-gates";
 import { buildMergerShareholders } from "./gift-deemed-api";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
@@ -56,6 +57,11 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
         return "수익권 증여시기를 입력하세요";
       if (trustNeedsPrincipalGiftDate(form.tbBeneficiaryType) && !form.tbPrincipalGiftDate)
         return "원본권 증여시기를 입력하세요";
+      {
+        // 이자율 규정 시기 (⑧↔⑫ 같은 게이트 — 엔진 술어 단일 소스)
+        const tbEra = trustRateEraMessage(form.tbBeneficiaryType, form.tbIncomeGiftDate, form.tbPrincipalGiftDate);
+        if (tbEra) return tbEra;
+      }
       if (form.tbAnnuityType === "finite" && parseDecimal(form.tbInstallments) <= 0)
         return "수익 분할 횟수를 입력하세요";
       if (

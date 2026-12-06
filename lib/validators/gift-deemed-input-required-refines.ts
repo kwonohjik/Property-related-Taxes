@@ -18,6 +18,7 @@ import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-v
 import { mergerMajorFaceValueMessage } from "./gift-deemed-required-gates";
 import { mergerUnderRatioValid } from "./gift-deemed-required-gates";
 import { MERGER_UNDER_RATIO_MESSAGE } from "./gift-deemed-required-gates";
+import { trustRateEraMessage } from "./gift-deemed-required-gates";
 import { listingGainDateError } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import { isFundRoute } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import { listingRequiredFacts } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
@@ -240,6 +241,11 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         need(data.incomeGiftDate != null, ["incomeGiftDate"], "수익권 증여시기가 필요합니다 (§33①2호·상증령 §25①)");
       if (trustNeedsPrincipalGiftDate(data.beneficiaryType))
         need(data.principalGiftDate != null, ["principalGiftDate"], "원본권 증여시기가 필요합니다 (§33①1호·상증령 §25①)");
+      {
+        // 이자율 규정 시기 (⑧↔⑫ 같은 게이트)
+        const era = trustRateEraMessage(data.beneficiaryType, data.incomeGiftDate, data.principalGiftDate);
+        need(era == null, [data.beneficiaryType === "diff_principal" ? "principalGiftDate" : "incomeGiftDate"], era ?? "");
+      }
       const annuity = data.incomeAnnuityType ?? "finite";
       if (annuity === "finite") need(pos(data.installments), ["installments"], "수익 분할 횟수가 필요합니다 (상증령 §62 1호)");
       if (annuity === "lifetime")

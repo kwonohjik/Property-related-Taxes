@@ -80,4 +80,27 @@ test.describe("신탁이익의 증여 (gift-deemed §33)", () => {
     await page.getByTestId("tb-annuity-perpetual").click();
     await expect(page.getByPlaceholder("수익 지급 횟수 (회)")).toBeHidden();
   });
+
+  test("TE-33: 수익권 증여시기 2017.3.10. 전 → 화면 오류 · 계산 API 미호출 (상증칙 §19의2 부칙 제605호)", async ({ page }) => {
+    test.setTimeout(60_000);
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-trust_benefit").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await expect(dialog).toBeVisible();
+    await fillDate(dialog.getByTestId("tb-income-gift-date"), "2017", "3", "9");
+    await fillDate(dialog.getByTestId("tb-principal-gift-date"), "2017", "3", "9");
+    await page.getByPlaceholder("신탁재산 가액 (원)").fill("800000000");
+    await page.getByPlaceholder("신탁 수익률 (%)").fill("10");
+    await page.getByPlaceholder("원천징수세율 (%)").fill("15.4");
+    await page.getByPlaceholder("수익 지급 횟수 (회)").fill("3");
+    await closeDetail(page);
+
+    let apiCalled = false;
+    page.on("request", (r) => {
+      if (r.url().includes("/api/calc/gift-deemed")) apiCalled = true;
+    });
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-error")).toContainText("수익권 증여시기가 2017.3.10. 전");
+    expect(apiCalled).toBe(false);
+  });
 });

@@ -8,17 +8,15 @@
  */
 import { parseISO } from "@/lib/tax-engine/utc-date";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { TRUST_RATE_RULE_START } from "@/lib/tax-engine/property-valuation-trust-benefit";
+
+/** 상증칙 §19의2① 신탁 이자율 신설일(2017.3.10.) — 엔진 단일 소스(§33 증여의제 경로와 공용) */
+export { TRUST_RATE_RULE_START };
 
 export interface TrustBenefitIssue {
   field: "trustIncomeMaturityDate" | "trustBeneficiaryAge" | "trustFirstIncomeDate";
   message: string;
 }
-
-/**
- * 상증칙 §19의2① 신탁 이자율(1,000분의 30) 신설일. 그 전 시행본(2016.12.27. 시행)에는 영 §61 계산식의
- * 「기획재정부령으로 정하는 이자율」 규정이 없다 — 부칙 <제605호, 2017.3.10.> 제2조: 시행 이후 상속개시·증여분부터.
- */
-export const TRUST_RATE_RULE_START = "2017-03-10";
 
 const toUtc = (d: Date | string): Date => (d instanceof Date ? d : parseISO(d));
 

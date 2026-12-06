@@ -11,12 +11,60 @@
  * §19의2: ① 이자율 3%(30/1000) / ② 미확정 시 원본×3% / ③ §62 이자율 3%.
  *
  * D2(교재·사용자 확인): 동일수익자라도 원본권·수익권을 별개 증여로 분리 산출(subGifts 2건). 합계만 표시.
+ *
+ * 시기(증여시기 = 그 권리의 평가기준일, §25①) — §61 재산평가(property-valuation-trust-benefit.ts)와 같은 상수:
+ *   이자율 3%(칙 §19의2①·②)는 2017.3.10. 이후 증여분부터(부칙 제605호 §2) — 그 전 시행규칙엔 §61 계산식 이자율이 없어
+ *     수익권 현가를 쓰는 권리(수익권·동일수익자의 수익권 / 원본만=신탁재산−수익권)의 증여시기가 그 전이면 계산 불가(⑧·⑫ 차단).
+ *   §61① 단서(일시금)는 2019.2.12. 이후 증여분 평가부터(영 부칙 제29533호 §10) — 포함된 권리의 증여시기가 모두 그 뒤일 때만.
+ *   현행 §61 구조(1호 신탁재산 가액·2호가 재산−수익권)는 2021.2.17. 개정 — 부칙 제31446호 §9로 그 뒤 신고분부터라 시기 분기 없음.
  */
 import { GIFT } from "../legal-codes";
 import { applyRateFraction } from "../tax-utils";
 import { getLifeExpectancyFloor } from "../data/life-expectancy-2023";
+import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
+import { TRUST_RATE_RULE_START, TRUST_SURRENDER_PROVISO_START } from "../property-valuation-trust-benefit";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, TrustBenefitInput } from "./types";
+
+type TrustBeneficiaryType = TrustBenefitInput["beneficiaryType"];
+type DateLike = Date | string | null | undefined;
+
+function toISODate(d: DateLike): string | undefined {
+  if (!d) return undefined;
+  return (d instanceof Date ? d.toISOString() : d).slice(0, 10);
+}
+
+/** 수익권 현가(이자율)를 쓰는 권리의 증여시기 — 원본만(2호가: 신탁재산 − 수익권)=원본권, 그 밖=수익권 */
+export function trustPvGiftDate(
+  beneficiaryType: TrustBeneficiaryType | string,
+  incomeGiftDate: DateLike,
+  principalGiftDate: DateLike,
+): string | undefined {
+  return toISODate(beneficiaryType === "diff_principal" ? principalGiftDate : incomeGiftDate);
+}
+
+/** 수익권 현가를 쓰는 권리의 증여시기가 2017.3.10. 전 — 이자율 규정이 없어 계산 불가 */
+export function trustRateRuleMissing(
+  beneficiaryType: TrustBeneficiaryType | string,
+  incomeGiftDate: DateLike,
+  principalGiftDate: DateLike,
+): boolean {
+  const d = trustPvGiftDate(beneficiaryType, incomeGiftDate, principalGiftDate);
+  return !!d && d < TRUST_RATE_RULE_START;
+}
+
+/** §61① 단서 적용 여부 — 포함된 권리의 증여시기가 모두 2019.2.12. 이후(날짜 없음=현행 적용) */
+export function trustSurrenderProvisoInForce(
+  beneficiaryType: TrustBeneficiaryType | string,
+  incomeGiftDate: DateLike,
+  principalGiftDate: DateLike,
+): boolean {
+  const dates = [
+    beneficiaryType !== "diff_principal" ? toISODate(incomeGiftDate) : undefined,
+    beneficiaryType !== "diff_income" ? toISODate(principalGiftDate) : undefined,
+  ];
+  return dates.every((d) => !d || d >= TRUST_SURRENDER_PROVISO_START);
+}
 
 /** 상증칙 §19의2① 이자율 = 연 1,000분의 30 (수익률 미확정 시 §19의2② 원본×30/1000도 동일) */
 const TRUST_RATE = { numer: 30, denom: 1000 } as const;
@@ -46,6 +94,12 @@ function resolveIncomePeriods(input: TrustBenefitInput): number {
 
 export function calcTrustBenefit(input: TrustBenefitInput): DeemedGiftResult {
   const { beneficiaryType, trustPropertyValue, yieldRate, withholdingRate, surrenderValue } = input;
+  if (trustRateRuleMissing(beneficiaryType, input.incomeGiftDate, input.principalGiftDate)) {
+    throw new TaxCalculationError(
+      TaxErrorCode.INVALID_INPUT,
+      "신탁이익 증여: 수익권 현가를 쓰는 권리의 증여시기가 2017.3.10. 전이면 계산할 수 없습니다 — 할인 이자율(상속세 및 증여세법 시행규칙 §19의2)은 2017.3.10. 이후 증여분부터 적용됩니다(부칙 제605호 제2조).",
+    );
+  }
 
   const principal = Math.max(0, trustPropertyValue);
   const y = yieldRate ?? TRUST_RATE; // 미확정 → 칙§19의2② 원본×3%
@@ -99,9 +153,11 @@ export function calcTrustBenefit(input: TrustBenefitInput): DeemedGiftResult {
   }
 
   const total = subGifts.reduce((s, g) => s + g.value, 0);
-  // §61① 단서 — 전체 해지 일시금 > 합계 → 일시금 (권리별 아님)
-  const surrenderApplied = (surrenderValue ?? 0) > total;
-  const deemedGiftValue = Math.max(total, surrenderValue ?? 0);
+  // §61① 단서 — 전체 해지 일시금 > 합계 → 일시금 (권리별 아님). 2019.2.12. 전 증여분은 단서 없음
+  const provisoInForce = trustSurrenderProvisoInForce(beneficiaryType, input.incomeGiftDate, input.principalGiftDate);
+  const surrenderApplied = provisoInForce && (surrenderValue ?? 0) > total;
+  const surrenderIgnored = !provisoInForce && (surrenderValue ?? 0) > total;
+  const deemedGiftValue = surrenderApplied ? (surrenderValue ?? 0) : total;
 
   const breakdown: CalculationStep[] = [
     { label: "신탁재산(원본) 가액", amount: principal, lawRef: GIFT.TRUST_BENEFIT },
@@ -136,7 +192,11 @@ export function calcTrustBenefit(input: TrustBenefitInput): DeemedGiftResult {
     label: "증여재산가액",
     amount: deemedGiftValue,
     lawRef: GIFT.TRUST_BENEFIT,
-    note: surrenderApplied ? "해지일시금 적용" : undefined,
+    note: surrenderApplied
+      ? "해지일시금 적용"
+      : surrenderIgnored
+        ? "2019.2.12. 전 증여분이라 해지·철회 일시금 단서(상증령 §61① 단서)를 적용하지 않음 — 대통령령 제29533호 부칙 제10조"
+        : undefined,
   });
 
   return {

@@ -3,6 +3,7 @@
  * **같이 쓰는 필수 입력 게이트**. 한쪽만 고치면 화면과 API가 서로 다른 값을 요구하게 된다(3중 패턴).
  * 값의 표현(폼 문자열 ↔ 와이어 숫자)은 호출자가 맞춰 넘긴다 — 여기에는 «언제 필요한가»만 둔다.
  */
+import { trustRateRuleMissing } from "@/lib/tax-engine/gift-deemed/trust-benefit";
 
 /** §33①2호 — 수익권 증여시기. 원본만 타인(`diff_principal`)이면 수익권은 증여가 아니다 */
 export function trustNeedsIncomeGiftDate(beneficiaryType: string): boolean {
@@ -12,6 +13,20 @@ export function trustNeedsIncomeGiftDate(beneficiaryType: string): boolean {
 /** §33①1호 — 원본권 증여시기. 수익만 타인(`diff_income`)이면 원본권은 증여가 아니다 */
 export function trustNeedsPrincipalGiftDate(beneficiaryType: string): boolean {
   return beneficiaryType !== "diff_income";
+}
+
+/**
+ * §33 신탁이익 — 수익권 현가를 쓰는 권리의 증여시기가 2017.3.10. 전이면 차단(상증칙 §19의2① 이자율 신설 전).
+ * 판정은 엔진 술어(trustRateRuleMissing) 단일 소스. 날짜는 폼 문자열(⑧)·Date(⑫) 모두 받는다.
+ */
+export function trustRateEraMessage(
+  beneficiaryType: string,
+  incomeGiftDate: Date | string | null | undefined,
+  principalGiftDate: Date | string | null | undefined,
+): string | null {
+  if (!trustRateRuleMissing(beneficiaryType, incomeGiftDate, principalGiftDate)) return null;
+  const which = beneficiaryType === "diff_principal" ? "원본권" : "수익권";
+  return `${which} 증여시기가 2017.3.10. 전이면 신탁이익을 계산할 수 없습니다 — 수익권 할인 이자율(상속세 및 증여세법 시행규칙 §19의2)은 2017.3.10. 이후 증여분부터 적용됩니다(부칙 제605호 제2조).`;
 }
 
 /** 상증령 §62 2호 종신정기금 — 기대여명(직접) 또는 성별·연령(통계표 조회) 중 하나가 있어야 회차가 정해진다 */

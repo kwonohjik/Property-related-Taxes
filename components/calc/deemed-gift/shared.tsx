@@ -278,7 +278,7 @@ function TrustBenefitFields({ form, set }: { form: DeemedFormState; set: SetFn }
         </ToneCard>
       )}
 
-      <CurrencyInput label="해지·철회 일시금 (선택)" value={form.tbSurrenderValue} onChange={(v) => set({ tbSurrenderValue: v })} hint="평가액보다 크면 일시금으로 평가 (§61① 단서)" />
+      <CurrencyInput label="해지·철회 일시금 (선택)" value={form.tbSurrenderValue} onChange={(v) => set({ tbSurrenderValue: v })} hint="평가액보다 크면 일시금으로 평가 (§61① 단서 — 2019.2.12. 이후 증여분부터)" />
     </ToneCard>
   );
 }
