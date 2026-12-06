@@ -37,6 +37,7 @@ import { baseTransferInput } from "../_helpers/mock-rates";
 import { rentalAForm } from "../../_helpers/rental-a-lthd-forms";
 import { rentalRoster } from "../../_helpers/rental-a-lthd-forms";
 import type { RentalAForm } from "../../_helpers/rental-a-lthd-forms";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 
 const LTHD_STEP_LABEL = "장기보유특별공제 배제 — 다주택 중과";
 let transferDate = "2020-08-03";
@@ -156,7 +157,7 @@ describe("MHS2612-MS-18 ⑳ A 장특 게이트 — 시나리오 무관(§95② �
 // ─────────────────────────────────────────────────────────────────────────────
 // MHS2612-MS-12 · MS-19 — 카드 임대 호를 중과 주택 집합에 더한다(엔진 직접)
 // ─────────────────────────────────────────────────────────────────────────────
-const D = (x: string) => new Date(`${x}T00:00:00.000Z`);
+const D = (x: string) => toDate(x, "date");
 type House = NonNullable<TransferTaxInput["houses"]>[number];
 const GANGNAM = "1168010100";
 const SEOCHO = "1165010100";
@@ -233,6 +234,39 @@ describe("MHS2612-MS-12 R4 — 명부 없음 · 세대 주택 수 1 · 카드 �
   });
 });
 
+// MHS2612-MS-12 P-05-b 보완 — 플랜 §5.1 a-1(918 카드)·b-1·§5.2 K1 시료. 「a-1형」은 2호를 통과하는 카드라 배제로 끝난다 — 결론이 바뀌는 시료는 918 카드다.
+describe("MHS2612-MS-12 a-1(918) · b-1 — 카드가 2호를 통과하지 못하는 시료 · ① 열기 × MS-18 장특 게이트", () => {
+  const card918 = { isExcluded918Rule: true, businessRegistrationDate: D("2019-03-01"), rentalRegistrationDate: D("2019-03-01"), rentalMonths: 90 };
+  it.each([
+    // 수정 전(P-05-b 앞 HEAD)은 STEP 0.5 미실행 — 2020-08-03 총 130,185,000 · 장특 400,000,000(중과 주택 집합에 카드 행이 없었다)
+    ["a-1 2020-08-03", "2020-08-03", 234_410_000, 3, "multi_house_3plus", true],
+    ["a-2 2021-06-01", "2021-06-01", 71_247_000, 3, "none", false],
+    ["a-3 2026-07-01", "2026-07-01", 14_124_000, 3, "none", false],
+  ])("%s — 명부 없음 · 세대 1 · 카드 918 2호 → 주택 수 3 · 중과 여부에 따라 장특도 같은 leaf로 배제", (_n, t, total, n, type, lthdExcluded) => {
+    const o = calc({ ...common(t), householdHousingCount: 1, houses: [], rentalHousingException: rhe(2, card918) } as never);
+    expect(o).toMatchObject({ total, n, type });
+    if (lthdExcluded) expect(o.lthd).toBe(0);
+    else expect(o.lthd).toBeGreaterThan(0);
+  });
+  it("a-1 명부 입력 모양(양도 행 1개)과 같은 사실 → 같은 세액(입력 모양과 무관)", () => {
+    const noRoster = calc({ ...common("2020-08-03"), householdHousingCount: 1, houses: [], rentalHousingException: rhe(2, card918) } as never);
+    const withRoster = calc({ ...common("2020-08-03"), householdHousingCount: 1, houses: [SELLING], rentalHousingException: rhe(2, card918) } as never);
+    expect(noRoster.total).toBe(withRoster.total);
+    expect(noRoster.lthd).toBe(withRoster.lthd);
+  });
+  it("b-1 카드 가목 R + 명부 D(서초 2019-01-01) · 2020-08-03 → 3주택 이상 중과 · 장특 0 · 234,410,000(⑳ 미선언 대조는 77,935,000 불변이 아니다 — 아래 대조)", () => {
+    const base = {
+      ...common("2020-08-03"), householdHousingCount: 2, houses: [SELLING, OTHER("2019-01-01")],
+      temporaryTwoHouse: { previousAcquisitionDate: D("2015-01-01"), newAcquisitionDate: D("2019-01-01") },
+    };
+    const o = calc({ ...base, rentalHousingException: rhe(1) } as never);
+    expect(o).toMatchObject({ total: 234_410_000, n: 3, type: "multi_house_3plus", cardIds: ID1 });
+    expect(o.lthd).toBe(0);
+    // 수정 전(카드 행 없음 · 2주택 → 10호 배제) 값
+    expect(calc({ ...base, rentalHousingException: undefined } as never).total).toBe(77_935_000);
+  });
+});
+
 describe("MHS2612-MS-12 R2 — ⑳ A 성립 · 명부 있음 · 「장기임대」 표시 행 없음", () => {
   const roster = (t: string, dAcq: string) => ({
     ...common(t), householdHousingCount: 2, houses: [SELLING, OTHER(dAcq)],
@@ -282,6 +316,11 @@ describe("MHS2612-MS-12 R5 — 1세대 아님(Q-4) · ⑳ 카드 호를 R1과 �
   it("x-4 이중 계상 방지 — 명부에 「장기임대」 표시 행이 있으면 카드 행을 더하지 않는다", () => {
     const o = calc(notHousehold("2026-07-01", { houses: [SELLING, house("r", "2016-01-01", { isLongTermRental: true, officialPrice: 400_000_000, region: "capital", regionCode: GANGNAM })] }) as never);
     expect(o.cardIds).toBeUndefined();
+  });
+  it("x-4 역단언 — 명부 없음 · 세대 주택 수 2 → 카드 행을 더하지 않는다(R5 `householdHousingCount === 1`) · 원시 플래그 2주택 중과 유지", () => {
+    const o = calc(notHousehold("2020-08-03", { houses: [], householdHousingCount: 2 }) as never);
+    expect(o.cardIds).toBeUndefined();
+    expect(o.total).toBe(531_630_000);
   });
   it("x-4 역단언 — 미등기면 더하지 않는다", () => {
     expect(calc(notHousehold("2026-07-01", { isUnregistered: true }) as never).cardIds).toBeUndefined();
@@ -392,6 +431,16 @@ describe("MHS2612-MS-12 K1~K3 계산기 route — ① 열기(명부 0행 · 세�
     expect(o.cardIds).toEqual(["임대주택 1호", "임대주택 2호"]);
     expect(o.detailCardIds).toEqual(["임대주택 1호", "임대주택 2호"]);
   });
+  it("K1(918) 카드 918 2호 · 명부 0행 · 2020-08-03 → 3주택 이상 중과 · 장특 0 · 234,410,000 — 메뉴 모양(양도 행 1개)과 같은 세액(수정 전 130,185,000 · 장특 400,000,000)", async () => {
+    const mk = (houses?: HouseEntry[]) => {
+      const f = rentalAForm({ transferDate: "2020-08-03", acquisitionDate: "2015-01-01", count: 1, units: 2, houses });
+      for (const u of f.assets[0].rentalHousingException.rentalUnits) u.isExcluded918Rule = true;
+      return f;
+    };
+    const o = await run(mk());
+    expect(o).toMatchObject({ totalTax: 234_410_000, evCount: 3, evType: "multi_house_3plus", lthd: 0 });
+    expect(o.lthdStep).toBe(RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE);
+  });
   it("c-1 카드 1호 2020-08-03 → 주택 수 2 · 10호 배제(only_general_two_house) · 세액 불변", async () => {
     expect(await run(card("2020-08-03", 1))).toMatchObject({ totalTax: 77_935_000, evCount: 2, evType: "none", evReasons: ["only_general_two_house"], cardIds: ["임대주택 1호"] });
   });
@@ -409,5 +458,27 @@ describe("MHS2612-MS-12 K1~K3 계산기 route — ① 열기(명부 0행 · 세�
     f.isOneHousehold = false;
     const o = await run(f);
     expect(o).toMatchObject({ totalTax: 641_355_000, evCount: 4, evType: "multi_house_3plus", cardIds: ["임대주택 1호", "임대주택 2호"] });
+  });
+});
+
+// MHS2612-MS-12 x-2 — 2026-10-14 B 결정(재제안 금지): ⑳ B **성립**에는 카드 행을 더하지 않는다(R2 `scenario === "A"`).
+// 시료는 `rental-155-20-b-surcharge-lthd.route.anchor.test.ts`의 B 성립 사실(직전거주주택 양도 · 등록 후 거주 30개월)을 엔진 입력으로 옮긴 것이다.
+// B 불성립은 R1이 더한다(별개 갈래 — 이 describe는 성립 갈래만 다룬다).
+describe("MHS2612-MS-12 x-2 역단언 — ⑳ 시나리오 B 성립 → 카드 행 미추가", () => {
+  const bRhe = () => ({
+    ...rhe(1, { rentalMonths: 80, businessRegistrationDate: D("2019-03-01"), rentalRegistrationDate: D("2019-03-01") }, "B"),
+    priorResidenceTransferDate: D("2016-08-25"), standardPriceAtAcquisition: 300_000_000, standardPriceAtPriorTransfer: 450_000_000,
+    standardPriceAtTransfer: 500_000_000, postRegistrationResidenceMonths: 30, wasRegisteredRentalOrChildcare: true,
+  });
+  const bBase = { ...common("2026-08-01"), acquisitionDate: D("2009-08-12"), acquisitionPrice: 489_000_000, residencePeriodMonths: 30, householdHousingCount: 2 };
+  it.each([
+    ["명부 있음(양도 행만) · 세대 2", [SELLING]],
+    ["명부 없음 · 세대 2", []],
+  ])("%s → 카드 echo 없음 · 주택 수 불변", (_n, houses) => {
+    const o = calc({ ...bBase, houses, rentalHousingException: bRhe() } as never);
+    // B 성립 시료임을 고정 — 특례 단계가 「적용 불가」가 아니다(불성립이면 R1이 더해 이 역단언이 의미를 잃는다)
+     expect(o.r.steps.some((st) => st.label.includes("적용 불가"))).toBe(false);
+    expect(o.cardIds).toBeUndefined();
+    expect(o.n).toBe(houses.length === 0 ? undefined : 1);
   });
 });

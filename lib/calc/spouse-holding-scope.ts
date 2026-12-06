@@ -88,7 +88,11 @@ export function marriageWindowQuestionApplies(form: Form): boolean {
   if (isMultiHouseSurchargeSuppressed(form.transferDate, primaryAcquisition)) return false;
   const held = housesOwnedAtTransfer(form.houses ?? [], form.transferDate, primary?.assetKind);
   const rights = form.presaleRights ?? [];
-  if (1 + held.length + rights.length < 3) return false;
+  // MHS2612-MS-12 — §155⑳ 카드의 임대 호는 엔진 STEP 0.5가 카드마다 1행으로 더하고 Step 1.5가 혼인일 현재 보유로 센다(`cardRentalHouseIds`).
+  // 호수는 카드 입력 수 그대로 센다 — 명부에 「장기임대」로 표시한 같은 호와 겹치면 엔진보다 넓다(묻는 쪽으로 틀린다).
+  const rhe = primary?.rentalHousingException;
+  const cardUnitCount = rhe?.applyException === true ? (rhe.rentalUnits?.length ?? 0) : 0;
+  if (1 + held.length + rights.length + cardUnitCount < 3) return false;
 
   const presaleStart = toDate(HOUSE_COUNT_EXCLUSION_RULES.presaleRightStartDate, "presaleRightStartDate");
   const gate = marriageSubtractionGate({
@@ -105,7 +109,10 @@ export function marriageWindowQuestionApplies(form: Form): boolean {
           ? [{ id: h.id, acquisitionDate, mergeOrigin: MERGE_ORIGINS.find((o) => o === h.mergeOrigin) }]
           : [];
       }),
+      // 카드 임대 호 — 취득일은 양도일 자리값(엔진 `rentalCardSurchargeRows`와 같다)이라 `cardRentalHouseIds`로 단서가 아니라 혼인일 현재 보유로 센다.
+      ...Array.from({ length: cardUnitCount }, (_, i) => ({ id: `card-${i}`, acquisitionDate: transfer })),
     ],
+    cardRentalHouseIds: new Set(Array.from({ length: cardUnitCount }, (_, i) => `card-${i}`)),
     // ⑭와 같은 매퍼 — 양도일 현재 보유분만, 상속 분양권 취득일 키도 route와 같다. 와이어 payload는 enum 필드를 string으로 넓게 들고 있어(⑫가 검증)
     // 매퍼 입력 타입으로 단언한다 — 이 술어가 읽는 필드(취득일·종류·지역·가액·상속 취득일)는 두 타입이 같다.
     rights: (

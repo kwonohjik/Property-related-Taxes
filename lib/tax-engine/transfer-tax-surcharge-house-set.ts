@@ -191,7 +191,7 @@ export function resolveSurchargeDeemedOneHouseDetail(
  * 해석을 확보하지 못했다 → 열지 않는다(사용자 결정 2026-10-14: 현행 유지 — 중과를 적용하고 확인 필요를 알린다,
  * `prhpSurchargeUnverifiedNotice`). 재제안하지 말 것 — 임대 제외 주택 수 1 입력은 중과가 붙지 않는 불일치도 그 결정에 포함된다.
  */
-function qualifiesRentalResidenceDeeming(
+export function qualifiesRentalResidenceDeeming(
   workingInput: TransferTaxInput,
   parsedRates: ParsedRates,
   generalHouseAcquisitionDate?: Date,

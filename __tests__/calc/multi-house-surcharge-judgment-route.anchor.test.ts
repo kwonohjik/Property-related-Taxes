@@ -600,9 +600,11 @@ describe("MH-P2 0061 — 합가 × ⑳ 상대 쪽 카드만 (MHS2612-MS-03)", ()
     expect(s.headline!.result.effectiveHouseCount).toBe(calc.effectiveHouseCount);
     expect(s.headline!.result.isSurchargeSuspended).toBe(calc.isSurchargeSuspended);
     expect(s.headline!.result.exclusionReasons.map((e) => e.type)).toEqual(calc.exclusionReasons.map((e) => e.type));
+    // MS-03 carveout 되돌림 감지 — 주택 수·유형은 R2가 같은 카드 행을 더해 같지만, carveout이 없으면 합가 특례 불성립 경고가 headline에만 더 실린다.
+    expect(s.headline!.result.warnings).toEqual(calc.warnings);
   });
 
-  it("S1 카드만 = 명부 행 — 메뉴 headline의 주택 수·유형이 같다(R3 되돌림 · MS-03 되돌림에 걸린다)", async () => {
+  it("S1 카드만 = 명부 행 — 메뉴 headline의 주택 수·유형이 같다(경고 비교는 위 [MH-P2] 단언이 맡는다)", async () => {
     const card = (await judge(mk("card"))).headline!.result;
     const roster = (await judge(mk("roster"))).headline!.result;
     expect([card.effectiveHouseCount, card.surchargeType]).toEqual([roster.effectiveHouseCount, roster.surchargeType]);
