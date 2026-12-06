@@ -25,6 +25,7 @@ import { spouseDeductedBefore2003Issue } from "@/lib/calc/gift-required-inputs";
 import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
 import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { vacancyPortionIssue } from "@/lib/calc/estate-item-vacancy-validate";
+import { trustFirstIncomeIssue } from "@/lib/calc/estate-item-trust-validate";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import type {
@@ -68,6 +69,14 @@ export function refineStockPremiumEra(
   });
 }
 
+/** §61①2호나 신탁수익권 첫 수익 지급일 — 평가기준일이 필요해 루트에서 본다. ⑧과 같은 술어(`trustFirstIncomeIssue`) */
+function refineTrustFirstIncome(items: readonly unknown[], date: string, key: "estateItems" | "giftItems", ctx: Ctx): void {
+  (items as EstateItem[]).forEach((item, i) => {
+    const iss = trustFirstIncomeIssue(item, date || undefined);
+    if (iss) add(ctx, [key, i, iss.field], iss.message);
+  });
+}
+
 interface InheritanceRequiredShape {
   estateItems: readonly unknown[];
   deathDate: string;
@@ -82,6 +91,7 @@ interface InheritanceRequiredShape {
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
 export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx: Ctx): void {
   refineStockPremiumEra(d.estateItems, d.deathDate, "estateItems", ctx);
+  refineTrustFirstIncome(d.estateItems, d.deathDate, "estateItems", ctx);
   // #6 생년월일 — 엔진은 상위 `heirs`(세대생략 미성년·사전증여 미성년)와 `deductionInput.heirs`
   // (인적공제 §20①)를 각각 읽는다. ④는 두 곳에 같은 상속인을 싣는다.
   const birth = "자연인 상속인은 생년월일(또는 생년월일을 도출할 주민등록번호)이 필요합니다 (상속세 및 증여세법 §20①2호~4호 만 나이)";
@@ -125,6 +135,7 @@ interface GiftRequiredShape {
 export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): void {
   refineGiftDateEraInputs(data, ctx);
   refineStockPremiumEra(data.giftItems, data.giftDate, "giftItems", ctx);
+  refineTrustFirstIncome(data.giftItems, data.giftDate, "giftItems", ctx);
   data.priorGiftsWithin10Years.forEach((p, i) => {
     for (const f of missingPriorRoundInputs(p, data.donor, data.giftDate))
       add(ctx, ["priorGiftsWithin10Years", i, f], PRIOR_MESSAGES[f]);

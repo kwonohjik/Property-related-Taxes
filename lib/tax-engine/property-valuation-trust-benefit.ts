@@ -10,7 +10,7 @@
  *   현가 코어(pvAt3pct)·이자율만 공유, 권리별 조립은 본 파일 전용.
  *
  * property-valuation.ts에서 분리 (800줄 정책). evaluateEstateItem dispatch가 호출.
- * 수익 회차수(trustRemainingYears)는 lib/calc에서 평가기준일~수익시기로 합성 주입.
+ * 수익 회차수(trustRemainingYears)·첫 수익까지 연수(trustFirstIncomeYears)는 lib/calc에서 합성 주입.
  */
 
 import { VALUATION } from "./legal-codes";
@@ -54,15 +54,18 @@ export function evaluateTrustBenefit(item: EstateItem): PropertyValuationResult 
       : 0;
   const afterTax = Math.max(0, gross - withholding);
 
-  // 수익권 현가합 (§61①2호나) — 신탁 startIndex=0 (평가기준일=첫수익시기 가정, annuity-due)
+  // 수익권 현가합 (§61①2호나) — n = 평가기준일부터 수익시기까지의 연수.
+  // k회차 n = 첫 지급일까지 연수(trustFirstIncomeYears, 미주입=0 → 평가기준일=첫 수익시기) + k
   const N = Math.max(0, Math.floor(item.trustRemainingYears ?? 0));
+  const n0 = Math.max(0, Math.floor(item.trustFirstIncomeYears ?? 0));
   const incomeRows: CalculationStep[] = [];
   let incomeRight = 0;
   for (let k = 0; k < N; k++) {
-    const pv = pvAt3pct(afterTax, k);
+    const n = n0 + k;
+    const pv = pvAt3pct(afterTax, n);
     incomeRight += pv;
     incomeRows.push({
-      label: `수익 ${k + 1}회차 현재가치 (${k}년 할인, 1/1.03^${k})`,
+      label: `수익 ${k + 1}회차 현재가치 (${n}년 할인, 1/1.03^${n})`,
       amount: pv,
       lawRef: VALUATION.TRUST_BENEFIT_RIGHT,
     });
