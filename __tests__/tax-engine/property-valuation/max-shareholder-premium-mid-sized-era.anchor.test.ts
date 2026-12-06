@@ -5,7 +5,7 @@
  * - 법률 제19195호 부칙 §2 「이 법 시행 이후 상속이 개시되거나 증여를 받는 경우부터 적용」(시행 2023.1.1.).
  * - 2023.1.1.~2.27.은 배제 + 「상증령 §53⑦ 정의 시행 전 — 확인 필요」 고지(사용자 결정 Q-1).
  * - 9호는 규모·날짜로만 판정. 「9호 + 일반기업」은 ⑧·⑫ 같은 술어로 차단(사용자 결정 Q-2 (a′)).
- * - 2019.12.31. 이전 100분의 30 단계는 범위 밖 — 20% 유지 + 확인 필요 고지.
+ * - 2019.12.31. 이전 100분의 30 단계(2000.1.1.~)는 평가기준일별 할증률 모듈이 처리한다 — 50% 초과 입력 없으면 20% + 확인 필요 고지(도달 불가 방어).
  * - 날짜 없음 = 현행(배제) 유지(U-03 선례).
  */
 import { describe, it, expect } from "vitest";
@@ -160,13 +160,22 @@ describe("U-04 — 비상장 V2 통합 (중견·최대주주)", () => {
     expect(hasNotice(r.warnings, "중견기업")).toBe(false);
   });
 
-  it("2019-06-30 → 5,798 · 1,043,640,000 + 중견 고지 + 100분의 30 단계 확인 필요", () => {
+  it("2019-06-30 + 50% 초과 미입력(도달 불가 방어) → 5,798 · 1,043,640,000 + 중견 고지 + 50% 초과 입력 확인 필요", () => {
     const r = v2("2019-06-30");
     expect(r.premiumPerShare).toBe(5_798);
+    expect(r.premiumPercent).toBe(20);
     expect(r.totalValuation).toBe(1_043_640_000);
     expect(hasNotice(r.warnings, "중견기업 할증 제외는")).toBe(true);
+    expect(hasNotice(r.warnings, "확인 필요: 평가기준일 2019.12.31. 이전 — 최대주주등이 발행주식총수등의 100분의 50을 초과")).toBe(true);
+  });
+
+  it("2019-06-30 + 50% 초과 보유 → 100분의 30 가산 ⑧ 6,281 · 1,130,580,000", () => {
+    const r = evaluateUnlistedStockV2({ ...PDF_CASE_1, evaluationDate: d("2019-06-30"), isMaxShareholderOver50: true });
+    expect(r.premiumPerShare).toBe(6_281);
+    expect(r.premiumPercent).toBe(30);
+    expect(r.premiumRate).toBe(0.3);
+    expect(r.totalValuation).toBe(1_130_580_000);
     expect(hasNotice(r.warnings, "상증법 법률 제16846호 부칙 §2")).toBe(true);
-    expect(hasNotice(r.warnings, "50% 초과 보유 여부 확인 필요")).toBe(true);
   });
 });
 

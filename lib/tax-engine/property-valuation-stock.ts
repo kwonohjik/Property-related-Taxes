@@ -36,6 +36,7 @@ import { hasSection54_4Proviso } from "./property-valuation/section-54-4-proviso
 import { resolveSection54_1FloorRate } from "./property-valuation/section-54-1-floor-era";
 import { calcMaxShareholderPremium } from "./property-valuation/max-shareholder-premium";
 import type { MaxShareholderPremiumResult } from "./property-valuation/max-shareholder-premium";
+import { isCompanySizeRelevant } from "./property-valuation/max-shareholder-premium-era";
 import { maxShareholderPremiumEraNotices } from "./property-valuation/max-shareholder-premium-era";
 import { SECTION_53_8_2_FAIL_LABELS } from "./data/stock-premium-exclusion-labels";
 
@@ -360,11 +361,12 @@ export function evaluateUnlistedSimpleStock(
   const data = item.unlistedStockData;
   if (!data) return null;
   const perShare = calcUnlistedStockPerShareValue(data, data.isRealEstateHeavy ?? false, evaluationDate);
-  const applyPremium = !!item.isMaxShareholder && !!item.companySize;
+  const applyPremium = !!item.isMaxShareholder && (!!item.companySize || !isCompanySizeRelevant(evaluationDate));
   const premium = calcMaxShareholderPremium({
     finalPerShareValue: perShare.perShareFinalValue,
     isMaxShareholder: applyPremium,
     companySize: item.companySize ?? "large",
+    isMaxShareholderOver50: item.isMaxShareholderOver50,
     // §53⑧1호는 explicitExclusionReason("continuous_loss_3y")으로만 — 자동 판정 없음
     isContinuousLossLastThreeYears: false,
     explicitExclusionReason: item.premiumExclusionReason,
@@ -382,6 +384,9 @@ export function evaluateUnlistedSimpleStock(
         premiumRate: premium.premiumRate,
         exclusionReason: premium.exclusionReason,
         valuationDate: evaluationDate,
+        isOver50: item.isMaxShareholderOver50,
+        reasonIgnored: premium.reasonIgnored,
+        smeExcludedBy: premium.smeExcludedBy,
       }),
     );
     if (premium.premiumRate > 0 && deriveContinuousLoss(data)) {

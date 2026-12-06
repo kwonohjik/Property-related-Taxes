@@ -687,7 +687,7 @@ function evaluateUnlistedStockV2AsPropertyResult(
       ...(v2.premiumRate > 0
         ? [
             {
-              label: `최대주주 할증평가 ×${(1 + v2.premiumRate) * 100}%`,
+              label: `최대주주 할증평가 ×${100 + v2.premiumPercent}%`,
               amount: v2.premiumPerShare,
               lawRef: VALUATION.MAX_SHAREHOLDER_PREMIUM,
             },

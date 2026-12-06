@@ -502,12 +502,13 @@ export function evaluateUnlistedStockV2(
     explicitExclusionReason: input.premiumExclusionReason,
     section53_8_2: input.section53_8_2,
     valuationDate: toOptionalDate(input.evaluationDate),
+    isMaxShareholderOver50: input.isMaxShareholderOver50,
   });
 
   if (premium.exclusionReason) {
     appliedRules.push(`§53⑧ ${premium.exclusionReason} — 할증 배제`);
   } else if (premium.premiumRate > 0) {
-    appliedRules.push("§63③ 최대주주 할증 ×120%");
+    appliedRules.push(`§63③ 최대주주 할증 ×${100 + premium.premiumPercent}%`);
   }
   if (premium.section53_8_2FailReason) {
     warnings.push(SECTION_53_8_2_FAIL_LABELS[premium.section53_8_2FailReason]);
@@ -520,6 +521,9 @@ export function evaluateUnlistedStockV2(
         premiumRate: premium.premiumRate,
         exclusionReason: premium.exclusionReason,
         valuationDate: toOptionalDate(input.evaluationDate),
+        isOver50: input.isMaxShareholderOver50,
+        reasonIgnored: premium.reasonIgnored,
+        smeExcludedBy: premium.smeExcludedBy,
       }),
     );
   }
@@ -625,6 +629,7 @@ export function evaluateUnlistedStockV2(
     mergerResult,
     goodwillCalculation: goodwill,
     premiumRate: premium.premiumRate,
+    premiumPercent: premium.premiumPercent,
     premiumExclusionReason: premium.exclusionReason,
     totalValuation,
     treasuryStockApplied,
