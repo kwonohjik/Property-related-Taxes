@@ -43,6 +43,29 @@
 >
 > ⚠️ **샤드 수를 바꾸면 `--shard=N/12`의 분모도 함께** 바꿔야 한다(`ci.yml`의 e2e matrix에 같은 경고가 있다). 어긋나면 일부 테스트가 어느 샤드에도 안 들어가 **조용히 실행되지 않는다**.
 
+### 🚦 CI 범위 판정 — 테스트만 바꾼 PR은 job을 건너뛴다 (2026-12-06)
+
+**문제(실측)**: 무료 플랜 동시 job 상한 20에 PR 1건이 17 job이다. 최근 성공 run 25회(2026-12-04~06)에서 job 대기 없이 돈 12회는 벽시계 **16.9~24.7분**, 다른 PR과 겹쳐 job이 1분 넘게 대기한 13회는 **27.1~48.6분**이었고 대기만 최대 **33.4분**이었다. job 소요의 88%가 테스트 본체라(run 47587743442: job 합 13,406초 중 본체 외 1,600초) 준비 단계를 줄여서는 풀리지 않는다.
+
+**관찰**: 최근 머지 PR 120건 중 CI가 도는 119건의 **34건(29%)**이 앱 코드 없이 `__tests__/`·`e2e/`만 바꿨다(`__tests__`만 5 · `e2e`만 10 · 둘 다 19). 그 PR의 E2E·vitest 결과는 master와 같다.
+
+**규칙**(`scripts/select-ci-scope.sh`, 판정 테스트 `scripts/select-ci-scope.test.sh` — `scope` job이 판정 전에 먼저 돌린다):
+
+| 바뀐 파일 | vitest 4샤드 | E2E |
+|---|---|---|
+| `*.md`·`docs/`·`.claude/` | 영향 없음 | 영향 없음 |
+| `__tests__/**` | 전체 | 영향 없음 |
+| 최상위 `e2e/*.spec.ts` | 영향 없음 | 그 spec만(`e2e-changed` job 1개 · 41개 이상이면 12샤드) |
+| `e2e/` 그 밖(`_helpers`·`_fixtures`·`known-failures.ts`) | 전체 | 전체 |
+| 그 외 전부 · 관련 변경 없음 | 전체 | 전체 |
+
+- 교차 의존 실측(2026-12-06 grep): vitest는 `e2e/_helpers/validation-field-jump-cases*`를 import하고(5개 테스트 파일) `playwright.config.ts`도 import한다 → 헬퍼·설정 변경은 vitest도 전체. E2E는 `__tests__`를 import하지 않는다(주석 언급만).
+- **안전측 폴백**: `scope` job이 실패하면 `test`·`e2e`는 `needs.scope.result != 'success'`로 **전체**를 돈다. typecheck + lint는 판정과 무관하게 항상 돈다.
+- 생략된 job은 체크에 `SKIPPED`로 남는다. 머지 판정은 「`typecheck + lint` SUCCESS + 나머지 SUCCESS/SKIPPED」다 — draft PR은 전 job이 SKIPPED라 typecheck SUCCESS 조건이 둘을 가른다.
+- ⚠️ pre-push 판정(`select-test-scope.sh`)은 `e2e/*` 전체를 vitest 무관으로 본다 — `e2e/_helpers` 변경 시 pre-push는 vitest를 건너뛰지만 CI는 전체를 돈다. pre-push 쪽은 손대지 않았다(별도 판단).
+
+**함께 검토하고 보류한 안 — E2E 프로덕션 빌드(`next build`+`start`)**: 맥미니 실측(샤드 5/12, 2 worker, 2026-12-06 1회)에서 dev 5.9분 → prod 4.6분(**−21%**), 빌드 70초(그중 타입 검사 53초는 `check` job과 중복). 그러나 ① `next start`는 NODE_ENV=production이라 `shouldBypassRateLimit`가 항상 false(`lib/api/rate-limit.ts:117` 보안 불변식)여서 그대로는 rate limit에 걸린다 — 불변식을 바꿔야 한다. ② prod 1회에서 `e2e/mixed-use-asset-major-commercial-modal.spec.ts:36`이 flaky(드롭다운 옵션 not visible, 재시도 통과). ③ Mac 비율이라 2코어 러너 효과는 미측정. 다시 꺼낸다면 CI 실험 PR로 호스팅 러너에서 잴 것.
+
 ### 🔴 병목은 E2E가 아니라 vitest였다 — 전역 jsdom + 샤딩 부재 (2026-08-25)
 
 E2E를 6샤드로 나눈 뒤 **임계 경로가 `check` job으로 옮겨갔다**. 실측(run 32738876959):
