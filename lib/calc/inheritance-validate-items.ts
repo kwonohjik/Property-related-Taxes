@@ -170,6 +170,19 @@ export function validateAdditionalFamilyBusinesses(
  */
 export function validateFinancialSavingsFields(item: EstateItem): string | null {
   if (item.category !== "financial") return null;
+  // 집합투자증권(상증령 §58③) — Zod financialItemSchema와 같은 조건. 이때 §63④ 필드는 보지 않는다.
+  if (item.financialKind === "collective_investment") {
+    if (!item.fundBasePrice || item.fundBasePrice <= 0) {
+      return `자산 "${item.name}" 집합투자증권: 기준가격을 입력하세요.`;
+    }
+    if (item.fundPriceUnitShares !== 1 && item.fundPriceUnitShares !== 1000) {
+      return `자산 "${item.name}" 집합투자증권: 기준가격이 1좌당인지 1,000좌당인지 선택하세요.`;
+    }
+    if (!item.fundUnits || item.fundUnits <= 0) {
+      return `자산 "${item.name}" 집합투자증권: 보유 좌수를 입력하세요.`;
+    }
+    return null;
+  }
   const mode = item.savingsValuationMode ?? "balance";
   if (mode === "auto") {
     if (!item.savingsPrincipal || item.savingsPrincipal <= 0) {

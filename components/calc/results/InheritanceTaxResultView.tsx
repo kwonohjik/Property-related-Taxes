@@ -596,10 +596,12 @@ export function InheritanceTaxResultView({
                     book_value: "장부가액",
                     deposit_statutory: "예금·적금 법정평가",
                     crypto_statutory: "가상자산 법정평가",
+                    collective_investment_statutory: "집합투자증권 기준가격",
                   }[vr.method]}
                 </p>
                 {/* 전환사채등(§58의2)은 method가 standard_price라 category로 가른다 — 1호가목·2호다목 등 큰 가액 비교 근거 */}
                 {(vr.method === "deposit_statutory" ||
+                  vr.method === "collective_investment_statutory" ||
                   estateItems?.find((it) => it.id === vr.estateItemId)?.category === "convertible_bond") &&
                   vr.breakdown.length > 0 && (
                   <div className="mt-1 space-y-0.5" data-testid="valuation-breakdown">
