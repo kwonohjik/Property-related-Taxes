@@ -18,7 +18,9 @@ export function SimilarListedComparisonResultTable({
 }: {
   result: NonNullable<EvaluationCommitteeResult["similarListed"]>;
 }) {
-  const weightText = `(경상이익 비율 × ${result.incomeWeight} + 순자산가액 비율 × ${result.netAssetWeight})을 5로 나눈 값`;
+  // 2 → 「2를」, 3 → 「3을」 (가중치는 2·3뿐 — 운영규정 §21②)
+  const withObj = (w: number) => `${w}${w === 2 ? "를" : "을"}`;
+  const weightText = `경상이익 비율에 ${withObj(result.incomeWeight)}, 순자산가액 비율에 ${withObj(result.netAssetWeight)} 곱해 더한 뒤 5로 나눈 값`;
   return (
     <div className="space-y-2" data-testid="similar-listed-result">
       <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
@@ -81,7 +83,9 @@ export function SimilarListedComparisonResultTable({
 
       <p className="text-micro leading-snug text-muted-foreground">
         비교평가비율 = {weightText}
-        {result.incomeWeight === 2 ? " — 부동산과다보유법인(운영규정 §21② 단서)" : ""}. 비율은 소수점 셋째 자리에서
+        {result.incomeWeight === 2 ? " — 부동산과다보유법인(운영규정 §21② 단서)" : ""}. 경상이익 비율은 평가대상 법인의
+        1주당 경상이익을 유사상장법인의 1주당 경상이익으로 나눈 값이고, 순자산가액 비율은 1주당 순자산가액끼리 같은
+        방식으로 나눈 값입니다. 비율은 소수점 셋째 자리에서
         반올림했습니다(교재 방식 — 운영규정 §21 본문과 별지 제4호 서식 작성요령에는 반올림 문구가 없습니다). 법인별
         비교평가액은 원 미만을 절사합니다.
       </p>
