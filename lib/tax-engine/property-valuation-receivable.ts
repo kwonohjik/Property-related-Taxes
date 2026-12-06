@@ -7,7 +7,7 @@
  * property-valuation.ts에서 분리 (800줄 정책). evaluateEstateItem dispatch가 evaluateReceivable 호출.
  */
 
-import { differenceInYears, parseISO } from "./utc-date";
+import { addYears, differenceInYears, parseISO } from "./utc-date";
 import { VALUATION } from "./legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { resolveReceivableDiscountRate } from "./data/gift-deemed-rates";
@@ -24,10 +24,20 @@ function asDate(v: Date | string): Date {
 }
 
 /**
- * 회수기간(년) — 스케줄 최종 회수일 − 평가기준일. UI 임계안내·엔진 공용 단일 export(dual-truth 금지).
- * differenceInYears(date-fns): 정수 연수(1년 미만 버림).
- * ⚠️ 비정수 잔여월 처리: 상증칙 §18의2②1호는 "각 연도에 회수할 금액을 현재가치 할인"만 규정,
- * 연수 산정 방식(절상/절사/실수) 명문 없음(KoreanLaw 검증 2026-06-27). 교재 anchor는 정수년만 — floor(버림) 잠정.
+ * 회수일이 속하는 연수 n — 평가기준일부터 1년씩 끊어 회수일이 몇 번째 해에 드는지(교재 「n = 평가기준일로부터
+ * 회수일이 속하는 연수」). 정확히 k년째 되는 날은 k, 그 하루 뒤부터는 k+1. 평가기준일 이전·당일 회수는 0.
+ * 상증칙 §18의2②1호는 「각 연도에 회수할 금액」의 현가할인만 정하고 연수 산정 방식은 명문이 없다 —
+ * 교재 문구대로 올림(사용자 결정 2026-12-06). 정수 연수인 교재 정리채권 사례는 버림과 결과가 같다.
+ */
+export function receivableYearIndex(recoverDate: Date | string, valuationDate: Date): number {
+  const rec = asDate(recoverDate);
+  if (rec.getTime() <= valuationDate.getTime()) return 0;
+  const whole = differenceInYears(rec, valuationDate);
+  return rec.getTime() > addYears(valuationDate, whole).getTime() ? whole + 1 : whole;
+}
+
+/**
+ * 회수기간(년) — 스케줄 최종 회수일이 속하는 연수. UI 임계안내·엔진 공용 단일 export(dual-truth 금지).
  */
 export function resolveReceivableRecoveryYears(
   schedule: ReceivableInstallment[],
@@ -35,10 +45,26 @@ export function resolveReceivableRecoveryYears(
 ): number {
   let max = 0;
   for (const s of schedule) {
-    const n = differenceInYears(asDate(s.recoverDate), valuationDate);
+    const n = receivableYearIndex(s.recoverDate, valuationDate);
     if (n > max) max = n;
   }
   return max;
+}
+
+/** 상증칙 §18의2② 신설 — 2001.4.3. 공포, 부칙② 2001.1.1. 이후 상속개시·증여분부터 */
+export const RECEIVABLE_DISCOUNT_START = "2001-01-01";
+/** 회수기간 3년 → 5년, 입회금·보증금 회수기간 미정 5년 간주 신설 — 2003.12.31. 개정, 부칙§2 2004.1.1. 이후 상속개시·증여분 */
+export const RECEIVABLE_FIVE_YEAR_START = "2004-01-01";
+
+/**
+ * 평가기준일(YYYY-MM-DD) 기준 현가할인 대상 회수기간 임계(년).
+ *   null: 2000.12.31. 이전 — §18의2② 없음, 원본 + 미수이자만
+ *   3   : 2001.1.1. ~ 2003.12.31. — 회수기간 3년 초과
+ *   5   : 2004.1.1. 이후 — 회수기간 5년 초과
+ */
+export function resolveReceivableThresholdYears(valuationDateISO: string): 3 | 5 | null {
+  if (valuationDateISO < RECEIVABLE_DISCOUNT_START) return null;
+  return valuationDateISO < RECEIVABLE_FIVE_YEAR_START ? 3 : 5;
 }
 
 /**
@@ -71,14 +97,31 @@ export function evaluateReceivable(item: EstateItem): PropertyValuationResult {
 
   // ── discounted: 장기·변경채권 현가할인 ──
   if (mode === "discounted") {
-    const schedule = item.receivableSchedule ?? [];
+    const valISO = item.receivableValuationDate
+      ? asDate(item.receivableValuationDate).toISOString().slice(0, 10)
+      : null;
+    if (valISO && resolveReceivableThresholdYears(valISO) === null) {
+      throw new TaxCalculationError(
+        TaxErrorCode.INVALID_INPUT,
+        "2000.12.31. 이전 상속·증여분 채권은 현재가치 할인 규정(상증칙 §18의2②)이 없어 원본에 미수이자를 더해 평가합니다.",
+      );
+    }
+    const deemed = item.receivableTermUndetermined === true;
+    if (deemed && valISO && valISO < RECEIVABLE_FIVE_YEAR_START) {
+      throw new TaxCalculationError(
+        TaxErrorCode.INVALID_INPUT,
+        "입회금·보증금 회수기간 5년 간주는 2004.1.1. 이후 상속·증여분부터 적용됩니다.",
+      );
+    }
+    // §18의2②1호 후단 — 회수기간이 정해지지 않은 시설물이용권 입회금·보증금은 회수기간 5년
+    const schedule: ReceivableInstallment[] = deemed
+      ? item.receivableValuationDate
+        ? [{ recoverDate: addYears(asDate(item.receivableValuationDate), 5), amount: Math.max(0, item.receivablePrincipal ?? 0) }]
+        : []
+      : (item.receivableSchedule ?? []);
     const rate =
       item.receivableDiscountRateOverride ??
-      (item.receivableValuationDate
-        ? resolveReceivableDiscountRate(
-            asDate(item.receivableValuationDate).toISOString().slice(0, 10),
-          )
-        : { numer: 80, denom: 1000 }); // 평가기준일 미주입 시 현행 8% (UI는 항상 주입)
+      (valISO ? resolveReceivableDiscountRate(valISO) : { numer: 80, denom: 1000 }); // 평가기준일 미주입 시 현행 8% (UI는 항상 주입)
     const base = rate.denom; // (1+r) 분모 = 1000
     const step = rate.denom + rate.numer; // (1+r) 분자 = 1080
     const valDate = item.receivableValuationDate
@@ -88,12 +131,12 @@ export function evaluateReceivable(item: EstateItem): PropertyValuationResult {
     const lines: CalculationStep[] = [];
     let total = 0;
     for (const s of schedule) {
-      const n = valDate ? differenceInYears(asDate(s.recoverDate), valDate) : 0;
+      const n = valDate ? receivableYearIndex(s.recoverDate, valDate) : 0;
       const pv = receivablePV(s.amount, base, step, n);
       total += pv;
       const ratePct = (rate.numer * 100) / rate.denom;
       lines.push({
-        label: `${asDate(s.recoverDate).toISOString().slice(0, 10)} 회수 ${s.amount.toLocaleString()} ÷ (1+${ratePct}%)^${n}`,
+        label: `${deemed ? "회수기간 미정 입회금·보증금(5년 간주) " : ""}${asDate(s.recoverDate).toISOString().slice(0, 10)} 회수 ${s.amount.toLocaleString()} ÷ (1+${ratePct}%)^${n}`,
         amount: pv,
         lawRef: VALUATION.RECEIVABLE_DISCOUNT,
       });

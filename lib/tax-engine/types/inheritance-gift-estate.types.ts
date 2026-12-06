@@ -352,6 +352,12 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   receivableUncollectibleReason?: string;
   /** [discounted] 연도별 회수 스케줄 (원본+이자상당액 합산액, 회수일) */
   receivableSchedule?: ReceivableInstallment[];
+  /**
+   * [discounted] 시설물이용권 입회금·보증금으로 원본 회수기간이 정해지지 않음 → 회수기간 5년 간주
+   * (상증칙 §18의2②1호 후단, 2004.1.1. 이후 상속·증여분). true면 스케줄 대신 receivablePrincipal을
+   * 평가기준일 + 5년에 회수하는 것으로 할인.
+   */
+  receivableTermUndetermined?: boolean;
   /** [discounted] 적정할인율 override — 미입력 시 평가기준일 기준 시대표 lookup */
   receivableDiscountRateOverride?: RateFraction;
   /**
