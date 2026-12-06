@@ -107,7 +107,7 @@ describe("MHS2612-MS-70 ⑤ A ↔ 계산기 route 대조", () => {
   it("[PA-10] 2주택 · 50% (S-13)", async () => parity(form(1, "2021-06-01", share("50")), 133_375_000));
   it("[PA-11] 1주택 20억 2023-06-01 · 50% (S-14)", async () =>
     parity(form(0, "2023-06-01", share("50"), {}, "2000000000"), 81_654_760));
-  it("[PA-12] 3주택 한시 유예 창 · 50% (S-15)", async () => parity(form(2, "2023-06-01", share("50")), 63_045_000 + 400));
+  it("[PA-12] 3주택 한시 유예 창 · 50% (S-15)", async () => parity(form(2, "2023-06-01", share("50")), 63_045_400));
 
   it("[PA-13] 상속 취득 → unsupported(not_purchase_housing)", async () => {
     const s = await judgmentSim(form(2, "2021-06-01", { acquisitionCause: "inheritance", decedentAcquisitionDate: "2005-01-01" }));
