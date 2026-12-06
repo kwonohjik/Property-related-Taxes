@@ -142,19 +142,23 @@ function excessDividendCarry(result: DeemedGiftAnyResult) {
 /**
  * 10년 합산한 사전증여는 마법사로도 넘긴다 — 안 넘기면 마법사가 합산 없이 다시 계산한다(구법은 ③ 판정까지).
  * 증여자·공제 기사용액은 합산과 같은 화면 입력에서 파생시킨다.
+ *
+ * 관계를 골랐으면(④가 giftTaxContext를 만드는 조건) 사전증여 행이 없어도 증여자·기사용 공제를 넘긴다 —
+ * 기사용 공제 칸은 관계만 고르면 보인다. 종전에는 사전증여 행이 있을 때만 넘겨 마법사가 §53 한도를
+ * 다시 공제했다(2026-12-06 초과배당 형제 축 리뷰 ED-1).
  */
 function excessDividendPriorFields(form: DeemedFormState, result: DeemedGiftAnyResult) {
   if (result.type !== "excess_dividend") return {};
   const input = buildDeemedGiftInput(form);
   const context = input.type === "excess_dividend" ? input.giftTaxContext : undefined;
-  if (!context?.priorGifts?.length) return {};
+  if (!context) return {};
   const donor = excessDividendDonor(context);
   const isMinorDonee = isExcessDividendMinorDonee(context);
   return {
     donor,
     donorRelation: deriveDonorRelation(donor, isMinorDonee),
     isMinorDonee,
-    priorGifts: toExcessDividendPriorGifts(context),
+    ...(context.priorGifts?.length ? { priorGifts: toExcessDividendPriorGifts(context) } : {}),
     priorUsedDeduction: form.edPriorDeductionApplied,
   };
 }
