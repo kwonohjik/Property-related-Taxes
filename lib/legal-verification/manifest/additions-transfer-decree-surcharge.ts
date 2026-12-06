@@ -156,6 +156,8 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
     id: "TRANSFER_DECREE.MARRIAGE_SUBTRACT_HOUSE_RIGHT_3PLUS",
     citation: "소득세법 시행령 §167의4",
     keywords: [
+      // MHS2612-MS-14 — 혼인한 날 현재 주택+권리 수의 합 요건(KoreanLaw MCP MST 292131 실독 2026-12-07)
+      "혼인한 날 현재 법 제104조제7항제4호에 따른 주택과 조합원입주권 또는 분양권의 수의 합이 3 이상이 된 경우",
       "양도일 현재 배우자가 보유한 제2항에 따른 주택, 조합원입주권 또는 분양권의 수를 차감하여 해당 1세대가 보유한 주택, 조합원입주권 또는 분양권의 수를 계산한다",
       "혼인한 날부터 5년 이내에 새로운 주택, 조합원입주권 또는 분양권을 취득한 경우",
     ],

@@ -44,7 +44,7 @@ describe("#2a-A: §167의3⑨ 3주택 혼인 5년내 배우자 주택수 차감"
           makeHouse("sp1", { isSpouseOwned: true }),
           makeHouse("sp2", { isSpouseOwned: true }),
         ],
-        { sellingHouseId: "self", marriageMerge: { marriageDate: new Date("2022-06-01") } },
+        { sellingHouseId: "self", marriageMerge: { marriageDate: new Date("2022-06-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ } },
       ),
     );
     expect(r.effectiveHouseCount).toBe(1);
@@ -60,7 +60,7 @@ describe("#2a-A: §167의3⑨ 3주택 혼인 5년내 배우자 주택수 차감"
           makeHouse("self2"),
           makeHouse("sp1", { isSpouseOwned: true }),
         ],
-        { sellingHouseId: "self", marriageMerge: { marriageDate: new Date("2022-06-01") } },
+        { sellingHouseId: "self", marriageMerge: { marriageDate: new Date("2022-06-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ } },
       ),
     );
     expect(r.effectiveHouseCount).toBe(2);
@@ -78,7 +78,7 @@ describe("#2a-A: §167의3⑨ 3주택 혼인 5년내 배우자 주택수 차감"
           makeHouse("sp1", { isSpouseOwned: true }),
           makeHouse("sp2", { isSpouseOwned: true, acquisitionDate: new Date("2023-01-01") }),
         ],
-        { sellingHouseId: "self", marriageMerge: { marriageDate: new Date("2022-06-01") } },
+        { sellingHouseId: "self", marriageMerge: { marriageDate: new Date("2022-06-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ } },
       ),
     );
     expect(r.effectiveHouseCount).toBe(3);
@@ -94,7 +94,7 @@ describe("#2a-A: §167의3⑨ 3주택 혼인 5년내 배우자 주택수 차감"
           makeHouse("sp1", { isSpouseOwned: true }),
           makeHouse("sp2", { isSpouseOwned: true }),
         ],
-        { sellingHouseId: "self", marriageMerge: { marriageDate: new Date("2018-01-01") } },
+        { sellingHouseId: "self", marriageMerge: { marriageDate: new Date("2018-01-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ } },
       ),
     );
     expect(r.effectiveHouseCount).toBe(3);
@@ -106,7 +106,7 @@ describe("#2a-A: §167의3⑨ 3주택 혼인 5년내 배우자 주택수 차감"
     const r = run(
       makeInput([makeHouse("self", REGULATED), makeHouse("h2"), makeHouse("h3")], {
         sellingHouseId: "self",
-        marriageMerge: { marriageDate: new Date("2022-06-01") },
+        marriageMerge: { marriageDate: new Date("2022-06-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ },
       }),
     );
     expect(r.effectiveHouseCount).toBe(3);
@@ -123,7 +123,7 @@ describe("#2a-A: §167의3⑨ 3주택 혼인 5년내 배우자 주택수 차감"
           makeHouse("self3"),
           makeHouse("sp1", { isSpouseOwned: true }),
         ],
-        { sellingHouseId: "self", marriageMerge: { marriageDate: new Date("2022-06-01") } },
+        { sellingHouseId: "self", marriageMerge: { marriageDate: new Date("2022-06-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ } },
       ),
     );
     expect(r.effectiveHouseCount).toBe(3);

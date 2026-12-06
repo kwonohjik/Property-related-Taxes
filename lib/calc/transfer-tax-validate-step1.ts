@@ -31,6 +31,8 @@ import { collectCountExclusionIssues } from "./transfer-tax-validate-count-exclu
 import { mergeContextOf, mergeHouseSideOf } from "./merge-house-origin";
 import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE, parentalCareParentAgeMissing } from "./parental-care-age-issue";
 import { temporaryTwoHouseSectionVisible } from "./temporary-two-house-section-scope";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { marriageNewAcquisitionUnanswered } from "./spouse-holding-scope";
 import { spouseHoldingUnansweredIndexes } from "./spouse-holding-scope";
 import { fieldError } from "./transfer-tax-validate-field";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -176,7 +178,19 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
     if (declaredIssue) issues.push({ step, field: declaredIssue.field, message: declaredIssue.message });
   }
   // 결정 #47 — 응답이 필요한 배우자 쪽 행(⑤ 질문과 같은 술어). 「모름」은 응답이라 막지 않는다.
-  const spouseHoldingUnanswered = new Set(spouseHoldingUnansweredIndexes(form));
+  // MHS2612-MS-14 — ⑤ 위젯(`HousesListSection`)이 받는 세대 기준 뷰로 판정한다. 원래 폼으로 부르면 첫 자산이 토지인 NH-14 폼에서 ⑤는 열리는데 ⑧은 막지 않는다.
+  const spouseHoldingUnanswered = new Set(spouseHoldingUnansweredIndexes(householdView));
+  // MHS2612-MS-15 — 혼인 뒤 새로 취득한 주택·분양권·입주권 응답(⑤ 위젯과 같은 술어·같은 뷰). 「모름」은 막지 않는다(차감 없이 계산 + 결론을 가를 때 확인 필요).
+  // 깨진 값도 미선택으로 읽는다(`readMarriageNewAcquisition` — ④ 키 없음 = 엔진 미응답과 같다).
+  if (marriageNewAcquisitionUnanswered(householdView)) {
+    issues.push({
+      step,
+      message: fieldError(
+        "marriageNewAcquisition",
+        `혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권(이미 처분한 것 포함 — 목록에 적은 것은 빼고)이 있는지 고르세요 — 있으면 ${MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS}·${MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS} 단서에 따라 배우자 보유 주택 수를 빼지 않습니다(모르면 「모름」).`,
+      ),
+    });
+  }
   // §155⑧ 「각각 1개씩」 — 양도일 현재 보유 행 중 둘째 ⑧ 행부터 막는다(판정 메뉴 ⑧·⑫와 같은 leaf). 행의 「편집」으로 가서 끄면 풀린다.
   const uocDuplicateOf = new Map(
     duplicateOwnedUnavoidableOutsideCapitalRows(houses, form.transferDate, householdView.assets?.[0]?.assetKind).map((d) => [d.index, d.firstIndex]),

@@ -195,7 +195,8 @@ export const ROW_FIELD_DISPOSITION = {
 
 /** 세대 사실 — 어느 주택을 양도하든 같다. 나머지 폼 칸은 초기값으로 돌린다. */
 const KEEP_FORM_KEYS = [
-  "isOneHousehold", "transferDate", "presaleRights", "marriageDate", "parentalCareMergeDate", "parentalCareParentAge",
+  // MHS2612-MS-15 — marriageNewAcquisition은 세대 사실이라 전환해도 유지
+  "isOneHousehold", "transferDate", "presaleRights", "marriageDate", "marriageNewAcquisition", "parentalCareMergeDate", "parentalCareParentAge",
   "transferorNonResident", "nonResidentPeriod", "nonResidentStartDate", "residentFromDate", "legacyHouseCountPrecedence",
 ] as const satisfies readonly (keyof OneHouseJudgmentFormData)[];
 

@@ -1137,6 +1137,10 @@ export interface TransferTaxInput {
   /** 혼인합가 정보 */
   marriageMerge?: {
     marriageDate: Date;
+    /** MHS2612-MS-15 — 혼인 뒤 새로 취득한 주택·분양권·입주권 응답(`MultiHouseSurchargeInput.marriageMerge`와 같은 값) */
+    newAcquisitionSinceMarriage?: "yes" | "no" | "unknown";
+    /** MHS2612-MS-15 — 「같은 날 먼저 양도」 행의 취득일(혼인일 < 취득일 < 양도일) */
+    sameDayPriorAcquisitionDates?: Date[];
   };
   /** 동거봉양 합가 정보 */
   parentalCareMerge?: {

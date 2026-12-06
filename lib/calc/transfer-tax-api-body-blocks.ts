@@ -19,6 +19,10 @@ import type { TemporaryTwoHouseDates } from "@/lib/calc/household-house-count";
 import { toTemporaryTwoHouseEraFacts } from "@/lib/calc/temporary-two-house-era-facts";
 import { eraFormWithOriginDates } from "@/lib/calc/temporary-two-house-era-facts";
 import { declaredNewHouseOriginOf } from "@/lib/calc/declared-new-house-origin";
+import { householdFactsAssetOf } from "./household-facts-asset";
+import { readMarriageNewAcquisition } from "@/lib/tax-engine/spouse-holding-at-transfer";
+import { sameDayPriorAcquisitionDates } from "./spouse-holding-scope";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 import { phdPayloadActive } from "./phd-toggle-scope";
 import { unpaidTaxPayload } from "./transfer-unpaid-tax-mode";
 import { ruralSurtaxAmountPayload } from "./transfer-unpaid-tax-mode";
@@ -126,17 +130,52 @@ export function buildParentalCareMergeFact(
 }
 
 /**
+ * ④ MHS2612-MS-15 — `marriageMerge` 와이어 조각의 **단일 생산 지점**(계산기·다건·판정 메뉴 공용).
+ * - `newAcquisitionSinceMarriage`: 응답이 있으면 **게이트 없이** 싣는다(0-6 — 쓸지 말지는 엔진 게이트 한 곳이 정한다). 깨진 값은 싣지 않는다
+ *   (⑫ 400을 피하는 쪽이 안전측 — 미응답과 같은 의미다).
+ * - `sameDayPriorAcquisitionDates`: 명부에서 빠진 「같은 날 먼저 양도」 행 중 혼인 뒤 취득분의 취득일(사용자 입력 칸이 아니라 명부 행에서 계산).
+ *   `primaryKind`가 없으면 `assets`·`assetSplitMode`로 세대 기준 자산을 도출한다 — ④ 명부(`buildHousesPayload`)가 쓰는 자산과 같다.
+ */
+export function marriageMergeFact(f: {
+  marriageDate?: string;
+  marriageNewAcquisition?: string;
+  houses?: readonly HouseEntry[];
+  transferDate?: string;
+  assets?: readonly AssetForm[];
+  assetSplitMode?: TransferFormData["assetSplitMode"];
+  primaryKind?: string;
+}): object {
+  if (!f.marriageDate) return {};
+  const primaryKind =
+    f.primaryKind ?? (householdFactsAssetOf(f.assets, f.assetSplitMode) ?? f.assets?.[0])?.assetKind;
+  const answer = readMarriageNewAcquisition(f.marriageNewAcquisition);
+  const dates = sameDayPriorAcquisitionDates(f.houses, f.transferDate, primaryKind, f.marriageDate);
+  return {
+    marriageMerge: {
+      marriageDate: f.marriageDate,
+      ...(answer ? { newAcquisitionSinceMarriage: answer } : {}),
+      ...(dates.length > 0 ? { sameDayPriorAcquisitionDates: dates } : {}),
+    },
+  };
+}
+
+/**
  * 「소득세법 시행령」 §155④(동거봉양)·⑤(혼인) 합가 — 본문 조각. 양도세 계산기 ④와 증여세 부담부증여 경로 ④가
  * 같이 쓴다(E-1 한계 G4). 빈 날짜·false는 싣지 않는다.
  */
 export function buildMergeFacts(f: {
   marriageDate?: string;
+  marriageNewAcquisition?: string;
+  houses?: readonly HouseEntry[];
+  transferDate?: string;
+  assets?: readonly AssetForm[];
+  assetSplitMode?: TransferFormData["assetSplitMode"];
   parentalCareMergeDate?: string;
   parentalCareParentAge?: string;
   isFirstTransferredInMerge?: boolean;
 }): object {
   return {
-    ...(f.marriageDate ? { marriageMerge: { marriageDate: f.marriageDate } } : {}),
+    ...marriageMergeFact(f),
     ...buildParentalCareMergeFact(f.parentalCareMergeDate, f.parentalCareParentAge),
     ...(f.isFirstTransferredInMerge ? { isFirstTransferredInMerge: true } : {}),
   };

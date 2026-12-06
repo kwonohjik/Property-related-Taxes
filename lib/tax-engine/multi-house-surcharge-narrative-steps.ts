@@ -11,6 +11,7 @@
  * - 「유리/불리·절감」 표현과 금액의 「원」 접미는 쓰지 않는다.
  */
 import { format } from "./utc-date";
+import { marriageSubtractionStatusSentences } from "./multi-house-surcharge-marriage-subtraction";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
 import { classifyRegionCriteriaDetail, resolveLowPriceLocalHouse, type RegionCriteriaReason } from "./multi-house-surcharge-count";
@@ -166,14 +167,24 @@ function countStep(headline: MultiHouseSurchargeResult): Omit<NarrativeStep, "de
   if (excludedRights > 0) {
     sentences.push(`혼인한 날부터 5년 안의 양도라 배우자가 보유한 조합원입주권·분양권 ${excludedRights}개를 뺐습니다.`);
   }
+  // MHS2612-MS-55 — 혼인 배우자 차감 창이 닫힌 사유(5년 경과·혼인일 현재 수·단서·출처 모름)를 적는다.
+  const marriage = headline.marriageSubtractionStatus;
+  if (marriage) sentences.push(...marriageSubtractionStatusSentences(marriage));
   if (n <= 1) sentences.push("중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다.");
+  // MHS2612-MS-40 — 차감한 경로의 근거(⑨ 또는 ⑤)를 더한다. 3호 축으로 결론을 정했으면 ⑨다.
+  const marriageBasis =
+    marriage?.state === "open" && marriage.subtractedHouseIds.length + marriage.subtractedRightIds.length > 0
+      ? [marriage.path === "house_and_right" ? MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS : MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS]
+      : marriage?.state === "closed" && marriage.houseAxisGoverned
+        ? [MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS]
+        : [];
   return {
     id: "count",
     title: "중과 판정 주택 수",
     verdict: n <= 1 ? `${n} — 1 이하` : `${n}`,
     sentences,
     houseNotes: headline.excludedHouses.map((e) => ({ houseId: e.houseId, text: e.detail })),
-    basis: [MULTI_HOUSE.HOUSE_COUNT_RULE],
+    basis: [MULTI_HOUSE.HOUSE_COUNT_RULE, ...marriageBasis],
   };
 }
 

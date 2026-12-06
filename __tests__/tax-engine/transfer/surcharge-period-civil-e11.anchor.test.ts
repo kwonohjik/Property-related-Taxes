@@ -125,7 +125,7 @@ describe("E-11 「N년이 경과하지 아니한」 — 응당일 당일은 기�
 describe("E-11 §167의3⑨ 혼인 5년 이내 — 민법 §160③·§161", () => {
   const spouse = { isSpouseOwned: true };
   const withMarriage = (m: string, td: string) =>
-    calc(hh([{}, spouse], {}, td, "2015-01-01", { marriageMerge: { marriageDate: new Date(m) } } as Partial<TransferTaxInput>));
+    calc(hh([{}, spouse], {}, td, "2015-01-01", { marriageMerge: { marriageDate: new Date(m), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ } } as Partial<TransferTaxInput>));
   it("혼인 2021-09-19 · 5년 응당일 2026-09-19(토) → 2026-09-21(월) 양도까지 배우자 주택 차감(3→2) · 354,541,000 → 299,816,000", () => {
     expect(withMarriage("2021-09-19", "2026-09-21").count).toBe(2);
     expect(withMarriage("2021-09-19", "2026-09-21").tax).toBe(299_816_000);

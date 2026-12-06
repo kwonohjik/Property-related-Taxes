@@ -15,7 +15,11 @@
 import { housesOwnedAtTransfer, resolveHouseholdHousingCount } from "@/lib/calc/household-house-count";
 import { sameDayOrderMayDecide } from "@/lib/calc/same-day-transfer-order";
 import { calcEffectiveIsRegulatedAtTransfer } from "@/lib/calc/effective-regulated-at-acquisition";
+import { householdFactsFormView } from "@/lib/calc/household-facts-view";
+import { isOneHouseExemptionAsset } from "@/lib/calc/housing-like-asset";
+import { marriageWindowQuestionApplies } from "@/lib/calc/spouse-holding-scope";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 
@@ -25,7 +29,9 @@ export type MultiRosterIssueKind =
   | "lingering_house"
   | "missing_presale"
   | "same_day_all_single"
-  | "same_day_symmetric";
+  | "same_day_symmetric"
+  | "marriage_new_acquisition_contradiction"
+  | "marriage_new_acquisition_right_notice";
 
 export interface MultiRosterIssue {
   kind: MultiRosterIssueKind;
@@ -140,6 +146,38 @@ export function collectMultiRosterIssues(properties: readonly PropertyItem[]): M
           });
         }
       }
+    }
+  }
+
+  // ── ①-2 MHS2612-MS-15 — 건 j가 「혼인 뒤 새로 취득한 것이 없다」고 답했는데, 같은 신고의 다른 건 i가 혼인 뒤 취득해 j 양도일 전에 양도한 것이다 ──
+  //   같은 날 양도 건도 대조한다(계획 3.5 — 그 건이 명부에 없으면 먼저 양도로 고른 것이다. 명부에 적혀 있으면 아래 rowMatches로 빠지고 ④ 단서 날짜가 다룬다).
+  //   명백한 모순만 막는다. 창이 열려 질문이 보이는 건만(`marriageWindowQuestionApplies` — 엔진과 같은 게이트 leaf), 그 건 명부에 적힌 것은 빼고(목록은 취득일로 따로 판단).
+  //   분양권·입주권 건은 ⑨ 단서가 「새로운 주택」만 적어 경로에 따라 갈리므로 고지만 한다.
+  for (const p of houses) {
+    const f = p.item.form;
+    if (f.marriageNewAcquisition !== "no" || !f.marriageDate) continue;
+    if (!marriageWindowQuestionApplies(householdFactsFormView(f))) continue;
+    const rows = f.houses ?? [];
+    for (const q of views) {
+      if (q === p) continue;
+      const isHouse = isOneHouseExemptionAsset(q.kind);
+      const isRight = q.kind === "presale_right" || q.kind === "right_to_move_in";
+      if (!isHouse && !isRight) continue;
+      if (sameHouseStatus(p, q) === "same") continue;
+      if (!(q.acquisitionDate > f.marriageDate && q.acquisitionDate < p.transferDate && q.transferDate <= p.transferDate)) continue;
+      if (rows.some((r) => rowMatches(r, q))) continue;
+      const soldWhen = q.transferDate === p.transferDate ? "같은 날 양도한" : `${label(p)}의 양도일(${p.transferDate}) 전에 양도한`;
+      issues.push({
+        kind: isHouse ? "marriage_new_acquisition_contradiction" : "marriage_new_acquisition_right_notice",
+        propertyId: p.item.propertyId,
+        blocking: isHouse,
+        message:
+          `${label(p)}에서 「혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권이 없다」고 답했는데, ${label(q)}(취득일 ${q.acquisitionDate}, 양도일 ${q.transferDate})은 ` +
+          `혼인한 날(${f.marriageDate}) 뒤에 취득해 ${soldWhen} ${isHouse ? "주택" : "권리"}입니다. ` +
+          (isHouse
+            ? `이미 처분했어도 「예」로 답해야 합니다(${MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS}·${MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS} 단서).`
+            : `분양권·입주권의 새 취득이 단서에 해당하는지는 경로(${MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS}은 「새로운 주택」, ${MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS}은 주택·조합원입주권·분양권)에 따라 갈립니다(확인 필요).`),
+      });
     }
   }
 

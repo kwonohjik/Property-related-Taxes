@@ -31,6 +31,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { MarriageNewAcquisitionQuestion } from "@/components/calc/transfer/MarriageNewAcquisitionQuestion";
 import { HouseEntryEditor } from "@/components/calc/transfer/HouseEntryEditor";
 import { SellingHouseOriginBlock } from "@/components/calc/transfer/SellingHouseOriginBlock";
 import { sellingHouseOriginQuestionVisible, sellingHousePreviousDateOverride } from "@/lib/calc/selling-house-origin-scope";
@@ -322,6 +323,13 @@ export function HousesListSection({
             onUpdate={(patch) => onChange({ assets: form.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) })}
           />
         )}
+
+        {/* MHS2612-MS-15 — 혼인 배우자 차감 창의 새 취득 질문(창 판정이 행별 배우자 보유 질문보다 먼저). 1주택 메뉴는 숨긴다. */}
+        <MarriageNewAcquisitionQuestion
+          form={form}
+          hidden={hideSpouseOwned}
+          onChange={(v) => onChange({ marriageNewAcquisition: v })}
+        />
 
         <div className="flex items-center justify-between gap-2">
           <p className="text-sm font-medium">

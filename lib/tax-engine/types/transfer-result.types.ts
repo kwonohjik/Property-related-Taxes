@@ -11,6 +11,7 @@ import type { PurchasedPartEchoEntry } from "../result-purchased-part-echoes";
 import type { RateClause } from "../transfer-tax-rate-clause";
 import type { SurchargeApplication } from "../transfer-tax-surcharge-predicate";
 import type { ExcludedHouse, ExclusionReason, MultiHouseSurchargeResult } from "../multi-house-surcharge";
+import type { MarriageSubtractionStatus } from "./multi-house-surcharge.types";
 import type { NonBusinessLandJudgment } from "../non-business-land";
 import type { NewHousingReductionResult } from "../new-housing-reduction";
 import type { TransferTaxPenaltyResult } from "../transfer-tax-penalty";
@@ -469,6 +470,8 @@ export interface TransferTaxResult {
     isRegulatedAtTransfer: boolean;
     warnings: string[];
     excludedPresaleRights?: Array<{ id: string; reason: string }>; // #2b §167의4⑤ 배우자 분양권/입주권 차감
+    /** MHS2612-MS-14·MS-55 — 혼인 배우자 차감 창의 열림·닫힘 사유 echo(세액 불변) */
+    marriageSubtractionStatus?: MarriageSubtractionStatus;
     /** 부칙 §9270호 §14① — 2009.3.16~2012.12.31 취득 주택 세율 중과배제(기본세율). 장특 배제는 유지. */
     rateSurchargeStatutoryExcluded?: boolean;
   };

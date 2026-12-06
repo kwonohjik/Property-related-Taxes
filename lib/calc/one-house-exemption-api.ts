@@ -40,6 +40,7 @@ import { buildHousesPayload } from "./transfer-tax-api-houses";
 import { buildPresaleRightsPayload } from "./presale-rights-payload";
 import { buildHouseholdSpecialPayload, buildParentalCareMergeFact } from "./transfer-tax-api-body-blocks";
 import { temporaryTwoHousePayloadOf } from "./transfer-tax-api-body-blocks";
+import { marriageMergeFact } from "./transfer-tax-api-body-blocks";
 import { judgmentContestedNewHouse } from "./one-house-judgment-new-house";
 import { judgmentContestedGiftedNewHouse } from "./one-house-judgment-new-house";
 import { toRentalHousingExceptionApi } from "./transfer-tax-api-rental-housing";
@@ -412,7 +413,8 @@ function buildMergePayload(form: OneHouseJudgmentFormData) {
     !!(form.marriageDate || form.parentalCareMergeDate) ||
     (form.longTermMortgageSpecial && form.longTermMortgageParentalCareMerge);
   return {
-    ...(form.marriageDate ? { marriageMerge: { marriageDate: form.marriageDate } } : {}),
+    // MHS2612-MS-15 — 새 취득 응답·같은 날 먼저 양도 단서 날짜는 이 leaf가 싣는다
+    ...marriageMergeFact({ ...form, primaryKind: form.assets[0]?.assetKind }),
     ...buildParentalCareMergeFact(form.parentalCareMergeDate, form.parentalCareParentAge),
     ...(form.isFirstTransferredInMerge && firstTransferToggleVisible ? { isFirstTransferredInMerge: true } : {}),
   };

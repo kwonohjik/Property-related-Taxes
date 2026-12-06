@@ -290,6 +290,11 @@ export interface TransferFormData extends ForeignRealEstateFormSlice {
   mergedHouseholdOwnedBeforeRight: boolean;
   marriageDate: string;
   /**
+   * MHS2612-MS-15 — 혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권이 있나(처분한 것 포함, 목록에 적은 것은 제외). `""` = 미응답.
+   * 와이어 `marriageMerge.newAcquisitionSinceMarriage`. 「예」면 §167의3⑨·§167의4⑤ 단서로 배우자 보유분을 빼지 않는다.
+   */
+  marriageNewAcquisition: "" | "yes" | "no" | "unknown";
+  /**
    * §155⑥1호 — 지정문화유산·국가등록문화유산·천연기념물등 주택을 일반주택과 각각 1개씩 보유.
    * 2·3호가 삭제돼 요건은 boolean 하나다. §156의2⑩·§156의3⑦의 특수주택 판정에도 쓰인다.
    */

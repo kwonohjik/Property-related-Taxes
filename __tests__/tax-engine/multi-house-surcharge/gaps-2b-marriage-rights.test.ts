@@ -46,7 +46,7 @@ describe("#2b §167의4⑤ 혼인 배우자 분양권/입주권 차감", () => {
     const r = run(
       makeInput([makeHouse("self", REGULATED)], {
         sellingHouseId: "self",
-        marriageMerge: { marriageDate: new Date("2022-06-01") },
+        marriageMerge: { marriageDate: new Date("2022-06-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ },
         presaleRights: [
           makeRight("r1", { isSpouseOwned: true }),
           makeRight("r2", { isSpouseOwned: true }),
@@ -62,7 +62,7 @@ describe("#2b §167의4⑤ 혼인 배우자 분양권/입주권 차감", () => {
     const r = run(
       makeInput([makeHouse("self", REGULATED), makeHouse("spH", { isSpouseOwned: true })], {
         sellingHouseId: "self",
-        marriageMerge: { marriageDate: new Date("2022-06-01") },
+        marriageMerge: { marriageDate: new Date("2022-06-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ },
         presaleRights: [makeRight("spR", { isSpouseOwned: true })],
       }),
     );
@@ -76,7 +76,7 @@ describe("#2b §167의4⑤ 혼인 배우자 분양권/입주권 차감", () => {
     const r = run(
       makeInput([makeHouse("self", REGULATED)], {
         sellingHouseId: "self",
-        marriageMerge: { marriageDate: new Date("2022-06-01") },
+        marriageMerge: { marriageDate: new Date("2022-06-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ },
         presaleRights: [
           makeRight("r1", { isSpouseOwned: true }),
           makeRight("r2", { isSpouseOwned: true, acquisitionDate: new Date("2023-01-01") }), // 혼인 후 취득
@@ -92,7 +92,7 @@ describe("#2b §167의4⑤ 혼인 배우자 분양권/입주권 차감", () => {
     const r = run(
       makeInput([makeHouse("self", REGULATED)], {
         sellingHouseId: "self",
-        marriageMerge: { marriageDate: new Date("2018-01-01") },
+        marriageMerge: { marriageDate: new Date("2018-01-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ },
         presaleRights: [
           makeRight("r1", { isSpouseOwned: true }),
           makeRight("r2", { isSpouseOwned: true }),
@@ -108,7 +108,7 @@ describe("#2b §167의4⑤ 혼인 배우자 분양권/입주권 차감", () => {
     const r = run(
       makeInput([makeHouse("self", REGULATED), makeHouse("h2"), makeHouse("h3")], {
         sellingHouseId: "self",
-        marriageMerge: { marriageDate: new Date("2022-06-01") },
+        marriageMerge: { marriageDate: new Date("2022-06-01"), newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ },
         presaleRights: [
           makeRight("rLow", {
             isSpouseOwned: true,

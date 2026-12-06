@@ -32,7 +32,7 @@ const form = (rows: HouseEntry[], over: Record<string, unknown> = {}, asset: Rec
     acq: "2019-01-01",
     transfer: "2026-06-15",
     asset,
-    top: { marriageDate: "2024-03-01", householdHousingCount: "3", isRegulatedArea: true, houses: rows, ...over } as never,
+    top: { marriageDate: "2024-03-01", marriageNewAcquisition: "no", /* MHS2612-MS-15 */ householdHousingCount: "3", isRegulatedArea: true, houses: rows, ...over } as never,
   });
 
 /** 양도 주택 주소가 양도일(2026-06-15) 현재 조정대상지역이 아닌 곳(부산 중구) — 엔진은 주소로 판정해 중과하지 않는다. */

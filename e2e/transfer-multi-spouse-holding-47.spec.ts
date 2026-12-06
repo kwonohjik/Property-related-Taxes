@@ -103,6 +103,10 @@ test.describe("#47 다건 마법사 — 배우자 보유 질문 노출 · 응답
     await page.getByRole("button", { name: "편집", exact: true }).click();
     await page.getByRole("button", { name: "보유 상황" }).first().click();
 
+    // ⑤ MHS2612-MS-15 — 새 취득 질문(창 판정)이 행별 배우자 보유 질문보다 먼저 열린다. 「아니오」로 답한다
+    await expect(page.getByTestId("marriage-new-acq")).toBeVisible();
+    await page.getByTestId("marriage-new-acq-no").check();
+
     // ⑤ — 배우자 쪽 두 행 모두 질문이 열리고 「예」로 답한다
     const dialog = page.getByRole("dialog");
     for (const id of ["h1", "h2"]) {
@@ -133,10 +137,51 @@ test.describe("#47 다건 마법사 — 배우자 보유 질문 노출 · 응답
     const body = (await reqPromise).postDataJSON() as { properties: { houses?: { id: string; spouseHeldAtTransfer?: string }[] }[] };
     const sent = (body.properties[0].houses ?? []).filter((h) => h.id === "h1" || h.id === "h2");
     expect(sent.map((h) => h.spouseHeldAtTransfer)).toEqual(["yes", "yes"]);
+    // ④⑬ MHS2612-MS-15 — 새 취득 응답이 `marriageMerge`에 실린다(Network 탭 body)
+    const sentMarriage = (body.properties[0] as { marriageMerge?: { newAcquisitionSinceMarriage?: string; sameDayPriorAcquisitionDates?: string[] } }).marriageMerge;
+    expect(sentMarriage?.newAcquisitionSinceMarriage).toBe("no");
+    expect(sentMarriage?.sameDayPriorAcquisitionDates).toBeUndefined();
 
     const resp = await respPromise;
     expect(resp.status()).toBe(200);
     const json = (await resp.json()) as { data: { totalTax: number } };
     expect(json.data.totalTax).toBe(197_703_000);
+  });
+
+  // MHS2612-MS-15 — 새 취득 응답 노출 · 차단 · 「예」(단서 → 차감 없음) · 전송
+  test("새 취득 질문은 미선택이면 자산 목록에서 막고, 「예」로 답하면 배우자 보유 질문이 닫히고 차감 없이 계산된다", async ({ page }) => {
+    test.setTimeout(180_000);
+    await loadToList(page);
+
+    // ⑧ — 미선택(새 취득) + 배우자 쪽 행 미응답 → 막힘
+    await expect(page.getByRole("button", { name: "공통 설정으로" })).toBeDisabled();
+
+    await page.getByRole("button", { name: "편집", exact: true }).click();
+    await page.getByRole("button", { name: "보유 상황" }).first().click();
+
+    // 「예」 — 위젯은 남고, 행별 배우자 보유 질문·⑧ 요구는 닫힌다(술어 분리, 0-7)
+    await expect(page.getByTestId("marriage-new-acq")).toBeVisible();
+    await page.getByTestId("marriage-new-acq-yes").check();
+    await expect(page.getByTestId("marriage-new-acq")).toBeVisible();
+    await page.getByRole("button", { name: "자산 목록으로" }).first().click();
+    await expect(page.getByText("일부 자산의 필수 정보가 입력되지 않았습니다", { exact: false })).toHaveCount(0);
+    await page.getByRole("button", { name: "공통 설정으로" }).click();
+
+    const reqPromise = page.waitForRequest(
+      (r) => r.url().includes("/api/calc/transfer/multi") && r.method() === "POST",
+      { timeout: 20_000 },
+    );
+    const respPromise = page.waitForResponse(
+      (r) => r.url().includes("/api/calc/transfer/multi") && r.request().method() === "POST",
+      { timeout: 30_000 },
+    );
+    await page.getByRole("button", { name: "세액 계산" }).click();
+    const body = (await reqPromise).postDataJSON() as { properties: { marriageMerge?: { newAcquisitionSinceMarriage?: string } }[] };
+    expect(body.properties[0].marriageMerge?.newAcquisitionSinceMarriage).toBe("yes");
+    const resp = await respPromise;
+    expect(resp.status()).toBe(200);
+    const json = (await resp.json()) as { data: { totalTax: number } };
+    // 「예」 — 단서라 배우자 보유분을 빼지 않아 「아니오」+「예」 응답(197,703,000)보다 세액이 크다
+    expect(json.data.totalTax).toBeGreaterThan(197_703_000);
   });
 });

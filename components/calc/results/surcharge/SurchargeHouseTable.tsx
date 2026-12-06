@@ -150,6 +150,10 @@ export function SurchargeHouseTable({
                     {row.countExclusion ? (
                       <>
                         <No label="불산입" /> {EXCLUDED_REASON_LABEL[row.countExclusion.reason] ?? row.countExclusion.reason}
+                        {/* MHS2612-MS-40 — 근거 조문(§167의3⑨ 또는 §167의4⑤)은 엔진 detail이 말한다 */}
+                        {row.countExclusion.reason === "spouse_marriage_subtraction" && (
+                          <span className="block text-muted-foreground">{row.countExclusion.detail}</span>
+                        )}
                       </>
                     ) : (
                       <Yes label="산입" />
