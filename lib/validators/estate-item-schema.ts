@@ -522,6 +522,7 @@ export const trustBenefitItemSchema = baseItemSchema
     trustWithholdingRateNumer: z.number().optional(),
     trustWithholdingRateDenom: z.number().optional(),
     trustIncomeMaturityDate: z.union([z.string(), z.date()]).optional(),
+    trustFirstIncomeDate: z.union([z.string(), z.date()]).optional(),
     trustAnnuityType: z.enum(["finite", "perpetual", "lifetime"]).optional(),
     trustBeneficiaryGender: z.enum(["male", "female"]).optional(),
     trustBeneficiaryAge: z.number().optional(),
@@ -529,6 +530,7 @@ export const trustBenefitItemSchema = baseItemSchema
     trustSurrenderValue: z.number().nonnegative().optional(),
     // ⑫ silent strip 방지 — 합성 주입 잔존연수
     trustRemainingYears: z.number().optional(),
+    trustFirstIncomeYears: z.number().optional(),
   })
   .superRefine((item, ctx) => {
     const principal = (item.trustAssets ?? []).reduce((s, a) => s + (a.value ?? 0), 0);

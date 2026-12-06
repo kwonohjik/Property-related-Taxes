@@ -177,14 +177,27 @@ export function EstateBodyTrustBenefit({ item, onUpdate }: VariantBodyProps) {
               )}
             </ToggleCard>
             {!timingUndetermined && (
-              <FieldCard label="수익 만기일" hint="평가기준일~만기까지 연수로 수익권 현가 회차 산정">
-                <div data-testid={`trust-maturity-${item.id}`}>
-                  <DateInput
-                    value={typeof item.trustIncomeMaturityDate === "string" ? item.trustIncomeMaturityDate : ""}
-                    onChange={(v) => set({ trustIncomeMaturityDate: v || undefined })}
-                  />
-                </div>
-              </FieldCard>
+              <>
+                <FieldCard
+                  label="첫 수익 지급일"
+                  hint="평가기준일 이후 처음 수익을 받는 날 — 평가기준일부터 이날까지 연수(1년 미만 버림)부터 할인 (§61①2호나)"
+                >
+                  <div data-testid={`trust-first-income-${item.id}`}>
+                    <DateInput
+                      value={typeof item.trustFirstIncomeDate === "string" ? item.trustFirstIncomeDate : ""}
+                      onChange={(v) => set({ trustFirstIncomeDate: v || undefined })}
+                    />
+                  </div>
+                </FieldCard>
+                <FieldCard label="수익 만기일" hint="첫 수익 지급일부터 만기일까지 매년 1회(만기일 포함)로 수익권 현가 회차 산정">
+                  <div data-testid={`trust-maturity-${item.id}`}>
+                    <DateInput
+                      value={typeof item.trustIncomeMaturityDate === "string" ? item.trustIncomeMaturityDate : ""}
+                      onChange={(v) => set({ trustIncomeMaturityDate: v || undefined })}
+                    />
+                  </div>
+                </FieldCard>
+              </>
             )}
           </>
         )}

@@ -106,4 +106,41 @@ test.describe("신탁수익권 §61 · 정기금받을권리 §62 평가", () =>
     await calcAndWaitResult(page);
     await expect(page.getByText("45,797,069").first()).toBeVisible({ timeout: 30_000 });
   });
+
+  test("TFI-2 수익권·첫 수익 지급일 1년 뒤 → 191,440,415 (n=1,2,3)", async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await page.goto("/calc/inheritance-tax");
+    // 평가기준일 2026-01-03, 첫 지급 2027-01-03, 만기 2029-01-03 → 3회, n=1,2,3
+    await fillDateAndVerify(page, { year: "2026", month: "1", day: "3" });
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click();
+
+    await page.getByRole("button", { name: /상속재산 추가/ }).click();
+    await page.getByRole("button", { name: /신탁수익권/ }).first().click();
+    const dialog = page.getByTestId("estate-edit-dialog");
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByText("수익권 (수익자 다름, 2호나)").first().click();
+    await dialog.getByTestId("trust-asset-add").click();
+    await dialog.getByTestId("trust-asset-row-0-value").fill("800000000");
+    await dialog.getByRole("switch", { name: /연수익률 확정/ }).click();
+    await dialog.getByTestId(/trust-yield-/).first().fill("10");
+    await dialog.getByTestId(/trust-withholding-/).first().fill("15.4");
+    await fillScopeDate(dialog.getByTestId(/trust-first-income-/), { year: "2027", month: "1", day: "3" });
+    await fillScopeDate(dialog.getByTestId(/trust-maturity-/), { year: "2029", month: "1", day: "3" });
+
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
+    await expect(dialog).toBeHidden();
+
+    await nextSteps(page, 3);
+    const reqPromise = page.waitForRequest((r) => r.url().includes("/api/calc/inheritance") && r.method() === "POST");
+    await calcAndWaitResult(page);
+    const body = (await reqPromise).postDataJSON();
+    const trust = body.estateItems.find((i: { category: string }) => i.category === "trust_benefit");
+    expect(trust.trustFirstIncomeDate).toBe("2027-01-03");
+    expect(trust.trustFirstIncomeYears).toBe(1);
+    expect(trust.trustRemainingYears).toBe(3);
+    await expect(page.getByText("191,440,415").first()).toBeVisible({ timeout: 30_000 });
+  });
 });

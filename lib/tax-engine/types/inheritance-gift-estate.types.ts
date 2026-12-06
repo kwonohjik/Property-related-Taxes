@@ -444,6 +444,11 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   trustWithholdingRateDenom?: number;
   /** 수익만기일 — 평가기준일과 차분해 수익권 현가 회차수(연수) 산정 */
   trustIncomeMaturityDate?: Date | string;
+  /**
+   * 평가기준일 이후 첫 수익 지급일 — 상증령 §61①2호나 n(평가기준일부터 수익시기까지의 연수)의 기점.
+   * 첫 지급일부터 수익만기일까지 매년 1회(만기일 포함)로 회차를 센다. 수익시기 미정(§61②)이면 쓰지 않는다.
+   */
+  trustFirstIncomeDate?: Date | string;
   /** 수익시기 미정 시 §62 준용 — perpetual=20년 / lifetime=기대여명 */
   trustAnnuityType?: AnnuityKindType;
   /** [lifetime] 종신 기대여명용 수익자 성별·나이 */
@@ -455,6 +460,8 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   trustSurrenderValue?: number;
   /** 엔진 소비용 — lib/calc 입력빌드에서 합성 주입(평가기준일~수익시기 연수). store 미저장 */
   trustRemainingYears?: number;
+  /** 엔진 소비용 — lib/calc 합성 주입(평가기준일~첫 수익 지급일 연수, 1년 미만 버림). 미주입=0. store 미저장 */
+  trustFirstIncomeYears?: number;
 
   // ===== 정기금받을권리 평가 (상증법 §65①·상증령 §62) =====
   /** 유기(finite)·무기(perpetual)·종신(lifetime) */

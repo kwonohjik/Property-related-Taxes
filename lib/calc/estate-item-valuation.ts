@@ -6,7 +6,7 @@
  * 순환 의존 회피 + [[single-source-engine-helper]] 정책.
  */
 
-import { parseISO } from "@/lib/tax-engine/utc-date";
+import { parseISO, differenceInYears } from "@/lib/tax-engine/utc-date";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { computeStockValuation } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import {
@@ -134,9 +134,14 @@ export function injectCbValuationDate(
   return { ...item, cbValuationDate: valuationDateISO };
 }
 
+const toUtcDate = (d: Date | string): Date => (d instanceof Date ? d : parseISO(d));
+
 /**
  * 신탁수익권 수익 회차수(연수) 합성 (§61②) — 엔진 단일진실 resolveAnnuityYears 위임.
  * 평가기준일~수익만기 / 미정 시 §62 준용(무기 20·종신 기대여명). override 우선.
+ * 첫 수익 지급일이 있으면(유기·override 없음): 회차 = 첫 지급일~만기일 매년 1회(만기일 포함),
+ *   첫 수익까지 연수 = 평가기준일~첫 지급일(1년 미만 버림 — 국세청 재삼46014-3077 「1년미만의 기간은
+ *   경과연수에 포함되지 아니」, 구 상증칙 §16② 산식 회신).
  * (mirror-pattern: store 미러링 아님 — 빌드시 합성. evaluateTrustBenefit가 소비)
  */
 export function injectTrustBenefitRemainingYears(
@@ -144,6 +149,15 @@ export function injectTrustBenefitRemainingYears(
   valuationDateISO?: string,
 ): EstateItem {
   if (item.category !== "trust_benefit") return item;
+  const finite = (item.trustAnnuityType ?? "finite") === "finite";
+  if (finite && item.trustRemainingYearsOverride == null && item.trustFirstIncomeDate && valuationDateISO) {
+    const first = toUtcDate(item.trustFirstIncomeDate);
+    const count = item.trustIncomeMaturityDate
+      ? Math.max(0, differenceInYears(toUtcDate(item.trustIncomeMaturityDate), first) + 1)
+      : 0;
+    const offset = Math.max(0, differenceInYears(first, parseISO(valuationDateISO)));
+    return { ...item, trustRemainingYears: count, trustFirstIncomeYears: offset };
+  }
   const years = resolveAnnuityYears({
     kind: item.trustAnnuityType ?? "finite",
     override: item.trustRemainingYearsOverride,
@@ -152,7 +166,7 @@ export function injectTrustBenefitRemainingYears(
     gender: item.trustBeneficiaryGender,
     age: item.trustBeneficiaryAge,
   });
-  return { ...item, trustRemainingYears: years };
+  return { ...item, trustRemainingYears: years, trustFirstIncomeYears: undefined };
 }
 
 /**

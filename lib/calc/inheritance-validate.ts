@@ -15,6 +15,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
 import { validateReceivableItem } from "./estate-item-receivable-validate";
+import { trustFirstIncomeIssue } from "./estate-item-trust-validate";
 import { injectSavingsAccrualIfAuto } from "@/lib/tax-engine/property-valuation";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { validateUnlistedStockV2 } from "./inheritance-validate-unlisted";
@@ -157,6 +158,9 @@ export function validateInheritanceTaxInput(
     // 채권 현가할인 시기·입회금 5년 간주 (⑧↔⑫ 같은 leaf)
     const rce = validateReceivableItem(rawItem, input.deathDate);
     if (rce) return rce;
+    // §61①2호나 신탁수익권 첫 수익 지급일 (⑧↔⑫ 같은 leaf)
+    const tfi = trustFirstIncomeIssue(rawItem, input.deathDate);
+    if (tfi) return tfi.message;
     // auto 모드 pre-inject — 미수이자·원천징수세액 주입 후 협의분할 검증
     const item = deathDateObj ? injectSavingsAccrualIfAuto(rawItem, deathDateObj) : rawItem;
     const e = validateEstateItemAllocations(item, input.deathDate);
