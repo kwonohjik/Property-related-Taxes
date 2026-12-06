@@ -49,8 +49,8 @@ import {
   evaluateIntangibleIp,
 } from "./property-valuation-special-rights";
 import {
-  RENTAL_CONVERSION_NO_RATE_NOTICE,
   capitalizeAnnualRent,
+  rentalConversionNoRateNotice,
   rentalConversionRatePercent,
 } from "./valuation/rental-conversion-rate";
 import {
@@ -131,11 +131,11 @@ function calcRentalConversionValue(item: EstateItem, ratePercent: RentalRatePerc
 
 type RentalRatePercent = ReturnType<typeof rentalConversionRatePercent>;
 
-/** 율이 없는 시기에 보충평가 + 월세 입력 → 환산을 하지 않았다는 「확인 필요」 안내 */
-function rentalNoRateWarnings(item: EstateItem, method: ValuationMethod, ratePercent: RentalRatePercent): string[] {
-  return method === "standard_price" && ratePercent === null && (item.monthlyRent ?? 0) > 0
-    ? [RENTAL_CONVERSION_NO_RATE_NOTICE]
-    : [];
+/** 율이 없는 시기(1999.5.6. 이전)에 보충평가 + 월세 입력 → 환산을 하지 않은 근거 안내(시기별 문구) */
+function rentalNoRateWarnings(item: EstateItem, method: ValuationMethod, valuationDate?: string): string[] {
+  if (method !== "standard_price" || (item.monthlyRent ?? 0) <= 0) return [];
+  const notice = rentalConversionNoRateNotice(valuationDate);
+  return notice ? [notice] : [];
 }
 
 /**
@@ -282,7 +282,7 @@ export function evaluateLand(
     warnings: [
       ...(method === "standard_price" ? ["개별공시지가 기준 보충적 평가 적용 — 시가 확인 권장"] : []),
       ...(securedClaim > 0 ? [COLLATERAL_DEBT_NOTICE] : []),
-      ...rentalNoRateWarnings(item, method, rentalRate),
+      ...rentalNoRateWarnings(item, method, valuationDate),
     ],
   };
 }
@@ -314,7 +314,7 @@ export function evaluateApartment(
   if (securedClaim > 0) {
     warnings.push(COLLATERAL_DEBT_NOTICE);
   }
-  warnings.push(...rentalNoRateWarnings(item, method, rentalRate));
+  warnings.push(...rentalNoRateWarnings(item, method, valuationDate));
 
   return {
     estateItemId: item.id,
@@ -378,7 +378,7 @@ export function evaluateDetachedHouse(
     warnings: [
       ...(method === "standard_price" ? ["개별주택가격 보충적 평가 — 시가 확인 권장"] : []),
       ...(securedClaim > 0 ? [COLLATERAL_DEBT_NOTICE] : []),
-      ...rentalNoRateWarnings(item, method, rentalRate),
+      ...rentalNoRateWarnings(item, method, valuationDate),
     ],
   };
 }
@@ -417,7 +417,7 @@ export function evaluateBuilding(
     warnings: [
       ...(method === "standard_price" ? ["건물 기준시가 보충적 평가 — 감정평가 고려 권장"] : []),
       ...(securedClaim > 0 ? [COLLATERAL_DEBT_NOTICE] : []),
-      ...rentalNoRateWarnings(item, method, rentalRate),
+      ...rentalNoRateWarnings(item, method, valuationDate),
     ],
   };
 }
