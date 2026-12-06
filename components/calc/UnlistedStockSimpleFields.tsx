@@ -300,7 +300,7 @@ export function UnlistedStockPreview({
       )}
       {premium?.exclusionReason && (
         <div data-testid="simple-preview-premium-excluded" className="flex justify-between text-gray-600 dark:text-gray-400 text-caption">
-          <span>최대주주 할증 배제 (§53⑧ — {premiumExclusionDisplayLabel(premium.exclusionReason, premium.smeExcludedBy)})</span>
+          <span>최대주주 할증 배제 ({premiumExclusionDisplayLabel(premium.exclusionReason, premium.smeExcludedBy)})</span>
           <span>0%</span>
         </div>
       )}

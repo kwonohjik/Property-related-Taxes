@@ -358,6 +358,8 @@ export interface UnlistedStockValuationResult {
   premiumRate: number;                 // 0 (배제) | 0.10 | 0.15 | 0.20 | 0.30 (평가기준일별 §63③ 가산율)
   premiumPercent: 0 | 10 | 15 | 20 | 30; // 정수 퍼센트 echo — 라벨은 이 값에서 파생
   premiumExclusionReason?: UnlistedPremiumExclusionReason;
+  /** 9호(중소·중견) 배제 근거 — "tax_special"=평가기준일 2005~2019 구 조특법 §100의2·§101 */
+  premiumSmeExcludedBy?: "decree_53_8_9" | "tax_special";
 
   /**
    * 자기주식 처리 내역 (treasuryStock 입력 시에만 채움).

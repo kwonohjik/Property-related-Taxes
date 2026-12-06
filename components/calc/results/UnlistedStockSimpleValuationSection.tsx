@@ -133,7 +133,7 @@ export function UnlistedStockSimpleValuationSection({
                   {sv.premium.exclusionReason && (
                     <tr className="border-b border-border/60" data-testid={`unlisted-simple-premium-excluded-${i}`}>
                       <th className={LBL}>
-                        최대주주 할증 배제 (§53⑧ — {premiumExclusionDisplayLabel(sv.premium.exclusionReason, sv.premium.smeExcludedBy)})
+                        최대주주 할증 배제 ({premiumExclusionDisplayLabel(sv.premium.exclusionReason, sv.premium.smeExcludedBy)})
                       </th>
                       <td className={AMT}>0%</td>
                     </tr>

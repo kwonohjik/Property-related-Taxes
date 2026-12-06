@@ -34,6 +34,7 @@ import { isPremiumExclusionUnavailable } from "./max-shareholder-premium-era";
 import { maxShareholderPremiumEraNotices } from "./max-shareholder-premium-era";
 import { premiumRateOf } from "./max-shareholder-premium-era";
 import { resolveMaxShareholderPremiumEra } from "./max-shareholder-premium-era";
+import { smePremiumExclusionBasisLabel } from "./max-shareholder-premium-era";
 import type { PremiumEraRate } from "./max-shareholder-premium-era";
 import type { PremiumPercent } from "./max-shareholder-premium-era";
 
@@ -192,7 +193,7 @@ function computeListedBesshiPage1Values(
   premiumExclusionLabel?: string;
   section53_8_2FailLabel?: string;
 } {
-  const { premiumRate, premiumPercent, exclusionReason, section53_8_2FailReason } = premium;
+  const { premiumRate, premiumPercent, exclusionReason, section53_8_2FailReason, smeExcludedBy } = premium;
   // SSOT — groups.closingAverage 우선, tradingDays === 0 시 avgPrice fallback
   const closingAvg = resolveClosingAvg(groups, avgPrice);
   const perShareMajorShareholder = applyPremiumPercent(closingAvg, premiumPercent);
@@ -204,7 +205,9 @@ function computeListedBesshiPage1Values(
 
   const premiumExclusionLabel =
     premiumRate === 0 && exclusionReason
-      ? STOCK_PREMIUM_EXCLUSION_LABELS[exclusionReason]
+      ? exclusionReason === "small_medium_enterprise" && smeExcludedBy === "tax_special"
+        ? smePremiumExclusionBasisLabel(smeExcludedBy) // 2005~2019 — 근거는 구 조특법(상증령 §53⑧9호 아님)
+        : STOCK_PREMIUM_EXCLUSION_LABELS[exclusionReason]
       : undefined;
 
   // §63②3호 미상장 신주 분기 — ⑪~⑰ derive

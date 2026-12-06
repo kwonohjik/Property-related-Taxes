@@ -16,6 +16,8 @@ import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuati
 import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
 import { estateItemSchema } from "@/lib/validators/estate-item-schema";
+import { resolveNonPremiumRow7Label } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
+import { premiumExclusionDisplayLabel } from "@/lib/calc/max-shareholder-premium-display";
 import { unlistedStockValuationV2Schema } from "@/lib/validators/unlisted-stock-valuation-v2.schema";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type {
@@ -283,5 +285,46 @@ describe("U-04 — 레거시 smb_med = 9호 (엔진·술어 매핑)", () => {
     });
     expect(r.premiumRate).toBe(0.2);
     expect(r.premiumPerShare).toBe(79_200);
+  });
+});
+
+/**
+ * 평가기준일 2005~2019 중소기업 할증 제외의 근거는 구 조특법 §100의2·§101 — 상장 별지 라벨·V2 결과 echo·별지 ⑦ 라벨이
+ * 「§53 ⑧ 9호」로 오귀속되지 않는지 고정한다. 2020~은 상증령 §53⑧9호.
+ */
+describe("중소기업 할증 제외 근거 라벨 — 2005~2019 구 조특법 / 2020~ §53⑧9호", () => {
+  const listedSmall = { id: "l", category: "listed_stock", name: "상장", listedStockAvgPrice: 50_000, listedStockShares: 10, isMaxShareholder: true, companySize: "small" } as EstateItem;
+
+  it("상장 2010-06-30 small → 할증 0 · 별지 배제 라벨 「구 조특법 §100의2·§101」(§53 ⑧ 9호 아님)", () => {
+    const r = evaluateListedStock(listedSmall, { valuationDate: d("2010-06-30") });
+    expect(r.valuatedAmount).toBe(500_000);
+    const label = r.besshiData?.page1Values.premiumExclusionLabel ?? "";
+    expect(label).toContain("구 조특법 §100의2·§101");
+    expect(label).not.toContain("§53 ⑧ 9호");
+  });
+
+  it("상장 2020-01-01 small → 별지 배제 라벨 「§53 ⑧ 9호」", () => {
+    const r = evaluateListedStock(listedSmall, { valuationDate: d("2020-01-01") });
+    expect(r.besshiData?.page1Values.premiumExclusionLabel).toContain("§53 ⑧ 9호");
+  });
+
+  it("V2 2010-06-30 small → premiumSmeExcludedBy=tax_special · 별지 ⑦ 라벨 조특법", () => {
+    const r = evaluateUnlistedStockV2({ ...PDF_CASE_1, companySize: "small", evaluationDate: d("2010-06-30") });
+    expect(r.premiumRate).toBe(0);
+    expect(r.premiumExclusionReason).toBe("small_medium_enterprise");
+    expect(r.premiumSmeExcludedBy).toBe("tax_special");
+    expect(resolveNonPremiumRow7Label(r.premiumExclusionReason, r.premiumSmeExcludedBy)).toBe(
+      "최대주주등 — 할증 배제 (구 조특법 §100의2·§101, ⑥ 적용)",
+    );
+    expect(premiumExclusionDisplayLabel(r.premiumExclusionReason!, r.premiumSmeExcludedBy)).toContain("구 조특법");
+  });
+
+  it("V2 2020-01-01 small → premiumSmeExcludedBy=decree_53_8_9 · 별지 ⑦ 라벨 §53⑧9호(종전과 같음)", () => {
+    const r = evaluateUnlistedStockV2({ ...PDF_CASE_1, companySize: "small", evaluationDate: d("2020-01-01") });
+    expect(r.premiumSmeExcludedBy).toBe("decree_53_8_9");
+    expect(resolveNonPremiumRow7Label(r.premiumExclusionReason, r.premiumSmeExcludedBy)).toBe(
+      resolveNonPremiumRow7Label(r.premiumExclusionReason),
+    );
+    expect(premiumExclusionDisplayLabel(r.premiumExclusionReason!, r.premiumSmeExcludedBy)).toContain("§53 ⑧ 9호");
   });
 });

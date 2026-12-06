@@ -135,7 +135,7 @@ export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionP
                   />
                 </>
               ) : (
-                <ResultTableRow testid="p1-⑦" cellNum="⑦" label={resolveNonPremiumRow7Label(result.premiumExclusionReason)} value={fmt(result.perShareValueNonMaxShareholder)} />
+                <ResultTableRow testid="p1-⑦" cellNum="⑦" label={resolveNonPremiumRow7Label(result.premiumExclusionReason, result.premiumSmeExcludedBy)} value={fmt(result.perShareValueNonMaxShareholder)} />
               )}
               <ResultTableRow testid="p1-⑨" cellNum="⑨" label={BESSHI_P1_SECTION3.reportingValue} value={fmt(result.finalPerShareForReporting)} emphasized />
               <ResultTableRow

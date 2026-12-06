@@ -631,6 +631,7 @@ export function evaluateUnlistedStockV2(
     premiumRate: premium.premiumRate,
     premiumPercent: premium.premiumPercent,
     premiumExclusionReason: premium.exclusionReason,
+    premiumSmeExcludedBy: premium.smeExcludedBy,
     totalValuation,
     treasuryStockApplied,
     warnings,

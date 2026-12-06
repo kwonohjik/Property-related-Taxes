@@ -13,10 +13,7 @@
 // 사유 라벨은 단일 출처에서 import한다 — 종전에는 enum 식별자("real_estate_80"·
 // "subsidiary_other_max" 등)가 화면에 그대로 출력됐다.
 import { GOODWILL_EXCLUSION_LABELS } from "@/lib/tax-engine/data/goodwill-exclusion-labels";
-import {
-  STOCK_PREMIUM_EXCLUSION_LABELS,
-  STOCK_PREMIUM_EXCLUSION_SHORT_LABELS,
-} from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
+import { STOCK_PREMIUM_EXCLUSION_SHORT_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 import { useMemo, useState } from "react";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { parseLawRefsForModal } from "@/lib/utils/law-url";
@@ -30,6 +27,7 @@ import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import { section54_1FloorPercentLabel } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 import { resolvePremiumPercent } from "@/lib/calc/max-shareholder-premium-display";
 import { premiumMultiplierFixed2 } from "@/lib/calc/max-shareholder-premium-display";
+import { premiumExclusionDisplayLabel } from "@/lib/calc/max-shareholder-premium-display";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
 import type { AgencyType, EstimatedProfitResult } from "@/lib/tax-engine/property-valuation/estimated-profit-section-56-2";
@@ -444,7 +442,7 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
       {/* 할증 배제 안내 */}
       {result.premiumExclusionReason && (
         <div className="rounded border border-violet-300 bg-violet-100/60 p-2 text-caption text-violet-800 dark:text-violet-200 dark:bg-violet-900/40">
-          ℹ️ 최대주주 할증평가 배제 — {STOCK_PREMIUM_EXCLUSION_LABELS[result.premiumExclusionReason]}
+          ℹ️ 최대주주 할증평가 배제 — {premiumExclusionDisplayLabel(result.premiumExclusionReason, result.premiumSmeExcludedBy)}
         </div>
       )}
 

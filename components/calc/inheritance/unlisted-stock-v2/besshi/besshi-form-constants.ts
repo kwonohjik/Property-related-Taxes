@@ -23,6 +23,7 @@ import type { UnlistedPremiumExclusionReason } from "@/lib/tax-engine/types/unli
 import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
 import { renderDelta } from "./BesshiSharedAtoms";
 import { STOCK_PREMIUM_EXCLUSION_SHORT_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
+import { VALUATION } from "@/lib/tax-engine/legal-codes";
 
 // ─────────────────────────────────────────────────────────────────
 // 2번 — 순자산가치로만 평가하는 경우 [v] (상증령 §54④) 6행 (가~바)
@@ -93,10 +94,17 @@ export const BESSHI_P1_SECTION3 = {
  * ⑦ 할증 없는 행 라벨 — 화면·PDF 단일 출처 (U-53).
  * 엔진 premiumExclusionReason은 최대주주등일 때만 채워진다(calcMaxShareholderPremium) → 있으면 할증 배제, 없으면 비최대주주.
  */
-export function resolveNonPremiumRow7Label(exclusionReason: UnlistedPremiumExclusionReason | undefined): string {
-  return exclusionReason
-    ? BESSHI_P1_SECTION3.maxShareholderExcluded(STOCK_PREMIUM_EXCLUSION_SHORT_LABELS[exclusionReason])
-    : BESSHI_P1_SECTION3.nonMaxShareholder;
+export function resolveNonPremiumRow7Label(
+  exclusionReason: UnlistedPremiumExclusionReason | undefined,
+  smeExcludedBy?: "decree_53_8_9" | "tax_special",
+): string {
+  if (!exclusionReason) return BESSHI_P1_SECTION3.nonMaxShareholder;
+  // 평가기준일 2005~2019 중소기업 제외 근거는 구 조특법(상증령 §53⑧9호 아님)
+  const short =
+    exclusionReason === "small_medium_enterprise" && smeExcludedBy === "tax_special"
+      ? VALUATION.SME_PREMIUM_TAX_SPECIAL
+      : STOCK_PREMIUM_EXCLUSION_SHORT_LABELS[exclusionReason];
+  return BESSHI_P1_SECTION3.maxShareholderExcluded(short);
 }
 
 // ─────────────────────────────────────────────────────────────────
