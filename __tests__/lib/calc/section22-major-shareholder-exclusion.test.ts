@@ -17,22 +17,37 @@ import {
 } from "@/lib/calc/financial-deduction-resolver";
 import { suggestNetFinancialAssets } from "@/lib/calc/inheritance-deduction-suggest";
 import { resolveAssetToggleVisibility } from "@/lib/calc/asset-toggle-visibility";
+import { toDate } from "@/lib/api/date-coerce";
+import { createDefaultUnlistedStockV2 } from "@/components/calc/inheritance/unlisted-stock-v2/UnlistedStockV2Card";
 import type {
   EstateItem,
   UnlistedStockValuationInput,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // 비상장 V2 자산 — resolveFinancialEligibility는 unlistedStockValuationV2.isSection22MajorShareholder만 참조.
-// 전체 V2 입력은 불필요하므로 해당 필드만 가진 partial 캐스팅.
+// 제안값(AN-2)은 정식평가값을 쓰므로 V2 입력으로 평가액 5,000,000,000을 만든다
+// (1주당 순자산 500,000 = 총자산 500억 ÷ 100,000주 · 순손익 500,000 = 연 50억 ÷ 100,000주 ÷ 10%).
+// 종전 픽스처는 V2 카드에 시가 칸(marketValue 663,200,000)을 얹었다 — 정식평가는 시가류 칸을 보지 않는다(⑫가 막는 조합).
+const V2_VALUE = 5_000_000_000;
 function unlistedV2Asset(isSection22Major: boolean | undefined): EstateItem {
+  const def = createDefaultUnlistedStockV2();
+  const d = (x: string) => toDate(x, "anchor");
+  const fy = (y: string) => ({ fiscalYearLabel: y, fiscalYearEndDate: d(`${y}-12-31`), taxableIncome: 5_000_000_000 });
   return {
     id: "v2",
     category: "unlisted_stock",
     name: "비상장주식 V2",
-    marketValue: 663_200_000,
+    unlistedValuationMode: "formal",
     unlistedStockValuationV2: {
+      ...def,
+      totalShares: 100_000,
+      ownedShares: 10_000,
+      evaluationDate: d("2025-06-02"),
+      businessStartDate: d("2000-01-01"),
+      fiscalYears: [fy("2024"), fy("2023"), fy("2022")],
+      netAssetValueRaw: { ...def.netAssetValueRaw, bsTotalAssets: 50_000_000_000 },
       isSection22MajorShareholder: isSection22Major,
-    } as unknown as UnlistedStockValuationInput,
+    } as UnlistedStockValuationInput,
   };
 }
 
@@ -66,13 +81,13 @@ describe("[AN-3] OFF/미입력 → 비상장 default 포함 (회귀)", () => {
 // AN-2 — suggestNetFinancialAssets 제안값 제외
 // ============================================================
 describe("[AN-2] §22 순금융재산 제안 — ON 시 비상장 평가액 제외", () => {
-  it("ON → 제안 순금융재산에서 비상장 평가액(663,200,000) 제외", () => {
+  it("ON → 제안 순금융재산에서 비상장 평가액(5,000,000,000) 제외", () => {
     const on = suggestNetFinancialAssets([unlistedV2Asset(true)], []);
     expect(on.value).toBe(0);
   });
   it("OFF → 제안 순금융재산에 비상장 평가액 포함", () => {
     const off = suggestNetFinancialAssets([unlistedV2Asset(false)], []);
-    expect(off.value).toBe(663_200_000);
+    expect(off.value).toBe(V2_VALUE);
   });
 });
 
