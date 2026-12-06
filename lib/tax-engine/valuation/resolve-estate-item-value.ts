@@ -38,6 +38,7 @@ import {
   computeCollectiveInvestmentValue,
   isCollectiveInvestmentItem,
 } from "@/lib/tax-engine/property-valuation-fund";
+import { resolveSavingsStatutoryValue } from "@/lib/tax-engine/property-valuation-deposit";
 
 /**
  * 비상장주식 표시 모드 도출 — 단일 진실 헬퍼.
@@ -170,6 +171,9 @@ export function resolveEstateItemValue(
   // 집합투자증권(상증령 §58③) — 엔진 evaluateFinancial과 같은 값. 예금 잔액 칸(marketValue)에
   // 남은 값이 있어도 쓰지 않는다(종류를 바꾸기 전 입력).
   if (isCollectiveInvestmentItem(item)) return computeCollectiveInvestmentValue(item);
+  // 예금 §63④ 정밀평가(auto·manual) — 엔진 evaluateFinancial과 같은 값(잔액 칸 무시).
+  const savings = resolveSavingsStatutoryValue(item, valuationDate);
+  if (savings != null) return savings;
   if (typeof item.marketValue === "number" && item.marketValue > 0) {
     return item.marketValue;
   }

@@ -13,13 +13,13 @@ import {
   evaluateEstateItem,
   resolveSuperficiesTenureYears,
   resolveIntangibleRemainingYears,
-  computeSavingsAccrual,
   injectSavingsAccrualIfAuto,
   computeCryptoUnitPrice,
   injectCryptoUnitPriceIfTimeseries,
 } from "@/lib/tax-engine/property-valuation";
 import { resolveAnnuityYears } from "@/lib/tax-engine/valuation-annuity-core";
 import { computeCollectiveInvestmentValue } from "@/lib/tax-engine/property-valuation-fund";
+import { resolveSavingsStatutoryValue } from "@/lib/tax-engine/property-valuation-deposit";
 
 // Re-export so buildInput / buildGiftTaxInput callers use a single import source
 export { injectSavingsAccrualIfAuto, injectCryptoUnitPriceIfTimeseries };
@@ -250,35 +250,11 @@ export function computeEffectiveValuation(
   if (item.category === "deposit") {
     return item.leaseDeposit ?? 0;
   }
-  // financial: §63④ 예금·저금·적금 평가 (mode 분기)
+  // financial: §63④ 예금·저금·적금 평가 (mode 분기 — 정밀평가는 §22 기준액과 같은 헬퍼)
   if (item.category === "financial") {
     // 집합투자증권(상증령 §58③): 기준가격 × 좌수 — 엔진과 같은 헬퍼
     if (item.financialKind === "collective_investment") return computeCollectiveInvestmentValue(item);
-    const mode = item.savingsValuationMode ?? "balance";
-    if (mode === "balance") return item.marketValue ?? 0;
-    if (mode === "manual") {
-      return (
-        (item.savingsPrincipal ?? 0) +
-        (item.savingsAccruedInterest ?? 0) -
-        (item.savingsWithholdingTax ?? 0)
-      );
-    }
-    // auto: 날짜 주입 후 computeSavingsAccrual 위임
-    if (valuationDate && item.savingsStartDate && item.savingsPrincipal != null) {
-      try {
-        return computeSavingsAccrual({
-          principal: item.savingsPrincipal,
-          annualRate: item.savingsAnnualRate ?? 0,
-          startDate: parseISO(item.savingsStartDate),
-          valuationDate: parseISO(valuationDate),
-          withholdingRate: item.savingsWithholdingRate ?? 14,
-          includeLocalTax: item.savingsIncludeLocalTax ?? true,
-        }).valuatedAmount;
-      } catch {
-        return item.savingsPrincipal;
-      }
-    }
-    return item.savingsPrincipal ?? 0;
+    return resolveSavingsStatutoryValue(item, valuationDate) ?? item.marketValue ?? 0;
   }
   // 가상화폐(가상자산): §60② 단가 × 수량 (엔진 computeCryptoUnitPrice 재사용 — dual-truth 아님)
   if (item.category === "crypto_asset") {

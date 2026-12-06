@@ -36,6 +36,7 @@ import {
   missingBurdenedUnlistedValuationInputs,
 } from "@/lib/calc/gift-burdened-stock-unlisted";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
+import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
 import { giftBgEffectiveStdAtAcquisition } from "@/lib/calc/gift-burdened-pre-deemed";
 import { giftBgPreDeemedInScope } from "@/lib/calc/gift-burdened-pre-deemed";
@@ -129,6 +130,11 @@ export function validateStep(step: number, form: FormState): string | null {
       // §60② 가상자산 필수 필드 검증 (⑧ 동기화 지점)
       const cf = validateCryptoFields(it);
       if (cf) return cf;
+    }
+    // 채권 현가할인 시기·입회금 5년 간주 (⑧↔⑫ 같은 leaf)
+    for (const it of form.giftItems) {
+      const rce = validateReceivableItem(it, form.giftDate);
+      if (rce) return rce;
     }
     // ─── 부담부증여 양도소득세 함께 계산 — 토글 ON 검증 ───
     // (설계 §9⑧ — 자동 안분 fallback 금지, 미입력=차단)
