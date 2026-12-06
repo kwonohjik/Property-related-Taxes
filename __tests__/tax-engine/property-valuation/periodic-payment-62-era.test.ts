@@ -14,6 +14,7 @@ import {
   evaluatePeriodicPayment,
   resolvePeriodicRate,
   resolvePeriodicYears,
+  PERIODIC_RATE_UNVERIFIED_NOTICE,
 } from "@/lib/tax-engine/property-valuation-periodic";
 import { pvAt3pct, pvAtRate } from "@/lib/tax-engine/valuation-annuity-core";
 import { injectPeriodicRemainingYears } from "@/lib/calc/estate-item-valuation";
@@ -72,6 +73,19 @@ describe("이자율 시기 (상증칙 §19의2)", () => {
         periodic({ periodicAnnuityType: "perpetual", periodicValuationDate: "2003-12-31" }),
       ),
     ).toThrow(/2003\.12\.31\. 이전/);
+  });
+
+  it.each([
+    ["2016-03-20", "finite", true],
+    ["2004-01-01", "lifetime", true],
+    ["2010-06-30", "perpetual", false], // 무기정기금은 이자율 미사용
+    ["2016-03-21", "finite", false], // 3.5% — 상증칙 원문 확인
+    ["2017-03-10", "finite", false],
+  ] as const)("6.5% 고시 원문 미대조 안내 — %s %s → %s", (date, type, shown) => {
+    const r = evaluatePeriodicPayment(
+      periodic({ periodicAnnuityType: type, periodicRemainingYears: 10, periodicValuationDate: date }),
+    );
+    expect(r.warnings.includes(PERIODIC_RATE_UNVERIFIED_NOTICE)).toBe(shown);
   });
 });
 
