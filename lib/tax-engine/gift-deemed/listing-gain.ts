@@ -5,6 +5,8 @@ import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, ListingGainInput } from "./types";
 import { judgeListingGainRequirements } from "./listing-gain-judge";
 import { resolveListingGainPremium } from "./listing-gain-premium";
+import { isListingGainMidSizedBeforeExclusion } from "./listing-gain-premium";
+import type { ListingGainPremium } from "./listing-gain-premium";
 
 const ABSOLUTE_THRESHOLD = 300_000_000;
 
@@ -138,13 +140,7 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
             label: `최대주주 할증 (${premium.percent}% 가산)`,
             amount: effectiveSettlement - settlementPerSharePrice,
             lawRef: VALUATION.LISTED_STOCK_PREMIUM,
-            ...(premium.over50Missing
-              ? {
-                  note: `확인 필요: 정산기준일(${premium.settlementDate})이 2019.12.31. 이전이면 최대주주등이 100분의 50을 초과 보유할 때 100분의 30 — 50% 초과 보유 여부 입력이 없어 100분의 20으로 계산했습니다.`,
-                }
-              : premium.percent === 30
-                ? { note: `정산기준일(${premium.settlementDate})이 2019.12.31. 이전이고 최대주주등이 100분의 50을 초과 보유(입력) — 100분의 30 가산 (법률 제16846호 부칙 §2로 2020.1.1. 폐지)` }
-                : {}),
+            ...premiumStepNote(premium, isListingGainMidSizedBeforeExclusion(input)),
           },
         ]
       : []),
@@ -204,4 +200,24 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
     ...(refundTaxEstimate !== undefined ? { refundTaxEstimate } : {}),
     ...(judgment ? { listingGainJudgment: confirmation ? { ...judgment, confirmation } : judgment } : {}),
   };
+}
+
+/** 할증 단계 note — 50% 초과 미입력 · 100분의 30 · 2023.1.1. 전 중견기업(배제 못 받음) */
+function premiumStepNote(premium: ListingGainPremium, midSizedBeforeExclusion: boolean): { note?: string } {
+  const notes: string[] = [];
+  if (midSizedBeforeExclusion) {
+    notes.push(
+      `중견기업 할증 제외는 정산기준일 2023.1.1. 이후분부터 적용(${VALUATION.MID_SIZED_PREMIUM_EXCLUSION_ADDENDA}) — 정산기준일(${premium.settlementDate})이 그 전이라 일반기업과 같이 가산했습니다.`,
+    );
+  }
+  if (premium.over50Missing) {
+    notes.push(
+      `확인 필요: 정산기준일(${premium.settlementDate})이 2019.12.31. 이전이면 최대주주등이 100분의 50을 초과 보유할 때 100분의 30 — 50% 초과 보유 여부 입력이 없어 100분의 20으로 계산했습니다.`,
+    );
+  } else if (premium.percent === 30) {
+    notes.push(
+      `정산기준일(${premium.settlementDate})이 2019.12.31. 이전이고 최대주주등이 100분의 50을 초과 보유(입력) — 100분의 30 가산 (법률 제16846호 부칙 §2로 2020.1.1. 폐지)`,
+    );
+  }
+  return notes.length ? { note: notes.join(" ") } : {};
 }

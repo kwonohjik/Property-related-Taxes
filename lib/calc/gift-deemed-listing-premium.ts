@@ -6,6 +6,7 @@
  */
 import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
 import { isListingGainOver50Required } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
+import { isListingGainExemptKindMissing } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
 
 type Over50Subject = Parameters<typeof isListingGainOver50Required>[0];
 
@@ -15,11 +16,17 @@ export function listingGainOver50Subject(form: DeemedFormState): Over50Subject {
   return {
     isMajorShareholder: form.lgMajorShareholder,
     isSurchargeExemptEntity: form.lgSurchargeExempt,
+    ...(form.lgSurchargeExempt && form.lgSurchargeExemptKind ? { surchargeExemptKind: form.lgSurchargeExemptKind } : {}),
     eventDate: form.lgEventDate,
     ...(kind === "death" || kind === "gift" || kind === "transfer"
       ? { settlementEvent: { kind, date: form.lgSettlementDate } }
       : {}),
   };
+}
+
+/** 할증 배제를 켰는데 사유 구분(중소·결손 / 중견)을 안 골랐나 — ⑧ 차단 */
+export function listingGainExemptKindMissing(form: DeemedFormState): boolean {
+  return isListingGainExemptKindMissing(listingGainOver50Subject(form));
 }
 
 /** 50% 초과 칸을 보이고 ⑧에서 요구해야 하는가 */

@@ -8,11 +8,14 @@
  *
  * 중소기업: 2020.1.1. 전 정산기준일도 구 조특법 §101로 할증하지 않는다 — 국세청 재산세과-3673(2008.11.07.)이 §41의3 정산기준일
  * 1주당 평가가액(§63 평가)에 §101 특례가 적용된다고 회신(최대주주로부터 양도받은 주식 질의). 2020.1.1. 이후는 상증령 §53⑧9호.
- * 중견기업은 정산기준일 2023.1.1. 이후만 배제(법률 제19195호 부칙 §2) — 「할증 배제 대상」 토글 안내 문구가 이를 알린다(declared 값을 따른다).
+ * 중견기업은 정산기준일 2023.1.1. 이후만 배제(법률 제19195호 부칙 §2) — 배제 사유 구분(`surchargeExemptKind`)이 `mid_sized`이면
+ * 그 전 정산기준일은 일반기업과 같이 할증한다(`isListingGainSurchargeExempt`).
  */
 import { applyPremiumPercent } from "../property-valuation/max-shareholder-premium-era";
 import { resolveMaxShareholderPremiumEra } from "../property-valuation/max-shareholder-premium-era";
 import { isOver50InputRequired } from "../property-valuation/max-shareholder-premium-era";
+import { isMidSizedPremiumExcluded } from "../property-valuation/max-shareholder-premium-era";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import type { PremiumPercent } from "../property-valuation/max-shareholder-premium-era";
 import { isRealIsoDate } from "../utc-date";
 import { deriveSettlementDate } from "./listing-gain-judge";
@@ -20,8 +23,16 @@ import type { ListingGainInput } from "./gift-deemed-input-phase3";
 
 type PremiumSubject = Pick<
   ListingGainInput,
-  "isMajorShareholder" | "isSurchargeExemptEntity" | "eventDate" | "settlementEvent" | "isMajorShareholderOver50"
+  | "isMajorShareholder"
+  | "isSurchargeExemptEntity"
+  | "surchargeExemptKind"
+  | "eventDate"
+  | "settlementEvent"
+  | "isMajorShareholderOver50"
 >;
+
+export const LISTING_GAIN_EXEMPT_KIND_REQUIRED_MESSAGE =
+  "§63③ 단서 할증 배제 — 중견기업은 정산기준일 2023.1.1. 이후만 배제됩니다(법률 제19195호 부칙 §2). 배제 사유(중소기업·3년연속 결손법인 / 중견기업)를 선택해야 합니다.";
 
 export const LISTING_GAIN_OVER_50_REQUIRED_MESSAGE =
   "§41의3 정산기준일이 2019.12.31. 이전이면 최대주주등의 100분의 50 초과 보유 여부에 따라 §63③ 가산율이 다릅니다(100분의 20·30). 50% 초과 보유 여부를 선택해야 합니다.";
@@ -32,9 +43,29 @@ export function listingGainSettlementDate(a: Pick<ListingGainInput, "eventDate" 
   return a.eventDate && isRealIsoDate(a.eventDate) ? deriveSettlementDate(a.eventDate, a.settlementEvent) : undefined;
 }
 
+/** 할증 배제 사유를 골랐는데 구분이 없는가 (⑧·⑫ 단일 술어) */
+export function isListingGainExemptKindMissing(a: PremiumSubject): boolean {
+  return a.isMajorShareholder === true && a.isSurchargeExemptEntity === true && !a.surchargeExemptKind;
+}
+
+/**
+ * §63③ 단서로 할증하지 않는가 — 중소기업·3년연속 결손법인은 정산기준일과 관계없이(재산세과-3673 · §53⑧9호),
+ * 중견기업은 정산기준일 2023.1.1. 이후만(법률 제19195호 부칙 §2). 정산기준일 없음 = 현행(배제).
+ */
+export function isListingGainSurchargeExempt(a: PremiumSubject): boolean {
+  if (a.isSurchargeExemptEntity !== true) return false;
+  if (a.surchargeExemptKind !== "mid_sized") return true;
+  return isMidSizedPremiumExcluded(toOptionalDate(listingGainSettlementDate(a)));
+}
+
+/** 중견기업인데 정산기준일이 2023.1.1. 전이라 할증 배제를 받지 못했나 (결과 고지용) */
+export function isListingGainMidSizedBeforeExclusion(a: PremiumSubject): boolean {
+  return a.isSurchargeExemptEntity === true && a.surchargeExemptKind === "mid_sized" && !isListingGainSurchargeExempt(a);
+}
+
 /** 100분의 50 초과 입력이 필요한가 — 최대주주 + 배제 대상 아님 + 정산기준일이 2000.1.1.~2019.12.31. (⑧·⑫·UI 단일 술어) */
 export function isListingGainOver50Required(a: PremiumSubject): boolean {
-  if (a.isMajorShareholder !== true || a.isSurchargeExemptEntity === true) return false;
+  if (a.isMajorShareholder !== true || isListingGainSurchargeExempt(a)) return false;
   return isOver50InputRequired({ isMaxShareholder: true, companySize: "large" }, listingGainSettlementDate(a));
 }
 
@@ -49,7 +80,7 @@ export interface ListingGainPremium {
 
 /** 최대주주 할증 가산율 — 할증 대상이 아니면 0 */
 export function resolveListingGainPremium(a: PremiumSubject): ListingGainPremium {
-  const on = a.isMajorShareholder === true && a.isSurchargeExemptEntity !== true;
+  const on = a.isMajorShareholder === true && !isListingGainSurchargeExempt(a);
   const settlementDate = listingGainSettlementDate(a);
   if (!on) return { percent: 0, apply: (v) => v, over50Missing: false, settlementDate };
   const era = resolveMaxShareholderPremiumEra({

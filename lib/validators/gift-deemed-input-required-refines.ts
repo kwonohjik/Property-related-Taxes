@@ -24,6 +24,8 @@ import { listingRequiredFacts } from "@/lib/tax-engine/gift-deemed/listing-gain-
 import { LISTING_FACT_BLANK_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import { isListingGainOver50Required } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
 import { LISTING_GAIN_OVER_50_REQUIRED_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
+import { LISTING_GAIN_EXEMPT_KIND_REQUIRED_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
+import { isListingGainExemptKindMissing } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
 import {
   bondNeedsConversionInputs,
   convertibleStockNeedsRatioInputs,
@@ -308,6 +310,8 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         ["isMajorShareholderOver50"],
         LISTING_GAIN_OVER_50_REQUIRED_MESSAGE,
       );
+      // §63③ 단서 배제 사유 구분 — 중견기업은 정산기준일 2023.1.1. 이후만 배제(⑧과 같은 `isListingGainExemptKindMissing`)
+      need(!isListingGainExemptKindMissing(data), ["surchargeExemptKind"], LISTING_GAIN_EXEMPT_KIND_REQUIRED_MESSAGE);
       // 요건 판정(S2) — 경로·경로별 사실(⑧ `listingFactsBlankError`와 같은 `listingRequiredFacts`)
       if (data.acquisitionRoute === undefined) {
         need(false, ["acquisitionRoute"], "취득 경로가 필요합니다 (§41의3② · §41의5①)");

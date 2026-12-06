@@ -118,6 +118,7 @@ export const listingGainSchema = z.object({
   isMajorShareholder: z.boolean().optional(), // §63③ 최대주주 할증(정산기준일별 가산율)
   isMajorShareholderOver50: z.boolean().optional(), // §63③ 100분의 50 초과 — 정산기준일 2019.12.31. 이전에만 쓰임(필수 여부는 required-refines)
   isSurchargeExemptEntity: z.boolean().optional(), // §63③ 단서 배제(중소·중견·결손)
+  surchargeExemptKind: z.enum(["sme_or_loss", "mid_sized"]).optional(), // 배제 사유 구분 — 중견은 정산기준일 2023.1.1. 이후만(필수 여부는 required-refines)
   originalGiftTaxPaid: z.number().nonnegative().optional(), // 당초 납부 증여세(환급세액 추정용, 선택)
   // 령§31의3⑤ 기업가치 자동계산 (지정 시 perShareCorpGrowth 대신)
   corpGrowthAuto: z

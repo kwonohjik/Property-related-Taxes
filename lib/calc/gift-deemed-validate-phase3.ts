@@ -20,7 +20,9 @@ import { listingGainDateError } from "@/lib/tax-engine/gift-deemed/listing-gain-
 import { isFundRoute } from "@/lib/tax-engine/gift-deemed/listing-gain-judge";
 import { listingFactsBlankError } from "./gift-deemed-listing-facts";
 import { listingGainOver50Needed } from "./gift-deemed-listing-premium";
+import { listingGainExemptKindMissing } from "./gift-deemed-listing-premium";
 import { LISTING_GAIN_OVER_50_REQUIRED_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
+import { LISTING_GAIN_EXEMPT_KIND_REQUIRED_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
 
 /**
  * 영 §34의5④2호가목 — 「산출세액(「법인세법」 §55의2에 따른 토지등 양도소득에 대한 법인세액은
@@ -144,6 +146,8 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       }
       // §63③ 최대주주 할증 — 정산기준일 2019.12.31. 이전이면 50% 초과 여부 필수(⑫ refineDeemedRequired와 같은 `isListingGainOver50Required`)
       if (listingGainOver50Needed(form) && !form.lgMajorShareholderOver50) return LISTING_GAIN_OVER_50_REQUIRED_MESSAGE;
+      // §63③ 단서 배제 사유 구분(⑫ refineDeemedRequired와 같은 `isListingGainExemptKindMissing`)
+      if (listingGainExemptKindMissing(form)) return LISTING_GAIN_EXEMPT_KIND_REQUIRED_MESSAGE;
       // 요건 판정(S2) — 경로·사실 공란. 묻는 칸은 엔진 `listingRequiredFacts`(⑫와 같음)
       {
         const factError = listingFactsBlankError(form);
