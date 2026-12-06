@@ -432,6 +432,8 @@ export interface DeemedGiftResult {
   appliedLawDate?: string;
   /** 임계 판정 근거 echo */
   thresholdEcho?: Record<string, number | boolean>;
+  /** §35 — 상증법 §43② 1년 내 동일 거래 합산 «확인 필요» 고지(1건 기준 계산). 차액이 있을 때만. 세액 불변 */
+  annualAggregationNotice?: string;
   /** §45 증여추정 배제기준(사무처리규정 §42) 판정 echo */
   fundExclusion?: import("./acquisition-fund-exclusion").FundExclusionJudgment;
   /** §41의3 정산 방향 — taxation(과세)/refund(평가손실 환급)/none(기준미달). 미설정 시 일반 의제 */
