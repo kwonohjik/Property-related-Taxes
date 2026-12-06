@@ -37,6 +37,7 @@ import { NomineeDeductionNotice } from "@/components/calc/gift/NomineeAggregatio
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
 
 // ============================================================
 // 폼 상태 타입
@@ -284,7 +285,8 @@ export const INITIAL_FORM: FormState = {
   installmentEnabled: false,
   installmentYears: "5",
   installmentPermitDate: "",
-  installmentFutureRate: "3.1",
+  // 가산율은 고시로 바뀐다 — 정본 상수(IG-072, 하드코딩 금지)
+  installmentFutureRate: (CURRENT_SURCHARGE_RATE * 100).toFixed(1),
   installmentElect2020: false,
   installmentOptOut2023: false,
   donorPaysGiftTax: false,

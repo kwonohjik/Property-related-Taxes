@@ -41,6 +41,7 @@ import {
 } from "@/components/calc/results/GiftTaxResultViewHelpers";
 import { SplitPaymentCard } from "@/components/calc/results/installment/SplitPaymentCard";
 import { InstallmentScheduleCard } from "@/components/calc/results/installment/InstallmentScheduleCard";
+import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
 import { ListingSettlementAggregationNotice } from "@/components/calc/results/ListingSettlementAggregationNotice";
 import { hasListingGainTransferredItem } from "@/components/calc/results/ListingSettlementAggregationNotice";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
@@ -659,7 +660,7 @@ export function GiftTaxResultView({
           enabled={installment?.enabled ?? false}
           years={installment?.years ?? "5"}
           permitDate={installment?.permitDate}
-          futureRate={installment?.futureRate ?? "3.1"}
+          futureRate={installment?.futureRate ?? (CURRENT_SURCHARGE_RATE * 100).toFixed(1)}
           surchargeElections={{
             elect2020Amendment: installment?.elect2020,
             optOut2023Split: installment?.optOut2023,
