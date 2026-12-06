@@ -71,6 +71,8 @@ export {
   evaluateFinancial,
   evaluateCryptoAsset,
   computeCryptoUnitPrice,
+  computeCryptoValuatedAmount,
+  computeCryptoValuationWindow,
   injectCryptoUnitPriceIfTimeseries,
   computeSavingsAccrual,
   injectSavingsAccrualIfAuto,

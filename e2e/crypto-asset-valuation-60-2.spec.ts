@@ -10,6 +10,8 @@
  *   TC-1: direct 모드 — 단가 50,000 × 수량 1.5 → 평가액 75,000 미리보기
  *   TC-2: timeseries 모드 — 1호 토글 ON + 거래일 [10,000·20,000] → 평균단가 15,000 표시
  *   TC-3: 부칙 게이트 — 평가기준일 2021년 → amber 안내(적용 대상 아님) 표시
+ *   TC-4: 평가 기간 — 평가기준일 2022.2.5. → 2022.1.5. ~ 2022.3.4. (59일) 안내 + 입력 일수 불일치 경고 (교재 문1·문2)
+ *   TC-5: 미리보기 = 엔진 산식 — 100원 × 0.57개 → 57원 (부동소수 곱이면 56)
  *
  * 정책: [[feedback_browser_verify_with_playwright]] · [[feedback_e2e_gift_modal_chip_switch_selectors]]
  */
@@ -17,11 +19,11 @@
 import { test, expect, type Page } from "@playwright/test";
 import { addHeir, closeHeirEditModal } from "./_helpers/tax-flow";
 
-async function gotoInheritanceStep1(page: Page, year: string) {
+async function gotoInheritanceStep1(page: Page, year: string, month = "5", day = "15") {
   await page.goto("/calc/inheritance-tax");
   await page.getByLabel("연도").first().fill(year);
-  await page.getByLabel("월").first().fill("5");
-  await page.getByLabel("일").first().fill("15");
+  await page.getByLabel("월").first().fill(month);
+  await page.getByLabel("일").first().fill(day);
   await addHeir(page, "heir", "child");
   await closeHeirEditModal(page);
   await page.getByRole("button", { name: /^다음/ }).click();
@@ -95,5 +97,35 @@ test.describe("§60² 가상자산 평가 UI — EstateBodyCryptoAsset", () => {
     await expect(
       dialog.getByText(/2022\.1\.1\. 이전.*적용 대상이 아닙니다/),
     ).toBeVisible();
+  });
+
+  test("TC-4: 평가 기간 — 2022.2.5. → 2022.1.5. ~ 2022.3.4. (59일) · 일수 불일치 경고", async ({ page }) => {
+    await gotoInheritanceStep1(page, "2022", "2", "5");
+    await addCryptoCardAndOpen(page);
+
+    const dialog = page.getByTestId("estate-edit-dialog");
+    await dialog.getByRole("radio", { name: /일평균가액 시계열/ }).click();
+
+    // 교재 문1·문2: 기산일 2022.1.5. · 종료일 2022.3.4. · 59일
+    await expect(dialog.getByText(/평가 기간 2022\.1\.5\. ~ 2022\.3\.4\. \(59일\)/)).toBeVisible();
+
+    // 2일만 입력 → 59일과 다르다는 경고
+    const addBtn = dialog.getByTestId(/crypto-daily-add-/);
+    await addBtn.click();
+    await dialog.getByTestId(/crypto-daily-price-.*-0$/).fill("12250");
+    await addBtn.click();
+    await dialog.getByTestId(/crypto-daily-price-.*-1$/).fill("21750");
+    await expect(dialog.getByText("입력한 거래일 2일이 평가 기간 59일과 다릅니다. 빠진 날짜가 없는지 확인하세요.")).toBeVisible();
+  });
+
+  test("TC-5: 미리보기 = 엔진 산식 — 100원 × 0.57개 → 57원", async ({ page }) => {
+    await gotoInheritanceStep1(page, "2026");
+    await addCryptoCardAndOpen(page);
+
+    const dialog = page.getByTestId("estate-edit-dialog");
+    await dialog.getByTestId(/crypto-unit-price-/).fill("100");
+    await dialog.getByTestId(/crypto-quantity-/).fill("0.57");
+
+    await expect(dialog.getByText(/= 57 원/)).toBeVisible();
   });
 });

@@ -23,6 +23,8 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { computeCryptoUnitPrice } from "@/lib/tax-engine/property-valuation";
+import { computeCryptoValuatedAmount } from "@/lib/tax-engine/property-valuation";
+import { computeCryptoValuationWindow } from "@/lib/tax-engine/property-valuation";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
 import type { VariantBodyProps } from "./types";
@@ -32,6 +34,12 @@ const TEXT_INPUT_CLASS =
 
 function fmtKRW(n: number): string {
   return n.toLocaleString("ko-KR");
+}
+
+/** `2022-01-05` → `2022.1.5.` */
+function fmtDot(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return `${y}.${m}.${d}.`;
 }
 
 const MODE_OPTIONS = [
@@ -67,7 +75,16 @@ export function EstateBodyCryptoAsset({ item, onUpdate, valuationDate }: Variant
     return item.cryptoUnitPrice ?? 0;
   }, [mode, item.cryptoDailyPrices, item.cryptoUnitPrice]);
 
-  const valuated = Math.floor(unitPrice * qty);
+  // 엔진 evaluateCryptoAsset과 같은 산식 — 부동소수 곱(100 × 0.57 → 56)으로 미리보기가 1원 갈리지 않게
+  const valuated = computeCryptoValuatedAmount(unitPrice, qty);
+
+  // §60②1호 평가 기간(전 1개월=당일 제외 · 이후 1개월=당일 포함). 고시사업장(1호)일 때만 기간 평균이다.
+  const period =
+    mode === "timeseries" && isListed && valuationDate && !isPre2022
+      ? computeCryptoValuationWindow(valuationDate)
+      : null;
+  const dayCountMismatch =
+    period && dailyPrices.length > 0 && dailyPrices.length !== period.days;
 
   const updateRow = (idx: number, val: number) => {
     const next = [...dailyPrices];
@@ -133,7 +150,16 @@ export function EstateBodyCryptoAsset({ item, onUpdate, valuationDate }: Variant
             />
             <FieldCard
               label="거래일별 일평균가액"
-              hint="평가기준일 전·후 각 1개월 거래일의 일평균가액의 평균액(원). 1건 이상 입력."
+              hint={
+                period
+                  ? `평가 기간 ${fmtDot(period.start)} ~ ${fmtDot(period.end)} (${period.days}일) — 평가기준일 전 1개월(당일 제외)·이후 1개월(당일 포함). 날짜마다 한 줄씩, 그날 이 자산이 거래된 고시사업장들의 일평균가액을 단순평균한 값(원)을 입력합니다. 거래되지 않은 사업장은 평균에서 뺍니다.`
+                  : "날짜마다 한 줄씩, 그날 이 자산이 거래된 사업장들의 일평균가액을 단순평균한 값(원)을 입력합니다. 거래되지 않은 사업장은 평균에서 뺍니다."
+              }
+              warning={
+                dayCountMismatch && period
+                  ? `입력한 거래일 ${dailyPrices.length}일이 평가 기간 ${period.days}일과 다릅니다. 빠진 날짜가 없는지 확인하세요.`
+                  : undefined
+              }
             >
               <div className="space-y-2">
                 {dailyPrices.map((p, i) => (
