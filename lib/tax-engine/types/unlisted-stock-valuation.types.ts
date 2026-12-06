@@ -241,6 +241,11 @@ export interface UnlistedStockValuationInput {
    *   - large: 일반기업 → ×120% (할증 적용)
    */
   companySize: "small" | "medium" | "large";
+  /**
+   * 최대주주등이 발행주식총수등의 100분의 50을 초과 보유하는가 — 평가기준일 2000.1.1.~2019.12.31.에만 가산율이 갈린다
+   * (`isOver50InputRequired`). 3-state(미선택=undefined, 기본값 없음). 그 밖의 평가기준일에는 쓰이지 않는다.
+   */
+  isMaxShareholderOver50?: boolean;
   /** §53⑧ 배제 사유 (수동 선택 — 1·9호 자동 외). undefined=none */
   premiumExclusionReason?: StockPremiumExclusionReason;
   /** §53⑧2호 전부매각 보조입력 — premiumExclusionReason==="all_sold_within_6m" 시에만 */
@@ -350,8 +355,11 @@ export interface UnlistedStockValuationResult {
   goodwillCalculation: UnlistedGoodwillResult;
 
   // === 할증평가 ===
-  premiumRate: number;                 // 0 (배제) | 0.20 (×120%)
+  premiumRate: number;                 // 0 (배제) | 0.10 | 0.15 | 0.20 | 0.30 (평가기준일별 §63③ 가산율)
+  premiumPercent: 0 | 10 | 15 | 20 | 30; // 정수 퍼센트 echo — 라벨은 이 값에서 파생
   premiumExclusionReason?: UnlistedPremiumExclusionReason;
+  /** 9호(중소·중견) 배제 근거 — "tax_special"=평가기준일 2005~2019 구 조특법 §100의2·§101 */
+  premiumSmeExcludedBy?: "decree_53_8_9" | "tax_special";
 
   /**
    * 자기주식 처리 내역 (treasuryStock 입력 시에만 채움).

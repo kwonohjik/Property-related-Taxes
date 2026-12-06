@@ -25,6 +25,8 @@ import { spouseDeductedBefore2003Issue } from "@/lib/calc/gift-required-inputs";
 import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
 import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { vacancyPortionIssue } from "@/lib/calc/estate-item-vacancy-validate";
+import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import type {
   EstateItem,
   GiftDonorRelation,
@@ -43,7 +45,31 @@ export function refineVacancyPortion(item: unknown, ctx: Ctx): void {
   if (iss) add(ctx, [iss.field], iss.message);
 }
 
+/**
+ * §63③ 최대주주 할증 연혁 입력 — 상장·간편(V1) 비상장은 item 키라 평가기준일(상속개시일·증여일)이 필요해 루트에서 본다.
+ * 정식평가(V2)는 자기 평가기준일이 있어 `unlisted-stock-valuation-v2.schema`가 본다. ⑧ `listedStockPremiumError`·
+ * `unlistedSimplePremiumError`와 같은 술어(`premiumEraInputIssues`).
+ */
+export function refineStockPremiumEra(
+  // Zod 추론 타입(날짜 필드 string|Date)이라 EstateItem을 직접 받지 않는다 — 읽는 키는 엔진 타입과 같다
+  items: readonly unknown[],
+  date: string,
+  key: "estateItems" | "giftItems",
+  ctx: Ctx,
+): void {
+  (items as EstateItem[]).forEach((item, i) => {
+    const subject =
+      item.category === "listed_stock" ||
+      (item.category === "unlisted_stock" && resolveUnlistedDisplayMode(item) === "simple");
+    if (!subject) return;
+    for (const issue of premiumEraInputIssues(item, date, { requireSize: true })) {
+      add(ctx, [key, i, issue.field === "valuationDate" ? "isMaxShareholder" : issue.field], issue.message);
+    }
+  });
+}
+
 interface InheritanceRequiredShape {
+  estateItems: readonly unknown[];
   deathDate: string;
   heirs: Pick<Heir, "relation" | "birthDate" | "residentNumber">[];
   deductionInput: Pick<
@@ -55,6 +81,7 @@ interface InheritanceRequiredShape {
 
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
 export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx: Ctx): void {
+  refineStockPremiumEra(d.estateItems, d.deathDate, "estateItems", ctx);
   // #6 생년월일 — 엔진은 상위 `heirs`(세대생략 미성년·사전증여 미성년)와 `deductionInput.heirs`
   // (인적공제 §20①)를 각각 읽는다. ④는 두 곳에 같은 상속인을 싣는다.
   const birth = "자연인 상속인은 생년월일(또는 생년월일을 도출할 주민등록번호)이 필요합니다 (상속세 및 증여세법 §20①2호~4호 만 나이)";
@@ -97,6 +124,7 @@ interface GiftRequiredShape {
 /** 증여세 본체(`giftTaxInputSchema`) superRefine 에서 호출 — ⑧ `gift-tax-form-validate.ts` 사전증여·외국납부 블록의 거울 */
 export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): void {
   refineGiftDateEraInputs(data, ctx);
+  refineStockPremiumEra(data.giftItems, data.giftDate, "giftItems", ctx);
   data.priorGiftsWithin10Years.forEach((p, i) => {
     for (const f of missingPriorRoundInputs(p, data.donor, data.giftDate))
       add(ctx, ["priorGiftsWithin10Years", i, f], PRIOR_MESSAGES[f]);

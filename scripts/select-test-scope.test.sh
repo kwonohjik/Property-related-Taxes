@@ -74,6 +74,20 @@ check test "훅·스크립트 자체" <<'EOF'
 scripts/select-test-scope.sh
 EOF
 
+check test "E2E 헬퍼 — vitest가 import한다(validation-field-jump-cases)" <<'EOF'
+e2e/_helpers/validation-field-jump-cases.ts
+EOF
+
+check test "E2E spec + E2E 헬퍼" <<'EOF'
+e2e/split-mode-gating.spec.ts
+e2e/_helpers/validation-field-jump-cases-acq.ts
+EOF
+
+check none "E2E 픽스처·known-failures (vitest 미참조)" <<'EOF'
+e2e/_fixtures/law/foo.json
+e2e/known-failures.ts
+EOF
+
 check test "미분류 신규 경로 (기본값=전체)" <<'EOF'
 lib/kiwoom/client.ts
 EOF

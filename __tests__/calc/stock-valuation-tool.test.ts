@@ -13,6 +13,8 @@ import {
 } from "@/lib/calc/stock-valuation-tool";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { MAX_SHAREHOLDER_OVER_50_REQUIRED_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { PREMIUM_BEFORE_1997_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
 describe("주식 평가 도구 resultData 빌더", () => {
@@ -197,5 +199,36 @@ describe("주식 평가 도구 resultData 빌더", () => {
     const r = buildStockValuationResult([item], "2026-06-01");
     expect(r.errors).toEqual([{ id: "U8", message: `비상장주식 "정식" — ${SME_REASON_LARGE_SIZE_MESSAGE}` }]);
     expect(r.items).toEqual([]);
+  });
+});
+
+// 14지점 점검 FAIL(도구 V2 경로) — 상속·증여 ⑧(validateUnlistedStockV2)과 같은 §63③ 연혁 입력 차단
+describe("주식 평가 도구 — 비상장 정식평가(V2) §63③ 평가기준일별 연혁 입력", () => {
+  const formal = (v2: Record<string, unknown>) =>
+    ({ id: "V", name: "정식", category: "unlisted_stock", unlistedValuationMode: "formal", unlistedStockValuationV2: v2 }) as unknown as EstateItem;
+
+  it("도구 평가기준일 2018-05-01 + 최대주주 + 대기업 + 50% 미선택 → 오류", () => {
+    const r = buildStockValuationResult([formal({ isMaxShareholder: true, companySize: "large" })], "2018-05-01");
+    expect(r.errors).toEqual([{ id: "V", message: `비상장주식 "정식" — ${MAX_SHAREHOLDER_OVER_50_REQUIRED_MESSAGE}` }]);
+    expect(r.items).toEqual([]);
+  });
+
+  it("V2 evaluationDate(2018) 우선 — 도구 날짜가 2026이어도 50% 미선택이면 오류", () => {
+    const r = buildStockValuationResult(
+      [formal({ isMaxShareholder: true, companySize: "large", evaluationDate: "2018-05-01" })],
+      "2026-06-01",
+    );
+    expect(r.errors[0]?.message).toBe(`비상장주식 "정식" — ${MAX_SHAREHOLDER_OVER_50_REQUIRED_MESSAGE}`);
+  });
+
+  it("1996-12-31 → 1997 전 차단", () => {
+    const r = buildStockValuationResult([formal({ isMaxShareholder: true, companySize: "large" })], "1996-12-31");
+    expect(r.errors[0]?.message).toBe(`비상장주식 "정식" — ${PREMIUM_BEFORE_1997_MESSAGE}`);
+  });
+
+  it("50% 선택했거나 2020 이후면 연혁 오류 없음", () => {
+    const ok1 = buildStockValuationResult([formal({ isMaxShareholder: true, companySize: "large", isMaxShareholderOver50: false })], "2018-05-01");
+    const ok2 = buildStockValuationResult([formal({ isMaxShareholder: true, companySize: "large" })], "2020-01-01");
+    for (const r of [ok1, ok2]) expect(r.errors.some((e) => e.message.includes("50"))).toBe(false);
   });
 });

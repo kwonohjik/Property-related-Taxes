@@ -16,6 +16,7 @@ import { SIMPLE_PREMIUM_CONTINUOUS_LOSS_CHECK_NOTICE } from "@/lib/tax-engine/pr
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate-unlisted";
 import { unlistedSimplePremiumError } from "@/lib/calc/inheritance-validate-unlisted";
 import { estateItemSchema } from "@/lib/validators/estate-item-schema";
+import { refineStockPremiumEra } from "@/lib/validators/inheritance-gift-required-refines";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const item = (p: Partial<EstateItem> = {}): EstateItem =>
@@ -41,6 +42,15 @@ const D = "2026-06-01";
 const zodPaths = (it: EstateItem) => {
   const r = estateItemSchema.safeParse(JSON.parse(JSON.stringify(it)));
   return r.success ? [] : r.error.issues.map((i) => i.path.join("."));
+};
+
+/** 평가기준일이 필요한 연혁·규모 입력은 루트 refine(상속 deathDate·증여 giftDate)이 본다 — 경로 모음 */
+const rootPaths = (it: EstateItem, date: string) => {
+  const paths: string[] = [];
+  refineStockPremiumEra([it], date, "estateItems", {
+    addIssue: (i: { path?: (string | number)[] }) => paths.push((i.path ?? []).join(".")),
+  } as never);
+  return paths;
 };
 
 describe("U-26 — 간편평가 §63③ 최대주주 할증", () => {
@@ -129,10 +139,10 @@ describe("U-26 — 간편평가 §63③ 최대주주 할증", () => {
     expect(zodPaths(it)).not.toContain("companySize");
   });
 
-  it("⑧·⑫ parity — 최대주주 + 기업 규모 없음: ⑧ 차단 · ⑫ companySize 400 · 엔진은 할증 없음", () => {
+  it("⑧·⑫ parity — 최대주주 + 기업 규모 없음: ⑧ 차단 · ⑫ 루트 refine companySize 400 · 엔진은 할증 없음", () => {
     const it = item({ isMaxShareholder: true });
     expect(validateUnlistedStockV2(it)).toContain("기업 규모");
-    expect(zodPaths(it)).toContain("companySize");
+    expect(rootPaths(it, D)).toContain("estateItems.0.companySize");
     expect(computeStockValuation(it, D)).toBe(400_000_000);
   });
 

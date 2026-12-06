@@ -36,7 +36,14 @@ import type {
 } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import { evaluateSection53_8_2 } from "./section-53-8-2-gate";
 import { toOptionalDate } from "@/lib/api/date-coerce";
-import { isMidSizedPremiumExcluded } from "./max-shareholder-premium-era";
+import { applyPremiumPercent } from "./max-shareholder-premium-era";
+import { effectivePremiumReason } from "./max-shareholder-premium-era";
+import { premiumRateOf } from "./max-shareholder-premium-era";
+import { resolveMaxShareholderPremiumEra } from "./max-shareholder-premium-era";
+import type { PremiumEraRate } from "./max-shareholder-premium-era";
+import type { PremiumPercent } from "./max-shareholder-premium-era";
+import { isPremiumExclusionUnavailable } from "./max-shareholder-premium-era";
+import { premiumReasonScope } from "./max-shareholder-premium-era";
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 
 export interface MaxShareholderPremiumInput {
@@ -52,13 +59,26 @@ export interface MaxShareholderPremiumInput {
   explicitExclusionReason?: UnlistedPremiumExclusionReason;
   /** §53⑧2호 전부매각 보조입력 (explicitExclusionReason==="all_sold_within_6m" 시) */
   section53_8_2?: Section53_8_2Input;
-  /** 평가기준일 D (= evaluationDate) — 2호 게이트 기간 판정 · 중견기업 배제 연혁(U-04) */
+  /** 평가기준일 D (= evaluationDate) — 2호 게이트 기간 판정 · 중견기업 배제 연혁(U-04) · 평가기준일별 할증률 */
   valuationDate?: Date;
+  /**
+   * 최대주주등이 발행주식총수등의 100분의 50 초과 보유 — 평가기준일 2000.1.1.~2019.12.31.에만 가산율이 갈린다
+   * (`isOver50InputRequired`). 미입력이면 낮은 가산율로 계산하고 고지한다(도달 불가 방어 — ⑧·⑫가 입력을 요구).
+   */
+  isMaxShareholderOver50?: boolean;
 }
 
 export interface MaxShareholderPremiumResult {
-  /** 할증률 (0 = 배제 / 0.20 = ×120% 적용) */
+  /** 할증률 (0 = 배제 / 0.10 · 0.15 · 0.20 · 0.30 = 평가기준일별 §63③ 가산율) */
   premiumRate: number;
+  /** 할증률 정수 퍼센트 echo (0 · 10 · 15 · 20 · 30) — 표시·라벨은 이 값에서 파생(부동소수 라벨 금지) */
+  premiumPercent: PremiumPercent;
+  /** 규모(중소·중견)로 배제된 근거 — 2005.1.1.~2019.12.31. 중소기업은 조특법 §100의2·§101 */
+  smeExcludedBy?: PremiumEraRate["smeExcludedBy"];
+  /** 평가기준일 당시 없던 배제 사유를 골라 무시했나 */
+  reasonIgnored?: boolean;
+  /** 50% 초과 여부 입력이 필요한 구간인데 없어 낮은 가산율로 계산했나 */
+  over50Missing?: boolean;
   /** ⑦ 비최대주주 1주당 평가액 (= finalPerShareValue) */
   perShareValueNonMaxShareholder: number;
   /** ⑧ 최대주주 1주당 평가액 (= finalPerShareValue × (1 + premiumRate)) */
@@ -75,7 +95,7 @@ export interface MaxShareholderPremiumResult {
  * 적용 순서:
  *   1) isMaxShareholder=false → 할증 없음 (⑦ = ⑧ = ⑥)
  *   2) §53⑧ 배제 사유 판정 (9호 우선)
- *   3) 배제 사유 없음 → ×120% 적용
+ *   3) 배제 사유 없음 → 평가기준일별 가산율(1997~1999 10% · 2000~2019 20%(50% 초과 30%) · 2020~ 20%) 적용
  *
  * @example PDF 사례 5 (중소기업)
  *   finalPerShareValue=10,456, isMaxShareholder=true, companySize="small"
@@ -94,6 +114,7 @@ export function calcMaxShareholderPremium(
   if (!isMaxShareholder) {
     return {
       premiumRate: 0,
+      premiumPercent: 0,
       perShareValueNonMaxShareholder: finalPerShareValue,
       premiumPerShare: finalPerShareValue,
     };
@@ -102,8 +123,19 @@ export function calcMaxShareholderPremium(
   // §53⑧2호: 게이트 통과해야만 유효한 배제. 실패 시 explicit 무효화 후 일반 분기로.
   const D = toOptionalDate(input.valuationDate);
   // 레거시 저장 코드(smb_med 등)는 ⑫ preprocess와 같은 매핑으로 공용 코드로 바꾼 뒤 비교한다(U-04).
-  let effective =
+  const migrated =
     input.explicitExclusionReason === undefined ? undefined : migrateListedPremiumReason(input.explicitExclusionReason);
+  // 평가기준일 당시 없던 배제 사유는 무시한다(1999.12.31. 이전 전부 · 2002.12.31. 이전 결손 외) — ⑧·⑫가 계산 전에 막는 입력이다.
+  let effective = effectivePremiumReason(migrated, D) as typeof migrated;
+  const reasonIgnored = isPremiumExclusionUnavailable(
+    {
+      isMaxShareholder,
+      premiumExclusionReason: migrated,
+      isContinuousLossLastThreeYears: input.isContinuousLossLastThreeYears,
+    },
+    D,
+  );
+  const lossApplies = !!input.isContinuousLossLastThreeYears && premiumReasonScope(D) !== "none";
   let section53_8_2FailReason: Section53_8_2FailReason | undefined;
   if (effective === "all_sold_within_6m") {
     const saleDate = toOptionalDate(input.section53_8_2?.saleContractDate);
@@ -124,38 +156,45 @@ export function calcMaxShareholderPremium(
 
   // §53⑧ 배제 사유 판정 — 우선순위:
   //   1) 명시 배제 사유 (게이트 통과한 2호 포함 · 9호 제외 — 9호는 2)에서 규모·날짜로 판정)
-  //   2) §53⑧9호 중소기업 · 중견기업(평가기준일 2023.1.1. 이후)
+  //   2) §53⑧9호 중소·중견기업(평가기준일 2023.1.1. 이후) · 2005.1.1.~2019.12.31. 중소기업(조특법 §100의2·§101)
   //   3) §53⑧1호 3년 계속 결손
+  const era = resolveMaxShareholderPremiumEra({
+    valuationDate: D,
+    companySize,
+    isOver50: input.isMaxShareholderOver50,
+  });
   let exclusionReason: UnlistedPremiumExclusionReason | undefined;
 
   if (effective && effective !== "none" && effective !== "small_medium_enterprise") {
     exclusionReason = effective;
-  } else if (
-    companySize === "small" ||
-    (companySize === "medium" && isMidSizedPremiumExcluded(D))
-  ) {
-    exclusionReason = "small_medium_enterprise"; // §53⑧9호
-  } else if (input.isContinuousLossLastThreeYears) {
-    exclusionReason = "continuous_loss_3y"; // §53⑧1호
+  } else if (era.smeExcludedBy) {
+    exclusionReason = "small_medium_enterprise"; // §53⑧9호 · 2005~2019 중소기업은 조특법 §100의2·§101
+  } else if (lossApplies) {
+    exclusionReason = "continuous_loss_3y"; // §53⑧1호 · 2000.1.1.~2002.12.31.은 법 §63③ 본문
   }
 
   if (exclusionReason) {
     return {
       premiumRate: 0,
+      premiumPercent: 0,
       perShareValueNonMaxShareholder: finalPerShareValue,
       premiumPerShare: finalPerShareValue,
       exclusionReason,
+      smeExcludedBy: exclusionReason === "small_medium_enterprise" ? era.smeExcludedBy : undefined,
+      reasonIgnored: reasonIgnored || undefined,
     };
   }
 
-  // §63③ 본문: 100분의 20 가산 = ×120%
-  const premiumRate = 0.20;
-  const premiumPerShare = Math.floor(finalPerShareValue * (1 + premiumRate));
+  // §63③ 본문: 평가기준일별 가산율 — 정수 곱셈(부동소수 `1 + 0.15` 금지)
+  const premiumPerShare = applyPremiumPercent(finalPerShareValue, era.percent);
 
   return {
-    premiumRate,
+    premiumRate: premiumRateOf(era.percent),
+    premiumPercent: era.percent,
     perShareValueNonMaxShareholder: finalPerShareValue,
     premiumPerShare,
     section53_8_2FailReason,
+    reasonIgnored: reasonIgnored || undefined,
+    over50Missing: era.over50Missing || undefined,
   };
 }

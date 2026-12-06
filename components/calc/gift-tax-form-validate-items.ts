@@ -44,7 +44,7 @@ export function stockValuationGateError(
   const ctx = { evaluationDateFallback: f.giftDate || undefined, requireEvaluationDateMatch: true };
   for (const raw of [...f.giftItems, ...f.stockItems]) {
     const it = resolveActiveUnlistedValuation(raw);
-    const e = validateUnlistedStockV2(it, ctx) ?? validateListedStockBesshi(it);
+    const e = validateUnlistedStockV2(it, ctx) ?? validateListedStockBesshi(it, f.giftDate || undefined);
     if (e) return e;
   }
   return null;

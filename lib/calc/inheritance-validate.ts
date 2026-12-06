@@ -17,7 +17,7 @@ import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate"
 import { injectSavingsAccrualIfAuto } from "@/lib/tax-engine/property-valuation";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { validateUnlistedStockV2 } from "./inheritance-validate-unlisted";
-import { stockSmeReasonLargeSizeError } from "./inheritance-validate-unlisted";
+import { listedStockPremiumError } from "./inheritance-validate-unlisted";
 export { validateUnlistedStockV2 };
 import { isCompleteResidentNumber } from "@/lib/calc/resident-number";
 import { endOfMonth, addMonths, format } from "@/lib/tax-engine/utc-date";
@@ -201,7 +201,7 @@ export function validateInheritanceTaxInput(
   for (const item of input.estateItems) {
     const e = validateUnlistedStockV2(item, evalCtx);
     if (e) return e;
-    const lsErr = validateListedStockBesshi(item);
+    const lsErr = validateListedStockBesshi(item, input.deathDate);
     if (lsErr) return lsErr;
   }
   const refErrs = validateHeirReferences(
@@ -323,7 +323,7 @@ export function validateInheritanceTaxInput(
 // 정책: 자동 fallback 금지 ([[feedback_no_silent_apportion_fallback]])
 // ────────────────────────────────────────────────────
 
-export function validateListedStockBesshi(item: EstateItem): string | null {
+export function validateListedStockBesshi(item: EstateItem, evaluationDate?: string): string | null {
   if (item.category !== "listed_stock") return null;
 
   // §63②3호 분기 활성 시 액면가·배당률·배당기산일 필수
@@ -339,27 +339,10 @@ export function validateListedStockBesshi(item: EstateItem): string | null {
     }
   }
 
-  // §63③ 최대주주 토글 시 기업규모 필수
-  if (item.isMaxShareholder && !item.companySize) {
-    return `자산 "${item.name}" §63③ — 기업 규모 (중소·중견·대기업) 입력 필요`;
-  }
-  // U-04 — 「9호 + 대기업」 차단 (⑫ estate-item-schema와 같은 술어)
-  const smeErr = stockSmeReasonLargeSizeError(item);
-  if (smeErr) return smeErr;
-
-  // §53⑧2호 전부매각 — 선택 시 매매계약일 필수 (게이트 missing_input 차단).
-  // isMaxShareholder 가드: 엔진(resolveListedPremiumRate)이 최대주주 아니면 2호를 읽지 않음 — 정합.
-  // allSharesSold·meetsArticle49_1_1 미체크는 차단 아님(요건 불충족=할증 적용).
-  if (
-    item.isMaxShareholder &&
-    item.premiumExclusionReason === "all_sold_within_6m" &&
-    !item.section53_8_2?.saleContractDate
-  ) {
-    return `자산 "${item.name}" §53⑧2호 — 매매계약일 입력 필요`;
-  }
-
-  return null;
+  // §63③ 최대주주 할증 입력(연혁·규모·9호·§53⑧2호) — ⑫ 루트 refine·주식 평가 도구와 같은 술어
+  return listedStockPremiumError(item, evaluationDate);
 }
+
 
 // ────────────────────────────────────────────────────
 // 비상장주식 V2 평가 입력 검증 (Phase 5-A)

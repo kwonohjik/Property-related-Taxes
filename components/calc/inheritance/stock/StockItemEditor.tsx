@@ -216,6 +216,7 @@ function ListedStockEditor({
         item={item}
         onUpdate={(patch) => set(patch)}
         taxKind={mode}
+        valuationDate={valuationDate}
       />
 
       {/* 평가조서 미리보기 + PDF 다운로드 (계획: ux-refinement) */}

@@ -17,6 +17,10 @@ import React from "react";
 import { evaluateListedStock } from "@/lib/tax-engine/property-valuation-stock";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PremiumPercent } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { resolvePremiumPercent } from "@/lib/calc/max-shareholder-premium-display";
+import { premiumMultiplierPercentLabel } from "@/lib/calc/max-shareholder-premium-display";
+import { premiumMultiplierDecimal } from "@/lib/calc/max-shareholder-premium-display";
 
 interface Props {
   item: EstateItem;
@@ -36,7 +40,7 @@ export function ListedStockValuationPreviewCard({ item, valuationDate }: Props) 
   let perShareValue: number | undefined;
   let perShareMajorShareholderUnlisted: number | undefined;
   let dividendDifference: number | undefined;
-  let majorShareholderRate: 0 | 0.2 = 0;
+  let premiumPercent: PremiumPercent = 0;
   let premiumExclusionLabel: string | undefined;
   let isCapIncSection = false;
 
@@ -54,7 +58,8 @@ export function ListedStockValuationPreviewCard({ item, valuationDate }: Props) 
       perShareValue = p1.perShareValue;
       perShareMajorShareholderUnlisted = p1.perShareMajorShareholderUnlisted;
       dividendDifference = p1.dividendDifference;
-      majorShareholderRate = p1.majorShareholderRate;
+      // 구 저장 결과(정수 echo 없음)는 소수 할증률에서 되찾는다
+      premiumPercent = resolvePremiumPercent({ percent: p1.majorShareholderPercent, rate: p1.majorShareholderRate });
       premiumExclusionLabel = p1.premiumExclusionLabel;
     }
     isCapIncSection = r.besshiData?.page1.isUnlistedShareSection ?? false;
@@ -62,7 +67,9 @@ export function ListedStockValuationPreviewCard({ item, valuationDate }: Props) 
     return null;
   }
 
-  const premiumPctLabel = majorShareholderRate === 0.2 ? "120%" : "100%";
+  const premiumApplied = premiumPercent > 0;
+  const premiumPctLabel = premiumMultiplierPercentLabel(premiumPercent);
+  const multiplier = premiumMultiplierDecimal(premiumPercent);
   const sameBaseDate = item.dividendBaseDateSameAsListed ?? false;
 
   // 1주당 산식 텍스트 — 갑지 ⑨·⑩·⑯·⑰ 양식 정합
@@ -73,11 +80,11 @@ export function ListedStockValuationPreviewCard({ item, valuationDate }: Props) 
   if (isCapIncSection) {
     // §63②3호 분기 — ⑯ → ⑰
     perShareValueDisplay = perShareMajorShareholderUnlisted ?? perShareValue ?? closingAvg;
-    if (majorShareholderRate === 0.2) {
+    if (premiumApplied) {
       perShareLabel = "⑰ 최대주주 1주당 평가액";
       perShareFormula = sameBaseDate
-        ? `floor(${closingAvg.toLocaleString()} × 1.2) = ${perShareValueDisplay.toLocaleString()}`
-        : `floor((${closingAvg.toLocaleString()} − ${(dividendDifference ?? 0).toLocaleString()}) × 1.2) = ${perShareValueDisplay.toLocaleString()}`;
+        ? `floor(${closingAvg.toLocaleString()} × ${multiplier}) = ${perShareValueDisplay.toLocaleString()}`
+        : `floor((${closingAvg.toLocaleString()} − ${(dividendDifference ?? 0).toLocaleString()}) × ${multiplier}) = ${perShareValueDisplay.toLocaleString()}`;
     } else {
       perShareLabel = "1주당 평가액 (⑯·⑰)";
       perShareFormula = sameBaseDate
@@ -87,9 +94,9 @@ export function ListedStockValuationPreviewCard({ item, valuationDate }: Props) 
   } else {
     // 일반 분기 — ⑨ → ⑩
     perShareValueDisplay = perShareMajorShareholder;
-    if (majorShareholderRate === 0.2) {
+    if (premiumApplied) {
       perShareLabel = "⑩ 최대주주 1주당 평가액";
-      perShareFormula = `floor(${closingAvg.toLocaleString()} × 1.2) = ${perShareValueDisplay.toLocaleString()}`;
+      perShareFormula = `floor(${closingAvg.toLocaleString()} × ${multiplier}) = ${perShareValueDisplay.toLocaleString()}`;
     } else {
       perShareLabel = "1주당 평가액 (⑨·⑩)";
       perShareFormula = `${closingAvg.toLocaleString()}`;
