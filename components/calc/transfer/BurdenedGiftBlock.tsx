@@ -693,12 +693,17 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
             담보평가:{" "}
             <span className="font-mono tabular-nums">{fmt(valuationPreview.mortgage)}원</span>
           </p>
-          <p>
-            임대평가:{" "}
-            <span className="font-mono tabular-nums">{fmt(valuationPreview.rental)}원</span>
-          </p>
+          {/* 시가 모드는 «시가와 담보평가(§66) 중 큰 값» — 임대평가(§61⑤)는 보충적 평가액과만 비교하므로 줄을 내지 않는다(엔진 `rentalEligible`·⑧과 같은 규칙). */}
+          {!isMarketMode && (
+            <p>
+              임대평가:{" "}
+              <span className="font-mono tabular-nums">{fmt(valuationPreview.rental)}원</span>
+            </p>
+          )}
           <p className="text-fuchsia-700 mt-1 dark:text-fuchsia-400">
-            * {isMarketMode ? "시가" : "보충적"}·담보·임대 평가액 중 가장 큰 금액이 증여가액(분모) — 엔진이 이 분모로 양도가·취득가를 자동 산정.
+            {isMarketMode
+              ? "* 시가·담보 평가액 중 큰 금액이 증여가액(분모) — 시가로 평가하면 임대평가(상증법 §61⑤)는 비교하지 않습니다. 엔진이 이 분모로 양도가·취득가를 자동 산정."
+              : "* 보충적·담보·임대 평가액 중 가장 큰 금액이 증여가액(분모) — 엔진이 이 분모로 양도가·취득가를 자동 산정."}
           </p>
         </div>
       </div>
