@@ -89,20 +89,20 @@ describe("차이 2 — 가산율 적용 방법 시기 구분 (상증령 §69·�
   it("ERA-2a 2020.2.11. 전 신청 → 전 회차 신청일 율(2.1%) 고정", () => {
     const r = calcInstallmentSchedule(pre2020);
     // 회차1: 500M × 366일(2019-08-01~2020-07-31) × 2.1% / 365
-    expect(row(r, 1).surcharge).toBe(10_528_767);
+    expect(row(r, 1).surcharge).toBe(10_528_760);
     expect(row(r, 2).surcharge).toBe(8_400_000); // 400M × 2.1%
     expect(row(r, 3).surcharge).toBe(6_300_000); // 300M × 2.1%
     expect(row(r, 4).surcharge).toBe(4_200_000); // 200M × 2.1%
-    expect(row(r, 5).surcharge).toBe(2_105_753); // 100M × 366/365 × 2.1%
+    expect(row(r, 5).surcharge).toBe(2_105_750); // 100M × 366/365 × 2.1% = 2,105,753 → 10원 미만 버림
   });
 
   it("ERA-2b 부칙 제12조 선택 → 2020.2.11. 이후 납부분은 납부일 율, 2023.2.28. 이후는 구간 분할", () => {
     const r = calcInstallmentSchedule({ ...pre2020, surchargeElections: { elect2020Amendment: true } });
-    expect(row(r, 1).surcharge).toBe(9_024_657); // 500M × 366/365 × 1.8%(2020-07-31 현재)
+    expect(row(r, 1).surcharge).toBe(9_024_650); // 500M × 366/365 × 1.8%(2020-07-31 현재)
     expect(row(r, 2).surcharge).toBe(4_800_000); // 400M × 1.2%(2021-07-31 현재)
     expect(row(r, 3).surcharge).toBe(3_600_000); // 300M × 1.2%
     // 회차4(2023-07-31): 2022-08-01~2023-03-19 231일 1.2% + 2023-03-20~07-31 134일 2.9%
-    expect(row(r, 4).surcharge).toBe(3_648_219);
+    expect(row(r, 4).surcharge).toBe(3_648_210);
   });
 
   // 2021년 상속 · 신고기한 2021-09-30 → 2020.2.11.~2023.2.27. 신청
@@ -118,7 +118,7 @@ describe("차이 2 — 가산율 적용 방법 시기 구분 (상증령 §69·�
     const r = calcInstallmentSchedule(mid);
     expect(row(r, 1).surcharge).toBe(6_000_000); // 500M × 1.2%(2022-09-30 현재)
     // 회차2(2023-09-30): 2022-10-01~2023-03-19 170일 1.2% + 2023-03-20~09-30 195일 2.9%
-    expect(row(r, 2).surcharge).toBe(8_432_876);
+    expect(row(r, 2).surcharge).toBe(8_432_870);
   });
 
   it("ERA-2d 부칙 제9조② 선택(§69② 적용 안 함) → 2023.2.28. 이후도 납부일 율 한 가지", () => {
@@ -151,6 +151,6 @@ describe("차이 2 — 가산율 적용 방법 시기 구분 (상증령 §69·�
       today: TODAY,
     });
     // 50M × (2024-10-01~2025-03-20 171일 × 3.5% + 2025-03-21~09-30 194일 × 3.1%) / 365
-    expect(row(r, 1).surcharge).toBe(1_643_698);
+    expect(row(r, 1).surcharge).toBe(1_643_690);
   });
 });

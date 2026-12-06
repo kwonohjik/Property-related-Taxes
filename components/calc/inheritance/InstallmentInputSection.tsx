@@ -23,6 +23,7 @@ import {
 } from "@/components/ui/select";
 import { installmentMaxYearsFor, type FormState, type FormSet } from "./shared";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { DateInput } from "@/components/ui/date-input";
 
 export function InstallmentInputSection({
   form,
@@ -104,6 +105,19 @@ export function InstallmentInputSection({
               </SelectContent>
             </Select>
           </FieldCard>
+
+          {/* 연부연납 허가일 (§71②·§72) — 선택 */}
+          <div data-testid="installment-permit-date">
+          <FieldCard
+            label="연부연납 허가일 (선택)"
+            hint="세무서 허가 통지서의 허가일. 2회차부터 납부기한이 허가일부터 매년이 되고, 1회차 가산금은 신고기한 다음 날부터 1회차 납부기한까지 계산합니다(§72 1호). 비우면 신고기한에 허가(담보 제공 시 신청일 허가 의제, §71① 후단)된 것으로 계산합니다."
+          >
+            <DateInput
+              value={form.installmentPermitDate}
+              onChange={(v) => set({ installmentPermitDate: v })}
+            />
+          </FieldCard>
+          </div>
 
           {/* 가업상속재산 포함 (§71②1가·§68②) */}
           <ToggleCard
