@@ -92,6 +92,7 @@ export function InheritanceTaxResultView({
   paymentInKindEnabled = false,
   paymentInKindIneligibleAmount = "",
   paymentInKindRequestedAmount = "",
+  paymentInKindSecurities,
   decedentType = "resident",
 }: InheritanceTaxResultViewProps) {
   const [showValuation, setShowValuation] = useState(false);
@@ -703,6 +704,7 @@ export function InheritanceTaxResultView({
                 ? parseAmount(paymentInKindRequestedAmount)
                 : undefined
             }
+            acceptance={paymentInKindSecurities}
           />
         </PrintSection>
       )}

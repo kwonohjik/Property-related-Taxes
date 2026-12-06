@@ -128,3 +128,55 @@ export interface PaymentInKindResult {
   acceptedRequest?: number;
   warnings: string[];
 }
+
+// ── 유가증권 수납가액 (상증령 §75①3호) ─────────────────────────────────
+/**
+ * 하락 재평가 규정의 시기 구분 — 물납 **신청일** 기준.
+ *   · pre2003: 2002.12.31. 이전 신청 — 3호 없음(영 제17828호 부칙 §8: 2003.1.1. 이후 최초 신청분부터)
+ *   · rate50 : 2003.1.1.~2020.2.10. 신청 — 100분의 50 이상 하락 + 「주요 재산 처분 등 상속인의 부실 경영」
+ *   · rate30 : 2020.2.11. 이후 신청 — 100분의 30 이상 하락 + 「정당한 사유 없이」 합병·분할 등 가~라목
+ *             (영 제30391호 부칙 §13: 시행일 이후 물납을 신청하는 분부터)
+ */
+export type PaymentInKindAcceptanceEra = "pre2003" | "rate50" | "rate30";
+
+export interface SecuritiesAcceptanceInput {
+  /** 물납 신청일 (YYYY-MM-DD) — 시기 구분 기준 */
+  applicationDate: string;
+  /** 물납신청세액 */
+  requestedTax: number;
+  /** 물납 신청 종목(동일 종목) 상속 주식 수 */
+  shares: number;
+  /** 평가기준일 현재 그 종목 전체의 상속재산 가액 (엔진 평가액) */
+  baseTotalValue: number;
+  /** 물납허가통지서 발송일 전일 현재 1주당 평가액 (§75①2호 각 목) */
+  noticeUnitValue: number;
+  /** 하락이 3호의 사유(현행: 정당한 사유 없는 가~라목 / 2020.2.10. 이전: 부실 경영)로 생겼는지 — 사용자 판단 */
+  declineReasonApplies: boolean;
+  /** 물납신청한 유가증권 외 상속받은 다른 재산의 가액 (3호 후단 합산용) */
+  otherEstateValue: number;
+}
+
+export interface SecuritiesAcceptanceResult {
+  era: PaymentInKindAcceptanceEra;
+  /** 하락 기준 비율(%) — pre2003은 null */
+  thresholdPercent: 50 | 30 | null;
+  /** 발송일 전일 전체평가액 = 1주당 평가액 × 주식 수 */
+  noticeTotalValue: number;
+  /** 하락액 = 평가기준일 가액 − 발송일 전일 전체평가액 (0 이상) */
+  declineAmount: number;
+  /** 하락액이 기준 비율 이상인지 */
+  meetsDeclineRate: boolean;
+  /** 3호 적용(발송일 전일 가액으로 수납) 여부 */
+  revalued: boolean;
+  /** 3호 후단 — 미달 세액 가산액 (적용 안 되면 0) */
+  shortfallAddition: number;
+  /** 수납가액(그 종목 전체) */
+  acceptanceTotalValue: number;
+  /** 물납할 주식 수 — 1주 미만 버림, 보유 주식 수 상한 */
+  sharesToPay: number;
+  /** 물납할 주식의 수납가액 */
+  paidValue: number;
+  /** 물납신청세액 − 물납할 주식의 수납가액 (0 이상) */
+  remainingTax: number;
+  warnings: string[];
+}
