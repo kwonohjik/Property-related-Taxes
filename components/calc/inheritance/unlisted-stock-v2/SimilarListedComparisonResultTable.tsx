@@ -18,7 +18,7 @@ export function SimilarListedComparisonResultTable({
 }: {
   result: NonNullable<EvaluationCommitteeResult["similarListed"]>;
 }) {
-  const weightText = `(경상이익 비율 × ${result.incomeWeight} + 순자산가액 비율 × ${result.netAssetWeight}) ÷ 5`;
+  const weightText = `(경상이익 비율 × ${result.incomeWeight} + 순자산가액 비율 × ${result.netAssetWeight})을 5로 나눈 값`;
   return (
     <div className="space-y-2" data-testid="similar-listed-result">
       <p className="text-xs font-semibold text-emerald-900 dark:text-emerald-200">
@@ -52,7 +52,7 @@ export function SimilarListedComparisonResultTable({
               <td className={NUM} data-testid="similar-listed-sum">{fmt(result.sum)}</td>
             </tr>
             <tr className="border-t border-emerald-100 font-semibold">
-              <td className="px-2 py-1" colSpan={5}>평균값 (합계 ÷ 유사상장법인 {result.rows.length}개, 원 미만 절사)</td>
+              <td className="px-2 py-1" colSpan={5}>평균값 (합계를 유사상장법인 수 {result.rows.length}로 나눈 값, 원 미만 절사)</td>
               <td className={NUM} data-testid="similar-listed-average">{fmt(result.average)}</td>
             </tr>
           </tbody>
