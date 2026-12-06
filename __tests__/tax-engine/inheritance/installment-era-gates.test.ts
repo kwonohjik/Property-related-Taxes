@@ -88,17 +88,17 @@ describe("차이 2 — 가산율 적용 방법 시기 구분 (상증령 §69·�
 
   it("ERA-2a 2020.2.11. 전 신청 → 전 회차 신청일 율(2.1%) 고정", () => {
     const r = calcInstallmentSchedule(pre2020);
-    // 회차1: 500M × 366일(2019-08-01~2020-07-31) × 2.1% / 365
-    expect(row(r, 1).surcharge).toBe(10_528_760);
+    // 회차1: 2019-08-01~2020-07-31 = 만 1년(윤년 366일) → 500M × 2.1% 그대로
+    expect(row(r, 1).surcharge).toBe(10_500_000);
     expect(row(r, 2).surcharge).toBe(8_400_000); // 400M × 2.1%
     expect(row(r, 3).surcharge).toBe(6_300_000); // 300M × 2.1%
     expect(row(r, 4).surcharge).toBe(4_200_000); // 200M × 2.1%
-    expect(row(r, 5).surcharge).toBe(2_105_750); // 100M × 366/365 × 2.1% = 2,105,753 → 10원 미만 버림
+    expect(row(r, 5).surcharge).toBe(2_100_000); // 만 1년(366일) → 100M × 2.1%
   });
 
   it("ERA-2b 부칙 제12조 선택 → 2020.2.11. 이후 납부분은 납부일 율, 2023.2.28. 이후는 구간 분할", () => {
     const r = calcInstallmentSchedule({ ...pre2020, surchargeElections: { elect2020Amendment: true } });
-    expect(row(r, 1).surcharge).toBe(9_024_650); // 500M × 366/365 × 1.8%(2020-07-31 현재)
+    expect(row(r, 1).surcharge).toBe(9_000_000); // 만 1년(366일) → 500M × 1.8%(2020-07-31 현재)
     expect(row(r, 2).surcharge).toBe(4_800_000); // 400M × 1.2%(2021-07-31 현재)
     expect(row(r, 3).surcharge).toBe(3_600_000); // 300M × 1.2%
     // 회차4(2023-07-31): 2022-08-01~2023-03-19 231일 1.2% + 2023-03-20~07-31 134일 2.9%
@@ -152,5 +152,52 @@ describe("차이 2 — 가산율 적용 방법 시기 구분 (상증령 §69·�
     });
     // 50M × (2024-10-01~2025-03-20 171일 × 3.5% + 2025-03-21~09-30 194일 × 3.1%) / 365
     expect(row(r, 1).surcharge).toBe(1_643_690);
+  });
+});
+
+describe("만 1년 단위 — 윤년 1년 안에서 율이 바뀌면 그 해 실제 일수(366)로 안분", () => {
+  it("ERA-3a 2023-10-01~2024-09-30(366일) · 2024-03-22 3.5% → 173일 2.9% + 193일 3.5%, ÷366", () => {
+    const r = calcInstallmentSchedule({
+      finalTax: 100_000_000,
+      inheritanceStartDate: d("2023-03-10"),
+      filingDeadline: d("2023-09-30"),
+      requestedYears: 1,
+      today: TODAY,
+    });
+    // 50M × (173×2.9% + 193×3.5%) / 366 = 1,608,196 → 10원 미만 버림
+    expect(row(r, 1).surcharge).toBe(1_608_190);
+  });
+
+  it("ERA-3b 1년 미만으로 남는 일수는 ÷365 — 허가 지연 455일 = 만 1년 + 90일", () => {
+    const r = calcInstallmentSchedule({
+      finalTax: 100_000_000,
+      inheritanceStartDate: d("2025-01-10"),
+      filingDeadline: d("2025-07-31"),
+      permitDate: d("2025-10-29"),
+      requestedYears: 1,
+      today: TODAY,
+      futureSurchargeRate: 0.031,
+    });
+    // 회차1 2026-10-29: 만 1년(2025-08-01~2026-07-31) 50M×3.1% + 90일(2026-08-01~10-29) 50M×90×3.1%/365
+    expect(row(r, 1).surcharge).toBe(1_550_000 + 382_190);
+  });
+});
+
+describe("2016.2.5. 전 상속개시 — 신청일 율 유지 + 판례 안내", () => {
+  const run = (death: string, filing: string) =>
+    calcInstallmentSchedule({
+      finalTax: 600_000_000,
+      inheritanceStartDate: d(death),
+      filingDeadline: d(filing),
+      requestedYears: 5,
+      today: TODAY,
+    });
+
+  it("ERA-4a 2016-02-04 상속 → 판례(기간별) 안내 노출", () => {
+    expect(run("2016-02-04", "2016-08-31").notes.some((n) => n.includes("2020다288184"))).toBe(true);
+  });
+
+  it("ERA-4b 2016-02-05 상속 → 영 §69 「신청일 현재」 명문 — 판례 안내 없음", () => {
+    expect(run("2016-02-05", "2016-08-31").notes.some((n) => n.includes("2020다288184"))).toBe(false);
   });
 });
