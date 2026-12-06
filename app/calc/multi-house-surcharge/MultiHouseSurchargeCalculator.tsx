@@ -36,6 +36,7 @@ import {
   validateSurchargeStepByIndex,
 } from "@/lib/calc/multi-house-surcharge-validate";
 import { surchargeSimulationInputError } from "@/lib/calc/surcharge-simulation-input";
+import { handoffRemainingInputs } from "@/lib/calc/judgment-handoff-remaining";
 import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
 import { RegulatedAreaAssumptionLine } from "@/components/calc/results/transfer/RegulatedAreaAssumptionLine";
 
@@ -315,6 +316,7 @@ export default function MultiHouseSurchargeCalculator() {
                 sellingStdPrice={formData.assets?.[0]?.standardPriceAtTransfer}
                 sellingRightValue={formData.surchargeSellingRightValue}
                 onCalculateTax={handleCalculateTax}
+                remainingInputs={handoffRemainingInputs(formData)} /* MHS2612-MS-49 */
                 onSwapSelling={setPendingSwapId}
               />
             )}

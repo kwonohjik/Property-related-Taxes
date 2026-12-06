@@ -22,6 +22,8 @@ import {
   type OneHouseJudgmentFormData,
 } from "@/lib/stores/one-house-judgment-form.types";
 import { answeredNo } from "./_helpers/phrp-154-10-answer";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { HANDOFF_OWNERSHIP_SHARE_NOTE } from "@/lib/calc/judgment-handoff-remaining";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -236,5 +238,31 @@ describe("CI-9 — 1주택 판정 → 중과 판정 교차 링크", () => {
     useOneHouseJudgmentStore.setState({ formData: form0() });
     render(<OneHouseCalc />);
     expect(screen.getByTestId("one-house-to-surcharge-link").getAttribute("href")).toBe("/calc/multi-house-surcharge");
+  });
+});
+
+describe("CI-10 — 넘기기 안내(MHS2612-MS-49, 계획 anchor 31)", () => {
+  it("결과 단계 CTA 위에 남은 입력(오케스트레이터가 넘긴 값)·지분·시뮬레이션 비전달 안내가 보인다", async () => {
+    stubFetch(false);
+    atResult(form0());
+    render(<Calc />);
+    await flush();
+    expect(screen.queryByTestId("surcharge-calculate-tax")).not.toBeNull();
+    expect(screen.getByTestId("surcharge-to-calculator-remaining").textContent).toContain("소재지 · 취득가액");
+    expect(screen.getByTestId("surcharge-to-calculator-share-note").textContent).toBe(HANDOFF_OWNERSHIP_SHARE_NOTE);
+    expect(screen.queryByTestId("surcharge-to-calculator-simulation-note")).not.toBeNull();
+  });
+
+  it("결과뷰 단독 렌더(onCalculateTax 없음)면 안내가 없다", async () => {
+    stubFetch(false);
+    atResult(form0());
+    const { unmount } = render(<Calc />);
+    await flush();
+    const result = useOneHouseJudgmentStore.getState().surcharge.result!;
+    unmount();
+    render(<MultiHouseSurchargeResultView result={result} formHouses={[]} formRights={[]} sellingStdPrice={undefined} />);
+    expect(screen.queryByTestId("surcharge-to-calculator-remaining")).toBeNull();
+    expect(screen.queryByTestId("surcharge-to-calculator-share-note")).toBeNull();
+    expect(screen.queryByTestId("surcharge-to-calculator-simulation-note")).toBeNull();
   });
 });

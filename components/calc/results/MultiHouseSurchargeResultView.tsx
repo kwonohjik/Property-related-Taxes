@@ -23,6 +23,7 @@ import { ExemptionSummaryCard } from "./surcharge/ExemptionSummaryCard";
 import { DisclaimerBanner, JUDGMENT_DISCLAIMER } from "@/components/calc/shared/DisclaimerBanner";
 import { OneHouseContestedIssuesCard } from "./OneHouseContestedIssuesCard";
 import { OneHousePendingCard, OneHouseUndeterminedCard, type PendingItem } from "./OneHouseJudgmentFollowUpCards";
+import { JudgmentHandoffNotes } from "./JudgmentHandoffNotes";
 import { rowConclusionLabel } from "./surcharge/surcharge-labels";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { NBL } from "@/lib/tax-engine/legal-codes/transfer-nbl";
@@ -47,6 +48,8 @@ type Props = {
   onCalculateTax?: () => void;
   /** D6 「이 주택을 양도 예정 주택으로 바꿔 판정」 */
   onSwapSelling?: (houseId: string) => void;
+  /** MHS2612-MS-49 — 계산기로 넘긴 뒤 더 입력해야 하는 값(오케스트레이터가 폼에서 파생). 없으면 두 갈래 요약 */
+  remainingInputs?: readonly string[];
 };
 
 export function MultiHouseSurchargeResultView({
@@ -57,6 +60,7 @@ export function MultiHouseSurchargeResultView({
   sellingRightValue,
   onCalculateTax,
   onSwapSelling,
+  remainingInputs,
 }: Props) {
   let n = 0;
   const next = () => String(++n);
@@ -144,6 +148,15 @@ export function MultiHouseSurchargeResultView({
         <OneHouseUndeterminedCard undetermined={result.exemption.judgment.undetermined} sectionNum={next()} />
       )}
 
+      {/* MHS2612-MS-49 — 1주택 결과뷰와 같은 넘기기 안내(남은 입력·지분) + 시뮬레이션 비전달 */}
+      {onCalculateTax && (
+        <div className="space-y-2 print:hidden" data-testid="surcharge-to-calculator-notes">
+          <JudgmentHandoffNotes testIdPrefix="surcharge-to-calculator" remainingInputs={remainingInputs} />
+          <p className="text-sm text-muted-foreground" data-testid="surcharge-to-calculator-simulation-note">
+            ⑤ 세부담 시뮬레이션에 넣은 취득가액·필요경비는 계산기로 넘어가지 않습니다 — 계산기에서 다시 입력하세요.
+          </p>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
         <button
           type="button"
