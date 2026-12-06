@@ -17,6 +17,7 @@ import type {
   PresaleRight,
 } from "@/lib/tax-engine/multi-house-surcharge";
 import { marriageSubtractionGate } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
+import { marriageSubtractionStatusSentences } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { defaultRules, mockRegulatedHistory, suspensionNone, makeHouse, makeInput } from "../_helpers/multi-house-mock";
 
@@ -348,5 +349,90 @@ describe("marriageSubtractionGate leaf", () => {
     expect(g.house.marriageDateCount).toBe(3);
     expect(g.house.originUnknownIds).toEqual([]);
     expect(g.house.open).toBe(true);
+  });
+});
+
+// MHS2612-MS-40 · MS-55 · MS-14 보완 — 근거·대상 분기, 닫힘 사유 문장, 같은 날 규약.
+describe("P-02-a 보완 — 고정 근거 · 사유 문장 · 같은 날 규약", () => {
+  const doubleMerge = (care: string, p: Partial<HouseInfo> = {}) =>
+    sample(
+      [self(), spouse("b", "2013-01-01"), makeHouse("p", { acquisitionDate: d("2010-01-01"), mergeOrigin: "second_merge_side", ...p })],
+      { parentalCareMerge: { mergeDate: d(care) } },
+    );
+
+  it("[MS-14 같은 날] 동거봉양 합가일 = 혼인일 → 혼인이 먼저 — second_merge_side 행은 혼인일 현재에서 빠진다 (leaf `>=`)", () => {
+    const r = run(doubleMerge("2019-06-01"));
+    expect(r.marriageSubtractionStatus).toMatchObject({ state: "closed", reasons: ["marriage_date_count_under_3"], marriageDateCount: 2, marriageFirstDoubleMerge: true });
+    // 하루 전이면 동거봉양이 먼저다 — 출처와 무관하게 혼인일 현재 3
+    expect(run(doubleMerge("2019-05-31")).marriageSubtractionStatus).toMatchObject({ state: "open" });
+  });
+
+  it("[MS-40 B 고지] ⑤ 경로에서 양도자 쪽 행을 「예」로 답해 차감하면 고지 근거는 §167의4⑤ (⑨ 아님)", () => {
+    const r = run(
+      sample([self(), makeHouse("a2", { acquisitionDate: d("2012-01-01"), mergeOrigin: "seller_side", spouseHeldAtTransfer: "yes" })], {
+        presaleRights: [right("rr", "2018-01-01", { spouseHeldAtTransfer: "no" })],
+      }),
+    );
+    expect(r.marriageSubtractionStatus).toMatchObject({ state: "open", path: "house_and_right", subtractedHouseIds: ["a2"] });
+    const notice = r.warnings.find((w) => w.includes("해석례를 확인하지 못했습니다"));
+    expect(notice).toBeDefined();
+    expect(notice).toContain(`${BASIS_5}에 따라 주택 수에서 뺐습니다`);
+    expect(notice).not.toContain(BASIS_9);
+  });
+
+  it("[MS-55 대상 표기] 열린 창 문구 — ⑤ 경로는 「주택·조합원입주권·분양권 수」, ⑨ 경로는 「주택 수」", () => {
+    const five = run(
+      sample([self(), spouse("b", "2013-01-01", { spouseHeldAtTransfer: "no" }), makeHouse("a2", { acquisitionDate: d("2012-01-01") })], {
+        presaleRights: [right("rr", "2018-01-01", { spouseHeldAtTransfer: "no" })],
+      }),
+    );
+    expect(five.marriageSubtractionStatus).toMatchObject({ state: "open", path: "house_and_right" });
+    expect(five.warnings.some((w) => w.includes(`배우자 보유 주택·조합원입주권·분양권 수 차감(${BASIS_5})`))).toBe(true);
+    const nine = run(sample([self(), makeHouse("a2", { acquisitionDate: d("2012-01-01") }), spouse("b", "2013-01-01", { spouseHeldAtTransfer: "no" })]));
+    expect(nine.warnings.some((w) => w.includes(`배우자 보유 주택 수 차감(${BASIS_9})`))).toBe(true);
+  });
+
+  it("[G-13] 설명문 사유 문장 2건 — 혼인일 현재 2 · 혼인 뒤 취득(⑨ 단서)", () => {
+    const r = run(sample([self(), spouse("b", "2013-01-01"), makeHouse("n", { acquisitionDate: d("2020-01-01") })]));
+    expect(marriageSubtractionStatusSentences(r.marriageSubtractionStatus!)).toEqual([
+      `혼인한 날 현재 1세대 주택 수가 2이라 ${BASIS_9}를 적용하지 않았습니다.`,
+      `혼인 뒤 주택(취득일 2020-01-01)을 새로 취득해 ${BASIS_9} 단서에 따라 배우자 보유 주택 수를 빼지 않았습니다.`,
+    ]);
+  });
+
+  it("[G-1 꼬리] 처분 주택 확인 필요 · [합가 전 취득] 동거봉양 합가 전 가족 취득 확인 필요", () => {
+    const g1 = marriageSubtractionStatusSentences(run(doubleMerge("2020-06-01")).marriageSubtractionStatus!);
+    expect(g1.join(" ")).toContain("목록에 없어 세지 못했습니다");
+    expect(g1.join(" ")).toContain("(확인 필요)");
+    const pre = run(doubleMerge("2020-06-01", { acquisitionDate: d("2020-01-01") }));
+    expect(marriageSubtractionStatusSentences(pre.marriageSubtractionStatus!).join(" ")).toContain("동거봉양 합가 전 가족이 취득한");
+  });
+
+  it("[A+N2 결합] 배우자 쪽 응답 미응답 + 혼인 전 보유자 미입력 → 한 문장으로 결합(확인 필요)", () => {
+    const r = run(
+      sample([self(), spouse("b", "2013-01-01", { spouseHeldAtTransfer: undefined }), makeHouse("p", { acquisitionDate: d("2010-01-01") })], {
+        parentalCareMerge: { mergeDate: d("2020-06-01") },
+      }),
+    );
+    expect(r.marriageSubtractionStatus).toMatchObject({ reasons: ["origin_unknown"] });
+    const combined = r.warnings.filter((w) => w.startsWith("다음 사실이 확인되지 않아"));
+    expect(combined).toHaveLength(1);
+    expect(combined[0]).toContain("양도일 현재도 배우자 쪽이 보유하는지");
+    expect(combined[0]).toContain("혼인 전 보유자");
+    expect(combined[0]).toContain("(확인 필요)");
+  });
+
+  it("[G-20′ 문장] 3호 축 보충 사유 — 「3이라」", () => {
+    const r = run(
+      sample(
+        [self(), spouse("b", "2013-01-01"), makeHouse("p", { acquisitionDate: d("2010-01-01"), mergeOrigin: "second_merge_side" })],
+        {
+          parentalCareMerge: { mergeDate: d("2020-06-01") },
+          presaleRights: [right("r", "2018-01-01", { spouseHeldAtTransfer: "yes" })],
+          counterfactual: { includeUnknownOrigin: true },
+        },
+      ),
+    );
+    expect(marriageSubtractionStatusSentences(r.marriageSubtractionStatus!).join(" ")).toContain("주택 수만 센 수가 3이라 1세대 3주택 이상으로 판정했습니다");
   });
 });

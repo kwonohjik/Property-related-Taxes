@@ -133,6 +133,71 @@ const samples: Sample[] = [
     client: false,
     engine: "any",
   },
+  // ── P-02-a 보완: 계획 §5.3이 요구한 나머지 시료 ──
+  {
+    id: "G-1 혼인 먼저 이중 합가, 혼인일 현재 2",
+    f: form([row("b", "2013-01-01"), row("p", "2010-01-01", { mergeOrigin: "second_merge_side", spouseHeldAtTransfer: undefined })], { parentalCareMergeDate: "2020-06-01" }),
+    client: false,
+    engine: "closed",
+  },
+  {
+    id: "G-2 동거봉양이 먼저인 이중 합가",
+    f: form([row("b", "2013-01-01", { mergeOrigin: "second_merge_side" }), row("p", "2010-01-01")], { parentalCareMergeDate: "2019-01-01" }),
+    client: true,
+    engine: "open",
+  },
+  {
+    id: "G-3 혼인 전 행의 출처 빈 값",
+    f: form([makeHouse("a2", { acquisitionDate: "2012-01-01" }), row("b", "2013-01-01")]),
+    client: true,
+    engine: "open",
+  },
+  {
+    id: "G-8 주택 3, 배우자 2",
+    f: form([row("b", "2013-01-01"), row("c", "2014-01-01")]),
+    client: true,
+    engine: "open",
+  },
+  {
+    id: "G-9 + 혼인 뒤 산입 분양권",
+    f: form([row("b", "2013-01-01"), row("c", "2014-01-01")], { presaleRights: [right("post", "presale_right", "2021-02-01")] }),
+    client: false,
+    engine: "closed",
+  },
+  {
+    id: "G-10 + 혼인 뒤 2021 전 분양권",
+    f: form([row("b", "2013-01-01"), row("c", "2014-01-01")], { presaleRights: [right("pre", "presale_right", "2020-03-01")] }),
+    client: true,
+    engine: "open",
+  },
+  {
+    id: "G-11 + 혼인 전 본인 입주권",
+    f: form([row("b", "2013-01-01"), row("c", "2014-01-01")], { presaleRights: [right("rr", "redevelopment_right", "2018-01-01")] }),
+    client: true,
+    engine: "open",
+  },
+  {
+    id: "G-16 창 열림 + 배우자 행 「아니오」",
+    f: form([seller("a2", "2012-01-01"), row("b", "2013-01-01", { spouseHeldAtTransfer: "no" })]),
+    client: true,
+    engine: "open",
+  },
+  {
+    id: "S03 한시배제 양도 — 클라이언트만 숨는다(headline 중과 아님)",
+    f: form([seller("a2", "2012-01-01"), row("b", "2013-01-01")], { transferDate: "2023-03-02" }),
+    client: false,
+    engine: "any",
+  },
+  {
+    id: "S03 상속 2021 전 분양권(동일세대 피상속인 취득일 기준) — ⑭와 같은 취득일 키",
+    f: form([seller("a2", "2012-01-01"), row("b", "2013-01-01")], {
+      presaleRights: [
+        right("inh", "presale_right", "2021-02-01", { isInherited: true, decedentAcquisitionDate: "2020-03-01", decedentSameHouseholdAtInheritance: true }),
+      ],
+    }),
+    client: true,
+    engine: "open",
+  },
 ];
 
 describe("MS-14·MS-13 클라이언트 창 술어 ↔ 엔진 창 (폼 → ④ → ⑭ 왕복)", () => {
@@ -145,7 +210,15 @@ describe("MS-14·MS-13 클라이언트 창 술어 ↔ 엔진 창 (폼 → ④ �
   }, 60_000);
 
   it("공허 통과 방지 — 열려야 하는 시료는 엔진 status가 실제로 open이다", async () => {
-    for (const id of ["G-0 주택 3", "G-6 혼인 뒤 2021 전 분양권(불산입)", "G-12 주택 2 + 혼인 전 입주권", "G-18 산입 권리 경로 + 혼인 뒤 2021 전 분양권"]) {
+    for (const id of [
+      "G-0 주택 3",
+      "G-6 혼인 뒤 2021 전 분양권(불산입)",
+      "G-12 주택 2 + 혼인 전 입주권",
+      "G-18 산입 권리 경로 + 혼인 뒤 2021 전 분양권",
+      "G-2 동거봉양이 먼저인 이중 합가",
+      "G-16 창 열림 + 배우자 행 「아니오」",
+      "S03 상속 2021 전 분양권(동일세대 피상속인 취득일 기준) — ⑭와 같은 취득일 키",
+    ]) {
       const s = samples.find((x) => x.id === id)!;
       expect((await engineOf(s.f)).status).toMatchObject({ state: "open" });
     }

@@ -385,7 +385,7 @@ export function marriageSubtractionStatusSentences(status: MarriageSubtractionSt
   if (status.houseAxisGoverned) {
     const { houseCount, combinedAfterSubtraction } = status.houseAxisGoverned;
     out.push(
-      `주택 수만 센 수가 ${houseCount}라 1세대 3주택 이상으로 판정했습니다. 주택·조합원입주권·분양권 수의 합은 ${MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS}에 따라 배우자 보유분을 빼면 ${combinedAfterSubtraction}이지만, 주택 수만으로 3주택 이상이라 결론이 같아 빼지 않았습니다.`,
+      `주택 수만 센 수가 ${houseCount}이라 1세대 3주택 이상으로 판정했습니다. 주택·조합원입주권·분양권 수의 합은 ${MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS}에 따라 배우자 보유분을 빼면 ${combinedAfterSubtraction}이지만, 주택 수만으로 3주택 이상이라 결론이 같아 빼지 않았습니다.`,
     );
   }
   return out;

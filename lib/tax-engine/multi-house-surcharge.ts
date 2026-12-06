@@ -274,14 +274,13 @@ function computeMultiHouseSurcharge(
     input.deemedOneHouseBy155 === "double_merge";
   if (effectiveHouseCount >= 3 && !mergeDeemed && (input.marriageMerge || input.parentalCareMerge)) {
     // MHS2612-MS-55 — 배우자 보유 차감이 실제로 열렸을 때만 「응답을 따릅니다」를 붙인다(닫힌 창은 응답을 읽지 않는다). 근거는 결론을 정한 경로를 따른다(MS-40).
-    const followBasis =
-      marriageStep.status?.state === "open" && marriageStep.status.path === "house_and_right"
-        ? MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS
-        : MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS;
+    const followRight = marriageStep.status?.state === "open" && marriageStep.status.path === "house_and_right";
+    const followBasis = followRight ? MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS : MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS;
+    const followTarget = followRight ? "주택·조합원입주권·분양권 수" : "주택 수";
     warnings.push(
       `3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(${MULTI_HOUSE.MERGE_3HOUSE_OVERLAP_BASIS}). 이 계산에는 그 중첩이 성립하지 않았습니다.` +
         (marriageStep.status?.state === "open"
-          ? ` 혼인 5년 안 양도의 배우자 보유 주택 수 차감(${followBasis})은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다`
+          ? ` 혼인 5년 안 양도의 배우자 보유 ${followTarget} 차감(${followBasis})은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다`
           : ""),
     );
   }

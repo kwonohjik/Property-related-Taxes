@@ -502,4 +502,32 @@ describe("MH-M 혼인 배우자 차감 (MHS2612-MS-72)", () => {
     expect(countStep(d).sentences).toContain(`혼인한 날부터 5년이 지난 양도라 ${BASIS_9}를 적용하지 않았습니다.`);
     expect(d.headline!.result.warnings.some((w) => w.includes("응답을 따릅니다"))).toBe(false);
   });
+
+  // P-02-V18 — 표 ⑤ 간이 판정의 숨은 질문 값. 양도 주택이 비조정이라 질문이 숨어도 조정지역 행은 남은 값으로 판정된다(#47과 같은 한계 — 기록).
+  it("[MH-M7 V18] 비조정 양도 주택 + 조정지역 명부 행 — headline 비중과 · 조정지역 행 판정 기록", async () => {
+    const d = await judge(
+      form({ regionCode: C.GANGNEUNG, price: "500000000" }, [
+        { id: "a2", regionCode: C.GANGNAM, officialPrice: "500000000", mergeOrigin: "seller_side" },
+        sp("b", "2013-01-01"),
+      ], { marriageDate: "2020-01-01", marriageNewAcquisition: "no" }),
+    );
+    // MHS2612-MS-14 — 현재 동작 기록: headline은 비조정이라 중과 없음. 조정지역 행 a2는 숨은 질문의 남은 값(b 「예」)으로 b를 차감해 2주택 중과다.
+    expect(d.headline!.result.surchargeType).toBe("none");
+    expect(typeOf(d, "a2")).toBe("multi_house_2");
+    expect(d.rows!.houses.find((r) => r.houseId === "a2")!.result.effectiveHouseCount).toBe(2);
+    expect(typeOf(d, "b")).toBe("multi_house_3plus");
+  });
+
+  it("[MH-M8 G-13] 단서 닫힘 + 혼인일 현재 2 — 설명문 count 단계에 사유 문장 2건", async () => {
+    const d = await judge(
+      form(selling, [
+        sp("b", "2013-01-01"),
+        { id: "n", regionCode: C.GANGNAM, officialPrice: "500000000", acquisitionDate: "2020-01-01", mergeOrigin: "seller_side" },
+      ], { marriageDate: "2019-06-01", marriageNewAcquisition: "no" }),
+    );
+    expect(d.headline!.result.marriageSubtractionStatus).toMatchObject({ state: "closed", reasons: ["marriage_date_count_under_3", "new_acquisition_in_roster"] });
+    const sentences = countStep(d).sentences;
+    expect(sentences).toContain(`혼인한 날 현재 1세대 주택 수가 2이라 ${BASIS_9}를 적용하지 않았습니다.`);
+    expect(sentences).toContain(`혼인 뒤 주택(취득일 2020-01-01)을 새로 취득해 ${BASIS_9} 단서에 따라 배우자 보유 주택 수를 빼지 않았습니다.`);
+  });
 });

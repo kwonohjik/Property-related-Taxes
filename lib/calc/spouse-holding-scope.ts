@@ -22,6 +22,7 @@ import { isOneHouseExemptionAsset } from "./housing-like-asset";
 import { mergeContextOf, mergeHouseSideOf, type MergeContext } from "./merge-house-origin";
 import { buildPresaleRightsPayload } from "./presale-rights-payload";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
+import { toDate } from "@/lib/api/date-coerce";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { mapPresaleRightsToEngine } from "@/lib/api/transfer-route-multi-house";
 import { HOUSE_COUNT_EXCLUSION_RULES } from "@/lib/tax-engine/data/transfer-rate-seed";
@@ -85,7 +86,7 @@ export function marriageWindowQuestionApplies(form: Form): boolean {
   const rights = form.presaleRights ?? [];
   if (1 + held.length + rights.length < 3) return false;
 
-  const presaleStart = new Date(HOUSE_COUNT_EXCLUSION_RULES.presaleRightStartDate);
+  const presaleStart = toDate(HOUSE_COUNT_EXCLUSION_RULES.presaleRightStartDate, "presaleRightStartDate");
   const gate = marriageSubtractionGate({
     marriageDate: marriage,
     parentalCareMergeDate: toOptionalDate(form.parentalCareMergeDate),
