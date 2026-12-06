@@ -119,14 +119,25 @@ function rowFor(unit: RentalUnitInput, index: number, transferDate: Date, rental
   };
 }
 
+/**
+ * 호 하나의 중과 판정 행 — 목 후보를 차례로 대 보고 2호(또는 의무기간 충족 전)를 통과하는 첫 목으로 둔다. 하나도 없으면 첫 목.
+ * 🔑 목 결정의 단일 소스: 엔진(`rentalCardSurchargeRows`)과 클라이언트 D6 전환(`rentalCardRentalType` — MHS2612-MS-12)이 같은 결정을 쓴다.
+ */
+function selectCardRow(unit: RentalUnitInput, index: number, transferDate: Date): HouseInfo {
+  const rows = candidateRentalTypes(unit).map((type) => rowFor(unit, index, transferDate, type));
+  return (
+    rows.find(
+      (row) => isLongTermRentalHousingExempt(row, transferDate) || isLongTermRentalDutyPeriodPending(row, transferDate),
+    ) ?? rows[0]
+  );
+}
+
 /** 카드의 임대 호 → 중과 판정용 명부 장기임대 행(호마다 1행). */
 export function rentalCardSurchargeRows(units: readonly RentalUnitInput[], transferDate: Date): HouseInfo[] {
-  return units.map((unit, i) => {
-    const rows = candidateRentalTypes(unit).map((type) => rowFor(unit, i, transferDate, type));
-    return (
-      rows.find(
-        (row) => isLongTermRentalHousingExempt(row, transferDate) || isLongTermRentalDutyPeriodPending(row, transferDate),
-      ) ?? rows[0]
-    );
-  });
+  return units.map((unit, i) => selectCardRow(unit, i, transferDate));
+}
+
+/** MHS2612-MS-12 — 엔진이 카드 호에 고르는 임대 유형(가~자목). D6 전환이 이동 행의 유형 칸에 싣는다(사본 금지). */
+export function rentalCardRentalType(unit: RentalUnitInput, transferDate: Date): RentalHousingType {
+  return selectCardRow(unit, 0, transferDate).rentalType!;
 }

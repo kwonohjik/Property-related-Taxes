@@ -232,7 +232,73 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
     expect([after.headline.result.effectiveHouseCount, after.headline.result.surchargeType]).toEqual([3, "multi_house_3plus"]);
   });
 
-  it("옮긴 행은 카드가 입력한 사실만 싣는다 — 취득일·임대 유형은 빈칸(지어내지 않는다) · 카드는 비었다", () => {
+  // MHS2612-MS-12 (P-05-f2): 이동 행이 엔진이 고른 임대 유형·기간을 싣는다 — 10호 갈래(1호 불산입 옛 주택 + 가격 상한 초과 카드 호)
+  const tenHoForm = (price: string, over: Partial<ReturnType<typeof makeDefaultRentalUnit>> = {}): OneHouseJudgmentFormData => {
+    const base = cardForm("2026-07-01", "2025-01-01");
+    const a0 = base.assets[0];
+    const unit = { ...a0.rentalHousingException.rentalUnits[0], rentalMonths: "101", standardPriceAtRentalStart: price, ...over };
+    return {
+      ...base,
+      // 옛 주택(양도 주택 후보가 아닌 쪽)은 지방 3억 이하 — 영 §167의3①1호 불산입. 남는 일반주택이 d 하나이면 10호, 카드 호가 더 있으면 아니다.
+      assets: [{ ...a0, acquisitionDate: "2010-01-01", regionCode: JEONJU, standardPriceAtTransfer: "200000000", rentalHousingException: { ...a0.rentalHousingException, rentalUnits: [unit] } }],
+    } as unknown as OneHouseJudgmentFormData;
+  };
+  const rowKOf = async (f: OneHouseJudgmentFormData) =>
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    (await judge(f)).rows.houses.find((r: any) => r.houseId === "d").result;
+
+  /** 취득일만 채운다 — 임대 유형·임대개시일은 이동 행이 이미 싣고 있어야 ⑧을 통과한다 */
+  const acqFilled = (f: OneHouseJudgmentFormData): OneHouseJudgmentFormData => ({
+    ...f, contractTotalPrice: "1500000000",
+    houses: f.houses.map((h) => (h.id.startsWith("rental-card-") ? { ...h, acquisitionDate: "2018-01-15" } : h)),
+  });
+
+  it("[10호 갈래 · 수정 전 실패] 가격 상한 초과 카드 호 — 전환 전 행 k = 전환 뒤 headline · 이동 행이 엔진이 고른 유형 A·임대개시일을 싣는다", async () => {
+    const f = tenHoForm("700000000");
+    const rowK = await rowKOf(f);
+    expect([rowK.effectiveHouseCount, rowK.surchargeType]).toEqual([2, "multi_house_2"]); // 카드 호는 2호가 아니라 일반주택으로 센다
+    const { form: next } = swapSellingHouse(f, "d");
+    const moved = next.houses.find((h) => h.id === "rental-card-u1")!;
+    expect([moved.rentalType, moved.rentalStartDate]).toEqual(["A", "2018-02-01"]); // 2026-07-01 − 101개월
+    expect(houseErrors(acqFilled(next))).toEqual([]);
+    const after = await judge(acqFilled(next));
+    expect([after.headline.result.effectiveHouseCount, after.headline.result.surchargeType]).toEqual([rowK.effectiveHouseCount, rowK.surchargeType]);
+  });
+
+  it("[10호 갈래 · 안전망] 가격 상한 이내 카드 호는 2호 — 전환 전 행 k = 전환 뒤 headline (10호 배제)", async () => {
+    const f = tenHoForm("250000000");
+    const rowK = await rowKOf(f);
+    expect([rowK.effectiveHouseCount, rowK.surchargeType]).toEqual([2, "none"]);
+    const after = await judge(acqFilled(swapSellingHouse(f, "d").form));
+    expect([after.headline.result.effectiveHouseCount, after.headline.result.surchargeType]).toEqual([rowK.effectiveHouseCount, rowK.surchargeType]);
+  });
+
+  it.each([
+    ["장기일반 매입", "A", { rentalCategory: "long_general" as const }],
+    ["단기 6년 매입(아파트 아님)", "H", { rentalCategory: "short_6y" as const, isApartment: false }],
+    ["기존사업자", "B", { rentalCategory: "existing_business" as const }],
+    ["2008~2009 미분양", "D", { rentalCategory: "unsold_08_09" as const }],
+  ])("[유형] %s → 이동 행 유형 %s (엔진 후보 순서의 결정)", (_n, type, over) => {
+    const f = tenHoForm("250000000", over);
+    const moved = swapSellingHouse(f, "d").form.houses.find((h) => h.id === "rental-card-u1")!;
+    expect(moved.rentalType).toBe(type);
+  });
+
+  it("[유형 · 건설임대] 장기일반 건설 → 엔진 후보 C·F 중 판정을 통과하는 쪽(통과 못 하면 첫 목 C)", () => {
+    const moved = swapSellingHouse(tenHoForm("250000000", { rentalAcquisitionType: "construction" }), "d").form.houses.find((h) => h.id === "rental-card-u1")!;
+    expect(moved.rentalType).toBe("C");
+  });
+
+  it("[비움] 소수 개월·증여 승계 호는 임대개시일(·유형)을 지어내지 않는다", () => {
+    const frac = swapSellingHouse(tenHoForm("250000000", { rentalMonths: "100.5" }), "d").form.houses.find((h) => h.id === "rental-card-u1")!;
+    expect([frac.rentalType, frac.rentalStartDate]).toEqual(["A", undefined]);
+    const gift = swapSellingHouse(tenHoForm("250000000", { rentalSuccession: "household_gift" }), "d").form.houses.find((h) => h.id === "rental-card-u1")!;
+    expect([gift.rentalType, gift.rentalStartDate]).toEqual([undefined, undefined]);
+    const noDate = swapSellingHouse({ ...tenHoForm("250000000"), transferDate: "" }, "d").form.houses.find((h) => h.id === "rental-card-u1")!;
+    expect([noDate.rentalType, noDate.rentalStartDate]).toEqual([undefined, undefined]);
+  });
+
+  it("옮긴 행은 카드가 입력한 사실과 엔진이 고른 유형·임대개시일만 싣는다 — 취득일은 빈칸(지어내지 않는다) · 카드는 비었다", () => {
     const { form: next, notices } = swapSellingHouse(cardForm("2020-08-03", "2019-01-01"), "d");
     const moved = next.houses.filter((h) => h.id === "rental-card-u1");
     expect(moved).toHaveLength(1);
@@ -240,7 +306,7 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
       isLongTermRental: true, isRegisteredRental: true, region: "capital", regionCode: GANGNAM, acquisitionDate: "",
       businessRegistrationDate: "2018-01-15", rentalRegistrationDate: "2018-01-15", rentIncreaseUnder5Pct: true, rentalStartOfficialPrice: "250000000",
     });
-    expect(moved[0].rentalType).toBeUndefined();
+    expect([moved[0].rentalType, moved[0].rentalStartDate]).toEqual(["A", "2012-04-03"]); // MHS2612-MS-12 — 2020-08-03 − 카드 100개월(카드 입력 그대로)
     expect(next.assets[0].rentalHousingException?.applyException).toBe(false);
     expect(notices![0]).toContain("소득세법 시행령 §155⑳");
     expect(notices![0]).toContain("1호");
