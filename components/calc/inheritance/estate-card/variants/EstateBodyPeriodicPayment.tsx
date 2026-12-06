@@ -20,9 +20,9 @@ import { DateInput } from "@/components/ui/date-input";
 import type { AnnuityKindType } from "@/lib/tax-engine/types/inheritance-gift.types";
 import {
   PERIODIC_LIFE_EXPECTANCY_START,
-  PERIODIC_SURRENDER_START,
   resolvePeriodicRate,
 } from "@/lib/tax-engine/property-valuation-periodic";
+import { SURRENDER_PROVISO_START } from "@/lib/tax-engine/valuation-annuity-core";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
 import type { VariantBodyProps } from "./types";
@@ -46,7 +46,7 @@ export function EstateBodyPeriodicPayment({ item, onUpdate, valuationDate }: Var
   const type = item.periodicAnnuityType ?? "finite";
   const rate = resolvePeriodicRate(valuationDate);
   const isPre2011 = !!valuationDate && valuationDate < PERIODIC_LIFE_EXPECTANCY_START;
-  const surrenderInForce = !valuationDate || valuationDate >= PERIODIC_SURRENDER_START;
+  const surrenderInForce = !valuationDate || valuationDate >= SURRENDER_PROVISO_START;
 
   return (
     <div data-testid={`estate-body-variant-periodic_payment-${item.id}`} className="space-y-3">
