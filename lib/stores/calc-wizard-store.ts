@@ -253,7 +253,7 @@ export interface TransferSummary {
     assumedDebt: number;
     /** 채무비율 B/C */
     debtRatio: number;
-    /** B/C > 1 (초과부담부) — 사이드바 경고 배지 + 다음 버튼 차단 */
+    /** B/C > 1 (초과부담부) — 화면 소비처 없음(아래 산정부 주석) */
     hasOvershoot: boolean;
     /** Phase 3: 증여세 결정세액 (수증자 자진납부세액) — result 도착 후 노출 */
     giftFinalTax?: number;
@@ -493,7 +493,10 @@ export function computeTransferSummary(
 
   // ── 부담부증여 메타 (Phase 2, 2026-05-12) ──
   // 사이드바 ⑥ 동기화: silent fallback 금지 원칙 — 채무액 직접 계산 + 명시 라벨.
-  // B/C > 1 검출 시 hasOvershoot=true (사이드바 amber 배지 + 다음 버튼 차단 신호).
+  // B/C > 1 검출 시 hasOvershoot=true.
+  // ⚠️ 화면 소비처 없음 — `computeTransferSummary`는 #487 이후 사이드바가 쓰지 않는다(실제 사이드바 = `computeTransferPerAssetSummary`).
+  //    이 채무비율·hasOvershoot는 어디에도 표시되지 않고 다음 버튼도 막지 않는다(초과부담부 차단은 ⑧).
+  //    함께 부담부증여 묶음은 엔진이 채무를 자산가액 비율로 재배분하므로 여기 값(자기 채무 ÷ 자기 C)과 다르다 — 화면 미표시라 맞추지 않기로 함(2026-12-06 사용자 결정).
   let burdenedGift: TransferSummary["burdenedGift"];
   const isBurdenedGiftMeta = primary?.transferType === "burdened_gift";
   if (isBurdenedGiftMeta) {
