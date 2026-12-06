@@ -42,6 +42,8 @@ export interface StockRelatedPartyFormSlice {
   acqRelatedKind: StockRelatedKind;
   /** 상장 3시장 + 취득 상대방을 고른 경우 한정(특수관계법인 `related_corp`은 제외 — 영 §163⑩2호는 §35 무관) — 취득 거래 장소 → `rpAcqVenue`. 양도 거래 장소(`isOnMarketTransaction`)와 별개 */
   acqTradeVenue: StockAcqTradeVenue;
+  /** 특수관계인·특수관계 없는 개인·법인 한정(상증법 §35 경로) — 그 거래로 취득한 주식을 이번에 모두 양도하는가 → `rpAcqWholeSold`. 빈 문자열 = 미선택(⑧이 막는다) · 「아니오」면 자동 가산하지 않는다(상증법 §43②) */
+  acqWholeSold: "" | "yes" | "no";
   /** 취득 시가(원) → `rpAcqMarketValue` */
   acqMarketValue: string;
   /** 특수관계 없는 개인·법인 한정 — 정당한 사유 → `rpAcqJustifiableReason` */
@@ -64,6 +66,7 @@ export const STOCK_RELATED_PARTY_DEFAULTS: StockRelatedPartyFormSlice = {
   transferCorpDisposition: "",
   acqRelatedKind: "none",
   acqTradeVenue: "",
+  acqWholeSold: "",
   acqMarketValue: "",
   acqJustifiableReason: "",
   acqGiftTaxed: "",
@@ -74,6 +77,7 @@ export const STOCK_RELATED_PARTY_DEFAULTS: StockRelatedPartyFormSlice = {
 const KINDS: readonly StockRelatedKind[] = RELATED_PARTY_COUNTERPARTIES;
 const FACTS: readonly StockRelatedFact[] = ["", "yes", "no", "unknown"];
 const VENUES: readonly StockAcqTradeVenue[] = ["", ...STOCK_ACQ_VENUES];
+const WHOLE_SOLD: readonly StockRelatedPartyFormSlice["acqWholeSold"][] = ["", "yes", "no"];
 const REASONS: readonly StockJustifiableReason[] = ["", "none", "exists", "unknown"];
 
 /** sessionStorage·이력에서 누락·오염된 값을 기본값으로 채운다(③). */
@@ -90,6 +94,7 @@ export function normalizeStockRelatedPartyFields(d: Record<string, unknown>): St
     transferCorpDisposition: pick(d.transferCorpDisposition, FACTS, def.transferCorpDisposition),
     acqRelatedKind: pick(d.acqRelatedKind, KINDS, def.acqRelatedKind),
     acqTradeVenue: pick(d.acqTradeVenue, VENUES, def.acqTradeVenue),
+    acqWholeSold: pick(d.acqWholeSold, WHOLE_SOLD, def.acqWholeSold),
     acqMarketValue: amountStr(d.acqMarketValue),
     acqJustifiableReason: pick(d.acqJustifiableReason, REASONS, def.acqJustifiableReason),
     acqGiftTaxed: pick(d.acqGiftTaxed, FACTS, def.acqGiftTaxed),

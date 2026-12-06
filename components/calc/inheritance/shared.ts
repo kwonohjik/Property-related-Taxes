@@ -216,6 +216,8 @@ export interface FormState extends AppraisalFeeFormFields {
   installmentFbMode: "straight20" | "grace10";
   /** 미래 회차 가산율(연 %, 기본 3.1) — 과거 회차는 고시 연혁율 자동 (§69) */
   installmentFutureRate: string;
+  /** 연부연납 허가일(YYYY-MM-DD, 선택) — 회차 1.. 납부기한 = 허가일부터 매년(§71②). 빈 값이면 신고기한 */
+  installmentPermitDate: string;
   /** 2020.2.11. 전 신청분 — 개정 §69(납부일 현재) 적용 선택 (영 제30391호 부칙 제12조 단서) */
   installmentElect2020: boolean;
   /** 2023.2.28. 전 허가분 — §69② 적용 안 함 선택 (영 제33278호 부칙 제9조②) */
@@ -346,6 +348,7 @@ export const INITIAL_FORM: FormState = {
   installmentFamilyBusiness: false,
   installmentFbMode: "straight20",
   installmentFutureRate: "3.1",
+  installmentPermitDate: "",
   installmentElect2020: false,
   installmentOptOut2023: false,
   // 분납 기본값 (§70②)

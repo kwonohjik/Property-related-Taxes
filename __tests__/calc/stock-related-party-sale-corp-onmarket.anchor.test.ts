@@ -130,7 +130,7 @@ describe("B·C. anchor — 상장 정규장 양도 + 특수관계법인 + 소득
     expect(() => calculateStockTransferTax({ ...toEngineInput(corp.data), rpSaleCounterparty: "related_person" })).toThrow();
   });
   it("B-6 취득측은 불변 — 양도 상대방이 특수관계법인이어도 취득 상대방(개인)의 취득 거래 장소 판정은 그대로", () => {
-    const f = form({ ...X, acqRelatedKind: "related_person", acqMarketValue: "500000000", acqGiftTaxed: "yes", acqTradeVenue: "regular", transferTotalPrice: "800000000" });
+    const f = form({ ...X, acqRelatedKind: "related_person", acqWholeSold: "yes", acqMarketValue: "500000000", acqGiftTaxed: "yes", acqTradeVenue: "regular", transferTotalPrice: "800000000" });
     expect(rpFields(validateStep2(f))).toEqual(["rpAcqVenue"]);
     expect(zodPaths(f)).toEqual(["rpAcqVenue"]);
   });

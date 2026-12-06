@@ -176,5 +176,32 @@ test.describe("연부연납 일정표 (§71·§72)", () => {
     await card.getByRole("button", { name: /펼치기/ }).click();
     await expect(card.getByText(/2020\. 2\. 11\. 개정규정 적용을 선택/)).toBeVisible();
   });
+
+  test("INST-E2E-6: 허가일 입력 → 2회차부터 허가일 기준 납부기한(교재 9.(1) 2016.9.28. 허가)", async ({ page }) => {
+    test.setTimeout(90_000);
+
+    await page.goto("/calc/inheritance-tax");
+    await fillDateAndVerify(page, { year: "2015", month: "12", day: "20" });
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click(); // → Step1
+    await addLandAsset(page);
+    await gotoStep4(page);
+
+    await page.getByRole("button", { name: /납부 방법/ }).click();
+    await page.getByRole("switch", { name: /연부연납 신청/ }).click();
+    await fillDateAndVerify(
+      page,
+      { year: "2016", month: "9", day: "28" },
+      { scope: page.getByTestId("installment-permit-date") },
+    );
+
+    await calcAndWaitResult(page);
+    const card = page.getByTestId("installment-schedule-card");
+    await card.getByRole("button", { name: /펼치기/ }).click();
+    const table = page.getByTestId("installment-schedule-table");
+    await expect(table.getByText("2016-06-30")).toBeVisible(); // 회차0 신고기한
+    await expect(table.getByText("2017-09-28")).toBeVisible(); // 회차1 허가일 + 1년
+    await expect(card.getByText(/2회차부터 납부기한은 허가일부터 매년/)).toBeVisible();
+  });
 });
 

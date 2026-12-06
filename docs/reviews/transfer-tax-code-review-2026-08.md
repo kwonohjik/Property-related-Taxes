@@ -2774,7 +2774,7 @@ F22·F21 둘 다 resolveGeneralBuildingSwap의 partAxis/addition 입력을 만�
 - 비사업용 토지의 도달 불가 표면 — building_site 지목(UI·Zod enum 부재), nblVillaIsAfter20150101(엔진 미참조), 목장 기준면적 직접입력(form-mapper 미충전), 기타토지 무허가 건축물(§101① 단서) 입력 경로 부재, 기타토지 시간축 상태변화 미지원(항상 fullPeriod).
 - 선택 출력(PrintSelectionPanel) leaf 커버리지(report 축) — TransferTaxResultView:531-620의 7개 카드군과 BundledAllocationCard의 안분표·§163⑨·swap·GB 3-way 표가 PrintSection 밖이라 선택과 무관하게 항상 인쇄된다. 설계(selective-print-6tax.ui.design.md §2.5)가 leaf를 5종으로만 열거한 미구현 범위. 겸용·주식 print 레지스트리의 pdf 채널 0종도 설계상 명시된 미구현.
 - 지방세 감면세액 행 상수 0(DetailedStatementFormulaBuilders.ts:566 「미구현」 자인, 신고서 표 2곳 동일) — 지방세 감면 정책 자체가 미반영.
-- dead 표면 재확인(세액 영향 0): apportionmentMethod(transfer-tax-schema.ts:332, 참조 0건), Zod Phase 1 stub 잔재 4개(unsold_98_5.priceReductionRate·new_99.region·new_99_3.region·unsold_98_3.region), 컴패니언 취득원인 carryover_gift용 UI 미제공 enum, extensionInfo.extensionArea(엔진 소비처 0), 일반건물 파트 감정·매매사례 모드(UI 2옵션만), buildMultiHouseTaxSimulation(프로덕션 소비자 0·§104 축 3번째 재구현), 일반건물 gbLandUnregistered·gbBuildingUnregistered(입력 UI 전무), 증여 결과뷰의 §159 상세·별지10호 미배선.
+- dead 표면 재확인(세액 영향 0): apportionmentMethod(transfer-tax-schema.ts:332, 참조 0건), Zod Phase 1 stub 잔재 4개(unsold_98_5.priceReductionRate·new_99.region·new_99_3.region·unsold_98_3.region), 컴패니언 취득원인 carryover_gift용 UI 미제공 enum, extensionInfo.extensionArea(엔진 소비처 0), 일반건물 파트 감정·매매사례 모드(UI 2옵션만), buildMultiHouseTaxSimulation(프로덕션 소비자 0·§104 축 3번째 재구현 — 처리됨 MHS2612-MS-79), 일반건물 gbLandUnregistered·gbBuildingUnregistered(입력 UI 전무), 증여 결과뷰의 §159 상세·별지10호 미배선.
 - 레거시 long_term_rental(구 §97의3 8년 50%)의 시한·등록일 게이트 부재(transfer-tax-reductions-calc.ts:298-303) — 신규 UI가 생성하지 않고 구버전 마이그레이션 경로로만 존재하며 부칙 존속이 R-1 보류 상태.
 
 

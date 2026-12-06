@@ -7,6 +7,8 @@
  * - CI-3 점프 관문: 앞 단계 차단 오류가 있으면 결과 단계로 건너뛰지 못하고 그 단계로 간다 · 판정 호출 없음
  * - CI-4 이력 자동저장을 부르지 않는다(D4)
  * - CI-5 1주택 메뉴 교차 링크는 입력을 지우지 않는다(`?new=1` 없음)
+ * - CI-10b MHS2612-MS-63 홈 이동이 ⑤에서 난 오류를 비운다 / CI-11 MHS2612-MS-78-M18 결과 화면 홈 이동은 결과·단계를 비운다
+ * - CI-12 MHS2612-MS-62 `?new=1` 재진입은 초기화 전 폼으로 판정을 보내지 않는다
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
@@ -22,6 +24,8 @@ import {
   type OneHouseJudgmentFormData,
 } from "@/lib/stores/one-house-judgment-form.types";
 import { answeredNo } from "./_helpers/phrp-154-10-answer";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { HANDOFF_OWNERSHIP_SHARE_NOTE } from "@/lib/calc/judgment-handoff-remaining";
 
 const push = vi.fn();
 vi.mock("next/navigation", () => ({
@@ -65,6 +69,8 @@ afterEach(() => {
   callHouses.length = 0;
   holds.length = 0;
   autoSaveCalls.length = 0;
+  window.history.replaceState(null, "", "/");
+  push.mockClear();
 });
 
 const GANGNAM = "1168010100";
@@ -236,5 +242,145 @@ describe("CI-9 — 1주택 판정 → 중과 판정 교차 링크", () => {
     useOneHouseJudgmentStore.setState({ formData: form0() });
     render(<OneHouseCalc />);
     expect(screen.getByTestId("one-house-to-surcharge-link").getAttribute("href")).toBe("/calc/multi-house-surcharge");
+  });
+});
+
+describe("CI-10 — 넘기기 안내(MHS2612-MS-49, 계획 anchor 31)", () => {
+  it("결과 단계 CTA 위에 남은 입력(오케스트레이터가 넘긴 값)·지분·시뮬레이션 비전달 안내가 보인다", async () => {
+    stubFetch(false);
+    atResult(form0());
+    render(<Calc />);
+    await flush();
+    expect(screen.queryByTestId("surcharge-calculate-tax")).not.toBeNull();
+    expect(screen.getByTestId("surcharge-to-calculator-remaining").textContent).toContain("소재지 · 취득가액");
+    expect(screen.getByTestId("surcharge-to-calculator-share-note").textContent).toBe(HANDOFF_OWNERSHIP_SHARE_NOTE);
+    expect(screen.queryByTestId("surcharge-to-calculator-simulation-note")).not.toBeNull();
+  });
+
+  it("결과뷰 단독 렌더(onCalculateTax 없음)면 안내가 없다", async () => {
+    stubFetch(false);
+    atResult(form0());
+    const { unmount } = render(<Calc />);
+    await flush();
+    const result = useOneHouseJudgmentStore.getState().surcharge.result!;
+    unmount();
+    render(<MultiHouseSurchargeResultView result={result} formHouses={[]} formRights={[]} sellingStdPrice={undefined} />);
+    expect(screen.queryByTestId("surcharge-to-calculator-remaining")).toBeNull();
+    expect(screen.queryByTestId("surcharge-to-calculator-share-note")).toBeNull();
+    expect(screen.queryByTestId("surcharge-to-calculator-simulation-note")).toBeNull();
+  });
+});
+
+/** 머리줄 「홈으로 이동」 → 확인 대화상자의 「홈으로 이동」 확인. */
+async function confirmHome() {
+  act(() => { fireEvent.click(screen.getAllByRole("button", { name: "홈으로 이동" })[0]); });
+  const dialog = await screen.findByRole("dialog"); // ConfirmDialog는 BaseUI Dialog(role=dialog)
+  const ok = Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "홈으로 이동")!;
+  act(() => { fireEvent.click(ok); });
+  await flush();
+}
+
+describe("CI-10b — 홈 이동 오류 정리(MHS2612-MS-63)", () => {
+  const ERR = "취득가액(실지거래가액)을 입력하세요.";
+  async function toSimulationError() {
+    atResult(form0());
+    render(<Calc />);
+    await flush();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-to-simulation")); });
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-simulate-cta")); });
+    await flush();
+  }
+  it("⑤에서 난 입력 오류가 남은 채 홈으로 가도 재진입한 ① 화면에 그 오류가 없다", async () => {
+    stubFetch(false);
+    await toSimulationError();
+    expect(useOneHouseJudgmentStore.getState().surcharge.error).toBe(ERR);
+    await confirmHome();
+    expect(useOneHouseJudgmentStore.getState().surcharge.error).toBeNull();
+    cleanup();
+    render(<Calc />);
+    expect(screen.queryByText(ERR)).toBeNull();
+  });
+  it("짝 CI-10b′: 시뮬레이션 API 500 오류도 홈 이동 뒤 남지 않는다", async () => {
+    stubFetch(false);
+    atResult(form0());
+    render(<Calc />);
+    await flush();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-to-simulation")); });
+    vi.unstubAllGlobals();
+    stubFetch(false, true);
+    act(() => { fireEvent.change(screen.getByTestId("surcharge-sim-acquisition-price"), { target: { value: "500000000" } }); });
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-simulate-cta")); });
+    await flush();
+    expect(useOneHouseJudgmentStore.getState().surcharge.error).toBe("서버 오류");
+    await confirmHome();
+    expect(useOneHouseJudgmentStore.getState().surcharge.error).toBeNull();
+  });
+  it("음성 짝: 오류 없이 홈으로 가도 결과·단계가 비워지고 재진입한 ①에 오류 배너가 없다", async () => {
+    stubFetch(false);
+    atResult(form0());
+    render(<Calc />);
+    await flush();
+    await confirmHome();
+    const sl = useOneHouseJudgmentStore.getState().surcharge;
+    expect(sl.error).toBeNull();
+    expect(sl.result).toBeNull();
+    expect(sl.currentStep).toBe(0);
+    cleanup();
+    render(<Calc />);
+    expect(screen.queryByText(/입력하세요|서버 오류/)).toBeNull();
+  });
+});
+
+describe("CI-11 — 홈 이동 결과 비우기(MHS2612-MS-78-M18)", () => {
+  it("결과 화면에서 홈 → 확인하면 결과·단계를 비우고 push('/')", async () => {
+    stubFetch(false);
+    atResult(form0());
+    render(<Calc />);
+    await flush();
+    expect(useOneHouseJudgmentStore.getState().surcharge.result).not.toBeNull();
+    push.mockClear();
+    await confirmHome();
+    expect(useOneHouseJudgmentStore.getState().surcharge.result).toBeNull();
+    expect(useOneHouseJudgmentStore.getState().surcharge.currentStep).toBe(0);
+    expect(push).toHaveBeenCalledWith("/");
+  });
+  it("짝: 1단계에서 홈이면 단계·결과를 건드리지 않는다", async () => {
+    stubFetch(false);
+    atResult(form0());
+    const { unmount } = render(<Calc />);
+    await flush();
+    unmount();
+    const held = useOneHouseJudgmentStore.getState().surcharge.result;
+    expect(held).not.toBeNull();
+    // 결과가 남은 채 1단계로 돌아온 상태(isResult=false)
+    useOneHouseJudgmentStore.setState({ surcharge: { ...useOneHouseJudgmentStore.getState().surcharge, currentStep: 1 } });
+    render(<Calc />);
+    push.mockClear();
+    await confirmHome();
+    expect(useOneHouseJudgmentStore.getState().surcharge.currentStep).toBe(1);
+    expect(useOneHouseJudgmentStore.getState().surcharge.result).toBe(held);
+    expect(push).toHaveBeenCalledWith("/");
+  });
+});
+
+describe("CI-12 — ?new=1 재진입 판정 가드(MHS2612-MS-62)", () => {
+  it("결과 단계 + 결과 없음 + ?new=1이면 판정 요청이 나가지 않고 ①로 초기화된다", async () => {
+    stubFetch(false);
+    window.history.replaceState(null, "", "/calc/multi-house-surcharge?new=1");
+    atResult(form0());
+    render(<Calc />);
+    await flush();
+    expect(callHouses).toEqual([]);
+    expect(useOneHouseJudgmentStore.getState().surcharge.currentStep).toBe(0);
+    expect(useOneHouseJudgmentStore.getState().formData.transferDate).toBe("");
+    expect(window.location.search).toBe("");
+  });
+  it("짝 CI-12′: ?new 없이 같은 시드이면 판정 1회 + 결과가 생긴다", async () => {
+    stubFetch(false);
+    atResult(form0());
+    render(<Calc />);
+    await flush();
+    expect(callHouses.length).toBe(1);
+    expect(useOneHouseJudgmentStore.getState().surcharge.result).not.toBeNull();
   });
 });

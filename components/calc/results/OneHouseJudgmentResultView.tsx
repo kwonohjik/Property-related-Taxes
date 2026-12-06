@@ -23,7 +23,7 @@ import { RentalSuccessionEchoNote } from "@/components/calc/results/transfer/Ren
 import { OneHouseRequirementReviewCard } from "@/components/calc/results/OneHouseRequirementReviewCard";
 import { OneHouseContestedIssuesCard } from "@/components/calc/results/OneHouseContestedIssuesCard";
 import { DisclaimerBanner, JUDGMENT_DISCLAIMER } from "@/components/calc/shared/DisclaimerBanner";
-import { HANDOFF_OWNERSHIP_SHARE_NOTE, HANDOFF_REMAINING_INPUTS_SUMMARY } from "@/lib/calc/judgment-handoff-remaining";
+import { JudgmentHandoffNotes } from "./JudgmentHandoffNotes";
 import { OneHousePendingCard, OneHouseUndeterminedCard, type PendingItem } from "@/components/calc/results/OneHouseJudgmentFollowUpCards";
 import type { OneHouseExemptionResponse } from "@/app/api/calc/one-house-exemption/route";
 import { oneHouseVerdictOf } from "@/lib/calc/one-house-judgment-verdict";
@@ -494,15 +494,7 @@ export function OneHouseJudgmentResultView({ result, onCalculateTax, transferDat
             결과를 복사하지 않고 <b>같은 엔진으로 다시 판정</b>하므로, 계산기에서 양도일·양도가액을
             바꾸면 판정도 그에 맞게 바뀝니다.
           </p>
-          {/* 2026-11 리뷰 I-15 — 계산기 ⑧이 실제로 막는 값(실측). 필요경비·청산금은 ⑧ 필수가 아니다. */}
-          <p className="text-sm text-muted-foreground" data-testid="one-house-to-calculator-remaining">
-            세액을 내려면 계산기에서 다음 값을 더 입력해야 합니다(이 화면은 묻지 않습니다):{" "}
-            <b>{remainingInputs ? remainingInputs.join(" · ") : HANDOFF_REMAINING_INPUTS_SUMMARY}</b>. 필요경비는 있으면 입력하세요.
-          </p>
-          {/* D-49 — 넘기면 지분율이 100%가 된다(⑧이 막지 않는 값이라 따로 확인 안내). */}
-          <p className="text-sm text-muted-foreground" data-testid="one-house-to-calculator-share-note">
-            {HANDOFF_OWNERSHIP_SHARE_NOTE}
-          </p>
+          <JudgmentHandoffNotes testIdPrefix="one-house-to-calculator" remainingInputs={remainingInputs} />
           {/* D-56 — 판정 메뉴가 다루지 않는 물건(겸용 · 배율 초과 부수토지)은 계산기에서 그 사실을 넣어야 한다. 범위는 넓히지 않는다. */}
           <p className="text-sm text-muted-foreground" data-testid="one-house-to-calculator-scope-note">
             {JUDGMENT_HOUSING_SCOPE_HINT}

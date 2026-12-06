@@ -85,6 +85,7 @@ export function InheritanceTaxResultView({
   installmentFamilyBusiness = false,
   installmentFbMode = "straight20",
   installmentFutureRate = "3.1",
+  installmentPermitDate = "",
   installmentElect2020 = false,
   installmentOptOut2023 = false,
   splitPaymentEnabled = false,
@@ -667,6 +668,7 @@ export function InheritanceTaxResultView({
           familyBusiness={installmentFamilyBusiness}
           fbMode={installmentFbMode}
           futureRate={installmentFutureRate}
+          permitDate={installmentPermitDate}
           surchargeElections={{
             elect2020Amendment: installmentElect2020,
             optOut2023Split: installmentOptOut2023,

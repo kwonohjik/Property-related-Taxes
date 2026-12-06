@@ -30,6 +30,7 @@ import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store
 import type { StockAcqTradeVenue, StockRelatedKind } from "@/lib/stores/calc-wizard-stock-related-party";
 import { evaluateStockRelatedPartyForm, staticStructureIssue } from "@/lib/calc/stock-related-party-price-form";
 import { stockAsksAcqTradeVenue } from "@/lib/calc/stock-transfer-tax-api-related-party";
+import { stockAsksAcqWholeSold } from "@/lib/calc/stock-transfer-tax-api-related-party";
 import { STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE } from "@/lib/calc/stock-related-party-price-scope";
 import { STOCK_RELATED_PARTY_STRUCTURE_MESSAGES } from "@/lib/calc/stock-related-party-price-scope";
 import { relatedPartySaleAsksDisposition } from "@/lib/calc/related-party-price-scope";
@@ -136,6 +137,10 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
   // 평가가 장소를 막지 않을 때만 연다 — 다자간매매체결회사는 취득일(2026.2.27.)에 따라 달라 ⑧·⑫와 같은 평가 결과를 따른다
   const venueOpen = !asksVenue || (!!form.acqTradeVenue && !(view.evaluation?.issues ?? []).some((i) => i.path === "rpAcqVenue"));
   const venueIssue = form.acqTradeVenue ? issueMessage("rpAcqVenue") : undefined; // 미선택은 ⑧이 막는다 — 고르기 전에는 빨간 글씨를 띄우지 않는다
+  // 전량 양도 여부 — §35 경로 취득측만(상증법 §43② 거래 단위). 「예」일 때만 나머지 칸을 연다(「아니오」는 수동 영 §163⑩1호 칸으로 안내)
+  const asksWholeSold = !isSale && stockAsksAcqWholeSold(form);
+  const wholeSoldOpen = !asksWholeSold || form.acqWholeSold === "yes";
+  const wholeSoldIssue = form.acqWholeSold ? issueMessage("rpAcqWholeSold") : undefined; // 미선택은 ⑧이 막는다
 
   return (
     <div data-testid={`rp-${side}-block`}>
@@ -216,7 +221,34 @@ export function RelatedPartyPriceBlock({ side, form, onChange, isMultiFiling = f
           </FieldCard>
         )}
 
-        {kind !== "none" && !structure && venueOpen && (
+        {kind !== "none" && !structure && venueOpen && asksWholeSold && (
+          <FieldCard
+            label="이 거래로 취득한 주식을 이번에 모두 양도합니까?"
+            required
+            hint="상증법 §35 증여재산가액은 그 거래 전체로 계산합니다(상증법 §43②). 일부만 양도하면 자동으로 더하지 않습니다."
+          >
+            <RadioCardGroup
+              name="rp-purchase-whole-sold"
+              value={form.acqWholeSold}
+              onChange={(v) => onChange({ acqWholeSold: v })}
+              tone={tone}
+              layout="inline"
+              options={[
+                { value: "yes", label: "예 — 모두 양도" },
+                { value: "no", label: "아니오 — 일부만 양도" },
+              ]}
+              data-field="rpAcqWholeSold"
+              data-testid="rp-purchase-whole-sold"
+            />
+            {wholeSoldIssue && (
+              <p className="mt-2 text-xs text-rose-700 dark:text-rose-300" data-testid="rp-purchase-whole-sold-error">
+                {wholeSoldIssue}
+              </p>
+            )}
+          </FieldCard>
+        )}
+
+        {kind !== "none" && !structure && venueOpen && wholeSoldOpen && (
           <>
             <CurrencyInput
               label={kind === "related_corp" && !isSale ? "시가 (선택)" : "시가"}

@@ -23,7 +23,8 @@ import { TRANSFER } from "../legal-codes/transfer";
 import {
   DEMOLISHED_BEFORE_BALANCE_UNMET_ID,
   DEMOLISHED_BEFORE_BALANCE_UNVERIFIED_ID,
-  isBalanceDateStatusContract,
+  DEMOLISHED_HOUSE_SALE_DECISIONS,
+  isDemolishedLandSale,
 } from "../data/demolished-before-balance-era";
 import { revokeOneHouseExemption } from "./revoke-exemption";
 import { deriveLegalBasis } from "./legal-basis";
@@ -36,9 +37,8 @@ export function applyDemolishedBeforeBalanceVerdict(
   input: TransferTaxInput,
   isRightSale: boolean,
 ): OneHouseJudgment {
-  const d = input.demolishedBeforeBalance;
-  if (!d || isRightSale || input.propertyType !== "housing") return judgment;
-  if (!isBalanceDateStatusContract(d.contractDate)) return judgment;
+  // MHS2612-MS-01 — 중과 판정·⑤ 시뮬레이션과 같은 술어(`isDemolishedLandSale`)
+  if (isRightSale || !isDemolishedLandSale(input)) return judgment;
   // 주택으로 봤을 때 비과세·부분과세가 나오는 경우에만 — 다른 사유로 이미 과세인 주택에는 붙이지 않는다.
   if (!judgment.isExempt && !judgment.isPartialExempt) {
     /*
@@ -64,9 +64,7 @@ export function applyDemolishedBeforeBalanceVerdict(
         id: DEMOLISHED_BEFORE_BALANCE_UNVERIFIED_ID,
         reason:
           "잔금청산 전 멸실 특약 양도는 원칙적으로 토지 양도로 판정했습니다. 다만 사실관계에 따라 주택 양도로 본 결정이 있어 확인이 필요합니다 — " +
-          "대법원 1994.9.13. 선고 94누125 판결(구법: 계약 당시 비과세 요건을 갖추고 매수자의 필요로 철거했으면 비과세), " +
-          "조세심판원 조심2024중1920(2024.6.11.: 중도금까지 대금의 92.7%를 받은 뒤 멸실해 주택 양도로 봄), " +
-          "조심2025서3871(2026.3.11.: 계약금 20%만 받은 상태에서 멸실하고 재작성한 계약서의 목적물이 토지여서 과세).",
+          DEMOLISHED_HOUSE_SALE_DECISIONS,
       },
     ],
   };

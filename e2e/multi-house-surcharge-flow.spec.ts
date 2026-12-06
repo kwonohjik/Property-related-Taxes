@@ -108,6 +108,25 @@ test.describe("다주택 중과 판정 — 흐름", () => {
     await expect(page.getByTestId("surcharge-sim-a-rate-sub")).toHaveText("가산 30%p 포함");
   });
 
+  // MHS2612-MS-26
+  test("MHF-4b 공동명의 50% — ⑤ 본문에 simulation.ownershipRatio가 실리고 지분 양도가액 줄 · 계산기와 같은 A·B가 나온다", async ({ page }) => {
+    test.setTimeout(90_000);
+    const base = seedForm().state.formData.assets[0];
+    await gotoResult(page, {
+      assets: [{ ...base, ownershipRemainderThirdParty: "yes", ownershipNumerator: "50", ownershipDenominator: "100" }],
+    });
+    await page.getByTestId("surcharge-to-simulation").click();
+    await expect(page.getByTestId("surcharge-sim-share-transfer-price")).toContainText("500,000,000");
+    await page.getByTestId("surcharge-sim-acquisition-price").fill("500000000");
+    await page.getByTestId("surcharge-sim-expenses").fill("10000000");
+    const req = page.waitForRequest((r) => r.url().includes("/api/calc/multi-house-surcharge-judgment"));
+    await page.getByTestId("surcharge-simulate-cta").click();
+    expect((await req).postDataJSON().simulation).toEqual({ acquisitionPrice: 500_000_000, expenses: 10_000_000, ownershipRatio: 0.5 });
+    // 같은 사실을 양도세 계산기에 넣은 totalTax(anchor S-11)
+    await expect(page.getByTestId("surcharge-sim-a-total")).toHaveText("160,050,000");
+    await expect(page.getByTestId("surcharge-sim-b-total")).toHaveText("67,735,800");
+  });
+
   test("MHF-5 홈 카드는 새 건으로 연다 — 남아 있던 입력을 비운다(D5)", async ({ page }) => {
     test.setTimeout(90_000);
     await gotoResult(page);

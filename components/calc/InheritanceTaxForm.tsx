@@ -516,6 +516,7 @@ export function InheritanceTaxForm() {
           installmentFamilyBusiness={form.installmentFamilyBusiness}
           installmentFbMode={form.installmentFbMode}
           installmentFutureRate={form.installmentFutureRate}
+          installmentPermitDate={form.installmentPermitDate}
           installmentElect2020={form.installmentElect2020}
           installmentOptOut2023={form.installmentOptOut2023}
           splitPaymentEnabled={form.splitPaymentEnabled}

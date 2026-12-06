@@ -15,8 +15,7 @@
 
 import { VALUATION } from "./legal-codes";
 import { applyRateFraction } from "./tax-utils";
-import { pvAt3pct } from "./valuation-annuity-core";
-import { parseISO } from "./utc-date";
+import { pvAt3pct, trustSurrenderInForce } from "./valuation-annuity-core";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import type {
   EstateItem,
@@ -26,13 +25,6 @@ import type {
 
 /** 상증칙 §19의2① 이자율 = 연 1,000분의 30 (수익률 미확정 시 §19의2② 원본×30/1000도 동일) */
 const TRUST_RATE = { numer: 30, denom: 1000 } as const;
-
-/**
- * §61① 단서(철회·해지·취소 일시금) 적용 시작 — 대통령령 제29533호(2019.2.12.) 부칙 제10조:
- * 「제61조 … 개정규정은 이 영 시행 이후 상속이 개시되거나 증여받는 분을 평가하는 경우부터 적용」.
- * 평가기준일 미주입(직접 호출)이면 단서를 적용한다(현행).
- */
-const SURRENDER_PROVISO_START = parseISO("2019-02-12");
 
 /** 결정 B 경량 — 신탁재산 구성 항목 평가액 합 = 평가기준일 현재 신탁재산 가액(§61①·법 §60~65) */
 function sumTrustAssets(item: EstateItem): number {
@@ -87,8 +79,8 @@ export function evaluateTrustBenefit(item: EstateItem): PropertyValuationResult 
         ? Math.max(0, principal - incomeRight) // 2호가목 원본권 = 신탁재산 − 수익권
         : principal; // 1호 동일수익자 = 신탁재산 가액 (수익권 PV 미가산)
 
-  const vd = item.trustValuationDate;
-  const provisoInForce = vd == null || (vd instanceof Date ? vd : parseISO(vd)) >= SURRENDER_PROVISO_START;
+  // §61① 단서는 2019.2.12. 이후 상속개시·증여분부터(대통령령 제29533호 부칙 제10조) — valuation-annuity-core
+  const provisoInForce = trustSurrenderInForce(item.trustValuationDate);
   const surrenderInput = Math.max(0, item.trustSurrenderValue ?? 0);
   const surrenderBlockedByEra = !provisoInForce && surrenderInput > 0;
   const surrender = provisoInForce ? surrenderInput : 0;

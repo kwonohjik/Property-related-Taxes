@@ -72,12 +72,12 @@ describe("연부연납 일정표 — 일반 상속 (§68①·§72)", () => {
     expect(findRow(r.rows, 2)!.surcharge).toBe(7_200_000);
     // 회차3: 300M × 1.8% = 5,400,000 (사례 일치)
     expect(findRow(r.rows, 3)!.surcharge).toBe(5_400_000);
-    // 회차4: 200M × 366/365 × 1.8% = 3,609,863 (2028 윤년 — 366일)
-    expect(findRow(r.rows, 4)!.surcharge).toBe(3_609_863);
+    // 회차4: 200M × 366/365 × 1.8% = 3,609,863 → 10원 미만 버림(국고금 관리법 §47①) (2028 윤년 — 366일)
+    expect(findRow(r.rows, 4)!.surcharge).toBe(3_609_860);
     // 회차5: 100M × 1.8% = 1,800,000 (사례 일치)
     expect(findRow(r.rows, 5)!.surcharge).toBe(1_800_000);
     expect(r.totalSurcharge).toBe(
-      9_000_000 + 7_200_000 + 5_400_000 + 3_609_863 + 1_800_000,
+      9_000_000 + 7_200_000 + 5_400_000 + 3_609_860 + 1_800_000,
     );
   });
 

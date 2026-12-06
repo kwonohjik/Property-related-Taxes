@@ -81,6 +81,11 @@ export interface InstallmentScheduleInput {
   finalTax: number;
   /** 상속개시일 — §71② 기간 상한 시기 구분 (부칙 제18591호 제2조) */
   inheritanceStartDate: Date;
+  /**
+   * 연부연납 허가일 — 회차 1.. 납부기한 = 허가일부터 매년(§71②). 미입력이면 신고기한을 허가일로 본다
+   * (신고기한에 신청하고 국세징수법 §18①1~4호 담보를 제공하면 신청일에 허가 의제, §71① 후단).
+   */
+  permitDate?: Date;
   /** 신고·납부기한 = 상속개시일이 속하는 달의 말일부터 6개월 (§67①, 해외 9개월) */
   filingDeadline: Date;
   /** 사용자 희망 연부연납 기간(년) — 일반분 상한(≤10) 적용 */
@@ -159,6 +164,7 @@ type SurchargeMethod = "application_date" | "payment_date" | "split";
 
 function surchargeMethodFor(
   applicationDate: Date,
+  permitDate: Date,
   dueDate: Date,
   elections: SurchargeElections,
 ): SurchargeMethod {
@@ -172,7 +178,9 @@ function surchargeMethodFor(
   }
   if (due < SURCHARGE_SPLIT_RULE_START) return "payment_date";
   // 부칙 제9조②: 2023.2.28. 전 허가받은 자는 §69② 적용 안 함을 선택할 수 있다.
-  if (app < SURCHARGE_SPLIT_RULE_START && elections.optOut2023Split) return "payment_date";
+  if (permitDate.getTime() < SURCHARGE_SPLIT_RULE_START && elections.optOut2023Split) {
+    return "payment_date";
+  }
   return "split";
 }
 
@@ -183,6 +191,7 @@ function surchargeMethodFor(
  * - split: 가산율 변경일·today 경계로 나눠 안분. 변경일 당일부터 새 율(§69② 「변경 전의 기간」).
  *   과거 구간은 고시 연혁율, today 이후 구간은 미래 입력율.
  * - 분모 365 고정 (§72 산식 ×1/365)
+ * - 10원 미만 끝수 버림 (국고금 관리법 §47①)
  */
 function calcSurcharge(
   base: number,
@@ -236,13 +245,16 @@ function calcSurcharge(
     const ratePerScale = BigInt(Math.round(rate * Number(SCALE)));
     accNumerator += BigInt(base) * BigInt(days) * ratePerScale;
   }
-  return Number(accNumerator / (365n * SCALE));
+  // 국고금 관리법 §47①: 국고금 수입에서 10원 미만 끝수는 계산하지 않는다(회분별 가산금).
+  return Number((accNumerator / (365n * SCALE) / 10n) * 10n);
 }
 
 /**
  * 한 세그먼트의 회차별 원금·base 생성.
  * @param segTax     세그먼트 대상금액
  * @param years      연부연납 기간(N) — 회차 0..N (총 N+1회)
+ * @param permitDate 연부연납 허가일 — 회차 k(≥1) 납부기한 = 허가일부터 k년(§71② 「허가일부터 N년」).
+ *   회차0은 신고기한 즉납, 회차1 가산금 기산은 신고기한 다음 날(§72 1호).
  * @param graceYears 거치 기간(가업 모드 B). 0이면 균등.
  *   >0이면 §71②1가·§68①1호: 거치 회차 0..graceYears-1 원금 0(가산금만),
  *   "허가 후 graceYears년이 되는 날"(회차 graceYears)부터 원금 분할.
@@ -254,9 +266,12 @@ function buildSegment(
   segTax: number,
   years: number,
   filingDeadline: Date,
+  permitDate: Date,
   graceYears: number,
 ): SegmentInstallment[] {
   const rows: SegmentInstallment[] = [];
+  const dueOf = (k: number) => (k === 0 ? filingDeadline : addYears(permitDate, k));
+  const prevDueOf = (k: number) => (k <= 1 ? filingDeadline : addYears(permitDate, k - 1));
   const deferredTotal = segTax; // 가산금 base 기준은 허가 총세액(= segTax). 회차0 원금은 별도 차감.
 
   if (graceYears <= 0) {
@@ -266,9 +281,9 @@ function buildSegment(
     const per0 = per; // 회차0(신고기한 즉납)
     const deferred = segTax - per0; // §72 허가 총세액
     for (let k = 0; k <= years; k++) {
-      const dueDate = addYears(filingDeadline, k);
+      const dueDate = dueOf(k);
       const principal = k < years ? per : segTax - per * years; // 마지막 잔액 흡수
-      const prevDue = k <= 1 ? filingDeadline : addYears(filingDeadline, k - 1);
+      const prevDue = prevDueOf(k);
       // base: 회차0 가산금 없음. 회차1 = deferred 전액. 이후 = deferred − 직전회까지 납부 분할세액
       const base = k === 0 ? 0 : deferred - paidAfterDeadline;
       rows.push({ installmentNo: k, dueDate, principal, base, prevDue });
@@ -285,8 +300,8 @@ function buildSegment(
   const per = principalCount > 0 ? Math.floor(segTax / principalCount) : segTax;
   let paid = 0;
   for (let k = 0; k <= years; k++) {
-    const dueDate = addYears(filingDeadline, k);
-    const prevDue = k <= 1 ? filingDeadline : addYears(filingDeadline, k - 1);
+    const dueDate = dueOf(k);
+    const prevDue = prevDueOf(k);
     let principal = 0;
     if (k >= graceYears) {
       // 거치 후 첫 원금 회차(k=graceYears)부터. 마지막 회차(k=years)는 잔액 흡수.
@@ -322,7 +337,7 @@ function surchargeMethodNotes(applicationDate: Date, elections: SurchargeElectio
     );
     return notes;
   }
-  notes.push("연부연납 신청일·허가일을 신고기한으로 보고 가산율 적용 방법을 정했습니다.");
+  notes.push("연부연납 신청일을 신고기한으로 보고 가산율 적용 방법을 정했습니다.");
   if (app < SURCHARGE_PAYMENT_DATE_RULE_START && !elections.elect2020Amendment) {
     notes.push(
       "2020. 2. 11. 전 신청 — 모든 회차에 연부연납 신청일 현재 가산율을 적용했습니다(2016. 2. 5. 시행 상증령 §69, 그 전 상속분은 조심2017서2859 합동회의). 2023. 2. 28. 이후 납부분에 상증령 §69②가 함께 적용되는지는 확인이 필요합니다.",
@@ -360,6 +375,7 @@ export function calcInstallmentSchedule(
     surchargeElections = {},
     today,
   } = input;
+  const permitDate = input.permitDate ?? filingDeadline;
 
   const notes: string[] = [];
   const eligible = isInstallmentEligible(finalTax);
@@ -439,13 +455,13 @@ export function calcInstallmentSchedule(
   }
 
   // ── 세그먼트별 일정 생성 ──────────────────────────────────────────
-  const generalSeg = buildSegment(generalTax, generalAppliedYears, filingDeadline, 0);
+  const generalSeg = buildSegment(generalTax, generalAppliedYears, filingDeadline, permitDate, 0);
 
   let fbSeg: SegmentInstallment[] = [];
   if (fbTax > 0) {
     const grace =
       familyBusiness?.mode === "grace10" ? FB_INSTALLMENT_GRACE_YEARS : 0;
-    fbSeg = buildSegment(fbTax, FB_INSTALLMENT_MAX_YEARS, filingDeadline, grace);
+    fbSeg = buildSegment(fbTax, FB_INSTALLMENT_MAX_YEARS, filingDeadline, permitDate, grace);
     if (grace > 0) {
       notes.push(
         "가업상속 10년 거치 방식 — 거치기간(1~10년차) 가산금은 매년 이자 납부 기준으로 계상했습니다. §72 본문(처음 분할납부세액에 신고기한~첫 납부 일수 합산) 문리해석과 다를 수 있어 세무사 확인을 권장합니다.",
@@ -486,7 +502,7 @@ export function calcInstallmentSchedule(
         seg.dueDate,
         today,
         futureSurchargeRate,
-        surchargeMethodFor(filingDeadline, seg.dueDate, surchargeElections),
+        surchargeMethodFor(filingDeadline, permitDate, seg.dueDate, surchargeElections),
         filingDeadline,
       );
     const gSur = g ? surchargeOf(g) : 0;
@@ -535,6 +551,11 @@ export function calcInstallmentSchedule(
     ((generalSeg.find((s) => s.installmentNo === 0)?.principal ?? 0) +
       (fbSeg.find((s) => s.installmentNo === 0)?.principal ?? 0));
 
+  notes.push(
+    input.permitDate
+      ? "2회차부터 납부기한은 허가일부터 매년, 1회차 가산금은 신고기한 다음 날부터 계산했습니다(상증법 §71②·§72 1호)."
+      : "허가일 미입력 — 신고기한에 허가(담보 제공 시 신청일 허가 의제, 상증법 §71① 후단)된 것으로 보고 납부기한을 정했습니다. 허가일이 늦으면 1회차 가산금이 늘어납니다.",
+  );
   notes.push(...surchargeMethodNotes(filingDeadline, surchargeElections));
 
   if (futureSurchargeRate !== CURRENT_SURCHARGE_RATE) {

@@ -13,6 +13,7 @@
  *   TC-4: 평가 기간 — 평가기준일 2022.2.5. → 2022.1.5. ~ 2022.3.4. (59일) 안내 + 입력 일수 불일치 경고 (교재 문1·문2)
  *   TC-5: 미리보기 = 엔진 산식 — 100원 × 0.57개 → 57원 (부동소수 곱이면 56)
  *   TC-6: 2022.1.1. 전 평가기준일 · 시계열 · 고시사업장 → 서버 평가방법 「시가」(상증법 §60①) + 결과 화면 안내
+ *   TC-7: 카드 「예상 평가 우선순위 → 적용 방법」 = 엔진 평가방법 (2026 → 가상자산 법정평가 · 종전 「보충적 평가」)
  *
  * 정책: [[feedback_browser_verify_with_playwright]] · [[feedback_e2e_gift_modal_chip_switch_selectors]]
  */
@@ -161,5 +162,22 @@ test.describe("§60² 가상자산 평가 UI — EstateBodyCryptoAsset", () => {
     await expect(
       page.getByText("평가기준일이 2022.1.1. 전 — 가상자산 평가 규정(상증법 §65②·상증령 §60②) 적용 전이라 평가기준일 현재의 시가(상증법 §60①)로 봅니다.").first(),
     ).toBeVisible();
+  });
+
+  test("TC-7: 카드 고급 패널 「적용 방법」 = 가상자산 법정평가 (보충적 평가 아님)", async ({ page }) => {
+    await gotoInheritanceStep1(page, "2026");
+    await addCryptoCardAndOpen(page);
+
+    const dialog = page.getByTestId("estate-edit-dialog");
+    await dialog.getByRole("radio", { name: /일평균가액 시계열/ }).click();
+    await dialog.getByTestId(/crypto-daily-add-/).click();
+    await dialog.getByTestId(/crypto-daily-price-.*-0$/).fill("50000000");
+    await dialog.getByTestId(/crypto-quantity-/).fill("2");
+
+    await dialog.getByTestId(/estate-advanced-panel-toggle-/).click();
+    const panel = dialog.getByTestId(/^estate-advanced-panel-(?!toggle)/);
+    await expect(panel.getByText("적용 방법")).toBeVisible();
+    await expect(panel.getByText("가상자산 법정평가")).toBeVisible();
+    await expect(panel.getByText("보충적 평가")).toHaveCount(0);
   });
 });

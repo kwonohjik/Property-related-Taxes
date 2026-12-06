@@ -39,6 +39,29 @@ export function pvAtRate(amount: number, n: number, rate: AnnualRate): number {
   return Number((BigInt(amount) * d ** BigInt(e)) / (d + BigInt(rate.numer)) ** BigInt(e));
 }
 
+/**
+ * 신탁(§61·§33) 시기 경계 — 모두 「시행 이후 상속이 개시되거나 증여받는 분부터」(평가기준일 기준).
+ * - 2017.3.10.: 상증칙 §19의2① §61 계산식 이자율 1,000분의 30 신설(부칙 <제605호> 제2조).
+ *   그 전 시행본(2016.12.27.)에는 §61 계산식 이자율 규정이 없다.
+ * - 2019.2.12.: 상증령 §61① 본문 단서(철회·해지·취소 일시금) 신설(대통령령 <제29533호> 부칙 제10조).
+ * §62 정기금은 property-valuation-periodic.ts의 시기 상수(PERIODIC_*)를 쓴다.
+ */
+export const TRUST_RATE_START = "2017-03-10";
+export const TRUST_SURRENDER_START = "2019-02-12";
+
+const toUtcDate = (d: Date | string): Date => (d instanceof Date ? d : parseISO(d));
+
+/** §61 계산식 이자율 — 2017.3.10. 전은 규정 없음(null). 평가기준일 미주입(직접 호출)은 현행 3%. */
+export function trustRateAt(valuationDate?: Date | string): AnnualRate | null {
+  if (valuationDate == null) return { numer: 30, denom: 1000 };
+  return toUtcDate(valuationDate) >= toUtcDate(TRUST_RATE_START) ? { numer: 30, denom: 1000 } : null;
+}
+
+/** §61① 본문 단서(일시금 비교) 적용 여부 — 평가기준일 미주입(직접 호출)은 현행대로 적용 */
+export function trustSurrenderInForce(valuationDate?: Date | string): boolean {
+  return valuationDate == null || toUtcDate(valuationDate) >= toUtcDate(TRUST_SURRENDER_START);
+}
+
 export type AnnuityKind = "finite" | "perpetual" | "lifetime";
 
 export interface ResolveAnnuityYearsInput {

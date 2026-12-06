@@ -100,12 +100,12 @@ const ACQ_BASE = { ...BASE, perShareTransferPrice: 800_000 };
 /** 조정 입력만 — 다른 기준 입력(상장·환산·K-OTC 등)에 덧입힐 때 쓴다 */
 const RP_X = { rpSaleCounterparty: "related_corp", rpSaleMarketValue: 300_000_000, rpSaleCorpDisposition: "yes" };
 const RP_Y = { rpSaleCounterparty: "related_person", rpSaleMarketValue: 500_000_000 };
-const RP_C = { rpAcqCounterparty: "related_person", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" };
+const RP_C = { rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" };
 const X = { ...BASE, ...RP_X };
 const Y = { ...BASE, perShareTransferPrice: 1_000_000, ...RP_Y };
 const B = { ...BASE, rpSaleCounterparty: "unrelated", rpSaleMarketValue: 100_000_000, rpSaleJustifiableReason: "none" };
 const C = { ...ACQ_BASE, ...RP_C };
-const D = { ...ACQ_BASE, rpAcqCounterparty: "unrelated", rpAcqMarketValue: 500_000_000, rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" };
+const D = { ...ACQ_BASE, rpAcqCounterparty: "unrelated", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" };
 
 describe("교재 문제 03 — 주식 route층 A-S1~A-S5 (세액은 PR-0 probe 실측)", () => {
   it("A-S1 X 특수관계법인(소득처분 있음): 양도가액 5억 → 시가 3억 · 산출세액 79,500,000 → 39,500,000", async () => {
@@ -233,7 +233,7 @@ describe("A-S12 입력 방식 — 총액이든 1주당이든 총액에서 증여
   });
   it("취득가액 합계 직접 입력도 가산", async () => {
     const total = { ...ACQ_BASE, acquisitionActualInputMode: "total", acquisitionTotalPrice: 100_000_000, perShareAcquisitionPrice: undefined };
-    const r = await ok({ ...total, rpAcqCounterparty: "related_person", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" });
+    const r = await ok({ ...total, rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" });
     expect(r.acquisitionPrice).toBe(350_000_000);
   });
   it("1주당 단가가 총액을 나누어 떨어지지 않아도 총액에서 뺀다 — 3주 · 1주당 333,333,333(총 999,999,999) · 시가 5억 → 양도가액 649,999,999", async () => {
@@ -291,12 +291,12 @@ describe("연혁 게이트 — 양도측 2017.1.1. · 취득측 2016.1.1.", () =
 describe("⑫ 필수 입력 — 자동 채움 없음", () => {
   it("상대방을 골랐는데 시가 없음 → 400", async () => {
     await rejected({ ...BASE, rpSaleCounterparty: "related_person" }, "rpSaleMarketValue");
-    await rejected({ ...ACQ_BASE, rpAcqCounterparty: "related_person", rpAcqGiftTaxed: "yes" }, "rpAcqMarketValue");
+    await rejected({ ...ACQ_BASE, rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes", rpAcqGiftTaxed: "yes" }, "rpAcqMarketValue");
   });
   it("비특수관계인인데 정당한 사유 미선택 → 400 / 특수관계법인인데 소득처분 미선택 → 400 / 취득측 증여세 과세 여부 미선택 → 400", async () => {
     await rejected({ ...BASE, rpSaleCounterparty: "unrelated", rpSaleMarketValue: 100_000_000 }, "rpSaleJustifiableReason");
     await rejected({ ...BASE, rpSaleCounterparty: "related_corp", rpSaleMarketValue: 300_000_000 }, "rpSaleCorpDisposition");
-    await rejected({ ...ACQ_BASE, rpAcqCounterparty: "related_person", rpAcqMarketValue: 500_000_000 }, "rpAcqGiftTaxed");
+    await rejected({ ...ACQ_BASE, rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000 }, "rpAcqGiftTaxed");
   });
   it("특수관계법인에 시가 이하로 양도 → 400(§101①)", async () => {
     await rejected({ ...BASE, rpSaleCounterparty: "related_corp", rpSaleMarketValue: 600_000_000, rpSaleCorpDisposition: "yes" }, "rpSaleCounterparty");
@@ -353,7 +353,7 @@ describe("A-S7~A-S9 · 구조 차단 — 조용히 무시하지 않는다(⑫ 40
       expect(r.relatedPartyPriceAdjustment.acqVenue).toBeUndefined();
     }
     await rejected({ ...LISTED, ...RP_C, rpAcqVenue: "regular" }, "rpAcqVenue", "정규장");
-    await rejected({ ...LISTED, ...RP_C, rpAcqCounterparty: "unrelated_corp", rpAcqJustifiableReason: "none", rpAcqVenue: "regular" }, "rpAcqVenue", "정규장");
+    await rejected({ ...LISTED, ...RP_C, rpAcqCounterparty: "unrelated_corp", rpAcqWholeSold: "yes", rpAcqJustifiableReason: "none", rpAcqVenue: "regular" }, "rpAcqVenue", "정규장");
   });
   it("A-S7e 특수관계법인 양도(법 §96③1호) — 상장 정규장 양도여도 200: 대가 5억·시가 3억·소득처분 있음 → 양도가액 3억(교재 X) · 같은 조건 개인 특수관계는 400 유지", async () => {
     const r = await ok({ ...LISTED, ...RP_X });

@@ -25,6 +25,7 @@ import { Step3 } from "./steps/Step3";
 import { Step4 } from "./steps/Step4";
 import { useOneHouseJudgmentStore } from "@/lib/stores/one-house-judgment-store";
 import { useResetOnNewParam } from "@/lib/hooks/use-reset-on-new-param";
+import { hasNewParam } from "@/lib/hooks/use-reset-on-new-param";
 import { useAutoSaveCalculation } from "@/lib/storage/use-auto-save-calculation";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
 import { callOneHouseExemptionAPI } from "@/lib/calc/one-house-exemption-api";
@@ -178,6 +179,8 @@ export default function OneHouseJudgmentCalculator({ aiExtractEnabled = false }:
   }, [currentStep, setError, setStep]);
 
   const handleJudge = useCallback(async () => {
+    // MHS2612-MS-62 — `?new=1` 재진입 중에는 초기화 전 폼으로 판정하지 않는다(부모 reset effect가 곧 ①로 보낸다). 관문보다 앞.
+    if (hasNewParam()) return;
     /*
       🔴 **마지막 관문.** ④에 어떤 경로로 도달했든 판정 불가 입력으로는 판정하지 않는다.
          점프 관문(`onStepClick`)만 두면 경로를 하나 놓칠 때마다 구멍이 다시 생긴다 —

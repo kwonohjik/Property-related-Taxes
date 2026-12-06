@@ -15,6 +15,7 @@
 import { GIFT } from "../legal-codes";
 import { applyRateFraction } from "../tax-utils";
 import { getLifeExpectancyFloor } from "../data/life-expectancy-2023";
+import { trustSurrenderInForce } from "../valuation-annuity-core";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, TrustBenefitInput } from "./types";
 
@@ -99,9 +100,14 @@ export function calcTrustBenefit(input: TrustBenefitInput): DeemedGiftResult {
   }
 
   const total = subGifts.reduce((s, g) => s + g.value, 0);
-  // §61① 단서 — 전체 해지 일시금 > 합계 → 일시금 (권리별 아님)
-  const surrenderApplied = (surrenderValue ?? 0) > total;
-  const deemedGiftValue = Math.max(total, surrenderValue ?? 0);
+  // §61① 단서 — 전체 해지 일시금 > 합계 → 일시금 (권리별 아님).
+  // 단서는 2019.2.12. 이후 증여분을 평가하는 경우부터(대통령령 제29533호 부칙 제10조) — 대상 권리의 증여시기가
+  // 하나라도 그 전이면 적용하지 않는다(날짜 미입력=직접 호출은 현행대로 적용).
+  const provisoInForce = subGifts.every((g) => trustSurrenderInForce(g.giftDate));
+  const surrenderEraSkipped = !provisoInForce && (surrenderValue ?? 0) > 0;
+  const surrender = provisoInForce ? (surrenderValue ?? 0) : 0;
+  const surrenderApplied = surrender > total;
+  const deemedGiftValue = Math.max(total, surrender);
 
   const breakdown: CalculationStep[] = [
     { label: "신탁재산(원본) 가액", amount: principal, lawRef: GIFT.TRUST_BENEFIT },
@@ -136,7 +142,11 @@ export function calcTrustBenefit(input: TrustBenefitInput): DeemedGiftResult {
     label: "증여재산가액",
     amount: deemedGiftValue,
     lawRef: GIFT.TRUST_BENEFIT,
-    note: surrenderApplied ? "해지일시금 적용" : undefined,
+    note: surrenderApplied
+      ? "해지일시금 적용"
+      : surrenderEraSkipped
+        ? "증여시기가 2019.2.12. 전이라 해지·철회·취소 일시금 비교(§61① 단서) 미적용 — 대통령령 제29533호 부칙 제10조"
+        : undefined,
   });
 
   return {
@@ -150,6 +160,7 @@ export function calcTrustBenefit(input: TrustBenefitInput): DeemedGiftResult {
       incomeRight,
       principalIncluded: beneficiaryType !== "diff_income",
       surrenderApplied,
+      surrenderEraSkipped,
     },
     subGifts: surrenderApplied ? undefined : subGifts, // 일시금 대체 시 합계 1건(분리 무의미)
   };

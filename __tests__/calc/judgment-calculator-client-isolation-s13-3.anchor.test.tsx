@@ -199,4 +199,15 @@ describe("S13-3 하위 2 — 화면을 열기 전부터 있던 결과는 자동�
     expect(screen.queryByText("판정을 준비하고 있습니다…")).toBeNull(); // 결과는 그대로 보인다(비우지 않는다)
     expect(useOneHouseJudgmentStore.getState().result).not.toBeNull();
   });
+
+  it("MHS2612-MS-62: ?new=1로 ④(결과 없음)에 재진입하면 초기화 전 폼으로 판정 요청을 보내지 않는다", async () => {
+    const { default: Calc } = await import("@/app/calc/one-house-exemption/OneHouseJudgmentCalculator");
+    stubFetch(false);
+    useOneHouseJudgmentStore.setState({ formData: form0(), currentStep: 3, result: null, error: null, isLoading: false });
+    window.history.replaceState(null, "", "/calc/one-house-exemption?new=1");
+    render(<Calc />);
+    await flush();
+    expect(vi.mocked(fetch).mock.calls.length).toBe(0);
+    expect(useOneHouseJudgmentStore.getState().currentStep).toBe(0);
+  });
 });

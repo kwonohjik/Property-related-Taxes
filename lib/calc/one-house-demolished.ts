@@ -6,6 +6,7 @@
 import { toDate } from "@/lib/api/date-coerce";
 import { isBalanceDateStatusContract } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { judgmentSaleIsHousing, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { JudgmentMenu } from "./judgment-menu-flags";
 
 type Form = Pick<
   OneHouseJudgmentFormData,
@@ -43,7 +44,7 @@ type Issue = { field: string; message: string; severity: "error" | "warning" };
  * ⑧ — 토글을 켜면 매매계약일이 필수이고 양도일(잔금청산일)보다 뒤일 수 없다. 2022-12-20 이후 계약이면 계산기 인계 경고를 더한다:
  * 판정 메뉴 전용 사실이라 계산기로 넘기면 양도 대상이 주택으로 다시 판정된다(비거주자와 같은 방식).
  */
-export function demolishedFieldIssues(form: Form): Issue[] {
+export function demolishedFieldIssues(form: Form, menu: JudgmentMenu = "one_house"): Issue[] {
   if (!judgmentDemolishedDeclared(form)) return [];
   const date = form.demolishedBeforeBalanceContractDate;
   if (!date) {
@@ -61,6 +62,15 @@ export function demolishedFieldIssues(form: Form): Issue[] {
     }];
   }
   if (!judgmentDemolishedStatusRuleApplies(form)) return [];
+  // MHS2612-MS-01 — 중과 메뉴는 멸실 특약을 「이 판정에만 반영」하지 않는다: 양도 대상을 토지로 보아 다주택 중과를 판정하지 않는다.
+  if (menu === "surcharge") {
+    return [{
+      field: "demolishedBeforeBalance",
+      severity: "warning",
+      message:
+        "잔금 전 멸실 특약(2022.12.20. 이후 계약)이면 이 판정은 양도 대상을 토지로 보아 다주택 중과를 판정하지 않습니다 — 양도세 계산기로 넘기면 주택으로 다시 판정되니, 계산기에서는 양도 대상을 「단순토지」로 입력해 세액을 확인하세요(비사업용 토지 여부는 확인 필요).",
+    }];
+  }
   return [{
     field: "demolishedBeforeBalance",
     severity: "warning",

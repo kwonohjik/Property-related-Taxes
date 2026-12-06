@@ -6,7 +6,7 @@
  * - RV-2 금액 칸: 정렬·고정폭 숫자 클래스 · 「원」 없음 · 미입력 「—」
  * - RV-3 ③ 산입 ○/× + 불산입 사유 · RV-4 ④ 주소 미입력 · RV-5 ⑤ 다른 행은 「(간이)」
  * - RV-6 상세: 단계 번호 · 결론 단계 표시 · 문장에 내부 id 없음
- * - RV-7 세율 영향: 3주택 이상 +30%p · 장특 배제 / 한시 유예 가목
+ * - RV-7 세율 영향: 3주택 이상 +30%p · 장특 배제 / 한시 유예 가목 · 나·다목 기한(MHS2612-MS-68)
  * - RV-8 범위 밖: 사유 + 비과세 요약만(표 없음) · RV-9 계산기 넘기기 버튼
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
@@ -152,6 +152,24 @@ describe("RV-6·7 — 상세 · 세율 영향", () => {
     expect(screen.getByTestId("surcharge-conclusion-label").textContent).toBe("3주택 이상 중과 — 한시 유예");
     expect(screen.getByTestId("surcharge-rate-suspension").textContent).toMatch(/가목/);
     expect(screen.getByTestId("surcharge-rate-lthd").textContent).toMatch(/일반 요건대로/);
+  });
+});
+
+describe("RV-7 나·다목 한시 유예 문구 (MHS2612-MS-68)", () => {
+  // 양도 2026-08-01 · 강남 2주택. 기한 2026-08-03 = 4개월 만료일(토요일)의 다음 영업일.
+  const base = () => form("2026-08-01", [row("h1", {})]);
+  it("[RV-7 다목] 「다목 — 2026-08-03까지 양도」", async () => {
+    const f = { ...base(), gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true } } as OneHouseJudgmentFormData;
+    await show(f);
+    expect(screen.getByTestId("surcharge-rate-suspension").textContent).toBe("다목 — 2026-08-03까지 양도");
+  });
+  it("[RV-7 나목] 「나목 — 2026-08-10까지 양도」", async () => {
+    const f = {
+      ...base(),
+      gracePeriod: { contractDate: "2026-04-10", isLandPermitTarget: true, permitApplicationDate: "2026-04-01", permitGranted: true, depositReceiptConfirmed: true },
+    } as OneHouseJudgmentFormData;
+    await show(f);
+    expect(screen.getByTestId("surcharge-rate-suspension").textContent).toBe("나목 — 2026-08-10까지 양도");
   });
 });
 

@@ -10,7 +10,7 @@ import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mo
 import type { FormState } from "@/components/calc/inheritance/shared";
 import { installmentMaxYearsFor } from "@/components/calc/inheritance/shared";
 import { acceptanceStockShares } from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
-import { isValidIsoDate } from "@/lib/calc/comprehensive-recapture-validate";
+import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 
 
 
@@ -236,6 +236,14 @@ export function collectStepErrors(step: number, form: FormState): string[] {
             : `연부연납 희망 기간은 1~${maxYears}년으로 입력하세요 — 2022. 1. 1. 전 상속개시는 일반분 상한이 ${maxYears}년입니다(당시 §71②2호).`,
         );
       }
+      // 허가일(선택) — 입력했다면 실제 날짜이고 상속개시일 이후여야 한다(결과 카드는 비정상 값을 신고기한으로 대체하므로 차단)
+      if (form.installmentPermitDate) {
+        if (!isRealIsoDate(form.installmentPermitDate)) {
+          errors.push("연부연납 허가일을 올바른 날짜로 입력하세요.");
+        } else if (form.deathDate && form.installmentPermitDate <= form.deathDate) {
+          errors.push("연부연납 허가일은 상속개시일 이후여야 합니다.");
+        }
+      }
       const rate = parseFloat(form.installmentFutureRate);
       if (!Number.isFinite(rate) || rate < 0) {
         errors.push("연부연납 미래 회차 가산율은 0 이상으로 입력하세요.");
@@ -265,7 +273,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         if (!item || acceptanceStockShares(resolveActiveUnlistedValuation(item)) <= 0) {
           errors.push("수납가액을 계산할 물납 신청 종목을 고르세요.");
         }
-        if (!isValidIsoDate(form.paymentInKindApplicationDate)) {
+        if (!isRealIsoDate(form.paymentInKindApplicationDate)) {
           errors.push("물납 신청일을 입력하세요 — 하락 기준(100분의 50·30)이 신청일로 갈립니다.");
         }
         if (parseAmount(form.paymentInKindSecNoticeUnitValue) <= 0) {

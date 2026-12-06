@@ -1,7 +1,7 @@
 /**
  * 세부담 시뮬레이션(D3c · D8) — 순수 함수(계획서 `multi-house-surcharge-judgment-menu.plan.md` §4.7 · P8).
  *
- * 실제 엔진(`calculateTransferTax`)을 두 번 부른다(T4 — 근사 산식 `buildMultiHouseTaxSimulation`은 쓰지 않는다):
+ * 실제 엔진(`calculateTransferTax`)을 두 번 부른다(T4 — 근사 산식은 MHS2612-MS-79로 제거):
  * - A = 판정과 같은 엔진 입력 + 취득가액·필요경비
  * - B = A 입력 + `forceNoMultiHouseSurcharge: true` — 중과가 애초에 없는 세대 구성의 세액(T3 · 술어 최상단 게이트)
  *
@@ -10,6 +10,8 @@
  * 연간 기본공제는 이 양도에 처음 쓰는 것으로 본다(판정 본문 `annualBasicDeductionUsed: 0`).
  */
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { applyRatio } from "@/lib/tax-engine/tax-utils";
+import { isDemolishedLandSale } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer-result.types";
@@ -18,6 +20,8 @@ export interface SurchargeSimulationInput {
   acquisitionPrice: number;
   /** 필요경비 합계(자본적지출액 + 양도비) */
   expenses: number;
+  /** MHS2612-MS-26 — 공동명의 본인 지분율(0 초과 1 미만). 금액 3종은 100% 기준이고 여기서 곱한다. */
+  ownershipRatio?: number;
 }
 
 /** 한쪽(A 또는 B)의 세액 — 엔진 결과 그대로 옮긴다(화면은 다시 계산하지 않는다) */
@@ -47,7 +51,7 @@ export type SurchargeSimulation =
       /** A − B (총 납부세액) */
       difference: number;
     }
-  | { status: "unsupported"; reason: "not_purchase_housing" };
+  | { status: "unsupported"; reason: "not_purchase_housing" | "non_resident" | "demolished_before_balance" };
 
 function sideOf(r: TransferTaxResult): SurchargeSimulationSide {
   return {
@@ -74,12 +78,25 @@ export function runSurchargeSimulation(
   if (engineInput.propertyType !== "housing" || (engineInput.acquisitionCause ?? "purchase") !== "purchase") {
     return { status: "unsupported", reason: "not_purchase_housing" };
   }
-  const input: TransferTaxInput = {
-    ...engineInput,
-    acquisitionPrice: sim.acquisitionPrice,
-    expenses: sim.expenses,
-    useEstimatedAcquisition: false,
-  };
+  // MHS2612-MS-17 — 판정 메뉴 전용 사실. 계산기 엔진은 두 사실을 읽지 않아 거주자 1세대1주택 비과세·장특 표2로 계산하므로 세액이 과소다.
+  //   사유 순서는 화면 술어(`surchargeSimulationUnsupportedReason`)와 같다: 주택 아님 → 상속·증여 → 비거주자 → 멸실.
+  if (engineInput.transferorNonResidentAtTransfer === true) return { status: "unsupported", reason: "non_resident" };
+  if (isDemolishedLandSale(engineInput)) return { status: "unsupported", reason: "demolished_before_balance" };
+  // MHS2612-MS-26 — 계산기 ④(`transfer-tax-api.ts`)와 같다: 양도가액·취득가액·필요경비 × 지분율, 12억 안분 분모는 주택 전체 가액.
+  const r = sim.ownershipRatio;
+  const input: TransferTaxInput =
+    r === undefined
+      ? { ...engineInput, acquisitionPrice: sim.acquisitionPrice, expenses: sim.expenses, useEstimatedAcquisition: false }
+      : {
+          ...engineInput,
+          transferPrice: applyRatio(engineInput.transferPrice, r),
+          totalPropertyTransferPrice: engineInput.transferPrice,
+          // 계산기 ④ `ownershipRatio: ownershipRatioForDeduction`(transfer-tax-api.ts)의 거울 — 개산공제 등 엔진 내부 지분 분기용(MHS2612-MS-26)
+          ownershipRatio: r,
+          acquisitionPrice: applyRatio(sim.acquisitionPrice, r),
+          expenses: applyRatio(sim.expenses, r),
+          useEstimatedAcquisition: false,
+        };
   const a = calculateTransferTax(input, rates);
   const b = calculateTransferTax({ ...input, forceNoMultiHouseSurcharge: true }, rates);
   return {

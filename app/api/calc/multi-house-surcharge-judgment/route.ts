@@ -44,6 +44,8 @@ const requestSchema = z.object({
     .object({
       acquisitionPrice: z.number().int().positive(),
       expenses: z.number().int().nonnegative(),
+      /** MHS2612-MS-26 — 공동명의 본인 지분율. 금액은 100% 기준이고 route가 곱한다(계산기와 같은 방식). */
+      ownershipRatio: z.number().gt(0).lt(1).optional(),
     })
     .optional(),
 });

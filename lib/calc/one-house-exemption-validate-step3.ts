@@ -47,7 +47,7 @@ export function validateStep3(form: OneHouseJudgmentFormData, menu: JudgmentMenu
   }
 
   // 잔금 전 멸실 특약(결정 #46) — 칸과 같은 게이트. 규칙·문구는 `one-house-demolished.ts` leaf.
-  errors.push(...demolishedFieldIssues(form));
+  errors.push(...demolishedFieldIssues(form, menu));
 
   /**
    * 🔴 예상 양도가액은 **양수여야 한다** — `propertySchema`가 `positive()`를 요구하고,
