@@ -7,6 +7,7 @@
  * - SS-3 시뮬레이션 입력을 고치면 시뮬레이션만 비우고 판정은 둔다 / SS-4 판정 사실을 고치면 판정은 비우고 시뮬레이션 입력은 둔다
  * - SS-5 상속 취득 · 조합원입주권 양도 → 계산하지 않는다는 안내 · 버튼 없음
  * - SS-6 대기 중 시뮬레이션 입력을 고치면 늦게 온 옛 응답은 버린다(짝: 고치지 않으면 결과가 된다)
+ * - MHS2612-MS-26 SS-8·9 공동명의 지분 — 본문 `simulation.ownershipRatio` · 소개문 · 지분 양도가액 줄
  * - SS-7 비교 카드 — 두 쪽 모두 비과세면 비교 해당 없음 · 같은 세액이면 「같습니다」
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -109,6 +110,31 @@ describe("SS-1·2 ④ → ⑤ 흐름", () => {
   });
 });
 
+describe("MHS2612-MS-26 SS-8·9 공동명의 지분", () => {
+  const share = (pct: string) => ({ ownershipRemainderThirdParty: "yes", ownershipNumerator: pct, ownershipDenominator: "100" });
+  it("[SS-8] 공동명의 50% — 본문에 ownershipRatio 0.5(금액은 100% 기준) · 소개문 · 지분 양도가액 줄", async () => {
+    stubFetch();
+    atStep(4, form0(share("50")), { simulationInput: { acquisitionPrice: "500000000", expenses: "" } });
+    render(<Calc />);
+    expect(screen.getByTestId("surcharge-sim-share-transfer-price").textContent).toContain("500,000,000");
+    expect(screen.getByText(/본인 지분율 50%/)).not.toBeNull();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-simulate-cta")); });
+    await flush();
+    expect(bodies.at(-1)?.simulation).toEqual({ acquisitionPrice: 500_000_000, expenses: 0, ownershipRatio: 0.5 });
+    expect(store().surcharge.result?.simulation?.status).toBe("computed");
+  });
+  it("[SS-9] 공동명의 OFF — 본문에 ownershipRatio 키가 없고 단독 소유 문장", async () => {
+    stubFetch();
+    atStep(4, form0(), { simulationInput: { acquisitionPrice: "500000000", expenses: "" } });
+    render(<Calc />);
+    expect(screen.getByText(/단독 소유 주택을 전부 양도/)).not.toBeNull();
+    expect(screen.queryByTestId("surcharge-sim-share-transfer-price")).toBeNull();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-simulate-cta")); });
+    await flush();
+    expect(bodies.at(-1)?.simulation).not.toHaveProperty("ownershipRatio");
+  });
+});
+
 describe("SS-3·4 무효화", () => {
   async function simulated() {
     stubFetch();
@@ -142,6 +168,28 @@ describe("SS-5 지원 범위(D8)", () => {
     render(<Calc />);
     expect(screen.getByTestId("surcharge-simulation-unsupported").textContent).toMatch(text);
     expect(screen.queryByTestId("surcharge-simulate-cta")).toBeNull();
+  });
+});
+
+describe("SS-5b 판정 범위 밖 안내(MHS2612-MS-78-M19)", () => {
+  it("양도일 2018-03-31(2018.4.1. 다주택 중과 시행 전 — 판정 범위 밖) → 판정 → ⑤ 안내 · 버튼 없음", async () => {
+    stubFetch();
+    atStep(3, { ...form0(), transferDate: "2018-03-31" });
+    render(<Calc />);
+    await flush();
+    expect(store().surcharge.result?.scope.supported).toBe(false);
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-to-simulation")); });
+    expect(screen.getByTestId("surcharge-simulation-unsupported").textContent).toMatch(/판정 범위 밖/);
+    expect(screen.queryByTestId("surcharge-simulate-cta")).toBeNull();
+  });
+  it("짝: 양도일 2021-06-01은 비교 버튼이 있다", async () => {
+    stubFetch();
+    atStep(3);
+    render(<Calc />);
+    await flush();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-to-simulation")); });
+    expect(screen.queryByTestId("surcharge-simulation-unsupported")).toBeNull();
+    expect(screen.queryByTestId("surcharge-simulate-cta")).not.toBeNull();
   });
 });
 

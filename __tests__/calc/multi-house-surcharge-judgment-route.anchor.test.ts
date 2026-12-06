@@ -2,7 +2,7 @@
  * anchor — 다주택 중과 판정 route (계획서 §7 · P4): 폼 → ④ `buildMultiHouseSurchargeApiBody` → route POST(⑫⑭) → 응답.
  *
  * - MH-1~5 교재 사례(양도일 2021-06-01) — 양도 예정 주택은 정밀(headline), 나머지 주택은 행별 간이 판정.
- * - MH-B1~B5 경계 · MH-P1(비과세 요약 = 1주택 route) · MH-P2(headline = 계산기) · MH-P4(양도 주택 배제 사실 배선).
+ * - MH-G1~G4 한시 유예 나·다목(MHS2612-MS-68) · MH-B1~B5 경계 · MH-P1(비과세 요약 = 1주택 route) · MH-P2(headline = 계산기) · MH-P4(양도 주택 배제 사실 배선).
  */
 import { describe, it, expect } from "vitest";
 import { NextRequest } from "next/server";
@@ -232,6 +232,56 @@ describe("MH-B 경계", () => {
     expect(d.scope).toEqual({ supported: true });
     expect(d.headline!.decisionStage).toBe("one_house_or_less");
     expect(d.headline!.narrative.steps[0].verdict).toBe("조정대상지역");
+  });
+});
+
+// MHS2612-MS-68 — 한시 유예 나·다목 메뉴 경로 현재 동작 고정(코드 변경 0 · 같은 게이트·문장을 고치는 PR의 안전망).
+// 기한 2026-08-03 = 4개월 만료일 2026-08-01(토요일)의 다음 영업일 처리(E-11 기존 규약)를 전제로 한 값.
+describe("MH-G 한시 유예 나·다목 (MHS2612-MS-68)", () => {
+  const grace = (gracePeriod?: Record<string, unknown>) =>
+    ({
+      ...form({ regionCode: C.GANGNAM, price: "500000000" }, [{ id: "sc", regionCode: C.SEOCHO, officialPrice: "500000000" }], {
+        transferDate: "2026-08-01",
+      }),
+      ...(gracePeriod ? { gracePeriod } : {}),
+    }) as OneHouseJudgmentFormData;
+  const da = { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true };
+  const na = {
+    contractDate: "2026-04-10",
+    isLandPermitTarget: true,
+    permitApplicationDate: "2026-04-01",
+    permitGranted: true,
+    depositReceiptConfirmed: true,
+  };
+  const suspensionBasis = (d: MultiHouseSurchargeJudgmentResponse) =>
+    (d.headline!.narrative.steps.find((st) => st.id === "suspension") as { basis?: string[] } | undefined)?.basis ?? [];
+
+  it("[MH-G1] 다목 — ④ 실림 · suspended · 기한 2026-08-03", async () => {
+    const f = grace(da);
+    expect(buildMultiHouseSurchargeApiBody(f).property.gracePeriod).toBeTruthy();
+    const d = await judge(f);
+    expect(d.headline!.decisionStage).toBe("suspended");
+    expect(d.rateImpact!.suspension).toEqual({ basis: "da", deadline: "2026-08-03" });
+    expect(suspensionBasis(d)).toEqual(["소득세법 시행령 §167의10①12의2 다목"]);
+  });
+
+  it("[MH-G2] 나목 — suspended · 기한 2026-08-10", async () => {
+    const d = await judge(grace(na));
+    expect(d.headline!.decisionStage).toBe("suspended");
+    expect(d.rateImpact!.suspension).toEqual({ basis: "na", deadline: "2026-08-10" });
+    expect(suspensionBasis(d)).toEqual(["소득세법 시행령 §167의10①12의2 나목"]);
+  });
+
+  it("[MH-G3] 음성 짝 — gracePeriod 없음 → 중과 +20%p · 유예 없음", async () => {
+    const d = await judge(grace());
+    expect(d.headline!.decisionStage).toBe("surcharged");
+    expect(d.rateImpact!.addonRate).toBe(0.2);
+    expect(d.rateImpact!.suspension ?? null).toBeNull();
+  });
+
+  it("[MH-G4] 다목 · 계약금 미확인 → 중과", async () => {
+    const d = await judge(grace({ ...da, depositReceiptConfirmed: false }));
+    expect(d.headline!.decisionStage).toBe("surcharged");
   });
 });
 

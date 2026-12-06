@@ -12,13 +12,27 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { CurrencyInput, formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { SurchargeSimulationCard } from "@/components/calc/results/surcharge/SurchargeSimulationCard";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { judgmentSimulationOwnershipRatio } from "@/lib/calc/judgment-ownership-share";
+import { formatOwnershipPercent } from "@/lib/calc/transfer-tax-api-asset-basics";
+import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import {
+  SIMULATION_DEMOLISHED_TEXT,
+  SIMULATION_NON_RESIDENT_TEXT,
   SIMULATION_NOT_PURCHASE_HOUSING_TEXT,
   surchargeSimulationUnsupportedReason,
   type SurchargeSimulationInputForm,
 } from "@/lib/calc/surcharge-simulation-input";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+
+import type { SurchargeSimulation } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-simulation";
+
+/** MHS2612-MS-17 — 서버 unsupported 사유별 문구(화면 술어와 같은 상수) */
+const SERVER_UNSUPPORTED_TEXT: Record<Extract<SurchargeSimulation, { status: "unsupported" }>["reason"], string> = {
+  not_purchase_housing: SIMULATION_NOT_PURCHASE_HOUSING_TEXT,
+  non_resident: SIMULATION_NON_RESIDENT_TEXT,
+  demolished_before_balance: SIMULATION_DEMOLISHED_TEXT,
+};
 
 type Props = {
   form: OneHouseJudgmentFormData;
@@ -47,23 +61,37 @@ export function StepSimulation({ form, result, input, onInputChange, onSimulate,
 
   const simulation = result?.simulation;
   const transferPrice = parseAmount(form.contractTotalPrice);
+  // MHS2612-MS-26 — 공동명의면 ④ 본문(`toSurchargeSimulationPayload`)과 같은 함수로 지분율을 읽는다
+  const primary = form.assets?.[0];
+  const shareRatio = judgmentSimulationOwnershipRatio(primary);
+  const sharePercent = shareRatio !== undefined && primary ? formatOwnershipPercent(primary.ownershipNumerator, primary.ownershipDenominator) : null;
 
   return (
     <div className="space-y-6">
       <ToneCard tone="sky" sectionNum="5" title="세부담 시뮬레이션 입력">
         <p className="text-sm leading-relaxed">
-          같은 사실로 양도세를 두 번 계산합니다 — <b>판정대로(A)</b>와 <b>중과가 없다면(B)</b>. 매매로 취득한 주택을 실지거래가액으로 계산하고,
-          지분은 전부 양도하는 것으로 봅니다.
+          같은 사실로 양도세를 두 번 계산합니다 — <b>판정대로(A)</b>와 <b>중과가 없다면(B)</b>. 매매로 취득한 주택을 실지거래가액으로 계산하고,{" "}
+          {sharePercent !== null
+            ? `공동명의 — 양도가액·취득가액·필요경비에 본인 지분율 ${sharePercent}를 곱해 계산합니다(양도세 계산기와 같은 방식). 취득가액·필요경비는 주택 전체 금액으로 넣으세요.`
+            : "단독 소유 주택을 전부 양도하는 것으로 봅니다."}
         </p>
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
           <dt className="text-muted-foreground">양도가액</dt>
           <dd className="font-mono tabular-nums" data-testid="surcharge-sim-transfer-price">
             {transferPrice > 0 ? formatKRW(transferPrice) : "미입력"} (② 예상 양도가액)
           </dd>
+          {shareRatio !== undefined && transferPrice > 0 && (
+            <>
+              <dt className="text-muted-foreground">본인 지분 양도가액</dt>
+              <dd className="font-mono tabular-nums" data-testid="surcharge-sim-share-transfer-price">
+                {formatKRW(applyRatio(transferPrice, shareRatio))} (지분 {sharePercent})
+              </dd>
+            </>
+          )}
           <dt className="text-muted-foreground">취득일</dt>
           <dd>{form.assets?.[0]?.acquisitionDate || "미입력"}</dd>
         </dl>
-        <FieldCard label="취득가액" hint="매매계약서의 실지거래가액">
+        <FieldCard label="취득가액" hint={shareRatio !== undefined ? "매매계약서의 실지거래가액 — 공동명의면 주택 전체 금액" : "매매계약서의 실지거래가액"}>
           <CurrencyInput
             data-testid="surcharge-sim-acquisition-price"
             label="취득가액"
@@ -107,7 +135,7 @@ export function StepSimulation({ form, result, input, onInputChange, onSimulate,
       {simulation?.status === "unsupported" && (
         <ToneCard tone="amber" title="세부담 시뮬레이션">
           <p className="text-sm leading-relaxed" data-testid="surcharge-simulation-server-unsupported">
-            {SIMULATION_NOT_PURCHASE_HOUSING_TEXT}
+            {SERVER_UNSUPPORTED_TEXT[simulation.reason]}
           </p>
         </ToneCard>
       )}

@@ -60,7 +60,7 @@ export async function callMultiHouseSurchargeJudgmentAPI(
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       ...buildMultiHouseSurchargeApiBody(form),
-      ...(simulation ? { simulation: toSurchargeSimulationPayload(simulation) } : {}),
+      ...(simulation ? { simulation: toSurchargeSimulationPayload(simulation, form) } : {}),
     }),
   });
   const json = await res.json().catch(() => null);

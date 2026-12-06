@@ -514,7 +514,7 @@ Q-1~Q-6은 다시 묻지 않는다. 아래는 묶음 절이 남긴 질문 중 �
 
 - 처리한 코드와 테스트에 `MHS2612-MS-xx`(두 자리)를 남긴다. 예외는 넷이다. C37은 `MHS2612-C37`, Q-1 전환 보강(P-08-c)은 `MHS2612-Q1`, 형제 결함 N-1(P-06-e)은 `MHS2612-N1`, P-11 자체 발견 결함(P-11-d)은 `MHS2612-P11D`다.
 - **MS-78은 하위 마커 셋으로 판정한다**(P-12 검토 S05). CI-11 `MHS2612-MS-78-M18`·SS-5b `-M19`(P-12-b), RV-7 짝 `-M15`(P-12-c). 세 개가 모두 있어야 MS-78 완료다. P-12-b만 머지된 시점은 미완료다.
-- **완료 판정은 역grep으로 한다.** ID마다 코드(`lib` · `app` · `components`) 1곳 이상과 테스트(`__tests__` · `e2e`) 1곳 이상이 있어야 한다. **테스트 전용 항목은 code=0을 허용한다**: MS-68(P-03-f) · MS-69(P-05-d) · MS-70(P-09-d) · MS-72(P-02-a의 anchor) · MS-78(위 하위 마커) — 의미 없는 코드 주석을 만들지 않는다(P-05 §11). MS-61은 P-07-c가 정적 테스트 `__tests__/lib/mhs2612-ms61-stale-comment.test.ts`(마커 `MHS2612-MS-61`)를 두므로 예외가 아니다(교차 검토 정정 — 1차의 「MS-61 test=0 예외」는 지웠다). 번호 접두가 겹치지 않게(예: MS-01과 MS-010) 숫자 뒤 경계를 둔다.
+- **완료 판정은 역grep으로 한다.** ID마다 코드(`lib` · `app` · `components`) 1곳 이상과 테스트(`__tests__` · `e2e`) 1곳 이상이 있어야 한다. **테스트 전용 항목은 code=0을 허용한다**: MS-68(P-03-f) · MS-69(P-05-d) · MS-70(P-09-d) · MS-72(P-02-a의 anchor) · MS-78(위 하위 마커) — 의미 없는 코드 주석을 만들지 않는다(P-05 §11). **MS-79는 삭제 항목이라 test=0을 허용한다**(P-09 §5 「MS-79는 anchor를 두지 않는다 — 삭제 증명(grep 0건·tsc·vitest)이 확인」) — 코드 마커 1곳은 있어야 한다. 의미 없는 테스트 마커를 만들지 않는다. MS-61은 P-07-c가 정적 테스트 `__tests__/lib/mhs2612-ms61-stale-comment.test.ts`(마커 `MHS2612-MS-61`)를 두므로 예외가 아니다(교차 검토 정정 — 1차의 「MS-61 test=0 예외」는 지웠다). 번호 접두가 겹치지 않게(예: MS-01과 MS-010) 숫자 뒤 경계를 둔다.
 
 ```bash
 cd <작업 워크트리>
@@ -522,7 +522,7 @@ for i in $(seq -w 1 80); do
   c=$(grep -rlE "MHS2612-MS-$i([^0-9]|$)" lib app components 2>/dev/null | wc -l | tr -d ' ')
   t=$(grep -rlE "MHS2612-MS-$i([^0-9]|$)" __tests__ e2e 2>/dev/null | wc -l | tr -d ' ')
   echo "MS-$i code=$c test=$t"
-done | awk '$2=="code=0" || $3=="test=0"' | grep -vE "^MS-(68|69|70|72|78) code=0 test=[1-9]"
+done | awk '$2=="code=0" || $3=="test=0"' | grep -vE "^MS-(68|69|70|72|78) code=0 test=[1-9]|^MS-79 code=[1-9] test=0"
 for m in C37 Q1 N1 P11D; do
   c=$(grep -rlE "MHS2612-$m([^0-9A-Z]|$)" lib app components 2>/dev/null | wc -l | tr -d ' ')
   t=$(grep -rlE "MHS2612-$m([^0-9A-Z]|$)" __tests__ e2e 2>/dev/null | wc -l | tr -d ' ')

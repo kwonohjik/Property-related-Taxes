@@ -3,6 +3,14 @@
 import { useEffect } from "react";
 
 /**
+ * MHS2612-MS-62 — URL이 지금 `?new=1`인가. 자식 effect는 부모 effect(초기화)보다 먼저 돌므로,
+ * 판정 트리거는 이 값이 참인 동안 요청을 보내지 않는다(초기화 전 옛 폼으로 판정 1회가 나가던 결함).
+ */
+export function hasNewParam(): boolean {
+  return typeof window !== "undefined" && new URLSearchParams(window.location.search).get("new") === "1";
+}
+
+/**
  * 홈 카드의 `?new=1` 신호로 진입하면 마법사 상태를 초기화하는 훅.
  *
  * - 홈 카드 클릭(`/calc/...?new=1`) = 새 계산 → mount 시 1회 `onNew()` 호출(빈 폼).
@@ -15,10 +23,7 @@ import { useEffect } from "react";
  */
 export function useResetOnNewParam(onNew: () => void) {
   useEffect(() => {
-    if (
-      typeof window !== "undefined" &&
-      new URLSearchParams(window.location.search).get("new") === "1"
-    ) {
+    if (hasNewParam()) {
       onNew();
       window.history.replaceState(null, "", window.location.pathname);
     }

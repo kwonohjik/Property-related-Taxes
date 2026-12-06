@@ -23,13 +23,18 @@ import { ExemptionSummaryCard } from "./surcharge/ExemptionSummaryCard";
 import { DisclaimerBanner, JUDGMENT_DISCLAIMER } from "@/components/calc/shared/DisclaimerBanner";
 import { OneHouseContestedIssuesCard } from "./OneHouseContestedIssuesCard";
 import { OneHousePendingCard, OneHouseUndeterminedCard, type PendingItem } from "./OneHouseJudgmentFollowUpCards";
+import { JudgmentHandoffNotes } from "./JudgmentHandoffNotes";
 import { rowConclusionLabel } from "./surcharge/surcharge-labels";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { NBL } from "@/lib/tax-engine/legal-codes/transfer-nbl";
 
 const SCOPE_REASON_TEXT: Record<SurchargeJudgmentScopeReason, string> = {
   before_2018_04_01: "2018년 4월 1일 전 양도는 다주택 중과(소득세법 §104⑦) 시행 전이라 판정하지 않습니다.",
   rules_not_loaded: "주택 수 산정 규칙을 불러오지 못해 판정하지 않았습니다. 잠시 뒤 다시 판정해 주세요.",
   non_housing_sale: "양도 대상이 조합원입주권·분양권입니다 — 다주택 중과는 주택을 양도할 때 적용하므로 중과 대상이 아닙니다.",
   no_house_roster: "보유 주택 정보가 없어 판정하지 않았습니다.",
+  // MHS2612-MS-01
+  demolished_before_balance: `매매특약에 따라 잔금청산 전에 주택을 멸실했고 매매계약이 2022.12.20. 이후라, 잔금청산일 현재 나대지를 양도한 것으로 봅니다(기획재정부 재산세제과-1543) — 주택을 양도할 때 적용하는 다주택 중과(${MULTI_HOUSE.SURCHARGE_RATE})는 판정하지 않습니다. 토지로서 비사업용 토지(${NBL.MAIN})인지는 이 화면이 판정하지 않으니 확인이 필요합니다.`,
 };
 
 type Props = {
@@ -43,6 +48,8 @@ type Props = {
   onCalculateTax?: () => void;
   /** D6 「이 주택을 양도 예정 주택으로 바꿔 판정」 */
   onSwapSelling?: (houseId: string) => void;
+  /** MHS2612-MS-49 — 계산기로 넘긴 뒤 더 입력해야 하는 값(오케스트레이터가 폼에서 파생). 없으면 두 갈래 요약 */
+  remainingInputs?: readonly string[];
 };
 
 export function MultiHouseSurchargeResultView({
@@ -53,6 +60,7 @@ export function MultiHouseSurchargeResultView({
   sellingRightValue,
   onCalculateTax,
   onSwapSelling,
+  remainingInputs,
 }: Props) {
   let n = 0;
   const next = () => String(++n);
@@ -140,6 +148,15 @@ export function MultiHouseSurchargeResultView({
         <OneHouseUndeterminedCard undetermined={result.exemption.judgment.undetermined} sectionNum={next()} />
       )}
 
+      {/* MHS2612-MS-49 — 1주택 결과뷰와 같은 넘기기 안내(남은 입력·지분) + 시뮬레이션 비전달 */}
+      {onCalculateTax && (
+        <div className="space-y-2 print:hidden" data-testid="surcharge-to-calculator-notes">
+          <JudgmentHandoffNotes testIdPrefix="surcharge-to-calculator" remainingInputs={remainingInputs} />
+          <p className="text-sm text-muted-foreground" data-testid="surcharge-to-calculator-simulation-note">
+            ⑤ 세부담 시뮬레이션에 넣은 취득가액·필요경비는 계산기로 넘어가지 않습니다 — 계산기에서 다시 입력하세요.
+          </p>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-end gap-2 print:hidden">
         <button
           type="button"

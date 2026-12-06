@@ -1,5 +1,5 @@
 /**
- * 다주택 중과세 엔진 — 2주택 전용 배제 + 지역분류 유틸 + 시뮬레이션 (MH-23, NEW-01~05) 테스트
+ * 다주택 중과세 엔진 — 2주택 전용 배제 + 지역분류 유틸 (MH-23, NEW-01~04) 테스트
  *
  * Mock 규칙·헬퍼는 ../_helpers/multi-house-mock 에서 import.
  */
@@ -10,7 +10,6 @@ import {
   determineMultiHouseSurcharge,
   classifyRegionCriteriaByCode,
   classifyPopulationDeclineArea,
-  buildMultiHouseTaxSimulation,
   type HouseCountExclusionRules,
 } from "@/lib/tax-engine/multi-house-surcharge";
 import {
@@ -466,87 +465,5 @@ describe("MH-NEW-04: 소송 취득 주택 ⑧ — 2주택 중과배제", () => {
     );
     expect(hasLitigation).toBe(false);
     expect(result.effectiveHouseCount).toBe(3);
-  });
-});
-
-// ============================================================
-// MH-NEW-05: 세금 시뮬레이션 — 기본세율 vs 중과세율 비교
-// ============================================================
-
-describe("MH-NEW-05: buildMultiHouseTaxSimulation — 기본세율 vs 중과세율", () => {
-  it("2주택 중과 시뮬레이션: 5억 양도차익 기준", () => {
-    const sim = buildMultiHouseTaxSimulation({
-      salePrice: 700_000_000,
-      acquisitionPrice: 150_000_000,
-      expenses: 50_000_000,
-      holdingYears: 5,
-      surchargeType: "multi_house_2",
-    });
-
-    // 양도차익 = 700M - 150M - 50M = 500M
-    expect(sim.capitalGain).toBe(500_000_000);
-
-    // 기본세율: LTSC 5년 × 2% = 10%
-    expect(sim.basicScenario.ltscAmount).toBe(50_000_000);
-    expect(sim.basicScenario.taxableIncome).toBe(450_000_000);
-    // 과세표준 4.5억 → 40% - 2594만 = 1.8억 - 2594만 = 154,060,000
-    expect(sim.basicScenario.tax).toBeGreaterThan(0);
-
-    // 중과세율: LTSC 0%, +20%p
-    expect(sim.heavyScenario.ltscAmount).toBe(0);
-    expect(sim.heavyScenario.taxableIncome).toBe(500_000_000);
-    // 중과 > 기본
-    expect(sim.heavyScenario.tax).toBeGreaterThan(sim.basicScenario.tax);
-
-    // 추가 세부담 양수
-    expect(sim.additionalTax).toBeGreaterThan(0);
-    expect(sim.additionalTaxFormatted).toMatch(/만원$/);
-  });
-
-  it("3주택+ 중과 시뮬레이션: 가산세율 30%p 적용", () => {
-    const sim2 = buildMultiHouseTaxSimulation({
-      salePrice: 700_000_000,
-      acquisitionPrice: 150_000_000,
-      expenses: 50_000_000,
-      holdingYears: 5,
-      surchargeType: "multi_house_2",
-    });
-    const sim3 = buildMultiHouseTaxSimulation({
-      salePrice: 700_000_000,
-      acquisitionPrice: 150_000_000,
-      expenses: 50_000_000,
-      holdingYears: 5,
-      surchargeType: "multi_house_3plus",
-    });
-    // 3주택+ 세액이 2주택보다 많아야 함
-    expect(sim3.heavyScenario.tax).toBeGreaterThan(sim2.heavyScenario.tax);
-    expect(sim3.additionalTax).toBeGreaterThan(sim2.additionalTax);
-  });
-
-  it("양도차익 0 이하 → 세액 0", () => {
-    const sim = buildMultiHouseTaxSimulation({
-      salePrice: 100_000_000,
-      acquisitionPrice: 200_000_000,
-      expenses: 0,
-      holdingYears: 3,
-      surchargeType: "multi_house_2",
-    });
-    expect(sim.capitalGain).toBe(0);
-    expect(sim.basicScenario.tax).toBe(0);
-    expect(sim.heavyScenario.tax).toBe(0);
-    expect(sim.additionalTax).toBe(0);
-  });
-
-  it("3년 미만 보유 → LTSC 0%", () => {
-    const sim = buildMultiHouseTaxSimulation({
-      salePrice: 500_000_000,
-      acquisitionPrice: 100_000_000,
-      expenses: 0,
-      holdingYears: 2,
-      surchargeType: "multi_house_2",
-    });
-    expect(sim.basicScenario.ltscAmount).toBe(0);
-    // LTSC 0이므로 기본 과세표준 = 양도차익
-    expect(sim.basicScenario.taxableIncome).toBe(400_000_000);
   });
 });

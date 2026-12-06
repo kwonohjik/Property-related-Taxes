@@ -46,9 +46,6 @@ import type {
   RegulatedAreaDesignation,
   RegulatedAreaInfo,
   RegulatedAreaHistory,
-  TaxSimulationInput,
-  TaxScenario,
-  MultiHouseTaxSimulation,
 } from "./types/multi-house-surcharge.types";
 
 // 하위 호환: "./multi-house-surcharge"에서 직접 타입을 import하던 기존 소비자들을 위해 재수출
@@ -65,9 +62,6 @@ export type {
   RegulatedAreaDesignation,
   RegulatedAreaInfo,
   RegulatedAreaHistory,
-  TaxSimulationInput,
-  TaxScenario,
-  MultiHouseTaxSimulation,
 };
 
 // ============================================================
@@ -145,7 +139,6 @@ import {
 } from "./multi-house-surcharge-helpers";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes";
 import { aptDeadlineConfirmNotice } from "./rental-article/rules";
-import { table1RateAt } from "./data/lthd-table1-era";
 import type { AptDeadlinePendingReason } from "./rental-article/rules";
 
 /**
@@ -565,91 +558,5 @@ function computeMultiHouseSurcharge(
     ...(countedRightCount > 0 ? { countedRightCount } : {}),
     exclusionReasons,
     warnings,
-  };
-}
-
-// ============================================================
-// 세금 시뮬레이션 — 기본세율 vs 중과세율 비교
-// ============================================================
-
-const BASIC_TAX_BRACKETS: ReadonlyArray<{
-  min: number; max: number; rate: number; deduction: number;
-}> = [
-  { min: 0,              max: 14_000_000,    rate: 0.06, deduction: 0 },
-  { min: 14_000_000,     max: 50_000_000,    rate: 0.15, deduction: 1_260_000 },
-  { min: 50_000_000,     max: 88_000_000,    rate: 0.24, deduction: 5_760_000 },
-  { min: 88_000_000,     max: 150_000_000,   rate: 0.35, deduction: 15_440_000 },
-  { min: 150_000_000,    max: 300_000_000,   rate: 0.38, deduction: 19_940_000 },
-  { min: 300_000_000,    max: 500_000_000,   rate: 0.40, deduction: 25_940_000 },
-  { min: 500_000_000,    max: 1_000_000_000, rate: 0.42, deduction: 35_940_000 },
-  { min: 1_000_000_000,  max: Infinity,      rate: 0.45, deduction: 65_940_000 },
-];
-
-const SURCHARGE_ADDON_RATES: Record<"multi_house_2" | "multi_house_3plus", number> = {
-  multi_house_2: 0.20,
-  multi_house_3plus: 0.30,
-};
-
-function calcLtscGeneral(holdingYears: number, transferDate?: Date): number {
-  return table1RateAt(Math.floor(holdingYears), transferDate);
-}
-
-function calcSimTax(taxableIncome: number, addonRate: number): number {
-  if (taxableIncome <= 0) return 0;
-  const bracket = BASIC_TAX_BRACKETS.find(
-    (b) => taxableIncome >= b.min && taxableIncome < b.max,
-  ) ?? BASIC_TAX_BRACKETS[BASIC_TAX_BRACKETS.length - 1];
-  return Math.max(
-    0,
-    Math.floor(taxableIncome * (bracket.rate + addonRate) - bracket.deduction),
-  );
-}
-
-/**
- * 다주택 중과세 적용 시 기본세율 대비 추가 세부담 시뮬레이션.
- *
- * 기본세율 시나리오: 장기보유특별공제 적용 (3년 이상 보유 시 연 2%, 최대 30%)
- * 중과세율 시나리오: 장기보유특별공제 0%, 기본세율 + 20%p(2주택) / +30%p(3주택+) 가산
- */
-export function buildMultiHouseTaxSimulation(
-  input: TaxSimulationInput,
-): MultiHouseTaxSimulation {
-  const capitalGain = Math.max(0, input.salePrice - input.acquisitionPrice - input.expenses);
-
-  const ltscRate = calcLtscGeneral(input.holdingYears, input.transferDate);
-  const ltscAmount = Math.floor(capitalGain * ltscRate);
-  const basicTaxableIncome = Math.max(0, capitalGain - ltscAmount);
-  const basicTax = calcSimTax(basicTaxableIncome, 0);
-  const basicEffectiveRate =
-    basicTaxableIncome > 0 ? ((basicTax / basicTaxableIncome) * 100).toFixed(1) + "%" : "0%";
-
-  const heavyTaxableIncome = capitalGain;
-  const addonRate = SURCHARGE_ADDON_RATES[input.surchargeType];
-  const heavyTax = calcSimTax(heavyTaxableIncome, addonRate);
-  const heavyEffectiveRate =
-    heavyTaxableIncome > 0 ? ((heavyTax / heavyTaxableIncome) * 100).toFixed(1) + "%" : "0%";
-
-  const additionalTax = Math.max(0, heavyTax - basicTax);
-  const additionalTaxFormatted = (additionalTax / 10_000).toFixed(0) + "만원";
-
-  return {
-    capitalGain,
-    holdingYears: input.holdingYears,
-    basicScenario: {
-      label: "기본세율 (일반 양도)",
-      ltscAmount,
-      taxableIncome: basicTaxableIncome,
-      tax: basicTax,
-      effectiveRate: basicEffectiveRate,
-    },
-    heavyScenario: {
-      label: `중과세율 (${input.surchargeType === "multi_house_2" ? "2주택 +20%p" : "3주택+ +30%p"})`,
-      ltscAmount: 0,
-      taxableIncome: heavyTaxableIncome,
-      tax: heavyTax,
-      effectiveRate: heavyEffectiveRate,
-    },
-    additionalTax,
-    additionalTaxFormatted,
   };
 }
