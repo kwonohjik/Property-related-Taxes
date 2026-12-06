@@ -598,12 +598,15 @@ export function InheritanceTaxResultView({
                     crypto_statutory: "가상자산 법정평가",
                   }[vr.method]}
                 </p>
-                {vr.method === "deposit_statutory" && vr.breakdown.length > 0 && (
-                  <div className="mt-1 space-y-0.5">
+                {/* 전환사채등(§58의2)은 method가 standard_price라 category로 가른다 — 1호가목·2호다목 등 큰 가액 비교 근거 */}
+                {(vr.method === "deposit_statutory" ||
+                  estateItems?.find((it) => it.id === vr.estateItemId)?.category === "convertible_bond") &&
+                  vr.breakdown.length > 0 && (
+                  <div className="mt-1 space-y-0.5" data-testid="valuation-breakdown">
                     {vr.breakdown.map((bd, k) => (
-                      <div key={k} className="flex justify-between text-gray-600 dark:text-gray-400">
+                      <div key={k} className="flex justify-between gap-3 text-gray-600 dark:text-gray-400">
                         <span>{bd.label}</span>
-                        <span>{formatKRW(bd.amount)}</span>
+                        <span className="text-right font-mono tabular-nums whitespace-nowrap">{formatKRW(bd.amount)}</span>
                       </div>
                     ))}
                   </div>
