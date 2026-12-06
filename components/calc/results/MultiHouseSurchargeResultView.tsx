@@ -103,6 +103,7 @@ export function MultiHouseSurchargeResultView({
             sellingStdPrice={sellingStdPrice}
             sellingRightValue={sellingRightValue}
             effectiveHouseCount={headline?.result.effectiveHouseCount ?? result.rightSaleHouseCount}
+            cardRentalCount={headline?.result.cardRentalHouseIds?.length}
             // 입주권 양도에는 맞바꿀 양도 예정 「주택」이 없다 — 전환(P9)은 주택 양도에서만
             onSwapSelling={headline ? onSwapSelling : undefined}
           />
@@ -111,7 +112,7 @@ export function MultiHouseSurchargeResultView({
 
       {headline && (
         <ToneCard tone="violet" sectionNum={next()} title="양도 예정 주택 — 판정 순서">
-          <SurchargeSellingDetail narrative={headline.narrative} formHouses={formHouses} />
+          <SurchargeSellingDetail narrative={headline.narrative} formHouses={formHouses} cardRentalHouseIds={headline.result.cardRentalHouseIds} />
         </ToneCard>
       )}
 

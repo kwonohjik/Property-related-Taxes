@@ -99,6 +99,12 @@ export function marriageSubtractionGate(o: {
   sameDayPriorAcquisitionDates?: readonly Date[];
   /** 반사실 전용 — 출처 모름을 혼인일 현재 세대로 넣는다 */
   includeUnknownOrigin?: boolean;
+  /**
+   * MHS2612-MS-12 — STEP 0.5가 더한 §155⑳ 카드 임대 호 행 id(취득일 = 양도일 자리값). 「혼인 뒤 새 취득」 단서 행(`provisoRows`)에 넣지 않고
+   * 혼인일 현재 보유로 센다 — 카드 호는 「혼인한 날부터 양도일까지 새로 취득한 주택」 응답이 덮고(Step 1.5 0-8), 「예」·「모름」·미응답이면
+   * 응답 사유로 창이 닫힌다. 혼인이 먼저인 이중 합가는 카드 호에 합가 전 출처 칸이 없어 「출처 모름」으로 보낸다(닫힘 + 확인 필요).
+   */
+  cardRentalHouseIds?: ReadonlySet<string>;
 }): MarriageGateResult {
   const m = o.marriageDate.getTime();
   const t = o.transferDate.getTime();
@@ -112,6 +118,15 @@ export function marriageSubtractionGate(o: {
   const houseUnknown: string[] = [];
   const houseProviso: MarriageProvisoRow[] = [];
   for (const h of o.houses) {
+    if (o.cardRentalHouseIds?.has(h.id)) {
+      if (excluded.has(h.id)) continue;
+      if (marriageFirstDoubleMerge) {
+        houseUnknown.push(h.id);
+        if (!o.includeUnknownOrigin) continue;
+      }
+      houseCount += 1;
+      continue;
+    }
     const a = h.acquisitionDate.getTime();
     if (a > m) {
       if (a <= t) {
@@ -274,6 +289,7 @@ export function applyMarriageSubtraction(
     rights,
     sameDayPriorAcquisitionDates: marriage.sameDayPriorAcquisitionDates,
     includeUnknownOrigin: input.counterfactual?.includeUnknownOrigin,
+    cardRentalHouseIds: input.cardRentalHouseIds ? new Set(input.cardRentalHouseIds) : undefined,
   });
   const base = marriageBaseAxis(gate);
   if (!base.open) return { ...none, status: closedStatus(gate.path, gate, base) };

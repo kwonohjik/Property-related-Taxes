@@ -37,6 +37,7 @@ import type { MultiHouseSurchargeResult } from "./multi-house-surcharge";
 import { calcTax } from "./transfer-tax-rate-calc";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { emitPenaltySteps } from "./transfer-tax-helpers";
+import { buildMultiHouseSurchargeDetail } from "./transfer-tax-helpers";
 import { resolveLTHDStartDate } from "./transfer-tax-finalize";
 import { computeAmendment } from "./transfer-tax-amendment";
 import { computeRuralSurtaxDelayedPenalty, ruralSurtaxDelayedPenaltyStep } from "./transfer-tax-rural-surtax-penalty";
@@ -61,6 +62,7 @@ import { landRebuildNoticeOf } from "./transfer-tax-rebuild-notice";
 import { landOnlyRateInput } from "./land-only-owner-household";
 import { landOnlyAppurtenantHouseYears } from "./land-only-owner-household";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
+import { qualifiesRentalResidenceDeeming } from "./transfer-tax-surcharge-house-set";
 import { RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE } from "./transfer-tax-rental-housing-step-notices";
 import { buildRentalSpecialNotices } from "./transfer-tax-rental-housing-step-notices";
 import { pushRentalTaxStageSteps } from "./transfer-tax-rental-housing-step-notices";
@@ -267,11 +269,13 @@ export function runRentalHousingExceptionStep(
    * MHS2612-MS-18 — 시나리오와 무관하다(종전 B만). A는 2021.2.17. 이후 양도에서 13호·구 14호(현행 15호)로 중과가 배제돼 `isSurchargeCase`가 false다 —
    * 그 전 양도는 A도 중과 대상이라 장특을 배제한다.
    * 판정 보류 갈래(`composition.status === "undetermined"` — 명부 없음 · 세대 주택 수 < 1 + 카드 호수 입력 모순으로 원시 플래그가 A에 중과를 붙이는
-   * 입력 · `transfer.route.unknown-unfavorable-interp-axes`)는 A에서 D-2대로 종전 값(장특 적용)을 유지한다(P05-O1 (a)). B는 종전대로 게이트하지 않는다.
+   * 입력 · `transfer.route.unknown-unfavorable-interp-axes`; 단 R4 ① 열기 관례(세대 1 · 카드 ≥ 1호)는 중과 쪽이 의제를 성립으로 읽으니 게이트도 연다)는 A에서 D-2대로 종전 값(장특 적용)을 유지한다(P05-O1 (a)). B는 종전대로 게이트하지 않는다.
    */
   const surchargeForLthd = resolveSurchargeApplication(effectiveInput, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);
   const lthdExcludedBySurcharge =
-    (effectiveInput.rentalHousingException!.scenario === "B" || composition.status !== "undetermined") &&
+    (effectiveInput.rentalHousingException!.scenario === "B" || composition.status !== "undetermined" ||
+      // MHS2612-MS-12 R4 ① 열기(명부 없음 · 세대 1 · 카드) — 중과 주택 집합이 의제를 성립으로 읽으므로 장특 배제도 같은 술어를 쓴다(입력 모양이 세액을 가르지 않게).
+      qualifiesRentalResidenceDeeming(effectiveInput, parsedRates, generalHouseAcquisitionDate)) &&
     surchargeForLthd.isSurchargeCase && !surchargeForLthd.isSuspended && isMultiHouseLthdExclusionEra(effectiveInput.transferDate);
   // 위기 취득(부칙 §14① — 세율만 기본세율)이면 「중과세율을 적용하는 주택」이라는 문구가 사실과 맞지 않아 상수를 가른다.
   const surchargeLthdNotice = lthdExcludedBySurcharge
@@ -596,6 +600,8 @@ export function runRentalHousingExceptionStep(
     nblSurchargeExcludedBy: rheTaxResult.nblSurchargeExcludedBy,
     rateSurchargeStatutoryExcluded: multiHouseSurchargeResult?.rateSurchargeStatutoryExcluded ?? surchargeForLthd.rateSurchargeStatutoryExcluded, ...(effectiveInput.surchargeExcludedByReduction ? { surchargeExcludedByReduction: true } : {}),
     multiHouseSurchargeEvaluation: multiHouseSurchargeResult,
+    // MHS2612-MS-12 — 특례 결과에도 계산기 중과 카드(주택 수·카드 임대 호 출처)가 그려지도록 상세를 싣는다. 일반 경로(`transfer-tax-finalize.ts`)와 같은 조건 · 세액 불변.
+    multiHouseSurchargeDetail: multiHouseSurchargeResult ? buildMultiHouseSurchargeDetail(multiHouseSurchargeResult) : undefined,
     /**
      * 감면 fan-out — **다건(aggregate) 전파**까지 포함한다(F08).
      *

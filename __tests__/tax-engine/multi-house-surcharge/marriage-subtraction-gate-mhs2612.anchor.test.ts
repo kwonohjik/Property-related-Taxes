@@ -225,7 +225,7 @@ describe("MHS2612-MS-13 ⑨ 단서 날짜 — 2021 전 분양권(불산입)은 �
       sample(c0(), { presaleRights: [right("rr", "2018-01-01", { spouseHeldAtTransfer: "no" }), pre2021()] }),
     );
     expect(r.effectiveHouseCount).toBe(2);
-    expect(r.surchargeType).toBe("none");
+    expect(r.surchargeType).toBe("multi_house_2"); // MHS2612-MS-09 — 합가 전 보유 구성 미입력(composition 게이트)과 배우자 차감 가드가 각각 따로 구 7호 배제를 막는다(종전 "none"은 구 7호 선배제). 가드 단독은 route 09-10·09-10b가 잡는다
     expect(r.marriageSubtractionStatus).toMatchObject({ state: "open", path: "house_and_right" });
   });
 
@@ -252,7 +252,7 @@ describe("MHS2612-MS-40 차감 근거 — 결론을 정한 축을 따른다", ()
       }),
     );
     expect(r.effectiveHouseCount).toBe(2);
-    expect(r.surchargeType).toBe("none");
+    expect(r.surchargeType).toBe("multi_house_2"); // MHS2612-MS-09 — 합가 전 보유 구성 미입력(composition 게이트)과 배우자 차감 가드가 각각 따로 구 7호 배제를 막는다(종전 "none"은 구 7호 선배제). 가드 단독은 route 09-10·09-10b가 잡는다
     expect(subtracted(r)).toHaveLength(2);
     for (const e of subtracted(r)) {
       expect(e.detail).toContain(BASIS_5);

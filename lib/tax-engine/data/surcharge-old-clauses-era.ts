@@ -63,14 +63,16 @@
  *  7호 「… 혼인함으로써 … 경우 해당 주택(혼인한 날부터 5년이 경과하지 않은 경우로 한정한다)」 — §154① 요건 없음.
  *  - 「합침(혼인)으로써 1주택과 1권리를 소유하게 되는」 — 양도 주택과 산입 권리가 **모두 합친 날 이전(당일 포함)에
  *    취득**됐어야 한다(합친 뒤 취득한 것은 합가로 생긴 보유가 아니다).
- *  - 「각자 1주택 또는 1권리를 소유」(누가 무엇을 가졌는지)는 **입력이 없다** — 합가 선언(`marriageMerge`·
- *    `parentalCareMerge`)을 그대로 믿는다. 2주택 구 5·6호 경로(`resolveMergeDeeming`)와 같은 가정이다(확인 필요).
+ *  - 「각자 1주택 또는 1권리를 소유」(누가 무엇을 가졌는지) — MHS2612-MS-09: 입력이 있다. 합가 전 최초양도주택 소유자의 보유 구성
+ *    (`MultiHouseSurchargeInput.mergedHouseholdFirstHouse` · `oldMergeRightCompositionVerdict`)이 「주택 1채만」(`house_only`)일 때만
+ *    상대방이 권리를 가졌다고 보아 성립한다. 그 밖의 선언은 불성립(사실), 미선택은 「모름」 = 불성립 + 확인 필요(결정 #7).
+ *    (2주택 구 5호 경로는 주택 + 주택이라 이 구성 요건이 없다.)
  */
 
 import { MERGE_SURCHARGE_154_GATE_EFFECTIVE_DATE } from "../legal-codes";
 import { isWithinDeadline } from "../civil-period";
 import { resolveDisposalDelay } from "./temporary-two-house-delay-era";
-import type { TemporaryTwoHouseDelayReason } from "../types/transfer.types";
+import type { MergedHouseholdFirstHouse, TemporaryTwoHouseDelayReason } from "../types/transfer.types";
 
 /** 구 호(8호 · §167의11①1·6·7호)를 쓰는 양도분인가 — 대통령령 제33267호 시행일(2023.2.28.) **전**. */
 export function isOldSurchargeClauseEra(transferDate: Date): boolean {
@@ -124,8 +126,22 @@ export function qualifiesOldClause8TemporaryTwoHouse(p: {
 }
 
 /**
+ * MHS2612-MS-09 — 구 §167의11①6·7호 「각자 1주택 또는 1권리를 소유」 구성 판정(합가 전 최초양도주택 소유자의 선언).
+ * `house_only`는 양도 주택 소유자가 1주택만 가졌다 ⇒ 산입 권리는 상대방 것이라 `met`. 주택·권리를 함께 가졌거나(`initial_right`·
+ * `succeeded_right`·`presale_right`) 합가 뒤 취득(`right_only`)·`none`이면 `unmet`(사실). 미선택은 `unknown`.
+ * 비과세 쪽 §156의2⑧⑨ 술어(`matchMergedHouseholdClause`)와 표를 합치지 않는다 — 그쪽은 「1주택과 2조합원입주권」 등도 받는다.
+ */
+export function oldMergeRightCompositionVerdict(declared: MergedHouseholdFirstHouse | undefined): "met" | "unmet" | "unknown" {
+  if (!declared) return "unknown";
+  return declared.kind === "house_only" ? "met" : "unmet";
+}
+
+/**
  * 구 §167의11①6호(동거봉양)·7호(혼인) — 주택 1 + 산입 권리 1 세대. 성립하면 해당 호, 아니면 `undefined`.
  * 혼인·동거봉양 입력이 둘 다 있으면 혼인을 먼저 본다(`matchMergeWindow`와 같은 순서).
+ *
+ * @param composition 합가 전 보유 구성 판정(MS-09) — `met`이 아니면 둘 다 불성립
+ * @param skipMarriageAxis 혼인 축(7호)만 건너뛴다 — §167의3⑨·§167의4⑤ 배우자 차감이 일어난 세대(동거봉양 축에는 차감이 없다)
  */
 export function resolveOldMergeRightClause(p: {
   transferDate: Date;
@@ -133,11 +149,14 @@ export function resolveOldMergeRightClause(p: {
   countedRightAcquisitionDates: readonly Date[];
   marriageDate?: Date;
   parentalCareMergeDate?: Date;
+  composition: "met" | "unmet" | "unknown";
+  skipMarriageAxis: boolean;
 }): { kind: "marriage" | "parental_care"; mergeDate: Date; years: number } | undefined {
   if (!isOldSurchargeClauseEra(p.transferDate) || !p.sellingHouseAcquisitionDate) return undefined;
   if (p.countedRightAcquisitionDates.length !== 1) return undefined;
+  if (p.composition !== "met") return undefined; // MHS2612-MS-09
   const axes = [
-    { kind: "marriage" as const, date: p.marriageDate },
+    { kind: "marriage" as const, date: p.skipMarriageAxis ? undefined : p.marriageDate },
     { kind: "parental_care" as const, date: p.parentalCareMergeDate },
   ];
   for (const { kind, date } of axes) {

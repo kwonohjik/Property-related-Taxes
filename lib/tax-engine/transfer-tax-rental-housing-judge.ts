@@ -332,7 +332,7 @@ function surchargeSentenceApplies(effectiveInput: TransferTaxInput, parsedRates:
  *    요건을 충족한 경우보다도 적었고 판정 메뉴(과세)와 갈렸다. 판정·장특·결과가 한 전제를 보도록 **판정 전에** 주택 수를 되돌린다.
  *
  * 🔑 이 함수는 비과세 판정의 주택 수만 되돌린다. 중과는 STEP 0.5가 같은 규칙으로 따로 정정한다 — ① 요소(`surchargeDeemingHouseCount`)와
- *    중과 판정 명부에 카드 행 합성(`unmetRentalSurchargeHouses`, 결정 #20 C). §161 안분은 적용하지 않는다(B).
+ *    중과 판정 명부에 카드 행 합성(`cardRentalSurchargeHouses`, 결정 #20 C). §161 안분은 적용하지 않는다(B).
  */
 export function restoreRentalUnitsToHouseCount<T extends TransferTaxInput>(
   judgeInput: T,
@@ -349,7 +349,7 @@ export function restoreRentalUnitsToHouseCount<T extends TransferTaxInput>(
   });
   if (!restore) return { input: judgeInput };
   const restored = judgeInput.householdHousingCount + restore.units;
-  // 중과 판정 명부에 카드 행을 더한 경우(`unmetRentalSurchargeHouses` — 명부 있음, 또는 명부 없음 + 세대 주택 수 1)만 그 사실을 적는다.
+  // 중과 판정 명부에 카드 행을 더한 경우(`cardRentalSurchargeHouses` — 명부 있음, 또는 명부 없음 + 세대 주택 수 1)만 그 사실을 적는다.
   const surcharge =
     surchargeSentenceApplies(effectiveInput, parsedRates) &&
     (restore.hasRoster || effectiveInput.householdHousingCount === 1);

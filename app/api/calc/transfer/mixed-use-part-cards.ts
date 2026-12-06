@@ -575,6 +575,7 @@ export function buildMixedUseCompanionItems(
     presaleRights: ctx.primaryEngineInput.presaleRights,
     marriageMerge: g.marriageMerge,
     parentalCareMerge: g.parentalCareMerge,
+    mergedHouseholdFirstHouse: g.mergedHouseholdFirstHouse, // MHS2612-MS-09
     isFirstTransferredInMerge: g.isFirstTransferredInMerge,
     gracePeriod: g.gracePeriod,
     unavoidableOutsideCapitalHouse: g.unavoidableOutsideCapitalHouse,

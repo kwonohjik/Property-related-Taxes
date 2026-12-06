@@ -42,6 +42,8 @@ export interface MixedUseRentalResidence {
   mergeRentalRowId?: string;
   /** 명부 없음 · 불성립 카드 행처럼 명부와 다른 중과 판정 주택 집합 */
   surchargeHouses?: NonNullable<TransferTaxInput["houses"]>;
+  /** MHS2612-MS-12 — `surchargeHouses`에 더한 카드 임대 호 행 id(혼인 차감 창이 「혼인 뒤 취득」 단서로 읽지 않는다) */
+  surchargeCardRentalHouseIds?: string[];
   notices: string[];
 }
 
@@ -54,7 +56,15 @@ export function resolveMixedUseRentalResidence(asset: MixedUseAssetInput, parsed
 
   const carved = withMergeRentalCarveout(source);
   if (carved.mergeRentalCarveout) {
-    return { ...NONE, mergeCarved: true, mergeRentalRowId: carved.mergeRentalCarveout.rentalRowId, notices: [] };
+    // MHS2612-MS-19 — 임대가 명부 밖이면(`cardUnits`) 카드 호를 중과 주택 집합에 더한다(단건 R3와 같은 집합). 카드 호가 없으면 명부 그대로다.
+    const carvedSet = assembleSurchargeHouseSet(carved, parsedRates, resolveMixedHouseCountExclusionDate(asset));
+    return {
+      ...NONE,
+      mergeCarved: true,
+      mergeRentalRowId: carved.mergeRentalCarveout.rentalRowId,
+      ...(carvedSet?.cardRentalHouseIds ? { surchargeHouses: carvedSet.rawHouses, surchargeCardRentalHouseIds: carvedSet.cardRentalHouseIds } : {}),
+      notices: [],
+    };
   }
 
   const rhe = source.rentalHousingException;
@@ -80,10 +90,12 @@ export function resolveMixedUseRentalResidence(asset: MixedUseAssetInput, parsed
       scenarios: ["A"],
     });
     const premise = restoreRentalUnitsToHouseCount(source, source, parsedRates, generalDate).notice;
+    const restoredSet = restore ? assembleSurchargeHouseSet(source, parsedRates, generalDate) : undefined;
     return {
       ...NONE,
       restoredUnits: restore?.units ?? 0,
-      surchargeHouses: restore ? assembleSurchargeHouseSet(source, parsedRates, generalDate)?.rawHouses : undefined,
+      surchargeHouses: restoredSet?.rawHouses,
+      surchargeCardRentalHouseIds: restoredSet?.cardRentalHouseIds,
       notices: [
         `장기임대주택 거주주택 특례(${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20})를 적용하지 않았습니다 — ${reason}`,
         ...(premise ? [premise] : []),
@@ -96,10 +108,14 @@ export function resolveMixedUseRentalResidence(asset: MixedUseAssetInput, parsed
   const applied =
     `장기임대주택 ${rhe.rentalUnits.length}호를 ${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20}에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 ` +
     `1세대1주택 비과세 요건(${TRANSFER.ONE_HOUSE_REQUIREMENT})을 적용했습니다(${MIXED_USE.HOUSE_RANGE_154_3}).`;
+  // MHS2612-MS-12 — 명부 있음은 카드 호(R2)를 더한 집합일 때만 쓴다(그 밖에는 명부가 곧 `asset.multiHouse`의 집합이다).
+  const builtSet = composition.status !== "met" ? undefined : assembleSurchargeHouseSet(source, parsedRates, generalDate);
+  const deemedSet = roster && !builtSet?.cardRentalHouseIds ? undefined : builtSet;
   return {
     ...NONE,
     deemed: true,
-    surchargeHouses: roster || composition.status !== "met" ? undefined : assembleSurchargeHouseSet(source, parsedRates, generalDate)?.rawHouses,
+    surchargeHouses: deemedSet?.rawHouses,
+    surchargeCardRentalHouseIds: deemedSet?.cardRentalHouseIds,
     notices: [applied, ...notices],
   };
 }
@@ -111,9 +127,10 @@ export function withRentalResidenceSurchargeHouses(
 ): MixedUseAssetInput["multiHouse"] {
   const houses = rental?.surchargeHouses;
   if (!houses || houses.length === 0) return asset.multiHouse;
-  if (asset.multiHouse) return { ...asset.multiHouse, houses };
+  // MHS2612-MS-12 — 카드 행 id가 빠지면 혼인 차감 창이 카드 행(취득일 = 양도일 자리값)을 「혼인 뒤 취득」 단서로 읽는다.
+  if (asset.multiHouse) return { ...asset.multiHouse, houses, cardRentalHouseIds: rental?.surchargeCardRentalHouseIds };
   const source = asset.rentalResidenceInput!;
-  return {
+  const fromSource = {
     houses,
     sellingHouseId: "selling",
     presaleRights: source.presaleRights ?? [],
@@ -121,7 +138,15 @@ export function withRentalResidenceSurchargeHouses(
     isRegulatedArea: asset.surchargeFallback?.isRegulatedArea ?? false,
     marriageMerge: source.marriageMerge,
     parentalCareMerge: source.parentalCareMerge,
+    mergedHouseholdFirstHouse: source.mergedHouseholdFirstHouse, // MHS2612-MS-09
+    cardRentalHouseIds: rental?.surchargeCardRentalHouseIds, // MHS2612-MS-12
     gracePeriod: source.gracePeriod,
     unavoidableOutsideCapitalHouse: false,
-  };
+  } satisfies NonNullable<MixedUseAssetInput["multiHouse"]>;
+  // MHS2612-MS-09 — 선택 키는 빠져도 컴파일이 통과한다 — `mixed-use-asset-input.ts`의 `_mixedMultiHouseGuards`와 같은 키 가드(제외 목록 없음).
+  const _rentalMultiHouseGuards: [
+    Exclude<keyof NonNullable<MixedUseAssetInput["multiHouse"]>, keyof typeof fromSource> extends never ? true : never,
+  ] = [true];
+  void _rentalMultiHouseGuards;
+  return fromSource;
 }

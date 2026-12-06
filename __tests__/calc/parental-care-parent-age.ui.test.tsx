@@ -83,4 +83,13 @@ describe("MergedHouseholdRightSection — 1주택 + 권리 구간은 이 카드�
     render(<MergedHouseholdRightSection form={form("2", "2020-03-01")} onChange={() => {}} />);
     expect(screen.queryByTestId("parental-care-age-over-60")).toBeNull();
   });
+
+  it("MHS2612-MS-09 보유 구성 hint에 구 §167의11①6·7호 · 미선택 안내에 중과 배제 미적용 문구", () => {
+    const f = { ...form("1", "2020-03-01"), marriageDate: "2020-03-01" };
+    render(<MergedHouseholdRightSection form={f} onChange={() => {}} />);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("구 §167의11①6·7호");
+    expect(text).toContain("「주택 1채만 갖고 있었다」일 때만 적용합니다");
+    expect(text).toContain("구 §167의11①6·7호 중과 배제도 적용하지 않음");
+  });
 });

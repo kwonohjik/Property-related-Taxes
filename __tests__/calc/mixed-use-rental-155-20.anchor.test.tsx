@@ -136,6 +136,22 @@ describe("⑳ 거주주택 — 겸용을 거주주택으로", () => {
     expect(r.result.multiHouseSurcharge?.surchargeApplicable).toBe(false);
     expect(payable(r)).toBe(payable(await runCalc(form({ ...opt, rhe: null }))));
   });
+  // MHS2612-MS-12 P-05-b 겸용 `:102` probe — 명부 없음 · 세대 구성 met 경로는 R4가 REGION 행을 카드 행으로 바꾼다. 수정 전·후 같은 값(2026-06 · 13호)을 고정한다.
+  it("MX-17a (MHS2612-MS-12 R4 기준값) 명부 없음 · 주택 수 2 · 카드 1호 · 2026-06 → 주택 수 2 · 13호 배제 · 총세액 수정 전·후 같음(148,976,416 — 같은 시료 실측)", async () => {
+    const opt = { region: GANGNAM, res: R30, price: "2000000000", extra: BIG, transfer: "2026-06-01" };
+    const r = await runCalc(form({ ...opt, count: "2" }));
+    expect(r.result.multiHouseSurcharge).toMatchObject({ effectiveHouseCount: 2, rawHouseCount: 2, surchargeType: "none", surchargeApplicable: false });
+    expect(r.result.multiHouseSurcharge.exclusionReasons.map((e: { type: string }) => e.type)).toEqual(["long_term_rental_residence"]);
+    expect(payable(r)).toBe(148_976_416);
+  });
+  it("MX-17b (MHS2612-MS-12 · 겸용 형제 경로 probe) 2018.4.1.~2021.2.16. 양도(G2-03형)는 겸용 분리계산 범위 밖 — 2022.1.1. 이전 양도분은 계산하지 않는다(그래서 R4가 겸용에서 세액을 바꾸는 시기가 없다)", async () => {
+    const r = await runCalc(
+      form({ region: GANGNAM, res: { residencePeriods: [{ moveInDate: "2015-01-01", moveOutDate: "2017-07-01" }] }, price: "2000000000", extra: { ...BIG, acquisitionDate: "2015-01-01" }, transfer: "2020-08-03", count: "2" }),
+    );
+    expect(r.status).toBe(200);
+    expect(w(r)).toContain("2022.1.1 이전 양도분은 겸용주택 분리계산 범위 외입니다");
+    expect(r.result.multiHouseSurcharge).toBeUndefined();
+  });
   it("MX-18 불성립 · 카드만 · 강남 2026-06 · 거주 0 → 임대를 더한 2주택으로 판정 · 일반 주택과 같은 중과 결론", async () => {
     const opt = { region: GANGNAM, price: "2000000000", transfer: "2026-06-01" };
     const r = await runCalc(form({ ...opt, extra: BIG }));
@@ -206,6 +222,51 @@ describe("§155④⑤ 합가 상대 쪽 임대 (0061)", () => {
   });
 });
 
+// MHS2612-MS-12 · MS-19 (P-05-e) — P-05-V4 실측: 겸용 형제 경로(`:57` carveout · `:102` 명부 있음)가 단건과 갈렸다(카드 임대 호를 중과 주택 집합에 안 더함).
+//   2020-08-03 시료는 겸용 분리계산 범위 밖(MX-17b)이라 2026년 양도로 같은 사실의 단건(mixed:false)과 주택 수·유형을 맞춘다. 금액은 안분 기준이 달라 직접 비교하지 않는다.
+describe("MHS2612-MS-12 · MS-19 겸용 — 카드 임대 호를 중과 주택 집합에 더한다 (P-05-e)", () => {
+  const PAR = { parentalCareMergeDate: "2025-06-28", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true };
+  const CARD = RHE({ counterpartHouseResidedTwoYears: "yes", rentalUnits: [unit({ mergeOrigin: "counterpart_side" })] });
+  const carveOpt = { region: GANGNAM, price: "2000000000", extra: BIG, transfer: "2026-06-18", merge: PAR, rhe: CARD, count: "2", houses: [{ ...A, ...PRICEY }] };
+  const sm = (r: { result: { multiHouseSurcharge?: unknown; multiHouseSurchargeDetail?: unknown } }) => (r.result.multiHouseSurcharge ?? r.result.multiHouseSurchargeDetail) as { rawHouseCount: number; effectiveHouseCount: number; surchargeType: string; exclusionReasons: { type: string }[] };
+  it("MX-P05e-1 ★ 0061 카드만(임대가 명부 밖) · 거주 0 → 단건과 같이 카드 호를 더해 주택 수 3 · 3주택 이상 중과(수정 전 주택 수 2 · 2주택 중과 885,954,283)", async () => {
+    const r = await runCalc(form(carveOpt));
+    const single = await runCalc(form({ ...carveOpt, mixed: false }));
+    expect(sm(r)).toMatchObject({ rawHouseCount: 3, effectiveHouseCount: 3, surchargeType: "multi_house_3plus" });
+    expect(sm(single)).toMatchObject({ rawHouseCount: 3, effectiveHouseCount: 3 });
+  });
+  it("MX-P05e-2 0061 카드만 · 거주 30 → 주택 수 3 · 15호 배제(parental_care_merge) · 총세액 불변 148,976,416(수정 전 주택 수 2)", async () => {
+    const r = await runCalc(form({ ...carveOpt, res: R30 }));
+    expect(sm(r)).toMatchObject({ rawHouseCount: 3, effectiveHouseCount: 3, surchargeType: "none" });
+    expect(sm(r).exclusionReasons.map((e) => e.type)).toEqual(["parental_care_merge"]);
+    expect(payable(r)).toBe(148_976_416);
+  });
+  it("MX-P05e-3 ⑳ A 성립(일시적 2주택 구성) · 명부 있음 · 「장기임대」 표시 행 없음 → 카드 호를 더해 주택 수 3 · 15호 배제 · 총세액 불변 119,201,848(수정 전 주택 수 2)", async () => {
+    const X = other("x", "2025-09-01", PRICEY);
+    const res = { residencePeriods: [{ moveInDate: "2015-02-01", moveOutDate: "2017-03-01" }] };
+    const r = await runCalc(form({ region: GANGNAM, price: "2000000000", extra: { ...BIG, acquisitionDate: "2015-01-01" }, transfer: "2026-07-01", count: "2", houses: [X], res }));
+    expect(sm(r)).toMatchObject({ rawHouseCount: 3, effectiveHouseCount: 3, surchargeType: "none" });
+    expect(sm(r).exclusionReasons.map((e) => e.type)).toEqual(["temporary_two_house"]);
+    expect(payable(r)).toBe(119_201_848);
+  });
+  it("MX-P05e-4 역단언 — 명부 임대 행을 「장기임대」로 표시하면 카드 호를 더하지 않는다(이중 계상 방지) · 주택 수 불변", async () => {
+    const r = await runCalc(form({ region: GANGNAM, price: "2000000000", extra: BIG, transfer: "2026-06-18", count: "2", houses: [{ ...R, ...PRICEY }], res: R30 }));
+    expect(sm(r).rawHouseCount).toBe(2);
+  });
+  // MHS2612-MS-12 — 혼인 차감 창: 카드 행 id(cardRentalHouseIds)를 multiHouse 분기가 실어야 카드 행(취득일 자리값)을 「혼인 뒤 취득」 단서로 읽지 않는다.
+  it("MX-P05e-5 ★ 혼인 · 응답 「아니오」 · 명부 1채 + ⑳ 카드 1호(불성립) → 혼인 차감 창이 단건과 같이 open · 임대주택 1호를 단서 행으로 읽지 않음(전달 제거 시 closed)", async () => {
+    const MAR = { marriageDate: "2025-06-28", marriageNewAcquisition: "no", isFirstTransferredInMerge: true };
+    const o = { region: GANGNAM, price: "2000000000", extra: BIG, transfer: "2026-06-18", merge: MAR, rhe: RHE({ counterpartHouseResidedTwoYears: "no", rentalUnits: [unit({ mergeOrigin: "counterpart_side" })] }), count: "2", houses: [{ ...A, ...PRICEY }] };
+    type Ms = { marriageSubtractionStatus?: { state: string; provisoRows?: { id: string }[] } };
+    const st = (r: { result: { multiHouseSurcharge?: unknown; multiHouseSurchargeDetail?: unknown } }) => ((r.result.multiHouseSurcharge ?? r.result.multiHouseSurchargeDetail) as Ms).marriageSubtractionStatus;
+    const single = st(await runCalc(form({ ...o, mixed: false })));
+    const mixed = st(await runCalc(form(o)));
+    expect(single?.state).toBe("open");
+    expect(mixed?.state).toBe("open");
+    expect((mixed?.provisoRows ?? []).map((x) => x.id)).not.toContain("임대주택 1호");
+  });
+});
+
 describe("합가 상대 쪽 임대 — 중과 고지", () => {
   const notice = (r: { result: { warnings?: string[] } }) => (r.result.warnings ?? []).filter((m) => m.includes("중과 판정의 주택 수는")).join("\n");
   const rows = [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", ...PRICEY }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, ...PRICEY })];
@@ -227,5 +288,32 @@ describe("합가 상대 쪽 임대 — 중과 고지", () => {
     expect(w(r)).toContain("를 적용하지 않았습니다");
     expect(r.result.multiHouseSurcharge?.surchargeApplicable).toBe(true);
     expect(notice(r)).toBe("");
+  });
+});
+
+// MHS2612-MS-09 — 겸용 ⑭ 배선: 합가 전 보유 구성(구 §167의11①7호 · 2023.2.28. 전)이 단건과 같이 겸용 서브엔진에 닿는다.
+//   겸용은 2022.1.1. 이후 양도분만 받는다(⑧) — 구 호 시기는 2022.1.1.~2023.2.27. · 시료: 겸용(2015 취득) + 광명 입주권(2015) · 혼인 2020-05-01 · 2022-03-02 양도.
+//   MHS2612-MS-12 (P-05-e) — ⑳ 선언을 끈 시료다. ⑳ 선언이 있으면 카드 임대 호가 집합에 들어 단건과 같이 3주택 · only_one_remaining(미선택 565,372,500 · house_only 142,698,955)이라 ⑭ 배선이 가려진다.
+describe("MHS2612-MS-09 겸용 — 합가 전 보유 구성 ⑭ 배선", () => {
+  const RIGHT = { id: "rt", type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: "2015-01-01", region: "capital", regionCode: GANGNAM };
+  const kind = (k: string) =>
+    runCalc(
+      form({
+        region: GANGNAM, res: R30, price: "2000000000", transfer: "2022-03-02", extra: { ...BIG, acquisitionDate: "2015-01-01" }, rhe: null,
+        merge: { marriageDate: "2020-05-01", isFirstTransferredInMerge: true, presaleRights: [RIGHT], householdNoPresaleRightsConfirmed: false, mergedHouseholdFirstHouseKind: k } as never,
+      }),
+    );
+  it("MX-P04b-1 미선택 → 구 7호 배제 없음 · 2주택 중과 884,967,994 (종전 7호 배제 · 같은 시료 house_only는 142,698,955)", async () => {
+    const r = await kind("");
+    expect(r.issues).toEqual([]);
+    expect(r.result.multiHouseSurcharge.surchargeApplicable).toBe(true);
+    expect(r.result.multiHouseSurcharge.surchargeType).toBe("multi_house_2");
+    expect(payable(r)).toBe(884_967_994);
+  });
+  it("MX-P04b-2 house_only → 구 7호 배제 142,698,955 — 선언이 겸용 서브엔진에 닿는다(⑭ 키 누락 뮤턴트면 215,343,584 중과)", async () => {
+    const r = await kind("house_only");
+    expect(r.result.multiHouseSurcharge.surchargeApplicable).toBe(false);
+    expect(r.result.multiHouseSurcharge.exclusionReasons.map((e: { type: string }) => e.type)).toContain("marriage_merge");
+    expect(payable(r)).toBe(142_698_955);
   });
 });

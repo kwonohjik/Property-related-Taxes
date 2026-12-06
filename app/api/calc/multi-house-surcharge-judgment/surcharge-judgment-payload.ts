@@ -40,6 +40,7 @@ import {
   SURCHARGE_SUBJECT_PROPERTY_TYPES,
   type SurchargeApplication,
 } from "@/lib/tax-engine/transfer-tax-surcharge-predicate";
+import { withMergeRentalCarveout } from "@/lib/tax-engine/one-house/merge-rental-carveout";
 import type { ParsedRates } from "@/lib/tax-engine/transfer-tax-helpers";
 import type { ExcludedHouse, MultiHouseSurchargeResult, PresaleRight } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
@@ -236,13 +237,16 @@ function rightSaleTable(
 }
 
 export function buildSurchargeJudgmentPayload(
-  engineInput: TransferTaxInput,
+  rawEngineInput: TransferTaxInput,
   parsedRates: ParsedRates,
   judgmentBaseDate: Date,
   exemption: OneHouseExemptionResponse,
   /** 양도 조합원입주권의 종전 주택의 가격(「도시 및 주거환경정비법」 §74①5호) — 입주권 양도 표(V-5)에만 쓴다 */
   sellingRightValue?: number,
 ): MultiHouseSurchargeJudgmentResponse {
+  // MHS2612-MS-03 — 계산기(`transfer-tax.ts`)·같은 응답의 비과세 요약·시뮬레이션과 같은 입력으로 판정한다. 0061 합가 × ⑳ 상대 쪽 임대 1호이면
+  //   ⑳ 선언을 걷고 표식을 단 입력이다(불성립이면 같은 참조). 이 입력 하나를 아래 모든 판정(감면 배제·집합·행별·세율 영향·설명문)에 넘긴다.
+  const engineInput = withMergeRentalCarveout(rawEngineInput);
   const transferDate = engineInput.transferDate;
   const base = {
     transferDate: ymd(transferDate),

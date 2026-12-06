@@ -148,9 +148,10 @@ export function MergedHouseholdRightSection({ form, onChange }: Props) {
             />
           )}
 
+          {/* MHS2612-MS-09 — 합가 전 보유 구성 안내 문구(구 §167의11①6·7호) · 미선택 안내는 아래 ToneCard */}
           <FieldCard
             label="합가 전 보유 구성 — 이 주택을 소유하던 사람 기준"
-            hint="합친 날 이전에 최초양도주택을 소유하던 사람이 그때 무엇을 갖고 있었는지 고르세요. 갈래마다 요건이 다릅니다."
+            hint="합친 날 이전에 최초양도주택을 소유하던 사람이 그때 무엇을 갖고 있었는지 고르세요. 갈래마다 요건이 다릅니다. 2023.2.28. 전 양도분의 중과 배제(구 §167의11①6·7호)는 「주택 1채만 갖고 있었다」일 때만 적용합니다."
           >
             <RadioCardGroup
               name="merged-household-first-house"
@@ -203,8 +204,8 @@ export function MergedHouseholdRightSection({ form, onChange }: Props) {
 
           {kind === "" && (
             <p className="text-caption leading-relaxed text-violet-800 dark:text-violet-300">
-              선택하지 않으면 이 요건을 모르는 것으로 보아 <b>합가 예외를 적용하지 않고</b>(§89② 배제 적용) 결과에
-              확인 필요를 남깁니다.
+              선택하지 않으면 이 요건을 모르는 것으로 보아 <b>합가 예외를 적용하지 않고</b>(§89② 배제 적용 · 2023.2.28. 전
+              양도분은 구 §167의11①6·7호 중과 배제도 적용하지 않음) 결과에 확인 필요를 남깁니다.
             </p>
           )}
         </>

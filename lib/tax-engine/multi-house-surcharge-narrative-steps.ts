@@ -11,6 +11,7 @@
  * - 「유리/불리·절감」 표현과 금액의 「원」 접미는 쓰지 않는다.
  */
 import { format } from "./utc-date";
+import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { marriageSubtractionStatusSentences } from "./multi-house-surcharge-marriage-subtraction";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
@@ -170,6 +171,15 @@ function countStep(headline: MultiHouseSurchargeResult): Omit<NarrativeStep, "de
   // MHS2612-MS-55 — 혼인 배우자 차감 창이 닫힌 사유(5년 경과·혼인일 현재 수·단서·출처 모름)를 적는다.
   const marriage = headline.marriageSubtractionStatus;
   if (marriage) sentences.push(...marriageSubtractionStatusSentences(marriage));
+  // MHS2612-MS-45 — 카드 임대 호 출처. 「집합에 넣었다」와 「주택 수에 산입했다」를 나눠 쓴다 — 지방 3억 이하 저가 주택 같은 호는 수에서 빠진다.
+  const cardIds = headline.cardRentalHouseIds ?? [];
+  if (cardIds.length > 0) {
+    sentences.push(
+      `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 장기임대주택 카드에 입력한 임대주택 ${cardIds.length}호도 중과 판정 주택 집합에 넣어 판정했습니다` +
+        `(표에는 행이 없습니다 · 수도권 밖 저가 주택처럼 주택 수에서 빠지는 호는 제외 목록에 따로 적습니다) — ` +
+        `그 임대주택이 중과에서 빠지는 장기임대주택(${MULTI_HOUSE.LONG_TERM_RENTAL_EXCLUSION_BASIS})인지는 카드의 등록·임대 사실로 따로 판정했습니다.`,
+    );
+  }
   if (n <= 1) sentences.push("중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다.");
   // MHS2612-MS-40 — 차감한 경로의 근거(⑨ 또는 ⑤)를 더한다. 3호 축으로 결론을 정했으면 ⑨다.
   const marriageBasis =

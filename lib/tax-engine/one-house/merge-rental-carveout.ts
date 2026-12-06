@@ -115,7 +115,12 @@ export function withMergeRentalCarveout(input: TransferTaxInput): TransferTaxInp
   if (!structure) return input;
   const eligibility = judgeRentalHousingEligibility(translateRedevAptForHousingJudgment(input));
   if (!eligibility || eligibility.failReasons.length > 0) return input;
-  return { ...input, rentalHousingException: undefined, mergeRentalCarveout: structure };
+  // MHS2612-MS-19 — 임대가 명부 밖이면 카드를 걷으면서 그 호를 표식에 남긴다(중과 주택 집합이 카드 행으로 더한다 · 게이트상 1호뿐).
+  return {
+    ...input,
+    rentalHousingException: undefined,
+    mergeRentalCarveout: structure.rentalRowId ? structure : { ...structure, cardUnits: rhe.rentalUnits },
+  };
 }
 
 /** 합가 의제(§155④⑤)로 비과세했는가 — 적용 특례 id(`155-4-*` · `155-5-*`)로 본다. */

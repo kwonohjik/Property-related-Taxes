@@ -9,7 +9,7 @@
  */
 
 import type { AptTransferDeadlineExtension } from "../rental-article/rules";
-import type { ParentalCareParentAge, TemporaryTwoHouseDelayReason } from "./transfer.types";
+import type { MergedHouseholdFirstHouse, ParentalCareParentAge, TemporaryTwoHouseDelayReason } from "./transfer.types";
 
 // ============================================================
 // 타입 정의
@@ -762,6 +762,12 @@ export interface MultiHouseSurchargeInput {
    * §156의2③·④ 또는 §156의3②·③에서 **직접**(⑦⑩⑪ 준용 아님) 섰는가(E-14f). 미제공은 `false`.
    */
   rightDeemingCitedByOldClause1?: boolean;
+  /**
+   * MHS2612-MS-12 — 이 입력의 `houses`에 STEP 0.5가 더한 §155⑳ 카드 임대 호의 행 id(`임대주택 N호`). 취득일이 양도일 자리값이라
+   * 혼인 차감 창(§167의3⑨)이 「혼인 뒤 취득」 단서로 읽지 않고 혼인일 현재 보유로 센다 — 카드 호는 「혼인한 날부터 양도일까지 새로 취득한
+   * 주택」 응답(`marriageMerge.newAcquisitionSinceMarriage`)이 덮는다(「예」·「모름」·미응답이면 응답 사유로 창이 닫힌다).
+   */
+  cardRentalHouseIds?: readonly string[];
   /** 혼인합가 정보 */
   marriageMerge?: {
     marriageDate: Date;
@@ -792,6 +798,12 @@ export interface MultiHouseSurchargeInput {
     /** 직계존속 연령 요건 선언(결정 #9) — `TransferTaxInput.parentalCareMerge.parentAge`와 같은 값 */
     parentAge?: ParentalCareParentAge;
   };
+  /**
+   * MHS2612-MS-09 — 합가 전 최초양도주택을 소유하던 사람이 합가 전에 무엇을 갖고 있었는지(`TransferTaxInput.mergedHouseholdFirstHouse`와 같은 값).
+   * 구 §167의11①6·7호(2023.2.28. 전 · 주택 1 + 권리 1)가 「각자 1주택 또는 1권리」 구성을 읽는다 — 미선택은 「모름」(불성립 + 확인 필요).
+   * 표 ⑤ 행별 간이 판정(`multi-house-surcharge-narrative.ts`)에는 일부러 넘기지 않는다(양도 주택 한 채에 묶인 사실).
+   */
+  mergedHouseholdFirstHouse?: MergedHouseholdFirstHouse;
   /** 세대 보유 분양권/입주권 목록 */
   presaleRights: PresaleRight[];
   /**
@@ -942,6 +954,11 @@ export interface MultiHouseSurchargeResult {
    * 세액 불변 — 설명문·계산기 카드가 같은 문장을 쓴다(`marriageSubtractionStatusSentences`).
    */
   marriageSubtractionStatus?: MarriageSubtractionStatus;
+  /**
+   * [echo] MHS2612-MS-12·MS-45 — 중과 판정 주택 집합에 STEP 0.5가 더한 §155⑳ 장기임대주택 카드의 임대 호 행 id(`임대주택 N호`).
+   * 표에는 행이 없다(입력 명부가 아니다). 설명문·요약 줄·계산기 카드가 출처를 밝히는 데 쓴다. 더한 호가 없으면 싣지 않는다. 세액 불변.
+   */
+  cardRentalHouseIds?: string[];
   /**
    * [echo] 주택 수에 산입된 조합원입주권·분양권 수 — Step 4 이후 산정값(`isPresaleRightCounted` − ⑨ 차감분) 그대로. 0이면 싣지 않는다.
    * 중과 유형이 정해진 반환(Step 7)에만 싣는다 — 신고서 ③ «주택과 조합원입주권 또는 분양권» 코드 표시 전용(R-c10-04). 세액 불변.

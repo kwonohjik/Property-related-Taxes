@@ -9,6 +9,8 @@ import { describe, it, expect } from "vitest";
 import { calcForm, runCalc } from "./_one-house-pr11-helpers";
 import { makeHouse } from "./one-house-rulings/harness";
 import { marriageWindowQuestionApplies, spouseHoldingQuestionApplies, spouseHoldingUnansweredIndexes } from "@/lib/calc/spouse-holding-scope";
+import { marriageNewAcquisitionUnanswered } from "@/lib/calc/spouse-holding-scope";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
 import { collectStep1Issues } from "@/lib/calc/transfer-tax-validate-step1";
 import { householdFactsFormView } from "@/lib/calc/household-facts-view";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -240,5 +242,35 @@ describe("MS-14·MS-13 클라이언트 창 술어 ↔ 엔진 창 (폼 → ④ �
     expect(spouseHoldingUnansweredIndexes(view(f))).toEqual([2]);
     // 호출부(⑧ `collectStep1Issues`)가 그 뷰로 막는다 — 종전엔 원래 폼으로 불러 ⑤는 열리는데 ⑧은 통과시켰다.
     expect(collectStep1Issues(f).filter((i) => i.message.includes("양도일 현재도 배우자 쪽이"))).toHaveLength(1);
+  });
+});
+
+// MHS2612-MS-12 (P-05-b 보완) — 엔진이 §155⑳ 카드 임대 호를 혼인일 현재 보유로 세므로(Step 1.5 `cardRentalHouseIds`) 클라이언트 창 술어도 같이 센다.
+// 종전에는 카드 호를 명부 수에 넣지 않아 「클라이언트 창 닫힘 ⇒ 엔진 창 닫힘」이 깨졌다 — 질문이 숨어 ⑧이 막지 못한 채 엔진은 응답 미입력으로 3주택 이상 중과가 됐다.
+describe("MS-12 카드 임대 호 × 혼인 창 — 클라이언트 술어 = 엔진(m-1 화면 모양)", () => {
+  const cardForm = (top: Record<string, unknown> = {}) =>
+    form([row("sp", "2012-01-01")], { transferDate: "2020-08-03", marriageDate: "2020-01-01", marriageNewAcquisition: undefined, householdHousingCount: "2", ...top }, {
+      regionCode: "1168010100",
+      rentalHousingException: {
+        applyException: true, scenario: "A", priorRentalExemptionHistory: "none",
+        rentalUnits: [{
+          ...makeDefaultRentalUnit(), unitId: "u1", businessRegistrationDate: "2018-01-15", rentalRegistrationDate: "2018-01-15",
+          standardPriceAtRentalStart: "250,000,000", rentalInputMode: "direct" as const, rentalMonths: "100", requirementsConfirmed: true,
+        }],
+      },
+    });
+  it("명부 2행(양도 + 배우자 쪽) + 카드 1호 → 혼인일 현재 3 — 질문이 열리고 응답 미입력은 ⑧이 막는다", () => {
+    const f = view(cardForm());
+    expect(marriageWindowQuestionApplies(f)).toBe(true);
+    expect(spouseHoldingQuestionApplies(f)).toBe(true);
+    expect(marriageNewAcquisitionUnanswered(f)).toBe(true);
+  });
+  it("엔진도 응답 「아니오」면 창이 열린다(공허 통과 방지)", async () => {
+    expect((await engineOf(cardForm({ marriageNewAcquisition: "no" }))).status).toMatchObject({ state: "open" });
+  }, 60_000);
+  it("역단언 — 카드가 없으면 같은 폼의 창은 닫힌다(수 2)", () => {
+    const f = cardForm();
+    f.assets[0] = { ...f.assets[0], rentalHousingException: { ...f.assets[0].rentalHousingException, applyException: false, rentalUnits: [] } };
+    expect(marriageWindowQuestionApplies(view(f))).toBe(false);
   });
 });

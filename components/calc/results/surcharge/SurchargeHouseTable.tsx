@@ -11,6 +11,7 @@
 import { REGION_REASON_TEXT } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
 import { SELLING_RIGHT_ROW_ID } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
 import { EXCLUDED_REASON_LABEL } from "@/components/calc/MultiHouseSurchargeDetailCard";
+import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { countExclusionHouseRef } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 import type {
   SurchargeHouseRow,
@@ -32,6 +33,11 @@ type Props = {
   sellingRightValue?: string;
   /** 응답의 중과 판정 주택 수(정밀 판정 echo) — 화면이 행을 세어 다시 만들지 않는다(F-8). 응답에 없으면(입주권 양도에서 행마다 다르면) 줄을 그리지 않는다 */
   effectiveHouseCount: number | undefined;
+  /**
+   * MHS2612-MS-45 — 응답 `cardRentalHouseIds`의 개수(echo). 판정에 함께 넣은 §155⑳ 카드 임대주택 호수라 표에는 행이 없다.
+   * 0이거나 없으면 출처 줄을 그리지 않는다. 「이 중 K호」라고 쓰지 않는다 — 1호(지방 3억 이하)로 수에서 빠진 호가 있으면 수와 맞지 않는다.
+   */
+  cardRentalCount?: number;
   /** D6 「이 주택을 양도 예정 주택으로 바꿔 판정」 — 확인 대화상자와 맞바꾸기는 폼을 가진 오케스트레이터가 한다 */
   onSwapSelling?: (houseId: string) => void;
 };
@@ -97,6 +103,7 @@ export function SurchargeHouseTable({
   sellingRightValue,
   effectiveHouseCount,
   onSwapSelling,
+  cardRentalCount,
 }: Props) {
   const judged = new Set(houses.map((h) => h.houseId));
   const sellingRight = rights.find((r) => r.rightId === SELLING_RIGHT_ROW_ID);
@@ -215,6 +222,13 @@ export function SurchargeHouseTable({
       {effectiveHouseCount !== undefined && (
         <p data-testid="surcharge-count-summary" className="text-sm text-muted-foreground">
           중과 판정 주택 수(조합원입주권·분양권 포함) <b className="text-foreground">{effectiveHouseCount}</b>
+          {cardRentalCount !== undefined && cardRentalCount > 0 && (
+            // MHS2612-MS-45 — 카드 임대 호의 출처. 엔진 echo(`cardRentalHouseIds`)의 개수만 옮긴다(화면이 다시 세지 않는다 · F-8).
+            <span data-testid="surcharge-count-card-note">
+              {" "}
+              · 판정에 {TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 장기임대주택 카드의 임대주택 {cardRentalCount}호를 함께 넣었습니다(표에는 행이 없습니다)
+            </span>
+          )}
         </p>
       )}
     </div>

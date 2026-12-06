@@ -15,6 +15,7 @@ import { propertySchema } from "@/lib/api/transfer-tax-schema";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import fs from "node:fs";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
@@ -317,6 +318,15 @@ describe("MH-P parity", () => {
     expect(s.headline!.result.exclusionReasons.map((e) => e.type)).toEqual(calc.exclusionReasons.map((e) => e.type));
   });
 
+  // MHS2612-MS-69(안전망 확장) — isSurchargeSuspended도 비교한다. 같은 칸을 단언해 둔 시료는 위 cases 3건이다.
+  it.each(cases)("[MH-P2] %s — isSurchargeSuspended도 계산기와 같다", async (_name, mk) => {
+    const f = mk();
+    const s = await judge(f);
+    const { engineInput } = buildJudgmentEngineInput(propertySchema.parse(buildMultiHouseSurchargeApiBody(f).property));
+    const calc = calculateTransferTax(engineInput, loadFallbackTransferRates(engineInput.transferDate)).multiHouseSurchargeEvaluation!;
+    expect(s.headline!.result.isSurchargeSuspended).toBe(calc.isSurchargeSuspended);
+  });
+
   it("[MH-P4] 양도 주택 문화유산 선언 — 중과 본문은 배제(cultural_heritage), 1주택 본문은 싣지 않아 3주택 이상 중과", async () => {
     const f = {
       ...form({ regionCode: C.GANGNAM, price: "500000000" }, [
@@ -540,5 +550,94 @@ describe("MH-M 혼인 배우자 차감 (MHS2612-MS-72)", () => {
     const sentences = countStep(d).sentences;
     expect(sentences).toContain(`혼인한 날 현재 1세대 주택 수가 2이라 ${BASIS_9}를 적용하지 않았습니다.`);
     expect(sentences).toContain(`혼인 뒤 주택(취득일 2020-01-01)을 새로 취득해 ${BASIS_9} 단서에 따라 배우자 보유 주택 수를 빼지 않았습니다.`);
+  });
+});
+
+// MHS2612-MS-03 · MS-19 — 0061 합가 × ⑳ 상대 쪽 카드만: 메뉴 headline이 계산기·같은 응답의 시뮬레이션과 같은 입력(carveout 적용)으로 판정한다.
+// 시료: E0061(동거봉양 합가 2023-06-28 · 상대 쪽 일반 1채 + 임대 카드 1호)을 강남 · 2026-06-01 · 거주 0 · 상대 쪽 4억 아파트로 바꾼 것.
+describe("MH-P2 0061 — 합가 × ⑳ 상대 쪽 카드만 (MHS2612-MS-03)", () => {
+  const E = JSON.parse(fs.readFileSync("__tests__/calc/one-house-rulings/cases/E0061.json", "utf8"));
+  const E0061 = (Array.isArray(E) ? E[0] : E) as RulingCase;
+  const P4 = { region: "capital", regionCode: C.GANGNAM, officialPrice: "400000000", isApartment: true };
+  const SIM = { acquisitionPrice: 500_000_000, expenses: 0 };
+  const judgeSim = async (f: OneHouseJudgmentFormData) => {
+    const r = await post(surchargePOST, "/api/calc/multi-house-surcharge-judgment", { ...buildMultiHouseSurchargeApiBody(f), simulation: SIM });
+    expect(r.status, JSON.stringify(r.json?.error)).toBe(200);
+    return r.json.data as MultiHouseSurchargeJudgmentResponse;
+  };
+  const mk = (mode: "card" | "roster" | "undeclared", over: Record<string, unknown> = {}, residenceMonths = "0"): OneHouseJudgmentFormData => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any -- 평가셋 폼을 깊이 복제해 칸만 바꾼다
+    const c: any = JSON.parse(JSON.stringify(E0061));
+    c.form.transferDate = "2026-06-01";
+    c.form.contractTotalPrice = "1500000000";
+    c.form.asset.regionCode = C.GANGNAM;
+    c.form.asset.standardPriceAtTransfer = "2000000000";
+    c.form.asset.residencePeriodMonthsAsset = residenceMonths;
+    c.form.houses = [{ id: "a", acquisitionDate: "2018-09-27", mergeOrigin: "counterpart_side", ...P4 }];
+    if (mode === "roster") {
+      c.form.houses.push({ id: "b", acquisitionDate: "2018-09-27", mergeOrigin: "counterpart_side", isLongTermRental: true, ...P4 });
+      c.form.asset.rentalHousingException.rentalUnits = [];
+    }
+    if (mode === "undeclared") c.form.asset.rentalHousingException = { applyException: false };
+    Object.assign(c.form, over);
+    return buildCaseForm(c as RulingCase);
+  };
+  const calcOf = (f: OneHouseJudgmentFormData) => {
+    const { engineInput } = buildJudgmentEngineInput(propertySchema.parse(buildMultiHouseSurchargeApiBody(f).property));
+    return calculateTransferTax(engineInput, loadFallbackTransferRates(engineInput.transferDate)).multiHouseSurchargeEvaluation!;
+  };
+
+  it.each([
+    ["S1 카드만", "card", { effective: 3, type: "multi_house_3plus" }],
+    ["S2 명부 행", "roster", { effective: 3, type: "multi_house_3plus" }],
+    ["S0 ⑳ 미선언 대조", "undeclared", { effective: 2, type: "multi_house_2" }],
+  ] as const)("[MH-P2] %s — headline = 계산기(주택 수·유형·유예·배제 사유)", async (_n, mode, want) => {
+    const f = mk(mode);
+    const s = await judge(f);
+    const calc = calcOf(f);
+    expect(s.headline!.result).toMatchObject({ effectiveHouseCount: want.effective, surchargeType: want.type });
+    expect(s.headline!.result.surchargeType).toBe(calc.surchargeType);
+    expect(s.headline!.result.effectiveHouseCount).toBe(calc.effectiveHouseCount);
+    expect(s.headline!.result.isSurchargeSuspended).toBe(calc.isSurchargeSuspended);
+    expect(s.headline!.result.exclusionReasons.map((e) => e.type)).toEqual(calc.exclusionReasons.map((e) => e.type));
+    // MS-03 carveout 되돌림 감지 — 주택 수·유형은 R2가 같은 카드 행을 더해 같지만, carveout이 없으면 합가 특례 불성립 경고가 headline에만 더 실린다.
+    expect(s.headline!.result.warnings).toEqual(calc.warnings);
+  });
+
+  it("S1 카드만 = 명부 행 — 메뉴 headline의 주택 수·유형이 같다(경고 비교는 위 [MH-P2] 단언이 맡는다)", async () => {
+    const card = (await judge(mk("card"))).headline!.result;
+    const roster = (await judge(mk("roster"))).headline!.result;
+    expect([card.effectiveHouseCount, card.surchargeType]).toEqual([roster.effectiveHouseCount, roster.surchargeType]);
+    expect(card.cardRentalHouseIds).toEqual(["임대주택 1호"]);
+    expect(roster.cardRentalHouseIds).toBeUndefined();
+  });
+
+  it("MS-45 설명문 — 카드 임대 호를 「집합에 넣어 판정」했다는 문장이 ③ 단계에 있다(「셌습니다」가 아니다) · 명부 행·미선언에는 없다", async () => {
+    const sentenceOf = async (mode: "card" | "roster" | "undeclared") =>
+      ((await judge(mk(mode))).headline!.narrative.steps.find((st) => st.id === "count") as { sentences: string[] }).sentences.join("\n");
+    const card = await sentenceOf("card");
+    expect(card).toContain("장기임대주택 카드에 입력한 임대주택 1호도 중과 판정 주택 집합에 넣어 판정했습니다");
+    expect(card).toContain("소득세법 시행령 §155⑳");
+    expect(card).not.toContain("셌습니다");
+    expect(await sentenceOf("roster")).not.toContain("장기임대주택 카드");
+    expect(await sentenceOf("undeclared")).not.toContain("장기임대주택 카드");
+  });
+
+  it("S1 가산세율 불변식 — 같은 응답에서 세율 영향 카드의 가산세율 유무 = 시뮬레이션의 중과세율 유무 · 장특 배제 ↔ 공제 0", async () => {
+    const d = await judgeSim(mk("card"));
+    const sim = d.simulation as { status: string; withSurcharge: { surchargeRate: number | null; longTermHoldingDeduction: number } };
+    expect(sim.status).toBe("computed");
+    expect(d.rateImpact!.addonRate).toBe(0.3);
+    expect(d.rateImpact!.addonRate === null).toBe(sim.withSurcharge.surchargeRate === null);
+    expect(d.rateImpact!.lthdExcluded).toBe(true);
+    expect(sim.withSurcharge.longTermHoldingDeduction).toBe(0);
+  });
+  it("S1 §154① 충족(거주 24개월)이어도 같은 응답에서 headline 배제(parental_care_merge)와 시뮬레이션의 중과세율 없음이 맞는다", async () => {
+    const d = await judgeSim(mk("card", {}, "24"));
+    const sim = d.simulation as { status: string; withSurcharge: { surchargeRate: number | null } };
+    expect(d.headline!.result.exclusionReasons.map((e) => e.type)).toContain("parental_care_merge");
+    expect(d.headline!.result.effectiveHouseCount).toBe(3);
+    expect(d.rateImpact!.addonRate === null).toBe(sim.withSurcharge.surchargeRate === null);
+    expect(sim.withSurcharge.surchargeRate).toBeNull();
   });
 });

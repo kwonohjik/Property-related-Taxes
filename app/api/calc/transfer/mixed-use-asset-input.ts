@@ -118,6 +118,8 @@ export interface MixedUseAssetInputSources {
   presaleRights: TransferTaxInput["presaleRights"];
   marriageMerge: TransferTaxInput["marriageMerge"];
   parentalCareMerge: TransferTaxInput["parentalCareMerge"];
+  /** MHS2612-MS-09 — 구 §167의11①6·7호 합가 전 보유 구성. 겸용만 「모름」으로 갈라지지 않게 같은 값을 싣는다. */
+  mergedHouseholdFirstHouse: TransferTaxInput["mergedHouseholdFirstHouse"];
   /** §155④⑤ 「먼저 양도」 선언 — 합가 의제(영 §167의10①15호 ① 요소) 판정용. */
   isFirstTransferredInMerge: TransferTaxInput["isFirstTransferredInMerge"];
   /** ⚠️ `mapGracePeriodToEngine` 변환본. */
@@ -199,6 +201,9 @@ export function buildMixedUseAssetInput(s: MixedUseAssetInputSources): MixedUseA
           isRegulatedArea: s.isRegulatedArea,
           marriageMerge: s.marriageMerge,
           parentalCareMerge: s.parentalCareMerge,
+          mergedHouseholdFirstHouse: s.mergedHouseholdFirstHouse, // MHS2612-MS-09
+          // MHS2612-MS-12 — ④는 undefined를 싣는다 — ⑳ 카드 호(R2·R3)는 엔진 `withRentalResidenceSurchargeHouses`가 집합과 id를 덮어쓴다(P-05-e). 가드 키 커버리지용 명시.
+          cardRentalHouseIds: undefined,
           gracePeriod: s.gracePeriod,
           /**
            * §167의10①4호 — **비과세와 같은 정본 함수**를 태운다(2주택·해소 3년 기한 규칙을
