@@ -6,9 +6,9 @@ import { create } from "zustand";
 import { persist, createJSONStorage } from "zustand/middleware";
 import type { TransferAPIResult } from "@/lib/calc/transfer-tax-api";
 import { computeDerivedAreas } from "@/lib/tax-engine/mixed-use-derived-areas";
-import { deriveRightValuationTotal } from "@/lib/calc/burdened-gift-right-valuation";
-import { bgOwnerSplitActive } from "@/lib/calc/bg-owner-split-scope";
-import { bgOwnerSplitTransferStd } from "@/lib/calc/bg-owner-split-info";
+import { bgGiftValuationC } from "@/lib/calc/transfer-tax-api-burdened-gift";
+import { getOwnershipRatio } from "@/lib/calc/transfer-tax-api-asset-basics";
+import { isFullFractionalBundle } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { calculateEstimatedAcquisitionPrice } from "@/lib/tax-engine/tax-utils";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
@@ -54,7 +54,6 @@ import { moveLinkedCountExclusionsToRows } from "@/lib/calc/house-count-exclusio
 import { clearInheritedStaleAcqInputs } from "./calc-wizard-asset-migrate";
 import { migrateFormAssets } from "./calc-wizard-asset-migrate";
 import { FOREIGN_RE_INITIAL, normalizeForeignRealEstate } from "./calc-wizard-form-foreign";
-import { capitalizeAnnualRentAt } from "@/lib/tax-engine/valuation/rental-conversion-rate";
 
 const defaultFormData: TransferFormData = {
   ...FOREIGN_RE_INITIAL,
@@ -501,32 +500,15 @@ export function computeTransferSummary(
     const lending = parseRaw(primary!.bgLendingDepositTotal);
     const mortgage = parseRaw(primary!.bgMortgageDebtAmount);
     const assumedDebt = lending + mortgage;
-    // 증여가액 C (Max 평가) 추정 — UI 사전 검출용 간이 계산.
-    // 시가 모드 시 marketValueAtTransfer 직접 사용. 기준시가 모드는 단순 보수적 계산.
-    let approxValuation = 0;
-    if (primary!.bgValuationMode === "sangjeungbeop_market") {
-      // 토지·건물 소유자 분리 범위 안은 증여한 부분의 시가 — 총액 칸을 읽지 않는다(④ `bgOwnerSplitInfoPatch`와 같은 술어).
-      approxValuation = parseRaw(bgOwnerSplitActive(primary!) ? primary!.bgMarketValueOwnedPart : primary!.bgMarketValueAtTransfer);
-    } else {
-      // 보충적 평가 추정: standardPriceAtTransfer (housing·building·land 단일) + bgMortgageSet/임대 보조
-      //
-      // 🔴 조합원입주권은 그 칸을 쓰지 않는다 — 평가액이 ④′ 3항(상증령 §51②)에서 온다.
-      //    ④ API 변환과 **같은 파생**을 봐야 사이드바 채무비율이 0%로 표시되지 않는다.
-      const standard =
-        primary!.assetKind === "right_to_move_in"
-          ? deriveRightValuationTotal(primary!)
-          : bgOwnerSplitActive(primary!)
-            ? bgOwnerSplitTransferStd(primary!).land + bgOwnerSplitTransferStd(primary!).building // 증여한 부분의 양도시 기준시가(단일 칸은 숨는다)
-            : parseRaw(primary!.standardPriceAtTransfer);
-      const annualRent = parseRaw(primary!.bgAnnualRentTotal);
-      const mortgageSet = primary!.bgMortgageSetAmount
-        ? parseRaw(primary!.bgMortgageSetAmount)
-        : mortgage;
-      const rentalCap = capitalizeAnnualRentAt(annualRent, formData.transferDate); // 엔진과 같은 율(2009.4.22. 이전 증여 18%)
-      const rentalVal = lending + rentalCap;
-      const mortgageVal = lending + mortgageSet;
-      approxValuation = Math.max(standard, mortgageVal, rentalVal);
-    }
+    // 증여가액 C — 엔진 채무비율 분모와 같은 함수(`bgGiftValuationC`: ④ 변환 → 지분 축소 → 증여세 평가 축 Max).
+    // 시가 모드는 시가·담보평가(상증법 §66) 중 큰 값, 기준시가 모드는 보충적(증여일 건물 기준시가)·담보·임대 중 큰 값이다.
+    // 종전 간이 계산은 시가 모드에서 담보평가를 빼고, 기준시가 모드에서 양도시 기준시가·채권최고액(엔진은 min(최고액, 채무))을 써 엔진 C와 갈렸다.
+    // 축 B(지분 분할)는 물건 전체 입력이라 지분을 줄이지 않는다(⑧ `validateBurdenedGiftAsset`와 같은 규약).
+    const approxValuation = bgGiftValuationC(
+      primary!,
+      isFullFractionalBundle(formData.assets, formData.assetSplitMode) ? 1 : getOwnershipRatio(primary!),
+      formData.transferDate,
+    );
     const debtRatio = approxValuation > 0 ? assumedDebt / approxValuation : 0;
     // Phase 3: result에서 증여세 결정세액 추출 (도착 후만 노출).
     // single 모드(housing/land/building/commercial) + bundled 모드(일반건물) 양쪽 지원.

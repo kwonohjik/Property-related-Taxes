@@ -62,7 +62,7 @@ import { bgRtmiAxisBWinnerComputable } from "./bg-rtmi-std-acq";
 import { BG_RTMI_ORIGINAL_CAUSE } from "./burdened-gift-collateral-win";
 import { successorRightStdPriceAtAcq } from "./transfer-successor-right";
 import { buildBurdenedGiftInfo } from "./transfer-tax-api-burdened-gift";
-import { companionBurdenedGiftValuations } from "./transfer-tax-api-burdened-gift";
+import { bgGiftValuationC } from "./transfer-tax-api-burdened-gift";
 import { stdPriceAtTransferComesFromElsewhere } from "./burdened-gift-transfer-price-scope";
 import { bgAnyCarryover, bgCarryoverForm, bgCarryoverParts } from "./bg-carryover-parts";
 import { bgConvertedCarryoverReadsGiftValuation } from "./bg-carryover-parts";
@@ -530,14 +530,15 @@ export function validateBurdenedGiftAsset(
       return debtExceedsGiftValueMessage(label, assumedDebt, giftValuation, scaleNote);
     }
   }
-  // 기준시가 모드 — 증여가액 C = Max(보충적·담보·임대)를 엔진과 같은 경로(`companionBurdenedGiftValuations` — 지분 축소 → Max)로 구해 같은 B/C > 1 검사를 한다.
+  // 기준시가 모드 — 증여가액 C = Max(보충적·담보·임대)를 엔진과 같은 경로(`bgGiftValuationC` — 지분 축소 → 증여세 평가 축 Max)로 구해 같은 B/C > 1 검사를 한다.
   // 엔진은 자산마다 자기 채무와 자기 증여가액을 비교하므로(묶음의 주 자산·컴패니언 모두 실측) 자산별 검사가 같은 기준이다. 종전에는 이 검사가 없어 ⑧ 통과 뒤 엔진이 500 으로 죽었다.
   // 축 B(지분 분할 취득)는 채무·평가 모두 물건 전체 입력이라 지분을 줄이지 않는다(시가 모드와 같다).
   if (asset.bgValuationMode !== "sangjeungbeop_market") {
     const stdRatio = isFractionalSplitAxis === true ? 1 : getOwnershipRatio(asset);
-    const stdValuation = companionBurdenedGiftValuations([buildBurdenedGiftInfo(asset)], [stdRatio], formTransferDate)[0];
-    if (stdValuation && stdValuation.value > 0 && assumedDebt > stdValuation.value) {
-      return debtExceedsGiftValueMessage(label, assumedDebt, stdValuation.value, "");
+    // C는 증여세 평가 축(증여일 건물 기준시가) — 엔진 채무비율 분모와 같은 값(`bgGiftValuationC`).
+    const stdGiftValue = bgGiftValuationC(asset, stdRatio, formTransferDate);
+    if (stdGiftValue > 0 && assumedDebt > stdGiftValue) {
+      return debtExceedsGiftValueMessage(label, assumedDebt, stdGiftValue, "");
     }
   }
 

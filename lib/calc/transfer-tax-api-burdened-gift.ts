@@ -17,6 +17,7 @@ import { applyRatio } from "@/lib/tax-engine/tax-utils";
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { scaleBurdenedGiftInfo } from "@/lib/tax-engine/burdened-gift-valuation";
 import { computeSangjeungbeopValuation } from "@/lib/tax-engine/burdened-gift-valuation";
+import { burdenedGiftPreDeemedBasis } from "@/lib/tax-engine/burdened-gift-valuation";
 import type { BurdenedGiftInfo } from "@/lib/tax-engine/types/transfer-burdened-gift.types";
 import { parseAmount } from "@/lib/calc/number-parse";
 import {
@@ -496,6 +497,17 @@ export interface CompanionBurdenedGiftValuation {
   value: number;
   /** Max의 승자. `supplementary`가 아니면 ⑧이 차단한다 (아래 주석). */
   selectedMode: "supplementary" | "mortgage" | "rental";
+}
+
+/**
+ * 엔진 채무비율 분모 C(증여가액) — **증여세 평가 축**(건물 = 증여일 기준시가 `bgGiftBuildingStdPriceAtTransfer`, 미입력 시 양도시)으로
+ * 지분 축소 뒤 Max. 엔진 `buildBurdenedGiftBreakdown` STEP 1b·`assertBurdenedGiftEligible`·`burdenedGiftPreDeemedBasis`와 같은 값이다.
+ * ⑧ B/C > 1 검사와 ⑥ 사이드바 채무비율이 쓴다. 아래 `companionBurdenedGiftValuations`는 **양도시 기준시가 축**(승자 판정·④ 재배분)이라
+ * 증여일 건물 기준시가가 양도시와 다르면 C와 다르다 — 종전 ⑧이 그 값으로 B/C를 비교해 엔진이 계산하는 입력을 막거나 다른 C를 보였다.
+ */
+export function bgGiftValuationC(asset: AssetForm, ownershipRatio: number, giftDate?: string): number {
+  const info = buildBurdenedGiftInfo(asset) as unknown as BurdenedGiftInfo;
+  return burdenedGiftPreDeemedBasis(info, ownershipRatio < 1 ? ownershipRatio : undefined, giftDate).giftValue;
 }
 
 /**
