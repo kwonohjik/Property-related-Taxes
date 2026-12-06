@@ -592,7 +592,7 @@ export function resolveEngineValuatedAmount(item: EstateItem, valuationDate?: st
  *   - marketValue 사용 시: "market_value"
  *   - appraisedValue 사용 시: "appraisal"
  *   - standardPrice 사용 시: "standard_price"
- *   - computeStockValuation fallback: 기존 method 유지 (상장="market_value", V1="book_value")
+ *   - computeStockValuation fallback: 상장="market_value"(§60①1호 시가로 봄), 비상장="standard_price"(§63①1호나목 보충적 평가)
  */
 function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string): PropertyValuationResult {
   // §60 우선순위: 명시 평가액 → 주식 보충평가 fallback (평가기준일 전달 — U-18)
@@ -624,7 +624,8 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
     label = isListed ? "상장주식 기준시가" : "비상장주식 기준시가";
   } else {
     // 주식 보충평가 fallback (§63 2개월 평균 또는 §54 순손익·순자산)
-    method = (isListed ? "market_value" : "book_value") as ValuationMethod;
+    // 상장 §63①1호가목 평균액 = §60①1호 「시가로 본다」 / 비상장 §63①1호나목 순손익·순자산 = 보충적 평가(장부가액 아님)
+    method = isListed ? "market_value" : "standard_price";
     label = isListed ? "상장주식 평가액" : "비상장주식 평가액(간편)";
     engineNotices = computeStockValuationDetail(item, valuationDate).notices;
   }
@@ -667,7 +668,7 @@ function evaluateUnlistedStockV2AsPropertyResult(
   const v2 = evaluateUnlistedStockV2(item.unlistedStockValuationV2);
   return {
     estateItemId: item.id,
-    method: "book_value" as ValuationMethod,
+    method: "standard_price", // §63①1호나목 보충적 평가 (장부가액 아님)
     valuatedAmount: v2.totalValuation,
     breakdown: [
       {

@@ -99,3 +99,38 @@ describe("EstimatedValuePreview 적용 방법 = 엔진 평가방법", () => {
     expect(methodLabel()).toBe("취득가액");
   });
 });
+
+// ── 주식 — 서버 결과(evaluateAllEstateItems)와 같은 평가방법 ──
+// 상장 §63①1호가목 2개월 평균액 = 상증법 §60①1호 「시가로 본다」 → 시가
+// 비상장 §63①1호나목 순손익·순자산 가중평균 → 보충적 평가 (종전 엔진 「장부가액」·미리보기 「보충적 평가」)
+describe("EstimatedValuePreview 적용 방법 — 주식", () => {
+  it("[preview-method-listed-avg] 상장주식 평균단가만 → 시가", () => {
+    render(
+      <EstimatedValuePreview
+        item={item({ category: "listed_stock", listedStockAvgPrice: 100_000, listedStockShares: 10 })}
+        valuationDate="2026-06-01"
+      />,
+    );
+    expect(methodLabel()).toBe("시가");
+  });
+
+  it("[preview-method-unlisted-simple] 비상장 간편평가 → 보충적 평가", () => {
+    render(
+      <EstimatedValuePreview
+        item={item({
+          category: "unlisted_stock",
+          unlistedValuationMode: "simple",
+          unlistedStockData: {
+            totalShares: 10_000,
+            ownedShares: 10_000,
+            weightedNetIncome: 100_000_000,
+            netAssetValue: 500_000_000,
+            capitalizationRate: 0.1,
+          },
+        } as Partial<EstateItem>)}
+        valuationDate="2026-06-01"
+      />,
+    );
+    expect(methodLabel()).toBe("보충적 평가");
+  });
+});

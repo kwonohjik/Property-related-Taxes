@@ -87,4 +87,18 @@ test.describe("비상장 간편 주식 — grossEstate 배선 + 협의분할 토
     const grossRow = page.getByText("상속재산 평가액", { exact: true }).locator("xpath=following-sibling::*[1]");
     await expect(grossRow).toContainText(Number(previewDigits).toLocaleString());
   });
+
+  test("G-3: 결과 「재산 평가 내역」 평가방법 = 보충적 평가 (§63①1호나목 · 종전 「장부가액」)", async ({ page }) => {
+    test.setTimeout(120_000);
+    await gotoStep0(page);
+    await addUnlistedStock(page);
+    await fillSimpleValuation(page);
+    await closeStockModal(page);
+    await nextSteps(page, 3);
+    await calcAndWaitResult(page);
+
+    await page.getByRole("button", { name: /재산 평가 내역/ }).click();
+    await expect(page.getByText("평가방법: 보충적 평가").first()).toBeVisible();
+    await expect(page.getByText("평가방법: 장부가액")).toHaveCount(0);
+  });
 });
