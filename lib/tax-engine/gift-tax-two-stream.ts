@@ -33,6 +33,7 @@ import {
 import {
   aggregatePriorGiftsForGift,
   getDonorGroup,
+  resolveEffectivePriorAggregation,
 } from "./gift-prior-aggregation";
 import { safeMultiplyThenDivide } from "./tax-utils";
 import { calcGiftTaxCredits } from "./inheritance-gift-tax-credit";
@@ -277,12 +278,17 @@ export function calcGiftTaxTwoStream(
   // ─────────────────────────────────────────────
   // STEP 3 (일반 스트림): §53·§53의2 공제
   // ─────────────────────────────────────────────
+  const undeductedPrior = priorUndeductedAmount(
+    input.priorGiftsWithin10Years,
+    priorAggregation,
+    input.deductionInput.donorRelation,
+  );
   const deductionResult = calcGiftDeductions(
     input.deductionInput,
     aggregatedOrdinaryValue,
     input.giftDate,
     ordinaryNetValue, // 합산 사전증여 P_i 도출용(안분 분자·분모는 합산 후 과세가액 V_i 가중)
-    priorUndeductedAmount(input.priorGiftsWithin10Years, priorAggregation, input.deductionInput.donorRelation),
+    undeductedPrior,
   );
   const totalDeduction = deductionResult.totalDeduction;
   allBreakdown.push(...deductionResult.breakdown);
@@ -334,6 +340,15 @@ export function calcGiftTaxTwoStream(
   });
 
   // ─────────────────────────────────────────────
+  // STEP 5.5 (일반 스트림): 가산재산 산출세액·과표 보정 — 사망 안분 / R-6 drop-out (메인 STEP 6.5와 공용)
+  // ─────────────────────────────────────────────
+  const effectivePriorAggregation = resolveEffectivePriorAggregation(
+    priorAggregation,
+    ordinaryTaxBase,
+    ordinaryNetValue,
+  );
+
+  // ─────────────────────────────────────────────
   // STEP 6 (일반 스트림): §57 세대생략 할증
   // ─────────────────────────────────────────────
   const donorGroup = getDonorGroup(input.donor);
@@ -342,7 +357,7 @@ export function calcGiftTaxTwoStream(
     donorGroup,
     input.isMinorDonee,
     effectiveOrdinaryGrossValue,
-    priorAggregation,
+    effectivePriorAggregation,
     ordinaryTaxBase,
     input.giftDate,
     input.isSubstituteGift,
@@ -375,8 +390,8 @@ export function calcGiftTaxTwoStream(
     giftDate: input.giftDate, // §69 신고세액공제율 증여연도 기준 (H-21 — 미전달 시 3% 고정 버그)
     foreignPropertyRatio: options.foreignPropertyRatio,
     giftAmount: ordinaryNetValue,
-    priorGiftComputedTax: priorAggregation.totalComputedTax,
-    priorGiftAddedTaxBase: priorAggregation.priorAddedTaxBase,
+    priorGiftComputedTax: effectivePriorAggregation.totalComputedTax,
+    priorGiftAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
     aggregatedTaxBase: ordinaryTaxBase,
   });
   allBreakdown.push(...creditResult.breakdown);
@@ -418,20 +433,28 @@ export function calcGiftTaxTwoStream(
   // STEP 9: 결과 detail 조립
   // ─────────────────────────────────────────────
   const priorGiftCreditDetail =
-    priorAggregation.totalComputedTax > 0
+    effectivePriorAggregation.totalComputedTax > 0
       ? {
-          priorComputedTax: priorAggregation.totalComputedTax,
-          priorAddedTaxBase: priorAggregation.priorAddedTaxBase,
+          priorComputedTax: effectivePriorAggregation.totalComputedTax,
+          priorAddedTaxBase: effectivePriorAggregation.priorAddedTaxBase,
           aggregatedTaxBase: ordinaryTaxBase,
           creditLimit:
             ordinaryTaxBase === 0
               ? 0
               : safeMultiplyThenDivide(
                   ordinaryComputedTax,
-                  priorAggregation.priorAddedTaxBase,
+                  effectivePriorAggregation.priorAddedTaxBase,
                   ordinaryTaxBase,
                 ),
           priorPaidCredit: creditResult.giftTaxCredit,
+          // 증여자 사망 안분 echo (서일46014-11750) — 메인 경로와 같은 결과카드 분기
+          deceasedExclusion: priorAggregation.priorRoundHadDeceasedExclusion || undefined,
+          deceasedMarginalNumerator: priorAggregation.priorRoundHadDeceasedExclusion
+            ? priorAggregation.deceasedSurvivingPriorAmount
+            : undefined,
+          deceasedMarginalDenominator: priorAggregation.priorRoundHadDeceasedExclusion
+            ? priorAggregation.deceasedAggregationDenominator
+            : undefined,
         }
       : null;
 
@@ -490,6 +513,9 @@ export function calcGiftTaxTwoStream(
     grossGiftValue: effectiveOrdinaryGrossValue,
     exemptAmount,
     aggregatedGiftValue: aggregatedOrdinaryValue,
+    // 동시증여 §46①2호 안분 분모용 echo — 일반 스트림 순 과세가액·합산 사전증여 미공제분 (메인 경로와 같은 필드)
+    netCurrentGiftValue: ordinaryNetValue,
+    priorUndeductedAmount: undeductedPrior,
     totalDeduction,
     taxBase: ordinaryTaxBase,
     computedTax: ordinaryComputedTax,

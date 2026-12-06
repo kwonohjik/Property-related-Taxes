@@ -115,7 +115,8 @@ export function calcSimultaneousGifts(
 
     // 피어들의 PASS1 netCurrentGiftValue를 simultaneousGifts에 주입
     //   §53 분모 = 피어의 합산 후 과세가액 V_j(상증령 §46①2호 「각각의 증여세과세가액」, 교재 방식).
-    //   netCurrentGiftValue를 echo하지 않는 2-스트림(특례) 건은 netCurrent=0 → 필터되어 안분 제외(현행 한계 유지).
+    //   2-스트림(특례) 건은 일반 스트림 값(순 과세가액·합산 후 과세가액)으로 풀에 들어간다 — 특례분은 §53 공제 대상이 아니다.
+    //   (2026-12-06 전에는 echo가 없어 풀에서 빠졌고, 특례 건 자신만 안분받아 공제 합계가 한도를 넘었다.)
     //   §53의2 분모용으로 금번 순 과세가액(currentTaxableValue)도 함께 싣는다.
     //   캡 초과분 재배분(같은 풀 상대 건의 D_j·R_j 도출)용으로 피어의 기사용 공제 U_j(priorUsedDeduction)도 싣는다.
     const simultaneousGifts = sameGroupPeers.map(({ g, j }) => {
