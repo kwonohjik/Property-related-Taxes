@@ -43,6 +43,8 @@ const NET_ASSET_20000_X_200000: UnlistedStockValuationInput["netAssetValueRaw"] 
 /** 교재 ①·② 공통 — 순손익액 1억·2억·3억, 액면 5,000원 10만주 유상증자(주금 5억), 평가기준일 발행주식 20만주 */
 function textbookInput(evaluationDate: string, changeDate: string, fyEnds: [string, string, string]): UnlistedStockValuationInput {
   return {
+    corpName: "교재 계산사례",
+    faceValuePerShare: 5_000,
     evaluationDate: new Date(evaluationDate),
     totalShares: 200_000,
     ownedShares: 1_000,
