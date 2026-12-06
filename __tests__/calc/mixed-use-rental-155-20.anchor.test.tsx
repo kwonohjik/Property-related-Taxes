@@ -228,7 +228,7 @@ describe("MHS2612-MS-12 · MS-19 겸용 — 카드 임대 호를 중과 주택 �
   const PAR = { parentalCareMergeDate: "2025-06-28", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true };
   const CARD = RHE({ counterpartHouseResidedTwoYears: "yes", rentalUnits: [unit({ mergeOrigin: "counterpart_side" })] });
   const carveOpt = { region: GANGNAM, price: "2000000000", extra: BIG, transfer: "2026-06-18", merge: PAR, rhe: CARD, count: "2", houses: [{ ...A, ...PRICEY }] };
-  const sm = (r: { result: { multiHouseSurcharge?: never; multiHouseSurchargeDetail?: never } }) => (r.result.multiHouseSurcharge ?? r.result.multiHouseSurchargeDetail) as { rawHouseCount: number; effectiveHouseCount: number; surchargeType: string; exclusionReasons: { type: string }[] };
+  const sm = (r: { result: { multiHouseSurcharge?: unknown; multiHouseSurchargeDetail?: unknown } }) => (r.result.multiHouseSurcharge ?? r.result.multiHouseSurchargeDetail) as { rawHouseCount: number; effectiveHouseCount: number; surchargeType: string; exclusionReasons: { type: string }[] };
   it("MX-P05e-1 ★ 0061 카드만(임대가 명부 밖) · 거주 0 → 단건과 같이 카드 호를 더해 주택 수 3 · 3주택 이상 중과(수정 전 주택 수 2 · 2주택 중과 885,954,283)", async () => {
     const r = await runCalc(form(carveOpt));
     const single = await runCalc(form({ ...carveOpt, mixed: false }));
@@ -252,6 +252,18 @@ describe("MHS2612-MS-12 · MS-19 겸용 — 카드 임대 호를 중과 주택 �
   it("MX-P05e-4 역단언 — 명부 임대 행을 「장기임대」로 표시하면 카드 호를 더하지 않는다(이중 계상 방지) · 주택 수 불변", async () => {
     const r = await runCalc(form({ region: GANGNAM, price: "2000000000", extra: BIG, transfer: "2026-06-18", count: "2", houses: [{ ...R, ...PRICEY }], res: R30 }));
     expect(sm(r).rawHouseCount).toBe(2);
+  });
+  // MHS2612-MS-12 — 혼인 차감 창: 카드 행 id(cardRentalHouseIds)를 multiHouse 분기가 실어야 카드 행(취득일 자리값)을 「혼인 뒤 취득」 단서로 읽지 않는다.
+  it("MX-P05e-5 ★ 혼인 · 응답 「아니오」 · 명부 1채 + ⑳ 카드 1호(불성립) → 혼인 차감 창이 단건과 같이 open · 임대주택 1호를 단서 행으로 읽지 않음(전달 제거 시 closed)", async () => {
+    const MAR = { marriageDate: "2025-06-28", marriageNewAcquisition: "no", isFirstTransferredInMerge: true };
+    const o = { region: GANGNAM, price: "2000000000", extra: BIG, transfer: "2026-06-18", merge: MAR, rhe: RHE({ counterpartHouseResidedTwoYears: "no", rentalUnits: [unit({ mergeOrigin: "counterpart_side" })] }), count: "2", houses: [{ ...A, ...PRICEY }] };
+    type Ms = { marriageSubtractionStatus?: { state: string; provisoRows?: { id: string }[] } };
+    const st = (r: { result: { multiHouseSurcharge?: unknown; multiHouseSurchargeDetail?: unknown } }) => ((r.result.multiHouseSurcharge ?? r.result.multiHouseSurchargeDetail) as Ms).marriageSubtractionStatus;
+    const single = st(await runCalc(form({ ...o, mixed: false })));
+    const mixed = st(await runCalc(form(o)));
+    expect(single?.state).toBe("open");
+    expect(mixed?.state).toBe("open");
+    expect((mixed?.provisoRows ?? []).map((x) => x.id)).not.toContain("임대주택 1호");
   });
 });
 
@@ -281,7 +293,7 @@ describe("합가 상대 쪽 임대 — 중과 고지", () => {
 
 // MHS2612-MS-09 — 겸용 ⑭ 배선: 합가 전 보유 구성(구 §167의11①7호 · 2023.2.28. 전)이 단건과 같이 겸용 서브엔진에 닿는다.
 //   겸용은 2022.1.1. 이후 양도분만 받는다(⑧) — 구 호 시기는 2022.1.1.~2023.2.27. · 시료: 겸용(2015 취득) + 광명 입주권(2015) · 혼인 2020-05-01 · 2022-03-02 양도.
-//   MHS2612-MS-12 (P-05-e) — ⑳ 선언을 끈 시료다. ⑳ 선언이 있으면 카드 임대 호가 집합에 들어 단건과 같이 only_one_remaining(3주택 · 565,372,500)이라 ⑭ 배선이 가려진다.
+//   MHS2612-MS-12 (P-05-e) — ⑳ 선언을 끈 시료다. ⑳ 선언이 있으면 카드 임대 호가 집합에 들어 단건과 같이 3주택 · only_one_remaining(미선택 565,372,500 · house_only 142,698,955)이라 ⑭ 배선이 가려진다.
 describe("MHS2612-MS-09 겸용 — 합가 전 보유 구성 ⑭ 배선", () => {
   const RIGHT = { id: "rt", type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: "2015-01-01", region: "capital", regionCode: GANGNAM };
   const kind = (k: string) =>

@@ -202,7 +202,7 @@ export function buildMixedUseAssetInput(s: MixedUseAssetInputSources): MixedUseA
           marriageMerge: s.marriageMerge,
           parentalCareMerge: s.parentalCareMerge,
           mergedHouseholdFirstHouse: s.mergedHouseholdFirstHouse, // MHS2612-MS-09
-          // MHS2612-MS-12 — 명부 경로는 카드 임대 호 행을 더하지 않는다(겸용 `:102` 명부 있음 — 갈림이 있으면 P-05-e). 가드 키 커버리지용 명시.
+          // MHS2612-MS-12 — ④는 undefined를 싣는다 — ⑳ 카드 호(R2·R3)는 엔진 `withRentalResidenceSurchargeHouses`가 집합과 id를 덮어쓴다(P-05-e). 가드 키 커버리지용 명시.
           cardRentalHouseIds: undefined,
           gracePeriod: s.gracePeriod,
           /**
