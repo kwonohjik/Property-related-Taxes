@@ -554,6 +554,14 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "VALUATION.RENTAL_CONVERSION_LAND_BUILDING_SPLIT",
+    citation: "상증령 §50⑧1호",
+    // 화면 경고(lib/calc/rental-split-cards.ts) — 토지·건물을 다른 카드로 넣었을 때 기준시가 안분을 안내한다.
+    // 둘째 키워드는 1호에만 있다(「각각 토지와 건물의 평가가액으로 한다」는 2호 가·나목에도 있어 1호를 못 집는다).
+    keywords: ["토지와 건물의 소유자가 동일한 경우", "토지 및 건물의 소유자가 임차인으로부터 받은 임대료 등의 환산가액"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH_RULE.UNLISTED_STOCK_RATE",
     citation: "상증칙 §17",
     keywords: ["영 제54조제1항의 계산식", "연간 100분의 10"],
