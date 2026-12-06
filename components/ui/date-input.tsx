@@ -99,8 +99,16 @@ export function DateInput({ value, onChange, onBlur, className, disabled, "data-
    */
   const pendingInternal = useRef(0);
   const lastEmittedRef = useRef<string>(value);
+  /**
+   * effect가 마지막으로 본 value. 마운트 실행(개발 모드 StrictMode 재실행 포함)은 초기 상태가 이미
+   * 같은 value에서 만들어졌으므로 건너뛴다 — 지연 실행되면 그 사이 입력한 연도만 빈 값으로 덮어쓴다
+   * (연도만 비고 월·일은 남는 E2E 간헐 실패 실측).
+   */
+  const syncedValueRef = useRef<string>(value);
 
   useEffect(() => {
+    if (value === syncedValueRef.current) return;
+    syncedValueRef.current = value;
     if (pendingInternal.current > 0) {
       pendingInternal.current -= 1;
       // 외부에서 emit한 값과 다르면 클램핑/변환된 것 → 강제 동기화
