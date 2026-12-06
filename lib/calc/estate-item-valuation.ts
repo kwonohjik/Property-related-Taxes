@@ -158,7 +158,7 @@ export function injectTrustBenefitRemainingYears(
       ? Math.max(0, differenceInYears(toUtcDate(item.trustIncomeMaturityDate), first) + 1)
       : 0;
     const offset = Math.max(0, differenceInYears(first, parseISO(valuationDateISO)));
-    return { ...item, trustRemainingYears: count, trustFirstIncomeYears: offset };
+    return { ...item, trustRemainingYears: count, trustFirstIncomeYears: offset, trustValuationDate: valuationDateISO };
   }
   const years = resolveAnnuityYears({
     kind: item.trustAnnuityType ?? "finite",
@@ -168,7 +168,7 @@ export function injectTrustBenefitRemainingYears(
     gender: item.trustBeneficiaryGender,
     age: item.trustBeneficiaryAge,
   });
-  return { ...item, trustRemainingYears: years, trustFirstIncomeYears: undefined };
+  return { ...item, trustRemainingYears: years, trustFirstIncomeYears: undefined, trustValuationDate: valuationDateISO };
 }
 
 /**

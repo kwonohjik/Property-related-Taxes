@@ -203,7 +203,7 @@ export function EstateBodyTrustBenefit({ item, onUpdate }: VariantBodyProps) {
         )}
 
         {/* ⑤ 해지·철회 일시금 */}
-        <FieldCard label="해지·철회·취소 일시금" unit="원" hint="평가기준일 현재 받을 수 있는 일시금 (평가액보다 크면 일시금 적용, §61① 단서)">
+        <FieldCard label="해지·철회·취소 일시금" unit="원" hint="평가기준일 현재 받을 수 있는 일시금 — 평가액보다 크면 일시금 적용(§61① 단서, 2019.2.12. 이후 상속개시·증여분부터)">
           <CurrencyInput
             label="해지 일시금"
             value={item.trustSurrenderValue != null ? String(item.trustSurrenderValue) : ""}
