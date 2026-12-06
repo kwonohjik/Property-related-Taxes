@@ -34,6 +34,7 @@ import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unl
 import { applyCapitalIncreaseShareValuation } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { resolveSavingsStatutoryValue } from "@/lib/tax-engine/property-valuation-deposit";
 
 /**
  * 비상장주식 표시 모드 도출 — 단일 진실 헬퍼.
@@ -163,6 +164,9 @@ export function resolveEstateItemValue(
   /** 평가기준일(상속개시일·증여일) — 주식 보충평가(computeStockValuation)로 전달. U-18 */
   valuationDate?: string,
 ): number {
+  // 예금 §63④ 정밀평가(auto·manual) — 엔진 evaluateFinancial과 같은 값(잔액 칸 무시).
+  const savings = resolveSavingsStatutoryValue(item, valuationDate);
+  if (savings != null) return savings;
   if (typeof item.marketValue === "number" && item.marketValue > 0) {
     return item.marketValue;
   }
