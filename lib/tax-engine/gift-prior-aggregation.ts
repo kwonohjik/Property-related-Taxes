@@ -468,6 +468,38 @@ export function aggregatePriorGiftsForGift(
 }
 
 // ============================================================
+// 가산재산 산출세액·과표 보정 — 사망 안분 / R-6 drop-out 배타 분기
+// ============================================================
+
+/**
+ * §58 ⑭ 가산재산 산출세액·⑤_prior 가산재산 과표를 이번 합산에 실제로 들어간 몫으로 바꾼다.
+ *   ① 증여자 사망 합산제외(서일46014-11750): ⑭ = 직전회차 ⑦ × 생존(모)분/(부+모) gross 가액 (곱셈 안분).
+ *   ② R-6 drop-out(재재산-610): ⑭ = 직전회차 ⑦ − 금번 cutoff 탈락분 ⑦ (뺄셈 marginal).
+ *   ①②는 배타 — 사망 prior는 §47② matched에서 이미 제외돼 cutoff와 중복 평가 불요(C3).
+ *   ⑤_prior = 과세표준 × 가산재산/(가산재산 + 금번 순 과세가액) (안분공제 차감과 동치, 양 분기 공통).
+ * 메인 경로와 조특법 특례 2-스트림의 일반 스트림이 같이 쓴다. 해당 없으면 입력을 그대로 돌려준다.
+ */
+export function resolveEffectivePriorAggregation(
+  priorAggregation: PriorAggregationResult,
+  taxBase: number,
+  netCurrentValue: number,
+): PriorAggregationResult {
+  if (!priorAggregation.priorRoundHadDeceasedExclusion && !priorAggregation.priorRoundHadDropout) {
+    return priorAggregation;
+  }
+  const denominator = priorAggregation.totalAmount + netCurrentValue;
+  const priorAddedTaxBase =
+    denominator > 0 ? safeMultiplyThenDivide(taxBase, priorAggregation.totalAmount, denominator) : 0;
+  return {
+    ...priorAggregation,
+    totalComputedTax: priorAggregation.priorRoundHadDeceasedExclusion
+      ? priorAggregation.deceasedMarginalComputedTax
+      : priorAggregation.marginalPriorComputedTax,
+    priorAddedTaxBase,
+  };
+}
+
+// ============================================================
 // 도출 헬퍼 — wasGenerationSkip 자동 도출 (PriorGift.wasGenerationSkip 미입력 시)
 // ============================================================
 
