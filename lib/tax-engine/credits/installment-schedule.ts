@@ -250,6 +250,14 @@ function calcSurcharge(
 }
 
 /**
+ * 분할 원금의 10원 미만 버림 — 버린 끝수는 호출부가 첫 회분에 합산한다
+ * (국고금 관리법 §47① · 시행령 §109조의2①2호: 분할금액의 끝수는 최초의 수입금에 합산).
+ */
+function floorTo10(amount: number): number {
+  return Math.floor(amount / 10) * 10;
+}
+
+/**
  * 한 세그먼트의 회차별 원금·base 생성.
  * @param segTax     세그먼트 대상금액
  * @param years      연부연납 기간(N) — 회차 0..N (총 N+1회)
@@ -275,14 +283,14 @@ function buildSegment(
   const deferredTotal = segTax; // 가산금 base 기준은 허가 총세액(= segTax). 회차0 원금은 별도 차감.
 
   if (graceYears <= 0) {
-    // 균등: 회차 0..N, 매 회 segTax/(N+1), 마지막 잔액 흡수
-    const per = Math.floor(segTax / (years + 1));
+    // 균등: 회차 0..N, 회분 = segTax/(N+1)의 10원 미만 버림, 끝수는 회차0(첫 회)에 합산
+    const per = floorTo10(segTax / (years + 1));
     let paidAfterDeadline = 0; // 신고기한 이후 납부 누계(가산금 base 차감용)
-    const per0 = per; // 회차0(신고기한 즉납)
+    const per0 = segTax - per * years; // 회차0(신고기한 즉납) — 끝수 합산
     const deferred = segTax - per0; // §72 허가 총세액
     for (let k = 0; k <= years; k++) {
       const dueDate = dueOf(k);
-      const principal = k < years ? per : segTax - per * years; // 마지막 잔액 흡수
+      const principal = k === 0 ? per0 : per;
       const prevDue = prevDueOf(k);
       // base: 회차0 가산금 없음. 회차1 = deferred 전액. 이후 = deferred − 직전회까지 납부 분할세액
       const base = k === 0 ? 0 : deferred - paidAfterDeadline;
@@ -297,15 +305,15 @@ function buildSegment(
   // "허가 후 graceYears년이 되는 날"(회차 graceYears)부터 원금 분할.
   // 원금 분할 회수 = years−graceYears+1 (anchor 포함 = §68① "+1"). 매년 = 대상/(분할회수).
   const principalCount = years - graceYears + 1; // 예: 20-10+1 = 11
-  const per = principalCount > 0 ? Math.floor(segTax / principalCount) : segTax;
+  const per = principalCount > 0 ? floorTo10(segTax / principalCount) : segTax;
   let paid = 0;
   for (let k = 0; k <= years; k++) {
     const dueDate = dueOf(k);
     const prevDue = prevDueOf(k);
     let principal = 0;
     if (k >= graceYears) {
-      // 거치 후 첫 원금 회차(k=graceYears)부터. 마지막 회차(k=years)는 잔액 흡수.
-      principal = k < years ? per : segTax - per * (principalCount - 1);
+      // 거치 후 첫 원금 회차(k=graceYears)부터. 끝수는 첫 원금 회차에 합산.
+      principal = k === graceYears ? segTax - per * (principalCount - 1) : per;
     }
     // 가산금 base: 거치기간(원금 0)에도 매년 잔액(=segTax) × 율 이자 계상(실무 기준).
     const base = k === 0 ? 0 : segTax - paid;
@@ -317,12 +325,12 @@ function buildSegment(
 
 /**
  * 1천만원 단서(§71②) 충족 최대 일반분 기간 탐색.
- * floor(segTax/(y+1)) > 1천만 인 최대 y ∈ [1, cap].
+ * 회분(segTax/(y+1)의 10원 미만 버림) > 1천만 인 최대 y ∈ [1, cap].
  */
 function resolveAppliedYears(segTax: number, requested: number, cap: number): number {
   const ceil = Math.min(Math.max(requested, 1), cap);
   for (let y = ceil; y >= 1; y--) {
-    if (Math.floor(segTax / (y + 1)) > MIN_PER_INSTALLMENT) return y;
+    if (floorTo10(segTax / (y + 1)) > MIN_PER_INSTALLMENT) return y;
   }
   return 1; // y=1에서도 미충족이면 1 반환(부적격 note는 호출부에서)
 }
@@ -448,7 +456,7 @@ export function calcInstallmentSchedule(
       `§71② 단서(각 회분 분납세액 1천만원 초과)로 일반분 연부연납 기간을 ${generalAppliedYears}년으로 단축(희망 ${requestedYears}년)`,
     );
   }
-  if (Math.floor(generalTax / 2) <= MIN_PER_INSTALLMENT) {
+  if (floorTo10(generalTax / 2) <= MIN_PER_INSTALLMENT) {
     notes.push(
       "일반분이 1회 분할(1년)에서도 회분 1천만원 초과 요건을 충족하지 못함 — 연부연납 실익 제한",
     );

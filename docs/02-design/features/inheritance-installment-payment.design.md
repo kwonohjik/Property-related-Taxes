@@ -139,7 +139,7 @@ export interface InstallmentScheduleInput {
 export interface InstallmentRow {
   installmentNo: number;            // 0 = 신고기한 즉납, 1..N = 연부연납 회차
   dueDate: Date;                    // 납부일자
-  principal: number;                // 납부원금 (floor, 마지막 회차 잔액 흡수)
+  principal: number;                // 납부원금 (floor, 마지막 회차 잔액 흡수 → §9.3 정정: 10원 미만 버림·끝수 첫 회)
   surcharge: number;                // 연부연납 가산금 (§72)
   total: number;                    // principal + surcharge
   segment?: "general" | "fb_grace" | "fb_pay"; // 가업상속 분기 구분(표 그룹)
@@ -171,7 +171,7 @@ export interface InstallmentScheduleResult {
    - (예외) finalTax가 작아 y=1에서도 미충족이면 → 연부연납 부적격에 준해 note 표시.
 4. **회차·일자·원금**: N = appliedYears
    - 회차 0: `dueDate = filingDeadline`, `principal = floor(finalTax/(N+1))`, `surcharge = 0`(신고와 동시 납부).
-   - 회차 k(1..N): `dueDate = filingDeadline + k년`, `principal = floor(finalTax/(N+1))` (마지막 회차 = 잔액 흡수: `finalTax − Σ직전원금`).
+   - 회차 k(1..N): `dueDate = filingDeadline + k년`, `principal = floor(finalTax/(N+1))` (마지막 회차 = 잔액 흡수: `finalTax − Σ직전원금`). → §9.3 정정: 끝수는 첫 회분.
    - `deferredTotal = finalTax − 회차0 원금`.
 5. **가산금**(§72, 변동율 일수 안분):
    - `base_k = deferredTotal − Σ_{1≤j<k} principal_j`
@@ -311,7 +311,7 @@ KoreanLaw 조회: 국세청 해석례 본문은 OPEN API 미제공·공식 PDF �
 | INS-08 | 첫 회 일수(앱 모델) | 신고기한~1회=1년 | 첫 회분 = deferredTotal×율 (365/365) | §72 1호+결정3 |
 | INS-09 | 가업상속 20년균등 | 사례 나: 납부세액 1,100,000,000(11억), 가업비율 40% | 가업분세액 = 1,100,000,000×40/100 = 440,000,000 → 매년 floor(440,000,000/21) = **20,952,380** (사례 천원표기 20,952천원 ↔ 원단위 절사 차이 caveat 동결) | §68② 사례 나·모드A |
 | INS-10 | 가업+일반 합산 | 사례 나 | 일반분 10년(660,000천원/11=60,000천원) + 가업분 20년(20,952천원) **연도별 회차 합산**, 표는 최대 21행 | 사례 나 |
-| INS-11 | 잔액 흡수 | 나누어 떨어지지 않음 | 마지막 회차 원금 = 잔액(±절사) | floor 정책 |
+| INS-11 | 잔액 흡수 | 나누어 떨어지지 않음 | 회차0 원금 = 끝수 합산(§9.3 정정) | 국고금 관리법 시행령 §109조의2① |
 | INS-12 | 해외거주(보류 가능) | 9개월 기한 | filingDeadline +9개월 | §67④ / 확인필요② |
 
 > 사례값(이미지 Screenshot_104621·104704)은 원/천원 단위 `toBe()` anchor로 고정(`feedback_pdf_example_test_anchoring`). 단, 첫 회분은 앱 1년 모델 재산정값으로 동결(4.3).
@@ -416,4 +416,4 @@ anchor `__tests__/tax-engine/inheritance/installment-textbook-general-case.test.
 | ② 윤년 | **엔진 유지**(일수 × 율 / 365). 4회(2019.9.29.~2020.9.28., 366일) 엔진 3,609,860 / 교재 3,600,000 — 교재 수치가 교재 산식(×1/365)과 불일치. 해석례·심판례 미확보 → 확인 필요 | §72 「일수에 비율을 곱하여」 |
 
 - 2023.2.28. 부칙 제9조② 선택권 판정은 **허가일** 기준(「허가를 받은 자」), 2020 부칙 제12조는 신청일(=신고기한) 기준.
-- 원금 끝수(국고금 관리법 시행령 §109조의2①: 분할 징수 시 끝수를 최초 수입금에 합산)는 이번 범위 밖 — 현재 마지막 회차가 잔액 흡수.
+- 원금 끝수(2026-12-07 정정): 회분 원금 = 대상 ÷ 분할 회수의 **10원 미만 버림**, 끝수(나눗셈 나머지 포함)는 **첫 회분**(일반·가업 20년 균등 = 회차0, 가업 거치 = 첫 원금 회차)에 합산 — 국고금 관리법 §47① · 시행령 §109조의2①2호. 종전 「마지막 회차 잔액 흡수」는 근거 없음. §71② 단서 1천만원 판정도 같은 회분 금액으로. anchor `installment-principal-remainder.test.ts`.

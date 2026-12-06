@@ -111,7 +111,7 @@ describe("연부연납 일정표 — 일반 상속 (§68①·§72)", () => {
     expect(findRow(r.rows, 1)!.principal).toBe(15_000_000);
   });
 
-  it("INS-11 잔액 흡수 — 나누어 떨어지지 않으면 마지막 회차가 잔액", () => {
+  it("INS-11 끝수 — 나누어 떨어지지 않으면 첫 회(회차0)가 끝수를 받는다 (국고금 관리법 시행령 §109조의2①)", () => {
     const r = calcInstallmentSchedule({
       finalTax: 100_000_001,
       inheritanceStartDate: POST_2022_DEATH,
@@ -122,8 +122,9 @@ describe("연부연납 일정표 — 일반 상속 (§68①·§72)", () => {
     expect(r.appliedYears).toBe(5);
     const sumPrincipal = r.rows.reduce((a, x) => a + x.principal, 0);
     expect(sumPrincipal).toBe(100_000_001); // 합계 = 결정세액
-    // floor(100,000,001/6)=16,666,666, 마지막 = 100,000,001 − 16,666,666×5
-    expect(findRow(r.rows, 5)!.principal).toBe(100_000_001 - 16_666_666 * 5);
+    // 회분 = 100,000,001/6의 10원 미만 버림 = 16,666,660, 회차0 = 100,000,001 − 16,666,660×5
+    expect(findRow(r.rows, 5)!.principal).toBe(16_666_660);
+    expect(findRow(r.rows, 0)!.principal).toBe(100_000_001 - 16_666_660 * 5);
   });
 });
 
