@@ -22,6 +22,7 @@ import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-va
 import type { OtherUnlistedHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 import { holdingShareCountConflict } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 import { holdingShareCountConflictMessage } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
+import { hasSection56PaidInRule } from "@/lib/tax-engine/property-valuation/section-56-paid-in-era";
 
 /** §54④ 순자산 단독 평가 사유 5종 (4호 삭제 반영) */
 export const unlistedNetAssetOnlyReasonSchema = z.enum([
@@ -394,6 +395,8 @@ export const unlistedStockValuationV2Schema = z
     }
     // U-10 — 「평가기준일 < 사업개시일」은 상증령 §54④2호 「사업개시 전의 법인」이라 막지 않는다(⑧과 짝 · 엔진이 순자산가치로 평가)
     // 자본금 변동 날짜 검증
+    // 1주당 납입·지급금액은 §56⑤ 가산에만 쓴다 — 2011.7.25. 전 평가는 §56⑤가 없어 필수 아님(부칙 <제23040호> 제5조, ⑧과 짝)
+    const paidPriceRequired = hasSection56PaidInRule(input.evaluationDate);
     for (let i = 0; i < input.capitalChanges.length; i++) {
       const c = input.capitalChanges[i];
       // changeDate가 undefined인 미입력 행은 Zod optional 통과 — inheritance-validate.ts가 차단
@@ -404,14 +407,14 @@ export const unlistedStockValuationV2Schema = z
           message: "자본금 변동일은 평가기준일 이전이어야 합니다.",
         });
       }
-      if (c.changeType === "paid_in" && !c.pricePerShare) {
+      if (paidPriceRequired && c.changeType === "paid_in" && !c.pricePerShare) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["capitalChanges", i, "pricePerShare"],
           message: "유상증자는 1주당 납입금액을 입력해야 합니다. (§56⑤)",
         });
       }
-      if (c.changeType === "capital_reduction" && !c.pricePerShare) {
+      if (paidPriceRequired && c.changeType === "capital_reduction" && !c.pricePerShare) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
           path: ["capitalChanges", i, "pricePerShare"],

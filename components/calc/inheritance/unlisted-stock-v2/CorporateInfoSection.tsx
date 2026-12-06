@@ -39,6 +39,7 @@ import { isSection54_4_2ByBusinessStart } from "@/lib/tax-engine/property-valuat
 import { SECTION_55_3_2_PROVISO_NOTICE } from "@/lib/tax-engine/property-valuation/section-54-4-2-business-period";
 import { section54_4_2OverlapNote } from "@/lib/tax-engine/property-valuation/section-54-4-2-business-period";
 import { VALUATION } from "@/lib/tax-engine/legal-codes";
+import { hasSection56PaidInRule } from "@/lib/tax-engine/property-valuation/section-56-paid-in-era";
 import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { unlistedV2EvaluationDateMismatch } from "@/lib/calc/unlisted-valuation-mode";
 import { unlistedV2EvaluationDateMismatchMessage } from "@/lib/calc/unlisted-valuation-mode";
@@ -422,7 +423,11 @@ export function CorporateInfoSection({
           </ToneCard>
         )}
         {/* 자본금 변동사항 (증자·감자) — 발행주식총수·자본금 바로 아래에 임베드 (sectionNum 미전달 → 번호 없음) */}
-        <CapitalChangeTable capitalChanges={capitalChanges} onChange={onCapitalChangesChange} />
+        <CapitalChangeTable
+          capitalChanges={capitalChanges}
+          onChange={onCapitalChangesChange}
+          paidPriceRequired={hasSection56PaidInRule(resolveUnlistedV2EvaluationDate(evaluationDate, evaluationDateFallback))}
+        />
       </ToneCard>
 
       {/* 2. 평가 분기·할증 선택 (칩 그룹 — 평가방식 분기 / 할증 2개 sub-header) */}

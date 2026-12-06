@@ -54,9 +54,14 @@ export interface CapitalChangeTableProps {
    * 현재 유일 호출처(CorporateInfoSection)는 섹션 1 하위 요소로 임베드하므로 전달하지 않는다.
    */
   sectionNum?: number;
+  /**
+   * 1주당 납입·지급금액 필수 여부 (기본 true). 평가기준일이 2011.7.25. 전이면 false — §56⑤ 가산이 없어
+   * 계산에 쓰지 않는다(부칙 <제23040호> 제5조). ⑧·⑫와 같은 hasSection56PaidInRule로 정한다.
+   */
+  paidPriceRequired?: boolean;
 }
 
-export function CapitalChangeTable({ capitalChanges, onChange, sectionNum }: CapitalChangeTableProps) {
+export function CapitalChangeTable({ capitalChanges, onChange, sectionNum, paidPriceRequired = true }: CapitalChangeTableProps) {
   const [deleteIdx, setDeleteIdx] = useState<number | null>(null);
 
   function addRow() {
@@ -163,10 +168,14 @@ export function CapitalChangeTable({ capitalChanges, onChange, sectionNum }: Cap
               {(c.changeType === "paid_in" || c.changeType === "capital_reduction") && (
                 <FieldCard
                   label={c.changeType === "paid_in" ? "1주당 납입금액" : "1주당 지급금액"}
-                  required
+                  required={paidPriceRequired}
                   unit="원"
-                  hint="§56⑤ — 액면가가 아닐 수 있음 (실제 납입·지급 금액)"
-                  warning={(!c.pricePerShare || c.pricePerShare <= 0) ? (c.changeType === "paid_in" ? "1주당 납입금액을 입력해야 합니다. (§56⑤)" : "1주당 지급금액을 입력해야 합니다. (§56⑤)") : undefined}
+                  hint={
+                    paidPriceRequired
+                      ? "§56⑤ — 액면가가 아닐 수 있음 (실제 납입·지급 금액)"
+                      : "평가기준일이 2011.7.25. 전이라 §56⑤ 가산이 없어 계산에 쓰지 않습니다 — 비워 두어도 됩니다"
+                  }
+                  warning={paidPriceRequired && (!c.pricePerShare || c.pricePerShare <= 0) ? (c.changeType === "paid_in" ? "1주당 납입금액을 입력해야 합니다. (§56⑤)" : "1주당 지급금액을 입력해야 합니다. (§56⑤)") : undefined}
                 >
                   <CurrencyInput
                     label="1주당 금액"
