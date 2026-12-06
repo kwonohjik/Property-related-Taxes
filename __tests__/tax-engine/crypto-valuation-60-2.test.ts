@@ -7,7 +7,9 @@ import {
   evaluateCryptoAsset,
   computeCryptoValuationWindow,
   computeCryptoValuatedAmount,
+  evaluateEstateItem,
 } from "@/lib/tax-engine/property-valuation";
+import { computeEffectiveValuation } from "@/lib/calc/estate-item-valuation";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
 
 const crypto = (over: Partial<EstateItem>): EstateItem =>
@@ -128,5 +130,50 @@ describe("가상자산 §60②1호 평가 기간", () => {
 describe("computeCryptoValuatedAmount", () => {
   it("[crypto-amount-shared] 100원 × 0.57개 → 57 (부동소수 곱이면 56)", () => {
     expect(computeCryptoValuatedAmount(100, 0.57)).toBe(57);
+  });
+});
+
+// ── 부칙(2020.12.22.) 1단서 — 2022.1.1. 전 평가기준일은 §60②가 아니라 상증법 §60① 「평가기준일 현재의 시가」 ──
+describe("가상자산 2022.1.1. 전 평가기준일 — 근거 표시", () => {
+  const listedTimeseries = crypto({
+    cryptoValuationMode: "timeseries",
+    cryptoIsListedProvider: true,
+    cryptoDailyPrices: [10000, 20000, 30000],
+    cryptoQuantity: 2,
+  });
+
+  it("[crypto-pre2022-law-ref] 2021-12-31 · 시계열 · 고시사업장 → 시가(market_value)·상증법 §60①, 평가액은 그대로", () => {
+    const r = evaluateEstateItem(listedTimeseries, "2021-12-31");
+    expect(r.valuatedAmount).toBe(40000);
+    expect(r.method).toBe("market_value");
+    expect(r.breakdown.map((b) => b.lawRef)).toEqual(["상증법 §60①", "상증법 §60①"]);
+    expect(r.warnings).toContain(
+      "평가기준일이 2022.1.1. 전 — 가상자산 평가 규정(상증법 §65②·상증령 §60②) 적용 전이라 평가기준일 현재의 시가(상증법 §60①)로 봅니다.",
+    );
+  });
+
+  it("[crypto-pre2022-boundary] 2022-01-01 → §60②1호 법정평가(crypto_statutory)", () => {
+    const r = evaluateEstateItem(listedTimeseries, "2022-01-01");
+    expect(r.method).toBe("crypto_statutory");
+    expect(r.breakdown[0].lawRef).toBe("상증법 §65②·상증령 §60②1호");
+    expect(r.warnings).toEqual([]);
+  });
+
+  it("[crypto-pre2022-direct] 2021-06-01 · 직접입력 → 근거 상증법 §60① (§60②2호 아님)", () => {
+    const r = evaluateEstateItem(
+      crypto({ cryptoValuationMode: "direct", cryptoUnitPrice: 50000, cryptoQuantity: 1 }),
+      "2021-06-01",
+    );
+    expect(r.method).toBe("market_value");
+    expect(r.breakdown[0].lawRef).toBe("상증법 §60①");
+  });
+});
+
+// ── 화면 평가액(사이드바 합계·칩·미리보기 공용 computeEffectiveValuation) = 엔진 평가액 ──
+describe("computeEffectiveValuation — 가상자산", () => {
+  it("[crypto-effective-valuation] 100원 × 0.57개 → 57 (엔진과 같음 · 부동소수 곱이면 56)", () => {
+    const item = crypto({ cryptoValuationMode: "direct", cryptoUnitPrice: 100, cryptoQuantity: 0.57 });
+    expect(computeEffectiveValuation(item, "2026-05-15")).toBe(57);
+    expect(evaluateEstateItem(item, "2026-05-15").valuatedAmount).toBe(57);
   });
 });

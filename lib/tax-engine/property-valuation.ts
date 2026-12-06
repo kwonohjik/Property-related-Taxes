@@ -498,7 +498,7 @@ export function evaluateEstateItem(
     case "periodic_payment":
       return evaluatePeriodicPayment(item);
     case "crypto_asset":
-      return evaluateCryptoAsset(item);
+      return evaluateCryptoAsset(item, valuationDate);
     case "listed_stock":
     case "unlisted_stock":
       throw new TaxCalculationError(
