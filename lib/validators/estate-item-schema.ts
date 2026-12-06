@@ -10,6 +10,7 @@ import { baseItemSchema } from "./estate-item-base-schema";
 import { refineVacancyPortion } from "./inheritance-gift-required-refines";
 import { receivableIssue } from "@/lib/calc/estate-item-receivable-validate";
 import { periodicIssue } from "@/lib/calc/estate-item-periodic-validate";
+import { trustScheduleIssue } from "@/lib/calc/estate-item-trust-validate";
 import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-data";
 import { unlistedStockValuationV2Schema } from "./unlisted-stock-valuation-v2.schema";
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
@@ -532,23 +533,17 @@ export const trustBenefitItemSchema = baseItemSchema
     // ⑫ silent strip 방지 — 합성 주입 잔존연수
     trustRemainingYears: z.number().optional(),
     trustFirstIncomeYears: z.number().optional(),
+    trustValuationDate: z.union([z.string(), z.date()]).optional(),
   })
   .superRefine((item, ctx) => {
     const principal = (item.trustAssets ?? []).reduce((s, a) => s + (a.value ?? 0), 0);
     if (!(principal > 0)) {
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["trustAssets"], message: "신탁재산 구성을 1건 이상 입력하세요." });
     }
-    // 수익권 PV 분기(원본권·수익권) — 미입력=0 침묵 평가 차단(자동 fallback 금지 정책)
+    // 수익권 PV 분기(원본권·수익권) — 미입력=0 침묵 평가 차단(자동 fallback 금지 정책). ⑧과 같은 술어
+    const sched = trustScheduleIssue(item as unknown as EstateItem);
+    if (sched) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [sched.field], message: sched.message });
     if (item.trustBeneficiaryType === "diff_principal" || item.trustBeneficiaryType === "diff_income") {
-      const timing = item.trustAnnuityType ?? "finite";
-      if (item.trustRemainingYearsOverride == null) {
-        if (timing === "finite" && !item.trustIncomeMaturityDate) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["trustIncomeMaturityDate"], message: "수익 만기일을 입력하세요(또는 잔존연수 직접 입력)." });
-        }
-        if (timing === "lifetime" && (!item.trustBeneficiaryGender || item.trustBeneficiaryAge == null)) {
-          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["trustBeneficiaryAge"], message: "종신 기대여명을 위한 수익자 성별·나이를 입력하세요." });
-        }
-      }
       if (item.trustYieldRateNumer != null && !(item.trustYieldRateNumer > 0)) {
         ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["trustYieldRateNumer"], message: "연수익률을 입력하세요(확정 선택 시). 미확정은 토글 OFF." });
       }

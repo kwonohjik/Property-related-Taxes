@@ -25,7 +25,7 @@ import { spouseDeductedBefore2003Issue } from "@/lib/calc/gift-required-inputs";
 import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
 import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { vacancyPortionIssue } from "@/lib/calc/estate-item-vacancy-validate";
-import { trustFirstIncomeIssue } from "@/lib/calc/estate-item-trust-validate";
+import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import type {
@@ -69,10 +69,10 @@ export function refineStockPremiumEra(
   });
 }
 
-/** §61①2호나 신탁수익권 첫 수익 지급일 — 평가기준일이 필요해 루트에서 본다. ⑧과 같은 술어(`trustFirstIncomeIssue`) */
+/** §61 신탁수익권 평가기준일 시기(2017.3.10. 전 차단·첫 지급일 ≥ 평가기준일) — 평가기준일이 필요해 루트에서 본다. ⑧과 같은 술어(`trustDateIssue`) */
 function refineTrustFirstIncome(items: readonly unknown[], date: string, key: "estateItems" | "giftItems", ctx: Ctx): void {
   (items as EstateItem[]).forEach((item, i) => {
-    const iss = trustFirstIncomeIssue(item, date || undefined);
+    const iss = trustDateIssue(item, date || undefined);
     if (iss) add(ctx, [key, i, iss.field], iss.message);
   });
 }

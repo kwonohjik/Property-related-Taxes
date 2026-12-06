@@ -36,7 +36,8 @@ import {
   missingBurdenedUnlistedValuationInputs,
 } from "@/lib/calc/gift-burdened-stock-unlisted";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
-import { trustFirstIncomeIssue } from "@/lib/calc/estate-item-trust-validate";
+import { trustScheduleIssue } from "@/lib/calc/estate-item-trust-validate";
+import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
 import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
 import { validatePeriodicItem } from "@/lib/calc/estate-item-periodic-validate";
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
@@ -121,9 +122,9 @@ export function validateStep(step: number, form: FormState): string | null {
     for (const it of form.giftItems) {
       const ve = validateVacancyPortion(it);
       if (ve) return ve;
-      // §61①2호나 신탁수익권 첫 수익 지급일 (⑧↔⑫ 같은 leaf)
-      const tfi = trustFirstIncomeIssue(it, form.giftDate || undefined);
-      if (tfi) return tfi.message;
+      // §61 신탁수익권 수익 일정·평가기준일 시기 (⑧↔⑫ 같은 leaf)
+      const tbi = trustScheduleIssue(it) ?? trustDateIssue(it, form.giftDate || undefined);
+      if (tbi) return tbi.message;
     }
     // U-04·U-10: 주식 평가 — ⑫와 같은 술어 (9호 + 일반기업 · V2 사업개시일)
     const stockGateErr = stockValuationGateError(form);

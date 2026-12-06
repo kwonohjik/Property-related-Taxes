@@ -15,7 +15,8 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
 import { validateReceivableItem } from "./estate-item-receivable-validate";
-import { trustFirstIncomeIssue } from "./estate-item-trust-validate";
+import { trustScheduleIssue } from "./estate-item-trust-validate";
+import { trustDateIssue } from "./estate-item-trust-validate";
 import { validatePeriodicItem } from "./estate-item-periodic-validate";
 import { injectSavingsAccrualIfAuto } from "@/lib/tax-engine/property-valuation";
 import { toOptionalDate } from "@/lib/api/date-coerce";
@@ -159,9 +160,9 @@ export function validateInheritanceTaxInput(
     // 채권 현가할인 시기·입회금 5년 간주 (⑧↔⑫ 같은 leaf)
     const rce = validateReceivableItem(rawItem, input.deathDate);
     if (rce) return rce;
-    // §61①2호나 신탁수익권 첫 수익 지급일 (⑧↔⑫ 같은 leaf)
-    const tfi = trustFirstIncomeIssue(rawItem, input.deathDate);
-    if (tfi) return tfi.message;
+    // §61 신탁수익권 수익 일정·평가기준일 시기 (⑧↔⑫ 같은 leaf)
+    const tbi = trustScheduleIssue(rawItem) ?? trustDateIssue(rawItem, input.deathDate);
+    if (tbi) return tbi.message;
     // 정기금 시기(2004.1.1.·2011.1.1.)·필수 입력 (⑧↔⑫ 같은 leaf)
     const pe = validatePeriodicItem(rawItem, input.deathDate);
     if (pe) return pe;

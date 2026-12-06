@@ -1,39 +1,65 @@
 /**
- * 신탁수익권(상증령 §61①2호나) 첫 수익 지급일 — ⑧(inheritance-validate·gift-tax-form-validate)·
- * ⑫(inheritance-gift-required-refines) 공용 leaf. 평가기준일(상속개시일·증여일)이 필요해 자산 스키마가 아니라 루트에서 본다.
+ * 신탁수익권(상증령 §61) 입력 검증 — ⑧(inheritance-validate·gift-tax-form-validate)·⑫ 공용 leaf.
  *
- * n = 평가기준일부터 수익시기까지의 연수 — 첫 지급일을 모르면 할인 기점이 정해지지 않는다(미입력=검증 오류).
- * 수익권 현가를 쓰는 분기(원본권·수익권 — 수익자 다름)·수익시기 확정(유기)·잔존연수 직접입력 없음일 때만 묻는다.
+ * - `trustScheduleIssue(item)`: 평가기준일 없이 보는 것 — 자산 스키마(`trustBenefitItemSchema`) superRefine과 ⑧.
+ * - `trustDateIssue(item, 평가기준일)`: 평가기준일(상속개시일·증여일)이 필요한 것 — 루트 refine(`inheritance-gift-required-refines`)과 ⑧.
+ *
+ * 수익권 현가를 쓰는 분기(원본권·수익권 — 수익자 다름)만 묻는다. 동일수익자(§61①1호)는 신탁재산 가액 그대로다.
  */
 import { parseISO } from "@/lib/tax-engine/utc-date";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
-export interface TrustFirstIncomeIssue {
-  field: "trustFirstIncomeDate";
+export interface TrustBenefitIssue {
+  field: "trustIncomeMaturityDate" | "trustBeneficiaryAge" | "trustFirstIncomeDate";
   message: string;
 }
 
+/**
+ * 상증칙 §19의2① 신탁 이자율(1,000분의 30) 신설일. 그 전 시행본(2016.12.27. 시행)에는 영 §61 계산식의
+ * 「기획재정부령으로 정하는 이자율」 규정이 없다 — 부칙 <제605호, 2017.3.10.> 제2조: 시행 이후 상속개시·증여분부터.
+ */
+export const TRUST_RATE_RULE_START = "2017-03-10";
+
 const toUtc = (d: Date | string): Date => (d instanceof Date ? d : parseISO(d));
 
-export function trustFirstIncomeIssue(
-  item: EstateItem,
-  valuationDate?: Date | string,
-): TrustFirstIncomeIssue | undefined {
-  if (item.category !== "trust_benefit") return undefined;
-  const t = item.trustBeneficiaryType;
-  if (t !== "diff_principal" && t !== "diff_income") return undefined;
-  if ((item.trustAnnuityType ?? "finite") !== "finite") return undefined;
-  if (item.trustRemainingYearsOverride != null) return undefined;
-  const field = "trustFirstIncomeDate" as const;
+function usesIncomePV(item: EstateItem): boolean {
+  return (
+    item.category === "trust_benefit" &&
+    (item.trustBeneficiaryType === "diff_principal" || item.trustBeneficiaryType === "diff_income")
+  );
+}
+
+export function trustScheduleIssue(item: EstateItem): TrustBenefitIssue | undefined {
+  if (!usesIncomePV(item) || item.trustRemainingYearsOverride != null) return undefined;
+  const timing = item.trustAnnuityType ?? "finite";
+  if (timing === "lifetime" && (!item.trustBeneficiaryGender || item.trustBeneficiaryAge == null)) {
+    return { field: "trustBeneficiaryAge", message: "종신 기대여명을 위한 수익자 성별·나이를 입력하세요." };
+  }
+  if (timing !== "finite") return undefined;
   if (!item.trustFirstIncomeDate) {
-    return { field, message: "신탁수익권: 평가기준일 이후 첫 수익 지급일을 입력하세요 (상속세 및 증여세법 시행령 §61①2호나 — 평가기준일부터 수익시기까지의 연수)." };
+    return { field: "trustFirstIncomeDate", message: "신탁수익권: 평가기준일 이후 첫 수익 지급일을 입력하세요 (상속세 및 증여세법 시행령 §61①2호나 — 평가기준일부터 수익시기까지의 연수)." };
   }
-  const first = toUtc(item.trustFirstIncomeDate);
-  if (valuationDate && first < toUtc(valuationDate)) {
-    return { field, message: "신탁수익권: 첫 수익 지급일은 평가기준일(상속개시일·증여일)보다 빠를 수 없습니다. 평가기준일 이후 첫 지급일을 입력하세요." };
+  if (!item.trustIncomeMaturityDate) {
+    return { field: "trustIncomeMaturityDate", message: "수익 만기일을 입력하세요(또는 잔존연수 직접 입력)." };
   }
-  if (item.trustIncomeMaturityDate && first > toUtc(item.trustIncomeMaturityDate)) {
-    return { field, message: "신탁수익권: 첫 수익 지급일은 수익 만기일보다 늦을 수 없습니다." };
+  if (toUtc(item.trustFirstIncomeDate) > toUtc(item.trustIncomeMaturityDate)) {
+    return { field: "trustFirstIncomeDate", message: "신탁수익권: 첫 수익 지급일은 수익 만기일보다 늦을 수 없습니다." };
+  }
+  return undefined;
+}
+
+export function trustDateIssue(item: EstateItem, valuationDate?: Date | string): TrustBenefitIssue | undefined {
+  if (!usesIncomePV(item) || !valuationDate) return undefined;
+  const v = toUtc(valuationDate);
+  if (v < toUtc(TRUST_RATE_RULE_START)) {
+    return {
+      field: "trustFirstIncomeDate",
+      message: "신탁수익권: 평가기준일이 2017.3.10. 전이면 원본권·수익권을 계산할 수 없습니다 — 수익권 할인 이자율(상속세 및 증여세법 시행규칙 §19의2①)은 2017.3.10. 이후 상속개시·증여분부터 적용되고(부칙 제605호 제2조), 그 전 시행규칙에는 이자율 규정이 없습니다.",
+    };
+  }
+  const timing = item.trustAnnuityType ?? "finite";
+  if (timing === "finite" && item.trustRemainingYearsOverride == null && item.trustFirstIncomeDate && toUtc(item.trustFirstIncomeDate) < v) {
+    return { field: "trustFirstIncomeDate", message: "신탁수익권: 첫 수익 지급일은 평가기준일(상속개시일·증여일)보다 빠를 수 없습니다. 평가기준일 이후 첫 지급일을 입력하세요." };
   }
   return undefined;
 }

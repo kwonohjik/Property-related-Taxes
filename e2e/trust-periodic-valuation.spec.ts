@@ -218,4 +218,55 @@ test.describe("신탁수익권 §61 · 정기금받을권리 §62 평가", () =>
     expect(item?.periodicRemainingYears).toBe(20);
     await expect(page.getByText("183,885,580").first()).toBeVisible({ timeout: 30_000 });
   });
+
+  /** 수익권 카드를 열어 8억·10%·15.4%까지 채운다 (만기일·첫 지급일은 각 테스트가 정한다) */
+  async function openIncomeTrust(page: import("@playwright/test").Page, death: { year: string; month: string; day: string }) {
+    await page.goto("/calc/inheritance-tax");
+    await fillDateAndVerify(page, death);
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await page.getByRole("button", { name: /상속재산 추가/ }).click();
+    await page.getByRole("button", { name: /신탁수익권/ }).first().click();
+    const dialog = page.getByTestId("estate-edit-dialog");
+    await expect(dialog).toBeVisible();
+    await dialog.getByText("수익권 (수익자 다름, 2호나)").first().click();
+    await dialog.getByTestId("trust-asset-add").click();
+    await dialog.getByTestId("trust-asset-row-0-value").fill("800000000");
+    await dialog.getByRole("switch", { name: /연수익률 확정/ }).click();
+    await dialog.getByTestId(/trust-yield-/).first().fill("10");
+    await dialog.getByTestId(/trust-withholding-/).first().fill("15.4");
+    return dialog;
+  }
+
+  /** 계산하기를 눌러 ⑧ 오류 문구가 보이고 계산 API가 불리지 않았는지 본다 */
+  async function expectBlockedBeforeApi(page: import("@playwright/test").Page, message: RegExp) {
+    let posted = false;
+    page.on("request", (r) => {
+      if (r.url().includes("/api/calc/inheritance") && r.method() === "POST") posted = true;
+    });
+    await page.getByRole("button", { name: /계산하기/ }).first().click();
+    await expect(page.getByText(message).first()).toBeVisible({ timeout: 20_000 });
+    expect(posted).toBe(false);
+  }
+
+  test("TS-1 수익 만기일 미입력 → 입력 화면(⑧)에서 차단, API 미호출", async ({ page }) => {
+    test.setTimeout(120_000);
+    const dialog = await openIncomeTrust(page, { year: "2026", month: "1", day: "3" });
+    await fillScopeDate(dialog.getByTestId(/trust-first-income-/), { year: "2027", month: "1", day: "3" });
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
+    await expect(dialog).toBeHidden();
+    await nextSteps(page, 3);
+    await expectBlockedBeforeApi(page, /수익 만기일을 입력하세요/);
+  });
+
+  test("TE-1 평가기준일 2016.6.1. 수익권 → 2017.3.10. 전 차단, API 미호출", async ({ page }) => {
+    test.setTimeout(120_000);
+    const dialog = await openIncomeTrust(page, { year: "2016", month: "6", day: "1" });
+    await fillScopeDate(dialog.getByTestId(/trust-first-income-/), { year: "2017", month: "6", day: "1" });
+    await fillScopeDate(dialog.getByTestId(/trust-maturity-/), { year: "2019", month: "6", day: "1" });
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
+    await expect(dialog).toBeHidden();
+    await nextSteps(page, 3);
+    await expectBlockedBeforeApi(page, /2017\.3\.10\. 전이면 원본권·수익권을 계산할 수 없습니다/);
+  });
 });

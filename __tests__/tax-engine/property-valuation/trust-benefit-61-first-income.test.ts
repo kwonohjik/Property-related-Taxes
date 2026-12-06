@@ -7,7 +7,8 @@
 import { describe, it, expect } from "vitest";
 import { evaluateTrustBenefit } from "@/lib/tax-engine/property-valuation";
 import { injectTrustBenefitRemainingYears } from "@/lib/calc/estate-item-valuation";
-import { trustFirstIncomeIssue } from "@/lib/calc/estate-item-trust-validate";
+import { trustScheduleIssue } from "@/lib/calc/estate-item-trust-validate";
+import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
 import { estateItemSchema } from "@/lib/validators/estate-item-schema";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -69,29 +70,32 @@ describe("§61①2호나 첫 수익 지급일 — 할인 기점", () => {
 
 describe("§61①2호나 첫 수익 지급일 — ⑧·⑫ 공용 술어", () => {
   const V = "2026-01-03";
+  const issue = (item: EstateItem) => trustScheduleIssue(item) ?? trustDateIssue(item, V);
   it("V-1 수익권·유기에서 미입력 → 차단", () => {
-    expect(trustFirstIncomeIssue(income({ trustIncomeMaturityDate: "2028-01-03" }), V)?.field).toBe("trustFirstIncomeDate");
+    expect(issue(income({ trustIncomeMaturityDate: "2028-01-03" }))?.field).toBe("trustFirstIncomeDate");
   });
   it("V-2 평가기준일보다 빠름 → 차단", () => {
-    expect(trustFirstIncomeIssue(income({ trustFirstIncomeDate: "2025-12-31", trustIncomeMaturityDate: "2028-01-03" }), V)?.message).toMatch(/평가기준일/);
+    expect(issue(income({ trustFirstIncomeDate: "2025-12-31", trustIncomeMaturityDate: "2028-01-03" }))?.message).toMatch(/평가기준일/);
   });
   it("V-3 만기일보다 늦음 → 차단", () => {
-    expect(trustFirstIncomeIssue(income({ trustFirstIncomeDate: "2029-01-03", trustIncomeMaturityDate: "2028-01-03" }), V)?.message).toMatch(/만기일/);
+    expect(issue(income({ trustFirstIncomeDate: "2029-01-03", trustIncomeMaturityDate: "2028-01-03" }))?.message).toMatch(/만기일/);
   });
-  it("V-4 동일수익자·수익시기 미정은 묻지 않는다", () => {
-    expect(trustFirstIncomeIssue(income({ trustBeneficiaryType: "same" }), V)).toBeUndefined();
-    expect(trustFirstIncomeIssue(income({ trustAnnuityType: "lifetime" }), V)).toBeUndefined();
+  it("V-4 동일수익자·수익시기 미정(무기)은 묻지 않는다", () => {
+    expect(issue(income({ trustBeneficiaryType: "same" }))).toBeUndefined();
+    expect(issue(income({ trustAnnuityType: "perpetual" }))).toBeUndefined();
   });
   it("V-5 정상 입력 → 통과", () => {
-    expect(trustFirstIncomeIssue(income({ trustFirstIncomeDate: V, trustIncomeMaturityDate: "2028-01-03" }), V)).toBeUndefined();
+    expect(issue(income({ trustFirstIncomeDate: V, trustIncomeMaturityDate: "2028-01-03" }))).toBeUndefined();
   });
   it("⑫ estateItemSchema가 첫 지급일·합성 연수를 벗겨내지 않는다", () => {
     const parsed = estateItemSchema.parse({
       ...income({ trustFirstIncomeDate: "2027-01-03", trustIncomeMaturityDate: "2029-01-03" }),
       trustRemainingYears: 3,
       trustFirstIncomeYears: 1,
+      trustValuationDate: "2026-01-03",
     }) as Record<string, unknown>;
     expect(parsed.trustFirstIncomeDate).toBe("2027-01-03");
     expect(parsed.trustFirstIncomeYears).toBe(1);
+    expect(parsed.trustValuationDate).toBe("2026-01-03");
   });
 });

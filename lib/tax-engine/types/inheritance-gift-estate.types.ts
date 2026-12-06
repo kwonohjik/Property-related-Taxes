@@ -462,6 +462,8 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   trustRemainingYears?: number;
   /** 엔진 소비용 — lib/calc 합성 주입(평가기준일~첫 수익 지급일 연수, 1년 미만 버림). 미주입=0. store 미저장 */
   trustFirstIncomeYears?: number;
+  /** 엔진 소비용 — lib/calc 합성 주입(평가기준일 = 상속개시일·증여일). §61① 단서 시기 판정. store 미저장 */
+  trustValuationDate?: Date | string;
 
   // ===== 정기금받을권리 평가 (상증법 §65①·상증령 §62) =====
   /** 유기(finite)·무기(perpetual)·종신(lifetime) */
