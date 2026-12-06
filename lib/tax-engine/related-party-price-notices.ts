@@ -5,6 +5,7 @@
  * 세액에 영향이 없는 «확인 필요» 고지다. 두 도메인이 같은 문구를 쓰도록 한 곳에 둔다.
  */
 import { RELATED_PARTY_PRICE } from "./legal-codes/related-party-price";
+import { GIFT } from "./legal-codes/inheritance-gift";
 import type { RelatedPartyPriceAdjustment } from "./related-party-price-adjustment";
 
 export const RELATED_PARTY_SALE_GIFT_TAX_NOTICE = `양도자가 증여재산가액으로 과세받는지는 별도로 확인이 필요합니다 — 이 계산은 ${RELATED_PARTY_PRICE.SEC96_3_CLAUSE2}에 따라 증여재산가액을 양도가액에서 뺀 것입니다`;
@@ -13,6 +14,21 @@ export const UNRELATED_CORP_DISPOSITION_UNKNOWN_MESSAGE = `법인세법상 배�
 
 export const RELATED_PARTY_REVERSE_DIRECTION_NOTICE =
   "특수관계인과의 저가양도·고가양수는 소득세법 §101①(부당행위계산) 영역이라 이 계산에 자동 반영하지 않았습니다 — 확인이 필요합니다";
+
+/**
+ * 상증법 §43② · 상증령 §32의4 1의2호 — §35 저가양수·고가양도 이익은 증여일부터 거슬러 1년 안의 「동일한 거래」를 이익별로 합산해
+ * 금액기준을 계산한다. 이 계산은 거래 1건만으로 판정하므로 확인 필요로 알린다(RP-2 · 사용자 결정 2026-12-07 «고지만» — 「동일한 거래」가
+ * 같은 상대방에 한정되는지 해석례 미확보라 입력·차단은 두지 않는다). 세액에 영향 없음.
+ */
+export function relatedPartyAnnualAggregationNotice(side: "sale" | "purchase"): string {
+  const kind = side === "sale" ? "고가양도" : "저가양수";
+  return `이 계산은 이 거래 1건만으로 상증법 §35의 금액기준을 판정했습니다 — 거래일부터 거슬러 1년 안에 다른 ${kind} 거래가 있으면 이익을 합산해 금액기준을 판정하므로(${GIFT.DUP_EXCLUSION_ANNUAL}) 확인이 필요합니다`;
+}
+
+/** §35 증여재산가액을 실제로 계산한 쪽인가 — 적용(§96③2호 가목·영 §163⑩1호)했거나 §35 금액기준 미달로 조정하지 않은 경우 */
+function usedSection35(r: RelatedPartyPriceAdjustment): boolean {
+  return r.basis === "96_3_2_ga" || r.basis === "163_10_1" || r.notAppliedCode === "below_threshold";
+}
 
 /**
  * 결과 `warnings`에 덧붙일 확인 필요 고지 — 양도측 → 취득측 순서, 접두 `[양도측]`·`[취득측]`.
@@ -27,6 +43,7 @@ export function buildRelatedPartyWarnings(echo: {
     if (!r) continue;
     if (r.needsConfirmation && r.message) warnings.push(`[${label}] ${r.message}`);
     if (r.reverseDirectionNotice) warnings.push(RELATED_PARTY_REVERSE_DIRECTION_NOTICE);
+    if (usedSection35(r)) warnings.push(`[${label}] ${relatedPartyAnnualAggregationNotice(label === "양도측" ? "sale" : "purchase")}`);
   }
   if (echo.sale?.basis === "96_3_2_ga") warnings.push(RELATED_PARTY_SALE_GIFT_TAX_NOTICE);
   return warnings;
