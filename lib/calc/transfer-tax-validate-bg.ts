@@ -535,7 +535,7 @@ export function validateBurdenedGiftAsset(
   // 축 B(지분 분할 취득)는 채무·평가 모두 물건 전체 입력이라 지분을 줄이지 않는다(시가 모드와 같다).
   if (asset.bgValuationMode !== "sangjeungbeop_market") {
     const stdRatio = isFractionalSplitAxis === true ? 1 : getOwnershipRatio(asset);
-    const stdValuation = companionBurdenedGiftValuations([buildBurdenedGiftInfo(asset)], [stdRatio])[0];
+    const stdValuation = companionBurdenedGiftValuations([buildBurdenedGiftInfo(asset)], [stdRatio], formTransferDate)[0];
     if (stdValuation && stdValuation.value > 0 && assumedDebt > stdValuation.value) {
       return debtExceedsGiftValueMessage(label, assumedDebt, stdValuation.value, "");
     }

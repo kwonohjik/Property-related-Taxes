@@ -42,6 +42,8 @@ type Gbv = { actualPriceMode?: boolean; landAcquisitionDate?: string; ownershipR
 
 interface Subject {
   propertyType?: string;
+  /** 증여일(= 양도일) — 기준시가 모드 승자의 임대평가 환산율(2009.4.22. 이전 18%) */
+  transferDate?: string;
   transferType?: string;
   acquisitionCause?: string;
   acquisitionDate?: string;
@@ -112,7 +114,7 @@ function bgBundleMixedWinner(data: Subject): boolean {
   const entries: { info: unknown; ratio: number }[] = [];
   if (data.transferType === "burdened_gift" && data.burdenedGiftInfo) entries.push({ info: data.burdenedGiftInfo, ratio: data.ownershipRatio ?? 1 });
   for (const c of data.companionAssets ?? []) if (c.burdenedGiftInfo) entries.push({ info: c.burdenedGiftInfo, ratio: c.ownershipRatio ?? 1 });
-  return bgBundleWinnersMixed(entries);
+  return bgBundleWinnersMixed(entries, data.transferDate);
 }
 
 export const GB_BG_SHARE_METHOD_REQUIRED_MESSAGE =

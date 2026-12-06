@@ -7,7 +7,7 @@
  *   - 소득세법 시행령 §159 (양도차익 계산)
  *   - 소득세법 시행령 §163 ⑥ (개산공제 3%)
  *   - 상증법 §60~§66 (증여재산 평가 — Max 보충적·담보·임대)
- *   - 상증법 시행령 §50 ⑦ (임대료 환산가액 12%)
+ *   - 상증법 시행령 §50 ⑦ (임대료 환산가액 — 상증칙 §15의2 율 12% · 2009.4.22. 이전 증여 18%)
  *
  * 양도자 = 증여자 본인이므로 소득세법 §97의2(이월과세) 미적용.
  *
@@ -144,6 +144,7 @@ export function buildBurdenedGiftBreakdown(params: {
     landStdPriceAtTransfer,
     buildingStdPriceAtTransfer,
     info,
+    params.giftDate,
   );
 
   // STEP 1b: 증여세 보충적평가 (양도시 §61 기준시가 — 층별 가감율 적용) — 취득가액 안분 분모용
@@ -154,6 +155,7 @@ export function buildBurdenedGiftBreakdown(params: {
     landStdPriceAtTransfer,
     giftBuildingStd,
     info,
+    params.giftDate,
   );
 
   // STEP 2: 채무비율 — 분모는 증여재산 평가액(giftValuation.max). Excel 정합.

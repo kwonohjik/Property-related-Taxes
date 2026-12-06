@@ -237,6 +237,7 @@ export function buildPrimaryContext(
       ? apportionCompanionBurdenedGiftDebt(
           form.assets.map((a) => buildBurdenedGiftInfo(a)),
           form.assets.map((a) => getOwnershipRatio(a)),
+          form.transferDate,
         )
       : undefined;
   const bgInfo =

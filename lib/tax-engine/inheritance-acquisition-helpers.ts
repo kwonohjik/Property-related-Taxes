@@ -83,7 +83,7 @@ export function runInheritedAcquisitionStep(
     // 입주권은 §159가 K-4 고정이고 의제취득일 전 3자 max 범위 밖이다(사용자 결정 Q-30 · 설계 D-2) — 의제 입력이 직접 실려도 받지 않는다
     rawInput.propertyType !== "right_to_move_in" &&
     resolvedInput.inheritanceDate.getTime() < DEEMED_ACQUISITION_DATE.getTime()
-      ? burdenedGiftPreDeemedBasis(rawInput.burdenedGiftInfo, rawInput.ownershipRatio)
+      ? burdenedGiftPreDeemedBasis(rawInput.burdenedGiftInfo, rawInput.ownershipRatio, rawInput.transferDate)
       : undefined;
   const result = withApartNotes(
     calculateInheritanceAcquisitionPrice(

@@ -8,8 +8,8 @@
  *    (메모리 `feedback_800line_split_export_preservation`).
  */
 
+import { capitalizeAnnualRentAt } from "./valuation/rental-conversion-rate";
 import {
-  ANNUAL_RENT_CAPITALIZATION_RATE_AFTER_2009_04_23,
   REGISTERED_ESTIMATED_DEDUCTION_RATE,
   UNREGISTERED_ESTIMATED_DEDUCTION_RATE,
 } from "./legal-codes/burdened-gift";
@@ -281,6 +281,7 @@ export function computeMortgageValuation(info: BurdenedGiftInfo): number {
  * @param landStdPriceAtTransfer  양도시 토지 기준시가 (개별공시지가 × 면적). 시가 모드에서도 입력 가능 (보충적 비교용).
  * @param buildingStdPriceAtTransfer 양도시 건물 기준시가 합계.
  * @param info BurdenedGiftInfo (보증금·임대료·차입금·시가 입력).
+ * @param giftDate 증여일(= 양도일) — 임대평가 환산율(상증칙 §15의2: 2009.4.22. 이전 18% · 이후 12%). 없으면 현행 12%.
  *
  * @returns supplementary/mortgage/rental + selectedMode + max.
  */
@@ -288,6 +289,7 @@ export function computeSangjeungbeopValuation(
   landStdPriceAtTransfer: number,
   buildingStdPriceAtTransfer: number,
   info: BurdenedGiftInfo,
+  giftDate?: Date | string,
 ): TransferBurdenedGiftBreakdown["sangjeungbeopValuation"] {
   // ① 보충적평가 (상증법 §61): 자산별 기준시가 합계.
   // 시가 모드에서는 marketValueAtTransfer로 대체 (상증법 §60②~④).
@@ -301,13 +303,9 @@ export function computeSangjeungbeopValuation(
   const mortgage = computeMortgageValuation(info);
 
   // ③ 임대평가 (상증법 §61⑤·시행령 §50⑦):
-  //   = 임대보증금 + (연간 임대료 / 12%)  [2009.4.23. 이후 시행분]
-  //   safeMultiplyThenDivide 사용: annualRent × 1 ÷ 0.12 == annualRent / 0.12. 부동소수 회피.
-  const rentalCapitalized =
-    info.annualRentTotal === 0
-      ? 0
-      : Math.floor(info.annualRentTotal / ANNUAL_RENT_CAPITALIZATION_RATE_AFTER_2009_04_23);
-  const rental = info.lendingDepositTotal + rentalCapitalized;
+  //   = 임대보증금 + (연간 임대료 ÷ 율) — 율은 증여일별 12%·18%(상증칙 §15의2 · `rental-conversion-rate.ts` 단일 소스).
+  //   정수 백분율로 나눠(연임대료 × 100 ÷ 율) 0.12·0.18 이진 소수 오차를 피한다.
+  const rental = info.lendingDepositTotal + capitalizeAnnualRentAt(info.annualRentTotal, giftDate);
 
   // Max 채택
   //   시가 모드(상증법 §60② 시가로 평가한 경우)는 «시가와 담보평가(§66) 중 큰 값»이다 — 임대료 환산가액(§61⑤)은 §61①~④의
@@ -380,13 +378,15 @@ export function resolveBgAcquisitionBasis(
 export function burdenedGiftPreDeemedBasis(
   info: BurdenedGiftInfo,
   ownershipRatio?: number,
+  giftDate?: Date | string,
 ): { giftValue: number; acqStdPriceForced: boolean } {
   const scaled = scaleBurdenedGiftInfo(info, ownershipRatio);
-  const transferAxis = computeSangjeungbeopValuation(scaled.landStdPriceAtTransfer, scaled.buildingStdPriceAtTransfer, scaled);
+  const transferAxis = computeSangjeungbeopValuation(scaled.landStdPriceAtTransfer, scaled.buildingStdPriceAtTransfer, scaled, giftDate);
   const giftAxis = computeSangjeungbeopValuation(
     scaled.landStdPriceAtTransfer,
     scaled.giftBuildingStdPriceAtTransfer ?? scaled.buildingStdPriceAtTransfer,
     scaled,
+    giftDate,
   );
   return {
     giftValue: giftAxis.max,

@@ -37,6 +37,15 @@ export function capitalizeAnnualRent(annualRent: number, ratePercent: 12 | 18): 
   return Math.floor((annualRent * 100) / ratePercent);
 }
 
+/**
+ * 평가기준일의 율로 환산한 1년간 임대료 — 율이 없는 시기(1999.5.6. 이전)는 0(환산하지 않음).
+ * 양도세 부담부증여(`computeSangjeungbeopValuation`)와 그 화면 미리보기가 쓴다(평가기준일 = 증여일 = 양도일).
+ */
+export function capitalizeAnnualRentAt(annualRent: number, valuationDate?: string | Date): number {
+  const rate = rentalConversionRatePercent(valuationDate);
+  return rate === null ? 0 : capitalizeAnnualRent(annualRent, rate);
+}
+
 /** 율이 없는 시기에 월세가 입력됐을 때 결과에 싣는 안내 */
 export const RENTAL_CONVERSION_NO_RATE_NOTICE =
   "1999.5.6. 이전 상속·증여 — 임대료환산가액(현행 상증법 §61⑤ · 당시 §61⑦)을 적용하지 않았습니다. 1999.1.1. 전에는 §61에 임대 부동산 평가 규정이 없었고, 1999.1.1.~5.6.에는 상증령 §50⑦이 위임한 율을 정한 상증칙 §15의2가 아직 없었습니다. 확인 필요.";

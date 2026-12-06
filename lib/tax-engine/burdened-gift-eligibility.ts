@@ -7,7 +7,7 @@
  */
 
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
-import { ANNUAL_RENT_CAPITALIZATION_RATE_AFTER_2009_04_23 } from "./legal-codes/burdened-gift";
+import { capitalizeAnnualRentAt } from "./valuation/rental-conversion-rate";
 import { scaleBurdenedGiftInfo, computeMortgageValuation } from "./burdened-gift-valuation";
 import type { BurdenedGiftInfo } from "./types/transfer-burdened-gift.types";
 
@@ -60,6 +60,8 @@ export function assertBurdenedGiftEligible(args: {
    * 물건 전체 평가액으로 검사하면 진짜 초과부담부(채무 > 지분 가액)가 조용히 통과한다.
    */
   ownershipRatio?: number;
+  /** 증여일(= 양도일) — 임대평가 환산율(상증칙 §15의2: 2009.4.22. 이전 18% · 이후 12%). 없으면 현행 12%. */
+  giftDate?: Date | string;
 }): void {
   const { propertyType, isOneHousehold, ownershipRatio } = args;
   const info = scaleBurdenedGiftInfo(args.info, ownershipRatio);
@@ -84,10 +86,7 @@ export function assertBurdenedGiftEligible(args: {
   const lending = info.lendingDepositTotal;
   const mortgageDebt = info.mortgageDebtAmount;
   const assumedDebt = lending + mortgageDebt;
-  const rentalCap =
-    info.annualRentTotal > 0
-      ? Math.floor(info.annualRentTotal / ANNUAL_RENT_CAPITALIZATION_RATE_AFTER_2009_04_23)
-      : 0;
+  const rentalCap = capitalizeAnnualRentAt(info.annualRentTotal, args.giftDate);
   // 증여재산 평가용 건물 기준시가 (층별 가감율 적용 — 미입력 시 양도세 기준시가 fallback)
   const giftBuildingStd =
     info.giftBuildingStdPriceAtTransfer ?? info.buildingStdPriceAtTransfer;

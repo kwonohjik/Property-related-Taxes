@@ -130,9 +130,8 @@ export const BURDENED_GIFT = {
   SANGJEUNGBEOP_RENTAL_FORMULA_50_7: "상증법 시행령 §50⑦ — 임대료 등의 환산가액",
 } as const;
 
-export const ANNUAL_RENT_CAPITALIZATION_RATE_AFTER_2009_04_23 = 0.12; // §50⑦
-export const ANNUAL_RENT_CAPITALIZATION_EFFECTIVE_DATE = new Date("2009-04-23");
-// v2: ANNUAL_RENT_CAPITALIZATION_RATE_BEFORE_2009_04_23 = 0.18
+// 임대평가 율(상증칙 §15의2 — 2009.4.22. 이전 증여 18% · 이후 12%)은 상수 대신
+// lib/tax-engine/valuation/rental-conversion-rate.ts `capitalizeAnnualRentAt(연임대료, 증여일)` 단일 소스(2026-12-06)
 ```
 
 ---

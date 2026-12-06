@@ -21,17 +21,18 @@ type Entry = { info: unknown; ratio: number };
 export type BgWinnerMode = "supplementary" | "mortgage" | "rental";
 
 /** 자산별 평가 승자 — 지분 축소 → Max(`companionBurdenedGiftValuations`). 입력이 비어 있어도 값을 낸다(⑧ 이 쓴다 — 빈 입력은 각자의 필수 검증이 막는다). */
-export function bgBundleWinnerModes(entries: ReadonlyArray<Entry>): BgWinnerMode[] {
+export function bgBundleWinnerModes(entries: ReadonlyArray<Entry>, giftDate?: string): BgWinnerMode[] {
   return companionBurdenedGiftValuations(
     entries.map((e) => e.info as Parameters<typeof companionBurdenedGiftValuations>[0][number]),
     entries.map((e) => e.ratio),
+    giftDate,
   ).map((v) => v.selectedMode);
 }
 
 /** ⑫ 용 — 두 자산 이상이 모두 승자를 정할 수 있고 승자가 갈리면 true. 한 자산이라도 양도 쪽 입력이 비면 보류한다(그 입력은 각자의 필수 검증이 400). */
-export function bgBundleWinnersMixed(entries: ReadonlyArray<Entry>): boolean {
+export function bgBundleWinnersMixed(entries: ReadonlyArray<Entry>, giftDate?: string): boolean {
   if (entries.length < 2 || !entries.every(({ info }) => bgWinnerDeterminable(info))) return false;
-  return new Set(bgBundleWinnerModes(entries)).size > 1;
+  return new Set(bgBundleWinnerModes(entries, giftDate)).size > 1;
 }
 
 const WINNER_LABEL: Record<BgWinnerMode, string> = {
