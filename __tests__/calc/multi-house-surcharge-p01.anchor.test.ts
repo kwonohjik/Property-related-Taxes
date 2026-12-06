@@ -142,7 +142,8 @@ describe("P-01-a MS-01 잔금 전 멸실 — 주택 양도 판정 범위 밖", (
     expect(d.scope).toEqual({ supported: false, reason: "demolished_before_balance" });
     expect(d.notices).toHaveLength(1);
     expect(d.notices[0]).toContain("장기보유특별공제 배제");
-    expect(d.notices[0]).toContain("세율 가산은 없습니다");
+    expect(d.notices[0]).toContain("취득일이 2009.3.16.~2012.12.31.이라 세율 가산은 없습니다");
+    expect(d.notices[0]).toContain("결론이 갈린 결정이 있습니다");
     expect(d.notices[0]).not.toContain("중과세율 가산");
   }, 60_000);
 });
@@ -171,13 +172,22 @@ describe("P-01-a MS-17 ⑤ 시뮬레이션 — 판정 메뉴 전용 사실 차�
     expect(d.simulation).toEqual({ status: "unsupported", reason: "non_resident" });
   }, 60_000);
 
-  it("[11] 비거주자 + 나·다목 단서 1주택 15억 — 문구가 부분 비과세 응답과 어긋나지 않음", () => {
-    const f = s0({ extraHouses: 0, price: "1500000000", top: { transferorNonResident: true } });
+  it("[11] 비거주자 + 나·다목 단서 1주택 15억 — 서버 non_resident · 부분 비과세 응답과 어긋나지 않음", async () => {
+    const f = s0({
+      extraHouses: 0, price: "1500000000",
+      top: { transferorNonResident: true, provisoReason: "overseas_migration", provisoDepartureDate: "2026-01-01", provisoDepartureOnlyHouse: "yes" },
+    });
     const text = surchargeSimulationUnsupportedReason(f)!;
+    expect(text).toBe(SIMULATION_NON_RESIDENT_TEXT);
     expect(text).toContain("해당하지 않으면");
     expect(text.indexOf("해당하지 않으면")).toBeLessThan(text.lastIndexOf("1세대1주택 비과세"));
     expect(text).toContain("장기보유특별공제 표2");
-  });
+    const d = await judge(f);
+    expect(d.simulation).toEqual({ status: "unsupported", reason: "non_resident" });
+    expect(d.exemption.judgment.isPartialExempt).toBe(true);
+    expect(d.exemption.judgment.isExempt).toBe(false);
+    expect(d.exemption.judgment.unmetExceptions).toEqual([]);
+  }, 60_000);
 
   it("[13] 거주자 1주택(대조) — 시뮬 0원 비과세", async () => {
     const f = s0({ extraHouses: 0, price: "1000000000" });

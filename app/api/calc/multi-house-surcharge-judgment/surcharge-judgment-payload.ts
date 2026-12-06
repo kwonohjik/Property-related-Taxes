@@ -11,7 +11,8 @@ import { format } from "@/lib/tax-engine/utc-date";
 import { isRegulatedByBjdCode, type RegulatedAreaJudgment } from "@/lib/tax-engine/data/regulated-areas";
 import { resolveSurchargeAddonRate, MULTI_HOUSE_SURCHARGE_START_DATE } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 import { isMultiHouseLthdExclusionEra } from "@/lib/tax-engine/data/lthd-multi-house-exclusion-era";
-import { DEMOLISHED_HOUSE_SALE_DECISIONS, isDemolishedLandSale } from "@/lib/tax-engine/data/demolished-before-balance-era";
+import { DEMOLISHED_HOUSE_SALE_DECISIONS } from "@/lib/tax-engine/data/demolished-before-balance-era";
+import { isDemolishedLandSale } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { CRISIS_ACQ_EXCLUSION_WINDOW } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import {
@@ -131,6 +132,9 @@ const FUTURE_TRANSFER_NOTICE =
 
 const ymd = (d: Date) => format(d, "yyyy-MM-dd");
 
+/** "2012-12-31" → "2012.12.31." — 화면 고지의 날짜 표기 관례(0 채움 없는 점 표기). */
+const dotYmd = (iso: string) => `${iso.split("-").map(Number).join(".")}.`;
+
 /**
  * MHS2612-MS-01 — 멸실을 지운 같은 입력(주택 양도로 본 반사실)이 중과 결론을 가를 때 싣는 확인 필요 고지.
  * 세율 가산과 장특 배제 두 축을 따로 적는다 — 위기 취득 특례(2009.3.16.~2012.12.31. 취득)는 세율 가산이 빠지고 장특 배제만 남는다.
@@ -139,10 +143,10 @@ function demolishedLandSaleNotice(r: SurchargeRateImpact): string {
   const axes = [r.isRateSurchargeApplied ? "중과세율 가산" : null, r.lthdExcluded ? "장기보유특별공제 배제" : null].filter(Boolean).join(" · ");
   return (
     "확인 필요: 잔금청산 전 멸실 특약 양도를 토지 양도로 보아 다주택 중과를 판정하지 않았습니다. " +
-    `다만 사실관계에 따라 주택 양도로 본 결정이 있습니다 — ${DEMOLISHED_HOUSE_SALE_DECISIONS} ` +
+    `다만 사실관계에 따라 결론이 갈린 결정이 있습니다 — ${DEMOLISHED_HOUSE_SALE_DECISIONS} ` +
     `주택 양도로 보면 ${r.surchargeType === "multi_house_2" ? "2주택" : "3주택 이상"} 중과 대상(${MULTI_HOUSE.SURCHARGE_RATE})으로 ${axes}입니다.` +
     (r.rateSurchargeStatutoryExcluded
-      ? ` 취득일이 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}~${CRISIS_ACQ_EXCLUSION_WINDOW.end}라 세율 가산은 없습니다.`
+      ? ` 취득일이 ${dotYmd(CRISIS_ACQ_EXCLUSION_WINDOW.start)}~${dotYmd(CRISIS_ACQ_EXCLUSION_WINDOW.end)}이라 세율 가산은 없습니다.`
       : "")
   );
 }
