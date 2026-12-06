@@ -495,6 +495,8 @@ export function buildCompanionEngineInputs(
    *
    * ⚠️ 이 가드가 보는 것은 **키의 존재뿐**이다. 값이 옳은지·Date 변환을 했는지는 못 본다.
    *    anchor·뮤테이션을 대체하지 않는다.
+   * ⚠️ ⑫에만 있고 엔진 input에 없는 키(⑭가 변환해 넘기는 키)는 이 가드 밖이다 — 그쪽은 런타임 가드
+   *    `__tests__/api/transfer.route.companion-key-coverage.test.ts`가 매핑·거부·무효과로 분류를 강제한다.
    */
   type _Assembled = typeof companionEngine;
   const _companionKeyCoverageGuards: [
