@@ -529,7 +529,7 @@ function AutoJudgmentEchoLines({
 
 /**
  * 합병 후 3년 미경과 순손익 합산 명세 카드 (상증통 63-56…12 제2호)
- * - amber tone (연환산 카드와 동일 색상 — 상호 배타)
+ * - amber tone (연환산 카드와 동일 색상 — 상호 배타 · 합병법인 1년 미만 사업연도 환산은 이 카드 행에 표시)
  * - ExpandToggleButton 펼치기/접기
  * - print:block (인쇄 시 항상 노출)
  */
@@ -583,7 +583,17 @@ function MergerBreakdownCard({ mergerResult }: { mergerResult: MergerNetIncomeRe
                 </span>
               )}
             </span>
-            <span className="font-semibold text-amber-900 dark:text-amber-200">1주당 순손익액</span>
+            {row.annualization && (
+              <>
+                <span className="text-gray-600 dark:text-gray-400">
+                  환산 전 1주당 순손익액 (사업연도 {row.annualization.months}개월)
+                </span>
+                <span className="text-right">{fmt(row.annualization.perShareBefore)}원</span>
+              </>
+            )}
+            <span className="font-semibold text-amber-900 dark:text-amber-200">
+              1주당 순손익액{row.annualization && ` (×12/${row.annualization.months} 1년 환산 · 상증규 §17의3②)`}
+            </span>
             <span className="text-right font-semibold text-amber-900 dark:text-amber-200">{fmt(row.perShare)}원</span>
           </div>
         ))}

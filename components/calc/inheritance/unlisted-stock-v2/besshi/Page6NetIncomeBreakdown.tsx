@@ -38,7 +38,7 @@ export function Page6NetIncomeBreakdown({
   const appliedFlags = result.annualizationApplied ?? annualizationApplied;
   const annualizedValues = result.annualizedPerShareNetIncome ?? annualizedPerShareNetIncome;
   const hasAnnualization = appliedFlags?.some((a) => a) ?? false;
-  // 합병 합산 1주당(상증통 63-56…12) — 아.의 입력값(엔진 mergerResult.perShare). 연환산과 상호배타
+  // 합병 합산 1주당(상증통 63-56…12) — 아.의 입력값(엔진 mergerResult.perShare). 일반 연환산 행과 상호배타
   const merger = result.mergerApplied ? result.mergerResult : undefined;
 
   const fyb = result.fiscalYearBreakdowns;
@@ -180,7 +180,7 @@ export function Page6NetIncomeBreakdown({
                   <span className="text-amber-800 font-semibold dark:text-amber-200">
                     {renderDelta(fyb[i]?.perShareNetIncome ?? 0)} → {renderDelta(b.perShare)}
                     <span className="block text-micro font-normal text-amber-600 dark:text-amber-400">
-                      {P6.mergerSubNote(b.combinedNetIncome, b.sharesUsed, b.acquirerSharesBeforeConversion)}
+                      {P6.mergerSubNote(b)}
                     </span>
                   </span>
                 </td>
