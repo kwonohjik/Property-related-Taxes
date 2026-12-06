@@ -7,6 +7,7 @@
  * 수익권 현가를 쓰는 분기(원본권·수익권 — 수익자 다름)만 묻는다. 동일수익자(§61①1호)는 신탁재산 가액 그대로다.
  */
 import { parseISO } from "@/lib/tax-engine/utc-date";
+import { trustRateAt } from "@/lib/tax-engine/valuation-annuity-core";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export interface TrustBenefitIssue {
@@ -14,11 +15,6 @@ export interface TrustBenefitIssue {
   message: string;
 }
 
-/**
- * 상증칙 §19의2① 신탁 이자율(1,000분의 30) 신설일. 그 전 시행본(2016.12.27. 시행)에는 영 §61 계산식의
- * 「기획재정부령으로 정하는 이자율」 규정이 없다 — 부칙 <제605호, 2017.3.10.> 제2조: 시행 이후 상속개시·증여분부터.
- */
-export const TRUST_RATE_RULE_START = "2017-03-10";
 
 const toUtc = (d: Date | string): Date => (d instanceof Date ? d : parseISO(d));
 
@@ -51,7 +47,8 @@ export function trustScheduleIssue(item: EstateItem): TrustBenefitIssue | undefi
 export function trustDateIssue(item: EstateItem, valuationDate?: Date | string): TrustBenefitIssue | undefined {
   if (!usesIncomePV(item) || !valuationDate) return undefined;
   const v = toUtc(valuationDate);
-  if (v < toUtc(TRUST_RATE_RULE_START)) {
+  // 상증칙 §19의2① 이자율은 2017.3.10. 신설 — 그 전 시행본에 §61 계산식 이자율 규정 없음(부칙 제605호 제2조)
+  if (trustRateAt(v) == null) {
     return {
       field: "trustFirstIncomeDate",
       message: "신탁수익권: 평가기준일이 2017.3.10. 전이면 원본권·수익권을 계산할 수 없습니다 — 수익권 할인 이자율(상속세 및 증여세법 시행규칙 §19의2①)은 2017.3.10. 이후 상속개시·증여분부터 적용되고(부칙 제605호 제2조), 그 전 시행규칙에는 이자율 규정이 없습니다.",

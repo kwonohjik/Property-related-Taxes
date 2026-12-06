@@ -31,6 +31,8 @@ import {
   trustLifetimeInputsComplete,
   trustNeedsIncomeGiftDate,
   trustNeedsPrincipalGiftDate,
+  trustDeemedRateEraField,
+  TRUST_DEEMED_RATE_ERA_MESSAGE,
 } from "./gift-deemed-required-gates";
 
 type Path = (string | number)[];
@@ -240,6 +242,10 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         need(data.incomeGiftDate != null, ["incomeGiftDate"], "수익권 증여시기가 필요합니다 (§33①2호·상증령 §25①)");
       if (trustNeedsPrincipalGiftDate(data.beneficiaryType))
         need(data.principalGiftDate != null, ["principalGiftDate"], "원본권 증여시기가 필요합니다 (§33①1호·상증령 §25①)");
+      {
+        const eraField = trustDeemedRateEraField(data.beneficiaryType, data.incomeGiftDate, data.principalGiftDate);
+        if (eraField) need(false, [eraField], TRUST_DEEMED_RATE_ERA_MESSAGE);
+      }
       const annuity = data.incomeAnnuityType ?? "finite";
       if (annuity === "finite") need(pos(data.installments), ["installments"], "수익 분할 횟수가 필요합니다 (상증령 §62 1호)");
       if (annuity === "lifetime")
