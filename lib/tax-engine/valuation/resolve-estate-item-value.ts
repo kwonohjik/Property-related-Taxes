@@ -34,6 +34,7 @@ import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unl
 import { applyCapitalIncreaseShareValuation } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { section54_1EraNotices } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 import {
   computeCollectiveInvestmentValue,
   isCollectiveInvestmentItem,
@@ -82,10 +83,31 @@ export function resolveUnlistedDisplayMode(item: EstateItem): "simple" | "formal
  * @returns 평가액 (원, 정수). 계산 불가 시 0.
  */
 export function computeStockValuation(item: EstateItem, valuationDate?: string): number {
+  return computeStockValuationDetail(item, valuationDate).amount;
+}
+
+/** 주식 평가액 + 그 평가를 낸 엔진 함수의 고지 — `computeStockValuation`과 같은 라우팅(단일 진실). */
+export interface StockValuationDetail {
+  /** 평가액 (원, 정수). 계산 불가 시 0. */
+  amount: number;
+  /**
+   * 엔진 고지 — 상장: `evaluateListedStock` warnings / 정식평가(V2): `evaluateUnlistedStockV2` warnings /
+   * 간편평가(V1): §54①·④ 연혁 고지 + §63③ 할증 고지(결과 화면 간편 평가조서와 같은 목록).
+   * 산식 폴백·계산 불가는 빈 배열.
+   */
+  notices: string[];
+}
+
+/**
+ * `computeStockValuation`의 고지 동반판 — 세액 계산 없이 평가만 하는 주식 평가 도구가 엔진 고지
+ * (예: 1997~1999 상장주식 「평가기준일 전 3개월」 확인 필요)를 화면에 싣기 위해 쓴다.
+ */
+export function computeStockValuationDetail(item: EstateItem, valuationDate?: string): StockValuationDetail {
+  const none = (amount: number): StockValuationDetail => ({ amount, notices: [] });
   if (item.category === "listed_stock") {
     const avg = item.listedStockAvgPrice ?? 0;
     const shares = item.listedStockShares ?? 0;
-    if (avg <= 0 || shares <= 0) return 0;
+    if (avg <= 0 || shares <= 0) return none(0);
     // §63③ 할증 (LS-02·LS-10): evaluateListedStock 통합 산식 사용 — 사이드바·결과뷰 단일 source
     //
     // ⚠️ valuationDate를 반드시 넘긴다. `resolveListedPremiumRate`는 §53⑧2호(평가기준일 전후
@@ -96,7 +118,7 @@ export function computeStockValuation(item: EstateItem, valuationDate?: string):
     //    여기만 `{}`였다(대장 IG-053 근거가 예고한 지점).
     try {
       const r = evaluateListedStock(item, { valuationDate });
-      return r.valuatedAmount;
+      return { amount: r.valuatedAmount, notices: r.warnings };
     } catch {
       // 산식 폴백 — §63②3호만 우선 (기존 동작 호환)
       if (item.isCapitalIncreaseUnlistedShare) {
@@ -105,9 +127,9 @@ export function computeStockValuation(item: EstateItem, valuationDate?: string):
           item.listedStockDividendDifference ?? 0,
           item.dividendBaseDateSameAsListed ?? false,
         );
-        return perShareValue * shares;
+        return none(perShareValue * shares);
       }
-      return evaluateListedStockValue(avg, shares);
+      return none(evaluateListedStockValue(avg, shares));
     }
   }
 
@@ -124,9 +146,11 @@ export function computeStockValuation(item: EstateItem, valuationDate?: string):
       if (v2.totalShares > 0 && v2.ownedShares > 0) {
         try {
           const result = evaluateUnlistedStockV2(v2);
-          return result.totalValuation > 0 ? result.totalValuation : 0;
+          return result.totalValuation > 0
+            ? { amount: result.totalValuation, notices: result.warnings }
+            : none(0);
         } catch {
-          return 0;
+          return none(0);
         }
       }
     }
@@ -137,12 +161,18 @@ export function computeStockValuation(item: EstateItem, valuationDate?: string):
         // 부동산과다보유법인(시행령 §54① 본문 괄호) 가중치 반전 반영. 미지정 시 false(일반 법인).
         // §54④ 단서 연혁 게이트(U-03)용 평가기준일 — 상속개시일·증여일
         // §63③ 최대주주 할증도 V2와 같은 함수로 적용 (U-26)
-        return evaluateUnlistedSimpleStock(item, toOptionalDate(valuationDate))?.totalValue ?? 0;
+        const evaluationDate = toOptionalDate(valuationDate);
+        const sv = evaluateUnlistedSimpleStock(item, evaluationDate);
+        if (!sv) return none(0);
+        return {
+          amount: sv.totalValue,
+          notices: [...section54_1EraNotices(evaluationDate), ...sv.premiumNotices],
+        };
       }
     }
   }
 
-  return 0;
+  return none(0);
 }
 
 /**

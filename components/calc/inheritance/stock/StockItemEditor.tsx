@@ -40,6 +40,9 @@ import {
 import { buildDefaultFiscalYears } from "@/lib/tax-engine/property-valuation/fiscal-year-annualize";
 import { computeStockValuation, resolveUnlistedDisplayMode } from "@/lib/calc/stock-valuation";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { listedStockPremiumError } from "@/lib/calc/inheritance-validate-unlisted";
+import { withStockLabel } from "@/lib/calc/stock-valuation-tool";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { resolveSection22MajorShareholder } from "@/lib/calc/financial-deduction-resolver";
 
 // ============================================================
@@ -173,6 +176,9 @@ function ListedStockEditor({
   // 단일 진실 위임 — §63②3호 차감 + §53⑧ 할증배제 게이트. valuationDate를 넘기지 않으면
   // 전부매각 배제가 조용히 죽어 미리보기에만 할증 20%가 붙는다(대장 IG-053과 같은 축).
   const totalValue = avgPrice > 0 && shares > 0 ? computeStockValuation(item, valuationDate) : 0;
+  // §63③ 할증 입력 ⑧이 계산을 막는 동안(예: 평가기준일 1997.1.1. 전)은 미리보기·평가조서를 내지 않는다 —
+  // 막힌 입력으로 할증률(10% 등)과 평가액을 보여 주면 결과(평가하지 않음)와 어긋난다. ⑧과 같은 술어.
+  const premiumBlock = listedStockPremiumError(withStockLabel(item), valuationDate || undefined);
 
   return (
     <div className={hideHeader ? "space-y-3" : "border rounded-lg p-4 space-y-3 bg-white dark:bg-gray-900"}>
@@ -219,11 +225,15 @@ function ListedStockEditor({
         valuationDate={valuationDate}
       />
 
-      {/* 평가조서 미리보기 + PDF 다운로드 (계획: ux-refinement) */}
-      <div className="flex justify-end print:hidden">
-        <ListedStockBesshiPdfDownloadButton item={item} valuationDate={valuationDate} />
-      </div>
-      <ListedStockBesshiPreviewCard item={item} valuationDate={valuationDate} />
+      {/* 평가조서 미리보기 + PDF 다운로드 (계획: ux-refinement) — ⑧ 차단 중에는 내지 않는다 */}
+      {!premiumBlock && (
+        <>
+          <div className="flex justify-end print:hidden">
+            <ListedStockBesshiPdfDownloadButton item={item} valuationDate={valuationDate} />
+          </div>
+          <ListedStockBesshiPreviewCard item={item} valuationDate={valuationDate} />
+        </>
+      )}
 
       {/* 전후 2개월 종가 평균 — 공용 CurrencyInput (native 금액 input 금지 · IG-128).
           종전 native 구현은 포커스 전체선택(전역 규칙)·천단위 포맷·음수 차단을 각자 구현해
@@ -300,7 +310,15 @@ function ListedStockEditor({
 
       {/* 평가액 미리보기 — §63③ 할증 반영 산식 표시 (dual-truth 차단)
           Plan: docs/00-pm/listed-stock-form-formula-premium-display-fix.plan.md */}
-      <ListedStockValuationPreviewCard item={item} valuationDate={valuationDate} />
+      {premiumBlock ? (
+        <div data-testid="ls-preview-blocked">
+          <ToneCard tone="rose" title="평가액을 계산하지 않습니다">
+            <p className="text-sm">{premiumBlock}</p>
+          </ToneCard>
+        </div>
+      ) : (
+        <ListedStockValuationPreviewCard item={item} valuationDate={valuationDate} />
+      )}
 
       {/* §47① 부담부증여 채무인수 (증여 모드 전용) — 평가 입력 뒤 = 계산 로직 순서 */}
       {!valuationOnly && <StockBurdenedDebtSection item={item} onUpdate={onUpdate} mode={mode} transferDate={valuationDate} />}

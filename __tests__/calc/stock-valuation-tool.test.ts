@@ -232,3 +232,49 @@ describe("주식 평가 도구 — 비상장 정식평가(V2) §63③ 평가기�
     for (const r of [ok1, ok2]) expect(r.errors.some((e) => e.message.includes("50"))).toBe(false);
   });
 });
+
+// 1997~1999 확인 필요 고지가 도구 화면에서 빠지던 결함 · 평가 전용 도구의 `자산 ""` 문구
+describe("주식 평가 도구 — 엔진 고지·오류 문구 종목명", () => {
+  const listed = (over: Partial<EstateItem>): EstateItem => ({
+    id: "L",
+    name: "",
+    category: "listed_stock",
+    listedStockAvgPrice: 8_452,
+    listedStockShares: 100,
+    ...over,
+  });
+
+  it("🔑 1998 상장 최대주주 → 10%(929,700) + 「평가기준일 전 3개월」 확인 필요 고지", () => {
+    const r = buildStockValuationResult([listed({ isMaxShareholder: true, companyName: "향기전자" })], "1998-06-01");
+    expect(r.totalValuationAmount).toBe(929_700);
+    expect(r.notices).toHaveLength(1);
+    expect(r.notices[0].companyName).toBe("향기전자");
+    expect(r.notices[0].messages.some((m) => m.includes("「평가기준일 전 3개월」"))).toBe(true);
+    expect(r.notices[0].messages.some((m) => m.includes("일률 100분의 10"))).toBe(true);
+  });
+
+  it("최대주주 아닌 2026 상장 → 고지 없음", () => {
+    const r = buildStockValuationResult([listed({ companyName: "향기전자" })], "2026-06-01");
+    expect(r.totalValuationAmount).toBe(845_200);
+    expect(r.notices).toEqual([]);
+  });
+
+  it("간편평가(V1) → §54 연혁 고지 (결과 화면 간편 평가조서와 같은 목록)", () => {
+    const v1 = {
+      id: "U",
+      name: "간편",
+      category: "unlisted_stock",
+      unlistedStockData: { totalShares: 100_000, ownedShares: 10_000, weightedNetIncome: 200_000_000, netAssetValue: 500_000_000, capitalizationRate: 0.1 },
+    } as unknown as EstateItem;
+    const r = buildStockValuationResult([v1], "2016-06-01");
+    expect(r.notices[0]?.messages.some((m) => m.includes("2017.4.1. 전"))).toBe(true);
+  });
+
+  it("🔑 1996 이름 없는 상장 → 오류 문구가 평가대상회사명(없으면 「상장법인」) — 빈 따옴표 없음", () => {
+    const blocked = (over: Partial<EstateItem>) =>
+      buildStockValuationResult([listed({ isMaxShareholder: true, ...over })], "1996-12-31").errors[0]?.message;
+    expect(blocked({})).toBe(`자산 "상장법인" — ${PREMIUM_BEFORE_1997_MESSAGE}`);
+    expect(blocked({ companyName: "향기전자" })).toBe(`자산 "향기전자" — ${PREMIUM_BEFORE_1997_MESSAGE}`);
+    expect(blocked({ name: "재산명", companyName: "향기전자" })).toBe(`자산 "재산명" — ${PREMIUM_BEFORE_1997_MESSAGE}`);
+  });
+});

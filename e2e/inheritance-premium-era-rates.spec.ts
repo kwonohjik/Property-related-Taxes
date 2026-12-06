@@ -12,14 +12,14 @@
 import { test, expect, type Page } from "@playwright/test";
 import { fillDateAndVerify, addHeir, closeHeirEditModal, closeStockModal } from "./_helpers/tax-flow";
 
-async function gotoStep0(page: Page) {
+async function gotoStep0(page: Page, date = { year: "2010", month: "6", day: "1" }) {
   await page.goto("/calc/inheritance-tax");
   // hydration 대기 — 클릭·fill 유실 방지(e2e/CLAUDE.md §6)
   await page.waitForFunction(() => {
     const el = document.querySelector("input");
     return !!el && Object.keys(el).some((k) => k.startsWith("__react"));
   });
-  await fillDateAndVerify(page, { year: "2010", month: "6", day: "1" });
+  await fillDateAndVerify(page, date);
   await addHeir(page, "heir", "child");
   await closeHeirEditModal(page);
   await page.getByRole("button", { name: /^다음/ }).click();
@@ -112,5 +112,23 @@ test.describe("§63③ 최대주주 할증 평가기준일별 가산율 (상장�
     await expect(page.getByText(/50% 초과 보유 여부를 선택해야 합니다/).first()).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("ls-besshi-result-section")).toHaveCount(0);
     expect(calls).toHaveLength(0);
+  });
+
+  test("1998 상속개시일 → 10% + 결과 화면 재산평가에 「평가기준일 전 3개월」 확인 필요 고지", async ({ page }) => {
+    test.setTimeout(90_000);
+    await gotoStep0(page, { year: "1998", month: "6", day: "1" });
+    await openListedStockCard(page);
+    await page.getByPlaceholder("주식 수 입력").fill("100");
+    await page.getByTestId("ls-avg-price").fill("8452");
+    const toggle = page.getByRole("switch", { name: /§63③ 최대주주/ });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+    await closeStockModal(page);
+    await gotoLastStepAndCalc(page);
+
+    // 재산별 고지는 「재산 평가 내역」 접힘 칸에 있다(다른 재산 고지와 같은 자리)
+    await page.getByRole("button", { name: /재산 평가 내역 \(1건\)/ }).click();
+    await expect(page.getByText(/「평가기준일 전 3개월」/).first()).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/929,700/).first()).toBeVisible();
   });
 });

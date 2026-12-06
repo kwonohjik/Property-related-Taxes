@@ -26,9 +26,7 @@ import {
 import { evaluateConvertibleBond } from "./property-valuation-convertible-bond";
 import { evaluateTrustBenefit } from "./property-valuation-trust-benefit";
 import { evaluatePeriodicPayment } from "./property-valuation-periodic";
-import { section54_1EraNotices } from "./property-valuation/section-54-1-floor-era";
 import { section54_1FloorPercentLabel } from "./property-valuation/section-54-1-floor-era";
-import { toOptionalDate } from "@/lib/api/date-coerce";
 
 export { evaluateReceivable, resolveReceivableRecoveryYears, evaluateConvertibleBond };
 export { evaluateTrustBenefit, evaluatePeriodicPayment };
@@ -36,6 +34,7 @@ export { evaluateTrustBenefit, evaluatePeriodicPayment };
 // resolve-estate-item-value.ts는 property-valuation.ts를 import하지 않으므로 순환 없음(단방향).
 import {
   computeSecuredClaim,
+  computeStockValuationDetail,
   resolveEstateItemValue,
   resolveUnlistedDisplayMode,
 } from "./valuation/resolve-estate-item-value";
@@ -600,6 +599,10 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
   // method: 어느 경로로 평가했는지 정확히 반영
   let method: ValuationMethod;
   let label: string;
+  // 보충평가로 평가했으면 그 엔진 함수의 고지를 싣는다 — 평가액(숫자)만 받아 상장 고지
+  // (§63③ 할증·1997~1999 「평가기준일 전 3개월」 확인 필요 등)가 결과에서 사라졌다.
+  // 간편평가(V1)는 §54①·④ 연혁(U-19) + §63③ 할증 고지 — 결과 화면 간편 평가조서와 같은 목록.
+  let engineNotices: string[] = [];
   if (typeof item.marketValue === "number" && item.marketValue > 0) {
     method = "market_value";
     label = isListed ? "상장주식 시가 (명시)" : "비상장주식 시가 (명시)";
@@ -613,6 +616,7 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
     // 주식 보충평가 fallback (§63 2개월 평균 또는 §54 순손익·순자산)
     method = (isListed ? "market_value" : "book_value") as ValuationMethod;
     label = isListed ? "상장주식 평가액" : "비상장주식 평가액(간편)";
+    engineNotices = computeStockValuationDetail(item, valuationDate).notices;
   }
 
   return {
@@ -630,10 +634,7 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
       ...(amount === 0
         ? ["주식 평가액 0 — 입력(주식 수·시세 또는 순손익·순자산가치)을 확인하세요."]
         : []),
-      // 간편평가(V1) §54 보충적 평가 경로 — V2 orchestrator와 같은 §54①·④ 연혁 고지 (U-19)
-      ...(!isListed && method === "book_value" && item.unlistedStockData
-        ? section54_1EraNotices(toOptionalDate(valuationDate))
-        : []),
+      ...engineNotices,
     ],
   };
 }

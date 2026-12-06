@@ -6,6 +6,8 @@
  *   SV-2: 평가기준일 + 상장주식(종가평균×주식수) 입력 → 요약·합계·평가조서(갑·을) 표시
  *   SV-3: 평가 전용 — 협의분할·부담부증여 채무 섹션 미노출 (valuationOnly)
  *   SV-4: 비상장 정식평가 종목 → 새로고침 → 편집 모달이 입력값 그대로 열린다 (U-08 — 수정 전 TypeError로 모달 렌더 실패)
+ *   SV-5: 1998 상장 최대주주 → 10% 평가 + 엔진 고지(「평가기준일 전 3개월」 확인 필요)가 화면에 보인다
+ *   SV-6: 1996 상장 최대주주 → 입력 창 미리보기·평가조서 대신 차단 안내 · 오류 문구에 빈 따옴표 없음
  *
  * 정책: [[feedback_browser_verify_with_playwright]]
  * Plan: docs/00-pm/stock-valuation-tool.plan.md §Phase E
@@ -88,5 +90,47 @@ test.describe("SV: 주식 평가 독립 도구", () => {
     await expect(dialog).toBeVisible();
     await expect(dialog.getByTestId("unlisted-v2-corp-name")).toHaveValue("향기 주식회사");
     expect(pageErrors).toEqual([]);
+  });
+
+  async function addListedMajorShareholder(page: Page, date: { year: string; month: string; day: string }) {
+    await page.goto("/tools/stock-valuation");
+    await fillDateAndVerify(page, date);
+    await page.getByRole("button", { name: /주식·지분 추가/ }).click();
+    await page.getByText("상장주식", { exact: true }).click();
+    const dialog = page.getByTestId("stock-edit-dialog");
+    await expect(dialog).toBeVisible();
+    // 칸을 이름으로 지정 — addListedStock은 첫 숫자 칸(주식 수)부터 채워 평균가와 주식 수가 뒤바뀐다
+    await dialog.getByPlaceholder("주식 수 입력").fill("100");
+    await dialog.getByTestId("ls-avg-price").fill("8452");
+    const toggle = page.getByRole("switch", { name: /§63③ 최대주주/ });
+    await toggle.click();
+    await expect(toggle).toHaveAttribute("aria-checked", "true");
+  }
+
+  test("SV-5: 1998 상장 최대주주 → 10% + 「평가기준일 전 3개월」 고지 표시", async ({ page }) => {
+    test.setTimeout(60_000);
+    await addListedMajorShareholder(page, { year: "1998", month: "6", day: "1" });
+    await expect(page.getByTestId("ls-preview-total-value")).toContainText("929,700");
+    await closeStockModal(page);
+
+    await expect(page.getByTestId("stock-valuation-total")).toContainText("929,700");
+    const notices = page.getByTestId("stock-valuation-notices");
+    await expect(notices).toContainText("평가기준일 전 3개월");
+    await expect(notices).toContainText("일률 100분의 10");
+  });
+
+  test("SV-6: 1996 상장 최대주주 → 미리보기 대신 차단 안내 · 오류 문구에 빈 따옴표 없음", async ({ page }) => {
+    test.setTimeout(60_000);
+    await addListedMajorShareholder(page, { year: "1996", month: "12", day: "31" });
+    const dialog = page.getByTestId("stock-edit-dialog");
+    await expect(dialog.getByTestId("ls-preview-blocked")).toContainText("1997.1.1. 전");
+    await expect(dialog.getByTestId("ls-valuation-preview-card")).toHaveCount(0);
+    await expect(dialog.getByTestId("ls-besshi-preview-card")).toHaveCount(0);
+    await closeStockModal(page);
+
+    const errors = page.getByTestId("stock-valuation-errors");
+    await expect(errors).toContainText('자산 "상장법인"');
+    await expect(errors).not.toContainText('자산 ""');
+    await expect(page.getByTestId("stock-valuation-result")).toHaveCount(0);
   });
 });

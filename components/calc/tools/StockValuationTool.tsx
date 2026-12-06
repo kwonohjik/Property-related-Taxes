@@ -175,6 +175,24 @@ export function StockValuationTool() {
             </p>
           )}
 
+          {/* 엔진 고지 — 평가액 숫자만 받으면 사라지던 「확인 필요」 등 (엔진 warnings 그대로) */}
+          {result.notices.length > 0 && (
+            <div className="mt-4" data-testid="stock-valuation-notices">
+              <ToneCard tone="amber" title="평가 고지">
+                {result.notices.map((n) => (
+                  <div key={n.id} className="space-y-1">
+                    {result.notices.length > 1 && <p className="text-xs font-semibold">{n.companyName}</p>}
+                    <ul className="list-disc space-y-1 pl-4 text-sm">
+                      {n.messages.map((m) => (
+                        <li key={m}>{m}</li>
+                      ))}
+                    </ul>
+                  </div>
+                ))}
+              </ToneCard>
+            </div>
+          )}
+
           {/* 평가조서 — 화면 접힘 / 인쇄 자동 펼침 (전체 PDF) */}
           <div className="mt-6 space-y-4">
             <ListedStockBesshiResultSection

@@ -11,7 +11,7 @@
  */
 
 import {
-  computeStockValuation,
+  computeStockValuationDetail,
   resolveUnlistedDisplayMode,
 } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -43,6 +43,11 @@ export interface StockValuationToolResult {
    * 이 종목은 items·합계에서 빠진다(조용히 다른 할증률로 평가하지 않는다).
    */
   errors: { id: string; message: string }[];
+  /**
+   * 평가한 종목의 엔진 고지(예: 1997~1999 상장주식 「평가기준일 전 3개월」 확인 필요).
+   * 상속·증여는 결과 화면이 고지를 싣지만 이 도구는 평가액 숫자만 받아 고지가 사라졌다.
+   */
+  notices: { id: string; companyName: string; messages: string[] }[];
 }
 
 /** 평가대상회사명 추출 — category별 분기. */
@@ -55,6 +60,14 @@ export function extractCompanyName(item: EstateItem): string {
     return item.unlistedStockValuationV2.corpName?.trim() || item.name?.trim() || "비상장법인";
   }
   return item.name?.trim() || "비상장법인";
+}
+
+/**
+ * 오류 문구용 종목 — 평가 전용 도구는 재산명(name) 칸이 없어 ⑧ 문구가 `자산 ""`로 나왔다.
+ * name이 비면 평가대상회사명으로 채운다(술어는 name을 읽지 않는다 — 문구에만 쓰인다).
+ */
+export function withStockLabel(item: EstateItem): EstateItem {
+  return item.name?.trim() ? item : { ...item, name: extractCompanyName(item) };
 }
 
 /** 보유주식 수 추출 — category별 분기. */
@@ -78,9 +91,11 @@ export function buildStockValuationResult(
 ): StockValuationToolResult {
   const items: StockValuationToolItemResult[] = [];
   const errors: StockValuationToolResult["errors"] = [];
+  const notices: StockValuationToolResult["notices"] = [];
   let total = 0;
-  for (const item of stockItems) {
-    if (item.category !== "listed_stock" && item.category !== "unlisted_stock") continue;
+  for (const rawItem of stockItems) {
+    if (rawItem.category !== "listed_stock" && rawItem.category !== "unlisted_stock") continue;
+    const item = withStockLabel(rawItem);
     // 비상장은 정식평가(V2)로 평가될 때만 V2 칸을 읽는다 — computeStockValuation과 같은 모드 판정
     // 간편평가는 item 수준 §63③ 할증 입력을 본다(U-26 — 상속·증여 ⑧과 같은 술어)
     const premiumDate = valuationDate || undefined;
@@ -99,16 +114,21 @@ export function buildStockValuationResult(
       errors.push({ id: item.id, message: blocked });
       continue;
     }
-    const valuationAmount = computeStockValuation(item, valuationDate || undefined);
+    const { amount: valuationAmount, notices: messages } = computeStockValuationDetail(
+      rawItem,
+      valuationDate || undefined,
+    );
     if (valuationAmount <= 0) continue;
+    const companyName = extractCompanyName(rawItem);
+    if (messages.length > 0) notices.push({ id: item.id, companyName, messages });
     items.push({
       id: item.id,
-      companyName: extractCompanyName(item),
-      shares: extractShares(item),
+      companyName,
+      shares: extractShares(rawItem),
       valuationAmount,
-      category: item.category,
+      category: rawItem.category,
     });
     total += valuationAmount;
   }
-  return { valuationDate, items, totalValuationAmount: total, errors };
+  return { valuationDate, items, totalValuationAmount: total, errors, notices };
 }
