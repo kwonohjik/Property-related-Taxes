@@ -26,6 +26,7 @@ import { isCohabitDeductionEligibleRelation } from "@/lib/tax-engine/deductions/
 import { deriveIsHeirFromHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { CohabitRequirementBlock } from "@/components/calc/inheritance/CohabitRequirementBlock";
 import { SubstituteHeirPanel } from "@/components/calc/inheritance/SubstituteHeirPanel";
+import { DisabledLifeExpectancyField } from "@/components/calc/inheritance/DisabledLifeExpectancyField";
 import { parseResidentNumber } from "@/lib/calc/resident-number";
 
 // ============================================================
@@ -497,7 +498,7 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
         <ToggleCard
           tone="violet"
           title="장애인"
-          description="성별·연령별 기대여명(년) × 1,000만원 추가 인적공제 (§20①4호, 2023 생명표)"
+          description="성별·연령별 기대여명(년) × 1,000만원 추가 인적공제 (§20①4호, 상속개시일 현재 최신 생명표)"
           checked={heir.isDisabled ?? false}
           onCheckedChange={(v) => set({ isDisabled: v })}
         />
@@ -534,6 +535,12 @@ export function HeirEditor({ heir, index, deathDate, allHeirs, onUpdate, onRemov
               )}
             </>
           )}
+          <DisabledLifeExpectancyField
+            value={heir.lifeExpectancyOverride}
+            onChange={(v) => set({ lifeExpectancyOverride: v })}
+            deathDate={deathDate}
+            testId={`heir-life-expectancy-${heir.id}`}
+          />
         </div>
       )}
 

@@ -21,6 +21,7 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { CohabitantTableView } from "@/components/calc/CohabitantTableView";
+import { DisabledLifeExpectancyField } from "./DisabledLifeExpectancyField";
 import {
   Dialog,
   DialogContent,
@@ -131,10 +132,14 @@ function DepEditor({ dep, deathDate, onUpdate, onRemove }: DepEditorProps) {
         tone="violet"
         size="sm"
         title="장애인"
-        description="성별·연령별 기대여명(년) × 1,000만원 (§20①4호, 2023 생명표)"
+        description="성별·연령별 기대여명(년) × 1,000만원 (§20①4호, 상속개시일 현재 최신 생명표)"
         checked={dep.isDisabled ?? false}
         onCheckedChange={(v) =>
-          onUpdate({ isDisabled: v, gender: v ? dep.gender : undefined })
+          onUpdate({
+            isDisabled: v,
+            gender: v ? dep.gender : undefined,
+            lifeExpectancyOverride: v ? dep.lifeExpectancyOverride : undefined,
+          })
         }
       />
       {dep.isDisabled === true && (
@@ -159,6 +164,12 @@ function DepEditor({ dep, deathDate, onUpdate, onRemove }: DepEditorProps) {
               성별을 선택해야 장애인공제 기대여명을 계산합니다.
             </p>
           )}
+          <DisabledLifeExpectancyField
+            value={dep.lifeExpectancyOverride}
+            onChange={(v) => onUpdate({ lifeExpectancyOverride: v })}
+            deathDate={deathDate}
+            testId={`cohabitant-life-expectancy-${dep.id}`}
+          />
         </div>
       )}
 

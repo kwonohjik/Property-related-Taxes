@@ -18,6 +18,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DateInput } from "@/components/ui/date-input";
 import type { TrustBeneficiaryType, TrustAssetComponent, AnnuityKindType } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { lifeTableHint } from "@/lib/calc/life-table-hint";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
 import type { VariantBodyProps } from "./types";
@@ -36,7 +37,7 @@ const TIMING_OPTIONS: { value: Exclude<AnnuityKindType, "finite">; label: string
   { value: "lifetime", label: "종신 (기대여명)", description: "§62 3호 준용 — 통계청 기대여명" },
 ];
 
-export function EstateBodyTrustBenefit({ item, onUpdate }: VariantBodyProps) {
+export function EstateBodyTrustBenefit({ item, onUpdate, valuationDate }: VariantBodyProps) {
   const set = makePatcher(item, onUpdate);
   const beneficiaryType = item.trustBeneficiaryType ?? "same";
   const assets = item.trustAssets ?? [];
@@ -143,7 +144,8 @@ export function EstateBodyTrustBenefit({ item, onUpdate }: VariantBodyProps) {
             {/* ④ 수익시기 */}
             <ToggleCard
               checked={timingUndetermined}
-              onCheckedChange={(on) => set({ trustAnnuityType: on ? "perpetual" : "finite" })}
+              // 연수 직접 입력 칸은 종신에만 있다 — 종류를 바꾸면 비워 숨은 값이 연수를 덮지 않게 한다
+              onCheckedChange={(on) => set({ trustAnnuityType: on ? "perpetual" : "finite", trustRemainingYearsOverride: undefined })}
               title="수익시기 미정 (§61② 준용)"
               description="OFF: 수익만기일 입력 / ON: §62 준용 (무기 20년·종신 기대여명)"
               tone="sky"
@@ -152,10 +154,11 @@ export function EstateBodyTrustBenefit({ item, onUpdate }: VariantBodyProps) {
                 name={`trust-timing-${item.id}`}
                 options={TIMING_OPTIONS}
                 value={item.trustAnnuityType === "lifetime" ? "lifetime" : "perpetual"}
-                onChange={(v) => set({ trustAnnuityType: v as AnnuityKindType })}
+                onChange={(v) => set({ trustAnnuityType: v as AnnuityKindType, trustRemainingYearsOverride: undefined })}
                 tone="sky"
               />
               {item.trustAnnuityType === "lifetime" && (
+                <>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <FieldCard label="수익자 성별">
                     <RadioCardGroup
@@ -174,6 +177,22 @@ export function EstateBodyTrustBenefit({ item, onUpdate }: VariantBodyProps) {
                     />
                   </FieldCard>
                 </div>
+                <FieldCard
+                  label="기대여명 연수 직접 입력 (선택)"
+                  unit="년"
+                  hint={lifeTableHint(valuationDate)}
+                >
+                  <div data-testid={`trust-years-override-${item.id}`}>
+                    <DecimalInput
+                      value={item.trustRemainingYearsOverride != null ? String(item.trustRemainingYearsOverride) : ""}
+                      onChange={(v) => {
+                        const n = parseDecimal(v);
+                        set({ trustRemainingYearsOverride: v.trim() === "" || Number.isNaN(n) ? undefined : n });
+                      }}
+                    />
+                  </div>
+                </FieldCard>
+                </>
               )}
             </ToggleCard>
             {!timingUndetermined && (

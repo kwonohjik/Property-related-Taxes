@@ -14,7 +14,7 @@
  */
 import { GIFT } from "../legal-codes";
 import { applyRateFraction } from "../tax-utils";
-import { getLifeExpectancyFloor } from "../data/life-expectancy-2023";
+import { LIFE_TABLE_BASIS_NOTICE, lifeExpectancyFloor, resolveLifeTable } from "../life-expectancy";
 import { trustSurrenderInForce } from "../valuation-annuity-core";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 import type { DeemedGiftResult, TrustBenefitInput } from "./types";
@@ -30,15 +30,28 @@ function trustIncomePV(afterTaxIncome: number, n: number): number {
   return Number((BigInt(afterTaxIncome) * 100n ** BigInt(exp)) / 103n ** BigInt(exp));
 }
 
+/**
+ * 수익권 현가를 계산하는 평가기준일 — 원본만(2호가: 신탁재산 − 수익권)은 원본권 증여시기, 그 밖은 수익권 증여시기
+ * (§25① 권리별 증여시기 · gift-deemed-required-gates `trustDeemedRateEraField`와 같은 선택). 종신 생명표 선택에 쓴다.
+ */
+export function trustIncomePvDate(
+  beneficiaryType: string,
+  incomeGiftDate: Date | string | undefined,
+  principalGiftDate: Date | string | undefined,
+): Date | string | undefined {
+  return beneficiaryType === "diff_principal" ? principalGiftDate : incomeGiftDate;
+}
+
 /** §61②→§62 수익권 현가합 항 수(연수) 결정 */
 function resolveIncomePeriods(input: TrustBenefitInput): number {
   const annuity = input.incomeAnnuityType ?? "finite";
   if (annuity === "perpetual") return 20; // §62 2호 무기정기금
   if (annuity === "lifetime") {
-    // §62 3호 종신 — 기대여명 floor
+    // §62 3호 종신 — 기대여명 floor. 평가기준일 현재 공표된 최신 생명표 — 표 없는 구간은 0(⑧·⑫가 직접 입력 요구)
     if (input.expectedRemainingYears != null) return Math.max(0, Math.floor(input.expectedRemainingYears));
     if (input.beneficiaryGender && input.beneficiaryAge != null) {
-      return getLifeExpectancyFloor(input.beneficiaryGender, input.beneficiaryAge);
+      const date = trustIncomePvDate(input.beneficiaryType, input.incomeGiftDate, input.principalGiftDate);
+      return lifeExpectancyFloor(input.beneficiaryGender, input.beneficiaryAge, date) ?? 0;
     }
     return 0;
   }
@@ -59,6 +72,11 @@ export function calcTrustBenefit(input: TrustBenefitInput): DeemedGiftResult {
 
   // 수익권 평가 — 연차별 현가합 (nₖ = k × 간격; 연1회·평가기준일=첫수익시기면 0,1,2…)
   const periods = resolveIncomePeriods(input);
+  // 종신을 생명표로 정했으면(기대여명 직접 입력 없음) 어느 해 표인지 밝힌다
+  const lifeTableUsed =
+    (input.incomeAnnuityType ?? "finite") === "lifetime" && input.expectedRemainingYears == null
+      ? resolveLifeTable(trustIncomePvDate(beneficiaryType, input.incomeGiftDate, input.principalGiftDate))
+      : null;
   const interval = input.incomeIntervalYears && input.incomeIntervalYears > 0 ? input.incomeIntervalYears : 1;
   const incomeRows: CalculationStep[] = [];
   let incomeRight = 0;
@@ -119,7 +137,14 @@ export function calcTrustBenefit(input: TrustBenefitInput): DeemedGiftResult {
       lawRef: GIFT.TRUST_BENEFIT_RATE,
     },
     ...incomeRows,
-    { label: "수익권 평가 (현가합)", amount: incomeRight, lawRef: GIFT.TRUST_BENEFIT_VALUATION },
+    {
+      label: lifeTableUsed
+        ? `수익권 평가 (현가합 — 종신: 기대여명 ${periods}년, ${lifeTableUsed.year}년 생명표)`
+        : "수익권 평가 (현가합)",
+      amount: incomeRight,
+      lawRef: GIFT.TRUST_BENEFIT_VALUATION,
+      note: lifeTableUsed ? LIFE_TABLE_BASIS_NOTICE : undefined,
+    },
   ];
   if (beneficiaryType !== "diff_income") {
     breakdown.push({

@@ -141,6 +141,8 @@ export const heirSchema = z.object({
   isDisabled: z.boolean().optional(),
   /** §20①4호 장애인공제 성별·연령별 기대여명 (⑫ — 누락 시 침묵 strip 방지) */
   gender: z.enum(["male", "female"]).optional(),
+  /** §20①4호 기대여명 직접 입력 — 생명표 없는 구간 필수(루트 refine) · ⑫ strip 방지 */
+  lifeExpectancyOverride: z.number().nonnegative().optional(),
   /** §20①1호·2호 태아 포함 (2023.1.1.~) — ⑫ strip 방지 */
   isFetus: z.boolean().optional(),
   // actualShareRatio 제거 (2026-05-26) — 협의분할 자산별 일원화. 기존 저장값은 Zod strip으로 자동 제거.
@@ -376,6 +378,7 @@ export const inheritanceDeductionInputSchema = z.object({
           .optional(),
         isDisabled: z.boolean().optional(),
         gender: z.enum(["male", "female"]).optional(),
+        lifeExpectancyOverride: z.number().nonnegative().optional(),
         relation: z.enum(["lineal_ascendant", "lineal_descendant", "sibling"]),
       }),
     )

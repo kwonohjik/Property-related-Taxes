@@ -25,6 +25,7 @@ import { LISTING_FACT_BLANK_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing
 import { isListingGainOver50Required } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
 import { LISTING_GAIN_OVER_50_REQUIRED_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
 import { LISTING_GAIN_EXEMPT_KIND_REQUIRED_MESSAGE } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
+import { trustLifetimeTableGapMessage } from "./gift-deemed-required-gates";
 import { isListingGainExemptKindMissing } from "@/lib/tax-engine/gift-deemed/listing-gain-premium";
 import {
   bondNeedsConversionInputs,
@@ -256,6 +257,17 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
           ["expectedRemainingYears"],
           "종신정기금은 기대여명 또는 성별·연령이 필요합니다 (상증령 §62 2호)",
         );
+      {
+        // 생명표 없는 구간 — 기대여명 직접 입력 필수 (⑧↔⑫ 같은 게이트)
+        const gap = trustLifetimeTableGapMessage(
+          annuity,
+          data.expectedRemainingYears ?? 0,
+          data.beneficiaryType,
+          data.incomeGiftDate,
+          data.principalGiftDate,
+        );
+        if (gap) need(false, ["expectedRemainingYears"], gap);
+      }
       break;
     }
     // #29 초과배당

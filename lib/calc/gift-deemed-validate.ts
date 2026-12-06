@@ -21,6 +21,7 @@ import {
   trustDeemedRateEraField,
   TRUST_DEEMED_RATE_ERA_MESSAGE,
 } from "@/lib/validators/gift-deemed-required-gates";
+import { trustLifetimeTableGapMessage } from "@/lib/validators/gift-deemed-required-gates";
 import { buildMergerShareholders } from "./gift-deemed-api";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
 import { capitalBranchNeedsRelatedParty } from "@/lib/tax-engine/gift-deemed/capital-helpers";
@@ -71,6 +72,17 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
         )
       )
         return "종신정기금은 성별·연령 또는 기대여명을 입력하세요";
+      {
+        // 생명표 없는 구간 — 기대여명 직접 입력 필수 (⑧↔⑫ 같은 게이트)
+        const gap = trustLifetimeTableGapMessage(
+          form.tbAnnuityType,
+          parseDecimal(form.tbExpectedRemainingYears),
+          form.tbBeneficiaryType,
+          form.tbIncomeGiftDate || undefined,
+          form.tbPrincipalGiftDate || undefined,
+        );
+        if (gap) return gap;
+      }
       break;
     }
     case "insurance":

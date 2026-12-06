@@ -4,6 +4,8 @@
  * 값의 표현(폼 문자열 ↔ 와이어 숫자)은 호출자가 맞춰 넘긴다 — 여기에는 «언제 필요한가»만 둔다.
  */
 import { trustRateAt } from "@/lib/tax-engine/valuation-annuity-core";
+import { lifeTableGapReason } from "@/lib/tax-engine/life-expectancy";
+import { trustIncomePvDate } from "@/lib/tax-engine/gift-deemed/trust-benefit";
 
 /** §33①2호 — 수익권 증여시기. 원본만 타인(`diff_principal`)이면 수익권은 증여가 아니다 */
 export function trustNeedsIncomeGiftDate(beneficiaryType: string): boolean {
@@ -39,6 +41,22 @@ export const TRUST_DEEMED_RATE_ERA_MESSAGE =
 /** 상증령 §62 2호 종신정기금 — 기대여명(직접) 또는 성별·연령(통계표 조회) 중 하나가 있어야 회차가 정해진다 */
 export function trustLifetimeInputsComplete(remainingYears: number, gender: string | undefined, age: number): boolean {
   return remainingYears > 0 || (!!gender && age > 0);
+}
+
+/**
+ * §33 종신 — 기대여명 직접 입력이 없고 수익권 현가 평가기준일에 쓸 생명표가 없으면(2016.12.2. 전·다음 표 미수록)
+ * 직접 입력을 요구하는 문구, 아니면 null. 생명표 선택은 엔진 단일 소스(trustIncomePvDate · lifeTableGapReason).
+ */
+export function trustLifetimeTableGapMessage(
+  annuityType: string | undefined,
+  remainingYears: number,
+  beneficiaryType: string,
+  incomeGiftDate: Date | string | undefined,
+  principalGiftDate: Date | string | undefined,
+): string | null {
+  if ((annuityType ?? "finite") !== "lifetime" || remainingYears > 0) return null;
+  const reason = lifeTableGapReason(trustIncomePvDate(beneficiaryType, incomeGiftDate, principalGiftDate));
+  return reason ? `${reason} — 종신정기금은 기대여명(연)을 직접 입력하세요 (상증령 §62 3호)` : null;
 }
 
 /** §40①2호 가~라목(주식전환) — 교부주식가액(§30⑤1)을 구하는 입력이 필요한 갈래 */

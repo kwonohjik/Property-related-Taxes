@@ -157,4 +157,47 @@ test.describe("상속세 그 밖의 인적공제 §20 (P0+P2)", () => {
     await expect(page.getByText(/성별을 입력하세요/)).toBeVisible({ timeout: 5_000 });
     await expect(page.getByRole("heading", { name: "상속세 과세 요약" })).not.toBeVisible();
   });
+
+  test("PD-4: 2016.6.1. 상속 장애인 — 당시 생명표 없음 → 직접 입력 안내 · 미입력이면 계산 차단(⑧)", async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await gotoStep0(page, ["2016", "6", "1"]);
+    await addChild(page);
+    await setHeirBirthDate(page, 0, ["2000", "1", "1"]); // 만 16세
+    const editor = page.getByTestId("heir-editor-0");
+    await editor.getByText("장애인", { exact: true }).click();
+    await editor.getByText("남성", { exact: true }).click();
+    // 직접 입력 칸 안내 — 2016.12.2. 전이라 생명표가 없다
+    const override = editor.getByTestId(/heir-life-expectancy-/);
+    await expect(override).toBeVisible();
+    await expect(editor.getByText(/2016\.12\.2\. 전이면 당시 공표된 생명표/).first()).toBeVisible();
+
+    await closeHeirEditModal(page);
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await addLandAsset(page);
+    await nextSteps(page, 3);
+    await page.getByRole("button", { name: /계산하기/ }).click();
+    await expect(page.getByText(/기대여명 직접 입력/).first()).toBeVisible({ timeout: 5_000 });
+    await expect(page.getByRole("heading", { name: "상속세 과세 요약" })).not.toBeVisible();
+  });
+
+  test("PD-5: 2016.6.1. 상속 장애인 기대여명 직접 입력 62.3 → 2016년 버림 62년(직접 입력) × 1천만", async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await gotoStep0(page, ["2016", "6", "1"]);
+    await addChild(page);
+    await setHeirBirthDate(page, 0, ["2000", "1", "1"]);
+    const editor = page.getByTestId("heir-editor-0");
+    await editor.getByText("장애인", { exact: true }).click();
+    await editor.getByText("남성", { exact: true }).click();
+    await editor.getByTestId(/heir-life-expectancy-/).getByRole("textbox").fill("62.3");
+
+    await closeHeirEditModal(page);
+    await page.getByRole("button", { name: /^다음/ }).click();
+    await addLandAsset(page);
+    await proceedToResult(page);
+
+    const section = await openAndExpandAll(page);
+    await expect(section.getByText(/기대여명 62년\(직접 입력\)/).first()).toBeVisible();
+  });
 });

@@ -13,6 +13,8 @@ import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { TaxHelp } from "@/components/calc/inputs/TaxHelp";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { lifeTableHint } from "@/lib/calc/life-table-hint";
+import { trustIncomePvDate } from "@/lib/tax-engine/gift-deemed/trust-benefit";
 import {
   RadioCardGroup,
   type RadioCardOption,
@@ -253,7 +255,7 @@ function TrustBenefitFields({ form, set }: { form: DeemedFormState; set: SetFn }
         </div>
       )}
       {form.tbAnnuityType === "lifetime" && (
-        <ToneCard tone="sky" title="종신 기대여명 (§62 3호 — 2023 생명표, 소수점 버림)" bodyClassName="space-y-2">
+        <ToneCard tone="sky" title="종신 기대여명 (§62 3호 — 증여시기 현재 최신 생명표, 소수점 버림)" bodyClassName="space-y-2">
           <RadioCardGroup
             name="tb-gender"
             tone="sky"
@@ -275,6 +277,9 @@ function TrustBenefitFields({ form, set }: { form: DeemedFormState; set: SetFn }
               <DecimalInput value={form.tbExpectedRemainingYears} onChange={(v) => set({ tbExpectedRemainingYears: v })} placeholder="미입력 시 생명표 조회" />
             </div>
           </div>
+          <p data-testid="tb-life-table-hint" className="text-xs text-muted-foreground">
+            {lifeTableHint(trustIncomePvDate(form.tbBeneficiaryType, form.tbIncomeGiftDate || undefined, form.tbPrincipalGiftDate || undefined))}
+          </p>
         </ToneCard>
       )}
 

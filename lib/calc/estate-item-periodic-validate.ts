@@ -7,6 +7,7 @@ import {
   PERIODIC_CURRENT_RULE_START,
   PERIODIC_LIFE_EXPECTANCY_START,
 } from "@/lib/tax-engine/property-valuation-periodic";
+import { lifeTableGapReason } from "@/lib/tax-engine/life-expectancy";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export interface PeriodicIssue {
@@ -43,6 +44,11 @@ export function periodicIssue(item: EstateItem, valuationDateISO?: string): Peri
           ? `${who}: 종신 기대여명을 위한 수급자 성별·나이를 입력하세요.`
           : `${who}: 75세까지의 기간을 위한 수급자 나이를 입력하세요(2010.12.31. 이전 상속·증여분).`,
       };
+    }
+    // 기대여명 구간인데 그 평가기준일에 쓸 생명표가 없으면 직접 입력 필수(조용히 0년으로 계산하지 않는다)
+    const gap = needsGender ? lifeTableGapReason(date) : null;
+    if (gap) {
+      return { field: "periodicBeneficiaryAge", message: `${who}: ${gap} — 「기대여명 연수 직접 입력」 칸에 연수를 입력하세요.` };
     }
   }
   return null;

@@ -377,7 +377,9 @@ export interface PersonalDeductionDetail {
     name?: string;
     gender: "male" | "female" | undefined;
     age: number; // 만 나이 (floor)
-    lifeExpectancy: number; // 성별·연령별 기대여명 (Math.ceil, §20③)
+    lifeExpectancy: number; // 성별·연령별 기대여명 연수 (2017.1.1. 전 상속분 버림·그 뒤 §20③ 올림)
+    /** 기대여명 출처 — 「2024년 생명표」 또는 「직접 입력」 */
+    lifeTableLabel?: string;
     deduction: number; // lifeExpectancy × 1,000만원
     isCohabitant?: boolean; // 동거가족(시령§18①) 여부 — 결과 화면 [동거가족] 구분 (P1)
   }>;
