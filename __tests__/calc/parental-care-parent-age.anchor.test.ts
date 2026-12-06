@@ -41,7 +41,12 @@ import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stor
 import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
-import { parentalCareAgeVerdict } from "@/lib/tax-engine/one-house/parental-care-age";
+import {
+  parentalCareAgeVerdict,
+  parentalCareAgeUnmetReason,
+  PARENTAL_CARE_AGE_CARE_BENEFIT_BEFORE_3HO_REASON,
+  PARENTAL_CARE_AGE_UNMET_REASON,
+} from "@/lib/tax-engine/one-house/parental-care-age";
 import { resolveMergeCompositionConfirmNotice, resolveDeemedOneHouseBy155 } from "@/lib/tax-engine/one-house/merge-deeming";
 import { observeCase, type RulingCase } from "./one-house-rulings/harness";
 
@@ -52,15 +57,35 @@ beforeEach(() => {
 type Age = "" | "over_60" | "care_benefit" | "none";
 
 describe("G-1 leaf — 연령 판정 표(경로별)", () => {
+  // 양도일은 §155④3호 시행일(2019.2.12.) 이후 — 종전 단언의 의미를 그대로 둔다.
+  const AFTER = new Date("2023-06-01");
   it("§155④ 경로는 요양급여 갈래를 인정하고, §156의2⑧2호·§155② 단서 경로는 인정하지 않는다", () => {
-    expect(parentalCareAgeVerdict("over_60", "155_4")).toBe("met");
-    expect(parentalCareAgeVerdict("over_60", "156_2_8")).toBe("met");
-    expect(parentalCareAgeVerdict("care_benefit", "155_4")).toBe("met");
-    expect(parentalCareAgeVerdict("care_benefit", "156_2_8")).toBe("unmet");
-    expect(parentalCareAgeVerdict("none", "155_4")).toBe("unmet");
-    expect(parentalCareAgeVerdict("none", "156_2_8")).toBe("unmet");
-    expect(parentalCareAgeVerdict(undefined, "155_4")).toBe("unknown");
-    expect(parentalCareAgeVerdict(undefined, "156_2_8")).toBe("unknown");
+    expect(parentalCareAgeVerdict("over_60", "155_4", AFTER)).toBe("met");
+    expect(parentalCareAgeVerdict("over_60", "156_2_8", AFTER)).toBe("met");
+    expect(parentalCareAgeVerdict("care_benefit", "155_4", AFTER)).toBe("met");
+    expect(parentalCareAgeVerdict("care_benefit", "156_2_8", AFTER)).toBe("unmet");
+    expect(parentalCareAgeVerdict("none", "155_4", AFTER)).toBe("unmet");
+    expect(parentalCareAgeVerdict("none", "156_2_8", AFTER)).toBe("unmet");
+    expect(parentalCareAgeVerdict(undefined, "155_4", AFTER)).toBe("unknown");
+    expect(parentalCareAgeVerdict(undefined, "156_2_8", AFTER)).toBe("unknown");
+  });
+
+  // MHS2612-MS-11 11-0 — §155④3호 2019.2.12. 시행(양도일 기준 · 대통령령 부칙 제2조②)
+  it("11-0 care_benefit · \"155_4\" — 2019-02-11 unmet / 2019-02-12 met · 그 밖의 값·경로는 날짜와 무관", () => {
+    const before = new Date("2019-02-11");
+    const start = new Date("2019-02-12");
+    expect(parentalCareAgeVerdict("care_benefit", "155_4", before)).toBe("unmet");
+    expect(parentalCareAgeVerdict("care_benefit", "155_4", start)).toBe("met");
+    expect(parentalCareAgeVerdict("care_benefit", "156_2_8", start)).toBe("unmet");
+    expect(parentalCareAgeVerdict("over_60", "155_4", before)).toBe("met");
+    expect(parentalCareAgeVerdict("none", "155_4", start)).toBe("unmet");
+    expect(parentalCareAgeVerdict(undefined, "155_4", before)).toBe("unknown");
+  });
+  it("11-0 사유 — 시행일 전 care_benefit은 새 사유, 그 밖의 unmet은 종전 사유", () => {
+    expect(parentalCareAgeUnmetReason("care_benefit")).toBe(PARENTAL_CARE_AGE_CARE_BENEFIT_BEFORE_3HO_REASON);
+    expect(PARENTAL_CARE_AGE_CARE_BENEFIT_BEFORE_3HO_REASON).toContain("2019.2.12. 이후 양도분부터");
+    expect(PARENTAL_CARE_AGE_CARE_BENEFIT_BEFORE_3HO_REASON).toContain("「60세 이상」 갈래를 고르세요");
+    expect(parentalCareAgeUnmetReason("none")).toBe(PARENTAL_CARE_AGE_UNMET_REASON);
   });
 });
 

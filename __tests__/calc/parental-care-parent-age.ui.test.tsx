@@ -45,6 +45,25 @@ describe("MergeDateSection — 연령 칸 가시성", () => {
   });
 });
 
+describe("MHS2612-MS-10·MS-11 — 연혁 문구", () => {
+  it("care_benefit 설명 — 2019.2.12. 이후 양도분부터 · 모두 60세 미만 갈래 배타 · 기존 부분 문자열 유지", () => {
+    render(<MergeDateSection form={{ ...base, parentalCareMergeDate: "2020-03-01" }} onChange={() => {}} />);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("2019.2.12. 이후 양도분부터");
+    expect(text).toContain("모두 합가일 현재 만 60세 미만");
+  });
+  it("계산기(기본 variant) 동거봉양 안내문에는 구 §167의10①5호 문장이 있다", () => {
+    render(<MergeDateSection form={base} onChange={() => {}} />);
+    expect(document.body.textContent ?? "").toContain("구 §167의10①5호");
+  });
+  it("증여 부담부 렌더(variant=gift)는 2019.2.12. 문구는 있고 구 §167의10①5호(중과)는 없다", () => {
+    render(<MergeDateSection variant="gift" form={{ ...base, parentalCareMergeDate: "2020-03-01" }} onChange={() => {}} />);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("2019.2.12. 이후 양도분부터");
+    expect(text).not.toContain("구 §167의10①5호");
+  });
+});
+
 describe("MergedHouseholdRightSection — 1주택 + 권리 구간은 이 카드가 합가일 칸을 소유하므로 연령 칸도 소유한다", () => {
   const form = (houses: string, parentalCareMergeDate: string) => ({
     ...createDefaultTransferFormData(),

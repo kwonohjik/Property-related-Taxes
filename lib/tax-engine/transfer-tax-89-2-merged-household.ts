@@ -112,7 +112,7 @@ export function resolveMergedHouseholdVerdict(input: Article89Clause2Input): Mer
     if (!isWithinDeadline(axis.date, years, input.transferDate)) return false;
     // ⑧2호 「60세 이상의 직계존속」 — 요양급여 갈래는 없다(결정 #9). 연령 칸을 비우면 모름 = 불성립 + 확인 필요.
     if (axis.clause === "⑧") {
-      const age = parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "156_2_8");
+      const age = parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "156_2_8", input.transferDate);
       if (age === "unknown") ageConfirm.push(PARENTAL_CARE_AGE_CONFIRM_NOTICE);
       if (age === "unmet" && input.parentalCareMerge?.parentAge === "care_benefit") {
         ageReasons.push(PARENTAL_CARE_AGE_CARE_BENEFIT_NOT_IN_RIGHTS_REASON);

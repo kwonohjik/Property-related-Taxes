@@ -132,3 +132,12 @@ export function isWithinSurchargeSuspensionWindow(transferDate: string | undefin
 
 // 중과 한시배제 경과조치(§167의3①12의2 나·다목) 상수 → `./surcharge-transition.ts`로 분리(800줄 정책).
 // 부칙 §9270호 §14① 취득기간 중과배제 상수(CRISIS_ACQ_EXCLUSION_WINDOW·isCrisisAcqExempt)도 동 파일.
+
+/**
+ * 시행령 §155④3호(요양급여를 받는 60세 미만의 직계존속) 적용 시작일 — **양도일** 기준. MHS2612-MS-11
+ *
+ * 3호는 2019.2.12. 공포·시행된 개정 시행령에서 신설됐고, 그 부칙 제2조② 「이 영 중 양도소득세에 관한 개정규정은
+ * 이 영 시행 이후 양도하는 분부터 적용한다」에 따라 2019.2.12. 이후 양도분부터 적용한다(KoreanLaw MCP 부칙 실독).
+ * 그 전 §155④ 본문 괄호는 「직계존속 중 어느 한 사람이 60세 미만인 경우를 포함한다」만 있었고 3호는 없었다.
+ */
+export const PARENTAL_CARE_BENEFIT_155_4_3_TRANSFER_START = new Date("2019-02-12T00:00:00.000Z");
