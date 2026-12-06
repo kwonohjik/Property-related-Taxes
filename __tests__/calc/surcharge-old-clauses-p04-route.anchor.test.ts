@@ -17,17 +17,25 @@ vi.mock("@/lib/api/rate-limit", async (importOriginal) => ({
 }));
 
 import { POST as SINGLE } from "@/app/api/calc/transfer/route";
-import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import {
+  preloadTaxRates,
+  loadFallbackTransferRates,
+} from "@/lib/db/tax-rates";
 import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
 import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
 import { callMultiTransferTaxAPI } from "@/lib/calc/multi-transfer-tax-api";
 import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes";
+import { toDate } from "@/lib/api/date-coerce";
 import {
   PARENTAL_CARE_AGE_CARE_BENEFIT_BEFORE_3HO_REASON,
 } from "@/lib/tax-engine/one-house/parental-care-age";
-import { observeCase, type RulingCase } from "./one-house-rulings/harness";
+import { observeCase, buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
+import { POST as MENU } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 
 type Form = ReturnType<typeof createDefaultTransferFormData>;
@@ -59,7 +67,9 @@ function form(o: { age: Age; transferDate: string; merge: string; price: string;
     acquisitionDate: o.acq ?? "2015-01-01",
     fixedAcquisitionPrice: o.acqPrice,
     regionCode: GANGNAM,
-  };
+    addressJibun: "서울특별시 강남구 역삼동 1",
+    residenceInputMode: "direct",
+  } as typeof f.assets[0];
   return Object.assign(f, {
     isOneHousehold: true,
     transferDate: o.transferDate,
@@ -137,7 +147,7 @@ async function multiTotal(f: Form): Promise<number> {
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(
     async (_t: unknown, d: unknown) =>
-      loadFallbackTransferRates(d instanceof Date ? d : new Date("2022-03-02")) as Awaited<ReturnType<typeof preloadTaxRates>>,
+      loadFallbackTransferRates(d instanceof Date ? d : toDate("2022-03-02", "transferDate")) as Awaited<ReturnType<typeof preloadTaxRates>>,
   );
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -149,6 +159,16 @@ const m10 = (age: Age, t: string, over: Partial<Parameters<typeof form>[0]> = {}
   form({ age, transferDate: t, merge: "2019-06-01", price: "1500000000", acqPrice: "500000000", ...over });
 const NOTICE_KEY = "요양급여를 받는 60세 미만 갈래가 없어 중과 배제를 적용하지 않았습니다";
 const noticeCount = (o: Out) => new Set(o.warnings.filter((w) => w.includes(NOTICE_KEY))).size;
+
+describe("계산기 시료 ⑧ 전제 — 화면에서 도달 가능한 폼", () => {
+  it("m11·m10 시료는 0·1단계 collectStepIssues 오류가 없다", () => {
+    for (const f of [m11("care_benefit", "2018-12-01"), m10("care_benefit", "2021-06-01")]) {
+      for (const step of [0, 1]) {
+        expect(collectStepIssues(step, f).map((i) => i.message), `step ${step}`).toEqual([]);
+      }
+    }
+  });
+});
 
 describe("MHS2612-MS-11 §155④3호 2019.2.12. 시행일 게이트 — 계산기 단건·다건", () => {
   it("11-1 none 2018-12-01(대조) — 2주택 중과 82,940,000", async () => {
@@ -237,5 +257,79 @@ describe("MHS2612-MS-11 판정 메뉴 — 1주택 판정 사유·결론", () => 
     expect(o.isExempt).toBe(true);
     expect(o.appliedExceptions).toContain("155-4-parental-care-merge");
     expect((await observeCase(judgment("over_60", "2018-12-01"))).isExempt).toBe(true);
+  });
+});
+
+// 판정 메뉴(다주택 중과) route — 계산기와 같은 runMultiHouseSurchargeStep, 메뉴 채널(headline·simulation·narrative.checks)
+describe("MHS2612-MS-10·MS-11 다주택 중과 판정 메뉴 route", () => {
+  const menuCase = (o: { age: Age; transferDate: string; price: string; acq?: string }): RulingCase =>
+    ({
+      id: "P04a-surcharge-menu",
+      docNo: "",
+      docDate: "",
+      basis: "current",
+      today: "2026-10-11",
+      summary: "probe",
+      bucket: "match",
+      form: {
+        isOneHousehold: true,
+        transferDate: o.transferDate,
+        contractTotalPrice: o.price,
+        parentalCareMergeDate: o.price === "500000000" ? "2018-06-01" : "2019-06-01",
+        parentalCareParentAge: o.age,
+        isFirstTransferredInMerge: true,
+        asset: {
+          assetKind: "housing",
+          acquisitionDate: o.acq ?? "2015-01-01",
+          regionCode: GANGNAM,
+          residencePeriodMonthsAsset: "0",
+        },
+        houses: [{ id: "parent", regionCode: SEOCHO, officialPrice: "300000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" }],
+      } as never,
+    }) as RulingCase;
+  async function menu(o: Parameters<typeof menuCase>[0]) {
+    const sim = { acquisitionPrice: o.price === "500000000" ? 300_000_000 : 500_000_000, expenses: 0 };
+    const res = await MENU(
+      new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+        method: "POST",
+        headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+        body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(buildCaseForm(menuCase(o))), simulation: sim }),
+      }),
+    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const json = (await res.json()) as any;
+    expect(res.status, JSON.stringify(json).slice(0, 400)).toBe(200);
+    return json.data;
+  }
+  const sims = (d: { simulation?: { status: string; withSurcharge: { totalTax: number; isExempt?: boolean }; withoutSurcharge: { totalTax: number } } }) => {
+    if (d.simulation?.status !== "computed") throw new Error(JSON.stringify(d.simulation));
+    return d.simulation;
+  };
+  it("10-3m care_benefit 2021-06-01 — 메뉴 2주택 중과 234,410,000 · 비중과 125,840,000 · 설명 1건", async () => {
+    const d = await menu({ age: "care_benefit", transferDate: "2021-06-01", price: "1500000000" });
+    expect(d.headline.result.surchargeType).toBe("multi_house_2");
+    expect([sims(d).withSurcharge.totalTax, sims(d).withoutSurcharge.totalTax]).toEqual([234_410_000, 125_840_000]);
+    expect(d.headline.narrative.checks.filter((w: string) => w.includes(NOTICE_KEY))).toHaveLength(1);
+  });
+  it("10-4 care_benefit 2021-03-01 · 양도 주택 취득 2019-05-01(보유 2년 미만) — 531,630,000 · 비중과 421,905,000 / over_60 짝은 구 5호 배제 421,905,000", async () => {
+    const d = await menu({ age: "care_benefit", transferDate: "2021-03-01", price: "1500000000", acq: "2019-05-01" });
+    expect(d.headline.result.surchargeType).toBe("multi_house_2");
+    expect([sims(d).withSurcharge.totalTax, sims(d).withoutSurcharge.totalTax]).toEqual([531_630_000, 421_905_000]);
+    const pair = await menu({ age: "over_60", transferDate: "2021-03-01", price: "1500000000", acq: "2019-05-01" });
+    expect(sims(pair).withSurcharge.totalTax).toBe(421_905_000);
+  });
+  it("11-3m·11-4m care_benefit 2018-12-01 · 2019-02-11 — 메뉴 82,940,000 (비중과 52,855,000 · 54,527,000 — 양도일별 세율표)", async () => {
+    for (const [t, without] of [["2018-12-01", 52_855_000], ["2019-02-11", 54_527_000]] as const) {
+      const d = await menu({ age: "care_benefit", transferDate: t, price: "500000000" });
+      expect(d.headline.result.surchargeType, t).toBe("multi_house_2");
+      expect([sims(d).withSurcharge.totalTax, sims(d).withoutSurcharge.totalTax], t).toEqual([82_940_000, without]);
+    }
+  });
+  it("10-8m care_benefit 2019-02-12(전액 비과세) — 현행 동작 기록: headline 2주택 중과 · 세액 0 · MS-10 설명(narrative.checks) 1건 (MHS2612-MS-10 · P-04-V4 결정 시 갱신)", async () => {
+    const d = await menu({ age: "care_benefit", transferDate: "2019-02-12", price: "500000000" });
+    expect(d.exemption.judgment.isExempt).toBe(true);
+    expect(d.headline.result.surchargeType).toBe("multi_house_2");
+    expect([sims(d).withSurcharge.totalTax, sims(d).withoutSurcharge.totalTax]).toEqual([0, 0]);
+    expect(d.headline.narrative.checks.filter((w: string) => w.includes(NOTICE_KEY))).toHaveLength(1);
   });
 });

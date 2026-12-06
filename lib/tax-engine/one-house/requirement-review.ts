@@ -34,7 +34,11 @@ import {
 import { TRANSFER } from "../legal-codes";
 import type { OneHouseSpecialRulesData } from "../schemas/rate-table.schema";
 import type { Article89Clause2Result } from "../transfer-tax-89-2-exclusion";
-import { PARENTAL_CARE_AGE_CONFIRM_NOTICE, parentalCareAgeUnmetReason, parentalCareAgeVerdict } from "./parental-care-age";
+import {
+  PARENTAL_CARE_AGE_CONFIRM_NOTICE,
+  parentalCareAgeUnmetReason,
+  parentalCareAgeVerdict,
+} from "./parental-care-age";
 import {
   describeOneHouseHoldingRequirement,
   describeOneHouseResidenceRequirement,

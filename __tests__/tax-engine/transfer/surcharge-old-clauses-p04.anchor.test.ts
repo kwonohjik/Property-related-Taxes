@@ -8,7 +8,10 @@
 import { describe, it, expect } from "vitest";
 import { resolveDeemedSurchargeExclusion } from "@/lib/tax-engine/multi-house-surcharge-deemed-exclusion";
 import { determineSurchargeExclusion } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
-import { MULTI_HOUSE, TRANSFER } from "@/lib/tax-engine/legal-codes";
+import {
+  MULTI_HOUSE,
+  TRANSFER,
+} from "@/lib/tax-engine/legal-codes";
 import type {
   DeemedOneHouseBasis,
   HouseInfo,

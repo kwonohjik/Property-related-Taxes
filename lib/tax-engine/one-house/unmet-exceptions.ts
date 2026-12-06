@@ -35,7 +35,11 @@ import {
   UNAVOIDABLE_REASON_LABEL,
 } from "../transfer-tax-exemption-requirements";
 import { collectRental4hoUnmet, RENTAL_4HO_UNMET_ID } from "./rental-registration-4ho";
-import { PARENTAL_CARE_AGE_CONFIRM_NOTICE, parentalCareAgeUnmetReason, parentalCareAgeVerdict } from "./parental-care-age";
+import {
+  PARENTAL_CARE_AGE_CONFIRM_NOTICE,
+  parentalCareAgeUnmetReason,
+  parentalCareAgeVerdict,
+} from "./parental-care-age";
 import { checkReturnToFarmFacts } from "./rural-return-to-farm-facts";
 import { declaredRowAlreadyExcluded } from "../declared-row-excluded";
 import { deadlineHoldingUnmetReason } from "./deadline-holding";
