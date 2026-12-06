@@ -55,7 +55,9 @@ export type StockRelatedPartyStructureCode =
   | "price_not_integer"
   | "acq_cause"
   | "acq_mode"
-  | "acq_price_required";
+  | "acq_price_required"
+  | "acq_whole_sold_required"
+  | "acq_partial_sale";
 
 /** 구조 차단 문구 — 코드별 한 줄(⑧ 안내·⑫ 400·엔진 throw가 같은 문구). */
 export const STOCK_RELATED_PARTY_STRUCTURE_MESSAGES: Record<StockRelatedPartyStructureCode, string> = {
@@ -72,6 +74,9 @@ export const STOCK_RELATED_PARTY_STRUCTURE_MESSAGES: Record<StockRelatedPartyStr
   exchange: "교환 양도(부동산·채무면제·현금 합계)는 거래대가가 하나의 가격이 아니라 특수관계인 가격 조정을 자동 적용하지 않습니다",
   price_not_integer: "특수관계인 가격 조정은 거래대가가 원 단위 정수로 정해질 때만 지원합니다",
   acq_cause: "§35 저가양수·법인 소득처분의 자동 가산(영 §163⑩)은 취득원인이 매매일 때만 지원합니다 — 상속·증여·이월과세·합병분할·증자 취득은 자동 적용하지 않습니다",
+  acq_whole_sold_required: "이 거래로 취득한 주식을 이번에 모두 양도하는지 선택하세요 — 상증법 §35 증여재산가액은 거래 전체로 계산합니다",
+  acq_partial_sale:
+    "이 거래로 취득한 주식 중 일부만 양도하면 상증법 §35 증여재산가액을 거래 전체로 계산한 뒤(상증법 §43②) 양도한 주식분만 더해야 해 자동 가산하지 않습니다 — 거래 상대방을 «해당 없음»으로 바꾸고, 과세받은 증여재산가액을 「과세받은 증여재산가액 (가산·차감, 소득세법 시행령 §163⑩1호)」 칸에 적용 조문 §35와 과세 대상 주식수로 입력하세요",
   acq_mode: "§35 저가양수·법인 소득처분의 자동 가산(영 §163⑩)은 실지거래가액으로 취득가액을 정할 때만 지원합니다 — 환산·매매사례 취득가액은 자동 적용하지 않습니다",
   acq_price_required: "취득가액 가산은 실제 지급한 대가(취득가액)를 입력해야 판정할 수 있습니다",
 };
@@ -81,7 +86,7 @@ export const STOCK_RELATED_PARTY_NOT_SINGLE_MESSAGE =
   "특수관계인 가격 조정(소득세법 §96③·시행령 §163⑩)은 국내 주식 단건 계산에서만 지원합니다 — 다종목 합산·국외주식·국외전출세는 지원하지 않습니다";
 
 /** 이 파일이 더하는 본문 키 — 취득 거래 장소(상장주식 취득측 한정). 부동산과 공유하는 `RELATED_PARTY_PRICE_BODY_KEYS`에는 없다 */
-export type StockRelatedPartyBodyKey = RelatedPartyBodyKey | "rpAcqVenue";
+export type StockRelatedPartyBodyKey = RelatedPartyBodyKey | "rpAcqVenue" | "rpAcqWholeSold";
 
 export interface StockRelatedPartyScopeIssue {
   /** 본문 키(⑫ path · ⑧ 필드) */
@@ -182,7 +187,20 @@ export function stockRelatedPartyAcquisitionVenueIssue(b: Body): StockRelatedPar
   return issue("acq_venue_required");
 }
 
-/** 취득측 전용 ③ — 실제 대가(취득가액)가 정수로 있는가. 입력 미완료일 때의 일시적 차단이다. */
+/**
+ * 취득측 전용 ③ — 그 거래로 취득한 주식을 이번에 **모두** 양도하는가(`rpAcqWholeSold`). 상증법 §35 경로(특수관계인·특수관계 없는 개인·법인)만 묻는다.
+ * §35 증여재산가액은 거래 전체 단위(상증법 §43② — 1년 내 같은 거래 합산)로 계산하므로, 일부만 양도하면 양도분의 대가·시가로 계산한 값이
+ * 기준금액(시가 30%·3억)에서 어긋난다. 「아니오」는 막고 수동 칸(영 §163⑩1호 · 과세 대상 주식수 안분)으로 보낸다 — 자동 안분 fallback 금지.
+ * 특수관계법인(영 §163⑩2호 — 소득처분 금액 사실 입력)은 묻지 않는다(값이 와도 무시). 미선택은 막는다(자동 채움 없음).
+ */
+export function stockRelatedPartyAcquisitionWholeSoldIssue(b: Body): StockRelatedPartyStructureIssue | null {
+  const cp = counterpartyOf(b.rpAcqCounterparty);
+  if (cp === "none" || cp === "related_corp") return null;
+  if (b.rpAcqWholeSold === "yes") return null;
+  return issue(b.rpAcqWholeSold === "no" ? "acq_partial_sale" : "acq_whole_sold_required");
+}
+
+/** 취득측 전용 ④ — 실제 대가(취득가액)가 정수로 있는가. 입력 미완료일 때의 일시적 차단이다. */
 export function stockRelatedPartyAcquisitionPriceIssue(b: Body): StockRelatedPartyStructureIssue | null {
   const price = stockContractAcquisitionPrice(b);
   if (!Number.isSafeInteger(price)) return issue("price_not_integer");
@@ -245,11 +263,12 @@ export function evaluateStockRelatedPartyPrice(b: Body): RelatedPartyPriceEvalua
 
   if (acqCp !== "none") {
     const tradeDate = dateOrNull(b.acquisitionDate);
-    // 순서: 단건 → 취득원인·모드(정적) → 취득 거래 장소 → 대가. 장소 오류는 장소 칸(`rpAcqVenue`)을 가리킨다.
+    // 순서: 단건 → 취득원인·모드(정적) → 취득 거래 장소 → 전량 양도 여부 → 대가. 장소·전량 오류는 그 칸(`rpAcqVenue`·`rpAcqWholeSold`)을 가리킨다.
     const staticIssue = common ?? stockRelatedPartyAcquisitionStaticIssue(b);
     const venue = staticIssue ? null : stockRelatedPartyAcquisitionVenueIssue(b);
-    const structure = staticIssue ?? venue ?? stockRelatedPartyAcquisitionPriceIssue(b);
-    if (structure) out.issues.push({ path: venue ? "rpAcqVenue" : "rpAcqCounterparty", ...structure });
+    const whole = staticIssue || venue ? null : stockRelatedPartyAcquisitionWholeSoldIssue(b);
+    const structure = staticIssue ?? venue ?? whole ?? stockRelatedPartyAcquisitionPriceIssue(b);
+    if (structure) out.issues.push({ path: venue ? "rpAcqVenue" : whole ? "rpAcqWholeSold" : "rpAcqCounterparty", ...structure });
     else if (tradeDate) {
       const r = adjustRelatedPartyPrice({
         side: "purchase",

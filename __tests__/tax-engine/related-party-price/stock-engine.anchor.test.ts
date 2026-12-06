@@ -116,9 +116,9 @@ describe("⑫ refine ≡ 엔진 훅 — 같은 평가 함수라 통과·차단�
     { name: "교환 양도", body: { ...BODY, ...RP_Y, transferPriceMode: "exchange", perShareTransferPrice: undefined, exchangePropertyValue: 1, exchangeDebtRelief: 0, exchangeCash: 0 } },
     {
       name: "취득측 환산 모드",
-      body: { ...BODY, rpAcqCounterparty: "related_person", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes", acquisitionMode: "estimated", expenseMode: "estimated" },
+      body: { ...BODY, rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes", acquisitionMode: "estimated", expenseMode: "estimated" },
     },
-    { name: "취득측 상속", body: { ...BODY, rpAcqCounterparty: "related_person", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes", acquisitionCause: "inheritance", decedentAcquisitionDate: "2015-01-01" } },
+    { name: "취득측 상속", body: { ...BODY, rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes", acquisitionCause: "inheritance", decedentAcquisitionDate: "2015-01-01" } },
   ];
   for (const { name, body } of GRID) {
     it(name, () => {
@@ -154,7 +154,7 @@ describe("엔진 직접 호출 — 범위 밖은 조용히 조정하지 않는�
   });
   it("양쪽 동시 — Y 양도 + C 취득: 양도가액 6.5억 · 취득가액 3.5억", () => {
     const input = coerceDates(
-      { ...BODY, ...RP_Y, rpAcqCounterparty: "related_person", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" },
+      { ...BODY, ...RP_Y, rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" },
       [...STOCK_DATE_FIELDS],
     ) as unknown as StockTransferInput;
     const r = calculateStockTransferTax(input);
@@ -169,7 +169,7 @@ describe("엔진 직접 호출 — 범위 밖은 조용히 조정하지 않는�
       {
         ...BODY,
         acquisitionCause: "carryover_gift",
-        rpAcqCounterparty: "related_person",
+        rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes",
         rpAcqMarketValue: 500_000_000,
         rpAcqGiftTaxed: "yes",
       },

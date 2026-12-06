@@ -37,7 +37,7 @@ function form(o: Partial<StockTransferFormData> = {}): StockTransferFormData {
   };
 }
 const B: Partial<StockTransferFormData> = { transferRelatedKind: "unrelated", transferMarketValue: "100000000", transferJustifiableReason: "none" };
-const C: Partial<StockTransferFormData> = { acqRelatedKind: "related_person", acqMarketValue: "500000000", acqGiftTaxed: "yes" };
+const C: Partial<StockTransferFormData> = { acqRelatedKind: "related_person", acqWholeSold: "yes", acqMarketValue: "500000000", acqGiftTaxed: "yes" };
 
 describe("⑤ RelatedPartyPriceBlock — 노출 범위", () => {
   it("비상장(노출): 양도·취득 카드와 상대방 5택이 그려진다", () => {
@@ -189,6 +189,28 @@ describe("⑤ 취득 거래 장소 — 상장 3시장 + 취득 상대방을 고�
   });
 });
 
+describe("⑤ 전량 양도 질문 — §35 경로 취득측만(상증법 §43② 거래 단위 · RP-1)", () => {
+  it("미선택 → 질문만 보이고 시가 칸은 닫힌다(빨간 글씨 없음)", () => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form({ ...C, acqWholeSold: "" })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-whole-sold")).toBeTruthy();
+    expect(screen.queryByTestId("rp-purchase-market-value")).toBeNull();
+    expect(screen.queryByTestId("rp-purchase-whole-sold-error")).toBeNull();
+  });
+  it("「아니오」 → 수동 영 §163⑩1호 칸 안내 오류 · 시가 칸 닫힘", () => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form({ ...C, acqWholeSold: "no" })} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-whole-sold-error").textContent).toBe(STOCK_RELATED_PARTY_STRUCTURE_MESSAGES.acq_partial_sale);
+    expect(screen.queryByTestId("rp-purchase-market-value")).toBeNull();
+  });
+  it("「예」 → 시가 칸·미리보기(350,000,000) · 특수관계법인은 질문 없음", () => {
+    render(<RelatedPartyPriceBlock side="purchase" form={form(C)} onChange={vi.fn()} />);
+    expect(screen.getByTestId("rp-purchase-market-value")).toBeTruthy();
+    expect(screen.getByTestId("rp-preview").textContent).toContain("조정 후 취득가액 350,000,000");
+    cleanup();
+    render(<RelatedPartyPriceBlock side="purchase" form={form({ acqRelatedKind: "related_corp" })} onChange={vi.fn()} />);
+    expect(screen.queryByTestId("rp-purchase-whole-sold")).toBeNull();
+  });
+});
+
 describe("⑤ RelatedPartyPriceBlock — 입력·미리보기", () => {
   it("교재 B — 시가·정당한 사유 칸 + 미리보기(조정 후 양도가액 400,000,000 · 증여재산가액)", () => {
     render(<RelatedPartyPriceBlock side="sale" form={form(B)} onChange={vi.fn()} />);
@@ -224,7 +246,7 @@ describe("⑤ RelatedPartyPriceBlock — 입력·미리보기", () => {
     const { rerender } = render(<RelatedPartyPriceBlock side="purchase" form={form(corp)} onChange={vi.fn()} />);
     expect(screen.getByText("시가 (선택)").closest("label")?.textContent).not.toContain("*");
     expect(screen.getByTestId("rp-preview").textContent).toContain("조정 후 취득가액 120,000,000");
-    rerender(<RelatedPartyPriceBlock side="purchase" form={form({ acqRelatedKind: "unrelated_corp" })} onChange={vi.fn()} />);
+    rerender(<RelatedPartyPriceBlock side="purchase" form={form({ acqRelatedKind: "unrelated_corp", acqWholeSold: "yes" })} onChange={vi.fn()} />);
     expect(screen.getByText("시가").closest("label")?.textContent).toContain("*");
     expect(screen.getByTestId("rp-purchase-gift-taxed")).toBeTruthy();
     expect(screen.getByTestId("rp-purchase-justifiable")).toBeTruthy();

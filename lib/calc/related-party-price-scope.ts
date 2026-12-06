@@ -59,7 +59,8 @@ export type RelatedPartyStructureCode =
   | "special_valuation"
   | "acq_cause"
   | "acq_mode"
-  | "acq_price_required";
+  | "acq_price_required"
+  | "acq_partial_area";
 
 /** 구조 차단 문구 — 코드별 한 줄(⑧ 안내·⑫ 400이 같은 문구). */
 export const RELATED_PARTY_STRUCTURE_MESSAGES: Record<RelatedPartyStructureCode, string> = {
@@ -79,6 +80,8 @@ export const RELATED_PARTY_STRUCTURE_MESSAGES: Record<RelatedPartyStructureCode,
   acq_mode:
     "취득가액 가산(영 §163⑩)은 실지거래가액으로 취득가액을 정할 때만 지원합니다 — 환산·감정·매매사례 취득가액은 자동 적용하지 않습니다",
   acq_price_required: "취득가액 가산은 실제 지급한 대가(취득가액)를 입력해야 판정할 수 있습니다",
+  acq_partial_area:
+    "일부 양도(면적 「일부 양도」)는 상증법 §35 증여재산가액을 그 취득 거래 전체로 계산한 뒤(상증법 §43②) 양도한 부분만 더해야 해 취득가액 가산(영 §163⑩1호)을 자동 적용하지 않습니다 — 거래 상대방을 «해당 없음»으로 바꾸고 양도분 취득가액은 직접 확인하세요",
 };
 
 export interface RelatedPartyStructureIssue {
@@ -143,6 +146,8 @@ export function relatedPartyAcquisitionStructureIssue(b: Body): RelatedPartyStru
   if ((cause !== undefined && cause !== "purchase") || b.isSelfBuilt === true) return issue("acq_cause");
   const method = b.acquisitionMethod;
   if (b.useEstimatedAcquisition === true || (method !== undefined && method !== "actual")) return issue("acq_mode");
+  // 일부 양도 — ④가 §35 경로 취득 상대방일 때만 싣는 사실(`rpAcqPartialArea`). 취득가액이 양도분이라 §35 기준금액(시가 30%·3억)이 거래 전체와 어긋난다
+  if (b.rpAcqPartialArea === true) return issue("acq_partial_area");
   if (num(b.acquisitionPrice) <= 0) return issue("acq_price_required");
   return null;
 }

@@ -21,6 +21,8 @@ import { relatedPartyPriceShape } from "./transfer-tax-schema-related-party-pric
 export const stockRelatedPartyPriceShape = {
   ...relatedPartyPriceShape,
   rpAcqVenue: z.enum(STOCK_ACQ_VENUES).optional(),
+  /** 상증법 §35 경로 취득 상대방 한정 — 그 거래로 취득한 주식을 이번에 모두 양도하는가. 미전송 = 미선택 → 400 · «no» = 400(수동 영 §163⑩1호 칸으로) */
+  rpAcqWholeSold: z.enum(["yes", "no"]).optional(),
 };
 
 /** `addStockRefines` 안에서 한 줄 호출 — issue마다 고칠 입력 칸을 path로 싣는다. */
