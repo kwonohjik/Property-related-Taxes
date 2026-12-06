@@ -171,6 +171,28 @@ describe("SS-5 지원 범위(D8)", () => {
   });
 });
 
+describe("SS-5b 판정 범위 밖 안내(MHS2612-MS-78-M19)", () => {
+  it("양도일 2018-03-31(입주권·전 판정 범위 밖) → 판정 → ⑤ 안내 · 버튼 없음", async () => {
+    stubFetch();
+    atStep(3, { ...form0(), transferDate: "2018-03-31" });
+    render(<Calc />);
+    await flush();
+    expect(store().surcharge.result?.scope.supported).toBe(false);
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-to-simulation")); });
+    expect(screen.getByTestId("surcharge-simulation-unsupported").textContent).toMatch(/판정 범위 밖/);
+    expect(screen.queryByTestId("surcharge-simulate-cta")).toBeNull();
+  });
+  it("짝: 양도일 2021-06-01은 비교 버튼이 있다", async () => {
+    stubFetch();
+    atStep(3);
+    render(<Calc />);
+    await flush();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-to-simulation")); });
+    expect(screen.queryByTestId("surcharge-simulation-unsupported")).toBeNull();
+    expect(screen.queryByTestId("surcharge-simulate-cta")).not.toBeNull();
+  });
+});
+
 describe("SS-6 응답 귀속", () => {
   async function pending() {
     stubFetch(true);

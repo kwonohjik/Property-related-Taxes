@@ -29,6 +29,7 @@ import { StepSimulation } from "./steps/StepSimulation";
 import { useOneHouseJudgmentStore } from "@/lib/stores/one-house-judgment-store";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
 import { useResetOnNewParam } from "@/lib/hooks/use-reset-on-new-param";
+import { hasNewParam } from "@/lib/hooks/use-reset-on-new-param";
 import { callMultiHouseSurchargeJudgmentAPI } from "@/lib/calc/multi-house-surcharge-api";
 import { openTransferWithOneHouseFacts } from "@/lib/calc/one-house-judgment-handoff";
 import {
@@ -144,6 +145,8 @@ export default function MultiHouseSurchargeCalculator() {
   }, [pendingSwapId, formData, updateFormData, setError, setStep]);
 
   const handleJudge = useCallback(async () => {
+    // MHS2612-MS-62 — `?new=1` 재진입 중에는 초기화 전 폼으로 판정하지 않는다(부모 reset effect가 곧 ①로 보낸다). 관문보다 앞.
+    if (hasNewParam()) return;
     // 마지막 관문 — 어떤 경로로 결과 단계에 왔든 판정 불가 입력으로는 판정하지 않는다.
     if (blockOnFirstInvalidStep(RESULT_STEP)) return;
     /*
@@ -239,6 +242,7 @@ export default function MultiHouseSurchargeCalculator() {
                 if (isResult) {
                   setResult(null);
                   setStep(0);
+                  setError(null); // MHS2612-MS-63 — ⑤에서 난 오류가 재진입한 ① 배너에 남지 않게
                 }
               }}
             />
