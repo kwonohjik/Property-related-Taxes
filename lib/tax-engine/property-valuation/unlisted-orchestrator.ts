@@ -369,8 +369,10 @@ export function evaluateUnlistedStockV2(
       });
     const preProvisoNetAssetOnly = !netAssetOnlyUnconditional && provisoReason && !provisoEra;
     let sr = solve(netAssetOnlyUnconditional || preProvisoNetAssetOnly);
+    if (netAssetOnlyUnconditional) netAssetOnlyBasis = "unconditional";
     let provisoWeighted: number | undefined;
     if (preProvisoNetAssetOnly) {
+      netAssetOnlyBasis = "pre_proviso";
       appliedRules.push(
         `§54④ ${userReason} — 순자산 단독 자기참조 (평가기준일 2026.2.27. 전 · 단서 신설 전)`,
       );
@@ -381,6 +383,7 @@ export function evaluateUnlistedStockV2(
           `§54④ ${userReason} 단서 발동 — 가중평균 자기참조(${sr.weightedSelfRef}) < 순자산 자기참조(${srNetAsset.finalPerShareValue})`,
         );
         provisoWeighted = sr.weightedSelfRef;
+        netAssetOnlyBasis = "proviso_triggered";
         sr = srNetAsset;
       }
     }
@@ -405,6 +408,7 @@ export function evaluateUnlistedStockV2(
       shares: input.treasuryStock.shares,
       effectiveTotalShares: input.totalShares,
       selfReferentialValue: sr.finalPerShareValue,
+      revaluationPerShare: sr.weightedSelfRef,
       floor80SelfReferentialApplied: sr.floor80Applied,
       floor80NetAssetValue: sr.floor80NetAssetValue,
     };
