@@ -23,6 +23,7 @@
  */
 
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import { truncateTowardZero } from "@/lib/tax-engine/tax-utils";
 import { monthsBetween } from "@/lib/tax-engine/property-valuation/fiscal-year-annualize";
 import { fiscalYearMonths } from "@/lib/tax-engine/property-valuation/fiscal-year-annualize";
 import { annualizePerShareNetIncome } from "@/lib/tax-engine/property-valuation/fiscal-year-annualize";
@@ -82,7 +83,7 @@ export function computeMergerPerShareNetIncome(
     const combinedNetIncome = acq.netIncome + targetApportioned;
     const ownShares = convertedAcquirerShares?.[i] ?? acq.shares;
     const sharesUsed = hasOverlap ? ctx.postMergerShares : ownShares;
-    const rawPerShare = sharesUsed > 0 ? Math.floor(combinedNetIncome / sharesUsed) : 0;
+    const rawPerShare = sharesUsed > 0 ? truncateTowardZero(combinedNetIncome / sharesUsed) : 0; // 결손도 0 쪽 끝수 버림
     const acquirerMonths = fiscalYearMonths(acq.startDate, acq.endDate);
     const annualization =
       acquirerMonths > 0 && acquirerMonths < 12
