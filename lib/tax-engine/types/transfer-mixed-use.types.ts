@@ -443,6 +443,8 @@ export interface MixedUseAssetInput extends MixedUseSaleSplitFields {
     // E-14e·f — 구 8호·구 §167의11①1호 판정도 엔진이 한다(겸용 서브엔진이 `asset.temporaryTwoHouse`로 판정).
     | "oldClause8TemporaryTwoHouse"
     | "rightDeemingCitedByOldClause1"
+    // MHS2612-MS-14 — 반사실 재계산 전용 엔진 내부 옵션(⑫·⑭에 없다). 외부 입력으로 닿지 않는다.
+    | "counterfactual"
   > & {
     /** 양도 당시 조정대상지역 boolean fallback (`regulatedAreaHistory` 미매칭 시). */
     isRegulatedArea: boolean;

@@ -236,3 +236,34 @@ describe("RV-10·11 조합원입주권 양도 표 (V-5)", () => {
     expect(screen.queryByTestId("surcharge-count-summary")).toBeNull();
   });
 });
+
+// MHS2612-MS-72 · MS-40 — 혼인 배우자 차감 표 ③ 셀(행 ③ 라벨 + 엔진 detail, 권리 ③ 라벨) — 「3주택」 표기가 없어야 한다.
+describe("RV-M 혼인 배우자 차감 ③ 셀 (MHS2612-MS-72 · MS-40)", () => {
+  const marriageForm = (rights: PresaleRightEntry[]) => ({
+    ...form(
+      "2021-06-01",
+      [
+        row("h1", { acquisitionDate: "2015-01-01", mergeOrigin: "seller_side" }),
+        ...(rights.length === 0 ? [row("h2", { acquisitionDate: "2015-01-01", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" })] : []),
+      ],
+      rights,
+      "500000000",
+    ),
+    marriageDate: "2020-01-01",
+  }) as OneHouseJudgmentFormData;
+
+  it("[RV-M1] 주택 경로 — 행 ③ 「혼인합가 배우자 보유 주택 차감」 + detail(§167의3⑨) · 「3주택」 없음", async () => {
+    await show(marriageForm([]));
+    const cell = screen.getByTestId("surcharge-cell-counted-h2");
+    expect(cell.textContent).toContain("혼인합가 배우자 보유 주택 차감");
+    expect(cell.textContent).toContain("소득세법 시행령 §167의3⑨");
+    expect(cell.textContent).not.toContain("3주택");
+  });
+
+  it("[RV-M2] 권리 경로 — 행 ③ detail은 §167의4⑤ · 권리 ③ 「혼인 배우자 보유 차감(§167의4⑤)」", async () => {
+    const r = { id: "r1", type: "redevelopment_right", acquisitionDate: "2018-01-01", region: "capital", rightValue: "", spouseHeldAtTransfer: "yes" } as unknown as PresaleRightEntry;
+    const f = marriageForm([r]);
+    await show({ ...f, houses: [...f.houses, row("h2", { acquisitionDate: "2015-01-01", mergeOrigin: "seller_side" })] });
+    expect(screen.getByTestId("surcharge-cell-counted-r1").textContent).toContain("혼인 배우자 보유 차감(§167의4⑤)");
+  });
+});

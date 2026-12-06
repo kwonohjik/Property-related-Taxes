@@ -176,7 +176,8 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
     if (declaredIssue) issues.push({ step, field: declaredIssue.field, message: declaredIssue.message });
   }
   // 결정 #47 — 응답이 필요한 배우자 쪽 행(⑤ 질문과 같은 술어). 「모름」은 응답이라 막지 않는다.
-  const spouseHoldingUnanswered = new Set(spouseHoldingUnansweredIndexes(form));
+  // MHS2612-MS-14 — ⑤ 위젯(`HousesListSection`)이 받는 세대 기준 뷰로 판정한다. 원래 폼으로 부르면 첫 자산이 토지인 NH-14 폼에서 ⑤는 열리는데 ⑧은 막지 않는다.
+  const spouseHoldingUnanswered = new Set(spouseHoldingUnansweredIndexes(householdView));
   // §155⑧ 「각각 1개씩」 — 양도일 현재 보유 행 중 둘째 ⑧ 행부터 막는다(판정 메뉴 ⑧·⑫와 같은 leaf). 행의 「편집」으로 가서 끄면 풀린다.
   const uocDuplicateOf = new Map(
     duplicateOwnedUnavoidableOutsideCapitalRows(houses, form.transferDate, householdView.assets?.[0]?.assetKind).map((d) => [d.index, d.firstIndex]),

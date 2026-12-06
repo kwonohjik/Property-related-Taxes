@@ -26,7 +26,7 @@ const C = {
   GANGNAM: "1168010100", SEOCHO: "1165010100", SUSEONG: "2726010100", HAEUNDAE: "2635010100", BUNDANG: "4113510100",
   GWANGMYEONG: "4121010100", GUMI: "4719010100",
 };
-type Row = { id?: string; regionCode: string; officialPrice: string; acquisitionDate?: string; region?: string };
+type Row = { id?: string; regionCode: string; officialPrice: string; acquisitionDate?: string; region?: string; mergeOrigin?: string };
 
 function form(
   selling: { regionCode: string; price: string; acquisitionDate?: string; assetKind?: string },
@@ -401,5 +401,104 @@ describe("MH-L ⑳ A 장특 배제 — 세율 영향 카드 ↔ 시뮬레이션 
     expect(d.rateImpact!.lthdExcluded).toBe(false);
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     expect((d.simulation as any).withSurcharge.longTermHoldingDeduction).toBeGreaterThan(0);
+  });
+});
+
+// MHS2612-MS-72 · MS-14 · MS-40 · MS-55 — 혼인 배우자 차감(§167의3⑨·§167의4⑤) 메뉴 route 왕복.
+// 폼 → ④ → ⑫ → ⑭ → 엔진. 양도 주택 행에는 ④가 `mergeOrigin`을 싣지 않는다(양도 주택은 늘 양도자 쪽).
+describe("MH-M 혼인 배우자 차감 (MHS2612-MS-72)", () => {
+  const countStep = (d: MultiHouseSurchargeJudgmentResponse) =>
+    d.headline!.narrative.steps.find((st) => st.id === "count") as {
+      sentences: string[];
+      houseNotes: Array<{ houseId: string; text: string }>;
+      basis: string[];
+    };
+  const BASIS_9 = "소득세법 시행령 §167의3⑨";
+  const BASIS_5 = "소득세법 시행령 §167의4⑤";
+  const selling = { regionCode: C.GANGNAM, price: "500000000" };
+  const sp = (id: string, acquisitionDate: string, extra: Record<string, unknown> = {}) => ({
+    id, regionCode: C.GANGNAM, officialPrice: "500000000", acquisitionDate, mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", ...extra,
+  });
+
+  it("[MH-M1] 주택 3(배우자 보유 h2) — count 2 · 행 h2 spouse_marriage_subtraction · count 단계 houseNotes ⑨ · basis ⑨", async () => {
+    const d = await judge(
+      form(selling, [
+        { id: "h1", regionCode: C.SEOCHO, officialPrice: "500000000", mergeOrigin: "seller_side" },
+        sp("h2", "2015-01-01"),
+      ], { marriageDate: "2020-01-01" }),
+    );
+    expect(d.headline!.result.effectiveHouseCount).toBe(2);
+    expect(d.headline!.result.surchargeType).toBe("multi_house_2");
+    expect(d.rows!.houses.find((r) => r.houseId === "h2")!.countExclusion?.reason).toBe("spouse_marriage_subtraction");
+    expect(countStep(d).houseNotes).toEqual([{ houseId: "h2", text: `혼인일(2020-01-01) 5년내 배우자 보유 주택 차감 (${BASIS_9})` }]);
+    expect(countStep(d).basis).toContain(BASIS_9);
+    expect(countStep(d).basis).not.toContain(BASIS_5);
+  });
+
+  it("[MH-M2] 주택 2 + 입주권 1(배우자 보유) — count 2 · 권리 spouseSubtracted · 문장 · basis ⑤ 추가(MS-40)", async () => {
+    const d = await judge(
+      form(selling, [{ id: "h1", regionCode: C.SEOCHO, officialPrice: "500000000", mergeOrigin: "seller_side" }], {
+        marriageDate: "2020-01-01",
+        presaleRights: [
+          { id: "r1", type: "redevelopment_right", acquisitionDate: "2018-01-01", region: "capital", regionCode: C.GANGNAM, rightValue: "900000000", spouseHeldAtTransfer: "yes" },
+        ],
+      }),
+    );
+    expect(d.headline!.result.effectiveHouseCount).toBe(2);
+    expect(d.headline!.result.surchargeType).toBe("multi_house_2");
+    expect(d.rows!.rights).toEqual([{ rightId: "r1", type: "redevelopment_right", countReason: "counted", spouseSubtracted: true }]);
+    expect(countStep(d).sentences).toContain("혼인한 날부터 5년 안의 양도라 배우자가 보유한 조합원입주권·분양권 1개를 뺐습니다.");
+    expect(countStep(d).basis).toEqual(["소득세법 시행령 §167의3", BASIS_5]);
+  });
+
+  // S01 — 양도 주택 출처: ④가 양도 행에 mergeOrigin을 싣지 않아도 양도 주택은 혼인일 현재 세대에 센다.
+  const doubleMerge = { marriageDate: "2018-01-01", parentalCareMergeDate: "2019-01-01", parentalCareParentAge: "over_60" };
+
+  it("[MH-M3 S01-A] 혼인 먼저 이중 합가(혼인일 현재 3) — count 2 · multi_house_2 · b1·b2 차감 유지", async () => {
+    const d = await judge(
+      form(selling, [
+        sp("b1", "2013-01-01"),
+        sp("b2", "2014-01-01"),
+        { id: "p", regionCode: C.GANGNAM, officialPrice: "500000000", acquisitionDate: "2010-01-01", mergeOrigin: "second_merge_side" },
+      ], doubleMerge),
+    );
+    expect(d.headline!.result.effectiveHouseCount).toBe(2);
+    expect(d.headline!.result.surchargeType).toBe("multi_house_2");
+    expect(d.headline!.result.excludedHouses.map((e) => e.houseId)).toEqual(["b1", "b2"]);
+    expect(d.headline!.result.marriageSubtractionStatus).toMatchObject({ state: "open", path: "house_only" });
+  });
+
+  it("[MH-M4 S01-G1] 혼인 먼저 이중 합가(혼인일 현재 2) — 차감 없음 · count 3 · multi_house_3plus (MS-14)", async () => {
+    const d = await judge(
+      form(selling, [
+        sp("b", "2013-01-01"),
+        { id: "p", regionCode: C.GANGNAM, officialPrice: "500000000", acquisitionDate: "2010-01-01", mergeOrigin: "second_merge_side" },
+      ], doubleMerge),
+    );
+    expect(d.headline!.result.effectiveHouseCount).toBe(3);
+    expect(d.headline!.result.surchargeType).toBe("multi_house_3plus");
+    expect(d.headline!.result.marriageSubtractionStatus).toMatchObject({ state: "closed", reasons: ["marriage_date_count_under_3"], marriageDateCount: 2 });
+    expect(countStep(d).sentences.some((t) => t.includes("혼인한 날 현재 1세대 주택 수가 2이라"))).toBe(true);
+  });
+
+  it("[MH-M5 S01-G4] 합가 전 보유자 빈 값(직접 API) — origin_unknown · 차감 없음 · N2 확인 필요", async () => {
+    const d = await judge(
+      form(selling, [
+        sp("b", "2013-01-01"),
+        { id: "p", regionCode: C.GANGNAM, officialPrice: "500000000", acquisitionDate: "2010-01-01" },
+      ], doubleMerge),
+    );
+    expect(d.headline!.result.surchargeType).toBe("multi_house_3plus");
+    expect(d.headline!.result.marriageSubtractionStatus).toMatchObject({ state: "closed", reasons: ["origin_unknown"], originUnknownIds: ["p"] });
+    expect(d.headline!.result.warnings.some((w) => w.includes("혼인 전 보유자를 고르지 않은 주택"))).toBe(true);
+  });
+
+  it("[MH-M6 MS-55] 혼인 5년 경과 — five_years_elapsed 사유 문장 · 고정 문구 없음", async () => {
+    const d = await judge(
+      form(selling, [sp("b1", "2013-01-01"), sp("b2", "2014-01-01")], { marriageDate: "2015-06-01" }),
+    );
+    expect(d.headline!.result.marriageSubtractionStatus).toMatchObject({ state: "closed", reasons: ["five_years_elapsed"] });
+    expect(countStep(d).sentences).toContain(`혼인한 날부터 5년이 지난 양도라 ${BASIS_9}를 적용하지 않았습니다.`);
+    expect(d.headline!.result.warnings.some((w) => w.includes("응답을 따릅니다"))).toBe(false);
   });
 });

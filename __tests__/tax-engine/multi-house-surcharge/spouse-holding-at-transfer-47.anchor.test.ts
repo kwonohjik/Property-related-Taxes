@@ -7,11 +7,8 @@
  */
 import { describe, it, expect } from "vitest";
 import { determineMultiHouseSurcharge, type PresaleRight } from "@/lib/tax-engine/multi-house-surcharge";
-import {
-  readSpouseHolding,
-  spouseSideOriginOf,
-  marriageSubtractionWindowOpen,
-} from "@/lib/tax-engine/spouse-holding-at-transfer";
+import { readSpouseHolding, spouseSideOriginOf } from "@/lib/tax-engine/spouse-holding-at-transfer";
+import { marriageBaseAxis, marriageSubtractionGate } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { defaultRules, mockRegulatedHistory, suspensionActive, suspensionNone, makeHouse, makeInput } from "../_helpers/multi-house-mock";
 
@@ -50,15 +47,23 @@ describe("#47 읽기 규칙 / 구간 술어", () => {
     expect(spouseSideOriginOf(undefined, new Date("2021-01-01"))).toBeUndefined();
   });
 
-  it("[SH-3] 구간 — 혼인 5년 이내(경계 ±1일) · 혼인 뒤 새 취득이 있으면 닫힘", () => {
+  it("[SH-3] 구간 — 혼인 5년 이내(경계 ±1일) · 혼인 뒤 새 취득이 있으면 닫힘 (MHS2612-MS-14: `marriageSubtractionGate`로 이전)", () => {
     const m = new Date("2022-06-01");
-    const w = (t: string, acq: string[] = ["2020-01-01"]) =>
-      marriageSubtractionWindowOpen({ marriageDate: m, transferDate: new Date(t), acquisitionDates: acq.map((d) => new Date(d)) });
-    expect(w("2027-06-01")).toBe(true); // 5년째 응당일 당일
-    expect(w("2027-06-02")).toBe(false);
-    expect(w("2022-05-31")).toBe(false); // 혼인 전 양도
-    expect(w("2025-01-01", ["2020-01-01", "2023-01-01"])).toBe(false); // 혼인 뒤 취득
-    expect(w("2025-01-01", ["2020-01-01", "2023-01-01"].slice(0, 1))).toBe(true);
+    const g = (t: string, acq: string[] = ["2020-01-01"]) =>
+      marriageSubtractionGate({
+        marriageDate: m,
+        transferDate: new Date(t),
+        sellingHouseId: "h0",
+        houses: acq.map((a, i) => ({ id: `h${i}`, acquisitionDate: new Date(a) })),
+        rights: [],
+      });
+    expect(g("2027-06-01").within5y).toBe(true); // 5년째 응당일 당일
+    expect(g("2027-06-02").within5y).toBe(false);
+    expect(g("2022-05-31").within5y).toBe(false); // 혼인 전 양도
+    expect(g("2025-01-01", ["2020-01-01", "2023-01-01"]).house.provisoRows).toHaveLength(1); // 혼인 뒤 취득
+    expect(g("2025-01-01", ["2020-01-01"]).house.provisoRows).toHaveLength(0);
+    // 혼인일 현재 수 3 + 단서 없음 + 5년 안 = 열림
+    expect(marriageBaseAxis(g("2025-01-01", ["2020-01-01", "2019-01-01", "2018-01-01"])).open).toBe(true);
   });
 });
 

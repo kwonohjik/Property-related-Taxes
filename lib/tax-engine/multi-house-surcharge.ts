@@ -15,7 +15,7 @@
 
 import { inheritedPresaleRightHouseholdNotices } from "./presale-right-definition-date";
 import { format } from "./utc-date";
-import { readSpouseHolding, marriageSubtractionWindowOpen } from "./spouse-holding-at-transfer";
+import { applyMarriageSubtraction } from "./multi-house-surcharge-marriage-subtraction";
 import { spouseHoldingNotices } from "./multi-house-surcharge-spouse-notice";
 import { rentalCancellationNotices } from "./rental-cancellation-deeming";
 import { addenda7DeemedCancellationNotices } from "./rental-cancellation-deeming";
@@ -230,7 +230,7 @@ function computeMultiHouseSurcharge(
     houseCountRules,
   );
   let effectiveHouseCount = step1Count.count;
-  const excludedHouses = step1Count.excluded;
+  const step1Excluded = step1Count.excluded;
   warnings.push(...step1Count.warnings);
   // 별도세대 상속 분양권 — 피상속인 취득일이 2021.1.1. 전인데 상속개시일로 산입했다(해석 미확보 · 확인 필요).
   const presaleStart = new Date(houseCountRules.presaleRightStartDate);
@@ -246,45 +246,13 @@ function computeMultiHouseSurcharge(
   // ── Step 1.5 (#2a·#2b): 혼인 합가 §167의3⑨/§167의4⑤ 배우자 주택·분양권 차감 (3↑ 전용) ──
   // §167의10②·§167의11③은 §167의3②~⑧·⑩만 준용(⑨ 미포함) → 차감은 3주택(+권) 전용.
   // 2주택(+권) 혼인은 §155⑤·§156의2/3(→§167의10①15호·§167의11①13호) 전면배제(배제2)로 처리.
-  let marriageSubtractionApplied = false;
-  const excludedPresaleRights: Array<{ id: string; reason: "spouse_marriage_subtraction" }> = [];
-  if (input.marriageMerge && effectiveHouseCount >= 3) {
-    const m = input.marriageMerge.marriageDate;
-    // §167의3⑨ 「혼인한 날부터 5년 이내에 해당 주택을 양도하는 경우」(B 유형 — 초일불산입, 민법 §160③·§161, E-11) +
-    // 단서: 혼인 5년내 신규 주택·분양권·입주권 취득 시 그 취득일 이후 양도분에는 미적용 — 계산기 ⑤·⑧과 같은 술어(결정 #47).
-    if (
-      marriageSubtractionWindowOpen({
-        marriageDate: m,
-        transferDate: input.transferDate,
-        acquisitionDates: [...input.houses.map((h) => h.acquisitionDate), ...input.presaleRights.map((r) => r.acquisitionDate)],
-      })
-    ) {
-      // (a) §167의3⑨ 배우자 보유 주택 차감 — 「양도일 현재」 보유 응답이 「예」인 행만(미응답·모름·아니오는 차감 안 함)
-      const excludedIds = new Set(excludedHouses.map((e) => e.houseId));
-      const spouseCounted = input.houses.filter(
-        (h) => readSpouseHolding(h) === "yes" && h.id !== input.sellingHouseId && !excludedIds.has(h.id),
-      );
-      for (const sh of spouseCounted) {
-        effectiveHouseCount -= 1;
-        excludedHouses.push({
-          houseId: sh.id,
-          reason: "spouse_marriage_subtraction",
-          detail: `혼인일(${m.toISOString().slice(0, 10)}) 5년내 배우자 보유 주택 차감 (${MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS})`,
-        });
-        marriageSubtractionApplied = true;
-      }
-      // (b) §167의4⑤ 배우자 보유 분양권/입주권 차감 (산입분만 — isPresaleRightCounted)
-      const presaleStartDate = new Date(houseCountRules.presaleRightStartDate);
-      const spouseRights = input.presaleRights.filter(
-        (r) => readSpouseHolding(r) === "yes" && isPresaleRightCounted(r, presaleStartDate),
-      );
-      for (const sr of spouseRights) {
-        effectiveHouseCount -= 1;
-        excludedPresaleRights.push({ id: sr.id, reason: "spouse_marriage_subtraction" });
-        marriageSubtractionApplied = true;
-      }
-    }
-  }
+  // MHS2612-MS-14·MS-13·MS-40·MS-55 — 혼인한 날 현재 수·단서·경로는 `applyMarriageSubtraction`(계산기 ⑤·⑧과 같은 게이트).
+  const marriageStep = applyMarriageSubtraction(input, { effectiveHouseCount, excludedHouses: step1Excluded, presaleStart });
+  effectiveHouseCount = marriageStep.effectiveHouseCount;
+  const excludedHouses = marriageStep.excludedHouses;
+  const marriageSubtractionApplied = marriageStep.marriageSubtractionApplied;
+  const excludedPresaleRights = marriageStep.excludedPresaleRights;
+  const marriageStatusEcho = marriageStep.status ? { marriageSubtractionStatus: marriageStep.status } : {};
 
   // F-1: 3주택에서 §155①(일시적 2주택)과 ④⑤가 겹쳐 의제가 서면 13호로 배제한다(아래 배제 1).
   //   중첩이 서지 않은 3주택 이상 합가는 종전대로 중과다 — 무엇이 빠졌는지 남긴다.
@@ -296,8 +264,16 @@ function computeMultiHouseSurcharge(
     input.deemedOneHouseBy155 === "parental_care_merge" ||
     input.deemedOneHouseBy155 === "double_merge";
   if (effectiveHouseCount >= 3 && !mergeDeemed && (input.marriageMerge || input.parentalCareMerge)) {
+    // MHS2612-MS-55 — 배우자 보유 차감이 실제로 열렸을 때만 「응답을 따릅니다」를 붙인다(닫힌 창은 응답을 읽지 않는다). 근거는 결론을 정한 경로를 따른다(MS-40).
+    const followBasis =
+      marriageStep.status?.state === "open" && marriageStep.status.path === "house_and_right"
+        ? MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS
+        : MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS;
     warnings.push(
-      `3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(${MULTI_HOUSE.MERGE_3HOUSE_OVERLAP_BASIS}). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(${MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS})은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다`,
+      `3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(${MULTI_HOUSE.MERGE_3HOUSE_OVERLAP_BASIS}). 이 계산에는 그 중첩이 성립하지 않았습니다.` +
+        (marriageStep.status?.state === "open"
+          ? ` 혼인 5년 안 양도의 배우자 보유 주택 수 차감(${followBasis})은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다`
+          : ""),
     );
   }
 
@@ -326,6 +302,7 @@ function computeMultiHouseSurcharge(
       rawHouseCount,
       excludedHouses,
       excludedPresaleRights,
+      ...marriageStatusEcho,
       isRegulatedAtTransfer,
       surchargeApplicable: false,
       surchargeType: "none",
@@ -342,6 +319,7 @@ function computeMultiHouseSurcharge(
       rawHouseCount,
       excludedHouses,
       excludedPresaleRights,
+      ...marriageStatusEcho,
       isRegulatedAtTransfer,
       surchargeApplicable: false,
       surchargeType: "none",
@@ -375,6 +353,7 @@ function computeMultiHouseSurcharge(
       rawHouseCount,
       excludedHouses,
       excludedPresaleRights,
+      ...marriageStatusEcho,
       isRegulatedAtTransfer,
       surchargeApplicable: false,
       surchargeType: "none",
@@ -421,6 +400,7 @@ function computeMultiHouseSurcharge(
         rawHouseCount,
         excludedHouses,
         excludedPresaleRights,
+        ...marriageStatusEcho,
         isRegulatedAtTransfer,
         surchargeApplicable: false,
         surchargeType: "none",
@@ -520,6 +500,7 @@ function computeMultiHouseSurcharge(
       rawHouseCount,
       excludedHouses,
       excludedPresaleRights,
+      ...marriageStatusEcho,
       isRegulatedAtTransfer,
       surchargeApplicable: false,
       surchargeType: "none",
@@ -546,6 +527,7 @@ function computeMultiHouseSurcharge(
     rawHouseCount,
     excludedHouses,
     excludedPresaleRights,
+    ...marriageStatusEcho,
     isRegulatedAtTransfer,
     surchargeApplicable: statutoryRateExcluded ? false : !isSuspended,
     surchargeType,

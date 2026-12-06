@@ -2,7 +2,8 @@
  * 「소득세법 시행령」 §167의3⑨ · §167의4⑤ — 혼인 5년 내 양도일 현재 **배우자가 보유한** 주택·분양권·입주권 차감의 단일 소스 (결정 #47).
  *
  * 엔진 Step 1.5(차감)·확인 필요 고지와 계산기 ⑤(질문 노출)·⑧(응답 요구)이 모두 이 파일의 술어를 읽는다 — 서로 다른 사본을 두면
- * 화면은 묻는데 엔진은 읽지 않거나 그 반대가 된다.
+ * 화면은 묻는데 엔진은 읽지 않거나 그 반대가 된다. 혼인한 날 현재 수·5년 창·단서 판정은 `multi-house-surcharge-marriage-subtraction.ts`
+ * (`marriageSubtractionGate`)가 맡는다(MHS2612-MS-14·MS-13 — 종전 `marriageSubtractionWindowOpen`은 지웠다).
  *
  * ## 응답을 읽는 법
  * - `spouseHeldAtTransfer`가 있으면 그것이 정본이다.
@@ -14,8 +15,6 @@
  * 필수 응답, 그 밖의 행은 선택 응답(빈칸 = 아니오)이다. 단일 혼인 합가에서 배우자 쪽은 `counterpart_side`이고, 혼인·동거봉양 이중 합가에서는
  * 혼인이 먼저면 `counterpart_side`, 동거봉양이 먼저면 `second_merge_side`다(`lib/calc/merge-house-origin.ts`와 같은 규약 — 같은 날이면 혼인이 먼저).
  */
-import { isWithinDeadline } from "./civil-period";
-import { MULTI_HOUSE } from "./legal-codes";
 import type { MergeOrigin, SpouseHoldingAnswer } from "./types/multi-house-surcharge.types";
 
 export type { SpouseHoldingAnswer };
@@ -37,21 +36,4 @@ export function spouseSideOriginOf(
   if (!marriageDate) return undefined;
   if (parentalCareMergeDate && parentalCareMergeDate.getTime() < marriageDate.getTime()) return "second_merge_side";
   return "counterpart_side";
-}
-
-/**
- * ⑨ 적용 구간 — 「혼인한 날부터 5년 이내」 양도 + 단서 「혼인한 날부터 5년 이내에 새로운 주택을 취득한 경우 그 취득일 이후 양도하는 주택에는
- * 적용하지 아니한다」(혼인 뒤 양도일까지 새로 취득한 주택·분양권·입주권이 하나도 없을 것).
- * 5년은 혼인일부터 잰다(초일불산입 — 민법 §160③·§161). 호출부는 양도 주택·명부 행·권리의 취득일을 모두 넘긴다.
- */
-export function marriageSubtractionWindowOpen(o: {
-  marriageDate: Date;
-  transferDate: Date;
-  acquisitionDates: readonly Date[];
-}): boolean {
-  const m = o.marriageDate;
-  const within5y =
-    o.transferDate >= m && isWithinDeadline(m, MULTI_HOUSE.MARRIAGE_SUBTRACT_YEARS_3HOUSE, o.transferDate);
-  if (!within5y) return false;
-  return !o.acquisitionDates.some((d) => d > m && d <= o.transferDate);
 }

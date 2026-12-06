@@ -10,6 +10,8 @@
 
 import { cn } from "@/lib/utils";
 import type { ExcludedHouse, ExclusionReason } from "@/lib/tax-engine/multi-house-surcharge";
+import { marriageSubtractionStatusSentences } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
+import type { MarriageSubtractionStatus } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 
 interface MultiHouseSurchargeDetail {
   effectiveHouseCount: number;
@@ -19,6 +21,8 @@ interface MultiHouseSurchargeDetail {
   isRegulatedAtTransfer: boolean;
   warnings: string[];
   excludedPresaleRights?: Array<{ id: string; reason: string }>;
+  /** MHS2612-MS-55 — 혼인 배우자 차감 창의 열림·닫힘 사유(닫힘이면 사유 문장을 그린다) */
+  marriageSubtractionStatus?: MarriageSubtractionStatus;
   /** 부칙 §9270호 §14① — 취득기간(2009.3.16~2012.12.31) 세율 중과배제(장특 배제는 유지) */
   rateSurchargeStatutoryExcluded?: boolean;
 }
@@ -38,7 +42,8 @@ export const EXCLUDED_REASON_LABEL: Record<string, string> = {
   officetel_pre2022: "2022년 이전 취득 오피스텔",
   small_new_house: "소형 신축·미분양 특례",
   population_decline_second_home: "인구감소지역 세컨드홈 특례",
-  spouse_marriage_subtraction: "혼인합가 배우자 주택 차감 (3주택·§167의3⑨)",
+  // MHS2612-MS-40 — 근거 조문(§167의3⑨ 또는 §167의4⑤)은 같은 칸의 엔진 detail이 말한다.
+  spouse_marriage_subtraction: "혼인합가 배우자 보유 주택 차감",
 };
 
 // 배제 사유 레이블 매핑
@@ -158,6 +163,15 @@ export function MultiHouseSurchargeDetailCard({ detail }: Props) {
               </div>
             ))}
           </div>
+        </div>
+      )}
+
+      {/* MHS2612-MS-55 — 혼인 배우자 차감 창이 닫힌 사유 */}
+      {detail.marriageSubtractionStatus?.state === "closed" && (
+        <div className="px-4 py-3 border-b border-border space-y-1" data-testid="marriage-subtraction-closed">
+          {marriageSubtractionStatusSentences(detail.marriageSubtractionStatus).map((t, i) => (
+            <p key={i} className="text-xs text-muted-foreground">{t}</p>
+          ))}
         </div>
       )}
 
