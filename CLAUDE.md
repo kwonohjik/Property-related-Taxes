@@ -91,7 +91,7 @@ npm run verify:legal          # 법령 조문 상수 검증 (:refresh = 캐시 �
 | 세목 단위 회귀 | `npm run test:{transfer\|acquisition\|property\|comprehensive\|inheritance\|gift}` |
 | push 직전·PR 전 | pre-push가 자동 판정 / `npm run check:pre-pr` |
 
-- pre-push는 변경 경로로 범위를 자동 판정한다(`scripts/select-test-scope.sh`): 세목 전용 경로만 → 그 세목 / `docs/**`·`*.md`·`e2e/**`만 → vitest 생략 / `lib/tax-engine/**`·`lib/api/**`·`lib/stores/**`·`types/**`·설정 파일·두 세목 동시·판정 불가 → 전체. 강제 전체는 `FULL_TEST=1 git push`.
+- pre-push는 변경 경로로 범위를 자동 판정한다(`scripts/select-test-scope.sh`): 세목 전용 경로만 → 그 세목 / `docs/**`·`*.md`·`e2e/**`(단 `e2e/_helpers/**`는 vitest가 import → 전체)만 → vitest 생략 / `lib/tax-engine/**`·`lib/api/**`·`lib/stores/**`·`types/**`·설정 파일·두 세목 동시·판정 불가 → 전체. 강제 전체는 `FULL_TEST=1 git push`.
 - 판정 규칙을 넓히려면 `scripts/select-test-scope.test.sh`에 케이스를 먼저 추가한다 — 좁히기 오판정은 회귀 안전망을 뚫는다.
 - `.test.ts`는 node 환경(모듈 격리 끔), `.test.tsx`는 jsdom이다. 컴포넌트를 렌더하는 `.test.ts`는 `document is not defined`로 실패한다 → `.test.tsx`로 만들거나 `vitest.config.ts`의 `DOM_TS`에 추가. mock·가짜 타이머·store 등 전역 상태를 바꾸는 파일은 자동으로 `node-isolated`로 가고, 공유 실행에서만 깨지는 파일은 `FORCE_ISOLATED`에 넣는다.
 - 작성 규칙(Mock·시나리오 분할·anchor): [__tests__/tax-engine/CLAUDE.md](__tests__/tax-engine/CLAUDE.md) · E2E: [e2e/CLAUDE.md](e2e/CLAUDE.md).

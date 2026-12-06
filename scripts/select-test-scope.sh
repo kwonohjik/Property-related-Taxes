@@ -50,6 +50,10 @@ fi
 # 그 외   : 공유 → 전체
 domain_of() {
   case "$1" in
+    # vitest가 `e2e/_helpers/validation-field-jump-cases*`를 import한다(__tests__/calc·__tests__/lib/calc
+    # 양쪽 — 한 세목으로 못 좁힌다). 아래 `e2e/*` neutral보다 먼저 걸러야 한다(case의 *는 /도 맞춘다).
+    e2e/_helpers/*) echo "shared" ;;
+
     docs/*|*.md|e2e/*) echo "neutral" ;;
 
     components/calc/transfer/*|app/calc/transfer-tax/*|app/api/calc/transfer/*\
