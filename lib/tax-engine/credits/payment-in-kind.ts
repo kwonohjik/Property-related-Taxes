@@ -220,7 +220,7 @@ export function calcPaymentInKindAssessment(
  * 마커 3종(`isGovernmentBond`·`isHeirResidenceProperty`·`isNewlyListedDisposalRestricted`)과
  * 금융회사 채무 차감은 **모두 도출된다**. (종전 「estate 마커 부재로 미도출」 주석은 stale이었다.)
  */
-type PikLegalCategory =
+export type PikLegalCategory =
   | "realEstate" // §74①1호 국내 소재 부동산
   | "financial" // §73⑤ 금융재산 (금전·예금·특정금전신탁·보험금·어음 등)
   | "eligibleSecurities" // §74①2호 충당가능 유가증권 (내국법인 발행 채권/증권)
@@ -229,7 +229,7 @@ type PikLegalCategory =
   | "unlistedStock" // §74①2호나목 비상장주식 (최후순위·§73④ 캡)
   | "other"; // 충당 불가 (대부금채권·비금전 신탁수익권·퇴직금·무체재산·가상자산 등)
 
-function classifyForPaymentInKind(item: EstateItem): PikLegalCategory {
+export function classifyForPaymentInKind(item: EstateItem): PikLegalCategory {
   // 1) 간주상속재산 우선 (§8 보험금·§9 신탁·§10 퇴직금)
   if (item.deemedCategory === "insurance") return "financial"; // §73⑤ 보험금
   if (item.deemedCategory === "trust")

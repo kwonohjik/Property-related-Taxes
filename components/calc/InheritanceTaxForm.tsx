@@ -524,6 +524,14 @@ export function InheritanceTaxForm() {
           paymentInKindEnabled={form.paymentInKindEnabled}
           paymentInKindIneligibleAmount={form.paymentInKindIneligibleAmount}
           paymentInKindRequestedAmount={form.paymentInKindRequestedAmount}
+          paymentInKindSecurities={{
+            enabled: form.paymentInKindSecEnabled,
+            itemId: form.paymentInKindSecItemId,
+            applicationDate: form.paymentInKindApplicationDate,
+            noticeUnitValue: form.paymentInKindSecNoticeUnitValue,
+            declineReasonApplies: form.paymentInKindSecDeclineReason,
+            otherEstateValue: form.paymentInKindSecOtherEstateValue,
+          }}
           decedentType={form.decedentType}
         />
         <div className="flex justify-end">

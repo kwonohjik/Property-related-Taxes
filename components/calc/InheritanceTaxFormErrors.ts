@@ -9,6 +9,7 @@ import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { FormState } from "@/components/calc/inheritance/shared";
 import { installmentMaxYearsFor } from "@/components/calc/inheritance/shared";
+import { acceptanceStockShares } from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 
 
@@ -263,6 +264,24 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         errors.push(
           "물납 관리·처분 부적당 제외액·희망 물납액은 0 이상으로 입력하세요.",
         );
+      }
+      // 유가증권 수납가액(상증령 §75①3호) — 결과 카드가 계산할 입력이 모두 있어야 한다
+      if (form.paymentInKindSecEnabled) {
+        const item = [...form.estateItems, ...form.stockItems].find(
+          (i) => i.id === form.paymentInKindSecItemId,
+        );
+        if (!item || acceptanceStockShares(resolveActiveUnlistedValuation(item)) <= 0) {
+          errors.push("수납가액을 계산할 물납 신청 종목을 고르세요.");
+        }
+        if (!isRealIsoDate(form.paymentInKindApplicationDate)) {
+          errors.push("물납 신청일을 입력하세요 — 하락 기준(100분의 50·30)이 신청일로 갈립니다.");
+        }
+        if (parseAmount(form.paymentInKindSecNoticeUnitValue) <= 0) {
+          errors.push("물납허가통지서 발송일 전일 1주당 평가액을 입력하세요.");
+        }
+        if (parseAmount(form.paymentInKindSecOtherEstateValue) < 0) {
+          errors.push("물납 신청 주식 외 상속받은 다른 재산 가액은 0 이상으로 입력하세요.");
+        }
       }
     }
   }

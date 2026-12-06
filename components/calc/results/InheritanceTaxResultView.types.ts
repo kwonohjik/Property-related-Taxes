@@ -13,6 +13,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { AddressValue } from "@/components/ui/address-search";
+import type { PaymentInKindAcceptanceInputs } from "@/components/calc/results/payment-in-kind/PaymentInKindAcceptanceBlock";
 
 /**
  * 재산 평가 내역 표시명 — 사용자가 자산 이름(name)을 비우면 내부 id(prop-…·stock-…) 대신
@@ -86,6 +87,8 @@ export interface InheritanceTaxResultViewProps {
   paymentInKindEnabled?: boolean;
   paymentInKindIneligibleAmount?: string;
   paymentInKindRequestedAmount?: string;
+  /** 유가증권 수납가액(상증령 §75①3호) 입력 — 폼에서 한 덩어리로 */
+  paymentInKindSecurities?: PaymentInKindAcceptanceInputs;
   /** 거주자/비거주자 — 연부연납 신고기한 6/9개월 산정 (§67④) */
   decedentType?: "resident" | "non_resident";
 }

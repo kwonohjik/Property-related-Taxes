@@ -401,3 +401,20 @@ sky 카드. **요건 체크리스트 → 허용한도 산식 → 충당순서 �
   - result 필드: `inheritance-gift.types.ts` `grossEstateValue`(L1111)·카테고리 breakdown(L1192~1194)·`financialDeduction`(L975)
 - **참조 패턴**: `inheritance-installment-payment.design.md`(연부연납 — API 미경유 투영·결과카드·동기화 ⑤⑦⑧)
 - **적용 스킬/정책**: `tax-field-add`(8지점)·`amount-column-align`·`formula-display-builder`·`mirror-pattern`·`single-source-engine-helper`·`bigint-round-half-up`·`pre-do-anchor-verification`·`feedback_safemul_decimal_apportion_precision`·`feedback_design_law_cases`·`feedback_ui_engine_dual_truth_avoidance`
+
+---
+
+## 후속 (2026-12-07) — 유가증권 수납가액 상증령 §75①3호
+
+교재 「평가액이 50% 이상 하락한 경우 수납가액 계산사례」(서일 46014-10196 편집) 대조에서 나온 갭. 범위 3결정의 「재산 배분 시뮬레이션 제외」 중 **유가증권 한 종목의 수납가액·물납할 주식 수**만 연다.
+
+| 항목 | 내용 |
+|---|---|
+| 엔진 | `lib/tax-engine/credits/payment-in-kind-acceptance.ts` `calcSecuritiesAcceptance` (API 미경유 투영 — 물납 카드가 호출) |
+| 시기 | 물납 **신청일** 기준. 2002.12.31. 이전 = 3호 없음(영 제17828호 부칙 §8) · 2003.1.1.~2020.2.10. = 100분의 50·「상속인의 부실 경영」 · 2020.2.11. 이후 = 100분의 30·「정당한 사유 없이」 가~라목(영 제30391호 부칙 §13) |
+| 하락 사유 | 사용자 토글(세무서 판단 사항 — 조심2012서1187·조심2012중1514는 사유 불충족으로 3호 배제) |
+| 3호 후단 | 「해당 미달하는 세액」 = 신청세액 − (발송일 전일 전체평가액 + 다른 상속재산). 다른 재산이 0보다 크고 가산이 생기면 해석 「확인 필요」 안내 |
+| 물납할 주식 수 | floor(신청세액 × 주식 수 ÷ 수납가액), 보유 주식 수 상한. 1주 미만 처리는 「확인 필요」 안내 |
+| 대상 종목 | 현행 §74① 충당 가능 주식만 — 처분 제한 상장주식(`listedStockShares`)·비상장주식(소유 주식 수) |
+| 범위 밖 | 1호(증자·감자 산식)·2호(연부연납 분납세액 물납)·여러 재산 배분 |
+| anchor | `__tests__/tax-engine/inheritance/payment-in-kind-acceptance.test.ts` — 교재 ㉮ 26,400주 · ㉯ 79,200주 · ㉰ 102,000주(가산 90,000,000원) · ② 2002.12.31. 26,400주 |

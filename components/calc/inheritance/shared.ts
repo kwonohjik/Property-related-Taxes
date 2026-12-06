@@ -236,6 +236,18 @@ export interface FormState extends AppraisalFeeFormFields {
   paymentInKindIneligibleAmount: string;
   /** 희망 물납액 (원, 빈 문자열 허용 — 미입력 시 허용한도 안내) */
   paymentInKindRequestedAmount: string;
+  /** 유가증권 수납가액 계산(상증령 §75①3호) 여부 — 결과 카드에 하락 판정·물납할 주식 수 표시 */
+  paymentInKindSecEnabled: boolean;
+  /** 물납 신청 종목 — 상속재산 항목 id (충당 가능 주식 중 주식 수가 있는 항목) */
+  paymentInKindSecItemId: string;
+  /** 물납 신청일 (YYYY-MM-DD) — 하락 기준 시기 구분(2003.1.1.·2020.2.11. 신청분) */
+  paymentInKindApplicationDate: string;
+  /** 물납허가통지서 발송일 전일 현재 1주당 평가액 (원) */
+  paymentInKindSecNoticeUnitValue: string;
+  /** 하락이 §75①3호 사유(정당한 사유 없는 합병·분할 등 / 2020.2.10. 이전 부실 경영)로 생겼는지 */
+  paymentInKindSecDeclineReason: boolean;
+  /** 물납신청한 유가증권 외 상속받은 다른 재산 가액 (원, 빈 문자열=0) */
+  paymentInKindSecOtherEstateValue: string;
 
   // §23의2① 주택부수토지 면적한도 차감 (Phase 3, G4) — DecimalInput
   /**
@@ -346,6 +358,12 @@ export const INITIAL_FORM: FormState = {
   paymentInKindEnabled: false,
   paymentInKindIneligibleAmount: "",
   paymentInKindRequestedAmount: "",
+  paymentInKindSecEnabled: false,
+  paymentInKindSecItemId: "",
+  paymentInKindApplicationDate: "",
+  paymentInKindSecNoticeUnitValue: "",
+  paymentInKindSecDeclineReason: false,
+  paymentInKindSecOtherEstateValue: "",
   // §23의2① 주택부수토지 면적한도 차감 (Phase 3, G4)
   ancillaryLandArea: "",
   buildingFootprintArea: "",

@@ -499,6 +499,19 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // §75①3호 유가증권 하락 시 수납가액 — 현행 본문 verbatim(KoreanLaw 2026-12-07 실독).
+    // 2020.2.10. 이전(100분의 50·부실 경영)·2002.12.31. 이전(3호 없음)은 부칙으로 가른다(엔진 payment-in-kind-acceptance.ts).
+    id: "INH_DECREE.PAYMENT_IN_KIND_ACCEPTANCE",
+    citation: "상증령 §75",
+    keywords: [
+      "물납에 충당할 부동산 및 유가증권의 수납가액",
+      "물납허가통지서 발송일 전일",
+      "100분의 30 이상 하락한 경우",
+      "해당 미달하는 세액을 물납신청한 유가증권의 전체평가액에 가산한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH_DECREE.CULTURAL_HERITAGE_DEFERRAL",
     citation: "상증령 §76",
     keywords: [

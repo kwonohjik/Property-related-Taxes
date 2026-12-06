@@ -21,6 +21,10 @@ import type {
   EstateItem,
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import {
+  PaymentInKindAcceptanceBlock,
+  type PaymentInKindAcceptanceInputs,
+} from "./PaymentInKindAcceptanceBlock";
 
 export interface PaymentInKindCardProps {
   result: InheritanceTaxResult;
@@ -31,6 +35,8 @@ export interface PaymentInKindCardProps {
   ineligibleAmount: number;
   /** 희망 물납액 (원, 미입력 시 undefined) */
   requestedAmount?: number;
+  /** 유가증권 수납가액 입력 (상증령 §75①3호) — enabled=false면 블록 없음 */
+  acceptance?: PaymentInKindAcceptanceInputs;
 }
 
 const cardWrap =
@@ -69,6 +75,7 @@ export function PaymentInKindCard({
   enabled,
   ineligibleAmount,
   requestedAmount,
+  acceptance,
 }: PaymentInKindCardProps) {
   if (!enabled) return null;
 
@@ -155,6 +162,18 @@ export function PaymentInKindCard({
                 </div>
               )}
             </div>
+
+            {acceptance?.enabled && (
+              <div className={divider}>
+                <PaymentInKindAcceptanceBlock
+                  result={result}
+                  estateItems={estateItems}
+                  requestedTax={data.acceptedRequest ?? data.allowedLimit}
+                  requestedFromLimit={data.acceptedRequest == null}
+                  inputs={acceptance}
+                />
+              </div>
+            )}
 
             {/* 충당순서 */}
             <div className={`space-y-1 ${divider}`}>

@@ -12,7 +12,114 @@
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
+import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
+import { DateInput } from "@/components/ui/date-input";
+import {
+  acceptanceStockShares,
+  resolveAcceptanceEra,
+} from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
+import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { FormState, FormSet } from "./shared";
+
+/** 하락 사유 토글 설명 — 신청일 시기별 3호 문언 */
+function declineReasonDescription(applicationDate: string): string {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(applicationDate)) {
+    return "물납 신청일을 넣으면 그 시기의 하락 사유가 표시됩니다.";
+  }
+  switch (resolveAcceptanceEra(applicationDate)) {
+    case "pre2003":
+      return "2002. 12. 31. 이전 신청분은 하락해도 평가기준일 가액으로 수납합니다(하락 재평가 규정 시행 전).";
+    case "rate50":
+      return "2020. 2. 10. 이전 신청분 — 발행 법인이 주요 재산을 처분하는 등 상속인의 부실 경영으로 하락한 경우.";
+    case "rate30":
+      return "2020. 2. 11. 이후 신청분 — 정당한 사유 없이 발행 회사의 합병·분할, 주요 재산 처분, 배당금 증가(직전 사업연도 대비) 등으로 하락한 경우.";
+  }
+}
+
+/** 유가증권 수납가액 (상증령 §75①3호) — 물납 토글 안의 하위 토글 */
+function SecuritiesAcceptanceFields({ form, set }: { form: FormState; set: FormSet }) {
+  const options = [...form.estateItems, ...form.stockItems]
+    .map((item) => ({ item, shares: acceptanceStockShares(resolveActiveUnlistedValuation(item)) }))
+    .filter((o) => o.shares > 0)
+    .map(({ item, shares }) => ({
+      value: item.id,
+      label: `${item.name || "이름 없는 주식"} (${shares.toLocaleString()}주)`,
+    }));
+  return (
+    <ToggleCard
+      lawLinks="상증법 시행령"
+      tone="sky"
+      size="sm"
+      title="유가증권 수납가액 계산 (상증령 §75①3호)"
+      description="물납허가통지서 발송일 전일까지 주가가 크게 떨어진 경우의 수납가액과 물납할 주식 수를 결과 화면에 표시합니다."
+      checked={form.paymentInKindSecEnabled}
+      onCheckedChange={(v) => set({ paymentInKindSecEnabled: v })}
+      data-testid="pik-sec-toggle"
+    >
+      <div className="space-y-3 pt-1">
+        <FieldCard
+          label="물납 신청 종목"
+          hint="물납에 충당할 수 있는 주식(비상장주식, 최초 상장 후 처분이 제한된 상장주식) 중 주식 수를 입력한 재산만 고를 수 있습니다."
+        >
+          {options.length > 0 ? (
+            <RadioCardGroup
+              name="paymentInKindSecItemId"
+              tone="sky"
+              options={options}
+              value={form.paymentInKindSecItemId}
+              onChange={(v) => set({ paymentInKindSecItemId: v })}
+            />
+          ) : (
+            <p className="text-caption text-gray-600 dark:text-gray-400" data-testid="pik-sec-no-stock">
+              고를 수 있는 주식이 없습니다 — 상속재산에 비상장주식(소유 주식 수)이나 처분이 제한된 상장주식(주식 수)을 먼저 입력하세요.
+            </p>
+          )}
+        </FieldCard>
+        <FieldCard
+          label="물납 신청일"
+          hint="하락 기준이 신청일로 갈립니다 — 2003. 1. 1.~2020. 2. 10. 신청분 100분의 50, 2020. 2. 11. 이후 신청분 100분의 30."
+        >
+          <DateInput
+            value={form.paymentInKindApplicationDate}
+            onChange={(v) => set({ paymentInKindApplicationDate: v })}
+            data-testid="pik-sec-application-date"
+          />
+        </FieldCard>
+        <FieldCard
+          label="물납허가통지서 발송일 전일 1주당 평가액"
+          hint="발송일 전일 현재 상속세를 결정할 때와 같은 방법(시가 또는 보충적 평가)으로 평가한 1주당 가액(원)."
+        >
+          <CurrencyInput
+            label="물납허가통지서 발송일 전일 1주당 평가액"
+            hideLabel
+            value={form.paymentInKindSecNoticeUnitValue}
+            onChange={(v) => set({ paymentInKindSecNoticeUnitValue: v })}
+          />
+        </FieldCard>
+        <ToggleCard
+          tone="sky"
+          size="sm"
+          title="하락 사유에 해당"
+          description={declineReasonDescription(form.paymentInKindApplicationDate)}
+          checked={form.paymentInKindSecDeclineReason}
+          onCheckedChange={(v) => set({ paymentInKindSecDeclineReason: v })}
+          data-testid="pik-sec-decline-reason"
+        />
+        <FieldCard
+          label="물납 신청 주식 외 상속받은 다른 재산 가액"
+          hint="발송일 전일 평가액이 물납신청세액에 모자랄 때 이 금액을 더해도 모자라면 그 부족분을 가산합니다(§75①3호 후단). 비워두면 0."
+        >
+          <CurrencyInput
+            label="물납 신청 주식 외 상속받은 다른 재산 가액"
+            hideLabel
+            value={form.paymentInKindSecOtherEstateValue}
+            onChange={(v) => set({ paymentInKindSecOtherEstateValue: v })}
+          />
+        </FieldCard>
+      </div>
+    </ToggleCard>
+  );
+}
 
 export function PaymentInKindInputSection({
   form,
@@ -53,6 +160,7 @@ export function PaymentInKindInputSection({
             onChange={(v) => set({ paymentInKindRequestedAmount: v })}
           />
         </FieldCard>
+        <SecuritiesAcceptanceFields form={form} set={set} />
       </div>
     </ToggleCard>
   );
