@@ -75,9 +75,9 @@ import {
 } from "./one-house-exemption-validate-shared";
 import { validateStep3 } from "./one-house-exemption-validate-step3";
 
-/** MHS2612-MS-45 — 중과 메뉴 ② 이중 계상 경고에 덧붙이는 문장(시나리오 A 한정). 문구 anchor: `surcharge-validate-card-duplicate.anchor.test.ts` */
+/** MHS2612-MS-45 — 중과 메뉴 ② 이중 계상 경고에 덧붙이는 문장(시나리오 A, 또는 1세대 OFF의 시나리오 B). 문구 anchor: `surcharge-validate-card-duplicate.anchor.test.ts` */
 const SURCHARGE_CARD_RENTAL_COUNT_NOTE =
-  " 다주택 중과 판정은 카드의 임대주택도 주택 수에 넣어 셉니다 — 명부에 「장기임대 등록주택」으로 표시한 행이 하나라도 있으면 " +
+  " 다주택 중과 판정은 카드의 임대주택도 판정 대상 주택에 넣습니다(수도권 밖 저가 주택처럼 주택 수에서 빠지는 호는 제외) — 명부에 「장기임대 등록주택」으로 표시한 행이 하나라도 있으면 " +
   "카드 대신 표시한 행만 셉니다(카드의 나머지 임대주택은 더하지 않습니다).";
 
 export type { OneHouseJudgmentValidationError } from "./one-house-exemption-validate-shared";
@@ -411,9 +411,9 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
           "다만 특례 요건을 갖추지 못한 경우 임대주택이 일시적 2주택의 신규 주택 등 다른 특례에 해당하는지 보려면, " +
           "명부에 취득일과 함께 넣고 「장기임대 등록주택」으로 표시하세요." +
           // MHS2612-MS-45 — 중과 메뉴는 이중 계상 설명만으로는 부족하다: 중과 판정은 요건 충족 여부와 관계없이 카드 호를 센다.
-          //   시나리오 A만(B 성립에는 카드 행을 넣지 않는다 · 2026-10-14). 1세대 조건은 없다 — P-05-b가 O-41 기본안(R5)을 채택해 1세대 아님도 넣는다.
+          //   시나리오 A, 또는 1세대 OFF(R5 — 시나리오를 보지 않는다 · O-41 A·B 모두). 1세대 ON·B는 성립 여부를 ⑧이 정적으로 몰라 문장을 내지 않는다(불성립 R1은 사용자 결정 대기).
           //   「전부 아니면 전무」는 엔진 술어 `rosterCountsRentalUnits`(`transfer-tax-rental-housing-judge.ts`)가 정한다 — 이 문장은 그 결과의 설명이다.
-          (menu === "surcharge" && primary.rentalHousingException.scenario === "A" ? SURCHARGE_CARD_RENTAL_COUNT_NOTE : ""),
+          (menu === "surcharge" && (primary.rentalHousingException.scenario === "A" || !form.isOneHousehold) ? SURCHARGE_CARD_RENTAL_COUNT_NOTE : ""),
       ),
     );
   }

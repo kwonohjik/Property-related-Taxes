@@ -95,6 +95,7 @@ describe("MHS2612-MS-45 메뉴 결과 — 요약 줄 · 설명문 이름", () =>
     const note = screen.getByTestId("surcharge-count-card-note");
     expect(note.textContent).toContain(`${ART} 장기임대주택 카드의 임대주택 1호를 함께 넣었습니다`);
     expect(note.textContent).toContain("표에는 행이 없습니다");
+    expect(note.textContent).not.toContain("셉니다");
     expect(note.textContent).not.toMatch(/이 중/);
     expect(screen.getByTestId("surcharge-selling-detail").textContent).toContain("집합에 넣어 판정했습니다");
   });
@@ -105,6 +106,13 @@ describe("MHS2612-MS-45 메뉴 결과 — 요약 줄 · 설명문 이름", () =>
     expect(screen.getByTestId("surcharge-count-card-note").textContent).toContain("임대주택 2호를 함께 넣었습니다");
     // 요약 줄의 주택 수는 응답 값 그대로(화면이 다시 세지 않는다) — 같은 <p> 안에 출처 줄이 이어진다
     expect(screen.getByTestId("surcharge-count-summary").textContent).toContain("4");
+  });
+
+  it("[N2b] a-1 — 명부 0행 · 카드 2호 · ⑳ 성립: 주택 수 3 = 양도 1 + 카드 2(R4), 요약 줄 「2호」", async () => {
+    const r = await show(cardForm({ td: "2020-08-03", units: u2, residence: "48", houses: [] }));
+    expect(r.headline!.result.effectiveHouseCount).toBe(3);
+    expect(r.headline!.result.cardRentalHouseIds).toHaveLength(2);
+    expect(screen.getByTestId("surcharge-count-card-note").textContent).toContain("임대주택 2호를 함께 넣었습니다");
   });
 
   it("[N3] 카드 호가 지방 3억 이하로 주택 수에서 빠짐 — houseNotes가 「보유 주택」이 아니라 조문 + 카드 이름", async () => {
@@ -138,6 +146,9 @@ describe("MHS2612-MS-45 계산기 카드 줄 (⑦)", () => {
     render(<MultiHouseSurchargeDetailCard detail={result.multiHouseSurchargeDetail} />);
     const note = screen.getByTestId("surcharge-detail-card-rental-note");
     expect(note.textContent).toContain(`${ART} 장기임대주택 카드의 임대주택 1호를 함께 넣었습니다`);
+    // 계산기 카드에는 표가 없다 — 메뉴 표 요약 줄의 「표에는 행이 없습니다」를 옮겨 오지 않는다
+    expect(note.textContent).not.toContain("표에는");
+    expect(note.textContent).toContain("보유 주택 목록에는 행이 없습니다");
   });
 
   it("[N5a] ⑳ 성립 시료(특례 조기 반환 경로) — 카드가 그려지고 출처 줄이 있다", async () => {
@@ -173,6 +184,10 @@ describe("MHS2612-MS-45 중과 메뉴 사이드바 (⑥)", () => {
     expect(text).toContain("판정에 함께 넣은 장기임대주택 카드의 임대주택");
     expect(text).toMatch(/판정에 함께 넣은 장기임대주택 카드의 임대주택\s*2호/);
   });
+  it("[SB a-1] 명부 0행 · 카드 2호 — 「중과 판정 주택 수」 값 3채", async () => {
+    await side(cardForm({ td: "2020-08-03", units: u2, residence: "48", houses: [] }));
+    expect(document.body.textContent).toMatch(/중과 판정 주택 수\s*3채/);
+  });
   it("[SB 역단언] 미선언 — 항목 없음", async () => {
     await side(N4());
     expect(document.body.textContent).not.toContain("판정에 함께 넣은 장기임대주택 카드의 임대주택");
@@ -189,6 +204,6 @@ describe("MHS2612-MS-45 시나리오 A 설명 (⑤)", () => {
     );
     const body = document.body.textContent ?? "";
     expect(body).toContain("요건 불성립 시 임대주택을 더해 판정합니다");
-    expect(body).toContain("다주택 중과 판정의 주택 수에는 요건 충족 여부와 관계없이 임대주택을 넣습니다");
+    expect(body).toContain("다주택 중과 판정에는 요건 충족 여부와 관계없이 임대주택을 판정 대상 주택에 넣습니다");
   });
 });

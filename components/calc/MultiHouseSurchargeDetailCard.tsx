@@ -132,7 +132,7 @@ export function MultiHouseSurchargeDetailCard({ detail }: Props) {
       {/* MHS2612-MS-45 — 카드 임대 호의 출처. 불성립 경로의 기존 warnings 문장은 그대로 둔다(그쪽은 비과세 주택 수까지 설명하는 고지) */}
       {detail.cardRentalHouseIds && detail.cardRentalHouseIds.length > 0 && (
         <p data-testid="surcharge-detail-card-rental-note" className="px-4 py-2 border-b border-border text-xs text-muted-foreground leading-snug">
-          판정에 {TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 장기임대주택 카드의 임대주택 {detail.cardRentalHouseIds.length}호를 함께 넣었습니다(표에는 행이 없습니다)
+          판정에 {TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 장기임대주택 카드의 임대주택 {detail.cardRentalHouseIds.length}호를 함께 넣었습니다(보유 주택 목록에는 행이 없습니다)
         </p>
       )}
 
