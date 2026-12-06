@@ -21,6 +21,16 @@ import type {
   InheritanceGiftFilingStatus,
   UnderReportExclusion,
 } from "@/lib/tax-engine/inheritance-gift-penalty";
+import { inheritanceGeneralMaxYears } from "@/lib/tax-engine/credits/installment-payment";
+import { isRealIsoDate, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-date";
+
+/**
+ * 상속개시일 기준 연부연납 일반분 기간 상한(§71②) — 입력 선택지·validate가 같은 엔진 헬퍼를 쓴다.
+ * 상속개시일 미입력이면 오늘(결과 카드의 신고기한 산정과 같은 기준).
+ */
+export function installmentMaxYearsFor(deathDate: string): number {
+  return inheritanceGeneralMaxYears(isRealIsoDate(deathDate) ? parseISO(deathDate) : localTodayAsUtc());
+}
 
 export interface FormState extends AppraisalFeeFormFields {
   // Step 0
@@ -206,6 +216,10 @@ export interface FormState extends AppraisalFeeFormFields {
   installmentFbMode: "straight20" | "grace10";
   /** 미래 회차 가산율(연 %, 기본 3.1) — 과거 회차는 고시 연혁율 자동 (§69) */
   installmentFutureRate: string;
+  /** 2020.2.11. 전 신청분 — 개정 §69(납부일 현재) 적용 선택 (영 제30391호 부칙 제12조 단서) */
+  installmentElect2020: boolean;
+  /** 2023.2.28. 전 허가분 — §69② 적용 안 함 선택 (영 제33278호 부칙 제9조②) */
+  installmentOptOut2023: boolean;
 
   // 분납 (Step4 끝, 상증법 §70②) — 연부연납과 배타. 결정세액 미영향 투영 입력.
   /** 분납 신청 여부 */
@@ -320,6 +334,8 @@ export const INITIAL_FORM: FormState = {
   installmentFamilyBusiness: false,
   installmentFbMode: "straight20",
   installmentFutureRate: "3.1",
+  installmentElect2020: false,
+  installmentOptOut2023: false,
   // 분납 기본값 (§70②)
   splitPaymentEnabled: false,
   splitPaymentAmount: "",

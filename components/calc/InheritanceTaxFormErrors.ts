@@ -8,6 +8,7 @@ import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { FormState } from "@/components/calc/inheritance/shared";
+import { installmentMaxYearsFor } from "@/components/calc/inheritance/shared";
 
 
 
@@ -225,9 +226,12 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     // 연부연납 (§71·§72) — 활성 시 희망기간·미래율 검증
     if (form.installmentEnabled) {
       const years = parseInt(form.installmentYears, 10);
-      if (!Number.isFinite(years) || years < 1 || years > 10) {
+      const maxYears = installmentMaxYearsFor(form.deathDate);
+      if (!Number.isFinite(years) || years < 1 || years > maxYears) {
         errors.push(
-          "연부연납 희망 기간은 1~10년(일반분 상한, §71②1나)으로 입력하세요.",
+          maxYears === 10
+            ? "연부연납 희망 기간은 1~10년(일반분 상한, §71②1나)으로 입력하세요."
+            : `연부연납 희망 기간은 1~${maxYears}년으로 입력하세요 — 2022. 1. 1. 전 상속개시는 일반분 상한이 ${maxYears}년입니다(당시 §71②2호).`,
         );
       }
       const rate = parseFloat(form.installmentFutureRate);
