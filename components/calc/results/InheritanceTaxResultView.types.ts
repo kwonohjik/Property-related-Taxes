@@ -76,6 +76,8 @@ export interface InheritanceTaxResultViewProps {
   installmentFamilyBusiness?: boolean;
   installmentFbMode?: "straight20" | "grace10";
   installmentFutureRate?: string;
+  installmentElect2020?: boolean;
+  installmentOptOut2023?: boolean;
   /** 분납 입력 (Step4, §70②) — 연부연납과 배타. 결정세액 미영향 투영 */
   splitPaymentEnabled?: boolean;
   splitPaymentAmount?: string;

@@ -375,3 +375,32 @@ KoreanLaw 조회: 국세청 해석례 본문은 OPEN API 미제공·공식 PDF �
   - `components/calc/InheritanceTaxForm.tsx` — InheritanceTaxResultView 호출 L453
   - `components/calc/inheritance/shared.ts` — FormState(L46 flat familyBusinessValue, L64 nested familyBusiness)·INITIAL_FORM·STEPS L128 / `steps.tsx` — Step4 L365~655(단기재상속 끝 L644)
   - result 타입: `inheritance-gift.types.ts` grossEstateValue L1005·familyBusinessDeduction L882 / `inheritance-family-business.types.ts` FamilyBusinessDeductionDetail.finalValue L215~
+
+---
+
+## 9. 시기 구분 (2026-12-06 교재 대조 후 추가)
+
+엔진: `lib/tax-engine/credits/installment-schedule.ts`(일정표 — `installment-payment.ts`에서 분리, 기존 import 경로는 재수출로 유지). anchor: `__tests__/tax-engine/inheritance/installment-era-gates.test.ts` · ⑧ `__tests__/calc/inheritance-installment-era-validate.test.ts` · E2E `INST-E2E-4·5`.
+
+### 9.1 일반분 기간 상한 (상속개시일 기준)
+
+| 상속개시일 | 일반 상속재산 | 근거 (KoreanLaw 원문 대조) |
+|---|---|---|
+| 2022.1.1. 이후 | 허가일부터 10년 | 현행 상증법 §71②1호나목 |
+| 그 전 | 허가일부터 5년 | 2021.1.1. 시행 §71②2호 · 법률 제18591호 부칙 제2조(시행 이후 상속개시분부터) |
+
+- 2022.1.1. 전 상속개시 **가업상속재산분**은 당시 §71②1호(10년 또는 3년 거치 후 7년 · 비율 50% 이상 20년 또는 5년 거치 후 15년, 2017.1.1. 시행본은 2년 거치 5년·3년 거치 12년)라 구조가 다르다 → 일정표를 만들지 않고 `unsupportedReason`만 돌려준다.
+- 입력 선택지·validate(⑧)·결과 카드가 모두 `inheritanceGeneralMaxYears`(shared `installmentMaxYearsFor`)를 쓴다.
+
+### 9.2 가산금 가산율 적용 방법 (신청일 = 신고기한으로 본다)
+
+| 구분 | 적용 | 근거 |
+|---|---|---|
+| 2020.2.11. 전 신청 | 신청일 현재 율 고정 | 2016.2.5. 시행 영 §69 「연부연납 신청일 현재」 · 그 전 상속분은 조심2017서2859(2017.9.25. 합동회의, 기각 — 신청 당시 이자율 처분 유지) |
+| 　└ 부칙 선택 | 2020.2.11. 이후 납부분부터 납부일 현재 율 | 영 제30391호 부칙 제12조 단서 (선택 후 계속 적용) |
+| 2020.2.11. 이후 신청 · 2023.2.28. 전 납부분 | 각 회분 납부일 현재 율 한 가지 | 2020.2.11. 시행 영 §69 |
+| 2023.2.28. 이후 납부분 | 기간 중 율 변경 시 변경 전 기간은 변경 전 율 | 현행 영 §69② · 영 제33278호 부칙 제9조① |
+| 　└ 부칙 선택 | §69② 적용 안 함(납부일 현재 율 한 가지) | 같은 부칙 제9조②·③ (2023.2.28. 전 허가자) |
+
+- 구간 분할은 **변경일 당일부터 새 율**이다(「변경 전의 기간」). 종전 코드는 변경일 하루를 이전 율로 계산했다(예: 2025.3.21. 3.5%→3.1%, 1년·5천만원 기준 548원) — 함께 정정.
+- **확인 필요**: 2020.2.11. 전 신청자가 2020 개정을 선택하지 않은 경우, 2023.2.28. 이후 납부분에 §69②가 함께 적용되는지(현재는 신청일 율 고정으로 계산하고 결과 화면에 안내).

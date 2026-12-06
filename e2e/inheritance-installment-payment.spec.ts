@@ -6,6 +6,7 @@
  *   2. 토글 ON + 계산 → 결과에 회차별 일정표(일자·원금·가산금·합계) 표시
  *   3. 회차 0 "즉납" 배지, 합계행, 가산금 > 0
  *   4. 토글 OFF → 적격 안내 카드만(표 없음)
+ *   5. 2022.1.1. 전 상속개시 → 일반분 상한 5년(§71②) + 2020.2.11. 전 신청 가산율 안내·부칙 선택 토글(상증령 §69)
  *
  * 시나리오: 자녀 1명 — 토지 30억(공시지가 10,000,000원/㎡ × 300㎡)
  *   → 일괄공제 5억 → 과세표준 25억 → 결정세액 약 8.1억(>2천만 적격)
@@ -126,4 +127,54 @@ test.describe("연부연납 일정표 (§71·§72)", () => {
     await expect(page.getByText("연부연납 안내 (상증법 §71)")).toBeVisible();
     await expect(page.getByTestId("installment-schedule-table")).toHaveCount(0);
   });
+
+  test("INST-E2E-4: 2019년 상속 → 상한 5년 · 신청일 가산율 안내 · 부칙 선택 토글", async ({ page }) => {
+    test.setTimeout(90_000);
+
+    await page.goto("/calc/inheritance-tax");
+    await fillDateAndVerify(page, { year: "2019", month: "1", day: "15" });
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click(); // → Step1
+    await addLandAsset(page);
+    await gotoStep4(page);
+
+    await page.getByRole("button", { name: /납부 방법/ }).click();
+    await page.getByRole("switch", { name: /연부연납 신청/ }).click();
+
+    // 상한 5년 안내 + 2020.2.11. 전 신청(신고기한 2019-07-31) 부칙 선택 토글
+    await expect(page.getByText(/일반 상속재산 기준 1~5년/)).toBeVisible();
+    await expect(page.getByRole("switch", { name: /2020\. 2\. 11\. 개정 가산율 적용 신청/ })).toBeVisible();
+    // 2020 개정 미선택이면 §69② 선택 토글은 숨김
+    await expect(page.getByRole("switch", { name: /§69② 적용 안 함/ })).toHaveCount(0);
+
+    await calcAndWaitResult(page);
+    const card = page.getByTestId("installment-schedule-card");
+    await card.getByRole("button", { name: /펼치기/ }).click();
+    await expect(card.getByText(/신청일 현재 가산율을 적용했습니다/)).toBeVisible();
+    // 회차 0~5 → 데이터 6행 + 합계행
+    await expect(page.getByTestId("installment-schedule-table").locator("tbody tr")).toHaveCount(7);
+  });
+
+  test("INST-E2E-5: 2019년 상속 + 2020 개정 적용 신청 ON → 결과 카드가 선택을 반영", async ({ page }) => {
+    test.setTimeout(90_000);
+
+    await page.goto("/calc/inheritance-tax");
+    await fillDateAndVerify(page, { year: "2019", month: "1", day: "15" });
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click(); // → Step1
+    await addLandAsset(page);
+    await gotoStep4(page);
+
+    await page.getByRole("button", { name: /납부 방법/ }).click();
+    await page.getByRole("switch", { name: /연부연납 신청/ }).click();
+    await page.getByRole("switch", { name: /2020\. 2\. 11\. 개정 가산율 적용 신청/ }).click();
+    // 2020 개정 적용 → §69② 적용 안 함 선택지가 열린다
+    await expect(page.getByRole("switch", { name: /§69② 적용 안 함/ })).toBeVisible();
+
+    await calcAndWaitResult(page);
+    const card = page.getByTestId("installment-schedule-card");
+    await card.getByRole("button", { name: /펼치기/ }).click();
+    await expect(card.getByText(/2020\. 2\. 11\. 개정규정 적용을 선택/)).toBeVisible();
+  });
 });
+

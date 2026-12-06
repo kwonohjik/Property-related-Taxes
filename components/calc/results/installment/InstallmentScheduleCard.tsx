@@ -11,16 +11,19 @@
  */
 
 import { useState } from "react";
-import { addMonths, endOfMonth, format, localTodayAsUtc } from "@/lib/tax-engine/utc-date";
+import { addMonths, endOfMonth, format, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-date";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import {
   calcInstallmentSchedule,
+  inheritanceGeneralMaxYears,
   isInstallmentEligible,
   CURRENT_SURCHARGE_RATE,
   type FamilyBusinessInstallmentMode,
+  type SurchargeElections,
 } from "@/lib/tax-engine/credits/installment-payment";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 export interface InstallmentScheduleCardProps {
   result: InheritanceTaxResult;
@@ -35,6 +38,8 @@ export interface InstallmentScheduleCardProps {
   fbMode: FamilyBusinessInstallmentMode;
   /** 미래 회차 가산율(연 %, 문자열) */
   futureRate: string;
+  /** 가산율 적용 방법 부칙 선택권 (상증령 §69 부칙) */
+  surchargeElections?: SurchargeElections;
 }
 
 const cardWrap =
@@ -50,6 +55,7 @@ export function InstallmentScheduleCard({
   familyBusiness,
   fbMode,
   futureRate,
+  surchargeElections,
 }: InstallmentScheduleCardProps) {
   const finalTax = result.finalTax;
   // 기본 접힘 — 다른 섹션(상장주식 평가조서 등)과 통일. 인쇄 시 CSS 자동 펼침.
@@ -57,6 +63,10 @@ export function InstallmentScheduleCard({
 
   // 부적격(2천만원 이하)이면 표시 안 함
   if (!isInstallmentEligible(finalTax)) return null;
+
+  // 상속개시일 — §71② 기간 상한 시기 구분(2022.1.1.). 미입력이면 오늘(신고기한 산정과 같은 기준)
+  const startDate = deathDate ? parseISO(deathDate) : localTodayAsUtc();
+  const generalMaxYears = inheritanceGeneralMaxYears(startDate);
 
   // ── 미신청: 적격 안내 요약만 ──────────────────────────────────────
   if (!enabled) {
@@ -67,7 +77,8 @@ export function InstallmentScheduleCard({
             연부연납 안내 (상증법 §71)
           </h4>
           <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
-            결정세액 2천만원 초과 — 분할납부 신청 가능 (일반 10년 / 가업상속 20년)
+            결정세액 2천만원 초과 — 분할납부 신청 가능 (일반 {generalMaxYears}년
+            {generalMaxYears === 10 && " / 가업상속 20년"})
           </p>
         </div>
         <div className="p-3 text-xs text-gray-600 dark:text-gray-300">
@@ -84,18 +95,18 @@ export function InstallmentScheduleCard({
 
   // 신고기한 = 상속개시일이 속하는 달의 말일부터 6개월(거주자) / 9개월(비거주자, §67④)
   const filingMonths = decedentType === "non_resident" ? 9 : 6;
-  const filingDeadline = deathDate
-    ? addMonths(endOfMonth(new Date(deathDate)), filingMonths)
-    : addMonths(endOfMonth(localTodayAsUtc()), filingMonths);
+  const filingDeadline = addMonths(endOfMonth(startDate), filingMonths);
 
   const fbValue = result.deductionDetail.familyBusinessDetail?.finalValue ?? 0;
   const useFb = familyBusiness && fbValue > 0;
 
   const schedule = calcInstallmentSchedule({
     finalTax,
+    inheritanceStartDate: startDate,
     filingDeadline,
     requestedYears: reqYears,
     futureSurchargeRate: futureRateDecimal,
+    surchargeElections,
     today: new Date(),
     familyBusiness: useFb
       ? {
@@ -106,6 +117,17 @@ export function InstallmentScheduleCard({
         }
       : undefined,
   });
+
+  // 일정표를 만들지 않는 시기(2022.1.1. 전 상속개시 가업상속재산분) — 사유만 안내
+  if (schedule.unsupportedReason) {
+    return (
+      <ToneCard tone="amber" title="연부연납 일정표 (상증법 §71·§72)">
+        <p className="text-xs" data-testid="installment-schedule-unsupported">
+          {schedule.unsupportedReason}
+        </p>
+      </ToneCard>
+    );
+  }
 
   const immediate = schedule.rows
     .filter((r) => r.installmentNo === 0)
@@ -130,7 +152,7 @@ export function InstallmentScheduleCard({
       <div className={open ? "block" : "hidden print:block"}>
       {/* 부제 */}
       <p className="px-4 pt-3 text-xs text-muted-foreground">
-        신고기한 즉납 1회 + 매년 분할납부 — 각 회분 납부일 현재 고시 가산율 적용
+        신고기한 즉납 1회 + 매년 분할납부 — 가산율 적용 방법은 아래 ※ 참고
         {schedule.autoShortened && (
           <span className="ml-1 rounded bg-amber-200 px-1.5 py-0.5 font-medium text-amber-800 dark:bg-amber-800/40 dark:text-amber-200">
             §71② 단서로 {schedule.appliedYears}년 적용(희망 {reqYears}년)
@@ -234,9 +256,8 @@ export function InstallmentScheduleCard({
           <p key={i}>※ {n}</p>
         ))}
         <p>
-          ※ 가산금은 각 회분 납부일 현재 고시 가산율(상증령 §69 → 국기령 §43의3)을
-          적용하며, 미래 회차는 입력 가산율 연 {futureRate}%를 가정합니다. 실제 세액은
-          관할 세무서·세무사 확인을 권장합니다.
+          ※ 가산율은 국기령 §43의3② 이자율(고시 연혁)이며, 미래 회차는 입력 가산율 연{" "}
+          {futureRate}%를 가정합니다. 실제 세액은 관할 세무서·세무사 확인을 권장합니다.
         </p>
       </div>
       </div>
