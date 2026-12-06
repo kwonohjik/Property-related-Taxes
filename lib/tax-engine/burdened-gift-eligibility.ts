@@ -82,7 +82,7 @@ export function assertBurdenedGiftEligible(args: {
     );
   }
 
-  // 초과부담부 검사 — giftValuation = Max(supplementary, mortgage, rental) 직접 산정
+  // 초과부담부 검사 — giftValuation = Max(supplementary, mortgage, rental) 직접 산정 (시가 모드는 rental 제외)
   const lending = info.lendingDepositTotal;
   const mortgageDebt = info.mortgageDebtAmount;
   const assumedDebt = lending + mortgageDebt;
@@ -95,7 +95,10 @@ export function assertBurdenedGiftEligible(args: {
       ? info.marketValueAtTransfer ?? 0
       : info.landStdPriceAtTransfer + giftBuildingStd;
   const mortgageVal = computeMortgageValuation(info);
-  const rentalVal = lending + rentalCap;
+  // 시가 모드는 «시가와 담보평가(§66) 중 큰 값» — 임대평가(§61⑤)는 보충적 평가액과만 비교한다.
+  // 평가 함수 `computeSangjeungbeopValuation`(rentalEligible)·⑧과 같은 규칙. 종전에는 여기만 임대평가를 넣어
+  // 시가 3억·담보평가 2.5억·채무 3.5억·임대평가 5억이면 이 검사를 통과하고 채무비율 3.5억/3억 > 1로 계산됐다.
+  const rentalVal = info.valuationMode === "sangjeungbeop_market" ? 0 : lending + rentalCap;
   const giftValuation = Math.max(supplementary, mortgageVal, rentalVal);
 
   if (giftValuation > 0 && assumedDebt > giftValuation) {
