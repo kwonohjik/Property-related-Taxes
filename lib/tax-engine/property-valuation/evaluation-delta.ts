@@ -18,6 +18,15 @@
  * Design: docs/02-design/features/inheritance-unlisted-stock-valuation-followup.design.md §6-1
  */
 
+import { TaxCalculationError, TaxErrorCode } from "../tax-errors";
+import {
+  evaluatePayablePV,
+  PAYABLE_BEFORE_START_MESSAGE,
+  PAYABLE_NO_DATE_MESSAGE,
+  type PayableInstallment,
+  type PayableValuationMethod,
+} from "../property-valuation-payable";
+
 /**
  * 평가차액 입력 행 (자산 또는 부채 1개 계정과목)
  */
@@ -39,6 +48,15 @@ export interface EvaluationDeltaRow {
    * (`evaluation-delta-holding-link.ts`). 금액 계산에는 쓰지 않는다.
    */
   linkedHoldingId?: string;
+  /**
+   * 부채 행 평가 방식 (상증령 §58② 입회금·보증금 등 채무가액, 2010.2.18.~). 미입력 = `manual`(기존 저장값 호환).
+   * `pv_schedule`·`deemed_5y`면 `evaluationAmount` 입력을 무시하고 `resolveEvaluationDelta`가 도출한다.
+   */
+  valuationMethod?: PayableValuationMethod;
+  /** `pv_schedule` — 연도별 상환금액(원본 + 이자상당액) */
+  payableSchedule?: PayableInstallment[];
+  /** `deemed_5y` — 시설물이용권 입회금·보증금 원본 */
+  payablePrincipal?: number;
   // 차액(evaluationAmount − bookAmount)은 derive — 자동 계산
 }
 
@@ -78,6 +96,30 @@ function withDelta(rows: EvaluationDeltaRow[]): Array<EvaluationDeltaRow & { del
 }
 
 /**
+ * 부채 현가 방식 행의 `evaluationAmount`를 엔진 도출값으로 바꾼 사본 — 합계·반환 행(별지 4쪽·PDF 표 칸) 단일 출처.
+ * 평가기준일이 없거나 2010.2.17. 이전이면: `strict`(엔진 계산)는 throw, 표시는 0(장부가로 대신 채우지 않는다).
+ */
+function withPayablePv(
+  rows: EvaluationDeltaRow[],
+  valuationDate: Date | string | undefined,
+  strict: boolean,
+): EvaluationDeltaRow[] {
+  return rows.map((row) => {
+    if (row.category !== "liability") return row;
+    const out = evaluatePayablePV(row, valuationDate);
+    if (out.status === "manual") return row;
+    if (out.status === "computed") return { ...row, evaluationAmount: out.value };
+    if (strict) {
+      throw new TaxCalculationError(
+        TaxErrorCode.INVALID_INPUT,
+        `부채 평가차액 "${row.accountName}" — ${out.status === "no_date" ? PAYABLE_NO_DATE_MESSAGE : PAYABLE_BEFORE_START_MESSAGE}`,
+      );
+    }
+    return { ...row, evaluationAmount: 0 };
+  });
+}
+
+/**
  * 평가차액 행 단위 입력 → 총액 환산 (3중 패턴)
  *
  * - 행 단위 입력이 있으면(둘 중 하나라도 길이 > 0) 행 단위 우선
@@ -94,9 +136,13 @@ export function resolveEvaluationDelta(input: {
   liabilityDeltaRows?: EvaluationDeltaRow[];
   assetEvaluationDeltaTotal?: number;
   liabilityEvaluationDeltaTotal?: number;
+  /** 평가기준일 — 부채 현가 방식 행(상증령 §58②) 도출용 */
+  valuationDate?: Date | string;
+  /** true(엔진 계산): 현가 방식 행을 도출할 수 없으면 throw. 표시용 호출은 생략(0으로 표시) */
+  strict?: boolean;
 }): EvaluationDeltaResult {
   const assetRowsRaw = input.assetDeltaRows ?? [];
-  const liabilityRowsRaw = input.liabilityDeltaRows ?? [];
+  const liabilityRowsRaw = withPayablePv(input.liabilityDeltaRows ?? [], input.valuationDate, input.strict === true);
   const hasRows = assetRowsRaw.length > 0 || liabilityRowsRaw.length > 0;
 
   if (hasRows) {
@@ -144,11 +190,13 @@ export interface CrossHoldingDeltaSource {
 export function resolveBesshiEvaluationDelta(
   raw: { assetValuationDelta: number; evaluationDeltaRows?: EvaluationDeltaRow[] },
   crossHolding?: readonly CrossHoldingDeltaSource[],
+  valuationDate?: Date | string,
 ): EvaluationDeltaResult {
   const base = resolveEvaluationDelta({
     assetDeltaRows: raw.evaluationDeltaRows?.filter((r) => r.category === "asset"),
     liabilityDeltaRows: raw.evaluationDeltaRows?.filter((r) => r.category === "liability"),
     assetEvaluationDeltaTotal: raw.assetValuationDelta,
+    valuationDate,
   });
   const holdingRows = withDelta(
     (crossHolding ?? []).map((h) => ({
@@ -186,8 +234,8 @@ export function resolveBesshiEvaluationDelta(
  */
 export function withResolvedEvaluationDelta<
   T extends { assetValuationDelta: number; evaluationDeltaRows?: EvaluationDeltaRow[] },
->(raw: T, crossHolding?: readonly CrossHoldingDeltaSource[]): T {
-  const resolved = resolveBesshiEvaluationDelta(raw, crossHolding);
+>(raw: T, crossHolding?: readonly CrossHoldingDeltaSource[], valuationDate?: Date | string): T {
+  const resolved = resolveBesshiEvaluationDelta(raw, crossHolding, valuationDate);
   if (resolved.source === "total" && !crossHolding?.length) return raw;
   return { ...raw, assetValuationDelta: resolved.evaluationDelta };
 }

@@ -23,15 +23,17 @@ export interface Page4ValuationDeltaTableProps {
   raw: UnlistedNetAssetCalculation;
   /** 엔진이 ②에 주입한 10% 초과 보유주식 평가차액 내역 — 자산 행으로 ①·가에 더한다(U-13) */
   crossHolding?: readonly CrossHoldingDeltaSource[];
+  /** 평가기준일 — 부채 현가 방식 행(상증령 §58②) 도출 */
+  evaluationDate?: Date | string;
 }
 
 const TD = "border border-black p-1";
 const TD_AMT = `${TD} text-right font-mono tabular-nums`;
 const TD_DIV = `${TD} border-l-2`; // 자산/부채 블록 구분선
 
-export function Page4ValuationDeltaTable({ raw, crossHolding }: Page4ValuationDeltaTableProps) {
+export function Page4ValuationDeltaTable({ raw, crossHolding, evaluationDate }: Page4ValuationDeltaTableProps) {
   const C5 = BESSHI_P4_SECTION5;
-  const resolved = resolveBesshiEvaluationDelta(raw, crossHolding);
+  const resolved = resolveBesshiEvaluationDelta(raw, crossHolding, evaluationDate);
   const assetRows = resolved.assetRows;
   const liabilityRows = resolved.liabilityRows;
   const isTotalMode = resolved.source === "total";

@@ -424,7 +424,7 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH_DECREE.BOND_OTHER_SECURITIES",
     citation: "상증령 §58",
-    keywords: ["국채ㆍ공채 및 사채", "최종 시세가액", "집합투자증권"],
+    keywords: ["국채ㆍ공채 및 사채", "최종 시세가액", "집합투자증권", "입회금ㆍ보증금 등의 채무가액"],
     keywordMode: "ALL",
   },
   {
