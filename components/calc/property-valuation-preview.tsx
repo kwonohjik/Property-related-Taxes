@@ -10,7 +10,8 @@
 import { computeSecuredClaim } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { computeEffectiveValuation } from "@/lib/calc/estate-item-valuation";
-import { evaluateEstateItem, resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
+import { computeEffectiveValuationMethod } from "@/lib/calc/estate-item-valuation";
+import { evaluateEstateItem } from "@/lib/tax-engine/property-valuation";
 import type { EstateItem, ValuationMethod } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const REAL_ESTATE_CATEGORIES = new Set([
@@ -47,8 +48,8 @@ export function EstimatedValuePreview({
   const net = computeEffectiveValuation(item, valuationDate);
   if (net === 0) return null;
 
-  const method: ValuationMethod =
-    item.category === "deposit" ? "market_value" : resolveValuationMethod(item);
+  // 결과 화면 「재산 평가 내역」과 같은 평가방법 — 엔진 위임(재산 종류·평가기준일 반영). 부분입력이면 null → 줄 숨김
+  const method = computeEffectiveValuationMethod(item, valuationDate);
   // §66·§63② — 담보채권액. 엔진 단일 진실 `computeSecuredClaim`에 위임한다:
   // max(0, mortgageAmount − creditGuaranteeAmount) + leaseDeposit.
   // 종전의 로컬 재계산은 «신용보증기관 보증액 차감»을 빠뜨려, 보증액이 입력되면
@@ -71,12 +72,14 @@ export function EstimatedValuePreview({
 
   return (
     <div className="rounded-md bg-gray-50 dark:bg-gray-800 px-3 py-2 text-xs space-y-1">
-      <div className="flex justify-between text-gray-600 dark:text-gray-400">
-        <span>적용 방법</span>
-        <span className="font-medium text-indigo-700 dark:text-indigo-400">
-          {methodLabel[method]}
-        </span>
-      </div>
+      {method && (
+        <div className="flex justify-between text-gray-600 dark:text-gray-400">
+          <span>적용 방법</span>
+          <span className="font-medium text-indigo-700 dark:text-indigo-400">
+            {methodLabel[method]}
+          </span>
+        </div>
+      )}
       {collateralRaised && (
         <div className="flex justify-between text-gray-600 dark:text-gray-400">
           <span>§66 담보채권액 하한</span>
