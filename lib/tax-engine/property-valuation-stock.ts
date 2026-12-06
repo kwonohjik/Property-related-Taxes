@@ -459,7 +459,7 @@ export function evaluateUnlistedStock(
 
   return {
     estateItemId: item.id,
-    method: "book_value",
+    method: "standard_price", // §63①1호나목 보충적 평가 (장부가액 아님)
     valuatedAmount: totalValue,
     breakdown: [
       {

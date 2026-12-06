@@ -69,7 +69,7 @@ describe("[5-A] evaluateAllEstateItems — V2 입력 자동 평가", () => {
     const results = evaluateAllEstateItems([case6V2Item]);
     expect(results.length).toBe(1);
     expect(results[0].estateItemId).toBe("stock-1");
-    expect(results[0].method).toBe("book_value");
+    expect(results[0].method).toBe("standard_price"); // §63①1호나목 보충적 평가 (종전 book_value=「장부가액」 오표시)
     // 사례 6 anchor: 340,392,000원
     expect(results[0].valuatedAmount).toBe(340_392_000);
   });

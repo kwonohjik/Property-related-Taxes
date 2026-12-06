@@ -333,7 +333,7 @@ describe("비상장주식 총 평가액 — evaluateUnlistedStock", () => {
     const item = makeUnlistedItem(baseData);
     const result = evaluateUnlistedStock(item, false);
     expect(result.valuatedAmount).toBe(147_580_000);
-    expect(result.method).toBe("book_value");
+    expect(result.method).toBe("standard_price"); // §63①1호나목 보충적 평가 (종전 book_value=「장부가액」 오표시)
     expect(result.estateItemId).toBe("u1");
   });
 
