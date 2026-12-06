@@ -1,6 +1,6 @@
 # G-4 입회금·보증금 등 장기 채무의 현재가치 할인 평가 — 계획서
 
-> 상태: **Plan — 사용자 결정 완료 · 자가검토 1회(2026-12-06, §10) · Do 대기** · 작성 2026-12-06
+> 상태: **Do 완료(2026-12-06, §11) — 경로 U 구현** · 자가검토 1회(§10) · 작성 2026-12-06
 > 선행: PR #3990 채권 쪽(n 올림·시기 임계·입회금 5년 간주) — `lib/tax-engine/property-valuation-receivable.ts`
 > 근거 조사: 엔진 시니어·UI 시니어 병렬 초안(2026-12-06) + KoreanLaw 원문 직접 조회
 > 관련 메모리: `project_receivable_textbook_era_n_ceil`
@@ -205,3 +205,31 @@ E2E:
 - Critical 0 · High 2건(F-1·F-2) **정정 반영 완료** · 설계 영향 V-n 잔존 0(V-1·V-2·V-3·V-4·V-8은 범위·문언 확인 성격 — 설계 불변, V-3은 AN-8 경계로 고정).
 - 재검토(blast-radius): 정정이 바꾼 이름(`withDelta`·호출처 6곳·`:361`)을 문서 전체에서 다시 확인 — 새 문제 0.
 - **verdict: clean** → Do 진입 가능(구현 순서 §7, 0단계 리팩터부터).
+
+## 11. Do 결과 (2026-12-06)
+
+### 11-1. 구현
+
+| 지점 | 파일 |
+|---|---|
+| 엔진 | `lib/tax-engine/property-valuation-payable.ts`(신규 — `evaluatePayablePV`·`PAYABLE_DISCOUNT_START`) · `property-valuation-receivable.ts`(할인 루프 `discountInstallments`로 추출, 채권·채무 공용) · `property-valuation/evaluation-delta.ts`(`withPayablePv` — 합계·반환 행 단일 도출, `strict`) · `unlisted-orchestrator.ts`(평가기준일·strict 전달) |
+| 법령 | `VALUATION.PAYABLE_DISCOUNT` · manifest `INH_DECREE.BOND_OTHER_SECURITIES`에 「입회금ㆍ보증금 등의 채무가액」(KoreanLaw MCP 현행 본문 verbatim 확인) |
+| ①⑫⑧ | `EvaluationDeltaRow` 3필드 · `evaluationDeltaRowSchema` 선언 + superRefine · `lib/calc/payable-pv-validate.ts` leaf(⑧ `inheritance-validate-unlisted.ts` 행 루프) |
+| ⑤ | `ValuationDeltaTable` 부채 행 「현재가치 할인」 런처 + 읽기 전용 평가액 + 합계 엔진화(V-9 해소) · `PayablePvDialog` · `components/calc/shared/PvScheduleFields.tsx`(채권 화면과 공유) |
+| ⑦ | `PayablePvBreakdownCard`(평가차액 표 안 ② 합계 아래) · 표시 호출처 6곳 평가기준일 전달(순자산 표·별지 2·4쪽·PDF 2곳·엔진) |
+
+### 11-2. 계획과 다르게 한 것
+
+- `payableDiscountRateOverride` 미구현 — 입력 화면이 없으면 쓰이지 않는 필드라 뺐다(할인율은 평가기준일 자동).
+- 방식 라디오는 행이 아니라 **모달 안**에 둔다. 행에는 평가액 칸 직전에 런처와 방식 표시만(5열 compact grid 유지).
+- 산출근거 카드는 순자산 표 아래가 아니라 **평가차액 표 ② 합계 아래** — 입력한 자리에서 바로 보인다.
+- G4-E4(상속 마법사 request body) 미작성 — 계산까지 가려면 정식평가 전체 입력이 필요하다. 대신 AN-10(⑫ round-trip 보존)으로 strip 0을 고정. ④는 항목을 통째 전달(변경 없음).
+- `npm run verify:legal` 미실행 — 집 회선 law.go.kr 차단. 키워드는 KoreanLaw MCP 현행 본문으로 대조.
+
+### 11-3. 검증
+
+- anchor: `__tests__/tax-engine/property-valuation/payable-58-2.test.ts`(AN-1~8) · `__tests__/calc/payable-pv-58-2-sync.anchor.test.tsx`(AN-9·AN-10·⑧↔⑫ 격자 7행).
+- mutation P-1~P-5 전부 지정 anchor가 실패(P-1 5건 · P-2 4건 · P-3 4건 · P-4 1건 · P-5 5건).
+- E2E `e2e/payable-pv-58-2.spec.ts` G4-E1~E3 + `receivable-valuation.spec.ts` 4건(PvScheduleFields 추출 회귀) 7/7.
+- 회귀 vitest(property-valuation·inheritance·components·lib·calc·api) 41,563 통과.
+

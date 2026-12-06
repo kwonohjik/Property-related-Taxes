@@ -81,6 +81,36 @@ export function receivablePV(amount: number, base: number, step: number, n: numb
   return Number(r * 2n >= den ? q + 1n : q); // round-half-up
 }
 
+/** 할인 1회분 — 날짜(YYYY-MM-DD)·금액·연수 n·현가 */
+export interface DiscountedInstallment {
+  dateISO: string;
+  amount: number;
+  n: number;
+  pv: number;
+}
+
+/**
+ * 연도별 금액 Σ 금액 ÷ (1+적정할인율)ⁿ — 채권(§18의2②1호)·입회금·보증금 등 채무(영 §58② 2010.2.18.~) 공용 루프.
+ * n = `receivableYearIndex`(올림), 현가 = `receivablePV`(round-half-up). 평가기준일이 없으면 n=0.
+ */
+export function discountInstallments(
+  schedule: ReadonlyArray<{ date: Date | string; amount: number }>,
+  valuationDate: Date | null,
+  rate: { numer: number; denom: number },
+): { lines: DiscountedInstallment[]; total: number } {
+  const base = rate.denom; // (1+r) 분모 = 1000
+  const step = rate.denom + rate.numer; // (1+r) 분자 = 1080
+  const lines: DiscountedInstallment[] = [];
+  let total = 0;
+  for (const s of schedule) {
+    const n = valuationDate ? receivableYearIndex(s.date, valuationDate) : 0;
+    const pv = receivablePV(s.amount, base, step, n);
+    total += pv;
+    lines.push({ dateISO: asDate(s.date).toISOString().slice(0, 10), amount: s.amount, n, pv });
+  }
+  return { lines, total };
+}
+
 /**
  * 채권가액 평가 (§58②). simple(원본+미수이자) / discounted(연도별 현가할인) 분기.
  * 평가기준일은 lib/calc에서 receivableValuationDate로 주입(엔진 dispatch가 평가기준일 미수신).
@@ -122,25 +152,22 @@ export function evaluateReceivable(item: EstateItem): PropertyValuationResult {
     const rate =
       item.receivableDiscountRateOverride ??
       (valISO ? resolveReceivableDiscountRate(valISO) : { numer: 80, denom: 1000 }); // 평가기준일 미주입 시 현행 8% (UI는 항상 주입)
-    const base = rate.denom; // (1+r) 분모 = 1000
-    const step = rate.denom + rate.numer; // (1+r) 분자 = 1080
     const valDate = item.receivableValuationDate
       ? asDate(item.receivableValuationDate)
       : null;
 
-    const lines: CalculationStep[] = [];
-    let total = 0;
-    for (const s of schedule) {
-      const n = valDate ? receivableYearIndex(s.recoverDate, valDate) : 0;
-      const pv = receivablePV(s.amount, base, step, n);
-      total += pv;
-      const ratePct = (rate.numer * 100) / rate.denom;
-      lines.push({
-        label: `${deemed ? "회수기간 미정 입회금·보증금(5년 간주) " : ""}${asDate(s.recoverDate).toISOString().slice(0, 10)} 회수 ${s.amount.toLocaleString()} ÷ (1+${ratePct}%)^${n}`,
-        amount: pv,
-        lawRef: VALUATION.RECEIVABLE_DISCOUNT,
-      });
-    }
+    const discounted = discountInstallments(
+      schedule.map((s) => ({ date: s.recoverDate, amount: s.amount })),
+      valDate,
+      rate,
+    );
+    const total = discounted.total;
+    const ratePct = (rate.numer * 100) / rate.denom;
+    const lines: CalculationStep[] = discounted.lines.map((l) => ({
+      label: `${deemed ? "회수기간 미정 입회금·보증금(5년 간주) " : ""}${l.dateISO} 회수 ${l.amount.toLocaleString()} ÷ (1+${ratePct}%)^${l.n}`,
+      amount: l.pv,
+      lawRef: VALUATION.RECEIVABLE_DISCOUNT,
+    }));
     return {
       estateItemId: item.id,
       method: "standard_price",

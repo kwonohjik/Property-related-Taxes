@@ -23,6 +23,11 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { resolveEvaluationDelta } from "@/lib/tax-engine/property-valuation/evaluation-delta";
+import { isPayablePvMethod } from "@/lib/tax-engine/property-valuation-payable";
+import { Button } from "@/components/ui/button";
+import { PayablePvDialog } from "./PayablePvDialog";
+import { PayablePvBreakdownCard } from "./PayablePvBreakdownCard";
 import type { OtherUnlistedHolding } from "@/lib/tax-engine/property-valuation/other-unlisted-holdings";
 import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
@@ -67,7 +72,14 @@ export interface ValuationDeltaTableProps {
    * 그 섹션은 이 표 아래에 있다(보유주식 반영이 ②·순자산가액을 입력으로 쓰는 계산 순서 — unlisted-orchestrator STEP 6).
    */
   holdingSectionId?: string;
+  /** 평가기준일(입력 → 상속개시일·증여일) — 부채 현가 방식 행(상증령 §58②) 평가액 도출 */
+  evaluationDate?: Date | string;
 }
+
+const PAYABLE_METHOD_LABEL = {
+  pv_schedule: "장기 현가할인",
+  deemed_5y: "5년 간주 현가할인",
+} as const;
 
 function makeNewRow(category: "asset" | "liability"): EvaluationDeltaRow {
   return {
@@ -92,7 +104,9 @@ export function ValuationDeltaTable({
   crossHoldingInjectionNames = [],
   otherUnlistedHoldings = [],
   holdingSectionId,
+  evaluationDate,
 }: ValuationDeltaTableProps) {
+  const [pvDialogRowId, setPvDialogRowId] = useState<string | null>(null);
   // 행 단위 입력 모드 — derived from rows.length > 0
   // 사용자가 명시적으로 OFF 시 행이 보존되어 있어도 fallback 모드로 (DM3 정정)
   const hasRows = evaluationDeltaRows.length > 0;
@@ -113,15 +127,16 @@ export function ValuationDeltaTable({
     [evaluationDeltaRows],
   );
 
-  const assetTotal = useMemo(
-    () => assetRows.reduce((s, r) => s + (r.evaluationAmount - r.bookAmount), 0),
-    [assetRows],
+  // 합계·부채 현가 방식 행 평가액 = 엔진 resolveEvaluationDelta 단일 출처(별지·PDF·엔진과 같은 값)
+  const resolved = useMemo(
+    () => resolveEvaluationDelta({ assetDeltaRows: assetRows, liabilityDeltaRows: liabilityRows, valuationDate: evaluationDate }),
+    [assetRows, liabilityRows, evaluationDate],
   );
-  const liabilityTotal = useMemo(
-    () => liabilityRows.reduce((s, r) => s + (r.evaluationAmount - r.bookAmount), 0),
-    [liabilityRows],
-  );
-  const evaluationDelta = assetTotal - liabilityTotal;
+  const assetTotal = resolved.assetDelta;
+  const liabilityTotal = resolved.liabilityDelta;
+  const evaluationDelta = resolved.evaluationDelta;
+  const derivedLiabilityAmount = new Map(resolved.liabilityRows.map((r) => [r.rowId, r.evaluationAmount]));
+  const pvDialogRow = liabilityRows.find((r) => r.rowId === pvDialogRowId);
 
   // 보유주식 연결 — 렌더 중 계산(저장값은 지우지 않는다: 삭제된 보유주식 id는 「연결 안 함」으로 보일 뿐)
   const injectionTargetIds = new Set(selectCrossHoldingInjectionTargets(otherUnlistedHoldings).map((h) => h.rowId));
@@ -375,11 +390,31 @@ export function ValuationDeltaTable({
             )}
 
             {liabilityRows.map((row) => {
-              const delta = row.evaluationAmount - row.bookAmount;
+              const isPv = isPayablePvMethod(row.valuationMethod);
+              const evaluationAmount = derivedLiabilityAmount.get(row.rowId) ?? row.evaluationAmount;
+              const delta = evaluationAmount - row.bookAmount;
               return (
+                <div key={row.rowId} className="py-0.5 space-y-0.5">
+                {/* 평가액 방식(상증령 §58②) — 평가액 칸 직전 */}
+                <div className="flex items-center justify-end gap-1.5">
+                  {isPv && (
+                    <span className="text-micro text-amber-800 dark:text-amber-200">
+                      {PAYABLE_METHOD_LABEL[row.valuationMethod as keyof typeof PAYABLE_METHOD_LABEL]} — 평가액 자동 계산
+                    </span>
+                  )}
+                  <Button
+                    type="button"
+                    variant="modalLauncher"
+                    size="xs"
+                    onClick={() => setPvDialogRowId(row.rowId)}
+                    data-testid={`payable-pv-open-${row.rowId}`}
+                    title="입회금·보증금 등 장기 채무의 현재가치 할인 (상증령 §58②)"
+                  >
+                    현재가치 할인
+                  </Button>
+                </div>
                 <div
-                  key={row.rowId}
-                  className="grid grid-cols-[1fr_1fr_1fr_5rem_auto] items-center gap-1.5 py-0.5"
+                  className="grid grid-cols-[1fr_1fr_1fr_5rem_auto] items-center gap-1.5"
                 >
                   <input
                     type="text"
@@ -388,6 +423,15 @@ export function ValuationDeltaTable({
                     placeholder="계정과목"
                     className="text-caption border border-rose-300 rounded px-1.5 py-0.5"
                   />
+                  {isPv ? (
+                    <div
+                      className="text-caption font-mono tabular-nums text-right rounded border border-amber-300 bg-amber-50 px-1.5 py-1 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+                      data-testid={`payable-derived-${row.rowId}`}
+                      aria-label="평가액 (자동 계산)"
+                    >
+                      {evaluationAmount.toLocaleString()}
+                    </div>
+                  ) : (
                   <CurrencyInput
                     label="평가액"
                     value={String(row.evaluationAmount || "")}
@@ -397,6 +441,7 @@ export function ValuationDeltaTable({
                     placeholder="상증법"
                     hideUnit
                   />
+                  )}
                   <CurrencyInput
                     label="장부"
                     value={String(row.bookAmount || "")}
@@ -422,6 +467,7 @@ export function ValuationDeltaTable({
                     ×
                   </button>
                 </div>
+                </div>
               );
             })}
 
@@ -430,6 +476,8 @@ export function ValuationDeltaTable({
               <span className="font-mono tabular-nums">{liabilityTotal.toLocaleString()}</span>
             </div>
           </div>
+
+          <PayablePvBreakdownCard liabilityRows={liabilityRows} evaluationDate={evaluationDate} />
 
           {/* 평가차액 (자산 − 부채) */}
           <div className="rounded border-2 border-emerald-400 bg-emerald-100/80 p-3 flex justify-between items-center dark:bg-emerald-900/40">
@@ -479,6 +527,16 @@ export function ValuationDeltaTable({
             />
           )}
         </div>
+      )}
+
+      {pvDialogRow && (
+        <PayablePvDialog
+          open
+          onOpenChange={(o) => !o && setPvDialogRowId(null)}
+          row={pvDialogRow}
+          evaluationDate={evaluationDate}
+          onChange={(patch) => updateRow(pvDialogRow.rowId, patch)}
+        />
       )}
 
       {/* 행 폐기 확인 — 형제 토글 3개와 동일 관례 (memory feedback_dialog_data_discard_confirm) */}

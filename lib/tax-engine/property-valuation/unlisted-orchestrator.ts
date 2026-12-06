@@ -279,6 +279,8 @@ export function evaluateUnlistedStockV2(
       (r) => r.category === "liability",
     ),
     assetEvaluationDeltaTotal: input.netAssetValueRaw.assetValuationDelta,
+    valuationDate: toOptionalDate(input.evaluationDate) ?? input.evaluationDate,
+    strict: true, // 부채 현가 방식(상증령 §58②) 행을 도출할 수 없으면 계산을 막는다
   });
   // PR-Q (C2 자산반영): 10% 초과 다른 비상장주식(상호출자 포함) 평가 → ②평가차액 주입.
   //   bsTotalAssets는 보유주식을 장부가로 포함 → 주입액 = Σ(Max(장부,보충적) − 장부) (uplift만).
