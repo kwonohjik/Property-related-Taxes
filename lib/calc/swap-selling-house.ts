@@ -13,6 +13,8 @@
 import { deriveHouseRegionFromCode } from "./house-region";
 import { effectiveSellingTaxIncentiveRental } from "./tax-incentive-rental-scope";
 import { effectiveSellingUrbanLife, sellingUrbanLifeAsked } from "./tax-incentive-rental-scope";
+import { rentalUnitsToRosterRows } from "./rental-units-to-roster-rows";
+import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import {
   createInitialOneHouseJudgmentForm,
@@ -303,6 +305,24 @@ export interface SwapSellingHouseResult {
   form: OneHouseJudgmentFormData;
   /** 값이 있었는데 옮기지 못해 비운 입력의 묶음 이름(중복 없음) */
   cleared: string[];
+  /**
+   * MHS2612-MS-12 — 비운 것이 아니라 **다른 칸으로 옮긴 것**의 고지문(카드 임대 호 → 보유 주택 목록). 없으면 키 자체가 없다.
+   * `cleared`와 섞지 않는다 — 화면이 「옮길 칸이 없어 비운 입력」 줄에 이 문장을 넣으면 사실과 반대가 된다.
+   */
+  notices?: string[];
+}
+
+/**
+ * MHS2612-MS-12 (P-05-f) — §155⑳ 카드(`assets[0].rentalHousingException`)의 임대 호를 명부 행으로 옮겨야 하는가.
+ * 엔진이 카드 호를 중과 주택 집합에 더하는 조건의 클라이언트 쪽 짝이다(`cardRentalSurchargeHouses` R2·R4 — 시나리오 A · 미등기 아님 · 카드 ≥ 1호 ·
+ * 명부에 「장기임대」 표시 행이 없음: `rosterCountsRentalUnits`). 표시 행이 있으면 엔진이 카드 호를 더하지 않으므로 옮기면 이중 계상이다(x-1·x-6).
+ * 시나리오 B는 성립이면 더하지 않고 불성립이면 더해 어느 쪽인지 클라이언트가 가를 수 없어 옮기지 않는다(전환 전 행 판정은 엔진 몫).
+ */
+function cardRentalUnitsToMove(form: OneHouseJudgmentFormData, prevAsset: AssetForm): AssetForm["rentalHousingException"]["rentalUnits"] {
+  const rh = prevAsset.rentalHousingException;
+  if (rh?.applyException !== true || rh.scenario !== "A" || prevAsset.assetKind !== "housing") return [];
+  if (form.isUnregistered || form.houses.some((h) => h.isLongTermRental)) return [];
+  return rh.rentalUnits ?? [];
 }
 
 export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string): SwapSellingHouseResult {
@@ -325,6 +345,9 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   if (se?.isTaxSpecialExemption) cleared.add("조세특례제한법 감면 중과 배제 선언");
   if (se?.saleDepositReceived || se?.saleContractDate) cleared.add("공고 전 매매계약(11호)");
   // ③ 옛 양도 주택 자산에서 행으로 옮기지 못한 칸
+  // 🔴 `rentalHousingException`은 아래 처분 표(`ROW_FIELD_DISPOSITION`·`SELLING_EXCLUSION_DISPOSITION`) 밖의 자산 칸이다 — 컴파일 가드가 잡지 않는다.
+  //    임대 호는 `cardRentalUnitsToMove`가 명부 행으로 옮기고(MHS2612-MS-12), 나머지 카드 사실은 아래 ③이 「그 밖의 입력」으로 고지한다.
+  //    P-08-a가 이 대응을 전환 대응표 parity anchor로 옮길 수 있다(00-main S-12).
   const carriedAssetKeys = new Set<string>([
     "assetId", "assetLabel", "assetKind", "acquisitionCause", "acquisitionDate", "landAcquisitionDate", "standardPriceAtTransfer", "regionCode",
     "regionInDesignatedDistrict", "addressPnu", ...ADDRESS_KEYS, "inheritanceDate", "nonHeirBequest",
@@ -344,6 +367,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   }
 
   const nextExclusion = exclusionFromRow(row);
+  const movedRentalRows = rentalUnitsToRosterRows(cardRentalUnitsToMove(form, prevAsset));
   // store `updateFormData`는 얕은 병합이다 — 새 폼에 키가 없으면 옛 값(예: `gracePeriod`)이 남으므로 옛 키를 전부 명시한다.
   const unset = Object.fromEntries(Object.keys(form).map((k) => [k, undefined]));
   return {
@@ -352,9 +376,16 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
       ...initial,
       ...pick(form, KEEP_FORM_KEYS),
       assets: [assetFromRow(row, prevAsset, initial.assets[0])],
-      houses: form.houses.map((h) => (h.id === houseId ? rowFromSelling(prevAsset, se, row.id) : h)),
+      houses: [...form.houses.map((h) => (h.id === houseId ? rowFromSelling(prevAsset, se, row.id) : h)), ...movedRentalRows],
       sellingHouseExclusion: Object.keys(nextExclusion).length > 0 ? nextExclusion : undefined,
     },
     cleared: [...cleared],
+    ...(movedRentalRows.length > 0
+      ? {
+          notices: [
+            `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 카드의 임대주택 ${movedRentalRows.length}호를 보유 주택 목록의 「장기임대 등록주택」으로 옮겼습니다. 취득일·임대 기간(개시일·종료일)·임대 유형(가~자목) 등 카드에 없던 빈 칸을 채우세요 — 취득일이 비면 주택 수에 들어가지 않습니다.`,
+          ],
+        }
+      : {}),
   };
 }

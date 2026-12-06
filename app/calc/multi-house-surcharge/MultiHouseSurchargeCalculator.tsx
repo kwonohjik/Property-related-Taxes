@@ -77,6 +77,8 @@ export default function MultiHouseSurchargeCalculator() {
    */
   const [pendingSwapId, setPendingSwapId] = useState<string | null>(null);
   const [swapNotice, setSwapNotice] = useState<string[] | null>(null);
+  // MHS2612-MS-12 — 비운 것이 아니라 옮긴 것의 고지문(카드 임대 호 → 보유 주택 목록)
+  const [swapMoved, setSwapMoved] = useState<string[]>([]);
 
   /** 다른 의뢰인이 만든 결과는 쓰지 않는다 — store 구독이 놓친 경로를 막는 표시 단계 방어(1주택 메뉴 S13-3과 같다). */
   const result = storeResult !== null && resultClientId !== activeClientId ? null : storeResult;
@@ -136,9 +138,10 @@ export default function MultiHouseSurchargeCalculator() {
    */
   const handleConfirmSwap = useCallback(() => {
     if (!pendingSwapId) return;
-    const { form: next, cleared } = swapSellingHouse(formData, pendingSwapId);
+    const { form: next, cleared, notices } = swapSellingHouse(formData, pendingSwapId);
     updateFormData(next);
     setSwapNotice(cleared);
+    setSwapMoved(notices ?? []);
     setError(null);
     setStep(SELLING_STEP);
     window.scrollTo({ top: 0, behavior: "smooth" });
@@ -290,6 +293,11 @@ export default function MultiHouseSurchargeCalculator() {
                   옮길 칸이 없어 비운 입력: {swapNotice.join(" · ")}
                 </p>
               )}
+              {swapMoved.map((m) => (
+                <p key={m} className="text-sm leading-relaxed" data-testid="surcharge-swap-rental-moved">
+                  {m}
+                </p>
+              ))}
             </ToneCard>
           </div>
         )}
