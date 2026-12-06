@@ -19,6 +19,7 @@ import {
   resolveAcceptanceEra,
 } from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import type { FormState, FormSet } from "./shared";
 
 /** 하락 사유 토글 설명 — 신청일 시기별 3호 문언 */
@@ -30,9 +31,9 @@ function declineReasonDescription(applicationDate: string): string {
     case "pre2003":
       return "2002. 12. 31. 이전 신청분은 하락해도 평가기준일 가액으로 수납합니다(하락 재평가 규정 시행 전).";
     case "rate50":
-      return "2020. 2. 10. 이전 신청분 — 발행 법인이 주요 재산을 처분하는 등 상속인의 부실 경영으로 하락한 경우.";
+      return "2020. 2. 10. 이전 신청분 — 발행 법인이 주요 재산을 처분하는 등 상속인의 부실 경영으로 하락한 경우. 부실 경영 여부와 관계없이 주요 재산 처분·사업부 양도·폐지로 판단하고, 자산·업종 변동 없이 시세만 떨어진 경우는 해당하지 않습니다(국세청 서일46014-10196).";
     case "rate30":
-      return "2020. 2. 11. 이후 신청분 — 정당한 사유 없이 발행 회사의 합병·분할, 주요 재산 처분, 배당금 증가(직전 사업연도 대비) 등으로 하락한 경우.";
+      return `2020. 2. 11. 이후 신청분 — 정당한 사유 없이 발행 회사의 합병·분할, 주요 재산 처분, 배당금 증가(직전 사업연도 대비) 등으로 하락한 경우. 시세만 떨어진 경우는 해당하지 않으며, 사유가 생기면 물납허가 전에 수납가액 재평가를 신청해야 합니다(${TAX_CREDIT.PAYMENT_IN_KIND_REVALUATION_REQUEST}).`;
   }
 }
 

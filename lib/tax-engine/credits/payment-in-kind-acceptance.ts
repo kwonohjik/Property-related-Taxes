@@ -19,6 +19,7 @@
  */
 import { safeMultiplyThenDivide } from "../tax-utils";
 import { classifyForPaymentInKind } from "./payment-in-kind";
+import { TAX_CREDIT } from "../legal-codes";
 import type { EstateItem } from "../types/inheritance-gift.types";
 import type {
   PaymentInKindAcceptanceEra,
@@ -91,7 +92,7 @@ export function calcSecuritiesAcceptance(
       acceptanceTotalValue = noticeTotalValue + shortfallAddition;
       if (otherEstateValue > 0) {
         warnings.push(
-          "다른 상속재산을 합산해도 모자라 그 모자란 세액만 가산했습니다. 「해당 미달하는 세액」을 유가증권 전체평가액 기준 미달분으로 보는지(다른 재산을 빼지 않는지)는 확인 필요합니다.",
+          `다른 상속재산을 합산하고도 모자란 금액만 가산했습니다 — ${TAX_CREDIT.PAYMENT_IN_KIND_ACCEPTANCE} 후단 「다른 재산의 가액을 합산하더라도 … 미달하는 경우에는 해당 미달하는 세액」. 상속인이 고유재산으로 내야 하던 부족분을 없애려는 개정 취지와 같은 금액입니다.`,
         );
       }
     }
@@ -110,7 +111,7 @@ export function calcSecuritiesAcceptance(
     warnings.push(
       sharesToPay >= shares
         ? "이 종목을 전부 물납해도 물납신청세액이 남습니다 — 남는 세액은 이 종목으로 낼 수 없습니다."
-        : "주식은 1주 단위라 1주 미만은 계산하지 않았습니다 — 남는 세액을 어떻게 낼지(금전 납부 등)는 관할 세무서 확인이 필요합니다.",
+        : "주식은 1주 단위라 1주 미만은 버렸습니다 — 남는 세액은 금전 등으로 냅니다. 1주를 더 물납하면 세액을 넘는 부분은 포기·국가 증여 조건이라 돌려받거나 다른 세금에 충당할 수 없습니다(국세청 재재산46014-151·징세46101-180).",
     );
   }
 
