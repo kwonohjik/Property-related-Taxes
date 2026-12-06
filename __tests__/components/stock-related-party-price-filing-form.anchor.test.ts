@@ -26,7 +26,7 @@ const BASE = {
 const calc = (o: object) => calculateStockTransferTax({ ...BASE, ...o } as never) as unknown as StockTransferResult;
 const rowsOf = (r: StockTransferResult) => buildRows(r, deriveColumns(r, undefined).columns);
 const B = { rpSaleCounterparty: "unrelated", rpSaleMarketValue: 100_000_000, rpSaleJustifiableReason: "none" };
-const C = { transferTotalPrice: 800_000_000, rpAcqCounterparty: "related_person", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" };
+const C = { transferTotalPrice: 800_000_000, rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" };
 
 describe("별지 제84호 부기 행 07-3 · 11-3", () => {
   it("조정 없음 — 부기 행이 없다(기존 표 그대로)", () => {

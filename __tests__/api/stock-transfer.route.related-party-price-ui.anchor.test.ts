@@ -65,10 +65,10 @@ function form(o: Partial<StockTransferFormData> = {}): StockTransferFormData {
 const X: Partial<StockTransferFormData> = { transferRelatedKind: "related_corp", transferMarketValue: "300000000", transferCorpDisposition: "yes" };
 const Y: Partial<StockTransferFormData> = { transferTotalPrice: "1000000000", transferRelatedKind: "related_person", transferMarketValue: "500000000" };
 const B: Partial<StockTransferFormData> = { transferRelatedKind: "unrelated", transferMarketValue: "100000000", transferJustifiableReason: "none" };
-const C: Partial<StockTransferFormData> = { transferTotalPrice: "800000000", acqRelatedKind: "related_person", acqMarketValue: "500000000", acqGiftTaxed: "yes" };
+const C: Partial<StockTransferFormData> = { transferTotalPrice: "800000000", acqRelatedKind: "related_person", acqWholeSold: "yes", acqMarketValue: "500000000", acqGiftTaxed: "yes" };
 const D: Partial<StockTransferFormData> = {
   transferTotalPrice: "800000000",
-  acqRelatedKind: "unrelated",
+  acqRelatedKind: "unrelated", acqWholeSold: "yes",
   acqMarketValue: "500000000",
   acqJustifiableReason: "none",
   acqGiftTaxed: "yes",

@@ -77,7 +77,7 @@ const sub = (amount: number, targetShares = 10_000, provision = "s41_3_5") => ({
 /** §35 저가양수 자동 가산(매매 · 장외 · 과세받음) — 시가 1,000,000,000, 대가 190,000,000 → 가산 510,000,000 */
 const AUTO_S35 = {
   acquisitionCause: "purchase",
-  rpAcqCounterparty: "related_person",
+  rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes",
   rpAcqVenue: "otc",
   rpAcqMarketValue: 1_000_000_000,
   rpAcqGiftTaxed: "yes",

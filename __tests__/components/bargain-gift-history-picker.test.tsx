@@ -281,6 +281,9 @@ describe("주식 양도세 카드", () => {
     fireEvent.click(screen.getByTestId("bg-history-item-c"));
     await screen.findByTestId("bg-history-purchase-badge");
     expect(screen.getByLabelText(/특수관계인\(개인\)/)).toBeChecked();
+    // 전량 양도 여부는 이력에 없는 사실 — 채우지 않고, 답하기 전에는 시가 칸을 열지 않는다(상증법 §43② 거래 단위)
+    expect(screen.queryByTestId("rp-purchase-market-value")).toBeNull();
+    fireEvent.click(screen.getByRole("radio", { name: /예 — 모두 양도/ }));
     expect((screen.getByTestId("rp-purchase-market-value") as HTMLInputElement).value).toContain("500,000,000");
   });
 

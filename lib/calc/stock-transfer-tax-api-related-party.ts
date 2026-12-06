@@ -33,6 +33,15 @@ export function stockAsksAcqTradeVenue(form: StockTransferFormData): boolean {
   return isListedStockMarketType(form.marketType) && kind !== "none" && kind !== "related_corp";
 }
 
+/**
+ * 취득 상대방이 상증법 §35 경로(특수관계인·특수관계 없는 개인·법인)인가 — «이 거래로 취득한 주식을 모두 양도»를 묻는 조건(⑤ 노출 · ④ 전송이 같은 술어).
+ * 특수관계법인(영 §163⑩2호)은 묻지 않는다 — 숨은 값은 ④가 싣지 않고 ⑫·엔진도 무시한다.
+ */
+export function stockAsksAcqWholeSold(form: StockTransferFormData): boolean {
+  const kind = form.acqRelatedKind || "none";
+  return kind !== "none" && kind !== "related_corp";
+}
+
 /** 폼 수준 노출 범위 — body 구조 판정(`stockRelatedParty*StructureIssue`)과 별개의 «섹션을 아예 그리는가» 기준 */
 export function stockRelatedPartyFormScope(form: StockTransferFormData): StockRelatedPartyFormScope {
   if (form.marketType === "foreign_stock" || form.marketType === "exit_tax" || form.marketType === "") return "hidden";
@@ -63,6 +72,8 @@ export function appendRelatedPartyBody(body: Record<string, unknown>, form: Stoc
     body.rpAcqCounterparty = acqKind;
     // 취득 거래 장소 — 상장 3시장만. 미선택(빈 문자열)은 싣지 않는다 → ⑧·⑫가 «선택하세요»로 막는다(자동 채움 없음)
     if (stockAsksAcqTradeVenue(form) && form.acqTradeVenue) body.rpAcqVenue = form.acqTradeVenue;
+    // 전량 양도 여부 — 상증법 §35 경로(특수관계법인 제외)만. 미선택은 싣지 않는다 → ⑧·⑫가 «선택하세요»로 막는다(자동 채움 없음)
+    if (stockAsksAcqWholeSold(form) && form.acqWholeSold) body.rpAcqWholeSold = form.acqWholeSold;
     const marketValue = parseIntOrUndef(form.acqMarketValue ?? "");
     if (marketValue !== undefined) body.rpAcqMarketValue = marketValue;
     if (isUnrelatedCounterparty(acqKind) && form.acqJustifiableReason) body.rpAcqJustifiableReason = form.acqJustifiableReason;

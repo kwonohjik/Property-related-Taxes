@@ -53,7 +53,7 @@ function form(o: Partial<StockTransferFormData> = {}): StockTransferFormData {
   };
 }
 /** 교재 C — 조부 저가양수 */
-const C: Partial<StockTransferFormData> = { acqRelatedKind: "related_person", acqMarketValue: "500000000", acqGiftTaxed: "yes" };
+const C: Partial<StockTransferFormData> = { acqRelatedKind: "related_person", acqWholeSold: "yes", acqMarketValue: "500000000", acqGiftTaxed: "yes" };
 
 const rpFields = (errs: { field: string; severity: string }[]) =>
   [...new Set(errs.filter((e) => e.severity === "error" && e.field.startsWith("rp")).map((e) => e.field))].sort();

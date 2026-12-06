@@ -57,13 +57,13 @@ const X: Partial<StockTransferFormData> = { transferRelatedKind: "related_corp",
 const Y: Partial<StockTransferFormData> = { transferTotalPrice: "1000000000", transferRelatedKind: "related_person", transferMarketValue: "500000000" };
 const C: Partial<StockTransferFormData> = {
   transferTotalPrice: "800000000",
-  acqRelatedKind: "related_person",
+  acqRelatedKind: "related_person", acqWholeSold: "yes",
   acqMarketValue: "500000000",
   acqGiftTaxed: "yes",
 };
 const D: Partial<StockTransferFormData> = {
   transferTotalPrice: "800000000",
-  acqRelatedKind: "unrelated",
+  acqRelatedKind: "unrelated", acqWholeSold: "yes",
   acqMarketValue: "500000000",
   acqJustifiableReason: "none",
   acqGiftTaxed: "yes",
@@ -91,7 +91,7 @@ describe("A. ② initial · ③ normalize — 3중 패턴 (상대방 none, 3-sta
     expect(normalizeStockFormData({})).toMatchObject(STOCK_RELATED_PARTY_DEFAULTS);
   });
   it("A-3 오염된 값 → 기본값, 정상 값은 보존", () => {
-    const n = normalizeStockFormData({ transferRelatedKind: "bogus", acqRelatedKind: "unrelated", transferJustifiableReason: 3, acqGiftTaxed: "yes", transferMarketValue: 7 });
+    const n = normalizeStockFormData({ transferRelatedKind: "bogus", acqRelatedKind: "unrelated", acqWholeSold: "yes", transferJustifiableReason: 3, acqGiftTaxed: "yes", transferMarketValue: 7 });
     expect(n.transferRelatedKind).toBe("none");
     expect(n.acqRelatedKind).toBe("unrelated");
     expect(n.transferJustifiableReason).toBe("");
@@ -125,9 +125,9 @@ describe("B. ④ body — 노출 범위 안에서 상대방을 고른 쪽만 싣
     expect(rpKeys(body)).toEqual(["rpSaleCounterparty", "rpSaleJustifiableReason", "rpSaleMarketValue"].sort());
   });
   it("B-3 교재 C·D — 취득측 키(증여세 과세·정당한 사유)", () => {
-    expect(buildStockTransferApiBody(form(C))).toMatchObject({ rpAcqCounterparty: "related_person", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" });
+    expect(buildStockTransferApiBody(form(C))).toMatchObject({ rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" });
     expect(rpKeys(buildStockTransferApiBody(form(C)))).toEqual(["rpAcqCounterparty", "rpAcqGiftTaxed", "rpAcqMarketValue"].sort());
-    expect(buildStockTransferApiBody(form(D))).toMatchObject({ rpAcqCounterparty: "unrelated", rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" });
+    expect(buildStockTransferApiBody(form(D))).toMatchObject({ rpAcqCounterparty: "unrelated", rpAcqWholeSold: "yes", rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" });
   });
   it("B-4 교재 X — 소득처분 유무, 취득측 소득처분 금액은 «있음»일 때만", () => {
     expect(buildStockTransferApiBody(form(X))).toMatchObject({ rpSaleCounterparty: "related_corp", rpSaleCorpDisposition: "yes", rpSaleMarketValue: 300_000_000 });
@@ -148,7 +148,7 @@ describe("B. ④ body — 노출 범위 안에서 상대방을 고른 쪽만 싣
   });
   it("B-3b 취득측 특수관계 없는 법인 — 정당한 사유 + 증여세 과세 여부(개인과 같다) · 특수관계법인은 시가 없이도 처분금액을 싣는다", () => {
     expect(buildStockTransferApiBody(form({ ...D, acqRelatedKind: "unrelated_corp" }))).toMatchObject({
-      rpAcqCounterparty: "unrelated_corp", rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes",
+      rpAcqCounterparty: "unrelated_corp", rpAcqWholeSold: "yes", rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes",
     });
     const noMv = buildStockTransferApiBody(form({ acqRelatedKind: "related_corp", acqMarketValue: "", acqCorpDisposition: "yes", acqCorpDispositionAmount: "20000000" }));
     expect(noMv).toMatchObject({ rpAcqCounterparty: "related_corp", rpAcqCorpDisposition: "yes", rpAcqCorpDispositionAmount: 20_000_000 });

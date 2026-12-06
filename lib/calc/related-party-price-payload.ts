@@ -13,6 +13,7 @@ import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { rpCounterpartyOf } from "@/lib/stores/calc-wizard-asset-related-party-price";
 import { isUnrelatedCounterparty } from "@/lib/tax-engine/related-party-price-adjustment";
 import { parseAmount } from "./number-parse";
+import { isPartialAreaScenario } from "./transfer-pre1990-housing-land-bridge";
 
 type Body = Record<string, unknown>;
 
@@ -34,6 +35,8 @@ export function buildRelatedPartyPricePayload(a: AssetForm): Body {
     out.rpAcqMarketValue = parseAmount(a.rpAcqMarketValue ?? "");
     if (isUnrelatedCounterparty(acqCp) && a.rpAcqJustifiableReason) out.rpAcqJustifiableReason = a.rpAcqJustifiableReason;
     if (acqCp !== "related_corp" && a.rpAcqGiftTaxed) out.rpAcqGiftTaxed = a.rpAcqGiftTaxed;
+    // 일부 양도 사실 — §35 경로(특수관계법인 제외)만 싣는다. ⑧·⑫가 같은 구조 술어(`acq_partial_area`)로 막는다(상증법 §43② 거래 단위)
+    if (acqCp !== "related_corp" && isPartialAreaScenario(a)) out.rpAcqPartialArea = true;
     if (acqCp === "related_corp" && a.rpAcqCorpDisposition) {
       out.rpAcqCorpDisposition = a.rpAcqCorpDisposition;
       if (a.rpAcqCorpDisposition === "yes") out.rpAcqCorpDispositionAmount = parseAmount(a.rpAcqCorpDispositionAmount ?? "");

@@ -122,7 +122,7 @@ describe("양도측 — 특수관계 없는 법인", () => {
 
 describe("취득측", () => {
   it("특수관계 없는 법인 → 교재 D와 같다: 취득 1억/시가 5억 → 2억 · 산출세액 119,500,000", async () => {
-    const r = await ok({ ...ACQ_BASE, rpAcqCounterparty: "unrelated_corp", rpAcqMarketValue: 500_000_000, rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" });
+    const r = await ok({ ...ACQ_BASE, rpAcqCounterparty: "unrelated_corp", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" });
     expect(r.relatedPartyPriceAdjustment.purchase).toMatchObject({ counterparty: "unrelated_corp", adjustedPrice: 200_000_000 });
     expect(r.calculatedTax).toBe(119_500_000);
   });
@@ -135,7 +135,7 @@ describe("취득측", () => {
   });
   it("시가 필수는 그대로 — 취득측 개인·비특수 법인은 시가 없으면 400", async () => {
     for (const cp of ["related_person", "unrelated_corp"]) {
-      await rejected({ ...ACQ_BASE, rpAcqCounterparty: cp, rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" }, "rpAcqMarketValue");
+      await rejected({ ...ACQ_BASE, rpAcqCounterparty: cp, rpAcqWholeSold: "yes", rpAcqJustifiableReason: "none", rpAcqGiftTaxed: "yes" }, "rpAcqMarketValue");
     }
   });
 });

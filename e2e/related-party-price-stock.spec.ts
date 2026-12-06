@@ -91,6 +91,9 @@ test.describe("주식 양도세 — 특수관계인 가격 조정", () => {
 
     await expect(page.getByTestId("rp-purchase-block")).toBeVisible();
     await page.getByTestId("rp-purchase-kind").getByRole("radio", { name: /특수관계인\(개인\)/ }).click();
+    // 전량 양도 여부(상증법 §43② 거래 단위) — 답하기 전에는 시가 칸이 열리지 않는다
+    await expect(page.getByTestId("rp-purchase-market-value")).toHaveCount(0);
+    await page.getByTestId("rp-purchase-whole-sold").getByRole("radio", { name: /예 — 모두 양도/ }).click();
     await fillMarketValue(page, "purchase", "500000000");
     await page.getByTestId("rp-purchase-gift-taxed").getByRole("radio", { name: "과세받음" }).click();
 
@@ -103,7 +106,7 @@ test.describe("주식 양도세 — 특수관계인 가격 조정", () => {
     const { body, result } = await calculate(page);
 
     // ④⑬ 요청 본문 — 양도측 키는 싣지 않는다
-    expect(collectRp(body)).toEqual({ rpAcqCounterparty: "related_person", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" });
+    expect(collectRp(body)).toEqual({ rpAcqCounterparty: "related_person", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" });
 
     // ⑭ 엔진 결과
     expect(result.acquisitionPrice).toBe(350_000_000);
@@ -164,6 +167,7 @@ test.describe("주식 양도세 — 특수관계인 가격 조정", () => {
     // 장외 → 입력 칸이 열린다
     await page.getByTestId("rp-purchase-venue").getByRole("radio", { name: /장외 \(증권시장 밖\)/ }).click();
     await expect(page.getByTestId("rp-purchase-venue-error")).toHaveCount(0);
+    await page.getByTestId("rp-purchase-whole-sold").getByRole("radio", { name: /예 — 모두 양도/ }).click();
     await fillMarketValue(page, "purchase", "500000000");
     await page.getByTestId("rp-purchase-gift-taxed").getByRole("radio", { name: "과세받음" }).click();
     await expect(page.getByTestId("rp-purchase-block")).toContainText("조정 후 취득가액 350,000,000");
@@ -171,7 +175,7 @@ test.describe("주식 양도세 — 특수관계인 가격 조정", () => {
     const { body, result } = await calculate(page);
 
     // ④⑬ 요청 본문 — 취득 거래 장소가 실리고 양도측 키는 없다
-    expect(collectRp(body)).toEqual({ rpAcqCounterparty: "related_person", rpAcqVenue: "otc", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" });
+    expect(collectRp(body)).toEqual({ rpAcqCounterparty: "related_person", rpAcqVenue: "otc", rpAcqWholeSold: "yes", rpAcqMarketValue: 500_000_000, rpAcqGiftTaxed: "yes" });
     expect(body.isOnMarketTransaction).toBe(true);
     expect(result.isExempt).toBe(false); // 대주주 — 장내 양도여도 과세 대상이라 취득측 조정이 세액까지 간다
 

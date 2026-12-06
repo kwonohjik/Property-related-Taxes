@@ -187,7 +187,7 @@ describe("④ 전송 · ⑤ 노출 · ⑧ 검증", () => {
     const rp: Partial<StockTransferFormData> = {
       acquisitionCause: "purchase",
       marketType: "unlisted",
-      acqRelatedKind: "related_person",
+      acqRelatedKind: "related_person", acqWholeSold: "yes",
       acqMarketValue: "1000000000",
       acqGiftTaxed: "yes",
       taxedGiftAmount: "100000000",
