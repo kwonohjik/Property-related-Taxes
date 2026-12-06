@@ -3,6 +3,7 @@
  * **같이 쓰는 필수 입력 게이트**. 한쪽만 고치면 화면과 API가 서로 다른 값을 요구하게 된다(3중 패턴).
  * 값의 표현(폼 문자열 ↔ 와이어 숫자)은 호출자가 맞춰 넘긴다 — 여기에는 «언제 필요한가»만 둔다.
  */
+import { trustRateAt } from "@/lib/tax-engine/valuation-annuity-core";
 
 /** §33①2호 — 수익권 증여시기. 원본만 타인(`diff_principal`)이면 수익권은 증여가 아니다 */
 export function trustNeedsIncomeGiftDate(beneficiaryType: string): boolean {
@@ -13,6 +14,27 @@ export function trustNeedsIncomeGiftDate(beneficiaryType: string): boolean {
 export function trustNeedsPrincipalGiftDate(beneficiaryType: string): boolean {
   return beneficiaryType !== "diff_income";
 }
+
+/**
+ * §33 수익권 할인에 쓰는 이자율의 시기 — 수익권 현가를 쓰는 권리의 평가기준일(증여시기)이 2017.3.10. 전이면
+ * 상증칙에 §61 계산식 이자율 규정이 없다(부칙 <제605호> 제2조 · `trustRateAt`).
+ * 수익권(동일수익자·수익만)은 수익권 증여시기, 원본만(`diff_principal` = 신탁재산 − 수익권)은 원본권 증여시기로 본다.
+ * 반환: 막아야 하면 그 날짜 필드명, 아니면 null.
+ */
+export function trustDeemedRateEraField(
+  beneficiaryType: string,
+  incomeGiftDate: Date | string | undefined,
+  principalGiftDate: Date | string | undefined,
+): "incomeGiftDate" | "principalGiftDate" | null {
+  const usesIncomeDate = beneficiaryType !== "diff_principal";
+  const date = usesIncomeDate ? incomeGiftDate : principalGiftDate;
+  if (!date) return null;
+  if (trustRateAt(date) != null) return null;
+  return usesIncomeDate ? "incomeGiftDate" : "principalGiftDate";
+}
+
+export const TRUST_DEEMED_RATE_ERA_MESSAGE =
+  "증여시기가 2017.3.10. 전이면 수익권 할인 이자율 규정이 없어 계산할 수 없습니다 (상속세 및 증여세법 시행규칙 §19의2①은 2017.3.10. 이후 증여분부터 — 부칙 제605호 제2조)";
 
 /** 상증령 §62 2호 종신정기금 — 기대여명(직접) 또는 성별·연령(통계표 조회) 중 하나가 있어야 회차가 정해진다 */
 export function trustLifetimeInputsComplete(remainingYears: number, gender: string | undefined, age: number): boolean {

@@ -18,6 +18,8 @@ import {
   trustLifetimeInputsComplete,
   trustNeedsIncomeGiftDate,
   trustNeedsPrincipalGiftDate,
+  trustDeemedRateEraField,
+  TRUST_DEEMED_RATE_ERA_MESSAGE,
 } from "@/lib/validators/gift-deemed-required-gates";
 import { buildMergerShareholders } from "./gift-deemed-api";
 import { judgeMergerRecipientMajor } from "@/lib/tax-engine/gift-deemed/merger-valuation";
@@ -56,6 +58,8 @@ export function validateDeemedInput(form: DeemedFormState): string | null {
         return "수익권 증여시기를 입력하세요";
       if (trustNeedsPrincipalGiftDate(form.tbBeneficiaryType) && !form.tbPrincipalGiftDate)
         return "원본권 증여시기를 입력하세요";
+      if (trustDeemedRateEraField(form.tbBeneficiaryType, form.tbIncomeGiftDate || undefined, form.tbPrincipalGiftDate || undefined))
+        return TRUST_DEEMED_RATE_ERA_MESSAGE;
       if (form.tbAnnuityType === "finite" && parseDecimal(form.tbInstallments) <= 0)
         return "수익 분할 횟수를 입력하세요";
       if (
