@@ -381,7 +381,22 @@ export function toMultiEngineItem(
     sellingHouseId: p.sellingHouseId,
     // ⑭ 다주택 중과 한시 유예/경과조치 — 단건 route와 동일 공용 헬퍼(Date 변환). 자산별 gracePeriod.
     gracePeriod: mapGracePeriodToEngine(p.gracePeriod),
-    marriageMerge: p.marriageMerge ? { marriageDate: toDate(p.marriageMerge.marriageDate, "marriageMerge.marriageDate") } : undefined,
+    marriageMerge: p.marriageMerge
+      ? {
+          marriageDate: toDate(p.marriageMerge.marriageDate, "marriageMerge.marriageDate"),
+          // ⑭ MHS2612-MS-15 — 새 취득 응답·같은 날 먼저 양도 행 취득일(단건 `engine-input.ts`와 같은 변환)
+          ...(p.marriageMerge.newAcquisitionSinceMarriage
+            ? { newAcquisitionSinceMarriage: p.marriageMerge.newAcquisitionSinceMarriage }
+            : {}),
+          ...(p.marriageMerge.sameDayPriorAcquisitionDates?.length
+            ? {
+                sameDayPriorAcquisitionDates: p.marriageMerge.sameDayPriorAcquisitionDates.map((d) =>
+                  toDate(d, "marriageMerge.sameDayPriorAcquisitionDates"),
+                ),
+              }
+            : {}),
+        }
+      : undefined,
     // ⑭ §154① 단서 — string 일자 → Date 변환 (date-coerce)
     oneHouseExemptionProviso: toEngineOneHouseExemptionProviso(p.oneHouseExemptionProviso),
     // ⑭ OH-22 §154⑤ 단서 처분 이력 — 단건과 같은 변환

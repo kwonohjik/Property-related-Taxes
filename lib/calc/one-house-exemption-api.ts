@@ -40,6 +40,7 @@ import { buildHousesPayload } from "./transfer-tax-api-houses";
 import { buildPresaleRightsPayload } from "./presale-rights-payload";
 import { buildHouseholdSpecialPayload, buildParentalCareMergeFact } from "./transfer-tax-api-body-blocks";
 import { temporaryTwoHousePayloadOf } from "./transfer-tax-api-body-blocks";
+import { marriageMergeFact } from "./transfer-tax-api-body-blocks";
 import { judgmentContestedNewHouse } from "./one-house-judgment-new-house";
 import { judgmentContestedGiftedNewHouse } from "./one-house-judgment-new-house";
 import { toRentalHousingExceptionApi } from "./transfer-tax-api-rental-housing";
@@ -412,7 +413,7 @@ function buildMergePayload(form: OneHouseJudgmentFormData) {
     !!(form.marriageDate || form.parentalCareMergeDate) ||
     (form.longTermMortgageSpecial && form.longTermMortgageParentalCareMerge);
   return {
-    ...(form.marriageDate ? { marriageMerge: { marriageDate: form.marriageDate } } : {}),
+    ...marriageMergeFact({ ...form, primaryKind: form.assets[0]?.assetKind }),
     ...buildParentalCareMergeFact(form.parentalCareMergeDate, form.parentalCareParentAge),
     ...(form.isFirstTransferredInMerge && firstTransferToggleVisible ? { isFirstTransferredInMerge: true } : {}),
   };

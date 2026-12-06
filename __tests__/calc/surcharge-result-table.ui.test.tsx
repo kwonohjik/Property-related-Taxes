@@ -250,6 +250,7 @@ describe("RV-M 혼인 배우자 차감 ③ 셀 (MHS2612-MS-72 · MS-40)", () => 
       "500000000",
     ),
     marriageDate: "2020-01-01",
+    marriageNewAcquisition: "no", // MHS2612-MS-15
   }) as OneHouseJudgmentFormData;
 
   it("[RV-M1] 주택 경로 — 행 ③ 「혼인합가 배우자 보유 주택 차감」 + detail(§167의3⑨) · 「3주택」 없음", async () => {

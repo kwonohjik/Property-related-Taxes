@@ -45,7 +45,7 @@ const sample = (
   houses: HouseInfo[],
   over: Partial<MultiHouseSurchargeInput> = {},
 ): MultiHouseSurchargeInput =>
-  makeInput(houses, { sellingHouseId: "self", transferDate: T, marriageMerge: { marriageDate: M }, ...over });
+  makeInput(houses, { sellingHouseId: "self", transferDate: T, marriageMerge: { marriageDate: M, newAcquisitionSinceMarriage: "no" /* MHS2612-MS-15 */ }, ...over });
 
 const subtracted = (r: ReturnType<typeof run>) =>
   r.excludedHouses.filter((e) => e.reason === "spouse_marriage_subtraction");

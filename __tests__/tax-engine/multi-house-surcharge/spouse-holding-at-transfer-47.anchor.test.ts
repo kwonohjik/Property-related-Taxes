@@ -13,7 +13,8 @@ import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { defaultRules, mockRegulatedHistory, suspensionActive, suspensionNone, makeHouse, makeInput } from "../_helpers/multi-house-mock";
 
 const REGULATED = { regionCode: "11680" };
-const MARRIAGE = { marriageDate: new Date("2022-06-01") };
+const MARRIAGE = { marriageDate: new Date("2022-06-01"), newAcquisitionSinceMarriage: "no" as const }; // MHS2612-MS-15 — 새 취득 응답 보충
+const MARRIAGE_UNANSWERED = { marriageDate: new Date("2022-06-01") };
 
 const run = (input: Parameters<typeof determineMultiHouseSurcharge>[0]) =>
   determineMultiHouseSurcharge(input, defaultRules, mockRegulatedHistory, suspensionNone, true);
@@ -92,6 +93,16 @@ describe("#47 엔진 차감·고지 — 본인 1(양도) + 배우자 쪽 2 = 3�
     const no = run(base(rows("no")));
     expect(no.surchargeApplicable).toBe(true);
     expect(has(no, NOTICE_A)).toBe(false);
+  });
+
+  it("[SH-5′] MHS2612-MS-15 — 새 취득 응답이 미응답이면 A 단독 문구가 아니라 결합 문구 1건(두 사실 나열)", () => {
+    const r = run(base(rows(undefined), { marriageMerge: MARRIAGE_UNANSWERED }));
+    expect(r.surchargeType).toBe("multi_house_3plus");
+    const notices = r.warnings.filter((w) => w.includes("다음 사실이 확인되지 않아(미응답 또는 모름)"));
+    expect(notices).toHaveLength(1);
+    expect(notices[0]).toContain("혼인 뒤 새로 취득한 주택·분양권·입주권이 있는지");
+    expect(notices[0]).toContain("배우자 쪽 주택·권리를 양도일 현재도 배우자 쪽이 보유하는지");
+    expect(has(r, NOTICE_A)).toBe(false);
   });
 
   it("[SH-11] 재산세제과-1400 — 상수는 원문 일자·번호이고 미응답 고지가 세대원 보유 포함 근거로 인용한다", () => {

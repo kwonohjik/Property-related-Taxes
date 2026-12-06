@@ -219,7 +219,14 @@ export const propertyBaseShape = {
    */
   householdNoPresaleRightsConfirmed: z.boolean().optional(),
   sellingHouseId: z.string().optional(),
-  marriageMerge: z.object({ marriageDate: z.string().date() }).optional(),
+  // MHS2612-MS-15 — 새 취득 응답 · ④가 명부에서 뺀 「같은 날 먼저 양도」 행의 취득일(⑫ — 빠지면 Zod가 키를 조용히 지운다).
+  marriageMerge: z
+    .object({
+      marriageDate: z.string().date(),
+      newAcquisitionSinceMarriage: z.enum(["yes", "no", "unknown"]).optional(),
+      sameDayPriorAcquisitionDates: z.array(z.string().date()).max(50).optional(),
+    })
+    .optional(),
   isFirstTransferredInMerge: z.boolean().optional(),
   generalHouseGiftedFromDecedentWithin2yr: z.boolean().optional(),
   // ⑫ OH-12c — 위 증여의 증여일(2018-02-13 부칙 게이트) · OH-12 상속개시 당시 보유 권리의 신축주택 선언

@@ -139,6 +139,7 @@ const defaultFormData: TransferFormData = {
   mergedHouseholdResidedOneYear: false,
   mergedHouseholdOwnedBeforeRight: false,
   marriageDate: "",
+  marriageNewAcquisition: "",
   culturalHeritageHouseSpecial: false,
   isFirstTransferredInMerge: false,
   generalHouseGiftedFromDecedentWithin2yr: false,

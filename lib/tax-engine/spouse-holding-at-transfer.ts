@@ -37,3 +37,11 @@ export function spouseSideOriginOf(
   if (parentalCareMergeDate && parentalCareMergeDate.getTime() < marriageDate.getTime()) return "second_merge_side";
   return "counterpart_side";
 }
+
+/**
+ * MHS2612-MS-15 — 「혼인 뒤 새로 취득한 주택·분양권·입주권이 있나」 응답 읽기. enum 밖(깨진 값)·미제공은 `undefined`.
+ * ④·계산기 ⑤ 표시·⑧·엔진이 함께 읽는 leaf라 세 층이 같은 값을 본다(0-16).
+ */
+export function readMarriageNewAcquisition(v: unknown): "yes" | "no" | "unknown" | undefined {
+  return v === "yes" || v === "no" || v === "unknown" ? v : undefined;
+}

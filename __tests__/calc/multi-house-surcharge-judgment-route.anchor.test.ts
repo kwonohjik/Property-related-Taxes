@@ -425,7 +425,7 @@ describe("MH-M 혼인 배우자 차감 (MHS2612-MS-72)", () => {
       form(selling, [
         { id: "h1", regionCode: C.SEOCHO, officialPrice: "500000000", mergeOrigin: "seller_side" },
         sp("h2", "2015-01-01"),
-      ], { marriageDate: "2020-01-01" }),
+      ], { marriageDate: "2020-01-01", marriageNewAcquisition: "no" /* MHS2612-MS-15 */ }),
     );
     expect(d.headline!.result.effectiveHouseCount).toBe(2);
     expect(d.headline!.result.surchargeType).toBe("multi_house_2");
@@ -439,6 +439,7 @@ describe("MH-M 혼인 배우자 차감 (MHS2612-MS-72)", () => {
     const d = await judge(
       form(selling, [{ id: "h1", regionCode: C.SEOCHO, officialPrice: "500000000", mergeOrigin: "seller_side" }], {
         marriageDate: "2020-01-01",
+        marriageNewAcquisition: "no", // MHS2612-MS-15
         presaleRights: [
           { id: "r1", type: "redevelopment_right", acquisitionDate: "2018-01-01", region: "capital", regionCode: C.GANGNAM, rightValue: "900000000", spouseHeldAtTransfer: "yes" },
         ],
@@ -452,7 +453,7 @@ describe("MH-M 혼인 배우자 차감 (MHS2612-MS-72)", () => {
   });
 
   // S01 — 양도 주택 출처: ④가 양도 행에 mergeOrigin을 싣지 않아도 양도 주택은 혼인일 현재 세대에 센다.
-  const doubleMerge = { marriageDate: "2018-01-01", parentalCareMergeDate: "2019-01-01", parentalCareParentAge: "over_60" };
+  const doubleMerge = { marriageDate: "2018-01-01", marriageNewAcquisition: "no", /* MHS2612-MS-15 */ parentalCareMergeDate: "2019-01-01", parentalCareParentAge: "over_60" };
 
   it("[MH-M3 S01-A] 혼인 먼저 이중 합가(혼인일 현재 3) — count 2 · multi_house_2 · b1·b2 차감 유지", async () => {
     const d = await judge(
@@ -495,7 +496,7 @@ describe("MH-M 혼인 배우자 차감 (MHS2612-MS-72)", () => {
 
   it("[MH-M6 MS-55] 혼인 5년 경과 — five_years_elapsed 사유 문장 · 고정 문구 없음", async () => {
     const d = await judge(
-      form(selling, [sp("b1", "2013-01-01"), sp("b2", "2014-01-01")], { marriageDate: "2015-06-01" }),
+      form(selling, [sp("b1", "2013-01-01"), sp("b2", "2014-01-01")], { marriageDate: "2015-06-01", marriageNewAcquisition: "no" /* MHS2612-MS-15 */ }),
     );
     expect(d.headline!.result.marriageSubtractionStatus).toMatchObject({ state: "closed", reasons: ["five_years_elapsed"] });
     expect(countStep(d).sentences).toContain(`혼인한 날부터 5년이 지난 양도라 ${BASIS_9}를 적용하지 않았습니다.`);

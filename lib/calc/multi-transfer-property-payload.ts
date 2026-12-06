@@ -43,6 +43,7 @@ import { buildLandHoldingResidencePayload } from "@/lib/calc/transfer-land-holdi
 import { buildLandRebuildPayload } from "@/lib/calc/transfer-land-rebuild";
 import { buildExpropriationInput } from "@/lib/calc/transfer-tax-api-helpers";
 import { buildNewConstructionPayload } from "@/lib/calc/transfer-tax-api-body-blocks";
+import { marriageMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { buildHouseholdSpecialPayload, buildLateFilingPayload, buildParentalCareMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { buildNonBusinessLandRaw } from "@/lib/calc/non-business-land-request";
 import { buildHousesPayload } from "@/lib/calc/transfer-tax-api-houses";
@@ -534,7 +535,7 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     //    종전 다건은 `housesPayload && …`라 한시배제 창 안의 stale 값까지 실었다(단건은 막는다).
     // 다건은 자산별 form이라 gracePeriod도 native per-property.
     ...(gracePeriodInScope(form) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),
-    ...(form.marriageDate ? { marriageMerge: { marriageDate: form.marriageDate } } : {}),
+    ...marriageMergeFact({ ...form, primaryKind: primary?.assetKind }),
     ...buildParentalCareMergeFact(form.parentalCareMergeDate, form.parentalCareParentAge),
     // 🔴 §154① 단서 reason 정규화 — 단건 ④(`transfer-tax-api.ts:521`)와 **같은 두 leaf**를 쓴다.
     //    종전 다건은 `form.provisoReason`을 게이트 없이 그대로 실어, 카드가 숨겨진 상태(mode=null)나

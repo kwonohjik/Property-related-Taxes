@@ -30,7 +30,7 @@ const form = (
     acq: "2015-03-01",
     transfer: T,
     asset,
-    top: { marriageDate: M, householdHousingCount: String(houses.length + 1), isRegulatedArea: true, houses, ...top } as never,
+    top: { marriageDate: M, marriageNewAcquisition: "no", /* MHS2612-MS-15 */ householdHousingCount: String(houses.length + 1), isRegulatedArea: true, houses, ...top } as never,
   });
 
 type Status = { state: "open" | "closed"; path?: string; reasons?: string[] } | undefined;

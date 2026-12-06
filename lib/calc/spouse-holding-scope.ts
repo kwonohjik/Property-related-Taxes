@@ -16,7 +16,8 @@
  */
 import { isMultiHouseSurchargeSuppressed } from "./transfer-tax-api-helpers";
 import { calcEffectiveIsRegulatedAtTransfer, type RegulatedFlagsForm } from "./effective-regulated-at-acquisition";
-import { housesOwnedAtTransfer } from "./household-house-count";
+import { housesOwnedAtTransfer, isOwnedAtTransfer, sameDayOrderApplies } from "./household-house-count";
+import { isSameDayFirstTransferred } from "./same-day-transfer-order";
 import { isOneHouseExemptionAsset } from "./housing-like-asset";
 import { mergeContextOf, mergeHouseSideOf, type MergeContext } from "./merge-house-origin";
 import { buildPresaleRightsPayload } from "./presale-rights-payload";
@@ -26,7 +27,7 @@ import { mapPresaleRightsToEngine } from "@/lib/api/transfer-route-multi-house";
 import { HOUSE_COUNT_EXCLUSION_RULES } from "@/lib/tax-engine/data/transfer-rate-seed";
 import { presaleRightCountReason } from "@/lib/tax-engine/multi-house-surcharge-count";
 import { marriageBaseAxis, marriageSubtractionGate } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
-import { readSpouseHolding, type SpouseHoldingAnswer } from "@/lib/tax-engine/spouse-holding-at-transfer";
+import { readMarriageNewAcquisition, readSpouseHolding, type SpouseHoldingAnswer } from "@/lib/tax-engine/spouse-holding-at-transfer";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 
@@ -34,9 +35,34 @@ type Form = Pick<
   TransferFormData,
   "marriageDate" | "parentalCareMergeDate" | "transferDate" | "houses" | "presaleRights" | "regionCode" | "assets"
 > &
+  Partial<Pick<TransferFormData, "marriageNewAcquisition">> &
   RegulatedFlagsForm;
 
 const MERGE_ORIGINS = ["seller_side", "counterpart_side", "second_merge_side"] as const;
+
+export { readMarriageNewAcquisition };
+
+/**
+ * MHS2612-MS-15 — ④가 명부에서 뺀 「같은 날 먼저 양도」 행 중 혼인일 < 취득일 < 양도일인 것의 취득일(`YYYY-MM-DD`).
+ * 엔진이 이 날짜를 주택 단서 행(`new_acquisition_in_roster`)으로 보고 차감 창을 닫는다. 양도일 당일 취득 행·혼인 전 취득 행은 싣지 않는다.
+ * ④(`marriageMergeFact`)와 클라이언트 창 술어가 **같은 함수**로 만든다.
+ */
+export function sameDayPriorAcquisitionDates(
+  houses: readonly HouseEntry[] | undefined,
+  transferDate: string | undefined,
+  primaryKind: string | undefined,
+  marriageDate: string | undefined,
+): string[] {
+  if (!marriageDate || !transferDate || !sameDayOrderApplies(primaryKind)) return [];
+  return (houses ?? []).flatMap((h) =>
+    isSameDayFirstTransferred(h) &&
+    !!h.acquisitionDate &&
+    isOwnedAtTransfer(h.acquisitionDate, transferDate) &&
+    h.acquisitionDate > marriageDate
+      ? [h.acquisitionDate]
+      : [],
+  );
+}
 
 /**
  * 질문이 열리는가 — 혼인 5년 안 양도 · 혼인한 날 현재 3 이상 · 혼인 뒤 새 취득 없음 · 양도일 현재 3 이상 · 중과가 걸리는 양도(조정대상지역, 한시배제 밖).
@@ -87,15 +113,29 @@ export function marriageWindowQuestionApplies(form: Form): boolean {
       acquisitionDate: r.acquisitionDate,
       countReason: presaleRightCountReason(r, presaleStart),
     })),
+    sameDayPriorAcquisitionDates: sameDayPriorAcquisitionDates(
+      form.houses,
+      form.transferDate,
+      primary?.assetKind,
+      form.marriageDate,
+    ).flatMap((d) => toOptionalDate(d) ?? []),
     includeUnknownOrigin: true,
   });
   const base = marriageBaseAxis(gate);
   return gate.within5y && base.provisoRows.length === 0 && base.marriageDateCount >= 3;
 }
 
-/** 배우자 보유 질문(⑤)·응답 요구(⑧)이 열리는가 — 현재는 창 질문과 같다(응답 분기는 P-02-b). */
+/**
+ * 배우자 보유 질문(⑤)·응답 요구(⑧)이 열리는가 — 창이 열려 있고 새 취득 응답이 「예」가 아니다(0-7).
+ * 「예」면 엔진이 단서로 차감하지 않아 배우자 보유 응답이 결론에 쓰이지 않는다.
+ */
 export function spouseHoldingQuestionApplies(form: Form): boolean {
-  return marriageWindowQuestionApplies(form);
+  return marriageWindowQuestionApplies(form) && readMarriageNewAcquisition(form.marriageNewAcquisition) !== "yes";
+}
+
+/** ⑧ — 새 취득 응답이 필요한데 비어 있다(미선택·깨진 값). 「모름」은 막지 않는다. 호출부는 세대 기준 폼 뷰를 넘긴다(0-15). */
+export function marriageNewAcquisitionUnanswered(form: Form): boolean {
+  return marriageWindowQuestionApplies(form) && readMarriageNewAcquisition(form.marriageNewAcquisition) === undefined;
 }
 
 /** 혼인한 배우자 쪽 행의 `mergeOrigin` — 엔진 `spouseSideOriginOf`와 같은 규약(`MergeContext`는 먼저 합친 쪽이 `kind`). */

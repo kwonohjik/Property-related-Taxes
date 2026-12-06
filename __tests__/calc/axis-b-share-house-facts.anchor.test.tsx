@@ -286,7 +286,7 @@ describe("늦게 취득한 지분 × 중과 배제 — 그 지분 취득일로 �
   /** 영 §167의3⑨ 단서 「새로운 주택을 취득한 경우」 — 혼인 후 지분을 더 취득해도 주택 수는 늘지 않는다. 단건(혼인 전 취득)과 같다. */
   it("SH-82 💰 혼인 후 둘째 지분 취득 · 배우자 1채 → 혼인 차감 유지 998,178,500 (단건과 같음)", async () => {
     const H = [other("x", "2008-01-01", PRICEY), other("s", "2015-01-01", { ...PRICEY, spouseHeldAtTransfer: "yes" })];
-    const M = { marriageMerge: { marriageDate: "2023-01-01" } };
+    const M = { marriageMerge: { marriageDate: "2023-01-01", newAcquisitionSinceMarriage: "no" } }; // MHS2612-MS-15
     const mk = (pcts: string[], dates: string[]) =>
       form(
         pcts.map((p, i) => share(i + 1, p, { regionCode: GANGNAM, actualSalePrice: "2000000000", acquisitionDate: dates[i], ...R0 })),

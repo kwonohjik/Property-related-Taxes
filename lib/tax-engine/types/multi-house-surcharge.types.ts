@@ -765,6 +765,16 @@ export interface MultiHouseSurchargeInput {
   /** 혼인합가 정보 */
   marriageMerge?: {
     marriageDate: Date;
+    /**
+     * MHS2612-MS-15 — 혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권이 있는가(처분한 것 포함, 명부에 적은 것은 제외한 응답).
+     * 「예」면 §167의3⑨·§167의4⑤ 단서로 차감하지 않는다. 「모름」·미제공은 차감하지 않고 결론을 가를 때 확인 필요.
+     */
+    newAcquisitionSinceMarriage?: "yes" | "no" | "unknown";
+    /**
+     * MHS2612-MS-15 — ④가 명부에서 뺀 「같은 날 먼저 양도」 행 중 혼인일 < 취득일 < 양도일인 것의 취득일.
+     * 엔진은 이것을 주택 단서 행(`new_acquisition_in_roster`)으로 본다.
+     */
+    sameDayPriorAcquisitionDates?: Date[];
   };
   /**
    * 반사실 재계산 전용 엔진 내부 옵션(MHS2612-MS-14) — ⑫ 입력 스키마·⑭ Route 매핑에는 없어 외부 입력으로 닿지 않는다.
@@ -802,17 +812,33 @@ export type MarriageSubtractionStatus =
       state: "closed";
       path: MarriageSubtractionPath;
       reasons: Array<
-        "five_years_elapsed" | "marriage_date_count_under_3" | "origin_unknown" | "new_acquisition_in_roster"
+        | "five_years_elapsed"
+        | "marriage_date_count_under_3"
+        | "origin_unknown"
+        | "new_acquisition_in_roster"
+        | "declared_new_acquisition"
+        | "new_acquisition_unanswered"
       >;
       /** 혼인일(당일 포함) 현재 수 — 기본 경로의 축 기준 */
       marriageDateCount?: number;
-      provisoRows?: Array<{ id: string; kind: "house" | "right"; acquisitionDate: string; preMergeOfSecondSide?: boolean }>;
+      provisoRows?: Array<{
+        id: string;
+        kind: "house" | "right";
+        acquisitionDate: string;
+        /** 엔진 명부 행 / ④가 명부에서 뺀 「같은 날 먼저 양도」 행(MHS2612-MS-15) */
+        source: "roster" | "same_day_prior_transfer";
+        preMergeOfSecondSide?: boolean;
+      }>;
       /** 합가 전 보유자를 몰라 혼인일 현재 수에 넣지 못한 주택·권리 id */
       originUnknownIds?: string[];
       /** 혼인 먼저 이중 합가 — 혼인일 현재 보유했다가 양도 전에 처분한 주택·권리는 명부에 없어 세지 못한다 */
       marriageFirstDoubleMerge?: boolean;
       /** ⑤ 차감 뒤 3 미만이지만 주택만 센 수가 3 이상이라 3호 축(⑨)으로 결론을 정했다 */
       houseAxisGoverned?: { houseCount: number; combinedAfterSubtraction: number };
+      /** 응답 기반 사유일 때 — 새 취득 응답이 「모름」 */
+      answer?: "unknown";
+      /** 응답 기반 사유일 때만 — 반사실(응답·모르는 사실을 차감 쪽으로 바꿈)로 결론이 갈리는가. 래퍼가 채운다 */
+      answerDecides?: boolean;
     };
 
 /** 산정에서 제외된 주택과 사유 */

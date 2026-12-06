@@ -292,7 +292,20 @@ export function buildTransferEngineInput(
     sellingHouseId: data.sellingHouseId,
     gracePeriod: mapGracePeriodToEngine(data.gracePeriod),
     marriageMerge: data.marriageMerge
-      ? { marriageDate: new Date(data.marriageMerge.marriageDate) }
+      ? {
+          marriageDate: new Date(data.marriageMerge.marriageDate),
+          // ⑭ MHS2612-MS-15 — 새 취득 응답은 그대로, 같은 날 먼저 양도 행 취득일은 date-coerce
+          ...(data.marriageMerge.newAcquisitionSinceMarriage
+            ? { newAcquisitionSinceMarriage: data.marriageMerge.newAcquisitionSinceMarriage }
+            : {}),
+          ...(data.marriageMerge.sameDayPriorAcquisitionDates?.length
+            ? {
+                sameDayPriorAcquisitionDates: data.marriageMerge.sameDayPriorAcquisitionDates.map((d) =>
+                  toDate(d, "marriageMerge.sameDayPriorAcquisitionDates"),
+                ),
+              }
+            : {}),
+        }
       : undefined,
     parentalCareMerge: data.parentalCareMerge
       ? {

@@ -27,7 +27,7 @@
 import { isWithinDeadline } from "./civil-period";
 import { MULTI_HOUSE } from "./legal-codes";
 import { presaleRightCountReason } from "./multi-house-surcharge-count";
-import { readSpouseHolding } from "./spouse-holding-at-transfer";
+import { readMarriageNewAcquisition, readSpouseHolding } from "./spouse-holding-at-transfer";
 import { format } from "./utc-date";
 import type {
   ExcludedHouse,
@@ -53,6 +53,8 @@ export interface MarriageProvisoRow {
   id: string;
   kind: "house" | "right";
   acquisitionDate: Date;
+  /** 엔진 명부 행 / ④가 명부에서 뺀 「같은 날 먼저 양도」 행(MHS2612-MS-15) */
+  source: "roster" | "same_day_prior_transfer";
   /** 혼인 먼저 이중 합가의 `second_merge_side` 행이고 취득일이 동거봉양 합가일보다 이르다 — 합가 전 가족이 취득한 주택 */
   preMergeOfSecondSide?: boolean;
 }
@@ -89,6 +91,11 @@ export function marriageSubtractionGate(o: {
   countExcludedHouseIds?: ReadonlySet<string>;
   /** ⑭와 같은 매퍼를 거친 양도일 현재 보유분 */
   rights: readonly MarriageGateRight[];
+  /**
+   * MHS2612-MS-15 — ④가 명부에서 뺀 「같은 날 먼저 양도」 행의 취득일. 혼인일 < 취득일 < 양도일인 것만 주택 단서 행으로 본다
+   * (양도일 당일 취득 행은 단서에서 뺀다 — 저장소 규약 「같은 날 취득한 주택은 양도한 후 취득한 것으로 본다」).
+   */
+  sameDayPriorAcquisitionDates?: readonly Date[];
   /** 반사실 전용 — 출처 모름을 혼인일 현재 세대로 넣는다 */
   includeUnknownOrigin?: boolean;
 }): MarriageGateResult {
@@ -111,6 +118,7 @@ export function marriageSubtractionGate(o: {
           id: h.id,
           kind: "house",
           acquisitionDate: h.acquisitionDate,
+          source: "roster",
           ...(marriageFirstDoubleMerge && h.mergeOrigin === "second_merge_side" && care && a < care.getTime()
             ? { preMergeOfSecondSide: true }
             : {}),
@@ -129,6 +137,12 @@ export function marriageSubtractionGate(o: {
     houseCount += 1;
   }
 
+  (o.sameDayPriorAcquisitionDates ?? []).forEach((d, i) => {
+    if (d.getTime() > m && d.getTime() < t) {
+      houseProviso.push({ id: `same-day-prior-${i}`, kind: "house", acquisitionDate: d, source: "same_day_prior_transfer" });
+    }
+  });
+
   let rightCount = 0;
   const rightUnknown: string[] = [];
   const rightProviso: MarriageProvisoRow[] = [];
@@ -136,7 +150,7 @@ export function marriageSubtractionGate(o: {
     const a = r.acquisitionDate.getTime();
     if (a > m) {
       if (a <= t && r.countReason !== "presale_before_start") {
-        rightProviso.push({ id: r.id, kind: "right", acquisitionDate: r.acquisitionDate });
+        rightProviso.push({ id: r.id, kind: "right", acquisitionDate: r.acquisitionDate, source: "roster" });
       }
       continue;
     }
@@ -205,6 +219,7 @@ function closedStatus(
             id: p.id,
             kind: p.kind,
             acquisitionDate: format(p.acquisitionDate, "yyyy-MM-dd"),
+            source: p.source,
             ...(p.preMergeOfSecondSide ? { preMergeOfSecondSide: true } : {}),
           })),
         }
@@ -256,10 +271,24 @@ export function applyMarriageSubtraction(
     houses: input.houses,
     countExcludedHouseIds: excludedIds,
     rights,
+    sameDayPriorAcquisitionDates: marriage.sameDayPriorAcquisitionDates,
     includeUnknownOrigin: input.counterfactual?.includeUnknownOrigin,
   });
   const base = marriageBaseAxis(gate);
   if (!base.open) return { ...none, status: closedStatus(gate.path, gate, base) };
+
+  // MHS2612-MS-15 — 구조 사유가 없을 때만 「혼인 뒤 새로 취득한 것이 있나」 응답을 본다(0-8). 「예」는 단서, 「모름」·미제공은 차감하지 않는다.
+  // 두 축 모두 같은 응답으로 닫힌다 — 3호 축 보충(아래)은 응답이 「아니오」일 때만 닿는다.
+  const answer = readMarriageNewAcquisition(marriage.newAcquisitionSinceMarriage);
+  if (answer !== "no") {
+    return {
+      ...none,
+      status: closedStatus(gate.path, gate, base, {
+        reasons: [answer === "yes" ? "declared_new_acquisition" : "new_acquisition_unanswered"],
+        ...(answer === "unknown" ? { answer: "unknown" as const } : {}),
+      }),
+    };
+  }
 
   // 창이 열렸다 — 「양도일 현재」 보유 응답이 「예」인 행만 차감한다(미응답·모름·아니오는 차감 안 함).
   const basis = gate.path === "house_and_right" ? MULTI_HOUSE.MARRIAGE_SUBTRACT_RIGHT_BASIS : MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS;
@@ -330,10 +359,22 @@ export function marriageSubtractionStatusSentences(status: MarriageSubtractionSt
       out.push(s);
     } else if (reason === "origin_unknown") {
       out.push(`합가 전 보유자를 알 수 없는 주택·권리가 있어 혼인한 날 현재 수를 확정하지 못해 배우자 보유 ${target}를 빼지 않았습니다.`);
+    } else if (reason === "declared_new_acquisition") {
+      // 응답 기반 사유 — 반사실로 결론이 갈릴 때만 문장을 낸다(묻지 않은 사실을 이유로 들지 않는다).
+      if (!status.answerDecides) continue;
+      out.push(
+        houseOnly
+          ? `혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권이 있다고 답해 배우자 보유 주택 수를 빼지 않았습니다 — ${basis} 단서는 「새로운 주택」만 적습니다. 새로 취득한 것이 분양권·입주권뿐이면 결과가 달라질 수 있습니다(확인 필요).`
+          : `혼인한 날부터 양도일까지 새로 취득한 주택·분양권·입주권이 있다고 답해 ${basis} 단서에 따라 배우자 보유 ${target}를 빼지 않았습니다.`,
+      );
+    } else if (reason === "new_acquisition_unanswered") {
+      if (!status.answerDecides) continue;
+      out.push(`새로 취득한 주택·분양권·입주권이 있는지 확인되지 않아 배우자 보유 ${target}를 빼지 않았습니다.`);
     } else {
       for (const p of status.provisoRows ?? []) {
         const kind = p.kind === "house" ? "주택" : "조합원입주권·분양권";
-        let s = `혼인 뒤 ${kind}(취득일 ${p.acquisitionDate})을 새로 취득해 ${basis} 단서에 따라 배우자 보유 ${target}를 빼지 않았습니다.`;
+        const sameDay = p.source === "same_day_prior_transfer" ? " · 같은 날 먼저 양도" : "";
+        let s = `혼인 뒤 ${kind}(취득일 ${p.acquisitionDate}${sameDay})을 새로 취득해 ${basis} 단서에 따라 배우자 보유 ${target}를 빼지 않았습니다.`;
         if (p.preMergeOfSecondSide) {
           s += " 동거봉양 합가 전 가족이 취득한 주택이 이 단서의 「새로운 주택」인지는 확인되지 않았습니다(확인 필요).";
         }

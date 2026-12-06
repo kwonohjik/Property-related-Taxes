@@ -130,6 +130,12 @@ describe("SW-4·5", () => {
     expect(next.houses.map((h) => h.id)).toEqual(["h1", "h2"]);
     expect(next.houses[0]).toBe(f.houses[0]);
   });
+  it("[SW-4b] MHS2612-MS-15 — 혼인 뒤 새 취득 응답은 세대 사실이라 양도 주택을 바꿔도 남는다(초기화·고지 없음)", () => {
+    const f = form({ marriageDate: "2019-01-01", marriageNewAcquisition: "no" });
+    const { form: next, cleared } = swapSellingHouse(f, "h2");
+    expect(next.marriageNewAcquisition).toBe("no");
+    expect(cleared.join("|")).not.toContain("1세대1주택 특례 입력");
+  });
   it("[SW-6] 얕은 병합(store updateFormData)으로 덮어도 옛 양도 주택 값이 남지 않는다 — 한시 유예 나·다목", () => {
     const f = form({ gracePeriod: { basis: "na" } as never });
     const { form: next, cleared } = swapSellingHouse(f, "h2");

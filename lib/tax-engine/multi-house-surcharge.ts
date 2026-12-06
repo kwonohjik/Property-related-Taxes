@@ -16,7 +16,7 @@
 import { inheritedPresaleRightHouseholdNotices } from "./presale-right-definition-date";
 import { format } from "./utc-date";
 import { applyMarriageSubtraction } from "./multi-house-surcharge-marriage-subtraction";
-import { spouseHoldingNotices } from "./multi-house-surcharge-spouse-notice";
+import { marriageAnswerDecides, spouseHoldingNotices } from "./multi-house-surcharge-spouse-notice";
 import { rentalCancellationNotices } from "./rental-cancellation-deeming";
 import { addenda7DeemedCancellationNotices } from "./rental-cancellation-deeming";
 import { separateHouseholdGiftNotices } from "./rental-cancellation-deeming";
@@ -178,9 +178,18 @@ export function determineMultiHouseSurcharge(
   suspensionRules: SurchargeSpecialRulesData | null,
   isRegulatedFallback: boolean,
 ): MultiHouseSurchargeResult {
-  const result = computeMultiHouseSurcharge(
+  const baseResult = computeMultiHouseSurcharge(
     input, houseCountRules, regulatedAreaHistory, suspensionRules, isRegulatedFallback,
   );
+  // MHS2612-MS-15 — 새 취득 응답 기반 닫힘 사유가 결론을 가를 때만 문장을 내도록 `answerDecides`를 채운다.
+  const decides = marriageAnswerDecides(input, baseResult, (alt) =>
+    computeMultiHouseSurcharge(alt, houseCountRules, regulatedAreaHistory, suspensionRules, isRegulatedFallback),
+  );
+  const baseStatus = baseResult.marriageSubtractionStatus;
+  const result: MultiHouseSurchargeResult =
+    decides !== undefined && baseStatus?.state === "closed"
+      ? { ...baseResult, marriageSubtractionStatus: { ...baseStatus, answerDecides: decides } }
+      : baseResult;
   // §167의3⑨·§167의4⑤ 「양도일 현재 배우자 보유」 응답이 결론을 가를 때만 알린다(결정 #47) — 반사실 재계산은 위 함수를 그대로 다시 부른다.
   const notices = spouseHoldingNotices(input, result, (alt) =>
     computeMultiHouseSurcharge(alt, houseCountRules, regulatedAreaHistory, suspensionRules, isRegulatedFallback),
