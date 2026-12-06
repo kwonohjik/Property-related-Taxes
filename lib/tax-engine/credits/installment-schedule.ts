@@ -33,6 +33,12 @@ const INHERITANCE_GENERAL_MAX_YEARS_PRE_2022 = 5;
 /** §71② 기간 연장 개정(법률 제18591호) 적용 시작 — 부칙 제2조: 시행(2022.1.1.) 이후 상속개시분부터 */
 const PERIOD_EXTENSION_START = Date.UTC(2022, 0, 1);
 
+/**
+ * 상증령 §69 「연부연납 신청일 현재」 문언 신설(영 제26960호, 2016.2.5.) — 부칙 제2조·제8조: 시행 이후 상속개시분부터.
+ * 그 전 상속개시분은 문언 없는 종전 §69(조심2017서2859 합동회의 「신청 당시」 vs 법원 「기간별」 — 사용자 결정: 합동회의).
+ */
+const OLD_SURCHARGE_TEXT_END = Date.UTC(2016, 1, 5);
+
 /** 상증령 §69 개정(영 제30391호, 2020.2.11.) — 신청일 현재 → 각 회분 납부일 현재 (부칙 제12조: 이후 신청분부터) */
 const SURCHARGE_PAYMENT_DATE_RULE_START = Date.UTC(2020, 1, 11);
 
@@ -190,7 +196,8 @@ function surchargeMethodFor(
  * - payment_date: 납부일(curDue) 현재 고시율 한 가지 (납부일이 today 이후면 미래 입력율)
  * - split: 가산율 변경일·today 경계로 나눠 안분. 변경일 당일부터 새 율(§69② 「변경 전의 기간」).
  *   과거 구간은 고시 연혁율, today 이후 구간은 미래 입력율.
- * - 분모 365 고정 (§72 산식 ×1/365)
+ * - 직전 납부기한부터 만 1년 단위: 꽉 찬 1년은 그 해 실제 일수로, 남는 1년 미만 일수는 365로 나눈다
+ *   (만 1년 = 연이율 그대로 — 윤년도 같다. 교재 9.(1) 사례 방식, 사용자 결정 2026-12-07)
  * - 10원 미만 끝수 버림 (국고금 관리법 §47①)
  */
 function calcSurcharge(
@@ -204,16 +211,14 @@ function calcSurcharge(
 ): number {
   if (base <= 0 || differenceInCalendarDays(curDue, prevDue) <= 0) return 0;
 
-  // 소구간 (a, b] = a 다음날 ~ b. 각 소구간의 율과 일수를 모은다.
-  const segments: { days: number; rate: number }[] = [];
+  // 율 구간 (a, b] = a 다음날 ~ b, 각 구간의 율.
+  const rateSegments: { a: Date; b: Date; rate: number }[] = [];
   if (method === "application_date") {
-    segments.push({
-      days: differenceInCalendarDays(curDue, prevDue),
-      rate: lookupSurchargeRate(applicationDate),
-    });
+    rateSegments.push({ a: prevDue, b: curDue, rate: lookupSurchargeRate(applicationDate) });
   } else if (method === "payment_date") {
-    segments.push({
-      days: differenceInCalendarDays(curDue, prevDue),
+    rateSegments.push({
+      a: prevDue,
+      b: curDue,
       rate: curDue.getTime() > today.getTime() ? futureRate : lookupSurchargeRate(curDue),
     });
   } else {
@@ -226,27 +231,47 @@ function calcSurcharge(
     if (today.getTime() > prevDue.getTime() && today.getTime() < curDue.getTime()) {
       points.push(today);
     }
-    points.sort((a, b) => a.getTime() - b.getTime());
+    points.sort((x, y) => x.getTime() - y.getTime());
     for (let i = 0; i < points.length - 1; i++) {
       const a = points[i];
-      const days = differenceInCalendarDays(points[i + 1], a);
-      if (days <= 0) continue;
-      // 소구간 첫날(a 다음날) 기준 율: today 이후면 미래 입력율, 아니면 고시 연혁율
+      if (differenceInCalendarDays(points[i + 1], a) <= 0) continue;
+      // 구간 첫날(a 다음날) 기준 율: today 이후면 미래 입력율, 아니면 고시 연혁율
       const rate = a.getTime() >= today.getTime() ? futureRate : lookupSurchargeRate(addDays(a, 1));
-      segments.push({ days, rate });
+      rateSegments.push({ a, b: points[i + 1], rate });
     }
   }
 
-  // 정수 연산(BigInt): 소구간별 base×days×(rate×1e6) 누적 → 마지막에 365×1e6로 1회 절사.
-  // 부동소수 오차 회피([[feedback_safemul_decimal_apportion_precision]]) + 대형 상속재산 overflow 회피.
+  // 만 1년 단위(역(曆), 민법 §160) 구간: 직전 납부기한부터 1년씩. 꽉 찬 1년은 그 해 실제 일수(365·366)로,
+  // 남는 1년 미만은 365로 나눈다 → 만 1년 = 연이율 그대로(윤년 포함). 교재 9.(1) 사례 4회 3,600,000 일치.
+  const yearChunks: { from: Date; to: Date; denom: number }[] = [];
+  for (let start = prevDue; start.getTime() < curDue.getTime(); ) {
+    const next = addYears(start, 1);
+    if (next.getTime() <= curDue.getTime()) {
+      yearChunks.push({ from: start, to: next, denom: differenceInCalendarDays(next, start) });
+      start = next;
+    } else {
+      yearChunks.push({ from: start, to: curDue, denom: 365 });
+      break;
+    }
+  }
+
+  // 정수 연산(BigInt): Σ base × 일수 × (율×1e6) × (LCM/분모) → 마지막에 LCM×1e6로 1회 절사.
+  // 분모 365·366의 최소공배수로 모아 부동소수 오차 회피([[feedback_safemul_decimal_apportion_precision]]).
   const SCALE = 1_000_000n; // 율 정밀도 (0.018 → 18000)
+  const LCM = 365n * 366n; // 365 = 5·73, 366 = 2·3·61 → 서로소
+  const maxTime = (x: Date, y: Date) => (x.getTime() >= y.getTime() ? x : y);
+  const minTime = (x: Date, y: Date) => (x.getTime() <= y.getTime() ? x : y);
   let accNumerator = 0n;
-  for (const { days, rate } of segments) {
-    const ratePerScale = BigInt(Math.round(rate * Number(SCALE)));
-    accNumerator += BigInt(base) * BigInt(days) * ratePerScale;
+  for (const seg of rateSegments) {
+    const ratePerScale = BigInt(Math.round(seg.rate * Number(SCALE)));
+    for (const chunk of yearChunks) {
+      const days = differenceInCalendarDays(minTime(seg.b, chunk.to), maxTime(seg.a, chunk.from));
+      if (days <= 0) continue;
+      accNumerator += BigInt(base) * BigInt(days) * ratePerScale * (LCM / BigInt(chunk.denom));
+    }
   }
   // 국고금 관리법 §47①: 국고금 수입에서 10원 미만 끝수는 계산하지 않는다(회분별 가산금).
-  return Number((accNumerator / (365n * SCALE) / 10n) * 10n);
+  return Number((accNumerator / (LCM * SCALE) / 10n) * 10n);
 }
 
 /**
@@ -336,7 +361,11 @@ function resolveAppliedYears(segTax: number, requested: number, cap: number): nu
 }
 
 /** 가산율 적용 방법 안내 문구 (신청 시기·부칙 선택에 따라) */
-function surchargeMethodNotes(applicationDate: Date, elections: SurchargeElections): string[] {
+function surchargeMethodNotes(
+  applicationDate: Date,
+  inheritanceStartDate: Date,
+  elections: SurchargeElections,
+): string[] {
   const app = applicationDate.getTime();
   const notes: string[] = [];
   if (app >= SURCHARGE_SPLIT_RULE_START) {
@@ -348,8 +377,11 @@ function surchargeMethodNotes(applicationDate: Date, elections: SurchargeElectio
   notes.push("연부연납 신청일을 신고기한으로 보고 가산율 적용 방법을 정했습니다.");
   if (app < SURCHARGE_PAYMENT_DATE_RULE_START && !elections.elect2020Amendment) {
     notes.push(
-      "2020. 2. 11. 전 신청 — 모든 회차에 연부연납 신청일 현재 가산율을 적용했습니다(2016. 2. 5. 시행 상증령 §69, 그 전 상속분은 조심2017서2859 합동회의). 2023. 2. 28. 이후 납부분에 상증령 §69②가 함께 적용되는지는 확인이 필요합니다.",
+      inheritanceStartDate.getTime() < OLD_SURCHARGE_TEXT_END
+        ? "2016. 2. 5. 전 상속개시 — 당시 상증령 §69에는 「신청일 현재」 문언이 없어, 조세심판원 합동회의(조심2017서2859)에 따라 모든 회차에 연부연납 신청일 현재 가산율을 적용했습니다. 법원은 같은 쟁점에서 기간 중 개정된 가산율을 기간별로 적용해야 한다고 판결했습니다(서울중앙지법 2018가단5121908 등, 국가 상고 대법원 2020다288184·2020다297805 심리불속행 기각) — 관할 세무서·세무사 확인이 필요합니다."
+        : "2020. 2. 11. 전 신청 — 모든 회차에 연부연납 신청일 현재 가산율을 적용했습니다(2016. 2. 5. 시행 상증령 §69).",
     );
+    notes.push("2023. 2. 28. 이후 납부분에 상증령 §69②가 함께 적용되는지는 확인이 필요합니다.");
     return notes;
   }
   if (app < SURCHARGE_PAYMENT_DATE_RULE_START) {
@@ -564,7 +596,7 @@ export function calcInstallmentSchedule(
       ? "2회차부터 납부기한은 허가일부터 매년, 1회차 가산금은 신고기한 다음 날부터 계산했습니다(상증법 §71②·§72 1호)."
       : "허가일 미입력 — 신고기한에 허가(담보 제공 시 신청일 허가 의제, 상증법 §71① 후단)된 것으로 보고 납부기한을 정했습니다. 허가일이 늦으면 1회차 가산금이 늘어납니다.",
   );
-  notes.push(...surchargeMethodNotes(filingDeadline, surchargeElections));
+  notes.push(...surchargeMethodNotes(filingDeadline, inheritanceStartDate, surchargeElections));
 
   if (futureSurchargeRate !== CURRENT_SURCHARGE_RATE) {
     notes.push(
