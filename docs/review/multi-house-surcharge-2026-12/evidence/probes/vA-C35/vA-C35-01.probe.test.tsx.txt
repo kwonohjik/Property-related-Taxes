@@ -1,0 +1,101 @@
+/**
+ * probe vA-C35-01 — 중과 결과 화면이 판정 기준일(judgmentBaseDate)을 보이는가.
+ * 같은 입력(N-E067-no-decedent-date)을 「오늘」만 바꿔 두 번 판정·렌더해, 기한 카드가 오늘 기준으로 달라지는데
+ * 화면에 그 기준일이 보이는지 본다. 대조로 1주택 결과뷰가 같은 기준일을 보이는지도 본다.
+ */
+import fs from "node:fs";
+import path from "node:path";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { OneHouseJudgmentResultView } from "@/components/calc/results/OneHouseJudgmentResultView";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { POST as oneHousePOST } from "@/app/api/calc/one-house-exemption/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
+});
+afterEach(cleanup);
+
+const OUT = "evidence/probes/vA-C35/vA-C35-01.obs.txt";
+const textOf = (el: HTMLElement) => (el.textContent ?? "").replace(/\s+/g, " ");
+const CASES = path.join(__dirname, "../calc/one-house-rulings/cases");
+const c = (JSON.parse(fs.readFileSync(path.join(CASES, "E067.json"), "utf8")) as RulingCase[]).find((x) => x.id === "N-E067-no-decedent-date")!;
+
+async function call(handler: typeof surchargePOST, url: string, body: unknown, today: string) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${today}T03:00:00Z`));
+  try {
+    const res = await handler(
+      new NextRequest(`http://localhost${url}`, {
+        method: "POST",
+        headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+        body: JSON.stringify(body),
+      }),
+    );
+    const json = await res.json();
+    expect(res.status, JSON.stringify(json.error)).toBe(200);
+    return json.data;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+describe("vA-C35-01", () => {
+  const f = buildCaseForm(c);
+  for (const today of ["2023-09-04", "2024-03-01"]) {
+    it(`중과 메뉴 · 오늘=${today}`, async () => {
+      const data = await call(surchargePOST, "/api/calc/multi-house-surcharge-judgment", buildMultiHouseSurchargeApiBody(f), today);
+      const r = render(<MultiHouseSurchargeResultView result={data} formHouses={f.houses} formRights={f.presaleRights} sellingStdPrice="" />);
+      const t = textOf(r.container);
+      const out = {
+        today,
+        scope: data.scope,
+        transferDate: data.transferDate,
+        topJudgmentBaseDate: data.judgmentBaseDate,
+        exemptionJudgmentBaseDate: data.exemption?.judgmentBaseDate,
+        hasHeadline: !!data.headline,
+        headlineApplication: data.headline?.application,
+        headlineDecisionStage: data.headline?.decisionStage,
+        notices: data.notices,
+        exemptionIsExempt: data.exemption.judgment.isExempt,
+        pending: data.exemption.judgment.pending.map((p: { id: string; deadline: string; kind?: string }) => `${p.id}@${String(p.deadline).slice(0, 10)}`),
+        unmet: (data.exemption.judgment.unmetExceptions ?? []).map((u: { reason?: string; id?: string }) => JSON.stringify(u).slice(0, 300)),
+        undetermined: data.exemption.judgment.undetermined.map((u: { id: string; reason: string }) => `${u.id}: ${u.reason}`.slice(0, 200)),
+        screen_has_판정기준일: t.includes("판정 기준일"),
+        screen_has_topBaseDateString: t.includes(data.judgmentBaseDate),
+        screen_has_양도일기준판정: t.includes(`양도일 ${data.transferDate} 기준 판정입니다`),
+        screen_pendingCardTestIds: [...r.container.querySelectorAll('[data-testid^="one-house-pending-"]')].map((e) => e.getAttribute("data-testid")),
+        screen_has_pendingTitle: t.includes("양도일을 조정하면 요건을 갖출 수 있습니다"),
+        screen_exemptionVerdict: textOf(r.container.querySelector('[data-testid="surcharge-exemption-summary"]') as HTMLElement),
+        screen_notices: data.notices.map((n: string) => t.includes(n)),
+        screen_has_오늘: t.includes("오늘"),
+      };
+      fs.appendFileSync(OUT, "OBS " + JSON.stringify(out, null, 1) + "\n");
+    });
+  }
+  it("대조 — 1주택 메뉴 · 오늘=2023-09-04", async () => {
+    const data = await call(oneHousePOST as unknown as typeof surchargePOST, "/api/calc/one-house-exemption", buildOneHouseExemptionApiBody(f), "2023-09-04");
+    const r = render(<OneHouseJudgmentResultView result={data} transferDate={f.transferDate} />);
+    const t = textOf(r.container);
+    fs.appendFileSync(OUT,
+      "OBS-1H " +
+        JSON.stringify({
+          judgmentBaseDate: data.judgmentBaseDate,
+          baseDateTestId: textOf(r.container.querySelector('[data-testid="one-house-judgment-base-date"]') as HTMLElement),
+          screen_has_판정기준일: t.includes("판정 기준일"),
+        }) + "\n",
+    );
+  });
+});

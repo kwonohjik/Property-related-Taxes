@@ -1,0 +1,19 @@
+[a] before errs []
+[a] before warns []
+[a] before {"headline":{"type":"none","eff":2,"reasons":["only_general_two_house"],"appEff":"none","suspended":false},"rows":[{"id":"selling","stage":"excluded","type":"none","reasons":["only_general_two_house"]},{"id":"h2","stage":"excluded","type":"none","reasons":["tax_special_exemption"]}]}
+[a] cleared ["미분양주택 여부","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[a] after se null old row isUnsoldHousing false row id h2
+[a] after errs []
+[a] after {"headline":{"type":"multi_house_2","eff":2,"reasons":[],"appEff":"multi_house_2","suspended":false},"rows":[{"id":"selling","stage":"surcharged","type":"multi_house_2","reasons":[]},{"id":"h2","stage":"surcharged","type":"multi_house_2","reasons":[]}]}
+[a] ctrl errs []
+[a] ctrl {"headline":{"type":"none","eff":2,"reasons":["tax_special_exemption"],"appEff":"none","suspended":false},"rows":[{"id":"selling","stage":"excluded","type":"none","reasons":["tax_special_exemption"]},{"id":"h2","stage":"excluded","type":"none","reasons":["only_general_two_house"]}]}
+[b] before errs []
+[b] before {"headline":{"type":"none","eff":2,"reasons":["tax_special_exemption"],"appEff":"none","suspended":false},"rows":[{"id":"selling","stage":"excluded","type":"none","reasons":["tax_special_exemption"]},{"id":"h2","stage":"excluded","type":"none","reasons":["only_general_two_house"]}]}
+[b] cleared ["조세특례제한법 감면 중과 배제 선언","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[b] after se null old-A row isUnsoldHousing false row id h2
+[b] after errs []
+[b] after {"headline":{"type":"multi_house_2","eff":2,"reasons":[],"appEff":"multi_house_2","suspended":false},"rows":[{"id":"selling","stage":"surcharged","type":"multi_house_2","reasons":[]},{"id":"h2","stage":"surcharged","type":"multi_house_2","reasons":[]}]}
+[b] ctrl errs []
+[b] ctrl {"headline":{"type":"none","eff":2,"reasons":["only_general_two_house"],"appEff":"none","suspended":false},"rows":[{"id":"selling","stage":"excluded","type":"none","reasons":["only_general_two_house"]},{"id":"h2","stage":"excluded","type":"none","reasons":["tax_special_exemption"]}]}
+[c] back row isUnsoldHousing false se null
+[c] back {"headline":{"type":"multi_house_2","eff":2,"reasons":[],"appEff":"multi_house_2","suspended":false},"rows":[{"id":"selling","stage":"surcharged","type":"multi_house_2","reasons":[]},{"id":"h2","stage":"surcharged","type":"multi_house_2","reasons":[]}]}

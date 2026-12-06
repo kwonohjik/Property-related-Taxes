@@ -1,0 +1,8 @@
+errors []
+status 200 null
+headline count 2 type multi_house_2 excluded ["h2:spouse_marriage_subtraction"]
+row selling basis=headline countExclusion(현행)=null rowOwnExcluded(뮤턴트가 읽을 값)=null type=multi_house_2 sensitivity=[]
+row h1 basis=simplified countExclusion(현행)=null rowOwnExcluded(뮤턴트가 읽을 값)=null type=multi_house_2 sensitivity=["S2"]
+row h2 basis=simplified countExclusion(현행)="spouse_marriage_subtraction" rowOwnExcluded(뮤턴트가 읽을 값)=null type=multi_house_3plus sensitivity=["S1"]
+(c') errors []
+(c') status 200 rights [{"rightId":"r1","type":"redevelopment_right","countReason":"counted","spouseSubtracted":true}] count 2

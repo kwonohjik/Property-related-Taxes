@@ -1,0 +1,20 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vB-C67-01.probe.test.ts > vB-C67 > 현행: 세대 사실 11칸 전부 남고 cleared에 「1세대1주택 특례 입력」이 없다
+KEPT {"isOneHousehold":true,"marriageDate":"2019-01-01","presaleRights":[{"id":"r1"}],"parentalCareMergeDate":"2018-03-03","parentalCareParentAge":"over_60","transferorNonResident":true,"nonResidentPeriod":true,"nonResidentStartDate":"2016-01-01","residentFromDate":"2017-01-01","legacyHouseCountPrecedence":true}
+TRANSFERDATE 2021-06-01
+CLEARED ["예상 양도가액"]
+nonResidentResidedAtConversion(초기값 비교용) false
+
+stdout | __tests__/zz-mhsr-probe/vB-C67-01.probe.test.ts > vB-C67 > SW-4 단언 집합은 동거봉양·비거주·legacy 칸이 초기값으로 돌아간 결과도 통과시킨다(구별 불가 시연)
+SW4(real) [true,"2021-06-01","2019-01-01",1] SW4(lost) [true,"2021-06-01","2019-01-01",1]
+
+ ✓ |node| __tests__/zz-mhsr-probe/vB-C67-01.probe.test.ts > vB-C67 > 현행: 세대 사실 11칸 전부 남고 cleared에 「1세대1주택 특례 입력」이 없다 6ms
+ ✓ |node| __tests__/zz-mhsr-probe/vB-C67-01.probe.test.ts > vB-C67 > SW-4 단언 집합은 동거봉양·비거주·legacy 칸이 초기값으로 돌아간 결과도 통과시킨다(구별 불가 시연) 3ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  16:28:06
+   Duration  4.37s (transform 2.65s, setup 0ms, import 4.21s, tests 10ms, environment 0ms)
+

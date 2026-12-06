@@ -1,0 +1,6 @@
+[05] plain 2주택 | menu {"type":"multi_house_2","reasons":[]} | calc {"status":200,"type":"multi_house_2","reasons":[],"issues":[]}
+[05] 양도 5호 토글 | menu {"type":"none","reasons":["tax_special_exemption"]} | calc {"status":200,"type":"none","reasons":["tax_special_exemption"],"issues":[]}
+[05] 행 5호 칩(10호) | menu {"type":"none","reasons":["only_general_two_house"]} | calc {"status":200,"type":"none","reasons":["only_general_two_house"],"issues":[]}
+[05] 양도 9천만 | menu {"type":"none","reasons":["low_price_two_house"]} | calc {"status":200,"type":"none","reasons":["low_price_two_house"],"issues":[]}
+[05] 행 상속 별도세대(10호) | menu {"type":"none","reasons":["inherited_general_house"]} | calc {"status":200,"issues":[]}
+[05] 양도 상속(OFF) | menu {"type":"none","reasons":["inherited_house_5years"]} | calc {"status":200,"type":"none","reasons":["inherited_house_5years"],"issues":["0:publishedValueAtInheritance:자산: 상속개시일 평가액(상속세 신고가액)을 입력하세요."]}

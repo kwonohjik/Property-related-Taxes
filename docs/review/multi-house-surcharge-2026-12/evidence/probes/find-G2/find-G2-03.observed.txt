@@ -1,0 +1,139 @@
+### S1
+{
+ "menuHeadline": [
+  1,
+  "none"
+ ],
+ "asIs": {
+  "isExempt": false,
+  "count": 1,
+  "evalType": "none",
+  "lthd": 400000000,
+  "determinedTax": 70850000
+ },
+ "withCardRows": {
+  "isExempt": false,
+  "surchargeType": "multi_house_2",
+  "surchargeRate": 0.1,
+  "count": 2,
+  "evalType": "multi_house_2",
+  "lthd": 400000000,
+  "determinedTax": 94600000
+ }
+}
+### S2/S3 2020-08-03
+{
+ "menuHeadline": [
+  2,
+  "none"
+ ],
+ "asIs": {
+  "isExempt": false,
+  "count": 2,
+  "evalType": "none",
+  "lthd": 400000000,
+  "determinedTax": 70850000
+ },
+ "withCardRows": {
+  "isExempt": false,
+  "surchargeType": "multi_house_3plus",
+  "surchargeRate": 0.2,
+  "count": 3,
+  "evalType": "multi_house_3plus",
+  "lthd": 400000000,
+  "determinedTax": 118350000
+ }
+}
+### S2/S3 2023-06-01
+{
+ "menuHeadline": [
+  2,
+  "none"
+ ],
+ "asIs": {
+  "isExempt": false,
+  "count": 2,
+  "evalType": "none",
+  "lthd": 520000000,
+  "determinedTax": 17285000
+ },
+ "withCardRows": {
+  "isExempt": false,
+  "count": 3,
+  "evalType": "none",
+  "lthd": 520000000,
+  "determinedTax": 17285000
+ }
+}
+### D marked=false
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주는 대상이라, 명부에도 있으면 주택 "
+ ],
+ "rentalPassed": false,
+ "bodyHouses": [
+  [
+   "selling",
+   false
+  ],
+  [
+   "r-roster",
+   false
+  ]
+ ],
+ "headline": [
+  3,
+  3,
+  "multi_house_3plus"
+ ],
+ "rows": [
+  [
+   "selling",
+   3,
+   "multi_house_3plus"
+  ],
+  [
+   "r-roster",
+   3,
+   "multi_house_3plus"
+  ]
+ ],
+ "notices": []
+}
+### D marked=true
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주는 대상이라, 명부에도 있으면 주택 "
+ ],
+ "rentalPassed": false,
+ "bodyHouses": [
+  [
+   "selling",
+   false
+  ],
+  [
+   "r-roster",
+   true
+  ]
+ ],
+ "headline": [
+  2,
+  2,
+  "none"
+ ],
+ "rows": [
+  [
+   "selling",
+   2,
+   "none"
+  ],
+  [
+   "r-roster",
+   2,
+   "multi_house_2"
+  ]
+ ],
+ "notices": []
+}

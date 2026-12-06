@@ -1,0 +1,133 @@
+### (b) 카드 R + 명부 D · 2020-08-03
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주"
+ ],
+ "bodyHouses": [
+  [
+   "selling",
+   false
+  ],
+  [
+   "d",
+   false
+  ]
+ ],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  2,
+  "none",
+  "excluded"
+ ],
+ "headlineExcl": [
+  "temporary_two_house:일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+ ],
+ "rows": [
+  [
+   "selling",
+   2,
+   "none"
+  ],
+  [
+   "d",
+   2,
+   "multi_house_2"
+  ]
+ ],
+ "countStep": [
+  "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+ ],
+ "checks": []
+}
+### (b') 카드 R + 명부 D + 명부 R(장기임대) · 2020-08-03
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주"
+ ],
+ "bodyHouses": [
+  [
+   "selling",
+   false
+  ],
+  [
+   "d",
+   false
+  ],
+  [
+   "r1",
+   true
+  ]
+ ],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "headlineExcl": [],
+ "rows": [
+  [
+   "selling",
+   3,
+   "multi_house_3plus"
+  ],
+  [
+   "d",
+   3,
+   "multi_house_3plus"
+  ],
+  [
+   "r1",
+   3,
+   "multi_house_3plus"
+  ]
+ ],
+ "countStep": [
+  "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+ ],
+ "checks": []
+}
+### (a) 카드 2호 918 · 명부 없음 · 2020-08-03
+{
+ "status": 200,
+ "ve": [],
+ "bodyHouses": [
+  [
+   "selling",
+   false
+  ]
+ ],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  1,
+  "none",
+  "one_house_or_less"
+ ],
+ "headlineExcl": [],
+ "rows": [
+  [
+   "selling",
+   1,
+   "none"
+  ]
+ ],
+ "countStep": [
+  "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+  "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+ ],
+ "checks": []
+}

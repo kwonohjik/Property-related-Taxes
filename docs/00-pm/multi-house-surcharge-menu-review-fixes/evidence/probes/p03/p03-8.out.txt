@@ -1,0 +1,63 @@
+S1 successor 승계2018 화면 {
+  "status": 200,
+  "issues": [],
+  "sellingRowAcq": "2018-03-01",
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeSuspended": true,
+  "effectiveHouseCount": 3,
+  "appliedRate": 0.6,
+  "lthd": 0,
+  "taxBase": 497500000,
+  "calculatedTax": 298500000,
+  "totalTax": 328350000
+}
+S1c successor 양도행=준공일(직접 API 대조) {
+  "status": 200,
+  "sellingRowAcq": "2023-06-01",
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeSuspended": false,
+  "effectiveHouseCount": 3,
+  "appliedRate": 0.7,
+  "lthd": 0,
+  "taxBase": 497500000,
+  "calculatedTax": 322310000,
+  "totalTax": 354541000
+}
+S2 successor 승계2023-04 화면 {
+  "status": 200,
+  "issues": [],
+  "sellingRowAcq": "2023-04-01",
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeSuspended": false,
+  "effectiveHouseCount": 3,
+  "appliedRate": 0.7,
+  "lthd": 0,
+  "taxBase": 497500000,
+  "calculatedTax": 322310000,
+  "totalTax": 354541000
+}
+S3 land-only 화면 {
+  "status": 200,
+  "issues": [],
+  "sellingRowAcq": "2010-03-01",
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeSuspended": true,
+  "effectiveHouseCount": 3,
+  "appliedRate": 0.42,
+  "lthd": 292000000,
+  "taxBase": 705500000,
+  "calculatedTax": 260370000,
+  "totalTax": 286407000
+}
+S3c land-only 양도행=준공일(직접 API 대조) {
+  "status": 200,
+  "sellingRowAcq": "2023-06-01",
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeSuspended": false,
+  "effectiveHouseCount": 3,
+  "appliedRate": 0.72,
+  "lthd": 0,
+  "taxBase": 997500000,
+  "calculatedTax": 682260000,
+  "totalTax": 750486000
+}

@@ -1,0 +1,55 @@
+# vB-C19-01 관측 (HEAD 3a1b20888)
+
+### A 2021-06-01 강남 양도(5억) · 행 sc 서초 기준시가 빈칸
+validationErrors=[]
+formRowOfficialPrice=""
+headline={"type":"multi_house_2","checks":[],"warnings":[]}
+rows=[{"id":"selling","basis":"headline","type":"multi_house_2","applicable":true,"excl":[],"sens":[],"warnings":[]},{"id":"sc","basis":"simplified","type":"multi_house_2","applicable":true,"excl":[],"sens":["S2"],"warnings":["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]}]
+DOM ②(sc)="—"
+DOM ⑤(sc)="2주택 중과 (간이)확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요이 주택을 양도 예정 주택으로 바꿔 판정"
+DOM 표 전체에 「1억」 포함=false
+
+### A-ctl 같은 행 9천만
+validationErrors=[]
+formRowOfficialPrice="90000000"
+headline={"type":"multi_house_2","checks":[],"warnings":[]}
+rows=[{"id":"selling","basis":"headline","type":"multi_house_2","applicable":true,"excl":[],"sens":[],"warnings":[]},{"id":"sc","basis":"simplified","type":"none","applicable":false,"excl":["low_price_two_house"],"sens":[],"warnings":[]}]
+DOM ②(sc)="90,000,000"
+DOM ⑤(sc)="중과 없음 (간이)이 주택을 양도 예정 주택으로 바꿔 판정"
+DOM 표 전체에 「1억」 포함=false
+
+### A-ctl2 같은 행 5억
+validationErrors=[]
+formRowOfficialPrice="500000000"
+headline={"type":"multi_house_2","checks":[],"warnings":[]}
+rows=[{"id":"selling","basis":"headline","type":"multi_house_2","applicable":true,"excl":[],"sens":[],"warnings":[]},{"id":"sc","basis":"simplified","type":"multi_house_2","applicable":true,"excl":[],"sens":["S2"],"warnings":[]}]
+DOM ②(sc)="500,000,000"
+DOM ⑤(sc)="2주택 중과 (간이)확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요이 주택을 양도 예정 주택으로 바꿔 판정"
+DOM 표 전체에 「1억」 포함=false
+
+### A-redev 같은 행 빈칸 + 정비구역(9호 단서)
+validationErrors=[]
+formRowOfficialPrice=""
+headline={"type":"multi_house_2","checks":[],"warnings":[]}
+rows=[{"id":"selling","basis":"headline","type":"multi_house_2","applicable":true,"excl":[],"sens":[],"warnings":[]},{"id":"sc","basis":"simplified","type":"multi_house_2","applicable":true,"excl":[],"sens":["S2"],"warnings":[]}]
+DOM ②(sc)="—"
+DOM ⑤(sc)="2주택 중과 (간이)확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요이 주택을 양도 예정 주택으로 바꿔 판정"
+DOM 표 전체에 「1억」 포함=false
+
+### B 2026-11-01 강남 양도 · 행 서초 빈칸
+validationErrors=[]
+formRowOfficialPrice=""
+headline={"type":"multi_house_2","checks":[],"warnings":[]}
+rows=[{"id":"selling","basis":"headline","type":"multi_house_2","applicable":true,"excl":[],"sens":[],"warnings":[]},{"id":"sc","basis":"simplified","type":"multi_house_2","applicable":true,"excl":[],"sens":["S1","S2","S3"],"warnings":["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]}]
+DOM ②(sc)="—"
+DOM ⑤(sc)="2주택 중과 (간이)확인 필요 — 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요확인 필요 — 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요이 주택을 양도 예정 주택으로 바꿔 판정"
+DOM 표 전체에 「1억」 포함=false
+
+### B-ctl 2026-11-01 행 서초 9천만
+validationErrors=[]
+formRowOfficialPrice="90000000"
+headline={"type":"multi_house_2","checks":[],"warnings":[]}
+rows=[{"id":"selling","basis":"headline","type":"multi_house_2","applicable":true,"excl":[],"sens":[],"warnings":[]},{"id":"sc","basis":"simplified","type":"none","applicable":false,"excl":["low_price_two_house"],"sens":[],"warnings":[]}]
+DOM ②(sc)="90,000,000"
+DOM ⑤(sc)="중과 없음 (간이)이 주택을 양도 예정 주택으로 바꿔 판정"
+DOM 표 전체에 「1억」 포함=false

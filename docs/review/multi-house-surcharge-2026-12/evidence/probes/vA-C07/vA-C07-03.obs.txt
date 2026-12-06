@@ -1,0 +1,3 @@
+S1 house1+redev1: graceTitle=0 contractField=0
+S2 house1+redev2: graceTitle=0 contractField=0
+S3 house2 (control): graceTitle=1 contractField=0

@@ -1,0 +1,3 @@
+Step3 patch keys after 동·호 선택: ["addressRoad","addressJibun","addressDetail","addressDong","addressHo","regionCode","addressPnu"]
+addressDetail=101 501 addressDong="" addressHo=""
+M1 조회 URL: /api/address/standard-price?jibun=%EC%B6%A9%EC%B2%AD%EB%82%A8%EB%8F%84+%EC%95%84%EC%82%B0%EC%8B%9C+%EC%98%A8%EC%B2%9C%EB%8F%99+1&propertyType=housing&year=2021 → dong=null ho=null

@@ -1,0 +1,6 @@
+stdout | __tests__/zz-mhsr-probe/find-A8-04.probe.test.tsx > find-A8-04 > 자세히 보기 링크 → 1주택 메뉴 착지 단계
+[A8-04] surcharge verdict badge = 과세 | link = /calc/one-house-exemption 비과세 판정에서 자세히 보기 →
+stdout | __tests__/zz-mhsr-probe/find-A8-04.probe.test.tsx > find-A8-04 > 자세히 보기 링크 → 1주택 메뉴 착지 단계
+[A8-04] 1주택 메뉴 store step = 0 | aria-current step label = 1 | judge called = 0
+ ✓ |dom| __tests__/zz-mhsr-probe/find-A8-04.probe.test.tsx > find-A8-04 > 자세히 보기 링크 → 1주택 메뉴 착지 단계 167ms
+      Tests  1 passed (1)

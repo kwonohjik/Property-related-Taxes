@@ -1,0 +1,28 @@
+{
+ "raw": {
+  "stage": "surcharged",
+  "type": "multi_house_3plus",
+  "count": 3,
+  "excl": [],
+  "addon": 0.3,
+  "rows": [
+   "selling:surcharged",
+   "a:surcharged"
+  ]
+ },
+ "carved": {
+  "stage": "excluded",
+  "type": "none",
+  "count": 2,
+  "excl": [
+   "parental_care_merge"
+  ],
+  "addon": null,
+  "rows": [
+   "selling:excluded",
+   "a:surcharged"
+  ]
+ },
+ "rawHasRhe": true,
+ "rawHasMark": false
+}

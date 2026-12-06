@@ -1,0 +1,120 @@
+## B0 no merge
+ status 200 fe8 []
+ body {}
+ stage surcharged type multi_house_2 count 2 addon 0.2
+ excl []
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'surcharged', 'type': 'multi_house_2', 'excl': []}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## B marriage, kind unset
+ status 200 fe8 []
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}}
+ stage excluded type none count 2 addon None
+ excl [('marriage_merge', '혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['marriage_merge']}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## B kind=none
+ status 200 fe8 []
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}, 'mergedHouseholdFirstHouse': {'kind': 'none'}}
+ stage excluded type none count 2 addon None
+ excl [('marriage_merge', '혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['marriage_merge']}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## B kind=succeeded_right
+ status 200 fe8 []
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}, 'mergedHouseholdFirstHouse': {'kind': 'succeeded_right', 'ownedBeforeRight': False}}
+ stage excluded type none count 2 addon None
+ excl [('marriage_merge', '혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['marriage_merge']}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## B kind=initial_right
+ status 200 fe8 []
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}, 'mergedHouseholdFirstHouse': {'kind': 'initial_right', 'acquiredAfterApproval': False, 'residedOneYear': False}}
+ stage excluded type none count 2 addon None
+ excl [('marriage_merge', '혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['marriage_merge']}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## B kind=house_only
+ status 200 fe8 []
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}, 'mergedHouseholdFirstHouse': {'kind': 'house_only'}}
+ stage excluded type none count 2 addon None
+ excl [('marriage_merge', '혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['marriage_merge']}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## B td=2022-06-01
+ status 200 fe8 []
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}}
+ stage excluded type none count 2 addon None
+ excl [('marriage_merge', '혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['marriage_merge']}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## B td=2020-06-01
+ status 200 fe8 []
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}}
+ stage excluded type none count 2 addon None
+ excl [('marriage_merge', '혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['marriage_merge']}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## D parental care over_60
+ status 200 fe8 []
+ body {'parentalCareMerge': {'mergeDate': '2019-06-01', 'parentAge': 'over_60'}}
+ stage excluded type none count 2 addon None
+ excl [('parental_care_merge', '동거봉양 합가일(2019-06-01) 10년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①6호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['parental_care_merge']}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## D parental care over_60 kind=none
+ status 200 fe8 []
+ body {'parentalCareMerge': {'mergeDate': '2019-06-01', 'parentAge': 'over_60'}, 'mergedHouseholdFirstHouse': {'kind': 'none'}}
+ stage excluded type none count 2 addon None
+ excl [('parental_care_merge', '동거봉양 합가일(2019-06-01) 10년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①6호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['parental_care_merge']}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## A spouse house yes
+ status 200 fe8 ['houses.0.mergeOrigin: 보유 주택 1: 혼인 전 보유자를 고르세요 — 고르지 않으면 합가 특례를 불성립으로 판정합니다(편집 → 보유자 선택).']
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}}
+ stage excluded type none count 2 addon None
+ excl [('marriage_merge', '혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['marriage_merge']}, {'id': 'sp', 'stage': 'surcharged', 'type': 'multi_house_3plus', 'excl': []}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## A0 no merge
+ status 200 fe8 ['houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요.']
+ body {}
+ stage surcharged type multi_house_3plus count 3 addon 0.3
+ excl []
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'surcharged', 'type': 'multi_house_3plus', 'excl': []}, {'id': 'sp', 'stage': 'surcharged', 'type': 'multi_house_3plus', 'excl': []}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## A2 spouse house yes + counterpart_side
+ status 200 fe8 []
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}}
+ stage excluded type none count 2 addon None
+ excl [('marriage_merge', '혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['marriage_merge']}, {'id': 'sp', 'stage': 'surcharged', 'type': 'multi_house_3plus', 'excl': []}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## A2 + kind=succeeded_right
+ status 200 fe8 []
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}, 'mergedHouseholdFirstHouse': {'kind': 'succeeded_right', 'ownedBeforeRight': False}}
+ stage excluded type none count 2 addon None
+ excl [('marriage_merge', '혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['marriage_merge']}, {'id': 'sp', 'stage': 'surcharged', 'type': 'multi_house_3plus', 'excl': []}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]
+## E right acquired after marriage
+ status 200 fe8 []
+ body {'marriageMerge': {'marriageDate': '2019-06-01'}}
+ stage excluded type none count 2 addon None
+ excl [('right_holding_one_house', '주택과 조합원입주권 보유 1세대1주택 의제(소득세법 시행령 §156의2 ③) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전))')]
+ warnings [] checks [] notices []
+ rows [{'id': 'selling', 'stage': 'excluded', 'type': 'none', 'excl': ['right_holding_one_house']}]
+ rights [{'rightId': 'r1', 'type': 'redevelopment_right', 'countReason': 'counted', 'spouseSubtracted': False}]

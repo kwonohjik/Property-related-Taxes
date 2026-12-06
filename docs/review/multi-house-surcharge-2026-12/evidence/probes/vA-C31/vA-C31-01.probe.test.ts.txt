@@ -1,0 +1,113 @@
+/**
+ * probe vA-C31-01 — 주소 없는 양도 예정 주택의 ② 판정기준 설명문·확인 필요 문구 실측.
+ * 폼 → ⑧ validateAllSurchargeSteps → ④ buildMultiHouseSurchargeApiBody → route POST → narrative.
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vA-C31/vA-C31-01.observed.json.txt";
+const log = (...a: unknown[]) => appendFileSync(OUT, a.map(String).join(" ") + "\n");
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { withPhrpAnsweredNo } from "../calc/_helpers/phrp-154-10-answer";
+import { migrateAsset } from "@/lib/stores/calc-wizard-asset-factory";
+
+function form(asset: Record<string, unknown>, houses: Record<string, unknown>[], top: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "c31", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: "2021-06-01",
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", ...asset },
+      houses,
+      ...top,
+    },
+  } as unknown as RulingCase);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = buildMultiHouseSurchargeApiBody(f) as { property: { houses?: { id: string; region: string; regionCode?: string }[] } };
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  return { status: res.status, json, sellingPayloadRow: body.property.houses?.find((h) => h.id === "selling") };
+}
+
+function dump(label: string, r: Awaited<ReturnType<typeof judge>>, errs: unknown) {
+  const d = r.json?.data;
+  const n = d?.headline?.narrative;
+  log(
+    `\n===== ${label} =====\n` +
+      JSON.stringify(
+        {
+          validationErrors: errs,
+          status: r.status,
+          error: r.json?.error,
+          sellingPayloadRow: r.sellingPayloadRow,
+          surchargeType: d?.headline?.result?.surchargeType,
+          effectiveHouseCount: d?.headline?.result?.effectiveHouseCount,
+          criteriaStep: n?.steps?.find((s: { id: string }) => s.id === "criteria"),
+          regulatedStep: n?.steps?.find((s: { id: string }) => s.id === "regulated"),
+          checks: n?.checks,
+          sellingTableRow: d?.rows?.houses?.find((x: { houseId: string }) => x.houseId === "selling")?.regionCriteria,
+        },
+        null,
+        2,
+      ),
+  );
+}
+
+describe("vA-C31", () => {
+  it("(a) 주소 없는 양도 주택 + 조정대상지역 예 토글 + 강남 명부 1", async () => {
+    const f = form(
+      { standardPriceAtTransfer: "200000000" },
+      [{ id: "gn", regionCode: "1168010100", officialPrice: "500000000", acquisitionDate: "2015-01-01" }],
+      { isRegulatedArea: true, isRegulatedAreaTouched: true },
+    );
+    const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.message);
+    const r = await judge(f);
+    dump("a", r, errs);
+    expect(r.status).toBe(200);
+  });
+
+  it("(b) D6 전환 — 주소 없이 가액기준(non_capital)을 직접 고른 명부 행을 양도 주택으로 바꿈", async () => {
+    const f0 = form(
+      { regionCode: "1168010100", standardPriceAtTransfer: "500000000" },
+      [{ id: "man", region: "non_capital", regionCode: "", officialPrice: "200000000", acquisitionDate: "2015-01-01" }],
+      { isRegulatedArea: true, isRegulatedAreaTouched: true },
+    );
+    const { form: f1, cleared } = swapSellingHouse(f0, "man");
+    // 화면에서 ② 단계로 돌아가 비워진 칸을 다시 채운 상태(예상 양도가액·거주 직접 입력·§154⑩ 아니오)
+    const f = withPhrpAnsweredNo({
+      ...f1,
+      contractTotalPrice: "500000000",
+      assets: [migrateAsset({ ...f1.assets[0], residenceInputMode: "direct", residencePeriods: [], standardPriceAtTransfer: "200000000" })],
+    } as OneHouseJudgmentFormData);
+    log("swap cleared:", JSON.stringify(cleared), "new asset regionCode:", JSON.stringify(f.assets[0].regionCode));
+    const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.message);
+    const r = await judge(f);
+    dump("b (swap)", r, errs);
+  });
+
+  it("(c) 대조 — 주소 있는 양도 주택(강남)", async () => {
+    const f = form(
+      { regionCode: "1168010100", standardPriceAtTransfer: "200000000" },
+      [{ id: "gn", regionCode: "1168010100", officialPrice: "500000000", acquisitionDate: "2015-01-01" }],
+    );
+    const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.message);
+    const r = await judge(f);
+    dump("c", r, errs);
+  });
+});

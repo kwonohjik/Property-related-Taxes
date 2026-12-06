@@ -1,0 +1,9 @@
+app/api/calc/multi-house-surcharge-judgment/surcharge-simulation.ts:4: * 실제 엔진(`calculateTransferTax`)을 두 번 부른다(T4 — 근사 산식 `buildMultiHouseTaxSimulation`은 쓰지 않는다):
+__tests__/tax-engine/multi-house-surcharge/utilities-and-2house.test.ts:13:  buildMultiHouseTaxSimulation,
+__tests__/tax-engine/multi-house-surcharge/utilities-and-2house.test.ts:476:describe("MH-NEW-05: buildMultiHouseTaxSimulation — 기본세율 vs 중과세율", () => {
+__tests__/tax-engine/multi-house-surcharge/utilities-and-2house.test.ts:478:    const sim = buildMultiHouseTaxSimulation({
+__tests__/tax-engine/multi-house-surcharge/utilities-and-2house.test.ts:507:    const sim2 = buildMultiHouseTaxSimulation({
+__tests__/tax-engine/multi-house-surcharge/utilities-and-2house.test.ts:514:    const sim3 = buildMultiHouseTaxSimulation({
+__tests__/tax-engine/multi-house-surcharge/utilities-and-2house.test.ts:527:    const sim = buildMultiHouseTaxSimulation({
+__tests__/tax-engine/multi-house-surcharge/utilities-and-2house.test.ts:541:    const sim = buildMultiHouseTaxSimulation({
+lib/tax-engine/multi-house-surcharge.ts:614:export function buildMultiHouseTaxSimulation(

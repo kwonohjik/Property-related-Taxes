@@ -1,0 +1,21 @@
+// P09M-02: MS-28 — 세율 영향 카드 렌더 실측(미등기 × 한시 유예 U2 · 미등기 중과 U1 · 2019 2주택 17개월 S2)
+import { it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { writeFileSync } from "node:fs";
+import { SurchargeRateImpactCard } from "@/components/calc/results/surcharge/SurchargeRateImpactCard";
+const OUT = "evidence/probes/P09M/P09M-02.obs.txt";
+it("P09M-02", () => {
+  const cases = {
+    U1: {"surchargeType":"multi_house_3plus","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.3,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false},
+    U2: {"surchargeType":"multi_house_3plus","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"a"},"rateSurchargeStatutoryExcluded":false},
+    S2: {"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.1,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false},
+  };
+  const lines: string[] = [];
+  for (const [k, ri] of Object.entries(cases)) {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const { getByTestId } = render(<SurchargeRateImpactCard rateImpact={ri as any} />);
+    lines.push(`${k} | rate-line=${getByTestId("surcharge-rate-line").textContent} | lthd=${getByTestId("surcharge-rate-lthd").textContent}`);
+    cleanup();
+  }
+  writeFileSync(OUT, lines.join("\n") + "\n");
+});

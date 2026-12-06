@@ -1,0 +1,19 @@
+P06R-01 @ 2026-12-06T11:17:34.942Z · HEAD 3a1b20888
+[a] #8 원안 입주권 양도 · 스칼라 0 · 분양권 1 :: 현재=false · 계획(D-2·D-3)=false · D-2 지움=false · D-3 지움=false
+[a] #8 수정 입주권 양도 · 스칼라 1 · 분양권 1 :: 현재=false · 계획(D-2·D-3)=false · D-2 지움=true · D-3 지움=false
+[a] 재개발APT 양도 · 스칼라 1 · 분양권 1 :: 현재=false · 계획(D-2·D-3)=true · D-2 지움=true · D-3 지움=true
+[a] 분양권 양도 · 스칼라 1 · 분양권 1 :: 현재=false · 계획(D-2·D-3)=false · D-2 지움=true · D-3 지움=false
+[a] #6 주택 양도 · 스칼라 1 · 분양권 1(취득일 빈 값) :: 현재=false · 계획(D-2·D-3)=false · D-2 지움=false · D-3 지움=true
+[a] #2 주택 양도 · 스칼라 1 · 분양권 1(2022) :: 현재=false · 계획(D-2·D-3)=true · D-2 지움=true · D-3 지움=true
+[menu actual] M9 주택2(서초)+분양권1 · 2026-07-01 · 다목 :: gate=true body.gracePeriod=true ⑧err=[] status=200 stage=suspended eff=3 rights=1 type=multi_house_3plus susp=true basis=da clause=소득세법 시행령 §167의4③6의2 addon=null ⑤verdict=한시 유예 ⑤basis=["소득세법 시행령 §167의4③6의2 다목"]
+[menu proposed] M9 주택2(서초)+분양권1 · 2026-07-01 · 다목 :: gate=true body.gracePeriod=true ⑧err=[] status=200 stage=suspended eff=3 rights=1 type=multi_house_3plus susp=true basis=da clause=소득세법 시행령 §167의4③6의2 addon=null ⑤verdict=한시 유예 ⑤basis=["소득세법 시행령 §167의4③6의2 다목"]
+[menu actual] D1 2주택 · 2025-06-01 양도 · 보유 2년 미만 :: gate=true body.gracePeriod=false ⑧err=[] status=200 stage=surcharged eff=2 rights=undefined type=multi_house_2 susp=false basis=undefined clause=undefined addon=0.2 ⑤verdict=해당 없음 ⑤basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+[menu actual] D2 1+분양권1 · 2025-06-01 양도 · 보유 2년 미만 :: gate=false body.gracePeriod=false ⑧err=[] status=200 stage=surcharged eff=2 rights=1 type=multi_house_2 susp=false basis=undefined clause=undefined addon=0.2 ⑤verdict=해당 없음 ⑤basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+[menu actual] D3 2주택 · 2026-02-26 양도 · 보유 2년 미만 :: gate=true body.gracePeriod=false ⑧err=[] status=200 stage=surcharged eff=2 rights=undefined type=multi_house_2 susp=false basis=undefined clause=undefined addon=0.2 ⑤verdict=해당 없음 ⑤basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+[menu actual] D4 2주택 · 2025-06-01 양도 · 보유 2년 이상(성립 가목) :: gate=false body.gracePeriod=false ⑧err=[] status=200 stage=suspended eff=2 rights=undefined type=multi_house_2 susp=true basis=undefined clause=소득세법 시행령 §167의10①12의2 addon=null ⑤verdict=한시 유예 ⑤basis=["소득세법 시행령 §167의10①12의2 가목"]
+[c actual] 토지 먼저 · 2주택 :: gate(view)=true body.gracePeriod=false ⑧grace=[] status=200 totalTax=269907000 props=[{"id":"primary","rateClause":"104-1-1","lthd":30000000},{"id":"h1","rateClause":"104-7-1","lthd":0}]
+[c view] 토지 먼저 · 2주택 :: gate(view)=true body.gracePeriod=true ⑧grace=[] status=200 totalTax=154286000 props=[{"id":"primary","rateClause":"104-1-1","lthd":30000000},{"id":"h1","rateClause":"104-1-1","lthd":102000000}]
+[c actual] 주택 먼저 · 2주택(대조) :: gate(view)=true body.gracePeriod=true ⑧grace=[] status=200 totalTax=154286000 props=[{"id":"primary","rateClause":"104-1-1","lthd":102000000},{"id":"l1","rateClause":"104-1-1","lthd":30000000}]
+[c proposed] 토지 먼저 · 1+분양권 :: gate(view)=true body.gracePeriod=false ⑧grace=[] status=200 totalTax=269907000 props=[{"id":"primary","rateClause":"104-1-1","lthd":30000000},{"id":"h1","rateClause":"104-7-1","lthd":0}]
+[c proposedView] 토지 먼저 · 1+분양권 :: gate(view)=true body.gracePeriod=true ⑧grace=[] status=200 totalTax=52261000 props=[{"id":"primary","rateClause":"104-1-1","lthd":30000000},{"id":"h1","rateClause":"104-1-1","lthd":340000000}]
+[c view] 토지 먼저 · 2주택 · 계약일 비움 :: gate(view)=true body.gracePeriod=true ⑧grace=["gracePeriod.contractDate"] status=400 totalTax=undefined props=[]

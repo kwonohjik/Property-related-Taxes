@@ -1,0 +1,4 @@
+a 분양권 양도일 뒤(2022-01-01) | status=200 | rows.rights=[] | sameDay=[] | 현재 notices에 SAME_DAY=false | base=multi_house_2/2 alt=multi_house_2/2 → 유형·수 비교=false · 유형·유예만 비교=false
+b 분양권 같은 날 | status=200 | rows.rights=[] | sameDay=["r1"] | 현재 notices에 SAME_DAY=false | base=multi_house_2/2 alt=multi_house_3plus/3 → 유형·수 비교=true · 유형·유예만 비교=true
+g 3주택 + 분양권 같은 날 | status=200 | rows.rights=[] | sameDay=["r1"] | 현재 notices에 SAME_DAY=false | base=multi_house_3plus/3 alt=multi_house_3plus/4 → 유형·수 비교=true · 유형·유예만 비교=false
+e 입주권 같은 날(5억) | status=200 | rows.rights=[] | sameDay=["r1"] | 현재 notices에 SAME_DAY=false | base=multi_house_2/2 alt=multi_house_3plus/3 → 유형·수 비교=true · 유형·유예만 비교=true

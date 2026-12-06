@@ -1,0 +1,42 @@
+/** probe(P-10 검토) — 1세대 OFF에서 구 호(5·6·13호) S1 반사실이 비중과로 뒤집히는가(가드가 15호 갈래에만 있으면 새는가) */
+import { it } from "vitest";
+import { decisionStageOf, judgeSurchargeRowSimplified } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import type { MultiHouseSurchargeInput } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const D = (s: string) => new Date(s);
+const house = (id: string, regionCode: string, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: D("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+it("OFF 구 호 반사실", () => {
+  const td = "2021-06-01";
+  const rates = parseRatesFromMap(loadFallbackTransferRates(D(td)));
+  const cases: Array<[string, object[], Partial<TransferTaxInput>, Partial<MultiHouseSurchargeInput>]> = [
+    ["6호 혼인 2019-03-01 · 행 2016", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })],
+      { marriageMerge: { marriageDate: D("2019-03-01") } } as Partial<TransferTaxInput>, { deemedOneHouseBy155: "marriage_merge" }],
+    ["5호 동거봉양 2017-01-01 over_60", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })],
+      { parentalCareMerge: { mergeDate: D("2017-01-01"), parentAge: "over_60" } } as Partial<TransferTaxInput>, { deemedOneHouseBy155: "parental_care_merge" }],
+    ["13호 양도 강남 상속 + 행 서초 2005", [house("selling", GANGNAM, { isInherited: true, inheritedDate: D("2010-01-01"), acquisitionDate: D("2010-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2005-01-01") })],
+      {}, { deemedOneHouseBy155: "inherited_general_house", sellingHouseMeetsOneHouseRequirements: true }],
+  ];
+  for (const [label, houses, over, cf] of cases) {
+    for (const one of [true, false]) {
+      const i = baseTransferInput({
+        transferDate: D(td), acquisitionDate: D("2015-01-01"), isOneHousehold: one, isRegulatedArea: true,
+        householdHousingCount: houses.length, residencePeriodMonths: 0,
+        houses: houses as TransferTaxInput["houses"], sellingHouseId: "selling", ...over,
+      } as Partial<TransferTaxInput>);
+      const s = judgeSurchargeRowSimplified(i, rates, "h2")!;
+      const alt = determineMultiHouseSurcharge({ ...s.input, ...cf }, rates.houseCountExclusionRules!, rates.regulatedAreaHistory ?? null, rates.surchargeSpecialRules, true);
+      console.log(`OFFLEAK ${label} | isOneHousehold=${one} | base=${decisionStageOf(s.result)} | 반사실=${decisionStageOf(alt)}`);
+    }
+  }
+});

@@ -1,0 +1,67 @@
+/**
+ * probe vB-C31-01 — 주소 없는 양도 예정 주택: ⑧ 통과 시료 · ④ 본문 selling 행 region · 설명문 ② 문장·checks
+ */
+import { describe, it, expect } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/vB-C31/vB-C31-01.observed.txt";
+const log = (label: string, o: unknown) => fs.appendFileSync(OUT, `### ${label}\n${typeof o === "string" ? o : JSON.stringify(o, null, 1)}\n`);
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function form(top: Record<string, unknown>, houses: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "c31", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: "2021-06-01",
+      contractTotalPrice: "900000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: "", standardPriceAtTransfer: "700000000" },
+      houses,
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function run(label: string, f: OneHouseJudgmentFormData) {
+  log(`${label} validate errors`, validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`));
+  const body = buildMultiHouseSurchargeApiBody(f) as { property: { houses?: Array<{ id: string; region?: string; regionCode?: string }> } };
+  log(`${label} body selling row`, body.property.houses?.find((h) => h.id === "selling"));
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  const json = await res.json();
+  log(`${label} status`, res.status);
+  expect(res.status, JSON.stringify(json.error)).toBe(200);
+  const h = json.data.headline;
+  log(`${label} headline`, { type: h.result.surchargeType, regulated: h.result.isRegulatedAtTransfer, count: h.result.effectiveHouseCount });
+  log(`${label} narrative steps`, h.narrative.steps.map((s: { id: string; verdict: string; sentences: string[] }) => ({ id: s.id, verdict: s.verdict, sentences: s.sentences })));
+  log(`${label} checks`, h.narrative.checks);
+}
+
+describe("vB-C31-01", () => {
+  it("a — 주소 없음 · 조정대상지역 토글 예 · 강남·서초 명부 2", async () => {
+    await run(
+      "a",
+      form({ isRegulatedArea: true, isRegulatedAreaTouched: true }, [
+        { id: "h1", acquisitionDate: "2016-01-01", regionCode: GANGNAM, officialPrice: "500000000" },
+        { id: "h2", acquisitionDate: "2017-01-01", regionCode: SEOCHO, officialPrice: "500000000" },
+      ]),
+    );
+  });
+  it("b — 주소 없음 · 조정대상지역 토글 예 · 명부 없음(양도 주택만)", async () => {
+    await run("b", form({ isRegulatedArea: true, isRegulatedAreaTouched: true }, []));
+  });
+});

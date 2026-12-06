@@ -1,0 +1,77 @@
+[
+  {
+    "td": "2019-06-01",
+    "ad": "2018-01-01",
+    "status": 200,
+    "fe8errors": [],
+    "acquisitionCause": "purchase",
+    "scopeSupported": true,
+    "surchargeType": "multi_house_2",
+    "isSuspended": false,
+    "simStatus": "computed",
+    "A": {
+      "appliedRate": 0.5,
+      "surchargeRate": 0.1,
+      "taxBase": 497500000,
+      "calculatedTax": 223350000,
+      "totalTax": 245685000
+    },
+    "B": {
+      "appliedRate": 0.4,
+      "surchargeRate": null,
+      "taxBase": 497500000,
+      "calculatedTax": 173600000,
+      "totalTax": 190960000
+    }
+  },
+  {
+    "td": "2019-06-01",
+    "ad": "2018-10-01",
+    "status": 200,
+    "fe8errors": [],
+    "acquisitionCause": "purchase",
+    "scopeSupported": true,
+    "surchargeType": "multi_house_2",
+    "isSuspended": false,
+    "simStatus": "computed",
+    "A": {
+      "appliedRate": 0.5,
+      "surchargeRate": 0.1,
+      "taxBase": 497500000,
+      "calculatedTax": 223350000,
+      "totalTax": 245685000
+    },
+    "B": {
+      "appliedRate": 0.4,
+      "surchargeRate": null,
+      "taxBase": 497500000,
+      "calculatedTax": 199000000,
+      "totalTax": 218900000
+    }
+  },
+  {
+    "td": "2021-06-01",
+    "ad": "2020-01-01",
+    "status": 200,
+    "fe8errors": [],
+    "acquisitionCause": "purchase",
+    "scopeSupported": true,
+    "surchargeType": "multi_house_2",
+    "isSuspended": false,
+    "simStatus": "computed",
+    "A": {
+      "appliedRate": 0.6,
+      "surchargeRate": null,
+      "taxBase": 497500000,
+      "calculatedTax": 298500000,
+      "totalTax": 328350000
+    },
+    "B": {
+      "appliedRate": 0.6,
+      "surchargeRate": null,
+      "taxBase": 497500000,
+      "calculatedTax": 298500000,
+      "totalTax": 328350000
+    }
+  }
+]

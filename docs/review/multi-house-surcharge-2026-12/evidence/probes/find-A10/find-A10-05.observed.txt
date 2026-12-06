@@ -1,0 +1,68 @@
+### (false) validate errors
+[]
+### (false) status
+{
+ "status": 200
+}
+### (false) headline
+{
+ "effectiveHouseCount": 2,
+ "rawHouseCount": 2,
+ "type": "multi_house_2",
+ "exclusionReasons": []
+}
+### (false) rows.houses ids
+[
+ "selling"
+]
+### (false) table rows
+[
+ null,
+ "surcharge-row-selling"
+]
+### (false) count-summary
+중과 판정 주택 수(조합원입주권·분양권 포함) 2
+### (false) conclusion
+2주택 중과
+### (false) step-count
+③ 중과 판정 주택 수 — 2세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.소득세법 시행령 §167의3
+### (false) step-exclusion
+④ 중과 배제 — 해당 없음검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+### (false) checks
+[]
+### (false) exemption verdict
+과세
+### (true) validate errors
+[]
+### (true) status
+{
+ "status": 200
+}
+### (true) headline
+{
+ "effectiveHouseCount": 1,
+ "rawHouseCount": 1,
+ "type": "none",
+ "exclusionReasons": []
+}
+### (true) rows.houses ids
+[
+ "selling"
+]
+### (true) table rows
+[
+ null,
+ "surcharge-row-selling"
+]
+### (true) count-summary
+중과 판정 주택 수(조합원입주권·분양권 포함) 1
+### (true) conclusion
+중과 없음
+### (true) step-count
+③ 중과 판정 주택 수 — 1 — 1 이하(여기서 결론)세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다.소득세법 시행령 §167의3
+### (true) step-exclusion
+(없음)
+### (true) checks
+[]
+### (true) exemption verdict
+비과세

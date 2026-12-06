@@ -1,0 +1,42 @@
+/**
+ * probe vA-C60-02 — vA-C60-01의 route 응답 narrative로 SurchargeSellingDetail을 렌더해
+ * 「확인이 필요합니다」 상자의 실제 DOM 클래스를 관측하고, ToneCard tone="rose"가 내는 클래스와 대조한다.
+ */
+import { describe, it, expect } from "vitest";
+import { readFileSync, writeFileSync } from "node:fs";
+import { render } from "@testing-library/react";
+import { SurchargeSellingDetail } from "@/components/calc/results/surcharge/SurchargeSellingDetail";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { TONE } from "@/components/calc/shared/tones";
+
+const DIR = "evidence/probes/vA-C60";
+
+describe("vA-C60-02", () => {
+  it("checks 상자 DOM", () => {
+    const d = JSON.parse(readFileSync(`${DIR}/narrative.json`, "utf8"));
+    const { container, unmount } = render(<SurchargeSellingDetail narrative={d.narrative} formHouses={d.houses} />);
+    const box = container.querySelector('[data-testid="surcharge-checks"]') as HTMLElement | null;
+    const title = box?.querySelector("p");
+    const items = Array.from(box?.querySelectorAll("li") ?? []).map((li) => li.textContent);
+    unmount();
+    const tc = render(
+      <ToneCard tone="rose" title="확인이 필요합니다">
+        <ul />
+      </ToneCard>,
+    );
+    const tcRoot = tc.container.firstElementChild as HTMLElement;
+    const tcTitle = tcRoot.querySelector("p");
+    const out = {
+      boxExists: !!box,
+      boxClass: box?.className,
+      titleText: title?.textContent,
+      titleClass: title?.className,
+      items,
+      boxUsesToneRoseCard: TONE.rose.card.split(" ").every((c) => box?.classList.contains(c) ?? false),
+      toneCardRoseRootClass: tcRoot.className,
+      toneCardRoseTitleClass: tcTitle?.className,
+    };
+    writeFileSync(`${DIR}/vA-C60-02.out.json`, JSON.stringify(out, null, 1));
+    expect(box).not.toBeNull();
+  });
+});

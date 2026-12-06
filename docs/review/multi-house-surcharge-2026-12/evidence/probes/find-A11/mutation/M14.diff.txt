@@ -1,0 +1,14 @@
+ app/api/calc/multi-house-surcharge-judgment/surcharge-simulation.ts | 1 -
+ 1 file changed, 1 deletion(-)
+diff --git a/app/api/calc/multi-house-surcharge-judgment/surcharge-simulation.ts b/app/api/calc/multi-house-surcharge-judgment/surcharge-simulation.ts
+index df154790d..9320ca309 100644
+--- a/app/api/calc/multi-house-surcharge-judgment/surcharge-simulation.ts
++++ b/app/api/calc/multi-house-surcharge-judgment/surcharge-simulation.ts
+@@ -78,7 +78,6 @@ export function runSurchargeSimulation(
+     ...engineInput,
+     acquisitionPrice: sim.acquisitionPrice,
+     expenses: sim.expenses,
+-    useEstimatedAcquisition: false,
+   };
+   const a = calculateTransferTax(input, rates);
+   const b = calculateTransferTax({ ...input, forceNoMultiHouseSurcharge: true }, rates);

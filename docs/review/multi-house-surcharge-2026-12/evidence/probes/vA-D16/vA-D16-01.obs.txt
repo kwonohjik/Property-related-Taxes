@@ -1,0 +1,166 @@
+
+===== R 거주자·일시적2주택 =====
+{
+  "label": "R 거주자·일시적2주택",
+  "status": 200,
+  "bodyTempTwo": "present",
+  "validationErrors": [],
+  "validationWarnings": [],
+  "scope": {
+    "supported": true
+  },
+  "notices": [],
+  "headlineType": "none",
+  "headlineCount": 2,
+  "exclusionReasons": [
+    {
+      "type": "temporary_two_house",
+      "detail": "일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+    }
+  ],
+  "headlineWarnings": [],
+  "narrativeChecks": [],
+  "rateImpact": {
+    "surchargeType": "none",
+    "addonRate": null,
+    "lthdExcluded": false
+  },
+  "exemption": {
+    "isExempt": true,
+    "isPartialExempt": false,
+    "applied": [
+      "155-1-temporary-two-house"
+    ],
+    "unmet": [],
+    "undetermined": [],
+    "pending": 0
+  },
+  "jsonHas비거주": false,
+  "screenHas비거주": false,
+  "screenHas15호": true,
+  "screenExemptionCard": "1세대1주택 비과세 (요약)비과세 — 1세대1주택 비과세 요건을 충족합니다.비과세 판정의 주택 수와 중과 판정의 주택 수는 세는 기준이 다릅니다.비과세 판정에서 자세히 보",
+  "screenConclusion": "양도 예정 주택 결론중과 없음양도일 2026-11-20 기준 판정입니다.2보유 주택별 판정⑤"
+}
+
+===== N 비거주자·일시적2주택 =====
+{
+  "label": "N 비거주자·일시적2주택",
+  "status": 200,
+  "bodyNonResident": true,
+  "bodyTempTwo": "present",
+  "validationErrors": [],
+  "validationWarnings": [
+    "transferorNonResident: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "scope": {
+    "supported": true
+  },
+  "notices": [],
+  "headlineType": "none",
+  "headlineCount": 2,
+  "exclusionReasons": [
+    {
+      "type": "temporary_two_house",
+      "detail": "일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+    }
+  ],
+  "headlineWarnings": [],
+  "narrativeChecks": [],
+  "rateImpact": {
+    "surchargeType": "none",
+    "addonRate": null,
+    "lthdExcluded": false
+  },
+  "exemption": {
+    "isExempt": false,
+    "isPartialExempt": false,
+    "applied": [],
+    "unmet": [
+      "non-resident-121-2: 양도일 현재 비거주자에게는 1세대1주택 비과세(§89①3호)와 그 특례를 적용하지 않습니다(소득세법 §121 ② 단서 · 소득세법 시행령 §180의2). / 예외: 해외이주 또는 1년 이상 국외거주(취학·근무)로 세대전원이 출국하고, 출국일 현재 1주택을 출국일부터 2년 이내에 양도하는 경우(시행령 §154①2호 나·다목) — 해당하면 ③ 보유 주택·권리 단계의 「§154① 단서 — 보유·거주 요건 면제 사유」에서 고르세요."
+    ],
+    "undetermined": [],
+    "pending": 0
+  },
+  "jsonHas비거주": true,
+  "screenHas비거주": false,
+  "screenHas15호": true,
+  "screenExemptionCard": "1세대1주택 비과세 (요약)과세 — 현재 입력으로는 비과세 요건을 충족하지 않습니다.비과세 판정의 주택 수와 중과 판정의 주택 수는 세는 기준이 다릅니다.비과세 판정에서 ",
+  "screenConclusion": "양도 예정 주택 결론중과 없음양도일 2026-11-20 기준 판정입니다.2보유 주택별 판정⑤"
+}
+
+===== N-cf 비거주자·3년 경과 =====
+{
+  "label": "N-cf 비거주자·3년 경과",
+  "status": 200,
+  "bodyNonResident": true,
+  "bodyTempTwo": "present",
+  "validationErrors": [],
+  "validationWarnings": [
+    "transferorNonResident: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "scope": {
+    "supported": true
+  },
+  "notices": [],
+  "headlineType": "multi_house_2",
+  "headlineCount": 2,
+  "exclusionReasons": [],
+  "headlineWarnings": [],
+  "narrativeChecks": [],
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "addonRate": 0.2,
+    "lthdExcluded": true
+  },
+  "exemption": {
+    "isExempt": false,
+    "isPartialExempt": false,
+    "applied": [],
+    "unmet": [
+      "non-resident-121-2: 양도일 현재 비거주자에게는 1세대1주택 비과세(§89①3호)와 그 특례를 적용하지 않습니다(소득세법 §121 ② 단서 · 소득세법 시행령 §180의2). / 예외: 해외이주 또는 1년 이상 국외거주(취학·근무)로 세대전원이 출국하고, 출국일 현재 1주택을 출국일부터 2년 이내에 양도하는 경우(시행령 §154①2호 나·다목) — 해당하면 ③ 보유 주택·권리 단계의 「§154① 단서 — 보유·거주 요건 면제 사유」에서 고르세요."
+    ],
+    "undetermined": [],
+    "pending": 0
+  },
+  "jsonHas비거주": true,
+  "screenHas비거주": false,
+  "screenHas15호": false,
+  "screenExemptionCard": "1세대1주택 비과세 (요약)과세 — 현재 입력으로는 비과세 요건을 충족하지 않습니다.비과세 판정의 주택 수와 중과 판정의 주택 수는 세는 기준이 다릅니다.비과세 판정에서 ",
+  "screenConclusion": "양도 예정 주택 결론2주택 중과양도일 2026-11-20 기준 판정입니다.2보유 주택별 판정"
+}
+
+===== R-cf 거주자·3년 경과 =====
+{
+  "label": "R-cf 거주자·3년 경과",
+  "status": 200,
+  "bodyTempTwo": "present",
+  "validationErrors": [],
+  "validationWarnings": [],
+  "scope": {
+    "supported": true
+  },
+  "notices": [],
+  "headlineType": "multi_house_2",
+  "headlineCount": 2,
+  "exclusionReasons": [],
+  "headlineWarnings": [],
+  "narrativeChecks": [],
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "addonRate": 0.2,
+    "lthdExcluded": true
+  },
+  "exemption": {
+    "isExempt": false,
+    "isPartialExempt": false,
+    "applied": [],
+    "unmet": [],
+    "undetermined": [],
+    "pending": 0
+  },
+  "jsonHas비거주": false,
+  "screenHas비거주": false,
+  "screenHas15호": false,
+  "screenExemptionCard": "1세대1주택 비과세 (요약)과세 — 현재 입력으로는 비과세 요건을 충족하지 않습니다.비과세 판정의 주택 수와 중과 판정의 주택 수는 세는 기준이 다릅니다.비과세 판정에서 ",
+  "screenConclusion": "양도 예정 주택 결론2주택 중과양도일 2026-11-20 기준 판정입니다.2보유 주택별 판정"
+}

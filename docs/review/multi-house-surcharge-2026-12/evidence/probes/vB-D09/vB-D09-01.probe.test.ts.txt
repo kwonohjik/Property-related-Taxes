@@ -1,0 +1,140 @@
+/**
+ * probe vB-D09-01 — §167의3⑨ 단서(혼인 5년 안 새 주택 취득)가 「양도일 현재 명부」에만 기대는지 재현·반증.
+ * 메뉴 경로: 폼 → buildMultiHouseSurchargeApiBody(④) → route POST(⑫⑭) → 응답.
+ */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { spouseHoldingQuestionApplies } from "@/lib/calc/spouse-holding-scope";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { withPhrpAnsweredNo } from "../calc/_helpers/phrp-154-10-answer";
+
+const OUT =
+  "evidence/probes/vB-D09/vB-D09-01.out.txt";
+const log = (s: string) => fs.appendFileSync(OUT, s + "\n");
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const SONGPA = "1171010100";
+
+function form(houses: HouseEntry[], over: Partial<OneHouseJudgmentFormData> = {}) {
+  const f = createInitialOneHouseJudgmentForm();
+  return withPhrpAnsweredNo({
+    ...f,
+    isOneHousehold: true,
+    transferDate: "2021-03-02",
+    contractTotalPrice: "900000000",
+    marriageDate: "2019-06-01",
+    assets: [
+      {
+        ...f.assets[0],
+        assetKind: "housing",
+        acquisitionDate: "2015-01-01",
+        regionCode: GANGNAM,
+        standardPriceAtTransfer: "600000000",
+        residenceInputMode: "direct",
+        residencePeriods: [],
+      },
+    ],
+    houses,
+    ...over,
+  } as OneHouseJudgmentFormData);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const apiBody = buildMultiHouseSurchargeApiBody(f);
+  const body = { ...apiBody, simulation: { acquisitionPrice: 400000000, expenses: 0 } };
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  return { status: res.status, data: j.data, error: j.error, apiBody };
+}
+
+function summary(label: string, f: OneHouseJudgmentFormData, r: Awaited<ReturnType<typeof judge>>) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const h = r.data?.headline?.result;
+  const sim = r.data?.simulation;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const ab = r.apiBody as any;
+  log(
+    `\n===== ${label} =====\n` +
+      JSON.stringify(
+        {
+          status: r.status,
+          error: r.error,
+          validationErrors: errs,
+          spouseQuestionShown: spouseHoldingQuestionApplies(f as unknown as TransferFormData),
+          apiBodyMarriageMerge: ab?.marriageMerge,
+          apiBodyHouseIds: (ab?.houses ?? []).map((x: { id: string; acquisitionDate?: string }) => `${x.id}@${x.acquisitionDate}`),
+          effectiveHouseCount: h?.effectiveHouseCount,
+          surchargeType: h?.surchargeType,
+          surchargeApplicable: h?.surchargeApplicable,
+          excluded: h?.excludedHouses?.map((e: { houseId: string; reason: string }) => `${e.houseId}:${e.reason}`),
+          addonRate: r.data?.rateImpact?.addonRate,
+          simWithSurchargeTotalTax: sim?.withSurcharge?.totalTax,
+          simWithoutSurchargeTotalTax: sim?.withoutSurcharge?.totalTax,
+          warningsMarriage: (h?.warnings ?? []).filter((w: string) => /혼인|배우자|167의3⑨|167의4⑤|단서|새로/.test(w)),
+          notices: r.data?.notices,
+          anyTextMentionsProviso: /새로운 주택|새로 취득|단서/.test(JSON.stringify(r.data ?? {})),
+        },
+        null,
+        2,
+      ),
+  );
+}
+
+const base = (bAnswer: "yes" | "no" | "unknown" = "yes"): HouseEntry[] => [
+  makeHouse("a2", { regionCode: SEOCHO, acquisitionDate: "2012-01-01", officialPrice: "500000000", mergeOrigin: "seller_side" } as Partial<HouseEntry>),
+  makeHouse("b1", {
+    regionCode: SONGPA,
+    acquisitionDate: "2013-01-01",
+    officialPrice: "500000000",
+    mergeOrigin: "counterpart_side",
+    spouseHeldAtTransfer: bAnswer,
+  } as Partial<HouseEntry>),
+];
+
+describe("vB-D09-01", () => {
+  it("run", async () => {
+    try {
+      fs.unlinkSync(OUT);
+    } catch {
+      /* none */
+    }
+    let f = form(base("yes"));
+    summary("Q1: 혼인 뒤 2020-01-01 취득·2020-12-01 처분 주택은 명부에 없음(안내대로) · b1 예", f, await judge(f));
+
+    f = form(base("no"));
+    summary("Q2: 같은 명부 · b1 아니오 (⑨ 차감이 없을 때의 3주택 결론 = 단서 적용 시 법령 기대값과 같은 주택 수 3)", f, await judge(f));
+
+    f = form(base("yes"), { marriageDate: "" } as Partial<OneHouseJudgmentFormData>);
+    summary("Q3: 혼인일 비움(⑨ 미적용 대조)", f, await judge(f));
+
+    // Q4: 새 주택을 양도일과 같은 날 「먼저 양도」로 넣은 경우 — 처분 주택을 명부에 넣을 수 있는 유일한 경로(같은 날 양도만)
+    f = form([
+      ...base("yes"),
+      makeHouse("n1", {
+        regionCode: SEOCHO,
+        acquisitionDate: "2020-01-01",
+        officialPrice: "500000000",
+        mergeOrigin: "after_merge",
+        soldSameDay: true,
+        sameDayTransferOrder: "first",
+      } as Partial<HouseEntry>),
+    ]);
+    summary("Q4: 혼인 뒤 취득한 n1을 같은 날 먼저 양도로 입력 · b1 예", f, await judge(f));
+  });
+});

@@ -1,0 +1,37 @@
+/** probe vB-D18-01 — MultiHouseSurchargeInput.isOneHousehold 단독 토글이 determineMultiHouseSurcharge 결과를 바꾸는지 관측 (리뷰 전용) */
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
+import { defaultRules, mockRegulatedHistory, suspensionNone, makeHouse, makeInput } from "../tax-engine/_helpers/multi-house-mock";
+
+const OUT = "evidence/probes/vB-D18/vB-D18-01.obs.txt";
+
+it("toggle", () => {
+  const td = new Date("2026-11-02");
+  const gn = (id: string) => makeHouse(id, { regionCode: "1168010100" } as never);
+  const scenarios: Record<string, Parameters<typeof makeInput>[1] & { houses: ReturnType<typeof makeHouse>[] }> = {
+    "S1 2주택(강남)": { houses: [gn("h1"), gn("h2")], transferDate: td },
+    "S2 3주택(강남)": { houses: [gn("h1"), gn("h2"), gn("h3")], transferDate: td },
+    "S3 2주택 + deemedOneHouseBy155=temporary_two_house + §154① 충족": {
+      houses: [gn("h1"), gn("h2")], transferDate: td, deemedOneHouseBy155: "temporary_two_house" as never, sellingHouseMeetsOneHouseRequirements: true,
+    },
+    "S4 2주택 + oldClause8TemporaryTwoHouse=true(2021 양도)": {
+      houses: [gn("h1"), gn("h2")], transferDate: new Date("2021-06-01"), oldClause8TemporaryTwoHouse: true,
+    },
+  };
+  const lines: string[] = [];
+  for (const [label, sc] of Object.entries(scenarios)) {
+    const { houses, ...over } = sc;
+    const r = (one: boolean) =>
+      determineMultiHouseSurcharge(makeInput(houses, { ...over, isOneHousehold: one }), defaultRules, mockRegulatedHistory, suspensionNone, true);
+    const a = r(true);
+    const b = r(false);
+    const sa = JSON.stringify(a);
+    const sb = JSON.stringify(b);
+    lines.push(`===== ${label} =====`);
+    lines.push(`isOneHousehold=true  → surchargeType=${a.surchargeType} applicable=${a.surchargeApplicable} count=${a.effectiveHouseCount} exclusions=${JSON.stringify(a.exclusionReasons?.map((e) => e.type))}`);
+    lines.push(`isOneHousehold=false → surchargeType=${b.surchargeType} applicable=${b.surchargeApplicable} count=${b.effectiveHouseCount} exclusions=${JSON.stringify(b.exclusionReasons?.map((e) => e.type))}`);
+    lines.push(`결과 JSON 전체 동일: ${sa === sb}`);
+  }
+  writeFileSync(OUT, lines.join("\n") + "\n");
+});

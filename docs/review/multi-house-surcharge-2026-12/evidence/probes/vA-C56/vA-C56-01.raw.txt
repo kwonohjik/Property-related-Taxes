@@ -1,0 +1,11 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:22129) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:17:49
+   Duration  4.33s (transform 2.54s, setup 37ms, import 3.77s, tests 113ms, environment 302ms)
+

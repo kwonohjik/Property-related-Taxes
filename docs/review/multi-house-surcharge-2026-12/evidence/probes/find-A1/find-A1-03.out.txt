@@ -1,0 +1,8 @@
+ RUN  v4.1.4 <review-worktree>
+stdout | __tests__/zz-mhsr-probe/find-A1-03.probe.test.ts > find-A1-03 > reference
+{"engineHasNonResidentFlag":true,"asIs":{"isExempt":true,"total":0},"noExemptReference":{"isExempt":false,"lthd":110000000,"lthdRate":0.22,"base":387500000,"total":141966000}}
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/find-A1-03.probe.test.ts > find-A1-03 > reference 47ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  14:48:29
+   Duration  3.98s (transform 2.64s, setup 0ms, import 3.82s, tests 48ms, environment 0ms)

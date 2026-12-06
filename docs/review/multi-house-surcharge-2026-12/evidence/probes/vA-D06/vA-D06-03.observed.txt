@@ -1,0 +1,37 @@
+### CALC roster 포함 2020-03-02
+{
+ "status": 200,
+ "issues": [],
+ "scenarioId": "RH-A2",
+ "transferGain": 1400000000,
+ "lthd": 672000000,
+ "lthdRate": 0.48,
+ "taxBase": 361500000,
+ "appliedRate": 0.6,
+ "surchargeRate": 0.2,
+ "surchargeType": "multi_house_3plus",
+ "calculatedTax": 191500000,
+ "totalTax": 210650000,
+ "lthdSteps": []
+}
+### MENU card-only 2020-03-02
+{
+ "status": 200,
+ "ve": [],
+ "rentalPassed": true,
+ "headline": [
+  1,
+  "none",
+  "one_house_or_less"
+ ],
+ "rateImpact": {
+  "isSurchargeCase": false,
+  "lthdExcluded": false
+ },
+ "simA": {
+  "lthdRate": 0.48,
+  "appliedRate": 0.4,
+  "totalTax": 131120000
+ },
+ "difference": 0
+}

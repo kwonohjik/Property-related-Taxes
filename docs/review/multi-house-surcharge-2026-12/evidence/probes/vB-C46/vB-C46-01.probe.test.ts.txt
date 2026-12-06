@@ -1,0 +1,110 @@
+/**
+ * vB-C46-01 probe — 양도일(같은 날 포함) 이후 취득 명부 행에 중과 ⑧이 가액기준 기준시가를 요구하는가,
+ * ④·route·결론은 그 행을 보는가. (리뷰 전용 throwaway)
+ */
+import { describe, it, expect, afterAll } from "vitest";
+import fs from "node:fs";
+const OUT: string[] = [];
+afterAll(() => fs.writeFileSync("evidence/probes/vB-C46/vB-C46-01.observed.json", "[" + OUT.join(",\n") + "]"));
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateSurchargeStepByIndex } from "@/lib/calc/multi-house-surcharge-validate";
+import { validateStepByIndex as validateOneHouseStepByIndex } from "@/lib/calc/one-house-exemption-validate";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const TD = "2021-06-01";
+const SEJONG = "3611010100";
+const ASAN = "4420010100";
+
+type Row = { id: string; regionCode: string; officialPrice: string; acquisitionDate?: string; region?: string };
+function form(houses: Row[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: SEJONG, standardPriceAtTransfer: "200000000" },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function post(body: unknown) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+const base: Row[] = [
+  { id: "sj4", regionCode: SEJONG, officialPrice: "400000000" },
+  { id: "as4", regionCode: ASAN, officialPrice: "400000000", region: "non_capital" },
+];
+
+describe("vB-C46-01", () => {
+  for (const [label, acq] of [["after", "2021-07-01"], ["sameDay", TD], ["before(control)", "2020-01-01"]] as const) {
+    it(`late row ${label} (${acq}), blank officialPrice`, async () => {
+      const f = form([...base, { id: "late", regionCode: ASAN, officialPrice: "", region: "non_capital", acquisitionDate: acq }]);
+      const sur = validateSurchargeStepByIndex(f, 2).filter((e) => e.severity === "error");
+      const one = validateOneHouseStepByIndex(f, 2, "surcharge").filter((e) => e.severity === "error");
+      const body = buildMultiHouseSurchargeApiBody(f);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const ids = ((body.property as any).houses ?? []).map((h: any) => h.id);
+      const r = await post(body);
+      const d = r.json?.data;
+      OUT.push(
+        JSON.stringify(
+          {
+            label, acq,
+            surchargeErrors: sur.map((e) => `${e.field} | ${e.message}`),
+            oneHouseErrors: one.map((e) => `${e.field} | ${e.message}`),
+            payloadHouseIds: ids,
+            status: r.status,
+            headlineType: d?.headline?.result?.surchargeType,
+            headlineCount: d?.headline?.result?.houseCount ?? d?.headline?.result?.effectiveHouseCount,
+            effective: d?.headline?.application?.effectiveSurchargeType,
+            rowIds: d?.rows?.houses?.map((x: { houseId: string }) => x.houseId),
+          },
+          null,
+          1,
+        ),
+      );
+      expect(true).toBe(true);
+    });
+  }
+  it("control — no late row", async () => {
+    const f = form(base);
+    const sur = validateSurchargeStepByIndex(f, 2).filter((e) => e.severity === "error");
+    const r = await post(buildMultiHouseSurchargeApiBody(f));
+    const d = r.json?.data;
+    OUT.push(
+      JSON.stringify({
+        label: "noLateRow",
+        surchargeErrors: sur.map((e) => e.field),
+        status: r.status,
+        headlineType: d?.headline?.result?.surchargeType,
+        headlineCount: d?.headline?.result?.houseCount ?? d?.headline?.result?.effectiveHouseCount,
+        effective: d?.headline?.application?.effectiveSurchargeType,
+        rowIds: d?.rows?.houses?.map((x: { houseId: string }) => x.houseId),
+      }),
+    );
+  });
+  it("§154⑨ same-day first-transferred row (acq 2020-01-01), blank officialPrice", async () => {
+    const f = form([...base, { id: "sd1", regionCode: ASAN, officialPrice: "", region: "non_capital", acquisitionDate: "2018-01-01", soldSameDay: true, sameDayTransferOrder: "first" } as unknown as Row]);
+    const sur = validateSurchargeStepByIndex(f, 2).filter((e) => e.severity === "error");
+    const body = buildMultiHouseSurchargeApiBody(f);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const ids = ((body.property as any).houses ?? []).map((h: any) => h.id);
+    const r = await post(body);
+    const d = r.json?.data;
+    OUT.push(JSON.stringify({ label: "sameDayFirst154_9", rowFlags: f.houses?.[2] && { soldSameDay: (f.houses[2] as any).soldSameDay, order: (f.houses[2] as any).sameDayTransferOrder }, surchargeErrors: sur.map((e) => `${e.field} | ${e.message}`), payloadHouseIds: ids, status: r.status, headlineType: d?.headline?.result?.surchargeType, headlineCount: d?.headline?.result?.houseCount }));
+  });
+});

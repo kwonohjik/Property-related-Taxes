@@ -1,0 +1,98 @@
+/**
+ * probe vA-D03-01 — §155④3호(요양급여 60세 미만) 양도일 게이트 부재 재현 (중과 판정 메뉴 route).
+ * 폼(buildCaseForm) → ⑧ validateSurchargeStepByIndex(0..3) → ④ buildMultiHouseSurchargeApiBody → route POST.
+ */
+import { describe, it, expect, vi } from "vitest";
+import { appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateSurchargeStepByIndex } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function mk(td: string, age: string, mergeDate = "2018-06-01") {
+  const c = {
+    id: "vA-D03", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td,
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      parentalCareMergeDate: mergeDate,
+      parentalCareParentAge: age,
+      isFirstTransferredInMerge: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: [{ id: "parent", regionCode: SEOCHO, officialPrice: "500000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" }],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function run(td: string, age: string, withSim = false) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-06T03:00:00Z"));
+  try {
+    const f = mk(td, age);
+    const errs: string[] = [];
+    for (let s = 0; s <= 3; s++) {
+      for (const e of validateSurchargeStepByIndex(f, s)) if (e.severity === "error") errs.push(`step${s} ${e.field}: ${e.message}`);
+    }
+    const body = buildMultiHouseSurchargeApiBody(f) as Record<string, unknown>;
+    if (withSim) body.simulation = { acquisitionPrice: 300000000, expenses: 0 };
+    const res = await surchargePOST(
+      new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+        method: "POST",
+        headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+        body: JSON.stringify(body),
+      }),
+    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const json = (await res.json()) as any;
+    const d = json?.data;
+    const j = d?.exemption?.judgment;
+    const out = {
+      td, age, status: res.status,
+      sentParentAge: (body.property as any)?.parentalCareMerge,
+      validationErrors: errs,
+      exempt: j?.isExempt,
+      applied: (j?.appliedExceptions ?? []).map((x: any) => x.id),
+      unmet: (j?.unmetExceptions ?? []).map((x: any) => `${x.id}: ${(x.reasons ?? x.reason ?? []).toString().slice(0, 160)}`),
+      undetermined: (j?.undetermined ?? []).map((x: any) => x.id),
+      scope: d?.scope,
+      stage: d?.headline?.decisionStage,
+      surchargeType: d?.headline?.result?.surchargeType,
+      effectiveHouseCount: d?.headline?.result?.effectiveHouseCount,
+      exclusionReasons: (d?.headline?.result?.exclusionReasons ?? []).map((r: any) => `${r.type} | ${r.detail}`),
+      sim: d?.simulation
+        ? JSON.stringify(d.simulation).slice(0, 600)
+        : undefined,
+      error: json?.error,
+    };
+    appendFileSync("evidence/probes/vA-D03/vA-D03-01.observed.json", JSON.stringify(out, null, 1) + "\n");
+    return out;
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+describe("vA-D03-01", () => {
+  it("E1 2018-12-01 care_benefit / over_60 / none", async () => {
+    const a = await run("2018-12-01", "care_benefit", true);
+    const b = await run("2018-12-01", "over_60", true);
+    const c = await run("2018-12-01", "none", true);
+    expect(a.status).toBe(200);
+    expect(b.status).toBe(200);
+    expect(c.status).toBe(200);
+  });
+  it("E2 경계 2019-02-11 / 2019-02-12 care_benefit", async () => {
+    await run("2019-02-11", "care_benefit");
+    await run("2019-02-12", "care_benefit");
+  });
+  it("E3 2020-06-01 care_benefit (구 5호 시기·3호 시행 후) / 2023-06-01 care_benefit (15호)", async () => {
+    await run("2020-06-01", "care_benefit");
+    await run("2023-06-01", "care_benefit");
+  });
+});

@@ -1,0 +1,20 @@
+### A1 2020-08-03 취득2015 force=false
+{"headline":[3,"multi_house_3plus","surcharged",null,false],"lthdExcludedCard":true,"addon":0.2,"simA":{"lthd":400000000,"taxBase":237500000,"rate":0.58,"sRate":0.2,"calc":118350000,"total":130185000},"simB":{"lthd":400000000,"taxBase":237500000,"rate":0.38,"sRate":null,"calc":70850000,"total":77935000},"diff":52250000,"calc":{"lthd":400000000,"rate":0.58,"sType":"multi_house_3plus","total":130185000}}
+### A1 2020-08-03 취득2015 force=true
+{"headline":[3,"multi_house_3plus","surcharged",null,false],"lthdExcludedCard":true,"addon":0.2,"simA":{"lthd":0,"taxBase":397500000,"rate":0.6,"sRate":0.2,"calc":213100000,"total":234410000},"simB":{"lthd":0,"taxBase":397500000,"rate":0.4,"sRate":null,"calc":133600000,"total":146960000},"diff":87450000,"calc":{"lthd":0,"rate":0.6,"sType":"multi_house_3plus","total":234410000}}
+### A2 2021-06-01 취득2015 (13호 배제 대조) force=false
+{"headline":[3,"none","excluded",null,false],"lthdExcludedCard":false,"addon":null,"simA":{"lthd":440000000,"taxBase":221500000,"rate":0.38,"sRate":null,"calc":64770000,"total":71247000},"simB":{"lthd":440000000,"taxBase":221500000,"rate":0.38,"sRate":null,"calc":64770000,"total":71247000},"diff":0,"calc":{"lthd":440000000,"rate":0.38,"total":71247000}}
+### A2 2021-06-01 취득2015 (13호 배제 대조) force=true
+{"headline":[3,"none","excluded",null,false],"lthdExcludedCard":false,"addon":null,"simA":{"lthd":0,"taxBase":397500000,"rate":0.4,"sRate":null,"calc":133600000,"total":146960000},"simB":{"lthd":0,"taxBase":397500000,"rate":0.4,"sRate":null,"calc":133600000,"total":146960000},"diff":0,"calc":{"lthd":0,"rate":0.4,"total":146960000}}
+### A3 2020-08-03 취득2010-06-01 (위기취득 세율 배제) force=false
+{"headline":[3,"multi_house_3plus","surcharged",true,false],"lthdExcludedCard":true,"addon":null,"simA":{"lthd":800000000,"taxBase":77500000,"rate":0.24,"sRate":null,"calc":13380000,"total":14718000},"simB":{"lthd":800000000,"taxBase":77500000,"rate":0.24,"sRate":null,"calc":13380000,"total":14718000},"diff":0,"calc":{"lthd":800000000,"rate":0.24,"total":14718000}}
+### A3 2020-08-03 취득2010-06-01 (위기취득 세율 배제) force=true
+{"headline":[3,"multi_house_3plus","surcharged",true,false],"lthdExcludedCard":true,"addon":null,"simA":{"lthd":0,"taxBase":397500000,"rate":0.4,"sRate":null,"calc":133600000,"total":146960000},"simB":{"lthd":0,"taxBase":397500000,"rate":0.4,"sRate":null,"calc":133600000,"total":146960000},"diff":0,"calc":{"lthd":0,"rate":0.4,"total":146960000}}
+### A4 2022-06-01 취득2015 (한시 유예 중 대조) force=false
+{"headline":[3,"none","excluded",null,false],"lthdExcludedCard":false,"addon":null,"simA":{"lthd":480000000,"taxBase":101500000,"rate":0.35,"sRate":null,"calc":20625000,"total":22687500},"simB":{"lthd":480000000,"taxBase":101500000,"rate":0.35,"sRate":null,"calc":20625000,"total":22687500},"diff":0,"calc":{"lthd":480000000,"rate":0.35,"total":22687500}}
+### A4 2022-06-01 취득2015 (한시 유예 중 대조) force=true
+{"headline":[3,"none","excluded",null,false],"lthdExcludedCard":false,"addon":null,"simA":{"lthd":0,"taxBase":197500000,"rate":0.38,"sRate":null,"calc":55650000,"total":61215000},"simB":{"lthd":0,"taxBase":197500000,"rate":0.38,"sRate":null,"calc":55650000,"total":61215000},"diff":0,"calc":{"lthd":0,"rate":0.38,"total":61215000}}
+### A5 2026-07-01 취득2015 (현행 대조) force=false
+{"headline":[3,"none","excluded",null,false],"lthdExcludedCard":false,"addon":null,"simA":{"lthd":600000000,"taxBase":77500000,"rate":0.24,"sRate":null,"calc":12840000,"total":14124000},"simB":{"lthd":600000000,"taxBase":77500000,"rate":0.24,"sRate":null,"calc":12840000,"total":14124000},"diff":0,"calc":{"lthd":600000000,"rate":0.24,"total":14124000}}
+### A5 2026-07-01 취득2015 (현행 대조) force=true
+{"headline":[3,"none","excluded",null,false],"lthdExcludedCard":false,"addon":null,"simA":{"lthd":0,"taxBase":197500000,"rate":0.38,"sRate":null,"calc":55110000,"total":60621000},"simB":{"lthd":0,"taxBase":197500000,"rate":0.38,"sRate":null,"calc":55110000,"total":60621000},"diff":0,"calc":{"lthd":0,"rate":0.38,"total":60621000}}

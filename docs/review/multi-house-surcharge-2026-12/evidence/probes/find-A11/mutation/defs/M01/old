@@ -1,0 +1,1 @@
+    notices: ymd(transferDate) > ymd(judgmentBaseDate) ? [FUTURE_TRANSFER_NOTICE] : [],

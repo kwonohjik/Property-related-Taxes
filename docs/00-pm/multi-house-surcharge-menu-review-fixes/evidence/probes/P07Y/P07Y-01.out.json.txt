@@ -1,0 +1,13 @@
+{
+  "rawFirstKind": "land",
+  "viewFirstKind": "housing",
+  "householdAssetKind": "housing",
+  "preDesignationRaw": false,
+  "preDesignationView": true,
+  "step1RawIssues": [],
+  "viewIssues": [
+    "양도 주택 공고 전 매매계약: 양도 매매계약 체결일을 입력하세요."
+  ],
+  "calcPayloadSellingRegion": "1168010100",
+  "calcPayloadSellingOfficialPrice": 90000000
+}

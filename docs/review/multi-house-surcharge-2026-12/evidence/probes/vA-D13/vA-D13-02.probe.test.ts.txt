@@ -1,0 +1,34 @@
+/** probe vA-D13-02 — 늦은 지분 shareAcquisitionDate 2년 경계 위치(엔진 주입) */
+import { describe, it } from "vitest";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildSurchargeJudgmentPayload } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const G = "1168010100";
+function f(acq: string) {
+  return buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: { transferDate: "2025-03-04", contractTotalPrice: "1000000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: acq, regionCode: G, standardPriceAtTransfer: "700000000" },
+      houses: [ { id: "b", regionCode: G, officialPrice: "500000000", acquisitionDate: "2003-01-01" }, { id: "c", regionCode: "1165010100", officialPrice: "500000000", acquisitionDate: "2004-01-01" } ] } } as unknown as RulingCase);
+}
+describe("vA-D13-02", () => {
+  it("boundary", () => {
+    const { engineInput } = buildJudgmentEngineInput(propertySchema.parse((buildMultiHouseSurchargeApiBody(f("2015-01-01")) as any).property));
+    const pr = parseRatesFromMap(loadFallbackTransferRates(engineInput.transferDate));
+    for (const d of ["2023-03-04", "2023-03-05", "2023-03-06", "2023-03-07", "2023-06-01", "2024-01-15"]) {
+      const inj = { ...engineInput, houses: engineInput.houses!.map((h) => (h.id === "selling" ? { ...h, shareAcquisitionDate: new Date(`${d}T00:00:00Z`) } : h)) };
+      const p = buildSurchargeJudgmentPayload(inj, pr, new Date("2026-12-06T00:00:00Z"), {} as any);
+      console.log(`[share ${d}]`, p.headline?.decisionStage);
+    }
+    // 대조: 행 취득일 자체(메뉴 입력 칸)를 같은 날짜로 넣을 때
+    for (const d of ["2023-03-04", "2023-03-05", "2023-03-06"]) {
+      const { engineInput: ei } = buildJudgmentEngineInput(propertySchema.parse((buildMultiHouseSurchargeApiBody(f(d)) as any).property));
+      const p = buildSurchargeJudgmentPayload(ei, pr, new Date("2026-12-06T00:00:00Z"), {} as any);
+      console.log(`[row acq ${d}]`, p.headline?.decisionStage);
+    }
+  });
+});

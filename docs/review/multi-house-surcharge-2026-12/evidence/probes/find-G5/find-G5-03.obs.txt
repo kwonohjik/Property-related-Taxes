@@ -1,0 +1,313 @@
+
+===== A 일시적2주택 기준 =====
+{
+  "label": "A 일시적2주택 기준",
+  "status": 200,
+  "bodyFlags": {
+    "sellingRowExclusionKeys": [
+      "isTaxSpecialExemption"
+    ],
+    "sellingRowTaxIncentive": {}
+  },
+  "validationErrors": [],
+  "validationWarnings": [],
+  "notices": [],
+  "headline": {
+    "surchargeType": "none",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [
+      {
+        "type": "temporary_two_house",
+        "detail": "일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+      }
+    ],
+    "warnings": [],
+    "decisionStage": "excluded",
+    "narrativeChecks": [],
+    "exclusionStep": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "배제",
+      "sentences": [
+        "일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①).",
+        "이 사유로 다주택 중과가 배제됩니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": true
+    }
+  },
+  "rateImpact": {
+    "addonRate": null,
+    "lthdExcluded": false
+  },
+  "simulation": {
+    "status": "computed",
+    "withSurcharge": {
+      "isExempt": false,
+      "transferGain": 1400000000,
+      "longTermHoldingDeduction": 61600000,
+      "longTermHoldingRate": 0.22,
+      "basicDeduction": 2500000,
+      "taxBase": 215900000,
+      "appliedRate": 0.38,
+      "surchargeRate": null,
+      "calculatedTax": 62102000,
+      "reductionAmount": 0,
+      "localIncomeTax": 6210200,
+      "totalTax": 68312200
+    },
+    "withoutSurcharge": {
+      "isExempt": false,
+      "transferGain": 1400000000,
+      "longTermHoldingDeduction": 61600000,
+      "longTermHoldingRate": 0.22,
+      "basicDeduction": 2500000,
+      "taxBase": 215900000,
+      "appliedRate": 0.38,
+      "surchargeRate": null,
+      "calculatedTax": 62102000,
+      "reductionAmount": 0,
+      "localIncomeTax": 6210200,
+      "totalTax": 68312200
+    },
+    "difference": 0
+  },
+  "exemptionUnmet": []
+}
+「비거주」 포함(headline·notices·rateImpact): false
+
+===== B 일시적2주택 + 보유 중 비거주 10년 =====
+{
+  "label": "B 일시적2주택 + 보유 중 비거주 10년",
+  "status": 200,
+  "bodyFlags": {
+    "sellingRowExclusionKeys": [
+      "isTaxSpecialExemption"
+    ],
+    "sellingRowTaxIncentive": {}
+  },
+  "validationErrors": [],
+  "validationWarnings": [
+    "nonResidentPeriod: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "notices": [],
+  "headline": {
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "decisionStage": "surcharged",
+    "narrativeChecks": [],
+    "exclusionStep": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "해당 없음",
+      "sentences": [
+        "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+    }
+  },
+  "rateImpact": {
+    "addonRate": 0.2,
+    "lthdExcluded": true
+  },
+  "simulation": {
+    "status": "computed",
+    "withSurcharge": {
+      "isExempt": false,
+      "transferGain": 1400000000,
+      "longTermHoldingDeduction": 0,
+      "longTermHoldingRate": 0,
+      "basicDeduction": 2500000,
+      "taxBase": 1397500000,
+      "appliedRate": 0.65,
+      "surchargeRate": 0.2,
+      "calculatedTax": 842435000,
+      "reductionAmount": 0,
+      "localIncomeTax": 84243500,
+      "totalTax": 926678500
+    },
+    "withoutSurcharge": {
+      "isExempt": false,
+      "transferGain": 1400000000,
+      "longTermHoldingDeduction": 308000000,
+      "longTermHoldingRate": 0.22,
+      "basicDeduction": 2500000,
+      "taxBase": 1089500000,
+      "appliedRate": 0.45,
+      "surchargeRate": null,
+      "calculatedTax": 424335000,
+      "reductionAmount": 0,
+      "localIncomeTax": 42433500,
+      "totalTax": 466768500
+    },
+    "difference": 459910000
+  },
+  "exemptionUnmet": []
+}
+「비거주」 포함(headline·notices·rateImpact): false
+
+===== C 명부3호·거주자 =====
+{
+  "label": "C 명부3호·거주자",
+  "status": 200,
+  "bodyFlags": {
+    "sellingRowExclusionKeys": [
+      "isTaxSpecialExemption"
+    ],
+    "sellingRowTaxIncentive": {}
+  },
+  "validationErrors": [],
+  "validationWarnings": [],
+  "notices": [],
+  "headline": {
+    "surchargeType": "none",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [
+      {
+        "type": "only_general_two_house",
+        "detail": "다른 주택이 ③ 조특법 감면 임대주택에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+      }
+    ],
+    "warnings": [],
+    "decisionStage": "excluded",
+    "narrativeChecks": [],
+    "exclusionStep": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "배제",
+      "sentences": [
+        "다른 주택이 ③ 조특법 감면 임대주택에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호).",
+        "이 사유로 다주택 중과가 배제됩니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": true
+    }
+  },
+  "rateImpact": {
+    "addonRate": null,
+    "lthdExcluded": false
+  },
+  "simulation": {
+    "status": "computed",
+    "withSurcharge": {
+      "isExempt": false,
+      "transferGain": 500000000,
+      "longTermHoldingDeduction": 110000000,
+      "longTermHoldingRate": 0.22,
+      "basicDeduction": 2500000,
+      "taxBase": 387500000,
+      "appliedRate": 0.4,
+      "surchargeRate": null,
+      "calculatedTax": 129060000,
+      "reductionAmount": 0,
+      "localIncomeTax": 12906000,
+      "totalTax": 141966000
+    },
+    "withoutSurcharge": {
+      "isExempt": false,
+      "transferGain": 500000000,
+      "longTermHoldingDeduction": 110000000,
+      "longTermHoldingRate": 0.22,
+      "basicDeduction": 2500000,
+      "taxBase": 387500000,
+      "appliedRate": 0.4,
+      "surchargeRate": null,
+      "calculatedTax": 129060000,
+      "reductionAmount": 0,
+      "localIncomeTax": 12906000,
+      "totalTax": 141966000
+    },
+    "difference": 0
+  },
+  "exemptionUnmet": []
+}
+「비거주」 포함(headline·notices·rateImpact): false
+
+===== D 명부3호·비거주자 =====
+{
+  "label": "D 명부3호·비거주자",
+  "status": 200,
+  "bodyFlags": {
+    "transferorNonResidentAtTransfer": true,
+    "sellingRowExclusionKeys": [
+      "isTaxSpecialExemption"
+    ],
+    "sellingRowTaxIncentive": {}
+  },
+  "validationErrors": [],
+  "validationWarnings": [
+    "transferorNonResident: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "notices": [],
+  "headline": {
+    "surchargeType": "none",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [
+      {
+        "type": "only_general_two_house",
+        "detail": "다른 주택이 ③ 조특법 감면 임대주택에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+      }
+    ],
+    "warnings": [],
+    "decisionStage": "excluded",
+    "narrativeChecks": [],
+    "exclusionStep": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "배제",
+      "sentences": [
+        "다른 주택이 ③ 조특법 감면 임대주택에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호).",
+        "이 사유로 다주택 중과가 배제됩니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": true
+    }
+  },
+  "rateImpact": {
+    "addonRate": null,
+    "lthdExcluded": false
+  },
+  "simulation": {
+    "status": "computed",
+    "withSurcharge": {
+      "isExempt": false,
+      "transferGain": 500000000,
+      "longTermHoldingDeduction": 110000000,
+      "longTermHoldingRate": 0.22,
+      "basicDeduction": 2500000,
+      "taxBase": 387500000,
+      "appliedRate": 0.4,
+      "surchargeRate": null,
+      "calculatedTax": 129060000,
+      "reductionAmount": 0,
+      "localIncomeTax": 12906000,
+      "totalTax": 141966000
+    },
+    "withoutSurcharge": {
+      "isExempt": false,
+      "transferGain": 500000000,
+      "longTermHoldingDeduction": 110000000,
+      "longTermHoldingRate": 0.22,
+      "basicDeduction": 2500000,
+      "taxBase": 387500000,
+      "appliedRate": 0.4,
+      "surchargeRate": null,
+      "calculatedTax": 129060000,
+      "reductionAmount": 0,
+      "localIncomeTax": 12906000,
+      "totalTax": 141966000
+    },
+    "difference": 0
+  },
+  "exemptionUnmet": [
+    "non-resident-121-2"
+  ]
+}
+「비거주」 포함(headline·notices·rateImpact): false

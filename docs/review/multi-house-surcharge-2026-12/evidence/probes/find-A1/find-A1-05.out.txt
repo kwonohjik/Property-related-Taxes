@@ -1,0 +1,22 @@
+ RUN  v4.1.4 <review-worktree>
+stdout | __tests__/zz-mhsr-probe/find-A1-05.probe.test.ts > find-A1-05 > observe
+{"label":"none","errs":[],"sStatus":200,"oStatus":200,"headline":"multi_house_2","excl":[],"exemptionVerdict":{"isExempt":false,"applied":[]},"oneHouseVerdict":{"isExempt":false,"applied":[]},"exemptionDiff":[]}
+stdout | __tests__/zz-mhsr-probe/find-A1-05.probe.test.ts > find-A1-05 > observe
+{"label":"cultural","errs":[],"sStatus":200,"oStatus":200,"headline":"none","excl":["cultural_heritage"],"exemptionVerdict":{"isExempt":false,"applied":[]},"oneHouseVerdict":{"isExempt":false,"applied":[]},"exemptionDiff":[]}
+stdout | __tests__/zz-mhsr-probe/find-A1-05.probe.test.ts > find-A1-05 > observe
+{"label":"employee","errs":[],"sStatus":200,"oStatus":200,"headline":"none","excl":["employee_housing_10years"],"exemptionVerdict":{"isExempt":false,"applied":[]},"oneHouseVerdict":{"isExempt":false,"applied":[]},"exemptionDiff":[]}
+stdout | __tests__/zz-mhsr-probe/find-A1-05.probe.test.ts > find-A1-05 > observe
+{"label":"mortgage","errs":[],"sStatus":200,"oStatus":200,"headline":"multi_house_2","excl":[],"exemptionVerdict":{"isExempt":false,"applied":[]},"oneHouseVerdict":{"isExempt":false,"applied":[]},"exemptionDiff":[]}
+stdout | __tests__/zz-mhsr-probe/find-A1-05.probe.test.ts > find-A1-05 > observe
+{"label":"daycare","errs":[],"sStatus":200,"oStatus":200,"headline":"none","excl":["daycare_center_5years"],"exemptionVerdict":{"isExempt":false,"applied":[]},"oneHouseVerdict":{"isExempt":false,"applied":[]},"exemptionDiff":[]}
+stdout | __tests__/zz-mhsr-probe/find-A1-05.probe.test.ts > find-A1-05 > observe
+{"label":"unavoidable","errs":[],"sStatus":200,"oStatus":200,"headline":"none","excl":["unavoidable_reason_two_house"],"exemptionVerdict":{"isExempt":false,"applied":[]},"oneHouseVerdict":{"isExempt":false,"applied":[]},"exemptionDiff":[]}
+stdout | __tests__/zz-mhsr-probe/find-A1-05.probe.test.ts > find-A1-05 > observe
+{"label":"litigation","errs":[],"sStatus":200,"oStatus":200,"headline":"none","excl":["litigation_housing_two_house"],"exemptionVerdict":{"isExempt":false,"applied":[]},"oneHouseVerdict":{"isExempt":false,"applied":[]},"exemptionDiff":[]}
+stdout | __tests__/zz-mhsr-probe/find-A1-05.probe.test.ts > find-A1-05 > observe
+{"label":"taxSpecial","errs":[],"sStatus":200,"oStatus":200,"headline":"none","excl":["tax_special_exemption"],"exemptionVerdict":{"isExempt":false,"applied":[]},"oneHouseVerdict":{"isExempt":false,"applied":[]},"exemptionDiff":[]}
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/find-A1-05.probe.test.ts > find-A1-05 > observe 62ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  14:52:17
+   Duration  3.74s (transform 2.43s, setup 0ms, import 3.56s, tests 63ms, environment 0ms)

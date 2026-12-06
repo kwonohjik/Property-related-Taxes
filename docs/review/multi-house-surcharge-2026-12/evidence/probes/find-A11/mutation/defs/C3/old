@@ -1,0 +1,1 @@
+    if (key === "region" && row.regionCode) continue; // 소재지 코드에서 다시 파생된다

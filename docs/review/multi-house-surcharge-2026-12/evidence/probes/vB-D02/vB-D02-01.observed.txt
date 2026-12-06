@@ -1,0 +1,54 @@
+===== P1 care_benefit 2021-06-01 =====
+bodyParentAge=null
+validationErrors: []
+exemption: isExempt=true applied=["155-4-parental-care-merge"]
+stage=excluded type=none eff=2 applicable=false rate+=-
+exclusionReasons=[{"type":"parental_care_merge","detail":"동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}]
+  exclusion* — 배제 :: 동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+notices=[]
+===== P2 over_60 2021-06-01 =====
+bodyParentAge=null
+validationErrors: []
+exemption: isExempt=true applied=["155-4-parental-care-merge"]
+stage=excluded type=none eff=2 applicable=false rate+=-
+exclusionReasons=[{"type":"parental_care_merge","detail":"동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}]
+  exclusion* — 배제 :: 동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+notices=[]
+===== P3 none 2021-06-01 =====
+bodyParentAge=null
+validationErrors: []
+exemption: isExempt=false applied=[]
+stage=surcharged type=multi_house_2 eff=2 applicable=true rate+=-
+exclusionReasons=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  conclusion* — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+notices=[]
+===== P4 care_benefit 2020-06-01 =====
+bodyParentAge=null
+validationErrors: []
+exemption: isExempt=true applied=["155-4-parental-care-merge"]
+stage=excluded type=none eff=2 applicable=false rate+=-
+exclusionReasons=[{"type":"parental_care_merge","detail":"동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}]
+  exclusion* — 배제 :: 동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+notices=[]
+===== P5 care_benefit 2022-06-01 =====
+bodyParentAge=null
+validationErrors: []
+exemption: isExempt=true applied=["155-4-parental-care-merge"]
+stage=excluded type=none eff=2 applicable=false rate+=-
+exclusionReasons=[{"type":"parental_care_merge","detail":"동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}]
+  exclusion* — 배제 :: 동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+notices=[]
+P6 parentAge=over_60 → {"type":"parental_care_merge","detail":"동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}
+P6 parentAge=care_benefit → {"type":"parental_care_merge","detail":"동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}
+P6 parentAge=none → {"type":"parental_care_merge","detail":"동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}
+P6 parentAge=undefined → {"type":"parental_care_merge","detail":"동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}

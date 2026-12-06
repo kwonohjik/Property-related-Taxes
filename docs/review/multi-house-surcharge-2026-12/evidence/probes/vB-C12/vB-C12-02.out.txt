@@ -1,0 +1,5 @@
+[probe] 동·호 없음: 200 price= 350000000 dong= 102 ho= 1201 message= 2021년 공동주택 공시가격
+[probe] 101동 501호: 200 price= 250000000 dong= 101 ho= 501
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vB-C12-02.probe.test.ts > vB-C12-02 > 동·호 없이 / 동·호 지정 14ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)

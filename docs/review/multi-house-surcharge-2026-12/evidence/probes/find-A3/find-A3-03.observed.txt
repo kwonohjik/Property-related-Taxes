@@ -1,0 +1,81 @@
+
+### H 양도=상속주택 강남 · 행 gen=일반주택 서초
+validationErrors=[]
+exemption.isExempt=false applied=[]
+headline={"type":"multi_house_2","excl":[]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": false,
+  "excl": [],
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "gen",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "excl": [],
+  "sens": [],
+  "warnings": []
+ }
+]
+
+### H-swap 양도=일반주택 서초 · 행 inh=상속주택 강남
+validationErrors=[]
+exemption.isExempt=true applied=[]
+headline={"type":"none","excl":["inherited_general_house: 상속주택 보유 일반주택 1세대1주택 의제 (소득세법 시행령 §167의10①13호(2023.2.28. 개정 전)·§155②)"]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "none",
+  "applicable": false,
+  "excl": [
+   "inherited_general_house"
+  ],
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "inh",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": false,
+  "excl": [],
+  "sens": [],
+  "warnings": []
+ }
+]
+
+### M-swap2 양도=서초(혼인 전 배우자 보유) · 행 me=강남(상대 쪽) · 먼저 양도
+validationErrors=[]
+exemption.isExempt=true applied=["155-5-marriage-merge"]
+headline={"type":"none","excl":["marriage_merge: 혼인일(2019-03-01) 5년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①6호(2023.2.28. 개정 전))"]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "none",
+  "applicable": false,
+  "excl": [
+   "marriage_merge"
+  ],
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "me",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "excl": [],
+  "sens": [
+   "S2"
+  ],
+  "warnings": []
+ }
+]

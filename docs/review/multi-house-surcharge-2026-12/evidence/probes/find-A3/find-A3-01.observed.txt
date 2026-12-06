@@ -1,0 +1,251 @@
+
+### A 양도=강남(2020-03 신규) · 행 old=서초(2015 종전)
+validationErrors=[]
+headline={"type":"multi_house_2","applicable":true,"excl":[],"rateImpact":{"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 2,
+  "excl": [],
+  "sens": []
+ },
+ {
+  "id": "old",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 2,
+  "excl": [],
+  "sens": [
+   "S2"
+  ]
+ }
+]
+### A-swap 양도=서초(2015 종전) · 행 new=강남(2020-03 신규)
+validationErrors=["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+headline={"type":"none","applicable":false,"excl":["temporary_two_house: 일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"],"rateImpact":{"surchargeType":"none","isSurchargeCase":false,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":null,"rateSurchargeStatutoryExcluded":false}}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "none",
+  "applicable": false,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "excluded",
+  "count": 2,
+  "excl": [
+   "temporary_two_house"
+  ],
+  "sens": []
+ },
+ {
+  "id": "new",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 2,
+  "excl": [],
+  "sens": [
+   "S2"
+  ]
+ }
+]
+### B 2026-12-01 강남 양도 · 서초·성동 행
+validationErrors=[]
+headline={"type":"multi_house_3plus","applicable":true,"excl":[],"rateImpact":{"surchargeType":"multi_house_3plus","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.3,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_3plus",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 3,
+  "excl": [],
+  "sens": []
+ },
+ {
+  "id": "sc",
+  "basis": "simplified",
+  "type": "multi_house_3plus",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 3,
+  "excl": [],
+  "sens": [
+   "S1",
+   "S3"
+  ]
+ },
+ {
+  "id": "sd",
+  "basis": "simplified",
+  "type": "multi_house_3plus",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 3,
+  "excl": [],
+  "sens": [
+   "S1",
+   "S3"
+  ]
+ }
+]
+### B2 2026-06-01 · 서초 행 보유 1년 5개월(12의2 본문 2년 미달)
+validationErrors=["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+headline={"type":"multi_house_2","applicable":true,"excl":[],"rateImpact":{"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 2,
+  "excl": [],
+  "sens": []
+ },
+ {
+  "id": "sc-short",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 2,
+  "excl": [],
+  "sens": [
+   "S1",
+   "S2",
+   "S3"
+  ]
+ }
+]
+### B3 swap 서초(보유 1년 5개월) 양도 + 다목 계약 2026-05-01
+validationErrors=[]
+headline={"type":"multi_house_2","applicable":true,"excl":[],"rateImpact":{"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 2,
+  "excl": [],
+  "sens": []
+ },
+ {
+  "id": "gn",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 2,
+  "excl": [],
+  "sens": [
+   "S1",
+   "S2",
+   "S3"
+  ]
+ }
+]
+### C 2026-06-01 3주택 · crisis(2010)·normal(2015)
+validationErrors=[]
+headline={"type":"multi_house_3plus","applicable":true,"excl":[],"rateImpact":{"surchargeType":"multi_house_3plus","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.3,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_3plus",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 3,
+  "excl": [],
+  "sens": []
+ },
+ {
+  "id": "crisis",
+  "basis": "simplified",
+  "type": "multi_house_3plus",
+  "applicable": false,
+  "suspended": false,
+  "rateStatExcl": true,
+  "stage": "surcharged",
+  "count": 3,
+  "excl": [],
+  "sens": []
+ },
+ {
+  "id": "normal",
+  "basis": "simplified",
+  "type": "multi_house_3plus",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 3,
+  "excl": [],
+  "sens": [
+   "S1",
+   "S3"
+  ]
+ }
+]
+### C2 2026-06-01 2주택 · crisis(2010)
+validationErrors=[]
+headline={"type":"multi_house_2","applicable":true,"excl":[],"rateImpact":{"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "rateStatExcl": false,
+  "stage": "surcharged",
+  "count": 2,
+  "excl": [],
+  "sens": []
+ },
+ {
+  "id": "crisis",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": false,
+  "suspended": false,
+  "rateStatExcl": true,
+  "stage": "surcharged",
+  "count": 2,
+  "excl": [],
+  "sens": []
+ }
+]

@@ -1,0 +1,111 @@
+
+### A 2021-06-01 (구 8호·13호 시기) (td=2021-06-01)
+headline={"type":"multi_house_2","applicable":true,"excl":[]}
+row old: type=multi_house_2 applicable=true suspended=false stage=surcharged sens=["S2"] (direct sens=["S2"])
+counterfactuals={
+ "S1_as_coded": {
+  "type": "multi_house_2",
+  "applicable": true,
+  "excl": []
+ },
+ "oldClause8": {
+  "type": "none",
+  "applicable": false,
+  "excl": [
+   "temporary_two_house: 일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+  ]
+ },
+ "inherited13": {
+  "type": "none",
+  "applicable": false,
+  "excl": [
+   "inherited_general_house: 상속주택 보유 일반주택 1세대1주택 의제 (소득세법 시행령 §167의10①13호(2023.2.28. 개정 전)·§155②)"
+  ]
+ }
+}
+
+### A' 2019-06-01 (13호 신설 전) (td=2019-06-01)
+headline={"type":"multi_house_2","applicable":true,"excl":[]}
+row old: type=multi_house_2 applicable=true suspended=false stage=surcharged sens=["S2"] (direct sens=["S2"])
+counterfactuals={
+ "S1_as_coded": {
+  "type": "multi_house_2",
+  "applicable": true,
+  "excl": []
+ },
+ "oldClause8": {
+  "type": "none",
+  "applicable": false,
+  "excl": [
+   "temporary_two_house: 일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+  ]
+ },
+ "inherited13_pre": {
+  "type": "none",
+  "applicable": false,
+  "excl": [
+   "inherited_general_house: 상속주택 보유 일반주택 1세대1주택 의제 (소득세법 시행령 §167의10①13호(2023.2.28. 개정 전)·§155②)"
+  ]
+ }
+}
+
+### M 2021-06-01 혼인 2019-03-01 (구 6호) (td=2021-06-01)
+headline={"type":"multi_house_2","applicable":true,"excl":[]}
+row old: type=multi_house_2 applicable=true suspended=false stage=surcharged sens=["S2"] (direct sens=["S2"])
+counterfactuals={
+ "S1_as_coded": {
+  "type": "multi_house_2",
+  "applicable": true,
+  "excl": []
+ },
+ "oldClause8": {
+  "type": "none",
+  "applicable": false,
+  "excl": [
+   "temporary_two_house: 일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+  ]
+ },
+ "marriage6": {
+  "type": "none",
+  "applicable": false,
+  "excl": [
+   "marriage_merge: 혼인일(2019-03-01) 5년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①6호(2023.2.28. 개정 전))"
+  ]
+ }
+}
+
+### control 2024-03-01 (15호 시기 · 한시 유예 창) (td=2024-03-01)
+headline={"type":"multi_house_2","applicable":true,"excl":[]}
+row old: type=multi_house_2 applicable=false suspended=true stage=suspended sens=[] (direct sens=[])
+counterfactuals={
+ "S1_as_coded": {
+  "type": "none",
+  "applicable": false,
+  "excl": [
+   "temporary_two_house: 일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+  ]
+ },
+ "oldClause8": {
+  "type": "multi_house_2",
+  "applicable": false,
+  "excl": []
+ }
+}
+
+### control 2026-09-18 (15호 시기 · 유예 후) (td=2026-09-18)
+headline={"type":"multi_house_2","applicable":true,"excl":[]}
+row old: type=multi_house_2 applicable=true suspended=false stage=surcharged sens=["S1","S2","S3"] (direct sens=["S1","S2","S3"])
+counterfactuals={
+ "S1_as_coded": {
+  "type": "none",
+  "applicable": false,
+  "excl": [
+   "temporary_two_house: 일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+  ]
+ },
+ "oldClause8": {
+  "type": "multi_house_2",
+  "applicable": true,
+  "excl": []
+ }
+}

@@ -1,0 +1,237 @@
+{
+  "C": {
+    "rows": {
+      "houses": [
+        {
+          "houseId": "selling",
+          "basis": "headline",
+          "result": {
+            "effectiveHouseCount": 3,
+            "rawHouseCount": 3,
+            "excludedHouses": [],
+            "excludedPresaleRights": [],
+            "isRegulatedAtTransfer": true,
+            "surchargeApplicable": true,
+            "surchargeType": "multi_house_3plus",
+            "isSurchargeSuspended": false,
+            "exclusionReasons": [],
+            "warnings": []
+          },
+          "stage": "surcharged",
+          "sensitivity": [],
+          "regionCodeMissing": false,
+          "regionCriteria": {
+            "criteria": "REGION",
+            "reason": "seoul"
+          },
+          "regulated": {
+            "isRegulated": true,
+            "confidence": "high",
+            "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+          },
+          "countExclusion": null
+        },
+        {
+          "houseId": "crisis",
+          "basis": "simplified",
+          "result": {
+            "effectiveHouseCount": 3,
+            "rawHouseCount": 3,
+            "excludedHouses": [],
+            "excludedPresaleRights": [],
+            "isRegulatedAtTransfer": true,
+            "surchargeApplicable": false,
+            "surchargeType": "multi_house_3plus",
+            "isSurchargeSuspended": false,
+            "rateSurchargeStatutoryExcluded": true,
+            "exclusionReasons": [],
+            "warnings": []
+          },
+          "stage": "surcharged",
+          "sensitivity": [],
+          "regionCodeMissing": false,
+          "regionCriteria": {
+            "criteria": "REGION",
+            "reason": "seoul"
+          },
+          "regulated": {
+            "isRegulated": true,
+            "confidence": "high",
+            "basis": "2017-08-03 고시 — 서울특별시 서초구 지정"
+          },
+          "countExclusion": null
+        },
+        {
+          "houseId": "normal",
+          "basis": "simplified",
+          "result": {
+            "effectiveHouseCount": 3,
+            "rawHouseCount": 3,
+            "excludedHouses": [],
+            "excludedPresaleRights": [],
+            "isRegulatedAtTransfer": true,
+            "surchargeApplicable": true,
+            "surchargeType": "multi_house_3plus",
+            "isSurchargeSuspended": false,
+            "exclusionReasons": [],
+            "warnings": []
+          },
+          "stage": "surcharged",
+          "sensitivity": [
+            {
+              "id": "S1",
+              "message": "이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+            },
+            {
+              "id": "S3",
+              "message": "2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+            }
+          ],
+          "regionCodeMissing": false,
+          "regionCriteria": {
+            "criteria": "REGION",
+            "reason": "seoul"
+          },
+          "regulated": {
+            "isRegulated": true,
+            "confidence": "high",
+            "basis": "2017-08-03 고시 — 서울특별시 서초구 지정"
+          },
+          "countExclusion": null
+        }
+      ],
+      "rights": []
+    },
+    "formHouses": [
+      {
+        "id": "crisis",
+        "region": "capital",
+        "acquisitionDate": "2010-06-01",
+        "officialPrice": "500000000",
+        "isInherited": false,
+        "isLongTermRental": false,
+        "isApartment": false,
+        "isOfficetel": false,
+        "isUnsoldHousing": false,
+        "acquisitionPrice": "",
+        "exclusiveArea": "",
+        "isUnsoldNewHouse": false,
+        "completionDate": "",
+        "isSpouseOwned": false,
+        "isCoInherited": false,
+        "isRankingDisqualifiedInheritedHouse": false,
+        "regionCode": "1165010100"
+      },
+      {
+        "id": "normal",
+        "region": "capital",
+        "acquisitionDate": "2015-01-01",
+        "officialPrice": "500000000",
+        "isInherited": false,
+        "isLongTermRental": false,
+        "isApartment": false,
+        "isOfficetel": false,
+        "isUnsoldHousing": false,
+        "acquisitionPrice": "",
+        "exclusiveArea": "",
+        "isUnsoldNewHouse": false,
+        "completionDate": "",
+        "isSpouseOwned": false,
+        "isCoInherited": false,
+        "isRankingDisqualifiedInheritedHouse": false,
+        "regionCode": "1165010100"
+      }
+    ],
+    "sellingStdPrice": "500000000",
+    "count": 3
+  },
+  "C2": {
+    "rows": {
+      "houses": [
+        {
+          "houseId": "selling",
+          "basis": "headline",
+          "result": {
+            "effectiveHouseCount": 2,
+            "rawHouseCount": 2,
+            "excludedHouses": [],
+            "excludedPresaleRights": [],
+            "isRegulatedAtTransfer": true,
+            "surchargeApplicable": true,
+            "surchargeType": "multi_house_2",
+            "isSurchargeSuspended": false,
+            "exclusionReasons": [],
+            "warnings": []
+          },
+          "stage": "surcharged",
+          "sensitivity": [],
+          "regionCodeMissing": false,
+          "regionCriteria": {
+            "criteria": "REGION",
+            "reason": "seoul"
+          },
+          "regulated": {
+            "isRegulated": true,
+            "confidence": "high",
+            "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+          },
+          "countExclusion": null
+        },
+        {
+          "houseId": "crisis",
+          "basis": "simplified",
+          "result": {
+            "effectiveHouseCount": 2,
+            "rawHouseCount": 2,
+            "excludedHouses": [],
+            "excludedPresaleRights": [],
+            "isRegulatedAtTransfer": true,
+            "surchargeApplicable": false,
+            "surchargeType": "multi_house_2",
+            "isSurchargeSuspended": false,
+            "rateSurchargeStatutoryExcluded": true,
+            "exclusionReasons": [],
+            "warnings": []
+          },
+          "stage": "surcharged",
+          "sensitivity": [],
+          "regionCodeMissing": false,
+          "regionCriteria": {
+            "criteria": "REGION",
+            "reason": "seoul"
+          },
+          "regulated": {
+            "isRegulated": true,
+            "confidence": "high",
+            "basis": "2017-08-03 고시 — 서울특별시 서초구 지정"
+          },
+          "countExclusion": null
+        }
+      ],
+      "rights": []
+    },
+    "formHouses": [
+      {
+        "id": "crisis",
+        "region": "capital",
+        "acquisitionDate": "2010-06-01",
+        "officialPrice": "500000000",
+        "isInherited": false,
+        "isLongTermRental": false,
+        "isApartment": false,
+        "isOfficetel": false,
+        "isUnsoldHousing": false,
+        "acquisitionPrice": "",
+        "exclusiveArea": "",
+        "isUnsoldNewHouse": false,
+        "completionDate": "",
+        "isSpouseOwned": false,
+        "isCoInherited": false,
+        "isRankingDisqualifiedInheritedHouse": false,
+        "regionCode": "1165010100"
+      }
+    ],
+    "sellingStdPrice": "500000000",
+    "count": 2
+  }
+}

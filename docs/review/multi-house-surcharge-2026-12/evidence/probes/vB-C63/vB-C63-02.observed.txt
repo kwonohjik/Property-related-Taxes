@@ -1,0 +1,3 @@
+before status 200 seocho row stage surcharged sensitivity ["S1","S2","S3"]
+after gp {"contractDate":"2026-05-09","isLandPermitTarget":false,"depositReceiptConfirmed":true} errors [] status 200 body.gracePeriod {"contractDate":"2026-05-09","isLandPermitTarget":false,"depositReceiptConfirmed":true} headline stage surcharged applicable true type multi_house_2
+after gp {"contractDate":"2026-05-20","isLandPermitTarget":true,"permitApplicationDate":"2026-05-09","permitGranted":true,"depositReceiptConfirmed":true} errors [] status 200 body.gracePeriod {"contractDate":"2026-05-20","isLandPermitTarget":true,"permitApplicationDate":"2026-05-09","permitGranted":true,"depositReceiptConfirmed":true} headline stage surcharged applicable true type multi_house_2

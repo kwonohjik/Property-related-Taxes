@@ -1,0 +1,105 @@
+### A1 headline.result
+{
+ "surchargeType": "multi_house_2",
+ "surchargeApplicable": false,
+ "isSurchargeSuspended": false,
+ "rateSurchargeStatutoryExcluded": true
+}
+### A1 conclusion-label
+2주택 중과
+### A1 conclusion card class
+rounded-lg border p-3 space-y-2 border-rose-200 bg-rose-50/40 dark:border-rose-800 dark:bg-rose-900/15
+### A1 narrative conclusion step
+⑥ 결론 — 2주택 중과 대상 — 세율 가산 없음(여기서 결론)2주택 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다.소득세법 §104 ⑦
+### A1 narrative suspension step
+⑤ 한시 유예·취득 시기 특례 — 취득 시기 특례 — 세율 가산 없음양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다.
+### A1 rate-line
+기본세율 — 2009.3.16.~2012.12.31. 취득 주택이라 세율을 더하지 않습니다
+### A1 rate-lthd
+적용하지 않습니다(소득세법 §95② — 중과 대상 주택)
+### A1 ifSold-selling
+2주택 중과
+### A1 ifSold-h1
+2주택 중과 (간이)확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+### A2 h1.result
+{
+ "surchargeType": "multi_house_2",
+ "surchargeApplicable": false,
+ "rateSurchargeStatutoryExcluded": true,
+ "stage": "surcharged"
+}
+### A2 ifSold-h1
+2주택 중과 (간이)
+### A2 conclusion-label(selling)
+2주택 중과
+### B(undefined) h1.regulated
+{
+ "isRegulated": true,
+ "confidence": "medium",
+ "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)",
+ "districtOnly": {
+  "district": "광교택지개발지구",
+  "area": "경기도 수원시 영통구 광교택지 매탄동"
+ }
+}
+### B(undefined) h1.result
+{
+ "surchargeType": "multi_house_2",
+ "warnings": [],
+ "sensitivity": [
+  {
+   "id": "S2",
+   "message": "수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+  }
+ ],
+ "regionCodeMissing": false
+}
+### B(undefined) regulated-h1 cell
+○
+### B(undefined) ifSold-h1 cell
+2주택 중과 (간이)확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+### B(undefined) checks
+[]
+### B(false) h1.regulated
+{
+ "isRegulated": false,
+ "confidence": "high",
+ "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 밖(사용자 선언) — 지정 지구 외 지역"
+}
+### B(false) h1.result
+{
+ "surchargeType": "none",
+ "warnings": [],
+ "sensitivity": [],
+ "regionCodeMissing": false
+}
+### B(false) regulated-h1 cell
+×
+### B(false) ifSold-h1 cell
+중과 없음 (간이)
+### B(false) checks
+[]
+### B(true) h1.regulated
+{
+ "isRegulated": true,
+ "confidence": "high",
+ "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 안(사용자 선언) 지정"
+}
+### B(true) h1.result
+{
+ "surchargeType": "multi_house_2",
+ "warnings": [],
+ "sensitivity": [
+  {
+   "id": "S2",
+   "message": "수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+  }
+ ],
+ "regionCodeMissing": false
+}
+### B(true) regulated-h1 cell
+○
+### B(true) ifSold-h1 cell
+2주택 중과 (간이)확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+### B(true) checks
+[]

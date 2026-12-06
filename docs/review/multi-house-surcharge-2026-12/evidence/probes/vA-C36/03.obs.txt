@@ -1,0 +1,10 @@
+vA-C36-03 observed at 2026-12-06T06:59:58.861Z
+
+status=200
+headline {"type":"multi_house_3plus","count":3,"suspended":false,"applicable":true,"excl":[]} stage=surcharged
+rateImpact {"surchargeType":"multi_house_3plus","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.3,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+simulation.status=computed
+A {"surchargeRate":null,"ltd":43560000,"totalTax":41576920,"isExempt":false}
+B {"surchargeRate":null,"ltd":43560000,"totalTax":41576920}
+difference=0
+reason=undefined

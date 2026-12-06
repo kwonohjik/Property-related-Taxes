@@ -1,0 +1,258 @@
+
+ RUN  v4.1.4 <mutation-worktree>
+
+(node:81007) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:81008) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |dom| __tests__/calc/judgment-calculator-client-isolation-s13-3.anchor.test.tsx (8 tests) 1283ms
+     ✓ 갑의 판정이 남은 채 의뢰인을 을로 바꾸면(헤더 「변경」→선택): store가 결과를 비우고 1단계로 — 입력 유지, 을 이력에 저장하지 않는다  990ms
+ ✓ |dom| __tests__/calc/roster-fallback-reach.ui.test.tsx (16 tests) 1871ms
+     ✓ W-1: 🔴 주택(확정 ✓) → 단순토지 클릭 → onChange에 householdNoOtherHousesConfirmed: false  1839ms
+Not implemented: Window's scrollTo() method
+ ✓ |dom| __tests__/calc/multi-house-surcharge-calculator-isolation.anchor.test.tsx (13 tests) 990ms
+(node:81017) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ |dom| __tests__/calc/judgment-calculator-same-step-click-s13-12.anchor.test.tsx (4 tests) 558ms
+ ✓ |dom| __tests__/calc/surcharge-swap-selling.anchor.test.tsx (3 tests) 610ms
+     ✓ [SWP-1] 다른 행에만 버튼 · 확인하면 맞바뀌고 결과가 비며 ②로 가 비운 입력을 알린다  312ms
+ ✓ |dom| __tests__/components/one-house/one-house-ai-extract-dialog.test.tsx (9 tests) 564ms
+(node:81026) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:81027) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:81028) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+ ✓ |dom| __tests__/calc/judgment-step-jump-bypass.predo.anchor.test.tsx (10 tests) 537ms
+ ✓ |dom| __tests__/calc/judgment-calculator-late-response-s13-2.anchor.test.tsx (4 tests) 485ms
+ ✓ |dom| __tests__/calc/surcharge-simulation-step.anchor.test.tsx (10 tests) 477ms
+(node:81029) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |dom| __tests__/calc/judgment-menu-regulated-address.ui.test.tsx (7 tests) 286ms
+(node:81031) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |dom| __tests__/calc/judgment-calculator-cta-source-s11-7.anchor.test.tsx (2 tests) 388ms
+     ✓ 지금 결과가 아직 저장되지 않았으면(직전 판정 id가 남아 있어도) 출처 없이 사실만 넘긴다  325ms
+ ✓ |dom| __tests__/calc/surcharge-menu-steps.ui.test.tsx (8 tests) 262ms
+(node:81042) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:81039) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |dom| __tests__/calc/surcharge-result-table.ui.test.tsx (13 tests) 237ms
+stderr | __tests__/calc/validation-warnings-display.predo.anchor.test.tsx > AW-2 (반전) — ③ 단계 경고가 DOM에 뜬다 > 같은 폼이라도 ② 화면에서는 그 경고가 뜨지 않는다
+Each child in a list should have a unique "key" prop.
+
+Check the render method of `RentalHousingExceptionSection`. See https://react.dev/link/warning-keys for more information.
+
+ ✓ |dom| __tests__/calc/validation-warnings-display.predo.anchor.test.tsx (9 tests) 222ms
+ ✓ |dom| __tests__/calc/judgment-display-pr13.anchor.test.tsx (15 tests) 222ms
+(node:81043) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |dom| __tests__/calc/state-invalidation-pr11.anchor.test.tsx (4 tests) 88ms
+ ✓ |dom| __tests__/calc/right-sale-hidden-facts-pr19.anchor.test.tsx (7 tests) 136ms
+(node:81045) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+ ✓ |dom| __tests__/calc/surcharge-row-d7-4-8-8-2.anchor.test.tsx (8 tests) 70ms
+ ✓ |dom| __tests__/stores/one-house-judgment-store-surcharge-slot.test.tsx (9 tests) 8ms
+ ✓ |dom| __tests__/calc/regulated-area-notices-followup.ui.test.tsx (10 tests) 41ms
+ ✓ |node| __tests__/lib/storage/calc-route-autosave-reach.guard.test.ts (4 tests) 2548ms
+     ✓ [AR-1] 모든 계산 라우트가 자동저장에 닿거나 사유가 적힌 예외다  1119ms
+     ✓ [AR-2] 예외 목록이 부패하지 않았다 — 자동저장에 닿는 라우트가 예외로 남아 있으면 실패  1039ms
+     ✓ [AR-3] 탐지기 자가 점검 — 깊은 곳에서 부르는 라우트도 잡는다(1단계 스캔이면 놓침)  387ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/tax-incentive-rental-apt-deadline-167-3-3.anchor.test.ts (20 tests) 37ms
+ ✓ |node| __tests__/tax-engine/transfer/nh26-share-surcharge-prejudge-whole-price.anchor.test.ts (6 tests) 42ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/duty-period-pending-167-3-4-f10.anchor.test.ts (9 tests) 5ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/special-exclusions.test.ts (33 tests) 3ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/surcharge-narrative-p3c.anchor.test.ts (12 tests) 26ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/force-no-surcharge-counterfactual.anchor.test.ts (5 tests) 4ms
+ ✓ |node| __tests__/tax-engine/transfer/surcharge-tax-incentive-house-link.l17-combined.anchor.test.ts (10 tests) 4ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/surcharge-row-judgment-p3b.anchor.test.ts (8 tests) 3ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/apt-transfer-deadline-167-3-11-q1.anchor.test.ts (2 tests) 4ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/utilities-and-2house.test.ts (32 tests) 3ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/spouse-holding-at-transfer-47.anchor.test.ts (11 tests) 3ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/basic-exclusion.test.ts (22 tests) 2ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/low-price-eupmyeon-region.anchor.test.ts (26 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/suspension-and-multi.test.ts (14 tests) 2ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/low-price-local-undecidable.anchor.test.ts (6 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/house-count-era-f11.anchor.test.ts (11 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/rental-type-matrix.test.ts (15 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/two-house-167-10-1-2-referral.anchor.test.ts (14 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/gaps-2a-marriage.test.ts (8 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/same-sigungu.test.ts (11 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/daycare-8-2-six-month.anchor.test.ts (12 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/predo-anchor.test.ts (8 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/gaps-predo-anchor.test.ts (10 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/special-exclusion-p2.test.ts (9 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/judgment-menu-engine-exports-p3a.anchor.test.ts (16 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/gaps-2b-marriage-rights.test.ts (5 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/suspension-lower-bound-e14k.anchor.test.ts (5 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/rental-period-dates.anchor.test.ts (10 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/low-price-selling-backstop.anchor.test.ts (5 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/co-inherited-count-167-3-2-2.anchor.test.ts (6 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/suspension-window-source.test.ts (14 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/depopulation-data.test.ts (11 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/gaps-154-marriage-gate.test.ts (3 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/surcharge-rate-history.test.ts (7 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/region-criteria-integrated-city.anchor.test.ts (13 tests) 0ms
+ ✓ |node| __tests__/calc/swap-selling-house.test.ts (13 tests) 12ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/house-count-low-price-3eok.test.ts (6 tests) 0ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/suspension-holding-2yr.anchor.test.ts (3 tests) 1ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/unsold-12na-2027-deadline.anchor.test.ts (4 tests) 0ms
+ ✓ |node| __tests__/calc/judgment-menu-flags.anchor.test.ts (2 tests) 0ms
+ ✓ |node| __tests__/tax-engine/multi-house-surcharge/rental-cancel-after-duty.anchor.test.ts (9 tests) 4ms
+stderr | __tests__/api/transfer.route.nh99-l14-redev-inherited-member.anchor.test.ts > 불성립 유지 — 입력 모순 (토지만 출자 원조합원의 상속은 L16에서 면제로 바뀜 — transfer.route.nh99-l16-redev-member-land-pre2002.anchor) > ⑧ — 인가일 뒤 취득인데 승계 표시가 없으면 막는다(엔진 날짜 가드의 입력단 짝)
+[transfer-tax route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '관리처분계획 인가일은 종전 부동산 취득일 이후일 수 없습니다 — 인가 뒤에 취득했으면 승계조합원(redevelopment.isSuccessorMember)으로 보내세요 (소득세법 §88 9호 · 사전-2019-법령해석재산-0649)',
+      code: 'custom'
+    }
+  ]
+}
+
+ ✓ |node-isolated| __tests__/api/transfer.route.nh99-l1c-acq-cause-followups.anchor.test.ts (10 tests) 125ms
+ ✓ |node-isolated| __tests__/api/transfer.route.nh99-l14-redev-inherited-member.anchor.test.ts (15 tests) 178ms
+stderr | __tests__/api/transfer.route.gb-subobject-nonform-paths.anchor.test.ts > RN-2 축 B 지분 — 2건은 면제 · 1건·0건은 Zod 가 이미 막는다 > 지분 1건·0건: 최상위 서브객체 유무와 무관하게 400 (`.min(2)` — 수정 전에도 400)
+[transfer-tax route] zod validation failed {
+  issueCount: 2,
+  issues: [
+    {
+      path: [Array],
+      message: 'Too small: expected array to have >=2 items',
+      code: 'too_small'
+    },
+    {
+      path: [Array],
+      message: '지분율 합계가 100%가 되어야 합니다 (현재 50.00%).',
+      code: 'custom'
+    }
+  ]
+}
+
+stderr | __tests__/api/transfer.route.gb-subobject-nonform-paths.anchor.test.ts > RN-2 축 B 지분 — 2건은 면제 · 1건·0건은 Zod 가 이미 막는다 > 지분 1건·0건: 최상위 서브객체 유무와 무관하게 400 (`.min(2)` — 수정 전에도 400)
+[transfer-tax route] zod validation failed {
+  issueCount: 3,
+  issues: [
+    {
+      path: [Array],
+      message: 'Too small: expected array to have >=2 items',
+      code: 'too_small'
+    },
+    {
+      path: [Array],
+      message: '지분율 합계가 100%가 되어야 합니다 (현재 50.00%).',
+      code: 'custom'
+    },
+    {
+      path: [Array],
+      message: '일반건물은 일반건물 평가 정보(generalBuildingValuation)가 필요합니다 — 취득시·양도시 기준시가 등 필수 칸을 채워 다시 계산하세요',
+      code: 'custom'
+    }
+  ]
+}
+
+stderr | __tests__/api/transfer.route.gb-subobject-nonform-paths.anchor.test.ts > RN-2 축 B 지분 — 2건은 면제 · 1건·0건은 Zod 가 이미 막는다 > 지분 1건·0건: 최상위 서브객체 유무와 무관하게 400 (`.min(2)` — 수정 전에도 400)
+[transfer-tax route] zod validation failed {
+  issueCount: 2,
+  issues: [
+    {
+      path: [Array],
+      message: 'Too small: expected array to have >=2 items',
+      code: 'too_small'
+    },
+    {
+      path: [Array],
+      message: '지분율 합계가 100%가 되어야 합니다 (현재 0.00%).',
+      code: 'custom'
+    }
+  ]
+}
+
+stderr | __tests__/api/transfer.route.gb-subobject-nonform-paths.anchor.test.ts > RN-2 축 B 지분 — 2건은 면제 · 1건·0건은 Zod 가 이미 막는다 > 지분 1건·0건: 최상위 서브객체 유무와 무관하게 400 (`.min(2)` — 수정 전에도 400)
+[transfer-tax route] zod validation failed {
+  issueCount: 3,
+  issues: [
+    {
+      path: [Array],
+      message: 'Too small: expected array to have >=2 items',
+      code: 'too_small'
+    },
+    {
+      path: [Array],
+      message: '지분율 합계가 100%가 되어야 합니다 (현재 0.00%).',
+      code: 'custom'
+    },
+    {
+      path: [Array],
+      message: '일반건물은 일반건물 평가 정보(generalBuildingValuation)가 필요합니다 — 취득시·양도시 기준시가 등 필수 칸을 채워 다시 계산하세요',
+      code: 'custom'
+    }
+  ]
+}
+
+ ✓ |node-isolated| __tests__/api/transfer.route.gb-subobject-nonform-paths.anchor.test.ts (5 tests) 1579ms
+     ✓ 3,240셀: ⑧ 통과 466셀 모두 서브객체 있음  1508ms
+ ✓ |node-isolated| __tests__/calc/multi-house-surcharge-judgment-route.anchor.test.ts (20 tests) 122ms
+ ✓ |node-isolated| __tests__/calc/judgment-general-house-date-v4.anchor.test.ts (7 tests) 120ms
+stderr | __tests__/api/transfer.route.nh99-l16-redev-member-land-pre2002.anchor.test.ts > L14-1 — 토지만 출자 원조합원 · §99의3 (준공 2002-05-25 · 양도 2005-03-01) > 짝 — 종전 토지 취득이 인가일(2000-09-01) 뒤인 상속은 면제하지 않는다 — L19부터 ⑧(인가일 순서)·⑫가 먼저 막는다(수정 전 ⑧ 통과 · 엔진 날짜 가드 불성립 112,640,000)
+[transfer-tax route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '관리처분계획 인가일은 종전 부동산 취득일 이후일 수 없습니다 — 인가 뒤에 취득했으면 승계조합원(redevelopment.isSuccessorMember)으로 보내세요 (소득세법 §88 9호 · 사전-2019-법령해석재산-0649)',
+      code: 'custom'
+    }
+  ]
+}
+
+ ✓ |node-isolated| __tests__/api/transfer.route.nh99-l16-redev-member-land-pre2002.anchor.test.ts (12 tests) 125ms
+ ✓ |node-isolated| __tests__/api/transfer.route.surcharge-exclusion-step045.nh58-nh82.anchor.test.ts (11 tests) 118ms
+ ✓ |node-isolated| __tests__/calc/selling-row-2ho-roster-rental-d46.anchor.test.ts (3 tests) 101ms
+stderr | __tests__/calc/multi-house-surcharge-simulation.anchor.test.ts > MH-P6 세부담 시뮬레이션 > [S-9] Zod — 취득가액 0은 400
+[multi-house-surcharge-judgment route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: 'Too small: expected number to be >0',
+      code: 'too_small'
+    }
+  ]
+}
+
+ ✓ |node-isolated| __tests__/calc/multi-house-surcharge-simulation.anchor.test.ts (9 tests) 84ms
+ ✓ |node-isolated| __tests__/calc/handoff-patch-keys-s11-7.anchor.test.ts (10 tests) 84ms
+ ✓ |node-isolated| __tests__/api/transfer.route.nh76c-denominator-zero-surcharge-exclusion.anchor.test.ts (4 tests) 81ms
+ ✓ |node-isolated| __tests__/calc/selling-2ho-urban-life-apt-deadline.anchor.test.ts (7 tests) 78ms
+ ✓ |node-isolated| __tests__/calc/judgment-menu-regulated-address.anchor.test.ts (9 tests) 79ms
+ ✓ |node-isolated| __tests__/calc/multi-house-surcharge-validate.anchor.test.ts (12 tests) 74ms
+ ✓ |node-isolated| __tests__/tax-engine/multi-house-surcharge/second-home-selling-backstop.anchor.test.ts (5 tests) 17ms
+stderr | __tests__/calc/surcharge-right-sale-table-v5.anchor.test.ts > RS-5·6 전달 > [RS-5] 입주권 양도일 때만 · 0·빈 값 미전송 · 주택 양도에 남은 값 미전송 · ⑫는 0을 거부
+[multi-house-surcharge-judgment route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: 'Too small: expected number to be >0',
+      code: 'too_small'
+    }
+  ]
+}
+
+ ✓ |node-isolated| __tests__/calc/surcharge-right-sale-table-v5.anchor.test.ts (7 tests) 67ms
+
+ Test Files  78 passed (78)
+      Tests  765 passed (765)
+   Start at  15:11:42
+   Duration  32.95s (transform 22.14s, setup 647ms, import 70.54s, tests 15.09s, environment 6.33s)
+

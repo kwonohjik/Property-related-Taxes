@@ -1,0 +1,4 @@
+A0 대조 — 일반주택 2005·상속 2010(별도세대) | proto S1 tags=["8(3년 지남)","13"] | 전환 정밀 headline: type=none stage=excluded reasons=["inherited_general_house"]
+A1 일반주택 2015 > 상속개시 2010 | proto S1 tags=["13"] | 전환 정밀 headline: type=multi_house_2 stage=surcharged reasons=[]
+A2 동일세대 상속 · 일반주택 2005 | proto S1 tags=["8(3년 지남)","13"] | 전환 정밀 headline: type=multi_house_2 stage=surcharged reasons=[]
+C 혼인 뒤 취득한 다른 주택(6호 구성 불성립) | proto S1 tags=["8(3년 안)","6"] | 전환 정밀 headline: type=multi_house_2 stage=surcharged reasons=[]

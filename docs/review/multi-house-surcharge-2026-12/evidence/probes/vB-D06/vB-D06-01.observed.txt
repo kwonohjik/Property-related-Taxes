@@ -1,0 +1,232 @@
+### menu td=2020-08-03 apply=true
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주는 대상이라, 명부에도 있으면 주택 "
+ ],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "headlineExcl": [],
+ "rateImpact": {
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 400000000,
+   "longTermHoldingRate": 0.4,
+   "basicDeduction": 2500000,
+   "taxBase": 237500000,
+   "appliedRate": 0.58,
+   "surchargeRate": 0.2,
+   "calculatedTax": 118350000,
+   "reductionAmount": 0,
+   "localIncomeTax": 11835000,
+   "totalTax": 130185000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 400000000,
+   "longTermHoldingRate": 0.4,
+   "basicDeduction": 2500000,
+   "taxBase": 237500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 70850000,
+   "reductionAmount": 0,
+   "localIncomeTax": 7085000,
+   "totalTax": 77935000
+  },
+  "difference": 52250000
+ }
+}
+### calc td=2020-08-03 apply=true
+{
+ "status": 200,
+ "issues": [
+  "step0[addressJibun]: 자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."
+ ],
+ "isExempt": false,
+ "transferGain": 1000000000,
+ "taxableGain": 240000000,
+ "lthd": 400000000,
+ "lthdRate": 0.4,
+ "taxBase": 237500000,
+ "appliedRate": 0.58,
+ "surchargeType": "multi_house_3plus",
+ "surchargeRate": 0.2,
+ "calculatedTax": 118350000,
+ "totalTax": 130185000
+}
+### menu td=2021-06-01 apply=true
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주는 대상이라, 명부에도 있으면 주택 "
+ ],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "none",
+  "excluded"
+ ],
+ "headlineExcl": [
+  {
+   "type": "long_term_rental_residence",
+   "detail": "장기임대주택 보유 거주주택 1세대1주택 의제(§155⑳) — 중과 배제 (소득세법 시행령 §167의3①13호)"
+  }
+ ],
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 440000000,
+   "longTermHoldingRate": 0.44,
+   "basicDeduction": 2500000,
+   "taxBase": 221500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 64770000,
+   "reductionAmount": 0,
+   "localIncomeTax": 6477000,
+   "totalTax": 71247000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 440000000,
+   "longTermHoldingRate": 0.44,
+   "basicDeduction": 2500000,
+   "taxBase": 221500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 64770000,
+   "reductionAmount": 0,
+   "localIncomeTax": 6477000,
+   "totalTax": 71247000
+  },
+  "difference": 0
+ }
+}
+### calc td=2021-06-01 apply=true
+{
+ "status": 200,
+ "issues": [
+  "step0[addressJibun]: 자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."
+ ],
+ "isExempt": false,
+ "transferGain": 1000000000,
+ "taxableGain": 224000000,
+ "lthd": 440000000,
+ "lthdRate": 0.44,
+ "taxBase": 221500000,
+ "appliedRate": 0.38,
+ "calculatedTax": 64770000,
+ "totalTax": 71247000
+}
+### menu td=2020-08-03 apply=false
+{
+ "status": 200,
+ "ve": [],
+ "exempt": [
+  false,
+  false
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "headlineExcl": [],
+ "rateImpact": {
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 0,
+   "longTermHoldingRate": 0,
+   "basicDeduction": 2500000,
+   "taxBase": 997500000,
+   "appliedRate": 0.62,
+   "surchargeRate": 0.2,
+   "calculatedTax": 583050000,
+   "reductionAmount": 0,
+   "localIncomeTax": 58305000,
+   "totalTax": 641355000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 100000000,
+   "longTermHoldingRate": 0.1,
+   "basicDeduction": 2500000,
+   "taxBase": 897500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 341550000,
+   "reductionAmount": 0,
+   "localIncomeTax": 34155000,
+   "totalTax": 375705000
+  },
+  "difference": 265650000
+ }
+}
+### calc td=2020-08-03 apply=false
+{
+ "status": 200,
+ "issues": [
+  "step0[addressJibun]: 자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."
+ ],
+ "isExempt": false,
+ "transferGain": 1000000000,
+ "taxableGain": 1000000000,
+ "lthd": 0,
+ "lthdRate": 0,
+ "lthdExclusionReason": "multi_house_surcharge",
+ "taxBase": 997500000,
+ "appliedRate": 0.62,
+ "surchargeType": "multi_house_3plus",
+ "surchargeRate": 0.2,
+ "calculatedTax": 583050000,
+ "totalTax": 641355000
+}

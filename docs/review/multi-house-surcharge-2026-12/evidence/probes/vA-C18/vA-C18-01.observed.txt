@@ -1,0 +1,42 @@
+isCapitalAreaHouse GANGNAM=true SEOCHO=true BUNDANG=true HAEUNDAE=false
+== 2021-06-01 강남(양도)+서초(h2) | ⑧ errors=0  | status=200
+  headline: type=multi_house_2 applicable=true suspended=false eff=2
+  row selling basis=headline stage=surcharged type=multi_house_2 applicable=true regionCodeMissing=false sens=[]
+  row h2 basis=simplified stage=surcharged type=multi_house_2 applicable=true regionCodeMissing=false sens=[S2]
+    S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+  body houses with isUnavoidableOutsideCapital: (none)
+== 2024-03-01 강남(양도)+서초(h2) | ⑧ errors=0  | status=200
+  headline: type=multi_house_2 applicable=false suspended=true eff=2
+  row selling basis=headline stage=suspended type=multi_house_2 applicable=false regionCodeMissing=false sens=[]
+  row h2 basis=simplified stage=suspended type=multi_house_2 applicable=false regionCodeMissing=false sens=[]
+  body houses with isUnavoidableOutsideCapital: (none)
+== 2026-06-01 강남(양도)+서초(h2) | ⑧ errors=0  | status=200
+  headline: type=multi_house_2 applicable=true suspended=false eff=2
+  row selling basis=headline stage=surcharged type=multi_house_2 applicable=true regionCodeMissing=false sens=[]
+  row h2 basis=simplified stage=surcharged type=multi_house_2 applicable=true regionCodeMissing=false sens=[S1,S2,S3]
+    S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+  body houses with isUnavoidableOutsideCapital: (none)
+== 2026-09-18 강남(양도)+서초(h2) | ⑧ errors=0  | status=200
+  headline: type=multi_house_2 applicable=true suspended=false eff=2
+  row selling basis=headline stage=surcharged type=multi_house_2 applicable=true regionCodeMissing=false sens=[]
+  row h2 basis=simplified stage=surcharged type=multi_house_2 applicable=true regionCodeMissing=false sens=[S1,S2,S3]
+    S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+  body houses with isUnavoidableOutsideCapital: (none)
+== 2021-06-01 강남(양도)+분당(h2) | ⑧ errors=0  | status=200
+  headline: type=multi_house_2 applicable=true suspended=false eff=2
+  row selling basis=headline stage=surcharged type=multi_house_2 applicable=true regionCodeMissing=false sens=[]
+  row h2 basis=simplified stage=surcharged type=multi_house_2 applicable=true regionCodeMissing=false sens=[S2]
+    S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+  body houses with isUnavoidableOutsideCapital: (none)
+== 2021-06-01 강남(양도)+해운대(h2) — 대조(수도권 밖) | ⑧ errors=0  | status=200
+  headline: type=multi_house_2 applicable=true suspended=false eff=2
+  row selling basis=headline stage=surcharged type=multi_house_2 applicable=true regionCodeMissing=false sens=[]
+  row h2 basis=simplified stage=surcharged type=multi_house_2 applicable=true regionCodeMissing=false sens=[S2]
+    S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+  body houses with isUnavoidableOutsideCapital: (none)
+== 2026-09-18 강남(양도)+서초(h2)+분당(h3) — 3주택 대조 | ⑧ errors=0  | status=200
+  headline: type=multi_house_3plus applicable=true suspended=false eff=3
+  row selling basis=headline stage=surcharged type=multi_house_3plus applicable=true regionCodeMissing=false sens=[]
+  row h2 basis=simplified stage=surcharged type=multi_house_3plus applicable=true regionCodeMissing=false sens=[S1,S3]
+  row h3 basis=simplified stage=surcharged type=multi_house_3plus applicable=true regionCodeMissing=false sens=[S1,S3]
+  body houses with isUnavoidableOutsideCapital: (none)

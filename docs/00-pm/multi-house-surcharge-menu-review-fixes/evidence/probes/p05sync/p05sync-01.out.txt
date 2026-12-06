@@ -1,0 +1,6 @@
+### b-1 ⑳ 선언 · 카드 R + 명부 D · 2020-08-03
+{"status":200,"hasDetail_cardRenderCondition":false,"hasEvaluation":true,"evalCount":2,"evalType":"none","evalEx":["temporary_two_house"],"rheDetail":true,"rheApplied":true,"total":77935000}
+### b-1 대조 ⑳ 미선언 · 명부 D · 2020-08-03
+{"status":200,"hasDetail_cardRenderCondition":true,"hasEvaluation":true,"evalCount":2,"evalType":"none","evalEx":["temporary_two_house"],"rheDetail":false,"exemptReason":"일시적 2주택 고가주택","total":77935000}
+### b-3 ⑳ 선언 · 카드 R + 명부 D · 2026-07-01
+{"status":200,"hasDetail_cardRenderCondition":false,"hasEvaluation":true,"evalCount":2,"evalType":"none","evalEx":["temporary_two_house"],"rheDetail":true,"rheApplied":true,"total":14124000}

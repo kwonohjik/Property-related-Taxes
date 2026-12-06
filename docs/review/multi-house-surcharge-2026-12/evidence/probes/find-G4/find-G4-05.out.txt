@@ -1,0 +1,43 @@
+differ {
+  "status": 200,
+  "validationErrors": [],
+  "sentRowB": {
+    "acquisitionDate": "2000-01-01",
+    "inheritedDate": "2024-01-15"
+  },
+  "rowB": {
+    "stage": "suspended",
+    "surchargeType": "multi_house_3plus",
+    "suspended": true,
+    "exclusionTypes": [],
+    "sensitivity": [],
+    "warnings": []
+  }
+}
+same {
+  "status": 200,
+  "validationErrors": [],
+  "sentRowB": {
+    "acquisitionDate": "2024-01-15",
+    "inheritedDate": "2024-01-15"
+  },
+  "rowB": {
+    "stage": "surcharged",
+    "surchargeType": "multi_house_3plus",
+    "suspended": false,
+    "exclusionTypes": [],
+    "sensitivity": [
+      "S1"
+    ],
+    "warnings": []
+  }
+}
+swap {
+  "sellingAcq": "2000-01-01",
+  "inheritanceDate": "2024-01-15",
+  "cleared": [
+    "거주기간",
+    "양도 주택의 그 밖의 입력",
+    "예상 양도가액"
+  ]
+}

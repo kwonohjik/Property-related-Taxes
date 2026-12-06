@@ -1,0 +1,234 @@
+[mut-config] MUT=m20 aliases=/^(?:\.\/|@\/app\/api\/calc\/multi-house-surcharge-judgment\/)surcharge-judgment-payload$/ | @
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C66-01.probe.test.ts > vA-C66-01 > (e) 양도 주택 매탄동 · 지구 미선언 · 2019-06-01
+### e.validationErrors
+[]
+### e.status
+200
+### e.body.selling.inDesignatedDistrict
+undefined
+### e.isRegulatedAtTransfer
+true
+### e.surchargeType
+"multi_house_2"
+### e.narrative.checks
+[
+  "소재지 동 안의 일부 지구(광교택지개발지구)만 조정대상지역입니다 — 지구 안인지 답하지 않아 지정으로 보았습니다. 주택이 지구 밖이면 판정이 달라질 수 있습니다"
+]
+### e.rows.regulated
+[
+  {
+    "id": "selling",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "medium",
+      "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)",
+      "districtOnly": {
+        "district": "광교택지개발지구",
+        "area": "경기도 수원시 영통구 광교택지 매탄동"
+      }
+    },
+    "stage": "surcharged",
+    "type": "multi_house_2"
+  },
+  {
+    "id": "g",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "high",
+      "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+    },
+    "stage": "surcharged",
+    "type": "multi_house_2"
+  }
+]
+
+stdout | __tests__/zz-mhsr-probe/vA-C66-01.probe.test.ts > vA-C66-01 > (f) 양도 주택 매탄동 · 지구 밖 선언(false)
+### f.validationErrors
+[]
+### f.isRegulatedAtTransfer
+false
+### f.surchargeType
+"none"
+### f.narrative.checks
+[]
+### f.rows.regulated
+[
+  {
+    "id": "selling",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "medium",
+      "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)",
+      "districtOnly": {
+        "district": "광교택지개발지구",
+        "area": "경기도 수원시 영통구 광교택지 매탄동"
+      }
+    },
+    "stage": "not_regulated",
+    "type": "none"
+  },
+  {
+    "id": "g",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "high",
+      "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+    },
+    "stage": "surcharged",
+    "type": "multi_house_2"
+  }
+]
+
+stdout | __tests__/zz-mhsr-probe/vA-C66-01.probe.test.ts > vA-C66-01 > (g) 다른 보유 주택이 매탄동 · 지구 밖(false)/안(true)/미선언 — 표 ④ vs ⑤
+### g[false].validationErrors
+[]
+### g[false].body.houses.mt
+undefined
+### g[false].status
+200
+### g[false].headline.type
+"multi_house_3plus"
+### g[false].rows
+[
+  {
+    "id": "selling",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "high",
+      "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+    },
+    "stage": "surcharged",
+    "type": "multi_house_3plus"
+  },
+  {
+    "id": "mt",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "medium",
+      "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)",
+      "districtOnly": {
+        "district": "광교택지개발지구",
+        "area": "경기도 수원시 영통구 광교택지 매탄동"
+      }
+    },
+    "stage": "not_regulated",
+    "type": "none"
+  },
+  {
+    "id": "g2",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "high",
+      "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+    },
+    "stage": "surcharged",
+    "type": "multi_house_3plus"
+  }
+]
+
+stdout | __tests__/zz-mhsr-probe/vA-C66-01.probe.test.ts > vA-C66-01 > (g) 다른 보유 주택이 매탄동 · 지구 밖(false)/안(true)/미선언 — 표 ④ vs ⑤
+### g[true].validationErrors
+[]
+### g[true].body.houses.mt
+undefined
+### g[true].status
+200
+### g[true].headline.type
+"multi_house_3plus"
+### g[true].rows
+[
+  {
+    "id": "selling",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "high",
+      "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+    },
+    "stage": "surcharged",
+    "type": "multi_house_3plus"
+  },
+  {
+    "id": "mt",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "medium",
+      "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)",
+      "districtOnly": {
+        "district": "광교택지개발지구",
+        "area": "경기도 수원시 영통구 광교택지 매탄동"
+      }
+    },
+    "stage": "surcharged",
+    "type": "multi_house_3plus"
+  },
+  {
+    "id": "g2",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "high",
+      "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+    },
+    "stage": "surcharged",
+    "type": "multi_house_3plus"
+  }
+]
+
+stdout | __tests__/zz-mhsr-probe/vA-C66-01.probe.test.ts > vA-C66-01 > (g) 다른 보유 주택이 매탄동 · 지구 밖(false)/안(true)/미선언 — 표 ④ vs ⑤
+### g[undefined].validationErrors
+[]
+### g[undefined].body.houses.mt
+undefined
+### g[undefined].status
+200
+### g[undefined].headline.type
+"multi_house_3plus"
+### g[undefined].rows
+[
+  {
+    "id": "selling",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "high",
+      "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+    },
+    "stage": "surcharged",
+    "type": "multi_house_3plus"
+  },
+  {
+    "id": "mt",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "medium",
+      "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)",
+      "districtOnly": {
+        "district": "광교택지개발지구",
+        "area": "경기도 수원시 영통구 광교택지 매탄동"
+      }
+    },
+    "stage": "surcharged",
+    "type": "multi_house_3plus"
+  },
+  {
+    "id": "g2",
+    "regulated": {
+      "isRegulated": true,
+      "confidence": "high",
+      "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+    },
+    "stage": "surcharged",
+    "type": "multi_house_3plus"
+  }
+]
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C66-01.probe.test.ts > vA-C66-01 > (e) 양도 주택 매탄동 · 지구 미선언 · 2019-06-01 36ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C66-01.probe.test.ts > vA-C66-01 > (f) 양도 주택 매탄동 · 지구 밖 선언(false) 3ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C66-01.probe.test.ts > vA-C66-01 > (g) 다른 보유 주택이 매탄동 · 지구 밖(false)/안(true)/미선언 — 표 ④ vs ⑤ 9ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  16:29:15
+   Duration  3.68s (transform 2.42s, setup 0ms, import 3.52s, tests 49ms, environment 0ms)
+

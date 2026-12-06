@@ -1,0 +1,27 @@
+ RUN  v4.1.4 <review-worktree>
+(node:17715) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vB-C49-01.probe.test.tsx > vB-C49-01 > A) 중과 ④ → 1주택 메뉴 입력 수정 → 1주택 홈 → 중과 홈 카드(?new=1)
+[A] step1 중과 ④ 실제 판정: fetch = 1 | step=3 result=multi_house_2 error=null loading=false
+stdout | __tests__/zz-mhsr-probe/vB-C49-01.probe.test.tsx > vB-C49-01 > A) 중과 ④ → 1주택 메뉴 입력 수정 → 1주택 홈 → 중과 홈 카드(?new=1)
+[A] step2 1주택 메뉴에서 입력 수정 뒤 중과 슬롯: step=3 result=null error=null loading=false | 1주택: step=0 result=null error=null loading=false
+[A] 홈 버튼 수(트리거+확인) = 1
+[A] step3 1주택 「홈으로」 확인 뒤: router.push 호출 = ["/"] | 중과 슬롯: step=3 result=null error=null loading=false
+stdout | __tests__/zz-mhsr-probe/vB-C49-01.probe.test.tsx > vB-C49-01 > A) 중과 ④ → 1주택 메뉴 입력 수정 → 1주택 홈 → 중과 홈 카드(?new=1)
+[A] step4 ?new=1 마운트: fetch = 1 | 보낸 본문 = [{"url":"/api/calc/multi-house-surcharge-judgment","transferDate":"2021-06-01","price":1200000000}] | 마운트 뒤 중과: step=0 result=null error=null loading=false | 폼 transferDate = "" | url.search = ""
+stdout | __tests__/zz-mhsr-probe/vB-C49-01.probe.test.tsx > vB-C49-01 > A-짝) 중과 ④ 결과 화면에서 중과 메뉴 자신의 「홈으로」 → ?new=1
+[A-짝] 중과 「홈으로」 뒤: step=0 result=null error=null loading=false
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C49-01.probe.test.tsx > vB-C49-01 > A) 중과 ④ → 1주택 메뉴 입력 수정 → 1주택 홈 → 중과 홈 카드(?new=1) 364ms
+stdout | __tests__/zz-mhsr-probe/vB-C49-01.probe.test.tsx > vB-C49-01 > A-짝) 중과 ④ 결과 화면에서 중과 메뉴 자신의 「홈으로」 → ?new=1
+[A-짝] ?new=1 마운트: fetch = 0 | 마운트 뒤 중과: step=0 result=null error=null loading=false
+stdout | __tests__/zz-mhsr-probe/vB-C49-01.probe.test.tsx > vB-C49-01 > B) 형제 1주택: 1주택 ④ → 중과 메뉴 쪽 입력 수정(updateFormData) → 1주택 홈 카드(?new=1)
+[B] 1주택 ④ 실제 판정: fetch = 1 | step=3 result=set error=null loading=false
+[B] 입력 수정 뒤 1주택 슬롯: step=3 result=null error=null loading=false
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C49-01.probe.test.tsx > vB-C49-01 > A-짝) 중과 ④ 결과 화면에서 중과 메뉴 자신의 「홈으로」 → ?new=1 180ms
+stdout | __tests__/zz-mhsr-probe/vB-C49-01.probe.test.tsx > vB-C49-01 > B) 형제 1주택: 1주택 ④ → 중과 메뉴 쪽 입력 수정(updateFormData) → 1주택 홈 카드(?new=1)
+[B] ?new=1 마운트: fetch = 1 | 보낸 본문 = [{"url":"/api/calc/one-house-exemption","transferDate":"2021-06-01","price":1200000000}] | 마운트 뒤 1주택: step=0 result=null error=null loading=false | 폼 transferDate = ""
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C49-01.probe.test.tsx > vB-C49-01 > B) 형제 1주택: 1주택 ④ → 중과 메뉴 쪽 입력 수정(updateFormData) → 1주택 홈 카드(?new=1) 100ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  16:11:26
+   Duration  5.52s (transform 3.08s, setup 37ms, import 4.43s, tests 644ms, environment 294ms)

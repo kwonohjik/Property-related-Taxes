@@ -1,0 +1,79 @@
+
+===== B 3호·비거주자 =====
+{
+  "status": 200,
+  "bodyNonResident": true,
+  "errors": 0,
+  "warnings": [
+    "transferorNonResident: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "surchargeType": "none",
+  "exclusionReasons": [
+    {
+      "type": "tax_incentive_rental",
+      "detail": "조특법 감면 장기임대주택 (국민주택 27년 임대)"
+    }
+  ],
+  "headlineWarnings": [],
+  "narrativeChecks": [],
+  "notices": [],
+  "rateImpact": {
+    "addonRate": null,
+    "lthdExcluded": false
+  },
+  "nonResidentTextLocations": [
+    "$.exemption.judgment.unmetExceptions[0].label: 비거주자 — 1세대1주택 비과세 배제",
+    "$.exemption.judgment.unmetExceptions[0].reasons[0]: 양도일 현재 비거주자에게는 1세대1주택 비과세(§89①3호)와 그 특례를 적용하지 않습니다(소득세법 §121 ② 단서 · 소득세법 시행령 §180의2)."
+  ]
+}
+
+===== C 5호·비거주자 =====
+{
+  "status": 200,
+  "bodyNonResident": true,
+  "errors": 0,
+  "warnings": [
+    "transferorNonResident: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "surchargeType": "none",
+  "exclusionReasons": [
+    {
+      "type": "tax_special_exemption",
+      "detail": "조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"
+    }
+  ],
+  "headlineWarnings": [],
+  "narrativeChecks": [],
+  "notices": [],
+  "rateImpact": {
+    "addonRate": null,
+    "lthdExcluded": false
+  },
+  "nonResidentTextLocations": [
+    "$.exemption.judgment.unmetExceptions[0].label: 비거주자 — 1세대1주택 비과세 배제",
+    "$.exemption.judgment.unmetExceptions[0].reasons[0]: 양도일 현재 비거주자에게는 1세대1주택 비과세(§89①3호)와 그 특례를 적용하지 않습니다(소득세법 §121 ② 단서 · 소득세법 시행령 §180의2)."
+  ]
+}
+
+===== D 선언없음·비거주자 =====
+{
+  "status": 200,
+  "bodyNonResident": true,
+  "errors": 0,
+  "warnings": [
+    "transferorNonResident: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "surchargeType": "multi_house_3plus",
+  "exclusionReasons": [],
+  "headlineWarnings": [],
+  "narrativeChecks": [],
+  "notices": [],
+  "rateImpact": {
+    "addonRate": 0.3,
+    "lthdExcluded": true
+  },
+  "nonResidentTextLocations": [
+    "$.exemption.judgment.unmetExceptions[0].label: 비거주자 — 1세대1주택 비과세 배제",
+    "$.exemption.judgment.unmetExceptions[0].reasons[0]: 양도일 현재 비거주자에게는 1세대1주택 비과세(§89①3호)와 그 특례를 적용하지 않습니다(소득세법 §121 ② 단서 · 소득세법 시행령 §180의2)."
+  ]
+}

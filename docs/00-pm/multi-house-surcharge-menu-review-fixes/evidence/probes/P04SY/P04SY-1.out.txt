@@ -1,0 +1,4 @@
+{"label":"B blank","st":200,"scope":{"supported":true},"headlineType":"none","headlineExcl":["marriage_merge"],"rows":[["selling","headline","none",2,"marriage_merge",""]],"rightSaleOwnsMergeInput":false,"presaleRightsLen":1,"kindSent":""}
+{"label":"B house_only","st":200,"scope":{"supported":true},"headlineType":"none","headlineExcl":["marriage_merge"],"rows":[["selling","headline","none",2,"marriage_merge",""]],"rightSaleOwnsMergeInput":false,"presaleRightsLen":1,"kindSent":"house_only"}
+{"label":"RS blank","st":200,"scope":{"supported":false,"reason":"non_housing_sale"},"headlineExcl":[],"rows":[["gnm","simplified","none",2,"marriage_merge",""]],"rightSaleOwnsMergeInput":true,"presaleRightsLen":0,"kindSent":""}
+{"label":"RS no-marriage","st":200,"scope":{"supported":false,"reason":"non_housing_sale"},"headlineExcl":[],"rows":[["gnm","simplified","multi_house_2",2,"","S2"]],"rightSaleOwnsMergeInput":true,"presaleRightsLen":0,"kindSent":""}

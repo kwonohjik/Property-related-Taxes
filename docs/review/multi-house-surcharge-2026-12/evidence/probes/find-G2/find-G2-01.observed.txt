@@ -1,0 +1,902 @@
+### td=2020-08-03 · 918=true · 임대 1호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "A",
+   "exempt2ho": false,
+   "dutyPending": false
+  }
+ ],
+ "counterfactual": {
+  "count": 2,
+  "type": "multi_house_2",
+  "exclusions": [],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 70850000,
+  "appliedRate": 0.38
+ }
+}
+### td=2020-08-03 · 918=true · 임대 2호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "A",
+   "exempt2ho": false,
+   "dutyPending": false
+  },
+  {
+   "id": "임대주택 2호",
+   "rentalType": "A",
+   "exempt2ho": false,
+   "dutyPending": false
+  }
+ ],
+ "counterfactual": {
+  "count": 3,
+  "type": "multi_house_3plus",
+  "exclusions": [],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 70850000,
+  "appliedRate": 0.38
+ }
+}
+### td=2020-08-03 · 918=false · 임대 1호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "E",
+   "exempt2ho": false,
+   "dutyPending": true
+  }
+ ],
+ "counterfactual": {
+  "count": 2,
+  "type": "none",
+  "exclusions": [
+   {
+    "type": "only_general_two_house",
+    "detail": "다른 주택이 ② 장기임대주택 (마. 장기일반 매입임대(10년) · 의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+   }
+  ],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 70850000,
+  "appliedRate": 0.38
+ }
+}
+### td=2020-08-03 · 918=false · 임대 2호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "E",
+   "exempt2ho": false,
+   "dutyPending": true
+  },
+  {
+   "id": "임대주택 2호",
+   "rentalType": "E",
+   "exempt2ho": false,
+   "dutyPending": true
+  }
+ ],
+ "counterfactual": {
+  "count": 3,
+  "type": "none",
+  "exclusions": [
+   {
+    "type": "only_one_remaining",
+    "detail": "양도 주택 외 다른 주택(2채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+   }
+  ],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 70850000,
+  "appliedRate": 0.38
+ }
+}
+### td=2021-06-01 · 918=true · 임대 1호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "A",
+   "exempt2ho": false,
+   "dutyPending": false
+  }
+ ],
+ "counterfactual": {
+  "count": 2,
+  "type": "none",
+  "exclusions": [
+   {
+    "type": "long_term_rental_residence",
+    "detail": "장기임대주택 보유 거주주택 1세대1주택 의제 (소득세법 시행령 §167의10①14호(2023.2.28. 개정 전)·§155⑳)"
+   }
+  ],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 64770000,
+  "appliedRate": 0.38
+ }
+}
+### td=2021-06-01 · 918=true · 임대 2호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "A",
+   "exempt2ho": false,
+   "dutyPending": false
+  },
+  {
+   "id": "임대주택 2호",
+   "rentalType": "A",
+   "exempt2ho": false,
+   "dutyPending": false
+  }
+ ],
+ "counterfactual": {
+  "count": 3,
+  "type": "none",
+  "exclusions": [
+   {
+    "type": "long_term_rental_residence",
+    "detail": "장기임대주택 보유 거주주택 1세대1주택 의제(§155⑳) — 중과 배제 (소득세법 시행령 §167의3①13호)"
+   }
+  ],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 64770000,
+  "appliedRate": 0.38
+ }
+}
+### td=2021-06-01 · 918=false · 임대 1호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "E",
+   "exempt2ho": false,
+   "dutyPending": true
+  }
+ ],
+ "counterfactual": {
+  "count": 2,
+  "type": "none",
+  "exclusions": [
+   {
+    "type": "long_term_rental_residence",
+    "detail": "장기임대주택 보유 거주주택 1세대1주택 의제 (소득세법 시행령 §167의10①14호(2023.2.28. 개정 전)·§155⑳)"
+   }
+  ],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 64770000,
+  "appliedRate": 0.38
+ }
+}
+### td=2021-06-01 · 918=false · 임대 2호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "E",
+   "exempt2ho": false,
+   "dutyPending": true
+  },
+  {
+   "id": "임대주택 2호",
+   "rentalType": "E",
+   "exempt2ho": false,
+   "dutyPending": true
+  }
+ ],
+ "counterfactual": {
+  "count": 3,
+  "type": "none",
+  "exclusions": [
+   {
+    "type": "only_one_remaining",
+    "detail": "양도 주택 외 다른 주택(2채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+   }
+  ],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 64770000,
+  "appliedRate": 0.38
+ }
+}
+### td=2023-06-01 · 918=true · 임대 1호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "A",
+   "exempt2ho": false,
+   "dutyPending": false
+  }
+ ],
+ "counterfactual": {
+  "count": 2,
+  "type": "none",
+  "exclusions": [
+   {
+    "type": "long_term_rental_residence",
+    "detail": "장기임대주택 보유 거주주택 1세대1주택 의제 (소득세법 시행령 §167의10①15호·§155⑳)"
+   }
+  ],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 17285000,
+  "appliedRate": 0.35
+ }
+}
+### td=2023-06-01 · 918=true · 임대 2호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "A",
+   "exempt2ho": false,
+   "dutyPending": false
+  },
+  {
+   "id": "임대주택 2호",
+   "rentalType": "A",
+   "exempt2ho": false,
+   "dutyPending": false
+  }
+ ],
+ "counterfactual": {
+  "count": 3,
+  "type": "none",
+  "exclusions": [
+   {
+    "type": "long_term_rental_residence",
+    "detail": "장기임대주택 보유 거주주택 1세대1주택 의제(§155⑳) — 중과 배제 (소득세법 시행령 §167의3①13호)"
+   }
+  ],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 17285000,
+  "appliedRate": 0.35
+ }
+}
+### td=2023-06-01 · 918=false · 임대 1호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "E",
+   "exempt2ho": false,
+   "dutyPending": true
+  }
+ ],
+ "counterfactual": {
+  "count": 2,
+  "type": "none",
+  "exclusions": [
+   {
+    "type": "long_term_rental_residence",
+    "detail": "장기임대주택 보유 거주주택 1세대1주택 의제 (소득세법 시행령 §167의10①15호·§155⑳)"
+   }
+  ],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 17285000,
+  "appliedRate": 0.35
+ }
+}
+### td=2023-06-01 · 918=false · 임대 2호
+{
+ "menu": {
+  "status": 200,
+  "ve": [],
+  "bodyHouses": [
+   "selling"
+  ],
+  "rentalPassed": true,
+  "exemptVerdict": false,
+  "count": 1,
+  "raw": 1,
+  "type": "none",
+  "stage": "one_house_or_less",
+  "exclusions": [],
+  "rows": [
+   [
+    "selling",
+    "none"
+   ]
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeCount": {
+   "id": "count",
+   "title": "중과 판정 주택 수",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "houseNotes": [],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ],
+   "decisive": true
+  }
+ },
+ "cardRow2ho": [
+  {
+   "id": "임대주택 1호",
+   "rentalType": "E",
+   "exempt2ho": false,
+   "dutyPending": true
+  },
+  {
+   "id": "임대주택 2호",
+   "rentalType": "E",
+   "exempt2ho": false,
+   "dutyPending": true
+  }
+ ],
+ "counterfactual": {
+  "count": 3,
+  "type": "none",
+  "exclusions": [
+   {
+    "type": "only_one_remaining",
+    "detail": "양도 주택 외 다른 주택(2채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+   }
+  ],
+  "excludedHouses": []
+ },
+ "calc": {
+  "status": 200,
+  "householdHousingCount": "1",
+  "housesLen": 0,
+  "isExempt": false,
+  "determinedTax": 17285000,
+  "appliedRate": 0.35
+ }
+}

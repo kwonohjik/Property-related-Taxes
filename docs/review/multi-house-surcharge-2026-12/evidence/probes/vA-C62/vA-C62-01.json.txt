@@ -1,0 +1,290 @@
+
+===== (a) spouse house =====
+{
+  "status": 200,
+  "validateErrors": [],
+  "validateWarnings": [],
+  "spouseQuestionOpen_surchargeMenu": true,
+  "bodyMarriage": {
+    "marriageDate": "2020-01-01"
+  },
+  "bodyHouses": [
+    {
+      "id": "selling"
+    },
+    {
+      "id": "h2",
+      "spouseHeldAtTransfer": "yes",
+      "isSpouseOwned": false
+    },
+    {
+      "id": "h3",
+      "isSpouseOwned": false
+    }
+  ],
+  "headline": {
+    "effectiveHouseCount": 2,
+    "rawHouseCount": 3,
+    "surchargeType": "multi_house_2",
+    "excludedHouses": [
+      {
+        "houseId": "h2",
+        "reason": "spouse_marriage_subtraction",
+        "detail": "혼인일(2020-01-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"
+      }
+    ],
+    "excludedPresaleRights": [],
+    "decisionStage": "surcharged"
+  },
+  "countStep": {
+    "verdict": "2",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+    ],
+    "houseNotes": [
+      {
+        "houseId": "h2",
+        "text": "혼인일(2020-01-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"
+      }
+    ]
+  },
+  "rowsHouses": [
+    {
+      "houseId": "selling",
+      "countExclusion": null,
+      "rowResultExcludedSelf": [],
+      "rowResultEffective": 2,
+      "rowSurchargeType": "multi_house_2"
+    },
+    {
+      "houseId": "h2",
+      "countExclusion": {
+        "reason": "spouse_marriage_subtraction",
+        "detail": "혼인일(2020-01-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"
+      },
+      "rowResultExcludedSelf": [],
+      "rowResultEffective": 3,
+      "rowSurchargeType": "multi_house_3plus"
+    },
+    {
+      "houseId": "h3",
+      "countExclusion": null,
+      "rowResultExcludedSelf": [],
+      "rowResultEffective": 2,
+      "rowSurchargeType": "multi_house_2"
+    }
+  ],
+  "rowsRights": []
+}
+===== (b) spouse right =====
+{
+  "status": 200,
+  "validateErrors": [],
+  "validateWarnings": [],
+  "spouseQuestionOpen_surchargeMenu": true,
+  "bodyMarriage": {
+    "marriageDate": "2020-01-01"
+  },
+  "bodyHouses": [
+    {
+      "id": "selling"
+    },
+    {
+      "id": "h2",
+      "isSpouseOwned": false
+    }
+  ],
+  "bodyRights": [
+    {
+      "id": "r1",
+      "spouseHeldAtTransfer": "yes"
+    }
+  ],
+  "headline": {
+    "effectiveHouseCount": 2,
+    "rawHouseCount": 3,
+    "surchargeType": "multi_house_2",
+    "excludedHouses": [],
+    "excludedPresaleRights": [
+      {
+        "id": "r1",
+        "reason": "spouse_marriage_subtraction"
+      }
+    ],
+    "decisionStage": "surcharged"
+  },
+  "countStep": {
+    "verdict": "2",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.",
+      "혼인한 날부터 5년 안의 양도라 배우자가 보유한 조합원입주권·분양권 1개를 뺐습니다."
+    ],
+    "houseNotes": []
+  },
+  "rowsHouses": [
+    {
+      "houseId": "selling",
+      "countExclusion": null,
+      "rowResultExcludedSelf": [],
+      "rowResultEffective": 2,
+      "rowSurchargeType": "multi_house_2"
+    },
+    {
+      "houseId": "h2",
+      "countExclusion": null,
+      "rowResultExcludedSelf": [],
+      "rowResultEffective": 2,
+      "rowSurchargeType": "multi_house_2"
+    }
+  ],
+  "rowsRights": [
+    {
+      "rightId": "r1",
+      "type": "redevelopment_right",
+      "countReason": "counted",
+      "spouseSubtracted": true
+    }
+  ]
+}
+===== (c) control no =====
+{
+  "status": 200,
+  "validateErrors": [],
+  "validateWarnings": [],
+  "spouseQuestionOpen_surchargeMenu": true,
+  "bodyMarriage": {
+    "marriageDate": "2020-01-01"
+  },
+  "bodyHouses": [
+    {
+      "id": "selling"
+    },
+    {
+      "id": "h2",
+      "spouseHeldAtTransfer": "no",
+      "isSpouseOwned": false
+    },
+    {
+      "id": "h3",
+      "isSpouseOwned": false
+    }
+  ],
+  "headline": {
+    "effectiveHouseCount": 3,
+    "rawHouseCount": 3,
+    "surchargeType": "multi_house_3plus",
+    "excludedHouses": [],
+    "excludedPresaleRights": [],
+    "decisionStage": "surcharged"
+  },
+  "countStep": {
+    "verdict": "3",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+    ],
+    "houseNotes": []
+  },
+  "rowsHouses": [
+    {
+      "houseId": "selling",
+      "countExclusion": null,
+      "rowResultExcludedSelf": [],
+      "rowResultEffective": 3,
+      "rowSurchargeType": "multi_house_3plus"
+    },
+    {
+      "houseId": "h2",
+      "countExclusion": null,
+      "rowResultExcludedSelf": [],
+      "rowResultEffective": 3,
+      "rowSurchargeType": "multi_house_3plus"
+    },
+    {
+      "houseId": "h3",
+      "countExclusion": null,
+      "rowResultExcludedSelf": [],
+      "rowResultEffective": 3,
+      "rowSurchargeType": "multi_house_3plus"
+    }
+  ],
+  "rowsRights": []
+}
+===== (d) RV-3 shape no marriage =====
+{
+  "status": 200,
+  "validateErrors": [],
+  "validateWarnings": [],
+  "spouseQuestionOpen_surchargeMenu": false,
+  "bodyHouses": [
+    {
+      "id": "selling"
+    },
+    {
+      "id": "h1",
+      "isSpouseOwned": false
+    },
+    {
+      "id": "h2",
+      "isSpouseOwned": false
+    }
+  ],
+  "headline": {
+    "effectiveHouseCount": 2,
+    "rawHouseCount": 3,
+    "surchargeType": "multi_house_2",
+    "excludedHouses": [
+      {
+        "houseId": "h2",
+        "reason": "low_price_local_300",
+        "detail": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+      }
+    ],
+    "excludedPresaleRights": [],
+    "decisionStage": "surcharged"
+  },
+  "countStep": {
+    "verdict": "2",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+    ],
+    "houseNotes": [
+      {
+        "houseId": "h2",
+        "text": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+      }
+    ]
+  },
+  "rowsHouses": [
+    {
+      "houseId": "selling",
+      "countExclusion": null,
+      "rowResultExcludedSelf": [],
+      "rowResultEffective": 2,
+      "rowSurchargeType": "multi_house_2"
+    },
+    {
+      "houseId": "h1",
+      "countExclusion": null,
+      "rowResultExcludedSelf": [],
+      "rowResultEffective": 2,
+      "rowSurchargeType": "multi_house_2"
+    },
+    {
+      "houseId": "h2",
+      "countExclusion": {
+        "reason": "low_price_local_300",
+        "detail": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+      },
+      "rowResultExcludedSelf": [
+        {
+          "houseId": "h2",
+          "reason": "low_price_local_300",
+          "detail": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+        }
+      ],
+      "rowResultEffective": 2,
+      "rowSurchargeType": "none"
+    }
+  ],
+  "rowsRights": []
+}

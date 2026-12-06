@@ -1,0 +1,5 @@
+BEFORE status 200 count 2 type multi_house_2 excl ["h2:spouse_marriage_subtraction"] err undefined
+(1) 전환 직후 + 양도가액만: [{"id":"h1","own":false,"mo":"seller_side"},{"id":"h2","own":false}] status 200 count 3 type multi_house_3plus excl [] err undefined
+(2) 사용자가 h2=배우자쪽·yes (h1 seller_side 그대로): [{"id":"h1","own":false,"mo":"seller_side"},{"id":"h2","sp":"yes","own":false,"mo":"counterpart_side"}] status 200 count 2 type multi_house_2 excl ["h2:spouse_marriage_subtraction"] err undefined
+(3) h1도 배우자쪽·yes (정답 시료): [{"id":"h1","sp":"yes","own":false,"mo":"counterpart_side"},{"id":"h2","sp":"yes","own":false,"mo":"counterpart_side"}] status 200 count 1 type none excl ["h1:spouse_marriage_subtraction","h2:spouse_marriage_subtraction"] err undefined
+(4) h2=양도자쪽 선택(전환 전 양도 주택 기본 가정): [{"id":"h1","own":false,"mo":"seller_side"},{"id":"h2","own":false,"mo":"seller_side"}] status 200 count 3 type multi_house_3plus excl [] err undefined

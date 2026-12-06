@@ -1,0 +1,15 @@
+ .../calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+index 2b7478c68..91714c3cc 100644
+--- a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
++++ b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+@@ -164,7 +164,7 @@ function houseRowsOf(
+     return {
+       ...row,
+       regionCriteria: code ? classifyRegionCriteriaDetail(code) : null,
+-      regulated: code ? isRegulatedByBjdCode(code, transferDate, h?.inDesignatedDistrict) : null,
++      regulated: code ? isRegulatedByBjdCode(code, transferDate) : null,
+       countExclusion: excluded ? { reason: excluded.reason, detail: excluded.detail } : null,
+     };
+   });

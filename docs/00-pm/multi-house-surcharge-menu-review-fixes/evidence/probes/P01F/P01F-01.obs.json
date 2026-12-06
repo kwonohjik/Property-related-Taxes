@@ -1,0 +1,273 @@
+[
+ {
+  "label": "crisis2010-dem20260601-2house",
+  "status": 200,
+  "sellingTir": false,
+  "rowsTir": [
+   "sc:-"
+  ],
+  "nonRes": false,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": false,
+   "suspended": false,
+   "statutoryExcluded": true,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": []
+  },
+  "rows": [
+   "selling:headline:multi_house_2::[]",
+   "sc:simplified:multi_house_2::[S1,S2,S3]"
+  ],
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": true
+  },
+  "notices": []
+ },
+ {
+  "label": "crisis2010-dem20260601-3house",
+  "status": 200,
+  "sellingTir": false,
+  "rowsTir": [
+   "sc:-",
+   "sc2:-"
+  ],
+  "nonRes": false,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_3plus",
+   "applicable": false,
+   "suspended": false,
+   "statutoryExcluded": true,
+   "eff": 3,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": []
+  },
+  "rows": [
+   "selling:headline:multi_house_3plus::[]",
+   "sc:simplified:multi_house_3plus::[S1,S3]",
+   "sc2:simplified:multi_house_3plus::[S1,S3]"
+  ],
+  "rateImpact": {
+   "surchargeType": "multi_house_3plus",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": true
+  },
+  "notices": []
+ },
+ {
+  "label": "crisis2010-nodem-2house",
+  "status": 200,
+  "sellingTir": false,
+  "rowsTir": [
+   "sc:-"
+  ],
+  "nonRes": false,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": false,
+   "suspended": false,
+   "statutoryExcluded": true,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": []
+  },
+  "rows": [
+   "selling:headline:multi_house_2::[]",
+   "sc:simplified:multi_house_2::[S1,S2,S3]"
+  ],
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": true
+  },
+  "notices": []
+ },
+ {
+  "label": "roster3ho-x2-swap-sc(현행 — 닫기 없음)",
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액"
+  ],
+  "status": 200,
+  "sellingTir": true,
+  "rowsTir": [
+   "sc:-",
+   "sc2:3ho"
+  ],
+  "nonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "statutoryExcluded": null,
+   "eff": 3,
+   "stage": "excluded",
+   "excl": [
+    "tax_incentive_rental|조특법 감면 장기임대주택 (국민주택 27년 임대)"
+   ],
+   "warn": []
+  },
+  "rows": [
+   "selling:headline:none:tax_incentive_rental:[]",
+   "sc:simplified:none:only_one_remaining:[]",
+   "sc2:simplified:none:tax_incentive_rental:[]"
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": []
+ },
+ {
+  "label": "roster3ho-x2-swap-sc(양도 주택 3호 닫기 흉내)",
+  "status": 200,
+  "sellingTir": false,
+  "rowsTir": [
+   "sc:-",
+   "sc2:3ho"
+  ],
+  "nonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_3plus",
+   "applicable": true,
+   "suspended": false,
+   "statutoryExcluded": null,
+   "eff": 3,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": []
+  },
+  "rows": [
+   "selling:headline:multi_house_3plus::[]",
+   "sc:simplified:multi_house_3plus::[S1,S3]",
+   "sc2:simplified:none:tax_incentive_rental:[]"
+  ],
+  "rateImpact": {
+   "surchargeType": "multi_house_3plus",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": true,
+   "addonRate": 0.3,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": []
+ },
+ {
+  "label": "3ho-selling-2house-swap-sc",
+  "cleared": [
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액"
+  ],
+  "status": 200,
+  "sellingTir": false,
+  "rowsTir": [
+   "sc:3ho"
+  ],
+  "nonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "statutoryExcluded": null,
+   "eff": 2,
+   "stage": "excluded",
+   "excl": [
+    "only_general_two_house|다른 주택이 ③ 조특법 감면 임대주택에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+   ],
+   "warn": []
+  },
+  "rows": [
+   "selling:headline:none:only_general_two_house:[]",
+   "sc:simplified:none:tax_incentive_rental:[]"
+  ],
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": []
+ },
+ {
+  "label": "3ho-selling-2house(양도 주택 3호 닫기 흉내 — 표 ⑤ 행 반사실)",
+  "sellingTir": false,
+  "rowsTir": [
+   "sc:-"
+  ],
+  "nonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": true,
+   "suspended": false,
+   "statutoryExcluded": null,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": []
+  },
+  "rows": [
+   "selling:headline:multi_house_2::[]",
+   "sc:simplified:multi_house_2::[S1,S2,S3]"
+  ],
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": true,
+   "addonRate": 0.2,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": []
+ }
+]

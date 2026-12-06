@@ -1,0 +1,19 @@
+vA-C33 관측 요약 (HEAD 3a1b20888, 워크트리 Property-related-Taxes-mhsr)
+
+[probe vA-C33-01] 폼: 강남 양도 주택(취득 2015-01-01, 양도 당시 기준시가 5억) + 서초 명부 1채, 양도일 2026-08-01, 1세대
+  a_da   (다목: 계약 2026-04-01·허가 대상 아님·계약금 확인): ⑧ 오류 0 · ④ property.gracePeriod 실림 · decisionStage suspended
+         · rateImpact.suspension {basis:'da', deadline:'2026-08-03'} · addonRate null · 설명문 basis ['소득세법 시행령 §167의10①12의2 다목']
+  a_pair (gracePeriod 없음): ⑧ 0 · surcharged · suspension null · addonRate 0.2
+  b_na   (나목: 허가 신청 2026-04-01·계약 2026-04-10·허가 수령·계약금 확인): ⑧ 0 · suspended · {basis:'na', deadline:'2026-08-10'}
+         · 설명문 basis ['소득세법 시행령 §167의10①12의2 나목']
+  c      (다목 계약금 미확인): ⑧ 0 · surcharged
+  (상세: vA-C33-01.observed.baseline.json)
+
+[뮤테이션 — 소스 무수정, scratchpad vitest.mut.config.ts의 Vite load 훅으로 변형본 주입]
+  하네스 확인(probe 재실행): M06 → a_da가 surcharged로 뒤집힘 · M05 → suspension에서 deadline 소실 · M11 → 설명문 나목/다목 뒤바뀜
+  대상 집합: 메뉴 모듈(api·route·payload·narrative·results/surcharge·calc/multi-house-surcharge·validate 등)을 참조하는 테스트 70파일 (run-set.txt)
+  기준선: 70파일 · 1845 passed / 0 failed (baseline.json)
+  M06 (④ gracePeriod 전송 제거): 70파일 1845 passed / 0 failed → 생존
+  M05 (rateImpact.suspension.deadline 제거): 1845 passed / 0 failed → 생존
+  M11 (설명문 나목↔다목 교환): 1845 passed / 0 failed → 생존
+  메뉴 E2E(/calc/multi-house-surcharge 방문 spec은 multi-house-surcharge-flow.spec.ts 1개)에 grace/한시 유예/계약일 시나리오 0건

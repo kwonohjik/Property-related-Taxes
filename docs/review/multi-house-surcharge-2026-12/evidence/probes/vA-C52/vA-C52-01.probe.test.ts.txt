@@ -1,0 +1,115 @@
+/**
+ * vA-C52 probe — 전환 「비운 입력」 고지 묶음 이름 대조(swapSellingHouse cleared)
+ */
+import { describe, it } from "vitest";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { normalizeOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+
+function baseForm(over: Partial<OneHouseJudgmentFormData> = {}): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f,
+    transferDate: "2021-06-01",
+    assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", standardPriceAtTransfer: "500000000" }],
+    houses: [{ ...createHouseEntry("h1"), acquisitionDate: "2010-01-01", officialPrice: "400000000" }],
+    ...over,
+  } as OneHouseJudgmentFormData;
+}
+
+const log = (label: string, v: unknown) => console.log(`[vA-C52] ${label}: ${JSON.stringify(v)}`);
+
+describe("vA-C52", () => {
+  it("P0 대조군 — 아무 특례 입력 없음", () => {
+    const { cleared } = swapSellingHouse(baseForm(), "h1");
+    log("P0 control cleared", cleared);
+  });
+
+  it("P1 양도 당시 조정대상지역 토글만 켬(화면 onChange 그대로: isRegulatedArea+Touched)", () => {
+    const { form, cleared } = swapSellingHouse(baseForm({ isRegulatedArea: true, isRegulatedAreaTouched: true }), "h1");
+    log("P1 cleared", cleared);
+    log("P1 after isRegulatedArea/Touched", [form.isRegulatedArea, form.isRegulatedAreaTouched]);
+  });
+
+  it("P2 취득 당시 조정대상지역 토글만 켬", () => {
+    const { cleared } = swapSellingHouse(
+      baseForm({ wasRegulatedAtAcquisition: true, wasRegulatedAtAcquisitionTouched: true }),
+      "h1",
+    );
+    log("P2 cleared", cleared);
+  });
+
+  it("P2b 토글 켰다 끔(touched만 true)", () => {
+    const { cleared } = swapSellingHouse(baseForm({ isRegulatedArea: false, isRegulatedAreaTouched: true }), "h1");
+    log("P2b cleared", cleared);
+  });
+
+  it("P2c normalize 경유 폼(세션 리하이드레이션) + 토글 켬", () => {
+    const f = normalizeOneHouseJudgmentForm(baseForm({ isRegulatedArea: true }) as unknown as Record<string, unknown>);
+    const { cleared } = swapSellingHouse(f, "h1");
+    log("P2c cleared", cleared);
+  });
+
+  it("P3 행 5호 칩(isUnsoldHousing)", () => {
+    const f = baseForm();
+    f.houses = [{ ...f.houses[0], isUnsoldHousing: true }];
+    const { cleared } = swapSellingHouse(f, "h1");
+    log("P3 cleared", cleared);
+  });
+
+  it("P4 상속 행 피상속인 세대 = 별도세대(3택 라디오 patch 그대로)", () => {
+    const f = baseForm();
+    f.houses = [
+      {
+        ...f.houses[0],
+        isInherited: true,
+        inheritedDate: "2020-01-01",
+        decedentSameHouseholdAtInheritance: false,
+        decedentHouseholdSeparate: true,
+        decedentHouseholdUnknown: undefined,
+      },
+    ];
+    const { form, cleared } = swapSellingHouse(f, "h1");
+    log("P4 cleared", cleared);
+    log("P4 asset decedentSameHouseholdBeforeInheritance", form.assets[0].decedentSameHouseholdBeforeInheritance);
+  });
+
+  it("P4b 상속 행 피상속인 세대 = 모름", () => {
+    const f = baseForm();
+    f.houses = [
+      {
+        ...f.houses[0],
+        isInherited: true,
+        inheritedDate: "2020-01-01",
+        decedentSameHouseholdAtInheritance: undefined,
+        decedentHouseholdUnknown: true,
+        decedentHouseholdSeparate: undefined,
+      },
+    ];
+    const { form, cleared } = swapSellingHouse(f, "h1");
+    log("P4b cleared", cleared);
+    log("P4b asset decedentSameHouseholdBeforeInheritance", form.assets[0].decedentSameHouseholdBeforeInheritance);
+  });
+
+  it("P4c 상속 행 공동상속만", () => {
+    const f = baseForm();
+    f.houses = [{ ...f.houses[0], isInherited: true, inheritedDate: "2020-01-01", isCoInherited: true }];
+    const { cleared } = swapSellingHouse(f, "h1");
+    log("P4c cleared", cleared);
+  });
+
+  it("P5 행 주소 조회 표시(addressLookupFilled) — 공시가격 조회 채움", () => {
+    const f = baseForm();
+    f.houses = [{ ...f.houses[0], addressLookupFilled: true, officialPriceYear: "2021" }];
+    const { cleared } = swapSellingHouse(f, "h1");
+    log("P5 cleared", cleared);
+  });
+
+  it("P5b 행 주소 조회 표시만(연도 없음)", () => {
+    const f = baseForm();
+    f.houses = [{ ...f.houses[0], addressLookupFilled: true }];
+    const { cleared } = swapSellingHouse(f, "h1");
+    log("P5b cleared", cleared);
+  });
+});

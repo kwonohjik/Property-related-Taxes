@@ -1,0 +1,15 @@
+ .../calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+index 2b7478c68..324c41b49 100644
+--- a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
++++ b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+@@ -225,7 +225,7 @@ export function buildSurchargeJudgmentPayload(
+     ...base,
+   });
+ 
+-  if (ymd(transferDate) < MULTI_HOUSE_SURCHARGE_START_DATE) return unsupported("before_2018_04_01");
++  if (ymd(transferDate) <= MULTI_HOUSE_SURCHARGE_START_DATE) return unsupported("before_2018_04_01");
+   if (!SURCHARGE_SUBJECT_PROPERTY_TYPES.has(engineInput.propertyType)) {
+     return { ...unsupported("non_housing_sale"), ...rightSaleTable(engineInput, parsedRates, sellingRightValue) };
+   }

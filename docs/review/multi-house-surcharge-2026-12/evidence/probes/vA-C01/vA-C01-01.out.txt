@@ -1,0 +1,130 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C01-01.probe.test.ts > vA-C01-01 잔금 전 멸실 × 중과 판정 > OFF / ON(2026-06-01) / ON(2022-12-19) 비교
+
+===== OFF =====
+{
+  "label": "OFF",
+  "toggleVisible": true,
+  "validationErrors": [],
+  "validationWarnings": [],
+  "bodyDemolished": null,
+  "status": 200,
+  "error": null,
+  "scope": {
+    "supported": true
+  },
+  "headlineSurchargeType": "multi_house_2",
+  "effectiveHouseCount": 2,
+  "isSurchargeSuspended": false,
+  "decisionStage": "surcharged",
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rowsSelling": "multi_house_2",
+  "notices": [],
+  "exemption": {
+    "isExempt": false,
+    "isPartialExempt": false,
+    "unmet": [],
+    "undetermined": []
+  },
+  "simulation": "{\"status\":\"computed\",\"withSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":2500000,\"taxBase\":997500000,\"appliedRate\":0.62,\"surchargeRate\":0.2,\"calculatedTax\":582510000,\"reductionAmount\":0,\"localIncomeTax\":58251000,\"totalTax\":640761000},\"withoutSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":220000000,\"longTermHoldingRate\":0.22,\"basicDeduction\":2500000,\"taxBase\":777500000,\"appliedRate\":0.42,\"surchargeRate\":null,\"calculatedTax\":290610000,\"reductionAmount\":0,\"localIncomeTax\":29061000,\"totalTax\":319671000},\"difference\":321090000}"
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C01-01.probe.test.ts > vA-C01-01 잔금 전 멸실 × 중과 판정 > OFF / ON(2026-06-01) / ON(2022-12-19) 비교
+
+===== ON 2026-06-01 =====
+{
+  "label": "ON 2026-06-01",
+  "toggleVisible": true,
+  "validationErrors": [],
+  "validationWarnings": [
+    "demolishedBeforeBalance: 잔금 전 멸실 특약은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 양도 대상이 주택으로 다시 판정되니, 계산기에서는 양도 대상을 「단순토지」로 입력해 세액을 확인하세요."
+  ],
+  "bodyDemolished": {
+    "contractDate": "2026-06-01"
+  },
+  "status": 200,
+  "error": null,
+  "scope": {
+    "supported": true
+  },
+  "headlineSurchargeType": "multi_house_2",
+  "effectiveHouseCount": 2,
+  "isSurchargeSuspended": false,
+  "decisionStage": "surcharged",
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rowsSelling": "multi_house_2",
+  "notices": [],
+  "exemption": {
+    "isExempt": false,
+    "isPartialExempt": false,
+    "unmet": [],
+    "undetermined": []
+  },
+  "simulation": "{\"status\":\"computed\",\"withSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":2500000,\"taxBase\":997500000,\"appliedRate\":0.62,\"surchargeRate\":0.2,\"calculatedTax\":582510000,\"reductionAmount\":0,\"localIncomeTax\":58251000,\"totalTax\":640761000},\"withoutSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":220000000,\"longTermHoldingRate\":0.22,\"basicDeduction\":2500000,\"taxBase\":777500000,\"appliedRate\":0.42,\"surchargeRate\":null,\"calculatedTax\":290610000,\"reductionAmount\":0,\"localIncomeTax\":29061000,\"totalTax\":319671000},\"difference\":321090000}"
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C01-01.probe.test.ts > vA-C01-01 잔금 전 멸실 × 중과 판정 > OFF / ON(2026-06-01) / ON(2022-12-19) 비교
+
+===== ON 2022-12-19 =====
+{
+  "label": "ON 2022-12-19",
+  "toggleVisible": true,
+  "validationErrors": [],
+  "validationWarnings": [],
+  "bodyDemolished": {
+    "contractDate": "2022-12-19"
+  },
+  "status": 200,
+  "error": null,
+  "scope": {
+    "supported": true
+  },
+  "headlineSurchargeType": "multi_house_2",
+  "effectiveHouseCount": 2,
+  "isSurchargeSuspended": false,
+  "decisionStage": "surcharged",
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rowsSelling": "multi_house_2",
+  "notices": [],
+  "exemption": {
+    "isExempt": false,
+    "isPartialExempt": false,
+    "unmet": [],
+    "undetermined": []
+  },
+  "simulation": "{\"status\":\"computed\",\"withSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":2500000,\"taxBase\":997500000,\"appliedRate\":0.62,\"surchargeRate\":0.2,\"calculatedTax\":582510000,\"reductionAmount\":0,\"localIncomeTax\":58251000,\"totalTax\":640761000},\"withoutSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":220000000,\"longTermHoldingRate\":0.22,\"basicDeduction\":2500000,\"taxBase\":777500000,\"appliedRate\":0.42,\"surchargeRate\":null,\"calculatedTax\":290610000,\"reductionAmount\":0,\"localIncomeTax\":29061000,\"totalTax\":319671000},\"difference\":321090000}"
+}
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C01-01.probe.test.ts > vA-C01-01 잔금 전 멸실 × 중과 판정 > OFF / ON(2026-06-01) / ON(2022-12-19) 비교 78ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  15:21:24
+   Duration  4.49s (transform 3.03s, setup 0ms, import 4.29s, tests 79ms, environment 0ms)
+

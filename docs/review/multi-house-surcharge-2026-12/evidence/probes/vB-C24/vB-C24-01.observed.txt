@@ -1,0 +1,16 @@
+E1 사원용 3년 → ④ 사원용 주택 (의무기간 충족 전 — 소득세법 시행령 §167의3④)
+E1b 사원용 9.9년 → ④ 사원용 주택 (의무기간 충족 전 — 소득세법 시행령 §167의3④)
+E2 어린이집 3년 2020-01-01 종료 → null
+E3 어린이집 3년 상태 모름(둘 다 없음) → null
+E4 마목 임대 2018 등록 · 말소 없음 · pending → true
+E5 같은 임대 · 2020-01-01 말소(양도일 전) · pending → false
+R1 surchargeType none applicable false stage excluded
+R1 exclusionReasons [{"type":"only_general_two_house","detail":"다른 주택이 ④ 사원용 주택 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"}]
+R1 warnings ["의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(소득세법 시행령 §167의3⑤2호)."]
+R1 '확인 필요' 문맥 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."],"houseNotes":[],"basis":["소득세법 시행령 §167의3"],"decisive":false},{"id":"exclusion","title":"중과 배제","verdict":"배제","sentences":["다른 주택이 ④ 사원용 주택 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호).","이 사유로 다주택 중과가 배제됩니다.","판정에 쓰지 못한 사실은 「확인 필요」에 적었습니다."],"houseNotes":[],"basis":[],"decisive":true},{"id":"conclusion",
+R1 data keys ["scope","transferDate","judgmentBaseDate","exemption","notices","headline","rows","rateImpact"] headline keys ["result","application","decisionStage","narrative"] result keys ["effectiveHouseCount","rawHouseCount","excludedHouses","excludedPresaleRights","isRegulatedAtTransfer","surchargeApplicable","surchargeType","isSurchargeSuspended","exclusionReasons","warnings"]
+R1 data.notices []
+R1 '확인 필요' 출현 수 1
+R1 '제공 중' 출현 수 0
+R1 sc payload {"id":"sc","region":"capital","regionCode":"1165010100","acquisitionDate":"2015-01-01","officialPrice":500000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false,"isEmployeeHousing":true,"freeProvisionYears":3}
+R2 (사원용 아님) surchargeType multi_house_2 stage surcharged

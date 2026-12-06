@@ -1,0 +1,333 @@
+
+===== S1 단서(혼인 뒤 주택 취득·취득 경위 일반) · b1 예 — ⑧ 통과 화면 경로 =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "bodyMarriage": {
+    "marriageDate": "2019-06-01"
+  },
+  "sentSpouseAnswers": [
+    "selling:-",
+    "a2:-",
+    "b1:yes",
+    "a3:-"
+  ],
+  "effectiveHouseCount": 4,
+  "surchargeType": "multi_house_3plus",
+  "excluded": [],
+  "warnings": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "countStep": {
+    "id": "count",
+    "title": "중과 판정 주택 수",
+    "verdict": "4",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 4개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 4입니다."
+    ],
+    "houseNotes": [],
+    "basis": [
+      "소득세법 시행령 §167의3"
+    ],
+    "decisive": false
+  },
+  "checks": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "mentions단서": [],
+  "mentions응답을따릅니다": 6,
+  "phrasePaths": [
+    "data.headline.result.warnings[0]",
+    "data.headline.narrative.checks[0]",
+    "data.rows.houses[0].result.warnings[0]",
+    "data.rows.houses[1].result.warnings[0]",
+    "data.rows.houses[2].result.warnings[0]",
+    "data.rows.houses[3].result.warnings[0]"
+  ]
+}
+
+===== S1b 단서 · b1 미응답(질문 숨김) =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "bodyMarriage": {
+    "marriageDate": "2019-06-01"
+  },
+  "sentSpouseAnswers": [
+    "selling:-",
+    "a2:-",
+    "b1:-",
+    "a3:-"
+  ],
+  "effectiveHouseCount": 4,
+  "surchargeType": "multi_house_3plus",
+  "excluded": [],
+  "warnings": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "countStep": {
+    "id": "count",
+    "title": "중과 판정 주택 수",
+    "verdict": "4",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 4개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 4입니다."
+    ],
+    "houseNotes": [],
+    "basis": [
+      "소득세법 시행령 §167의3"
+    ],
+    "decisive": false
+  },
+  "checks": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "mentions단서": [],
+  "mentions응답을따릅니다": 6,
+  "phrasePaths": [
+    "data.headline.result.warnings[0]",
+    "data.headline.narrative.checks[0]",
+    "data.rows.houses[0].result.warnings[0]",
+    "data.rows.houses[1].result.warnings[0]",
+    "data.rows.houses[2].result.warnings[0]",
+    "data.rows.houses[3].result.warnings[0]"
+  ]
+}
+
+===== S2 혼인 2015-06-01 — 5년 경과 · b1 예(옛 응답) =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "bodyMarriage": {
+    "marriageDate": "2015-06-01"
+  },
+  "sentSpouseAnswers": [
+    "selling:-",
+    "a2:-",
+    "b1:yes"
+  ],
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "excluded": [],
+  "warnings": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "countStep": {
+    "id": "count",
+    "title": "중과 판정 주택 수",
+    "verdict": "3",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+    ],
+    "houseNotes": [],
+    "basis": [
+      "소득세법 시행령 §167의3"
+    ],
+    "decisive": false
+  },
+  "checks": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "mentions단서": [
+    "세대 주택 수가 3채입니다 — 합가 특례는 일시적 2주택 특례와 겹친 경우에만 3주택까지 적용되는데, ② 보유 주택 목록에서 일시적 2주택의 신규 주택이 하나로 특정되지 않습니다(합가 전에는 같은 쪽 안에서 나중에 취득한 주택, 합가 후에는 새로 취득한 주택 1채)."
+  ],
+  "mentions응답을따릅니다": 5,
+  "phrasePaths": [
+    "data.headline.result.warnings[0]",
+    "data.headline.narrative.checks[0]",
+    "data.rows.houses[0].result.warnings[0]",
+    "data.rows.houses[1].result.warnings[0]",
+    "data.rows.houses[2].result.warnings[0]"
+  ]
+}
+
+===== S2b 5년 경과 · b1 미응답 =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "bodyMarriage": {
+    "marriageDate": "2015-06-01"
+  },
+  "sentSpouseAnswers": [
+    "selling:-",
+    "a2:-",
+    "b1:-"
+  ],
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "excluded": [],
+  "warnings": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "countStep": {
+    "id": "count",
+    "title": "중과 판정 주택 수",
+    "verdict": "3",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+    ],
+    "houseNotes": [],
+    "basis": [
+      "소득세법 시행령 §167의3"
+    ],
+    "decisive": false
+  },
+  "checks": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "mentions단서": [
+    "세대 주택 수가 3채입니다 — 합가 특례는 일시적 2주택 특례와 겹친 경우에만 3주택까지 적용되는데, ② 보유 주택 목록에서 일시적 2주택의 신규 주택이 하나로 특정되지 않습니다(합가 전에는 같은 쪽 안에서 나중에 취득한 주택, 합가 후에는 새로 취득한 주택 1채)."
+  ],
+  "mentions응답을따릅니다": 5,
+  "phrasePaths": [
+    "data.headline.result.warnings[0]",
+    "data.headline.narrative.checks[0]",
+    "data.rows.houses[0].result.warnings[0]",
+    "data.rows.houses[1].result.warnings[0]",
+    "data.rows.houses[2].result.warnings[0]"
+  ]
+}
+
+===== S3 대조 — 창 열림 · b1 아니오(문구가 맞는 경우) =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": true,
+  "bodyMarriage": {
+    "marriageDate": "2019-06-01"
+  },
+  "sentSpouseAnswers": [
+    "selling:-",
+    "a2:-",
+    "b1:no"
+  ],
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "excluded": [],
+  "warnings": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "countStep": {
+    "id": "count",
+    "title": "중과 판정 주택 수",
+    "verdict": "3",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+    ],
+    "houseNotes": [],
+    "basis": [
+      "소득세법 시행령 §167의3"
+    ],
+    "decisive": false
+  },
+  "checks": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "mentions단서": [
+    "세대 주택 수가 3채입니다 — 합가 특례는 일시적 2주택 특례와 겹친 경우에만 3주택까지 적용되는데, ② 보유 주택 목록에서 일시적 2주택의 신규 주택이 하나로 특정되지 않습니다(합가 전에는 같은 쪽 안에서 나중에 취득한 주택, 합가 후에는 새로 취득한 주택 1채)."
+  ],
+  "mentions응답을따릅니다": 5,
+  "phrasePaths": [
+    "data.headline.result.warnings[0]",
+    "data.headline.narrative.checks[0]",
+    "data.rows.houses[0].result.warnings[0]",
+    "data.rows.houses[1].result.warnings[0]",
+    "data.rows.houses[2].result.warnings[0]"
+  ]
+}
+
+===== S5 혼인 없음 · 동거봉양 합가만(2019-06-01) · 3주택 =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "bodyMarriage": null,
+  "sentSpouseAnswers": [
+    "selling:-",
+    "a2:-",
+    "p1:-"
+  ],
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "excluded": [],
+  "warnings": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "countStep": {
+    "id": "count",
+    "title": "중과 판정 주택 수",
+    "verdict": "3",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+    ],
+    "houseNotes": [],
+    "basis": [
+      "소득세법 시행령 §167의3"
+    ],
+    "decisive": false
+  },
+  "checks": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "mentions단서": [
+    "세대 주택 수가 3채입니다 — 합가 특례는 일시적 2주택 특례와 겹친 경우에만 3주택까지 적용되는데, ② 보유 주택 목록에서 일시적 2주택의 신규 주택이 하나로 특정되지 않습니다(합가 전에는 같은 쪽 안에서 나중에 취득한 주택, 합가 후에는 새로 취득한 주택 1채)."
+  ],
+  "mentions응답을따릅니다": 5,
+  "phrasePaths": [
+    "data.headline.result.warnings[0]",
+    "data.headline.narrative.checks[0]",
+    "data.rows.houses[0].result.warnings[0]",
+    "data.rows.houses[1].result.warnings[0]",
+    "data.rows.houses[2].result.warnings[0]"
+  ]
+}
+
+===== S4 대조 — 창 열림 · b1 예(차감 적용) =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": true,
+  "bodyMarriage": {
+    "marriageDate": "2019-06-01"
+  },
+  "sentSpouseAnswers": [
+    "selling:-",
+    "a2:-",
+    "b1:yes"
+  ],
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "excluded": [
+    "b1:spouse_marriage_subtraction"
+  ],
+  "warnings": [],
+  "countStep": {
+    "id": "count",
+    "title": "중과 판정 주택 수",
+    "verdict": "2",
+    "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+    ],
+    "houseNotes": [
+      {
+        "houseId": "b1",
+        "text": "혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"
+      }
+    ],
+    "basis": [
+      "소득세법 시행령 §167의3"
+    ],
+    "decisive": false
+  },
+  "checks": [],
+  "mentions단서": [
+    "세대 주택 수가 3채입니다 — 합가 특례는 일시적 2주택 특례와 겹친 경우에만 3주택까지 적용되는데, ② 보유 주택 목록에서 일시적 2주택의 신규 주택이 하나로 특정되지 않습니다(합가 전에는 같은 쪽 안에서 나중에 취득한 주택, 합가 후에는 새로 취득한 주택 1채)."
+  ],
+  "mentions응답을따릅니다": 1,
+  "phrasePaths": [
+    "data.rows.houses[2].result.warnings[0]"
+  ]
+}

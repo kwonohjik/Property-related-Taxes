@@ -1,0 +1,117 @@
+
+===== Q1 혼인 먼저(혼인일 현재 2주택) → 동거봉양 뒤 3주택 · b1 예 =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": true,
+  "rowRoles": [
+    "b1:spouse_side",
+    "p1:other"
+  ],
+  "bodyMerge": {
+    "marriageMerge": {
+      "marriageDate": "2019-06-01"
+    },
+    "parentalCareMerge": {
+      "mergeDate": "2020-06-01",
+      "parentAge": "over_60"
+    }
+  },
+  "bodyRows": [
+    "selling:undefined:undefined:2014-01-01",
+    "b1:counterpart_side:yes:2013-01-01",
+    "p1:second_merge_side:undefined:2010-01-01"
+  ],
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "excluded": [
+    "b1:spouse_marriage_subtraction"
+  ],
+  "exclusionReasons": [],
+  "addonRate": 0.1,
+  "simulation": {
+    "status": "computed",
+    "withSurcharge": 245685000,
+    "withoutSurcharge": 160160000
+  },
+  "warningsMarriage": [],
+  "notices": []
+}
+
+===== Q2 같은 세대 · b1 아니오 =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": true,
+  "rowRoles": [
+    "b1:spouse_side",
+    "p1:other"
+  ],
+  "bodyMerge": {
+    "marriageMerge": {
+      "marriageDate": "2019-06-01"
+    },
+    "parentalCareMerge": {
+      "mergeDate": "2020-06-01",
+      "parentAge": "over_60"
+    }
+  },
+  "bodyRows": [
+    "selling:undefined:undefined:2014-01-01",
+    "b1:counterpart_side:no:2013-01-01",
+    "p1:second_merge_side:undefined:2010-01-01"
+  ],
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "excluded": [],
+  "exclusionReasons": [],
+  "addonRate": 0.2,
+  "simulation": {
+    "status": "computed",
+    "withSurcharge": 300410000,
+    "withoutSurcharge": 160160000
+  },
+  "warningsMarriage": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "notices": []
+}
+
+===== Q3 동거봉양 먼저(혼인일 현재 3주택) · 배우자 쪽 예 =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": true,
+  "rowRoles": [
+    "b1:spouse_side",
+    "p1:other"
+  ],
+  "bodyMerge": {
+    "marriageMerge": {
+      "marriageDate": "2019-06-01"
+    },
+    "parentalCareMerge": {
+      "mergeDate": "2019-01-01",
+      "parentAge": "over_60"
+    }
+  },
+  "bodyRows": [
+    "selling:undefined:undefined:2014-01-01",
+    "b1:second_merge_side:yes:2013-01-01",
+    "p1:counterpart_side:undefined:2010-01-01"
+  ],
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "excluded": [
+    "b1:spouse_marriage_subtraction"
+  ],
+  "exclusionReasons": [],
+  "addonRate": 0.1,
+  "simulation": {
+    "status": "computed",
+    "withSurcharge": 245685000,
+    "withoutSurcharge": 160160000
+  },
+  "warningsMarriage": [],
+  "notices": []
+}

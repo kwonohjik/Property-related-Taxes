@@ -1,0 +1,61 @@
+{
+  "screenReason": null,
+  "scope": {
+    "supported": true
+  },
+  "headline": {
+    "surchargeType": "multi_house_3plus",
+    "suspended": true
+  },
+  "engineInputPropertyType": "housing",
+  "engineInputAcqCause": null,
+  "simulationStatus": "computed",
+  "routeA": {
+    "isExempt": false,
+    "transferGain": 741000000,
+    "longTermHoldingDeduction": 222300000,
+    "longTermHoldingRate": 0.3,
+    "basicDeduction": 2500000,
+    "taxBase": 516200000,
+    "appliedRate": 0.42,
+    "surchargeRate": null,
+    "calculatedTax": 180864000,
+    "reductionAmount": 0,
+    "localIncomeTax": 18086400,
+    "totalTax": 198950400
+  },
+  "routeB": {
+    "isExempt": false,
+    "transferGain": 741000000,
+    "longTermHoldingDeduction": 222300000,
+    "longTermHoldingRate": 0.3,
+    "basicDeduction": 2500000,
+    "taxBase": 516200000,
+    "appliedRate": 0.42,
+    "surchargeRate": null,
+    "calculatedTax": 180864000,
+    "reductionAmount": 0,
+    "localIncomeTax": 18086400,
+    "totalTax": 198950400
+  },
+  "redevA": {
+    "transferGain": 741000000,
+    "lthd": 201798947,
+    "lthdRate": 0,
+    "taxBase": 536701053,
+    "appliedRate": 0.42,
+    "total": 208421886,
+    "isExempt": false
+  },
+  "redevB": {
+    "transferGain": 741000000,
+    "lthd": 201798947,
+    "lthdRate": 0,
+    "taxBase": 536701053,
+    "appliedRate": 0.42,
+    "total": 208421886,
+    "isExempt": false
+  },
+  "deltaB_route_minus_redev": -9471486,
+  "deltaA_route_minus_redev": -9471486
+}

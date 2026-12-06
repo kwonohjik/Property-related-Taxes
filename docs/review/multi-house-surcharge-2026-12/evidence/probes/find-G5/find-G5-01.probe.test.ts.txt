@@ -1,0 +1,105 @@
+/** probe find-G5-01 — 1세대 아님·양도일 현재 비거주자가 중과 판정 응답에 닿는지 관측 (리뷰 전용, 단언 없음) */
+import { it } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/find-G5/find-G5-01.obs.txt";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const TD = "2026-11-02";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function mk(top: Record<string, unknown>, houses: Record<string, unknown>[]) {
+  const c = {
+    id: "g5", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "1500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "900000000" },
+      houses,
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(label: string, f: ReturnType<typeof mk>) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json.data;
+  const v = validateAllSurchargeSteps(f);
+  const out = {
+    label,
+    status: res.status,
+    bodyFlags: {
+      isOneHousehold: body.property.isOneHousehold,
+      transferorNonResidentAtTransfer: body.property.transferorNonResidentAtTransfer,
+      temporaryTwoHouse: body.property.temporaryTwoHouse ? "present" : "absent",
+      houses: (body.property.houses as { id: string; isSpouseOwned?: boolean }[] | undefined)?.map((h) => `${h.id}${h.isSpouseOwned ? "(배우자)" : ""}`),
+    },
+    validationErrors: v.filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`),
+    validationWarnings: v.filter((e) => e.severity === "warning").map((e) => `${e.field}: ${e.message}`),
+    scope: d?.scope,
+    notices: d?.notices,
+    headline: d?.headline && {
+      surchargeType: d.headline.result.surchargeType,
+      surchargeApplicable: d.headline.result.surchargeApplicable,
+      effectiveHouseCount: d.headline.result.effectiveHouseCount,
+      exclusionReasons: d.headline.result.exclusionReasons,
+      warnings: d.headline.result.warnings,
+      decisionStage: d.headline.decisionStage,
+      application: d.headline.application,
+    },
+    narrativeText: d?.headline ? JSON.stringify(d.headline.narrative) : undefined,
+    rows: d?.rows?.houses?.map((r: { houseId: string; result: { surchargeType: string; effectiveHouseCount: number }; stage: string; sensitivity?: { id: string }[] }) => ({
+      id: r.houseId, type: r.result.surchargeType, count: r.result.effectiveHouseCount, stage: r.stage, sens: (r.sensitivity ?? []).map((s) => s.id),
+    })),
+    rateImpact: d?.rateImpact,
+    exemption: d && {
+      isExempt: d.exemption.judgment.isExempt,
+      unmet: d.exemption.judgment.unmetExceptions?.map((u: { id: string; reasons: string[] }) => `${u.id}: ${u.reasons.join(" / ")}`),
+      undetermined: d.exemption.judgment.undetermined?.map((u: { id: string }) => u.id),
+    },
+    error: json.error,
+  };
+  const full = JSON.stringify(d ?? {});
+  appendFileSync(OUT, `\n===== ${label} =====\n` + JSON.stringify(out, null, 2) + `\n「비거주」 포함(응답 전체): ${full.includes("비거주")} · 「1세대에 해당하지」/「1세대 아님」: ${full.includes("1세대에 해당하지") || full.includes("1세대 아님") || full.includes("1세대가 아닌")}\n`);
+}
+
+const tempRoster = [{ id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2025-12-01", acquisitionOrigin: "general" }];
+
+it("G5-01 일시적 2주택(강남 종전 + 서초 신규) · 거주자 1세대", async () => {
+  await judge("A 거주자·1세대", mk({}, tempRoster));
+});
+it("G5-01 일시적 2주택 · 양도일 현재 비거주자", async () => {
+  await judge("B 비거주자·1세대", mk({ transferorNonResident: true }, tempRoster));
+});
+it("G5-01 일시적 2주택 · 1세대 아님", async () => {
+  await judge("C 거주자·1세대 아님", mk({ isOneHousehold: false }, tempRoster));
+});
+it("G5-01 일시적 2주택 · 1세대 아님 + 비거주자", async () => {
+  await judge("D 비거주자·1세대 아님", mk({ isOneHousehold: false, transferorNonResident: true }, tempRoster));
+});
+const threeRoster = [
+  { id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2016-01-01" },
+  { id: "h2", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2017-01-01", isSpouseOwned: true },
+];
+it("G5-01 3주택(배우자 보유 행 포함) · 1세대 아님", async () => {
+  await judge("E 3주택·1세대 아님", mk({ isOneHousehold: false }, threeRoster));
+});
+it("G5-01 3주택(배우자 보유 행 포함) · 1세대", async () => {
+  await judge("F 3주택·1세대", mk({}, threeRoster));
+});

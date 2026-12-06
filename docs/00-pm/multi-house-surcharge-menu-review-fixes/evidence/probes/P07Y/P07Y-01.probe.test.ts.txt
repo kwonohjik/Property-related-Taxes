@@ -1,0 +1,44 @@
+/**
+ * P07Y-01 (검토 probe · 동기화 렌즈) — 계산기 ⑧ `collectSellingHouseSurchargeIssues(form)`은 원본 폼을 받고,
+ * ⑤ `HousesListSection`은 세대 기준 뷰(`householdFactsFormView`)를 받는다(Step4.tsx:724). 첫 자산이 토지·함께 양도 주택이면
+ * 두 층이 다른 「양도 주택」을 본다 — 기존 공고 전 매매계약 술어로 실측.
+ */
+import { describe, it, expect } from "vitest";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { householdFactsFormView } from "@/lib/calc/household-facts-view";
+import { householdFactsAssetOf } from "@/lib/calc/household-facts-asset";
+import { collectSellingHouseSurchargeIssues } from "@/lib/calc/transfer-tax-validate-surcharge-axis";
+import { preDesignationContractInScopeOf } from "@/lib/calc/pre-designation-contract-scope";
+import { buildHousesPayload } from "@/lib/calc/transfer-tax-api-houses";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+
+describe("P07Y-01", () => {
+  it("raw form vs household view", () => {
+    const land = { ...makeDefaultAsset(1), assetKind: "land" as const, regionCode: "4113510300", ownershipNumerator: "1", ownershipDenominator: "1" };
+    const house = { ...makeDefaultAsset(2), assetKind: "housing" as const, regionCode: "1168010100", acquisitionDate: "2015-01-01", standardPriceAtTransfer: "90000000", ownershipNumerator: "1", ownershipDenominator: "1" };
+    const form = {
+      assets: [land, house],
+      assetSplitMode: "companion",
+      transferDate: "2021-06-01",
+      houses: [{ id: "h1", region: "capital", acquisitionDate: "2015-01-01", officialPrice: "500000000", regionCode: "1165010100" }],
+      presaleRights: [],
+      householdHousingCount: "2",
+      sellingHouseExclusion: { saleDepositReceived: true },
+    } as unknown as TransferFormData;
+    const view = householdFactsFormView(form);
+    const hh = householdFactsAssetOf(form.assets, form.assetSplitMode);
+    const out = {
+      rawFirstKind: form.assets[0].assetKind,
+      viewFirstKind: view.assets[0].assetKind,
+      householdAssetKind: hh?.assetKind,
+      preDesignationRaw: preDesignationContractInScopeOf(form),
+      preDesignationView: preDesignationContractInScopeOf(view),
+      step1RawIssues: collectSellingHouseSurchargeIssues(form).map((i) => i.message),
+      viewIssues: collectSellingHouseSurchargeIssues(view).map((i) => i.message),
+      calcPayloadSellingRegion: (buildHousesPayload(hh!, form.houses, 0, form.sellingHouseExclusion, form.transferDate) as Array<Record<string, unknown>>)[0].regionCode,
+      calcPayloadSellingOfficialPrice: (buildHousesPayload(hh!, form.houses, 0, form.sellingHouseExclusion, form.transferDate) as Array<Record<string, unknown>>)[0].officialPrice,
+    };
+    require("node:fs").writeFileSync("<scratchpad>/p07y-01.json", JSON.stringify(out, null, 2));
+    expect(out).toBeTruthy();
+  });
+});

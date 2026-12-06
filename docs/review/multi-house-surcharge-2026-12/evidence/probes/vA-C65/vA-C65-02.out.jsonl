@@ -1,0 +1,2 @@
+{"probe":"existing-assertions-under-M04","injected":false,"rs1":2,"rs1_ok":true,"rs2":3,"rs2_ok":true,"rs3":3,"rs3_ok":true,"housing_ok":true,"rs1SellingRight":"low_value_local"}
+{"probe":"diverging-sample-under-M04","rows":[["gnm",2,"none"],["sp",3,"multi_house_3plus"]],"rightSaleHouseCount":2}

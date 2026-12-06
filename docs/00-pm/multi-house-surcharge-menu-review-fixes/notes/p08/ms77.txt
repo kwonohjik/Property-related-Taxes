@@ -1,0 +1,31 @@
+### MS-77 · D6 전환이 남겨야 할 세대 사실(합가일·부모 나이·비거주 사실 등)을 고정하는 단언이 없다
+
+- 최종 **low** · 안전망(테스트) · 원 ID C67 · 발견 A11-09
+- 심각도: 발견자 low · 재현 렌즈 confirmed/low · 법령·설계 렌즈 confirmed/low
+- 위치: `lib/calc/swap-selling-house.ts:197-200` · `lib/calc/swap-selling-house.ts:202-211` · `__tests__/calc/swap-selling-house.test.ts:126-132`
+- probe: mutation/M12·M13.log (evidence/probes/find-A11/mutation/) / evidence/probes/vA-C67/vA-C67-01.probe.test.ts.txt · 실행 로그 run-none.log / run-M12.log / run-M13.log · 뮤턴트 사본 mut/swap-selling-house.{none,M12,M13}.ts (같은 폴더). 워크트리 probe 파일은 삭제함. / evidence/probes/vB-C67/vB-C67-01.probe.test.ts.txt · evidence/probes/vB-C67/vB-C67-01.observed.txt · (참조) evidence/probes/find-A11/mutation/M12.log·M13.log
+
+**시나리오**
+
+동거봉양 합가일이나 비거주 기간을 입력한 세대에서 「이 주택을 양도 예정 주택으로 바꿔 판정」을 누른다.
+
+**기대 동작·근거**
+
+세대 사실은 KEEP_FORM_KEYS대로 남아야 한다(계획서 V-6 「세대 사실(세대·양도일·권리 목록·혼인일·동거봉양 합가일·비거주 사실)은 남긴다」). SW-4가 그 키 전부를 단언해야 한다.
+
+**재현 렌즈 — 정정·보강**
+
+정정할 내용은 없다. SW-4(swap-selling-house.test.ts:126-132)는 KEEP_FORM_KEYS 11키 중 4개만 단언한다. KEEP에서 동거봉양 합가일·부모 나이(M12)나 비거주 4키·legacyHouseCountPrecedence(M13)를 빼도 기존 swap 테스트 13건이 모두 통과한다(실측). 다른 테스트·E2E도 이 7키를 단언하지 않는다. 현재 코드는 11키를 올바르게 보존하므로 이것은 안전망 공백(low)이다. 덧붙이면 legacyHouseCountPrecedence는 화면 입력 칸이 없고 계산기 재개 경로에서만 설정된다. 판정 메뉴 폼에 실제로 들어오는지는 확인 필요다.
+
+**법령·설계 렌즈 — 정정·보강**
+
+주장의 핵심은 그대로 맞다. SW-4(swap-selling-house.test.ts:126-132)는 KEEP_FORM_KEYS 11칸 중 4칸만 단언한다. 동거봉양 합가일·부모 연령(M12)과 비거주 4칸·legacyHouseCountPrecedence(M13)를 KEEP에서 빼는 회귀가 생기면 그 칸들이 조용히 초기값으로 돌아가고 「1세대1주택 특례 입력」이라는 고지가 잘못 붙는다. 그래도 현행 vitest 전체가 통과한다. 현행 코드 자체는 계획서 V-6과 §155④에 맞게 11칸을 모두 남긴다(probe 실측). 정정 하나: legacyHouseCountPrecedence는 법령상 세대 사실이 아니라 판정 경로가 읽는 UI·변환 층 메타 표식이다. KEEP 목록에 있으므로 단언 대상에 포함하는 것은 맞다. 수정 방향은 KEEP_FORM_KEYS 전수 루프 단언이다. 각 키에 의미 있는 값을 넣고, 전환 뒤 값이 같으며 cleared에 「1세대1주택 특례 입력」이 없음을 확인한다.
+
+**기존 기록 대조**
+
+없음. 1주택 판정기 2차 리뷰(docs/review/one-house-exemption-2026-11-18/report.md)와 docs/ 전체에 swap·KEEP_FORM_KEYS·SW-4 공백 항목이 없다. 계획서 :458의 「mutation 14/14」(P9)에는 이 칸들을 빼는 뮤턴트가 들어 있지 않았다. HEAD 3a1b20888에서 여전히 재현된다(단언 4칸뿐).
+
+**수정 방향**
+
+SW-4를 KEEP_FORM_KEYS 전수 루프로 바꾼다. 각 키에 의미 있는 값을 넣고 전환 뒤 같은 값이며 cleared에 없음을 단언한다.
+

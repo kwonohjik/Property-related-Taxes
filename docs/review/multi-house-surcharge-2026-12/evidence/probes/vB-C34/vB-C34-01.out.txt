@@ -1,0 +1,50 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stderr | __tests__/zz-mhsr-probe/vB-C34-01.probe.test.ts > vB-C34-01 > observe
+[multi-house-surcharge-judgment route] zod validation failed {
+  issueCount: 3,
+  issues: [
+    {
+      path: [Array],
+      message: 'Invalid ISO date',
+      code: 'invalid_format'
+    },
+    {
+      path: [Array],
+      message: 'Invalid ISO date',
+      code: 'invalid_format'
+    },
+    { path: [Array], message: '취득일은 양도일보다 이전이어야 합니다', code: 'custom' }
+  ]
+}
+
+stderr | __tests__/zz-mhsr-probe/vB-C34-01.probe.test.ts > vB-C34-01 > observe
+[one-house-exemption route] zod validation failed {
+  issueCount: 3,
+  issues: [
+    {
+      path: [Array],
+      message: 'Invalid ISO date',
+      code: 'invalid_format'
+    },
+    {
+      path: [Array],
+      message: 'Invalid ISO date',
+      code: 'invalid_format'
+    },
+    { path: [Array], message: '취득일은 양도일보다 이전이어야 합니다', code: 'custom' }
+  ]
+}
+
+stdout | __tests__/zz-mhsr-probe/vB-C34-01.probe.test.ts > vB-C34-01 > observe
+{"p1":{"sStatus":400,"sKeys":["property.transferDate","property.acquisitionDate"],"sScreen":"입력값이 올바르지 않습니다\n• property.transferDate: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)\n• property.acquisitionDate: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)\n• property.acquisitionDate: 취득일은 양도일보다 이전이어야 합니다","oStatus":400,"oKeys":["transferDate","acquisitionDate"],"oScreen":"입력값이 올바르지 않습니다\n• 양도일자: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)\n• 취득일자: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)\n• 취득일자: 취득일은 양도일보다 이전이어야 합니다"}}
+{"p2":{"houses.0.acquisitionOfficialPrice":{"withPrefix":"• property.houses.0.acquisitionOfficialPrice: m","withoutPrefix":"• houses.0.acquisitionOfficialPrice: m"},"houses.1.acquisitionOfficialPrice":{"withPrefix":"• property.houses.1.acquisitionOfficialPrice: m","withoutPrefix":"• houses.1.acquisitionOfficialPrice: m"},"houses.0.freeProvisionYears":{"withPrefix":"• property.houses.0.freeProvisionYears: m","withoutPrefix":"• houses.0.freeProvisionYears: m"},"gracePeriod.contractDate":{"withPrefix":"• property.gracePeriod.contractDate: m","withoutPrefix":"• gracePeriod.contractDate: m"},"simulation.acquisitionPrice":{"withPrefix":"• property.simulation.acquisitionPrice: m","withoutPrefix":"• simulation.acquisitionPrice: m"},"sellingRightValue":{"withPrefix":"• property.sellingRightValue: m","withoutPrefix":"• sellingRightValue: m"}}}
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vB-C34-01.probe.test.ts > vB-C34-01 > observe 26ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  15:56:34
+   Duration  4.39s (transform 3.00s, setup 0ms, import 4.24s, tests 27ms, environment 0ms)
+

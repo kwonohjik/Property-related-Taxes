@@ -1,0 +1,58 @@
+/* P-04 동기화·테스트 렌즈 probe 1 — 현재 코드. (a) 주택 양도 B 시료의 표 ⑤ 양도 주택 행 basis (b) 입주권 양도 표의 주택 행 구 7호 */
+import { describe, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { judgmentRightSaleMergeOwnsInput } from "@/lib/calc/one-house-judgment-section-scope";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = process.env.P04SY_OUT ?? "evidence/probes/P04SY/P04SY-1.out.txt";
+const log = (o: unknown) => appendFileSync(OUT, JSON.stringify(o) + "\n");
+const GN = "1168010100", GM = "4121010100";
+
+const mk = (top: Record<string, unknown>) =>
+  buildCaseForm({ id: "p", form: { transferDate: "2021-06-01", contractTotalPrice: "900000000", isOneHousehold: true, ...top } } as unknown as RulingCase);
+
+async function judge(label: string, f: ReturnType<typeof mk>) {
+  const res = await POST(new NextRequest("http://l/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = ((await res.json()) as any).data;
+  log({
+    label, st: res.status, scope: d?.scope, headlineType: d?.headline?.result?.surchargeType,
+    headlineExcl: (d?.headline?.result?.exclusionReasons ?? []).map((r: { type: string }) => r.type),
+    rows: (d?.rows?.houses ?? []).map((h: { houseId: string; basis: string; result: { surchargeType: string; exclusionReasons: { type: string }[]; effectiveHouseCount: number }; sensitivity: { id: string }[] }) =>
+      [h.houseId, h.basis, h.result.surchargeType, h.result.effectiveHouseCount, h.result.exclusionReasons.map((e) => e.type).join(","), h.sensitivity.map((s) => s.id).join(",")]),
+    rightSaleOwnsMergeInput: judgmentRightSaleMergeOwnsInput(f), presaleRightsLen: (f.presaleRights ?? []).length, kindSent: f.mergedHouseholdFirstHouseKind,
+  });
+}
+
+describe("P04SY-1", () => {
+  it("init", () => { writeFileSync(OUT, ""); });
+
+  it("(a) 주택 양도 B 시료(강남 주택 + 광명 입주권 · 혼인 2019-06-01 · 2021-06-01) — 표 ⑤ 양도 주택 행 basis", async () => {
+    const B = (kind = "") => mk({
+      marriageDate: "2019-06-01", mergedHouseholdFirstHouseKind: kind,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GN, standardPriceAtTransfer: "500000000" },
+      houses: [], presaleRights: [{ id: "r1", type: "redevelopment_right", acquisitionDate: "2015-01-01", region: "capital", regionCode: GM, rightValue: "200000000", memberOrigin: "successor" }],
+    });
+    await judge("B blank", B());
+    await judge("B house_only", B("house_only"));
+  });
+
+  it("(b) 입주권 양도(광명 입주권 2015 양도) + 강남 주택 1채(2015) · 혼인 2019-06-01 · 2021-06-01 — 주택 행(간이 판정)", async () => {
+    const RS = (kind = "") => mk({
+      marriageDate: "2019-06-01", mergedHouseholdFirstHouseKind: kind,
+      asset: { assetKind: "right_to_move_in", acquisitionDate: "2015-01-01", regionCode: GM, standardPriceAtTransfer: "500000000" },
+      houses: [{ id: "gnm", acquisitionDate: "2015-01-01", regionCode: GN, officialPrice: "500000000" }],
+    });
+    await judge("RS blank", RS());
+    await judge("RS no-marriage", mk({
+      asset: { assetKind: "right_to_move_in", acquisitionDate: "2015-01-01", regionCode: GM, standardPriceAtTransfer: "500000000" },
+      houses: [{ id: "gnm", acquisitionDate: "2015-01-01", regionCode: GN, officialPrice: "500000000" }],
+    }));
+  });
+});

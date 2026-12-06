@@ -1,0 +1,64 @@
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+const log = (...a: unknown[]) => appendFileSync("evidence/probes/vA-C53/vA-C53-01.observed.txt", a.map(String).join(" ") + "\n");
+import { ROW_FIELD_DISPOSITION, swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+
+const GANGNAM = "1168010100";
+const JEONJU = "4511110100";
+// SW-1과 같은 정규식
+const BOOL = /^(is|has)|^(litigationPending|dayCareInUse|unavoidableReasonUnresolved|rentIncreaseUnder5Pct|nonHeirBequest|decedentSameHouseholdAtInheritance|parentalCareMergeInheritedHouse|inDesignatedDistrict|oneHouseCulturalHeritage)$/;
+const carriedKeys = (Object.entries(ROW_FIELD_DISPOSITION) as [keyof HouseEntry, string][])
+  .filter(([, d]) => d === "carried").map(([k]) => k).filter((k) => k !== "id");
+const GATES = new Set(["isInherited", "isLongTermRental", "isTaxIncentiveRental"]);
+
+function row(id: string, boolValue: boolean | undefined): HouseEntry {
+  const r = createHouseEntry(id) as unknown as Record<string, unknown>;
+  for (const k of carriedKeys) {
+    if (BOOL.test(k)) {
+      if (GATES.has(k)) r[k] = true;
+      else if (boolValue === undefined) delete r[k];
+      else r[k] = boolValue;
+    } else r[k] = `v-${k}`;
+  }
+  return { ...(r as unknown as HouseEntry), regionCode: JEONJU, acquisitionDate: "2012-03-04", officialPrice: "250000000" };
+}
+function form(over: Partial<OneHouseJudgmentFormData> = {}): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f, transferDate: "2021-06-01", contractTotalPrice: "1000000000",
+    assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" }],
+    houses: [createHouseEntry("h1")], ...over,
+  } as OneHouseJudgmentFormData;
+}
+function roundTrip(r: HouseEntry) {
+  const once = swapSellingHouse(form({ houses: [r] }), "h1").form;
+  const back = swapSellingHouse(once, "h1").form.houses[0] as unknown as Record<string, unknown>;
+  const src = r as unknown as Record<string, unknown>;
+  return carriedKeys.filter((k) => JSON.stringify(back[k]) !== JSON.stringify(src[k]))
+    .map((k) => `${k}: ${JSON.stringify(src[k])} -> ${JSON.stringify(back[k])}`);
+}
+
+describe("vA-C53-01", () => {
+  it("P1 SW-1 원형(true) 왕복", () => {
+    log("P1 true:", JSON.stringify(roundTrip(row("h1", true))));
+  });
+  it("P2 BOOL 키 false(게이트 3개만 true) 왕복", () => {
+    log("P2 false:", JSON.stringify(roundTrip(row("h1", false)), null, 1));
+  });
+  it("P3 BOOL 키 undefined(게이트 3개만 true) 왕복", () => {
+    log("P3 undefined:", JSON.stringify(roundTrip(row("h1", undefined)), null, 1));
+  });
+  it("P4 양도 주택 배제 사실에 대응표 밖 키(가상의 새 사실)가 있으면", () => {
+    const f = form({
+      houses: [{ ...createHouseEntry("h2"), regionCode: GANGNAM, acquisitionDate: "2010-01-01", officialPrice: "400000000" }],
+      sellingHouseExclusion: { isEmployeeHousing: true, freeProvisionYears: "11", hypotheticalNewFact: true } as never,
+    });
+    const { form: next, cleared } = swapSellingHouse(f, "h2");
+    const r = next.houses[0] as unknown as Record<string, unknown>;
+    log("P4 cleared:", JSON.stringify(cleared));
+    log("P4 row keys with new fact:", JSON.stringify({ isEmployeeHousing: r.isEmployeeHousing, freeProvisionYears: r.freeProvisionYears, hypotheticalNewFact: r.hypotheticalNewFact }));
+  });
+});

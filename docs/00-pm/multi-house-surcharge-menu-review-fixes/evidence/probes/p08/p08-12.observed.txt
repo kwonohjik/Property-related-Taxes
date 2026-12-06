@@ -1,0 +1,6 @@
+BEFORE status 200 count 2 type multi_house_2 excl ["h2:spouse_marriage_subtraction"] err undefined
+(0) cleared ["배우자 보유·합가 사실","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+(5) 두 행 배우자쪽·응답 비움: [{"id":"h1","own":false,"mo":"counterpart_side"},{"id":"h2","own":false,"mo":"counterpart_side"}] ⑧ ["residencePeriods","rentalHousingException.phrp154_10Answer"] status 200 count 3 type multi_house_3plus excl [] err undefined
+(6) 두 행 배우자쪽·모름: [{"id":"h1","sp":"unknown","own":false,"mo":"counterpart_side"},{"id":"h2","sp":"unknown","own":false,"mo":"counterpart_side"}] ⑧ ["residencePeriods","rentalHousingException.phrp154_10Answer"] status 200 count 3 type multi_house_3plus excl [] err undefined
+(7) h1(양도자쪽)으로 전환: [{"id":"h1","own":false},{"id":"h2","sp":"yes","own":true,"mo":"counterpart_side"}] cleared ["배우자 보유·합가 사실","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"] ⑧ ["residencePeriods","rentalHousingException.phrp154_10Answer","houses.0.mergeOrigin"] status 200 count 2 type multi_house_2 excl ["h2:spouse_marriage_subtraction"] err undefined
+(8) (7)+옛 양도 주택 행=양도자쪽: [{"id":"h1","own":false},{"id":"h2","sp":"yes","own":true,"mo":"seller_side"}] status 200 count 2 type multi_house_2 excl ["h2:spouse_marriage_subtraction"] err undefined

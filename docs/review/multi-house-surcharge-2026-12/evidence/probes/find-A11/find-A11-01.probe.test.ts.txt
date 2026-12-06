@@ -1,0 +1,106 @@
+/**
+ * probe(find-A11-01) — 생존 뮤턴트 후보 분기가 화면 경로(⑧ 통과 → ④ → route)에서 실제로 도달·발화하는지 관측한다.
+ * (a) 한시 유예 다목 gracePeriod  (b) 양도일 미래 고지  (c) §167의4⑤ 배우자 권리 차감  (d) 민감도 S2·S3  (e) 지구 한정 동 확인 필요
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+const LOG = "evidence/probes/find-A11/find-A11-01.observed.txt";
+const log = (...a: unknown[]) => appendFileSync(LOG, a.map(String).join(" ") + "\n");
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const GURI = "4131010100";
+const MAETAN = "4111710100";
+
+function form(top: Record<string, unknown>, asset: Record<string, unknown>, houses: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "p", form: {
+      contractTotalPrice: "1000000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", standardPriceAtTransfer: "500000000", ...asset },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", officialPrice: "500000000", ...h })),
+      ...top,
+    },
+  } as unknown as RulingCase);
+}
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body),
+  }));
+  const json = await res.json();
+  return { status: res.status, body, data: json.data, error: json.error };
+}
+const errs = (f: OneHouseJudgmentFormData) => validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+
+describe("A11-01", () => {
+  it("(a) 다목 gracePeriod — ⑧ 통과 · 본문 · suspension basis/deadline · 설명문 근거", async () => {
+    const f = form(
+      { transferDate: "2026-08-01", gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true } },
+      { regionCode: GANGNAM }, [{ id: "h1", regionCode: SEOCHO }],
+    );
+    const r = await judge(f);
+    log("(a) errors", JSON.stringify(errs(f)));
+    log("(a) status", r.status, "body.gracePeriod", JSON.stringify(r.body.property.gracePeriod));
+    log("(a) stage", r.data?.headline?.decisionStage, "basis", r.data?.headline?.result?.surchargeSuspensionBasis,
+      "rateImpact.suspension", JSON.stringify(r.data?.rateImpact?.suspension));
+    const susp = r.data?.headline?.narrative?.steps?.find((s: { id: string }) => s.id === "suspension");
+    log("(a) narrative suspension", JSON.stringify(susp?.basis), JSON.stringify(susp?.sentences));
+    // 짝: gracePeriod 없으면
+    const g = await judge(form({ transferDate: "2026-08-01" }, { regionCode: GANGNAM }, [{ id: "h1", regionCode: SEOCHO }]));
+    log("(a-pair) stage", g.data?.headline?.decisionStage);
+    expect(r.status).toBe(200);
+  });
+
+  it("(b) 양도일이 오늘(2026-12-06)보다 뒤 — notices", async () => {
+    const f = form({ transferDate: "2027-01-15" }, { regionCode: GANGNAM }, [{ id: "h1", regionCode: SEOCHO }]);
+    const r = await judge(f);
+    log("(b) errors", JSON.stringify(errs(f)));
+    log("(b) status", r.status, "notices", JSON.stringify(r.data?.notices));
+    expect(r.status).toBe(200);
+  });
+
+  it("(c) §167의4⑤ 혼인 5년 안 배우자 보유 입주권 차감", async () => {
+    const f = form(
+      {
+        transferDate: "2021-06-01", marriageDate: "2020-01-01",
+        presaleRights: [{ id: "r1", type: "redevelopment_right", acquisitionDate: "2019-01-01", region: "capital", regionCode: GANGNAM, isSpouseOwned: true, spouseHeldAtTransfer: "yes", rightValue: "" }],
+      },
+      { regionCode: GANGNAM }, [{ id: "h1", regionCode: SEOCHO }],
+    );
+    const r = await judge(f);
+    log("(c) errors", JSON.stringify(errs(f)));
+    log("(c) status", r.status, JSON.stringify(r.error ?? null));
+    log("(c) rights", JSON.stringify(r.data?.rows?.rights), "count", r.data?.headline?.result?.effectiveHouseCount,
+      "excludedPresaleRights", JSON.stringify(r.data?.headline?.result?.excludedPresaleRights));
+    const count = r.data?.headline?.narrative?.steps?.find((s: { id: string }) => s.id === "count");
+    log("(c) count sentences", JSON.stringify(count?.sentences));
+    expect(r.status).toBe(200);
+  });
+
+  it("(d) 민감도 — 2주택 강남+서초(2026-09-18) · 강남+구리(2026-09-18)", async () => {
+    const a = await judge(form({ transferDate: "2026-09-18" }, { regionCode: GANGNAM }, [{ id: "h1", regionCode: SEOCHO }]));
+    const row = a.data?.rows?.houses?.find((h: { houseId: string }) => h.houseId === "h1");
+    log("(d) 서초 행 stage", row?.stage, "sensitivity", JSON.stringify(row?.sensitivity?.map((s: { id: string }) => s.id)));
+    const fg = form({ transferDate: "2026-09-18" }, { regionCode: GANGNAM }, [{ id: "h1", regionCode: GURI }]);
+    const b = await judge(fg);
+    log("(d) 구리 errors", JSON.stringify(errs(fg)));
+    const g = b.data?.rows?.houses?.find((h: { houseId: string }) => h.houseId === "h1");
+    log("(d) 구리 행 regulated", JSON.stringify(g?.regulated?.isRegulated), "stage", g?.stage, "sensitivity",
+      JSON.stringify(g?.sensitivity?.map((s: { id: string; message: string }) => `${s.id}:${s.message.slice(0, 40)}`)));
+  });
+
+  it("(e) 지구 한정 동(광교 매탄동) 양도 주택 — 지구 안 미선언", async () => {
+    const f = form({ transferDate: "2019-06-01" }, { regionCode: MAETAN }, [{ id: "h1", regionCode: SEOCHO }]);
+    const r = await judge(f);
+    log("(e) errors", JSON.stringify(errs(f)));
+    log("(e) status", r.status, "regulatedAtTransfer", r.data?.headline?.result?.isRegulatedAtTransfer,
+      "checks", JSON.stringify(r.data?.headline?.narrative?.checks));
+  });
+});

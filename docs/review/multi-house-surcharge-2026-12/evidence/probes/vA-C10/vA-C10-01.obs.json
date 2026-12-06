@@ -1,0 +1,171 @@
+{
+  "supabaseEnv": false,
+  "P0_no_share": {
+    "validateErrors": [],
+    "validateWarnings": [],
+    "unsupportedReason": null,
+    "primaryShareFields": {
+      "n": "100",
+      "d": "100",
+      "third": ""
+    },
+    "judgmentBodyHasOwnership": [],
+    "judgmentBodyTransferPrice": 1000000000,
+    "routeStatus": 200,
+    "surchargeType": "multi_house_3plus",
+    "simulation": {
+      "status": "computed",
+      "withSurcharge": {
+        "isExempt": false,
+        "transferGain": 490000000,
+        "longTermHoldingDeduction": 0,
+        "longTermHoldingRate": 0,
+        "basicDeduction": 2500000,
+        "taxBase": 487500000,
+        "appliedRate": 0.7,
+        "surchargeRate": 0.3,
+        "calculatedTax": 315850000,
+        "reductionAmount": 0,
+        "localIncomeTax": 31585000,
+        "totalTax": 347435000
+      },
+      "withoutSurcharge": {
+        "isExempt": false,
+        "transferGain": 490000000,
+        "longTermHoldingDeduction": 58800000,
+        "longTermHoldingRate": 0.12,
+        "basicDeduction": 2500000,
+        "taxBase": 428700000,
+        "appliedRate": 0.4,
+        "surchargeRate": null,
+        "calculatedTax": 146080000,
+        "reductionAmount": 0,
+        "localIncomeTax": 14608000,
+        "totalTax": 160688000
+      },
+      "difference": 186747000
+    },
+    "calc": {
+      "status": 200,
+      "issues": [
+        "0:addressJibun:자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."
+      ],
+      "bodyTransferPrice": 1000000000,
+      "bodyAcq": 500000000,
+      "bodyExpenses": 10000000,
+      "result": {
+        "transferGain": 490000000,
+        "longTermHoldingDeduction": 0,
+        "basicDeduction": 2500000,
+        "taxBase": 487500000,
+        "appliedRate": 0.7,
+        "surchargeRate": 0.3,
+        "calculatedTax": 315850000,
+        "localIncomeTax": 31585000,
+        "totalTax": 347435000,
+        "isExempt": false
+      }
+    }
+  },
+  "P1_share50": {
+    "validateErrors": [],
+    "validateWarnings": [],
+    "unsupportedReason": null,
+    "primaryShareFields": {
+      "n": "50",
+      "d": "100",
+      "third": "yes"
+    },
+    "judgmentBodyHasOwnership": [],
+    "judgmentBodyTransferPrice": 1000000000,
+    "routeStatus": 200,
+    "surchargeType": "multi_house_3plus",
+    "simulation": {
+      "status": "computed",
+      "withSurcharge": {
+        "isExempt": false,
+        "transferGain": 490000000,
+        "longTermHoldingDeduction": 0,
+        "longTermHoldingRate": 0,
+        "basicDeduction": 2500000,
+        "taxBase": 487500000,
+        "appliedRate": 0.7,
+        "surchargeRate": 0.3,
+        "calculatedTax": 315850000,
+        "reductionAmount": 0,
+        "localIncomeTax": 31585000,
+        "totalTax": 347435000
+      },
+      "withoutSurcharge": {
+        "isExempt": false,
+        "transferGain": 490000000,
+        "longTermHoldingDeduction": 58800000,
+        "longTermHoldingRate": 0.12,
+        "basicDeduction": 2500000,
+        "taxBase": 428700000,
+        "appliedRate": 0.4,
+        "surchargeRate": null,
+        "calculatedTax": 146080000,
+        "reductionAmount": 0,
+        "localIncomeTax": 14608000,
+        "totalTax": 160688000
+      },
+      "difference": 186747000
+    },
+    "calc": {
+      "status": 200,
+      "issues": [
+        "0:addressJibun:자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."
+      ],
+      "bodyTransferPrice": 500000000,
+      "bodyAcq": 250000000,
+      "bodyExpenses": 5000000,
+      "bodyTotalProperty": 1000000000,
+      "bodyOwnershipRatio": 0.5,
+      "result": {
+        "transferGain": 245000000,
+        "longTermHoldingDeduction": 0,
+        "basicDeduction": 2500000,
+        "taxBase": 242500000,
+        "appliedRate": 0.68,
+        "surchargeRate": 0.3,
+        "calculatedTax": 145500000,
+        "localIncomeTax": 14550000,
+        "totalTax": 160050000,
+        "isExempt": false
+      }
+    }
+  },
+  "P2_share_adjusted_engine": {
+    "status": "computed",
+    "withSurcharge": {
+      "isExempt": false,
+      "transferGain": 245000000,
+      "longTermHoldingDeduction": 0,
+      "longTermHoldingRate": 0,
+      "basicDeduction": 2500000,
+      "taxBase": 242500000,
+      "appliedRate": 0.68,
+      "surchargeRate": 0.3,
+      "calculatedTax": 145500000,
+      "reductionAmount": 0,
+      "localIncomeTax": 14550000,
+      "totalTax": 160050000
+    },
+    "withoutSurcharge": {
+      "isExempt": false,
+      "transferGain": 245000000,
+      "longTermHoldingDeduction": 29400000,
+      "longTermHoldingRate": 0.12,
+      "basicDeduction": 2500000,
+      "taxBase": 213100000,
+      "appliedRate": 0.38,
+      "surchargeRate": null,
+      "calculatedTax": 61578000,
+      "reductionAmount": 0,
+      "localIncomeTax": 6157800,
+      "totalTax": 67735800
+    },
+    "difference": 92314200
+  }
+}

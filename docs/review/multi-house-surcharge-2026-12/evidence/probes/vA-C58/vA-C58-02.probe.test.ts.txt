@@ -1,0 +1,58 @@
+/**
+ * probe vA-C58-02 — vA-C58-01이 덤프한 실제 결과 표 마크업을 Chromium(Playwright)에 올려
+ * 브라우저가 계산한 접근성 트리(CDP Accessibility.getFullAXTree · ariaSnapshot)에서
+ * ○/× span과 그 칸(cell)의 이름이 「산입」「불산입」「조정대상지역」으로 나오는지 잰다.
+ * 비교군: role="img" 를 붙인 같은 마크업.
+ */
+import { describe, it } from "vitest";
+import fs from "fs";
+import { chromium } from "playwright";
+
+const OUT = "evidence/probes/vA-C58";
+
+type AXNode = { nodeId: string; role?: { value: string }; name?: { value: string; sources?: unknown[] }; ignored?: boolean; childIds?: string[]; backendDOMNodeId?: number; properties?: { name: string; value: { value: unknown } }[] };
+
+async function dump(html: string, tag: string, lines: string[]) {
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><html lang="ko"><body>${html}</body></html>`);
+    lines.push(`=== ${tag} · chromium ${browser.version()}`);
+    lines.push("--- ariaSnapshot(table)");
+    lines.push(await page.locator("table").ariaSnapshot());
+    const cdp = await page.context().newCDPSession(page);
+    const { nodes } = (await cdp.send("Accessibility.getFullAXTree")) as { nodes: AXNode[] };
+    const byId = new Map(nodes.map((n) => [n.nodeId, n]));
+    lines.push("--- AX nodes for cells & children (counted/regulated)");
+    for (const n of nodes) {
+      if (n.role?.value !== "cell" && n.role?.value !== "gridcell") continue;
+      const nm = n.name?.value ?? "";
+      if (!/○|×|산입|조정/.test(nm) && !(n.childIds ?? []).some((c) => /○|×/.test(byId.get(c)?.name?.value ?? ""))) {
+        // 자식 텍스트로 판단
+      }
+      const kids = (n.childIds ?? []).map((c) => byId.get(c)).filter(Boolean) as AXNode[];
+      const kidDesc = kids
+        .map((k) => {
+          const gk = (k.childIds ?? []).map((c) => byId.get(c)).filter(Boolean) as AXNode[];
+          return `${k.ignored ? "[ignored]" : ""}${k.role?.value}:${JSON.stringify(k.name?.value ?? "")}` + (gk.length ? `{${gk.map((g) => `${g.role?.value}:${JSON.stringify(g.name?.value ?? "")}`).join(",")}}` : "");
+        })
+        .join(" | ");
+      if (/○|×|산입|조정|InlineTextBox|StaticText/.test(nm + kidDesc) && /○|×/.test(kidDesc + nm)) {
+        lines.push(`cell name=${JSON.stringify(nm)} children=[${kidDesc}]`);
+      }
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+describe("vA-C58-02", () => {
+  it("Chromium AX 트리", async () => {
+    const html = fs.readFileSync(`${OUT}/vA-C58-01.table.html`, "utf8");
+    const lines: string[] = [];
+    await dump(html, "현행 마크업(span aria-label, role 없음)", lines);
+    await dump(html.replaceAll("<span aria-label=", '<span role="img" aria-label='), "비교군(role=img 추가)", lines);
+    fs.writeFileSync(`${OUT}/vA-C58-02.out.txt`, lines.join("\n") + "\n");
+    console.log(lines.join("\n"));
+  }, 120_000);
+});

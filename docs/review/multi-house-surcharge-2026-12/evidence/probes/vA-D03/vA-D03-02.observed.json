@@ -1,0 +1,5 @@
+{"td":"2016-06-01","age":"care_benefit","status":200,"validationErrors":[],"isExempt":true,"applied":["155-4-parental-care-merge"],"undetermined":[],"unmet":[]}
+{"td":"2016-06-01","age":"none","status":200,"validationErrors":[],"isExempt":false,"applied":[],"undetermined":[],"unmet":["155-4-parental-care-merge"]}
+{"td":"2016-06-01","age":"over_60","status":200,"validationErrors":[],"isExempt":true,"applied":["155-4-parental-care-merge"],"undetermined":[],"unmet":[]}
+{"td":"2019-02-11","age":"care_benefit","status":200,"validationErrors":[],"isExempt":true,"applied":["155-4-parental-care-merge"],"undetermined":[],"unmet":[]}
+{"td":"2019-02-12","age":"care_benefit","status":200,"validationErrors":[],"isExempt":true,"applied":["155-4-parental-care-merge"],"undetermined":[],"unmet":[]}

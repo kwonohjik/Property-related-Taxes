@@ -1,0 +1,614 @@
+A-blockModel {
+  "status": 200,
+  "validationErrors": [],
+  "screenSuppressedNotice": false,
+  "sentSelling": {
+    "acquisitionDate": "2024-01-15",
+    "keys": [
+      "acquisitionDate",
+      "inheritedDate",
+      "unavoidableReasonResolvedDate",
+      "litigationAcquisitionDate"
+    ]
+  },
+  "headline": {
+    "surchargeType": "multi_house_3plus",
+    "suspended": false,
+    "stage": "surcharged",
+    "exclusionTypes": [],
+    "warnings": [],
+    "narrativeSteps": [
+      {
+        "id": "regulated",
+        "title": "조정대상지역",
+        "verdict": "조정대상지역",
+        "sentences": [
+          "양도일(2025-03-04) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "2017-08-03 고시 — 서울특별시 강남구 지정"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "criteria",
+        "title": "판정기준(지역기준·가액기준)",
+        "verdict": "지역기준",
+        "sentences": [
+          "소재지가 서울특별시라 지역기준이 적용됩니다.",
+          "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①1호"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "count",
+        "title": "중과 판정 주택 수",
+        "verdict": "3",
+        "sentences": [
+          "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "exclusion",
+        "title": "중과 배제",
+        "verdict": "해당 없음",
+        "sentences": [
+          "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      },
+      {
+        "id": "suspension",
+        "title": "한시 유예·취득 시기 특례",
+        "verdict": "해당 없음",
+        "sentences": [
+          "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+          "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "conclusion",
+        "title": "결론",
+        "verdict": "3주택 이상 중과(기본세율 +30%p)",
+        "sentences": [
+          "3주택 이상 중과(기본세율 +30%p)를 적용합니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 §104 ⑦"
+        ],
+        "decisive": true
+      }
+    ]
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "exemptionVerdict": {
+    "isExempt": false
+  }
+}
+A-hintModel {
+  "status": 200,
+  "validationErrors": [],
+  "screenSuppressedNotice": true,
+  "sentSelling": {
+    "acquisitionDate": "2010-05-01",
+    "keys": [
+      "acquisitionDate",
+      "inheritedDate",
+      "unavoidableReasonResolvedDate",
+      "litigationAcquisitionDate"
+    ]
+  },
+  "headline": {
+    "surchargeType": "multi_house_3plus",
+    "suspended": true,
+    "stage": "suspended",
+    "exclusionTypes": [],
+    "warnings": [],
+    "narrativeSteps": [
+      {
+        "id": "regulated",
+        "title": "조정대상지역",
+        "verdict": "조정대상지역",
+        "sentences": [
+          "양도일(2025-03-04) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "2017-08-03 고시 — 서울특별시 강남구 지정"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "criteria",
+        "title": "판정기준(지역기준·가액기준)",
+        "verdict": "지역기준",
+        "sentences": [
+          "소재지가 서울특별시라 지역기준이 적용됩니다.",
+          "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①1호"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "count",
+        "title": "중과 판정 주택 수",
+        "verdict": "3",
+        "sentences": [
+          "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "exclusion",
+        "title": "중과 배제",
+        "verdict": "해당 없음",
+        "sentences": [
+          "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      },
+      {
+        "id": "suspension",
+        "title": "한시 유예·취득 시기 특례",
+        "verdict": "한시 유예",
+        "sentences": [
+          "보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.",
+          "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다.",
+          "양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①12의2 가목"
+        ],
+        "decisive": true
+      },
+      {
+        "id": "conclusion",
+        "title": "결론",
+        "verdict": "중과 없음",
+        "sentences": [
+          "한시 유예로 다주택 중과를 적용하지 않습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      }
+    ]
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": true
+  },
+  "notices": [],
+  "exemptionVerdict": {
+    "isExempt": false
+  }
+}
+B-inheritedSameHousehold {
+  "status": 200,
+  "validationErrors": [],
+  "screenSuppressedNotice": false,
+  "sentSelling": {
+    "acquisitionDate": "2024-01-15",
+    "inheritedDate": "2024-01-15",
+    "keys": [
+      "acquisitionDate",
+      "inheritedDate",
+      "unavoidableReasonResolvedDate",
+      "litigationAcquisitionDate"
+    ]
+  },
+  "headline": {
+    "surchargeType": "multi_house_3plus",
+    "suspended": false,
+    "stage": "surcharged",
+    "exclusionTypes": [],
+    "warnings": [],
+    "narrativeSteps": [
+      {
+        "id": "regulated",
+        "title": "조정대상지역",
+        "verdict": "조정대상지역",
+        "sentences": [
+          "양도일(2025-03-04) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "2017-08-03 고시 — 서울특별시 강남구 지정"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "criteria",
+        "title": "판정기준(지역기준·가액기준)",
+        "verdict": "지역기준",
+        "sentences": [
+          "소재지가 서울특별시라 지역기준이 적용됩니다.",
+          "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①1호"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "count",
+        "title": "중과 판정 주택 수",
+        "verdict": "3",
+        "sentences": [
+          "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "exclusion",
+        "title": "중과 배제",
+        "verdict": "해당 없음",
+        "sentences": [
+          "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      },
+      {
+        "id": "suspension",
+        "title": "한시 유예·취득 시기 특례",
+        "verdict": "해당 없음",
+        "sentences": [
+          "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+          "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "conclusion",
+        "title": "결론",
+        "verdict": "3주택 이상 중과(기본세율 +30%p)",
+        "sentences": [
+          "3주택 이상 중과(기본세율 +30%p)를 적용합니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 §104 ⑦"
+        ],
+        "decisive": true
+      }
+    ]
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "exemptionVerdict": {
+    "isExempt": false
+  }
+}
+B-plain2024 {
+  "status": 200,
+  "validationErrors": [],
+  "screenSuppressedNotice": false,
+  "sentSelling": {
+    "acquisitionDate": "2024-01-15",
+    "keys": [
+      "acquisitionDate",
+      "inheritedDate",
+      "unavoidableReasonResolvedDate",
+      "litigationAcquisitionDate"
+    ]
+  },
+  "headline": {
+    "surchargeType": "multi_house_3plus",
+    "suspended": false,
+    "stage": "surcharged",
+    "exclusionTypes": [],
+    "warnings": [],
+    "narrativeSteps": [
+      {
+        "id": "regulated",
+        "title": "조정대상지역",
+        "verdict": "조정대상지역",
+        "sentences": [
+          "양도일(2025-03-04) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "2017-08-03 고시 — 서울특별시 강남구 지정"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "criteria",
+        "title": "판정기준(지역기준·가액기준)",
+        "verdict": "지역기준",
+        "sentences": [
+          "소재지가 서울특별시라 지역기준이 적용됩니다.",
+          "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①1호"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "count",
+        "title": "중과 판정 주택 수",
+        "verdict": "3",
+        "sentences": [
+          "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "exclusion",
+        "title": "중과 배제",
+        "verdict": "해당 없음",
+        "sentences": [
+          "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      },
+      {
+        "id": "suspension",
+        "title": "한시 유예·취득 시기 특례",
+        "verdict": "해당 없음",
+        "sentences": [
+          "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+          "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "conclusion",
+        "title": "결론",
+        "verdict": "3주택 이상 중과(기본세율 +30%p)",
+        "sentences": [
+          "3주택 이상 중과(기본세율 +30%p)를 적용합니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 §104 ⑦"
+        ],
+        "decisive": true
+      }
+    ]
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "exemptionVerdict": {
+    "isExempt": false
+  }
+}
+C-share {
+  "status": 200,
+  "validationErrors": [],
+  "screenSuppressedNotice": true,
+  "sentSelling": {
+    "acquisitionDate": "2015-01-01",
+    "keys": [
+      "acquisitionDate",
+      "inheritedDate",
+      "unavoidableReasonResolvedDate",
+      "litigationAcquisitionDate"
+    ]
+  },
+  "headline": {
+    "surchargeType": "multi_house_3plus",
+    "suspended": true,
+    "stage": "suspended",
+    "exclusionTypes": [],
+    "warnings": [],
+    "narrativeSteps": [
+      {
+        "id": "regulated",
+        "title": "조정대상지역",
+        "verdict": "조정대상지역",
+        "sentences": [
+          "양도일(2025-03-04) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "2017-08-03 고시 — 서울특별시 강남구 지정"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "criteria",
+        "title": "판정기준(지역기준·가액기준)",
+        "verdict": "지역기준",
+        "sentences": [
+          "소재지가 서울특별시라 지역기준이 적용됩니다.",
+          "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①1호"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "count",
+        "title": "중과 판정 주택 수",
+        "verdict": "3",
+        "sentences": [
+          "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "exclusion",
+        "title": "중과 배제",
+        "verdict": "해당 없음",
+        "sentences": [
+          "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      },
+      {
+        "id": "suspension",
+        "title": "한시 유예·취득 시기 특례",
+        "verdict": "한시 유예",
+        "sentences": [
+          "보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.",
+          "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①12의2 가목"
+        ],
+        "decisive": true
+      },
+      {
+        "id": "conclusion",
+        "title": "결론",
+        "verdict": "중과 없음",
+        "sentences": [
+          "한시 유예로 다주택 중과를 적용하지 않습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      }
+    ]
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "exemptionVerdict": {
+    "isExempt": false
+  },
+  "body": [
+    {
+      "id": "selling",
+      "region": "capital",
+      "regionCode": "1168010100",
+      "acquisitionDate": "2015-01-01",
+      "officialPrice": 900000000,
+      "isInherited": false,
+      "isLongTermRental": false,
+      "isApartment": false,
+      "isOfficetel": false,
+      "isUnsoldHousing": false
+    },
+    {
+      "id": "B",
+      "region": "capital",
+      "regionCode": "1168010100",
+      "acquisitionDate": "2003-01-01",
+      "officialPrice": 800000000,
+      "isInherited": false,
+      "isLongTermRental": false,
+      "isApartment": false,
+      "isOfficetel": false,
+      "isUnsoldHousing": false,
+      "isUnsoldNewHouse": false,
+      "isSpouseOwned": false
+    },
+    {
+      "id": "C",
+      "region": "capital",
+      "regionCode": "1165010100",
+      "acquisitionDate": "2004-01-01",
+      "officialPrice": 700000000,
+      "isInherited": false,
+      "isLongTermRental": false,
+      "isApartment": false,
+      "isOfficetel": false,
+      "isUnsoldHousing": false,
+      "isUnsoldNewHouse": false,
+      "isSpouseOwned": false
+    }
+  ]
+}

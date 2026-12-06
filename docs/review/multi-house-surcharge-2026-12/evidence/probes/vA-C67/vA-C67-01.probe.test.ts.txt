@@ -1,0 +1,70 @@
+/**
+ * probe vA-C67-01 — C67(A11-09) 반박 검증: SW-4가 KEEP_FORM_KEYS의 「추가 7키」를 단언하는가.
+ *
+ * 환경변수 VA_C67_MUT = none | M12 | M13 로 swap-selling-house.ts 사본(scratchpad)에 뮤테이션을 걸고,
+ * 기존 테스트 파일 전체(__tests__/calc/swap-selling-house.test.ts)를 그 사본에 대해 다시 돌린다.
+ * VA-KEEP은 이 probe의 전수 단언 — none에서 통과, 뮤턴트에서 실패해야 「뮤턴트가 실제로 동작을 바꾼다」가 성립한다.
+ */
+import { describe, it, expect, vi } from "vitest";
+
+vi.mock("@/lib/calc/swap-selling-house", async () => {
+  const fs = await import("node:fs");
+  const ROOT = "<review-worktree>";
+  const OUT = "evidence/probes/vA-C67/mut";
+  fs.mkdirSync(OUT, { recursive: true });
+  let src = fs.readFileSync(`${ROOT}/lib/calc/swap-selling-house.ts`, "utf8");
+  src = src
+    .replace(`from "./house-region"`, `from "@/lib/calc/house-region"`)
+    .split(`from "./tax-incentive-rental-scope"`).join(`from "@/lib/calc/tax-incentive-rental-scope"`);
+  const mut = process.env.VA_C67_MUT ?? "none";
+  const apply = (from: string) => {
+    if (!src.includes(from)) throw new Error(`mutation anchor not found: ${from}`);
+    src = src.replace(from, "");
+  };
+  if (mut === "M12") apply(`"parentalCareMergeDate", "parentalCareParentAge",`);
+  if (mut === "M13") apply(`"transferorNonResident", "nonResidentPeriod", "nonResidentStartDate", "residentFromDate", "legacyHouseCountPrecedence",`);
+  const file = `${OUT}/swap-selling-house.${mut}.ts`;
+  fs.writeFileSync(file, src);
+  console.log(`[vA-C67] mutation=${mut} file=${file}`);
+  return await import(/* @vite-ignore */ file);
+});
+
+// 기존 SW-1~SW-7 전부를 이 probe 파일 안에서 다시 등록한다(뮤턴트 사본에 대해).
+import "../calc/swap-selling-house.test";
+
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+
+describe("VA-KEEP probe 전수 단언", () => {
+  it("KEEP 11키 전부 의미 있는 값이 전환 뒤 그대로이고, 기본 묶음 이름이 고지되지 않는다", () => {
+    const f0 = createInitialOneHouseJudgmentForm();
+    const keep = {
+      isOneHousehold: true,
+      transferDate: "2021-06-01",
+      presaleRights: [{ id: "r1" }],
+      marriageDate: "2019-01-01",
+      parentalCareMergeDate: "2018-03-01",
+      parentalCareParentAge: "over_60",
+      transferorNonResident: true,
+      nonResidentPeriod: true,
+      nonResidentStartDate: "2016-01-01",
+      residentFromDate: "2017-01-01",
+      legacyHouseCountPrecedence: true,
+    };
+    const f = {
+      ...f0,
+      ...keep,
+      assets: [{ ...f0.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: "1168010100", standardPriceAtTransfer: "500000000" }],
+      houses: [{ ...createHouseEntry("h2"), regionCode: "1168010100", acquisitionDate: "2010-01-01", officialPrice: "400000000" }],
+    } as unknown as OneHouseJudgmentFormData;
+    const { form: next, cleared } = swapSellingHouse(f, "h2");
+    const got = Object.fromEntries(Object.keys(keep).map((k) => [k, (next as unknown as Record<string, unknown>)[k]]));
+    console.log(`[vA-C67] mutation=${process.env.VA_C67_MUT ?? "none"} kept=${JSON.stringify(got)} cleared=${JSON.stringify(cleared)}`);
+    // 얕은 병합(store updateFormData)으로 덮은 결과도 본다
+    const merged = { ...f, ...next } as unknown as Record<string, unknown>;
+    console.log(`[vA-C67] merged=${JSON.stringify(Object.fromEntries(Object.keys(keep).map((k) => [k, merged[k]])))}`);
+    expect(got).toEqual(keep);
+    expect(cleared).not.toContain("1세대1주택 특례 입력");
+  });
+});

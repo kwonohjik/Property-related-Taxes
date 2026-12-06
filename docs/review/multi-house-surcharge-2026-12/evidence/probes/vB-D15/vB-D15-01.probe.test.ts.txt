@@ -1,0 +1,63 @@
+/** probe vB-D15-01 — 비거주자 × 양도 주택 3호·5호 선언: headline·notices·응답 안 「비거주」 위치 (리뷰 전용, 단언 없음) */
+import { it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/vB-D15/vB-D15-01.obs.txt";
+writeFileSync(OUT, "");
+const TD = "2026-11-02";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const roster = [
+  { id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2016-01-01" },
+  { id: "h2", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2017-01-01" },
+];
+function mk(top: Record<string, unknown>) {
+  const c = {
+    id: "vbd15", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: TD, contractTotalPrice: "600000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "1998-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "400000000" },
+      houses: roster, ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+function paths(o: unknown, needle: string, p = "$", acc: string[] = []): string[] {
+  if (typeof o === "string") { if (o.includes(needle)) acc.push(`${p}: ${o.slice(0, 160)}`); return acc; }
+  if (Array.isArray(o)) { o.forEach((x, i) => paths(x, needle, `${p}[${i}]`, acc)); return acc; }
+  if (o && typeof o === "object") for (const [k, v] of Object.entries(o)) paths(v, needle, `${p}.${k}`, acc);
+  return acc;
+}
+async function judge(label: string, f: ReturnType<typeof mk>) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+    body: JSON.stringify(body),
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = ((await res.json()) as any).data;
+  const v = validateAllSurchargeSteps(f);
+  appendFileSync(OUT, `\n===== ${label} =====\n` + JSON.stringify({
+    status: res.status,
+    bodyNonResident: body.property.transferorNonResidentAtTransfer,
+    errors: v.filter((e) => e.severity === "error").length,
+    warnings: v.filter((e) => e.severity === "warning").map((e) => `${e.field}: ${e.message}`),
+    surchargeType: d?.headline?.result?.surchargeType,
+    exclusionReasons: d?.headline?.result?.exclusionReasons,
+    headlineWarnings: d?.headline?.result?.warnings,
+    narrativeChecks: d?.headline?.narrative?.checks,
+    notices: d?.notices,
+    rateImpact: d?.rateImpact && { addonRate: d.rateImpact.addonRate, lthdExcluded: d.rateImpact.lthdExcluded },
+    nonResidentTextLocations: paths(d, "비거주"),
+  }, null, 2) + "\n");
+}
+const tir = { isTaxIncentiveRental: true, rentalPeriodYears: "10", rentalStartDate: "1999-01-01", isNationalSizeHousing: true, isApartment: false };
+it("B 3호·비거주자", async () => { await judge("B 3호·비거주자", mk({ sellingHouseExclusion: { taxIncentiveRental: tir }, transferorNonResident: true })); });
+it("C 5호·비거주자", async () => { await judge("C 5호·비거주자", mk({ sellingHouseExclusion: { isTaxSpecialExemption: true }, transferorNonResident: true })); });
+it("D 선언없음·비거주자", async () => { await judge("D 선언없음·비거주자", mk({ transferorNonResident: true })); });

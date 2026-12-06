@@ -1,0 +1,93 @@
+/**
+ * probe find-G2-06 — ⑳ A 성립 + 다주택 중과 결론(2021.2.17. 전 양도)일 때 메뉴 세율 영향 카드(lthdExcluded)와 ⑤ 시뮬레이션의 장특.
+ * 입력: 카드 918 2호(2019-03-01 등록) + 같은 임대주택 둘을 명부 행으로도 「장기임대」 표시(⑧ 경고만) — 3주택.
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/tax-engine/transfer-tax/rental-housing-exception", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/tax-engine/transfer-tax/rental-housing-exception")>();
+  return {
+    ...actual,
+    // 장특 배제 플래그(15번째 인자)를 A에도 켠다 — 수정 방향 「중과(유예 아님)·§95② 괄호 시기면 시나리오 무관 배제」의 기대값 실측용.
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    calculateRentalHousingException: (...args: any[]) => {
+      const a = [...args];
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if ((globalThis as any).__forceALthdExcl) a[14] = true;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (actual.calculateRentalHousingException as any)(...a);
+    },
+  };
+});
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm } from "../calc/one-house-rulings/harness";
+import { withToday, mkCase, runCalc, handoff } from "../calc/one-house-pr6b/_helpers";
+
+const OUT =
+  "evidence/probes/p05/p05-13.out.txt";
+const log = (label: string, o: unknown) =>
+  fs.appendFileSync(OUT, `### ${label}\n${typeof o === "string" ? o : JSON.stringify(o, null, 1)}\n`);
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(
+    async (_t, date) => loadFallbackTransferRates(date as Date) as Awaited<ReturnType<typeof preloadTaxRates>>,
+  );
+});
+
+
+const unitX = (id: string, months: string, code: string) => ({
+  unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01",
+  rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: code,
+  standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false,
+  rentalMonths: months, requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false,
+});
+describe("p05-13", () => {
+  const cases: [string, string, string, string][] = [
+    ["A1 2020-08-03 취득2015", "2020-08-03", "2015-01-01", "17"],
+    ["A2 2021-06-01 취득2015 (13호 배제 대조)", "2021-06-01", "2015-01-01", "27"],
+    ["A3 2020-08-03 취득2010-06-01 (위기취득 세율 배제)", "2020-08-03", "2010-06-01", "17"],
+    ["A4 2022-06-01 취득2015 (한시 유예 중 대조)", "2022-06-01", "2015-01-01", "39"],
+    ["A5 2026-07-01 취득2015 (현행 대조)", "2026-07-01", "2015-01-01", "88"],
+  ];
+  for (const [name, td, acq, months] of cases) {
+    for (const force of [false, true]) {
+      it(`${name} force=${force}`, async () => {
+        const c = mkCase("2026-12-06", {
+          isOneHousehold: true, transferDate: td, contractTotalPrice: "1500000000",
+          asset: { assetKind: "housing", acquisitionDate: acq, regionCode: "1168010100", standardPriceAtTransfer: "1000000000", residenceInputMode: "direct", residencePeriodMonthsAsset: "60",
+            rentalHousingException: { applyException: true, scenario: "A", rentalUnits: [unitX("u1", months, "1165010100"), unitX("u2", months, "1171010100")] } },
+          houses: [
+            { id: "r1", region: "capital", regionCode: "1165010100", officialPrice: "300000000", acquisitionDate: "2019-02-01", acquisitionOrigin: "general", isLongTermRental: true },
+            { id: "r2", region: "capital", regionCode: "1171010100", officialPrice: "300000000", acquisitionDate: "2019-02-01", acquisitionOrigin: "general", isLongTermRental: true },
+          ],
+        });
+        (globalThis as any).__forceALthdExcl = force;
+        await withToday(c.today, async () => {
+          const f = buildCaseForm(c);
+          const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500000000, expenses: 0 } }) }));
+          const d = ((await res.json()) as any).data;
+          const side = (x: any) => x && { lthd: x.longTermHoldingDeduction, taxBase: x.taxBase, rate: x.appliedRate, sRate: x.surchargeRate, calc: x.calculatedTax, total: x.totalTax };
+          const t = handoff(f); const ta = t as any;
+          ta.assets = ta.assets.map((a: Record<string, unknown>) => ({ ...a, acquisitionCause: "purchase", fixedAcquisitionPrice: "500000000", expenses: "0" }));
+          const r = await runCalc(t); const rr = r.result as any;
+          log(`${name} force=${force}`, JSON.stringify({
+            headline: [d?.headline?.result?.effectiveHouseCount, d?.headline?.result?.surchargeType, d?.headline?.decisionStage, d?.headline?.result?.rateSurchargeStatutoryExcluded, d?.headline?.result?.isSurchargeSuspended],
+            lthdExcludedCard: d?.rateImpact?.lthdExcluded, addon: d?.rateImpact?.addonRate,
+            simA: side(d?.simulation?.withSurcharge), simB: side(d?.simulation?.withoutSurcharge), diff: d?.simulation?.difference,
+            calc: { lthd: rr?.longTermHoldingDeduction, rate: rr?.appliedRate, sType: rr?.surchargeType, total: rr?.totalTax, lthdReason: rr?.longTermHoldingExclusionReason ?? rr?.lthdExclusionReason },
+          }));
+        });
+        (globalThis as any).__forceALthdExcl = false;
+      });
+    }
+  }
+});

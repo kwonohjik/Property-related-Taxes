@@ -1,0 +1,123 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C29-01.probe.test.ts > vA-C29-01 > 전환 전후 결론
+BEFORE ⑧ errors: []
+
+stdout | __tests__/zz-mhsr-probe/vA-C29-01.probe.test.ts > vA-C29-01 > 전환 전후 결론
+BEFORE status 200 
+BEFORE headline {"type":"multi_house_2","stage":"surcharged","reg":true}
+BEFORE rows [
+ {
+  "houseId": "selling",
+  "basis": "headline",
+  "stage": "surcharged",
+  "surchargeType": "multi_house_2",
+  "isRegulatedAtTransfer": true,
+  "effectiveHouseCount": 2,
+  "regionCodeMissing": false,
+  "regulated": {
+   "isRegulated": true,
+   "confidence": "high",
+   "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+  },
+  "sensitivity": [],
+  "warnings": []
+ },
+ {
+  "houseId": "h2",
+  "basis": "simplified",
+  "stage": "surcharged",
+  "surchargeType": "multi_house_2",
+  "isRegulatedAtTransfer": true,
+  "effectiveHouseCount": 2,
+  "regionCodeMissing": true,
+  "regulated": null,
+  "sensitivity": [],
+  "warnings": [
+   "양도 주택의 regionCode 미제공 — isRegulatedArea 플래그 사용"
+  ]
+ }
+]
+SWAP cleared: ["수도권 구분(직접 선택)","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+SWAP form regulated flags: {"isRegulatedArea":false,"isRegulatedAreaTouched":false,"wasRegulatedAtAcquisition":false,"addressRoad":"","addressJibun":"","assetStd":"400000000","acq":"2010-01-01"}
+AFTER ⑧ errors: [{"field":"rentalHousingException.phrp154_10Answer","message":"장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지(과세로 신고했어도 요건을 갖췄다면 「예」 — 사전-2023-법규재산-0393) 「예」 또는 「아니오」로 답하세요.","severity":"error"},{"field":"houses.0.acquisitionOrigin","message":"보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요.","severity":"error"}]
+AFTER ⑧ warnings: []
+
+stdout | __tests__/zz-mhsr-probe/vA-C29-01.probe.test.ts > vA-C29-01 > 전환 전후 결론
+AFTER status 200 
+AFTER headline {"type":"none","stage":"not_regulated","reg":false,"warnings":["양도 주택의 regionCode 미제공 — isRegulatedArea 플래그 사용"]}
+AFTER narrative checks [
+ "양도 예정 주택의 주소(법정동코드)가 입력되지 않아 조정대상지역 여부를 입력값으로 판정했습니다 — 주소를 입력하면 지정·해제 이력으로 판정합니다",
+ "양도 예정 주택의 주소(법정동코드)가 없어 지역기준·가액기준을 입력하신 지역 구분으로 정했습니다 — 읍·면·군 지역은 가액기준입니다"
+]
+AFTER narrative regulated step {
+ "id": "regulated",
+ "title": "조정대상지역",
+ "verdict": "조정대상지역 아님",
+ "sentences": [
+  "소재지 법정동코드가 없어 입력하신 조정대상지역 여부로 판정했습니다 — 양도일(2026-07-01) 현재 조정대상지역이 아닙니다.",
+  "양도일 현재 조정대상지역에 있지 않은 주택은 다주택 중과 대상이 아닙니다."
+ ],
+ "houseNotes": [],
+ "basis": [],
+ "decisive": true
+}
+AFTER rows [
+ {
+  "houseId": "selling",
+  "basis": "headline",
+  "stage": "not_regulated",
+  "surchargeType": "none",
+  "isRegulatedAtTransfer": false,
+  "effectiveHouseCount": 2,
+  "regionCodeMissing": true,
+  "regulated": null,
+  "sensitivity": [],
+  "warnings": [
+   "양도 주택의 regionCode 미제공 — isRegulatedArea 플래그 사용"
+  ]
+ },
+ {
+  "houseId": "h2",
+  "basis": "simplified",
+  "stage": "surcharged",
+  "surchargeType": "multi_house_2",
+  "isRegulatedAtTransfer": true,
+  "effectiveHouseCount": 2,
+  "regionCodeMissing": false,
+  "regulated": {
+   "isRegulated": true,
+   "confidence": "high",
+   "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+  },
+  "sensitivity": [
+   {
+    "id": "S1",
+    "message": "이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+   },
+   {
+    "id": "S2",
+    "message": "수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+   },
+   {
+    "id": "S3",
+    "message": "2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+   }
+  ],
+  "warnings": []
+ }
+]
+AFTER notices []
+AFTER rateImpact {"surchargeType":"none","isSurchargeCase":false,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+
+stdout | __tests__/zz-mhsr-probe/vA-C29-01.probe.test.ts > vA-C29-01 > 전환 전후 결론
+TOGGLED headline {"type":"multi_house_2","stage":"surcharged","reg":true}
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C29-01.probe.test.ts > vA-C29-01 > 전환 전후 결론 56ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  15:50:59
+   Duration  3.84s (transform 2.50s, setup 0ms, import 3.67s, tests 57ms, environment 0ms)
+

@@ -1,0 +1,134 @@
+/**
+ * probe vA-D10-01 — D10 재현: ⑨ 차감 창이 단서·5년 경과로 닫힐 때 결과 문구.
+ * 메뉴 경로: 폼 → ④ buildMultiHouseSurchargeApiBody → route POST → 응답(headline.warnings · narrative.checks/steps · notices).
+ */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { spouseHoldingQuestionApplies, spouseHoldingUnansweredIndexes } from "@/lib/calc/spouse-holding-scope";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { withPhrpAnsweredNo } from "../calc/_helpers/phrp-154-10-answer";
+
+const OUT =
+  "evidence/probes/vA-D10/vA-D10-01.out.txt";
+const log = (s: string) => fs.appendFileSync(OUT, s + "\n");
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const SONGPA = "1171010100";
+
+function form(houses: HouseEntry[], marriageDate: string, transferDate = "2021-03-02") {
+  const f = createInitialOneHouseJudgmentForm();
+  return withPhrpAnsweredNo({
+    ...f,
+    isOneHousehold: true,
+    transferDate,
+    contractTotalPrice: "900000000",
+    marriageDate,
+    assets: [
+      {
+        ...f.assets[0],
+        assetKind: "housing",
+        acquisitionDate: "2015-01-01",
+        regionCode: GANGNAM,
+        standardPriceAtTransfer: "600000000",
+        residenceInputMode: "direct",
+        residencePeriods: [],
+      },
+    ],
+    houses,
+  } as OneHouseJudgmentFormData);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  return { status: res.status, data: j.data, error: j.error, body };
+}
+
+const RE = /혼인|배우자|167의3⑨|167의4⑤|단서|새로/;
+
+async function run(label: string, f: OneHouseJudgmentFormData) {
+  const r = await judge(f);
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const h = r.data?.headline?.result;
+  const nar = r.data?.headline?.narrative;
+  const stepSentences = (nar?.steps ?? []).flatMap((s: { id: string; sentences: string[]; houseNotes: { houseId: string; text: string }[] }) => [
+    ...s.sentences.map((x) => `[${s.id}] ${x}`),
+    ...s.houseNotes.map((n) => `[${s.id}:note ${n.houseId}] ${n.text}`),
+  ]);
+  log(
+    `\n===== ${label} =====\n` +
+      JSON.stringify(
+        {
+          status: r.status,
+          error: r.error,
+          bodyMarriageMerge: (r.body as { property?: { marriageMerge?: unknown } }).property?.marriageMerge ?? "(no property.marriageMerge key)",
+          validationErrors: errs,
+          spouseQuestionShown: spouseHoldingQuestionApplies(f as unknown as TransferFormData),
+          spouseUnansweredIdx: spouseHoldingUnansweredIndexes(f as unknown as TransferFormData),
+          effectiveHouseCount: h?.effectiveHouseCount,
+          rawHouseCount: h?.rawHouseCount,
+          surchargeType: h?.surchargeType,
+          excluded: h?.excludedHouses?.map((e: { houseId: string; reason: string }) => `${e.houseId}:${e.reason}`),
+          warningsMarriage: (h?.warnings ?? []).filter((w: string) => RE.test(w)),
+          warningsHasFollowResponse: (h?.warnings ?? []).some((w: string) => w.includes("응답을 따릅니다")),
+          warningsMentionProviso: (h?.warnings ?? []).some((w: string) => /단서|새로운 주택|새로 취득|5년이 지나|5년 경과/.test(w)),
+          checksMarriage: (nar?.checks ?? []).filter((w: string) => RE.test(w)),
+          stepSentencesMarriage: stepSentences.filter((w: string) => RE.test(w)),
+          notices: r.data?.notices,
+        },
+        null,
+        2,
+      ),
+  );
+}
+
+const a2 = () => makeHouse("a2", { regionCode: SEOCHO, acquisitionDate: "2012-01-01", officialPrice: "500000000", mergeOrigin: "seller_side" } as Partial<HouseEntry>);
+const b1 = (ans?: "yes" | "no" | "unknown") =>
+  makeHouse("b1", {
+    regionCode: SONGPA,
+    acquisitionDate: "2013-01-01",
+    officialPrice: "500000000",
+    mergeOrigin: "counterpart_side",
+    ...(ans ? { spouseHeldAtTransfer: ans } : {}),
+  } as Partial<HouseEntry>);
+const a3new = () =>
+  makeHouse("a3", {
+    regionCode: SEOCHO,
+    acquisitionDate: "2020-01-01",
+    officialPrice: "500000000",
+    mergeOrigin: "after_merge",
+    acquisitionOrigin: "general",
+  } as Partial<HouseEntry>);
+
+describe("vA-D10-01", () => {
+  it("run", async () => {
+    try {
+      fs.unlinkSync(OUT);
+    } catch {
+      /* none */
+    }
+    await run("C1 control: 창 열림(혼인 2019-06-01, 새 취득 없음) b1 예 → 차감", form([a2(), b1("yes")], "2019-06-01"));
+    await run("C2 control: 창 열림 b1 아니오 → 차감 없음(문구 정확한 경우)", form([a2(), b1("no")], "2019-06-01"));
+    await run("V1: 단서 — 혼인 뒤 2020-01-01 a3 일반 취득, b1 예(이전 응답 잔존)", form([a2(), b1("yes"), a3new()], "2019-06-01"));
+    await run("V2: 단서 — V1과 같고 b1 미응답", form([a2(), b1(), a3new()], "2019-06-01"));
+    await run("V3: 5년 경과 — 혼인 2015-06-01, 양도 2021-03-02, b1 예", form([a2(), b1("yes")], "2015-06-01"));
+    await run("V4: 5년 경과 — V3과 같고 b1 미응답", form([a2(), b1()], "2015-06-01"));
+  });
+});

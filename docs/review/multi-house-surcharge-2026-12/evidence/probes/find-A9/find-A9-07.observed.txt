@@ -1,0 +1,9 @@
+[07] pre errors []
+[07] pre table row h2 {"basis":"simplified","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":[]} regionCodeMissing true regulated null
+[07] cleared ["수도권 구분(직접 선택)","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[07] post isRegulatedArea false touched false asset code undefined addr ""
+[07] post errors []
+[07] post headline (was h2) {"basis":"headline","type":"none","count":2,"reasons":[],"stage":"not_regulated","sens":[]} isRegulatedAtTransfer false warnings ["양도 주택의 regionCode 미제공 — isRegulatedArea 플래그 사용"]
+[07] post table selling cell regulated null regionCodeMissing true
+[07b] pre errors []
+[07b] cleared ["거주기간","양도 주택의 그 밖의 입력","예상 양도가액","1세대1주택 특례 입력"]

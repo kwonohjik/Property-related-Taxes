@@ -1,0 +1,95 @@
+/**
+ * probe vB-C43-01 — (1) 지분 50% 시료에서 ⑤ A vs 계산기(넘기기) route 세액 재실측 · 지분 100% 짝
+ * (2) 같은 폼으로 StepSimulation을 렌더해 화면 고지 문구·양도가액 표시를 그대로 읽는다(지분 입력이 있어도 ⑤가 열리는지)
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { render, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { runCalc } from "../calc/_one-house-pr3a-calc-route";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { surchargeSimulationUnsupportedReason } from "@/lib/calc/surcharge-simulation-input";
+import { StepSimulation } from "@/app/calc/multi-house-surcharge/steps/StepSimulation";
+import { appendFileSync } from "node:fs";
+const OUT =
+  "evidence/probes/vB-C43/vB-C43-01.obs.json";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(new Map());
+});
+
+const GANGNAM = "1168010100";
+function form(asset: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "sim", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: "2021-06-01",
+      contractTotalPrice: "1000000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000", ...asset },
+      houses: [1, 2].map((i) => ({ id: `h${i}`, regionCode: GANGNAM, officialPrice: "500000000", acquisitionDate: "2015-01-01" })),
+    },
+  } as unknown as RulingCase);
+}
+
+async function sim(f: OneHouseJudgmentFormData) {
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500_000_000, expenses: 10_000_000 } }),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  return { status: res.status, data: json.data };
+}
+async function calc(f: OneHouseJudgmentFormData) {
+  const patch = toTransferFormPatch(f, undefined, undefined, "surcharge");
+  const tf = { ...createDefaultTransferFormData(), ...patch } as ReturnType<typeof createDefaultTransferFormData>;
+  tf.assets = tf.assets.map((a, i) => (i === 0 ? { ...a, fixedAcquisitionPrice: "500000000", directExpenses: "10000000" } : a));
+  return runCalc(tf);
+}
+
+describe("vB-C43-01", () => {
+  for (const [label, asset] of [
+    ["share50", { ownershipRemainderThirdParty: "yes", ownershipNumerator: "50", ownershipDenominator: "100" }],
+    ["share100", {}],
+  ] as const) {
+    it(label, async () => {
+      const f = form(asset as Record<string, unknown>);
+      const ve = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.field);
+      const s = await sim(f);
+      const c = await calc(f);
+      const unsupported = surchargeSimulationUnsupportedReason(f);
+      const { container } = render(
+        <StepSimulation form={f} result={s.data} input={{ acquisitionPrice: "500000000", expenses: "10000000" }} onInputChange={() => {}} onSimulate={() => {}} isLoading={false} error={null} />,
+      );
+      const text = (container.textContent ?? "").replace(/\s+/g, " ");
+      const disclosure = text.match(/같은 사실로.{0,140}/)?.[0] ?? null;
+      const shownPrice = container.querySelector('[data-testid="surcharge-sim-transfer-price"]')?.textContent ?? null;
+      const simA = container.querySelector('[data-testid="surcharge-sim-a-total"]')?.textContent ?? null;
+      cleanup();
+      appendFileSync(
+        OUT,
+        JSON.stringify({
+          label, ve, unsupported, simStatus: s.status,
+          simA: s.data?.simulation?.withSurcharge?.totalTax, simB: s.data?.simulation?.withoutSurcharge?.totalTax,
+          calcTotal: c.r?.totalTax, calcTransferPrice: c.body?.transferPrice, calcAcq: c.body?.acquisitionPrice,
+          screen: { disclosure, shownPrice, simA },
+        }) + "\n",
+      );
+    });
+  }
+});

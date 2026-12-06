@@ -1,0 +1,65 @@
+import { it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
+import { judgmentMenuFlags } from "@/lib/calc/judgment-menu-flags";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+
+const ASAN = "4420010100";
+const GANGNAM = "1168010100";
+function form(code: string, price: string, houses: HouseEntry[], over: Partial<OneHouseJudgmentFormData> = {}) {
+  const f = createInitialOneHouseJudgmentForm();
+  return { ...f, isOneHousehold: true, transferDate: "2021-06-01", contractTotalPrice: "500000000",
+    assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: code, standardPriceAtTransfer: price }],
+    houses, ...over } as OneHouseJudgmentFormData;
+}
+const row = (id: string, over: Partial<HouseEntry>) => makeHouse(id, { acquisitionDate: "2010-01-01", ...over });
+async function post(body: unknown) {
+  const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+
+it("P1 양도 주택 가액기준 기준시가 비움", async () => {
+  const rows = [row("h1", { regionCode: GANGNAM, officialPrice: "500000000" }), row("h2", { regionCode: GANGNAM, officialPrice: "500000000" })];
+  const body = buildMultiHouseSurchargeApiBody(form(ASAN, "", rows));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  console.log("P1 selling row sent:", JSON.stringify((body.property as any).houses?.[0]));
+  const r = await post(body);
+  const h = r.json.data?.headline?.result;
+  console.log("P1 status", r.status, "count", h?.effectiveHouseCount, "excluded", JSON.stringify(h?.excludedHouses?.map((e: { houseId: string }) => e.houseId)),
+    "isSurcharge", h?.isSurchargeApplicable, "surchargeType", h?.surchargeType);
+  console.log("P1 warnings", JSON.stringify(h?.warnings ?? r.json.data?.headline?.warnings));
+});
+
+it("P2 명부 행 가액기준 기준시가 비움", async () => {
+  const rows = [row("h1", { regionCode: ASAN, officialPrice: "" }), row("h2", { regionCode: GANGNAM, officialPrice: "500000000" })];
+  const body = buildMultiHouseSurchargeApiBody(form(GANGNAM, "", rows));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  console.log("P2 h1 row sent:", JSON.stringify((body.property as any).houses?.find((x: any) => x.id === "h1")));
+  const r = await post(body);
+  const h = r.json.data?.headline?.result;
+  console.log("P2 status", r.status, "count", h?.effectiveHouseCount, "excluded", JSON.stringify(h?.excludedHouses?.map((e: { houseId: string }) => e.houseId)));
+  console.log("P2 warnings", JSON.stringify(h?.warnings ?? r.json.data?.headline?.warnings));
+});
+
+it("P3 공고 전 매매계약 사실 전송(중과 본문 vs 1주택 본문)", () => {
+  const rows = [row("h1", { regionCode: GANGNAM, officialPrice: "500000000" })];
+  const f = form(GANGNAM, "", rows, { sellingHouseExclusion: { saleDepositReceived: true, saleContractDate: "2016-01-01" } } as Partial<OneHouseJudgmentFormData>);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const s = (buildMultiHouseSurchargeApiBody(f).property as any).houses?.[0];
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const o = (buildOneHouseExemptionApiBody(f) as any).houses?.[0];
+  console.log("P3 surcharge selling row:", JSON.stringify(s));
+  console.log("P3 one_house selling row:", JSON.stringify(o));
+});
+
+it("P4 메뉴 플래그", () => {
+  console.log("P4 surcharge flags", JSON.stringify(judgmentMenuFlags("surcharge")));
+  console.log("P4 one_house flags", JSON.stringify(judgmentMenuFlags("one_house")));
+});

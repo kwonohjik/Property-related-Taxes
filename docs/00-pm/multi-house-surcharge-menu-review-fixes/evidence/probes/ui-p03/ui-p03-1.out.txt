@@ -1,0 +1,74 @@
+[
+ {
+  "da": {
+   "status": 200,
+   "stage": "suspended",
+   "sus": {
+    "basis": "da",
+    "deadline": "2026-08-03"
+   },
+   "bodyGrace": {
+    "contractDate": "2026-04-01",
+    "isLandPermitTarget": false,
+    "depositReceiptConfirmed": true
+   },
+   "basis": [
+    "소득세법 시행령 §167의10①12의2 다목"
+   ]
+  }
+ },
+ {
+  "na": {
+   "status": 200,
+   "stage": "suspended",
+   "sus": {
+    "basis": "na",
+    "deadline": "2026-08-03"
+   },
+   "bodyGrace": {
+    "contractDate": "2026-04-01",
+    "isLandPermitTarget": true,
+    "permitApplicationDate": "2026-03-01",
+    "permitGranted": true,
+    "depositReceiptConfirmed": true
+   },
+   "basis": [
+    "소득세법 시행령 §167의10①12의2 나목"
+   ]
+  }
+ },
+ {
+  "none": {
+   "status": 200,
+   "stage": "surcharged",
+   "sus": null,
+   "basis": [
+    "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+    "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+   ]
+  }
+ },
+ {
+  "gateSuccessor": {
+   "suppressedByAcqDate": true,
+   "holdingStart": "2024-06-01",
+   "suppressedByCompletion": false
+  }
+ },
+ {
+  "swapCleared": [
+   "신규 주택 취득 경위(§155① — 분양권·입주권·재건축)",
+   "거주기간",
+   "양도 주택의 그 밖의 입력",
+   "예상 양도가액"
+  ],
+  "asset": {
+   "acq": "2024-01-15"
+  },
+  "rowBack": [
+   {
+    "id": "B"
+   }
+  ]
+ }
+]

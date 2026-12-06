@@ -1,0 +1,64 @@
+/**
+ * P06W-03 — 형제 게이트(양도 주택 자체 배제 섹션 3종)가 1+권리 세대에서 닫히는지 + 닫혀서 생기는 세액 차이 실측. throwaway.
+ */
+import { describe, it, vi, expect } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async () => { throw new Error("probe: force fallback"); }) };
+});
+import { POST as transferPOST } from "@/app/api/calc/transfer/route";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { buildTransferTaxRequestBody } from "@/lib/calc/transfer-tax-api";
+import { sellingHouseExclusionVisible, sellingHouseTwoHouseExclusionVisible, sellingHouseLongTermRentalVisible } from "@/lib/calc/house-count-inputs-scope";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+const OUT = "evidence/probes/P06W/P06W-03.observed.txt";
+const DAYCARE = { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true };
+function jform(houses: Record<string, unknown>[], rights: Record<string, unknown>[], se?: unknown): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: "2026-07-01", contractTotalPrice: "1500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: "1168010100", standardPriceAtTransfer: "900000000" },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+      presaleRights: rights,
+      ...(se ? { sellingHouseExclusion: se } : {}),
+    },
+  } as unknown as RulingCase);
+}
+const presale = { id: "p1", type: "presale_right", acquisitionDate: "2022-01-01", region: "capital", regionCode: "4121010100", rightValue: "300000000" };
+async function postJson(handler: Any, url: string, body: unknown) {
+  const res = await handler(new NextRequest(`http://localhost${url}`, { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  return { status: res.status, json: (await res.json()) as Any };
+}
+const log = (s: string) => appendFileSync(OUT, s + "\n");
+async function run(label: string, f: OneHouseJudgmentFormData) {
+  const v = withDerivedHouseCount(f) as unknown as TransferFormData;
+  const m = await postJson(surchargePOST, "/api/calc/multi-house-surcharge-judgment", buildMultiHouseSurchargeApiBody(f));
+  const h = m.json?.data?.headline;
+  const patched = { ...createDefaultTransferFormData(), ...toTransferFormPatch(f, undefined, undefined, "surcharge") } as TransferFormData;
+  patched.assets = patched.assets.map((a, i) => (i === 0 ? { ...a, fixedAcquisitionPrice: a.fixedAcquisitionPrice || "300000000" } : a));
+  const body = buildTransferTaxRequestBody(patched) as Any;
+  const r = await postJson(transferPOST, "/api/calc/transfer", body);
+  const res = r.json?.data?.result;
+  log(`== ${label}\n  menu view count=${v.householdHousingCount} visible(8의2 등)=${sellingHouseExclusionVisible(v)} visible(3·7호)=${sellingHouseTwoHouseExclusionVisible(v)} visible(2호)=${sellingHouseLongTermRentalVisible(v)}` +
+    `\n  menu route stage=${h?.decisionStage} reasons=${JSON.stringify(h?.result?.exclusionReasons?.map((e: Any) => e.detail))}` +
+    `\n  calc count=${patched.householdHousingCount} visible(8의2 등)=${sellingHouseExclusionVisible(patched)} body.selling.dayCare=${JSON.stringify(body.houses?.[0]?.isDayCareCenter)} status=${r.status} surchargeType=${res?.multiHouseSurchargeEvaluation?.surchargeType} rate=${res?.appliedRate} lthd=${res?.longTermHoldingDeduction} determinedTax=${res?.determinedTax}`);
+}
+describe("P06W-03", () => {
+  it("run", async () => {
+    writeFileSync(OUT, `P06W-03 @ ${new Date().toISOString()} · HEAD 3a1b20888 · tax-rates fallback · 양도일 2026-07-01 · 한시 유예 입력 없음\n`);
+    await run("S1 주택1+분양권1 · 어린이집 선언 없음(화면 그대로)", jform([], [presale]));
+    await run("S2 주택1+분양권1 · 어린이집 6년 사용 중 주입(화면에서 못 넣는 값)", jform([], [presale], DAYCARE));
+    await run("S3 대조 주택2 · 어린이집 주입", jform([{ id: "sc", regionCode: "1165010100", officialPrice: "900000000" }], [], DAYCARE));
+    expect(true).toBe(true);
+  }, 120_000);
+});

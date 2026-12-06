@@ -1,0 +1,24 @@
+R1 강남(양도)+서초 row=selling basis=headline type=multi_house_2 stage=surcharged sens=[]
+R1 강남(양도)+서초 row=h2 basis=simplified type=multi_house_2 stage=surcharged sens=[S2]
+   S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+R2 강남(양도)+분당 row=selling basis=headline type=multi_house_2 stage=surcharged sens=[]
+R2 강남(양도)+분당 row=h2 basis=simplified type=multi_house_2 stage=surcharged sens=[S2]
+   S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+R3 강남(양도)+인천연수 row=selling basis=headline type=multi_house_2 stage=surcharged sens=[]
+R3 강남(양도)+인천연수 row=h2 basis=simplified type=multi_house_2 stage=surcharged sens=[S2]
+   S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+R4 강남(양도)+해운대 row=selling basis=headline type=multi_house_2 stage=surcharged sens=[]
+R4 강남(양도)+해운대 row=h2 basis=simplified type=multi_house_2 stage=surcharged sens=[S2]
+   S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+R5 해운대(양도)+강남 row=selling basis=headline type=multi_house_2 stage=surcharged sens=[]
+R5 해운대(양도)+강남 row=h2 basis=simplified type=multi_house_2 stage=surcharged sens=[S2]
+   S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+R6 강남(양도)+서초 2026-09-18 row=selling basis=headline type=multi_house_2 stage=surcharged sens=[]
+R6 강남(양도)+서초 2026-09-18 row=h2 basis=simplified type=multi_house_2 stage=surcharged sens=[S1,S2,S3]
+   S2 msg: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+E1 강남+서초 row=selling basis=headline type=multi_house_2 sens=[] codeMissing=false
+E1 강남+서초 row=h2 basis=simplified type=multi_house_2 sens=[S1,S2,S3] codeMissing=false
+E2 강남+코드없음 row=selling basis=headline type=multi_house_2 sens=[] codeMissing=false
+E2 강남+코드없음 row=h2 basis=simplified type=multi_house_2 sens=[S1,S2] codeMissing=true
+E3 코드없음(양도)+강남 row=selling basis=headline type=multi_house_2 sens=[] codeMissing=true
+E3 코드없음(양도)+강남 row=h2 basis=simplified type=multi_house_2 sens=[S1,S2,S3] codeMissing=false

@@ -1,0 +1,44 @@
+/** probe p12fix-02 — route anchor form()(계약가 500,000,000) 구성으로 MH-Q4 시료 ON/OFF 실측(V8) · 3주택 ON 짝(Q4-R3 반사실) */
+import { it } from "vitest";
+import { writeFileSync, appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "__tests__/zz-mhsr-plan-probe/p12fix-02.obs.txt";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+type Row = { id?: string; regionCode: string; officialPrice: string; acquisitionDate?: string };
+function form(selling: { regionCode: string; price: string; acquisitionDate?: string }, houses: Row[], top: Record<string, unknown> = {}) {
+  const c = { id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: { transferDate: "2021-06-01", contractTotalPrice: "500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: selling.acquisitionDate ?? "2015-01-01", regionCode: selling.regionCode, standardPriceAtTransfer: selling.price },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })), ...top } } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function judge(label: string, f: ReturnType<typeof form>) {
+  const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)) }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = ((await res.json()) as any).data;
+  const ex = d?.headline?.narrative.steps.find((s: { id: string }) => s.id === "exclusion");
+  appendFileSync(OUT, JSON.stringify({ label, status: res.status, type: d?.headline?.result.surchargeType, stage: d?.headline?.decisionStage,
+    reasons: d?.headline?.result.exclusionReasons.map((r: { detail: string }) => r.detail), exclusion: ex ? ex.sentences : "(없음)",
+    rateImpact: d?.rateImpact ? { applied: d.rateImpact.applied ?? null, keys: Object.keys(d.rateImpact) } : null,
+    rows: d?.rows?.houses.map((r: { houseId: string; result: { surchargeType: string }; sensitivity: { id: string }[] }) => `${r.houseId}:${r.result.surchargeType}:[${r.sensitivity.map((s) => s.id).join(",")}]`) }) + "\n");
+}
+it("p12fix-02", async () => {
+  writeFileSync(OUT, "");
+  const two = [{ id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2025-12-01" }];
+  const three = [{ id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2016-01-01" }, { id: "h2", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2017-01-01" }];
+  const s = { regionCode: GANGNAM, price: "900000000" };
+  await judge("Q4-R1 ON 일시적 2주택 2026-11-02", form(s, two, { transferDate: "2026-11-02", isOneHousehold: true }));
+  await judge("Q4-R2 OFF 일시적 2주택 2026-11-02", form(s, two, { transferDate: "2026-11-02", isOneHousehold: false }));
+  await judge("Q4-R3 OFF 3주택 2026-11-02", form(s, three, { transferDate: "2026-11-02", isOneHousehold: false }));
+  await judge("Q4-R3 짝 ON 3주택 2026-11-02", form(s, three, { transferDate: "2026-11-02", isOneHousehold: true }));
+  const twoG = [{ ...two[0], acquisitionOrigin: "general" }] as Row[];
+  await judge("Q4-R1g ON 일시적 2주택 · 행 취득 경위 general · 500,000,000", form(s, twoG, { transferDate: "2026-11-02", isOneHousehold: true }));
+  await judge("Q4-R2g OFF 같은 입력", form(s, twoG, { transferDate: "2026-11-02", isOneHousehold: false }));
+  await judge("Q4-R1g' ON 같은 입력 · 계약가 1,500,000,000", form(s, twoG, { transferDate: "2026-11-02", isOneHousehold: true, contractTotalPrice: "1500000000" }));
+}, 60000);

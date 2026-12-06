@@ -1,0 +1,168 @@
+residenceDefaults()={"residenceInputMode":"interval","residencePeriods":[{"moveInDate":"","moveOutDate":""}],"residencePeriodMonthsAsset":"0"}
+initial asset residence: mode=interval months="0" periods=[{"moveInDate":"","moveOutDate":""}] form.residencePeriodMonths="0"
+===== direct months="" =====
+asset.residenceInputMode=direct residencePeriodMonthsAsset="" residencePeriods=[] form.residencePeriodMonths="0"
+validate(all severities): []
+body.residencePeriodMonths=0 residenceIntervals=undefined temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"general"}}
+exemption: isExempt=false partial=false applied=[]
+  unmet=[]
+  pending=[]
+  undetermined=[{"id":"154-1-residence-deadline-unavailable","reason":"거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."},{"id":"154-1-4ho-rental-registration-unverified","reason":"조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 1세대1주택 판정 메뉴의 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다."}]
+  exemption.notices/keys=["judgment","judgmentBaseDate","houseCount"]
+headline: stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false
+  exclusionReasons=[]
+  warnings=[]
+  step regulated [조정대상지역] :: 양도일(2026-07-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria [지역기준] :: 소재지가 서울특별시라 지역기준이 적용됩니다. / 지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+  step count [2] :: 세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+  step exclusion [해당 없음] :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  step suspension [해당 없음] :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.
+  step conclusion* [2주택 중과(기본세율 +20%p)] :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+  rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+  notices=[]
+===== direct months="0" =====
+asset.residenceInputMode=direct residencePeriodMonthsAsset="0" residencePeriods=[] form.residencePeriodMonths="0"
+validate(all severities): []
+body.residencePeriodMonths=0 residenceIntervals=undefined temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"general"}}
+exemption: isExempt=false partial=false applied=[]
+  unmet=[]
+  pending=[]
+  undetermined=[{"id":"154-1-residence-deadline-unavailable","reason":"거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."},{"id":"154-1-4ho-rental-registration-unverified","reason":"조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 1세대1주택 판정 메뉴의 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다."}]
+  exemption.notices/keys=["judgment","judgmentBaseDate","houseCount"]
+headline: stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false
+  exclusionReasons=[]
+  warnings=[]
+  step regulated [조정대상지역] :: 양도일(2026-07-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria [지역기준] :: 소재지가 서울특별시라 지역기준이 적용됩니다. / 지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+  step count [2] :: 세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+  step exclusion [해당 없음] :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  step suspension [해당 없음] :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.
+  step conclusion* [2주택 중과(기본세율 +20%p)] :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+  rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+  notices=[]
+===== direct months="12" =====
+asset.residenceInputMode=direct residencePeriodMonthsAsset="12" residencePeriods=[] form.residencePeriodMonths="0"
+validate(all severities): []
+body.residencePeriodMonths=12 residenceIntervals=undefined temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"general"}}
+exemption: isExempt=false partial=false applied=[]
+  unmet=[]
+  pending=[]
+  undetermined=[{"id":"154-1-residence-deadline-unavailable","reason":"거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."},{"id":"154-1-4ho-rental-registration-unverified","reason":"조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 1세대1주택 판정 메뉴의 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다."}]
+  exemption.notices/keys=["judgment","judgmentBaseDate","houseCount"]
+headline: stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false
+  exclusionReasons=[]
+  warnings=[]
+  step regulated [조정대상지역] :: 양도일(2026-07-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria [지역기준] :: 소재지가 서울특별시라 지역기준이 적용됩니다. / 지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+  step count [2] :: 세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+  step exclusion [해당 없음] :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  step suspension [해당 없음] :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.
+  step conclusion* [2주택 중과(기본세율 +20%p)] :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+  rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+  notices=[]
+===== direct months="23" =====
+asset.residenceInputMode=direct residencePeriodMonthsAsset="23" residencePeriods=[] form.residencePeriodMonths="0"
+validate(all severities): []
+body.residencePeriodMonths=23 residenceIntervals=undefined temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"general"}}
+exemption: isExempt=false partial=false applied=[]
+  unmet=[]
+  pending=[]
+  undetermined=[{"id":"154-1-residence-deadline-unavailable","reason":"거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."},{"id":"154-1-4ho-rental-registration-unverified","reason":"조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 1세대1주택 판정 메뉴의 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다."}]
+  exemption.notices/keys=["judgment","judgmentBaseDate","houseCount"]
+headline: stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false
+  exclusionReasons=[]
+  warnings=[]
+  step regulated [조정대상지역] :: 양도일(2026-07-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria [지역기준] :: 소재지가 서울특별시라 지역기준이 적용됩니다. / 지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+  step count [2] :: 세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+  step exclusion [해당 없음] :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  step suspension [해당 없음] :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.
+  step conclusion* [2주택 중과(기본세율 +20%p)] :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+  rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+  notices=[]
+===== direct months="24" =====
+asset.residenceInputMode=direct residencePeriodMonthsAsset="24" residencePeriods=[] form.residencePeriodMonths="0"
+validate(all severities): []
+body.residencePeriodMonths=24 residenceIntervals=undefined temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"general"}}
+exemption: isExempt=true partial=false applied=["155-1-temporary-two-house"]
+  unmet=[]
+  pending=[]
+  undetermined=[]
+  exemption.notices/keys=["judgment","judgmentBaseDate","houseCount"]
+headline: stage=excluded type=none eff=2 applicable=false suspended=false
+  exclusionReasons=[{"type":"temporary_two_house","detail":"일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"}]
+  warnings=[]
+  step regulated [조정대상지역] :: 양도일(2026-07-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria [지역기준] :: 소재지가 서울특별시라 지역기준이 적용됩니다. / 지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+  step count [2] :: 세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+  step exclusion* [배제] :: 일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①). / 이 사유로 다주택 중과가 배제됩니다.
+  step conclusion [중과 없음] :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+  rateImpact={"surchargeType":"none","isSurchargeCase":false,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+  notices=[]
+===== interval 0 rows =====
+asset.residenceInputMode=interval residencePeriodMonthsAsset="0" residencePeriods=[] form.residencePeriodMonths="0"
+validate(all severities): []
+body.residencePeriodMonths=0 residenceIntervals=undefined temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"general"}}
+exemption: isExempt=false partial=false applied=[]
+  unmet=[]
+  pending=[]
+  undetermined=[{"id":"154-1-residence-deadline-unavailable","reason":"거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."},{"id":"154-1-4ho-rental-registration-unverified","reason":"조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 1세대1주택 판정 메뉴의 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다."}]
+  exemption.notices/keys=["judgment","judgmentBaseDate","houseCount"]
+headline: stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false
+  exclusionReasons=[]
+  warnings=[]
+  step regulated [조정대상지역] :: 양도일(2026-07-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria [지역기준] :: 소재지가 서울특별시라 지역기준이 적용됩니다. / 지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+  step count [2] :: 세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+  step exclusion [해당 없음] :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  step suspension [해당 없음] :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.
+  step conclusion* [2주택 중과(기본세율 +20%p)] :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+  rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+  notices=[]
+===== interval blank row =====
+asset.residenceInputMode=interval residencePeriodMonthsAsset="0" residencePeriods=[{"moveInDate":"","moveOutDate":""}] form.residencePeriodMonths="0"
+validate(all severities): ["[error] residencePeriods: 거주 구간 #1: 입주일을 입력하세요."]
+body.residencePeriodMonths=0 residenceIntervals=undefined temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"general"}}
+exemption: isExempt=false partial=false applied=[]
+  unmet=[]
+  pending=[]
+  undetermined=[{"id":"154-1-residence-deadline-unavailable","reason":"거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."},{"id":"154-1-4ho-rental-registration-unverified","reason":"조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 1세대1주택 판정 메뉴의 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다."}]
+  exemption.notices/keys=["judgment","judgmentBaseDate","houseCount"]
+headline: stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false
+  exclusionReasons=[]
+  warnings=[]
+  step regulated [조정대상지역] :: 양도일(2026-07-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria [지역기준] :: 소재지가 서울특별시라 지역기준이 적용됩니다. / 지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+  step count [2] :: 세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+  step exclusion [해당 없음] :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  step suspension [해당 없음] :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.
+  step conclusion* [2주택 중과(기본세율 +20%p)] :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+  rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+  notices=[]
+===== interval 24m =====
+asset.residenceInputMode=interval residencePeriodMonthsAsset="0" residencePeriods=[{"moveInDate":"2020-01-01","moveOutDate":"2021-12-31"}] form.residencePeriodMonths="0"
+validate(all severities): []
+body.residencePeriodMonths=24 residenceIntervals=[{"start":"2020-01-01","end":"2021-12-31"}] temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"general"}}
+exemption: isExempt=true partial=false applied=["155-1-temporary-two-house"]
+  unmet=[]
+  pending=[]
+  undetermined=[]
+  exemption.notices/keys=["judgment","judgmentBaseDate","houseCount"]
+headline: stage=excluded type=none eff=2 applicable=false suspended=false
+  exclusionReasons=[{"type":"temporary_two_house","detail":"일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"}]
+  warnings=[]
+  step regulated [조정대상지역] :: 양도일(2026-07-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria [지역기준] :: 소재지가 서울특별시라 지역기준이 적용됩니다. / 지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+  step count [2] :: 세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+  step exclusion* [배제] :: 일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①). / 이 사유로 다주택 중과가 배제됩니다.
+  step conclusion [중과 없음] :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+  rateImpact={"surchargeType":"none","isSurchargeCase":false,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+  notices=[]

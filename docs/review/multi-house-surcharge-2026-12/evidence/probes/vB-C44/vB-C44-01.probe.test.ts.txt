@@ -1,0 +1,80 @@
+/**
+ * vB-C44 probe — 부득이 사유(§167의10①3호) 「취득 당시 기준시가」 "0" 의 ⑧ ↔ ⑫ 정합 (중과 판정 메뉴 + 1주택 메뉴 형제).
+ */
+import { describe, it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { runJudgment, withToday } from "../calc/_one-house-pr6a-routes";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const TD = "2021-06-01";
+
+function mkForm(sellingExcl: Record<string, unknown> | undefined, rowExtra: Record<string, unknown>): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: [{ id: "sc", acquisitionDate: "2015-01-01", regionCode: SEOCHO, officialPrice: "500000000", ...rowExtra }],
+    },
+  } as unknown as RulingCase;
+  const f = buildCaseForm(c);
+  return (sellingExcl ? { ...f, sellingHouseExclusion: sellingExcl } : f) as OneHouseJudgmentFormData;
+}
+
+async function runSurcharge(f: OneHouseJudgmentFormData) {
+  const ve = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  return { status: res.status, ve, body, json };
+}
+
+const UNAV = { isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true };
+
+describe("vB-C44", () => {
+  for (const price of ["0", "00", "1", "200000000", undefined]) {
+    it(`selling price=${JSON.stringify(price)}`, async () => {
+      await withToday("2026-10-22", async () => {
+        const r = await runSurcharge(mkForm({ ...UNAV, acquisitionOfficialPrice: price }, {}));
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const sentPrice = (r.body as any).property?.houses?.map((h: any) => [h.id, h.acquisitionOfficialPrice]);
+        console.log(
+          `[SELLING price=${JSON.stringify(price)}] ⑧errors=${JSON.stringify(r.ve)} | ④houses.acqOP=${JSON.stringify(sentPrice)} | status=${r.status} | err=${JSON.stringify(r.json?.error)?.slice(0, 400)} | headline=${r.json?.data?.headline?.result?.surchargeType} excl=${JSON.stringify(r.json?.data?.headline?.result?.exclusionReasons?.map((e: { type: string }) => e.type))}`,
+        );
+      });
+    });
+    it(`roster price=${JSON.stringify(price)}`, async () => {
+      await withToday("2026-10-22", async () => {
+        const r = await runSurcharge(mkForm(undefined, { ...UNAV, acquisitionOfficialPrice: price }));
+        console.log(
+          `[ROSTER price=${JSON.stringify(price)}] ⑧errors=${JSON.stringify(r.ve)} | status=${r.status} | err=${JSON.stringify(r.json?.error)?.slice(0, 400)} | headline=${r.json?.data?.headline?.result?.surchargeType}`,
+        );
+      });
+    });
+    it(`one-house roster price=${JSON.stringify(price)}`, async () => {
+      await withToday("2026-10-22", async () => {
+        const r = await runJudgment(mkForm(undefined, { ...UNAV, acquisitionOfficialPrice: price }));
+        const v8 = r.ve.filter((x) => x.startsWith("error"));
+        console.log(
+          `[ONEHOUSE ROSTER price=${JSON.stringify(price)}] ⑧errors=${JSON.stringify(v8)} | status=${r.status} | err=${JSON.stringify(r.json?.error)?.slice(0, 400)}`,
+        );
+      });
+    });
+  }
+});

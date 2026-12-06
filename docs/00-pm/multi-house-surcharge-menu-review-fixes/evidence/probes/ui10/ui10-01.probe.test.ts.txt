@@ -1,0 +1,22 @@
+import { it } from "vitest";
+import { civilMonthsDeadline, transitionExemptionMonths } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
+import { deadlineEnd } from "@/lib/tax-engine/civil-period";
+import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
+import { SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes";
+import { meetsSurchargeSuspensionHolding } from "@/lib/tax-engine/tax-utils";
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+it("probe", () => {
+  const out: string[] = [];
+  for (const m of [4, 6]) {
+    const raw = civilMonthsDeadline(new Date(SURCHARGE_TRANSITION.DEADLINE), m);
+    const e = deadlineEnd(raw);
+    out.push(`months=${m} civil=${ymd(raw)} dow=${raw.getUTCDay()} end=${ymd(e.end)} extended=${e.extended} tableUncovered=${e.holidayTableUncovered}`);
+  }
+  for (const c of ["1168010100", "1165010100", "4113510100", "2635010100", "4131010100", "4122025621", "5115010100", "", undefined as unknown as string]) {
+    out.push(`code=${c} capital=${isCapitalAreaByRegionCode(c)} months=${transitionExemptionMonths(c)}`);
+  }
+  out.push(`holding 2025-01-01→2026-06-01 = ${meetsSurchargeSuspensionHolding(new Date("2025-01-01"), new Date("2026-06-01"))}`);
+  out.push(`holding 2024-06-01→2026-06-01 = ${meetsSurchargeSuspensionHolding(new Date("2024-06-01"), new Date("2026-06-01"))}`);
+  out.push(`holding 2024-06-02→2026-06-01 = ${meetsSurchargeSuspensionHolding(new Date("2024-06-02"), new Date("2026-06-01"))}`);
+  console.log(out.join("\n"));
+});

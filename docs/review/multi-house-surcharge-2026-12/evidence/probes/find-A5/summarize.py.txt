@@ -1,0 +1,16 @@
+import json,re,sys
+s=open(sys.argv[1]).read()
+blocks=re.split(r'\nPROBE ', "\n"+s)
+for b in blocks:
+    b=b.strip()
+    if not b: continue
+    if b.startswith("PROBE "): b=b[6:]
+    if b.startswith("{"):
+        try: d=json.loads(b)
+        except Exception: print("RAW", b[:300]); continue
+        print("==", d["label"])
+        print(" count", d["effectiveHouseCount"], "type", d["surchargeType"], "applicable", d["surchargeApplicable"], "stage", d["decisionStage"])
+        for r in d["exclusionReasons"] or []: print("  reason:", r["type"], "|", r["detail"])
+        for w in d["warnings"] or []: print("  warn:", w[:200])
+        for r in d["rows"] or []: print("  row", r["id"], r["stage"], r["type"], [x["type"] for x in r["reasons"]])
+    else: print(b[:500])

@@ -1,0 +1,100 @@
+/**
+ * vB-C11-01 — C11 재현(HEAD 3a1b20888): 양도 주택 2호 가목 「임대개시 당시 공시가격」 공백 · 등록일 공백
+ *   (1) 판정 메뉴 ⑧ 오류 수 · route 결론 · warnings
+ *   (2) 계산기 ⑧ 양도 주택 leaf(collectSellingHouseSurchargeIssues — 계산기 step1이 그대로 부름) 결과
+ *   (3) 같은 선언 객체에 명부 행 leaf(houseRentalTypeIssue)를 대면 무엇을 내는지
+ */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { collectSellingHouseSurchargeIssues } from "@/lib/calc/transfer-tax-validate-surcharge-axis";
+import { houseRentalTypeIssue } from "@/lib/calc/house-row-required-issues";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { RH_ANSWERED_NO } from "../calc/_helpers/phrp-154-10-answer";
+
+const OUT = "evidence/probes/vB-C11/vB-C11-01.observed.txt";
+const log = (...a: unknown[]) => fs.appendFileSync(OUT, a.map(String).join(" ") + "\n");
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function baseForm(td: string, ltr: Record<string, unknown>, stdAtTransfer: string): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f,
+    isOneHousehold: true,
+    transferDate: td,
+    contractTotalPrice: "500000000",
+    assets: [
+      {
+        ...f.assets[0],
+        assetKind: "housing",
+        acquisitionDate: "2014-01-01",
+        regionCode: GANGNAM,
+        standardPriceAtTransfer: stdAtTransfer,
+        residenceInputMode: "direct",
+        residencePeriods: [],
+        residencePeriodMonthsAsset: "0",
+        rentalHousingException: RH_ANSWERED_NO,
+      },
+    ],
+    houses: [
+      makeHouse("h1", { regionCode: GANGNAM, region: "capital", officialPrice: "900000000", acquisitionDate: "2012-01-01" }),
+      makeHouse("h2", { regionCode: SEOCHO, region: "capital", officialPrice: "900000000", acquisitionDate: "2013-01-01" }),
+    ],
+    presaleRights: [],
+    sellingHouseExclusion: { longTermRental: ltr },
+  } as unknown as OneHouseJudgmentFormData;
+}
+
+async function run(label: string, f: OneHouseJudgmentFormData) {
+  const e = validateAllSurchargeSteps(f).filter((x) => x.severity === "error").map((x) => `${x.field}: ${x.message}`);
+  const calc8 = collectSellingHouseSurchargeIssues(f as unknown as TransferFormData).map((x) => x.message);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const sell = (body.property.houses as Record<string, unknown>[]).find((h) => h.id === "selling");
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  const h = j?.data?.headline?.result;
+  log(
+    `[${label}] 메뉴⑧=${JSON.stringify(e)} | 계산기⑧ leaf=${JSON.stringify(calc8)} | body.selling.officialPrice=${sell?.officialPrice} rentalStartOfficialPrice=${sell?.rentalStartOfficialPrice} rentalRegisteredDate=${sell?.rentalRegisteredDate} | route=${res.status}` +
+      (h ? ` surchargeType=${h.surchargeType} excl=${JSON.stringify((h.exclusionReasons ?? []).map((x: { type: string }) => x.type))} warnings=${JSON.stringify(h.warnings ?? [])}` : ` err=${JSON.stringify(j?.error)}`),
+  );
+}
+
+const LTR_A = {
+  isLongTermRental: true,
+  isRegisteredRental: true,
+  rentalRegistrationDate: "2015-01-01",
+  rentalRegisteredDate: "2015-01-10",
+  businessRegistrationDate: "2015-01-05",
+  rentalStartDate: "2015-02-01",
+  rentalType: "A",
+  rentIncreaseUnder5Pct: true,
+};
+
+describe("vB-C11-01", () => {
+  it("재현", async () => {
+    fs.writeFileSync(OUT, "");
+    await run("2021 · A 공백 · 양도당시 5억", baseForm("2021-06-01", { ...LTR_A }, "500000000"));
+    await run("2021 · A 7억 · 양도당시 5억", baseForm("2021-06-01", { ...LTR_A, rentalStartOfficialPrice: "700000000" }, "500000000"));
+    await run("2021 · A 공백 · 양도당시 7억", baseForm("2021-06-01", { ...LTR_A }, "700000000"));
+    await run("2021 · A 5억 · 양도당시 7억", baseForm("2021-06-01", { ...LTR_A, rentalStartOfficialPrice: "500000000" }, "700000000"));
+    log(`[같은 선언에 명부 행 leaf] ${JSON.stringify(houseRentalTypeIssue({ ...LTR_A } as never))}`);
+    const reg = { ...LTR_A, rentalRegistrationDate: "2018-03-28", businessRegistrationDate: "2018-03-28", rentalStartDate: "2018-05-01", rentalStartOfficialPrice: "500000000" };
+    await run("2026-06 · A · 신청 3.28 · 등록일 공백", baseForm("2026-06-01", { ...reg, rentalRegisteredDate: undefined }, "500000000"));
+    await run("2026-06 · A · 신청 3.28 · 등록일 4.10", baseForm("2026-06-01", { ...reg, rentalRegisteredDate: "2018-04-10" }, "500000000"));
+    await run("2026-06 · A · 신청 3.28 · 등록일 3.28", baseForm("2026-06-01", { ...reg, rentalRegisteredDate: "2018-03-28" }, "500000000"));
+  });
+});

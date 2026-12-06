@@ -1,0 +1,135 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:96771) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > districts for 매탄동
+DISTRICTS [{"district":"광교택지개발지구","area":"경기도 수원시 영통구 광교택지 매탄동","appliesFrom":"2018-08-28","appliesTo":"2020-02-20"}]
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 3house(강남+매탄+서초) inDistrict=undefined
+[3house(강남+매탄+서초) d=undefined] validate errors: []
+[3house(강남+매탄+서초) d=undefined] warnings: []
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 3house(강남+매탄+서초) inDistrict=undefined
+[3house(강남+매탄+서초) d=undefined] body mt.inDesignatedDistrict= undefined
+[3house(강남+매탄+서초) d=undefined] headline type=multi_house_3plus effCount=3
+[3house(강남+매탄+서초) d=undefined] mt.regulated= {"isRegulated":true,"confidence":"medium","basis":"2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)","districtOnly":{"district":"광교택지개발지구","area":"경기도 수원시 영통구 광교택지 매탄동"}}
+[3house(강남+매탄+서초) d=undefined] mt.basis=simplified type=multi_house_3plus stage=surcharged isRegAtTransfer=true
+[3house(강남+매탄+서초) d=undefined] mt.sensitivity= []
+[3house(강남+매탄+서초) d=undefined] mt.result.warnings= []
+[3house(강남+매탄+서초) d=undefined] notices= []
+[3house(강남+매탄+서초) d=undefined] narrative.checks= []
+[3house(강남+매탄+서초) d=undefined] exemption.undetermined= []
+[3house(강남+매탄+서초) d=undefined] exemption.pending= []
+[3house(강남+매탄+서초) d=undefined] ④ text="○" aria=조정대상지역
+[3house(강남+매탄+서초) d=undefined] ⑤ text="3주택 이상 중과 (간이)이 주택을 양도 예정 주택으로 바꿔 판정"
+[3house(강남+매탄+서초) d=undefined] page 지구/매탄/광교 mentions= []
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 3house(강남+매탄+서초) inDistrict=false
+[3house(강남+매탄+서초) d=false] validate errors: []
+[3house(강남+매탄+서초) d=false] warnings: []
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 3house(강남+매탄+서초) inDistrict=false
+[3house(강남+매탄+서초) d=false] body mt.inDesignatedDistrict= false
+[3house(강남+매탄+서초) d=false] headline type=multi_house_3plus effCount=3
+[3house(강남+매탄+서초) d=false] mt.regulated= {"isRegulated":false,"confidence":"high","basis":"2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 밖(사용자 선언) — 지정 지구 외 지역"}
+[3house(강남+매탄+서초) d=false] mt.basis=simplified type=none stage=not_regulated isRegAtTransfer=false
+[3house(강남+매탄+서초) d=false] mt.sensitivity= []
+[3house(강남+매탄+서초) d=false] mt.result.warnings= []
+[3house(강남+매탄+서초) d=false] notices= []
+[3house(강남+매탄+서초) d=false] narrative.checks= []
+[3house(강남+매탄+서초) d=false] exemption.undetermined= []
+[3house(강남+매탄+서초) d=false] exemption.pending= []
+[3house(강남+매탄+서초) d=false] ④ text="×" aria=조정대상지역 아님
+[3house(강남+매탄+서초) d=false] ⑤ text="중과 없음 (간이)이 주택을 양도 예정 주택으로 바꿔 판정"
+[3house(강남+매탄+서초) d=false] page 지구/매탄/광교 mentions= []
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 3house(강남+매탄+서초) inDistrict=true
+[3house(강남+매탄+서초) d=true] validate errors: []
+[3house(강남+매탄+서초) d=true] warnings: []
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 3house(강남+매탄+서초) inDistrict=true
+[3house(강남+매탄+서초) d=true] body mt.inDesignatedDistrict= true
+[3house(강남+매탄+서초) d=true] headline type=multi_house_3plus effCount=3
+[3house(강남+매탄+서초) d=true] mt.regulated= {"isRegulated":true,"confidence":"high","basis":"2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 안(사용자 선언) 지정"}
+[3house(강남+매탄+서초) d=true] mt.basis=simplified type=multi_house_3plus stage=surcharged isRegAtTransfer=true
+[3house(강남+매탄+서초) d=true] mt.sensitivity= []
+[3house(강남+매탄+서초) d=true] mt.result.warnings= []
+[3house(강남+매탄+서초) d=true] notices= []
+[3house(강남+매탄+서초) d=true] narrative.checks= []
+[3house(강남+매탄+서초) d=true] exemption.undetermined= []
+[3house(강남+매탄+서초) d=true] exemption.pending= []
+[3house(강남+매탄+서초) d=true] ④ text="○" aria=조정대상지역
+[3house(강남+매탄+서초) d=true] ⑤ text="3주택 이상 중과 (간이)이 주택을 양도 예정 주택으로 바꿔 판정"
+[3house(강남+매탄+서초) d=true] page 지구/매탄/광교 mentions= []
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 2house(강남+매탄) inDistrict=undefined
+[2house(강남+매탄) d=undefined] validate errors: []
+[2house(강남+매탄) d=undefined] warnings: []
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 2house(강남+매탄) inDistrict=undefined
+[2house(강남+매탄) d=undefined] body mt.inDesignatedDistrict= undefined
+[2house(강남+매탄) d=undefined] headline type=multi_house_2 effCount=2
+[2house(강남+매탄) d=undefined] mt.regulated= {"isRegulated":true,"confidence":"medium","basis":"2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)","districtOnly":{"district":"광교택지개발지구","area":"경기도 수원시 영통구 광교택지 매탄동"}}
+[2house(강남+매탄) d=undefined] mt.basis=simplified type=multi_house_2 stage=surcharged isRegAtTransfer=true
+[2house(강남+매탄) d=undefined] mt.sensitivity= []
+[2house(강남+매탄) d=undefined] mt.result.warnings= []
+[2house(강남+매탄) d=undefined] notices= []
+[2house(강남+매탄) d=undefined] narrative.checks= []
+[2house(강남+매탄) d=undefined] exemption.undetermined= []
+[2house(강남+매탄) d=undefined] exemption.pending= []
+[2house(강남+매탄) d=undefined] ④ text="○" aria=조정대상지역
+[2house(강남+매탄) d=undefined] ⑤ text="2주택 중과 (간이)이 주택을 양도 예정 주택으로 바꿔 판정"
+[2house(강남+매탄) d=undefined] page 지구/매탄/광교 mentions= []
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 2house(강남+매탄) inDistrict=false
+[2house(강남+매탄) d=false] validate errors: []
+[2house(강남+매탄) d=false] warnings: []
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 2house(강남+매탄) inDistrict=false
+[2house(강남+매탄) d=false] body mt.inDesignatedDistrict= false
+[2house(강남+매탄) d=false] headline type=multi_house_2 effCount=2
+[2house(강남+매탄) d=false] mt.regulated= {"isRegulated":false,"confidence":"high","basis":"2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 밖(사용자 선언) — 지정 지구 외 지역"}
+[2house(강남+매탄) d=false] mt.basis=simplified type=none stage=not_regulated isRegAtTransfer=false
+[2house(강남+매탄) d=false] mt.sensitivity= []
+[2house(강남+매탄) d=false] mt.result.warnings= []
+[2house(강남+매탄) d=false] notices= []
+[2house(강남+매탄) d=false] narrative.checks= []
+[2house(강남+매탄) d=false] exemption.undetermined= []
+[2house(강남+매탄) d=false] exemption.pending= []
+[2house(강남+매탄) d=false] ④ text="×" aria=조정대상지역 아님
+[2house(강남+매탄) d=false] ⑤ text="중과 없음 (간이)이 주택을 양도 예정 주택으로 바꿔 판정"
+[2house(강남+매탄) d=false] page 지구/매탄/광교 mentions= []
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > districts for 매탄동 1ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 3house(강남+매탄+서초) inDistrict=undefined 70ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 3house(강남+매탄+서초) inDistrict=false 10ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 3house(강남+매탄+서초) inDistrict=true 9ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 2house(강남+매탄) inDistrict=undefined 8ms
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 2house(강남+매탄) inDistrict=true
+[2house(강남+매탄) d=true] validate errors: []
+[2house(강남+매탄) d=true] warnings: []
+
+stdout | __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 2house(강남+매탄) inDistrict=true
+[2house(강남+매탄) d=true] body mt.inDesignatedDistrict= true
+[2house(강남+매탄) d=true] headline type=multi_house_2 effCount=2
+[2house(강남+매탄) d=true] mt.regulated= {"isRegulated":true,"confidence":"high","basis":"2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 안(사용자 선언) 지정"}
+[2house(강남+매탄) d=true] mt.basis=simplified type=multi_house_2 stage=surcharged isRegAtTransfer=true
+[2house(강남+매탄) d=true] mt.sensitivity= []
+[2house(강남+매탄) d=true] mt.result.warnings= []
+[2house(강남+매탄) d=true] notices= []
+[2house(강남+매탄) d=true] narrative.checks= []
+[2house(강남+매탄) d=true] exemption.undetermined= []
+[2house(강남+매탄) d=true] exemption.pending= []
+[2house(강남+매탄) d=true] ④ text="○" aria=조정대상지역
+[2house(강남+매탄) d=true] ⑤ text="2주택 중과 (간이)이 주택을 양도 예정 주택으로 바꿔 판정"
+[2house(강남+매탄) d=true] page 지구/매탄/광교 mentions= []
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 2house(강남+매탄) inDistrict=false 11ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C20-02.probe.test.tsx > vA-C20-02 > 2house(강남+매탄) inDistrict=true 7ms
+
+ Test Files  1 passed (1)
+      Tests  7 passed (7)
+   Start at  15:42:08
+   Duration  4.40s (transform 2.57s, setup 38ms, import 3.83s, tests 118ms, environment 304ms)
+

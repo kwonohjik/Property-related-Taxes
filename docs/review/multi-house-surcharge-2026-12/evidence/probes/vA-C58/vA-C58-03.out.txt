@@ -1,0 +1,8 @@
+=== 현행 마크업 · axe 4.11.3
+violations: []
+incomplete: ["aria-prohibited-attr impact=serious n=7 first=<span aria-label=\"산입\" class=\"text-emerald-700 dark:text-emerald-400\">○</span> msg=[\"aria-label attribute is not well supported on a span with no valid role attribute.\"]"]
+passes: []
+=== 비교군(role=img) · axe 4.11.3
+violations: []
+incomplete: []
+passes: ["aria-prohibited-attr:7"]

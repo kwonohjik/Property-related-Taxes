@@ -1,0 +1,111 @@
+/**
+ * probe p03m-1 — P-03 계획서 병합 검증.
+ * (1) 토지 출자 원조합원 완공APT · 1세대 아님 · 준공일 비움 · 명부 2채 → ⑧·⑫ 통과 여부와 중과 판정(12의2 기산 fallback)
+ * (2) 같은 사실 · 준공일 2024-06-01 대조
+ * (3) 2년 경계 — meetsSurchargeSuspensionHolding(2023-03-05 / 2023-03-06 → 2025-03-04)
+ * (4) 화면 게이트 isMultiHouseSurchargeSuppressed(토지 취득일 vs 준공일)
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { runCalc, redevAptForm, houseRow, postTransfer } from "../calc/_helpers/redev-one-house-route";
+import { meetsSurchargeSuspensionHolding } from "@/lib/tax-engine/tax-utils";
+import { isMultiHouseSurchargeSuppressed } from "@/lib/calc/transfer-tax-api-helpers";
+
+const OUT =
+  "evidence/probes/p03m/p03m-1.out.txt";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
+});
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const LAND = {
+  acquisitionDate: "2010-03-01",
+  redevIsSuccessorMember: "no",
+  redevOriginalAssetType: "land",
+  redevApprovalDate: "2017-06-01",
+  redevActualAcquisitionPrice: "400000000",
+  redevSettlementAmount: "100000000",
+  residenceInputMode: "direct",
+  residencePeriods: [],
+  regionCode: GANGNAM,
+};
+
+function form(oneHousehold: boolean, completion: string) {
+  const houses = [
+    houseRow("h1", "2003-05-01", { region: "capital", regionCode: GANGNAM, officialPrice: "800000000", isApartment: true, acquisitionOrigin: "general" } as never),
+    houseRow("h2", "2004-05-01", { region: "capital", regionCode: SEOCHO, officialPrice: "700000000", isApartment: true, acquisitionOrigin: "general" } as never),
+  ];
+  return redevAptForm({
+    houses,
+    count: "3",
+    price: "1500000000",
+    assetOver: { ...LAND, redevCompletionDate: completion },
+    formOver: { residencePeriodMonths: "0", transferDate: "2025-03-04", filingDate: "2025-05-31", isRegulatedArea: true, isOneHousehold: oneHousehold } as never,
+  });
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function out(label: string, r: any) {
+  const res = r.result ?? {};
+  const ev = res.multiHouseSurchargeEvaluation ?? {};
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const houses = (r.body?.houses as any[]) ?? [];
+  appendFileSync(
+    OUT,
+    JSON.stringify({
+      label,
+      status: r.status,
+      issues: r.issues,
+      bodyIsOneHousehold: r.body?.isOneHousehold,
+      bodyCompletion: r.body?.redevelopment?.completionDate ?? null,
+      sellingRowAcq: houses.find((h) => h.id === "selling")?.acquisitionDate,
+      evalType: ev.surchargeType,
+      evalSuspended: ev.isSurchargeSuspended,
+      appliedRate: res.appliedRate,
+      totalTax: res.totalTax,
+      err: r.status !== 200 ? JSON.stringify(r.json).slice(0, 400) : undefined,
+    }) + "\n",
+  );
+}
+
+describe("p03m-1", () => {
+  it("1세대 아님 × 준공일 비움/있음", async () => {
+    writeFileSync(OUT, "");
+    out("N1 notOneHousehold · completion empty", await runCalc(form(false, "")));
+    out("N2 notOneHousehold · completion 2024-06-01", await runCalc(form(false, "2024-06-01")));
+    out("Y1 oneHousehold · completion empty", await runCalc(form(true, "")));
+    const base = await runCalc(form(false, "2024-06-01"));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = { ...base.body, houses: (base.body.houses as any[]).map((h) => (h.id === "selling" ? { ...h, acquisitionDate: "2024-06-01" } : h)) };
+    const r = await postTransfer(body);
+    out("N3 notOneHousehold · selling row = completion (direct)", { ...r, body, issues: "n/a" });
+  });
+  it("2년 경계·화면 게이트", () => {
+    const d = (s: string) => new Date(`${s}T00:00:00.000Z`);
+    appendFileSync(
+      OUT,
+      JSON.stringify({
+        label: "boundary",
+        start_2023_03_05: meetsSurchargeSuspensionHolding(d("2023-03-05"), d("2025-03-04")),
+        start_2023_03_06: meetsSurchargeSuspensionHolding(d("2023-03-06"), d("2025-03-04")),
+        gate_land_2010: isMultiHouseSurchargeSuppressed("2025-03-04", "2010-03-01"),
+        gate_completion_2024: isMultiHouseSurchargeSuppressed("2025-03-04", "2024-06-01"),
+        gate_completion_2023_03_05: isMultiHouseSurchargeSuppressed("2025-03-04", "2023-03-05"),
+        gate_completion_2023_03_06: isMultiHouseSurchargeSuppressed("2025-03-04", "2023-03-06"),
+      }) + "\n",
+    );
+  });
+});

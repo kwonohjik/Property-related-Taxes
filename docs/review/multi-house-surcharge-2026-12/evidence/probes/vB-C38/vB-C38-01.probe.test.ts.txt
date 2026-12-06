@@ -1,0 +1,76 @@
+/**
+ * probe vB-C38-01 — 중과 판정 route 응답 narrative 각 단계 basis 가 parseLawRef 로 풀리는지 실측.
+ */
+import { describe, it } from "vitest";
+import { writeFileSync, mkdirSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { parseLawRef, buildLawUrl } from "@/lib/utils/law-url";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/vB-C38";
+
+function form(td: string, sellingCode: string, otherCode: string): OneHouseJudgmentFormData {
+  const c = {
+    id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: td,
+      contractTotalPrice: "900000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: sellingCode, standardPriceAtTransfer: "500000000" },
+      houses: [{ id: "h2", acquisitionDate: "2015-01-01", regionCode: otherCode, officialPrice: "500000000" }],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+
+const CASES = [
+  { name: "S1 강남 양도·서초 보유 2021-06-01", td: "2021-06-01", sell: "1168010100", other: "1165010100" },
+  { name: "S2 강릉(51) 양도·강남 보유 2021-06-01", td: "2021-06-01", sell: "5115010100", other: "1168010100" },
+  { name: "S3 아산 양도·강남 보유 2021-06-01", td: "2021-06-01", sell: "4420010100", other: "1168010100" },
+  { name: "S4 강남 양도·서초 보유 2024-06-01(유예 창)", td: "2024-06-01", sell: "1168010100", other: "1165010100" },
+];
+
+describe("vB-C38-01", () => {
+  it("narrative basis 파싱 실측", async () => {
+    mkdirSync(OUT, { recursive: true });
+    const lines: string[] = [];
+    const dump: Record<string, unknown> = {};
+    for (const c of CASES) {
+      const r = await judge(form(c.td, c.sell, c.other));
+      lines.push(`## ${c.name} — status ${r.status}`);
+      const n = r.json?.data?.headline?.narrative;
+      if (!n) {
+        lines.push(`  narrative 없음: scope=${JSON.stringify(r.json?.data?.scope)} err=${JSON.stringify(r.json?.error)}`);
+        continue;
+      }
+      dump[c.name] = n;
+      lines.push(`  stage=${n.stage} conclusion=${r.json.data.headline.result.surchargeType}`);
+      for (const s of n.steps) {
+        for (const b of s.basis as string[]) {
+          lines.push(`  [${s.id}] basis=「${b}」 parseLawRef=${JSON.stringify(parseLawRef(b))} url=${buildLawUrl(b)}`);
+        }
+        if (s.basis.length === 0) lines.push(`  [${s.id}] basis=[]`);
+      }
+      lines.push(`  checks=${JSON.stringify(n.checks)}`);
+    }
+    writeFileSync(`${OUT}/vB-C38-01.observed.txt`, lines.join("\n") + "\n");
+    writeFileSync(`${OUT}/vB-C38-01.narratives.json`, JSON.stringify(dump, null, 2));
+    console.log(lines.join("\n"));
+  });
+});

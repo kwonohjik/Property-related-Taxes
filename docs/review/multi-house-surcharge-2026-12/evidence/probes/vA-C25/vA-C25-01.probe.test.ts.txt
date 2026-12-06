@@ -1,0 +1,140 @@
+/**
+ * probe vA-C25-01 — 주택+권리 세대의 중과 배제 근거 인용(재현 검증 전용 · 삭제 예정)
+ */
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vA-C25/vA-C25-01.observed.txt";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { sellingHouseExclusionVisible, sellingHouseTwoHouseExclusionVisible } from "@/lib/calc/house-count-inputs-scope";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const SONGPA = "1171010100";
+
+function form(top: Record<string, unknown>, selling: Record<string, unknown>, houses: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, ...selling },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(label: string, f: OneHouseJudgmentFormData) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const view = withDerivedHouseCount(f);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json?.data;
+  const h = d?.headline;
+  const exStep = h?.narrative?.steps?.find((s: { id: string }) => s.id === "exclusion");
+  appendFileSync(OUT,
+    `\n=== ${label} ===\n` +
+      JSON.stringify(
+        {
+          status: res.status,
+          error: json?.error,
+          validationErrors: errs,
+          derivedHouseholdHousingCount: view.householdHousingCount,
+          sellingHouseExclusionVisible: sellingHouseExclusionVisible(view),
+          sellingHouseTwoHouseExclusionVisible: sellingHouseTwoHouseExclusionVisible(view),
+          scope: d?.scope,
+          decisionStage: h?.decisionStage,
+          effectiveHouseCount: h?.result?.effectiveHouseCount,
+          countedRightCount: h?.result?.countedRightCount,
+          surchargeType: h?.result?.surchargeType,
+          surchargeApplicable: h?.result?.surchargeApplicable,
+          exclusionReasons: h?.result?.exclusionReasons,
+          warnings: h?.result?.warnings,
+          narrativeExclusionSentences: exStep?.sentences,
+          rights: d?.rows?.rights,
+        },
+        null,
+        2,
+      ),
+  );
+}
+
+const RIGHT_2021 = { id: "r1", type: "presale_right", acquisitionDate: "2021-03-01", region: "capital", regionCode: SEOCHO, rightValue: "500000000" };
+
+describe("vA-C25-01", () => {
+  it("P1 (가) 1주택+1분양권 · 양도 주택 양도 당시 기준시가 1억 · 2026-06-01", async () => {
+    await judge("P1 1+1 9호 2026-06-01", form({ transferDate: "2026-06-01", presaleRights: [RIGHT_2021] }, { standardPriceAtTransfer: "100000000" }, []));
+  });
+  it("P1b (가) 1주택+1분양권 · 1억 · 2021-06-01", async () => {
+    await judge("P1b 1+1 9호 2021-06-01", form({ transferDate: "2021-06-01", presaleRights: [RIGHT_2021] }, { standardPriceAtTransfer: "100000000" }, []));
+  });
+  it("P1c 대조: 2주택(권리 없음) · 1억 · 2021-06-01", async () => {
+    await judge(
+      "P1c 2주택 9호 2021-06-01",
+      form({ transferDate: "2021-06-01" }, { standardPriceAtTransfer: "100000000" }, [{ id: "sc", regionCode: SEOCHO, officialPrice: "500000000" }]),
+    );
+  });
+  it("P2 (나) 2주택+1분양권 · 다른 주택 어린이집 6년 사용 중 · 2021-06-01", async () => {
+    await judge(
+      "P2 2+1 other daycare",
+      form({ transferDate: "2021-06-01", presaleRights: [RIGHT_2021] }, { standardPriceAtTransfer: "500000000" }, [
+        { id: "sc", regionCode: SEOCHO, officialPrice: "500000000", isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true },
+      ]),
+    );
+  });
+  it("P2c 대조: 3주택(권리 없음) · 다른 두 주택 어린이집", async () => {
+    await judge(
+      "P2c 3주택 other daycare",
+      form({ transferDate: "2021-06-01" }, { standardPriceAtTransfer: "500000000" }, [
+        { id: "sc", regionCode: SEOCHO, officialPrice: "500000000", isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true },
+        { id: "sp", regionCode: SONGPA, officialPrice: "500000000", isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true },
+      ]),
+    );
+  });
+  it("P3 (나) 2주택+1분양권 · 양도 주택 어린이집 6년 사용 중 · 2021-06-01", async () => {
+    await judge(
+      "P3 2+1 selling daycare",
+      form(
+        {
+          transferDate: "2021-06-01",
+          presaleRights: [RIGHT_2021],
+          sellingHouseExclusion: { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true },
+        },
+        { standardPriceAtTransfer: "500000000" },
+        [{ id: "sc", regionCode: SEOCHO, officialPrice: "500000000" }],
+      ),
+    );
+  });
+  it("P4 (가) 1주택+1분양권 · 양도 주택 어린이집 6년 사용 중 · 2026-06-01 (섹션 노출 여부 함께 기록)", async () => {
+    await judge(
+      "P4 1+1 selling daycare",
+      form(
+        {
+          transferDate: "2026-06-01",
+          presaleRights: [RIGHT_2021],
+          sellingHouseExclusion: { isDayCareCenter: true, dayCareOperationYears: "6", dayCareInUse: true },
+        },
+        { standardPriceAtTransfer: "500000000" },
+        [],
+      ),
+    );
+  });
+  it("P4b 1주택+1분양권 · 섹션 토글 없이(초기값) 노출 여부", async () => {
+    await judge("P4b 1+1 no toggle", form({ transferDate: "2026-06-01", presaleRights: [RIGHT_2021] }, { standardPriceAtTransfer: "500000000" }, []));
+  });
+});

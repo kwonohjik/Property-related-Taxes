@@ -1,0 +1,8 @@
+(A) derived householdHousingCount = 1 presaleRights = 1
+(A) sellingHouseTwoHouseExclusionVisible(view) = false
+(A) body houses ids = ["selling"] presaleRights = ["r1"]
+(A1) 화면 본문 그대로: {"status":200,"scope":{"supported":true},"headline":{"type":"none","count":2,"reasons":["low_price_two_house | 양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)"],"warnings":[]},"rows":[{"id":"selling","basis":"headline","type":"none","count":2,"reasons":["low_price_two_house"]}],"simulation":{"withTotal":95491000,"withoutTotal":95491000,"diff":0}}
+(A2) 양도 행 isRedevelopmentZone=true 주입: {"status":200,"scope":{"supported":true},"headline":{"type":"multi_house_2","count":2,"reasons":[],"warnings":[]},"rows":[{"id":"selling","basis":"headline","type":"multi_house_2","count":2,"reasons":[]}],"simulation":{"withTotal":168465000,"withoutTotal":95491000,"diff":72974000}}
+(B undefined) zz payload isRedevelopmentZone = undefined · 표 ⑤ zz row = {"id":"zz","basis":"simplified","type":"none","count":2,"reasons":["low_price_two_house"]}
+(B false) zz payload isRedevelopmentZone = false · 표 ⑤ zz row = {"id":"zz","basis":"simplified","type":"none","count":2,"reasons":["low_price_two_house"]}
+(B true) zz payload isRedevelopmentZone = true · 표 ⑤ zz row = {"id":"zz","basis":"simplified","type":"multi_house_2","count":2,"reasons":[]}

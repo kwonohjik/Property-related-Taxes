@@ -1,0 +1,110 @@
+// P09M-01: MS-26 — 현재 ⑤ A·B / 계산기 route / (a) 지분 안분 모사 / ⑫ 침묵 stripping 실측 (계획서 작성용 throwaway)
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { buildJudgmentEngineInput, loadJudgmentRateMap } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { runSurchargeSimulation } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-simulation";
+import { applyRatio } from "@/lib/tax-engine/tax-utils";
+import { getOwnershipRatio, isFractionalOwnership } from "@/lib/calc/transfer-tax-api-asset-basics";
+import { judgmentOwnershipShareOn } from "@/lib/calc/judgment-ownership-share";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { runCalc } from "../calc/_one-house-pr3a-calc-route";
+import { appendFileSync, writeFileSync } from "node:fs";
+
+const OUT =
+  "evidence/probes/P09M/P09M-01.obs.jsonl";
+writeFileSync(OUT, "");
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(new Map());
+});
+const G = "1168010100";
+const ACQ = 500_000_000;
+const EXP = 10_000_000;
+function form(others: number, td: string, price: string, share: Record<string, unknown>) {
+  return buildCaseForm({
+    id: "s", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td, contractTotalPrice: price, isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: G, standardPriceAtTransfer: "500000000", ...share },
+      houses: Array.from({ length: others }, (_, i) => ({ id: `h${i + 1}`, regionCode: G, officialPrice: "500000000", acquisitionDate: "2015-01-01" })),
+    },
+  } as unknown as RulingCase);
+}
+const share = (pct: string) => ({ ownershipRemainderThirdParty: "yes", ownershipNumerator: pct, ownershipDenominator: "100" });
+async function routeSim(f: ReturnType<typeof form>, sim: Record<string, unknown>) {
+  const res = await POST(
+    new NextRequest("http://localhost/x", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: sim }),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  const s = j.data?.simulation;
+  return { status: res.status, simStatus: s?.status, A: s?.withSurcharge?.totalTax, B: s?.withoutSurcharge?.totalTax };
+}
+
+describe("P09M-01", () => {
+  for (const [label, others, td, price, sh] of [
+    ["S0-3house-sole", 2, "2021-06-01", "1000000000", { ownershipRemainderThirdParty: "", ownershipNumerator: "100", ownershipDenominator: "100" }],
+    ["S1-3house-50", 2, "2021-06-01", "1000000000", share("50")],
+    ["S3-3house-30", 2, "2021-06-01", "1000000000", share("30")],
+    ["S4-2house-50", 1, "2021-06-01", "1000000000", share("50")],
+    ["S5-1house-2000M-2023-50", 0, "2023-06-01", "2000000000", share("50")],
+    ["S6-3house-2023-suspended-50", 2, "2023-06-01", "1000000000", share("50")],
+  ] as const) {
+    it(label, async () => {
+      const f = form(others, td, price, sh as Record<string, unknown>);
+      const a0 = f.assets[0];
+      const on = judgmentOwnershipShareOn(a0);
+      const frac = isFractionalOwnership(a0);
+      const r = getOwnershipRatio(a0);
+      // 계산기(핸드오프)
+      const patch = toTransferFormPatch(f, undefined, undefined, "surcharge");
+      const tf = { ...createDefaultTransferFormData(), ...patch } as ReturnType<typeof createDefaultTransferFormData>;
+      tf.assets = tf.assets.map((a, i) => (i === 0 ? { ...a, fixedAcquisitionPrice: String(ACQ), directExpenses: String(EXP) } : a));
+      const c = await runCalc(tf);
+      // 현재 route
+      const now = await routeSim(f, { acquisitionPrice: ACQ, expenses: EXP });
+      // ⑫ 침묵 stripping — 모르는 키를 보내도 200, 결과 불변
+      const strip = await routeSim(f, { acquisitionPrice: ACQ, expenses: EXP, ownershipRatio: r });
+      // (a) 모사 — route ⑭에 넣을 변환
+      const parsed = propertySchema.parse(buildMultiHouseSurchargeApiBody(f).property);
+      const { engineInput, transferDate } = buildJudgmentEngineInput(parsed);
+      const rateMap = await loadJudgmentRateMap(transferDate, "probe");
+      const whole = engineInput.transferPrice;
+      const modeled =
+        on && frac
+          ? runSurchargeSimulation(
+              { ...engineInput, transferPrice: applyRatio(whole, r), totalPropertyTransferPrice: whole, ownershipRatio: r },
+              rateMap,
+              { acquisitionPrice: applyRatio(ACQ, r), expenses: applyRatio(EXP, r) },
+            )
+          : runSurchargeSimulation(engineInput, rateMap, { acquisitionPrice: ACQ, expenses: EXP });
+      const mA = modeled.status === "computed" ? modeled.withSurcharge.totalTax : null;
+      const mB = modeled.status === "computed" ? modeled.withoutSurcharge.totalTax : null;
+      appendFileSync(
+        OUT,
+        JSON.stringify({
+          label, on, frac, ratio: r,
+          calcStatus: c.status, calcTotal: c.totalTax, calcExempt: c.isExempt,
+          nowA: now.A, nowB: now.B, nowDiff: now.A - now.B,
+          stripStatus: strip.status, stripA: strip.A,
+          modeledA: mA, modeledB: mB, modeledDiff: mA !== null && mB !== null ? mA - mB : null,
+          modeledA_eq_calc: mA === c.totalTax,
+        }) + "\n",
+      );
+    });
+  }
+});

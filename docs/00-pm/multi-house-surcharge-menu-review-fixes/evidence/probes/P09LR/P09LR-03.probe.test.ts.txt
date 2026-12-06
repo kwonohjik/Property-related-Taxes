@@ -1,0 +1,13 @@
+// P09LR-03: MS-44 shortTermCompareEra 설계 점검 — §104⑦ 시행(2018.4.1.) 전 양도일에서 resolveShortTermRate(17·5개월) 값. throwaway.
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { resolveShortTermRate } from "@/lib/tax-engine/data/short-term-rate-history";
+it("P09LR-03", () => {
+  const rows: unknown[] = [];
+  for (const d of ["2013-06-01", "2017-06-01", "2018-03-31"])
+    for (const m of [5, 17]) {
+      const r = resolveShortTermRate(new Date(d), m, "housing_or_right", {});
+      rows.push({ d, m, rate: r?.rate ?? null, clause: r?.clause ?? null });
+    }
+  writeFileSync("evidence/probes/P09LR/P09LR-03.obs.jsonl", rows.map((r) => JSON.stringify(r)).join("\n"));
+});

@@ -1,0 +1,165 @@
+/**
+ * p05w-01 — MS-18 수정 뒤 값을 「올바른 게이트」로 직접 실측한다(강제 인자 아님).
+ *  게이트 = 직전 resolveSurchargeApplication 결과의 isSurchargeCase && !isSuspended && isMultiHouseLthdExclusionEra(양도일) — 시나리오 무관.
+ *  + MS-12 집합 훅(p05-12와 같은 근사 — 카드 행을 rawHouses에만 더함)과 함께 켠 조합도 잰다.
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/tax-engine/transfer-tax-surcharge-predicate", async (orig) => {
+  const a = await orig<typeof import("@/lib/tax-engine/transfer-tax-surcharge-predicate")>();
+  return {
+    ...a,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolveSurchargeApplication: (...args: any[]) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const r = (a.resolveSurchargeApplication as any)(...args);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (globalThis as any).__lastApp = r;
+      return r;
+    },
+  };
+});
+vi.mock("@/lib/tax-engine/transfer-tax/rental-housing-exception", async (orig) => {
+  const actual = await orig<typeof import("@/lib/tax-engine/transfer-tax/rental-housing-exception")>();
+  const { isMultiHouseLthdExclusionEra } = await import("@/lib/tax-engine/data/lthd-multi-house-exclusion-era");
+  return {
+    ...actual,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    calculateRentalHousingException: (...args: any[]) => {
+      const a = [...args];
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const G = globalThis as any;
+      if (G.__gate) {
+        const app = G.__lastApp;
+        a[14] = !!app && app.isSurchargeCase && !app.isSuspended && isMultiHouseLthdExclusionEra(a[10]);
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (actual.calculateRentalHousingException as any)(...a);
+    },
+  };
+});
+vi.mock("@/lib/tax-engine/transfer-tax-surcharge-house-set", async (orig) => {
+  const a = await orig<typeof import("@/lib/tax-engine/transfer-tax-surcharge-house-set")>();
+  const { rentalCardSurchargeRows: rows } = await import("@/lib/tax-engine/rental-card-surcharge-rows");
+  return {
+    ...a,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    assembleSurchargeHouseSet: (wi: any, pr: any, g: any) => {
+      const set = a.assembleSurchargeHouseSet(wi, pr, g);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const G = globalThis as any;
+      if (!G.__SIM) return set;
+      const rhe = wi.rentalHousingException;
+      const declaredA = rhe?.applyException === true && rhe.scenario === "A" && wi.isOneHousehold && !wi.isUnregistered && (rhe.rentalUnits?.length ?? 0) > 0;
+      if (!set) {
+        // 명부 없음 + 세대 주택 수 1 + ⑳ A 선언(불성립 아님) — 불성립 경로와 같은 이중 계상 규칙(주택 수 1 = 거주주택만 센 값)
+        if (!declaredA || (wi.houses ?? []).length > 0 || wi.householdHousingCount !== 1 || !G.__NOROSTER1) return set;
+        const code = wi.regionCode || undefined;
+        const selling = { id: "selling", acquisitionDate: wi.acquisitionDate, officialPrice: wi.sellingHouseStdPriceAtTransfer ?? wi.standardPriceAtTransfer ?? 0, region: "capital", regionCode: code, isInherited: false, isLongTermRental: false, isApartment: false, isOfficetel: false, isUnsoldHousing: false };
+        return { rawHouses: [selling, ...rows(rhe.rentalUnits, wi.transferDate)], fromTwoHouseDeeming: false };
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const has = (id: string) => set.rawHouses.some((h: any) => String(h.id).startsWith(id));
+      const units = wi.rentalHousingException?.applyException && wi.rentalHousingException.scenario === "A" ? wi.rentalHousingException.rentalUnits : undefined;
+      if (!units?.length || has("임대주택 ")) return set;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if (has("no-roster-rental-")) return { ...set, rawHouses: [...set.rawHouses.filter((h: any) => !String(h.id).startsWith("no-roster-rental-")), ...rows(units, wi.transferDate)] };
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      if ((wi.houses ?? []).some((h: any) => h.isLongTermRental)) return set;
+      return { ...set, rawHouses: [...set.rawHouses, ...rows(units, wi.transferDate)] };
+    },
+  };
+});
+vi.mock("@/lib/tax-engine/transfer-tax-rental-residence-composition", async (orig) => {
+  const a = await orig<typeof import("@/lib/tax-engine/transfer-tax-rental-residence-composition")>();
+  return {
+    ...a,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolveRentalResidenceComposition: (input: any, pr: any, g: any) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const G = globalThis as any;
+      if (G.__COMP1 && (input.houses ?? []).length === 0 && input.householdHousingCount === 1 && (input.rentalHousingException?.rentalUnits?.length ?? 0) > 0)
+        return { status: "met", via: "sole" };
+      return a.resolveRentalResidenceComposition(input, pr, g);
+    },
+  };
+});
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm } from "../calc/one-house-rulings/harness";
+import { withToday, mkCase, runCalc, handoff } from "../calc/one-house-pr6b/_helpers";
+
+const OUT =
+  "evidence/probes/p05w/p05w-04.out.txt";
+const log = (label: string, o: unknown) => fs.appendFileSync(OUT, `### ${label}\n${JSON.stringify(o)}\n`);
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(
+    async (_t, date) => loadFallbackTransferRates(date as Date) as Awaited<ReturnType<typeof preloadTaxRates>>,
+  );
+});
+
+const unitX = (id: string, months: string, code: string) => ({
+  unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01",
+  rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: code,
+  standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false,
+  rentalMonths: months, requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false,
+});
+const ROSTER = [
+  { id: "r1", region: "capital", regionCode: "1165010100", officialPrice: "300000000", acquisitionDate: "2019-02-01", acquisitionOrigin: "general", isLongTermRental: true },
+  { id: "r2", region: "capital", regionCode: "1171010100", officialPrice: "300000000", acquisitionDate: "2019-02-01", acquisitionOrigin: "general", isLongTermRental: true },
+];
+
+describe("p05w-04", () => {
+  const cases: [string, string, string, string, boolean][] = [
+    ["K1 2020-08-03 취득2015 카드만", "2020-08-03", "2015-01-01", "17", false],
+    ["K2 2021-06-01 취득2015 카드만", "2021-06-01", "2015-01-01", "27", false],
+    ["K3 2026-07-01 취득2015 카드만", "2026-07-01", "2015-01-01", "88", false],
+  ];
+  for (const [name, td, acq, months, roster] of cases) {
+    for (const mode of ["gate+set+noroster1+comp1"] as const) {
+      it(`${name} ${mode}`, async () => {
+        const c = mkCase("2026-12-06", {
+          isOneHousehold: true, transferDate: td, contractTotalPrice: "1500000000",
+          asset: { assetKind: "housing", acquisitionDate: acq, regionCode: "1168010100", standardPriceAtTransfer: "1000000000", residenceInputMode: "direct", residencePeriodMonthsAsset: "60",
+            rentalHousingException: { applyException: true, scenario: "A", rentalUnits: [unitX("u1", months, "1165010100"), unitX("u2", months, "1171010100")] } },
+          houses: roster ? ROSTER : [],
+        });
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const G = globalThis as any;
+                G.__SIM = mode === "gate+set+noroster1+comp1";
+        G.__NOROSTER1 = G.__SIM;
+        G.__COMP1 = mode !== "now";
+        G.__gate = mode === "gate+set+noroster1+comp1";
+        await withToday(c.today, async () => {
+          const f = buildCaseForm(c);
+          const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500000000, expenses: 0 } }) }));
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const d = ((await res.json()) as any).data;
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const side = (x: any) => x && { lthd: x.longTermHoldingDeduction, taxBase: x.taxBase, rate: x.appliedRate, sRate: x.surchargeRate, calc: x.calculatedTax, total: x.totalTax };
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const t = handoff(f) as any;
+          t.assets = t.assets.map((a: Record<string, unknown>) => ({ ...a, acquisitionCause: "purchase", fixedAcquisitionPrice: "500000000", expenses: "0" }));
+          const r = await runCalc(t);
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          const rr = r.result as any;
+          log(`${name} ${mode}`, {
+            headline: [d?.headline?.result?.effectiveHouseCount, d?.headline?.result?.surchargeType, d?.headline?.decisionStage, d?.headline?.result?.rateSurchargeStatutoryExcluded],
+            lthdExcludedCard: d?.rateImpact?.lthdExcluded, addon: d?.rateImpact?.addonRate,
+            simA: side(d?.simulation?.withSurcharge), simB: side(d?.simulation?.withoutSurcharge), diff: d?.simulation?.difference,
+            calcHhc: t.householdHousingCount, calcHouses: (t.houses ?? []).length, calc: { ex: rr?.multiHouseSurchargeEvaluation?.exclusionReasons?.map((e: { type: string }) => e.type), cnt: rr?.multiHouseSurchargeEvaluation?.effectiveHouseCount, sType: rr?.multiHouseSurchargeEvaluation?.surchargeType, lthd: rr?.longTermHoldingDeduction, rate: rr?.appliedRate, total: rr?.totalTax, isExempt: rr?.isExempt, taxable: rr?.taxableGain ?? rr?.transferGainTaxable, gain: rr?.transferGain, warnN: (rr?.warnings ?? []).length, warnRental: (rr?.warnings ?? []).filter((w: string) => /155⑳|임대/.test(w)).map((w: string) => w.slice(0, 90)), lthdNotice: (rr?.steps ?? []).some((s: { label?: string }) => s.label === "장기보유특별공제 배제 — 다주택 중과") },
+          });
+        });
+        G.__gate = false; G.__SIM = false;
+      });
+    }
+  }
+});

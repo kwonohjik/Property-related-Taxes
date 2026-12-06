@@ -1,0 +1,30 @@
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |node-isolated| __tests__/zz-mhsr-probe/vA-C64-02.probe.test.ts > vA-C64 sanity > 미래 양도일 → 고지 1건
+AssertionError: expected [] to deeply equal [ Array(1) ]
+
+- Expected
++ Received
+
+- [
+-   "양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다",
+- ]
++ []
+
+ ❯ __tests__/zz-mhsr-probe/vA-C64-02.probe.test.ts:35:41
+     33| describe("vA-C64 sanity", () => {
+     34|   it("미래 양도일 → 고지 1건", async () => {
+     35|     expect(await notices("2027-01-15")).toEqual(["양도일이 오늘보다 뒤입니다 — 조정대…
+       |                                         ^
+     36|   });
+     37|   it("과거 양도일 → 고지 없음", async () => {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  16:25:33
+   Duration  3.85s (transform 2.56s, setup 0ms, import 3.69s, tests 41ms, environment 0ms)
+

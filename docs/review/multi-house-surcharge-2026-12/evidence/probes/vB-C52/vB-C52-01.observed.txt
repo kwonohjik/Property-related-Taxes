@@ -1,0 +1,25 @@
+[P1] pre errors []
+[P1] cleared ["거주기간","양도 주택의 그 밖의 입력","예상 양도가액","1세대1주택 특례 입력"]
+[P1-ctl] cleared(토글 없음) ["거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[P1c] cleared(취득 당시 토글만) ["거주기간","양도 주택의 그 밖의 입력","예상 양도가액","1세대1주택 특례 입력"]
+[P2] pre errors []
+[P2] cleared ["미분양주택 여부","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[P3-separate] pre errors []
+[P3-separate] table row h2 {"basis":"simplified","type":"none","count":3,"reasons":["inherited_house_5years"],"stage":"excluded"}
+[P3-separate] cleared ["상속 주택 세부(공동상속·피상속인 세대 등 1세대1주택 판정 칸)","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[P3-separate] asset.decedentSameHouseholdBeforeInheritance after swap false
+[P3-same] pre errors []
+[P3-same] table row h2 {"basis":"simplified","type":"multi_house_3plus","count":3,"reasons":[],"stage":"surcharged"}
+[P3-same] cleared ["거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[P3-same] asset.decedentSameHouseholdBeforeInheritance after swap true
+[P3-unknown] pre errors []
+[P3-unknown] table row h2 {"basis":"simplified","type":"multi_house_3plus","count":3,"reasons":[],"stage":"surcharged"}
+[P3-unknown] cleared ["상속 주택 세부(공동상속·피상속인 세대 등 1세대1주택 판정 칸)","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[P3-unknown] asset.decedentSameHouseholdBeforeInheritance after swap false
+[P4-minority] pre errors []
+[P4-minority] headline {"basis":"headline","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged"}
+[P4-minority] cleared ["상속 주택 세부(공동상속·피상속인 세대 등 1세대1주택 판정 칸)","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[P4-largest] pre errors []
+[P4-largest] headline {"basis":"headline","type":"multi_house_3plus","count":3,"reasons":[],"stage":"surcharged"}
+[P4-largest] cleared ["상속 주택 세부(공동상속·피상속인 세대 등 1세대1주택 판정 칸)","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[P5] cleared ["주소 조회 표시","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]

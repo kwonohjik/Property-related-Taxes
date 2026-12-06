@@ -1,0 +1,46 @@
+/** find-A7-07 — 가액기준·조정대상지역 양도 주택의 M1 값(2.5억 ↔ 3.5억)이 headline 결론을 가르는가(A7-06 조회값의 영향 범위). */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { classifyRegionCriteriaByCode } from "@/lib/tax-engine/multi-house-surcharge-count";
+import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { RH_ANSWERED_NO } from "../calc/_helpers/phrp-154-10-answer";
+
+const OUT = "evidence/probes/find-A7/find-A7-07.out.txt";
+const log = (...a: unknown[]) => fs.appendFileSync(OUT, a.map(String).join(" ") + "\n");
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+describe("find-A7-07", () => {
+  it("M1 값 민감도", async () => {
+    fs.writeFileSync(OUT, "");
+    const cands = ["4311310100", "4311310200", "4311110100", "4311210100", "4413310100", "4413110100"];
+    const code = cands.find((c) => classifyRegionCriteriaByCode(c) === "VALUE" && isRegulatedByBjdCode(c, "2021-06-01").isRegulated);
+    log(`selected code=${code} criteria=${code && classifyRegionCriteriaByCode(code)}`);
+    if (!code) return;
+    for (const price of ["250000000", "350000000"]) {
+      const f0 = createInitialOneHouseJudgmentForm();
+      const f = {
+        ...f0, isOneHousehold: true, transferDate: "2021-06-01", contractTotalPrice: "400000000",
+        assets: [{ ...f0.assets[0], assetKind: "housing", acquisitionDate: "2014-01-01", regionCode: code, standardPriceAtTransfer: price,
+          residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", rentalHousingException: RH_ANSWERED_NO }],
+        houses: [
+          makeHouse("h1", { regionCode: GANGNAM, region: "capital", officialPrice: "900000000", acquisitionDate: "2012-01-01" }),
+          makeHouse("h2", { regionCode: SEOCHO, region: "capital", officialPrice: "900000000", acquisitionDate: "2013-01-01" }),
+        ],
+        presaleRights: [],
+      } as OneHouseJudgmentFormData;
+      const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+        method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+      }));
+      const j = await res.json();
+      const h = j?.data?.headline?.result;
+      log(`[M1=${price}] status=${res.status} type=${h?.surchargeType} applicable=${h?.surchargeApplicable} count=${h?.effectiveHouseCount} excl=${JSON.stringify((h?.exclusionReasons ?? []).map((x: { type: string }) => x.type))}`);
+    }
+  });
+});

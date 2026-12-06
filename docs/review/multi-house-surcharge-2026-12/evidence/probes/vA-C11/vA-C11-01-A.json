@@ -1,0 +1,98 @@
+{
+  "a0 no-ltr sell5": {
+    "errs": [],
+    "status": 200,
+    "surchargeType": "multi_house_3plus",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [],
+    "warnings": [],
+    "notices": [],
+    "sentSelling": {
+      "officialPrice": 500000000
+    }
+  },
+  "a1 blank sell5": {
+    "errs": [],
+    "status": 200,
+    "surchargeType": "none",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [
+      "long_term_rental_house"
+    ],
+    "warnings": [],
+    "notices": [],
+    "sentSelling": {
+      "officialPrice": 500000000,
+      "rentalType": "A",
+      "rentalRegistrationDate": "2015-01-15",
+      "rentalRegisteredDate": "2015-01-15"
+    }
+  },
+  "a2 start7 sell5": {
+    "errs": [],
+    "status": 200,
+    "surchargeType": "multi_house_3plus",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [],
+    "warnings": [],
+    "notices": [],
+    "sentSelling": {
+      "officialPrice": 500000000,
+      "rentalType": "A",
+      "rentalStartOfficialPrice": 700000000,
+      "rentalRegistrationDate": "2015-01-15",
+      "rentalRegisteredDate": "2015-01-15"
+    }
+  },
+  "a3 blank sell7": {
+    "errs": [],
+    "status": 200,
+    "surchargeType": "multi_house_3plus",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [],
+    "warnings": [],
+    "notices": [],
+    "sentSelling": {
+      "officialPrice": 700000000,
+      "rentalType": "A",
+      "rentalRegistrationDate": "2015-01-15",
+      "rentalRegisteredDate": "2015-01-15"
+    }
+  },
+  "a4 start5 sell7": {
+    "errs": [],
+    "status": 200,
+    "surchargeType": "none",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [
+      "long_term_rental_house"
+    ],
+    "warnings": [],
+    "notices": [],
+    "sentSelling": {
+      "officialPrice": 700000000,
+      "rentalType": "A",
+      "rentalStartOfficialPrice": 500000000,
+      "rentalRegistrationDate": "2015-01-15",
+      "rentalRegisteredDate": "2015-01-15"
+    }
+  },
+  "a5 roster-row blank (no selling ltr)": {
+    "errs": [
+      "houses.0.rentalStartOfficialPrice | 보유 주택 1: 임대개시 당시 공시가격을 입력하세요."
+    ],
+    "status": 400,
+    "err": {
+      "code": "INVALID_INPUT",
+      "message": "입력값이 올바르지 않습니다",
+      "fieldErrors": {
+        "property.houses.1.rentalStartOfficialPrice": [
+          "장기임대 A유형: 임대개시 당시 공시가격이(가) 필요합니다 (소득세법 시행령 §167의3①2호)"
+        ]
+      }
+    },
+    "sentSelling": {
+      "officialPrice": 500000000
+    }
+  }
+}

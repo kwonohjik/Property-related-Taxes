@@ -1,0 +1,4 @@
+[06] before {"acquisitionPrice":"300000000","expenses":"10000000"}
+[06] after swap simulationInput {"acquisitionPrice":"300000000","expenses":"10000000"}
+[06] after swap selling acquisitionDate 2010-01-01 | cleared ["거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[06] surcharge.result after null

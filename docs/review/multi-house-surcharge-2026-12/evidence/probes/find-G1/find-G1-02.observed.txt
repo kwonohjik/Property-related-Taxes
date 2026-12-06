@@ -1,0 +1,259 @@
+===== Q2-decl house_only =====
+validationErrors: []
+body.temporaryTwoHouse=undefined householdHousingCount=1 residence=0 mergedHouseholdFirstHouse={"kind":"house_only"} isFirst=true
+exemption: isExempt=true applied=[] unmet=[] undetermined=["154-5-final-one-house-restart-unverified"]
+stage=excluded type=none eff=2 applicable=false suspended=false basis=-
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+excludedHouses=[]
+warnings=[]
+  exclusion* — 배제 :: 혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다. basis=[]
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다. basis=[]
+  checks=[]
+  row selling: type=none applicable=false reasons=["marriage_merge:로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"] confirm=[]
+notices=[]
+===== Q2-decl succeeded_right =====
+validationErrors: []
+body.temporaryTwoHouse=undefined householdHousingCount=1 residence=0 mergedHouseholdFirstHouse={"kind":"succeeded_right","ownedBeforeRight":true} isFirst=true
+exemption: isExempt=true applied=[] unmet=[] undetermined=["154-5-final-one-house-restart-unverified"]
+stage=excluded type=none eff=2 applicable=false suspended=false basis=-
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+excludedHouses=[]
+warnings=[]
+  exclusion* — 배제 :: 혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다. basis=[]
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다. basis=[]
+  checks=[]
+  row selling: type=none applicable=false reasons=["marriage_merge:로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"] confirm=[]
+notices=[]
+===== Q2-decl initial_right =====
+validationErrors: []
+body.temporaryTwoHouse=undefined householdHousingCount=1 residence=0 mergedHouseholdFirstHouse={"kind":"initial_right","acquiredAfterApproval":false,"residedOneYear":false} isFirst=true
+exemption: isExempt=false applied=[] unmet=["89-2-exclusion-unmet:입주권의 기존주택(2015.1.1. 취득)보다 양도 주택(2015.1.1. 취득)을 나중에(또는 같은 날) 취득했습니다 — §155① 일시적 2주택은 먼저 취득한 종전 주택을 양도하는 경우만 받습니다."] undetermined=[]
+stage=excluded type=none eff=2 applicable=false suspended=false basis=-
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+excludedHouses=[]
+warnings=[]
+  exclusion* — 배제 :: 혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다. basis=[]
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다. basis=[]
+  checks=[]
+  row selling: type=none applicable=false reasons=["marriage_merge:로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"] confirm=[]
+notices=[]
+===== Q2-decl none =====
+validationErrors: []
+body.temporaryTwoHouse=undefined householdHousingCount=1 residence=0 mergedHouseholdFirstHouse={"kind":"none"} isFirst=true
+exemption: isExempt=false applied=[] unmet=["89-2-exclusion-unmet:입주권의 기존주택(2015.1.1. 취득)보다 양도 주택(2015.1.1. 취득)을 나중에(또는 같은 날) 취득했습니다 — §155① 일시적 2주택은 먼저 취득한 종전 주택을 양도하는 경우만 받습니다."] undetermined=[]
+stage=excluded type=none eff=2 applicable=false suspended=false basis=-
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+excludedHouses=[]
+warnings=[]
+  exclusion* — 배제 :: 혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다. basis=[]
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다. basis=[]
+  checks=[]
+  row selling: type=none applicable=false reasons=["marriage_merge:로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"] confirm=[]
+notices=[]
+===== Q2-decl blank =====
+validationErrors: []
+body.temporaryTwoHouse=undefined householdHousingCount=1 residence=0 mergedHouseholdFirstHouse=undefined isFirst=true
+exemption: isExempt=false applied=[] unmet=["89-2-exclusion-unmet:입주권의 기존주택(2015.1.1. 취득)보다 양도 주택(2015.1.1. 취득)을 나중에(또는 같은 날) 취득했습니다 — §155① 일시적 2주택은 먼저 취득한 종전 주택을 양도하는 경우만 받습니다."] undetermined=["89-2-merged-household-composition-undeclared"]
+stage=excluded type=none eff=2 applicable=false suspended=false basis=-
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+excludedHouses=[]
+warnings=[]
+  exclusion* — 배제 :: 혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다. basis=[]
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다. basis=[]
+  checks=[]
+  row selling: type=none applicable=false reasons=["marriage_merge:로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"] confirm=[]
+notices=[]
+===== P1 1yr unmet 2022-03-02 =====
+validationErrors: ["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2020-06-01","newAcquisitionDate":"2021-03-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=2 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=[]
+stage=excluded type=none eff=2 applicable=false suspended=false basis=-
+exclusionReasons=[{"type":"temporary_two_house","detail":"일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"}]
+excludedHouses=[]
+warnings=["2023.2.28. 전 양도분에 쓰는 옛 중과 배제 조항(구 소득세법 시행령 §167의10①8호, 일시적 2주택)에는 신규 주택의 취득 경위에 따른 갈래 분리를 적용하지 않았습니다 — 옛 8호에도 순차 법리가 적용되는지 확인하지 못했습니다(확인 필요)."]
+  exclusion* — 배제 :: 일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다. / 판정에 쓰지 못한 사실은 「확인 필요」에 적었습니다. basis=[]
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다. basis=[]
+  checks=["2023.2.28. 전 양도분에 쓰는 옛 중과 배제 조항(구 소득세법 시행령 §167의10①8호, 일시적 2주택)에는 신규 주택의 취득 경위에 따른 갈래 분리를 적용하지 않았습니다 — 옛 8호에도 순차 법리가 적용되는지 확인하지 못했습니다(확인 필요)."]
+  row selling: type=none applicable=false reasons=["temporary_two_house:택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"] confirm=[]
+  row nw: type=multi_house_2 applicable=true reasons=[] confirm=[{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+notices=[]
+===== P2 reg->reg 1yr exceeded 2022-03-02 =====
+validationErrors: ["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2015-01-01","newAcquisitionDate":"2020-06-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=2 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=[]
+stage=excluded type=none eff=2 applicable=false suspended=false basis=-
+exclusionReasons=[{"type":"temporary_two_house","detail":"일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"}]
+excludedHouses=[]
+warnings=["2023.2.28. 전 양도분에 쓰는 옛 중과 배제 조항(구 소득세법 시행령 §167의10①8호, 일시적 2주택)에는 신규 주택의 취득 경위에 따른 갈래 분리를 적용하지 않았습니다 — 옛 8호에도 순차 법리가 적용되는지 확인하지 못했습니다(확인 필요)."]
+  exclusion* — 배제 :: 일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다. / 판정에 쓰지 못한 사실은 「확인 필요」에 적었습니다. basis=[]
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다. basis=[]
+  checks=["2023.2.28. 전 양도분에 쓰는 옛 중과 배제 조항(구 소득세법 시행령 §167의10①8호, 일시적 2주택)에는 신규 주택의 취득 경위에 따른 갈래 분리를 적용하지 않았습니다 — 옛 8호에도 순차 법리가 적용되는지 확인하지 못했습니다(확인 필요)."]
+  row selling: type=none applicable=false reasons=["temporary_two_house:택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"] confirm=[]
+  row nw: type=multi_house_2 applicable=true reasons=[] confirm=[{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+notices=[]
+===== P3 actual 3 (low price) 2022-03-02 =====
+validationErrors: ["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2015-01-01","newAcquisitionDate":"2021-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=3 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=[] undetermined=[]
+stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false basis=-
+exclusionReasons=[]
+excludedHouses=[{"houseId":"lp","reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 100,000,000 (300,000,000 이하)"}]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다. basis=[]
+  conclusion* — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다. basis=["소득세법 §104 ⑦"]
+  checks=[]
+  row selling: type=multi_house_2 applicable=true reasons=[] confirm=[]
+  row nw: type=multi_house_2 applicable=true reasons=[] confirm=[{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+  row lp: type=none applicable=false reasons=[] confirm=[]
+notices=[]
+===== P4 2023-02-27 =====
+validationErrors: ["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2021-06-01","newAcquisitionDate":"2022-06-02","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=2 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=[]
+stage=excluded type=none eff=2 applicable=false suspended=false basis=-
+exclusionReasons=[{"type":"temporary_two_house","detail":"일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"}]
+excludedHouses=[]
+warnings=["2023.2.28. 전 양도분에 쓰는 옛 중과 배제 조항(구 소득세법 시행령 §167의10①8호, 일시적 2주택)에는 신규 주택의 취득 경위에 따른 갈래 분리를 적용하지 않았습니다 — 옛 8호에도 순차 법리가 적용되는지 확인하지 못했습니다(확인 필요)."]
+  exclusion* — 배제 :: 일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다. / 판정에 쓰지 못한 사실은 「확인 필요」에 적었습니다. basis=[]
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다. basis=[]
+  checks=["2023.2.28. 전 양도분에 쓰는 옛 중과 배제 조항(구 소득세법 시행령 §167의10①8호, 일시적 2주택)에는 신규 주택의 취득 경위에 따른 갈래 분리를 적용하지 않았습니다 — 옛 8호에도 순차 법리가 적용되는지 확인하지 못했습니다(확인 필요)."]
+  row selling: type=none applicable=false reasons=["temporary_two_house:택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"] confirm=[]
+  row nw: type=multi_house_2 applicable=true reasons=[] confirm=[{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+notices=[]
+===== P4 2023-02-28 =====
+validationErrors: ["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2021-06-01","newAcquisitionDate":"2022-06-02","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=2 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=[]
+stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false basis=-
+exclusionReasons=[]
+excludedHouses=[]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다. basis=[]
+  suspension — 해당 없음 :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다. basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  conclusion* — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다. basis=["소득세법 §104 ⑦"]
+  checks=[]
+  row selling: type=multi_house_2 applicable=true reasons=[] confirm=[]
+  row nw: type=multi_house_2 applicable=true reasons=[] confirm=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+notices=[]
+===== T13 2021-02-16 =====
+validationErrors: ["houses.1.acquisitionOrigin: 보유 주택 2: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2015-01-01","newAcquisitionDate":"2020-03-01","newHouseRegionCode":"5115010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=3 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=["155-1-new-house-origin-unconfirmed"]
+stage=surcharged type=multi_house_3plus eff=3 applicable=true suspended=false basis=-
+exclusionReasons=[]
+excludedHouses=[]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다. basis=[]
+  conclusion* — 3주택 이상 중과(기본세율 +20%p) :: 3주택 이상 중과(기본세율 +20%p)를 적용합니다. basis=["소득세법 §104 ⑦"]
+  checks=[]
+  row selling: type=multi_house_3plus applicable=true reasons=[] confirm=[]
+  row ih: type=none applicable=false reasons=["inherited_house_5years:당하는 상속주택 — 상속개시일(2019-01-01)부터 5년 이내 양도 (소득세법 시행령 §167의3①7호)"] confirm=[]
+  row nw: type=none applicable=false reasons=[] confirm=[]
+notices=[]
+===== T13 2021-02-17 =====
+validationErrors: ["houses.1.acquisitionOrigin: 보유 주택 2: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2015-01-01","newAcquisitionDate":"2020-03-01","newHouseRegionCode":"5115010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=3 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=["155-1-new-house-origin-unconfirmed"]
+stage=surcharged type=multi_house_3plus eff=3 applicable=true suspended=false basis=-
+exclusionReasons=[]
+excludedHouses=[]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다. basis=[]
+  conclusion* — 3주택 이상 중과(기본세율 +20%p) :: 3주택 이상 중과(기본세율 +20%p)를 적용합니다. basis=["소득세법 §104 ⑦"]
+  checks=[]
+  row selling: type=multi_house_3plus applicable=true reasons=[] confirm=[]
+  row ih: type=none applicable=false reasons=["inherited_house_5years:당하는 상속주택 — 상속개시일(2019-01-01)부터 5년 이내 양도 (소득세법 시행령 §167의3①7호)"] confirm=[]
+  row nw: type=none applicable=false reasons=[] confirm=[]
+notices=[]
+===== R residence blank =====
+validationErrors: ["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=2 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=[]
+stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false basis=-
+exclusionReasons=[]
+excludedHouses=[]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다. basis=[]
+  suspension — 해당 없음 :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다. basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  conclusion* — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다. basis=["소득세법 §104 ⑦"]
+  checks=[]
+  row selling: type=multi_house_2 applicable=true reasons=[] confirm=[]
+  row nw: type=multi_house_2 applicable=true reasons=[] confirm=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S3","message":"2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+notices=[]
+===== R residence 12 =====
+validationErrors: ["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=2 residence=12 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=[]
+stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false basis=-
+exclusionReasons=[]
+excludedHouses=[]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다. basis=[]
+  suspension — 해당 없음 :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다. basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  conclusion* — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다. basis=["소득세법 §104 ⑦"]
+  checks=[]
+  row selling: type=multi_house_2 applicable=true reasons=[] confirm=[]
+  row nw: type=multi_house_2 applicable=true reasons=[] confirm=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S3","message":"2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+notices=[]
+===== R residence 24 =====
+validationErrors: ["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=2 residence=24 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=["155-1-new-house-origin-unconfirmed"]
+stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false basis=-
+exclusionReasons=[]
+excludedHouses=[]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다. basis=[]
+  suspension — 해당 없음 :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다. basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  conclusion* — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다. basis=["소득세법 §104 ⑦"]
+  checks=[]
+  row selling: type=multi_house_2 applicable=true reasons=[] confirm=[]
+  row nw: type=multi_house_2 applicable=true reasons=[] confirm=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S3","message":"2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+notices=[]
+===== R interval blank row =====
+validationErrors: ["residencePeriods: 거주 구간 #1: 입주일을 입력하세요.","houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2020-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=2 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=[]
+stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false basis=-
+exclusionReasons=[]
+excludedHouses=[]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다. basis=[]
+  suspension — 해당 없음 :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다. basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  conclusion* — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다. basis=["소득세법 §104 ⑦"]
+  checks=[]
+  row selling: type=multi_house_2 applicable=true reasons=[] confirm=[]
+  row nw: type=multi_house_2 applicable=true reasons=[] confirm=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S3","message":"2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+notices=[]
+===== Q5a =====
+validationErrors: ["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2015-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=3 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=[] undetermined=[]
+stage=surcharged type=multi_house_2 eff=2 applicable=true suspended=false basis=-
+exclusionReasons=[]
+excludedHouses=[{"houseId":"lp","reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 100,000,000 (300,000,000 이하)"}]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다. basis=[]
+  suspension — 해당 없음 :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다. basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  conclusion* — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다. basis=["소득세법 §104 ⑦"]
+  checks=[]
+  row selling: type=multi_house_2 applicable=true reasons=[] confirm=[]
+  row nw: type=multi_house_2 applicable=true reasons=[] confirm=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S3","message":"2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+  row lp: type=none applicable=false reasons=[] confirm=[]
+notices=[]
+===== Q5b =====
+validationErrors: ["houses.1.acquisitionOrigin: 보유 주택 2: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+body.temporaryTwoHouse={"previousAcquisitionDate":"2015-01-01","newAcquisitionDate":"2025-01-01","newHouseRegionCode":"1165010100","newHouseRowId":"nw","newHouseOrigin":{"kind":"unknown"}} householdHousingCount=3 residence=0 mergedHouseholdFirstHouse=undefined isFirst=undefined
+exemption: isExempt=false applied=[] unmet=["155-1-temporary-two-house:신규 주택이 분양권·조합원입주권 등 권리로 취득한 주택인지 모른다고 답해(보유 주택 목록 행은 답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다."] undetermined=["155-1-new-house-origin-unconfirmed"]
+stage=surcharged type=multi_house_3plus eff=3 applicable=true suspended=false basis=-
+exclusionReasons=[]
+excludedHouses=[]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다. basis=[]
+  suspension — 해당 없음 :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다. basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  conclusion* — 3주택 이상 중과(기본세율 +30%p) :: 3주택 이상 중과(기본세율 +30%p)를 적용합니다. basis=["소득세법 §104 ⑦"]
+  checks=[]
+  row selling: type=multi_house_3plus applicable=true reasons=[] confirm=[]
+  row ih: type=multi_house_3plus applicable=false reasons=[] confirm=[]
+  row nw: type=multi_house_3plus applicable=true reasons=[] confirm=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S3","message":"2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+notices=[]

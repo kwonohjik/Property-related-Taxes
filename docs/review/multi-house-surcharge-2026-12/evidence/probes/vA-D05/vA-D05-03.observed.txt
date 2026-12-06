@@ -1,0 +1,2 @@
+### 2026-07-01
+{"status":200,"ve":["warning:houses"],"passed":true,"exempt":[false,true,"일시적 2주택 고가주택"],"menuHeadline":{"count":2,"type":"none","stage":"excluded","excl":["일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"]},"menuRows":[["selling","none",2],["D","multi_house_2",2]],"checks":[],"cfHeadline":{"count":3,"type":"none","excl":["일시적 2주택 1세대1주택 의제(§155①) — 중과 배제 (소득세법 시행령 §167의3①13호)"]},"cfRowD":{"count":3,"type":"multi_house_3plus"}}

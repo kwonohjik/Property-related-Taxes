@@ -1,0 +1,45 @@
+===== direct blank =====
+validationErrors: []
+body.residencePeriodMonths=0
+exemption verdict(card)=과세 — 현재 입력으로는 비과세 요건을 충족하지 않습니다.
+exemption.undetermined=[{"id":"154-1-residence-deadline-unavailable","reason":"거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."},{"id":"154-1-4ho-rental-registration-unverified","reason":"조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 1세대1주택 판정 메뉴의 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다."}]
+stage=surcharged type=multi_house_2 exclusionReasons=[] warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  conclusion — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+===== direct '0' =====
+validationErrors: []
+body.residencePeriodMonths=0
+exemption verdict(card)=과세 — 현재 입력으로는 비과세 요건을 충족하지 않습니다.
+exemption.undetermined=[{"id":"154-1-residence-deadline-unavailable","reason":"거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."},{"id":"154-1-4ho-rental-registration-unverified","reason":"조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 1세대1주택 판정 메뉴의 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다."}]
+stage=surcharged type=multi_house_2 exclusionReasons=[] warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  conclusion — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+===== interval 0 rows =====
+validationErrors: []
+body.residencePeriodMonths=0
+exemption verdict(card)=과세 — 현재 입력으로는 비과세 요건을 충족하지 않습니다.
+exemption.undetermined=[{"id":"154-1-residence-deadline-unavailable","reason":"거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."},{"id":"154-1-4ho-rental-registration-unverified","reason":"조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 1세대1주택 판정 메뉴의 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다."}]
+stage=surcharged type=multi_house_2 exclusionReasons=[] warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  conclusion — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+===== interval 2020-01-01~2021-01-01 (12m) =====
+validationErrors: []
+body.residencePeriodMonths=12
+exemption verdict(card)=과세 — 현재 입력으로는 비과세 요건을 충족하지 않습니다.
+exemption.undetermined=[{"id":"154-1-residence-deadline-unavailable","reason":"거주기간 요건을 충족하게 되는 날짜는 계산하지 않았습니다 — 거주 개시일이 아니라 거주 개월 수를 입력받기 때문입니다."},{"id":"154-1-4ho-rental-registration-unverified","reason":"조정대상지역 1주택을 2019년 12월 16일 이전에(분양권 상태 포함) 임대하기 위해 사업자등록과 임대사업자 등록을 신청했다면, 삭제 전 소득세법 시행령 §154①4호(거주기간 제한 없음 — 등록 유지 중 임대의무기간 내 양도·임대료 5% 초과 증액은 제외)가 적용됩니다(대통령령 제30395호 부칙 제38조). 해당하면 1세대1주택 판정 메뉴의 §154① 단서에서 「4호 임대사업자 등록」을 선택하고 등록 사실을 입력하세요 — 입력하지 않아 이 경과조치는 판정하지 않았습니다."}]
+stage=surcharged type=multi_house_2 exclusionReasons=[] warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  conclusion — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+===== direct 24 =====
+validationErrors: []
+body.residencePeriodMonths=24
+exemption verdict(card)=비과세 — 1세대1주택 비과세 요건을 충족합니다.
+exemption.undetermined=[]
+stage=excluded type=none exclusionReasons=[{"type":"temporary_two_house","detail":"일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"}] warnings=[]
+  exclusion — 배제 :: 일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]

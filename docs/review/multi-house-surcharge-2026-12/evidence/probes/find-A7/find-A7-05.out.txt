@@ -1,0 +1,3 @@
+[(a) 1주택 메뉴 · 명부 부득이 취득 기준시가 "0"] 1주택 ⑧=[] route=400 {"houses.1.acquisitionOfficialPrice":["부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)"]}
+[(b) 가액기준 행 기준시가 0] route=200 type=multi_house_3plus count=3 excluded=[] warnings=["다른 보유 주택 1채의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(3억원 이하 — 소득세법 시행령 §167의3①1호) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다"]
+[(c) 공고 전 매매계약] selling.contractDate=2016-01-01 saleDepositReceived=true

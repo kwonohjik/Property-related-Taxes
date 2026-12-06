@@ -1,0 +1,8 @@
+effectiveHouseCount 3 raw 4
+excludedHouses [["gm","low_price_local_300"]]
+rights [{"rightId":"r1","type":"redevelopment_right","countReason":"counted","spouseSubtracted":false}]
+SIDEBAR_ROW: 중과 판정 주택 수3채
+SIDEBAR_HOUSE_ROW: 세대 보유 주택 수3채
+SIDEBAR_RIGHT_ROW: 분양권·입주권1건
+TABLE_SUMMARY: 중과 판정 주택 수(조합원입주권·분양권 포함) 3
+NARRATIVE_COUNT: ["세대가 보유한 주택·조합원입주권·분양권 4개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."] verdict 3

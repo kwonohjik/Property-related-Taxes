@@ -1,0 +1,97 @@
+/**
+ * probe vA-C21-01 — 양도 주택 자체 저가주택(self_low_price) 단계의 설명문 basis vs 엔진 exclusionReasons detail.
+ * 폼 → ④ buildMultiHouseSurchargeApiBody → route POST(⑫⑭) → 응답 narrative.
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vA-C21/vA-C21-01.json.txt";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const TD = "2021-06-01";
+const C = {
+  GWACHEON: "4129010100", POSEUNG: "4122025621", GANGNAM: "1168010100", SEOCHO: "1165010100", GWANGMYEONG: "4121010100",
+};
+type Row = { id?: string; regionCode: string; officialPrice: string; acquisitionDate?: string; region?: string };
+
+function form(selling: { regionCode: string; price: string }, houses: Row[], top: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  const c = {
+    id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: selling.regionCode, standardPriceAtTransfer: selling.price },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  return { status: res.status, data: json.data, error: json.error };
+}
+
+const right = { id: "r1", type: "redevelopment_right", acquisitionDate: "2015-01-01", region: "capital", regionCode: C.GWANGMYEONG, rightValue: "500000000", memberOrigin: "successor" };
+
+const cases: Array<[string, OneHouseJudgmentFormData]> = [
+  ["S1 2주택(포승 2억 양도 + 과천 5억 + 강남 5억)", form({ regionCode: C.POSEUNG, price: "200000000" }, [
+    { id: "gc", regionCode: C.GWACHEON, officialPrice: "500000000" },
+    { id: "gn", regionCode: C.GANGNAM, officialPrice: "500000000" },
+  ])],
+  ["S2 3주택(포승 2억 양도 + 과천·강남·서초 5억)", form({ regionCode: C.POSEUNG, price: "200000000" }, [
+    { id: "gc", regionCode: C.GWACHEON, officialPrice: "500000000" },
+    { id: "gn", regionCode: C.GANGNAM, officialPrice: "500000000" },
+    { id: "sc", regionCode: C.SEOCHO, officialPrice: "500000000" },
+  ])],
+  ["S3 주택+권리 각1(포승 2억 양도 + 과천 5억 + 광명 입주권)", form({ regionCode: C.POSEUNG, price: "200000000" }, [
+    { id: "gc", regionCode: C.GWACHEON, officialPrice: "500000000" },
+  ], { presaleRights: [right] })],
+  ["S4 주택+권리 합3(포승 2억 양도 + 과천·강남 5억 + 광명 입주권)", form({ regionCode: C.POSEUNG, price: "200000000" }, [
+    { id: "gc", regionCode: C.GWACHEON, officialPrice: "500000000" },
+    { id: "gn", regionCode: C.GANGNAM, officialPrice: "500000000" },
+  ], { presaleRights: [right] })],
+];
+
+describe("vA-C21-01", () => {
+  for (const [name, f] of cases) {
+    it(name, async () => {
+      // ⑧ 화면 검증 통과 여부
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const v = validateAllSurchargeSteps(f);
+      const r = await judge(f);
+      expect(r.status, JSON.stringify(r.error)).toBe(200);
+      const h = r.data.headline;
+      const out = {
+        case: name,
+        validate: v,
+        decisionStage: h.decisionStage,
+        effectiveHouseCount: h.result.effectiveHouseCount,
+        surchargeType: h.result.surchargeType,
+        exclusionReasons: h.result.exclusionReasons,
+        excludedHouses: h.result.excludedHouses,
+        steps: h.narrative.steps.map((s: { id: string; title: string; verdict: string; decisive: boolean; basis: string[]; sentences: string[]; houseNotes: unknown[] }) => ({
+          id: s.id, title: s.title, verdict: s.verdict, decisive: s.decisive, basis: s.basis, sentences: s.sentences, houseNotes: s.houseNotes,
+        })),
+        checks: h.narrative.checks,
+        notices: r.data.notices,
+      };
+      appendFileSync(OUT, "=== OBSERVED ===\n" + JSON.stringify(out, null, 2) + "\n");
+    });
+  }
+});

@@ -1,0 +1,58 @@
+/** probe vB-D09-02 — Q1 응답 안에서 단서·새 취득을 말하는 문장, API 본문 키 확인 */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { withPhrpAnsweredNo } from "../calc/_helpers/phrp-154-10-answer";
+
+const OUT =
+  "evidence/probes/vB-D09/vB-D09-02.out.txt";
+
+describe("vB-D09-02", () => {
+  it("run", async () => {
+    const f0 = createInitialOneHouseJudgmentForm();
+    const f = withPhrpAnsweredNo({
+      ...f0,
+      isOneHousehold: true,
+      transferDate: "2021-03-02",
+      contractTotalPrice: "900000000",
+      marriageDate: "2019-06-01",
+      assets: [{ ...f0.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: "1168010100", standardPriceAtTransfer: "600000000", residenceInputMode: "direct", residencePeriods: [] }],
+      houses: [
+        makeHouse("a2", { regionCode: "1165010100", acquisitionDate: "2012-01-01", officialPrice: "500000000", mergeOrigin: "seller_side" } as Partial<HouseEntry>),
+        makeHouse("b1", { regionCode: "1171010100", acquisitionDate: "2013-01-01", officialPrice: "500000000", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" } as Partial<HouseEntry>),
+      ],
+    } as OneHouseJudgmentFormData);
+    const apiBody = buildMultiHouseSurchargeApiBody(f);
+    const res = await surchargePOST(
+      new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+        method: "POST",
+        headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+        body: JSON.stringify({ ...apiBody, simulation: { acquisitionPrice: 400000000, expenses: 0 } }),
+      }),
+    );
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const j = (await res.json()) as any;
+    const s = JSON.stringify(j.data);
+    const hits = s.match(/[^"]{0,200}(새로운 주택|새로 취득|단서)[^"]{0,200}/g);
+    fs.writeFileSync(
+      OUT,
+      JSON.stringify(
+        {
+          apiBodyTopKeys: Object.keys(apiBody as object),
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          marriageInBody: JSON.stringify(apiBody).match(/"marriage[^}]*}/g),
+          dataTopKeys: Object.keys(j.data ?? {}),
+          provisoHits: hits,
+        },
+        null,
+        2,
+      ),
+    );
+  });
+});

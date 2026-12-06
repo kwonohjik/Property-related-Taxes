@@ -1,0 +1,33 @@
+/** vA-C15 probe 02 — 기존 UI 테스트 threeHouse 픽스처의 h1 행이 위기 취득 행인지 (리뷰 전용) */
+import { describe, it, afterEach, vi } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry, PresaleRightEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+vi.mock("@/components/ui/law-article-modal", () => ({ LawArticleModal: ({ label }: { label: string }) => <span>{label}</span> }));
+afterEach(cleanup);
+const GANGNAM = "1168010100";
+const ASAN = "4420010100";
+const row = (id: string, over: Partial<HouseEntry>) =>
+  makeHouse(id, { acquisitionDate: "2010-01-01", regionCode: GANGNAM, officialPrice: "500000000", acquisitionOrigin: "general", ...over });
+function form(transferDate: string, houses: HouseEntry[], rights: PresaleRightEntry[] = [], sellingPrice = ""): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return { ...f, isOneHousehold: true, transferDate, contractTotalPrice: "500000000",
+    assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: sellingPrice, residenceInputMode: "direct", residencePeriods: [] }],
+    houses, presaleRights: rights } as OneHouseJudgmentFormData;
+}
+const RIGHT = { id: "r1", type: "redevelopment_right", acquisitionDate: "2019-01-01", region: "capital", rightValue: "" } as unknown as PresaleRightEntry;
+describe("vA-C15-02", () => {
+  it("threeHouse h1", async () => {
+    const f = form("2021-06-01", [row("h1", {}), row("h2", { regionCode: ASAN, region: "non_capital", officialPrice: "200000000" }), row("h3", { regionCode: "", region: "capital", officialPrice: "" }), row("h9", { acquisitionDate: "2022-01-01" })], [RIGHT], "900000000");
+    const res = await POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)) }));
+    const d = (await res.json()).data;
+    render(<MultiHouseSurchargeResultView result={d} formHouses={f.houses} formRights={f.presaleRights} sellingStdPrice="900000000" />);
+    for (const r of d.rows.houses) console.log(`[RV-fixture] row ${r.houseId} basis=${r.basis}`, JSON.stringify({ t: r.result.surchargeType, app: r.result.surchargeApplicable, crisis: r.result.rateSurchargeStatutoryExcluded }), "cell=", JSON.stringify(screen.queryByTestId(`surcharge-cell-ifSold-${r.houseId}`)?.textContent));
+  });
+});

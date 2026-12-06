@@ -1,0 +1,413 @@
+[
+ {
+  "label": "MS25-cf-nonres-3house-no-decl",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_3plus",
+   "eff": 3,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rateImpact": {
+   "t": "multi_house_3plus",
+   "lthdEx": true,
+   "add": 0.3
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.72,
+   "sur": 0.3,
+   "total": 750486000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-F-nonres-roster3ho-x2-selling-general",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "eff": 3,
+   "stage": "only_one_remaining",
+   "excl": [
+    "only_one_remaining"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-F-res-roster3ho-x2-selling-general",
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "eff": 3,
+   "stage": "only_one_remaining",
+   "excl": [
+    "only_one_remaining"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-F-nonres-roster3ho-spouse",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_3plus",
+   "eff": 3,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rateImpact": {
+   "t": "multi_house_3plus",
+   "lthdEx": true,
+   "add": 0.3
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.72,
+   "sur": 0.3,
+   "total": 750486000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS42-cf-res-temp2-deadline-passed",
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rateImpact": {
+   "t": "multi_house_2",
+   "lthdEx": true,
+   "add": 0.2
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.6,
+   "sur": 0.2,
+   "total": 299816000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 120000000,
+   "rate": 0.4,
+   "sur": null,
+   "total": 137566000
+  }
+ },
+ {
+  "label": "MS42-nonres-temp2-td20230228",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "eff": 2,
+   "stage": "excluded",
+   "excl": [
+    "temporary_two_house"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": true,
+   "lthd": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  },
+  "B": {
+   "isExempt": true,
+   "lthd": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  }
+ },
+ {
+  "label": "MS17-nonres-proviso-1house-15eok",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "eff": 1,
+   "stage": "one_house_or_less",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": true,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 120000000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 120000000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  }
+ },
+ {
+  "label": "MS17-res-1house-15eok",
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "eff": 1,
+   "stage": "one_house_or_less",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": true,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 120000000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 120000000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  }
+ },
+ {
+  "label": "MS17-dem-2022-06-01-1house",
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "eff": 1,
+   "stage": "one_house_or_less",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": true,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": true,
+   "lthd": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  },
+  "B": {
+   "isExempt": true,
+   "lthd": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  }
+ }
+]

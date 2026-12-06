@@ -1,0 +1,6 @@
+calc housing scalar1 + presale1 (양도일 2026-07-01): false
+calc housing scalar1 + redev_right1: false
+calc housing scalar1 + presale2: false
+calc housing scalar2 + houses1 (대조): true
+calc right_to_move_in 양도 scalar0 + presale1: false
+calc housing scalar1 + presale1 취득일=양도일(미보유): false

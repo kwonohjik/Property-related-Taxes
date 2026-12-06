@@ -1,0 +1,31 @@
+{"route":"engine","label":"SIM09 F2-1 blank","totalTax":1141772500,"reasons":"","surchargeType":"multi_house_2","warnings":0,"exempt":false}
+{"route":"engine","label":"SIM09 F2-1 succeeded_right","totalTax":423115000,"reasons":"","surchargeType":"multi_house_2","warnings":0,"exempt":false}
+{"route":"engine","label":"SIM09 F2-2 blank","totalTax":768322500,"reasons":"","surchargeType":"multi_house_2","warnings":0,"exempt":false}
+{"route":"engine","label":"SIM09 F2-W 03-02 blank","totalTax":1141772500,"reasons":"","surchargeType":"multi_house_2","warnings":0,"exempt":false}
+{"route":"engine","label":"SIM09 F2-B 02-27 blank","totalTax":1141178500,"reasons":"","surchargeType":"multi_house_2","warnings":0,"exempt":false}
+{"route":"calc","label":"SIM09 RF-2 blank","st":200,"fe8":["다른 보유 주택이 없는지 확인하세요.","거주 구간 #1: 입주일을 입력하세요."],"sentKind":null,"sentAge":null,"totalTax":1141772500,"exempt":false,"type":"multi_house_2","excl":[],"warn":1}
+{"route":"calc","label":"SIM09 RF-2 none","st":200,"fe8":["다른 보유 주택이 없는지 확인하세요.","거주 구간 #1: 입주일을 입력하세요."],"sentKind":"none","sentAge":null,"totalTax":1141772500,"exempt":false,"type":"multi_house_2","excl":[],"warn":1}
+{"route":"multi","label":"SIM09 RF-2 blank","st":200,"totalTax":1141772500}
+{"route":"menu","label":"SIM09 B marriage blank","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":368555000,"withoutTax":203841000}
+{"route":"menu","label":"SIM09 D care over_60 blank","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":368555000,"withoutTax":203841000}
+{"route":"menu","label":"SIM09 B 2020-06-01","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":302830000,"withoutTax":209385000}
+{"route":"menu","label":"SIM09 B 2022-06-01","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":198297000,"withoutTax":198297000}
+{"route":"menu","label":"CUR B 2020-06-01","st":200,"fe8":[],"type":"none","excl":["marriage_merge| 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":209385000,"withoutTax":209385000}
+{"route":"menu","label":"CUR B 2022-06-01","st":200,"fe8":[],"type":"none","excl":["marriage_merge| 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":198297000,"withoutTax":198297000}
+{"route":"calc","label":"SIM10 2H care_benefit 2021-06-01","st":200,"fe8":["세대가 보유한 분양권·입주권이 없는지 확인하세요.","거주 구간 #1: 입주일을 입력하세요."],"sentKind":null,"sentAge":"care_benefit","totalTax":234410000,"exempt":false,"type":"multi_house_2","excl":[],"warn":1}
+{"route":"calc","label":"SIM10 2H over_60 2021-06-01 (불변 대조)","st":200,"fe8":["세대가 보유한 분양권·입주권이 없는지 확인하세요.","거주 구간 #1: 입주일을 입력하세요."],"sentKind":null,"sentAge":"over_60","totalTax":125840000,"exempt":false,"type":"none","excl":["parental_care_merge| 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"],"warn":0}
+{"route":"calc","label":"SIM10 2H care_benefit 2022-06-01","st":200,"fe8":["세대가 보유한 분양권·입주권이 없는지 확인하세요.","거주 구간 #1: 입주일을 입력하세요."],"sentKind":null,"sentAge":"care_benefit","totalTax":49511000,"exempt":false,"type":"multi_house_2","excl":[],"warn":1}
+{"route":"calc","label":"SIM10 2H care_benefit 2023-02-27","st":200,"fe8":["세대가 보유한 분양권·입주권이 없는지 확인하세요.","거주 구간 #1: 입주일을 입력하세요."],"sentKind":null,"sentAge":"care_benefit","totalTax":47245000,"exempt":false,"type":"multi_house_2","excl":[],"warn":1}
+{"route":"menu","label":"SIM10 2H care_benefit 2021-06-01","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":false,"applied":["155-4-parental-care-merge"],"withTax":234410000,"withoutTax":125840000}
+{"route":"menu","label":"SIM10 2H care_benefit 2023-02-27","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":false,"applied":["155-4-parental-care-merge"],"withTax":47245000,"withoutTax":47245000}
+{"route":"menu","label":"SIM10 2H care_benefit 2019-02-12","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":true,"applied":["155-4-parental-care-merge"],"withTax":0,"withoutTax":0}
+{"route":"menu","label":"SIM10 2H care_benefit 2021-03-01 acq2019-05","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":531630000,"withoutTax":421905000}
+{"route":"menu","label":"CUR 2H care_benefit 2022-06-01","st":200,"fe8":[],"type":"none","excl":["parental_care_merge| 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"],"warn":0,"checks":0,"exempt":false,"applied":["155-4-parental-care-merge"],"withTax":49511000,"withoutTax":49511000}
+{"route":"menu","label":"SIM10 2H care_benefit 2022-06-01","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":false,"applied":["155-4-parental-care-merge"],"withTax":49511000,"withoutTax":49511000}
+{"route":"calc","label":"SIM11 2H care_benefit 2018-12-01","st":200,"fe8":["세대가 보유한 분양권·입주권이 없는지 확인하세요.","거주 구간 #1: 입주일을 입력하세요."],"sentKind":null,"sentAge":"care_benefit","totalTax":82940000,"exempt":false,"type":"multi_house_2","excl":[],"warn":1}
+{"route":"calc","label":"SIM11 2H care_benefit 2019-02-11","st":200,"fe8":["세대가 보유한 분양권·입주권이 없는지 확인하세요.","거주 구간 #1: 입주일을 입력하세요."],"sentKind":null,"sentAge":"care_benefit","totalTax":82940000,"exempt":false,"type":"multi_house_2","excl":[],"warn":1}
+{"route":"menu","label":"SIM11 2H care_benefit 2018-12-01","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":82940000,"withoutTax":52855000}
+{"route":"menu","label":"SIM11 2H care_benefit 2019-02-11","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":82940000,"withoutTax":54527000}
+{"route":"onehouse","label":"SIM11 1H-menu care_benefit 2018-12-01","st":200,"exempt":false,"applied":[],"unmet":["155-4-parental-care-merge"]}
+{"route":"onehouse","label":"CUR 1H-menu care_benefit 2018-12-01","st":200,"exempt":true,"applied":["155-4-parental-care-merge"],"unmet":[]}
+{"route":"onehouse","label":"CUR 1H-menu care_benefit 2019-02-11","st":200,"exempt":true,"applied":["155-4-parental-care-merge"],"unmet":[]}

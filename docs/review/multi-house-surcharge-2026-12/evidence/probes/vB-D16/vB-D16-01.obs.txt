@@ -1,0 +1,71 @@
+
+===== R 거주자 · 신규 2025-12-01 =====
+{
+  "label": "R 거주자 · 신규 2025-12-01",
+  "status": 200,
+  "notices": [],
+  "headlineType": "none",
+  "exclusionReasons": [
+    "일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+  ],
+  "checks": [],
+  "exemptionIsExempt": false,
+  "exemptionPartial": true,
+  "exemptionUnmetIds": [],
+  "renderedExemptionSummary": "51세대1주택 비과세 (요약)부분 비과세 — 고가주택이므로 12억 초과분에 해당하는 양도차익만 과세됩니다.비과세 판정의 주택 수와 중과 판정의 주택 수는 세는 기준이 다릅니다.비과세 판정에서 자세히 보기 →",
+  "rendered_비거주": false,
+  "rendered_121": false,
+  "rendered_특례를적용하지": false,
+  "rendered_15호": true,
+  "validateWarnings": []
+}
+
+===== N 비거주자 · 신규 2025-12-01 =====
+{
+  "label": "N 비거주자 · 신규 2025-12-01",
+  "status": 200,
+  "bodyNonResident": true,
+  "notices": [],
+  "headlineType": "none",
+  "exclusionReasons": [
+    "일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+  ],
+  "checks": [],
+  "exemptionIsExempt": false,
+  "exemptionPartial": false,
+  "exemptionUnmetIds": [
+    "non-resident-121-2"
+  ],
+  "renderedExemptionSummary": "51세대1주택 비과세 (요약)과세 — 현재 입력으로는 비과세 요건을 충족하지 않습니다.비과세 판정의 주택 수와 중과 판정의 주택 수는 세는 기준이 다릅니다.비과세 판정에서 자세히 보기 →",
+  "rendered_비거주": false,
+  "rendered_121": false,
+  "rendered_특례를적용하지": false,
+  "rendered_15호": true,
+  "validateWarnings": [
+    "비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ]
+}
+
+===== X 비거주자 · 신규 2023-10-01 (15호 불성립 대조) =====
+{
+  "label": "X 비거주자 · 신규 2023-10-01 (15호 불성립 대조)",
+  "status": 200,
+  "bodyNonResident": true,
+  "notices": [],
+  "headlineType": "multi_house_2",
+  "exclusionReasons": [],
+  "checks": [],
+  "exemptionIsExempt": false,
+  "exemptionPartial": false,
+  "exemptionUnmetIds": [
+    "non-resident-121-2"
+  ],
+  "renderedExemptionSummary": "51세대1주택 비과세 (요약)과세 — 현재 입력으로는 비과세 요건을 충족하지 않습니다.비과세 판정의 주택 수와 중과 판정의 주택 수는 세는 기준이 다릅니다.비과세 판정에서 자세히 보기 →",
+  "rendered_비거주": false,
+  "rendered_121": false,
+  "rendered_특례를적용하지": false,
+  "rendered_15호": false,
+  "validateWarnings": [
+    "비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ]
+}

@@ -1,0 +1,16 @@
+[vA-C52] P0 control cleared: ["수도권 구분(직접 선택)"]
+[vA-C52] P1 cleared: ["수도권 구분(직접 선택)","1세대1주택 특례 입력"]
+[vA-C52] P1 after isRegulatedArea/Touched: [false,false]
+[vA-C52] P2 cleared: ["수도권 구분(직접 선택)","1세대1주택 특례 입력"]
+[vA-C52] P2b cleared: ["수도권 구분(직접 선택)","1세대1주택 특례 입력"]
+[vA-C52] P2c cleared: ["수도권 구분(직접 선택)","양도 주택의 그 밖의 입력","1세대1주택 특례 입력"]
+[vA-C52] P3 cleared: ["수도권 구분(직접 선택)","미분양주택 여부"]
+[vA-C52] P4 cleared: ["수도권 구분(직접 선택)","상속 주택 세부(공동상속·피상속인 세대 등 1세대1주택 판정 칸)"]
+[vA-C52] P4 asset decedentSameHouseholdBeforeInheritance: false
+[vA-C52] P4b cleared: ["수도권 구분(직접 선택)","상속 주택 세부(공동상속·피상속인 세대 등 1세대1주택 판정 칸)"]
+[vA-C52] P4b asset decedentSameHouseholdBeforeInheritance: false
+[vA-C52] P4c cleared: ["수도권 구분(직접 선택)","상속 주택 세부(공동상속·피상속인 세대 등 1세대1주택 판정 칸)"]
+[vA-C52] P5 cleared: ["수도권 구분(직접 선택)","주소 조회 표시","기준시가 조회 연도"]
+[vA-C52] P5b cleared: ["수도권 구분(직접 선택)","주소 조회 표시"]
+ Test Files  1 passed (1)
+      Tests  11 passed (11)

@@ -1,0 +1,59 @@
+// P09S-01: MS-28 검토 — 단기 보유(8개월) × 1세대1주택 비과세(§154① 단서 해외이주) 시료에서 ⑤ A/B·rateImpact·⑧ 실측 (throwaway)
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { appendFileSync, writeFileSync } from "node:fs";
+
+const OUT = "evidence/probes/P09S/P09S-01.obs.jsonl";
+writeFileSync(OUT, "");
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(new Map()); });
+
+function form(top: Record<string, unknown>) {
+  return buildCaseForm({
+    id: "s", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: "2023-06-01", contractTotalPrice: "1000000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2022-10-01", regionCode: "1168010100", standardPriceAtTransfer: "500000000" },
+      houses: [],
+      ...top,
+    },
+  } as unknown as RulingCase);
+}
+describe("P09S-01", () => {
+  for (const [label, top] of [
+    ["noProviso-8m", {}],
+    ["overseas-migration-8m", { provisoReason: "overseas_migration", provisoDepartureDate: "2023-05-01", provisoDepartureOnlyHouse: "yes" }],
+  ] as const) {
+    it(label, async () => {
+      const f = form(top as Record<string, unknown>);
+      const v = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.message);
+      const res = await POST(new NextRequest("http://localhost/x", {
+        method: "POST",
+        headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+        body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500000000, expenses: 10000000 } }),
+      }));
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const j = (await res.json()) as any;
+      const d = j.data;
+      appendFileSync(OUT, JSON.stringify({
+        label, status: res.status, validationErrors: v,
+        exemptionIsExempt: d?.exemption?.judgment?.isExempt ?? d?.exemption?.isExempt,
+        exemptionKeys: d?.exemption ? Object.keys(d.exemption) : null,
+        rateImpact: d?.rateImpact,
+        concl: d?.headline?.narrative?.steps?.find((s: { id: string }) => s.id === "conclusion")?.sentences,
+        simA: d?.simulation?.withSurcharge && { exempt: d.simulation.withSurcharge.isExempt, rate: d.simulation.withSurcharge.appliedRate, total: d.simulation.withSurcharge.totalTax },
+        simB: d?.simulation?.withoutSurcharge && { exempt: d.simulation.withoutSurcharge.isExempt, rate: d.simulation.withoutSurcharge.appliedRate, total: d.simulation.withoutSurcharge.totalTax },
+        err: j.error,
+      }) + "\n");
+    });
+  }
+});

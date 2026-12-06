@@ -1,0 +1,38 @@
+import { describe, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { determineMultiHouseSurcharge, type PresaleRight } from "@/lib/tax-engine/multi-house-surcharge";
+import { defaultRules, mockRegulatedHistory, suspensionNone, makeHouse, makeInput } from "../tax-engine/_helpers/multi-house-mock";
+
+const LOG = "evidence/probes/P02/P02-01.out.txt";
+writeFileSync(LOG, "");
+const log = (...a: unknown[]) => appendFileSync(LOG, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+const REG = { regionCode: "11680" };
+const run = (i: Parameters<typeof determineMultiHouseSurcharge>[0]) =>
+  determineMultiHouseSurcharge(i, defaultRules, mockRegulatedHistory, suspensionNone, true);
+const d = (s: string) => new Date(s);
+const dump = (tag: string, r: ReturnType<typeof run>) =>
+  log(`[${tag}]`, {
+    count: r.effectiveHouseCount, raw: r.rawHouseCount, type: r.surchargeType, applicable: r.surchargeApplicable,
+    excluded: r.excludedHouses.map((e) => `${e.houseId}:${e.reason}`), rights: r.excludedPresaleRights,
+  });
+
+describe("P02-01 rights-path gate counterexample", () => {
+  it("run", () => {
+    const m = { marriageDate: d("2019-06-01") };
+    // 본인 A(양도) · 배우자 B·C(양도일 현재 배우자 보유 예) — 혼인일 현재 주택 3
+    const houses = () => [
+      makeHouse("A", { ...REG, acquisitionDate: d("2015-01-01"), mergeOrigin: "seller_side" }),
+      makeHouse("B", { acquisitionDate: d("2013-01-01"), mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" }),
+      makeHouse("C", { acquisitionDate: d("2014-01-01"), mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" }),
+    ];
+    const r2021: PresaleRight = { id: "r", type: "presale_right", acquisitionDate: d("2021-02-01"), region: "capital" };
+    const r2020: PresaleRight = { ...r2021, acquisitionDate: d("2020-03-01") };
+    const base = { sellingHouseId: "A", transferDate: d("2021-03-02"), marriageMerge: m };
+    dump("C0 권리 없음(주택3, 배우자2)", run(makeInput(houses(), base)));
+    dump("C1 혼인 뒤 2021-02-01 분양권(산입)", run(makeInput(houses(), { ...base, presaleRights: [r2021] })));
+    dump("C2 혼인 뒤 2020-03-01 분양권(불산입)", run(makeInput(houses(), { ...base, presaleRights: [r2020] })));
+    // 혼인 전 산입 입주권(2018) — 주택3+권리1, 권리는 본인 보유
+    const rr: PresaleRight = { id: "rr", type: "redevelopment_right", acquisitionDate: d("2018-01-01"), region: "capital", spouseHeldAtTransfer: "no" };
+    dump("C3 혼인 전 입주권(본인)", run(makeInput(houses(), { ...base, presaleRights: [rr] })));
+  });
+});

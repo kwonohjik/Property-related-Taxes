@@ -1,0 +1,789 @@
+initial isOneHousehold default = true
+
+===== A 1세대 ON · 강남 종전 양도 + 서초 신규 =====
+{
+  "label": "A 1세대 ON · 강남 종전 양도 + 서초 신규",
+  "status": 200,
+  "zodOk": true,
+  "zodIsOneHousehold": true,
+  "body": {
+    "isOneHousehold": true,
+    "temporaryTwoHouse": {
+      "previousAcquisitionDate": "2015-01-01",
+      "newAcquisitionDate": "2025-12-01",
+      "newHouseRegionCode": "1165010100",
+      "newHouseRowId": "h1",
+      "newHouseOrigin": {
+        "kind": "general"
+      }
+    },
+    "houses": [
+      "selling@2015-01-01",
+      "h1@2025-12-01"
+    ]
+  },
+  "errors": [],
+  "warnings": [],
+  "notices": [],
+  "headline": {
+    "type": "none",
+    "applicable": false,
+    "count": 2,
+    "exclusionReasons": [
+      {
+        "type": "temporary_two_house",
+        "detail": "일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+      }
+    ],
+    "warnings": [],
+    "stage": "excluded",
+    "narrativeChecks": [],
+    "narrativeExclusion": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "배제",
+      "sentences": [
+        "일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①).",
+        "이 사유로 다주택 중과가 배제됩니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": true
+    },
+    "narrativeConclusion": {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "중과 없음",
+      "sentences": [
+        "다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+    }
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "none",
+      "count": 2,
+      "stage": "excluded",
+      "excl": [
+        "temporary_two_house"
+      ],
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": [
+        "S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S2: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    }
+  ],
+  "rateImpact": {
+    "surchargeType": "none",
+    "isSurchargeCase": false,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "exemption": {
+    "isExempt": false,
+    "reason": null,
+    "keys": [
+      "isExempt",
+      "isPartialExempt",
+      "exemptReason",
+      "deemedOneHouseBy155",
+      "appliedExceptions",
+      "article89Clause2",
+      "pending",
+      "undetermined",
+      "unmetExceptions",
+      "requirementReview",
+      "legalBasis"
+    ],
+    "unmet": [],
+    "undetermined": [],
+    "pending": []
+  },
+  "surchargePart_mentions_1세대아님": false
+}
+
+===== C 1세대 OFF · 강남 종전 양도 + 서초 신규 =====
+{
+  "label": "C 1세대 OFF · 강남 종전 양도 + 서초 신규",
+  "status": 200,
+  "zodOk": true,
+  "zodIsOneHousehold": false,
+  "body": {
+    "isOneHousehold": false,
+    "temporaryTwoHouse": {
+      "previousAcquisitionDate": "2015-01-01",
+      "newAcquisitionDate": "2025-12-01",
+      "newHouseRegionCode": "1165010100",
+      "newHouseRowId": "h1",
+      "newHouseOrigin": {
+        "kind": "general"
+      }
+    },
+    "houses": [
+      "selling@2015-01-01",
+      "h1@2025-12-01"
+    ]
+  },
+  "errors": [],
+  "warnings": [
+    "isOneHousehold: 1세대에 해당하지 않으면 1세대1주택 비과세 판정 대상이 아닙니다."
+  ],
+  "notices": [],
+  "headline": {
+    "type": "multi_house_2",
+    "applicable": true,
+    "count": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "narrativeChecks": [],
+    "narrativeExclusion": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "해당 없음",
+      "sentences": [
+        "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+    },
+    "narrativeConclusion": {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "2주택 중과(기본세율 +20%p)",
+      "sentences": [
+        "2주택 중과(기본세율 +20%p)를 적용합니다."
+      ],
+      "houseNotes": [],
+      "basis": [
+        "소득세법 §104 ⑦"
+      ],
+      "decisive": true
+    }
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "multi_house_2",
+      "count": 2,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": [
+        "S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S2: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    }
+  ],
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "exemption": {
+    "isExempt": false,
+    "reason": null,
+    "keys": [
+      "isExempt",
+      "isPartialExempt",
+      "article89Clause2",
+      "appliedExceptions",
+      "pending",
+      "undetermined",
+      "unmetExceptions",
+      "legalBasis"
+    ],
+    "unmet": [],
+    "undetermined": [],
+    "pending": []
+  },
+  "surchargePart_mentions_1세대아님": false
+}
+
+===== A2 1세대 ON · 서초 신규 양도 + 강남 종전 행 =====
+{
+  "label": "A2 1세대 ON · 서초 신규 양도 + 강남 종전 행",
+  "status": 200,
+  "zodOk": true,
+  "zodIsOneHousehold": true,
+  "body": {
+    "isOneHousehold": true,
+    "temporaryTwoHouse": null,
+    "houses": [
+      "selling@2025-12-01",
+      "h1@2015-01-01"
+    ]
+  },
+  "errors": [],
+  "warnings": [],
+  "notices": [],
+  "headline": {
+    "type": "multi_house_2",
+    "applicable": true,
+    "count": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "narrativeChecks": [],
+    "narrativeExclusion": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "해당 없음",
+      "sentences": [
+        "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+    },
+    "narrativeConclusion": {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "2주택 중과(기본세율 +20%p)",
+      "sentences": [
+        "2주택 중과(기본세율 +20%p)를 적용합니다."
+      ],
+      "houseNotes": [],
+      "basis": [
+        "소득세법 §104 ⑦"
+      ],
+      "decisive": true
+    }
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "multi_house_2",
+      "count": 2,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": [
+        "S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S2: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    }
+  ],
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "exemption": {
+    "isExempt": false,
+    "reason": null,
+    "keys": [
+      "isExempt",
+      "isPartialExempt",
+      "article89Clause2",
+      "appliedExceptions",
+      "pending",
+      "undetermined",
+      "unmetExceptions",
+      "legalBasis"
+    ],
+    "unmet": [],
+    "undetermined": [],
+    "pending": []
+  },
+  "surchargePart_mentions_1세대아님": false
+}
+
+===== C2 1세대 OFF · 서초 신규 양도 + 강남 종전 행 =====
+{
+  "label": "C2 1세대 OFF · 서초 신규 양도 + 강남 종전 행",
+  "status": 200,
+  "zodOk": true,
+  "zodIsOneHousehold": false,
+  "body": {
+    "isOneHousehold": false,
+    "temporaryTwoHouse": null,
+    "houses": [
+      "selling@2025-12-01",
+      "h1@2015-01-01"
+    ]
+  },
+  "errors": [],
+  "warnings": [
+    "isOneHousehold: 1세대에 해당하지 않으면 1세대1주택 비과세 판정 대상이 아닙니다."
+  ],
+  "notices": [],
+  "headline": {
+    "type": "multi_house_2",
+    "applicable": true,
+    "count": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "narrativeChecks": [],
+    "narrativeExclusion": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "해당 없음",
+      "sentences": [
+        "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+    },
+    "narrativeConclusion": {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "2주택 중과(기본세율 +20%p)",
+      "sentences": [
+        "2주택 중과(기본세율 +20%p)를 적용합니다."
+      ],
+      "houseNotes": [],
+      "basis": [
+        "소득세법 §104 ⑦"
+      ],
+      "decisive": true
+    }
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "multi_house_2",
+      "count": 2,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": [
+        "S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S2: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    }
+  ],
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "exemption": {
+    "isExempt": false,
+    "reason": null,
+    "keys": [
+      "isExempt",
+      "isPartialExempt",
+      "article89Clause2",
+      "appliedExceptions",
+      "pending",
+      "undetermined",
+      "unmetExceptions",
+      "legalBasis"
+    ],
+    "unmet": [],
+    "undetermined": [],
+    "pending": []
+  },
+  "surchargePart_mentions_1세대아님": false
+}
+
+===== E 1세대 OFF · 3주택(배우자 보유 행) =====
+{
+  "label": "E 1세대 OFF · 3주택(배우자 보유 행)",
+  "status": 200,
+  "zodOk": true,
+  "zodIsOneHousehold": false,
+  "body": {
+    "isOneHousehold": false,
+    "temporaryTwoHouse": null,
+    "houses": [
+      "selling@2015-01-01",
+      "h1@2016-01-01",
+      "h2(배우자)@2017-01-01"
+    ]
+  },
+  "errors": [],
+  "warnings": [
+    "isOneHousehold: 1세대에 해당하지 않으면 1세대1주택 비과세 판정 대상이 아닙니다."
+  ],
+  "notices": [],
+  "headline": {
+    "type": "multi_house_3plus",
+    "applicable": true,
+    "count": 3,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "narrativeChecks": [],
+    "narrativeExclusion": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "해당 없음",
+      "sentences": [
+        "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+    },
+    "narrativeConclusion": {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "3주택 이상 중과(기본세율 +30%p)",
+      "sentences": [
+        "3주택 이상 중과(기본세율 +30%p)를 적용합니다."
+      ],
+      "houseNotes": [],
+      "basis": [
+        "소득세법 §104 ⑦"
+      ],
+      "decisive": true
+    }
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "multi_house_3plus",
+      "count": 3,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "basis": "simplified",
+      "type": "multi_house_3plus",
+      "count": 3,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": [
+        "S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    },
+    {
+      "id": "h2",
+      "basis": "simplified",
+      "type": "multi_house_3plus",
+      "count": 3,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": [
+        "S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    }
+  ],
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "exemption": {
+    "isExempt": false,
+    "reason": null,
+    "keys": [
+      "isExempt",
+      "isPartialExempt",
+      "article89Clause2",
+      "appliedExceptions",
+      "pending",
+      "undetermined",
+      "unmetExceptions",
+      "legalBasis"
+    ],
+    "unmet": [],
+    "undetermined": [],
+    "pending": []
+  },
+  "surchargePart_mentions_1세대아님": false
+}
+
+===== F 1세대 ON · 3주택(배우자 보유 행) =====
+{
+  "label": "F 1세대 ON · 3주택(배우자 보유 행)",
+  "status": 200,
+  "zodOk": true,
+  "zodIsOneHousehold": true,
+  "body": {
+    "isOneHousehold": true,
+    "temporaryTwoHouse": null,
+    "houses": [
+      "selling@2015-01-01",
+      "h1@2016-01-01",
+      "h2(배우자)@2017-01-01"
+    ]
+  },
+  "errors": [],
+  "warnings": [],
+  "notices": [],
+  "headline": {
+    "type": "multi_house_3plus",
+    "applicable": true,
+    "count": 3,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "narrativeChecks": [],
+    "narrativeExclusion": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "해당 없음",
+      "sentences": [
+        "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+    },
+    "narrativeConclusion": {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "3주택 이상 중과(기본세율 +30%p)",
+      "sentences": [
+        "3주택 이상 중과(기본세율 +30%p)를 적용합니다."
+      ],
+      "houseNotes": [],
+      "basis": [
+        "소득세법 §104 ⑦"
+      ],
+      "decisive": true
+    }
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "multi_house_3plus",
+      "count": 3,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "basis": "simplified",
+      "type": "multi_house_3plus",
+      "count": 3,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": [
+        "S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    },
+    {
+      "id": "h2",
+      "basis": "simplified",
+      "type": "multi_house_3plus",
+      "count": 3,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": [
+        "S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    }
+  ],
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "exemption": {
+    "isExempt": false,
+    "reason": null,
+    "keys": [
+      "isExempt",
+      "isPartialExempt",
+      "article89Clause2",
+      "appliedExceptions",
+      "pending",
+      "undetermined",
+      "unmetExceptions",
+      "legalBasis"
+    ],
+    "unmet": [],
+    "undetermined": [],
+    "pending": []
+  },
+  "surchargePart_mentions_1세대아님": false
+}
+
+===== G 1세대 OFF · 2주택(배우자 보유 행만) =====
+{
+  "label": "G 1세대 OFF · 2주택(배우자 보유 행만)",
+  "status": 200,
+  "zodOk": true,
+  "zodIsOneHousehold": false,
+  "body": {
+    "isOneHousehold": false,
+    "temporaryTwoHouse": {
+      "previousAcquisitionDate": "2015-01-01",
+      "newAcquisitionDate": "2017-01-01",
+      "newHouseRegionCode": "1165010100",
+      "newHouseRowId": "h2",
+      "newHouseOrigin": {
+        "kind": "unknown"
+      }
+    },
+    "houses": [
+      "selling@2015-01-01",
+      "h2(배우자)@2017-01-01"
+    ]
+  },
+  "errors": [
+    "houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."
+  ],
+  "warnings": [
+    "isOneHousehold: 1세대에 해당하지 않으면 1세대1주택 비과세 판정 대상이 아닙니다."
+  ],
+  "notices": [],
+  "headline": {
+    "type": "multi_house_2",
+    "applicable": true,
+    "count": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "narrativeChecks": [],
+    "narrativeExclusion": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "해당 없음",
+      "sentences": [
+        "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+    },
+    "narrativeConclusion": {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "2주택 중과(기본세율 +20%p)",
+      "sentences": [
+        "2주택 중과(기본세율 +20%p)를 적용합니다."
+      ],
+      "houseNotes": [],
+      "basis": [
+        "소득세법 §104 ⑦"
+      ],
+      "decisive": true
+    }
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "multi_house_2",
+      "count": 2,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "h2",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "stage": "surcharged",
+      "excl": [],
+      "sens": [
+        "S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S2: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+        "S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    }
+  ],
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "exemption": {
+    "isExempt": false,
+    "reason": null,
+    "keys": [
+      "isExempt",
+      "isPartialExempt",
+      "article89Clause2",
+      "appliedExceptions",
+      "pending",
+      "undetermined",
+      "unmetExceptions",
+      "legalBasis"
+    ],
+    "unmet": [],
+    "undetermined": [],
+    "pending": []
+  },
+  "surchargePart_mentions_1세대아님": false
+}

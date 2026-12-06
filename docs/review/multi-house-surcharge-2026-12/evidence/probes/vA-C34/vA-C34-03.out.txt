@@ -1,0 +1,20 @@
+[일0] store transferDate=2026-11-00
+[일0] after 다음: step=2 error=null
+[일0] after CTA: step=3 fetchCalls=1 result=없음
+[일0] store error (화면 문구):
+입력값이 올바르지 않습니다
+• property.transferDate: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)
+[일0] 화면에 property.transferDate 문자열 노출=true
+[일0] 1주택 대조 화면 문구:
+입력값이 올바르지 않습니다
+• 양도일자: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)
+[월0] store transferDate=2026-00-05
+[월0] after 다음: step=2 error=null
+[월0] after CTA: step=3 fetchCalls=1 result=없음
+[월0] store error (화면 문구):
+입력값이 올바르지 않습니다
+• property.transferDate: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)
+[월0] 화면에 property.transferDate 문자열 노출=true
+[월0] 1주택 대조 화면 문구:
+입력값이 올바르지 않습니다
+• 양도일자: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)

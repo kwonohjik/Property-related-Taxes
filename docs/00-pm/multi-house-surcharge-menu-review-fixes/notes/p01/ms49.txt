@@ -1,0 +1,54 @@
+### MS-49 · 중과 메뉴의 「이 사실로 양도세 계산」에는 1주택 결과뷰의 넘기기 안내(남은 입력·지분 100% 리셋·범위·멸실 미전달)가 없다
+
+- 최종 **low** · 주택 전환(D6)·계산기 넘기기 · 원 ID C30 · 발견 A9-06
+- 심각도: 발견자 medium · 재현 렌즈 partial/medium · 법령·설계 렌즈 partial/low
+- 위치: `components/calc/results/MultiHouseSurchargeResultView.tsx:141-157` · `components/calc/results/OneHouseJudgmentResultView.tsx:488-520` · `lib/calc/judgment-handoff-remaining.ts:12-27` · `app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator.tsx:230-232` · `app/calc/one-house-exemption/steps/Step3.tsx:216-220` · `app/calc/one-house-exemption/steps/Step3.tsx:354`
+- 법령·해석: 「소득세법 시행령」 §156①
+- probe: evidence/probes/find-A9/find-A9-05.probe.test.ts.txt (parity 실측 — 안내 누락 자체는 정적 확인) / evidence/probes/vA-C30/vA-C30-01.probe.test.tsx.txt (관측 출력: evidence/probes/vA-C30/vA-C30-01.output.txt) / evidence/probes/vB-C30/vB-C30-01.probe.test.tsx.txt (관측 출력: evidence/probes/vB-C30/vB-C30-01.output.txt)
+
+**시나리오**
+
+중과 메뉴 ②에서 공동명의 토글을 켜지 않은 공유 주택, 또는 「잔금청산 전 멸실 특약」을 켠 주택(두 칸 모두 공유 Step3라 중과 메뉴에도 보인다)을 판정한 뒤 결과의 「이 사실로 양도세 계산」을 누른다. ⑤ 시뮬레이션에 넣은 취득가액은 넘어가지 않는다.
+
+**기대 동작·근거**
+
+1주택 결과뷰와 같은 넘기기 카드 문구가 있어야 한다. handoffRemainingInputs(소재지·취득가액 등 계산기 ⑧이 막는 값), HANDOFF_OWNERSHIP_SHARE_NOTE(켜지 않은 판정은 100%로 넘어감), JUDGMENT_HOUSING_SCOPE_HINT, 멸실 특약은 이 판정에만 반영된다는 안내를 같은 공용 상수로 보인다.
+
+**재현 렌즈 — 정정·보강**
+
+중과 메뉴 결과뷰의 「이 사실로 양도세 계산」 CTA(MultiHouseSurchargeResultView.tsx:143-157)에는 1주택 결과뷰가 D-49로 붙인 공동명의 지분 안내(HANDOFF_OWNERSHIP_SHARE_NOTE)가 없다.
+- ② 공동명의 토글을 켜지 않은 공유자가 넘기면 지분 100/100이 고지 없이 넘어가고, 계산기 ⑧도 막지 않는다.
+- 실측(강남 2주택 중과, 14억, 취득 7억): 100% 436,755,000원 대 지분 50% 201,410,000원. 공유자는 세액 과대(약 2.17배)로 나온다.
+- 더 넣을 값 안내(handoffRemainingInputs)도 없다. 다만 그 값은 계산기 ⑧이 막으므로 사전 안내 부재(low)에 그친다.
+- 멸실 특약 안내는 중과 결과 단계의 「판정 시 전제된 주의사항」 배너(같은 ⑧ 경고 문구)로 이미 보인다. 이 부분은 반박이다.
+- 범위 hint는 중과 ② 「주택」 선택지에 이미 나오고, PR-20에서 중과 요약 카드에는 의도적으로 뺐다(커밋 52a80bee9 「별건」). 새 결함이 아니다.
+- ⑤ 시뮬레이션 취득가액을 넘기지 않는 것은 설계(surcharge-simulation-input.ts:4-5)이고, 계산기 ⑧이 막는다.
+- 오케스트레이터 인용 위치 정정: 230-232가 아니라 206-208(handleCalculateTax)과 317(onCalculateTax prop)이다.
+
+**법령·설계 렌즈 — 정정·보강**
+
+중과 메뉴 결과의 「이 사실로 양도세 계산」 CTA 위에는 1주택 결과뷰가 보이는 두 줄이 없다. 하나는 남은 입력 안내(handoffRemainingInputs — 소재지(빈 경우)·취득가액 등)이고, 다른 하나는 공동명의 지분 확인 안내(HANDOFF_OWNERSHIP_SHARE_NOTE — 토글을 켜지 않은 판정은 100%로 넘어감)다.
+
+이것은 형제 경로 문구 비대칭(low)이다. 공동명의 토글은 중과 메뉴 ②에도 넘기기 설명과 함께 보이고, 남은 입력은 계산기 ⑧이 막으므로 결론·세액이 조용히 틀리지 않는다.
+
+주장의 나머지 부분은 성립하지 않는다.
+- 멸실 특약: 중과 결과 단계의 「판정 시 전제된 주의사항」 경고로 같은 내용이 이미 보인다.
+- 범위 밖 물건 안내: PR-20에서 중과 화면에 붙이지 않기로 정했고, 같은 안내가 ② 입력 화면에 보인다.
+- ⑤ 시뮬레이션 취득가액 미전달: 계획서가 정한 의도된 설계다.
+- 근거 법령: 「소득세법 시행령」 §156①은 고가주택 판정 규정이라 이 주장의 근거가 아니다.
+
+수정한다면 1주택 결과뷰의 remainingInputs·지분 두 문단을 공용 조각으로 빼서 중과 CTA 위에 같이 쓰는 정도다. 멸실·범위 문단은 중복이 되므로 넣지 않는다.
+
+**기존 기록 대조**
+
+1주택 판정기 2차 리뷰(docs/review/one-house-exemption-2026-11-18/report.md)와의 관계는 다음과 같다.
+- D-49: 수정 범위가 1주택 결과뷰와 불러오기 모달 「두 문구」였다(report.md:636). PR-13 4c8b4965b와 c0730d2a3로 머지됐고, 중과 CTA는 대상에 들어가지 않았다. 현재 HEAD에서도 중과 결과뷰에 이 안내가 없다. 다만 근본 원인인 지분 입력 칸 부재는 PR-20b 2cfa57fb8이 공용 Step3에 칸을 넣어 중과 메뉴까지 해소했다.
+- I-15: 1주택 결과뷰에만 반영됐다(low).
+- D-56: PR-20 52a80bee9가 「다주택 중과 요약 카드에는 붙이지 않았다」고 명시해 의도적으로 제외했다. 입력 Step3에는 반영됐다.
+- D-16(report.md:567): 「중과 메뉴 CTA」를 진입점으로 인지했지만 결과 비우기만 다뤘다. 이는 해결됐다(clearResult, one-house-judgment-handoff.ts:240).
+- ⑤ 미전달: 계획서 §5(plan.md:210)의 의도된 설계다.
+
+**수정 방향**
+
+1주택 결과뷰의 「이 결과로 세액 계산」 카드 본문(remainingInputs·지분·범위·멸실 문단)을 공용 컴포넌트로 빼서 중과 결과뷰 CTA 위에 함께 쓴다. 오케스트레이터가 handoffRemainingInputs(formData)를 넘긴다. 「⑤에 넣은 취득가액은 계산기로 넘어가지 않습니다」 한 줄을 더한다.
+

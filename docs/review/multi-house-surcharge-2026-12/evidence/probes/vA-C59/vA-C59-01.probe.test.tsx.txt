@@ -1,0 +1,39 @@
+import { describe, it, expect } from "vitest";
+import { readFileSync, writeFileSync } from "node:fs";
+import { resolve } from "node:path";
+import {
+  EXCLUDED_REASON_LABEL,
+  EXCLUSION_REASON_LABEL,
+} from "@/components/calc/MultiHouseSurchargeDetailCard";
+
+function unionMembers(src: string, iface: string, field: string): string[] {
+  const start = src.indexOf(`export interface ${iface} {`);
+  const body = src.slice(start, src.indexOf("\n}", start));
+  const fStart = body.indexOf(`${field}:`);
+  const fEnd = body.indexOf(";", fStart);
+  const seg = body.slice(fStart, fEnd).split("\n").map((l) => l.replace(/\/\/.*$/, "")).join("\n");
+  return [...seg.matchAll(/"([a-z0-9_]+)"/g)].map((m) => m[1]);
+}
+
+describe("vA-C59 label coverage", () => {
+  it("measure", () => {
+    const src = readFileSync(resolve(__dirname, "../../lib/tax-engine/types/multi-house-surcharge.types.ts"), "utf8");
+    const reasons = unionMembers(src, "ExcludedHouse", "reason");
+    const types = unionMembers(src, "ExclusionReason", "type");
+    const out = {
+      excludedHouseReasonUnion: reasons.length,
+      excludedLabelKeys: Object.keys(EXCLUDED_REASON_LABEL).length,
+      missingExcluded: reasons.filter((r) => !(r in EXCLUDED_REASON_LABEL)),
+      extraExcluded: Object.keys(EXCLUDED_REASON_LABEL).filter((k) => !reasons.includes(k)),
+      exclusionTypeUnion: types.length,
+      exclusionLabelKeys: Object.keys(EXCLUSION_REASON_LABEL).length,
+      missingExclusion: types.filter((t) => !(t in EXCLUSION_REASON_LABEL)),
+      extraExclusion: Object.keys(EXCLUSION_REASON_LABEL).filter((k) => !types.includes(k)),
+      // SurchargeHouseTable.tsx:152 와 같은 식 — 표에 없는 코드는 원시 코드 그대로
+      fallbackForUnknown: (EXCLUDED_REASON_LABEL as Record<string, string>)["hypothetical_new_reason"] ?? "hypothetical_new_reason",
+    };
+    writeFileSync("evidence/probes/vA-C59/vA-C59-01.measure.json", JSON.stringify(out, null, 2));
+    expect(reasons.length).toBeGreaterThan(0);
+    expect(types.length).toBeGreaterThan(0);
+  });
+});

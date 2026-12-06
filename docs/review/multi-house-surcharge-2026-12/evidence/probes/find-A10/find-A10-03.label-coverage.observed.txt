@@ -1,0 +1,6 @@
+ExcludedHouse.reason enum 10 ['inherited_5years', 'co_inherited_minor_share', 'long_term_rental', 'low_price_non_capital', 'low_price_local_300', 'unsold_housing', 'officetel_pre2022', 'small_new_house', 'population_decline_second_home', 'spouse_marriage_subtraction']
+EXCLUDED_REASON_LABEL keys 10
+  enum - label: []  label - enum: []
+ExclusionReason.type enum 29
+EXCLUSION_REASON_LABEL keys 29
+  enum - label: []  label - enum: []

@@ -1,0 +1,9 @@
+TAX {"label":"T1a 현행(정비구역 칸 없음 → 9호 배제)","surchargeType":"none","effectiveHouseCount":2,"reasons":["low_price_two_house"],"taxBase":261500000,"appliedRate":0.38,"totalTax":87967000}
+TAX {"label":"T1b 같은 주택이 정비구역 소재(isRedevelopmentZone)","surchargeType":"multi_house_2","effectiveHouseCount":2,"reasons":[],"taxBase":297500000,"appliedRate":0.58,"surchargeRate":0.2,"totalTax":168465000}
+TAX T1 diff b-a = 80498000
+TAX {"label":"T2a 현행(사원용 3년 → ④)","surchargeType":"none","effectiveHouseCount":2,"reasons":["only_general_two_house"],"taxBase":261500000,"appliedRate":0.38,"totalTax":87967000}
+TAX {"label":"T2b 사원용 사실 제거","surchargeType":"multi_house_2","effectiveHouseCount":2,"reasons":[],"taxBase":297500000,"appliedRate":0.58,"surchargeRate":0.2,"totalTax":168465000}
+TAX T2 diff b-a = 80498000
+TAX {"label":"T4a 공시 4.1억","surchargeType":"multi_house_3plus","effectiveHouseCount":3,"reasons":[],"taxBase":297500000,"appliedRate":0.68,"surchargeRate":0.3,"totalTax":200596000}
+TAX {"label":"T4b 공시 3.9억","surchargeType":"multi_house_2","effectiveHouseCount":2,"reasons":[],"taxBase":297500000,"appliedRate":0.58,"surchargeRate":0.2,"totalTax":167871000}
+TAX T4 diff a-b = 32725000

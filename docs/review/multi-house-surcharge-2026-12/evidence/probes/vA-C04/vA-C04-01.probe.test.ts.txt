@@ -1,0 +1,138 @@
+/**
+ * vA-C04 probe — 0061 합가 × ⑳ 상대 쪽 임대에서 중과 판정 메뉴 headline이 계산기와 갈리는가.
+ */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { vi } from "vitest";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { withMergeRentalCarveout } from "@/lib/tax-engine/one-house/merge-rental-carveout";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const E = JSON.parse(fs.readFileSync("__tests__/calc/one-house-rulings/cases/E0061.json", "utf8"));
+const E0061 = (Array.isArray(E) ? E[0] : E) as RulingCase;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const clone = (): any => JSON.parse(JSON.stringify(E0061));
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function variant(name: string): any {
+  const c = clone();
+  c.today = "2026-12-06";
+  c.form.transferDate = "2026-06-01";
+  c.form.contractTotalPrice = "1500000000";
+  c.form.asset.acquisitionDate = "2015-01-01";
+  c.form.asset.regionCode = GANGNAM;
+  c.form.asset.standardPriceAtTransfer = "1000000000";
+  c.form.asset.rentalHousingException.rentalUnits[0].rentalMonths = "80";
+  c.form.houses[0].regionCode = SEOCHO;
+  c.form.houses[0].officialPrice = "400000000";
+  if (name === "no-rhe") c.form.asset.rentalHousingException = { applyException: false };
+  if (name === "res36") c.form.asset.residencePeriodMonthsAsset = "36";
+  if (name === "roster-row") {
+    c.form.houses.push({ id: "r", region: "capital", regionCode: SEOCHO, officialPrice: "300000000", acquisitionDate: "2019-09-26", mergeOrigin: "counterpart_side", isLongTermRental: true, acquisitionOrigin: "general" });
+  }
+  if (name === "2021") {
+    c.form.transferDate = "2021-06-01";
+    c.form.parentalCareMergeDate = "2020-06-28";
+    c.form.asset.rentalHousingException.rentalUnits[0].rentalMonths = "20";
+  }
+  if (name === "marriage") {
+    delete c.form.parentalCareMergeDate;
+    delete c.form.parentalCareParentAge;
+    c.form.marriageDate = "2023-06-28";
+  }
+  return c;
+}
+
+async function run(name: string) {
+  const c = variant(name);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${c.today}T03:00:00Z`));
+  try {
+    const f = buildCaseForm(c);
+    const valErrors = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+    const body = buildMultiHouseSurchargeApiBody(f);
+    const res = await surchargePOST(
+      new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+        method: "POST",
+        headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+        body: JSON.stringify({ ...body, simulation: { acquisitionPrice: 500000000, expenses: 0 } }),
+      }),
+    );
+    const json = await res.json();
+    const d = json.data;
+    const { engineInput } = buildJudgmentEngineInput(propertySchema.parse(body.property));
+    const rates = loadFallbackTransferRates(engineInput.transferDate);
+    const carved = withMergeRentalCarveout(engineInput);
+    const calc = calculateTransferTax({ ...engineInput, acquisitionPrice: 500000000, expenses: 0, useEstimatedAcquisition: false }, rates);
+    const ev = calc.multiHouseSurchargeEvaluation;
+    const out = {
+      name,
+      status: res.status,
+      error: json.error,
+      valErrors,
+      bodyRhe: (body.property as Record<string, unknown>).rentalHousingException,
+      bodyHouses: (body.property as Record<string, unknown>).houses,
+      carveoutApplies: carved !== engineInput,
+      carveMark: carved.mergeRentalCarveout,
+      menu: d && {
+        scope: d.scope,
+        decisionStage: d.headline?.decisionStage,
+        surchargeType: d.headline?.result?.surchargeType,
+        count: d.headline?.result?.effectiveHouseCount,
+        exclusions: d.headline?.result?.exclusionReasons?.map((e: { type: string }) => e.type),
+        warnings: d.headline?.result?.warnings,
+        rateImpact: d.rateImpact,
+        narrativeConclusion: d.headline?.narrative?.conclusion ?? d.headline?.narrative?.summary,
+        narrativeSteps: d.headline?.narrative?.steps?.map((s: { title?: string; verdict?: string }) => `${s.title}=${s.verdict}`),
+        rows: d.rows?.houses?.map((r: { houseId: string; stage: string; result: { surchargeType: string } }) => `${r.houseId}:${r.stage}:${r.result.surchargeType}`),
+        exemption: {
+          isExempt: d.exemption?.judgment?.isExempt,
+          isPartialExempt: d.exemption?.judgment?.isPartialExempt,
+          applied: d.exemption?.judgment?.appliedExceptions?.map((e: { id: string }) => e.id),
+          undetermined: d.exemption?.judgment?.undetermined?.map((e: { id: string }) => e.id),
+          mergeRentalCarveout: d.exemption?.mergeRentalCarveout,
+        },
+        simulation: d.simulation && {
+          status: d.simulation.status,
+          A: d.simulation.withSurcharge && { appliedRate: d.simulation.withSurcharge.appliedRate, surchargeRate: d.simulation.withSurcharge.surchargeRate, ltRate: d.simulation.withSurcharge.longTermHoldingRate, totalTax: d.simulation.withSurcharge.totalTax, isExempt: d.simulation.withSurcharge.isExempt },
+          B: d.simulation.withoutSurcharge && { appliedRate: d.simulation.withoutSurcharge.appliedRate, totalTax: d.simulation.withoutSurcharge.totalTax },
+          difference: d.simulation.difference,
+        },
+      },
+      calc: {
+        surchargeType: ev?.surchargeType,
+        count: ev?.effectiveHouseCount,
+        exclusions: ev?.exclusionReasons?.map((e) => e.type),
+        appliedRate: calc.appliedRate,
+        surchargeRate: calc.surchargeRate,
+        ltRate: calc.longTermHoldingRate,
+        isExempt: calc.isExempt,
+        isPartialExempt: (calc as unknown as { isPartialExempt?: boolean }).isPartialExempt,
+        determinedTax: (calc as unknown as { determinedTax?: number }).determinedTax,
+        totalTax: calc.totalTax,
+        warnings: calc.warnings?.filter((w) => /합가|0061|중과/.test(w)),
+      },
+    };
+    fs.appendFileSync("evidence/probes/vA-C04/vA-C04-01.json.txt", `=== ${name} ===\n` + JSON.stringify(out, null, 1) + "\n");
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+describe("vA-C04", () => {
+  for (const n of ["card-only", "no-rhe", "res36", "roster-row", "2021", "marriage"]) {
+    it(n, async () => {
+      await run(n);
+    }, 60000);
+  }
+});

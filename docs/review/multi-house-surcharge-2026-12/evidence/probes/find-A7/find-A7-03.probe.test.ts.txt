@@ -1,0 +1,111 @@
+/**
+ * find-A7-03 — (i) 배우자 보유 질문 노출 술어(양도 주택 기준) ↔ 표 ⑤ 다른 행 판정의 확인 필요
+ *              (ii) 양도일 이후 취득 명부 행에 ⑧ 가액기준 기준시가 요구 — ④는 그 행을 싣지 않는다
+ *              (iii) 2018-04-01 전 양도(범위 밖)에도 M1 요구
+ */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { spouseHoldingQuestionApplies } from "@/lib/calc/spouse-holding-scope";
+import {
+  createInitialOneHouseJudgmentForm,
+  withDerivedHouseCount,
+  type OneHouseJudgmentFormData,
+} from "@/lib/stores/one-house-judgment-form.types";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { RH_ANSWERED_NO } from "../calc/_helpers/phrp-154-10-answer";
+
+const OUT = "evidence/probes/find-A7/find-A7-03.out.txt";
+const log = (...a: unknown[]) => fs.appendFileSync(OUT, a.map(String).join(" ") + "\n");
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const GANGNEUNG = "5115010100";
+const ASAN = "4420010100";
+
+function form(asset: Record<string, unknown>, houses: OneHouseJudgmentFormData["houses"], top: Partial<OneHouseJudgmentFormData> = {}) {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f,
+    isOneHousehold: true,
+    transferDate: "2021-06-01",
+    contractTotalPrice: "500000000",
+    assets: [
+      {
+        ...f.assets[0],
+        assetKind: "housing",
+        acquisitionDate: "2014-01-01",
+        standardPriceAtTransfer: "500000000",
+        residenceInputMode: "direct",
+        residencePeriods: [],
+        residencePeriodMonthsAsset: "0",
+        rentalHousingException: RH_ANSWERED_NO,
+        ...asset,
+      },
+    ],
+    houses,
+    presaleRights: [],
+    ...top,
+  } as OneHouseJudgmentFormData;
+}
+
+async function post(body: unknown) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+const errs = (f: OneHouseJudgmentFormData) => validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+
+describe("find-A7-03", () => {
+  it("(i) 배우자 질문 게이트", async () => {
+    fs.writeFileSync(OUT, "");
+    for (const [label, sellingCode, spouseAns] of [
+      ["양도 주택 비조정(강릉) · 미응답", GANGNEUNG, undefined],
+      ["양도 주택 비조정(강릉) · 예", GANGNEUNG, "yes"],
+      ["양도 주택 조정(강남) · 미응답", GANGNAM, undefined],
+    ] as const) {
+      const f = form({ regionCode: sellingCode }, [
+        makeHouse("own", { regionCode: GANGNAM, region: "capital", officialPrice: "900000000", acquisitionDate: "2012-01-01", mergeOrigin: "seller_side" } as never),
+        makeHouse("sp", { regionCode: SEOCHO, region: "capital", officialPrice: "900000000", acquisitionDate: "2013-01-01", mergeOrigin: "counterpart_side", ...(spouseAns ? { spouseHeldAtTransfer: spouseAns } : {}) } as never),
+      ], { marriageDate: "2019-01-01" });
+      const q = spouseHoldingQuestionApplies(withDerivedHouseCount(f));
+      const r = await post(buildMultiHouseSurchargeApiBody(f));
+      const d = r.json?.data;
+      const row = d?.rows?.houses?.find((x: { houseId: string }) => x.houseId === "own");
+      log(
+        `[${label}] ⑧=${JSON.stringify(errs(f))} 질문노출=${q} route=${r.status} headline=${d?.headline?.result?.surchargeType} ` +
+          `| own행 type=${row?.result?.surchargeType} count=${row?.result?.effectiveHouseCount} basis=${row?.basis} ` +
+          `warnings=${JSON.stringify(row?.result?.warnings ?? [])} sens=${JSON.stringify(row?.sensitivity ?? [])}`,
+      );
+    }
+  });
+
+  it("(ii) 양도일 이후 취득 명부 행 — ⑧ 요구 ↔ ④ 미전송", async () => {
+    const f = form({ regionCode: GANGNAM }, [
+      makeHouse("h1", { regionCode: GANGNAM, region: "capital", officialPrice: "900000000", acquisitionDate: "2012-01-01" }),
+      makeHouse("later", { regionCode: ASAN, region: "non_capital", officialPrice: "", acquisitionDate: "2021-07-01" }),
+    ]);
+    const body = buildMultiHouseSurchargeApiBody(f);
+    log(`[양도일 뒤 취득 가액기준 행 · 기준시가 공백] ⑧=${JSON.stringify(errs(f))} body.houses=${JSON.stringify((body.property.houses as { id: string }[]).map((h) => h.id))}`);
+    const r = await post(body);
+    log(`  route=${r.status} headline=${r.json?.data?.headline?.result?.surchargeType}`);
+  });
+
+  it("(iii) 2018-04-01 전 양도 — M1 요구 · route 범위 밖", async () => {
+    const f = form({ regionCode: ASAN, standardPriceAtTransfer: "" }, [
+      makeHouse("h1", { regionCode: GANGNAM, region: "capital", officialPrice: "900000000", acquisitionDate: "2012-01-01" }),
+    ], { transferDate: "2017-06-01" });
+    const r = await post(buildMultiHouseSurchargeApiBody(f));
+    log(`[2017 양도 · 가액기준 · 기준시가 공백] ⑧=${JSON.stringify(errs(f))} route=${r.status} scope=${JSON.stringify(r.json?.data?.scope)}`);
+  });
+});

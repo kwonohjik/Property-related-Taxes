@@ -1,0 +1,54 @@
+/**
+ * vA-C04 probe 02 — 원인 확인: payload에 withMergeRentalCarveout 입력을 넘기면 headline이 계산기와 같아지는가.
+ */
+import { describe, it, vi } from "vitest";
+import fs from "node:fs";
+import { buildJudgmentEngineInput, buildOneHouseExemptionPayload } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildSurchargeJudgmentPayload } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { withMergeRentalCarveout } from "@/lib/tax-engine/one-house/merge-rental-carveout";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/vA-C04/vA-C04-02.json.txt";
+const E = JSON.parse(fs.readFileSync("__tests__/calc/one-house-rulings/cases/E0061.json", "utf8"));
+const E0061 = (Array.isArray(E) ? E[0] : E) as RulingCase;
+
+describe("vA-C04-02", () => {
+  it("payload raw vs carved", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T03:00:00Z"));
+    try {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const c: any = JSON.parse(JSON.stringify(E0061));
+      c.form.transferDate = "2026-06-01";
+      c.form.contractTotalPrice = "1500000000";
+      c.form.asset.acquisitionDate = "2015-01-01";
+      c.form.asset.regionCode = "1168010100";
+      c.form.asset.standardPriceAtTransfer = "1000000000";
+      c.form.asset.rentalHousingException.rentalUnits[0].rentalMonths = "80";
+      c.form.houses[0].regionCode = "1165010100";
+      c.form.houses[0].officialPrice = "400000000";
+      const body = buildMultiHouseSurchargeApiBody(buildCaseForm(c));
+      const { engineInput, isRightSale } = buildJudgmentEngineInput(propertySchema.parse(body.property));
+      const parsedRates = parseRatesFromMap(loadFallbackTransferRates(engineInput.transferDate));
+      const base = new Date("2026-12-06T00:00:00Z");
+      const exemption = buildOneHouseExemptionPayload(engineInput, parsedRates, base, isRightSale);
+      const pick = (p: ReturnType<typeof buildSurchargeJudgmentPayload>) => ({
+        stage: p.headline?.decisionStage,
+        type: p.headline?.result.surchargeType,
+        count: p.headline?.result.effectiveHouseCount,
+        excl: p.headline?.result.exclusionReasons.map((e) => e.type),
+        addon: p.rateImpact?.addonRate,
+        rows: p.rows?.houses.map((r) => `${r.houseId}:${r.stage}`),
+      });
+      const raw = pick(buildSurchargeJudgmentPayload(engineInput, parsedRates, base, exemption));
+      const carved = pick(buildSurchargeJudgmentPayload(withMergeRentalCarveout(engineInput), parsedRates, base, exemption));
+      fs.writeFileSync(OUT, JSON.stringify({ raw, carved, rawHasRhe: !!engineInput.rentalHousingException, rawHasMark: !!engineInput.mergeRentalCarveout }, null, 1));
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});

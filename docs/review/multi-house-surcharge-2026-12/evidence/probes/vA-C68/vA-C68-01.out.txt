@@ -1,0 +1,31 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:30404) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C68-01.probe.test.tsx > vA-C68 양성 관측 > P1 2024-06-01 양도 3주택(RV-7 짝 입력) — 세율 줄 문구
+P1 status 200 rateImpact {"surchargeType":"multi_house_3plus","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"a"},"rateSurchargeStatutoryExcluded":false}
+P1 rate-line = "기본세율 — 한시 유예" | suspension = "가목 — 2022.5.10.~2026.5.9. 양도 · 보유 2년 이상"
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-01.probe.test.tsx > vA-C68 양성 관측 > P1 2024-06-01 양도 3주택(RV-7 짝 입력) — 세율 줄 문구 71ms
+stdout | __tests__/zz-mhsr-probe/vA-C68-01.probe.test.tsx > vA-C68 양성 관측 > P2 결과 화면 홈 버튼 → 확인 → result·step
+P2 before {"hasResult":true,"step":3} after {"hasResult":false,"step":0,"pushed":[["/"]]}
+
+stdout | __tests__/zz-mhsr-probe/vA-C68-01.probe.test.tsx > vA-C68 양성 관측 > P3 2018-03-31 양도 — ⑧ 오류 · 결과 범위 밖 · ⑤ 이동 버튼 · ⑤ 안내 · CTA·입력칸
+P3 ⑧ errors []
+
+stdout | __tests__/zz-mhsr-probe/vA-C68-01.probe.test.tsx > vA-C68 양성 관측 > P3 2018-03-31 양도 — ⑧ 오류 · 결과 범위 밖 · ⑤ 이동 버튼 · ⑤ 안내 · CTA·입력칸
+P3 step 3 scope {"supported":false,"reason":"before_2018_04_01"} error null
+P3 scope-unsupported text: 1판정 범위 밖2018년 4월 1일 전 양도는 다주택 중과(소득세법 §104⑦) 시행 전이라 판정하지 않습니다.
+P3 to-simulation button present: true
+P3 step 4 unsupported: 5세부담 시뮬레이션판정 범위 밖이라 중과 여부에 따른 세액을 비교하지 않습니다 — ④ 판정 결과에서 사유를 확인하세요.
+P3 CTA present: false | acq input present: false
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-01.probe.test.tsx > vA-C68 양성 관측 > P2 결과 화면 홈 버튼 → 확인 → result·step 186ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-01.probe.test.tsx > vA-C68 양성 관측 > P3 2018-03-31 양도 — ⑧ 오류 · 결과 범위 밖 · ⑤ 이동 버튼 · ⑤ 안내 · CTA·입력칸 83ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  16:29:38
+   Duration  6.16s (transform 3.76s, setup 40ms, import 5.34s, tests 341ms, environment 317ms)
+

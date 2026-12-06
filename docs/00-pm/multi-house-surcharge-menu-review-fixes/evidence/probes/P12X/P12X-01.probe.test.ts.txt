@@ -1,0 +1,60 @@
+/** probe P12X-01 — (a) MS-74 KST 자정 정확 경계 · (b) MS-43 1세대 OFF 단계별(stage)·권리·연혁 갈래의 현재 값 */
+import { it, vi, afterEach } from "vitest";
+import { writeFileSync, appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "__tests__/zz-mhsr-plan-probe/P12X-01.obs.txt";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const ASAN = "4420010100";
+afterEach(() => vi.useRealTimers());
+function mk(top: Record<string, unknown>, asset: Record<string, unknown> = {}) {
+  const c = { id: "p12x", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: { transferDate: "2026-11-02", contractTotalPrice: "1500000000", isOneHousehold: false,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "900000000", ...asset },
+      houses: [{ id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2016-01-01", acquisitionOrigin: "general" }], ...top } } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function post(f: ReturnType<typeof mk>) {
+  const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)) }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, d: ((await res.json()) as any).data };
+}
+async function judge(label: string, f: ReturnType<typeof mk>) {
+  const { status, d } = await post(f);
+  const h = d?.headline;
+  const ex = h?.narrative.steps.find((s: { id: string }) => s.id === "exclusion");
+  const out = { label, status, errors8: validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.message),
+    scope: d?.scope, type: h?.result.surchargeType, stage: h?.decisionStage, suspended: h?.result.isSurchargeSuspended,
+    effectiveHouseCount: h?.result.effectiveHouseCount, countedRightCount: h?.result.countedRightCount ?? null,
+    exclusionReasons: h?.result.exclusionReasons?.map((r: { type: string; detail: string }) => `${r.type}: ${r.detail}`),
+    exclusionStep: ex ? { sentences: ex.sentences, basis: ex.basis } : "(없음)", checks: h?.narrative.checks,
+    rows: d?.rows?.houses?.map((r: { houseId: string; result: { surchargeType: string }; basis: string; sensitivity: { id: string }[] }) => ({ id: r.houseId, type: r.result.surchargeType, basis: r.basis, sens: r.sensitivity.map((s) => s.id) })) };
+  appendFileSync(OUT, `\n===== ${label} =====\n` + JSON.stringify(out, null, 2) + "\n");
+}
+it("P12X-01", async () => {
+  writeFileSync(OUT, "");
+  // (a) MS-74 정확 경계
+  for (const [now, td] of [["2026-12-05T15:00:00.000Z", "2026-12-06"], ["2026-12-05T15:00:00.000Z", "2026-12-07"], ["2026-12-05T14:59:59.999Z", "2026-12-06"], ["2026-12-05T14:59:59.999Z", "2026-12-05"]]) {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date(now));
+    const { status, d } = await post(mk({ transferDate: td, isOneHousehold: true }));
+    appendFileSync(OUT, `[MS-74] now=${now} transferDate=${td} → status=${status} judgmentBaseDate=${d?.judgmentBaseDate} notices=${JSON.stringify(d?.notices)}\n`);
+    vi.useRealTimers();
+  }
+  // (b) MS-43 — 1세대 OFF 갈래
+  await judge("D1 OFF 한시 유예(2024-06-01 양도, 강남+서초)", mk({ transferDate: "2024-06-01" }));
+  await judge("D1' ON 한시 유예(같은 입력)", mk({ transferDate: "2024-06-01", isOneHousehold: true }));
+  await judge("D2 OFF 비조정(아산 양도, 2026-11-02)", mk({}, { regionCode: ASAN }));
+  await judge("D3 OFF 양도 주택 기준시가 1억 이하(강남 9천만)", mk({}, { standardPriceAtTransfer: "90000000" }));
+  await judge("D4 OFF 2023.2.28. 전 일시적 2주택(2021-06-01 양도, 신규 2020-12-01)", mk({ transferDate: "2021-06-01", houses: [{ id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2020-12-01", acquisitionOrigin: "general" }] }));
+  await judge("D4' ON 같은 입력", mk({ transferDate: "2021-06-01", isOneHousehold: true, houses: [{ id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2020-12-01", acquisitionOrigin: "general" }] }));
+  const RIGHT = { id: "r1", type: "redevelopment_right", acquisitionDate: "2019-01-01", region: "capital", rightValue: "" };
+  await judge("D5 OFF 주택1+입주권1(2026-11-02)", mk({ houses: [], presaleRights: [RIGHT] }));
+  await judge("D6 OFF 주택2+입주권1(2026-11-02)", mk({ presaleRights: [RIGHT] }));
+}, 120000);

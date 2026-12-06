@@ -1,0 +1,11 @@
+[FMT selling] 입력값이 올바르지 않습니다
+• property.houses.0.acquisitionOfficialPrice: 부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)
+[FMT roster] 입력값이 올바르지 않습니다
+• property.houses.1.acquisitionOfficialPrice: 부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)
+
+ ✓ |node| __tests__/zz-mhsr-probe/vB-C44-02.probe.test.ts > fmt 2ms
+--
+      Tests  1 passed (1)
+   Start at  16:06:58
+   Duration  150ms (transform 19ms, setup 0ms, import 27ms, tests 2ms, environment 0ms)
+

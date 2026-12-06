@@ -1,0 +1,7 @@
+import { it } from "vitest";
+import { formatFieldErrors } from "@/lib/calc/transfer-tax-error-format";
+it("fmt", () => {
+  const m = "부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)";
+  console.log("[FMT selling] " + formatFieldErrors({ "property.houses.0.acquisitionOfficialPrice": [m] }, "입력값이 올바르지 않습니다"));
+  console.log("[FMT roster] " + formatFieldErrors({ "property.houses.1.acquisitionOfficialPrice": [m] }, "입력값이 올바르지 않습니다"));
+});

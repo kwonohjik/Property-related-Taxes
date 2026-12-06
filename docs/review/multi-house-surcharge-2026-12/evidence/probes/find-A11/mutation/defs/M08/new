@@ -1,0 +1,1 @@
+  if (format(input.transferDate, "yyyy-MM-dd") > SURCHARGE_TRANSITION.DEADLINE)

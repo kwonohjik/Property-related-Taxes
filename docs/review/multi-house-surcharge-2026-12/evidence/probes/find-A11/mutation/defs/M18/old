@@ -1,0 +1,4 @@
+                if (isResult) {
+                  setResult(null);
+                  setStep(0);
+                }

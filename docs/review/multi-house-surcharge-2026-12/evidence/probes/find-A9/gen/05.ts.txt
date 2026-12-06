@@ -1,0 +1,33 @@
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { runCalc } from "@/__tests__/calc/_one-house-pr3a-calc-route";
+
+async function calc(f: OneHouseJudgmentFormData) {
+  vi.mocked(preloadTaxRates).mockImplementation(async () => loadFallbackTransferRates(new Date(TD)) as Awaited<ReturnType<typeof preloadTaxRates>>);
+  const patch = toTransferFormPatch(f, undefined, undefined, "surcharge");
+  const cf = { ...createDefaultTransferFormData(), ...patch } as ReturnType<typeof createDefaultTransferFormData>;
+  cf.assets = [{ ...cf.assets[0], fixedAcquisitionPrice: "300000000" }];
+  const r = await runCalc(cf);
+  const ev = r.r.multiHouseSurchargeEvaluation;
+  return { status: r.status, err: r.err, type: ev?.surchargeType, reasons: ev?.exclusionReasons?.map((e: { type: string }) => e.type), issues: r.issues.filter((i: string) => !i.includes("경고")).slice(0, 6) };
+}
+
+describe("A9-05 넘기기 — 메뉴 headline vs 계산기(넘긴 폼)", () => {
+  const inh = { acquisitionOrigin: "general" as const, isInherited: true, inheritedDate: "2023-01-01", acquisitionDate: "2023-01-01", isRankingDisqualifiedInheritedHouse: false };
+  const cases: [string, () => OneHouseJudgmentFormData][] = [
+    ["plain 2주택", () => form([row("h2", {})])],
+    ["양도 5호 토글", () => form([row("h2", {})], { sellingHouseExclusion: { isTaxSpecialExemption: true } })],
+    ["행 5호 칩(10호)", () => form([row("h2", { isUnsoldHousing: true })])],
+    ["양도 9천만", () => form([row("h2", {})], {}, { standardPriceAtTransfer: "90000000" })],
+    ["행 상속 별도세대(10호)", () => form([row("h2", { ...inh, decedentHouseholdSeparate: true })])],
+    ["양도 상속(OFF)", () => form([row("h2", {})], {}, { acquisitionCause: "inheritance", acquisitionDate: "2023-01-01", landAcquisitionDate: "2023-01-01", inheritanceDate: "2023-01-01", decedentAcquisitionDate: "2005-01-01", decedentSameHouseholdBeforeInheritance: false })],
+  ];
+  it.each(cases)("%s", async (name, mk) => {
+    const f = mk();
+    const d = await judge(f);
+    const m = sum(rowOf(d, "selling"));
+    const c = await calc(f);
+    log(`[05] ${name} | menu`, JSON.stringify({ type: m.type, reasons: m.reasons }), "| calc", JSON.stringify(c));
+  });
+});

@@ -1,0 +1,123 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:31421) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx
+[vA-C68] MUT=M19
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-1 — 응답 귀속 > 대기 중 명부를 고치면 늦게 온 옛 응답은 버려진다 221ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-1 — 응답 귀속 > 긍정 짝: 편집이 없으면 응답이 결과가 되고 설명문이 그려진다 73ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-1 — 응답 귀속 > 대기 중 입력을 바꾼 뒤 늦게 온 옛 오류 응답도 버려진다 137ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-1 — 응답 귀속 > 긍정 짝: 편집이 없으면 오류 응답은 그대로 오류가 된다 59ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-2 — 의뢰인 격리 > 다른 의뢰인(c1) 몫의 결과는 그리지 않는다 78ms
+Not implemented: Window's scrollTo() method
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-2 — 의뢰인 격리 > 긍정 짝: 지금 의뢰인(c2) 몫이면 그린다 78ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-3 — 점프 관문 > ② 양도 대상이 불완전하면 결과 단계로 못 가고 ②로 간다 · 판정 호출 없음 137ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-4·5 > [CI-4] 판정이 나와도 이력 자동저장을 부르지 않는다 37ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-4·5 > [CI-5] 1주택 판정 교차 링크에는 새 건 신호가 없다 8ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-6·7 — 단계 화면 menu · 사이드바 echo > [CI-6] ② 양도 대상은 M1 칸, ③ 보유 주택은 양도 주택 자체 배제 섹션을 연다(menu=surcharge) 36ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-6·7 — 단계 화면 menu · 사이드바 echo > [CI-7] 「중과 판정 주택 수」는 결과가 온 뒤 응답 값으로만 보인다 52ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-8 — 계산기 넘기기(D3d) > 「이 사실로 양도세 계산」 → 판정 폼의 양도 주택 자체 배제 사실이 계산기 폼에 도착하고 계산기로 이동한다 57ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-12.probe.test.tsx > CI-9 — 1주택 판정 → 중과 판정 교차 링크 > 입력을 지우지 않는다(`?new=1` 없음) 94ms
+(node:31425) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx
+[vA-C68] MUT=M19
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx > SS-1·2 ④ → ⑤ 흐름 > [SS-1] 결과에서 ⑤로 가 취득가액을 넣고 비교하면 본문에 simulation이 실리고 A·B가 그려진다 177ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx > SS-1·2 ④ → ⑤ 흐름 > [SS-2] 취득가액을 비우면 ⑧ 오류 · 호출 없음 37ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx > SS-3·4 무효화 > [SS-3] 시뮬레이션 입력을 고치면 시뮬레이션만 비운다 — 판정은 남는다 49ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx > SS-3·4 무효화 > [SS-4] 판정 사실을 고치면 판정은 비우고 시뮬레이션 입력은 둔다 49ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx > SS-5 지원 범위(D8) > 상속 취득 → 계산하지 않는다는 안내 · 버튼 없음 7ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx > SS-5 지원 범위(D8) > 조합원입주권 양도 → 계산하지 않는다는 안내 · 버튼 없음 6ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx > SS-6 응답 귀속 > 대기 중 시뮬레이션 입력을 고치면 늦게 온 옛 응답은 버린다 70ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx > SS-6 응답 귀속 > 긍정 짝: 고치지 않으면 응답이 결과가 된다 68ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx > SS-7 비교 카드 > 두 쪽 모두 비과세 → 비교 해당 없음(표 없음) 1ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-11.probe.test.tsx > SS-7 비교 카드 > 같은 세액 → 「같습니다」 · 감면이 없으면 감면 줄 없음 3ms
+(node:31426) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C68-13.probe.test.tsx
+[vA-C68] MUT=M19
+
+Not implemented: Window's scrollTo() method
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-13.probe.test.tsx > SWP 전환 > [SWP-1] 다른 행에만 버튼 · 확인하면 맞바뀌고 결과가 비며 ②로 가 비운 입력을 알린다 298ms
+Not implemented: Window's scrollTo() method
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-13.probe.test.tsx > SWP 전환 > [SWP-2] 취소하면 바뀌지 않는다 115ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-13.probe.test.tsx > SWP 전환 > [SWP-3] 고지는 단계를 옮기면 닫힌다 170ms
+stdout | __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx
+[vA-C68] MUT=M19
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑧ — 「다른 보유 주택 없음」 확정과 저장 주택 수의 정합 > D-1: 🔴 주택 · 확정 ✓ · 주택 수 2(분양권 화면에서 바꾼 값) → 차단 (종전: 통과 → fallback 2주택 중과) 4ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑧ — 「다른 보유 주택 없음」 확정과 저장 주택 수의 정합 > D-2: 🔴 입주권으로 확정(0) 뒤 주택으로 정정 → 차단 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑧ — 「다른 보유 주택 없음」 확정과 저장 주택 수의 정합 > D-3: 짝 — housing · 확정 ✓ · 자기 몫(1) → 통과 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑧ — 「다른 보유 주택 없음」 확정과 저장 주택 수의 정합 > D-3: 짝 — redevelopment_apt · 확정 ✓ · 자기 몫(1) → 통과 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑧ — 「다른 보유 주택 없음」 확정과 저장 주택 수의 정합 > D-3: 짝 — right_to_move_in · 확정 ✓ · 자기 몫(0) → 통과 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑧ — 「다른 보유 주택 없음」 확정과 저장 주택 수의 정합 > D-4: 짝 — 명부 행이 있거나 레거시 표식이거나 분양권 자신의 양도면 대상이 아니다 1ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑤ — 확정의 의미가 바뀌는 조작은 확정을 해제한다 > K: 자산 종류 housing → presale_right · 해제=true 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑤ — 확정의 의미가 바뀌는 조작은 확정을 해제한다 > K: 자산 종류 right_to_move_in → housing · 해제=true 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑤ — 확정의 의미가 바뀌는 조작은 확정을 해제한다 > K: 자산 종류 housing → land · 해제=true 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑤ — 확정의 의미가 바뀌는 조작은 확정을 해제한다 > K: 자산 종류 housing → redevelopment_apt · 해제=false 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑤ — 확정의 의미가 바뀌는 조작은 확정을 해제한다 > K: 자산 종류 housing → housing · 해제=false 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑤ — 확정의 의미가 바뀌는 조작은 확정을 해제한다 > K-0: 확정이 꺼져 있으면 아무것도 바꾸지 않는다 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑤ — 확정의 의미가 바뀌는 조작은 확정을 해제한다 > B-1: 🔴 분양권 화면의 주택 수 버튼은 확정을 함께 해제한다 (종전: 주택 수만 바뀌어 확정 ✓ + 2채가 남았다) 22ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-70 — 판정 메뉴 세율 영향 카드: 5호·3호 선언이면 특례세율·감면은 계산기에서 확인하라고 알린다 > R-1: 🔴 선언 → 안내 표시 2ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-70 — 판정 메뉴 세율 영향 카드: 5호·3호 선언이면 특례세율·감면은 계산기에서 확인하라고 알린다 > R-2: 짝 — 선언 없음 → 안내 없음 1ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-16.probe.test.tsx > US-31 ⑤ 배선 — Step1 자산 종류 버튼이 같은 patch에 확정 해제를 싣는다 > W-1: 🔴 주택(확정 ✓) → 단순토지 클릭 → onChange에 householdNoOtherHousesConfirmed: false 1372ms
+(node:31430) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx
+[vA-C68] MUT=M19
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-1~5 — 표 > [RV-1] 행 순서와 양도 예정 주택 강조 128ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-1~5 — 표 > [RV-2] 금액 칸 — 오른쪽 정렬·고정폭 숫자 · 「원」 없음 · 미입력 「—」 14ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-1~5 — 표 > [RV-3] ③ 산입 ○ / 불산입 × + 사유 10ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-1~5 — 표 > [RV-4] ④ 소재지 코드 없는 행 — 「주소 미입력 · 확인 필요」 · ① 수동 지역 구분 7ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-1~5 — 표 > [RV-5] ⑤ 양도 예정 주택은 정밀, 다른 행은 「(간이)」 · 요약은 응답의 중과 주택 수 7ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-1~5 — 표 > [RV-5 짝] 요약은 표의 행 수가 아니라 응답 값이다 — 아산 2억 불산입: 행 3 · 중과 주택 수 2 5ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-6·7 — 상세 · 세율 영향 > [RV-6] 단계 번호 · 결론 단계 표시 · 내부 id 없음 5ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-6·7 — 상세 · 세율 영향 > [RV-7] 3주택 이상 중과 — 기본세율 +30%p · 장특 배제 6ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-6·7 — 상세 · 세율 영향 > [RV-7 짝] 한시 유예(2024 양도) — 이론상 유형 + 유예 근거 가목 · 장특 일반 5ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-8·9 > [RV-8] 2018.4.1. 전 양도 — 범위 밖 사유와 비과세 요약만 3ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-8·9 > [RV-9] 「이 사실로 양도세 계산」은 넘겨받은 동작을 부른다 · 없으면 버튼도 없다 10ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-10·11 조합원입주권 양도 표 (V-5) > [RV-10] 범위 밖 사유 + 표 — 양도 예정 입주권 행이 맨 위 · 주택은 모두 간이 · 전환 버튼 없음 · 주택 수 2 14ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-10.probe.test.tsx > RV-10·11 조합원입주권 양도 표 (V-5) > [RV-11] 응답에 주택 수가 없으면(행마다 다름) 요약 줄을 그리지 않는다 4ms
+(node:31431) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx
+[vA-C68] MUT=M19
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-30 · Q-10 미등기 > 1주택 메뉴 ⑧은 §154⑩ 답을 요구하지 않는다 · 중과 메뉴 ⑧은 그대로 요구한다 6ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-30 · Q-10 미등기 > 결과에 §91① 사유가 보인다 40ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-30 · Q-10 미등기 > 미등기 토글이 §155의2 장기저당담보 토글보다 앞이다 47ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-11 입주권 양도 — 양도하는 입주권을 목록에 다시 넣으면 경고(차단 아님) > 취득일이 같으면 경고 1건 · 오류 0건 · 다르면 경고 없음 1ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-28 · D-29 §154⑩ 「예」 > 결과 카드는 기간분 비과세(amber 술어) — 「요건 충족」·⑳ 특례 제목이 아니다 16ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-28 · D-29 §154⑩ 「예」 > 사이드바 「선언한 특례」에 §154⑩이 적힌다 · 「아니오」면 없다 1ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-55 · D-90 중과 메뉴 요약 뒤 쟁점·기한·보류 카드 > E083-dual — 「해석이 갈림」이면 쟁점 카드가 있고 「아래 판정 내역」 지시가 없다 21ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-55 · D-90 중과 메뉴 요약 뒤 쟁점·기한·보류 카드 > N-E067-no-decedent-date — 과세 + 기한 안내가 요약이 가리키는 카드로 보인다 10ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-55 · D-90 중과 메뉴 요약 뒤 쟁점·기한·보류 카드 > P-E112-post2013 — 판정 보류가 있는 비과세면 「판정하지 않은 부분」이 보인다 8ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > I-15 · D-49 계산기에서 더 넣을 값 > 주택 · 소재지 없음 — 목록대로 채우면 계산기 ⑧ 0건 · 하나라도 빼면 막힌다 8ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > I-15 · D-49 계산기에서 더 넣을 값 > 주택 · 소재지 있음 — 목록대로 채우면 계산기 ⑧ 0건 · 하나라도 빼면 막힌다 1ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > I-15 · D-49 계산기에서 더 넣을 값 > 입주권 — 목록대로 채우면 계산기 ⑧ 0건 · 하나라도 빼면 막힌다 2ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > I-15 · D-49 계산기에서 더 넣을 값 > 결과 화면 문구 — 목록 · 공동명의 지분 안내 · 면책 고지(I-13) 6ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-32 · D-31 출처 줄 문구 > 기준값이 없으면 원인을 단정하지 않고 제목도 1주택 메뉴로 고정하지 않는다 7ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-14.probe.test.tsx > D-75 장기저당담보 세 칸 — 필수 표시와 오류 이동 앵커 > 토글을 켜면 세 칸에 data-field가 있다 26ms
+stdout | __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx
+[vA-C68] MUT=M19
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx > 4번 — 판정 메뉴 결과 화면 > A-1 「직접 선택」 위치 — 계산기는 「보유 상황」, 판정 메뉴는 「② 양도 대상 주택」 21ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx > 4번 — 판정 메뉴 결과 화면 > A-2 판정 메뉴 폼에도 같은 leaf — 시·도 생략 주소 · 안 만짐 → 두 줄 · 직접 만진 축은 빠진다 1ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx > 4번 — 판정 메뉴 결과 화면 > A-3 배치 — app/calc/one-house-exemption/OneHouseJudgmentCalculator.tsx 결과 단계에 판정 메뉴용 줄 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx > 4번 — 판정 메뉴 결과 화면 > A-3 배치 — app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator.tsx 결과 단계에 판정 메뉴용 줄 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx > 5번 — PDF > P-1 단건 — 항목을 하나도 고르지 않아도 고지 제목·줄·할 일이 실린다(화면 줄과 같은 문구) 13ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx > 5번 — PDF > P-2 다건 — 건마다 label 1ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx > 5번 — PDF > P-3 줄이 없으면(정식 시·도 = high) 싣지 않는다 1ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx > 5번 — PDF > P-4 PDF를 만드는 결과뷰 components/calc/results/TransferTaxResultView.tsx 가 고지를 넘긴다 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx > 5번 — PDF > P-4 PDF를 만드는 결과뷰 components/calc/results/BundledAllocationCard.tsx 가 고지를 넘긴다 0ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-15.probe.test.tsx > 5번 — PDF > P-4 PDF를 만드는 결과뷰 components/calc/results/MultiTransferTaxResultView.tsx 가 고지를 넘긴다 0ms
+
+ Test Files  7 passed (7)
+      Tests  80 passed (80)
+   Start at  16:35:49
+   Duration  19.26s (transform 4.87s, setup 187ms, import 12.29s, tests 3.98s, environment 2.04s)
+

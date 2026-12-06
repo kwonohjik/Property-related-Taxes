@@ -1,0 +1,8 @@
+{"label":"L1 ON 주택1+입주권1 혼인 2020-01-01 · 양도 2021-06-01","type":"none","stage":"excluded","eff":2,"rights":0,"exclusionReasons":["marriage_merge: 혼인일(2020-01-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"]}
+{"label":"L1' OFF 같은 입력","type":"none","stage":"excluded","eff":2,"rights":0,"exclusionReasons":["marriage_merge: 혼인일(2020-01-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"]}
+{"label":"M2 ON 3주택 2026-09-18 (NR-12 짝)","type":"multi_house_3plus","stage":"surcharged","eff":3,"rights":0,"exclusionReasons":[]}
+{"label":"M6 ON 주택1+입주권1 2026-09-18 (NR-16 짝)","type":"multi_house_2","stage":"surcharged","eff":2,"rights":1,"exclusionReasons":[]}
+{"label":"M7 ON 주택2+입주권1 2026-09-18 (NR-17 짝)","type":"multi_house_3plus","stage":"surcharged","eff":3,"rights":1,"exclusionReasons":[]}
+{"label":"M8 ON 위기 취득 2010-01-01 (NR-18 짝)","type":"multi_house_2","stage":"surcharged","eff":2,"rights":0,"exclusionReasons":[]}
+{"label":"L2 ON 2주택 혼인 2020-01-01 · 양도 2021-06-01","type":"multi_house_2","stage":"surcharged","eff":2,"rights":0,"exclusionReasons":[]}
+{"label":"L2' OFF 같은 입력","type":"multi_house_2","stage":"surcharged","eff":2,"rights":0,"exclusionReasons":[]}

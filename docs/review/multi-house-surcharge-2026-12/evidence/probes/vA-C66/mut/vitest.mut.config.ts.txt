@@ -1,0 +1,33 @@
+// 뮤테이션 전용 설정 — 워크트리 소스는 건드리지 않고, 대상 모듈 import를 scratchpad 사본으로 별칭 교체한다.
+import base from "vitest.config.ts";
+
+const W = "<review-worktree>";
+const M = "evidence/probes/vA-C66/mut";
+const mut = process.env.MUT ?? "m00";
+
+const aliases: { find: RegExp | string; replacement: string }[] = [];
+if (mut === "m09" || mut === "m00") {
+  aliases.push({
+    find: /^(?:\.\/|@\/lib\/tax-engine\/)multi-house-surcharge-narrative-steps$/,
+    replacement: `${M}/${mut}/narrative-steps.ts`,
+  });
+}
+if (mut === "m20" || mut === "m00") {
+  aliases.push({
+    find: /^(?:\.\/|@\/app\/api\/calc\/multi-house-surcharge-judgment\/)surcharge-judgment-payload$/,
+    replacement: `${M}/${mut}/payload.ts`,
+  });
+}
+aliases.push({ find: "@", replacement: W });
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const b = base as any;
+const projects = b.test.projects.map((p: any) => ({ ...p, resolve: { ...(p.resolve ?? {}), alias: aliases } }));
+console.log(`[mut-config] MUT=${mut} aliases=${aliases.map((a) => String(a.find)).join(" | ")}`);
+
+export default {
+  ...b,
+  resolve: { ...(b.resolve ?? {}), alias: aliases },
+  server: { fs: { strict: false } },
+  test: { ...b.test, projects },
+};

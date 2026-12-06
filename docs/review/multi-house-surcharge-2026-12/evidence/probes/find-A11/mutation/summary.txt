@@ -1,0 +1,27 @@
+M01 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M02 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M03 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M04 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M05 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M06 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M07 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M08 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M09 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M10 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M11 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M12 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M13 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M14 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M15 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M16 |  Test Files  1 failed | 77 passed (78) |       Tests  1 failed | 764 passed (765) | FAIL  |dom| __tests__/calc/right-sale-hidden-facts-pr19.anchor.test.tsx > D-66 입주권 양도 — 명부 행 §155 특례 사실을 묻지도 싣지도 않는다 > ⑧ 0건 · ④ 행 echo·세대 사실 없음 · route 200;
+M17 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M18 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M19 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+M20 |  Test Files  78 passed (78) |       Tests  765 passed (765) | 
+DONE
+C1 |  Test Files  1 failed | 77 passed (78) |       Tests  1 failed | 764 passed (765) | FAIL  |node-isolated| __tests__/calc/multi-house-surcharge-judgment-route.anchor.test.ts > MH-B 경계 > [MH-B1] 2018-03-31 판정 범위 밖 / 2018-04-01 가산율 +10%p;
+C2 |  Test Files  3 failed | 75 passed (78) |       Tests  4 failed | 761 passed (765) | FAIL  |dom| __tests__/calc/surcharge-simulation-step.anchor.test.tsx > SS-3·4 무효화 > [SS-4] 판정 사실을 고치면 판정은 비우고 시뮬레이션 입력은 둔다;FAIL  |dom| __tests__/calc/surcharge-swap-selling.anchor.test.tsx > SWP 전환 > [SWP-1] 다른 행에만 버튼 · 확인하면 맞바뀌고 결과가 비며 ②로 가 비운 입력을 알린다;FAIL  |dom| __tests__/stores/one-house-judgment-store-surcharge-slot.test.tsx > SS-1 — 입력 변경은 두 메뉴의 결과를 한 번에 비운다 > 1주택 결과도 같은 갱신에서 빈다 — 구독자가 한쪽만 빈 중간 상태를 보지 않는다;FAIL  |dom| __tests__/stores/one-house-judgment-store-surcharge-slot.test.tsx > SS-1 — 입력 변경은 두 메뉴의 결과를 한 번에 비운다 > 중과 결과·의뢰인 귀속이 비고, 중과 단계·오류·시뮬레이션 입력은 그대로다;
+C3 |  Test Files  1 failed | 77 passed (78) |       Tests  3 failed | 762 passed (765) | FAIL  |node| __tests__/calc/swap-selling-house.test.ts > SW-3 행에만 있는 칸 > §155① 취득 경위 — 「일반 취득」은 고지하지 않고 분양권 취득은 고지한다;FAIL  |node| __tests__/calc/swap-selling-house.test.ts > SW-3 행에만 있는 칸 > 식별 사실만 있으면 양도가액 말고는 고지할 것이 없다;FAIL  |node| __tests__/calc/swap-selling-house.test.ts > SW-3 행에만 있는 칸 > 팩토리 기본값이 없는 키(시드·이력 행)의 빈 값·false는 고지하지 않는다 — 실제 값만;
+C4 |  Test Files  1 failed | 77 passed (78) |       Tests  1 failed | 764 passed (765) | FAIL  |node| __tests__/tax-engine/multi-house-surcharge/surcharge-narrative-p3c.anchor.test.ts > MH-P7 단계 배열 — 판정이 끝난 단계에서 멈춘다 > [NR-6] 배제(문화유산) → ④에서 끝 · 엔진 detail을 그대로 · ⑤ 없음;
+C5 |  Test Files  2 failed | 76 passed (78) |       Tests  3 failed | 762 passed (765) | FAIL  |dom| __tests__/calc/surcharge-simulation-step.anchor.test.tsx > SS-1·2 ④ → ⑤ 흐름 > [SS-1] 결과에서 ⑤로 가 취득가액을 넣고 비교하면 본문에 simulation이 실리고 A·B가 그려진다;FAIL  |node-isolated| __tests__/calc/multi-house-surcharge-simulation.anchor.test.ts > MH-P6 세부담 시뮬레이션 > [S-1] 3주택 이상 중과 — A 판정대로 · B 중과 없는 세대 구성 · 차액;FAIL  |node-isolated| __tests__/calc/multi-house-surcharge-simulation.anchor.test.ts > MH-P6 세부담 시뮬레이션 > [S-2] 2주택 중과 — 가산 20%p;
+DONE

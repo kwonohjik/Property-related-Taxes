@@ -1,0 +1,15 @@
+ .../calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+index 2b7478c68..28a1e90f4 100644
+--- a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
++++ b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+@@ -218,7 +218,7 @@ export function buildSurchargeJudgmentPayload(
+     transferDate: ymd(transferDate),
+     judgmentBaseDate: ymd(judgmentBaseDate),
+     exemption,
+-    notices: ymd(transferDate) > ymd(judgmentBaseDate) ? [FUTURE_TRANSFER_NOTICE] : [],
++    notices: [] as string[],
+   };
+   const unsupported = (reason: SurchargeJudgmentScopeReason): MultiHouseSurchargeJudgmentResponse => ({
+     scope: { supported: false, reason },

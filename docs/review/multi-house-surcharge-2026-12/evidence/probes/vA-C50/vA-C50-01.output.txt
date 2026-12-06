@@ -1,0 +1,97 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:17427) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [1] 취득가액 비움 ⑧ 오류
+[vA-C50] ④ step: 3
+[vA-C50] ④ headline: "multi_house_2"
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [1] 취득가액 비움 ⑧ 오류
+[vA-C50] ⑤ error: "취득가액(실지거래가액)을 입력하세요."
+[vA-C50] ⑤ result kept: true
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [1] 취득가액 비움 ⑧ 오류
+[vA-C50] dialog text: "홈으로 이동할까요?홈으로 이동하면 현재 입력 중인 값이 유지된 채 페이지를 떠납니다. 1세대1주택 비과세 판정과 다주택 중과 판정은 입력을 함께"
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [1] 취득가액 비움 ⑧ 오류
+[vA-C50] push calls: [["/"]]
+[vA-C50] after home: step/result/error: {"step":0,"resultNull":true,"error":"취득가액(실지거래가액)을 입력하세요."}
+[vA-C50] location.search: ""
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [1] 취득가액 비움 ⑧ 오류
+[vA-C50] re-mount step: 0
+[vA-C50] re-mount rose banners: ["취득가액(실지거래가액)을 입력하세요."]
+[vA-C50] re-mount Step1 heading present (세대 단계): "simulation not visible"
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [2] 시뮬레이션 API 실패 오류
+[vA-C50] ④ step: 3
+[vA-C50] ④ headline: "multi_house_2"
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [1] 취득가액 비움 ⑧ 오류 1394ms
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [2] 시뮬레이션 API 실패 오류
+[vA-C50] ⑤ api error: "서버 오류(probe)"
+[vA-C50] ⑤ result kept: true
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [2] 시뮬레이션 API 실패 오류
+[vA-C50] dialog text: "홈으로 이동할까요?홈으로 이동하면 현재 입력 중인 값이 유지된 채 페이지를 떠납니다. 1세대1주택 비과세 판정과 다주택 중과 판정은 입력을 함께"
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [2] 시뮬레이션 API 실패 오류
+[vA-C50] push calls: [["/"]]
+[vA-C50] after home: step/result/error: {"step":0,"resultNull":true,"error":"서버 오류(probe)"}
+[vA-C50] location.search: ""
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [2] 시뮬레이션 API 실패 오류
+[vA-C50] re-mount step: 0
+[vA-C50] re-mount rose banners: ["서버 오류(probe)"]
+[vA-C50] re-mount Step1 heading present (세대 단계): "simulation not visible"
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [3] 대조: 오류 없이 ⑤에서 홈 → 재진입 시 배너 없음 · 「다음」을 누르면 옛 오류가 지워지는지
+[vA-C50] ④ step: 3
+[vA-C50] ④ headline: "multi_house_2"
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [2] 시뮬레이션 API 실패 오류 1213ms
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [3] 대조: 오류 없이 ⑤에서 홈 → 재진입 시 배너 없음 · 「다음」을 누르면 옛 오류가 지워지는지
+[vA-C50] dialog text: "홈으로 이동할까요?홈으로 이동하면 현재 입력 중인 값이 유지된 채 페이지를 떠납니다. 1세대1주택 비과세 판정과 다주택 중과 판정은 입력을 함께"
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [3] 대조: 오류 없이 ⑤에서 홈 → 재진입 시 배너 없음 · 「다음」을 누르면 옛 오류가 지워지는지
+[vA-C50] push calls: [["/"]]
+[vA-C50] after home: step/result/error: {"step":0,"resultNull":true,"error":null}
+[vA-C50] location.search: ""
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [3] 대조: 오류 없이 ⑤에서 홈 → 재진입 시 배너 없음 · 「다음」을 누르면 옛 오류가 지워지는지
+[vA-C50] re-mount step: 0
+[vA-C50] re-mount rose banners: []
+[vA-C50] re-mount Step1 heading present (세대 단계): "simulation not visible"
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [4] 재진입 뒤 ① 「다음」 클릭 시 옛 오류 정리 여부
+[vA-C50] ④ step: 3
+[vA-C50] ④ headline: "multi_house_2"
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [3] 대조: 오류 없이 ⑤에서 홈 → 재진입 시 배너 없음 · 「다음」을 누르면 옛 오류가 지워지는지 1171ms
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [4] 재진입 뒤 ① 「다음」 클릭 시 옛 오류 정리 여부
+[vA-C50] dialog text: "홈으로 이동할까요?홈으로 이동하면 현재 입력 중인 값이 유지된 채 페이지를 떠납니다. 1세대1주택 비과세 판정과 다주택 중과 판정은 입력을 함께"
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [4] 재진입 뒤 ① 「다음」 클릭 시 옛 오류 정리 여부
+[vA-C50] push calls: [["/"]]
+[vA-C50] after home: step/result/error: {"step":0,"resultNull":true,"error":"취득가액(실지거래가액)을 입력하세요."}
+[vA-C50] location.search: ""
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [4] 재진입 뒤 ① 「다음」 클릭 시 옛 오류 정리 여부
+[vA-C50] re-mount step: 0
+[vA-C50] re-mount rose banners: ["취득가액(실지거래가액)을 입력하세요."]
+[vA-C50] re-mount Step1 heading present (세대 단계): "simulation not visible"
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [4] 재진입 뒤 ① 「다음」 클릭 시 옛 오류 정리 여부
+[vA-C50] 다음 button found: true
+
+stdout | __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [4] 재진입 뒤 ① 「다음」 클릭 시 옛 오류 정리 여부
+[vA-C50] after 다음: step/error: {"step":1,"error":null}
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C50-01.probe.test.tsx > vA-C50 ⑤ 오류 → 홈 → 재진입 > [4] 재진입 뒤 ① 「다음」 클릭 시 옛 오류 정리 여부 1252ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  16:10:58
+   Duration  10.40s (transform 3.43s, setup 42ms, import 4.88s, tests 5.03s, environment 318ms)
+

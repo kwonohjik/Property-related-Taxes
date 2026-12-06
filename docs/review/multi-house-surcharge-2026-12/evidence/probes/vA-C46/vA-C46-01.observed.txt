@@ -1,0 +1,39 @@
+[vA-C46] after.row: {"acq":"2021-07-01","officialPrice":"","regionCode":"4420010100","region":"non_capital"}
+[vA-C46] after.houseRowIsValueCriteria: true
+[vA-C46] after.isOwnedAtTransfer: false
+[vA-C46] after.oneHouseStep2Errors: []
+[vA-C46] after.surchargeStep2Errors: [{"field":"houses.1.officialPrice","message":"보유 주택 2: 가액기준 지역 주택이면 기준시가(공시가격)를 입력하세요 — 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의3①1호).","severity":"error"}]
+[vA-C46] after.allStepsErrors: ["houses.1.officialPrice"]
+[vA-C46] after.body.houses.ids: ["selling","h1"]
+[vA-C46] after.route.status: 200
+[vA-C46] after.headline: {"effectiveHouseCount":2,"surchargeType":"multi_house_2"}
+[vA-C46] after.rows.houseIds: ["selling","h1"]
+[vA-C46] sameDay.row: {"acq":"2021-06-01","officialPrice":"","regionCode":"4420010100","region":"non_capital"}
+[vA-C46] sameDay.houseRowIsValueCriteria: true
+[vA-C46] sameDay.isOwnedAtTransfer: false
+[vA-C46] sameDay.oneHouseStep2Errors: []
+[vA-C46] sameDay.surchargeStep2Errors: [{"field":"houses.1.officialPrice","message":"보유 주택 2: 가액기준 지역 주택이면 기준시가(공시가격)를 입력하세요 — 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의3①1호).","severity":"error"}]
+[vA-C46] sameDay.allStepsErrors: ["houses.1.officialPrice"]
+[vA-C46] sameDay.body.houses.ids: ["selling","h1"]
+[vA-C46] sameDay.route.status: 200
+[vA-C46] sameDay.headline: {"effectiveHouseCount":2,"surchargeType":"multi_house_2"}
+[vA-C46] sameDay.rows.houseIds: ["selling","h1"]
+[vA-C46] before.row: {"acq":"2021-05-01","officialPrice":"","regionCode":"4420010100","region":"non_capital"}
+[vA-C46] before.houseRowIsValueCriteria: true
+[vA-C46] before.isOwnedAtTransfer: true
+[vA-C46] before.oneHouseStep2Errors: [{"field":"houses.1.acquisitionOrigin","message":"보유 주택 2: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요.","severity":"error"}]
+[vA-C46] before.surchargeStep2Errors: [{"field":"houses.1.acquisitionOrigin","message":"보유 주택 2: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요.","severity":"error"}]
+[vA-C46] before.allStepsErrors: ["houses.1.acquisitionOrigin"]
+[vA-C46] before.body.houses.ids: ["selling","h1","as"]
+[vA-C46] before.route.status: 200
+[vA-C46] before.headline: {"effectiveHouseCount":3,"surchargeType":"multi_house_3plus"}
+[vA-C46] before.rows.houseIds: ["selling","h1","as"]
+[vA-C46] control.surchargeStep2Errors: []
+[vA-C46] control.route.status: 200
+[vA-C46] control.headline: {"effectiveHouseCount":2,"surchargeType":"multi_house_2"}
+[vA-C46] control.rows.houseIds: ["selling","h1"]
+[vA-C46] afterRental.row.flags: {"isLongTermRental":true,"isRegisteredRental":true}
+[vA-C46] afterRental.oneHouseStep2Errors: []
+[vA-C46] afterRental.surchargeStep2Errors: [{"field":"houses.1","message":"보유 주택 2: 임대사업자 등록 신청일을 입력하세요.","severity":"error"}]
+[vA-C46] afterRental.body.houses.ids: ["selling","h1"]
+[vA-C46] afterRental.route.status: 200

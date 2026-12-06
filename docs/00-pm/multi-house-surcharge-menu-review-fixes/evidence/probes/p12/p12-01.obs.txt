@@ -1,0 +1,139 @@
+
+===== A 1세대 ON 일시적2주택 =====
+{
+  "label": "A 1세대 ON 일시적2주택",
+  "status": 200,
+  "warnings8": [],
+  "notices": [],
+  "headline": {
+    "type": "none",
+    "stage": "excluded",
+    "checks": [],
+    "exclusionStep": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "배제",
+      "sentences": [
+        "일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①).",
+        "이 사유로 다주택 중과가 배제됩니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": true
+    }
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "type": "none",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "basis": "simplified",
+      "sens": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ]
+}
+
+===== B 1세대 OFF 일시적2주택 =====
+{
+  "label": "B 1세대 OFF 일시적2주택",
+  "status": 200,
+  "warnings8": [
+    "warning:isOneHousehold:1세대에 해당하지 않으면 1세대1주택 비과세 판정 대상이 아닙니다."
+  ],
+  "notices": [],
+  "headline": {
+    "type": "multi_house_2",
+    "stage": "surcharged",
+    "checks": [],
+    "exclusionStep": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "해당 없음",
+      "sentences": [
+        "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+    }
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "basis": "simplified",
+      "sens": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ]
+}
+
+===== C 1세대 OFF 3주택(의제 후보 없음) =====
+{
+  "label": "C 1세대 OFF 3주택(의제 후보 없음)",
+  "status": 200,
+  "warnings8": [
+    "warning:isOneHousehold:1세대에 해당하지 않으면 1세대1주택 비과세 판정 대상이 아닙니다."
+  ],
+  "notices": [],
+  "headline": {
+    "type": "multi_house_3plus",
+    "stage": "surcharged",
+    "checks": [],
+    "exclusionStep": {
+      "id": "exclusion",
+      "title": "중과 배제",
+      "verdict": "해당 없음",
+      "sentences": [
+        "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+    }
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_3plus",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_3plus",
+      "basis": "simplified",
+      "sens": [
+        "S1",
+        "S3"
+      ]
+    },
+    {
+      "id": "h2",
+      "type": "multi_house_3plus",
+      "basis": "simplified",
+      "sens": [
+        "S1",
+        "S3"
+      ]
+    }
+  ]
+}

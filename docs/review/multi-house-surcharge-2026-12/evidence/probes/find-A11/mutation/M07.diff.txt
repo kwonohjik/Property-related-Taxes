@@ -1,0 +1,15 @@
+ lib/tax-engine/multi-house-surcharge-narrative.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/lib/tax-engine/multi-house-surcharge-narrative.ts b/lib/tax-engine/multi-house-surcharge-narrative.ts
+index 216a0fa90..a30937991 100644
+--- a/lib/tax-engine/multi-house-surcharge-narrative.ts
++++ b/lib/tax-engine/multi-house-surcharge-narrative.ts
+@@ -154,7 +154,7 @@ export function surchargeRowSensitivity(
+   const out: SurchargeSensitivity[] = [];
+   if (!rerun({ deemedOneHouseBy155: "temporary_two_house", sellingHouseMeetsOneHouseRequirements: true }))
+     out.push({ id: "S1", message: S1_MESSAGE });
+-  if (!rerun({ unavoidableOutsideCapitalHouse: true })) out.push({ id: "S2", message: S2_MESSAGE });
++  void S2_MESSAGE;
+   const row = input.houses.find((h) => h.id === input.sellingHouseId);
+   const months = transitionExemptionMonths(row?.regionCode);
+   if (format(input.transferDate, "yyyy-MM-dd") > SURCHARGE_TRANSITION.DEADLINE && months !== null)

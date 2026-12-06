@@ -1,0 +1,77 @@
+/**
+ * probe find-G2-05 — ⑳ A 성립 + 다주택 중과 결론(2021.2.17. 전 양도)일 때 메뉴 세율 영향 카드(lthdExcluded)와 ⑤ 시뮬레이션의 장특.
+ * 입력: 카드 918 1호(2019-03-01 등록) + 같은 임대주택을 명부 행으로도 「장기임대」 표시(⑧ 경고만 · 화면 도달 가능).
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm } from "../calc/one-house-rulings/harness";
+import { withToday, mkCase } from "../calc/one-house-pr6b/_helpers";
+
+const OUT =
+  "evidence/probes/find-G2/find-G2-05.observed.txt";
+const log = (label: string, o: unknown) =>
+  fs.appendFileSync(OUT, `### ${label}\n${typeof o === "string" ? o : JSON.stringify(o, null, 1)}\n`);
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(
+    async (_t, date) => loadFallbackTransferRates(date as Date) as Awaited<ReturnType<typeof preloadTaxRates>>,
+  );
+});
+
+describe("find-G2-05", () => {
+  for (const td of ["2020-08-03", "2021-06-01"]) {
+    it(`td=${td}`, async () => {
+      const months = td === "2020-08-03" ? "17" : "27";
+      const c = mkCase("2026-12-06", {
+        isOneHousehold: true, transferDate: td, contractTotalPrice: "1500000000",
+        asset: {
+          assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: "1168010100", standardPriceAtTransfer: "1000000000",
+          residenceInputMode: "direct", residencePeriodMonthsAsset: "60",
+          rentalHousingException: {
+            applyException: true, scenario: "A",
+            rentalUnits: [{
+              unitId: "u1", businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01",
+              rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode: "1165010100",
+              standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false,
+              rentalMonths: months, requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false,
+            }],
+          },
+        },
+        houses: [{ id: "r", region: "capital", regionCode: "1165010100", officialPrice: "300000000", acquisitionDate: "2019-02-01", acquisitionOrigin: "general", isLongTermRental: true }],
+      });
+      await withToday(c.today, async () => {
+        const f = buildCaseForm(c);
+        const ve = validateAllSurchargeSteps(f).map((e) => `${e.severity}:${e.field}:${e.message.slice(0, 80)}`);
+        const res = await surchargePOST(
+          new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+            method: "POST",
+            headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+            body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500000000, expenses: 0 } }),
+          }),
+        );
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const j = (await res.json()) as any;
+        const d = j.data;
+        log(`td=${td}`, {
+          status: res.status, err: j.error, ve,
+          rentalPassed: d?.exemption?.rentalHousingException?.passed,
+          exempt: [d?.exemption?.judgment?.isExempt, d?.exemption?.judgment?.isPartialExempt],
+          headline: [d?.headline?.result?.effectiveHouseCount, d?.headline?.result?.surchargeType, d?.headline?.decisionStage],
+          headlineExcl: d?.headline?.result?.exclusionReasons,
+          rateImpact: d?.rateImpact,
+          simulation: d?.simulation,
+        });
+      });
+    });
+  }
+});

@@ -1,0 +1,11 @@
+[02a] pre errors []
+[02a] pre headline(selling) {"basis":"headline","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":[]}
+[02a] pre table row h2 (정비구역) {"basis":"simplified","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":[]}
+[02a] control: 정비구역 아님 row h2 {"basis":"simplified","type":"none","count":2,"reasons":["low_price_two_house"],"stage":"excluded","sens":[]}
+[02a] cleared ["재개발·재건축 구역 여부","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[02a] post asset std 90000000
+[02a] post errors []
+[02a] post headline (was h2) {"basis":"headline","type":"none","count":2,"reasons":["low_price_two_house"],"stage":"excluded","sens":[]}
+[02a] post body selling keys has isRedevelopmentZone false
+[02b] errors []
+[02b] headline {"basis":"headline","type":"none","count":2,"reasons":["low_price_two_house"],"stage":"excluded","sens":[]}

@@ -1,0 +1,4 @@
+[등록일 공백(신청 2018-03-28)] ⑧=[] route=200 type=none applicable=false excl=["long_term_rental_house"] warnings=[]
+[등록일 2018-04-10] ⑧=[] route=200 type=multi_house_3plus applicable=true excl=[] warnings=[]
+[등록일 2018-03-30] ⑧=[] route=200 type=none applicable=false excl=["long_term_rental_house"] warnings=[]
+[대조 명부 행 등록일 공백] ⑧=["houses.0: 보유 주택 1: 임대사업자 등록일(등록증의 등록일)을 입력하세요."]

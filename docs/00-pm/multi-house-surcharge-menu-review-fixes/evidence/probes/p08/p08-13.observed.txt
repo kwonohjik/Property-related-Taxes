@@ -1,0 +1,4 @@
+before applies true roles ["other","spouse_side"]
+after applies true unanswered [0,1] roles ["spouse_side","spouse_side"]
+asset0 regulated flags {"kind":"housing"}
+notices [] rows [{"id":"selling","sens":[]},{"id":"h1","sens":["S1"]},{"id":"h2","sens":["S1"]}]

@@ -1,0 +1,10 @@
+P1 true: []
+P2 false: [
+ "oneHouseCulturalHeritage: false -> undefined"
+]
+P3 undefined: [
+ "decedentSameHouseholdAtInheritance: undefined -> false",
+ "isRankingDisqualifiedInheritedHouse: undefined -> false"
+]
+P4 cleared: ["예상 양도가액"]
+P4 row keys with new fact: {"isEmployeeHousing":true,"freeProvisionYears":"11"}

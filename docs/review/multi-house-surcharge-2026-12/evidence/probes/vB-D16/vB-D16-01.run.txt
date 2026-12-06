@@ -1,0 +1,1 @@
+vitest run __tests__/zz-mhsr-probe/vB-D16-01.probe.test.tsx --maxWorkers=1 → Test Files 1 passed, Tests 3 passed (2026-12-06, worktree HEAD 3a1b20888)

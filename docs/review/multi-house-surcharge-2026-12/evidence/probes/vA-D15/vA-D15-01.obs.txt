@@ -1,0 +1,289 @@
+
+===== A resident + 3ho =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "validationWarnings": [],
+  "bodySellingTir": {
+    "isTaxIncentiveRental": true,
+    "rentalStartDate": "1999-01-01",
+    "isNationalSizeHousing": true
+  },
+  "scope": {
+    "supported": true
+  },
+  "effectiveHouseCount": 3,
+  "surchargeType": "none",
+  "exclusionReasons": [
+    {
+      "type": "tax_incentive_rental",
+      "detail": "조특법 감면 장기임대주택 (국민주택 27년 임대)"
+    }
+  ],
+  "decisionStage": "excluded",
+  "narrativeKeys": [
+    "stage",
+    "steps",
+    "checks"
+  ],
+  "narrativeChecks": [],
+  "rateImpact": {
+    "surchargeType": "none",
+    "isSurchargeCase": false,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "headlineWarnings": [],
+  "exemptionIsExempt": false,
+  "exemptionReasonsSample": "null",
+  "simulation": {
+    "status": "computed",
+    "withSurchargeTotal": 124366000,
+    "withSurchargeRate": null,
+    "withSurchargeLthd": 150000000,
+    "withoutSurchargeTotal": 124366000,
+    "difference": 0
+  }
+}
+===== B nonresident + 3ho =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "validationWarnings": [
+    "transferorNonResident: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "bodyTransferorNonResidentAtTransfer": true,
+  "bodySellingTir": {
+    "isTaxIncentiveRental": true,
+    "rentalStartDate": "1999-01-01",
+    "isNationalSizeHousing": true
+  },
+  "scope": {
+    "supported": true
+  },
+  "effectiveHouseCount": 3,
+  "surchargeType": "none",
+  "exclusionReasons": [
+    {
+      "type": "tax_incentive_rental",
+      "detail": "조특법 감면 장기임대주택 (국민주택 27년 임대)"
+    }
+  ],
+  "decisionStage": "excluded",
+  "narrativeKeys": [
+    "stage",
+    "steps",
+    "checks"
+  ],
+  "narrativeChecks": [],
+  "rateImpact": {
+    "surchargeType": "none",
+    "isSurchargeCase": false,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "headlineWarnings": [],
+  "exemptionIsExempt": false,
+  "exemptionReasonsSample": "null",
+  "simulation": {
+    "status": "computed",
+    "withSurchargeTotal": 124366000,
+    "withSurchargeRate": null,
+    "withSurchargeLthd": 150000000,
+    "withoutSurchargeTotal": 124366000,
+    "difference": 0
+  }
+}
+===== C nonresident + 5ho =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "validationWarnings": [
+    "transferorNonResident: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "bodyTransferorNonResidentAtTransfer": true,
+  "bodySellingTir": {
+    "isTaxSpecialExemption": true
+  },
+  "scope": {
+    "supported": true
+  },
+  "effectiveHouseCount": 3,
+  "surchargeType": "none",
+  "exclusionReasons": [
+    {
+      "type": "tax_special_exemption",
+      "detail": "조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"
+    }
+  ],
+  "decisionStage": "excluded",
+  "narrativeKeys": [
+    "stage",
+    "steps",
+    "checks"
+  ],
+  "narrativeChecks": [],
+  "rateImpact": {
+    "surchargeType": "none",
+    "isSurchargeCase": false,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "headlineWarnings": [],
+  "exemptionIsExempt": false,
+  "exemptionReasonsSample": "null",
+  "simulation": {
+    "status": "computed",
+    "withSurchargeTotal": 124366000,
+    "withSurchargeRate": null,
+    "withSurchargeLthd": 150000000,
+    "withoutSurchargeTotal": 124366000,
+    "difference": 0
+  }
+}
+===== D nonresident + none =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "validationWarnings": [
+    "transferorNonResident: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "bodyTransferorNonResidentAtTransfer": true,
+  "bodySellingTir": {},
+  "scope": {
+    "supported": true
+  },
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "exclusionReasons": [],
+  "decisionStage": "surcharged",
+  "narrativeKeys": [
+    "stage",
+    "steps",
+    "checks"
+  ],
+  "narrativeChecks": [],
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "headlineWarnings": [],
+  "exemptionIsExempt": false,
+  "exemptionReasonsSample": "null",
+  "simulation": {
+    "status": "computed",
+    "withSurchargeTotal": 354541000,
+    "withSurchargeRate": 0.3,
+    "withSurchargeLthd": 0,
+    "withoutSurchargeTotal": 124366000,
+    "difference": 230175000
+  }
+}
+===== F nonresident + roster 3ho x2 + selling general =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "validationWarnings": [
+    "transferorNonResident: 비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요."
+  ],
+  "bodyTransferorNonResidentAtTransfer": true,
+  "bodySellingTir": {},
+  "scope": {
+    "supported": true
+  },
+  "effectiveHouseCount": 3,
+  "surchargeType": "none",
+  "exclusionReasons": [
+    {
+      "type": "only_one_remaining",
+      "detail": "양도 주택 외 다른 주택(2채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+    }
+  ],
+  "decisionStage": "only_one_remaining",
+  "narrativeKeys": [
+    "stage",
+    "steps",
+    "checks"
+  ],
+  "narrativeChecks": [],
+  "rateImpact": {
+    "surchargeType": "none",
+    "isSurchargeCase": false,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "headlineWarnings": [],
+  "exemptionIsExempt": false,
+  "exemptionReasonsSample": "null",
+  "simulation": {
+    "status": "computed",
+    "withSurchargeTotal": 124366000,
+    "withSurchargeRate": null,
+    "withSurchargeLthd": 150000000,
+    "withoutSurchargeTotal": 124366000,
+    "difference": 0
+  }
+}
+===== E resident + none =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "validationWarnings": [],
+  "bodySellingTir": {},
+  "scope": {
+    "supported": true
+  },
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "exclusionReasons": [],
+  "decisionStage": "surcharged",
+  "narrativeKeys": [
+    "stage",
+    "steps",
+    "checks"
+  ],
+  "narrativeChecks": [],
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "headlineWarnings": [],
+  "exemptionIsExempt": false,
+  "exemptionReasonsSample": "null",
+  "simulation": {
+    "status": "computed",
+    "withSurchargeTotal": 354541000,
+    "withSurchargeRate": 0.3,
+    "withSurchargeLthd": 0,
+    "withoutSurchargeTotal": 124366000,
+    "difference": 230175000
+  }
+}

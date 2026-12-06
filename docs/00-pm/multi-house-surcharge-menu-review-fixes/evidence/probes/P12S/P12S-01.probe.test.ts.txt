@@ -1,0 +1,49 @@
+/** probe P12S-01 — (a) p3b 모듈 rates(2026-09-18)로 SN-6(2021-06-01) 행 민감도가 날짜별 rates와 같은가 · (b) 권리 × 시행일 전 갈래가 1세대 OFF로 surcharged에 닿는가 */
+import { it } from "vitest";
+import { writeFileSync, appendFileSync } from "node:fs";
+import { buildSurchargeNarrative, judgeSurchargeRows } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const OUT = "__tests__/zz-mhsr-plan-probe/P12S-01.obs.txt";
+const TD = new Date("2026-09-18");
+const MODULE_RATES = parseRatesFromMap(loadFallbackTransferRates(TD));
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function input(houses: object[], over: Partial<TransferTaxInput> = {}): TransferTaxInput {
+  const transferDate = (over.transferDate as Date | undefined) ?? TD;
+  return baseTransferInput({
+    transferDate, acquisitionDate: new Date("2015-01-01"), isOneHousehold: true, isRegulatedArea: true,
+    householdHousingCount: houses.length, residencePeriodMonths: 0,
+    houses: houses as TransferTaxInput["houses"], sellingHouseId: "selling", ...over,
+  } as Partial<TransferTaxInput>);
+}
+function run(label: string, i: TransferTaxInput, mode: "module" | "perDate") {
+  const rates = mode === "module" ? MODULE_RATES : parseRatesFromMap(loadFallbackTransferRates(i.transferDate));
+  const hce = resolveHceGeneralHouseAcquisitionDate(i);
+  const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, hce)!;
+  const n = buildSurchargeNarrative(i, rates, headline, hce);
+  const rows = judgeSurchargeRows(i, rates, headline, hce).map((r) => `${r.houseId}:${r.result.surchargeType}:[${r.sensitivity.map((s) => s.id).join(",")}]`);
+  appendFileSync(OUT, JSON.stringify({ label, mode, type: headline.surchargeType, stage: n?.stage, eff: headline.effectiveHouseCount, rights: headline.countedRightCount ?? 0, excl: headline.exclusionReasons.map((r) => r.type), rows }) + "\n");
+}
+it("P12S-01", () => {
+  writeFileSync(OUT, "");
+  const two = () => [house("selling", GANGNAM), house("h2", SEOCHO)];
+  const d21 = new Date("2021-06-01");
+  for (const mode of ["module", "perDate"] as const) {
+    run("SN-6 OFF 2주택 2021-06-01", input(two(), { isOneHousehold: false, transferDate: d21 }), mode);
+    run("SN-6 ON 2주택 2021-06-01", input(two(), { transferDate: d21 }), mode);
+  }
+  const R = (d: string) => ({ id: "r1", type: "redevelopment_right", acquisitionDate: new Date(d), region: "capital", regionCode: SEOCHO });
+  run("RB-1 OFF 주택1+입주권1 2021-06-01(2023.2.28. 전)", input([house("selling", GANGNAM)], { isOneHousehold: false, transferDate: d21, presaleRights: [R("2019-01-01")] } as never), "perDate");
+  run("RB-2 OFF 주택2+입주권1 2020-06-01(2021.1.1. 전)", input(two(), { isOneHousehold: false, transferDate: new Date("2020-06-01"), presaleRights: [R("2019-01-01")] } as never), "perDate");
+  run("RB-3 OFF 주택2+입주권1 2021-06-01(2021.1.1. 뒤)", input(two(), { isOneHousehold: false, transferDate: d21, presaleRights: [R("2019-01-01")] } as never), "perDate");
+});

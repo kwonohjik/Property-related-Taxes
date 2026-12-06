@@ -1,0 +1,49 @@
+// 뮤테이션 실행용 설정 — 소스 파일을 건드리지 않고 Vite load 훅에서 변형한 본문을 돌려준다.
+import base from "vitest.config.ts";
+import fs from "fs";
+
+const WT = "<review-worktree>";
+const MUTS: Record<string, { file: string; from: string; to: string }> = {
+  M06: {
+    file: `${WT}/lib/calc/multi-house-surcharge-api.ts`,
+    from: "...(gracePeriodInScope(withDerivedHouseCount(form)) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),",
+    to: "...({}),",
+  },
+  M05: {
+    file: `${WT}/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts`,
+    from: "...(headline.surchargeSuspensionDeadline ? { deadline: ymd(headline.surchargeSuspensionDeadline) } : {}),",
+    to: "",
+  },
+  M11: {
+    file: `${WT}/lib/tax-engine/multi-house-surcharge-narrative-steps.ts`,
+    from: 'b === "na" ? "나목" : "다목"',
+    to: 'b === "na" ? "다목" : "나목"',
+  },
+};
+const m = MUTS[process.env.MUT ?? ""];
+if (!m) throw new Error("MUT env required");
+let hits = 0;
+const mutPlugin = {
+  name: "mut",
+  enforce: "pre" as const,
+  load(id: string) {
+    if (id.split("?")[0] !== m.file) return null;
+    const src = fs.readFileSync(m.file, "utf8");
+    if (src.split(m.from).length !== 2) throw new Error(`mutation anchor not unique in ${m.file}`);
+    hits++;
+    fs.appendFileSync(`${process.env.MUT_LOG}`, `[mut ${process.env.MUT}] loaded mutated ${m.file} (hit ${hits})\n`);
+    return src.replace(m.from, m.to);
+  },
+};
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const b = base as any;
+export default {
+  ...b,
+  root: WT,
+  plugins: [mutPlugin, ...(b.plugins ?? [])],
+  test: {
+    ...b.test,
+    projects: b.test.projects.map((p: any) => ({ ...p, plugins: [mutPlugin, ...(p.plugins ?? [])] })),
+  },
+};

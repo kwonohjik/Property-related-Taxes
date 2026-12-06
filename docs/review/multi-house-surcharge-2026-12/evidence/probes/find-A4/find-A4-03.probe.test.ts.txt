@@ -1,0 +1,75 @@
+/**
+ * probe find-A4-03 — 주택 1 + 권리 1 세대의 12의2 나·다목 입력 경로 · 설명문 ⑤
+ */
+import { describe, it, expect } from "vitest";
+import fs from "fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
+import { withDerivedHouseCount } from "@/lib/stores/one-house-judgment-form.types";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/find-A4/find-A4-03.observed.txt";
+const log = (s: string) => fs.appendFileSync(OUT, s + "\n");
+const C = { GANGNAM: "1168010100", SEOCHO: "1165010100", GWANGMYEONG: "4121010100" };
+const GRACE = { contractDate: "2026-04-01", isLandPermitTarget: false, permitGranted: false, depositReceiptConfirmed: true };
+const RIGHT = { id: "r1", type: "redevelopment_right", acquisitionDate: "2015-01-01", region: "capital", regionCode: C.GWANGMYEONG, rightValue: "200000000", memberOrigin: "original_house" };
+
+function form(houses: Record<string, unknown>[], rights: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: "2026-07-01", contractTotalPrice: "500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: C.GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+      presaleRights: rights,
+      gracePeriod: GRACE,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function post(body: unknown) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  const json = await res.json();
+  expect(res.status, JSON.stringify(json?.error)).toBe(200);
+  return json.data;
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function brief(name: string, d: any) {
+  const h = d.headline;
+  const susp = h.narrative.steps.find((s: { id: string }) => s.id === "suspension");
+  log(`  [${name}] stage=${h.decisionStage} type=${h.result.surchargeType} eff=${h.result.effectiveHouseCount} suspended=${h.result.isSurchargeSuspended} basis=${h.result.surchargeSuspensionBasis} clause=${h.result.surchargeSuspensionClause} rate=${JSON.stringify(d.rateImpact)}`);
+  log(`     ⑤ ${susp?.verdict}: ${susp?.sentences.join(" / ")} · basis=${JSON.stringify(susp?.basis)}`);
+  log(`     checks=${JSON.stringify(h.narrative.checks)}`);
+}
+
+describe("A4-03", () => {
+  for (const [name, houses, rights] of [
+    ["1주택+입주권1 (§104⑦2호)", [], [RIGHT]],
+    ["1주택+입주권2 (§104⑦4호)", [], [RIGHT, { ...RIGHT, id: "r2" }]],
+    ["2주택 대조", [{ id: "sc", regionCode: C.SEOCHO, officialPrice: "500000000" }], []],
+  ] as const) {
+    it(name, async () => {
+      const f = form(houses as unknown as Record<string, unknown>[], rights as unknown as Record<string, unknown>[]);
+      const body = buildMultiHouseSurchargeApiBody(f);
+      log(`===== ${name} =====`);
+      log(`  derivedHouseCount=${withDerivedHouseCount(f).householdHousingCount} gracePeriodInScope(view)=${gracePeriodInScope(withDerivedHouseCount(f))}`);
+      log(`  validationErrors=${JSON.stringify(validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.field))}`);
+      log(`  body.property.gracePeriod=${JSON.stringify((body.property as Record<string, unknown>).gracePeriod)}`);
+      brief("화면 본문", await post(body));
+      // 같은 사실에 gracePeriod만 직접 실은 본문 — 엔진이 그 사실을 받으면 어떻게 판정하는가
+      const injected = { ...body, property: { ...body.property, gracePeriod: GRACE } };
+      brief("gracePeriod 주입", await post(injected));
+    });
+  }
+});

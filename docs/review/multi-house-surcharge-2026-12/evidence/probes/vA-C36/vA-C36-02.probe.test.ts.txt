@@ -1,0 +1,133 @@
+/**
+ * vA-C36-01 — MH-P2 비교기(메뉴 본문 → buildJudgmentEngineInput → calculateTransferTax)와
+ * 실제 핸드오프 경로(판정 폼 → toTransferFormPatch → 계산기 ④ callTransferTaxAPI → transfer route)를
+ * 같은 판정 폼에 나란히 돌려, MH-P2가 핸드오프 갈림을 볼 수 있는지 관측한다(관측 전용).
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { POST as transferPOST } from "@/app/api/calc/transfer/route";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+const OUT = "evidence/probes/vA-C36/02.obs.txt";
+writeFileSync(OUT, `vA-C36-02 observed at ${new Date().toISOString()}\n`);
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(
+    async (_t, date) => loadFallbackTransferRates(date as Date) as Awaited<ReturnType<typeof preloadTaxRates>>,
+  );
+});
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function jform(top: Record<string, unknown>, asset: Record<string, unknown>, houses: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "c36", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: { contractTotalPrice: "1500000000", isOneHousehold: true, ...top, asset: { assetKind: "housing", ...asset }, houses },
+  } as unknown as RulingCase);
+}
+
+async function postJson(handler: Any, url: string, body: unknown) {
+  const res = await handler(new NextRequest(`http://localhost${url}`, {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body),
+  }));
+  return { status: res.status, json: (await res.json()) as Any };
+}
+
+const pick = (ev: Any) => ev && ({
+  type: ev.surchargeType, count: ev.effectiveHouseCount, suspended: ev.isSurchargeSuspended,
+  applicable: ev.surchargeApplicable, excl: (ev.exclusionReasons ?? []).map((e: Any) => e.type),
+});
+
+/** (1) 메뉴 route headline */
+async function menu(f: OneHouseJudgmentFormData) {
+  const ve = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.field);
+  const r = await postJson(surchargePOST, "/api/calc/multi-house-surcharge-judgment", buildMultiHouseSurchargeApiBody(f));
+  return { status: r.status, ve, stage: r.json?.data?.headline?.decisionStage, ...pick(r.json?.data?.headline?.result) };
+}
+
+/** (2) MH-P2 비교기 그대로(anchor :262-263) */
+function mhp2(f: OneHouseJudgmentFormData) {
+  const { engineInput } = buildJudgmentEngineInput(propertySchema.parse(buildMultiHouseSurchargeApiBody(f).property));
+  const r = calculateTransferTax(engineInput, loadFallbackTransferRates(engineInput.transferDate));
+  return { acqCause: (engineInput as Any).acquisitionCause, ...pick(r.multiHouseSurchargeEvaluation) };
+}
+
+/** (3) 실제 핸드오프 경로 → transfer route */
+async function handoffCalc(f: OneHouseJudgmentFormData, extra: (c: TransferFormData) => TransferFormData = (c) => c) {
+  const patched = { ...createDefaultTransferFormData(), ...toTransferFormPatch(f, undefined, undefined, "surcharge") } as TransferFormData;
+  patched.assets = patched.assets.map((a, i) => (i === 0 ? { ...a, fixedAcquisitionPrice: a.fixedAcquisitionPrice || "100000000" } : a));
+  const cf = extra(patched);
+  let body: Any = {};
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => {
+    body = JSON.parse(String(init.body));
+    return { ok: true, status: 200, json: async () => ({ data: { mode: "single", result: {} } }) } as Response;
+  }));
+  try { await callTransferTaxAPI(cf); } catch { /* body capture only */ }
+  vi.unstubAllGlobals();
+  const r = await postJson(transferPOST, "/api/calc/transfer", body);
+  const res = r.json?.data?.result;
+  return { status: r.status, err: r.status !== 200 ? JSON.stringify(r.json).slice(0, 300) : undefined, bodyAcqCause: body.acquisitionCause, ...pick(res?.multiHouseSurchargeEvaluation) };
+}
+
+async function run(name: string, f: OneHouseJudgmentFormData, extra?: (c: TransferFormData) => TransferFormData) {
+  const m = await menu(f);
+  const p = mhp2(f);
+  const h = await handoffCalc(f, extra);
+  const mhp2Pass = m.type === p.type && m.count === p.count && JSON.stringify(m.excl) === JSON.stringify(p.excl);
+  const handoffSame = m.type === h.type && m.count === h.count && m.suspended === h.suspended && JSON.stringify(m.excl) === JSON.stringify(h.excl);
+  appendFileSync(OUT, `\n### ${name}\nMENU    ${JSON.stringify(m)}\nMH-P2   ${JSON.stringify(p)}\nHANDOFF ${JSON.stringify(h)}\n=> MH-P2 단언(type·count·excl) 통과=${mhp2Pass} · 메뉴=핸드오프(type·count·suspended·excl)=${handoffSame}\n`);
+}
+
+const SC = { id: "sc", regionCode: SEOCHO, officialPrice: "500000000", acquisitionDate: "2015-01-01" };
+const withCarry = (acqPrice: string, giftVal: string) => (c: TransferFormData) => ({
+  ...c,
+  assets: c.assets.map((a, i) => (i === 0 ? { ...a, carryover: { ...a.carryover!, donorAcquisitionPrice: acqPrice, giftDateValuation: giftVal, giftTaxAmount: "0" } } : a)),
+});
+const unit = (o: Record<string, unknown> = {}) => ({
+  unitId: "c", businessRegistrationDate: "2019-09-26", rentalRegistrationDate: "2019-09-26", rentalRegisteredDate: "2019-09-26",
+  rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro",
+  standardPriceAtRentalStart: "300000000", acquisitionOfficialPrice: "300000000", isNationalSizeHousing: true, hasMinimum2Units: true,
+  rentalMonths: "80", requirementsConfirmed: true, mergeOrigin: "counterpart_side", ...o,
+});
+
+describe("vA-C36-02", () => {
+  it("배우자 증여(이월과세) 2019-01-01 · 증여자 2005-01-01 · 양도 2020-03-01(12호 창)", async () => {
+    const f = jform({ transferDate: "2020-03-01" }, {
+      acquisitionDate: "2019-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000",
+      acquisitionCause: "gift", donorAcquisitionDate: "2005-01-01", giftDonorRelation: "spouse", giftSameHousehold: "no",
+    }, [SC]);
+    await run("12ho-carryover-spouse", f, withCarry("100,000,000", "1,000,000,000"));
+  }, 60_000);
+
+  it("동거봉양 합가 × ⑳ 상대 쪽 임대(0061 carveout) · 양도 2026-06-01", async () => {
+    const f = jform(
+      { transferDate: "2026-06-01", parentalCareMergeDate: "2023-06-28", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true },
+      {
+        acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000", residenceInputMode: "direct", residencePeriodMonthsAsset: "0",
+        rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", counterpartHouseResidedTwoYears: "yes", rentalUnits: [unit()] },
+      },
+      [{ id: "a", region: "capital", regionCode: SEOCHO, officialPrice: "400000000", acquisitionDate: "2018-09-27", mergeOrigin: "counterpart_side" }],
+    );
+    await run("carveout-0061-2026", f);
+  }, 60_000);
+});

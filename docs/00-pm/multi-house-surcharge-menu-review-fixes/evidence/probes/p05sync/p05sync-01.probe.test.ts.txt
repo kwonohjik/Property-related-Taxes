@@ -1,0 +1,73 @@
+/**
+ * p05sync-01 — ⑦ 계산기 카드 도달 확인: ⑳ 특례가 적용돼 STEP 2.5(rental-housing-step)에서 조기 반환하면
+ * result.multiHouseSurchargeDetail이 실리는가(MultiHouseSurchargeDetailCard 렌더 조건).
+ * 시료: P-05 §5.1 b-1(카드 R 2018-01-15 가목 + 명부 D 서초 2019-01-01 · 2020-08-03) — 핸드오프 계산기.
+ * 대조: 같은 폼에서 ⑳ 미선언.
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import fs from "node:fs";
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { buildCaseForm } from "../calc/one-house-rulings/harness";
+import { withToday, mkCase, runCalc, handoff } from "../calc/one-house-pr6b/_helpers";
+
+const OUT =
+  "evidence/probes/p05sync/p05sync-01.out.txt";
+const log = (label: string, o: unknown) => fs.appendFileSync(OUT, `### ${label}\n${JSON.stringify(o)}\n`);
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(
+    async (_t, date) => loadFallbackTransferRates(date as Date) as Awaited<ReturnType<typeof preloadTaxRates>>,
+  );
+});
+
+const monthsBetween = (a: string, b: string) => { const [ay, am] = a.split("-").map(Number); const [by, bm] = b.split("-").map(Number); return (by - ay) * 12 + (bm - am); };
+const unit = (id: string, td: string, is918: boolean, regDate: string, regionCode: string) => ({
+  unitId: id, businessRegistrationDate: regDate, rentalRegistrationDate: regDate, rentalRegisteredDate: regDate,
+  rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode,
+  standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false,
+  rentalMonths: String(monthsBetween(regDate.slice(0, 7), td.slice(0, 7))), requirementsConfirmed: true, isExcluded918Rule: is918, hasContractDepositProof: false,
+});
+const D = (acq: string) => ({ id: "d", region: "capital", regionCode: "1165010100", officialPrice: "500000000", acquisitionDate: acq, acquisitionOrigin: "general" });
+
+describe("p05sync-01", () => {
+  const cases: [string, string, boolean, unknown[], unknown[]][] = [
+    ["b-1 ⑳ 선언 · 카드 R + 명부 D · 2020-08-03", "2020-08-03", true, [unit("r", "2020-08-03", false, "2018-01-15", "1171010100")], [D("2019-01-01")]],
+    ["b-1 대조 ⑳ 미선언 · 명부 D · 2020-08-03", "2020-08-03", false, [], [D("2019-01-01")]],
+    ["b-3 ⑳ 선언 · 카드 R + 명부 D · 2026-07-01", "2026-07-01", true, [unit("r", "2026-07-01", false, "2018-01-15", "1171010100")], [D("2025-01-01")]],
+  ];
+  for (const [name, td, rhe, units, houses] of cases) {
+    it(name, async () => {
+      const c = mkCase("2026-12-06", {
+        isOneHousehold: true, transferDate: td, contractTotalPrice: "1500000000",
+        asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: "1168010100", standardPriceAtTransfer: "1000000000", residenceInputMode: "direct", residencePeriodMonthsAsset: "60",
+          ...(rhe ? { rentalHousingException: { applyException: true, scenario: "A", rentalUnits: units } } : {}) },
+        houses,
+      });
+      await withToday(c.today, async () => {
+        const f = buildCaseForm(c);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const t = handoff(f) as any;
+        t.assets = t.assets.map((a: Record<string, unknown>) => ({ ...a, acquisitionCause: "purchase", fixedAcquisitionPrice: "500000000", expenses: "0" }));
+        const r = await runCalc(t);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const rr = r.result as any;
+        log(name, {
+          status: r.status,
+          hasDetail_cardRenderCondition: !!rr?.multiHouseSurchargeDetail,
+          hasEvaluation: !!rr?.multiHouseSurchargeEvaluation,
+          evalCount: rr?.multiHouseSurchargeEvaluation?.effectiveHouseCount,
+          evalType: rr?.multiHouseSurchargeEvaluation?.surchargeType,
+          evalEx: rr?.multiHouseSurchargeEvaluation?.exclusionReasons?.map((e: { type: string }) => e.type),
+          rheDetail: !!rr?.rentalHousingExceptionDetail,
+          rheApplied: rr?.rentalHousingExceptionDetail?.isApplied ?? rr?.rentalHousingExceptionDetail?.applied,
+          exemptReason: rr?.exemptReason,
+          total: rr?.totalTax,
+        });
+      });
+    });
+  }
+});

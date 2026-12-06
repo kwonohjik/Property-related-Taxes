@@ -1,0 +1,24 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vB-C41-01.probe.test.ts > vB-C41-01 > route(시뮬레이션 포함) 호출 시 buildMultiHouseTaxSimulation 호출 0
+ROUTE 2019-06-01 200 computed 267100000 153920000
+
+stdout | __tests__/zz-mhsr-probe/vB-C41-01.probe.test.ts > vB-C41-01 > route(시뮬레이션 포함) 호출 시 buildMultiHouseTaxSimulation 호출 0
+ROUTE 2021-06-01 200 computed 315850000 146080000
+
+stdout | __tests__/zz-mhsr-probe/vB-C41-01.probe.test.ts > vB-C41-01 > route(시뮬레이션 포함) 호출 시 buildMultiHouseTaxSimulation 호출 0
+ROUTE 2023-06-01 200 computed 137700000 137700000
+SPY_CALLS 0
+
+stdout | __tests__/zz-mhsr-probe/vB-C41-01.probe.test.ts > vB-C41-01 > 2021 양도 입력을 함수에 직접 넣으면 2023 구간으로 계산된다
+DIRECT {"capitalGain":48000000,"basicTaxFn":5940000,"basicTax2021":6300000,"heavyTaxFn":15540000,"heavyTax2021":15900000}
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vB-C41-01.probe.test.ts > vB-C41-01 > route(시뮬레이션 포함) 호출 시 buildMultiHouseTaxSimulation 호출 0 62ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vB-C41-01.probe.test.ts > vB-C41-01 > 2021 양도 입력을 함수에 직접 넣으면 2023 구간으로 계산된다 0ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  16:02:50
+   Duration  3.86s (transform 2.53s, setup 0ms, import 3.68s, tests 63ms, environment 0ms)
+

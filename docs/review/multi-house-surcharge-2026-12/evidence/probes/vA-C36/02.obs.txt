@@ -1,0 +1,13 @@
+vA-C36-02 observed at 2026-12-06T06:59:21.750Z
+
+### 12ho-carryover-spouse
+MENU    {"status":200,"ve":[],"stage":"surcharged","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"excl":[]}
+MH-P2   {"acqCause":"gift","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"excl":[]}
+HANDOFF {"status":200,"bodyAcqCause":"carryover_gift","type":"none","count":2,"suspended":false,"applicable":false,"excl":["long_holding_10y_until_2020_06_30"]}
+=> MH-P2 단언(type·count·excl) 통과=true · 메뉴=핸드오프(type·count·suspended·excl)=false
+
+### carveout-0061-2026
+MENU    {"status":200,"ve":[],"stage":"surcharged","type":"multi_house_3plus","count":3,"suspended":false,"applicable":true,"excl":[]}
+MH-P2   {"type":"none","count":2,"suspended":false,"applicable":false,"excl":["parental_care_merge"]}
+HANDOFF {"status":200,"bodyAcqCause":"purchase","type":"none","count":2,"suspended":false,"applicable":false,"excl":["parental_care_merge"]}
+=> MH-P2 단언(type·count·excl) 통과=false · 메뉴=핸드오프(type·count·suspended·excl)=false

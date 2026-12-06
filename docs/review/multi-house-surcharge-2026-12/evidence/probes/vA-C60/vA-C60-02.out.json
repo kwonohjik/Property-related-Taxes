@@ -1,0 +1,13 @@
+{
+ "boxExists": true,
+ "boxClass": "rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 dark:border-rose-800 dark:bg-rose-950/30",
+ "titleText": "확인이 필요합니다",
+ "titleClass": "text-sm font-semibold text-rose-700 dark:text-rose-300",
+ "items": [
+  "양도 예정 주택의 주소(법정동코드)가 입력되지 않아 조정대상지역 여부를 입력값으로 판정했습니다 — 주소를 입력하면 지정·해제 이력으로 판정합니다",
+  "양도 예정 주택의 주소(법정동코드)가 없어 지역기준·가액기준을 입력하신 지역 구분으로 정했습니다 — 읍·면·군 지역은 가액기준입니다"
+ ],
+ "boxUsesToneRoseCard": false,
+ "toneCardRoseRootClass": "rounded-lg border p-3 space-y-2 border-rose-200 bg-rose-50/40 dark:border-rose-800 dark:bg-rose-900/15",
+ "toneCardRoseTitleClass": "text-xs font-semibold text-rose-700 dark:text-rose-300"
+}

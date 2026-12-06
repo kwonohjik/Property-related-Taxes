@@ -1,0 +1,26 @@
+import fs from "node:fs";
+import path from "node:path";
+const root = process.argv[2];
+const walk = (d, acc = []) => { for (const e of fs.readdirSync(d, { withFileTypes: true })) { if (["node_modules", ".next", ".git"].includes(e.name)) continue; const p = path.join(d, e.name); if (e.isDirectory()) walk(p, acc); else if (/\.(ts|tsx)$/.test(e.name)) acc.push(p); } return acc; };
+const files = ["app", "components", "lib", "__tests__"].flatMap((d) => walk(path.join(root, d))).filter((f) => !f.includes("zz-mhsr-probe"));
+const IMP = /^(?!\s*(?:import|export)\s+type\b).*?(?:from|import)\s*\(?\s*["']([^"']+)["']/gm;
+const resolve = (from, spec) => {
+  let base;
+  if (spec.startsWith("@/")) base = path.join(root, spec.slice(2));
+  else if (spec.startsWith(".")) base = path.resolve(path.dirname(from), spec);
+  else return null;
+  for (const c of [base, base + ".ts", base + ".tsx", path.join(base, "index.ts"), path.join(base, "index.tsx")]) if (fs.existsSync(c) && fs.statSync(c).isFile()) return c;
+  return null;
+};
+const deps = new Map();
+for (const f of files) { const s = fs.readFileSync(f, "utf8"); const set = new Set();
+  for (const m of s.matchAll(/\b(import|export)\s+(type\s+)?(?:[^;'"]*?\sfrom\s*)?["']([^"']+)["']/g)) { if (m[2]) continue; const r = resolve(f, m[3]); if (r) set.add(r); }
+  for (const m of s.matchAll(/\b(?:import|require)\s*\(\s*["']([^"']+)["']/g)) { const r = resolve(f, m[1]); if (r) set.add(r); }
+  for (const m of s.matchAll(/vi\.mock\(\s*["']([^"']+)["']/g)) { /* mocked modules still count */ } deps.set(f, set); }
+const target = path.join(root, "app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts");
+const view = path.join(root, "components/calc/results/MultiHouseSurchargeResultView.tsx");
+const reach = new Set([target, view]);
+let changed = true;
+while (changed) { changed = false; for (const [f, ds] of deps) { if (reach.has(f)) continue; for (const d of ds) if (reach.has(d)) { reach.add(f); changed = true; break; } } }
+const tests = [...reach].filter((f) => /\.test\.tsx?$/.test(f)).map((f) => path.relative(root, f)).sort();
+console.log(tests.join("\n"));

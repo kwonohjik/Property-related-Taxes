@@ -1,0 +1,114 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C37-01.probe.test.ts > vA-C37 > S9 crisis 2021-06-01
+
+===== S9 crisis 2021-06-01 =====
+status 200 validate [{"field":"houses.0.acquisitionOrigin","message":"보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요.","severity":"error"}]
+scope {"supported":true} stage surcharged
+headline.surchargeType multi_house_2 surchargeApplicable false rateSurchargeStatutoryExcluded true isSurchargeSuspended false
+rateImpact {"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":true}
+STEP regulated | verdict=조정대상지역 | decisive=false
+  sentences=["양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."]
+  basis=["2017-08-03 고시 — 서울특별시 강남구 지정"]
+STEP criteria | verdict=지역기준 | decisive=false
+  sentences=["소재지가 서울특별시라 지역기준이 적용됩니다.","지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."]
+  basis=["소득세법 시행령 §167의3①1호"]
+STEP count | verdict=2 | decisive=false
+  sentences=["세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."]
+  basis=["소득세법 시행령 §167의3"]
+STEP exclusion | verdict=해당 없음 | decisive=false
+  sentences=["검토한 중과 배제 사유 중 해당하는 것이 없습니다."]
+  basis=[]
+STEP suspension | verdict=취득 시기 특례 — 세율 가산 없음 | decisive=false
+  sentences=["양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다."]
+  basis=[]
+STEP conclusion | verdict=2주택 중과 대상 — 세율 가산 없음 | decisive=true
+  sentences=["2주택 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다."]
+  basis=["소득세법 §104 ⑦"]
+
+stdout | __tests__/zz-mhsr-probe/vA-C37-01.probe.test.ts > vA-C37 > S9b crisis+suspension window 2023-06-01
+
+===== S9b crisis+suspension window 2023-06-01 =====
+status 200 validate [{"field":"houses.0.acquisitionOrigin","message":"보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요.","severity":"error"}]
+scope {"supported":true} stage suspended
+headline.surchargeType multi_house_2 surchargeApplicable false rateSurchargeStatutoryExcluded true isSurchargeSuspended true
+rateImpact {"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"a"},"rateSurchargeStatutoryExcluded":true}
+STEP regulated | verdict=조정대상지역 | decisive=false
+  sentences=["양도일(2023-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."]
+  basis=["2017-08-03 고시 — 서울특별시 강남구 지정"]
+STEP criteria | verdict=지역기준 | decisive=false
+  sentences=["소재지가 서울특별시라 지역기준이 적용됩니다.","지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."]
+  basis=["소득세법 시행령 §167의3①1호"]
+STEP count | verdict=2 | decisive=false
+  sentences=["세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."]
+  basis=["소득세법 시행령 §167의3"]
+STEP exclusion | verdict=해당 없음 | decisive=false
+  sentences=["검토한 중과 배제 사유 중 해당하는 것이 없습니다."]
+  basis=[]
+STEP suspension | verdict=한시 유예 | decisive=true
+  sentences=["보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.","중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다.","양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다."]
+  basis=["소득세법 시행령 §167의10①12의2 가목"]
+STEP conclusion | verdict=중과 없음 | decisive=false
+  sentences=["한시 유예로 다주택 중과를 적용하지 않습니다."]
+  basis=[]
+
+stdout | __tests__/zz-mhsr-probe/vA-C37-01.probe.test.ts > vA-C37 > S9c crisis after window 2026-06-01
+
+===== S9c crisis after window 2026-06-01 =====
+status 200 validate [{"field":"houses.0.acquisitionOrigin","message":"보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요.","severity":"error"}]
+scope {"supported":true} stage surcharged
+headline.surchargeType multi_house_2 surchargeApplicable false rateSurchargeStatutoryExcluded true isSurchargeSuspended false
+rateImpact {"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":true}
+STEP regulated | verdict=조정대상지역 | decisive=false
+  sentences=["양도일(2026-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."]
+  basis=["2017-08-03 고시 — 서울특별시 강남구 지정"]
+STEP criteria | verdict=지역기준 | decisive=false
+  sentences=["소재지가 서울특별시라 지역기준이 적용됩니다.","지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."]
+  basis=["소득세법 시행령 §167의3①1호"]
+STEP count | verdict=2 | decisive=false
+  sentences=["세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."]
+  basis=["소득세법 시행령 §167의3"]
+STEP exclusion | verdict=해당 없음 | decisive=false
+  sentences=["검토한 중과 배제 사유 중 해당하는 것이 없습니다."]
+  basis=[]
+STEP suspension | verdict=취득 시기 특례 — 세율 가산 없음 | decisive=false
+  sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.","양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다."]
+  basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+STEP conclusion | verdict=2주택 중과 대상 — 세율 가산 없음 | decisive=true
+  sentences=["2주택 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다."]
+  basis=["소득세법 §104 ⑦"]
+
+stdout | __tests__/zz-mhsr-probe/vA-C37-01.probe.test.ts > vA-C37 > S0 control non-crisis 2021-06-01
+
+===== S0 control non-crisis 2021-06-01 =====
+status 200 validate [{"field":"houses.0.acquisitionOrigin","message":"보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요.","severity":"error"}]
+scope {"supported":true} stage surcharged
+headline.surchargeType multi_house_2 surchargeApplicable true rateSurchargeStatutoryExcluded undefined isSurchargeSuspended false
+rateImpact {"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+STEP regulated | verdict=조정대상지역 | decisive=false
+  sentences=["양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."]
+  basis=["2017-08-03 고시 — 서울특별시 강남구 지정"]
+STEP criteria | verdict=지역기준 | decisive=false
+  sentences=["소재지가 서울특별시라 지역기준이 적용됩니다.","지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."]
+  basis=["소득세법 시행령 §167의3①1호"]
+STEP count | verdict=2 | decisive=false
+  sentences=["세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."]
+  basis=["소득세법 시행령 §167의3"]
+STEP exclusion | verdict=해당 없음 | decisive=false
+  sentences=["검토한 중과 배제 사유 중 해당하는 것이 없습니다."]
+  basis=[]
+STEP conclusion | verdict=2주택 중과(기본세율 +20%p) | decisive=true
+  sentences=["2주택 중과(기본세율 +20%p)를 적용합니다."]
+  basis=["소득세법 §104 ⑦"]
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C37-01.probe.test.ts > vA-C37 > S9 crisis 2021-06-01 51ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C37-01.probe.test.ts > vA-C37 > S9b crisis+suspension window 2023-06-01 4ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C37-01.probe.test.ts > vA-C37 > S9c crisis after window 2026-06-01 4ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C37-01.probe.test.ts > vA-C37 > S0 control non-crisis 2021-06-01 3ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  15:58:53
+   Duration  4.44s (transform 3.00s, setup 0ms, import 4.26s, tests 64ms, environment 0ms)
+

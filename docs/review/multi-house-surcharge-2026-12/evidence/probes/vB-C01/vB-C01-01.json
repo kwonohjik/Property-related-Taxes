@@ -1,0 +1,237 @@
+### S0 OFF
+{
+  "status": 200,
+  "scope": {
+    "supported": true
+  },
+  "headlineType": "multi_house_2",
+  "effectiveHouseCount": 2,
+  "decisionStage": "surcharged",
+  "isSurchargeCase": true,
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "exemption": {
+    "isExempt": false,
+    "unmet": [],
+    "undetermined": [],
+    "keys": [
+      "judgment",
+      "judgmentBaseDate",
+      "houseCount"
+    ]
+  },
+  "narrativeHead": "{\"stage\":\"surcharged\",\"steps\":[{\"id\":\"regulated\",\"title\":\"조정대상지역\",\"verdict\":\"조정대상지역\",\"sentences\":[\"양도일(2026-11-02) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.\"],\"houseNotes\":[],\"basis\":[\"2017-08-03 고시 — 서울특별시 강남구 지정\"],\"decisive\":false},{\"id\":\"criteria\",\"title\":\"판정기준(지역기준·가액기준)\",\"verdict\":\"지역기준\",\"sentences\":[\"소재지가 ",
+  "simulation": {
+    "A": {
+      "keys": []
+    },
+    "raw": "{\"status\":\"computed\",\"withSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":2500000,\"taxBase\":997500000,\"appliedRate\":0.62,\"surchargeRate\":0.2,\"calculatedTax\":582510000,\"reductionAmount\":0,\"localIncomeTax\":58251000,\"totalTax\":640761000},\"withoutSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":220000000,\"longTermHoldingRate\":0.22,\"basicDeduction\":2500000,\"taxBase\":777500000,\"appliedRate\":0.42,\"surchargeRate\":null,\"calculatedTax\":290610000,\"reductionAmount\":0,\"localIncomeTax\":29061000,\"tot"
+  },
+  "validation": []
+}
+### S1 ON 2026-06-01
+{
+  "status": 200,
+  "bodyDemolished": {
+    "contractDate": "2026-06-01"
+  },
+  "scope": {
+    "supported": true
+  },
+  "headlineType": "multi_house_2",
+  "effectiveHouseCount": 2,
+  "decisionStage": "surcharged",
+  "isSurchargeCase": true,
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "exemption": {
+    "isExempt": false,
+    "unmet": [],
+    "undetermined": [],
+    "keys": [
+      "judgment",
+      "judgmentBaseDate",
+      "houseCount"
+    ]
+  },
+  "narrativeHead": "{\"stage\":\"surcharged\",\"steps\":[{\"id\":\"regulated\",\"title\":\"조정대상지역\",\"verdict\":\"조정대상지역\",\"sentences\":[\"양도일(2026-11-02) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.\"],\"houseNotes\":[],\"basis\":[\"2017-08-03 고시 — 서울특별시 강남구 지정\"],\"decisive\":false},{\"id\":\"criteria\",\"title\":\"판정기준(지역기준·가액기준)\",\"verdict\":\"지역기준\",\"sentences\":[\"소재지가 ",
+  "simulation": {
+    "A": {
+      "keys": []
+    },
+    "raw": "{\"status\":\"computed\",\"withSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":2500000,\"taxBase\":997500000,\"appliedRate\":0.62,\"surchargeRate\":0.2,\"calculatedTax\":582510000,\"reductionAmount\":0,\"localIncomeTax\":58251000,\"totalTax\":640761000},\"withoutSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":220000000,\"longTermHoldingRate\":0.22,\"basicDeduction\":2500000,\"taxBase\":777500000,\"appliedRate\":0.42,\"surchargeRate\":null,\"calculatedTax\":290610000,\"reductionAmount\":0,\"localIncomeTax\":29061000,\"tot"
+  },
+  "validation": [
+    "warning:demolishedBeforeBalance:잔금 전 멸실 특약은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 양도 대상이 주택으로 다시 판정되니,"
+  ]
+}
+### S2 ON 2022-12-20
+{
+  "status": 200,
+  "bodyDemolished": {
+    "contractDate": "2022-12-20"
+  },
+  "scope": {
+    "supported": true
+  },
+  "headlineType": "multi_house_2",
+  "effectiveHouseCount": 2,
+  "decisionStage": "surcharged",
+  "isSurchargeCase": true,
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "exemption": {
+    "isExempt": false,
+    "unmet": [],
+    "undetermined": [],
+    "keys": [
+      "judgment",
+      "judgmentBaseDate",
+      "houseCount"
+    ]
+  },
+  "narrativeHead": "{\"stage\":\"surcharged\",\"steps\":[{\"id\":\"regulated\",\"title\":\"조정대상지역\",\"verdict\":\"조정대상지역\",\"sentences\":[\"양도일(2026-11-02) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.\"],\"houseNotes\":[],\"basis\":[\"2017-08-03 고시 — 서울특별시 강남구 지정\"],\"decisive\":false},{\"id\":\"criteria\",\"title\":\"판정기준(지역기준·가액기준)\",\"verdict\":\"지역기준\",\"sentences\":[\"소재지가 ",
+  "simulation": null,
+  "validation": [
+    "warning:demolishedBeforeBalance:잔금 전 멸실 특약은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 양도 대상이 주택으로 다시 판정되니,"
+  ]
+}
+### S3 ON 2022-12-19
+{
+  "status": 200,
+  "bodyDemolished": {
+    "contractDate": "2022-12-19"
+  },
+  "scope": {
+    "supported": true
+  },
+  "headlineType": "multi_house_2",
+  "effectiveHouseCount": 2,
+  "decisionStage": "surcharged",
+  "isSurchargeCase": true,
+  "rateImpact": {
+    "surchargeType": "multi_house_2",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.2,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "exemption": {
+    "isExempt": false,
+    "unmet": [],
+    "undetermined": [],
+    "keys": [
+      "judgment",
+      "judgmentBaseDate",
+      "houseCount"
+    ]
+  },
+  "narrativeHead": "{\"stage\":\"surcharged\",\"steps\":[{\"id\":\"regulated\",\"title\":\"조정대상지역\",\"verdict\":\"조정대상지역\",\"sentences\":[\"양도일(2026-11-02) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.\"],\"houseNotes\":[],\"basis\":[\"2017-08-03 고시 — 서울특별시 강남구 지정\"],\"decisive\":false},{\"id\":\"criteria\",\"title\":\"판정기준(지역기준·가액기준)\",\"verdict\":\"지역기준\",\"sentences\":[\"소재지가 ",
+  "simulation": null,
+  "validation": []
+}
+### S4 OFF 3주택
+{
+  "status": 200,
+  "scope": {
+    "supported": true
+  },
+  "headlineType": "multi_house_3plus",
+  "effectiveHouseCount": 3,
+  "decisionStage": "surcharged",
+  "isSurchargeCase": true,
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "exemption": {
+    "isExempt": false,
+    "unmet": [],
+    "undetermined": [],
+    "keys": [
+      "judgment",
+      "judgmentBaseDate",
+      "houseCount"
+    ]
+  },
+  "narrativeHead": "{\"stage\":\"surcharged\",\"steps\":[{\"id\":\"regulated\",\"title\":\"조정대상지역\",\"verdict\":\"조정대상지역\",\"sentences\":[\"양도일(2026-11-02) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.\"],\"houseNotes\":[],\"basis\":[\"2017-08-03 고시 — 서울특별시 강남구 지정\"],\"decisive\":false},{\"id\":\"criteria\",\"title\":\"판정기준(지역기준·가액기준)\",\"verdict\":\"지역기준\",\"sentences\":[\"소재지가 ",
+  "simulation": null,
+  "validation": []
+}
+### S4 ON 3주택
+{
+  "status": 200,
+  "bodyDemolished": {
+    "contractDate": "2026-06-01"
+  },
+  "scope": {
+    "supported": true
+  },
+  "headlineType": "multi_house_3plus",
+  "effectiveHouseCount": 3,
+  "decisionStage": "surcharged",
+  "isSurchargeCase": true,
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": [],
+  "exemption": {
+    "isExempt": false,
+    "unmet": [],
+    "undetermined": [],
+    "keys": [
+      "judgment",
+      "judgmentBaseDate",
+      "houseCount"
+    ]
+  },
+  "narrativeHead": "{\"stage\":\"surcharged\",\"steps\":[{\"id\":\"regulated\",\"title\":\"조정대상지역\",\"verdict\":\"조정대상지역\",\"sentences\":[\"양도일(2026-11-02) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.\"],\"houseNotes\":[],\"basis\":[\"2017-08-03 고시 — 서울특별시 강남구 지정\"],\"decisive\":false},{\"id\":\"criteria\",\"title\":\"판정기준(지역기준·가액기준)\",\"verdict\":\"지역기준\",\"sentences\":[\"소재지가 ",
+  "simulation": {
+    "A": {
+      "keys": []
+    },
+    "raw": "{\"status\":\"computed\",\"withSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":2500000,\"taxBase\":997500000,\"appliedRate\":0.72,\"surchargeRate\":0.3,\"calculatedTax\":682260000,\"reductionAmount\":0,\"localIncomeTax\":68226000,\"totalTax\":750486000},\"withoutSurcharge\":{\"isExempt\":false,\"transferGain\":1000000000,\"longTermHoldingDeduction\":220000000,\"longTermHoldingRate\":0.22,\"basicDeduction\":2500000,\"taxBase\":777500000,\"appliedRate\":0.42,\"surchargeRate\":null,\"calculatedTax\":290610000,\"reductionAmount\":0,\"localIncomeTax\":29061000,\"tot"
+  },
+  "validation": [
+    "warning:demolishedBeforeBalance:잔금 전 멸실 특약은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 양도 대상이 주택으로 다시 판정되니,"
+  ]
+}

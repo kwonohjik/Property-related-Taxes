@@ -1,0 +1,12 @@
+(a) errors []
+(a) status 200 raw 3 eff 2 type multi_house_2
+(a) headline.excludedHouses [{"houseId":"h2","reason":"spouse_marriage_subtraction","detail":"혼인일(2020-01-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+(a) row selling countExclusion=null rowOwn=null
+(a) row h1 countExclusion=null rowOwn=null
+(a) row h2 countExclusion="spouse_marriage_subtraction" rowOwn=null
+(a) count step ["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."] houseNotes [{"houseId":"h2","text":"혼인일(2020-01-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+(b) errors []
+(b) status 200 raw 3 eff 2 type multi_house_2
+(b) excludedPresaleRights [{"id":"r1","reason":"spouse_marriage_subtraction"}]
+(b) rights [{"rightId":"r1","type":"redevelopment_right","countReason":"counted","spouseSubtracted":true}]
+(b) count step ["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.","혼인한 날부터 5년 안의 양도라 배우자가 보유한 조합원입주권·분양권 1개를 뺐습니다."]

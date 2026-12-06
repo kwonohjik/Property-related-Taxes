@@ -1,0 +1,39 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:22991) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vB-C58-01.probe.test.tsx > vB-C58-01 > ○/× 글리프 접근 가능한 이름
+[1] aria-query generic prohibitedProps= ["aria-label","aria-labelledby"] nameFrom= ["prohibited"]
+
+stdout | __tests__/zz-mhsr-probe/vB-C58-01.probe.test.tsx > vB-C58-01 > ○/× 글리프 접근 가능한 이름
+[2] axe aria-prohibited-attr violations= 0
+[3] counted-h1 td.role=cell td.name="산입" td.text="○" span.role=null span.aria-label=산입 span.name="산입"
+[3] regulated-h1 td.role=cell td.name="조정대상지역" td.text="○" span.role=null span.aria-label=조정대상지역 span.name="조정대상지역"
+[3] counted-h2 td.role=cell td.name="불산입 지방 공시가 3억 이하" td.text="× 지방 공시가 3억 이하" span.role=null span.aria-label=불산입 span.name="불산입"
+[3] regulated-h2 td.role=cell td.name="조정대상지역 아님" td.text="×" span.role=null span.aria-label=조정대상지역 아님 span.name="조정대상지역 아님"
+[3] counted-selling td.role=cell td.name="산입" td.text="○" span.role=null span.aria-label=산입 span.name="산입"
+[3] regulated-selling td.role=cell td.name="조정대상지역" td.text="○" span.role=null span.aria-label=조정대상지역 span.name="조정대상지역"
+[2b] axe incomplete= 1 passes= 0
+    incomplete rule= aria-prohibited-attr impact= serious nodes= 6
+     - <span aria-label="산입" class="text-emerald-700 dark:text-emerald-400">○</span> | Fix all of the following: aria-label attribute is not well supported on a span with no valid role attribute. | ["aria-label attribute is not well supported on a span with no valid role attribute."]
+     - <span aria-label="조정대상지역" class="text-emerald-700 dark:text-emerald-400">○</span> | Fix all of the following: aria-label attribute is not well supported on a span with no valid role attribute. | ["aria-label attribute is not well supported on a span with no valid role attribute."]
+     - <span aria-label="산입" class="text-emerald-700 dark:text-emerald-400">○</span> | Fix all of the following: aria-label attribute is not well supported on a span with no valid role attribute. | ["aria-label attribute is not well supported on a span with no valid role attribute."]
+     - <span aria-label="조정대상지역" class="text-emerald-700 dark:text-emerald-400">○</span> | Fix all of the following: aria-label attribute is not well supported on a span with no valid role attribute. | ["aria-label attribute is not well supported on a span with no valid role attribute."]
+     - <span aria-label="불산입" class="text-rose-700 dark:text-rose-400">×</span> | Fix all of the following: aria-label attribute is not well supported on a span with no valid role attribute. | ["aria-label attribute is not well supported on a span with no valid role attribute."]
+     - <span aria-label="조정대상지역 아님" class="text-rose-700 dark:text-rose-400">×</span> | Fix all of the following: aria-label attribute is not well supported on a span with no valid role attribute. | ["aria-label attribute is not well supported on a span with no valid role attribute."]
+
+stdout | __tests__/zz-mhsr-probe/vB-C58-01.probe.test.tsx > vB-C58-01 > ○/× 글리프 접근 가능한 이름
+[2c] control(빈 span·role=img) violations= [ [ '<span aria-label="산입"></span>' ] ] incomplete= [] passes= [ [ '<span role="img" aria-label="산입">○</span>' ] ]
+[4] getAllByRole(img,{name:산입}) count= 0  getAllByLabelText count= 2
+[4] getAllByRole(img,{name:불산입}) count= 0  getAllByLabelText count= 1
+[4] getAllByRole(img,{name:조정대상지역}) count= 0  getAllByLabelText count= 2
+[4] getAllByRole(img,{name:조정대상지역 아님}) count= 0  getAllByLabelText count= 1
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C58-01.probe.test.tsx > vB-C58-01 > ○/× 글리프 접근 가능한 이름 164ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:18:56
+   Duration  4.51s (transform 2.59s, setup 38ms, import 3.90s, tests 165ms, environment 295ms)
+

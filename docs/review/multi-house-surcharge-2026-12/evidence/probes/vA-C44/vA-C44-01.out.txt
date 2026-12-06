@@ -1,0 +1,114 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stderr | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > selling house: 0 / control 1억 / undefined
+[multi-house-surcharge-judgment route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)',
+      code: 'custom'
+    }
+  ]
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > selling house: 0 / control 1억 / undefined
+OBS {"tag":"selling-0","surcharge_fe8_errors":[],"sentHouses":[{"id":"selling","acquisitionOfficialPrice":0,"isUnavoidableReason":true},{"id":"sc"}],"status":400,"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.0.acquisitionOfficialPrice":["부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)"]}}}
+
+stderr | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > selling house: 0 / control 1억 / undefined
+[multi-house-surcharge-judgment route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)',
+      code: 'custom'
+    }
+  ]
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > selling house: 0 / control 1억 / undefined
+OBS {"tag":"selling-00","surcharge_fe8_errors":[],"sentHouses":[{"id":"selling","acquisitionOfficialPrice":0,"isUnavoidableReason":true},{"id":"sc"}],"status":400,"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.0.acquisitionOfficialPrice":["부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)"]}}}
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > selling house: 0 / control 1억 / undefined
+OBS {"tag":"selling-100M","surcharge_fe8_errors":[],"sentHouses":[{"id":"selling","acquisitionOfficialPrice":100000000,"isUnavoidableReason":true},{"id":"sc"}],"status":200,"headline":{"surchargeType":"none","exclusionReasons":["unavoidable_reason_two_house"],"rowTypes":[{"id":"selling","t":"none","ex":["unavoidable_reason_two_house"]},{"id":"sc","t":"none","ex":["unavoidable_reason_two_house"]}]}}
+
+stderr | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > selling house: 0 / control 1억 / undefined
+[multi-house-surcharge-judgment route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)',
+      code: 'custom'
+    }
+  ]
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > selling house: 0 / control 1억 / undefined
+OBS {"tag":"selling-undefined","surcharge_fe8_errors":["sellingHouseExclusion.acquisitionOfficialPrice: 양도 주택 부득이한 사유: 취득 당시 기준시가를 입력하세요."],"sentHouses":[{"id":"selling","isUnavoidableReason":true},{"id":"sc"}],"status":400,"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.0.acquisitionOfficialPrice":["부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)"]}}}
+
+stderr | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > roster row: 0 / control 1억 / undefined
+[multi-house-surcharge-judgment route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)',
+      code: 'custom'
+    }
+  ]
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > roster row: 0 / control 1억 / undefined
+OBS {"tag":"row-0","surcharge_fe8_errors":[],"sentHouses":[{"id":"selling"},{"id":"sc","acquisitionOfficialPrice":0,"isUnavoidableReason":true}],"status":400,"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.acquisitionOfficialPrice":["부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)"]}}}
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > roster row: 0 / control 1억 / undefined
+OBS {"tag":"row-100M","surcharge_fe8_errors":[],"sentHouses":[{"id":"selling"},{"id":"sc","acquisitionOfficialPrice":100000000,"isUnavoidableReason":true}],"status":200,"headline":{"surchargeType":"none","exclusionReasons":["unavoidable_reason_two_house"],"rowTypes":[{"id":"selling","t":"none","ex":["unavoidable_reason_two_house"]},{"id":"sc","t":"none","ex":["unavoidable_reason_two_house"]}]}}
+
+stderr | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > roster row: 0 / control 1억 / undefined
+[multi-house-surcharge-judgment route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)',
+      code: 'custom'
+    }
+  ]
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > roster row: 0 / control 1억 / undefined
+OBS {"tag":"row-undefined","surcharge_fe8_errors":["houses.0.acquisitionOfficialPrice: 보유 주택 1: 부득이한 사유 주택의 취득 당시 기준시가를 입력하세요."],"sentHouses":[{"id":"selling"},{"id":"sc","isUnavoidableReason":true}],"status":400,"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.acquisitionOfficialPrice":["부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)"]}}}
+
+stderr | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > one-house menu (shared store): row 0
+[one-house-exemption route] zod validation failed {
+  issueCount: 1,
+  issues: [
+    {
+      path: [Array],
+      message: '부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)',
+      code: 'custom'
+    }
+  ]
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > one-house menu (shared store): row 0
+OBS1 {"tag":"oh-row-0","oneHouse_fe8_errors":[],"status":400,"error":{"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"houses.1.acquisitionOfficialPrice":["부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)"]}}}
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > one-house menu (shared store): row 0
+OBS1 {"tag":"oh-row-100M","oneHouse_fe8_errors":[],"status":200}
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > one-house menu (shared store): row 0
+OBS1 {"tag":"oh-selling-0","oneHouse_fe8_errors":[],"status":200}
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > selling house: 0 / control 1억 / undefined 40ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > roster row: 0 / control 1억 / undefined 6ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C44-01.probe.test.ts > vA-C44 > one-house menu (shared store): row 0 6ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  16:05:02
+   Duration  3.95s (transform 2.62s, setup 0ms, import 3.78s, tests 54ms, environment 0ms)
+

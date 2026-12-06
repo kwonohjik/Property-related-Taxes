@@ -1,0 +1,14 @@
+# python3 (cwd = worktree) — ExcludedHouse.reason / ExclusionReason.type 유니온 vs MultiHouseSurchargeDetailCard 라벨 표 키 대조
+import re
+t=open('lib/tax-engine/types/multi-house-surcharge.types.ts').read()
+def union(block_start, block_end_marker):
+    i=t.index(block_start); j=t.index(block_end_marker,i)
+    return re.findall(r'\|\s*"([a-z0-9_]+)"', t[i:j])
+excl=union('export interface ExcludedHouse','detail: string;')
+reasons=union('export interface ExclusionReason','detail: string;')
+c=open('components/calc/MultiHouseSurchargeDetailCard.tsx').read()
+def keys(name):
+    i=c.index(name); j=c.index('};',i)
+    return re.findall(r'^\s*([a-z0-9_]+):', c[i:j], re.M)
+ek=keys('EXCLUDED_REASON_LABEL'); rk=keys('EXCLUSION_REASON_LABEL')
+print(sorted(set(excl)-set(ek)), sorted(set(ek)-set(excl)), sorted(set(reasons)-set(rk)), sorted(set(rk)-set(reasons)))

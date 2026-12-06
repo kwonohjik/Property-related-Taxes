@@ -1,0 +1,2 @@
+facts {"phrp-stdprice-acq-root":false,"phrp-stdprice-prior-root":false,"phrp-stdprice-transfer-root":false,"rental-allocation-deferred-notice":true,"phrp-stdprice-linked-echo":false}
+full {"phrp-stdprice-acq-root":true,"phrp-stdprice-prior-root":true,"phrp-stdprice-transfer-root":true,"rental-allocation-deferred-notice":false,"phrp-stdprice-linked-echo":false}

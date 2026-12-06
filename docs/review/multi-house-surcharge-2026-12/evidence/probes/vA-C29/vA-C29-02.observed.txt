@@ -1,0 +1,27 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C29-02.probe.test.ts > vA-C29-02 > A. 강남(코드) 양도 → 코드 없는 h2로 전환, ⑧ 0건으로 채운 뒤
+A BEFORE h2 {"type":"multi_house_2","stage":"surcharged","regionCodeMissing":true,"regulated":null}
+A cleared ["수도권 구분(직접 선택)","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+A AFTER ⑧ errors []
+
+stdout | __tests__/zz-mhsr-probe/vA-C29-02.probe.test.ts > vA-C29-02 > A. 강남(코드) 양도 → 코드 없는 h2로 전환, ⑧ 0건으로 채운 뒤
+A AFTER headline {"status":200,"type":"none","stage":"not_regulated","reg":false,"tableSellingRegulated":null,"tableSellingRegionCodeMissing":true,"checks":["양도 예정 주택의 주소(법정동코드)가 입력되지 않아 조정대상지역 여부를 입력값으로 판정했습니다 — 주소를 입력하면 지정·해제 이력으로 판정합니다","양도 예정 주택의 주소(법정동코드)가 없어 지역기준·가액기준을 입력하신 지역 구분으로 정했습니다 — 읍·면·군 지역은 가액기준입니다"],"exemption":{"isExempt":false}}
+
+stdout | __tests__/zz-mhsr-probe/vA-C29-02.probe.test.ts > vA-C29-02 > B. 옛 양도 주택이 코드 없이 토글 ON(직접 만짐)이면 전환 고지 묶음 이름
+B BEFORE headline {"type":"multi_house_2","reg":true}
+B cleared ["수도권 구분(직접 선택)","거주기간","양도 주택의 그 밖의 입력","예상 양도가액","1세대1주택 특례 입력"]
+B swapped toggles {"isRegulatedArea":false,"touched":false}
+
+stdout | __tests__/zz-mhsr-probe/vA-C29-02.probe.test.ts > vA-C29-02 > B. 옛 양도 주택이 코드 없이 토글 ON(직접 만짐)이면 전환 고지 묶음 이름
+B AFTER headline {"type":"none","stage":"not_regulated"}
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C29-02.probe.test.ts > vA-C29-02 > A. 강남(코드) 양도 → 코드 없는 h2로 전환, ⑧ 0건으로 채운 뒤 66ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C29-02.probe.test.ts > vA-C29-02 > B. 옛 양도 주택이 코드 없이 토글 ON(직접 만짐)이면 전환 고지 묶음 이름 7ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  15:52:16
+   Duration  4.65s (transform 3.14s, setup 0ms, import 4.46s, tests 73ms, environment 0ms)
+

@@ -1,0 +1,77 @@
+import type { ExcludedHouse, ExclusionReason } from "@/lib/tax-engine/multi-house-surcharge";
+import { EXCLUDED_REASON_LABEL as CUR_EXCLUDED } from "@/components/calc/MultiHouseSurchargeDetailCard";
+// (A) 현재 표의 키 타입이 string으로 넓어졌는가 — 엔진에 없는 키를 넣어도 통과하면 넓어진 것
+const _wideKey: keyof typeof CUR_EXCLUDED = "not_a_reason_code";
+void _wideKey;
+// (B) 현재 표 리터럴 사본에 satisfies 가드를 걸면 통과하는가(수정 방향 실현성)
+const G_EXCLUDED = {
+  inherited_5years: "상속주택 (5년 이내)",
+  co_inherited_minor_share: "공동상속주택 소수지분 (§167의3②2호)",
+  long_term_rental: "장기임대 등록주택",
+  low_price_non_capital: "지방 저가주택",
+  low_price_local_300: "지방 공시가 3억 이하",
+  unsold_housing: "미분양주택",
+  officetel_pre2022: "2022년 이전 취득 오피스텔",
+  small_new_house: "소형 신축·미분양 특례",
+  population_decline_second_home: "인구감소지역 세컨드홈 특례",
+  spouse_marriage_subtraction: "혼인합가 배우자 주택 차감 (3주택·§167의3⑨)",
+} satisfies Record<ExcludedHouse["reason"], string>;
+const G_EXCLUSION = {
+  temporary_two_house: "일시적 2주택 특례",
+  rural_house: "농어촌주택 1세대1주택 의제 (§155⑦)",
+  marriage_merge: "혼인합가 1세대1주택 의제 (2주택)",
+  parental_care_merge: "동거봉양 합가 특례",
+  pre_designation_contract: "조정대상지역 공고일 이전 매매계약",
+  only_one_remaining: "배제 후 유일한 1주택",
+  mortgage_execution_3years: "저당권 실행 3년 이내",
+  employee_housing_10years: "사원용 주택 10년 이상",
+  tax_special_exemption: "조특법 특례",
+  cultural_heritage: "문화재 주택",
+  daycare_center_5years: "어린이집 5년 이상",
+  tax_incentive_rental: "조특법 감면 임대주택",
+  small_new_house: "소형 신축·미분양 중과배제",
+  population_decline_second_home: "인구감소지역 세컨드홈 양도 — 중과배제",
+  low_price_local_house: "지방 3억 이하 주택 양도 — 중과배제",
+  unavoidable_reason_two_house: "2주택 부득이한 사유 (취학·근무·질병)",
+  unavoidable_outside_capital: "수도권 밖 부득이한 사유 주택 (§155⑧)",
+  low_price_two_house: "2주택 기준시가 1억 이하 소형",
+  litigation_housing_two_house: "2주택 소송 취득·진행 중 주택",
+  inherited_house_5years: "상속주택 5년 이내 양도 (§155②)",
+  long_term_rental_house: "장기임대주택 양도",
+  only_general_two_house: "2주택 — 다른 주택이 중과배제 주택 (유일한 일반주택)",
+  inherited_general_house: "상속주택 보유 일반주택 1세대1주택 의제 (§155②)",
+  long_term_rental_residence: "장기임대주택 보유 거주주택 1세대1주택 의제 (§155⑳)",
+  special_act_house_exclusion: "조특법 감면주택 소유주택 제외 — 1세대1주택 의제",
+  cultural_heritage_house: "문화유산 주택 보유 일반주택 1세대1주택 의제 (§155⑥)",
+  unavoidable_outside_capital_house: "수도권 밖 부득이한 사유 주택 보유 일반주택 1세대1주택 의제 (§155⑧)",
+  right_holding_one_house: "주택과 조합원입주권·분양권 보유 1세대1주택 의제 (§156의2·§156의3)",
+  long_holding_10y_until_2020_06_30: "보유 10년 이상 주택 2020.6.30.까지 양도",
+} satisfies Record<ExclusionReason["type"], string>;
+declare const h: ExcludedHouse; declare const r: ExclusionReason;
+export const _B = [G_EXCLUDED[h.reason], G_EXCLUSION[r.type]];
+// (C) 뮤테이션 — 현재 주석(Record<string,string>)으로 키 하나(spouse_marriage_subtraction)를 뺀 표: 통과하면 가드 없음
+const M_CUR: Record<string, string> = {
+  inherited_5years: "상속주택 (5년 이내)",
+  co_inherited_minor_share: "공동상속주택 소수지분 (§167의3②2호)",
+  long_term_rental: "장기임대 등록주택",
+  low_price_non_capital: "지방 저가주택",
+  low_price_local_300: "지방 공시가 3억 이하",
+  unsold_housing: "미분양주택",
+  officetel_pre2022: "2022년 이전 취득 오피스텔",
+  small_new_house: "소형 신축·미분양 특례",
+  population_decline_second_home: "인구감소지역 세컨드홈 특례",
+};
+void M_CUR;
+// (D) 뮤테이션 — satisfies 가드 + 같은 키 삭제: 실패해야 가드가 작동
+const M_GUARD = {
+  inherited_5years: "상속주택 (5년 이내)",
+  co_inherited_minor_share: "공동상속주택 소수지분 (§167의3②2호)",
+  long_term_rental: "장기임대 등록주택",
+  low_price_non_capital: "지방 저가주택",
+  low_price_local_300: "지방 공시가 3억 이하",
+  unsold_housing: "미분양주택",
+  officetel_pre2022: "2022년 이전 취득 오피스텔",
+  small_new_house: "소형 신축·미분양 특례",
+  population_decline_second_home: "인구감소지역 세컨드홈 특례",
+} satisfies Record<ExcludedHouse["reason"], string>;
+void M_GUARD;

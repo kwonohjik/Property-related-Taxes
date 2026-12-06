@@ -1,0 +1,109 @@
+/**
+ * probe find-A8-01 — D6 전환(양도 예정 주택 맞바꾸기) 뒤 ⑤ 시뮬레이션 입력(취득가액·필요경비)이 옛 양도 주택 값으로 남는가.
+ * 실제 오케스트레이터 + 실제 route.
+ */
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import Calc from "@/app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { useOneHouseJudgmentStore, createInitialSurchargeSlot } from "@/lib/stores/one-house-judgment-store";
+import { useProfessionalStore } from "@/lib/stores/professional-store";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { answeredNo } from "../calc/_helpers/phrp-154-10-answer";
+
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/components/ui/address-search", () => ({ AddressSearch: () => null }));
+
+const bodies: { simulation?: unknown; property?: { acquisitionDate?: string } }[] = [];
+function stubFetch() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_u: string, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body));
+      bodies.push(body);
+      return POST(
+        new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+          method: "POST",
+          headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+          body: JSON.stringify(body),
+        }),
+      );
+    }),
+  );
+}
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  useOneHouseJudgmentStore.getState().reset();
+  useProfessionalStore.setState({ activeClientId: null });
+  bodies.length = 0;
+});
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const HOUSE = {
+  id: "h1", region: "capital", regionCode: SEOCHO, acquisitionDate: "2010-01-01", officialPrice: "400000000",
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, acquisitionOrigin: "general",
+};
+function form0(): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f, isOneHousehold: true, transferDate: "2021-06-01", contractTotalPrice: "1000000000",
+    assets: [{ ...f.assets[0], rentalHousingException: answeredNo(f.assets[0].rentalHousingException), residenceInputMode: "direct", residencePeriods: [], assetKind: "housing", acquisitionDate: "2015-03-10", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" }],
+    houses: [HOUSE as never],
+  } as OneHouseJudgmentFormData;
+}
+const flush = () => act(async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)); });
+const store = () => useOneHouseJudgmentStore.getState();
+
+describe("find-A8-01", () => {
+  it("전환 뒤 시뮬레이션 입력이 남아 새 양도 주택 계산에 실린다", async () => {
+    stubFetch();
+    useOneHouseJudgmentStore.setState({ formData: form0(), surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 } });
+    render(<Calc />);
+    await flush();
+    expect(store().surcharge.result?.headline).toBeTruthy();
+
+    // ⑤로 가서 옛 양도 주택(2015-03-10 취득)의 취득가액·경비로 비교
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-to-simulation")); });
+    act(() => { fireEvent.change(screen.getByTestId("surcharge-sim-acquisition-price"), { target: { value: "700000000" } }); });
+    act(() => { fireEvent.change(screen.getByTestId("surcharge-sim-expenses"), { target: { value: "20000000" } }); });
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-simulate-cta")); });
+    await flush();
+    console.log("[A8-01] before swap: sim body =", JSON.stringify(bodies.at(-1)?.simulation), "status =", store().surcharge.result?.simulation?.status);
+
+    // ④로 돌아가 h1(2010-01-01 취득)으로 전환
+    act(() => { fireEvent.click(screen.getByLabelText("이전 단계로 이동")); });
+    await flush();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    console.log("[A8-01] after swap: step =", store().surcharge.currentStep, "selling acqDate =", store().formData.assets[0].acquisitionDate,
+      "contractTotalPrice =", JSON.stringify(store().formData.contractTotalPrice));
+    console.log("[A8-01] after swap: simulationInput =", JSON.stringify(store().surcharge.simulationInput));
+    console.log("[A8-01] swap notice =", screen.queryByTestId("surcharge-swap-notice")?.textContent);
+
+    // 새 양도 주택의 양도가액을 넣고 다시 판정 → ⑤
+    act(() => {
+      const a0 = store().formData.assets[0];
+      store().updateFormData({ contractTotalPrice: "1200000000", assets: [{ ...a0, residenceInputMode: "direct", residencePeriods: [], rentalHousingException: answeredNo(a0.rentalHousingException) }] as never,
+        houses: store().formData.houses.map((h) => ({ ...h, acquisitionOrigin: "general" })) as never });
+    });
+    act(() => store().setSurchargeStep(3));
+    await flush();
+    console.log("[A8-01] re-judged headline =", store().surcharge.result?.headline?.result.surchargeType, "step =", store().surcharge.currentStep, "error =", store().surcharge.error);
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-to-simulation")); });
+    const acqField = screen.getByTestId("surcharge-sim-acquisition-price") as HTMLInputElement;
+    const expField = screen.getByTestId("surcharge-sim-expenses") as HTMLInputElement;
+    console.log("[A8-01] ⑤ fields shown =", JSON.stringify([acqField.value, expField.value]));
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-simulate-cta")); });
+    await flush();
+    console.log("[A8-01] new-house sim body =", JSON.stringify(bodies.at(-1)?.simulation), "status =", store().surcharge.result?.simulation?.status);
+    expect(store().surcharge.simulationInput.acquisitionPrice).toBe("700000000");
+  });
+});

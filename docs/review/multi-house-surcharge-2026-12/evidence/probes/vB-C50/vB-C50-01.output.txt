@@ -1,0 +1,22 @@
+stdout | __tests__/zz-mhsr-probe/vB-C50-01.probe.test.tsx > vB-C50-01 > (A) 뒤로가기 재마운트 — ① 상단에 ⑤ 오류 배너
+[vB-C50] at ⑤: step = 4 error = "취득가액(실지거래가액)을 입력하세요." result = set
+[vB-C50] after home: push = ["/"] step = 0 result = null error = "취득가액(실지거래가액)을 입력하세요."
+stdout | __tests__/zz-mhsr-probe/vB-C50-01.probe.test.tsx > vB-C50-01 > (A) 뒤로가기 재마운트 — ① 상단에 ⑤ 오류 배너
+[vB-C50 A] re-entry step = 0 | step-0 aria-current = 세대 단계로 이동 | rose banners = ["취득가액(실지거래가액)을 입력하세요."]
+stdout | __tests__/zz-mhsr-probe/vB-C50-01.probe.test.tsx > vB-C50-01 > (B) 1주택 메뉴를 ?new=1 없이 마운트해도 중과 슬롯 오류 유지
+[vB-C50] at ⑤: step = 4 error = "취득가액(실지거래가액)을 입력하세요." result = set
+[vB-C50] after home: push = ["/"] step = 0 result = null error = "취득가액(실지거래가액)을 입력하세요."
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C50-01.probe.test.tsx > vB-C50-01 > (A) 뒤로가기 재마운트 — ① 상단에 ⑤ 오류 배너 278ms
+stdout | __tests__/zz-mhsr-probe/vB-C50-01.probe.test.tsx > vB-C50-01 > (B) 1주택 메뉴를 ?new=1 없이 마운트해도 중과 슬롯 오류 유지
+[vB-C50 B] one-house mount = ok | surcharge.error after one-house mount = "취득가액(실지거래가액)을 입력하세요."
+stdout | __tests__/zz-mhsr-probe/vB-C50-01.probe.test.tsx > vB-C50-01 > (B) 1주택 메뉴를 ?new=1 없이 마운트해도 중과 슬롯 오류 유지
+[vB-C50 B] re-entry via cross link step = 0 | rose banners = ["취득가액(실지거래가액)을 입력하세요."]
+stdout | __tests__/zz-mhsr-probe/vB-C50-01.probe.test.tsx > vB-C50-01 > (C) 대조 — ?new=1 진입이면 reset으로 배너 없음
+[vB-C50] at ⑤: step = 4 error = "취득가액(실지거래가액)을 입력하세요." result = set
+[vB-C50] after home: push = ["/"] step = 0 result = null error = "취득가액(실지거래가액)을 입력하세요."
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C50-01.probe.test.tsx > vB-C50-01 > (B) 1주택 메뉴를 ?new=1 없이 마운트해도 중과 슬롯 오류 유지 263ms
+stdout | __tests__/zz-mhsr-probe/vB-C50-01.probe.test.tsx > vB-C50-01 > (C) 대조 — ?new=1 진입이면 reset으로 배너 없음
+[vB-C50 C] ?new=1 re-entry step = 0 error = null | rose banners = []
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C50-01.probe.test.tsx > vB-C50-01 > (C) 대조 — ?new=1 진입이면 reset으로 배너 없음 126ms
+ Test Files  1 passed (1)
+      Tests  3 passed (3)

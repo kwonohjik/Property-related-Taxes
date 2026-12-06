@@ -1,0 +1,292 @@
+
+===== V0 분양권 없음 · 배우자 쪽 강남 예 =====
+{
+  "status": 200,
+  "bodyHousesSpouse": [
+    "selling:-",
+    "s2:-",
+    "sp:yes"
+  ],
+  "validationErrors": [],
+  "spouseQuestionShown": true,
+  "spouseUnansweredIdx": [],
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": true,
+  "excluded": [
+    "sp:spouse_marriage_subtraction"
+  ],
+  "addonRate": 0.1,
+  "rights": [],
+  "simWith": 297110000,
+  "simWithout": 194323800,
+  "simStatus": "computed",
+  "warnHits": [],
+  "notices": []
+}
+
+===== V1 혼인 뒤 2020-07-01 분양권(2021 전) · 강남 예 =====
+{
+  "status": 200,
+  "bodyPresaleRights": [
+    {
+      "id": "r1",
+      "type": "presale_right",
+      "acquisitionDate": "2020-07-01",
+      "region": "capital",
+      "rightValue": 450000000,
+      "regionCode": "4111710100"
+    }
+  ],
+  "bodyHousesSpouse": [
+    "selling:-",
+    "s2:-",
+    "sp:yes"
+  ],
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "spouseUnansweredIdx": [],
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "surchargeApplicable": true,
+  "excluded": [],
+  "addonRate": 0.2,
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "presale_before_start",
+      "spouseSubtracted": false
+    }
+  ],
+  "simWith": 361735000,
+  "simWithout": 194323800,
+  "simStatus": "computed",
+  "warnHits": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "notices": []
+}
+
+===== V1b V1과 같고 강남 미응답 =====
+{
+  "status": 200,
+  "bodyPresaleRights": [
+    {
+      "id": "r1",
+      "type": "presale_right",
+      "acquisitionDate": "2020-07-01",
+      "region": "capital",
+      "rightValue": 450000000,
+      "regionCode": "4111710100"
+    }
+  ],
+  "bodyHousesSpouse": [
+    "selling:-",
+    "s2:-",
+    "sp:-"
+  ],
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "spouseUnansweredIdx": [],
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "surchargeApplicable": true,
+  "excluded": [],
+  "addonRate": 0.2,
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "presale_before_start",
+      "spouseSubtracted": false
+    }
+  ],
+  "simWith": 361735000,
+  "simWithout": 194323800,
+  "simStatus": "computed",
+  "warnHits": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "notices": []
+}
+
+===== V1c V1과 같고 강남 모름 =====
+{
+  "status": 200,
+  "bodyPresaleRights": [
+    {
+      "id": "r1",
+      "type": "presale_right",
+      "acquisitionDate": "2020-07-01",
+      "region": "capital",
+      "rightValue": 450000000,
+      "regionCode": "4111710100"
+    }
+  ],
+  "bodyHousesSpouse": [
+    "selling:-",
+    "s2:-",
+    "sp:unknown"
+  ],
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "spouseUnansweredIdx": [],
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "surchargeApplicable": true,
+  "excluded": [],
+  "addonRate": 0.2,
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "presale_before_start",
+      "spouseSubtracted": false
+    }
+  ],
+  "simWith": 361735000,
+  "simWithout": 194323800,
+  "simStatus": "computed",
+  "warnHits": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "notices": []
+}
+
+===== V2 분양권을 혼인 전 2018-05-01 취득 · 강남 예 =====
+{
+  "status": 200,
+  "bodyPresaleRights": [
+    {
+      "id": "r1",
+      "type": "presale_right",
+      "acquisitionDate": "2018-05-01",
+      "region": "capital",
+      "rightValue": 450000000,
+      "regionCode": "4111710100"
+    }
+  ],
+  "bodyHousesSpouse": [
+    "selling:-",
+    "s2:-",
+    "sp:yes"
+  ],
+  "validationErrors": [],
+  "spouseQuestionShown": true,
+  "spouseUnansweredIdx": [],
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": true,
+  "excluded": [
+    "sp:spouse_marriage_subtraction"
+  ],
+  "addonRate": 0.1,
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "presale_before_start",
+      "spouseSubtracted": false
+    }
+  ],
+  "simWith": 297110000,
+  "simWithout": 194323800,
+  "simStatus": "computed",
+  "warnHits": [],
+  "notices": []
+}
+
+===== V3 혼인 뒤 2021-02-01 분양권(산입) · 강남 예 — §167의4⑤ 단서 =====
+{
+  "status": 200,
+  "bodyPresaleRights": [
+    {
+      "id": "r1",
+      "type": "presale_right",
+      "acquisitionDate": "2021-02-01",
+      "region": "capital",
+      "rightValue": 450000000,
+      "regionCode": "4111710100"
+    }
+  ],
+  "bodyHousesSpouse": [
+    "selling:-",
+    "s2:-",
+    "sp:yes"
+  ],
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "spouseUnansweredIdx": [],
+  "effectiveHouseCount": 4,
+  "surchargeType": "multi_house_3plus",
+  "surchargeApplicable": true,
+  "excluded": [],
+  "addonRate": 0.2,
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "counted",
+      "spouseSubtracted": false
+    }
+  ],
+  "simWith": 361735000,
+  "simWithout": 194323800,
+  "simStatus": "computed",
+  "warnHits": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "notices": []
+}
+
+===== V4 혼인 뒤 2020-07-01 조합원입주권(산입) · 강남 예 — §167의4⑤ 단서 =====
+{
+  "status": 200,
+  "bodyPresaleRights": [
+    {
+      "id": "r1",
+      "type": "redevelopment_right",
+      "acquisitionDate": "2020-07-01",
+      "region": "capital",
+      "rightValue": 450000000,
+      "regionCode": "4111710100"
+    }
+  ],
+  "bodyHousesSpouse": [
+    "selling:-",
+    "s2:-",
+    "sp:yes"
+  ],
+  "validationErrors": [
+    "presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요."
+  ],
+  "spouseQuestionShown": false,
+  "spouseUnansweredIdx": [],
+  "effectiveHouseCount": 4,
+  "surchargeType": "multi_house_3plus",
+  "surchargeApplicable": true,
+  "excluded": [],
+  "addonRate": 0.2,
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "redevelopment_right",
+      "countReason": "counted",
+      "spouseSubtracted": false
+    }
+  ],
+  "simWith": 361735000,
+  "simWithout": 194323800,
+  "simStatus": "computed",
+  "warnHits": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "notices": []
+}
+
+===== ENGINE direct (determineMultiHouseSurcharge · mock rules) =====
+acq=null → count=2 type=multi_house_2 applicable=true excluded=["sp:spouse_marriage_subtraction"]
+acq=2018-05-01 → count=2 type=multi_house_2 applicable=true excluded=["sp:spouse_marriage_subtraction"]
+acq=2020-07-01 → count=3 type=multi_house_3plus applicable=true excluded=[]
+acq=2021-02-01 → count=4 type=multi_house_3plus applicable=true excluded=[]

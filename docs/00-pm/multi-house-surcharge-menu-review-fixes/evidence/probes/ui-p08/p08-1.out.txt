@@ -1,0 +1,14 @@
+BEFORE errs [] status 200 count 2 type multi_house_2 excl ["h2:spouse_marriage_subtraction"]
+cleared ["배우자 보유·합가 사실","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+AFTER rows [{"id":"h1","own":false,"mo":"seller_side"},{"id":"h2","own":false}]
+AFTER errs ["contractTotalPrice","residencePeriods","rentalHousingException.phrp154_10Answer","houses.1.mergeOrigin"]
+A(stale, h2 counterpart) errs ["rentalHousingException.phrp154_10Answer"] status 200 count 3 type multi_house_3plus excl []
+B(correct spouse view) errs ["rentalHousingException.phrp154_10Answer"] status 200 count 1 type none excl ["h1:spouse_marriage_subtraction","h2:spouse_marriage_subtraction"]
+residence keys ["residenceInputMode","residencePeriods","residencePeriodMonthsAsset"] phrp null
+BEFORE errs [] status 200 count 2 type multi_house_2 excl ["h2:spouse_marriage_subtraction"]
+cleared ["배우자 보유·합가 사실","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+AFTER rows [{"id":"h1","own":false,"mo":"seller_side"},{"id":"h2","own":false}]
+AFTER errs ["contractTotalPrice","residencePeriods","rentalHousingException.phrp154_10Answer","houses.1.mergeOrigin"]
+A(stale, h2 counterpart) errs ["rentalHousingException.phrp154_10Answer"] status 200 count 3 type multi_house_3plus excl []
+B(correct spouse view) errs ["rentalHousingException.phrp154_10Answer"] status 200 count 1 type none excl ["h1:spouse_marriage_subtraction","h2:spouse_marriage_subtraction"]
+residence keys ["residenceInputMode","residencePeriods","residencePeriodMonthsAsset"] phrp null

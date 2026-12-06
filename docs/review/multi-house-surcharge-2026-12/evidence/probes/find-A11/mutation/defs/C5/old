@@ -1,0 +1,1 @@
+  const b = calculateTransferTax({ ...input, forceNoMultiHouseSurcharge: true }, rates);

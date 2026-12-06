@@ -1,0 +1,20 @@
+[e] 다목 계약 2026-05-09: type=multi_house_2 applicable=true suspended=false basis=- warnings=[]
+[e] 나목 계약 2026-05-09: type=multi_house_2 applicable=true suspended=false basis=- warnings=[]
+[e] 나목 계약 2026-06-01: type=multi_house_2 applicable=true suspended=false basis=- warnings=[]
+[e] 나목 계약 2026-09-10: type=multi_house_2 applicable=true suspended=false basis=- warnings=[]
+[f] 2026-09-01 다목 계약 2026-05-08: type=multi_house_2 applicable=false suspended=true basis=da warnings=[]
+[g] 2026-09-01 강남+서초 서초 행 stage=surcharged sens=["S1","S2","S3"] · 강남+구리 구리 행 stage=surcharged sens=["S1","S2"]
+[g] 2026-09-09 강남+서초 서초 행 stage=surcharged sens=["S1","S2","S3"] · 강남+구리 구리 행 stage=surcharged sens=["S1","S2"]
+[g] 2026-09-10 강남+서초 서초 행 stage=surcharged sens=["S1","S2","S3"] · 강남+구리 구리 행 stage=surcharged sens=["S1","S2"]
+[g] 2026-09-18 강남+서초 서초 행 stage=surcharged sens=["S1","S2","S3"] · 강남+구리 구리 행 stage=surcharged sens=["S1","S2"]
+[g] 2026-11-10 강남+서초 서초 행 stage=surcharged sens=["S1","S2","S3"] · 강남+구리 구리 행 stage=surcharged sens=["S1","S2"]
+[g] 2028-01-01 강남+서초 서초 행 stage=surcharged sens=["S1","S2","S3"] · 강남+구리 구리 행 stage=surcharged sens=["S1","S2"]
+[g] 2030-06-30 강남+서초 서초 행 stage=surcharged sens=["S1","S2","S3"] · 강남+구리 구리 행 stage=surcharged sens=["S1","S2"]
+[h] 강남+서초(모두 수도권) 서초 행 stage=surcharged sens=["S1","S2","S3"]
+[h] 강남+구리(모두 수도권) 구리 행 stage=surcharged sens=["S1","S2"]
+[h] 강릉 5억(수도권 밖·양도)+서초 서초 행 stage=surcharged sens=["S1","S2","S3"] · headline 행 stage=not_regulated sens=[]
+ ✓ |node| __tests__/zz-mhsr-probe/vA-C63-03.probe.test.ts > vA-C63-03 > (e) SN-1 장면(2026-09-18 강남+서초) 서초 행에 나·다목 최선 사실을 넣어도 중과인가 11ms
+ ✓ |node| __tests__/zz-mhsr-probe/vA-C63-03.probe.test.ts > vA-C63-03 > (f) 성립 가능한 날(2026-09-01) 서초 행 — 다목 최선 사실이면 유예 1ms
+ ✓ |node| __tests__/zz-mhsr-probe/vA-C63-03.probe.test.ts > vA-C63-03 > (g) S3 날짜 상한 — 양도일만 바꿔 서초 행 민감도 3ms
+ ✓ |node| __tests__/zz-mhsr-probe/vA-C63-03.probe.test.ts > vA-C63-03 > (h) S2 — 두 주택 모두 수도권 vs 다른 주택이 수도권 밖 1ms
+      Tests  4 passed (4)

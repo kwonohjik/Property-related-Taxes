@@ -1,0 +1,22 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:19366) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vB-C51-01.probe.test.tsx > vB-C51-01 > 자세히 보기 → 착지 → 판정 결과 한 번 클릭
+[C51] 중과 결과 단계 = 3 | 요약 배지 = 과세 | 자세히 보기 href = /calc/one-house-exemption | 헤더 링크 href = /calc/one-house-exemption | 같은 href = true
+[C51] 중과 판정 뒤 1주택 store step = 0 | 1주택 result null = true
+
+stdout | __tests__/zz-mhsr-probe/vB-C51-01.probe.test.tsx > vB-C51-01 > 자세히 보기 → 착지 → 판정 결과 한 번 클릭
+[C51] 착지: 1주택 store step = 0 | aria-current = 세대 단계로 이동 | 착지 직후 1주택 판정 호출 수 = 0
+
+stdout | __tests__/zz-mhsr-probe/vB-C51-01.probe.test.tsx > vB-C51-01 > 자세히 보기 → 착지 → 판정 결과 한 번 클릭
+[C51] 「판정 결과」 1회 클릭 뒤 step = 3 | 1주택 판정 호출 수 = 1 | error = null | 1주택 결과 배지 = 과세
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C51-01.probe.test.tsx > vB-C51-01 > 자세히 보기 → 착지 → 판정 결과 한 번 클릭 315ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  16:13:50
+   Duration  5.63s (transform 3.42s, setup 37ms, import 4.87s, tests 316ms, environment 299ms)
+

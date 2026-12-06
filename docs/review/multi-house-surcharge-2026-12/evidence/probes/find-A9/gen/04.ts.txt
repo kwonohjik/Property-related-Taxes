@@ -1,0 +1,47 @@
+describe("A9-04 상속 주택 피상속인 세대 3상태 전환", () => {
+  const inh = { acquisitionOrigin: "general" as const, isInherited: true, inheritedDate: "2023-01-01", acquisitionDate: "2023-01-01", isRankingDisqualifiedInheritedHouse: false };
+  it("(a) 행 「모름」 → 양도 주택", async () => {
+    const f0 = form([row("h2", { ...inh, decedentHouseholdUnknown: true })]);
+    log("[04a] pre errors", JSON.stringify(errs(f0)));
+    const d0 = await judge(f0);
+    log("[04a] pre table row h2 (모름)", JSON.stringify(sum(rowOf(d0, "h2"))));
+    const sw = swapAndRefill(f0, "h2");
+    const cleared = sw.cleared;
+    const f1 = { ...sw.f1, assets: [{ ...sw.f1.assets[0], decedentAcquisitionDate: "2005-01-01" }] } as OneHouseJudgmentFormData; // ⑧이 요구 → 사용자가 입력
+    log("[04a] cleared", JSON.stringify(cleared));
+    log("[04a] post asset cause/same", f1.assets[0].acquisitionCause, f1.assets[0].decedentSameHouseholdBeforeInheritance);
+    log("[04a] post errors", JSON.stringify(errs(f1)));
+    const d1 = await judge(f1);
+    log("[04a] post headline (was h2)", JSON.stringify(sum(rowOf(d1, "selling"))), "warnings", JSON.stringify(d1.headline.result.warnings));
+    log("[04a] post exemption pending", JSON.stringify((d1.exemption?.judgment?.pending ?? []).map((p: { id?: string; title?: string }) => p.id ?? p.title)));
+  });
+  it("(b) 양도 주택 상속(별도세대 = 토글 OFF) → 행", async () => {
+    const f0 = form([row("h2", {})], {}, { acquisitionCause: "inheritance", acquisitionDate: "2023-01-01", landAcquisitionDate: "2023-01-01", inheritanceDate: "2023-01-01", decedentAcquisitionDate: "2005-01-01", decedentSameHouseholdBeforeInheritance: false });
+    log("[04b] pre errors", JSON.stringify(errs(f0)));
+    const d0 = await judge(f0);
+    log("[04b] pre headline (A 상속)", JSON.stringify(sum(rowOf(d0, "selling"))));
+    log("[04b] pre table row h2", JSON.stringify(sum(rowOf(d0, "h2"))));
+    const { f1, cleared } = swapAndRefill(f0, "h2");
+    const r = f1.houses[0];
+    log("[04b] cleared", JSON.stringify(cleared));
+    log("[04b] post row(old A) household", JSON.stringify({ same: r.decedentSameHouseholdAtInheritance, sep: r.decedentHouseholdSeparate, unk: r.decedentHouseholdUnknown }));
+    log("[04b] post errors", JSON.stringify(errs(f1)));
+    const d1 = await judge(f1);
+    log("[04b] post table row (old A)", JSON.stringify(sum(rowOf(d1, "h2"))));
+    log("[04b] post headline (old h2)", JSON.stringify(sum(rowOf(d1, "selling"))));
+    log("[04b] post exemption isExempt", JSON.stringify(d1.exemption?.judgment?.isExempt));
+    log("[04b] post exemption undetermined", JSON.stringify(d1.exemption?.judgment?.undetermined ?? null).slice(0, 600));
+    log("[04b] post exemption pending", JSON.stringify(d1.exemption?.judgment?.pending ?? null).slice(0, 600));
+    log("[04b] post headline warnings", JSON.stringify(d1.headline.result.warnings));
+    log("[04b] pre exemption isExempt", JSON.stringify(d0.exemption?.judgment?.isExempt));
+    log("[04b] post exemption.judgment keys", JSON.stringify(Object.keys(d1.exemption?.judgment ?? {})));
+    const txt = JSON.stringify(d1);
+    const hits = [...txt.matchAll(/[^"]{0,80}피상속인[^"]{0,120}/g)].map((m) => m[0]);
+    log("[04b] post response 피상속인 mentions", JSON.stringify(hits.slice(0, 8)));
+    const hits2 = [...txt.matchAll(/[^"]{0,60}확인 필요[^"]{0,80}/g)].map((m) => m[0]);
+    log("[04b] post response 확인 필요 mentions", JSON.stringify(hits2.slice(0, 8)));
+    const f1c = { ...f1, houses: [{ ...r, decedentHouseholdSeparate: true }] } as OneHouseJudgmentFormData;
+    const d1c = await judge(f1c);
+    log("[04b] control: 행에 별도세대 답", JSON.stringify(sum(rowOf(d1c, "h2"))), "exempt", JSON.stringify(d1c.exemption?.judgment?.isExempt));
+  });
+});

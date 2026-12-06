@@ -1,0 +1,60 @@
+[A-table] ⑧errors [] spouseQuestionOpen true
+[A-table] status 200 null
+[A-table] headline count 2 type multi_house_2 stage surcharged excluded ["h2:spouse_marriage_subtraction"]
+[A-table] row selling basis=headline ③=null ⑤type=multi_house_2 applicable=true count=2 stage=surcharged
+[A-table]   rowExcluded=["h2:spouse_marriage_subtraction"]
+[A-table]   sensitivity=[]
+[A-table]   warnings(배우자|양도자)=[]
+[A-table] row h1 basis=simplified ③=null ⑤type=multi_house_2 applicable=true count=2 stage=surcharged
+[A-table]   rowExcluded=["h2:spouse_marriage_subtraction"]
+[A-table]   sensitivity=[{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+[A-table]   warnings(배우자|양도자)=[]
+[A-table] row h2 basis=simplified ③="spouse_marriage_subtraction" ⑤type=multi_house_3plus applicable=true count=3 stage=surcharged
+[A-table]   rowExcluded=[]
+[A-table]   sensitivity=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+[A-table]   warnings(배우자|양도자)=["3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"]
+[A-spouse-precise] ⑧errors [] spouseQuestionOpen true
+[A-spouse-precise] status 200 null
+[A-spouse-precise] headline count 1 type none stage one_house_or_less excluded ["old:spouse_marriage_subtraction","h1:spouse_marriage_subtraction"]
+[A-spouse-precise] row selling basis=headline ③=null ⑤type=none applicable=false count=1 stage=one_house_or_less
+[A-spouse-precise]   rowExcluded=["old:spouse_marriage_subtraction","h1:spouse_marriage_subtraction"]
+[A-spouse-precise]   sensitivity=[]
+[A-spouse-precise]   warnings(배우자|양도자)=[]
+[A-spouse-precise] row old basis=simplified ③="spouse_marriage_subtraction" ⑤type=multi_house_2 applicable=true count=2 stage=surcharged
+[A-spouse-precise]   rowExcluded=["h1:spouse_marriage_subtraction"]
+[A-spouse-precise]   sensitivity=[{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+[A-spouse-precise]   warnings(배우자|양도자)=[]
+[A-spouse-precise] row h1 basis=simplified ③="spouse_marriage_subtraction" ⑤type=multi_house_2 applicable=true count=2 stage=surcharged
+[A-spouse-precise]   rowExcluded=["old:spouse_marriage_subtraction"]
+[A-spouse-precise]   sensitivity=[{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+[A-spouse-precise]   warnings(배우자|양도자)=[]
+[B-table] ⑧errors [] spouseQuestionOpen true
+[B-table] status 200 null
+[B-table] headline count 2 type multi_house_2 stage surcharged excluded ["h2:spouse_marriage_subtraction"]
+[B-table] row selling basis=headline ③=null ⑤type=multi_house_2 applicable=true count=2 stage=surcharged
+[B-table]   rowExcluded=["h2:spouse_marriage_subtraction"]
+[B-table]   sensitivity=[]
+[B-table]   warnings(배우자|양도자)=[]
+[B-table] row h1 basis=simplified ③=null ⑤type=multi_house_2 applicable=true count=2 stage=surcharged
+[B-table]   rowExcluded=["h2:spouse_marriage_subtraction"]
+[B-table]   sensitivity=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S3","message":"2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+[B-table]   warnings(배우자|양도자)=[]
+[B-table] row h2 basis=simplified ③="spouse_marriage_subtraction" ⑤type=multi_house_3plus applicable=true count=3 stage=surcharged
+[B-table]   rowExcluded=[]
+[B-table]   sensitivity=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S3","message":"2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+[B-table]   warnings(배우자|양도자)=["3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"]
+[B-spouse-precise] ⑧errors [] spouseQuestionOpen true
+[B-spouse-precise] status 200 null
+[B-spouse-precise] headline count 1 type none stage one_house_or_less excluded ["old:spouse_marriage_subtraction","h1:spouse_marriage_subtraction"]
+[B-spouse-precise] row selling basis=headline ③=null ⑤type=none applicable=false count=1 stage=one_house_or_less
+[B-spouse-precise]   rowExcluded=["old:spouse_marriage_subtraction","h1:spouse_marriage_subtraction"]
+[B-spouse-precise]   sensitivity=[]
+[B-spouse-precise]   warnings(배우자|양도자)=[]
+[B-spouse-precise] row old basis=simplified ③="spouse_marriage_subtraction" ⑤type=multi_house_2 applicable=true count=2 stage=surcharged
+[B-spouse-precise]   rowExcluded=["h1:spouse_marriage_subtraction"]
+[B-spouse-precise]   sensitivity=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S3","message":"2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+[B-spouse-precise]   warnings(배우자|양도자)=[]
+[B-spouse-precise] row h1 basis=simplified ③="spouse_marriage_subtraction" ⑤type=multi_house_2 applicable=true count=2 stage=surcharged
+[B-spouse-precise]   rowExcluded=["old:spouse_marriage_subtraction"]
+[B-spouse-precise]   sensitivity=[{"id":"S1","message":"이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S2","message":"수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"},{"id":"S3","message":"2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"}]
+[B-spouse-precise]   warnings(배우자|양도자)=[]

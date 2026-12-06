@@ -1,0 +1,20 @@
+### engineInput.presaleRights ids
+[]
+### engineInput.sameDayAcquiredPresaleRights ids
+[
+ "r1"
+]
+### calc base
+{
+ "type": "multi_house_2",
+ "count": 2,
+ "totalTax": 573155000
+}
+### calc held(반사실)
+{
+ "type": "multi_house_3plus",
+ "count": 3,
+ "totalTax": 671880000
+}
+### 계산기 withSameDayRightWarning — 경고 포함?
+true

@@ -1,0 +1,68 @@
+
+### 1 housing sale — question gate
+{
+ "questionApplies": true,
+ "roles": [
+  [
+   "gnm",
+   "other"
+  ],
+  [
+   "sc1",
+   "spouse_side"
+  ],
+  [
+   "sc2",
+   "spouse_side"
+  ]
+ ]
+}
+
+### 2 housing sale answered — response
+{
+ "status": 200,
+ "errors": [],
+ "headlineCount": 2
+}
+
+### 3 switched to right sale — response
+{
+ "status": 200,
+ "questionAppliesAfter": false,
+ "errors": [],
+ "rowsSpouseAnswers": [
+  [
+   "gnm",
+   null
+  ],
+  [
+   "sc1",
+   "yes"
+  ],
+  [
+   "sc2",
+   "yes"
+  ]
+ ],
+ "scope": {
+  "supported": false,
+  "reason": "non_housing_sale"
+ },
+ "rows": [
+  [
+   "gnm",
+   2,
+   "none"
+  ],
+  [
+   "sc1",
+   3,
+   "multi_house_3plus"
+  ],
+  [
+   "sc2",
+   3,
+   "multi_house_3plus"
+  ]
+ ]
+}

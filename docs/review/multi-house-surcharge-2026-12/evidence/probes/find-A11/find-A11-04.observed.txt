@@ -1,0 +1,5 @@
+label 2주택 중과
+tone-class rose-200
+rate-line 기본세율 — 2009.3.16.~2012.12.31. 취득 주택이라 세율을 더하지 않습니다 | lthd 적용하지 않습니다(소득세법 §95② — 중과 대상 주택)
+narrative conclusion verdict 2주택 중과 대상 — 세율 가산 없음
+row selling ifSold 2주택 중과

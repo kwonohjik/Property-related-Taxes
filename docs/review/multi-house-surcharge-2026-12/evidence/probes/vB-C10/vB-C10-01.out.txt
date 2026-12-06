@@ -1,0 +1,1 @@
+Test Files 1 passed / Tests 4 passed (vitest v4.1.4, 2026-12-06 15:31)

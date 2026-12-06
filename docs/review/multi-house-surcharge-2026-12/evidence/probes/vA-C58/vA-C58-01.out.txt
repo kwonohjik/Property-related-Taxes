@@ -1,0 +1,7 @@
+counted-selling: cellHTML=<span aria-label="산입" class="text-emerald-700 dark:text-emerald-400">○</span> | cellRole=cell cellName="산입" | spanRole=null spanName="산입"
+regulated-selling: cellHTML=<span aria-label="조정대상지역" class="text-emerald-700 dark:text-emerald-400">○</span> | cellRole=cell cellName="조정대상지역" | spanRole=null spanName="조정대상지역"
+counted-h1: cellHTML=<span aria-label="산입" class="text-emerald-700 dark:text-emerald-400">○</span> | cellRole=cell cellName="산입" | spanRole=null spanName="산입"
+regulated-h1: cellHTML=<span aria-label="조정대상지역" class="text-emerald-700 dark:text-emerald-400">○</span> | cellRole=cell cellName="조정대상지역" | spanRole=null spanName="조정대상지역"
+counted-h2: cellHTML=<span aria-label="불산입" class="text-rose-700 dark:text-rose-400">×</span> 지방 공시가 3억 이하 | cellRole=cell cellName="불산입 지방 공시가 3억 이하" | spanRole=null spanName="불산입"
+regulated-h2: cellHTML=<span aria-label="조정대상지역 아님" class="text-rose-700 dark:text-rose-400">×</span> | cellRole=cell cellName="조정대상지역 아님" | spanRole=null spanName="조정대상지역 아님"
+counted-r1: <span aria-label="산입" class="text-emerald-700 dark:text-emerald-400">○</span>

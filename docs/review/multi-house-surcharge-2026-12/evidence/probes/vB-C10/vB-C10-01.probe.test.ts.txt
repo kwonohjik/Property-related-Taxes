@@ -1,0 +1,118 @@
+/**
+ * probe vB-C10-01 — ⑤ 세부담 시뮬레이션이 판정 메뉴 공동명의 지분(Q-24 · PR-20b)을 반영하는가.
+ * 같은 폼 → (a) 중과 판정 route + simulation  /  (b) 핸드오프(toTransferFormPatch) + 취득가액·필요경비 → 계산기 route.
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { runCalc } from "../calc/_one-house-pr3a-calc-route";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { surchargeSimulationUnsupportedReason } from "@/lib/calc/surcharge-simulation-input";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "evidence/probes/vB-C10/vB-C10-01.obs.jsonl";
+writeFileSync(OUT, "");
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(new Map());
+});
+
+const GANGNAM = "1168010100";
+
+function form(asset: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "sim", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: "2021-06-01",
+      contractTotalPrice: "1000000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000", ...asset },
+      houses: [1, 2].map((i) => ({ id: `h${i}`, regionCode: GANGNAM, officialPrice: "500000000", acquisitionDate: "2015-01-01" })),
+    },
+  } as unknown as RulingCase);
+}
+
+async function sim(f: OneHouseJudgmentFormData, simulation: { acquisitionPrice: number; expenses: number }) {
+  const body = { ...buildMultiHouseSurchargeApiBody(f), simulation };
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const p = body.property as Record<string, unknown>;
+  const shareKeys = Object.keys(p).filter((k) => /owner|share|ratio|totalProperty/i.test(k));
+  return { status: res.status, data: json.data, err: json.error, bodyTransferPrice: p.transferPrice, shareKeys };
+}
+
+async function calc(f: OneHouseJudgmentFormData, acq: string, exp: string) {
+  const patch = toTransferFormPatch(f, undefined, undefined, "surcharge");
+  const tf = { ...createDefaultTransferFormData(), ...patch } as ReturnType<typeof createDefaultTransferFormData>;
+  tf.assets = tf.assets.map((a, i) => (i === 0 ? { ...a, fixedAcquisitionPrice: acq, directExpenses: exp } : a));
+  return runCalc(tf);
+}
+
+const pick = (s: Record<string, unknown> | undefined) =>
+  s && { transferGain: s.transferGain, taxBase: s.taxBase, appliedRate: s.appliedRate, surchargeRate: s.surchargeRate, calc: s.calculatedTax, local: s.localIncomeTax, total: s.totalTax, isExempt: s.isExempt };
+
+async function run(label: string, f: OneHouseJudgmentFormData, simAcq: number, simExp: number, calcAcq = 500_000_000, calcExp = 10_000_000) {
+  const ve = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}:${e.message}`);
+  const s = await sim(f, { acquisitionPrice: simAcq, expenses: simExp });
+  const c = await calc(f, String(calcAcq), String(calcExp));
+  const out = {
+    label,
+    asset0Share: { remainder: f.assets[0].ownershipRemainderThirdParty, n: f.assets[0].ownershipNumerator, d: f.assets[0].ownershipDenominator },
+    judgmentVE: ve,
+    simUnsupportedReason: surchargeSimulationUnsupportedReason(f),
+    simStatus: s.status,
+    simErr: s.err,
+    simBodyTransferPrice: s.bodyTransferPrice,
+    simBodyShareKeys: s.shareKeys,
+    headlineType: s.data?.headline?.result?.surchargeType,
+    simA: pick(s.data?.simulation?.withSurcharge),
+    simB: pick(s.data?.simulation?.withoutSurcharge),
+    diff: s.data?.simulation?.difference,
+    calcStatus: c.status,
+    calcErr: c.err,
+    calcIssueErrors: c.issues.filter((i: string) => !i.startsWith("5:")).slice(0, 8),
+    calc: pick(c.r),
+    calcBody: {
+      transferPrice: c.body?.transferPrice,
+      acquisitionPrice: c.body?.acquisitionPrice,
+      expenses: c.body?.expenses,
+      totalPropertyTransferPrice: c.body?.totalPropertyTransferPrice,
+    },
+    simAminusCalc: (s.data?.simulation?.withSurcharge?.totalTax ?? NaN) - (c.r?.totalTax ?? NaN),
+  };
+  appendFileSync(OUT, JSON.stringify(out) + "\n");
+}
+
+const SHARE50 = { ownershipRemainderThirdParty: "yes", ownershipNumerator: "50", ownershipDenominator: "100" };
+
+describe("vB-C10-01", () => {
+  it("S0 대조군 — 단독 소유", async () => {
+    await run("S0-sole", form(), 500_000_000, 10_000_000);
+  });
+  it("S1 공동명의 50% — ⑤에 주택 전체 취득가액 입력", async () => {
+    await run("S1-share50-wholeAcq", form(SHARE50), 500_000_000, 10_000_000);
+  });
+  it("S2 공동명의 50% — ⑤에 본인 몫 취득가액·경비 입력(사용자가 본인 몫으로 읽은 경우)", async () => {
+    await run("S2-share50-ownAcq", form(SHARE50), 250_000_000, 5_000_000);
+  });
+  it("S3 공동명의 30%", async () => {
+    await run("S3-share30", form({ ...SHARE50, ownershipNumerator: "30" }), 500_000_000, 10_000_000);
+  });
+});

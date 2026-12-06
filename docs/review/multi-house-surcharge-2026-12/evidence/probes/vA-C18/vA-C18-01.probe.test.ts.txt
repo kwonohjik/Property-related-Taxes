@@ -1,0 +1,65 @@
+import { it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { isCapitalAreaHouse } from "@/lib/tax-engine/multi-house-surcharge-12ho";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const C = {
+  GANGNAM: "1168010100", SEOCHO: "1165010100", HAEUNDAE: "2635010100", BUNDANG: "4113510100", SUSEONG: "2726010100",
+};
+type Row = { id?: string; regionCode?: string; officialPrice: string; acquisitionDate?: string; region?: string; [k: string]: unknown };
+function form(td: string, selling: { regionCode: string; price: string }, houses: Row[], top: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  const c = {
+    id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: td, contractTotalPrice: "500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: selling.regionCode, standardPriceAtTransfer: selling.price },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body),
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  return { status: res.status, json, body };
+}
+const lines: string[] = [];
+const log = (s: string) => { lines.push(s); console.log(s); };
+
+async function run(label: string, f: OneHouseJudgmentFormData) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error");
+  const r = await judge(f);
+  log(`== ${label} | ⑧ errors=${errs.length} ${errs.map((e) => e.field).join(",")} | status=${r.status}`);
+  if (r.status !== 200) { log(JSON.stringify(r.json).slice(0, 400)); return; }
+  const d = r.json.data;
+  log(`  headline: type=${d.headline?.result?.surchargeType} applicable=${d.headline?.result?.surchargeApplicable} suspended=${d.headline?.result?.isSurchargeSuspended} eff=${d.headline?.result?.effectiveHouseCount}`);
+  for (const row of d.rows?.houses ?? []) {
+    log(`  row ${row.houseId} basis=${row.basis} stage=${row.stage} type=${row.result.surchargeType} applicable=${row.result.surchargeApplicable} regionCodeMissing=${row.regionCodeMissing} sens=[${row.sensitivity.map((s: { id: string }) => s.id).join(",")}]`);
+    for (const s of row.sensitivity) if (s.id === "S2") log(`    S2 msg: ${s.message}`);
+  }
+  // 사용자 ⑧ 행 표지 여부
+  const uoc = (r.body as { houses?: Array<{ id: string; isUnavoidableOutsideCapital?: boolean }> }).houses?.filter((h) => h.isUnavoidableOutsideCapital) ?? [];
+  log(`  body houses with isUnavoidableOutsideCapital: ${uoc.map((h) => h.id).join(",") || "(none)"}`);
+}
+
+it("vA-C18-01", async () => {
+  log(`isCapitalAreaHouse GANGNAM=${isCapitalAreaHouse({ regionCode: C.GANGNAM, region: "capital" })} SEOCHO=${isCapitalAreaHouse({ regionCode: C.SEOCHO, region: "capital" })} BUNDANG=${isCapitalAreaHouse({ regionCode: C.BUNDANG, region: "capital" })} HAEUNDAE=${isCapitalAreaHouse({ regionCode: C.HAEUNDAE, region: "capital" })}`);
+  for (const td of ["2021-06-01", "2024-03-01", "2026-06-01", "2026-09-18"]) {
+    await run(`${td} 강남(양도)+서초(h2)`, form(td, { regionCode: C.GANGNAM, price: "900000000" }, [{ id: "h2", regionCode: C.SEOCHO, officialPrice: "800000000" }]));
+  }
+  await run(`2021-06-01 강남(양도)+분당(h2)`, form("2021-06-01", { regionCode: C.GANGNAM, price: "900000000" }, [{ id: "h2", regionCode: C.BUNDANG, officialPrice: "800000000" }]));
+  await run(`2021-06-01 강남(양도)+해운대(h2) — 대조(수도권 밖)`, form("2021-06-01", { regionCode: C.GANGNAM, price: "900000000" }, [{ id: "h2", regionCode: C.HAEUNDAE, officialPrice: "800000000" }]));
+  await run(`2026-09-18 강남(양도)+서초(h2)+분당(h3) — 3주택 대조`, form("2026-09-18", { regionCode: C.GANGNAM, price: "900000000" }, [{ id: "h2", regionCode: C.SEOCHO, officialPrice: "800000000" }, { id: "h3", regionCode: C.BUNDANG, officialPrice: "800000000" }]));
+  const fs = await import("node:fs");
+  fs.writeFileSync("evidence/probes/vA-C18/vA-C18-01.observed.txt", lines.join("\n") + "\n");
+}, 120_000);

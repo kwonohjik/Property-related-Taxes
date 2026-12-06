@@ -1,0 +1,15 @@
+RESULT {
+  "zodKeepsShareAcquisitionDate": false,
+  "menuHeadline": {
+    "surchargeType": "multi_house_3plus",
+    "suspended": true,
+    "stage": "suspended",
+    "warnings": [],
+    "notices": []
+  },
+  "engineAxisBLaterShare": {
+    "surchargeType": "multi_house_3plus",
+    "suspended": false,
+    "stage": "surcharged"
+  }
+}

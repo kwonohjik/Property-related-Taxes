@@ -1,0 +1,22 @@
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+const LOG = "/tmp/p08-3.txt";
+const log = (...a: unknown[]) => appendFileSync(LOG, a.map(String).join(" ") + "\n");
+const errs = (f: OneHouseJudgmentFormData) => validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}`);
+describe("P08-3", () => {
+  it("reset prototype -> ⑧", () => {
+    const f = buildCaseForm({ id: "p", form: { contractTotalPrice: "1000000000", isOneHousehold: true, transferDate: "2021-06-01", marriageDate: "2020-01-01",
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", standardPriceAtTransfer: "500000000", regionCode: "1168010100" },
+      houses: [{ id: "h1", acquisitionDate: "2015-01-01", officialPrice: "500000000", regionCode: "1165010100", mergeOrigin: "seller_side" },
+        { id: "h2", acquisitionDate: "2015-01-01", officialPrice: "500000000", regionCode: "1168010100", isSpouseOwned: true, spouseHeldAtTransfer: "yes", mergeOrigin: "counterpart_side" }] } } as unknown as RulingCase);
+    const n = swapSellingHouse(f, "h2").form;
+    const reset = { ...n, contractTotalPrice: f.contractTotalPrice, assets: [{ ...n.assets[0], ...Object.fromEntries(Object.entries(f.assets[0]).filter(([k]) => k.startsWith("residence"))) }],
+      houses: n.houses.map((h) => ({ ...h, mergeOrigin: undefined, spouseHeldAtTransfer: undefined, isSpouseOwned: false })) } as OneHouseJudgmentFormData;
+    log("after reset errs", JSON.stringify(errs(reset)));
+    log("keys of swap result form shallow-spreads rights", JSON.stringify(Object.keys(n.presaleRights ?? [])));
+  });
+});

@@ -1,0 +1,24 @@
+[04a] pre errors []
+[04a] pre table row h2 (모름) {"basis":"simplified","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":["S1","S2","S3"]}
+[04a] cleared ["상속 주택 세부(공동상속·피상속인 세대 등 1세대1주택 판정 칸)","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[04a] post asset cause/same inheritance false
+[04a] post errors []
+[04a] post headline (was h2) {"basis":"headline","type":"none","count":2,"reasons":["inherited_house_5years"],"stage":"excluded","sens":[]} warnings []
+[04a] post exemption pending []
+[04b] pre errors []
+[04b] pre headline (A 상속) {"basis":"headline","type":"none","count":2,"reasons":["inherited_house_5years"],"stage":"excluded","sens":[]}
+[04b] pre table row h2 {"basis":"simplified","type":"none","count":2,"reasons":["only_general_two_house"],"stage":"excluded","sens":[]}
+[04b] cleared ["거주기간","상속 취득 세부(피상속인 취득일 등)","양도 주택의 그 밖의 입력","예상 양도가액"]
+[04b] post row(old A) household {"same":false}
+[04b] post errors []
+[04b] post table row (old A) {"basis":"simplified","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":["S1","S2","S3"]}
+[04b] post headline (old h2) {"basis":"headline","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":[]}
+[04b] post exemption isExempt false
+[04b] post exemption undetermined []
+[04b] post exemption pending []
+[04b] post headline warnings []
+[04b] pre exemption isExempt false
+[04b] post exemption.judgment keys ["isExempt","isPartialExempt","article89Clause2","appliedExceptions","pending","undetermined","unmetExceptions","requirementReview","legalBasis"]
+[04b] post response 피상속인 mentions ["상속주택 1채는 상속개시 당시 피상속인과 같은 세대였는지 모르거나 답하지 않았습니다 — 주택 수에서 빼지 않았습니다(§155② 단서). 「상속 정보」에서 별도세대·동일세대를 고르면 판정합니다.","신규 주택(2023.1.1. 상속개시)을 상속받을 때 피상속인과 같은 세대였는지 모른다고 답해(답하지 않은 경우 포함) 일시적 2주택(소득세법 시행령 §155①)을 적용하지 않았습니다 — 동일세대 안의 상속은 새로운 주택의 취득이 아니라는 해석이 있습니다(사전-2023-법규재"]
+[04b] post response 확인 필요 mentions ["득이 아니라는 해석이 있습니다(사전-2023-법규재산-0464). 별도세대였다면 결론이 달라질 수 있습니다(확인 필요)."]
+[04b] control: 행에 별도세대 답 {"basis":"simplified","type":"none","count":2,"reasons":["inherited_house_5years"],"stage":"excluded","sens":[]} exempt true

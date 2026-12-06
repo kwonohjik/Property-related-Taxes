@@ -1,0 +1,136 @@
+/**
+ * probe(vB-C63-01) — C63(A11-05) 법령 렌즈 검증.
+ * (1) SN-1 픽스처(양도일 2026-09-18 · 강남 양도 + 서초 행) 민감도 ids 재현
+ * (2) 같은 양도일에 서초(4개월 지역) 주택을 양도할 때 12의2 나·다목이 성립하는 계약일이 하나라도 있는가(전수)
+ * (3) 6개월 지역(마포) · 양도일 2026-11-18 — S3 표시 여부와 성립 계약일 전수
+ * (4) S2 — 두 주택이 모두 수도권(강남·서초)인데 S2가 붙는가
+ * (5) 구리 행 — S1·S2만
+ * (6) 4개월 지역 양도일 2026-09-09 / 09-10 경계에서 나·다목 성립 여부
+ */
+import { describe, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { judgeSurchargeRows } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { checkGracePeriodExemption } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const LOG =
+  "evidence/probes/vB-C63/vB-C63-01.observed.txt";
+writeFileSync(LOG, "");
+const log = (...a: unknown[]) => appendFileSync(LOG, a.map(String).join(" ") + "\n");
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const MAPO = "1144010100";
+const GURI = "4131010100";
+
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function input(td: Date, houses: object[], over: Partial<TransferTaxInput> = {}): TransferTaxInput {
+  return baseTransferInput({
+    transferDate: td, acquisitionDate: new Date("2015-01-01"), isOneHousehold: true, isRegulatedArea: true,
+    householdHousingCount: houses.length, residencePeriodMonths: 0,
+    houses: houses as TransferTaxInput["houses"], sellingHouseId: "selling", ...over,
+  } as Partial<TransferTaxInput>);
+}
+const ratesAt = (td: Date) => parseRatesFromMap(loadFallbackTransferRates(td));
+const headlineOf = (i: TransferTaxInput, rates: ReturnType<typeof ratesAt>) =>
+  runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!;
+
+const day = (s: string) => new Date(s);
+function* daysBetween(from: string, to: string) {
+  for (let d = new Date(from); d <= new Date(to); d = new Date(d.getTime() + 86_400_000)) yield new Date(d);
+}
+
+/** 나·다목 최대 유리 사실로 계약일을 전수 — suspended가 되는 계약일 수 */
+function scanGrace(td: Date, region: string) {
+  let da = 0, na = 0;
+  const unmetSample = new Map<string, number>();
+  for (const c of daysBetween("2025-10-01", td.toISOString().slice(0, 10))) {
+    // 다목: 허가 대상 아님 · 계약금 증빙
+    const r1 = checkGracePeriodExemption(td, { contractDate: c, isLandPermitTarget: false, depositReceiptConfirmed: true } as never, region);
+    if (r1.suspended) da++;
+    else for (const u of r1.unmet ?? []) unmetSample.set(`da:${u}`, (unmetSample.get(`da:${u}`) ?? 0) + 1);
+    // 나목: 허가 신청 2026-05-09 · 허가 받음 · 계약금 증빙
+    const r2 = checkGracePeriodExemption(td, {
+      contractDate: c, isLandPermitTarget: true, permitApplicationDate: day("2026-05-09"), permitGranted: true, depositReceiptConfirmed: true,
+    } as never, region);
+    if (r2.suspended) na++;
+    else for (const u of r2.unmet ?? []) unmetSample.set(`na:${u}`, (unmetSample.get(`na:${u}`) ?? 0) + 1);
+  }
+  return { da, na, unmet: JSON.stringify([...unmetSample]) };
+}
+
+describe("vB-C63-01", () => {
+  it("(1) SN-1 픽스처 재현 — 서초 행 민감도", () => {
+    const td = day("2026-09-18");
+    const rates = ratesAt(td);
+    const i = input(td, [house("selling", GANGNAM), house("h2", SEOCHO)]);
+    const rows = judgeSurchargeRows(i, rates, headlineOf(i, rates));
+    const s = rows.find((r) => r.houseId === "h2")!;
+    log("(1) seocho stage", s.stage, "ids", JSON.stringify(s.sensitivity.map((x) => x.id)));
+    for (const x of s.sensitivity) log("(1)  ", x.id, x.message);
+  });
+
+  it("(2) 양도일 2026-09-18 · 서초(4개월) — 나·다목 성립 계약일 전수 + 서초를 양도 주택으로 둔 정밀 판정", () => {
+    const td = day("2026-09-18");
+    log("(2) scan SEOCHO td=2026-09-18", JSON.stringify(scanGrace(td, SEOCHO)));
+    // 서초를 양도 주택으로(전환 버튼 결과와 같은 구성) + 최대 유리 다목 사실
+    const rates = ratesAt(td);
+    for (const gp of [
+      { contractDate: day("2026-05-09"), isLandPermitTarget: false, depositReceiptConfirmed: true },
+      { contractDate: day("2026-05-20"), isLandPermitTarget: true, permitApplicationDate: day("2026-05-09"), permitGranted: true, depositReceiptConfirmed: true },
+    ]) {
+      const i = input(td, [house("selling", SEOCHO), house("h2", GANGNAM)], { gracePeriod: gp } as never);
+      const h = headlineOf(i, rates);
+      log("(2) headline seocho-selling gp", JSON.stringify({ ...gp }), "→ applicable", h.surchargeApplicable, "type", h.surchargeType, "suspended", h.isSurchargeSuspended);
+    }
+  });
+
+  it("(3) 6개월 지역(마포) · 양도일 2026-11-18 — S3 표시와 성립 계약일 전수", () => {
+    const td = day("2026-11-18");
+    const rates = ratesAt(td);
+    const i = input(td, [house("selling", GANGNAM), house("h2", MAPO)]);
+    const rows = judgeSurchargeRows(i, rates, headlineOf(i, rates));
+    const s = rows.find((r) => r.houseId === "h2")!;
+    log("(3) mapo stage", s.stage, "ids", JSON.stringify(s.sensitivity.map((x) => x.id)), "S3 msg", s.sensitivity.find((x) => x.id === "S3")?.message);
+    log("(3) scan MAPO td=2026-11-18", JSON.stringify(scanGrace(td, MAPO)));
+    // 오늘(2026-12-06) 양도일 — 서초 행
+    const td2 = day("2026-12-06");
+    const r2 = ratesAt(td2);
+    const i2 = input(td2, [house("selling", GANGNAM), house("h2", SEOCHO)]);
+    const s2 = judgeSurchargeRows(i2, r2, headlineOf(i2, r2)).find((r) => r.houseId === "h2")!;
+    log("(3b) td=2026-12-06 seocho stage", s2.stage, "ids", JSON.stringify(s2.sensitivity.map((x) => x.id)));
+    log("(3b) scan SEOCHO td=2026-12-06", JSON.stringify(scanGrace(td2, SEOCHO)));
+  });
+
+  it("(4) S2 — 두 주택 모두 수도권", () => {
+    log("(4) isCapital GANGNAM", isCapitalAreaByRegionCode(GANGNAM), "SEOCHO", isCapitalAreaByRegionCode(SEOCHO));
+  });
+
+  it("(5) 구리 행", () => {
+    const td = day("2026-09-18");
+    const rates = ratesAt(td);
+    const i = input(td, [house("selling", GANGNAM), house("h2", GURI)]);
+    const s = judgeSurchargeRows(i, rates, headlineOf(i, rates)).find((r) => r.houseId === "h2")!;
+    log("(5) guri stage", s.stage, "ids", JSON.stringify(s.sensitivity.map((x) => x.id)));
+  });
+
+  it("(6) 4개월 지역 경계 — 양도일 2026-09-09 / 2026-09-10", () => {
+    for (const t of ["2026-09-09", "2026-09-10"]) {
+      const td = day(t);
+      log("(6) scan SEOCHO td=" + t, JSON.stringify(scanGrace(td, SEOCHO)));
+      const rates = ratesAt(td);
+      const i = input(td, [house("selling", GANGNAM), house("h2", SEOCHO)]);
+      const s = judgeSurchargeRows(i, rates, headlineOf(i, rates)).find((r) => r.houseId === "h2")!;
+      log("(6) td=" + t + " seocho ids", JSON.stringify(s.sensitivity.map((x) => x.id)));
+    }
+  });
+});

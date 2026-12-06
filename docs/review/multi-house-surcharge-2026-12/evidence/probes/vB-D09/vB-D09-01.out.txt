@@ -1,0 +1,78 @@
+
+===== Q1: 혼인 뒤 2020-01-01 취득·2020-12-01 처분 주택은 명부에 없음(안내대로) · b1 예 =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": true,
+  "apiBodyHouseIds": [],
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": true,
+  "excluded": [
+    "b1:spouse_marriage_subtraction"
+  ],
+  "addonRate": 0.1,
+  "simWithSurchargeTotalTax": 245685000,
+  "simWithoutSurchargeTotalTax": 164560000,
+  "warningsMarriage": [],
+  "notices": [],
+  "anyTextMentionsProviso": true
+}
+
+===== Q2: 같은 명부 · b1 아니오 (⑨ 차감이 없을 때의 3주택 결론 = 단서 적용 시 법령 기대값과 같은 주택 수 3) =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": true,
+  "apiBodyHouseIds": [],
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "surchargeApplicable": true,
+  "excluded": [],
+  "addonRate": 0.2,
+  "simWithSurchargeTotalTax": 300410000,
+  "simWithoutSurchargeTotalTax": 164560000,
+  "warningsMarriage": [
+    "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다"
+  ],
+  "notices": [],
+  "anyTextMentionsProviso": true
+}
+
+===== Q3: 혼인일 비움(⑨ 미적용 대조) =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "apiBodyHouseIds": [],
+  "effectiveHouseCount": 3,
+  "surchargeType": "multi_house_3plus",
+  "surchargeApplicable": true,
+  "excluded": [],
+  "addonRate": 0.2,
+  "simWithSurchargeTotalTax": 300410000,
+  "simWithoutSurchargeTotalTax": 164560000,
+  "warningsMarriage": [],
+  "notices": [],
+  "anyTextMentionsProviso": false
+}
+
+===== Q4: 혼인 뒤 취득한 n1을 같은 날 먼저 양도로 입력 · b1 예 =====
+{
+  "status": 200,
+  "validationErrors": [],
+  "spouseQuestionShown": false,
+  "apiBodyHouseIds": [],
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": true,
+  "excluded": [
+    "b1:spouse_marriage_subtraction"
+  ],
+  "addonRate": 0.1,
+  "simWithSurchargeTotalTax": 245685000,
+  "simWithoutSurchargeTotalTax": 164560000,
+  "warningsMarriage": [],
+  "notices": [],
+  "anyTextMentionsProviso": true
+}

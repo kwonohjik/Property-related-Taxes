@@ -1,0 +1,26 @@
+import base from "vitest.config.ts";
+const ROOT = "<review-worktree>";
+const FROM = "notices: ymd(transferDate) > ymd(judgmentBaseDate) ? [FUTURE_TRANSFER_NOTICE] : [],";
+const TO = "notices: [] as string[],";
+const mut = {
+  name: "c64-mutant-M01",
+  enforce: "pre" as const,
+  transform(code: string, id: string) {
+    if (!id.split("?")[0].endsWith("app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts")) return null;
+    if (process.env.C64_MUTATE !== "1") return null;
+    if (!code.includes(FROM)) throw new Error("C64 mutation anchor not found");
+    return { code: code.replace(FROM, TO), map: null };
+  },
+};
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const b = base as any;
+export default {
+  ...b,
+  root: ROOT,
+  plugins: [mut, ...(b.plugins ?? [])],
+  test: {
+    ...b.test,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    projects: b.test.projects.map((p: any) => ({ ...p, root: ROOT, plugins: [mut, ...(p.plugins ?? [])] })),
+  },
+};

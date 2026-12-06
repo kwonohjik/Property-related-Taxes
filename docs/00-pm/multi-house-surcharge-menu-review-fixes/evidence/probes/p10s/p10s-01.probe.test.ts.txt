@@ -1,0 +1,207 @@
+/**
+ * P-10 계획서 실측 probe — 민감도 현재 값(judgeSurchargeRows)과 수정안 프로토타입(이 파일 안의 proto) 결과.
+ * 워크트리 소스는 바꾸지 않는다. proto는 계획서 §3 설계를 그대로 옮긴 시험 구현이다.
+ */
+import { it } from "vitest";
+import fs from "node:fs";
+import {
+  decisionStageOf,
+  judgeSurchargeRows,
+  judgeSurchargeRowSimplified,
+} from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
+import {
+  civilMonthsDeadline,
+  isLowPriceSmallHouseUndecidable,
+  transitionExemptionMonths,
+} from "@/lib/tax-engine/multi-house-surcharge-exclusion";
+import { deadlineEnd, isWithinDeadline } from "@/lib/tax-engine/civil-period";
+import { meetsSurchargeSuspensionHolding } from "@/lib/tax-engine/tax-utils";
+import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
+import { isOldSurchargeClauseEra, qualifiesOldClause8TemporaryTwoHouse } from "@/lib/tax-engine/data/surcharge-old-clauses-era";
+import { resolveMergeExemptionYears } from "@/lib/tax-engine/data/merge-exemption-era";
+import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+import { isHeirInheritedHouse } from "@/lib/tax-engine/transfer-inheritance-exclusion";
+import { INHERITED_GENERAL_HOUSE_SURCHARGE_EXCLUSION_EFFECTIVE_DATE, SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap, type ParsedRates } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { HouseInfo, MultiHouseSurchargeInput } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const D = (s: string) => new Date(s);
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const MAPO = "1144010100";
+const BUNDANG = "4113510100";
+const HAEUNDAE = "2635010100";
+const INCHEON_YEONSU = "2818510100";
+const GURI = "4131010100";
+const MAETAN = "4111710100";
+const GANGNEUNG = "5115010100";
+
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: D("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function input(td: string, houses: object[], over: Partial<TransferTaxInput> = {}): TransferTaxInput {
+  return baseTransferInput({
+    transferDate: D(td), acquisitionDate: (houses[0] as { acquisitionDate: Date }).acquisitionDate, isOneHousehold: true,
+    isRegulatedArea: true, householdHousingCount: houses.length, residencePeriodMonths: 0,
+    houses: houses as TransferTaxInput["houses"], sellingHouseId: "selling", ...over,
+  } as Partial<TransferTaxInput>);
+}
+const ratesOf = (td: string) => parseRatesFromMap(loadFallbackTransferRates(D(td)));
+const headlineOf = (i: TransferTaxInput, rates: ParsedRates) =>
+  runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!;
+
+/** 계획서 §3 설계 프로토타입 */
+function proto(i: TransferTaxInput, rates: ParsedRates, k: string): string[] {
+  const simp = judgeSurchargeRowSimplified(i, rates, k)!;
+  const { result, input: mi } = simp;
+  if (decisionStageOf(result) !== "surcharged") return [];
+  const rules = rates.houseCountExclusionRules!;
+  const surcharged = (over: Partial<MultiHouseSurchargeInput>) =>
+    decisionStageOf(
+      determineMultiHouseSurcharge({ ...mi, ...over }, rules, rates.regulatedAreaHistory ?? null, rates.surchargeSpecialRules, true),
+    ) === "surcharged";
+  const out: string[] = [];
+  const td = mi.transferDate;
+  const row = mi.houses.find((h) => h.id === k)!;
+  const others = mi.houses.filter((h) => h.id !== k);
+  // S1
+  const oldTwo = isOldSurchargeClauseEra(td) && result.effectiveHouseCount === 2 && (result.countedRightCount ?? 0) === 0;
+  if (oldTwo) {
+    {
+      const tags: string[] = [];
+      if (others.length === 1 && i.isOneHousehold && i.householdHousingCount === 2 && row.acquisitionDate < others[0].acquisitionDate) {
+        const within = qualifiesOldClause8TemporaryTwoHouse({
+          isOneHousehold: true, householdHousingCount: 2, transferDate: td,
+          temporaryTwoHouse: { previousAcquisitionDate: row.acquisitionDate, newAcquisitionDate: others[0].acquisitionDate },
+        });
+        if (!surcharged({ oldClause8TemporaryTwoHouse: true })) tags.push(within ? "8(3년 안)" : "8(3년 지남)");
+      }
+      const mm = i.marriageMerge?.marriageDate;
+      if (mm && td >= mm && row.acquisitionDate <= mm && isWithinDeadline(mm, resolveMergeExemptionYears("marriage", td), td))
+        if (!surcharged({ deemedOneHouseBy155: "marriage_merge" })) tags.push("6");
+      const pm = i.parentalCareMerge?.mergeDate;
+      if (pm && td >= pm && row.acquisitionDate <= pm && isWithinDeadline(pm, resolveMergeExemptionYears("parental_care", td), td))
+        if (!surcharged({ deemedOneHouseBy155: "parental_care_merge" })) tags.push("5");
+      if (td >= INHERITED_GENERAL_HOUSE_SURCHARGE_EXCLUSION_EFFECTIVE_DATE && !isHeirInheritedHouse(row) && others.some((h) => isHeirInheritedHouse(h)))
+        if (!surcharged({ deemedOneHouseBy155: "inherited_general_house", sellingHouseMeetsOneHouseRequirements: true })) tags.push("13");
+      if (tags.length) out.push(`S1[${tags.join(",")}]`);
+    }
+  } else if (!surcharged({ deemedOneHouseBy155: "temporary_two_house", sellingHouseMeetsOneHouseRequirements: true })) out.push("S1");
+  // S2 — 효과 주택 2채가 모두 수도권이면 생략
+  const eff = mi.houses.filter((h) => !result.excludedHouses.some((e) => e.houseId === h.id));
+  const capOf = (h: HouseInfo) => h.isCapitalArea ?? isCapitalAreaByRegionCode(h.regionCode);
+  const bothCapital = eff.length === 2 && eff.every((h) => capOf(h) === true);
+  if (!bothCapital && !surcharged({ unavoidableOutsideCapitalHouse: true })) out.push("S2");
+  // S3 — 지역 기한 + 보유 2년
+  const months = transitionExemptionMonths(row.regionCode);
+  if (ymd(td) > SURCHARGE_TRANSITION.DEADLINE && months !== null) {
+    const last = deadlineEnd(civilMonthsDeadline(new Date(SURCHARGE_TRANSITION.DEADLINE), months)).end;
+    const start = row.holdingPeriodStartDate ?? row.shareAcquisitionDate ?? row.acquisitionDate;
+    if (td <= last && meetsSurchargeSuspensionHolding(start, td)) out.push(`S3(~${ymd(last)})`);
+  }
+  // S5 — 9호 기준시가 미입력
+  if (result.effectiveHouseCount === 2 && isLowPriceSmallHouseUndecidable(row)) {
+    const patched = mi.houses.map((h) => (h.id === k ? { ...h, transferOfficialPrice: 100_000_000 } : h));
+    if (!surcharged({ houses: patched })) out.push("S5");
+  }
+  // S6 — 지구 한정 동 미응답
+  if (row.regionCode && row.inDesignatedDistrict === undefined && isRegulatedByBjdCode(row.regionCode, ymd(td)).districtOnly) {
+    const patched = mi.houses.map((h) => (h.id === k ? { ...h, inDesignatedDistrict: false } : h));
+    if (!surcharged({ houses: patched })) out.push("S6");
+  }
+  return out;
+}
+
+function show(label: string, td: string, houses: object[], k: string, over: Partial<TransferTaxInput> = {}) {
+  const rates = ratesOf(td);
+  const i = input(td, houses, over);
+  const rows = judgeSurchargeRows(i, rates, headlineOf(i, rates));
+  const r = rows.find((x) => x.houseId === k)!;
+  const now = r.sensitivity.map((s) => s.id);
+  return `${label} | td=${td} | row=${k} type=${r.result.surchargeType} applicable=${r.result.surchargeApplicable} crisis=${!!r.result.rateSurchargeStatutoryExcluded} stage=${r.stage} | 현재 sens=${JSON.stringify(now)} | 수정안 sens=${JSON.stringify(proto(i, rates, k))}`;
+}
+
+it("p10s-01", () => {
+  const out: string[] = [];
+  // ── leaf 확인(UI 시니어 ui10-01·02 재실행) ──
+  for (const m of [4, 6]) {
+    const raw = civilMonthsDeadline(new Date(SURCHARGE_TRANSITION.DEADLINE), m);
+    const e = deadlineEnd(raw);
+    out.push(`LEAF months=${m} civil=${ymd(raw)} dow=${raw.getUTCDay()} end=${ymd(e.end)} extended=${e.extended}`);
+  }
+  for (const c of [GANGNAM, SEOCHO, MAPO, BUNDANG, HAEUNDAE, INCHEON_YEONSU, GURI, "4122025621", GANGNEUNG, MAETAN, ""]) {
+    out.push(`LEAF code=${c || "(없음)"} capital=${isCapitalAreaByRegionCode(c || undefined)} months=${transitionExemptionMonths(c || undefined)}`);
+  }
+  for (const a of ["2025-01-01", "2024-06-01", "2024-06-02", "2024-06-03"])
+    out.push(`LEAF holding ${a}→2026-06-01 = ${meetsSurchargeSuspensionHolding(D(a), D("2026-06-01"))}`);
+  const q8 = (over: object, prev: string, next: string, td = "2021-06-01") =>
+    qualifiesOldClause8TemporaryTwoHouse({ isOneHousehold: true, householdHousingCount: 2, transferDate: D(td), ...over, temporaryTwoHouse: { previousAcquisitionDate: D(prev), newAcquisitionDate: D(next) } });
+  out.push(`LEAF old8 A 종전2015·신규2020-03-01 → ${q8({}, "2015-01-01", "2020-03-01")}`);
+  out.push(`LEAF old8 신규2017(3년 지남) → ${q8({}, "2015-01-01", "2017-01-01")}`);
+  out.push(`LEAF old8 행이 나중 취득 → ${q8({}, "2020-03-01", "2015-01-01")}`);
+  out.push(`LEAF old8 실제 3채 → ${q8({ householdHousingCount: 3 }, "2015-01-01", "2020-03-01")}`);
+  out.push(`LEAF old8 같은 날 → ${q8({}, "2020-03-01", "2020-03-01")}`);
+  out.push(`LEAF old8 2023-03-01 양도 → ${q8({}, "2015-01-01", "2023-01-01", "2023-03-01")}`);
+  out.push(`LEAF old8 householdHousingCount undefined → ${q8({ householdHousingCount: undefined }, "2015-01-01", "2020-03-01")}`);
+
+  // ── MS-29 2023.2.28. 전 S1 ──
+  const inh = { isInherited: true, inheritedDate: D("2010-01-01"), acquisitionDate: D("2010-01-01"), decedentSameHouseholdAtInheritance: false };
+  out.push(show("MS29-H 상속 양도+일반 행", "2021-06-01", [house("selling", GANGNAM, inh), house("h2", SEOCHO, { acquisitionDate: D("2005-01-01") })], "h2"));
+  out.push(show("MS29-H' 2019(13호 전)", "2019-06-01", [house("selling", GANGNAM, inh), house("h2", SEOCHO, { acquisitionDate: D("2005-01-01") })], "h2"));
+  out.push(show("MS29-A 구8호", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2020-03-01") }), house("h2", SEOCHO)], "h2"));
+  out.push(show("MS29-A' 2019", "2019-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2017-03-01") }), house("h2", SEOCHO)], "h2"));
+  out.push(show("MS29-A-neg 행이 나중 취득", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2014-01-01") }), house("h2", SEOCHO)], "h2"));
+  out.push(show("MS29-A-3y 신규 2017(3년 지남)", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2017-03-01") }), house("h2", SEOCHO)], "h2"));
+  out.push(show("MS29-A-3채", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2020-03-01") }), house("h2", SEOCHO), house("h3", SEOCHO, { acquisitionDate: D("2012-01-01") })], "h2"));
+  out.push(show("MS29-M 혼인 2019-03-01", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2015-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })], "h2", { marriageMerge: { marriageDate: D("2019-03-01") } }));
+  out.push(show("MS29-M-neg 혼인 2015(5년 지남)", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2012-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2013-01-01") })], "h2", { marriageMerge: { marriageDate: D("2015-01-01") } }));
+  out.push(show("MS29-P 동거봉양 2017-01-01 over_60", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2012-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2013-01-01") })], "h2", { parentalCareMerge: { mergeDate: D("2017-01-01"), parentAge: "over_60" } }));
+  out.push(show("MS29-P2 동거봉양 parentAge 없음", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2012-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2013-01-01") })], "h2", { parentalCareMerge: { mergeDate: D("2017-01-01") } }));
+  out.push(show("MS29-ctl 2026 15호 시기", "2026-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2020-03-01") }), house("h2", SEOCHO)], "h2"));
+
+  // ── MS-31 위기 취득 ──
+  out.push(show("MS31-P1 3주택 crisis", "2026-06-01", [house("selling", GANGNAM), house("crisis", SEOCHO, { acquisitionDate: D("2010-06-01") }), house("normal", SEOCHO)], "crisis"));
+  out.push(show("MS31-P1 3주택 normal", "2026-06-01", [house("selling", GANGNAM), house("crisis", SEOCHO, { acquisitionDate: D("2010-06-01") }), house("normal", SEOCHO)], "normal"));
+  out.push(show("MS31-P2 2주택 crisis 서울+서울", "2026-06-01", [house("selling", GANGNAM), house("crisis", SEOCHO, { acquisitionDate: D("2010-06-01") })], "crisis"));
+  out.push(show("MS31-P2b 2주택 crisis 서초+강릉(비조정)", "2026-06-01", [house("selling", GANGNEUNG), house("crisis", SEOCHO, { acquisitionDate: D("2010-06-01") })], "crisis"));
+  out.push(show("MS31-P2c 2주택 crisis 서초+해운대", "2026-06-01", [house("selling", HAEUNDAE), house("crisis", SEOCHO, { acquisitionDate: D("2010-06-01") })], "crisis"));
+  out.push(show("MS31-P3 2021 2주택 crisis", "2021-06-01", [house("selling", GANGNAM), house("crisis", SEOCHO, { acquisitionDate: D("2010-06-01") })], "crisis"));
+
+  // ── MS-32 S3 ──
+  for (const td of ["2026-09-01", "2026-09-09", "2026-09-10", "2026-09-18"])
+    out.push(show("MS32 서초 4개월", td, [house("selling", GANGNAM), house("h2", SEOCHO)], "h2"));
+  for (const [nm, code] of [["마포", MAPO], ["분당", BUNDANG]] as const)
+    for (const td of ["2026-11-09", "2026-11-10"])
+      out.push(show(`MS32 ${nm} 6개월`, td, [house("selling", GANGNAM), house("h2", code)], "h2"));
+  out.push(show("MS32 보유 2년 미만(2025-01-01 취득)", "2026-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: D("2025-01-01") })], "h2"));
+  out.push(show("MS32 보유 2년 경계(2024-06-02 취득)", "2026-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: D("2024-06-02") })], "h2"));
+  out.push(show("MS32/73 구리(나·다목 대상 아님)", "2026-09-01", [house("selling", GANGNAM), house("h2", GURI)], "h2"));
+
+  // ── MS-33 S2 ──
+  for (const [nm, code] of [["서초", SEOCHO], ["분당", BUNDANG], ["인천연수", INCHEON_YEONSU], ["해운대", HAEUNDAE], ["코드없음", undefined]] as const)
+    out.push(show(`MS33 강남+${nm}`, "2021-06-01", [house("selling", GANGNAM), house("h2", code)], "h2"));
+  out.push(show("MS33 해운대(양도)+강남 행", "2021-06-01", [house("selling", HAEUNDAE), house("h2", GANGNAM)], "h2"));
+  out.push(show("MS73 강남+강릉5억 행=서초(3주택 아님 — 강릉 비조정 양도)", "2026-09-01", [house("selling", GANGNEUNG), house("h2", SEOCHO)], "h2"));
+
+  // ── MS-34 S5 ──
+  out.push(show("MS34 서초 기준시가 빈칸", "2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { officialPrice: 0 })], "h2"));
+  out.push(show("MS34 서초 9천만", "2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { officialPrice: 90_000_000 })], "h2"));
+  out.push(show("MS34 서초 5억", "2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { officialPrice: 500_000_000 })], "h2"));
+  out.push(show("MS34 서초 빈칸+정비구역", "2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { officialPrice: 0, isRedevelopmentZone: true })], "h2"));
+  out.push(show("MS34 3주택 서초 빈칸", "2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { officialPrice: 0 }), house("h3", SEOCHO)], "h2"));
+  out.push(show("MS34 2026-09-01 서초 빈칸", "2026-09-01", [house("selling", GANGNAM), house("h2", SEOCHO, { officialPrice: 0 })], "h2"));
+
+  // ── MS-35 S6 ──
+  for (const v of [undefined, false, true])
+    out.push(show(`MS35 매탄 inDistrict=${v}`, "2019-06-01", [house("selling", GANGNAM), house("h2", MAETAN, v === undefined ? {} : { inDesignatedDistrict: v })], "h2"));
+  out.push(show("MS35 매탄 미응답 3주택", "2019-06-01", [house("selling", GANGNAM), house("h2", MAETAN), house("h3", SEOCHO)], "h2"));
+  fs.writeFileSync("<scratchpad>/p10s-01b.out.txt", out.join("\n"));
+});

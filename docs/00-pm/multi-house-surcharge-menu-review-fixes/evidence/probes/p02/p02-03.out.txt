@@ -1,0 +1,10 @@
+[MH-M1 주택 raw3] status 200 null keys ["scope","transferDate","judgmentBaseDate","exemption","notices","headline","rows","rateImpact"]
+[MH-M1 주택 raw3] headline {"count":2,"type":"multi_house_2"}
+[MH-M1 주택 raw3] houseRows ["selling:-","h1:-","h2:spouse_marriage_subtraction"]
+[MH-M1 주택 raw3] rights []
+[MH-M1 주택 raw3] count-step {"id":"count","title":"중과 판정 주택 수","verdict":"2","sentences":["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."],"houseNotes":[{"houseId":"h2","text":"혼인일(2020-01-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}],"basis":["소득세법 시행령 §167의3"],"decisive":false}
+[MH-M2 주택2+입주권1(배우자 yes)] status 200 null keys ["scope","transferDate","judgmentBaseDate","exemption","notices","headline","rows","rateImpact"]
+[MH-M2 주택2+입주권1(배우자 yes)] headline {"count":2,"type":"multi_house_2"}
+[MH-M2 주택2+입주권1(배우자 yes)] houseRows ["selling:-","h1:-"]
+[MH-M2 주택2+입주권1(배우자 yes)] rights [{"rightId":"r1","type":"redevelopment_right","countReason":"counted","spouseSubtracted":true}]
+[MH-M2 주택2+입주권1(배우자 yes)] count-step {"id":"count","title":"중과 판정 주택 수","verdict":"2","sentences":["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.","혼인한 날부터 5년 안의 양도라 배우자가 보유한 조합원입주권·분양권 1개를 뺐습니다."],"houseNotes":[],"basis":["소득세법 시행령 §167의3"],"decisive":false}

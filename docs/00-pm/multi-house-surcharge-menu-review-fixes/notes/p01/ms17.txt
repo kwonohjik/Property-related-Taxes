@@ -1,0 +1,54 @@
+### MS-17 · 세부담 시뮬레이션이 판정 메뉴 전용 사실(양도 당시 비거주자·잔금 전 멸실)을 읽지 않아 같은 응답의 비과세 요약과 반대로 1세대1주택 비과세·거주자 세액을 계산한다
+
+- 최종 **high** · 세부담 시뮬레이션·세율 영향 · 원 ID C02 · 발견 A1-02, A6-01
+- 심각도: 발견자 high · 재현 렌즈 confirmed/high · 법령·설계 렌즈 confirmed/high
+- 위치: `app/api/calc/multi-house-surcharge-judgment/surcharge-simulation.ts:74-84` · `app/api/calc/multi-house-surcharge-judgment/route.ts:70-72` · `app/api/calc/transfer/route.ts:119-135` · `lib/calc/surcharge-simulation-input.ts:28-37` · `components/calc/results/surcharge/SurchargeSimulationCard.tsx:20-24` · `app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts:221` · `lib/calc/one-house-exemption-validate.ts:97-104` · `docs/00-pm/multi-house-surcharge-judgment-menu.plan.md:52` · `docs/00-pm/multi-house-surcharge-judgment-menu.plan.md:234` · `app/api/calc/multi-house-surcharge-judgment/route.ts:67-72` · `components/calc/results/surcharge/SurchargeSimulationCard.tsx:20-26` · `app/api/calc/one-house-exemption/judgment-pipeline.ts:134-140` · `lib/tax-engine/one-house/demolished-before-balance.ts:35-41` · `lib/calc/one-house-demolished.ts:63-70` · `lib/calc/one-house-exemption-validate.ts:101`
+- 법령·해석: 소득세법 §121② · 소득세법 §89①3호 · 소득세법 §95② · 기획재정부 재산세제과-1543(2022.12.20.) · 소득세법 시행령 §154① 「양도일 현재」(엔진 주석 인용) · 기획재정부 재산세제과-1543(2022.12.20.) — 엔진 주석 인용, 원문 확인 필요 · 소득세법 §121② 단서(MCP 실독 — 비거주자에게 §89①3호·4호 및 §95② 표 외의 부분 단서 부적용)
+- probe: evidence/probes/find-A1/find-A1-02.probe.test.ts.txt · find-A1-03.probe.test.ts.txt (출력 .out.txt) / find-A6-06 (M1·M1-ctrl·M2) · find-A6-07 (N1·N2) — evidence/probes/find-A6/find-A6-06.obs.json · find-A6-07.obs.json / evidence/probes/vA-C02/vA-C02-01.probe.test.ts.txt · vA-C02-02.probe.test.tsx.txt · vA-C02-03.probe.test.ts.txt (관측: vA-C02-01.obs.jsonl · vA-C02-02.obs.jsonl · vA-C02-03.obs.jsonl · 실행 로그 *.out.txt) / evidence/probes/vB-C02/vB-C02-01.probe.test.ts.txt · vB-C02-01.obs.json · vB-C02-02.probe.test.ts.txt · vB-C02-02.obs.json (워크트리 probe는 삭제함)
+
+**시나리오 (A1-02)**
+
+① 세대 단계에서 「양도일 현재 비거주자입니다」를 켠다. 강남 1주택, 2015-01-01 매매 취득, 36개월 거주, 양도일 2026-11-02, 예상 양도가액 10억이다. ④ 판정 결과에서 ⑤ 세부담 시뮬레이션으로 가서 취득가액 5억을 넣고 「세액 비교하기」를 누른다. 진입 술어 surchargeSimulationUnsupportedReason은 null이고 ⑧은 경고만 낸다. 같은 형태로 20억 1주택, 그리고 잔금 전 멸실 특약(계약 2026-06-01) 1주택 10억도 확인했다.
+
+**기대 동작·근거 (A1-02)**
+
+「소득세법」 §121② 단서에 따라 비거주자에게는 §89①3호·4호와 §95② 표 외의 부분 단서(장특 표2)를 적용하지 않는다. 시뮬레이션이 1세대1주택 비과세를 적용하면 세액이 과소하게 나온다. 잔금 전 멸실은 토지 양도다(A1-01). 계산기 route는 이 두 키를 엔진이 읽지 않는다는 이유로 400으로 거부한다. 시뮬레이션도 같은 이유로 이 두 사실이 있으면 「지원 범위 밖」으로 안내해야 한다(D8의 상속·증여 차단과 같은 방식). 계획서 §52·§234가 정한 「비거주자 미반영」 고지도 결과에 있어야 한다.
+
+**시나리오 (A6-01)**
+
+강남 1주택(2015-01-01 취득), 예상 양도가액 10억, 양도일 2023-06-01. 「잔금 전 멸실 특약」을 켜고 매매계약일 2023-03-01 입력(⑧ 경고만, 차단 없음). 판정 뒤 ⑤에서 취득가액 5억·필요경비 1천만을 넣고 「세액 비교하기」를 누른다.
+
+**기대 동작·근거 (A6-01)**
+
+판정 파이프라인이 이미 「잔금청산일 현재 나대지 = 주택 양도 아님」으로 비과세를 거두었다(exemption.judgment.isExempt=false · unmet 154-1-demolished-before-balance). ⑤도 같은 결론에 서야 한다. 주택 비과세로 계산하지 말고 계산하지 않는다는 안내(계산기에서 「단순토지」로 확인 — ⑧ 경고와 같은 문장)를 내야 한다.
+
+**재현 렌즈 — 정정·보강**
+
+핵심 주장은 그대로 확인됐다. ⑤ 세부담 시뮬레이션은 판정 메뉴 전용 사실 두 가지(양도일 현재 비거주자, 2022-12-20 이후 계약의 잔금 전 멸실)를 읽지 않는다. 그래서 같은 응답의 D3a 비과세 요약(과세)과 반대로 1세대1주택 비과세(0원), 또는 거주자 기준 부분과세와 장특 표2를 계산하고, 화면에 그 말을 낸다. 세액은 과소하다. 다음 세 가지는 정정하거나 덧붙인다.
+(a) A1-02의 20억 수치 176,286,000원은 내 입력(거주 36개월, 취득가 5억, 경비 1천만)에서 96,602,440원으로 나왔다. 입력이 달라 수치를 직접 대조할 수 없다. 다만 「거주자 사례와 같은 값」이라는 구조는 재현됐다.
+(b) 멸실 결함은 계약일이 2022-12-20 이후일 때만 생긴다. 그 전 계약은 판정과 시뮬레이션이 모두 비과세라 정합한다.
+(c) A6-01의 M2 사례(2주택 + 멸실 → headline 2주택 중과, 차액 154,682,000원)는 수치가 정확히 재현됐다. 그러나 잔금일 현재 토지 양도에 「소득세법」 §104⑦이 걸리지 않는다는 법리는 확인하지 못했다(확인 필요). 이 부분은 ⑤ 시뮬레이션이 아니라 headline 판정 축의 별도 쟁점으로 다뤄야 한다.
+고치는 방향의 주의점: 비거주자 예외(「소득세법 시행령」 §154①2호 나·다목)가 적용돼 판정이 비과세로 남는 경우에는 판정과 시뮬레이션이 정합할 수 있다. 이 경우는 실측하지 않았다. 그래서 「비거주자면 무조건 unsupported」로 막을지, 「exemption.judgment가 과세인데 시뮬레이션 A가 비과세면 싣지 않는다」로 막을지는 고칠 때 고른다.
+
+**법령·설계 렌즈 — 정정·보강**
+
+⑤ 세부담 시뮬레이션은 판정 메뉴 전용 사실 두 가지를 읽지 않는다. 양도일 현재 비거주자 여부(transferorNonResidentAtTransfer)와, 2022-12-20 이후 계약의 잔금 전 멸실 특약(demolishedBeforeBalance)이다. 시뮬레이션은 판정 engineInput을 calculateTransferTax에 그대로 넘기는데, 엔진에는 두 키의 소비처가 없다. 그래서 같은 응답의 D3a 비과세 요약이 과세라고 하는데도, A·B 모두 거주자의 주택 양도로 1세대1주택 비과세나 장특 표2를 적용한다. 세액이 과소하게 나오고, 화면은 「1세대1주택 비과세로 세액이 없어」라고 반대되는 말을 한다.
+
+보강할 점:
+- 비거주자는 §154①2호 나·다목 단서를 충족해도 §95② 단서(표2) 배제가 남는다(시행령 §180의2① 단서는 §89①3호에만 미친다). 따라서 판정이 부분과세로 맞는 경우에도 시뮬레이션 장특이 과대하고 세액은 과소다. 수정 술어는 「비거주자이면 단서와 무관하게 unsupported」여야 한다. 「판정 과세 ∧ 시뮬 비과세」 안전망만으로는 이 경우를 놓친다.
+- 멸실은 isBalanceDateStatusContract(계약일 ≥ 2022-12-20)일 때만 막아야 한다.
+- 계획서 §52·§234가 약속한 「비거주자 미반영」 notices 고지도 구현에 없다.
+- 형제(이 클러스터 밖, 실측함): 2주택 이상 세대의 멸실 특약 양도도 같다. 헤드라인 중과 판정(multi_house_2)과 시뮬 A(+20%p, 장특 0)가 멸실을 무시한다. 재산세제과-1543은 다주택자 중과세율 판정 기준일도 잔금청산일로 정하고 있어 §104⑦ 주택 중과 적용과 맞지 않는다. 잔금일 현재 토지의 세율 판정(비사업용 토지 여부)은 확인 필요다.
+
+**기존 기록 대조**
+
+1주택 판정기 2차 리뷰(2026-11-18)의 D-25와 원인이 같다. D-25는 계산기 단건 route가 판정 메뉴 전용 키를 일부만 반영하던 문제로, 그 route에서 400으로 거부하게 고쳐 처리했다(transfer/route.ts:114-131). 중과 판정 메뉴 ⑤ 시뮬레이션 경로는 그 리뷰 범위 밖이라 다뤄지지 않았다. round2-items.json에도 「시뮬레이션 × 비거주·멸실」 항목이 없다. 현재 HEAD 3a1b20888에서 재현된다. US-70(조특 감면 미반영 고지, #2977)은 다른 축이다. 계획서 plan.md:52·234의 「비거주자 미반영 고지」는 약속만 있고 구현이 없다.
+
+**수정 방향 (A1-02)**
+
+runSurchargeSimulation의 진입 조건(route.ts:70과 surcharge-simulation.ts:74)에 '비거주자이거나, 기준일 이후 계약의 잔금 전 멸실이면 unsupported'를 더한다(새 reason 값). 거부 키 목록은 계산기 route의 judgmentOnly와 한 상수로 공유한다. 화면 술어 surchargeSimulationUnsupportedReason도 같은 사실(form.transferorNonResident · judgmentDemolishedStatusRuleApplies)로 막는다. 계획서가 정한 「비거주자 미반영」 고지를 notices에 싣는다. A/B 비과세 0원 사례를 고정하는 anchor를 함께 둔다.
+
+**수정 방향 (A6-01)**
+
+판정 메뉴 전용 사실이 결론을 바꾸는 경우를 D8 범위 밖으로 둔다. route(runSurchargeSimulation 진입부)와 화면 술어(surchargeSimulationUnsupportedReason)에 같은 술어를 넣는다: engineInput.demolishedBeforeBalance(계약일 ≥ 2022-12-20 — isBalanceDateStatusContract) 또는 transferorNonResidentAtTransfer이면 unsupported. 문구는 ⑧ 경고와 같은 「계산기에서 단순토지/비거주자 기준으로 확인」. 대안으로 exemption.judgment가 과세인데 시뮬레이션 A가 isExempt면 싣지 않는 안전망을 둘 수 있다. anchor: 멸실·비거주자 시료에서 simulation.status === "unsupported".
+

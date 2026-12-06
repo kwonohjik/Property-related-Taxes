@@ -1,0 +1,42 @@
+/** probe p12-01 — 1세대 OFF 일시적 2주택(강남 종전+서초 신규, 2026-11-02): 결론·exclusion 서술·checks·표 S1 민감도 (Q-4 현재 값) */
+import { it } from "vitest";
+import { writeFileSync, appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "__tests__/zz-mhsr-plan-probe/p12-01.obs.txt";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+function mk(top: Record<string, unknown>) {
+  const c = { id: "p12", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: { transferDate: "2026-11-02", contractTotalPrice: "1500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "900000000" },
+      houses: [{ id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2025-12-01", acquisitionOrigin: "general" }], ...top } } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function judge(label: string, f: ReturnType<typeof mk>) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = ((await res.json()) as any).data;
+  const v = validateAllSurchargeSteps(f);
+  const out = { label, status: res.status,
+    warnings8: v.map((e) => `${e.severity}:${e.field}:${e.message}`),
+    notices: d?.notices,
+    headline: { type: d?.headline?.result.surchargeType, stage: d?.headline?.decisionStage, checks: d?.headline?.narrative.checks,
+      exclusionStep: d?.headline?.narrative.steps.find((s: { id: string }) => s.id === "exclusion") ?? "(없음)" },
+    rows: d?.rows?.houses.map((r: { houseId: string; result: { surchargeType: string }; basis: string; sensitivity: { id: string }[] }) => ({ id: r.houseId, type: r.result.surchargeType, basis: r.basis, sens: r.sensitivity.map((s) => s.id) })) };
+  appendFileSync(OUT, `\n===== ${label} =====\n` + JSON.stringify(out, null, 2) + "\n");
+}
+it("p12-01", async () => {
+  writeFileSync(OUT, "");
+  await judge("A 1세대 ON 일시적2주택", mk({}));
+  await judge("B 1세대 OFF 일시적2주택", mk({ isOneHousehold: false }));
+  await judge("C 1세대 OFF 3주택(의제 후보 없음)", mk({ isOneHousehold: false, houses: [
+    { id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2016-01-01", acquisitionOrigin: "general" },
+    { id: "h2", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2017-01-01", acquisitionOrigin: "general" }] }));
+}, 60000);

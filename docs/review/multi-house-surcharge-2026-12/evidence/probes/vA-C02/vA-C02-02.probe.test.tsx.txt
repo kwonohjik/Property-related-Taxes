@@ -1,0 +1,56 @@
+/** probe vA-C02-02 — C02: 같은 응답으로 ④ 비과세 요약 카드와 ⑤ 시뮬레이션 화면을 렌더해 문구를 대조 */
+import { describe, it, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+import { render, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { ExemptionSummaryCard } from "@/components/calc/results/surcharge/ExemptionSummaryCard";
+import { StepSimulation } from "@/app/calc/multi-house-surcharge/steps/StepSimulation";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/vA-C02/vA-C02-02.obs.jsonl";
+const GANGNAM = "1168010100";
+const SIM = { acquisitionPrice: 500_000_000, expenses: 10_000_000 };
+
+function form(transferDate: string, price: string, top: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "sim", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate, contractTotalPrice: price, isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000", residencePeriodMonthsAsset: "36" },
+      houses: [], ...top,
+    },
+  } as unknown as RulingCase);
+}
+
+async function run(label: string, f: OneHouseJudgmentFormData) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+    body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: SIM }),
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = ((await res.json()) as any).data;
+  const ex = render(<ExemptionSummaryCard exemption={d.exemption} transferDate={d.transferDate} sectionNum="3" />);
+  const exText = ex.container.textContent;
+  cleanup();
+  const sim = render(
+    <StepSimulation form={f} result={d} input={{ acquisitionPrice: "500000000", expenses: "10000000" }} onInputChange={() => {}} onSimulate={() => {}} isLoading={false} error={null} />,
+  );
+  const simExempt = sim.container.querySelector('[data-testid="surcharge-simulation-exempt"]')?.textContent ?? null;
+  const simUnsupported = sim.container.querySelector('[data-testid="surcharge-simulation-unsupported"]')?.textContent ?? null;
+  const simTotalA = sim.container.querySelector('[data-testid="surcharge-sim-a-total"]')?.textContent ?? null;
+  cleanup();
+  appendFileSync(OUT, JSON.stringify({ label, exemptionCardText: exText, simExemptText: simExempt, simUnsupported, simTotalA }) + "\n");
+}
+
+describe("vA-C02-02", () => {
+  it("N1 비거주자 10억", async () => { await run("N1-nonres-10eok", form("2026-11-02", "1000000000", { transferorNonResident: true })); });
+  it("M1 멸실 2023", async () => {
+    await run("M1-demolished-2023", form("2023-06-01", "1000000000", { demolishedBeforeBalance: true, demolishedBeforeBalanceContractDate: "2023-03-01" }));
+  });
+  it("N2 비거주자 20억", async () => { await run("N2-nonres-20eok", form("2026-11-02", "2000000000", { transferorNonResident: true })); });
+  it("noop", () => { expect(true).toBe(true); });
+});

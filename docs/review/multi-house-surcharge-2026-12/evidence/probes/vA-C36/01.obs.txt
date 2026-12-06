@@ -1,0 +1,19 @@
+vA-C36-01 observed at 2026-12-06T06:58:48.059Z
+
+### baseline
+MENU    {"status":200,"ve":[],"stage":"surcharged","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"excl":[]}
+MH-P2   {"type":"multi_house_2","count":2,"suspended":false,"applicable":true,"excl":[]}
+HANDOFF {"status":200,"bodyAcqCause":"purchase","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"excl":[]}
+=> MH-P2 단언(type·count·excl) 통과=true · 메뉴=핸드오프(type·count·suspended·excl)=true
+
+### carryover-gift-window
+MENU    {"status":200,"ve":[],"stage":"surcharged","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"excl":[]}
+MH-P2   {"acqCause":"gift","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"excl":[]}
+HANDOFF {"status":200,"bodyAcqCause":"carryover_gift","type":"multi_house_2","count":2,"suspended":true,"applicable":false,"excl":[]}
+=> MH-P2 단언(type·count·excl) 통과=true · 메뉴=핸드오프(type·count·suspended·excl)=false
+
+### gift-other-window
+MENU    {"status":200,"ve":[],"stage":"surcharged","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"excl":[]}
+MH-P2   {"acqCause":"gift","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"excl":[]}
+HANDOFF {"status":200,"bodyAcqCause":"gift","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"excl":[]}
+=> MH-P2 단언(type·count·excl) 통과=true · 메뉴=핸드오프(type·count·suspended·excl)=true

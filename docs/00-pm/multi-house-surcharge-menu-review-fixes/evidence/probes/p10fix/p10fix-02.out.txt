@@ -1,0 +1,16 @@
+── S06 코드 없는 행(months=null · 조정으로 봄) ──
+코드 없음 2026-05-10 | td=2026-05-10 | row=h2 type=multi_house_2 stage=surcharged eff=2 rights=0 | 현재 sens=["S1","S2"] | protoV2=["S1","S2"]
+코드 없음 2026-05-10 조건2 제거(뮤턴트) | td=2026-05-10 | row=h2 type=multi_house_2 stage=surcharged eff=2 rights=0 | 현재 sens=["S1","S2"] | protoV2=["S1","S2","S3(null개월~2026-05-11)"]
+코드 없음 2026-05-11 | td=2026-05-11 | row=h2 type=multi_house_2 stage=surcharged eff=2 rights=0 | 현재 sens=["S1","S2"] | protoV2=["S1","S2"]
+코드 없음 2026-05-11 조건2 제거(뮤턴트) | td=2026-05-11 | row=h2 type=multi_house_2 stage=surcharged eff=2 rights=0 | 현재 sens=["S1","S2"] | protoV2=["S1","S2","S3(null개월~2026-05-11)"]
+코드 없음 2026-05-12 | td=2026-05-12 | row=h2 type=multi_house_2 stage=surcharged eff=2 rights=0 | 현재 sens=["S1","S2"] | protoV2=["S1","S2"]
+코드 없음 2026-05-12 조건2 제거(뮤턴트) | td=2026-05-12 | row=h2 type=multi_house_2 stage=surcharged eff=2 rights=0 | 현재 sens=["S1","S2"] | protoV2=["S1","S2"]
+── S08 입주권 양도 경로(주택1+권리1) ──
+SX-34g′ 입주권 양도 + 행 서초 기준시가 0 | td=2021-06-01 | type=multi_house_2 stage=surcharged eff=2 rights=1 | 현재 sens=["S2"] | protoV2=["S2"]
+SX-34g′ S5 권리 가드 제거(뮤턴트) | td=2021-06-01 | type=multi_house_2 stage=surcharged eff=2 rights=1 | 현재 sens=["S2"] | protoV2=["S2","S5"]
+SX-34g″ 2026 같은 시료 | td=2026-06-01 | type=multi_house_2 stage=surcharged eff=2 rights=1 | 현재 sens=["S2","S3"] | protoV2=["S2","S3(4개월~2026-09-09)"]
+SX-34g″ S5 권리 가드 제거(뮤턴트) | td=2026-06-01 | type=multi_house_2 stage=surcharged eff=2 rights=1 | 현재 sens=["S2","S3"] | protoV2=["S2","S3(4개월~2026-09-09)","S5"]
+SX-29m′ 입주권 양도 + 행 2016 + 혼인 2019 | td=2021-06-01 | type=none stage=excluded eff=2 rights=0 | 현재 sens=[] | protoV2=[]
+SX-29m′ 구 호 권리 가드 제거(뮤턴트) | td=2021-06-01 | type=none stage=excluded eff=2 rights=0 | 현재 sens=[] | protoV2=[]
+SX-29m″ 입주권 양도 + 행 2016 | td=2021-06-01 | type=multi_house_2 stage=surcharged eff=2 rights=1 | 현재 sens=["S2"] | protoV2=["S2"]
+SX-29m″ 구 호 권리 가드 제거(뮤턴트) | td=2021-06-01 | type=multi_house_2 stage=surcharged eff=2 rights=1 | 현재 sens=["S2"] | protoV2=["S2"]

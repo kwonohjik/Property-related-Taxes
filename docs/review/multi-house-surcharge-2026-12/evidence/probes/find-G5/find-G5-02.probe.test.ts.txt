@@ -1,0 +1,89 @@
+/** probe find-G5-02 — 양도 주택 3호(조특법 §97 감면대상장기임대)·5호 선언 × 양도일 현재 비거주자 (리뷰 전용, 단언 없음) */
+import { it } from "vitest";
+import { appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/find-G5/find-G5-02.obs.txt";
+const TD = "2026-11-02";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const roster = [
+  { id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2016-01-01" },
+  { id: "h2", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2017-01-01" },
+];
+
+function mk(top: Record<string, unknown>) {
+  const c = {
+    id: "g5b", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "600000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "1998-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "400000000" },
+      houses: roster,
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(label: string, f: ReturnType<typeof mk>) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify({ ...body, simulation: { acquisitionPrice: 100000000, expenses: 0 } }),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json.data;
+  const v = validateAllSurchargeSteps(f);
+  const sellingRow = (body.property.houses as Record<string, unknown>[] | undefined)?.find((h) => h.id === "selling");
+  const out = {
+    label,
+    status: res.status,
+    bodyFlags: {
+      transferorNonResidentAtTransfer: body.property.transferorNonResidentAtTransfer,
+      sellingRowExclusionKeys: sellingRow ? Object.keys(sellingRow).filter((k) => /TaxIncentive|TaxSpecial|isTaxIncentiveRental/.test(k)) : null,
+      sellingRowTaxIncentive: sellingRow ? { isTaxIncentiveRental: sellingRow.isTaxIncentiveRental, isTaxSpecialExemption: sellingRow.isTaxSpecialExemption } : null,
+    },
+    validationErrors: v.filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`),
+    validationWarnings: v.filter((e) => e.severity === "warning").map((e) => `${e.field}: ${e.message}`),
+    notices: d?.notices,
+    headline: d?.headline && {
+      surchargeType: d.headline.result.surchargeType,
+      effectiveHouseCount: d.headline.result.effectiveHouseCount,
+      exclusionReasons: d.headline.result.exclusionReasons,
+      warnings: d.headline.result.warnings,
+      decisionStage: d.headline.decisionStage,
+      narrativeChecks: d.headline.narrative.checks,
+      exclusionStep: d.headline.narrative.steps.find((s: { id: string }) => s.id === "exclusion"),
+    },
+    rateImpact: d?.rateImpact && { addonRate: d.rateImpact.addonRate, lthdExcluded: d.rateImpact.lthdExcluded },
+    simulation: d?.simulation,
+    exemptionUnmet: d?.exemption?.judgment?.unmetExceptions?.map((u: { id: string }) => u.id),
+    error: json.error,
+  };
+  appendFileSync(OUT, `\n===== ${label} =====\n` + JSON.stringify(out, null, 2) + `\n「비거주」 포함(headline·notices·rateImpact): ${JSON.stringify([d?.headline, d?.notices, d?.rateImpact]).includes("비거주")}\n`);
+}
+
+const tir = { isTaxIncentiveRental: true, rentalPeriodYears: "10", rentalStartDate: "1999-01-01", isNationalSizeHousing: true, isApartment: false };
+it("G5-02 3호 선언 · 거주자", async () => {
+  await judge("A 3호·거주자", mk({ sellingHouseExclusion: { taxIncentiveRental: tir } }));
+});
+it("G5-02 3호 선언 · 양도일 현재 비거주자", async () => {
+  await judge("B 3호·비거주자", mk({ sellingHouseExclusion: { taxIncentiveRental: tir }, transferorNonResident: true }));
+});
+it("G5-02 5호 선언 · 양도일 현재 비거주자", async () => {
+  await judge("C 5호·비거주자", mk({ sellingHouseExclusion: { isTaxSpecialExemption: true }, transferorNonResident: true }));
+});
+it("G5-02 대조 — 선언 없음 · 비거주자", async () => {
+  await judge("D 선언없음·비거주자", mk({ transferorNonResident: true }));
+});

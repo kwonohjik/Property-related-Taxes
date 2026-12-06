@@ -1,0 +1,244 @@
+
+### S3-ctl 2026-06-01 서초 양도(2015 취득) + 다목 계약 2026-05-01
+validationErrors=[]
+sentGracePeriod={"contractDate":"2026-05-01","isLandPermitTarget":false,"depositReceiptConfirmed":true}
+headline={"type":"multi_house_2","applicable":false,"suspended":true,"basis":"da","excl":[],"checks":[]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": false,
+  "suspended": true,
+  "excl": [],
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "gn",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "warnings": []
+ }
+]
+
+### S3-da 2026-12-01 서초 양도 + 다목 계약 2026-05-09
+validationErrors=[]
+sentGracePeriod={"contractDate":"2026-05-09","isLandPermitTarget":false,"depositReceiptConfirmed":true}
+headline={"type":"multi_house_2","applicable":true,"suspended":false,"excl":[],"checks":[]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "gn",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "warnings": []
+ }
+]
+
+### S3-na 2026-12-01 서초 양도 + 나목 신청 2026-05-01·계약 2026-08-20
+validationErrors=[]
+sentGracePeriod={"contractDate":"2026-08-20","isLandPermitTarget":true,"permitApplicationDate":"2026-05-01","permitGranted":true,"depositReceiptConfirmed":true}
+headline={"type":"multi_house_2","applicable":true,"suspended":false,"excl":[],"checks":[]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "gn",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [
+   "S1",
+   "S2",
+   "S3"
+  ],
+  "warnings": []
+ }
+]
+
+### M 2021-06-01 혼인 2019-03-01 · 양도=강남(본인) · 행 sp=서초(배우자 쪽)
+validationErrors=[]
+sentGracePeriod=undefined
+headline={"type":"none","applicable":false,"suspended":false,"excl":["marriage_merge: 혼인일(2019-03-01) 5년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①6호(2023.2.28. 개정 전))"],"checks":[]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "none",
+  "applicable": false,
+  "suspended": false,
+  "excl": [
+   "marriage_merge"
+  ],
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "sp",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [
+   "S2"
+  ],
+  "warnings": []
+ }
+]
+
+### M-swap 양도=서초(배우자 쪽) · 행 me=강남
+validationErrors=[]
+sentGracePeriod=undefined
+headline={"type":"multi_house_2","applicable":true,"suspended":false,"excl":[],"checks":[]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "me",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [
+   "S2"
+  ],
+  "warnings": []
+ }
+]
+
+### P9 2021-06-01 강남 양도 · 행 sc 서초 기준시가 빈칸
+validationErrors=[]
+sentGracePeriod=undefined
+headline={"type":"multi_house_2","applicable":true,"suspended":false,"excl":[],"checks":[]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "sc",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [
+   "S2"
+  ],
+  "warnings": [
+   "양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"
+  ]
+ }
+]
+
+### P9-ctl 같은 행 기준시가 9천만
+validationErrors=[]
+sentGracePeriod=undefined
+headline={"type":"multi_house_2","applicable":true,"suspended":false,"excl":[],"checks":[]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "sc",
+  "basis": "simplified",
+  "type": "none",
+  "applicable": false,
+  "suspended": false,
+  "excl": [
+   "low_price_two_house"
+  ],
+  "sens": [],
+  "warnings": []
+ }
+]
+
+### P9-swap 서초(빈칸) 양도 · 행 강남
+validationErrors=[]
+sentGracePeriod=undefined
+headline={"type":"multi_house_2","applicable":true,"suspended":false,"excl":[],"checks":["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]}
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [],
+  "warnings": [
+   "양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"
+  ]
+ },
+ {
+  "id": "gn",
+  "basis": "simplified",
+  "type": "multi_house_2",
+  "applicable": true,
+  "suspended": false,
+  "excl": [],
+  "sens": [
+   "S2"
+  ],
+  "warnings": []
+ }
+]

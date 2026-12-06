@@ -1,0 +1,9 @@
+stdout | __tests__/zz-mhsr-plan-probe/p10rv-01.probe.test.ts > E3 months=null last
+E3 months=null civil=2026-05-09 end=2026-05-11 extended=true
+MS46 강릉(비조정) 1주택 + 같은 날 분양권 | base=none/one_house_or_less/1 alt=none/not_regulated/2 | 유형·유예 비교=false · 계획(유형+stage) 비교=true
+MS46 강남(조정) 1주택 + 같은 날 분양권 | base=none/one_house_or_less/1 alt=none/excluded/2 | 유형·유예 비교=false · 계획(유형+stage) 비교=true
+MS46 강릉(비조정) 1주택 + 같은 날 입주권 | base=none/one_house_or_less/1 alt=none/not_regulated/2 | 유형·유예 비교=false · 계획(유형+stage) 비교=true
+ ✓ |node| __tests__/zz-mhsr-plan-probe/p10rv-01.probe.test.ts > E3 months=null last 2ms
+ ✓ |node| __tests__/zz-mhsr-plan-probe/p10rv-01.probe.test.ts > MS-46 (나) none→none stage 9ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)

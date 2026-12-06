@@ -1,0 +1,15 @@
+ lib/calc/swap-selling-house.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/lib/calc/swap-selling-house.ts b/lib/calc/swap-selling-house.ts
+index 850b6ac5c..9369df4ac 100644
+--- a/lib/calc/swap-selling-house.ts
++++ b/lib/calc/swap-selling-house.ts
+@@ -196,7 +196,7 @@ export const ROW_FIELD_DISPOSITION = {
+ /** 세대 사실 — 어느 주택을 양도하든 같다. 나머지 폼 칸은 초기값으로 돌린다. */
+ const KEEP_FORM_KEYS = [
+   "isOneHousehold", "transferDate", "presaleRights", "marriageDate", "parentalCareMergeDate", "parentalCareParentAge",
+-  "transferorNonResident", "nonResidentPeriod", "nonResidentStartDate", "residentFromDate", "legacyHouseCountPrecedence",
++
+ ] as const satisfies readonly (keyof OneHouseJudgmentFormData)[];
+ 
+ function formKeyGroup(key: string): string {

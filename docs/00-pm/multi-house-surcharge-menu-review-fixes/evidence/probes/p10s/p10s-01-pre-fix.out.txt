@@ -1,0 +1,70 @@
+LEAF months=4 civil=2026-09-09 dow=3 end=2026-09-09 extended=false
+LEAF months=6 civil=2026-11-09 dow=1 end=2026-11-09 extended=false
+LEAF code=1168010100 capital=true months=4
+LEAF code=1165010100 capital=true months=4
+LEAF code=1144010100 capital=true months=6
+LEAF code=4113510100 capital=true months=6
+LEAF code=2635010100 capital=false months=null
+LEAF code=2818510100 capital=true months=null
+LEAF code=4131010100 capital=true months=null
+LEAF code=4122025621 capital=true months=null
+LEAF code=5115010100 capital=false months=null
+LEAF code=4111710100 capital=true months=6
+LEAF code=(없음) capital=null months=null
+LEAF holding 2025-01-01→2026-06-01 = false
+LEAF holding 2024-06-01→2026-06-01 = true
+LEAF holding 2024-06-02→2026-06-01 = true
+LEAF holding 2024-06-03→2026-06-01 = false
+LEAF old8 A 종전2015·신규2020-03-01 → true
+LEAF old8 신규2017(3년 지남) → false
+LEAF old8 행이 나중 취득 → false
+LEAF old8 실제 3채 → false
+LEAF old8 같은 날 → false
+LEAF old8 2023-03-01 양도 → false
+LEAF old8 householdHousingCount undefined → false
+MS29-H 상속 양도+일반 행 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=[] | 수정안 sens=["S1[8(3년 지남),13]"]
+MS29-H' 2019(13호 전) | td=2019-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=[] | 수정안 sens=["S1[8(3년 지남)]"]
+MS29-A 구8호 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S1[8(3년 안)]"]
+MS29-A' 2019 | td=2019-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S1[8(3년 안)]"]
+MS29-A-neg 행이 나중 취득 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=[]
+MS29-A-3y 신규 2017(3년 지남) | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S1[8(3년 지남)]"]
+MS29-A-3채 | td=2021-06-01 | row=h2 type=multi_house_3plus applicable=true crisis=false stage=surcharged | 현재 sens=["S1"] | 수정안 sens=[]
+MS29-M 혼인 2019-03-01 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S1[6]"]
+MS29-M-neg 혼인 2015(5년 지남) | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=[]
+MS29-P 동거봉양 2017-01-01 over_60 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S1[5]"]
+MS29-P2 동거봉양 parentAge 없음 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S1[5]"]
+MS29-ctl 2026 15호 시기 | td=2026-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1","S3(~2026-09-09)"]
+MS31-P1 3주택 crisis | td=2026-06-01 | row=crisis type=multi_house_3plus applicable=false crisis=true stage=surcharged | 현재 sens=[] | 수정안 sens=["S1","S3(~2026-09-09)"]
+MS31-P1 3주택 normal | td=2026-06-01 | row=normal type=multi_house_3plus applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S3"] | 수정안 sens=["S1","S3(~2026-09-09)"]
+MS31-P2 2주택 crisis 서울+서울 | td=2026-06-01 | row=crisis type=multi_house_2 applicable=false crisis=true stage=surcharged | 현재 sens=[] | 수정안 sens=["S1","S3(~2026-09-09)"]
+MS31-P2b 2주택 crisis 서초+강릉(비조정) | td=2026-06-01 | row=crisis type=multi_house_2 applicable=false crisis=true stage=surcharged | 현재 sens=[] | 수정안 sens=["S1","S2","S3(~2026-09-09)"]
+MS31-P2c 2주택 crisis 서초+해운대 | td=2026-06-01 | row=crisis type=multi_house_2 applicable=false crisis=true stage=surcharged | 현재 sens=[] | 수정안 sens=["S1","S2","S3(~2026-09-09)"]
+MS31-P3 2021 2주택 crisis | td=2021-06-01 | row=crisis type=multi_house_2 applicable=false crisis=true stage=surcharged | 현재 sens=[] | 수정안 sens=["S1[8(3년 지남)]"]
+MS32 서초 4개월 | td=2026-09-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1","S3(~2026-09-09)"]
+MS32 서초 4개월 | td=2026-09-09 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1","S3(~2026-09-09)"]
+MS32 서초 4개월 | td=2026-09-10 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1"]
+MS32 서초 4개월 | td=2026-09-18 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1"]
+MS32 마포 6개월 | td=2026-11-09 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1","S3(~2026-11-09)"]
+MS32 마포 6개월 | td=2026-11-10 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1"]
+MS32 분당 6개월 | td=2026-11-09 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1","S3(~2026-11-09)"]
+MS32 분당 6개월 | td=2026-11-10 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1"]
+MS32 보유 2년 미만(2025-01-01 취득) | td=2026-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1"]
+MS32 보유 2년 경계(2024-06-02 취득) | td=2026-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1","S3(~2026-09-09)"]
+MS32/73 구리(나·다목 대상 아님) | td=2026-09-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2"] | 수정안 sens=["S1"]
+MS33 강남+서초 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=[]
+MS33 강남+분당 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=[]
+MS33 강남+인천연수 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=[]
+MS33 강남+해운대 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S2"]
+MS33 강남+코드없음 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S2"]
+MS33 해운대(양도)+강남 행 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S2"]
+MS73 강남+강릉5억 행=서초(3주택 아님 — 강릉 비조정 양도) | td=2026-09-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1","S2","S3(~2026-09-09)"]
+MS34 서초 기준시가 빈칸 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S5"]
+MS34 서초 9천만 | td=2021-06-01 | row=h2 type=none applicable=false crisis=false stage=excluded | 현재 sens=[] | 수정안 sens=[]
+MS34 서초 5억 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=[]
+MS34 서초 빈칸+정비구역 | td=2021-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=[]
+MS34 3주택 서초 빈칸 | td=2021-06-01 | row=h2 type=multi_house_3plus applicable=true crisis=false stage=surcharged | 현재 sens=["S1"] | 수정안 sens=[]
+MS34 2026-09-01 서초 빈칸 | td=2026-09-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S1","S2","S3"] | 수정안 sens=["S1","S3(~2026-09-09)","S5"]
+MS35 매탄 inDistrict=undefined | td=2019-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=["S6"]
+MS35 매탄 inDistrict=false | td=2019-06-01 | row=h2 type=none applicable=false crisis=false stage=not_regulated | 현재 sens=[] | 수정안 sens=[]
+MS35 매탄 inDistrict=true | td=2019-06-01 | row=h2 type=multi_house_2 applicable=true crisis=false stage=surcharged | 현재 sens=["S2"] | 수정안 sens=[]
+MS35 매탄 미응답 3주택 | td=2019-06-01 | row=h2 type=multi_house_3plus applicable=true crisis=false stage=surcharged | 현재 sens=[] | 수정안 sens=["S6"]

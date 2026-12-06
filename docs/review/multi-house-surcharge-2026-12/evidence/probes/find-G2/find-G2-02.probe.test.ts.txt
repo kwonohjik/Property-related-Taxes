@@ -1,0 +1,191 @@
+/**
+ * probe find-G2-02
+ * (A) 계산기 고유 관례(세대 주택 수에 임대주택 포함 — RentalHousingExceptionSection 안내)로 같은 사실을 넣었을 때:
+ *     명부 없음 → noRosterRentalResidenceHouses(카드 사실 없는 REGION 행) 경로의 결론·세액.
+ * (B) ⑳ + §155① 중첩(명부에 신규 주택 D) — 메뉴 headline·표 D행 vs 엔진 반사실(카드 호를 명부 행으로 더함) vs 계산기(핸드오프).
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { judgeSurchargeRowSimplified } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { rentalCardSurchargeRows } from "@/lib/tax-engine/rental-card-surcharge-rows";
+import { buildCaseForm } from "../calc/one-house-rulings/harness";
+import { handoff, runCalc, withToday, mkCase } from "../calc/one-house-pr6b/_helpers";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
+
+const OUT =
+  "evidence/probes/find-G2/find-G2-02.observed.txt";
+const log = (label: string, o: unknown) =>
+  fs.appendFileSync(OUT, `### ${label}\n${typeof o === "string" ? o : JSON.stringify(o, null, 1)}\n`);
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(
+    async (_t, date) => loadFallbackTransferRates(date as Date) as Awaited<ReturnType<typeof preloadTaxRates>>,
+  );
+});
+
+const monthsBetween = (a: string, b: string) => {
+  const [ay, am] = a.split("-").map(Number);
+  const [by, bm] = b.split("-").map(Number);
+  return (by - ay) * 12 + (bm - am);
+};
+
+const unit = (id: string, td: string, is918: boolean, regDate: string, regionCode: string) => ({
+  unitId: id,
+  businessRegistrationDate: regDate,
+  rentalRegistrationDate: regDate,
+  rentalRegisteredDate: regDate,
+  rentalCategory: "long_general",
+  rentalAcquisitionType: "purchase",
+  isApartment: false,
+  region: "seoul-metro",
+  regionCode,
+  standardPriceAtRentalStart: "250000000",
+  acquisitionOfficialPrice: "250000000",
+  isNationalSizeHousing: true,
+  hasMinimum2Units: false,
+  rentalMonths: String(monthsBetween(regDate.slice(0, 7), td.slice(0, 7))),
+  requirementsConfirmed: true,
+  isExcluded918Rule: is918,
+  hasContractDepositProof: false,
+});
+
+function neutralFill(t: TransferFormData): TransferFormData {
+  const assets = t.assets.map((a, i) =>
+    i === 0
+      ? { ...a, fixedAcquisitionPrice: a.fixedAcquisitionPrice || "500000000", actualAcquisitionPrice: (a as { actualAcquisitionPrice?: string }).actualAcquisitionPrice || "500000000" }
+      : a,
+  );
+  return { ...t, assets } as TransferFormData;
+}
+
+async function menuOf(c: ReturnType<typeof mkCase>) {
+  const f = buildCaseForm(c);
+  const ve = validateAllSurchargeSteps(f).map((e) => `${e.severity}:${e.field}:${e.message.slice(0, 90)}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  return { f, body, status: res.status, err: j?.error, ve, d: j?.data };
+}
+
+const calcOut = (k: Awaited<ReturnType<typeof runCalc>>, f: TransferFormData) => ({
+  status: k.status,
+  householdHousingCount: f.householdHousingCount,
+  housesLen: f.houses?.length,
+  issues: k.issues.filter((s) => !/addressJibun/.test(s)),
+  isExempt: k.result?.isExempt,
+  isPartialExempt: k.result?.isPartialExempt,
+  surchargeType: k.result?.surchargeType,
+  surchargeRate: k.result?.surchargeRate,
+  evalCount: k.result?.multiHouseSurchargeEvaluation?.effectiveHouseCount,
+  evalType: k.result?.multiHouseSurchargeEvaluation?.surchargeType,
+  evalExclusions: k.result?.multiHouseSurchargeEvaluation?.exclusionReasons?.map((e: { type: string; detail: string }) => `${e.type}:${e.detail.slice(0, 70)}`),
+  determinedTax: k.result?.determinedTax,
+  appliedRate: k.result?.appliedRate,
+  warnings: (k.result?.warnings ?? []).filter((w: string) => /중과|주택 수|임대/.test(w)).map((w: string) => w.slice(0, 200)),
+});
+
+describe("find-G2-02 (A) 계산기 고유 관례 — 세대 주택 수 = 거주 + 임대 호", () => {
+  for (const td of ["2020-08-03", "2021-06-01"]) {
+    for (const is918 of [true, false]) {
+      const label = `(A) td=${td} · 918=${is918} · 임대 1호 · 계산기 householdHousingCount=2 · 명부 없음`;
+      it(label, async () => {
+        const c = mkCase("2026-12-06", {
+          isOneHousehold: true,
+          transferDate: td,
+          contractTotalPrice: "1500000000",
+          asset: {
+            assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: "1168010100", standardPriceAtTransfer: "1000000000",
+            residenceInputMode: "direct", residencePeriodMonthsAsset: "60",
+            rentalHousingException: { applyException: true, scenario: "A", rentalUnits: [unit("u1", td, is918, "2019-03-01", "1165010100")] },
+          },
+          houses: [],
+        });
+        await withToday(c.today, async () => {
+          const f = buildCaseForm(c);
+          const base = neutralFill(handoff(f));
+          const hand = await runCalc(base);
+          const nat = { ...base, householdHousingCount: "2" } as TransferFormData;
+          const native = await runCalc(nat);
+          log(label, { handoff_count1: calcOut(hand, base), native_count2: calcOut(native, nat) });
+        });
+      });
+    }
+  }
+});
+
+describe("find-G2-02 (B) ⑳ + §155① 중첩 · 명부 D(신규 주택)", () => {
+  for (const td of ["2020-08-03", "2021-06-01", "2023-06-01"]) {
+    const label = `(B) td=${td} · 거주 A(강남) + 카드 R(2018-01-15 등록 · 918 아님) + 명부 D(서초 2019-01-01 · 5억)`;
+    it(label, async () => {
+      const dAcq = td === "2023-06-01" ? "2022-01-01" : "2019-01-01";
+      const c = mkCase("2026-12-06", {
+        isOneHousehold: true,
+        transferDate: td,
+        contractTotalPrice: "1500000000",
+        asset: {
+          assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: "1168010100", standardPriceAtTransfer: "1000000000",
+          residenceInputMode: "direct", residencePeriodMonthsAsset: "60",
+          rentalHousingException: { applyException: true, scenario: "A", rentalUnits: [unit("r", td, false, "2018-01-15", "1171010100")] },
+        },
+        houses: [{ id: "d", region: "capital", regionCode: "1165010100", officialPrice: "500000000", acquisitionDate: dAcq, acquisitionOrigin: "general" }],
+      });
+      await withToday(c.today, async () => {
+        const m = await menuOf(c);
+        const d = m.d;
+        const menu = {
+          status: m.status,
+          err: m.err,
+          ve: m.ve,
+          rentalPassed: d?.exemption?.rentalHousingException?.passed,
+          exempt: [d?.exemption?.judgment?.isExempt, d?.exemption?.judgment?.isPartialExempt],
+          applied: d?.exemption?.judgment?.appliedExceptions?.map((x: { id: string }) => x.id),
+          headline: [d?.headline?.result?.effectiveHouseCount, d?.headline?.result?.surchargeType, d?.headline?.decisionStage],
+          headlineExcl: d?.headline?.result?.exclusionReasons?.map((e: { type: string; detail: string }) => `${e.type}:${e.detail.slice(0, 90)}`),
+          rows: d?.rows?.houses?.map((r: { houseId: string; result: { surchargeType: string; effectiveHouseCount: number }; stage: string; sensitivity: { id: string }[] }) => [
+            r.houseId, r.result.effectiveHouseCount, r.result.surchargeType, r.stage, r.sensitivity.map((s) => s.id),
+          ]),
+        };
+        const { engineInput } = buildJudgmentEngineInput(propertySchema.parse(m.body.property));
+        const rates = parseRatesFromMap(loadFallbackTransferRates(engineInput.transferDate));
+        const hce = resolveHceGeneralHouseAcquisitionDate(engineInput);
+        const cardRows = rentalCardSurchargeRows(engineInput.rentalHousingException!.rentalUnits, engineInput.transferDate);
+        const wi = { ...engineInput, houses: [...(engineInput.houses ?? []), ...cardRows] };
+        const cfHead = runMultiHouseSurchargeStep(wi, rates, [], { excluded: false }, hce);
+        const cfRowD = judgeSurchargeRowSimplified(wi, rates, "d", hce);
+        const counterfactual = {
+          cardRows: cardRows.map((r) => [r.id, r.rentalType]),
+          headline: [cfHead?.effectiveHouseCount, cfHead?.surchargeType],
+          headlineExcl: cfHead?.exclusionReasons?.map((e) => `${e.type}:${e.detail.slice(0, 90)}`),
+          rowD: [cfRowD?.result.effectiveHouseCount, cfRowD?.result.surchargeType],
+          engineHouseholdCount: engineInput.householdHousingCount,
+          temporaryTwoHouse: engineInput.temporaryTwoHouse,
+        };
+        const base = neutralFill(handoff(m.f));
+        const k = await runCalc(base);
+        log(label, { menu, counterfactual, calcHandoff: calcOut(k, base) });
+      });
+    });
+  }
+});

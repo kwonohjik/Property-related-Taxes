@@ -1,0 +1,18 @@
+[01a] pre errors []
+[01a] pre headline(selling) {"basis":"headline","type":"none","count":2,"reasons":["only_general_two_house"],"stage":"excluded","sens":[]}
+[01a] pre table row h2 {"basis":"simplified","type":"none","count":2,"reasons":["tax_special_exemption"],"stage":"excluded","sens":[]}
+[01a] cleared ["미분양주택 여부","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[01a] post sellingHouseExclusion null
+[01a] post errors []
+[01a] post headline (was h2) {"basis":"headline","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":[]}
+[01a] control errors []
+[01a] control: + selling 5호 토글 {"basis":"headline","type":"none","count":2,"reasons":["tax_special_exemption"],"stage":"excluded","sens":[]}
+[01b] pre errors []
+[01b] pre headline (A) {"basis":"headline","type":"none","count":2,"reasons":["tax_special_exemption"],"stage":"excluded","sens":[]}
+[01b] pre table row h2 {"basis":"simplified","type":"none","count":2,"reasons":["only_general_two_house"],"stage":"excluded","sens":[]}
+[01b] cleared ["조세특례제한법 감면 중과 배제 선언","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[01b] post row(old A).isUnsoldHousing false
+[01b] post errors []
+[01b] post table row (old A) {"basis":"simplified","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":["S1","S2","S3"]}
+[01b] post headline (old h2) {"basis":"headline","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":[]}
+[01b] control: row 5호 칩 켬 {"basis":"simplified","type":"none","count":2,"reasons":["tax_special_exemption"],"stage":"excluded","sens":[]}

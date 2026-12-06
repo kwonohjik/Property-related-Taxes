@@ -1,0 +1,42 @@
+[2021-06-01] flags.surcharge hideSellingHouseExclusion=false hideGracePeriod=false
+[2021-06-01] derivedCount=2 viewForm.householdHousingCount=2
+[2021-06-01] sellingHouseExclusionVisible=true twoHouse=true ltr=true tir=true preDesig=true grace=true
+[2021-06-01] baseline ⑧ errors=[]
+[2021-06-01] 사원용 ON+기간 공백 ⑧ errors=["sellingHouseExclusion.freeProvisionYears: 양도 주택 사원용 주택: 무상 제공 기간(년)을 입력하세요."]
+[2021-06-01] 한시유예 ON+계약일 공백 ⑧ errors=["gracePeriod.contractDate: 중과 한시 유예: 매매계약 체결일을 입력하세요."]
+[2021-06-01] R0 status=200 scope={"supported":false,"reason":"non_housing_sale"} err=undefined
+[2021-06-01] 사원용 본문 selling 행={"isEmployeeHousing":true,"freeProvisionYears":12} ⑧=[]
+[2021-06-01] R사원용 status=200 same-as-R0(judgmentBaseDate 제외)=true
+[2021-06-01] 한시유예 본문 gracePeriod 실림={"contractDate":"2021-03-01","isLandPermitTarget":false,"permitGranted":false,"depositReceiptConfirmed":true} ⑧=[]
+[2021-06-01] R한시유예 status=200 same-as-R0=true
+[2021-06-01] 2호 본문 selling.isLongTermRental=true ⑧=[]
+[2021-06-01] R2호 status=200 same-as-R0=true exemption.isExempt R0=false R2호=false
+[2021-06-01] 대조 주택양도 R0 scope={"supported":true} headline=multi_house_3plus 사원용 headline=none exclusion=["employee_housing_10years"]
+[2026-07-01] flags.surcharge hideSellingHouseExclusion=false hideGracePeriod=false
+[2026-07-01] derivedCount=2 viewForm.householdHousingCount=2
+[2026-07-01] sellingHouseExclusionVisible=true twoHouse=true ltr=true tir=true preDesig=true grace=true
+[2026-07-01] baseline ⑧ errors=[]
+[2026-07-01] 사원용 ON+기간 공백 ⑧ errors=["sellingHouseExclusion.freeProvisionYears: 양도 주택 사원용 주택: 무상 제공 기간(년)을 입력하세요."]
+[2026-07-01] 한시유예 ON+계약일 공백 ⑧ errors=["gracePeriod.contractDate: 중과 한시 유예: 매매계약 체결일을 입력하세요."]
+[2026-07-01] R0 status=200 scope={"supported":false,"reason":"non_housing_sale"} err=undefined
+[2026-07-01] 사원용 본문 selling 행={"isEmployeeHousing":true,"freeProvisionYears":12} ⑧=[]
+[2026-07-01] R사원용 status=200 same-as-R0(judgmentBaseDate 제외)=true
+[2026-07-01] 한시유예 본문 gracePeriod 실림={"contractDate":"2026-04-01","isLandPermitTarget":false,"permitGranted":false,"depositReceiptConfirmed":true} ⑧=[]
+[2026-07-01] R한시유예 status=200 same-as-R0=true
+[2026-07-01] 2호 본문 selling.isLongTermRental=true ⑧=[]
+[2026-07-01] R2호 status=200 same-as-R0=true exemption.isExempt R0=false R2호=false
+[2026-07-01] 대조 주택양도 R0 scope={"supported":true} headline=multi_house_3plus 사원용 headline=none exclusion=["employee_housing_10years"]
+[2024-06-01] flags.surcharge hideSellingHouseExclusion=false hideGracePeriod=false
+[2024-06-01] derivedCount=2 viewForm.householdHousingCount=2
+[2024-06-01] sellingHouseExclusionVisible=true twoHouse=true ltr=true tir=true preDesig=false grace=false
+[2024-06-01] baseline ⑧ errors=[]
+[2024-06-01] 사원용 ON+기간 공백 ⑧ errors=["sellingHouseExclusion.freeProvisionYears: 양도 주택 사원용 주택: 무상 제공 기간(년)을 입력하세요."]
+[2024-06-01] 한시유예 ON+계약일 공백 ⑧ errors=[]
+[2024-06-01] R0 status=200 scope={"supported":false,"reason":"non_housing_sale"} err=undefined
+[2024-06-01] 사원용 본문 selling 행={"isEmployeeHousing":true,"freeProvisionYears":12} ⑧=[]
+[2024-06-01] R사원용 status=200 same-as-R0(judgmentBaseDate 제외)=true
+[2024-06-01] 한시유예 본문 gracePeriod 실림=null ⑧=[]
+[2024-06-01] R한시유예 status=200 same-as-R0=true
+[2024-06-01] 2호 본문 selling.isLongTermRental=true ⑧=[]
+[2024-06-01] R2호 status=200 same-as-R0=true exemption.isExempt R0=false R2호=false
+[2024-06-01] 대조 주택양도 R0 scope={"supported":true} headline=none 사원용 headline=none exclusion=[]

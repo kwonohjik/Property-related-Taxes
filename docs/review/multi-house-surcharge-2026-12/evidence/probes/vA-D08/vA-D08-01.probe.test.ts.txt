@@ -1,0 +1,153 @@
+/**
+ * probe vA-D08-01 — §167의3⑨ 「혼인한 날 현재 1세대3주택 이상」 요건 재현(독립 시료).
+ * 혼인(1+1=2) → 뒤의 동거봉양 합가로 3주택. 대조: 동거봉양이 먼저(혼인일 현재 3주택) · 「먼저 양도」 선언 변형.
+ */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { spouseHoldingQuestionApplies, spouseHoldingRowRole, spouseHoldingUnansweredIndexes } from "@/lib/calc/spouse-holding-scope";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import {
+  createInitialOneHouseJudgmentForm,
+  withDerivedHouseCount,
+  type OneHouseJudgmentFormData,
+} from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { withPhrpAnsweredNo } from "../calc/_helpers/phrp-154-10-answer";
+
+const OUT =
+  "evidence/probes/vA-D08/vA-D08-01.out.txt";
+const log = (s: string) => fs.appendFileSync(OUT, s + "\n");
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const SONGPA = "1171010100";
+
+function form(houses: HouseEntry[], over: Partial<OneHouseJudgmentFormData>): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return withPhrpAnsweredNo({
+    ...f,
+    isOneHousehold: true,
+    transferDate: "2021-07-01",
+    contractTotalPrice: "850000000",
+    assets: [
+      {
+        ...f.assets[0],
+        assetKind: "housing",
+        acquisitionDate: "2015-01-01",
+        regionCode: GANGNAM,
+        standardPriceAtTransfer: "600000000",
+        residenceInputMode: "direct",
+        residencePeriods: [],
+      },
+    ],
+    houses,
+    ...over,
+  } as OneHouseJudgmentFormData);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = { ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 400000000, expenses: 0 } };
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  return { status: res.status, data: j.data, error: j.error, body };
+}
+
+async function run(label: string, f: OneHouseJudgmentFormData) {
+  const r = await judge(f);
+  const all = validateAllSurchargeSteps(f);
+  const view = withDerivedHouseCount(f) as unknown as TransferFormData;
+  const h = r.data?.headline?.result;
+  const sim = r.data?.simulation;
+  log(
+    `\n===== ${label} =====\n` +
+      JSON.stringify(
+        {
+          status: r.status,
+          error: r.error,
+          validationErrors: all.filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`),
+          validationWarnings: all.filter((e) => e.severity !== "error").map((e) => `${e.field}: ${e.message}`),
+          spouseQuestionShown_viewForm: spouseHoldingQuestionApplies(view),
+          spouseUnansweredIdx: spouseHoldingUnansweredIndexes(view),
+          rowRoles: (f.houses ?? []).map((x) => `${x.id}:${x.mergeOrigin}:${spouseHoldingRowRole(x, view)}`),
+          bodyProperty: {
+            marriageMerge: r.body.property?.marriageMerge,
+            parentalCareMerge: r.body.property?.parentalCareMerge,
+            isFirstTransferredInMerge: r.body.property?.isFirstTransferredInMerge,
+            houses: r.body.property?.houses?.map((x: { id: string; spouseHeldAtTransfer?: string; mergeOrigin?: string }) => `${x.id}:${x.mergeOrigin}:${x.spouseHeldAtTransfer}`),
+          },
+          effectiveHouseCount: h?.effectiveHouseCount,
+          surchargeType: h?.surchargeType,
+          surchargeApplicable: h?.surchargeApplicable,
+          excluded: h?.excludedHouses?.map((e: { houseId: string; reason: string }) => `${e.houseId}:${e.reason}`),
+          exclusionReasons: h?.exclusionReasons?.map((e: { type: string }) => e.type),
+          addonRate: r.data?.rateImpact?.addonRate,
+          exemption: {
+            isExempt: r.data?.exemption?.judgment?.isExempt,
+            applied: r.data?.exemption?.judgment?.appliedExceptions?.map((e: { id: string }) => e.id),
+          },
+          simulation: sim ? { status: sim.status, withSurcharge: sim.withSurcharge?.totalTax, withoutSurcharge: sim.withoutSurcharge?.totalTax } : null,
+          headlineWarnings: h?.warnings,
+          notices: r.data?.notices,
+        },
+        null,
+        2,
+      ),
+  );
+}
+
+describe("vA-D08-01", () => {
+  it("run", async () => {
+    try {
+      fs.unlinkSync(OUT);
+    } catch {
+      /* none */
+    }
+    // 혼인이 먼저: 배우자 쪽 = counterpart_side, 부모 쪽 = second_merge_side
+    const marriageFirst = (bAns: "yes" | "no" | undefined): HouseEntry[] => [
+      makeHouse("sp", {
+        regionCode: SONGPA,
+        acquisitionDate: "2012-05-01",
+        officialPrice: "500000000",
+        mergeOrigin: "counterpart_side",
+        ...(bAns ? { spouseHeldAtTransfer: bAns } : {}),
+      } as Partial<HouseEntry>),
+      makeHouse("pa", { regionCode: SEOCHO, acquisitionDate: "2009-01-01", officialPrice: "500000000", mergeOrigin: "second_merge_side" } as Partial<HouseEntry>),
+    ];
+    const mfTop = { marriageDate: "2019-03-01", parentalCareMergeDate: "2020-09-01", parentalCareParentAge: "over_60" } as Partial<OneHouseJudgmentFormData>;
+
+    await run("R0 혼인 먼저 · 배우자 행 미응답 (⑧ 요구 확인)", form(marriageFirst(undefined), mfTop));
+    await run("R1 혼인 먼저(혼인일 현재 2주택) · 배우자 행 「예」", form(marriageFirst("yes"), mfTop));
+    await run("R2 혼인 먼저 · 배우자 행 「아니오」(대조)", form(marriageFirst("no"), mfTop));
+
+    // 동거봉양이 먼저: 부모 쪽 = counterpart_side(먼저 합친 쪽), 배우자 쪽 = second_merge_side → 혼인일 현재 3주택(⑨ 성립)
+    const careFirst = (bAns: "yes" | "no"): HouseEntry[] => [
+      makeHouse("sp", {
+        regionCode: SONGPA,
+        acquisitionDate: "2012-05-01",
+        officialPrice: "500000000",
+        mergeOrigin: "second_merge_side",
+        spouseHeldAtTransfer: bAns,
+      } as Partial<HouseEntry>),
+      makeHouse("pa", { regionCode: SEOCHO, acquisitionDate: "2009-01-01", officialPrice: "500000000", mergeOrigin: "counterpart_side" } as Partial<HouseEntry>),
+    ];
+    const cfTop = { marriageDate: "2020-09-01", parentalCareMergeDate: "2019-03-01", parentalCareParentAge: "over_60" } as Partial<OneHouseJudgmentFormData>;
+    await run("R3 동거봉양 먼저(혼인일 현재 3주택) · 배우자 행 「예」(⑨ 성립 대조)", form(careFirst("yes"), cfTop));
+
+    // 「먼저 양도」 선언 변형 — 이중 합가 의제(13호)가 결론을 덮는지
+    await run("R4 혼인 먼저 · 「예」 · 먼저 양도 선언", form(marriageFirst("yes"), { ...mfTop, isFirstTransferredInMerge: true } as Partial<OneHouseJudgmentFormData>));
+    await run("R5 혼인 먼저 · 「아니오」 · 먼저 양도 선언", form(marriageFirst("no"), { ...mfTop, isFirstTransferredInMerge: true } as Partial<OneHouseJudgmentFormData>));
+  });
+});

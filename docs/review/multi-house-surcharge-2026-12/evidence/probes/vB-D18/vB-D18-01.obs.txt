@@ -1,0 +1,40 @@
+===== S1 2주택(강남) =====
+isOneHousehold=true  → surchargeType=multi_house_2 applicable=true count=2 exclusions=[]
+isOneHousehold=false → surchargeType=multi_house_2 applicable=true count=2 exclusions=[]
+결과 JSON 전체 동일: true
+===== S2 3주택(강남) =====
+isOneHousehold=true  → surchargeType=multi_house_3plus applicable=true count=3 exclusions=[]
+isOneHousehold=false → surchargeType=multi_house_3plus applicable=true count=3 exclusions=[]
+결과 JSON 전체 동일: true
+===== S3 2주택 + deemedOneHouseBy155=temporary_two_house + §154① 충족 =====
+isOneHousehold=true  → surchargeType=none applicable=false count=2 exclusions=["temporary_two_house"]
+isOneHousehold=false → surchargeType=none applicable=false count=2 exclusions=["temporary_two_house"]
+결과 JSON 전체 동일: true
+===== S4 2주택 + oldClause8TemporaryTwoHouse=true(2021 양도) =====
+isOneHousehold=true  → surchargeType=none applicable=false count=2 exclusions=["temporary_two_house"]
+isOneHousehold=false → surchargeType=none applicable=false count=2 exclusions=["temporary_two_house"]
+결과 JSON 전체 동일: true
+== static grep (HEAD 3a1b20888) ==
+lib/tax-engine/transfer-tax-mixed-use-surcharge-judge.ts:101:          isOneHousehold: multiHouse!.isOneHousehold,
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:272:  const isOneHouseholdForHouseCount = asset.multiHouse?.isOneHousehold ?? asset.isOneHousehold ?? false;
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:278:    asset.inheritedHouseExclusion && asset.householdHousingCountForExclusion !== undefined && isOneHouseholdForHouseCount
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:298:    isOneHouseholdForHouseCount &&
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:361:    isOneHousehold: asset.multiHouse?.isOneHousehold ?? asset.isOneHousehold ?? false,
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:394:  //   뺄 뿐 1세대 요건을 대신하지 않는다. 단건 `checkExemptionCore`의 `!input.isOneHousehold` · 위 상속 제외(E-14d)와 같은 값.
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:404:    special155Facts && effectiveHouseCount !== undefined && isOneHouseholdForHouseCount
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:428:      ? isOneHouseholdForHouseCount && effectiveHouseCount <= 1
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:462:        isOneHousehold: isOneHouseholdForHouseCount,
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:483:    isOneHouseholdForHouseCount &&
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:498:    isOneHouseholdForHouseCount &&
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:524:  if (deemedInput.isOneHousehold && !isOneHouseExempt && !(houseCountOk && meetsOneHouseRequirements && !isUnregistered)) {
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:535:  if (deemedInput.isOneHousehold && !isUnregistered) {
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:552:  if (deemedInput.isOneHousehold && !houseCountOk) {
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:607:    isOneHousehold: isOneHouseholdForHouseCount,
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:620:    isOneHousehold: isOneHouseholdForHouseCount,
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:631:          isOneHousehold: isOneHouseholdForHouseCount,
+lib/tax-engine/transfer-tax-mixed-use-exemption.ts:694:      special155Facts?.unavoidableOutsideCapitalHouse && isOneHouseholdForHouseCount
+app/api/calc/transfer/mixed-use-asset-input.ts:92:  isOneHousehold: boolean;
+app/api/calc/transfer/mixed-use-asset-input.ts:198:          isOneHousehold: s.isOneHousehold,
+app/api/calc/transfer/mixed-use-asset-input.ts:245:    isOneHousehold: s.isOneHousehold,
+lib/tax-engine/types/multi-house-surcharge.types.ts:717:  isOneHousehold: boolean;
+lib/tax-engine/multi-house-surcharge-narrative.ts:101:    isOneHousehold: workingInput.isOneHousehold,

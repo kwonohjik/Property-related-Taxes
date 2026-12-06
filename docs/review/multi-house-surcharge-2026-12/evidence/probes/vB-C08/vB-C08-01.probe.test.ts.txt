@@ -1,0 +1,108 @@
+/**
+ * vB-C08-01 probe — C08 검증(법령·설계 렌즈). 관측 전용.
+ * Q1 9호 단서: 양도 주택 1억(정비구역 사실 입력 경로 없음) → headline / 본문에 isRedevelopmentZone 주입 시 headline
+ * Q2 12호 가목: 양도 주택 소형 신축 → headline / 본문에 취득가·면적·준공일 주입 시 headline / 같은 주택을 명부 행에 두면 행 간이 판정
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "evidence/probes/vB-C08/vB-C08-01.observed.txt";
+writeFileSync(OUT, "");
+const log = (...a: unknown[]) => appendFileSync(OUT, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function form(td: string, selling: { regionCode: string; price: string; acquisitionDate?: string }, houses: Array<Record<string, unknown>>): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td,
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: selling.acquisitionDate ?? "2015-01-01", regionCode: selling.regionCode, standardPriceAtTransfer: selling.price },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function postBody(body: any) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  expect(res.status, JSON.stringify(json?.error)).toBe(200);
+  return json.data;
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function sum(label: string, d: any) {
+  const h = d.headline;
+  log(
+    "PROBE " + label + " " +
+      JSON.stringify({
+        count: h?.result.effectiveHouseCount,
+        type: h?.result.surchargeType,
+        applicable: h?.result.surchargeApplicable,
+        stage: h?.decisionStage,
+        reasons: h?.result.exclusionReasons?.map((e: { type: string }) => e.type),
+        excludedHouses: h?.result.excludedHouses,
+        warnings: h?.result.warnings,
+        rows: d.rows?.houses.map((r: { houseId: string; stage: string; result: { surchargeType: string; effectiveHouseCount: number; exclusionReasons: Array<{ type: string }> }; sensitivity?: unknown }) => ({
+          id: r.houseId, stage: r.stage, type: r.result.surchargeType, count: r.result.effectiveHouseCount, reasons: r.result.exclusionReasons.map((e) => e.type), sens: r.sensitivity,
+        })),
+      }),
+  );
+}
+
+describe("vB-C08-01", () => {
+  it("Q1 9호 단서", async () => {
+    const f = form("2021-06-01", { regionCode: GANGNAM, price: "100000000" }, [{ id: "sc", regionCode: SEOCHO, officialPrice: "500000000" }]);
+    const body = buildMultiHouseSurchargeApiBody(f) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const sel = body.property.houses.find((h: { id: string }) => h.id === "selling");
+    log("PROBE Q1 selling keys has isRedevelopmentZone:", Object.prototype.hasOwnProperty.call(sel, "isRedevelopmentZone"), "value:", JSON.stringify(sel.isRedevelopmentZone));
+    sum("Q1a 현행(정비구역 칸 없음)", await postBody(body));
+    const injected = JSON.parse(JSON.stringify(body));
+    injected.property.houses.find((h: { id: string }) => h.id === "selling").isRedevelopmentZone = true;
+    sum("Q1b 본문 주입 isRedevelopmentZone=true", await postBody(injected));
+    // 같은 주택을 명부 행(정비구역 ON)에 두면 행 간이 판정
+    const rowForm = form("2021-06-01", { regionCode: SEOCHO, price: "500000000" }, [{ id: "gn", regionCode: GANGNAM, officialPrice: "100000000", isRedevelopmentZone: true }]);
+    sum("Q1c 명부 행 gn 정비구역 1억", await postBody(buildMultiHouseSurchargeApiBody(rowForm)));
+    const sw = swapSellingHouse(rowForm, "gn");
+    log("PROBE Q1d swap cleared:", JSON.stringify(sw.cleared));
+    sum("Q1d gn 전환 후 headline", await postBody(buildMultiHouseSurchargeApiBody({ ...sw.form, contractTotalPrice: "500000000" } as OneHouseJudgmentFormData)));
+  });
+
+  it("Q2 12호 가목", async () => {
+    const td = "2026-07-01";
+    const f = form(td, { regionCode: GANGNAM, price: "300000000", acquisitionDate: "2024-06-01" }, [{ id: "o", regionCode: GANGNAM, officialPrice: "500000000" }]);
+    const body = buildMultiHouseSurchargeApiBody(f) as any; // eslint-disable-line @typescript-eslint/no-explicit-any
+    const sel = body.property.houses.find((h: { id: string }) => h.id === "selling");
+    log("PROBE Q2 selling 12호 keys:", JSON.stringify({ acquisitionPrice: sel.acquisitionPrice, exclusiveArea: sel.exclusiveArea, completionDate: sel.completionDate, isApartment: sel.isApartment, isUnsoldNewHouse: sel.isUnsoldNewHouse }));
+    sum("Q2a 현행(양도 주택 12호 칸 없음)", await postBody(body));
+    const injected = JSON.parse(JSON.stringify(body));
+    Object.assign(injected.property.houses.find((h: { id: string }) => h.id === "selling"), { acquisitionPrice: 500000000, exclusiveArea: 50, completionDate: "2024-03-01" });
+    sum("Q2b 본문 주입(취득가 5억·50㎡·준공 2024-03-01)", await postBody(injected));
+    // 같은 주택을 명부 행에 두면 행 간이 판정
+    const rowForm = form(td, { regionCode: GANGNAM, price: "500000000" }, [
+      { id: "h2", regionCode: GANGNAM, officialPrice: "300000000", acquisitionDate: "2024-06-01", acquisitionPrice: "500000000", exclusiveArea: "50", completionDate: "2024-03-01" },
+    ]);
+    sum("Q2c 명부 행 h2 소형 신축", await postBody(buildMultiHouseSurchargeApiBody(rowForm)));
+    const sw = swapSellingHouse(rowForm, "h2");
+    log("PROBE Q2d swap cleared:", JSON.stringify(sw.cleared));
+    sum("Q2d h2 전환 후 headline", await postBody(buildMultiHouseSurchargeApiBody({ ...sw.form, contractTotalPrice: "500000000" } as OneHouseJudgmentFormData)));
+  });
+});

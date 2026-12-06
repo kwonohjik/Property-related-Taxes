@@ -1,0 +1,9 @@
+STORED_AFTER_HO_PICK {"addressJibun":"충청북도 청주시 흥덕구 운천동 123","addressDetail":"101 501","addressDong":"","addressHo":"","regionCode":"4311310100"}
+LAST_PATCH_HAS_DONG_KEY true value: ""
+UNITS_LOAD_CALLS ["/api/address/standard-price?propertyType=housing&jibun=%EC%B6%A9%EC%B2%AD%EB%B6%81%EB%8F%84+%EC%B2%AD%EC%A3%BC%EC%8B%9C+%ED%9D%A5%EB%8D%95%EA%B5%AC+%EC%9A%B4%EC%B2%9C%EB%8F%99+123&year=2026"]
+M1_LOOKUP_URLS ["/api/address/standard-price?jibun=%EC%B6%A9%EC%B2%AD%EB%B6%81%EB%8F%84+%EC%B2%AD%EC%A3%BC%EC%8B%9C+%ED%9D%A5%EB%8D%95%EA%B5%AC+%EC%9A%B4%EC%B2%9C%EB%8F%99+123&propertyType=housing&year=2021"]
+M1_URL_PARAMS {"jibun":"충청북도 청주시 흥덕구 운천동 123","year":"2021","dong":null,"ho":null}
+M1_FILLED_standardPriceAtTransfer 250000000
+ROUTE_WITH_DONG_HO {"price":350000000,"dong":"101","ho":"501"}
+ROUTE_WITHOUT_DONG_HO {"status":200,"price":250000000,"dong":"101","ho":"101"}
+M1_ROOT_TEXT *양도 당시 기준시가 (공시가격)공시가격 연도자동2021년 (자동)▼공시가격 조회기준시가공동주택원가액기준 지역 주택입니다 — 양도 당시 기준시가 3억원 이하면 주택 수에 넣지 않습니다(소득세법 시행령 §167의3①1호)

@@ -1,0 +1,16 @@
+
+### baseline
+MENU {"status":200,"validationErrors":[],"scope":{"supported":true},"stage":"surcharged","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"exclusions":[],"warnings":[],"rateImpact":{"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false},"notices":[]}
+CALC {"status":200,"calcIssues":["[0] 자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."],"mode":"single","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"exclusions":[],"resSurchargeType":"multi_house_2","resSuspended":false,"rate":0.65,"tax":842975000,"isExempt":false,"bodyAcqCause":"purchase","bodyHouses0":{"acq":"2015-01-01"},"warnings":[]}
+
+### window-purchase
+MENU {"status":200,"validationErrors":[],"scope":{"supported":true},"stage":"suspended","type":"multi_house_2","count":2,"suspended":true,"applicable":false,"exclusions":[],"warnings":[],"rateImpact":{"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"a"},"rateSurchargeStatutoryExcluded":false},"notices":[]}
+CALC {"status":200,"calcIssues":["[0] 자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."],"mode":"single","type":"multi_house_2","count":2,"suspended":true,"applicable":false,"exclusions":[],"resSuspended":true,"rate":0.45,"tax":449535000,"isExempt":false,"bodyAcqCause":"purchase","bodyHouses0":{"acq":"2015-01-01"},"warnings":[]}
+
+### carryover-gift-window
+MENU {"status":200,"validationErrors":[],"scope":{"supported":true},"stage":"surcharged","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"exclusions":[],"warnings":[],"rateImpact":{"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false},"notices":[]}
+CALC {"status":200,"calcIssues":["[0] 자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."],"mode":"single","type":"multi_house_2","count":2,"suspended":true,"applicable":false,"exclusions":[],"resSuspended":true,"rate":0.42,"tax":374610000,"isExempt":false,"carryover":"A","bodyAcqCause":"carryover_gift","bodyHouses0":{"acq":"2025-06-01"},"warnings":[]}
+
+### gift-other-window
+MENU {"status":200,"validationErrors":[],"scope":{"supported":true},"stage":"surcharged","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"exclusions":[],"warnings":[],"rateImpact":{"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false},"notices":[]}
+CALC {"status":200,"calcIssues":["[0] 자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."],"mode":"single","type":"multi_house_2","count":2,"suspended":false,"applicable":true,"exclusions":[],"resSuspended":false,"rate":0.7,"tax":978250000,"isExempt":false,"bodyAcqCause":"gift","bodyHouses0":{"acq":"2025-06-01"},"warnings":[]}

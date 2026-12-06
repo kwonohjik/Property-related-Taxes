@@ -1,0 +1,183 @@
+/**
+ * P06R-01 — P-06 절 수정용 throwaway probe.
+ *  (a) S02: 계획 술어의 D-2(양도 대상 housing·redevelopment_apt만 권리 가산) 판별 시료 + D-3(취득일 빈 행) 현재 값
+ *  (b) L01: 메뉴 2주택+분양권1 대조 시료(주택 2라 현재도 카드가 열린다) route 결론
+ *  (c) S01: 토지 먼저 함께 양도 묶음에서 ④⑧을 세대 기준 뷰로 맞추면 route가 gracePeriod를 함께 양도 주택(h1)에 쓰는지
+ *  (d) L05: 2026.2.27. 전(목 신설 전) 양도 · 보유 2년 미만 surcharged 시료의 ⑤ basis 현재 값
+ */
+import { describe, it, vi, expect } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+
+const S = vi.hoisted(() => ({ mode: "actual" as "actual" | "proposed" | "view" | "proposedView" }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/api/rate-limit")>();
+  return {
+    ...actual,
+    checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+    getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+    shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+  };
+});
+vi.mock("@/lib/calc/grace-period-scope", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/calc/grace-period-scope")>();
+  const { rightsOwnedAtTransfer } = await import("@/lib/calc/household-house-count");
+  const { isOneHouseExemptionAsset } = await import("@/lib/calc/housing-like-asset");
+  const { householdFactsFormView } = await import("@/lib/calc/household-facts-view");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const proposed = (f: any) => {
+    const housing = parseInt(f.householdHousingCount || "1", 10) || 0;
+    const rights = isOneHouseExemptionAsset(f.assets?.[0]?.assetKind)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ? rightsOwnedAtTransfer(f.presaleRights, f.transferDate).filter((r: any) => !!r.acquisitionDate).length
+      : 0;
+    return actual.gracePeriodInScope({ ...f, householdHousingCount: String(housing + rights) });
+  };
+  return {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    gracePeriodInScope: (f: any) =>
+      S.mode === "proposed"
+        ? proposed(f)
+        : S.mode === "view"
+          ? actual.gracePeriodInScope(householdFactsFormView(f))
+          : S.mode === "proposedView"
+            ? proposed(householdFactsFormView(f))
+            : actual.gracePeriodInScope(f),
+  };
+});
+
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { rightsOwnedAtTransfer } from "@/lib/calc/household-house-count";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { runCalc, houseRow } from "../calc/_helpers/redev-one-house-route";
+import { HOUSE, LAND, form } from "../calc/_helpers/g1-reverse-appurtenant-fixtures";
+import { householdFactsFormView } from "@/lib/calc/household-facts-view";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+const OUT = "evidence/probes/P06R/P06R-01.observed.txt";
+const log = (s: string) => appendFileSync(OUT, s + "\n");
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const GWANGMYEONG = "4121010100";
+const GRACE = { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true };
+
+// ── (a) 술어 격자 ──
+function predicateRow(label: string, kind: string, scalar: string, rights: Any[]) {
+  const f = {
+    transferDate: "2026-07-01",
+    assets: [{ assetKind: kind, acquisitionCause: "purchase", acquisitionDate: "2015-01-01" }],
+    isOneHousehold: true,
+    householdHousingCount: scalar,
+    houses: [],
+    presaleRights: rights,
+  } as Any;
+  S.mode = "actual";
+  const cur = gracePeriodInScope(f);
+  S.mode = "proposed";
+  const withD2 = gracePeriodInScope(f);
+  S.mode = "actual";
+  const housing = parseInt(scalar || "1", 10) || 0;
+  const owned = rightsOwnedAtTransfer(f.presaleRights, f.transferDate);
+  const noD2 = gracePeriodInScope({ ...f, householdHousingCount: String(housing + owned.filter((r: Any) => !!r.acquisitionDate).length) });
+  const noD3 = gracePeriodInScope({ ...f, householdHousingCount: String(housing + (kind === "housing" || kind === "redevelopment_apt" ? owned.length : 0)) });
+  log(`[a] ${label} :: 현재=${cur} · 계획(D-2·D-3)=${withD2} · D-2 지움=${noD2} · D-3 지움=${noD3}`);
+}
+const presale = (id: string, acq = "2022-01-01") => ({ id, type: "presale_right", acquisitionDate: acq, region: "capital", regionCode: GWANGMYEONG, rightValue: "300000000" });
+
+// ── (b)(d) 메뉴 route ──
+function jform(opts: { td: string; acq: string; houses: Record<string, unknown>[]; rights: Record<string, unknown>[]; grace?: unknown }): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: opts.td, contractTotalPrice: "1500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: opts.acq, regionCode: GANGNAM, standardPriceAtTransfer: "900000000" },
+      houses: opts.houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+      presaleRights: opts.rights,
+      gracePeriod: opts.grace,
+    },
+  } as unknown as RulingCase);
+}
+async function postJson(handler: Any, url: string, body: unknown) {
+  const res = await handler(new NextRequest(`http://localhost${url}`, {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body),
+  }));
+  return { status: res.status, json: (await res.json()) as Any };
+}
+async function menuRun(label: string, f: OneHouseJudgmentFormData, modes: ("actual" | "proposed")[]) {
+  for (const m of modes) {
+    S.mode = m;
+    const gate = gracePeriodInScope(withDerivedHouseCount(f));
+    const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}`);
+    const body = buildMultiHouseSurchargeApiBody(f);
+    const r = await postJson(surchargePOST, "/api/calc/multi-house-surcharge-judgment", body);
+    const h = r.json?.data?.headline;
+    const susp = h?.narrative?.steps?.find((s: Any) => s.id === "suspension");
+    const ri = r.json?.data?.rateImpact;
+    log(`[menu ${m}] ${label} :: gate=${gate} body.gracePeriod=${!!(body.property as Any).gracePeriod} ⑧err=${JSON.stringify(errs)} status=${r.status}` +
+      ` stage=${h?.decisionStage} eff=${h?.result?.effectiveHouseCount} rights=${h?.result?.countedRightCount} type=${h?.result?.surchargeType} susp=${h?.result?.isSurchargeSuspended} basis=${h?.result?.surchargeSuspensionBasis} clause=${h?.result?.surchargeSuspensionClause}` +
+      ` addon=${ri?.addonRate} ⑤verdict=${susp?.verdict} ⑤basis=${JSON.stringify(susp?.basis)}`);
+  }
+}
+
+// ── (c) 계산기 토지 먼저 ──
+const SL = (id: string) => ({ ...LAND(id, 300), landNature: "standalone" });
+const H = () => ({ ...HOUSE(0), regionCode: GANGNAM, addressJibun: "서울특별시 강남구 역삼동 1" });
+const common = (over: Partial<TransferFormData>) => ({
+  transferDate: "2026-07-01", isOneHousehold: true, householdNoOtherHousesConfirmed: false, householdNoPresaleRightsConfirmed: false, gracePeriod: { ...GRACE, permitGranted: false }, ...over,
+});
+const twoHouse = { householdHousingCount: "2", houses: [houseRow("o1", "2015-01-01", { regionCode: SEOCHO, officialPrice: "900000000" } as never)], presaleRights: [], householdNoPresaleRightsConfirmed: true } as Partial<TransferFormData>;
+const onePlusRight = { householdHousingCount: "1", houses: [], householdNoOtherHousesConfirmed: true, presaleRights: [presale("p1")] } as unknown as Partial<TransferFormData>;
+async function calcRun(label: string, f: TransferFormData, mode: "actual" | "view" | "proposed" | "proposedView") {
+  S.mode = mode;
+  const view = householdFactsFormView(f);
+  const gView = gracePeriodInScope(view);
+  const r = await runCalc(f);
+  const agg = r.json?.data?.aggregated ?? r.json?.data?.result;
+  const props = (agg?.properties ?? []) as Any[];
+  log(`[c ${mode}] ${label} :: gate(view)=${gView} body.gracePeriod=${!!(r.body as Any).gracePeriod} ⑧grace=${JSON.stringify(r.issues.filter((i: Any) => (i.field ?? "").startsWith("gracePeriod")).map((i: Any) => i.field))} status=${r.status}` +
+    ` totalTax=${agg?.totalTax ?? agg?.determinedTax} props=${JSON.stringify(props.map((p) => ({ id: p.propertyId, rateClause: p.rateClause, lthd: p.longTermHoldingDeduction, susp: p.multiHouseSurchargeEvaluation?.isSurchargeSuspended, suspBasis: p.multiHouseSurchargeEvaluation?.surchargeSuspensionBasis })))}`);
+}
+
+describe("P06R-01", () => {
+  it("run", async () => {
+    writeFileSync(OUT, `P06R-01 @ ${new Date().toISOString()} · HEAD 3a1b20888\n`);
+    // (a)
+    predicateRow("#8 원안 입주권 양도 · 스칼라 0 · 분양권 1", "right_to_move_in", "0", [presale("p1")]);
+    predicateRow("#8 수정 입주권 양도 · 스칼라 1 · 분양권 1", "right_to_move_in", "1", [presale("p1")]);
+    predicateRow("재개발APT 양도 · 스칼라 1 · 분양권 1", "redevelopment_apt", "1", [presale("p1")]);
+    predicateRow("분양권 양도 · 스칼라 1 · 분양권 1", "presale_right", "1", [presale("p1")]);
+    predicateRow("#6 주택 양도 · 스칼라 1 · 분양권 1(취득일 빈 값)", "housing", "1", [{ ...presale("p1"), acquisitionDate: "" }]);
+    predicateRow("#2 주택 양도 · 스칼라 1 · 분양권 1(2022)", "housing", "1", [presale("p1")]);
+
+    // (b)(d) — tax-rates fallback 강제(P06W-01과 같은 조건)
+    vi.mocked(preloadTaxRates).mockRejectedValue(new Error("probe: force fallback"));
+    await menuRun("M9 주택2(서초)+분양권1 · 2026-07-01 · 다목", jform({ td: "2026-07-01", acq: "2015-01-01", houses: [{ id: "sc", regionCode: SEOCHO, officialPrice: "900000000" }], rights: [presale("p1")], grace: GRACE }), ["actual", "proposed"]);
+    await menuRun("D1 2주택 · 2025-06-01 양도 · 보유 2년 미만", jform({ td: "2025-06-01", acq: "2024-01-01", houses: [{ id: "sc", regionCode: SEOCHO, officialPrice: "900000000" }], rights: [] }), ["actual"]);
+    await menuRun("D2 1+분양권1 · 2025-06-01 양도 · 보유 2년 미만", jform({ td: "2025-06-01", acq: "2024-01-01", houses: [], rights: [presale("p1")] }), ["actual"]);
+    await menuRun("D3 2주택 · 2026-02-26 양도 · 보유 2년 미만", jform({ td: "2026-02-26", acq: "2025-01-01", houses: [{ id: "sc", regionCode: SEOCHO, officialPrice: "900000000" }], rights: [] }), ["actual"]);
+    await menuRun("D4 2주택 · 2025-06-01 양도 · 보유 2년 이상(성립 가목)", jform({ td: "2025-06-01", acq: "2015-01-01", houses: [{ id: "sc", regionCode: SEOCHO, officialPrice: "900000000" }], rights: [] }), ["actual"]);
+
+    // (c) — mock 세율(P06S-01과 같은 조건)
+    vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
+    await calcRun("토지 먼저 · 2주택", { ...(form(SL("l1"), H()) as object), ...common(twoHouse) } as TransferFormData, "actual");
+    await calcRun("토지 먼저 · 2주택", { ...(form(SL("l1"), H()) as object), ...common(twoHouse) } as TransferFormData, "view");
+    await calcRun("주택 먼저 · 2주택(대조)", { ...(form(H(), SL("l1")) as object), ...common(twoHouse) } as TransferFormData, "actual");
+    await calcRun("토지 먼저 · 1+분양권", { ...(form(SL("l1"), H()) as object), ...common(onePlusRight) } as TransferFormData, "proposed");
+    await calcRun("토지 먼저 · 1+분양권", { ...(form(SL("l1"), H()) as object), ...common(onePlusRight) } as TransferFormData, "proposedView");
+    await calcRun("토지 먼저 · 2주택 · 계약일 비움", { ...(form(SL("l1"), H()) as object), ...common({ ...twoHouse, gracePeriod: { isLandPermitTarget: false, depositReceiptConfirmed: true } as never }) } as TransferFormData, "view");
+    expect(true).toBe(true);
+  }, 180_000);
+});

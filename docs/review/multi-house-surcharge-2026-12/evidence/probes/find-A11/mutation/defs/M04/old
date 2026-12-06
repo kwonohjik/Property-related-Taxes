@@ -1,0 +1,1 @@
+    ...(counts.size === 1 ? { rightSaleHouseCount: [...counts][0] } : {}),

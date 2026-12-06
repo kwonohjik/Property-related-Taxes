@@ -1,0 +1,22 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C49-02.probe.test.tsx > vA-C49-02 > 도달성: 1주택 ④ 결과 → 중과 메뉴 입력 수정 → 1주택 step 3·result null 유지
+after-surcharge-edit: 1house step=3 result=null
+
+stdout | __tests__/zz-mhsr-probe/vA-C49-02.probe.test.tsx > vA-C49-02 > ?new=1 + step3 + result null → 판정 호출 횟수·순서
+order: judge(transferDate=2026-06-01) → reset
+after: step=0 result=null isLoading=false transferDate="" search=""
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C49-02.probe.test.tsx > vA-C49-02 > 도달성: 1주택 ④ 결과 → 중과 메뉴 입력 수정 → 1주택 step 3·result null 유지 7ms
+stdout | __tests__/zz-mhsr-probe/vA-C49-02.probe.test.tsx > vA-C49-02 > 짝: ?new=1 + step0 → 판정 호출 0
+pair calls: 0
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C49-02.probe.test.tsx > vA-C49-02 > ?new=1 + step3 + result null → 판정 호출 횟수·순서 95ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C49-02.probe.test.tsx > vA-C49-02 > 짝: ?new=1 + step0 → 판정 호출 0 42ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  16:10:46
+   Duration  4.47s (transform 2.54s, setup 39ms, import 3.82s, tests 144ms, environment 340ms)
+

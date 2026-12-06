@@ -1,0 +1,60 @@
+/**
+ * probe p11-4 — MS-54 나목 유예 문장: p3c anchor의 narrate(엔진 직접) 경로로 route 실측(p11-2)과 같은 값이 나오는지,
+ * 계약일 경계(2026-05-09 / 05-10)에서 기한·문장이 어떻게 나오는지. + C37 유예 창(2024-03-01) 위기 취득 ⑤ 문장·basis.
+ */
+import { describe, it } from "vitest";
+import { buildSurchargeNarrative } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const MAPO = "1144010100", GANGNAM = "1168010100", SEOCHO = "1165010100";
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function input(td: string, houses: object[], over: Record<string, unknown> = {}): TransferTaxInput {
+  return baseTransferInput({
+    transferDate: new Date(td), acquisitionDate: new Date("2015-01-01"), isOneHousehold: true, isRegulatedArea: true,
+    householdHousingCount: houses.length, residencePeriodMonths: 0, houses: houses as never, sellingHouseId: "selling", ...over,
+  } as never);
+}
+function narrate(i: TransferTaxInput) {
+  const rates = parseRatesFromMap(loadFallbackTransferRates(i.transferDate));
+  const hce = resolveHceGeneralHouseAcquisitionDate(i);
+  const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, hce)!;
+  return { headline, n: buildSurchargeNarrative(i, rates, headline, hce)! };
+}
+const na = (contract: string) => ({
+  contractDate: new Date(contract), isLandPermitTarget: true, permitApplicationDate: new Date("2026-05-01"),
+  permitGranted: true, depositReceiptConfirmed: true,
+});
+const out: string[] = [];
+const dump = (label: string, r: ReturnType<typeof narrate>) => {
+  const s = r.n.steps.find((x) => x.id === "suspension");
+  out.push(`## ${label}: stage=${r.n.stage} basisEngine=${r.headline.surchargeSuspensionBasis} deadline=${r.headline.surchargeSuspensionDeadline?.toISOString().slice(0, 10)}`);
+  out.push(`   ⑤ verdict=${s?.verdict} basis=${JSON.stringify(s?.basis)} S=${JSON.stringify(s?.sentences)}`);
+};
+
+describe("p11-4", () => {
+  it("run", () => {
+    const mapo2 = [house("selling", MAPO), house("h2", MAPO, { acquisitionDate: new Date("2010-01-01") })];
+    dump("D 계약 06-01 양도 10-01", narrate(input("2026-10-01", mapo2, { gracePeriod: na("2026-06-01") })));
+    dump("C 계약 04-10 양도 08-01", narrate(input("2026-08-01", mapo2, { gracePeriod: na("2026-04-10") })));
+    dump("E 계약 06-01 양도 11-20", narrate(input("2026-11-20", mapo2, { gracePeriod: na("2026-06-01") })));
+    dump("B1 계약 05-09 양도 10-01", narrate(input("2026-10-01", mapo2, { gracePeriod: na("2026-05-09") })));
+    dump("B2 계약 05-10 양도 10-01", narrate(input("2026-10-01", mapo2, { gracePeriod: na("2026-05-10") })));
+    // C37 — 위기 취득 × 유예 창(가목) / 유예 뒤
+    for (const td of ["2024-03-01", "2021-06-01", "2026-06-01"]) {
+      dump(`C37 위기취득 양도 ${td}`, narrate(input(td, [house("selling", GANGNAM, { acquisitionDate: new Date("2010-06-01") }), house("h2", SEOCHO)], { acquisitionDate: new Date("2010-06-01") })));
+    }
+    const fs = require("node:fs");
+    fs.writeFileSync(
+      "evidence/probes/p11/p11-4.observed.txt",
+      out.join("\n"),
+    );
+  });
+});

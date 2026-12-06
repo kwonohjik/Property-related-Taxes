@@ -1,0 +1,21 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:16949) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C48-02.probe.test.tsx > vA-C48-02 > menu=surcharge
+{"menu":"surcharge","precedenceNotice":"세대 주택 수는 이 다른 보유 주택 목록 기준으로 산정됩니다 — 1세대1주택 비과세 판정입니다.분양권·입주권+ 추가세대가 보유한 분양권·조합원입주권을 취득일과 무"}
+{"menu":"surcharge","marriageDate":"2019-01-01","preDesignation":true,"spouseSide":true,"spouseOther":false,"chip3":true,"longTermToggle":true}
+
+stdout | __tests__/zz-mhsr-probe/vA-C48-02.probe.test.tsx > vA-C48-02 > menu=one_house
+{"menu":"one_house","precedenceNotice":"세대 주택 수는 이 다른 보유 주택 목록 기준으로 산정됩니다 — 1세대1주택 비과세 판정입니다.분양권·입주권+ 추가세대가 보유한 분양권·조합원입주권을 취득일과 무"}
+{"menu":"one_house","marriageDate":"2019-01-01","preDesignation":false,"spouseSide":false,"spouseOther":false,"chip3":false,"longTermToggle":true}
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C48-02.probe.test.tsx > vA-C48-02 > menu=surcharge 275ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C48-02.probe.test.tsx > vA-C48-02 > menu=one_house 79ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  16:10:24
+   Duration  4.92s (transform 2.69s, setup 38ms, import 3.98s, tests 354ms, environment 442ms)
+

@@ -1,0 +1,249 @@
+parseLawRef(2017-08-03 고시 — 서울특별시 강남구 지정) = null · buildLawUrl="https://www.law.go.kr/법령/2017-08-03%20%EA%B3%A0%EC%8B%9C%20%E2%80%94%20%EC%84%9C%EC%9A%B8%ED%8A%B9%EB%B3%84%EC%8B%9C%20%EA%B0%95%EB%82%A8%EA%B5%AC%20%EC%A7%80%EC%A0%95"
+parseLawRef(데이터 미수록 시도(51) — 직접 확인 필요) = null · buildLawUrl="https://www.law.go.kr/법령/%EB%8D%B0%EC%9D%B4%ED%84%B0%20%EB%AF%B8%EC%88%98%EB%A1%9D%20%EC%8B%9C%EB%8F%84(51)%20%E2%80%94%20%EC%A7%81%EC%A0%91%20%ED%99%95%EC%9D%B8%20%ED%95%84%EC%9A%94"
+parseLawRef(소득세법 시행령 §167의11①12호 가목) = {"lawName":"소득세법 시행령","articleNum":"167의11"} · buildLawUrl="https://www.law.go.kr/법령/%EC%86%8C%EB%93%9D%EC%84%B8%EB%B2%95%20%EC%8B%9C%ED%96%89%EB%A0%B9"
+parseLawRef(소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목) = {"lawName":"소득세법 시행령","articleNum":"167의3"} · buildLawUrl="https://www.law.go.kr/법령/%EC%86%8C%EB%93%9D%EC%84%B8%EB%B2%95%20%EC%8B%9C%ED%96%89%EB%A0%B9"
+===== B 1+1 not suspended =====
+validationErrors: []
+stage=surcharged type=multi_house_2 eff=2 countedRights=1 suspended=false basis=undefined clause=undefined
+headline label(rowConclusionLabel)=2주택 중과
+excludedHouses=[]
+excludedPresaleRights=[]
+  regulated — 조정대상지역
+     양도일(2026-07-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+     notes=[]
+     basis=["2017-08-03 고시 — 서울특별시 강남구 지정"]
+  criteria — 지역기준
+     소재지가 서울특별시라 지역기준이 적용됩니다.
+     지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3①1호"]
+  count — 2
+     세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3"]
+  exclusion — 해당 없음
+     검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+     notes=[]
+     basis=[]
+  suspension — 해당 없음
+     다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  conclusion* — 2주택 중과(기본세율 +20%p)
+     2주택 중과(기본세율 +20%p)를 적용합니다.
+     notes=[]
+     basis=["소득세법 §104 ⑦"]
+  checks=[]
+===== B2 2+1 not suspended =====
+validationErrors: []
+stage=surcharged type=multi_house_3plus eff=3 countedRights=1 suspended=false basis=undefined clause=undefined
+headline label(rowConclusionLabel)=3주택 이상 중과
+excludedHouses=[]
+excludedPresaleRights=[]
+  regulated — 조정대상지역
+     양도일(2026-07-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+     notes=[]
+     basis=["2017-08-03 고시 — 서울특별시 강남구 지정"]
+  criteria — 지역기준
+     소재지가 서울특별시라 지역기준이 적용됩니다.
+     지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3①1호"]
+  count — 3
+     세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3"]
+  exclusion — 해당 없음
+     검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+     notes=[]
+     basis=[]
+  suspension — 해당 없음
+     다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  conclusion* — 3주택 이상 중과(기본세율 +30%p)
+     3주택 이상 중과(기본세율 +30%p)를 적용합니다.
+     notes=[]
+     basis=["소득세법 §104 ⑦"]
+  checks=[]
+===== C crisis =====
+validationErrors: []
+stage=surcharged type=multi_house_2 eff=2 countedRights=0 suspended=false basis=undefined clause=undefined
+headline label(rowConclusionLabel)=2주택 중과
+excludedHouses=[]
+excludedPresaleRights=[]
+  regulated — 조정대상지역
+     양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+     notes=[]
+     basis=["2017-08-03 고시 — 서울특별시 강남구 지정"]
+  criteria — 지역기준
+     소재지가 서울특별시라 지역기준이 적용됩니다.
+     지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3①1호"]
+  count — 2
+     세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3"]
+  exclusion — 해당 없음
+     검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+     notes=[]
+     basis=[]
+  suspension — 취득 시기 특례 — 세율 가산 없음
+     양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다.
+     notes=[]
+     basis=[]
+  conclusion* — 2주택 중과 대상 — 세율 가산 없음
+     2주택 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다.
+     notes=[]
+     basis=["소득세법 §104 ⑦"]
+  checks=[]
+===== D na after 5/10 mapo =====
+validationErrors: []
+stage=suspended type=multi_house_2 eff=2 countedRights=0 suspended=true basis=na clause=소득세법 시행령 §167의10①12의2
+headline label(rowConclusionLabel)=2주택 중과 — 한시 유예
+excludedHouses=[]
+excludedPresaleRights=[]
+  regulated — 조정대상지역
+     양도일(2026-10-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+     notes=[]
+     basis=["2025-10-16 고시 — 서울특별시 지정"]
+  criteria — 지역기준
+     소재지가 서울특별시라 지역기준이 적용됩니다.
+     지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3①1호"]
+  count — 2
+     세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3"]
+  exclusion — 해당 없음
+     검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+     notes=[]
+     basis=[]
+  suspension* — 한시 유예
+     토지거래허가 대상 주택으로 2026-05-09까지 허가를 신청하고 계약한 뒤 양도 기한(2026-11-09) 안에 양도해 한시 유예됩니다.
+     중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의10①12의2 나목"]
+  conclusion — 중과 없음
+     한시 유예로 다주택 중과를 적용하지 않습니다.
+     notes=[]
+     basis=[]
+  checks=[]
+===== E marriage 2H+1R spouse house =====
+validationErrors: []
+stage=excluded type=none eff=2 countedRights=0 suspended=false basis=undefined clause=undefined
+headline label(rowConclusionLabel)=중과 없음
+excludedHouses=[{"houseId":"sp","reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+excludedPresaleRights=[]
+  regulated — 조정대상지역
+     양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+     notes=[]
+     basis=["2017-08-03 고시 — 서울특별시 강남구 지정"]
+  criteria — 지역기준
+     소재지가 서울특별시라 지역기준이 적용됩니다.
+     지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3①1호"]
+  count — 2
+     세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+     notes=[{"houseId":"sp","text":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+     basis=["소득세법 시행령 §167의3"]
+  exclusion* — 배제
+     혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전)).
+     이 사유로 다주택 중과가 배제됩니다.
+     notes=[]
+     basis=[]
+  conclusion — 중과 없음
+     다주택 중과를 적용하지 않습니다.
+     notes=[]
+     basis=[]
+  checks=[]
+===== E2 marriage 3H spouse house =====
+validationErrors: []
+stage=surcharged type=multi_house_2 eff=2 countedRights=0 suspended=false basis=undefined clause=undefined
+headline label(rowConclusionLabel)=2주택 중과
+excludedHouses=[{"houseId":"sp","reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+excludedPresaleRights=[]
+  regulated — 조정대상지역
+     양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+     notes=[]
+     basis=["2017-08-03 고시 — 서울특별시 강남구 지정"]
+  criteria — 지역기준
+     소재지가 서울특별시라 지역기준이 적용됩니다.
+     지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3①1호"]
+  count — 2
+     세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+     notes=[{"houseId":"sp","text":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+     basis=["소득세법 시행령 §167의3"]
+  exclusion — 해당 없음
+     검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+     notes=[]
+     basis=[]
+  conclusion* — 2주택 중과(기본세율 +20%p)
+     2주택 중과(기본세율 +20%p)를 적용합니다.
+     notes=[]
+     basis=["소득세법 §104 ⑦"]
+  checks=[]
+===== F marriage unanswered =====
+validationErrors: []
+stage=surcharged type=multi_house_3plus eff=3 countedRights=0 suspended=false basis=undefined clause=undefined
+headline label(rowConclusionLabel)=3주택 이상 중과
+excludedHouses=[]
+excludedPresaleRights=[]
+  regulated — 조정대상지역
+     양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+     notes=[]
+     basis=["2017-08-03 고시 — 서울특별시 강남구 지정"]
+  criteria — 지역기준
+     소재지가 서울특별시라 지역기준이 적용됩니다.
+     지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3①1호"]
+  count — 3
+     세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3"]
+  exclusion — 해당 없음
+     검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+     판정에 쓰지 못한 사실은 「확인 필요」에 적었습니다.
+     notes=[]
+     basis=[]
+  conclusion* — 3주택 이상 중과(기본세율 +30%p)
+     3주택 이상 중과(기본세율 +30%p)를 적용합니다.
+     notes=[]
+     basis=["소득세법 §104 ⑦"]
+  checks=[
+ "3주택 이상 세대의 혼인·동거봉양 합가 특례 — 일시적 2주택(§155①)과 겹쳐 1세대1주택 의제가 성립하는 경우에만 이 특례로 중과가 배제됩니다(소득세법 시행령 §167의3①13호). 이 계산에는 그 중첩이 성립하지 않았습니다. 혼인 5년 안 양도의 배우자 보유 주택 수 차감(소득세법 시행령 §167의3⑨)은 이 특례와 별개이며 「양도일 현재 배우자 쪽 보유」 응답을 따릅니다",
+ "혼인일(2019-06-01) 5년 안의 양도라 소득세법 시행령 §167의3⑨·소득세법 시행령 §167의4⑤에 따라 양도일 현재 양도자의 배우자가 보유한 주택·분양권·입주권 수를 뺍니다. 배우자 쪽 주택·권리 중 양도일 현재 배우자 쪽이 보유한다고 확인되지 않은 것(미응답 또는 모름)은 빼지 않고 계산했습니다 — 양도일 현재도 배우자(배우자 쪽 세대원 보유 포함 — 주택은 기획재정부 재산세제과-1400 (2023.12.18.))가 보유하면 중과 여부·세율이 달라질 수 있습니다(확인 필요)."
+]
+===== G jeju =====
+validationErrors: []
+stage=not_regulated type=none eff=2 countedRights=0 suspended=false basis=undefined clause=undefined
+headline label(rowConclusionLabel)=중과 없음
+excludedHouses=[]
+excludedPresaleRights=[]
+  regulated* — 조정대상지역 아님
+     양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역이 아닙니다.
+     양도일 현재 조정대상지역에 있지 않은 주택은 다주택 중과 대상이 아닙니다.
+     notes=[]
+     basis=["데이터 미수록 시도(50) — 직접 확인 필요"]
+  criteria — 가액기준 — 기준시가 초과
+     소재지가 수도권·광역시·특별자치시 밖 지역이라 가액기준이 적용됩니다.
+     양도 당시 기준시가(500,000,000)가 한도(300,000,000)를 넘으므로 주택 수에 산입하고 중과 판정 대상이 됩니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3①1호"]
+  count — 2
+     세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+     notes=[]
+     basis=["소득세법 시행령 §167의3"]
+  conclusion — 중과 없음
+     다주택 중과를 적용하지 않습니다.
+     notes=[]
+     basis=[]
+  checks=[
+ "조정대상지역 여부 확인 필요 — 데이터 미수록 시도(50) — 직접 확인 필요"
+]

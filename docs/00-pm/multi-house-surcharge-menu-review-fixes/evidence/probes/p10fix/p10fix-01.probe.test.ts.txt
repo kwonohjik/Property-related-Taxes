@@ -1,0 +1,206 @@
+/**
+ * P-10 절 수정 probe — 검토 발견 L01·L06·S01·S04·S06·S08 반영 시험 구현(protoV2) 실측.
+ * protoV2 = p10s-01 proto + (L01) 13호·5·6호 후보를 정밀 경로 leaf로 거름 + (L06) 구 14호 후보 + Q-4 1세대 가드(S1만).
+ * 워크트리 소스는 바꾸지 않는다.
+ */
+import { it } from "vitest";
+import fs from "node:fs";
+import { decisionStageOf, judgeSurchargeRows, judgeSurchargeRowSimplified, rightSaleRowInput } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
+import { civilMonthsDeadline, isLowPriceSmallHouseUndecidable, transitionExemptionMonths } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
+import { deadlineEnd, isWithinDeadline } from "@/lib/tax-engine/civil-period";
+import { meetsSurchargeSuspensionHolding } from "@/lib/tax-engine/tax-utils";
+import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
+import { isOldSurchargeClauseEra, qualifiesOldClause8TemporaryTwoHouse } from "@/lib/tax-engine/data/surcharge-old-clauses-era";
+import { resolveMergeExemptionYears } from "@/lib/tax-engine/data/merge-exemption-era";
+import { isRegulatedByBjdCode } from "@/lib/tax-engine/data/regulated-areas";
+import { isHeirInheritedHouse, resolveInheritedHouseExclusion } from "@/lib/tax-engine/transfer-inheritance-exclusion";
+import { resolveMergeComposition } from "@/lib/tax-engine/one-house/merge-composition";
+import {
+  INHERITED_GENERAL_HOUSE_SURCHARGE_EXCLUSION_EFFECTIVE_DATE,
+  RENTAL_RESIDENCE_SURCHARGE_EXCLUSION_EFFECTIVE_DATE,
+  SURCHARGE_TRANSITION,
+} from "@/lib/tax-engine/legal-codes";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap, type ParsedRates } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { HouseInfo, MultiHouseSurchargeInput } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const D = (s: string) => new Date(s);
+const ymd = (d: Date) => d.toISOString().slice(0, 10);
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const HAEUNDAE = "2635010100";
+const GURI = "4131010100";
+const GANGNEUNG = "5115010100";
+
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: D("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function input(td: string, houses: object[], over: Partial<TransferTaxInput> = {}): TransferTaxInput {
+  return baseTransferInput({
+    transferDate: D(td), acquisitionDate: (houses[0] as { acquisitionDate: Date }).acquisitionDate, isOneHousehold: true,
+    isRegulatedArea: true, householdHousingCount: houses.length, residencePeriodMonths: 0,
+    houses: houses as TransferTaxInput["houses"], sellingHouseId: "selling", ...over,
+  } as Partial<TransferTaxInput>);
+}
+const ratesOf = (td: string) => parseRatesFromMap(loadFallbackTransferRates(D(td)));
+const headlineOf = (i: TransferTaxInput, rates: ParsedRates) =>
+  runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!;
+
+type Opt = { noRightsGuardS5?: boolean; noRightsGuardOld?: boolean; noCond2?: boolean; noLeafFilter?: boolean };
+
+function protoV2(i: TransferTaxInput, rates: ParsedRates, k: string, opt: Opt = {}): string[] {
+  const simp = judgeSurchargeRowSimplified(i, rates, k)!;
+  const { result, input: mi } = simp;
+  if (decisionStageOf(result) !== "surcharged") return [];
+  const rules = rates.houseCountExclusionRules!;
+  const surcharged = (over: Partial<MultiHouseSurchargeInput>) =>
+    decisionStageOf(determineMultiHouseSurcharge({ ...mi, ...over }, rules, rates.regulatedAreaHistory ?? null, rates.surchargeSpecialRules, true)) === "surcharged";
+  const out: string[] = [];
+  const td = mi.transferDate;
+  const row = mi.houses.find((h) => h.id === k)!;
+  const others = mi.houses.filter((h) => h.id !== k);
+  const rightsOk = opt.noRightsGuardOld ? true : (result.countedRightCount ?? 0) === 0;
+  const oldTwo = isOldSurchargeClauseEra(td) && result.effectiveHouseCount === 2 && rightsOk;
+  if (mi.isOneHousehold) {
+    if (oldTwo) {
+      const tags: string[] = [];
+      if (others.length === 1 && i.householdHousingCount === 2 && row.acquisitionDate < others[0].acquisitionDate) {
+        const within = qualifiesOldClause8TemporaryTwoHouse({ isOneHousehold: true, householdHousingCount: 2, transferDate: td, temporaryTwoHouse: { previousAcquisitionDate: row.acquisitionDate, newAcquisitionDate: others[0].acquisitionDate } });
+        if (!surcharged({ oldClause8TemporaryTwoHouse: true })) tags.push(within ? "8(3년 안)" : "8(3년 지남)");
+      }
+      const mergeKeep = (mergeDate: Date) => {
+        if (opt.noLeafFilter) return true;
+        const c = resolveMergeComposition({ householdHousingCount: 2, houses: mi.houses, sellingHouseId: k, mergeDate, knownHouseExclusionHouseIds: [] });
+        return !(c.status === "fails" && !c.confirmNotice); // 확정 불성립만 거른다(모름은 남김)
+      };
+      const mm = i.marriageMerge?.marriageDate;
+      if (mm && td >= mm && row.acquisitionDate <= mm && isWithinDeadline(mm, resolveMergeExemptionYears("marriage", td), td) && mergeKeep(mm))
+        if (!surcharged({ deemedOneHouseBy155: "marriage_merge" })) tags.push("6");
+      const pm = i.parentalCareMerge?.mergeDate;
+      if (pm && td >= pm && row.acquisitionDate <= pm && isWithinDeadline(pm, resolveMergeExemptionYears("parental_care", td), td) && mergeKeep(pm))
+        if (!surcharged({ deemedOneHouseBy155: "parental_care_merge" })) tags.push("5");
+      const inhKeep = () => {
+        if (opt.noLeafFilter) return true;
+        const r = resolveInheritedHouseExclusion(mi.houses, k, undefined, { acquisitionDate: row.acquisitionDate, transferDate: td });
+        return r.excludedCount > 0 || r.householdUnconfirmedCount > 0 || r.inheritedDateUnknownCount > 0;
+      };
+      if (td >= INHERITED_GENERAL_HOUSE_SURCHARGE_EXCLUSION_EFFECTIVE_DATE && !isHeirInheritedHouse(row) && others.some((h) => isHeirInheritedHouse(h)) && inhKeep())
+        if (!surcharged({ deemedOneHouseBy155: "inherited_general_house", sellingHouseMeetsOneHouseRequirements: true })) tags.push("13");
+      if (td >= RENTAL_RESIDENCE_SURCHARGE_EXCLUSION_EFFECTIVE_DATE && others.length === 1 && others[0].isLongTermRental === true)
+        if (!surcharged({ deemedOneHouseBy155: "long_term_rental_residence", sellingHouseMeetsOneHouseRequirements: true })) tags.push("14");
+      if (tags.length) out.push(`S1[${tags.join(",")}]`);
+    } else if (!surcharged({ deemedOneHouseBy155: "temporary_two_house", sellingHouseMeetsOneHouseRequirements: true })) out.push("S1");
+  }
+  const eff = mi.houses.filter((h) => !result.excludedHouses.some((e) => e.houseId === h.id));
+  const capOf = (h: HouseInfo) => h.isCapitalArea ?? isCapitalAreaByRegionCode(h.regionCode);
+  const bothCapital = eff.length === 2 && eff.every((h) => capOf(h) === true);
+  if (!bothCapital && !surcharged({ unavoidableOutsideCapitalHouse: true })) out.push("S2");
+  const months = transitionExemptionMonths(row.regionCode);
+  if (ymd(td) > SURCHARGE_TRANSITION.DEADLINE && (opt.noCond2 || months !== null)) {
+    const last = deadlineEnd(civilMonthsDeadline(D(SURCHARGE_TRANSITION.DEADLINE), months as number)).end;
+    const start = row.holdingPeriodStartDate ?? row.shareAcquisitionDate ?? row.acquisitionDate;
+    if (td <= last && meetsSurchargeSuspensionHolding(start, td)) out.push(`S3(${months}개월~${ymd(last)})`);
+  }
+  const rightsS5 = opt.noRightsGuardS5 ? true : (result.countedRightCount ?? 0) === 0;
+  if (result.effectiveHouseCount === 2 && rightsS5 && isLowPriceSmallHouseUndecidable(row)) {
+    const patched = mi.houses.map((h) => (h.id === k ? { ...h, transferOfficialPrice: 100_000_000 } : h));
+    if (!surcharged({ houses: patched })) out.push("S5");
+  }
+  if (row.regionCode && row.inDesignatedDistrict === undefined && isRegulatedByBjdCode(row.regionCode, ymd(td)).districtOnly) {
+    const patched = mi.houses.map((h) => (h.id === k ? { ...h, inDesignatedDistrict: false } : h));
+    if (!surcharged({ houses: patched })) out.push("S6");
+  }
+  return out;
+}
+
+function show(label: string, td: string, houses: object[], k: string, over: Partial<TransferTaxInput> = {}, opt: Opt = {}) {
+  const rates = ratesOf(td);
+  const i = input(td, houses, over);
+  const rows = judgeSurchargeRows(i, rates, headlineOf(i, rates));
+  const r = rows.find((x) => x.houseId === k)!;
+  return `${label} | td=${td} | row=${k} type=${r.result.surchargeType} stage=${r.stage} eff=${r.result.effectiveHouseCount} rights=${r.result.countedRightCount ?? 0} | 현재 sens=${JSON.stringify(r.sensitivity.map((s) => s.id))} | protoV2=${JSON.stringify(protoV2(i, rates, k, opt))}`;
+}
+void GURI; void HAEUNDAE; void GANGNEUNG;
+// p10fix-01(본문 시료 — L01·S04·L06·S01·S06 구리)의 결과는 p10fix-01.out.txt. 이 파일은 그 뒤 실행본(p10fix-02)을 담는다.
+
+it("p10fix-01", () => {
+  const out: string[] = [];
+  const inh = (date: string, extra: Record<string, unknown> = {}) => ({ isInherited: true, inheritedDate: D(date), acquisitionDate: D(date), decedentSameHouseholdAtInheritance: false, ...extra });
+  out.push("── L01 구 13호·6호 거르기 ──");
+  out.push(show("A0=SX-29a 일반 2005·상속 2010 별도세대", "2021-06-01", [house("selling", GANGNAM, inh("2010-01-01")), house("h2", SEOCHO, { acquisitionDate: D("2005-01-01") })], "h2"));
+  out.push(show("A1 일반 2015 > 상속개시 2010", "2021-06-01", [house("selling", GANGNAM, inh("2010-01-01")), house("h2", SEOCHO, { acquisitionDate: D("2015-01-01") })], "h2"));
+  out.push(show("A1 거르기 없음(뮤턴트)", "2021-06-01", [house("selling", GANGNAM, inh("2010-01-01")), house("h2", SEOCHO, { acquisitionDate: D("2015-01-01") })], "h2", {}, { noLeafFilter: true }));
+  out.push(show("A2 동일세대 상속", "2021-06-01", [house("selling", GANGNAM, inh("2010-01-01", { decedentSameHouseholdAtInheritance: true })), house("h2", SEOCHO, { acquisitionDate: D("2005-01-01") })], "h2"));
+  out.push(show("A3 동일세대 모름(decedentHouseholdUnconfirmed)", "2021-06-01", [house("selling", GANGNAM, inh("2010-01-01", { decedentSameHouseholdAtInheritance: undefined, decedentHouseholdUnconfirmed: true })), house("h2", SEOCHO, { acquisitionDate: D("2005-01-01") })], "h2"));
+  out.push(show("C 혼인 뒤 취득한 다른 주택", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2020-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })], "h2", { marriageMerge: { marriageDate: D("2019-03-01") } } as Partial<TransferTaxInput>));
+  out.push(show("C 거르기 없음(뮤턴트)", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2020-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })], "h2", { marriageMerge: { marriageDate: D("2019-03-01") } } as Partial<TransferTaxInput>, { noLeafFilter: true }));
+  out.push(show("SX-29h M 혼인 2019 · 다른 주택 2015(소유 쪽 미입력)", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2015-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })], "h2", { marriageMerge: { marriageDate: D("2019-03-01") } } as Partial<TransferTaxInput>));
+  out.push(show("SX-29h′ M + 다른 주택 seller_side(같은 쪽)", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2015-01-01"), mergeOrigin: "seller_side" }), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })], "h2", { marriageMerge: { marriageDate: D("2019-03-01") } } as Partial<TransferTaxInput>));
+  out.push(show("SX-29h″ M + 다른 주택 counterpart_side", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2015-01-01"), mergeOrigin: "counterpart_side" }), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })], "h2", { marriageMerge: { marriageDate: D("2019-03-01") } } as Partial<TransferTaxInput>));
+  out.push(show("SX-29j P 동거봉양 over_60", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2012-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2013-01-01") })], "h2", { parentalCareMerge: { mergeDate: D("2017-01-01"), parentAge: "over_60" } } as Partial<TransferTaxInput>));
+  out.push("── S04 1세대 OFF 짝 ──");
+  out.push(show("SX-29a OFF", "2021-06-01", [house("selling", GANGNAM, inh("2010-01-01")), house("h2", SEOCHO, { acquisitionDate: D("2005-01-01") })], "h2", { isOneHousehold: false }));
+  out.push(show("SX-29h OFF", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2015-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })], "h2", { isOneHousehold: false, marriageMerge: { marriageDate: D("2019-03-01") } } as Partial<TransferTaxInput>));
+  out.push(show("SX-29j OFF", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2012-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2013-01-01") })], "h2", { isOneHousehold: false, parentalCareMerge: { mergeDate: D("2017-01-01"), parentAge: "over_60" } } as Partial<TransferTaxInput>));
+  out.push("── L06 구 14호 ──");
+  const ltr = { isLongTermRental: true };
+  out.push(show("L06a 2021 · 양도 강남 장기임대 선언(유형 미선택) + 행 서초", "2021-06-01", [house("selling", GANGNAM, ltr), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })], "h2"));
+  out.push(show("L06b 2020-06-01(14호 신설 전) 같은 시료", "2020-06-01", [house("selling", GANGNAM, ltr), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })], "h2"));
+  out.push(show("L06c 음성 — 장기임대 선언 없음", "2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: D("2016-01-01") })], "h2"));
+  out.push("── S01 P-12 SN·Q4 재기준 ──");
+  for (const one of [true, false]) {
+    out.push(show(`R1 강릉(양도)+서초 2026-09-01 ${one ? "ON" : "OFF"}`, "2026-09-01", [house("selling", GANGNEUNG), house("h2", SEOCHO)], "h2", { isOneHousehold: one }));
+    out.push(show(`R2 3주택 강남+서초+서초 2026-09-01 ${one ? "ON" : "OFF"}`, "2026-09-01", [house("selling", GANGNAM), house("h2", SEOCHO), house("h3", SEOCHO)], "h2", { isOneHousehold: one }));
+    out.push(show(`R3 2021 강남+해운대 ${one ? "ON" : "OFF"}`, "2021-06-01", [house("selling", GANGNAM), house("h2", HAEUNDAE)], "h2", { isOneHousehold: one }));
+    out.push(show(`SN-4 원 시료 강남+서초 2026-09-18 ${one ? "ON" : "OFF"}`, "2026-09-18", [house("selling", GANGNAM), house("h2", SEOCHO)], "h2", { isOneHousehold: one }));
+    out.push(show(`Q4 강남 2015+서초 2025-12-01 2026-11-02 ${one ? "ON" : "OFF"}`, "2026-11-02", [house("selling", GANGNAM), house("h1", SEOCHO, { acquisitionDate: D("2025-12-01") })], "h1", { isOneHousehold: one }));
+    out.push(show(`Q4-R3 3주택 서초 2016·2017 2026-11-02 ${one ? "ON" : "OFF"}`, "2026-11-02", [house("selling", GANGNAM), house("h1", SEOCHO, { acquisitionDate: D("2016-01-01") }), house("h2", SEOCHO, { acquisitionDate: D("2017-01-01") })], "h1", { isOneHousehold: one }));
+  }
+  out.push("── S06 구리 months=null ──");
+  for (const td of ["2026-05-10", "2026-05-11", "2026-05-12"]) {
+    out.push(show(`구리 ${td}`, td, [house("selling", GANGNAM), house("h2", GURI)], "h2"));
+    out.push(show(`구리 ${td} 조건2 제거(뮤턴트)`, td, [house("selling", GANGNAM), house("h2", GURI)], "h2", {}, { noCond2: true }));
+  }
+  out.push("── S08 권리 가드 ──");
+  const right = (id: string, type: "presale_right" | "redevelopment_right", acq: string) => ({ id, type, acquisitionDate: D(acq), region: "capital" as const, regionCode: SEOCHO });
+  const r34g = { presaleRights: [right("r1", "redevelopment_right", "2018-01-01")] } as Partial<TransferTaxInput>;
+  out.push(show("SX-34g 2021 주택2(행 기준시가 0)+입주권1", "2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { officialPrice: 0 })], "h2", r34g));
+  out.push(show("SX-34g S5 권리 가드 제거(뮤턴트)", "2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { officialPrice: 0 })], "h2", r34g, { noRightsGuardS5: true }));
+  const r29m = { presaleRights: [right("r1", "presale_right", "2021-03-01")] } as Partial<TransferTaxInput>;
+  out.push(show("SX-29m 2021 주택2(행 2015·양도 2020-03-01)+분양권1(2021-03-01)", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2020-03-01") }), house("h2", SEOCHO)], "h2", r29m));
+  out.push(show("SX-29m 구 호 권리 가드 제거(뮤턴트)", "2021-06-01", [house("selling", GANGNAM, { acquisitionDate: D("2020-03-01") }), house("h2", SEOCHO)], "h2", r29m, { noRightsGuardOld: true }));
+  fs.writeFileSync("evidence/probes/p10fix/p10fix-01.out.txt", out.join("\n"));
+});
+
+it("p10fix-02", () => {
+  const out: string[] = [];
+  out.push("── S06 코드 없는 행(months=null · 조정으로 봄) ──");
+  for (const td of ["2026-05-10", "2026-05-11", "2026-05-12"]) {
+    out.push(show(`코드 없음 ${td}`, td, [house("selling", GANGNAM), house("h2", undefined)], "h2"));
+    out.push(show(`코드 없음 ${td} 조건2 제거(뮤턴트)`, td, [house("selling", GANGNAM), house("h2", undefined)], "h2", {}, { noCond2: true }));
+  }
+  out.push("── S08 입주권 양도 경로(주택1+권리1) ──");
+  const rs = (td: string, h2: Record<string, unknown>, over: Partial<TransferTaxInput>, opt: Opt, label: string) => {
+    const rates = ratesOf(td);
+    const base = input(td, [house("selling", SEOCHO, { acquisitionDate: D("2018-01-01") }), house("h2", SEOCHO, h2)], over);
+    const ri = rightSaleRowInput(base, 500_000_000);
+    const rows = judgeSurchargeRows(ri, rates, undefined);
+    const r = rows.find((x) => x.houseId === "h2")!;
+    out.push(`${label} | td=${td} | type=${r.result.surchargeType} stage=${r.stage} eff=${r.result.effectiveHouseCount} rights=${r.result.countedRightCount ?? 0} | 현재 sens=${JSON.stringify(r.sensitivity.map((s) => s.id))} | protoV2=${JSON.stringify(protoV2(ri, rates, "h2", opt))}`);
+  };
+  rs("2021-06-01", { officialPrice: 0 }, {}, {}, "SX-34g′ 입주권 양도 + 행 서초 기준시가 0");
+  rs("2021-06-01", { officialPrice: 0 }, {}, { noRightsGuardS5: true }, "SX-34g′ S5 권리 가드 제거(뮤턴트)");
+  rs("2026-06-01", { officialPrice: 0 }, {}, {}, "SX-34g″ 2026 같은 시료");
+  rs("2026-06-01", { officialPrice: 0 }, {}, { noRightsGuardS5: true }, "SX-34g″ S5 권리 가드 제거(뮤턴트)");
+  rs("2021-06-01", { acquisitionDate: D("2016-01-01") }, { marriageMerge: { marriageDate: D("2019-03-01") } } as Partial<TransferTaxInput>, {}, "SX-29m′ 입주권 양도 + 행 2016 + 혼인 2019");
+  rs("2021-06-01", { acquisitionDate: D("2016-01-01") }, { marriageMerge: { marriageDate: D("2019-03-01") } } as Partial<TransferTaxInput>, { noRightsGuardOld: true }, "SX-29m′ 구 호 권리 가드 제거(뮤턴트)");
+  rs("2021-06-01", { acquisitionDate: D("2016-01-01") }, {}, {}, "SX-29m″ 입주권 양도 + 행 2016");
+  rs("2021-06-01", { acquisitionDate: D("2016-01-01") }, {}, { noRightsGuardOld: true }, "SX-29m″ 구 호 권리 가드 제거(뮤턴트)");
+  fs.writeFileSync("evidence/probes/p10fix/p10fix-02.out.txt", out.join("\n"));
+});

@@ -1,0 +1,54 @@
+/** probe p12l-01 — P-12 법령 렌즈: 구 §167의11①6·7호(주택1+권리1 혼인 합가, 2023.2.28. 전)가 1세대 OFF로 닫히는지 + NR-11/Q4-R3형 OFF↔ON 동일 결론 대조 */
+import { it } from "vitest";
+import { writeFileSync, appendFileSync } from "node:fs";
+import { buildSurchargeNarrative } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const OUT = "__tests__/zz-mhsr-plan-probe/p12l-01.obs.txt";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function input(houses: object[], over: Partial<TransferTaxInput> = {}): TransferTaxInput {
+  const transferDate = (over.transferDate as Date | undefined) ?? new Date("2026-09-18");
+  return baseTransferInput({
+    transferDate, acquisitionDate: new Date("2015-01-01"), isOneHousehold: true, isRegulatedArea: true,
+    householdHousingCount: houses.length, residencePeriodMonths: 0,
+    houses: houses as TransferTaxInput["houses"], sellingHouseId: "selling", ...over,
+  } as Partial<TransferTaxInput>);
+}
+function run(label: string, i: TransferTaxInput) {
+  const rates = parseRatesFromMap(loadFallbackTransferRates(i.transferDate));
+  const hce = resolveHceGeneralHouseAcquisitionDate(i);
+  const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, hce)!;
+  const n = buildSurchargeNarrative(i, rates, headline, hce)!;
+  appendFileSync(OUT, JSON.stringify({ label, type: headline.surchargeType, stage: n?.stage, eff: headline.effectiveHouseCount, rights: headline.countedRightCount ?? 0,
+    deemed: (headline as unknown as { deemedOneHouseBy155?: string }).deemedOneHouseBy155,
+    exclusionReasons: headline.exclusionReasons.map((r) => `${r.type}: ${r.detail}`) }) + "\n");
+}
+it("p12l-01", () => {
+  writeFileSync(OUT, "");
+  const R = { id: "r1", type: "redevelopment_right", acquisitionDate: new Date("2019-01-01"), region: "capital", regionCode: SEOCHO };
+  const td = new Date("2021-06-01");
+  const mm = { marriageDate: new Date("2020-01-01") };
+  // 구 §167의11①7호(혼인 합가 주택1+권리1) — ON/OFF
+  run("L1 ON 주택1+입주권1 혼인 2020-01-01 · 양도 2021-06-01", input([house("selling", GANGNAM)], { transferDate: td, presaleRights: [R], marriageMerge: mm } as never));
+  run("L1' OFF 같은 입력", input([house("selling", GANGNAM)], { transferDate: td, presaleRights: [R], marriageMerge: mm, isOneHousehold: false } as never));
+  // NR-12·16·17·18형 ON 짝 — OFF와 결론이 같은가(문장이 반사실 없이 붙는지)
+  const two = () => [house("selling", GANGNAM), house("h2", SEOCHO)];
+  const R2 = { ...R };
+  run("M2 ON 3주택 2026-09-18 (NR-12 짝)", input([...two(), house("h3", GANGNAM)]));
+  run("M6 ON 주택1+입주권1 2026-09-18 (NR-16 짝)", input([house("selling", GANGNAM)], { presaleRights: [R2] } as never));
+  run("M7 ON 주택2+입주권1 2026-09-18 (NR-17 짝)", input(two(), { presaleRights: [R2] } as never));
+  run("M8 ON 위기 취득 2010-01-01 (NR-18 짝)", input([house("selling", GANGNAM, { acquisitionDate: new Date("2010-01-01") }), house("h2", SEOCHO)], { acquisitionDate: new Date("2010-01-01") }));
+  // 대조: 2주택 혼인 합가(구 6호) ON/OFF
+  run("L2 ON 2주택 혼인 2020-01-01 · 양도 2021-06-01", input([house("selling", GANGNAM), house("h2", SEOCHO)], { transferDate: td, marriageMerge: mm } as never));
+  run("L2' OFF 같은 입력", input([house("selling", GANGNAM), house("h2", SEOCHO)], { transferDate: td, marriageMerge: mm, isOneHousehold: false } as never));
+});

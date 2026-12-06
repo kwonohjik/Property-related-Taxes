@@ -1,0 +1,159 @@
+/**
+ * probe p03R-1 — P-03 절 수정(L01·L12) 실측.
+ *  A. R20-4·R20-7 시료를 위기 취득 창 밖(토지 2013-03-01)으로 옮긴 셀 — 1세대 / 1세대 아님 × 계획 모사(EMULATE).
+ *  B. 계산기 housing 자산 + 양도 주택 블록 원조합원(헐기 전 2010-05-01) — 블록 모델(취득일 = 완공 2024-01-15) /
+ *     모델 1(취득일 = 2010-05-01) × 계획 모사(④ echo를 STEP 0.5 기산일로 흉내). 장특·세율·위기 취득 축을 본다.
+ * 계획 모사: `carryoverHoldingStartDate`는 STEP 0.5(`withCarryoverHoldingStart`, judgment-steps.ts:100)만 읽는다 →
+ *   행 취득일은 그대로 두고 12의2 기산일만 바꾼 엔진 상태와 같다.
+ */
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+const EMULATE: { on: boolean; date?: Date } = { on: false };
+vi.mock("@/lib/tax-engine/transfer-tax-judgment-steps", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/tax-engine/transfer-tax-judgment-steps")>();
+  return {
+    ...actual,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    runMultiHouseSurchargeStep: (wi: any, ...rest: any[]) => {
+      const r = wi.redevelopment;
+      let inject: Date | undefined;
+      if (EMULATE.on && !wi.carryoverHoldingStartDate) {
+        if (EMULATE.date) inject = EMULATE.date;
+        else if (wi.propertyType === "redevelopment_apt" && r?.subject === "apt" && r?.completionDate && (r.isSuccessorMember === true || r.originalAssetType === "land"))
+          inject = r.completionDate;
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (actual.runMultiHouseSurchargeStep as any)(inject ? { ...wi, carryoverHoldingStartDate: inject } : wi, ...rest);
+    },
+  };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { appendFileSync } from "node:fs";
+import { runCalc, redevAptForm, houseRow } from "../calc/_helpers/redev-one-house-route";
+
+const OUT = "evidence/probes/p03R/p03R-1.out.txt";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
+});
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+const LAND = (acq: string) => ({
+  acquisitionDate: acq,
+  redevIsSuccessorMember: "no",
+  redevOriginalAssetType: "land",
+  redevApprovalDate: "2017-06-01",
+  redevCompletionDate: "2024-06-01",
+  redevActualAcquisitionPrice: "400000000",
+  redevSettlementAmount: "100000000",
+  residenceInputMode: "direct",
+  residencePeriods: [],
+});
+
+function houses() {
+  return [
+    houseRow("h1", "2003-05-01", { region: "capital", regionCode: GANGNAM, officialPrice: "800000000", isApartment: true, acquisitionOrigin: "general" } as never),
+    houseRow("h2", "2004-05-01", { region: "capital", regionCode: SEOCHO, officialPrice: "700000000", isApartment: true, acquisitionOrigin: "general" } as never),
+  ];
+}
+
+function redevForm(member: Record<string, unknown>, isOneHousehold: boolean) {
+  return redevAptForm({
+    houses: houses(),
+    count: "3",
+    price: "1500000000",
+    assetOver: { ...member, regionCode: GANGNAM },
+    formOver: { residencePeriodMonths: "0", transferDate: "2025-03-04", filingDate: "2025-05-31", isRegulatedArea: true, isOneHousehold } as never,
+  });
+}
+
+function housingForm(acq: string) {
+  return redevAptForm({
+    kind: "housing",
+    houses: houses(),
+    count: "3",
+    price: "1500000000",
+    assetOver: {
+      acquisitionDate: acq,
+      landAcquisitionDate: acq,
+      regionCode: GANGNAM,
+      residenceInputMode: "direct",
+      residencePeriods: [],
+      sellingHouseRebuildKind: "original_member_house",
+      sellingHouseExistingAcquisitionDate: "2010-05-01",
+    },
+    formOver: { residencePeriodMonths: "0", transferDate: "2025-03-04", filingDate: "2025-05-31", isRegulatedArea: true, isOneHousehold: true } as never,
+  });
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function summarize(label: string, r: any) {
+  const res = r.result ?? {};
+  const ev = res.multiHouseSurchargeEvaluation ?? {};
+  const out = {
+    label,
+    emulate: EMULATE.on,
+    status: r.status,
+    issues: (r.issues ?? []).map((i: { field?: string; message: string }) => `${i.field}: ${i.message}`.slice(0, 120)),
+    bodyAcq: r.body?.acquisitionDate,
+    evalSurchargeApplicable: ev.surchargeApplicable,
+    evalSuspended: ev.isSurchargeSuspended,
+    rateSurchargeStatutoryExcluded: ev.rateSurchargeStatutoryExcluded,
+    appliedRate: res.appliedRate,
+    lthd: res.longTermHoldingDeduction,
+    lthdRate: res.longTermHoldingRate,
+    lthdExclusionReason: res.lthdExclusionReason,
+    calculatedTax: res.calculatedTax,
+    totalTax: res.totalTax,
+    errors: r.status !== 200 ? JSON.stringify(r.json).slice(0, 400) : undefined,
+  };
+  appendFileSync(OUT, JSON.stringify(out) + "\n");
+  return out;
+}
+
+describe("p03R-1", () => {
+  for (const [label, acq, oneHh] of [
+    ["A1 land 2013-03-01 · 1세대 (R20-4 새 시료)", "2013-03-01", true],
+    ["A2 land 2013-03-01 · 1세대 아님 (R20-7 새 시료)", "2013-03-01", false],
+  ] as const) {
+    it(label, async () => {
+      EMULATE.on = false;
+      EMULATE.date = undefined;
+      summarize(label, await runCalc(redevForm(LAND(acq), oneHh)));
+      EMULATE.on = true;
+      const r = await runCalc(redevForm(LAND(acq), oneHh));
+      summarize(label, r);
+      EMULATE.on = false;
+      expect(r.status).toBe(200);
+    });
+  }
+
+  for (const [label, acq] of [
+    ["B1 housing 블록 모델 · 취득일 = 완공 2024-01-15 · 블록 원조합원 2010-05-01", "2024-01-15"],
+    ["B2 housing 모델 1 · 취득일 = 헐기 전 2010-05-01 · 블록 같은 날", "2010-05-01"],
+  ] as const) {
+    it(label, async () => {
+      EMULATE.on = false;
+      EMULATE.date = undefined;
+      summarize(label, await runCalc(housingForm(acq)));
+      EMULATE.on = true;
+      EMULATE.date = new Date("2010-05-01");
+      const r = await runCalc(housingForm(acq));
+      summarize(label, r);
+      EMULATE.on = false;
+      EMULATE.date = undefined;
+      expect(r.status).toBe(200);
+    });
+  }
+});

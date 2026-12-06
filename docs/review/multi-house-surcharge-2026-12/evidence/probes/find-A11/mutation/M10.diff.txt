@@ -1,0 +1,15 @@
+ lib/tax-engine/multi-house-surcharge-narrative-steps.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/lib/tax-engine/multi-house-surcharge-narrative-steps.ts b/lib/tax-engine/multi-house-surcharge-narrative-steps.ts
+index 9b9cd3100..51117ef7d 100644
+--- a/lib/tax-engine/multi-house-surcharge-narrative-steps.ts
++++ b/lib/tax-engine/multi-house-surcharge-narrative-steps.ts
+@@ -163,7 +163,7 @@ function countStep(headline: MultiHouseSurchargeResult): Omit<NarrativeStep, "de
+     `세대가 보유한 주택·조합원입주권·분양권 ${headline.rawHouseCount}개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 ${n}입니다.`,
+   ];
+   const excludedRights = headline.excludedPresaleRights?.length ?? 0;
+-  if (excludedRights > 0) {
++  if (excludedRights > 0 && false) {
+     sentences.push(`혼인한 날부터 5년 안의 양도라 배우자가 보유한 조합원입주권·분양권 ${excludedRights}개를 뺐습니다.`);
+   }
+   if (n <= 1) sentences.push("중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다.");

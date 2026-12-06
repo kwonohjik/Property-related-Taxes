@@ -1,0 +1,792 @@
+{
+ "env": {
+  "supabase": false
+ },
+ "windowA_menuValidate": [],
+ "windowA_menu": {
+  "status": 200,
+  "bodyAcqCause": "gift",
+  "bodyDonor": "2000-06-01",
+  "bodyHouses": [
+   [
+    "selling",
+    "2025-06-01",
+    null
+   ],
+   [
+    "sc",
+    "2015-01-01",
+    null
+   ]
+  ],
+  "scope": {
+   "supported": true
+  },
+  "decisionStage": "surcharged",
+  "surchargeType": "multi_house_2",
+  "isSurchargeSuspended": false,
+  "exclusionReasons": [],
+  "resultKeys": [
+   "effectiveHouseCount",
+   "rawHouseCount",
+   "excludedHouses",
+   "excludedPresaleRights",
+   "isRegulatedAtTransfer",
+   "surchargeApplicable",
+   "surchargeType",
+   "isSurchargeSuspended",
+   "exclusionReasons",
+   "warnings"
+  ],
+  "warnings": [],
+  "application": {
+   "isSurchargeCase": true,
+   "isSuspended": false,
+   "isSurchargeApplied": true,
+   "isRateSurchargeApplied": true,
+   "effectiveSurchargeType": "multi_house_2",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "surcharged",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2026-03-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "해당 없음",
+     "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    },
+    {
+     "id": "suspension",
+     "title": "한시 유예·취득 시기 특례",
+     "verdict": "해당 없음",
+     "sentences": [
+      "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+      "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "2주택 중과(기본세율 +20%p)",
+     "sentences": [
+      "2주택 중과(기본세율 +20%p)를 적용합니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 §104 ⑦"
+     ],
+     "decisive": true
+    }
+   ],
+   "checks": []
+  },
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": true,
+   "addonRate": 0.2,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": []
+ },
+ "windowA_calcAsset": {
+  "cause": "carryover_gift",
+  "carryover": {
+   "giftRegistryDate": "2025-06-01",
+   "donorAcquisitionDate": "2000-06-01",
+   "donorAcquisitionCause": "purchase",
+   "useEstimatedAcquisition": false,
+   "estimationMode": null,
+   "donorStandardPriceAtAcquisition": "",
+   "donorStandardPriceAtTransfer": "",
+   "donorAcquisitionPrice": "100,000,000",
+   "partEstimated": false,
+   "giftTaxAmount": "0",
+   "giftTaxCalculated": "",
+   "giftTaxBase": "",
+   "donorCapitalExpenditure": "",
+   "giftDateValuation": "1,000,000,000",
+   "giftDebtAssumed": false,
+   "giftAssumedDebt": "",
+   "donorRelation": "lineal",
+   "donorDeceased": false,
+   "spouseGiftOneHouseAtGiftDate": false,
+   "donorSameHousehold": "no",
+   "donorHouseholdHoldingStartDate": "",
+   "donorPriorHouseholdResidenceMonths": "",
+   "donorBuilt": false,
+   "donorBuiltType": "",
+   "donorBuiltDate": "",
+   "donorBuiltExtensionArea": "",
+   "donorBuiltExtensionStdPrice": "",
+   "donorBuiltLandPricePerSqm": "",
+   "donorBuiltLandArea": "",
+   "donorBuiltBuildingStdAtAcq": "",
+   "exclusionDeclared": {
+    "expropriationWithin2Years": false,
+    "legacyOneHouseExemptionDeclared": false,
+    "isFamilyBusinessInheritedAsset": false
+   }
+  },
+  "hhCount": "2"
+ },
+ "windowA_calcIssues": [],
+ "windowA_calc": {
+  "status": 200,
+  "bodyAcqCause": "carryover_gift",
+  "carryoverKeys": [
+   "giftRegistryDate",
+   "donorAcquisitionDate",
+   "donorAcquisitionPrice",
+   "useEstimatedAcquisition",
+   "giftTaxAmount",
+   "giftDateValuation",
+   "donorRelation",
+   "donorSameHouseholdContinuous",
+   "exclusionDeclared"
+  ],
+  "appliedRate": 0.42,
+  "isSurchargeSuspended": true,
+  "determinedTax": 374610000,
+  "carryover": {
+   "isEligible": true,
+   "chosen": "A",
+   "keys": [
+    "isEligible",
+    "applicablePeriodYears",
+    "scenarioA",
+    "scenarioB",
+    "adoptedScenario",
+    "comparisonExclusion",
+    "adoptedRateBasis"
+   ],
+   "aTax": 374610000,
+   "bTax": 348250000
+  },
+  "surchargeDetail": {
+   "exclusionReasons": []
+  },
+  "surchargeEval": {
+   "effectiveHouseCount": 2,
+   "rawHouseCount": 2,
+   "excludedHouses": [],
+   "excludedPresaleRights": [],
+   "isRegulatedAtTransfer": true,
+   "surchargeApplicable": false,
+   "surchargeType": "multi_house_2",
+   "isSurchargeSuspended": true,
+   "surchargeSuspensionClause": "소득세법 시행령 §167의10①12의2",
+   "exclusionReasons": [],
+   "warnings": []
+  }
+ },
+ "windowA_calcRawKeys": [
+  "isExempt",
+  "isPartialExempt",
+  "transferGain",
+  "taxableGain",
+  "usedEstimatedAcquisition",
+  "expenses",
+  "capitalExpenditureForDisplay",
+  "longTermHoldingDeduction",
+  "longTermHoldingRate",
+  "lthdStartDate",
+  "basicDeduction",
+  "taxBase",
+  "appliedRate",
+  "progressiveDeduction",
+  "calculatedTax",
+  "isSurchargeSuspended",
+  "multiHouseSurchargeEvaluation",
+  "rateClause",
+  "reductionAmount",
+  "determinedTax",
+  "penaltyTax",
+  "penaltyBase",
+  "localIncomeTax",
+  "ruralSurtax",
+  "totalTax",
+  "steps",
+  "multiHouseSurchargeDetail",
+  "surchargeSuspensionClause",
+  "carryoverTaxationDetail",
+  "lthdTable2OneHouseAxis",
+  "surchargeEcho"
+ ],
+ "windowB_calcIssues": [],
+ "windowB_calc": {
+  "status": 200,
+  "bodyAcqCause": "carryover_gift",
+  "carryoverKeys": [
+   "giftRegistryDate",
+   "donorAcquisitionDate",
+   "donorAcquisitionPrice",
+   "useEstimatedAcquisition",
+   "giftTaxAmount",
+   "giftDateValuation",
+   "donorRelation",
+   "donorSameHouseholdContinuous",
+   "exclusionDeclared"
+  ],
+  "appliedRate": 0.7,
+  "isSurchargeSuspended": false,
+  "determinedTax": 33250000,
+  "carryover": {
+   "isEligible": true,
+   "exclusionReason": "tax_comparison",
+   "chosen": "B",
+   "keys": [
+    "isEligible",
+    "applicablePeriodYears",
+    "exclusionReason",
+    "scenarioA",
+    "scenarioB",
+    "adoptedScenario",
+    "comparisonExclusion",
+    "adoptedRateBasis"
+   ],
+   "aTax": 10440000,
+   "bTax": 33250000
+  },
+  "surchargeDetail": {
+   "exclusionReasons": []
+  },
+  "surchargeEval": {
+   "effectiveHouseCount": 2,
+   "rawHouseCount": 2,
+   "excludedHouses": [],
+   "excludedPresaleRights": [],
+   "isRegulatedAtTransfer": true,
+   "surchargeApplicable": true,
+   "surchargeType": "multi_house_2",
+   "isSurchargeSuspended": false,
+   "exclusionReasons": [],
+   "warnings": []
+  }
+ },
+ "windowOther_menuValidate": [],
+ "windowOther_menu": {
+  "status": 200,
+  "bodyAcqCause": "gift",
+  "bodyDonor": "2000-06-01",
+  "bodyHouses": [
+   [
+    "selling",
+    "2025-06-01",
+    null
+   ],
+   [
+    "sc",
+    "2015-01-01",
+    null
+   ]
+  ],
+  "scope": {
+   "supported": true
+  },
+  "decisionStage": "surcharged",
+  "surchargeType": "multi_house_2",
+  "isSurchargeSuspended": false,
+  "exclusionReasons": [],
+  "resultKeys": [
+   "effectiveHouseCount",
+   "rawHouseCount",
+   "excludedHouses",
+   "excludedPresaleRights",
+   "isRegulatedAtTransfer",
+   "surchargeApplicable",
+   "surchargeType",
+   "isSurchargeSuspended",
+   "exclusionReasons",
+   "warnings"
+  ],
+  "warnings": [],
+  "application": {
+   "isSurchargeCase": true,
+   "isSuspended": false,
+   "isSurchargeApplied": true,
+   "isRateSurchargeApplied": true,
+   "effectiveSurchargeType": "multi_house_2",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "surcharged",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2026-03-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "해당 없음",
+     "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    },
+    {
+     "id": "suspension",
+     "title": "한시 유예·취득 시기 특례",
+     "verdict": "해당 없음",
+     "sentences": [
+      "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+      "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "2주택 중과(기본세율 +20%p)",
+     "sentences": [
+      "2주택 중과(기본세율 +20%p)를 적용합니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 §104 ⑦"
+     ],
+     "decisive": true
+    }
+   ],
+   "checks": []
+  },
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": true,
+   "addonRate": 0.2,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": []
+ },
+ "ho12_menuValidate": [],
+ "ho12_menu": {
+  "status": 200,
+  "bodyAcqCause": "gift",
+  "bodyDonor": "2005-01-01",
+  "bodyHouses": [
+   [
+    "selling",
+    "2019-01-01",
+    null
+   ],
+   [
+    "sc",
+    "2015-01-01",
+    null
+   ]
+  ],
+  "scope": {
+   "supported": true
+  },
+  "decisionStage": "surcharged",
+  "surchargeType": "multi_house_2",
+  "isSurchargeSuspended": false,
+  "exclusionReasons": [],
+  "resultKeys": [
+   "effectiveHouseCount",
+   "rawHouseCount",
+   "excludedHouses",
+   "excludedPresaleRights",
+   "isRegulatedAtTransfer",
+   "surchargeApplicable",
+   "surchargeType",
+   "isSurchargeSuspended",
+   "exclusionReasons",
+   "warnings"
+  ],
+  "warnings": [],
+  "application": {
+   "isSurchargeCase": true,
+   "isSuspended": false,
+   "isSurchargeApplied": true,
+   "isRateSurchargeApplied": true,
+   "effectiveSurchargeType": "multi_house_2",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "surcharged",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2020-03-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "해당 없음",
+     "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "2주택 중과(기본세율 +10%p)",
+     "sentences": [
+      "2주택 중과(기본세율 +10%p)를 적용합니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 §104 ⑦"
+     ],
+     "decisive": true
+    }
+   ],
+   "checks": []
+  },
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": true,
+   "addonRate": 0.1,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": []
+ },
+ "ho12_calcAsset": {
+  "cause": "carryover_gift"
+ },
+ "ho12_calcIssues": [],
+ "ho12_calc": {
+  "status": 200,
+  "bodyAcqCause": "carryover_gift",
+  "carryoverKeys": [
+   "giftRegistryDate",
+   "donorAcquisitionDate",
+   "donorAcquisitionPrice",
+   "useEstimatedAcquisition",
+   "giftTaxAmount",
+   "giftDateValuation",
+   "donorRelation",
+   "donorSameHouseholdContinuous",
+   "exclusionDeclared"
+  ],
+  "appliedRate": 0.42,
+  "isSurchargeSuspended": false,
+  "determinedTax": 375150000,
+  "carryover": {
+   "isEligible": true,
+   "chosen": "A",
+   "keys": [
+    "isEligible",
+    "applicablePeriodYears",
+    "scenarioA",
+    "scenarioB",
+    "adoptedScenario",
+    "comparisonExclusion",
+    "adoptedRateBasis"
+   ],
+   "aTax": 375150000,
+   "bTax": 223350000
+  },
+  "surchargeDetail": {
+   "exclusionReasons": [
+    {
+     "type": "long_holding_10y_until_2020_06_30",
+     "detail": "보유기간 15년(10년 이상) · 2020.6.30.까지 양도 — 중과 배제 (소득세법 시행령 §167의10①12호(2020.2.11. 신설 · 2020.6.30.까지 양도분))"
+    }
+   ]
+  },
+  "surchargeEval": {
+   "effectiveHouseCount": 2,
+   "rawHouseCount": 2,
+   "excludedHouses": [],
+   "excludedPresaleRights": [],
+   "isRegulatedAtTransfer": true,
+   "surchargeApplicable": false,
+   "surchargeType": "none",
+   "isSurchargeSuspended": false,
+   "exclusionReasons": [
+    {
+     "type": "long_holding_10y_until_2020_06_30",
+     "detail": "보유기간 15년(10년 이상) · 2020.6.30.까지 양도 — 중과 배제 (소득세법 시행령 §167의10①12호(2020.2.11. 신설 · 2020.6.30.까지 양도분))"
+    }
+   ],
+   "warnings": []
+  }
+ },
+ "gift2yr_menu": {
+  "status": 200,
+  "bodyAcqCause": "gift",
+  "bodyDonor": "2000-06-01",
+  "bodyHouses": [
+   [
+    "selling",
+    "2023-06-01",
+    null
+   ],
+   [
+    "sc",
+    "2015-01-01",
+    null
+   ]
+  ],
+  "scope": {
+   "supported": true
+  },
+  "decisionStage": "suspended",
+  "surchargeType": "multi_house_2",
+  "isSurchargeSuspended": true,
+  "exclusionReasons": [],
+  "resultKeys": [
+   "effectiveHouseCount",
+   "rawHouseCount",
+   "excludedHouses",
+   "excludedPresaleRights",
+   "isRegulatedAtTransfer",
+   "surchargeApplicable",
+   "surchargeType",
+   "isSurchargeSuspended",
+   "surchargeSuspensionClause",
+   "exclusionReasons",
+   "warnings"
+  ],
+  "warnings": [],
+  "application": {
+   "isSurchargeCase": true,
+   "isSuspended": true,
+   "isSurchargeApplied": false,
+   "isRateSurchargeApplied": false,
+   "effectiveSurchargeType": "multi_house_2",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "suspended",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2026-03-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "해당 없음",
+     "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    },
+    {
+     "id": "suspension",
+     "title": "한시 유예·취득 시기 특례",
+     "verdict": "한시 유예",
+     "sentences": [
+      "보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.",
+      "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의10①12의2 가목"
+     ],
+     "decisive": true
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "중과 없음",
+     "sentences": [
+      "한시 유예로 다주택 중과를 적용하지 않습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    }
+   ],
+   "checks": []
+  },
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": {
+    "basis": "a"
+   },
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "notices": []
+ }
+}

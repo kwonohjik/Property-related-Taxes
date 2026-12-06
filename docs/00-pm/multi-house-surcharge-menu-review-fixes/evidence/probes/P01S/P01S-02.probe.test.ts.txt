@@ -1,0 +1,85 @@
+/**
+ * MS-42 반사실 실측 — `transfer-tax-judgment-steps.ts`가 `./transfer-tax-helpers`에서 받는 `meetsOneHouseHoldingResidence`만 false로 바꿔
+ * `sellingHouseMeetsOneHouseRequirements: false`(§154① 연결 호의 ② 요소 불성립)를 재현한다. 다른 소비처(비과세 축)는
+ * `./transfer-tax-exemption`에서 직접 받으므로 바뀌지 않는다.
+ */
+import { vi, describe, it, expect } from "vitest";
+
+const seen: unknown[] = [];
+vi.mock("@/lib/tax-engine/multi-house-surcharge", async (orig) => {
+  const m = await orig<typeof import("@/lib/tax-engine/multi-house-surcharge")>();
+  return {
+    ...m,
+    determineMultiHouseSurcharge: (input: Parameters<typeof m.determineMultiHouseSurcharge>[0], ...rest: unknown[]) => {
+      seen.push(input.sellingHouseMeetsOneHouseRequirements);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (m.determineMultiHouseSurcharge as any)({ ...input, sellingHouseMeetsOneHouseRequirements: false }, ...rest);
+    },
+  };
+});
+
+import { writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const SONGPA = "1171010100";
+const OUT = "evidence/probes/P01S/P01S-02.obs.json";
+
+function mk(top: Record<string, unknown>, houses: Record<string, unknown>[], opts: { price?: string; td?: string; acq?: string } = {}): OneHouseJudgmentFormData {
+  const c = {
+    id: "p01s", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: opts.td ?? "2026-11-02",
+      contractTotalPrice: opts.price ?? "1500000000",
+      isOneHousehold: true,
+      residencePeriodMonths: "60",
+      asset: { assetKind: "housing", acquisitionDate: opts.acq ?? "2015-01-01", acquisitionCause: "purchase", regionCode: GANGNAM, standardPriceAtTransfer: "900000000", residenceInputMode: "direct", residencePeriodMonthsAsset: "60" },
+      houses,
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function post(body: unknown) {
+  const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+const SC = [{ id: "sc", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2014-01-01" }];
+const TIR = { taxIncentiveRental: { isTaxIncentiveRental: true, rentalStartDate: "1999-01-01", isNationalSizeHousing: true, isApartment: false } };
+const NEW_SONGPA = (acq: string) => [{ id: "nw", regionCode: SONGPA, officialPrice: "600000000", acquisitionDate: acq, acquisitionOrigin: "general" }];
+
+const CASES: Array<[string, Record<string, unknown>, Record<string, unknown>[], { price?: string; td?: string; acq?: string }?]> = [
+  ["CF-nonres-temp2-2026", { transferorNonResident: true }, NEW_SONGPA("2025-12-01"), { acq: "2014-03-01", price: "1000000000" }],
+  ["CF-nonres-temp2-old8-td20220301", { transferorNonResident: true }, NEW_SONGPA("2021-06-01"), { td: "2022-03-01", acq: "2014-03-01", price: "1000000000" }],
+  ["CF-nonres-3ho-selling-2house", { transferorNonResident: true, sellingHouseExclusion: TIR }, SC],
+  ["CF-nonres-2house-plain", { transferorNonResident: true }, SC],
+];
+
+describe("P01S-02 (meetsOneHouseHoldingResidence → false)", () => {
+  it("observe", async () => {
+    const out: unknown[] = [];
+    for (const [label, top, houses, opts] of CASES) {
+      const f = mk(top, houses, opts ?? {});
+      const r = await post(buildMultiHouseSurchargeApiBody(f));
+      const d = r.json.data;
+      out.push({
+        seenBefore: seen.splice(0).slice(0, 3),
+        label, status: r.status, err: r.json.error, scope: d?.scope,
+        headline: d?.headline && {
+          type: d.headline.result.surchargeType, applicable: d.headline.result.surchargeApplicable, suspended: d.headline.result.isSurchargeSuspended,
+          eff: d.headline.result.effectiveHouseCount, stage: d.headline.decisionStage,
+          excl: d.headline.result.exclusionReasons?.map((x: { type: string; detail: string }) => `${x.type}|${x.detail}`),
+        },
+      });
+    }
+    writeFileSync(OUT, JSON.stringify(out, null, 1));
+    expect(out.length).toBe(CASES.length);
+  });
+});

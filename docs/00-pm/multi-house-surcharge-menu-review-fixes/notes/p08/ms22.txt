@@ -1,0 +1,55 @@
+### MS-22 · 주택 전환이 피상속인 세대 3상태 답을 보존하지 않아, 「별도세대」가 「모름」으로, 「모름」이 「별도세대」로 바뀌며 7호·10호·§155② 결론이 뒤집힌다
+
+- 최종 **high** · 주택 전환(D6)·계산기 넘기기 · 원 ID C14 · 발견 A9-03
+- 심각도: 발견자 high · 재현 렌즈 partial/high · 법령·설계 렌즈 confirmed/high
+- 위치: `lib/calc/swap-selling-house.ts:90-93` · `lib/calc/swap-selling-house.ts:249` · `lib/calc/swap-selling-house.ts:286` · `lib/calc/swap-selling-house.ts:330` · `lib/calc/decedent-household.ts:26-37` · `lib/calc/transfer-tax-api-houses.ts:377-378` · `lib/tax-engine/transfer-inheritance-exclusion.ts:152-170` · `components/calc/transfer/InheritedSameHouseholdField.tsx:96-104`
+- 법령·해석: 「소득세법 시행령」 §167의3①7호 · 「소득세법 시행령」 §155② 단서 · 「소득세법 시행령」 §167의10①2호 · 「소득세법 시행령」 §167의10①10호
+- probe: evidence/probes/find-A9/find-A9-04.probe.test.ts.txt (관측: find-A9-04.observed.txt) / evidence/probes/vA-C14/vA-C14-01.probe.test.ts.txt (관측 vA-C14-01.observed.txt) · evidence/probes/vA-C14/vA-C14-02.probe.test.ts.txt (관측 vA-C14-02.observed.txt) / evidence/probes/vB-C14/vB-C14-01.probe.test.ts.txt (관측: evidence/probes/vB-C14/vB-C14-01.observed.txt)
+
+**시나리오**
+
+(b) 양도일 2026-07-01, 양도 주택 A = 2023-01-01 상속(「상속개시 당시 피상속인과 동일세대였습니다」 OFF)·강남, 행 h2 = 강남 4억·2010 매매. 표에서 h2로 전환하고 ②를 다시 채워 재판정한다. (a) 반대로 행 h2 = 2023-01-01 상속·피상속인 세대 「모름」을 양도 주택으로 전환한다.
+
+**기대 동작·근거**
+
+같은 주택의 같은 답은 전환 앞뒤에 같아야 한다. (b) 양도 주택 OFF를 엔진은 별도세대로 읽어 7호 배제를 준다(전환 전 headline none/inherited_house_5years). 행으로 옮겨도 별도세대여야 하므로, 옛 A 행 ⑤는 중과 없음(7호), 새 headline(h2)은 10호 중과 없음, 비과세 요약은 §155② 특례로 비과세여야 한다(행에 「별도세대」를 답한 대조 결과). (a) 「모름」은 혜택 불성립 + 확인 필요(프로젝트 정책)라 양도 주택이 되어도 7호가 서면 안 된다.
+
+**재현 렌즈 — 정정·보강**
+
+확인된 것은 (a) 방향이다. 명부 행에서 피상속인 세대를 「모름」으로 답한 5년 내 상속주택을 「양도 예정 주택으로 바꿔 판정」하면, assetFromRow(swap-selling-house.ts:249)가 이를 양도 주택의 2상태 토글 OFF(false)로 옮긴다. 양도 주택 ④(transfer-tax-api-houses.ts:204-207)는 이 false를 미확인 표지 없이 별도세대로 싣고, 7호가 서서 headline이 중과 → 비중과로 뒤집힌다. 확인 필요 표시는 0건이고 세액은 과소다(high). 전환 고지는 「피상속인 세대 등 칸을 비웠다」고만 말하고, 실제로는 별도세대로 읽힌다는 사실을 알리지 않는다.
+
+근본 원인은 전환 함수만이 아니다. 양도 주택 칸이 피상속인 세대를 2상태로 받고, 미답(팩토리 기본 false)을 별도세대로 싣는 데 있다. 전환 없이 상속 양도 주택의 토글을 건드리지 않아도 7호가 서고 확인 필요가 0건이다(probe [c]).
+
+(b) 방향(양도 주택 OFF → 행 미답)은 결론이 틀린다는 주장으로는 반박된다. OFF는 기본값과 구별되지 않아 #42-2 규약(표지 없는 false = 미답)대로 「모름」으로 읽는 것이 맞다. 결과 비과세 요약에 「모르거나 답하지 않았습니다」 고지가, 행 편집기에 legacy 안내가 뜬다. 발견자가 제안한 「OFF → separate 표지 쓰기」는 답을 만들어 내는 수정이라 채택하면 안 된다. (b)에 남는 틈은 두 가지다. 전환 cleared 고지에 이 변경이 빠져 있고(low~medium), 중과 headline에 확인 필요가 없다. 후자는 행에 「모름」을 직접 답해도 같은 형제 문제이고 전환에 고유하지 않다.
+
+수정 방향: 양도 주택 칸도 3상태(별도세대·동일세대·모름)로 받거나, 상속 양도 주택의 미답·모름을 엔진에 decedentHouseholdUnconfirmed로 실어 7호·10호를 불성립 + 확인 필요로 만든다. 전환은 그 3상태를 그대로 옮긴다. SW-1 왕복 테스트에 「모름」·미답 답을 넣는다.
+
+**법령·설계 렌즈 — 정정·보강**
+
+D6 전환(swapSellingHouse)은 피상속인 세대 boolean만 옮긴다. 그런데 행은 3상태 leaf(표시 없는 false = 미답 = 모름)로, 양도 주택은 2상태(OFF = 별도세대)로 읽는다. 그래서 같은 주택의 같은 답이 자리를 바꾸면 엔진이 다르게 읽는다.
+
+(b) 양도 주택 OFF(엔진상 별도세대)를 행으로 옮기면
+- 행이 「모름」이 된다.
+- 7호·§155②가 불성립하고, 결론이 「중과 없음 + 비과세」에서 「2주택 중과 + 과세」로 뒤집힌다(별도세대를 답한 대조 대비 세액 과대).
+- 전환 고지는 「상속 여부는 옮겼습니다」라고 말하고, cleared에도 세대 항목이 없다.
+- 중과 화면의 headline·표·비과세 요약 카드 어디에도 원인이 표시되지 않는다. 문구는 API 응답 unmetExceptions에만 있고 카드는 그리지 않는다.
+
+(a) 행 「모름」을 양도 주택으로 옮기면
+- false(엔진상 별도세대)가 되어 7호가 선다. 결론이 「중과」에서 「중과 없음」으로 뒤집히고(세액 과소), 응답에 확인 필요 문구가 0건이다.
+- 고지는 「상속 주택 세부(…피상속인 세대 등 1세대1주택 판정 칸)」뿐이다. 중과 7호에도 쓰이는 칸을 1주택 전용처럼 부른다.
+- 양도 주택 위젯은 2상태라 「모름」을 다시 고를 방법이 없다. 이는 전환 없이 상속 양도 주택을 직접 입력해도 기본 OFF면 7호가 서는 형제 경로와 같은 뿌리다.
+
+(b) 대조에서 새 headline의 엔진 배제 사유는 §167의10①15호(inherited_general_house)다. 10호 요건도 법문상 충족된다. 법령 인용(§167의3①7호·§155② 단서·§167의10①2호·10호)은 정확하다.
+
+**기존 기록 대조**
+
+신규 항목으로 본다.
+- 1주택 2차 리뷰(docs/review/one-house-exemption-2026-11-18/report.md)에 swapSellingHouse·전환 버튼·양도 주택 세대 2상태 항목이 없다(grep 0건). D-76(모름 행 §155① 신규 주택 고지 0건)은 다른 경로다.
+- 계획서 V-6(multi-house-surcharge-judgment-menu.plan.md:488)은 「피상속인 동일세대」를 옮김으로 정했다. 3상태(#42-2, 16afe9dd7·81b8087ca, 2026-10-13)를 반영한 기록은 없다.
+- 현재 HEAD 3a1b20888에서 재현된다.
+- 형제 경로(별건으로 다룰 것): 양도 주택 위젯(InheritedSameHouseholdField)이 2상태라 상속 양도 주택의 「모름」을 표현할 수 없다. 기본 false가 별도세대로 읽혀 7호가 선다. #42-2는 명부 행에만 적용됐다.
+
+**수정 방향**
+
+rowFromSelling은 decedentHouseholdPatch(asset.decedentSameHouseholdBeforeInheritance ? "same" : "separate", …)로 3상태를 함께 쓴다. assetFromRow는 행 답이 「모름」·미답이면 false로 바꾸지 말고, 고지 묶음을 「피상속인 세대(중과 7호·§155② 판정)」로 따로 띄운다. 이상적으로는 양도 주택 쪽도 3상태로 묻게 하거나, 그 전까지 전환을 ⑧로 막아 답을 받는다. SW-1에 false·「모름」 답 왕복을 넣는다.
+

@@ -1,0 +1,324 @@
+=== OBSERVED ===
+{
+  "case": "S1 2주택(포승 2억 양도 + 과천 5억 + 강남 5억)",
+  "validate": [],
+  "decisionStage": "self_low_price",
+  "effectiveHouseCount": 2,
+  "surchargeType": "none",
+  "exclusionReasons": [
+    {
+      "type": "low_price_local_house",
+      "detail": "양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의10①1호)"
+    }
+  ],
+  "excludedHouses": [
+    {
+      "houseId": "selling",
+      "reason": "low_price_local_300",
+      "detail": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+    }
+  ],
+  "steps": [
+    {
+      "id": "regulated",
+      "title": "조정대상지역",
+      "verdict": "조정대상지역",
+      "decisive": false,
+      "basis": [
+        "2020-06-19 고시 — 경기도 평택시 지정"
+      ],
+      "sentences": [
+        "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+      ],
+      "houseNotes": []
+    },
+    {
+      "id": "criteria",
+      "title": "판정기준(지역기준·가액기준)",
+      "verdict": "가액기준 — 기준시가 이하",
+      "decisive": true,
+      "basis": [
+        "소득세법 시행령 §167의3①1호"
+      ],
+      "sentences": [
+        "소재지가 읍·면 지역이라 가액기준이 적용됩니다.",
+        "양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": []
+    },
+    {
+      "id": "count",
+      "title": "중과 판정 주택 수",
+      "verdict": "2",
+      "decisive": false,
+      "basis": [
+        "소득세법 시행령 §167의3"
+      ],
+      "sentences": [
+        "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+      ],
+      "houseNotes": [
+        {
+          "houseId": "selling",
+          "text": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+        }
+      ]
+    },
+    {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "중과 없음",
+      "decisive": false,
+      "basis": [],
+      "sentences": [
+        "다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": []
+    }
+  ],
+  "checks": [],
+  "notices": []
+}
+=== OBSERVED ===
+{
+  "case": "S2 3주택(포승 2억 양도 + 과천·강남·서초 5억)",
+  "validate": [],
+  "decisionStage": "self_low_price",
+  "effectiveHouseCount": 3,
+  "surchargeType": "none",
+  "exclusionReasons": [
+    {
+      "type": "low_price_local_house",
+      "detail": "양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의3①1호)"
+    }
+  ],
+  "excludedHouses": [
+    {
+      "houseId": "selling",
+      "reason": "low_price_local_300",
+      "detail": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+    }
+  ],
+  "steps": [
+    {
+      "id": "regulated",
+      "title": "조정대상지역",
+      "verdict": "조정대상지역",
+      "decisive": false,
+      "basis": [
+        "2020-06-19 고시 — 경기도 평택시 지정"
+      ],
+      "sentences": [
+        "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+      ],
+      "houseNotes": []
+    },
+    {
+      "id": "criteria",
+      "title": "판정기준(지역기준·가액기준)",
+      "verdict": "가액기준 — 기준시가 이하",
+      "decisive": true,
+      "basis": [
+        "소득세법 시행령 §167의3①1호"
+      ],
+      "sentences": [
+        "소재지가 읍·면 지역이라 가액기준이 적용됩니다.",
+        "양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": []
+    },
+    {
+      "id": "count",
+      "title": "중과 판정 주택 수",
+      "verdict": "3",
+      "decisive": false,
+      "basis": [
+        "소득세법 시행령 §167의3"
+      ],
+      "sentences": [
+        "세대가 보유한 주택·조합원입주권·분양권 4개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+      ],
+      "houseNotes": [
+        {
+          "houseId": "selling",
+          "text": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+        }
+      ]
+    },
+    {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "중과 없음",
+      "decisive": false,
+      "basis": [],
+      "sentences": [
+        "다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": []
+    }
+  ],
+  "checks": [],
+  "notices": []
+}
+=== OBSERVED ===
+{
+  "case": "S3 주택+권리 각1(포승 2억 양도 + 과천 5억 + 광명 입주권)",
+  "validate": [],
+  "decisionStage": "self_low_price",
+  "effectiveHouseCount": 2,
+  "surchargeType": "none",
+  "exclusionReasons": [
+    {
+      "type": "low_price_local_house",
+      "detail": "양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의11①3호·②)"
+    }
+  ],
+  "excludedHouses": [
+    {
+      "houseId": "selling",
+      "reason": "low_price_local_300",
+      "detail": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+    }
+  ],
+  "steps": [
+    {
+      "id": "regulated",
+      "title": "조정대상지역",
+      "verdict": "조정대상지역",
+      "decisive": false,
+      "basis": [
+        "2020-06-19 고시 — 경기도 평택시 지정"
+      ],
+      "sentences": [
+        "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+      ],
+      "houseNotes": []
+    },
+    {
+      "id": "criteria",
+      "title": "판정기준(지역기준·가액기준)",
+      "verdict": "가액기준 — 기준시가 이하",
+      "decisive": true,
+      "basis": [
+        "소득세법 시행령 §167의3①1호"
+      ],
+      "sentences": [
+        "소재지가 읍·면 지역이라 가액기준이 적용됩니다.",
+        "양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": []
+    },
+    {
+      "id": "count",
+      "title": "중과 판정 주택 수",
+      "verdict": "2",
+      "decisive": false,
+      "basis": [
+        "소득세법 시행령 §167의3"
+      ],
+      "sentences": [
+        "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+      ],
+      "houseNotes": [
+        {
+          "houseId": "selling",
+          "text": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+        }
+      ]
+    },
+    {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "중과 없음",
+      "decisive": false,
+      "basis": [],
+      "sentences": [
+        "다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": []
+    }
+  ],
+  "checks": [],
+  "notices": []
+}
+=== OBSERVED ===
+{
+  "case": "S4 주택+권리 합3(포승 2억 양도 + 과천·강남 5억 + 광명 입주권)",
+  "validate": [],
+  "decisionStage": "self_low_price",
+  "effectiveHouseCount": 3,
+  "surchargeType": "none",
+  "exclusionReasons": [
+    {
+      "type": "low_price_local_house",
+      "detail": "양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의4③1호·②1호)"
+    }
+  ],
+  "excludedHouses": [
+    {
+      "houseId": "selling",
+      "reason": "low_price_local_300",
+      "detail": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+    }
+  ],
+  "steps": [
+    {
+      "id": "regulated",
+      "title": "조정대상지역",
+      "verdict": "조정대상지역",
+      "decisive": false,
+      "basis": [
+        "2020-06-19 고시 — 경기도 평택시 지정"
+      ],
+      "sentences": [
+        "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+      ],
+      "houseNotes": []
+    },
+    {
+      "id": "criteria",
+      "title": "판정기준(지역기준·가액기준)",
+      "verdict": "가액기준 — 기준시가 이하",
+      "decisive": true,
+      "basis": [
+        "소득세법 시행령 §167의3①1호"
+      ],
+      "sentences": [
+        "소재지가 읍·면 지역이라 가액기준이 적용됩니다.",
+        "양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": []
+    },
+    {
+      "id": "count",
+      "title": "중과 판정 주택 수",
+      "verdict": "3",
+      "decisive": false,
+      "basis": [
+        "소득세법 시행령 §167의3"
+      ],
+      "sentences": [
+        "세대가 보유한 주택·조합원입주권·분양권 4개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+      ],
+      "houseNotes": [
+        {
+          "houseId": "selling",
+          "text": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+        }
+      ]
+    },
+    {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "중과 없음",
+      "decisive": false,
+      "basis": [],
+      "sentences": [
+        "다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": []
+    }
+  ],
+  "checks": [],
+  "notices": []
+}

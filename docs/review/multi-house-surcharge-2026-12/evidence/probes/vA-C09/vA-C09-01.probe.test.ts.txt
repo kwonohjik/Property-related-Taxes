@@ -1,0 +1,95 @@
+/**
+ * probe vA-C09-01 — §167의3①12호 다목3) 가액 기준일(취득일 현재) vs 엔진 officialPrice(양도일 현재 공시분).
+ * 화면 경로: 폼 → ④ buildMultiHouseSurchargeApiBody → route POST(⑫⑭) → 응답. ⑧ validateAllSurchargeSteps 오류도 함께 기록.
+ */
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vA-C09/vA-C09-01.out.txt";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const TD = "2026-12-01";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const GANGHWA = "2871025021";
+
+function form(houses: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "c09", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "1500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function run(label: string, f: OneHouseJudgmentFormData) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const body = { ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 800_000_000, expenses: 0 } };
+  const ghPayload = (body.property.houses as Record<string, unknown>[] | undefined)?.find((h) => h.id === "gh");
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json?.data;
+  const h = d?.headline?.result;
+  const ghRow = d?.rows?.houses?.find((r: { houseId: string }) => r.houseId === "gh");
+  appendFileSync(OUT, 
+    `\n[${label}] status=${res.status} validationErrors=${JSON.stringify(errs)}` +
+      `\n  gh payload: officialPrice=${ghPayload?.officialPrice} acquisitionOfficialPrice=${ghPayload?.acquisitionOfficialPrice} isPopulationDeclineArea=${ghPayload?.isPopulationDeclineArea} populationAreaType=${ghPayload?.populationAreaType}` +
+      `\n  headline: effectiveHouseCount=${h?.effectiveHouseCount} surchargeType=${h?.surchargeType} surchargeRate=${h?.surchargeRate} isSurchargeSuspended=${h?.isSurchargeSuspended}` +
+      `\n  excluded=${JSON.stringify(h?.excludedHouses ?? h?.excluded ?? null)}` +
+      `\n  gh row countExclusion=${JSON.stringify(ghRow?.countExclusion ?? null)}` +
+      `\n  warnings(pop/12)=${JSON.stringify((h?.warnings ?? []).filter((w: string) => /인구감소|세컨드|12/.test(w)))}` +
+      `\n  sim: with.totalTax=${d?.simulation?.withSurcharge?.totalTax} with.surchargeRate=${d?.simulation?.withSurcharge?.surchargeRate} without.totalTax=${d?.simulation?.withoutSurcharge?.totalTax}` +
+      (res.status !== 200 ? `\n  error=${JSON.stringify(json?.error)}` : "") + "\n",
+  );
+  appendFileSync(OUT.replace(".out.txt", `.${label}.json`), JSON.stringify(json, null, 1));
+  return d;
+}
+
+const gh = (officialPrice: string, acquisitionOfficialPrice?: string) => ({
+  id: "gh",
+  regionCode: GANGHWA,
+  region: "capital",
+  acquisitionDate: "2026-03-01",
+  acquisitionOrigin: "general",
+  officialPrice,
+  ...(acquisitionOfficialPrice ? { acquisitionOfficialPrice } : {}),
+});
+const sc = { id: "sc", regionCode: SEOCHO, region: "capital", acquisitionDate: "2016-01-01", officialPrice: "500000000" };
+
+describe("vA-C09-01", () => {
+  it("P1 3채 · 강화 양도일 공시 4.1억 / 취득일 현재 3.9억(칸 입력)", async () => {
+    await run("P1", form([sc, gh("410000000", "390000000")]));
+  });
+  it("P2 3채 · 강화 공시 칸 3.9억(취득일 현재 값을 공시 칸에 직접 넣은 경우)", async () => {
+    await run("P2", form([sc, gh("390000000")]));
+  });
+  it("P3 3채 · 역방향: 양도일 공시 3.9억 / 취득일 현재 4.1억", async () => {
+    await run("P3", form([sc, gh("390000000", "410000000")]));
+  });
+  it("P4 2채(강남+강화) · 강화 양도일 공시 4.1억 / 취득일 현재 3.9억", async () => {
+    await run("P4", form([gh("410000000", "390000000")]));
+  });
+  it("P5 2채(강남+강화) · 강화 공시 칸 3.9억", async () => {
+    await run("P5", form([gh("390000000")]));
+  });
+  it("P6 2채(강남+강화) · 역방향: 양도일 공시 3.9억 / 취득일 현재 4.1억", async () => {
+    await run("P6", form([gh("390000000", "410000000")]));
+  });
+});

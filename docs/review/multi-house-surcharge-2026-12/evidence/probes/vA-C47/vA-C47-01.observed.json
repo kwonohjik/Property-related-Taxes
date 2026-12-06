@@ -1,0 +1,90 @@
+{
+  "2017-06-01 sellingTransferStdPriceRequired": true,
+  "2017-06-01 houseRowIsValueCriteria(h1)": true,
+  "2017-06-01 calc leaf sellingStdPriceInScope": false,
+  "2017-06-01 calc leaf sellingStdPriceRequired": false,
+  "2017-06-01 step0 errors": [],
+  "2017-06-01 step1 errors": [
+    "standardPriceAtTransfer: 양도 대상 주택의 양도 당시 기준시가를 입력하세요 — 가액기준 지역이라 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의3①1호)."
+  ],
+  "2017-06-01 step2 errors": [
+    "houses.0.officialPrice: 보유 주택 1: 가액기준 지역 주택이면 기준시가(공시가격)를 입력하세요 — 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의3①1호)."
+  ],
+  "2017-06-01 POST empty status": 200,
+  "2017-06-01 POST empty scope": {
+    "supported": false,
+    "reason": "before_2018_04_01"
+  },
+  "2017-06-01 POST empty headline.surchargeType": null,
+  "2017-06-01 POST empty headline.effectiveHouseCount": null,
+  "2017-06-01 filled all errors": [],
+  "2017-06-01 POST filled status": 200,
+  "2017-06-01 POST filled scope": {
+    "supported": false,
+    "reason": "before_2018_04_01"
+  },
+  "2017-06-01 POST filled headline.surchargeType": null,
+  "2017-06-01 POST filled headline.effectiveHouseCount": null,
+  "2017-06-01 exemption identical (empty vs filled)": true,
+  "2017-06-01 whole data identical (empty vs filled)": true,
+  "2017-06-01 exemption isExempt empty/filled": [
+    false,
+    false
+  ],
+  "2018-03-31 sellingTransferStdPriceRequired": true,
+  "2018-03-31 houseRowIsValueCriteria(h1)": true,
+  "2018-03-31 calc leaf sellingStdPriceInScope": false,
+  "2018-03-31 calc leaf sellingStdPriceRequired": false,
+  "2018-03-31 step0 errors": [],
+  "2018-03-31 step1 errors": [
+    "standardPriceAtTransfer: 양도 대상 주택의 양도 당시 기준시가를 입력하세요 — 가액기준 지역이라 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의3①1호)."
+  ],
+  "2018-03-31 step2 errors": [
+    "houses.0.officialPrice: 보유 주택 1: 가액기준 지역 주택이면 기준시가(공시가격)를 입력하세요 — 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의3①1호)."
+  ],
+  "2018-03-31 POST empty status": 200,
+  "2018-03-31 POST empty scope": {
+    "supported": false,
+    "reason": "before_2018_04_01"
+  },
+  "2018-03-31 POST empty headline.surchargeType": null,
+  "2018-03-31 POST empty headline.effectiveHouseCount": null,
+  "2018-03-31 filled all errors": [],
+  "2018-03-31 POST filled status": 200,
+  "2018-03-31 POST filled scope": {
+    "supported": false,
+    "reason": "before_2018_04_01"
+  },
+  "2018-03-31 POST filled headline.surchargeType": null,
+  "2018-03-31 POST filled headline.effectiveHouseCount": null,
+  "2018-03-31 exemption identical (empty vs filled)": true,
+  "2018-03-31 whole data identical (empty vs filled)": true,
+  "2018-04-01 sellingTransferStdPriceRequired": true,
+  "2018-04-01 houseRowIsValueCriteria(h1)": true,
+  "2018-04-01 calc leaf sellingStdPriceInScope": false,
+  "2018-04-01 calc leaf sellingStdPriceRequired": false,
+  "2018-04-01 step0 errors": [],
+  "2018-04-01 step1 errors": [
+    "standardPriceAtTransfer: 양도 대상 주택의 양도 당시 기준시가를 입력하세요 — 가액기준 지역이라 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의3①1호)."
+  ],
+  "2018-04-01 step2 errors": [
+    "houses.0.officialPrice: 보유 주택 1: 가액기준 지역 주택이면 기준시가(공시가격)를 입력하세요 — 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의3①1호)."
+  ],
+  "2018-04-01 POST empty status": 200,
+  "2018-04-01 POST empty scope": {
+    "supported": true
+  },
+  "2018-04-01 POST empty headline.surchargeType": "none",
+  "2018-04-01 POST empty headline.effectiveHouseCount": 2,
+  "2018-04-01 filled all errors": [],
+  "2018-04-01 POST filled status": 200,
+  "2018-04-01 POST filled scope": {
+    "supported": true
+  },
+  "2018-04-01 POST filled headline.surchargeType": "none",
+  "2018-04-01 POST filled headline.effectiveHouseCount": 2,
+  "2018-04-01 exemption identical (empty vs filled)": true,
+  "2018-04-01 whole data identical (empty vs filled)": false,
+  "2017 GANGNAM sellingTransferStdPriceRequired": false,
+  "2017 GANGNAM step1 errors": []
+}

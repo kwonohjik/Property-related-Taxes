@@ -1,0 +1,20 @@
+[pre] surcharge flags hideSurchargeInputs false hideSellingHouseExclusion false
+[pre] ROW_FIELD_DISPOSITION.isUnsoldHousing 미분양주택 여부
+[a] pre ⑧ errors []
+[a] pre headline selling(A) {"type":"none","applicable":false,"count":2,"reasons":["only_general_two_house|다른 주택이 ⑤ 조특법 감면 미분양·신축주택 (소득세법 시행령 §167의3①5호)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"]}
+[a] pre table h2 {"type":"none","applicable":false,"count":2,"reasons":["tax_special_exemption|조특법 감면 미분양·신축주택 (소득세법 시행령 §167의3①5호·§167의10①2호)"]}
+[a] cleared ["미분양주택 여부","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[a] post sellingHouseExclusion null
+[a] post ⑧ errors []
+[a] post headline selling(=h2) {"type":"multi_house_2","applicable":false,"count":2,"reasons":[]}
+[a] post table h2(=old A) {"type":"multi_house_2","applicable":true,"count":2,"reasons":[]}
+[a] control(양도 주택 5호 토글 켬) ⑧ [] headline {"type":"none","applicable":false,"count":2,"reasons":["tax_special_exemption|조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"]}
+[b] pre ⑧ errors []
+[b] pre headline selling(A) {"type":"none","applicable":false,"count":2,"reasons":["tax_special_exemption|조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"]}
+[b] pre table h2 {"type":"none","applicable":false,"count":2,"reasons":["only_general_two_house|다른 주택이 ⑤ 조특법 특례에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"]}
+[b] cleared ["조세특례제한법 감면 중과 배제 선언","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[b] post row(old A).isUnsoldHousing false
+[b] post ⑧ errors []
+[b] post headline selling(=h2) {"type":"multi_house_2","applicable":false,"count":2,"reasons":[]}
+[b] post table h2(=old A) {"type":"multi_house_2","applicable":true,"count":2,"reasons":[]}
+[b] control(행 5호 칩 켬) ⑧ [] headline {"type":"none","applicable":false,"count":2,"reasons":["only_general_two_house|다른 주택이 ⑤ 조특법 감면 미분양·신축주택 (소득세법 시행령 §167의3①5호)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"]} table {"type":"none","applicable":false,"count":2,"reasons":["tax_special_exemption|조특법 감면 미분양·신축주택 (소득세법 시행령 §167의3①5호·§167의10①2호)"]}

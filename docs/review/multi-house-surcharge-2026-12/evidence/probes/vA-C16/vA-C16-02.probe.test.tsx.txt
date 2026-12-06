@@ -1,0 +1,39 @@
+/**
+ * vA-C16 probe 02 — probe 01이 받은 route 응답 행으로 표(SurchargeHouseTable)를 그려 ⑤ 칸 글을 읽는다.
+ */
+import { describe, it } from "vitest";
+import { readFileSync, appendFileSync } from "node:fs";
+import { render, cleanup } from "@testing-library/react";
+import { SurchargeHouseTable } from "@/components/calc/results/surcharge/SurchargeHouseTable";
+
+const OUT = "evidence/probes/vA-C16";
+
+describe("vA-C16-02", () => {
+  it("⑤ 칸 렌더", () => {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const dump = JSON.parse(readFileSync(`${OUT}/vA-C16-01.rows.json`, "utf8")) as Record<string, any>;
+    const lines: string[] = ["\n===== probe 02 렌더 (SurchargeHouseTable) ====="];
+    for (const key of ["C", "C2"]) {
+      const d = dump[key];
+      const { getByTestId, container } = render(
+        <SurchargeHouseTable
+          houses={d.rows.houses}
+          rights={d.rows.rights}
+          formHouses={d.formHouses}
+          formRights={[]}
+          sellingStdPrice={d.sellingStdPrice}
+          effectiveHouseCount={d.count}
+          onSwapSelling={() => {}}
+        />,
+      );
+      for (const row of d.rows.houses) {
+        lines.push(`${key} ⑤[${row.houseId}] = "${getByTestId(`surcharge-cell-ifSold-${row.houseId}`).textContent}"`);
+      }
+      const all = container.textContent ?? "";
+      lines.push(`${key} 표 전체에 「세율」 포함=${all.includes("세율")} · 「기본세율」 포함=${all.includes("기본세율")} · 「2009」 포함=${all.includes("2009")} · 「장기보유」 포함=${all.includes("장기보유")}`);
+      cleanup();
+    }
+    console.log(lines.join("\n"));
+    appendFileSync(`${OUT}/vA-C16-01.observed.txt`, lines.join("\n") + "\n");
+  });
+});

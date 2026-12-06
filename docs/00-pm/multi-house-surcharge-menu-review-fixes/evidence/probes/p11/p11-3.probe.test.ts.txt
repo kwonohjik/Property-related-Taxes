@@ -1,0 +1,78 @@
+/**
+ * probe p11-3 — (a) C37 근거 문자열 후보가 법령 인용 파서·모달 파서에 어떻게 읽히는지
+ *               (b) MS-38 합 3+·주택+권리 각 1 갈래의 2024-02-29 전후 엔진 detail 근거(코드 없음·non_capital 직접 입력)
+ */
+import { describe, it } from "vitest";
+import { parseCitations } from "@/lib/legal-verification/citation-parser";
+import { isLegalCitation, articleKeys } from "@/lib/legal-verification/coverage";
+import { parseLawRefsForModal, parseLawRef } from "@/lib/utils/law-url";
+import { buildSurchargeNarrative } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const out: string[] = [];
+const CANDIDATES = [
+  "소득세법 부칙(2008.12.26.) 제14조①(2010.12.27. 개정)",
+  "소득세법 부칙(2008.12.26.) 제14조(2010.12.27. 개정)",
+  "소득세법 법률 제9270호 부칙 제14조①",
+  "부칙(2008.12.26.) 제14조①",
+  "기획재정부 재산세제과-1422 (2023.12.26.)",
+  "소득세법 부칙(2008.12.26.) 제14조(2010.12.27. 개정) · 기획재정부 재산세제과-1422(2023.12.26.)",
+  "2017-08-03 고시 — 서울특별시 강남구 지정",
+  "소득세법 시행령 §167의4③1호·②",
+  "소득세법 시행령 §167의4③1호·②1호",
+  "소득세법 시행령 §167의11①3호·②1호",
+];
+
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function input(td: string, houses: object[], over: Record<string, unknown> = {}): TransferTaxInput {
+  return baseTransferInput({
+    transferDate: new Date(td), acquisitionDate: new Date("2015-01-01"), isOneHousehold: true, isRegulatedArea: true,
+    householdHousingCount: houses.length, residencePeriodMonths: 0, houses: houses as never, sellingHouseId: "selling", ...over,
+  } as never);
+}
+function narrate(i: TransferTaxInput) {
+  const rates = parseRatesFromMap(loadFallbackTransferRates(i.transferDate));
+  const hce = resolveHceGeneralHouseAcquisitionDate(i);
+  const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, hce)!;
+  return { headline, n: buildSurchargeNarrative(i, rates, headline, hce)! };
+}
+const GANGNAM = "1168010100", SEOCHO = "1165010100";
+const right = (id: string) => ({ id, type: "redevelopment_right", acquisitionDate: new Date("2020-01-01"), region: "capital", regionCriteria: "REGION", rightValue: 500_000_000, regionCode: "1171010100" });
+const sellNoCode = () => house("selling", undefined, { region: "non_capital", officialPrice: 200_000_000 });
+
+describe("p11-3", () => {
+  it("run", () => {
+    out.push("### (a) 파서");
+    for (const c of CANDIDATES) {
+      out.push(`- ${JSON.stringify(c)}`);
+      out.push(`    parseCitations=${JSON.stringify(parseCitations(c).map((p) => ({ lawAbbr: p.lawAbbr, lawFullName: p.lawFullName, articleNo: p.articleNo })))}`);
+      out.push(`    isLegalCitation=${isLegalCitation(c)} articleKeys=${JSON.stringify(articleKeys(c))}`);
+      out.push(`    parseLawRefsForModal=${JSON.stringify(parseLawRefsForModal(c))} parseLawRef=${JSON.stringify(parseLawRef(c))}`);
+    }
+    out.push("### (b) MS-38 시기 갈래 — 코드 없음·non_capital 양도 주택(직접 API 형태)");
+    for (const td of ["2024-02-28", "2024-02-29", "2024-03-01", "2021-06-01"]) {
+      for (const [label, houses, rights] of [
+        ["1+1", [sellNoCode(), house("h2", GANGNAM)], [right("r1")]],
+        ["합3", [sellNoCode(), house("h2", GANGNAM), house("h3", SEOCHO)], [right("r1")]],
+        ["2주택", [sellNoCode(), house("h2", GANGNAM), house("h3", SEOCHO)], []],
+      ] as const) {
+        const r = narrate(input(td, houses as unknown as object[], { presaleRights: rights }));
+        const crit = r.n.steps.find((s) => s.id === "criteria");
+        out.push(`- ${td} ${label}: stage=${r.n.stage} eff=${r.headline.effectiveHouseCount} regulated=${r.headline.isRegulatedAtTransfer} detail=${JSON.stringify(r.headline.exclusionReasons[0]?.detail)} criteriaBasis=${JSON.stringify(crit?.basis)}`);
+      }
+    }
+    const fs = require("node:fs");
+    fs.writeFileSync(
+      "evidence/probes/p11/p11-3.observed.txt",
+      out.join("\n"),
+    );
+  });
+});

@@ -1,0 +1,83 @@
+/** probe vB-D16-01 — 비거주자 일시적 2주택: 응답 notices·headline 및 결과뷰 렌더 텍스트 관측 (리뷰 전용, 단언 없음) */
+import { it, vi, afterEach } from "vitest";
+import { appendFileSync } from "node:fs";
+import { render, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+vi.mock("@/components/ui/law-article-modal", () => ({ LawArticleModal: ({ label }: { label: string }) => <span>{label}</span> }));
+afterEach(cleanup);
+const OUT = "evidence/probes/vB-D16/vB-D16-01.obs.txt";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function mk(td: string, top: Record<string, unknown>, newAcq: string) {
+  const c = {
+    id: "vb", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td,
+      contractTotalPrice: "1500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "900000000" },
+      houses: [{ id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: newAcq, acquisitionOrigin: "general" }],
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function run(label: string, td: string, top: Record<string, unknown>, newAcq: string) {
+  const f = mk(td, top, newAcq);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json.data;
+  const { container } = render(
+    <MultiHouseSurchargeResultView result={d} formHouses={f.houses} formRights={f.presaleRights} sellingStdPrice={f.assets[0].standardPriceAtTransfer} />,
+  );
+  const text = container.textContent ?? "";
+  const summary = container.querySelector('[data-testid="surcharge-exemption-summary"]')?.textContent ?? "";
+  const warn = validateAllSurchargeSteps(f).filter((e) => e.severity === "warning").map((e) => e.message);
+  const out = {
+    label,
+    status: res.status,
+    bodyNonResident: body.property.transferorNonResidentAtTransfer,
+    notices: d?.notices,
+    headlineType: d?.headline?.result.surchargeType,
+    exclusionReasons: d?.headline?.result.exclusionReasons?.map((r: { detail: string }) => r.detail),
+    checks: d?.headline?.narrative?.checks,
+    exemptionIsExempt: d?.exemption?.judgment?.isExempt,
+    exemptionPartial: d?.exemption?.judgment?.isPartialExempt,
+    exemptionUnmetIds: d?.exemption?.judgment?.unmetExceptions?.map((u: { id: string }) => u.id),
+    renderedExemptionSummary: summary,
+    rendered_비거주: text.includes("비거주"),
+    rendered_121: text.includes("§121") || text.includes("121조"),
+    rendered_특례를적용하지: text.includes("특례를 적용하지"),
+    rendered_15호: text.includes("15호"),
+    validateWarnings: warn,
+  };
+  appendFileSync(OUT, `\n===== ${label} =====\n` + JSON.stringify(out, null, 2) + "\n");
+  cleanup();
+}
+
+it("R 거주자 · 일시적 2주택(신규 2025-12-01) · 양도 2026-11-02", async () => {
+  await run("R 거주자 · 신규 2025-12-01", "2026-11-02", {}, "2025-12-01");
+});
+it("N 비거주자 · 일시적 2주택(신규 2025-12-01) · 양도 2026-11-02", async () => {
+  await run("N 비거주자 · 신규 2025-12-01", "2026-11-02", { transferorNonResident: true }, "2025-12-01");
+});
+it("X 비거주자 · 신규 2023-10-01(처분기한 3년 경과) · 양도 2026-11-02 — 15호가 결론을 가르는지 대조", async () => {
+  await run("X 비거주자 · 신규 2023-10-01 (15호 불성립 대조)", "2026-11-02", { transferorNonResident: true }, "2023-10-01");
+});

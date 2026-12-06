@@ -1,0 +1,9 @@
+[before-swap] headline {"count":2,"type":"multi_house_2","excluded":["h2:spouse_marriage_subtraction"]}
+[before-swap] row selling headline multi_house_2 2 []
+[before-swap] row h1 simplified multi_house_2 2 ["S2"]
+[before-swap] row h2 simplified multi_house_3plus 3 ["S1"]
+[before-swap] houses ["h1:seller_side:undefined:false","h2:counterpart_side:yes:true"] asset0 2015-01-01
+[swap] cleared ["배우자 보유·합가 사실","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[after-swap(h2 -> 양도 주택)] headline {}
+[after-swap(h2 -> 양도 주택)] houses ["h1:seller_side:undefined:false","h2:undefined:undefined:false"] asset0 2015-01-01
+[swap] marriageDate kept 2020-01-01

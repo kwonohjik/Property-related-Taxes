@@ -1,0 +1,4 @@
+{"route":"menu","label":"CUR A2 blank","st":200,"fe8":[],"type":"none","excl":["marriage_merge| 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":203841000,"withoutTax":203841000}
+{"route":"menu","label":"CUR A2 house_only","st":200,"fe8":[],"type":"none","excl":["marriage_merge| 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":203841000,"withoutTax":203841000}
+{"route":"menu","label":"CUR A2 no merge","st":200,"fe8":["houses.0.acquisitionOrigin"],"type":"multi_house_3plus","excl":[],"warn":0,"checks":0,"exempt":false,"applied":[],"withTax":434280000,"withoutTax":203841000}
+{"route":"menu","label":"SIM09 A2 house_only (가드 c 흉내)","st":200,"fe8":[],"type":"multi_house_2","excl":[],"warn":1,"checks":1,"exempt":false,"applied":[],"withTax":368555000,"withoutTax":203841000}

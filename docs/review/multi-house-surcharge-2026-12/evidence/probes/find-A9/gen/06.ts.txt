@@ -1,0 +1,19 @@
+import { useOneHouseJudgmentStore } from "@/lib/stores/one-house-judgment-store";
+
+describe("A9-06 전환 뒤 ⑤ 시뮬레이션 입력이 옛 양도 주택 값으로 남는다", () => {
+  it("handleConfirmSwap과 같은 순서(store updateFormData 한 번)", async () => {
+    const st = useOneHouseJudgmentStore.getState();
+    st.reset();
+    st.updateFormData(form([row("h2", { acquisitionDate: "2010-01-01" })]));
+    // 옛 양도 주택(A, 2015 취득)의 시뮬레이션 입력
+    useOneHouseJudgmentStore.getState().setSurchargeSimulationInput({ acquisitionPrice: "300000000", expenses: "10000000" });
+    const before = useOneHouseJudgmentStore.getState().surcharge.simulationInput;
+    const { form: next, cleared } = swapSellingHouse(useOneHouseJudgmentStore.getState().formData, "h2");
+    useOneHouseJudgmentStore.getState().updateFormData(next);
+    const after = useOneHouseJudgmentStore.getState();
+    log("[06] before", JSON.stringify(before));
+    log("[06] after swap simulationInput", JSON.stringify(after.surcharge.simulationInput));
+    log("[06] after swap selling acquisitionDate", after.formData.assets[0].acquisitionDate, "| cleared", JSON.stringify(cleared));
+    log("[06] surcharge.result after", JSON.stringify(after.surcharge.result));
+  });
+});

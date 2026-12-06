@@ -1,0 +1,85 @@
+[
+ {
+  "seenBefore": [
+   true,
+   null,
+   true
+  ],
+  "label": "CF-nonres-temp2-2026",
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": true,
+   "suspended": false,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": []
+  }
+ },
+ {
+  "seenBefore": [
+   true,
+   null,
+   true
+  ],
+  "label": "CF-nonres-temp2-old8-td20220301",
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 2,
+   "stage": "excluded",
+   "excl": [
+    "temporary_two_house|일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+   ]
+  }
+ },
+ {
+  "seenBefore": [
+   true,
+   null
+  ],
+  "label": "CF-nonres-3ho-selling-2house",
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 2,
+   "stage": "excluded",
+   "excl": [
+    "tax_incentive_rental|조특법 감면 장기임대주택 (국민주택 27년 임대)"
+   ]
+  }
+ },
+ {
+  "seenBefore": [
+   true,
+   null,
+   true
+  ],
+  "label": "CF-nonres-2house-plain",
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": true,
+   "suspended": false,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": []
+  }
+ }
+]

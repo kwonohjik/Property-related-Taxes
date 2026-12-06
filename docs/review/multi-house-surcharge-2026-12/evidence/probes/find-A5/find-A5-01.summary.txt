@@ -1,0 +1,50 @@
+== P1a selling 1억 (정비구역 칸 없음)
+ count 2 type none applicable False stage excluded
+  reason: low_price_two_house | 양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)
+  row selling excluded none ['low_price_two_house']
+  row sc surcharged multi_house_2 []
+P1a selling payload isRedevelopmentZone =
+== P1b row gn 정비구역 1억 — 간이 판정
+ count 2 type multi_house_2 applicable True stage surcharged
+  row selling surcharged multi_house_2 []
+  row gn surcharged multi_house_2 []
+P1c swap cleared = ["재개발·재건축 구역 여부","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+== P1c swapped gn → headline
+ count 2 type none applicable False stage excluded
+  reason: low_price_two_house | 양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)
+  row selling excluded none ['low_price_two_house']
+  row gn surcharged multi_house_2 []
+== P2a 서초 사원용 3년
+ count 2 type none applicable False stage excluded
+  reason: only_general_two_house | 다른 주택이 ④ 사원용 주택 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)
+  warn: 의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경
+  row selling excluded none ['only_general_two_house']
+  row sc surcharged multi_house_2 []
+== P2b 서초 어린이집 3년 사용 후 2020-01-01 종료
+ count 2 type multi_house_2 applicable True stage surcharged
+  row selling surcharged multi_house_2 []
+  row sc surcharged multi_house_2 []
+== P2c 서초 어린이집 3년 사용 중
+ count 2 type none applicable False stage excluded
+  reason: only_general_two_house | 다른 주택이 ⑨ 어린이집 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)
+  warn: 의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경
+  row selling excluded none ['only_general_two_house']
+  row sc surcharged multi_house_2 []
+== P3a 1주택+1분양권 · 양도 주택 1억
+ count 2 type none applicable False stage excluded
+  reason: right_holding_one_house | 주택과 분양권 보유 1세대1주택 의제(소득세법 시행령 §156의3 ②) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전))
+  row selling excluded none ['right_holding_one_house']
+== P3b 1주택+1분양권 · 양도 주택 어린이집
+ count 2 type none applicable False stage excluded
+  reason: right_holding_one_house | 주택과 분양권 보유 1세대1주택 의제(소득세법 시행령 §156의3 ②) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전))
+  row selling excluded none ['right_holding_one_house']
+== P3c 2주택(어린이집 1)+1분양권 · 유일 일반주택
+ count 3 type none applicable False stage only_one_remaining
+  reason: only_one_remaining | 양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)
+  row selling only_one_remaining none ['only_one_remaining']
+  row sc excluded none ['daycare_center_5years']
+== P3d 2주택+1분양권 · 양도 주택 어린이집
+ count 3 type none applicable False stage excluded
+  reason: daycare_center_5years | 어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2)
+  row selling excluded none ['daycare_center_5years']
+  row sc only_one_remaining none ['only_one_remaining']

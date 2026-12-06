@@ -1,0 +1,47 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * probe vA-C12-03 — 형제 경로 주장 확인: 판정 메뉴 Step3(mode="facts")에서 §161 3시점 기준시가 조회 칸
+ * (phrp-stdprice-acq/prior/transfer)이 그려지는가. 대조로 mode="full"(계산기)도 그린다.
+ */
+import { describe, it, expect, afterEach } from "vitest";
+import React from "react";
+import { render, cleanup } from "@testing-library/react";
+import { appendFileSync } from "node:fs";
+import { RentalHousingExceptionSection } from "@/components/calc/transfer/RentalHousingExceptionSection";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+
+const OUT =
+  "evidence/probes/vA-C12/vA-C12-03.output.txt";
+const log = (...a: unknown[]) => appendFileSync(OUT, a.map(String).join(" ") + "\n");
+
+afterEach(() => cleanup());
+
+describe("vA-C12-03", () => {
+  it("facts vs full — §161 조회 칸 렌더 여부", () => {
+    const base = makeDefaultAsset(1);
+    const asset = {
+      ...base,
+      assetKind: "housing",
+      acquisitionDate: "2015-01-01",
+      addressJibun: "충청북도 청주시 흥덕구 운천동 123",
+      rentalHousingException: { ...base.rentalHousingException, applyException: true, scenario: "B", rentalUnits: [{ id: "u1" }] },
+    } as typeof base;
+    for (const mode of ["facts", "full"] as const) {
+      const { container, unmount } = render(
+        <RentalHousingExceptionSection
+          mode={mode}
+          rh={asset.rentalHousingException}
+          asset={asset}
+          acquisitionDate="2015-01-01"
+          transferDate="2021-06-01"
+          onChange={() => {}}
+        />,
+      );
+      const ids = ["phrp-stdprice-acq-root", "phrp-stdprice-prior-root", "phrp-stdprice-transfer-root", "rental-allocation-deferred-notice", "phrp-stdprice-linked-echo"];
+      log(mode, JSON.stringify(Object.fromEntries(ids.map((id) => [id, !!container.querySelector(`[data-testid="${id}"]`)]))));
+      unmount();
+    }
+    expect(true).toBe(true);
+  });
+});

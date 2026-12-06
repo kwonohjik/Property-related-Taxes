@@ -1,0 +1,15 @@
+ .../calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+index 2b7478c68..f934c5450 100644
+--- a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
++++ b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+@@ -182,7 +182,7 @@ function rightRowsOf(
+     rightId: r.id,
+     type: r.type,
+     countReason: presaleRightCountReason(r, presaleStart),
+-    spouseSubtracted: spouseSubtracted.has(r.id),
++    spouseSubtracted: false && spouseSubtracted.has(r.id),
+   }));
+ }
+ 

@@ -1,0 +1,10 @@
+(a) ⑧ errors []
+(a) body.property.gracePeriod {"contractDate":"2026-04-01","isLandPermitTarget":false,"depositReceiptConfirmed":true}
+(a) status 200 stage suspended type multi_house_2 basis da clause 소득세법 시행령 §167의10①12의2 rateImpact.suspension {"basis":"da","deadline":"2026-08-03"} addonRate null narrative.basis ["소득세법 시행령 §167의10①12의2 다목"] narrative.verdict 한시 유예
+(a-pair same form w/o gracePeriod) status 200 stage surcharged type multi_house_2 basis  clause  rateImpact.suspension null addonRate 0.2 narrative.basis ["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"] narrative.verdict 해당 없음
+(b) ⑧ errors []
+(b) body.property.gracePeriod {"contractDate":"2026-05-20","isLandPermitTarget":true,"permitApplicationDate":"2026-05-01","permitGranted":true,"depositReceiptConfirmed":true}
+(b) status 200 stage suspended type multi_house_2 basis na clause 소득세법 시행령 §167의10①12의2 rateImpact.suspension {"basis":"na","deadline":"2026-09-09"} addonRate null narrative.basis ["소득세법 시행령 §167의10①12의2 나목"] narrative.verdict 한시 유예
+(b-pair w/o gracePeriod) status 200 stage surcharged type multi_house_2 basis  clause  rateImpact.suspension null addonRate 0.2 narrative.basis ["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"] narrative.verdict 해당 없음
+(c) ⑧ errors []
+(c) status 200 stage suspended type multi_house_3plus basis da clause 소득세법 시행령 §167의3①12의2 rateImpact.suspension {"basis":"da","deadline":"2026-08-03"} addonRate null narrative.basis ["소득세법 시행령 §167의3①12의2 다목"] narrative.verdict 한시 유예

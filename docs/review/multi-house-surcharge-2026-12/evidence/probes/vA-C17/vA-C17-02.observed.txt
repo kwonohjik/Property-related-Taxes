@@ -1,0 +1,101 @@
+months: GANGNAM=4 SEOCHO=4 MAPO=6 SEONGDONG=6
+
+## P1-row TD=2026-09-18 selling=강남 row h1=서초
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=true suspended=false basis=- count=2
+row selling: basis=headline type=multi_house_2 applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P1-swap TD=2026-09-18 selling=서초 + 다목 계약 2026-05-09 증빙
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=true suspended=false basis=- count=2
+row selling: basis=headline type=multi_house_2 applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P1-ctl TD=2026-09-09 selling=서초 + 다목 계약 2026-05-09 증빙
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=false suspended=true basis=da count=2
+row selling: basis=headline type=multi_house_2 applicable=false excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P1-row-ctl TD=2026-09-09 selling=강남 row h1=서초
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=true suspended=false basis=- count=2
+row selling: basis=headline type=multi_house_2 applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P1-row-edge TD=2026-09-10 selling=강남 row h1=서초
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=true suspended=false basis=- count=2
+row selling: basis=headline type=multi_house_2 applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P2 TD=2026-12-15 selling=강남 rows h1=서초 h2=마포
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_3plus applicable=true suspended=false basis=- count=3
+row selling: basis=headline type=multi_house_3plus applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_3plus applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+row h2: basis=simplified type=multi_house_3plus applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P2 TD=2027-03-02 selling=강남 rows h1=서초 h2=마포
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_3plus applicable=true suspended=false basis=- count=3
+row selling: basis=headline type=multi_house_3plus applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_3plus applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+row h2: basis=simplified type=multi_house_3plus applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P2 TD=2026-11-10 selling=강남 rows h1=서초 h2=마포
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_3plus applicable=true suspended=false basis=- count=3
+row selling: basis=headline type=multi_house_3plus applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_3plus applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+row h2: basis=simplified type=multi_house_3plus applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P2 TD=2026-11-09 selling=강남 rows h1=서초 h2=마포
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_3plus applicable=true suspended=false basis=- count=3
+row selling: basis=headline type=multi_house_3plus applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_3plus applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+row h2: basis=simplified type=multi_house_3plus applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P3-row TD=2026-12-01 selling=강남 row h1=성동
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=true suspended=false basis=- count=2
+row selling: basis=headline type=multi_house_2 applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P3-swap TD=2026-12-01 selling=성동 + 다목 계약 2026-05-09 증빙
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=true suspended=false basis=- count=2
+row selling: basis=headline type=multi_house_2 applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P3-ctl TD=2026-11-09 selling=성동 + 다목 계약 2026-05-09 증빙
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=false suspended=true basis=da count=2
+row selling: basis=headline type=multi_house_2 applicable=false excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P3-swap-na TD=2026-12-01 selling=서초 + 나목 신청 2026-05-01 허가 계약 2026-08-20
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=true suspended=false basis=- count=2
+row selling: basis=headline type=multi_house_2 applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P4-row TD=2026-06-01 selling=강남(2015) row h1=서초(2025-01-01)
+status=200 ⑧errors=[] apiError=null
+headline: type=none applicable=false suspended=false basis=- count=2
+row selling: basis=headline type=none applicable=false excl=["temporary_two_house"] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P4-swap TD=2026-06-01 selling=서초(2025-01-01) + 다목 계약 2026-05-01 증빙
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=true suspended=false basis=- count=2
+row selling: basis=headline type=multi_house_2 applicable=true excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]
+
+## P4-ctl TD=2026-06-01 selling=서초(2015) + 다목 계약 2026-05-01 증빙
+status=200 ⑧errors=[] apiError=null
+headline: type=multi_house_2 applicable=false suspended=true basis=da count=2
+row selling: basis=headline type=multi_house_2 applicable=false excl=[] sens=[]
+row h1: basis=simplified type=multi_house_2 applicable=true excl=[] sens=["S1|이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S2|수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요","S3|2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"]

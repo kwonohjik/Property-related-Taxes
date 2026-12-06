@@ -1,0 +1,17 @@
+describe("A9-03 §167의3①12호 가목 소형 신축주택 전환", () => {
+  const small = { acquisitionOrigin: "general" as const, acquisitionDate: "2024-06-01", officialPrice: "300000000", acquisitionPrice: "500000000", exclusiveArea: "50", completionDate: "2024-03-01", isApartment: false };
+  it("행 소형 신축 → 양도 주택", async () => {
+    const f0 = form([row("h2", small)]);
+    log("[03a] pre errors", JSON.stringify(errs(f0)));
+    const d0 = await judge(f0);
+    log("[03a] pre headline(selling)", JSON.stringify(sum(rowOf(d0, "selling"))));
+    log("[03a] pre table row h2", JSON.stringify(sum(rowOf(d0, "h2"))), JSON.stringify(rowOf(d0, "h2")?.countExclusion));
+    const ctrl = await judge(form([row("h2", { ...small, exclusiveArea: "70" })]));
+    log("[03a] control: 70㎡ row h2", JSON.stringify(sum(rowOf(ctrl, "h2"))));
+    const { f1, cleared } = swapAndRefill(f0, "h2");
+    log("[03a] cleared", JSON.stringify(cleared));
+    log("[03a] post errors", JSON.stringify(errs(f1)));
+    const d1 = await judge(f1);
+    log("[03a] post headline (was h2)", JSON.stringify(sum(rowOf(d1, "selling"))));
+  });
+});

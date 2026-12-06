@@ -1,0 +1,119 @@
+/**
+ * vA-C11 probe — 양도 주택 2호(장기임대) 선언의 빈 「임대개시 당시 공시가격」·등록일이 ⑧을 통과하고
+ * 엔진이 양도 당시 기준시가·등록 신청일로 대신 읽는지 재현. 폼 → ⑧ validateAllSurchargeSteps → ④ → route POST.
+ */
+import { describe, it, expect } from "vitest";
+import fs from "fs";
+const OUT = "evidence/probes/vA-C11/";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function mk(td: string, sellPrice: string, ltr: Record<string, unknown> | undefined, rosterLtr?: Record<string, unknown>) {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td,
+      contractTotalPrice: "900000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2014-01-01", regionCode: GANGNAM, standardPriceAtTransfer: sellPrice },
+      houses: [
+        { id: "sc", regionCode: SEOCHO, officialPrice: "500000000", acquisitionDate: "2015-01-01", ...(rosterLtr ?? {}) },
+        { id: "gn2", regionCode: GANGNAM, officialPrice: "500000000", acquisitionDate: "2015-01-01" },
+      ],
+    },
+  } as unknown as RulingCase;
+  const f = buildCaseForm(c);
+  return (ltr ? { ...f, sellingHouseExclusion: { longTermRental: ltr } } : f) as OneHouseJudgmentFormData;
+}
+
+async function run(f: OneHouseJudgmentFormData) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field} | ${e.message}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const h = json?.data?.headline;
+  const sellingRow = (body.property.houses as Record<string, unknown>[] | undefined)?.find((x) => x.id === "selling");
+  return {
+    errs,
+    status: res.status,
+    err: json?.error,
+    surchargeType: h?.result?.surchargeType,
+    effectiveHouseCount: h?.result?.effectiveHouseCount,
+    exclusionReasons: h?.result?.exclusionReasons?.map((e: { type: string }) => e.type),
+    warnings: h?.result?.warnings,
+    notices: json?.data?.notices,
+    sentSelling: sellingRow
+      ? {
+          officialPrice: sellingRow.officialPrice,
+          rentalType: sellingRow.rentalType,
+          rentalStartOfficialPrice: sellingRow.rentalStartOfficialPrice,
+          rentalRegistrationDate: sellingRow.rentalRegistrationDate,
+          rentalRegisteredDate: sellingRow.rentalRegisteredDate,
+        }
+      : undefined,
+  };
+}
+
+const LTR_A_2015 = {
+  isLongTermRental: true,
+  isApartment: false,
+  isRegisteredRental: true,
+  rentalRegistrationDate: "2015-01-15",
+  rentalRegisteredDate: "2015-01-15",
+  businessRegistrationDate: "2015-01-15",
+  rentalStartDate: "2015-02-01",
+  rentalType: "A",
+  rentIncreaseUnder5Pct: true,
+};
+
+describe("vA-C11 — 양도 주택 2호 빈 칸", () => {
+  it("(a) 가목 임대개시 당시 공시가격 공백/입력 × 양도 당시 기준시가 5억/7억 (양도일 2021-06-01)", async () => {
+    const out: Record<string, unknown> = {};
+    out["a0 no-ltr sell5"] = await run(mk("2021-06-01", "500000000", undefined));
+    out["a1 blank sell5"] = await run(mk("2021-06-01", "500000000", { ...LTR_A_2015 }));
+    out["a2 start7 sell5"] = await run(mk("2021-06-01", "500000000", { ...LTR_A_2015, rentalStartOfficialPrice: "700000000" }));
+    out["a3 blank sell7"] = await run(mk("2021-06-01", "700000000", { ...LTR_A_2015 }));
+    out["a4 start5 sell7"] = await run(mk("2021-06-01", "700000000", { ...LTR_A_2015, rentalStartOfficialPrice: "500000000" }));
+    // 대조 — 같은 공백을 명부 행에 두면 ⑧이 막는가
+    out["a5 roster-row blank (no selling ltr)"] = await run(mk("2021-06-01", "500000000", undefined, { ...LTR_A_2015 }));
+    fs.writeFileSync(OUT + "vA-C11-01-A.json", JSON.stringify(out, null, 2));
+    expect(true).toBe(true);
+  });
+
+  it("(b) 가목 등록일(등록증) 공백 — 신청 2018-03-28 (양도일 2026-06-01)", async () => {
+    const base = {
+      isLongTermRental: true,
+      isApartment: false,
+      isRegisteredRental: true,
+      rentalRegistrationDate: "2018-03-28",
+      businessRegistrationDate: "2018-03-20",
+      rentalStartDate: "2018-04-15",
+      rentalType: "A",
+      rentIncreaseUnder5Pct: true,
+      rentalStartOfficialPrice: "500000000",
+    };
+    const out: Record<string, unknown> = {};
+    out["b0 no-ltr"] = await run(mk("2026-06-01", "500000000", undefined));
+    out["b1 registered blank"] = await run(mk("2026-06-01", "500000000", { ...base }));
+    out["b2 registered 2018-04-10"] = await run(mk("2026-06-01", "500000000", { ...base, rentalRegisteredDate: "2018-04-10" }));
+    out["b3 registered 2018-03-30"] = await run(mk("2026-06-01", "500000000", { ...base, rentalRegisteredDate: "2018-03-30" }));
+    out["b4 roster-row registered blank"] = await run(mk("2026-06-01", "500000000", undefined, { ...base }));
+    fs.writeFileSync(OUT + "vA-C11-01-B.json", JSON.stringify(out, null, 2));
+    expect(true).toBe(true);
+  });
+});

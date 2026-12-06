@@ -1,0 +1,17 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-02.probe.test.tsx > vA-C44 DOM > selling widget: type 0
+DOM selling onChange [{"isUnavoidableReason":true,"unavoidableResidenceYears":"2","unavoidableReasonUnresolved":true,"acquisitionOfficialPrice":"0"}]
+
+stdout | __tests__/zz-mhsr-probe/vA-C44-02.probe.test.tsx > vA-C44 DOM > row widget: type 0
+DOM row onUpdate count=1 [{"acquisitionOfficialPrice":"0"}]
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C44-02.probe.test.tsx > vA-C44 DOM > selling widget: type 0 47ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C44-02.probe.test.tsx > vA-C44 DOM > row widget: type 0 25ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  16:05:31
+   Duration  1.12s (transform 167ms, setup 64ms, import 370ms, tests 72ms, environment 494ms)
+

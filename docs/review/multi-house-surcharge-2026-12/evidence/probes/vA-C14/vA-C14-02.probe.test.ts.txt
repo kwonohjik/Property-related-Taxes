@@ -1,0 +1,81 @@
+const LABEL = "vA-C14-02";
+import { describe, it, expect } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { decedentHouseholdAnswer, decedentHouseholdOf } from "@/lib/calc/decedent-household";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+
+const OUT = `evidence/probes/vA-C14/${LABEL}.observed.txt`;
+writeFileSync(OUT, "");
+const log = (...a: unknown[]) => appendFileSync(OUT, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+const SEOCHO = "1165010100";
+const TD = "2026-08-03";
+function refillSale(a: AssetForm): AssetForm {
+  return { ...a, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", rentalHousingException: { ...(a.rentalHousingException ?? {}), phrp154_10Answer: "no" } } as AssetForm;
+}
+function mk(sellingOver: Partial<AssetForm>, rows: HouseEntry[]): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return { ...f, transferDate: TD, isOneHousehold: true, contractTotalPrice: "1200000000",
+    assets: [refillSale({ ...f.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2014-03-02", landAcquisitionDate: "2014-03-02", regionCode: SEOCHO, addressJibun: "서울 서초구 반포동 10", standardPriceAtTransfer: "600000000", ...sellingOver } as AssetForm)],
+    houses: rows } as OneHouseJudgmentFormData;
+}
+const r2 = (over: Partial<HouseEntry>): HouseEntry => ({ ...createHouseEntry("r2"), regionCode: SEOCHO, addressJibun: "서울 서초구 반포동 20", acquisitionDate: "2011-05-05", officialPrice: "350000000", acquisitionOrigin: "general", ...over } as HouseEntry);
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)) }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  expect(res.status, JSON.stringify(j?.error)).toBe(200);
+  return j.data;
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const row = (d: any, id: string) => { const r = d.rows.houses.find((x: any) => x.houseId === id); return r && { type: r.result.surchargeType, reasons: r.result.exclusionReasons.map((e: any) => e.type), sens: r.sensitivity.map((s: any) => s.id), warnings: r.result.warnings }; };
+const errs = (f: OneHouseJudgmentFormData) => validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}:${e.message.slice(0, 60)}`);
+const hh = (h: HouseEntry) => ({ same: h.decedentSameHouseholdAtInheritance, sep: h.decedentHouseholdSeparate, unk: h.decedentHouseholdUnknown, answer: decedentHouseholdAnswer(h) ?? "(미답)", of: decedentHouseholdOf(h), legacyNoteShown: h.decedentSameHouseholdAtInheritance === false && decedentHouseholdAnswer(h) === undefined });
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const grep = (d: any, re: RegExp) => [...JSON.stringify(d).matchAll(re)].map((m) => m[0]).slice(0, 4);
+
+describe(LABEL, () => {
+  it("(b) + ⑧ 요구 칸 채움(옛 A 행 취득 경위 일반)", async () => {
+    const f0 = mk({ acquisitionCause: "inheritance", acquisitionDate: "2023-04-10", landAcquisitionDate: "2023-04-10", inheritanceDate: "2023-04-10", decedentAcquisitionDate: "2001-01-01" }, [r2({})]);
+    const { form, cleared } = swapSellingHouse(f0, "r2");
+    const m = { ...f0, ...form } as OneHouseJudgmentFormData;
+    const f1 = { ...m, contractTotalPrice: "1200000000", assets: [refillSale(m.assets[0])], houses: m.houses.map((h) => ({ ...h, acquisitionOrigin: "general" as const })) } as OneHouseJudgmentFormData;
+    log("[b+] cleared", cleared, "row hh", hh(f1.houses[0]), "errors", errs(f1));
+    const d1 = await judge(f1);
+    log("[b+] headline(old r2)", row(d1, "selling"), "row(old A)", row(d1, "r2"), "exempt", d1.exemption?.judgment?.isExempt);
+    log("[b+] exemption household notice", grep(d1, /상속주택 \d채는 상속개시 당시[^"]{0,40}/g));
+    const f1s = { ...f1, houses: f1.houses.map((h) => ({ ...h, decedentHouseholdSeparate: true })) } as OneHouseJudgmentFormData;
+    const d1s = await judge(f1s);
+    log("[b+] control 별도세대 headline", row(d1s, "selling"), "row", row(d1s, "r2"), "exempt", d1s.exemption?.judgment?.isExempt, "errors", errs(f1s));
+  });
+  it("(b2) A 상속 2023 양도 · r2 2024 취득(⑧ 행 취득 경위 요구 없음?)", async () => {
+    const f0 = mk({ acquisitionCause: "inheritance", acquisitionDate: "2023-04-10", landAcquisitionDate: "2023-04-10", inheritanceDate: "2023-04-10", decedentAcquisitionDate: "2001-01-01" }, [r2({ acquisitionDate: "2024-06-01" })]);
+    log("[b2] pre errors", errs(f0));
+    const d0 = await judge(f0);
+    log("[b2] pre headline(A)", row(d0, "selling"), "row r2", row(d0, "r2"));
+    const { form, cleared } = swapSellingHouse(f0, "r2");
+    const m = { ...f0, ...form } as OneHouseJudgmentFormData;
+    const f1 = { ...m, contractTotalPrice: "1200000000", assets: [refillSale(m.assets[0])] } as OneHouseJudgmentFormData;
+    log("[b2] cleared", cleared, "row hh", hh(f1.houses[0]), "errors", errs(f1));
+    const d1 = await judge(f1);
+    log("[b2] post headline(r2)", row(d1, "selling"), "row(old A)", row(d1, "r2"), "exempt", d1.exemption?.judgment?.isExempt);
+    const f1s = { ...f1, houses: f1.houses.map((h) => ({ ...h, decedentHouseholdSeparate: true })) } as OneHouseJudgmentFormData;
+    const d1s = await judge(f1s);
+    log("[b2] control 별도세대 headline", row(d1s, "selling"), "row", row(d1s, "r2"), "exempt", d1s.exemption?.judgment?.isExempt);
+  });
+  it("(c) 전환 없이 양도 주택 상속 · 토글 손대지 않음 = 7호 적용·확인 필요 없음(양도 칸 자체의 독법)", async () => {
+    const f0 = mk({ acquisitionCause: "inheritance", acquisitionDate: "2023-04-10", landAcquisitionDate: "2023-04-10", inheritanceDate: "2023-04-10", decedentAcquisitionDate: "2001-01-01" }, [r2({})]);
+    const d0 = await judge(f0);
+    log("[c] headline", row(d0, "selling"), "확인 필요 mentions", grep(d0, /[^"]{0,40}확인 필요[^"]{0,20}/g));
+    const body = buildMultiHouseSurchargeApiBody(f0) as Record<string, unknown>;
+    log("[c] ④ body selling decedentSameHouseholdBeforeInheritance", (body as any).decedentSameHouseholdBeforeInheritance ?? (body as any).property?.decedentSameHouseholdBeforeInheritance ?? JSON.stringify(body).match(/"decedentSameHouseholdBeforeInheritance":[a-z]+/g));
+  });
+});

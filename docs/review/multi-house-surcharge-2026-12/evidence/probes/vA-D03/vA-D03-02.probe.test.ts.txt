@@ -1,0 +1,29 @@
+/** probe vA-D03-02 — 형제 경로: 1주택 판정 메뉴 route(observeCase)에서 2019.2.12. 전 양도 + care_benefit. */
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+import { observeCase, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/vA-D03/vA-D03-02.observed.json";
+const mk = (td: string, age: string, merge: string): RulingCase =>
+  ({
+    id: "vA-D03-02", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      isOneHousehold: true,
+      transferDate: td,
+      contractTotalPrice: "500000000",
+      parentalCareMergeDate: merge,
+      parentalCareParentAge: age,
+      isFirstTransferredInMerge: true,
+      asset: { assetKind: "housing", acquisitionDate: "2008-01-01" },
+      houses: [{ id: "parent", region: "capital", acquisitionDate: "2005-01-01", mergeOrigin: "counterpart_side" }],
+    } as never,
+  }) as RulingCase;
+
+describe("vA-D03-02", () => {
+  it("1주택 메뉴 — 2016-06-01 / 2019-02-11 / 2019-02-12 care_benefit · 2016-06-01 none", async () => {
+    for (const [td, age] of [["2016-06-01", "care_benefit"], ["2016-06-01", "none"], ["2016-06-01", "over_60"], ["2019-02-11", "care_benefit"], ["2019-02-12", "care_benefit"]] as const) {
+      const o = await observeCase(mk(td, age, "2014-06-01"));
+      appendFileSync(OUT, JSON.stringify({ td, age, status: o.status, validationErrors: o.validationErrors, isExempt: o.isExempt, applied: o.appliedExceptions, undetermined: o.undetermined, unmet: o.unmetExceptions }) + "\n");
+    }
+  });
+});

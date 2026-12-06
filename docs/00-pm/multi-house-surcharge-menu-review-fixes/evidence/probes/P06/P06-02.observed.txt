@@ -1,0 +1,54 @@
+== A1 2026-06-01 1주택(1억)+1분양권
+  status 200 validateIssues=[]
+  effectiveHouseCount=2 countedRightCount=undefined surchargeType=none applicable=false stage=excluded
+  reason low_price_two_house | 양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)
+  narrative[count] verdict=2 sentences=["세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."] basis=["소득세법 시행령 §167의3"]
+  narrative[exclusion] verdict=배제 sentences=["양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호).","이 사유로 다주택 중과가 배제됩니다."] basis=[]
+== A1c 대조 2026-06-01 2주택(양도 1억)
+  status 200 validateIssues=[]
+  effectiveHouseCount=2 countedRightCount=undefined surchargeType=none applicable=false stage=excluded
+  reason low_price_two_house | 양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)
+  narrative[count] verdict=2 sentences=["세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."] basis=["소득세법 시행령 §167의3"]
+  narrative[exclusion] verdict=배제 sentences=["양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호).","이 사유로 다주택 중과가 배제됩니다."] basis=[]
+== A2 2026-06-01 1주택(어린이집)+1분양권
+  status 200 validateIssues=[]
+  effectiveHouseCount=2 countedRightCount=undefined surchargeType=none applicable=false stage=excluded
+  reason daycare_center_5years | 어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의10①2호)
+  narrative[count] verdict=2 sentences=["세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."] basis=["소득세법 시행령 §167의3"]
+  narrative[exclusion] verdict=배제 sentences=["어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의10①2호).","이 사유로 다주택 중과가 배제됩니다."] basis=[]
+== A3 2026-06-01 1주택(소송 진행 중)+1분양권
+  status 200 validateIssues=[]
+  effectiveHouseCount=2 countedRightCount=undefined surchargeType=none applicable=false stage=excluded
+  reason litigation_housing_two_house | 소송 진행 중인 주택 — 양도하는 주택이 해당 · 2주택 중과배제 (소득세법 시행령 §167의10①7호)
+  narrative[count] verdict=2 sentences=["세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."] basis=["소득세법 시행령 §167의3"]
+  narrative[exclusion] verdict=배제 sentences=["소송 진행 중인 주택 — 양도하는 주택이 해당 · 2주택 중과배제 (소득세법 시행령 §167의10①7호).","이 사유로 다주택 중과가 배제됩니다."] basis=[]
+== A4 2026-06-01 1주택(부득이·미해소)+1분양권
+  status 200 validateIssues=[]
+  effectiveHouseCount=2 countedRightCount=undefined surchargeType=none applicable=false stage=excluded
+  reason unavoidable_reason_two_house | 취학·근무상 형편·질병 요양 등 부득이한 사유로 취득한 주택 (취득 당시 기준시가 3억 이하·1년 이상 거주) — 양도하는 주택이 해당 · 2주택 중과배제 (소득세법 시행령 §167의10①3호)
+  narrative[count] verdict=2 sentences=["세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."] basis=["소득세법 시행령 §167의3"]
+  narrative[exclusion] verdict=배제 sentences=["취학·근무상 형편·질병 요양 등 부득이한 사유로 취득한 주택 (취득 당시 기준시가 3억 이하·1년 이상 거주) — 양도하는 주택이 해당 · 2주택 중과배제 (소득세법 시행령 §167의10①3호).","이 사유로 다주택 중과가 배제됩니다."] basis=[]
+== B1 2021-06-01 2주택(서초 어린이집)+1분양권 · 유일 일반주택
+  status 200 validateIssues=[]
+  effectiveHouseCount=3 countedRightCount=undefined surchargeType=none applicable=false stage=only_one_remaining
+  reason only_one_remaining | 양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)
+  narrative[count] verdict=3 sentences=["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."] basis=["소득세법 시행령 §167의3"]
+  narrative[exclusion] verdict=배제 sentences=["양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호).","이 사유로 다주택 중과가 배제됩니다."] basis=[]
+== B2 2021-06-01 2주택+1분양권 · 양도 주택 어린이집
+  status 200 validateIssues=[]
+  effectiveHouseCount=3 countedRightCount=undefined surchargeType=none applicable=false stage=excluded
+  reason daycare_center_5years | 어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2)
+  narrative[count] verdict=3 sentences=["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."] basis=["소득세법 시행령 §167의3"]
+  narrative[exclusion] verdict=배제 sentences=["어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2).","이 사유로 다주택 중과가 배제됩니다."] basis=[]
+== B2c 대조 2021-06-01 3주택 · 양도 주택 어린이집
+  status 200 validateIssues=[]
+  effectiveHouseCount=3 countedRightCount=undefined surchargeType=none applicable=false stage=excluded
+  reason daycare_center_5years | 어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2)
+  narrative[count] verdict=3 sentences=["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."] basis=["소득세법 시행령 §167의3"]
+  narrative[exclusion] verdict=배제 sentences=["어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2).","이 사유로 다주택 중과가 배제됩니다."] basis=[]
+== C1 2026-06-01 2주택(서초 어린이집)+1분양권 · 유일 일반주택
+  status 200 validateIssues=[]
+  effectiveHouseCount=3 countedRightCount=undefined surchargeType=none applicable=false stage=only_one_remaining
+  reason only_one_remaining | 양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)
+  narrative[count] verdict=3 sentences=["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."] basis=["소득세법 시행령 §167의3"]
+  narrative[exclusion] verdict=배제 sentences=["양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호).","이 사유로 다주택 중과가 배제됩니다."] basis=[]

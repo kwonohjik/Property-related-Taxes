@@ -1,0 +1,22 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C63-02.probe.test.ts > vA-C63-02 뮤턴트 적재 확인(단언 없음) > loaded
+[MUT M08.ts] 서초 행=["S1","S2","S3"] 구리 행=["S1:이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 ","S2:수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 ","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 null개월 안에 양도하"]
+[MUT M08.ts] SN-3 행 sens=["S1:이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따","S2:수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 nul"]
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-02.probe.test.ts > MH-P7 decisionStageOf — 반환 경로별 > [DS-1] 신호 분류 7갈래 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-02.probe.test.ts > MH-P7 decisionStageOf — 반환 경로별 > [DS-2] 엔진 실행 — 1주택 · 비조정 · 중과 · 배제 5ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-02.probe.test.ts > MH-P3·P10 행 간이 판정의 집합과 정밀 판정 일치 > [RJ-1] 양도 행위 사실이 없는 폼 — 양도 주택을 간이 판정하면 headline과 같다 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-02.probe.test.ts > MH-P3·P10 행 간이 판정의 집합과 정밀 판정 일치 > [RJ-2] 행 판정 집합 = STEP 0.5 집합(id 순서까지) · 원래 양도 주택의 11호 계약 사실은 지운다 0ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-02.probe.test.ts > MH-P10 명부와 판정 집합이 갈리는 경우 — §155⑳ 불성립 임대 호(카드) > [RJ-3] 행 판정 집합에 카드 임대 호가 들어간다(원 명부가 아니라 STEP 0.5 집합) 2ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-02.probe.test.ts > MH-P5 민감도 — 간이 결과가 중과일 때만 > [SN-1] 2주택 강남(양도)+서초 — 서초 행은 중과 · S1(§155 의제)·S3(나·다목 4개월)이 결론을 바꿀 수 있다 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-02.probe.test.ts > MH-P5 민감도 — 간이 결과가 중과일 때만 > [SN-2] 간이 결과가 중과가 아니면 민감도 없음(비조정 행) 0ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-02.probe.test.ts > MH-P5 민감도 — 간이 결과가 중과일 때만 > [SN-3] 소재지 코드 없는 행 — 조정대상지역으로 본다(모름 = 불리) · regionCodeMissing 0ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-02.probe.test.ts > vA-C63-02 뮤턴트 적재 확인(단언 없음) > loaded 1ms
+
+ Test Files  1 passed (1)
+      Tests  9 passed (9)
+   Start at  16:23:28
+   Duration  3.14s (transform 2.00s, setup 0ms, import 3.01s, tests 12ms, environment 0ms)
+

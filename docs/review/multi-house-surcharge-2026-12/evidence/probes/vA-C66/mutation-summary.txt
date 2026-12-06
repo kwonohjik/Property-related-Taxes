@@ -1,0 +1,10 @@
+vA-C66 뮤테이션 실측 (HEAD 3a1b20888, 워크트리 소스 무수정 — scratchpad 사본 + vitest 별칭 교체 설정 mut/vitest.mut.config.ts)
+M09: lib/tax-engine/multi-house-surcharge-narrative-steps.ts:94 `if (j.districtOnly && ...)` → `if (false && j.districtOnly && ...)`
+M20: app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts:167 `isRegulatedByBjdCode(code, transferDate, h?.inDesignatedDistrict)` → `isRegulatedByBjdCode(code, transferDate)`
+M00: 무변이 사본(별칭 경로 대조군)
+Kill-check(probe vA-C66-01): M09 → checks가 「조정대상지역 여부 확인 필요 — ...광교택지개발지구만 지정(지구 안인지 확인 필요)」로 바뀜. M20 → 지구 밖 선언 행 ④ isRegulated true/medium, ⑤ stage not_regulated 그대로. M00 → 원본과 동일.
+대상 테스트 24파일(target-files.txt) + 메뉴 컴포넌트 4파일(extra-files.txt):
+  baseline 229/229 + 39/39 pass
+  M00 229/229 + 39/39 pass
+  M09 229/229 + 39/39 pass (생존)
+  M20 229/229 + 39/39 pass (생존)

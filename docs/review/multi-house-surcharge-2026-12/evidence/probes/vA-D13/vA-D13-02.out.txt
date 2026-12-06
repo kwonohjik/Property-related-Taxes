@@ -1,0 +1,21 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-D13-02.probe.test.ts > vA-D13-02 > boundary
+[share 2023-03-04] suspended
+[share 2023-03-05] suspended
+[share 2023-03-06] surcharged
+[share 2023-03-07] surcharged
+[share 2023-06-01] surcharged
+[share 2024-01-15] surcharged
+[row acq 2023-03-04] suspended
+[row acq 2023-03-05] suspended
+[row acq 2023-03-06] surcharged
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-D13-02.probe.test.ts > vA-D13-02 > boundary 34ms
+
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  17:25:13
+   Duration  3.90s (transform 2.57s, setup 0ms, import 3.75s, tests 34ms, environment 0ms)
+

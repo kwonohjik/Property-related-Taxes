@@ -1,0 +1,96 @@
+/**
+ * probe vA-D04-01 — 15호 ② 요소(§154① 거주) 불성립 시 설명문·확인 필요 · 직접 입력 빈칸 vs "0"(기본값) vs 12 vs 24 · 구간 0행.
+ */
+import { describe, it, expect } from "vitest";
+import fs from "fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { residenceDefaults } from "@/lib/stores/calc-wizard-asset-residence";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT =
+  "evidence/probes/vA-D04/vA-D04-01.observed.txt";
+const log = (s: string) => fs.appendFileSync(OUT, s + "\n");
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function form(assetOver: Record<string, unknown>): OneHouseJudgmentFormData {
+  const c = {
+    id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: "2026-07-01",
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2020-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000", ...assetOver },
+      houses: [{ id: "nw", acquisitionOrigin: "general", regionCode: SEOCHO, officialPrice: "500000000", acquisitionDate: "2025-01-01" }],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(f: OneHouseJudgmentFormData): Promise<MultiHouseSurchargeJudgmentResponse> {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  const json = await res.json();
+  expect(res.status, JSON.stringify(json?.error)).toBe(200);
+  return json.data;
+}
+
+async function dump(name: string, f: OneHouseJudgmentFormData) {
+  const errs = validateAllSurchargeSteps(f).map((e) => `[${e.severity}] ${e.field}: ${e.message}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const p = body.property as Record<string, unknown>;
+  const d = await judge(f);
+  const h = d.headline!;
+  const j = d.exemption.judgment;
+  log(`===== ${name} =====`);
+  log(`asset.residenceInputMode=${f.assets[0].residenceInputMode} residencePeriodMonthsAsset=${JSON.stringify(f.assets[0].residencePeriodMonthsAsset)} residencePeriods=${JSON.stringify(f.assets[0].residencePeriods)} form.residencePeriodMonths=${JSON.stringify((f as unknown as Record<string, unknown>).residencePeriodMonths)}`);
+  log(`validate(all severities): ${JSON.stringify(errs)}`);
+  log(`body.residencePeriodMonths=${JSON.stringify(p.residencePeriodMonths)} residenceIntervals=${JSON.stringify(p.residenceIntervals)} temporaryTwoHouse=${JSON.stringify(p.temporaryTwoHouse)}`);
+  log(`exemption: isExempt=${j.isExempt} partial=${j.isPartialExempt} applied=${JSON.stringify(j.appliedExceptions.map((x) => x.id))}`);
+  log(`  unmet=${JSON.stringify((j.unmetExceptions ?? []).map((x) => ({ id: x.id, reasons: x.reasons })))}`);
+  log(`  pending=${JSON.stringify(j.pending)}`);
+  log(`  undetermined=${JSON.stringify(j.undetermined)}`);
+  log(`  exemption.notices/keys=${JSON.stringify(Object.keys(d.exemption))}`);
+  log(`headline: stage=${h.decisionStage} type=${h.result.surchargeType} eff=${h.result.effectiveHouseCount} applicable=${h.result.surchargeApplicable} suspended=${h.result.isSurchargeSuspended}`);
+  log(`  exclusionReasons=${JSON.stringify(h.result.exclusionReasons)}`);
+  log(`  warnings=${JSON.stringify(h.result.warnings)}`);
+  for (const s of h.narrative.steps) log(`  step ${s.id}${s.decisive ? "*" : ""} [${s.verdict}] :: ${s.sentences.join(" / ")}`);
+  log(`  checks=${JSON.stringify(h.narrative.checks)}`);
+  log(`  rateImpact=${JSON.stringify(d.rateImpact)}`);
+  log(`  notices=${JSON.stringify(d.notices)}`);
+  return d;
+}
+
+describe("vA-D04 ② 요소 거주", () => {
+  it("defaults — residenceDefaults() and initial form", () => {
+    const init = createInitialOneHouseJudgmentForm();
+    log(`residenceDefaults()=${JSON.stringify(residenceDefaults())}`);
+    log(`initial asset residence: mode=${init.assets[0].residenceInputMode} months=${JSON.stringify(init.assets[0].residencePeriodMonthsAsset)} periods=${JSON.stringify(init.assets[0].residencePeriods)} form.residencePeriodMonths=${JSON.stringify((init as unknown as Record<string, unknown>).residencePeriodMonths)}`);
+  });
+  for (const m of ["", "0", "12", "23", "24"]) {
+    it(`direct ${m || "blank"}`, async () => {
+      await dump(`direct months=${JSON.stringify(m)}`, form({ residenceInputMode: "direct", residencePeriodMonthsAsset: m }));
+    });
+  }
+  it("interval 0 rows (빈 구간 삭제 = 거주 안 함)", async () => {
+    await dump("interval 0 rows", form({ residenceInputMode: "interval", residencePeriods: [] }));
+  });
+  it("interval blank row (⑧ 차단 확인)", async () => {
+    await dump("interval blank row", form({ residenceInputMode: "interval", residencePeriods: [{ moveInDate: "", moveOutDate: "" }] }));
+  });
+  it("interval 2020-01-01~2021-12-31 (24개월)", async () => {
+    await dump("interval 24m", form({ residenceInputMode: "interval", residencePeriods: [{ moveInDate: "2020-01-01", moveOutDate: "2021-12-31" }] }));
+  });
+});

@@ -1,0 +1,399 @@
+P1 ⑧ errors: []
+P1 selling row keys has isRedevelopmentZone: false undefined
+P1 selling row keys: id,region,regionCode,acquisitionDate,officialPrice,isInherited,isLongTermRental,isApartment,isOfficetel,isUnsoldHousing
+
+### P1a 화면 본문 그대로(정비구역 사실 실을 칸 없음)
+{
+  "label": "P1a 화면 본문 그대로(정비구역 사실 실을 칸 없음)",
+  "status": 200,
+  "headline": {
+    "surchargeType": "none",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [
+      "low_price_two_house | 양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)"
+    ],
+    "warnings": [],
+    "decisionStage": "excluded"
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "none",
+      "count": 2,
+      "reasons": [
+        "low_price_two_house"
+      ],
+      "stage": "excluded",
+      "countExclusion": null,
+      "sensitivity": []
+    },
+    {
+      "id": "sc",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "reasons": [],
+      "stage": "surcharged",
+      "countExclusion": null,
+      "sensitivity": [
+        "S2"
+      ]
+    }
+  ],
+  "notices": [],
+  "simulation": {
+    "withTotal": 87967000,
+    "withRate": 0.38,
+    "withoutTotal": 87967000,
+    "diff": 0
+  }
+}
+
+### P1b 양도 행에 isRedevelopmentZone=true 주입(대조)
+{
+  "label": "P1b 양도 행에 isRedevelopmentZone=true 주입(대조)",
+  "status": 200,
+  "headline": {
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "decisionStage": "surcharged"
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "multi_house_2",
+      "count": 2,
+      "reasons": [],
+      "stage": "surcharged",
+      "countExclusion": null,
+      "sensitivity": []
+    },
+    {
+      "id": "sc",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "reasons": [],
+      "stage": "surcharged",
+      "countExclusion": null,
+      "sensitivity": [
+        "S2"
+      ]
+    }
+  ],
+  "notices": [],
+  "simulation": {
+    "withTotal": 168465000,
+    "withRate": 0.58,
+    "withoutTotal": 87967000,
+    "diff": 80498000
+  }
+}
+P2 ⑧ errors(전환 전): []
+
+### P2a 전환 전(표 ⑤ zz 간이 판정)
+{
+  "label": "P2a 전환 전(표 ⑤ zz 간이 판정)",
+  "status": 200,
+  "headline": {
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "decisionStage": "surcharged"
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "multi_house_2",
+      "count": 2,
+      "reasons": [],
+      "stage": "surcharged",
+      "countExclusion": null,
+      "sensitivity": []
+    },
+    {
+      "id": "zz",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "reasons": [],
+      "stage": "surcharged",
+      "countExclusion": null,
+      "sensitivity": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ],
+  "notices": []
+}
+
+### P2a' 대조 — 정비구역 OFF 표 ⑤ zz
+{
+  "label": "P2a' 대조 — 정비구역 OFF 표 ⑤ zz",
+  "status": 200,
+  "headline": {
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "decisionStage": "surcharged"
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "multi_house_2",
+      "count": 2,
+      "reasons": [],
+      "stage": "surcharged",
+      "countExclusion": null,
+      "sensitivity": []
+    },
+    {
+      "id": "zz",
+      "basis": "simplified",
+      "type": "none",
+      "count": 2,
+      "reasons": [
+        "low_price_two_house"
+      ],
+      "stage": "excluded",
+      "countExclusion": null,
+      "sensitivity": []
+    }
+  ],
+  "notices": []
+}
+P2 swap cleared: ["재개발·재건축 구역 여부","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+P2 ⑧ errors(전환 후): []
+P2 전환 후 selling row isRedevelopmentZone: false undefined officialPrice 90000000
+
+### P2b 전환 후 정밀 판정(headline)
+{
+  "label": "P2b 전환 후 정밀 판정(headline)",
+  "status": 200,
+  "headline": {
+    "surchargeType": "none",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [
+      "low_price_two_house | 양도 당시 기준시가 90,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)"
+    ],
+    "warnings": [],
+    "decisionStage": "excluded"
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "none",
+      "count": 2,
+      "reasons": [
+        "low_price_two_house"
+      ],
+      "stage": "excluded",
+      "countExclusion": null,
+      "sensitivity": []
+    },
+    {
+      "id": "zz",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "reasons": [],
+      "stage": "surcharged",
+      "countExclusion": null,
+      "sensitivity": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ],
+  "notices": []
+}
+P3 ⑧ errors(전환 전): []
+
+### P3a 전환 전(headline 강남 5억 · 표 ⑤ nh)
+{
+  "label": "P3a 전환 전(headline 강남 5억 · 표 ⑤ nh)",
+  "status": 200,
+  "headline": {
+    "surchargeType": "none",
+    "effectiveHouseCount": 1,
+    "exclusionReasons": [],
+    "warnings": [],
+    "decisionStage": "one_house_or_less"
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "none",
+      "count": 1,
+      "reasons": [],
+      "stage": "one_house_or_less",
+      "countExclusion": null,
+      "sensitivity": []
+    },
+    {
+      "id": "nh",
+      "basis": "simplified",
+      "type": "none",
+      "count": 1,
+      "reasons": [],
+      "stage": "one_house_or_less",
+      "countExclusion": {
+        "reason": "small_new_house",
+        "detail": "소형 신축/미분양 특례 (전용 50㎡, 취득가 500,000,000"
+      },
+      "sensitivity": []
+    }
+  ],
+  "notices": []
+}
+
+### P3a' 대조 — 70㎡
+{
+  "label": "P3a' 대조 — 70㎡",
+  "status": 200,
+  "headline": {
+    "surchargeType": "none",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [
+      "temporary_two_house | 일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+    ],
+    "warnings": [],
+    "decisionStage": "excluded"
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "none",
+      "count": 2,
+      "reasons": [
+        "temporary_two_house"
+      ],
+      "stage": "excluded",
+      "countExclusion": null,
+      "sensitivity": []
+    },
+    {
+      "id": "nh",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "reasons": [],
+      "stage": "surcharged",
+      "countExclusion": null,
+      "sensitivity": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ],
+  "notices": []
+}
+P3 swap cleared: ["취득가액·전용면적(미분양 판정용)","신축·미분양 사실","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+P3 ⑧ errors(전환 후): []
+P3 전환 후 selling row 12호 사실: {"acquisitionDate":"2024-06-01"}
+
+### P3b 전환 후 정밀 판정(headline)
+{
+  "label": "P3b 전환 후 정밀 판정(headline)",
+  "status": 200,
+  "headline": {
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "decisionStage": "surcharged"
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "multi_house_2",
+      "count": 2,
+      "reasons": [],
+      "stage": "surcharged",
+      "countExclusion": null,
+      "sensitivity": []
+    },
+    {
+      "id": "nh",
+      "basis": "simplified",
+      "type": "multi_house_2",
+      "count": 2,
+      "reasons": [],
+      "stage": "surcharged",
+      "countExclusion": null,
+      "sensitivity": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ],
+  "notices": [],
+  "simulation": {
+    "withTotal": 42003500,
+    "withRate": 0.55,
+    "withoutTotal": 20553500,
+    "diff": 21450000
+  }
+}
+
+### P3c 양도 행에 12호 가목 사실 주입(대조)
+{
+  "label": "P3c 양도 행에 12호 가목 사실 주입(대조)",
+  "status": 200,
+  "headline": {
+    "surchargeType": "none",
+    "effectiveHouseCount": 1,
+    "exclusionReasons": [],
+    "warnings": [],
+    "decisionStage": "one_house_or_less"
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "type": "none",
+      "count": 1,
+      "reasons": [],
+      "stage": "one_house_or_less",
+      "countExclusion": {
+        "reason": "small_new_house",
+        "detail": "소형 신축/미분양 특례 (전용 50㎡, 취득가 500,000,000"
+      },
+      "sensitivity": []
+    },
+    {
+      "id": "nh",
+      "basis": "simplified",
+      "type": "none",
+      "count": 1,
+      "reasons": [],
+      "stage": "one_house_or_less",
+      "countExclusion": null,
+      "sensitivity": []
+    }
+  ],
+  "notices": [],
+  "simulation": {
+    "withTotal": 20553500,
+    "withRate": 0.35,
+    "withoutTotal": 20553500,
+    "diff": 0
+  }
+}

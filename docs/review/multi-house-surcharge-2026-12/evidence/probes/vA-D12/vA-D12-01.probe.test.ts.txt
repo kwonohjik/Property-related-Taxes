@@ -1,0 +1,164 @@
+/**
+ * probe vA-D12-01 — 계산기 재개발 완공APT(승계조합원·토지 출자 원조합원) 양도 행 12의2 기산 재현 (전체 route 경로).
+ * 폼 → ⑧ collectStepIssues → ④ callTransferTaxAPI body → POST /api/calc/transfer → 엔진.
+ */
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vA-D12/vA-D12-01.observed.jsonl";
+import { runCalc, postTransfer, redevAptForm, houseRow } from "../calc/_helpers/redev-one-house-route";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
+});
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const COMPLETION = "2024-06-01";
+
+const SUCCESSOR = {
+  acquisitionDate: "2018-03-01",
+  redevIsSuccessorMember: "yes",
+  redevApprovalDate: "2017-06-01",
+  redevCompletionDate: COMPLETION,
+  redevActualAcquisitionPrice: "500000000",
+  fixedAcquisitionPrice: "500000000",
+  redevSettlementAmount: "0",
+  residenceInputMode: "direct",
+  residencePeriods: [],
+};
+
+const LAND = {
+  acquisitionDate: "2010-03-01",
+  redevIsSuccessorMember: "no",
+  redevOriginalAssetType: "land",
+  redevApprovalDate: "2017-06-01",
+  redevCompletionDate: COMPLETION,
+  redevActualAcquisitionPrice: "400000000",
+  redevSettlementAmount: "100000000",
+  residenceInputMode: "direct",
+  residencePeriods: [],
+};
+
+const HOUSING_ORIG = {
+  acquisitionDate: "2010-03-01",
+  redevIsSuccessorMember: "no",
+  redevOriginalAssetType: "housing",
+  redevApprovalDate: "2017-06-01",
+  redevCompletionDate: COMPLETION,
+  redevActualAcquisitionPrice: "400000000",
+  redevSettlementAmount: "100000000",
+  residenceInputMode: "direct",
+  residencePeriods: [],
+};
+
+function form(member: Record<string, unknown>, transfer = "2025-03-04", completion = COMPLETION) {
+  const houses = [
+    houseRow("h1", "2003-05-01", { region: "capital", regionCode: GANGNAM, officialPrice: "800000000", isApartment: true, acquisitionOrigin: "general" } as never),
+    houseRow("h2", "2004-05-01", { region: "capital", regionCode: SEOCHO, officialPrice: "700000000", isApartment: true, acquisitionOrigin: "general" } as never),
+  ];
+  return redevAptForm({
+    houses,
+    count: "3",
+    price: "1500000000",
+    assetOver: { ...member, redevCompletionDate: completion, regionCode: GANGNAM },
+    formOver: { residencePeriodMonths: "0", transferDate: transfer, filingDate: "2025-05-31", isRegulatedArea: true } as never,
+  });
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function summarize(label: string, r: any) {
+  const res = r.result ?? {};
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const houses = (r.body?.houses as any[]) ?? [];
+  const ev = res.multiHouseSurchargeEvaluation ?? {};
+  const out = {
+    label,
+    status: r.status,
+    issues: r.issues,
+    bodyAcq: r.body?.acquisitionDate,
+    sellingRowAcq: houses.find((h) => h.id === "selling")?.acquisitionDate,
+    sellingRowHoldingStart: houses.find((h) => h.id === "selling")?.holdingPeriodStartDate,
+    redevCompletion: r.body?.redevelopment?.completionDate,
+    surchargeType: res.surchargeType,
+    surchargeRate: res.surchargeRate,
+    isSurchargeSuspended: res.isSurchargeSuspended,
+    suspensionBasis: res.surchargeSuspensionBasis,
+    suspensionClause: res.surchargeSuspensionClause,
+    evalSurchargeApplicable: ev.surchargeApplicable,
+    evalSurchargeType: ev.surchargeType,
+    evalSuspended: ev.isSurchargeSuspended,
+    appliedRate: res.appliedRate,
+    calculatedTax: res.calculatedTax,
+    totalTax: res.totalTax,
+    isExempt: res.isExempt,
+    errors: r.status !== 200 ? JSON.stringify(r.json).slice(0, 600) : undefined,
+  };
+  appendFileSync(OUT, JSON.stringify(out) + "\n");
+  return out;
+}
+
+describe("vA-D12-01", () => {
+  it("S1 승계조합원 — 화면 경로 그대로(양도 행 = 승계일)", async () => {
+    const r = await runCalc(form(SUCCESSOR));
+    summarize("S1 successor screen path", r);
+    expect(r.status).toBe(200);
+  });
+
+  it("S2 승계조합원 — 같은 body, 양도 행 취득일만 준공일로 바꿔 route 직접 호출", async () => {
+    const base = await runCalc(form(SUCCESSOR));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = { ...base.body, houses: (base.body.houses as any[]).map((h) => (h.id === "selling" ? { ...h, acquisitionDate: COMPLETION } : h)) };
+    const r = await postTransfer(body);
+    summarize("S2 successor row=completion", { ...r, body, issues: "n/a(직접 호출)" });
+    expect(r.status).toBe(200);
+  });
+
+  it("S3 승계조합원 — 준공 2023-03-04(양도일 기준 2년 경계 당일) 화면 경로", async () => {
+    const r = await runCalc(form(SUCCESSOR, "2025-03-04", "2023-03-05"));
+    summarize("S3 successor completion 2023-03-05", r);
+    const r2 = await runCalc(form(SUCCESSOR, "2025-03-04", "2023-03-06"));
+    summarize("S3b successor completion 2023-03-06", r2);
+  });
+
+  it("S4 승계조합원 — 준공 2023-03-06(1년 11개월) 양도 행 = 준공일 직접 호출", async () => {
+    const base = await runCalc(form(SUCCESSOR, "2025-03-04", "2023-03-06"));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = { ...base.body, houses: (base.body.houses as any[]).map((h) => (h.id === "selling" ? { ...h, acquisitionDate: "2023-03-06" } : h)) };
+    const r = await postTransfer(body);
+    summarize("S4 successor completion 2023-03-06 row=completion", { ...r, body, issues: "n/a(직접 호출)" });
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = (x: any) => JSON.stringify(x?.result?.multiHouseSurchargeDetail ?? null).slice(0, 700);
+    appendFileSync(OUT, JSON.stringify({ label: "S3b detail", detail: d(base) }) + "\n");
+    appendFileSync(OUT, JSON.stringify({ label: "S4 detail", detail: d(r) }) + "\n");
+  });
+
+  it("L1 토지 출자 원조합원 — 화면 경로(양도 행 = 토지 취득일)", async () => {
+    const r = await runCalc(form(LAND));
+    summarize("L1 land screen path", r);
+    expect(r.status).toBe(200);
+  });
+
+  it("L2 토지 출자 — 양도 행 = 준공일 직접 호출", async () => {
+    const base = await runCalc(form(LAND));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const body = { ...base.body, houses: (base.body.houses as any[]).map((h) => (h.id === "selling" ? { ...h, acquisitionDate: COMPLETION } : h)) };
+    const r = await postTransfer(body);
+    summarize("L2 land row=completion", { ...r, body, issues: "n/a(직접 호출)" });
+  });
+
+  it("H1 주택 출자 원조합원 — 대조(괄호 해당 · 기존건물 취득일 기산이 맞음)", async () => {
+    const r = await runCalc(form(HOUSING_ORIG));
+    summarize("H1 housing-orig screen path", r);
+  });
+});

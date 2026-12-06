@@ -1,0 +1,68 @@
+// P-02 동기화·구조 렌즈 throwaway probe — 실측 후 삭제
+import { it } from "vitest";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { spouseHoldingQuestionApplies, spouseHoldingUnansweredIndexes } from "@/lib/calc/spouse-holding-scope";
+import { householdFactsFormView } from "@/lib/calc/household-facts-view";
+import { houseRosterRendered } from "@/lib/calc/house-count-inputs-scope";
+import { ONE_HOUSE_EXEMPTION_ASSET_KINDS } from "@/lib/calc/housing-like-asset";
+import { buildHousesPayload } from "@/lib/calc/transfer-tax-api-houses";
+import { splitPresaleRightsAtTransfer } from "@/lib/api/transfer-route-multi-house";
+import { marriageSubtractionWindowOpen } from "@/lib/tax-engine/spouse-holding-at-transfer";
+
+const house = (id: string, acq: string, extra: Record<string, unknown> = {}) =>
+  ({ id, acquisitionDate: acq, officialPrice: "300000000", ...extra }) as never;
+
+it("probe", () => {
+  const base = createDefaultTransferFormData();
+  const housing = { ...base.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01" } as never;
+  const land = { ...base.assets[0], assetId: "land-1", assetKind: "land", acquisitionDate: "2010-01-01" } as never;
+  const common = {
+    ...base,
+    transferDate: "2026-07-01",
+    marriageDate: "2022-01-01",
+    isRegulatedArea: true,
+    isRegulatedAreaTouched: true,
+    houses: [
+      house("a2", "2012-01-01", { mergeOrigin: "seller_side" }),
+      house("b", "2013-01-01", { mergeOrigin: "counterpart_side" }), // 배우자 쪽 · 미응답
+    ],
+  } as never as ReturnType<typeof createDefaultTransferFormData>;
+
+  // (1) NH-14 — 첫 자산 토지 + 함께 양도 주택
+  const nh14 = { ...common, assets: [land, housing], assetSplitMode: "companion" } as never as typeof common;
+  const view = householdFactsFormView(nh14);
+  console.log("[1] view primary kind", view.assets[0].assetKind);
+  console.log("[1] ⑤ spouseHoldingQuestionApplies(view)", spouseHoldingQuestionApplies(view));
+  console.log("[1] ⑤ spouseHoldingQuestionApplies(form)", spouseHoldingQuestionApplies(nh14));
+  console.log("[1] ⑧ spouseHoldingUnansweredIndexes(form)", JSON.stringify(spouseHoldingUnansweredIndexes(nh14)));
+  console.log("[1] (대조) spouseHoldingUnansweredIndexes(view)", JSON.stringify(spouseHoldingUnansweredIndexes(view)));
+
+  // (2) 혼인 뒤 양도일 당일 취득 권리 — 화면 게이트 vs 엔진(⑭ held만)
+  const sameDayRight = {
+    ...common,
+    assets: [housing],
+    presaleRights: [{ id: "r1", type: "presale_right", acquisitionDate: "2026-07-01", region: "capital" }],
+  } as never as typeof common;
+  console.log("[2] ⑤ spouseHoldingQuestionApplies(form)", spouseHoldingQuestionApplies(sameDayRight));
+  const held = splitPresaleRightsAtTransfer(sameDayRight.presaleRights as never, "2026-07-01");
+  console.log("[2] ⑭ held", held.held.length, "sameDay", held.sameDay.length);
+  const d = (s: string) => new Date(`${s}T00:00:00Z`);
+  console.log(
+    "[2] engine window (held rights only)",
+    marriageSubtractionWindowOpen({
+      marriageDate: d("2022-01-01"),
+      transferDate: d("2026-07-01"),
+      acquisitionDates: [d("2015-01-01"), d("2012-01-01"), d("2013-01-01"), ...held.held.map((r) => d(r.acquisitionDate))],
+    }),
+  );
+
+  // (3) ④ 양도 주택 행에 mergeOrigin이 실리는가
+  const rows = buildHousesPayload(housing, (common as { houses: never[] }).houses, 0, undefined, "2026-07-01") as Array<Record<string, unknown>>;
+  console.log("[3] selling row id", rows[0].id, "has mergeOrigin key", "mergeOrigin" in rows[0], "value", rows[0].mergeOrigin);
+  console.log("[3] roster rows mergeOrigin", JSON.stringify(rows.slice(1).map((r) => [r.id, r.mergeOrigin])));
+
+  // (4) 게이트가 열리는 자산 종류에서 명부는 항상 렌더되는가(PresaleRightsSection 경로 도달 가능성)
+  for (const k of ONE_HOUSE_EXEMPTION_ASSET_KINDS) {
+    console.log("[4]", k, "houseRosterRendered(empty)", houseRosterRendered({ ...base, houses: [], specialHouseExclusions: [] } as never, k));
+  }
+});

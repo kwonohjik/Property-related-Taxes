@@ -1,0 +1,34 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vB-C30-01.probe.test.tsx > vB-C30 > P1 중과 메뉴 ② — 공동명의 토글·주택 전체 가액 hint·범위 밖 hint가 보인다
+P1 share field present: true
+P1 share field text: 공동명의(지분)로 소유합니다나머지 지분은 다른 사람(배우자 등) 소유인 경우 켜세요. 판정은 주택 전체 가액으로 하고, 세액 계산으로 넘길 때 본인 지분율을 함께 넘깁니다.
+P1 scope hint present: true
+P1 price label whole: true
+P1 demolished toggle present: true
+
+stdout | __tests__/zz-mhsr-probe/vB-C30-01.probe.test.tsx > vB-C30 > P2 중과 메뉴 결과 단계 경고(validateAllSurchargeSteps) — 멸실 특약(2022.12.20. 이후 계약)이면 계산기 인계 경고가 있다
+P2 warnings: [
+ {
+  "field": "demolishedBeforeBalance",
+  "severity": "warning",
+  "message": "잔금 전 멸실 특약은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 양도 대상이 주택으로 다시 판정되니, 계산기에서는 양도 대상을 「단순토지」로 입력해 세액을 확인하세요."
+ }
+]
+P2 errors: ["residencePeriods","rentalHousingException.phrp154_10Answer"]
+
+stdout | __tests__/zz-mhsr-probe/vB-C30-01.probe.test.tsx > vB-C30 > P3 넘기기 patch — 토글을 켜지 않은 판정의 지분 · menu=surcharge
+P3 ownershipNumerator/Denominator/thirdParty: 100 100 
+P3 has demolished key: false
+P3 sourceJudgmentMenu: surcharge
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C30-01.probe.test.tsx > vB-C30 > P1 중과 메뉴 ② — 공동명의 토글·주택 전체 가액 hint·범위 밖 hint가 보인다 75ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C30-01.probe.test.tsx > vB-C30 > P2 중과 메뉴 결과 단계 경고(validateAllSurchargeSteps) — 멸실 특약(2022.12.20. 이후 계약)이면 계산기 인계 경고가 있다 3ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C30-01.probe.test.tsx > vB-C30 > P3 넘기기 patch — 토글을 켜지 않은 판정의 지분 · menu=surcharge 1ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  15:53:10
+   Duration  3.45s (transform 1.86s, setup 38ms, import 2.93s, tests 79ms, environment 290ms)
+

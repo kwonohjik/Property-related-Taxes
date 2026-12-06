@@ -1,0 +1,43 @@
+### MS-71 · 전환 안전망 공백 — sellingHouseExclusion 키 완전성 가드가 없고 SW-1이 true만 채우며 표 ⑤↔전환 후 headline 불변식 anchor가 없다
+
+- 최종 **low** · 안전망(테스트) · 원 ID C53 · 발견 A9-08
+- 심각도: 발견자 low · 재현 렌즈 partial/low · 법령·설계 렌즈 partial/low
+- 위치: `lib/calc/swap-selling-house.ts:47-52` · `lib/calc/swap-selling-house.ts:323-325` · `__tests__/calc/swap-selling-house.test.ts:18-28` · `e2e/multi-house-surcharge-flow.spec.ts:126-147`
+- probe: evidence/probes/vA-C53/vA-C53-01.probe.test.ts.txt ; evidence/probes/vA-C53/vA-C53-02.probe.test.ts.txt / evidence/probes/vB-C53/vB-C53-01.probe.test.ts.txt · vB-C53-01.observed.txt · vB-C53-01.run.txt (워크트리 probe 파일은 삭제함)
+
+**시나리오**
+
+sellingHouseExclusion에 새 배제 사실 키를 더하는 PR. 또는 대응표가 false 값 답·같은 뜻 다른 이름 칸(A9-01)을 놓치는 PR.
+
+**기대 동작·근거**
+
+행 쪽처럼(`satisfies Record<keyof HouseEntry, …>`) 양도 주택 배제 사실도 모든 키의 처분을 컴파일러가 요구해야 한다. 전환 전 표 ⑤와 전환 후 headline이 같은 결론이라는 불변식을 배제 사실별 시료로 고정해야 한다.
+
+**재현 렌즈 — 정정·보강**
+
+안전망 공백(low)으로 다음 세 가지는 성립한다.
+
+첫째, sellingHouseExclusion 키에는 완전성 가드가 없다(swap-selling-house.ts:48-52는 목록 안 키가 있는지만 검사). 그래서 새 배제 사실 키를 더하면 exclusionFromRow·rowFromSelling에서 빠지고 ② 고지(:323-325)에도 잡히지 않아 조용히 사라진다(P4 실측). 지금의 21개 키는 전부 처리된다.
+
+둘째, 「표 ⑤ 간이 판정 = 전환 후 headline」 불변식을 배제 사실별로 고정한 anchor·E2E는 없다.
+
+셋째, SW-1은 BOOL 키를 true로만 채운다.
+
+정정 1: SWP-1은 배제 사실(사원용 주택)이 있는 행을 전환한다. 다만 폼이 옮겨졌는지만 단언하고 다시 판정하지는 않는다.
+
+정정 2: 지금 HEAD에서 불변식은 사원용·어린이집·문화유산·저당권·소송(2주택) 시료와 대조 시료 모두 성립한다(route 실측). 측정 범위 안에서 이 공백이 결론 역전을 숨기고 있지는 않다.
+
+정정 3: SW-1을 false·undefined로 바꿔 왕복해도 뜻이 같은 표현 차이만 나온다(oneHouseCulturalHeritage false→undefined, decedentSameHouseholdAtInheritance undefined→false). 따라서 「SW-1의 true 채움이 A9-03의 false 답 손실을 통과시킨다」는 행 왕복 경로에서 재현되지 않았다. 피상속인 세대 「모름」처럼 한쪽 방향으로만 잃는 정보는 행에서 출발하는 왕복으로는 원래 잡을 수 없다. 그 경로의 안전망은 양도 주택에서 출발하는 단방향 anchor여야 한다.
+
+**법령·설계 렌즈 — 정정·보강**
+
+전환 안전망에 두 공백이 있다(low). ① 양도 주택 배제 사실 sellingHouseExclusion에는 키 완전성 가드가 없다. ②의 고지는 세 키를 손으로 적었고, ④의 동적 스캔은 sellingHouseExclusion을 skip한다. 그래서 앞으로 양도 주택에만 있는 배제 키가 생기면 고지 없이 사라진다(probe P1 실측). 현재 21개 키는 전부 처리된다(P2). 행 쪽처럼 SellingExclusion 키 전부에 처분을 요구하는 `satisfies Record<keyof SellingExclusion, …>` 표가 필요하다. ② 「전환 전 표 ⑤ 간이 판정 = 전환 후 headline」을 배제 사실별 시료로 고정한 anchor·E2E가 없다. 다만 D6 설계상 ⑤는 간이 판정이므로, 이 불변식은 「명부 행만으로 판정 가능한 배제 사실(계획서 §4.3 :144)」과 「양도 행위 사실 없음」으로 범위를 좁혀야 한다. SWP-1은 사원용 배제 사실이 있는 행을 전환하지만 결론 대조는 하지 않는다. MHF-6은 배제 사실이 없다. SW-1이 boolean을 true로만 채우는 것은 사실이다. 그러나 false·undefined로 채운 왕복에서는 소비처 기준으로 같은 뜻인 표현 차이만 나온다(P3·P4). 상속 피상속인 세대 3상태 같은 의미 손실은 「옮김」 칸 왕복으로 잡을 수 없고, ②의 결론 대조 anchor로만 잡힌다. 따라서 수정 방향의 중심은 SW-1 확장이 아니라 결론 대조 anchor에 두어야 한다.
+
+**기존 기록 대조**
+
+기존 리뷰·계획서에서 다룬 적 없다. 1주택 판정기 2차 리뷰(docs/review/one-house-exemption-2026-11-18/report.md)에는 swap·sellingHouseExclusion 가드 항목이 없다. 계획서 V-6(:488)은 행 쪽 가드만 해소로 기록했고, residuals 계획서(:154-155)는 입주권 양도 시 전환 버튼 숨김과 고지 이름만 다룬다. 현재 HEAD 3a1b20888에서 공백이 그대로다(P1 재현). 결론 대조 anchor로 잡혀야 할 실제 결론 역전은 같은 축의 다른 발견(A9-01·A9-03 계열 — find-A9 probe 01·03·04 관측)에서 따로 실측됐다. 이 클러스터는 그 역전들을 막을 안전망 공백만 다룬다.
+
+**수정 방향**
+
+`const SELLING_EXCLUSION_DISPOSITION = {...} satisfies Record<keyof SellingExclusion, "carried" | string>` 표를 두고 변환·고지가 그 표를 읽게 한다. SW-1에 false·「모름」·undefined 답을 섞은 왕복 케이스를 더한다. route anchor(배제 사실별 2주택 시료 × 행 ⑤ vs 전환 후 headline)를 상설한다.
+

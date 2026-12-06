@@ -1,0 +1,23 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:31500) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx
+[vA-C68] MUT=NONE
+
+stdout | __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx > vA-C68-02 뮤턴트 하 화면 관측 MUT=NONE > M19 관측 — 2018-03-31 결과 → ⑤ → 세액 비교하기
+O19 scope {"supported":false,"reason":"before_2018_04_01"}
+O19 step 4 unsupported: 5세부담 시뮬레이션판정 범위 밖이라 중과 여부에 따른 세액을 비교하지 않습니다 — ④ 판정 결과에서 사유를 확인하세요. | CTA: false
+
+stdout | __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx > vA-C68-02 뮤턴트 하 화면 관측 MUT=NONE > M18 관측 — 2021 결과 → 홈 → 확인
+O18 after home: hasResult= false step= 0 push= [["/"]]
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx > vA-C68-02 뮤턴트 하 화면 관측 MUT=NONE > M19 관측 — 2018-03-31 결과 → ⑤ → 세액 비교하기 111ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx > vA-C68-02 뮤턴트 하 화면 관측 MUT=NONE > M18 관측 — 2021 결과 → 홈 → 확인 162ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  16:37:03
+   Duration  4.99s (transform 2.89s, setup 39ms, import 4.22s, tests 274ms, environment 328ms)
+

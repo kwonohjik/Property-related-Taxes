@@ -1,0 +1,33 @@
+[a] months GANGNAM=4 SEOCHO=4 GURI=null
+[b] row=selling basis=headline stage=surcharged type=multi_house_2 sens=[]
+[b] row=h2 basis=simplified stage=surcharged type=multi_house_2 sens=["S1","S2","S3"]
+[b]   h2 S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+[b]   h2 S2: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+[b]   h2 S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+[c] row=selling basis=headline stage=surcharged type=multi_house_2 sens=[]
+[c] row=h2 basis=simplified stage=surcharged type=multi_house_2 sens=["S1","S2"]
+[c]   h2 S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+[c]   h2 S2: 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+[d] row=selling basis=headline stage=surcharged type=multi_house_3plus sens=[]
+[d] row=h2 basis=simplified stage=surcharged type=multi_house_3plus sens=["S1","S3"]
+[d] row=h3 basis=simplified stage=surcharged type=multi_house_3plus sens=["S1"]
+[d]   h2 S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+[d]   h2 S3: 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+[d]   h3 S1: 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+[r1 강남+서초] validate=[]
+status=200 
+[r1 강남+서초] headline=multi_house_2 stage=surcharged
+[r1 강남+서초] row=selling basis=headline type=multi_house_2 sens=[]
+[r1 강남+서초] row=h2 basis=simplified type=multi_house_2 sens=["S1","S2","S3"]
+[r2 강남+구리] validate=[]
+status=200 
+[r2 강남+구리] headline=multi_house_2 stage=surcharged
+[r2 강남+구리] row=selling basis=headline type=multi_house_2 sens=[]
+[r2 강남+구리] row=h2 basis=simplified type=multi_house_2 sens=["S1","S2"]
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-01.probe.test.ts > vA-C63-01 엔진 > (a) transitionExemptionMonths 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-01.probe.test.ts > vA-C63-01 엔진 > (b) 2주택 강남(양도)+서초 4ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-01.probe.test.ts > vA-C63-01 엔진 > (c) 2주택 강남(양도)+구리 0ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-01.probe.test.ts > vA-C63-01 엔진 > (d) 3주택 강남(양도)+서초+구리 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-01.probe.test.ts > vA-C63-01 route > r1 강남+서초 28ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C63-01.probe.test.ts > vA-C63-01 route > r2 강남+구리 3ms
+      Tests  6 passed (6)

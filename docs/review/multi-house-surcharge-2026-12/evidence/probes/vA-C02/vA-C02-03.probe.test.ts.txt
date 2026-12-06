@@ -1,0 +1,41 @@
+/** probe vA-C02-03 — 참고값: 같은 시뮬레이션 엔진 입력에서 1세대1주택 비과세·표2만 끈 세액(isOneHousehold=false로 대체) */
+import { describe, it, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { runSurchargeSimulation } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-simulation";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/vA-C02/vA-C02-03.obs.jsonl";
+const GANGNAM = "1168010100";
+function form(price: string, top: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "sim", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: "2026-11-02", contractTotalPrice: price, isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000", residencePeriodMonthsAsset: "36" },
+      houses: [], ...top,
+    },
+  } as unknown as RulingCase);
+}
+describe("vA-C02-03", () => {
+  it("ref", async () => {
+    const rates = loadFallbackTransferRates(new Date("2026-11-02"));
+    for (const [label, f] of [
+      ["nonres-10eok-asis", form("1000000000", { transferorNonResident: true })],
+      ["ref-10eok-noOneHousehold", form("1000000000", { isOneHousehold: false })],
+      ["ref-20eok-noOneHousehold", form("2000000000", { isOneHousehold: false })],
+    ] as const) {
+      const p = propertySchema.parse(buildMultiHouseSurchargeApiBody(f).property);
+      const { engineInput } = buildJudgmentEngineInput(p);
+      const s = runSurchargeSimulation(engineInput, rates, { acquisitionPrice: 500_000_000, expenses: 10_000_000 });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const a = (s as any).withSurcharge;
+      appendFileSync(OUT, JSON.stringify({ label, nonResKey: engineInput.transferorNonResidentAtTransfer, status: s.status, A: a && { isExempt: a.isExempt, lthd: a.longTermHoldingDeduction, lthdRate: a.longTermHoldingRate, base: a.taxBase, total: a.totalTax } }) + "\n");
+    }
+    expect(true).toBe(true);
+  });
+});

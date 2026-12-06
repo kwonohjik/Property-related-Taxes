@@ -1,0 +1,136 @@
+/**
+ * probe find-G1-01 — 구 §167의11①6·7호(주택+권리 합가) · 구 §167의10①5호(동거봉양 요양급여) — route 경유
+ */
+import { describe, it, expect } from "vitest";
+import fs from "fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT =
+  "evidence/probes/find-G1/find-G1-01.observed.txt";
+const log = (s: string) => fs.appendFileSync(OUT, s + "\n");
+const C = { GANGNAM: "1168010100", SEOCHO: "1165010100", GWANGMYEONG: "4121010100" };
+type Row = Record<string, unknown> & { id?: string; regionCode: string; officialPrice: string };
+function form(td: string, selling: { regionCode?: string; price: string; acquisitionDate?: string }, houses: Row[], top: Record<string, unknown> = {}) {
+  const c = {
+    id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td, contractTotalPrice: "500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: selling.acquisitionDate ?? "2015-01-01", regionCode: selling.regionCode, standardPriceAtTransfer: selling.price },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function judge(f: OneHouseJudgmentFormData): Promise<MultiHouseSurchargeJudgmentResponse> {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  const json = await res.json();
+  expect(res.status, JSON.stringify(json?.error)).toBe(200);
+  return json.data;
+}
+function dump(name: string, f: OneHouseJudgmentFormData, d: MultiHouseSurchargeJudgmentResponse) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const h = d.headline!;
+  const j = d.exemption?.judgment;
+  log(`===== ${name} =====`);
+  log(`validationErrors: ${JSON.stringify(errs)}`);
+  log(`exemption: isExempt=${j?.isExempt} applied=${JSON.stringify((j?.appliedExceptions ?? []).map((x: { id?: string }) => x.id))} undetermined=${JSON.stringify((j?.undetermined ?? []).map((x: { id?: string }) => x.id))}`);
+  log(`stage=${h.decisionStage} type=${h.result.surchargeType} eff=${h.result.effectiveHouseCount} countedRights=${h.result.countedRightCount ?? "-"} applicable=${h.result.surchargeApplicable}`);
+  log(`exclusionReasons=${JSON.stringify(h.result.exclusionReasons)}`);
+  log(`excludedHouses=${JSON.stringify(h.result.excludedHouses)}`);
+  log(`warnings=${JSON.stringify(h.result.warnings)}`);
+  for (const s of h.narrative.steps) if (s.id === "exclusion" || s.id === "conclusion") log(`  ${s.id}${s.decisive ? "*" : ""} — ${s.verdict} :: ${s.sentences.join(" / ")} basis=${JSON.stringify(s.basis)}`);
+  log(`  checks=${JSON.stringify(h.narrative.checks)}`);
+  for (const r of d.rows?.houses ?? []) log(`  row ${r.houseId}: type=${r.result.surchargeType} applicable=${r.result.surchargeApplicable} reasons=${JSON.stringify(r.result.exclusionReasons?.map((x) => x.type))}`);
+  log(`notices=${JSON.stringify(d.notices)}`);
+}
+const R = (over: Record<string, unknown> = {}) => ({
+  id: "r1", type: "redevelopment_right", acquisitionDate: "2015-01-01", region: "capital", regionCode: C.GWANGMYEONG,
+  rightValue: "200000000", memberOrigin: "original_house", ...over,
+});
+
+describe("G1-01", () => {
+  it("A A4 재현 — 혼인 당시 양도자 주택1+입주권1, 배우자 주택1 · 2021-06-01", async () => {
+    const f = form("2021-06-01", { regionCode: C.GANGNAM, price: "500000000" }, [
+      { id: "sp", regionCode: C.SEOCHO, officialPrice: "500000000", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" },
+    ], { marriageDate: "2019-06-01", presaleRights: [R({ spouseHeldAtTransfer: "no" })] });
+    dump("A 2H+1R spouse house subtract", f, await judge(f));
+  });
+  it("B 양도자 주택1+입주권1, 배우자 무주택 · 혼인 2019-06-01 · 2021-06-01", async () => {
+    const f = form("2021-06-01", { regionCode: C.GANGNAM, price: "500000000" }, [], {
+      marriageDate: "2019-06-01", presaleRights: [R({ spouseHeldAtTransfer: "no" })],
+    });
+    dump("B seller H+R, spouse none", f, await judge(f));
+  });
+  it("B0 대조 — B와 같고 혼인일 없음", async () => {
+    const f = form("2021-06-01", { regionCode: C.GANGNAM, price: "500000000" }, [], { presaleRights: [R({ spouseHeldAtTransfer: "no" })] });
+    dump("B0 no marriage", f, await judge(f));
+  });
+  it("B2 B와 같고 2022-06-01 양도", async () => {
+    const f = form("2022-06-01", { regionCode: C.GANGNAM, price: "500000000" }, [], {
+      marriageDate: "2019-06-01", presaleRights: [R({ spouseHeldAtTransfer: "no" })],
+    });
+    dump("B2 seller H+R, spouse none, 2022", f, await judge(f));
+  });
+  it("B3 B와 같고 권리의 배우자 보유 응답 미선택", async () => {
+    const f = form("2021-06-01", { regionCode: C.GANGNAM, price: "500000000" }, [], {
+      marriageDate: "2019-06-01", presaleRights: [R()],
+    });
+    dump("B3 seller H+R, right spouseHeld unanswered", f, await judge(f));
+  });
+  it("C 정상 7호 — 양도자 주택1, 배우자 입주권1", async () => {
+    const f = form("2021-06-01", { regionCode: C.GANGNAM, price: "500000000" }, [], {
+      marriageDate: "2019-06-01", presaleRights: [R({ spouseHeldAtTransfer: "yes" })],
+    });
+    dump("C seller H, spouse R", f, await judge(f));
+  });
+  it("D 구 6호 — 양도자 주택1+입주권1, 부모(60세 이상) 무주택 합가", async () => {
+    const f = form("2021-06-01", { regionCode: C.GANGNAM, price: "500000000" }, [], {
+      parentalCareMergeDate: "2019-06-01", parentalCareParentAge: "over_60", presaleRights: [R()],
+    });
+    dump("D parental seller H+R, parent none", f, await judge(f));
+  });
+  it("E 구 5호 2주택 동거봉양 — 직계존속 60세 이상(대조)", async () => {
+    const f = form("2021-06-01", { regionCode: C.GANGNAM, price: "500000000" }, [
+      { id: "pa", regionCode: C.SEOCHO, officialPrice: "500000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" },
+    ], { parentalCareMergeDate: "2019-06-01", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true });
+    dump("E 2H parental over_60", f, await judge(f));
+  });
+  it("E2 구 5호 2주택 동거봉양 — 요양급여 받는 60세 미만 직계존속", async () => {
+    const f = form("2021-06-01", { regionCode: C.GANGNAM, price: "500000000" }, [
+      { id: "pa", regionCode: C.SEOCHO, officialPrice: "500000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" },
+    ], { parentalCareMergeDate: "2019-06-01", parentalCareParentAge: "care_benefit", isFirstTransferredInMerge: true });
+    dump("E2 2H parental care_benefit 2021", f, await judge(f));
+  });
+  it("E3 요양급여 — 2023-02-28 양도(15호 경계 다음날)", async () => {
+    const f = form("2023-02-28", { regionCode: C.GANGNAM, price: "500000000" }, [
+      { id: "pa", regionCode: C.SEOCHO, officialPrice: "500000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" },
+    ], { parentalCareMergeDate: "2019-06-01", parentalCareParentAge: "care_benefit", isFirstTransferredInMerge: true });
+    dump("E3 2H parental care_benefit 2023-02-28", f, await judge(f));
+  });
+  it("E4 요양급여 — 2023-02-27 양도(구 5호 마지막 날)", async () => {
+    const f = form("2023-02-27", { regionCode: C.GANGNAM, price: "500000000" }, [
+      { id: "pa", regionCode: C.SEOCHO, officialPrice: "500000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" },
+    ], { parentalCareMergeDate: "2019-06-01", parentalCareParentAge: "care_benefit", isFirstTransferredInMerge: true });
+    dump("E4 2H parental care_benefit 2023-02-27", f, await judge(f));
+  });
+  it("E5 요양급여 — 2018-12-01 양도(§155④3호 신설 2019.2.12. 전)", async () => {
+    const f = form("2018-12-01", { regionCode: C.GANGNAM, price: "500000000" }, [
+      { id: "pa", regionCode: C.SEOCHO, officialPrice: "500000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" },
+    ], { parentalCareMergeDate: "2018-06-01", parentalCareParentAge: "care_benefit", isFirstTransferredInMerge: true });
+    dump("E5 2H parental care_benefit 2018-12-01", f, await judge(f));
+  });
+});

@@ -1,0 +1,190 @@
+/**
+ * vA-C06-01 — 반박 검증: 2023.2.28. 전 양도분 2주택 행의 민감도 S1이 구 8호·구 6호·구 13호를 재판정하지 못하는가 (리뷰 전용 · 삭제 예정)
+ * 화면 경로: 폼 → ⑧ validateAllSurchargeSteps → ④ buildMultiHouseSurchargeApiBody → route POST. 맞바꾸기는 화면과 같은 swapSellingHouse.
+ * 엔진 경로: 같은 본문 → Zod(propertySchema) → buildJudgmentEngineInput → judgeSurchargeRowSimplified → 반사실 재판정(뮤테이션).
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import { judgeSurchargeRowSimplified, surchargeRowSensitivity } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import type { MultiHouseSurchargeInput } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { withPhrpAnsweredNo } from "../calc/_helpers/phrp-154-10-answer";
+
+/** 맞바꾼 폼을 사용자가 다시 채우는 칸 — 예상 양도가액 · 거주(직접 입력 0) · §154⑩ 「아니오」 */
+function refill(f: OneHouseJudgmentFormData, rowPatch: Record<string, unknown> = {}, top: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  const g = {
+    ...f,
+    contractTotalPrice: "900000000",
+    ...top,
+    assets: [{ ...f.assets[0], residenceInputMode: "direct", residencePeriods: [] }, ...f.assets.slice(1)],
+    houses: f.houses.map((h) => ({ ...h, ...rowPatch })),
+  } as OneHouseJudgmentFormData;
+  return withPhrpAnsweredNo(g);
+}
+
+const OUT =
+  "evidence/probes/vA-C06/vA-C06-01.observed.txt";
+const C = { GANGNAM: "1168010100", SEOCHO: "1165010100" };
+
+function form(td: string, asset: Record<string, unknown>, houses: Record<string, unknown>[], top: Record<string, unknown> = {}) {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: { transferDate: td, contractTotalPrice: "900000000", isOneHousehold: true, asset: { assetKind: "housing", ...asset }, houses, ...top },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const errors = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  const json = (await res.json()) as { data: MultiHouseSurchargeJudgmentResponse; error?: unknown };
+  return { d: json.data, errors, status: res.status, error: json.error };
+}
+
+function log(s: string) {
+  appendFileSync(OUT, s + "\n");
+}
+
+function dump(label: string, r: Awaited<ReturnType<typeof judge>>) {
+  log(`\n### ${label}`);
+  log(`validationErrors=${JSON.stringify(r.errors)}`);
+  if (r.status !== 200) {
+    log(`status=${r.status} error=${JSON.stringify(r.error)}`);
+    return;
+  }
+  log(`exemption.isExempt=${r.d.exemption.judgment.isExempt} applied=${JSON.stringify(r.d.exemption.judgment.appliedExceptions.map((a) => a.id))}`);
+  log(
+    `headline=${JSON.stringify({
+      type: r.d.headline?.result.surchargeType,
+      applicable: r.d.headline?.result.surchargeApplicable,
+      excl: r.d.headline?.result.exclusionReasons.map((e) => `${e.type}: ${e.detail}`),
+    })}`,
+  );
+  for (const x of r.d.rows!.houses) {
+    log(
+      `row ${x.houseId} basis=${x.basis} type=${x.result.surchargeType} applicable=${x.result.surchargeApplicable} stage=${x.stage} ` +
+        `count=${x.result.effectiveHouseCount} excl=${JSON.stringify(x.result.exclusionReasons.map((e) => e.type))} sens=${JSON.stringify(
+          x.sensitivity.map((s) => s.id),
+        )}`,
+    );
+  }
+}
+
+/** 엔진 경로 — 행 간이 판정의 반사실을 하나씩 돌린다(S1 그대로 / 구 8호 / 구 13호 / 구 6호) */
+function mutate(label: string, f: OneHouseJudgmentFormData, rowId: string) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const prop = propertySchema.parse(body.property);
+  const { engineInput } = buildJudgmentEngineInput(prop);
+  const rates = parseRatesFromMap(loadFallbackTransferRates(engineInput.transferDate));
+  const hce = resolveHceGeneralHouseAcquisitionDate(engineInput);
+  const s = judgeSurchargeRowSimplified(engineInput, rates, rowId, hce)!;
+  const rerun = (over: Partial<MultiHouseSurchargeInput>) => {
+    const r = determineMultiHouseSurcharge(
+      { ...s.input, ...over },
+      rates.houseCountExclusionRules!,
+      rates.regulatedAreaHistory ?? null,
+      rates.surchargeSpecialRules,
+      true,
+    );
+    return `applicable=${r.surchargeApplicable} type=${r.surchargeType} excl=${JSON.stringify(r.exclusionReasons.map((e) => `${e.type}: ${e.detail}`))}`;
+  };
+  log(`\n### [engine] ${label} row=${rowId}`);
+  log(`simplified: applicable=${s.result.surchargeApplicable} type=${s.result.surchargeType} count=${s.result.effectiveHouseCount}`);
+  log(`input.marriageMerge=${JSON.stringify(s.input.marriageMerge)} oldClause8=${String(s.input.oldClause8TemporaryTwoHouse)} deemed=${String(s.input.deemedOneHouseBy155)}`);
+  log(`surchargeRowSensitivity=${JSON.stringify(surchargeRowSensitivity(s, rates).map((x) => x.id))}`);
+  log(`S1 as coded {deemed:temporary_two_house, meets:true}: ${rerun({ deemedOneHouseBy155: "temporary_two_house", sellingHouseMeetsOneHouseRequirements: true })}`);
+  log(`mut oldClause8TemporaryTwoHouse:true: ${rerun({ oldClause8TemporaryTwoHouse: true })}`);
+  log(`mut deemed inherited_general_house (meets:true): ${rerun({ deemedOneHouseBy155: "inherited_general_house", sellingHouseMeetsOneHouseRequirements: true })}`);
+  if (s.input.marriageMerge) log(`mut deemed marriage_merge: ${rerun({ deemedOneHouseBy155: "marriage_merge" })}`);
+}
+
+describe("vA-C06-01", () => {
+  it("시료 A·H·M + 맞바꾸기 + 신 시기 대조", async () => {
+    writeFileSync(OUT, `vA-C06-01 observed — HEAD 3a1b20888 — ${new Date().toISOString()}\n`);
+
+    // ── A: 2021-06-01 · 양도 = 강남(2020-03-01 신규) · 행 old = 서초(2015 종전)
+    const A = form("2021-06-01", { regionCode: C.GANGNAM, standardPriceAtTransfer: "500000000", acquisitionDate: "2020-03-01" }, [
+      { id: "old", regionCode: C.SEOCHO, officialPrice: "500000000", acquisitionDate: "2015-01-01" },
+    ]);
+    dump("A 양도=강남(2020-03-01) · 행 old=서초(2015-01-01)", await judge(A));
+    mutate("A", A, "old");
+    const As = swapSellingHouse(A, "old");
+    log(`\nA-swap cleared=${JSON.stringify(As.cleared)}`);
+    dump("A-swap (swapSellingHouse 그대로)", await judge(As.form));
+    const As2 = { ...As.form, contractTotalPrice: "900000000", houses: As.form.houses.map((h) => (h.id === "old" ? { ...h, acquisitionOrigin: "general" } : h)) } as OneHouseJudgmentFormData;
+    dump("A-swap + 행 acquisitionOrigin=general (⑧ 해소)", await judge(As2));
+    dump("A-swap 완전 재입력(가액·거주·§154⑩·행 일반 취득)", await judge(refill(As.form, { acquisitionOrigin: "general" })));
+
+    // ── A2020: 2020-06-01 · 양도 = 강남(2019-03-01) · 행 old = 서초(2015)
+    const A20 = form("2020-06-01", { regionCode: C.GANGNAM, standardPriceAtTransfer: "500000000", acquisitionDate: "2019-03-01" }, [
+      { id: "old", regionCode: C.SEOCHO, officialPrice: "500000000", acquisitionDate: "2015-01-01" },
+    ]);
+    dump("A2020 양도=강남(2019-03-01) · 행 old=서초(2015)", await judge(A20));
+
+    // ── 신 시기 대조(15호): 2026-09-18 · 양도 = 강남(2025-06-01) · 행 old = 서초(2015)
+    const N = form("2026-09-18", { regionCode: C.GANGNAM, standardPriceAtTransfer: "500000000", acquisitionDate: "2025-06-01" }, [
+      { id: "old", regionCode: C.SEOCHO, officialPrice: "500000000", acquisitionDate: "2015-01-01" },
+    ]);
+    dump("N(대조 2026-09-18) 양도=강남(2025-06-01) · 행 old=서초(2015)", await judge(N));
+
+    // ── H: 2021-06-01 · 양도 = 강남 상속주택(2010-01-01 · 별도세대) · 행 gen = 서초 일반주택(2005)
+    const H = form(
+      "2021-06-01",
+      {
+        regionCode: C.GANGNAM, standardPriceAtTransfer: "500000000", acquisitionCause: "inheritance", acquisitionDate: "2010-01-01",
+        inheritanceDate: "2010-01-01", decedentSameHouseholdBeforeInheritance: false, decedentAcquisitionDate: "2000-01-01",
+      },
+      [{ id: "gen", regionCode: C.SEOCHO, officialPrice: "500000000", acquisitionDate: "2005-01-01" }],
+    );
+    dump("H 양도=상속주택 강남 · 행 gen=일반주택 서초", await judge(H));
+    mutate("H", H, "gen");
+    const Hs = swapSellingHouse(H, "gen");
+    log(`\nH-swap cleared=${JSON.stringify(Hs.cleared)} row=${JSON.stringify(Hs.form.houses.find((h) => h.id === "gen"))}`);
+    dump("H-swap (swapSellingHouse 그대로)", await judge(Hs.form));
+    dump("H-swap + 예상 양도가액 재입력", await judge({ ...Hs.form, contractTotalPrice: "900000000" } as OneHouseJudgmentFormData));
+    dump("H-swap 완전 재입력(행 별도세대 직접 선택 · 일반 취득 표시 없음)", await judge(refill(Hs.form, { decedentHouseholdSeparate: true })));
+    dump("H-swap 완전 재입력(행 별도세대 + acquisitionOrigin=general)", await judge(refill(Hs.form, { decedentHouseholdSeparate: true, acquisitionOrigin: "general" })));
+    dump("H-swap 완전 재입력(행 별도세대 미선택 · acquisitionOrigin=general)", await judge(refill(Hs.form, { acquisitionOrigin: "general" })));
+
+    // ── M: 2021-06-01 · 혼인 2019-03-01 · 먼저 양도 · 양도 = 강남(본인 2015) · 행 sp = 서초(배우자 2016 · counterpart_side)
+    const M = form(
+      "2021-06-01",
+      { regionCode: C.GANGNAM, standardPriceAtTransfer: "500000000", acquisitionDate: "2015-01-01" },
+      [{ id: "sp", regionCode: C.SEOCHO, officialPrice: "500000000", acquisitionDate: "2016-01-01", mergeOrigin: "counterpart_side" }],
+      { marriageDate: "2019-03-01", isFirstTransferredInMerge: true },
+    );
+    dump("M 양도=강남(본인) · 행 sp=서초(배우자 쪽)", await judge(M));
+    mutate("M", M, "sp");
+    const Ms = swapSellingHouse(M, "sp");
+    log(`\nM-swap cleared=${JSON.stringify(Ms.cleared)} marriageDate=${Ms.form.marriageDate} first=${String(Ms.form.isFirstTransferredInMerge)}`);
+    dump("M-swap (swapSellingHouse 그대로)", await judge(Ms.form));
+    const Ms2 = {
+      ...Ms.form,
+      contractTotalPrice: "900000000",
+      isFirstTransferredInMerge: true,
+      houses: Ms.form.houses.map((h) => (h.id === "sp" ? { ...h, mergeOrigin: "counterpart_side" } : h)),
+    } as OneHouseJudgmentFormData;
+    dump("M-swap + 먼저 양도 · 행 counterpart_side 재입력", await judge(Ms2));
+    dump("M-swap 완전 재입력", await judge(refill(Ms.form, { mergeOrigin: "counterpart_side" }, { isFirstTransferredInMerge: true })));
+  }, 120_000);
+});

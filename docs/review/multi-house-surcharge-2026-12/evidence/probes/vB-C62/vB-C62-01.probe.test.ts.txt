@@ -1,0 +1,72 @@
+/**
+ * probe(vB-C62-01) — 혼인 배우자 차감 축 메뉴 표시 3곳 실측(현재 HEAD).
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const LOG = "evidence/probes/vB-C62/vB-C62-01.observed.txt";
+writeFileSync(LOG, "");
+const log = (...a: unknown[]) => appendFileSync(LOG, a.map(String).join(" ") + "\n");
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function form(top: Record<string, unknown>, houses: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "p", form: {
+      contractTotalPrice: "1000000000", isOneHousehold: true, transferDate: "2021-06-01",
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", standardPriceAtTransfer: "500000000", regionCode: GANGNAM },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", officialPrice: "500000000", ...h })),
+      ...top,
+    },
+  } as unknown as RulingCase);
+}
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+  }));
+  const json = await res.json();
+  return { status: res.status, data: json.data, error: json.error };
+}
+const errs = (f: OneHouseJudgmentFormData) => validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+
+describe("vB-C62-01", () => {
+  it("(a) 배우자 보유 주택 행 — §167의3⑨", async () => {
+    const f = form({ marriageDate: "2020-01-01" }, [
+      { id: "h1", regionCode: SEOCHO, mergeOrigin: "seller_side" },
+      { id: "h2", regionCode: GANGNAM, isSpouseOwned: true, spouseHeldAtTransfer: "yes", mergeOrigin: "counterpart_side" },
+    ]);
+    log("(a) errors", JSON.stringify(errs(f)));
+    const r = await judge(f);
+    log("(a) status", r.status, "raw", r.data?.headline?.result?.rawHouseCount, "eff", r.data?.headline?.result?.effectiveHouseCount, "type", r.data?.headline?.result?.surchargeType);
+    log("(a) headline.excludedHouses", JSON.stringify(r.data?.headline?.result?.excludedHouses));
+    for (const row of r.data?.rows?.houses ?? []) {
+      const own = row.result.excludedHouses.find((e: { houseId: string }) => e.houseId === row.houseId)?.reason ?? null;
+      log(`(a) row ${row.houseId} countExclusion=${JSON.stringify(row.countExclusion?.reason ?? null)} rowOwn=${JSON.stringify(own)}`);
+    }
+    const count = r.data?.headline?.narrative?.steps?.find((s: { id: string }) => s.id === "count");
+    log("(a) count step", JSON.stringify(count?.sentences), "houseNotes", JSON.stringify(count?.houseNotes));
+    expect(r.status).toBe(200);
+  });
+
+  it("(b) 배우자 보유 조합원입주권 — §167의4⑤", async () => {
+    const f = form({
+      marriageDate: "2020-01-01",
+      presaleRights: [{ id: "r1", type: "redevelopment_right", acquisitionDate: "2019-01-01", region: "capital", regionCode: GANGNAM, isSpouseOwned: true, spouseHeldAtTransfer: "yes", rightValue: "", memberOrigin: "successor" }],
+    }, [{ id: "h1", regionCode: SEOCHO, mergeOrigin: "seller_side" }]);
+    log("(b) errors", JSON.stringify(errs(f)));
+    const r = await judge(f);
+    log("(b) status", r.status, "raw", r.data?.headline?.result?.rawHouseCount, "eff", r.data?.headline?.result?.effectiveHouseCount, "type", r.data?.headline?.result?.surchargeType);
+    log("(b) excludedPresaleRights", JSON.stringify(r.data?.headline?.result?.excludedPresaleRights));
+    log("(b) rights", JSON.stringify(r.data?.rows?.rights));
+    const count = r.data?.headline?.narrative?.steps?.find((s: { id: string }) => s.id === "count");
+    log("(b) count step", JSON.stringify(count?.sentences));
+    expect(r.status).toBe(200);
+  });
+});
