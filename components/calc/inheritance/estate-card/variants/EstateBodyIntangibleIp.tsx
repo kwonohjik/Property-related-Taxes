@@ -144,7 +144,7 @@ export function EstateBodyIntangibleIp({ item, onUpdate, valuationDate }: Varian
 
         {/* ⑥ appraisal: 감정가액 */}
         {mode === "appraisal" && (
-          <FieldCard label="감정가액" unit="원" hint="2 이상 공신력 감정기관·전문가 감정 (규 §19④ 후단)">
+          <FieldCard label="감정가액" unit="원" hint="2 이상의 감정평가법인 또는 한국발명진흥회·기술평가기관·특허법인의 감정가액 (규 §19④ 후단 · 재산세과-731 · 서면-2020-상속증여-6107)">
             <CurrencyInput
               label="감정가액"
               hideLabel
