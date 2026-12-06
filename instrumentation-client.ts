@@ -1,3 +1,9 @@
+/**
+ * 브라우저 Sentry 초기화 — Next.js가 앱 화면이 동작하기 전에 자동 실행하는 파일(`instrumentation-client.ts`).
+ *
+ * 종전 이름 `sentry.client.config.ts`는 Turbopack 빌드가 읽지 않아 클라이언트 번들에 Sentry가 아예 빠져 있었다
+ * (2026-12 실측: Sentry 10.78·11.23 모두 DSN 설정 빌드에서 `.next/static` 내 DSN 0건).
+ */
 import * as Sentry from "@sentry/nextjs";
 
 // NEXT_PUBLIC_SENTRY_DSN 미설정 시 graceful skip
@@ -24,3 +30,6 @@ if (process.env.NEXT_PUBLIC_SENTRY_DSN) {
     debug: false,
   });
 }
+
+// App Router 화면 이동 추적 — Next.js가 이동 시작마다 호출한다(미초기화 시 Sentry 쪽에서 무시).
+export const onRouterTransitionStart = Sentry.captureRouterTransitionStart;

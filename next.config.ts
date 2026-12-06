@@ -15,7 +15,7 @@ async function buildConfig(): Promise<NextConfig> {
     return nextConfig;
   }
 
-  const { withSentryConfig } = await import("@sentry/nextjs");
+  const { withSentryConfig } = await import("@sentry/nextjs/config");
 
   return withSentryConfig(nextConfig, {
     // Sentry 조직·프로젝트 (환경변수로 주입)
@@ -29,9 +29,9 @@ async function buildConfig(): Promise<NextConfig> {
     // 터널 라우트 (광고 차단기 우회)
     tunnelRoute: "/monitoring",
 
-    // 트리쉐이킹: 사용하지 않는 Sentry 모듈 제거
-    disableLogger: true,
-    automaticVercelMonitors: false,
+    // 트리쉐이킹: Sentry SDK 디버그 로그 문장 제거 (v11에서 `disableLogger` 제거 → 이 옵션으로 이관)
+    bundleSizeOptimizations: { excludeDebugStatements: true },
+    // Vercel Cron 자동 모니터: v11은 `webpack.automaticVercelMonitors`로 옮겨졌고 기본값 false — 종전 `false`와 동일해 생략
   });
 }
 
