@@ -67,7 +67,8 @@ export function evaluateListedStockValue(
  */
 type ListedPremiumResolution = ReturnType<typeof resolveListedPremiumRate>;
 
-function resolveListedPremiumRate(
+/** item 수준 키만 읽는다 — 상장·간편(V1) 주식의 §60② 시가 할증(`stock-market-value-premium.ts`)도 같은 판정을 쓴다 */
+export function resolveListedPremiumRate(
   item: EstateItem,
   valuationDate?: Date | string,
 ): {

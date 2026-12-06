@@ -24,6 +24,7 @@ import { resolveAnnuityYears } from "@/lib/tax-engine/valuation-annuity-core";
 import { resolvePeriodicYears } from "@/lib/tax-engine/property-valuation-periodic";
 import { computeCollectiveInvestmentValue } from "@/lib/tax-engine/property-valuation-fund";
 import { resolveSavingsStatutoryValue } from "@/lib/tax-engine/property-valuation-deposit";
+import { resolveStockMarketValuePremium } from "@/lib/tax-engine/property-valuation/stock-market-value-premium";
 
 // Re-export so buildInput / buildGiftTaxInput callers use a single import source
 export { injectSavingsAccrualIfAuto, injectCryptoUnitPriceIfTimeseries };
@@ -36,7 +37,7 @@ export { injectSavingsAccrualIfAuto, injectCryptoUnitPriceIfTimeseries };
  *   - 부동산(land/building/apartment): evaluateEstateItem(item, valuationDate).valuatedAmount로 위임 →
  *     §61⑤ 임대료환산·미임대(공실) 특례·§66 담보채권 하한·부수토지(경로 B)·§60 우선순위까지 엔진과
  *     동일 반영. 종전 경량 추정은 이들을 누락해 사이드바·칩·미리보기가 결과 화면(엔진값)과 어긋났음(dual-truth 해소).
- *   - 주식(listed/unlisted): §60 명시 시가/감정/매매 우선, 없으면 computeStockValuation(item, valuationDate).
+ *   - 주식(listed/unlisted): §60 명시 시가/감정/매매 우선(최대주주면 §63③ 할증 — resolveStockMarketValuePremium), 없으면 computeStockValuation(item, valuationDate).
  *     evaluateAllEstateItems는 valuationDate 인자가 없어 V2 evaluationDate fallback이 소실되므로 위임 안 함.
  *   - deposit: leaseDeposit (evaluateRentalConversion은 leaseDeposit<=0 throw → 직접 처리로 회피).
  *   - cash·financial·기타: §60 명시값 우선 chain (엔진 evaluateCash/Financial=marketValue만과 실무 정합).
@@ -205,9 +206,9 @@ export function computeEffectiveValuation(
   }
   // 주식: §60 시가 우선 후 §63 보충평가(valuationDate fallback 보존)
   if (item.category === "listed_stock" || item.category === "unlisted_stock") {
-    if (item.marketValue && item.marketValue > 0) return item.marketValue;
-    if (item.appraisedValue && item.appraisedValue > 0) return item.appraisedValue;
-    if (item.similarSalesValue && item.similarSalesValue > 0) return item.similarSalesValue;
+    // §60② 시가 — 최대주주면 §63③ 할증까지(엔진 resolveEstateItemValue와 같은 헬퍼)
+    const stockMv = resolveStockMarketValuePremium(item, valuationDate);
+    if (stockMv) return stockMv.amount;
     return computeStockValuation(item, valuationDate);
   }
   // 지상권: 잔존연수 합성 후 엔진 위임 (§61③, single-source — dual-truth 아님)
