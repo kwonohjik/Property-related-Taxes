@@ -34,6 +34,10 @@ import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unl
 import { applyCapitalIncreaseShareValuation } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import {
+  computeCollectiveInvestmentValue,
+  isCollectiveInvestmentItem,
+} from "@/lib/tax-engine/property-valuation-fund";
 
 /**
  * 비상장주식 표시 모드 도출 — 단일 진실 헬퍼.
@@ -163,6 +167,9 @@ export function resolveEstateItemValue(
   /** 평가기준일(상속개시일·증여일) — 주식 보충평가(computeStockValuation)로 전달. U-18 */
   valuationDate?: string,
 ): number {
+  // 집합투자증권(상증령 §58③) — 엔진 evaluateFinancial과 같은 값. 예금 잔액 칸(marketValue)에
+  // 남은 값이 있어도 쓰지 않는다(종류를 바꾸기 전 입력).
+  if (isCollectiveInvestmentItem(item)) return computeCollectiveInvestmentValue(item);
   if (typeof item.marketValue === "number" && item.marketValue > 0) {
     return item.marketValue;
   }

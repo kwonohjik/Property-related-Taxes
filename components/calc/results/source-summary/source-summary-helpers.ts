@@ -38,6 +38,9 @@ export function resolveValuationLabel(item: EstateItem): string {
   //   상장 = 전후 2개월 종가 평균(시가 성격) / 비상장 = 순손익·순자산 보충평가.
   if (item.category === "listed_stock") return "시가";
   if (item.category === "unlisted_stock") return "보충적 평가";
+  if (item.category === "financial" && item.financialKind === "collective_investment") {
+    return VALUATION_METHOD_LABEL.collective_investment_statutory;
+  }
   // 부동산 등: 입력 금액에서 도출(§49②④) — market>appraised>similar>standard.
   return VALUATION_METHOD_LABEL[resolveValuationMethod(item)];
 }

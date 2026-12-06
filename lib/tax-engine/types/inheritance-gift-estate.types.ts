@@ -21,6 +21,7 @@ import type { CorporateNonBusinessAssets } from "./inheritance-corporate-non-bus
 import type { EstateLocationFields } from "./inheritance-asset-location.types";
 import type { EstateItemSavingsFields } from "./inheritance-gift-deposit.types";
 import type { EstateItemCryptoFields } from "./inheritance-gift-crypto.types";
+import type { EstateItemFundFields } from "./inheritance-gift-fund.types";
 import type { RateFraction } from "../data/gift-deemed-rates";
 // §155⑳ 거주주택 특례 입력은 양도세 계산기 자산과 같은 모양이다(E-1 잔여 C) — 타입만 가져온다.
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
@@ -38,7 +39,8 @@ export type ValuationMethod =
   | "acquisition_cost"       // 취득가액 (예외적 보충)
   | "book_value"             // 장부가액 (비상장주식 보충)
   | "deposit_statutory"      // 예금·저금·적금 §63④ 법정평가 (원금+미수이자−원천징수세액)
-  | "crypto_statutory";      // 가상자산 §60②1호 법정평가 (전·후 각 1개월 일평균가액의 평균액)
+  | "crypto_statutory"       // 가상자산 §60②1호 법정평가 (전·후 각 1개월 일평균가액의 평균액)
+  | "collective_investment_statutory"; // 집합투자증권 상증령 §58③ (기준가격 × 좌수)
 
 /** 평가 대상 자산 종류 */
 export type AssetCategory =
@@ -120,7 +122,7 @@ export interface ReceivableInstallment {
 }
 
 /** 재산 평가 입력 (단일 자산). 위치 필드 5종(좌표·주소·시·군·구 코드)은 EstateLocationFields mixin. 예금 §63④ 필드는 EstateItemSavingsFields mixin. */
-export interface EstateItem extends EstateLocationFields, EstateItemSavingsFields, EstateItemCryptoFields {
+export interface EstateItem extends EstateLocationFields, EstateItemSavingsFields, EstateItemCryptoFields, EstateItemFundFields {
   id: string;
   category: AssetCategory;
   name: string;
