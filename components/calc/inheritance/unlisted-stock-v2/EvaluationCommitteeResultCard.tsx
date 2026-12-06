@@ -14,6 +14,7 @@
 
 import { useMemo } from "react";
 import { EvaluationCommitteeRangeIndicator } from "./EvaluationCommitteeRangeIndicator";
+import { SimilarListedComparisonResultTable } from "./SimilarListedComparisonResultTable";
 import {
   METHOD_LABEL,
   type EvaluationCommitteeResult,
@@ -106,6 +107,8 @@ export function EvaluationCommitteeResultCard({
           </p>
         </div>
       </div>
+
+      {result.similarListed && <SimilarListedComparisonResultTable result={result.similarListed} />}
 
       <EvaluationCommitteeRangeIndicator
         supplementary={result.supplementary}

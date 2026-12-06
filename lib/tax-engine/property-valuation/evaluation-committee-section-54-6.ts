@@ -15,6 +15,10 @@
  */
 
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import type {
+  SimilarListedComparisonInput,
+  SimilarListedComparisonResult,
+} from "./similar-listed-comparison";
 
 // ─────────────────────────────────────────────────────────────────
 // 공개 타입
@@ -41,6 +45,11 @@ export interface EvaluationCommitteeInput {
   methodNotes?: string;
   /** 평가기관·기관명 (선택 — 신용평가전문기관 의뢰 시 §49의2⑨ 안내) */
   evaluatorOrganization?: string;
+  /**
+   * 유사상장법인 주가 비교평가액 계산기 (method="clm"일 때만 사용 — `isSimilarListedActive`).
+   * 켜져 있으면 신청 평가액은 이 계산 결과(비교평가액)로 대체되고 `taxpayerPerShareValuation`은 쓰지 않는다.
+   */
+  similarListed?: SimilarListedComparisonInput;
 }
 
 /** §54⑥ 경고 사유 */
@@ -64,6 +73,15 @@ export interface EvaluationCommitteeResult {
   deviationPct: number;
   /** 적용된 평가방법 enum */
   method: EvaluationCommitteeMethod;
+  /** 범위 판정에 쓴 신청 평가액 (계산기 ON이면 비교평가액, 아니면 입력값) */
+  taxpayerPerShareValuation: number;
+  /** 유사상장법인 비교평가 계산 결과 (계산기 ON일 때만) — 최대주주 할증 echo 포함 */
+  similarListed?: SimilarListedComparisonResult & {
+    /** §63③ 할증률 (최대주주 아니거나 배제면 0) */
+    premiumRate: number;
+    /** 최대주주 할증평가액 (최대주주가 아니면 undefined) — 별지 제4호 서식 「최대주주 할증평가액」 */
+    premiumPerShare?: number;
+  };
   warnings: Array<{ reason: EvaluationCommitteeWarningReason; message: string }>;
   /** 법령 인용 근거 */
   appliedLegalBasis: string;
@@ -167,6 +185,7 @@ export function applyEvaluationCommittee(
     upper,
     deviationPct,
     method: input.method,
+    taxpayerPerShareValuation: input.taxpayerPerShareValuation,
     warnings,
     appliedLegalBasis: "상증령 §54⑥ + §49의2 (상증법 §67·§68 신고기한 종속)",
   };

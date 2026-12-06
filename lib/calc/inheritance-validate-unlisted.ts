@@ -3,6 +3,8 @@
  * Zod 스키마(unlistedStockValuationV2Schema)와 동일 규칙 유지.
  */
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { isSimilarListedActive } from "@/lib/tax-engine/property-valuation/similar-listed-comparison";
+import { similarListedInputError } from "@/lib/tax-engine/property-valuation/similar-listed-comparison";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
@@ -398,7 +400,11 @@ export function validateUnlistedStockV2(
    */
   const ec = v2.evaluationCommittee;
   if (ec) {
-    if (!(ec.taxpayerPerShareValuation > 0)) {
+    if (isSimilarListedActive(ec)) {
+      // 유사상장법인 비교평가 계산기 ON — 신청 평가액은 계산 결과로 대체 (⑫와 같은 함수·문구)
+      const err = similarListedInputError(ec.similarListed);
+      if (err) return `비상장주식 "${item.name}" — ${err}`;
+    } else if (!(ec.taxpayerPerShareValuation > 0)) {
       return `비상장주식 "${item.name}" — 평가심의위 신청 평가액(1주당)을 입력하세요. (상증령 §49의2⑤)`;
     }
     if (ec.method === "other" && (!ec.methodNotes || ec.methodNotes.trim() === "")) {

@@ -66,7 +66,7 @@ describe("[PR-K-3] EvaluationCommitteeToggle", () => {
     render(<EvaluationCommitteeToggle value={undefined} onChange={onChange} />);
     // ToggleCard 의 Switch — checkbox role 또는 switch role
     const toggle =
-      screen.queryByRole("switch") ??
+      screen.queryAllByRole("switch")[0] ??
       screen.queryAllByRole("checkbox")[0] ??
       screen.queryAllByRole("button")[0];
     expect(toggle).toBeTruthy();
@@ -90,7 +90,7 @@ describe("[PR-K-3] EvaluationCommitteeToggle", () => {
     render(<EvaluationCommitteeToggle value={withData} onChange={onChange} />);
 
     const toggle =
-      screen.queryByRole("switch") ??
+      screen.queryAllByRole("switch")[0] ??
       screen.queryAllByRole("checkbox")[0] ??
       screen.queryAllByRole("button")[0];
     if (toggle) fireEvent.click(toggle);
@@ -128,7 +128,7 @@ describe("[PR-K-3] EvaluationCommitteeToggle", () => {
     const onChange = vi.fn();
     render(<EvaluationCommitteeToggle value={DEFAULT_ON} onChange={onChange} />);
     const toggle =
-      screen.queryByRole("switch") ??
+      screen.queryAllByRole("switch")[0] ??
       screen.queryAllByRole("checkbox")[0] ??
       screen.queryAllByRole("button")[0];
     if (toggle) fireEvent.click(toggle);

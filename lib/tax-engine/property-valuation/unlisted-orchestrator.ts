@@ -55,6 +55,7 @@ import { evaluateOtherUnlistedHoldings } from "./other-unlisted-holdings";
 import { evaluateCrossHoldingReflection } from "./cross-holding-equations";
 import { selectCrossHoldingInjectionTargets } from "./cross-holding-equations";
 import { applyEvaluationCommittee } from "./evaluation-committee-section-54-6";
+import { calcSimilarListedComparison, isSimilarListedActive } from "./similar-listed-comparison";
 import {
   applyEstimatedProfit,
   ESTIMATED_PROFIT_REASON_LABEL,
@@ -508,7 +509,8 @@ export function evaluateUnlistedStockV2(
   }
 
   // STEP 8: ⑦·⑧·⑨ 할증평가 (§63③ — override된 finalPerShareValue 기준)
-  const premium = calcMaxShareholderPremium({
+  // 할증 인자는 한 객체로 — 유사상장법인 비교평가액 할증(§54⑥ 블록)도 같은 인자를 쓴다(인자 추가 시 자동 추종).
+  const premiumArgs = {
     finalPerShareValue,
     isMaxShareholder: input.isMaxShareholder,
     companySize: input.companySize,
@@ -517,7 +519,8 @@ export function evaluateUnlistedStockV2(
     section53_8_2: input.section53_8_2,
     valuationDate: toOptionalDate(input.evaluationDate),
     isMaxShareholderOver50: input.isMaxShareholderOver50,
-  });
+  };
+  const premium = calcMaxShareholderPremium(premiumArgs);
 
   if (premium.exclusionReason) {
     appliedRules.push(`§53⑧ ${premium.exclusionReason} — 할증 배제`);
@@ -602,12 +605,38 @@ export function evaluateUnlistedStockV2(
   // PR-K (§54⑥): 평가심의위원회 신청 옵션 (70~130% 4방법) — 참고용 메타, 본 결과 무변경
   let evaluationCommitteeApplied: UnlistedStockValuationResult["evaluationCommitteeApplied"];
   if (input.evaluationCommittee) {
+    const ec = input.evaluationCommittee;
+    // 유사상장법인 비교평가 계산기 ON — 신청 평가액 = 비교평가액 (운영규정 §21).
+    //   80% 하한 기준 = 영 §54② 1주당 순자산가치(④) · 가중치 2:3 = §54① 부동산과다보유법인과 같은 정의(소법 §94①4호다목).
+    //   최대주주 할증은 본 평가와 같은 §63③ 함수로 — 별지 제4호 서식 「최대주주 할증평가액」.
+    const clm = isSimilarListedActive(ec)
+      ? calcSimilarListedComparison(ec.similarListed, {
+          isRealEstateHeavy: input.isRealEstateHeavy,
+          netAssetValuePerShare: netAssetPerShare,
+        })
+      : undefined;
+    const clmPremium =
+      clm && input.isMaxShareholder
+        ? calcMaxShareholderPremium({ ...premiumArgs, finalPerShareValue: clm.comparisonValue })
+        : undefined;
     // C3: §54⑥ 70~130% 범위 기준은 §54 보충적평가 — §63② override값(finalPerShareValue)이 아닌
     //     override 전 supplementaryPerShareValue 전달 (범위 무오염).
     evaluationCommitteeApplied = applyEvaluationCommittee(
-      input.evaluationCommittee,
+      clm ? { ...ec, taxpayerPerShareValuation: clm.comparisonValue } : ec,
       supplementaryPerShareValue,
     );
+    if (clm) {
+      evaluationCommitteeApplied.similarListed = {
+        ...clm,
+        premiumRate: clmPremium?.premiumRate ?? 0,
+        premiumPerShare: clmPremium?.premiumPerShare,
+      };
+      if (input.netAssetOnlyReason === "lt3y" || input.netAssetOnlyReason === "real_estate_80") {
+        warnings.push(
+          `[평가심의위] 순자산 단독 평가 사유(${input.netAssetOnlyReason === "lt3y" ? "사업개시 3년 미만·휴·폐업" : "부동산 80% 이상"})가 있습니다 — 유사상장법인 비교평가 신청요건(평가심의위원회 운영규정 §18①2호·5호)을 확인하세요.`,
+        );
+      }
+    }
     appliedRules.push("상증령 §54⑥ + §49의2 (평가심의위원회 신청 옵션)");
     for (const w of evaluationCommitteeApplied.warnings) {
       warnings.push(`[평가심의위] ${w.message}`);

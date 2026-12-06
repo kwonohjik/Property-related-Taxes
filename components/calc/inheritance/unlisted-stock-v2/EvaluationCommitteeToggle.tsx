@@ -34,6 +34,9 @@ import {
   type EvaluationCommitteeMethod,
 } from "@/lib/tax-engine/property-valuation/evaluation-committee-section-54-6";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { SimilarListedComparisonFields } from "./SimilarListedComparisonFields";
+import { hasSimilarListedData } from "./SimilarListedComparisonFields";
+import { isSimilarListedActive } from "@/lib/tax-engine/property-valuation/similar-listed-comparison";
 
 const DEFAULT_INPUT: EvaluationCommitteeInput = {
   method: "clm",
@@ -63,7 +66,8 @@ export function EvaluationCommitteeToggle({ value, onChange, sectionNum = 8 }: E
       const hasData =
         (value?.taxpayerPerShareValuation ?? 0) > 0 ||
         !!(value?.methodNotes && value.methodNotes.trim()) ||
-        !!(value?.evaluatorOrganization && value.evaluatorOrganization.trim());
+        !!(value?.evaluatorOrganization && value.evaluatorOrganization.trim()) ||
+        (value?.similarListed !== undefined && hasSimilarListedData(value.similarListed));
       if (hasData) {
         setDiscardOpen(true);
       } else {
@@ -133,7 +137,7 @@ export function EvaluationCommitteeToggle({ value, onChange, sectionNum = 8 }: E
                   value: "clm",
                   label: METHOD_LABEL.clm,
                   description:
-                    "동종 상장법인 PER·PBR·EV/EBITDA 등 시장배수 비교 (Comparable Listed Method)",
+                    "유사상장법인 주가에 1주당 경상이익·순자산가액 비율을 곱해 비교 (평가심의위원회 운영규정 §21)",
                 },
                 {
                   value: "dcf",
@@ -155,18 +159,31 @@ export function EvaluationCommitteeToggle({ value, onChange, sectionNum = 8 }: E
               ]}
             />
 
-            <FieldCard
-              label="신청 평가액 (1주당)"
-              hint="평가심의위에 신청하는 1주당 평가가액 (원). 보충적 평가가액의 70~130% 범위 내."
-            >
-              <CurrencyInput
-                label="신청 평가액"
-                hideLabel
-                value={String(value.taxpayerPerShareValuation || "")}
-                onChange={handleTaxpayerChange}
-                hideUnit
+            {value.method === "clm" && (
+              <SimilarListedComparisonFields
+                value={value.similarListed}
+                onChange={(next) => onChange({ ...value, similarListed: next })}
               />
-            </FieldCard>
+            )}
+
+            {isSimilarListedActive(value) ? (
+              <p className="text-caption text-emerald-800 dark:text-emerald-200" data-testid="evaluation-committee-clm-applied-note">
+                신청 평가액(1주당)은 위 계산기의 유사상장법인 주가 비교평가액으로 적용됩니다.
+              </p>
+            ) : (
+              <FieldCard
+                label="신청 평가액 (1주당)"
+                hint="평가심의위에 신청하는 1주당 평가가액 (원). 보충적 평가가액의 70~130% 범위 내."
+              >
+                <CurrencyInput
+                  label="신청 평가액"
+                  hideLabel
+                  value={String(value.taxpayerPerShareValuation || "")}
+                  onChange={handleTaxpayerChange}
+                  hideUnit
+                />
+              </FieldCard>
+            )}
 
             {value.method === "other" && (
               <FieldCard
