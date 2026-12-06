@@ -1,0 +1,44 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:3927) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (1) 결과뷰 — 넘기기 안내 문구 존재 여부 > 공동명의 토글 OFF · 소재지 없음 · 강남 2주택 2021-06-01
+[P1] surcharge ⑧ errors: []
+
+stdout | __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (1) 결과뷰 — 넘기기 안내 문구 존재 여부 > 공동명의 토글 OFF · 소재지 없음 · 강남 2주택 2021-06-01
+[P1] status 200 headline multi_house_2 suspended false
+[P1] CTA text: 이 사실로 양도세 계산
+[P1] presence: {"shareNote":false,"word_공유지분율":false,"remainingLine":false,"remainingItems":["소재지","취득가액"],"remainingItem_취득가액_anywhere":false,"scopeHint":false,"demolishedNote":false,"oneHouseTestids":0,"simulationNote":false}
+[P1] tail text: 배제 — 해당 없음검토한 중과 배제 사유 중 해당하는 것이 없습니다.⑤ 결론 — 2주택 중과(기본세율 +20%p)(여기서 결론)2주택 중과(기본세율 +20%p)를 적용합니다.소득세법 §104 ⑦ ↗4세율 영향중과 유형2주택 중과세율기본세율 + 20%p장기보유특별공제적용하지 않습니다(소득세법 §95② — 중과 대상 주택)51세대1주택 비과세 (요약)과세 — 현재 입력으로는 비과세 요건을 충족하지 않습니다.비과세 판정의 주택 수와 중과 판정의 주택 수는 세는 기준이 다릅니다.비과세 판정에서 자세히 보기 →인쇄이 사실로 양도세 계산⚠️ 면책 고지본 판정 결과는 참고용이며 법적 효력이 없습니다. 세법 해석 및 개별 사안의 사실관계에 따라 판정이 달라질 수 있습니다. 정확한 판단은 세무 전문가와 상담하시기 바랍니다.
+
+stdout | __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (2) 넘기기 patch — 지분 100% · 멸실 미전달 · 두 메뉴 patch 차이 > toTransferFormPatch(menu=surcharge) vs one_house
+[P2] patch asset share: {"n":"100","d":"100","third":""}
+[P2] patch has demolished keys: false false
+[P2] keys differing between surcharge/one_house patch: ["sourceJudgmentMenu"]
+
+stdout | __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (3) 멸실 특약 — 중과 결과 단계 경고 배너(오케스트레이터 292-296과 같은 입력) > 계약 2026-01-01 · 양도 2026-06-01 · 토글 ON
+[P3] surcharge warnings: ["잔금 전 멸실 특약은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 양도 대상이 주택으로 다시 판정되니, 계산기에서는 양도 대상을 「단순토지」로 입력해 세액을 확인하세요."]
+[P3] surcharge errors: []
+[P3] banner contains demolished handoff note: true
+
+stdout | __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (4) 계산기 도착 — ⑧이 막는 칸 · 지분 100% 세액 차이 (중과 메뉴 넘기기 patch) > 미입력 상태 ⑧ 이슈 · 채운 뒤 100% vs 50%+타인 소유
+[P4] raw handoff ⑧ issues: ["0:addressJibun:자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."]
+
+stdout | __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (4) 계산기 도착 — ⑧이 막는 칸 · 지분 100% 세액 차이 (중과 메뉴 넘기기 patch) > 미입력 상태 ⑧ 이슈 · 채운 뒤 100% vs 50%+타인 소유
+[P4] 100%: {"status":200,"issues":[],"totalTax":436755000,"calculatedTax":397050000}
+
+stdout | __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (4) 계산기 도착 — ⑧이 막는 칸 · 지분 100% 세액 차이 (중과 메뉴 넘기기 patch) > 미입력 상태 ⑧ 이슈 · 채운 뒤 100% vs 50%+타인 소유
+[P4] 50%+third: {"status":200,"issues":[],"totalTax":201410000,"calculatedTax":183100000}
+[P4] surcharge in 100% result: "multi_house_2"
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (1) 결과뷰 — 넘기기 안내 문구 존재 여부 > 공동명의 토글 OFF · 소재지 없음 · 강남 2주택 2021-06-01 82ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (2) 넘기기 patch — 지분 100% · 멸실 미전달 · 두 메뉴 patch 차이 > toTransferFormPatch(menu=surcharge) vs one_house 2ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (3) 멸실 특약 — 중과 결과 단계 경고 배너(오케스트레이터 292-296과 같은 입력) > 계약 2026-01-01 · 양도 2026-06-01 · 토글 ON 2ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C30-01.probe.test.tsx > vA-C30 (4) 계산기 도착 — ⑧이 막는 칸 · 지분 100% 세액 차이 (중과 메뉴 넘기기 patch) > 미입력 상태 ⑧ 이슈 · 채운 뒤 100% vs 50%+타인 소유 26ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  15:52:31
+   Duration  5.70s (transform 3.45s, setup 62ms, import 4.94s, tests 112ms, environment 462ms)
+

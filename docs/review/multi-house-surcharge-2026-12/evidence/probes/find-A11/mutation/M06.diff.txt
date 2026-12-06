@@ -1,0 +1,15 @@
+ lib/calc/multi-house-surcharge-api.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/lib/calc/multi-house-surcharge-api.ts b/lib/calc/multi-house-surcharge-api.ts
+index 402ea6520..ddab93364 100644
+--- a/lib/calc/multi-house-surcharge-api.ts
++++ b/lib/calc/multi-house-surcharge-api.ts
+@@ -41,7 +41,7 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
+     property: {
+       ...base,
+       ...(houses ? { houses, sellingHouseId: "selling" } : {}),
+-      ...(gracePeriodInScope(withDerivedHouseCount(form)) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),
++      ...({}),
+     },
+     ...(sellingRightValue ? { sellingRightValue } : {}),
+   };

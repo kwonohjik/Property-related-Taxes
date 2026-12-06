@@ -1,0 +1,61 @@
+HEAD 3a1b20888 · route POST /api/calc/multi-house-surcharge-judgment · 양도일 2021-06-01 · 양도 주택 평택 포승읍(4122025621) 기준시가 2억
+##### S1 2주택(포승 2억 양도 + 과천 5억 + 강남 5억)
+ ⑧ validateAllSurchargeSteps: []
+ decisionStage: self_low_price | effectiveHouseCount: 2 | surchargeType: none
+ engine exclusionReasons: [{"type": "low_price_local_house", "detail": "양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의10①1호)"}]
+  step regulated decisive= False verdict= 조정대상지역 basis= ["2020-06-19 고시 — 경기도 평택시 지정"]
+     - 양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria decisive= True verdict= 가액기준 — 기준시가 이하 basis= ["소득세법 시행령 §167의3①1호"]
+     - 소재지가 읍·면 지역이라 가액기준이 적용됩니다.
+     - 양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다.
+  step count decisive= False verdict= 2 basis= ["소득세법 시행령 §167의3"]
+     - 세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+     * {"houseId": "selling", "text": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}
+  step conclusion decisive= False verdict= 중과 없음 basis= []
+     - 다주택 중과를 적용하지 않습니다.
+ checks: [] | notices: []
+##### S2 3주택(포승 2억 양도 + 과천·강남·서초 5억)
+ ⑧ validateAllSurchargeSteps: []
+ decisionStage: self_low_price | effectiveHouseCount: 3 | surchargeType: none
+ engine exclusionReasons: [{"type": "low_price_local_house", "detail": "양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의3①1호)"}]
+  step regulated decisive= False verdict= 조정대상지역 basis= ["2020-06-19 고시 — 경기도 평택시 지정"]
+     - 양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria decisive= True verdict= 가액기준 — 기준시가 이하 basis= ["소득세법 시행령 §167의3①1호"]
+     - 소재지가 읍·면 지역이라 가액기준이 적용됩니다.
+     - 양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다.
+  step count decisive= False verdict= 3 basis= ["소득세법 시행령 §167의3"]
+     - 세대가 보유한 주택·조합원입주권·분양권 4개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다.
+     * {"houseId": "selling", "text": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}
+  step conclusion decisive= False verdict= 중과 없음 basis= []
+     - 다주택 중과를 적용하지 않습니다.
+ checks: [] | notices: []
+##### S3 주택+권리 각1(포승 2억 양도 + 과천 5억 + 광명 입주권)
+ ⑧ validateAllSurchargeSteps: []
+ decisionStage: self_low_price | effectiveHouseCount: 2 | surchargeType: none
+ engine exclusionReasons: [{"type": "low_price_local_house", "detail": "양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의11①3호·②)"}]
+  step regulated decisive= False verdict= 조정대상지역 basis= ["2020-06-19 고시 — 경기도 평택시 지정"]
+     - 양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria decisive= True verdict= 가액기준 — 기준시가 이하 basis= ["소득세법 시행령 §167의3①1호"]
+     - 소재지가 읍·면 지역이라 가액기준이 적용됩니다.
+     - 양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다.
+  step count decisive= False verdict= 2 basis= ["소득세법 시행령 §167의3"]
+     - 세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.
+     * {"houseId": "selling", "text": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}
+  step conclusion decisive= False verdict= 중과 없음 basis= []
+     - 다주택 중과를 적용하지 않습니다.
+ checks: [] | notices: []
+##### S4 주택+권리 합3(포승 2억 양도 + 과천·강남 5억 + 광명 입주권)
+ ⑧ validateAllSurchargeSteps: []
+ decisionStage: self_low_price | effectiveHouseCount: 3 | surchargeType: none
+ engine exclusionReasons: [{"type": "low_price_local_house", "detail": "양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의4③1호·②1호)"}]
+  step regulated decisive= False verdict= 조정대상지역 basis= ["2020-06-19 고시 — 경기도 평택시 지정"]
+     - 양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다.
+  step criteria decisive= True verdict= 가액기준 — 기준시가 이하 basis= ["소득세법 시행령 §167의3①1호"]
+     - 소재지가 읍·면 지역이라 가액기준이 적용됩니다.
+     - 양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다.
+  step count decisive= False verdict= 3 basis= ["소득세법 시행령 §167의3"]
+     - 세대가 보유한 주택·조합원입주권·분양권 4개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다.
+     * {"houseId": "selling", "text": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}
+  step conclusion decisive= False verdict= 중과 없음 basis= []
+     - 다주택 중과를 적용하지 않습니다.
+ checks: [] | notices: []

@@ -1,0 +1,17 @@
+OBS3 result non-null: true scope.supported: false error: null
+OBS3 to-simulation button present: true
+OBS3 step: 4
+OBS3 unsupported text: 5세부담 시뮬레이션판정 범위 밖이라 중과 여부에 따른 세액을 비교하지 않습니다 — ④ 판정 결과에서 사유를 확인하세요.
+OBS3 CTA present: false
+OBS3 direct route 2018-03-31 status: 200 scope.supported: false scope.reason: {"supported":false,"reason":"before_2018_04_01"} simulation.status: (없음)
+OBS3 direct route 2021-06-01 status: 200 scope.supported: true scope.reason: {"supported":true} simulation.status: computed
+OBS1 conclusion: 3주택 이상 중과 — 한시 유예
+OBS1 rate-line: 기본세율 — 한시 유예
+OBS1 suspension: 가목 — 2022.5.10.~2026.5.9. 양도 · 보유 2년 이상
+OBS2 before: step 3 result null? false
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C68-01.probe.test.tsx > vB-C68 > (3) 2018-03-31 양도: 결과 non-null · scope 범위 밖 · ⑤ 버튼 노출 → ⑤ 안내 · CTA 없음 132ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C68-01.probe.test.tsx > vB-C68 > (1) 2024-06-01 양도 3주택: 세율 줄 문구 52ms
+OBS2 confirm button found: true
+OBS2 after: step 0 result null? true push: [["/"]]
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C68-01.probe.test.tsx > vB-C68 > (2) 결과 화면 홈 버튼 → 확인 → 결과 비움 · 1단계 240ms
+      Tests  3 passed (3)

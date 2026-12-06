@@ -1,0 +1,62 @@
+
+===== C 3주택 2026-06-01 =====
+⑧ 오류 0건 []
+status 200 
+headline type=multi_house_3plus applicable=true stmtExcl=undefined count=3
+rateImpact {"surchargeType":"multi_house_3plus","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.3,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+row selling basis=headline type=multi_house_3plus applicable=true suspended=false stmtExcl=undefined stage=surcharged regulated=true sensitivity=[] label⑤="3주택 이상 중과"
+row crisis basis=simplified type=multi_house_3plus applicable=false suspended=false stmtExcl=true stage=surcharged regulated=true sensitivity=[] label⑤="3주택 이상 중과 (간이)"
+row normal basis=simplified type=multi_house_3plus applicable=true suspended=false stmtExcl=undefined stage=surcharged regulated=true sensitivity=["S1","S3"] label⑤="3주택 이상 중과 (간이)"
+-- 반사실 crisis
+   기준: type=multi_house_3plus applicable=false → isSurchargeCase=true isRateSurchargeApplied=false
+   S1: type=none applicable=false reasons=["temporary_two_house"] → isSurchargeCase=false
+   S2: type=multi_house_3plus applicable=false reasons=[] → isSurchargeCase=true
+   surchargeRowSensitivity 직접 호출: []
+-- 반사실 normal
+   기준: type=multi_house_3plus applicable=true → isSurchargeCase=true isRateSurchargeApplied=true
+   S1: type=none applicable=false reasons=["temporary_two_house"] → isSurchargeCase=false
+   S2: type=multi_house_3plus applicable=true reasons=[] → isSurchargeCase=true
+   surchargeRowSensitivity 직접 호출: ["S1","S3"]
+
+===== C2 2주택 2026-06-01 =====
+⑧ 오류 0건 []
+status 200 
+headline type=multi_house_2 applicable=true stmtExcl=undefined count=2
+rateImpact {"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+row selling basis=headline type=multi_house_2 applicable=true suspended=false stmtExcl=undefined stage=surcharged regulated=true sensitivity=[] label⑤="2주택 중과"
+row crisis basis=simplified type=multi_house_2 applicable=false suspended=false stmtExcl=true stage=surcharged regulated=true sensitivity=[] label⑤="2주택 중과 (간이)"
+-- 반사실 crisis
+   기준: type=multi_house_2 applicable=false → isSurchargeCase=true isRateSurchargeApplied=false
+   S1: type=none applicable=false reasons=["temporary_two_house"] → isSurchargeCase=false
+   S2: type=none applicable=false reasons=["unavoidable_outside_capital"] → isSurchargeCase=false
+   surchargeRowSensitivity 직접 호출: []
+
+===== C3 2주택 2021-06-01 =====
+⑧ 오류 0건 []
+status 200 
+headline type=multi_house_2 applicable=true stmtExcl=undefined count=2
+rateImpact {"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+row selling basis=headline type=multi_house_2 applicable=true suspended=false stmtExcl=undefined stage=surcharged regulated=true sensitivity=[] label⑤="2주택 중과"
+row crisis basis=simplified type=multi_house_2 applicable=false suspended=false stmtExcl=true stage=surcharged regulated=true sensitivity=[] label⑤="2주택 중과 (간이)"
+-- 반사실 crisis
+   기준: type=multi_house_2 applicable=false → isSurchargeCase=true isRateSurchargeApplied=false
+   S1: type=multi_house_2 applicable=false reasons=[] → isSurchargeCase=true
+   S2: type=none applicable=false reasons=["unavoidable_outside_capital"] → isSurchargeCase=false
+   surchargeRowSensitivity 직접 호출: []
+
+===== C4 위기 취득 주택이 양도 예정(정밀) =====
+⑧ 오류 1건 ["houses.0.acquisitionOrigin: 보유 주택 1: 일시적 2주택의 신규 주택으로 판정된 주택입니다 — 이 주택을 어떻게 취득했는지(일반 취득·분양권·조합원입주권·재건축 등) 선택하세요. 모르면 「모름」을 고르세요."]
+status 200 
+headline type=multi_house_2 applicable=false stmtExcl=true count=2
+rateImpact {"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":true}
+row selling basis=headline type=multi_house_2 applicable=false suspended=false stmtExcl=true stage=surcharged regulated=true sensitivity=[] label⑤="2주택 중과"
+row other basis=simplified type=multi_house_2 applicable=true suspended=false stmtExcl=undefined stage=surcharged regulated=true sensitivity=["S1","S2","S3"] label⑤="2주택 중과 (간이)"
+
+===== probe 02 렌더 (SurchargeHouseTable) =====
+C ⑤[selling] = "3주택 이상 중과"
+C ⑤[crisis] = "3주택 이상 중과 (간이)이 주택을 양도 예정 주택으로 바꿔 판정"
+C ⑤[normal] = "3주택 이상 중과 (간이)확인 필요 — 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요확인 필요 — 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요이 주택을 양도 예정 주택으로 바꿔 판정"
+C 표 전체에 「세율」 포함=false · 「기본세율」 포함=false · 「2009」 포함=false · 「장기보유」 포함=false
+C2 ⑤[selling] = "2주택 중과"
+C2 ⑤[crisis] = "2주택 중과 (간이)이 주택을 양도 예정 주택으로 바꿔 판정"
+C2 표 전체에 「세율」 포함=false · 「기본세율」 포함=false · 「2009」 포함=false · 「장기보유」 포함=false

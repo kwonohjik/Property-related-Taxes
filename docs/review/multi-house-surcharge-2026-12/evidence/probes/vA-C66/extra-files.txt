@@ -1,0 +1,1 @@
+__tests__/calc/judgment-menu-regulated-address.anchor.test.ts __tests__/calc/judgment-menu-regulated-address.ui.test.tsx __tests__/calc/right-sale-hidden-facts-pr19.anchor.test.tsx __tests__/calc/roster-fallback-reach.ui.test.tsx

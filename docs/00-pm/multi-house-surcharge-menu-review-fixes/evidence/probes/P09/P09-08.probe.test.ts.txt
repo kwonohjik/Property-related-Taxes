@@ -1,0 +1,12 @@
+import { it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { resolveShortTermRate } from "@/lib/tax-engine/data/short-term-rate-history";
+it("P09-08", () => {
+  const rows: unknown[] = [];
+  for (const d of ["2018-04-01", "2019-06-01", "2021-05-31", "2021-06-01", "2023-06-01"])
+    for (const m of [5, 11, 12, 17, 23, 24]) {
+      const r = resolveShortTermRate(new Date(d), m, "housing_or_right", {});
+      rows.push({ d, m, rate: r?.rate ?? null, clause: r?.clause ?? null });
+    }
+  writeFileSync("evidence/probes/P09/P09-08.obs.json", rows.map((r) => JSON.stringify(r)).join("\n"));
+});

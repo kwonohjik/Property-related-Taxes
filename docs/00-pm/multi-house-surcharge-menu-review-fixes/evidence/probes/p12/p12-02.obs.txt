@@ -1,0 +1,7 @@
+now=2026-12-06T03:00:00Z transferDate=2027-01-15 → status=200 judgmentBaseDate=2026-12-06 notices=["양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다"]
+now=2026-12-06T03:00:00Z transferDate=2026-12-06 → status=200 judgmentBaseDate=2026-12-06 notices=[]
+now=2026-12-06T03:00:00Z transferDate=2026-12-05 → status=200 judgmentBaseDate=2026-12-06 notices=[]
+now=2026-12-06T03:00:00Z transferDate=2026-12-07 → status=200 judgmentBaseDate=2026-12-06 notices=["양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다"]
+now=2026-12-05T15:30:00Z transferDate=2026-12-06 → status=200 judgmentBaseDate=2026-12-06 notices=[]
+now=2026-12-05T15:30:00Z transferDate=2026-12-07 → status=200 judgmentBaseDate=2026-12-06 notices=["양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다"]
+now=2026-12-05T14:59:00Z transferDate=2026-12-06 → status=200 judgmentBaseDate=2026-12-05 notices=["양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다"]

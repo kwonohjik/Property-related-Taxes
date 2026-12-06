@@ -1,0 +1,12 @@
+import sys, pathlib
+# usage: mutate.py <file> <old_file> <new_file>
+f = pathlib.Path(sys.argv[1])
+old = pathlib.Path(sys.argv[2]).read_text()
+new = pathlib.Path(sys.argv[3]).read_text()
+src = f.read_text()
+n = src.count(old)
+if n != 1:
+    print(f"MUTATION-APPLY-FAIL count={n}", file=sys.stderr)
+    sys.exit(2)
+f.write_text(src.replace(old, new))
+print("applied")

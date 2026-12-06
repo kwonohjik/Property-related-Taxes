@@ -1,0 +1,8 @@
+[A] ⑧ pre []
+[A] pre {"count":2,"type":"none","stage":"excluded","reasons":["special_act_house_exclusion"],"excl":[],"rate":{"applied":false,"addon":null,"lthdEx":false,"statEx":false}} ["selling:none/headline/special_act_house_exclusion","h2:multi_house_2/simplified/"]
+[A] post-now cleared ["조세특례제한법 주택 수 제외 선언","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"] selling se null ⑧ []
+[A] post-now {"count":2,"type":"multi_house_2","stage":"surcharged","reasons":[],"excl":[],"rate":{"applied":true,"addon":0.2,"lthdEx":true,"statEx":false}}
+[A] post-if-5ho-toggle {"count":2,"type":"none","stage":"excluded","reasons":["tax_special_exemption"],"excl":[],"rate":{"applied":false,"addon":null,"lthdEx":false,"statEx":false}}
+[B] pre {"count":2,"type":"multi_house_2","stage":"surcharged","reasons":[],"excl":["h2:spouse_marriage_subtraction"],"rate":{"applied":true,"addon":0.2,"lthdEx":true,"statEx":false}}
+[B] post rows [{"id":"h1","own":false,"acq":"2015-01-01"},{"id":"h2","mo":"counterpart_side","sp":"yes","own":true,"acq":"2015-01-01"}] ⑧ ["houses.0.mergeOrigin"]
+[B] old-selling-row answered seller_side ⑧ [] {"count":2,"type":"multi_house_2","stage":"surcharged","reasons":[],"excl":["h2:spouse_marriage_subtraction"],"rate":{"applied":true,"addon":0.2,"lthdEx":true,"statEx":false}}

@@ -1,0 +1,180 @@
+### S1
+{
+ "status": 200,
+ "headline": [
+  1,
+  "none",
+  "one_house_or_less"
+ ],
+ "warnings": [],
+ "notices": [],
+ "checks": [],
+ "steps": [
+  {
+   "id": "regulated",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2020-08-03) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ],
+   "basis": [
+    "2017-08-03 고시 — 서울특별시 강남구 지정"
+   ]
+  },
+  {
+   "id": "criteria",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의3①1호"
+   ]
+  },
+  {
+   "id": "count",
+   "verdict": "1 — 1 이하",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 1개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+    "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ]
+  },
+  {
+   "id": "conclusion",
+   "verdict": "중과 없음",
+   "sentences": [
+    "다주택 중과를 적용하지 않습니다."
+   ],
+   "basis": []
+  }
+ ],
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 400000000,
+   "longTermHoldingRate": 0.4,
+   "basicDeduction": 2500000,
+   "taxBase": 237500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 70850000,
+   "reductionAmount": 0,
+   "localIncomeTax": 7085000,
+   "totalTax": 77935000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 400000000,
+   "longTermHoldingRate": 0.4,
+   "basicDeduction": 2500000,
+   "taxBase": 237500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 70850000,
+   "reductionAmount": 0,
+   "localIncomeTax": 7085000,
+   "totalTax": 77935000
+  },
+  "difference": 0
+ }
+}
+### S2
+{
+ "status": 200,
+ "headline": [
+  2,
+  "none",
+  "excluded"
+ ],
+ "warnings": [],
+ "notices": [],
+ "checks": [],
+ "steps": [
+  {
+   "id": "regulated",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2020-08-03) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ],
+   "basis": [
+    "2017-08-03 고시 — 서울특별시 강남구 지정"
+   ]
+  },
+  {
+   "id": "criteria",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의3①1호"
+   ]
+  },
+  {
+   "id": "count",
+   "verdict": "2",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의3"
+   ]
+  },
+  {
+   "id": "exclusion",
+   "verdict": "배제",
+   "sentences": [
+    "일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전)).",
+    "이 사유로 다주택 중과가 배제됩니다."
+   ],
+   "basis": []
+  },
+  {
+   "id": "conclusion",
+   "verdict": "중과 없음",
+   "sentences": [
+    "다주택 중과를 적용하지 않습니다."
+   ],
+   "basis": []
+  }
+ ],
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 400000000,
+   "longTermHoldingRate": 0.4,
+   "basicDeduction": 2500000,
+   "taxBase": 237500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 70850000,
+   "reductionAmount": 0,
+   "localIncomeTax": 7085000,
+   "totalTax": 77935000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 400000000,
+   "longTermHoldingRate": 0.4,
+   "basicDeduction": 2500000,
+   "taxBase": 237500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 70850000,
+   "reductionAmount": 0,
+   "localIncomeTax": 7085000,
+   "totalTax": 77935000
+  },
+  "difference": 0
+ }
+}

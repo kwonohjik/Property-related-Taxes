@@ -1,0 +1,57 @@
+/** vB-C67 probe — swapSellingHouse가 세대 사실 11칸을 지키는지(현행) + SW-4 단언이 그 손실을 구별하지 못하는지 */
+import { describe, it, expect } from "vitest";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+
+const GANGNAM = "1168010100";
+function base(over: Partial<OneHouseJudgmentFormData> = {}): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f,
+    transferDate: "2021-06-01",
+    contractTotalPrice: "1000000000",
+    assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" }],
+    houses: [createHouseEntry("h1"), { ...createHouseEntry("h2"), regionCode: GANGNAM, acquisitionDate: "2010-01-01", officialPrice: "400000000" }],
+    ...over,
+  } as OneHouseJudgmentFormData;
+}
+
+const HOUSEHOLD = {
+  isOneHousehold: true,
+  marriageDate: "2019-01-01",
+  presaleRights: [{ id: "r1" } as never],
+  parentalCareMergeDate: "2018-03-03",
+  parentalCareParentAge: "over_60" as const,
+  transferorNonResident: true,
+  nonResidentPeriod: true,
+  nonResidentStartDate: "2016-01-01",
+  residentFromDate: "2017-01-01",
+  legacyHouseCountPrecedence: true,
+};
+
+describe("vB-C67", () => {
+  it("현행: 세대 사실 11칸 전부 남고 cleared에 「1세대1주택 특례 입력」이 없다", () => {
+    const f = base(HOUSEHOLD as Partial<OneHouseJudgmentFormData>);
+    const { form: next, cleared } = swapSellingHouse(f, "h2");
+    const kept = Object.fromEntries(Object.keys(HOUSEHOLD).map((k) => [k, (next as unknown as Record<string, unknown>)[k]]));
+    console.log("KEPT", JSON.stringify(kept));
+    console.log("TRANSFERDATE", next.transferDate);
+    console.log("CLEARED", JSON.stringify(cleared));
+    console.log("nonResidentResidedAtConversion(초기값 비교용)", JSON.stringify((next as unknown as Record<string, unknown>).nonResidentResidedAtConversion));
+    expect(kept).toEqual({ ...HOUSEHOLD, presaleRights: [{ id: "r1" }] });
+    expect(cleared).not.toContain("1세대1주택 특례 입력");
+  });
+
+  it("SW-4 단언 집합은 동거봉양·비거주·legacy 칸이 초기값으로 돌아간 결과도 통과시킨다(구별 불가 시연)", () => {
+    const f = base({ isOneHousehold: true, marriageDate: "2019-01-01", presaleRights: [{ id: "r1" } as never] });
+    const real = swapSellingHouse(f, "h2").form;
+    const init = createInitialOneHouseJudgmentForm() as unknown as Record<string, unknown>;
+    // M12·M13이 만드는 결과를 소스 변경 없이 흉내: 해당 칸을 초기값으로 되돌린다
+    const lost = { ...real } as unknown as Record<string, unknown>;
+    for (const k of ["parentalCareMergeDate", "parentalCareParentAge", "transferorNonResident", "nonResidentPeriod", "nonResidentStartDate", "residentFromDate", "legacyHouseCountPrecedence"]) lost[k] = init[k];
+    const sw4 = (n: OneHouseJudgmentFormData) => [n.isOneHousehold, n.transferDate, n.marriageDate, n.presaleRights.length];
+    console.log("SW4(real)", JSON.stringify(sw4(real)), "SW4(lost)", JSON.stringify(sw4(lost as unknown as OneHouseJudgmentFormData)));
+    expect(sw4(lost as unknown as OneHouseJudgmentFormData)).toEqual([true, "2021-06-01", "2019-01-01", 1]);
+  });
+});

@@ -1,0 +1,72 @@
+/**
+ * P07L-01 — MS-06 #6(미실측): 양도 주택 자신이 12호 다목 세컨드홈일 때 현재 결론과,
+ * P-07-e 적용 뒤(양도 행 acquisitionOfficialPrice 없음 → 다목 불성립·산입)와 같은 구조(다목 밖: 2025-12-31 취득) 대조.
+ */
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/P07L/P07L-01.out.txt";
+const log = (s: string) => appendFileSync(OUT, s + "\n");
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const TD = "2026-12-01";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const GANGHWA = "2871025021";
+
+function form(acq: string, sellCode = GANGHWA, std = "390000000", houses?: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "p07l", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "600000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: acq, regionCode: sellCode, standardPriceAtTransfer: std },
+      houses: houses ?? [
+        { id: "gn", regionCode: GANGNAM, region: "capital", acquisitionDate: "2015-01-01", officialPrice: "500000000" },
+        { id: "sc", regionCode: SEOCHO, region: "capital", acquisitionDate: "2016-01-01", officialPrice: "500000000" },
+      ],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function run(label: string, f: OneHouseJudgmentFormData, injectZone = false) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const body = { ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500_000_000, expenses: 0 } };
+  const sel = (body.property.houses as Record<string, unknown>[] | undefined)?.find((h) => h.id === "selling");
+  if (injectZone && sel) sel.isRedevelopmentZone = true;
+  const res = await POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body),
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json?.data; const h = d?.headline?.result;
+  log(`[${label}] status=${res.status} ⑧=${JSON.stringify(errs)}`);
+  log(`  selling payload: officialPrice=${sel?.officialPrice} acquisitionOfficialPrice=${sel?.acquisitionOfficialPrice} acquisitionDate=${sel?.acquisitionDate}`);
+  log(`  headline: count=${h?.effectiveHouseCount} type=${h?.surchargeType} reasons=${JSON.stringify((h?.exclusionReasons ?? []).map((r: {type:string;detail:string}) => r.type + " | " + r.detail))}`);
+  log(`  warnings=${JSON.stringify(h?.warnings ?? [])}`);
+  log(`  regulated=${h?.isRegulatedAtTransfer} stage=${h?.decisionStage}`);
+  log(`  sim: with=${d?.simulation?.withSurcharge?.totalTax} rate=${d?.simulation?.withSurcharge?.surchargeRate} without=${d?.simulation?.withoutSurcharge?.totalTax}`);
+}
+
+describe("P07L-01", () => {
+  const sc2 = [{ id: "sc", regionCode: SEOCHO, region: "capital", acquisitionDate: "2016-01-01", officialPrice: "500000000" }];
+  it("S3 L02 — 2주택 · 양도 주택 부산 해운대(광역시 지역기준·2026-12 비조정) 양도 당시 9천만 · 정비구역 미설정", async () => {
+    await run("S3", form("2015-01-01", "2635010500", "90000000", sc2));
+  });
+  it("S4 L02 — 같은 시료 · 양도 행 isRedevelopmentZone=true 주입", async () => {
+    await run("S4", form("2015-01-01", "2635010500", "90000000", sc2), true);
+  });
+  it("S1 양도 주택=강화 2026-03-01 취득(다목 창 안) · 양도 당시 3.9억 · 취득일 현재 값 칸 없음", async () => {
+    await run("S1", form("2026-03-01"));
+  });
+  it("S2 대조 — 같은 주택 2025-12-31 취득(다목 창 밖 → 산입 구조 = P-07-e 뒤 「산입」과 같은 분기)", async () => {
+    await run("S2", form("2025-12-31"));
+  });
+});

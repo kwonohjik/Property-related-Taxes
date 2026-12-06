@@ -1,0 +1,81 @@
+### a validate errors
+[]
+### a body presaleRights
+[
+ {
+  "id": "r1",
+  "type": "presale_right",
+  "acquisitionDate": "2022-01-01",
+  "region": "capital",
+  "isSpouseOwned": false,
+  "regionCode": "1168010100"
+ }
+]
+### status
+{
+ "status": 200
+}
+### a rows.rights
+[]
+### a headline
+{
+ "type": "multi_house_2",
+ "effectiveHouseCount": 2,
+ "rawHouseCount": 2
+}
+### a table rows
+[
+ "null | 주택① 판정기준② 기준시가③ 주택 수 산입④ 조정대상지역⑤ 양도한다면",
+ "surcharge-row-selling | 양도 예정 주택지역기준 (서울특별시)700,000,000○○2주택 중과",
+ "surcharge-row-h1 | 보유 주택 1 (2010-01-01 취득)지역기준 (서울특별시)500,000,000○○2주택 중과 (간이)",
+ "surcharge-row-h9 | 보유 주택 2 (2022-01-01 취득)양도일 현재 보유하지 않음 — 주택 수에 넣지 않습니다"
+]
+### a page mentions 분양권?
+{
+ "분양권": [
+  "분양권 포함) 23양도 예정 주택 — 판정 순서① 조정대상지역 — 조정대상지역",
+  "분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수",
+  "분양권 포함)는 2입니다"
+ ],
+ "양도일이후": []
+}
+### b validate errors
+[]
+### b body presaleRights
+[
+ {
+  "id": "r2",
+  "type": "presale_right",
+  "acquisitionDate": "2021-06-01",
+  "region": "capital",
+  "isSpouseOwned": false,
+  "regionCode": "1168010100"
+ }
+]
+### status
+{
+ "status": 200
+}
+### b rows.rights
+[]
+### b headline
+{
+ "type": "multi_house_2",
+ "effectiveHouseCount": 2,
+ "rawHouseCount": 2
+}
+### b table rows
+[
+ "null | 주택① 판정기준② 기준시가③ 주택 수 산입④ 조정대상지역⑤ 양도한다면",
+ "surcharge-row-selling | 양도 예정 주택지역기준 (서울특별시)700,000,000○○2주택 중과",
+ "surcharge-row-h1 | 보유 주택 1 (2010-01-01 취득)지역기준 (서울특별시)500,000,000○○2주택 중과 (간이)"
+]
+### b page mentions 분양권?
+{
+ "분양권": [
+  "분양권 포함) 23양도 예정 주택 — 판정 순서① 조정대상지역 — 조정대상지역",
+  "분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수",
+  "분양권 포함)는 2입니다"
+ ],
+ "양도일이후": []
+}

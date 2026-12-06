@@ -1,0 +1,65 @@
+/**
+ * vB-C06-01 — 2023.2.28. 전 양도분 행 간이 판정 S1 반사실이 구 8호·6호·13호를 재판정하는가 (리뷰 전용 · 삭제 예정)
+ */
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+import { judgeSurchargeRowSimplified, surchargeRowSensitivity, judgeSurchargeRows } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import type { MultiHouseSurchargeInput } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const OUT = "evidence/probes/vB-C06/vB-C06-01.observed.txt";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const house = (id: string, regionCode: string, acq: string, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: new Date(acq), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+
+function run(label: string, tdStr: string, over: Partial<TransferTaxInput> = {}, extraCf: Record<string, Partial<MultiHouseSurchargeInput>> = {}) {
+  const TD = new Date(tdStr);
+  const rates = parseRatesFromMap(loadFallbackTransferRates(TD));
+  // 양도 = 강남(2020-03-01 신규) · 행 old = 서초(2015 종전)
+  const i = baseTransferInput({
+    transferDate: TD, acquisitionDate: new Date("2020-03-01"), isOneHousehold: true, isRegulatedArea: true,
+    householdHousingCount: 2, residencePeriodMonths: 0,
+    houses: [house("selling", GANGNAM, "2020-03-01"), house("old", SEOCHO, "2015-01-01")] as TransferTaxInput["houses"],
+    sellingHouseId: "selling", ...over,
+  } as Partial<TransferTaxInput>);
+  const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!;
+  const rows = judgeSurchargeRows(i, rates, headline);
+  const row = rows.find((r) => r.houseId === "old")!;
+  const simp = judgeSurchargeRowSimplified(i, rates, "old")!;
+  const sens = surchargeRowSensitivity(simp, rates);
+  const rerun = (o: Partial<MultiHouseSurchargeInput>) => {
+    const r = determineMultiHouseSurcharge({ ...simp.input, ...o }, rates.houseCountExclusionRules!, rates.regulatedAreaHistory ?? null, rates.surchargeSpecialRules, true);
+    return { type: r.surchargeType, applicable: r.surchargeApplicable, excl: r.exclusionReasons.map((e) => `${e.type}: ${e.detail}`) };
+  };
+  const cf: Record<string, unknown> = {
+    S1_as_coded: rerun({ deemedOneHouseBy155: "temporary_two_house", sellingHouseMeetsOneHouseRequirements: true }),
+    oldClause8: rerun({ oldClause8TemporaryTwoHouse: true }),
+  };
+  for (const [k, v] of Object.entries(extraCf)) cf[k] = rerun(v);
+  appendFileSync(OUT, `\n### ${label} (td=${tdStr})\nheadline=${JSON.stringify({ type: headline.surchargeType, applicable: headline.surchargeApplicable, excl: headline.exclusionReasons.map((e) => e.type) })}\nrow old: type=${row.result.surchargeType} applicable=${row.result.surchargeApplicable} suspended=${row.result.isSurchargeSuspended} stage=${row.stage} sens=${JSON.stringify(row.sensitivity.map((s) => s.id))} (direct sens=${JSON.stringify(sens.map((s) => s.id))})\ncounterfactuals=${JSON.stringify(cf, null, 1)}\n`);
+}
+
+describe("vB-C06-01", () => {
+  it("시기별 S1 반사실", () => {
+    run("A 2021-06-01 (구 8호·13호 시기)", "2021-06-01", {}, {
+      inherited13: { deemedOneHouseBy155: "inherited_general_house", sellingHouseMeetsOneHouseRequirements: true },
+    });
+    run("A' 2019-06-01 (13호 신설 전)", "2019-06-01", { acquisitionDate: new Date("2018-06-01"), houses: [house("selling", GANGNAM, "2018-06-01"), house("old", SEOCHO, "2015-01-01")] as TransferTaxInput["houses"] }, {
+      inherited13_pre: { deemedOneHouseBy155: "inherited_general_house", sellingHouseMeetsOneHouseRequirements: true },
+    });
+    run("M 2021-06-01 혼인 2019-03-01 (구 6호)", "2021-06-01", { marriageMerge: { marriageDate: new Date("2019-03-01") } } as Partial<TransferTaxInput>, {
+      marriage6: { deemedOneHouseBy155: "marriage_merge" },
+    });
+    run("control 2024-03-01 (15호 시기 · 한시 유예 창)", "2024-03-01", { acquisitionDate: new Date("2023-06-01"), houses: [house("selling", GANGNAM, "2023-06-01"), house("old", SEOCHO, "2015-01-01")] as TransferTaxInput["houses"] });
+    run("control 2026-09-18 (15호 시기 · 유예 후)", "2026-09-18", { acquisitionDate: new Date("2025-06-01"), houses: [house("selling", GANGNAM, "2025-06-01"), house("old", SEOCHO, "2015-01-01")] as TransferTaxInput["houses"] });
+  });
+});

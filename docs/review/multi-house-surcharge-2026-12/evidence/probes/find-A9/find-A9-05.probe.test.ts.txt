@@ -1,0 +1,116 @@
+const LABEL = "find-A9-05";
+import { vi } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { describe, it, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+
+const OUT = `evidence/probes/find-A9/${LABEL}.observed.txt`;
+const log = (...a: unknown[]) => appendFileSync(OUT, a.map(String).join(" ") + "\n");
+const GANGNAM = "1168010100";
+const TD = "2026-07-01";
+
+/** 사용자가 ② 단계에서 다시 넣는 양도 행위 사실(거주 0개월 직접 입력 · §154⑩ 아니오) */
+function saleActFill(a: AssetForm): AssetForm {
+  return {
+    ...a,
+    residenceInputMode: "direct",
+    residencePeriods: [],
+    residencePeriodMonthsAsset: "0",
+    rentalHousingException: { ...(a.rentalHousingException ?? {}), phrp154_10Answer: "no" },
+  } as AssetForm;
+}
+function form(rows: HouseEntry[], over: Partial<OneHouseJudgmentFormData> = {}, asset: Partial<AssetForm> = {}): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f,
+    transferDate: TD,
+    isOneHousehold: true,
+    contractTotalPrice: "1000000000",
+    assets: [
+      saleActFill({ ...f.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2015-01-01", landAcquisitionDate: "2015-01-01", regionCode: GANGNAM, addressJibun: "서울 강남구 역삼동 1", standardPriceAtTransfer: "500000000", ...asset } as AssetForm),
+    ],
+    houses: rows,
+    ...over,
+  } as OneHouseJudgmentFormData;
+}
+const row = (id: string, over: Partial<HouseEntry>): HouseEntry => ({
+  ...createHouseEntry(id), regionCode: GANGNAM, addressJibun: "서울 강남구 역삼동 2", acquisitionDate: "2010-01-01", officialPrice: "400000000", ...over,
+});
+/** 전환 + store 얕은 병합 + 사용자가 ②에서 양도가액·거주·§154⑩을 다시 넣고 옛 양도 주택 행의 취득 경위(일반 취득)를 고른다 */
+function swapAndRefill(f0: OneHouseJudgmentFormData, id: string) {
+  const { form: raw, cleared } = swapSellingHouse(f0, id);
+  const merged = { ...f0, ...raw } as OneHouseJudgmentFormData;
+  const f1 = {
+    ...merged,
+    contractTotalPrice: "1000000000",
+    assets: [saleActFill(merged.assets[0])],
+    houses: merged.houses.map((h) => (h.id === id && !h.acquisitionOrigin ? { ...h, acquisitionOrigin: "general" as const } : h)),
+  } as OneHouseJudgmentFormData;
+  return { f1, cleared, raw };
+}
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  expect(res.status, JSON.stringify(json?.error)).toBe(200);
+  return json.data;
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const rowOf = (d: any, id: string) => d.rows.houses.find((r: { houseId: string }) => r.houseId === id);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const sum = (r: any) => r && ({ basis: r.basis, type: r.result.surchargeType, count: r.result.effectiveHouseCount, reasons: r.result.exclusionReasons.map((e: { type: string }) => e.type), stage: r.stage, sens: r.sensitivity.map((s: { id: string }) => s.id) });
+const errs = (f: OneHouseJudgmentFormData) => validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.message);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const exem = (d: any) => ({ isExempt: d.exemption?.judgment?.isExempt ?? d.exemption?.isExempt, keys: Object.keys(d.exemption ?? {}) });
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { runCalc } from "@/__tests__/calc/_one-house-pr3a-calc-route";
+
+async function calc(f: OneHouseJudgmentFormData) {
+  vi.mocked(preloadTaxRates).mockImplementation(async () => loadFallbackTransferRates(new Date(TD)) as Awaited<ReturnType<typeof preloadTaxRates>>);
+  const patch = toTransferFormPatch(f, undefined, undefined, "surcharge");
+  const cf = { ...createDefaultTransferFormData(), ...patch } as ReturnType<typeof createDefaultTransferFormData>;
+  cf.assets = [{ ...cf.assets[0], fixedAcquisitionPrice: "300000000" }];
+  const r = await runCalc(cf);
+  const ev = r.r.multiHouseSurchargeEvaluation;
+  return { status: r.status, err: r.err, type: ev?.surchargeType, reasons: ev?.exclusionReasons?.map((e: { type: string }) => e.type), issues: r.issues.filter((i: string) => !i.includes("경고")).slice(0, 6) };
+}
+
+describe("A9-05 넘기기 — 메뉴 headline vs 계산기(넘긴 폼)", () => {
+  const inh = { acquisitionOrigin: "general" as const, isInherited: true, inheritedDate: "2023-01-01", acquisitionDate: "2023-01-01", isRankingDisqualifiedInheritedHouse: false };
+  const cases: [string, () => OneHouseJudgmentFormData][] = [
+    ["plain 2주택", () => form([row("h2", {})])],
+    ["양도 5호 토글", () => form([row("h2", {})], { sellingHouseExclusion: { isTaxSpecialExemption: true } })],
+    ["행 5호 칩(10호)", () => form([row("h2", { isUnsoldHousing: true })])],
+    ["양도 9천만", () => form([row("h2", {})], {}, { standardPriceAtTransfer: "90000000" })],
+    ["행 상속 별도세대(10호)", () => form([row("h2", { ...inh, decedentHouseholdSeparate: true })])],
+    ["양도 상속(OFF)", () => form([row("h2", {})], {}, { acquisitionCause: "inheritance", acquisitionDate: "2023-01-01", landAcquisitionDate: "2023-01-01", inheritanceDate: "2023-01-01", decedentAcquisitionDate: "2005-01-01", decedentSameHouseholdBeforeInheritance: false })],
+  ];
+  it.each(cases)("%s", async (name, mk) => {
+    const f = mk();
+    const d = await judge(f);
+    const m = sum(rowOf(d, "selling"));
+    const c = await calc(f);
+    log(`[05] ${name} | menu`, JSON.stringify({ type: m.type, reasons: m.reasons }), "| calc", JSON.stringify(c));
+  });
+});

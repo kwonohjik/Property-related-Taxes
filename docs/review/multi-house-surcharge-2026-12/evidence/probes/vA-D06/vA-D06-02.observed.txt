@@ -1,0 +1,314 @@
+### CURRENT P-2020-03-02-acq2014
+{
+ "status": 200,
+ "errorsBlocking": [],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "rateImpact": {
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simA": {
+  "gain": 1400000000,
+  "lthd": 672000000,
+  "lthdRate": 0.48,
+  "taxBase": 361500000,
+  "appliedRate": 0.6,
+  "surchargeRate": 0.2,
+  "calculatedTax": 191500000,
+  "totalTax": 210650000,
+  "isExempt": false
+ },
+ "simB": {
+  "gain": 1400000000,
+  "lthd": 672000000,
+  "lthdRate": 0.48,
+  "taxBase": 361500000,
+  "appliedRate": 0.4,
+  "surchargeRate": null,
+  "calculatedTax": 119200000,
+  "totalTax": 131120000,
+  "isExempt": false
+ },
+ "difference": 79530000
+}
+### COUNTERFACTUAL(A에도 장특 배제 플래그) P-2020-03-02-acq2014
+{
+ "status": 200,
+ "errorsBlocking": [],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "rateImpact": {
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simA": {
+  "gain": 1400000000,
+  "lthd": 0,
+  "lthdRate": 0,
+  "taxBase": 697500000,
+  "appliedRate": 0.62,
+  "surchargeRate": 0.2,
+  "calculatedTax": 397050000,
+  "totalTax": 436755000,
+  "isExempt": false
+ },
+ "simB": {
+  "gain": 1400000000,
+  "lthd": 0,
+  "lthdRate": 0,
+  "taxBase": 697500000,
+  "appliedRate": 0.42,
+  "surchargeRate": null,
+  "calculatedTax": 257550000,
+  "totalTax": 283305000,
+  "isExempt": false
+ },
+ "difference": 153450000
+}
+### CURRENT P2-2019-10-01-acq2013
+{
+ "status": 200,
+ "errorsBlocking": [],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "rateImpact": {
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simA": {
+  "gain": 1400000000,
+  "lthd": 672000000,
+  "lthdRate": 0.48,
+  "taxBase": 397900000,
+  "appliedRate": 0.6,
+  "surchargeRate": 0.2,
+  "calculatedTax": 213340000,
+  "totalTax": 234674000,
+  "isExempt": false
+ },
+ "simB": {
+  "gain": 1400000000,
+  "lthd": 672000000,
+  "lthdRate": 0.48,
+  "taxBase": 397900000,
+  "appliedRate": 0.4,
+  "surchargeRate": null,
+  "calculatedTax": 133760000,
+  "totalTax": 147136000,
+  "isExempt": false
+ },
+ "difference": 87538000
+}
+### COUNTERFACTUAL(A에도 장특 배제 플래그) P2-2019-10-01-acq2013
+{
+ "status": 200,
+ "errorsBlocking": [],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "rateImpact": {
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simA": {
+  "gain": 1400000000,
+  "lthd": 0,
+  "lthdRate": 0,
+  "taxBase": 767500000,
+  "appliedRate": 0.62,
+  "surchargeRate": 0.2,
+  "calculatedTax": 440450000,
+  "totalTax": 484495000,
+  "isExempt": false
+ },
+ "simB": {
+  "gain": 1400000000,
+  "lthd": 0,
+  "lthdRate": 0,
+  "taxBase": 767500000,
+  "appliedRate": 0.42,
+  "surchargeRate": null,
+  "calculatedTax": 286950000,
+  "totalTax": 315645000,
+  "isExempt": false
+ },
+ "difference": 168850000
+}
+### CURRENT Q-2019-10-01-acq2012(위기취득)
+{
+ "status": 200,
+ "errorsBlocking": [],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "rateImpact": {
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": true,
+  "rateSurchargeStatutoryExcluded": true
+ },
+ "simA": {
+  "gain": 1400000000,
+  "lthd": 784000000,
+  "lthdRate": 0.56,
+  "taxBase": 336300000,
+  "appliedRate": 0.4,
+  "surchargeRate": null,
+  "calculatedTax": 109120000,
+  "totalTax": 120032000,
+  "isExempt": false
+ },
+ "simB": {
+  "gain": 1400000000,
+  "lthd": 784000000,
+  "lthdRate": 0.56,
+  "taxBase": 336300000,
+  "appliedRate": 0.4,
+  "surchargeRate": null,
+  "calculatedTax": 109120000,
+  "totalTax": 120032000,
+  "isExempt": false
+ },
+ "difference": 0
+}
+### COUNTERFACTUAL(A에도 장특 배제 플래그) Q-2019-10-01-acq2012(위기취득)
+{
+ "status": 200,
+ "errorsBlocking": [],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "rateImpact": {
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": true,
+  "rateSurchargeStatutoryExcluded": true
+ },
+ "simA": {
+  "gain": 1400000000,
+  "lthd": 0,
+  "lthdRate": 0,
+  "taxBase": 767500000,
+  "appliedRate": 0.42,
+  "surchargeRate": null,
+  "calculatedTax": 286950000,
+  "totalTax": 315645000,
+  "isExempt": false
+ },
+ "simB": {
+  "gain": 1400000000,
+  "lthd": 0,
+  "lthdRate": 0,
+  "taxBase": 767500000,
+  "appliedRate": 0.42,
+  "surchargeRate": null,
+  "calculatedTax": 286950000,
+  "totalTax": 315645000,
+  "isExempt": false
+ },
+ "difference": 0
+}
+### CURRENT G-2020-03-02-acq2014-⑳OFF(일반경로)
+{
+ "status": 200,
+ "errorsBlocking": [],
+ "exempt": [
+  false,
+  false
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "rateImpact": {
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simA": {
+  "gain": 1400000000,
+  "lthd": 0,
+  "lthdRate": 0,
+  "taxBase": 1397500000,
+  "appliedRate": 0.62,
+  "surchargeRate": 0.2,
+  "calculatedTax": 831050000,
+  "totalTax": 914155000,
+  "isExempt": false
+ },
+ "simB": {
+  "gain": 1400000000,
+  "lthd": 168000000,
+  "lthdRate": 0.12,
+  "taxBase": 1229500000,
+  "appliedRate": 0.42,
+  "surchargeRate": null,
+  "calculatedTax": 480990000,
+  "totalTax": 529089000,
+  "isExempt": false
+ },
+ "difference": 385066000
+}

@@ -1,0 +1,106 @@
+/**
+ * p05L-01 — MS-18 게이트(B 한정 삭제)가 ⑳ A + 명부 없음 + 세대 구성 판정 보류(undetermined: 세대 주택 수 < 1+카드 수)
+ *   + 원시 플래그 중과(fallback) 갈래의 2021.2.17. 이후 양도 세액도 바꾸는지 실측한다.
+ *   now = 현행, gate = p05w-01과 같은 「올바른 게이트」 mock(15번째 인자를 시나리오 무관 술어로).
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(false),
+}));
+vi.mock("@/lib/tax-engine/transfer-tax-surcharge-predicate", async (orig) => {
+  const a = await orig<typeof import("@/lib/tax-engine/transfer-tax-surcharge-predicate")>();
+  return {
+    ...a,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolveSurchargeApplication: (...args: any[]) => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const r = (a.resolveSurchargeApplication as any)(...args);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      (globalThis as any).__lastApp = r;
+      return r;
+    },
+  };
+});
+vi.mock("@/lib/tax-engine/transfer-tax/rental-housing-exception", async (orig) => {
+  const actual = await orig<typeof import("@/lib/tax-engine/transfer-tax/rental-housing-exception")>();
+  const { isMultiHouseLthdExclusionEra } = await import("@/lib/tax-engine/data/lthd-multi-house-exclusion-era");
+  return {
+    ...actual,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    calculateRentalHousingException: (...args: any[]) => {
+      const a = [...args];
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const G = globalThis as any;
+      if (G.__gate) {
+        const app = G.__lastApp;
+        a[14] = !!app && app.isSurchargeCase && !app.isSuspended && isMultiHouseLthdExclusionEra(a[10]);
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (actual.calculateRentalHousingException as any)(...a);
+    },
+  };
+});
+import fs from "node:fs";
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+
+const OUT = "evidence/probes/p05L/p05L-01.out.txt";
+const log = (label: string, o: unknown) => fs.appendFileSync(OUT, `### ${label}\n${JSON.stringify(o)}\n`);
+let TD = "2021-06-01";
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(
+    async () => loadFallbackTransferRates(new Date(TD)) as Awaited<ReturnType<typeof preloadTaxRates>>,
+  );
+});
+const unit = (unitId: string) => ({
+  ...makeDefaultRentalUnit(), unitId, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01",
+  standardPriceAtRentalStart: "250,000,000", rentalInputMode: "direct" as const, rentalMonths: "90", requirementsConfirmed: true,
+});
+function form(count: number, units: number, td: string) {
+  const f = createDefaultTransferFormData();
+  f.isOneHousehold = true;
+  f.assets[0] = { ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", fixedAcquisitionPrice: "300,000,000",
+    regionCode: "1168010100", residenceInputMode: "direct", residencePeriodMonthsAsset: "48" };
+  f.assets[0].rentalHousingException = { ...f.assets[0].rentalHousingException, applyException: true, scenario: "A",
+    rentalUnits: Array.from({ length: units }, (_, i) => unit(`u${i + 1}`)) };
+  return Object.assign(f, { transferDate: td, contractTotalPrice: "2,000,000,000", residencePeriodMonths: "0",
+    householdHousingCount: String(count), isRegulatedArea: true, wasRegulatedAtAcquisition: false, houses: [] });
+}
+async function run(f: ReturnType<typeof form>) {
+  let body: unknown;
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body));
+    return { ok: true, json: async () => ({ data: { mode: "single", result: {} } }) } as Response; }));
+  await callTransferTaxAPI(f).catch(() => undefined);
+  vi.unstubAllGlobals();
+  const res = await SINGLE(new NextRequest("http://l/api/calc/transfer", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) }));
+  const json = (await res.json()) as { data?: { result: Record<string, unknown> } };
+  const r = json.data?.result ?? {};
+  const steps = (r.steps ?? []) as { label: string }[];
+  return { status: res.status, total: r.totalTax, lthd: r.longTermHoldingDeduction, rate: r.appliedRate, sType: r.surchargeType,
+    evaluated: r.multiHouseSurchargeEvaluation !== undefined, rentalApplied: (r.rentalHousingExceptionDetail as { applied?: boolean } | undefined)?.applied,
+    lthdStep: steps.some((s) => s.label === "장기보유특별공제 배제 — 다주택 중과"), labels: steps.map((s) => s.label).filter((l) => /임대|중과|장기보유/.test(l)) };
+}
+describe("p05L-01", () => {
+  for (const [count, units] of [[2, 2], [3, 3]] as const) {
+    for (const td of ["2021-06-01", "2026-09-18"]) {
+      for (const mode of ["now", "gate"] as const) {
+        it(`count${count} units${units} ${td} ${mode}`, async () => {
+          TD = td;
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          (globalThis as any).__gate = mode === "gate";
+          log(`count${count} units${units} ${td} ${mode}`, await run(form(count, units, td)));
+        });
+      }
+    }
+  }
+});

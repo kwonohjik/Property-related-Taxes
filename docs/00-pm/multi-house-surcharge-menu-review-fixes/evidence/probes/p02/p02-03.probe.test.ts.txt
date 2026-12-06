@@ -1,0 +1,36 @@
+import { describe, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+const LOG = "evidence/probes/p02/p02-03.out.txt";
+writeFileSync(LOG, "");
+const log = (...a: unknown[]) => appendFileSync(LOG, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+const GANGNAM = "1168010100", SEOCHO = "1165010100";
+function form(houses: Record<string, unknown>[], extra: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  return buildCaseForm({ id: "p", form: { contractTotalPrice: "1000000000", isOneHousehold: true, transferDate: "2021-06-01", marriageDate: "2020-01-01",
+    asset: { assetKind: "housing", acquisitionDate: "2015-01-01", standardPriceAtTransfer: "500000000", regionCode: GANGNAM },
+    houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", officialPrice: "500000000", ...h })), ...extra } } as unknown as RulingCase);
+}
+async function run(tag: string, f: OneHouseJudgmentFormData) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST",
+    headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)) }));
+  const j = await res.json(); const d = j.data; const h = d?.headline;
+  log(`[${tag}] status`, res.status, j.error ?? null, "keys", Object.keys(d ?? {}));
+  log(`[${tag}] headline`, { count: h?.result?.effectiveHouseCount, type: h?.result?.surchargeType });
+  log(`[${tag}] houseRows`, (d?.rows?.houses ?? []).map((r: any) => `${r.houseId}:${r.countExclusion?.reason ?? "-"}`));
+  log(`[${tag}] rights`, d?.rows?.rights);
+  const nar = d?.narrative ?? d?.headline?.narrative;
+  log(`[${tag}] count-step`, JSON.stringify((nar?.steps ?? []).find((s: any) => s.id === "count") ?? null));
+}
+describe("p02-03", () => { it("run", async () => {
+  await run("MH-M1 주택 raw3", form([
+    { id: "h1", regionCode: SEOCHO, mergeOrigin: "seller_side" },
+    { id: "h2", regionCode: GANGNAM, isSpouseOwned: true, spouseHeldAtTransfer: "yes", mergeOrigin: "counterpart_side" }]));
+  await run("MH-M2 주택2+입주권1(배우자 yes)", form([
+    { id: "h1", regionCode: SEOCHO, mergeOrigin: "seller_side" }],
+    { presaleRights: [{ id: "r1", type: "redevelopment_right", acquisitionDate: "2018-01-01", region: "capital", regionCode: "1168010100", rightValue: "900000000", spouseHeldAtTransfer: "yes" }] }));
+}); });

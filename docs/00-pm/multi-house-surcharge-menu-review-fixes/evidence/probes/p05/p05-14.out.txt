@@ -1,0 +1,4 @@
+### G3 일반경로(⑳ 끔) 2020-08-03 취득2010-06-01 위기취득 force=false
+{"headline":[3,"multi_house_3plus","surcharged",true,false],"lthdExcludedCard":true,"addon":null,"simA":{"lthd":0,"taxBase":997500000,"rate":0.42,"sRate":null,"calc":383550000,"total":421905000},"simB":{"lthd":200000000,"taxBase":797500000,"rate":0.42,"sRate":null,"calc":299550000,"total":329505000},"diff":92400000,"calc":{"lthd":0,"rate":0.42,"total":421905000,"lthdReason":"multi_house_surcharge"}}
+### G4 일반경로(⑳ 끔) 2020-08-03 취득2015 force=false
+{"headline":[3,"multi_house_3plus","surcharged",null,false],"lthdExcludedCard":true,"addon":0.2,"simA":{"lthd":0,"taxBase":997500000,"rate":0.62,"sRate":0.2,"calc":583050000,"total":641355000},"simB":{"lthd":100000000,"taxBase":897500000,"rate":0.42,"sRate":null,"calc":341550000,"total":375705000},"diff":265650000,"calc":{"lthd":0,"rate":0.62,"sType":"multi_house_3plus","total":641355000,"lthdReason":"multi_house_surcharge"}}

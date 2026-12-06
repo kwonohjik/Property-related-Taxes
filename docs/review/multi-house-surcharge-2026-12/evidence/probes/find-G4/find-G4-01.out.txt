@@ -1,0 +1,128 @@
+PROBE(1) {
+  "member": {
+    "status": 200,
+    "validationErrors": [],
+    "sentRowB": {
+      "acquisitionDate": "2024-01-15",
+      "predecessorHouseAcquisitionDate": "2010-05-01"
+    },
+    "headline": {
+      "surchargeType": "multi_house_3plus",
+      "suspended": true,
+      "stage": "suspended"
+    },
+    "rowB": {
+      "basis": "simplified",
+      "stage": "surcharged",
+      "surchargeType": "multi_house_3plus",
+      "isSurchargeSuspended": false,
+      "exclusionTypes": [],
+      "sensitivity": [
+        "S1"
+      ],
+      "warnings": []
+    }
+  },
+  "general2010": {
+    "status": 200,
+    "validationErrors": [],
+    "sentRowB": {
+      "acquisitionDate": "2010-05-01"
+    },
+    "headline": {
+      "surchargeType": "multi_house_3plus",
+      "suspended": true,
+      "stage": "suspended"
+    },
+    "rowB": {
+      "basis": "simplified",
+      "stage": "suspended",
+      "surchargeType": "multi_house_3plus",
+      "isSurchargeSuspended": true,
+      "exclusionTypes": [],
+      "sensitivity": [],
+      "warnings": []
+    }
+  },
+  "completionOnly": {
+    "status": 200,
+    "validationErrors": [],
+    "sentRowB": {
+      "acquisitionDate": "2024-01-15"
+    },
+    "headline": {
+      "surchargeType": "multi_house_3plus",
+      "suspended": true,
+      "stage": "suspended"
+    },
+    "rowB": {
+      "basis": "simplified",
+      "stage": "surcharged",
+      "surchargeType": "multi_house_3plus",
+      "isSurchargeSuspended": false,
+      "exclusionTypes": [],
+      "sensitivity": [
+        "S1"
+      ],
+      "warnings": []
+    }
+  }
+}
+PROBE(2) {
+  "cleared": [
+    "신규 주택 취득 경위(§155① — 분양권·입주권·재건축)",
+    "거주기간",
+    "양도 주택의 그 밖의 입력",
+    "예상 양도가액"
+  ],
+  "swappedSellingAcq": "2024-01-15",
+  "swappedValidationErrors": [],
+  "headlineAfterSwap": {
+    "status": 200,
+    "surchargeType": "multi_house_3plus",
+    "suspended": false,
+    "stage": "surcharged",
+    "rateImpactSuspension": null,
+    "warnings": []
+  },
+  "headlineAfterHintFix": {
+    "status": 200,
+    "validationErrors": [],
+    "surchargeType": "multi_house_3plus",
+    "suspended": true,
+    "stage": "suspended",
+    "rateImpactSuspension": {
+      "basis": "a"
+    }
+  }
+}
+PROBE(3) {
+  "member": {
+    "status": 200,
+    "validationErrors": [],
+    "rowB": {
+      "basis": "simplified",
+      "stage": "surcharged",
+      "surchargeType": "multi_house_3plus",
+      "isSurchargeSuspended": false,
+      "exclusionTypes": [],
+      "sensitivity": [],
+      "warnings": []
+    }
+  },
+  "general2005": {
+    "status": 200,
+    "validationErrors": [],
+    "rowB": {
+      "basis": "simplified",
+      "stage": "excluded",
+      "surchargeType": "none",
+      "isSurchargeSuspended": false,
+      "exclusionTypes": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sensitivity": [],
+      "warnings": []
+    }
+  }
+}

@@ -1,0 +1,110 @@
+/**
+ * probe find-A6-06 — 잔금 전 멸실 특약(판정 메뉴 전용 사실) — 세부담 시뮬레이션 A(판정대로) vs 같은 사실의 양도세 계산기 route 결과.
+ * 판정 메뉴 폼 → ④ + simulation → 중과 판정 route  /  같은 폼 → 핸드오프(toTransferFormPatch) + 취득가액·필요경비 → 계산기 ④ → 계산기 route.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { runCalc } from "../calc/_one-house-pr3a-calc-route";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/find-A6/find-A6-06.obs.json";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(new Map());
+});
+
+const GANGNAM = "1168010100";
+
+function form(otherHouses: number, transferDate: string, asset: Record<string, unknown> = {}, top: Record<string, unknown> = {}, price = "1000000000"): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "sim", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate,
+      contractTotalPrice: price,
+      isOneHousehold: true,
+      ...top,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000", ...asset },
+      houses: Array.from({ length: otherHouses }, (_, i) => ({
+        id: `h${i + 1}`, regionCode: GANGNAM, officialPrice: "500000000", acquisitionDate: "2015-01-01",
+      })),
+    },
+  } as unknown as RulingCase);
+}
+
+async function sim(f: OneHouseJudgmentFormData, simulation: { acquisitionPrice: number; expenses: number }) {
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation }),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  return { status: res.status, data: json.data, err: json.error };
+}
+
+async function calc(f: OneHouseJudgmentFormData, acq: string, exp: string) {
+  const patch = toTransferFormPatch(f, undefined, undefined, "surcharge");
+  const tf = { ...createDefaultTransferFormData(), ...patch } as ReturnType<typeof createDefaultTransferFormData>;
+  tf.assets = tf.assets.map((a, i) => (i === 0 ? { ...a, fixedAcquisitionPrice: acq, directExpenses: exp } : a));
+  return runCalc(tf);
+}
+
+const pick = (s: Record<string, unknown> | undefined) =>
+  s && { transferGain: s.transferGain, lthd: s.longTermHoldingDeduction, lthdRate: s.longTermHoldingRate, basic: s.basicDeduction, taxBase: s.taxBase, appliedRate: s.appliedRate, surchargeRate: s.surchargeRate, calc: s.calculatedTax, local: s.localIncomeTax, total: s.totalTax, isExempt: s.isExempt };
+
+async function compare(label: string, f: OneHouseJudgmentFormData, acq = 500_000_000, exp = 10_000_000) {
+  const ve = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}:${e.message}`);
+  const s = await sim(f, { acquisitionPrice: acq, expenses: exp });
+  const c = await calc(f, String(acq), String(exp));
+  const out = {
+    label,
+    judgmentVE: ve,
+    simStatus: s.status,
+    simErr: s.err,
+    headline: s.data?.headline && {
+      type: s.data.headline.result.surchargeType,
+      suspended: s.data.headline.result.isSurchargeSuspended,
+      count: s.data.headline.result.effectiveHouseCount,
+    },
+    rateImpact: s.data?.rateImpact,
+    exemption: s.data?.exemption && { isExempt: s.data.exemption.judgment.isExempt, isPartialExempt: s.data.exemption.judgment.isPartialExempt, unmet: s.data.exemption.judgment.unmetExceptions?.map((u: { id: string }) => u.id), undetermined: s.data.exemption.judgment.undetermined?.map((u: { id: string }) => u.id) },
+    allVE: validateAllSurchargeSteps(f).map((e) => `${e.severity}:${e.field}`),
+    simA: pick(s.data?.simulation?.withSurcharge),
+    simB: pick(s.data?.simulation?.withoutSurcharge),
+    diff: s.data?.simulation?.difference,
+    calcStatus: c.status,
+    calcErr: c.err,
+    calcIssues: c.issues.filter((i: string) => !i.startsWith("5:")).slice(0, 8),
+    calc: pick(c.r),
+    calcBodyShare: { transferPrice: c.body?.transferPrice, acquisitionPrice: c.body?.acquisitionPrice, expenses: c.body?.expenses, totalPropertyTransferPrice: c.body?.totalPropertyTransferPrice, shareRatio: (c.body as Record<string, unknown>)?.shareRatio },
+  };
+  appendFileSync(OUT, JSON.stringify(out) + "\n");
+  return out;
+}
+
+const DEMO = { demolishedBeforeBalance: true, demolishedBeforeBalanceContractDate: "2023-03-01" };
+describe("find-A6-06", () => {
+  it("M1 1주택 강남 10억 2023-06-01 · 잔금 전 멸실(계약 2023-03-01)", async () => {
+    await compare("M1-1house-demolished", form(0, "2023-06-01", {}, DEMO));
+  });
+  it("M1-ctrl 같은 사실 · 멸실 없음", async () => {
+    await compare("M1-ctrl", form(0, "2023-06-01"));
+  });
+  it("M2 3주택 강남 2021-06-01 계약 2023 불가 → 2주택 2024-06-01(유예 창) · 멸실", async () => {
+    await compare("M2-2house-2026-07-demolished", form(1, "2026-07-01", {}, { ...DEMO, demolishedBeforeBalanceContractDate: "2026-06-01" }));
+  });
+});

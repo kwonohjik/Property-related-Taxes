@@ -1,0 +1,204 @@
+/**
+ * probe vA-C03-01 — 이월과세 대상 증여 주택: 판정 메뉴 headline(12의2·12호) vs 핸드오프 계산기 결과.
+ */
+import { describe, it, expect, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { POST as transferPOST } from "@/app/api/calc/transfer/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+type Body = Record<string, any>; // eslint-disable-line @typescript-eslint/no-explicit-any
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function menuForm(o: {
+  td: string;
+  gift: string;
+  donor: string;
+  relation: "lineal" | "spouse" | "other";
+  price: string;
+}): OneHouseJudgmentFormData {
+  const c = {
+    id: "c03", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: o.td,
+      contractTotalPrice: o.price,
+      isOneHousehold: true,
+      asset: {
+        assetKind: "housing",
+        acquisitionCause: "gift",
+        acquisitionDate: o.gift,
+        donorAcquisitionDate: o.donor,
+        giftDonorRelation: o.relation,
+        giftSameHousehold: "no",
+        regionCode: GANGNAM,
+        addressJibun: "서울 강남구 테스트동 1-1",
+        standardPriceAtTransfer: "1000000000",
+        actualSalePrice: o.price,
+      },
+      houses: [{ id: "sc", regionCode: SEOCHO, officialPrice: "900000000", acquisitionDate: "2015-01-01" }],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function menu(f: OneHouseJudgmentFormData) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  const json = (await res.json()) as Body;
+  return { status: res.status, body, json };
+}
+
+async function calc(f: TransferFormData) {
+  let body: Body = {};
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => {
+    body = JSON.parse(String(init.body));
+    return { ok: true, status: 200, json: async () => ({ data: {} }) } as Response;
+  }));
+  try { await callTransferTaxAPI(f); } catch { /* 본문만 */ }
+  vi.unstubAllGlobals();
+  const res = await transferPOST(
+    new NextRequest("http://localhost/api/calc/transfer", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  const json = (await res.json()) as Body;
+  return { status: res.status, body, json };
+}
+
+function handoff(f: OneHouseJudgmentFormData, co: Record<string, string>): TransferFormData {
+  const base = createDefaultTransferFormData();
+  const patch = toTransferFormPatch(f, undefined, undefined, "surcharge");
+  const merged = { ...base, ...patch } as TransferFormData;
+  const a = merged.assets[0] as Body;
+  merged.assets[0] = { ...a, carryover: { ...a.carryover, ...co } } as never;
+  return merged;
+}
+
+function summarizeMenu(r: Body) {
+  const d = r.json.data ?? {};
+  const h = d.headline;
+  return {
+    status: r.status,
+    error: r.json.error,
+    bodyAcqCause: r.body.property.acquisitionCause,
+    bodyDonor: r.body.property.donorAcquisitionDate,
+    bodyRelation: r.body.property.giftDonorRelation ?? r.body.property.donorRelation,
+    bodyHouses: r.body.property.houses?.map((x: Body) => [x.id, x.acquisitionDate, x.holdingPeriodStartDate]),
+    scope: d.scope,
+    decisionStage: h?.decisionStage,
+    surchargeType: h?.result?.surchargeType,
+    isSurchargeSuspended: h?.result?.isSurchargeSuspended,
+    exclusionReasons: h?.result?.exclusionReasons,
+    addon: h?.result?.surchargeRate ?? h?.result?.addonRate,
+    resultKeys: h ? Object.keys(h.result) : [],
+    warnings: h?.result?.warnings,
+    application: h?.application,
+    narrative: h?.narrative,
+    rateImpact: d.rateImpact,
+    notices: d.notices,
+  };
+}
+
+function summarizeCalc(r: Body) {
+  const agg = r.json.data?.aggregated ?? r.json.data?.result ?? {};
+  return {
+    status: r.status,
+    error: r.json.error,
+    bodyAcqCause: r.body.acquisitionCause ?? r.body.properties?.[0]?.acquisitionCause,
+    carryoverKeys: r.body.carryoverTaxation ? Object.keys(r.body.carryoverTaxation) : undefined,
+    appliedRate: agg.appliedRate,
+    surchargeType: agg.surchargeType,
+    isSurchargeSuspended: agg.isSurchargeSuspended,
+    determinedTax: agg.determinedTax,
+    carryover: agg.carryoverTaxationDetail ? {
+      isEligible: agg.carryoverTaxationDetail.isEligible,
+      exclusionReason: agg.carryoverTaxationDetail.exclusionReason,
+      chosen: agg.carryoverTaxationDetail.chosenScenario ?? agg.carryoverTaxationDetail.adoptedScenario ?? agg.carryoverTaxationDetail.selectedScenario,
+      keys: Object.keys(agg.carryoverTaxationDetail),
+      aTax: agg.carryoverTaxationDetail.scenarioA?.determinedTax,
+      bTax: agg.carryoverTaxationDetail.scenarioB?.determinedTax,
+    } : undefined,
+    surchargeDetail: agg.multiHouseSurchargeDetail ? {
+      surchargeType: agg.multiHouseSurchargeDetail.surchargeType,
+      isSurchargeSuspended: agg.multiHouseSurchargeDetail.isSurchargeSuspended,
+      exclusionReasons: agg.multiHouseSurchargeDetail.exclusionReasons,
+    } : undefined,
+    surchargeEval: agg.multiHouseSurchargeEvaluation,
+    multi: agg.multiHouseSurcharge ? {
+      surchargeType: agg.multiHouseSurcharge.surchargeType,
+      isSurchargeSuspended: agg.multiHouseSurcharge.isSurchargeSuspended,
+      exclusionReasons: agg.multiHouseSurcharge.exclusionReasons,
+    } : undefined,
+  };
+}
+
+const out: Record<string, unknown> = {};
+
+describe("vA-C03-01", () => {
+  it("env", () => {
+    out.env = { supabase: !!process.env.NEXT_PUBLIC_SUPABASE_URL };
+  });
+
+  it("[window-lineal-A] 직계존속 증여 2025-06-01 · 증여자 취득 2000-06-01 · 양도 2026-03-01 15억", async () => {
+    const f = menuForm({ td: "2026-03-01", gift: "2025-06-01", donor: "2000-06-01", relation: "lineal", price: "1500000000" });
+    out.windowA_menuValidate = validateAllSurchargeSteps(f).filter((e) => e.severity === "error");
+    const m = await menu(f);
+    out.windowA_menu = summarizeMenu(m);
+    const t = handoff(f, { donorAcquisitionPrice: "100,000,000", giftDateValuation: "1,000,000,000", giftTaxAmount: "0" });
+    out.windowA_calcAsset = { cause: t.assets[0].acquisitionCause, carryover: t.assets[0].carryover, hhCount: t.householdHousingCount };
+    out.windowA_calcIssues = [0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, t).map((i) => i.message));
+    const c = await calc(t);
+    out.windowA_calc = summarizeCalc(c);
+    out.windowA_calcRawKeys = Object.keys(c.json.data?.result ?? c.json.data?.aggregated ?? {});
+    expect(m.status).toBe(200);
+  }, 90_000);
+
+  it("[window-lineal-B] 같은 사실 · 증여자 취득가 14억 · 평가 14.5억 → B 채택 대조", async () => {
+    const f = menuForm({ td: "2026-03-01", gift: "2025-06-01", donor: "2000-06-01", relation: "lineal", price: "1500000000" });
+    const t = handoff(f, { donorAcquisitionPrice: "1,400,000,000", giftDateValuation: "1,450,000,000", giftTaxAmount: "0" });
+    out.windowB_calcIssues = [0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, t).map((i) => i.message));
+    out.windowB_calc = summarizeCalc(await calc(t));
+  }, 90_000);
+
+  it("[window-other] 그 밖의 친족 — 이월과세 대상 아님(대조)", async () => {
+    const f = menuForm({ td: "2026-03-01", gift: "2025-06-01", donor: "2000-06-01", relation: "other", price: "1500000000" });
+    out.windowOther_menuValidate = validateAllSurchargeSteps(f).filter((e) => e.severity === "error");
+    out.windowOther_menu = summarizeMenu(await menu(f));
+  }, 90_000);
+
+  it("[12ho-spouse-A] 배우자 증여 2019-01-01 · 증여자 취득 2005-01-01 · 양도 2020-03-01", async () => {
+    const f = menuForm({ td: "2020-03-01", gift: "2019-01-01", donor: "2005-01-01", relation: "spouse", price: "1500000000" });
+    out.ho12_menuValidate = validateAllSurchargeSteps(f).filter((e) => e.severity === "error");
+    out.ho12_menu = summarizeMenu(await menu(f));
+    const t = handoff(f, { donorAcquisitionPrice: "100,000,000", giftDateValuation: "1,000,000,000", giftTaxAmount: "0" });
+    out.ho12_calcAsset = { cause: t.assets[0].acquisitionCause };
+    out.ho12_calcIssues = [0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, t).map((i) => i.message));
+    out.ho12_calc = summarizeCalc(await calc(t));
+  }, 90_000);
+
+  it("[gift-2yr-plus] 대조 — 증여 2023-06-01(증여일부터도 2년 이상)이면 메뉴도 유예", async () => {
+    const f = menuForm({ td: "2026-03-01", gift: "2023-06-01", donor: "2000-06-01", relation: "lineal", price: "1500000000" });
+    out.gift2yr_menu = summarizeMenu(await menu(f));
+  }, 90_000);
+
+  it("dump", () => {
+    require("node:fs").writeFileSync("evidence/probes/vA-C03/vA-C03-01.out.json", JSON.stringify(out, null, 1));
+  });
+});

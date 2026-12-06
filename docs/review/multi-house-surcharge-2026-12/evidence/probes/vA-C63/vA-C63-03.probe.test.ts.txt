@@ -1,0 +1,65 @@
+/** probe vA-C63-03 — 수정 방향 점검: SN-1 장면의 S2·S3가 법령상 성립 가능한 사실인가 + 성립 가능한 대체 장면 */
+import { describe, it } from "vitest";
+import { judgeSurchargeRows, judgeSurchargeRowSimplified } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const GANGNAM = "1168010100", SEOCHO = "1165010100", GURI = "4131010100", GANGNEUNG = "5115010100";
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function setup(td: string, houses: object[], over: Partial<TransferTaxInput> = {}) {
+  const TD = new Date(td);
+  const rates = parseRatesFromMap(loadFallbackTransferRates(TD));
+  const i = baseTransferInput({
+    transferDate: TD, acquisitionDate: new Date("2015-01-01"), isOneHousehold: true, isRegulatedArea: true,
+    householdHousingCount: houses.length, residencePeriodMonths: 0,
+    houses: houses as TransferTaxInput["houses"], sellingHouseId: "selling", ...over,
+  } as Partial<TransferTaxInput>);
+  const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!;
+  return { i, rates, rows: judgeSurchargeRows(i, rates, headline) };
+}
+const sens = (rows: ReturnType<typeof judgeSurchargeRows>, id: string) => {
+  const r = rows.find((x) => x.houseId === id)!;
+  return `stage=${r.stage} sens=${JSON.stringify(r.sensitivity.map((s) => s.id))}`;
+};
+// 행 h2를 양도 주택으로 본 간이 입력에 나·다목 최선 사실을 넣고 다시 판정
+function graceRerun(td: string, houses: object[], gp: Record<string, unknown>) {
+  const { i, rates } = setup(td, houses);
+  const s = judgeSurchargeRowSimplified(i, rates, "h2")!;
+  const r = determineMultiHouseSurcharge({ ...s.input, gracePeriod: gp as never }, rates.houseCountExclusionRules!,
+    rates.regulatedAreaHistory ?? null, rates.surchargeSpecialRules, true);
+  return `type=${r.surchargeType} applicable=${r.surchargeApplicable} suspended=${r.isSurchargeSuspended} basis=${(r as unknown as Record<string, unknown>).surchargeSuspensionBasis ?? "-"} warnings=${JSON.stringify(r.warnings).slice(0, 200)}`;
+}
+const DA = (contract: string) => ({ contractDate: new Date(contract), isLandPermitTarget: false, depositReceiptConfirmed: true });
+const NA = (contract: string) => ({ contractDate: new Date(contract), isLandPermitTarget: true, permitApplicationDate: new Date("2026-05-09"), permitGranted: true, depositReceiptConfirmed: true });
+
+describe("vA-C63-03", () => {
+  const GS = [house("selling", GANGNAM), house("h2", SEOCHO)];
+  it("(e) SN-1 장면(2026-09-18 강남+서초) 서초 행에 나·다목 최선 사실을 넣어도 중과인가", () => {
+    console.log(`[e] 다목 계약 2026-05-09: ${graceRerun("2026-09-18", GS, DA("2026-05-09"))}`);
+    console.log(`[e] 나목 계약 2026-05-09: ${graceRerun("2026-09-18", GS, NA("2026-05-09"))}`);
+    console.log(`[e] 나목 계약 2026-06-01: ${graceRerun("2026-09-18", GS, NA("2026-06-01"))}`);
+    console.log(`[e] 나목 계약 2026-09-10: ${graceRerun("2026-09-18", GS, NA("2026-09-10"))}`);
+  });
+  it("(f) 성립 가능한 날(2026-09-01) 서초 행 — 다목 최선 사실이면 유예", () => {
+    console.log(`[f] 2026-09-01 다목 계약 2026-05-08: ${graceRerun("2026-09-01", GS, DA("2026-05-08"))}`);
+  });
+  it("(g) S3 날짜 상한 — 양도일만 바꿔 서초 행 민감도", () => {
+    for (const td of ["2026-09-01", "2026-09-09", "2026-09-10", "2026-09-18", "2026-11-10", "2028-01-01", "2030-06-30"]) {
+      console.log(`[g] ${td} 강남+서초 서초 행 ${sens(setup(td, GS).rows, "h2")} · 강남+구리 구리 행 ${sens(setup(td, [house("selling", GANGNAM), house("h2", GURI)]).rows, "h2")}`);
+    }
+  });
+  it("(h) S2 — 두 주택 모두 수도권 vs 다른 주택이 수도권 밖", () => {
+    console.log(`[h] 강남+서초(모두 수도권) 서초 행 ${sens(setup("2026-09-18", GS).rows, "h2")}`);
+    console.log(`[h] 강남+구리(모두 수도권) 구리 행 ${sens(setup("2026-09-18", [house("selling", GANGNAM), house("h2", GURI)]).rows, "h2")}`);
+    const r = setup("2026-09-18", [house("selling", GANGNEUNG, { region: "non_capital" }), house("h2", SEOCHO)], { isRegulatedArea: false });
+    console.log(`[h] 강릉 5억(수도권 밖·양도)+서초 서초 행 ${sens(r.rows, "h2")} · headline 행 ${sens(r.rows, "selling")}`);
+  });
+});

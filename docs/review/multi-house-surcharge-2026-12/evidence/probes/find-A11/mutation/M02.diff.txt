@@ -1,0 +1,15 @@
+ .../calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+index 2b7478c68..db3579ee8 100644
+--- a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
++++ b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+@@ -160,7 +160,7 @@ function houseRowsOf(
+   return rows.map((row) => {
+     const h = rawHouses.get(row.houseId);
+     const code = h?.regionCode;
+-    const excluded = (headline ?? row.result).excludedHouses.find((e) => e.houseId === row.houseId);
++    const excluded = row.result.excludedHouses.find((e) => e.houseId === row.houseId);
+     return {
+       ...row,
+       regionCriteria: code ? classifyRegionCriteriaDetail(code) : null,

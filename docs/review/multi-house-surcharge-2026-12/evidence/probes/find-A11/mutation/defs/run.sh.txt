@@ -1,0 +1,20 @@
+#!/bin/bash
+D=<scratchpad>
+W=<mutation-worktree>
+OUT=$D/mhsr-probes/find-A11/mutation
+mkdir -p $OUT
+cd $W
+for m in "$@"; do
+  M=$D/a11-mut/$m
+  F=$(cat $M/file)
+  python3 -I $D/a11-mut/mutate.py "$W/$F" $M/old $M/new || { echo "$m APPLY-FAIL" >> $OUT/summary.txt; continue; }
+  git diff --stat > $OUT/$m.diff.txt; git diff >> $OUT/$m.diff.txt
+  npx vitest run $(cat $D/a11-testset.txt | tr '\n' ' ') --maxWorkers=3 --reporter=default > $OUT/$m.log 2>&1
+  git checkout -- "$F"
+  files=$(grep -E "^ +Test Files" $OUT/$m.log | tail -1)
+  tests=$(grep -E "^ +Tests " $OUT/$m.log | tail -1)
+  failed=$(grep -E "^ (FAIL|×)" $OUT/$m.log | sed 's/^ *//' | sort -u | head -8 | tr '\n' ';')
+  echo "$m | $files | $tests | $failed" >> $OUT/summary.txt
+done
+git status --short | head -5 >> $OUT/summary.txt
+echo DONE >> $OUT/summary.txt

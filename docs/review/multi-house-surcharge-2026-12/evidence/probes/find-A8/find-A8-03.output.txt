@@ -1,0 +1,7 @@
+stdout | __tests__/zz-mhsr-probe/find-A8-03.probe.test.tsx > find-A8-03 > ⑤ 오류를 남긴 채 홈 → 재진입하면 ① 상단에 옛 오류
+[A8-03] at ⑤: error = "취득가액(실지거래가액)을 입력하세요." result = set
+[A8-03] after home: push = ["/"] step = 0 result = null error = "취득가액(실지거래가액)을 입력하세요."
+stdout | __tests__/zz-mhsr-probe/find-A8-03.probe.test.tsx > find-A8-03 > ⑤ 오류를 남긴 채 홈 → 재진입하면 ① 상단에 옛 오류
+[A8-03] re-entry: step = 0 | rose banners = ["취득가액(실지거래가액)을 입력하세요."]
+ ✓ |dom| __tests__/zz-mhsr-probe/find-A8-03.probe.test.tsx > find-A8-03 > ⑤ 오류를 남긴 채 홈 → 재진입하면 ① 상단에 옛 오류 280ms
+      Tests  1 passed (1)

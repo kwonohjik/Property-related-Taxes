@@ -1,0 +1,48 @@
+===== P1 2주택 =====
+validationErrors(⑧): []
+stage=self_low_price type=none eff=2 raw=3
+engine exclusionReasons=[{"type":"low_price_local_house","detail":"양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의10①1호)"}]
+engine basis=["소득세법 시행령 §167의10①1호"]
+  [1] regulated 조정대상지역 | basis=["2020-06-19 고시 — 경기도 평택시 지정"] | sentences=["양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."]
+  [2] criteria* 가액기준 — 기준시가 이하 | basis=["소득세법 시행령 §167의3①1호"] | sentences=["소재지가 읍·면 지역이라 가액기준이 적용됩니다.","양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다."]
+  [3] count 2 | basis=["소득세법 시행령 §167의3"] | sentences=["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."]
+  [4] conclusion 중과 없음 | basis=[] | sentences=["다주택 중과를 적용하지 않습니다."]
+  narrative step ids=["regulated","criteria","count","conclusion"]
+  engine basis appears in rendered narrative/notices? 소득세법 시행령 §167의10①1호=false
+  selling row countExclusion={"reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}
+===== P2 1+1 =====
+validationErrors(⑧): []
+stage=self_low_price type=none eff=2 raw=3
+engine exclusionReasons=[{"type":"low_price_local_house","detail":"양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의11①3호·②)"}]
+engine basis=["소득세법 시행령 §167의11①3호·②"]
+  [1] regulated 조정대상지역 | basis=["2020-06-19 고시 — 경기도 평택시 지정"] | sentences=["양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."]
+  [2] criteria* 가액기준 — 기준시가 이하 | basis=["소득세법 시행령 §167의3①1호"] | sentences=["소재지가 읍·면 지역이라 가액기준이 적용됩니다.","양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다."]
+  [3] count 2 | basis=["소득세법 시행령 §167의3"] | sentences=["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."]
+  [4] conclusion 중과 없음 | basis=[] | sentences=["다주택 중과를 적용하지 않습니다."]
+  narrative step ids=["regulated","criteria","count","conclusion"]
+  engine basis appears in rendered narrative/notices? 소득세법 시행령 §167의11①3호·②=false
+  selling row countExclusion={"reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}
+===== P3 3주택(대조) =====
+validationErrors(⑧): []
+stage=self_low_price type=none eff=3 raw=4
+engine exclusionReasons=[{"type":"low_price_local_house","detail":"양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의3①1호)"}]
+engine basis=["소득세법 시행령 §167의3①1호"]
+  [1] regulated 조정대상지역 | basis=["2020-06-19 고시 — 경기도 평택시 지정"] | sentences=["양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."]
+  [2] criteria* 가액기준 — 기준시가 이하 | basis=["소득세법 시행령 §167의3①1호"] | sentences=["소재지가 읍·면 지역이라 가액기준이 적용됩니다.","양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다."]
+  [3] count 3 | basis=["소득세법 시행령 §167의3"] | sentences=["세대가 보유한 주택·조합원입주권·분양권 4개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."]
+  [4] conclusion 중과 없음 | basis=[] | sentences=["다주택 중과를 적용하지 않습니다."]
+  narrative step ids=["regulated","criteria","count","conclusion"]
+  engine basis appears in rendered narrative/notices? 소득세법 시행령 §167의3①1호=true
+  selling row countExclusion={"reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}
+===== P4 합3 =====
+validationErrors(⑧): []
+stage=self_low_price type=none eff=3 raw=4
+engine exclusionReasons=[{"type":"low_price_local_house","detail":"양도 주택이 지방 저가주택(양도 당시 기준시가 200,000,000, 3억 이하) — 중과 배제 (소득세법 시행령 §167의4③1호·②1호)"}]
+engine basis=["소득세법 시행령 §167의4③1호·②1호"]
+  [1] regulated 조정대상지역 | basis=["2020-06-19 고시 — 경기도 평택시 지정"] | sentences=["양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."]
+  [2] criteria* 가액기준 — 기준시가 이하 | basis=["소득세법 시행령 §167의3①1호"] | sentences=["소재지가 읍·면 지역이라 가액기준이 적용됩니다.","양도 당시 기준시가(200,000,000)가 한도(300,000,000) 이하이므로 주택 수에 산입하지 않고, 이 주택을 양도할 때 다주택 중과를 적용하지 않습니다."]
+  [3] count 3 | basis=["소득세법 시행령 §167의3"] | sentences=["세대가 보유한 주택·조합원입주권·분양권 4개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."]
+  [4] conclusion 중과 없음 | basis=[] | sentences=["다주택 중과를 적용하지 않습니다."]
+  narrative step ids=["regulated","criteria","count","conclusion"]
+  engine basis appears in rendered narrative/notices? 소득세법 시행령 §167의4③1호·②1호=false
+  selling row countExclusion={"reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}

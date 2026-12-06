@@ -1,0 +1,70 @@
+/**
+ * probe find-G3-02 — §167의3⑨ 「제1항에 따른 주택 수」·§167의4⑤ 「제2항에 따른」 차감 대상 범위(엔진 직접).
+ */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { determineMultiHouseSurcharge, type PresaleRight } from "@/lib/tax-engine/multi-house-surcharge";
+import { defaultRules, mockRegulatedHistory, suspensionNone, makeHouse, makeInput } from "../tax-engine/_helpers/multi-house-mock";
+
+const OUT =
+  "evidence/probes/find-G3/find-G3-02.out.txt";
+const log = (s: string) => fs.appendFileSync(OUT, s + "\n");
+const run = (input: Parameters<typeof determineMultiHouseSurcharge>[0]) =>
+  determineMultiHouseSurcharge(input, defaultRules, mockRegulatedHistory, suspensionNone, true);
+const show = (label: string, r: ReturnType<typeof run>) =>
+  log(
+    `\n== ${label} ==\n` +
+      JSON.stringify(
+        {
+          effectiveHouseCount: r.effectiveHouseCount,
+          surchargeType: r.surchargeType,
+          excluded: r.excludedHouses.map((e) => `${e.houseId}:${e.reason}`),
+          excludedRights: r.excludedPresaleRights,
+          warnings: r.warnings.filter((w) => /혼인|배우자/.test(w)),
+        },
+        null,
+        2,
+      ),
+  );
+
+const SEOUL = { regionCode: "11680" };
+const ACQ = new Date("2015-01-01");
+const M = { marriageDate: new Date("2020-06-01") };
+const TD = new Date("2022-03-02");
+
+describe("find-G3-02", () => {
+  it("run", () => {
+    try {
+      fs.unlinkSync(OUT);
+    } catch {
+      /* none */
+    }
+    // E1 배우자 쪽 지방 저가(1호 불산입) 행 「예」 + 배우자 쪽 서울 행 「예」 → 1호 행은 이중으로 빼면 안 된다
+    const houses = [
+      makeHouse("self", { ...SEOUL, acquisitionDate: ACQ }),
+      makeHouse("a2", { ...SEOUL, acquisitionDate: ACQ, mergeOrigin: "seller_side" }),
+      makeHouse("b1", { region: "non_capital", regionCriteria: "VALUE", officialPrice: 80_000_000, acquisitionDate: ACQ, mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" }),
+      makeHouse("b2", { ...SEOUL, acquisitionDate: ACQ, mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" }),
+    ];
+    show("E1 1호 배우자 행 + 서울 배우자 행", run(makeInput(houses, { sellingHouseId: "self", transferDate: TD, marriageMerge: M })));
+
+    // E2 배우자 보유 권리가 가액기준 3억 이하(§167의4②1호 불산입) 「예」 → 빼면 안 된다
+    const right = (id: string, over: Partial<PresaleRight>): PresaleRight =>
+      ({ id, type: "redevelopment_right", acquisitionDate: ACQ, region: "capital", ...over }) as PresaleRight;
+    const h2 = [makeHouse("self", { ...SEOUL, acquisitionDate: ACQ }), makeHouse("a2", { ...SEOUL, acquisitionDate: ACQ, mergeOrigin: "seller_side" })];
+    show(
+      "E2 권리: 서울 입주권(산입) 예 + 지방 저가 입주권(불산입) 예",
+      run(
+        makeInput(h2, {
+          sellingHouseId: "self",
+          transferDate: TD,
+          marriageMerge: M,
+          presaleRights: [
+            right("rc", { spouseHeldAtTransfer: "yes" }),
+            right("rl", { region: "non_capital", regionCriteria: "VALUE", rightValue: 80_000_000, spouseHeldAtTransfer: "yes" }),
+          ],
+        }),
+      ),
+    );
+  });
+});

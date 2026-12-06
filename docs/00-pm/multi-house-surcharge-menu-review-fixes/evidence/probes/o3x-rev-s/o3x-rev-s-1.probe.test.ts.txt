@@ -1,0 +1,92 @@
+/**
+ * probe o3x-rev-s-1 — 동기화 렌즈 검토: 재개발 완공APT(명부 있음) 계산기 결과에
+ * 표시용 `multiHouseSurchargeDetail`(계산기 중과 카드의 입력)이 실리는지, 중과 엔진 `warnings`가 결과 `warnings`에 합쳐지는지.
+ * 대조: 같은 명부의 일반 주택(housing) 양도.
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { runCalc, redevAptForm, houseRow } from "../calc/_helpers/redev-one-house-route";
+
+const OUT = "docs/00-pm/multi-house-surcharge-menu-review-fixes/evidence/probes/o3x-rev-s/o3x-rev-s-1.out.txt";
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
+});
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const houses = () => [
+  houseRow("h1", "2003-05-01", { region: "capital", regionCode: GANGNAM, officialPrice: "800000000", isApartment: true, acquisitionOrigin: "general" } as never),
+  houseRow("h2", "2004-05-01", { region: "capital", regionCode: SEOCHO, officialPrice: "700000000", isApartment: true, acquisitionOrigin: "general" } as never),
+];
+const SUCC = (acq: string, approval: string, completion: string) => ({
+  acquisitionDate: acq, redevIsSuccessorMember: "yes", redevApprovalDate: approval, redevCompletionDate: completion,
+  redevActualAcquisitionPrice: "500000000", fixedAcquisitionPrice: "500000000", redevSettlementAmount: "0",
+  residenceInputMode: "direct", residencePeriods: [],
+});
+const LAND = (acq: string, completion: string) => ({
+  acquisitionDate: acq, redevIsSuccessorMember: "no", redevOriginalAssetType: "land", redevApprovalDate: "2017-06-01",
+  redevCompletionDate: completion, redevActualAcquisitionPrice: "400000000", redevSettlementAmount: "100000000",
+  residenceInputMode: "direct", residencePeriods: [],
+});
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function log(id: string, r: any) {
+  const res = r.result ?? {};
+  appendFileSync(OUT, JSON.stringify({
+    id, status: r.status, issues: (r.issues ?? []).length,
+    hasDetail: res.multiHouseSurchargeDetail !== undefined,
+    shortTermNote: res.shortTermNote ?? null, rateClause: res.rateClause ?? null,
+    hasEvaluation: res.multiHouseSurchargeEvaluation !== undefined,
+    evalCrisis: res.multiHouseSurchargeEvaluation?.rateSurchargeStatutoryExcluded,
+    evalWarnings: (res.multiHouseSurchargeEvaluation?.warnings ?? []).length,
+    detailWarnings: res.multiHouseSurchargeDetail ? res.multiHouseSurchargeDetail.warnings.length : null,
+    resultWarnings: (res.warnings ?? []).length,
+    appliedRate: res.appliedRate, totalTax: res.totalTax,
+  }) + "\n");
+}
+describe("o3x-rev-s-1", () => {
+  it("runs", async () => {
+    writeFileSync(OUT, "");
+    const cells: Array<[string, Record<string, unknown>, string]> = [
+      ["R-succ 승계2011-03-01 준공2024-06-01 양도2026-12-01", SUCC("2011-03-01", "2010-06-01", "2024-06-01"), "2026-12-01"],
+      ["R-land 토지2010-03-01 준공2024-06-01 양도2026-12-01", LAND("2010-03-01", "2024-06-01"), "2026-12-01"],
+    ];
+    for (const [id, member, td] of cells) {
+      const f = redevAptForm({
+        houses: houses(), count: "3", price: "1500000000",
+        assetOver: { ...member, regionCode: GANGNAM },
+        formOver: { residencePeriodMonths: "0", transferDate: td, filingDate: "2027-02-28", isRegulatedArea: true, isOneHousehold: true } as never,
+      });
+      log(id, await runCalc(f));
+    }
+    // 대조 — 같은 명부 · 일반 주택(housing) 양도: 자산 종류만 housing으로 바꾼다
+    const g = redevAptForm({
+      houses: houses(), count: "3", price: "1500000000",
+      assetOver: { assetKind: "housing", acquisitionDate: "2010-03-01", regionCode: GANGNAM, fixedAcquisitionPrice: "500000000", residenceInputMode: "direct", residencePeriods: [] },
+      formOver: { residencePeriodMonths: "0", transferDate: "2026-12-01", filingDate: "2027-02-28", isRegulatedArea: true, isOneHousehold: true } as never,
+    });
+    log("G-housing 취득2010-03-01 양도2026-12-01(대조)", await runCalc(g));
+    // shortTermNote 전파 — 비조정 · 명부 없음 · 가구 1주택. 승계(단기 70%가 이미 서는 갈래)와 일반 주택 대조.
+    const n6 = redevAptForm({
+      houses: [], count: "1", price: "1500000000",
+      assetOver: { ...SUCC("2018-03-01", "2017-06-01", "2024-06-01"), regionCode: GANGNAM },
+      formOver: { residencePeriodMonths: "0", transferDate: "2025-03-04", filingDate: "2025-05-31", isRegulatedArea: false, isOneHousehold: true } as never,
+    });
+    log("N-succ 승계2018-03-01 준공2024-06-01 양도2025-03-04 비조정 명부없음", await runCalc(n6));
+    const gh = redevAptForm({
+      houses: [], count: "1", price: "1500000000",
+      assetOver: { assetKind: "housing", acquisitionDate: "2024-06-01", regionCode: GANGNAM, fixedAcquisitionPrice: "500000000", residenceInputMode: "direct", residencePeriods: [] },
+      formOver: { residencePeriodMonths: "0", transferDate: "2025-03-04", filingDate: "2025-05-31", isRegulatedArea: false, isOneHousehold: true } as never,
+    });
+    log("N-housing 취득2024-06-01 양도2025-03-04 비조정 명부없음(대조)", await runCalc(gh));
+  });
+});

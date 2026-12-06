@@ -1,0 +1,7 @@
+stdout | __tests__/zz-mhsr-probe/find-A8-02.probe.test.tsx > find-A8-02 > ?new=1 재진입 — 옛 입력 판정 요청이 나가는가
+[A8-02] fetch calls = 1 | sent houses = [2] | sent transferDate = ["2021-06-01"]
+[A8-02] after mount: step = 0 result = null isLoading = false | form transferDate = "" | url = 
+stdout | __tests__/zz-mhsr-probe/find-A8-02.probe.test.tsx > find-A8-02 > ?new=1 재진입 — 옛 입력 판정 요청이 나가는가
+[A8-02] pair(no ?new): fetch calls = 1 | result = multi_house_2
+ ✓ |dom| __tests__/zz-mhsr-probe/find-A8-02.probe.test.tsx > find-A8-02 > ?new=1 재진입 — 옛 입력 판정 요청이 나가는가 182ms
+      Tests  1 passed (1)

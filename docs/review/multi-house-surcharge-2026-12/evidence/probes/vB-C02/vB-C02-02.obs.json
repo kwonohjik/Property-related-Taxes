@@ -1,0 +1,62 @@
+[
+ {
+  "label": "2H-control",
+  "status": 200,
+  "validate": [],
+  "simGate": null,
+  "exemption": {
+   "isExempt": false,
+   "unmet": [],
+   "undetermined": []
+  },
+  "headline": "multi_house_2",
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthdRate": 0,
+   "rate": 0.6,
+   "sur": 0.2,
+   "total": 299816000
+  },
+  "B": {
+   "isExempt": false,
+   "lthdRate": 0.22,
+   "rate": 0.4,
+   "sur": null,
+   "total": 141966000
+  },
+  "diff": 157850000
+ },
+ {
+  "label": "2H-demolished-2026-06-01",
+  "status": 200,
+  "validate": [
+   "warning:demolishedBeforeBalance"
+  ],
+  "simGate": null,
+  "exemption": {
+   "isExempt": false,
+   "unmet": [],
+   "undetermined": []
+  },
+  "headline": "multi_house_2",
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthdRate": 0,
+   "rate": 0.6,
+   "sur": 0.2,
+   "total": 299816000
+  },
+  "B": {
+   "isExempt": false,
+   "lthdRate": 0.22,
+   "rate": 0.4,
+   "sur": null,
+   "total": 141966000
+  },
+  "diff": 157850000
+ }
+]

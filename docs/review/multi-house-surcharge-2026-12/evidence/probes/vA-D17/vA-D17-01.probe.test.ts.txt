@@ -1,0 +1,117 @@
+/** probe vA-D17-01 — 1세대 아님 선언이 중과 판정 결론·고지·S1·배우자 행에 닿는 경로 재현 (리뷰 전용, 단언 없음) */
+import { it, vi, beforeAll, afterAll } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/vA-D17/vA-D17-01.obs.txt";
+const TD = "2026-11-02";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+beforeAll(() => {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date("2026-12-06T03:00:00Z"));
+  writeFileSync(OUT, `initial isOneHousehold default = ${createInitialOneHouseJudgmentForm().isOneHousehold}\n`);
+});
+afterAll(() => vi.useRealTimers());
+
+function mk(top: Record<string, unknown>, sellingAcq: string, sellingCode: string, houses: Record<string, unknown>[]) {
+  const c = {
+    id: "d17", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "1500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: sellingAcq, regionCode: sellingCode, standardPriceAtTransfer: "900000000" },
+      houses,
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(label: string, f: ReturnType<typeof mk>) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const zod = propertySchema.safeParse(body.property);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json.data;
+  const v = validateAllSurchargeSteps(f);
+  const surchargePart = JSON.stringify({ headline: d?.headline, rows: d?.rows, rateImpact: d?.rateImpact, notices: d?.notices });
+  const out = {
+    label,
+    status: res.status,
+    zodOk: zod.success,
+    zodIsOneHousehold: zod.success ? (zod.data as { isOneHousehold?: boolean }).isOneHousehold : "n/a",
+    body: {
+      isOneHousehold: body.property.isOneHousehold,
+      temporaryTwoHouse: body.property.temporaryTwoHouse ?? null,
+      houses: (body.property.houses as { id: string; isSpouseOwned?: boolean; acquisitionDate?: string }[] | undefined)?.map((h) => `${h.id}${h.isSpouseOwned ? "(배우자)" : ""}@${h.acquisitionDate}`),
+    },
+    errors: v.filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`),
+    warnings: v.filter((e) => e.severity === "warning").map((e) => `${e.field}: ${e.message}`),
+    notices: d?.notices,
+    headline: d?.headline && {
+      type: d.headline.result.surchargeType,
+      applicable: d.headline.result.surchargeApplicable,
+      count: d.headline.result.effectiveHouseCount,
+      exclusionReasons: d.headline.result.exclusionReasons,
+      warnings: d.headline.result.warnings,
+      stage: d.headline.decisionStage,
+      narrativeChecks: d.headline.narrative?.checks,
+      narrativeExclusion: d.headline.narrative?.steps?.find((s: { id: string }) => s.id === "exclusion"),
+      narrativeConclusion: d.headline.narrative?.steps?.find((s: { id: string }) => s.id === "conclusion"),
+    },
+    rows: d?.rows?.houses?.map((r: { houseId: string; basis: string; result: { surchargeType: string; effectiveHouseCount: number; exclusionReasons: { type: string }[] }; stage: string; sensitivity?: { id: string; message: string }[] }) => ({
+      id: r.houseId, basis: r.basis, type: r.result.surchargeType, count: r.result.effectiveHouseCount, stage: r.stage,
+      excl: r.result.exclusionReasons.map((e) => e.type), sens: (r.sensitivity ?? []).map((s) => `${s.id}: ${s.message}`),
+    })),
+    rateImpact: d?.rateImpact,
+    exemption: d && {
+      isExempt: d.exemption.judgment.isExempt,
+      reason: d.exemption.judgment.reason ?? d.exemption.judgment.summary ?? null,
+      keys: Object.keys(d.exemption.judgment),
+      unmet: d.exemption.judgment.unmetExceptions?.map((u: { id: string; reasons: string[] }) => `${u.id}: ${u.reasons.join(" / ")}`),
+      undetermined: d.exemption.judgment.undetermined?.map((u: { id: string }) => u.id),
+      pending: d.exemption.judgment.pending?.map((u: { id: string }) => u.id),
+    },
+    surchargePart_mentions_1세대아님: /1세대에 해당하지|1세대 아님|1세대가 아닌|1세대 비해당|1세대 요건/.test(surchargePart),
+    error: json.error,
+  };
+  appendFileSync(OUT, `\n===== ${label} =====\n` + JSON.stringify(out, null, 2) + "\n");
+  return d;
+}
+
+// 강남 종전(2015) 양도 + 서초 신규(2025-12-01) — 일시적 2주택
+const rosterNew = [{ id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2025-12-01", acquisitionOrigin: "general" }];
+// 서초 신규 양도 + 강남 종전 보유 행 (S1 전환 대상이 종전주택 행)
+const rosterOld = [{ id: "h1", regionCode: GANGNAM, officialPrice: "800000000", acquisitionDate: "2015-01-01" }];
+
+it("A 1세대 ON · 종전 양도", async () => { await judge("A 1세대 ON · 강남 종전 양도 + 서초 신규", mk({}, "2015-01-01", GANGNAM, rosterNew)); });
+it("C 1세대 OFF · 종전 양도", async () => { await judge("C 1세대 OFF · 강남 종전 양도 + 서초 신규", mk({ isOneHousehold: false }, "2015-01-01", GANGNAM, rosterNew)); });
+it("A2 1세대 ON · 신규 양도(행=종전)", async () => { await judge("A2 1세대 ON · 서초 신규 양도 + 강남 종전 행", mk({}, "2025-12-01", SEOCHO, rosterOld)); });
+it("C2 1세대 OFF · 신규 양도(행=종전)", async () => { await judge("C2 1세대 OFF · 서초 신규 양도 + 강남 종전 행", mk({ isOneHousehold: false }, "2025-12-01", SEOCHO, rosterOld)); });
+
+const three = [
+  { id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2016-01-01" },
+  { id: "h2", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2017-01-01", isSpouseOwned: true },
+];
+it("E 1세대 OFF · 3주택(배우자 행)", async () => { await judge("E 1세대 OFF · 3주택(배우자 보유 행)", mk({ isOneHousehold: false }, "2015-01-01", GANGNAM, three)); });
+it("F 1세대 ON · 3주택(배우자 행)", async () => { await judge("F 1세대 ON · 3주택(배우자 보유 행)", mk({}, "2015-01-01", GANGNAM, three)); });
+// 2주택 + 배우자 행만(일시적 2주택 아님) — 배우자 행 경고 여부만
+const spouse2 = [{ id: "h2", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2017-01-01", isSpouseOwned: true }];
+it("G 1세대 OFF · 2주택(배우자 행만)", async () => { await judge("G 1세대 OFF · 2주택(배우자 보유 행만)", mk({ isOneHousehold: false }, "2015-01-01", GANGNAM, spouse2)); });

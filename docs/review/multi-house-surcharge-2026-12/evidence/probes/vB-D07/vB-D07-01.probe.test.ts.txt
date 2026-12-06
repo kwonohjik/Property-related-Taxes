@@ -1,0 +1,135 @@
+/**
+ * probe vB-D07-01 — §167의3⑨ 단서 날짜 목록에 2021.1.1. 전 분양권이 들어가는지(검증 렌즈 B).
+ * 메뉴 경로: 폼 → buildMultiHouseSurchargeApiBody(④) → route POST → 응답. ⑧(validateAllSurchargeSteps)·질문 게이트도 본다.
+ */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { spouseHoldingQuestionApplies } from "@/lib/calc/spouse-holding-scope";
+import { marriageSubtractionWindowOpen } from "@/lib/tax-engine/spouse-holding-at-transfer";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry, PresaleRightEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { withPhrpAnsweredNo } from "../calc/_helpers/phrp-154-10-answer";
+
+const OUT =
+  "evidence/probes/vB-D07/vB-D07-01.out.txt";
+const log = (s: string) => fs.appendFileSync(OUT, s + "\n");
+
+function form(houses: HouseEntry[], over: Partial<OneHouseJudgmentFormData> = {}) {
+  const f = createInitialOneHouseJudgmentForm();
+  return withPhrpAnsweredNo({
+    ...f,
+    isOneHousehold: true,
+    transferDate: "2021-03-02",
+    contractTotalPrice: "900000000",
+    marriageDate: "2019-06-01",
+    assets: [
+      {
+        ...f.assets[0],
+        assetKind: "housing",
+        acquisitionDate: "2015-01-01",
+        regionCode: "1168010100",
+        standardPriceAtTransfer: "600000000",
+        residenceInputMode: "direct",
+        residencePeriods: [],
+      },
+    ],
+    houses,
+    ...over,
+  } as OneHouseJudgmentFormData);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = { ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 400000000, expenses: 0 } };
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  return { status: res.status, data: j.data, error: j.error, bodyRights: body.presaleRights ?? (body as any).presaleRights };
+}
+
+function summary(label: string, f: OneHouseJudgmentFormData, r: Awaited<ReturnType<typeof judge>>) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const h = r.data?.headline?.result;
+  const sim = r.data?.simulation;
+  log(
+    `\n===== ${label} =====\n` +
+      JSON.stringify(
+        {
+          status: r.status,
+          error: r.error,
+          validationErrors: errs,
+          spouseQuestionShown: spouseHoldingQuestionApplies(f as unknown as TransferFormData),
+          effectiveHouseCount: h?.effectiveHouseCount,
+          surchargeType: h?.surchargeType,
+          excluded: h?.excludedHouses?.map((e: { houseId: string; reason: string }) => `${e.houseId}:${e.reason}`),
+          addonRate: r.data?.rateImpact?.addonRate,
+          rights: r.data?.rows?.rights,
+          simWith: sim?.withSurcharge?.totalTax,
+          simWithout: sim?.withoutSurcharge?.totalTax,
+          marriageWarnings: (h?.warnings ?? []).filter((w: string) => /혼인|배우자/.test(w)),
+        },
+        null,
+        2,
+      ),
+  );
+}
+
+const base = (): HouseEntry[] => [
+  makeHouse("a2", { regionCode: "1165010100", acquisitionDate: "2012-01-01", officialPrice: "500000000", mergeOrigin: "seller_side" } as Partial<HouseEntry>),
+  makeHouse("b1", {
+    regionCode: "1171010100",
+    acquisitionDate: "2013-01-01",
+    officialPrice: "500000000",
+    mergeOrigin: "counterpart_side",
+    spouseHeldAtTransfer: "yes",
+  } as Partial<HouseEntry>),
+];
+const right = (acq: string): PresaleRightEntry => ({
+  id: "r1",
+  type: "presale_right",
+  acquisitionDate: acq,
+  region: "capital",
+  regionCode: "4121010100",
+  rightValue: "500000000",
+});
+
+describe("vB-D07-01", () => {
+  it("run", async () => {
+    try {
+      fs.unlinkSync(OUT);
+    } catch {
+      /* none */
+    }
+    // 술어 단독: 혼인 2019-06-01 · 양도 2021-03-02 · 취득일 목록에 2020-03-01 하나
+    log(
+      "predicate windowOpen([]) = " +
+        marriageSubtractionWindowOpen({ marriageDate: new Date("2019-06-01"), transferDate: new Date("2021-03-02"), acquisitionDates: [] }) +
+        " · windowOpen([2020-03-01]) = " +
+        marriageSubtractionWindowOpen({
+          marriageDate: new Date("2019-06-01"),
+          transferDate: new Date("2021-03-02"),
+          acquisitionDates: [new Date("2020-03-01")],
+        }),
+    );
+    let f = form(base());
+    summary("Q1 분양권 없음", f, await judge(f));
+    f = form(base(), { presaleRights: [right("2020-03-01")] } as Partial<OneHouseJudgmentFormData>);
+    summary("Q2 혼인 뒤 2020-03-01 분양권(2021 전)", f, await judge(f));
+    f = form(base(), { presaleRights: [right("2019-01-01")] } as Partial<OneHouseJudgmentFormData>);
+    summary("Q3 혼인 전 2019-01-01 분양권", f, await judge(f));
+    f = form(base(), { presaleRights: [right("2021-02-01")] } as Partial<OneHouseJudgmentFormData>);
+    summary("Q4 대조: 혼인 뒤 2021-02-01 분양권(산입 · §167의4⑤ 단서 대상)", f, await judge(f));
+  });
+});

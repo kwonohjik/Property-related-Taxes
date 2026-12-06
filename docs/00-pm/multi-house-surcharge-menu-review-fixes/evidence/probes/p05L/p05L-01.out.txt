@@ -1,0 +1,16 @@
+### count2 units2 2021-06-01 now
+{"status":200,"total":341957000,"lthd":680000000,"rate":0.62,"sType":"multi_house_2","evaluated":false,"rentalApplied":true,"lthdStep":false,"labels":["장기임대주택 보유자 거주주택 비과세 특례"]}
+### count2 units2 2021-06-01 gate
+{"status":200,"total":597025000,"lthd":0,"rate":0.62,"sType":"multi_house_2","evaluated":false,"rentalApplied":true,"lthdStep":false,"labels":["장기임대주택 보유자 거주주택 비과세 특례"]}
+### count2 units2 2026-09-18 now
+{"status":200,"total":167360600,"lthd":952000000,"rate":0.58,"sType":"multi_house_2","evaluated":false,"rentalApplied":true,"lthdStep":false,"labels":["장기임대주택 보유자 거주주택 비과세 특례"]}
+### count2 units2 2026-09-18 gate
+{"status":200,"total":422521000,"lthd":0,"rate":0.62,"sType":"multi_house_2","evaluated":false,"rentalApplied":true,"lthdStep":false,"labels":["장기임대주택 보유자 거주주택 비과세 특례"]}
+### count3 units3 2021-06-01 now
+{"status":200,"total":403392000,"lthd":680000000,"rate":0.72,"sType":"multi_house_3plus","evaluated":false,"rentalApplied":true,"lthdStep":false,"labels":["장기임대주택 보유자 거주주택 비과세 특례"]}
+### count3 units3 2021-06-01 gate
+{"status":200,"total":699600000,"lthd":0,"rate":0.72,"sType":"multi_house_3plus","evaluated":false,"rentalApplied":true,"lthdStep":false,"labels":["장기임대주택 보유자 거주주택 비과세 특례"]}
+### count3 units3 2026-09-18 now
+{"status":200,"total":199997600,"lthd":952000000,"rate":0.68,"sType":"multi_house_3plus","evaluated":false,"rentalApplied":true,"lthdStep":false,"labels":["장기임대주택 보유자 거주주택 비과세 특례"]}
+### count3 units3 2026-09-18 gate
+{"status":200,"total":497046000,"lthd":0,"rate":0.72,"sType":"multi_house_3plus","evaluated":false,"rentalApplied":true,"lthdStep":false,"labels":["장기임대주택 보유자 거주주택 비과세 특례"]}

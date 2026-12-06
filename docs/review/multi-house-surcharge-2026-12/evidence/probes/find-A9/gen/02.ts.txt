@@ -1,0 +1,23 @@
+describe("A9-02 §167의10①9호 정비구역 단서 전환", () => {
+  it("행 정비구역 + 기준시가 9천만 → 양도 주택", async () => {
+    const f0 = form([row("h2", { officialPrice: "90000000", isRedevelopmentZone: true })]);
+    log("[02a] pre errors", JSON.stringify(errs(f0)));
+    const d0 = await judge(f0);
+    log("[02a] pre headline(selling)", JSON.stringify(sum(rowOf(d0, "selling"))));
+    log("[02a] pre table row h2 (정비구역)", JSON.stringify(sum(rowOf(d0, "h2"))));
+    const ctrl = await judge(form([row("h2", { officialPrice: "90000000" })]));
+    log("[02a] control: 정비구역 아님 row h2", JSON.stringify(sum(rowOf(ctrl, "h2"))));
+    const { f1, cleared } = swapAndRefill(f0, "h2");
+    log("[02a] cleared", JSON.stringify(cleared));
+    log("[02a] post asset std", f1.assets[0].standardPriceAtTransfer);
+    log("[02a] post errors", JSON.stringify(errs(f1)));
+    const d1 = await judge(f1);
+    log("[02a] post headline (was h2)", JSON.stringify(sum(rowOf(d1, "selling"))));
+    log("[02a] post body selling keys has isRedevelopmentZone", JSON.stringify(Object.keys((buildMultiHouseSurchargeApiBody(f1).property.houses as Record<string, unknown>[])[0]).includes("isRedevelopmentZone")));
+  });
+  it("양도 주택(9천만)은 정비구역을 넣을 칸이 없다 — 처음부터 양도 주택으로 넣은 경우", async () => {
+    const f = form([row("h2", { officialPrice: "500000000" })], {}, { standardPriceAtTransfer: "90000000" });
+    log("[02b] errors", JSON.stringify(errs(f)));
+    log("[02b] headline", JSON.stringify(sum(rowOf(await judge(f), "selling"))));
+  });
+});

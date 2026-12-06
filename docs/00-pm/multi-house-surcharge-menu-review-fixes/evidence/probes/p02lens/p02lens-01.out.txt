@@ -1,0 +1,13 @@
+[G-0] {"count":2,"raw":3,"type":"multi_house_2","applicable":true,"excluded":["b:spouse_marriage_subtraction:혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"],"rights":[],"marriageWarn":0}
+[G-1 혼인 먼저 이중합가] {"count":2,"raw":3,"type":"multi_house_2","applicable":true,"excluded":["b:spouse_marriage_subtraction:혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"],"rights":[],"marriageWarn":0}
+[G-2 동거봉양 먼저] {"count":2,"raw":3,"type":"multi_house_2","applicable":true,"excluded":["b:spouse_marriage_subtraction:혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"],"rights":[],"marriageWarn":0}
+[G-6 혼인 뒤 2020 분양권] {"count":3,"raw":4,"type":"multi_house_3plus","applicable":true,"excluded":[],"rights":[],"marriageWarn":1}
+[G-7 혼인 뒤 2021 분양권] {"count":4,"raw":4,"type":"multi_house_3plus","applicable":true,"excluded":[],"rights":[],"marriageWarn":1}
+[G-12 주택2+입주권(아니오)] {"count":2,"raw":3,"type":"none","applicable":false,"excluded":["b:spouse_marriage_subtraction:혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"],"rights":[],"marriageWarn":0}
+[G-13 혼인 뒤 주택 n] {"count":3,"raw":3,"type":"multi_house_3plus","applicable":true,"excluded":[],"rights":[],"marriageWarn":1}
+[G-14 5년 경과] {"count":3,"raw":3,"type":"multi_house_3plus","applicable":true,"excluded":[],"rights":[],"marriageWarn":1}
+[G-15 혼인 없음 동거봉양만] {"count":3,"raw":3,"type":"multi_house_3plus","applicable":true,"excluded":[],"rights":[],"marriageWarn":1}
+[L-A 이중합가+배우자 입주권] {"count":2,"raw":4,"type":"multi_house_2","applicable":true,"excluded":["b:spouse_marriage_subtraction:혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"],"rights":[{"id":"r","reason":"spouse_marriage_subtraction"}],"marriageWarn":0}
+[L-A0 대조(동거봉양 없음)] {"count":1,"raw":3,"type":"none","applicable":false,"excluded":["b:spouse_marriage_subtraction:혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"],"rights":[{"id":"r","reason":"spouse_marriage_subtraction"}],"marriageWarn":0}
+[L-B 이중합가+부모 입주권] {"count":2,"raw":3,"type":"none","applicable":false,"excluded":["b:spouse_marriage_subtraction:혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"],"rights":[],"marriageWarn":0}
+[L-B' 대조(b 아니오)] {"count":3,"raw":3,"type":"multi_house_3plus","applicable":true,"excluded":[],"rights":[],"marriageWarn":1}

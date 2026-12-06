@@ -1,0 +1,7 @@
+[03a] pre errors []
+[03a] pre headline(selling) {"basis":"headline","type":"none","count":1,"reasons":[],"stage":"one_house_or_less","sens":[]}
+[03a] pre table row h2 {"basis":"simplified","type":"none","count":1,"reasons":[],"stage":"one_house_or_less","sens":[]} {"reason":"small_new_house","detail":"소형 신축/미분양 특례 (전용 50㎡, 취득가 500,000,000"}
+[03a] control: 70㎡ row h2 {"basis":"simplified","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":["S1","S2","S3"]}
+[03a] cleared ["취득가액·전용면적(미분양 판정용)","신축·미분양 사실","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+[03a] post errors []
+[03a] post headline (was h2) {"basis":"headline","type":"multi_house_2","count":2,"reasons":[],"stage":"surcharged","sens":[]}

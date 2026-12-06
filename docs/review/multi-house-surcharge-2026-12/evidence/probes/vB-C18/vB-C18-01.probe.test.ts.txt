@@ -1,0 +1,97 @@
+/**
+ * probe vB-C18-01 — 민감도 S2(§155⑧·§167의10①4호)가 소재지와 무관하게 붙는지 (route + engine)
+ */
+import { describe, it, expect } from "vitest";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { judgeSurchargeRows } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const C = {
+  GANGNAM: "1168010100", SEOCHO: "1165010100", HAEUNDAE: "2635010100", BUNDANG: "4113510100", INCHEON_YEONSU: "2818510100",
+};
+type Row = { id?: string; regionCode: string; officialPrice: string; acquisitionDate?: string; region?: string };
+function form(td: string, selling: { regionCode: string; price: string }, houses: Row[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: td, contractTotalPrice: "500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: selling.regionCode, standardPriceAtTransfer: selling.price },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  return { status: res.status, data: json.data, error: json.error };
+}
+const lines: string[] = [];
+function dump(label: string, d: { status: number; data: any; error: any }) {
+  if (d.status !== 200) { lines.push(`${label}: status=${d.status} error=${JSON.stringify(d.error)}`); return; }
+  for (const r of d.data.rows.houses) {
+    lines.push(`${label} row=${r.houseId} basis=${r.basis} type=${r.result.surchargeType} stage=${r.stage} sens=[${r.sensitivity.map((s: any) => s.id).join(",")}]`);
+    for (const s of r.sensitivity) if (s.id === "S2") lines.push(`   S2 msg: ${s.message}`);
+  }
+}
+
+describe("vB-C18 route", () => {
+  it("cases", async () => {
+    const TD = "2021-06-01";
+    dump("R1 강남(양도)+서초", await judge(form(TD, { regionCode: C.GANGNAM, price: "500000000" }, [{ id: "h2", regionCode: C.SEOCHO, officialPrice: "500000000" }])));
+    dump("R2 강남(양도)+분당", await judge(form(TD, { regionCode: C.GANGNAM, price: "500000000" }, [{ id: "h2", regionCode: C.BUNDANG, officialPrice: "500000000" }])));
+    dump("R3 강남(양도)+인천연수", await judge(form(TD, { regionCode: C.GANGNAM, price: "500000000" }, [{ id: "h2", regionCode: C.INCHEON_YEONSU, officialPrice: "500000000" }])));
+    dump("R4 강남(양도)+해운대", await judge(form(TD, { regionCode: C.GANGNAM, price: "500000000" }, [{ id: "h2", regionCode: C.HAEUNDAE, officialPrice: "500000000" }])));
+    dump("R5 해운대(양도)+강남", await judge(form(TD, { regionCode: C.HAEUNDAE, price: "500000000" }, [{ id: "h2", regionCode: C.GANGNAM, officialPrice: "500000000" }])));
+    const TD2 = "2026-09-18";
+    dump("R6 강남(양도)+서초 2026-09-18", await judge(form(TD2, { regionCode: C.GANGNAM, price: "500000000" }, [{ id: "h2", regionCode: C.SEOCHO, officialPrice: "500000000" }])));
+    require("fs").writeFileSync("evidence/probes/vB-C18/vB-C18-01.observed.txt", lines.join("\n") + "\n");
+    expect(lines.length).toBeGreaterThan(0);
+  });
+});
+
+describe("vB-C18 engine — 코드 없는 행", () => {
+  it("missing code", () => {
+    const TD = new Date("2026-09-18");
+    const rates = parseRatesFromMap(loadFallbackTransferRates(TD));
+    const house = (id: string, regionCode: string | undefined) => ({
+      id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+      isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false,
+    });
+    const mk = (hs: object[]) => baseTransferInput({
+      transferDate: TD, acquisitionDate: new Date("2015-01-01"), isOneHousehold: true, isRegulatedArea: true,
+      householdHousingCount: hs.length, residencePeriodMonths: 0, houses: hs as TransferTaxInput["houses"], sellingHouseId: "selling",
+    } as Partial<TransferTaxInput>);
+    const out: string[] = [];
+    for (const [label, hs] of [
+      ["E1 강남+서초", [house("selling", C.GANGNAM), house("h2", C.SEOCHO)]],
+      ["E2 강남+코드없음", [house("selling", C.GANGNAM), house("h2", undefined)]],
+      ["E3 코드없음(양도)+강남", [house("selling", undefined), house("h2", C.GANGNAM)]],
+    ] as const) {
+      const i = mk(hs as unknown as object[]);
+      const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!;
+      for (const r of judgeSurchargeRows(i, rates, headline)) {
+        out.push(`${label} row=${r.houseId} basis=${r.basis} type=${r.result.surchargeType} sens=[${r.sensitivity.map((s) => s.id).join(",")}] codeMissing=${r.regionCodeMissing}`);
+      }
+    }
+    require("fs").appendFileSync("evidence/probes/vB-C18/vB-C18-01.observed.txt", out.join("\n") + "\n");
+    expect(out.length).toBeGreaterThan(0);
+  });
+});

@@ -1,0 +1,41 @@
+/**
+ * probe find-A6-03 — 원조합원 재개발 신축주택(교재 사례 45 사실)을 시뮬레이션이 「매매 취득 주택」으로 계산할 때의 B 세액
+ * vs 같은 사실을 엔진 재개발 경로(redevelopment_apt + §166)로 계산한 세액. 3주택 세대(비과세 아님) · 유예 창 안(2023-02-16) → A=B.
+ */
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+import { case45RedevelopmentInfo } from "@/__tests__/tax-engine/transfer-tax/redevelopment/_helpers";
+
+const OUT = "evidence/probes/find-A6/find-A6-03.obs.json";
+const D = (v: string) => new Date(v);
+const T = D("2023-02-16");
+const rates = loadFallbackTransferRates(T);
+
+const pick = (r: ReturnType<typeof calculateTransferTax>) => ({
+  transferGain: r.transferGain, lthd: r.longTermHoldingDeduction, lthdRate: r.longTermHoldingRate, taxBase: r.taxBase,
+  appliedRate: r.appliedRate, calc: r.calculatedTax, total: r.totalTax, isExempt: r.isExempt,
+});
+
+describe("find-A6-03", () => {
+  it("원조합원 신축주택 — 매매 취득 가정 vs 재개발 경로", () => {
+    const common = {
+      transferPrice: 1_500_000_000, transferDate: T, acquisitionDate: D("2007-04-09"),
+      householdHousingCount: 3, isOneHousehold: true, isRegulatedArea: false, wasRegulatedAtAcquisition: false,
+      residencePeriodMonths: 0, forceNoMultiHouseSurcharge: true,
+    };
+    // 시뮬레이션이 받는 모양: 주택 · 취득가액 = 종전주택 취득가 450M + 납부 분담금 300M · 필요경비 9M
+    const asPurchase = calculateTransferTax(
+      baseTransferInput({ ...common, propertyType: "housing", acquisitionPrice: 750_000_000, expenses: 9_000_000 }),
+      rates,
+    );
+    // 엔진 재개발 경로(계산기)
+    const asRedev = calculateTransferTax(
+      baseTransferInput({ ...common, propertyType: "redevelopment_apt", acquisitionPrice: 450_000_000, expenses: 0, redevelopment: case45RedevelopmentInfo() }),
+      rates,
+    );
+    appendFileSync(OUT, JSON.stringify({ asPurchase: pick(asPurchase), asRedev: pick(asRedev), delta: asPurchase.totalTax - asRedev.totalTax }) + "\n");
+  });
+});

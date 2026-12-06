@@ -1,0 +1,4 @@
+M1=250000000 {"status":200,"headlineType":"none","effectiveHouseCount":2,"sellingStage":"self_low_price","sellingCountExclusion":{"reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 250,000,000 (300,000,000 이하)"},"sellingRegionCriteria":{"criteria":"VALUE","reason":"province"}}
+M1=250000000 validate []
+M1=350000000 {"status":200,"headlineType":"multi_house_3plus","effectiveHouseCount":3,"sellingStage":"surcharged","sellingCountExclusion":null,"sellingRegionCriteria":{"criteria":"VALUE","reason":"province"}}
+M1=350000000 validate []

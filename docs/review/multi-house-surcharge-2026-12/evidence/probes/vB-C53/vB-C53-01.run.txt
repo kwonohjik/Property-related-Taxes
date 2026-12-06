@@ -1,0 +1,30 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vB-C53-01.probe.test.ts > vB-C53 probe > P1 가상의 양도 주택 전용 배제 키(새 키 시뮬레이션) — 행·새 배제·고지 어디에도 없는가
+P1 {"rowHasNewKey":false,"nextExclusionHasNewKey":false,"cleared":["예상 양도가액"],"rowEmployee":[true,"12"]}
+
+stdout | __tests__/zz-mhsr-probe/vB-C53-01.probe.test.ts > vB-C53 probe > P2 현재 21개 키 전부 채운 양도 주택 → 행으로 옮겨지거나 고지되는가
+P2 keyCount 21 cleared ["조세특례제한법 감면 중과 배제 선언","공고 전 매매계약(11호)","예상 양도가액"]
+P2 row {"isMortgageExecution":true,"oneHouseCulturalHeritage":true,"dayCareInUse":true,"unavoidableReasonUnresolved":true,"litigationPending":true,"isLongTermRental":true,"rentalType":"B","isTaxIncentiveRental":true,"acquisitionOfficialPrice":"200000000"}
+
+stdout | __tests__/zz-mhsr-probe/vB-C53-01.probe.test.ts > vB-C53 probe > P3 SW-1 변형 — 게이트(상속·2호·3호)는 켜고 나머지 boolean을 false로
+P3 mismatched(false) ["oneHouseCulturalHeritage: false -> undefined"]
+
+stdout | __tests__/zz-mhsr-probe/vB-C53-01.probe.test.ts > vB-C53 probe > P4 SW-1 변형 — 게이트는 켜고 나머지 boolean을 undefined(미답)로
+P4 mismatched(undefined) ["decedentSameHouseholdAtInheritance: undefined -> false","isRankingDisqualifiedInheritedHouse: undefined -> false"]
+
+stdout | __tests__/zz-mhsr-probe/vB-C53-01.probe.test.ts > vB-C53 probe > P5 SW-1 원본(true) 대조
+P5 mismatched(true) []
+
+ ✓ |node| __tests__/zz-mhsr-probe/vB-C53-01.probe.test.ts > vB-C53 probe > P1 가상의 양도 주택 전용 배제 키(새 키 시뮬레이션) — 행·새 배제·고지 어디에도 없는가 4ms
+ ✓ |node| __tests__/zz-mhsr-probe/vB-C53-01.probe.test.ts > vB-C53 probe > P2 현재 21개 키 전부 채운 양도 주택 → 행으로 옮겨지거나 고지되는가 1ms
+ ✓ |node| __tests__/zz-mhsr-probe/vB-C53-01.probe.test.ts > vB-C53 probe > P3 SW-1 변형 — 게이트(상속·2호·3호)는 켜고 나머지 boolean을 false로 2ms
+ ✓ |node| __tests__/zz-mhsr-probe/vB-C53-01.probe.test.ts > vB-C53 probe > P4 SW-1 변형 — 게이트는 켜고 나머지 boolean을 undefined(미답)로 1ms
+ ✓ |node| __tests__/zz-mhsr-probe/vB-C53-01.probe.test.ts > vB-C53 probe > P5 SW-1 원본(true) 대조 1ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  16:16:17
+   Duration  2.75s (transform 1.69s, setup 0ms, import 2.63s, tests 9ms, environment 0ms)
+

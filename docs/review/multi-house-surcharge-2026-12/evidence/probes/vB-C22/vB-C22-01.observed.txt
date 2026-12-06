@@ -1,0 +1,42 @@
+===== 1+1 불성립(2026-07-01) =====
+validationErrors(⑧ error)=[]
+stage=surcharged type=multi_house_2 eff=2 countedRights=1 suspended=false susBasis=undefined clause=undefined
+  ⑤ verdict=해당 없음 sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+  ⑤ basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  ⑥ verdict=2주택 중과(기본세율 +20%p) basis=["소득세법 §104 ⑦"]
+===== 1+1 유예(2026-05-09) =====
+validationErrors(⑧ error)=[]
+stage=suspended type=multi_house_2 eff=2 countedRights=1 suspended=true susBasis=undefined clause=소득세법 시행령 §167의11①12호
+  ⑤ verdict=한시 유예 sentences=["보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.","중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."]
+  ⑤ basis=["소득세법 시행령 §167의11①12호 가목"]
+  ⑥ verdict=중과 없음 basis=[]
+===== 2+1 불성립(2026-07-01) =====
+validationErrors(⑧ error)=[]
+stage=surcharged type=multi_house_3plus eff=3 countedRights=1 suspended=false susBasis=undefined clause=undefined
+  ⑤ verdict=해당 없음 sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+  ⑤ basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  ⑥ verdict=3주택 이상 중과(기본세율 +30%p) basis=["소득세법 §104 ⑦"]
+===== 2+1 유예(2026-05-09) =====
+validationErrors(⑧ error)=[]
+stage=suspended type=multi_house_3plus eff=3 countedRights=1 suspended=true susBasis=undefined clause=소득세법 시행령 §167의4③6의2
+  ⑤ verdict=한시 유예 sentences=["보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.","중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."]
+  ⑤ basis=["소득세법 시행령 §167의4③6의2 가목"]
+  ⑥ verdict=중과 없음 basis=[]
+===== 2+0 불성립(2026-07-01) =====
+validationErrors(⑧ error)=[]
+stage=surcharged type=multi_house_2 eff=2 countedRights=0 suspended=false susBasis=undefined clause=undefined
+  ⑤ verdict=해당 없음 sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+  ⑤ basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  ⑥ verdict=2주택 중과(기본세율 +20%p) basis=["소득세법 §104 ⑦"]
+===== 2+0 유예(2026-05-09) =====
+validationErrors(⑧ error)=[]
+stage=suspended type=multi_house_2 eff=2 countedRights=0 suspended=true susBasis=undefined clause=소득세법 시행령 §167의10①12의2
+  ⑤ verdict=한시 유예 sentences=["보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.","중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."]
+  ⑤ basis=["소득세법 시행령 §167의10①12의2 가목"]
+  ⑥ verdict=중과 없음 basis=[]
+===== 3+0 불성립(2026-07-01) =====
+validationErrors(⑧ error)=[]
+stage=surcharged type=multi_house_3plus eff=3 countedRights=0 suspended=false susBasis=undefined clause=undefined
+  ⑤ verdict=해당 없음 sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+  ⑤ basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+  ⑥ verdict=3주택 이상 중과(기본세율 +30%p) basis=["소득세법 §104 ⑦"]

@@ -1,0 +1,89 @@
+ RUN  v4.1.4 <review-worktree>
+stdout | __tests__/zz-mhsr-probe/find-A1-01.probe.test.ts > find-A1-01 demolished-before-balance > observe
+{
+ "label": "plain",
+ "validate": [],
+ "status": 200,
+ "scope": {
+  "supported": true
+ },
+ "headlineType": "multi_house_2",
+ "decisionStage": "surcharged",
+ "rateImpact": {
+  "surchargeType": "multi_house_2",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "exemptionIsExempt": false,
+ "exemptionUnmet": [],
+ "exemptionUndetermined": [],
+ "sim": {
+  "status": "computed",
+  "A": {
+   "appliedRate": 0.62,
+   "lthd": 0,
+   "total": 640761000,
+   "isExempt": false
+  },
+  "B": {
+   "appliedRate": 0.42,
+   "lthd": 220000000,
+   "total": 319671000
+  },
+  "diff": 321090000
+ },
+ "notices": []
+}
+stdout | __tests__/zz-mhsr-probe/find-A1-01.probe.test.ts > find-A1-01 demolished-before-balance > observe
+{
+ "label": "demolished",
+ "validate": [
+  "warning:demolishedBeforeBalance:잔금 전 멸실 특약은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 양도 대상이 주택으로 다시 판정되니, 계산기에서는 양도 대상을 「단순토지"
+ ],
+ "bodyDemolished": {
+  "contractDate": "2026-06-01"
+ },
+ "status": 200,
+ "scope": {
+  "supported": true
+ },
+ "headlineType": "multi_house_2",
+ "decisionStage": "surcharged",
+ "rateImpact": {
+  "surchargeType": "multi_house_2",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "exemptionIsExempt": false,
+ "exemptionUnmet": [],
+ "exemptionUndetermined": [],
+ "sim": {
+  "status": "computed",
+  "A": {
+   "appliedRate": 0.62,
+   "lthd": 0,
+   "total": 640761000,
+   "isExempt": false
+  },
+  "B": {
+   "appliedRate": 0.42,
+   "lthd": 220000000,
+   "total": 319671000
+  },
+  "diff": 321090000
+ },
+ "notices": []
+}
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/find-A1-01.probe.test.ts > find-A1-01 demolished-before-balance > observe 59ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  14:45:56
+   Duration  3.77s (transform 2.48s, setup 0ms, import 3.60s, tests 60ms, environment 0ms)

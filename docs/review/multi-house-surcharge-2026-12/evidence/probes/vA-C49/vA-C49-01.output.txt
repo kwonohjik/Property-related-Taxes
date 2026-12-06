@@ -1,0 +1,39 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:16726) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R0 도달성: 중과 ④ 결과 → 1주택 메뉴 입력 수정(updateFormData) 뒤 중과 슬롯 상태
+before-edit: step=3 result=undefined isLoading=false error=null form.transferDate="2021-06-01" houses=1 search=""
+after-1house-edit: step=3 result=null isLoading=false error=null form.transferDate="2021-06-01" houses=1 search=""
+
+stdout | __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R1 ?new=1 + step3 + result null → 마운트
+pre-mount: step=3 result=null isLoading=false error=null form.transferDate="2021-06-01" houses=1 search="?new=1"
+fetch count right after render(act): 1 [{"transferDate":"2021-06-01","houses":2}]
+event order: setLoading(true) → fetch(transferDate=2021-06-01) → reset(formData→initial) → setLoading(false)
+DOM at fetch time: indicator-current=4 | text-has-준비=true | text-has-판정중=false | has-step1-세대=true
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R0 도달성: 중과 ④ 결과 → 1주택 메뉴 입력 수정(updateFormData) 뒤 중과 슬롯 상태 7ms
+stdout | __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R1 ?new=1 + step3 + result null → 마운트
+after-flush: step=0 result=null isLoading=false error=null form.transferDate="" houses=0 search=""
+fetch count after flush: 1
+
+stdout | __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R2 짝: ?new 없음 + step3 + result null → fetch 1 · 결과
+R2 after-flush: step=3 result=multi_house_2 isLoading=false error=null form.transferDate="2021-06-01" houses=1 search="" fetch: 1
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R1 ?new=1 + step3 + result null → 마운트 141ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R2 짝: ?new 없음 + step3 + result null → fetch 1 · 결과 61ms
+stdout | __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R3 대조: ?new=1 + step0(=HomeButton 정리 경로) → fetch 0
+R3 after-flush: step=0 result=null isLoading=false error=null form.transferDate="" houses=0 search="" fetch: 0
+
+stdout | __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R4 대조: ?new=1 + step3 + error 잔존(result null) → fetch 0
+R4 after-flush: step=0 result=null isLoading=false error=null form.transferDate="" houses=0 search="" fetch: 0
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R3 대조: ?new=1 + step0(=HomeButton 정리 경로) → fetch 0 59ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C49-01.probe.test.tsx > vA-C49-01 > R4 대조: ?new=1 + step3 + error 잔존(result null) → fetch 0 63ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  16:10:00
+   Duration  5.97s (transform 3.42s, setup 64ms, import 4.94s, tests 331ms, environment 517ms)
+

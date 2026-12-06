@@ -1,0 +1,24 @@
+
+### mhp2-sample-2house
+MENU {"status":200,"h":{"type":"multi_house_2","count":2,"ex":[],"susp":false}}
+MHP2 {"ev":{"type":"multi_house_2","count":2,"ex":[],"susp":false}}
+HANDOFF {"status":200,"acqCause":"purchase","ev":{"type":"multi_house_2","count":2,"ex":[],"susp":false}}
+MHP2_PASSES=true HANDOFF_PARITY=true
+
+### carryover-gift-window
+MENU {"status":200,"h":{"type":"multi_house_2","count":2,"ex":[],"susp":false}}
+MHP2 {"acqCause":"gift","ev":{"type":"multi_house_2","count":2,"ex":[],"susp":false}}
+HANDOFF {"status":200,"acqCause":"carryover_gift","ev":{"type":"multi_house_2","count":2,"ex":[],"susp":true}}
+MHP2_PASSES=true HANDOFF_PARITY=true
+
+### 12ho-carryover-A
+MENU {"status":200,"h":{"type":"multi_house_2","count":2,"ex":[],"susp":false}}
+MHP2 {"acqCause":"gift","ev":{"type":"multi_house_2","count":2,"ex":[],"susp":false}}
+HANDOFF {"status":200,"acqCause":"carryover_gift","ev":{"type":"none","count":2,"ex":["long_holding_10y_until_2020_06_30"],"susp":false}}
+MHP2_PASSES=true HANDOFF_PARITY=false
+
+### carveout-2026
+MENU {"status":200,"h":{"type":"multi_house_3plus","count":3,"ex":[],"susp":false}}
+MHP2 {"ev":{"type":"none","count":2,"ex":["parental_care_merge"],"susp":false}}
+HANDOFF {"status":200,"acqCause":"purchase","ev":{"type":"none","count":2,"ex":["parental_care_merge"],"susp":false}}
+MHP2_PASSES=false HANDOFF_PARITY=false

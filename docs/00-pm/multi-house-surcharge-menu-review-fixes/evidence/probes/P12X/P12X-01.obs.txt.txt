@@ -1,0 +1,314 @@
+[MS-74] now=2026-12-05T15:00:00.000Z transferDate=2026-12-06 → status=200 judgmentBaseDate=2026-12-06 notices=[]
+[MS-74] now=2026-12-05T15:00:00.000Z transferDate=2026-12-07 → status=200 judgmentBaseDate=2026-12-06 notices=["양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다"]
+[MS-74] now=2026-12-05T14:59:59.999Z transferDate=2026-12-06 → status=200 judgmentBaseDate=2026-12-05 notices=["양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다"]
+[MS-74] now=2026-12-05T14:59:59.999Z transferDate=2026-12-05 → status=200 judgmentBaseDate=2026-12-05 notices=[]
+
+===== D1 OFF 한시 유예(2024-06-01 양도, 강남+서초) =====
+{
+  "label": "D1 OFF 한시 유예(2024-06-01 양도, 강남+서초)",
+  "status": 200,
+  "errors8": [],
+  "scope": {
+    "supported": true
+  },
+  "type": "multi_house_2",
+  "stage": "suspended",
+  "suspended": true,
+  "effectiveHouseCount": 2,
+  "countedRightCount": null,
+  "exclusionReasons": [],
+  "exclusionStep": {
+    "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+    ],
+    "basis": []
+  },
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "basis": "simplified",
+      "sens": []
+    }
+  ]
+}
+
+===== D1' ON 한시 유예(같은 입력) =====
+{
+  "label": "D1' ON 한시 유예(같은 입력)",
+  "status": 200,
+  "errors8": [],
+  "scope": {
+    "supported": true
+  },
+  "type": "multi_house_2",
+  "stage": "suspended",
+  "suspended": true,
+  "effectiveHouseCount": 2,
+  "countedRightCount": null,
+  "exclusionReasons": [],
+  "exclusionStep": {
+    "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+    ],
+    "basis": []
+  },
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "basis": "simplified",
+      "sens": []
+    }
+  ]
+}
+
+===== D2 OFF 비조정(아산 양도, 2026-11-02) =====
+{
+  "label": "D2 OFF 비조정(아산 양도, 2026-11-02)",
+  "status": 200,
+  "errors8": [],
+  "scope": {
+    "supported": true
+  },
+  "type": "none",
+  "stage": "not_regulated",
+  "suspended": false,
+  "effectiveHouseCount": 2,
+  "countedRightCount": null,
+  "exclusionReasons": [],
+  "exclusionStep": "(없음)",
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "none",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "basis": "simplified",
+      "sens": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ]
+}
+
+===== D3 OFF 양도 주택 기준시가 1억 이하(강남 9천만) =====
+{
+  "label": "D3 OFF 양도 주택 기준시가 1억 이하(강남 9천만)",
+  "status": 200,
+  "errors8": [],
+  "scope": {
+    "supported": true
+  },
+  "type": "none",
+  "stage": "excluded",
+  "suspended": false,
+  "effectiveHouseCount": 2,
+  "countedRightCount": null,
+  "exclusionReasons": [
+    "low_price_two_house: 양도 당시 기준시가 90,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)"
+  ],
+  "exclusionStep": {
+    "sentences": [
+      "양도 당시 기준시가 90,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호).",
+      "이 사유로 다주택 중과가 배제됩니다."
+    ],
+    "basis": []
+  },
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "none",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "basis": "simplified",
+      "sens": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ]
+}
+
+===== D4 OFF 2023.2.28. 전 일시적 2주택(2021-06-01 양도, 신규 2020-12-01) =====
+{
+  "label": "D4 OFF 2023.2.28. 전 일시적 2주택(2021-06-01 양도, 신규 2020-12-01)",
+  "status": 200,
+  "errors8": [],
+  "scope": {
+    "supported": true
+  },
+  "type": "multi_house_2",
+  "stage": "surcharged",
+  "suspended": false,
+  "effectiveHouseCount": 2,
+  "countedRightCount": null,
+  "exclusionReasons": [],
+  "exclusionStep": {
+    "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+    ],
+    "basis": []
+  },
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "basis": "simplified",
+      "sens": [
+        "S2"
+      ]
+    }
+  ]
+}
+
+===== D4' ON 같은 입력 =====
+{
+  "label": "D4' ON 같은 입력",
+  "status": 200,
+  "errors8": [],
+  "scope": {
+    "supported": true
+  },
+  "type": "none",
+  "stage": "excluded",
+  "suspended": false,
+  "effectiveHouseCount": 2,
+  "countedRightCount": null,
+  "exclusionReasons": [
+    "temporary_two_house: 일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+  ],
+  "exclusionStep": {
+    "sentences": [
+      "일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전)).",
+      "이 사유로 다주택 중과가 배제됩니다."
+    ],
+    "basis": []
+  },
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "none",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "basis": "simplified",
+      "sens": [
+        "S2"
+      ]
+    }
+  ]
+}
+
+===== D5 OFF 주택1+입주권1(2026-11-02) =====
+{
+  "label": "D5 OFF 주택1+입주권1(2026-11-02)",
+  "status": 200,
+  "errors8": [
+    "분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요."
+  ],
+  "scope": {
+    "supported": true
+  },
+  "type": "multi_house_2",
+  "stage": "surcharged",
+  "suspended": false,
+  "effectiveHouseCount": 2,
+  "countedRightCount": 1,
+  "exclusionReasons": [],
+  "exclusionStep": {
+    "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+    ],
+    "basis": []
+  },
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "basis": "headline",
+      "sens": []
+    }
+  ]
+}
+
+===== D6 OFF 주택2+입주권1(2026-11-02) =====
+{
+  "label": "D6 OFF 주택2+입주권1(2026-11-02)",
+  "status": 200,
+  "errors8": [
+    "분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요."
+  ],
+  "scope": {
+    "supported": true
+  },
+  "type": "multi_house_3plus",
+  "stage": "surcharged",
+  "suspended": false,
+  "effectiveHouseCount": 3,
+  "countedRightCount": 1,
+  "exclusionReasons": [],
+  "exclusionStep": {
+    "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+    ],
+    "basis": []
+  },
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_3plus",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_3plus",
+      "basis": "simplified",
+      "sens": [
+        "S1",
+        "S3"
+      ]
+    }
+  ]
+}

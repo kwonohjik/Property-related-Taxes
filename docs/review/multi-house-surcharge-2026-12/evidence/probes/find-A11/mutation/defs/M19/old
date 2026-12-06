@@ -1,0 +1,2 @@
+    surchargeSimulationUnsupportedReason(form) ??
+    (result && !result.scope.supported ? "판정 범위 밖이라 중과 여부에 따른 세액을 비교하지 않습니다 — ④ 판정 결과에서 사유를 확인하세요." : null);

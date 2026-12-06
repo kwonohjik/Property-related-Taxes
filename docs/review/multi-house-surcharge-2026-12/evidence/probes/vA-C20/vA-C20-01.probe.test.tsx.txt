@@ -1,0 +1,100 @@
+/** probe vA-C20-01 — 지구 한정 동(매탄동) 명부 행 지구 미답 시 표 ④·⑤·민감도·설명문·비과세 요약 관측 */
+import { describe, it, expect, afterEach, vi } from "vitest";
+import { render, screen, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { designatedDistrictsForCode } from "@/lib/tax-engine/data/regulated-areas";
+
+vi.mock("@/components/ui/law-article-modal", () => ({ LawArticleModal: ({ label }: { label: string }) => <span>{label}</span> }));
+afterEach(cleanup);
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const MAETAN = "4111710100";
+const TD = "2019-06-01";
+const row = (id: string, over: Partial<HouseEntry>) =>
+  makeHouse(id, { acquisitionDate: "2010-01-01", officialPrice: "500000000", acquisitionOrigin: "general", ...over });
+
+function form(houses: HouseEntry[]): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f,
+    isOneHousehold: true,
+    transferDate: TD,
+    contractTotalPrice: "500000000",
+    assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000", residenceInputMode: "direct", residencePeriods: [] }],
+    houses,
+  } as OneHouseJudgmentFormData;
+}
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  const json = await res.json();
+  expect(res.status, JSON.stringify(json.error)).toBe(200);
+  return { body, data: json.data };
+}
+
+const cases: [string, (d: boolean | undefined) => HouseEntry[]][] = [
+  ["3house(강남+매탄+서초)", (d) => [row("mt", { regionCode: MAETAN, inDesignatedDistrict: d } as Partial<HouseEntry>), row("sc", { regionCode: SEOCHO })]],
+  ["2house(강남+매탄)", (d) => [row("mt", { regionCode: MAETAN, inDesignatedDistrict: d } as Partial<HouseEntry>)]],
+];
+
+describe("vA-C20-01", () => {
+  it("districts for 매탄동", () => {
+    console.log("DISTRICTS", JSON.stringify(designatedDistrictsForCode(MAETAN)));
+  });
+  for (const [label, mk] of cases) {
+    for (const d of [undefined, false, true] as const) {
+      it(`${label} inDistrict=${String(d)}`, async () => {
+        const f = form(mk(d));
+        const errs = validateAllSurchargeSteps(f);
+        console.log(`[${label} d=${String(d)}] validate errors:`, JSON.stringify(errs.filter((e) => e.severity === "error").map((e) => e.message)));
+        console.log(`[${label} d=${String(d)}] warnings:`, JSON.stringify(errs.filter((e) => e.severity !== "error").map((e) => e.message)));
+        const { body, data } = await judge(f);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const bh = (body.property as any).houses.find((h: any) => h.id === "mt");
+        console.log(`[${label} d=${String(d)}] body mt.inDesignatedDistrict=`, JSON.stringify(bh?.inDesignatedDistrict));
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const mt = data.rows.houses.find((r: any) => r.houseId === "mt");
+        console.log(`[${label} d=${String(d)}] headline type=${data.headline.result.surchargeType} effCount=${data.headline.result.effectiveHouseCount}`);
+        console.log(`[${label} d=${String(d)}] mt.regulated=`, JSON.stringify(mt.regulated));
+        console.log(`[${label} d=${String(d)}] mt.basis=${mt.basis} type=${mt.result.surchargeType} stage=${mt.stage} isRegAtTransfer=${mt.result.isRegulatedAtTransfer}`);
+        console.log(`[${label} d=${String(d)}] mt.sensitivity=`, JSON.stringify(mt.sensitivity));
+        console.log(`[${label} d=${String(d)}] mt.result.warnings=`, JSON.stringify(mt.result.warnings ?? null));
+        console.log(`[${label} d=${String(d)}] notices=`, JSON.stringify(data.notices));
+        console.log(`[${label} d=${String(d)}] narrative.checks=`, JSON.stringify(data.headline.narrative?.checks ?? null));
+        console.log(`[${label} d=${String(d)}] exemption.undetermined=`, JSON.stringify(data.exemption.judgment.undetermined.map((u: { id?: string; reason?: string }) => [u.id, u.reason])));
+        console.log(`[${label} d=${String(d)}] exemption.pending=`, JSON.stringify(data.exemption.judgment.pending.map((u: { id?: string }) => u.id)));
+        render(
+          <MultiHouseSurchargeResultView
+            result={data}
+            formHouses={f.houses}
+            formRights={f.presaleRights ?? []}
+            sellingStdPrice="500000000"
+            onSwapSelling={() => {}}
+          />,
+        );
+        const cell4 = screen.getByTestId("surcharge-cell-regulated-mt");
+        const cell5 = screen.getByTestId("surcharge-cell-ifSold-mt");
+        console.log(`[${label} d=${String(d)}] ④ text="${cell4.textContent}" aria=${cell4.querySelector("[aria-label]")?.getAttribute("aria-label")}`);
+        console.log(`[${label} d=${String(d)}] ⑤ text="${cell5.textContent}"`);
+        const all = document.body.textContent ?? "";
+        const hits = [...all.matchAll(/[^.。]{0,60}(지구|매탄|광교)[^.。]{0,60}/g)].map((m) => m[0]);
+        console.log(`[${label} d=${String(d)}] page 지구/매탄/광교 mentions=`, JSON.stringify(hits));
+      });
+    }
+  }
+});

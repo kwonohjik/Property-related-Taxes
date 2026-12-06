@@ -1,0 +1,176 @@
+{
+ "td": "2018-12-01",
+ "age": "care_benefit",
+ "status": 200,
+ "sentParentAge": {
+  "mergeDate": "2018-06-01",
+  "parentAge": "care_benefit"
+ },
+ "validationErrors": [],
+ "exempt": true,
+ "applied": [
+  "155-4-parental-care-merge"
+ ],
+ "unmet": [],
+ "undetermined": [],
+ "scope": {
+  "supported": true
+ },
+ "stage": "excluded",
+ "surchargeType": "none",
+ "effectiveHouseCount": 2,
+ "exclusionReasons": [
+  "parental_care_merge | 동거봉양 합가일(2018-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"
+ ],
+ "sim": "{\"status\":\"computed\",\"withSurcharge\":{\"isExempt\":true,\"transferGain\":0,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":0,\"taxBase\":0,\"appliedRate\":0,\"surchargeRate\":null,\"calculatedTax\":0,\"reductionAmount\":0,\"localIncomeTax\":0,\"totalTax\":0},\"withoutSurcharge\":{\"isExempt\":true,\"transferGain\":0,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":0,\"taxBase\":0,\"appliedRate\":0,\"surchargeRate\":null,\"calculatedTax\":0,\"reductionAmount\":0,\"localIncomeTax\":0,\"totalTax\":0},\"difference\":0}"
+}
+{
+ "td": "2018-12-01",
+ "age": "over_60",
+ "status": 200,
+ "sentParentAge": {
+  "mergeDate": "2018-06-01",
+  "parentAge": "over_60"
+ },
+ "validationErrors": [],
+ "exempt": true,
+ "applied": [
+  "155-4-parental-care-merge"
+ ],
+ "unmet": [],
+ "undetermined": [],
+ "scope": {
+  "supported": true
+ },
+ "stage": "excluded",
+ "surchargeType": "none",
+ "effectiveHouseCount": 2,
+ "exclusionReasons": [
+  "parental_care_merge | 동거봉양 합가일(2018-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"
+ ],
+ "sim": "{\"status\":\"computed\",\"withSurcharge\":{\"isExempt\":true,\"transferGain\":0,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":0,\"taxBase\":0,\"appliedRate\":0,\"surchargeRate\":null,\"calculatedTax\":0,\"reductionAmount\":0,\"localIncomeTax\":0,\"totalTax\":0},\"withoutSurcharge\":{\"isExempt\":true,\"transferGain\":0,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":0,\"taxBase\":0,\"appliedRate\":0,\"surchargeRate\":null,\"calculatedTax\":0,\"reductionAmount\":0,\"localIncomeTax\":0,\"totalTax\":0},\"difference\":0}"
+}
+{
+ "td": "2018-12-01",
+ "age": "none",
+ "status": 200,
+ "sentParentAge": {
+  "mergeDate": "2018-06-01",
+  "parentAge": "none"
+ },
+ "validationErrors": [],
+ "exempt": false,
+ "applied": [],
+ "unmet": [
+  "155-4-parental-care-merge: 직계존속이 합가일 현재 만 60세 미만이고 요양급여 대상도 아니라고 선언했습니다 — 동거봉양 합가 특례는 60세 이상의 직계존속(배우자의 직계존속 포함)을 동거봉양하기 위해 세대를 합친 경우에 적용됩니다(§155④)."
+ ],
+ "undetermined": [],
+ "scope": {
+  "supported": true
+ },
+ "stage": "surcharged",
+ "surchargeType": "multi_house_2",
+ "effectiveHouseCount": 2,
+ "exclusionReasons": [],
+ "sim": "{\"status\":\"computed\",\"withSurcharge\":{\"isExempt\":false,\"transferGain\":200000000,\"longTermHoldingDeduction\":0,\"longTermHoldingRate\":0,\"basicDeduction\":2500000,\"taxBase\":197500000,\"appliedRate\":0.48,\"surchargeRate\":0.1,\"calculatedTax\":75400000,\"reductionAmount\":0,\"localIncomeTax\":7540000,\"totalTax\":82940000},\"withoutSurcharge\":{\"isExempt\":false,\"transferGain\":200000000,\"longTermHoldingDeduction\":20000000,\"longTermHoldingRate\":0.1,\"basicDeduction\":2500000,\"taxBase\":177500000,\"appliedRate\":0.38,\"surchargeRate\":null,\"calculatedTax\":48050000,\"reductionAmount\":0,\"localIncomeTax\":4805000,\"totalTax\":52"
+}
+{
+ "td": "2019-02-11",
+ "age": "care_benefit",
+ "status": 200,
+ "sentParentAge": {
+  "mergeDate": "2018-06-01",
+  "parentAge": "care_benefit"
+ },
+ "validationErrors": [],
+ "exempt": true,
+ "applied": [
+  "155-4-parental-care-merge"
+ ],
+ "unmet": [],
+ "undetermined": [],
+ "scope": {
+  "supported": true
+ },
+ "stage": "excluded",
+ "surchargeType": "none",
+ "effectiveHouseCount": 2,
+ "exclusionReasons": [
+  "parental_care_merge | 동거봉양 합가일(2018-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"
+ ]
+}
+{
+ "td": "2019-02-12",
+ "age": "care_benefit",
+ "status": 200,
+ "sentParentAge": {
+  "mergeDate": "2018-06-01",
+  "parentAge": "care_benefit"
+ },
+ "validationErrors": [],
+ "exempt": true,
+ "applied": [
+  "155-4-parental-care-merge"
+ ],
+ "unmet": [],
+ "undetermined": [],
+ "scope": {
+  "supported": true
+ },
+ "stage": "excluded",
+ "surchargeType": "none",
+ "effectiveHouseCount": 2,
+ "exclusionReasons": [
+  "parental_care_merge | 동거봉양 합가일(2018-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"
+ ]
+}
+{
+ "td": "2020-06-01",
+ "age": "care_benefit",
+ "status": 200,
+ "sentParentAge": {
+  "mergeDate": "2018-06-01",
+  "parentAge": "care_benefit"
+ },
+ "validationErrors": [],
+ "exempt": true,
+ "applied": [
+  "155-4-parental-care-merge"
+ ],
+ "unmet": [],
+ "undetermined": [],
+ "scope": {
+  "supported": true
+ },
+ "stage": "excluded",
+ "surchargeType": "none",
+ "effectiveHouseCount": 2,
+ "exclusionReasons": [
+  "parental_care_merge | 동거봉양 합가일(2018-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"
+ ]
+}
+{
+ "td": "2023-06-01",
+ "age": "care_benefit",
+ "status": 200,
+ "sentParentAge": {
+  "mergeDate": "2018-06-01",
+  "parentAge": "care_benefit"
+ },
+ "validationErrors": [],
+ "exempt": true,
+ "applied": [
+  "155-4-parental-care-merge"
+ ],
+ "unmet": [],
+ "undetermined": [],
+ "scope": {
+  "supported": true
+ },
+ "stage": "excluded",
+ "surchargeType": "none",
+ "effectiveHouseCount": 2,
+ "exclusionReasons": [
+  "parental_care_merge | 동거봉양 합가일(2018-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①15호·§155④)"
+ ]
+}

@@ -1,0 +1,28 @@
+import { it, expect } from "vitest";
+import type { ExcludedHouse, ExclusionReason } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import type { EXCLUDED_REASON_LABEL, EXCLUSION_REASON_LABEL } from "@/components/calc/MultiHouseSurchargeDetailCard";
+
+// (1) 현행 표의 키 타입은 string 그 자체 — 엔진 enum과 무관한 임의 키도 컴파일된다
+type K1 = keyof typeof EXCLUDED_REASON_LABEL;
+type K2 = keyof typeof EXCLUSION_REASON_LABEL;
+export const anyKey1: K1 = "not_an_engine_reason";
+export const anyKey2: K2 = "not_an_engine_type";
+
+// (2) 엔진 enum 중 표에 없는 키를 컴파일러가 찾는가? — Exclude가 never 이면 「누락 0」로 보일 뿐 판별 불가
+type Missing1 = Exclude<ExcludedHouse["reason"], K1>; // string 키라 언제나 never
+export const m1: [Missing1] extends [never] ? "never" : "has" = "never";
+
+// (3) 같은 모양의 표에서 한 키를 빼도 Record<string,string> 주석이면 컴파일된다
+export const dropOneAsRecord: Record<string, string> = {
+  co_inherited_minor_share: "x",
+};
+
+// (4) satisfies 가드였다면 같은 누락이 타입 오류가 된다
+// @ts-expect-error — 키 9개 누락이 타입 오류로 잡힌다
+export const dropOneSatisfies = { co_inherited_minor_share: "x" } satisfies Record<ExcludedHouse["reason"], string>;
+// @ts-expect-error — ExclusionReason도 동일
+export const dropOneSatisfies2 = { temporary_two_house: "x" } satisfies Record<ExclusionReason["type"], string>;
+
+it("vA-C59-02 type-level probe (runtime no-op)", () => {
+  expect(anyKey1).toBe("not_an_engine_reason");
+});

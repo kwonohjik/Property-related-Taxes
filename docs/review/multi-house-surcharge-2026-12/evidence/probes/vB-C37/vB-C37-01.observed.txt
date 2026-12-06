@@ -1,0 +1,18 @@
+===== P1 crisis 2021-06-01 =====
+validationErrors: []
+stage=surcharged type=multi_house_2 applicable=false suspended=false rateStatExcl=true
+rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":true}
+step5={"id":"suspension","title":"한시 유예·취득 시기 특례","verdict":"취득 시기 특례 — 세율 가산 없음","sentences":["양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다."],"houseNotes":[],"basis":[],"decisive":false}
+step6={"id":"conclusion","title":"결론","verdict":"2주택 중과 대상 — 세율 가산 없음","sentences":["2주택 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다."],"houseNotes":[],"basis":["소득세법 §104 ⑦"],"decisive":true}
+===== P2 crisis+suspended 2024-03-01 =====
+validationErrors: []
+stage=suspended type=multi_house_2 applicable=false suspended=true rateStatExcl=true
+rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"a"},"rateSurchargeStatutoryExcluded":true}
+step5={"id":"suspension","title":"한시 유예·취득 시기 특례","verdict":"한시 유예","sentences":["보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.","중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다.","양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다."],"houseNotes":[],"basis":["소득세법 시행령 §167의10①12의2 가목"],"decisive":true}
+step6={"id":"conclusion","title":"결론","verdict":"중과 없음","sentences":["한시 유예로 다주택 중과를 적용하지 않습니다."],"houseNotes":[],"basis":[],"decisive":false}
+===== P3 crisis 2026-06-01 =====
+validationErrors: []
+stage=surcharged type=multi_house_2 applicable=false suspended=false rateStatExcl=true
+rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":true}
+step5={"id":"suspension","title":"한시 유예·취득 시기 특례","verdict":"취득 시기 특례 — 세율 가산 없음","sentences":["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.","양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다."],"houseNotes":[],"basis":["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"],"decisive":false}
+step6={"id":"conclusion","title":"결론","verdict":"2주택 중과 대상 — 세율 가산 없음","sentences":["2주택 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다."],"houseNotes":[],"basis":["소득세법 §104 ⑦"],"decisive":true}

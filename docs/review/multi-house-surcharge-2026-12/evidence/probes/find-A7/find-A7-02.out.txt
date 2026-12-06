@@ -1,0 +1,16 @@
+[A 공백 · 양도당시 5억] ⑧ errors=[] | route=200 | surchargeType=none applicable=false count=3 excl=["long_term_rental_house"] warnings=[]
+[A 7억 입력 · 양도당시 5억] ⑧ errors=[] | route=200 | surchargeType=multi_house_3plus applicable=true count=3 excl=[] warnings=[]
+[A 5억 입력 · 양도당시 5억] ⑧ errors=[] | route=200 | surchargeType=none applicable=false count=3 excl=["long_term_rental_house"] warnings=[]
+[A 공백 · 양도당시 7억] ⑧ errors=[] | route=200 | surchargeType=multi_house_3plus applicable=true count=3 excl=[] warnings=[]
+[대조 명부 행 A 공백] ⑧ errors=["houses.0.rentalStartOfficialPrice: 보유 주택 1: 임대개시 당시 공시가격을 입력하세요."]
+[B 공백 · 양도당시 5억] ⑧ errors=[] | route=200 | surchargeType=multi_house_3plus applicable=true count=3 excl=[] warnings=[]
+[B 4억 입력 · 양도당시 5억] ⑧ errors=[] | route=200 | surchargeType=multi_house_3plus applicable=true count=3 excl=[] warnings=[]
+[양도 주택 부득이 · 취득 기준시가 0] ⑧ errors=[] | route=400 {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.0.acquisitionOfficialPrice":["부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)"]}} | scope=undefined
+[명부 행 부득이 · 취득 기준시가 0] ⑧ errors=[] | route=400 {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.1.acquisitionOfficialPrice":["부득이한 사유 주택은 취득 당시 기준시가가 필요합니다 (소득세법 시행령 §167의10①3호)"]}} | scope=undefined
+[입주권 양도 노출 술어] derivedCount=2 sellingHouseExclusionVisible=true twoHouse=true ltr=true gracePeriodInScope=true preDesignation=true
+[입주권 양도 · 배제 사실 없음] ⑧ errors=[] | route=200 | scope={"supported":false,"reason":"non_housing_sale"}
+[입주권 양도 · 사원용 주택 토글 + 기간 공백] ⑧ errors=["sellingHouseExclusion.freeProvisionYears: 양도 주택 사원용 주택: 무상 제공 기간(년)을 입력하세요."] | route=400 {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.houses.0.freeProvisionYears":["사원용 주택은 무상 제공 기간(년)이 필요합니다"]}} | scope=undefined
+[입주권 양도 · 한시 유예 ON + 계약일 공백] ⑧ errors=["gracePeriod.contractDate: 중과 한시 유예: 매매계약 체결일을 입력하세요."] | route=400 {"code":"INVALID_INPUT","message":"입력값이 올바르지 않습니다","fieldErrors":{"property.gracePeriod.contractDate":["Invalid ISO date"]}} | scope=undefined
+[입주권 양도 · 사원용 10년 + 한시 유예 계약일] ⑧ errors=[] | route=200 | scope={"supported":false,"reason":"non_housing_sale"}
+[입주권 양도 응답 동일?] true
+[입주권 양도 본문] selling.isEmployeeHousing=true gracePeriod={"contractDate":"2020-12-01"}

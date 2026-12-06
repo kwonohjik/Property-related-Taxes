@@ -1,0 +1,29 @@
+P06W-02 @ 2026-12-06T09:43:43.357Z · HEAD 3a1b20888 · 엔진 직접(determineMultiHouseSurcharge) · 양도일 2026-06-01
+== W1 1+1 양도 주택 양도 당시 기준시가 미입력(0)
+  eff=2 rights=1 type=multi_house_2 excluded=[]
+  reasons=[]
+  warnings=["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]
+== W1c 대조 2주택 같은 미입력
+  eff=2 rights=undefined type=multi_house_2 excluded=[]
+  reasons=[]
+  warnings=["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]
+== W2 1+1 양도 주택 부득이·취득 당시 기준시가 미입력
+  eff=2 rights=1 type=multi_house_2 excluded=[]
+  reasons=[]
+  warnings=["부득이한 사유로 취득한 주택의 **취득 당시 기준시가**가 입력되지 않아 3억원 이하 중과배제(소득세법 시행령 §167의10①3호) 해당 여부를 판정하지 못했습니다"]
+== R1 1+1 §155⑧ 세대 선언 + 양도 주택 ⑧ 행
+  eff=2 rights=undefined type=none excluded=[]
+  reasons=["unavoidable_outside_capital | 부득이한 사유로 취득한 수도권 밖 주택 보유 — 2주택 중과배제 (소득세법 시행령 §167의10①4호·§155⑧)"]
+  warnings=[]
+== R1c 대조 2주택 §155⑧
+  eff=2 rights=undefined type=none excluded=[]
+  reasons=["unavoidable_outside_capital | 부득이한 사유로 취득한 수도권 밖 주택 보유 — 2주택 중과배제 (소득세법 시행령 §167의10①4호·§155⑧)"]
+  warnings=[]
+== R2 혼인 차감: 본인 양도+배우자 주택(장기임대)+본인 분양권 · 혼인 2022
+  eff=2 rights=1 type=multi_house_2 excluded=["sp:spouse_marriage_subtraction"]
+  reasons=[]
+  warnings=["혼인일(2022-06-01) 5년 안의 양도라 소득세법 시행령 §167의3⑨·소득세법 시행령 §167의4⑤에 따라 양도일 현재 양도자의 배우자가 보유한 주택·분양권·입주권 수를 뺍니다. 배우자 쪽 주택·권리 중 양도일 현재 배우자 쪽이 보유한다고 확인되지 않은 것(미응답 또는 모름)은 빼지 않고 계산했습니다 — 양도일 현재도 배우자(배우자 쪽 세대원 보유 포함 — 주택은 기획재정부 재산세제과-1400 (2023.12.18.))가 보유하면 중과 여부·세율이 달라질 수 있습니다(확인 필요)."]
+== R3 1+1 + 다른 주택 지방 3억 이하(불산입)·소송 진행 중
+  eff=3 rights=1 type=multi_house_3plus excluded=[]
+  reasons=[]
+  warnings=[]

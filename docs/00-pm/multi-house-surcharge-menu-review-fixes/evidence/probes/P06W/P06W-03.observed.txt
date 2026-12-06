@@ -1,0 +1,13 @@
+P06W-03 @ 2026-12-06T09:47:12.786Z · HEAD 3a1b20888 · tax-rates fallback · 양도일 2026-07-01 · 한시 유예 입력 없음
+== S1 주택1+분양권1 · 어린이집 선언 없음(화면 그대로)
+  menu view count=1 visible(8의2 등)=false visible(3·7호)=false visible(2호)=false
+  menu route stage=surcharged reasons=[]
+  calc count=1 visible(8의2 등)=false body.selling.dayCare=undefined status=200 surchargeType=multi_house_2 rate=0.65 lthd=0 determinedTax=712435000
+== S2 주택1+분양권1 · 어린이집 6년 사용 중 주입(화면에서 못 넣는 값)
+  menu view count=1 visible(8의2 등)=true visible(3·7호)=false visible(2호)=false
+  menu route stage=excluded reasons=["어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의10①2호)"]
+  calc count=1 visible(8의2 등)=true body.selling.dayCare=true status=200 surchargeType=none rate=0.42 lthd=264000000 determinedTax=356130000
+== S3 대조 주택2 · 어린이집 주입
+  menu view count=2 visible(8의2 등)=true visible(3·7호)=true visible(2호)=true
+  menu route stage=excluded reasons=["어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의10①2호)"]
+  calc count=2 visible(8의2 등)=true body.selling.dayCare=true status=200 surchargeType=none rate=0.42 lthd=264000000 determinedTax=356130000

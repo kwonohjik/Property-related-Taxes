@@ -1,0 +1,12 @@
+[table] ⑧errors []
+[table] status 200 headline 2 multi_house_2
+[table] row selling ③=null ⑤=multi_house_2 count=2 sens=[]
+[table] row h1 ③=null ⑤=multi_house_2 count=2 sens=["S2"]
+[table] row h2 ③="spouse_marriage_subtraction" ⑤=multi_house_3plus count=3 sens=["S1"]
+[table] row h3 ③="spouse_marriage_subtraction" ⑤=multi_house_3plus count=3 sens=["S1"]
+[spouse-precise] ⑧errors []
+[spouse-precise] status 200 headline 2 multi_house_2
+[spouse-precise] row selling ③=null ⑤=multi_house_2 count=2 sens=[]
+[spouse-precise] row old ③="spouse_marriage_subtraction" ⑤=multi_house_3plus count=3 sens=["S1"]
+[spouse-precise] row h1 ③="spouse_marriage_subtraction" ⑤=multi_house_3plus count=3 sens=["S1"]
+[spouse-precise] row h3 ③=null ⑤=multi_house_2 count=2 sens=["S2"]

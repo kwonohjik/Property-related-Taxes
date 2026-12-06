@@ -1,0 +1,40 @@
+// P09LR-02: MS-28 미등기 갈래 verdict 설계 점검 — 유예 창 미등기(RI-7) 시료의 headline.surchargeType·isSurchargeSuspended·surchargeApplicable
+//   와 설명문 단계(한시 유예 단계 verdict)를 실측한다. throwaway.
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "evidence/probes/P09LR/P09LR-02.obs.jsonl";
+writeFileSync(OUT, "");
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(new Map()); });
+const G = "1168010100";
+function mk(others: number, td: string, acq: string, top: Record<string, unknown> = {}) {
+  return buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: { transferDate: td, contractTotalPrice: "1000000000", isOneHousehold: true, ...top,
+      asset: { assetKind: "housing", acquisitionDate: acq, regionCode: G, standardPriceAtTransfer: "500000000" },
+      houses: Array.from({ length: others }, (_, i) => ({ id: `h${i + 1}`, regionCode: G, officialPrice: "500000000", acquisitionDate: "2015-01-01" })) } } as unknown as RulingCase);
+}
+async function run(label: string, f: ReturnType<typeof mk>) {
+  const res = await POST(new NextRequest("http://localhost/x", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+    body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f) }) }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any; const h = j.data?.headline;
+  appendFileSync(OUT, JSON.stringify({ label, status: res.status,
+    surchargeType: h?.result?.surchargeType, isSurchargeSuspended: h?.result?.isSurchargeSuspended, surchargeApplicable: h?.result?.surchargeApplicable,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    steps: h?.narrative?.steps?.map((x: any) => ({ id: x.id, verdict: x.verdict, decisive: x.decisive })) }) + "\n");
+}
+describe("P09LR-02", () => {
+  it("rows", async () => {
+    await run("U2-unreg-3plus-2023-06-suspended", mk(2, "2023-06-01", "2015-01-01", { isUnregistered: true }));
+    await run("U1-unreg-3plus-2021-06", mk(2, "2021-06-01", "2015-01-01", { isUnregistered: true }));
+  });
+});

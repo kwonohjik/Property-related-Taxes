@@ -1,0 +1,116 @@
+/**
+ * probe vB-C01-01 — 잔금 전 멸실 특약(2022.12.20. 이후 계약)이 중과 판정 headline·rateImpact·simulation·exemption에 닿는지 실측.
+ */
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vB-C01/vB-C01-01.json";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function form(top: Record<string, unknown>, houses: Array<Record<string, unknown>>, sellingAcq = "2015-01-01"): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: "2026-11-02",
+      contractTotalPrice: "1500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: sellingAcq, regionCode: GANGNAM, standardPriceAtTransfer: "900000000" },
+      houses,
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(f: OneHouseJudgmentFormData, simulation?: unknown) {
+  const body = { ...buildMultiHouseSurchargeApiBody(f), ...(simulation ? { simulation } : {}) };
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  return { status: res.status, body, json };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function summarize(label: string, r: any, f: OneHouseJudgmentFormData) {
+  const d = r.json.data ?? {};
+  const v = validateAllSurchargeSteps(f);
+  const s = d.simulation;
+  appendFileSync(OUT,
+    `### ${label}\n` +
+      JSON.stringify(
+        {
+          status: r.status,
+          bodyDemolished: r.body.property?.demolishedBeforeBalance,
+          scope: d.scope,
+          headlineType: d.headline?.result?.surchargeType,
+          effectiveHouseCount: d.headline?.result?.effectiveHouseCount,
+          decisionStage: d.headline?.decisionStage,
+          isSurchargeCase: d.headline?.application?.isSurchargeCase,
+          rateImpact: d.rateImpact,
+          notices: d.notices,
+          exemption: {
+            isExempt: d.exemption?.judgment?.isExempt ?? d.exemption?.isExempt,
+            unmet: (d.exemption?.judgment?.unmetExceptions ?? d.exemption?.unmetExceptions ?? []).map((u: { id: string }) => u.id),
+            undetermined: (d.exemption?.judgment?.undetermined ?? d.exemption?.undetermined ?? []).map((u: { id: string }) => u.id),
+            keys: Object.keys(d.exemption ?? {}),
+          },
+          narrativeHead: JSON.stringify(d.headline?.narrative ?? null).slice(0, 300),
+          simulation: s
+            ? {
+                A: { tax: s.actual?.totalTax ?? s.actual?.determinedTax, keys: Object.keys(s.actual ?? s.A ?? {}) },
+                raw: JSON.stringify(s).slice(0, 600),
+              }
+            : null,
+          validation: v.map((e) => `${e.severity}:${e.field}:${e.message.slice(0, 60)}`),
+        },
+        null,
+        2,
+      ) + "\n",
+  );
+}
+
+const OTHER = [{ id: "sc", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2014-01-01" }];
+const SIM = { acquisitionPrice: 500000000, expenses: 0 };
+
+describe("vB-C01-01", () => {
+  it("S0 멸실 OFF", async () => {
+    const f = form({}, OTHER);
+    summarize("S0 OFF", await judge(f, SIM), f);
+  });
+  it("S1 멸실 ON 계약 2026-06-01", async () => {
+    const f = form({ demolishedBeforeBalance: true, demolishedBeforeBalanceContractDate: "2026-06-01" }, OTHER);
+    summarize("S1 ON 2026-06-01", await judge(f, SIM), f);
+  });
+  it("S2 멸실 ON 계약 2022-12-20 (경계 당일)", async () => {
+    const f = form({ demolishedBeforeBalance: true, demolishedBeforeBalanceContractDate: "2022-12-20" }, OTHER);
+    summarize("S2 ON 2022-12-20", await judge(f), f);
+  });
+  it("S3 멸실 ON 계약 2022-12-19 (종전 기준 대조)", async () => {
+    const f = form({ demolishedBeforeBalance: true, demolishedBeforeBalanceContractDate: "2022-12-19" }, OTHER);
+    summarize("S3 ON 2022-12-19", await judge(f), f);
+  });
+  it("S4 3주택 + 멸실 ON 계약 2026-06-01 (1543 사례2 유형)", async () => {
+    const houses = [
+      ...OTHER,
+      { id: "sc2", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2013-01-01" },
+    ];
+    const off = form({}, houses);
+    summarize("S4 OFF 3주택", await judge(off), off);
+    const on = form({ demolishedBeforeBalance: true, demolishedBeforeBalanceContractDate: "2026-06-01" }, houses);
+    summarize("S4 ON 3주택", await judge(on, SIM), on);
+  });
+});

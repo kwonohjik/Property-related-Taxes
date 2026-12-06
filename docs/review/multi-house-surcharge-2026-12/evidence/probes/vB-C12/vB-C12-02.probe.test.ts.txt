@@ -1,0 +1,43 @@
+/**
+ * probe vB-C12-02 — 공시가격 API(`app/api/address/standard-price/route.ts`)가 동·호 없이 조회되면 어느 세대를 돌려주는가.
+ * NED 응답을 고정(같은 지번 공동주택 2세대: 102동 1201호 3.5억이 먼저, 101동 501호 2.5억이 뒤)해 동·호 유무별 반환값을 본다.
+ */
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { NextRequest } from "next/server";
+import { GET } from "@/app/api/address/standard-price/route";
+
+const PNU = "4311311400100010000";
+const items = [
+  { dongNm: "102", hoNm: "1201", floorNm: "12", prvuseAr: "84.9", pblntfPc: "350000000", stdrYear: "2021", pblntfDe: "20210429", aphusNm: "가상" },
+  { dongNm: "101", hoNm: "501", floorNm: "5", prvuseAr: "59.9", pblntfPc: "250000000", stdrYear: "2021", pblntfDe: "20210429", aphusNm: "가상" },
+];
+
+beforeEach(() => {
+  vi.stubEnv("VWORLD_API_KEY", "probe-key");
+  vi.spyOn(global, "fetch").mockImplementation(async (input: unknown) => {
+    const url = String(input);
+    if (url.includes("getApartHousingPriceAttr")) {
+      return new Response(JSON.stringify({ apartHousingPrices: { field: items, totalCount: "2", resultCode: "" } }), { status: 200 });
+    }
+    return new Response(JSON.stringify({}), { status: 200 });
+  });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllEnvs();
+});
+
+async function get(qs: string) {
+  const res = await GET(new NextRequest(`http://localhost/api/address/standard-price?${qs}`));
+  return { status: res.status, json: await res.json() };
+}
+
+describe("vB-C12-02", () => {
+  it("동·호 없이 / 동·호 지정", async () => {
+    const none = await get(`pnu=${PNU}&propertyType=housing&year=2021`);
+    console.log("[probe] 동·호 없음:", none.status, "price=", none.json.price, "dong=", none.json.dong, "ho=", none.json.ho, "message=", none.json.message);
+    const pick = await get(`pnu=${PNU}&propertyType=housing&year=2021&dong=101&ho=501`);
+    console.log("[probe] 101동 501호:", pick.status, "price=", pick.json.price, "dong=", pick.json.dong, "ho=", pick.json.ho);
+    expect(none.status).toBe(200);
+  });
+});

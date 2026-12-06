@@ -1,0 +1,53 @@
+/**
+ * probe vA-C58-03 — vA-C58-01이 덤프한 실제 결과 표 마크업에 axe-core를 Chromium에서 돌려
+ * `aria-prohibited-attr`(generic 요소의 aria-label 금지) 위반이 나는지 잰다. 비교군: role="img".
+ */
+import { describe, it } from "vitest";
+import fs from "fs";
+import { createRequire } from "module";
+import { chromium } from "playwright";
+
+const require = createRequire(import.meta.url);
+const OUT = "evidence/probes/vA-C58";
+
+async function runAxe(html: string, tag: string, lines: string[]) {
+  const axeSource = fs.readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    await page.setContent(`<!doctype html><html lang="ko"><head><title>t</title></head><body><main>${html}</main></body></html>`);
+    await page.addScriptTag({ content: axeSource });
+    const r = (await page.evaluate(async () => {
+      // @ts-expect-error axe injected
+      const res = await window.axe.run(document, { runOnly: { type: "rule", values: ["aria-prohibited-attr"] } });
+      return {
+        version: res.testEngine.version,
+        violations: res.violations.map((v: { id: string; impact: string; nodes: { html: string; failureSummary: string }[] }) => ({
+          id: v.id,
+          impact: v.impact,
+          count: v.nodes.length,
+          nodes: v.nodes.map((n) => `${n.html} :: ${n.failureSummary.replace(/\s+/g, " ")}`),
+        })),
+        passes: res.passes.map((p: { id: string; nodes: unknown[] }) => `${p.id}:${p.nodes.length}`),
+        incomplete: res.incomplete.map((p: { id: string; impact: string; nodes: { html: string; any: { message: string }[]; all: { message: string }[]; none: { message: string }[] }[] }) => `${p.id} impact=${p.impact} n=${p.nodes.length} first=${p.nodes[0]?.html} msg=${JSON.stringify([...p.nodes[0].any, ...p.nodes[0].all, ...p.nodes[0].none].map((c) => c.message))}`),
+      };
+    })) as { version: string; violations: { id: string; impact: string; count: number; nodes: string[] }[]; passes: string[]; incomplete: string[] };
+    lines.push(`=== ${tag} · axe ${r.version}`);
+    lines.push(`violations: ${JSON.stringify(r.violations, null, 1)}`);
+    lines.push(`incomplete: ${JSON.stringify(r.incomplete)}`);
+    lines.push(`passes: ${JSON.stringify(r.passes)}`);
+  } finally {
+    await browser.close();
+  }
+}
+
+describe("vA-C58-03", () => {
+  it("axe aria-prohibited-attr", async () => {
+    const html = fs.readFileSync(`${OUT}/vA-C58-01.table.html`, "utf8");
+    const lines: string[] = [];
+    await runAxe(html, "현행 마크업", lines);
+    await runAxe(html.replaceAll("<span aria-label=", '<span role="img" aria-label='), "비교군(role=img)", lines);
+    fs.writeFileSync(`${OUT}/vA-C58-03.out.txt`, lines.join("\n") + "\n");
+    console.log(lines.join("\n"));
+  }, 120_000);
+});

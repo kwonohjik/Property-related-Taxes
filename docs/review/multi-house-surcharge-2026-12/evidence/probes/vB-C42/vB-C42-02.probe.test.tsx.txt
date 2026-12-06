@@ -1,0 +1,52 @@
+/**
+ * probe vB-C42-02 — ⑤ 입력 화면이 2019 양도 폼에서도 「보유 2년 미만이면 …」 고지를 그대로 그리는지(날짜 분기 유무) 렌더 실측.
+ */
+import { describe, it } from "vitest";
+import { render } from "@testing-library/react";
+import { StepSimulation } from "@/app/calc/multi-house-surcharge/steps/StepSimulation";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vB-C42/vB-C42-02.obs.jsonl";
+const GANGNAM = "1168010100";
+
+function form(transferDate: string, acquisitionDate: string): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "sim", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate, contractTotalPrice: "1000000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate, regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: [{ id: "h1", regionCode: GANGNAM, officialPrice: "500000000", acquisitionDate: "2015-01-01" }],
+    },
+  } as unknown as RulingCase);
+}
+
+describe("vB-C42-02", () => {
+  for (const [label, td, ad] of [["2019-17m", "2019-06-01", "2018-01-01"], ["2021-17m", "2021-07-01", "2020-02-01"]] as const) {
+    it(label, () => {
+      const f = form(td, ad);
+      const { container, unmount } = render(
+        <StepSimulation
+          form={f}
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          result={{ scope: { supported: true } } as any}
+          input={{ acquisitionPrice: "500000000", expenses: "" }}
+          onInputChange={() => {}}
+          onSimulate={() => {}}
+          isLoading={false}
+          error={null}
+        />,
+      );
+      const text = container.textContent ?? "";
+      const row = {
+        label, td, ad, cause: f.assets?.[0]?.acquisitionCause, kind: f.assets?.[0]?.assetKind,
+        unsupportedShown: !!container.querySelector('[data-testid="surcharge-simulation-unsupported"]'),
+        noticeShown: text.includes("보유 2년 미만이면 엔진이 단기 보유 세율과 중과세율 중 큰 세액으로 계산합니다."),
+        oneYearNotice: text.includes("보유 1년 미만이면"),
+      };
+      appendFileSync(OUT, JSON.stringify(row) + "\n");
+      console.log(JSON.stringify(row));
+      unmount();
+    });
+  }
+});

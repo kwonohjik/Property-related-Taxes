@@ -1,0 +1,97 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C40-01.probe.test.ts > vA-C40-01 > D: 나목 · 신청 05-01 · 계약 06-01(5.10. 이후) · 양도 10-01
+D={
+  "status": 200,
+  "graceInScope5": true,
+  "bodyGrace": {
+    "contractDate": "2026-06-01",
+    "isLandPermitTarget": true,
+    "permitApplicationDate": "2026-05-01",
+    "permitGranted": true,
+    "depositReceiptConfirmed": true
+  },
+  "errors8": [],
+  "stage": "suspended",
+  "surchargeType": "multi_house_2",
+  "isSuspended": true,
+  "basisEngine": "na",
+  "deadlineEngine": "2026-11-09T00:00:00.000Z",
+  "narrSuspension": {
+    "verdict": "한시 유예",
+    "basis": [
+      "소득세법 시행령 §167의10①12의2 나목"
+    ],
+    "sentences": [
+      "토지거래허가 대상 주택으로 2026-05-09까지 허가를 신청하고 계약한 뒤 양도 기한(2026-11-09) 안에 양도해 한시 유예됩니다.",
+      "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+    ]
+  }
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C40-01.probe.test.ts > vA-C40-01 > C: 나목 · 신청 04-01 · 계약 04-10(5.9. 이전) · 양도 08-01 (대조)
+C={
+  "status": 200,
+  "graceInScope5": true,
+  "bodyGrace": {
+    "contractDate": "2026-04-10",
+    "isLandPermitTarget": true,
+    "permitApplicationDate": "2026-04-01",
+    "permitGranted": true,
+    "depositReceiptConfirmed": true
+  },
+  "errors8": [],
+  "stage": "suspended",
+  "surchargeType": "multi_house_2",
+  "isSuspended": true,
+  "basisEngine": "na",
+  "deadlineEngine": "2026-10-12T00:00:00.000Z",
+  "narrSuspension": {
+    "verdict": "한시 유예",
+    "basis": [
+      "소득세법 시행령 §167의10①12의2 나목"
+    ],
+    "sentences": [
+      "토지거래허가 대상 주택으로 2026-05-09까지 허가를 신청하고 계약한 뒤 양도 기한(2026-10-12) 안에 양도해 한시 유예됩니다.",
+      "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+    ]
+  }
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C40-01.probe.test.ts > vA-C40-01 > E: 나목 · 신청 05-01 · 계약 06-01 · 양도 11-20 (절대기한 초과 대조)
+E={
+  "status": 200,
+  "graceInScope5": true,
+  "bodyGrace": {
+    "contractDate": "2026-06-01",
+    "isLandPermitTarget": true,
+    "permitApplicationDate": "2026-05-01",
+    "permitGranted": true,
+    "depositReceiptConfirmed": true
+  },
+  "errors8": [],
+  "stage": "surcharged",
+  "surchargeType": "multi_house_2",
+  "isSuspended": false,
+  "narrSuspension": {
+    "verdict": "해당 없음",
+    "basis": [
+      "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+      "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+    ],
+    "sentences": [
+      "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+    ]
+  }
+}
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C40-01.probe.test.ts > vA-C40-01 > D: 나목 · 신청 05-01 · 계약 06-01(5.10. 이후) · 양도 10-01 34ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C40-01.probe.test.ts > vA-C40-01 > C: 나목 · 신청 04-01 · 계약 04-10(5.9. 이전) · 양도 08-01 (대조) 3ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C40-01.probe.test.ts > vA-C40-01 > E: 나목 · 신청 05-01 · 계약 06-01 · 양도 11-20 (절대기한 초과 대조) 3ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  16:02:37
+   Duration  3.95s (transform 2.64s, setup 0ms, import 3.79s, tests 42ms, environment 0ms)
+

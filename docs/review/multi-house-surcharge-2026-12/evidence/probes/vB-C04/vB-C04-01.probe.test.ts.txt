@@ -1,0 +1,136 @@
+/**
+ * vB-C04-01 — C04 검증(법령·설계 렌즈): 0061 합가 × ⑳ 상대 쪽 임대.
+ *  (1) 현 HEAD 메뉴 headline vs 계산기 재현
+ *  (2) payload에 withMergeRentalCarveout을 거친 입력을 넣으면 headline이 어떻게 바뀌는가(수정 방향 효과)
+ *  (3) 양도 주택이 §154① 미충족(조정 취득·거주 0)일 때 — 카드만/명부 행 변형의 중과 주택 수(법령: 임대 포함 3주택)
+ */
+import { describe, it, vi } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vB-C04/01.obs.txt";
+import { NextRequest } from "next/server";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn(async () => { throw new Error("probe: force fallback"); }) };
+});
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { POST as transferPOST } from "@/app/api/calc/transfer/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildSurchargeJudgmentPayload } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload";
+import { withMergeRentalCarveout } from "@/lib/tax-engine/one-house/merge-rental-carveout";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+const C = { GANGNAM: "1168010100", SEOCHO: "1165010100" };
+
+function jform(top: Record<string, unknown>, asset: Record<string, unknown>, houses: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: { contractTotalPrice: "1500000000", isOneHousehold: true, ...top, asset: { assetKind: "housing", ...asset }, houses },
+  } as unknown as RulingCase);
+}
+
+async function postJson(handler: (r: NextRequest) => Promise<Response>, url: string, body: unknown) {
+  const res = await handler(new NextRequest(`http://localhost${url}`, {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body),
+  }));
+  return { status: res.status, json: (await res.json()) as Any };
+}
+
+async function menu(f: OneHouseJudgmentFormData) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const r = await postJson(surchargePOST as Any, "/api/calc/multi-house-surcharge-judgment", buildMultiHouseSurchargeApiBody(f));
+  const d = r.json?.data;
+  return {
+    status: r.status, validationErrors: errs, stage: d?.headline?.decisionStage,
+    type: d?.headline?.result?.surchargeType, count: d?.headline?.result?.effectiveHouseCount,
+    exclusions: d?.headline?.result?.exclusionReasons?.map((e: Any) => e.type),
+    addon: d?.rateImpact?.addonRate,
+    exempt: { partial: d?.exemption?.judgment?.isPartialExempt ?? d?.exemption?.isPartialExempt, applied: (d?.exemption?.judgment?.appliedExceptions ?? d?.exemption?.appliedExceptions ?? []).map((e: Any) => e.id) },
+  };
+}
+
+/** 수정 방향 효과 — payload 직접 호출(carveout 전/후) */
+function direct(f: OneHouseJudgmentFormData) {
+  const body = buildMultiHouseSurchargeApiBody(f) as Any;
+  const property = propertySchema.parse(body.property);
+  const { engineInput } = buildJudgmentEngineInput(property as Any);
+  const rates = parseRatesFromMap(loadFallbackTransferRates(engineInput.transferDate));
+  const dummyExemption = {} as Any;
+  const pick = (p: Any) => ({
+    stage: p.headline?.decisionStage, type: p.headline?.result?.surchargeType, count: p.headline?.result?.effectiveHouseCount,
+    exclusions: p.headline?.result?.exclusionReasons?.map((e: Any) => e.type), addon: p.rateImpact?.addonRate,
+  });
+  const carved = withMergeRentalCarveout(engineInput);
+  return {
+    carveoutHolds: carved !== engineInput, marker: carved.mergeRentalCarveout,
+    rawHHCount: engineInput.householdHousingCount,
+    before: pick(buildSurchargeJudgmentPayload(engineInput, rates, new Date("2026-12-06"), dummyExemption)),
+    after: pick(buildSurchargeJudgmentPayload(carved, rates, new Date("2026-12-06"), dummyExemption)),
+  };
+}
+
+async function calc(f: OneHouseJudgmentFormData) {
+  const base = createDefaultTransferFormData();
+  const patched = { ...base, ...toTransferFormPatch(f, undefined, undefined, "surcharge") } as TransferFormData;
+  patched.assets = patched.assets.map((a, i) => (i === 0 ? { ...a, fixedAcquisitionPrice: a.fixedAcquisitionPrice || "100000000" } : a));
+  const issues = [0, 1, 2, 3, 4].flatMap((s) => collectStepIssues(s, patched).filter((i: Any) => i.severity !== "warning").map((i) => `[${s}] ${i.message}`));
+  let body: Any = {};
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return { ok: true, status: 200, json: async () => ({ data: { mode: "single", result: {} } }) } as Response; }));
+  try { await callTransferTaxAPI(patched); } catch { /* body only */ }
+  vi.unstubAllGlobals();
+  const r = await postJson(transferPOST as Any, "/api/calc/transfer", body);
+  const res = r.json?.data?.result;
+  const ev = res?.multiHouseSurchargeEvaluation;
+  return {
+    status: r.status, calcIssues: issues, type: ev?.surchargeType, count: ev?.effectiveHouseCount,
+    exclusions: ev?.exclusionReasons?.map((e: Any) => e.type), rate: res?.appliedRate, surchargeRate: res?.surchargeRate, tax: res?.determinedTax,
+    bodyHouseIds: body.houses?.map((h: Any) => h.id), bodyHHCount: body.householdHousingCount,
+    warnings: (res?.warnings ?? []).filter((w: string) => /중과|0061|합가/.test(w)).map((w: string) => w.slice(0, 220)),
+  };
+}
+
+const unit = (o: Record<string, unknown> = {}) => ({
+  unitId: "c", businessRegistrationDate: "2019-09-26", rentalRegistrationDate: "2019-09-26", rentalRegisteredDate: "2019-09-26",
+  rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro",
+  standardPriceAtRentalStart: "300000000", acquisitionOfficialPrice: "300000000", isNationalSizeHousing: true, hasMinimum2Units: true,
+  rentalMonths: "80", requirementsConfirmed: true, mergeOrigin: "counterpart_side", ...o,
+});
+const PARENT = { id: "a", region: "capital", regionCode: C.SEOCHO, officialPrice: "400000000", acquisitionDate: "2018-09-27", mergeOrigin: "counterpart_side" };
+const RENTAL_ROW = { id: "b", region: "capital", regionCode: C.SEOCHO, officialPrice: "300000000", acquisitionDate: "2018-09-27", mergeOrigin: "counterpart_side", isLongTermRental: true };
+const mk = (o: { transfer?: string; merge?: string; acq?: string; res?: string; houses?: Record<string, unknown>[] }) =>
+  jform(
+    { transferDate: o.transfer ?? "2026-06-01", parentalCareMergeDate: o.merge ?? "2023-06-28", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true },
+    {
+      acquisitionDate: o.acq ?? "2015-01-01", regionCode: C.GANGNAM, standardPriceAtTransfer: "500000000", residenceInputMode: "direct", residencePeriodMonthsAsset: o.res ?? "0",
+      rentalHousingException: { applyException: true, scenario: "A", priorRentalExemptionHistory: "none", counterpartHouseResidedTwoYears: "yes", rentalUnits: [unit()] },
+    },
+    o.houses ?? [PARENT],
+  );
+
+async function run(name: string, f: OneHouseJudgmentFormData) {
+  const m = await menu(f);
+  const d = direct(f);
+  const c = await calc(f);
+  appendFileSync(OUT, `\n### ${name}\nMENU ${JSON.stringify(m)}\nDIRECT ${JSON.stringify(d)}\nCALC ${JSON.stringify(c)}\n`);
+}
+
+describe("vB-C04-01", () => {
+  it("S1 카드만 · 2026-06-01 · 2015 취득(§154① 충족)", async () => { await run("S1-card-2026-met", mk({})); }, 60_000);
+  it("S2 명부 행 · 2026-06-01 · 2015 취득", async () => { await run("S2-row-2026-met", mk({ houses: [PARENT, RENTAL_ROW] })); }, 60_000);
+  it("S3 카드만 · 2026-06-01 · 2019-08-08 강남 취득 · 거주 0(§154① 미충족)", async () => { await run("S3-card-2026-unmet", mk({ acq: "2019-08-08" })); }, 60_000);
+  it("S4 명부 행 · 2026-06-01 · 2019-08-08 · 거주 0", async () => { await run("S4-row-2026-unmet", mk({ acq: "2019-08-08", houses: [PARENT, RENTAL_ROW] })); }, 60_000);
+  it("S5 카드만 · 2021-09-01 · 합가 2020-06-28 · 2019-08-08 · 거주 0", async () => { await run("S5-card-2021-unmet", mk({ acq: "2019-08-08", transfer: "2021-09-01", merge: "2020-06-28" })); }, 60_000);
+  it("S6 명부 행 · 2021-09-01 · 합가 2020-06-28 · 2019-08-08 · 거주 0", async () => { await run("S6-row-2021-unmet", mk({ acq: "2019-08-08", transfer: "2021-09-01", merge: "2020-06-28", houses: [PARENT, RENTAL_ROW] })); }, 60_000);
+});

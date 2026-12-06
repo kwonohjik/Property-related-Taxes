@@ -1,0 +1,7 @@
+[미래(2027-01-15)] now=2026-12-06T03:00:00Z transfer=2027-01-15 ⑧errors=[] status=200 judgmentBaseDate=2026-12-06 supported=true notices=["양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다"]
+  render: firstChild text="양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘" class="rounded-lg border p-3 space-y-2 border-sky-200 bg-sky-50/40 dark:border-sky-800 dark:bg-sky-900/15"
+[다음 날] now=2026-12-06T03:00:00Z transfer=2026-12-07 ⑧errors=[] status=200 judgmentBaseDate=2026-12-06 supported=true notices=["양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다"]
+  render: firstChild text="양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘" class="rounded-lg border p-3 space-y-2 border-sky-200 bg-sky-50/40 dark:border-sky-800 dark:bg-sky-900/15"
+[당일] now=2026-12-06T03:00:00Z transfer=2026-12-06 ⑧errors=[] status=200 judgmentBaseDate=2026-12-06 supported=true notices=[]
+[과거] now=2026-12-06T03:00:00Z transfer=2026-09-18 ⑧errors=[] status=200 judgmentBaseDate=2026-12-06 supported=true notices=[]
+[UTC 12-06 16시(KST 12-07 01시) · 양도 12-07] now=2026-12-06T16:00:00Z transfer=2026-12-07 ⑧errors=[] status=200 judgmentBaseDate=2026-12-07 supported=true notices=[]

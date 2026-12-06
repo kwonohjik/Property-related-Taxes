@@ -1,0 +1,79 @@
+{
+  "b0 no-ltr": {
+    "errs": [],
+    "status": 200,
+    "surchargeType": "multi_house_3plus",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [],
+    "warnings": [],
+    "notices": [],
+    "sentSelling": {
+      "officialPrice": 500000000
+    }
+  },
+  "b1 registered blank": {
+    "errs": [],
+    "status": 200,
+    "surchargeType": "none",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [
+      "long_term_rental_house"
+    ],
+    "warnings": [],
+    "notices": [],
+    "sentSelling": {
+      "officialPrice": 500000000,
+      "rentalType": "A",
+      "rentalStartOfficialPrice": 500000000,
+      "rentalRegistrationDate": "2018-03-28"
+    }
+  },
+  "b2 registered 2018-04-10": {
+    "errs": [],
+    "status": 200,
+    "surchargeType": "multi_house_3plus",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [],
+    "warnings": [],
+    "notices": [],
+    "sentSelling": {
+      "officialPrice": 500000000,
+      "rentalType": "A",
+      "rentalStartOfficialPrice": 500000000,
+      "rentalRegistrationDate": "2018-03-28",
+      "rentalRegisteredDate": "2018-04-10"
+    }
+  },
+  "b3 registered 2018-03-30": {
+    "errs": [],
+    "status": 200,
+    "surchargeType": "none",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [
+      "long_term_rental_house"
+    ],
+    "warnings": [],
+    "notices": [],
+    "sentSelling": {
+      "officialPrice": 500000000,
+      "rentalType": "A",
+      "rentalStartOfficialPrice": 500000000,
+      "rentalRegistrationDate": "2018-03-28",
+      "rentalRegisteredDate": "2018-03-30"
+    }
+  },
+  "b4 roster-row registered blank": {
+    "errs": [
+      "houses.0 | 보유 주택 1: 임대사업자 등록일(등록증의 등록일)을 입력하세요."
+    ],
+    "status": 200,
+    "surchargeType": "multi_house_3plus",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [],
+    "warnings": [],
+    "notices": [],
+    "sentSelling": {
+      "officialPrice": 500000000
+    }
+  }
+}

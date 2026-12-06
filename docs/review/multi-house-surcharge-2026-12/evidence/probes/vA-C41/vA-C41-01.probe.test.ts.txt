@@ -1,0 +1,32 @@
+import { describe, it, expect } from "vitest";
+import { buildMultiHouseTaxSimulation } from "@/lib/tax-engine/multi-house-surcharge";
+import { resolveSurchargeAddonRate } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
+
+// 차익 13,000,000 · 보유 2년(표1 0%) → 과세표준 = 13,000,000 (기본공제 미반영 — 함수 자체 산식)
+const base = { salePrice: 100_000_000, acquisitionPrice: 87_000_000, expenses: 0, holdingYears: 2 };
+
+describe("vA-C41 probe — buildMultiHouseTaxSimulation 양도일 무관성", () => {
+  it("2019·2022·2024 양도일별 출력", () => {
+    const out: Record<string, unknown> = {};
+    for (const d of ["2019-06-01", "2022-03-01", "2024-06-01"]) {
+      const sim = buildMultiHouseTaxSimulation({ ...base, transferDate: new Date(d), surchargeType: "multi_house_2" });
+      out[d] = {
+        basicTaxable: sim.basicScenario.taxableIncome,
+        basicTax: sim.basicScenario.tax,
+        heavyTax: sim.heavyScenario.tax,
+        heavyLabel: sim.heavyScenario.label,
+        engineAddonRateAtDate: resolveSurchargeAddonRate(new Date(d), "multi_house_2"),
+      };
+    }
+    // 법정 세액(손계산) — 과세표준 13,000,000
+    //  2023.1.1. 이후 §55①: 13,000,000 × 6% = 780,000
+    //  2021.1.1.~2022.12.31. §55①(MST 234777): 720,000 + 1,000,000 × 15% = 870,000
+    //  2018.1.1.~2020.12.31. §55①: 1,200만 이하 6% · 1,200만~4,600만 72만+15% → 870,000
+    out.expectedBasic = { "2019": 870_000, "2022": 870_000, "2024": 780_000 };
+    // 중과 2주택: 2019(+10%p) = 720,000+150,000 + 13,000,000×10% = 2,170,000
+    //             2022(+20%p) = 870,000 + 2,600,000 = 3,470,000 · 2024(+20%p) = 780,000+2,600,000 = 3,380,000
+    out.expectedHeavy = { "2019": 2_170_000, "2022": 3_470_000, "2024": 3_380_000 };
+    require('node:fs').writeFileSync('evidence/probes/vA-C41/vA-C41-01.output.json', JSON.stringify(out, null, 2));
+    expect(true).toBe(true);
+  });
+});

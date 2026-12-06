@@ -1,0 +1,6 @@
+[RV-fixture] row selling basis=headline {"t":"multi_house_3plus","app":true} cell= "3주택 이상 중과"
+[RV-fixture] row h1 basis=simplified {"t":"multi_house_3plus","app":false,"crisis":true} cell= "3주택 이상 중과 (간이)"
+[RV-fixture] row h2 basis=simplified {"t":"none","app":false} cell= "중과 없음 (간이)"
+[RV-fixture] row h3 basis=simplified {"t":"multi_house_3plus","app":false,"crisis":true} cell= "3주택 이상 중과 (간이)"
+ Test Files  1 passed (1)
+      Tests  1 passed (1)

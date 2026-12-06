@@ -1,0 +1,147 @@
+/** probe vA-D11-01 — D11(G4-01·G4-02) 재현: 원조합원 기존주택 기산 leaf */
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+const LOG = (t: string) => appendFileSync("evidence/probes/vA-D11/vA-D11-01.obs.txt", t + "\n");
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "@/__tests__/calc/one-house-rulings/harness";
+import { withPhrpAnsweredNo } from "@/__tests__/calc/_helpers/phrp-154-10-answer";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function form(td: string, selling: Record<string, unknown>, houses: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td,
+      contractTotalPrice: "2000000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", standardPriceAtTransfer: "900000000", regionCode: GANGNAM, ...selling },
+      houses,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json: any = await res.json();
+  return { status: res.status, body, json };
+}
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function summarize(label: string, f: OneHouseJudgmentFormData, r: any) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const d = r.json?.data;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const bodyHouses = (r.body.property.houses ?? []).map((h: any) => ({ id: h.id, acq: h.acquisitionDate, pred: h.predecessorHouseAcquisitionDate }));
+  const out = {
+    label,
+    status: r.status,
+    validationErrors: errs,
+    bodyHouses,
+    headline: d?.headline
+      ? {
+          stage: d.headline.decisionStage,
+          type: d.headline.result.surchargeType,
+          applicable: d.headline.result.surchargeApplicable,
+          suspended: d.headline.result.isSurchargeSuspended,
+          excl: d.headline.result.exclusionReasons?.map((e: { type: string }) => e.type),
+          warnings: d.headline.result.warnings,
+          conclusion: d.headline.narrative?.conclusion ?? undefined,
+        }
+      : null,
+    rateImpact: d?.rateImpact,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    rows: d?.rows?.houses?.map((row: any) => ({
+      id: row.houseId,
+      basis: row.basis,
+      stage: row.stage,
+      type: row.result.surchargeType,
+      suspended: row.result.isSurchargeSuspended,
+      excl: row.result.exclusionReasons?.map((e: { type: string }) => e.type),
+      sens: row.sensitivity?.map((s: { id: string; message: string }) => `${s.id}:${s.message}`),
+    })),
+    error: r.json?.error,
+  };
+  LOG(`=== ${label} ===\n` + JSON.stringify(out, null, 2));
+}
+
+describe("vA-D11-01", () => {
+  it("A. 명부 B 원조합원(완공 2024-01-15 · 기존 2010-05-01) · 2025-03-04 양도 · 표 ⑤", async () => {
+    const f = form("2025-03-04", { acquisitionDate: "2005-01-01" }, [
+      { id: "B", regionCode: GANGNAM, acquisitionDate: "2024-01-15", officialPrice: "900000000", acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2010-05-01" },
+      { id: "C", regionCode: SEOCHO, acquisitionDate: "2006-01-01", officialPrice: "900000000" },
+    ]);
+    summarize("A-origin", f, await judge(f));
+    const g = form("2025-03-04", { acquisitionDate: "2005-01-01" }, [
+      { id: "B", regionCode: GANGNAM, acquisitionDate: "2010-05-01", officialPrice: "900000000" },
+      { id: "C", regionCode: SEOCHO, acquisitionDate: "2006-01-01", officialPrice: "900000000" },
+    ]);
+    summarize("A-general-2010", g, await judge(g));
+  });
+
+  it("B. 구 12호 — 2020-03-02 양도 · B 완공 2015-01-15 · 기존 2005-05-01", async () => {
+    const f = form("2020-03-02", { acquisitionDate: "2003-01-01" }, [
+      { id: "B", regionCode: GANGNAM, acquisitionDate: "2015-01-15", officialPrice: "900000000", acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2005-05-01" },
+      { id: "C", regionCode: SEOCHO, acquisitionDate: "2004-01-01", officialPrice: "900000000" },
+    ]);
+    summarize("B-origin", f, await judge(f));
+    const g = form("2020-03-02", { acquisitionDate: "2003-01-01" }, [
+      { id: "B", regionCode: GANGNAM, acquisitionDate: "2005-05-01", officialPrice: "900000000" },
+      { id: "C", regionCode: SEOCHO, acquisitionDate: "2004-01-01", officialPrice: "900000000" },
+    ]);
+    summarize("B-general-2005", g, await judge(g));
+  });
+
+  it("C. D6 전환 — A의 B를 양도 예정 주택으로", async () => {
+    const f = form("2025-03-04", { acquisitionDate: "2005-01-01" }, [
+      { id: "B", regionCode: GANGNAM, acquisitionDate: "2024-01-15", officialPrice: "900000000", acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2010-05-01" },
+      { id: "C", regionCode: SEOCHO, acquisitionDate: "2006-01-01", officialPrice: "900000000" },
+    ]);
+    const { form: swapped, cleared } = swapSellingHouse(f, "B");
+    const a = swapped.assets[0];
+    LOG("=== C-swap ===\n" + JSON.stringify({ cleared, acq: a.acquisitionDate, rebuild: a.sellingHouseRebuildKind, existing: a.sellingHouseExistingAcquisitionDate, contract: swapped.contractTotalPrice }, null, 2));
+    const errs0 = validateAllSurchargeSteps(swapped).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+    LOG("=== C-swap raw errors ===\n" + JSON.stringify(errs0, null, 2));
+    // 비워진 필수 칸 채우기 — 원래 폼의 양도 행위 사실을 되돌려 넣는다
+    const refilled: OneHouseJudgmentFormData = withPhrpAnsweredNo({
+      ...swapped,
+      contractTotalPrice: f.contractTotalPrice,
+      assets: [{ ...swapped.assets[0], residenceInputMode: f.assets[0].residenceInputMode, residencePeriods: f.assets[0].residencePeriods, residenceMonths: f.assets[0].residenceMonths } as typeof a],
+    });
+    // 남은 오류가 있으면 출력
+    const errs1 = validateAllSurchargeSteps(refilled).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+    LOG("=== C-refilled errors ===\n" + JSON.stringify(errs1, null, 2));
+    summarize("C-swap-judge", refilled, await judge(refilled));
+    const fixed: OneHouseJudgmentFormData = { ...refilled, assets: [{ ...refilled.assets[0], acquisitionDate: "2010-05-01", landAcquisitionDate: "2010-05-01" }] };
+    summarize("C-swap-hintModel", fixed, await judge(fixed));
+  });
+
+  it("D. G4-02 양도 주택 블록 모델 vs Step3 안내 모델", async () => {
+    const rows = [
+      { id: "B", regionCode: GANGNAM, acquisitionDate: "2003-01-01", officialPrice: "900000000" },
+      { id: "C", regionCode: SEOCHO, acquisitionDate: "2004-01-01", officialPrice: "900000000" },
+    ];
+    const f = form("2025-03-04", { acquisitionDate: "2024-01-15", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-05-01" }, rows);
+    summarize("D-blockModel", f, await judge(f));
+    const g = form("2025-03-04", { acquisitionDate: "2010-05-01" }, rows);
+    summarize("D-hintModel", g, await judge(g));
+    const h = form("2025-03-04", { acquisitionDate: "2010-05-01", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-05-01" }, rows);
+    summarize("D-hintModel+block", h, await judge(h));
+  });
+});

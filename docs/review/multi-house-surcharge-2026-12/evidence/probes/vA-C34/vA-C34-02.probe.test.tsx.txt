@@ -1,0 +1,44 @@
+/**
+ * probe vA-C34-02 — DateInput(양도 예정일 칸 위젯)이 미완성 월「0」·일「0」을 "00"으로 패딩해 emit하는지(화면 도달성).
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+import { render, fireEvent, cleanup } from "@testing-library/react";
+import { afterEach } from "vitest";
+afterEach(() => cleanup());
+import { DateInput } from "@/components/ui/date-input";
+
+const OUT =
+  "evidence/probes/vA-C34/vA-C34-02.out.txt";
+const log = (s: string) => appendFileSync(OUT, s + "\n");
+
+function typeSeq(seq: Array<["연도" | "월" | "일", string]>): string[] {
+  const emitted: string[] = [];
+  let value = "";
+  const { getByLabelText, rerender } = render(
+    <DateInput value={value} onChange={(v) => { emitted.push(v); value = v; }} />,
+  );
+  for (const [label, v] of seq) {
+    fireEvent.change(getByLabelText(label), { target: { value: v } });
+    rerender(<DateInput value={value} onChange={(nv) => { emitted.push(nv); value = nv; }} />);
+  }
+  return emitted;
+}
+
+describe("vA-C34-02", () => {
+  it("월 0 + 일 5", () => {
+    const e = typeSeq([["연도", "2026"], ["월", "0"], ["일", "5"]]);
+    log(`월0·일5 emitted=${JSON.stringify(e)}`);
+    expect(true).toBe(true);
+  });
+  it("월 11 + 일 0", () => {
+    const e = typeSeq([["연도", "2026"], ["월", "11"], ["일", "0"]]);
+    log(`월11·일0 emitted=${JSON.stringify(e)}`);
+    expect(true).toBe(true);
+  });
+  it("월 2 + 일 30 (클램핑 대조)", () => {
+    const e = typeSeq([["연도", "2026"], ["월", "2"], ["일", "30"]]);
+    log(`월2·일30 emitted=${JSON.stringify(e)}`);
+    expect(true).toBe(true);
+  });
+});

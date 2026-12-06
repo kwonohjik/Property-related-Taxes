@@ -1,0 +1,8 @@
+H1+0R: derivedCount=1 inScope=false
+H1+1redev: derivedCount=1 inScope=false
+H1+1presale: derivedCount=1 inScope=false
+H1+2redev: derivedCount=1 inScope=false
+H2+0R: derivedCount=2 inScope=true
+H2+1R: derivedCount=2 inScope=true
+RightSale+1house: derivedCount=1 inScope=false
+H1+1presale 2024: derivedCount=1 inScope=false

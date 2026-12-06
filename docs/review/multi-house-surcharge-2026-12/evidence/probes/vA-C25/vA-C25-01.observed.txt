@@ -1,0 +1,254 @@
+
+=== P1 1+1 9호 2026-06-01 ===
+{
+  "status": 200,
+  "validationErrors": [],
+  "derivedHouseholdHousingCount": "1",
+  "sellingHouseExclusionVisible": false,
+  "sellingHouseTwoHouseExclusionVisible": false,
+  "scope": {
+    "supported": true
+  },
+  "decisionStage": "excluded",
+  "effectiveHouseCount": 2,
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "low_price_two_house",
+      "detail": "양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)"
+    }
+  ],
+  "warnings": [],
+  "narrativeExclusionSentences": [
+    "양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호).",
+    "이 사유로 다주택 중과가 배제됩니다."
+  ],
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "counted",
+      "spouseSubtracted": false
+    }
+  ]
+}
+=== P1b 1+1 9호 2021-06-01 ===
+{
+  "status": 200,
+  "validationErrors": [],
+  "derivedHouseholdHousingCount": "1",
+  "sellingHouseExclusionVisible": false,
+  "sellingHouseTwoHouseExclusionVisible": false,
+  "scope": {
+    "supported": true
+  },
+  "decisionStage": "excluded",
+  "effectiveHouseCount": 2,
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "right_holding_one_house",
+      "detail": "주택과 분양권 보유 1세대1주택 의제(소득세법 시행령 §156의3 ②) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전))"
+    }
+  ],
+  "warnings": [],
+  "narrativeExclusionSentences": [
+    "주택과 분양권 보유 1세대1주택 의제(소득세법 시행령 §156의3 ②) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전)).",
+    "이 사유로 다주택 중과가 배제됩니다."
+  ],
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "counted",
+      "spouseSubtracted": false
+    }
+  ]
+}
+=== P1c 2주택 9호 2021-06-01 ===
+{
+  "status": 200,
+  "validationErrors": [],
+  "derivedHouseholdHousingCount": "2",
+  "sellingHouseExclusionVisible": true,
+  "sellingHouseTwoHouseExclusionVisible": true,
+  "scope": {
+    "supported": true
+  },
+  "decisionStage": "excluded",
+  "effectiveHouseCount": 2,
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "low_price_two_house",
+      "detail": "양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)"
+    }
+  ],
+  "warnings": [],
+  "narrativeExclusionSentences": [
+    "양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호).",
+    "이 사유로 다주택 중과가 배제됩니다."
+  ],
+  "rights": []
+}
+=== P2 2+1 other daycare ===
+{
+  "status": 200,
+  "validationErrors": [],
+  "derivedHouseholdHousingCount": "2",
+  "sellingHouseExclusionVisible": true,
+  "sellingHouseTwoHouseExclusionVisible": true,
+  "scope": {
+    "supported": true
+  },
+  "decisionStage": "only_one_remaining",
+  "effectiveHouseCount": 3,
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "only_one_remaining",
+      "detail": "양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+    }
+  ],
+  "warnings": [],
+  "narrativeExclusionSentences": [
+    "양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호).",
+    "이 사유로 다주택 중과가 배제됩니다."
+  ],
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "counted",
+      "spouseSubtracted": false
+    }
+  ]
+}
+=== P2c 3주택 other daycare ===
+{
+  "status": 200,
+  "validationErrors": [],
+  "derivedHouseholdHousingCount": "3",
+  "sellingHouseExclusionVisible": true,
+  "sellingHouseTwoHouseExclusionVisible": true,
+  "scope": {
+    "supported": true
+  },
+  "decisionStage": "only_one_remaining",
+  "effectiveHouseCount": 3,
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "only_one_remaining",
+      "detail": "양도 주택 외 다른 주택(2채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+    }
+  ],
+  "warnings": [],
+  "narrativeExclusionSentences": [
+    "양도 주택 외 다른 주택(2채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호).",
+    "이 사유로 다주택 중과가 배제됩니다."
+  ],
+  "rights": []
+}
+=== P3 2+1 selling daycare ===
+{
+  "status": 200,
+  "validationErrors": [],
+  "derivedHouseholdHousingCount": "2",
+  "sellingHouseExclusionVisible": true,
+  "sellingHouseTwoHouseExclusionVisible": true,
+  "scope": {
+    "supported": true
+  },
+  "decisionStage": "excluded",
+  "effectiveHouseCount": 3,
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "daycare_center_5years",
+      "detail": "어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2)"
+    }
+  ],
+  "warnings": [],
+  "narrativeExclusionSentences": [
+    "어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2).",
+    "이 사유로 다주택 중과가 배제됩니다."
+  ],
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "counted",
+      "spouseSubtracted": false
+    }
+  ]
+}
+=== P4 1+1 selling daycare ===
+{
+  "status": 200,
+  "validationErrors": [],
+  "derivedHouseholdHousingCount": "1",
+  "sellingHouseExclusionVisible": true,
+  "sellingHouseTwoHouseExclusionVisible": false,
+  "scope": {
+    "supported": true
+  },
+  "decisionStage": "excluded",
+  "effectiveHouseCount": 2,
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "daycare_center_5years",
+      "detail": "어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의10①2호)"
+    }
+  ],
+  "warnings": [],
+  "narrativeExclusionSentences": [
+    "어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의10①2호).",
+    "이 사유로 다주택 중과가 배제됩니다."
+  ],
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "counted",
+      "spouseSubtracted": false
+    }
+  ]
+}
+=== P4b 1+1 no toggle ===
+{
+  "status": 200,
+  "validationErrors": [],
+  "derivedHouseholdHousingCount": "1",
+  "sellingHouseExclusionVisible": false,
+  "sellingHouseTwoHouseExclusionVisible": false,
+  "scope": {
+    "supported": true
+  },
+  "decisionStage": "surcharged",
+  "effectiveHouseCount": 2,
+  "countedRightCount": 1,
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": true,
+  "exclusionReasons": [],
+  "warnings": [],
+  "narrativeExclusionSentences": [
+    "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+  ],
+  "rights": [
+    {
+      "rightId": "r1",
+      "type": "presale_right",
+      "countReason": "counted",
+      "spouseSubtracted": false
+    }
+  ]
+}

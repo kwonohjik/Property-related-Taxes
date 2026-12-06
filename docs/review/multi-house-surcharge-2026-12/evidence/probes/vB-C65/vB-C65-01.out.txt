@@ -1,0 +1,200 @@
+
+### right_sale_spouse_yes
+{
+ "status": 200,
+ "questionApplies": false,
+ "validationErrors": [],
+ "bodyMarriage": {
+  "marriageDate": "2019-01-01"
+ },
+ "bodyHouses": [
+  [
+   "selling",
+   null,
+   null
+  ],
+  [
+   "gnm",
+   null,
+   "seller_side"
+  ],
+  [
+   "sc1",
+   "yes",
+   "counterpart_side"
+  ],
+  [
+   "sc2",
+   "yes",
+   "counterpart_side"
+  ]
+ ],
+ "scope": {
+  "supported": false,
+  "reason": "non_housing_sale"
+ },
+ "rows": [
+  [
+   "gnm",
+   "simplified",
+   2,
+   "none",
+   [
+    "sc1:spouse_marriage_subtraction",
+    "sc2:spouse_marriage_subtraction"
+   ]
+  ],
+  [
+   "sc1",
+   "simplified",
+   3,
+   "multi_house_3plus",
+   [
+    "sc2:spouse_marriage_subtraction"
+   ]
+  ],
+  [
+   "sc2",
+   "simplified",
+   3,
+   "multi_house_3plus",
+   [
+    "sc1:spouse_marriage_subtraction"
+   ]
+  ]
+ ]
+}
+### right_sale_spouse_unanswered
+{
+ "status": 200,
+ "questionApplies": false,
+ "validationErrors": [],
+ "bodyMarriage": {
+  "marriageDate": "2019-01-01"
+ },
+ "bodyHouses": [
+  [
+   "selling",
+   null,
+   null
+  ],
+  [
+   "gnm",
+   null,
+   "seller_side"
+  ],
+  [
+   "sc1",
+   null,
+   "counterpart_side"
+  ],
+  [
+   "sc2",
+   null,
+   "counterpart_side"
+  ]
+ ],
+ "scope": {
+  "supported": false,
+  "reason": "non_housing_sale"
+ },
+ "rightSaleHouseCount": 4,
+ "rows": [
+  [
+   "gnm",
+   "simplified",
+   4,
+   "multi_house_3plus",
+   []
+  ],
+  [
+   "sc1",
+   "simplified",
+   4,
+   "multi_house_3plus",
+   []
+  ],
+  [
+   "sc2",
+   "simplified",
+   4,
+   "multi_house_3plus",
+   []
+  ]
+ ]
+}
+### housing_sale_spouse_yes
+{
+ "status": 200,
+ "questionApplies": false,
+ "validationErrors": [],
+ "bodyMarriage": {
+  "marriageDate": "2019-01-01"
+ },
+ "bodyHouses": [
+  [
+   "selling",
+   null,
+   null
+  ],
+  [
+   "gnm",
+   null,
+   "seller_side"
+  ],
+  [
+   "sc1",
+   "yes",
+   "counterpart_side"
+  ],
+  [
+   "sc2",
+   "yes",
+   "counterpart_side"
+  ]
+ ],
+ "scope": {
+  "supported": true
+ },
+ "headlineCount": 2,
+ "rows": [
+  [
+   "selling",
+   "headline",
+   2,
+   "none",
+   [
+    "sc1:spouse_marriage_subtraction",
+    "sc2:spouse_marriage_subtraction"
+   ]
+  ],
+  [
+   "gnm",
+   "simplified",
+   2,
+   "multi_house_2",
+   [
+    "sc1:spouse_marriage_subtraction",
+    "sc2:spouse_marriage_subtraction"
+   ]
+  ],
+  [
+   "sc1",
+   "simplified",
+   3,
+   "multi_house_3plus",
+   [
+    "sc2:spouse_marriage_subtraction"
+   ]
+  ],
+  [
+   "sc2",
+   "simplified",
+   3,
+   "multi_house_3plus",
+   [
+    "sc1:spouse_marriage_subtraction"
+   ]
+  ]
+ ]
+}

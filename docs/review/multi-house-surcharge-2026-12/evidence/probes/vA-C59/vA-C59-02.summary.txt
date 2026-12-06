@@ -1,0 +1,6 @@
+tsc -p tsconfig.probe.json (원본 probe): 오류 0건, exit 0
+→ 임의 키 "not_an_engine_reason"/"not_an_engine_type"이 keyof typeof EXCLUDED_REASON_LABEL / EXCLUSION_REASON_LABEL 에 대입됨(키 타입=string)
+→ Exclude<ExcludedHouse["reason"], keyof 표> = never (누락 판별 불가)
+→ Record<string,string> 주석 표에서 9개 키를 빼도 컴파일됨
+→ satisfies Record<ExcludedHouse["reason"]|ExclusionReason["type"], string> 줄 두 곳은 @ts-expect-error가 소모됨(=타입 오류 발생)
+뮤테이션(@ts-expect-error 제거 + 숫자 대입 sanity): TS1360 누락 키 9개 보고 + TS2322 — tsc가 probe 파일을 실제로 검사함을 확인

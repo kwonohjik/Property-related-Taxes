@@ -1,0 +1,28 @@
+successor-bodyAcq=승계일 {
+  "sellingRowAcq": "2018-03-01T00:00:00.000Z",
+  "surchargeType": "multi_house_3plus",
+  "suspended": true,
+  "stage": "suspended",
+  "warnings": [],
+  "suspension": {
+    "basis": "a"
+  }
+}
+successor-bodyAcq=준공일(대조) {
+  "sellingRowAcq": "2024-06-01T00:00:00.000Z",
+  "surchargeType": "multi_house_3plus",
+  "suspended": false,
+  "stage": "surcharged",
+  "warnings": [],
+  "suspension": null
+}
+landOnly-bodyAcq=토지취득일 {
+  "sellingRowAcq": "2010-03-01T00:00:00.000Z",
+  "surchargeType": "multi_house_3plus",
+  "suspended": true,
+  "stage": "suspended",
+  "warnings": [],
+  "suspension": {
+    "basis": "a"
+  }
+}

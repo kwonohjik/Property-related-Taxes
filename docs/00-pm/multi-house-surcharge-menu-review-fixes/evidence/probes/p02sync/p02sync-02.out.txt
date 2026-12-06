@@ -1,0 +1,8 @@
+[A] status 200 
+[A] engine selling row id selling mergeOrigin undefined
+[A] engine other rows [["b1","counterpart_side"],["b2","counterpart_side"],["p","second_merge_side"]]
+[A] headline count 2 type multi_house_2 excluded [["b1","spouse_marriage_subtraction"],["b2","spouse_marriage_subtraction"]]
+[B] parsed marriageMerge keys ["marriageDate"]
+[C] status 200 
+[C] headline count 4 type multi_house_3plus
+[C] A notice present true

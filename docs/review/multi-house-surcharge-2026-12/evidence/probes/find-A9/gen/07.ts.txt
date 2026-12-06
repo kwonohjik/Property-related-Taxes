@@ -1,0 +1,23 @@
+describe("A9-07 주소 없는 행 전환 — 표 ⑤ 「지정으로 본다」 vs 전환 후 양도 주택 토글 기본값", () => {
+  it("행 주소·코드 없음(수도권 직접 선택)", async () => {
+    const f0 = form([row("h2", { regionCode: undefined, addressJibun: undefined, region: "capital" })]);
+    log("[07] pre errors", JSON.stringify(errs(f0)));
+    const d0 = await judge(f0);
+    const r0 = rowOf(d0, "h2");
+    log("[07] pre table row h2", JSON.stringify(sum(r0)), "regionCodeMissing", r0.regionCodeMissing, "regulated", JSON.stringify(r0.regulated));
+    const { f1, cleared } = swapAndRefill(f0, "h2");
+    log("[07] cleared", JSON.stringify(cleared));
+    log("[07] post isRegulatedArea", f1.isRegulatedArea, "touched", f1.isRegulatedAreaTouched, "asset code", JSON.stringify(f1.assets[0].regionCode), "addr", JSON.stringify(f1.assets[0].addressJibun));
+    log("[07] post errors", JSON.stringify(errs(f1)));
+    const d1 = await judge(f1);
+    const h = rowOf(d1, "selling");
+    log("[07] post headline (was h2)", JSON.stringify(sum(h)), "isRegulatedAtTransfer", d1.headline.result.isRegulatedAtTransfer, "warnings", JSON.stringify(d1.headline.result.warnings));
+    log("[07] post table selling cell regulated", JSON.stringify(h.regulated), "regionCodeMissing", h.regionCodeMissing);
+  });
+  it("양도 주택 주소 없음 + 토글 켬 → 행", async () => {
+    const f0 = form([row("h2", {})], { isRegulatedArea: true, isRegulatedAreaTouched: true }, { regionCode: "", addressJibun: "" });
+    log("[07b] pre errors", JSON.stringify(errs(f0)));
+    const { cleared } = swapAndRefill(f0, "h2");
+    log("[07b] cleared", JSON.stringify(cleared));
+  });
+});

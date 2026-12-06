@@ -1,0 +1,210 @@
+### 2house(undefined) status
+200
+### 2house(undefined) mt.regulated
+{
+ "isRegulated": true,
+ "confidence": "medium",
+ "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)",
+ "districtOnly": {
+  "district": "광교택지개발지구",
+  "area": "경기도 수원시 영통구 광교택지 매탄동"
+ }
+}
+### 2house(undefined) mt.result
+{
+ "surchargeType": "multi_house_2",
+ "surchargeApplicable": true,
+ "warnings": [],
+ "sensitivity": [
+  {
+   "id": "S2",
+   "message": "수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+  }
+ ],
+ "basis": "simplified"
+}
+### 2house(undefined) headline type
+multi_house_2
+### 2house(undefined) narrative.checks
+[]
+### 2house(undefined) notices
+[]
+### 2house(undefined) cell ④ mt
+○
+### 2house(undefined) cell ④ mt aria
+<span aria-label="조정대상지역" class="text-emerald-700 dark:text-emerald-400">○</span>
+### 2house(undefined) cell ⑤ mt
+2주택 중과 (간이)확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+### 2house(undefined) 화면 전체에 「광교」 포함
+false
+### 2house(undefined) 화면 전체에 「지구」 포함
+false
+### 2house(false) status
+200
+### 2house(false) mt.regulated
+{
+ "isRegulated": false,
+ "confidence": "high",
+ "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 밖(사용자 선언) — 지정 지구 외 지역"
+}
+### 2house(false) mt.result
+{
+ "surchargeType": "none",
+ "surchargeApplicable": false,
+ "warnings": [],
+ "sensitivity": [],
+ "basis": "simplified"
+}
+### 2house(false) headline type
+multi_house_2
+### 2house(false) narrative.checks
+[]
+### 2house(false) notices
+[]
+### 2house(false) cell ④ mt
+×
+### 2house(false) cell ④ mt aria
+<span aria-label="조정대상지역 아님" class="text-rose-700 dark:text-rose-400">×</span>
+### 2house(false) cell ⑤ mt
+중과 없음 (간이)
+### 2house(false) 화면 전체에 「광교」 포함
+false
+### 2house(false) 화면 전체에 「지구」 포함
+false
+### 2house(true) status
+200
+### 2house(true) mt.regulated
+{
+ "isRegulated": true,
+ "confidence": "high",
+ "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 안(사용자 선언) 지정"
+}
+### 2house(true) mt.result
+{
+ "surchargeType": "multi_house_2",
+ "surchargeApplicable": true,
+ "warnings": [],
+ "sensitivity": [
+  {
+   "id": "S2",
+   "message": "수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+  }
+ ],
+ "basis": "simplified"
+}
+### 2house(true) headline type
+multi_house_2
+### 2house(true) narrative.checks
+[]
+### 2house(true) notices
+[]
+### 2house(true) cell ④ mt
+○
+### 2house(true) cell ④ mt aria
+<span aria-label="조정대상지역" class="text-emerald-700 dark:text-emerald-400">○</span>
+### 2house(true) cell ⑤ mt
+2주택 중과 (간이)확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+### 2house(true) 화면 전체에 「광교」 포함
+false
+### 2house(true) 화면 전체에 「지구」 포함
+false
+### 3house(undefined) status
+200
+### 3house(undefined) mt.regulated
+{
+ "isRegulated": true,
+ "confidence": "medium",
+ "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)",
+ "districtOnly": {
+  "district": "광교택지개발지구",
+  "area": "경기도 수원시 영통구 광교택지 매탄동"
+ }
+}
+### 3house(undefined) mt.result
+{
+ "surchargeType": "multi_house_3plus",
+ "surchargeApplicable": true,
+ "warnings": [],
+ "sensitivity": [],
+ "basis": "simplified"
+}
+### 3house(undefined) headline type
+multi_house_3plus
+### 3house(undefined) narrative.checks
+[]
+### 3house(undefined) notices
+[]
+### 3house(undefined) cell ④ mt
+○
+### 3house(undefined) cell ④ mt aria
+<span aria-label="조정대상지역" class="text-emerald-700 dark:text-emerald-400">○</span>
+### 3house(undefined) cell ⑤ mt
+3주택 이상 중과 (간이)
+### 3house(undefined) 화면 전체에 「광교」 포함
+false
+### 3house(undefined) 화면 전체에 「지구」 포함
+false
+### 3house(false) status
+200
+### 3house(false) mt.regulated
+{
+ "isRegulated": false,
+ "confidence": "high",
+ "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 밖(사용자 선언) — 지정 지구 외 지역"
+}
+### 3house(false) mt.result
+{
+ "surchargeType": "none",
+ "surchargeApplicable": false,
+ "warnings": [],
+ "sensitivity": [],
+ "basis": "simplified"
+}
+### 3house(false) headline type
+multi_house_3plus
+### 3house(false) narrative.checks
+[]
+### 3house(false) notices
+[]
+### 3house(false) cell ④ mt
+×
+### 3house(false) cell ④ mt aria
+<span aria-label="조정대상지역 아님" class="text-rose-700 dark:text-rose-400">×</span>
+### 3house(false) cell ⑤ mt
+중과 없음 (간이)
+### 3house(false) 화면 전체에 「광교」 포함
+false
+### 3house(false) 화면 전체에 「지구」 포함
+false
+### 3house(true) status
+200
+### 3house(true) mt.regulated
+{
+ "isRegulated": true,
+ "confidence": "high",
+ "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 안(사용자 선언) 지정"
+}
+### 3house(true) mt.result
+{
+ "surchargeType": "multi_house_3plus",
+ "surchargeApplicable": true,
+ "warnings": [],
+ "sensitivity": [],
+ "basis": "simplified"
+}
+### 3house(true) headline type
+multi_house_3plus
+### 3house(true) narrative.checks
+[]
+### 3house(true) notices
+[]
+### 3house(true) cell ④ mt
+○
+### 3house(true) cell ④ mt aria
+<span aria-label="조정대상지역" class="text-emerald-700 dark:text-emerald-400">○</span>
+### 3house(true) cell ⑤ mt
+3주택 이상 중과 (간이)
+### 3house(true) 화면 전체에 「광교」 포함
+false
+### 3house(true) 화면 전체에 「지구」 포함
+false

@@ -1,0 +1,10 @@
+
+### H 양도=상속주택 강남(2010 상속·별도세대) · 행 gen=서초(2005)
+errors=[]
+headline={"type":"multi_house_2","applicable":false,"excl":[]}
+rows=[{"id":"selling","basis":"headline","type":"multi_house_2","applicable":false,"sens":[]},{"id":"gen","basis":"simplified","type":"multi_house_2","applicable":true,"sens":[]}]
+
+### H-swap 양도=서초(2005) · 행 inh=상속주택 강남
+errors=[]
+headline={"type":"none","applicable":false,"excl":["상속주택 보유 일반주택 1세대1주택 의제 (소득세법 시행령 §167의10①13호(2023.2.28. 개정 전)·§155②)"]}
+rows=[{"id":"selling","basis":"headline","type":"none","applicable":false,"sens":[]},{"id":"inh","basis":"simplified","type":"multi_house_2","applicable":false,"sens":[]}]

@@ -1,0 +1,17 @@
+(1) seocho stage surcharged ids ["S1","S2","S3"]
+(1)   S1 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+(1)   S2 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+(1)   S3 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+(2) scan SEOCHO td=2026-09-18 {"da":0,"na":0,"unmet":"[[\"da:deadline\",229],[\"na:deadline\",353],[\"da:da1_contract_late\",132]]"}
+(2) headline seocho-selling gp {"contractDate":"2026-05-09T00:00:00.000Z","isLandPermitTarget":false,"depositReceiptConfirmed":true} → applicable true type multi_house_2 suspended false
+(2) headline seocho-selling gp {"contractDate":"2026-05-20T00:00:00.000Z","isLandPermitTarget":true,"permitApplicationDate":"2026-05-09T00:00:00.000Z","permitGranted":true,"depositReceiptConfirmed":true} → applicable true type multi_house_2 suspended false
+(3) mapo stage surcharged ids ["S1","S2","S3"] S3 msg 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요
+(3) scan MAPO td=2026-11-18 {"da":0,"na":0,"unmet":"[[\"da:deadline\",229],[\"na:deadline\",414],[\"da:da1_contract_late\",193]]"}
+(3b) td=2026-12-06 seocho stage surcharged ids ["S1","S2","S3"]
+(3b) scan SEOCHO td=2026-12-06 {"da":0,"na":0,"unmet":"[[\"da:deadline\",308],[\"na:deadline\",432],[\"da:da1_contract_late\",211]]"}
+(4) isCapital GANGNAM true SEOCHO true
+(5) guri stage surcharged ids ["S1","S2"]
+(6) scan SEOCHO td=2026-09-09 {"da":1,"na":124,"unmet":"[[\"da:deadline\",220],[\"na:deadline\",220],[\"da:da1_contract_late\",123]]"}
+(6) td=2026-09-09 seocho ids ["S1","S2","S3"]
+(6) scan SEOCHO td=2026-09-10 {"da":0,"na":0,"unmet":"[[\"da:deadline\",221],[\"na:deadline\",345],[\"da:da1_contract_late\",124]]"}
+(6) td=2026-09-10 seocho ids ["S1","S2","S3"]

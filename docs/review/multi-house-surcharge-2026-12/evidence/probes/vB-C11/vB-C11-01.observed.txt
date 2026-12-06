@@ -1,0 +1,8 @@
+[2021 · A 공백 · 양도당시 5억] 메뉴⑧=[] | 계산기⑧ leaf=[] | body.selling.officialPrice=500000000 rentalStartOfficialPrice=undefined rentalRegisteredDate=2015-01-10 | route=200 surchargeType=none excl=["long_term_rental_house"] warnings=[]
+[2021 · A 7억 · 양도당시 5억] 메뉴⑧=[] | 계산기⑧ leaf=[] | body.selling.officialPrice=500000000 rentalStartOfficialPrice=700000000 rentalRegisteredDate=2015-01-10 | route=200 surchargeType=multi_house_3plus excl=[] warnings=[]
+[2021 · A 공백 · 양도당시 7억] 메뉴⑧=[] | 계산기⑧ leaf=[] | body.selling.officialPrice=700000000 rentalStartOfficialPrice=undefined rentalRegisteredDate=2015-01-10 | route=200 surchargeType=multi_house_3plus excl=[] warnings=[]
+[2021 · A 5억 · 양도당시 7억] 메뉴⑧=[] | 계산기⑧ leaf=[] | body.selling.officialPrice=700000000 rentalStartOfficialPrice=500000000 rentalRegisteredDate=2015-01-10 | route=200 surchargeType=none excl=["long_term_rental_house"] warnings=[]
+[같은 선언에 명부 행 leaf] {"field":"rentalStartOfficialPrice","message":"임대개시 당시 공시가격을 입력하세요."}
+[2026-06 · A · 신청 3.28 · 등록일 공백] 메뉴⑧=[] | 계산기⑧ leaf=[] | body.selling.officialPrice=500000000 rentalStartOfficialPrice=500000000 rentalRegisteredDate=undefined | route=200 surchargeType=none excl=["long_term_rental_house"] warnings=[]
+[2026-06 · A · 신청 3.28 · 등록일 4.10] 메뉴⑧=[] | 계산기⑧ leaf=[] | body.selling.officialPrice=500000000 rentalStartOfficialPrice=500000000 rentalRegisteredDate=2018-04-10 | route=200 surchargeType=multi_house_3plus excl=[] warnings=[]
+[2026-06 · A · 신청 3.28 · 등록일 3.28] 메뉴⑧=[] | 계산기⑧ leaf=[] | body.selling.officialPrice=500000000 rentalStartOfficialPrice=500000000 rentalRegisteredDate=2018-03-28 | route=200 surchargeType=none excl=["long_term_rental_house"] warnings=[]

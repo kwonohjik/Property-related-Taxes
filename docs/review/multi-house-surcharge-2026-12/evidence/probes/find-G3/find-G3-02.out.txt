@@ -1,0 +1,26 @@
+
+== E1 1호 배우자 행 + 서울 배우자 행 ==
+{
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "excluded": [
+    "b1:low_price_local_300",
+    "b2:spouse_marriage_subtraction"
+  ],
+  "excludedRights": [],
+  "warnings": []
+}
+
+== E2 권리: 서울 입주권(산입) 예 + 지방 저가 입주권(불산입) 예 ==
+{
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "excluded": [],
+  "excludedRights": [
+    {
+      "id": "rc",
+      "reason": "spouse_marriage_subtraction"
+    }
+  ],
+  "warnings": []
+}

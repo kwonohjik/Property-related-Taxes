@@ -1,0 +1,42 @@
+### R1 ⑧ errors
+[]
+### R1 rateImpact
+{"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+### R1 simA
+{"taxBase":487500000,"appliedRate":0.7,"surchargeRate":null,"calc":341250000,"total":375375000}
+### R1 simB
+{"taxBase":487500000,"appliedRate":0.7,"surchargeRate":null,"calc":341250000,"total":375375000}
+### R1 diff
+0
+### R1 rate-impact text
+중과 유형2주택 중과세율기본세율 + 20%p장기보유특별공제적용하지 않습니다(소득세법 §95② — 중과 대상 주택)
+### R1 문구 포함
+{"70":false,"2년 미만":false,"1년 미만":false,"미등기":false,"큰 세액":false}
+### R2 ⑧ errors
+[]
+### R2 rateImpact
+{"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.1,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+### R2 simA
+{"taxBase":97500000,"appliedRate":0.4,"surchargeRate":null,"calc":39000000,"total":42900000}
+### R2 simB
+{"taxBase":97500000,"appliedRate":0.4,"surchargeRate":null,"calc":39000000,"total":42900000}
+### R2 diff
+0
+### R2 rate-impact text
+중과 유형2주택 중과세율기본세율 + 10%p장기보유특별공제적용하지 않습니다(소득세법 §95② — 중과 대상 주택)
+### R2 문구 포함
+{"70":false,"2년 미만":false,"1년 미만":false,"미등기":false,"큰 세액":false}
+### R3 ⑧ errors
+[]
+### R3 rateImpact
+{"surchargeType":"multi_house_3plus","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.3,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+### R3 simA
+{"taxBase":3000000000,"appliedRate":0.7,"surchargeRate":null,"calc":2100000000,"total":2310000000}
+### R3 simB
+{"taxBase":3000000000,"appliedRate":0.7,"surchargeRate":null,"calc":2100000000,"total":2310000000}
+### R3 diff
+0
+### R3 rate-impact text
+중과 유형3주택 이상 중과세율기본세율 + 30%p장기보유특별공제적용하지 않습니다(소득세법 §95② — 중과 대상 주택)
+### R3 문구 포함
+{"70":false,"2년 미만":false,"1년 미만":false,"미등기":false,"큰 세액":false}

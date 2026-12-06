@@ -1,0 +1,90 @@
+/**
+ * P06S-01 — 검토 probe(throwaway). 토지 먼저 함께 양도 묶음에서 한시 유예 술어의 ⑤(세대 기준 뷰)·④·⑧(원래 폼) 인자 불일치 실측.
+ * 현재 술어(2주택 시료)와 계획 술어(1+분양권 시료, vi.mock 플래그)를 모두 본다.
+ */
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+
+const S = vi.hoisted(() => ({ useNew: false }));
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+vi.mock("@/lib/calc/grace-period-scope", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/calc/grace-period-scope")>();
+  const { rightsOwnedAtTransfer } = await import("@/lib/calc/household-house-count");
+  const { isOneHouseExemptionAsset } = await import("@/lib/calc/housing-like-asset");
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const proposed = (f: any) => {
+    const housing = parseInt(f.householdHousingCount || "1", 10) || 0;
+    const rights = isOneHouseExemptionAsset(f.assets?.[0]?.assetKind)
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      ? rightsOwnedAtTransfer(f.presaleRights, f.transferDate).filter((r: any) => !!r.acquisitionDate).length
+      : 0;
+    return actual.gracePeriodInScope({ ...f, householdHousingCount: String(housing + rights) });
+  };
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { gracePeriodInScope: (f: any) => (S.useNew ? proposed(f) : actual.gracePeriodInScope(f)) };
+});
+
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { runCalc, houseRow } from "../calc/_helpers/redev-one-house-route";
+import { HOUSE, LAND, form } from "../calc/_helpers/g1-reverse-appurtenant-fixtures";
+import { householdFactsFormView } from "@/lib/calc/household-facts-view";
+import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+
+const OUT = "evidence/probes/P06S/P06S-01.observed.txt";
+const GANGNAM = "1168010100";
+const GRACE = { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true, permitGranted: false };
+const SL = (id: string) => ({ ...LAND(id, 300), landNature: "standalone" });
+const H = () => ({ ...HOUSE(0), regionCode: GANGNAM, addressJibun: "서울특별시 강남구 역삼동 1" });
+const common = (over: Partial<TransferFormData>) => ({
+  transferDate: "2026-07-01",
+  isOneHousehold: true,
+  householdNoOtherHousesConfirmed: false,
+  householdNoPresaleRightsConfirmed: false,
+  gracePeriod: GRACE,
+  ...over,
+});
+const twoHouse = { householdHousingCount: "2", houses: [houseRow("o1", "2015-01-01", { regionCode: "1165010100", officialPrice: "900000000" } as never)], presaleRights: [], householdNoPresaleRightsConfirmed: true } as Partial<TransferFormData>;
+const onePlusRight = { householdHousingCount: "1", houses: [], householdNoOtherHousesConfirmed: true, presaleRights: [{ id: "p1", type: "presale_right", acquisitionDate: "2022-01-01", region: "capital", regionCode: "4121010100", rightValue: "300000000" }] } as unknown as Partial<TransferFormData>;
+
+const log = (s: string) => appendFileSync(OUT, s + "\n");
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+type Any = any;
+
+async function run(label: string, f: TransferFormData) {
+  const view = householdFactsFormView(f);
+  const r = await runCalc(f);
+  const agg = r.json?.data?.aggregated ?? r.json?.data?.result;
+  const props = (agg?.properties ?? []) as Any[];
+  log(
+    `${label} :: ⑤(view) gate=${gracePeriodInScope(view)} · ④⑧(raw) gate=${gracePeriodInScope(f)} · body.gracePeriod=${!!(r.body as Any).gracePeriod}` +
+      ` · ⑧ grace issues=${JSON.stringify(r.issues.filter((i) => (i.field ?? "").startsWith("gracePeriod")).map((i) => i.field))} · status=${r.status}` +
+      ` · totalTax=${agg?.totalTax ?? agg?.determinedTax} · props=${JSON.stringify(props.map((p) => ({ id: p.propertyId, rateClause: p.rateClause, lthd: p.longTermHoldingDeduction })))}`,
+  );
+}
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
+});
+
+describe("P06S-01", () => {
+  it("run", async () => {
+    writeFileSync(OUT, `P06S-01 @ ${new Date().toISOString()} · HEAD 3a1b20888 · mock 세율 · 양도일 2026-07-01 · 다목(계약 2026-04-01·증빙)\n`);
+    S.useNew = false;
+    await run("[현재 술어] 주택 먼저 · 2주택", { ...(form(H(), SL("l1")) as object), ...common(twoHouse) } as TransferFormData);
+    await run("[현재 술어] 토지 먼저 · 2주택", { ...(form(SL("l1"), H()) as object), ...common(twoHouse) } as TransferFormData);
+    S.useNew = true;
+    await run("[계획 술어] 주택 먼저 · 1+분양권", { ...(form(H(), SL("l1")) as object), ...common(onePlusRight) } as TransferFormData);
+    await run("[계획 술어] 토지 먼저 · 1+분양권", { ...(form(SL("l1"), H()) as object), ...common(onePlusRight) } as TransferFormData);
+    expect(true).toBe(true);
+  }, 120_000);
+});

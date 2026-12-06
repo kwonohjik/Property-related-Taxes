@@ -1,0 +1,4 @@
+P1 {"surchargeResult":true,"surchargeType":"multi_house_2","exemptionVerdict":"과세","linkHref":"/calc/one-house-exemption","linkText":"비과세 판정에서 자세히 보기 →","headerLinkHref":"/calc/one-house-exemption","oneHouseCurrentStepAfterSurcharge":0,"oneHouseResultAfterSurcharge":false,"fetchCalls":["/api/calc/multi-house-surcharge-judgment"]}
+P2 {"oneHouseCurrentStep":0,"ariaCurrent":["1","세대"],"step1Visible":true,"oneHouseFetchCalls":0,"oneHouseResult":false,"formTransferDateKept":"2021-06-01"}
+P3 {"buttonsFound":2,"oneHouseCurrentStep":3,"error":null,"oneHouseFetchCalls":1,"oneHouseResult":true,"verdictIsExempt":false,"ariaCurrent":["4","판정 결과"]}
+P4 {"before":{"step":3,"result":true},"mid":{"surchargeResult":true,"oneHouseStep":3},"after":{"step":3,"ariaCurrent":["4","판정 결과"],"result":true,"oneHouseFetchCalls":0}}

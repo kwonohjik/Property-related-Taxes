@@ -1,0 +1,9 @@
+cleared ["배우자 보유·합가 사실","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+rows after swap [{"id":"h1","mo":"seller_side","iso":false,"role":"other"},{"id":"h2","iso":false,"role":"other"}]
+marriageDate kept 2020-01-01 questionOpen true
+⑧ ["contractTotalPrice: 예상 양도가액을 입력하세요.","residencePeriods: 거주 구간 #1: 입주일을 입력하세요.","rentalHousingException.phrp154_10Answer: 장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지(과세로 신고했어도 요건을 갖췄다면 「예」 — 사전-2023-법규재산-0393) 「예」 또는 「아니오」로 답하세요.","houses.1.mergeOrigin: 보유 주택 2: 혼인 전 보유자를 고르세요 — 고르지 않으면 합가 특례를 불성립으로 판정합니다(편집 → 보유자 선택)."]
+status 400 headline count undefined type undefined excluded undefined
+--- patched rows [{"id":"h1","mo":"counterpart_side","sh":"yes","role":"spouse_side"},{"id":"h2","mo":"counterpart_side","sh":"yes","role":"spouse_side"}]
+⑧2 ["residencePeriods","rentalHousingException.phrp154_10Answer"]
+status 200 null
+patched headline count 1 type none excluded ["h1:spouse_marriage_subtraction","h2:spouse_marriage_subtraction"]

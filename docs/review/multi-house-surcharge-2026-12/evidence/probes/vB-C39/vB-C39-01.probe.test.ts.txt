@@ -1,0 +1,38 @@
+/** probe vB-C39-01 — count detail 문구: 1호 「지방(VALUE)」 노출 · 12호 가목 괄호 미닫힘 · 전용면적 미입력 「?」 */
+import { it } from "vitest";
+import fs from "node:fs";
+import { countEffectiveHouses } from "@/lib/tax-engine/multi-house-surcharge-count";
+import type { HouseCountExclusionRules } from "@/lib/tax-engine/multi-house-surcharge";
+import { makeHouse } from "../tax-engine/_helpers/multi-house-mock";
+
+const OUT = "evidence/probes/vB-C39/vB-C39-01.observed.txt";
+const log = (l: string, o: unknown) => fs.appendFileSync(OUT, `### ${l}\n${JSON.stringify(o, null, 1)}\n`);
+const rules: HouseCountExclusionRules = {
+  type: "house_count_exclusion",
+  lowPriceThreshold: { capital: null, non_capital: 300_000_000 },
+  presaleRightStartDate: "2021-01-01",
+  officetelStartDate: "2022-01-01",
+};
+const GANGNAM = "1168010100";
+const POSEUNG = "4122025621"; // 평택 포승읍 — 수도권 읍(가액기준)
+
+it("1호 — 수도권 읍(포승) 2억", () => {
+  const r = countEffectiveHouses(
+    [makeHouse("selling", { regionCode: GANGNAM, officialPrice: 900_000_000 }), makeHouse("ps", { regionCode: POSEUNG, officialPrice: 200_000_000 })],
+    new Date("2024-06-01"), [], rules);
+  log("1호 포승읍", r.excluded);
+});
+it("12호 가목 — 소형 신축 59㎡ 5억(수도권)", () => {
+  const r = countEffectiveHouses(
+    [makeHouse("selling", { regionCode: GANGNAM, officialPrice: 900_000_000 }),
+     makeHouse("sn", { regionCode: GANGNAM, acquisitionDate: new Date("2024-03-01"), completionDate: new Date("2024-02-01"), isApartment: false, exclusiveArea: 59, acquisitionPrice: 500_000_000 })],
+    new Date("2025-06-01"), [], rules);
+  log("12호 가목 59㎡", r.excluded);
+});
+it("12호 가목 — 전용면적 미입력", () => {
+  const r = countEffectiveHouses(
+    [makeHouse("selling", { regionCode: GANGNAM, officialPrice: 900_000_000 }),
+     makeHouse("sn2", { regionCode: GANGNAM, acquisitionDate: new Date("2024-03-01"), completionDate: new Date("2024-02-01"), isApartment: false, exclusiveArea: undefined, acquisitionPrice: 500_000_000 })],
+    new Date("2025-06-01"), [], rules);
+  log("12호 가목 전용 미입력", r.excluded);
+});

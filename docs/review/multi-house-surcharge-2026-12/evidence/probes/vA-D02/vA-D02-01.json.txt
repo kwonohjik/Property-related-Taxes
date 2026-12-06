@@ -1,0 +1,949 @@
+{
+ "label": "P1 over_60 2021-06-01",
+ "status": 200,
+ "validationErrors": [],
+ "bodyParentAge": {
+  "mergeDate": "2019-06-01",
+  "parentAge": "over_60"
+ },
+ "scope": {
+  "supported": true
+ },
+ "exemption": {
+  "isExempt": false,
+  "isPartialExempt": true,
+  "applied": [
+   "155-4-parental-care-merge"
+  ]
+ },
+ "headline": {
+  "surchargeType": "none",
+  "effectiveHouseCount": 2,
+  "surchargeApplicable": false,
+  "isSuspended": false,
+  "exclusionReasons": [
+   {
+    "type": "parental_care_merge",
+    "detail": "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"
+   }
+  ],
+  "decisionStage": "excluded",
+  "application": {
+   "isSurchargeCase": false,
+   "isSuspended": false,
+   "isSurchargeApplied": false,
+   "isRateSurchargeApplied": false,
+   "effectiveSurchargeType": "none",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "excluded",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "배제",
+     "sentences": [
+      "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전)).",
+      "이 사유로 다주택 중과가 배제됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": true
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "중과 없음",
+     "sentences": [
+      "다주택 중과를 적용하지 않습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    }
+   ],
+   "checks": []
+  }
+ },
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "with": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 48000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 349500000,
+   "appliedRate": 0.4,
+   "surchargeRate": null,
+   "calculatedTax": 114400000,
+   "reductionAmount": 0,
+   "localIncomeTax": 11440000,
+   "totalTax": 125840000
+  },
+  "without": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 48000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 349500000,
+   "appliedRate": 0.4,
+   "surchargeRate": null,
+   "calculatedTax": 114400000,
+   "reductionAmount": 0,
+   "localIncomeTax": 11440000,
+   "totalTax": 125840000
+  },
+  "difference": 0
+ }
+}
+{
+ "label": "P2 care_benefit 2021-06-01",
+ "status": 200,
+ "validationErrors": [],
+ "bodyParentAge": {
+  "mergeDate": "2019-06-01",
+  "parentAge": "care_benefit"
+ },
+ "scope": {
+  "supported": true
+ },
+ "exemption": {
+  "isExempt": false,
+  "isPartialExempt": true,
+  "applied": [
+   "155-4-parental-care-merge"
+  ]
+ },
+ "headline": {
+  "surchargeType": "none",
+  "effectiveHouseCount": 2,
+  "surchargeApplicable": false,
+  "isSuspended": false,
+  "exclusionReasons": [
+   {
+    "type": "parental_care_merge",
+    "detail": "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"
+   }
+  ],
+  "decisionStage": "excluded",
+  "application": {
+   "isSurchargeCase": false,
+   "isSuspended": false,
+   "isSurchargeApplied": false,
+   "isRateSurchargeApplied": false,
+   "effectiveSurchargeType": "none",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "excluded",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "배제",
+     "sentences": [
+      "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전)).",
+      "이 사유로 다주택 중과가 배제됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": true
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "중과 없음",
+     "sentences": [
+      "다주택 중과를 적용하지 않습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    }
+   ],
+   "checks": []
+  }
+ },
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "with": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 48000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 349500000,
+   "appliedRate": 0.4,
+   "surchargeRate": null,
+   "calculatedTax": 114400000,
+   "reductionAmount": 0,
+   "localIncomeTax": 11440000,
+   "totalTax": 125840000
+  },
+  "without": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 48000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 349500000,
+   "appliedRate": 0.4,
+   "surchargeRate": null,
+   "calculatedTax": 114400000,
+   "reductionAmount": 0,
+   "localIncomeTax": 11440000,
+   "totalTax": 125840000
+  },
+  "difference": 0
+ }
+}
+{
+ "label": "P3 none 2021-06-01",
+ "status": 200,
+ "validationErrors": [],
+ "bodyParentAge": {
+  "mergeDate": "2019-06-01",
+  "parentAge": "none"
+ },
+ "scope": {
+  "supported": true
+ },
+ "exemption": {
+  "isExempt": false,
+  "isPartialExempt": false,
+  "applied": []
+ },
+ "headline": {
+  "surchargeType": "multi_house_2",
+  "effectiveHouseCount": 2,
+  "surchargeApplicable": true,
+  "isSuspended": false,
+  "exclusionReasons": [],
+  "decisionStage": "surcharged",
+  "application": {
+   "isSurchargeCase": true,
+   "isSuspended": false,
+   "isSurchargeApplied": true,
+   "isRateSurchargeApplied": true,
+   "effectiveSurchargeType": "multi_house_2",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "surcharged",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "해당 없음",
+     "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "2주택 중과(기본세율 +20%p)",
+     "sentences": [
+      "2주택 중과(기본세율 +20%p)를 적용합니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 §104 ⑦"
+     ],
+     "decisive": true
+    }
+   ],
+   "checks": []
+  }
+ },
+ "rateImpact": {
+  "surchargeType": "multi_house_2",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "with": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 0,
+   "longTermHoldingRate": 0,
+   "basicDeduction": 2500000,
+   "taxBase": 997500000,
+   "appliedRate": 0.62,
+   "surchargeRate": 0.2,
+   "calculatedTax": 583050000,
+   "reductionAmount": 0,
+   "localIncomeTax": 58305000,
+   "totalTax": 641355000
+  },
+  "without": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 120000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 877500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 333150000,
+   "reductionAmount": 0,
+   "localIncomeTax": 33315000,
+   "totalTax": 366465000
+  },
+  "difference": 274890000
+ }
+}
+{
+ "label": "P4 care_benefit 2023-02-27",
+ "status": 200,
+ "validationErrors": [],
+ "bodyParentAge": {
+  "mergeDate": "2019-06-01",
+  "parentAge": "care_benefit"
+ },
+ "scope": {
+  "supported": true
+ },
+ "exemption": {
+  "isExempt": false,
+  "isPartialExempt": true,
+  "applied": [
+   "155-4-parental-care-merge"
+  ]
+ },
+ "headline": {
+  "surchargeType": "none",
+  "effectiveHouseCount": 2,
+  "surchargeApplicable": false,
+  "isSuspended": false,
+  "exclusionReasons": [
+   {
+    "type": "parental_care_merge",
+    "detail": "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"
+   }
+  ],
+  "decisionStage": "excluded",
+  "application": {
+   "isSurchargeCase": false,
+   "isSuspended": false,
+   "isSurchargeApplied": false,
+   "isRateSurchargeApplied": false,
+   "effectiveSurchargeType": "none",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "excluded",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2023-02-27) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "배제",
+     "sentences": [
+      "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전)).",
+      "이 사유로 다주택 중과가 배제됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": true
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "중과 없음",
+     "sentences": [
+      "다주택 중과를 적용하지 않습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    }
+   ],
+   "checks": []
+  }
+ },
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ }
+}
+{
+ "label": "P5 care_benefit 2023-02-28",
+ "status": 200,
+ "validationErrors": [],
+ "bodyParentAge": {
+  "mergeDate": "2019-06-01",
+  "parentAge": "care_benefit"
+ },
+ "scope": {
+  "supported": true
+ },
+ "exemption": {
+  "isExempt": false,
+  "isPartialExempt": true,
+  "applied": [
+   "155-4-parental-care-merge"
+  ]
+ },
+ "headline": {
+  "surchargeType": "none",
+  "effectiveHouseCount": 2,
+  "surchargeApplicable": false,
+  "isSuspended": false,
+  "exclusionReasons": [
+   {
+    "type": "parental_care_merge",
+    "detail": "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①15호·§155④)"
+   }
+  ],
+  "decisionStage": "excluded",
+  "application": {
+   "isSurchargeCase": false,
+   "isSuspended": false,
+   "isSurchargeApplied": false,
+   "isRateSurchargeApplied": false,
+   "effectiveSurchargeType": "none",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "excluded",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2023-02-28) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "배제",
+     "sentences": [
+      "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①15호·§155④).",
+      "이 사유로 다주택 중과가 배제됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": true
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "중과 없음",
+     "sentences": [
+      "다주택 중과를 적용하지 않습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    }
+   ],
+   "checks": []
+  }
+ },
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ }
+}
+{
+ "label": "P6 care_benefit 2020-06-01",
+ "status": 200,
+ "validationErrors": [],
+ "bodyParentAge": {
+  "mergeDate": "2019-06-01",
+  "parentAge": "care_benefit"
+ },
+ "scope": {
+  "supported": true
+ },
+ "exemption": {
+  "isExempt": false,
+  "isPartialExempt": true,
+  "applied": [
+   "155-4-parental-care-merge"
+  ]
+ },
+ "headline": {
+  "surchargeType": "none",
+  "effectiveHouseCount": 2,
+  "surchargeApplicable": false,
+  "isSuspended": false,
+  "exclusionReasons": [
+   {
+    "type": "parental_care_merge",
+    "detail": "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"
+   }
+  ],
+  "decisionStage": "excluded",
+  "application": {
+   "isSurchargeCase": false,
+   "isSuspended": false,
+   "isSurchargeApplied": false,
+   "isRateSurchargeApplied": false,
+   "effectiveSurchargeType": "none",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "excluded",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2020-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "배제",
+     "sentences": [
+      "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전)).",
+      "이 사유로 다주택 중과가 배제됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": true
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "중과 없음",
+     "sentences": [
+      "다주택 중과를 적용하지 않습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    }
+   ],
+   "checks": []
+  }
+ },
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ }
+}
+{
+ "label": "P7 care_benefit 2021-03-01 acq 2019-05-01",
+ "status": 200,
+ "validationErrors": [],
+ "bodyParentAge": {
+  "mergeDate": "2019-06-01",
+  "parentAge": "care_benefit"
+ },
+ "scope": {
+  "supported": true
+ },
+ "exemption": {
+  "isExempt": false,
+  "isPartialExempt": false,
+  "applied": []
+ },
+ "headline": {
+  "surchargeType": "none",
+  "effectiveHouseCount": 2,
+  "surchargeApplicable": false,
+  "isSuspended": false,
+  "exclusionReasons": [
+   {
+    "type": "parental_care_merge",
+    "detail": "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"
+   }
+  ],
+  "decisionStage": "excluded",
+  "application": {
+   "isSurchargeCase": false,
+   "isSuspended": false,
+   "isSurchargeApplied": false,
+   "isRateSurchargeApplied": false,
+   "effectiveSurchargeType": "none",
+   "effectiveHouseCount": 2,
+   "surchargeTypeKey": "multi_house_2"
+  },
+  "narrative": {
+   "stage": "excluded",
+   "steps": [
+    {
+     "id": "regulated",
+     "title": "조정대상지역",
+     "verdict": "조정대상지역",
+     "sentences": [
+      "양도일(2021-03-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "2017-08-03 고시 — 서울특별시 강남구 지정"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "criteria",
+     "title": "판정기준(지역기준·가액기준)",
+     "verdict": "지역기준",
+     "sentences": [
+      "소재지가 서울특별시라 지역기준이 적용됩니다.",
+      "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3①1호"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "count",
+     "title": "중과 판정 주택 수",
+     "verdict": "2",
+     "sentences": [
+      "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+     ],
+     "houseNotes": [],
+     "basis": [
+      "소득세법 시행령 §167의3"
+     ],
+     "decisive": false
+    },
+    {
+     "id": "exclusion",
+     "title": "중과 배제",
+     "verdict": "배제",
+     "sentences": [
+      "동거봉양 합가일(2019-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전)).",
+      "이 사유로 다주택 중과가 배제됩니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": true
+    },
+    {
+     "id": "conclusion",
+     "title": "결론",
+     "verdict": "중과 없음",
+     "sentences": [
+      "다주택 중과를 적용하지 않습니다."
+     ],
+     "houseNotes": [],
+     "basis": [],
+     "decisive": false
+    }
+   ],
+   "checks": []
+  }
+ },
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "with": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 0,
+   "longTermHoldingRate": 0,
+   "basicDeduction": 2500000,
+   "taxBase": 997500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 383550000,
+   "reductionAmount": 0,
+   "localIncomeTax": 38355000,
+   "totalTax": 421905000
+  },
+  "without": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 0,
+   "longTermHoldingRate": 0,
+   "basicDeduction": 2500000,
+   "taxBase": 997500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 383550000,
+   "reductionAmount": 0,
+   "localIncomeTax": 38355000,
+   "totalTax": 421905000
+  },
+  "difference": 0
+ }
+}

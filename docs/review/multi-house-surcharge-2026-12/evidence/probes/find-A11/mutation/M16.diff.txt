@@ -1,0 +1,15 @@
+ lib/calc/multi-house-surcharge-api.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/lib/calc/multi-house-surcharge-api.ts b/lib/calc/multi-house-surcharge-api.ts
+index 402ea6520..89b950602 100644
+--- a/lib/calc/multi-house-surcharge-api.ts
++++ b/lib/calc/multi-house-surcharge-api.ts
+@@ -35,7 +35,7 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
+   const houses = buildHousesPayload(primary, form.houses, form.presaleRights.length, form.sellingHouseExclusion, form.transferDate, {
+     includeSellingWithoutRoster: true,
+     // D-66 — 1주택 본문과 같은 게이트(입주권 양도면 행의 §155⑧ echo를 싣지 않는다)
+-    omitOneHouseFactRows: !judgmentSaleIsHousing(form),
++    omitOneHouseFactRows: false,
+   });
+   return {
+     property: {

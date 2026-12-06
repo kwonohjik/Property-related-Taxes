@@ -1,0 +1,15 @@
+ lib/tax-engine/multi-house-surcharge-narrative-steps.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/lib/tax-engine/multi-house-surcharge-narrative-steps.ts b/lib/tax-engine/multi-house-surcharge-narrative-steps.ts
+index 9b9cd3100..046fd8094 100644
+--- a/lib/tax-engine/multi-house-surcharge-narrative-steps.ts
++++ b/lib/tax-engine/multi-house-surcharge-narrative-steps.ts
+@@ -54,7 +54,7 @@ const DECISIVE_STEP: Record<DecisionStage, NarrativeStepId> = {
+   self_low_price: "criteria",
+   one_house_or_less: "count",
+   only_one_remaining: "exclusion",
+-  excluded: "exclusion",
++  excluded: "conclusion",
+   suspended: "suspension",
+   surcharged: "conclusion",
+ };

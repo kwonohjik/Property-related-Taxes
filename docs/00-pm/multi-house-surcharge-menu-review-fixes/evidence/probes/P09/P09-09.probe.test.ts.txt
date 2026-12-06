@@ -1,0 +1,41 @@
+// P09-09: MS-28 현재값 — 미등기·단기 시료의 rateImpact·시뮬레이션
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "evidence/probes/P09/P09-09.obs.jsonl";
+writeFileSync(OUT, "");
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(new Map()); });
+const G = "1168010100";
+function mk(others: number, td: string, acq: string, top: Record<string, unknown> = {}) {
+  return buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: { transferDate: td, contractTotalPrice: "1000000000", isOneHousehold: true, ...top,
+      asset: { assetKind: "housing", acquisitionDate: acq, regionCode: G, standardPriceAtTransfer: "500000000" },
+      houses: Array.from({ length: others }, (_, i) => ({ id: `h${i + 1}`, regionCode: G, officialPrice: "500000000", acquisitionDate: "2015-01-01" })) } } as unknown as RulingCase);
+}
+async function run(label: string, f: ReturnType<typeof mk>) {
+  const res = await POST(new NextRequest("http://localhost/x", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+    body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500_000_000, expenses: 10_000_000 } }) }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any; const d = j.data;
+  const s = (x: any) => x && { rate: x.appliedRate, sur: x.surchargeRate, total: x.totalTax };
+  appendFileSync(OUT, JSON.stringify({ label, status: res.status, err: j.error?.message, rateImpact: d?.rateImpact, concl: d?.headline?.narrative?.steps?.find((x: any) => x.id === "conclusion")?.sentences, A: s(d?.simulation?.withSurcharge), B: s(d?.simulation?.withoutSurcharge), notices: d?.notices }) + "\n");
+}
+describe("P09-09", () => {
+  it("rows", async () => {
+    await run("U1-unreg-3plus-2021-06", mk(2, "2021-06-01", "2015-01-01", { isUnregistered: true }));
+    await run("U2-unreg-3plus-2023-06-suspended", mk(2, "2023-06-01", "2015-01-01", { isUnregistered: true }));
+    await run("S1-3plus-5m-2021-06", mk(2, "2021-06-01", "2021-01-01"));
+    await run("S2-2house-17m-2019-06", mk(1, "2019-06-01", "2018-01-01"));
+    await run("S3-2house-8m-2019-06", mk(1, "2019-06-01", "2018-10-01"));
+    await run("S4-2house-17m-2021-07", mk(1, "2021-07-01", "2020-02-01"));
+  });
+});

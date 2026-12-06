@@ -1,0 +1,52 @@
+===== E 2H(seller GN + spouse SC)+1R(seller GM) =====
+menuFlags.surcharge.hideSpouseOwned=false
+spouseHoldingQuestionApplies=true roles=[["sp","spouse_side"]] unanswered=[]
+⑧ validationErrors=[]
+body.marriageMerge/marriageDate={"marriageDate":"2019-06-01"} houses=[{"id":"selling"},{"id":"sp","spouseHeldAtTransfer":"yes","isSpouseOwned":false,"mergeOrigin":"counterpart_side"}] rights=[{"id":"r1","spouseHeldAtTransfer":"no"}]
+stage=excluded type=none raw=3 eff=2 countedRights=undefined
+excludedHouses=[{"houseId":"sp","reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+excludedPresaleRights=[]
+narrative.count verdict=2
+  sentences=["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."]
+  houseNotes=[{"houseId":"sp","text":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+  basis=["소득세법 시행령 §167의3"]
+row selling: countExclusion=null tableLabel=- type=none
+row sp: countExclusion={"reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"} tableLabel=혼인합가 배우자 주택 차감 (3주택·§167의3⑨) type=multi_house_3plus
+rows.rights=[{"rightId":"r1","type":"redevelopment_right","countReason":"counted","spouseSubtracted":false}]
+warnings=[]
+checks=[]
+===== E2 3H =====
+menuFlags.surcharge.hideSpouseOwned=false
+spouseHoldingQuestionApplies=true roles=[["sp","spouse_side"],["h3","other"]] unanswered=[]
+⑧ validationErrors=[]
+body.marriageMerge/marriageDate={"marriageDate":"2019-06-01"} houses=[{"id":"selling"},{"id":"sp","spouseHeldAtTransfer":"yes","isSpouseOwned":false,"mergeOrigin":"counterpart_side"},{"id":"h3","isSpouseOwned":false,"mergeOrigin":"seller_side"}] rights=undefined
+stage=surcharged type=multi_house_2 raw=3 eff=2 countedRights=undefined
+excludedHouses=[{"houseId":"sp","reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+excludedPresaleRights=[]
+narrative.count verdict=2
+  sentences=["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."]
+  houseNotes=[{"houseId":"sp","text":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+  basis=["소득세법 시행령 §167의3"]
+row selling: countExclusion=null tableLabel=- type=multi_house_2
+row sp: countExclusion={"reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"} tableLabel=혼인합가 배우자 주택 차감 (3주택·§167의3⑨) type=multi_house_3plus
+row h3: countExclusion=null tableLabel=- type=multi_house_2
+rows.rights=[]
+warnings=[]
+checks=[]
+===== E3 2H+1R spouse both =====
+menuFlags.surcharge.hideSpouseOwned=false
+spouseHoldingQuestionApplies=true roles=[["sp","spouse_side"]] unanswered=[]
+⑧ validationErrors=[]
+body.marriageMerge/marriageDate={"marriageDate":"2019-06-01"} houses=[{"id":"selling"},{"id":"sp","spouseHeldAtTransfer":"yes","isSpouseOwned":false,"mergeOrigin":"counterpart_side"}] rights=[{"id":"r1","spouseHeldAtTransfer":"yes"}]
+stage=one_house_or_less type=none raw=3 eff=1 countedRights=undefined
+excludedHouses=[{"houseId":"sp","reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+excludedPresaleRights=[{"id":"r1","reason":"spouse_marriage_subtraction"}]
+narrative.count verdict=1 — 1 이하
+  sentences=["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.","혼인한 날부터 5년 안의 양도라 배우자가 보유한 조합원입주권·분양권 1개를 뺐습니다.","중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."]
+  houseNotes=[{"houseId":"sp","text":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+  basis=["소득세법 시행령 §167의3"]
+row selling: countExclusion=null tableLabel=- type=none
+row sp: countExclusion={"reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"} tableLabel=혼인합가 배우자 주택 차감 (3주택·§167의3⑨) type=multi_house_2
+rows.rights=[{"rightId":"r1","type":"redevelopment_right","countReason":"counted","spouseSubtracted":true}]
+warnings=[]
+checks=[]

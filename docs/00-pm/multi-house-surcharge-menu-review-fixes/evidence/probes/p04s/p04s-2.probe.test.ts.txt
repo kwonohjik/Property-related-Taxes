@@ -1,0 +1,226 @@
+/* P-04 계획서 probe 2 — 수정 흉내(vi.mock + 케이스별 플래그). 계산기 route · 판정 메뉴 route · 1주택 메뉴 route · 엔진 직접. */
+import { describe, it, vi } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+
+import { POST as SINGLE } from "@/app/api/calc/transfer/route";
+import { POST as MULTI } from "@/app/api/calc/transfer/multi/route";
+import { POST as SURCHARGE } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { POST as ONEHOUSE } from "@/app/api/calc/one-house-exemption/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
+import { callMultiTransferTaxAPI } from "@/lib/calc/multi-transfer-tax-api";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import type { HouseInfo } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = process.env.P04_OUT ?? "evidence/probes/p04s/p04s-2.out.txt";
+const log = (o: unknown) => appendFileSync(OUT, JSON.stringify(o) + "\n");
+type Obj = Record<string, unknown>;
+type Form = ReturnType<typeof createDefaultTransferFormData>;
+const GN = "1168010100", GM = "4121010100", SC = "1165010100";
+
+// ── 엔진 직접(old-clauses anchor 헬퍼 사본) ──
+const D = (s: string) => new Date(s);
+const h = (id: string, acq: string, extra: Partial<HouseInfo> = {}): HouseInfo => ({
+  id, acquisitionDate: D(acq), officialPrice: 300_000_000, region: "capital", regionCode: GN,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...extra,
+});
+const input = (x: Partial<TransferTaxInput>) => baseTransferInput({
+  transferPrice: 2_000_000_000, acquisitionPrice: 300_000_000, isRegulatedArea: true, wasRegulatedAtAcquisition: true,
+  residencePeriodMonths: 0, regionCode: GN, sellingHouseId: "selling", ...x,
+});
+function calc(i: TransferTaxInput) {
+  const r = calculateTransferTax(i, loadFallbackTransferRates(i.transferDate));
+  const mh = r.multiHouseSurchargeEvaluation;
+  return { totalTax: r.totalTax, reasons: (mh?.exclusionReasons ?? []).map((e) => e.type).join(","), surchargeType: mh?.surchargeType, warnings: (mh?.warnings ?? []).length, exempt: r.isExempt };
+}
+const RIGHT = (acq: string) => ({ id: "r", type: "redevelopment_right", memberOrigin: "successor" as const, acquisitionDate: D(acq), region: "capital", regionCode: GN });
+const oneRight = (house: string, right: string, transfer: string, x: Partial<TransferTaxInput> = {}) =>
+  input({ acquisitionDate: D(house), transferDate: D(transfer), householdHousingCount: 1, houses: [h("selling", house)], presaleRights: [RIGHT(right)] as never, ...x });
+const marriage = (d: string) => ({ wasRegulatedAtAcquisition: false, isFirstTransferredInMerge: true, marriageMerge: { marriageDate: D(d) } });
+const HO = { mergedHouseholdFirstHouse: { kind: "house_only" as const } };
+
+// ── 계산기 route(route anchor 헬퍼 사본) ──
+function form(acq: string, houses: HouseEntry[], over: Partial<Form> = {}, td = "2022-03-02", price = "2,000,000,000", acqPrice = "300,000,000"): Form {
+  const f = createDefaultTransferFormData();
+  f.isOneHousehold = true;
+  f.assets[0] = { ...f.assets[0], assetKind: "housing", acquisitionDate: acq, fixedAcquisitionPrice: acqPrice, regionCode: GN };
+  return Object.assign(f, { transferDate: td, contractTotalPrice: price, residencePeriodMonths: "0", householdHousingCount: String(houses.length + 1), isRegulatedArea: true, wasRegulatedAtAcquisition: true, houses, ...over });
+}
+async function bodyOf(send: () => Promise<unknown>): Promise<Obj> {
+  let body: unknown;
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init: RequestInit) => { body = JSON.parse(String(init.body)); return { ok: true, json: async () => ({ data: { mode: "single", result: {} } }) } as Response; }));
+  await send().catch(() => undefined);
+  vi.unstubAllGlobals();
+  return body as Obj;
+}
+const post = (handler: (req: NextRequest) => Promise<Response>, url: string, body: unknown) =>
+  handler(new NextRequest(url, { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+async function single(label: string, f: Form) {
+  const fe8 = collectStepIssues(1, f).filter((i) => (i as { severity?: string }).severity !== "warning").map((i) => i.message).slice(0, 3);
+  const body = await bodyOf(() => callTransferTaxAPI(f));
+  const res = await post(SINGLE, "http://l/api/calc/transfer", body);
+  const json = (await res.json()) as { data?: { result: Obj } };
+  const r = json.data?.result ?? {};
+  const mh = r.multiHouseSurchargeEvaluation as { exclusionReasons?: { type: string; detail: string }[]; surchargeType?: string; warnings?: string[] } | undefined;
+  log({ route: "calc", label, st: res.status, fe8, sentKind: (body?.mergedHouseholdFirstHouse as Obj | undefined)?.kind ?? null, sentAge: (body?.parentalCareMerge as Obj | undefined)?.parentAge ?? null,
+    totalTax: r.totalTax, exempt: r.isExempt, type: mh?.surchargeType, excl: (mh?.exclusionReasons ?? []).map((x) => x.type + "|" + x.detail.slice(-45)), warn: (mh?.warnings ?? []).length });
+}
+async function multiTotal(label: string, f: Form) {
+  const mf = { taxYear: Number(f.transferDate.slice(0, 4)), annualBasicDeductionUsed: "0", basicDeductionAllocation: "EARLIEST_TRANSFER" } as MultiTransferFormData;
+  const body = await bodyOf(() => callMultiTransferTaxAPI(mf, [{ propertyId: "p1", propertyLabel: "p1", form: f, completionPercent: 100 }]));
+  const res = await post(MULTI, "http://l/api/calc/transfer/multi", body);
+  const json = (await res.json()) as { data?: { totalTax: number } };
+  log({ route: "multi", label, st: res.status, totalTax: json.data?.totalTax });
+}
+const RIGHTF = (acq: string) => [{ id: "r1", type: "redevelopment_right", acquisitionDate: acq, region: "capital", regionCode: GN, rightValue: "200000000", memberOrigin: "successor" }] as unknown as Form["presaleRights"];
+const PARENT_ROW = { id: "parent", region: "capital", regionCode: SC, acquisitionDate: "2012-01-01", officialPrice: "800000000", isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, mergeOrigin: "counterpart_side" } as unknown as HouseEntry;
+
+// ── 판정 메뉴 route(엔진 시니어 probe 사본) ──
+function mkTwo(td: string, age: string, mergeDate = "2019-06-01", price = "1500000000") {
+  return buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match", form: {
+    transferDate: td, contractTotalPrice: price, isOneHousehold: true, parentalCareMergeDate: mergeDate, isFirstTransferredInMerge: true, parentalCareParentAge: age,
+    asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GN, standardPriceAtTransfer: "900000000" },
+    houses: [{ id: "parent", regionCode: SC, officialPrice: "800000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" }] } } as unknown as RulingCase);
+}
+function mkRight(top: Record<string, unknown>, td = "2021-06-01") {
+  return buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match", form: {
+    transferDate: td, contractTotalPrice: "900000000", isOneHousehold: true,
+    asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GN, standardPriceAtTransfer: "500000000" },
+    houses: [], presaleRights: [{ id: "r1", type: "redevelopment_right", acquisitionDate: "2015-01-01", region: "capital", regionCode: GM, rightValue: "200000000", memberOrigin: "successor" }], ...top } } as unknown as RulingCase);
+}
+async function menu(label: string, f: ReturnType<typeof mkTwo>, acq: number) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.field);
+  const body = { ...(buildMultiHouseSurchargeApiBody(f) as Obj), simulation: { acquisitionPrice: acq, expenses: 0 } };
+  const res = await post(SURCHARGE, "http://l/api/calc/multi-house-surcharge-judgment", body);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const d = ((await res.json()) as any).data; const hl = d?.headline; const s = d?.simulation; const j = d?.exemption?.judgment;
+  log({ route: "menu", label, st: res.status, fe8: errs, type: hl?.result?.surchargeType, excl: (hl?.result?.exclusionReasons ?? []).map((r: { type: string; detail: string }) => r.type + "|" + r.detail.slice(-45)),
+    warn: (hl?.result?.warnings ?? []).length, checks: (hl?.narrative?.checks ?? []).length, exempt: j?.isExempt, applied: (j?.appliedExceptions ?? []).map((x: { id: string }) => x.id),
+    withTax: s?.withSurcharge?.totalTax ?? s?.withSurcharge, withoutTax: s?.withoutSurcharge?.totalTax ?? s?.withoutSurcharge });
+}
+async function oneHouseMenu(label: string, f: ReturnType<typeof mkTwo>) {
+  const res = await post(ONEHOUSE, "http://l/api/calc/one-house-exemption", buildOneHouseExemptionApiBody(f));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = ((await res.json()) as any)?.data?.judgment;
+  log({ route: "onehouse", label, st: res.status, exempt: j?.isExempt, applied: (j?.appliedExceptions ?? []).map((x: { id: string }) => x.id), unmet: (j?.unmetExceptions ?? []).map((x: { id: string }) => x.id) });
+}
+const withClock = async (fn: () => Promise<void>) => { vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-06T03:00:00Z")); try { await fn(); } finally { vi.useRealTimers(); } };
+
+
+// ── 수정 흉내 mock — 플래그가 켜진 케이스에서만 동작한다 ──
+const FLAGS = vi.hoisted(() => ({ ms09: false, ms10: false, ms11: false }));
+vi.mock("@/lib/tax-engine/data/surcharge-old-clauses-era", async (importOriginal) => {
+  const a = await importOriginal<typeof import("@/lib/tax-engine/data/surcharge-old-clauses-era")>();
+  // MS-09: 구성이 house_only가 아닌 케이스(케이스별로 플래그를 켠다) — 구 6·7호 불성립
+  return { ...a, resolveOldMergeRightClause: (p: Parameters<typeof a.resolveOldMergeRightClause>[0]) => (FLAGS.ms09 ? undefined : a.resolveOldMergeRightClause(p)) };
+});
+vi.mock("@/lib/tax-engine/multi-house-surcharge-deemed-exclusion", async (importOriginal) => {
+  const a = await importOriginal<typeof import("@/lib/tax-engine/multi-house-surcharge-deemed-exclusion")>();
+  return {
+    ...a,
+    resolveDeemedSurchargeExclusion: (...args: Parameters<typeof a.resolveDeemedSurchargeExclusion>) => {
+      const [inp, eff, rights] = args;
+      // MS-10: 2023.2.28. 전 · 주택 2(권리 0) · 동거봉양 의제 · 요양급여 → 구 5호 불성립
+      if (FLAGS.ms10 && inp.transferDate < new Date("2023-02-28") && eff === 2 && rights === 0 &&
+        (inp.deemedOneHouseBy155 === "parental_care_merge" || inp.deemedOneHouseBy155 === "parental_care_merge_overlap") &&
+        inp.parentalCareMerge?.parentAge === "care_benefit") return undefined;
+      return a.resolveDeemedSurchargeExclusion(...args);
+    },
+  };
+});
+vi.mock("@/lib/tax-engine/one-house/parental-care-age", async (importOriginal) => {
+  const a = await importOriginal<typeof import("@/lib/tax-engine/one-house/parental-care-age")>();
+  // MS-11: 양도일 < 2019-02-12 케이스에서만 켠다 — 「155_4」 경로의 요양급여 갈래 불성립
+  return { ...a, parentalCareAgeVerdict: (age: Parameters<typeof a.parentalCareAgeVerdict>[0], path: Parameters<typeof a.parentalCareAgeVerdict>[1]) =>
+    FLAGS.ms11 && path === "155_4" && age === "care_benefit" ? "unmet" : a.parentalCareAgeVerdict(age, path) };
+});
+const on = async (f: Partial<typeof FLAGS>, fn: () => unknown) => { Object.assign(FLAGS, { ms09: false, ms10: false, ms11: false }, f); try { await fn(); } finally { Object.assign(FLAGS, { ms09: false, ms10: false, ms11: false }); } };
+
+describe("p04s-2", () => {
+  it("init", () => { writeFileSync(OUT, ""); });
+
+  it("MS-09 흉내 — 구 6·7호 불성립 뒤 값(음성 anchor 기대값)", async () => {
+    await on({ ms09: true }, () => {
+      log({ route: "engine", label: "SIM09 F2-1 blank", ...calc(oneRight("2016-01-01", "2019-01-01", "2022-03-02", marriage("2020-05-01"))) });
+      log({ route: "engine", label: "SIM09 F2-1 succeeded_right", ...calc(oneRight("2016-01-01", "2019-01-01", "2022-03-02", { ...marriage("2020-05-01"), mergedHouseholdFirstHouse: { kind: "succeeded_right", ownedBeforeRight: true } })) });
+      log({ route: "engine", label: "SIM09 F2-2 blank", ...calc(oneRight("2012-01-01", "2013-06-01", "2022-03-02", { wasRegulatedAtAcquisition: false, isFirstTransferredInMerge: true, parentalCareMerge: { mergeDate: D("2014-01-01"), parentAge: "over_60" as const } })) });
+      log({ route: "engine", label: "SIM09 F2-W 03-02 blank", ...calc(oneRight("2014-01-01", "2015-06-01", "2022-03-02", marriage("2017-03-02"))) });
+      log({ route: "engine", label: "SIM09 F2-B 02-27 blank", ...calc(oneRight("2021-06-01", "2021-08-01", "2023-02-27", { marriageMerge: { marriageDate: D("2021-09-01") } })) });
+    });
+    const rf2 = (over: Partial<Form> = {}) => form("2016-01-01", [], { householdHousingCount: "1", wasRegulatedAtAcquisition: false, marriageDate: "2020-05-01", isFirstTransferredInMerge: true, presaleRights: RIGHTF("2019-01-01"), ...over });
+    await on({ ms09: true }, async () => {
+      await single("SIM09 RF-2 blank", rf2());
+      await single("SIM09 RF-2 none", rf2({ mergedHouseholdFirstHouseKind: "none" } as Partial<Form>));
+      await multiTotal("SIM09 RF-2 blank", rf2());
+    });
+    await withClock(async () => {
+      await on({ ms09: true }, async () => {
+        await menu("SIM09 B marriage blank", mkRight({ marriageDate: "2019-06-01" }), 300_000_000);
+        await menu("SIM09 D care over_60 blank", mkRight({ parentalCareMergeDate: "2019-06-01", parentalCareParentAge: "over_60" }), 300_000_000);
+        await menu("SIM09 B 2020-06-01", mkRight({ marriageDate: "2019-06-01" }, "2020-06-01"), 300_000_000);
+        await menu("SIM09 B 2022-06-01", mkRight({ marriageDate: "2019-06-01" }, "2022-06-01"), 300_000_000);
+      });
+      await menu("CUR B 2020-06-01", mkRight({ marriageDate: "2019-06-01" }, "2020-06-01"), 300_000_000);
+      await menu("CUR B 2022-06-01", mkRight({ marriageDate: "2019-06-01" }, "2022-06-01"), 300_000_000);
+    });
+  });
+
+  it("MS-10 흉내 — 구 5호 요양급여 불성립 뒤 값", async () => {
+    const two = (td: string, age: string, md = "2019-06-01", price = "1,500,000,000", acqP = "500,000,000") =>
+      form("2015-01-01", [PARENT_ROW], { wasRegulatedAtAcquisition: false, parentalCareMergeDate: md, isFirstTransferredInMerge: true, parentalCareParentAge: age } as Partial<Form>, td, price, acqP);
+    await on({ ms10: true }, async () => {
+      await single("SIM10 2H care_benefit 2021-06-01", two("2021-06-01", "care_benefit"));
+      await single("SIM10 2H over_60 2021-06-01 (불변 대조)", two("2021-06-01", "over_60"));
+      await single("SIM10 2H care_benefit 2022-06-01", two("2022-06-01", "care_benefit"));
+      await single("SIM10 2H care_benefit 2023-02-27", two("2023-02-27", "care_benefit"));
+    });
+    await withClock(async () => {
+      await on({ ms10: true }, async () => {
+        await menu("SIM10 2H care_benefit 2021-06-01", mkTwo("2021-06-01", "care_benefit"), 500_000_000);
+        await menu("SIM10 2H care_benefit 2023-02-27", mkTwo("2023-02-27", "care_benefit"), 500_000_000);
+        await menu("SIM10 2H care_benefit 2019-02-12", mkTwo("2019-02-12", "care_benefit", "2018-06-01", "500000000"), 300_000_000);
+        await menu("SIM10 2H care_benefit 2021-03-01 acq2019-05", buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match", form: {
+          transferDate: "2021-03-01", contractTotalPrice: "1500000000", isOneHousehold: true, parentalCareMergeDate: "2019-06-01", isFirstTransferredInMerge: true, parentalCareParentAge: "care_benefit",
+          asset: { assetKind: "housing", acquisitionDate: "2019-05-01", regionCode: GN, standardPriceAtTransfer: "900000000" },
+          houses: [{ id: "parent", regionCode: SC, officialPrice: "800000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" }] } } as unknown as RulingCase), 500_000_000);
+      });
+      await menu("CUR 2H care_benefit 2022-06-01", mkTwo("2022-06-01", "care_benefit"), 500_000_000);
+      await on({ ms10: true }, async () => { await menu("SIM10 2H care_benefit 2022-06-01", mkTwo("2022-06-01", "care_benefit"), 500_000_000); });
+    });
+  });
+
+  it("MS-11 흉내 — 2019.2.12. 전 요양급여 불성립 뒤 값(MS-10 게이트 함께)", async () => {
+    const two = (td: string, age: string) =>
+      form("2015-01-01", [PARENT_ROW], { wasRegulatedAtAcquisition: false, parentalCareMergeDate: "2018-06-01", isFirstTransferredInMerge: true, parentalCareParentAge: age } as Partial<Form>, td, "500,000,000", "300,000,000");
+    await on({ ms10: true, ms11: true }, async () => {
+      await single("SIM11 2H care_benefit 2018-12-01", two("2018-12-01", "care_benefit"));
+      await single("SIM11 2H care_benefit 2019-02-11", two("2019-02-11", "care_benefit"));
+    });
+    await withClock(async () => {
+      await on({ ms10: true, ms11: true }, async () => {
+        await menu("SIM11 2H care_benefit 2018-12-01", mkTwo("2018-12-01", "care_benefit", "2018-06-01", "500000000"), 300_000_000);
+        await menu("SIM11 2H care_benefit 2019-02-11", mkTwo("2019-02-11", "care_benefit", "2018-06-01", "500000000"), 300_000_000);
+        await oneHouseMenu("SIM11 1H-menu care_benefit 2018-12-01", mkTwo("2018-12-01", "care_benefit", "2018-06-01", "500000000"));
+      });
+      await oneHouseMenu("CUR 1H-menu care_benefit 2018-12-01", mkTwo("2018-12-01", "care_benefit", "2018-06-01", "500000000"));
+      await oneHouseMenu("CUR 1H-menu care_benefit 2019-02-11", mkTwo("2019-02-11", "care_benefit", "2018-06-01", "500000000"));
+    });
+  });
+});

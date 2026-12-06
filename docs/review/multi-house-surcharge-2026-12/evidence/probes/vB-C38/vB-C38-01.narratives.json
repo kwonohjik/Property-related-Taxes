@@ -1,0 +1,272 @@
+{
+  "S1 강남 양도·서초 보유 2021-06-01": {
+    "stage": "surcharged",
+    "steps": [
+      {
+        "id": "regulated",
+        "title": "조정대상지역",
+        "verdict": "조정대상지역",
+        "sentences": [
+          "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "2017-08-03 고시 — 서울특별시 강남구 지정"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "criteria",
+        "title": "판정기준(지역기준·가액기준)",
+        "verdict": "지역기준",
+        "sentences": [
+          "소재지가 서울특별시라 지역기준이 적용됩니다.",
+          "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①1호"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "count",
+        "title": "중과 판정 주택 수",
+        "verdict": "2",
+        "sentences": [
+          "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "exclusion",
+        "title": "중과 배제",
+        "verdict": "해당 없음",
+        "sentences": [
+          "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      },
+      {
+        "id": "conclusion",
+        "title": "결론",
+        "verdict": "2주택 중과(기본세율 +20%p)",
+        "sentences": [
+          "2주택 중과(기본세율 +20%p)를 적용합니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 §104 ⑦"
+        ],
+        "decisive": true
+      }
+    ],
+    "checks": []
+  },
+  "S2 강릉(51) 양도·강남 보유 2021-06-01": {
+    "stage": "not_regulated",
+    "steps": [
+      {
+        "id": "regulated",
+        "title": "조정대상지역",
+        "verdict": "조정대상지역 아님",
+        "sentences": [
+          "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역이 아닙니다.",
+          "양도일 현재 조정대상지역에 있지 않은 주택은 다주택 중과 대상이 아닙니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "데이터 미수록 시도(51) — 직접 확인 필요"
+        ],
+        "decisive": true
+      },
+      {
+        "id": "criteria",
+        "title": "판정기준(지역기준·가액기준)",
+        "verdict": "가액기준 — 기준시가 초과",
+        "sentences": [
+          "소재지가 수도권·광역시·특별자치시 밖 지역이라 가액기준이 적용됩니다.",
+          "양도 당시 기준시가(500,000,000)가 한도(300,000,000)를 넘으므로 주택 수에 산입하고 중과 판정 대상이 됩니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①1호"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "count",
+        "title": "중과 판정 주택 수",
+        "verdict": "2",
+        "sentences": [
+          "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "conclusion",
+        "title": "결론",
+        "verdict": "중과 없음",
+        "sentences": [
+          "다주택 중과를 적용하지 않습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      }
+    ],
+    "checks": [
+      "조정대상지역 여부 확인 필요 — 데이터 미수록 시도(51) — 직접 확인 필요"
+    ]
+  },
+  "S3 아산 양도·강남 보유 2021-06-01": {
+    "stage": "not_regulated",
+    "steps": [
+      {
+        "id": "regulated",
+        "title": "조정대상지역",
+        "verdict": "조정대상지역 아님",
+        "sentences": [
+          "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역이 아닙니다.",
+          "양도일 현재 조정대상지역에 있지 않은 주택은 다주택 중과 대상이 아닙니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "2021-06-01 기준 미지정 지역(44200)"
+        ],
+        "decisive": true
+      },
+      {
+        "id": "criteria",
+        "title": "판정기준(지역기준·가액기준)",
+        "verdict": "가액기준 — 기준시가 초과",
+        "sentences": [
+          "소재지가 수도권·광역시·특별자치시 밖 지역이라 가액기준이 적용됩니다.",
+          "양도 당시 기준시가(500,000,000)가 한도(300,000,000)를 넘으므로 주택 수에 산입하고 중과 판정 대상이 됩니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①1호"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "count",
+        "title": "중과 판정 주택 수",
+        "verdict": "2",
+        "sentences": [
+          "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "conclusion",
+        "title": "결론",
+        "verdict": "중과 없음",
+        "sentences": [
+          "다주택 중과를 적용하지 않습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      }
+    ],
+    "checks": []
+  },
+  "S4 강남 양도·서초 보유 2024-06-01(유예 창)": {
+    "stage": "suspended",
+    "steps": [
+      {
+        "id": "regulated",
+        "title": "조정대상지역",
+        "verdict": "조정대상지역",
+        "sentences": [
+          "양도일(2024-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "2017-08-03 고시 — 서울특별시 강남구 지정"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "criteria",
+        "title": "판정기준(지역기준·가액기준)",
+        "verdict": "지역기준",
+        "sentences": [
+          "소재지가 서울특별시라 지역기준이 적용됩니다.",
+          "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3①1호"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "count",
+        "title": "중과 판정 주택 수",
+        "verdict": "2",
+        "sentences": [
+          "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의3"
+        ],
+        "decisive": false
+      },
+      {
+        "id": "exclusion",
+        "title": "중과 배제",
+        "verdict": "해당 없음",
+        "sentences": [
+          "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      },
+      {
+        "id": "suspension",
+        "title": "한시 유예·취득 시기 특례",
+        "verdict": "한시 유예",
+        "sentences": [
+          "보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.",
+          "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+        ],
+        "houseNotes": [],
+        "basis": [
+          "소득세법 시행령 §167의10①12의2 가목"
+        ],
+        "decisive": true
+      },
+      {
+        "id": "conclusion",
+        "title": "결론",
+        "verdict": "중과 없음",
+        "sentences": [
+          "한시 유예로 다주택 중과를 적용하지 않습니다."
+        ],
+        "houseNotes": [],
+        "basis": [],
+        "decisive": false
+      }
+    ],
+    "checks": []
+  }
+}

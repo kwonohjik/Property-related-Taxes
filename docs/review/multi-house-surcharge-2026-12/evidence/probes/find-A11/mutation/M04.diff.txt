@@ -1,0 +1,15 @@
+ .../calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+index 2b7478c68..a70204e2d 100644
+--- a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
++++ b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+@@ -201,7 +201,7 @@ function rightSaleTable(
+   const counts = new Set(judged.map((r) => r.result.effectiveHouseCount));
+   return {
+     rows: { houses: houseRowsOf(rowInput, judged, undefined), rights: rightRowsOf(rowInput, parsedRates, judged[0]?.result) },
+-    ...(counts.size === 1 ? { rightSaleHouseCount: [...counts][0] } : {}),
++    ...(counts.size >= 1 ? { rightSaleHouseCount: [...counts][0] } : {}),
+   };
+ }
+ 

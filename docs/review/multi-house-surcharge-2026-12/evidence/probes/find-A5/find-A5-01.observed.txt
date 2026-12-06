@@ -1,0 +1,704 @@
+PROBE {
+ "label": "P1a selling 1억 (정비구역 칸 없음)",
+ "effectiveHouseCount": 2,
+ "surchargeType": "none",
+ "surchargeApplicable": false,
+ "decisionStage": "excluded",
+ "exclusionReasons": [
+  {
+   "type": "low_price_two_house",
+   "detail": "양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)"
+  }
+ ],
+ "warnings": [],
+ "rows": [
+  {
+   "id": "selling",
+   "stage": "excluded",
+   "type": "none",
+   "reasons": [
+    {
+     "type": "low_price_two_house",
+     "detail": "양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)"
+    }
+   ]
+  },
+  {
+   "id": "sc",
+   "stage": "surcharged",
+   "type": "multi_house_2",
+   "reasons": []
+  }
+ ],
+ "narrativeSentences": [
+  {
+   "title": "조정대상지역",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ]
+  },
+  {
+   "title": "판정기준(지역기준·가액기준)",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ]
+  },
+  {
+   "title": "중과 판정 주택 수",
+   "verdict": "2",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+   ]
+  },
+  {
+   "title": "중과 배제",
+   "verdict": "배제",
+   "sentences": [
+    "양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호).",
+    "이 사유로 다주택 중과가 배제됩니다."
+   ]
+  },
+  {
+   "title": "결론",
+   "verdict": "중과 없음",
+   "sentences": [
+    "다주택 중과를 적용하지 않습니다."
+   ]
+  }
+ ]
+}
+PROBE P1a selling payload isRedevelopmentZone = 
+PROBE {
+ "label": "P1b row gn 정비구역 1억 — 간이 판정",
+ "effectiveHouseCount": 2,
+ "surchargeType": "multi_house_2",
+ "surchargeApplicable": true,
+ "decisionStage": "surcharged",
+ "exclusionReasons": [],
+ "warnings": [],
+ "rows": [
+  {
+   "id": "selling",
+   "stage": "surcharged",
+   "type": "multi_house_2",
+   "reasons": []
+  },
+  {
+   "id": "gn",
+   "stage": "surcharged",
+   "type": "multi_house_2",
+   "reasons": []
+  }
+ ],
+ "narrativeSentences": [
+  {
+   "title": "조정대상지역",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ]
+  },
+  {
+   "title": "판정기준(지역기준·가액기준)",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ]
+  },
+  {
+   "title": "중과 판정 주택 수",
+   "verdict": "2",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+   ]
+  },
+  {
+   "title": "중과 배제",
+   "verdict": "해당 없음",
+   "sentences": [
+    "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+   ]
+  },
+  {
+   "title": "결론",
+   "verdict": "2주택 중과(기본세율 +20%p)",
+   "sentences": [
+    "2주택 중과(기본세율 +20%p)를 적용합니다."
+   ]
+  }
+ ]
+}
+PROBE P1c swap cleared = ["재개발·재건축 구역 여부","거주기간","양도 주택의 그 밖의 입력","예상 양도가액"]
+PROBE {
+ "label": "P1c swapped gn → headline",
+ "effectiveHouseCount": 2,
+ "surchargeType": "none",
+ "surchargeApplicable": false,
+ "decisionStage": "excluded",
+ "exclusionReasons": [
+  {
+   "type": "low_price_two_house",
+   "detail": "양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)"
+  }
+ ],
+ "warnings": [],
+ "rows": [
+  {
+   "id": "selling",
+   "stage": "excluded",
+   "type": "none",
+   "reasons": [
+    {
+     "type": "low_price_two_house",
+     "detail": "양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)"
+    }
+   ]
+  },
+  {
+   "id": "gn",
+   "stage": "surcharged",
+   "type": "multi_house_2",
+   "reasons": []
+  }
+ ],
+ "narrativeSentences": [
+  {
+   "title": "조정대상지역",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ]
+  },
+  {
+   "title": "판정기준(지역기준·가액기준)",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ]
+  },
+  {
+   "title": "중과 판정 주택 수",
+   "verdict": "2",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+   ]
+  },
+  {
+   "title": "중과 배제",
+   "verdict": "배제",
+   "sentences": [
+    "양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호).",
+    "이 사유로 다주택 중과가 배제됩니다."
+   ]
+  },
+  {
+   "title": "결론",
+   "verdict": "중과 없음",
+   "sentences": [
+    "다주택 중과를 적용하지 않습니다."
+   ]
+  }
+ ]
+}
+PROBE {
+ "label": "P2a 서초 사원용 3년",
+ "effectiveHouseCount": 2,
+ "surchargeType": "none",
+ "surchargeApplicable": false,
+ "decisionStage": "excluded",
+ "exclusionReasons": [
+  {
+   "type": "only_general_two_house",
+   "detail": "다른 주택이 ④ 사원용 주택 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+  }
+ ],
+ "warnings": [
+  "의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(소득세법 시행령 §167의3⑤2호)."
+ ],
+ "rows": [
+  {
+   "id": "selling",
+   "stage": "excluded",
+   "type": "none",
+   "reasons": [
+    {
+     "type": "only_general_two_house",
+     "detail": "다른 주택이 ④ 사원용 주택 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+    }
+   ]
+  },
+  {
+   "id": "sc",
+   "stage": "surcharged",
+   "type": "multi_house_2",
+   "reasons": []
+  }
+ ],
+ "narrativeSentences": [
+  {
+   "title": "조정대상지역",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ]
+  },
+  {
+   "title": "판정기준(지역기준·가액기준)",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ]
+  },
+  {
+   "title": "중과 판정 주택 수",
+   "verdict": "2",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+   ]
+  },
+  {
+   "title": "중과 배제",
+   "verdict": "배제",
+   "sentences": [
+    "다른 주택이 ④ 사원용 주택 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호).",
+    "이 사유로 다주택 중과가 배제됩니다.",
+    "판정에 쓰지 못한 사실은 「확인 필요」에 적었습니다."
+   ]
+  },
+  {
+   "title": "결론",
+   "verdict": "중과 없음",
+   "sentences": [
+    "다주택 중과를 적용하지 않습니다."
+   ]
+  }
+ ]
+}
+PROBE {
+ "label": "P2b 서초 어린이집 3년 사용 후 2020-01-01 종료",
+ "effectiveHouseCount": 2,
+ "surchargeType": "multi_house_2",
+ "surchargeApplicable": true,
+ "decisionStage": "surcharged",
+ "exclusionReasons": [],
+ "warnings": [],
+ "rows": [
+  {
+   "id": "selling",
+   "stage": "surcharged",
+   "type": "multi_house_2",
+   "reasons": []
+  },
+  {
+   "id": "sc",
+   "stage": "surcharged",
+   "type": "multi_house_2",
+   "reasons": []
+  }
+ ],
+ "narrativeSentences": [
+  {
+   "title": "조정대상지역",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ]
+  },
+  {
+   "title": "판정기준(지역기준·가액기준)",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ]
+  },
+  {
+   "title": "중과 판정 주택 수",
+   "verdict": "2",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+   ]
+  },
+  {
+   "title": "중과 배제",
+   "verdict": "해당 없음",
+   "sentences": [
+    "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+   ]
+  },
+  {
+   "title": "결론",
+   "verdict": "2주택 중과(기본세율 +20%p)",
+   "sentences": [
+    "2주택 중과(기본세율 +20%p)를 적용합니다."
+   ]
+  }
+ ]
+}
+PROBE {
+ "label": "P2c 서초 어린이집 3년 사용 중",
+ "effectiveHouseCount": 2,
+ "surchargeType": "none",
+ "surchargeApplicable": false,
+ "decisionStage": "excluded",
+ "exclusionReasons": [
+  {
+   "type": "only_general_two_house",
+   "detail": "다른 주택이 ⑨ 어린이집 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+  }
+ ],
+ "warnings": [
+  "의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(소득세법 시행령 §167의3⑤2호)."
+ ],
+ "rows": [
+  {
+   "id": "selling",
+   "stage": "excluded",
+   "type": "none",
+   "reasons": [
+    {
+     "type": "only_general_two_house",
+     "detail": "다른 주택이 ⑨ 어린이집 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+    }
+   ]
+  },
+  {
+   "id": "sc",
+   "stage": "surcharged",
+   "type": "multi_house_2",
+   "reasons": []
+  }
+ ],
+ "narrativeSentences": [
+  {
+   "title": "조정대상지역",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ]
+  },
+  {
+   "title": "판정기준(지역기준·가액기준)",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ]
+  },
+  {
+   "title": "중과 판정 주택 수",
+   "verdict": "2",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+   ]
+  },
+  {
+   "title": "중과 배제",
+   "verdict": "배제",
+   "sentences": [
+    "다른 주택이 ⑨ 어린이집 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호).",
+    "이 사유로 다주택 중과가 배제됩니다.",
+    "판정에 쓰지 못한 사실은 「확인 필요」에 적었습니다."
+   ]
+  },
+  {
+   "title": "결론",
+   "verdict": "중과 없음",
+   "sentences": [
+    "다주택 중과를 적용하지 않습니다."
+   ]
+  }
+ ]
+}
+PROBE {
+ "label": "P3a 1주택+1분양권 · 양도 주택 1억",
+ "effectiveHouseCount": 2,
+ "surchargeType": "none",
+ "surchargeApplicable": false,
+ "decisionStage": "excluded",
+ "exclusionReasons": [
+  {
+   "type": "right_holding_one_house",
+   "detail": "주택과 분양권 보유 1세대1주택 의제(소득세법 시행령 §156의3 ②) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전))"
+  }
+ ],
+ "warnings": [],
+ "rows": [
+  {
+   "id": "selling",
+   "stage": "excluded",
+   "type": "none",
+   "reasons": [
+    {
+     "type": "right_holding_one_house",
+     "detail": "주택과 분양권 보유 1세대1주택 의제(소득세법 시행령 §156의3 ②) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전))"
+    }
+   ]
+  }
+ ],
+ "narrativeSentences": [
+  {
+   "title": "조정대상지역",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ]
+  },
+  {
+   "title": "판정기준(지역기준·가액기준)",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ]
+  },
+  {
+   "title": "중과 판정 주택 수",
+   "verdict": "2",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+   ]
+  },
+  {
+   "title": "중과 배제",
+   "verdict": "배제",
+   "sentences": [
+    "주택과 분양권 보유 1세대1주택 의제(소득세법 시행령 §156의3 ②) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전)).",
+    "이 사유로 다주택 중과가 배제됩니다."
+   ]
+  },
+  {
+   "title": "결론",
+   "verdict": "중과 없음",
+   "sentences": [
+    "다주택 중과를 적용하지 않습니다."
+   ]
+  }
+ ]
+}
+PROBE {
+ "label": "P3b 1주택+1분양권 · 양도 주택 어린이집",
+ "effectiveHouseCount": 2,
+ "surchargeType": "none",
+ "surchargeApplicable": false,
+ "decisionStage": "excluded",
+ "exclusionReasons": [
+  {
+   "type": "right_holding_one_house",
+   "detail": "주택과 분양권 보유 1세대1주택 의제(소득세법 시행령 §156의3 ②) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전))"
+  }
+ ],
+ "warnings": [],
+ "rows": [
+  {
+   "id": "selling",
+   "stage": "excluded",
+   "type": "none",
+   "reasons": [
+    {
+     "type": "right_holding_one_house",
+     "detail": "주택과 분양권 보유 1세대1주택 의제(소득세법 시행령 §156의3 ②) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전))"
+    }
+   ]
+  }
+ ],
+ "narrativeSentences": [
+  {
+   "title": "조정대상지역",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ]
+  },
+  {
+   "title": "판정기준(지역기준·가액기준)",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ]
+  },
+  {
+   "title": "중과 판정 주택 수",
+   "verdict": "2",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다."
+   ]
+  },
+  {
+   "title": "중과 배제",
+   "verdict": "배제",
+   "sentences": [
+    "주택과 분양권 보유 1세대1주택 의제(소득세법 시행령 §156의3 ②) — 중과 배제 (소득세법 시행령 §167의11①1호(2023.2.28. 개정 전)).",
+    "이 사유로 다주택 중과가 배제됩니다."
+   ]
+  },
+  {
+   "title": "결론",
+   "verdict": "중과 없음",
+   "sentences": [
+    "다주택 중과를 적용하지 않습니다."
+   ]
+  }
+ ]
+}
+PROBE {
+ "label": "P3c 2주택(어린이집 1)+1분양권 · 유일 일반주택",
+ "effectiveHouseCount": 3,
+ "surchargeType": "none",
+ "surchargeApplicable": false,
+ "decisionStage": "only_one_remaining",
+ "exclusionReasons": [
+  {
+   "type": "only_one_remaining",
+   "detail": "양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+  }
+ ],
+ "warnings": [],
+ "rows": [
+  {
+   "id": "selling",
+   "stage": "only_one_remaining",
+   "type": "none",
+   "reasons": [
+    {
+     "type": "only_one_remaining",
+     "detail": "양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+    }
+   ]
+  },
+  {
+   "id": "sc",
+   "stage": "excluded",
+   "type": "none",
+   "reasons": [
+    {
+     "type": "daycare_center_5years",
+     "detail": "어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2)"
+    }
+   ]
+  }
+ ],
+ "narrativeSentences": [
+  {
+   "title": "조정대상지역",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ]
+  },
+  {
+   "title": "판정기준(지역기준·가액기준)",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ]
+  },
+  {
+   "title": "중과 판정 주택 수",
+   "verdict": "3",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+   ]
+  },
+  {
+   "title": "중과 배제",
+   "verdict": "배제",
+   "sentences": [
+    "양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호).",
+    "이 사유로 다주택 중과가 배제됩니다."
+   ]
+  },
+  {
+   "title": "결론",
+   "verdict": "중과 없음",
+   "sentences": [
+    "다주택 중과를 적용하지 않습니다."
+   ]
+  }
+ ]
+}
+PROBE {
+ "label": "P3d 2주택+1분양권 · 양도 주택 어린이집",
+ "effectiveHouseCount": 3,
+ "surchargeType": "none",
+ "surchargeApplicable": false,
+ "decisionStage": "excluded",
+ "exclusionReasons": [
+  {
+   "type": "daycare_center_5years",
+   "detail": "어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2)"
+  }
+ ],
+ "warnings": [],
+ "rows": [
+  {
+   "id": "selling",
+   "stage": "excluded",
+   "type": "none",
+   "reasons": [
+    {
+     "type": "daycare_center_5years",
+     "detail": "어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2)"
+    }
+   ]
+  },
+  {
+   "id": "sc",
+   "stage": "only_one_remaining",
+   "type": "none",
+   "reasons": [
+    {
+     "type": "only_one_remaining",
+     "detail": "양도 주택 외 다른 주택(1채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+    }
+   ]
+  }
+ ],
+ "narrativeSentences": [
+  {
+   "title": "조정대상지역",
+   "verdict": "조정대상지역",
+   "sentences": [
+    "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+   ]
+  },
+  {
+   "title": "판정기준(지역기준·가액기준)",
+   "verdict": "지역기준",
+   "sentences": [
+    "소재지가 서울특별시라 지역기준이 적용됩니다.",
+    "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+   ]
+  },
+  {
+   "title": "중과 판정 주택 수",
+   "verdict": "3",
+   "sentences": [
+    "세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 3입니다."
+   ]
+  },
+  {
+   "title": "중과 배제",
+   "verdict": "배제",
+   "sentences": [
+    "어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의3①8호의2).",
+    "이 사유로 다주택 중과가 배제됩니다."
+   ]
+  },
+  {
+   "title": "결론",
+   "verdict": "중과 없음",
+   "sentences": [
+    "다주택 중과를 적용하지 않습니다."
+   ]
+  }
+ ]
+}

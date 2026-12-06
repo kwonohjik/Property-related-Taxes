@@ -1,0 +1,33 @@
+## S1 세종 3주택(MH-1) 2021-06-01 · form.isOneHousehold=true · body.property.isOneHousehold=true · status=200
+   응답 요약: {"headline":"multi_house_3plus","count":3,"excl":[],"rows":["selling:multi_house_3plus","sj4:multi_house_3plus","as2:none","as4:none"],"scope":true}
+   엔진 호출 수=6 · 결과가 뒤집기로 달라진 호출=0 · undefined로 달라진 호출=0 · isOneHousehold 읽기 총=0
+   호출별 [value/type/deemed/selling]: true/multi_house_3plus/undefined/selling ; true/multi_house_3plus/undefined/sj4 ; true/none/temporary_two_house/sj4 ; true/multi_house_3plus/undefined/sj4 ; true/none/undefined/as2 ; true/none/undefined/as4
+## S1 세종 3주택(MH-1) 2021-06-01 · form.isOneHousehold=false · body.property.isOneHousehold=false · status=200
+   응답 요약: {"headline":"multi_house_3plus","count":3,"excl":[],"rows":["selling:multi_house_3plus","sj4:multi_house_3plus","as2:none","as4:none"],"scope":true}
+   엔진 호출 수=6 · 결과가 뒤집기로 달라진 호출=0 · undefined로 달라진 호출=0 · isOneHousehold 읽기 총=0
+   호출별 [value/type/deemed/selling]: false/multi_house_3plus/undefined/selling ; false/multi_house_3plus/undefined/sj4 ; false/none/temporary_two_house/sj4 ; false/multi_house_3plus/undefined/sj4 ; false/none/undefined/as2 ; false/none/undefined/as4
+## S2 과천 2주택(MH-2) 2021-06-01 · form.isOneHousehold=true · body.property.isOneHousehold=true · status=200
+   응답 요약: {"headline":"multi_house_2","count":2,"excl":[],"rows":["selling:multi_house_2","ps:none","gn:none","gj:multi_house_2"],"scope":true}
+   엔진 호출 수=6 · 결과가 뒤집기로 달라진 호출=0 · undefined로 달라진 호출=0 · isOneHousehold 읽기 총=0
+   호출별 [value/type/deemed/selling]: true/multi_house_2/undefined/selling ; true/none/undefined/ps ; true/none/undefined/gn ; true/multi_house_2/undefined/gj ; true/multi_house_2/temporary_two_house/gj ; true/none/undefined/gj
+## S2 과천 2주택(MH-2) 2021-06-01 · form.isOneHousehold=false · body.property.isOneHousehold=false · status=200
+   응답 요약: {"headline":"multi_house_2","count":2,"excl":[],"rows":["selling:multi_house_2","ps:none","gn:none","gj:multi_house_2"],"scope":true}
+   엔진 호출 수=6 · 결과가 뒤집기로 달라진 호출=0 · undefined로 달라진 호출=0 · isOneHousehold 읽기 총=0
+   호출별 [value/type/deemed/selling]: false/multi_house_2/undefined/selling ; false/none/undefined/ps ; false/none/undefined/gn ; false/multi_house_2/undefined/gj ; false/multi_house_2/temporary_two_house/gj ; false/none/undefined/gj
+## S3 강남 혼인합가+신규(E143 변형) 2026-05-15 · form.isOneHousehold=true · body.property.isOneHousehold=true · status=200
+   응답 요약: {"headline":"none","count":3,"excl":["marriage_merge"],"rows":["selling:none","spouse:multi_house_3plus","new:multi_house_3plus"],"scope":true}
+   엔진 호출 수=7 · 결과가 뒤집기로 달라진 호출=0 · undefined로 달라진 호출=0 · isOneHousehold 읽기 총=4
+   호출별 [value/type/deemed/selling]: true/none/marriage_merge_overlap/selling ; true/multi_house_3plus/undefined/spouse ; true/none/temporary_two_house/spouse ; true/multi_house_3plus/undefined/spouse ; true/multi_house_3plus/undefined/new ; true/none/temporary_two_house/new ; true/multi_house_3plus/undefined/new
+   읽기 스택(고유): 
+     at spouseHoldingNotices (lib/tax-engine/multi-house-surcharge-spouse-notice.ts:38:10) <- at Module.determineMultiHouseSurcharge (lib/tax-engine/multi-house-surcharge.ts:124:64) <- at determineMultiHouseSurcharge (__tests__/zz-mhsr-probe/vA-D18-01.probe.test.ts:28:24)
+## S3 강남 혼인합가+신규(E143 변형) 2026-05-15 · form.isOneHousehold=false · body.property.isOneHousehold=false · status=200
+   응답 요약: {"headline":"multi_house_3plus","count":3,"excl":[],"rows":["selling:multi_house_3plus","spouse:multi_house_3plus","new:multi_house_3plus"],"scope":true}
+   엔진 호출 수=7 · 결과가 뒤집기로 달라진 호출=0 · undefined로 달라진 호출=0 · isOneHousehold 읽기 총=4
+   호출별 [value/type/deemed/selling]: false/multi_house_3plus/undefined/selling ; false/multi_house_3plus/undefined/spouse ; false/none/temporary_two_house/spouse ; false/multi_house_3plus/undefined/spouse ; false/multi_house_3plus/undefined/new ; false/none/temporary_two_house/new ; false/multi_house_3plus/undefined/new
+   읽기 스택(고유): 
+     at spouseHoldingNotices (lib/tax-engine/multi-house-surcharge-spouse-notice.ts:38:10) <- at Module.determineMultiHouseSurcharge (lib/tax-engine/multi-house-surcharge.ts:124:64) <- at determineMultiHouseSurcharge (__tests__/zz-mhsr-probe/vA-D18-01.probe.test.ts:28:24)
+## 엔진 직접 2주택 의제 없음: true→multi_house_2/true · false→multi_house_2/true · 동일=true · 읽기=0
+## 엔진 직접 temporary_two_house 의제 + §154① 충족: true→multi_house_2/true · false→multi_house_2/true · 동일=true · 읽기=0
+## 엔진 직접 marriage_merge 의제: true→none/false · false→none/false · 동일=true · 읽기=0
+## 엔진 직접 unavoidableOutsideCapitalHouse: true→none/false · false→none/false · 동일=true · 읽기=0
+## 엔진 직접 oldClause8TemporaryTwoHouse: true→none/false · false→none/false · 동일=true · 읽기=0

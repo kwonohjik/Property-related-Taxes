@@ -1,0 +1,37 @@
+months GANGNAM=4 SEOCHO=4 MAPO=6
+A td=2026-08-01 row=selling basis=headline type=multi_house_3plus susp=false sens=[]
+A td=2026-08-01 row=h1 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한"]
+A td=2026-08-01 row=h2 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한"]
+A td=2026-09-09 row=selling basis=headline type=multi_house_3plus susp=false sens=[]
+A td=2026-09-09 row=h1 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한"]
+A td=2026-09-09 row=h2 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한"]
+A td=2026-09-10 row=selling basis=headline type=multi_house_3plus susp=false sens=[]
+A td=2026-09-10 row=h1 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한"]
+A td=2026-09-10 row=h2 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한"]
+A td=2026-11-09 row=selling basis=headline type=multi_house_3plus susp=false sens=[]
+A td=2026-11-09 row=h1 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한"]
+A td=2026-11-09 row=h2 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한"]
+A td=2026-11-10 row=selling basis=headline type=multi_house_3plus susp=false sens=[]
+A td=2026-11-10 row=h1 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한"]
+A td=2026-11-10 row=h2 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한"]
+A td=2026-12-15 row=selling basis=headline type=multi_house_3plus susp=false sens=[]
+A td=2026-12-15 row=h1 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한"]
+A td=2026-12-15 row=h2 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한"]
+A td=2027-03-02 row=selling basis=headline type=multi_house_3plus susp=false sens=[]
+A td=2027-03-02 row=h1 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한"]
+A td=2027-03-02 row=h2 basis=simplified type=multi_house_3plus susp=false sens=["S1","S3:2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 6개월 안에 양도하면 한"]
+B sel=SEOCHO td=2026-09-09 gp=da sentGrace=true type=multi_house_2 applicable=false susp=true basis=da deadline=2026-09-09T00:00:00.000Z
+B sel=SEOCHO td=2026-09-10 gp=da sentGrace=true type=multi_house_2 applicable=true susp=false basis=- deadline=-
+B sel=SEOCHO td=2026-12-15 gp=da sentGrace=true type=multi_house_2 applicable=true susp=false basis=- deadline=-
+B sel=SEOCHO td=2026-09-09 gp=na sentGrace=true type=multi_house_2 applicable=false susp=true basis=na deadline=2026-09-09T00:00:00.000Z
+B sel=SEOCHO td=2026-09-10 gp=na sentGrace=true type=multi_house_2 applicable=true susp=false basis=- deadline=-
+B sel=SEOCHO td=2026-12-15 gp=na sentGrace=true type=multi_house_2 applicable=true susp=false basis=- deadline=-
+B sel=MAPO td=2026-11-09 gp=da sentGrace=true type=multi_house_2 applicable=false susp=true basis=da deadline=2026-11-09T00:00:00.000Z
+B sel=MAPO td=2026-11-10 gp=da sentGrace=true type=multi_house_2 applicable=true susp=false basis=- deadline=-
+B sel=MAPO td=2026-12-15 gp=da sentGrace=true type=multi_house_2 applicable=true susp=false basis=- deadline=-
+B sel=MAPO td=2026-11-09 gp=na sentGrace=true type=multi_house_2 applicable=false susp=true basis=na deadline=2026-11-09T00:00:00.000Z
+B sel=MAPO td=2026-12-15 gp=na sentGrace=true type=multi_house_2 applicable=true susp=false basis=- deadline=-
+C row=selling basis=headline type=multi_house_2 sens=[]
+C row=h1 basis=simplified type=multi_house_2 sens=["S1","S2","S3"]
+C-swap sel=SEOCHO acq=2025-01-01 td=2026-06-01 da(contract 05-01) sentGrace=true type=multi_house_2 applicable=true susp=false basis=-
+C-swap sel=SEOCHO acq=2024-06-01 td=2026-06-01 da(contract 05-01) sentGrace=true type=multi_house_2 applicable=false susp=true basis=da

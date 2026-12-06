@@ -1,0 +1,1282 @@
+=== A-origin ===
+{
+  "label": "A-origin",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2005-01-01"
+    },
+    {
+      "id": "B",
+      "acq": "2024-01-15",
+      "pred": "2010-05-01"
+    },
+    {
+      "id": "C",
+      "acq": "2006-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "suspended",
+    "type": "multi_house_3plus",
+    "applicable": false,
+    "suspended": true,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "surcharged",
+      "type": "multi_house_3plus",
+      "suspended": false,
+      "excl": [],
+      "sens": [
+        "S1:이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== A-general-2010 ===
+{
+  "label": "A-general-2010",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2005-01-01"
+    },
+    {
+      "id": "B",
+      "acq": "2010-05-01"
+    },
+    {
+      "id": "C",
+      "acq": "2006-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "suspended",
+    "type": "multi_house_3plus",
+    "applicable": false,
+    "suspended": true,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== B-origin ===
+{
+  "label": "B-origin",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2003-01-01"
+    },
+    {
+      "id": "B",
+      "acq": "2015-01-15",
+      "pred": "2005-05-01"
+    },
+    {
+      "id": "C",
+      "acq": "2004-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "excluded",
+    "type": "none",
+    "applicable": false,
+    "suspended": false,
+    "excl": [
+      "long_holding_10y_until_2020_06_30"
+    ],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "none",
+    "isSurchargeCase": false,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "excluded",
+      "type": "none",
+      "suspended": false,
+      "excl": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "surcharged",
+      "type": "multi_house_3plus",
+      "suspended": false,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "excluded",
+      "type": "none",
+      "suspended": false,
+      "excl": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sens": []
+    }
+  ]
+}
+=== B-general-2005 ===
+{
+  "label": "B-general-2005",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2003-01-01"
+    },
+    {
+      "id": "B",
+      "acq": "2005-05-01"
+    },
+    {
+      "id": "C",
+      "acq": "2004-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "excluded",
+    "type": "none",
+    "applicable": false,
+    "suspended": false,
+    "excl": [
+      "long_holding_10y_until_2020_06_30"
+    ],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "none",
+    "isSurchargeCase": false,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "excluded",
+      "type": "none",
+      "suspended": false,
+      "excl": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "excluded",
+      "type": "none",
+      "suspended": false,
+      "excl": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "excluded",
+      "type": "none",
+      "suspended": false,
+      "excl": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sens": []
+    }
+  ]
+}
+=== C-swap ===
+{
+  "cleared": [
+    "신규 주택 취득 경위(§155① — 분양권·입주권·재건축)",
+    "거주기간",
+    "양도 주택의 그 밖의 입력",
+    "예상 양도가액"
+  ],
+  "acq": "2024-01-15",
+  "contract": ""
+}
+=== C-swap raw errors ===
+[
+  "contractTotalPrice: 예상 양도가액을 입력하세요.",
+  "residencePeriods: 거주 구간 #1: 입주일을 입력하세요.",
+  "rentalHousingException.phrp154_10Answer: 장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지(과세로 신고했어도 요건을 갖췄다면 「예」 — 사전-2023-법규재산-0393) 「예」 또는 「아니오」로 답하세요."
+]
+=== C-refilled errors ===
+[]
+=== C-swap-judge ===
+{
+  "label": "C-swap-judge",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2024-01-15"
+    },
+    {
+      "id": "B",
+      "acq": "2005-01-01"
+    },
+    {
+      "id": "C",
+      "acq": "2006-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "surcharged",
+    "type": "multi_house_3plus",
+    "applicable": true,
+    "suspended": false,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "surcharged",
+      "type": "multi_house_3plus",
+      "suspended": false,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== C-swap-hintModel ===
+{
+  "label": "C-swap-hintModel",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2010-05-01"
+    },
+    {
+      "id": "B",
+      "acq": "2005-01-01"
+    },
+    {
+      "id": "C",
+      "acq": "2006-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "suspended",
+    "type": "multi_house_3plus",
+    "applicable": false,
+    "suspended": true,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": true
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== D-blockModel ===
+{
+  "label": "D-blockModel",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2024-01-15"
+    },
+    {
+      "id": "B",
+      "acq": "2003-01-01"
+    },
+    {
+      "id": "C",
+      "acq": "2004-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "surcharged",
+    "type": "multi_house_3plus",
+    "applicable": true,
+    "suspended": false,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "surcharged",
+      "type": "multi_house_3plus",
+      "suspended": false,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== D-hintModel ===
+{
+  "label": "D-hintModel",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2010-05-01"
+    },
+    {
+      "id": "B",
+      "acq": "2003-01-01"
+    },
+    {
+      "id": "C",
+      "acq": "2004-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "suspended",
+    "type": "multi_house_3plus",
+    "applicable": false,
+    "suspended": true,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": true
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== D-hintModel+block ===
+{
+  "label": "D-hintModel+block",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2010-05-01"
+    },
+    {
+      "id": "B",
+      "acq": "2003-01-01"
+    },
+    {
+      "id": "C",
+      "acq": "2004-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "suspended",
+    "type": "multi_house_3plus",
+    "applicable": false,
+    "suspended": true,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": true
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== A-origin ===
+{
+  "label": "A-origin",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2005-01-01"
+    },
+    {
+      "id": "B",
+      "acq": "2024-01-15",
+      "pred": "2010-05-01"
+    },
+    {
+      "id": "C",
+      "acq": "2006-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "suspended",
+    "type": "multi_house_3plus",
+    "applicable": false,
+    "suspended": true,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "surcharged",
+      "type": "multi_house_3plus",
+      "suspended": false,
+      "excl": [],
+      "sens": [
+        "S1:이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+      ]
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== A-general-2010 ===
+{
+  "label": "A-general-2010",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2005-01-01"
+    },
+    {
+      "id": "B",
+      "acq": "2010-05-01"
+    },
+    {
+      "id": "C",
+      "acq": "2006-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "suspended",
+    "type": "multi_house_3plus",
+    "applicable": false,
+    "suspended": true,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== B-origin ===
+{
+  "label": "B-origin",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2003-01-01"
+    },
+    {
+      "id": "B",
+      "acq": "2015-01-15",
+      "pred": "2005-05-01"
+    },
+    {
+      "id": "C",
+      "acq": "2004-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "excluded",
+    "type": "none",
+    "applicable": false,
+    "suspended": false,
+    "excl": [
+      "long_holding_10y_until_2020_06_30"
+    ],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "none",
+    "isSurchargeCase": false,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "excluded",
+      "type": "none",
+      "suspended": false,
+      "excl": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "surcharged",
+      "type": "multi_house_3plus",
+      "suspended": false,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "excluded",
+      "type": "none",
+      "suspended": false,
+      "excl": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sens": []
+    }
+  ]
+}
+=== B-general-2005 ===
+{
+  "label": "B-general-2005",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2003-01-01"
+    },
+    {
+      "id": "B",
+      "acq": "2005-05-01"
+    },
+    {
+      "id": "C",
+      "acq": "2004-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "excluded",
+    "type": "none",
+    "applicable": false,
+    "suspended": false,
+    "excl": [
+      "long_holding_10y_until_2020_06_30"
+    ],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "none",
+    "isSurchargeCase": false,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "excluded",
+      "type": "none",
+      "suspended": false,
+      "excl": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "excluded",
+      "type": "none",
+      "suspended": false,
+      "excl": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "excluded",
+      "type": "none",
+      "suspended": false,
+      "excl": [
+        "long_holding_10y_until_2020_06_30"
+      ],
+      "sens": []
+    }
+  ]
+}
+=== C-swap ===
+{
+  "cleared": [
+    "신규 주택 취득 경위(§155① — 분양권·입주권·재건축)",
+    "거주기간",
+    "양도 주택의 그 밖의 입력",
+    "예상 양도가액"
+  ],
+  "acq": "2024-01-15",
+  "contract": ""
+}
+=== C-swap raw errors ===
+[
+  "contractTotalPrice: 예상 양도가액을 입력하세요.",
+  "residencePeriods: 거주 구간 #1: 입주일을 입력하세요.",
+  "rentalHousingException.phrp154_10Answer: 장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지(과세로 신고했어도 요건을 갖췄다면 「예」 — 사전-2023-법규재산-0393) 「예」 또는 「아니오」로 답하세요."
+]
+=== C-refilled errors ===
+[]
+=== C-swap-judge ===
+{
+  "label": "C-swap-judge",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2024-01-15"
+    },
+    {
+      "id": "B",
+      "acq": "2005-01-01"
+    },
+    {
+      "id": "C",
+      "acq": "2006-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "surcharged",
+    "type": "multi_house_3plus",
+    "applicable": true,
+    "suspended": false,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "surcharged",
+      "type": "multi_house_3plus",
+      "suspended": false,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== C-swap-hintModel ===
+{
+  "label": "C-swap-hintModel",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2010-05-01"
+    },
+    {
+      "id": "B",
+      "acq": "2005-01-01"
+    },
+    {
+      "id": "C",
+      "acq": "2006-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "suspended",
+    "type": "multi_house_3plus",
+    "applicable": false,
+    "suspended": true,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": true
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== D-blockModel ===
+{
+  "label": "D-blockModel",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2024-01-15"
+    },
+    {
+      "id": "B",
+      "acq": "2003-01-01"
+    },
+    {
+      "id": "C",
+      "acq": "2004-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "surcharged",
+    "type": "multi_house_3plus",
+    "applicable": true,
+    "suspended": false,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": true,
+    "addonRate": 0.3,
+    "lthdExcluded": true,
+    "suspension": null,
+    "rateSurchargeStatutoryExcluded": false
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "surcharged",
+      "type": "multi_house_3plus",
+      "suspended": false,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== D-hintModel ===
+{
+  "label": "D-hintModel",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2010-05-01"
+    },
+    {
+      "id": "B",
+      "acq": "2003-01-01"
+    },
+    {
+      "id": "C",
+      "acq": "2004-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "suspended",
+    "type": "multi_house_3plus",
+    "applicable": false,
+    "suspended": true,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": true
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}
+=== D-hintModel+block ===
+{
+  "label": "D-hintModel+block",
+  "status": 200,
+  "validationErrors": [],
+  "bodyHouses": [
+    {
+      "id": "selling",
+      "acq": "2010-05-01"
+    },
+    {
+      "id": "B",
+      "acq": "2003-01-01"
+    },
+    {
+      "id": "C",
+      "acq": "2004-01-01"
+    }
+  ],
+  "headline": {
+    "stage": "suspended",
+    "type": "multi_house_3plus",
+    "applicable": false,
+    "suspended": true,
+    "excl": [],
+    "warnings": []
+  },
+  "rateImpact": {
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeCase": true,
+    "isRateSurchargeApplied": false,
+    "addonRate": null,
+    "lthdExcluded": false,
+    "suspension": {
+      "basis": "a"
+    },
+    "rateSurchargeStatutoryExcluded": true
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "basis": "headline",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "B",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    },
+    {
+      "id": "C",
+      "basis": "simplified",
+      "stage": "suspended",
+      "type": "multi_house_3plus",
+      "suspended": true,
+      "excl": [],
+      "sens": []
+    }
+  ]
+}

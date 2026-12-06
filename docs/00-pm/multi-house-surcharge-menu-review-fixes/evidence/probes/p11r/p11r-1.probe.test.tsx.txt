@@ -1,0 +1,139 @@
+/**
+ * probe p11r-1 — P-11 검토 반영 실측. (워크트리 경로: __tests__/zz-mhsr-plan-probe/p11r-1.probe.test.tsx, 실행 후 삭제)
+ * 실행: cd <review-worktree> && npx vitest run __tests__/zz-mhsr-plan-probe/p11r-1.probe.test.tsx --maxWorkers=1
+ *  A (P-11-L08 · V-5) 위기 취득 × 유예 창: 계산기 엔진 full path의 장특·세액과 계산기 카드 문구
+ *  B (P-11-L01) 명부 행 전용면적 미입력 → 12호 가목 성립 여부, 면적 61㎡(가목 면적 불충족 — 고친 뒤와 같은 결론) 대조
+ *  C (P-11-S01) 양도 주택 1호 저가 × not_regulated / one_house_or_less 의 ②③ basis
+ *  D (P-11-S08) 강남(4개월 지역) 나목 유예 기한
+ *  E (P-11-L06·S02) 현재 방출 basis 전건이 isLegalCitation && articleKeys>0 인지(① 제외/포함)
+ */
+import { describe, it } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { buildSurchargeNarrative } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { isLegalCitation, articleKeys } from "@/lib/legal-verification/coverage";
+import { parseLawRef } from "@/lib/utils/law-url";
+import { MultiHouseSurchargeDetailCard } from "@/components/calc/MultiHouseSurchargeDetailCard";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const GANGNAM = "1168010100", SEOCHO = "1165010100", GWACHEON = "4129010100", POSEUNG = "4122025621", MAPO = "1144010100";
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function input(td: string, houses: object[], over: Record<string, unknown> = {}): TransferTaxInput {
+  return baseTransferInput({
+    transferDate: new Date(td), acquisitionDate: new Date("2015-01-01"), isOneHousehold: true, isRegulatedArea: true,
+    householdHousingCount: houses.length, residencePeriodMonths: 0, houses: houses as never, sellingHouseId: "selling", ...over,
+  } as never);
+}
+function narrate(i: TransferTaxInput) {
+  const rates = parseRatesFromMap(loadFallbackTransferRates(i.transferDate));
+  const hce = resolveHceGeneralHouseAcquisitionDate(i);
+  const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, hce)!;
+  return { headline, n: buildSurchargeNarrative(i, rates, headline, hce)! };
+}
+const right = (id: string) => ({ id, type: "redevelopment_right", acquisitionDate: new Date("2020-01-01"), region: "capital", regionCriteria: "REGION", rightValue: 500_000_000, regionCode: "4121010100" });
+const sell = (over = {}) => house("selling", POSEUNG, { region: "capital", regionCriteria: "VALUE", officialPrice: 200_000_000, ...over });
+const out: string[] = [];
+const dumpN = (label: string, r: ReturnType<typeof narrate>) => {
+  out.push(`## ${label} stage=${r.n.stage} type=${r.headline.surchargeType} eff=${r.headline.effectiveHouseCount} suspended=${r.headline.isSurchargeSuspended} deadline=${r.headline.surchargeSuspensionDeadline?.toISOString().slice(0, 10)}`);
+  for (const s of r.n.steps) out.push(`  [${s.id}] verdict=${s.verdict} basis=${JSON.stringify(s.basis)}\n     S=${JSON.stringify(s.sentences)}\n     N=${JSON.stringify(s.houseNotes)}`);
+  out.push(`  checks=${JSON.stringify(r.n.checks)}`);
+  out.push(`  warnings=${JSON.stringify(r.headline.warnings)}`);
+};
+const tax = (label: string, i: TransferTaxInput) => {
+  const r = calculateTransferTax(i, loadFallbackTransferRates(i.transferDate));
+  out.push(
+    `## TAX ${label}: surchargeType=${r.surchargeType} isSurchargeSuspended=${r.isSurchargeSuspended} rateSurchargeStatutoryExcluded=${(r as { rateSurchargeStatutoryExcluded?: boolean }).rateSurchargeStatutoryExcluded} ` +
+      `lthd=${r.longTermHoldingDeduction} lthdExclusionReason=${r.lthdExclusionReason} determinedTax=${r.determinedTax} totalTax=${r.totalTax} ` +
+      `detail.eff=${r.multiHouseSurchargeDetail?.effectiveHouseCount} detail.excluded=${JSON.stringify(r.multiHouseSurchargeDetail?.excludedHouses?.map((e) => e.reason))} detail.warnings=${JSON.stringify(r.multiHouseSurchargeDetail?.warnings)}`,
+  );
+  return r;
+};
+
+describe("p11r-1", () => {
+  it("run", () => {
+    // ── A: 위기 취득 × 유예 창 (계산기 엔진 full path + 카드 문구)
+    out.push("### A 위기 취득(2010-06-01 취득 강남 양도 + 서초)");
+    for (const td of ["2021-06-01", "2024-03-01", "2026-06-01"]) {
+      const i = input(td, [house("selling", GANGNAM, { acquisitionDate: new Date("2010-06-01") }), house("h2", SEOCHO)], { acquisitionDate: new Date("2010-06-01"), acquisitionPrice: 300_000_000, transferPrice: 1_500_000_000 });
+      const r = tax(`A ${td}`, i);
+      if (r.multiHouseSurchargeDetail) {
+        const { container } = render(<MultiHouseSurchargeDetailCard detail={r.multiHouseSurchargeDetail} />);
+        const blue = [...container.querySelectorAll("div")].find((d) => d.className.includes("bg-blue-50"));
+        out.push(`   card crisis box: ${blue ? JSON.stringify(blue.textContent) : "(없음)"}`);
+        cleanup();
+      }
+    }
+
+    // ── B: 명부 행 전용면적 미입력 × 12호 가목
+    out.push("### B 강남 양도 + 서초 소형 신축 행(2024-03-01 취득·준공, 비아파트, 5억)");
+    const small = (area?: number) => house("h2", SEOCHO, { acquisitionDate: new Date("2024-03-01"), completionDate: new Date("2024-03-01"), isApartment: false, acquisitionPrice: 500_000_000, ...(area === undefined ? {} : { exclusiveArea: area }) });
+    for (const td of ["2025-06-01", "2026-06-01"]) {
+      for (const area of [undefined, 59, 61]) {
+        const i = input(td, [house("selling", GANGNAM), small(area)], { transferPrice: 1_500_000_000 });
+        dumpN(`B ${td} 면적=${area ?? "미입력"}`, narrate(i));
+        tax(`B ${td} 면적=${area ?? "미입력"}`, i);
+      }
+    }
+
+    // ── C: 양도 주택 1호 저가 × not_regulated / one_house_or_less
+    out.push("### C 1호 저가 양도 주택의 ②③ basis (Step 3·4 반환)");
+    dumpN("C SL-10 평택 2주택 2025-06-01", narrate(input("2025-06-01", [sell(), house("h2", GANGNAM), house("h3", GWACHEON)])));
+    dumpN("C SL-11 포승 + 강남 1 2021-06-01", narrate(input("2021-06-01", [sell(), house("h2", GANGNAM)])));
+    dumpN("C SL-11b 포승 + 강남 1 2025-06-01", narrate(input("2025-06-01", [sell(), house("h2", GANGNAM)])));
+    dumpN("C SL-11c 포승 + 입주권 1 2021-06-01", narrate(input("2021-06-01", [sell()], { presaleRights: [right("r1")] })));
+    dumpN("C SL-11d 포승 단독 2021-06-01", narrate(input("2021-06-01", [sell()])));
+
+    // ── D: 강남(4개월 지역) 나목
+    out.push("### D 강남 2주택 나목(허가 신청 2026-05-01·허가·계약금)");
+    const na = (contract: string) => ({ contractDate: new Date(contract), isLandPermitTarget: true, permitApplicationDate: new Date("2026-05-01"), permitGranted: true, depositReceiptConfirmed: true });
+    const g2 = [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: new Date("2010-01-01") })];
+    dumpN("D NP-7 계약 06-01 양도 08-01", narrate(input("2026-08-01", g2, { gracePeriod: na("2026-06-01") })));
+    dumpN("D NP-7b 계약 06-01 양도 09-20", narrate(input("2026-09-20", g2, { gracePeriod: na("2026-06-01") })));
+    dumpN("D 대조 마포 계약 06-01 양도 08-01", narrate(input("2026-08-01", [house("selling", MAPO), house("h2", MAPO, { acquisitionDate: new Date("2010-01-01") })], { gracePeriod: na("2026-06-01") })));
+
+    // ── E: basis 전건 술어
+    out.push("### E basis 술어 (parseLawRef / isLegalCitation / articleKeys)");
+    const samples: Array<[string, TransferTaxInput]> = [
+      ["강남·서초 2021", input("2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO)])],
+      ["강남·서초 2024 유예", input("2024-06-01", [house("selling", GANGNAM), house("h2", SEOCHO)])],
+      ["위기 2021", input("2021-06-01", [house("selling", GANGNAM, { acquisitionDate: new Date("2010-06-01") }), house("h2", SEOCHO)], { acquisitionDate: new Date("2010-06-01") })],
+      ["위기 2024-03-01", input("2024-03-01", [house("selling", GANGNAM, { acquisitionDate: new Date("2010-06-01") }), house("h2", SEOCHO)], { acquisitionDate: new Date("2010-06-01") })],
+      ["위기 2026-06-01", input("2026-06-01", [house("selling", GANGNAM, { acquisitionDate: new Date("2010-06-01") }), house("h2", SEOCHO)], { acquisitionDate: new Date("2010-06-01") })],
+      ["SL 2주택 2021", input("2021-06-01", [sell(), house("h2", GANGNAM), house("h3", GWACHEON)])],
+      ["SL 1+1 2021", input("2021-06-01", [sell(), house("h2", GANGNAM)], { presaleRights: [right("r1")] })],
+      ["SL 합3 2021", input("2021-06-01", [sell(), house("h2", GANGNAM), house("h3", GWACHEON)], { presaleRights: [right("r1")] })],
+      ["강릉 2021", input("2021-06-01", [house("selling", "5115010100"), house("h2", GANGNAM)])],
+      ["아산 2021", input("2021-06-01", [house("selling", "4420010100"), house("h2", GANGNAM)])],
+    ];
+    let total = 0;
+    const bad: string[] = [];
+    for (const [label, i] of samples) {
+      for (const s of narrate(i).n.steps) {
+        for (const b of s.basis) {
+          total++;
+          const ok1 = parseLawRef(b) !== null;
+          const ok2 = isLegalCitation(b);
+          const ok3 = articleKeys(b).length > 0;
+          if (!(ok1 && ok2 && ok3)) bad.push(`${label} [${s.id}] ${JSON.stringify(b)} parseLawRef=${ok1} isLegalCitation=${ok2} articleKeys=${ok3}`);
+        }
+      }
+    }
+    out.push(`   total basis=${total}`);
+    for (const b of bad) out.push(`   ✗ ${b}`);
+    // 부칙 문자열을 basis에 넣었다고 가정한 술어 값
+    for (const b of ["소득세법 부칙(2008.12.26.) 제14조①(2010.12.27. 개정)", "기획재정부 재산세제과-1422"]) {
+      out.push(`   가정 ${JSON.stringify(b)}: parseLawRef=${parseLawRef(b) !== null} isLegalCitation=${isLegalCitation(b)} articleKeys=${articleKeys(b).length}`);
+    }
+
+    const fs = require("node:fs");
+    fs.writeFileSync("evidence/probes/p11r/p11r-1.observed.txt", out.join("\n"));
+  });
+});

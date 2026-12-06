@@ -1,0 +1,20 @@
+GATES 2026-08-01 {"derivedHouseCount":"2","sellingHouseExclusionVisible":true,"sellingHouseTwoHouseExclusionVisible":true,"sellingHouseLongTermRentalVisible":true,"gracePeriodInScope":true,"preDesignationContractInScopeOf":true,"M1_sellingTransferStdPriceRequired_forComparison":false}
+FE8 baseline errors 2026-08-01 []
+FE8 toggle-on-blank errors 2026-08-01 [["sellingHouseExclusion.freeProvisionYears","양도 주택 사원용 주택: 무상 제공 기간(년)을 입력하세요."],["gracePeriod.contractDate","중과 한시 유예: 매매계약 체결일을 입력하세요."]]
+FE8 filled errors 2026-08-01 []
+BODY0 selling row 2026-08-01 {"id":"selling","region":"capital","regionCode":"1168010100","acquisitionDate":"2015-01-01","officialPrice":500000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false} gracePeriod undefined
+BODY2 selling row 2026-08-01 {"id":"selling","region":"capital","regionCode":"1168010100","acquisitionDate":"2015-01-01","officialPrice":500000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isEmployeeHousing":true,"freeProvisionYears":12,"isCulturalHeritage":true} gracePeriod {"contractDate":"2026-04-01","isLandPermitTarget":false,"depositReceiptConfirmed":true}
+STATUS 2026-08-01 200 200
+RESP scope 2026-08-01 {"supported":false,"reason":"non_housing_sale"} identical(except judgmentBaseDate) true
+ROWS 2026-08-01 [["gnm","multi_house_3plus"],["sc","multi_house_3plus"]]
+GATES 2021-06-01 {"derivedHouseCount":"2","sellingHouseExclusionVisible":true,"sellingHouseTwoHouseExclusionVisible":true,"sellingHouseLongTermRentalVisible":true,"gracePeriodInScope":true,"preDesignationContractInScopeOf":true,"M1_sellingTransferStdPriceRequired_forComparison":false}
+FE8 baseline errors 2021-06-01 []
+FE8 toggle-on-blank errors 2021-06-01 [["sellingHouseExclusion.freeProvisionYears","양도 주택 사원용 주택: 무상 제공 기간(년)을 입력하세요."],["gracePeriod.contractDate","중과 한시 유예: 매매계약 체결일을 입력하세요."]]
+FE8 filled errors 2021-06-01 []
+BODY0 selling row 2021-06-01 {"id":"selling","region":"capital","regionCode":"1168010100","acquisitionDate":"2015-01-01","officialPrice":500000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false} gracePeriod undefined
+BODY2 selling row 2021-06-01 {"id":"selling","region":"capital","regionCode":"1168010100","acquisitionDate":"2015-01-01","officialPrice":500000000,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isEmployeeHousing":true,"freeProvisionYears":12,"isCulturalHeritage":true} gracePeriod {"contractDate":"2026-04-01","isLandPermitTarget":false,"depositReceiptConfirmed":true}
+STATUS 2021-06-01 200 200
+RESP scope 2021-06-01 {"supported":false,"reason":"non_housing_sale"} identical(except judgmentBaseDate) true
+ROWS 2021-06-01 [["gnm","multi_house_3plus"],["sc","multi_house_3plus"]]
+ Test Files  1 passed (1)
+      Tests  2 passed (2)

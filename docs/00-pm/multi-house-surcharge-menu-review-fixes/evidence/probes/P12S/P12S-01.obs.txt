@@ -1,0 +1,7 @@
+{"label":"SN-6 OFF 2주택 2021-06-01","mode":"module","type":"multi_house_2","stage":"surcharged","eff":2,"rights":0,"excl":[],"rows":["selling:multi_house_2:[]","h2:multi_house_2:[S2]"]}
+{"label":"SN-6 ON 2주택 2021-06-01","mode":"module","type":"multi_house_2","stage":"surcharged","eff":2,"rights":0,"excl":[],"rows":["selling:multi_house_2:[]","h2:multi_house_2:[S2]"]}
+{"label":"SN-6 OFF 2주택 2021-06-01","mode":"perDate","type":"multi_house_2","stage":"surcharged","eff":2,"rights":0,"excl":[],"rows":["selling:multi_house_2:[]","h2:multi_house_2:[S2]"]}
+{"label":"SN-6 ON 2주택 2021-06-01","mode":"perDate","type":"multi_house_2","stage":"surcharged","eff":2,"rights":0,"excl":[],"rows":["selling:multi_house_2:[]","h2:multi_house_2:[S2]"]}
+{"label":"RB-1 OFF 주택1+입주권1 2021-06-01(2023.2.28. 전)","mode":"perDate","type":"multi_house_2","stage":"surcharged","eff":2,"rights":1,"excl":[],"rows":["selling:multi_house_2:[]"]}
+{"label":"RB-2 OFF 주택2+입주권1 2020-06-01(2021.1.1. 전)","mode":"perDate","type":"multi_house_3plus","stage":"surcharged","eff":3,"rights":1,"excl":[],"rows":["selling:multi_house_3plus:[]","h2:multi_house_3plus:[]"]}
+{"label":"RB-3 OFF 주택2+입주권1 2021-06-01(2021.1.1. 뒤)","mode":"perDate","type":"multi_house_3plus","stage":"surcharged","eff":3,"rights":1,"excl":[],"rows":["selling:multi_house_3plus:[]","h2:multi_house_3plus:[S1]"]}

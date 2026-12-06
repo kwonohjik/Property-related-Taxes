@@ -1,0 +1,115 @@
+/**
+ * probe vA-D02-01 — 동거봉양 합가 2주택 · 2023.2.28. 전 양도 · 직계존속 연령 갈래별 중과 판정 관측.
+ * 폼 → ④ buildMultiHouseSurchargeApiBody → route POST(⑫⑭) → 응답. ⑧ validateAllSurchargeSteps 오류도 함께 본다.
+ */
+import { describe, it, vi } from "vitest";
+// 수정 흉내 — 2023.2.28. 전 양도 · 동거봉양 합가 의제 · 요양급여 갈래면 구 5호 배제를 세우지 않는다(나머지 배제 판정은 그대로 진행).
+vi.mock("@/lib/tax-engine/multi-house-surcharge-deemed-exclusion", async (orig) => {
+  const m = (await orig()) as typeof import("@/lib/tax-engine/multi-house-surcharge-deemed-exclusion");
+  return {
+    ...m,
+    resolveDeemedSurchargeExclusion: (...args: Parameters<typeof m.resolveDeemedSurchargeExclusion>) => {
+      const input = args[0];
+      const d = input.deemedOneHouseBy155;
+      if (
+        (d === "parental_care_merge" || d === "parental_care_merge_overlap") &&
+        input.transferDate < new Date("2023-02-28T00:00:00Z") &&
+        input.parentalCareMerge?.parentAge === "care_benefit"
+      ) {
+        return undefined;
+      }
+      return m.resolveDeemedSurchargeExclusion(...args);
+    },
+  };
+});
+import fs from "fs";
+const OUT = "evidence/probes/vA-D02/vA-D02-02.json.txt";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function mk(transferDate: string, parentAge: string, price: string, sellingAcq = "2015-01-01"): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate,
+      contractTotalPrice: price,
+      isOneHousehold: true,
+      parentalCareMergeDate: "2019-06-01",
+      isFirstTransferredInMerge: true,
+      parentalCareParentAge: parentAge,
+      asset: { assetKind: "housing", acquisitionDate: sellingAcq, regionCode: GANGNAM, standardPriceAtTransfer: "900000000" },
+      houses: [
+        { id: "parent", region: "capital", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" },
+      ],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function run(label: string, f: OneHouseJudgmentFormData, simulate = false) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const req = simulate ? { ...body, simulation: { acquisitionPrice: 500_000_000, expenses: 0 } } : body;
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(req),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json.data;
+  const h = d?.headline;
+  const j = d?.exemption?.judgment ?? d?.exemption?.data?.judgment;
+  const sim = d?.simulation;
+  fs.appendFileSync(OUT,
+    JSON.stringify(
+      {
+        label,
+        status: res.status,
+        validationErrors: errs,
+        bodyParentAge: (body.property as { parentalCareMerge?: unknown }).parentalCareMerge,
+        scope: d?.scope,
+        exemption: j ? { isExempt: j.isExempt, isPartialExempt: j.isPartialExempt, applied: (j.appliedExceptions ?? []).map((x: { id: string }) => x.id) } : null,
+        headline: h
+          ? {
+              surchargeType: h.result.surchargeType,
+              effectiveHouseCount: h.result.effectiveHouseCount,
+              surchargeApplicable: h.result.surchargeApplicable,
+              isSuspended: h.result.isSurchargeSuspended,
+              exclusionReasons: h.result.exclusionReasons,
+              decisionStage: h.decisionStage,
+              application: h.application,
+              narrative: h.narrative,
+            }
+          : null,
+        rateImpact: d?.rateImpact,
+        simulation: sim
+          ? sim.status === "computed"
+            ? { with: sim.withSurcharge, without: sim.withoutSurcharge, difference: sim.difference }
+            : sim
+          : undefined,
+        error: json.error,
+      },
+      null,
+      1,
+    ) + "\n",
+  );
+}
+
+describe("vA-D02-02 (수정 흉내)", () => {
+  it("P1 over_60 · 2021-06-01", async () => run("P1 over_60 2021-06-01", mk("2021-06-01", "over_60", "1500000000"), true));
+  it("P2 care_benefit · 2021-06-01", async () => run("P2 care_benefit 2021-06-01", mk("2021-06-01", "care_benefit", "1500000000"), true));
+  it("P5 care_benefit · 2023-02-28", async () => run("P5 care_benefit 2023-02-28", mk("2023-02-28", "care_benefit", "1500000000")));
+  it("P7 care_benefit · 2023-02-27 보유 2년 미만(취득 2019-05-01, 양도 2021-03-01)", async () =>
+    run("P7 care_benefit 2021-03-01 acq 2019-05-01", mk("2021-03-01", "care_benefit", "1500000000", "2019-05-01"), true));
+});

@@ -1,0 +1,7 @@
+popDeclineRowCandidate(강화 2026-03-01) true
+surcharge flags {"hideGracePeriod":false,"hideSellingHouseExclusion":false,"hideSpouseOwned":false,"judgmentMenu":true,"hideSurchargeInputs":false,"taxIncentiveRentalEnabled":true,"householdGiftEnabled":true}
+houseEntrySpecialExclusionVisible(surcharge) true
+popDeclineRowCandidate(강화 2027-03-01 — §71의2 창 밖) false
+R1 {"count":3,"type":"multi_house_3plus","applicable":true,"stage":"surcharged","warnings":[],"ghPayload":{"officialPrice":410000000,"acquisitionOfficialPrice":390000000},"ghRow":"not_regulated"}
+R2 {"count":2,"type":"multi_house_2","applicable":true,"stage":"surcharged","warnings":[],"ghPayload":{"officialPrice":390000000,"acquisitionOfficialPrice":410000000},"ghRow":"not_regulated"}
+R3 {"count":2,"type":"multi_house_2","applicable":true,"stage":"surcharged","warnings":[],"ghPayload":{"officialPrice":390000000},"ghRow":"not_regulated"}

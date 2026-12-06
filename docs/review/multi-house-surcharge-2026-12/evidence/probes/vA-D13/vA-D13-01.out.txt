@@ -1,0 +1,198 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [A] 메뉴 — 첫 지분 취득일 2015-01-01 (공동명의 토글 off)
+[A] share= false ⑧ errors: []
+
+stdout | __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [A] 메뉴 — 첫 지분 취득일 2015-01-01 (공동명의 토글 off)
+[A] share= false status: 200 {
+ "scope": {
+  "supported": true
+ },
+ "decisionStage": "suspended",
+ "surchargeType": "multi_house_3plus",
+ "isSurchargeSuspended": true,
+ "effectiveHouseCount": 3,
+ "exclusionReasons": [],
+ "warnings": [],
+ "notices": [],
+ "application": {
+  "isSurchargeCase": true,
+  "isSuspended": true,
+  "isSurchargeApplied": false,
+  "isRateSurchargeApplied": false,
+  "effectiveSurchargeType": "multi_house_3plus",
+  "effectiveHouseCount": 3,
+  "surchargeTypeKey": "multi_house_3plus"
+ },
+ "rateImpact": {
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": {
+   "basis": "a"
+  },
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "sellingRow": "multi_house_3plus"
+}
+[A] share= false 응답 내 '지분' 출현 수: 0 '나눠' 출현: 0
+
+stdout | __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [A] 메뉴 — 첫 지분 취득일 2015-01-01 (공동명의 토글 on 50%)
+[A] share= true ⑧ errors: []
+
+stdout | __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [A] 메뉴 — 첫 지분 취득일 2015-01-01 (공동명의 토글 on 50%)
+[A] share= true status: 200 {
+ "scope": {
+  "supported": true
+ },
+ "decisionStage": "suspended",
+ "surchargeType": "multi_house_3plus",
+ "isSurchargeSuspended": true,
+ "effectiveHouseCount": 3,
+ "exclusionReasons": [],
+ "warnings": [],
+ "notices": [],
+ "application": {
+  "isSurchargeCase": true,
+  "isSuspended": true,
+  "isSurchargeApplied": false,
+  "isRateSurchargeApplied": false,
+  "effectiveSurchargeType": "multi_house_3plus",
+  "effectiveHouseCount": 3,
+  "surchargeTypeKey": "multi_house_3plus"
+ },
+ "rateImpact": {
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": {
+   "basis": "a"
+  },
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "sellingRow": "multi_house_3plus"
+}
+[A] share= true 응답 내 '지분' 출현 수: 0 '나눠' 출현: 0
+
+stdout | __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [B] 대조 — 주택 전체를 2024-01-15에 취득했다고 넣으면
+[B] status: 200 {
+ "scope": {
+  "supported": true
+ },
+ "decisionStage": "surcharged",
+ "surchargeType": "multi_house_3plus",
+ "isSurchargeSuspended": false,
+ "effectiveHouseCount": 3,
+ "exclusionReasons": [],
+ "warnings": [],
+ "notices": [],
+ "application": {
+  "isSurchargeCase": true,
+  "isSuspended": false,
+  "isSurchargeApplied": true,
+  "isRateSurchargeApplied": true,
+  "effectiveSurchargeType": "multi_house_3plus",
+  "effectiveHouseCount": 3,
+  "surchargeTypeKey": "multi_house_3plus"
+ },
+ "rateImpact": {
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.3,
+  "lthdExcluded": true,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "sellingRow": "multi_house_3plus"
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [C] ⑫ — 양도 행에 shareAcquisitionDate를 실어 보내면 propertySchema가 strip하는가
+[C] parsed selling row keys has shareAcquisitionDate: false keys: id,region,regionCode,inDesignatedDistrict,acquisitionDate,officialPrice,isInherited,nonHeirBequest,isLongTermRental,isApartment,isOfficetel,isUnsoldHousing,inheritedDate,decedentSameHouseholdAtInheritance,parentalCareMergeInheritedHouse,isRankingDisqualifiedInheritedHouse,acquisitionOfficialPrice,isUnavoidableReason,unavoidableResidenceYears,unavoidableReasonResolvedDate,isLitigationHousing,litigationAcquisitionDate,isMortgageExecution,isEmployeeHousing,freeProvisionYears,isTaxSpecialExemption,isCulturalHeritage,isDayCareCenter,dayCareOperationYears
+
+stdout | __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [D] 엔진 — 같은 엔진 입력 양도 행에 shareAcquisitionDate=2024-01-15 주입 (축 B 경로가 싣는 사실)
+[D-base]  {
+ "scope": {
+  "supported": true
+ },
+ "decisionStage": "suspended",
+ "surchargeType": "multi_house_3plus",
+ "isSurchargeSuspended": true,
+ "effectiveHouseCount": 3,
+ "exclusionReasons": [],
+ "warnings": [],
+ "notices": [],
+ "application": {
+  "isSurchargeCase": true,
+  "isSuspended": true,
+  "isSurchargeApplied": false,
+  "isRateSurchargeApplied": false,
+  "effectiveSurchargeType": "multi_house_3plus",
+  "effectiveHouseCount": 3,
+  "surchargeTypeKey": "multi_house_3plus"
+ },
+ "rateImpact": {
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": {
+   "basis": "a"
+  },
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "sellingRow": "multi_house_3plus"
+}
+[D-late]  {
+ "scope": {
+  "supported": true
+ },
+ "decisionStage": "surcharged",
+ "surchargeType": "multi_house_3plus",
+ "isSurchargeSuspended": false,
+ "effectiveHouseCount": 3,
+ "exclusionReasons": [],
+ "warnings": [],
+ "notices": [],
+ "application": {
+  "isSurchargeCase": true,
+  "isSuspended": false,
+  "isSurchargeApplied": true,
+  "isRateSurchargeApplied": true,
+  "effectiveSurchargeType": "multi_house_3plus",
+  "effectiveHouseCount": 3,
+  "surchargeTypeKey": "multi_house_3plus"
+ },
+ "rateImpact": {
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.3,
+  "lthdExcluded": true,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "sellingRow": "multi_house_3plus"
+}
+[D-calc] base: multi_house_3plus true late: multi_house_3plus false
+[D-boundary] late share 2023-03-03 → suspended true
+[D-boundary] late share 2023-03-04 → suspended true
+[D-boundary] late share 2023-03-05 → suspended true
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [A] 메뉴 — 첫 지분 취득일 2015-01-01 (공동명의 토글 off) 37ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [A] 메뉴 — 첫 지분 취득일 2015-01-01 (공동명의 토글 on 50%) 4ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [B] 대조 — 주택 전체를 2024-01-15에 취득했다고 넣으면 3ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [C] ⑫ — 양도 행에 shareAcquisitionDate를 실어 보내면 propertySchema가 strip하는가 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-D13-01.probe.test.ts > vA-D13-01 > [D] 엔진 — 같은 엔진 입력 양도 행에 shareAcquisitionDate=2024-01-15 주입 (축 B 경로가 싣는 사실) 25ms
+
+ Test Files  1 passed (1)
+      Tests  5 passed (5)
+   Start at  17:23:37
+   Duration  4.14s (transform 2.75s, setup 0ms, import 3.96s, tests 71ms, environment 0ms)
+

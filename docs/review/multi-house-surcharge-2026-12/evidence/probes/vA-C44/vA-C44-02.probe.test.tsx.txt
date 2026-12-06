@@ -1,0 +1,39 @@
+/**
+ * vA-C44 probe 2 — 화면 도달성: 「취득 당시 기준시가」 칸에 "0"을 치면 store에 "0"이 남는가(양도 주택·명부 행 위젯)
+ */
+import { describe, it } from "vitest";
+import { render, fireEvent, screen, cleanup } from "@testing-library/react";
+import { SellingHouseTwoHouseExclusionSection } from "@/components/calc/transfer/SellingHouseTwoHouseExclusionSection";
+import { HouseEntrySpecialExclusionSection } from "@/components/calc/transfer/HouseEntrySpecialExclusionSection";
+
+describe("vA-C44 DOM", () => {
+  it("selling widget: type 0", () => {
+    const calls: unknown[] = [];
+    render(
+      <SellingHouseTwoHouseExclusionSection
+        value={{ isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true }}
+        onChange={(v) => calls.push(v)}
+      />,
+    );
+    const input = screen.getByLabelText("취득 당시 기준시가") as HTMLInputElement;
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "0" } });
+    console.log("DOM selling onChange " + JSON.stringify(calls));
+    cleanup();
+  });
+  it("row widget: type 0", () => {
+    const calls: unknown[] = [];
+    render(
+      <HouseEntrySpecialExclusionSection
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        house={{ id: "h1", isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true } as any}
+        onUpdate={(p) => calls.push(p)}
+      />,
+    );
+    const inputs = screen.getAllByLabelText("취득 당시 기준시가") as HTMLInputElement[];
+    fireEvent.focus(inputs[0]);
+    fireEvent.change(inputs[0], { target: { value: "0" } });
+    console.log("DOM row onUpdate count=" + inputs.length + " " + JSON.stringify(calls));
+    cleanup();
+  });
+});

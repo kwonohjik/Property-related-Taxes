@@ -1,0 +1,15 @@
+[mut-config] MUT=m00 aliases=/^(?:\.\/|@\/lib\/tax-engine\/)multi-house-surcharge-narrative-steps$/ | /^(?:\.\/|@\/app\/api\/calc\/multi-house-surcharge-judgment\/)surcharge-judgment-payload$/ | @
+(node:30554) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:30555) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+Not implemented: Window's scrollTo() method
+(node:30570) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:30571) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:30574) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+JSON report written to evidence/probes/vA-C66/run-m00.json

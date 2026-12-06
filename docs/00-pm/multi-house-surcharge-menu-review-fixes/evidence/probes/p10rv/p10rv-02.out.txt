@@ -1,0 +1,9 @@
+OFFLEAK 6호 혼인 2019-03-01 · 행 2016 | isOneHousehold=true | base=surcharged | 반사실=excluded
+OFFLEAK 6호 혼인 2019-03-01 · 행 2016 | isOneHousehold=false | base=surcharged | 반사실=excluded
+OFFLEAK 5호 동거봉양 2017-01-01 over_60 | isOneHousehold=true | base=surcharged | 반사실=excluded
+OFFLEAK 5호 동거봉양 2017-01-01 over_60 | isOneHousehold=false | base=surcharged | 반사실=excluded
+OFFLEAK 13호 양도 강남 상속 + 행 서초 2005 | isOneHousehold=true | base=surcharged | 반사실=excluded
+OFFLEAK 13호 양도 강남 상속 + 행 서초 2005 | isOneHousehold=false | base=surcharged | 반사실=excluded
+ ✓ |node| __tests__/zz-mhsr-plan-probe/p10rv-02.probe.test.ts > OFF 구 호 반사실 8ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)

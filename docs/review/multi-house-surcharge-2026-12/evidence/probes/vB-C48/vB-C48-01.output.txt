@@ -1,0 +1,35 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vB-C48-01.probe.test.ts > P1 양도 주택 가액기준 기준시가 비움
+P1 selling row sent: {"id":"selling","region":"non_capital","regionCode":"4420010100","acquisitionDate":"2015-01-01","officialPrice":0,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+
+stdout | __tests__/zz-mhsr-probe/vB-C48-01.probe.test.ts > P1 양도 주택 가액기준 기준시가 비움
+P1 status 200 count 3 excluded [] isSurcharge undefined surchargeType none
+P1 warnings []
+
+stdout | __tests__/zz-mhsr-probe/vB-C48-01.probe.test.ts > P2 명부 행 가액기준 기준시가 비움
+P2 h1 row sent: {"id":"h1","region":"capital","regionCode":"4420010100","acquisitionDate":"2010-01-01","officialPrice":0,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"isUnsoldNewHouse":false,"isSpouseOwned":false}
+
+stdout | __tests__/zz-mhsr-probe/vB-C48-01.probe.test.ts > P2 명부 행 가액기준 기준시가 비움
+P2 status 200 count 3 excluded []
+P2 warnings ["다른 보유 주택 1채의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(3억원 이하 — 소득세법 시행령 §167의3①1호) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다"]
+
+stdout | __tests__/zz-mhsr-probe/vB-C48-01.probe.test.ts > P3 공고 전 매매계약 사실 전송(중과 본문 vs 1주택 본문)
+P3 surcharge selling row: {"id":"selling","region":"capital","regionCode":"1168010100","acquisitionDate":"2015-01-01","officialPrice":0,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false,"contractDate":"2016-01-01","saleDepositReceived":true}
+P3 one_house selling row: {"id":"selling","region":"capital","regionCode":"1168010100","acquisitionDate":"2015-01-01","officialPrice":0,"isInherited":false,"isLongTermRental":false,"isApartment":false,"isOfficetel":false,"isUnsoldHousing":false}
+
+stdout | __tests__/zz-mhsr-probe/vB-C48-01.probe.test.ts > P4 메뉴 플래그
+P4 surcharge flags {"hideGracePeriod":false,"hideSellingHouseExclusion":false,"hideSpouseOwned":false,"judgmentMenu":true,"hideSurchargeInputs":false,"taxIncentiveRentalEnabled":true,"householdGiftEnabled":true}
+P4 one_house flags {"hideGracePeriod":true,"hideSellingHouseExclusion":true,"hideSpouseOwned":true,"judgmentMenu":true,"hideSurchargeInputs":true,"taxIncentiveRentalEnabled":false,"householdGiftEnabled":true}
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vB-C48-01.probe.test.ts > P1 양도 주택 가액기준 기준시가 비움 33ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vB-C48-01.probe.test.ts > P2 명부 행 가액기준 기준시가 비움 3ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vB-C48-01.probe.test.ts > P3 공고 전 매매계약 사실 전송(중과 본문 vs 1주택 본문) 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vB-C48-01.probe.test.ts > P4 메뉴 플래그 0ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  16:09:36
+   Duration  3.92s (transform 2.63s, setup 0ms, import 3.77s, tests 37ms, environment 0ms)
+

@@ -1,0 +1,104 @@
+=== 현행 마크업(span aria-label, role 없음) · chromium 149.0.7827.55
+--- ariaSnapshot(table)
+- table:
+  - rowgroup:
+    - row "주택 ① 판정기준 ② 기준시가 ③ 주택 수 산입 ④ 조정대상지역 ⑤ 양도한다면":
+      - columnheader "주택"
+      - columnheader "① 판정기준"
+      - columnheader "② 기준시가"
+      - columnheader "③ 주택 수 산입"
+      - columnheader "④ 조정대상지역"
+      - columnheader "⑤ 양도한다면"
+  - rowgroup:
+    - row "양도 예정 주택 지역기준 (서울특별시) 900,000,000 산입 조정대상지역 3주택 이상 중과":
+      - cell "양도 예정 주택"
+      - cell "지역기준 (서울특별시)"
+      - cell "900,000,000"
+      - cell "산입": ○
+      - cell "조정대상지역": ○
+      - cell "3주택 이상 중과"
+    - row "보유 주택 1 (2010-01-01 취득) 지역기준 (서울특별시) 500,000,000 산입 조정대상지역 3주택 이상 중과 (간이)":
+      - cell "보유 주택 1 (2010-01-01 취득)"
+      - cell "지역기준 (서울특별시)"
+      - cell "500,000,000"
+      - cell "산입": ○
+      - cell "조정대상지역": ○
+      - cell "3주택 이상 중과 (간이)"
+    - row "보유 주택 2 (2010-01-01 취득) 가액기준 (수도권·광역시·특별자치시 밖 지역) 200,000,000 불산입 지방 공시가 3억 이하 조정대상지역 아님 중과 없음 (간이)":
+      - cell "보유 주택 2 (2010-01-01 취득)"
+      - cell "가액기준 (수도권·광역시·특별자치시 밖 지역)"
+      - cell "200,000,000"
+      - cell "불산입 지방 공시가 3억 이하": × 지방 공시가 3억 이하
+      - cell "조정대상지역 아님": ×
+      - cell "중과 없음 (간이)"
+    - row "조합원입주권 1 — — 산입 — 중과 없음 (주택이 아님)":
+      - cell "조합원입주권 1"
+      - cell "—"
+      - cell "—"
+      - cell "산입": ○
+      - cell "—"
+      - cell "중과 없음 (주택이 아님)"
+--- AX nodes for cells & children (counted/regulated)
+cell name="산입" children=[generic:"산입"{StaticText:"○"}]
+cell name="조정대상지역" children=[generic:"조정대상지역"{StaticText:"○"}]
+cell name="산입" children=[generic:"산입"{StaticText:"○"}]
+cell name="조정대상지역" children=[generic:"조정대상지역"{StaticText:"○"}]
+cell name="불산입 지방 공시가 3억 이하" children=[generic:"불산입"{StaticText:"×"} | StaticText:" 지방 공시가 3억 이하"{InlineTextBox:" 지방 공시가 3억 이하"}]
+cell name="조정대상지역 아님" children=[generic:"조정대상지역 아님"{StaticText:"×"}]
+cell name="산입" children=[generic:"산입"{StaticText:"○"}]
+=== 비교군(role=img 추가) · chromium 149.0.7827.55
+--- ariaSnapshot(table)
+- table:
+  - rowgroup:
+    - row "주택 ① 판정기준 ② 기준시가 ③ 주택 수 산입 ④ 조정대상지역 ⑤ 양도한다면":
+      - columnheader "주택"
+      - columnheader "① 판정기준"
+      - columnheader "② 기준시가"
+      - columnheader "③ 주택 수 산입"
+      - columnheader "④ 조정대상지역"
+      - columnheader "⑤ 양도한다면"
+  - rowgroup:
+    - row "양도 예정 주택 지역기준 (서울특별시) 900,000,000 산입 조정대상지역 3주택 이상 중과":
+      - cell "양도 예정 주택"
+      - cell "지역기준 (서울특별시)"
+      - cell "900,000,000"
+      - cell "산입":
+        - img "산입": ○
+      - cell "조정대상지역":
+        - img "조정대상지역": ○
+      - cell "3주택 이상 중과"
+    - row "보유 주택 1 (2010-01-01 취득) 지역기준 (서울특별시) 500,000,000 산입 조정대상지역 3주택 이상 중과 (간이)":
+      - cell "보유 주택 1 (2010-01-01 취득)"
+      - cell "지역기준 (서울특별시)"
+      - cell "500,000,000"
+      - cell "산입":
+        - img "산입": ○
+      - cell "조정대상지역":
+        - img "조정대상지역": ○
+      - cell "3주택 이상 중과 (간이)"
+    - row "보유 주택 2 (2010-01-01 취득) 가액기준 (수도권·광역시·특별자치시 밖 지역) 200,000,000 불산입 지방 공시가 3억 이하 조정대상지역 아님 중과 없음 (간이)":
+      - cell "보유 주택 2 (2010-01-01 취득)"
+      - cell "가액기준 (수도권·광역시·특별자치시 밖 지역)"
+      - cell "200,000,000"
+      - cell "불산입 지방 공시가 3억 이하":
+        - img "불산입": ×
+        - text: 지방 공시가 3억 이하
+      - cell "조정대상지역 아님":
+        - img "조정대상지역 아님": ×
+      - cell "중과 없음 (간이)"
+    - row "조합원입주권 1 — — 산입 — 중과 없음 (주택이 아님)":
+      - cell "조합원입주권 1"
+      - cell "—"
+      - cell "—"
+      - cell "산입":
+        - img "산입": ○
+      - cell "—"
+      - cell "중과 없음 (주택이 아님)"
+--- AX nodes for cells & children (counted/regulated)
+cell name="산입" children=[image:"산입"{StaticText:"○"}]
+cell name="조정대상지역" children=[image:"조정대상지역"{StaticText:"○"}]
+cell name="산입" children=[image:"산입"{StaticText:"○"}]
+cell name="조정대상지역" children=[image:"조정대상지역"{StaticText:"○"}]
+cell name="불산입 지방 공시가 3억 이하" children=[image:"불산입"{StaticText:"×"} | StaticText:" 지방 공시가 3억 이하"{InlineTextBox:" 지방 공시가 3억 이하"}]
+cell name="조정대상지역 아님" children=[image:"조정대상지역 아님"{StaticText:"×"}]
+cell name="산입" children=[image:"산입"{StaticText:"○"}]

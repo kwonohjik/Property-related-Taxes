@@ -1,0 +1,40 @@
+===== 2018-12-01 parentAge=care_benefit =====
+[중과 메뉴] validationErrors=[]
+[중과 메뉴] exemption.isExempt=true applied=["155-4-parental-care-merge"]
+[중과 메뉴] headline stage=excluded type=none applicable=false eff=2
+[중과 메뉴] exclusionReasons=[{"type":"parental_care_merge","detail":"동거봉양 합가일(2018-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}]
+[중과 메뉴] notices=[]
+[1주택 메뉴] validationErrors=[]
+[1주택 메뉴] isExempt=true applied=["155-4-parental-care-merge"] unmet=[]
+===== 2018-12-01 parentAge=over_60 =====
+[중과 메뉴] validationErrors=[]
+[중과 메뉴] exemption.isExempt=true applied=["155-4-parental-care-merge"]
+[중과 메뉴] headline stage=excluded type=none applicable=false eff=2
+[중과 메뉴] exclusionReasons=[{"type":"parental_care_merge","detail":"동거봉양 합가일(2018-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}]
+[중과 메뉴] notices=[]
+[1주택 메뉴] validationErrors=[]
+[1주택 메뉴] isExempt=true applied=["155-4-parental-care-merge"] unmet=[]
+===== 2018-12-01 parentAge=none =====
+[중과 메뉴] validationErrors=[]
+[중과 메뉴] exemption.isExempt=false applied=[]
+[중과 메뉴] headline stage=surcharged type=multi_house_2 applicable=true eff=2
+[중과 메뉴] exclusionReasons=[]
+[중과 메뉴] notices=[]
+[1주택 메뉴] validationErrors=[]
+[1주택 메뉴] isExempt=false applied=[] unmet=["155-4-parental-care-merge"]
+===== 2019-02-11 parentAge=care_benefit =====
+[중과 메뉴] validationErrors=[]
+[중과 메뉴] exemption.isExempt=true applied=["155-4-parental-care-merge"]
+[중과 메뉴] headline stage=excluded type=none applicable=false eff=2
+[중과 메뉴] exclusionReasons=[{"type":"parental_care_merge","detail":"동거봉양 합가일(2018-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}]
+[중과 메뉴] notices=[]
+[1주택 메뉴] validationErrors=[]
+[1주택 메뉴] isExempt=true applied=["155-4-parental-care-merge"] unmet=[]
+===== 2019-02-12 parentAge=care_benefit =====
+[중과 메뉴] validationErrors=[]
+[중과 메뉴] exemption.isExempt=true applied=["155-4-parental-care-merge"]
+[중과 메뉴] headline stage=excluded type=none applicable=false eff=2
+[중과 메뉴] exclusionReasons=[{"type":"parental_care_merge","detail":"동거봉양 합가일(2018-06-01) 10년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①5호(2023.2.28. 개정 전))"}]
+[중과 메뉴] notices=[]
+[1주택 메뉴] validationErrors=[]
+[1주택 메뉴] isExempt=true applied=["155-4-parental-care-merge"] unmet=[]

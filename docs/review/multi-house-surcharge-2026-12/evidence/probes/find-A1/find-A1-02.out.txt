@@ -1,0 +1,16 @@
+ RUN  v4.1.4 <review-worktree>
+stdout | __tests__/zz-mhsr-probe/find-A1-02.probe.test.ts > find-A1-02 simulation ignores judgment-only facts > observe
+{"label":"resident-1house-10억","validate":[],"simGate":null,"status":200,"scope":{"supported":true},"exemption":{"isExempt":true,"isPartialExempt":false,"unmet":[],"undetermined":[]},"headline":"none","notices":[],"simStatus":"computed","A":{"isExempt":true,"gain":0,"lthd":0,"lthdRate":0,"base":0,"rate":0,"total":0},"B":{"isExempt":true,"gain":0,"lthd":0,"lthdRate":0,"base":0,"rate":0,"total":0}}
+stdout | __tests__/zz-mhsr-probe/find-A1-02.probe.test.ts > find-A1-02 simulation ignores judgment-only facts > observe
+{"label":"nonresident-1house-10억","validate":["warning:transferorNonResident"],"simGate":null,"status":200,"scope":{"supported":true},"exemption":{"isExempt":false,"isPartialExempt":false,"unmet":["non-resident-121-2"],"undetermined":[]},"headline":"none","notices":[],"simStatus":"computed","A":{"isExempt":true,"gain":0,"lthd":0,"lthdRate":0,"base":0,"rate":0,"total":0},"B":{"isExempt":true,"gain":0,"lthd":0,"lthdRate":0,"base":0,"rate":0,"total":0}}
+stdout | __tests__/zz-mhsr-probe/find-A1-02.probe.test.ts > find-A1-02 simulation ignores judgment-only facts > observe
+{"label":"resident-1house-20억","validate":[],"simGate":null,"status":200,"scope":{"supported":true},"exemption":{"isExempt":false,"isPartialExempt":true,"unmet":[],"undetermined":[]},"headline":"none","notices":[],"simStatus":"computed","A":{"isExempt":false,"gain":1500000000,"lthd":132000000,"lthdRate":0.22,"base":465500000,"rate":0.4,"total":176286000},"B":{"isExempt":false,"gain":1500000000,"lthd":132000000,"lthdRate":0.22,"base":465500000,"rate":0.4,"total":176286000}}
+stdout | __tests__/zz-mhsr-probe/find-A1-02.probe.test.ts > find-A1-02 simulation ignores judgment-only facts > observe
+{"label":"nonresident-1house-20억","validate":["warning:transferorNonResident"],"simGate":null,"status":200,"scope":{"supported":true},"exemption":{"isExempt":false,"isPartialExempt":false,"unmet":["non-resident-121-2"],"undetermined":[]},"headline":"none","notices":[],"simStatus":"computed","A":{"isExempt":false,"gain":1500000000,"lthd":132000000,"lthdRate":0.22,"base":465500000,"rate":0.4,"total":176286000},"B":{"isExempt":false,"gain":1500000000,"lthd":132000000,"lthdRate":0.22,"base":465500000,"rate":0.4,"total":176286000}}
+stdout | __tests__/zz-mhsr-probe/find-A1-02.probe.test.ts > find-A1-02 simulation ignores judgment-only facts > observe
+{"label":"demolished-1house-10억","validate":["warning:demolishedBeforeBalance"],"simGate":null,"status":200,"scope":{"supported":true},"exemption":{"isExempt":false,"isPartialExempt":false,"unmet":["154-1-demolished-before-balance"],"undetermined":["154-1-demolished-before-balance-unverified"]},"headline":"none","notices":[],"simStatus":"computed","A":{"isExempt":true,"gain":0,"lthd":0,"lthdRate":0,"base":0,"rate":0,"total":0},"B":{"isExempt":true,"gain":0,"lthd":0,"lthdRate":0,"base":0,"rate":0,"total":0}}
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/find-A1-02.probe.test.ts > find-A1-02 simulation ignores judgment-only facts > observe 68ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  14:51:33
+   Duration  3.84s (transform 2.52s, setup 0ms, import 3.65s, tests 68ms, environment 0ms)

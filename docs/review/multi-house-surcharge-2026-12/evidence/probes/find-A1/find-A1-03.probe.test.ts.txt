@@ -1,0 +1,35 @@
+/**
+ * probe find-A1-03 — 비거주자 1주택 10억 참고 세액: 같은 엔진 입력에서 1세대 비과세만 끈(isOneHousehold:false) 값
+ */
+import { describe, it, expect } from "vitest";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+describe("find-A1-03", () => {
+  it("reference", () => {
+    const c = {
+      id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+      form: {
+        transferDate: "2026-11-02", contractTotalPrice: "1000000000", isOneHousehold: true, residencePeriodMonths: "36",
+        transferorNonResident: true,
+        asset: { assetKind: "housing", acquisitionDate: "2015-01-01", acquisitionCause: "purchase", regionCode: "1168010100", standardPriceAtTransfer: "700000000", residencePeriodMonths: "36" },
+        houses: [],
+      },
+    } as unknown as RulingCase;
+    const f = buildCaseForm(c);
+    const { engineInput } = buildJudgmentEngineInput(propertySchema.parse(buildMultiHouseSurchargeApiBody(f).property));
+    const input = { ...engineInput, acquisitionPrice: 500000000, expenses: 0, useEstimatedAcquisition: false };
+    const asIs = calculateTransferTax(input, loadFallbackTransferRates(input.transferDate));
+    const noExempt = calculateTransferTax({ ...input, isOneHousehold: false }, loadFallbackTransferRates(input.transferDate));
+    console.log(JSON.stringify({
+      engineHasNonResidentFlag: engineInput.transferorNonResidentAtTransfer,
+      asIs: { isExempt: asIs.isExempt, total: asIs.totalTax },
+      noExemptReference: { isExempt: noExempt.isExempt, lthd: noExempt.longTermHoldingDeduction, lthdRate: noExempt.longTermHoldingRate, base: noExempt.taxBase, total: noExempt.totalTax },
+    }));
+    expect(true).toBe(true);
+  });
+});

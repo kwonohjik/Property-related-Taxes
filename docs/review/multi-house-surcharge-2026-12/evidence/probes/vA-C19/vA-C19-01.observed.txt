@@ -1,0 +1,68 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:96363) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C19-01.probe.test.tsx > vA-C19-01 > P1 강남 양도(5억) · 서초 행 기준시가 빈칸 (2021-06-01)
+
+===== P1 =====
+⑧ errors: []
+status: 200 
+payload houses[officialPrice]: undefined
+headline: {"type":"multi_house_2","count":2,"warnings":[],"exclusion":[]}
+headline.narrative.checks: []
+row selling: {"basis":"headline","type":"multi_house_2","count":2,"stage":"surcharged","exclusion":[],"warnings":[],"sensitivity":[]}
+row sc: {"basis":"simplified","type":"multi_house_2","count":2,"stage":"surcharged","exclusion":[],"warnings":["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"],"sensitivity":["S2"]}
+P1 DOM ifSold-sc: 2주택 중과 (간이)확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요이 주택을 양도 예정 주택으로 바꿔 판정
+P1 DOM price-sc: —
+P1 DOM contains '1억원 이하': false
+P1 DOM contains '167의10①9호': false
+P1 DOM contains '판정하지 못했습니다': false
+P1 DOM surcharge-checks: (없음)
+
+stdout | __tests__/zz-mhsr-probe/vA-C19-01.probe.test.tsx > vA-C19-01 > P2 대조 — 서초 행 기준시가 9천만
+
+===== P2 =====
+⑧ errors: []
+status: 200 
+payload houses[officialPrice]: undefined
+headline: {"type":"multi_house_2","count":2,"warnings":[],"exclusion":[]}
+headline.narrative.checks: []
+row selling: {"basis":"headline","type":"multi_house_2","count":2,"stage":"surcharged","exclusion":[],"warnings":[],"sensitivity":[]}
+row sc: {"basis":"simplified","type":"none","count":2,"stage":"excluded","exclusion":["low_price_two_house"],"warnings":[],"sensitivity":[]}
+
+stdout | __tests__/zz-mhsr-probe/vA-C19-01.probe.test.tsx > vA-C19-01 > P2b 대조 — 서초 행 기준시가 2억(1억 초과)
+
+===== P2b =====
+⑧ errors: []
+status: 200 
+payload houses[officialPrice]: undefined
+headline: {"type":"multi_house_2","count":2,"warnings":[],"exclusion":[]}
+headline.narrative.checks: []
+row selling: {"basis":"headline","type":"multi_house_2","count":2,"stage":"surcharged","exclusion":[],"warnings":[],"sensitivity":[]}
+row sc: {"basis":"simplified","type":"multi_house_2","count":2,"stage":"surcharged","exclusion":[],"warnings":[],"sensitivity":["S2"]}
+P2b DOM ifSold-sc: 2주택 중과 (간이)확인 필요 — 수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요이 주택을 양도 예정 주택으로 바꿔 판정
+
+stdout | __tests__/zz-mhsr-probe/vA-C19-01.probe.test.tsx > vA-C19-01 > P3 맞바꿈 — 서초 양도(기준시가 빈칸) · 강남 행 5억
+
+===== P3 =====
+⑧ errors: []
+status: 200 
+payload houses[officialPrice]: undefined
+headline: {"type":"multi_house_2","count":2,"warnings":["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"],"exclusion":[]}
+headline.narrative.checks: ["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"]
+row selling: {"basis":"headline","type":"multi_house_2","count":2,"stage":"surcharged","exclusion":[],"warnings":["양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다"],"sensitivity":[]}
+row gn: {"basis":"simplified","type":"multi_house_2","count":2,"stage":"surcharged","exclusion":[],"warnings":[],"sensitivity":["S2"]}
+P3 DOM contains '1억원 이하': true
+P3 DOM surcharge-checks: 확인이 필요합니다양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(소득세법 시행령 §167의10①9호) 해당 여부를 판정하지 못했습니다
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C19-01.probe.test.tsx > vA-C19-01 > P1 강남 양도(5억) · 서초 행 기준시가 빈칸 (2021-06-01) 79ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C19-01.probe.test.tsx > vA-C19-01 > P2 대조 — 서초 행 기준시가 9천만 4ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C19-01.probe.test.tsx > vA-C19-01 > P2b 대조 — 서초 행 기준시가 2억(1억 초과) 10ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C19-01.probe.test.tsx > vA-C19-01 > P3 맞바꿈 — 서초 양도(기준시가 빈칸) · 강남 행 5억 10ms
+
+ Test Files  1 passed (1)
+      Tests  4 passed (4)
+   Start at  15:41:41
+   Duration  4.65s (transform 2.80s, setup 38ms, import 4.10s, tests 103ms, environment 299ms)
+

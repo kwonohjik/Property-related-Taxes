@@ -1,0 +1,124 @@
+/**
+ * probe o3x-ui-1 — O-37·O-38·O-39 등가 입력 실측 (토지만 출자 원조합원 완공APT · 강남 3주택 · 양도 2025-03-04 · 15억 · 1세대).
+ * 모드: cur(현행) / q2(12의2 기산=준공일) / q2o38(+세율 기산=준공일) / hh(12의2 기산=세대원 건물 취득일 + 세율 기산=준공일).
+ *  - q2·hh = STEP 0.5 `carryoverHoldingStartDate` 주입(행 취득일은 그대로) — p03R-1과 같은 계획 모사.
+ *  - 세율 기산 = `resolveRateBasisAcquisitionDate` 모듈 모의(토지 출자 완공APT만 준공일).
+ *  - O-37(위기 취득 판정일=준공일) 등가 = 토지 취득일을 창 밖(2013-03-01)으로 둔 시료(중과 결과에서는 장특 0이라 토지 취득일이 다른 곳에 안 쓰인다).
+ */
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+const EMU: { hold: "none" | "completion" | "household"; rate: boolean } = { hold: "none", rate: false };
+vi.mock("@/lib/tax-engine/transfer-tax-judgment-steps", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/tax-engine/transfer-tax-judgment-steps")>();
+  return {
+    ...actual,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    runMultiHouseSurchargeStep: (wi: any, ...rest: any[]) => {
+      const r = wi.redevelopment;
+      let inject: Date | undefined;
+      if (EMU.hold !== "none" && !wi.carryoverHoldingStartDate && wi.propertyType === "redevelopment_apt" && r?.subject === "apt" && r?.completionDate && r.originalAssetType === "land" && r.isSuccessorMember !== true) {
+        inject = EMU.hold === "household" && r.householdBuilding?.acquisitionDate ? r.householdBuilding.acquisitionDate : r.completionDate;
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (actual.runMultiHouseSurchargeStep as any)(inject ? { ...wi, carryoverHoldingStartDate: inject } : wi, ...rest);
+    },
+  };
+});
+vi.mock("@/lib/tax-engine/transfer-rate-holding-basis", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/tax-engine/transfer-rate-holding-basis")>();
+  return {
+    ...actual,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    resolveRateBasisAcquisitionDate: (f: any) => {
+      const r = f.redevelopment;
+      if (EMU.rate && f.propertyType === "redevelopment_apt" && r?.subject === "apt" && r?.completionDate && r.originalAssetType === "land" && r.isSuccessorMember !== true) return r.completionDate;
+      return actual.resolveRateBasisAcquisitionDate(f);
+    },
+  };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { runCalc, redevAptForm, houseRow } from "../calc/_helpers/redev-one-house-route";
+
+const OUT = "evidence/probes/o3x-ui/o3x-ui-1.out.txt";
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
+});
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+const LAND = (acq: string, completion: string, hh: boolean) => ({
+  acquisitionDate: acq,
+  redevIsSuccessorMember: "no",
+  redevOriginalAssetType: "land",
+  redevApprovalDate: "2017-06-01",
+  redevCompletionDate: completion,
+  redevActualAcquisitionPrice: "400000000",
+  redevSettlementAmount: "100000000",
+  residenceInputMode: "direct",
+  residencePeriods: [],
+  ...(hh ? { redevHouseholdBuildingCarryover: "yes", redevHouseholdBuildingAcquisitionDate: "2005-05-01" } : {}),
+});
+function form(member: Record<string, unknown>) {
+  const houses = [
+    houseRow("h1", "2003-05-01", { region: "capital", regionCode: GANGNAM, officialPrice: "800000000", isApartment: true, acquisitionOrigin: "general" } as never),
+    houseRow("h2", "2004-05-01", { region: "capital", regionCode: SEOCHO, officialPrice: "700000000", isApartment: true, acquisitionOrigin: "general" } as never),
+  ];
+  return redevAptForm({
+    houses, count: "3", price: "1500000000",
+    assetOver: { ...member, regionCode: GANGNAM },
+    formOver: { residencePeriodMonths: "0", transferDate: "2025-03-04", filingDate: "2025-05-31", isRegulatedArea: true, isOneHousehold: true } as never,
+  });
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function row(label: string, mode: string, r: any) {
+  const res = r.result ?? {};
+  const ev = res.multiHouseSurchargeEvaluation ?? {};
+  const o = {
+    label, mode, status: r.status,
+    issues: (r.issues ?? []).map((i: { field?: string; message: string }) => `${i.field}: ${i.message}`.slice(0, 90)),
+    sus: ev.isSurchargeSuspended, applicable: ev.surchargeApplicable, crisisExcl: ev.rateSurchargeStatutoryExcluded,
+    rate: res.appliedRate, lthd: res.longTermHoldingDeduction, lthdReason: res.lthdExclusionReason,
+    calc: res.calculatedTax, total: res.totalTax,
+    shortTermNote: res.shortTermNote,
+  };
+  appendFileSync(OUT, JSON.stringify(o) + "\n");
+}
+const MODES: [string, "none" | "completion" | "household", boolean][] = [
+  ["cur", "none", false],
+  ["q2", "completion", false],
+  ["q2+o38", "completion", true],
+  ["hh+o38", "household", true],
+];
+describe("o3x-ui-1", () => {
+  it("grid", async () => {
+    writeFileSync(OUT, "");
+    const samples: [string, string, string, boolean][] = [
+      ["S1 land2010 준공2023-06-01 (1y9m)", "2010-03-01", "2023-06-01", false],
+      ["S1b land2013 준공2023-06-01 (O-37 등가)", "2013-03-01", "2023-06-01", false],
+      ["S2 land2010 준공2023-06-01 + #12 건물2005-05-01", "2010-03-01", "2023-06-01", true],
+      ["S3 land2010 준공2024-06-01 (9m)", "2010-03-01", "2024-06-01", false],
+      ["S3b land2013 준공2024-06-01 (O-37 등가)", "2013-03-01", "2024-06-01", false],
+      ["S4 land2010 준공2024-06-01 + #12", "2010-03-01", "2024-06-01", true],
+      ["S5 land2010 준공2022-06-01 (2y9m, 대조)", "2010-03-01", "2022-06-01", false],
+    ];
+    for (const [label, land, comp, hh] of samples) {
+      for (const [mode, hold, rate] of MODES) {
+        if (!hh && mode.startsWith("hh")) continue;
+        EMU.hold = hold; EMU.rate = rate;
+        row(label, mode, await runCalc(form(LAND(land, comp, hh))));
+      }
+    }
+    EMU.hold = "none"; EMU.rate = false;
+    expect(true).toBe(true);
+  }, 120000);
+});

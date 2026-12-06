@@ -1,0 +1,78 @@
+/**
+ * probe vA-C54-02 — 같은 사실(S1: 명부 없음 · §155⑳ A 카드 1호 요건 확인 안 함 · 강남 2021-06-01)을 계산기(calculateTransferTax)에 넣으면
+ * 「다주택 중과 판정의 주택 수에도 임대주택 1호를 넣었습니다」 고지가 나오는지(형제 경로 대조) + 메뉴 본문의 houses
+ */
+import { describe, it, vi, afterEach } from "vitest";
+import fs from "node:fs";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT =
+  "evidence/probes/vA-C54/vA-C54-02.observed.txt";
+const log = (label: string, o: unknown) =>
+  fs.appendFileSync(OUT, `### ${label}\n${typeof o === "string" ? o : JSON.stringify(o, null, 1)}\n`);
+
+afterEach(() => vi.useRealTimers());
+
+describe("vA-C54-02", () => {
+  it("S1 계산기 대조", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T03:00:00Z"));
+    const c = {
+      id: "c54", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+      form: {
+        isOneHousehold: true,
+        transferDate: "2021-06-01",
+        contractTotalPrice: "900000000",
+        asset: {
+          assetKind: "housing",
+          acquisitionDate: "2015-01-01",
+          regionCode: "1168010100",
+          standardPriceAtTransfer: "700000000",
+          residenceInputMode: "direct",
+          residencePeriodMonthsAsset: "60",
+          rentalHousingException: {
+            applyException: true,
+            scenario: "A",
+            rentalUnits: [
+              {
+                ...makeDefaultRentalUnit(),
+                businessRegistrationDate: "2019-03-01",
+                rentalRegistrationDate: "2019-03-01",
+                rentalRegisteredDate: "2019-03-01",
+                standardPriceAtRentalStart: "250000000",
+                acquisitionOfficialPrice: "250000000",
+                isNationalSizeHousing: true,
+                rentalMonths: "26",
+                requirementsConfirmed: false,
+              },
+            ],
+          },
+        },
+        houses: [],
+      },
+    } as unknown as RulingCase;
+    const f = buildCaseForm(c);
+    const body = buildMultiHouseSurchargeApiBody(f) as { property: { houses?: Array<{ id: string }>; householdHousingCount?: number; sellingHouseId?: string } };
+    log("body.property.houses ids / householdHousingCount / sellingHouseId", {
+      houses: body.property.houses?.map((h) => h.id),
+      householdHousingCount: body.property.householdHousingCount,
+      sellingHouseId: body.property.sellingHouseId,
+    });
+    const { engineInput } = buildJudgmentEngineInput(propertySchema.parse(body.property));
+    const calc = calculateTransferTax(engineInput, loadFallbackTransferRates(engineInput.transferDate));
+    log("calc multiHouseSurchargeEvaluation", {
+      effectiveHouseCount: calc.multiHouseSurchargeEvaluation?.effectiveHouseCount,
+      surchargeType: calc.multiHouseSurchargeEvaluation?.surchargeType,
+    });
+    const s = JSON.stringify(calc);
+    const needle = "다주택 중과 판정의 주택 수에도 임대주택";
+    const idx = s.indexOf(needle);
+    log("calc 결과에 고지 문장 존재", idx >= 0 ? s.slice(Math.max(0, idx - 200), idx + 200) : "(없음)");
+  });
+});

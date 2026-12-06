@@ -1,0 +1,55 @@
+/**
+ * probe o3x-rvL-1 — P-03 §5.3a N1 시료(o3x-eng-4 N1과 같은 입력)에서 장기보유특별공제 분기별 보유기간 기산을 본다.
+ * 목적: P-03-g의 shortTermNote 구절 「(장기보유특별공제는 토지 취득일부터)」가 청산금 납부분(영 §166⑤2호가목 — 인가일부터)과 맞는지.
+ * 코드는 고치지 않는다(현재 HEAD 값만).
+ */
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { appendFileSync } from "node:fs";
+const OUT = "<scratchpad>/o3x-rvL-1.out.txt";
+import { runCalc, redevAptForm } from "../calc/_helpers/redev-one-house-route";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
+});
+const GANGNAM = "1168010100";
+const LAND = {
+  acquisitionDate: "2013-03-01", redevIsSuccessorMember: "no", redevOriginalAssetType: "land", redevApprovalDate: "2017-06-01",
+  redevCompletionDate: "2024-06-01", redevActualAcquisitionPrice: "400000000", redevSettlementAmount: "100000000",
+  residenceInputMode: "direct", residencePeriods: [],
+};
+describe("o3x-rvL-1", () => {
+  it("N1 장특 분기별 보유기간", async () => {
+    for (const oneHh of [true, false]) {
+      const form = redevAptForm({
+        houses: [], count: "1", price: "1500000000",
+        assetOver: { ...LAND, regionCode: GANGNAM } as never,
+        formOver: { residencePeriodMonths: "0", transferDate: "2025-03-04", filingDate: "2027-02-28", isRegulatedArea: false, isOneHousehold: oneHh } as never,
+      });
+      const r = await runCalc(form);
+      const res = r.result ?? {};
+      const d = res.redevelopmentDetail ?? {};
+      const br = (k: string) => {
+        const b = d?.[k] ?? {};
+        return { gain: b.gain, lthd: b.lthd, lthdRate: b.lthdRate, holdingMonths: b.holdingMonths, holdingYears: b.holdingYears };
+      };
+      appendFileSync(OUT, JSON.stringify({
+        oneHh, status: r.status, appliedRate: res.appliedRate, lthd: res.longTermHoldingDeduction ?? res.ltHoldingDeduction, totalTax: res.totalTax,
+        shortTermNote: res.shortTermNote,
+        preApproval: br("preApproval"), postApprovalExistingHouse: br("postApprovalExistingHouse"), settlement: br("settlement"),
+        detailKeys: Object.keys(d ?? {}).slice(0, 40),
+      }) + "\n");
+    }
+    expect(true).toBe(true);
+  });
+});

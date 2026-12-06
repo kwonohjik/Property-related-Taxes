@@ -1,0 +1,95 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C48-01.probe.test.ts > vA-C48-01 > (b) 가액기준 행 기준시가 빈칸 vs 2억
+{
+ "case": "blank",
+ "payloadAsanOfficialPrice": 0,
+ "status": 200,
+ "effectiveHouseCount": 3,
+ "surchargeType": "multi_house_3plus",
+ "excludedHouses": [],
+ "warnings": [
+  "다른 보유 주택 1채의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(3억원 이하 — 소득세법 시행령 §167의3①1호) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다"
+ ],
+ "asRow": null,
+ "fe8Errors": [
+  "houses.1.officialPrice: 보유 주택 2: 가액기준 지역 주택이면 기준시가(공시가격)를 입력하세요 — 3억원 이하면 주택 수에서 빠집니다(소득세법 시행령 §167의3①1호)."
+ ]
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C48-01.probe.test.ts > vA-C48-01 > (b) 가액기준 행 기준시가 빈칸 vs 2억
+{
+ "case": "2억",
+ "payloadAsanOfficialPrice": 200000000,
+ "status": 200,
+ "effectiveHouseCount": 2,
+ "surchargeType": "multi_house_2",
+ "excludedHouses": [
+  {
+   "houseId": "as",
+   "reason": "low_price_local_300",
+   "detail": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+  }
+ ],
+ "warnings": [],
+ "asRow": {
+  "reason": "low_price_local_300",
+  "detail": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+ },
+ "fe8Errors": []
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C48-01.probe.test.ts > vA-C48-01 > (c) 11호 공고 전 매매계약 사실이 중과 본문 · 1주택 본문에 실리는가
+{
+ "surchargeBodySelling": {
+  "contractDate": "2016-01-01",
+  "saleDepositReceived": true
+ },
+ "oneHouseBodySelling": {},
+ "status": 200,
+ "surchargeType": "none",
+ "exclusionReasons": [
+  "pre_designation_contract"
+ ]
+}
+
+stdout | __tests__/zz-mhsr-probe/vA-C48-01.probe.test.ts > vA-C48-01 > (d) 중과 메뉴 플래그 · 배우자 보유 질문 술어 · ⑧ 응답 요구
+{
+ "surcharge": {
+  "hideGracePeriod": false,
+  "hideSellingHouseExclusion": false,
+  "hideSpouseOwned": false,
+  "judgmentMenu": true,
+  "hideSurchargeInputs": false,
+  "taxIncentiveRentalEnabled": true,
+  "householdGiftEnabled": true
+ },
+ "one_house": {
+  "hideGracePeriod": true,
+  "hideSellingHouseExclusion": true,
+  "hideSpouseOwned": true,
+  "judgmentMenu": true,
+  "hideSurchargeInputs": true,
+  "taxIncentiveRentalEnabled": false,
+  "householdGiftEnabled": true
+ }
+}
+{
+ "marriageDate": "2019-01-01",
+ "applies": true,
+ "unansweredInCalcPredicate": [
+  0
+ ],
+ "surchargeFe8": []
+}
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C48-01.probe.test.ts > vA-C48-01 > (b) 가액기준 행 기준시가 빈칸 vs 2억 49ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C48-01.probe.test.ts > vA-C48-01 > (c) 11호 공고 전 매매계약 사실이 중과 본문 · 1주택 본문에 실리는가 3ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C48-01.probe.test.ts > vA-C48-01 > (d) 중과 메뉴 플래그 · 배우자 보유 질문 술어 · ⑧ 응답 요구 2ms
+
+ Test Files  1 passed (1)
+      Tests  3 passed (3)
+   Start at  16:09:10
+   Duration  3.71s (transform 2.42s, setup 0ms, import 3.54s, tests 55ms, environment 0ms)
+

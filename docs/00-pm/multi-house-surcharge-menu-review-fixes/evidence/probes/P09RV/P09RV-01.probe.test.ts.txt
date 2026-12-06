@@ -1,0 +1,55 @@
+// P09RV-01: P-09 검토 반영 — RI-13·RI-14(비과세 × 단기)·RI-15(증여 × 단기) 현재 값 실측. throwaway.
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { validateAllSteps } from "@/lib/calc/one-house-exemption-validate";
+import { resolveRateBasis } from "@/lib/tax-engine/transfer-rate-holding-basis";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "evidence/probes/P09RV/P09RV-01.obs.jsonl";
+writeFileSync(OUT, "");
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(new Map()); });
+const G = "1168010100";
+function mk(td: string, price: string, asset: Record<string, unknown>, top: Record<string, unknown> = {}) {
+  return buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: { transferDate: td, contractTotalPrice: price, isOneHousehold: true, ...top,
+      asset: { assetKind: "housing", regionCode: G, standardPriceAtTransfer: "500000000", ...asset },
+      houses: [] } } as unknown as RulingCase);
+}
+async function run(label: string, f: ReturnType<typeof mk>) {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const v = (validateAllSteps(f) as any[]).filter((e) => e.severity !== "warning").map((e) => e.message ?? String(e));
+  const body = buildMultiHouseSurchargeApiBody(f);
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const p = body.property as any;
+  const basis = p?.acquisitionDate
+    ? resolveRateBasis({ acquisitionCause: p.acquisitionCause, acquisitionDate: new Date(p.acquisitionDate), donorAcquisitionDate: p.donorAcquisitionDate ? new Date(p.donorAcquisitionDate) : undefined })
+    : null;
+  const res = await POST(new NextRequest("http://localhost/x", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+    body: JSON.stringify({ ...body, simulation: { acquisitionPrice: 500_000_000, expenses: 10_000_000 } }) }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any; const d = j.data;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const s = (x: any) => x && { rate: x.appliedRate, exempt: x.isExempt, total: x.totalTax };
+  appendFileSync(OUT, JSON.stringify({ label, validationErrors: v, status: res.status, err: j.error?.message,
+    bodyCause: p?.acquisitionCause, propKeys: p ? Object.keys(p).filter((k) => /cause|donor|gift|acqui/i.test(k)) : null, topKeys: Object.keys(body).filter((k) => /cause|donor|gift|acqui/i.test(k)), topCause: (body as any).acquisitionCause, topDonor: (body as any).donorAcquisitionDate, bodyAcq: p?.acquisitionDate, bodyDonorAcq: p?.donorAcquisitionDate, rateBasis: basis && { rule: basis.rule, date: basis.date.toISOString().slice(0, 10) },
+    isExempt: d?.exemption?.judgment?.isExempt, isPartialExempt: d?.exemption?.judgment?.isPartialExempt,
+    supported: d?.scope?.supported, rateImpact: d?.rateImpact,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    concl: d?.headline?.narrative?.steps?.find((x: any) => x.id === "conclusion"), simStatus: d?.simulation?.status, simReason: d?.simulation?.reason, A: s(d?.simulation?.withSurcharge), B: s(d?.simulation?.withoutSurcharge) }) + "\n");
+}
+describe("P09RV-01", () => {
+  it("rows", async () => {
+    await run("RI-14-1house-2b-8m-2023-06", mk("2023-06-01", "2000000000", { acquisitionDate: "2022-10-01", acquisitionCause: "purchase" }));
+    await run("RI-15-gift-spouse-8m-donor2013", mk("2023-06-01", "1000000000", {
+      acquisitionDate: "2022-10-01", acquisitionCause: "gift", donorAcquisitionDate: "2013-01-01", giftDonorRelation: "spouse", giftSameHousehold: "no" }));
+    await run("RI-13b-1house-2b-8m-expropriation", mk("2023-06-01", "2000000000", { acquisitionDate: "2022-10-01", acquisitionCause: "purchase" }, { provisoReason: "expropriation", provisoBusinessApprovalDate: "2023-01-02", provisoExpropriationDate: "2023-06-01" }));
+  });
+});

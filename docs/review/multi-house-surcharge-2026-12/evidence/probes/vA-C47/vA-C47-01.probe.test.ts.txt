@@ -1,0 +1,84 @@
+import { describe, it } from "vitest";
+import { writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateSurchargeStepByIndex, validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { sellingTransferStdPriceRequired, houseRowIsValueCriteria } from "@/lib/calc/surcharge-price-criteria";
+import { sellingStdPriceRequired, sellingStdPriceInScope } from "@/lib/calc/selling-std-price-scope";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { AssetForm } from "@/lib/stores/calc-wizard-store";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const ASAN = "4420010100";
+const GANGNAM = "1168010100";
+
+function mk(td: string, sellCode: string, sellPrice: string, rows: { id: string; regionCode: string; officialPrice: string; region?: string }[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td,
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2012-01-01", regionCode: sellCode, standardPriceAtTransfer: sellPrice },
+      houses: rows.map((h) => ({ acquisitionDate: "2012-01-01", ...h })),
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function post(body: unknown) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+
+const errs = (f: OneHouseJudgmentFormData, s: number) =>
+  validateSurchargeStepByIndex(f, s).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+
+describe("vA-C47", () => {
+  it("probe", async () => {
+    const out: Record<string, unknown> = {};
+    for (const td of ["2017-06-01", "2018-03-31", "2018-04-01"]) {
+      const empty = mk(td, ASAN, "", [{ id: "h1", regionCode: ASAN, officialPrice: "", region: "non_capital" }]);
+      out[`${td} sellingTransferStdPriceRequired`] = sellingTransferStdPriceRequired(empty);
+      out[`${td} houseRowIsValueCriteria(h1)`] = houseRowIsValueCriteria(empty.houses[0]);
+      out[`${td} calc leaf sellingStdPriceInScope`] = sellingStdPriceInScope(empty.assets[0] as unknown as AssetForm, td);
+      out[`${td} calc leaf sellingStdPriceRequired`] = sellingStdPriceRequired(empty.assets[0] as unknown as AssetForm, td);
+      out[`${td} step0 errors`] = errs(empty, 0);
+      out[`${td} step1 errors`] = errs(empty, 1);
+      out[`${td} step2 errors`] = errs(empty, 2);
+      const body = buildMultiHouseSurchargeApiBody(empty);
+      out[`${td} body.properties[0].standardPriceAtTransfer`] = (body as any).properties?.[0]?.standardPriceAtTransfer ?? (body as any).standardPriceAtTransfer;
+      const r1 = await post(body);
+      out[`${td} POST empty status`] = r1.status;
+      out[`${td} POST empty scope`] = r1.json?.data?.scope ?? r1.json?.error;
+      out[`${td} POST empty headline.surchargeType`] = r1.json?.data?.headline?.result?.surchargeType ?? null;
+      out[`${td} POST empty headline.effectiveHouseCount`] = r1.json?.data?.headline?.result?.effectiveHouseCount ?? null;
+
+      const filled = mk(td, ASAN, "400000000", [{ id: "h1", regionCode: ASAN, officialPrice: "400000000", region: "non_capital" }]);
+      out[`${td} filled all errors`] = validateAllSurchargeSteps(filled).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+      const r2 = await post(buildMultiHouseSurchargeApiBody(filled));
+      out[`${td} POST filled status`] = r2.status;
+      out[`${td} POST filled scope`] = r2.json?.data?.scope;
+      out[`${td} POST filled headline.surchargeType`] = r2.json?.data?.headline?.result?.surchargeType ?? null;
+      out[`${td} POST filled headline.effectiveHouseCount`] = r2.json?.data?.headline?.result?.effectiveHouseCount ?? null;
+      out[`${td} exemption identical (empty vs filled)`] =
+        JSON.stringify(r1.json?.data?.exemption) === JSON.stringify(r2.json?.data?.exemption);
+      out[`${td} whole data identical (empty vs filled)`] = JSON.stringify(r1.json?.data) === JSON.stringify(r2.json?.data);
+      if (td === "2017-06-01") out[`${td} exemption isExempt empty/filled`] = [r1.json?.data?.exemption?.judgment?.isExempt, r2.json?.data?.exemption?.judgment?.isExempt];
+    }
+    // 대조: 지역기준(강남) 양도 주택 · 2017
+    const capital = mk("2017-06-01", GANGNAM, "", []);
+    out["2017 GANGNAM sellingTransferStdPriceRequired"] = sellingTransferStdPriceRequired(capital);
+    out["2017 GANGNAM step1 errors"] = errs(capital, 1);
+    writeFileSync("evidence/probes/vA-C47/vA-C47-01.observed.json", JSON.stringify(out, null, 2));
+  }, 60000);
+});

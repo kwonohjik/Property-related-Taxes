@@ -1,0 +1,85 @@
+/**
+ * probe find-A8-03 — ⑤에서 시뮬레이션 오류(취득가액 미입력)가 난 채 홈 버튼으로 나가면, onBeforeNavigate가 결과·단계만 비우고
+ * 오류는 남겨 재진입(교차 링크·뒤로가기 — ?new=1 없음) 시 ① 세대 단계 상단에 옛 오류가 뜨는가.
+ */
+import { describe, it, expect, vi, afterEach } from "vitest";
+import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import Calc from "@/app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { useOneHouseJudgmentStore, createInitialSurchargeSlot } from "@/lib/stores/one-house-judgment-store";
+import { useProfessionalStore } from "@/lib/stores/professional-store";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { answeredNo } from "../calc/_helpers/phrp-154-10-answer";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/components/ui/address-search", () => ({ AddressSearch: () => null }));
+
+function stubFetch() {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (_u: string, init?: RequestInit) =>
+      POST(
+        new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+          method: "POST",
+          headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+          body: String(init?.body),
+        }),
+      ),
+    ),
+  );
+}
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  useOneHouseJudgmentStore.getState().reset();
+  useProfessionalStore.setState({ activeClientId: null });
+});
+
+const GANGNAM = "1168010100";
+const HOUSE = {
+  id: "h1", region: "capital", regionCode: GANGNAM, acquisitionDate: "2010-01-01", officialPrice: "500000000",
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, acquisitionOrigin: "general",
+};
+function form0(): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f, isOneHousehold: true, transferDate: "2021-06-01", contractTotalPrice: "1000000000",
+    assets: [{ ...f.assets[0], rentalHousingException: answeredNo(f.assets[0].rentalHousingException), residenceInputMode: "direct", residencePeriods: [], assetKind: "housing", acquisitionDate: "2015-03-10", regionCode: GANGNAM }],
+    houses: [HOUSE as never],
+  } as OneHouseJudgmentFormData;
+}
+const flush = () => act(async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)); });
+const store = () => useOneHouseJudgmentStore.getState();
+
+describe("find-A8-03", () => {
+  it("⑤ 오류를 남긴 채 홈 → 재진입하면 ① 상단에 옛 오류", async () => {
+    stubFetch();
+    useOneHouseJudgmentStore.setState({ formData: form0(), surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 } });
+    render(<Calc />);
+    await flush();
+    expect(store().surcharge.result?.headline).toBeTruthy();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-to-simulation")); });
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-simulate-cta")); }); // 취득가액 비움 → ⑧ 오류
+    console.log("[A8-03] at ⑤: error =", JSON.stringify(store().surcharge.error), "result =", store().surcharge.result ? "set" : "null");
+
+    // 상단 홈 버튼(확인 대화상자) → 「홈으로 이동」
+    act(() => { fireEvent.click(screen.getAllByLabelText("홈으로 이동")[0]); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "홈으로 이동" })); });
+    console.log("[A8-03] after home: push =", JSON.stringify(push.mock.calls.at(-1)), "step =", store().surcharge.currentStep,
+      "result =", store().surcharge.result ? "set" : "null", "error =", JSON.stringify(store().surcharge.error));
+
+    // 재진입(교차 링크 — ?new=1 없음): 같은 store로 다시 마운트
+    cleanup();
+    render(<Calc />);
+    await flush();
+    const banner = Array.from(document.querySelectorAll("div.text-rose-700")).map((d) => d.textContent);
+    console.log("[A8-03] re-entry: step =", store().surcharge.currentStep, "| rose banners =", JSON.stringify(banner));
+    expect(true).toBe(true);
+  });
+});

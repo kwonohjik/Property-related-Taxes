@@ -1,0 +1,57 @@
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { spouseHoldingQuestionApplies, spouseHoldingRowRole } from "@/lib/calc/spouse-holding-scope";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const LOG = "evidence/probes/ui-p02/ui-p02-01.out.txt";
+const log = (...a: unknown[]) => appendFileSync(LOG, a.map(String).join(" ") + "\n");
+const GANGNAM = "1168010100", SEOCHO = "1165010100";
+function form(td: string, md: string, houses: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  return buildCaseForm({ id: "p", form: {
+    contractTotalPrice: "1000000000", isOneHousehold: true, transferDate: td, marriageDate: md,
+    asset: { assetKind: "housing", acquisitionDate: "2015-01-01", standardPriceAtTransfer: "500000000", regionCode: GANGNAM },
+    houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", officialPrice: "500000000", ...h })),
+  } } as unknown as RulingCase);
+}
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)) }));
+  return { status: res.status, json: (await res.json()) };
+}
+describe("ui-p02-01 D6 swap perspective", () => {
+  it("swap to spouse row h2", async () => {
+    const f = form("2021-06-01", "2020-01-01", [
+      { id: "h1", regionCode: SEOCHO, mergeOrigin: "seller_side" },
+      { id: "h2", regionCode: GANGNAM, isSpouseOwned: true, spouseHeldAtTransfer: "yes", mergeOrigin: "counterpart_side" },
+    ]);
+    const { form: g, cleared } = swapSellingHouse(f, "h2");
+    log("cleared", JSON.stringify(cleared));
+    log("rows after swap", JSON.stringify(g.houses.map((h) => ({ id: h.id, mo: h.mergeOrigin, sh: h.spouseHeldAtTransfer, iso: h.isSpouseOwned, role: spouseHoldingRowRole(h, g as never) }))));
+    log("marriageDate kept", g.marriageDate, "questionOpen", spouseHoldingQuestionApplies(g as never));
+    log("⑧", JSON.stringify(validateAllSurchargeSteps(g).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`)));
+    const r = await judge(g);
+    const h = r.json.data?.headline;
+    log("status", r.status, "headline count", h?.result?.effectiveHouseCount, "type", h?.result?.surchargeType, "excluded", JSON.stringify(h?.result?.excludedHouses?.map((e: any) => `${e.houseId}:${e.reason}`)));
+  });
+  it("swap then user re-picks sides", async () => {
+    const f = form("2021-06-01", "2020-01-01", [
+      { id: "h1", regionCode: SEOCHO, mergeOrigin: "seller_side" },
+      { id: "h2", regionCode: GANGNAM, isSpouseOwned: true, spouseHeldAtTransfer: "yes", mergeOrigin: "counterpart_side" },
+    ]);
+    const { form: g } = swapSellingHouse(f, "h2");
+    const g2 = { ...g, contractTotalPrice: "1000000000", houses: g.houses.map((h) => ({ ...h, mergeOrigin: "counterpart_side" as const, spouseHeldAtTransfer: "yes" as const })) } as OneHouseJudgmentFormData;
+    log("--- patched rows", JSON.stringify(g2.houses.map((h) => ({ id: h.id, mo: h.mergeOrigin, sh: h.spouseHeldAtTransfer, role: spouseHoldingRowRole(h, g2 as never) }))));
+    log("⑧2", JSON.stringify(validateAllSurchargeSteps(g2).filter((e) => e.severity === "error").map((e) => `${e.field}`)));
+    const r = await judge(g2);
+    log("status", r.status, JSON.stringify(r.json.error ?? null).slice(0, 300));
+    const h = r.json.data?.headline;
+    log("patched headline count", h?.result?.effectiveHouseCount, "type", h?.result?.surchargeType, "excluded", JSON.stringify(h?.result?.excludedHouses?.map((e: any) => `${e.houseId}:${e.reason}`)));
+  });
+});

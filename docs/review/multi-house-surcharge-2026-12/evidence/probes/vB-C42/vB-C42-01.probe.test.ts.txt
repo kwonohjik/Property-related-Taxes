@@ -1,0 +1,65 @@
+/**
+ * probe vB-C42-01 — ⑤ 시뮬레이션 A/B 세율: 2018.4.1.~2021.5.31. 양도(1년 미만 · 1~2년) vs 2021.6.1. 이후(1~2년).
+ * 고지 문장(StepSimulation.tsx:88)이 연혁과 맞는지 판단할 엔진 실측.
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vB-C42/vB-C42-01.obs.jsonl";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(new Map());
+});
+const GANGNAM = "1168010100";
+
+function form(transferDate: string, acquisitionDate: string): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "sim", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate,
+      contractTotalPrice: "1000000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate, regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: [{ id: "h1", regionCode: GANGNAM, officialPrice: "500000000", acquisitionDate: "2015-01-01" }],
+    },
+  } as unknown as RulingCase);
+}
+
+async function run(label: string, td: string, ad: string) {
+  const f = form(td, ad);
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify({ ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500000000, expenses: 10000000 } }),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  const d = j.data;
+  const pick = (s: any) => s && ({ appliedRate: s.appliedRate, surchargeRate: s.surchargeRate, taxBase: s.taxBase, calc: s.calculatedTax, total: s.totalTax });
+  const row = {
+    label, td, ad, status: res.status, err: j.error,
+    scopeSupported: d?.scope?.supported, headlineType: d?.headline?.result?.surchargeType ?? d?.headline?.surchargeType,
+    simStatus: d?.simulation?.status,
+    A: pick(d?.simulation?.withSurcharge), B: pick(d?.simulation?.withoutSurcharge), diff: d?.simulation?.difference,
+  };
+  appendFileSync(OUT, JSON.stringify(row) + "\n");
+  console.log(JSON.stringify(row));
+}
+
+describe("vB-C42-01", () => {
+  it("S1 2019-06-01 양도 · 보유 1년 5개월", async () => { await run("S1-2019-17m", "2019-06-01", "2018-01-01"); });
+  it("S2 2019-06-01 양도 · 보유 8개월", async () => { await run("S2-2019-8m", "2019-06-01", "2018-10-01"); });
+  it("S3 2021-07-01 양도 · 보유 1년 5개월(2021.6.1. 이후 후단 2년 미만)", async () => { await run("S3-2021-17m", "2021-07-01", "2020-02-01"); });
+});

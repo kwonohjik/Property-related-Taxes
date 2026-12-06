@@ -1,0 +1,10 @@
+[A] step1 중과 ④ 실제 판정: fetch = 1 | step=3 result=multi_house_2 error=null loading=false
+[A] step2 1주택 메뉴에서 입력 수정 뒤 중과 슬롯: step=3 result=null error=null loading=false | 1주택: step=0 result=null error=null loading=false
+[A] 홈 버튼 수(트리거+확인) = 1
+[A] step3 1주택 「홈으로」 확인 뒤: router.push 호출 = ["/"] | 중과 슬롯: step=3 result=null error=null loading=false
+[A] step4 ?new=1 마운트: fetch = 1 | 보낸 본문 = [{"url":"/api/calc/multi-house-surcharge-judgment","transferDate":"2021-06-01","price":1200000000}] | 마운트 뒤 중과: step=0 result=null error=null loading=false | 폼 transferDate = "" | url.search = ""
+[A-짝] 중과 「홈으로」 뒤: step=0 result=null error=null loading=false
+[A-짝] ?new=1 마운트: fetch = 0 | 마운트 뒤 중과: step=0 result=null error=null loading=false
+[B] 1주택 ④ 실제 판정: fetch = 1 | step=3 result=set error=null loading=false
+[B] 입력 수정 뒤 1주택 슬롯: step=3 result=null error=null loading=false
+[B] ?new=1 마운트: fetch = 1 | 보낸 본문 = [{"url":"/api/calc/one-house-exemption","transferDate":"2021-06-01","price":1200000000}] | 마운트 뒤 1주택: step=0 result=null error=null loading=false | 폼 transferDate = ""

@@ -1,0 +1,5 @@
+22a BEFORE err undefined status 200 count 2 type multi_house_2 excl [] rows selling:multi_house_2,h2:multi_house_2
+22a cleared ["상속 주택 세부(공동상속·피상속인 세대 등 1세대1주택 판정 칸)","거주기간","상속 취득 세부(피상속인 취득일 등)","양도 주택의 그 밖의 입력","예상 양도가액"] AFTER asset sameHH false errs ["rentalHousingException.phrp154_10Answer"] status 200 count 2 type none excl [null] undetermined []
+22b BEFORE err undefined status 200 count 2 type none excl [null] rows selling:none,h2:none
+22b cleared ["거주기간","상속 취득 세부(피상속인 취득일 등)","양도 주택의 그 밖의 입력","예상 양도가액"] row old sameHH/unk/sep false undefined undefined errs ["rentalHousingException.phrp154_10Answer","houses.0.acquisitionOrigin"] status 200 count 2 type multi_house_2 excl []
+22b table5 h2 before swap none

@@ -1,0 +1,12 @@
+[1] view primary kind housing
+[1] ⑤ spouseHoldingQuestionApplies(view) true
+[1] ⑤ spouseHoldingQuestionApplies(form) false
+[1] ⑧ spouseHoldingUnansweredIndexes(form) []
+[1] (대조) spouseHoldingUnansweredIndexes(view) [1]
+[2] ⑤ spouseHoldingQuestionApplies(form) false
+[2] ⑭ held 0 sameDay 1
+[2] engine window (held rights only) true
+[3] selling row id selling has mergeOrigin key false value undefined
+[3] roster rows mergeOrigin [["a2","seller_side"],["b","counterpart_side"]]
+[4] housing houseRosterRendered(empty) true
+[4] redevelopment_apt houseRosterRendered(empty) true

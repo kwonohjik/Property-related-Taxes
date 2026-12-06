@@ -1,0 +1,164 @@
+OBS {
+ "name": "A1 양도 주택 위기 취득",
+ "status": 200,
+ "headline": {
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": false,
+  "isSurchargeSuspended": false,
+  "rateSurchargeStatutoryExcluded": true
+ },
+ "conclusionLabel": "2주택 중과",
+ "decisionStage": "surcharged",
+ "narrative": [
+  {
+   "id": "suspension",
+   "verdict": "취득 시기 특례 — 세율 가산 없음",
+   "sentences": [
+    "양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다."
+   ]
+  },
+  {
+   "id": "conclusion",
+   "verdict": "2주택 중과 대상 — 세율 가산 없음",
+   "sentences": [
+    "2주택 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다."
+   ]
+  }
+ ],
+ "rateImpact": {
+  "surchargeType": "multi_house_2",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": true,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": true
+ },
+ "rows": [
+  {
+   "id": "selling",
+   "basis": "headline",
+   "surchargeType": "multi_house_2",
+   "surchargeApplicable": false,
+   "rateSurchargeStatutoryExcluded": true,
+   "isSurchargeSuspended": false,
+   "ifSoldLabel": "2주택 중과"
+  },
+  {
+   "id": "sc",
+   "basis": "simplified",
+   "surchargeType": "multi_house_2",
+   "surchargeApplicable": true,
+   "isSurchargeSuspended": false,
+   "ifSoldLabel": "2주택 중과"
+  }
+ ]
+}
+OBS {
+ "name": "A2 명부 행 위기 취득",
+ "status": 200,
+ "headline": {
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": true,
+  "isSurchargeSuspended": false
+ },
+ "conclusionLabel": "2주택 중과",
+ "decisionStage": "surcharged",
+ "narrative": [
+  {
+   "id": "conclusion",
+   "verdict": "2주택 중과(기본세율 +20%p)",
+   "sentences": [
+    "2주택 중과(기본세율 +20%p)를 적용합니다."
+   ]
+  }
+ ],
+ "rateImpact": {
+  "surchargeType": "multi_house_2",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": true,
+  "addonRate": 0.2,
+  "lthdExcluded": true,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "rows": [
+  {
+   "id": "selling",
+   "basis": "headline",
+   "surchargeType": "multi_house_2",
+   "surchargeApplicable": true,
+   "isSurchargeSuspended": false,
+   "ifSoldLabel": "2주택 중과"
+  },
+  {
+   "id": "sc",
+   "basis": "simplified",
+   "surchargeType": "multi_house_2",
+   "surchargeApplicable": false,
+   "rateSurchargeStatutoryExcluded": true,
+   "isSurchargeSuspended": false,
+   "ifSoldLabel": "2주택 중과"
+  }
+ ]
+}
+OBS {
+ "name": "A3 위기 취득 + 한시 유예 창",
+ "status": 200,
+ "headline": {
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": false,
+  "isSurchargeSuspended": true,
+  "rateSurchargeStatutoryExcluded": true
+ },
+ "conclusionLabel": "2주택 중과 — 한시 유예",
+ "decisionStage": "suspended",
+ "narrative": [
+  {
+   "id": "suspension",
+   "verdict": "한시 유예",
+   "sentences": [
+    "보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.",
+    "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다.",
+    "양도 주택을 2009-03-16부터 2012-12-31까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. 중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다."
+   ]
+  },
+  {
+   "id": "conclusion",
+   "verdict": "중과 없음",
+   "sentences": [
+    "한시 유예로 다주택 중과를 적용하지 않습니다."
+   ]
+  }
+ ],
+ "rateImpact": {
+  "surchargeType": "multi_house_2",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": {
+   "basis": "a"
+  },
+  "rateSurchargeStatutoryExcluded": true
+ },
+ "rows": [
+  {
+   "id": "selling",
+   "basis": "headline",
+   "surchargeType": "multi_house_2",
+   "surchargeApplicable": false,
+   "rateSurchargeStatutoryExcluded": true,
+   "isSurchargeSuspended": true,
+   "ifSoldLabel": "2주택 중과 — 한시 유예"
+  },
+  {
+   "id": "sc",
+   "basis": "simplified",
+   "surchargeType": "multi_house_2",
+   "surchargeApplicable": false,
+   "isSurchargeSuspended": true,
+   "ifSoldLabel": "2주택 중과 — 한시 유예"
+  }
+ ]
+}

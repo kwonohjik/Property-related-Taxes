@@ -1,0 +1,93 @@
+===== M1 B blank =====
+validationErrors(⑧ error): []
+body.mergedHouseholdFirstHouse=undefined marriageMerge={"marriageDate":"2019-06-01"} parentalCareMerge=undefined
+exemption: isExempt=false applied=[] undetermined=["89-2-merged-household-composition-undeclared","89-2-confirm:0"]
+stage=excluded type=none eff=2 applicable=false
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+warnings=[]
+  exclusion* — 배제 :: 혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+notices=[]
+===== M2 B none =====
+validationErrors(⑧ error): []
+body.mergedHouseholdFirstHouse={"kind":"none"} marriageMerge={"marriageDate":"2019-06-01"} parentalCareMerge=undefined
+exemption: isExempt=false applied=[] undetermined=["89-2-confirm:0"]
+stage=excluded type=none eff=2 applicable=false
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+warnings=[]
+  exclusion* — 배제 :: 혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+notices=[]
+===== M3 B succeeded_right =====
+validationErrors(⑧ error): []
+body.mergedHouseholdFirstHouse={"kind":"succeeded_right","ownedBeforeRight":true} marriageMerge={"marriageDate":"2019-06-01"} parentalCareMerge=undefined
+exemption: isExempt=true applied=[] undetermined=["154-5-final-one-house-restart-unverified"]
+stage=excluded type=none eff=2 applicable=false
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+warnings=[]
+  exclusion* — 배제 :: 혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+notices=[]
+===== M4 no marriage =====
+validationErrors(⑧ error): []
+body.mergedHouseholdFirstHouse=undefined marriageMerge=undefined parentalCareMerge=undefined
+exemption: isExempt=false applied=[] undetermined=["89-2-confirm:0"]
+stage=surcharged type=multi_house_2 eff=2 applicable=true
+exclusionReasons=[]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  conclusion* — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+notices=[]
+===== M5 C house_only =====
+validationErrors(⑧ error): []
+body.mergedHouseholdFirstHouse={"kind":"house_only"} marriageMerge={"marriageDate":"2019-06-01"} parentalCareMerge=undefined
+exemption: isExempt=true applied=[] undetermined=["154-5-final-one-house-restart-unverified"]
+stage=excluded type=none eff=2 applicable=false
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+warnings=[]
+  exclusion* — 배제 :: 혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+notices=[]
+===== M6 2H seller_side =====
+validationErrors(⑧ error): []
+body.mergedHouseholdFirstHouse=undefined marriageMerge={"marriageDate":"2019-06-01"} parentalCareMerge=undefined
+exemption: isExempt=false applied=[] undetermined=[]
+stage=surcharged type=multi_house_2 eff=2 applicable=true
+exclusionReasons=[]
+warnings=[]
+  exclusion — 해당 없음 :: 검토한 중과 배제 사유 중 해당하는 것이 없습니다.
+  conclusion* — 2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+  checks=[]
+notices=[]
+===== M7 2H counterpart_side =====
+validationErrors(⑧ error): []
+body.mergedHouseholdFirstHouse=undefined marriageMerge={"marriageDate":"2019-06-01"} parentalCareMerge=undefined
+exemption: isExempt=true applied=["155-5-marriage-merge"] undetermined=[]
+stage=excluded type=none eff=2 applicable=false
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①6호(2023.2.28. 개정 전))"}]
+warnings=[]
+  exclusion* — 배제 :: 혼인일(2019-06-01) 5년 내 먼저 양도 — 1세대1주택 의제 중과 배제 (소득세법 시행령 §167의10①6호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+notices=[]
+===== M8 D parental none =====
+validationErrors(⑧ error): []
+body.mergedHouseholdFirstHouse={"kind":"none"} marriageMerge=undefined parentalCareMerge={"mergeDate":"2019-06-01","parentAge":"over_60"}
+exemption: isExempt=false applied=[] undetermined=["89-2-confirm:0"]
+stage=excluded type=none eff=2 applicable=false
+exclusionReasons=[{"type":"parental_care_merge","detail":"동거봉양 합가일(2019-06-01) 10년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①6호(2023.2.28. 개정 전))"}]
+warnings=[]
+  exclusion* — 배제 :: 동거봉양 합가일(2019-06-01) 10년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①6호(2023.2.28. 개정 전)). / 이 사유로 다주택 중과가 배제됩니다.
+  conclusion — 중과 없음 :: 다주택 중과를 적용하지 않습니다.
+  checks=[]
+notices=[]
+===== T calc engine (2021-06-01, 강남 20억/3억) =====
+T0 no marriage: {"totalTax":1141772500,"reasons":[],"surchargeType":"multi_house_2"}
+T1 marriage + blank: {"totalTax":667342500,"reasons":["marriage_merge"],"surchargeType":"none","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}
+T2 marriage + none: {"totalTax":667342500,"reasons":["marriage_merge"],"surchargeType":"none","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}
+T3 marriage + succeeded_right: {"totalTax":340038600,"reasons":["marriage_merge"],"surchargeType":"none","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}

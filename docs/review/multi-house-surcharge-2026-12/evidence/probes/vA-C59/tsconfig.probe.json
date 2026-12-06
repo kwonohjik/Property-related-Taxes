@@ -1,0 +1,5 @@
+{
+  "extends": "tsconfig.json",
+  "compilerOptions": { "noEmit": true, "incremental": false, "baseUrl": "<review-worktree>", "paths": { "@/*": ["./*"] } },
+  "include": ["__tests__/zz-mhsr-probe/vA-C59-02.probe.test.ts", "next-env.d.ts"]
+}

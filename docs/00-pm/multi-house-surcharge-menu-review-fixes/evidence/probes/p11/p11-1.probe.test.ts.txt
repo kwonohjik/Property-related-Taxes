@@ -1,0 +1,57 @@
+import { describe, it } from "vitest";
+import { buildSurchargeNarrative } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const GANGNAM = "1168010100", SEOCHO = "1165010100", GWACHEON = "4129010100", POSEUNG = "4122025621";
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function input(td: string, houses: object[], over: Record<string, unknown> = {}): TransferTaxInput {
+  return baseTransferInput({
+    transferDate: new Date(td), acquisitionDate: new Date("2015-01-01"), isOneHousehold: true, isRegulatedArea: true,
+    householdHousingCount: houses.length, residencePeriodMonths: 0, houses: houses as never, sellingHouseId: "selling", ...over,
+  } as never);
+}
+function narrate(i: TransferTaxInput) {
+  const rates = parseRatesFromMap(loadFallbackTransferRates(i.transferDate));
+  const hce = resolveHceGeneralHouseAcquisitionDate(i);
+  const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, hce)!;
+  return { headline, n: buildSurchargeNarrative(i, rates, headline, hce)! };
+}
+const right = (id: string) => ({ id, type: "redevelopment_right", acquisitionDate: new Date("2020-01-01"), region: "capital", regionCriteria: "REGION", rightValue: 500_000_000, regionCode: "4121010100" });
+const sell = (over = {}) => house("selling", POSEUNG, { region: "capital", regionCriteria: "VALUE", officialPrice: 200_000_000, ...over });
+const out: string[] = [];
+const dump = (label: string, r: ReturnType<typeof narrate>) => {
+  out.push(`## ${label} stage=${r.n.stage} type=${r.headline.surchargeType} eff=${r.headline.effectiveHouseCount} countedRights=${r.headline.countedRightCount}`);
+  for (const s of r.n.steps) out.push(`  [${s.id}] verdict=${s.verdict} basis=${JSON.stringify(s.basis)}\n     S=${JSON.stringify(s.sentences)}\n     N=${JSON.stringify(s.houseNotes)}`);
+  out.push(`  checks=${JSON.stringify(r.n.checks)}`);
+  out.push(`  exclusionReasons=${JSON.stringify(r.headline.exclusionReasons)}`);
+};
+describe("p11-1", () => {
+  it("run", () => {
+    for (const td of ["2021-06-01", "2025-06-01"]) {
+      dump(`MS38 2주택 ${td}`, narrate(input(td, [sell(), house("h2", GANGNAM), house("h3", GWACHEON)])));
+      dump(`MS38 3주택 ${td}`, narrate(input(td, [sell(), house("h2", GANGNAM), house("h3", GWACHEON), house("h4", SEOCHO)])));
+      dump(`MS38 1+1 ${td}`, narrate(input(td, [sell(), house("h2", GANGNAM)], { presaleRights: [right("r1")] })));
+      dump(`MS38 합3 ${td}`, narrate(input(td, [sell(), house("h2", GANGNAM), house("h3", GWACHEON)], { presaleRights: [right("r1")] })));
+    }
+    // MS-51
+    dump("MS51 주소없음 capital", narrate(input("2021-06-01", [house("selling", undefined, { region: "capital", officialPrice: 500_000_000 }), house("h2", GANGNAM)])));
+    dump("MS51 주소없음 non_capital", narrate(input("2021-06-01", [house("selling", undefined, { region: "non_capital", officialPrice: 500_000_000 }), house("h2", GANGNAM)])));
+    // MS-53
+    dump("MS53 (1) 과천 양도+포승 2억 행", narrate(input("2021-06-01", [house("selling", GWACHEON), house("h2", POSEUNG, { officialPrice: 200_000_000, region: "capital", regionCriteria: "VALUE" }), house("h3", GANGNAM)])));
+    dump("MS53 (2) 강남 양도+소형신축 행 2025", narrate(input("2025-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: new Date("2024-03-01"), completionDate: new Date("2024-03-01"), exclusiveArea: 59, isApartment: false, acquisitionPrice: 500_000_000 })])));
+    dump("MS53 (2b) 면적 없음", narrate(input("2025-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: new Date("2024-03-01"), completionDate: new Date("2024-03-01"), isApartment: false, acquisitionPrice: 500_000_000 })])));
+    // C37
+    dump("C37 위기취득 2021", narrate(input("2021-06-01", [house("selling", GANGNAM, { acquisitionDate: new Date("2010-06-01") }), house("h2", SEOCHO)])));
+    const fs = require("node:fs");
+    fs.writeFileSync("evidence/probes/p11/p11-1.observed.txt", out.join("\n"));
+    console.log(out.join("\n"));
+  });
+});

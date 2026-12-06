@@ -1,0 +1,91 @@
+import { describe, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { determineMultiHouseSurcharge, type PresaleRight } from "@/lib/tax-engine/multi-house-surcharge";
+import { defaultRules, mockRegulatedHistory, suspensionNone, makeHouse, makeInput } from "../tax-engine/_helpers/multi-house-mock";
+
+const LOG =
+  "evidence/probes/p02lens/p02lens-01.out.txt";
+writeFileSync(LOG, "");
+const log = (...a: unknown[]) => appendFileSync(LOG, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+const REG = { regionCode: "11680" };
+const run = (i: Parameters<typeof determineMultiHouseSurcharge>[0]) =>
+  determineMultiHouseSurcharge(i, defaultRules, mockRegulatedHistory, suspensionNone, true);
+const d = (s: string) => new Date(s);
+const dump = (tag: string, r: ReturnType<typeof run>) =>
+  log(`[${tag}]`, {
+    count: r.effectiveHouseCount,
+    raw: r.rawHouseCount,
+    type: r.surchargeType,
+    applicable: r.surchargeApplicable,
+    excluded: r.excludedHouses.map((e) => `${e.houseId}:${e.reason}:${e.detail}`),
+    rights: r.excludedPresaleRights,
+    marriageWarn: r.warnings.filter((w) => w.includes("배우자")).length,
+  });
+
+describe("p02lens-01 — P-02 계획서 현재값 재측정 + 반례", () => {
+  it("run", () => {
+    const m = { marriageDate: d("2019-06-01") };
+    const T = d("2021-03-02");
+    const self = () => makeHouse("self", { ...REG, acquisitionDate: d("2015-01-01"), mergeOrigin: "seller_side" });
+    const a2 = () => makeHouse("a2", { acquisitionDate: d("2012-01-01"), mergeOrigin: "seller_side" });
+    const b = (o = {}) => makeHouse("b", { acquisitionDate: d("2013-01-01"), mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", ...o });
+    const base = { sellingHouseId: "self", transferDate: T, marriageMerge: m };
+    const ps = (id: string, date: string, o: Partial<PresaleRight> = {}): PresaleRight => ({
+      id, type: "presale_right", acquisitionDate: d(date), region: "capital", ...o,
+    });
+    const rr = (id: string, date: string, o: Partial<PresaleRight> = {}): PresaleRight => ({
+      id, type: "redevelopment_right", acquisitionDate: d(date), region: "capital", ...o,
+    });
+
+    // ── 계획서 5.1 「현재(실측)」 재측정 (원 출처 p02-01이 덮여 남지 않음) ──
+    dump("G-0", run(makeInput([self(), a2(), b()], base)));
+    const p2nd = () => makeHouse("p", { acquisitionDate: d("2010-01-01"), mergeOrigin: "second_merge_side" });
+    dump("G-1 혼인 먼저 이중합가", run(makeInput([self(), b(), p2nd()], { ...base, parentalCareMerge: { mergeDate: d("2020-06-01") } })));
+    dump(
+      "G-2 동거봉양 먼저",
+      run(
+        makeInput(
+          [self(), b({ mergeOrigin: "second_merge_side" }), makeHouse("p", { acquisitionDate: d("2010-01-01"), mergeOrigin: "counterpart_side" })],
+          { ...base, parentalCareMerge: { mergeDate: d("2019-01-01") } },
+        ),
+      ),
+    );
+    dump("G-6 혼인 뒤 2020 분양권", run(makeInput([self(), a2(), b()], { ...base, presaleRights: [ps("r", "2020-03-01")] })));
+    dump("G-7 혼인 뒤 2021 분양권", run(makeInput([self(), a2(), b()], { ...base, presaleRights: [ps("r", "2021-02-01")] })));
+    dump("G-12 주택2+입주권(아니오)", run(makeInput([self(), b()], { ...base, presaleRights: [rr("rr", "2018-01-01", { spouseHeldAtTransfer: "no" })] })));
+    dump("G-13 혼인 뒤 주택 n", run(makeInput([self(), b(), makeHouse("n", { acquisitionDate: d("2020-01-01") })], base)));
+    dump("G-14 5년 경과", run(makeInput([self(), a2(), b()], { ...base, transferDate: d("2025-06-02") })));
+    dump(
+      "G-15 혼인 없음 동거봉양만",
+      run(
+        makeInput([self(), a2(), makeHouse("p", { acquisitionDate: d("2010-01-01"), mergeOrigin: "counterpart_side" })], {
+          sellingHouseId: "self",
+          transferDate: T,
+          parentalCareMerge: { mergeDate: d("2019-01-01") },
+        }),
+      ),
+    );
+
+    // ── 반례 L-A: 혼인 먼저 이중합가 + 혼인 전 배우자 입주권(산입) — ⑨ 닫힘(혼인일 주택 2) · ⑤ 열림(혼인일 주택+권리 3) ──
+    // 계획서 0-1(산입 권리 있으면 ⑤ 경로만): 혼인일 현재 수 = self·b + 입주권 = 3 → 열림 → b·r 차감 → 2
+    // 법령: §104⑦3호 주택 3(self·b·p), ⑨ 혼인일 주택 2 → 미적용 → 3호 해당
+    const rA = rr("r", "2018-01-01", { spouseHeldAtTransfer: "yes" });
+    dump(
+      "L-A 이중합가+배우자 입주권",
+      run(makeInput([self(), b(), p2nd()], { ...base, parentalCareMerge: { mergeDate: d("2020-06-01") }, presaleRights: [rA] })),
+    );
+    dump("L-A0 대조(동거봉양 없음)", run(makeInput([self(), b()], { ...base, presaleRights: [rA] })));
+    // ── 반례 L-B: 혼인 먼저 이중합가 · 부모가 2018 입주권(산입)을 가져옴 — 권리에는 합가 전 보유자 칸이 없다 ──
+    // 계획서 E1: 혼인일 현재 수 = self·b(주택) + 취득일 ≤ 혼인일 산입 권리 rp = 3 → 열림 → b 차감 → 2
+    // 법령: 혼인일 현재 세대 = self·b = 2 → ⑤ 미적용 → §104⑦4호 합 3
+    const rp = rr("rp", "2018-01-01", { spouseHeldAtTransfer: "no" });
+    dump(
+      "L-B 이중합가+부모 입주권",
+      run(makeInput([self(), b()], { ...base, parentalCareMerge: { mergeDate: d("2020-06-01") }, presaleRights: [rp] })),
+    );
+    dump(
+      "L-B' 대조(b 아니오)",
+      run(makeInput([self(), b({ spouseHeldAtTransfer: "no" })], { ...base, parentalCareMerge: { mergeDate: d("2020-06-01") }, presaleRights: [rp] })),
+    );
+  });
+});

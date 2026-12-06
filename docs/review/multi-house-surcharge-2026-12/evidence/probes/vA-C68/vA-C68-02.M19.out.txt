@@ -1,0 +1,27 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:31538) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx
+[vA-C68] MUT=M19
+
+stdout | __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx > vA-C68-02 뮤턴트 하 화면 관측 MUT=M19 > M19 관측 — 2018-03-31 결과 → ⑤ → 세액 비교하기
+O19 scope {"supported":false,"reason":"before_2018_04_01"}
+O19 step 4 unsupported: null | CTA: true
+
+stdout | __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx > vA-C68-02 뮤턴트 하 화면 관측 MUT=M19 > M19 관측 — 2018-03-31 결과 → ⑤ → 세액 비교하기
+O19 after CTA: lastBody.simulation= {"acquisitionPrice":500000000,"expenses":0} | scope= {"supported":false,"reason":"before_2018_04_01"} | simulation= null | error= null
+O19 rendered: server-unsupported= false | sim card= false | sim-a-total= false
+
+stdout | __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx > vA-C68-02 뮤턴트 하 화면 관측 MUT=M19 > M18 관측 — 2021 결과 → 홈 → 확인
+O18 after home: hasResult= false step= 0 push= [["/"]]
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx > vA-C68-02 뮤턴트 하 화면 관측 MUT=M19 > M19 관측 — 2018-03-31 결과 → ⑤ → 세액 비교하기 155ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C68-02.probe.test.tsx > vA-C68-02 뮤턴트 하 화면 관측 MUT=M19 > M18 관측 — 2021 결과 → 홈 → 확인 165ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  16:37:16
+   Duration  5.09s (transform 2.98s, setup 37ms, import 4.32s, tests 321ms, environment 296ms)
+

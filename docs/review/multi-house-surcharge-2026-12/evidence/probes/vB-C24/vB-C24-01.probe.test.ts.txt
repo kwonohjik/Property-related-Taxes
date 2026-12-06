@@ -1,0 +1,105 @@
+/**
+ * vB-C24-01 probe — 사원용 ④ 의제의 「제공 지속」 비대칭 (관측 전용)
+ * E: 엔진 술어 직접 — 사원용 3년 / 임대 3년 양도일 전 말소 / 어린이집 3년 종료
+ * R: route — 2021-06-01 강남 5억 양도 + 서초 사원용 3년 (경고·확인 필요 문구 전수)
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "evidence/probes/vB-C24/vB-C24-01.observed.txt";
+writeFileSync(OUT, "");
+const log = (...a: unknown[]) => appendFileSync(OUT, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { dutyPeriodPendingReason } from "@/lib/tax-engine/multi-house-surcharge-group-exclusion";
+import { isLongTermRentalDutyPeriodPending } from "@/lib/tax-engine/multi-house-surcharge-count";
+import type { HouseInfo } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const TD = new Date(Date.UTC(2021, 5, 1));
+
+function baseHouse(p: Partial<HouseInfo>): HouseInfo {
+  return {
+    id: "x",
+    acquisitionDate: new Date(Date.UTC(2015, 0, 1)),
+    officialPrice: 500_000_000,
+    region: "capital",
+    ...p,
+  } as unknown as HouseInfo;
+}
+
+function form(td: string, houses: Array<Record<string, unknown>>): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td,
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  expect(res.status, JSON.stringify(json?.error)).toBe(200);
+  return { data: json.data, body };
+}
+
+describe("vB-C24-01", () => {
+  it("E — 술어 직접", () => {
+    log("E1 사원용 3년 →", dutyPeriodPendingReason(baseHouse({ isEmployeeHousing: true, freeProvisionYears: 3 }), TD));
+    log("E1b 사원용 9.9년 →", dutyPeriodPendingReason(baseHouse({ isEmployeeHousing: true, freeProvisionYears: 9.9 }), TD));
+    log("E2 어린이집 3년 2020-01-01 종료 →", dutyPeriodPendingReason(baseHouse({ isDayCareCenter: true, dayCareOperationYears: 3, dayCareEndDate: new Date(Date.UTC(2020, 0, 1)) }), TD));
+    log("E3 어린이집 3년 상태 모름(둘 다 없음) →", dutyPeriodPendingReason(baseHouse({ isDayCareCenter: true, dayCareOperationYears: 3 }), TD));
+    const rentalBase = {
+      isLongTermRental: true,
+      rentalType: "E",
+      isRegisteredRental: true,
+      rentalRegistrationDate: new Date("2019-01-01"),
+      businessRegistrationDate: new Date("2019-01-01"),
+      rentalStartOfficialPrice: 500_000_000,
+      rentIncreaseUnder5Pct: true,
+      rentalPeriodYears: 2,
+    } as Partial<HouseInfo>;
+    log("E4 마목 임대 2018 등록 · 말소 없음 · pending →", isLongTermRentalDutyPeriodPending(baseHouse(rentalBase), TD));
+    log("E5 같은 임대 · 2020-01-01 말소(양도일 전) · pending →", isLongTermRentalDutyPeriodPending(baseHouse({ ...rentalBase, rentalCancelledDate: new Date(Date.UTC(2020, 0, 1)), rentalCancellationReason: "voluntary" } as Partial<HouseInfo>), TD));
+  });
+
+  it("R — route 2021-06-01 사원용 3년", async () => {
+    const r = await judge(form("2021-06-01", [{ id: "sc", regionCode: SEOCHO, officialPrice: "500000000", isEmployeeHousing: true, freeProvisionYears: "3" }]));
+    const h = r.data.headline;
+    log("R1 surchargeType", h?.result.surchargeType, "applicable", h?.result.surchargeApplicable, "stage", h?.decisionStage);
+    log("R1 exclusionReasons", h?.result.exclusionReasons);
+    log("R1 warnings", h?.result.warnings);
+    const all = JSON.stringify(r.data);
+    const idx = all.indexOf("확인 필요");
+    log("R1 '확인 필요' 문맥", all.slice(Math.max(0, idx - 300), idx + 80));
+    log("R1 data keys", Object.keys(r.data), "headline keys", Object.keys(h ?? {}), "result keys", Object.keys(h?.result ?? {}));
+    for (const k of ["needsReview", "reviewItems", "unknowns", "checks", "confirmations", "notices", "checkItems"]) {
+      if (h?.[k] !== undefined) log("R1 headline." + k, h[k]);
+      if (h?.result?.[k] !== undefined) log("R1 result." + k, h.result[k]);
+      if (r.data?.[k] !== undefined) log("R1 data." + k, r.data[k]);
+    }
+    log("R1 '확인 필요' 출현 수", (all.match(/확인 필요/g) ?? []).length);
+    log("R1 '제공 중' 출현 수", (all.match(/제공 중/g) ?? []).length);
+    log("R1 sc payload", r.body.property.houses.find((x: { id: string }) => x.id === "sc"));
+    const r2 = await judge(form("2021-06-01", [{ id: "sc", regionCode: SEOCHO, officialPrice: "500000000" }]));
+    log("R2 (사원용 아님) surchargeType", r2.data.headline?.result.surchargeType, "stage", r2.data.headline?.decisionStage);
+  });
+});

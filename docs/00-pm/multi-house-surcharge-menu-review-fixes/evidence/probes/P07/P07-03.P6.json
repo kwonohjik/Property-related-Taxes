@@ -1,0 +1,695 @@
+{
+ "data": {
+  "scope": {
+   "supported": true
+  },
+  "transferDate": "2026-12-01",
+  "judgmentBaseDate": "2026-12-06",
+  "exemption": {
+   "judgment": {
+    "isExempt": false,
+    "isPartialExempt": true,
+    "exemptReason": "일시적 2주택 고가주택",
+    "deemedOneHouseBy155": true,
+    "appliedExceptions": [
+     {
+      "id": "155-1-temporary-two-house",
+      "label": "일시적 2주택",
+      "legalBasis": "소득세법 시행령 §155"
+     }
+    ],
+    "article89Clause2": {
+     "status": "not_applicable"
+    },
+    "pending": [],
+    "undetermined": [],
+    "unmetExceptions": [],
+    "requirementReview": {
+     "scheme": "155-1-temporary-two-house",
+     "items": [
+      {
+       "id": "one-year",
+       "label": "종전주택 취득일부터 1년 이상 지난 뒤 신규주택 취득",
+       "status": "met",
+       "facts": [
+        {
+         "label": "종전주택 취득일",
+         "value": "2015-01-01"
+        },
+        {
+         "label": "1년 경과일",
+         "value": "2016-01-02"
+        },
+        {
+         "label": "신규주택 취득일",
+         "value": "2026-03-01"
+        }
+       ],
+       "legalBasis": "소득세법 시행령 §155①"
+      },
+      {
+       "id": "disposal-deadline",
+       "label": "신규주택 취득일부터 3년 이내 종전주택 양도",
+       "status": "met",
+       "facts": [
+        {
+         "label": "신규주택 취득일",
+         "value": "2026-03-01"
+        },
+        {
+         "label": "처분기한",
+         "value": "2029-03-02"
+        },
+        {
+         "label": "양도(예정)일",
+         "value": "2026-12-01"
+        }
+       ],
+       "note": "역상 말일 2029-03-01이 토요일·공휴일이라 기한이 2029-03-02까지 늘어났습니다(국세기본법 §4 → 민법 §161). 이 해의 관공서 공휴일은 규정·음력으로 계산한 예정 공휴일 기준이라 임시공휴일·규정 개정은 반영하지 않았습니다 — 말일 또는 그 뒤 날이 임시공휴일로 지정되면 기한이 더 늘어납니다.",
+       "legalBasis": "소득세법 시행령 §155①"
+      },
+      {
+       "id": "holding",
+       "label": "종전주택 보유기간 2년 이상",
+       "status": "met",
+       "facts": [
+        {
+         "label": "보유 기산일",
+         "value": "2015-01-01"
+        },
+        {
+         "label": "보유기간",
+         "value": "11년 11개월"
+        }
+       ],
+       "legalBasis": "소득세법 시행령 §154"
+      },
+      {
+       "id": "residence",
+       "label": "종전주택 거주기간 2년 이상(취득 당시 조정대상지역인 경우)",
+       "status": "not_required",
+       "facts": [
+        {
+         "label": "취득 당시 조정대상지역",
+         "value": "비해당"
+        },
+        {
+         "label": "거주기간",
+         "value": "0개월"
+        }
+       ],
+       "note": "취득 당시 조정대상지역이 아니어서 거주요건이 없습니다.",
+       "legalBasis": "소득세법 시행령 §154"
+      },
+      {
+       "id": "high-value",
+       "label": "고가주택(양도가액 12억원 초과) — 12억원 초과분 과세",
+       "status": "partial",
+       "facts": [
+        {
+         "label": "고가주택 판정 가액(주택 전체)",
+         "value": "1,500,000,000"
+        },
+        {
+         "label": "고가주택 기준금액",
+         "value": "12억"
+        }
+       ],
+       "note": "고가주택이므로 양도차익 중 12억원 초과분에 해당하는 부분은 과세됩니다.",
+       "legalBasis": "소득세법 §89 ①"
+      }
+     ]
+    },
+    "legalBasis": [
+     "소득세법 시행령 §155"
+    ]
+   },
+   "judgmentBaseDate": "2026-12-06",
+   "houseCount": {
+    "total": 2,
+    "countedForExemption": 2,
+    "excluded": []
+   }
+  },
+  "notices": [],
+  "headline": {
+   "result": {
+    "effectiveHouseCount": 1,
+    "rawHouseCount": 2,
+    "excludedHouses": [
+     {
+      "houseId": "gh",
+      "reason": "population_decline_second_home",
+      "detail": "인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"
+     }
+    ],
+    "excludedPresaleRights": [],
+    "isRegulatedAtTransfer": true,
+    "surchargeApplicable": false,
+    "surchargeType": "none",
+    "isSurchargeSuspended": false,
+    "exclusionReasons": [],
+    "warnings": []
+   },
+   "application": {
+    "isSurchargeCase": false,
+    "isSuspended": false,
+    "isSurchargeApplied": false,
+    "isRateSurchargeApplied": false,
+    "effectiveSurchargeType": "none",
+    "effectiveHouseCount": 1,
+    "surchargeTypeKey": "multi_house_2"
+   },
+   "decisionStage": "one_house_or_less",
+   "narrative": {
+    "stage": "one_house_or_less",
+    "steps": [
+     {
+      "id": "regulated",
+      "title": "조정대상지역",
+      "verdict": "조정대상지역",
+      "sentences": [
+       "양도일(2026-12-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+      ],
+      "houseNotes": [],
+      "basis": [
+       "2017-08-03 고시 — 서울특별시 강남구 지정"
+      ],
+      "decisive": false
+     },
+     {
+      "id": "criteria",
+      "title": "판정기준(지역기준·가액기준)",
+      "verdict": "지역기준",
+      "sentences": [
+       "소재지가 서울특별시라 지역기준이 적용됩니다.",
+       "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+      ],
+      "houseNotes": [],
+      "basis": [
+       "소득세법 시행령 §167의3①1호"
+      ],
+      "decisive": false
+     },
+     {
+      "id": "count",
+      "title": "중과 판정 주택 수",
+      "verdict": "1 — 1 이하",
+      "sentences": [
+       "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+       "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+      ],
+      "houseNotes": [
+       {
+        "houseId": "gh",
+        "text": "인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"
+       }
+      ],
+      "basis": [
+       "소득세법 시행령 §167의3"
+      ],
+      "decisive": true
+     },
+     {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "중과 없음",
+      "sentences": [
+       "다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+     }
+    ],
+    "checks": []
+   }
+  },
+  "rows": {
+   "houses": [
+    {
+     "houseId": "selling",
+     "basis": "headline",
+     "result": {
+      "effectiveHouseCount": 1,
+      "rawHouseCount": 2,
+      "excludedHouses": [
+       {
+        "houseId": "gh",
+        "reason": "population_decline_second_home",
+        "detail": "인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"
+       }
+      ],
+      "excludedPresaleRights": [],
+      "isRegulatedAtTransfer": true,
+      "surchargeApplicable": false,
+      "surchargeType": "none",
+      "isSurchargeSuspended": false,
+      "exclusionReasons": [],
+      "warnings": []
+     },
+     "stage": "one_house_or_less",
+     "sensitivity": [],
+     "regionCodeMissing": false,
+     "regionCriteria": {
+      "criteria": "REGION",
+      "reason": "seoul"
+     },
+     "regulated": {
+      "isRegulated": true,
+      "confidence": "high",
+      "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+     },
+     "countExclusion": null
+    },
+    {
+     "houseId": "gh",
+     "basis": "simplified",
+     "result": {
+      "effectiveHouseCount": 1,
+      "rawHouseCount": 2,
+      "excludedHouses": [
+       {
+        "houseId": "gh",
+        "reason": "population_decline_second_home",
+        "detail": "인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"
+       }
+      ],
+      "excludedPresaleRights": [],
+      "isRegulatedAtTransfer": false,
+      "surchargeApplicable": false,
+      "surchargeType": "none",
+      "isSurchargeSuspended": false,
+      "exclusionReasons": [],
+      "warnings": []
+     },
+     "stage": "one_house_or_less",
+     "sensitivity": [],
+     "regionCodeMissing": false,
+     "regionCriteria": {
+      "criteria": "VALUE",
+      "reason": "eup_myeon"
+     },
+     "regulated": {
+      "isRegulated": false,
+      "confidence": "high",
+      "basis": "2026-12-01 기준 미지정 지역(28710)"
+     },
+     "countExclusion": {
+      "reason": "population_decline_second_home",
+      "detail": "인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"
+     }
+    }
+   ],
+   "rights": []
+  },
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "simulation": {
+   "status": "computed",
+   "withSurcharge": {
+    "isExempt": false,
+    "transferGain": 700000000,
+    "longTermHoldingDeduction": 30800000,
+    "longTermHoldingRate": 0.22,
+    "basicDeduction": 2500000,
+    "taxBase": 106700000,
+    "appliedRate": 0.35,
+    "surchargeRate": null,
+    "calculatedTax": 21905000,
+    "reductionAmount": 0,
+    "localIncomeTax": 2190500,
+    "totalTax": 24095500
+   },
+   "withoutSurcharge": {
+    "isExempt": false,
+    "transferGain": 700000000,
+    "longTermHoldingDeduction": 30800000,
+    "longTermHoldingRate": 0.22,
+    "basicDeduction": 2500000,
+    "taxBase": 106700000,
+    "appliedRate": 0.35,
+    "surchargeRate": null,
+    "calculatedTax": 21905000,
+    "reductionAmount": 0,
+    "localIncomeTax": 2190500,
+    "totalTax": 24095500
+   },
+   "difference": 0
+  }
+ }
+}{
+ "data": {
+  "scope": {
+   "supported": true
+  },
+  "transferDate": "2026-12-01",
+  "judgmentBaseDate": "2026-12-06",
+  "exemption": {
+   "judgment": {
+    "isExempt": false,
+    "isPartialExempt": true,
+    "exemptReason": "일시적 2주택 고가주택",
+    "deemedOneHouseBy155": true,
+    "appliedExceptions": [
+     {
+      "id": "155-1-temporary-two-house",
+      "label": "일시적 2주택",
+      "legalBasis": "소득세법 시행령 §155"
+     }
+    ],
+    "article89Clause2": {
+     "status": "not_applicable"
+    },
+    "pending": [],
+    "undetermined": [],
+    "unmetExceptions": [],
+    "requirementReview": {
+     "scheme": "155-1-temporary-two-house",
+     "items": [
+      {
+       "id": "one-year",
+       "label": "종전주택 취득일부터 1년 이상 지난 뒤 신규주택 취득",
+       "status": "met",
+       "facts": [
+        {
+         "label": "종전주택 취득일",
+         "value": "2015-01-01"
+        },
+        {
+         "label": "1년 경과일",
+         "value": "2016-01-02"
+        },
+        {
+         "label": "신규주택 취득일",
+         "value": "2026-03-01"
+        }
+       ],
+       "legalBasis": "소득세법 시행령 §155①"
+      },
+      {
+       "id": "disposal-deadline",
+       "label": "신규주택 취득일부터 3년 이내 종전주택 양도",
+       "status": "met",
+       "facts": [
+        {
+         "label": "신규주택 취득일",
+         "value": "2026-03-01"
+        },
+        {
+         "label": "처분기한",
+         "value": "2029-03-02"
+        },
+        {
+         "label": "양도(예정)일",
+         "value": "2026-12-01"
+        }
+       ],
+       "note": "역상 말일 2029-03-01이 토요일·공휴일이라 기한이 2029-03-02까지 늘어났습니다(국세기본법 §4 → 민법 §161). 이 해의 관공서 공휴일은 규정·음력으로 계산한 예정 공휴일 기준이라 임시공휴일·규정 개정은 반영하지 않았습니다 — 말일 또는 그 뒤 날이 임시공휴일로 지정되면 기한이 더 늘어납니다.",
+       "legalBasis": "소득세법 시행령 §155①"
+      },
+      {
+       "id": "holding",
+       "label": "종전주택 보유기간 2년 이상",
+       "status": "met",
+       "facts": [
+        {
+         "label": "보유 기산일",
+         "value": "2015-01-01"
+        },
+        {
+         "label": "보유기간",
+         "value": "11년 11개월"
+        }
+       ],
+       "legalBasis": "소득세법 시행령 §154"
+      },
+      {
+       "id": "residence",
+       "label": "종전주택 거주기간 2년 이상(취득 당시 조정대상지역인 경우)",
+       "status": "not_required",
+       "facts": [
+        {
+         "label": "취득 당시 조정대상지역",
+         "value": "비해당"
+        },
+        {
+         "label": "거주기간",
+         "value": "0개월"
+        }
+       ],
+       "note": "취득 당시 조정대상지역이 아니어서 거주요건이 없습니다.",
+       "legalBasis": "소득세법 시행령 §154"
+      },
+      {
+       "id": "high-value",
+       "label": "고가주택(양도가액 12억원 초과) — 12억원 초과분 과세",
+       "status": "partial",
+       "facts": [
+        {
+         "label": "고가주택 판정 가액(주택 전체)",
+         "value": "1,500,000,000"
+        },
+        {
+         "label": "고가주택 기준금액",
+         "value": "12억"
+        }
+       ],
+       "note": "고가주택이므로 양도차익 중 12억원 초과분에 해당하는 부분은 과세됩니다.",
+       "legalBasis": "소득세법 §89 ①"
+      }
+     ]
+    },
+    "legalBasis": [
+     "소득세법 시행령 §155"
+    ]
+   },
+   "judgmentBaseDate": "2026-12-06",
+   "houseCount": {
+    "total": 2,
+    "countedForExemption": 2,
+    "excluded": []
+   }
+  },
+  "notices": [],
+  "headline": {
+   "result": {
+    "effectiveHouseCount": 1,
+    "rawHouseCount": 2,
+    "excludedHouses": [
+     {
+      "houseId": "gh",
+      "reason": "population_decline_second_home",
+      "detail": "인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"
+     }
+    ],
+    "excludedPresaleRights": [],
+    "isRegulatedAtTransfer": true,
+    "surchargeApplicable": false,
+    "surchargeType": "none",
+    "isSurchargeSuspended": false,
+    "exclusionReasons": [],
+    "warnings": []
+   },
+   "application": {
+    "isSurchargeCase": false,
+    "isSuspended": false,
+    "isSurchargeApplied": false,
+    "isRateSurchargeApplied": false,
+    "effectiveSurchargeType": "none",
+    "effectiveHouseCount": 1,
+    "surchargeTypeKey": "multi_house_2"
+   },
+   "decisionStage": "one_house_or_less",
+   "narrative": {
+    "stage": "one_house_or_less",
+    "steps": [
+     {
+      "id": "regulated",
+      "title": "조정대상지역",
+      "verdict": "조정대상지역",
+      "sentences": [
+       "양도일(2026-12-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+      ],
+      "houseNotes": [],
+      "basis": [
+       "2017-08-03 고시 — 서울특별시 강남구 지정"
+      ],
+      "decisive": false
+     },
+     {
+      "id": "criteria",
+      "title": "판정기준(지역기준·가액기준)",
+      "verdict": "지역기준",
+      "sentences": [
+       "소재지가 서울특별시라 지역기준이 적용됩니다.",
+       "지역기준 지역의 주택은 기준시가와 관계없이 주택 수에 산입하고 중과 판정 대상이 됩니다."
+      ],
+      "houseNotes": [],
+      "basis": [
+       "소득세법 시행령 §167의3①1호"
+      ],
+      "decisive": false
+     },
+     {
+      "id": "count",
+      "title": "중과 판정 주택 수",
+      "verdict": "1 — 1 이하",
+      "sentences": [
+       "세대가 보유한 주택·조합원입주권·분양권 2개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.",
+       "중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다."
+      ],
+      "houseNotes": [
+       {
+        "houseId": "gh",
+        "text": "인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"
+       }
+      ],
+      "basis": [
+       "소득세법 시행령 §167의3"
+      ],
+      "decisive": true
+     },
+     {
+      "id": "conclusion",
+      "title": "결론",
+      "verdict": "중과 없음",
+      "sentences": [
+       "다주택 중과를 적용하지 않습니다."
+      ],
+      "houseNotes": [],
+      "basis": [],
+      "decisive": false
+     }
+    ],
+    "checks": []
+   }
+  },
+  "rows": {
+   "houses": [
+    {
+     "houseId": "selling",
+     "basis": "headline",
+     "result": {
+      "effectiveHouseCount": 1,
+      "rawHouseCount": 2,
+      "excludedHouses": [
+       {
+        "houseId": "gh",
+        "reason": "population_decline_second_home",
+        "detail": "인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"
+       }
+      ],
+      "excludedPresaleRights": [],
+      "isRegulatedAtTransfer": true,
+      "surchargeApplicable": false,
+      "surchargeType": "none",
+      "isSurchargeSuspended": false,
+      "exclusionReasons": [],
+      "warnings": []
+     },
+     "stage": "one_house_or_less",
+     "sensitivity": [],
+     "regionCodeMissing": false,
+     "regionCriteria": {
+      "criteria": "REGION",
+      "reason": "seoul"
+     },
+     "regulated": {
+      "isRegulated": true,
+      "confidence": "high",
+      "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+     },
+     "countExclusion": null
+    },
+    {
+     "houseId": "gh",
+     "basis": "simplified",
+     "result": {
+      "effectiveHouseCount": 1,
+      "rawHouseCount": 2,
+      "excludedHouses": [
+       {
+        "houseId": "gh",
+        "reason": "population_decline_second_home",
+        "detail": "인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"
+       }
+      ],
+      "excludedPresaleRights": [],
+      "isRegulatedAtTransfer": false,
+      "surchargeApplicable": false,
+      "surchargeType": "none",
+      "isSurchargeSuspended": false,
+      "exclusionReasons": [],
+      "warnings": []
+     },
+     "stage": "one_house_or_less",
+     "sensitivity": [],
+     "regionCodeMissing": false,
+     "regionCriteria": {
+      "criteria": "VALUE",
+      "reason": "eup_myeon"
+     },
+     "regulated": {
+      "isRegulated": false,
+      "confidence": "high",
+      "basis": "2026-12-01 기준 미지정 지역(28710)"
+     },
+     "countExclusion": {
+      "reason": "population_decline_second_home",
+      "detail": "인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"
+     }
+    }
+   ],
+   "rights": []
+  },
+  "rateImpact": {
+   "surchargeType": "none",
+   "isSurchargeCase": false,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "simulation": {
+   "status": "computed",
+   "withSurcharge": {
+    "isExempt": false,
+    "transferGain": 700000000,
+    "longTermHoldingDeduction": 30800000,
+    "longTermHoldingRate": 0.22,
+    "basicDeduction": 2500000,
+    "taxBase": 106700000,
+    "appliedRate": 0.35,
+    "surchargeRate": null,
+    "calculatedTax": 21905000,
+    "reductionAmount": 0,
+    "localIncomeTax": 2190500,
+    "totalTax": 24095500
+   },
+   "withoutSurcharge": {
+    "isExempt": false,
+    "transferGain": 700000000,
+    "longTermHoldingDeduction": 30800000,
+    "longTermHoldingRate": 0.22,
+    "basicDeduction": 2500000,
+    "taxBase": 106700000,
+    "appliedRate": 0.35,
+    "surchargeRate": null,
+    "calculatedTax": 21905000,
+    "reductionAmount": 0,
+    "localIncomeTax": 2190500,
+    "totalTax": 24095500
+   },
+   "difference": 0
+  }
+ }
+}

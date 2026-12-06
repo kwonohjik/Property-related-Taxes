@@ -1,0 +1,24 @@
+### 1호 포승읍
+[
+ {
+  "houseId": "ps",
+  "reason": "low_price_local_300",
+  "detail": "지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"
+ }
+]
+### 12호 가목 59㎡
+[
+ {
+  "houseId": "sn",
+  "reason": "small_new_house",
+  "detail": "소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000"
+ }
+]
+### 12호 가목 전용 미입력
+[
+ {
+  "houseId": "sn2",
+  "reason": "small_new_house",
+  "detail": "소형 신축/미분양 특례 (전용 ?㎡, 취득가 500,000,000"
+ }
+]

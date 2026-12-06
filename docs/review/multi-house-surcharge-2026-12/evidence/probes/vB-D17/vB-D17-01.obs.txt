@@ -1,0 +1,471 @@
+
+===== P1 1세대 OFF · 양도=신규 · h1=종전 =====
+{
+  "label": "P1 1세대 OFF · 양도=신규 · h1=종전",
+  "status": 200,
+  "body": {
+    "isOneHousehold": false,
+    "marriageMerge": null,
+    "temporaryTwoHouse": null,
+    "houses": [
+      {
+        "id": "selling",
+        "acq": "2025-12-01"
+      },
+      {
+        "id": "h1",
+        "acq": "2015-01-01",
+        "isSpouseOwned": false
+      }
+    ]
+  },
+  "spouseQuestionOpens": false,
+  "validation": [
+    "warning isOneHousehold: 1세대에 해당하지 않으면 1세대1주택 비과세 판정 대상이 아닙니다."
+  ],
+  "notices": [],
+  "headline": {
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "checks": []
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ],
+  "s1Message": "이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+  "exemptionIsExempt": false,
+  "mentions1Household": []
+}
+
+===== P2 1세대 ON · 양도=신규 · h1=종전 =====
+{
+  "label": "P2 1세대 ON · 양도=신규 · h1=종전",
+  "status": 200,
+  "body": {
+    "isOneHousehold": true,
+    "marriageMerge": null,
+    "temporaryTwoHouse": null,
+    "houses": [
+      {
+        "id": "selling",
+        "acq": "2025-12-01"
+      },
+      {
+        "id": "h1",
+        "acq": "2015-01-01",
+        "isSpouseOwned": false
+      }
+    ]
+  },
+  "spouseQuestionOpens": false,
+  "validation": [],
+  "notices": [],
+  "headline": {
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "checks": []
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ],
+  "s1Message": "이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+  "exemptionIsExempt": false,
+  "mentions1Household": []
+}
+
+===== P3 1세대 OFF · 양도=종전(S1 전환 결과) =====
+{
+  "label": "P3 1세대 OFF · 양도=종전(S1 전환 결과)",
+  "status": 200,
+  "body": {
+    "isOneHousehold": false,
+    "marriageMerge": null,
+    "temporaryTwoHouse": {
+      "previousAcquisitionDate": "2015-01-01",
+      "newAcquisitionDate": "2025-12-01",
+      "newHouseRegionCode": "1165010100",
+      "newHouseRowId": "h1",
+      "newHouseOrigin": {
+        "kind": "general"
+      }
+    },
+    "houses": [
+      {
+        "id": "selling",
+        "acq": "2015-01-01"
+      },
+      {
+        "id": "h1",
+        "acq": "2025-12-01",
+        "isSpouseOwned": false
+      }
+    ]
+  },
+  "spouseQuestionOpens": false,
+  "validation": [
+    "warning isOneHousehold: 1세대에 해당하지 않으면 1세대1주택 비과세 판정 대상이 아닙니다."
+  ],
+  "notices": [],
+  "headline": {
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "checks": []
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ],
+  "s1Message": "이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+  "exemptionIsExempt": false,
+  "mentions1Household": []
+}
+
+===== P4 1세대 ON · 양도=종전(S1 전환 결과) =====
+{
+  "label": "P4 1세대 ON · 양도=종전(S1 전환 결과)",
+  "status": 200,
+  "body": {
+    "isOneHousehold": true,
+    "marriageMerge": null,
+    "temporaryTwoHouse": {
+      "previousAcquisitionDate": "2015-01-01",
+      "newAcquisitionDate": "2025-12-01",
+      "newHouseRegionCode": "1165010100",
+      "newHouseRowId": "h1",
+      "newHouseOrigin": {
+        "kind": "general"
+      }
+    },
+    "houses": [
+      {
+        "id": "selling",
+        "acq": "2015-01-01"
+      },
+      {
+        "id": "h1",
+        "acq": "2025-12-01",
+        "isSpouseOwned": false
+      }
+    ]
+  },
+  "spouseQuestionOpens": false,
+  "validation": [],
+  "notices": [],
+  "headline": {
+    "surchargeType": "none",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [
+      "temporary_two_house"
+    ],
+    "warnings": [],
+    "stage": "excluded",
+    "checks": []
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "type": "none",
+      "stage": "excluded",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    }
+  ],
+  "s1Message": "이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+  "exemptionIsExempt": false,
+  "mentions1Household": []
+}
+
+===== P5 1세대 OFF · 혼인일 2023-01-01 · 3주택 · h2 배우자 보유 예 =====
+{
+  "label": "P5 1세대 OFF · 혼인일 2023-01-01 · 3주택 · h2 배우자 보유 예",
+  "status": 200,
+  "body": {
+    "isOneHousehold": false,
+    "marriageMerge": {
+      "marriageDate": "2023-01-01"
+    },
+    "temporaryTwoHouse": {
+      "previousAcquisitionDate": "2015-01-01",
+      "newAcquisitionDate": "2016-01-01",
+      "newHouseRegionCode": "1165010100",
+      "newHouseRowId": "h1",
+      "newHouseOrigin": {
+        "kind": "general"
+      }
+    },
+    "houses": [
+      {
+        "id": "selling",
+        "acq": "2015-01-01"
+      },
+      {
+        "id": "h1",
+        "acq": "2016-01-01",
+        "isSpouseOwned": false,
+        "mergeOrigin": "seller_side"
+      },
+      {
+        "id": "h2",
+        "acq": "2017-01-01",
+        "spouseHeldAtTransfer": "yes",
+        "isSpouseOwned": false,
+        "mergeOrigin": "counterpart_side"
+      }
+    ]
+  },
+  "spouseQuestionOpens": true,
+  "validation": [
+    "warning isOneHousehold: 1세대에 해당하지 않으면 1세대1주택 비과세 판정 대상이 아닙니다."
+  ],
+  "notices": [],
+  "headline": {
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "checks": []
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    },
+    {
+      "id": "h2",
+      "type": "multi_house_3plus",
+      "stage": "surcharged",
+      "sens": [
+        "S1",
+        "S3"
+      ]
+    }
+  ],
+  "s1Message": "이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+  "exemptionIsExempt": false,
+  "mentions1Household": []
+}
+
+===== P6 1세대 ON · 혼인일 2023-01-01 · 3주택 · h2 배우자 보유 예 =====
+{
+  "label": "P6 1세대 ON · 혼인일 2023-01-01 · 3주택 · h2 배우자 보유 예",
+  "status": 200,
+  "body": {
+    "isOneHousehold": true,
+    "marriageMerge": {
+      "marriageDate": "2023-01-01"
+    },
+    "temporaryTwoHouse": {
+      "previousAcquisitionDate": "2015-01-01",
+      "newAcquisitionDate": "2016-01-01",
+      "newHouseRegionCode": "1165010100",
+      "newHouseRowId": "h1",
+      "newHouseOrigin": {
+        "kind": "general"
+      }
+    },
+    "houses": [
+      {
+        "id": "selling",
+        "acq": "2015-01-01"
+      },
+      {
+        "id": "h1",
+        "acq": "2016-01-01",
+        "isSpouseOwned": false,
+        "mergeOrigin": "seller_side"
+      },
+      {
+        "id": "h2",
+        "acq": "2017-01-01",
+        "spouseHeldAtTransfer": "yes",
+        "isSpouseOwned": false,
+        "mergeOrigin": "counterpart_side"
+      }
+    ]
+  },
+  "spouseQuestionOpens": true,
+  "validation": [],
+  "notices": [],
+  "headline": {
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "checks": []
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_2",
+      "stage": "surcharged",
+      "sens": [
+        "S1",
+        "S2",
+        "S3"
+      ]
+    },
+    {
+      "id": "h2",
+      "type": "multi_house_3plus",
+      "stage": "surcharged",
+      "sens": [
+        "S1",
+        "S3"
+      ]
+    }
+  ],
+  "s1Message": "이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+  "exemptionIsExempt": false,
+  "mentions1Household": []
+}
+
+===== P7 1세대 OFF · 혼인일 없음 · h2 isSpouseOwned=true(화면 질문 열림 여부 확인) =====
+{
+  "label": "P7 1세대 OFF · 혼인일 없음 · h2 isSpouseOwned=true(화면 질문 열림 여부 확인)",
+  "status": 200,
+  "body": {
+    "isOneHousehold": false,
+    "marriageMerge": null,
+    "temporaryTwoHouse": null,
+    "houses": [
+      {
+        "id": "selling",
+        "acq": "2015-01-01"
+      },
+      {
+        "id": "h1",
+        "acq": "2016-01-01",
+        "isSpouseOwned": false
+      },
+      {
+        "id": "h2",
+        "acq": "2017-01-01",
+        "isSpouseOwned": true
+      }
+    ]
+  },
+  "spouseQuestionOpens": false,
+  "validation": [
+    "warning isOneHousehold: 1세대에 해당하지 않으면 1세대1주택 비과세 판정 대상이 아닙니다."
+  ],
+  "notices": [],
+  "headline": {
+    "surchargeType": "multi_house_3plus",
+    "effectiveHouseCount": 3,
+    "exclusionReasons": [],
+    "warnings": [],
+    "stage": "surcharged",
+    "checks": []
+  },
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_3plus",
+      "stage": "surcharged",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_3plus",
+      "stage": "surcharged",
+      "sens": [
+        "S1",
+        "S3"
+      ]
+    },
+    {
+      "id": "h2",
+      "type": "multi_house_3plus",
+      "stage": "surcharged",
+      "sens": [
+        "S1",
+        "S3"
+      ]
+    }
+  ],
+  "s1Message": "이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요",
+  "exemptionIsExempt": false,
+  "mentions1Household": []
+}

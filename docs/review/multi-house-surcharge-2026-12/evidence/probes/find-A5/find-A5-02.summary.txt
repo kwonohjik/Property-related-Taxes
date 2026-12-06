@@ -1,0 +1,32 @@
+== P3a' 2026-06-01 1주택+1분양권 · 양도 주택 1억
+ count 2 type none applicable False stage excluded
+  reason: low_price_two_house | 양도 당시 기준시가 100,000,000원(1억 이하) — 2주택 중과배제 (소득세법 시행령 §167의10①9호)
+  row selling excluded none ['low_price_two_house']
+== P3b' 2026-06-01 1주택+1분양권 · 양도 주택 어린이집
+ count 2 type none applicable False stage excluded
+  reason: daycare_center_5years | 어린이집 6년 사용 · 양도일 현재 사용 중 (소득세법 시행령 §167의10①2호)
+  row selling excluded none ['daycare_center_5years']
+== P3c' 2026-06-01 1주택+1분양권 · 양도 주택 저당권 실행 취득(2025-01-01)
+ count 2 type none applicable False stage excluded
+  reason: mortgage_execution_3years | 저당권 실행·채권변제 취득(2025-01-01)부터 3년이 경과하지 아니한 양도
+  row selling excluded none ['mortgage_execution_3years']
+== P4a 강화 양도일 현재 공시 4.1억(취득일 현재 3.9억 입력)
+ count 3 type multi_house_3plus applicable True stage surcharged
+  row selling surcharged multi_house_3plus []
+  row sc surcharged multi_house_3plus []
+  row gh not_regulated none []
+P4a gh payload {"officialPrice":410000000,"acquisitionOfficialPrice":390000000}
+== P4b 강화 공시 3.9억
+ count 2 type multi_house_2 applicable True stage surcharged
+  row selling surcharged multi_house_2 []
+  row sc surcharged multi_house_2 []
+  row gh not_regulated none []
+== P5 2020-06-01 서초 어린이집 6년 사용 중
+ count 2 type none applicable False stage excluded
+  reason: only_general_two_house | 다른 주택이 ⑨ 어린이집 (5년 이상)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)
+  row selling excluded none ['only_general_two_house']
+  row sc excluded none ['daycare_center_5years']
+== P5' 2020-06-01 대조(어린이집 아님)
+ count 2 type multi_house_2 applicable True stage surcharged
+  row selling surcharged multi_house_2 []
+  row sc surcharged multi_house_2 []

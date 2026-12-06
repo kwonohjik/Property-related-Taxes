@@ -1,0 +1,143 @@
+/**
+ * probe vA-D18-01 — MultiHouseSurchargeInput.isOneHousehold 가 중과 엔진(determineMultiHouseSurcharge) 결과에 닿는지.
+ * determineMultiHouseSurcharge 를 감싸서, 메뉴 route 가 부르는 **모든 호출**마다
+ *  (a) Proxy 로 isOneHousehold 읽기(스택) 기록
+ *  (b) 같은 입력에서 isOneHousehold 만 뒤집어(true↔false, undefined) 다시 돌린 결과와 JSON 비교
+ */
+import { describe, it, expect, vi } from "vitest";
+import { NextRequest } from "next/server";
+import fs from "node:fs";
+
+type Log = { value: unknown; reads: string[]; sameFlipped: boolean; sameUndef: boolean; type: string; deemed?: unknown; sellingId: string };
+const LOG: Log[] = [];
+
+vi.mock("@/lib/tax-engine/multi-house-surcharge", async (importOriginal) => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const orig: any = await importOriginal();
+  return {
+    ...orig,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    determineMultiHouseSurcharge: (input: any, ...rest: any[]) => {
+      const reads: string[] = [];
+      const proxied = new Proxy(input, {
+        get(t, p, r) {
+          if (p === "isOneHousehold") reads.push((new Error().stack ?? "").split("\n").slice(2, 5).map((s) => s.trim()).join(" <- "));
+          return Reflect.get(t, p, r);
+        },
+      });
+      const res = orig.determineMultiHouseSurcharge(proxied, ...rest);
+      const flipped = orig.determineMultiHouseSurcharge({ ...input, isOneHousehold: !input.isOneHousehold }, ...rest);
+      const undef = orig.determineMultiHouseSurcharge({ ...input, isOneHousehold: undefined }, ...rest);
+      LOG.push({
+        value: input.isOneHousehold,
+        reads,
+        sameFlipped: JSON.stringify(res) === JSON.stringify(flipped),
+        sameUndef: JSON.stringify(res) === JSON.stringify(undef),
+        type: res.surchargeType,
+        deemed: input.deemedOneHouseBy155,
+        sellingId: input.sellingHouseId,
+      });
+      return res;
+    },
+  };
+});
+
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+
+const OUT = "evidence/probes/vA-D18/vA-D18-01.obs.txt";
+const lines: string[] = [];
+const say = (s: string) => { lines.push(s); };
+
+function form(top: Record<string, unknown>, asset: Record<string, unknown>, houses: Record<string, unknown>[]) {
+  return buildCaseForm({
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: { contractTotalPrice: "500000000", ...top, asset: { assetKind: "housing", acquisitionDate: "2015-01-01", ...asset }, houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })) },
+  } as unknown as RulingCase);
+}
+async function post(body: unknown) {
+  const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body),
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const summarize = (d: any) => JSON.stringify({
+  headline: d?.headline?.result?.surchargeType, count: d?.headline?.result?.effectiveHouseCount,
+  excl: d?.headline?.result?.exclusionReasons?.map((e: { type: string }) => e.type),
+  rows: d?.rows?.houses?.map((r: { houseId: string; result: { surchargeType: string } }) => `${r.houseId}:${r.result.surchargeType}`),
+  scope: d?.scope?.supported,
+});
+
+const SCEN: [string, () => ReturnType<typeof form>][] = [
+  ["S1 세종 3주택(MH-1) 2021-06-01", () => form({ transferDate: "2021-06-01" }, { regionCode: "3611010100", standardPriceAtTransfer: "200000000" }, [
+    { id: "sj4", regionCode: "3611010100", officialPrice: "400000000" },
+    { id: "as2", regionCode: "4420010100", officialPrice: "200000000", region: "non_capital" },
+    { id: "as4", regionCode: "4420010100", officialPrice: "400000000", region: "non_capital" },
+  ])],
+  ["S2 과천 2주택(MH-2) 2021-06-01", () => form({ transferDate: "2021-06-01" }, { regionCode: "4129010100", standardPriceAtTransfer: "200000000" }, [
+    { id: "ps", regionCode: "4122025621", officialPrice: "200000000" },
+    { id: "gn", regionCode: "5115010100", officialPrice: "200000000", region: "non_capital" },
+    { id: "gj", regionCode: "1224010400", officialPrice: "200000000", region: "non_capital" },
+  ])],
+  ["S3 강남 혼인합가+신규(E143 변형) 2026-05-15", () => form({ transferDate: "2026-05-15", contractTotalPrice: "800000000", marriageDate: "2018-04-13", isFirstTransferredInMerge: true },
+    { acquisitionDate: "2012-08-28", regionCode: "1168010100", standardPriceAtTransfer: "600000000" }, [
+    { id: "spouse", region: "capital", regionCode: "1168010100", acquisitionDate: "2005-02-25", mergeOrigin: "counterpart_side", officialPrice: "600000000" },
+    { id: "new", region: "capital", regionCode: "1168010100", acquisitionDate: "2024-03-01", acquisitionOrigin: "general", officialPrice: "600000000" },
+  ])],
+];
+
+describe("vA-D18-01", () => {
+  it("route 경로 — 모든 determineMultiHouseSurcharge 호출에서 isOneHousehold 읽기·결과 영향", async () => {
+    for (const [name, mk] of SCEN) {
+      for (const one of [true, false]) {
+        LOG.length = 0;
+        const f = { ...mk(), isOneHousehold: one };
+        const body = buildMultiHouseSurchargeApiBody(f);
+        const r = await post(body);
+        say(`## ${name} · form.isOneHousehold=${one} · body.property.isOneHousehold=${(body.property as Record<string, unknown>).isOneHousehold} · status=${r.status}`);
+        say(`   응답 요약: ${r.status === 200 ? summarize(r.json.data) : JSON.stringify(r.json?.error)}`);
+        say(`   엔진 호출 수=${LOG.length} · 결과가 뒤집기로 달라진 호출=${LOG.filter((l) => !l.sameFlipped).length} · undefined로 달라진 호출=${LOG.filter((l) => !l.sameUndef).length} · isOneHousehold 읽기 총=${LOG.reduce((a, l) => a + l.reads.length, 0)}`);
+        say(`   호출별 [value/type/deemed/selling]: ${LOG.map((l) => `${String(l.value)}/${l.type}/${String(l.deemed)}/${l.sellingId}`).join(" ; ")}`);
+        const rd = [...new Set(LOG.flatMap((l) => l.reads))];
+        if (rd.length) say(`   읽기 스택(고유): \n     ${rd.join("\n     ")}`);
+      }
+    }
+    fs.writeFileSync(OUT, lines.join("\n") + "\n");
+    expect(true).toBe(true);
+  });
+
+  it("엔진 직접 — 의제(deemedOneHouseBy155) 슬롯이 선 입력에서 isOneHousehold만 뒤집기", async () => {
+    const rates = parseRatesFromMap(await loadFallbackTransferRates(new Date("2021-06-01")));
+    const H = (id: string) => ({ id, acquisitionDate: new Date("2015-01-01"), officialPrice: 600_000_000, region: "capital" as const, regionCode: "1168010100" });
+    const base = {
+      houses: [H("a"), H("b")],
+      sellingHouseId: "a",
+      transferDate: new Date("2021-06-01"),
+      presaleRights: [],
+    };
+    const variants: [string, Record<string, unknown>][] = [
+      ["2주택 의제 없음", {}],
+      ["temporary_two_house 의제 + §154① 충족", { deemedOneHouseBy155: "temporary_two_house", sellingHouseMeetsOneHouseRequirements: true }],
+      ["marriage_merge 의제", { deemedOneHouseBy155: "marriage_merge", sellingHouseMeetsOneHouseRequirements: true, marriageMerge: { marriageDate: new Date("2019-01-01") } }],
+      ["unavoidableOutsideCapitalHouse", { unavoidableOutsideCapitalHouse: true }],
+      ["oldClause8TemporaryTwoHouse", { oldClause8TemporaryTwoHouse: true }],
+    ];
+    for (const [n, over] of variants) {
+      LOG.length = 0;
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const res = determineMultiHouseSurcharge({ ...base, isOneHousehold: true, ...over } as any, rates.houseCountExclusionRules!, rates.regulatedAreaHistory ?? null, rates.surchargeSpecialRules, true);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const resF = determineMultiHouseSurcharge({ ...base, isOneHousehold: false, ...over } as any, rates.houseCountExclusionRules!, rates.regulatedAreaHistory ?? null, rates.surchargeSpecialRules, true);
+      say(`## 엔진 직접 ${n}: true→${res.surchargeType}/${res.isSurchargeApplicable ?? res.surchargeApplicable} · false→${resF.surchargeType}/${resF.isSurchargeApplicable ?? resF.surchargeApplicable} · 동일=${JSON.stringify(res) === JSON.stringify(resF)} · 읽기=${LOG.reduce((a, l) => a + l.reads.length, 0)}`);
+    }
+    fs.writeFileSync(OUT, lines.join("\n") + "\n");
+    expect(true).toBe(true);
+  });
+});

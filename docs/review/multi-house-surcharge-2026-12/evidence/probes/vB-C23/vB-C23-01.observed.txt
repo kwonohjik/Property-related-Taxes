@@ -1,0 +1,33 @@
+===== P1 2H+1R spouse-side house yes =====
+validationErrors: []
+raw=3 eff=2 stage=excluded type=none applicable=false
+excludedHouses=[{"houseId":"sp","reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+excludedPresaleRights=[]
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+narrative count houseNotes=[{"houseId":"sp","text":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+table row selling: countExclusion=null → label=산입
+table row sp: countExclusion={"reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"} → label=혼인합가 배우자 주택 차감 (3주택·§167의3⑨)
+warnings(spouse-related)=[]
+===== P2 2H+1R seller-side house yes =====
+validationErrors: []
+raw=3 eff=2 stage=excluded type=none applicable=false
+excludedHouses=[{"houseId":"ss","reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+excludedPresaleRights=[]
+exclusionReasons=[{"type":"marriage_merge","detail":"혼인일(2019-06-01) 5년 이내 — 합가로 주택 1 + 권리 1 · 중과 배제 (소득세법 시행령 §167의11①7호(2023.2.28. 개정 전))"}]
+narrative count houseNotes=[{"houseId":"ss","text":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+table row selling: countExclusion=null → label=산입
+table row ss: countExclusion={"reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"} → label=혼인합가 배우자 주택 차감 (3주택·§167의3⑨)
+warnings(spouse-related)=[
+ "혼인 전 배우자 쪽이 아닌 주택을 양도일 현재 배우자가 보유한다는 응답을 반영해 소득세법 시행령 §167의3⑨에 따라 주택 수에서 뺐습니다. 혼인 뒤 부부 사이에 이전된 주택 등 이 경우를 다룬 해석례를 확인하지 못했습니다(확인 필요)."
+]
+===== P3 3H spouse-side house yes =====
+validationErrors: []
+raw=3 eff=2 stage=surcharged type=multi_house_2 applicable=true
+excludedHouses=[{"houseId":"sp","reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+excludedPresaleRights=[]
+exclusionReasons=[]
+narrative count houseNotes=[{"houseId":"sp","text":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"}]
+table row selling: countExclusion=null → label=산입
+table row sp: countExclusion={"reason":"spouse_marriage_subtraction","detail":"혼인일(2019-06-01) 5년내 배우자 보유 주택 차감 (소득세법 시행령 §167의3⑨)"} → label=혼인합가 배우자 주택 차감 (3주택·§167의3⑨)
+table row h3: countExclusion=null → label=산입
+warnings(spouse-related)=[]

@@ -1,0 +1,32 @@
+vB-C16-01 observed (HEAD 3a1b20888)
+
+### P1 2026-06-01 3주택 강남(양도) · crisis 서초 2010-06-01 · normal 서초 2015
+⑧ errors=[]
+row selling basis=headline type=multi_house_3plus applicable=true suspended=false crisis=false sens=[] cell="3주택 이상 중과"
+row crisis basis=simplified type=multi_house_3plus applicable=false suspended=false crisis=true sens=[] cell="3주택 이상 중과 (간이)"
+row normal basis=simplified type=multi_house_3plus applicable=true suspended=false crisis=false sens=["S1","S3"] cell="3주택 이상 중과 (간이)확인 필요 — 이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요확인 필요 — 2026-05-09까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 4개월 안에 양도하면 한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요"
+[CF crisis] base      : type=multi_house_3plus applicable=false suspended=false crisis=true lthdExcluded(장특 축)=true
+[CF crisis] S1        : type=none applicable=false suspended=false crisis=false lthdExcluded(장특 축)=false
+[CF crisis] S2        : type=multi_house_3plus applicable=false suspended=false crisis=true lthdExcluded(장특 축)=true
+[CF crisis] 다목 계약 2026-05-01: type=multi_house_3plus applicable=false suspended=true crisis=true lthdExcluded(장특 축)=false
+[CF crisis] surchargeRowSensitivity(simp)=[]
+
+### P2 2026-06-01 2주택 강남(양도) · crisis 서초 2010-06-01
+⑧ errors=[]
+row selling basis=headline type=multi_house_2 applicable=true suspended=false crisis=false sens=[] cell="2주택 중과"
+row crisis basis=simplified type=multi_house_2 applicable=false suspended=false crisis=true sens=[] cell="2주택 중과 (간이)"
+[CF crisis] base      : type=multi_house_2 applicable=false suspended=false crisis=true lthdExcluded(장특 축)=true
+[CF crisis] S1        : type=none applicable=false suspended=false crisis=false lthdExcluded(장특 축)=false
+[CF crisis] S2        : type=none applicable=false suspended=false crisis=false lthdExcluded(장특 축)=false
+[CF crisis] 다목 계약 2026-05-01: type=multi_house_2 applicable=false suspended=true crisis=true lthdExcluded(장특 축)=false
+[CF crisis] surchargeRowSensitivity(simp)=[]
+
+### P3 2021-06-01 2주택 강남(양도) · crisis 서초 2010-06-01
+⑧ errors=[]
+row selling basis=headline type=multi_house_2 applicable=true suspended=false crisis=false sens=[] cell="2주택 중과"
+row crisis basis=simplified type=multi_house_2 applicable=false suspended=false crisis=true sens=[] cell="2주택 중과 (간이)"
+[CF crisis] base      : type=multi_house_2 applicable=false suspended=false crisis=true lthdExcluded(장특 축)=true
+[CF crisis] S1        : type=multi_house_2 applicable=false suspended=false crisis=true lthdExcluded(장특 축)=true
+[CF crisis] S2        : type=none applicable=false suspended=false crisis=false lthdExcluded(장특 축)=false
+[CF crisis] 다목 계약 2026-05-01: type=multi_house_2 applicable=false suspended=false crisis=true lthdExcluded(장특 축)=true
+[CF crisis] surchargeRowSensitivity(simp)=[]

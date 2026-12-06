@@ -1,0 +1,128 @@
+### td=2020-08-03
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주는 대상이라, 명부에도 있으면 주택 "
+ ],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  2,
+  "none",
+  "excluded"
+ ],
+ "headlineExcl": [
+  {
+   "type": "temporary_two_house",
+   "detail": "일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+  }
+ ],
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 400000000,
+   "longTermHoldingRate": 0.4,
+   "basicDeduction": 2500000,
+   "taxBase": 237500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 70850000,
+   "reductionAmount": 0,
+   "localIncomeTax": 7085000,
+   "totalTax": 77935000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 400000000,
+   "longTermHoldingRate": 0.4,
+   "basicDeduction": 2500000,
+   "taxBase": 237500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 70850000,
+   "reductionAmount": 0,
+   "localIncomeTax": 7085000,
+   "totalTax": 77935000
+  },
+  "difference": 0
+ }
+}
+### td=2021-06-01
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주는 대상이라, 명부에도 있으면 주택 "
+ ],
+ "rentalPassed": true,
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  2,
+  "none",
+  "excluded"
+ ],
+ "headlineExcl": [
+  {
+   "type": "temporary_two_house",
+   "detail": "일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+  }
+ ],
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 440000000,
+   "longTermHoldingRate": 0.44,
+   "basicDeduction": 2500000,
+   "taxBase": 221500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 64770000,
+   "reductionAmount": 0,
+   "localIncomeTax": 6477000,
+   "totalTax": 71247000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 440000000,
+   "longTermHoldingRate": 0.44,
+   "basicDeduction": 2500000,
+   "taxBase": 221500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 64770000,
+   "reductionAmount": 0,
+   "localIncomeTax": 6477000,
+   "totalTax": 71247000
+  },
+  "difference": 0
+ }
+}

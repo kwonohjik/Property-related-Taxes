@@ -1,0 +1,15 @@
+ components/calc/results/surcharge/SurchargeRateImpactCard.tsx | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/components/calc/results/surcharge/SurchargeRateImpactCard.tsx b/components/calc/results/surcharge/SurchargeRateImpactCard.tsx
+index 68275673c..099d1ec04 100644
+--- a/components/calc/results/surcharge/SurchargeRateImpactCard.tsx
++++ b/components/calc/results/surcharge/SurchargeRateImpactCard.tsx
+@@ -10,7 +10,7 @@ import { SURCHARGE_TYPE_LABEL } from "./surcharge-labels";
+ function rateLine(r: SurchargeRateImpact): string {
+   if (r.isRateSurchargeApplied && r.addonRate !== null) return `기본세율 + ${(r.addonRate * 100).toFixed(0)}%p`;
+   if (r.rateSurchargeStatutoryExcluded) return "기본세율 — 2009.3.16.~2012.12.31. 취득 주택이라 세율을 더하지 않습니다";
+-  if (r.suspension) return "기본세율 — 한시 유예";
++  if (r.suspension) return "기본세율";
+   return "기본세율";
+ }
+ 

@@ -1,0 +1,66 @@
+import { describe, it, vi } from "vitest";
+import { appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+const OUT = "evidence/probes/p04/p04-1.out.txt";
+const GANGNAM = "1168010100", GWANGMYEONG = "4121010100", SEOCHO = "1165010100";
+
+function mkRight(top: Record<string, unknown>, td = "2021-06-01") {
+  return buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match", form: {
+    transferDate: td, contractTotalPrice: "900000000", isOneHousehold: true,
+    asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+    houses: [],
+    presaleRights: [{ id: "r1", type: "redevelopment_right", acquisitionDate: "2015-01-01", region: "capital", regionCode: GWANGMYEONG, rightValue: "200000000", memberOrigin: "successor" }],
+    ...top } } as unknown as RulingCase);
+}
+function mkTwo(td: string, age: string, mergeDate = "2019-06-01", price = "1500000000") {
+  return buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match", form: {
+    transferDate: td, contractTotalPrice: price, isOneHousehold: true, parentalCareMergeDate: mergeDate, isFirstTransferredInMerge: true, parentalCareParentAge: age,
+    asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "900000000" },
+    houses: [{ id: "parent", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2012-01-01", mergeOrigin: "counterpart_side" }] } } as unknown as RulingCase);
+}
+async function run(label: string, f: ReturnType<typeof mkRight>, acq = 300_000_000) {
+  vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-06T03:00:00Z"));
+  try {
+    const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.field);
+    const body = { ...(buildMultiHouseSurchargeApiBody(f) as Record<string, unknown>), simulation: { acquisitionPrice: acq, expenses: 0 } };
+    const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(body) }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const d = ((await res.json()) as any).data; const h = d?.headline; const s = d?.simulation;
+    const j = d?.exemption?.judgment;
+    appendFileSync(OUT, JSON.stringify({ label, st: res.status, fe8: errs, type: h?.result?.surchargeType, n: h?.result?.effectiveHouseCount,
+      excl: (h?.result?.exclusionReasons ?? []).map((r: { type: string; detail: string }) => r.type + "|" + r.detail.slice(-60)),
+      warn: (h?.result?.warnings ?? []).length, checks: (h?.narrative?.checks ?? []).length, notices: (d?.notices ?? []).length,
+      exempt: j?.isExempt, applied: (j?.appliedExceptions ?? []).map((x: { id: string }) => x.id),
+      withTax: s?.withSurcharge?.totalTax ?? s?.withSurcharge, withoutTax: s?.withoutSurcharge?.totalTax ?? s?.withoutSurcharge }) + "\n");
+  } finally { vi.useRealTimers(); }
+}
+describe("p04-1", () => {
+  it("D01", async () => {
+    await run("B0 no merge", mkRight({}));
+    await run("B marriage unset", mkRight({ marriageDate: "2019-06-01" }));
+    for (const k of ["house_only", "none", "succeeded_right", "presale_right", "right_only"]) await run("B marriage kind=" + k, mkRight({ marriageDate: "2019-06-01", mergedHouseholdFirstHouseKind: k, mergedHouseholdOwnedBeforeRight: true }));
+    await run("D care over_60 unset", mkRight({ parentalCareMergeDate: "2019-06-01", parentalCareParentAge: "over_60" }));
+    await run("D care over_60 house_only", mkRight({ parentalCareMergeDate: "2019-06-01", parentalCareParentAge: "over_60", mergedHouseholdFirstHouseKind: "house_only" }));
+    await run("B marriage 2023-03-01", mkRight({ marriageDate: "2019-06-01" }, "2023-03-01"));
+  });
+  it("ctrl", async () => {
+    await run("2H none 2021-06-01", mkTwo("2021-06-01", "none"), 500_000_000);
+    await run("2H none 2018-12-01", mkTwo("2018-12-01", "none", "2018-06-01", "500000000"), 300_000_000);
+    await run("2H none 2021-03-01 (보유2년미만 acq 2015)", mkTwo("2021-03-01", "none"), 500_000_000);
+  });
+  it("D02/D03", async () => {
+    await run("2H care_benefit 2021-06-01", mkTwo("2021-06-01", "care_benefit"), 500_000_000);
+    await run("2H over_60 2021-06-01", mkTwo("2021-06-01", "over_60"), 500_000_000);
+    await run("2H care_benefit 2023-02-27", mkTwo("2023-02-27", "care_benefit"), 500_000_000);
+    await run("2H care_benefit 2023-03-01", mkTwo("2023-03-01", "care_benefit"), 500_000_000);
+    await run("2H care_benefit 2018-12-01 merge 2018-06-01", mkTwo("2018-12-01", "care_benefit", "2018-06-01", "500000000"), 300_000_000);
+    await run("2H care_benefit 2019-02-11", mkTwo("2019-02-11", "care_benefit", "2018-06-01", "500000000"), 300_000_000);
+    await run("2H care_benefit 2019-02-12", mkTwo("2019-02-12", "care_benefit", "2018-06-01", "500000000"), 300_000_000);
+    await run("2H over_60 2018-12-01", mkTwo("2018-12-01", "over_60", "2018-06-01", "500000000"), 300_000_000);
+  });
+});

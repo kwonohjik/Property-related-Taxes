@@ -1,0 +1,18 @@
+import { it } from "vitest";
+import { qualifiesOldClause8TemporaryTwoHouse } from "@/lib/tax-engine/data/surcharge-old-clauses-era";
+const D = (s: string) => new Date(s);
+it("probe", () => {
+  const base = { isOneHousehold: true, householdHousingCount: 2, transferDate: D("2021-06-01") };
+  const q = (over: object, prev: string, next: string) =>
+    qualifiesOldClause8TemporaryTwoHouse({ ...base, ...over, temporaryTwoHouse: { previousAcquisitionDate: D(prev), newAcquisitionDate: D(next) } });
+  const out = [
+    `A 종전2015·신규2020-03-01 → ${q({}, "2015-01-01", "2020-03-01")}`,
+    `B 신규2017(3년 초과) → ${q({}, "2015-01-01", "2017-01-01")}`,
+    `C 행이 나중 취득(prev=2020,new=2015) → ${q({}, "2020-03-01", "2015-01-01")}`,
+    `D 실제 3채 → ${q({ householdHousingCount: 3 }, "2015-01-01", "2020-03-01")}`,
+    `E 같은 날 취득 → ${q({}, "2020-03-01", "2020-03-01")}`,
+    `F 2023-03-01 양도(현행 시기) → ${q({ transferDate: D("2023-03-01") }, "2015-01-01", "2023-01-01")}`,
+    `G householdHousingCount undefined → ${q({ householdHousingCount: undefined }, "2015-01-01", "2020-03-01")}`,
+  ];
+  console.log(out.join("\n"));
+});

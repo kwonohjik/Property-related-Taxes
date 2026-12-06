@@ -1,0 +1,16 @@
+ app/calc/multi-house-surcharge/steps/StepSimulation.tsx | 3 +--
+ 1 file changed, 1 insertion(+), 2 deletions(-)
+diff --git a/app/calc/multi-house-surcharge/steps/StepSimulation.tsx b/app/calc/multi-house-surcharge/steps/StepSimulation.tsx
+index 64fa85dcc..4dc48549c 100644
+--- a/app/calc/multi-house-surcharge/steps/StepSimulation.tsx
++++ b/app/calc/multi-house-surcharge/steps/StepSimulation.tsx
+@@ -32,8 +32,7 @@ type Props = {
+ 
+ export function StepSimulation({ form, result, input, onInputChange, onSimulate, isLoading, error }: Props) {
+   const unsupported =
+-    surchargeSimulationUnsupportedReason(form) ??
+-    (result && !result.scope.supported ? "판정 범위 밖이라 중과 여부에 따른 세액을 비교하지 않습니다 — ④ 판정 결과에서 사유를 확인하세요." : null);
++    surchargeSimulationUnsupportedReason(form);
+ 
+   if (unsupported) {
+     return (

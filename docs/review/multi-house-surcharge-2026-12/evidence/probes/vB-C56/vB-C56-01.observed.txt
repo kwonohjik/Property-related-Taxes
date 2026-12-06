@@ -1,0 +1,177 @@
+### a validate errors
+[]
+### a headline
+{
+ "isRegulatedAtTransfer": true,
+ "type": "multi_house_2",
+ "effectiveHouseCount": 2
+}
+### a rows
+[
+ {
+  "houseId": "selling",
+  "basis": "headline",
+  "regionCodeMissing": true,
+  "regulatedIsNull": true,
+  "rowIsRegulatedAtTransfer": true,
+  "rowType": "multi_house_2"
+ },
+ {
+  "houseId": "h1",
+  "basis": "simplified",
+  "regionCodeMissing": false,
+  "regulatedIsNull": false,
+  "rowIsRegulatedAtTransfer": true,
+  "rowType": "multi_house_2"
+ }
+]
+### a equivalence regionCodeMissing==(regulated===null)
+true
+### a cells selling
+{
+ "criteria": "지역기준 · 주소 미입력",
+ "regulated": "주소 미입력 · 확인 필요",
+ "ifSold": "2주택 중과"
+}
+### a cells h1
+{
+ "criteria": "지역기준 (서울특별시)",
+ "regulated": "○",
+ "ifSold": "2주택 중과 (간이)"
+}
+### a narrative step regulated
+{
+ "verdict": "조정대상지역",
+ "sentences": [
+  "소재지 법정동코드가 없어 입력하신 조정대상지역 여부로 판정했습니다 — 양도일(2021-06-01) 현재 조정대상지역입니다."
+ ]
+}
+### a narrative checks
+[
+ "양도 예정 주택의 주소(법정동코드)가 입력되지 않아 조정대상지역 여부를 입력값으로 판정했습니다 — 주소를 입력하면 지정·해제 이력으로 판정합니다",
+ "양도 예정 주택의 주소(법정동코드)가 없어 지역기준·가액기준을 입력하신 지역 구분으로 정했습니다 — 읍·면·군 지역은 가액기준입니다"
+]
+### a rendered detail ① heading
+① 조정대상지역 — 조정대상지역
+### b validate errors
+[]
+### b headline
+{
+ "isRegulatedAtTransfer": false,
+ "type": "none",
+ "effectiveHouseCount": 2
+}
+### b rows
+[
+ {
+  "houseId": "selling",
+  "basis": "headline",
+  "regionCodeMissing": true,
+  "regulatedIsNull": true,
+  "rowIsRegulatedAtTransfer": false,
+  "rowType": "none"
+ },
+ {
+  "houseId": "h1",
+  "basis": "simplified",
+  "regionCodeMissing": false,
+  "regulatedIsNull": false,
+  "rowIsRegulatedAtTransfer": true,
+  "rowType": "multi_house_2"
+ }
+]
+### b equivalence regionCodeMissing==(regulated===null)
+true
+### b cells selling
+{
+ "criteria": "지역기준 · 주소 미입력",
+ "regulated": "주소 미입력 · 확인 필요",
+ "ifSold": "중과 없음"
+}
+### b cells h1
+{
+ "criteria": "지역기준 (서울특별시)",
+ "regulated": "○",
+ "ifSold": "2주택 중과 (간이)"
+}
+### b narrative step regulated
+{
+ "verdict": "조정대상지역 아님",
+ "sentences": [
+  "소재지 법정동코드가 없어 입력하신 조정대상지역 여부로 판정했습니다 — 양도일(2021-06-01) 현재 조정대상지역이 아닙니다.",
+  "양도일 현재 조정대상지역에 있지 않은 주택은 다주택 중과 대상이 아닙니다."
+ ]
+}
+### b narrative checks
+[
+ "양도 예정 주택의 주소(법정동코드)가 입력되지 않아 조정대상지역 여부를 입력값으로 판정했습니다 — 주소를 입력하면 지정·해제 이력으로 판정합니다",
+ "양도 예정 주택의 주소(법정동코드)가 없어 지역기준·가액기준을 입력하신 지역 구분으로 정했습니다 — 읍·면·군 지역은 가액기준입니다"
+]
+### b rendered detail ① heading
+(없음)
+### c validate errors
+[]
+### c headline
+{
+ "isRegulatedAtTransfer": true,
+ "type": "multi_house_3plus",
+ "effectiveHouseCount": 3
+}
+### c rows
+[
+ {
+  "houseId": "selling",
+  "basis": "headline",
+  "regionCodeMissing": false,
+  "regulatedIsNull": false,
+  "rowIsRegulatedAtTransfer": true,
+  "rowType": "multi_house_3plus"
+ },
+ {
+  "houseId": "h1",
+  "basis": "simplified",
+  "regionCodeMissing": false,
+  "regulatedIsNull": false,
+  "rowIsRegulatedAtTransfer": true,
+  "rowType": "multi_house_3plus"
+ },
+ {
+  "houseId": "h2",
+  "basis": "simplified",
+  "regionCodeMissing": true,
+  "regulatedIsNull": true,
+  "rowIsRegulatedAtTransfer": true,
+  "rowType": "multi_house_3plus"
+ }
+]
+### c equivalence regionCodeMissing==(regulated===null)
+true
+### c cells selling
+{
+ "criteria": "지역기준 (서울특별시)",
+ "regulated": "○",
+ "ifSold": "3주택 이상 중과"
+}
+### c cells h1
+{
+ "criteria": "지역기준 (서울특별시)",
+ "regulated": "○",
+ "ifSold": "3주택 이상 중과 (간이)"
+}
+### c cells h2
+{
+ "criteria": "지역기준 · 주소 미입력",
+ "regulated": "주소 미입력 · 확인 필요",
+ "ifSold": "3주택 이상 중과 (간이)"
+}
+### c narrative step regulated
+{
+ "verdict": "조정대상지역",
+ "sentences": [
+  "양도일(2021-06-01) 현재 양도 예정 주택의 소재지는 조정대상지역입니다."
+ ]
+}
+### c narrative checks
+[]
+### c rendered detail ① heading
+① 조정대상지역 — 조정대상지역

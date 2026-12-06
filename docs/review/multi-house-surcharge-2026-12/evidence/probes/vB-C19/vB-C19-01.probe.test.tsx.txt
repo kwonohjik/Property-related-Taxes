@@ -1,0 +1,96 @@
+/**
+ * vB-C19-01 — 간이 행 9호 판정 불가 경고가 표 화면에 나오는가 (리뷰 전용 · 삭제 예정)
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { render } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { SurchargeHouseTable } from "@/components/calc/results/surcharge/SurchargeHouseTable";
+import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT =
+  "evidence/probes/vB-C19/vB-C19-01.observed.txt";
+const C = { GANGNAM: "1168010100", SEOCHO: "1165010100" };
+
+function form(td: string, sellingCode: string, sellingPrice: string, rowCode: string, rowPrice: string, extraRow: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td,
+      contractTotalPrice: "900000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", standardPriceAtTransfer: sellingPrice, regionCode: sellingCode },
+      houses: [{ id: "sc", acquisitionDate: "2015-01-01", regionCode: rowCode, officialPrice: rowPrice, ...extraRow }],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const errors = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  const json = (await res.json()) as { data: MultiHouseSurchargeJudgmentResponse; error?: unknown };
+  expect(res.status, JSON.stringify(json.error)).toBe(200);
+  return { d: json.data, errors };
+}
+
+function dump(label: string, f: OneHouseJudgmentFormData, r: Awaited<ReturnType<typeof judge>>) {
+  const { d, errors } = r;
+  const rows = d.rows!.houses.map((x) => ({
+    id: x.houseId, basis: x.basis, type: x.result.surchargeType, applicable: x.result.surchargeApplicable,
+    excl: x.result.exclusionReasons.map((e) => e.type), sens: x.sensitivity.map((s) => s.id), warnings: x.result.warnings,
+  }));
+  const { container, unmount } = render(
+    <SurchargeHouseTable
+      houses={d.rows!.houses}
+      rights={d.rows!.rights}
+      formHouses={f.houses ?? []}
+      formRights={f.presaleRights ?? []}
+      sellingStdPrice={f.assets[0].standardPriceAtTransfer}
+      effectiveHouseCount={d.headline?.result.effectiveHouseCount}
+      onSwapSelling={() => {}}
+    />,
+  );
+  const cell = container.querySelector('[data-testid="surcharge-cell-ifSold-sc"]')?.textContent ?? "(없음)";
+  const priceCellText = container.querySelector('[data-testid="surcharge-cell-price-sc"]')?.textContent ?? "(없음)";
+  const tableHas9 = (container.textContent ?? "").includes("1억");
+  unmount();
+  appendFileSync(
+    OUT,
+    `\n### ${label}\nvalidationErrors=${JSON.stringify(errors)}\nformRowOfficialPrice=${JSON.stringify(f.houses?.[0]?.officialPrice)}\nheadline=${JSON.stringify({
+      type: d.headline?.result.surchargeType, checks: d.headline?.narrative.checks, warnings: d.headline?.result.warnings,
+    })}\nrows=${JSON.stringify(rows)}\nDOM ②(sc)=${JSON.stringify(priceCellText)}\nDOM ⑤(sc)=${JSON.stringify(cell)}\nDOM 표 전체에 「1억」 포함=${tableHas9}\n`,
+  );
+}
+
+describe("vB-C19-01", () => {
+  it("간이 행 9호 판정 불가 경고 — 응답·DOM", async () => {
+    writeFileSync(OUT, `# vB-C19-01 관측 (HEAD 3a1b20888)\n`);
+    let f = form("2021-06-01", C.GANGNAM, "500000000", C.SEOCHO, "");
+    dump("A 2021-06-01 강남 양도(5억) · 행 sc 서초 기준시가 빈칸", f, await judge(f));
+    f = form("2021-06-01", C.GANGNAM, "500000000", C.SEOCHO, "90000000");
+    dump("A-ctl 같은 행 9천만", f, await judge(f));
+    f = form("2021-06-01", C.GANGNAM, "500000000", C.SEOCHO, "500000000");
+    dump("A-ctl2 같은 행 5억", f, await judge(f));
+    f = form("2021-06-01", C.GANGNAM, "500000000", C.SEOCHO, "", { isRedevelopmentZone: true });
+    dump("A-redev 같은 행 빈칸 + 정비구역(9호 단서)", f, await judge(f));
+    // 2026.5.9. 뒤 양도 — 현행 시기
+    f = form("2026-11-01", C.GANGNAM, "500000000", C.SEOCHO, "");
+    dump("B 2026-11-01 강남 양도 · 행 서초 빈칸", f, await judge(f));
+    f = form("2026-11-01", C.GANGNAM, "500000000", C.SEOCHO, "90000000");
+    dump("B-ctl 2026-11-01 행 서초 9천만", f, await judge(f));
+  });
+});

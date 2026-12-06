@@ -1,0 +1,338 @@
+{
+  "Q1_3house_5mo_2021-06-01": {
+    "validationErrors": [],
+    "simUnsupportedReason": null,
+    "bodyIsUnregistered": false,
+    "bodyAcq": "2021-01-01",
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeSuspended": false,
+    "rateImpact": {
+      "surchargeType": "multi_house_3plus",
+      "isSurchargeCase": true,
+      "isRateSurchargeApplied": true,
+      "addonRate": 0.3,
+      "lthdExcluded": true,
+      "suspension": null,
+      "rateSurchargeStatutoryExcluded": false
+    },
+    "conclusion": "3주택 이상 중과",
+    "rateLine": "기본세율 + 30%p",
+    "lthdLine": "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)",
+    "resultTextHas": {
+      "2년 미만": false,
+      "1년 미만": false,
+      "단기": false,
+      "미등기": false,
+      "큰 세액": false,
+      "70%": false,
+      "§104⑦": false,
+      "104①10": false
+    },
+    "sim": {
+      "A": {
+        "appliedRate": 0.7,
+        "surchargeRate": null,
+        "taxBase": 487500000,
+        "calculatedTax": 341250000,
+        "totalTax": 375375000,
+        "lthd": 0,
+        "basic": 2500000
+      },
+      "B": {
+        "appliedRate": 0.7,
+        "surchargeRate": null,
+        "calculatedTax": 341250000,
+        "totalTax": 375375000
+      },
+      "difference": 0
+    }
+  },
+  "Q3_3house_unregistered": {
+    "validationErrors": [],
+    "simUnsupportedReason": null,
+    "bodyIsUnregistered": true,
+    "bodyAcq": "2015-01-01",
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeSuspended": false,
+    "rateImpact": {
+      "surchargeType": "multi_house_3plus",
+      "isSurchargeCase": true,
+      "isRateSurchargeApplied": true,
+      "addonRate": 0.3,
+      "lthdExcluded": true,
+      "suspension": null,
+      "rateSurchargeStatutoryExcluded": false
+    },
+    "conclusion": "3주택 이상 중과",
+    "rateLine": "기본세율 + 30%p",
+    "lthdLine": "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)",
+    "resultTextHas": {
+      "2년 미만": false,
+      "1년 미만": false,
+      "단기": false,
+      "미등기": false,
+      "큰 세액": false,
+      "70%": false,
+      "§104⑦": false,
+      "104①10": false
+    },
+    "sim": {
+      "A": {
+        "appliedRate": 0.7,
+        "surchargeRate": null,
+        "taxBase": 490000000,
+        "calculatedTax": 343000000,
+        "totalTax": 377300000,
+        "lthd": 0,
+        "basic": 0
+      },
+      "B": {
+        "appliedRate": 0.7,
+        "surchargeRate": null,
+        "calculatedTax": 343000000,
+        "totalTax": 377300000
+      },
+      "difference": 0
+    }
+  },
+  "A10_2house_9mo": {
+    "validationErrors": [],
+    "simUnsupportedReason": null,
+    "bodyIsUnregistered": false,
+    "bodyAcq": "2020-09-01",
+    "surchargeType": "multi_house_2",
+    "isSurchargeSuspended": false,
+    "rateImpact": {
+      "surchargeType": "multi_house_2",
+      "isSurchargeCase": true,
+      "isRateSurchargeApplied": true,
+      "addonRate": 0.2,
+      "lthdExcluded": true,
+      "suspension": null,
+      "rateSurchargeStatutoryExcluded": false
+    },
+    "conclusion": "2주택 중과",
+    "rateLine": "기본세율 + 20%p",
+    "lthdLine": "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)",
+    "resultTextHas": {
+      "2년 미만": false,
+      "1년 미만": false,
+      "단기": false,
+      "미등기": false,
+      "큰 세액": false,
+      "70%": false,
+      "§104⑦": false,
+      "104①10": false
+    },
+    "sim": {
+      "A": {
+        "appliedRate": 0.7,
+        "surchargeRate": null,
+        "taxBase": 487500000,
+        "calculatedTax": 341250000,
+        "totalTax": 375375000,
+        "lthd": 0,
+        "basic": 2500000
+      },
+      "B": {
+        "appliedRate": 0.7,
+        "surchargeRate": null,
+        "calculatedTax": 341250000,
+        "totalTax": 375375000
+      },
+      "difference": 0
+    }
+  },
+  "P6_3house_17mo": {
+    "validationErrors": [],
+    "simUnsupportedReason": null,
+    "bodyIsUnregistered": false,
+    "bodyAcq": "2020-01-01",
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeSuspended": false,
+    "rateImpact": {
+      "surchargeType": "multi_house_3plus",
+      "isSurchargeCase": true,
+      "isRateSurchargeApplied": true,
+      "addonRate": 0.3,
+      "lthdExcluded": true,
+      "suspension": null,
+      "rateSurchargeStatutoryExcluded": false
+    },
+    "conclusion": "3주택 이상 중과",
+    "rateLine": "기본세율 + 30%p",
+    "lthdLine": "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)",
+    "resultTextHas": {
+      "2년 미만": false,
+      "1년 미만": false,
+      "단기": false,
+      "미등기": false,
+      "큰 세액": false,
+      "70%": false,
+      "§104⑦": false,
+      "104①10": false
+    },
+    "sim": {
+      "A": {
+        "appliedRate": 0.7,
+        "surchargeRate": 0.3,
+        "taxBase": 487500000,
+        "calculatedTax": 315850000,
+        "totalTax": 347435000,
+        "lthd": 0,
+        "basic": 2500000
+      },
+      "B": {
+        "appliedRate": 0.6,
+        "surchargeRate": null,
+        "calculatedTax": 292500000,
+        "totalTax": 321750000
+      },
+      "difference": 25685000
+    }
+  },
+  "E_2house_17mo": {
+    "validationErrors": [],
+    "simUnsupportedReason": null,
+    "bodyIsUnregistered": false,
+    "bodyAcq": "2020-01-01",
+    "surchargeType": "multi_house_2",
+    "isSurchargeSuspended": false,
+    "rateImpact": {
+      "surchargeType": "multi_house_2",
+      "isSurchargeCase": true,
+      "isRateSurchargeApplied": true,
+      "addonRate": 0.2,
+      "lthdExcluded": true,
+      "suspension": null,
+      "rateSurchargeStatutoryExcluded": false
+    },
+    "conclusion": "2주택 중과",
+    "rateLine": "기본세율 + 20%p",
+    "lthdLine": "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)",
+    "resultTextHas": {
+      "2년 미만": false,
+      "1년 미만": false,
+      "단기": false,
+      "미등기": false,
+      "큰 세액": false,
+      "70%": false,
+      "§104⑦": false,
+      "104①10": false
+    },
+    "sim": {
+      "A": {
+        "appliedRate": 0.6,
+        "surchargeRate": null,
+        "taxBase": 487500000,
+        "calculatedTax": 292500000,
+        "totalTax": 321750000,
+        "lthd": 0,
+        "basic": 2500000
+      },
+      "B": {
+        "appliedRate": 0.6,
+        "surchargeRate": null,
+        "calculatedTax": 292500000,
+        "totalTax": 321750000
+      },
+      "difference": 0
+    }
+  },
+  "F_2house_17mo_2020": {
+    "validationErrors": [],
+    "simUnsupportedReason": null,
+    "bodyIsUnregistered": false,
+    "bodyAcq": "2019-01-01",
+    "surchargeType": "multi_house_2",
+    "isSurchargeSuspended": false,
+    "rateImpact": {
+      "surchargeType": "multi_house_2",
+      "isSurchargeCase": true,
+      "isRateSurchargeApplied": true,
+      "addonRate": 0.1,
+      "lthdExcluded": true,
+      "suspension": null,
+      "rateSurchargeStatutoryExcluded": false
+    },
+    "conclusion": "2주택 중과",
+    "rateLine": "기본세율 + 10%p",
+    "lthdLine": "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)",
+    "resultTextHas": {
+      "2년 미만": false,
+      "1년 미만": false,
+      "단기": false,
+      "미등기": false,
+      "큰 세액": false,
+      "70%": false,
+      "§104⑦": false,
+      "104①10": false
+    },
+    "sim": {
+      "A": {
+        "appliedRate": 0.5,
+        "surchargeRate": 0.1,
+        "taxBase": 487500000,
+        "calculatedTax": 218350000,
+        "totalTax": 240185000,
+        "lthd": 0,
+        "basic": 2500000
+      },
+      "B": {
+        "appliedRate": 0.4,
+        "surchargeRate": null,
+        "calculatedTax": 169600000,
+        "totalTax": 186560000
+      },
+      "difference": 53625000
+    }
+  },
+  "G_3house_9mo_2020": {
+    "validationErrors": [],
+    "simUnsupportedReason": null,
+    "bodyIsUnregistered": false,
+    "bodyAcq": "2019-09-01",
+    "surchargeType": "multi_house_3plus",
+    "isSurchargeSuspended": false,
+    "rateImpact": {
+      "surchargeType": "multi_house_3plus",
+      "isSurchargeCase": true,
+      "isRateSurchargeApplied": true,
+      "addonRate": 0.2,
+      "lthdExcluded": true,
+      "suspension": null,
+      "rateSurchargeStatutoryExcluded": false
+    },
+    "conclusion": "3주택 이상 중과",
+    "rateLine": "기본세율 + 20%p",
+    "lthdLine": "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)",
+    "resultTextHas": {
+      "2년 미만": false,
+      "1년 미만": false,
+      "단기": false,
+      "미등기": false,
+      "큰 세액": false,
+      "70%": false,
+      "§104⑦": false,
+      "104①10": false
+    },
+    "sim": {
+      "A": {
+        "appliedRate": 0.6,
+        "surchargeRate": 0.2,
+        "taxBase": 487500000,
+        "calculatedTax": 267100000,
+        "totalTax": 293810000,
+        "lthd": 0,
+        "basic": 2500000
+      },
+      "B": {
+        "appliedRate": 0.4,
+        "surchargeRate": null,
+        "calculatedTax": 195000000,
+        "totalTax": 214500000
+      },
+      "difference": 79310000
+    }
+  }
+}

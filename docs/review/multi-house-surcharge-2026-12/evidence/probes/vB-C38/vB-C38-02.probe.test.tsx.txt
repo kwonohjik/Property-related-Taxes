@@ -1,0 +1,46 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * probe vB-C38-02 — route 응답 narrative(S1 강남·S2 강릉)를 SurchargeSellingDetail 에 넣고
+ * ① 조정대상지역 단계 basis 배지를 눌렀을 때 모달 본문·법령정보센터 링크를 실측.
+ */
+import React from "react";
+import { describe, it, vi, afterEach } from "vitest";
+import { readFileSync, writeFileSync } from "node:fs";
+import { render, cleanup, fireEvent, waitFor, within } from "@testing-library/react";
+import { SurchargeSellingDetail } from "@/components/calc/results/surcharge/SurchargeSellingDetail";
+
+const OUT = "evidence/probes/vB-C38";
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("vB-C38-02", () => {
+  it("① basis 배지 클릭 실측", async () => {
+    const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ content: "본문" }) });
+    vi.stubGlobal("fetch", fetchMock);
+    const dump = JSON.parse(readFileSync(`${OUT}/vB-C38-01.narratives.json`, "utf8"));
+    const lines: string[] = [];
+    for (const name of ["S1 강남 양도·서초 보유 2021-06-01", "S2 강릉(51) 양도·강남 보유 2021-06-01"]) {
+      const n = dump[name];
+      const r = render(<SurchargeSellingDetail narrative={n} formHouses={[]} />);
+      const step = r.getByTestId("surcharge-step-regulated");
+      const buttons = within(step).queryAllByRole("button");
+      lines.push(`## ${name}`);
+      lines.push(`  ① 단계 버튼 수=${buttons.length} 텍스트=${JSON.stringify(buttons.map((b) => b.textContent))}`);
+      const before = fetchMock.mock.calls.length;
+      fireEvent.click(buttons[0]);
+      await waitFor(() => r.getByRole("dialog"));
+      const dialog = r.getByRole("dialog");
+      lines.push(`  dialog 제목·본문=${JSON.stringify(dialog.textContent)}`);
+      const a = dialog.querySelector("a");
+      lines.push(`  링크 href=${a?.getAttribute("href")}`);
+      lines.push(`  fetch 호출 증가=${fetchMock.mock.calls.length - before}`);
+      cleanup();
+    }
+    writeFileSync(`${OUT}/vB-C38-02.observed.txt`, lines.join("\n") + "\n");
+    console.log(lines.join("\n"));
+  });
+});

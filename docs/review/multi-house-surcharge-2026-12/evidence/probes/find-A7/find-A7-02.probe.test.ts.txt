@@ -1,0 +1,154 @@
+/**
+ * find-A7-02 — (a) 양도 주택 2호 9유형 필수 칸 공백: ⑧·⑫ 통과 → 엔진 fallback(양도 당시 기준시가) → 결론
+ *              (b) 「0」 입력 취득 당시 기준시가: ⑧ 통과 ↔ route 400 여부
+ *              (c) 조합원입주권 양도 + 명부 2채: 「양도 주택 자체 배제」·한시 유예 칸 노출 술어 · ⑧ · route 사용 여부
+ */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { sellingHouseExclusionVisible, sellingHouseLongTermRentalVisible, sellingHouseTwoHouseExclusionVisible } from "@/lib/calc/house-count-inputs-scope";
+import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
+import { preDesignationContractInScopeOf } from "@/lib/calc/pre-designation-contract-scope";
+import {
+  createInitialOneHouseJudgmentForm,
+  withDerivedHouseCount,
+  type OneHouseJudgmentFormData,
+} from "@/lib/stores/one-house-judgment-form.types";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { RH_ANSWERED_NO } from "../calc/_helpers/phrp-154-10-answer";
+
+const OUT = "evidence/probes/find-A7/find-A7-02.out.txt";
+const log = (...a: unknown[]) => fs.appendFileSync(OUT, a.map(String).join(" ") + "\n");
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function baseForm(over: Partial<OneHouseJudgmentFormData> = {}, asset: Record<string, unknown> = {}): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f,
+    isOneHousehold: true,
+    transferDate: "2021-06-01",
+    contractTotalPrice: "500000000",
+    assets: [
+      {
+        ...f.assets[0],
+        assetKind: "housing",
+        acquisitionDate: "2014-01-01",
+        regionCode: GANGNAM,
+        standardPriceAtTransfer: "500000000",
+        residenceInputMode: "direct",
+        residencePeriods: [],
+        residencePeriodMonthsAsset: "0",
+        rentalHousingException: RH_ANSWERED_NO,
+        ...asset,
+      },
+    ],
+    houses: [
+      makeHouse("h1", { regionCode: GANGNAM, region: "capital", officialPrice: "900000000", acquisitionDate: "2012-01-01" }),
+      makeHouse("h2", { regionCode: SEOCHO, region: "capital", officialPrice: "900000000", acquisitionDate: "2013-01-01" }),
+    ],
+    presaleRights: [],
+    ...over,
+  } as OneHouseJudgmentFormData;
+}
+
+async function post(body: unknown) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+
+const errs = (f: OneHouseJudgmentFormData) => validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+
+async function summarize(label: string, f: OneHouseJudgmentFormData) {
+  const e = errs(f);
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const r = await post(body);
+  const h = r.json?.data?.headline?.result;
+  log(
+    `[${label}] ⑧ errors=${JSON.stringify(e)} | route=${r.status}${r.status !== 200 ? " " + JSON.stringify(r.json?.error) : ""}` +
+      (h ? ` | surchargeType=${h.surchargeType} applicable=${h.surchargeApplicable} count=${h.effectiveHouseCount} excl=${JSON.stringify((h.exclusionReasons ?? []).map((x: { type: string }) => x.type))} warnings=${JSON.stringify(h.warnings ?? [])}` : ` | scope=${JSON.stringify(r.json?.data?.scope)}`),
+  );
+  return r;
+}
+
+const LTR_A = {
+  isLongTermRental: true,
+  isRegisteredRental: true,
+  rentalRegistrationDate: "2015-01-01",
+  rentalRegisteredDate: "2015-01-10",
+  businessRegistrationDate: "2015-01-05",
+  rentalStartDate: "2015-02-01",
+  rentalType: "A" as const,
+  rentIncreaseUnder5Pct: true,
+};
+
+describe("find-A7-02", () => {
+  it("(a) 양도 주택 2호 가목 — 임대개시 당시 공시가격 공백", async () => {
+    fs.writeFileSync(OUT, "");
+    await summarize("A 공백 · 양도당시 5억", baseForm({ sellingHouseExclusion: { longTermRental: { ...LTR_A } } }));
+    await summarize("A 7억 입력 · 양도당시 5억", baseForm({ sellingHouseExclusion: { longTermRental: { ...LTR_A, rentalStartOfficialPrice: "700000000" } } }));
+    await summarize("A 5억 입력 · 양도당시 5억", baseForm({ sellingHouseExclusion: { longTermRental: { ...LTR_A, rentalStartOfficialPrice: "500000000" } } }));
+    await summarize("A 공백 · 양도당시 7억", baseForm({ sellingHouseExclusion: { longTermRental: { ...LTR_A } } }, { standardPriceAtTransfer: "700000000" }));
+    // 대조 — 같은 공백을 명부 행에 두면 ⑧이 막는다(H-3)
+    const rowBlank = baseForm();
+    rowBlank.houses = [
+      makeHouse("h1", { regionCode: GANGNAM, region: "capital", officialPrice: "500000000", acquisitionDate: "2012-01-01", ...LTR_A } as never),
+      rowBlank.houses[1],
+    ];
+    log(`[대조 명부 행 A 공백] ⑧ errors=${JSON.stringify(errs(rowBlank))}`);
+    // 나목(B) — 취득 당시 공시가격 공백
+    await summarize("B 공백 · 양도당시 5억", baseForm({ sellingHouseExclusion: { longTermRental: { ...LTR_A, rentalType: "B", isNationalSizeHousing: true } } }));
+    await summarize("B 4억 입력 · 양도당시 5억", baseForm({ sellingHouseExclusion: { longTermRental: { ...LTR_A, rentalType: "B", isNationalSizeHousing: true, acquisitionOfficialPrice: "400000000" } } }));
+  });
+
+  it("(b) 「0」 입력 취득 당시 기준시가 — 양도 주택·명부 행 부득이", async () => {
+    // 2주택(§167의10①3호) — 양도 주택 부득이 + 취득 당시 기준시가 "0"
+    const two = baseForm({
+      sellingHouseExclusion: { isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "0" },
+    });
+    two.houses = [two.houses[0]];
+    await summarize("양도 주택 부득이 · 취득 기준시가 0", two);
+    const row = baseForm();
+    row.houses = [
+      makeHouse("h1", {
+        regionCode: GANGNAM, region: "capital", officialPrice: "900000000", acquisitionDate: "2012-01-01",
+        isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: "0",
+      } as never),
+    ];
+    await summarize("명부 행 부득이 · 취득 기준시가 0", row);
+  });
+
+  it("(c) 조합원입주권 양도 + 명부 2채", async () => {
+    const right = (se?: OneHouseJudgmentFormData["sellingHouseExclusion"], gp?: unknown) =>
+      baseForm(
+        { sellingHouseExclusion: se, gracePeriod: gp as never },
+        { assetKind: "right_to_move_in", redevSubject: "right", standardPriceAtTransfer: "", redevApprovalDate: "2016-01-01", redevExemptionEligibleAtApproval: "no" },
+      );
+    const f0 = right();
+    const dv = withDerivedHouseCount(f0);
+    log(
+      `[입주권 양도 노출 술어] derivedCount=${dv.householdHousingCount} sellingHouseExclusionVisible=${sellingHouseExclusionVisible(dv)} twoHouse=${sellingHouseTwoHouseExclusionVisible(dv)} ltr=${sellingHouseLongTermRentalVisible(dv)} gracePeriodInScope=${gracePeriodInScope(dv)} preDesignation=${preDesignationContractInScopeOf(dv)}`,
+    );
+    const r0 = await summarize("입주권 양도 · 배제 사실 없음", f0);
+    await summarize("입주권 양도 · 사원용 주택 토글 + 기간 공백", right({ isEmployeeHousing: true }));
+    await summarize("입주권 양도 · 한시 유예 ON + 계약일 공백", right(undefined, { contractDate: "" }));
+    const r3 = await summarize("입주권 양도 · 사원용 10년 + 한시 유예 계약일", right({ isEmployeeHousing: true, freeProvisionYears: "10" }, { contractDate: "2020-12-01", depositReceiptConfirmed: true }));
+    const strip = (d: unknown) => JSON.stringify(d, (k, v) => (k === "judgmentBaseDate" ? undefined : v));
+    log(`[입주권 양도 응답 동일?] ${strip(r0.json?.data) === strip(r3.json?.data)}`);
+    const body3 = buildMultiHouseSurchargeApiBody(right({ isEmployeeHousing: true, freeProvisionYears: "10" }, { contractDate: "2020-12-01" }));
+    const sell = (body3.property.houses as Record<string, unknown>[]).find((h) => h.id === "selling");
+    log(`[입주권 양도 본문] selling.isEmployeeHousing=${sell?.isEmployeeHousing} gracePeriod=${JSON.stringify(body3.property.gracePeriod)}`);
+  });
+});

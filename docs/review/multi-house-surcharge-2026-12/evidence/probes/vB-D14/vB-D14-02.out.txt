@@ -1,0 +1,62 @@
+swap-differ {
+  "status": 400,
+  "validationErrors": [
+    "contractTotalPrice: 예상 양도가액을 입력하세요.",
+    "decedentAcquisitionDate: 상속받은 주택이면 피상속인 취득일을 입력하세요.",
+    "decedentCohabitationHoldingStartDate: 동일세대 상속이면 동일세대 거주·보유 개시일을 입력하세요. (§154⑧3호 통산)",
+    "residencePeriods: 거주 구간 #1: 입주일을 입력하세요.",
+    "rentalHousingException.phrp154_10Answer: 장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지(과세로 신고했어도 요건을 갖췄다면 「예」 — 사전-2023-법규재산-0393) 「예」 또는 「아니오」로 답하세요."
+  ],
+  "sentSelling": {
+    "acquisitionDate": "2000-01-01",
+    "inheritedDate": "2024-01-15",
+    "isInherited": true
+  },
+  "dataKeys": [],
+  "error": {
+    "code": "INVALID_INPUT",
+    "message": "입력값이 올바르지 않습니다",
+    "fieldErrors": {
+      "property.transferPrice": [
+        "Too small: expected number to be >0"
+      ],
+      "property.decedentCohabitationHoldingStartDate": [
+        "동일세대 상속이면 동일세대 거주·보유 개시일이 필요합니다 (소득세법 시행령 §154⑧3호)"
+      ],
+      "property.decedentAcquisitionDate": [
+        "상속의 경우 피상속인 취득일이 필수입니다"
+      ]
+    }
+  }
+}
+swap-same {
+  "status": 400,
+  "validationErrors": [
+    "contractTotalPrice: 예상 양도가액을 입력하세요.",
+    "decedentAcquisitionDate: 상속받은 주택이면 피상속인 취득일을 입력하세요.",
+    "decedentCohabitationHoldingStartDate: 동일세대 상속이면 동일세대 거주·보유 개시일을 입력하세요. (§154⑧3호 통산)",
+    "residencePeriods: 거주 구간 #1: 입주일을 입력하세요.",
+    "rentalHousingException.phrp154_10Answer: 장기임대주택 특례(소득세법 시행령 §154⑩): 이 주택을 임대주택으로 등록했거나 어린이집으로 운영한 적이 있고, 보유하는 동안 다른 거주주택을 §155⑳의 요건을 갖춘 상태로 양도한 적이 있는지(과세로 신고했어도 요건을 갖췄다면 「예」 — 사전-2023-법규재산-0393) 「예」 또는 「아니오」로 답하세요."
+  ],
+  "sentSelling": {
+    "acquisitionDate": "2024-01-15",
+    "inheritedDate": "2024-01-15",
+    "isInherited": true
+  },
+  "dataKeys": [],
+  "error": {
+    "code": "INVALID_INPUT",
+    "message": "입력값이 올바르지 않습니다",
+    "fieldErrors": {
+      "property.transferPrice": [
+        "Too small: expected number to be >0"
+      ],
+      "property.decedentCohabitationHoldingStartDate": [
+        "동일세대 상속이면 동일세대 거주·보유 개시일이 필요합니다 (소득세법 시행령 §154⑧3호)"
+      ],
+      "property.decedentAcquisitionDate": [
+        "상속의 경우 피상속인 취득일이 필수입니다"
+      ]
+    }
+  }
+}

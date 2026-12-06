@@ -1,0 +1,69 @@
+/**
+ * probe vB-C37-01 — 위기 취득(2009.3.16.~2012.12.31. 취득) 설명문 ⑤ · rateImpact (⑧ 통과 입력)
+ */
+import { describe, it, expect } from "vitest";
+import fs from "fs";
+const OUT = "evidence/probes/vB-C37/vB-C37-01.observed.txt";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+function form(td: string, acq: string): OneHouseJudgmentFormData {
+  const c = {
+    id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: td, contractTotalPrice: "500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: acq, regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: [{ id: "sc", regionCode: SEOCHO, officialPrice: "500000000", acquisitionDate: "2015-01-01", acquisitionOrigin: "general" }],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function judge(f: OneHouseJudgmentFormData): Promise<MultiHouseSurchargeJudgmentResponse> {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  const json = await res.json();
+  expect(res.status, JSON.stringify(json?.error)).toBe(200);
+  return json.data;
+}
+function dump(name: string, f: OneHouseJudgmentFormData, d: MultiHouseSurchargeJudgmentResponse) {
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const h = d.headline!;
+  const s5 = h.narrative.steps.find((s) => s.id === "suspension");
+  const s6 = h.narrative.steps.find((s) => s.id === "conclusion");
+  const lines = [
+    `===== ${name} =====`,
+    `validationErrors: ${JSON.stringify(errs)}`,
+    `stage=${h.decisionStage} type=${h.result.surchargeType} applicable=${h.result.surchargeApplicable} suspended=${h.result.isSurchargeSuspended} rateStatExcl=${h.result.rateSurchargeStatutoryExcluded}`,
+    `rateImpact=${JSON.stringify(d.rateImpact)}`,
+    `step5=${JSON.stringify(s5)}`,
+    `step6=${JSON.stringify(s6)}`,
+  ];
+  fs.appendFileSync(OUT, lines.join("\n") + "\n");
+}
+describe("vB-C37", () => {
+  it("P1 crisis 2021 양도(비유예)", async () => {
+    const f = form("2021-06-01", "2010-06-01");
+    dump("P1 crisis 2021-06-01", f, await judge(f));
+  });
+  it("P2 crisis 2024 양도(가목 유예)", async () => {
+    const f = form("2024-03-01", "2010-06-01");
+    dump("P2 crisis+suspended 2024-03-01", f, await judge(f));
+  });
+  it("P3 crisis 2026-06-01 양도(유예 종료 뒤)", async () => {
+    const f = form("2026-06-01", "2010-06-01");
+    dump("P3 crisis 2026-06-01", f, await judge(f));
+  });
+});

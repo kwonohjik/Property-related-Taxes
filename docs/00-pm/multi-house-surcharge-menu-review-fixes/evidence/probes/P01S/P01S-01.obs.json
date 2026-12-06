@@ -1,0 +1,1070 @@
+[
+ {
+  "label": "MS01-off-2house",
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": true,
+   "suspended": false,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:multi_house_2:",
+   "sc:simplified:multi_house_2:"
+  ],
+  "rateImpact": {
+   "t": "multi_house_2",
+   "lthdEx": true,
+   "add": 0.2
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.62,
+   "sur": 0.2,
+   "total": 640761000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS01-dem-20260601-2house",
+  "validate": [
+   "warning:demolishedBeforeBalance"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": true,
+   "suspended": false,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:multi_house_2:",
+   "sc:simplified:multi_house_2:"
+  ],
+  "rateImpact": {
+   "t": "multi_house_2",
+   "lthdEx": true,
+   "add": 0.2
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.62,
+   "sur": 0.2,
+   "total": 640761000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS01-dem-20221219-2house",
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": true,
+   "suspended": false,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:multi_house_2:",
+   "sc:simplified:multi_house_2:"
+  ],
+  "rateImpact": {
+   "t": "multi_house_2",
+   "lthdEx": true,
+   "add": 0.2
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.62,
+   "sur": 0.2,
+   "total": 640761000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS01-dem-20221220-2house",
+  "validate": [
+   "warning:demolishedBeforeBalance"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": true,
+   "suspended": false,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:multi_house_2:",
+   "sc:simplified:multi_house_2:"
+  ],
+  "rateImpact": {
+   "t": "multi_house_2",
+   "lthdEx": true,
+   "add": 0.2
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.62,
+   "sur": 0.2,
+   "total": 640761000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS01-dem-20260601-3house",
+  "validate": [
+   "warning:demolishedBeforeBalance"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_3plus",
+   "applicable": true,
+   "suspended": false,
+   "eff": 3,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:multi_house_3plus:",
+   "sc:simplified:multi_house_3plus:",
+   "sc2:simplified:multi_house_3plus:"
+  ],
+  "rateImpact": {
+   "t": "multi_house_3plus",
+   "lthdEx": true,
+   "add": 0.3
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.72,
+   "sur": 0.3,
+   "total": 750486000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS01-dem-20260601-1house",
+  "validate": [
+   "warning:demolishedBeforeBalance"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 1,
+   "stage": "one_house_or_less",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "154-1-demolished-before-balance"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 120000000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 120000000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  }
+ },
+ {
+  "label": "MS17-nonres-1house-10eok",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "bodyNonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 1,
+   "stage": "one_house_or_less",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": true,
+   "lthd": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  },
+  "B": {
+   "isExempt": true,
+   "lthd": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  }
+ },
+ {
+  "label": "MS17-nonres-2house",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "bodyNonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": true,
+   "suspended": false,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:multi_house_2:",
+   "sc:simplified:multi_house_2:"
+  ],
+  "rateImpact": {
+   "t": "multi_house_2",
+   "lthdEx": true,
+   "add": 0.2
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.62,
+   "sur": 0.2,
+   "total": 640761000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-res-3ho-selling-3house",
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 3,
+   "stage": "excluded",
+   "excl": [
+    "tax_incentive_rental|조특법 감면 장기임대주택 (국민주택 27년 임대)"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:tax_incentive_rental",
+   "sc:simplified:multi_house_3plus:",
+   "sc2:simplified:multi_house_3plus:"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-nonres-3ho-selling-3house",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "bodyNonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 3,
+   "stage": "excluded",
+   "excl": [
+    "tax_incentive_rental|조특법 감면 장기임대주택 (국민주택 27년 임대)"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:tax_incentive_rental",
+   "sc:simplified:multi_house_3plus:",
+   "sc2:simplified:multi_house_3plus:"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-nonres-nodecl-3house(cf)",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "bodyNonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_3plus",
+   "applicable": true,
+   "suspended": false,
+   "eff": 3,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:multi_house_3plus:",
+   "sc:simplified:multi_house_3plus:",
+   "sc2:simplified:multi_house_3plus:"
+  ],
+  "rateImpact": {
+   "t": "multi_house_3plus",
+   "lthdEx": true,
+   "add": 0.3
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.72,
+   "sur": 0.3,
+   "total": 750486000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-nonres-3ho-selling-2house",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "bodyNonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 2,
+   "stage": "excluded",
+   "excl": [
+    "tax_incentive_rental|조특법 감면 장기임대주택 (국민주택 27년 임대)"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:tax_incentive_rental",
+   "sc:simplified:none:only_general_two_house"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-nonres-nodecl-2house(cf)",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "bodyNonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "multi_house_2",
+   "applicable": true,
+   "suspended": false,
+   "eff": 2,
+   "stage": "surcharged",
+   "excl": [],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:multi_house_2:",
+   "sc:simplified:multi_house_2:"
+  ],
+  "rateImpact": {
+   "t": "multi_house_2",
+   "lthdEx": true,
+   "add": 0.2
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 0,
+   "rate": 0.62,
+   "sur": 0.2,
+   "total": 640761000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-nonres-5ho-selling-3house",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "bodyNonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 3,
+   "stage": "excluded",
+   "excl": [
+    "tax_special_exemption|조세특례제한법 특례 적용 주택 — 「조특법 감면주택」 선언으로 적용"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:tax_special_exemption",
+   "sc:simplified:multi_house_3plus:",
+   "sc2:simplified:multi_house_3plus:"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-nonres-roster3ho-x2",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "bodyNonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 3,
+   "stage": "only_one_remaining",
+   "excl": [
+    "only_one_remaining|양도 주택 외 다른 주택(2채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:only_one_remaining",
+   "sc:simplified:none:tax_incentive_rental",
+   "sc2:simplified:none:tax_incentive_rental"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS25-res-roster3ho-x2",
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 3,
+   "stage": "only_one_remaining",
+   "excl": [
+    "only_one_remaining|양도 주택 외 다른 주택(2채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (소득세법 시행령 §167의3①10호)"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:only_one_remaining",
+   "sc:simplified:none:tax_incentive_rental",
+   "sc2:simplified:none:tax_incentive_rental"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 220000000,
+   "rate": 0.42,
+   "sur": null,
+   "total": 319671000
+  }
+ },
+ {
+  "label": "MS42-nonres-temp2-2026",
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "bodyNonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 2,
+   "stage": "excluded",
+   "excl": [
+    "temporary_two_house|일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:temporary_two_house",
+   "nw:simplified:multi_house_2:"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": true,
+   "lthd": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  },
+  "B": {
+   "isExempt": true,
+   "lthd": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  }
+ },
+ {
+  "label": "MS42-res-temp2-2026",
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 2,
+   "stage": "excluded",
+   "excl": [
+    "temporary_two_house|일시적 2주택 1세대1주택 의제 — 종전주택 처분기한 이내 (소득세법 시행령 §167의10①15호·§155①)"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:temporary_two_house",
+   "nw:simplified:multi_house_2:"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": true,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": true,
+   "lthd": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  },
+  "B": {
+   "isExempt": true,
+   "lthd": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  }
+ },
+ {
+  "label": "MS42-nonres-temp2-old8-td20220301",
+  "validate": [
+   "warning:transferorNonResident",
+   "warning:newHouseMoveInDate"
+  ],
+  "simGate": null,
+  "status": 200,
+  "bodyNonRes": true,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 2,
+   "stage": "excluded",
+   "excl": [
+    "temporary_two_house|일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:temporary_two_house",
+   "nw:simplified:multi_house_2:"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": [
+    "non-resident-121-2"
+   ]
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 80000000,
+   "rate": 0.4,
+   "sur": null,
+   "total": 155760000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 80000000,
+   "rate": 0.4,
+   "sur": null,
+   "total": 155760000
+  }
+ },
+ {
+  "label": "MS42-res-temp2-old8-td20220301",
+  "validate": [
+   "warning:newHouseMoveInDate"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "headline": {
+   "type": "none",
+   "applicable": false,
+   "suspended": false,
+   "eff": 2,
+   "stage": "excluded",
+   "excl": [
+    "temporary_two_house|일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+   ],
+   "warn": [],
+   "checks": []
+  },
+  "rows": [
+   "selling:headline:none:temporary_two_house",
+   "nw:simplified:multi_house_2:"
+  ],
+  "rateImpact": {
+   "t": "none",
+   "lthdEx": false,
+   "add": null
+  },
+  "exempt": {
+   "isExempt": false,
+   "isPartial": false,
+   "unmet": []
+  },
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "lthd": 80000000,
+   "rate": 0.4,
+   "sur": null,
+   "total": 155760000
+  },
+  "B": {
+   "isExempt": false,
+   "lthd": 80000000,
+   "rate": 0.4,
+   "sur": null,
+   "total": 155760000
+  }
+ }
+]

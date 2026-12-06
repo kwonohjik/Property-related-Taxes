@@ -1,0 +1,40 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+(node:23290) Warning: `--localstorage-file` was provided without a valid path
+(Use `node --trace-warnings ...` to show where the warning was created)
+stdout | __tests__/zz-mhsr-probe/vA-C57-01.probe.test.tsx > vA-C57 > (a) 과천 양도 + 포승읍 2억 + 강릉 2억 — ps 행 ①②③ 셀
+[a] validateAllSurchargeSteps errors: []
+[a] classifyRegionCriteriaByCode(POSEUNG): "VALUE"
+[a] form house ps region field: "capital"
+
+stdout | __tests__/zz-mhsr-probe/vA-C57-01.probe.test.tsx > vA-C57 > (a) 과천 양도 + 포승읍 2억 + 강릉 2억 — ps 행 ①②③ 셀
+[a] status: 200 
+[a] ps.countExclusion: {"reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}
+[a] ps.regionCriteria: {"criteria":"VALUE","reason":"eup_myeon"}
+[a] gn.countExclusion: {"reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}
+[a] headline.effectiveHouseCount / type: 1 none
+[a] table headers: ["주택","① 판정기준","② 기준시가","③ 주택 수 산입","④ 조정대상지역","⑤ 양도한다면"]
+[a] row ps: ① 가액기준 (읍·면 지역) | ② 200,000,000 | ③ × 지방 공시가 3억 이하
+[a] row gn: ① 가액기준 (수도권·광역시·특별자치시 밖 지역) | ② 200,000,000 | ③ × 지방 공시가 3억 이하
+[a] '지방' occurrences in whole view: 지방 / 지방 / 지방(VALUE / 지방(VALUE
+[a] '포승' index: -1
+[a] li containing VALUE (판정 순서 houseNotes): ["③ 중과 판정 주택 수 — 1 — 1 이하(여기서 결론)세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 1입니다.중과 판정 주택 수가 1 이하라 다주택 중과 대상이 아닙니다.보유 주택 1 (2015-01-01 취득): 지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)보유 주택 2 (2015-01-01 취득): 지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)소득세법 시행령 §167의3 ↗","보유 주택 1 (2015-01-01 취득): 지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)","보유 주택 2 (2015-01-01 취득): 지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"]
+[a] headline.excludedHouses: [{"houseId":"ps","reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"},{"houseId":"gn","reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}]
+[a] DetailCard contains '지방 공시가 3억 이하': true
+[a] DetailCard excerpt: 다주택 중과세 판정 상세해당없음전체 보유 주택 수3채중과 산정 주택 수1채산정 제외 주택 (2채)–주택 ps 지방 공시가 3억 이하지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)–주택 gn 지방 공시가 3억 이하지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)양도일 기준 조정대상지역: 해당 — 소득세법 §104 ②
+
+stdout | __tests__/zz-mhsr-probe/vA-C57-01.probe.test.tsx > vA-C57 > (b) 비교 — 아산(도 시 동 · 진짜 '지방') 2억 행도 같은 라벨인지 + 권리 행 라벨
+[b] as2.countExclusion: {"reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"} criteria: {"criteria":"VALUE","reason":"province"}
+[b] as2 ③: × 지방 공시가 3억 이하
+[b] as2 ①: 가액기준 (수도권·광역시·특별자치시 밖 지역)
+[b] RIGHT_COUNT_REASON_LABEL.low_value_local: 가액기준 지역 3억 이하 — 불산입
+
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C57-01.probe.test.tsx > vA-C57 > (a) 과천 양도 + 포승읍 2억 + 강릉 2억 — ps 행 ①②③ 셀 81ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vA-C57-01.probe.test.tsx > vA-C57 > (b) 비교 — 아산(도 시 동 · 진짜 '지방') 2억 행도 같은 라벨인지 + 권리 행 라벨 10ms
+
+ Test Files  1 passed (1)
+      Tests  2 passed (2)
+   Start at  16:19:18
+   Duration  4.58s (transform 2.75s, setup 38ms, import 4.04s, tests 91ms, environment 295ms)
+

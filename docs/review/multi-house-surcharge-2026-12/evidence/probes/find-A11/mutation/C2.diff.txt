@@ -1,0 +1,15 @@
+ lib/stores/one-house-judgment-store.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/lib/stores/one-house-judgment-store.ts b/lib/stores/one-house-judgment-store.ts
+index 642c01f33..a1743f50c 100644
+--- a/lib/stores/one-house-judgment-store.ts
++++ b/lib/stores/one-house-judgment-store.ts
+@@ -117,7 +117,7 @@ export const useOneHouseJudgmentStore = create<OneHouseJudgmentStore>()(
+           formData: { ...state.formData, ...patch },
+           result: null,
+           resultClientId: null,
+-          surcharge: { ...state.surcharge, result: null, resultClientId: null },
++          surcharge: { ...state.surcharge },
+         })),
+       setResult: (result, clientId = null) =>
+         set({ result, resultClientId: result ? clientId : null }),

@@ -1,0 +1,86 @@
+
+=== B 1+1 2026-07-01 불성립 ===
+validate=[{"field":"presaleRights.0.memberOrigin","message":"분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.","severity":"error"}]
+status=200 stage=surcharged type=multi_house_2 eff=2 rights=1 susp=false clause=undefined
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","2"],["exclusion","해당 없음"],["suspension","해당 없음"],["conclusion","2주택 중과(기본세율 +20%p)"]]
+suspension.sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+err=undefined
+=== B2 2+1 2026-07-01 불성립 ===
+validate=[{"field":"presaleRights.0.memberOrigin","message":"분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.","severity":"error"}]
+status=200 stage=surcharged type=multi_house_3plus eff=3 rights=1 susp=false clause=undefined
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","3"],["exclusion","해당 없음"],["suspension","해당 없음"],["conclusion","3주택 이상 중과(기본세율 +30%p)"]]
+suspension.sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+err=undefined
+=== H2 2주택 2026-07-01 불성립(대조) ===
+validate=[]
+status=200 stage=surcharged type=multi_house_2 eff=2 rights=undefined susp=false clause=undefined
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","2"],["exclusion","해당 없음"],["suspension","해당 없음"],["conclusion","2주택 중과(기본세율 +20%p)"]]
+suspension.sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+err=undefined
+=== S-B 1+1 2024-03-01 유예(가목) ===
+validate=[{"field":"presaleRights.0.memberOrigin","message":"분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.","severity":"error"}]
+status=200 stage=suspended type=multi_house_2 eff=2 rights=1 susp=true clause=소득세법 시행령 §167의11①12호
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","2"],["exclusion","해당 없음"],["suspension","한시 유예"],["conclusion","중과 없음"]]
+suspension.sentences=["보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.","중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의11①12호 가목"]
+err=undefined
+=== S-B2 2+1 2024-03-01 유예(가목) ===
+validate=[{"field":"presaleRights.0.memberOrigin","message":"분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.","severity":"error"}]
+status=200 stage=suspended type=multi_house_3plus eff=3 rights=1 susp=true clause=소득세법 시행령 §167의4③6의2
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","3"],["exclusion","해당 없음"],["suspension","한시 유예"],["conclusion","중과 없음"]]
+suspension.sentences=["보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.","중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의4③6의2 가목"]
+err=undefined
+=== W-B 1+1 창 안 2024-03-01 보유 2년 미만 불성립 ===
+validate=[{"field":"presaleRights.0.memberOrigin","message":"분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.","severity":"error"}]
+status=200 stage=surcharged type=multi_house_2 eff=2 rights=1 susp=false clause=undefined
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","2"],["exclusion","해당 없음"],["suspension","해당 없음"],["conclusion","2주택 중과(기본세율 +20%p)"]]
+suspension.sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+err=undefined--- run 2 (memberOrigin=successor) ---
+
+=== B 1+1 2026-07-01 불성립 ===
+validate=[]
+status=200 stage=surcharged type=multi_house_2 eff=2 rights=1 susp=false clause=undefined
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","2"],["exclusion","해당 없음"],["suspension","해당 없음"],["conclusion","2주택 중과(기본세율 +20%p)"]]
+suspension.sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+err=undefined
+=== B2 2+1 2026-07-01 불성립 ===
+validate=[]
+status=200 stage=surcharged type=multi_house_3plus eff=3 rights=1 susp=false clause=undefined
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","3"],["exclusion","해당 없음"],["suspension","해당 없음"],["conclusion","3주택 이상 중과(기본세율 +30%p)"]]
+suspension.sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+err=undefined
+=== H2 2주택 2026-07-01 불성립(대조) ===
+validate=[]
+status=200 stage=surcharged type=multi_house_2 eff=2 rights=undefined susp=false clause=undefined
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","2"],["exclusion","해당 없음"],["suspension","해당 없음"],["conclusion","2주택 중과(기본세율 +20%p)"]]
+suspension.sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+err=undefined
+=== S-B 1+1 2024-03-01 유예(가목) ===
+validate=[]
+status=200 stage=suspended type=multi_house_2 eff=2 rights=1 susp=true clause=소득세법 시행령 §167의11①12호
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","2"],["exclusion","해당 없음"],["suspension","한시 유예"],["conclusion","중과 없음"]]
+suspension.sentences=["보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.","중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의11①12호 가목"]
+err=undefined
+=== S-B2 2+1 2024-03-01 유예(가목) ===
+validate=[]
+status=200 stage=suspended type=multi_house_3plus eff=3 rights=1 susp=true clause=소득세법 시행령 §167의4③6의2
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","3"],["exclusion","해당 없음"],["suspension","한시 유예"],["conclusion","중과 없음"]]
+suspension.sentences=["보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다.","중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의4③6의2 가목"]
+err=undefined
+=== W-B 1+1 창 안 2024-03-01 보유 2년 미만 불성립 ===
+validate=[]
+status=200 stage=surcharged type=multi_house_2 eff=2 rights=1 susp=false clause=undefined
+steps=[["regulated","조정대상지역"],["criteria","지역기준"],["count","2"],["exclusion","해당 없음"],["suspension","해당 없음"],["conclusion","2주택 중과(기본세율 +20%p)"]]
+suspension.sentences=["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."]
+suspension.basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+err=undefined

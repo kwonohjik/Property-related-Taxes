@@ -1,0 +1,108 @@
+/**
+ * vA-C46 probe — 양도일(같은 날 포함) 이후 취득 명부 행에도 중과 ⑧이 가액기준 기준시가를 요구하는가.
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vA-C46/vA-C46-01.observed.txt";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateSurchargeStepByIndex, validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { validateStepByIndex as validateOneHouseStepByIndex } from "@/lib/calc/one-house-exemption-validate";
+import { houseRowIsValueCriteria } from "@/lib/calc/surcharge-price-criteria";
+import { isOwnedAtTransfer } from "@/lib/calc/household-house-count";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const TD = "2021-06-01";
+const GANGNAM = "1168010100";
+const ASAN = "4420010100";
+
+type Row = Record<string, unknown> & { id: string; regionCode: string; officialPrice: string; acquisitionDate?: string };
+function form(houses: Row[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "c46", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "900000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function post(body: unknown) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+const H1: Row = { id: "h1", regionCode: GANGNAM, officialPrice: "500000000", region: "capital" };
+const log = (k: string, v: unknown) => appendFileSync(OUT, `[vA-C46] ${k}: ${JSON.stringify(v)}\n`);
+
+describe("vA-C46", () => {
+  for (const [label, acq] of [["after", "2021-07-01"], ["sameDay", TD], ["before", "2021-05-01"]] as const) {
+    it(`(${label}) 아산 가액기준 행 취득일 ${acq} · 기준시가 비움`, async () => {
+      const asRow: Row = { id: "as", regionCode: ASAN, officialPrice: "", region: "non_capital", acquisitionDate: acq };
+      const f = form([H1, asRow]);
+      const row = f.houses[1];
+      log(`${label}.row`, { acq: row.acquisitionDate, officialPrice: row.officialPrice, regionCode: row.regionCode, region: row.region });
+      log(`${label}.houseRowIsValueCriteria`, houseRowIsValueCriteria(row));
+      log(`${label}.isOwnedAtTransfer`, isOwnedAtTransfer(row.acquisitionDate, f.transferDate));
+      const oneHouse = validateOneHouseStepByIndex(f, 2, "surcharge").filter((e) => e.severity === "error");
+      log(`${label}.oneHouseStep2Errors`, oneHouse);
+      const step2 = validateSurchargeStepByIndex(f, 2).filter((e) => e.severity === "error");
+      log(`${label}.surchargeStep2Errors`, step2);
+      log(`${label}.allStepsErrors`, validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => e.field));
+      const body = buildMultiHouseSurchargeApiBody(f);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      log(`${label}.body.houses.ids`, ((body.property as any).houses ?? []).map((h: any) => h.id));
+      const r = await post(body);
+      log(`${label}.route.status`, r.status);
+      if (r.status === 200) {
+        const d = r.json.data;
+        log(`${label}.headline`, {
+          effectiveHouseCount: d.headline?.result?.effectiveHouseCount,
+          surchargeType: d.headline?.result?.surchargeType,
+        });
+        log(`${label}.rows.houseIds`, d.rows?.houses?.map((x: { houseId: string }) => x.houseId));
+      } else {
+        log(`${label}.route.error`, r.json?.error);
+      }
+      expect(true).toBe(true);
+    });
+  }
+
+  it("(control) 아산 행 없음", async () => {
+    const f = form([H1]);
+    log("control.surchargeStep2Errors", validateSurchargeStepByIndex(f, 2).filter((e) => e.severity === "error"));
+    const r = await post(buildMultiHouseSurchargeApiBody(f));
+    log("control.route.status", r.status);
+    const d = r.json.data;
+    log("control.headline", { effectiveHouseCount: d.headline?.result?.effectiveHouseCount, surchargeType: d.headline?.result?.surchargeType });
+    log("control.rows.houseIds", d.rows?.houses?.map((x: { houseId: string }) => x.houseId));
+  });
+
+  it("(after + 장기임대 등록 · 등록일 비움) 중과 축 검사도 양도일 이후 행에 걸리는가", async () => {
+    const asRow: Row = {
+      id: "as", regionCode: GANGNAM, officialPrice: "300000000", region: "capital", acquisitionDate: "2021-07-01",
+      isLongTermRental: true, isRegisteredRental: true,
+    };
+    const f = form([H1, asRow]);
+    log("afterRental.row.flags", { isLongTermRental: f.houses[1].isLongTermRental, isRegisteredRental: f.houses[1].isRegisteredRental, rentalRegistrationDate: f.houses[1].rentalRegistrationDate });
+    log("afterRental.oneHouseStep2Errors", validateOneHouseStepByIndex(f, 2, "surcharge").filter((e) => e.severity === "error"));
+    log("afterRental.surchargeStep2Errors", validateSurchargeStepByIndex(f, 2).filter((e) => e.severity === "error"));
+    const body = buildMultiHouseSurchargeApiBody(f);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    log("afterRental.body.houses.ids", ((body.property as any).houses ?? []).map((h: any) => h.id));
+    const r = await post(body);
+    log("afterRental.route.status", r.status);
+  });
+});

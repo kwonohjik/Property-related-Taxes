@@ -1,0 +1,11 @@
+{
+  "excludedHouseReasonUnion": 10,
+  "excludedLabelKeys": 10,
+  "missingExcluded": [],
+  "extraExcluded": [],
+  "exclusionTypeUnion": 29,
+  "exclusionLabelKeys": 29,
+  "missingExclusion": [],
+  "extraExclusion": [],
+  "fallbackForUnknown": "hypothetical_new_reason"
+}

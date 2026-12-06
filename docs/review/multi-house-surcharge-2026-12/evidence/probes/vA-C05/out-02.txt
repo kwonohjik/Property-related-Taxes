@@ -1,0 +1,6 @@
+[card] menu engineInput: houses=["selling","a"] hhc=2 rhe.units=1 carveout={} rheAfter=undefined
+[card] MENU status=200 headline=multi_house_3plus/3 sim.status=computed withSurcharge.appliedRate=0.62 surchargeRate=0.2 calculatedTax=582510000 totalTax=640761000 withoutSurcharge.totalTax=347391000 diff=293370000
+[card] CALC status=200 issues=[] isExempt=false surchargeType=multi_house_2 surchargeRate=0.2 count=2 appliedRate=0.62 calculatedTax=582510000 determinedTax=582510000 totalTax=640761000
+[roster] menu engineInput: houses=["selling","a","r"] hhc=3 rhe.units=1 carveout={"rentalRowId":"r"} rheAfter=undefined
+[roster] MENU status=200 headline=multi_house_3plus/3 sim.status=computed withSurcharge.appliedRate=0.72 surchargeRate=0.3 calculatedTax=682260000 totalTax=750486000 withoutSurcharge.totalTax=347391000 diff=403095000
+[roster] CALC status=200 issues=[] isExempt=false surchargeType=multi_house_3plus surchargeRate=0.3 count=3 appliedRate=0.72 calculatedTax=682260000 determinedTax=682260000 totalTax=750486000

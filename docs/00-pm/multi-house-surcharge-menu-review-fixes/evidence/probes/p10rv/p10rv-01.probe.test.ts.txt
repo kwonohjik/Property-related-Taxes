@@ -1,0 +1,51 @@
+/** probe(P-10 검토) — E3 조건 3이 months=null일 때 내는 last, 그리고 MS-46 (나) decisionStageOf 축의 none→none 갈림 */
+import { it } from "vitest";
+import { civilMonthsDeadline } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
+import { deadlineEnd } from "@/lib/tax-engine/civil-period";
+import { format } from "@/lib/tax-engine/utc-date";
+import { decisionStageOf } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { withSameDayRightsHeld } from "@/lib/tax-engine/one-house/same-day-right";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+it("E3 months=null last", () => {
+  const raw = civilMonthsDeadline(new Date("2026-05-09"), null as unknown as number);
+  const d = deadlineEnd(raw);
+  console.log(`E3 months=null civil=${format(raw, "yyyy-MM-dd")} end=${format(d.end, "yyyy-MM-dd")} extended=${d.extended}`);
+});
+
+const D = (s: string) => new Date(s);
+const house = (id: string, regionCode: string, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: D("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+function input(td: string, sellingCode: string, sameDayType: "presale_right" | "redevelopment_right"): TransferTaxInput {
+  return baseTransferInput({
+    transferDate: D(td), acquisitionDate: D("2015-01-01"), isOneHousehold: true, isRegulatedArea: false,
+    householdHousingCount: 1, residencePeriodMonths: 0,
+    houses: [house("selling", sellingCode)] as TransferTaxInput["houses"], sellingHouseId: "selling",
+    presaleRights: [],
+    sameDayAcquiredPresaleRights: [{ id: "r1", type: sameDayType, acquisitionDate: D(td), region: "capital", regionCode: sellingCode }],
+  } as Partial<TransferTaxInput>);
+}
+
+it("MS-46 (나) none→none stage", () => {
+  for (const [label, td, code, t] of [
+    ["강릉(비조정) 1주택 + 같은 날 분양권", "2021-06-01", "5115010100", "presale_right"],
+    ["강남(조정) 1주택 + 같은 날 분양권", "2021-06-01", "1168010100", "presale_right"],
+    ["강릉(비조정) 1주택 + 같은 날 입주권", "2021-06-01", "5115010100", "redevelopment_right"],
+  ] as const) {
+    const rates = parseRatesFromMap(loadFallbackTransferRates(D(td)));
+    const i = input(td, code, t);
+    const run = (x: TransferTaxInput) => runMultiHouseSurchargeStep(x, rates, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(x))!;
+    const base = run(i);
+    const alt = run(withSameDayRightsHeld(i));
+    const typeSusp = base.surchargeType !== alt.surchargeType || base.isSurchargeSuspended !== alt.isSurchargeSuspended;
+    const stage = base.surchargeType !== alt.surchargeType || decisionStageOf(base) !== decisionStageOf(alt);
+    console.log(`MS46 ${label} | base=${base.surchargeType}/${decisionStageOf(base)}/${base.effectiveHouseCount} alt=${alt.surchargeType}/${decisionStageOf(alt)}/${alt.effectiveHouseCount} | 유형·유예 비교=${typeSusp} · 계획(유형+stage) 비교=${stage}`);
+  }
+});

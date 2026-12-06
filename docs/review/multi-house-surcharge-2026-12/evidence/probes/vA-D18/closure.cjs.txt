@@ -1,0 +1,19 @@
+const fs=require('fs'),path=require('path');
+const root=process.argv[2]; const entry=path.join(root,process.argv[3]);
+const seen=new Set(); const q=[entry];
+function res(from,spec){
+  let base;
+  if(spec.startsWith('@/')) base=path.join(root,spec.slice(2));
+  else if(spec.startsWith('.')) base=path.resolve(path.dirname(from),spec);
+  else return null;
+  for(const c of [base+'.ts',base+'.tsx',path.join(base,'index.ts')]) if(fs.existsSync(c)) return c;
+  return null;
+}
+while(q.length){const f=q.pop(); if(seen.has(f))continue; seen.add(f);
+  const src=fs.readFileSync(f,'utf8');
+  // skip type-only imports
+  const re=/(import|export)\s+(type\s+)?[^'";]*?from\s+["']([^"']+)["']/gs; let m;
+  while((m=re.exec(src))){ if(m[2]) continue; const r=res(f,m[3]); if(r) q.push(r);} }
+const hits=[];
+for(const f of seen){const lines=fs.readFileSync(f,'utf8').split('\n'); lines.forEach((l,i)=>{if(/isOneHousehold/.test(l)) hits.push(path.relative(root,f)+':'+(i+1)+': '+l.trim());});}
+console.log('closure files:',seen.size); console.log(hits.join('\n'));

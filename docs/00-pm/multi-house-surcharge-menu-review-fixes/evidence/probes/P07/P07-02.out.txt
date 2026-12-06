@@ -1,0 +1,316 @@
+
+===== P1 employee 3y =====
+{
+  "label": "P1 employee 3y",
+  "status": 200,
+  "validation8Errors": [],
+  "sentRow": {
+    "isEmployeeHousing": true,
+    "freeProvisionYears": 3
+  },
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "only_general_two_house",
+      "detail": "다른 주택이 ④ 사원용 주택 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+    }
+  ],
+  "warnings": [
+    "의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(소득세법 시행령 §167의3⑤2호)."
+  ],
+  "decisionStage": "excluded",
+  "scRow": {
+    "surchargeType": "multi_house_2",
+    "stage": "surcharged",
+    "reason": []
+  },
+  "simulation": {
+    "A": 160688000,
+    "B": 160688000,
+    "diff": 0
+  },
+  "notices": []
+}
+
+===== P2 no employee fact =====
+{
+  "label": "P2 no employee fact",
+  "status": 200,
+  "validation8Errors": [],
+  "sentRow": {},
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": true,
+  "exclusionReasons": [],
+  "warnings": [],
+  "decisionStage": "surcharged",
+  "scRow": {
+    "surchargeType": "multi_house_2",
+    "stage": "surcharged",
+    "reason": []
+  },
+  "simulation": {
+    "A": 293810000,
+    "B": 160688000,
+    "diff": 133122000
+  },
+  "notices": []
+}
+
+===== P3 employee 12y =====
+{
+  "label": "P3 employee 12y",
+  "status": 200,
+  "validation8Errors": [],
+  "sentRow": {
+    "isEmployeeHousing": true,
+    "freeProvisionYears": 12
+  },
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "only_general_two_house",
+      "detail": "다른 주택이 ④ 사원용 주택 (10년 이상)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+    }
+  ],
+  "warnings": [],
+  "decisionStage": "excluded",
+  "scRow": {
+    "surchargeType": "none",
+    "stage": "excluded",
+    "reason": [
+      {
+        "type": "employee_housing_10years",
+        "detail": "사원용 주택 12년 무상 제공 (10년 이상)"
+      }
+    ]
+  },
+  "simulation": {
+    "A": 160688000,
+    "B": 160688000,
+    "diff": 0
+  },
+  "notices": []
+}
+
+===== P4 daycare 3y ended =====
+{
+  "label": "P4 daycare 3y ended",
+  "status": 200,
+  "validation8Errors": [],
+  "sentRow": {
+    "isDayCareCenter": true,
+    "dayCareOperationYears": 3,
+    "dayCareEndDate": "2020-01-01"
+  },
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": true,
+  "exclusionReasons": [],
+  "warnings": [],
+  "decisionStage": "surcharged",
+  "scRow": {
+    "surchargeType": "multi_house_2",
+    "stage": "surcharged",
+    "reason": []
+  },
+  "simulation": {
+    "A": 293810000,
+    "B": 160688000,
+    "diff": 133122000
+  },
+  "notices": []
+}
+
+===== P5 daycare 3y in use =====
+{
+  "label": "P5 daycare 3y in use",
+  "status": 200,
+  "validation8Errors": [],
+  "sentRow": {
+    "isDayCareCenter": true,
+    "dayCareOperationYears": 3,
+    "dayCareInUse": true
+  },
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "only_general_two_house",
+      "detail": "다른 주택이 ⑨ 어린이집 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+    }
+  ],
+  "warnings": [
+    "의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(소득세법 시행령 §167의3⑤2호)."
+  ],
+  "decisionStage": "excluded",
+  "scRow": {
+    "surchargeType": "multi_house_2",
+    "stage": "surcharged",
+    "reason": []
+  },
+  "simulation": {
+    "A": 160688000,
+    "B": 160688000,
+    "diff": 0
+  },
+  "notices": []
+}
+
+===== P1 employee 3y =====
+{
+  "label": "P1 employee 3y",
+  "status": 200,
+  "validation8Errors": [],
+  "sentRow": {
+    "isEmployeeHousing": true,
+    "freeProvisionYears": 3
+  },
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "only_general_two_house",
+      "detail": "다른 주택이 ④ 사원용 주택 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+    }
+  ],
+  "warnings": [
+    "의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(소득세법 시행령 §167의3⑤2호)."
+  ],
+  "decisionStage": "excluded",
+  "scRow": {
+    "surchargeType": "multi_house_2",
+    "stage": "surcharged",
+    "reason": []
+  },
+  "simulation": {
+    "A": 160688000,
+    "B": 160688000,
+    "diff": 0
+  },
+  "notices": []
+}
+
+===== P2 no employee fact =====
+{
+  "label": "P2 no employee fact",
+  "status": 200,
+  "validation8Errors": [],
+  "sentRow": {},
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": true,
+  "exclusionReasons": [],
+  "warnings": [],
+  "decisionStage": "surcharged",
+  "scRow": {
+    "surchargeType": "multi_house_2",
+    "stage": "surcharged",
+    "reason": []
+  },
+  "simulation": {
+    "A": 293810000,
+    "B": 160688000,
+    "diff": 133122000
+  },
+  "notices": []
+}
+
+===== P3 employee 12y =====
+{
+  "label": "P3 employee 12y",
+  "status": 200,
+  "validation8Errors": [],
+  "sentRow": {
+    "isEmployeeHousing": true,
+    "freeProvisionYears": 12
+  },
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "only_general_two_house",
+      "detail": "다른 주택이 ④ 사원용 주택 (10년 이상)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+    }
+  ],
+  "warnings": [],
+  "decisionStage": "excluded",
+  "scRow": {
+    "surchargeType": "none",
+    "stage": "excluded",
+    "reason": [
+      {
+        "type": "employee_housing_10years",
+        "detail": "사원용 주택 12년 무상 제공 (10년 이상)"
+      }
+    ]
+  },
+  "simulation": {
+    "A": 160688000,
+    "B": 160688000,
+    "diff": 0
+  },
+  "notices": []
+}
+
+===== P4 daycare 3y ended =====
+{
+  "label": "P4 daycare 3y ended",
+  "status": 200,
+  "validation8Errors": [],
+  "sentRow": {
+    "isDayCareCenter": true,
+    "dayCareOperationYears": 3,
+    "dayCareEndDate": "2020-01-01"
+  },
+  "surchargeType": "multi_house_2",
+  "surchargeApplicable": true,
+  "exclusionReasons": [],
+  "warnings": [],
+  "decisionStage": "surcharged",
+  "scRow": {
+    "surchargeType": "multi_house_2",
+    "stage": "surcharged",
+    "reason": []
+  },
+  "simulation": {
+    "A": 293810000,
+    "B": 160688000,
+    "diff": 133122000
+  },
+  "notices": []
+}
+
+===== P5 daycare 3y in use =====
+{
+  "label": "P5 daycare 3y in use",
+  "status": 200,
+  "validation8Errors": [],
+  "sentRow": {
+    "isDayCareCenter": true,
+    "dayCareOperationYears": 3,
+    "dayCareInUse": true
+  },
+  "surchargeType": "none",
+  "surchargeApplicable": false,
+  "exclusionReasons": [
+    {
+      "type": "only_general_two_house",
+      "detail": "다른 주택이 ⑨ 어린이집 (의무기간 충족 전 — 소득세법 시행령 §167의3④)에 해당 — 그 주택을 제외하고 1주택만 소유 (소득세법 시행령 §167의10①10호)"
+    }
+  ],
+  "warnings": [
+    "의무임대기간(의무무상·의무사용기간)을 채우기 전인 임대주택등을 장기임대주택등으로 보아 중과를 배제했습니다(소득세법 시행령 §167의3④). 이후 그 요건을 채우지 못하게 되면 사유 발생일이 속하는 달의 말일부터 2개월 이내에 중과했을 세액과의 차액을 신고·납부해야 합니다(소득세법 시행령 §167의3⑤). 임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다(소득세법 시행령 §167의3⑤2호)."
+  ],
+  "decisionStage": "excluded",
+  "scRow": {
+    "surchargeType": "multi_house_2",
+    "stage": "surcharged",
+    "reason": []
+  },
+  "simulation": {
+    "A": 160688000,
+    "B": 160688000,
+    "diff": 0
+  },
+  "notices": []
+}

@@ -1,0 +1,86 @@
+{
+  "a_da": {
+    "status": 200,
+    "errors8": [],
+    "stage": "surcharged",
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "rateImpactSuspension": null,
+    "addonRate": 0.2,
+    "narrSuspension": {
+      "verdict": "해당 없음",
+      "basis": [
+        "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+        "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+      ],
+      "sentences": [
+        "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+      ],
+      "decisive": false
+    },
+    "narrStage": "surcharged"
+  },
+  "a_pair_none": {
+    "status": 200,
+    "errors8": [],
+    "stage": "surcharged",
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "rateImpactSuspension": null,
+    "addonRate": 0.2,
+    "narrSuspension": {
+      "verdict": "해당 없음",
+      "basis": [
+        "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+        "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+      ],
+      "sentences": [
+        "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+      ],
+      "decisive": false
+    },
+    "narrStage": "surcharged"
+  },
+  "b_na": {
+    "status": 200,
+    "errors8": [],
+    "stage": "surcharged",
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "rateImpactSuspension": null,
+    "addonRate": 0.2,
+    "narrSuspension": {
+      "verdict": "해당 없음",
+      "basis": [
+        "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+        "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+      ],
+      "sentences": [
+        "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+      ],
+      "decisive": false
+    },
+    "narrStage": "surcharged"
+  },
+  "c_da_noDeposit": {
+    "status": 200,
+    "errors8": [],
+    "stage": "surcharged",
+    "surchargeType": "multi_house_2",
+    "effectiveHouseCount": 2,
+    "rateImpactSuspension": null,
+    "addonRate": 0.2,
+    "narrSuspension": {
+      "verdict": "해당 없음",
+      "basis": [
+        "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+        "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+      ],
+      "sentences": [
+        "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+      ],
+      "decisive": false
+    },
+    "narrStage": "surcharged"
+  }
+}

@@ -1,0 +1,31 @@
+/**
+ * P06W-02 — MS-41 현재 값(경고 :488·:499) · 도달성(:579 §155⑧ · :634 only_general · basisFor 다른 주택) 엔진 직접 실측. throwaway.
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { determineMultiHouseSurcharge, type PresaleRight } from "@/lib/tax-engine/multi-house-surcharge";
+import { defaultRules, mockRegulatedHistory, suspensionNone, makeHouse, makeInput } from "../tax-engine/_helpers/multi-house-mock";
+
+const OUT = "evidence/probes/P06W/P06W-02.observed.txt";
+const TD = new Date("2026-06-01");
+const REG = { regionCode: "11680" };
+const right = (id: string, o?: Partial<PresaleRight>): PresaleRight => ({ id, type: "presale_right", acquisitionDate: new Date("2022-01-01"), region: "capital", ...o });
+const run = (input: Parameters<typeof determineMultiHouseSurcharge>[0]) =>
+  determineMultiHouseSurcharge(input, defaultRules, mockRegulatedHistory, suspensionNone, true);
+const log = (label: string, r: ReturnType<typeof run>) =>
+  appendFileSync(OUT, `== ${label}\n  eff=${r.effectiveHouseCount} rights=${r.countedRightCount} type=${r.surchargeType} excluded=${JSON.stringify(r.excludedHouses.map((e) => `${e.houseId}:${e.reason}`))}\n` +
+    `  reasons=${JSON.stringify(r.exclusionReasons.map((e) => `${e.type} | ${e.detail}`))}\n  warnings=${JSON.stringify(r.warnings.filter((w) => /167의|중과배제/.test(w)))}\n`);
+
+describe("P06W-02", () => {
+  it("run", () => {
+    writeFileSync(OUT, `P06W-02 @ ${new Date().toISOString()} · HEAD 3a1b20888 · 엔진 직접(determineMultiHouseSurcharge) · 양도일 2026-06-01\n`);
+    log("W1 1+1 양도 주택 양도 당시 기준시가 미입력(0)", run(makeInput([makeHouse("self", { ...REG, officialPrice: 0 })], { transferDate: TD, presaleRights: [right("p1")] })));
+    log("W1c 대조 2주택 같은 미입력", run(makeInput([makeHouse("self", { ...REG, officialPrice: 0 }), makeHouse("o", REG)], { transferDate: TD })));
+    log("W2 1+1 양도 주택 부득이·취득 당시 기준시가 미입력", run(makeInput([makeHouse("self", { ...REG, isUnavoidableReason: true, unavoidableResidenceYears: 2, unavoidableReasonUnresolved: true, acquisitionOfficialPrice: 0 } as never)], { transferDate: TD, presaleRights: [right("p1")] })));
+    log("R1 1+1 §155⑧ 세대 선언 + 양도 주택 ⑧ 행", run(makeInput([makeHouse("self", { ...REG, isUnavoidableOutsideCapital: true } as never)], { transferDate: TD, presaleRights: [right("p1")], unavoidableOutsideCapitalHouse: true } as never)));
+    log("R1c 대조 2주택 §155⑧", run(makeInput([makeHouse("self", { ...REG, isUnavoidableOutsideCapital: true } as never), makeHouse("o", REG)], { transferDate: TD, unavoidableOutsideCapitalHouse: true } as never)));
+    log("R2 혼인 차감: 본인 양도+배우자 주택(장기임대)+본인 분양권 · 혼인 2022", run(makeInput([makeHouse("self", REG), makeHouse("sp", { ...REG, isSpouseOwned: true, isLongTermRental: true } as never)], { transferDate: TD, presaleRights: [right("p1")], marriageMerge: { marriageDate: new Date("2022-06-01") } } as never)));
+    log("R3 1+1 + 다른 주택 지방 3억 이하(불산입)·소송 진행 중", run(makeInput([makeHouse("self", REG), makeHouse("lo", { region: "non_capital", officialPrice: 200_000_000, litigationPending: true, isLitigationHousing: true } as never)], { transferDate: TD, presaleRights: [right("p1")] })));
+    expect(true).toBe(true);
+  });
+});

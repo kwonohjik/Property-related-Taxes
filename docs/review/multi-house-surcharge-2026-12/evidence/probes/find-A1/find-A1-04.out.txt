@@ -1,0 +1,48 @@
+ RUN  v4.1.4 <review-worktree>
+stderr | __tests__/zz-mhsr-probe/find-A1-04.probe.test.ts > find-A1-04 > observe
+[multi-house-surcharge-judgment route] zod validation failed {
+  issueCount: 2,
+  issues: [
+    {
+      path: [Array],
+      message: 'Too small: expected number to be >0',
+      code: 'too_small'
+    },
+    {
+      path: [Array],
+      message: 'Invalid ISO date',
+      code: 'invalid_format'
+    }
+  ]
+}
+stderr | __tests__/zz-mhsr-probe/find-A1-04.probe.test.ts > find-A1-04 > observe
+[one-house-exemption route] zod validation failed {
+  issueCount: 2,
+  issues: [
+    {
+      path: [Array],
+      message: 'Too small: expected number to be >0',
+      code: 'too_small'
+    },
+    {
+      path: [Array],
+      message: 'Invalid ISO date',
+      code: 'invalid_format'
+    }
+  ]
+}
+stdout | __tests__/zz-mhsr-probe/find-A1-04.probe.test.ts > find-A1-04 > observe
+{"p1":{"surchargeStatus":400,"surchargeKeys":["property.transferPrice","property.transferDate"],"surchargeScreen":"입력값이 올바르지 않습니다\n• property.transferPrice: 값이 너무 작습니다 (양수를 입력하세요)\n• property.transferDate: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)","oneHouseStatus":400,"oneHouseKeys":["transferPrice","transferDate"],"oneHouseScreen":"입력값이 올바르지 않습니다\n• 양도가액: 값이 너무 작습니다 (양수를 입력하세요)\n• 양도일자: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)"}}
+stdout | __tests__/zz-mhsr-probe/find-A1-04.probe.test.ts > find-A1-04 > observe
+{"p2":{"validate":["warning:isOneHousehold"],"status":200,"scope":{"supported":true},"headline":"multi_house_2","stage":"surcharged","count":2}}
+stdout | __tests__/zz-mhsr-probe/find-A1-04.probe.test.ts > find-A1-04 > observe
+{"p3":{"0":{"gainA":1000000000,"totalA":640761000},"100000000":{"gainA":900000000,"totalA":572561000}}}
+stdout | __tests__/zz-mhsr-probe/find-A1-04.probe.test.ts > find-A1-04 > observe
+{"p4":{"td":"2018-03-31","status":200,"scope":{"supported":false,"reason":"before_2018_04_01"},"hasRows":false}}
+stdout | __tests__/zz-mhsr-probe/find-A1-04.probe.test.ts > find-A1-04 > observe
+{"p4":{"td":"2018-04-01","status":200,"scope":{"supported":false,"reason":"non_housing_sale"},"hasRows":true,"rowCount":1,"rights":[{"rightId":"selling-right","type":"redevelopment_right","countReason":"counted","spouseSubtracted":false}]}}
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/find-A1-04.probe.test.ts > find-A1-04 > observe 69ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)
+   Start at  14:49:43
+   Duration  3.77s (transform 2.47s, setup 0ms, import 3.59s, tests 69ms, environment 0ms)

@@ -1,0 +1,41 @@
+P0 {"surErr":[],"ohErr":[],"surStatus":200,"ohStatus":200}
+P1 oneHouse 400 ["transferPrice","transferDate"]
+P1 oneHouse screen
+입력값이 올바르지 않습니다
+• 양도가액: 값이 너무 작습니다 (양수를 입력하세요)
+• 양도일자: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)
+P1 surcharge 400 ["property.transferPrice","property.transferDate"]
+P1 surcharge screen
+입력값이 올바르지 않습니다
+• property.transferPrice: 값이 너무 작습니다 (양수를 입력하세요)
+• property.transferDate: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)
+P2 2026-00-05 surcharge ⑧ errors=0 []
+P2 2026-00-05 oneHouse ⑧ errors=0 []
+P2 2026-00-05 surcharge status=400 keys=["property.transferDate"]
+P2 2026-00-05 surcharge screen
+입력값이 올바르지 않습니다
+• property.transferDate: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)
+P2 2026-00-05 oneHouse status=400 keys=["transferDate"]
+P2 2026-00-05 oneHouse screen
+입력값이 올바르지 않습니다
+• 양도일자: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)
+P2 2026-11-00 surcharge ⑧ errors=0 []
+P2 2026-11-00 oneHouse ⑧ errors=0 []
+P2 2026-11-00 surcharge status=400 keys=["property.transferDate"]
+P2 2026-11-00 surcharge screen
+입력값이 올바르지 않습니다
+• property.transferDate: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)
+P2 2026-11-00 oneHouse status=400 keys=["transferDate"]
+P2 2026-11-00 oneHouse screen
+입력값이 올바르지 않습니다
+• 양도일자: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)
+P2 2026-02-30 surcharge ⑧ errors=0 []
+P2 2026-02-30 oneHouse ⑧ errors=0 []
+P2 2026-02-30 surcharge status=400 keys=["property.transferDate"]
+P2 2026-02-30 surcharge screen
+입력값이 올바르지 않습니다
+• property.transferDate: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)
+P2 2026-02-30 oneHouse status=400 keys=["transferDate"]
+P2 2026-02-30 oneHouse screen
+입력값이 올바르지 않습니다
+• 양도일자: 유효한 날짜 형식이 아닙니다 (YYYY-MM-DD, 존재하는 날만 허용)

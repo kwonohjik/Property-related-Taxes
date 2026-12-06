@@ -1,0 +1,16 @@
+(a) errors []
+(a) status 200 body.gracePeriod {"contractDate":"2026-04-01","isLandPermitTarget":false,"depositReceiptConfirmed":true}
+(a) stage suspended basis da rateImpact.suspension {"basis":"da","deadline":"2026-08-03"}
+(a) narrative suspension ["소득세법 시행령 §167의10①12의2 다목"] ["2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다.","중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."]
+(a-pair) stage surcharged
+(b) errors []
+(b) status 200 notices ["양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다"]
+(c) errors ["houses.0.mergeOrigin: 보유 주택 1: 혼인 전 보유자를 고르세요 — 고르지 않으면 합가 특례를 불성립으로 판정합니다(편집 → 보유자 선택).","presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요."]
+(c) status 200 null
+(c) rights [{"rightId":"r1","type":"redevelopment_right","countReason":"counted","spouseSubtracted":true}] count 2 excludedPresaleRights [{"id":"r1","reason":"spouse_marriage_subtraction"}]
+(c) count sentences ["세대가 보유한 주택·조합원입주권·분양권 3개 중 주택 수에서 빠지는 것을 제외하면, 중과 판정에 쓰는 주택 수(조합원입주권·분양권 포함)는 2입니다.","혼인한 날부터 5년 안의 양도라 배우자가 보유한 조합원입주권·분양권 1개를 뺐습니다."]
+(d) 서초 행 stage surcharged sensitivity ["S1","S2","S3"]
+(d) 구리 errors []
+(d) 구리 행 regulated true stage surcharged sensitivity ["S1:이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §","S2:수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의1"]
+(e) errors []
+(e) status 200 regulatedAtTransfer true checks ["소재지 동 안의 일부 지구(광교택지개발지구)만 조정대상지역입니다 — 지구 안인지 답하지 않아 지정으로 보았습니다. 주택이 지구 밖이면 판정이 달라질 수 있습니다"]

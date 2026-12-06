@@ -1,0 +1,10 @@
+RENDER right_to_move_in surcharge 2026-08-01 {"양도 주택 중과배제 특례":true,"중과 경과조치 조건 입력":true,"저당권 실행":true,"사원용 주택":true,"longTermRental":true,"preDesignation":true}
+STEP3-M1 right_to_move_in surcharge 2026-08-01 false
+RENDER right_to_move_in one_house 2026-08-01 {"양도 주택 중과배제 특례":false,"중과 경과조치 조건 입력":false,"저당권 실행":false,"사원용 주택":false,"longTermRental":false,"preDesignation":false}
+STEP3-M1 right_to_move_in one_house 2026-08-01 false
+RENDER housing surcharge 2026-08-01 {"양도 주택 중과배제 특례":true,"중과 경과조치 조건 입력":true,"저당권 실행":true,"사원용 주택":true,"longTermRental":true,"preDesignation":true}
+STEP3-M1 housing surcharge 2026-08-01 true
+RENDER housing one_house 2026-08-01 {"양도 주택 중과배제 특례":false,"중과 경과조치 조건 입력":false,"저당권 실행":false,"사원용 주택":false,"longTermRental":false,"preDesignation":false}
+STEP3-M1 housing one_house 2026-08-01 false
+ Test Files  1 passed (1)
+      Tests  4 passed (4)

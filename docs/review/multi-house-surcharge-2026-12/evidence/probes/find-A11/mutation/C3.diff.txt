@@ -1,0 +1,15 @@
+ lib/calc/swap-selling-house.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/lib/calc/swap-selling-house.ts b/lib/calc/swap-selling-house.ts
+index 850b6ac5c..17bdc7993 100644
+--- a/lib/calc/swap-selling-house.ts
++++ b/lib/calc/swap-selling-house.ts
+@@ -314,7 +314,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
+   // ① 명부 행에서 옮기지 못한 칸
+   for (const [key, disposition] of Object.entries(ROW_FIELD_DISPOSITION) as [keyof HouseEntry, Disposition][]) {
+     if (disposition === "carried" || !meaningful(row[key])) continue;
+-    if (key === "region" && row.regionCode) continue; // 소재지 코드에서 다시 파생된다
++
+     if (key === "isApartment" && (row.isLongTermRental || row.isTaxIncentiveRental)) continue; // 임대 사실로 옮겨진다
+     // 「일반 취득」은 권리·재건축 사실이 아니다 — 양도 주택에는 이 질문이 없고 잃는 사실도 없다
+     if (key === "acquisitionOrigin" && row.acquisitionOrigin === "general") continue;

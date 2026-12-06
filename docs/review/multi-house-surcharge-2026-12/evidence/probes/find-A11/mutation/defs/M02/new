@@ -1,0 +1,1 @@
+    const excluded = row.result.excludedHouses.find((e) => e.houseId === row.houseId);

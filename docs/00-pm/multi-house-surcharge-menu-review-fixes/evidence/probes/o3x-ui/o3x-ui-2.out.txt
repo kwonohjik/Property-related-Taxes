@@ -1,0 +1,15 @@
+{"kind":"leaf","label":"land · 준공2023-06-01","inScope":true,"hhApplied":false,"redevAptHoldingStartDate":"2023-06-01","gate_by_rowAcq_2010_03_01":true,"gate_by_completion_2023_06_01":false,"gate_by_building_2005_05_01":true,"gate_by_leaf_current":false}
+{"kind":"leaf","label":"land · #12 건물2005-05-01","inScope":true,"hhApplied":true,"redevAptHoldingStartDate":"2023-06-01","gate_by_rowAcq_2010_03_01":true,"gate_by_completion_2023_06_01":false,"gate_by_building_2005_05_01":true,"gate_by_leaf_current":false}
+{"kind":"leaf","label":"land · 준공 비움","inScope":true,"hhApplied":false,"redevAptHoldingStartDate":"2010-03-01","gate_by_rowAcq_2010_03_01":true,"gate_by_completion_2023_06_01":false,"gate_by_building_2005_05_01":true,"gate_by_leaf_current":true}
+{"kind":"required","isOneHousehold":true,"current":true}
+{"kind":"required","isOneHousehold":false,"current":false}
+{"kind":"required","current":false}
+{"kind":"copy","key":"HINT_LAND_PLAIN","chars":101}
+{"kind":"copy","key":"HINT_LAND_HH","chars":105}
+{"kind":"copy","key":"HINT_HH_DATE","chars":71}
+{"kind":"copy","key":"TOGGLE_HH_DESC","chars":108}
+{"kind":"copy","key":"HINT_SUCCESSOR","chars":67}
+{"kind":"copy","key":"MENU_SHORT_TERM_REDEV","chars":92}
+{"kind":"copy","key":"NONRES_CALC_NOTICE","chars":71}
+{"kind":"copy","key":"WARN_HH","chars":96}
+{"kind":"copy","key":"CARD_LTHD_SHORT","chars":68}

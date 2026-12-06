@@ -1,0 +1,15 @@
+ lib/tax-engine/multi-house-surcharge-narrative-steps.ts | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/lib/tax-engine/multi-house-surcharge-narrative-steps.ts b/lib/tax-engine/multi-house-surcharge-narrative-steps.ts
+index 9b9cd3100..8fdbb3571 100644
+--- a/lib/tax-engine/multi-house-surcharge-narrative-steps.ts
++++ b/lib/tax-engine/multi-house-surcharge-narrative-steps.ts
+@@ -91,7 +91,7 @@ function regulatedStep(
+     const j = isRegulatedByBjdCode(selling.regionCode, ymd(transferDate), selling.inDesignatedDistrict);
+     sentences.push(`양도일(${ymd(transferDate)}) 현재 양도 예정 주택의 소재지는 ${status}.`);
+     basis.push(j.basis);
+-    if (j.districtOnly && selling.inDesignatedDistrict === undefined) {
++    if (false && j.districtOnly && selling.inDesignatedDistrict === undefined) {
+       checks.push(
+         `소재지 동 안의 일부 지구(${j.districtOnly.district})만 조정대상지역입니다 — 지구 안인지 답하지 않아 지정으로 보았습니다. 주택이 지구 밖이면 판정이 달라질 수 있습니다`,
+       );

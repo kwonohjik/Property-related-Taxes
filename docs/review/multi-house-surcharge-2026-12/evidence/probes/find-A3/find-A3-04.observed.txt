@@ -1,0 +1,112 @@
+
+### D-unanswered
+validationErrors=[]
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_3plus",
+  "regulated": {
+   "isRegulated": true,
+   "confidence": "high",
+   "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+  },
+  "criteria": {
+   "criteria": "REGION",
+   "reason": "seoul"
+  },
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "mt",
+  "basis": "simplified",
+  "type": "multi_house_3plus",
+  "regulated": {
+   "isRegulated": true,
+   "confidence": "medium",
+   "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구만 지정(지구 안인지 확인 필요)",
+   "districtOnly": {
+    "district": "광교택지개발지구",
+    "area": "경기도 수원시 영통구 광교택지 매탄동"
+   }
+  },
+  "criteria": {
+   "criteria": "REGION",
+   "reason": "capital_city"
+  },
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "sc",
+  "basis": "simplified",
+  "type": "multi_house_3plus",
+  "regulated": {
+   "isRegulated": true,
+   "confidence": "high",
+   "basis": "2017-08-03 고시 — 서울특별시 서초구 지정"
+  },
+  "criteria": {
+   "criteria": "REGION",
+   "reason": "seoul"
+  },
+  "sens": [],
+  "warnings": []
+ }
+]
+
+### D-out
+validationErrors=[]
+rows=[
+ {
+  "id": "selling",
+  "basis": "headline",
+  "type": "multi_house_3plus",
+  "regulated": {
+   "isRegulated": true,
+   "confidence": "high",
+   "basis": "2017-08-03 고시 — 서울특별시 강남구 지정"
+  },
+  "criteria": {
+   "criteria": "REGION",
+   "reason": "seoul"
+  },
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "mt",
+  "basis": "simplified",
+  "type": "none",
+  "regulated": {
+   "isRegulated": false,
+   "confidence": "high",
+   "basis": "2018-08-28 고시 — 경기도 수원시 영통구 광교택지 매탄동: 광교택지개발지구 밖(사용자 선언) — 지정 지구 외 지역"
+  },
+  "criteria": {
+   "criteria": "REGION",
+   "reason": "capital_city"
+  },
+  "sens": [],
+  "warnings": []
+ },
+ {
+  "id": "sc",
+  "basis": "simplified",
+  "type": "multi_house_3plus",
+  "regulated": {
+   "isRegulated": true,
+   "confidence": "high",
+   "basis": "2017-08-03 고시 — 서울특별시 서초구 지정"
+  },
+  "criteria": {
+   "criteria": "REGION",
+   "reason": "seoul"
+  },
+  "sens": [],
+  "warnings": []
+ }
+]
+
+### GUNWI classifyRegionCriteriaDetail(2772025021) = {"criteria":"VALUE","reason":"eup_myeon"}

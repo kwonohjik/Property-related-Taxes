@@ -1,0 +1,66 @@
+===== A 1주택+조합원입주권1 (§104⑦2호) =====
+  derivedHouseCount=1 gracePeriodInScope(view)=false
+  validationErrors=["presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요."]
+  body.property.gracePeriod=undefined
+  [화면 본문] stage=surcharged type=multi_house_2 eff=2 suspended=false basis=undefined clause=undefined
+     rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+     ⑤ verdict=해당 없음 :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다. :: basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+     결론 verdict=2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+     checks=[]
+  [gracePeriod 주입] stage=suspended type=multi_house_2 eff=2 suspended=true basis=da clause=소득세법 시행령 §167의11①12호
+     rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"da","deadline":"2026-08-03"},"rateSurchargeStatutoryExcluded":false}
+     ⑤ verdict=한시 유예 :: 2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다. / 중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다. :: basis=["소득세법 시행령 §167의11①12호 다목"]
+     결론 verdict=중과 없음 :: 한시 유예로 다주택 중과를 적용하지 않습니다.
+     checks=[]
+===== B 1주택+분양권1(2022 취득) (§104⑦2호) =====
+  derivedHouseCount=1 gracePeriodInScope(view)=false
+  validationErrors=[]
+  body.property.gracePeriod=undefined
+  [화면 본문] stage=surcharged type=multi_house_2 eff=2 suspended=false basis=undefined clause=undefined
+     rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.2,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+     ⑤ verdict=해당 없음 :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다. :: basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+     결론 verdict=2주택 중과(기본세율 +20%p) :: 2주택 중과(기본세율 +20%p)를 적용합니다.
+     checks=[]
+  [gracePeriod 주입] stage=suspended type=multi_house_2 eff=2 suspended=true basis=da clause=소득세법 시행령 §167의11①12호
+     rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"da","deadline":"2026-08-03"},"rateSurchargeStatutoryExcluded":false}
+     ⑤ verdict=한시 유예 :: 2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다. / 중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다. :: basis=["소득세법 시행령 §167의11①12호 다목"]
+     결론 verdict=중과 없음 :: 한시 유예로 다주택 중과를 적용하지 않습니다.
+     checks=[]
+===== C 1주택+입주권2 (§104⑦4호) =====
+  derivedHouseCount=1 gracePeriodInScope(view)=false
+  validationErrors=["presaleRights.0.memberOrigin:분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.","presaleRights.1.memberOrigin:분양권·입주권 2: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요."]
+  body.property.gracePeriod=undefined
+  [화면 본문] stage=surcharged type=multi_house_3plus eff=3 suspended=false basis=undefined clause=undefined
+     rateImpact={"surchargeType":"multi_house_3plus","isSurchargeCase":true,"isRateSurchargeApplied":true,"addonRate":0.3,"lthdExcluded":true,"suspension":null,"rateSurchargeStatutoryExcluded":false}
+     ⑤ verdict=해당 없음 :: 다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다. :: basis=["소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목","소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"]
+     결론 verdict=3주택 이상 중과(기본세율 +30%p) :: 3주택 이상 중과(기본세율 +30%p)를 적용합니다.
+     checks=[]
+  [gracePeriod 주입] stage=suspended type=multi_house_3plus eff=3 suspended=true basis=da clause=소득세법 시행령 §167의4③6의2
+     rateImpact={"surchargeType":"multi_house_3plus","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"da","deadline":"2026-08-03"},"rateSurchargeStatutoryExcluded":false}
+     ⑤ verdict=한시 유예 :: 2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다. / 중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다. :: basis=["소득세법 시행령 §167의4③6의2 다목"]
+     결론 verdict=중과 없음 :: 한시 유예로 다주택 중과를 적용하지 않습니다.
+     checks=[]
+===== D 대조: 2주택(강남+서초) =====
+  derivedHouseCount=2 gracePeriodInScope(view)=true
+  validationErrors=[]
+  body.property.gracePeriod={"contractDate":"2026-04-01","isLandPermitTarget":false,"permitGranted":false,"depositReceiptConfirmed":true}
+  [화면 본문] stage=suspended type=multi_house_2 eff=2 suspended=true basis=da clause=소득세법 시행령 §167의10①12의2
+     rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"da","deadline":"2026-08-03"},"rateSurchargeStatutoryExcluded":false}
+     ⑤ verdict=한시 유예 :: 2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다. / 중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다. :: basis=["소득세법 시행령 §167의10①12의2 다목"]
+     결론 verdict=중과 없음 :: 한시 유예로 다주택 중과를 적용하지 않습니다.
+     checks=[]
+  [gracePeriod 주입] stage=suspended type=multi_house_2 eff=2 suspended=true basis=da clause=소득세법 시행령 §167의10①12의2
+     rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"da","deadline":"2026-08-03"},"rateSurchargeStatutoryExcluded":false}
+     ⑤ verdict=한시 유예 :: 2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다. / 중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다. :: basis=["소득세법 시행령 §167의10①12의2 다목"]
+     결론 verdict=중과 없음 :: 한시 유예로 다주택 중과를 적용하지 않습니다.
+     checks=[]
+===== E 계산기 술어 =====
+  householdHousingCount="1" + 입주권1 → gracePeriodInScope=false
+  householdHousingCount="2" + 입주권1 → gracePeriodInScope=true
+===== F 2026-05-09 양도 1주택+입주권1 =====
+  gracePeriodInScope(view)=false body.gracePeriod=undefined
+  [화면 본문] stage=suspended type=multi_house_2 eff=2 suspended=true basis=undefined clause=소득세법 시행령 §167의11①12호
+     rateImpact={"surchargeType":"multi_house_2","isSurchargeCase":true,"isRateSurchargeApplied":false,"addonRate":null,"lthdExcluded":false,"suspension":{"basis":"a"},"rateSurchargeStatutoryExcluded":false}
+     ⑤ verdict=한시 유예 :: 보유기간 2년 이상인 주택을 2026-05-09까지 양도해 한시 유예됩니다. / 중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다. :: basis=["소득세법 시행령 §167의11①12호 가목"]
+     결론 verdict=중과 없음 :: 한시 유예로 다주택 중과를 적용하지 않습니다.
+     checks=[]

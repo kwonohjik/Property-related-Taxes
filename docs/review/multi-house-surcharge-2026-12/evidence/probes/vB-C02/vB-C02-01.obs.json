@@ -1,0 +1,319 @@
+[
+ {
+  "label": "R10-resident-control",
+  "bodyKeys": {},
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "exemption": {
+   "isExempt": true,
+   "isPartialExempt": false,
+   "unmet": [],
+   "undetermined": [],
+   "applied": []
+  },
+  "headline": "none",
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": true,
+   "gain": 0,
+   "lthd": 0,
+   "lthdRate": 0,
+   "base": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  },
+  "B": {
+   "isExempt": true,
+   "gain": 0,
+   "lthd": 0,
+   "lthdRate": 0,
+   "base": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  }
+ },
+ {
+  "label": "N10-nonresident",
+  "bodyKeys": {
+   "nonRes": true
+  },
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "exemption": {
+   "isExempt": false,
+   "isPartialExempt": false,
+   "unmet": [
+    "non-resident-121-2"
+   ],
+   "undetermined": [],
+   "applied": []
+  },
+  "headline": "none",
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": true,
+   "gain": 0,
+   "lthd": 0,
+   "lthdRate": 0,
+   "base": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  },
+  "B": {
+   "isExempt": true,
+   "gain": 0,
+   "lthd": 0,
+   "lthdRate": 0,
+   "base": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  }
+ },
+ {
+  "label": "R15-resident-control",
+  "bodyKeys": {},
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "exemption": {
+   "isExempt": false,
+   "isPartialExempt": true,
+   "unmet": [],
+   "undetermined": [],
+   "applied": []
+  },
+  "headline": "none",
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "gain": 1000000000,
+   "lthd": 120000000,
+   "lthdRate": 0.6000000000000001,
+   "base": 77500000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  },
+  "B": {
+   "isExempt": false,
+   "gain": 1000000000,
+   "lthd": 120000000,
+   "lthdRate": 0.6000000000000001,
+   "base": 77500000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  }
+ },
+ {
+  "label": "N15-nonresident",
+  "bodyKeys": {
+   "nonRes": true
+  },
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "exemption": {
+   "isExempt": false,
+   "isPartialExempt": false,
+   "unmet": [
+    "non-resident-121-2"
+   ],
+   "undetermined": [],
+   "applied": []
+  },
+  "headline": "none",
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "gain": 1000000000,
+   "lthd": 120000000,
+   "lthdRate": 0.6000000000000001,
+   "base": 77500000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  },
+  "B": {
+   "isExempt": false,
+   "gain": 1000000000,
+   "lthd": 120000000,
+   "lthdRate": 0.6000000000000001,
+   "base": 77500000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  }
+ },
+ {
+  "label": "N15-nonresident-overseas-migration-proviso",
+  "bodyKeys": {
+   "nonRes": true,
+   "proviso": {
+    "reason": "overseas_migration",
+    "departureDate": "2026-01-01",
+    "departureOnlyHouse": true
+   }
+  },
+  "validate": [
+   "warning:transferorNonResident"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "exemption": {
+   "isExempt": false,
+   "isPartialExempt": true,
+   "unmet": [],
+   "undetermined": [],
+   "applied": [
+    "154-1-proviso:overseas_migration"
+   ]
+  },
+  "headline": "none",
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": false,
+   "gain": 1000000000,
+   "lthd": 120000000,
+   "lthdRate": 0.6000000000000001,
+   "base": 77500000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  },
+  "B": {
+   "isExempt": false,
+   "gain": 1000000000,
+   "lthd": 120000000,
+   "lthdRate": 0.6000000000000001,
+   "base": 77500000,
+   "rate": 0.24,
+   "sur": null,
+   "total": 14124000
+  }
+ },
+ {
+  "label": "D10-demolished-2026-06-01",
+  "bodyKeys": {
+   "demol": {
+    "contractDate": "2026-06-01"
+   }
+  },
+  "validate": [
+   "warning:demolishedBeforeBalance"
+  ],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "exemption": {
+   "isExempt": false,
+   "isPartialExempt": false,
+   "unmet": [
+    "154-1-demolished-before-balance"
+   ],
+   "undetermined": [
+    "154-1-demolished-before-balance-unverified"
+   ],
+   "applied": []
+  },
+  "headline": "none",
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": true,
+   "gain": 0,
+   "lthd": 0,
+   "lthdRate": 0,
+   "base": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  },
+  "B": {
+   "isExempt": true,
+   "gain": 0,
+   "lthd": 0,
+   "lthdRate": 0,
+   "base": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  }
+ },
+ {
+  "label": "D10-demolished-old-contract-2022-06-01",
+  "bodyKeys": {
+   "demol": {
+    "contractDate": "2022-06-01"
+   }
+  },
+  "validate": [],
+  "simGate": null,
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "exemption": {
+   "isExempt": true,
+   "isPartialExempt": false,
+   "unmet": [],
+   "undetermined": [],
+   "applied": []
+  },
+  "headline": "none",
+  "notices": [],
+  "simStatus": "computed",
+  "A": {
+   "isExempt": true,
+   "gain": 0,
+   "lthd": 0,
+   "lthdRate": 0,
+   "base": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  },
+  "B": {
+   "isExempt": true,
+   "gain": 0,
+   "lthd": 0,
+   "lthdRate": 0,
+   "base": 0,
+   "rate": 0,
+   "sur": null,
+   "total": 0
+  }
+ }
+]

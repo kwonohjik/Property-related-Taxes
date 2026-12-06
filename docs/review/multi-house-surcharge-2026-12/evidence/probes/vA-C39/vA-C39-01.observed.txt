@@ -1,0 +1,32 @@
+
+===== S1 =====
+status: 200 | ⑧: []
+excludedHouses: [{"houseId":"ps","reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}]
+narrative count.houseNotes: [{"houseId":"ps","text":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}]
+screen ③ li: ["보유 주택 1 (2016-01-01 취득): 지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"]
+table ③ cells: ["surcharge-cell-counted-selling=○","surcharge-cell-counted-ps=× 지방 공시가 3억 이하"]
+page contains '(VALUE)': true | contains 'VALUE': true
+
+===== S1b =====
+status: 200 | ⑧: []
+excludedHouses: [{"houseId":"selling","reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}]
+narrative count.houseNotes: [{"houseId":"selling","text":"지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"}]
+screen ③ li: ["양도 예정 주택: 지방(VALUE) 기준시가 200,000,000 (300,000,000 이하)"]
+table ③ cells: ["surcharge-cell-counted-selling=× 지방 공시가 3억 이하","surcharge-cell-counted-h1=○"]
+page contains '(VALUE)': true | contains 'VALUE': true
+
+===== S2 =====
+status: 200 | ⑧: []
+excludedHouses: [{"houseId":"sn","reason":"small_new_house","detail":"소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000"}]
+narrative count.houseNotes: [{"houseId":"sn","text":"소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000"}]
+screen ③ li: ["보유 주택 2 (2024-03-01 취득): 소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000"]
+table ③ cells: ["surcharge-cell-counted-selling=○","surcharge-cell-counted-h1=○","surcharge-cell-counted-sn=× 소형 신축·미분양 특례"]
+page contains '(VALUE)': false | contains 'VALUE': false
+
+===== S3 =====
+status: 200 | ⑧: []
+excludedHouses: [{"houseId":"sn","reason":"small_new_house","detail":"소형 신축/미분양 특례 (전용 ?㎡, 취득가 500,000,000"}]
+narrative count.houseNotes: [{"houseId":"sn","text":"소형 신축/미분양 특례 (전용 ?㎡, 취득가 500,000,000"}]
+screen ③ li: ["보유 주택 2 (2024-03-01 취득): 소형 신축/미분양 특례 (전용 ?㎡, 취득가 500,000,000"]
+table ③ cells: ["surcharge-cell-counted-selling=○","surcharge-cell-counted-h1=○","surcharge-cell-counted-sn=× 소형 신축·미분양 특례"]
+page contains '(VALUE)': false | contains 'VALUE': false

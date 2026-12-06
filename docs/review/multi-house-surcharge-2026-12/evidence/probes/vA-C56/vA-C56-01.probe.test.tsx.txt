@@ -1,0 +1,127 @@
+/**
+ * probe vA-C56-01 — 표 ④ 「주소 미입력 · 확인 필요」 셀과 regionCodeMissing(dead field) 재현 확인.
+ * (a) 양도 예정 주택 주소 없음 · 직접 선택 「예」 · 명부 1 강남 · 2021-06-01
+ * (b) 양도 예정 주택 강남 · 명부 1 주소 없음(수도권 수동) · 2021-06-01
+ * (c) 양도 예정 주택 주소 없음 · 직접 선택 「아니오」 · 명부 1 강남
+ * (d) (b)에서 명부 1 수동 구분 non_capital
+ */
+import { describe, it, expect } from "vitest";
+import { writeFileSync } from "node:fs";
+import { render, within, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { validateSurchargeStepByIndex } from "@/lib/calc/multi-house-surcharge-validate";
+import { SurchargeHouseTable } from "@/components/calc/results/surcharge/SurchargeHouseTable";
+import { SurchargeSellingDetail } from "@/components/calc/results/surcharge/SurchargeSellingDetail";
+import { MultiHouseSurchargeSidebar } from "@/components/calc/multi-house-surcharge/MultiHouseSurchargeSidebar";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const TD = "2021-06-01";
+const GANGNAM = "1168010100";
+
+function form(sellingCode: string, isRegulatedArea: boolean, h1: Record<string, unknown>): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      isRegulatedArea,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: sellingCode, standardPriceAtTransfer: "300000000" },
+      houses: [{ id: "h1", acquisitionDate: "2015-01-01", officialPrice: "400000000", ...h1 }],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  return { status: res.status, data: json.data, error: json.error };
+}
+
+async function observe(tag: string, f: OneHouseJudgmentFormData) {
+  const errs = [0, 1, 2].flatMap((s) => validateSurchargeStepByIndex(f, s)).filter((e) => e.severity === "error");
+  const r = await judge(f);
+  const d = r.data;
+  const out: Record<string, unknown> = {
+    tag,
+    validationErrors: errs.map((e) => `${e.field}: ${e.message}`),
+    status: r.status,
+    error: r.error,
+    headline: d?.headline && {
+      isRegulatedAtTransfer: d.headline.result.isRegulatedAtTransfer,
+      surchargeType: d.headline.result.surchargeType,
+      effectiveHouseCount: d.headline.result.effectiveHouseCount,
+      stage: d.headline.decisionStage,
+    },
+    rows: d?.rows?.houses.map((h: Record<string, any>) => ({ // eslint-disable-line @typescript-eslint/no-explicit-any
+      id: h.houseId,
+      basis: h.basis,
+      regionCodeMissing: h.regionCodeMissing,
+      regulated: h.regulated,
+      isRegulatedAtTransfer: h.result.isRegulatedAtTransfer,
+      surchargeType: h.result.surchargeType,
+      stage: h.stage,
+      sensitivity: h.sensitivity.map((s: { id: string }) => s.id),
+      warnings: h.result.warnings,
+    })),
+  };
+  if (d?.rows) {
+    const { container } = render(
+      <SurchargeHouseTable
+        houses={d.rows.houses}
+        rights={d.rows.rights}
+        formHouses={f.houses ?? []}
+        formRights={f.presaleRights ?? []}
+        sellingStdPrice={f.assets[0].standardPriceAtTransfer}
+        effectiveHouseCount={d.headline?.result.effectiveHouseCount}
+        onSwapSelling={() => {}}
+      />,
+    );
+    const t = within(container);
+    out.cells = d.rows.houses.map((h: { houseId: string }) => ({
+      id: h.houseId,
+      criteria: t.getByTestId(`surcharge-cell-criteria-${h.houseId}`).textContent,
+      regulatedCell: t.getByTestId(`surcharge-cell-regulated-${h.houseId}`).textContent,
+      regulatedCellAria: Array.from(t.getByTestId(`surcharge-cell-regulated-${h.houseId}`).querySelectorAll("[aria-label]")).map((e) => e.getAttribute("aria-label")),
+      ifSold: t.getByTestId(`surcharge-cell-ifSold-${h.houseId}`).textContent,
+    }));
+    out.tableIntro = container.querySelector("p")?.textContent;
+    cleanup();
+  }
+  if (d?.headline) {
+    const { container } = render(<SurchargeSellingDetail narrative={d.headline.narrative} formHouses={f.houses ?? []} />);
+    out.narrativeText = container.textContent;
+    cleanup();
+  }
+  const { container: sc } = render(
+    <MultiHouseSurchargeSidebar form={f} currentStep={3} onStepClick={() => {}} result={d ?? null} />,
+  );
+  out.sidebarText = sc.textContent;
+  cleanup();
+  return out;
+}
+
+describe("vA-C56-01", () => {
+  it("observe", async () => {
+    const results = [
+      await observe("a selling-no-addr toggle=yes, h1 gangnam", form("", true, { regionCode: GANGNAM, region: "capital" })),
+      await observe("b selling gangnam, h1 no-addr capital", form(GANGNAM, false, { regionCode: "", region: "capital" })),
+      await observe("c selling-no-addr toggle=no, h1 gangnam", form("", false, { regionCode: GANGNAM, region: "capital" })),
+      await observe("d selling gangnam, h1 no-addr non_capital", form(GANGNAM, false, { regionCode: "", region: "non_capital" })),
+    ];
+    writeFileSync("evidence/probes/vA-C56/vA-C56-01.observed.json", JSON.stringify(results, null, 2));
+    expect(results.length).toBe(4);
+  }, 60000);
+});

@@ -1,0 +1,12 @@
+### (a) 918=true
+{"status":200,"menuSim":{"with":77935000,"without":77935000,"diff":0},"menuChecks":[],"menuNotices":[],"current":{"isExempt":false,"taxBase":237500000,"appliedRate":0.38,"lthd":400000000,"totalTax":77935000,"mh":{"type":"none","count":1}},"counterfactualCardRowsInRoster":{"isExempt":false,"taxBase":237500000,"appliedRate":0.58,"surchargeRate":0.2,"lthd":400000000,"totalTax":130185000,"mh":{"type":"multi_house_3plus","count":3}}}
+### (b)
+{"status":200,"menuSim":{"with":77935000,"without":77935000,"diff":0},"menuChecks":[],"menuNotices":[],"current":{"isExempt":false,"taxBase":237500000,"appliedRate":0.38,"lthd":400000000,"totalTax":77935000,"mh":{"type":"none","count":2}},"counterfactualCardRowsInRoster":{"isExempt":false,"taxBase":237500000,"appliedRate":0.58,"surchargeRate":0.2,"lthd":400000000,"totalTax":130185000,"mh":{"type":"multi_house_3plus","count":3}}}
+### G2-03 918=false td=2020-08-03
+{"set":[{"id":"selling","lt":false,"rentalType":null},{"id":"no-roster-rental-1","lt":true,"rentalType":null}],"noRosterRows":{"count":2,"type":"multi_house_2","excl":[]},"withCardFacts":{"count":2,"type":"none","excl":["only_general_two_house"]}}
+### G2-03 918=false td=2021-06-01
+{"set":[{"id":"selling","lt":false,"rentalType":null},{"id":"no-roster-rental-1","lt":true,"rentalType":null}],"noRosterRows":{"count":2,"type":"none","excl":["long_term_rental_residence"]},"withCardFacts":{"count":2,"type":"none","excl":["long_term_rental_residence"]}}
+### G2-03 918=true td=2020-08-03
+{"set":[{"id":"selling","lt":false,"rentalType":null},{"id":"no-roster-rental-1","lt":true,"rentalType":null}],"noRosterRows":{"count":2,"type":"multi_house_2","excl":[]},"withCardFacts":{"count":2,"type":"multi_house_2","excl":[]}}
+### G2-03 918=true td=2021-06-01
+{"set":[{"id":"selling","lt":false,"rentalType":null},{"id":"no-roster-rental-1","lt":true,"rentalType":null}],"noRosterRows":{"count":2,"type":"none","excl":["long_term_rental_residence"]},"withCardFacts":{"count":2,"type":"none","excl":["long_term_rental_residence"]}}

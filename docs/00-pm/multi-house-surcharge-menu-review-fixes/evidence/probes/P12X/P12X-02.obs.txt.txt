@@ -1,0 +1,102 @@
+
+===== D5s OFF 주택1+입주권1(승계 · 2026-11-02) =====
+{
+  "label": "D5s OFF 주택1+입주권1(승계 · 2026-11-02)",
+  "status": 200,
+  "errors8": [],
+  "scope": {
+    "supported": true
+  },
+  "type": "multi_house_2",
+  "stage": "surcharged",
+  "suspended": false,
+  "effectiveHouseCount": 2,
+  "countedRightCount": 1,
+  "exclusionReasons": [],
+  "exclusionStep": {
+    "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+    ],
+    "basis": []
+  },
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "basis": "headline",
+      "sens": []
+    }
+  ]
+}
+
+===== D5s ON 같은 입력 =====
+{
+  "label": "D5s ON 같은 입력",
+  "status": 200,
+  "errors8": [],
+  "scope": {
+    "supported": true
+  },
+  "type": "multi_house_2",
+  "stage": "surcharged",
+  "suspended": false,
+  "effectiveHouseCount": 2,
+  "countedRightCount": 1,
+  "exclusionReasons": [],
+  "exclusionStep": {
+    "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+    ],
+    "basis": []
+  },
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_2",
+      "basis": "headline",
+      "sens": []
+    }
+  ]
+}
+
+===== D6s OFF 주택2+입주권1(승계 · 2026-11-02) =====
+{
+  "label": "D6s OFF 주택2+입주권1(승계 · 2026-11-02)",
+  "status": 200,
+  "errors8": [],
+  "scope": {
+    "supported": true
+  },
+  "type": "multi_house_3plus",
+  "stage": "surcharged",
+  "suspended": false,
+  "effectiveHouseCount": 3,
+  "countedRightCount": 1,
+  "exclusionReasons": [],
+  "exclusionStep": {
+    "sentences": [
+      "검토한 중과 배제 사유 중 해당하는 것이 없습니다."
+    ],
+    "basis": []
+  },
+  "checks": [],
+  "rows": [
+    {
+      "id": "selling",
+      "type": "multi_house_3plus",
+      "basis": "headline",
+      "sens": []
+    },
+    {
+      "id": "h1",
+      "type": "multi_house_3plus",
+      "basis": "simplified",
+      "sens": [
+        "S1",
+        "S3"
+      ]
+    }
+  ]
+}

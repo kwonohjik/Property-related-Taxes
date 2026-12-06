@@ -1,0 +1,162 @@
+
+===== B0 no merge 2021-06-01 =====
+{
+ "status": 200,
+ "stage": "surcharged",
+ "excl": [],
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 600000000,
+   "longTermHoldingDeduction": 0,
+   "longTermHoldingRate": 0,
+   "basicDeduction": 2500000,
+   "taxBase": 597500000,
+   "appliedRate": 0.62,
+   "surchargeRate": 0.2,
+   "calculatedTax": 335050000,
+   "reductionAmount": 0,
+   "localIncomeTax": 33505000,
+   "totalTax": 368555000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 600000000,
+   "longTermHoldingDeduction": 72000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 525500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 185310000,
+   "reductionAmount": 0,
+   "localIncomeTax": 18531000,
+   "totalTax": 203841000
+  },
+  "difference": 164714000
+ }
+}
+
+===== B marriage 2019-06-01, 2021-06-01 =====
+{
+ "status": 200,
+ "stage": "excluded",
+ "excl": [
+  "marriage_merge"
+ ],
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 600000000,
+   "longTermHoldingDeduction": 72000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 525500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 185310000,
+   "reductionAmount": 0,
+   "localIncomeTax": 18531000,
+   "totalTax": 203841000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 600000000,
+   "longTermHoldingDeduction": 72000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 525500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 185310000,
+   "reductionAmount": 0,
+   "localIncomeTax": 18531000,
+   "totalTax": 203841000
+  },
+  "difference": 0
+ }
+}
+
+===== B marriage + kind succeeded_right =====
+{
+ "status": 200,
+ "stage": "excluded",
+ "excl": [
+  "marriage_merge"
+ ],
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 600000000,
+   "longTermHoldingDeduction": 72000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 525500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 185310000,
+   "reductionAmount": 0,
+   "localIncomeTax": 18531000,
+   "totalTax": 203841000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 600000000,
+   "longTermHoldingDeduction": 72000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 525500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 185310000,
+   "reductionAmount": 0,
+   "localIncomeTax": 18531000,
+   "totalTax": 203841000
+  },
+  "difference": 0
+ }
+}
+
+===== D parental care over_60 =====
+{
+ "status": 200,
+ "stage": "excluded",
+ "excl": [
+  "parental_care_merge"
+ ],
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 600000000,
+   "longTermHoldingDeduction": 72000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 525500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 185310000,
+   "reductionAmount": 0,
+   "localIncomeTax": 18531000,
+   "totalTax": 203841000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 600000000,
+   "longTermHoldingDeduction": 72000000,
+   "longTermHoldingRate": 0.12,
+   "basicDeduction": 2500000,
+   "taxBase": 525500000,
+   "appliedRate": 0.42,
+   "surchargeRate": null,
+   "calculatedTax": 185310000,
+   "reductionAmount": 0,
+   "localIncomeTax": 18531000,
+   "totalTax": 203841000
+  },
+  "difference": 0
+ }
+}

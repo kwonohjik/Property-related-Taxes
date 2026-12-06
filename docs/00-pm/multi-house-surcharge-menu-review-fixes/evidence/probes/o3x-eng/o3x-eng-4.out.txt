@@ -1,0 +1,10 @@
+{"id":"N1 비조정·세대1주택·토지2013-03-01 준공2024-06-01 양도2025-03-04(9개월)","mode":"A_current","status":200,"issues":0,"appliedRate":0.42,"lthd":235000000,"calculatedTax":284310000,"totalTax":312741000}
+{"id":"N1 비조정·세대1주택·토지2013-03-01 준공2024-06-01 양도2025-03-04(9개월)","mode":"G_o38_only","status":200,"issues":0,"appliedRate":0.7,"lthd":235000000,"calculatedTax":533750000,"totalTax":587125000}
+{"id":"N2 비조정·1세대 아님·토지2013-03-01 준공2024-06-01 양도2025-03-04","mode":"A_current","status":200,"issues":0,"appliedRate":0.42,"lthd":235000000,"calculatedTax":284310000,"totalTax":312741000}
+{"id":"N2 비조정·1세대 아님·토지2013-03-01 준공2024-06-01 양도2025-03-04","mode":"G_o38_only","status":200,"issues":0,"appliedRate":0.7,"lthd":235000000,"calculatedTax":533750000,"totalTax":587125000}
+{"id":"N4 비조정·1세대 아님·토지2013-03-01 준공2024-06-01 양도2025-12-01(18개월)","mode":"A_current","status":200,"issues":0,"appliedRate":0.42,"lthd":236000000,"calculatedTax":283890000,"totalTax":312279000}
+{"id":"N4 비조정·1세대 아님·토지2013-03-01 준공2024-06-01 양도2025-12-01(18개월)","mode":"G_o38_only","status":200,"issues":0,"appliedRate":0.6,"lthd":236000000,"calculatedTax":456900000,"totalTax":502590000}
+{"id":"N5 비조정·1세대 아님·토지2013-03-01 준공2024-06-01 양도2026-12-01(30개월)","mode":"A_current","status":200,"issues":0,"appliedRate":0.42,"lthd":256000000,"calculatedTax":275490000,"totalTax":303039000}
+{"id":"N5 비조정·1세대 아님·토지2013-03-01 준공2024-06-01 양도2026-12-01(30개월)","mode":"G_o38_only","status":200,"issues":0,"appliedRate":0.42,"lthd":256000000,"calculatedTax":275490000,"totalTax":303039000}
+{"id":"N6 비조정·1세대 아님·승계(대조) 승계일2018-03-01 준공2024-06-01 양도2025-03-04","mode":"A_current","status":200,"issues":0,"appliedRate":0.7,"lthd":0,"calculatedTax":698250000,"totalTax":768075000}
+{"id":"N6 비조정·1세대 아님·승계(대조) 승계일2018-03-01 준공2024-06-01 양도2025-03-04","mode":"G_o38_only","status":200,"issues":0,"appliedRate":0.7,"lthd":0,"calculatedTax":698250000,"totalTax":768075000}

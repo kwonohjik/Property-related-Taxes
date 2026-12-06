@@ -1,0 +1,90 @@
+/**
+ * probe vB-C57-01 — 수도권 읍(평택 포승읍) 2억 명부 행: 입력 라벨(Q-2) vs 결과 표 ③ 라벨 vs 상세 ③ 설명문
+ * region 필드는 화면 파생값(deriveHouseRegionFromCode)으로 둔다 — 라디오 값을 손으로 넣지 않는다.
+ */
+import { describe, it, expect, afterEach, vi } from "vitest";
+import fs from "node:fs";
+import { render, screen, cleanup } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import { deriveHouseRegionFromCode, HOUSE_REGION_LABEL } from "@/lib/calc/house-region";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+
+const OUT =
+  "evidence/probes/vB-C57/vB-C57-01.observed.txt";
+const log = (label: string, o: unknown) =>
+  fs.appendFileSync(OUT, `### ${label}\n${typeof o === "string" ? o : JSON.stringify(o, null, 1)}\n`);
+
+vi.mock("@/components/ui/law-article-modal", () => ({ LawArticleModal: ({ label }: { label: string }) => <span>{label}</span> }));
+afterEach(() => cleanup());
+
+const GWACHEON = "4129010100";
+const CASES: Array<[string, string]> = [
+  ["poseung-eup(수도권 도농복합시 읍)", "4122025621"],
+  ["asan-dong(충남 시 동)", "4420010100"],
+];
+
+function form(transferDate: string, sellingCode: string, houses: HouseEntry[]): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f,
+    isOneHousehold: true,
+    transferDate,
+    contractTotalPrice: "900000000",
+    assets: [
+      {
+        ...f.assets[0],
+        assetKind: "housing",
+        acquisitionDate: "2015-01-01",
+        regionCode: sellingCode,
+        standardPriceAtTransfer: "700000000",
+        residenceInputMode: "direct",
+        residencePeriods: [],
+      },
+    ],
+    houses,
+    presaleRights: [],
+  } as OneHouseJudgmentFormData;
+}
+async function judge(f: OneHouseJudgmentFormData): Promise<MultiHouseSurchargeJudgmentResponse> {
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  const json = await res.json();
+  expect(res.status, JSON.stringify(json.error)).toBe(200);
+  return json.data;
+}
+const t = (id: string) => screen.queryByTestId(id)?.textContent ?? "(없음)";
+
+describe("vB-C57-01", () => {
+  for (const [name, code] of CASES) {
+    it(`과천 양도 + ${name} 2억 · 2021-06-01`, async () => {
+      const region = deriveHouseRegionFromCode(code);
+      const f = form("2021-06-01", GWACHEON, [
+        makeHouse("ps", { acquisitionDate: "2016-01-01", regionCode: code, officialPrice: "200000000", region }),
+      ]);
+      const r = await judge(f);
+      const { container } = render(
+        <MultiHouseSurchargeResultView result={r} formHouses={f.houses} formRights={[]} sellingStdPrice={f.assets[0].standardPriceAtTransfer} />,
+      );
+      log(`${name} 입력 화면 라벨(HOUSE_REGION_LABEL[derive])`, `${region} → ${HOUSE_REGION_LABEL[region]}`);
+      log(`${name} countExclusion`, r.rows!.houses.find((x) => x.houseId === "ps")!.countExclusion ?? null);
+      log(`${name} ① criteria`, t("surcharge-cell-criteria-ps"));
+      log(`${name} ③ counted`, t("surcharge-cell-counted-ps"));
+      log(`${name} headline type`, r.headline!.result.surchargeType);
+      const txt = container.textContent ?? "";
+      const idx = txt.indexOf("지방(VALUE)");
+      log(`${name} 화면 전체에 「지방(VALUE)」 노출`, idx >= 0 ? txt.slice(Math.max(0, idx - 40), idx + 60) : "(없음)");
+    });
+  }
+});

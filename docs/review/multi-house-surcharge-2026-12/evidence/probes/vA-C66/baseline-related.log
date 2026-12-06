@@ -1,0 +1,51 @@
+
+<--- Last few GCs --->
+
+[29295:0xc4a000000]    65385 ms: Scavenge 4067.3 (4099.2) -> 4061.4 (4102.9) MB, pooled: 0.0 MB, 4.45 / 0.00 ms (average mu = 0.272, current mu = 0.217) allocation failure; 
+[29295:0xc4a000000]    66203 ms: Mark-Compact (reduce) 4070.8 (4111.6) -> 4062.0 (4087.9) MB, pooled: 0.0 MB, 64.10 / 0.02 ms (+ 710.9 ms in 143 steps since start of marking, biggest step 5.0 ms, walltime since start of marking 818 ms) (average mu = 0.269
+FATAL ERROR: Ineffective mark-compacts near heap limit Allocation failed - JavaScript heap out of memory
+----- Native stack trace -----
+
+ 1: 0x1048727ec node::OOMErrorHandler(char const*, v8::OOMDetails const&) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+ 2: 0x104b8ab4c v8::Utils::ReportOOMFailure(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+ 3: 0x104b8ab04 v8::internal::V8::FatalProcessOutOfMemory(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+ 4: 0x104d36d90 v8::internal::Heap::ShouldOptimizeForLoadTime() const [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+ 5: 0x104d3931c v8::internal::Heap::OldGenerationConsumedBytes() const [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+ 6: 0x104d391c4 v8::internal::Heap::RecomputeLimits(v8::internal::GarbageCollector, v8::base::TimeTicks) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+ 7: 0x104d46c64 v8::internal::Heap::CollectGarbage(v8::internal::AllocationSpace, v8::internal::GarbageCollectionReason, v8::GCCallbackFlags, v8::internal::PerformHeapLimitCheck)::$_1::operator()() const [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+ 8: 0x104d46908 void heap::base::Stack::SetMarkerAndCallbackImpl<v8::internal::Heap::CollectGarbage(v8::internal::AllocationSpace, v8::internal::GarbageCollectionReason, v8::GCCallbackFlags, v8::internal::PerformHeapLimitCheck)::$_1>(heap::base::Stack*, void*, void const*) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+ 9: 0x10535c070 PushAllRegistersAndIterateStack [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+10: 0x104d35510 v8::internal::Heap::CollectGarbage(v8::internal::AllocationSpace, v8::internal::GarbageCollectionReason, v8::GCCallbackFlags, v8::internal::PerformHeapLimitCheck) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+11: 0x104cc54f0 v8::internal::StackGuard::HandleInterrupts(v8::internal::StackGuard::InterruptLevel) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+12: 0x10501ff68 v8::internal::Runtime_StackGuard(int, unsigned long*, v8::internal::Isolate*) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+13: 0x10468d474 Builtins_CEntry_Return1_ArgvOnStack_NoBuiltinExit [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+14: 0x10472c83c Builtins_StringPrototypeIndexOf [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+15: 0x1265cdf94 
+16: 0x1266093c8 
+17: 0x126c5d754 
+18: 0x126c5df44 
+19: 0x126c4c7f0 
+20: 0x10462b4c4 Builtins_AsyncFunctionAwaitResolveClosure [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+21: 0x104702058 Builtins_PromiseFulfillReactionJob [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+22: 0x10461a920 Builtins_RunMicrotasks [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+23: 0x1045ea850 Builtins_JSRunMicrotasksEntry [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+24: 0x104ca1de4 v8::internal::(anonymous namespace)::Invoke(v8::internal::Isolate*, v8::internal::(anonymous namespace)::InvokeParams const&) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+25: 0x104ca2494 v8::internal::(anonymous namespace)::InvokeWithTryCatch(v8::internal::Isolate*, v8::internal::(anonymous namespace)::InvokeParams const&) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+26: 0x104ca2584 v8::internal::Execution::TryRunMicrotasks(v8::internal::Isolate*, v8::internal::MicrotaskQueue*) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+27: 0x104cc3a74 v8::internal::MicrotaskQueue::RunMicrotasks(v8::internal::Isolate*) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+28: 0x104cc3890 v8::internal::MicrotaskQueue::PerformCheckpointInternal(v8::Isolate*) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+29: 0x1047cbd78 node::InternalCallbackScope::Close() [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+30: 0x1047cbc08 node::InternalCallbackScope::~InternalCallbackScope() [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+31: 0x1047cb798 node::CallbackScope::~CallbackScope() [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+32: 0x104848dbc (anonymous namespace)::uvimpl::Work::AfterThreadPoolWork(int) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+33: 0x104849190 node::ThreadPoolWork::ScheduleWork()::'lambda'(uv_work_s*, int)::operator()(uv_work_s*, int) const [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+34: 0x10484906c node::ThreadPoolWork::ScheduleWork()::'lambda'(uv_work_s*, int)::__invoke(uv_work_s*, int) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+35: 0x100436e64 uv__work_done [/opt/homebrew/Cellar/libuv/1.52.1/lib/libuv.1.0.0.dylib]
+36: 0x10043a3cc uv__async_io [/opt/homebrew/Cellar/libuv/1.52.1/lib/libuv.1.0.0.dylib]
+37: 0x1004491b0 uv__io_poll [/opt/homebrew/Cellar/libuv/1.52.1/lib/libuv.1.0.0.dylib]
+38: 0x10043ab64 uv_run [/opt/homebrew/Cellar/libuv/1.52.1/lib/libuv.1.0.0.dylib]
+39: 0x1047ccdfc node::SpinEventLoopInternal(node::Environment*) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+40: 0x1048a0e74 node::NodeMainInstance::Run(node::ExitCode*, node::Environment*) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+41: 0x1048a0ba8 node::NodeMainInstance::Run() [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+42: 0x104844cd0 node::Start(int, char**) [/opt/homebrew/Cellar/node/25.8.1_1/lib/libnode.141.dylib]
+43: 0x18d4f04e4 start [/usr/lib/dyld]

@@ -1,0 +1,275 @@
+### MENU S1-3house-2019-10-01
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주"
+ ],
+ "simUnsupported": null,
+ "primaryAcqCause": "purchase",
+ "rentalPassed": true,
+ "rentalScenario": "A",
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "multi_house_3plus",
+  "surcharged"
+ ],
+ "headlineExcl": [],
+ "headlineApp": {
+  "isSurchargeCase": true,
+  "isSuspended": false,
+  "isSurchargeApplied": true,
+  "isRateSurchargeApplied": false,
+  "rateSurchargeStatutoryExcluded": true,
+  "effectiveSurchargeType": "multi_house_3plus",
+  "effectiveHouseCount": 3,
+  "surchargeTypeKey": "multi_house_3plus"
+ },
+ "rateImpact": {
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeCase": true,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": true,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": true
+ },
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 1400000000,
+   "longTermHoldingDeduction": 784000000,
+   "longTermHoldingRate": 0.56,
+   "basicDeduction": 2500000,
+   "taxBase": 336300000,
+   "appliedRate": 0.4,
+   "surchargeRate": null,
+   "calculatedTax": 109120000,
+   "reductionAmount": 0,
+   "localIncomeTax": 10912000,
+   "totalTax": 120032000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 1400000000,
+   "longTermHoldingDeduction": 784000000,
+   "longTermHoldingRate": 0.56,
+   "basicDeduction": 2500000,
+   "taxBase": 336300000,
+   "appliedRate": 0.4,
+   "surchargeRate": null,
+   "calculatedTax": 109120000,
+   "reductionAmount": 0,
+   "localIncomeTax": 10912000,
+   "totalTax": 120032000
+  },
+  "difference": 0
+ },
+ "notices": []
+}
+### CALC S1-3house-2019-10-01
+{
+ "status": 200,
+ "issues": [
+  "step0[addressJibun]: 자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."
+ ],
+ "scenarioId": "RH-A2",
+ "transferGain": 1400000000,
+ "lthd": 784000000,
+ "lthdRate": 0.56,
+ "taxBase": 336300000,
+ "appliedRate": 0.4,
+ "calculatedTax": 109120000,
+ "totalTax": 120032000,
+ "lthdSteps": []
+}
+### MENU S2-2house-2020-08-03
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주"
+ ],
+ "simUnsupported": null,
+ "primaryAcqCause": "purchase",
+ "rentalPassed": true,
+ "rentalScenario": "A",
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  2,
+  "none",
+  "excluded"
+ ],
+ "headlineExcl": [
+  {
+   "type": "temporary_two_house",
+   "detail": "일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (소득세법 시행령 §167의10①8호(2023.2.28. 개정 전))"
+  }
+ ],
+ "headlineApp": {
+  "isSurchargeCase": false,
+  "isSuspended": false,
+  "isSurchargeApplied": false,
+  "isRateSurchargeApplied": false,
+  "effectiveSurchargeType": "none",
+  "effectiveHouseCount": 2,
+  "surchargeTypeKey": "multi_house_2"
+ },
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 400000000,
+   "longTermHoldingRate": 0.4,
+   "basicDeduction": 2500000,
+   "taxBase": 237500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 70850000,
+   "reductionAmount": 0,
+   "localIncomeTax": 7085000,
+   "totalTax": 77935000
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 1000000000,
+   "longTermHoldingDeduction": 400000000,
+   "longTermHoldingRate": 0.4,
+   "basicDeduction": 2500000,
+   "taxBase": 237500000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 70850000,
+   "reductionAmount": 0,
+   "localIncomeTax": 7085000,
+   "totalTax": 77935000
+  },
+  "difference": 0
+ },
+ "notices": []
+}
+### CALC S2-2house-2020-08-03
+{
+ "status": 200,
+ "issues": [
+  "step0[addressJibun]: 자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."
+ ],
+ "scenarioId": "RH-A2",
+ "transferGain": 1000000000,
+ "lthd": 400000000,
+ "lthdRate": 0.4,
+ "taxBase": 237500000,
+ "appliedRate": 0.38,
+ "calculatedTax": 70850000,
+ "totalTax": 77935000,
+ "lthdSteps": []
+}
+### MENU S3-3house-2021-06-01
+{
+ "status": 200,
+ "ve": [
+  "warning:houses:장기임대주택 특례로 선언한 임대주택은 위 「보유 주택」 명부에 다시 넣지 마세요. 특례가 주택 수에서 빼 주"
+ ],
+ "simUnsupported": null,
+ "primaryAcqCause": "purchase",
+ "rentalPassed": true,
+ "rentalScenario": "A",
+ "exempt": [
+  false,
+  true
+ ],
+ "headline": [
+  3,
+  "none",
+  "excluded"
+ ],
+ "headlineExcl": [
+  {
+   "type": "long_term_rental_residence",
+   "detail": "장기임대주택 보유 거주주택 1세대1주택 의제(§155⑳) — 중과 배제 (소득세법 시행령 §167의3①13호)"
+  }
+ ],
+ "headlineApp": {
+  "isSurchargeCase": false,
+  "isSuspended": false,
+  "isSurchargeApplied": false,
+  "isRateSurchargeApplied": false,
+  "effectiveSurchargeType": "none",
+  "effectiveHouseCount": 3,
+  "surchargeTypeKey": "multi_house_3plus"
+ },
+ "rateImpact": {
+  "surchargeType": "none",
+  "isSurchargeCase": false,
+  "isRateSurchargeApplied": false,
+  "addonRate": null,
+  "lthdExcluded": false,
+  "suspension": null,
+  "rateSurchargeStatutoryExcluded": false
+ },
+ "simulation": {
+  "status": "computed",
+  "withSurcharge": {
+   "isExempt": false,
+   "transferGain": 1400000000,
+   "longTermHoldingDeduction": 896000000,
+   "longTermHoldingRate": 0.64,
+   "basicDeduction": 2500000,
+   "taxBase": 274700000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 84986000,
+   "reductionAmount": 0,
+   "localIncomeTax": 8498600,
+   "totalTax": 93484600
+  },
+  "withoutSurcharge": {
+   "isExempt": false,
+   "transferGain": 1400000000,
+   "longTermHoldingDeduction": 896000000,
+   "longTermHoldingRate": 0.64,
+   "basicDeduction": 2500000,
+   "taxBase": 274700000,
+   "appliedRate": 0.38,
+   "surchargeRate": null,
+   "calculatedTax": 84986000,
+   "reductionAmount": 0,
+   "localIncomeTax": 8498600,
+   "totalTax": 93484600
+  },
+  "difference": 0
+ },
+ "notices": []
+}
+### CALC S3-3house-2021-06-01
+{
+ "status": 200,
+ "issues": [
+  "step0[addressJibun]: 자산: 소재지를 입력하세요. 계산 이력에서 물건을 구분하는 기준입니다."
+ ],
+ "scenarioId": "RH-A2",
+ "transferGain": 1400000000,
+ "lthd": 896000000,
+ "lthdRate": 0.64,
+ "taxBase": 274700000,
+ "appliedRate": 0.38,
+ "calculatedTax": 84986000,
+ "totalTax": 93484600,
+ "lthdSteps": []
+}

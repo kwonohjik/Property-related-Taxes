@@ -1,0 +1,47 @@
+/** probe vA-C42-02 — ⑤ StepSimulation 고지 문장이 2019 양도(1년 5개월 보유) 폼에서도 그대로 그려지는지 */
+import { describe, it, expect, afterEach } from "vitest";
+import { render, cleanup } from "@testing-library/react";
+import { writeFileSync } from "node:fs";
+import { StepSimulation } from "@/app/calc/multi-house-surcharge/steps/StepSimulation";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+afterEach(() => cleanup());
+const GANGNAM = "1168010100";
+function form(transferDate: string, acquisitionDate: string): OneHouseJudgmentFormData {
+  return buildCaseForm({
+    id: "sim", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate, contractTotalPrice: "1000000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate, regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: [{ id: "h1", regionCode: GANGNAM, officialPrice: "500000000", acquisitionDate: "2015-01-01" }],
+    },
+  } as unknown as RulingCase);
+}
+
+describe("vA-C42-02", () => {
+  it("observe", () => {
+    const out: Record<string, unknown>[] = [];
+    for (const [td, ad] of [["2019-06-01", "2018-01-01"], ["2021-06-01", "2020-01-01"]]) {
+      const { container } = render(
+        <StepSimulation
+          form={form(td, ad)}
+          result={null}
+          input={{ acquisitionPrice: "500000000", expenses: "" }}
+          onInputChange={() => {}}
+          onSimulate={() => {}}
+          isLoading={false}
+          error={null}
+        />,
+      );
+      const items = Array.from(container.querySelectorAll("li")).map((li) => li.textContent);
+      out.push({ td, ad, unsupported: !!container.querySelector('[data-testid="surcharge-simulation-unsupported"]'), notices: items });
+      cleanup();
+    }
+    writeFileSync(
+      "evidence/probes/vA-C42/vA-C42-02.obs.json",
+      JSON.stringify(out, null, 2),
+    );
+    expect(out.length).toBe(2);
+  });
+});

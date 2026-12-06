@@ -1,0 +1,19 @@
+{
+ "simulationInputBefore": "{\"acquisitionPrice\":\"700000000\",\"expenses\":\"20000000\"}",
+ "simulationInputAfter": "{\"acquisitionPrice\":\"700000000\",\"expenses\":\"20000000\"}",
+ "newSellingAcqDate": "2010-01-01",
+ "newSellingCause": "purchase",
+ "contractTotalPrice": "",
+ "cleared": [
+  "아파트 여부",
+  "취득가액·전용면적(미분양 판정용)",
+  "거주기간",
+  "양도 주택의 그 밖의 입력",
+  "예상 양도가액"
+ ],
+ "rowAfter": {
+  "acq": "2015-03-10",
+  "acquisitionPrice": ""
+ },
+ "unsupportedAfterSwapWithPrice": null
+}

@@ -1,0 +1,9 @@
+[probe] AddressSearch 인스턴스(지번 일치) 수: 1  value keys: [ 'road', 'jibun', 'building', 'detail', 'lng', 'lat' ]
+[probe] Step3 AddressSearch unitPriceAsOf prop: undefined
+[probe] patch asset0 addressDetail= "101 501"  addressDong= ""  addressHo= ""  regionCode= "4311311400"
+[probe] 동·호 고른 뒤 M1 조회 URL: /api/address/standard-price?jibun=%EC%B6%A9%EC%B2%AD%EB%B6%81%EB%8F%84+%EC%B2%AD%EC%A3%BC%EC%8B%9C+%ED%9D%A5%EB%8D%95%EA%B5%AC+%EB%B3%B5%EB%8C%80%EB%8F%99+1&propertyType=housing&year=2021  dong= null  ho= null
+[probe] 대조 URL: /api/address/standard-price?jibun=%EC%B6%A9%EC%B2%AD%EB%B6%81%EB%8F%84+%EC%B2%AD%EC%A3%BC%EC%8B%9C+%ED%9D%A5%EB%8D%95%EA%B5%AC+%EB%B3%B5%EB%8C%80%EB%8F%99+1&propertyType=housing&year=2021&dong=101&ho=501  dong= 101  ho= 501
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C12-01.probe.test.tsx > vB-C12-01 > 동·호 선택 발화 → Step3 patch · 다시 그린 뒤 M1 조회 URL 111ms
+ ✓ |dom| __tests__/zz-mhsr-probe/vB-C12-01.probe.test.tsx > vB-C12-01 > 대조 — 동·호가 저장돼 있으면 M1 조회 URL에 실린다(필드 배선은 정상) 27ms
+ Test Files  1 passed (1)
+      Tests  2 passed (2)

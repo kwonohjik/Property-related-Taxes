@@ -1,0 +1,112 @@
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vB-C03/vB-C03-01.out.txt";
+const writeOut = (...a: string[]) => appendFileSync(OUT, a.join(" ") + "\n");
+import { NextRequest } from "next/server";
+import { POST as POST_MH } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import { RH_ANSWERED_NO } from "../calc/_helpers/phrp-154-10-answer";
+
+const seochoRow = {
+  id: "h2",
+  region: "capital",
+  regionCode: "1165010100",
+  acquisitionDate: "2015-01-01",
+  officialPrice: "800000000",
+  isInherited: false,
+  isLongTermRental: false,
+  isApartment: true,
+  isOfficetel: false,
+  isUnsoldHousing: false,
+  acquisitionOrigin: "general",
+} as unknown as HouseEntry;
+
+function form(o: { cause: "gift" | "purchase"; giftDate: string; donorDate: string; relation: string; transferDate: string }): OneHouseJudgmentFormData {
+  const asset = {
+    ...makeDefaultAsset(1),
+    rentalHousingException: RH_ANSWERED_NO,
+    residenceInputMode: "direct",
+    residencePeriods: [],
+    assetKind: "housing",
+    acquisitionCause: o.cause,
+    acquisitionDate: o.giftDate,
+    donorAcquisitionDate: o.cause === "gift" ? o.donorDate : "",
+    giftDonorRelation: o.cause === "gift" ? o.relation : "",
+    giftSameHousehold: o.cause === "gift" ? "no" : "",
+    giftHouseholdHoldingStartDate: "",
+    standardPriceAtTransfer: "1000000000",
+    regionCode: "1168010100",
+  } as AssetForm;
+  return {
+    ...createInitialOneHouseJudgmentForm(),
+    assets: [asset],
+    transferDate: o.transferDate,
+    contractTotalPrice: "1500000000",
+    isOneHousehold: true,
+    houses: [seochoRow],
+    presaleRights: [],
+  } as unknown as OneHouseJudgmentFormData;
+}
+
+async function menu(f: OneHouseJudgmentFormData) {
+  const res = await POST_MH(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, j: (await res.json()) as any };
+}
+
+function dump(label: string, r: { status: number; j: any }) {
+  const d = r.j.data;
+  const h = d?.headline;
+  const narrativeText = JSON.stringify(h?.narrative ?? null);
+  const all = JSON.stringify(d ?? r.j);
+  writeOut(
+    `[${label}]`,
+    JSON.stringify({
+      status: r.status,
+      scope: d?.scope,
+      decisionStage: h?.decisionStage,
+      surchargeType: h?.result?.surchargeType,
+      isSurchargeSuspended: h?.result?.isSurchargeSuspended,
+      addon: h?.application?.addonRate ?? h?.application,
+      warnings: h?.result?.warnings,
+      notices: h?.result?.notices,
+      narrativeMentionsCarryover: /이월과세|97조의2|증여자.{0,10}취득/.test(narrativeText),
+      anyMentionCarryover: /이월과세|97조의2/.test(all),
+      suspensionStep: h?.narrative?.steps?.find((s: any) => s.id === "suspension"),
+      confirmList: h?.narrative?.confirmNeeded ?? h?.narrative?.checks,
+    }),
+  );
+}
+
+describe("vB-C03", () => {
+  it("window carryover-eligible gift", async () => {
+    dump("window-lineal-gift", await menu(form({ cause: "gift", giftDate: "2025-06-01", donorDate: "2000-06-01", relation: "lineal", transferDate: "2026-03-01" })));
+  });
+  it("window purchase 2000 (control: holding from donor date as if own)", async () => {
+    dump("window-purchase-2000", await menu(form({ cause: "purchase", giftDate: "2000-06-01", donorDate: "", relation: "", transferDate: "2026-03-01" })));
+  });
+  it("12ho spouse gift 2019 → 2020-03-01", async () => {
+    dump("12ho-spouse-gift", await menu(form({ cause: "gift", giftDate: "2019-01-01", donorDate: "2005-01-01", relation: "spouse", transferDate: "2020-03-01" })));
+  });
+});
+
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+describe("vB-C03 fe8", () => {
+  it("menu ⑧ on the gift samples", () => {
+    const a = validateAllSurchargeSteps(form({ cause: "gift", giftDate: "2025-06-01", donorDate: "2000-06-01", relation: "lineal", transferDate: "2026-03-01" }));
+    const b = validateAllSurchargeSteps(form({ cause: "gift", giftDate: "2019-01-01", donorDate: "2005-01-01", relation: "spouse", transferDate: "2020-03-01" }));
+    writeOut("[fe8-window-lineal]", JSON.stringify(a));
+    writeOut("[fe8-12ho-spouse]", JSON.stringify(b));
+  });
+});

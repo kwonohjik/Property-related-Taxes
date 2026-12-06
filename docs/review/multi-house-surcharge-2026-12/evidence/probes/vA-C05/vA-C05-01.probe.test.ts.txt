@@ -1,0 +1,122 @@
+/**
+ * vA-C05 probe — 0061 carveout 성립 세대에서 임대주택이 ⑳ 카드에만 있을 때 계산기 중과 주택 수.
+ * 변형: (a) 카드만 · (b) 같은 임대를 명부 행으로도 입력 · 대조 (c) 2026-06-01 양도 + §154① 충족(거주 24개월).
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { withMergeRentalCarveout } from "@/lib/tax-engine/one-house/merge-rental-carveout";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { handoff, runCalc, withToday } from "../calc/one-house-pr6b/_helpers";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(
+    async (_t, date) => loadFallbackTransferRates(date as Date) as Awaited<ReturnType<typeof preloadTaxRates>>,
+  );
+});
+
+const E = JSON.parse(fs.readFileSync("__tests__/calc/one-house-rulings/cases/E0061.json", "utf8"))[0] as RulingCase;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const clone = (): any => JSON.parse(JSON.stringify(E));
+
+function mk(variant: "card" | "roster", residenceMonths: string) {
+  const c = clone();
+  c.today = "2026-08-20";
+  c.form.transferDate = "2026-06-01";
+  c.form.contractTotalPrice = "1500000000";
+  c.form.wasRegulatedAtAcquisition = true;
+  c.form.asset.acquisitionDate = "2018-01-01";
+  c.form.asset.regionCode = "1168010100"; // 강남
+  c.form.asset.standardPriceAtTransfer = "1000000000";
+  c.form.asset.residencePeriodMonthsAsset = residenceMonths;
+  c.form.houses = [
+    { id: "a", region: "capital", regionCode: "1165010100", officialPrice: "500000000", acquisitionDate: "2018-09-27", mergeOrigin: "counterpart_side" },
+  ];
+  if (variant === "roster") {
+    c.form.houses.push({
+      id: "r", region: "capital", regionCode: "1165010100", officialPrice: "300000000", acquisitionDate: "2019-09-26",
+      mergeOrigin: "counterpart_side", isLongTermRental: true, acquisitionOrigin: "general",
+    });
+  }
+  return c as RulingCase;
+}
+
+function neutralFill(t: TransferFormData): TransferFormData {
+  const assets = t.assets.map((a, i) =>
+    i === 0 ? { ...a, fixedAcquisitionPrice: a.fixedAcquisitionPrice || "500000000", actualAcquisitionPrice: (a as { actualAcquisitionPrice?: string }).actualAcquisitionPrice || "500000000" } : a,
+  );
+  return { ...t, assets } as TransferFormData;
+}
+
+async function menu(c: RulingCase) {
+  const f = buildCaseForm(c);
+  const ve = validateAllSurchargeSteps(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  const h = j?.data?.headline;
+  return {
+    status: res.status,
+    ve: JSON.stringify(ve).slice(0, 600),
+    surchargeType: h?.result?.surchargeType,
+    count: h?.result?.effectiveHouseCount,
+    rate: h?.result?.additionalRate ?? h?.result?.surchargeRate,
+    err: res.status !== 200 ? JSON.stringify(j?.error).slice(0, 400) : undefined,
+  };
+}
+
+async function calc(c: RulingCase) {
+  const f = neutralFill(handoff(buildCaseForm(c)));
+  const k = await runCalc(f);
+  const r = k.result;
+  return {
+    status: k.status,
+    householdHousingCount: f.householdHousingCount,
+    issues: k.issues,
+    isExempt: r?.isExempt,
+    surchargeType: r?.surchargeType,
+    surchargeRate: r?.surchargeRate,
+    count: r?.multiHouseSurchargeEvaluation?.effectiveHouseCount,
+    appliedRate: r?.appliedRate,
+    determinedTax: r?.determinedTax,
+    warnings: (r?.warnings ?? []).filter((w: string) => /0061|합가|주택 수|중과/.test(w)),
+  };
+}
+
+describe("vA-C05", () => {
+  for (const [label, variant, months] of [
+    ["(a) 카드만 · 거주 0", "card", "0"],
+    ["(b) 명부 행 · 거주 0", "roster", "0"],
+    ["(c) 카드만 · 거주 24", "card", "24"],
+    ["(d) 명부 행 · 거주 24", "roster", "24"],
+  ] as const) {
+    it(label, async () => {
+      const c = mk(variant, months);
+      await withToday(c.today, async () => {
+        const m = await menu(c);
+        const k = await calc(c);
+        // 계산기 진입 carveout 성립 여부를 직접 확인 — 계산기 ④ body를 엔진 입력으로 바꾸지 않고 menu 폼만으로는 볼 수 없으므로 결과 고지로 확인
+        fs.appendFileSync("evidence/probes/vA-C05/out-01.txt", `[vA-C05] ${label}\nMENU ${JSON.stringify(m)}\nCALC ${JSON.stringify(k, null, 1)}`);
+      });
+    });
+  }
+  it("withMergeRentalCarveout 대상 함수 shape", () => {
+    fs.appendFileSync("evidence/probes/vA-C05/out-01.txt", `[vA-C05] carveout fn length=${withMergeRentalCarveout.length}`);
+  });
+});

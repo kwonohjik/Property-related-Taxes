@@ -1,0 +1,158 @@
+/**
+ * probe o3x-rvA-1 — P-03 검토 반영(O3X-S12).
+ *   Part 1: R20-12a·b·c의 「P-03-c 뒤」 열(Q-2 + O-37 + O-39, O-38 없음) · 위기 취득 판정일(준공일) 창 경계 4셀.
+ *   Part 2: O-38 단기세율 1년·2년 경계 4셀(비조정 · 명부 없음 · 1세대 아님 — 1세대면 준공 뒤 2년에 §154① 비과세가 서서 세율 축이 가려진다).
+ * 코드는 고치지 않는다. 모드는 o3x-eng-1·4와 같은 모듈 mock(q2 · o39 · crisis · o38)이다.
+ */
+import { describe, expect, it, vi, beforeEach } from "vitest";
+import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+vi.mock("@/lib/api/rate-limit", () => ({
+  checkRateLimit: vi.fn().mockReturnValue({ allowed: true, limit: 30, remaining: 29, resetAt: Date.now() + 60_000 }),
+  getClientIp: vi.fn().mockReturnValue("127.0.0.1"),
+  shouldBypassRateLimit: vi.fn().mockReturnValue(true),
+}));
+const M = { q2: false, o39: false, crisis: "none" as "none" | "redev", o38: false };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const kindOf = (wi: any) => {
+  const r = wi?.redevelopment;
+  if (wi?.propertyType !== "redevelopment_apt" || r?.subject !== "apt" || !r?.completionDate) return null;
+  if (r.isSuccessorMember === true) return "succ" as const;
+  if (r.originalAssetType === "land") return "land" as const;
+  return "house" as const;
+};
+vi.mock("@/lib/tax-engine/transfer-tax-judgment-steps", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/tax-engine/transfer-tax-judgment-steps")>();
+  return {
+    ...actual,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    runMultiHouseSurchargeStep: (wi: any, ...rest: any[]) => {
+      const k = kindOf(wi);
+      let w = wi;
+      if (k) {
+        const c = wi.redevelopment.completionDate;
+        const hb = wi.redevelopment.householdBuilding;
+        const hbOk = k === "land" && hb && hb.acquisitionDate <= wi.redevelopment.approvalDate;
+        if (M.q2 && (k === "succ" || k === "land") && !wi.carryoverHoldingStartDate) {
+          w = { ...w, carryoverHoldingStartDate: M.o39 && hbOk ? hb.acquisitionDate : c };
+        }
+        if (M.crisis === "redev" && (k === "succ" || k === "land")) {
+          const sid = w.sellingHouseId ?? w.houses?.[0]?.id;
+          w = { ...w, houses: w.houses?.map((h: { id: string }) => (h.id === sid ? { ...h, acquisitionDate: c } : h)) };
+        }
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      return (actual.runMultiHouseSurchargeStep as any)(w, ...rest);
+    },
+  };
+});
+vi.mock("@/lib/tax-engine/transfer-tax-rate-calc", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/tax-engine/transfer-tax-rate-calc")>();
+  return {
+    ...actual,
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    calcTax: (base: number, pr: any, input: any, mh: any) => {
+      const k = kindOf(input);
+      const inp = M.o38 && k === "land" ? { ...input, acquisitionDate: input.redevelopment.completionDate } : input;
+      return actual.calcTax(base, pr, inp, mh);
+    },
+  };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { appendFileSync } from "node:fs";
+import { runCalc, redevAptForm, houseRow } from "../calc/_helpers/redev-one-house-route";
+
+const OUT = "docs/00-pm/multi-house-surcharge-menu-review-fixes/evidence/probes/o3x-rvA/o3x-rvA-1.out.txt";
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
+});
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+type Cell = { id: string; member: Record<string, unknown>; transfer: string; roster: boolean; oneHh?: boolean };
+const LAND = (acq: string, completion: string, extra: Record<string, unknown> = {}) => ({
+  acquisitionDate: acq, redevIsSuccessorMember: "no", redevOriginalAssetType: "land", redevApprovalDate: "2017-06-01",
+  redevCompletionDate: completion, redevActualAcquisitionPrice: "400000000", redevSettlementAmount: "100000000",
+  residenceInputMode: "direct", residencePeriods: [], ...extra,
+});
+const SUCC = (acq: string, approval: string, completion: string) => ({
+  acquisitionDate: acq, redevIsSuccessorMember: "yes", redevApprovalDate: approval, redevCompletionDate: completion,
+  redevActualAcquisitionPrice: "500000000", fixedAcquisitionPrice: "500000000", redevSettlementAmount: "0",
+  residenceInputMode: "direct", residencePeriods: [],
+});
+const HB = (d: string) => ({ redevHouseholdBuildingCarryover: "yes", redevHouseholdBuildingAcquisitionDate: d, redevHouseholdBuildingResidenceMonths: "0" });
+
+function form(c: Cell) {
+  const houses = c.roster
+    ? [
+        houseRow("h1", "2003-05-01", { region: "capital", regionCode: GANGNAM, officialPrice: "800000000", isApartment: true, acquisitionOrigin: "general" } as never),
+        houseRow("h2", "2004-05-01", { region: "capital", regionCode: SEOCHO, officialPrice: "700000000", isApartment: true, acquisitionOrigin: "general" } as never),
+      ]
+    : [];
+  return redevAptForm({
+    houses, count: c.roster ? "3" : "1", price: "1500000000",
+    assetOver: { ...c.member, regionCode: GANGNAM },
+    formOver: { residencePeriodMonths: "0", transferDate: c.transfer, filingDate: "2027-02-28", isRegulatedArea: c.roster, isOneHousehold: c.oneHh !== false } as never,
+  });
+}
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function summarize(c: Cell, mode: string, r: any) {
+  const res = r.result ?? {};
+  const ev = res.multiHouseSurchargeEvaluation ?? {};
+  appendFileSync(OUT, JSON.stringify({
+    id: c.id, mode, status: r.status, issues: (r.issues ?? []).length,
+    surchargeApplicable: ev.surchargeApplicable, suspended: ev.isSurchargeSuspended, crisisExcluded: ev.rateSurchargeStatutoryExcluded,
+    appliedRate: res.appliedRate, rateClause: res.rateClause, lthd: res.longTermHoldingDeduction, lthdReason: res.lthdExclusionReason,
+    totalTax: res.totalTax,
+    err: r.status !== 200 ? JSON.stringify(r.json).slice(0, 300) : undefined,
+  }) + "\n");
+}
+const P1_MODES: Record<string, Partial<typeof M>> = {
+  A_current: {},
+  X_q2_o37_o39: { q2: true, crisis: "redev", o39: true },
+};
+const P1_BOUNDARY_MODES: Record<string, Partial<typeof M>> = {
+  A_current: {},
+  C_q2_o37: { q2: true, crisis: "redev" },
+};
+const P2_MODES: Record<string, Partial<typeof M>> = {
+  A_current: {},
+  G_o38_only: { o38: true },
+};
+const P1: Cell[] = [
+  { id: "R20-12a #12 토지2013-03-01 건물2010-05-01 준공2024-06-01 양도2025-03-04", member: LAND("2013-03-01", "2024-06-01", HB("2010-05-01")), transfer: "2025-03-04", roster: true },
+  { id: "R20-12b #12 토지2010-03-01 건물2005-05-01 준공2024-06-01 양도2025-03-04", member: LAND("2010-03-01", "2024-06-01", HB("2005-05-01")), transfer: "2025-03-04", roster: true },
+  { id: "R20-12c #12 토지2010-03-01 건물2005-05-01 준공2023-06-01 양도2025-03-04", member: LAND("2010-03-01", "2023-06-01", HB("2005-05-01")), transfer: "2025-03-04", roster: true },
+];
+const P1B: Cell[] = [
+  { id: "R20-W1 승계 승계일2008-05-01 인가2007-06-01 준공2009-03-15 양도2026-12-01", member: SUCC("2008-05-01", "2007-06-01", "2009-03-15"), transfer: "2026-12-01", roster: true },
+  { id: "R20-W2 승계 승계일2008-05-01 인가2007-06-01 준공2009-03-16 양도2026-12-01", member: SUCC("2008-05-01", "2007-06-01", "2009-03-16"), transfer: "2026-12-01", roster: true },
+  { id: "R20-W3 승계 승계일2008-05-01 인가2007-06-01 준공2012-12-31 양도2026-12-01", member: SUCC("2008-05-01", "2007-06-01", "2012-12-31"), transfer: "2026-12-01", roster: true },
+  { id: "R20-W4 승계 승계일2008-05-01 인가2007-06-01 준공2013-01-01 양도2026-12-01", member: SUCC("2008-05-01", "2007-06-01", "2013-01-01"), transfer: "2026-12-01", roster: true },
+];
+const P2: Cell[] = [
+  { id: "N9 비조정·명부없음·1세대아님 토지2013-03-01 준공2024-06-01 양도2025-05-30", member: LAND("2013-03-01", "2024-06-01"), transfer: "2025-05-30", roster: false, oneHh: false },
+  { id: "N10 비조정·명부없음·1세대아님 토지2013-03-01 준공2024-06-01 양도2025-05-31", member: LAND("2013-03-01", "2024-06-01"), transfer: "2025-05-31", roster: false, oneHh: false },
+  { id: "N11 비조정·명부없음·1세대아님 토지2013-03-01 준공2024-06-01 양도2026-05-30", member: LAND("2013-03-01", "2024-06-01"), transfer: "2026-05-30", roster: false, oneHh: false },
+  { id: "N12 비조정·명부없음·1세대아님 토지2013-03-01 준공2024-06-01 양도2026-05-31", member: LAND("2013-03-01", "2024-06-01"), transfer: "2026-05-31", roster: false, oneHh: false },
+];
+function run(cells: Cell[], modes: Record<string, Partial<typeof M>>) {
+  for (const c of cells) {
+    it(c.id, async () => {
+      for (const [mode, over] of Object.entries(modes)) {
+        Object.assign(M, { q2: false, o39: false, crisis: "none", o38: false }, over);
+        summarize(c, mode, await runCalc(form(c)));
+      }
+      Object.assign(M, { q2: false, o39: false, crisis: "none", o38: false });
+      expect(true).toBe(true);
+    });
+  }
+}
+describe("o3x-rvA-1", () => {
+  run(P1, P1_MODES);
+  run(P1B, P1_BOUNDARY_MODES);
+  run(P2, P2_MODES);
+});

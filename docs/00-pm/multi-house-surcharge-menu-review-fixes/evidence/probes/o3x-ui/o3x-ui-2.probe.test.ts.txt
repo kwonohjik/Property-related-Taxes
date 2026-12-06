@@ -1,0 +1,50 @@
+/** probe o3x-ui-2 — 클라이언트 leaf 값(현행) · 필수 술어(현행) · 신규 문구 글자 수. */
+import { describe, expect, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
+import { redevAptHoldingStartDate, householdBuildingCarryoverApplied, landContributedOriginalApt } from "@/lib/calc/redev-field-scope";
+import { isMultiHouseSurchargeSuppressed } from "@/lib/calc/transfer-tax-api-helpers";
+import { redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+
+const OUT = "evidence/probes/o3x-ui/o3x-ui-2.out.txt";
+const w = (o: unknown) => appendFileSync(OUT, JSON.stringify(o) + "\n");
+const land = (over: Record<string, unknown> = {}) =>
+  ({ ...makeDefaultAsset(1), assetKind: "redevelopment_apt", redevSubject: "apt", redevIsSuccessorMember: "no", redevOriginalAssetType: "land",
+     acquisitionDate: "2010-03-01", redevCompletionDate: "2023-06-01", redevApprovalDate: "2017-06-01", ...over }) as unknown as AssetForm;
+
+const COPY: Record<string, string> = {
+  HINT_LAND_PLAIN: "토지만 출자한 조합원의 신축주택 취득시기입니다. 「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 판정을 이 날부터 셉니다. 장기보유특별공제는 토지 취득일입니다.",
+  HINT_LAND_HH: "토지만 출자한 조합원의 신축주택 취득시기입니다. 「취득 당시」 조정대상지역·단기세율·위기 취득 판정은 이 날부터, 비과세 보유·다주택 중과 한시 유예 보유는 세대원 건물 취득일부터 셉니다.",
+  HINT_HH_DATE: "비과세 보유기간과 다주택 중과 한시 유예 보유 2년을 사용승인일 대신 이 날부터 셉니다. 관리처분계획 인가일 이전이어야 합니다.",
+  TOGGLE_HH_DESC: "건물이 같은 세대 세대원 소유였다면 비과세 보유·거주와 다주택 중과 한시 유예 보유(세대 단위 적용 — 정면 해석례 없음)를 그 건물 취득일부터 통산합니다. 장기보유특별공제는 통산하지 않습니다.",
+  HINT_SUCCESSOR: "장기보유특별공제·세율의 기산일이며, 다주택 중과 한시 유예 보유 2년과 위기 취득 특례 판정도 이 날을 기준으로 합니다.",
+  MENU_SHORT_TERM_REDEV: "재개발·재건축 조합원 신축주택은 단기세율 보유기간을 세는 날이 조합원 갈래마다 다릅니다(승계·토지만 출자는 사용승인일). 양도세 계산기의 재개발 입력으로 확인하세요.",
+  NONRES_CALC_NOTICE: "양도세 계산기는 비거주자 사실을 반영하지 않아, 같은 사실을 넣어도 비과세·장기보유특별공제·중과 배제 결론이 다를 수 있습니다.",
+  WARN_HH: "세대원이 출자한 건물의 취득일부터 세어 한시 유예 보유 2년을 판정했습니다(세대 단위 적용 — 정면 해석례 없음). 준공일부터 세면 결론이 달라집니다 — 확인이 필요합니다.",
+  CARD_LTHD_SHORT: "장기보유특별공제는 토지 취득일부터, 세율은 준공일부터 센 결과입니다. 두 기산일이 달라 공제와 단기세율이 함께 적용됩니다.",
+};
+describe("o3x-ui-2", () => {
+  it("leaf · predicate · copy length", () => {
+    writeFileSync(OUT, "");
+    const td = "2025-03-04";
+    for (const [label, a] of [
+      ["land · 준공2023-06-01", land()],
+      ["land · #12 건물2005-05-01", land({ redevHouseholdBuildingCarryover: "yes", redevHouseholdBuildingAcquisitionDate: "2005-05-01" })],
+      ["land · 준공 비움", land({ redevCompletionDate: "" })],
+    ] as const) {
+      const hs = redevAptHoldingStartDate(a);
+      w({ kind: "leaf", label, inScope: landContributedOriginalApt(a), hhApplied: householdBuildingCarryoverApplied(a),
+          redevAptHoldingStartDate: hs,
+          gate_by_rowAcq_2010_03_01: isMultiHouseSurchargeSuppressed(td, "2010-03-01"),
+          gate_by_completion_2023_06_01: isMultiHouseSurchargeSuppressed(td, "2023-06-01"),
+          gate_by_building_2005_05_01: isMultiHouseSurchargeSuppressed(td, "2005-05-01"),
+          gate_by_leaf_current: isMultiHouseSurchargeSuppressed(td, hs) });
+    }
+    for (const isOneHousehold of [true, false, undefined]) {
+      w({ kind: "required", isOneHousehold, current: redevCompletionDateRequiredForHolding({ isOneHousehold, subject: "apt", isSuccessorMember: false, originalAssetType: "land", receiveOnlyMode: false }) });
+    }
+    for (const [k, v] of Object.entries(COPY)) w({ kind: "copy", key: k, chars: [...v].length });
+    expect(true).toBe(true);
+  });
+});

@@ -1,0 +1,44 @@
+import { describe, it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const LOG = "evidence/probes/p02/p02-02.out.txt";
+writeFileSync(LOG, "");
+const log = (...a: unknown[]) => appendFileSync(LOG, a.map((x) => (typeof x === "string" ? x : JSON.stringify(x))).join(" ") + "\n");
+const GANGNAM = "1168010100", SEOCHO = "1165010100";
+function form(houses: Record<string, unknown>[]): OneHouseJudgmentFormData {
+  return buildCaseForm({ id: "p", form: { contractTotalPrice: "1000000000", isOneHousehold: true, transferDate: "2021-06-01", marriageDate: "2020-01-01",
+    asset: { assetKind: "housing", acquisitionDate: "2015-01-01", standardPriceAtTransfer: "500000000", regionCode: GANGNAM },
+    houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", officialPrice: "500000000", ...h })) } } as unknown as RulingCase);
+}
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", { method: "POST",
+    headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)) }));
+  return (await res.json()).data;
+}
+async function dump(tag: string, f: OneHouseJudgmentFormData) {
+  const d = await judge(f);
+  const h = d?.headline?.result;
+  log(`[${tag}] headline`, { count: h?.effectiveHouseCount, type: h?.surchargeType, excluded: h?.excludedHouses?.map((e: any) => `${e.houseId}:${e.reason}`) });
+  for (const row of d?.rows?.houses ?? []) log(`[${tag}] row ${row.houseId}`, row.basis, row.result.surchargeType, row.result.effectiveHouseCount, JSON.stringify(row.sensitivity.map((s: any) => s.id)));
+  log(`[${tag}] houses`, (f.houses ?? []).map((x) => `${x.id}:${x.mergeOrigin}:${x.spouseHeldAtTransfer}:${x.isSpouseOwned}`), "asset0", f.assets[0].acquisitionDate);
+}
+describe("p02-02", () => {
+  it("run", async () => {
+    const f = form([
+      { id: "h1", regionCode: SEOCHO, mergeOrigin: "seller_side" },
+      { id: "h2", regionCode: GANGNAM, isSpouseOwned: true, spouseHeldAtTransfer: "yes", mergeOrigin: "counterpart_side" },
+    ]);
+    await dump("before-swap", f);
+    const sw = swapSellingHouse(f, "h2");
+    log("[swap] cleared", sw.cleared);
+    await dump("after-swap(h2 -> 양도 주택)", sw.form);
+    log("[swap] marriageDate kept", sw.form.marriageDate);
+  });
+});

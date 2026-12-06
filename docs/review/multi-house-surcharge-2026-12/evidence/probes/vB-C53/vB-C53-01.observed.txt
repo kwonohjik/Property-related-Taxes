@@ -1,0 +1,6 @@
+P1 {"rowHasNewKey":false,"nextExclusionHasNewKey":false,"cleared":["예상 양도가액"],"rowEmployee":[true,"12"]}
+P2 keyCount 21 cleared ["조세특례제한법 감면 중과 배제 선언","공고 전 매매계약(11호)","예상 양도가액"]
+P2 row {"isMortgageExecution":true,"oneHouseCulturalHeritage":true,"dayCareInUse":true,"unavoidableReasonUnresolved":true,"litigationPending":true,"isLongTermRental":true,"rentalType":"B","isTaxIncentiveRental":true,"acquisitionOfficialPrice":"200000000"}
+P3 mismatched(false) ["oneHouseCulturalHeritage: false -> undefined"]
+P4 mismatched(undefined) ["decedentSameHouseholdAtInheritance: undefined -> false","isRankingDisqualifiedInheritedHouse: undefined -> false"]
+P5 mismatched(true) []

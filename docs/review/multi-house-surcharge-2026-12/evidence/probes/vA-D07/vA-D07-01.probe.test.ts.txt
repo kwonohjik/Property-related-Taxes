@@ -1,0 +1,177 @@
+/**
+ * probe vA-D07-01 — D07(G3-01) 반박 검증: §167의3⑨ 단서 날짜 목록에 2021.1.1. 전 분양권이 들어가는가.
+ * 메뉴 경로: 폼 → buildMultiHouseSurchargeApiBody(④) → route POST(⑫⑭) → 응답 · ⑧(validateAllSurchargeSteps) · ⑤ 게이트.
+ * 발견자 시료와 다른 숫자·날짜로 독립 재구성한다.
+ */
+import { describe, it } from "vitest";
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { spouseHoldingQuestionApplies, spouseHoldingUnansweredIndexes } from "@/lib/calc/spouse-holding-scope";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { HouseEntry, PresaleRightEntry } from "@/lib/stores/calc-wizard-asset-nbl";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+import { withPhrpAnsweredNo } from "../calc/_helpers/phrp-154-10-answer";
+import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
+import { defaultRules, mockRegulatedHistory, suspensionNone, makeHouse as mkH, makeInput } from "../tax-engine/_helpers/multi-house-mock";
+
+const OUT =
+  "evidence/probes/vA-D07/vA-D07-01.out.txt";
+const log = (s: string) => fs.appendFileSync(OUT, s + "\n");
+
+const SONGPA = "1171010100";
+const SEOCHO = "1165010100";
+const GANGNAM = "1168010100";
+const SUWON = "4111710100"; // 수원 장안구(경기 · 2020 조정)
+
+function form(houses: HouseEntry[], rights: PresaleRightEntry[] = []) {
+  const f = createInitialOneHouseJudgmentForm();
+  return withPhrpAnsweredNo({
+    ...f,
+    isOneHousehold: true,
+    transferDate: "2021-04-15",
+    contractTotalPrice: "1100000000",
+    marriageDate: "2018-11-20",
+    assets: [
+      {
+        ...f.assets[0],
+        assetKind: "housing",
+        acquisitionCause: "purchase",
+        acquisitionDate: "2014-03-10",
+        regionCode: SONGPA,
+        standardPriceAtTransfer: "700000000",
+        residenceInputMode: "direct",
+        residencePeriods: [],
+      },
+    ],
+    houses,
+    presaleRights: rights,
+  } as OneHouseJudgmentFormData);
+}
+
+const roster = (spouseAns: "yes" | "no" | "unknown" | null = "yes"): HouseEntry[] => [
+  makeHouse("s2", { regionCode: SEOCHO, acquisitionDate: "2011-08-01", officialPrice: "650000000", mergeOrigin: "seller_side" } as Partial<HouseEntry>),
+  makeHouse("sp", {
+    regionCode: GANGNAM,
+    acquisitionDate: "2016-02-01",
+    officialPrice: "800000000",
+    mergeOrigin: "counterpart_side",
+    ...(spouseAns ? { spouseHeldAtTransfer: spouseAns } : {}),
+  } as Partial<HouseEntry>),
+];
+const right = (over: Partial<PresaleRightEntry>): PresaleRightEntry =>
+  ({
+    id: "r1",
+    type: "presale_right",
+    acquisitionDate: "2020-07-01",
+    region: "capital",
+    regionCode: SUWON,
+    rightValue: "450000000",
+    ...over,
+  }) as PresaleRightEntry;
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = { ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 500000000, expenses: 10000000 } };
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  return { status: res.status, data: j.data, error: j.error, body };
+}
+
+async function run(label: string, f: OneHouseJudgmentFormData) {
+  const r = await judge(f);
+  const errs = validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`);
+  const h = r.data?.headline?.result;
+  const sim = r.data?.simulation;
+  log(
+    `\n===== ${label} =====\n` +
+      JSON.stringify(
+        {
+          status: r.status,
+          error: r.error,
+          bodyPresaleRights: r.body.property.presaleRights,
+          bodyHousesSpouse: (r.body.property.houses as { id: string; spouseHeldAtTransfer?: string }[] | undefined)?.map(
+            (x) => `${x.id}:${x.spouseHeldAtTransfer ?? "-"}`,
+          ),
+          validationErrors: errs,
+          spouseQuestionShown: spouseHoldingQuestionApplies(f as unknown as TransferFormData),
+          spouseUnansweredIdx: spouseHoldingUnansweredIndexes(f as unknown as TransferFormData),
+          effectiveHouseCount: h?.effectiveHouseCount,
+          surchargeType: h?.surchargeType,
+          surchargeApplicable: h?.surchargeApplicable,
+          excluded: h?.excludedHouses?.map((e: { houseId: string; reason: string }) => `${e.houseId}:${e.reason}`),
+          addonRate: r.data?.rateImpact?.addonRate,
+          rights: r.data?.rows?.rights,
+          simWith: sim?.withSurcharge?.totalTax,
+          simWithout: sim?.withoutSurcharge?.totalTax,
+          simStatus: sim?.status,
+          warnHits: (h?.warnings ?? []).filter((w: string) => /혼인|배우자/.test(w)),
+          notices: r.data?.notices,
+        },
+        null,
+        2,
+      ),
+  );
+  return r;
+}
+
+describe("vA-D07-01", () => {
+  it("run", async () => {
+    try {
+      fs.unlinkSync(OUT);
+    } catch {
+      /* none */
+    }
+    await run("V0 분양권 없음 · 배우자 쪽 강남 예", form(roster()));
+    await run("V1 혼인 뒤 2020-07-01 분양권(2021 전) · 강남 예", form(roster(), [right({})]));
+    await run("V1b V1과 같고 강남 미응답", form(roster(null), [right({})]));
+    await run("V1c V1과 같고 강남 모름", form(roster("unknown"), [right({})]));
+    await run("V2 분양권을 혼인 전 2018-05-01 취득 · 강남 예", form(roster(), [right({ acquisitionDate: "2018-05-01" })]));
+    await run("V3 혼인 뒤 2021-02-01 분양권(산입) · 강남 예 — §167의4⑤ 단서", form(roster(), [right({ acquisitionDate: "2021-02-01" })]));
+    await run(
+      "V4 혼인 뒤 2020-07-01 조합원입주권(산입) · 강남 예 — §167의4⑤ 단서",
+      form(roster(), [right({ type: "redevelopment_right", acquisitionDate: "2020-07-01" } as Partial<PresaleRightEntry>)]),
+    );
+
+    // 엔진 직접 — 술어 격리: 같은 입력에서 분양권 취득일만 바꾼다(mock 규칙 · 강남 11680 지정 중)
+    log("\n===== ENGINE direct (determineMultiHouseSurcharge · mock rules) =====");
+    for (const acq of [null, "2018-05-01", "2020-07-01", "2021-02-01"]) {
+      const res = determineMultiHouseSurcharge(
+        makeInput(
+          [
+            mkH("sell", { regionCode: "11680", acquisitionDate: new Date("2014-03-10"), officialPrice: 700_000_000 }),
+            mkH("s2", { regionCode: "11680", acquisitionDate: new Date("2011-08-01"), officialPrice: 650_000_000, mergeOrigin: "seller_side" }),
+            mkH("sp", { regionCode: "11680", acquisitionDate: new Date("2016-02-01"), officialPrice: 800_000_000, mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" }),
+          ],
+          {
+            sellingHouseId: "sell",
+            transferDate: new Date("2021-04-15"),
+            marriageMerge: { marriageDate: new Date("2018-11-20") },
+            presaleRights: acq
+              ? [{ id: "r1", type: "presale_right", acquisitionDate: new Date(acq), region: "capital", rightValue: 450_000_000 } as never]
+              : [],
+          } as never,
+        ),
+        defaultRules,
+        mockRegulatedHistory,
+        suspensionNone,
+        true,
+      );
+      log(
+        `acq=${acq} → count=${res.effectiveHouseCount} type=${res.surchargeType} applicable=${res.surchargeApplicable} excluded=${JSON.stringify(
+          res.excludedHouses?.map((e) => e.houseId + ":" + e.reason),
+        )}`,
+      );
+    }
+  });
+});

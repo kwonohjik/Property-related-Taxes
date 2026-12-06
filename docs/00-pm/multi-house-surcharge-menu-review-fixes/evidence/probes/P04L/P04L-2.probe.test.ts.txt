@@ -1,0 +1,43 @@
+/* P-04 법령 렌즈 검토 probe 2 — 연령이 「사실상 불성립」일 때도 합가 구성 확인 필요 고지가 나오는가(현재 코드, 1주택 메뉴). */
+import { describe, it, vi } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+
+import { POST as ONEHOUSE } from "@/app/api/calc/one-house-exemption/route";
+import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/P04L/P04L-2.out.txt";
+const log = (o: unknown) => appendFileSync(OUT, JSON.stringify(o) + "\n");
+const GN = "1168010100", SC = "1165010100";
+function mk(age: string, td: string, origin?: string) {
+  return buildCaseForm({ id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match", form: {
+    transferDate: td, contractTotalPrice: "500000000", isOneHousehold: true, parentalCareMergeDate: "2018-06-01", isFirstTransferredInMerge: true, parentalCareParentAge: age,
+    asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GN, standardPriceAtTransfer: "300000000" },
+    houses: [{ id: "parent", regionCode: SC, officialPrice: "800000000", acquisitionDate: "2012-01-01", ...(origin ? { mergeOrigin: origin } : {}) }] } } as unknown as RulingCase);
+}
+async function run(label: string, f: ReturnType<typeof mk>) {
+  const res = await ONEHOUSE(new NextRequest("http://l/api/calc/one-house-exemption", { method: "POST", headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: JSON.stringify(buildOneHouseExemptionApiBody(f)) }));
+  const raw = await res.text();
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (JSON.parse(raw) as any)?.data?.judgment;
+  const hits = Array.from(new Set((raw.match(/[^"]{0,60}(합가 전|구성|보유 쪽)[^"]{0,80}/g) ?? []))).slice(0, 6);
+  log({ label, st: res.status, exempt: j?.isExempt, applied: (j?.appliedExceptions ?? []).map((x: { id: string }) => x.id), unmet: (j?.unmetExceptions ?? []).map((x: { id: string }) => x.id), compositionHits: hits });
+}
+describe("P04L-2", () => {
+  it("run", async () => {
+    writeFileSync(OUT, "");
+    vi.useFakeTimers({ toFake: ["Date"] }); vi.setSystemTime(new Date("2026-12-06T03:00:00Z"));
+    try {
+      await run("origin unset · care_benefit 2018-12-01", mk("care_benefit", "2018-12-01"));
+      await run("origin unset · none 2018-12-01", mk("none", "2018-12-01"));
+      await run("origin unset · over_60 2018-12-01", mk("over_60", "2018-12-01"));
+    } finally { vi.useRealTimers(); }
+  });
+});

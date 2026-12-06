@@ -1,0 +1,73 @@
+
+ RUN  v4.1.4 <review-worktree>
+
+stdout | __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts
+[vA-C67] mutation=M13 file=evidence/probes/vA-C67/mut/swap-selling-house.M13.ts
+
+stdout | __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > VA-KEEP probe 전수 단언 > KEEP 11키 전부 의미 있는 값이 전환 뒤 그대로이고, 기본 묶음 이름이 고지되지 않는다
+[vA-C67] mutation=M13 kept={"isOneHousehold":true,"transferDate":"2021-06-01","presaleRights":[{"id":"r1"}],"marriageDate":"2019-01-01","parentalCareMergeDate":"2018-03-01","parentalCareParentAge":"over_60","transferorNonResident":false,"nonResidentPeriod":false,"nonResidentStartDate":"","residentFromDate":""} cleared=["1세대1주택 특례 입력"]
+[vA-C67] merged={"isOneHousehold":true,"transferDate":"2021-06-01","presaleRights":[{"id":"r1"}],"marriageDate":"2019-01-01","parentalCareMergeDate":"2018-03-01","parentalCareParentAge":"over_60","transferorNonResident":false,"nonResidentPeriod":false,"nonResidentStartDate":"","residentFromDate":""}
+
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-1 대응표 「옮김」 칸 왕복 > 행 → 양도 주택 → 행: 「옮김」 칸 전부 같은 값 4ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-2 옛 양도 주택 → 행 > 상속·기준시가·사원용 사실은 행으로 · 양도가액·거주기간·11호·조특 배제는 비우고 고지 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-2 옛 양도 주택 → 행 > 장기임대·조특 감면 임대 — 공유 칸(임대기간·아파트)은 2호 칸 값으로 행 한 칸에 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-3 행에만 있는 칸 > 농어촌주택·조특 주택 수 제외 선언은 비우고 고지 · 값 없는 칸은 고지하지 않는다 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-3 행에만 있는 칸 > 아파트 여부는 임대 사실로 옮겨지면 고지하지 않고, 임대가 없으면 고지한다 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-3 행에만 있는 칸 > §155① 취득 경위 — 「일반 취득」은 고지하지 않고 분양권 취득은 고지한다 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-3 행에만 있는 칸 > 식별 사실만 있으면 양도가액 말고는 고지할 것이 없다 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-3 행에만 있는 칸 > 팩토리 기본값이 없는 키(시드·이력 행)의 빈 값·false는 고지하지 않는다 — 실제 값만 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-3 행에만 있는 칸 > 새 양도 주택은 분리 OFF 불변식대로 토지 취득일 = 취득일 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-4·5 > [SW-4] 세대 사실(세대·양도일·권리 목록·혼인일)은 남고 다른 행·순서는 그대로 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-4·5 > [SW-6] 얕은 병합(store updateFormData)으로 덮어도 옛 양도 주택 값이 남지 않는다 — 한시 유예 나·다목 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-4·5 > [SW-7] 중과 메뉴 전용 입력(양도 조합원입주권의 종전 주택의 가격)이 남아 있으면 그 이름으로 고지한다 — V-5 1ms
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > SW-4·5 > [SW-5] 없는 행 id → 그대로 0ms
+ × |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > VA-KEEP probe 전수 단언 > KEEP 11키 전부 의미 있는 값이 전환 뒤 그대로이고, 기본 묶음 이름이 고지되지 않는다 6ms
+   → expected { isOneHousehold: true, …(10) } to deeply equal { isOneHousehold: true, …(10) }
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  |node-isolated| __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts > VA-KEEP probe 전수 단언 > KEEP 11키 전부 의미 있는 값이 전환 뒤 그대로이고, 기본 묶음 이름이 고지되지 않는다
+AssertionError: expected { isOneHousehold: true, …(10) } to deeply equal { isOneHousehold: true, …(10) }
+
+- Expected
++ Received
+
+  {
+    "isOneHousehold": true,
+-   "legacyHouseCountPrecedence": true,
++   "legacyHouseCountPrecedence": undefined,
+    "marriageDate": "2019-01-01",
+-   "nonResidentPeriod": true,
+-   "nonResidentStartDate": "2016-01-01",
++   "nonResidentPeriod": false,
++   "nonResidentStartDate": "",
+    "parentalCareMergeDate": "2018-03-01",
+    "parentalCareParentAge": "over_60",
+    "presaleRights": [
+      {
+        "id": "r1",
+      },
+    ],
+-   "residentFromDate": "2017-01-01",
++   "residentFromDate": "",
+    "transferDate": "2021-06-01",
+-   "transferorNonResident": true,
++   "transferorNonResident": false,
+  }
+
+ ❯ __tests__/zz-mhsr-probe/vA-C67-01.probe.test.ts:67:17
+     65|     const merged = { ...f, ...next } as unknown as Record<string, unkn…
+     66|     console.log(`[vA-C67] merged=${JSON.stringify(Object.fromEntries(O…
+     67|     expect(got).toEqual(keep);
+       |                 ^
+     68|     expect(cleared).not.toContain("1세대1주택 특례 입력");
+     69|   });
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 13 passed (14)
+   Start at  16:27:28
+   Duration  3.21s (transform 1.97s, setup 0ms, import 3.06s, tests 21ms, environment 0ms)
+

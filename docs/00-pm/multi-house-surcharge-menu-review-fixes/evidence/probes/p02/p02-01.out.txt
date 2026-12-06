@@ -1,0 +1,4 @@
+[C0 권리 없음(주택3, 배우자2)] {"count":1,"raw":3,"type":"none","applicable":false,"excluded":["B:spouse_marriage_subtraction","C:spouse_marriage_subtraction"],"rights":[]}
+[C1 혼인 뒤 2021-02-01 분양권(산입)] {"count":4,"raw":4,"type":"multi_house_3plus","applicable":true,"excluded":[],"rights":[]}
+[C2 혼인 뒤 2020-03-01 분양권(불산입)] {"count":3,"raw":4,"type":"multi_house_3plus","applicable":true,"excluded":[],"rights":[]}
+[C3 혼인 전 입주권(본인)] {"count":2,"raw":4,"type":"none","applicable":false,"excluded":["B:spouse_marriage_subtraction","C:spouse_marriage_subtraction"],"rights":[]}

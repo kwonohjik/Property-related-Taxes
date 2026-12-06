@@ -1,0 +1,46 @@
+/**
+ * P-10 법령 렌즈 probe — §3.2 MS-46 (나) 비교 축(`surchargeType` + `decisionStageOf`)이 「중과 없음 → 중과 없음」인데
+ * 단계만 바뀌는 시료에서도 알림을 내는가. 같은 날 권리를 보유로 합친 반사실(withSameDayRightsHeld)로 headline을 다시 돌린다.
+ */
+import { it } from "vitest";
+import fs from "node:fs";
+import { decisionStageOf } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { withSameDayRightsHeld } from "@/lib/tax-engine/one-house/same-day-right";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+
+const D = (s: string) => new Date(s);
+const GANGNEUNG = "5115010100"; // 비조정
+const GANGNAM = "1168010100";
+const GWANGMYEONG = "4121010100";
+const house = (id: string, regionCode: string, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: D("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+
+function run(label: string, td: string, houses: object[], regulated: boolean) {
+  const rates = parseRatesFromMap(loadFallbackTransferRates(D(td)));
+  const i = baseTransferInput({
+    transferDate: D(td), acquisitionDate: D("2015-01-01"), isOneHousehold: true, isRegulatedArea: regulated,
+    householdHousingCount: houses.length, residencePeriodMonths: 0, houses: houses as TransferTaxInput["houses"], sellingHouseId: "selling",
+    presaleRights: [],
+    sameDayAcquiredPresaleRights: [{ id: "r1", type: "presale_right", acquisitionDate: D(td), region: "capital", regionCode: GWANGMYEONG }],
+  } as Partial<TransferTaxInput>);
+  const h = (x: TransferTaxInput) => runMultiHouseSurchargeStep(x, rates, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(x))!;
+  const base = h(i);
+  const alt = h(withSameDayRightsHeld(i));
+  const planNotice = alt.surchargeType !== base.surchargeType || decisionStageOf(alt) !== decisionStageOf(base);
+  const conclusionDiffers = (decisionStageOf(alt) === "surcharged") !== (decisionStageOf(base) === "surcharged") || alt.surchargeType !== base.surchargeType || alt.isSurchargeSuspended !== base.isSurchargeSuspended;
+  return `${label} | base=${base.surchargeType}/${decisionStageOf(base)}/${base.effectiveHouseCount} alt=${alt.surchargeType}/${decisionStageOf(alt)}/${alt.effectiveHouseCount} | 계획서 (나) 알림=${planNotice} · 중과 결론 변화=${conclusionDiffers}`;
+}
+
+it("p10L-02", () => {
+  const out: string[] = [];
+  out.push(run("N1 1주택 비조정(강릉) + 같은 날 분양권", "2021-06-01", [house("selling", GANGNEUNG)], false));
+  out.push(run("N2 1주택 조정(강남) + 같은 날 분양권", "2021-06-01", [house("selling", GANGNAM)], true));
+  fs.writeFileSync("<scratchpad>/p10L-02.out.txt", out.join("\n"));
+});

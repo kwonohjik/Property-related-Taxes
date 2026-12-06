@@ -1,0 +1,82 @@
+/**
+ * find-G4-03 — 형제 경로(계산기 재개발 완공APT) 12의2 기산: 계산기 ④는 명부 양도 행 취득일에 본문 acquisitionDate(승계조합원 = 입주권 승계일,
+ * 토지 출자 원조합원 = 토지 취득일)를 싣는다(`selling-house-origin-scope.ts` 주석 · `transfer-tax-api-houses.ts:168`).
+ * 엔진 STEP 0.5(`runMultiHouseSurchargeStep` — 계산기·판정 메뉴 공용)가 그 날짜로 12의2 보유 2년을 세는지 본다.
+ */
+import { describe, it, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { buildJudgmentEngineInput, loadJudgmentRateMap } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildSurchargeJudgmentPayload } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/find-G4/find-G4-03.out.txt";
+const log = (tag: string, o: unknown) => appendFileSync(OUT, `${tag} ${JSON.stringify(o, null, 2)}\n`);
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+const TD = "2025-03-04";
+const D = (s: string) => new Date(`${s}T00:00:00.000Z`);
+
+function baseForm(sellingAcq: string): OneHouseJudgmentFormData {
+  const c = {
+    id: "g4c", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "1500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: sellingAcq, regionCode: GANGNAM, standardPriceAtTransfer: "900000000" },
+      houses: [
+        { id: "B", regionCode: GANGNAM, officialPrice: "800000000", acquisitionDate: "2003-01-01" },
+        { id: "C", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2004-01-01" },
+      ],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function headlineFor(sellingAcq: string, redev: Record<string, unknown> | undefined) {
+  const parsed = propertySchema.parse(buildMultiHouseSurchargeApiBody(baseForm(sellingAcq)).property);
+  const { engineInput } = buildJudgmentEngineInput(parsed);
+  const input: TransferTaxInput = redev
+    ? ({ ...engineInput, propertyType: "redevelopment_apt", redevelopment: redev } as TransferTaxInput)
+    : engineInput;
+  const rates = parseRatesFromMap(await loadJudgmentRateMap(D(TD), "probe"));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const p = buildSurchargeJudgmentPayload(input, rates, D("2026-12-06"), {} as any);
+  return {
+    sellingRowAcq: input.houses?.find((h) => h.id === "selling")?.acquisitionDate,
+    surchargeType: p.headline?.result.surchargeType,
+    suspended: p.headline?.result.isSurchargeSuspended,
+    stage: p.headline?.decisionStage,
+    warnings: p.headline?.result.warnings ?? [],
+    suspension: p.rateImpact?.suspension,
+  };
+}
+
+const redevCommon = {
+  subject: "apt",
+  approvalLawBasis: "urban_renovation_art_74",
+  approvalDate: D("2016-05-01"),
+  rightsValue: 500000000,
+  settlementDirection: "pay",
+  settlementAmount: 0,
+  preApprovalExpenses: 0,
+};
+
+describe("find-G4-03", () => {
+  it("승계조합원 완공APT — 입주권 승계 2018-03-01 · 준공 2024-06-01 · 양도 2025-03-04", async () => {
+    const successor = { ...redevCommon, isSuccessorMember: true, completionDate: D("2024-06-01") };
+    log("successor-bodyAcq=승계일", await headlineFor("2018-03-01", successor));
+    log("successor-bodyAcq=준공일(대조)", await headlineFor("2024-06-01", successor));
+    expect(true).toBe(true);
+  });
+  it("토지만 출자한 원조합원 완공APT — 토지 취득 2010-03-01 · 준공 2024-06-01", async () => {
+    const land = { ...redevCommon, isSuccessorMember: false, originalAssetType: "land", completionDate: D("2024-06-01") };
+    log("landOnly-bodyAcq=토지취득일", await headlineFor("2010-03-01", land));
+    expect(true).toBe(true);
+  });
+});

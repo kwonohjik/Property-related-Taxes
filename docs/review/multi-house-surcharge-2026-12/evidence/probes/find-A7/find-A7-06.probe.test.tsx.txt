@@ -1,0 +1,94 @@
+/**
+ * @vitest-environment jsdom
+ *
+ * find-A7-06 — 중과 판정 메뉴 ② 양도 대상 주택: 소재지 위젯에서 동·호를 골라도 Step3가 addressDong·addressHo를 저장하지 않아
+ * M1 「양도 당시 기준시가」 조회가 동·호 없이(지번만) 나가는가.
+ *
+ * AddressSearch는 스텁으로 바꾼다 — 실제 위젯의 호 선택 발화(`address-search.tsx` onHoChange · unitPriceAsOf 미지정 분기)와
+ * 같은 모양 `{ ...value, detail, dong, ho, exclusiveArea, standardPrice }`을 그대로 보낸다.
+ */
+import fs from "node:fs";
+import { describe, it, vi, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent, waitFor } from "@testing-library/react";
+
+vi.mock("@/components/ui/address-search", async (importActual) => {
+  const actual = await importActual<typeof import("@/components/ui/address-search")>();
+  return {
+    ...actual,
+    AddressSearch: ({ value, onChange }: { value: Record<string, unknown>; onChange: (v: Record<string, unknown>) => void }) => (
+      <button
+        type="button"
+        data-testid="stub-pick-unit"
+        onClick={() => onChange({ ...value, detail: "101 501", dong: "101", ho: "501", exclusiveArea: 84.9, standardPrice: undefined })}
+      >
+        pick
+      </button>
+    ),
+  };
+});
+
+import { Step3 } from "@/app/calc/one-house-exemption/steps/Step3";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+
+const OUT = "evidence/probes/find-A7/find-A7-06.out.txt";
+const log = (...a: unknown[]) => fs.appendFileSync(OUT, a.map(String).join(" ") + "\n");
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const ASAN = "4420010100"; // 가액기준(충남 아산 동 지역)
+
+function baseForm(): OneHouseJudgmentFormData {
+  return {
+    ...createInitialOneHouseJudgmentForm(),
+    isOneHousehold: true,
+    transferDate: "2021-06-01",
+    contractTotalPrice: "500000000",
+    assets: [
+      {
+        ...makeDefaultAsset(1),
+        assetKind: "housing",
+        acquisitionDate: "2015-01-01",
+        addressRoad: "충남 아산시 어딘가로 1",
+        addressJibun: "충청남도 아산시 온천동 1",
+        regionCode: ASAN,
+      },
+    ],
+  } as unknown as OneHouseJudgmentFormData;
+}
+
+describe("find-A7-06", () => {
+  it("동·호 선택 → Step3 patch → M1 조회 URL", async () => {
+    fs.writeFileSync(OUT, "");
+    const patches: Partial<OneHouseJudgmentFormData>[] = [];
+    const f = baseForm();
+    const { rerender } = render(<Step3 form={f} onChange={(p) => patches.push(p)} menu="surcharge" />);
+    fireEvent.click(screen.getByTestId("stub-pick-unit"));
+    const patch = patches.at(-1)!;
+    const a0 = (patch.assets?.[0] ?? {}) as Record<string, unknown>;
+    log(`Step3 patch keys after 동·호 선택: ${JSON.stringify(Object.keys(a0).filter((k) => k.startsWith("address") || k === "regionCode"))}`);
+    log(`addressDetail=${a0.addressDetail} addressDong=${JSON.stringify(a0.addressDong)} addressHo=${JSON.stringify(a0.addressHo)}`);
+    const next = { ...f, ...patch } as OneHouseJudgmentFormData;
+
+    const urls: string[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (url: string) => {
+        urls.push(String(url));
+        return { ok: true, json: async () => ({ price: 250000000, year: "2021", priceType: "apart_housing_price", announcedDate: "2021-04-29" }) } as Response;
+      }),
+    );
+    rerender(<Step3 form={next} onChange={() => {}} menu="surcharge" />);
+    fireEvent.click(screen.getByTestId("surcharge-selling-std-price-lookup-btn"));
+    await waitFor(() => {
+      if (urls.length === 0) throw new Error("no fetch");
+    });
+    for (const u of urls) {
+      const q = new URL(u, "http://x").searchParams;
+      log(`M1 조회 URL: ${u} → dong=${q.get("dong")} ho=${q.get("ho")}`);
+    }
+  });
+});

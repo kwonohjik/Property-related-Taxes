@@ -1,0 +1,56 @@
+import { describe, it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { rowConclusionLabel } from "@/components/calc/results/surcharge/surcharge-labels";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100", SEOCHO = "1165010100";
+function form(td: string, sellAcq: string, scAcq: string): OneHouseJudgmentFormData {
+  const c = {
+    id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: td, contractTotalPrice: "500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: sellAcq, regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: [{ id: "sc", regionCode: SEOCHO, officialPrice: "500000000", acquisitionDate: scAcq }],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+    body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+describe("vB-C15", () => {
+  for (const [name, td, sellAcq, scAcq] of [
+    ["A1 양도 주택 위기 취득", "2021-06-01", "2010-06-01", "2015-01-01"],
+    ["A2 명부 행 위기 취득", "2021-06-01", "2015-01-01", "2010-06-01"],
+    ["A3 위기 취득 + 한시 유예 창", "2023-06-01", "2010-06-01", "2015-01-01"],
+  ] as const) {
+    it(name, async () => {
+      const r = await judge(form(td, sellAcq, scAcq));
+      const d = r.json.data;
+      const h = d.headline?.result;
+      const out = {
+        name, status: r.status,
+        headline: h && { surchargeType: h.surchargeType, surchargeApplicable: h.surchargeApplicable, isSurchargeSuspended: h.isSurchargeSuspended, rateSurchargeStatutoryExcluded: h.rateSurchargeStatutoryExcluded },
+        conclusionLabel: h && rowConclusionLabel(h),
+        decisionStage: d.headline?.decisionStage,
+        narrative: d.headline?.narrative.steps.map((s: { id: string; verdict: string; sentences: string[] }) => ({ id: s.id, verdict: s.verdict, sentences: s.sentences })).filter((s: { id: string }) => s.id === "suspension" || s.id === "conclusion"),
+        rateImpact: d.rateImpact,
+        rows: d.rows?.houses.map((row: { houseId: string; basis: string; result: Record<string, unknown> }) => ({
+          id: row.houseId, basis: row.basis,
+          surchargeType: row.result.surchargeType, surchargeApplicable: row.result.surchargeApplicable, rateSurchargeStatutoryExcluded: row.result.rateSurchargeStatutoryExcluded, isSurchargeSuspended: row.result.isSurchargeSuspended,
+          ifSoldLabel: rowConclusionLabel(row.result as never),
+        })),
+      };
+      require("node:fs").appendFileSync(process.env.PROBE_OUT!, "OBS " + JSON.stringify(out, null, 1) + "\n");
+    });
+  }
+});

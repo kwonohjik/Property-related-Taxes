@@ -1,0 +1,89 @@
+/** probe vA-C63-01 — 민감도 S1·S2·S3 실측(엔진 · route 경로) */
+import { describe, it, expect } from "vitest";
+import { NextRequest } from "next/server";
+import { judgeSurchargeRows } from "@/lib/tax-engine/multi-house-surcharge-narrative";
+import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
+import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
+import { transitionExemptionMonths } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
+import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { validateAllSteps } from "@/lib/calc/one-house-exemption-validate";
+
+const TD = new Date("2026-09-18");
+const rates = parseRatesFromMap(loadFallbackTransferRates(TD));
+const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
+  id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
+  isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
+});
+const GANGNAM = "1168010100", SEOCHO = "1165010100", GURI = "4131010100";
+function input(houses: object[], over: Partial<TransferTaxInput> = {}): TransferTaxInput {
+  return baseTransferInput({
+    transferDate: TD, acquisitionDate: new Date("2015-01-01"), isOneHousehold: true, isRegulatedArea: true,
+    householdHousingCount: houses.length, residencePeriodMonths: 0,
+    houses: houses as TransferTaxInput["houses"], sellingHouseId: "selling", ...over,
+  } as Partial<TransferTaxInput>);
+}
+const headlineOf = (i: TransferTaxInput) =>
+  runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!;
+const rowsOf = (hs: object[]) => { const i = input(hs); return judgeSurchargeRows(i, rates, headlineOf(i)); };
+const dump = (label: string, rows: ReturnType<typeof judgeSurchargeRows>) => {
+  for (const r of rows) console.log(`[${label}] row=${r.houseId} basis=${r.basis} stage=${r.stage} type=${r.result.surchargeType} sens=${JSON.stringify(r.sensitivity.map((s) => s.id))}`);
+  for (const r of rows) for (const s of r.sensitivity) console.log(`[${label}]   ${r.houseId} ${s.id}: ${s.message}`);
+};
+
+describe("vA-C63-01 엔진", () => {
+  it("(a) transitionExemptionMonths", () => {
+    console.log(`[a] months GANGNAM=${transitionExemptionMonths(GANGNAM)} SEOCHO=${transitionExemptionMonths(SEOCHO)} GURI=${transitionExemptionMonths(GURI)}`);
+  });
+  it("(b) 2주택 강남(양도)+서초", () => dump("b", rowsOf([house("selling", GANGNAM), house("h2", SEOCHO)])));
+  it("(c) 2주택 강남(양도)+구리", () => dump("c", rowsOf([house("selling", GANGNAM), house("h2", GURI)])));
+  it("(d) 3주택 강남(양도)+서초+구리", () => dump("d", rowsOf([house("selling", GANGNAM), house("h2", SEOCHO), house("h3", GURI)])));
+});
+
+// route 경로(화면 폼 → ④ → ⑫ → ⑭)
+type Row = { id?: string; regionCode: string; officialPrice: string; acquisitionDate?: string; region?: string };
+function form(selling: { regionCode: string; price: string }, houses: Row[]): OneHouseJudgmentFormData {
+  const c = {
+    id: "mh", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: "2026-09-18", contractTotalPrice: "500000000", isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: selling.regionCode, standardPriceAtTransfer: selling.price },
+      houses: houses.map((h) => ({ acquisitionDate: "2015-01-01", ...h })),
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await surchargePOST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+    method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+    body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+  }));
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const j = (await res.json()) as any;
+  console.log(`status=${res.status} ${res.status !== 200 ? JSON.stringify(j.error) : ""}`);
+  return j.data;
+}
+describe("vA-C63-01 route", () => {
+  for (const [label, rows] of [
+    ["r1 강남+서초", [{ id: "h2", regionCode: SEOCHO, officialPrice: "500000000" }]],
+    ["r2 강남+구리", [{ id: "h2", regionCode: GURI, officialPrice: "500000000" }]],
+  ] as const) {
+    it(label, async () => {
+      const f = form({ regionCode: GANGNAM, price: "500000000" }, rows as unknown as Row[]);
+      const v = validateAllSteps(f as never);
+      console.log(`[${label}] validate=${JSON.stringify(v).slice(0, 300)}`);
+      const d = await judge(f);
+      console.log(`[${label}] headline=${d.headline?.result?.surchargeType} stage=${d.headline?.decisionStage}`);
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      for (const r of d.rows.houses as any[]) console.log(`[${label}] row=${r.houseId} basis=${r.basis} type=${r.result.surchargeType} sens=${JSON.stringify(r.sensitivity.map((s: { id: string }) => s.id))}`);
+      expect(d).toBeTruthy();
+    });
+  }
+});

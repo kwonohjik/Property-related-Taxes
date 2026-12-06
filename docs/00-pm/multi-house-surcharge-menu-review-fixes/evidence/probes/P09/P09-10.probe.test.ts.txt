@@ -1,0 +1,50 @@
+// P09-10: MS-26 고가주택(12억 초과)·지분 — 계산기 route 대조 vs 지분 안분 모사
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+import { buildJudgmentEngineInput, loadJudgmentRateMap } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { runSurchargeSimulation } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-simulation";
+import { applyRatio } from "@/lib/tax-engine/tax-utils";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { runCalc } from "../calc/_one-house-pr3a-calc-route";
+import { appendFileSync, writeFileSync } from "node:fs";
+const OUT = "evidence/probes/P09/P09-10.obs.jsonl";
+writeFileSync(OUT, "");
+beforeEach(() => { vi.mocked(preloadTaxRates).mockResolvedValue(new Map()); });
+const G = "1168010100";
+function form(others: number, td: string, price: string, asset: Record<string, unknown>) {
+  return buildCaseForm({ id: "s", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: { transferDate: td, contractTotalPrice: price, isOneHousehold: true,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: G, standardPriceAtTransfer: "500000000", ...asset },
+      houses: Array.from({ length: others }, (_, i) => ({ id: `h${i + 1}`, regionCode: G, officialPrice: "500000000", acquisitionDate: "2015-01-01" })) } } as unknown as RulingCase);
+}
+const S50 = { ownershipRemainderThirdParty: "yes", ownershipNumerator: "50", ownershipDenominator: "100" };
+describe("P09-10", () => {
+  for (const [label, others, td, price, acq] of [
+    ["H1-1house-2000M-2023", 0, "2023-06-01", "2000000000", 500_000_000],
+    ["H2-3house-2000M-2021", 2, "2021-06-01", "2000000000", 500_000_000],
+    ["H3-3house-1000M-2023-suspended", 2, "2023-06-01", "1000000000", 500_000_000],
+  ] as const) {
+    it(label, async () => {
+      const f = form(others, td, price, S50);
+      const patch = toTransferFormPatch(f, undefined, undefined, "surcharge");
+      const tf = { ...createDefaultTransferFormData(), ...patch } as ReturnType<typeof createDefaultTransferFormData>;
+      tf.assets = tf.assets.map((a, i) => (i === 0 ? { ...a, fixedAcquisitionPrice: String(acq), directExpenses: "10000000" } : a));
+      const c = await runCalc(tf);
+      const parsed = propertySchema.parse(buildMultiHouseSurchargeApiBody(f).property);
+      const { engineInput, transferDate } = buildJudgmentEngineInput(parsed);
+      const rateMap = await loadJudgmentRateMap(transferDate, "probe");
+      const whole = engineInput.transferPrice;
+      const out = runSurchargeSimulation({ ...engineInput, transferPrice: applyRatio(whole, 0.5), totalPropertyTransferPrice: whole, ownershipRatio: 0.5 }, rateMap, { acquisitionPrice: applyRatio(acq, 0.5), expenses: 5_000_000 });
+      const whole0 = runSurchargeSimulation(engineInput, rateMap, { acquisitionPrice: acq, expenses: 10_000_000 });
+      appendFileSync(OUT, JSON.stringify({ label, calcTotal: c.totalTax, calcExempt: c.r?.isExempt, simAfterA: out.status === "computed" ? out.withSurcharge.totalTax : out, simAfterB: out.status === "computed" ? out.withoutSurcharge.totalTax : null, simNowA: whole0.status === "computed" ? whole0.withSurcharge.totalTax : null }) + "\n");
+    });
+  }
+});

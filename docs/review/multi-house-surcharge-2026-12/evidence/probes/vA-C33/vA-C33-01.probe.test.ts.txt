@@ -1,0 +1,72 @@
+/**
+ * probe vA-C33-01 — 한시 유예 나·다목 경로: 메뉴 ⑧ → ④ → route → headline/rateImpact/narrative 실측.
+ */
+import { describe, it } from "vitest";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { makeHouse } from "../calc/one-house-rulings/harness";
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function form(over: Partial<OneHouseJudgmentFormData> = {}): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return {
+    ...f,
+    isOneHousehold: true,
+    transferDate: "2026-08-01",
+    contractTotalPrice: "500000000",
+    assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000", residencePeriods: [], rentalHousingException: { ...f.assets[0].rentalHousingException, phrp154_10Answer: "no" } }],
+    houses: [makeHouse("sc", { acquisitionDate: "2010-01-01", regionCode: SEOCHO, officialPrice: "500000000" })],
+    ...over,
+  } as OneHouseJudgmentFormData;
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json.data;
+  const susp = d?.headline?.narrative?.steps?.find((s: { id: string }) => s.id === "suspension");
+  return {
+    status: res.status,
+    error: json.error,
+    bodyGrace: body.property.gracePeriod,
+    errors8: validateAllSurchargeSteps(f).filter((e) => e.severity === "error").map((e) => `${e.field}:${e.message}`),
+    stage: d?.headline?.decisionStage,
+    surchargeType: d?.headline?.result?.surchargeType,
+    effectiveHouseCount: d?.headline?.result?.effectiveHouseCount,
+    basisEngine: d?.headline?.result?.surchargeSuspensionBasis,
+    deadlineEngine: d?.headline?.result?.surchargeSuspensionDeadline,
+    rateImpactSuspension: d?.rateImpact?.suspension,
+    addonRate: d?.rateImpact?.addonRate,
+    narrSuspension: susp ? { verdict: susp.verdict, basis: susp.basis, sentences: susp.sentences, decisive: susp.decisive } : null,
+    narrStage: d?.headline?.narrative?.stage,
+  };
+}
+
+const DA = { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true };
+const NA = { contractDate: "2026-04-10", isLandPermitTarget: true, permitApplicationDate: "2026-04-01", permitGranted: true, depositReceiptConfirmed: true };
+
+describe("vA-C33-01", () => {
+  it("(a) 다목 · (a-pair) gracePeriod 없음 · (b) 나목 · (c) 다목 계약금 미확인", async () => {
+    const out = {
+      a_da: await judge(form({ gracePeriod: DA })),
+      a_pair_none: await judge(form()),
+      b_na: await judge(form({ gracePeriod: NA })),
+      c_da_noDeposit: await judge(form({ gracePeriod: { ...DA, depositReceiptConfirmed: false } })),
+    };
+    (await import("node:fs")).writeFileSync("evidence/probes/vA-C33/vA-C33-01.observed.json", JSON.stringify(out, null, 2));
+  });
+});

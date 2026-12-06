@@ -1,0 +1,15 @@
+ .../calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts   | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+diff --git a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+index 2b7478c68..3b202da56 100644
+--- a/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
++++ b/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload.ts
+@@ -139,7 +139,7 @@ function rateImpactOf(
+           // 엔진은 나·다목 입력(`gracePeriod`)이 있을 때만 목을 싣는다 — 없으면 양도일 창(가목) 판정이다
+           //   (`determineSurchargeExclusion` → `isSurchargeSuspended`, 창 상한 = 가목 2026.5.9.).
+           basis: headline.surchargeSuspensionBasis ?? "a",
+-          ...(headline.surchargeSuspensionDeadline ? { deadline: ymd(headline.surchargeSuspensionDeadline) } : {}),
++          ...({}),
+         }
+       : null,
+     rateSurchargeStatutoryExcluded: headline.rateSurchargeStatutoryExcluded === true,

@@ -1,0 +1,88 @@
+/**
+ * probe vB-C65-02 — 화면 도달성: 중과 메뉴에서 주택 양도(강남·조정)로 「양도일 현재 배우자 보유」 질문이 열리는지,
+ * 그 응답을 남긴 채 ② 양도 대상을 조합원입주권으로 바꾸면(Step3 토글 patch = { assetKind, redevSubject }) 행마다 주택 수가 갈리는지.
+ */
+import { it, expect } from "vitest";
+import { appendFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { spouseHoldingQuestionApplies, spouseHoldingRowRole } from "@/lib/calc/spouse-holding-scope";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/vB-C65/vB-C65-02.out.txt";
+const GANGNAM = "1168010100";
+
+function housingForm(): OneHouseJudgmentFormData {
+  const c = {
+    id: "c65b",
+    form: {
+      transferDate: "2021-06-01",
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      marriageDate: "2019-01-01",
+      regionCode: GANGNAM,
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: [
+        { id: "gnm", acquisitionDate: "2015-01-01", regionCode: GANGNAM, officialPrice: "500000000", mergeOrigin: "seller_side" },
+        { id: "sc1", acquisitionDate: "2015-01-01", regionCode: "1165010100", officialPrice: "500000000", mergeOrigin: "counterpart_side" },
+        { id: "sc2", acquisitionDate: "2015-01-01", regionCode: "1165010100", officialPrice: "500000000", mergeOrigin: "counterpart_side" },
+      ],
+    },
+  } as unknown as RulingCase;
+  return { ...buildCaseForm(c), surchargeSellingRightValue: "" };
+}
+
+async function judge(f: OneHouseJudgmentFormData) {
+  const res = await POST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(buildMultiHouseSurchargeApiBody(f)),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  return { status: res.status, json: (await res.json()) as any };
+}
+
+const log = (label: string, o: unknown) => appendFileSync(OUT, `\n### ${label}\n${JSON.stringify(o, null, 1)}\n`);
+
+it("probe", async () => {
+  const h = housingForm();
+  const view = withDerivedHouseCount(h);
+  log("1 housing sale — question gate", {
+    questionApplies: spouseHoldingQuestionApplies(view as never),
+    roles: h.houses.map((x) => [x.id, spouseHoldingRowRole(x as never, h as never)]),
+  });
+  // 사용자가 배우자 쪽 두 행에 「예」
+  const answered: OneHouseJudgmentFormData = {
+    ...h,
+    houses: h.houses.map((x) => (x.id === "gnm" ? x : { ...x, spouseHeldAtTransfer: "yes" })),
+  };
+  const r1 = await judge(answered);
+  log("2 housing sale answered — response", {
+    status: r1.status,
+    errors: Object.entries(validateAllSurchargeSteps(answered)).filter(([, v]) => v),
+    headlineCount: r1.json.data?.headline?.result?.effectiveHouseCount,
+    rightSaleHouseCount: r1.json.data?.rightSaleHouseCount,
+  });
+  // ② 양도 대상 토글 → 조합원입주권 (Step3.tsx:205-208 patch)
+  const switched: OneHouseJudgmentFormData = {
+    ...answered,
+    assets: [{ ...answered.assets[0], assetKind: "right_to_move_in", redevSubject: "right" } as never],
+  };
+  const r2 = await judge(switched);
+  log("3 switched to right sale — response", {
+    status: r2.status,
+    questionAppliesAfter: spouseHoldingQuestionApplies(withDerivedHouseCount(switched) as never),
+    errors: Object.entries(validateAllSurchargeSteps(switched)).filter(([, v]) => v),
+    rowsSpouseAnswers: switched.houses.map((x) => [x.id, x.spouseHeldAtTransfer]),
+    scope: r2.json.data?.scope,
+    rightSaleHouseCount: r2.json.data?.rightSaleHouseCount,
+    rows: r2.json.data?.rows?.houses?.map((x: { houseId: string; result: { effectiveHouseCount: number; surchargeType: string } }) => [x.houseId, x.result.effectiveHouseCount, x.result.surchargeType]),
+  });
+  expect(r2.status).toBe(200);
+});

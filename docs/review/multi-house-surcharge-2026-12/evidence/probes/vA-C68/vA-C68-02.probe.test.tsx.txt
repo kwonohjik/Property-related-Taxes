@@ -1,0 +1,161 @@
+/**
+ * vA-C68 뮤테이션 하네스 — 소스를 고치지 않고 vi.mock으로 뮤턴트를 주입한 뒤 기존 테스트 파일을 그대로 import해 실행한다.
+ * MUT 환경변수: NONE | M15 | K15 | M18 | K18 | M19 | K19
+ *  M15: 세율 줄 한시 유예 분기 → "기본세율"            (발견 주장 뮤턴트)
+ *  K15: 세율 줄 가산 분기 문구 변경                      (킬 대조군 — RV-7이 잡아야 함)
+ *  M18: 중과 메뉴 HomeButton의 onBeforeNavigate 제거      (발견 주장 뮤턴트)
+ *  K18: HomeButton 렌더 시 throw                          (대조군 — mock 적용 확인)
+ *  M19: StepSimulation의 result.scope 안내 제거(scope를 supported로 덮어 전달 — 컴포넌트는 result를 scope·simulation에만 씀)
+ *  K19: StepSimulation이 아무것도 그리지 않음             (대조군)
+ */
+import { vi } from "vitest";
+import * as React from "react";
+
+const MUT = process.env.MUT ?? "NONE";
+
+vi.mock("@/components/calc/results/surcharge/SurchargeRateImpactCard", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("@/components/calc/results/surcharge/SurchargeRateImpactCard")>();
+  const m = process.env.MUT;
+  if (m !== "M15" && m !== "K15") return orig;
+  const { SURCHARGE_TYPE_LABEL } = await vi.importActual<typeof import("@/components/calc/results/surcharge/surcharge-labels")>(
+    "@/components/calc/results/surcharge/surcharge-labels",
+  );
+  type R = import("@/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload").SurchargeRateImpact;
+  function rateLine(r: R): string {
+    if (r.isRateSurchargeApplied && r.addonRate !== null) return m === "K15" ? `기본세율 ＋ ${(r.addonRate * 100).toFixed(0)}%p` : `기본세율 + ${(r.addonRate * 100).toFixed(0)}%p`;
+    if (r.rateSurchargeStatutoryExcluded) return "기본세율 — 2009.3.16.~2012.12.31. 취득 주택이라 세율을 더하지 않습니다";
+    if (r.suspension) return m === "M15" ? "기본세율" : "기본세율 — 한시 유예";
+    return "기본세율";
+  }
+  function suspensionLine(s: NonNullable<R["suspension"]>): string {
+    if (s.basis === "a") return "가목 — 2022.5.10.~2026.5.9. 양도 · 보유 2년 이상";
+    const mok = s.basis === "na" ? "나목" : "다목";
+    return `${mok} — ${s.deadline ? `${s.deadline}까지 양도` : "양도 기한 확인 필요"}`;
+  }
+  function SurchargeRateImpactCard({ rateImpact, incentiveHouseDeclared = false }: { rateImpact: R; incentiveHouseDeclared?: boolean }) {
+    return (
+      <dl data-testid="surcharge-rate-impact" className="grid grid-cols-1 gap-x-4 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+        <dt className="text-muted-foreground">중과 유형</dt>
+        <dd data-testid="surcharge-rate-type">{SURCHARGE_TYPE_LABEL[rateImpact.surchargeType]}</dd>
+        <dt className="text-muted-foreground">세율</dt>
+        <dd data-testid="surcharge-rate-line">{rateLine(rateImpact)}</dd>
+        <dt className="text-muted-foreground">장기보유특별공제</dt>
+        <dd data-testid="surcharge-rate-lthd">
+          {rateImpact.lthdExcluded ? "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)" : "일반 요건대로 적용합니다"}
+        </dd>
+        {incentiveHouseDeclared && (
+          <>
+            <dt className="text-muted-foreground">조특법 특례</dt>
+            <dd data-testid="surcharge-rate-incentive-note">
+              이 판정은 다주택 중과 배제만 봅니다 — 조세특례제한법 특례세율(§98①1호 20%)·감면(§98의3 등 양도소득금액 차감)을 받는지는 양도소득세 계산기에서 감면을 입력해 확인하세요.
+            </dd>
+          </>
+        )}
+        {rateImpact.suspension && (
+          <>
+            <dt className="text-muted-foreground">한시 유예 근거</dt>
+            <dd data-testid="surcharge-rate-suspension">{suspensionLine(rateImpact.suspension)}</dd>
+          </>
+        )}
+      </dl>
+    );
+  }
+  return { ...orig, SurchargeRateImpactCard };
+});
+
+vi.mock("@/components/calc/shared/HomeButton", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("@/components/calc/shared/HomeButton")>();
+  const m = process.env.MUT;
+  if (m !== "M18" && m !== "K18") return orig;
+  const Orig = orig.HomeButton;
+  function HomeButton(props: React.ComponentProps<typeof Orig>) {
+    if (m === "K18") throw new Error("K18 control: HomeButton rendered");
+    const isSurchargeMenu = (props.confirmMessage ?? "").includes("다주택 중과 판정은 입력을 함께 씁니다");
+    return <Orig {...props} onBeforeNavigate={isSurchargeMenu ? undefined : props.onBeforeNavigate} />;
+  }
+  return { ...orig, HomeButton };
+});
+
+vi.mock("@/app/calc/multi-house-surcharge/steps/StepSimulation", async (importOriginal) => {
+  const orig = await importOriginal<typeof import("@/app/calc/multi-house-surcharge/steps/StepSimulation")>();
+  const m = process.env.MUT;
+  if (m !== "M19" && m !== "K19") return orig;
+  const Orig = orig.StepSimulation;
+  function StepSimulation(props: React.ComponentProps<typeof Orig>) {
+    if (m === "K19") return null;
+    const r = props.result;
+    return <Orig {...props} result={r ? ({ ...r, scope: { supported: true } } as typeof r) : r} />;
+  }
+  return { ...orig, StepSimulation };
+});
+
+console.log(`[vA-C68] MUT=${MUT}`);
+import { describe, it, expect, afterEach } from "vitest";
+import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
+import { NextRequest } from "next/server";
+import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import Calc from "@/app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { useOneHouseJudgmentStore, createInitialSurchargeSlot } from "@/lib/stores/one-house-judgment-store";
+import { useProfessionalStore } from "@/lib/stores/professional-store";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { answeredNo } from "../calc/_helpers/phrp-154-10-answer";
+
+const push = vi.fn();
+vi.mock("next/navigation", () => ({
+  useRouter: () => ({ push, replace: vi.fn() }),
+  useSearchParams: () => new URLSearchParams(),
+}));
+vi.mock("@/components/ui/address-search", () => ({ AddressSearch: () => null }));
+
+const bodies: unknown[] = [];
+function stubFetch() {
+  vi.stubGlobal("fetch", vi.fn(async (_u: string, init?: RequestInit) => {
+    bodies.push(JSON.parse(String(init?.body)));
+    return POST(new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST", headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" }, body: String(init?.body),
+    }));
+  }));
+}
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); useOneHouseJudgmentStore.getState().reset(); useProfessionalStore.setState({ activeClientId: null }); bodies.length = 0; });
+const GANGNAM = "1168010100";
+const HOUSE = { id: "h1", region: "capital", regionCode: GANGNAM, acquisitionDate: "2010-01-01", officialPrice: "500000000", isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, acquisitionOrigin: "general" };
+function form0(transferDate: string): OneHouseJudgmentFormData {
+  const f = createInitialOneHouseJudgmentForm();
+  return { ...f, isOneHousehold: true, transferDate, contractTotalPrice: "1000000000",
+    assets: [{ ...f.assets[0], rentalHousingException: answeredNo(f.assets[0].rentalHousingException), residenceInputMode: "direct", residencePeriods: [], assetKind: "housing", acquisitionDate: "2015-03-10", regionCode: GANGNAM }],
+    houses: [HOUSE as never] } as OneHouseJudgmentFormData;
+}
+const flush = () => act(async () => { for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0)); });
+const store = () => useOneHouseJudgmentStore.getState();
+
+describe(`vA-C68-02 뮤턴트 하 화면 관측 MUT=${process.env.MUT}`, () => {
+  it("M19 관측 — 2018-03-31 결과 → ⑤ → 세액 비교하기", async () => {
+    stubFetch();
+    useOneHouseJudgmentStore.setState({ formData: form0("2018-03-31"), surcharge: { ...createInitialSurchargeSlot(), currentStep: 3, simulationInput: { acquisitionPrice: "500000000", expenses: "" } } });
+    render(<Calc />);
+    await flush();
+    console.log("O19 scope", JSON.stringify(store().surcharge.result?.scope));
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-to-simulation")); });
+    console.log("O19 step", store().surcharge.currentStep, "unsupported:", screen.queryByTestId("surcharge-simulation-unsupported")?.textContent ?? null, "| CTA:", screen.queryByTestId("surcharge-simulate-cta") !== null);
+    const cta = screen.queryByTestId("surcharge-simulate-cta");
+    if (cta) {
+      act(() => { fireEvent.click(cta); });
+      await flush();
+      const r = store().surcharge.result;
+      console.log("O19 after CTA: lastBody.simulation=", JSON.stringify((bodies.at(-1) as { simulation?: unknown })?.simulation), "| scope=", JSON.stringify(r?.scope), "| simulation=", JSON.stringify(r?.simulation ?? null), "| error=", store().surcharge.error);
+      console.log("O19 rendered: server-unsupported=", screen.queryByTestId("surcharge-simulation-server-unsupported") !== null, "| sim card=", screen.queryByTestId("surcharge-simulation") !== null, "| sim-a-total=", screen.queryByTestId("surcharge-sim-a-total") !== null);
+    }
+    expect(true).toBe(true);
+  });
+  it("M18 관측 — 2021 결과 → 홈 → 확인", async () => {
+    stubFetch();
+    useOneHouseJudgmentStore.setState({ formData: form0("2021-06-01"), surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 } });
+    render(<Calc />);
+    await flush();
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "홈으로 이동" })); });
+    act(() => { fireEvent.click(screen.getByTestId("confirm-dialog-confirm")); });
+    console.log("O18 after home: hasResult=", store().surcharge.result !== null, "step=", store().surcharge.currentStep, "push=", JSON.stringify(push.mock.calls));
+    expect(true).toBe(true);
+  });
+});

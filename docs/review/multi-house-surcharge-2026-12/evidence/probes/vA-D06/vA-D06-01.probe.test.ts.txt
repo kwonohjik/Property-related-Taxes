@@ -1,0 +1,117 @@
+/**
+ * probe vA-D06-01 — §155⑳ A 성립 + 다주택 중과 결론(2021.2.17. 전 양도)에서 장특 배제 여부.
+ * 판정 메뉴 ⑧→④→route(+simulation) · 계산기 형제 경로(handoff→④→route).
+ * 반사실(장특 0)은 vA-D06-02에서 잰다.
+ */
+import { describe, it, vi, beforeEach } from "vitest";
+vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
+  return { ...actual, preloadTaxRates: vi.fn() };
+});
+import fs from "node:fs";
+import { NextRequest } from "next/server";
+import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { toSurchargeSimulationPayload, surchargeSimulationUnsupportedReason } from "@/lib/calc/surcharge-simulation-input";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm } from "../calc/one-house-rulings/harness";
+import { withToday, mkCase, handoff, runCalc } from "../calc/one-house-pr6b/_helpers";
+
+const OUT =
+  "evidence/probes/vA-D06/vA-D06-01.observed.txt";
+const log = (label: string, o: unknown) =>
+  fs.appendFileSync(OUT, `### ${label}\n${typeof o === "string" ? o : JSON.stringify(o, null, 1)}\n`);
+
+beforeEach(() => {
+  vi.mocked(preloadTaxRates).mockImplementation(
+    async (_t, date) => loadFallbackTransferRates(date as Date) as Awaited<ReturnType<typeof preloadTaxRates>>,
+  );
+});
+
+const unit = (id: string, regionCode: string, months: string) => ({
+  unitId: id, businessRegistrationDate: "2019-03-01", rentalRegistrationDate: "2019-03-01", rentalRegisteredDate: "2019-03-01",
+  rentalCategory: "long_general", rentalAcquisitionType: "purchase", isApartment: false, region: "seoul-metro", regionCode,
+  standardPriceAtRentalStart: "250000000", acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: false,
+  rentalMonths: months, requirementsConfirmed: true, isExcluded918Rule: true, hasContractDepositProof: false,
+});
+const roster = (id: string, regionCode: string) => ({
+  id, region: "capital", regionCode, officialPrice: "300000000", acquisitionDate: "2019-02-01", acquisitionOrigin: "general", isLongTermRental: true,
+});
+
+type Sc = { label: string; td: string; price: string; acq: string; resMonths: string; units: number; simAcq: string };
+const SCS: Sc[] = [
+  // S1 — 3주택(거주주택 + 임대 2) · 2019-10-01 양도 · 20억
+  { label: "S1-3house-2019-10-01", td: "2019-10-01", price: "2000000000", acq: "2012-05-01", resMonths: "84", units: 2, simAcq: "600000000" },
+  // S2 — 2주택(거주주택 + 임대 1) · 2020-08-03 양도 · 15억
+  { label: "S2-2house-2020-08-03", td: "2020-08-03", price: "1500000000", acq: "2015-01-01", resMonths: "60", units: 1, simAcq: "500000000" },
+  // S3 — S1과 같은 사실 · 2021-06-01 양도(13호 시행 뒤 대조)
+  { label: "S3-3house-2021-06-01", td: "2021-06-01", price: "2000000000", acq: "2012-05-01", resMonths: "84", units: 2, simAcq: "600000000" },
+];
+
+describe("vA-D06-01", () => {
+  for (const s of SCS) {
+    it(s.label, async () => {
+      const months = s.td === "2019-10-01" ? "7" : s.td === "2020-08-03" ? "17" : "27";
+      const codes = ["1165010100", "1171010100"].slice(0, s.units);
+      const c = mkCase("2026-12-06", {
+        isOneHousehold: true, transferDate: s.td, contractTotalPrice: s.price,
+        asset: {
+          assetKind: "housing", acquisitionDate: s.acq, regionCode: "1168010100", standardPriceAtTransfer: "1200000000",
+          residenceInputMode: "direct", residencePeriodMonthsAsset: s.resMonths,
+          rentalHousingException: {
+            applyException: true, scenario: "A",
+            rentalUnits: codes.map((code, i) => unit(`u${i + 1}`, code, months)),
+          },
+        },
+        houses: codes.map((code, i) => roster(`r${i + 1}`, code)),
+      });
+      await withToday(c.today, async () => {
+        const f = buildCaseForm(c);
+        const ve = validateAllSurchargeSteps(f).map((e) => `${e.severity}:${e.field}:${e.message.slice(0, 60)}`);
+        const simUnsupported = surchargeSimulationUnsupportedReason(f);
+        const body = { ...buildMultiHouseSurchargeApiBody(f), simulation: toSurchargeSimulationPayload({ acquisitionPrice: s.simAcq, expenses: "" } as never) };
+        const res = await surchargePOST(
+          new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+            method: "POST",
+            headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+            body: JSON.stringify(body),
+          }),
+        );
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const j = (await res.json()) as any;
+        const d = j.data;
+        log(`MENU ${s.label}`, {
+          status: res.status, err: j.error, ve, simUnsupported,
+          primaryAcqCause: f.assets?.[0]?.acquisitionCause,
+          rentalPassed: d?.exemption?.rentalHousingException?.passed,
+          rentalScenario: d?.exemption?.rentalHousingException?.scenario,
+          exempt: [d?.exemption?.judgment?.isExempt, d?.exemption?.judgment?.isPartialExempt],
+          headline: [d?.headline?.result?.effectiveHouseCount, d?.headline?.result?.surchargeType, d?.headline?.decisionStage],
+          headlineExcl: d?.headline?.result?.exclusionReasons,
+          headlineApp: d?.headline?.application,
+          rateImpact: d?.rateImpact,
+          simulation: d?.simulation,
+          notices: d?.notices,
+        });
+
+        // 계산기 형제 경로 — 판정 폼을 계산기로 넘긴 뒤(④→⑫⑭) 같은 취득가액으로 계산
+        const tf = handoff(f);
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const assets = (tf as any).assets?.map((a: any, i: number) => (i === 0 ? { ...a, acquisitionPrice: s.simAcq, fixedAcquisitionPrice: s.simAcq } : a));
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        const r = await runCalc({ ...(tf as any), assets });
+        const rr = r.result;
+        log(`CALC ${s.label}`, {
+          status: r.status, issues: r.issues.slice(0, 8),
+          scenarioId: rr?.rentalHousingExceptionDetail?.scenarioId,
+          transferGain: rr?.transferGain, lthd: rr?.longTermHoldingDeduction, lthdRate: rr?.longTermHoldingRate,
+          taxBase: rr?.taxBase, appliedRate: rr?.appliedRate, surchargeRate: rr?.surchargeRate, surchargeType: rr?.surchargeType,
+          calculatedTax: rr?.calculatedTax, totalTax: rr?.totalTax,
+          lthdSteps: (rr?.steps ?? []).filter((x: { label: string }) => /장기보유|중과/.test(x.label)).map((x: { label: string; formula: string; amount: number }) => `${x.label} | ${String(x.formula).slice(0, 140)} | ${x.amount}`),
+        });
+      });
+    });
+  }
+});

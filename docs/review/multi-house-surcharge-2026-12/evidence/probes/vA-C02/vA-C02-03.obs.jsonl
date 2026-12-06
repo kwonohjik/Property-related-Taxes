@@ -1,0 +1,3 @@
+{"label":"nonres-10eok-asis","nonResKey":true,"status":"computed","A":{"isExempt":true,"lthd":0,"lthdRate":0,"base":0,"total":0}}
+{"label":"ref-10eok-noOneHousehold","status":"computed","A":{"isExempt":false,"lthd":107800000,"lthdRate":0.22,"base":379700000,"total":138534000}}
+{"label":"ref-20eok-noOneHousehold","status":"computed","A":{"isExempt":false,"lthd":327800000,"lthdRate":0.22,"base":1159700000,"total":501517500}}

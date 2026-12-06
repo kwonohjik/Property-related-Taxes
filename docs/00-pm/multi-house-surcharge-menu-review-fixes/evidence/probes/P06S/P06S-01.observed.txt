@@ -1,0 +1,5 @@
+P06S-01 @ 2026-12-06T10:52:47.992Z · HEAD 3a1b20888 · mock 세율 · 양도일 2026-07-01 · 다목(계약 2026-04-01·증빙)
+[현재 술어] 주택 먼저 · 2주택 :: ⑤(view) gate=true · ④⑧(raw) gate=true · body.gracePeriod=true · ⑧ grace issues=[] · status=200 · totalTax=154286000 · props=[{"id":"primary","rateClause":"104-1-1","lthd":102000000},{"id":"l1","rateClause":"104-1-1","lthd":30000000}]
+[현재 술어] 토지 먼저 · 2주택 :: ⑤(view) gate=true · ④⑧(raw) gate=false · body.gracePeriod=false · ⑧ grace issues=[] · status=200 · totalTax=269907000 · props=[{"id":"primary","rateClause":"104-1-1","lthd":30000000},{"id":"h1","rateClause":"104-7-1","lthd":0}]
+[계획 술어] 주택 먼저 · 1+분양권 :: ⑤(view) gate=true · ④⑧(raw) gate=true · body.gracePeriod=true · ⑧ grace issues=[] · status=200 · totalTax=52261000 · props=[{"id":"primary","rateClause":"104-1-1","lthd":340000000},{"id":"l1","rateClause":"104-1-1","lthd":30000000}]
+[계획 술어] 토지 먼저 · 1+분양권 :: ⑤(view) gate=true · ④⑧(raw) gate=false · body.gracePeriod=false · ⑧ grace issues=[] · status=200 · totalTax=269907000 · props=[{"id":"primary","rateClause":"104-1-1","lthd":30000000},{"id":"h1","rateClause":"104-7-1","lthd":0}]

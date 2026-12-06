@@ -1,0 +1,18 @@
+ app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator.tsx | 5 +----
+ 1 file changed, 1 insertion(+), 4 deletions(-)
+diff --git a/app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator.tsx b/app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator.tsx
+index cf25101c7..89623a0a2 100644
+--- a/app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator.tsx
++++ b/app/calc/multi-house-surcharge/MultiHouseSurchargeCalculator.tsx
+@@ -235,10 +235,7 @@ export default function MultiHouseSurchargeCalculator() {
+             <HomeButton
+               confirmMessage={`홈으로 이동하면 현재 입력 중인 값이 유지된 채 페이지를 떠납니다. ${SHARED_INPUT_NOTE}\n계속하시겠습니까?`}
+               onBeforeNavigate={() => {
+-                if (isResult) {
+-                  setResult(null);
+-                  setStep(0);
+-                }
++                void isResult;
+               }}
+             />
+             {currentStep > 0 && (

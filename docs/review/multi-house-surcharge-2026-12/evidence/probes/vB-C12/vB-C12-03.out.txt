@@ -1,0 +1,5 @@
+[probe] M1=250000000 headline surchargeType=none effectiveHouseCount=2 sellingRow.stage=self_low_price countExclusion={"reason":"low_price_local_300","detail":"지방(VALUE) 기준시가 250,000,000 (300,000,000 이하)"} regionCriteria={"criteria":"VALUE","reason":"province"} exclusionReason=
+[probe] M1=350000000 headline surchargeType=multi_house_3plus effectiveHouseCount=3 sellingRow.stage=surcharged countExclusion=null regionCriteria={"criteria":"VALUE","reason":"province"} exclusionReason=
+ ✓ |node-isolated| __tests__/zz-mhsr-probe/vB-C12-03.probe.test.ts > vB-C12-03 > M1 2.5억 vs 3.5억 49ms
+ Test Files  1 passed (1)
+      Tests  1 passed (1)

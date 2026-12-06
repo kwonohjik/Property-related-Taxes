@@ -1,0 +1,2 @@
+N1 1주택 비조정(강릉) + 같은 날 분양권 | base=none/one_house_or_less/1 alt=none/not_regulated/2 | 계획서 (나) 알림=true · 중과 결론 변화=false
+N2 1주택 조정(강남) + 같은 날 분양권 | base=none/one_house_or_less/1 alt=none/excluded/2 | 계획서 (나) 알림=true · 중과 결론 변화=false

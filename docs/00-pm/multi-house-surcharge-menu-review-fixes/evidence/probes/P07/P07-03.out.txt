@@ -1,0 +1,96 @@
+
+[P1] status=200 validationErrors=[]
+  gh payload: officialPrice=410000000 acquisitionOfficialPrice=390000000 isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=3 surchargeType=multi_house_3plus surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[]
+  gh row countExclusion=null
+  warnings(pop/12)=[]
+  sim: with.totalTax=512886000 with.surchargeRate=0.3 without.totalTax=211563000
+
+[P2] status=200 validationErrors=[]
+  gh payload: officialPrice=390000000 acquisitionOfficialPrice=undefined isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=2 surchargeType=multi_house_2 surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[{"houseId":"gh","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}]
+  gh row countExclusion={"reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}
+  warnings(pop/12)=[]
+  sim: with.totalTax=436161000 with.surchargeRate=0.2 without.totalTax=211563000
+
+[P3] status=200 validationErrors=[]
+  gh payload: officialPrice=390000000 acquisitionOfficialPrice=410000000 isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=2 surchargeType=multi_house_2 surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[{"houseId":"gh","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}]
+  gh row countExclusion={"reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}
+  warnings(pop/12)=[]
+  sim: with.totalTax=436161000 with.surchargeRate=0.2 without.totalTax=211563000
+
+[P4] status=200 validationErrors=[]
+  gh payload: officialPrice=410000000 acquisitionOfficialPrice=390000000 isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=2 surchargeType=none surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[]
+  gh row countExclusion=null
+  warnings(pop/12)=[]
+  sim: with.totalTax=24095500 with.surchargeRate=null without.totalTax=24095500
+
+[P5] status=200 validationErrors=[]
+  gh payload: officialPrice=390000000 acquisitionOfficialPrice=undefined isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=1 surchargeType=none surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[{"houseId":"gh","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}]
+  gh row countExclusion={"reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}
+  warnings(pop/12)=[]
+  sim: with.totalTax=24095500 with.surchargeRate=null without.totalTax=24095500
+
+[P6] status=200 validationErrors=[]
+  gh payload: officialPrice=390000000 acquisitionOfficialPrice=410000000 isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=1 surchargeType=none surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[{"houseId":"gh","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}]
+  gh row countExclusion={"reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}
+  warnings(pop/12)=[]
+  sim: with.totalTax=24095500 with.surchargeRate=null without.totalTax=24095500
+
+[P1] status=200 validationErrors=[]
+  gh payload: officialPrice=410000000 acquisitionOfficialPrice=390000000 isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=3 surchargeType=multi_house_3plus surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[]
+  gh row countExclusion=null
+  warnings(pop/12)=[]
+  sim: with.totalTax=512886000 with.surchargeRate=0.3 without.totalTax=211563000
+
+[P2] status=200 validationErrors=[]
+  gh payload: officialPrice=390000000 acquisitionOfficialPrice=undefined isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=2 surchargeType=multi_house_2 surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[{"houseId":"gh","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}]
+  gh row countExclusion={"reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}
+  warnings(pop/12)=[]
+  sim: with.totalTax=436161000 with.surchargeRate=0.2 without.totalTax=211563000
+
+[P3] status=200 validationErrors=[]
+  gh payload: officialPrice=390000000 acquisitionOfficialPrice=410000000 isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=2 surchargeType=multi_house_2 surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[{"houseId":"gh","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}]
+  gh row countExclusion={"reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}
+  warnings(pop/12)=[]
+  sim: with.totalTax=436161000 with.surchargeRate=0.2 without.totalTax=211563000
+
+[P4] status=200 validationErrors=[]
+  gh payload: officialPrice=410000000 acquisitionOfficialPrice=390000000 isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=2 surchargeType=none surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[]
+  gh row countExclusion=null
+  warnings(pop/12)=[]
+  sim: with.totalTax=24095500 with.surchargeRate=null without.totalTax=24095500
+
+[P5] status=200 validationErrors=[]
+  gh payload: officialPrice=390000000 acquisitionOfficialPrice=undefined isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=1 surchargeType=none surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[{"houseId":"gh","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}]
+  gh row countExclusion={"reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}
+  warnings(pop/12)=[]
+  sim: with.totalTax=24095500 with.surchargeRate=null without.totalTax=24095500
+
+[P6] status=200 validationErrors=[]
+  gh payload: officialPrice=390000000 acquisitionOfficialPrice=410000000 isPopulationDeclineArea=undefined populationAreaType=undefined
+  headline: effectiveHouseCount=1 surchargeType=none surchargeRate=undefined isSurchargeSuspended=false
+  excluded=[{"houseId":"gh","reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}]
+  gh row countExclusion={"reason":"population_decline_second_home","detail":"인구감소지역 세컨드홈 특례 (소득세법 시행령 §167의3①12 다·라목) — 기준시가 390,000,000 ≤ 400,000,000, 주택 수 산정 배제"}
+  warnings(pop/12)=[]
+  sim: with.totalTax=24095500 with.surchargeRate=null without.totalTax=24095500

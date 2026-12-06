@@ -1,0 +1,117 @@
+/** probe vB-D17-01 — 1세대 OFF가 중과 판정 메뉴 headline·S1 민감도·혼인 배우자 행에 닿는 경로 관측 (리뷰 전용, 단언 없음) */
+import { it } from "vitest";
+import { appendFileSync, writeFileSync } from "node:fs";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { spouseHoldingQuestionApplies } from "@/lib/calc/spouse-holding-scope";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const OUT = "evidence/probes/vB-D17/vB-D17-01.obs.txt";
+writeFileSync(OUT, "");
+const TD = "2026-11-02";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function mk(top: Record<string, unknown>, asset: Record<string, unknown>, houses: Record<string, unknown>[]) {
+  const c = {
+    id: "vb", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "1500000000",
+      isOneHousehold: true,
+      asset: { assetKind: "housing", standardPriceAtTransfer: "900000000", ...asset },
+      houses,
+      ...top,
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+async function judge(label: string, f: ReturnType<typeof mk>) {
+  const body = buildMultiHouseSurchargeApiBody(f);
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json.data;
+  const v = validateAllSurchargeSteps(f);
+  const full = JSON.stringify(d ?? {});
+  const out = {
+    label,
+    status: res.status,
+    body: {
+      isOneHousehold: body.property.isOneHousehold,
+      marriageMerge: body.property.marriageMerge ?? null,
+      temporaryTwoHouse: body.property.temporaryTwoHouse ?? null,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      houses: (body.property.houses as any[] | undefined)?.map((h) => ({ id: h.id, acq: h.acquisitionDate, spouseHeldAtTransfer: h.spouseHeldAtTransfer, isSpouseOwned: h.isSpouseOwned, mergeOrigin: h.mergeOrigin })),
+    },
+    spouseQuestionOpens: spouseHoldingQuestionApplies(f as never),
+    validation: v.map((e) => `${e.severity} ${e.field}: ${e.message}`),
+    notices: d?.notices,
+    headline: d?.headline && {
+      surchargeType: d.headline.result.surchargeType,
+      effectiveHouseCount: d.headline.result.effectiveHouseCount,
+      exclusionReasons: d.headline.result.exclusionReasons?.map((e: { type: string }) => e.type),
+      warnings: d.headline.result.warnings,
+      stage: d.headline.decisionStage,
+      checks: d.headline.narrative?.checks,
+    },
+    rows: d?.rows?.houses?.map((r: { houseId: string; result: { surchargeType: string }; stage: string; sensitivity?: { id: string; message: string }[] }) => ({
+      id: r.houseId, type: r.result.surchargeType, stage: r.stage, sens: (r.sensitivity ?? []).map((s) => s.id),
+    })),
+    s1Message: d?.rows?.houses?.flatMap((r: { sensitivity?: { id: string; message: string }[] }) => r.sensitivity ?? []).find((s: { id: string }) => s.id === "S1")?.message,
+    exemptionIsExempt: d?.exemption?.judgment?.isExempt,
+    mentions1Household: ["1세대에 해당하지", "1세대 아님", "1세대가 아닌", "1세대가 아니"].filter((k) => full.includes(k)),
+    error: json.error,
+  };
+  appendFileSync(OUT, `\n===== ${label} =====\n` + JSON.stringify(out, null, 2) + "\n");
+}
+
+// 양도 주택 = 신규(2025-12-01 서초) · 명부 h1 = 종전(2015-01-01 강남) — h1 행 간이 판정의 S1 「바꿔 판정하세요」
+const sellNew = { acquisitionDate: "2025-12-01", regionCode: SEOCHO };
+const rosterOld = [{ id: "h1", regionCode: GANGNAM, officialPrice: "800000000", acquisitionDate: "2015-01-01", acquisitionOrigin: "general" }];
+// 바꾼 뒤(=S1이 권하는 판정): 양도 주택 = 종전(2015-01-01 강남) · 명부 h1 = 신규(2025-12-01 서초)
+const sellOld = { acquisitionDate: "2015-01-01", regionCode: GANGNAM };
+const rosterNew = [{ id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2025-12-01", acquisitionOrigin: "general" }];
+
+it("P1 1세대 OFF · 신규 양도 · 종전 행 S1", async () => {
+  await judge("P1 1세대 OFF · 양도=신규 · h1=종전", mk({ isOneHousehold: false }, sellNew, rosterOld));
+});
+it("P2 1세대 ON · 신규 양도 · 종전 행 S1", async () => {
+  await judge("P2 1세대 ON · 양도=신규 · h1=종전", mk({}, sellNew, rosterOld));
+});
+it("P3 1세대 OFF · 바꾼 뒤(종전 양도)", async () => {
+  await judge("P3 1세대 OFF · 양도=종전(S1 전환 결과)", mk({ isOneHousehold: false }, sellOld, rosterNew));
+});
+it("P4 1세대 ON · 바꾼 뒤(종전 양도)", async () => {
+  await judge("P4 1세대 ON · 양도=종전(S1 전환 결과)", mk({}, sellOld, rosterNew));
+});
+
+// 화면 도달 경로의 「배우자 보유」: 혼인일(5년 안) + 3주택 + 배우자 쪽 행(mergeOrigin) + 양도일 현재 배우자 보유 「예」
+const sellMarried = { acquisitionDate: "2015-01-01", regionCode: GANGNAM };
+const rosterMarried = [
+  { id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2016-01-01", mergeOrigin: "seller_side", acquisitionOrigin: "general" },
+  { id: "h2", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2017-01-01", mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", acquisitionOrigin: "general" },
+];
+it("P5 1세대 OFF · 혼인 3주택 · 배우자 쪽 행 예", async () => {
+  await judge("P5 1세대 OFF · 혼인일 2023-01-01 · 3주택 · h2 배우자 보유 예", mk({ isOneHousehold: false, marriageDate: "2023-01-01" }, sellMarried, rosterMarried));
+});
+it("P6 1세대 ON · 혼인 3주택 · 배우자 쪽 행 예", async () => {
+  await judge("P6 1세대 ON · 혼인일 2023-01-01 · 3주택 · h2 배우자 보유 예", mk({ marriageDate: "2023-01-01" }, sellMarried, rosterMarried));
+});
+// 화면 비도달 대조: 혼인일 없이 isSpouseOwned만 켠 행(find-G5-01 E의 입력) — 질문이 열리는지
+it("P7 혼인일 없음 · isSpouseOwned 직접", async () => {
+  await judge("P7 1세대 OFF · 혼인일 없음 · h2 isSpouseOwned=true(화면 질문 열림 여부 확인)", mk({ isOneHousehold: false }, sellMarried, [
+    { id: "h1", regionCode: SEOCHO, officialPrice: "800000000", acquisitionDate: "2016-01-01" },
+    { id: "h2", regionCode: SEOCHO, officialPrice: "700000000", acquisitionDate: "2017-01-01", isSpouseOwned: true },
+  ]));
+});

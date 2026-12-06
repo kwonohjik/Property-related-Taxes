@@ -1,0 +1,57 @@
+/**
+ * probe vA-C48-02 — 중과 판정 메뉴 화면(Step2 menu="surcharge")이 주석이 「판정 메뉴는 묻지 않는다/열지 않는다」라 적은
+ * 배우자 보유 질문 · 3호 칩 · 11호 공고 전 매매계약 칸을 실제로 렌더하는가(짝: menu="one_house").
+ */
+import { describe, it, vi, afterEach } from "vitest";
+import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+
+vi.mock("@/components/ui/address-search", () => ({ AddressSearch: () => null }));
+
+import { Step2 } from "@/app/calc/one-house-exemption/steps/Step2";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+afterEach(cleanup);
+
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function form(): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-10-22", summary: "", bucket: "match",
+    form: {
+      transferDate: "2021-06-01",
+      contractTotalPrice: "500000000",
+      isOneHousehold: true,
+      marriageDate: "2019-01-01",
+      asset: { assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+      houses: [
+        { id: "sc", regionCode: SEOCHO, officialPrice: "500000000", acquisitionDate: "2015-01-01", mergeOrigin: "counterpart_side" },
+        { id: "gn2", regionCode: GANGNAM, officialPrice: "500000000", acquisitionDate: "2015-01-01", mergeOrigin: "seller_side" },
+      ],
+    },
+  } as unknown as RulingCase;
+  return buildCaseForm(c);
+}
+
+describe("vA-C48-02", () => {
+  for (const menu of ["surcharge", "one_house"] as const) {
+    it(`menu=${menu}`, () => {
+      const f = form();
+      render(<Step2 form={f} onChange={() => {}} menu={menu} />);
+      const preDesignation = !!document.querySelector('[data-testid="pre-designation-sale-deposit-toggle"]');
+      const pre = (document.body.textContent ?? "").replace(/\s+/g, " ");
+      const i = pre.indexOf("세대 주택 수는");
+      console.log(JSON.stringify({ menu, precedenceNotice: i >= 0 ? pre.slice(i, i + 90) : null }));
+      fireEvent.click(screen.getByRole("button", { name: "주택 1 편집" }));
+      const spouseSide = !!document.querySelector('[data-testid="spouse-holding-spouse_side"]');
+      const spouseOther = !!document.querySelector('[data-testid="spouse-holding-other"]');
+      const body = (document.body.textContent ?? "").replace(/\s+/g, " ");
+      const chip3 = body.includes("조특법 감면 임대주택(3호)");
+      const longTermToggle = !!document.querySelector('[data-slot="switch"][aria-label="장기임대 등록주택"]');
+      console.log(
+        JSON.stringify({ menu, marriageDate: (f as unknown as { marriageDate?: string }).marriageDate, preDesignation, spouseSide, spouseOther, chip3, longTermToggle }),
+      );
+    });
+  }
+});

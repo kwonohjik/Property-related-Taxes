@@ -1,0 +1,135 @@
+/**
+ * probe vA-D15-01 — 비거주자 × 양도 주택 3호(조특 감면임대)·5호(조특 감면주택) 선언 → 중과 판정 메뉴 응답 관측.
+ * 반박 검증용 throwaway. 소스 수정 없음.
+ */
+import { describe, it } from "vitest";
+import { appendFileSync } from "node:fs";
+const OUT = "evidence/probes/vA-D15/vA-D15-01.obs.txt";
+import { NextRequest } from "next/server";
+import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { buildCaseForm, type RulingCase } from "../calc/one-house-rulings/harness";
+
+const TD = "2026-11-02";
+const GANGNAM = "1168010100";
+const SEOCHO = "1165010100";
+
+function form(top: Record<string, unknown>): OneHouseJudgmentFormData {
+  const c = {
+    id: "p", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+    form: {
+      transferDate: TD,
+      contractTotalPrice: "600000000",
+      isOneHousehold: true,
+      asset: {
+        assetKind: "housing",
+        acquisitionDate: "1998-01-01",
+        regionCode: GANGNAM,
+        standardPriceAtTransfer: "500000000",
+      },
+      houses: [
+        { id: "sc1", regionCode: SEOCHO, officialPrice: "500000000", acquisitionDate: "2015-01-01" },
+        { id: "sc2", regionCode: SEOCHO, officialPrice: "500000000", acquisitionDate: "2016-01-01" },
+      ],
+    },
+  } as unknown as RulingCase;
+  return { ...buildCaseForm(c), ...top } as OneHouseJudgmentFormData;
+}
+
+const TIR = {
+  taxIncentiveRental: {
+    isTaxIncentiveRental: true,
+    rentalStartDate: "1999-01-01",
+    isNationalSizeHousing: true,
+    isApartment: false,
+  },
+};
+
+async function run(label: string, f: OneHouseJudgmentFormData) {
+  const errs = validateAllSurchargeSteps(f);
+  const body = { ...buildMultiHouseSurchargeApiBody(f), simulation: { acquisitionPrice: 100000000, expenses: 0 } };
+  const res = await surchargePOST(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  const d = json.data;
+  const sellingBody = (body.property.houses as Array<Record<string, unknown>> | undefined)?.find((h) => h.id === "selling");
+  appendFileSync(OUT,
+    `\n===== ${label} =====\n` +
+      JSON.stringify(
+        {
+          status: res.status,
+          error: json.error,
+          validationErrors: errs.filter((e) => e.severity === "error").map((e) => `${e.field}: ${e.message}`),
+          validationWarnings: errs.filter((e) => e.severity !== "error").map((e) => `${e.field}: ${e.message}`),
+          bodyTransferorNonResidentAtTransfer: body.property.transferorNonResidentAtTransfer,
+          bodySellingTir: sellingBody
+            ? {
+                isTaxIncentiveRental: sellingBody.isTaxIncentiveRental,
+                isTaxSpecialExemption: sellingBody.isTaxSpecialExemption,
+                rentalStartDate: sellingBody.rentalStartDate,
+                isNationalSizeHousing: sellingBody.isNationalSizeHousing,
+              }
+            : null,
+          scope: d?.scope,
+          effectiveHouseCount: d?.headline?.result?.effectiveHouseCount,
+          surchargeType: d?.headline?.result?.surchargeType,
+          exclusionReasons: d?.headline?.result?.exclusionReasons,
+          decisionStage: d?.headline?.decisionStage,
+          narrativeKeys: d?.headline?.narrative ? Object.keys(d.headline.narrative) : null,
+          narrativeChecks: d?.headline?.narrative?.checks,
+          rateImpact: d?.rateImpact,
+          notices: d?.notices,
+          headlineWarnings: d?.headline?.result?.warnings,
+          exemptionIsExempt: d?.exemption?.judgment?.isExempt,
+          exemptionReasonsSample: JSON.stringify(d?.exemption?.judgment?.reasons ?? d?.exemption?.judgment?.unmetReasons ?? null)?.slice(0, 400),
+          simulation: d?.simulation
+            ? {
+                status: d.simulation.status,
+                withSurchargeTotal: d.simulation.withSurcharge?.totalTax,
+                withSurchargeRate: d.simulation.withSurcharge?.surchargeRate,
+                withSurchargeLthd: d.simulation.withSurcharge?.longTermHoldingDeduction,
+                withoutSurchargeTotal: d.simulation.withoutSurcharge?.totalTax,
+                difference: d.simulation.difference,
+              }
+            : null,
+        },
+        null,
+        2,
+      ),
+  );
+}
+
+describe("vA-D15-01", () => {
+  it("A 거주자 + 3호", async () => {
+    await run("A resident + 3ho", form({ sellingHouseExclusion: TIR }));
+  });
+  it("B 비거주자 + 3호", async () => {
+    await run("B nonresident + 3ho", form({ transferorNonResident: true, sellingHouseExclusion: TIR }));
+  });
+  it("C 비거주자 + 5호", async () => {
+    await run("C nonresident + 5ho", form({ transferorNonResident: true, sellingHouseExclusion: { isTaxSpecialExemption: true } }));
+  });
+  it("D 비거주자 + 선언 없음", async () => {
+    await run("D nonresident + none", form({ transferorNonResident: true }));
+  });
+  it("F 비거주자 + 명부 두 행 3호 + 양도 일반주택(10호 경로)", async () => {
+    const base = form({ transferorNonResident: true });
+    const row3 = { isTaxIncentiveRental: true, rentalStartDate: "1999-01-01", isNationalSizeHousing: true, isApartment: false };
+    await run("F nonresident + roster 3ho x2 + selling general", {
+      ...base,
+      houses: base.houses.map((h) => ({ ...h, ...row3 })),
+    } as OneHouseJudgmentFormData);
+  });
+  it("E 거주자 + 선언 없음", async () => {
+    await run("E resident + none", form({}));
+  });
+});

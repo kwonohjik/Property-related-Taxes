@@ -1,0 +1,419 @@
+{
+ "label": "S1 house1+redev_right1",
+ "derivedHouseCount": 1,
+ "viewHouseholdHousingCount": "1",
+ "gracePeriodInScope_view": false,
+ "bodyGracePeriod": null,
+ "validationErrors": [
+  "presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요."
+ ],
+ "screenBody": {
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "stage": "surcharged",
+  "effectiveHouseCount": 2,
+  "countedRightCount": 1,
+  "surchargeType": "multi_house_2",
+  "isSurchargeSuspended": false,
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": true,
+   "addonRate": 0.2,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeStage": "surcharged",
+  "suspensionStep": {
+   "verdict": "해당 없음",
+   "sentences": [
+    "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+    "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+   ]
+  },
+  "checks": [],
+  "notices": []
+ },
+ "injectedBody": {
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "stage": "suspended",
+  "effectiveHouseCount": 2,
+  "countedRightCount": 1,
+  "surchargeType": "multi_house_2",
+  "isSurchargeSuspended": true,
+  "suspensionBasis": "da",
+  "suspensionClause": "소득세법 시행령 §167의11①12호",
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": {
+    "basis": "da",
+    "deadline": "2026-08-03"
+   },
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeStage": "suspended",
+  "suspensionStep": {
+   "verdict": "한시 유예",
+   "sentences": [
+    "2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다.",
+    "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의11①12호 다목"
+   ]
+  },
+  "checks": [],
+  "notices": []
+ }
+}
+{
+ "label": "S1b house1+presale_right1",
+ "derivedHouseCount": 1,
+ "viewHouseholdHousingCount": "1",
+ "gracePeriodInScope_view": false,
+ "bodyGracePeriod": null,
+ "validationErrors": [],
+ "screenBody": {
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "stage": "surcharged",
+  "effectiveHouseCount": 2,
+  "countedRightCount": 1,
+  "surchargeType": "multi_house_2",
+  "isSurchargeSuspended": false,
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": true,
+   "addonRate": 0.2,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeStage": "surcharged",
+  "suspensionStep": {
+   "verdict": "해당 없음",
+   "sentences": [
+    "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+    "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+   ]
+  },
+  "checks": [],
+  "notices": []
+ },
+ "injectedBody": {
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "stage": "suspended",
+  "effectiveHouseCount": 2,
+  "countedRightCount": 1,
+  "surchargeType": "multi_house_2",
+  "isSurchargeSuspended": true,
+  "suspensionBasis": "da",
+  "suspensionClause": "소득세법 시행령 §167의11①12호",
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": {
+    "basis": "da",
+    "deadline": "2026-08-03"
+   },
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeStage": "suspended",
+  "suspensionStep": {
+   "verdict": "한시 유예",
+   "sentences": [
+    "2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다.",
+    "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의11①12호 다목"
+   ]
+  },
+  "checks": [],
+  "notices": []
+ }
+}
+{
+ "label": "S2 house1+redev_right2",
+ "derivedHouseCount": 1,
+ "viewHouseholdHousingCount": "1",
+ "gracePeriodInScope_view": false,
+ "bodyGracePeriod": null,
+ "validationErrors": [
+  "presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요.",
+  "presaleRights.1.memberOrigin: 분양권·입주권 2: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요."
+ ],
+ "screenBody": {
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "stage": "surcharged",
+  "effectiveHouseCount": 3,
+  "countedRightCount": 2,
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeSuspended": false,
+  "rateImpact": {
+   "surchargeType": "multi_house_3plus",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": true,
+   "addonRate": 0.3,
+   "lthdExcluded": true,
+   "suspension": null,
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeStage": "surcharged",
+  "suspensionStep": {
+   "verdict": "해당 없음",
+   "sentences": [
+    "다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+    "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목"
+   ]
+  },
+  "checks": [],
+  "notices": []
+ },
+ "injectedBody": {
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "stage": "suspended",
+  "effectiveHouseCount": 3,
+  "countedRightCount": 2,
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeSuspended": true,
+  "suspensionBasis": "da",
+  "suspensionClause": "소득세법 시행령 §167의4③6의2",
+  "rateImpact": {
+   "surchargeType": "multi_house_3plus",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": {
+    "basis": "da",
+    "deadline": "2026-08-03"
+   },
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeStage": "suspended",
+  "suspensionStep": {
+   "verdict": "한시 유예",
+   "sentences": [
+    "2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다.",
+    "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의4③6의2 다목"
+   ]
+  },
+  "checks": [],
+  "notices": []
+ }
+}
+{
+ "label": "S3 house2",
+ "derivedHouseCount": 2,
+ "viewHouseholdHousingCount": "2",
+ "gracePeriodInScope_view": true,
+ "bodyGracePeriod": {
+  "contractDate": "2026-04-01",
+  "isLandPermitTarget": false,
+  "depositReceiptConfirmed": true
+ },
+ "validationErrors": [],
+ "screenBody": {
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "stage": "suspended",
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "isSurchargeSuspended": true,
+  "suspensionBasis": "da",
+  "suspensionClause": "소득세법 시행령 §167의10①12의2",
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": {
+    "basis": "da",
+    "deadline": "2026-08-03"
+   },
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeStage": "suspended",
+  "suspensionStep": {
+   "verdict": "한시 유예",
+   "sentences": [
+    "2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다.",
+    "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의10①12의2 다목"
+   ]
+  },
+  "checks": [],
+  "notices": []
+ },
+ "injectedBody": {
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "stage": "suspended",
+  "effectiveHouseCount": 2,
+  "surchargeType": "multi_house_2",
+  "isSurchargeSuspended": true,
+  "suspensionBasis": "da",
+  "suspensionClause": "소득세법 시행령 §167의10①12의2",
+  "rateImpact": {
+   "surchargeType": "multi_house_2",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": {
+    "basis": "da",
+    "deadline": "2026-08-03"
+   },
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeStage": "suspended",
+  "suspensionStep": {
+   "verdict": "한시 유예",
+   "sentences": [
+    "2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다.",
+    "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의10①12의2 다목"
+   ]
+  },
+  "checks": [],
+  "notices": []
+ }
+}
+{
+ "label": "S4 house2+right1",
+ "derivedHouseCount": 2,
+ "viewHouseholdHousingCount": "2",
+ "gracePeriodInScope_view": true,
+ "bodyGracePeriod": {
+  "contractDate": "2026-04-01",
+  "isLandPermitTarget": false,
+  "depositReceiptConfirmed": true
+ },
+ "validationErrors": [
+  "presaleRights.0.memberOrigin: 분양권·입주권 1: 조합원입주권 취득 경위가 원조합원(기존 주택·상가·토지 등)인지 승계취득인지 선택하세요."
+ ],
+ "screenBody": {
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "stage": "suspended",
+  "effectiveHouseCount": 3,
+  "countedRightCount": 1,
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeSuspended": true,
+  "suspensionBasis": "da",
+  "suspensionClause": "소득세법 시행령 §167의4③6의2",
+  "rateImpact": {
+   "surchargeType": "multi_house_3plus",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": {
+    "basis": "da",
+    "deadline": "2026-08-03"
+   },
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeStage": "suspended",
+  "suspensionStep": {
+   "verdict": "한시 유예",
+   "sentences": [
+    "2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다.",
+    "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의4③6의2 다목"
+   ]
+  },
+  "checks": [],
+  "notices": []
+ },
+ "injectedBody": {
+  "status": 200,
+  "scope": {
+   "supported": true
+  },
+  "stage": "suspended",
+  "effectiveHouseCount": 3,
+  "countedRightCount": 1,
+  "surchargeType": "multi_house_3plus",
+  "isSurchargeSuspended": true,
+  "suspensionBasis": "da",
+  "suspensionClause": "소득세법 시행령 §167의4③6의2",
+  "rateImpact": {
+   "surchargeType": "multi_house_3plus",
+   "isSurchargeCase": true,
+   "isRateSurchargeApplied": false,
+   "addonRate": null,
+   "lthdExcluded": false,
+   "suspension": {
+    "basis": "da",
+    "deadline": "2026-08-03"
+   },
+   "rateSurchargeStatutoryExcluded": false
+  },
+  "narrativeStage": "suspended",
+  "suspensionStep": {
+   "verdict": "한시 유예",
+   "sentences": [
+    "2026-05-09까지 매매계약을 하고 양도 기한(2026-08-03) 안에 양도해 한시 유예됩니다.",
+    "중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다."
+   ],
+   "basis": [
+    "소득세법 시행령 §167의4③6의2 다목"
+   ]
+  },
+  "checks": [],
+  "notices": []
+ }
+}
+calc gracePeriodInScope(1 house + 1 right) = false

@@ -1,0 +1,33 @@
+{
+  "2019-06-01": {
+    "basicTaxable": 13000000,
+    "basicTax": 780000,
+    "heavyTax": 3380000,
+    "heavyLabel": "중과세율 (2주택 +20%p)",
+    "engineAddonRateAtDate": 0.1
+  },
+  "2022-03-01": {
+    "basicTaxable": 13000000,
+    "basicTax": 780000,
+    "heavyTax": 3380000,
+    "heavyLabel": "중과세율 (2주택 +20%p)",
+    "engineAddonRateAtDate": 0.2
+  },
+  "2024-06-01": {
+    "basicTaxable": 13000000,
+    "basicTax": 780000,
+    "heavyTax": 3380000,
+    "heavyLabel": "중과세율 (2주택 +20%p)",
+    "engineAddonRateAtDate": 0.2
+  },
+  "expectedBasic": {
+    "2019": 870000,
+    "2022": 870000,
+    "2024": 780000
+  },
+  "expectedHeavy": {
+    "2019": 2170000,
+    "2022": 3470000,
+    "2024": 3380000
+  }
+}
