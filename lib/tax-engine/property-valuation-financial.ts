@@ -15,6 +15,7 @@ import type {
   ValuationMethod,
 } from "./types/inheritance-gift.types";
 import { computeCryptoUnitPrice } from "./property-valuation-crypto";
+import { computeCryptoValuatedAmount } from "./property-valuation-crypto";
 import { evaluateCollectiveInvestment, isCollectiveInvestmentItem } from "./property-valuation-fund";
 
 // ============================================================
@@ -162,11 +163,7 @@ export function evaluateCryptoAsset(item: EstateItem): PropertyValuationResult {
 
   // 평가액 = 단가(정수) × 수량(소수 8자리). 부동소수 곱 1원 절사오차·safeMultiply 소수부 소실 둘 다 회피:
   //   단가는 정수(computeCryptoUnitPrice=floor·direct=parseAmount), 수량을 satoshi(×1e8) 정수화 후 BigInt 분수연산.
-  const unitInt = Math.trunc(unitPrice);
-  const qtySatoshi = Math.round(qty * 1e8);
-  const valuatedAmount = Number(
-    (BigInt(unitInt) * BigInt(qtySatoshi)) / 100000000n,
-  );
+  const valuatedAmount = computeCryptoValuatedAmount(unitPrice, qty);
 
   return {
     estateItemId: item.id,
@@ -186,6 +183,11 @@ export function evaluateCryptoAsset(item: EstateItem): PropertyValuationResult {
 }
 
 // re-export: 테스트·클라이언트 단일 import 소스
-export { computeCryptoUnitPrice, injectCryptoUnitPriceIfTimeseries } from "./property-valuation-crypto";
+export {
+  computeCryptoUnitPrice,
+  computeCryptoValuatedAmount,
+  computeCryptoValuationWindow,
+  injectCryptoUnitPriceIfTimeseries,
+} from "./property-valuation-crypto";
 export { computeCollectiveInvestmentValue, isCollectiveInvestmentItem } from "./property-valuation-fund";
 

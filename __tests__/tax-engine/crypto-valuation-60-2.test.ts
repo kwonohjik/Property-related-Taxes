@@ -5,6 +5,8 @@ import { describe, it, expect } from "vitest";
 import {
   computeCryptoUnitPrice,
   evaluateCryptoAsset,
+  computeCryptoValuationWindow,
+  computeCryptoValuatedAmount,
 } from "@/lib/tax-engine/property-valuation";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
 
@@ -94,5 +96,37 @@ describe("Pre-Do anchor — 가상자산 §60② 평가", () => {
       }),
     );
     expect(r.valuatedAmount).toBe(0);
+  });
+});
+
+// ── 평가 기간(§60②1호 「평가기준일 전·이후 각 1개월」) — 전=당일 제외 · 이후=당일 포함 ──
+// 교재(국세청 2024 상속세·증여세 실무해설 p.595 인용) 문1·문2: 평가기준일 2022.2.5. → 기산일 2022.1.5.·종료일 2022.3.4.·59일
+describe("가상자산 §60②1호 평가 기간", () => {
+  it("[crypto-window-textbook] 2022-02-05 → 2022-01-05 ~ 2022-03-04 (59일)", () => {
+    expect(computeCryptoValuationWindow("2022-02-05")).toEqual({
+      start: "2022-01-05",
+      end: "2022-03-04",
+      days: 59,
+    });
+  });
+
+  it("[crypto-window-month-end] 2023-03-31 → 2023-02-28 ~ 2023-04-30 (말일 클램프)", () => {
+    expect(computeCryptoValuationWindow("2023-03-31")).toEqual({
+      start: "2023-02-28",
+      end: "2023-04-30",
+      days: 62,
+    });
+  });
+
+  it("[crypto-window-invalid] 날짜가 아니면 null", () => {
+    expect(computeCryptoValuationWindow("")).toBeNull();
+    expect(computeCryptoValuationWindow("2022-02-30")).toBeNull();
+  });
+});
+
+// ── 평가액 = 단가 × 수량 (엔진·화면 미리보기 공용) ──
+describe("computeCryptoValuatedAmount", () => {
+  it("[crypto-amount-shared] 100원 × 0.57개 → 57 (부동소수 곱이면 56)", () => {
+    expect(computeCryptoValuatedAmount(100, 0.57)).toBe(57);
   });
 });
