@@ -28,7 +28,7 @@ export { injectSavingsAccrualIfAuto, injectCryptoUnitPriceIfTimeseries };
  * TotalEstimatedValue·사이드바·chip-config·테이블·협의분할 배분 공통 사용.
  *
  * hybrid 위임 (2026-06-22, Do 환류):
- *   - 부동산(land/building/apartment): evaluateEstateItem(item).valuatedAmount로 위임 →
+ *   - 부동산(land/building/apartment): evaluateEstateItem(item, valuationDate).valuatedAmount로 위임 →
  *     §61⑤ 임대료환산·미임대(공실) 특례·§66 담보채권 하한·부수토지(경로 B)·§60 우선순위까지 엔진과
  *     동일 반영. 종전 경량 추정은 이들을 누락해 사이드바·칩·미리보기가 결과 화면(엔진값)과 어긋났음(dual-truth 해소).
  *   - 주식(listed/unlisted): §60 명시 시가/감정/매매 우선, 없으면 computeStockValuation(item, valuationDate).
@@ -185,7 +185,7 @@ export function computeEffectiveValuation(
     item.category === "real_estate_apartment"
   ) {
     try {
-      return evaluateEstateItem(item).valuatedAmount;
+      return evaluateEstateItem(item, valuationDate).valuatedAmount;
     } catch {
       return 0; // 부분입력 throw 가드 — 입력 단계 추정
     }

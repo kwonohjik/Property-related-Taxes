@@ -20,10 +20,10 @@ const REAL_ESTATE_CATEGORIES = new Set([
 ]);
 
 /** §66 담보채권 하한 발동 여부 — 엔진 breakdown 권위 판정(근사 비교 금지·dual-truth 회피). 부동산만 의미. */
-function isCollateralRaised(item: EstateItem): boolean {
+function isCollateralRaised(item: EstateItem, valuationDate?: string): boolean {
   if (!REAL_ESTATE_CATEGORIES.has(item.category)) return false;
   try {
-    return evaluateEstateItem(item).breakdown.some(
+    return evaluateEstateItem(item, valuationDate).breakdown.some(
       (b) => b.label.includes("담보채권액") && b.label.includes("하한"),
     );
   } catch {
@@ -35,9 +35,16 @@ function isCollateralRaised(item: EstateItem): boolean {
 // 예상 평가액 미리보기 (자산 1건) — 엔진 단일 진실 위임(estate-valuation-single-source)
 // ============================================================
 
-export function EstimatedValuePreview({ item }: { item: EstateItem }) {
+export function EstimatedValuePreview({
+  item,
+  valuationDate,
+}: {
+  item: EstateItem;
+  /** 평가기준일(상속개시일) — §61⑤ 임대료 환산 율(2009.4.22. 이전 18%). 칩·엔진과 같은 값을 보이려면 필수. */
+  valuationDate?: string;
+}) {
   // 평가액·평가방법 모두 엔진 단일 진실로 위임 (§61⑤ 임대료환산·미임대·§66 담보하한 반영)
-  const net = computeEffectiveValuation(item);
+  const net = computeEffectiveValuation(item, valuationDate);
   if (net === 0) return null;
 
   const method: ValuationMethod =

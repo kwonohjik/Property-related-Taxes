@@ -44,6 +44,7 @@ import { ValuationAccordionFields } from "./EstateValuationAccordionFields";
 import { BurdenedGiftTransferSection } from "./BurdenedGiftTransferSection";
 import { giftBurdenedDistrictResetPatch } from "@/lib/calc/gift-burdened-one-house";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { rentalConversionRatePercent } from "@/lib/tax-engine/valuation/rental-conversion-rate";
 
 // ============================================================
 // §23의2 자산 유형 옵션 — 정적 정의 (Tailwind JIT purge 안전)
@@ -254,6 +255,7 @@ export function EstateBodyRealEstate({
         showCohabitToggle={cat === "real_estate_apartment" && mode === "inheritance"}
         hasCohabitantChild={hasCohabitantChild}
         mode={mode}
+        valuationDate={valuationDate}
       />
 
       {/* 양도소득세 함께 계산 — 부담부증여 채무인수분 (소득세법 §88·소령 §159) */}
@@ -284,6 +286,8 @@ interface RealEstateAdvancedFieldsProps {
   hasCohabitantChild: boolean;
   /** 증여 모드 여부 — §47① 부담부증여 채무인수 입력·§47③ 안내 노출 분기 */
   mode: "inheritance" | "gift";
+  /** 평가기준일(상속개시일·증여일) — §61⑤ 임대료 환산 율(12%·18%) 안내 */
+  valuationDate?: string;
 }
 
 
@@ -299,7 +303,10 @@ function CollateralLeaseFields({
   showCohabitToggle,
   hasCohabitantChild,
   mode,
+  valuationDate,
 }: RealEstateAdvancedFieldsProps) {
+  // 율은 평가기준일별(상증칙 §15의2) — 엔진과 같은 헬퍼로 안내 문구를 맞춘다.
+  const rentalRate = rentalConversionRatePercent(valuationDate);
   // 담보·임대 토글 — 관련 값/설정이 하나라도 있으면 초기 ON(비파괴). mount 1회.
   // isCohabitantHouse·deductSecuredClaimAsDebt·assumedDebtForGift 포함: 설정 켜진 채 접혀 숨겨지는 사고 방지(R-1).
   const [open, setOpen] = useState(
@@ -357,8 +364,15 @@ function CollateralLeaseFields({
         badge={<LawArticleModal legalBasis="상증법 §61" label="§61⑤" />}
         hint={
           <>
-            임대 부동산 §61⑤ — <Frac top="월세 × 12" bottom="12%" /> + 임대보증금이
-            보충평가(공시지가)보다 크면 평가액으로 채택
+            {rentalRate === null ? (
+              <>1999.5.6. 이전 상속·증여는 임대료 환산율(상증칙 §15의2)이 없어 §61⑤ 환산을 적용하지 않습니다 — 확인 필요</>
+            ) : (
+              <>
+                임대 부동산 §61⑤ — <Frac top="월세 × 12" bottom={`${rentalRate}%`} /> + 임대보증금이
+                보충평가(공시지가)보다 크면 평가액으로 채택
+                {rentalRate === 18 && " (2009.4.22. 이전 상속·증여 — 18%, 당시 §61⑦)"}
+              </>
+            )}
           </>
         }
       >

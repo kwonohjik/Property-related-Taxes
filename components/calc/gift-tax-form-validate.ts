@@ -482,7 +482,7 @@ export function validateStep(step: number, form: FormState): string | null {
       } else {
         // 부동산 gross 평가액 단일 진실(시가→감정→매매사례→기준시가 + 상업용 건물 부수토지 §61①1호).
         // §66 담보하한 미적용 gross — 채무초과 경고 의미 보존.
-        valuation = computeEffectiveValuation(it);
+        valuation = computeEffectiveValuation(it, form.giftDate);
       }
       if (valuation > 0 && debtForGift > valuation) {
         return `${it.name.trim() || `재산 ${i + 1}`}: 채무인수액(${debtForGift.toLocaleString()}원)이 평가액(${valuation.toLocaleString()}원)을 초과합니다. 입력값을 확인하세요. (과세가액 0으로 처리됩니다)`;

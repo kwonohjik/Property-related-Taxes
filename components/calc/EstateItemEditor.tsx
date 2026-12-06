@@ -153,8 +153,9 @@ export function EstateItemEditor({
         setInlineExpandedKey,
         heirs,
         currentExpandedKey: inlineExpandedKey,
+        valuationDate,
       }),
-    [item, onUpdate, heirs, inlineExpandedKey],
+    [item, onUpdate, heirs, inlineExpandedKey, valuationDate],
   );
 
   return (

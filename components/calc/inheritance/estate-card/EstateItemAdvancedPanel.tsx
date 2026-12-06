@@ -97,7 +97,7 @@ export function EstateItemAdvancedPanel({
         <p className="text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1">
           예상 평가 우선순위
         </p>
-        <EstimatedValuePreview item={item} />
+        <EstimatedValuePreview item={item} valuationDate={deathDate} />
       </div>
 
       {/* 상속개시자료 요약 4표 — Table A 비고/수량 (2026-05-28) */}
