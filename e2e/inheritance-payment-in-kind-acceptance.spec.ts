@@ -57,6 +57,8 @@ test("PIK-SEC-E2E-1: 수납가액 — 30% 이상 하락 + 사유 해당 → 79,2
   await dateBox.getByLabel("일").fill("10");
   await page.getByLabel("물납허가통지서 발송일 전일 1주당 평가액").fill("5000");
   await page.getByRole("switch", { name: /하락 사유에 해당/ }).click();
+  // 다른 상속재산 = 토지 30억 — 빈칸은 ⑧에서 막힌다(0으로 보면 근거 없이 미달 세액이 가산됨)
+  await page.getByLabel("물납 신청 주식 외 상속받은 다른 재산 가액").fill("3000000000");
 
   await calcAndWaitResult(page);
 

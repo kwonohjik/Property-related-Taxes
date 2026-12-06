@@ -107,7 +107,7 @@ function SecuritiesAcceptanceFields({ form, set }: { form: FormState; set: FormS
         />
         <FieldCard
           label="물납 신청 주식 외 상속받은 다른 재산 가액"
-          hint="발송일 전일 평가액이 물납신청세액에 모자랄 때 이 금액을 더해도 모자라면 그 부족분을 가산합니다(§75①3호 후단). 비워두면 0."
+          hint="물납 신청 주식을 뺀 상속재산(부동산·예금 등) 가액. 발송일 전일 평가액이 물납신청세액에 모자랄 때 이 금액을 더해도 모자라면 그 부족분만 가산합니다(§75①3호 후단). 다른 재산이 없으면 0을 입력하세요."
         >
           <CurrencyInput
             label="물납 신청 주식 외 상속받은 다른 재산 가액"
