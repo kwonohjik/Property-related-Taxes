@@ -232,9 +232,14 @@ export function PropertyValuationForm({
                       )
                     : undefined
                 }
-                rentalSplitPeerNames={rentalSplitPeerCards(items, selectedIndex).map(
-                  (it) => it.name || CATEGORY_LABELS[it.category as SupportedCategory],
-                )}
+                // 이름이 아니라 카테고리 — 주소를 고르면 자산명이 그 주소로 바뀌어(buildAddressPatch) 두 카드 이름이 같아진다.
+                rentalSplitPeerLabels={[
+                  ...new Set(
+                    rentalSplitPeerCards(items, selectedIndex).map(
+                      (it) => CATEGORY_LABELS[it.category as SupportedCategory],
+                    ),
+                  ),
+                ]}
               />
             )}
           </div>

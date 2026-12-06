@@ -130,7 +130,7 @@ export function EstateBodyRealEstate({
   showCollateralDeductToggle,
   hasCohabitantChild = false,
   hasOtherBurdenedGiftTransfer = false,
-  rentalSplitPeerNames = [],
+  rentalSplitPeerLabels = [],
   mode = "inheritance",
 }: VariantBodyProps) {
   const cat = item.category as
@@ -248,7 +248,7 @@ export function EstateBodyRealEstate({
       </EstateBodySection>
 
       {/* 담보·임대 (§66 하한·§14 공제·§23의2·§47①) — 평가방식과 직교, 상시 노출 (D-3) */}
-      {rentalSplitPeerNames.length > 0 && <RentalSplitCardsNotice peerNames={rentalSplitPeerNames} />}
+      {rentalSplitPeerLabels.length > 0 && <RentalSplitCardsNotice peerLabels={rentalSplitPeerLabels} />}
       <CollateralLeaseFields
         item={item}
         set={set}
@@ -286,10 +286,10 @@ export function EstateBodyRealEstate({
  * 엔진은 카드마다 환산가액과 그 카드 기준시가를 비교하므로 나누지 않으면 평가액이 커진다(lib/calc/rental-split-cards.ts).
  * 같은 부동산인지는 소재지로만 추정하므로 막지 않고 알리기만 한다.
  */
-function RentalSplitCardsNotice({ peerNames }: { peerNames: string[] }) {
+function RentalSplitCardsNotice({ peerLabels }: { peerLabels: string[] }) {
   return (
     <div data-testid="rental-split-cards-notice">
-      <ToneCard tone="amber" title={`같은 소재지의 ${peerNames.join("·")} 카드가 따로 있습니다`}>
+      <ToneCard tone="amber" title={`같은 소재지의 ${peerLabels.join("·")} 카드가 따로 있습니다`}>
         <p className="text-xs">
           토지와 건물의 소유자가 같으면 임대료 환산가액(아래 월 임대료 칸의 산식)을 토지·건물 기준시가 비율로
           나눠 각각의 평가액으로 합니다({VALUATION.RENTAL_CONVERSION_LAND_BUILDING_SPLIT}). 이 계산기는 카드마다 그 카드에
