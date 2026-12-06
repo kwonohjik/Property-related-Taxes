@@ -14,7 +14,7 @@ import { DecimalInput, parseDecimal } from "@/components/calc/inputs/DecimalInpu
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
-import { DateInput } from "@/components/ui/date-input";
+import { PvScheduleFields } from "@/components/calc/shared/PvScheduleFields";
 import { resolveReceivableDiscountRate } from "@/lib/tax-engine/data/gift-deemed-rates";
 import {
   RECEIVABLE_FIVE_YEAR_START,
@@ -156,48 +156,24 @@ export function EstateBodyReceivable({ item, onUpdate, valuationDate }: VariantB
 
             {!deemed && (
             <>
-            {/* 연도별 회수 스케줄 */}
-            <p className="text-xs font-semibold text-amber-700 dark:text-amber-300">연도별 회수 스케줄 (원본 + 이자상당액)</p>
-            {schedule.map((row, idx) => (
-              <div
-                key={idx}
-                data-testid={`receivable-row-${idx}`}
-                className="flex items-end gap-2 rounded-md border border-amber-200/70 bg-amber-50/30 dark:bg-amber-900/10 p-2"
-              >
-                <div className="flex-1">
-                  <DateInput
-                    value={typeof row.recoverDate === "string" ? row.recoverDate : ""}
-                    onChange={(v) => updateRow(idx, { recoverDate: v || "" })}
-                    data-testid={`receivable-row-${idx}-date`}
-                  />
-                </div>
-                <div className="flex-1">
-                  <CurrencyInput
-                    label="회수금액"
-                    value={row.amount ? String(row.amount) : ""}
-                    onChange={(v) => updateRow(idx, { amount: parseAmount(v) || 0 })}
-                    hideLabel
-                    data-testid={`receivable-row-${idx}-amount`}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={() => removeRow(idx)}
-                  data-testid={`receivable-row-${idx}-remove`}
-                  className="mb-1 rounded px-2 py-1 text-xs text-rose-700 hover:bg-rose-50 dark:text-rose-400"
-                >
-                  ✕
-                </button>
-              </div>
-            ))}
-            <button
-              type="button"
-              onClick={addRow}
-              data-testid="receivable-row-add"
-              className="rounded-md border border-amber-300 bg-amber-100/60 px-3 py-1.5 text-xs font-medium text-amber-800 hover:bg-amber-100 dark:text-amber-200 dark:bg-amber-900/40"
-            >
-              + 회수 연도 추가
-            </button>
+            <PvScheduleFields
+              rows={schedule.map((r) => ({
+                date: typeof r.recoverDate === "string" ? r.recoverDate : "",
+                amount: r.amount,
+              }))}
+              onUpdate={(idx, p) =>
+                updateRow(idx, {
+                  ...(p.date !== undefined ? { recoverDate: p.date } : {}),
+                  ...(p.amount !== undefined ? { amount: p.amount } : {}),
+                })
+              }
+              onAdd={addRow}
+              onRemove={removeRow}
+              testIdPrefix="receivable"
+              title="연도별 회수 스케줄 (원본 + 이자상당액)"
+              amountLabel="회수금액"
+              addLabel="+ 회수 연도 추가"
+            />
             </>
             )}
             <p className="rounded-md border border-rose-200 bg-rose-50/60 dark:bg-rose-900/20 px-3 py-2 text-xs text-rose-700 dark:text-rose-300">

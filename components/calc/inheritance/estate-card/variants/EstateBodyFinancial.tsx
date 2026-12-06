@@ -30,6 +30,7 @@ import { computeSavingsAccrual } from "@/lib/tax-engine/property-valuation";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
 import type { VariantBodyProps } from "./types";
+import { EstateBodyFinancialFund, FinancialKindField } from "./EstateBodyFinancialFund";
 
 const TEXT_INPUT_CLASS =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
@@ -65,7 +66,7 @@ const ACCRUAL_METHOD_OPTIONS = [
   },
 ];
 
-export function EstateBodyFinancial({ item, onUpdate, valuationDate }: VariantBodyProps) {
+export function EstateBodyFinancial({ item, onUpdate, valuationDate, ...rest }: VariantBodyProps) {
   const set = makePatcher(item, onUpdate);
 
   // 외부 모드 ("balance" vs "precise")
@@ -115,6 +116,11 @@ export function EstateBodyFinancial({ item, onUpdate, valuationDate }: VariantBo
     }
   };
 
+  // 집합투자증권(상증령 §58③) — 기준가격 × 좌수. §63④ 정밀평가(원천징수 차감) 칸을 보여 주지 않는다.
+  if (item.financialKind === "collective_investment") {
+    return <EstateBodyFinancialFund item={item} onUpdate={onUpdate} {...rest} />;
+  }
+
   return (
     <div
       data-testid={`estate-body-variant-financial-${item.id}`}
@@ -134,6 +140,8 @@ export function EstateBodyFinancial({ item, onUpdate, valuationDate }: VariantBo
             className={TEXT_INPUT_CLASS}
           />
         </FieldCard>
+
+        <FinancialKindField item={item} set={set} />
 
         {/* ① 평가 방법 선택 */}
         <FieldCard

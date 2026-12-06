@@ -33,12 +33,20 @@ export interface Page2NetAssetTableProps {
   goodwillFinal: number; // 라. 영업권 평가액
   /** 엔진이 ②에 주입한 10% 초과 보유주식 평가차액 내역(result.crossHoldingReflection.appliedHoldings) — U-13 */
   crossHolding?: readonly CrossHoldingDeltaSource[];
+  /** 평가기준일 — 부채 현가 방식 행(상증령 §58②) 도출 */
+  evaluationDate?: Date | string;
 }
 
-export function Page2NetAssetTable({ raw, netAssetTotal, goodwillFinal, crossHolding }: Page2NetAssetTableProps) {
+export function Page2NetAssetTable({
+  raw,
+  netAssetTotal,
+  goodwillFinal,
+  crossHolding,
+  evaluationDate,
+}: Page2NetAssetTableProps) {
   // ② 평가차액: 행 단위 입력 시 resolveEvaluationDelta 보정값으로 치환 (raw.assetValuationDelta 직접 사용 시 행 모드 stale)
   //   + 10% 초과 보유주식 주입액(엔진 STEP 6과 같은 ②) — 빠지면 다+라≠마(U-13)
-  const eff = withResolvedEvaluationDelta(raw, crossHolding);
+  const eff = withResolvedEvaluationDelta(raw, crossHolding, evaluationDate);
   // 화면·PDF·엔진(`net-asset-calc`) 동일 부호 — ⑮은 가산
   const assetSubtotal = sumNetAssetRows(BESSHI_P2_ASSET_ROWS, eff);
   const liabilitySubtotal = sumNetAssetRows(BESSHI_P2_LIABILITY_ROWS, eff);

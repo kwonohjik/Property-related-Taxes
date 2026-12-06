@@ -99,6 +99,8 @@ export interface NetAssetCalculationTableProps {
    * 아래 미리보기(⑧·다)는 입력값만 합산해 그 주입액이 빠져 있다(계산 전이라 주입액이 없다).
    */
   crossHoldingInjectionNames?: string[];
+  /** 평가기준일(입력 → 상속개시일·증여일) — 부채 현가 방식 행(상증령 §58②) 도출 */
+  evaluationDate?: Date | string;
 }
 
 export function NetAssetCalculationTable({
@@ -106,6 +108,7 @@ export function NetAssetCalculationTable({
   onChange,
   sectionNum = 5,
   crossHoldingInjectionNames = [],
+  evaluationDate,
 }: NetAssetCalculationTableProps) {
   function update<K extends keyof UnlistedNetAssetCalculation>(
     key: K,
@@ -150,8 +153,8 @@ export function NetAssetCalculationTable({
   // 행 단위 평가차액 입력 시 ②(assetValuationDelta)를 보정값으로 치환 (엔진 단일 진실 일치)
   const isDeltaRowMode = (netAssetValueRaw.evaluationDeltaRows?.length ?? 0) > 0;
   const effectiveRaw = useMemo(
-    () => withResolvedEvaluationDelta(netAssetValueRaw),
-    [netAssetValueRaw],
+    () => withResolvedEvaluationDelta(netAssetValueRaw, undefined, evaluationDate),
+    [netAssetValueRaw, evaluationDate],
   );
 
   // 자동 합산 미리보기 (보험법인 3 필드 가산 포함 — 엔진 net-asset-calc.ts:77~79 정합)

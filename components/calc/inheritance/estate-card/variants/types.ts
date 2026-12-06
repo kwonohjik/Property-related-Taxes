@@ -27,4 +27,9 @@ export interface VariantBodyProps {
    * gift 모드 + 부동산 카테고리에서 BurdenedGiftTransferSection에 전달됨.
    */
   hasOtherBurdenedGiftTransfer?: boolean;
+  /**
+   * 같은 필지의 상대 카드(토지 ↔ 건물) 카테고리 라벨 — 그 묶음에 월 임대료가 있을 때만(상증령 §50⑧1호 안분 안내).
+   * 부모(PropertyValuationForm)가 `rentalSplitPeerCards`로 계산해 전달. 빈 배열·미전달이면 안내 없음.
+   */
+  rentalSplitPeerLabels?: string[];
 }

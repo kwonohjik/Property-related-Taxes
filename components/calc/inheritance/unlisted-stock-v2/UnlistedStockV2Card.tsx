@@ -380,6 +380,7 @@ export function UnlistedStockV2Card({
         crossHoldingInjectionNames={crossHoldingInjectionNames}
         otherUnlistedHoldings={input.otherUnlistedHoldings}
         holdingSectionId={holdingSectionId}
+        evaluationDate={effectiveInput.evaluationDate}
       />
 
       {/* 6. 자산총액·부채총액 (별지 2쪽) — ② 평가차액은 위 ValuationDeltaTable 결과 자동 반영 */}
@@ -388,6 +389,7 @@ export function UnlistedStockV2Card({
         onChange={updateNetAsset}
         sectionNum={6}
         crossHoldingInjectionNames={crossHoldingInjectionNames}
+        evaluationDate={effectiveInput.evaluationDate}
       />
 
       {/* 6-2. 다른 비상장법인 주식 보유 (§54③ 10%↓ / 평가준칙 §60² 10%↑·상호출자) — 10% 초과 + 상호출자(상대 법인 정보 입력) 행만 순자산 ②평가차액 자동 주입(10% 초과 비상호출자는 직접 산정 amber 안내 · 10% 이하는 고지만 · U-28)

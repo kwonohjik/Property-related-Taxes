@@ -13,6 +13,7 @@ import { describe, it, expect } from "vitest";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import { calcConvertedShares } from "@/lib/tax-engine/property-valuation/converted-shares";
 import { hasSection56PaidInRule } from "@/lib/tax-engine/property-valuation/section-56-paid-in-era";
+import { hasSection56FreeReductionRule } from "@/lib/tax-engine/property-valuation/section-56-paid-in-era";
 import { convertMergerAcquirerShares } from "@/lib/tax-engine/property-valuation/merger-share-conversion";
 import type { MergerNetIncomeContext } from "@/lib/tax-engine/types/merger-net-income.types";
 import type {
@@ -208,5 +209,56 @@ describe("합병 합산 경로 분모 — 같은 게이트(convertPaidChanges)",
   it("유상증자 1,000→2,000 — 종전 규정이면 연도말 실제 주식수 그대로, 현행이면 2배 환산", () => {
     expect(convertMergerAcquirerShares({ ...args, convertPaidChanges: false }).shares).toEqual([2_000, 1_000, 1_000]);
     expect(convertMergerAcquirerShares(args).shares).toEqual([2_000, 2_000, 2_000]);
+  });
+
+  it("무상감자 2,000→1,000 — 2000.1.1. 전 규정이면 연도말 실제 주식수 그대로, 현행이면 절반 환산", () => {
+    const reduction = { ...args, windowChanges: [{ changeType: "free_reduction" as const, changeDate: d("2010-06-30"), sharesIssued: 1_000 }] };
+    const reductionCtx = { ...reduction, ctx: { ...ctx, acquirer: [
+      { ...ctx.acquirer[0], shares: 1_000 }, { ...ctx.acquirer[1], shares: 2_000 }, { ...ctx.acquirer[2], shares: 2_000 },
+    ] as MergerNetIncomeContext["acquirer"] }, totalShares: 1_000 };
+    expect(convertMergerAcquirerShares({ ...reductionCtx, convertFreeReductions: false }).shares).toEqual([1_000, 2_000, 2_000]);
+    expect(convertMergerAcquirerShares(reductionCtx).shares).toEqual([1_000, 1_000, 1_000]);
+  });
+});
+
+describe("§56② 단서 무상감자 시기 게이트 — 2000.1.1. 이후 상속·증여분부터 (대통령령 제16660호 부칙 §2)", () => {
+  it("hasSection56FreeReductionRule — 1999.12.31. false · 2000.1.1. true · 날짜 모름 true", () => {
+    expect(hasSection56FreeReductionRule(new Date("1999-12-31"))).toBe(false);
+    expect(hasSection56FreeReductionRule(new Date("2000-01-01"))).toBe(true);
+    expect(hasSection56FreeReductionRule(undefined)).toBe(true);
+  });
+
+  // 1996말 6,000 → 1997.6.30. 무상감자 1,000(5,000) → 1998.6.30. 무상증자 500(5,500), 평가기준일 발행주식 5,500
+  const changes: UnlistedCapitalChange[] = [
+    { changeType: "free_reduction", changeDate: new Date("1997-06-30"), sharesIssued: 1_000 },
+    { changeType: "free_issue", changeDate: new Date("1998-06-30"), sharesIssued: 500 },
+  ];
+  const fy: [string, string, string] = ["1998-12-31", "1997-12-31", "1996-12-31"];
+
+  it("종전 규정 — 무상감자는 환산 안 함, 무상증자만: 1996년 6,000 × 5,500 / 5,000 = 6,600", () => {
+    const r = calcConvertedShares({
+      totalShares: 5_500,
+      evaluationDate: new Date("1999-05-31"),
+      fiscalYearEndDates: fy.map((x) => new Date(x)) as [Date, Date, Date],
+      capitalChanges: changes,
+      convertFreeReductions: false,
+    });
+    expect(r.convertedShares).toEqual([5_500, 5_500, 6_600]);
+    expect(r.windowChangeCount).toBe(1);
+  });
+
+  it("orchestrator — 평가기준일 1999.5.31.이면 [5,500, 5,500, 6,600] + 고지 / 2000.1.1.이면 무상감자도 환산 → 각 5,500", () => {
+    const base = (evaluationDate: string): UnlistedStockValuationInput => ({
+      ...textbookInput(evaluationDate, "1998-06-30", fy),
+      totalShares: 5_500,
+      capitalChanges: changes,
+    });
+    const before = evaluateUnlistedStockV2(base("1999-05-31"));
+    expect(before.fiscalYearBreakdowns.map((b) => b.convertedShares)).toEqual([5_500, 5_500, 6_600]);
+    expect(before.warnings.some((w) => w.includes("2000.1.1. 전") && w.includes("제16660호 부칙 §2"))).toBe(true);
+
+    const after = evaluateUnlistedStockV2(base("2000-01-01"));
+    expect(after.fiscalYearBreakdowns.map((b) => b.convertedShares)).toEqual([5_500, 5_500, 5_500]);
+    expect(after.warnings.some((w) => w.includes("제16660호 부칙 §2"))).toBe(false);
   });
 });

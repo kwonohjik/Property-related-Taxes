@@ -71,6 +71,8 @@ import { resolveSection54_1FloorRate } from "./section-54-1-floor-era";
 import { section54_1EraNotices } from "./section-54-1-floor-era";
 import { hasSection56PaidInRule } from "./section-56-paid-in-era";
 import { section56PaidInEraNotice } from "./section-56-paid-in-era";
+import { hasSection56FreeReductionRule } from "./section-56-paid-in-era";
+import { section56FreeReductionEraNotice } from "./section-56-paid-in-era";
 import { section54_1FloorPercentLabel } from "./section-54-1-floor-era";
 import { maxShareholderPremiumEraNotices } from "./max-shareholder-premium-era";
 import { resolveSection54_4_2ByBusinessStart } from "./section-54-4-2-business-period";
@@ -138,6 +140,8 @@ export function evaluateUnlistedStockV2(
   ];
   // §56③·⑤ 개정규정은 2011.7.25. 이후 상속·증여분부터(부칙 <제23040호> 제5조) — 그 전은 유상 변동 가산·환산 없음.
   const paidInEra = hasSection56PaidInRule(toOptionalDate(input.evaluationDate));
+  // §56② 단서 무상감자는 2000.1.1. 이후 상속·증여분부터(대통령령 제16660호 부칙 제2조) — 그 전은 무상주 발행만 환산.
+  const freeReductionEra = hasSection56FreeReductionRule(toOptionalDate(input.evaluationDate));
   const capitalAdjustments = calcCapitalIncreaseAdjustment(
     paidInEra ? normalizedCapitalChanges : [],
     fiscalYearEndDates,
@@ -160,6 +164,7 @@ export function evaluateUnlistedStockV2(
     evaluationDate: toOptionalDate(input.evaluationDate) ?? input.evaluationDate,
     capitalChanges: normalizedCapitalChanges,
     convertPaidChanges: paidInEra,
+    convertFreeReductions: freeReductionEra,
   });
   const convertedShares = conversionResult.convertedShares;
   warnings.push(...conversionResult.warnings);
@@ -216,6 +221,7 @@ export function evaluateUnlistedStockV2(
       totalShares: input.totalShares,
       evaluationDate: evalDate,
       convertPaidChanges: paidInEra,
+      convertFreeReductions: freeReductionEra,
     });
     // 환산 불가 경고는 비합병 calcConvertedShares와 같은 문구가 나올 수 있다 — 같은 문구는 한 번만
     warnings.push(...mergerConversion.warnings.filter((w) => !warnings.includes(w)));
@@ -273,6 +279,8 @@ export function evaluateUnlistedStockV2(
       (r) => r.category === "liability",
     ),
     assetEvaluationDeltaTotal: input.netAssetValueRaw.assetValuationDelta,
+    valuationDate: toOptionalDate(input.evaluationDate) ?? input.evaluationDate,
+    strict: true, // 부채 현가 방식(상증령 §58②) 행을 도출할 수 없으면 계산을 막는다
   });
   // PR-Q (C2 자산반영): 10% 초과 다른 비상장주식(상호출자 포함) 평가 → ②평가차액 주입.
   //   bsTotalAssets는 보유주식을 장부가로 포함 → 주입액 = Σ(Max(장부,보충적) − 장부) (uplift만).
@@ -575,6 +583,7 @@ export function evaluateUnlistedStockV2(
   // U-19 — §54① 단서 하한 연혁·§54④ 호 구성(2018.2.13. 전) 고지
   warnings.push(...section54_1EraNotices(toOptionalDate(input.evaluationDate)));
   warnings.push(...section56PaidInEraNotice(toOptionalDate(input.evaluationDate), input.capitalChanges));
+  warnings.push(...section56FreeReductionEraNotice(toOptionalDate(input.evaluationDate), input.capitalChanges));
 
   // 경고 메시지
   if (goodwill.excludedByLaw) {

@@ -424,7 +424,7 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH_DECREE.BOND_OTHER_SECURITIES",
     citation: "상증령 §58",
-    keywords: ["국채ㆍ공채 및 사채", "최종 시세가액", "집합투자증권"],
+    keywords: ["국채ㆍ공채 및 사채", "최종 시세가액", "집합투자증권", "입회금ㆍ보증금 등의 채무가액"],
     keywordMode: "ALL",
   },
   {
@@ -551,6 +551,14 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     citation: "상증칙 §15의2",
     // 율이 바뀌면(현행 100분의 12) `valuation/rental-conversion-rate.ts`의 연혁 표를 함께 고친다.
     keywords: ["임대가액의 계산", "영 제50조제7항", "100분의 12"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "VALUATION.RENTAL_CONVERSION_LAND_BUILDING_SPLIT",
+    citation: "상증령 §50⑧1호",
+    // 화면 경고(lib/calc/rental-split-cards.ts) — 토지·건물을 다른 카드로 넣었을 때 기준시가 안분을 안내한다.
+    // 둘째 키워드는 1호에만 있다(「각각 토지와 건물의 평가가액으로 한다」는 2호 가·나목에도 있어 1호를 못 집는다).
+    keywords: ["토지와 건물의 소유자가 동일한 경우", "토지 및 건물의 소유자가 임차인으로부터 받은 임대료 등의 환산가액"],
     keywordMode: "ALL",
   },
   {

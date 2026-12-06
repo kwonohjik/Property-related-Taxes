@@ -32,6 +32,7 @@ import {
   DEEMED_FILTER_NOTE,
 } from "@/lib/calc/deemed-category-policy";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { rentalSplitPeerCards } from "@/lib/calc/rental-split-cards";
 
 /**
  * 자산 카드별 "효과 평가액" 우선순위 — 시가 > 감정가 > 기준시가 > 보증금(deposit).
@@ -231,6 +232,14 @@ export function PropertyValuationForm({
                       )
                     : undefined
                 }
+                // 이름이 아니라 카테고리 — 주소를 고르면 자산명이 그 주소로 바뀌어(buildAddressPatch) 두 카드 이름이 같아진다.
+                rentalSplitPeerLabels={[
+                  ...new Set(
+                    rentalSplitPeerCards(items, selectedIndex).map(
+                      (it) => CATEGORY_LABELS[it.category as SupportedCategory],
+                    ),
+                  ),
+                ]}
               />
             )}
           </div>

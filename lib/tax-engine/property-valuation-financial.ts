@@ -15,6 +15,7 @@ import type {
   ValuationMethod,
 } from "./types/inheritance-gift.types";
 import { computeCryptoUnitPrice } from "./property-valuation-crypto";
+import { evaluateCollectiveInvestment, isCollectiveInvestmentItem } from "./property-valuation-fund";
 
 // ============================================================
 // 현금 평가 (§60 — 시가 원칙: 현금 액면가 = 시가)
@@ -58,6 +59,9 @@ export function evaluateFinancial(item: EstateItem): PropertyValuationResult {
       "evaluateFinancial: 금융재산 자산이 아닙니다.",
     );
   }
+
+  // 집합투자증권(상증령 §58③) — 기준가격 × 좌수. §63④ 원천징수세액 차감 경로를 타지 않는다.
+  if (isCollectiveInvestmentItem(item)) return evaluateCollectiveInvestment(item);
 
   const mode = item.savingsValuationMode ?? "balance";
 
@@ -183,4 +187,5 @@ export function evaluateCryptoAsset(item: EstateItem): PropertyValuationResult {
 
 // re-export: 테스트·클라이언트 단일 import 소스
 export { computeCryptoUnitPrice, injectCryptoUnitPriceIfTimeseries } from "./property-valuation-crypto";
+export { computeCollectiveInvestmentValue, isCollectiveInvestmentItem } from "./property-valuation-fund";
 

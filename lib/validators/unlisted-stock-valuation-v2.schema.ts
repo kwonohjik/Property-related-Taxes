@@ -18,6 +18,7 @@ import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
+import { payablePvIssue } from "@/lib/calc/payable-pv-validate";
 import { findLinkedInjectionConflicts } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { linkedInjectionConflictMessage } from "@/lib/tax-engine/property-valuation/evaluation-delta-holding-link";
 import { selectCrossHoldingInjectionTargets } from "@/lib/tax-engine/property-valuation/cross-holding-equations";
@@ -118,6 +119,13 @@ export const evaluationDeltaRowSchema = z.object({
   // 보유주식 연결 키(otherUnlistedHoldings[].rowId) — 선언하지 않으면 z.object가 조용히 지워 아래 차단이 통과한다.
   // "" = 연결 없음(⑧과 같다)이라 min(1)을 두지 않는다.
   linkedHoldingId: z.string().optional(),
+  // 부채 행 현가할인(상증령 §58②) — 선언하지 않으면 z.object가 조용히 지워 엔진이 수기 평가액으로 계산한다.
+  valuationMethod: z.enum(["manual", "pv_schedule", "deemed_5y"]).optional(),
+  payableSchedule: z
+    .array(z.object({ repayDate: z.string(), amount: z.number().nonnegative() }))
+    .max(100)
+    .optional(),
+  payablePrincipal: z.number().nonnegative().optional(),
 });
 
 /** 순자산가액 계산 입력 — 별지 2~3쪽 (§55① + §17의2) */
@@ -410,6 +418,18 @@ export const unlistedStockValuationV2Schema = z
         message: linkedInjectionConflictMessage(c),
       });
     }
+    // G-4 — 부채 평가차액 행 현가할인(상증령 §58②) 입력·시행일(2010.2.18.) — ⑧과 같은 leaf·문구
+    const evalISO = input.evaluationDate.toISOString().slice(0, 10);
+    (input.netAssetValueRaw.evaluationDeltaRows ?? []).forEach((row, i) => {
+      const issue = payablePvIssue(row, evalISO);
+      if (issue) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["netAssetValueRaw", "evaluationDeltaRows", i, issue.field],
+          message: issue.message,
+        });
+      }
+    });
     // U-10 — 「평가기준일 < 사업개시일」은 상증령 §54④2호 「사업개시 전의 법인」이라 막지 않는다(⑧과 짝 · 엔진이 순자산가치로 평가)
     // 자본금 변동 날짜 검증
     // 1주당 납입·지급금액은 §56⑤ 가산에만 쓴다 — 2011.7.25. 전 평가는 §56⑤가 없어 필수 아님(부칙 <제23040호> 제5조, ⑧과 짝)

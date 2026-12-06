@@ -6,7 +6,7 @@
  */
 
 import { describe, it, expect, afterEach, vi } from "vitest";
-import { render, screen, fireEvent, cleanup } from "@testing-library/react";
+import { render, screen, fireEvent, cleanup, within } from "@testing-library/react";
 import { EvaluationCommitteeToggle } from "@/components/calc/inheritance/unlisted-stock-v2/EvaluationCommitteeToggle";
 import { EvaluationCommitteeResultCard } from "@/components/calc/inheritance/unlisted-stock-v2/EvaluationCommitteeResultCard";
 import type { EvaluationCommitteeInput } from "@/lib/tax-engine/property-valuation/evaluation-committee-section-54-6";
@@ -45,6 +45,20 @@ describe("계산기 입력 폼", () => {
     expect(screen.queryByText("신청 평가액 (1주당)")).toBeNull();
     expect(screen.getAllByTestId(/^similar-listed-company-\d$/)).toHaveLength(4);
     expect(screen.queryByTestId("similar-listed-add")).toBeNull(); // 4개면 추가 버튼 없음
+  });
+
+  it("유사상장법인은 법인당 한 줄 표 — 행마다 법인명·금액 3칸", () => {
+    render(<EvaluationCommitteeToggle value={{ ...ON, similarListed: TEXTBOOK }} onChange={vi.fn()} />);
+    const headers = screen.getAllByRole("columnheader").map((h) => h.textContent);
+    expect(headers).toEqual(
+      expect.arrayContaining(["유사상장법인", "2개월간 종가평균액", "1주당 경상이익", "1주당 순자산가액"]),
+    );
+    const row = screen.getByTestId("similar-listed-company-2");
+    expect(row.tagName).toBe("TR");
+    for (const label of ["법인명", "2개월간 종가평균액", "1주당 경상이익", "1주당 순자산가액"]) {
+      expect(within(row).getByLabelText(`유사상장법인 3 ${label}`)).toBeTruthy();
+    }
+    expect((within(row).getByLabelText("유사상장법인 3 2개월간 종가평균액") as HTMLInputElement).value).toBe("6,244");
   });
 
   it("계산기 ON 기본값 주입 → 빈 유사상장법인 1행", () => {
@@ -90,9 +104,29 @@ describe("결과 표 — 교재 숫자", () => {
     expect(screen.getByTestId("similar-listed-sum").textContent).toBe("52,609");
     expect(screen.getByTestId("similar-listed-average").textContent).toBe("13,152");
     expect(screen.getByTestId("similar-listed-minimum").textContent).toBe("23,065");
+    // 머리글은 입력 칸과 같은 「1주당 순자산가액」, 최소 평가액 기준은 보충적 평가의 순자산가치임을 밝힌다
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toContain("1주당 순자산가액");
+    expect(screen.getByText(/최소 평가액 \(보충적 평가의 1주당 순자산가치 28,832원/)).toBeTruthy();
     expect(screen.getByTestId("similar-listed-comparison-value").textContent).toBe("23,065");
     expect(screen.getByTestId("similar-listed-premium").textContent).toBe("27,678");
     expect(screen.getByText(/최소 평가액 적용/)).toBeTruthy();
     expect(result.isWithinRange).toBe(true); // 23,065 ∈ [22,288 · 41,390]
+  });
+
+  it.each([
+    [false, "경상이익 비율에 3을, 순자산가액 비율에 2를 곱해 더한 뒤 5로 나눈 값.", false],
+    [true, "경상이익 비율에 2를, 순자산가액 비율에 3을 곱해 더한 뒤 5로 나눈 값 — 부동산과다보유법인", true],
+  ])("비교평가비율 설명 — 부동산과다보유=%s: 가중치 조사와 비율 정의", (heavy, phrase, hasHeavyNote) => {
+    const clm = calcSimilarListedComparison(TEXTBOOK, { isRealEstateHeavy: heavy, netAssetValuePerShare: 28_832 });
+    const result = applyEvaluationCommittee({ ...ON, taxpayerPerShareValuation: clm.comparisonValue }, 31_839);
+    result.similarListed = { ...clm, premiumRate: 0 };
+    render(<EvaluationCommitteeResultCard result={result} taxpayerPerShareValuation={result.taxpayerPerShareValuation} />);
+    const note = screen.getByText(/^비교평가비율 =/).textContent ?? "";
+    expect(note).toContain(phrase);
+    expect(note.includes("부동산과다보유법인")).toBe(hasHeavyNote);
+    expect(note).toContain(
+      "경상이익 비율은 평가대상 법인의 1주당 경상이익을 유사상장법인의 1주당 경상이익으로 나눈 값이고, 순자산가액 비율은 1주당 순자산가액끼리 같은 방식으로 나눈 값입니다.",
+    );
+    expect(note).not.toContain("× 2)을");
   });
 });
