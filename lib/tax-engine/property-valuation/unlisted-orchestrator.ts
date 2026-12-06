@@ -179,10 +179,10 @@ export function evaluateUnlistedStockV2(
     fiscalYearMonths(input.fiscalYears[2].fiscalYearStartDate, input.fiscalYears[2].fiscalYearEndDate) < 12,
   ];
 
-  // 합병 후 3년 미경과 순손익 합산 (상증통 63-56…12 제2호 · 사업연도 다르면 개월수 안분 서면4팀-1071). 설정 시 1주당 순손익액(사) 대체 + 연환산 skip.
+  // 합병 후 3년 미경과 순손익 합산 (상증통 63-56…12 제2호 · 사업연도 다르면 개월수 안분 서면4팀-1071). 설정 시 1주당 순손익액(사) 대체(연환산 포함).
   let perShareForWeighted: [number, number, number] = annualizedPerShare;
   // U-20: 영업권 가.(§59③)는 §56① 계산식을 준용하므로 그 계산식의 상증칙 §17의3②(1년 미만 사업연도 1년 환산)도
-  //   회사 전체 순손익액에 연도별로 적용한다. 합병 경로는 아래에서 합산값으로 대체(연환산 skip, 1주당과 같다).
+  //   회사 전체 순손익액에 연도별로 적용한다. 합병 경로는 아래에서 합산값으로 대체(연환산은 합병 모듈이 합병법인 사업연도로 판정, 1주당과 같다).
   let companyNetIncomes: [number, number, number] = [
     annualizePerShareNetIncome(finalNetIncomes[0], input.fiscalYears[0].fiscalYearStartDate, input.fiscalYears[0].fiscalYearEndDate),
     annualizePerShareNetIncome(finalNetIncomes[1], input.fiscalYears[1].fiscalYearStartDate, input.fiscalYears[1].fiscalYearEndDate),
@@ -219,13 +219,16 @@ export function evaluateUnlistedStockV2(
           `(${mergerConversion.appliedChangeCount}건) · 합병신주 환산 제외(${VALUATION.UNLISTED_MERGER_NO_TARGET_YEAR_RULING})`,
       );
     }
-    perShareForWeighted = mergerResult.perShare;       // §17의3② 연환산 skip(안분에 월할 내재)
+    perShareForWeighted = mergerResult.perShare;       // §17의3②: 합병법인 1년 미만 사업연도만 환산(합병 모듈)
     companyNetIncomes = mergerResult.combined;          // 영업권 companyWeighted도 합산값 일관 적용
     appliedRules.push(
       `${VALUATION.UNLISTED_MERGER_COMBINE_RULE} 합병 후 3년 미경과 — 합병법인·피합병법인 순손익액 합계를 ` +
         `합병후 발행주식총수로 나눈 1주당 순손익액 · 사업연도가 다르면 피합병법인 순손익액을 겹치는 개월수로 안분 ` +
         `(${VALUATION.UNLISTED_MERGER_TARGET_APPORTION_RULING})`,
     );
+    if (mergerResult.breakdown.some((b) => b.annualization)) {
+      appliedRules.push("상증규 §17의3② 합병 합산 — 합병법인의 1년 미만 사업연도 순손익액 1년 환산");
+    }
   }
   // 아.1주당 가중평균 (§56①, 음수 시 0)
   const weightedNetIncomePerShare = calcWeightedAvg3y(perShareForWeighted);
@@ -617,14 +620,14 @@ export function evaluateUnlistedStockV2(
     fiscalYearBreakdowns,
     weightedNetIncomePerShare,
     capitalizationRate: capRate,
-    // §17의3② 연환산 echo (1년 미만 사업연도 있을 때만 — 합병 시 skip이므로 미표시)
+    // §17의3② 연환산 echo (1년 미만 사업연도 있을 때만 — 합병 시에는 mergerResult.breakdown[].annualization)
     annualizationApplied:
       !mergerResult && annualizationApplied.some((a) => a) ? annualizationApplied : undefined,
     annualizedPerShareNetIncome:
       !mergerResult && annualizationApplied.some((a) => a) ? annualizedPerShare : undefined,
     annualizedCompanyNetIncome:
       !mergerResult && annualizationApplied.some((a) => a) ? companyNetIncomes : undefined,
-    // 합병 합산 echo (mergerContext 입력 시) — 연환산과 상호배타
+    // 합병 합산 echo (mergerContext 입력 시) — 위 연환산 echo와 상호배타
     mergerApplied: mergerResult ? true : undefined,
     mergerResult,
     goodwillCalculation: goodwill,

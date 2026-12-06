@@ -21,6 +21,7 @@ import type {
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { UnlistedPremiumExclusionReason } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
+import type { MergerYearEcho } from "@/lib/tax-engine/types/merger-net-income.types";
 import { renderDelta } from "./BesshiSharedAtoms";
 import { STOCK_PREMIUM_EXCLUSION_SHORT_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 
@@ -305,8 +306,8 @@ export const BESSHI_P5_SECTION6 = {
  * 제5쪽 가.①②③ 행 — 화면·PDF 단일 출처 (U-20 후속).
  * 가.는 상증규 §17의3②로 1년 환산한 회사 전체 순손익액을 3:2:1 가중평균한다(엔진 annualizedCompanyNetIncome).
  * 행도 같은 환산값을 적어 「(① × 3 + ② × 2 + ③) / 6」이 가.를 재현하게 하고, 환산한 행은 환산 전 금액을 부기한다.
- * 합병 합산(엔진 mergerResult — 연환산과 상호배타)이면 가.는 합산 순손익액(combined)의 가중평균이므로
- * 행도 combined를 적고, 피합병 안분액이 있는 연도에 합병법인·피합병법인 내역을 부기한다(상증통 63-56…12).
+ * 합병 합산(엔진 mergerResult)이면 가.는 합산 순손익액(combined — 합병법인 1년 미만 사업연도는 1년 환산)의
+ * 가중평균이므로 행도 같은 값을 적고, 피합병 안분액이 있는 연도에 합병법인·피합병법인 내역을 부기한다(상증통 63-56…12).
  */
 export function resolveP5FiscalYearRows(
   fyb: [FiscalYearBreakdown, FiscalYearBreakdown, FiscalYearBreakdown],
@@ -315,12 +316,14 @@ export function resolveP5FiscalYearRows(
   mergerResult?: MergerNetIncomeResult,
 ): { amount: number; extraLines: string[] }[] {
   if (mergerResult) {
-    return mergerResult.breakdown.map((b) => ({
-      amount: b.combinedNetIncome,
-      extraLines:
-        b.targetApportioned !== 0
+    return mergerResult.breakdown.map((b, i) => ({
+      amount: mergerResult.combined[i],
+      extraLines: [
+        ...(b.targetApportioned !== 0
           ? [BESSHI_P5_SECTION6.mergerRowNote(b.acquirerNetIncome, b.targetApportioned)]
-          : [],
+          : []),
+        ...(b.annualization ? [`1년 환산(상증규 §17의3②) · 환산 전 ${b.combinedNetIncome.toLocaleString()}`] : []),
+      ],
     }));
   }
   return fyb.map((fy, i) => {
@@ -399,11 +402,14 @@ export const BESSHI_P6_SECTION7 = {
   annualizedWeightedNote: "※ §17의3② 1년 미만 사업연도 연환산 반영",
   // 합병 합산 1주당 순손익액 (상증통 63-56…12) — 화면·PDF 공용. 아.는 이 행 값으로 가중평균한다.
   mergerLabel: "사-합병. 합병 합산 1주당 순손익액 (상증통 63-56…12)",
-  mergerSubNote: (combined: number, shares: number, sharesBeforeConversion?: number) =>
-    `상증통 63-56…12 · 합산 순손익액 ${renderDelta(combined)} · 적용 주식수 ${shares.toLocaleString("ko-KR")}주` +
-    (sharesBeforeConversion === undefined
+  mergerSubNote: (row: MergerYearEcho) =>
+    `상증통 63-56…12 · 합산 순손익액 ${renderDelta(row.combinedNetIncome)} · 적용 주식수 ${row.sharesUsed.toLocaleString("ko-KR")}주` +
+    (row.acquirerSharesBeforeConversion === undefined
       ? ""
-      : `(상증칙 §17의3⑤ 환산 · 환산 전 ${sharesBeforeConversion.toLocaleString("ko-KR")}주)`),
+      : `(상증칙 §17의3⑤ 환산 · 환산 전 ${row.acquirerSharesBeforeConversion.toLocaleString("ko-KR")}주)`) +
+    (row.annualization === undefined
+      ? ""
+      : ` · 상증규 §17의3② ×12/${row.annualization.months} 1년 환산(환산 전 ${renderDelta(row.annualization.perShareBefore)})`),
   mergerWeightedNote: "※ 상증통 63-56…12 합병법인·피합병법인 순손익액 합산 1주당 순손익액 반영",
 } as const;
 

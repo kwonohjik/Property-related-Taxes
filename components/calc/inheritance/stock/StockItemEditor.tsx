@@ -401,9 +401,9 @@ function UnlistedStockCard({
         const vd = new Date(valuationDate);
         if (!isNaN(vd.getTime())) {
           defaultV2.evaluationDate = vd;
-          // 평가기준일 연도(Y) 기준 직전 3 사업연도 자동 주입 (12월 결산 가정)
+          // 평가기준일 기준 직전 3 사업연도 자동 주입 (12월 결산 가정 · 12.31.이면 그해가 1년전)
           // 사용자 이후 수정은 FiscalYearAdjustmentTable onChange로 보존
-          defaultV2.fiscalYears = buildDefaultFiscalYears(vd.getUTCFullYear());
+          defaultV2.fiscalYears = buildDefaultFiscalYears(vd);
         }
       }
       onUpdate({

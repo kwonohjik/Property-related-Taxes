@@ -388,14 +388,13 @@ export function UnlistedStockSimpleFields({
   // 연도 라벨 문구 — 상속개시일 vs 증여일
   const baseLabel = mode === "gift" ? "증여일" : "상속개시일";
 
-  // 사업연도 연도 — 평가기준일(상속개시일/증여일) 연도 기준 직전 1·2·3 사업연도.
-  // V2와 동일 로직(buildDefaultFiscalYears: evaluationYear − n) 재사용 (single source).
+  // 사업연도 연도 — 평가기준일(상속개시일/증여일) 기준 직전 1·2·3 사업연도.
+  // V2와 동일 로직(buildDefaultFiscalYears — 12.31.이면 그해가 1년전) 재사용 (single source).
   // 평가기준일 미입력 시 null → 기존 상대 표기("상속개시일 -1년")로 fallback.
   const fyYears = useMemo<[string, string, string] | null>(() => {
-    if (!valuationDate) return null;
-    const y = new Date(valuationDate).getUTCFullYear();
-    if (Number.isNaN(y)) return null;
-    const fys = buildDefaultFiscalYears(y);
+    const date = toOptionalDate(valuationDate);
+    if (!date) return null;
+    const fys = buildDefaultFiscalYears(date);
     return [fys[0].fiscalYearLabel, fys[1].fiscalYearLabel, fys[2].fiscalYearLabel];
   }, [valuationDate]);
 
