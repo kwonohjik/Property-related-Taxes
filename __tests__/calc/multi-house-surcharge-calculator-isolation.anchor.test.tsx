@@ -274,7 +274,7 @@ describe("CI-10 — 넘기기 안내(MHS2612-MS-49, 계획 anchor 31)", () => {
 /** 머리줄 「홈으로 이동」 → 확인 대화상자의 「홈으로 이동」 확인. */
 async function confirmHome() {
   act(() => { fireEvent.click(screen.getAllByRole("button", { name: "홈으로 이동" })[0]); });
-  const dialog = (await screen.findAllByRole("alertdialog").catch(() => [])).at(0) ?? (await screen.findByRole("dialog"));
+  const dialog = await screen.findByRole("dialog"); // ConfirmDialog는 BaseUI Dialog(role=dialog)
   const ok = Array.from(dialog.querySelectorAll("button")).find((b) => b.textContent === "홈으로 이동")!;
   act(() => { fireEvent.click(ok); });
   await flush();
@@ -315,13 +315,19 @@ describe("CI-10b — 홈 이동 오류 정리(MHS2612-MS-63)", () => {
     await confirmHome();
     expect(useOneHouseJudgmentStore.getState().surcharge.error).toBeNull();
   });
-  it("음성 짝: 오류 없이 홈으로 가도 배너가 없다", async () => {
+  it("음성 짝: 오류 없이 홈으로 가도 결과·단계가 비워지고 재진입한 ①에 오류 배너가 없다", async () => {
     stubFetch(false);
     atResult(form0());
     render(<Calc />);
     await flush();
     await confirmHome();
-    expect(useOneHouseJudgmentStore.getState().surcharge.error).toBeNull();
+    const sl = useOneHouseJudgmentStore.getState().surcharge;
+    expect(sl.error).toBeNull();
+    expect(sl.result).toBeNull();
+    expect(sl.currentStep).toBe(0);
+    cleanup();
+    render(<Calc />);
+    expect(screen.queryByText(/입력하세요|서버 오류/)).toBeNull();
   });
 });
 
@@ -340,11 +346,19 @@ describe("CI-11 — 홈 이동 결과 비우기(MHS2612-MS-78-M18)", () => {
   });
   it("짝: 1단계에서 홈이면 단계·결과를 건드리지 않는다", async () => {
     stubFetch(false);
-    useOneHouseJudgmentStore.setState({ formData: form0(), surcharge: { ...createInitialSurchargeSlot(), currentStep: 1 } });
+    atResult(form0());
+    const { unmount } = render(<Calc />);
+    await flush();
+    unmount();
+    const held = useOneHouseJudgmentStore.getState().surcharge.result;
+    expect(held).not.toBeNull();
+    // 결과가 남은 채 1단계로 돌아온 상태(isResult=false)
+    useOneHouseJudgmentStore.setState({ surcharge: { ...useOneHouseJudgmentStore.getState().surcharge, currentStep: 1 } });
     render(<Calc />);
     push.mockClear();
     await confirmHome();
     expect(useOneHouseJudgmentStore.getState().surcharge.currentStep).toBe(1);
+    expect(useOneHouseJudgmentStore.getState().surcharge.result).toBe(held);
     expect(push).toHaveBeenCalledWith("/");
   });
 });
