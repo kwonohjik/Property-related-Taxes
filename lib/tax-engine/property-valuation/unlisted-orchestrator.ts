@@ -502,7 +502,8 @@ export function evaluateUnlistedStockV2(
   }
 
   // STEP 8: ⑦·⑧·⑨ 할증평가 (§63③ — override된 finalPerShareValue 기준)
-  const premium = calcMaxShareholderPremium({
+  // 할증 인자는 한 객체로 — 유사상장법인 비교평가액 할증(§54⑥ 블록)도 같은 인자를 쓴다(인자 추가 시 자동 추종).
+  const premiumArgs = {
     finalPerShareValue,
     isMaxShareholder: input.isMaxShareholder,
     companySize: input.companySize,
@@ -510,7 +511,8 @@ export function evaluateUnlistedStockV2(
     explicitExclusionReason: input.premiumExclusionReason,
     section53_8_2: input.section53_8_2,
     valuationDate: toOptionalDate(input.evaluationDate),
-  });
+  };
+  const premium = calcMaxShareholderPremium(premiumArgs);
 
   if (premium.exclusionReason) {
     appliedRules.push(`§53⑧ ${premium.exclusionReason} — 할증 배제`);
@@ -603,15 +605,7 @@ export function evaluateUnlistedStockV2(
       : undefined;
     const clmPremium =
       clm && input.isMaxShareholder
-        ? calcMaxShareholderPremium({
-            finalPerShareValue: clm.comparisonValue,
-            isMaxShareholder: true,
-            companySize: input.companySize,
-            isContinuousLossLastThreeYears: input.isContinuousLossLastThreeYears,
-            explicitExclusionReason: input.premiumExclusionReason,
-            section53_8_2: input.section53_8_2,
-            valuationDate: toOptionalDate(input.evaluationDate),
-          })
+        ? calcMaxShareholderPremium({ ...premiumArgs, finalPerShareValue: clm.comparisonValue })
         : undefined;
     // C3: §54⑥ 70~130% 범위 기준은 §54 보충적평가 — §63② override값(finalPerShareValue)이 아닌
     //     override 전 supplementaryPerShareValue 전달 (범위 무오염).
