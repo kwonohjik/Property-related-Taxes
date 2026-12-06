@@ -8,6 +8,7 @@
 import { z } from "zod";
 import { baseItemSchema } from "./estate-item-base-schema";
 import { refineVacancyPortion } from "./inheritance-gift-required-refines";
+import { receivableIssue } from "@/lib/calc/estate-item-receivable-validate";
 import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-data";
 import { unlistedStockValuationV2Schema } from "./unlisted-stock-valuation-v2.schema";
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
@@ -352,10 +353,18 @@ export const receivableItemSchema = baseItemSchema
     receivableDiscountRateOverride: z
       .object({ numer: z.number(), denom: z.number() })
       .optional(),
+    receivableTermUndetermined: z.boolean().optional(),
     receivableValuationDate: z.union([z.string(), z.date()]).optional(),
   })
   .superRefine((item, ctx) => {
-    if (item.receivableMode === "discounted") {
+    // 시기(2001.1.1.·2004.1.1.)·입회금 5년 간주 — ⑧과 같은 leaf
+    const vd = item.receivableValuationDate;
+    const issue = receivableIssue(
+      item as EstateItem,
+      vd instanceof Date ? vd.toISOString() : vd,
+    );
+    if (issue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [issue.field], message: issue.message });
+    if (item.receivableMode === "discounted" && item.receivableTermUndetermined !== true) {
       const rows = item.receivableSchedule ?? [];
       if (rows.length === 0) {
         ctx.addIssue({
@@ -372,7 +381,7 @@ export const receivableItemSchema = baseItemSchema
           ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["receivableSchedule", i, "recoverDate"], message: "회수일을 입력하세요." });
         }
       });
-    } else {
+    } else if (item.receivableMode !== "discounted") {
       if (!((item.receivablePrincipal ?? 0) > 0)) {
         ctx.addIssue({
           code: z.ZodIssueCode.custom,
