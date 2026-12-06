@@ -24,9 +24,13 @@
  * - 날짜를 모르면(간편 미리보기 등) 현행(중견기업 배제 · 50% 초과 단계 없음)으로 본다 — U-03 선례.
  * - 50% 초과 입력이 없는 2000~2019 구간 엔진 fallback은 100분의 20(중소 2003~2004는 10)이다 — 도달 불가 방어(⑧·⑫가 입력을 요구).
  *
- * 확인 필요(범위 밖): ① 50% 문구 「발행주식총수등」(2012.1.1.본)→「의결권 있는 발행주식총수 또는 출자총액」(2019.12.25.본) 개정 시점,
- * ② 령 §53⑧ 7·8호(상속·증여로 벗어남·명의신탁) 도입 시점·4호 개정(2021.2.17.), ③ 2003~2004 중소기업 정의
- * (소득세법 시행령 §167의2 — 직전 사업연도 종료일 현재 중소기업기본법 §2)와 엔진 small의 일치, ④ 2009.1.1.부터 §60②(시가) 인정액에도 가산(MST 90469).
+ * 연혁 확인(KoreanLaw MCP 2026-12-06):
+ * - 50% 판단 분모: 2017.1.1.부터 「의결권 있는 발행주식총수 또는 출자총액」(법률 제14388호 부칙 §2), 그 전 「발행주식총수등」 — 고지 문구에 반영.
+ * - 령 §53⑧ 7호(상속·증여로 최대주주 아님)는 2003.1.1. 령 §53⑤6호부터 있었다. 8호(명의신탁)는 대통령령 제26960호(2016.2.5.) 신설 —
+ *   부칙 §7 「시행 이후 평가하는 분부터」(평가 시점 기준). 4호는 제31446호(2021.2.17.)로 넓어짐 — 부칙 §8 「시행 이후 신고하는 경우부터」.
+ *   2000~2002 법률은 결손만 제외하고 시행령에 위임하지 않았으므로 배제 사유 게이트는 평가기준일 2003.1.1.이 맞다.
+ * - 2003~2004 중소기업 정의: 령 §53⑥이 소득세법 시행령 §167의2(2003)·§167의4(2004)를 인용 — 둘 다 직전 사업연도 종료일 현재 중소기업기본법 §2.
+ * 확인 필요(범위 밖): 2009.1.1.부터 §60②(시가) 인정액에도 가산(MST 90469).
  */
 
 import { isBefore } from "../utc-date";
@@ -51,6 +55,17 @@ export const PREMIUM_TIER_ERA_FROM = parseISO("2000-01-01");
 export const PREMIUM_DECREE_ERA_FROM = parseISO("2003-01-01");
 /** 조특법 §100의2 시행 — 중소기업 최대주주등 할증 제외 */
 export const PREMIUM_SME_TAX_SPECIAL_FROM = parseISO("2005-01-01");
+/** §63③ 100분의 50 판단 분모가 「의결권 있는 발행주식총수 또는 출자총액」이 된 평가기준일 (법률 제14388호 부칙 §2) */
+export const OVER50_VOTING_SHARES_BASE_FROM = parseISO("2017-01-01");
+/** 상증령 §53⑥이 인용한 중소기업 정의 조문이 소득세법 시행령 §167의4로 바뀐 평가기준일 (대통령령 제18177호) */
+const SME_DEF_167_4_FROM = parseISO("2004-01-01");
+
+/** 평가기준일의 100분의 50 판단 분모 문구 */
+function over50Base(d: Date): string {
+  return isBefore(d, OVER50_VOTING_SHARES_BASE_FROM)
+    ? "발행주식총수등"
+    : `의결권 있는 발행주식총수 또는 출자총액(${VALUATION.PREMIUM_VOTING_SHARES_ADDENDA})`;
+}
 
 export type PremiumPercent = 0 | 10 | 15 | 20 | 30;
 /** 평가기준일 당시 존재한 §63③ 배제 사유 범위 — none(없음) · loss_only(3년 계속 결손만) · all(현행 목록) */
@@ -347,11 +362,11 @@ export function maxShareholderPremiumEraNotices(p: PremiumEraNoticeInput): strin
   if (tierEra && applied) {
     if (p.isOver50 === true) {
       notices.push(
-        `평가기준일 2019.12.31. 이전 — 최대주주등이 발행주식총수등의 100분의 50을 초과 보유(입력)해 100분의 ${p.premiumRate === 0.15 ? 15 : 30}을 가산했습니다(종전 ${VALUATION.MAX_SHAREHOLDER_PREMIUM} 단서, ${VALUATION.PREMIUM_2000_ADDENDA}; 2020.1.1. 폐지 ${VALUATION.PREMIUM_30_TIER_ADDENDA}).`,
+        `평가기준일 2019.12.31. 이전 — 최대주주등이 ${over50Base(d)}의 100분의 50을 초과 보유(입력)해 100분의 ${p.premiumRate === 0.15 ? 15 : 30}을 가산했습니다(종전 ${VALUATION.MAX_SHAREHOLDER_PREMIUM} 단서, ${VALUATION.PREMIUM_2000_ADDENDA}; 2020.1.1. 폐지 ${VALUATION.PREMIUM_30_TIER_ADDENDA}).`,
       );
     } else if (p.isOver50 === undefined) {
       notices.push(
-        `확인 필요: 평가기준일 2019.12.31. 이전 — 최대주주등이 발행주식총수등의 100분의 50을 초과 보유하면 가산율이 100분의 30(중소기업 15)입니다. 50% 초과 보유 여부 입력이 없어 100분의 ${p.premiumRate === 0.1 ? 10 : 20}으로 계산했습니다.`,
+        `확인 필요: 평가기준일 2019.12.31. 이전 — 최대주주등이 ${over50Base(d)}의 100분의 50을 초과 보유하면 가산율이 100분의 30(중소기업 15)입니다. 50% 초과 보유 여부 입력이 없어 100분의 ${p.premiumRate === 0.1 ? 10 : 20}으로 계산했습니다.`,
       );
     }
   }
@@ -362,7 +377,7 @@ export function maxShareholderPremiumEraNotices(p: PremiumEraNoticeInput): strin
   }
   if (p.companySize === "small" && applied && !isBefore(d, PREMIUM_DECREE_ERA_FROM) && isBefore(d, PREMIUM_SME_TAX_SPECIAL_FROM)) {
     notices.push(
-      `평가기준일 2003.1.1.~2004.12.31. — 중소기업 최대주주등 주식은 100분의 10(50% 초과 100분의 15)을 가산합니다(${VALUATION.MAX_SHAREHOLDER_PREMIUM} 괄호, ${VALUATION.PREMIUM_SME_RATE_ADDENDA}). 중소기업 정의는 당시 소득세법 시행령 §167의2(직전 사업연도 종료일 현재 중소기업기본법 §2) — 확인 필요.`,
+      `평가기준일 2003.1.1.~2004.12.31. — 중소기업 최대주주등 주식은 100분의 10(50% 초과 100분의 15)을 가산합니다(${VALUATION.MAX_SHAREHOLDER_PREMIUM} 괄호, ${VALUATION.PREMIUM_SME_RATE_ADDENDA}). 중소기업 정의는 당시 상증령 §53⑥이 인용한 ${isBefore(d, SME_DEF_167_4_FROM) ? VALUATION.PREMIUM_SME_DEF_2003 : VALUATION.PREMIUM_SME_DEF_2004}(직전 사업연도 종료일 현재 「중소기업기본법」 §2에 따른 중소기업)입니다.`,
     );
   }
   if (p.smeExcludedBy === "tax_special") {

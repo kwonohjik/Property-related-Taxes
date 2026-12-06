@@ -46,7 +46,7 @@ export function MaxShareholderOver50Field({ value, onChange, name, tone, field }
         required
         stacked
         field={field}
-        hint="최대주주등이 발행주식총수등의 100분의 50을 초과 보유하는지 선택합니다. 평가기준일 2000.1.1.~2019.12.31.에만 가산율이 갈립니다."
+        hint="최대주주등이 발행주식총수등(평가기준일 2017.1.1. 이후는 의결권 있는 발행주식총수 또는 출자총액)의 100분의 50을 초과 보유하는지 선택합니다. 평가기준일 2000.1.1.~2019.12.31.에만 가산율이 갈립니다."
       >
         <RadioCardGroup<Choice>
           lawLinks="상증법"
