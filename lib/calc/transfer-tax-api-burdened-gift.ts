@@ -502,7 +502,8 @@ export interface CompanionBurdenedGiftValuation {
 /**
  * 엔진 채무비율 분모 C(증여가액) — **증여세 평가 축**(건물 = 증여일 기준시가 `bgGiftBuildingStdPriceAtTransfer`, 미입력 시 양도시)으로
  * 지분 축소 뒤 Max. 엔진 `buildBurdenedGiftBreakdown` STEP 1b·`assertBurdenedGiftEligible`·`burdenedGiftPreDeemedBasis`와 같은 값이다.
- * ⑧ B/C > 1 검사와 ⑥ 사이드바 채무비율이 쓴다. 아래 `companionBurdenedGiftValuations`는 **양도시 기준시가 축**(승자 판정·④ 재배분)이라
+ * ⑧ B/C > 1 검사와 ⑥ 사이드바 채무비율이 쓴다. 이 함수가 맞추는 것은 분모 C다 — 컴패니언 묶음은 ④가 채무 B를 자산가액 비율로
+ * 재배분하므로(`apportionCompanionBurdenedGiftDebt`) 사이드바(자기 채무 ÷ 자기 C)와 엔진 채무비율이 다르다(종전부터). 아래 `companionBurdenedGiftValuations`는 **양도시 기준시가 축**(승자 판정·④ 재배분)이라
  * 증여일 건물 기준시가가 양도시와 다르면 C와 다르다 — 종전 ⑧이 그 값으로 B/C를 비교해 엔진이 계산하는 입력을 막거나 다른 C를 보였다.
  */
 export function bgGiftValuationC(asset: AssetForm, ownershipRatio: number, giftDate?: string): number {

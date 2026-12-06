@@ -25,6 +25,7 @@ import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { allIssues, captureBody } from "./_one-house-pr3a-calc-route";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { computeTransferSummary, createDefaultTransferFormData, type AssetForm, type TransferFormData } from "@/lib/stores/calc-wizard-store";
+import { asset as ownerAsset, bldg, formOf as ownerForm } from "../api/_bg-owner-split-fixtures";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never);
@@ -49,10 +50,10 @@ const house = (o: Record<string, unknown>) =>
     bgAcquisitionMethod: "actual", bgActualAcquisitionTotal: "150000000", ...o,
   })) as AssetForm;
 
-const form = (a: AssetForm) =>
+const form = (a: AssetForm | AssetForm[], extra: Record<string, unknown> = {}) =>
   Object.assign(createDefaultTransferFormData(), {
     transferDate: "2026-02-16", filingDate: "2026-04-30", totalTransferExpense: "0", isOneHousehold: false, householdHousingCount: "2",
-    householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true, assets: [a],
+    householdNoOtherHousesConfirmed: true, householdNoPresaleRightsConfirmed: true, assets: Array.isArray(a) ? a : [a], ...extra,
   }) as TransferFormData;
 
 const excessIssues = (f: TransferFormData) => allIssues(f).map(String).filter((m) => m.includes("을 초과합니다"));
@@ -108,5 +109,21 @@ describe("⑥ 사이드바 채무비율 — 엔진 C와 같은 분모", () => {
       null,
     ).burdenedGift!;
     expect(s.debtRatio).toBe(100_000_000 / 150_000_000);
+  });
+
+  it("축 B(지분 분할 1/2 × 2장): 물건 전체 채무 1억 / 전체 C 3억 = 1/3 — 엔진 채무비율과 같다(사이드바는 지분 축소 안 함)", async () => {
+    const a1 = house({ bgValuationMode: "sangjeungbeop_standard", ownershipNumerator: "1", ownershipDenominator: "2", bgLendingDepositTotal: "0", bgMortgageDebtAmount: "100000000", bgMortgageSetAmount: "100000000" });
+    const a2 = house({ assetId: "h2", bgValuationMode: "sangjeungbeop_standard", ownershipNumerator: "1", ownershipDenominator: "2" });
+    const f = form([a1, a2], { assetSplitMode: "fractional" });
+    expect(computeTransferSummary(f, null).burdenedGift?.debtRatio).toBe(1 / 3);
+  });
+
+  it("토지·건물 소유자 분리(건물만 증여): 사이드바 채무비율 = 엔진 채무비율", async () => {
+    const f = ownerForm([ownerAsset(1, bldg("200,000,000", "80,000,000"))]) as TransferFormData;
+    const r = await post(f);
+    expect(r.status).toBe(200);
+    const engineRatio = r.j.data.result.transferBurdenedGiftBreakdown.debtRatio; // 단건 응답 { mode, result }
+    expect(computeTransferSummary(f, null).burdenedGift?.debtRatio).toBe(engineRatio);
+    expect(engineRatio).toBe(0.5);
   });
 });
