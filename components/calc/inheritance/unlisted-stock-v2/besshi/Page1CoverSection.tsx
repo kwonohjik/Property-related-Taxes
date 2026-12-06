@@ -20,6 +20,7 @@ import {
   resolveCapitalDisplay,
 } from "./besshi-form-constants";
 import { resolveNonPremiumRow7Label } from "./besshi-form-constants";
+import { resolvePremiumPercent } from "@/lib/calc/max-shareholder-premium-display";
 
 export interface Page1CoverSectionProps {
   input: UnlistedStockValuationInput;
@@ -122,7 +123,7 @@ export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionP
                   <ResultTableRow
                     testid="p1-⑦-㉮"
                     cellNum="⑦㉮"
-                    label={BESSHI_P1_SECTION3.premiumSurcharge((result.premiumRate * 100).toFixed(0))}
+                    label={BESSHI_P1_SECTION3.premiumSurcharge(String(resolvePremiumPercent({ percent: result.premiumPercent, rate: result.premiumRate })))}
                     value={fmt(result.premiumPerShare - result.finalPerShareValue)}
                   />
                   <ResultTableRow

@@ -26,6 +26,7 @@ import {
   LS_P1_LABELS,
   LS_P1_STOCK_CLASS_LABEL,
   LS_P2_HEADERS,
+  listedPremiumRateLine,
   stripTradingExclusionSuffix,
 } from "@/components/calc/inheritance/listed-stock/besshi/listed-besshi-constants";
 import type {
@@ -235,6 +236,11 @@ function Page1(props: Props) {
           />
         </View>
       </View>
+
+      {/* §63③ 적용 할증률 — 할증 적용 시만 */}
+      {listedPremiumRateLine(page1Values) && (
+        <Text style={{ fontSize: 8, marginTop: 4 }}>※ {listedPremiumRateLine(page1Values)}</Text>
+      )}
 
       {/* §53⑧ 배제 사유 — 있을 때만 */}
       {page1Values.premiumExclusionLabel && (

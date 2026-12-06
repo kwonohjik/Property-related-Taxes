@@ -41,7 +41,7 @@ describe("U-26·U-51 — 간편평가 화면", () => {
 
   it("§63③ 최대주주 할증 토글이 있다 · 환원율 입력 칸 대신 법정 고정 안내", () => {
     renderWith(item());
-    expect(screen.getByText("§63③ 최대주주 등 할증평가 (×120%)")).toBeTruthy();
+    expect(screen.getByText("§63③ 최대주주 등 할증평가")).toBeTruthy();
     expect(screen.getByTestId("simple-cap-rate-fixed").textContent).toContain("상증규 §17 (10%)");
     expect(screen.queryByText("자본환원율", { selector: "label" })).toBeNull();
   });

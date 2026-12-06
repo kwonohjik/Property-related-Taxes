@@ -14,6 +14,7 @@ import { fmt } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/Bess
 import {
   LS_P1_LABELS,
   LS_P1_STOCK_CLASS_LABEL,
+  listedPremiumRateLine,
 } from "./listed-besshi-constants";
 import type { ListedStockBesshiData } from "@/lib/tax-engine/types/listed-stock-valuation.types";
 
@@ -219,6 +220,16 @@ export function Page1CoverSection({ besshi }: Props) {
           />
         </div>
       </div>
+
+      {/* §63③ 적용 할증률 (할증 적용 시) — 공식 서식 ⑩ 라벨은 「⑨ × 할증률」이라 가산율을 줄로 보인다 */}
+      {listedPremiumRateLine(page1Values) && (
+        <div
+          className="text-xs text-slate-600 mt-2"
+          data-testid="ls-besshi-p1-premium-rate"
+        >
+          ※ {listedPremiumRateLine(page1Values)}
+        </div>
+      )}
 
       {/* §63③ 배제 사유 안내 (해당 시) */}
       {page1Values.premiumExclusionLabel && (

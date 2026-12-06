@@ -55,6 +55,7 @@ import type {
   FiscalYearBreakdown,
 } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
+import { resolvePremiumPercent } from "@/lib/calc/max-shareholder-premium-display";
 
 registerFonts();
 
@@ -95,7 +96,7 @@ function Page1Cover({ input, result, taxKind }: { input: UnlistedStockValuationI
   const evalDate = toOptionalDate(input.evaluationDate);
   const evalDateStr =
     evalDate instanceof Date && !isNaN(evalDate.getTime()) ? evalDate.toISOString().slice(0, 10) : "-";
-  const pct = (result?.premiumRate ?? 0) * 100;
+  const pct = resolvePremiumPercent({ percent: result?.premiumPercent, rate: result?.premiumRate });
   const capitalDisplay = resolveCapitalDisplay(input.capital, input.faceValuePerShare, input.totalShares);
 
   return (
@@ -177,7 +178,7 @@ function Page1Cover({ input, result, taxKind }: { input: UnlistedStockValuationI
                 <ResultRow cellNum="⑦" label={BESSHI_P1_SECTION3.maxShareholderHeader} value={result.premiumPerShare} emphasized />
                 <ResultRow
                   cellNum="⑦㉮"
-                  label={BESSHI_P1_SECTION3.premiumSurcharge(pct.toFixed(0))}
+                  label={BESSHI_P1_SECTION3.premiumSurcharge(String(pct))}
                   value={result.premiumPerShare - result.finalPerShareValue}
                 />
                 <ResultRow cellNum="⑦㉯" label={BESSHI_P1_SECTION3.premiumTotal} value={result.premiumPerShare} emphasized />

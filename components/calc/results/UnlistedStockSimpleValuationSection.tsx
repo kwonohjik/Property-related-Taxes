@@ -15,10 +15,11 @@ import { useState } from "react";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isSimpleModeUnlisted } from "@/lib/calc/unlisted-valuation-mode";
 import { evaluateUnlistedSimpleStock } from "@/lib/tax-engine/property-valuation-stock";
-import { STOCK_PREMIUM_EXCLUSION_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 import { toOptionalDate } from "@/lib/api/date-coerce";
+import { premiumMultiplierPercentLabel } from "@/lib/calc/max-shareholder-premium-display";
+import { premiumExclusionDisplayLabel } from "@/lib/calc/max-shareholder-premium-display";
 import { section54_1FloorPercentLabel } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 import { section54_1EraNotices } from "@/lib/tax-engine/property-valuation/section-54-1-floor-era";
 import { section54_4BasisText } from "@/lib/tax-engine/data/section-54-4-basis-labels";
@@ -124,7 +125,7 @@ export function UnlistedStockSimpleValuationSection({
                   {sv.premium.premiumRate > 0 && (
                     <tr className="border-b border-border font-semibold" data-testid={`unlisted-simple-premium-${i}`}>
                       <th className={LBL}>
-                        최대주주 할증 후 1주당 (§63③ — 1주당 평가액 × {100 + sv.premium.premiumRate * 100}%)
+                        최대주주 할증 후 1주당 (§63③ — 1주당 평가액 × {premiumMultiplierPercentLabel(sv.premium.premiumPercent)})
                       </th>
                       <td className={AMT}>{formatKRW(sv.premium.premiumPerShare)}</td>
                     </tr>
@@ -132,7 +133,7 @@ export function UnlistedStockSimpleValuationSection({
                   {sv.premium.exclusionReason && (
                     <tr className="border-b border-border/60" data-testid={`unlisted-simple-premium-excluded-${i}`}>
                       <th className={LBL}>
-                        최대주주 할증 배제 (§53⑧ — {STOCK_PREMIUM_EXCLUSION_LABELS[sv.premium.exclusionReason]})
+                        최대주주 할증 배제 (§53⑧ — {premiumExclusionDisplayLabel(sv.premium.exclusionReason, sv.premium.smeExcludedBy)})
                       </th>
                       <td className={AMT}>0%</td>
                     </tr>
