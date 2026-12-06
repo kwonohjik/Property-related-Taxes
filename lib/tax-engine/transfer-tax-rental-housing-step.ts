@@ -49,7 +49,8 @@ import { splitAppurtenantExcess, splitLaterAcquiredLand, buildRentalPartRateDeta
 import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import { applyRentalHousingReductions } from "./transfer-tax-rental-housing-reductions";
 import { RENTAL_HOUSING_INCOME_DEDUCTION_ORDER_NOTICE, finalizeRentalHousingIncomeDeduction, resolveRentalHousingIncomeDeduction } from "./transfer-tax-rental-housing-income-deduction";
-import { buildRentalLthdParts, rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
+import { buildRentalLthdParts } from "./transfer-tax-rental-housing-lthd-parts";
+import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
 import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
 import {
   rentalResidenceProvisoLabel,

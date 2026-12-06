@@ -21,18 +21,22 @@ vi.mock("@/lib/api/rate-limit", () => ({
 }));
 
 import { POST as SINGLE } from "@/app/api/calc/transfer/route";
-import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { toDate } from "@/lib/api/date-coerce";
 import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
 import { RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE } from "@/lib/tax-engine/transfer-tax-rental-housing-step";
 import { RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE } from "@/lib/tax-engine/transfer-tax-rental-housing-step-notices";
-import { rentalAForm, rentalRoster, type RentalAForm } from "../../_helpers/rental-a-lthd-forms";
+import { rentalAForm } from "../../_helpers/rental-a-lthd-forms";
+import { rentalRoster } from "../../_helpers/rental-a-lthd-forms";
+import type { RentalAForm } from "../../_helpers/rental-a-lthd-forms";
 
 const LTHD_STEP_LABEL = "장기보유특별공제 배제 — 다주택 중과";
 let transferDate = "2020-08-03";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(
-    async () => loadFallbackTransferRates(new Date(transferDate)) as Awaited<ReturnType<typeof preloadTaxRates>>,
+    async () => loadFallbackTransferRates(toDate(transferDate, "transferDate")) as Awaited<ReturnType<typeof preloadTaxRates>>,
   );
 });
 afterEach(() => vi.unstubAllGlobals());
@@ -81,6 +85,7 @@ const withRoster = (transferDate: string, acquisitionDate = "2015-01-01") =>
   rentalAForm({ transferDate, acquisitionDate, count: 3, units: 2, houses: rows() });
 
 // MHS2612-MS-18
+// 주의: A1·A3의 3주택 중과는 명부 두 행에 2호 등록 사실이 없어 「모름 = 불성립」으로 3주택 중과가 된 시료다 — 같은 입력에 등록 사실(등록·사업자등록일 등)을 더하면 영 §167의3①10호로 중과 배제(77,935,000 · 장특 400,000,000, 실측)로 갈린다. 카드 사실의 중과 주택 집합 반영은 MS-12·MS-19 축(P-05-b)에서 다시 잰다 — 그때 값이 뒤집혀도 이 게이트(장특 = isSurchargeCase)의 회귀가 아니다.
 describe("MHS2612-MS-18 ⑳ A 장특 게이트 — 시나리오 무관(§95② 괄호)", () => {
   it("A1 2020-08-03 · 3주택 중과(+20%p) → 장특 0 · 총 234,410,000 (수정 전 장특 400,000,000 · 130,185,000) + 고지 = 기존 상수", async () => {
     const o = await run(withRoster("2020-08-03"));

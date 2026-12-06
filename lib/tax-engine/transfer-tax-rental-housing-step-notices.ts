@@ -6,18 +6,27 @@
  */
 
 import { calculateHoldingPeriod } from "./tax-utils";
-import { TRANSFER_RENTAL_HOUSING, NBL, TRANSFER } from "./legal-codes/transfer";
+import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
+import { NBL } from "./legal-codes/transfer";
+import { TRANSFER } from "./legal-codes/transfer";
 import { CRISIS_ACQ_EXCLUSION_WINDOW } from "./legal-codes/surcharge-transition";
-import { isPhrpScenarioId, nontaxableIncomeLabel } from "./transfer-tax/rental-housing-exception/display-labels";
-import { buildPrhpTable2ReadingNotice, buildRentalPeriodPendingNotice, prhpSurchargeUnverifiedNotice } from "./transfer-tax-rental-housing-judge";
+import { isPhrpScenarioId } from "./transfer-tax/rental-housing-exception/display-labels";
+import { nontaxableIncomeLabel } from "./transfer-tax/rental-housing-exception/display-labels";
+import { buildPrhpTable2ReadingNotice } from "./transfer-tax-rental-housing-judge";
+import { buildRentalPeriodPendingNotice } from "./transfer-tax-rental-housing-judge";
+import { prhpSurchargeUnverifiedNotice } from "./transfer-tax-rental-housing-judge";
 import type { CalculationStep, TransferTaxInput } from "./types/transfer.types";
 import type { SplitGainResult } from "./types/transfer-split-gain.types";
 import type { RentalHousingExceptionResult } from "./transfer-tax/rental-housing-exception/types";
-import { highValueExcessRulingNoticeText, laterLandExemptNotice } from "./transfer-tax-appurtenant-land";
-import { splitAppurtenantExcess, splitLaterAcquiredLand, toNonBusinessLandPart } from "./transfer-tax-rental-housing-nbl-split";
+import { highValueExcessRulingNoticeText } from "./transfer-tax-appurtenant-land";
+import { laterLandExemptNotice } from "./transfer-tax-appurtenant-land";
+import { splitAppurtenantExcess } from "./transfer-tax-rental-housing-nbl-split";
+import { splitLaterAcquiredLand } from "./transfer-tax-rental-housing-nbl-split";
+import { toNonBusinessLandPart } from "./transfer-tax-rental-housing-nbl-split";
 import { buildCalculatedTaxStep } from "./transfer-tax-split-rate";
 import type { calcTax } from "./transfer-tax-rate-calc";
-import { applyRentalLthdPartsToSplit, rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
+import { applyRentalLthdPartsToSplit } from "./transfer-tax-rental-housing-lthd-parts";
+import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
 
 /**
  * MHS2612-MS-18 — 위기 취득(부칙 §14① · 세율만 기본세율)인 ⑳ 주택의 장기보유특별공제 배제 고지.
