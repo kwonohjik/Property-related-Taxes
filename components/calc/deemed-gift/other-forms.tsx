@@ -28,6 +28,7 @@ import { excessDividendPriorNeedsSurcharge } from "@/lib/calc/gift-deemed-excess
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type { DeemedFormState } from "./shared";
 import { SameClausePriorTable } from "./SameClausePriorTable";
+import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 
 export { SpecificCorpFields } from "./specific-corp-form";
 
@@ -399,10 +400,10 @@ export function ListingGainFields({ form, set }: Props) {
           ]}
         />
         {form.lgCorpGrowthMode === "direct" ? (
-          <CurrencyInput label="1주당 기업가치 실질증가이익" allowNegative value={form.lgCorpGrowth} onChange={(v) => set({ lgCorpGrowth: v })} hint="시행령 §31의3⑤ (기업가치 감소 시 음수 입력)" />
+          <CurrencyInput label="1주당 기업가치 실질증가이익" allowNegative value={form.lgCorpGrowth} onChange={(v) => set({ lgCorpGrowth: v })} hint={`시행령 §31의3⑤ (기업가치 감소 시 음수 입력) · 결손금 등으로 1주당 순손익액으로 계산하는 것이 불합리하면 1주당 순자산가액의 증가분으로 계산할 수 있음(${GIFT.LISTING_GAIN_CORP_GROWTH_NET_ASSET})`} />
         ) : (
           <>
-            <CurrencyInput label="사업연도별 1주당 순손익액 합계" allowNegative value={form.lgTotalNetIncome} onChange={(v) => set({ lgTotalNetIncome: v })} hint="증여·취득일 속한 사업연도개시일~상장전일 합계 (령§31의3⑤1, 결손 시 음수) · 상장일이 속한 사업연도분을 산정하기 어려우면 직전 사업연도 1주당 순손익액을 월수 비율로 안분(집행기준 41의3-31의3-5 다목)" />
+            <CurrencyInput label="사업연도별 1주당 순손익액 합계" allowNegative value={form.lgTotalNetIncome} onChange={(v) => set({ lgTotalNetIncome: v })} hint={`증여·취득일 속한 사업연도개시일~상장전일 합계 (령§31의3⑤1, 결손 시 음수) · 상장일이 속한 사업연도분을 산정하기 어려우면 직전 사업연도 1주당 순손익액 ÷ 직전 사업연도 월수 × 상장일이 속한 사업연도 개시일부터 상장일 전일까지 월수로 할 수 있음(${GIFT.LISTING_GAIN_LISTING_YEAR_NET_INCOME}) · 결손금 등으로 불합리하면 「1주당 기업가치 직접 입력」에 1주당 순자산가액 증가분 입력(${GIFT.LISTING_GAIN_CORP_GROWTH_NET_ASSET})`} />
             <CurrencyInput hideUnit label="사업연도개시일~상장전일 월수" value={form.lgMonthsBusinessStart} onChange={(v) => set({ lgMonthsBusinessStart: v })} hint="분모 월수 (1월미만은 1월)" placeholder="월수" />
             <CurrencyInput hideUnit label="증여·취득일~정산기준일 월수" value={form.lgMonthsAcqToSettlement} onChange={(v) => set({ lgMonthsAcqToSettlement: v })} hint={`곱수 월수 (령§31의3⑤2, 1월미만은 1월)${form.giftDate && settlementDate ? ` — 증여·취득일 ${form.giftDate}부터 정산기준일 ${settlementDate}까지` : ""}`} placeholder="월수" />
             <p className="text-xs font-medium text-emerald-800 dark:text-emerald-200" data-testid="lg-corp-growth-echo">
