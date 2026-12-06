@@ -534,6 +534,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "INH_RULE.RENTAL_CONVERSION_RATE",
+    citation: "상증칙 §15의2",
+    // 율이 바뀌면(현행 100분의 12) `valuation/rental-conversion-rate.ts`의 연혁 표를 함께 고친다.
+    keywords: ["임대가액의 계산", "영 제50조제7항", "100분의 12"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH_RULE.UNLISTED_STOCK_RATE",
     citation: "상증칙 §17",
     keywords: ["영 제54조제1항의 계산식", "연간 100분의 10"],

@@ -45,10 +45,14 @@ import {
 //   평가 로직은 무변경. 임대차·지상권·무체재산권 / 현금·금융·가상자산만 파일을 옮겼다.
 // ============================================================
 import {
-  LEASE_CONVERSION_RATE,
   evaluateSuperficies,
   evaluateIntangibleIp,
 } from "./property-valuation-special-rights";
+import {
+  RENTAL_CONVERSION_NO_RATE_NOTICE,
+  capitalizeAnnualRent,
+  rentalConversionRatePercent,
+} from "./valuation/rental-conversion-rate";
 import {
   evaluateCash,
   evaluateFinancial,
@@ -115,13 +119,23 @@ function resolveValuationAmount(item: EstateItem): {
 
 /**
  * §61⑤·시행령 §50⑦·시행규칙 §15의2 — 임대 부동산 임대료환산가액.
- * 환산가액 = (월 임대료 × 12 ÷ 12%) + 임대보증금. 월세 미입력 시 0(미적용).
+ * 환산가액 = (월 임대료 × 12 ÷ 율) + 임대보증금. 율은 평가기준일별 12%·18%(`rental-conversion-rate.ts`).
+ * 월세 미입력 또는 율이 없는 시기(1999.5.6. 이전)는 0(미적용).
  * convertLeaseToValue(보증금 자본환원 별도 용도)와 다른 산식 — 혼동 금지.
  */
-function calcRentalConversionValue(item: EstateItem): number {
+function calcRentalConversionValue(item: EstateItem, ratePercent: RentalRatePercent): number {
   const monthly = item.monthlyRent ?? 0;
-  if (monthly <= 0) return 0;
-  return Math.floor((monthly * 12) / LEASE_CONVERSION_RATE) + (item.leaseDeposit ?? 0);
+  if (monthly <= 0 || ratePercent === null) return 0;
+  return capitalizeAnnualRent(monthly * 12, ratePercent) + (item.leaseDeposit ?? 0);
+}
+
+type RentalRatePercent = ReturnType<typeof rentalConversionRatePercent>;
+
+/** 율이 없는 시기에 보충평가 + 월세 입력 → 환산을 하지 않았다는 「확인 필요」 안내 */
+function rentalNoRateWarnings(item: EstateItem, method: ValuationMethod, ratePercent: RentalRatePercent): string[] {
+  return method === "standard_price" && ratePercent === null && (item.monthlyRent ?? 0) > 0
+    ? [RENTAL_CONVERSION_NO_RATE_NOTICE]
+    : [];
 }
 
 /**
@@ -155,12 +169,13 @@ function applyCollateralFloor(
   amount: number,
   item: EstateItem,
   method: ValuationMethod,
+  ratePercent: RentalRatePercent,
 ): { valuatedAmount: number; securedClaim: number; raised: boolean; rentalRaised: boolean } {
   // ㉱ 임대료환산가액 — 보충평가 케이스만 (§61⑤). 1동 일부 임대 시 임대분 환산 + 미임대분 기준시가.
   let baseAmount = amount;
   let rentalRaised = false;
   if (method === "standard_price") {
-    const rentalValue = calcRentalConversionValue(item);
+    const rentalValue = calcRentalConversionValue(item, ratePercent);
     if (rentalValue > 0) {
       // 임대보증금 평가특례액 = 임대분 환산가액 + 미임대분 기준시가(미임대 미입력 시 0 = 종전 동작).
       const specialValue = rentalValue + calcVacantPortionStandardPrice(item);
@@ -180,10 +195,16 @@ function applyCollateralFloor(
 function extraCollateralRows(
   item: EstateItem,
   rentalRaised: boolean,
+  ratePercent: RentalRatePercent,
 ): CalculationStep[] {
   const rows: CalculationStep[] = [];
-  if (rentalRaised) {
-    const rentalValue = calcRentalConversionValue(item);
+  if (rentalRaised && ratePercent !== null) {
+    const rentalValue = calcRentalConversionValue(item, ratePercent);
+    // 율은 평가기준일마다 다르다(상증칙 §15의2) — 어느 율로 나눴는지 행에 밝힌다.
+    const note =
+      ratePercent === 18
+        ? `1년간 임대료 ÷ 18% + 임대보증금 — 2009.4.22. 이전 상속·증여분(${VALUATION.RENTAL_CONVERSION_RATE_RULE} 종전 규정 · §61⑤는 당시 제7항)`
+        : `1년간 임대료 ÷ 12% + 임대보증금 (${VALUATION.RENTAL_CONVERSION_RATE_RULE})`;
     const vacantArea = item.vacantBuildingArea ?? 0;
     const totalArea = item.totalBuildingArea ?? 0;
     const hasVacant = vacantArea > 0 && totalArea > 0;
@@ -193,7 +214,7 @@ function extraCollateralRows(
       const vacantLandStd = Math.floor(
         safeMultiply(item.appurtenantLandStandardPrice ?? 0, vacantArea) / totalArea,
       );
-      rows.push({ label: "§61⑤ 임대료환산가액 (임대분)", amount: rentalValue, lawRef: VALUATION.RENTAL_CONVERSION });
+      rows.push({ label: "§61⑤ 임대료환산가액 (임대분)", amount: rentalValue, lawRef: VALUATION.RENTAL_CONVERSION, note });
       if (vacantBuildingStd > 0) {
         rows.push({ label: "미임대분 건물 기준시가", amount: vacantBuildingStd, lawRef: VALUATION.RENTAL_CONVERSION });
       }
@@ -208,7 +229,7 @@ function extraCollateralRows(
     } else {
       // 환산가액 자체를 보인다 — 최종 평가액은 §66 담보채권액 하한이 더 크면 그 값이라
       // 이 행에 넣으면 환산가액이 담보채권액으로 둔갑한다(교재 저당권 사례: 환산 5억 → 5.2억 표시).
-      rows.push({ label: "§61⑤ 임대료환산가액 적용", amount: rentalValue, lawRef: VALUATION.RENTAL_CONVERSION });
+      rows.push({ label: "§61⑤ 임대료환산가액 적용", amount: rentalValue, lawRef: VALUATION.RENTAL_CONVERSION, note });
     }
   }
   const cg = item.creditGuaranteeAmount ?? 0;
@@ -230,7 +251,12 @@ export const COLLATERAL_DEBT_NOTICE =
 // 토지 평가 (§61 ① — 개별공시지가)
 // ============================================================
 
-export function evaluateLand(item: EstateItem): PropertyValuationResult {
+export function evaluateLand(
+  item: EstateItem,
+  /** 평가기준일(상속개시일·증여일) — §61⑤ 임대료 환산 율(12%·18%) 판정. 없으면 현행 12%. */
+  valuationDate?: string,
+): PropertyValuationResult {
+  const rentalRate = rentalConversionRatePercent(valuationDate);
   if (item.category !== "real_estate_land") {
     throw new TaxCalculationError(
       TaxErrorCode.INVALID_INPUT,
@@ -239,7 +265,7 @@ export function evaluateLand(item: EstateItem): PropertyValuationResult {
   }
 
   const { amount, method } = resolveValuationAmount(item);
-  const { valuatedAmount, securedClaim, raised, rentalRaised } = applyCollateralFloor(amount, item, method);
+  const { valuatedAmount, securedClaim, raised, rentalRaised } = applyCollateralFloor(amount, item, method, rentalRate);
 
   return {
     estateItemId: item.id,
@@ -247,7 +273,7 @@ export function evaluateLand(item: EstateItem): PropertyValuationResult {
     valuatedAmount,
     breakdown: [
       { label: "토지 평가액", amount, lawRef: VALUATION.REAL_ESTATE_SUPP },
-      ...extraCollateralRows(item, rentalRaised),
+      ...extraCollateralRows(item, rentalRaised, rentalRate),
       ...(raised
         ? [{ label: "§66 담보채권액 하한 적용", amount: valuatedAmount, lawRef: VALUATION.COLLATERAL_SPECIAL }]
         : []),
@@ -256,6 +282,7 @@ export function evaluateLand(item: EstateItem): PropertyValuationResult {
     warnings: [
       ...(method === "standard_price" ? ["개별공시지가 기준 보충적 평가 적용 — 시가 확인 권장"] : []),
       ...(securedClaim > 0 ? [COLLATERAL_DEBT_NOTICE] : []),
+      ...rentalNoRateWarnings(item, method, rentalRate),
     ],
   };
 }
@@ -264,7 +291,12 @@ export function evaluateLand(item: EstateItem): PropertyValuationResult {
 // 아파트 평가 (§61 ① — 공동주택 기준시가 / 시가 우선)
 // ============================================================
 
-export function evaluateApartment(item: EstateItem): PropertyValuationResult {
+export function evaluateApartment(
+  item: EstateItem,
+  /** 평가기준일(상속개시일·증여일) — §61⑤ 임대료 환산 율(12%·18%) 판정. 없으면 현행 12%. */
+  valuationDate?: string,
+): PropertyValuationResult {
+  const rentalRate = rentalConversionRatePercent(valuationDate);
   if (item.category !== "real_estate_apartment") {
     throw new TaxCalculationError(
       TaxErrorCode.INVALID_INPUT,
@@ -273,7 +305,7 @@ export function evaluateApartment(item: EstateItem): PropertyValuationResult {
   }
 
   const { amount, method } = resolveValuationAmount(item);
-  const { valuatedAmount, securedClaim, raised, rentalRaised } = applyCollateralFloor(amount, item, method);
+  const { valuatedAmount, securedClaim, raised, rentalRaised } = applyCollateralFloor(amount, item, method, rentalRate);
 
   const warnings: string[] = [];
   if (method === "standard_price") {
@@ -282,6 +314,7 @@ export function evaluateApartment(item: EstateItem): PropertyValuationResult {
   if (securedClaim > 0) {
     warnings.push(COLLATERAL_DEBT_NOTICE);
   }
+  warnings.push(...rentalNoRateWarnings(item, method, rentalRate));
 
   return {
     estateItemId: item.id,
@@ -289,7 +322,7 @@ export function evaluateApartment(item: EstateItem): PropertyValuationResult {
     valuatedAmount,
     breakdown: [
       { label: "아파트 평가액", amount, lawRef: VALUATION.PRINCIPLE },
-      ...extraCollateralRows(item, rentalRaised),
+      ...extraCollateralRows(item, rentalRaised, rentalRate),
       ...(raised
         ? [{ label: "§66·§63② 담보채권액(저당+임대보증금) 하한 적용", amount: valuatedAmount, lawRef: VALUATION.COLLATERAL_SPECIAL }]
         : []),
@@ -303,7 +336,12 @@ export function evaluateApartment(item: EstateItem): PropertyValuationResult {
 // 단독주택·다가구 평가 (§61 ① — 개별주택가격 / 시가 우선)
 // ============================================================
 
-export function evaluateDetachedHouse(item: EstateItem): PropertyValuationResult {
+export function evaluateDetachedHouse(
+  item: EstateItem,
+  /** 평가기준일(상속개시일·증여일) — §61⑤ 임대료 환산 율(12%·18%) 판정. 없으면 현행 12%. */
+  valuationDate?: string,
+): PropertyValuationResult {
+  const rentalRate = rentalConversionRatePercent(valuationDate);
   if (item.category !== "real_estate_building") {
     throw new TaxCalculationError(
       TaxErrorCode.INVALID_INPUT,
@@ -318,7 +356,7 @@ export function evaluateDetachedHouse(item: EstateItem): PropertyValuationResult
   const landAddon =
     method === "standard_price" ? (item.appurtenantLandStandardPrice ?? 0) : 0;
   const amount = baseAmount + landAddon;
-  const { valuatedAmount, securedClaim, raised, rentalRaised } = applyCollateralFloor(amount, item, method);
+  const { valuatedAmount, securedClaim, raised, rentalRaised } = applyCollateralFloor(amount, item, method, rentalRate);
 
   return {
     estateItemId: item.id,
@@ -331,7 +369,7 @@ export function evaluateDetachedHouse(item: EstateItem): PropertyValuationResult
             { label: "부수토지 개별공시지가", amount: landAddon, lawRef: VALUATION.REAL_ESTATE_SUPP },
           ]
         : [{ label: "단독주택 평가액", amount, lawRef: VALUATION.REAL_ESTATE_SUPP }]),
-      ...extraCollateralRows(item, rentalRaised),
+      ...extraCollateralRows(item, rentalRaised, rentalRate),
       ...(raised
         ? [{ label: "§66·§63② 담보채권액(저당+임대보증금) 하한 적용", amount: valuatedAmount, lawRef: VALUATION.COLLATERAL_SPECIAL }]
         : []),
@@ -340,6 +378,7 @@ export function evaluateDetachedHouse(item: EstateItem): PropertyValuationResult
     warnings: [
       ...(method === "standard_price" ? ["개별주택가격 보충적 평가 — 시가 확인 권장"] : []),
       ...(securedClaim > 0 ? [COLLATERAL_DEBT_NOTICE] : []),
+      ...rentalNoRateWarnings(item, method, rentalRate),
     ],
   };
 }
@@ -348,7 +387,12 @@ export function evaluateDetachedHouse(item: EstateItem): PropertyValuationResult
 // 상업용 건물 평가 (§61 ① — 건물 기준시가)
 // ============================================================
 
-export function evaluateBuilding(item: EstateItem): PropertyValuationResult {
+export function evaluateBuilding(
+  item: EstateItem,
+  /** 평가기준일(상속개시일·증여일) — §61⑤ 임대료 환산 율(12%·18%) 판정. 없으면 현행 12%. */
+  valuationDate?: string,
+): PropertyValuationResult {
+  const rentalRate = rentalConversionRatePercent(valuationDate);
   if (item.category !== "real_estate_building") {
     throw new TaxCalculationError(
       TaxErrorCode.INVALID_INPUT,
@@ -356,7 +400,7 @@ export function evaluateBuilding(item: EstateItem): PropertyValuationResult {
     );
   }
   const { amount, method } = resolveValuationAmount(item);
-  const { valuatedAmount, securedClaim, raised, rentalRaised } = applyCollateralFloor(amount, item, method);
+  const { valuatedAmount, securedClaim, raised, rentalRaised } = applyCollateralFloor(amount, item, method, rentalRate);
 
   return {
     estateItemId: item.id,
@@ -364,7 +408,7 @@ export function evaluateBuilding(item: EstateItem): PropertyValuationResult {
     valuatedAmount,
     breakdown: [
       { label: "건물 평가액", amount, lawRef: VALUATION.REAL_ESTATE_SUPP },
-      ...extraCollateralRows(item, rentalRaised),
+      ...extraCollateralRows(item, rentalRaised, rentalRate),
       ...(raised
         ? [{ label: "§66 담보채권액 하한 적용", amount: valuatedAmount, lawRef: VALUATION.COLLATERAL_SPECIAL }]
         : []),
@@ -373,6 +417,7 @@ export function evaluateBuilding(item: EstateItem): PropertyValuationResult {
     warnings: [
       ...(method === "standard_price" ? ["건물 기준시가 보충적 평가 — 감정평가 고려 권장"] : []),
       ...(securedClaim > 0 ? [COLLATERAL_DEBT_NOTICE] : []),
+      ...rentalNoRateWarnings(item, method, rentalRate),
     ],
   };
 }
@@ -421,14 +466,18 @@ export function evaluateRentalConversion(item: EstateItem): PropertyValuationRes
 // 통합 평가 디스패처 — 자산 종류에 따라 적합한 함수 호출
 // ============================================================
 
-export function evaluateEstateItem(item: EstateItem): PropertyValuationResult {
+export function evaluateEstateItem(
+  item: EstateItem,
+  /** 평가기준일(상속개시일·증여일) — 부동산 §61⑤ 임대료 환산 율 판정에 쓴다. 없으면 현행. */
+  valuationDate?: string,
+): PropertyValuationResult {
   switch (item.category) {
     case "real_estate_land":
-      return evaluateLand(item);
+      return evaluateLand(item, valuationDate);
     case "real_estate_apartment":
-      return evaluateApartment(item);
+      return evaluateApartment(item, valuationDate);
     case "real_estate_building":
-      return evaluateDetachedHouse(item);
+      return evaluateDetachedHouse(item, valuationDate);
     case "cash":
       return evaluateCash(item);
     case "financial":
@@ -485,7 +534,7 @@ export function evaluateEstateItem(item: EstateItem): PropertyValuationResult {
 export function evaluateAllEstateItems(
   items: EstateItem[],
   /**
-   * 평가기준일(상속개시일·증여일) — 상장·간편 비상장 주식 보충평가에 전달(U-18).
+   * 평가기준일(상속개시일·증여일) — 상장·간편 비상장 주식 보충평가(U-18)와 부동산 §61⑤ 임대료 환산 율(2009.4.22. 이전 18%)에 전달.
    * 없으면 §53⑧2호 전부매각 할증 배제가 missing_input으로 꺼지고 §54④ 단서 연혁 게이트가 현행으로 본다.
    */
   valuationDate?: string,
@@ -505,7 +554,7 @@ export function evaluateAllEstateItems(
     if (i.category === "listed_stock" || i.category === "unlisted_stock") {
       return evaluateStockAsPropertyResult(i, valuationDate);
     }
-    return evaluateEstateItem(i);
+    return evaluateEstateItem(i, valuationDate);
   });
 }
 

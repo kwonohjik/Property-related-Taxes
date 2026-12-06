@@ -39,6 +39,11 @@ export interface CreateChipClickHandlerParams {
   effectiveValuation?: number;
   /** 현재 펼친 칩 키 — heir-allocation "펼치는 방향" 판정용([검토-B]). */
   currentExpandedKey?: ChipKey | null;
+  /**
+   * 평가기준일(상속개시일) — fallback `computeEffectiveValuation`에 싣는다. 없으면 부동산 §61⑤ 임대료 환산이
+   * 현행 12%로 계산돼 2009.4.22. 이전 상속(18%)에서 협의분할 초기값이 엔진 평가액과 어긋나고 ⑧이 차단한다.
+   */
+  valuationDate?: string;
 }
 
 export function createChipClickHandler({
@@ -48,6 +53,7 @@ export function createChipClickHandler({
   heirs,
   effectiveValuation,
   currentExpandedKey,
+  valuationDate,
 }: CreateChipClickHandlerParams): (chip: ChipState) => void {
   return function handleChipClick(chip: ChipState) {
     if (chip.key === "estimated-value") return;
@@ -91,7 +97,7 @@ export function createChipClickHandler({
       if (willOpen && item.heirAllocations === undefined && heirs) {
         // 이슈2: 자동 ON 시 빈 배열로 시작(아무도 미선택) — buildInitialHeirAllocations가 [] 반환.
         // 사용자가 평가액 입력 전 협의분할 패널을 미리 열 수 있도록 함(칩 선택 시 전액 자동입력).
-        const eff = effectiveValuation ?? computeEffectiveValuation(item);
+        const eff = effectiveValuation ?? computeEffectiveValuation(item, valuationDate);
         if (hasDistributableHeir(heirs)) {
           onUpdate({
             ...item,

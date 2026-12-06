@@ -254,7 +254,7 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   leaseDeposit?: number;
   /** 저당권 설정 여부 */
   mortgageAmount?: number;
-  /** 월 임대료 (원) — §61⑤·시행규칙 §15의2 임대료환산가액=(월세×12÷0.12)+임대보증금. 보충평가(standard_price) 시만 비교. */
+  /** 월 임대료 (원) — §61⑤·시행규칙 §15의2 임대료환산가액=(월세×12÷율)+임대보증금 — 율 12%(2009.4.22. 이전 상속·증여 18%, `valuation/rental-conversion-rate.ts`). 보충평가(standard_price) 시만 비교. */
   monthlyRent?: number;
   /**
    * 전체 건물 연면적 (㎡) — §61⑤ 미임대(공실) 부분 토지 안분 분모. EstateItem 보충평가 전용
