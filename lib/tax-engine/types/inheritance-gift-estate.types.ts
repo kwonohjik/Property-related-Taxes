@@ -479,6 +479,16 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
   periodicSurrenderValue?: number;
   /** 엔진 소비용 — 합성 주입(잔존연수). store 미저장 */
   periodicRemainingYears?: number;
+  /**
+   * [종신·2011.1.1. 이후분] 지급 주기 — monthly면 첫 1년분 단순합 + 1년 이후분 n=1..(기대여명−1) 현가합(재산세과-313, 2011.6.29.).
+   * 미입력=annual(각 연도분 n=1..기대여명 현가합).
+   */
+  periodicPaymentFrequency?: "annual" | "monthly";
+  /**
+   * 엔진 소비용 — lib/calc 입력빌드에서 평가기준일(상속개시일·증여일) 주입(receivableValuationDate와 같은 패턴).
+   * 이자율(상증칙 §19의2)·일시금 단서(2019.2.12.~)·종신 연수(2011.1.1.~ 기대여명) 시기 판정에 사용. store 미저장
+   */
+  periodicValuationDate?: Date | string;
 
   // ===== 담보채무 §14 자동 반영 (collateral-debt-auto-deduction) =====
   /**
