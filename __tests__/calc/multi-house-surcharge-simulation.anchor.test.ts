@@ -157,10 +157,16 @@ describe("MHS2612-MS-26 공동명의 지분 — ⑤ A·B가 계산기와 같다"
     expect(r.status).toBe(400);
     expect(Object.keys(r.json.error.fieldErrors)).toContain("simulation.ownershipRatio");
   });
-  it("[S-18] P-09-V1 — 필요경비 합계에 지분율 한 번(⑤)과 자본적지출·양도비 따로(계산기)는 30%·3,333,333+1,000,001에서 세액이 같다", async () => {
-    // 계산기 쪽 값은 같은 엔진 입력에 expenses = floor(3,333,333×0.3)+floor(1,000,001×0.3) = 1,299,999를 넣은 실측(합 1,300,000과도 같음).
+  it("[S-18] P-09-V1 — ⑤ 값 고정(필요경비 합계 하나에 지분율 한 번) · 30%·3,333,333+1,000,001 시료는 계산기(자본적지출·양도비 따로 안분) 값과 같다", async () => {
+    // 계산기 쪽 값은 같은 엔진 입력에 expenses = floor(3,333,333×0.3)+floor(1,000,001×0.3) = 1,299,999를 넣은 실측(합 1,300,000과도 같음). 이 테스트가 단언하는 것은 ⑤ 값이다.
     const f = form(2, "2021-06-01", share("30"));
     const s = computed(await simulate(f, toSurchargeSimulationPayload({ acquisitionPrice: "500000000", expenses: String(3_333_333 + 1_000_001) }, f)));
     expect(s.withSurcharge.totalTax).toBe(88_143_000);
+  });
+  it("[S-19] P-09-V1 남은 한계 — 자본적지출 3,333,336이면 ⑤(합계에 한 번 안분)는 계산기식(따로 안분)과 원 단위로 갈린다", async () => {
+    // ⑤ 입력은 필요경비 한 칸이라 계산기처럼 항목별 floor를 흉내 낼 수 없다(구조적 차이). 계산기식 경비는 floor(3,333,336×0.3)+floor(1,000,001×0.3)=1,300,000(A 88,143,000, 지적 보고 실측)이고 ⑤는 floor(4,333,337×0.3)=1,300,001이라 A가 88,142,997이다.
+    const f = form(2, "2021-06-01", share("30"));
+    const s = computed(await simulate(f, toSurchargeSimulationPayload({ acquisitionPrice: "500000000", expenses: String(3_333_336 + 1_000_001) }, f)));
+    expect(s.withSurcharge.totalTax).toBe(88_142_997);
   });
 });

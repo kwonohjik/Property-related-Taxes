@@ -91,6 +91,7 @@ export function runSurchargeSimulation(
           ...engineInput,
           transferPrice: applyRatio(engineInput.transferPrice, r),
           totalPropertyTransferPrice: engineInput.transferPrice,
+          // 계산기 ④ `ownershipRatio: ownershipRatioForDeduction`(transfer-tax-api.ts)의 거울 — 개산공제 등 엔진 내부 지분 분기용(MHS2612-MS-26)
           ownershipRatio: r,
           acquisitionPrice: applyRatio(sim.acquisitionPrice, r),
           expenses: applyRatio(sim.expenses, r),
