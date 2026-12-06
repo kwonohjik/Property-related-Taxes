@@ -1,6 +1,6 @@
 # G-4 입회금·보증금 등 장기 채무의 현재가치 할인 평가 — 계획서
 
-> 상태: **Plan — 사용자 결정 완료(2026-12-06), Do 대기** · 작성 2026-12-06
+> 상태: **Plan — 사용자 결정 완료 · 자가검토 1회(2026-12-06, §10) · Do 대기** · 작성 2026-12-06
 > 선행: PR #3990 채권 쪽(n 올림·시기 임계·입회금 5년 간주) — `lib/tax-engine/property-valuation-receivable.ts`
 > 근거 조사: 엔진 시니어·UI 시니어 병렬 초안(2026-12-06) + KoreanLaw 원문 직접 조회
 > 관련 메모리: `project_receivable_textbook_era_n_ceil`
@@ -51,9 +51,12 @@
   - `payableSchedule?: { repayDate: string; amount: number }[]` — 상환금액 = 원본 + 이자상당액(채권과 같은 규약).
   - `payablePrincipal?: number` — 5년 간주용 원본.
   - `payableDiscountRateOverride?: { numer: number; denom: number }`.
-- 도출 지점은 **`resolveEvaluationDelta` 한 곳**: `pv_schedule`·`deemed_5y` 행은 `evaluationAmount` 입력을 무시하고 도출값을 쓴다. 이를 위해 평가기준일 인자를 받는다. 호출처: `unlisted-orchestrator.ts:265~277`, `resolveBesshiEvaluationDelta`, `withResolvedEvaluationDelta`.
+- 도출 지점은 **`resolveEvaluationDelta` 한 곳**: `pv_schedule`·`deemed_5y` 행은 `evaluationAmount` 입력을 무시하고 도출값을 쓴다. 이를 위해 평가기준일 인자를 받는다.
+  - **반환 행(`withDelta`)의 `evaluationAmount`도 도출값으로 바꿔 돌려준다** — 별지 4쪽(`Page4ValuationDeltaTable.tsx:39~42`·`:99`)과 PDF(`UnlistedStockBesshiPdfDocument.tsx:340~342`·`:389`)가 반환 행의 `r.evaluationAmount`를 그대로 읽기 때문(정정 F-2).
+  - 평가기준일을 넘겨야 하는 호출처 **6곳**(정정 F-1): 엔진 `unlisted-orchestrator.ts:274` · `resolveBesshiEvaluationDelta`(`evaluation-delta.ts:144`)·`withResolvedEvaluationDelta`(`:187`) 시그니처 · 화면 `NetAssetCalculationTable.tsx:153` · `besshi/Page2NetAssetTable.tsx:41` · `besshi/Page4ValuationDeltaTable.tsx:34` · PDF `UnlistedStockBesshiPdfDocument.tsx:230`·`:335`. 날짜 출처는 부모가 가진 V2 입력(`UnlistedStockV2Card.tsx:386` · `BesshiForm4Buppyo3PrintView.tsx:163`·`:175`의 `safe` · PDF `:98` `input.evaluationDate`) — props 1개씩 추가.
+  - 평가기준일이 아직 없을 때(입력 중 화면): 현가 행은 도출하지 않고 0으로 두며 「평가기준일을 먼저 입력하세요」를 표시한다. 계산은 ⑧·⑫가 막는다(장부가로 대체하는 fallback 금지).
 - 부호(코드 판독 `evaluation-delta.ts:104~108`): 부채 행 차액 = 평가액 − 장부, `evaluationDelta = 자산 − 부채` → 부채 평가액이 장부보다 작으면 순자산이 늘어난다.
-- 법령 상수: `VALUATION.PAYABLE_DISCOUNT`(영 §58② · 칙 §18의2②1호·§18의3) 신설, manifest에 「입회금ㆍ보증금 등의 채무가액」 키워드 등록 후 `npm run verify:legal`.
+- 법령 상수: `VALUATION.PAYABLE_DISCOUNT`(영 §58② · 칙 §18의2②1호·§18의3) 신설. manifest `INH_DECREE.BOND_OTHER_SECURITIES`(`additions-inheritance-decree.ts:425~429`, 현재 키워드 「국채ㆍ공채 및 사채」·「최종 시세가액」·「집합투자증권」)에 현행 본문 verbatim 「입회금ㆍ보증금 등의 채무가액」 추가 → `npm run verify:legal`. 칙 §18의2·§18의3은 `:586`·`:596`에 이미 등록.
 
 ### 3-2. 화면
 - `ValuationDeltaTable.tsx`(506줄) 부채 행: 평가액 칸 **직전**에 방식 `RadioCardGroup`(직접 입력 / 장기 현가할인 / 시설물이용권 5년 간주). 현가 방식이면 평가액 칸은 읽기 전용(도출값 표시, `useMemo` — store 미러링 금지).
@@ -66,10 +69,10 @@
 ### 3-3. 검증 (⑧↔⑫ 같은 leaf)
 - 신규 `lib/calc/payable-pv-validate.ts` — `payablePvIssue(row, valuationDateISO)` → `{field, message} | null`, ⑧ 메시지 래퍼 동시 export(`estate-item-receivable-validate.ts`와 같은 형태).
 - 차단: 2010.2.18. 전 · 스케줄 0행 · 상환일/금액 누락 · 5년 간주 원본 누락 · 평가기준일 미입력.
-- ⑧: `inheritance-validate-unlisted.ts:375` 행 루프(증여는 `gift-tax-form-validate-items.ts:47`이 같은 leaf). ⑫: `unlisted-stock-valuation-v2.schema.ts:112`(필드 선언 — 누락 시 조용히 strip) + `:362` 최상위 `superRefine`(평가기준일 접근).
+- ⑧: `inheritance-validate-unlisted.ts:375` 행 루프(증여는 `gift-tax-form-validate-items.ts:47`이 같은 leaf). 평가기준일 = `v2.evaluationDate`가 없으면 `ctx.evaluationDateFallback`(상속개시일·증여일 — 기존 ⑧ 규칙 `:152~157`과 같은 fallback). ⑫: `unlisted-stock-valuation-v2.schema.ts:112`(필드 선언 — 누락 시 조용히 strip) + `:361` 최상위 `superRefine`(`evaluationDate`는 `:184` `z.coerce.date()` 필수라 항상 있음).
 
 ### 3-4. 결과·별지
-- 별지 4쪽 5.평가차액은 이미 「평가액 / 장부」 열 구조(`Page4ValuationDeltaTable.tsx:44~50`) — 양식 변경 없이 도출값이 흐른다. PDF(`UnlistedStockBesshiPdfDocument.tsx` 745줄)는 값만 바뀌므로 손대지 않는다.
+- 별지 4쪽 5.평가차액은 이미 「평가액 / 장부」 열 구조(`Page4ValuationDeltaTable.tsx:39~42`·`:95~99`) — 양식 변경 없이 도출값이 흐른다. PDF(`UnlistedStockBesshiPdfDocument.tsx` 745줄)는 **평가기준일 인자 전달 2곳만** 바꾼다(정정 F-1 — 초판은 「손대지 않는다」였다). 750줄 위험구간에 닿으면 그 김에 분리.
 - 산출근거 카드 신설 `unlisted-stock-v2/PayablePvBreakdownCard.tsx`(순자산 표 아래). 한국어 풀어쓰기:
   - 「상환금액 ÷ (1 + 적정할인율 8%)^(평가기준일부터 상환일이 속하는 연수)를 상환 연도별로 더한 합계 = 상증법 평가액」
   - 「평가차액 = 상증법 평가액 − 장부가액」, 5년 간주 행은 「회수기간이 정해지지 않은 시설물이용권 입회금·보증금이므로 상환기간을 5년으로 봅니다」.
@@ -100,6 +103,8 @@
 | AN-6 | 3억 분할: 1억 n=6 + 2억 n=8 (8%) | 63,016,963 + 108,053,777 = 171,070,740 |
 | AN-7 | 장부 입회금 10억, 5년 간주, 8% | 평가액 680,583,197 · 부채 차액 −319,416,803 → 순자산 +319,416,803 |
 | AN-8 | 2010-02-17 현가 | 차단 / 2010-02-18 허용 |
+| AN-9 | AN-7 입력을 별지 4쪽 표·PDF 제4쪽에 렌더 | 부채 행 평가액 칸 680,583,197 (수기 0원 아님) · 합계 ② −319,416,803 |
+| AN-10 | 신규 필드를 담은 V2 입력의 ⑫ parse round-trip | `valuationMethod`·`payableSchedule`·`payablePrincipal` 보존(strip 0) |
 
 - 현행 엔진: 평가액을 수기로 넣지 않으면 장부가 = 평가액(차액 0). Pre-Do에서 AN-1·AN-7을 먼저 실패 확인 후 구현.
 
@@ -111,21 +116,21 @@
 | ③ | `components/calc/inheritance/normalize-restored-form-dates.ts:7` | 중첩 스케줄 날짜 복원 대상인지 확인(V-5) |
 | ④⑬ | `lib/calc/inheritance-api.ts:70` · `gift-api.ts:61` | 항목 통째 전달 — 변경 없음, Network body로 확인 |
 | ⑤ | `ValuationDeltaTable.tsx:357~441` + `PayablePvDialog.tsx` | 방식 라디오·런처·읽기 전용 평가액 |
-| ⑥ | 비상장 평가액을 읽는 사이드바 경로 | 엔진값이면 자동, 아니면 같은 헬퍼(V-5) |
-| ⑦ | `PayablePvBreakdownCard.tsx` · 별지 4쪽 · PDF | 근거 카드 신설, 별지는 값만 |
+| ⑥ | `lib/stores/inheritance-summary.ts:64` | 사이드바가 `evaluateUnlistedStockV2`를 직접 호출 → 엔진 도출 자동 반영(변경 없음, V-5 해소) |
+| ⑦ | `PayablePvBreakdownCard.tsx` · 순자산 표 · 별지 2·4쪽 · PDF | 근거 카드 신설 + 표시 호출처 6곳에 평가기준일 전달(§3-1) |
 | ⑧ | `inheritance-validate-unlisted.ts:375` | leaf 호출 |
 | ⑨⑩⑪ | 양도세 전용 | 해당 없음 |
-| ⑫ | `unlisted-stock-valuation-v2.schema.ts:112`·`:362` | 필드 선언 + leaf 호출 |
+| ⑫ | `unlisted-stock-valuation-v2.schema.ts:112`·`:361` | 필드 선언 + leaf 호출 |
 | ⑭ | `app/api/calc/inheritance/route.ts:77` | Zod 통과분 그대로 — 변경 없음 |
-| 이력 | `lib/calc/unlisted-stock-valuation-lookup.ts:530` | 이력 복사 시 신규 필드 보존 확인 |
+| 이력 | `lib/calc/unlisted-stock-valuation-lookup.ts:530` | `netAssetValueRaw`를 통째로 복사 → 신규 필드 자동 보존(확인 완료) |
 
 ## 7. 구현 순서 (PR-1)
 
 ```
 0. PvScheduleFields 추출(채권 화면 리팩터)        → verify: e2e/receivable-valuation.spec.ts 4/4
 1. 법령 상수·manifest + property-valuation-payable.ts → verify: AN-1~AN-6, verify:legal
-2. resolveEvaluationDelta 평가기준일 인자·도출       → verify: AN-7, 기존 비상장 회귀 0
-3. ① 타입 · ⑫ 스키마 · ⑧ leaf                    → verify: AN-8, ⑧↔⑫ 격자
+2. resolveEvaluationDelta 평가기준일 인자·도출·반환 행 교체 + 호출처 6곳 날짜 전달 → verify: AN-7·AN-9, P-0 20건 포함 기존 비상장 회귀 0
+3. ① 타입 · ⑫ 스키마 · ⑧ leaf                    → verify: AN-8·AN-10, ⑧↔⑫ 격자
 4. ⑤ 화면(라디오·모달) · ⑦ 근거 카드 · ValuationDeltaTable 합계 엔진화
 5. E2E G4-E1~E4                                   → verify: 독립 도구·상속 마법사, request body 신규 키
 ```
@@ -154,8 +159,49 @@ E2E:
 - V-2 상속 채무공제(§14)·부담부증여 인수채무(§47①)에 §58② 평가 적용 여부 — 해석례 미확보.
 - V-3 부칙 「시행 후 최초로 이루어지는 상속이나 증여」에 2010.2.18. 당일 포함 여부 — 포함으로 잠정, AN-8 경계 테스트.
 - V-4 적정할인율 과거 구간 고시 원문(기존 한계, `gift-deemed-rates.ts:41~46`).
-- V-5 ③ 중첩 날짜 복원, ⑥ 사이드바 비상장 평가액 출처.
-- V-6 증여에서 V2 `evaluationDate` 미입력 시 증여일 fallback이 ⑧·⑫에 같게 적용되는지.
-- V-7 `unlisted-orchestrator`를 양도세 주식 경로가 공유하는지 — 공유 시 시기 게이트·심판례 적용 범위 재확인.
+- V-5 ✅(⑥) 사이드바는 엔진 직접 호출 · ⏳(③) `normalize-restored-form-dates.ts`는 Date 복원 대상만 바꾼다 — 상환일은 **문자열(YYYY-MM-DD)로 저장**하면 복원 불필요(설계 영향 없음, 구현 시 문자열 고정).
+- V-6 ✅ ⑫는 `evaluationDate` 필수(`schema.ts:184`), ⑧은 미입력 시 상속개시일·증여일 fallback(`inheritance-validate-unlisted.ts:152~157`) — leaf에 같은 순서로 날짜를 넘긴다(§3-3).
+- V-7 ✅ 공유 안 함 — 양도세 `stock-valuation-post-listing.ts:497`의 `netAssetValueRaw`는 1주당 숫자이고 `evaluationDeltaRows`를 쓰지 않는다(grep 0건). 다만 독립 도구·상속·증여의 `evaluateUnlistedStockV2` 클라이언트 호출(`inheritance-summary.ts`·`inheritance-deduction-suggest.ts`·lookup)은 모두 엔진 도출을 따른다.
 - V-8 양도세 주식 추정 순자산표 평가차액 — 이번 제외.
 - V-9 `ValuationDeltaTable.tsx:116~124` 자체 합계 dual-truth — 이번에 엔진 호출로 정리.
+
+## 10. 자가검토 (2026-12-06, L3 — 세액 변경)
+
+### 10-1. 검토 표
+
+| # | 카테고리 | 우선순위 | 위치 | 문제 | 정정 |
+|---|---|---|---|---|---|
+| F-1 | 누락 | High | §3-1·§3-4·§6⑦ | 평가기준일을 받아야 하는 표시 호출처를 3곳만 적었다. 실제 6곳(순자산 표·별지 2·4쪽·PDF 2곳 + 엔진). 별지·PDF는 「손대지 않는다」고 했다 | 호출처 6곳·날짜 출처(부모 V2 입력) 명시, PDF는 2곳 변경으로 정정 |
+| F-2 | 오류 | High | §3-1 | 별지 4쪽·PDF가 반환 행의 `r.evaluationAmount`를 직접 읽는다 — 합계만 바꾸면 표 칸은 수기 0원이 찍힌다 | `withDelta` 반환 행의 `evaluationAmount`를 도출값으로 교체 |
+| F-3 | 누락 | Medium | §3-1 | 평가기준일 미입력 상태의 표시 규칙 없음(장부가 fallback 유혹) | 도출 안 함 + 안내, 계산은 ⑧·⑫ 차단 |
+| F-4 | 누락 | Medium | §3-3 | ⑧과 ⑫의 평가기준일 출처가 다르다(⑧ fallback · ⑫ 필수) | leaf 호출 시 날짜 결정 순서 명시 |
+| F-5 | 오류 | Low | §3-3·§3-4·§6 | 인용 줄 번호 오차: schema `:362`→`:361`, Page4 `:44~50`→`:39~42`·`:95~99` | 정정 |
+| F-6 | 누락 | Low | §3-1 | manifest 기존 항목 id·현재 키워드 미기재 | `INH_DECREE.BOND_OTHER_SECURITIES` 명시 |
+
+### 10-2. 판정 뒤집힘
+
+- 「별지·PDF는 값만 바뀌므로 손대지 않는다」(초판) → **불완전했다.** 표시 헬퍼가 평가기준일을 모르고, 표 칸이 행의 `evaluationAmount`를 직접 읽는다 ⇒ 6곳 날짜 전달 + 반환 행 교체로 정정(F-1·F-2).
+- V-7 「양도세 주식 경로가 공유할 수 있다」(초판 미확인) → **공유 안 함**으로 확정. 범위 확장 불필요.
+- ⑥ 「사이드바 출처 확인 필요」 → 엔진 직접 호출로 **변경 불필요** 확정.
+
+### 10-3. mutation probe (착수 전 안전망 실측)
+
+| P | 무력화 | 결과 | 해석 |
+|---|---|---|---|
+| P-0 | `resolveEvaluationDelta`의 부채 차액을 0으로(`evaluation-delta.ts` liabilityDelta) | `__tests__/tax-engine/property-valuation/`·`inheritance/`·`components/`·`lib/` 실행 **20건 실패**(N-1 사례6 · NAC-1·2 · U-11 · 별지 2쪽 AN-6 · 별지 4쪽 AN-P4-4 등) | 부채 행 합산·부호는 기존 계약이 지킨다 → `manual` 기본값 회귀는 이 20건이 잡는다 |
+
+구현 후 확인할 mutation(새 anchor가 정확히 잡는지):
+
+| P | 무력화 | 실패해야 할 anchor |
+|---|---|---|
+| P-1 | 도출값 대신 `evaluationAmount` 사용 | AN-1·AN-7 |
+| P-2 | 반환 행 `evaluationAmount` 교체 제거 | AN-9 |
+| P-3 | 2010.2.18. 게이트 제거 | AN-8 |
+| P-4 | n 올림 → 버림 | AN-5 |
+| P-5 | ⑫ 신규 필드 선언 제거(strip) | AN-10 · G4-E4 |
+
+### 10-4. verdict
+
+- Critical 0 · High 2건(F-1·F-2) **정정 반영 완료** · 설계 영향 V-n 잔존 0(V-1·V-2·V-3·V-4·V-8은 범위·문언 확인 성격 — 설계 불변, V-3은 AN-8 경계로 고정).
+- 재검토(blast-radius): 정정이 바꾼 이름(`withDelta`·호출처 6곳·`:361`)을 문서 전체에서 다시 확인 — 새 문제 0.
+- **verdict: clean** → Do 진입 가능(구현 순서 §7, 0단계 리팩터부터).
