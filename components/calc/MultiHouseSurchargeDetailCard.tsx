@@ -12,6 +12,7 @@ import { cn } from "@/lib/utils";
 import type { ExcludedHouse, ExclusionReason } from "@/lib/tax-engine/multi-house-surcharge";
 import { marriageSubtractionStatusSentences } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
 import type { MarriageSubtractionStatus } from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 
 interface MultiHouseSurchargeDetail {
   effectiveHouseCount: number;
@@ -23,6 +24,8 @@ interface MultiHouseSurchargeDetail {
   excludedPresaleRights?: Array<{ id: string; reason: string }>;
   /** MHS2612-MS-55 — 혼인 배우자 차감 창의 열림·닫힘 사유(닫힘이면 사유 문장을 그린다) */
   marriageSubtractionStatus?: MarriageSubtractionStatus;
+  /** MHS2612-MS-45 — 중과 판정 주택 집합에 STEP 0.5가 더한 §155⑳ 카드 임대 호 행 id(echo) */
+  cardRentalHouseIds?: string[];
   /** 부칙 §9270호 §14① — 취득기간(2009.3.16~2012.12.31) 세율 중과배제(장특 배제는 유지) */
   rateSurchargeStatutoryExcluded?: boolean;
 }
@@ -125,6 +128,13 @@ export function MultiHouseSurchargeDetailCard({ detail }: Props) {
           </p>
         </div>
       </div>
+
+      {/* MHS2612-MS-45 — 카드 임대 호의 출처. 불성립 경로의 기존 warnings 문장은 그대로 둔다(그쪽은 비과세 주택 수까지 설명하는 고지) */}
+      {detail.cardRentalHouseIds && detail.cardRentalHouseIds.length > 0 && (
+        <p data-testid="surcharge-detail-card-rental-note" className="px-4 py-2 border-b border-border text-xs text-muted-foreground leading-snug">
+          판정에 {TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 장기임대주택 카드의 임대주택 {detail.cardRentalHouseIds.length}호를 함께 넣었습니다(표에는 행이 없습니다)
+        </p>
+      )}
 
       {/* 제외 주택 목록 */}
       {detail.excludedHouses.length > 0 && (

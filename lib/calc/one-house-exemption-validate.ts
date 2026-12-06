@@ -75,6 +75,11 @@ import {
 } from "./one-house-exemption-validate-shared";
 import { validateStep3 } from "./one-house-exemption-validate-step3";
 
+/** MHS2612-MS-45 — 중과 메뉴 ② 이중 계상 경고에 덧붙이는 문장(시나리오 A 한정). 문구 anchor: `surcharge-validate-card-duplicate.anchor.test.ts` */
+const SURCHARGE_CARD_RENTAL_COUNT_NOTE =
+  " 다주택 중과 판정은 카드의 임대주택도 주택 수에 넣어 셉니다 — 명부에 「장기임대 등록주택」으로 표시한 행이 하나라도 있으면 " +
+  "카드 대신 표시한 행만 셉니다(카드의 나머지 임대주택은 더하지 않습니다).";
+
 export type { OneHouseJudgmentValidationError } from "./one-house-exemption-validate-shared";
 export { validateStep3 } from "./one-house-exemption-validate-step3";
 
@@ -126,7 +131,7 @@ export function validateStep1(form: OneHouseJudgmentFormData): Errors {
  * 🔑 명부가 **비어 있어도 막지 않는다** — 1주택 세대(명부 0행 = 양도 대상 1채)가
  *    이 화면의 가장 흔한 입력이다.
  */
-export function validateStep2(form: OneHouseJudgmentFormData): Errors {
+export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu = "one_house"): Errors {
   const errors: Errors = [];
 
   // 합가 칸은 ③ 이 화면에 있다 — 노출 게이트(`judgmentMergeInputVisible`)와 같은 조건에서만 경고한다.
@@ -404,7 +409,11 @@ export function validateStep2(form: OneHouseJudgmentFormData): Errors {
           "특례가 주택 수에서 빼 주는 대상이라, 명부에도 있으면 주택 수가 이중 계상됩니다. " +
           // F-1 Q-3 — 불성립이면 임대주택은 일반 주택이다. 명부에 「장기임대 등록주택」으로 넣으면 판정이 그 주택을 세어 다른 특례를 본다.
           "다만 특례 요건을 갖추지 못한 경우 임대주택이 일시적 2주택의 신규 주택 등 다른 특례에 해당하는지 보려면, " +
-          "명부에 취득일과 함께 넣고 「장기임대 등록주택」으로 표시하세요.",
+          "명부에 취득일과 함께 넣고 「장기임대 등록주택」으로 표시하세요." +
+          // MHS2612-MS-45 — 중과 메뉴는 이중 계상 설명만으로는 부족하다: 중과 판정은 요건 충족 여부와 관계없이 카드 호를 센다.
+          //   시나리오 A만(B 성립에는 카드 행을 넣지 않는다 · 2026-10-14). 1세대 조건은 없다 — P-05-b가 O-41 기본안(R5)을 채택해 1세대 아님도 넣는다.
+          //   「전부 아니면 전무」는 엔진 술어 `rosterCountsRentalUnits`(`transfer-tax-rental-housing-judge.ts`)가 정한다 — 이 문장은 그 결과의 설명이다.
+          (menu === "surcharge" && primary.rentalHousingException.scenario === "A" ? SURCHARGE_CARD_RENTAL_COUNT_NOTE : ""),
       ),
     );
   }
@@ -571,7 +580,7 @@ export function validateStepByIndex(form: OneHouseJudgmentFormData, step: number
     case 1:
       return validateStep3(form, menu);
     case 2:
-      return validateStep2(form);
+      return validateStep2(form, menu);
     default:
       return [];
   }

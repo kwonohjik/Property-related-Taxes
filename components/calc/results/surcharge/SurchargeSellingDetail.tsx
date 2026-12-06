@@ -5,6 +5,7 @@
  * 화면은 문장을 만들지 않는다(T5). 주택별 서술의 `houseId`만 화면 명부 순번(「보유 주택 N」)으로 바꾼다.
  */
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { countExclusionHouseRef } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 import type { SurchargeNarrative } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
@@ -14,11 +15,19 @@ const CIRCLED = ["①", "②", "③", "④", "⑤", "⑥", "⑦", "⑧"];
 export function SurchargeSellingDetail({
   narrative,
   formHouses,
+  cardRentalHouseIds,
 }: {
   narrative: SurchargeNarrative;
   formHouses: readonly HouseEntry[];
+  /** MHS2612-MS-45 — 응답 echo. 이 id는 명부 행이 아니라 §155⑳ 카드 임대 호다(id 모양에 기대지 않는다) */
+  cardRentalHouseIds?: readonly string[];
 }) {
-  const nameOf = (id: string) => (id === "selling" ? "양도 예정 주택" : (countExclusionHouseRef(formHouses, id) ?? "보유 주택"));
+  const nameOf = (id: string) =>
+    id === "selling"
+      ? "양도 예정 주택"
+      : cardRentalHouseIds?.includes(id)
+        ? `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 카드 ${id}`
+        : (countExclusionHouseRef(formHouses, id) ?? "보유 주택");
   return (
     <div data-testid="surcharge-selling-detail" className="space-y-4">
       <ol className="space-y-3">
