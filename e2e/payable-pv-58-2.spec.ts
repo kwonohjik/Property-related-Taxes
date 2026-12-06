@@ -60,6 +60,8 @@ test.describe("채무 현가할인 §58②", () => {
     await expect(page.getByTestId(`payable-derived-${rowId}`)).toHaveText("68,058,320");
     await expect(page.getByTestId("payable-pv-breakdown-card")).toContainText("상환기간을 5년으로 봅니다");
     await expect(page.getByText("△31,941,680").first()).toBeVisible();
+    // ② 부채 합계도 행 차액과 같은 △ 표기
+    await expect(page.getByTestId("valuation-delta-liability-total")).toHaveText("△31,941,680");
   });
 
   test("G4-E3 2009-12-31 상속 → 현가 옵션 비활성", async ({ page }) => {

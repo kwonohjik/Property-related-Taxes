@@ -363,7 +363,9 @@ export function ValuationDeltaTable({
 
             <div className="border-t border-sky-300 pt-1 mt-1 flex justify-between text-caption font-bold text-sky-900 dark:text-sky-200">
               <span>① 자산 합계</span>
-              <span className="font-mono tabular-nums">{assetTotal.toLocaleString()}</span>
+              <span className="font-mono tabular-nums" data-testid="valuation-delta-asset-total">
+                {assetTotal < 0 ? `△${Math.abs(assetTotal).toLocaleString()}` : assetTotal.toLocaleString()}
+              </span>
             </div>
           </div>
 
@@ -477,7 +479,9 @@ export function ValuationDeltaTable({
 
             <div className="border-t border-rose-300 pt-1 mt-1 flex justify-between text-caption font-bold text-rose-900 dark:text-rose-200">
               <span>② 부채 합계</span>
-              <span className="font-mono tabular-nums">{liabilityTotal.toLocaleString()}</span>
+              <span className="font-mono tabular-nums" data-testid="valuation-delta-liability-total">
+                {liabilityTotal < 0 ? `△${Math.abs(liabilityTotal).toLocaleString()}` : liabilityTotal.toLocaleString()}
+              </span>
             </div>
           </div>
 
