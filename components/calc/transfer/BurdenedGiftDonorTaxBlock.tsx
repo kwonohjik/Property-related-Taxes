@@ -6,6 +6,7 @@
  */
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
+import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
@@ -88,6 +89,19 @@ export function BurdenedGiftDonorTaxBlock({ asset, onChange, transferDate }: Pro
               </ToneCard>
             </div>
           )}
+          {/* §53 후단 — 공제 한도는 관계 구분(같은 호) 단위라, 합산되지 않는 증여에서 받은 공제도 한도에서 뺀다. 증여세 계산기 칸과 같은 의미. */}
+          <FieldCard
+            field="bgPriorUsedDeduction"
+            label="10년 내 기사용 증여재산공제 합계"
+            hint="합산되지 않는 증여(같은 공제 구분의 다른 증여자분, 1천만원 미만·증여자 사망으로 빠진 사전증여분)에서 10년 안에 이미 받은 공제. 아래 사전증여 목록 회차분은 자동 계산합니다. 없으면 비워 두세요."
+          >
+            <CurrencyInput
+              label=""
+              value={asset.bgPriorUsedDeduction ?? ""}
+              onChange={(v) => onChange({ bgPriorUsedDeduction: v })}
+              data-testid="bg-prior-used-deduction"
+            />
+          </FieldCard>
           <div className="space-y-2">
             {/* 세대생략 증여 — ON 시 미성년 토글 펼침 (children은 checked일 때만 렌더) */}
             <ToggleCard

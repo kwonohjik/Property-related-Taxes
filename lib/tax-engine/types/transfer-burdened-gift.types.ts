@@ -143,6 +143,13 @@ export interface BurdenedGiftInfo {
     | "lineal_descendant"
     | "other_relative";
 
+  /**
+   * 10년 내 기사용 증여재산공제 (상증법 §53 후단) — 이 건에 합산되지 않는 증여(같은 공제 구분의 다른 증여자분,
+   * 1천만원 미만·증여자 사망으로 합산되지 않는 사전증여분)에서 이미 받은 공제. 미입력 = 0.
+   * `priorGiftsWithin10Years`(이번 증여자 합산분)의 공제는 엔진이 자동 계산하므로 넣지 않는다.
+   */
+  priorUsedDeduction?: number;
+
   /** 법정신고기한 내 신고 여부 (§69 신고세액공제 3%). 기본 true. */
   isFiledOnTime?: boolean;
 
@@ -672,6 +679,8 @@ export interface TransferBurdenedGiftBreakdown {
     grossGiftValue: number;
     /** 증여재산공제 (직계비속 5천만 등) */
     deduction: number;
+    /** 입력 echo — 10년 내 기사용 증여재산공제(§53 후단). 한도에서 이미 빠졌다(산식 불변 · 표시용). 0·미입력은 undefined */
+    priorUsedDeduction?: number;
     /** 과세표준 = gross − deduction */
     taxBase: number;
     /** 산출세액 (§56 누진세율) — §57 할증 전 값 */

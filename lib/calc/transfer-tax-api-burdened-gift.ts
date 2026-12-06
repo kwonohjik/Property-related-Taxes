@@ -100,6 +100,8 @@ export interface BurdenedGiftInfoPayload {
   isMinorDonee?: boolean;
   isGenerationSkip?: boolean;
   isFiledOnTime?: boolean;
+  /** §53 후단 10년 내 기사용 증여재산공제 — 이 건에 합산되지 않는 증여에서 받은 공제 */
+  priorUsedDeduction?: number;
   priorGiftsWithin10Years?: Array<{
     giftDate: string;
     giftAmount: number;
@@ -336,6 +338,8 @@ export function buildBurdenedGiftInfo(
     isMinorDonee: primary.bgIsMinorDonee || undefined,
     isGenerationSkip: primary.bgIsGenerationSkip || undefined,
     isFiledOnTime: primary.bgIsFiledOnTime === false ? false : undefined,
+    // §53 후단 기사용 공제 — 공란·0은 보내지 않는다(엔진 미입력 = 0과 같다)
+    priorUsedDeduction: parseAmount(primary.bgPriorUsedDeduction ?? "") || undefined,
     // Phase 3 후속: 10년 이내 사전증여 (giftDate·giftAmount 필수, giftTaxPaid 0 허용)
     priorGiftsWithin10Years:
       primary.bgPriorGifts && primary.bgPriorGifts.length > 0

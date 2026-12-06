@@ -162,6 +162,8 @@ export const burdenedGiftInfoSchema = z.object({
   isMinorDonee: z.boolean().optional(),
   /** 세대생략 증여 여부 (§57). */
   isGenerationSkip: z.boolean().optional(),
+  /** 10년 내 기사용 증여재산공제 (상증법 §53 후단) — 이 건에 합산되지 않는 증여에서 받은 공제. 🔴 등록하지 않으면 침묵 strip(⑫). */
+  priorUsedDeduction: z.number().int().nonnegative().optional(),
   /** 법정신고기한 내 신고 여부 (§69 신고세액공제 3%). */
   isFiledOnTime: z.boolean().optional(),
   /** 10년 이내 사전증여 내역 (상증법 §47②·§58). 동일 증여자→동일 수증자. */

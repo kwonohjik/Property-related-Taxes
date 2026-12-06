@@ -592,6 +592,7 @@ export function makeDefaultAsset(index: number = 1): AssetForm {
     bgIsMinorDonee: false,
     bgIsGenerationSkip: false,
     bgIsFiledOnTime: true,
+    bgPriorUsedDeduction: "",
     bgPriorGifts: [],
     // ── 재개발/재건축 (시행령 §166) — 사례 44 ──
     redevSubject: "",

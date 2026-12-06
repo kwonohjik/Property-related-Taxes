@@ -186,6 +186,8 @@ export interface BurdenedGiftFormSlice {
   bgIsGenerationSkip: boolean;
   /** 법정신고기한 내 신고 여부 (§69 신고세액공제 3%). 기본 true. */
   bgIsFiledOnTime: boolean;
+  /** 10년 내 기사용 증여재산공제 (상증법 §53 후단 · 원, string) — 이 건에 합산되지 않는 증여에서 받은 공제. "" = 0. */
+  bgPriorUsedDeduction: string;
 
   // ── 사전증여 합산 (Phase 3 후속, 상증법 §47②·§58) ──
   /**
