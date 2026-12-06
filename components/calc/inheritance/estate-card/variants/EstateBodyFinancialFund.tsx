@@ -125,7 +125,7 @@ export function EstateBodyFinancialFund({ item, onUpdate }: VariantBodyProps) {
 
         <ToneCard tone="emerald">
           <p className="text-xs text-emerald-800 dark:text-emerald-200" data-testid={`fund-value-preview-${item.id}`}>
-            평가액 = 기준가격 × 보유 좌수{per === 1000 ? " ÷ 1,000" : ""} ={" "}
+            평가액 = 기준가격 × 보유 좌수{per === 1000 ? "를 1,000으로 나눈 값" : ""} ={" "}
             <span className="font-mono tabular-nums font-semibold">
               {value > 0 ? `${value.toLocaleString("ko-KR")}원` : "기준가격·단위·좌수를 입력하세요"}
             </span>
