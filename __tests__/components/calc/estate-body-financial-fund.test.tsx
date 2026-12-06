@@ -67,4 +67,13 @@ describe("금융재산 종류 — 집합투자증권", () => {
     });
     expect(screen.getByTestId("fund-value-preview-f1").textContent).toContain("12,345,600원");
   });
+
+  it("환매금지형 투자회사 상장 주식 안내 — §63①1호가목 2개월 평균 · 상장주식으로 입력 (재산세과-68)", () => {
+    renderBody({ financialKind: "collective_investment" });
+    const t = screen.getByTestId("fund-closed-end-notice-f1").textContent ?? "";
+    expect(t).toContain("환매금지형 투자회사");
+    expect(t).toContain("§63①1호가목");
+    expect(t).toContain("재산세과-68");
+    expect(t).toContain("상장주식으로 입력");
+  });
 });
