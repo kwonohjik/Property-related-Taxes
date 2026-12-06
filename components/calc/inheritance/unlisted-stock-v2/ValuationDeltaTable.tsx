@@ -424,12 +424,16 @@ export function ValuationDeltaTable({
                     className="text-caption border border-rose-300 rounded px-1.5 py-0.5"
                   />
                   {isPv ? (
-                    <div
-                      className="text-caption font-mono tabular-nums text-right rounded border border-amber-300 bg-amber-50 px-1.5 py-1 text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
-                      data-testid={`payable-derived-${row.rowId}`}
-                      aria-label="평가액 (자동 계산)"
-                    >
-                      {evaluationAmount.toLocaleString()}
+                    // 옆 칸(CurrencyInput 「장부」)과 같은 라벨·상자 높이 — 라벨이 없으면 상자가 위로 떠 줄이 어긋난다
+                    <div className="space-y-1.5">
+                      <span className="block text-sm font-medium">평가액</span>
+                      <div
+                        className="rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm font-mono tabular-nums text-right text-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+                        data-testid={`payable-derived-${row.rowId}`}
+                        aria-label="평가액 (자동 계산)"
+                      >
+                        {evaluationAmount.toLocaleString()}
+                      </div>
                     </div>
                   ) : (
                   <CurrencyInput
