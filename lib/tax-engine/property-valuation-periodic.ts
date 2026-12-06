@@ -23,7 +23,7 @@
  */
 
 import { VALUATION } from "./legal-codes";
-import { pvAtRate, resolveAnnuityYears, type AnnualRate } from "./valuation-annuity-core";
+import { pvAtRate, resolveAnnuityYears, SURRENDER_PROVISO_START, type AnnualRate } from "./valuation-annuity-core";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import type {
   EstateItem,
@@ -35,8 +35,6 @@ import type {
 export const PERIODIC_CURRENT_RULE_START = "2004-01-01";
 /** 종신정기금 기대여명 적용 시작 — 그 전은 75세까지 */
 export const PERIODIC_LIFE_EXPECTANCY_START = "2011-01-01";
-/** §62 본문 단서(해지·철회·취소 일시금) 적용 시작 */
-export const PERIODIC_SURRENDER_START = "2019-02-12";
 
 export interface PeriodicRateEra extends AnnualRate {
   from: string;
@@ -174,7 +172,7 @@ export function evaluatePeriodicPayment(item: EstateItem): PropertyValuationResu
   }
 
   const surrender = Math.max(0, item.periodicSurrenderValue ?? 0);
-  const surrenderInForce = !valuationISO || valuationISO >= PERIODIC_SURRENDER_START;
+  const surrenderInForce = !valuationISO || valuationISO >= SURRENDER_PROVISO_START;
   const surrenderApplied = surrenderInForce && surrender > body;
   const valuatedAmount = surrenderApplied ? surrender : body;
   const warnings: string[] = [];
