@@ -283,7 +283,7 @@ export function buildActualGeneralBuildingCards(
     }
     // 초과부담부(B > C) fail-fast — 공용 단계(`transfer-tax-burdened-gift-step.ts`)를 지나지 않는 경로라 여기서 같은 가드를 부른다.
     // 지분은 breakdown과 같은 `burdenedGiftOwnershipRatio`로 C를 줄여 비교한다(계획서 `gb-excess-burdened-gift-guard.plan.md`).
-    assertBurdenedGiftEligible({ propertyType: "general_building", info: burdenedGiftInfo, ownershipRatio: burdenedGiftOwnershipRatio });
+    assertBurdenedGiftEligible({ propertyType: "general_building", info: burdenedGiftInfo, ownershipRatio: burdenedGiftOwnershipRatio, giftDate: transferDate });
     const breakdown = buildBurdenedGiftBreakdown({
       landStdPriceAtTransfer: landStdAtTransfer,
       buildingStdPriceAtTransfer: transferBuildingStdPrice,

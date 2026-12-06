@@ -223,17 +223,8 @@ export const BURDENED_GIFT_TRANSFER = {
 // 상수: 임대료 환산율 (상증령 §50 ⑦)
 // ============================================================
 
-/**
- * 임대료 환산율 — 2009.4.23. 이후 시행. 12%.
- * 임대평가 = 임대보증금 + (연간 임대료 / 0.12)
- */
-export const ANNUAL_RENT_CAPITALIZATION_RATE_AFTER_2009_04_23 = 0.12;
-
-/** 임대료 환산율 12% 시행일. v2에서 18%(이전) 분기 확장 시 비교 기준일. */
-export const ANNUAL_RENT_CAPITALIZATION_EFFECTIVE_DATE = new Date("2009-04-23");
-
-// v2 후속: 2009.4.23. 이전 거래용 환산율 18%
-// export const ANNUAL_RENT_CAPITALIZATION_RATE_BEFORE_2009_04_23 = 0.18;
+// 율(상증칙 §15의2 — 2009.4.22. 이전 증여 18% · 이후 12%)은 상속·증여 재산평가와 같은 단일 소스
+// `lib/tax-engine/valuation/rental-conversion-rate.ts`(`capitalizeAnnualRentAt`)에 있다.
 
 // ============================================================
 // 상수: 개산공제율 (소령 §163 ⑥)
