@@ -22,6 +22,23 @@ export function pvAt3pct(amount: number, n: number): number {
   return Number((BigInt(amount) * 100n ** BigInt(e)) / 103n ** BigInt(e));
 }
 
+/** 연 이자율 — numer/denom (예: 3% = 30/1000, 3.5% = 35/1000) */
+export interface AnnualRate {
+  numer: number;
+  denom: number;
+}
+
+/**
+ * 1/(1+r)ⁿ floor 현재가치 — floor(amount × denomⁿ / (denom+numer)ⁿ), BigInt.
+ * 30/1000이면 pvAt3pct와 같은 값(100/103 = 1000/1030, 같은 유리수의 floor).
+ */
+export function pvAtRate(amount: number, n: number, rate: AnnualRate): number {
+  const e = Math.max(0, Math.floor(n));
+  if (amount <= 0) return Math.max(0, amount);
+  const d = BigInt(rate.denom);
+  return Number((BigInt(amount) * d ** BigInt(e)) / (d + BigInt(rate.numer)) ** BigInt(e));
+}
+
 export type AnnuityKind = "finite" | "perpetual" | "lifetime";
 
 export interface ResolveAnnuityYearsInput {

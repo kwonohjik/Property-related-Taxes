@@ -143,4 +143,79 @@ test.describe("신탁수익권 §61 · 정기금받을권리 §62 평가", () =>
     expect(trust.trustRemainingYears).toBe(3);
     await expect(page.getByText("191,440,415").first()).toBeVisible({ timeout: 30_000 });
   });
+
+  test("PP-4 2016.12.1. 상속 유기 10년 — 이자율 3.5% → 99,799,258 · 요청 본문에 평가기준일", async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await page.goto("/calc/inheritance-tax");
+    await fillDateAndVerify(page, { year: "2016", month: "12", day: "1" });
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click();
+
+    await page.getByRole("button", { name: /상속재산 추가/ }).click();
+    await page.getByRole("button", { name: /정기금받을권리/ }).first().click();
+    const dialog = page.getByTestId("estate-edit-dialog");
+    await expect(dialog).toBeVisible();
+    // 2016.3.21.~2017.3.9. 상속분 → 이자율 3.5% 안내 · 2019.2.12. 전이라 일시금 칸 대신 미적용 안내
+    await expect(dialog.getByTestId(/periodic-rate-note/)).toContainText("3.5%");
+    await expect(dialog.getByTestId(/periodic-surrender-pre2019/)).toBeVisible();
+
+    await dialog.getByTestId(/periodic-annual/).first().fill("12000000");
+    await fillScopeDate(dialog.getByTestId(/periodic-maturity/), { year: "2026", month: "12", day: "1" });
+
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
+    await expect(dialog).toBeHidden();
+
+    await nextSteps(page, 3);
+    const reqPromise = page.waitForRequest(
+      (r) => r.url().includes("/api/calc/inheritance") && r.method() === "POST",
+      { timeout: 30_000 },
+    );
+    await calcAndWaitResult(page);
+    const body = (await reqPromise).postDataJSON() as {
+      estateItems?: Array<{ category?: string; periodicValuationDate?: string; periodicRemainingYears?: number }>;
+    };
+    const item = (body.estateItems ?? []).find((it) => it.category === "periodic_payment");
+    expect(item?.periodicValuationDate).toBe("2016-12-01");
+    expect(item?.periodicRemainingYears).toBe(10);
+    await expect(page.getByText("99,799,258").first()).toBeVisible({ timeout: 30_000 });
+  });
+
+  test("PP-5 종신 매월 수령·연수 20년 직접 입력 → 183,885,580 (재산세과-313)", async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await page.goto("/calc/inheritance-tax");
+    await fillDateAndVerify(page, { year: "2024", month: "1", day: "1" });
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click();
+
+    await page.getByRole("button", { name: /상속재산 추가/ }).click();
+    await page.getByRole("button", { name: /정기금받을권리/ }).first().click();
+    const dialog = page.getByTestId("estate-edit-dialog");
+    await expect(dialog).toBeVisible();
+
+    await dialog.getByText("종신정기금").first().click();
+    await dialog.getByText("매월 수령").first().click();
+    await dialog.getByTestId(/periodic-annual/).first().fill("12000000");
+    await dialog.getByText("남", { exact: true }).first().click();
+    await dialog.getByTestId(/periodic-age/).getByRole("textbox").fill("60");
+    await dialog.getByTestId(/periodic-years-override/).getByRole("textbox").fill("20");
+
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
+    await expect(dialog).toBeHidden();
+
+    await nextSteps(page, 3);
+    const reqPromise = page.waitForRequest(
+      (r) => r.url().includes("/api/calc/inheritance") && r.method() === "POST",
+      { timeout: 30_000 },
+    );
+    await calcAndWaitResult(page);
+    const body = (await reqPromise).postDataJSON() as {
+      estateItems?: Array<{ category?: string; periodicPaymentFrequency?: string; periodicRemainingYears?: number }>;
+    };
+    const item = (body.estateItems ?? []).find((it) => it.category === "periodic_payment");
+    expect(item?.periodicPaymentFrequency).toBe("monthly");
+    expect(item?.periodicRemainingYears).toBe(20);
+    await expect(page.getByText("183,885,580").first()).toBeVisible({ timeout: 30_000 });
+  });
 });

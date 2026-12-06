@@ -38,6 +38,7 @@ import {
 import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
 import { trustFirstIncomeIssue } from "@/lib/calc/estate-item-trust-validate";
 import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
+import { validatePeriodicItem } from "@/lib/calc/estate-item-periodic-validate";
 import { giftBurdenedValuationBasis } from "@/lib/calc/gift-burdened-valuation-basis";
 import { giftBgEffectiveStdAtAcquisition } from "@/lib/calc/gift-burdened-pre-deemed";
 import { giftBgPreDeemedInScope } from "@/lib/calc/gift-burdened-pre-deemed";
@@ -139,6 +140,9 @@ export function validateStep(step: number, form: FormState): string | null {
     for (const it of form.giftItems) {
       const rce = validateReceivableItem(it, form.giftDate);
       if (rce) return rce;
+      // 정기금 시기(2004.1.1.·2011.1.1.)·필수 입력 (⑧↔⑫ 같은 leaf)
+      const pe = validatePeriodicItem(it, form.giftDate);
+      if (pe) return pe;
     }
     // ─── 부담부증여 양도소득세 함께 계산 — 토글 ON 검증 ───
     // (설계 §9⑧ — 자동 안분 fallback 금지, 미입력=차단)

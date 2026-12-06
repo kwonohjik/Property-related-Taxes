@@ -18,6 +18,7 @@ import {
   injectCryptoUnitPriceIfTimeseries,
 } from "@/lib/tax-engine/property-valuation";
 import { resolveAnnuityYears } from "@/lib/tax-engine/valuation-annuity-core";
+import { resolvePeriodicYears } from "@/lib/tax-engine/property-valuation-periodic";
 import { computeCollectiveInvestmentValue } from "@/lib/tax-engine/property-valuation-fund";
 import { resolveSavingsStatutoryValue } from "@/lib/tax-engine/property-valuation-deposit";
 
@@ -170,23 +171,17 @@ export function injectTrustBenefitRemainingYears(
 }
 
 /**
- * 정기금 잔존연수 합성 (§62) — 엔진 단일진실 resolveAnnuityYears 위임.
- * 유기=평가기준일~만기 / 종신=기대여명 floor / 무기=미사용(1년분×20). override 우선.
+ * 정기금 잔존연수·평가기준일 합성 (§62) — 엔진 단일진실 resolvePeriodicYears 위임.
+ * 유기=평가기준일~만기 / 종신=기대여명 floor(2011.1.1. 전 75세까지) / 무기=미사용(1년분×20). override 우선.
+ * 평가기준일은 엔진의 시기 판정(이자율·일시금 단서)용으로 함께 주입.
  */
 export function injectPeriodicRemainingYears(
   item: EstateItem,
   valuationDateISO?: string,
 ): EstateItem {
   if (item.category !== "periodic_payment") return item;
-  const years = resolveAnnuityYears({
-    kind: item.periodicAnnuityType ?? "finite",
-    override: item.periodicRemainingYearsOverride,
-    maturityDate: item.periodicMaturityDate,
-    valuationDate: valuationDateISO,
-    gender: item.periodicBeneficiaryGender,
-    age: item.periodicBeneficiaryAge,
-  });
-  return { ...item, periodicRemainingYears: years };
+  const years = resolvePeriodicYears(item, valuationDateISO);
+  return { ...item, periodicRemainingYears: years, periodicValuationDate: valuationDateISO };
 }
 
 export function computeEffectiveValuation(

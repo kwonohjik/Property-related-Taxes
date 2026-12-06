@@ -9,6 +9,7 @@ import { z } from "zod";
 import { baseItemSchema } from "./estate-item-base-schema";
 import { refineVacancyPortion } from "./inheritance-gift-required-refines";
 import { receivableIssue } from "@/lib/calc/estate-item-receivable-validate";
+import { periodicIssue } from "@/lib/calc/estate-item-periodic-validate";
 import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-data";
 import { unlistedStockValuationV2Schema } from "./unlisted-stock-valuation-v2.schema";
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
@@ -566,21 +567,15 @@ export const periodicPaymentItemSchema = baseItemSchema
     periodicRemainingYearsOverride: z.number().optional(),
     periodicSurrenderValue: z.number().nonnegative().optional(),
     periodicRemainingYears: z.number().optional(),
+    // ⑫ silent strip 방지 — 매월 수령(재산-313)·평가기준일 주입(이자율·일시금 단서·종신 연수 시기 판정)
+    periodicPaymentFrequency: z.enum(["annual", "monthly"]).optional(),
+    periodicValuationDate: z.union([z.string(), z.date()]).optional(),
   })
   .superRefine((item, ctx) => {
-    if (!((item.periodicAnnualAmount ?? 0) > 0)) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["periodicAnnualAmount"], message: "1년분 정기금액을 입력하세요." });
-    }
-    // 미입력=0 침묵 평가 차단 — 유기는 만기일, 종신은 성별·나이 필수(무기는 1년분×20이라 불요)
-    const type = item.periodicAnnuityType ?? "finite";
-    if (item.periodicRemainingYearsOverride == null) {
-      if (type === "finite" && !item.periodicMaturityDate) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["periodicMaturityDate"], message: "정기금 만기일을 입력하세요(또는 잔존연수 직접 입력)." });
-      }
-      if (type === "lifetime" && (!item.periodicBeneficiaryGender || item.periodicBeneficiaryAge == null)) {
-        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["periodicBeneficiaryAge"], message: "종신 기대여명을 위한 수급자 성별·나이를 입력하세요." });
-      }
-    }
+    // 시기(2004.1.1.·2011.1.1.)·필수 입력(미입력=0 침묵 평가 차단) — ⑧과 같은 leaf
+    const vd = item.periodicValuationDate;
+    const issue = periodicIssue(item as EstateItem, vd instanceof Date ? vd.toISOString() : vd);
+    if (issue) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [issue.field], message: issue.message });
   });
 
 /** 자산 항목 discriminatedUnion 스키마 */
