@@ -133,6 +133,11 @@ export function EstateBodyFinancialFund({ item, onUpdate }: VariantBodyProps) {
           <p className="text-caption text-muted-foreground">
             상장 ETF(해외 상장 포함)도 이 방법으로 평가합니다. §22 금융재산공제 대상입니다.
           </p>
+          <p className="text-caption text-muted-foreground" data-testid={`fund-closed-end-notice-${item.id}`}>
+            환매금지형 투자회사(폐쇄형 뮤추얼펀드)가 발행해 거래소에 상장된 주식은 기준가격이 아니라 상증법
+            §63①1호가목에 따라 평가기준일 이전·이후 각 2개월간 최종시세가액의 평균액으로 평가합니다(재산세과-68,
+            2009.1.8.) — 상장주식으로 입력하세요.
+          </p>
         </ToneCard>
       </EstateBodySection>
     </div>
