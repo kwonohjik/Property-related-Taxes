@@ -67,6 +67,8 @@ import { SECTION_53_8_2_FAIL_LABELS } from "@/lib/tax-engine/data/stock-premium-
 import { hasSection54_4Proviso } from "./section-54-4-proviso-era";
 import { resolveSection54_1FloorRate } from "./section-54-1-floor-era";
 import { section54_1EraNotices } from "./section-54-1-floor-era";
+import { hasSection56PaidInRule } from "./section-56-paid-in-era";
+import { section56PaidInEraNotice } from "./section-56-paid-in-era";
 import { section54_1FloorPercentLabel } from "./section-54-1-floor-era";
 import { maxShareholderPremiumEraNotices } from "./max-shareholder-premium-era";
 import { resolveSection54_4_2ByBusinessStart } from "./section-54-4-2-business-period";
@@ -132,8 +134,10 @@ export function evaluateUnlistedStockV2(
     toOptionalDate(input.fiscalYears[1].fiscalYearStartDate),
     toOptionalDate(input.fiscalYears[2].fiscalYearStartDate),
   ];
+  // §56③·⑤ 개정규정은 2011.7.25. 이후 상속·증여분부터(부칙 <제23040호> 제5조) — 그 전은 유상 변동 가산·환산 없음.
+  const paidInEra = hasSection56PaidInRule(toOptionalDate(input.evaluationDate));
   const capitalAdjustments = calcCapitalIncreaseAdjustment(
-    normalizedCapitalChanges,
+    paidInEra ? normalizedCapitalChanges : [],
     fiscalYearEndDates,
     capRate,
     fiscalYearStartDates,
@@ -153,6 +157,7 @@ export function evaluateUnlistedStockV2(
     fiscalYearEndDates,
     evaluationDate: toOptionalDate(input.evaluationDate) ?? input.evaluationDate,
     capitalChanges: normalizedCapitalChanges,
+    convertPaidChanges: paidInEra,
   });
   const convertedShares = conversionResult.convertedShares;
   warnings.push(...conversionResult.warnings);
@@ -208,6 +213,7 @@ export function evaluateUnlistedStockV2(
       windowChanges: filterWindowCapitalChanges(normalizedCapitalChanges, fiscalYearEndDates, evalDate).inWindow,
       totalShares: input.totalShares,
       evaluationDate: evalDate,
+      convertPaidChanges: paidInEra,
     });
     // 환산 불가 경고는 비합병 calcConvertedShares와 같은 문구가 나올 수 있다 — 같은 문구는 한 번만
     warnings.push(...mergerConversion.warnings.filter((w) => !warnings.includes(w)));
@@ -557,6 +563,7 @@ export function evaluateUnlistedStockV2(
   warnings.push(...businessPeriodNotices.warnings);
   // U-19 — §54① 단서 하한 연혁·§54④ 호 구성(2018.2.13. 전) 고지
   warnings.push(...section54_1EraNotices(toOptionalDate(input.evaluationDate)));
+  warnings.push(...section56PaidInEraNotice(toOptionalDate(input.evaluationDate), input.capitalChanges));
 
   // 경고 메시지
   if (goodwill.excludedByLaw) {
