@@ -24,10 +24,13 @@ describe("주식 보충평가 고지 → 상속·증여 평가 결과 warnings",
     expect(r.warnings.some((w) => w.includes("일률 100분의 10"))).toBe(true);
   });
 
-  it("시가를 직접 넣으면 보충평가를 안 했으니 보충평가 고지도 없다", () => {
+  it("시가를 직접 넣으면 보충평가를 안 했으니 보충평가 고지도 없다 — 1998 시가엔 할증 없음 고지만", () => {
     const [r] = evaluateAllEstateItems([listed({ marketValue: 1_000_000 })], "1998-06-01");
     expect(r.valuatedAmount).toBe(1_000_000);
-    expect(r.warnings).toEqual([]);
+    expect(r.warnings.some((w) => w.includes("평가기준일 전 3개월"))).toBe(false);
+    expect(r.warnings.some((w) => w.includes("일률 100분의 10"))).toBe(false);
+    // 2009.1.1. 전 시가에는 §63③ 할증이 없다(법률 제9269호 부칙 §3) — 그 사실만 고지
+    expect(r.warnings).toEqual([expect.stringContaining("평가기준일 2008.12.31. 이전 — 시가에는 최대주주 할증을 가산하지 않았습니다")]);
   });
 
   it("최대주주 아닌 2026 상장 → 고지 없음", () => {
