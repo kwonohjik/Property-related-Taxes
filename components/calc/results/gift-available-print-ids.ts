@@ -11,7 +11,7 @@ import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { GiftPrintSectionId } from "@/lib/print/gift-print-sections";
 import { isSimpleModeUnlisted } from "@/lib/calc/unlisted-valuation-mode";
-import { calcInstallmentPayment } from "@/lib/tax-engine/credits/installment-payment";
+import { isInstallmentEligible } from "@/lib/tax-engine/credits/installment-payment";
 import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
 import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPriceReportSection";
 
@@ -58,11 +58,7 @@ export function buildGiftAvailablePrintIds({
     )
   )
     s.add("listed-stock-besshi");
-  if (
-    calcInstallmentPayment({ finalTax: result.finalTax, isFamilyBusiness: false })
-      .eligible
-  )
-    s.add("installment");
+  if (isInstallmentEligible(result.finalTax)) s.add("installment");
   if (isInstallmentSplitEligible(result.finalTax)) s.add("split-payment");
   if (result.donorPaidTaxGrossUp?.applied) s.add("donor-paid-grossup");
   if (result.farmlandReductionDetail) s.add("farmland-reduction");

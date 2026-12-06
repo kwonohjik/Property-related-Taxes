@@ -31,6 +31,7 @@ import { DateInput } from "@/components/ui/date-input";
 import { AppraisalFeeSection } from "@/components/calc/deductions/AppraisalFeeSection";
 import { SpecialTreatmentAssetSelector } from "@/components/calc/gift/SpecialTreatmentAssetSelector";
 import { GiftFamilyBusinessAssetEquivalentSection } from "@/components/calc/gift/GiftFamilyBusinessAssetEquivalentSection";
+import { GiftInstallmentSection } from "@/components/calc/gift/GiftInstallmentSection";
 import { resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
 import {
   isCreditItemActive,
@@ -672,6 +673,8 @@ export function GiftCreditChecklist({
           description="결정세액 1천만원 초과 시 신고기한 경과 후 2개월 이내 분할납부. 1천만~2천만은 1천만 초과분, 2천만 초과는 50% 이하를 분납할 수 있습니다."
           checked={form.splitPaymentEnabled}
           onCheckedChange={(v) => set({ splitPaymentEnabled: v })}
+          disabled={form.installmentEnabled}
+          disabledReason="연부연납(§71) 신청 중에는 분납을 신청할 수 없습니다 (§70② 단서)."
         >
           <div className="space-y-3 pt-1">
             <FieldCard
@@ -688,6 +691,9 @@ export function GiftCreditChecklist({
           </div>
         </ToggleCard>
       )}
+
+      {/* 연부연납 신청 (§71·§72) — 분납과 배타 */}
+      {active("installment") && <GiftInstallmentSection form={form} set={set} />}
     </div>
   );
 }

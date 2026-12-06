@@ -17,7 +17,7 @@ const d = (s: string) => new Date(`${s}T00:00:00Z`);
 describe("교재 9.(1) 일반 상속 — 허가일 기준 납부기한 + 10원 미만 버림", () => {
   const r = calcInstallmentSchedule({
     finalTax: 600_000_000,
-    inheritanceStartDate: d("2015-12-20"),
+    eventDate: d("2015-12-20"),
     filingDeadline: d("2016-06-30"),
     permitDate: d("2016-09-28"),
     requestedYears: 5,
@@ -49,7 +49,7 @@ describe("교재 9.(1) 일반 상속 — 허가일 기준 납부기한 + 10원 �
   it("허가일 미입력 → 신고기한을 허가일로 본다(종전 동작) + 안내", () => {
     const blank = calcInstallmentSchedule({
       finalTax: 600_000_000,
-      inheritanceStartDate: d("2015-12-20"),
+      eventDate: d("2015-12-20"),
       filingDeadline: d("2016-06-30"),
       requestedYears: 5,
       today: d("2026-12-07"),

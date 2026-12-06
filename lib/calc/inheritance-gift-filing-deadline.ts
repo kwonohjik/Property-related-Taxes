@@ -46,6 +46,19 @@ export function buildDueDatesFrom(filingDate: string): FilingDueDates | undefine
 }
 
 /**
+ * 증여세 신고·분납기한 — §68① 단서 건처럼 법정신고기한이 주어지면(statutoryDeadline) 그 기한을
+ * 우선하고, 없으면 증여일에서 파생한다(§68① 본문). 결과 화면과 연부연납 입력이 같은 기한을 쓴다.
+ */
+export function resolveGiftFilingDueDates(
+  giftDate?: string,
+  statutoryDeadline?: string,
+): FilingDueDates | undefined {
+  const provided = statutoryDeadline?.trim();
+  if (provided) return buildDueDatesFrom(provided);
+  return getGiftFilingDueDates(giftDate);
+}
+
+/**
  * §68① **단서** — §45의3(일감몰아주기)·§45의5(특정법인과의 거래)의 증여세 신고기한.
  *
  * 법 §68① 단서 verbatim(후단): 「… **제45조의3 및 제45조의5에 따른 증여세 과세표준

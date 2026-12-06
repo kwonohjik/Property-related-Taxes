@@ -20,6 +20,7 @@ const EMPTY: GiftCreditFormSlice = {
   foreignTaxPaid: "",
   specialTreatment: "",
   splitPaymentEnabled: false,
+  installmentEnabled: false,
 };
 const NONE = new Set<never>();
 

@@ -366,6 +366,14 @@ export function GiftTaxForm() {
         }))}
         splitPaymentEnabled={form.splitPaymentEnabled}
         splitPaymentAmount={form.splitPaymentAmount}
+        installment={{
+          enabled: form.installmentEnabled,
+          years: form.installmentYears,
+          permitDate: form.installmentPermitDate,
+          futureRate: form.installmentFutureRate,
+          elect2020: form.installmentElect2020,
+          optOut2023: form.installmentOptOut2023,
+        }}
         simultaneousResults={simultaneousResults.length > 0 ? simultaneousResults : undefined}
         simultaneousResultLabels={simultaneousResultLabels.length > 0 ? simultaneousResultLabels : undefined}
         mainDonor={form.donor || undefined}

@@ -35,7 +35,7 @@ describe("차이 1 — 상속개시일별 일반분 기간 상한 (§71②, 부�
   it("ERA-1b 2019년 상속에 10년 요청 → 5년 적용(회차 0~5)", () => {
     const r = calcInstallmentSchedule({
       finalTax: 600_000_000,
-      inheritanceStartDate: d("2019-01-15"),
+      eventDate: d("2019-01-15"),
       filingDeadline: d("2019-07-31"),
       requestedYears: 10,
       today: TODAY,
@@ -49,7 +49,7 @@ describe("차이 1 — 상속개시일별 일반분 기간 상한 (§71②, 부�
   it("ERA-1c 2022년 상속에 10년 요청 → 10년 그대로", () => {
     const r = calcInstallmentSchedule({
       finalTax: 1_100_000_000,
-      inheritanceStartDate: d("2022-01-01"),
+      eventDate: d("2022-01-01"),
       filingDeadline: d("2022-07-31"),
       requestedYears: 10,
       today: TODAY,
@@ -60,7 +60,7 @@ describe("차이 1 — 상속개시일별 일반분 기간 상한 (§71②, 부�
   it("ERA-1d 2022.1.1. 전 상속 + 가업상속재산 → 일정표 없음 + 사유", () => {
     const r = calcInstallmentSchedule({
       finalTax: 1_100_000_000,
-      inheritanceStartDate: d("2021-06-01"),
+      eventDate: d("2021-06-01"),
       filingDeadline: d("2021-12-31"),
       requestedYears: 5,
       today: TODAY,
@@ -80,7 +80,7 @@ describe("차이 2 — 가산율 적용 방법 시기 구분 (상증령 §69·�
   // 2019년 상속 · 신고기한(=신청일) 2019-07-31 · 신청일 율 2.1%(2019.3.20.~) · 5년
   const pre2020 = {
     finalTax: 600_000_000,
-    inheritanceStartDate: d("2019-01-15"),
+    eventDate: d("2019-01-15"),
     filingDeadline: d("2019-07-31"),
     requestedYears: 5,
     today: TODAY,
@@ -108,7 +108,7 @@ describe("차이 2 — 가산율 적용 방법 시기 구분 (상증령 §69·�
   // 2021년 상속 · 신고기한 2021-09-30 → 2020.2.11.~2023.2.27. 신청
   const mid = {
     finalTax: 600_000_000,
-    inheritanceStartDate: d("2021-03-10"),
+    eventDate: d("2021-03-10"),
     filingDeadline: d("2021-09-30"),
     requestedYears: 5,
     today: TODAY,
@@ -129,7 +129,7 @@ describe("차이 2 — 가산율 적용 방법 시기 구분 (상증령 §69·�
   it("ERA-2e 2023.2.28. 이후 신청에는 선택권이 없다(입력해도 구간 분할)", () => {
     const base = {
       finalTax: 100_000_000,
-      inheritanceStartDate: d("2024-03-15"),
+      eventDate: d("2024-03-15"),
       filingDeadline: d("2024-09-30"),
       requestedYears: 1,
       today: TODAY,
@@ -145,7 +145,7 @@ describe("차이 2 — 가산율 적용 방법 시기 구분 (상증령 §69·�
   it("ERA-2f 구간 분할 — 가산율이 바뀐 날(2025-03-21)부터 새 율", () => {
     const r = calcInstallmentSchedule({
       finalTax: 100_000_000,
-      inheritanceStartDate: d("2024-03-15"),
+      eventDate: d("2024-03-15"),
       filingDeadline: d("2024-09-30"),
       requestedYears: 1,
       today: TODAY,
@@ -159,7 +159,7 @@ describe("만 1년 단위 — 윤년 1년 안에서 율이 바뀌면 그 해 실
   it("ERA-3a 2023-10-01~2024-09-30(366일) · 2024-03-22 3.5% → 173일 2.9% + 193일 3.5%, ÷366", () => {
     const r = calcInstallmentSchedule({
       finalTax: 100_000_000,
-      inheritanceStartDate: d("2023-03-10"),
+      eventDate: d("2023-03-10"),
       filingDeadline: d("2023-09-30"),
       requestedYears: 1,
       today: TODAY,
@@ -171,7 +171,7 @@ describe("만 1년 단위 — 윤년 1년 안에서 율이 바뀌면 그 해 실
   it("ERA-3b 1년 미만으로 남는 일수는 ÷365 — 허가 지연 455일 = 만 1년 + 90일", () => {
     const r = calcInstallmentSchedule({
       finalTax: 100_000_000,
-      inheritanceStartDate: d("2025-01-10"),
+      eventDate: d("2025-01-10"),
       filingDeadline: d("2025-07-31"),
       permitDate: d("2025-10-29"),
       requestedYears: 1,
@@ -187,7 +187,7 @@ describe("2016.2.5. 전 상속개시 — 신청일 율 유지 + 판례 안내", 
   const run = (death: string, filing: string) =>
     calcInstallmentSchedule({
       finalTax: 600_000_000,
-      inheritanceStartDate: d(death),
+      eventDate: d(death),
       filingDeadline: d(filing),
       requestedYears: 5,
       today: TODAY,

@@ -24,7 +24,8 @@ export type GiftCreditKey =
   | "appraisalFee"
   | "foreignTax"
   | "specialTreatment"
-  | "splitPayment";
+  | "splitPayment"
+  | "installment";
 
 /** 공제 그룹(sky) / 세액공제·특례·납부 그룹(violet) */
 export type GiftCreditGroup = "deduction" | "credit_special";
@@ -42,6 +43,7 @@ export const GIFT_CREDIT_ITEMS: GiftCreditItemMeta[] = [
   { key: "foreignTax", group: "credit_special", label: "외국납부세액 (§59)" },
   { key: "specialTreatment", group: "credit_special", label: "조특법 과세특례 (§30의5·6)" },
   { key: "splitPayment", group: "credit_special", label: "분납 신청 (§70②)" },
+  { key: "installment", group: "credit_special", label: "연부연납 신청 (§71)" },
 ];
 
 /** Step4 칩 게이트에 필요한 최소 폼 슬라이스 (full FormState 미참조) */
@@ -60,6 +62,7 @@ export interface GiftCreditFormSlice {
   foreignTaxPaid: string;
   specialTreatment: string;
   splitPaymentEnabled: boolean;
+  installmentEnabled: boolean;
 }
 
 const hasText = (v: string | undefined): boolean => (v ?? "").trim() !== "";
@@ -80,7 +83,7 @@ export function hasMarriageBirthResidue(slice: GiftCreditFormSlice): boolean {
 
 /**
  * 해당 항목에 값/선택이 있어 항상 노출되어야 하는가.
- * validation trigger 필드 포함(C1): specialTreatment·priorUsedMarriageBirthDeduction·splitPaymentEnabled.
+ * validation trigger 필드 포함(C1): specialTreatment·priorUsedMarriageBirthDeduction·splitPaymentEnabled·installmentEnabled.
  */
 export function creditItemHasValue(
   slice: GiftCreditFormSlice,
@@ -107,6 +110,8 @@ export function creditItemHasValue(
       return slice.specialTreatment !== "";
     case "splitPayment":
       return slice.splitPaymentEnabled === true;
+    case "installment":
+      return slice.installmentEnabled === true;
   }
 }
 

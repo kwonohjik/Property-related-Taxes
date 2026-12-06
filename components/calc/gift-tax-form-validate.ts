@@ -89,6 +89,7 @@ import { familyBusinessTotalAssetsMissing } from "@/components/calc/gift-tax-for
 import { stockValuationGateError } from "@/components/calc/gift-tax-form-validate-items";
 import { ineligibleSpecialCategoryMessage } from "@/components/calc/gift-tax-form-validate-items";
 import { unassignedSpecialItemsMessage } from "@/components/calc/gift-tax-form-validate-items";
+import { giftInstallmentError } from "@/lib/calc/gift-installment";
 
 /**
  * G-M4: 동일그룹 판정은 isSameDonorGroup 엔진 헬퍼 재사용(동시증여는 earlierSameGroupGifts 경유).
@@ -611,6 +612,10 @@ export function validateStep(step: number, form: FormState): string | null {
     // U-17: 가업자산상당액(조특령 §27의6⑩) — 특례 주식의 법인 총자산 미입력 차단(자동 fallback 금지).
     //   ⑩ Zod(gift-tax-input-refine.ts)·엔진과 같은 술어 — 영위기간 10년 미만 명시(미적격)는 차단하지 않는다.
     if (familyBusinessTotalAssetsMissing(form)) return FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_MESSAGE;
+
+    // 연부연납(§71·§72) — 화면 선택지와 같은 기간 상한·허가일·분납 배타(§70② 단서). 결과 일정표 입력이라 API 미전송
+    const installmentErr = giftInstallmentError(form);
+    if (installmentErr) return installmentErr;
 
     // 상증령 §46①2호 동시증여 안분 (⑧) — Zod taxableValue.positive() 동기화.
     // §53(관계공제)·§53의2(혼인·출산공제) 모두 동시증여 안분(Phase 2) → 별도 차단 없음.
