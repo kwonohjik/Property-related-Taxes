@@ -42,22 +42,10 @@ const DEFAULT_INPUT: SimilarListedComparisonInput = {
 
 type NumericCompanyKey = "avgClosingPrice" | "perShareOrdinaryIncome" | "perShareNetAsset";
 
-const COMPANY_FIELDS: Array<{ key: NumericCompanyKey; label: string; hint: string }> = [
-  {
-    key: "avgClosingPrice",
-    label: "2개월간 종가평균액",
-    hint: "평가기준일 이전 2개월간 보통주 종가평균액 (원) — 운영규정 §21③",
-  },
-  {
-    key: "perShareOrdinaryIncome",
-    label: "1주당 경상이익",
-    hint: "유사상장법인 비교요소일람표의 1주당 경상이익 (원)",
-  },
-  {
-    key: "perShareNetAsset",
-    label: "1주당 순자산가액",
-    hint: "유사상장법인 비교요소일람표의 1주당 순자산가액 (원)",
-  },
+const COMPANY_FIELDS: Array<{ key: NumericCompanyKey; label: string }> = [
+  { key: "avgClosingPrice", label: "2개월간 종가평균액" },
+  { key: "perShareOrdinaryIncome", label: "1주당 경상이익" },
+  { key: "perShareNetAsset", label: "1주당 순자산가액" },
 ];
 
 export interface SimilarListedComparisonFieldsProps {
@@ -126,51 +114,72 @@ export function SimilarListedComparisonFields({ value, onChange }: SimilarListed
           </FieldCard>
 
           <div className="space-y-2" data-testid="similar-listed-companies">
-            {value.companies.map((c, idx) => (
-              <div
-                key={idx}
-                className="rounded-md border border-emerald-200 bg-emerald-50/60 p-2.5 space-y-2 dark:bg-emerald-950/40"
-                data-testid={`similar-listed-company-${idx}`}
-              >
-                <div className="flex items-center justify-between">
-                  <span className="text-caption font-semibold text-emerald-800 dark:text-emerald-200">
-                    유사상장법인 {idx + 1}
-                  </span>
-                  {value.companies.length > 1 && (
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onChange({ ...value, companies: value.companies.filter((_, i) => i !== idx) })
-                      }
-                      className="text-xs text-rose-700 hover:text-rose-800 dark:text-rose-400"
-                      data-testid={`similar-listed-remove-${idx}`}
+            <div className="overflow-x-auto rounded-md border border-emerald-200 dark:border-emerald-800">
+              <table className="w-full min-w-[36rem] text-sm">
+                <thead className="bg-emerald-50/60 dark:bg-emerald-950/40">
+                  <tr className="text-caption font-semibold text-emerald-800 dark:text-emerald-200">
+                    <th className="px-2 py-1.5 text-left">유사상장법인</th>
+                    {COMPANY_FIELDS.map((f) => (
+                      <th key={f.key} className="px-2 py-1.5 text-right">
+                        {f.label}
+                      </th>
+                    ))}
+                    <th className="w-10 px-2 py-1.5" aria-label="삭제" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {value.companies.map((c, idx) => (
+                    <tr
+                      key={idx}
+                      className="border-t border-emerald-100 dark:border-emerald-900"
+                      data-testid={`similar-listed-company-${idx}`}
                     >
-                      삭제
-                    </button>
-                  )}
-                </div>
-                <FieldCard label={`유사상장법인 ${idx + 1} 법인명`} hint="결과 표에 표시할 법인명">
-                  <input
-                    type="text"
-                    value={c.name}
-                    onChange={(e) => setCompany(idx, { name: e.target.value })}
-                    className="w-full rounded-md border border-input bg-background px-3 py-1.5 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-emerald-400"
-                    data-testid={`similar-listed-name-${idx}`}
-                  />
-                </FieldCard>
-                {COMPANY_FIELDS.map((f) => (
-                  <FieldCard key={f.key} label={`유사상장법인 ${idx + 1} — ${f.label}`} hint={f.hint}>
-                    <CurrencyInput
-                      label={`유사상장법인 ${idx + 1} ${f.label}`}
-                      hideLabel
-                      hideUnit
-                      value={String(c[f.key] || "")}
-                      onChange={(raw) => setCompany(idx, { [f.key]: parseAmount(raw) })}
-                    />
-                  </FieldCard>
-                ))}
-              </div>
-            ))}
+                      <td className="px-2 py-1.5">
+                        <input
+                          type="text"
+                          aria-label={`유사상장법인 ${idx + 1} 법인명`}
+                          value={c.name}
+                          onChange={(e) => setCompany(idx, { name: e.target.value })}
+                          className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground focus:outline-none focus:ring-1 focus:ring-emerald-400"
+                          data-testid={`similar-listed-name-${idx}`}
+                        />
+                      </td>
+                      {COMPANY_FIELDS.map((f) => (
+                        <td key={f.key} className="px-2 py-1.5">
+                          <CurrencyInput
+                            label={`유사상장법인 ${idx + 1} ${f.label}`}
+                            hideLabel
+                            hideUnit
+                            placeholder=""
+                            value={String(c[f.key] || "")}
+                            onChange={(raw) => setCompany(idx, { [f.key]: parseAmount(raw) })}
+                          />
+                        </td>
+                      ))}
+                      <td className="px-2 py-1.5 text-center">
+                        {value.companies.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() =>
+                              onChange({ ...value, companies: value.companies.filter((_, i) => i !== idx) })
+                            }
+                            className="text-xs text-rose-700 hover:text-rose-800 dark:text-rose-400"
+                            aria-label={`유사상장법인 ${idx + 1} 삭제`}
+                            data-testid={`similar-listed-remove-${idx}`}
+                          >
+                            삭제
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <ul className="space-y-0.5 text-caption text-muted-foreground">
+              <li>2개월간 종가평균액: 평가기준일 이전 2개월간 보통주 종가의 평균 (원, 운영규정 §21③)</li>
+              <li>1주당 경상이익·1주당 순자산가액: 유사상장법인 비교요소일람표의 금액 (원)</li>
+            </ul>
             {value.companies.length < SIMILAR_LISTED_MAX_COMPANIES && (
               <button
                 type="button"
