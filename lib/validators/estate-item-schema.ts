@@ -13,7 +13,6 @@ import { unlistedStockValuationV2Schema } from "./unlisted-stock-valuation-v2.sc
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
-import { MAX_SHAREHOLDER_COMPANY_SIZE_REQUIRED_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -38,6 +37,8 @@ export const buildingItemSchema = baseItemSchema.extend({
 const stockPremiumFields = {
   isMaxShareholder: z.boolean().optional(),
   companySize: z.enum(["small", "medium", "large"]).optional(),
+  // §63③ 최대주주등 100분의 50 초과 보유 — 평가기준일 2000.1.1.~2019.12.31.에만 가산율이 갈린다(3-state, 기본값 없음)
+  isMaxShareholderOver50: z.boolean().optional(),
   // §53⑧ 배제사유 — 공용 코드. 레거시(art53_8_*·smb_med)는 preprocess로 매핑(저장값 호환).
   premiumExclusionReason: z
     .preprocess(
@@ -163,13 +164,7 @@ export const unlistedStockItemSchema = baseItemSchema.extend({
   }
   // U-26 — 간편평가 §63③ 할증 입력 (⑧ unlistedSimplePremiumError와 같은 술어·모드 판정)
   if (resolveUnlistedDisplayMode(item as unknown as EstateItem) === "simple") {
-    if (item.isMaxShareholder && !item.companySize) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        path: ["companySize"],
-        message: MAX_SHAREHOLDER_COMPANY_SIZE_REQUIRED_MESSAGE,
-      });
-    }
+    // 기업 규모 필수·연혁 입력(1997 전·당시 없던 사유·50% 초과)은 평가기준일이 필요해 루트 refine(`refineStockPremiumEra`)이 본다
     if (isSmeReasonWithLargeSize(item)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,

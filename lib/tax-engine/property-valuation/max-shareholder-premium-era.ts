@@ -191,24 +191,37 @@ export function premiumReasonUnavailableMessage(d: EraDate): string {
 }
 
 export interface PremiumEraInputIssue {
-  field: "valuationDate" | "premiumExclusionReason" | "isMaxShareholderOver50";
+  field: "valuationDate" | "companySize" | "premiumExclusionReason" | "isMaxShareholderOver50";
   message: string;
 }
 
 /**
- * 연혁 입력 이슈 하나(⑧·⑫ 공용) — 1997 전 → 당시 없던 사유 → 50% 초과 미입력 순.
- * 기업 규모 필수 여부는 호출처가 `isCompanySizeRelevant`로 따로 본다.
+ * 연혁 입력 이슈 전부(⑧·⑫ 공용) — 1997 전이면 그것 하나만, 아니면 기업 규모(2003.1.1. 이후만 필수) · 당시 없던 사유 · 50% 초과 미입력 순.
+ * `requireSize`는 상장·간편처럼 규모를 사용자가 고르는 입력에만 켠다(V2는 규모가 필수 enum이라 불필요).
  */
-export function premiumEraInputIssue(v: PremiumEraSubject, d: EraDate): PremiumEraInputIssue | null {
-  if (!v.isMaxShareholder) return null;
-  if (isPremiumBeforeSupportedEra(d)) return { field: "valuationDate", message: PREMIUM_BEFORE_1997_MESSAGE };
+export function premiumEraInputIssues(
+  v: PremiumEraSubject,
+  d: EraDate,
+  opts: { requireSize?: boolean } = {},
+): PremiumEraInputIssue[] {
+  if (!v.isMaxShareholder) return [];
+  if (isPremiumBeforeSupportedEra(d)) return [{ field: "valuationDate", message: PREMIUM_BEFORE_1997_MESSAGE }];
+  const issues: PremiumEraInputIssue[] = [];
+  if (opts.requireSize && isCompanySizeRequiredButMissing(v, d)) {
+    issues.push({ field: "companySize", message: MAX_SHAREHOLDER_COMPANY_SIZE_REQUIRED_MESSAGE });
+  }
   if (isPremiumExclusionUnavailable(v, d)) {
-    return { field: "premiumExclusionReason", message: premiumReasonUnavailableMessage(d) };
+    issues.push({ field: "premiumExclusionReason", message: premiumReasonUnavailableMessage(d) });
   }
   if (isOver50InputRequired(v, d) && v.isMaxShareholderOver50 === undefined) {
-    return { field: "isMaxShareholderOver50", message: MAX_SHAREHOLDER_OVER_50_REQUIRED_MESSAGE };
+    issues.push({ field: "isMaxShareholderOver50", message: MAX_SHAREHOLDER_OVER_50_REQUIRED_MESSAGE });
   }
-  return null;
+  return issues;
+}
+
+/** 첫 이슈 하나 (⑧ 단일 메시지 경로용) */
+export function premiumEraInputIssue(v: PremiumEraSubject, d: EraDate): PremiumEraInputIssue | null {
+  return premiumEraInputIssues(v, d)[0] ?? null;
 }
 
 export interface PremiumEraRate {
