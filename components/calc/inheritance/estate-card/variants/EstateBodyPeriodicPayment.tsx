@@ -23,6 +23,7 @@ import {
   resolvePeriodicRate,
 } from "@/lib/tax-engine/property-valuation-periodic";
 import { SURRENDER_PROVISO_START } from "@/lib/tax-engine/valuation-annuity-core";
+import { PERIODIC_RATE_UNVERIFIED_NOTICE } from "@/lib/tax-engine/property-valuation-periodic";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
 import type { VariantBodyProps } from "./types";
@@ -189,6 +190,14 @@ export function EstateBodyPeriodicPayment({ item, onUpdate, valuationDate }: Var
             ? `유기 = 현가합(1년분×20 한도) / 무기 = 1년분×20 / 종신 = ${isPre2011 ? "75세까지" : "기대여명"} 현가합 (이자율 연 ${rate.label}, 상증칙 §19의2)`
             : "2003.12.31. 이전 상속·증여분은 종전 §62로 평가하며 이 계산기는 지원하지 않습니다."}
         </p>
+        {/* 6.5% — 고시 원문 미대조 안내(무기정기금은 이자율 미사용) */}
+        {rate?.unverified && type !== "perpetual" && (
+          <ToneCard tone="amber" title="이자율 근거 확인 필요" className="py-2">
+            <p data-testid={`periodic-rate-unverified-${item.id}`} className="text-xs">
+              {PERIODIC_RATE_UNVERIFIED_NOTICE}
+            </p>
+          </ToneCard>
+        )}
       </EstateBodySection>
     </div>
   );

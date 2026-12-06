@@ -159,6 +159,8 @@ test.describe("신탁수익권 §61 · 정기금받을권리 §62 평가", () =>
     // 2016.3.21.~2017.3.9. 상속분 → 이자율 3.5% 안내 · 2019.2.12. 전이라 일시금 칸 대신 미적용 안내
     await expect(dialog.getByTestId(/periodic-rate-note/)).toContainText("3.5%");
     await expect(dialog.getByTestId(/periodic-surrender-pre2019/)).toBeVisible();
+    // 3.5%는 상증칙 원문 확인분 — 6.5% 고시 미대조 안내 없음
+    await expect(dialog.getByTestId(/periodic-rate-unverified/)).toHaveCount(0);
 
     await dialog.getByTestId(/periodic-annual/).first().fill("12000000");
     await fillScopeDate(dialog.getByTestId(/periodic-maturity/), { year: "2026", month: "12", day: "1" });
@@ -268,5 +270,34 @@ test.describe("신탁수익권 §61 · 정기금받을권리 §62 평가", () =>
     await expect(dialog).toBeHidden();
     await nextSteps(page, 3);
     await expectBlockedBeforeApi(page, /2017\.3\.10\. 전이면 원본권·수익권을 계산할 수 없습니다/);
+  });
+
+  test("PP-6 2010.6.30. 상속 유기 10년 — 이자율 6.5% → 86,265,959 · 고시 원문 미대조 안내(입력·결과)", async ({ page }) => {
+    test.setTimeout(120_000);
+
+    await page.goto("/calc/inheritance-tax");
+    await fillDateAndVerify(page, { year: "2010", month: "6", day: "30" });
+    await addHeir(page, "heir", "child");
+    await page.getByRole("button", { name: /^다음/ }).click();
+
+    await page.getByRole("button", { name: /상속재산 추가/ }).click();
+    await page.getByRole("button", { name: /정기금받을권리/ }).first().click();
+    const dialog = page.getByTestId("estate-edit-dialog");
+    await expect(dialog).toBeVisible();
+    await expect(dialog.getByTestId(/periodic-rate-note/)).toContainText("6.5%");
+    await expect(dialog.getByTestId(/periodic-rate-unverified/)).toContainText("원문은 확인하지 못했습니다");
+
+    await dialog.getByTestId(/periodic-annual/).first().fill("12000000");
+    await fillScopeDate(dialog.getByTestId(/periodic-maturity/), { year: "2020", month: "6", day: "30" });
+
+    await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
+    await expect(dialog).toBeHidden();
+
+    await nextSteps(page, 3);
+    await calcAndWaitResult(page);
+    await expect(page.getByText("86,265,959").first()).toBeVisible({ timeout: 30_000 });
+    // 재산별 평가 경고는 「재산 평가 내역」(기본 접힘·인쇄 시 펼침) 안에 표시된다
+    await page.getByRole("button", { name: /재산 평가 내역/ }).click();
+    await expect(page.getByText(/6\.5%는 교재 개정연혁 표의 값/).first()).toBeVisible();
   });
 });

@@ -42,14 +42,24 @@ export interface PeriodicRateEra extends AnnualRate {
   label: string;
   /** 표시용 — "1.03" */
   base: string;
+  /** 근거 고시 원문 미대조 (6.5%) — 결과·입력 화면에 확인 필요 안내 */
+  unverified?: boolean;
 }
 
 /** 시작일 내림차순 */
 const PERIODIC_RATE_ERAS: readonly PeriodicRateEra[] = [
   { from: "2017-03-10", numer: 30, denom: 1000, label: "3%", base: "1.03" },
   { from: "2016-03-21", numer: 35, denom: 1000, label: "3.5%", base: "1.035" },
-  { from: PERIODIC_CURRENT_RULE_START, numer: 65, denom: 1000, label: "6.5%", base: "1.065" },
+  { from: PERIODIC_CURRENT_RULE_START, numer: 65, denom: 1000, label: "6.5%", base: "1.065", unverified: true },
 ];
+
+/**
+ * 2004.1.1.~2016.3.20. 고시 이자율 6.5% — 교재 개정연혁 표 값으로 계산하되, 고시 원문을 대조하지 못했음을 알린다
+ * (2026-12-06 법제처 행정규칙·조세심판원·판례 검색에서 원문 미발견 — 사용자 결정 2026-12-07: 안내 후 계산).
+ * 엔진 warnings(결과 화면)와 입력 카드가 같은 문구를 쓴다.
+ */
+export const PERIODIC_RATE_UNVERIFIED_NOTICE =
+  "확인 필요: 2004.1.1.~2016.3.20. 상속·증여분 이자율 연 6.5%는 교재 개정연혁 표의 값입니다. 근거 고시(국세청 고시 제2004-3호·제2009-30호, 기획재정부고시 제2010-21호) 원문은 확인하지 못했습니다.";
 
 /** 평가기준일(YYYY-MM-DD) → 이자율. 미입력=현행 3%. 2003.12.31. 이전=null(범위 밖) */
 export function resolvePeriodicRate(valuationDateISO?: string): PeriodicRateEra | null {
@@ -188,6 +198,8 @@ export function evaluatePeriodicPayment(item: EstateItem): PropertyValuationResu
       "2019.2.12. 전 상속·증여분이라 해지·철회 일시금 단서(§62 본문 단서)를 적용하지 않았습니다(상증령 부칙 제29533호 §10).",
     );
   }
+  // 무기정기금(1년분×20)은 이자율을 쓰지 않는다
+  if (rate.unverified && type !== "perpetual") warnings.push(PERIODIC_RATE_UNVERIFIED_NOTICE);
 
   return {
     estateItemId: item.id,
