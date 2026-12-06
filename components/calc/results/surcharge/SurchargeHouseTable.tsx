@@ -11,6 +11,8 @@
 import { REGION_REASON_TEXT } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
 import { SELLING_RIGHT_ROW_ID } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
 import { EXCLUDED_REASON_LABEL } from "@/components/calc/MultiHouseSurchargeDetailCard";
+import { HOLDING_START_INHERITANCE_BASIS } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
+import { HOLDING_START_NOTICES } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { countExclusionHouseRef } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 import type {
@@ -21,6 +23,19 @@ import type { HouseEntry, PresaleRightEntry } from "@/lib/stores/calc-wizard-ass
 import { priceCell, RIGHT_COUNT_REASON_LABEL, RIGHT_TYPE_LABEL, rowConclusionLabel } from "./surcharge-labels";
 
 const SELLING = "selling";
+
+/** MHS2612-MS-16·MS-24 — 12의2·구 12호 기산일 줄의 사유 이름. 응답 echo의 kind를 글로 옮길 뿐 판정하지 않는다. */
+const HOLDING_START_KIND_LABEL = {
+  carryover_donor: "증여자 취득일",
+  redev_successor_completion: "준공일",
+  redev_land_completion: "준공일",
+  original_member_house: "기존주택 취득일",
+  share: "지분 취득일",
+  inheritance: "상속개시일",
+} as const;
+
+/** 응답 날짜는 JSON을 거쳐 문자열이다 — 비교하지 않고 모양만 맞춘다. */
+const ymdOf = (d: Date | string): string => (typeof d === "string" ? d.slice(0, 10) : d.toISOString().slice(0, 10));
 
 type Props = {
   houses: SurchargeHouseRow[];
@@ -176,6 +191,24 @@ export function SurchargeHouseTable({
                   <td className="px-2 py-2" data-testid={`surcharge-cell-ifSold-${id}`}>
                     {rowConclusionLabel(row.result)}
                     {row.basis === "simplified" && <span className="text-muted-foreground"> (간이)</span>}
+                    {/* MHS2612-MS-16·MS-24 — 12의2·구 12호 보유기간 기산일이 행 취득일과 다르면 그 날과 사유를 보인다(엔진 echo `holdingStart`) */}
+                    {row.result.holdingStart && (
+                      <p data-testid={`surcharge-cell-holding-start-${id}`} className="mt-1 text-xs text-muted-foreground">
+                        보유기간 기산일 {ymdOf(row.result.holdingStart.startDate)}({HOLDING_START_KIND_LABEL[row.result.holdingStart.kind]})
+                        {row.result.holdingStart.kind === "inheritance" && <> — {HOLDING_START_INHERITANCE_BASIS}</>}
+                      </p>
+                    )}
+                    {(row.result.warnings ?? []).filter((w) => HOLDING_START_NOTICES.includes(w)).length > 0 && (
+                      <ul className="mt-1 space-y-0.5 text-rose-700 dark:text-rose-400">
+                        {(row.result.warnings ?? [])
+                          .filter((w) => HOLDING_START_NOTICES.includes(w))
+                          .map((w) => (
+                            <li key={w} data-testid={`surcharge-cell-holding-start-notice-${id}`}>
+                              {w}
+                            </li>
+                          ))}
+                      </ul>
+                    )}
                     {row.sensitivity.length > 0 && (
                       <ul className="mt-1 space-y-0.5 text-rose-700 dark:text-rose-400">
                         {row.sensitivity.map((s) => (

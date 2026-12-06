@@ -68,6 +68,9 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     acquisitionDate: new Date(h.acquisitionDate),
     // ⑭ 결정 #43 — 기존주택의 연장인 행의 기존주택 취득일(Date 변환)
     predecessorHouseAcquisitionDate: toOptionalDate(h.predecessorHouseAcquisitionDate),
+    // ⑭ MHS2612-MS-16 — 원조합원 기존건물 취득일(Date 변환) · 상가·토지 출자 원조합원 표지
+    originalMemberHouseAcquisitionDate: toOptionalDate(h.originalMemberHouseAcquisitionDate),
+    originalMemberNonHouse: h.originalMemberNonHouse === true ? true : undefined,
     officialPrice: h.officialPrice,
     isInherited: h.isInherited,
     // ⑭ 수유자 행 — 1주택 상속 특례만 읽는다(`isHeirInheritedHouse`)

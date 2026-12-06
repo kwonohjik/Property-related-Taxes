@@ -148,6 +148,11 @@ export function buildHousesPayload(
      * §155 특례는 일반주택을 양도할 때만 적용돼(서면-2015-부동산-1685) ⑤가 칸을 닫고 ⑧이 묻지 않는다 — 남은 선언이 ⑫ 「각각 1개씩」으로 400을 내지 않게.
      */
     omitOneHouseFactRows?: boolean;
+    /**
+     * MHS2612-MS-16 — 명부 행의 ⑤ 경위 질문이 열려 있는가(`rosterOriginQuestionOpen`). 넘긴 호출부(계산기 · 다주택 중과 판정 메뉴)만 원조합원 기존건물 취득일·
+     * 상가 출자 표지를 싣는다 — 넘기지 않은 호출부(1주택 메뉴·다건)는 그 칸이 없어 싣지 않는다.
+     */
+    originQuestionOpen?: (house: HouseEntry) => boolean;
   },
 ): object[] | undefined {
   const hasMultiHouseEntries = houses.length > 0 || presaleRightsCount > 0;
@@ -291,8 +296,21 @@ export function buildHousesPayload(
     ...buildOtherHousesPayload(housesOwnedAtTransfer(houses, transferDate, primary.assetKind), {
       omitSurchargeOnlyRowFacts: options?.omitSurchargeOnlyRowFacts,
       omitOneHouseFactRows: options?.omitOneHouseFactRows,
+      originQuestionOpen: options?.originQuestionOpen,
     }),
   ];
+}
+
+/**
+ * ④⑬ MHS2612-MS-16 — 원조합원 경위 행의 12의2·12호 기산 사실. 기존주택 취득일은 행 취득일(완공일) 이전일 때만 싣는다(엔진 leaf와 같은 술어).
+ * 자가 재건축은 괄호 밖이라 싣지 않는다. 상가·토지 출자는 날짜 칸이 인가일이라 표지만 싣는다(건물 취득일 칸 없음 — P-03-V4).
+ */
+function originalMemberRowFacts(h: HouseEntry): { originalMemberHouseAcquisitionDate?: string; originalMemberNonHouse?: true } {
+  if (h.acquisitionOrigin === "original_member_house" && h.rightAcquisitionDate && h.rightAcquisitionDate <= h.acquisitionDate) {
+    return { originalMemberHouseAcquisitionDate: h.rightAcquisitionDate };
+  }
+  if (h.acquisitionOrigin === "original_member_non_house") return { originalMemberNonHouse: true };
+  return {};
 }
 
 /**
@@ -306,7 +324,12 @@ export function buildHousesPayload(
 export function buildOtherHousesPayload(
   houses: HouseEntry[],
   /** D-13 — 1주택 판정 메뉴 본문은 중과 전용 행 사실(3호 칩 · ⑪ 연장)을 싣지 않는다(`buildHousesPayload` 옵션과 같은 값). */
-  options?: { omitSurchargeOnlyRowFacts?: boolean; omitOneHouseFactRows?: boolean },
+  options?: {
+    omitSurchargeOnlyRowFacts?: boolean;
+    omitOneHouseFactRows?: boolean;
+    /** MHS2612-MS-16 — `buildHousesPayload` 옵션과 같다(⑤ 경위 질문이 열린 행만 원조합원 사실을 싣는다). */
+    originQuestionOpen?: (house: HouseEntry) => boolean;
+  },
 ): object[] {
   return houses
     .filter((h) => h.acquisitionDate)
@@ -322,6 +345,9 @@ export function buildOtherHousesPayload(
       //   (§155① 명부 경로와 같은 술어 `effectiveNewHouseAcquisitionDate` · 엔진 §156의2⑤ `replacement-house.ts`).
       predecessorHouseAcquisitionDate:
         effectiveNewHouseAcquisitionDate(h) !== h.acquisitionDate ? effectiveNewHouseAcquisitionDate(h) : undefined,
+      // ④⑬ MHS2612-MS-16 — 12의2·12호 괄호(원조합원은 기존건물 취득일부터 기산). ⑤ 경위 질문이 열린 행만 싣는다(3중) — 위 `predecessor…`와 달리
+      //   표 ⑤의 중과 결론을 바꾸므로 질문이 닫힌 뒤 남은 값은 싣지 않는다. 중과 전용 사실이라 1주택 본문(`omitSurchargeOnlyRowFacts`)에도 싣지 않는다.
+      ...(!options?.omitSurchargeOnlyRowFacts && options?.originQuestionOpen?.(h) ? originalMemberRowFacts(h) : {}),
       officialPrice: parseInt(h.officialPrice) || 0,
       isInherited: h.isInherited,
       isLongTermRental: h.isLongTermRental,

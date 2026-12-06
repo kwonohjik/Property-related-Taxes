@@ -16,6 +16,7 @@ import { buildOneHouseExemptionApiBody } from "./one-house-exemption-api";
 import { judgmentSaleIsHousing } from "@/lib/stores/one-house-judgment-form.types";
 import { buildHousesPayload } from "./transfer-tax-api-houses";
 import { gracePeriodInScope } from "./grace-period-scope";
+import { rosterOriginQuestionOpen } from "./new-house-origin-scope";
 import { formatFieldErrors } from "./transfer-tax-error-format";
 import { withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { parseAmount } from "@/lib/calc/number-parse";
@@ -36,6 +37,8 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
     includeSellingWithoutRoster: true,
     // D-66 — 1주택 본문과 같은 게이트(입주권 양도면 행의 §155⑧ echo를 싣지 않는다)
     omitOneHouseFactRows: !judgmentSaleIsHousing(form),
+    // MHS2612-MS-16 — 원조합원 기존건물 취득일은 ⑤ 경위 질문이 열린 행만(1주택 본문은 이 옵션을 넘기지 않아 싣지 않는다)
+    originQuestionOpen: (h) => rosterOriginQuestionOpen(form, h, true),
   });
   return {
     property: {

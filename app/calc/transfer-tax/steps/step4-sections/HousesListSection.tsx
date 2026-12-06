@@ -34,7 +34,7 @@ import {
 import { MarriageNewAcquisitionQuestion } from "@/components/calc/transfer/MarriageNewAcquisitionQuestion";
 import { HouseEntryEditor } from "@/components/calc/transfer/HouseEntryEditor";
 import { SellingHouseOriginBlock } from "@/components/calc/transfer/SellingHouseOriginBlock";
-import { sellingHouseOriginQuestionVisible, sellingHousePreviousDateOverride } from "@/lib/calc/selling-house-origin-scope";
+import { sellingHouseOriginQuestionVisible } from "@/lib/calc/selling-house-origin-scope";
 import type { MergeContext } from "@/lib/calc/merge-house-origin";
 import { spouseHoldingQuestionApplies, spouseHoldingRowRole } from "@/lib/calc/spouse-holding-scope";
 import { deriveOneHouseFactsFromHouses } from "@/lib/calc/one-house-row-facts";
@@ -56,11 +56,8 @@ import { housesPatchWithDerivedCount, presaleRightsPatchWithConfirmClear } from 
 import { sameDayOrderApplies } from "@/lib/calc/household-house-count";
 import { sameDayOrderNotice } from "@/lib/calc/same-day-transfer-notice";
 import { popDeclineQuestionAsset } from "@/lib/calc/pop-decline-71-2-scope";
-import { newHouseOriginQuestionVisible } from "@/lib/calc/new-house-origin-scope";
+import { rosterOriginQuestionOpen } from "@/lib/calc/new-house-origin-scope";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
-import { deriveCalcTemporaryTwoHouse } from "@/lib/calc/transfer-tax-api-body-blocks";
-import { judgmentNewHouseOriginRowIds } from "@/lib/calc/one-house-judgment-new-house";
-import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { TransferFormData, HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { GracePeriodSection } from "./GracePeriodSection";
 import { HouseTableRow } from "./HouseTableRow";
@@ -572,17 +569,8 @@ export function HousesListSection({
               sellingAcquisitionDate={primaryAcquisitionDateOf(form.assets?.[0])}
               // §155⑧ 「각각 1개씩」 — 다른 행의 ⑧ 표시를 ⑤ 카드가 알린다(⑧·⑫는 둘째 행을 막는다).
               otherUocRowNumber={otherUocRowNumberOf(houses, editingHouse.id, form.transferDate, form.assets?.[0]?.assetKind)}
-              newHouseOriginEnabled={newHouseOriginQuestionVisible(
-                form.assets?.[0]?.assetKind,
-                // 양도 주택이 기존주택의 연장이면 후보 선후도 헐기 전 주택 취득일 기준이다(④와 같은 leaf).
-                sellingHousePreviousDateOverride(form.assets?.[0], houses.length) ?? primaryAcquisitionDateOf(form.assets?.[0]),
-                editingHouse,
-                // ⑧이 필수로 요구하는 행(도출된 신규 주택)은 항상 연다 — 판정 메뉴·계산기가 각자 ⑧과 같은 도출을 읽는다.
-                // 판정 메뉴는 양론 반대 입장 짝의 신규 주택 행도 ⑧이 요구한다(D-79 안 A · `judgmentNewHouseOriginRowIds`).
-                judgmentMenu
-                  ? judgmentNewHouseOriginRowIds(form as unknown as OneHouseJudgmentFormData).find((id) => id === editingHouse.id)
-                  : deriveCalcTemporaryTwoHouse(form, form.assets?.[0])?.newHouseRowId,
-              )}
+              // ⑤ 노출 술어는 leaf `rosterOriginQuestionOpen` 하나다 — ④ 원조합원 echo가 같은 술어를 부른다(MHS2612-MS-16).
+              newHouseOriginEnabled={rosterOriginQuestionOpen(form, editingHouse, judgmentMenu)}
             />
           )}
           <div className="flex justify-end pt-2 border-t border-border">
