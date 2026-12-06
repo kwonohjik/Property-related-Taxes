@@ -12,7 +12,7 @@ import { buildSurroundingSlotsFromAnchor } from "@/lib/kiwoom/calendar";
 const VALUATION = "2022-07-06";
 
 describe("splitTwoMonthSurroundingByMonthGroup — 기본 구조", () => {
-  it("첫째 달 31행 · 둘째 달은 법정 기간 끝까지(7/6 → 이후 9/6까지 32행)", () => {
+  it("4그룹 31행 — 교재 방식 창(5/7~9/5)은 둘째 달이 31행을 넘지 않는다", () => {
     const slots = buildTwoMonthSurroundingSlots(VALUATION);
     const closings = slots.map(() => null);
     const labels = slots.map(() => "");
@@ -20,7 +20,7 @@ describe("splitTwoMonthSurroundingByMonthGroup — 기본 구조", () => {
     expect(g.beforeM1).toHaveLength(31);
     expect(g.beforeM2).toHaveLength(31);
     expect(g.afterM1).toHaveLength(31);
-    expect(g.afterM2).toHaveLength(32);
+    expect(g.afterM2).toHaveLength(31);
   });
 
   it("beforeM1 NO 1 = D, afterM1 NO 1 = D (양쪽 평가기준일 표시)", () => {
@@ -139,21 +139,18 @@ describe("교재 H사 일별 종가 anchor — 교재 8,452는 오기, 정답 8,
   });
 });
 
-describe("기간 마지막 날 누락 회귀 — 2개월이 62일이면 을지 둘째 달이 32행", () => {
-  it("D=2022-07-06: 법정 기간 끝 9/6(화) 종가가 평균에 들어간다", () => {
-    const g = splitWith({ ...H_CLOSES, "2022-09-06": 9000 }, VALUATION);
-    expect(g.afterM2.at(-1)?.date).toBe("2022-09-06");
-    expect(g.afterM2.at(-1)?.closing).toBe(9000);
-    expect(g.tradingDays).toBe(85);
-    expect(g.afterSubtotal).toBe(367_900 + 9000);
+describe("평가기간 경계 — 교재 방식(D − 2개월 + 1일 ~ D + 2개월 − 1일, 사용자 결정 2026-12-06)", () => {
+  it("D=2022-07-06: 5/6·9/6 종가는 기간 밖이라 평균에 들지 않는다(교재 5/7~9/5)", () => {
+    const g = splitWith({ ...H_CLOSES, "2022-05-06": 9999, "2022-09-06": 9000 }, VALUATION);
+    expect(g.tradingDays).toBe(84);
+    expect(g.closingSum).toBe(718_390);
+    expect(g.closingAverage).toBe(8_552);
   });
 
-  it("D=2022-09-06: 법정 기간 첫날 7/6(수) 종가가 평균에 들어간다", () => {
-    const g = splitWith({ "2022-07-06": 5000, "2022-09-06": 7000 }, "2022-09-06");
-    expect(g.beforeM2.at(-1)?.date).toBe("2022-07-06");
-    expect(g.beforeM2.at(-1)?.closing).toBe(5000);
-    expect(g.tradingDays).toBe(3); // 7/6 + D 양쪽
-    expect(g.closingSum).toBe(5000 + 7000 * 2);
+  it("D=2022-09-06: 7/6은 기간 밖, 7/7이 첫날", () => {
+    const g = splitWith({ "2022-07-06": 5000, "2022-07-07": 6000, "2022-09-06": 7000 }, "2022-09-06");
+    expect(g.tradingDays).toBe(3); // 7/7 + D 양쪽
+    expect(g.closingSum).toBe(6000 + 7000 * 2);
   });
 });
 

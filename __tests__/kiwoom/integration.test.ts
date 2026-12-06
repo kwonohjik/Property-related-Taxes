@@ -36,8 +36,9 @@ describe("F-09 자동조회 4종 통합 anchor", () => {
   // K-INT-03: 전후 2개월 (§63①1가) — 평가기준일 포함
   it("K-INT-03: 전후 2개월 slot은 평가기준일 포함", () => {
     const slots = buildTwoMonthSurroundingSlots("2024-06-15");
-    expect(slots[0]).toBe("2024-04-15");
-    expect(slots[slots.length - 1]).toBe("2024-08-15");
+    expect(slots[0]).toBe("2024-04-16");
+    expect(slots[slots.length - 1]).toBe("2024-08-14");
+    expect(slots).toContain("2024-06-15");
   });
 
   // K-INT-04: 모든 평균 산식 — floor 적용 + 거래일 분모 일관성

@@ -112,28 +112,33 @@ export function resolveValuationAnchor(valuationDateIso: string): string {
 }
 
 /**
- * anchor ± 2개월 ± 1일 슬롯 — 상증령 §52의2 평가구간.
+ * anchor 전후 2개월 슬롯 — 상증법 §63①1가목 평가구간 (교재 방식).
  *
- * 시작 = anchor − 2개월 + 1일
- * 종료 = anchor + 2개월 − 1일 (캘린더 그대로, 비거래일 보정 안 함)
+ * 시작 = anchor − 2개월 + 1일   (anchor를 첫째 날로 거꾸로 센 2개월)
+ * 종료 = anchor + 2개월 − 1일   (anchor를 첫째 날로 센 2개월 — 민법 §160②·③)
+ * anchor(평가기준일)는 이전·이후 양쪽에 든다.
+ *
+ * ⚠️ **사용자 결정 2026-12-06: 2개월 창만 교재 방식.** 2026-09-01에 조문 문언(상증령 §52의2②2호
+ *    「이전 2월이 되는 날부터」)을 근거로 경계일 포함으로 바꿨으나, 교재 사례(이미지 13 3건·
+ *    「상장주식의 평가사례」 H사 2022-07-06 → 05-07~09-05)가 모두 경계일을 뺀다.
+ *    양도일 이전 1개월(`buildOneMonthBeforeSlots`)·상장 후 1개월(§165⑤)은 경계일 포함 그대로다.
+ *
+ * 말일 처리: 종료 쪽 해당일이 없는 달이면 그 달 말일에 끝난다(민법 §160③) — 2023-12-31 → 2024-02-29.
+ *           시작 쪽은 소급 2개월을 말일로 맞춘 뒤 다음날 — 2023-04-30 → 2023-03-01.
  *
  * 이미지 13 사례:
  *   anchor=2022-12-02 → [2022-10-03, 2023-02-01]
  *   anchor=2022-12-15 → [2022-10-16, 2023-02-14]
  *   anchor=2001-12-28 → [2001-10-29, 2002-02-27]
+ * 교재 H사: anchor=2022-07-06 → [2022-05-07, 2022-09-05]
  */
 export function buildSurroundingSlotsFromAnchor(anchorIso: string): string[] {
   if (!anchorIso || !/^\d{4}-\d{2}-\d{2}$/.test(anchorIso)) return [];
   const [y, m, d] = anchorIso.split("-").map(Number);
   const anchor = new Date(Date.UTC(y, m - 1, d));
 
-  // 경계일 **포함** — 「평가기준일 이전 2월이 되는 날」과 「이후 2월이 되는 날」이 모두 구간에 든다.
-  // (근거·종전 판정 정정은 아래 buildOneMonthBeforeSlots 주석에 한 곳으로 정리)
-  //
-  // ⚠️ `setUTCMonth(±2)` 단독은 **월말에서 달을 넘긴다** — 2023-04-30의 −2개월은
-  //    (2023, 1월, 30일) = 2월 30일이라 3월 2일로 밀린다. 민법 §160②에 따라 말일로 클램프한다.
-  const start = addMonthsClamped(anchor, -2);
-  const end = addMonthsClamped(anchor, 2);
+  const start = twoMonthWindowStart(anchor);
+  const end = twoMonthWindowEnd(anchor);
 
   const slots: string[] = [];
   const cursor = new Date(start.getTime());
@@ -162,7 +167,9 @@ export function buildSurroundingSlotsFromAnchor(anchorIso: string): string[] {
  * 같은 항 1호·3호는 경계를 뺄 때 「사유가 발생한 날의 **다음날**부터」라고 **명시**한다.
  * ⇒ 조문이 뺄 때는 그렇게 적는데 정상 구간의 시작은 「~되는 날**부터**」이므로 **포함**이다.
  * §165③이 「"평가기준일 전후 2개월"은 "양도일·취득일 이전 1개월"로 한다」로 치환하므로
- * 1개월 창에도 그대로 적용된다(`buildSurroundingSlotsFromAnchor`와 같은 규칙).
+ * 1개월 창에도 그대로 적용된다.
+ * (2개월 창 `buildSurroundingSlotsFromAnchor`는 2026-12-06 사용자 결정으로 교재 방식 — 경계일 제외.
+ *  1개월 창은 이 결정 범위 밖이라 경계일 포함 그대로다.)
  *
  * 따라서 본 평균 분모 = **[transferDate − 1개월, transferDate]** (양쪽 포함).
  *
@@ -209,6 +216,23 @@ function addMonthsClamped(anchor: Date, deltaMonths: number): Date {
     moved.setUTCDate(0); // 넘어간 달의 **직전** 달 말일로 되돌린다
   }
   return moved;
+}
+
+/** 2개월 창 시작 = (anchor 소급 2개월, 말일 클램프) + 1일. */
+function twoMonthWindowStart(anchor: Date): Date {
+  const start = addMonthsClamped(anchor, -2);
+  start.setUTCDate(start.getUTCDate() + 1);
+  return start;
+}
+
+/**
+ * 2개월 창 종료 = anchor + 2개월의 전날. 그 달에 해당일이 없으면(클램프됨) 그 달 말일 그대로.
+ * 클램프되면 일자가 anchor보다 작아지므로 일자 비교로 판별한다.
+ */
+function twoMonthWindowEnd(anchor: Date): Date {
+  const end = addMonthsClamped(anchor, 2);
+  if (end.getUTCDate() === anchor.getUTCDate()) end.setUTCDate(end.getUTCDate() - 1);
+  return end;
 }
 
 export function buildOneMonthBeforeSlots(transferDateIso: string): string[] {
@@ -296,45 +320,20 @@ export function buildOneMonthAfterListingSlots(listingDateIso: string): string[]
 }
 
 /**
- * §63①1가목 평가기준일 전후 2개월 슬롯 (상속·증여 평가).
+ * §63①1가목 평가기준일 전후 2개월 슬롯 (상속·증여 평가) — anchor 보정 없이 입력일 그대로.
+ * 구간 규칙은 `buildSurroundingSlotsFromAnchor`와 같다(교재 방식, 2026-12-06 사용자 결정).
  *
- * 상증법 §63①1가목 본문: "평가기준일 이전·이후 각 2개월" → 평가기준일 포함.
- * 법률 용어 "이전·이후" = 평가기준일 포함 (사용자 검증 2026-05-19).
- *
- * 슬롯 = [평가기준일 − 2 month, 평가기준일 + 2 month]
- *
- * 예: 2024-06-15 → [2024-04-15 ~ 2024-08-15] 약 120일
- *     2024-02-29 (윤년) → [2023-12-29 ~ 2024-04-29] 약 122일
- *
- * 평가기준일이 토·일이어도 anchor 시프트 없음 (전·후 모두 거래일 존재).
+ * 예: 2022-07-06 → [2022-05-07 ~ 2022-09-05]
  */
 export function buildTwoMonthSurroundingSlots(valuationDateIso: string): string[] {
-  if (!valuationDateIso || !/^\d{4}-\d{2}-\d{2}$/.test(valuationDateIso)) return [];
-  const [y, m, d] = valuationDateIso.split("-").map(Number);
-  const anchor = new Date(Date.UTC(y, m - 1, d));
-
-  // start = anchor − 2 month
-  const start = new Date(anchor);
-  start.setUTCMonth(start.getUTCMonth() - 2);
-
-  // end = anchor + 2 month
-  const end = new Date(anchor);
-  end.setUTCMonth(end.getUTCMonth() + 2);
-
-  const slots: string[] = [];
-  const cursor = new Date(start.getTime());
-  while (cursor.getTime() <= end.getTime()) {
-    slots.push(formatIsoDate(cursor));
-    cursor.setUTCDate(cursor.getUTCDate() + 1);
-  }
-  return slots;
+  return buildSurroundingSlotsFromAnchor(valuationDateIso);
 }
 
 /**
  * §52의2 ② partial 슬롯 — 증자·합병 신주(미상장) 평가구간 단축.
  *
- * `startIso` ~ `valuationDateIso + 2월` 의 모든 캘린더 날짜 (ISO 정순).
- * `startIso > valuationDateIso + 2월` 또는 형식 불일치 → []
+ * `startIso` ~ 2개월 창 종료일(`buildSurroundingSlotsFromAnchor`와 같은 끝) 의 모든 캘린더 날짜 (ISO 정순).
+ * `startIso > 종료일` 또는 형식 불일치 → []
  *
  * 사용처: `/api/kiwoom/valuation-2month` route, capitalIncreaseDate/mergerDate가
  *  D−2월 이내일 때 클라이언트가 startOverrideDate 로 전달.
@@ -354,8 +353,7 @@ export function buildPartialSurroundingSlots(
   const start = new Date(Date.UTC(sy, sm - 1, sd));
 
   const [vy, vm, vd] = valuationDateIso.split("-").map(Number);
-  const end = new Date(Date.UTC(vy, vm - 1, vd));
-  end.setUTCMonth(end.getUTCMonth() + 2);
+  const end = twoMonthWindowEnd(new Date(Date.UTC(vy, vm - 1, vd)));
 
   if (start.getTime() > end.getTime()) return [];
 
