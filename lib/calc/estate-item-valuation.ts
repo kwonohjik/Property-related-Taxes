@@ -18,6 +18,7 @@ import {
   injectCryptoUnitPriceIfTimeseries,
 } from "@/lib/tax-engine/property-valuation";
 import { resolveAnnuityYears } from "@/lib/tax-engine/valuation-annuity-core";
+import { computeCollectiveInvestmentValue } from "@/lib/tax-engine/property-valuation-fund";
 import { resolveSavingsStatutoryValue } from "@/lib/tax-engine/property-valuation-deposit";
 
 // Re-export so buildInput / buildGiftTaxInput callers use a single import source
@@ -251,6 +252,8 @@ export function computeEffectiveValuation(
   }
   // financial: §63④ 예금·저금·적금 평가 (mode 분기 — 정밀평가는 §22 기준액과 같은 헬퍼)
   if (item.category === "financial") {
+    // 집합투자증권(상증령 §58③): 기준가격 × 좌수 — 엔진과 같은 헬퍼
+    if (item.financialKind === "collective_investment") return computeCollectiveInvestmentValue(item);
     return resolveSavingsStatutoryValue(item, valuationDate) ?? item.marketValue ?? 0;
   }
   // 가상화폐(가상자산): §60② 단가 × 수량 (엔진 computeCryptoUnitPrice 재사용 — dual-truth 아님)

@@ -196,7 +196,23 @@ export const financialItemSchema = baseItemSchema.extend({
   // 주입 필드 (injectSavingsAccrualIfAuto 또는 manual 직접 입력) — ⑫ silent strip 방지
   savingsAccruedInterest: z.number().nonnegative().optional(),
   savingsWithholdingTax: z.number().nonnegative().optional(),
+  // 집합투자증권 (상증령 §58③) — 기준가격 × 좌수
+  financialKind: z.enum(["deposit", "collective_investment"]).optional(),
+  fundPriceBasis: z.enum(["base_price", "redemption_price", "prior_base_price"]).optional(),
+  fundBasePrice: z.number().nonnegative().optional(),
+  fundPriceUnitShares: z.union([z.literal(1), z.literal(1000)]).optional(),
+  fundUnits: z.number().nonnegative().optional(),
 }).superRefine((v, ctx) => {
+  // 집합투자증권 — 기준가격·단위·좌수 필수(빠지면 평가액 0). ⑧ `validateFinancialSavingsFields`와 같은 조건.
+  if (v.financialKind === "collective_investment") {
+    if (!((v.fundBasePrice ?? 0) > 0))
+      ctx.addIssue({ code: "custom", path: ["fundBasePrice"], message: "집합투자증권은 기준가격이 필요합니다" });
+    if (v.fundPriceUnitShares == null)
+      ctx.addIssue({ code: "custom", path: ["fundPriceUnitShares"], message: "기준가격이 1좌당인지 1,000좌당인지 선택하세요" });
+    if (!((v.fundUnits ?? 0) > 0))
+      ctx.addIssue({ code: "custom", path: ["fundUnits"], message: "집합투자증권은 보유 좌수가 필요합니다" });
+    return; // §63④ 필드는 쓰지 않는다
+  }
   // §63④ 정밀평가 — 예입원금·예입일(auto) 필수. ⑧ `validateFinancialSavingsFields`와 같은 조건.
   // 비우면 재산가액이 조용히 0(auto)·이자만(manual)이 됐다(2026-09-30).
   const mode = v.savingsValuationMode ?? "balance";

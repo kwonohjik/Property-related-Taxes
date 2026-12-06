@@ -596,9 +596,10 @@ export function InheritanceTaxResultView({
                     book_value: "장부가액",
                     deposit_statutory: "예금·적금 법정평가",
                     crypto_statutory: "가상자산 법정평가",
+                    collective_investment_statutory: "집합투자증권 기준가격",
                   }[vr.method]}
                 </p>
-                {vr.method === "deposit_statutory" && vr.breakdown.length > 0 && (
+                {(vr.method === "deposit_statutory" || vr.method === "collective_investment_statutory") && vr.breakdown.length > 0 && (
                   <div className="mt-1 space-y-0.5">
                     {vr.breakdown.map((bd, k) => (
                       <div key={k} className="flex justify-between text-gray-600 dark:text-gray-400">
