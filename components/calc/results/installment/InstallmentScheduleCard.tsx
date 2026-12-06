@@ -11,7 +11,14 @@
  */
 
 import { useState } from "react";
-import { addMonths, endOfMonth, format, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-date";
+import {
+  addMonths,
+  endOfMonth,
+  format,
+  isRealIsoDate,
+  localTodayAsUtc,
+  parseISO,
+} from "@/lib/tax-engine/utc-date";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import {
@@ -40,6 +47,8 @@ export interface InstallmentScheduleCardProps {
   futureRate: string;
   /** 가산율 적용 방법 부칙 선택권 (상증령 §69 부칙) */
   surchargeElections?: SurchargeElections;
+  /** 연부연납 허가일(ISO, 빈 값이면 신고기한으로 본다) */
+  permitDate?: string;
 }
 
 const cardWrap =
@@ -56,6 +65,7 @@ export function InstallmentScheduleCard({
   fbMode,
   futureRate,
   surchargeElections,
+  permitDate,
 }: InstallmentScheduleCardProps) {
   const finalTax = result.finalTax;
   // 기본 접힘 — 다른 섹션(상장주식 평가조서 등)과 통일. 인쇄 시 CSS 자동 펼침.
@@ -104,6 +114,7 @@ export function InstallmentScheduleCard({
     finalTax,
     inheritanceStartDate: startDate,
     filingDeadline,
+    permitDate: permitDate && isRealIsoDate(permitDate) ? parseISO(permitDate) : undefined,
     requestedYears: reqYears,
     futureSurchargeRate: futureRateDecimal,
     surchargeElections,

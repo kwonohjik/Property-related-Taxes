@@ -9,6 +9,7 @@ import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import type { FormState } from "@/components/calc/inheritance/shared";
 import { installmentMaxYearsFor } from "@/components/calc/inheritance/shared";
+import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
 
 
 
@@ -233,6 +234,14 @@ export function collectStepErrors(step: number, form: FormState): string[] {
             ? "연부연납 희망 기간은 1~10년(일반분 상한, §71②1나)으로 입력하세요."
             : `연부연납 희망 기간은 1~${maxYears}년으로 입력하세요 — 2022. 1. 1. 전 상속개시는 일반분 상한이 ${maxYears}년입니다(당시 §71②2호).`,
         );
+      }
+      // 허가일(선택) — 입력했다면 실제 날짜이고 상속개시일 이후여야 한다(결과 카드는 비정상 값을 신고기한으로 대체하므로 차단)
+      if (form.installmentPermitDate) {
+        if (!isRealIsoDate(form.installmentPermitDate)) {
+          errors.push("연부연납 허가일을 올바른 날짜로 입력하세요.");
+        } else if (form.deathDate && form.installmentPermitDate <= form.deathDate) {
+          errors.push("연부연납 허가일은 상속개시일 이후여야 합니다.");
+        }
       }
       const rate = parseFloat(form.installmentFutureRate);
       if (!Number.isFinite(rate) || rate < 0) {
