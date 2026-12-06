@@ -60,6 +60,7 @@ import { landRebuildNoticeOf } from "./transfer-tax-rebuild-notice";
 import { landOnlyRateInput } from "./land-only-owner-household";
 import { landOnlyAppurtenantHouseYears } from "./land-only-owner-household";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
+import { RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE } from "./transfer-tax-rental-housing-step-notices";
 import { buildRentalSpecialNotices } from "./transfer-tax-rental-housing-step-notices";
 import { pushRentalTaxStageSteps } from "./transfer-tax-rental-housing-step-notices";
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
@@ -262,15 +263,21 @@ export function runRentalHousingExceptionStep(
   /**
    * D-2 — 다주택 중과 대상이면 장기보유특별공제를 배제한다(소득세법 §95② 괄호 · 일반 경로 L-1 `transfer-tax-lthd.ts`와 같은 조건).
    * 아래 세액 `calcTax(…, effectiveInput, multiHouseSurchargeResult)`가 중과를 정하는 것과 **같은 술어·같은 입력**으로 미리 구한다.
-   * **B(직전거주주택보유주택)만** — 결정 범위가 B의 과세 기간분 중과(#2188)다. A는 §167의10①15호로 중과가 배제되는 것이 정상이고,
-   * 명부 없는 주택 수 fallback이 A에 중과를 붙이는 판정 보류 입력(`transfer.route.unknown-unfavorable-interp-axes` UX-A4·A5·A8)은
-   * 이번 범위 밖이라 종전 값(장특 적용)을 유지한다.
+   * MHS2612-MS-18 — 시나리오와 무관하다(종전 B만). A는 2021.2.17. 이후 양도에서 13호·구 14호(현행 15호)로 중과가 배제돼 `isSurchargeCase`가 false다 —
+   * 그 전 양도는 A도 중과 대상이라 장특을 배제한다.
+   * 판정 보류 갈래(`composition.status === "undetermined"` — 명부 없음 · 세대 주택 수 < 1 + 카드 호수 입력 모순으로 원시 플래그가 A에 중과를 붙이는
+   * 입력 · `transfer.route.unknown-unfavorable-interp-axes`)는 A에서 D-2대로 종전 값(장특 적용)을 유지한다(P05-O1 (a)). B는 종전대로 게이트하지 않는다.
    */
   const surchargeForLthd = resolveSurchargeApplication(effectiveInput, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);
   const lthdExcludedBySurcharge =
-    effectiveInput.rentalHousingException!.scenario === "B" &&
+    (effectiveInput.rentalHousingException!.scenario === "B" || composition.status !== "undetermined") &&
     surchargeForLthd.isSurchargeCase && !surchargeForLthd.isSuspended && isMultiHouseLthdExclusionEra(effectiveInput.transferDate);
-  const surchargeLthdNotice = lthdExcludedBySurcharge ? RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE : undefined;
+  // 위기 취득(부칙 §14① — 세율만 기본세율)이면 「중과세율을 적용하는 주택」이라는 문구가 사실과 맞지 않아 상수를 가른다.
+  const surchargeLthdNotice = lthdExcludedBySurcharge
+    ? surchargeForLthd.rateSurchargeStatutoryExcluded
+      ? RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE
+      : RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE
+    : undefined;
   const calcRhe = (rhInput: RentalHousingExceptionInput, eligibilityOverride?: EligibilityResult) => calculateRentalHousingException(
     rhInput,
     housingGain,

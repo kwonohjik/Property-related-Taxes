@@ -533,3 +533,17 @@ describe("조특법 §98의9(§99의4 문형) — §155⑳ 겹침 성립 · 15�
     expect(await multi(f)).toBe(204_355_800);
   });
 });
+
+// MHS2612-MS-18 (P05-O1 (a)) — 판정 보류 갈래(명부 없음 · 세대 주택 수 < 1 + 카드 호수 · 입력 모순)는 ⑳ A의 장특 배제를 넓히지 않는다.
+describe("판정 보류 갈래 — ⑳ A 장특은 종전 값(적용) 유지 (D-2 범위 · MHS2612-MS-18)", () => {
+  it("UX-U1 명부 없음 · 세대 2채 · 카드 2호 → 원시 플래그 2주택 중과 + 장특 적용 유지", async () => {
+    const f = withRental(form([], { householdHousingCount: "2" }));
+    f.assets[0].rentalHousingException.rentalUnits.push({ ...f.assets[0].rentalHousingException.rentalUnits[0], unitId: "u2" });
+    const res = await post(SINGLE, "http://l/api/calc/transfer", await bodyOf(() => callTransferTaxAPI(f)));
+    expect(res.status).toBe(200);
+    const r = ((await res.json()) as { data: { result: Obj } }).data.result;
+    expect(r.surchargeType).toBe("multi_house_2");
+    expect(r.longTermHoldingDeduction as number).toBeGreaterThan(0);
+    expect(((r.steps ?? []) as { label: string }[]).some((st) => st.label === "장기보유특별공제 배제 — 다주택 중과")).toBe(false);
+  });
+});

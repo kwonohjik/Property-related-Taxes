@@ -6,7 +6,8 @@
  */
 
 import { calculateHoldingPeriod } from "./tax-utils";
-import { TRANSFER_RENTAL_HOUSING, NBL } from "./legal-codes/transfer";
+import { TRANSFER_RENTAL_HOUSING, NBL, TRANSFER } from "./legal-codes/transfer";
+import { CRISIS_ACQ_EXCLUSION_WINDOW } from "./legal-codes/surcharge-transition";
 import { isPhrpScenarioId, nontaxableIncomeLabel } from "./transfer-tax/rental-housing-exception/display-labels";
 import { buildPrhpTable2ReadingNotice, buildRentalPeriodPendingNotice, prhpSurchargeUnverifiedNotice } from "./transfer-tax-rental-housing-judge";
 import type { CalculationStep, TransferTaxInput } from "./types/transfer.types";
@@ -17,6 +18,15 @@ import { splitAppurtenantExcess, splitLaterAcquiredLand, toNonBusinessLandPart }
 import { buildCalculatedTaxStep } from "./transfer-tax-split-rate";
 import type { calcTax } from "./transfer-tax-rate-calc";
 import { applyRentalLthdPartsToSplit, rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
+
+/**
+ * MHS2612-MS-18 — 위기 취득(부칙 §14① · 세율만 기본세율)인 ⑳ 주택의 장기보유특별공제 배제 고지.
+ * 기존 `RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE`는 「중과세율을 적용하는 주택」이라 써서 이 갈래에는 사실과 맞지 않는다.
+ * 날짜 표기는 중과 판정 설명문(`multi-house-surcharge-narrative-steps.ts`)과 같은 상수다.
+ */
+export const RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE =
+  `양도 주택을 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}부터 ${CRISIS_ACQ_EXCLUSION_WINDOW.end}까지 취득해 다주택 중과세율 대신 기본세율을 적용했지만, ` +
+  `다주택 중과 대상(제104조제7항 각 호에 따른 자산)이라 장기보유특별공제를 적용하지 않았습니다(${TRANSFER.LONG_TERM_DEDUCTION} — 같은 항 자산은 공제 대상에서 제외).`;
 
 type NblSplit = ReturnType<typeof splitAppurtenantExcess>;
 type LaterLandSplit = ReturnType<typeof splitLaterAcquiredLand>;

@@ -22,6 +22,7 @@ import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
 import { PRHP_SURCHARGE_UNVERIFIED_NOTICE, prhpSurchargeUnverifiedNotice } from "@/lib/tax-engine/transfer-tax-rental-housing-judge";
 import { RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE } from "@/lib/tax-engine/transfer-tax-rental-housing-step";
+import { RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE } from "@/lib/tax-engine/transfer-tax-rental-housing-step-notices";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { runCalc } from "./one-house-pr6b/_helpers";
 
@@ -73,7 +74,9 @@ describe("#20 성립 B 중과 — 확인 필요 고지", () => {
     expect(r.result.longTermHoldingDeduction).toBe(0);
     expect(r.result.totalTax).toBe(332_976_600);
     expect(warns(r)).not.toContain(PRHP_SURCHARGE_UNVERIFIED_NOTICE);
-    expect(warns(r)).toContain(RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE);
+    // MHS2612-MS-18 — 세율은 기본세율이라 「중과세율을 적용하는 주택」 문구 대신 위기 취득 상수를 쓴다(세액·장특 불변).
+    expect(warns(r)).toContain(RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE);
+    expect(warns(r)).not.toContain(RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE);
   });
 
   it("N-1b [짝] 한시 배제 기간(2024-06-01) 양도 → 중과 없음 → 장특 그대로 · 배제 고지 없음", async () => {
