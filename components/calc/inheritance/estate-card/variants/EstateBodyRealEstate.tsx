@@ -45,6 +45,7 @@ import { BurdenedGiftTransferSection } from "./BurdenedGiftTransferSection";
 import { giftBurdenedDistrictResetPatch } from "@/lib/calc/gift-burdened-one-house";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { rentalConversionRatePercent } from "@/lib/tax-engine/valuation/rental-conversion-rate";
+import { rentalConversionNoRateNotice } from "@/lib/tax-engine/valuation/rental-conversion-rate";
 
 // ============================================================
 // §23의2 자산 유형 옵션 — 정적 정의 (Tailwind JIT purge 안전)
@@ -365,7 +366,7 @@ function CollateralLeaseFields({
         hint={
           <>
             {rentalRate === null ? (
-              <>1999.5.6. 이전 상속·증여는 임대료 환산율(상증칙 §15의2)이 없어 §61⑤ 환산을 적용하지 않습니다 — 확인 필요</>
+              <>{rentalConversionNoRateNotice(valuationDate)}</>
             ) : (
               <>
                 임대 부동산 §61⑤ — <Frac top="월세 × 12" bottom={`${rentalRate}%`} /> + 임대보증금이
