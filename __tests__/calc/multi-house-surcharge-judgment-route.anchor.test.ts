@@ -518,6 +518,17 @@ describe("MH-M 혼인 배우자 차감 (MHS2612-MS-72)", () => {
     expect(typeOf(d, "b")).toBe("multi_house_3plus");
   });
 
+  it("[MH-M9 p02sync-02 C] 배우자 쪽 c1·c2 미응답 + 새 칸 미응답 — 차감 없음 · headline 결합 확인 필요 문구(MHS2612-MS-15)", async () => {
+    const d = await judge(
+      form(selling, [
+        sp("c1", "2013-01-01", { spouseHeldAtTransfer: undefined }),
+        sp("c2", "2014-01-01", { spouseHeldAtTransfer: undefined }),
+      ], { marriageDate: "2019-06-01" }),
+    );
+    expect(d.headline!.result.marriageSubtractionStatus).toMatchObject({ state: "closed", reasons: ["new_acquisition_unanswered"] });
+    expect(d.headline!.result.warnings.filter((w) => w.includes("다음 사실이 확인되지 않아(미응답 또는 모름)")).length).toBeGreaterThanOrEqual(1);
+  });
+
   it("[MH-M8 G-13] 단서 닫힘 + 혼인일 현재 2 — 설명문 count 단계에 사유 문장 2건", async () => {
     const d = await judge(
       form(selling, [

@@ -61,6 +61,7 @@ export const FIRST_ASSET_FACT_GROUPS = [
     id: "merge",
     label: "합가 특례(혼인·동거봉양)",
     where: "③ 합가 특례에서 확인",
+    // MHS2612-MS-15 — 혼인 뒤 새 취득 응답 칸
     keys: ["marriageDate", "marriageNewAcquisition", "parentalCareMergeDate", "parentalCareParentAge"],
     declaredBy: ["marriageDate", "parentalCareMergeDate"],
   },

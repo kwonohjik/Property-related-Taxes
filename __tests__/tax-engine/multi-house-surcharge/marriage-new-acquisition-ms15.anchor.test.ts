@@ -117,6 +117,7 @@ describe("MHS2612-MS-15 새 취득 응답 (N-n)", () => {
     const r = run(g0());
     expect(r.excludedHouses.filter((e) => e.reason === "spouse_marriage_subtraction")).toHaveLength(0);
     expect(r.marriageSubtractionStatus).toMatchObject({ state: "closed", reasons: ["new_acquisition_unanswered"] });
+    expect(r.warnings.filter((w) => w.includes("새로 취득한 주택·분양권·입주권이 있는지 확인되지 않아(미응답 또는 모름)"))).toHaveLength(1);
   });
 
   it("[N-8] 「예」인데 결론을 가르지 않으면(차감할 「예」 행 없음) answerDecides false · 응답 기반 문장 없음", () => {

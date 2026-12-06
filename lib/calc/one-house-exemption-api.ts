@@ -413,6 +413,7 @@ function buildMergePayload(form: OneHouseJudgmentFormData) {
     !!(form.marriageDate || form.parentalCareMergeDate) ||
     (form.longTermMortgageSpecial && form.longTermMortgageParentalCareMerge);
   return {
+    // MHS2612-MS-15 — 새 취득 응답·같은 날 먼저 양도 단서 날짜는 이 leaf가 싣는다
     ...marriageMergeFact({ ...form, primaryKind: form.assets[0]?.assetKind }),
     ...buildParentalCareMergeFact(form.parentalCareMergeDate, form.parentalCareParentAge),
     ...(form.isFirstTransferredInMerge && firstTransferToggleVisible ? { isFirstTransferredInMerge: true } : {}),

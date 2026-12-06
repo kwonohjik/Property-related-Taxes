@@ -535,6 +535,7 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     //    종전 다건은 `housesPayload && …`라 한시배제 창 안의 stale 값까지 실었다(단건은 막는다).
     // 다건은 자산별 form이라 gracePeriod도 native per-property.
     ...(gracePeriodInScope(form) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),
+    // MHS2612-MS-15 — 새 취득 응답·같은 날 먼저 양도 단서 날짜는 이 leaf가 싣는다
     ...marriageMergeFact({ ...form, primaryKind: primary?.assetKind }),
     ...buildParentalCareMergeFact(form.parentalCareMergeDate, form.parentalCareParentAge),
     // 🔴 §154① 단서 reason 정규화 — 단건 ④(`transfer-tax-api.ts:521`)와 **같은 두 leaf**를 쓴다.

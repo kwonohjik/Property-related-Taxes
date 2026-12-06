@@ -14,7 +14,9 @@
  * 겹칠 때 어느 쪽도 결론이 갈리지 않아 확인 필요가 모두 사라진다.
  */
 import { MULTI_HOUSE } from "./legal-codes";
-import { readMarriageNewAcquisition, readSpouseHolding, spouseSideOriginOf } from "./spouse-holding-at-transfer";
+import { readMarriageNewAcquisition } from "./spouse-holding-at-transfer";
+import { readSpouseHolding } from "./spouse-holding-at-transfer";
+import { spouseSideOriginOf } from "./spouse-holding-at-transfer";
 import type { HouseInfo, MultiHouseSurchargeInput, MultiHouseSurchargeResult, PresaleRight } from "./types/multi-house-surcharge.types";
 
 const differs = (a: MultiHouseSurchargeResult, b: MultiHouseSurchargeResult): boolean =>

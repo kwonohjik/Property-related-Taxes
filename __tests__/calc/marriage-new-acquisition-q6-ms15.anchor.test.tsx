@@ -20,6 +20,8 @@ import { collectMultiRosterIssues } from "@/lib/calc/multi-roster-parity";
 import { marriageMergeFact } from "@/lib/calc/transfer-tax-api-body-blocks";
 import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
 import { collectStep1Issues } from "@/lib/calc/transfer-tax-validate-step1";
+import { collectWithFields } from "@/lib/calc/transfer-tax-validate-field";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
 import { marriageNewAcquisitionUnanswered, marriageWindowQuestionApplies, spouseHoldingQuestionApplies, spouseHoldingUnansweredIndexes } from "@/lib/calc/spouse-holding-scope";
 import { householdFactsFormView } from "@/lib/calc/household-facts-view";
 import { migratePersistedTransferForm, createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -104,6 +106,10 @@ describe("⑤ 위젯 (HousesListSection 한 곳)", () => {
     cleanup();
     renderList(form(BC()), { hideSpouseOwned: true });
     expect(screen.queryByTestId("marriage-new-acq")).toBeNull();
+    cleanup();
+    // 비조정 양도 주택 — 양도일 조정대상지역이 아니면 숨는다(계획 5.4 「비조정」)
+    renderList(calcForm({ regionCode: "5115010100", acq: "2015-03-01", transfer: T, top: { marriageDate: M, householdHousingCount: "3", isRegulatedArea: false, houses: BC() } as never }));
+    expect(screen.queryByTestId("marriage-new-acq")).toBeNull();
   });
 
   it("[W-4] 「예」면 배우자 보유 질문(⑤)·⑧은 닫히고 새 취득 질문 술어는 열려 있다(술어 분리)", () => {
@@ -132,8 +138,18 @@ describe("⑧ 검증", () => {
     expect(issues).toHaveLength(1);
     expect(issues[0].message).toContain("소득세법 시행령 §167의3⑨");
     expect(issues[0].message).toContain("소득세법 시행령 §167의4⑤");
+    // ⑧ 오류 → data-field 이동 연결(S12) — fieldError가 field를 기록한다
+    const { result, fieldOf } = collectWithFields(() => collectStep1Issues(form(BC())).filter((i) => i.message.includes(NEW_ACQ_ISSUE)));
+    expect(result).toHaveLength(1);
+    expect(fieldOf(result[0].message)).toBe("marriageNewAcquisition");
     expect(newAcqIssues(form(BC(), { marriageNewAcquisition: "maybe" as never }))).toHaveLength(1); // 깨진 값 = 미선택(0-16)
     for (const v of ["yes", "no", "unknown"] as const) expect(newAcqIssues(form(BC(), { marriageNewAcquisition: v })), v).toHaveLength(0);
+  });
+
+  it("[V-3] 판정 메뉴 ⑧(validateAllSurchargeSteps)은 미응답 폼을 이 칸으로 막지 않는다", () => {
+    const j = { ...createInitialOneHouseJudgmentForm(), ...form(BC()) } as OneHouseJudgmentFormData;
+    expect(marriageNewAcquisitionUnanswered(view(form(BC())))).toBe(true);
+    expect(validateAllSurchargeSteps(j).filter((e) => e.message.includes(NEW_ACQ_ISSUE))).toHaveLength(0);
   });
 
   it("[V-2] 창이 닫힌 폼은 막지 않는다(5년 경과 · 2주택)", () => {
@@ -222,6 +238,20 @@ describe("⑫⑭ 왕복 — 엔진 결론까지", () => {
     const f = form([...BC(), n], { marriageNewAcquisition: "no", householdHousingCount: "4" });
     expect(marriageWindowQuestionApplies(view(f))).toBe(false);
     expect(await statusOf(f)).toMatchObject({ state: "closed", reasons: ["new_acquisition_in_roster"] });
+    expect(((await runCalc(f)).result?.multiHouseSurchargeEvaluation as { surchargeType?: string }).surchargeType).toBe("multi_house_3plus");
+    // 같은 폼 — 판정 메뉴 route도 같은 결론(L04·S05 왕복)
+    const j = { ...createInitialOneHouseJudgmentForm(), ...f } as OneHouseJudgmentFormData;
+    const res = await SURCHARGE_POST(
+      new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+        method: "POST",
+        headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+        body: JSON.stringify(buildMultiHouseSurchargeApiBody(j)),
+      }),
+    );
+    const menu = (await res.json()) as { data: MultiHouseSurchargeJudgmentResponse };
+    expect(res.status, JSON.stringify(menu).slice(0, 300)).toBe(200);
+    expect(menu.data.headline!.result.surchargeType).toBe("multi_house_3plus");
+    expect(menu.data.headline!.result.marriageSubtractionStatus).toMatchObject({ state: "closed", reasons: ["new_acquisition_in_roster"] });
     // 같은 폼에서 그 행을 「나중에」로 바꾸면(명부에 남음) 같은 닫힘이지만 출처가 명부 행이다 — 날짜 배열은 싣지 않는다
     expect(marriageMergeFact({ marriageDate: M, houses: [{ ...n, sameDayTransferOrder: "later" }], transferDate: T, primaryKind: "housing" })).toEqual({ marriageMerge: { marriageDate: M } });
   });
@@ -272,6 +302,29 @@ describe("⑫⑭ 왕복 — 엔진 결론까지", () => {
   });
 });
 
+describe("⑭ 다건 route — 같은 날 먼저 양도 단서 날짜 왕복", () => {
+  it("[RT-6] 다건 route도 sameDayPriorAcquisitionDates를 단서 행(same_day_prior_transfer)으로 받는다 · 날짜 없는 짝은 열림", async () => {
+    const n = row("n", "2020-12-01", { mergeOrigin: "seller_side", spouseHeldAtTransfer: undefined, soldSameDay: true, sameDayTransferOrder: "first" });
+    const post = async (f: TransferFormData) => {
+      const payload = buildPropertyPayload(f) as Record<string, unknown>;
+      const res = await MULTI_POST(
+        new NextRequest("http://localhost/api/calc/transfer/multi", {
+          method: "POST",
+          headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+          body: JSON.stringify({ taxYear: 2021, properties: [{ propertyId: "p1", propertyLabel: "건1", ...payload }] }),
+        }),
+      );
+      const json = await res.json();
+      expect(res.status, JSON.stringify(json).slice(0, 300)).toBe(200);
+      return JSON.stringify(json);
+    };
+    const closed = await post(form([...BC(), n], { marriageNewAcquisition: "no", householdHousingCount: "4" }));
+    expect(closed).toContain("same_day_prior_transfer");
+    expect(closed).toContain("new_acquisition_in_roster");
+    expect(await post(form(BC(), { marriageNewAcquisition: "no" }))).not.toContain("same_day_prior_transfer");
+  });
+});
+
 describe("다건 대조 (multi-roster-parity)", () => {
   const item = (propertyId: string, f: TransferFormData): PropertyItem => ({ propertyId, propertyLabel: propertyId, form: f }) as PropertyItem;
   // 건 i — 혼인 뒤(2020-01-01) 취득해 건 j 양도일(T) 전(2020-12-01)에 양도한 주택
@@ -296,5 +349,31 @@ describe("다건 대조 (multi-roster-parity)", () => {
     const issues = collectMultiRosterIssues([j, earlier("presale_right")]).filter((x) => x.kind === "marriage_new_acquisition_right_notice");
     expect(issues).toHaveLength(1);
     expect(issues[0].blocking).toBe(false);
+  });
+
+  const hits = (a: PropertyItem[]) => collectMultiRosterIssues(a).filter((x) => x.kind.startsWith("marriage_new_acquisition"));
+  const jNo = (top: Record<string, unknown> = {}) => item("j", form(BC(), { marriageNewAcquisition: "no", ...top }));
+  const houseI = (acq: string, transfer: string) => item("i", calcForm({ acq, transfer, asset: { addressJibun: "다른 주소 2" } }));
+
+  it("[P-3 음성] 창이 닫힌 건 j · 혼인 전 취득 건 i · j보다 늦게 양도한 건 i · 명부에 적힌 건 i는 막지 않는다", () => {
+    // 창 닫힘(5년 경과)
+    expect(hits([jNo({ transferDate: "2024-06-01" }), houseI("2020-01-01", "2020-12-01")])).toHaveLength(0);
+    // 혼인 전 취득
+    expect(hits([jNo(), houseI("2018-01-01", "2020-12-01")])).toHaveLength(0);
+    // j보다 늦게 양도
+    expect(hits([jNo(), houseI("2020-01-01", "2021-04-01")])).toHaveLength(0);
+    // 명부에 적힌 건 i(취득일·주소가 맞는 행) — 혼인 뒤 취득 행은 명부 단서라 창이 닫혀 질문이 없다(`rows.some(rowMatches)` 제외는 그 방어선과 겹치는 이중 방어 — 뮤턴트가 살아남는 동치)
+    const i = houseI("2020-01-01", "2020-12-01");
+    const listed = row("i-row", "2020-01-01", { mergeOrigin: "seller_side", spouseHeldAtTransfer: undefined, addressJibun: "다른 주소 2" } as never);
+    expect(hits([item("j", form([...BC(), listed], { marriageNewAcquisition: "no", householdHousingCount: "4" })), i])).toHaveLength(0);
+    // 대조군 — 같은 입력에서 위 조건을 다 만족하면 막는다
+    expect(hits([jNo(), i])).toHaveLength(1);
+  });
+
+  it("[P-4 같은 날] 건 i가 j와 같은 날 양도하고 j 명부에 없으면 먼저 양도로 보아 막는다 · 문구에 「같은 날」", () => {
+    const issues = hits([jNo(), houseI("2020-01-01", T)]);
+    expect(issues).toHaveLength(1);
+    expect(issues[0]).toMatchObject({ kind: "marriage_new_acquisition_contradiction", blocking: true, propertyId: "j" });
+    expect(issues[0].message).toContain("같은 날 양도한");
   });
 });

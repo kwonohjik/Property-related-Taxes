@@ -27,7 +27,8 @@
 import { isWithinDeadline } from "./civil-period";
 import { MULTI_HOUSE } from "./legal-codes";
 import { presaleRightCountReason } from "./multi-house-surcharge-count";
-import { readMarriageNewAcquisition, readSpouseHolding } from "./spouse-holding-at-transfer";
+import { readMarriageNewAcquisition } from "./spouse-holding-at-transfer";
+import { readSpouseHolding } from "./spouse-holding-at-transfer";
 import { format } from "./utc-date";
 import type {
   ExcludedHouse,

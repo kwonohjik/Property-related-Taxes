@@ -16,7 +16,9 @@
  */
 import { isMultiHouseSurchargeSuppressed } from "./transfer-tax-api-helpers";
 import { calcEffectiveIsRegulatedAtTransfer, type RegulatedFlagsForm } from "./effective-regulated-at-acquisition";
-import { housesOwnedAtTransfer, isOwnedAtTransfer, sameDayOrderApplies } from "./household-house-count";
+import { housesOwnedAtTransfer } from "./household-house-count";
+import { isOwnedAtTransfer } from "./household-house-count";
+import { sameDayOrderApplies } from "./household-house-count";
 import { isSameDayFirstTransferred } from "./same-day-transfer-order";
 import { isOneHouseExemptionAsset } from "./housing-like-asset";
 import { mergeContextOf, mergeHouseSideOf, type MergeContext } from "./merge-house-origin";
@@ -28,7 +30,9 @@ import { mapPresaleRightsToEngine } from "@/lib/api/transfer-route-multi-house";
 import { HOUSE_COUNT_EXCLUSION_RULES } from "@/lib/tax-engine/data/transfer-rate-seed";
 import { presaleRightCountReason } from "@/lib/tax-engine/multi-house-surcharge-count";
 import { marriageBaseAxis, marriageSubtractionGate } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
-import { readMarriageNewAcquisition, readSpouseHolding, type SpouseHoldingAnswer } from "@/lib/tax-engine/spouse-holding-at-transfer";
+import { readMarriageNewAcquisition } from "@/lib/tax-engine/spouse-holding-at-transfer";
+import { readSpouseHolding } from "@/lib/tax-engine/spouse-holding-at-transfer";
+import { type SpouseHoldingAnswer } from "@/lib/tax-engine/spouse-holding-at-transfer";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 

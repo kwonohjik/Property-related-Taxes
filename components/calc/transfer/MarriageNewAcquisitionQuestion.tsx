@@ -12,7 +12,8 @@
  */
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { marriageWindowQuestionApplies, readMarriageNewAcquisition } from "@/lib/calc/spouse-holding-scope";
+import { marriageWindowQuestionApplies } from "@/lib/calc/spouse-holding-scope";
+import { readMarriageNewAcquisition } from "@/lib/calc/spouse-holding-scope";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 
 type Form = Parameters<typeof marriageWindowQuestionApplies>[0];

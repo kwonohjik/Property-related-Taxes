@@ -16,7 +16,8 @@
 import { inheritedPresaleRightHouseholdNotices } from "./presale-right-definition-date";
 import { format } from "./utc-date";
 import { applyMarriageSubtraction } from "./multi-house-surcharge-marriage-subtraction";
-import { marriageAnswerDecides, spouseHoldingNotices } from "./multi-house-surcharge-spouse-notice";
+import { marriageAnswerDecides } from "./multi-house-surcharge-spouse-notice";
+import { spouseHoldingNotices } from "./multi-house-surcharge-spouse-notice";
 import { rentalCancellationNotices } from "./rental-cancellation-deeming";
 import { addenda7DeemedCancellationNotices } from "./rental-cancellation-deeming";
 import { separateHouseholdGiftNotices } from "./rental-cancellation-deeming";
