@@ -19,6 +19,8 @@ import { stockSmeReasonLargeSizeError } from "@/lib/calc/inheritance-validate-un
 import { listedStockPremiumError } from "@/lib/calc/inheritance-validate-unlisted";
 import { unlistedSimplePremiumError } from "@/lib/calc/inheritance-validate-unlisted";
 import { unlistedV2LinkedInjectionRowError } from "@/lib/calc/inheritance-validate-unlisted";
+import { unlistedV2PremiumEraError } from "@/lib/calc/inheritance-validate-unlisted";
+import { resolveUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 
 export interface StockValuationToolItemResult {
   id: string;
@@ -86,7 +88,12 @@ export function buildStockValuationResult(
       item.category === "listed_stock"
         ? listedStockPremiumError(item, premiumDate)
         : resolveUnlistedDisplayMode(item) === "formal"
-          ? (stockSmeReasonLargeSizeError(item) ?? unlistedV2LinkedInjectionRowError(item))
+          ? (unlistedV2PremiumEraError(
+              item,
+              resolveUnlistedV2EvaluationDate(item.unlistedStockValuationV2?.evaluationDate, premiumDate),
+            ) ??
+            stockSmeReasonLargeSizeError(item) ??
+            unlistedV2LinkedInjectionRowError(item))
           : unlistedSimplePremiumError(item, premiumDate);
     if (blocked) {
       errors.push({ id: item.id, message: blocked });

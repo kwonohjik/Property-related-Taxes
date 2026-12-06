@@ -73,6 +73,17 @@ export function unlistedSimplePremiumError(item: EstateItem, evaluationDate?: st
  * U-04 ⑧ — 「9호(중소·중견기업) + 일반기업」 차단. ⑫(estate-item-schema · unlisted-stock-valuation-v2.schema)와 같은 술어.
  * 상장은 자산 필드, 비상장은 V2 필드를 본다. 상속·증여 ⑧ 공용 문구.
  */
+/**
+ * 비상장 정식평가(V2) §63③ 평가기준일별 연혁 입력 ⑧ — 상속·증여 ⑧(validateUnlistedStockV2)·주식 평가 도구가 같이 부른다.
+ * 평가기준일은 V2 evaluationDate 우선, 없으면 호출처가 준 날(상속개시일·증여일·도구 평가기준일).
+ */
+export function unlistedV2PremiumEraError(item: EstateItem, evaluationDate?: Date | string): string | null {
+  const v2 = item.category === "unlisted_stock" ? item.unlistedStockValuationV2 : undefined;
+  if (!v2?.isMaxShareholder) return null;
+  const era = premiumEraInputIssues(v2, evaluationDate)[0];
+  return era ? `비상장주식 "${item.name}" — ${era.message}` : null;
+}
+
 export function stockSmeReasonLargeSizeError(item: EstateItem): string | null {
   if (item.category === "listed_stock" && isSmeReasonWithLargeSize(item)) {
     return `자산 "${item.name}" — ${SME_REASON_LARGE_SIZE_MESSAGE}`;
@@ -297,10 +308,8 @@ export function validateUnlistedStockV2(
   }
 
   // §63③ 평가기준일별 연혁 입력 — 1997 전 차단 · 당시 없던 배제 사유 · 50% 초과 (⑫ V2 스키마와 같은 술어)
-  if (v2.isMaxShareholder) {
-    const era = premiumEraInputIssues(v2, effectiveEvaluationDate)[0];
-    if (era) return `비상장주식 "${item.name}" — ${era.message}`;
-  }
+  const eraErr = unlistedV2PremiumEraError(item, effectiveEvaluationDate);
+  if (eraErr) return eraErr;
 
   // U-04 — 9호는 규모·날짜로만 판정(엔진) → 「9호 + 일반기업」은 ⑫와 같은 술어로 차단
   const smeErr = stockSmeReasonLargeSizeError(item);
