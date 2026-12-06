@@ -129,7 +129,11 @@ export { computeSavingsAccrual, injectSavingsAccrualIfAuto } from "./property-va
 // 가상화폐(가상자산) 평가 (§65②·§60②)
 // ============================================================
 
-export function evaluateCryptoAsset(item: EstateItem): PropertyValuationResult {
+export function evaluateCryptoAsset(
+  item: EstateItem,
+  /** 평가기준일(YYYY-MM-DD) — 2022.1.1. 전이면 §60② 대신 상증법 §60① 시가 근거로 표시 */
+  valuationDate?: string,
+): PropertyValuationResult {
   if (item.category !== "crypto_asset") {
     throw new TaxCalculationError(
       TaxErrorCode.INVALID_INPUT,
@@ -161,6 +165,14 @@ export function evaluateCryptoAsset(item: EstateItem): PropertyValuationResult {
     unitLawRef = VALUATION.CRYPTO_OTHER;
   }
 
+  // 부칙(2020.12.22.) 1단서 — §65②·상증령 §60②는 2022.1.1. 이후 상속개시·증여분부터.
+  // 그 전은 평가기준일 현재의 시가(상증법 §60①). 평가액 산식은 같고 근거·방법 표시만 바뀐다.
+  const isPre2022 = !!valuationDate && valuationDate < "2022-01-01";
+  if (isPre2022) {
+    method = "market_value";
+    unitLawRef = VALUATION.CRYPTO_PRE_2022;
+  }
+
   // 평가액 = 단가(정수) × 수량(소수 8자리). 부동소수 곱 1원 절사오차·safeMultiply 소수부 소실 둘 다 회피:
   //   단가는 정수(computeCryptoUnitPrice=floor·direct=parseAmount), 수량을 satoshi(×1e8) 정수화 후 BigInt 분수연산.
   const valuatedAmount = computeCryptoValuatedAmount(unitPrice, qty);
@@ -177,8 +189,14 @@ export function evaluateCryptoAsset(item: EstateItem): PropertyValuationResult {
         lawRef: unitLawRef,
       },
     ],
-    warnings:
-      valuatedAmount <= 0 ? ["가상자산 평가액이 0원 — 단가·수량 입력 확인"] : [],
+    warnings: [
+      ...(isPre2022
+        ? [
+            "평가기준일이 2022.1.1. 전 — 가상자산 평가 규정(상증법 §65②·상증령 §60②) 적용 전이라 평가기준일 현재의 시가(상증법 §60①)로 봅니다.",
+          ]
+        : []),
+      ...(valuatedAmount <= 0 ? ["가상자산 평가액이 0원 — 단가·수량 입력 확인"] : []),
+    ],
   };
 }
 

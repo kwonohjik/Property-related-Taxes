@@ -17,6 +17,7 @@ import {
   computeCryptoUnitPrice,
   injectCryptoUnitPriceIfTimeseries,
 } from "@/lib/tax-engine/property-valuation";
+import { computeCryptoValuatedAmount } from "@/lib/tax-engine/property-valuation";
 import { resolveAnnuityYears } from "@/lib/tax-engine/valuation-annuity-core";
 import { computeCollectiveInvestmentValue } from "@/lib/tax-engine/property-valuation-fund";
 import { resolveSavingsStatutoryValue } from "@/lib/tax-engine/property-valuation-deposit";
@@ -284,7 +285,7 @@ export function computeEffectiveValuation(
       unit = item.cryptoUnitPrice;
     }
     return unit != null
-      ? Math.floor(unit * (item.cryptoQuantity ?? 0))
+      ? computeCryptoValuatedAmount(unit, item.cryptoQuantity ?? 0) // 엔진과 같은 산식(부동소수 곱 1원 절사오차 회피)
       : (item.marketValue ?? 0);
   }
   // cash·기타: §60 명시값 우선 (marketValue > 감정 > 매매 > 기준시가)
