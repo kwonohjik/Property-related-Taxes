@@ -76,6 +76,7 @@ export function runBurdenedGiftStep(
       isOneHousehold: workingInput.isOneHousehold,
       info: rawInput.burdenedGiftInfo,
       ownershipRatio,
+      giftDate: rawInput.transferDate, // 증여일 = 양도일 — 임대평가 환산율
     });
     // 재개발·재건축 완공 아파트(원조합원)의 취득가액은 종전 부동산의 취득가액이다 — 영 §166③이 확인 불가 시를 환산식으로 직접 정하고(조합원입주권과 같은 근거),
     // 같은 조 ④2호의 매매사례가액·감정가액은 「평가액」 산정용이다. §166 경로는 이 방식을 읽지 않아 필요경비도 개산공제로 바뀌지 않는다(실측: 실지와 같은 값). 승계조합원은 §166 밖이라 막지 않는다.

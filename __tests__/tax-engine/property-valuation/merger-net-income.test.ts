@@ -10,6 +10,8 @@ import { computeMergerPerShareNetIncome } from "@/lib/tax-engine/property-valuat
 import { calcWeightedAvg3y } from "@/lib/tax-engine/property-valuation/weighted-avg";
 import { annualizePerShareNetIncome } from "@/lib/tax-engine/property-valuation/fiscal-year-annualize";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
+import { resolveP5FiscalYearRows } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
+import { BESSHI_P6_SECTION7 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import type { MergerNetIncomeContext } from "@/lib/tax-engine/types/merger-net-income.types";
 import type {
   UnlistedStockValuationInput,
@@ -73,6 +75,72 @@ describe("computeMergerPerShareNetIncome — 합병 후 3년 미경과 순손익
     expect(r.perShare).toEqual([2800, 1666, 2000]);
     expect(r.combined).toEqual([42_000_000, 25_000_000, 20_000_000]);
     expect(calcWeightedAvg3y(r.perShare)).toBe(2288);
+  });
+});
+
+describe("합병 — 1년 미만 사업연도 (교재 ③ 본문)", () => {
+  const d = (y: number, m: number, day: number) => new Date(Date.UTC(y, m - 1, day));
+
+  it("[A-4] 사례㉰ — 을의 2021 사업연도를 실제 기간(1.1~6.30)으로 넣어도 200만원 전액 합산 · @2,288", () => {
+    const r = computeMergerPerShareNetIncome({
+      mergerRegistrationDate: d(2021, 6, 30),
+      postMergerShares: 15_000,
+      acquirer: [
+        { shares: 15_000, netIncome: 40_000_000, startDate: d(2021, 1, 1), endDate: d(2021, 12, 31) },
+        { shares: 15_000, netIncome: 30_000_000, startDate: d(2020, 1, 1), endDate: d(2020, 12, 31) },
+        { shares: 10_000, netIncome: 20_000_000, startDate: d(2019, 1, 1), endDate: d(2019, 12, 31) },
+      ],
+      targetFiscalYears: [
+        { netIncome: 2_000_000, startDate: d(2021, 1, 1), endDate: d(2021, 6, 30) },
+        { netIncome: -5_000_000, startDate: d(2020, 1, 1), endDate: d(2020, 12, 31) },
+      ],
+    });
+    expect(r.combined).toEqual([42_000_000, 25_000_000, 20_000_000]);
+    expect(r.perShare).toEqual([2800, 1666, 2000]);
+    expect(calcWeightedAvg3y(r.perShare)).toBe(2288);
+  });
+
+  it("[A-5] 피합병 1년 미만 사업연도가 두 역년에 걸치면 그 사업연도 개월수로 안분", () => {
+    // 9개월(2020.7.1~2021.3.31) 900 → 2020: 6/9 = 600, 2021: 3/9 = 300
+    const r = computeMergerPerShareNetIncome({
+      mergerRegistrationDate: d(2021, 3, 31),
+      postMergerShares: 1,
+      acquirer: [
+        { shares: 1, netIncome: 0, startDate: d(2021, 1, 1), endDate: d(2021, 12, 31) },
+        { shares: 1, netIncome: 0, startDate: d(2020, 1, 1), endDate: d(2020, 12, 31) },
+        { shares: 1, netIncome: 0, startDate: d(2019, 1, 1), endDate: d(2019, 12, 31) },
+      ],
+      targetFiscalYears: [{ netIncome: 900, startDate: d(2020, 7, 1), endDate: d(2021, 3, 31) }],
+    });
+    expect(r.combined).toEqual([300, 600, 0]);
+  });
+
+  it("[A-6] 합병법인의 1년 미만 사업연도는 합산 후 1년 환산 (상증칙 §17의3②)", () => {
+    // 전2년 3개월: (3,000,000 + 1,200,000 × 3/12) ÷ 1,000주 = 3,300 → ×12/3 = 13,200
+    const r = computeMergerPerShareNetIncome({
+      mergerRegistrationDate: d(2019, 1, 1),
+      postMergerShares: 1000,
+      acquirer: [
+        { shares: 1000, netIncome: 12_000_000, startDate: d(2019, 4, 1), endDate: d(2020, 3, 31) },
+        { shares: 1000, netIncome: 3_000_000, startDate: d(2019, 1, 1), endDate: d(2019, 3, 31) },
+        { shares: 1000, netIncome: 12_000_000, startDate: d(2018, 1, 1), endDate: d(2018, 12, 31) },
+      ],
+      targetFiscalYears: [{ netIncome: 1_200_000, startDate: d(2019, 1, 1), endDate: d(2019, 12, 31) }],
+    });
+    expect(r.perShare).toEqual([12_900, 13_200, 12_000]);
+    // 영업권 가.(§59③)에 쓰는 회사 전체 순손익액도 환산값
+    expect(r.combined).toEqual([12_900_000, 13_200_000, 12_000_000]);
+    expect(r.breakdown[1]).toMatchObject({
+      combinedNetIncome: 3_300_000,
+      annualization: { months: 3, perShareBefore: 3_300, annualizedCombinedNetIncome: 13_200_000 },
+    });
+    expect(r.breakdown[0].annualization).toBeUndefined();
+
+    // 별지 5쪽 ①②③ = 환산값 + 환산 전 부기 · 6쪽 사-합병 부기
+    const rows = resolveP5FiscalYearRows([] as never, undefined, undefined, r);
+    expect(rows[1].amount).toBe(13_200_000);
+    expect(rows[1].extraLines).toContain("1년 환산(상증규 §17의3②) · 환산 전 3,300,000");
+    expect(BESSHI_P6_SECTION7.mergerSubNote(r.breakdown[1])).toContain("×12/3 1년 환산(환산 전 3,300)");
   });
 });
 

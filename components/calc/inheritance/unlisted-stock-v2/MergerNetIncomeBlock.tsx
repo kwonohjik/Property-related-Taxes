@@ -163,7 +163,7 @@ export function MergerNetIncomeBlock({
           <div className="rounded-lg border border-amber-200 bg-amber-50/40 p-3 space-y-3 dark:bg-amber-950/40">
             <p className="text-xs font-semibold text-amber-800 dark:text-amber-200">합병법인 (전1·2·3년 사업연도)</p>
             <p className="text-micro text-amber-700 dark:text-amber-300/80">
-              합병법인의 각 평가기준연도 사업연도별 주식수·순손익을 입력합니다. 순손익은 결손(음수) 허용.
+              합병법인의 각 평가기준연도 사업연도별 주식수·순손익을 입력합니다. 순손익은 결손(음수) 허용. 1년 미만 사업연도는 실제 개시일·종료일과 그 기간의 금액을 넣으면 합산 후 1년으로 환산합니다. (상증규 §17의3②)
             </p>
             {([0, 1, 2] as const).map((idx) => {
               const yr = context.acquirer[idx];
@@ -254,11 +254,12 @@ export function MergerNetIncomeBlock({
             <p className="text-micro text-sky-700 dark:text-sky-300/80">
               피합병법인 중 합병법인의 각 평가연도와 겹치는 사업연도만 입력합니다.
               소멸·합병전 미존재 연도는 입력하지 않으면 합병법인 단독으로 계산됩니다.
+              개시일·종료일은 실제 사업연도 기간(합병으로 끝난 사업연도는 그 종료일까지)을 넣습니다.
             </p>
 
             {context.targetFiscalYears.length === 0 && (
               <p className="text-caption text-sky-700 italic dark:text-sky-400">
-                피합병법인 사업연도를 추가하면 합병법인 연도와의 겹침 개월수만큼 비례 합산합니다.
+                피합병법인 사업연도를 추가하면 순손익액에 합병법인 연도와 겹치는 개월수를 곱하고 그 사업연도 개월수로 나눈 금액을 합산합니다.
               </p>
             )}
 
@@ -306,7 +307,7 @@ export function MergerNetIncomeBlock({
                 </div>
                 <FieldCard
                   label="피합병 순손익액"
-                  hint="피합병법인 해당 사업연도 순손익액 (결손은 음수 입력)"
+                  hint="위 개시일~종료일 기간의 실제 순손익액 — 1년 미만이어도 환산하지 않은 금액 (결손은 음수 입력)"
                   required
                 >
                   <CurrencyInput

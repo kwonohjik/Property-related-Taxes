@@ -269,6 +269,8 @@ export function PerShareValuationResultCard({ input, sectionNum = 11, section22A
           hint={
             result.preIpoListingResult?.applied
               ? `${preIpoClause} ${preIpoLabel} — 공모가격 ${fmt(result.preIpoListingResult.publicOfferingPrice)}원과 보충적평가 ${fmt(result.preIpoListingResult.supplementaryValue)}원 중 큰 금액`
+              : result.treasuryStockApplied?.floor80SelfReferentialApplied
+                ? `자기주식 일시보유 ${floorPct} 재계산 — 재계산한 순자산가치 ${fmt(result.treasuryStockApplied.floor80NetAssetValue ?? 0)}원의 ${floorPct}`
               : result.netAssetOnlyBasis === "proviso_triggered"
                 ? "가중평균(⑥-㉠) < 1주당 순자산가치(④) — §54④ 단서로 1주당 순자산가치(④)로 평가"
                 : result.netAssetOnlyBasis
@@ -529,7 +531,7 @@ function AutoJudgmentEchoLines({
 
 /**
  * 합병 후 3년 미경과 순손익 합산 명세 카드 (상증통 63-56…12 제2호)
- * - amber tone (연환산 카드와 동일 색상 — 상호 배타)
+ * - amber tone (연환산 카드와 동일 색상 — 상호 배타 · 합병법인 1년 미만 사업연도 환산은 이 카드 행에 표시)
  * - ExpandToggleButton 펼치기/접기
  * - print:block (인쇄 시 항상 노출)
  */
@@ -583,7 +585,17 @@ function MergerBreakdownCard({ mergerResult }: { mergerResult: MergerNetIncomeRe
                 </span>
               )}
             </span>
-            <span className="font-semibold text-amber-900 dark:text-amber-200">1주당 순손익액</span>
+            {row.annualization && (
+              <>
+                <span className="text-gray-600 dark:text-gray-400">
+                  환산 전 1주당 순손익액 (사업연도 {row.annualization.months}개월)
+                </span>
+                <span className="text-right">{fmt(row.annualization.perShareBefore)}원</span>
+              </>
+            )}
+            <span className="font-semibold text-amber-900 dark:text-amber-200">
+              1주당 순손익액{row.annualization && ` (×12/${row.annualization.months} 1년 환산 · 상증규 §17의3②)`}
+            </span>
             <span className="text-right font-semibold text-amber-900 dark:text-amber-200">{fmt(row.perShare)}원</span>
           </div>
         ))}

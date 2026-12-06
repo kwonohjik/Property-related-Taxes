@@ -74,6 +74,7 @@ import { bgSec163_9ProvisoKind } from "@/lib/calc/bg-163-9-proviso";
 import { BgSec163_9ProvisoSection } from "./BgSec163_9ProvisoSection";
 import { bgGiftBuildingStdRequired } from "@/lib/calc/bg-gift-building-std-required";
 import { effectiveSelfOwns } from "@/lib/calc/self-owns-scope";
+import { capitalizeAnnualRentAt } from "@/lib/tax-engine/valuation/rental-conversion-rate";
 
 interface Props {
   asset: AssetForm;
@@ -148,7 +149,7 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
   // 상증법 §60~§66 평가 미리보기 (useMemo — store 미러링 금지)
   const valuationPreview = useMemo(() => {
     const annualRent = parseAmount(asset.bgAnnualRentTotal) || 0;
-    const rental = lendingDeposit + (annualRent > 0 ? Math.floor(annualRent / 0.12) : 0);
+    const rental = lendingDeposit + capitalizeAnnualRentAt(annualRent, transferDate); // 엔진과 같은 율(증여일 = 양도일 · 2009.4.22. 이전 18%)
     // 담보평가 = 임대보증금 + min(채권최고액, 담보채무) — 엔진 함수 그대로(상증령 §63②). ④와 같은 값(채권최고액 미입력 = undefined)을 넣는다.
     // 종전에는 채권최고액을 그대로 더해 엔진(#1124 이후 min)과 갈렸다(실측 720,000,000 ↔ 600,000,000 — O-5).
     const mortgage = computeMortgageValuation({
@@ -157,7 +158,7 @@ export function BurdenedGiftBlock({ asset, onChange, transferDate, isFractionalS
       mortgageSetAmount: asset.bgMortgageSetAmount ? parseAmount(asset.bgMortgageSetAmount) : undefined,
     } as BurdenedGiftInfo);
     return { rental, mortgage };
-  }, [asset.bgAnnualRentTotal, asset.bgMortgageSetAmount, lendingDeposit, mortgageDebt]);
+  }, [asset.bgAnnualRentTotal, asset.bgMortgageSetAmount, lendingDeposit, mortgageDebt, transferDate]);
 
   const isMarketMode = asset.bgValuationMode === "sangjeungbeop_market";
   /**

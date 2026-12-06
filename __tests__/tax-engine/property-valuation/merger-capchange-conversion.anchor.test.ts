@@ -179,9 +179,10 @@ describe("리뷰 nit 후속 — 자본변동 여러 건 · 환산 전 주식수 
   });
 
   it("[C-9] 별지 제6쪽 부기 — 환산했으면 환산 전 주식수 병기, 아니면 종전 문구", () => {
-    expect(BESSHI_P6_SECTION7.mergerSubNote(60_000_000, 2000, 1000)).toBe(
+    const row = { acquirerNetIncome: 60_000_000, targetApportioned: 0, combinedNetIncome: 60_000_000, sharesUsed: 2000, perShare: 30_000 };
+    expect(BESSHI_P6_SECTION7.mergerSubNote({ ...row, acquirerSharesBeforeConversion: 1000 })).toBe(
       "상증통 63-56…12 · 합산 순손익액 60,000,000 · 적용 주식수 2,000주(상증칙 §17의3⑤ 환산 · 환산 전 1,000주)",
     );
-    expect(BESSHI_P6_SECTION7.mergerSubNote(60_000_000, 2000)).toBe("상증통 63-56…12 · 합산 순손익액 60,000,000 · 적용 주식수 2,000주");
+    expect(BESSHI_P6_SECTION7.mergerSubNote(row)).toBe("상증통 63-56…12 · 합산 순손익액 60,000,000 · 적용 주식수 2,000주");
   });
 });

@@ -25,6 +25,19 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywords: ["대통령령으로 정하는 증권시장", "유가증권시장 및 코스닥시장을 말한다"],
     keywordMode: "ALL",
   },
+  // ── §41의3 기업가치 실질증가 — 결손 시 순자산 증가분(령 §31의3⑤ 후단)·상장연도 순손익 추정(칙 §10의4③). KoreanLaw 본문 실독(2026-12-06) ──
+  {
+    id: "INH_DECREE.LISTING_GAIN_CORP_GROWTH_NET_ASSET",
+    citation: "상증령 §31의3",
+    keywords: ["1주당 순손익액으로 당해이익을 계산하는 것이 불합리한 경우", "1주당 순자산가액의 증가분으로 당해이익을 계산할 수 있다"],
+    keywordMode: "ALL",
+  },
+  {
+    id: "INH_RULE.LISTING_GAIN_LISTING_YEAR_NET_INCOME",
+    citation: "상증칙 §10의4",
+    keywords: ["상장일의 전일까지의 1주당 순손익액을 산정하기 어려운 경우", "직전 사업연도의 1주당 순손익액을 해당 사업연도의 월수로 나눈 금액"],
+    keywordMode: "ALL",
+  },
   // ── §41의5 합병 상대 「특수관계에 있는 주권상장법인」 — KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-05) ──
   {
     id: "INH_DECREE.MERGER_LISTING_GAIN_COUNTERPART",

@@ -464,7 +464,7 @@ export interface TransferBurdenedGiftBreakdown {
     supplementary: number;
     /** 담보평가 (상증법 §66): (근)저당 설정액 + 임대보증금. */
     mortgage: number;
-    /** 임대평가 (상증법 §61⑤·시행령 §50⑦): 임대보증금 + 연간임대료/12%. */
+    /** 임대평가 (상증법 §61⑤·시행령 §50⑦): 임대보증금 + 연간임대료 ÷ 율(상증칙 §15의2 — 증여일 2009.4.22. 이전 18% · 이후 12%). */
     rental: number;
     /** Max 채택 모드. */
     selectedMode: "supplementary" | "mortgage" | "rental";

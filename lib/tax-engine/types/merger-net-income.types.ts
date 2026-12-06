@@ -23,7 +23,7 @@ export interface MergerAcquirerYear {
 
 /** 피합병법인 사업연도(개수 가변 — 한 역년에 복수 사업연도가 걸칠 수 있음) */
 export interface MergerTargetYear {
-  /** 순손익액(총액, 음수 허용) */
+  /** startDate~endDate 기간의 실제 순손익액(총액, 음수 허용 · 1년 환산하지 않은 금액) */
   netIncome: number;
   startDate: Date;
   endDate: Date;
@@ -49,14 +49,20 @@ export interface MergerYearEcho {
   sharesUsed: number; // 적용 주식수(합병후총수 or 합병법인 당시 — 無 연도는 상증칙 §17의3⑤ 환산 후)
   /** 환산 전 합병법인 실제 사업연도말 주식수 — 피합병 사업연도 없는 연도에 환산으로 sharesUsed가 달라졌을 때만 */
   acquirerSharesBeforeConversion?: number;
-  perShare: number; // 1주당 순손익액(floor)
+  perShare: number; // 1주당 순손익액(floor) — annualization이 있으면 1년 환산 후 값
+  /** 합병법인 사업연도가 1년 미만일 때만 — 상증칙 §17의3② 1년 환산 내역 */
+  annualization?: {
+    months: number; // 합병법인 사업연도 개월수
+    perShareBefore: number; // 환산 전 1주당 순손익액
+    annualizedCombinedNetIncome: number; // 합산 순손익액의 1년 환산값
+  };
 }
 
 /** computeMergerPerShareNetIncome 반환 */
 export interface MergerNetIncomeResult {
   /** 연도별 1주당 순손익액 [전1년, 전2년, 전3년] → calcWeightedAvg3y 입력 */
   perShare: [number, number, number];
-  /** 연도별 합산 순손익액 총액 [전1년, 전2년, 전3년] → 영업권 companyWeighted 입력 */
+  /** 연도별 합산 순손익액 총액(1년 미만 사업연도는 1년 환산) [전1년, 전2년, 전3년] → 영업권 companyWeighted 입력 */
   combined: [number, number, number];
   breakdown: [MergerYearEcho, MergerYearEcho, MergerYearEcho];
 }

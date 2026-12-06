@@ -386,7 +386,7 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
       if (!fullFractional && form.assets.some((a) => a.transferType === "burdened_gift")) {
         const ratios = form.assets.map((a) => getOwnershipRatio(a));
         const infos = form.assets.map((a) => buildBurdenedGiftInfo(a));
-        const valuations = companionBurdenedGiftValuations(infos, ratios);
+        const valuations = companionBurdenedGiftValuations(infos, ratios, form.transferDate);
         valuations.forEach((v, i) => {
           if (v.selectedMode === "supplementary" || !bgNonSupplementaryWinnerUnsupported(form.assets[i])) return;
           if (bgRtmiBundleWinnerComputable(form.assets[i], v.selectedMode, form.transferDate)) return;
@@ -401,7 +401,7 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
         });
         // ⑫ 보다 넓게 — 승자를 정할 입력이 비어 있어도 판정한다(⑧ 통과 ↔ ⑫ 차단 모순 금지 · 빈 입력은 자산별 필수 검증이 따로 막는다).
         const bgIdx = form.assets.flatMap((a, i) => (a.transferType === "burdened_gift" ? [i] : []));
-        const bgModes = bgBundleWinnerModes(bgIdx.map((i) => ({ info: infos[i], ratio: ratios[i] })));
+        const bgModes = bgBundleWinnerModes(bgIdx.map((i) => ({ info: infos[i], ratio: ratios[i] })), form.transferDate);
         if (bgIdx.length >= 2 && new Set(bgModes).size > 1) {
           issues.push({ step, message: bgBundleMixedWinnerMessage(bgIdx.map((i, k) => [i + 1, bgModes[k]] as [number, BgWinnerMode])) });
         }

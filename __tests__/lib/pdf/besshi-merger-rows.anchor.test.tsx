@@ -199,6 +199,8 @@ describe("리뷰 nit — 결손 통산 시 부호 표기는 옆 칸과 같은 �
     expect(BESSHI_P5_SECTION6.mergerRowNote(-5_000_000, -3_500_001)).toBe(
       "합병 합산(상증통 63-56…12) · 합병법인 △5,000,000 − 피합병법인 안분 3,500,001",
     );
-    expect(BESSHI_P6_SECTION7.mergerSubNote(-8_500_001, 1_500)).toContain("합산 순손익액 △8,500,001");
+    expect(
+      BESSHI_P6_SECTION7.mergerSubNote({ acquirerNetIncome: -8_500_001, targetApportioned: 0, combinedNetIncome: -8_500_001, sharesUsed: 1_500, perShare: -5_668 }),
+    ).toContain("합산 순손익액 △8,500,001");
   });
 });

@@ -21,6 +21,8 @@ import {
 } from "./besshi-form-constants";
 import { resolveNonPremiumRow7Label } from "./besshi-form-constants";
 import { resolvePremiumPercent } from "@/lib/calc/max-shareholder-premium-display";
+import { buildTreasuryFormNotes } from "./besshi-treasury-notes";
+import { resolveIssuedSharesDisplay } from "./besshi-treasury-notes";
 
 export interface Page1CoverSectionProps {
   input: UnlistedStockValuationInput;
@@ -32,6 +34,7 @@ export interface Page1CoverSectionProps {
 export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionProps) {
   const reason = input.netAssetOnlyReason;
   const capitalDisplay = resolveCapitalDisplay(input.capital, input.faceValuePerShare, input.totalShares);
+  const treasuryNotes = result ? buildTreasuryFormNotes(input, result) : [];
   return (
     <section aria-label="제1쪽 평가대상 + 1주당 가액의 평가">
       <SectionTitle>1. 평가대상 비상장법인</SectionTitle>
@@ -47,7 +50,7 @@ export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionP
           </tr>
           <tr data-besshi-cell="p1-①" data-testid="p1-①">
             <td className="border border-black p-2 bg-gray-100">① 발행주식총수</td>
-            <td className="border border-black p-2 font-mono tabular-nums">{fmt(input.totalShares)}주</td>
+            <td className="border border-black p-2 font-mono tabular-nums">{fmt(resolveIssuedSharesDisplay(input, result))}주</td>
             <td className="border border-black p-2 bg-gray-100">1주당 액면가</td>
             <td className="border border-black p-2 font-mono tabular-nums">{fmt(input.faceValuePerShare)}</td>
             <td className="border border-black p-2 bg-gray-100">자본금</td>
@@ -147,6 +150,13 @@ export function Page1CoverSection({ input, result, taxKind }: Page1CoverSectionP
               />
             </tbody>
           </table>
+          {treasuryNotes.length > 0 && (
+            <ul className="mb-3 space-y-0.5 text-micro" data-testid="p1-treasury-notes">
+              {treasuryNotes.map((note) => (
+                <li key={note}>※ {note}</li>
+              ))}
+            </ul>
+          )}
         </>
       )}
     </section>

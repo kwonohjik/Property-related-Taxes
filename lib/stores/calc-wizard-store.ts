@@ -54,6 +54,7 @@ import { moveLinkedCountExclusionsToRows } from "@/lib/calc/house-count-exclusio
 import { clearInheritedStaleAcqInputs } from "./calc-wizard-asset-migrate";
 import { migrateFormAssets } from "./calc-wizard-asset-migrate";
 import { FOREIGN_RE_INITIAL, normalizeForeignRealEstate } from "./calc-wizard-form-foreign";
+import { capitalizeAnnualRentAt } from "@/lib/tax-engine/valuation/rental-conversion-rate";
 
 const defaultFormData: TransferFormData = {
   ...FOREIGN_RE_INITIAL,
@@ -521,7 +522,7 @@ export function computeTransferSummary(
       const mortgageSet = primary!.bgMortgageSetAmount
         ? parseRaw(primary!.bgMortgageSetAmount)
         : mortgage;
-      const rentalCap = annualRent > 0 ? Math.floor(annualRent / 0.12) : 0;
+      const rentalCap = capitalizeAnnualRentAt(annualRent, formData.transferDate); // 엔진과 같은 율(2009.4.22. 이전 증여 18%)
       const rentalVal = lending + rentalCap;
       const mortgageVal = lending + mortgageSet;
       approxValuation = Math.max(standard, mortgageVal, rentalVal);

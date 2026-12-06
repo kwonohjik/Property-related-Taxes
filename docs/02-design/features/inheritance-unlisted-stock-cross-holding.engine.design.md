@@ -171,7 +171,7 @@ otherHoldingAssetReflected?: number;
 |---|---|---|---|
 | `cross-holding-case3` ⭐ | 사례Ⅲ (weighted / rate=0) | α=111,191 β=234,781 A=68,476 B=111,912 / A보유B=25,000,000(장부) B보유A=27,390,400 | **완전 일치** |
 | `cross-holding-case2` | 사례Ⅱ (weighted / rate=0) | α=17,576 β=10,338 A=22,030 **B=13,135** / A보유B=**78,810,000** B보유A=110,150,000 | 교재 17,575/10,333/13,133/78,798,000 (반올림 artifact, ~12,000원차) |
-| `cross-holding-case1` | 사례Ⅰ (**net_asset_only** / premiumOnHeld=true·rate=0.3) | α=173,170 β=316,401 / 할증 A=225,121 B=411,321 | α 일치, β 교재 301,401 (15,000차·교재 quirk) → α만 anchor 동결, β 제외 |
+| `cross-holding-case1` | 사례Ⅰ (**net_asset_only** / premiumOnHeld=true·rate=0.3) | α=173,170 β=316,401 / 할증 A=225,121 B=411,321 | α 일치, β 교재 301,401은 덧셈 오류(35,000 + 281,401 = 316,401) → α·β 모두 anchor 동결(β는 엔진정확값) |
 | `cross-holding-max-book` | C4 단방향 | Max(장부,보충적) 선택 | — |
 | `cross-holding-gate-10pct` | 양방 ≤10% 상호출자 | 연립 미발동 → 각자 C2 | — |
 

@@ -509,6 +509,8 @@ export interface CompanionBurdenedGiftValuation {
 export function companionBurdenedGiftValuations(
   infos: BurdenedGiftInfoPayload[],
   ratios: number[],
+  /** 증여일(= 양도일) — 임대평가 환산율(2009.4.22. 이전 18%). 엔진은 `rawInput.transferDate`를 쓴다. */
+  giftDate?: string,
 ): CompanionBurdenedGiftValuation[] {
   return infos.map((info, i) => {
     const r = ratios[i];
@@ -520,6 +522,7 @@ export function companionBurdenedGiftValuations(
       scaled.landStdPriceAtTransfer,
       scaled.buildingStdPriceAtTransfer,
       scaled,
+      giftDate,
     );
     return { value: v.max, selectedMode: v.selectedMode };
   });
@@ -562,8 +565,9 @@ export function companionBurdenedGiftValuations(
 export function apportionCompanionBurdenedGiftDebt(
   infos: BurdenedGiftInfoPayload[],
   ratios: number[],
+  giftDate?: string,
 ): number[] | undefined {
-  const valuations = companionBurdenedGiftValuations(infos, ratios);
+  const valuations = companionBurdenedGiftValuations(infos, ratios, giftDate);
   const totalValuation = valuations.reduce((s, v) => s + v.value, 0);
   if (totalValuation <= 0) return undefined;
   const totalDebt = infos.reduce(

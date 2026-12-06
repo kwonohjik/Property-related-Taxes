@@ -115,4 +115,15 @@ test.describe("비상장주식 V2 사업연도 자동 채움", () => {
     // 이전에 자동 채워진 라벨이 보존되어야 함
     await expect(page.locator('input[placeholder="사업연도 라벨"]').nth(0)).toHaveValue("2021");
   });
+
+  test("T-FY-AUTO-4: 상속개시일 2022-12-31 → 그날 끝나는 2022 사업연도가 1년전", async ({ page }) => {
+    test.setTimeout(60_000);
+    await gotoStep0AndFillDeathDate(page, "2022", "12", "31");
+    await openV2FormalCard(page);
+
+    const labelInputs = page.locator('input[placeholder="사업연도 라벨"]');
+    await expect(labelInputs.nth(0)).toHaveValue("2022");
+    await expect(labelInputs.nth(1)).toHaveValue("2021");
+    await expect(labelInputs.nth(2)).toHaveValue("2020");
+  });
 });

@@ -135,7 +135,8 @@ test.describe("비상장주식 V2 — 합병 후 3년 미경과 순손익 합산
     await addBtn.click();
     await addBtn.click();
     await fillDate("merger-target-0-start", "2021", "1", "1");
-    await fillDate("merger-target-0-end", "2021", "12", "31");
+    // 을의 2021 사업연도는 합병등기일까지 6개월 — 실제 기간으로 넣는다(2,000,000 전액 합산)
+    await fillDate("merger-target-0-end", "2021", "6", "30");
     await mergerToggle.locator('[data-testid="merger-target-0-income"]').fill("2000000");
     await fillDate("merger-target-1-start", "2020", "1", "1");
     await fillDate("merger-target-1-end", "2020", "12", "31");
@@ -164,6 +165,11 @@ test.describe("비상장주식 V2 — 합병 후 3년 미경과 순손익 합산
     await expect(
       page.locator('[data-testid="merger-breakdown-row-0"]')
     ).toBeVisible({ timeout: 3_000 });
+
+    await expect(page.locator('[data-testid="merger-breakdown-row-0"]')).toContainText("42,000,000원");
+    await expect(page.locator('[data-testid="merger-breakdown-row-0"]')).toContainText("2,800원");
+    // 교재 사례㉰ 가중평균 @2,288
+    await expect(page.getByText("2,288원").first()).toBeVisible();
 
     // breakdown-row-1, 2도 노출
     await expect(
