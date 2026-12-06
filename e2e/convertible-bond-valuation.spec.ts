@@ -170,6 +170,14 @@ test.describe("전환사채 등의 평가 §58의2", () => {
     await nextSteps(page, 3);
     await calcAndWaitResult(page);
     await expect(page.getByText("400,000,000").first()).toBeVisible({ timeout: 30_000 });
+
+    // 재산 평가 내역 펼침 → 큰 가액 비교 근거(1호가목 vs 2호다목) 노출 — method가 standard_price여도 전환사채등은 표시
+    await page.getByRole("button", { name: /재산 평가 내역/ }).click();
+    const basis = page.getByTestId("valuation-breakdown");
+    await expect(basis).toBeVisible();
+    await expect(basis.getByText("신주인수권증권 평가액 (1호가목)")).toBeVisible();
+    await expect(basis.getByText("79,211,756")).toBeVisible();
+    await expect(basis.getByText("신주인수권증권 평가액 (2호다목, 큰 가액)")).toBeVisible();
   });
 
   test("CB-5 신주인수권부사채 전환가능 → 1,278,624,603", async ({ page }) => {
