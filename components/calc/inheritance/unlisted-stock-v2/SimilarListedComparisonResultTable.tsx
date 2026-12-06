@@ -3,7 +3,7 @@
 /**
  * SimilarListedComparisonResultTable — 유사상장법인 주가 비교평가액 계산 표 (별지 제4호 서식 3·4번 재현)
  *
- * 법인별: 2개월간 종가평균액 · 1주당 경상이익 · 1주당 순자산 · 비교평가비율 · 비교평가액(종가평균 × 비율)
+ * 법인별: 2개월간 종가평균액 · 1주당 경상이익 · 1주당 순자산가액 · 비교평가비율 · 비교평가액(종가평균 × 비율)
  * 하단: 합계 · 평균(원 미만 절사) · 최소 평가액(순자산가치 × 80%) · 비교평가액(큰 금액) · 최대주주 할증평가액
  */
 
@@ -31,7 +31,7 @@ export function SimilarListedComparisonResultTable({
               <th className="px-2 py-1 text-left">법인명</th>
               <th className="px-2 py-1 text-right">2개월간 종가평균액</th>
               <th className="px-2 py-1 text-right">1주당 경상이익</th>
-              <th className="px-2 py-1 text-right">1주당 순자산</th>
+              <th className="px-2 py-1 text-right">1주당 순자산가액</th>
               <th className="px-2 py-1 text-right">비교평가비율</th>
               <th className="px-2 py-1 text-right">비교평가액</th>
             </tr>
@@ -60,7 +60,7 @@ export function SimilarListedComparisonResultTable({
       </div>
 
       <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-xs">
-        <dt>최소 평가액 (1주당 순자산가치 {fmt(result.netAssetValuePerShare)}원 × 80%)</dt>
+        <dt>최소 평가액 (보충적 평가의 1주당 순자산가치 {fmt(result.netAssetValuePerShare)}원 × 80%)</dt>
         <dd className={NUM} data-testid="similar-listed-minimum">{fmt(result.minimumValue)}</dd>
         <dt className="font-semibold">
           유사상장법인 주가 비교평가액 (평균값과 최소 평가액 중 큰 금액

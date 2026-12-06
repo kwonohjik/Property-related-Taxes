@@ -104,6 +104,9 @@ describe("결과 표 — 교재 숫자", () => {
     expect(screen.getByTestId("similar-listed-sum").textContent).toBe("52,609");
     expect(screen.getByTestId("similar-listed-average").textContent).toBe("13,152");
     expect(screen.getByTestId("similar-listed-minimum").textContent).toBe("23,065");
+    // 머리글은 입력 칸과 같은 「1주당 순자산가액」, 최소 평가액 기준은 보충적 평가의 순자산가치임을 밝힌다
+    expect(screen.getAllByRole("columnheader").map((h) => h.textContent)).toContain("1주당 순자산가액");
+    expect(screen.getByText(/최소 평가액 \(보충적 평가의 1주당 순자산가치 28,832원/)).toBeTruthy();
     expect(screen.getByTestId("similar-listed-comparison-value").textContent).toBe("23,065");
     expect(screen.getByTestId("similar-listed-premium").textContent).toBe("27,678");
     expect(screen.getByText(/최소 평가액 적용/)).toBeTruthy();
