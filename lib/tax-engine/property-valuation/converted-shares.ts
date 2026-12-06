@@ -32,7 +32,7 @@
  */
 
 import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
-import { isPaidCapitalChange } from "./section-56-paid-in-era";
+import { isConvertedCapitalChange } from "./section-56-paid-in-era";
 import type { UnlistedCapitalChange } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 
 /** 증자(paid_in·free_issue) +sharesIssued / 감자(capital_reduction·free_reduction) −sharesIssued */
@@ -123,6 +123,8 @@ export interface CalcConvertedSharesArgs {
    * 쓰고 환산 비율은 곱하지 않는다 — 종전 §56② 단서는 무상증자·무상감자만 환산했다.
    */
   convertPaidChanges?: boolean;
+  /** 무상감자도 환산하는지 (기본 true). false(평가기준일 2000.1.1. 전)면 잔고 계산에만 쓴다 — 종전 §56② 단서는 무상주 발행만 환산. */
+  convertFreeReductions?: boolean;
 }
 
 export interface CalcConvertedSharesResult {
@@ -141,7 +143,7 @@ export interface CalcConvertedSharesResult {
  *   → [180,000, 180,000, 180,000] (telescoping 균등)
  */
 export function calcConvertedShares(args: CalcConvertedSharesArgs): CalcConvertedSharesResult {
-  const { totalShares, fiscalYearEndDates, evaluationDate, capitalChanges, convertPaidChanges = true } = args;
+  const { totalShares, fiscalYearEndDates, evaluationDate, capitalChanges } = args;
   const warnings: string[] = [];
 
   // STEP 1: 윈도우 필터 (§56③ 단서 — 평가기준일이 속하는 사업연도 이전 3년 이내)
@@ -171,7 +173,7 @@ export function calcConvertedShares(args: CalcConvertedSharesArgs): CalcConverte
   let countBefore = totalShares - W.reduce((s, c) => s + signedDelta(c), 0); // 첫 변동 직전 잔고
   for (const ch of W) {
     const countAfter = countBefore + signedDelta(ch);
-    if (convertPaidChanges || !isPaidCapitalChange(ch)) {
+    if (isConvertedCapitalChange(ch, args)) {
       steps.push({ changeDate: ch.changeDate, countBefore, countAfter });
     }
     countBefore = countAfter;

@@ -28,7 +28,7 @@ import { format } from "@/lib/tax-engine/utc-date";
 import { VALUATION } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import { signedDelta } from "./converted-shares";
 import { applyConversionSteps } from "./converted-shares";
-import { isPaidCapitalChange } from "./section-56-paid-in-era";
+import { isConvertedCapitalChange } from "./section-56-paid-in-era";
 import type { ConversionStep } from "./converted-shares";
 import type { DatedCapitalChange } from "./converted-shares";
 import type { MergerNetIncomeContext } from "@/lib/tax-engine/types/merger-net-income.types";
@@ -44,6 +44,8 @@ export interface MergerShareConversionArgs {
   evaluationDate: Date;
   /** 유상증자·유상감자도 환산하는지 (기본 true) — false면 직전 잔고 계산에만 쓴다(calcConvertedShares와 같은 규칙) */
   convertPaidChanges?: boolean;
+  /** 무상감자도 환산하는지 (기본 true) — false면 직전 잔고 계산에만 쓴다(calcConvertedShares와 같은 규칙) */
+  convertFreeReductions?: boolean;
 }
 
 export interface MergerShareConversionResult {
@@ -55,7 +57,7 @@ export interface MergerShareConversionResult {
 }
 
 export function convertMergerAcquirerShares(args: MergerShareConversionArgs): MergerShareConversionResult {
-  const { ctx, hasOverlap, windowChanges, totalShares, evaluationDate, convertPaidChanges = true } = args;
+  const { ctx, hasOverlap, windowChanges, totalShares, evaluationDate } = args;
   const reg = ctx.mergerRegistrationDate;
   const acq = ctx.acquirer;
   const warnings: string[] = [];
@@ -84,7 +86,7 @@ export function convertMergerAcquirerShares(args: MergerShareConversionArgs): Me
   let appliedChangeCount = 0;
   changes.forEach((c, p) => {
     if (!idx.some((i) => acq[i].endDate < c.changeDate)) return; // 겹치지 않는 연도에 영향 없음
-    if (!convertPaidChanges && isPaidCapitalChange(c)) return; // 2011.7.25. 전 — 유상 변동은 환산하지 않음
+    if (!isConvertedCapitalChange(c, args)) return; // 2011.7.25. 전 유상·2000.1.1. 전 무상감자는 환산하지 않음
     appliedChangeCount++;
     // 직전 연도말 k (종료일 < 변동일 중 가장 늦은 연도)
     const k = [0, 1, 2]
