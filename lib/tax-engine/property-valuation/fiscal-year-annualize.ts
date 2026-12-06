@@ -46,7 +46,7 @@ export function fiscalYearMonths(startDate?: Date, endDate?: Date): number {
 /**
  * §17의3② 1주당 순손익액 1년 환산.
  * 사업연도 개월수 < 12 → perShare × 12 / 개월수. 12개월 이상·불명 → 무변환.
- * 음수(결손)도 동일 환산 (이후 §56① 가중평균 단계에서 음수→0 가드).
+ * 음수(결손)도 동일 환산 (이후 §56① 가중평균 단계에서 음수→0 가드). 끝수는 0 쪽으로 버린다(사. 1주당과 같은 규칙).
  */
 export function annualizePerShareNetIncome(
   perShare: number,
@@ -55,7 +55,9 @@ export function annualizePerShareNetIncome(
 ): number {
   const months = fiscalYearMonths(startDate, endDate);
   if (months >= 12 || months <= 0) return perShare;
-  return safeMultiplyThenDivide(perShare, 12, months);
+  return perShare < 0
+    ? 0 - safeMultiplyThenDivide(-perShare, 12, months) // 0 − x: −0 방지
+    : safeMultiplyThenDivide(perShare, 12, months);
 }
 
 /**

@@ -17,6 +17,7 @@ import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { applyRate } from "./tax-utils";
 import { decimalizeRatio } from "./tax-utils";
 import { safeMultiplyThenDivide } from "./tax-utils";
+import { truncateTowardZero } from "./tax-utils";
 import {
   calcWeightedAvg3y,
   calcPerShareNetIncomeValue as calcPerShareNetIncomeValueV2,
@@ -219,7 +220,7 @@ export function calcUnlistedStockPerShareValue(
   // 1주당 순손익가치 — 시행령 §54①·§56① (KoreanLaw 검증 mst=283637)
   //
   // has3y 경로 (netIncomeY1~Y3 중 하나라도 입력): §56① 3단계 절사
-  //   사. floor(회사순손익_i / 주식수)    ← 연도별 1주당 절사
+  //   사. trunc(회사순손익_i / 주식수)    ← 연도별 1주당 절사(결손도 0 쪽 끝수 버림)
   //   아. floor((사1×3 + 사2×2 + 사3×1) / 6)  ← calcWeightedAvg3y (음수 → 0)
   //   차. floor(아 / 환원율)             ← calcPerShareNetIncomeValueV2
   //
@@ -232,11 +233,11 @@ export function calcUnlistedStockPerShareValue(
 
   let perShareIncomeValue: number;
   if (has3y && data.totalShares > 0) {
-    // §56① 3단계: 사. 연도별 1주당 절사 → 아. 가중평균 → 차. ÷환원율
+    // §56① 3단계: 사. 연도별 1주당 절사(결손도 0 쪽 끝수 버림) → 아. 가중평균 → 차. ÷환원율
     const ps: [number, number, number] = [
-      Math.floor((data.netIncomeY1 ?? 0) / data.totalShares),
-      Math.floor((data.netIncomeY2 ?? 0) / data.totalShares),
-      Math.floor((data.netIncomeY3 ?? 0) / data.totalShares),
+      truncateTowardZero((data.netIncomeY1 ?? 0) / data.totalShares),
+      truncateTowardZero((data.netIncomeY2 ?? 0) / data.totalShares),
+      truncateTowardZero((data.netIncomeY3 ?? 0) / data.totalShares),
     ];
     const weighted = calcWeightedAvg3y(ps);       // 아. (floor·음수 0)
     perShareIncomeValue = calcPerShareNetIncomeValueV2(weighted, capRate); // 차.

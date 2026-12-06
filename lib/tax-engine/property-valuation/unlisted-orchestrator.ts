@@ -62,6 +62,7 @@ import {
 import { applyPreIpoListing } from "./pre-ipo-listing-section-63-2";
 import type { PreIpoListingResult } from "./pre-ipo-listing-section-63-2";
 import { safeMultiply } from "@/lib/tax-engine/tax-utils";
+import { truncateTowardZero } from "@/lib/tax-engine/tax-utils";
 import { toDate, toOptionalDate } from "@/lib/api/date-coerce";
 import { SECTION_53_8_2_FAIL_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 import { hasSection54_4Proviso } from "./section-54-4-proviso-era";
@@ -160,11 +161,11 @@ export function evaluateUnlistedStockV2(
     `상증규 §17의3⑤ 환산주식수 — 평가기간(3년) 내 자본변동 ${conversionResult.windowChangeCount}건 반영`,
   );
 
-  // STEP 5: 사.1주당 순손익액
+  // STEP 5: 사.1주당 순손익액 — 원 미만 끝수 버림(결손도 0 쪽: △106.24 → △106, 교재 종합평가사례)
   const perShareNetIncomes: [number, number, number] = [
-    convertedShares[0] > 0 ? Math.floor(finalNetIncomes[0] / convertedShares[0]) : 0,
-    convertedShares[1] > 0 ? Math.floor(finalNetIncomes[1] / convertedShares[1]) : 0,
-    convertedShares[2] > 0 ? Math.floor(finalNetIncomes[2] / convertedShares[2]) : 0,
+    convertedShares[0] > 0 ? truncateTowardZero(finalNetIncomes[0] / convertedShares[0]) : 0,
+    convertedShares[1] > 0 ? truncateTowardZero(finalNetIncomes[1] / convertedShares[1]) : 0,
+    convertedShares[2] > 0 ? truncateTowardZero(finalNetIncomes[2] / convertedShares[2]) : 0,
   ];
 
   // §17의3② 1년 미만 사업연도 연환산 (1주당 산출 후·가중평균 직전, §56④→⑤→환산주식수→1주당→§17의3②→§56①)
