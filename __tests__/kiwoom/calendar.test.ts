@@ -90,17 +90,18 @@ describe("KRX calendar — anchor", () => {
   });
 
   // F-01 §63①1가목 전후 2개월 슬롯
-  it("F-01 §63①1가목 전후 2개월 — 2024-06-15 → [2024-04-15 ~ 2024-08-15]", () => {
+  // 교재 방식(2026-12-06 사용자 결정): 시작 = D − 2개월 + 1일, 종료 = D + 2개월 − 1일
+  it("F-01 §63①1가목 전후 2개월 — 2024-06-15 → [2024-04-16 ~ 2024-08-14]", () => {
     const slots = buildTwoMonthSurroundingSlots("2024-06-15");
-    expect(slots[0]).toBe("2024-04-15");
-    expect(slots[slots.length - 1]).toBe("2024-08-15");
-    // 4월(30) + 5월(31) + 6월(30) + 7월(31) + 8월(15) = 123일
-    expect(slots.length).toBe(123);
+    expect(slots[0]).toBe("2024-04-16");
+    expect(slots[slots.length - 1]).toBe("2024-08-14");
+    // 4월(15) + 5월(31) + 6월(30) + 7월(31) + 8월(14) = 121일
+    expect(slots.length).toBe(121);
   });
 
-  it("F-01 윤년 경계 — 2024-02-29 → [2023-12-29 ~ 2024-04-29]", () => {
+  it("F-01 윤년 경계 — 2024-02-29 → [2023-12-30 ~ 2024-04-28]", () => {
     const slots = buildTwoMonthSurroundingSlots("2024-02-29");
-    expect(slots[0]).toBe("2023-12-29");
-    expect(slots[slots.length - 1]).toBe("2024-04-29");
+    expect(slots[0]).toBe("2023-12-30");
+    expect(slots[slots.length - 1]).toBe("2024-04-28");
   });
 });
