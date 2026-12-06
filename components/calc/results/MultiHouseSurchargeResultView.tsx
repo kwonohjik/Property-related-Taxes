@@ -24,12 +24,16 @@ import { DisclaimerBanner, JUDGMENT_DISCLAIMER } from "@/components/calc/shared/
 import { OneHouseContestedIssuesCard } from "./OneHouseContestedIssuesCard";
 import { OneHousePendingCard, OneHouseUndeterminedCard, type PendingItem } from "./OneHouseJudgmentFollowUpCards";
 import { rowConclusionLabel } from "./surcharge/surcharge-labels";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { NBL } from "@/lib/tax-engine/legal-codes/transfer-nbl";
 
 const SCOPE_REASON_TEXT: Record<SurchargeJudgmentScopeReason, string> = {
   before_2018_04_01: "2018년 4월 1일 전 양도는 다주택 중과(소득세법 §104⑦) 시행 전이라 판정하지 않습니다.",
   rules_not_loaded: "주택 수 산정 규칙을 불러오지 못해 판정하지 않았습니다. 잠시 뒤 다시 판정해 주세요.",
   non_housing_sale: "양도 대상이 조합원입주권·분양권입니다 — 다주택 중과는 주택을 양도할 때 적용하므로 중과 대상이 아닙니다.",
   no_house_roster: "보유 주택 정보가 없어 판정하지 않았습니다.",
+  // MHS2612-MS-01
+  demolished_before_balance: `매매특약에 따라 잔금청산 전에 주택을 멸실했고 매매계약이 2022.12.20. 이후라, 잔금청산일 현재 나대지를 양도한 것으로 봅니다(기획재정부 재산세제과-1543) — 주택을 양도할 때 적용하는 다주택 중과(${MULTI_HOUSE.SURCHARGE_RATE})는 판정하지 않습니다. 토지로서 비사업용 토지(${NBL.MAIN})인지는 이 화면이 판정하지 않으니 확인이 필요합니다.`,
 };
 
 type Props = {

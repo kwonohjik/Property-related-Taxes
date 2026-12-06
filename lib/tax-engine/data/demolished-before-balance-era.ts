@@ -18,3 +18,24 @@ export function isBalanceDateStatusContract(contractDate: Date): boolean {
 /** 판정 결과의 「적용되지 않은 특례」·「확인 필요」 id — 결과 화면(클라이언트)도 읽는다. */
 export const DEMOLISHED_BEFORE_BALANCE_UNMET_ID = "154-1-demolished-before-balance";
 export const DEMOLISHED_BEFORE_BALANCE_UNVERIFIED_ID = "154-1-demolished-before-balance-unverified";
+
+/**
+ * MHS2612-MS-01 — 잔금청산일 현재 나대지 양도인가(주택 양도 + 2022-12-20 이후 계약).
+ * 비과세(`one-house/demolished-before-balance.ts`) · 중과 판정 payload · ⑤ 시뮬레이션이 같은 술어를 읽는다.
+ */
+export function isDemolishedLandSale(input: {
+  propertyType: string;
+  demolishedBeforeBalance?: { contractDate: Date };
+}): boolean {
+  return (
+    input.propertyType === "housing" &&
+    !!input.demolishedBeforeBalance &&
+    isBalanceDateStatusContract(input.demolishedBeforeBalance.contractDate)
+  );
+}
+
+/** 주택 양도로 본 예외 결정례 — 1주택 판정(undetermined)과 중과 판정(notice)이 같은 문장을 쓴다. */
+export const DEMOLISHED_HOUSE_SALE_DECISIONS =
+  "대법원 1994.9.13. 선고 94누125 판결(구법: 계약 당시 비과세 요건을 갖추고 매수자의 필요로 철거했으면 비과세), " +
+  "조세심판원 조심2024중1920(2024.6.11.: 중도금까지 대금의 92.7%를 받은 뒤 멸실해 주택 양도로 봄), " +
+  "조심2025서3871(2026.3.11.: 계약금 20%만 받은 상태에서 멸실하고 재작성한 계약서의 목적물이 토지여서 과세).";

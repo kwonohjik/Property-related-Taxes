@@ -13,12 +13,23 @@ import { CurrencyInput, formatKRW } from "@/components/calc/inputs/CurrencyInput
 import { SurchargeSimulationCard } from "@/components/calc/results/surcharge/SurchargeSimulationCard";
 import { parseAmount } from "@/lib/calc/number-parse";
 import {
+  SIMULATION_DEMOLISHED_TEXT,
+  SIMULATION_NON_RESIDENT_TEXT,
   SIMULATION_NOT_PURCHASE_HOUSING_TEXT,
   surchargeSimulationUnsupportedReason,
   type SurchargeSimulationInputForm,
 } from "@/lib/calc/surcharge-simulation-input";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+
+import type { SurchargeSimulation } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-simulation";
+
+/** MHS2612-MS-17 — 서버 unsupported 사유별 문구(화면 술어와 같은 상수) */
+const SERVER_UNSUPPORTED_TEXT: Record<Extract<SurchargeSimulation, { status: "unsupported" }>["reason"], string> = {
+  not_purchase_housing: SIMULATION_NOT_PURCHASE_HOUSING_TEXT,
+  non_resident: SIMULATION_NON_RESIDENT_TEXT,
+  demolished_before_balance: SIMULATION_DEMOLISHED_TEXT,
+};
 
 type Props = {
   form: OneHouseJudgmentFormData;
@@ -107,7 +118,7 @@ export function StepSimulation({ form, result, input, onInputChange, onSimulate,
       {simulation?.status === "unsupported" && (
         <ToneCard tone="amber" title="세부담 시뮬레이션">
           <p className="text-sm leading-relaxed" data-testid="surcharge-simulation-server-unsupported">
-            {SIMULATION_NOT_PURCHASE_HOUSING_TEXT}
+            {SERVER_UNSUPPORTED_TEXT[simulation.reason]}
           </p>
         </ToneCard>
       )}

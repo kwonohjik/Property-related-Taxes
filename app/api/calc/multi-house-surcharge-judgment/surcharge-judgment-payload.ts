@@ -11,6 +11,9 @@ import { format } from "@/lib/tax-engine/utc-date";
 import { isRegulatedByBjdCode, type RegulatedAreaJudgment } from "@/lib/tax-engine/data/regulated-areas";
 import { resolveSurchargeAddonRate, MULTI_HOUSE_SURCHARGE_START_DATE } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 import { isMultiHouseLthdExclusionEra } from "@/lib/tax-engine/data/lthd-multi-house-exclusion-era";
+import { DEMOLISHED_HOUSE_SALE_DECISIONS, isDemolishedLandSale } from "@/lib/tax-engine/data/demolished-before-balance-era";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { CRISIS_ACQ_EXCLUSION_WINDOW } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import {
   classifyRegionCriteriaDetail,
   presaleRightCountReason,
@@ -49,8 +52,15 @@ import type { SurchargeSimulation } from "./surcharge-simulation";
  * - `non_housing_sale` — 양도 대상이 조합원입주권·분양권이다. §104⑦은 「주택」을 양도하는 경우라 중과가 없다
  *   (자산 게이트 `SURCHARGE_SUBJECT_PROPERTY_TYPES`). 조합원입주권 양도면 보유 주택별 표(`rows` — 모두 간이 판정)는 싣는다(V-5).
  * - `no_house_roster` — 본문에 명부(`houses`)가 없다. 판정 메뉴 본문은 양도 주택 행을 늘 싣는다(`buildMultiHouseSurchargeApiBody`).
+ * - `demolished_before_balance` — 매매특약에 따라 잔금청산 전에 멸실하고 계약이 2022.12.20. 이후라 잔금청산일 현재 나대지를 양도한 것으로 본다
+ *   (기획재정부 재산세제과-1543). §104⑦은 주택 양도라 판정하지 않는다(MHS2612-MS-01).
  */
-export type SurchargeJudgmentScopeReason = "before_2018_04_01" | "rules_not_loaded" | "non_housing_sale" | "no_house_roster";
+export type SurchargeJudgmentScopeReason =
+  | "before_2018_04_01"
+  | "rules_not_loaded"
+  | "non_housing_sale"
+  | "no_house_roster"
+  | "demolished_before_balance";
 
 /** 표 ①~⑤의 주택 행 — 행 판정(⑤)에 셀 사실을 붙인다(§4.4). */
 export interface SurchargeHouseRow extends SurchargeRowJudgment {
@@ -120,6 +130,22 @@ const FUTURE_TRANSFER_NOTICE =
   "양도일이 오늘보다 뒤입니다 — 조정대상지역 지정·해제와 한시 유예는 오늘까지 고시된 내용으로 판정했습니다";
 
 const ymd = (d: Date) => format(d, "yyyy-MM-dd");
+
+/**
+ * MHS2612-MS-01 — 멸실을 지운 같은 입력(주택 양도로 본 반사실)이 중과 결론을 가를 때 싣는 확인 필요 고지.
+ * 세율 가산과 장특 배제 두 축을 따로 적는다 — 위기 취득 특례(2009.3.16.~2012.12.31. 취득)는 세율 가산이 빠지고 장특 배제만 남는다.
+ */
+function demolishedLandSaleNotice(r: SurchargeRateImpact): string {
+  const axes = [r.isRateSurchargeApplied ? "중과세율 가산" : null, r.lthdExcluded ? "장기보유특별공제 배제" : null].filter(Boolean).join(" · ");
+  return (
+    "확인 필요: 잔금청산 전 멸실 특약 양도를 토지 양도로 보아 다주택 중과를 판정하지 않았습니다. " +
+    `다만 사실관계에 따라 주택 양도로 본 결정이 있습니다 — ${DEMOLISHED_HOUSE_SALE_DECISIONS} ` +
+    `주택 양도로 보면 ${r.surchargeType === "multi_house_2" ? "2주택" : "3주택 이상"} 중과 대상(${MULTI_HOUSE.SURCHARGE_RATE})으로 ${axes}입니다.` +
+    (r.rateSurchargeStatutoryExcluded
+      ? ` 취득일이 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}~${CRISIS_ACQ_EXCLUSION_WINDOW.end}라 세율 가산은 없습니다.`
+      : "")
+  );
+}
 
 function rateImpactOf(
   headline: MultiHouseSurchargeResult,
@@ -230,6 +256,20 @@ export function buildSurchargeJudgmentPayload(
     return { ...unsupported("non_housing_sale"), ...rightSaleTable(engineInput, parsedRates, sellingRightValue) };
   }
   if (!parsedRates.houseCountExclusionRules) return unsupported("rules_not_loaded");
+
+  // MHS2612-MS-01 — 잔금청산일 현재 나대지 양도는 §104⑦ 주택 양도가 아니다. 주택으로 본 반사실이 결론을 가를 때만(세율 가산·장특 배제) 확인 필요를 싣는다.
+  //   반사실은 멸실 키를 지운 같은 입력이라 이 분기에 다시 들어오지 않는다(재귀 1회).
+  if (isDemolishedLandSale(engineInput)) {
+    const asHouse = buildSurchargeJudgmentPayload(
+      { ...engineInput, demolishedBeforeBalance: undefined },
+      parsedRates,
+      judgmentBaseDate,
+      exemption,
+      sellingRightValue,
+    ).rateImpact;
+    const houseView = asHouse && asHouse.surchargeType !== "none" && (asHouse.isRateSurchargeApplied || asHouse.lthdExcluded) ? asHouse : null;
+    return { ...unsupported("demolished_before_balance"), notices: [...base.notices, ...(houseView ? [demolishedLandSaleNotice(houseView)] : [])] };
+  }
 
   // 계산기와 같은 인자(`transfer-tax-precalc.ts` `runSurchargeAndLandSteps`)
   const exclusionByReduction = resolveSurchargeExclusionByReduction(engineInput.reductions, {

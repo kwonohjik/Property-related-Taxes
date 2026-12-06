@@ -10,6 +10,7 @@
  * 연간 기본공제는 이 양도에 처음 쓰는 것으로 본다(판정 본문 `annualBasicDeductionUsed: 0`).
  */
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { isDemolishedLandSale } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer-result.types";
@@ -47,7 +48,7 @@ export type SurchargeSimulation =
       /** A − B (총 납부세액) */
       difference: number;
     }
-  | { status: "unsupported"; reason: "not_purchase_housing" };
+  | { status: "unsupported"; reason: "not_purchase_housing" | "non_resident" | "demolished_before_balance" };
 
 function sideOf(r: TransferTaxResult): SurchargeSimulationSide {
   return {
@@ -74,6 +75,10 @@ export function runSurchargeSimulation(
   if (engineInput.propertyType !== "housing" || (engineInput.acquisitionCause ?? "purchase") !== "purchase") {
     return { status: "unsupported", reason: "not_purchase_housing" };
   }
+  // MHS2612-MS-17 — 판정 메뉴 전용 사실. 계산기 엔진은 두 사실을 읽지 않아 거주자 1세대1주택 비과세·장특 표2로 계산하므로 세액이 과소다.
+  //   사유 순서는 화면 술어(`surchargeSimulationUnsupportedReason`)와 같다: 주택 아님 → 상속·증여 → 비거주자 → 멸실.
+  if (engineInput.transferorNonResidentAtTransfer === true) return { status: "unsupported", reason: "non_resident" };
+  if (isDemolishedLandSale(engineInput)) return { status: "unsupported", reason: "demolished_before_balance" };
   const input: TransferTaxInput = {
     ...engineInput,
     acquisitionPrice: sim.acquisitionPrice,
