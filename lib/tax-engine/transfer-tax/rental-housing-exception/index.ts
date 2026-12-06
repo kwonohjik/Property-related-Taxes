@@ -127,8 +127,8 @@ export function calculateRentalHousingException(
   /**
    * 다주택 중과 대상(유예 아님 · 2018.4.1. 이후 양도)이라 장기보유특별공제를 배제한다 — 소득세법 §95② 괄호
    * 「제104조제7항 각 호에 따른 자산은 제외」. 일반 경로 L-1(`transfer-tax-lthd.ts`)과 같은 조건을 호출부가 정한다.
-   * 직전거주주택보유주택(B)의 과세 기간분에 중과가 붙는 경우(사용자 결정 2026-11-04 D-2,
-   * `docs/00-pm/rental-155-20-review-fixes.plan.md`)가 대상이다 — 표1·표2 공제를 모두 0으로 본다.
+   * 시나리오 무관(MHS2612-MS-18) — 직전거주주택보유주택(B)의 과세 기간분(사용자 결정 2026-11-04 D-2,
+   * `docs/00-pm/rental-155-20-review-fixes.plan.md`)과 2021.2.17. 전 양도의 A가 대상이다 — 표1·표2 공제를 모두 0으로 본다.
    */
   lthdExcludedBySurcharge = false,
 ): RentalHousingExceptionResult {

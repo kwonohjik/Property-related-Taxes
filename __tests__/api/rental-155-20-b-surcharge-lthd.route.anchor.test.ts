@@ -26,6 +26,8 @@ import { callMultiTransferTaxAPI } from "@/lib/calc/multi-transfer-tax-api";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
 import type { MultiTransferFormData } from "@/lib/stores/multi-transfer-tax-store";
+import { rentalAForm } from "../_helpers/rental-a-lthd-forms";
+import { rentalRoster } from "../_helpers/rental-a-lthd-forms";
 
 type Form = ReturnType<typeof createDefaultTransferFormData>;
 type Obj = Record<string, unknown>;
@@ -97,5 +99,29 @@ describe("§155⑳ B × 다주택 중과 — 장특 배제 단건 = 다건", () 
     const s = await single(form("1"));
     expect(s).toEqual({ totalTax: 216_673_182, lthd: 303_300_000 });
     expect(await multi(form("1"))).toBe(216_673_182);
+  });
+});
+
+// 주의: A1의 3주택 중과는 명부 두 행에 2호 등록 사실이 없어 「모름 = 불성립」으로 3주택 중과가 된 시료다 — 같은 입력에 등록 사실(등록·사업자등록일 등)을 더하면 영 §167의3①10호로 중과 배제(77,935,000 · 장특 400,000,000, 실측)로 갈린다. 카드 사실의 중과 주택 집합 반영은 MS-12·MS-19 축(P-05-b)에서 다시 잰다 — 그때 값이 뒤집혀도 이 게이트(장특 = isSurchargeCase)의 회귀가 아니다.
+// MHS2612-MS-18 — ⑳ A도 중과 대상이면 장특 배제(2021.2.17. 전 양도). 단건 route(④⑫⑭ 경유) · 다건 route 짝.
+describe("MHS2612-MS-18 ⑳ A × 다주택 중과 — 장특 배제 단건 = 다건", () => {
+  const roster = () => [rentalRoster("h1"), rentalRoster("h2")];
+  const a1 = () => rentalAForm({ transferDate: "2020-08-03", acquisitionDate: "2015-01-01", count: 3, units: 2, houses: roster() });
+  const a3 = () => rentalAForm({ transferDate: "2020-08-03", acquisitionDate: "2010-06-01", count: 3, units: 2, houses: roster() });
+
+  it("A1 2020-08-03 · 3주택 중과 → 장특 0 · 234,410,000 (수정 전 장특 400,000,000 · 130,185,000) — 단건 = 다건", async () => {
+    expect(await single(a1())).toEqual({ totalTax: 234_410_000, lthd: 0 });
+    expect(await multi(a1())).toBe(234_410_000);
+  });
+
+  it("A3 2020-08-03 · 위기 취득(세율 기본) → 장특 0 · 146,960,000 (수정 전 장특 800,000,000 · 14,718,000)", async () => {
+    expect(await single(a3())).toEqual({ totalTax: 146_960_000, lthd: 0 });
+  });
+
+  it("A2 [짝] 2021-06-01(13호 배제 — 중과 없음) → 장특 그대로 · 단건 = 다건", async () => {
+    const f = () => rentalAForm({ transferDate: "2021-06-01", acquisitionDate: "2015-01-01", count: 3, units: 2, houses: roster() });
+    const s = await single(f());
+    expect(s.lthd).toBe(400_000_000);
+    expect(await multi(f())).toBe(s.totalTax);
   });
 });

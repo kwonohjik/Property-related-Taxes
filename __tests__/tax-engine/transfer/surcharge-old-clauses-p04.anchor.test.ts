@@ -1,0 +1,113 @@
+/**
+ * anchor — P-04-a 구 §167의10①5호 요양급여 게이트(MHS2612-MS-10) · `resolveDeemedSurchargeExclusion` 반환형 `{ reason, notices }`.
+ * route 관측은 `__tests__/calc/surcharge-old-clauses-p04-route.anchor.test.ts`.
+ *
+ * 구 5호(2023.2.28. 전)는 「60세 이상의 직계존속(어느 한 사람이 60세 미만인 경우 포함)」만 정하고 요양급여 갈래가 없다 —
+ * 상류 의제는 §155④ 경로(요양급여 갈래 인정)로 서므로 중과 층에서 `"156_2_8"`(60세 이상만)로 다시 거른다.
+ */
+import { describe, it, expect } from "vitest";
+import { resolveDeemedSurchargeExclusion } from "@/lib/tax-engine/multi-house-surcharge-deemed-exclusion";
+import { determineSurchargeExclusion } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
+import {
+  MULTI_HOUSE,
+  TRANSFER,
+} from "@/lib/tax-engine/legal-codes";
+import type {
+  DeemedOneHouseBasis,
+  HouseInfo,
+  MultiHouseSurchargeInput,
+} from "@/lib/tax-engine/types/multi-house-surcharge.types";
+import type { ParentalCareParentAge } from "@/lib/tax-engine/types/transfer.types";
+
+const D = (s: string) => new Date(s);
+const house = (id: string, acq: string): HouseInfo => ({
+  id,
+  acquisitionDate: D(acq),
+  officialPrice: 500_000_000,
+  region: "capital",
+  isInherited: false,
+  isLongTermRental: false,
+  isApartment: true,
+  isOfficetel: false,
+  isUnsoldHousing: false,
+});
+const input = (
+  transferDate: string,
+  age: ParentalCareParentAge | undefined,
+  over: Partial<MultiHouseSurchargeInput> = {},
+): MultiHouseSurchargeInput => ({
+  houses: [house("selling", "2015-01-01"), house("parent", "2012-01-01")],
+  sellingHouseId: "selling",
+  transferDate: D(transferDate),
+  isOneHousehold: true,
+  presaleRights: [],
+  deemedOneHouseBy155: "parental_care_merge" as DeemedOneHouseBasis,
+  parentalCareMerge: { mergeDate: D("2019-06-01"), ...(age ? { parentAge: age } : {}) },
+  ...over,
+});
+const resolve = (i: MultiHouseSurchargeInput) => resolveDeemedSurchargeExclusion(i, 2, 0, false);
+const terminal = (i: MultiHouseSurchargeInput) => determineSurchargeExclusion(i, 2, null, null, new Set(), false, 0, []);
+
+describe("MHS2612-MS-10 resolveDeemedSurchargeExclusion — { reason, notices }", () => {
+  it("over_60 · 2021-06-01 — 구 5호 배제 · 설명 없음(양성 짝)", () => {
+    const r = resolve(input("2021-06-01", "over_60"));
+    expect(r.reason?.type).toBe("parental_care_merge");
+    expect(r.notices).toEqual([]);
+  });
+
+  it("care_benefit · 2021-06-01 — 배제 없음(reason undefined) · 설명 1건(조문 상수 보간 · 확인 필요 문구 없음)", () => {
+    const r = resolve(input("2021-06-01", "care_benefit"));
+    expect(r.reason).toBeUndefined();
+    expect(r.notices).toHaveLength(1);
+    expect(r.notices[0]).toContain(MULTI_HOUSE.PARENTAL_CARE_MERGE_2HOUSE_BASIS_OLD);
+    expect(r.notices[0]).toContain(TRANSFER.PARENTAL_CARE_MERGE_EXEMPT);
+    expect(r.notices[0]).toContain("「60세 이상」 갈래를 고르세요");
+    expect(r.notices[0]).not.toContain("확인 필요");
+  });
+
+  it("none · 2021-06-01 — 게이트에는 닿지만 설명은 care_benefit일 때만(문구와 사실이 어긋나지 않게)", () => {
+    // 의제가 서지 않는 값이라 실제 경로에는 오지 않는다 — 직접 호출로 문구 조건만 고정한다.
+    const r = resolve(input("2021-06-01", "none"));
+    expect(r).toEqual({ reason: undefined, notices: [] });
+  });
+
+  it("2023-02-28 이후 — 15호 경로(§155 전체 인용)라 게이트에 닿지 않는다", () => {
+    const r = resolve(input("2023-03-01", "care_benefit"));
+    expect(r.reason?.type).toBe("parental_care_merge");
+    expect(r.notices).toEqual([]);
+  });
+
+  it("P-04-V2 10-9 §155① 중첩 의제(parental_care_merge_overlap) · 중과 주택 수 2 — 게이트가 같게 돈다", () => {
+    const o = (age: ParentalCareParentAge) => resolve(input("2021-06-01", age, { deemedOneHouseBy155: "parental_care_merge_overlap" }));
+    expect(o("care_benefit")).toMatchObject({ reason: undefined });
+    expect(o("care_benefit").notices).toHaveLength(1);
+    expect(o("over_60").reason?.type).toBe("parental_care_merge");
+  });
+
+  it("P-04-V2 구 8호(일시적 2주택)가 먼저 서면 그 배제가 남고 설명은 없다 — 구 호 선판정은 연령 게이트 앞", () => {
+    const r = resolve(
+      input("2021-06-01", "care_benefit", {
+        deemedOneHouseBy155: "parental_care_merge_overlap",
+        oldClause8TemporaryTwoHouse: true,
+      }),
+    );
+    expect(r.reason?.type).toBe("temporary_two_house");
+    expect(r.notices).toEqual([]);
+  });
+});
+
+describe("MHS2612-MS-10 종단 — 중과 배제 여부가 갈릴 때만 warnings", () => {
+  it("care_benefit · 2021-06-01 — 비배제 · warnings에 설명 1건", () => {
+    const t = terminal(input("2021-06-01", "care_benefit"));
+    expect(t.isExcluded).toBe(false);
+    expect(t.warnings).toHaveLength(1);
+    expect(t.warnings![0]).toContain(MULTI_HOUSE.PARENTAL_CARE_MERGE_2HOUSE_BASIS_OLD);
+  });
+
+  it("over_60 — 배제가 서므로 설명 없음 · 의제 없음 — warnings 키 자체가 없다", () => {
+    const t = terminal(input("2021-06-01", "over_60"));
+    expect(t.isExcluded).toBe(true);
+    expect(t.warnings).toBeUndefined();
+    expect(terminal(input("2021-06-01", "care_benefit", { deemedOneHouseBy155: undefined })).warnings).toBeUndefined();
+  });
+});

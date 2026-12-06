@@ -280,7 +280,7 @@ function matchMergeGateAndComposition(
   if (input.transferDate < mergeDate) return undefined;
   if (input.acquisitionDate > mergeDate) return undefined;
   // 동거봉양은 「60세 이상의 직계존속을 동거봉양하기 위하여」 — 연령 요건(결정 #9). 미선택(모름)·미해당은 불성립이다.
-  if (kind === "parental_care" && !skipParentAgeGate && parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4") !== "met") {
+  if (kind === "parental_care" && !skipParentAgeGate && parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate) !== "met") {
     return undefined;
   }
   const composition = resolveMergeComposition({
@@ -403,7 +403,7 @@ export function resolveMergeCompositionConfirmNotice(input: MergeDeemingReqInput
   const ageUnknown =
     gated.kind === "parental_care" &&
     !compositionSettledFail &&
-    parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4") === "unknown";
+    parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate) === "unknown";
   const notices = [compositionUnknown, ageUnknown ? PARENTAL_CARE_AGE_CONFIRM_NOTICE : undefined].filter(
     (n): n is string => n !== undefined,
   );
@@ -501,7 +501,7 @@ export function matchDoubleMergeApartFromWindow(
   if (input.isFirstTransferredInMerge !== true) return undefined;
   if (input.transferDate < order.secondDate || input.acquisitionDate > order.firstDate) return undefined;
   // 이중 합가에는 동거봉양 합가가 반드시 들어 있다 — 직계존속 연령 요건(결정 #9).
-  if (parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4") !== "met") return undefined;
+  if (parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate) !== "met") return undefined;
   const composition = resolveDoubleMergeComposition({
     householdHousingCount: input.householdHousingCount,
     houses: input.houses,

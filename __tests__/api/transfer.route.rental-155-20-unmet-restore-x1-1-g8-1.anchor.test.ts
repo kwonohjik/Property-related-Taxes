@@ -509,6 +509,19 @@ describe("C 카드 임대 호 → 중과 판정 명부 (결정 #20 C)", () => {
     expect(w).not.toContain("다주택 중과 판정");
   });
 
+  // MHS2612-MS-18 (P05-O1 (a)) — C-6과 같은 엔진 직접 갈래(조특법 선언 + 명부 없음)인데 ⑳ A가 **성립**하고 2021.2.17. 전 양도(A도 13호 배제 전 → 중과)다.
+  // 판정 보류 갈래는 ⑳ A의 장특 배제를 넓히지 않는다 — 장특 > 0 · 배제 step 없음(route는 400이라 엔진 직접).
+  it("C-6c 명부 없음 · 조특법 선언 · ⑳ A 성립 · 2020-08-03 양도 → 장기보유특별공제 적용 유지 · 배제 step 없음 (엔진 직접 · MHS2612-MS-18)", async () => {
+    const f = withRental(form([], { householdHousingCount: "3", transferDate: "2020-08-03", contractTotalPrice: "1,500,000,000" }));
+    Object.assign(f, { specialHouseExclusions: [C6_SPECIAL] });
+    const data = inputSchema.parse(await bodyOf(() => callTransferTaxAPI(f)));
+    const engineInput = buildTransferEngineInput(data, toDate(data.transferDate, "transferDate"), toDate(data.acquisitionDate, "acquisitionDate"), toOptionalDate(data.assetContractDate));
+    const r = calculateTransferTax(engineInput, loadFallbackTransferRates(toDate("2020-08-03", "transferDate")));
+    expect(r.surchargeType).toBe("multi_house_3plus");
+    expect(r.longTermHoldingDeduction).toBeGreaterThan(0);
+    expect(r.steps.some((st) => st.label === "장기보유특별공제 배제 — 다주택 중과")).toBe(false);
+  });
+
   it("C-6b 명부 없음 + 폼 전역 조특법 감면주택 선언 + ⑳ → route 400 (V-9 · 계산기 ⑧ 옛 선언 차단과 같은 결론)", async () => {
     const f = failRental(withRental(form([], { householdHousingCount: "2", contractTotalPrice: "1,500,000,000" })));
     Object.assign(f, { specialHouseExclusions: [C6_SPECIAL] });

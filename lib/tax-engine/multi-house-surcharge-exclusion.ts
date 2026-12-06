@@ -397,7 +397,7 @@ export function determineSurchargeExclusion(
   //   취득·§154① 요건이 빠져 비과세와 어긋났다(계획서 transfer-review-4-defects D9).
   // ② §154① 요건 모두 충족 — 미제공(?? true)은 충족 간주(직접 호출 하위호환).
   // 어느 호가 받는지(주택·권리 수 · 인용 특례 조문 · 양도일 연혁)는 `resolveDeemedSurchargeExclusion` (E-14b·c).
-  const deemedReason = resolveDeemedSurchargeExclusion(
+  const { reason: deemedReason, notices: deemedNotices } = resolveDeemedSurchargeExclusion(
     input,
     effectiveHouseCount,
     countedRightCount,
@@ -699,12 +699,14 @@ export function determineSurchargeExclusion(
     }
   }
 
+  // MHS2612-MS-10 — 중과 배제 여부가 갈릴 때만(앞선 배제가 서거나 12의2 유예로 결론이 같으면 내지 않는다).
+  const terminalWarnings = suspended ? warnings : [...(warnings ?? []), ...deemedNotices];
   return {
     isExcluded: false,
     exclusionReasons,
     isSuspended: suspended,
     ...(suspensionBasis ? { suspensionBasis } : {}),
     ...(suspensionDeadline ? { suspensionDeadline } : {}),
-    ...(warnings ? { warnings } : {}),
+    ...(terminalWarnings && terminalWarnings.length > 0 ? { warnings: terminalWarnings } : {}),
   };
 }

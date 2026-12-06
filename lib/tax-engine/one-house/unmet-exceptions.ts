@@ -35,7 +35,11 @@ import {
   UNAVOIDABLE_REASON_LABEL,
 } from "../transfer-tax-exemption-requirements";
 import { collectRental4hoUnmet, RENTAL_4HO_UNMET_ID } from "./rental-registration-4ho";
-import { PARENTAL_CARE_AGE_CONFIRM_NOTICE, PARENTAL_CARE_AGE_UNMET_REASON, parentalCareAgeVerdict } from "./parental-care-age";
+import {
+  PARENTAL_CARE_AGE_CONFIRM_NOTICE,
+  parentalCareAgeUnmetReason,
+  parentalCareAgeVerdict,
+} from "./parental-care-age";
 import { checkReturnToFarmFacts } from "./rural-return-to-farm-facts";
 import { declaredRowAlreadyExcluded } from "../declared-row-excluded";
 import { deadlineHoldingUnmetReason } from "./deadline-holding";
@@ -156,8 +160,9 @@ function collectMergeUnmet(
   // ── 동거봉양 직계존속 연령 요건 — `matchMergeGateAndComposition`·`matchDoubleMergeApartFromWindow`의 같은 leaf(결정 #9) ──
   //    미선택(모름)은 불성립 + 확인 필요, 「해당 없음」은 사실의 선언이라 확인 필요 없이 불성립 사유만 말한다.
   if (doubleOrder || axis!.kind === "parental_care") {
-    const ageVerdict = parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4");
-    if (ageVerdict === "unmet") reasons.push(PARENTAL_CARE_AGE_UNMET_REASON);
+    const ageVerdict = parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate);
+    // MHS2612-MS-11 — 2019.2.12. 전 양도의 care_benefit은 시행일 전 문구(사실과 다른 「요양급여 대상도 아니라고 선언」 문구 금지)
+    if (ageVerdict === "unmet") reasons.push(parentalCareAgeUnmetReason(input.parentalCareMerge?.parentAge));
     else if (ageVerdict === "unknown") reasons.push(`합가의 직계존속 연령 요건을 선택하지 않아 합가 특례를 적용하지 않았습니다 — 확인 필요: ${PARENTAL_CARE_AGE_CONFIRM_NOTICE}`);
   }
 

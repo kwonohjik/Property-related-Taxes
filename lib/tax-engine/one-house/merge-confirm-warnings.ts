@@ -61,7 +61,7 @@ export function threeHouseMergeRequirementsHold(input: MergeDeemingReqInput): bo
   const kind = order ? order.first : marriageDate ? "marriage" : "parental_care";
   // 동거봉양 합가가 들어 있으면(단일 동거봉양 · 이중 합가) 직계존속 연령 요건도 서야 한다(결정 #9 — 합가 의제의 모든 소비처와 같은 판정).
   const involvesParentalCare = order !== undefined || kind === "parental_care";
-  if (involvesParentalCare && parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4") !== "met") return false;
+  if (involvesParentalCare && parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate) !== "met") return false;
   const firstDate = order ? order.firstDate : (marriageDate ?? parentalDate)!;
   const lastDate = order ? order.secondDate : firstDate;
   if (input.transferDate < lastDate || input.acquisitionDate > firstDate) return false;

@@ -38,6 +38,7 @@ import {
   RENTAL_RESIDENCE_SURCHARGE_EXCLUSION_EFFECTIVE_DATE,
   HOUSE_RIGHT_3PLUS_DEEMED_EXCLUSION_EFFECTIVE_DATE,
   MULTI_HOUSE,
+  TRANSFER,
 } from "./legal-codes";
 // 합가 기한 연수(양도일 연혁) — 비과세 판정(`matchMergeWindow`)과 같은 leaf. 배제 detail 문구용.
 import { resolveMergeExemptionYears } from "./data/merge-exemption-era";
@@ -284,6 +285,8 @@ function twoHouseReason(
  *   1 이상이면 법 §104⑦2호·4호 세대(§167의11①13호·§167의4③7호)
  * @param marriageSubtractionApplied §167의3⑨ 차감으로 3→2가 된 경우는 §155⑤ 비해당(#2a) — 혼인 의제를 받지 않는다
  * @param countedRightList 산입된 권리 목록 — 구 §167의11①6·7호 「합침으로써」 판정(E-14f). 미제공은 빈 목록.
+ * @returns `reason` 배제 사유(없으면 `undefined`) · `notices` 판정이 갈린 바로 그 분기에서 만든 설명(MS-10) —
+ *   종단(`determineSurchargeExclusion`)이 중과 배제 여부가 갈릴 때만 `warnings`에 합친다.
  */
 export function resolveDeemedSurchargeExclusion(
   input: MultiHouseSurchargeInput,
@@ -291,23 +294,37 @@ export function resolveDeemedSurchargeExclusion(
   countedRightCount: number,
   marriageSubtractionApplied: boolean,
   countedRightList: readonly PresaleRight[] = [],
-): ExclusionReason | undefined {
+): { reason: ExclusionReason | undefined; notices: string[] } {
   const old = resolveOldClauseExclusion(input, effectiveHouseCount, countedRightCount, countedRightList);
-  if (old) return old;
+  if (old) return { reason: old, notices: [] };
   const deemed = input.deemedOneHouseBy155;
-  if (!deemed) return undefined;
+  if (!deemed) return { reason: undefined, notices: [] };
   if ((deemed === "marriage_merge" || deemed === "marriage_merge_overlap") && marriageSubtractionApplied) {
-    return undefined;
+    return { reason: undefined, notices: [] };
   }
   const countedRights = Math.max(countedRightCount, 0);
   const clause = resolveClause(deemed, input.transferDate, effectiveHouseCount, countedRights);
-  if (!clause) return undefined;
+  if (!clause) return { reason: undefined, notices: [] };
+
+  // MHS2612-MS-10 — 구 §167의10①5호(2023.2.28. 전 동거봉양 합가 2주택)는 60세 이상 직계존속만 정하고 요양급여 갈래가 없다.
+  //   상류 의제(`merge-deeming`)는 §155④ 경로(`"155_4"`)라 요양급여 갈래를 받아 서므로 여기서 구 5호 경로(`"156_2_8"` = 60세 이상만)로 다시 거른다.
+  if (
+    clause.kind === "two_house" &&
+    clause.oldRule &&
+    (deemed === "parental_care_merge" || deemed === "parental_care_merge_overlap") &&
+    parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "156_2_8", input.transferDate) !== "met"
+  ) {
+    return {
+      reason: undefined,
+      notices: input.parentalCareMerge?.parentAge === "care_benefit" ? [OLD_CLAUSE_5_CARE_BENEFIT_NOTICE] : [],
+    };
+  }
 
   // ② 요소 — 「같은 항의 요건을 모두 충족」. 구 5·6호(합가)만 이 요건이 없다. 미제공(?? true)은 충족 간주.
   const oldRule = clause.kind === "two_house" && clause.oldRule;
-  if (!oldRule && !(input.sellingHouseMeetsOneHouseRequirements ?? true)) return undefined;
+  if (!oldRule && !(input.sellingHouseMeetsOneHouseRequirements ?? true)) return { reason: undefined, notices: [] };
 
-  if (clause.kind === "two_house") return twoHouseReason(input, oldRule);
+  if (clause.kind === "two_house") return { reason: twoHouseReason(input, oldRule), notices: [] };
   const basis =
     clause.kind === "three_plus"
       ? MULTI_HOUSE.MERGE_3HOUSE_OVERLAP_BASIS
@@ -315,9 +332,16 @@ export function resolveDeemedSurchargeExclusion(
         ? MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_DEEMED_BASIS
         : MULTI_HOUSE.HOUSE_RIGHT_3PLUS_DEEMED_BASIS;
   // 합가 중첩(F-1)은 종전 문구를 그대로 둔다(3주택 13호 — 종전 anchor가 이 문장을 본다).
-  if (clause.kind === "three_plus" && isOverlap(deemed)) return twoHouseReason(input, false, true);
-  return { type: typeOf(deemed, input), detail: `${mergeAwareLabel(input)} — 중과 배제 (${basis})` };
+  if (clause.kind === "three_plus" && isOverlap(deemed)) return { reason: twoHouseReason(input, false, true), notices: [] };
+  return { reason: { type: typeOf(deemed, input), detail: `${mergeAwareLabel(input)} — 중과 배제 (${basis})` }, notices: [] };
 }
+
+/** MHS2612-MS-10 — 구 5호 요양급여 갈래 없음 설명(확정 사실 — 「확인 필요」 문구를 쓰지 않는다). */
+const OLD_CLAUSE_5_CARE_BENEFIT_NOTICE =
+  `${MULTI_HOUSE.PARENTAL_CARE_MERGE_2HOUSE_BASIS_OLD}는 60세 이상의 직계존속(어느 한 사람이 60세 미만인 경우 포함)만 정하고 ` +
+  "요양급여를 받는 60세 미만 갈래가 없어 중과 배제를 적용하지 않았습니다 — " +
+  `1세대1주택 비과세(${TRANSFER.PARENTAL_CARE_MERGE_EXEMPT})는 이 갈래로 판정합니다. ` +
+  "직계존속 중 1명이라도 합가일 현재 만 60세 이상이었다면 「60세 이상」 갈래를 고르세요.";
 
 /** 합가 의제는 기한 문구까지 적는다(2주택 문구와 같은 정보). */
 function mergeAwareLabel(input: MultiHouseSurchargeInput): string {
@@ -386,7 +410,7 @@ function resolveOldClauseExclusion(
     // 구 6호(동거봉양 합가 + 주택 1 + 권리 1)는 §156의2⑧2호 경로라 60세 이상만 인정한다(요양급여 갈래 없음) — 결정 #9.
     //   연령 요건이 충족되지 않았거나 모름이면 이 합가 의제는 서지 않는다.
     parentalCareMergeDate:
-      parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "156_2_8") === "met"
+      parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "156_2_8", input.transferDate) === "met"
         ? input.parentalCareMerge?.mergeDate
         : undefined,
   });

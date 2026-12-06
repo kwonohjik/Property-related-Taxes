@@ -34,7 +34,11 @@ import {
 import { TRANSFER } from "../legal-codes";
 import type { OneHouseSpecialRulesData } from "../schemas/rate-table.schema";
 import type { Article89Clause2Result } from "../transfer-tax-89-2-exclusion";
-import { PARENTAL_CARE_AGE_CONFIRM_NOTICE, PARENTAL_CARE_AGE_UNMET_REASON, parentalCareAgeVerdict } from "./parental-care-age";
+import {
+  PARENTAL_CARE_AGE_CONFIRM_NOTICE,
+  parentalCareAgeUnmetReason,
+  parentalCareAgeVerdict,
+} from "./parental-care-age";
 import {
   describeOneHouseHoldingRequirement,
   describeOneHouseResidenceRequirement,
@@ -468,7 +472,7 @@ function mergeItems(
 
   // ③′ 동거봉양 — 「60세 이상의 직계존속을 동거봉양하기 위하여」(합가일 현재 만 나이 · 결정 #9). 혼인 합가에는 이 요건이 없다.
   if (doubleOrder || !isMarriage) {
-    const ageVerdict = parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4");
+    const ageVerdict = parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate);
     items.push({
       id: "merge-parent-age",
       label: "합가일 현재 직계존속(배우자의 직계존속 포함) 중 만 60세 이상 또는 요양급여 받는 60세 미만",
@@ -489,7 +493,7 @@ function mergeItems(
       ...(ageVerdict === "unknown"
         ? { note: `불성립으로 판정했습니다 — 확인 필요: ${PARENTAL_CARE_AGE_CONFIRM_NOTICE}` }
         : ageVerdict === "unmet"
-          ? { note: PARENTAL_CARE_AGE_UNMET_REASON }
+          ? { note: parentalCareAgeUnmetReason(input.parentalCareMerge?.parentAge) } // MHS2612-MS-11
           : {}),
       legalBasis: TRANSFER.PARENTAL_CARE_MERGE_EXEMPT,
     });

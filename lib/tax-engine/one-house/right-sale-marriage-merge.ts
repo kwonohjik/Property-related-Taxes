@@ -52,7 +52,7 @@ function mergeToJudge(input: Input): { kind: "marriage" | "parental_care"; date:
   if (marriageDate && !parentalCareDate) return { kind: "marriage", date: marriageDate };
   if (parentalCareDate && !marriageDate && input.contestedRightSaleParentalCareMergeApply === true) {
     // C6 반대 입장도 §155④를 적용하는 것이므로 직계존속 연령 요건(요양급여 갈래 포함)을 같은 leaf로 본다(결정 #9).
-    if (parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4") !== "met") return null;
+    if (parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "155_4", input.transferDate) !== "met") return null;
     return { kind: "parental_care", date: parentalCareDate };
   }
   return null;

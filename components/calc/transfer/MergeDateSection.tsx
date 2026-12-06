@@ -65,10 +65,11 @@ export function MergeDateSection({
               value={form.parentalCareMergeDate}
               onChange={(v) => onChange({ parentalCareMergeDate: v })}
             />
+            {/* MHS2612-MS-10 — 비증여 갈래만 구 §167의10①5호 문장(증여 화면은 중과를 판정하지 않는다) */}
             <p className="text-xs text-muted-foreground">
               {isGift
                 ? `동거봉양 합가 후 ${mergeExemptionYearsLabel({ kind: "parental_care" })} 내 먼저 양도 시 1세대1주택 비과세(§155④)`
-                : `동거봉양 합가 후 ${mergeExemptionYearsLabel({ kind: "parental_care" })} 내 먼저 양도 시 1세대1주택 비과세(§155④)·중과 배제. 일시적 2주택(§155①)과 겹쳐 3주택이 된 경우도 적용됩니다(중과 배제는 §167의3①13호 — 2021.2.17. 이후 양도분)`}
+                : `동거봉양 합가 후 ${mergeExemptionYearsLabel({ kind: "parental_care" })} 내 먼저 양도 시 1세대1주택 비과세(§155④)·중과 배제. 일시적 2주택(§155①)과 겹쳐 3주택이 된 경우도 적용됩니다(중과 배제는 §167의3①13호 — 2021.2.17. 이후 양도분). 요양급여 갈래(§155④3호)는 2023.2.28. 전 양도분의 2주택 중과 배제(구 §167의10①5호)에는 없습니다.`}
             </p>
           </div>
         </div>

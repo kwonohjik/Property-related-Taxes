@@ -334,3 +334,72 @@ describe("MH-P parity", () => {
     expect(calc.surchargeType).toBe("multi_house_3plus");
   });
 });
+
+// 주의: MH-L1·L2의 3주택 중과는 명부 두 행에 2호 등록 사실이 없어 「모름 = 불성립」으로 3주택 중과가 된 시료다 — 같은 입력에 등록 사실(등록·사업자등록일 등)을 더하면 영 §167의3①10호로 중과 배제(77,935,000 · 장특 400,000,000, 실측)로 갈린다. 카드 사실의 중과 주택 집합 반영은 MS-12·MS-19 축(P-05-b)에서 다시 잰다 — 그때 값이 뒤집혀도 이 게이트(장특 = isSurchargeCase)의 회귀가 아니다.
+// MHS2612-MS-18 — 메뉴 A1 불변식: 같은 응답에서 세율 영향 카드가 「장특 배제」면 ⑤ 시뮬레이션(계산기 엔진)도 장특 0이다.
+describe("MH-L ⑳ A 장특 배제 — 세율 영향 카드 ↔ 시뮬레이션 (MHS2612-MS-18)", () => {
+  const unit = {
+    unitId: "u",
+    businessRegistrationDate: "2019-03-01",
+    rentalRegistrationDate: "2019-03-01",
+    rentalRegisteredDate: "2019-03-01",
+    rentalCategory: "long_general",
+    rentalAcquisitionType: "purchase",
+    isApartment: false,
+    region: "seoul-metro",
+    standardPriceAtRentalStart: "250000000",
+    acquisitionOfficialPrice: "250000000",
+    isNationalSizeHousing: true,
+    hasMinimum2Units: true,
+    rentalMonths: "90",
+    requirementsConfirmed: true,
+  };
+  const rentalRow = (id: string) => ({
+    id, region: "capital", regionCode: C.GANGNAM, acquisitionDate: "2016-01-01", officialPrice: "300000000",
+    isLongTermRental: true, isApartment: false, acquisitionOrigin: "general",
+  });
+  const cardForm = (transferDate: string, acquisitionDate = "2015-01-01") =>
+    buildCaseForm({
+      id: "ms18", docNo: "", docDate: "", basis: "current", today: "2026-10-23", summary: "", bucket: "match",
+      form: {
+        transferDate,
+        contractTotalPrice: "1500000000",
+        isOneHousehold: true,
+        houses: [rentalRow("r1"), rentalRow("r2")],
+        asset: {
+          assetKind: "housing", acquisitionDate, regionCode: C.GANGNAM, standardPriceAtTransfer: "500000000",
+          residenceInputMode: "direct", residencePeriodMonthsAsset: "48",
+          rentalHousingException: { applyException: true, scenario: "A", rentalUnits: [{ ...unit, unitId: "u1" }, { ...unit, unitId: "u2" }], priorRentalExemptionHistory: "none" },
+        },
+      },
+    } as unknown as RulingCase);
+  const sim = { acquisitionPrice: 500_000_000, expenses: 0 };
+  async function menuWithSim(f: OneHouseJudgmentFormData): Promise<MultiHouseSurchargeJudgmentResponse> {
+    const r = await post(surchargePOST, "/api/calc/multi-house-surcharge-judgment", { ...buildMultiHouseSurchargeApiBody(f), simulation: sim });
+    expect(r.status, JSON.stringify(r.json?.error)).toBe(200);
+    return r.json.data;
+  }
+
+  it("[MH-L1] A1 2020-08-03 · 명부 장기임대 2행 + ⑳ A → lthdExcluded=true ↔ 시뮬레이션 장특 0", async () => {
+    const d = await menuWithSim(cardForm("2020-08-03"));
+    expect(d.rateImpact!.lthdExcluded).toBe(true);
+    expect(d.simulation?.status).toBe("computed");
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect((d.simulation as any).withSurcharge.longTermHoldingDeduction).toBe(0);
+  });
+
+  it("[MH-L2] A3 취득 2010-06-01(위기 취득) → lthdExcluded=true · 가산율 없음 ↔ 시뮬레이션 장특 0", async () => {
+    const d = await menuWithSim(cardForm("2020-08-03", "2010-06-01"));
+    expect(d.rateImpact!.lthdExcluded).toBe(true);
+    expect(d.rateImpact!.addonRate ?? null).toBeNull();
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect((d.simulation as any).withSurcharge.longTermHoldingDeduction).toBe(0);
+  });
+
+  it("[MH-L3] 음성 짝 2026-07-01 → lthdExcluded=false ↔ 시뮬레이션 장특 > 0", async () => {
+    const d = await menuWithSim(cardForm("2026-07-01"));
+    expect(d.rateImpact!.lthdExcluded).toBe(false);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    expect((d.simulation as any).withSurcharge.longTermHoldingDeduction).toBeGreaterThan(0);
+  });
+});

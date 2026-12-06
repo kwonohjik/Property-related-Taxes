@@ -10,13 +10,11 @@
  */
 
 import { applyRate, calculateHoldingPeriod, truncateToWon } from "./tax-utils";
-import { TRANSFER_RENTAL_HOUSING, NBL } from "./legal-codes/transfer";
+import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
 import { TRANSFER } from "./legal-codes/transfer";
 import { calculateRentalHousingException } from "./transfer-tax/rental-housing-exception";
 import type { EligibilityResult, RentalHousingExceptionInput } from "./transfer-tax/rental-housing-exception";
 import {
-  isPhrpScenarioId,
-  nontaxableIncomeLabel,
   rentalHousingBasisOf,
   rentalHousingBasisShort,
 } from "./transfer-tax/rental-housing-exception/display-labels";
@@ -24,9 +22,6 @@ import { resolveHighValueHouseThreshold, resolveHighValuePriceCheck } from "./on
 import { qualifiesWinWinRental } from "./transfer-tax-exemption-requirements";
 import {
   buildEligibilityContext,
-  buildPrhpTable2ReadingNotice,
-  buildRentalPeriodPendingNotice,
-  prhpSurchargeUnverifiedNotice,
   rentalResidenceConsolidationText,
   rentalUnmetReasonText,
 } from "./transfer-tax-rental-housing-judge";
@@ -50,12 +45,12 @@ import {
   localIncomePenaltySteps,
 } from "./transfer-tax-local-income-penalty";
 import { resolveRentalResidenceComposition } from "./transfer-tax-rental-residence-composition";
-import { highValueExcessRulingNoticeText, laterLandExemptNotice } from "./transfer-tax-appurtenant-land";
 import { splitAppurtenantExcess, splitLaterAcquiredLand, buildRentalPartRateDetail, toNonBusinessLandPart, resolveClause5Tax, buildRentalHighValueExcessRuling } from "./transfer-tax-rental-housing-nbl-split";
-import { resolveSplitAwareTax, buildCalculatedTaxStep } from "./transfer-tax-split-rate";
+import { resolveSplitAwareTax } from "./transfer-tax-split-rate";
 import { applyRentalHousingReductions } from "./transfer-tax-rental-housing-reductions";
 import { RENTAL_HOUSING_INCOME_DEDUCTION_ORDER_NOTICE, finalizeRentalHousingIncomeDeduction, resolveRentalHousingIncomeDeduction } from "./transfer-tax-rental-housing-income-deduction";
-import { buildRentalLthdParts, applyRentalLthdPartsToSplit, rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
+import { buildRentalLthdParts } from "./transfer-tax-rental-housing-lthd-parts";
+import { rentalLandHoldingResidence } from "./transfer-tax-rental-housing-lthd-parts";
 import { resolveExemptionRequirementResidenceMonths } from "./one-house/residence-months";
 import {
   rentalResidenceProvisoLabel,
@@ -66,6 +61,9 @@ import { landRebuildNoticeOf } from "./transfer-tax-rebuild-notice";
 import { landOnlyRateInput } from "./land-only-owner-household";
 import { landOnlyAppurtenantHouseYears } from "./land-only-owner-household";
 import { resolveSurchargeApplication } from "./transfer-tax-surcharge-predicate";
+import { RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE } from "./transfer-tax-rental-housing-step-notices";
+import { buildRentalSpecialNotices } from "./transfer-tax-rental-housing-step-notices";
+import { pushRentalTaxStageSteps } from "./transfer-tax-rental-housing-step-notices";
 import { isMultiHouseLthdExclusionEra } from "./data/lthd-multi-house-exclusion-era";
 
 // 요건 판정·조기반환 게이트는 800줄 정책으로 분리 — 기존 import 경로 호환 재export.
@@ -266,15 +264,21 @@ export function runRentalHousingExceptionStep(
   /**
    * D-2 — 다주택 중과 대상이면 장기보유특별공제를 배제한다(소득세법 §95② 괄호 · 일반 경로 L-1 `transfer-tax-lthd.ts`와 같은 조건).
    * 아래 세액 `calcTax(…, effectiveInput, multiHouseSurchargeResult)`가 중과를 정하는 것과 **같은 술어·같은 입력**으로 미리 구한다.
-   * **B(직전거주주택보유주택)만** — 결정 범위가 B의 과세 기간분 중과(#2188)다. A는 §167의10①15호로 중과가 배제되는 것이 정상이고,
-   * 명부 없는 주택 수 fallback이 A에 중과를 붙이는 판정 보류 입력(`transfer.route.unknown-unfavorable-interp-axes` UX-A4·A5·A8)은
-   * 이번 범위 밖이라 종전 값(장특 적용)을 유지한다.
+   * MHS2612-MS-18 — 시나리오와 무관하다(종전 B만). A는 2021.2.17. 이후 양도에서 13호·구 14호(현행 15호)로 중과가 배제돼 `isSurchargeCase`가 false다 —
+   * 그 전 양도는 A도 중과 대상이라 장특을 배제한다.
+   * 판정 보류 갈래(`composition.status === "undetermined"` — 명부 없음 · 세대 주택 수 < 1 + 카드 호수 입력 모순으로 원시 플래그가 A에 중과를 붙이는
+   * 입력 · `transfer.route.unknown-unfavorable-interp-axes`)는 A에서 D-2대로 종전 값(장특 적용)을 유지한다(P05-O1 (a)). B는 종전대로 게이트하지 않는다.
    */
   const surchargeForLthd = resolveSurchargeApplication(effectiveInput, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);
   const lthdExcludedBySurcharge =
-    effectiveInput.rentalHousingException!.scenario === "B" &&
+    (effectiveInput.rentalHousingException!.scenario === "B" || composition.status !== "undetermined") &&
     surchargeForLthd.isSurchargeCase && !surchargeForLthd.isSuspended && isMultiHouseLthdExclusionEra(effectiveInput.transferDate);
-  const surchargeLthdNotice = lthdExcludedBySurcharge ? RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE : undefined;
+  // 위기 취득(부칙 §14① — 세율만 기본세율)이면 「중과세율을 적용하는 주택」이라는 문구가 사실과 맞지 않아 상수를 가른다.
+  const surchargeLthdNotice = lthdExcludedBySurcharge
+    ? surchargeForLthd.rateSurchargeStatutoryExcluded
+      ? RENTAL_SURCHARGE_LTHD_EXCLUDED_CRISIS_ACQ_NOTICE
+      : RENTAL_SURCHARGE_LTHD_EXCLUDED_NOTICE
+    : undefined;
   const calcRhe = (rhInput: RentalHousingExceptionInput, eligibilityOverride?: EligibilityResult) => calculateRentalHousingException(
     rhInput,
     housingGain,
@@ -387,95 +391,12 @@ export function runRentalHousingExceptionStep(
   const provisoNotice = phrpUnmetReason ? undefined : rentalResidenceProvisoNotice(effectiveInput);
 
   // ── 특례 적용: taxableGain을 특례 결과로 대체하고 최종 결과 반환 ──
-  // 파트별 장특을 결과 카드(splitDetail 파트)에 채우고, 기본통칙 95-0…1로 토지분 공제율이 달라졌으면(또는 토지를 나중에 취득해 직접 입력 거주를 토지 보유 개월로 상한했으면) 고지한다.
-  const appurtenantLthdNotice = applyRentalLthdPartsToSplit(splitDetail, rhe, effectiveInput.transferDate, landRes.landCap);
-  const periodPendingNotice = buildRentalPeriodPendingNotice(rhe.eligibility.periodPendingUnitIndexes);
-  // #15(S06-5) — 2호 부분 표2 독법 고지. 결론(세액)은 바꾸지 않고 두 독법이 갈릴 때만 단다.
-  const table2ReadingNotice = buildPrhpTable2ReadingNotice(
-    effectiveInput, rhe.scenarioId, rhe.formulaTrace.part2, holdYears,
-  );
-  if (table2ReadingNotice) {
-    steps.push({
-      label: "장기임대주택 거주주택 비과세 특례 — 확인 필요",
-      formula: table2ReadingNotice,
-      amount: 0,
-      legalBasis: rheBasis,
-    });
-  }
-  // 고가주택 + 배율 초과 부수토지 — 어떤 산식으로 안분했는지 남긴다. A2는 재산세제과-915 회신 방식, B2는 그 회신을 적용하지 않았다는 사실(결합 근거 없음).
-  const rulingTrace = rhe.formulaTrace.highValueExcessRuling;
-  const highValueExcessNotice = rulingTrace
-    ? highValueExcessRulingNoticeText(effectiveInput.transferDate)
-    : nbl && rhe.scenarioId === "RH-B2"
-      ? "고가주택에 배율 초과 부수토지가 함께 있으나, 직전거주주택보유주택(소득세법 시행령 §161② 안분) 계산에는 기획재정부 재산세제과-915(2011.10.27.) 회신 방식을 적용하지 않았습니다 — " +
-        "이 경우 회신 방식과 같은 영 §161 안분을 합치는 순서를 정할 근거를 확인하지 못해, 배율 초과분을 안분 전에 떼어낸 주택분에 §161②를 적용하는 방식으로 계산했습니다 — 확인이 필요합니다"
-      : undefined;
-  // T-7(나중 상속 토지분 제외)·5A(수용 단서로 나중 취득 토지분 비과세) 고지 — 일반 경로와 같은 함수·문구. 특례가 적용된 결과는 비과세·부분비과세다.
-  // B도 나중 취득 토지분을 제외하므로(별건 ⑦) A와 같은 고지를 낸다(T-7·5A는 G-3 성립·불성립으로 갈려 동시에 나지 않는다).
-  const laterLandNotice = laterLandExemptNotice(effectiveInput, splitDetail, true) ?? undefined;
-  // B — 그 토지분을 떼고 나머지에만 §161 안분을 적용한 결합은 정면 해석이 없다(별건 ⑦ 해석례 검색 2026-10-19) — 확인 필요.
-  const laterLandPhrpNotice =
-    isPhrpScenarioId(rhe.scenarioId) && laterLand
-      ? (() => {
-          const held = calculateHoldingPeriod(effectiveInput.landAcquisitionDate!, effectiveInput.transferDate);
-          return (
-            `직전거주주택보유주택(§155⑳ 시나리오 B) 계산도 일반 경로와 같이, 주택보다 나중에 취득해 「소득세법 시행령」 제154조 제1항 보유요건에 못 미치는 ` +
-            `부수토지분(보유 ${held.years}년 ${held.months}개월)을 비과세에서 제외해 전액 과세하고 나머지 주택분에만 §161 기준시가 안분을 적용했습니다 — ` +
-            `이 토지분과 §161 안분의 결합을 정면으로 다룬 해석은 확인하지 못했습니다` +
-            (splitDetail!.building.gain < 0
-              ? ` · 건물분 양도차손 ${(-splitDetail!.building.gain).toLocaleString()}도 §161 안분과 결합하는 방법을 정한 근거를 확인하지 못해 0으로 계산했습니다`
-              : "") +
-            ` — 확인 필요`
-          );
-        })()
-      : undefined;
-  if (laterLandPhrpNotice) {
-    steps.push({
-      label: "장기임대주택 거주주택 비과세 특례 — 확인 필요",
-      formula: laterLandPhrpNotice,
-      amount: 0,
-      legalBasis: rheBasis,
-    });
-  }
-  if (rulingTrace) {
-    steps.push({
-      label: "고가주택 + 배율 초과 부수토지 — 재산세제과-915 회신 방식",
-      formula:
-        `기준면적 이내 토지분 = 전체 부수토지 양도차익 ${rulingTrace.wholeLandGain.toLocaleString()}의 안분값 ${rulingTrace.wholeLandProrated.toLocaleString()} − 배율 초과분 ${rulingTrace.excessGain.toLocaleString()}` +
-        `${rulingTrace.wholeLandProrated - rulingTrace.excessGain < 0 ? " (음수여서 0)" : ""} = ${rulingTrace.landTaxableGain.toLocaleString()} · ` +
-        `건물분 안분값 ${rulingTrace.buildingTaxableGain.toLocaleString()} → 과세 양도차익 ${rulingTrace.taxableBeforeLthd.toLocaleString()}에 표2 장기보유특별공제를 적용해 과세대상 양도소득금액 ${rhe.taxableGain.toLocaleString()}`,
-      amount: rhe.taxableGain,
-      legalBasis: rheBasis,
-    });
-  }
-  steps.push({
-    label: "장기임대주택 보유자 거주주택 비과세 특례",
-    // §161은 B(직전거주주택보유주택)만 거친다 — A(RH-A1·A2)는 §155⑳ 전단 → §154①이다(S06-8).
-    formula: `${rheBasisShort}${isPhrpScenarioId(rhe.scenarioId) ? " + §161" : ""} — ${rhe.scenarioId} 시나리오 적용${provisoLabel ? ` · ${provisoLabel}` : ""}`,
-    amount: rhe.taxableGain,
-    legalBasis: rheBasis,
+  // 고지 6종과 그에 딸린 steps는 `transfer-tax-rental-housing-step-notices.ts`(분리 — 기능 변경 0).
+  const {
+    appurtenantLthdNotice, periodPendingNotice, table2ReadingNotice, highValueExcessNotice, laterLandNotice, laterLandPhrpNotice,
+  } = buildRentalSpecialNotices({
+    effectiveInput, rhe, splitDetail, nbl, laterLand, holdYears, landCap: landRes.landCap, rheBasis, rheBasisShort, provisoLabel, steps,
   });
-  // §161 안분 분자가 음수(기준시가 하락)라 0으로 계산했으면 그 사실과 근거를 남긴다(결정 #22 S06-4) — 곱셈 식으로는 보이지 않는다.
-  if (rhe.formulaTrace.numerator1Clamped) {
-    steps.push({
-      label: "§161 안분 분자 음수 — 1호 0으로 계산",
-      formula:
-        "직전거주주택 양도 당시 기준시가가 취득 당시 기준시가보다 작아 분자(직전 양도 당시 − 취득 당시)가 음수입니다 — 과세대상 양도소득금액이 없는 것으로 계산했습니다" +
-        "(사전-2021-법규재산-0585는 §161①의 분자 음수에 대한 회신이며, 이 계산의 §161②1호에는 유추 적용했습니다 — 확인 필요).",
-      amount: 0,
-      legalBasis: TRANSFER_RENTAL_HOUSING.PIT_RD_161_1,
-    });
-  }
-  if (rhe.formulaTrace.numerator2Clamped) {
-    steps.push({
-      label: "§161 안분 분자 음수 — 2호 0으로 계산",
-      formula:
-        "현 양도 당시 기준시가가 직전거주주택 양도 당시 기준시가보다 작아 분자(현 양도 당시 − 직전 양도 당시)가 음수입니다 — §161②2호를 0으로 계산했습니다" +
-        "(사전-2021-법규재산-0585를 유추 적용했으며 §161②2호를 직접 다룬 해석은 확인되지 않았습니다 — 확인 필요).",
-      amount: 0,
-      legalBasis: TRANSFER_RENTAL_HOUSING.PIT_RD_161_2_2,
-    });
-  }
   // 2026-07-29 정정(#591 감사 R7 — **세액 변경**): 이 조기반환 경로가 기본공제를
   //   연 한도(250만) **전액**으로 고정해 `annualBasicDeductionUsed`(같은 해 기사용분)를
   //   무시했다. 같은 해 다른 양도에서 이미 공제받았어도 250만원을 다시 전액 공제해
@@ -532,77 +453,9 @@ export function runRentalHousingExceptionStep(
     totalIncome: totalTaxableIncome, taxBase: rheTaxBase, taxResult: rheTaxResult, laterLandTaxAt: laterLandTax,
   } = taxAtHousingIncome(housingTaxableGain);
   const taxBeforeDeduction = incomeDeduction.applied > 0 ? taxAtHousingIncome(rhe.taxableGain).taxResult.calculatedTax : undefined;
-  // 결정 #20 성립 B — 직전거주주택보유주택이 성립했는데 다주택 중과가 붙으면 그 기간분 중과가 해석 미확보임을 알린다(사용자 결정 2026-10-14: 현행 유지).
-  const prhpSurchargeNotice = prhpSurchargeUnverifiedNotice(effectiveInput, rheTaxResult.surchargeType);
-  if (prhpSurchargeNotice) {
-    steps.push({
-      label: "직전거주주택보유주택 다주택 중과 — 확인 필요",
-      formula: prhpSurchargeNotice,
-      amount: 0,
-      legalBasis: rheBasis,
-    });
-  }
-  if (surchargeLthdNotice) {
-    steps.push({
-      label: "장기보유특별공제 배제 — 다주택 중과",
-      formula: surchargeLthdNotice,
-      amount: 0,
-      legalBasis: "소득세법 §95②",
-    });
-  }
-  if (nbl) {
-    steps.push(nbl.step);
-    if (laterLand?.step) steps.push(laterLand.step);
-    // §104⑤ 비교과세를 수행했으면 그 사실을 노출한다 — 종전 특례 경로는 산출세액 단계를
-    // 아예 emit하지 않아 파트별 세율·비교 결과가 침묵했다(분리가 있을 때만 추가 — 회귀 0).
-    steps.push({
-      label: "산출세액",
-      formula:
-        `과세표준 ${rheTaxBase.toLocaleString()} × 세율 ` +
-        `${Math.round(rheTaxResult.appliedRate * 100)}%` +
-        (rheTaxResult.progressiveDeduction
-          ? ` - 누진공제 ${rheTaxResult.progressiveDeduction.toLocaleString()}`
-          : "") +
-        (rheTaxResult.shortTermNote ? ` (${rheTaxResult.shortTermNote})` : ""),
-      amount: rheTaxResult.calculatedTax,
-      legalBasis: NBL.MAIN,
-    });
-    // 결과 카드·신고서가 파트 내역을 읽는다 — 일반 경로(`applyHousingLandExclusions`)와 같은 형태.
-    if (splitDetail) {
-      splitDetail.nonBusinessLandPart = toNonBusinessLandPart(nbl);
-    }
-  }
-  // G-3 — 비과세에서 뗀 나중 취득 토지분. 파트 echo(`land.*`)는 주택분 기준이라 이 토지분이 보이지 않으므로 신고서·명세가 읽을 echo를 따로 싣는다.
-  // 배율 초과분이 없으면 위 nbl 블록을 타지 않으므로 사유 단계와 파트별 세율 산출세액 단계를 여기서 싣는다.
-  if (laterLand) {
-    if (!nbl) {
-      if (laterLand.step) steps.push(laterLand.step);
-      steps.push(buildCalculatedTaxStep(rheTaxResult, rheTaxBase));
-    }
-    if (splitDetail) {
-      splitDetail.partRateBasisApplied = laterLandTax?.partRateBasisApplied;
-      splitDetail.laterLandPart = {
-        gain: laterLand.gain,
-        holdingYears: laterLand.holdingYears,
-        longTermRate: laterLand.longTermRate,
-        longTermDeduction: laterLand.longTermDeduction,
-      };
-    }
-  }
-
-  // 비과세 양도소득금액 = §95① 양도소득금액 − 과세대상 양도소득금액. §95① 양도소득금액은 **실제 적용한 장특표** 기준이다 —
-  // A(RH-A1·A2)는 표2(1세대 1주택), B는 표1(`rhe.appliedTable`). 종전에는 표1로 고정해 A2가 표1 장특·「소령 §161①」을 표시했다(S06-8).
-  // 명세서 카드 "비과세 양도소득금액" 행에서 step.formula 자동 매핑.
-  const gain95Applied = rhe.appliedTable === "table-2" ? rhe.formulaTrace.gain95Table2 : rhe.formulaTrace.gain95Table1;
-  const nontaxableGainAmount = Math.max(0, gain95Applied - rhe.taxableGain);
-  if (nontaxableGainAmount > 0) {
-    steps.push({
-      label: nontaxableIncomeLabel(rhe.scenarioId),
-      formula: `§95① 양도소득금액 ${gain95Applied.toLocaleString()} − 과세대상 양도소득금액 ${rhe.taxableGain.toLocaleString()} = ${nontaxableGainAmount.toLocaleString()}`,
-      amount: nontaxableGainAmount,
-      legalBasis: rheBasis,
-    });
-  }
+  const { prhpSurchargeNotice, gain95Applied, nontaxableGainAmount } = pushRentalTaxStageSteps({
+    effectiveInput, rhe, splitDetail, nbl, laterLand, laterLandTax, rheTaxResult, rheTaxBase, rheBasis, surchargeLthdNotice, steps,
+  });
 
   const {
     reductionResult, rheReductionAmount, rheSurtaxVerdict, reductionNotice, lthdNotice,

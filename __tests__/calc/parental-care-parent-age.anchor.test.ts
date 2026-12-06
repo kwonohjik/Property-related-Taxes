@@ -41,9 +41,17 @@ import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stor
 import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
-import { parentalCareAgeVerdict } from "@/lib/tax-engine/one-house/parental-care-age";
+import {
+  parentalCareAgeVerdict,
+  parentalCareAgeUnmetReason,
+  PARENTAL_CARE_AGE_CARE_BENEFIT_BEFORE_3HO_REASON,
+  PARENTAL_CARE_AGE_UNMET_REASON,
+} from "@/lib/tax-engine/one-house/parental-care-age";
 import { resolveMergeCompositionConfirmNotice, resolveDeemedOneHouseBy155 } from "@/lib/tax-engine/one-house/merge-deeming";
-import { observeCase, type RulingCase } from "./one-house-rulings/harness";
+import { observeCase, buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
+import { POST as POST_ONE_HOUSE } from "@/app/api/calc/one-house-exemption/route";
+import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
+import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
@@ -52,15 +60,35 @@ beforeEach(() => {
 type Age = "" | "over_60" | "care_benefit" | "none";
 
 describe("G-1 leaf — 연령 판정 표(경로별)", () => {
+  // 양도일은 §155④3호 시행일(2019.2.12.) 이후 — 종전 단언의 의미를 그대로 둔다.
+  const AFTER = new Date("2023-06-01");
   it("§155④ 경로는 요양급여 갈래를 인정하고, §156의2⑧2호·§155② 단서 경로는 인정하지 않는다", () => {
-    expect(parentalCareAgeVerdict("over_60", "155_4")).toBe("met");
-    expect(parentalCareAgeVerdict("over_60", "156_2_8")).toBe("met");
-    expect(parentalCareAgeVerdict("care_benefit", "155_4")).toBe("met");
-    expect(parentalCareAgeVerdict("care_benefit", "156_2_8")).toBe("unmet");
-    expect(parentalCareAgeVerdict("none", "155_4")).toBe("unmet");
-    expect(parentalCareAgeVerdict("none", "156_2_8")).toBe("unmet");
-    expect(parentalCareAgeVerdict(undefined, "155_4")).toBe("unknown");
-    expect(parentalCareAgeVerdict(undefined, "156_2_8")).toBe("unknown");
+    expect(parentalCareAgeVerdict("over_60", "155_4", AFTER)).toBe("met");
+    expect(parentalCareAgeVerdict("over_60", "156_2_8", AFTER)).toBe("met");
+    expect(parentalCareAgeVerdict("care_benefit", "155_4", AFTER)).toBe("met");
+    expect(parentalCareAgeVerdict("care_benefit", "156_2_8", AFTER)).toBe("unmet");
+    expect(parentalCareAgeVerdict("none", "155_4", AFTER)).toBe("unmet");
+    expect(parentalCareAgeVerdict("none", "156_2_8", AFTER)).toBe("unmet");
+    expect(parentalCareAgeVerdict(undefined, "155_4", AFTER)).toBe("unknown");
+    expect(parentalCareAgeVerdict(undefined, "156_2_8", AFTER)).toBe("unknown");
+  });
+
+  // MHS2612-MS-11 11-0 — §155④3호 2019.2.12. 시행(양도일 기준 · 대통령령 부칙 제2조②)
+  it("11-0 care_benefit · \"155_4\" — 2019-02-11 unmet / 2019-02-12 met · 그 밖의 값·경로는 날짜와 무관", () => {
+    const before = new Date("2019-02-11");
+    const start = new Date("2019-02-12");
+    expect(parentalCareAgeVerdict("care_benefit", "155_4", before)).toBe("unmet");
+    expect(parentalCareAgeVerdict("care_benefit", "155_4", start)).toBe("met");
+    expect(parentalCareAgeVerdict("care_benefit", "156_2_8", start)).toBe("unmet");
+    expect(parentalCareAgeVerdict("over_60", "155_4", before)).toBe("met");
+    expect(parentalCareAgeVerdict("none", "155_4", start)).toBe("unmet");
+    expect(parentalCareAgeVerdict(undefined, "155_4", before)).toBe("unknown");
+  });
+  it("11-0 사유 — 시행일 전 care_benefit은 새 사유, 그 밖의 unmet은 종전 사유", () => {
+    expect(parentalCareAgeUnmetReason("care_benefit")).toBe(PARENTAL_CARE_AGE_CARE_BENEFIT_BEFORE_3HO_REASON);
+    expect(PARENTAL_CARE_AGE_CARE_BENEFIT_BEFORE_3HO_REASON).toContain("2019.2.12. 이후 양도분부터");
+    expect(PARENTAL_CARE_AGE_CARE_BENEFIT_BEFORE_3HO_REASON).toContain("「60세 이상」 갈래를 고르세요");
+    expect(parentalCareAgeUnmetReason("none")).toBe(PARENTAL_CARE_AGE_UNMET_REASON);
   });
 });
 
@@ -412,5 +440,57 @@ describe("G-11 §155⑳ 합가 중첩 · 이중 합가 · 검토표 행 · C6 �
     expect(resolveRightSaleMarriageMerge(base("care_benefit"))?.status).toBe("applies"); // §155④3호 — 주택 경로와 같은 입장
     expect(resolveRightSaleMarriageMerge(base("none"))).toBeNull();
     expect(resolveRightSaleMarriageMerge(base(undefined))).toBeNull();
+  });
+});
+
+// MHS2612-MS-11 11-9 — 1주택 판정 요건 검토표 `merge-parent-age` 행의 사유가 시행일 게이트를 따른다
+describe("MHS2612-MS-11 11-9 요건 검토표 merge-parent-age — 시행일 전 care_benefit 사유", () => {
+  type ReviewItem = { id: string; status: string; note?: string };
+  async function reviewItem(age: Age, transferDate: string): Promise<ReviewItem | undefined> {
+    const c = {
+      id: "P04a-review",
+      docNo: "",
+      docDate: "",
+      basis: "current",
+      today: "2026-10-11",
+      summary: "probe",
+      bucket: "match",
+      form: {
+        isOneHousehold: true,
+        transferDate,
+        contractTotalPrice: "500000000",
+        parentalCareMergeDate: "2018-06-01",
+        parentalCareParentAge: age,
+        isFirstTransferredInMerge: true,
+        asset: { assetKind: "housing", acquisitionDate: "2012-05-15" },
+        houses: [{ id: "parent", region: "capital", acquisitionDate: "2000-05-15", mergeOrigin: "counterpart_side" }],
+      } as never,
+    } as RulingCase;
+    const res = await POST_ONE_HOUSE(
+      new NextRequest("http://localhost/api/calc/one-house-exemption", {
+        method: "POST",
+        headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+        body: JSON.stringify(buildOneHouseExemptionApiBody(buildCaseForm(c))),
+      }),
+    );
+    const json = (await res.json()) as { data?: { judgment?: { requirementReview?: { items: ReviewItem[] } } } };
+    expect(res.status).toBe(200);
+    return json.data?.judgment?.requirementReview?.items.find((i) => i.id === "merge-parent-age");
+  }
+  it("11-9a care_benefit 2018-12-01 — unmet · 새 사유 전문(「2019.2.12. 이후 양도분부터」)", async () => {
+    const item = await reviewItem("care_benefit", "2018-12-01");
+    expect(item?.status).toBe("unmet");
+    expect(item?.note).toBe(PARENTAL_CARE_AGE_CARE_BENEFIT_BEFORE_3HO_REASON);
+    expect(item?.note).toContain("2019.2.12. 이후 양도분부터");
+  });
+  it("11-9b none 2018-12-01 — 종전 사유(짝)", async () => {
+    const item = await reviewItem("none", "2018-12-01");
+    expect(item?.status).toBe("unmet");
+    expect(item?.note).toBe(PARENTAL_CARE_AGE_UNMET_REASON);
+  });
+  it("11-9c care_benefit 2019-02-12 — met · 사유 없음(경계 양성)", async () => {
+    const item = await reviewItem("care_benefit", "2019-02-12");
+    expect(item?.status).toBe("met");
+    expect(item?.note).toBeUndefined();
   });
 });
