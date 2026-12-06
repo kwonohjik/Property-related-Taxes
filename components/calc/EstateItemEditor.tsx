@@ -94,8 +94,8 @@ export interface EstateItemEditorProps {
   valuationDate?: string;
   /** 같은 마법사 내 다른 자산 중 burdenedGiftTransferTax가 이미 ON인 자산 존재 여부 */
   hasOtherBurdenedGiftTransfer?: boolean;
-  /** 같은 필지의 상대 카드(토지 ↔ 건물) 이름 — 월 임대료 §50⑧1호 안분 안내용 */
-  rentalSplitPeerNames?: string[];
+  /** 같은 필지의 상대 카드(토지 ↔ 건물) 카테고리 라벨 — 월 임대료 §50⑧1호 안분 안내용 */
+  rentalSplitPeerLabels?: string[];
 }
 
 export function EstateItemEditor({
@@ -107,7 +107,7 @@ export function EstateItemEditor({
   heirs,
   valuationDate,
   hasOtherBurdenedGiftTransfer,
-  rentalSplitPeerNames,
+  rentalSplitPeerLabels,
 }: EstateItemEditorProps) {
   const cat = item.category as SupportedCategory;
 
@@ -187,7 +187,7 @@ export function EstateItemEditor({
           showCollateralDeductToggle={showCollateralDeductToggle}
           hasCohabitantChild={hasCohabitantChild}
           hasOtherBurdenedGiftTransfer={hasOtherBurdenedGiftTransfer}
-          rentalSplitPeerNames={rentalSplitPeerNames}
+          rentalSplitPeerLabels={rentalSplitPeerLabels}
           mode={mode}
         />
 
