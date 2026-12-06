@@ -619,10 +619,8 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
   } else if (stockMv?.source === "similar_sales") {
     method = "similar_sales";
     label = (isListed ? "상장주식 매매사례가액" : "비상장주식 매매사례가액") + mvSuffix;
-  } else if (typeof item.standardPrice === "number" && item.standardPrice > 0) {
-    method = "standard_price";
-    label = isListed ? "상장주식 기준시가" : "비상장주식 기준시가";
   } else {
+    // 주식은 standardPrice(기준시가)를 쓰지 않는다 — §63①1호 보충평가(resolveEstateItemValue와 같은 순서)
     // 주식 보충평가 fallback (§63 2개월 평균 또는 §54 순손익·순자산)
     // 상장 §63①1호가목 평균액 = §60①1호 「시가로 본다」 / 비상장 §63①1호나목 순손익·순자산 = 보충적 평가(장부가액 아님)
     method = isListed ? "market_value" : "standard_price";

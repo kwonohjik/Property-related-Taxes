@@ -3,8 +3,9 @@
  *
  * 상증법 §60②③: 시가 우선(매매·감정·수용·공매 포함), 시가 곤란 시 §61~§66 보충적평가(기준시가·§63 비상장 등).
  *   → resolveEstateItemValue **6단계**: marketValue(시가) → appraisedValue(감정가)
- *     → similarSalesValue(매매사례가액 §49④ — H-38에서 추가) → standardPrice(기준시가)
- *     → 주식 computeStockValuation(상장 시세·비상장 §63) → 부수토지 addon(아래) 또는 0.
+ *     → similarSalesValue(매매사례가액 §49④ — H-38에서 추가)
+ *     → 주식 computeStockValuation(상장 시세·비상장 §63 — 주식은 standardPrice를 쓰지 않는다)
+ *     → standardPrice(기준시가 — 주식 외) → 부수토지 addon(아래) 또는 0.
  *
  * ⚠️ 종전 주석은 「5단계」라 적고 매매사례가액을 빠뜨렸다 — H-38이 단계를 하나 끼워 넣었는데
  *    주석이 따라오지 않았다. 개수를 바꿀 때 **이 파일 안의 다른 사본도 함께** 고칠 것
@@ -178,7 +179,7 @@ export function computeStockValuationDetail(item: EstateItem, valuationDate?: st
 
 /**
  * EstateItem 평가액 — §60 평가 우선순위
- * (시가 → 감정가 → **매매사례가액(§49④)** → 기준시가 → 주식 보충평가 → 부수토지 가산·0).
+ * (시가 → 감정가 → **매매사례가액(§49④)** → 주식 보충평가(§63 — 주식은 기준시가 미사용) → 기준시가 → 부수토지 가산·0).
  *
  * `inheritance-deduction-suggest.ts`의 `getValuatedAmount`와 동치다 — 그 함수는 이 함수를
  * **그대로 위임 호출**한다(문언이 아니라 구현이 보증한다).
@@ -226,11 +227,13 @@ export function resolveEstateItemValue(
     !(typeof item.similarSalesValue === "number" && item.similarSalesValue > 0)
       ? (item.appurtenantLandStandardPrice ?? 0)
       : 0;
-  if (typeof item.standardPrice === "number" && item.standardPrice > 0) {
-    return item.standardPrice + supplementaryLandAddon;
-  }
+  // 주식은 「기준시가」 평가 방법이 없다 — §63①1호(상장 가목 평균액 · 비상장 나목 순손익·순자산)가 보충적 평가.
+  // 주식 카드에 standardPrice가 실려 와도(화면 입력 경로 없음 — API 직접 호출) 쓰지 않는다.
   if (item.category === "listed_stock" || item.category === "unlisted_stock") {
     return computeStockValuation(item, valuationDate);
+  }
+  if (typeof item.standardPrice === "number" && item.standardPrice > 0) {
+    return item.standardPrice + supplementaryLandAddon;
   }
   return supplementaryLandAddon;
 }

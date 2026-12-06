@@ -99,8 +99,13 @@ describe("J-1 가업상속공제 raw 평가액 통일 (deriveFamilyBusinessValue
     expect(deriveFamilyBusinessValue([fbItem({ appraisedValue: V })])).toBe(V);
   });
 
-  it("J1-2: standardPrice 50억 → derive=50억", () => {
-    expect(deriveFamilyBusinessValue([fbItem({ standardPrice: V })])).toBe(V);
+  it("J1-2: 개인가업 부동산 standardPrice 50억 → derive=50억", () => {
+    // 주식은 기준시가 평가가 없어(§63①1호) standardPrice를 쓰지 않는다 — 기준시가 tier는 가업용 부동산으로 단언
+    expect(
+      deriveFamilyBusinessValue([
+        fbItem({ category: "real_estate_land", familyBusinessCategory: "business_real_estate", standardPrice: V }),
+      ]),
+    ).toBe(V);
   });
 
   it("J1-3: 비상장 V2 평가 → derive = V2 totalValuation (computeStockValuation)", () => {
