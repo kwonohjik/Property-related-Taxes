@@ -1,7 +1,7 @@
 /**
  * 세부담 시뮬레이션(D3c · D8) — 순수 함수(계획서 `multi-house-surcharge-judgment-menu.plan.md` §4.7 · P8).
  *
- * 실제 엔진(`calculateTransferTax`)을 두 번 부른다(T4 — 근사 산식 `buildMultiHouseTaxSimulation`은 쓰지 않는다):
+ * 실제 엔진(`calculateTransferTax`)을 두 번 부른다(T4 — 근사 산식은 MHS2612-MS-79로 제거):
  * - A = 판정과 같은 엔진 입력 + 취득가액·필요경비
  * - B = A 입력 + `forceNoMultiHouseSurcharge: true` — 중과가 애초에 없는 세대 구성의 세액(T3 · 술어 최상단 게이트)
  *
