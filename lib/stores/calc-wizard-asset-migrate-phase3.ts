@@ -196,6 +196,7 @@ export function applyPhase3Normalize(a: Record<string, unknown>): void {
   if (a.bgIsMinorDonee === undefined) a.bgIsMinorDonee = false;
   if (a.bgIsGenerationSkip === undefined) a.bgIsGenerationSkip = false;
   if (a.bgIsFiledOnTime === undefined) a.bgIsFiledOnTime = true;
+  if (typeof a.bgPriorUsedDeduction !== "string") a.bgPriorUsedDeduction = "";
   if (!Array.isArray(a.bgPriorGifts)) a.bgPriorGifts = [];
   if (a.bgGiftBuildingStdPriceAtTransfer === undefined) a.bgGiftBuildingStdPriceAtTransfer = "";
   // 겸용주택 × 부담부증여 — 채무 귀속·구분 감정평가 선언 (옛 저장분엔 없다 → 빈 문자열 = 미선택)

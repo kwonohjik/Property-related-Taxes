@@ -40,6 +40,16 @@ export function BurdenedGiftGiftTaxRows({ giftTax }: { giftTax: GiftTax }) {
       </td>
       <td className="text-right font-mono tabular-nums whitespace-nowrap">{fmt(giftTax.deduction)}</td>
     </tr>
+    {giftTax.priorUsedDeduction ? (
+      <tr data-testid="bg-gift-tax-prior-used">
+        <td className="py-1 pr-2 pl-6 text-caption text-muted-foreground">
+          {"    (공제 한도에서 10년 내 기사용 공제 "}
+          {fmt(giftTax.priorUsedDeduction)}
+          {"원을 뺀 금액 — 상증법 §53 후단)"}
+        </td>
+        <td />
+      </tr>
+    ) : null}
     <tr>
       <td className="py-1 pr-2 pl-3">{"  └ 증여세 과세표준"}</td>
       <td className="text-right font-mono tabular-nums whitespace-nowrap">{fmt(giftTax.taxBase)}</td>

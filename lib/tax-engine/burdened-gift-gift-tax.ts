@@ -96,6 +96,8 @@ export function buildBurdenedGiftGiftTax(params: {
     isMinorDonee: info.isMinorDonee ?? false,
     deductionInput: {
       donorRelation,
+      // §53 후단 — 합산되지 않는 증여에서 받은 공제. 종전에는 칸이 없어 한도 전액을 다시 공제했다(2026-12-06 리뷰 F-1).
+      priorUsedDeduction: info.priorUsedDeduction,
     },
     creditInput: {
       isFiledOnTime: info.isFiledOnTime ?? true,
@@ -104,6 +106,7 @@ export function buildBurdenedGiftGiftTax(params: {
   return {
     grossGiftValue: giftResult.grossGiftValue,
     deduction: giftResult.totalDeduction,
+    priorUsedDeduction: info.priorUsedDeduction || undefined,
     taxBase: giftResult.taxBase,
     computedTax: giftResult.computedTax,
     // §57 할증과세액 echo — 결과 행이 산출세액 + 할증 − 공제 = 결정세액으로 맞도록(R-c04-01). 산식 불변.
