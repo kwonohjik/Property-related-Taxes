@@ -229,3 +229,29 @@ describe("합가 상대 쪽 임대 — 중과 고지", () => {
     expect(notice(r)).toBe("");
   });
 });
+
+// MHS2612-MS-09 — 겸용 ⑭ 배선: 합가 전 보유 구성(구 §167의11①7호 · 2023.2.28. 전)이 단건과 같이 겸용 서브엔진에 닿는다.
+//   겸용은 2022.1.1. 이후 양도분만 받는다(⑧) — 구 호 시기는 2022.1.1.~2023.2.27. · 시료: 겸용(2015 취득) + 광명 입주권(2015) · 혼인 2020-05-01 · 2022-03-02 양도.
+describe("MHS2612-MS-09 겸용 — 합가 전 보유 구성 ⑭ 배선", () => {
+  const RIGHT = { id: "rt", type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: "2015-01-01", region: "capital", regionCode: GANGNAM };
+  const kind = (k: string) =>
+    runCalc(
+      form({
+        region: GANGNAM, res: R30, price: "2000000000", transfer: "2022-03-02", extra: { ...BIG, acquisitionDate: "2015-01-01" },
+        merge: { marriageDate: "2020-05-01", isFirstTransferredInMerge: true, presaleRights: [RIGHT], householdNoPresaleRightsConfirmed: false, mergedHouseholdFirstHouseKind: k } as never,
+      }),
+    );
+  it("MX-P04b-1 미선택 → 구 7호 배제 없음 · 2주택 중과 884,967,994 (종전 7호 배제 · 같은 시료 house_only는 142,698,955)", async () => {
+    const r = await kind("");
+    expect(r.issues).toEqual([]);
+    expect(r.result.multiHouseSurcharge.surchargeApplicable).toBe(true);
+    expect(r.result.multiHouseSurcharge.surchargeType).toBe("multi_house_2");
+    expect(payable(r)).toBe(884_967_994);
+  });
+  it("MX-P04b-2 house_only → 구 7호 배제 142,698,955 — 선언이 겸용 서브엔진에 닿는다(⑭ 키 누락 뮤턴트면 215,343,584 중과)", async () => {
+    const r = await kind("house_only");
+    expect(r.result.multiHouseSurcharge.surchargeApplicable).toBe(false);
+    expect(r.result.multiHouseSurcharge.exclusionReasons.map((e: { type: string }) => e.type)).toContain("marriage_merge");
+    expect(payable(r)).toBe(142_698_955);
+  });
+});

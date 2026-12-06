@@ -187,7 +187,7 @@ describe("판정 사실 키 세액 — 둘째 지분도 단건과 같다", () =>
 
 /** 소스 목록을 import하지 않는다 — 목록에서 키가 빠지면 이 행도 같이 빠져 아무것도 못 잡는다. */
 const FACT_KEYS = [
-  "houses", "sellingHouseId", "marriageMerge", "parentalCareMerge", "isFirstTransferredInMerge", "temporaryTwoHouse", "winWinRentalHouse",
+  "houses", "sellingHouseId", "marriageMerge", "parentalCareMerge", "mergedHouseholdFirstHouse", "isFirstTransferredInMerge", "temporaryTwoHouse", "winWinRentalHouse",
   "specialHouseExclusions", "rentalHousingException", "oneHouseExemptionProviso", "gracePeriod", "unavoidableOutsideCapitalHouse",
   "regionCode", "regionInDesignatedDistrict",
 ] as const;
@@ -198,6 +198,7 @@ describe("판정 사실 키 — 둘째 지분 카드가 첫 지분과 같은 값
     Object.assign(body, {
       marriageMerge: { marriageDate: "2023-06-28" },
       parentalCareMerge: undefined,
+      mergedHouseholdFirstHouse: { kind: "house_only" }, // MHS2612-MS-09
       winWinRentalHouse: { winWinContractDate: "2021-03-01", increaseRatePct: 3, priorLeaseMonths: 24, winWinLeaseMonths: 24 },
       oneHouseExemptionProviso: { reason: "expropriation" },
       gracePeriod: { contractDate: "2026-05-01" },

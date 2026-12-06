@@ -180,6 +180,8 @@ export function runMultiHouseSurchargeStep(
       rightDeemingCitedByOldClause1: deemed?.citedByOldClause1,
       marriageMerge: workingInput.marriageMerge,
       parentalCareMerge: workingInput.parentalCareMerge,
+      // MHS2612-MS-09 — 구 §167의11①6·7호 합가 전 보유 구성(미선택은 모름 = 불성립)
+      mergedHouseholdFirstHouse: workingInput.mergedHouseholdFirstHouse,
       presaleRights: workingInput.presaleRights ?? [],
       gracePeriod: workingInput.gracePeriod,
       // §154① 보유·거주 요건 precompute (배제2 §155⑤ 의제 게이트). 미산정 시 undefined → 엔진 충족 간주

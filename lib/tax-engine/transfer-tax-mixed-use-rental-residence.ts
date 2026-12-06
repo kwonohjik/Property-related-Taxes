@@ -113,7 +113,7 @@ export function withRentalResidenceSurchargeHouses(
   if (!houses || houses.length === 0) return asset.multiHouse;
   if (asset.multiHouse) return { ...asset.multiHouse, houses };
   const source = asset.rentalResidenceInput!;
-  return {
+  const fromSource = {
     houses,
     sellingHouseId: "selling",
     presaleRights: source.presaleRights ?? [],
@@ -121,7 +121,14 @@ export function withRentalResidenceSurchargeHouses(
     isRegulatedArea: asset.surchargeFallback?.isRegulatedArea ?? false,
     marriageMerge: source.marriageMerge,
     parentalCareMerge: source.parentalCareMerge,
+    mergedHouseholdFirstHouse: source.mergedHouseholdFirstHouse, // MHS2612-MS-09
     gracePeriod: source.gracePeriod,
     unavoidableOutsideCapitalHouse: false,
-  };
+  } satisfies NonNullable<MixedUseAssetInput["multiHouse"]>;
+  // MHS2612-MS-09 — 선택 키는 빠져도 컴파일이 통과한다 — `mixed-use-asset-input.ts`의 `_mixedMultiHouseGuards`와 같은 키 가드(제외 목록 없음).
+  const _rentalMultiHouseGuards: [
+    Exclude<keyof NonNullable<MixedUseAssetInput["multiHouse"]>, keyof typeof fromSource> extends never ? true : never,
+  ] = [true];
+  void _rentalMultiHouseGuards;
+  return fromSource;
 }

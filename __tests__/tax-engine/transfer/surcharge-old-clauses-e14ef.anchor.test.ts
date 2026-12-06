@@ -28,6 +28,7 @@ import type { HouseInfo, MultiHouseSurchargeInput } from "@/lib/tax-engine/types
 import { determineSurchargeExclusion } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes";
 import {
+  oldMergeRightCompositionVerdict,
   qualifiesOldClause8TemporaryTwoHouse,
   resolveOldMergeRightClause,
 } from "@/lib/tax-engine/data/surcharge-old-clauses-era";
@@ -273,25 +274,48 @@ describe("E-14f 구 §167의11①6호(동거봉양 10년)·7호(혼인 5년) —
     isFirstTransferredInMerge: true,
     marriageMerge: { marriageDate: D(d) },
   });
+  // MHS2612-MS-09 — 구 6·7호는 합가 전 보유 구성 선언이 「주택 1채만」(`house_only`)일 때만 선다. 미선택은 모름 = 불성립(아래 F2-1n·F2-2·F2-W·F2-B).
+  const HO = { mergedHouseholdFirstHouse: { kind: "house_only" as const } };
 
-  it("F2-1 7호 — 혼인 전 각자 주택·입주권 · 혼인 후 1년 10개월 양도 → 중과 배제 667,342,500 (종전 423,115,000 → 236,365,800)", () => {
-    // 결정 #7 — 합가 전 보유 구성 공란이 판정 보류(비과세 종전 유지)에서 불성립(§89② 배제 확정)이 됐다. 구 7호 중과 배제는 그대로 서지만
-    //   §89②로 1세대1주택 지위가 거둬져 장기보유특별공제가 표2(보유+거주)에서 표1로 내려간다(236,365,800 → 667,342,500).
-    const r = calc(oneRight("2016-01-01", "2019-01-01", "2022-03-02", marriage("2020-05-01")));
-    expect(r).toMatchObject({ totalTax: 667_342_500, reasons: "marriage_merge", surchargeType: "none" });
+  it("F2-1 7호 — 혼인 전 각자 주택·입주권 · 합가 전 보유 구성 「주택 1채만」 · 혼인 후 1년 10개월 양도 → 중과 배제 236,365,800 (미선택 1,141,772,500 — F2-1n)", () => {
+    // MHS2612-MS-09 — 구 7호는 「각자 1주택 또는 1권리」라 합가 전 보유 구성 선언(`house_only`)이 있어야 선다. 장기보유특별공제는 표2(보유+거주) — §89② 합가 예외가 선다.
+    const r = calc(oneRight("2016-01-01", "2019-01-01", "2022-03-02", { ...marriage("2020-05-01"), ...HO }));
+    expect(r).toMatchObject({ totalTax: 236_365_800, reasons: "marriage_merge", surchargeType: "none" });
     expect(r.detail).toContain(MULTI_HOUSE.HOUSE_RIGHT_MARRIAGE_MERGE_BASIS_OLD);
   });
 
-  it("F2-2 6호 — 동거봉양 합가 8년 후 양도 → 중과 배제 600,022,500 (종전 274,065,000 → 211,233,000, 구성 공란 = §89② 배제 확정으로 장특 표1)", () => {
-    const r = calc(
-      oneRight("2012-01-01", "2013-06-01", "2022-03-02", {
-        wasRegulatedAtAcquisition: false,
-        isFirstTransferredInMerge: true,
-        parentalCareMerge: { mergeDate: D("2014-01-01"), parentAge: "over_60" as const },
-      }),
-    );
-    expect(r).toMatchObject({ totalTax: 600_022_500, reasons: "parental_care_merge" });
+  it("F2-1n MHS2612-MS-09 [음성] 같은 시료 · 합가 전 보유 구성 미선택 → 모름 = 불성립 · 2주택 중과 1,141,772,500 (종전 7호 배제 667,342,500)", () => {
+    const r = calc(oneRight("2016-01-01", "2019-01-01", "2022-03-02", marriage("2020-05-01")));
+    expect(r).toMatchObject({ totalTax: SURCHARGED_2022, reasons: "", surchargeType: "multi_house_2" });
+  });
+
+  it("F2-1k MHS2612-MS-09 [음성] 선언이 있어도 「주택 1채만」이 아니면 불성립 — 어느 갈래도 7호 배제 없음(중과 축만 단언)", () => {
+    const base = oneRight("2016-01-01", "2019-01-01", "2022-03-02", marriage("2020-05-01"));
+    for (const kind of [
+      { kind: "none" as const },
+      { kind: "succeeded_right" as const, ownedBeforeRight: true },
+      { kind: "presale_right" as const, ownedBeforeRight: true },
+      { kind: "right_only" as const },
+    ]) {
+      // 세액은 단언하지 않는다 — §89② 합가 예외가 상대방 요건(§156의2⑨ 「제1호에 해당하는 다른 자」) 없이 서는 별건 결함 O-11(a)이 섞인 값이다
+      //   (그 수정 때 세액 단언 추가).
+      const r = calc({ ...base, mergedHouseholdFirstHouse: kind });
+      expect(r.surchargeType, kind.kind).toBe("multi_house_2");
+      expect(r.reasons, kind.kind).not.toContain("marriage_merge");
+    }
+  });
+
+  it("F2-2 6호 — 동거봉양 합가 8년 후 양도 · 「주택 1채만」 → 중과 배제 211,233,000 (미선택 768,322,500)", () => {
+    const x = {
+      wasRegulatedAtAcquisition: false,
+      isFirstTransferredInMerge: true,
+      parentalCareMerge: { mergeDate: D("2014-01-01"), parentAge: "over_60" as const },
+    };
+    const r = calc(oneRight("2012-01-01", "2013-06-01", "2022-03-02", { ...x, ...HO }));
+    expect(r).toMatchObject({ totalTax: 211_233_000, reasons: "parental_care_merge" });
     expect(r.detail).toContain(MULTI_HOUSE.HOUSE_RIGHT_PARENTAL_CARE_MERGE_BASIS_OLD);
+    // MHS2612-MS-09 [음성] 합가 전 보유 구성 미선택 → 6호도 불성립(동거봉양 축은 차감 가드 없이 구성만 본다)
+    expect(calc(oneRight("2012-01-01", "2013-06-01", "2022-03-02", x))).toMatchObject({ totalTax: 768_322_500, reasons: "", surchargeType: "multi_house_2" });
   });
 
   it("F2-n1 입주권을 혼인 뒤 취득 → 「합침으로써」 아님(7호 아님) — 그러나 종전주택 1년 후 취득 + 3년 이내 양도라 구 1호(§156의2③)로 배제 236,365,800 (종전 423,115,000)", () => {
@@ -313,19 +337,26 @@ describe("E-14f 구 §167의11①6호(동거봉양 10년)·7호(혼인 5년) —
   });
 
   it("F2-W 「혼인한 날부터 5년이 경과하지 않은」 경계 — 혼인 2017-03-02 → 2022-03-02 배제 · 03-03 중과", () => {
-    expect(calc(oneRight("2014-01-01", "2015-06-01", "2022-03-02", marriage("2017-03-02"))).reasons).toBe("marriage_merge");
-    expect(calc(oneRight("2014-01-01", "2015-06-01", "2022-03-03", marriage("2017-03-02")))).toMatchObject({
+    // MHS2612-MS-09 — 합가 전 보유 구성 「주택 1채만」 선언 기준(223,799,400). 미선택은 같은 시료가 중과(F2-Wn).
+    const ho = { ...marriage("2017-03-02"), ...HO };
+    expect(calc(oneRight("2014-01-01", "2015-06-01", "2022-03-02", ho))).toMatchObject({ totalTax: 223_799_400, reasons: "marriage_merge" });
+    expect(calc(oneRight("2014-01-01", "2015-06-01", "2022-03-03", ho))).toMatchObject({
+      totalTax: SURCHARGED_2022,
       reasons: "",
       surchargeType: "multi_house_2",
     });
+    // F2-Wn [음성] 미선택 — 경계일에도 7호 배제 없음(종전 633,682,500)
+    expect(calc(oneRight("2014-01-01", "2015-06-01", "2022-03-02", marriage("2017-03-02")))).toMatchObject({ totalTax: SURCHARGED_2022, reasons: "" });
   });
 
   it("F2-B 2023.2.27./28. 경계 — 27일 7호 배제 1,120,350,000(종전 1,141,178,500) · 28일 6·7호 삭제 → 중과", () => {
     const m = { marriageMerge: { marriageDate: D("2021-09-01") } };
-    expect(calc(oneRight("2021-06-01", "2021-08-01", "2023-02-27", m))).toMatchObject({
+    // MHS2612-MS-09 — 27일 7호 배제는 합가 전 보유 구성 「주택 1채만」 선언 기준. 미선택은 27일에도 중과(1,141,178,500).
+    expect(calc(oneRight("2021-06-01", "2021-08-01", "2023-02-27", { ...m, ...HO }))).toMatchObject({
       totalTax: 1_120_350_000,
       reasons: "marriage_merge",
     });
+    expect(calc(oneRight("2021-06-01", "2021-08-01", "2023-02-27", m))).toMatchObject({ totalTax: 1_141_178_500, reasons: "" });
     expect(calc(oneRight("2021-06-01", "2021-08-01", "2023-02-28", m))).toMatchObject({
       totalTax: 1_141_178_500,
       reasons: "",
@@ -458,6 +489,8 @@ describe("구 호 leaf — 요건 술어", () => {
       sellingHouseAcquisitionDate: D("2016-01-01"),
       countedRightAcquisitionDates: [D("2020-05-01")],
       marriageDate: D("2020-05-01"),
+      composition: "met" as const, // MHS2612-MS-09
+      skipMarriageAxis: false,
     };
     expect(resolveOldMergeRightClause(p)).toMatchObject({ kind: "marriage", years: 5 });
     expect(resolveOldMergeRightClause({ ...p, countedRightAcquisitionDates: [] })).toBeUndefined();
@@ -466,6 +499,31 @@ describe("구 호 leaf — 요건 술어", () => {
     expect(
       resolveOldMergeRightClause({ ...p, marriageDate: undefined, parentalCareMergeDate: D("2013-01-01"), sellingHouseAcquisitionDate: D("2012-01-01"), countedRightAcquisitionDates: [D("2012-06-01")] }),
     ).toMatchObject({ kind: "parental_care", years: 10 });
+  });
+
+  it("MHS2612-MS-09 6·7호 — 구성 진리표(met만 성립) · 혼인 축만 차감 가드로 건너뛴다", () => {
+    expect(oldMergeRightCompositionVerdict(undefined)).toBe("unknown");
+    expect(oldMergeRightCompositionVerdict({ kind: "house_only" })).toBe("met");
+    expect(oldMergeRightCompositionVerdict({ kind: "none" })).toBe("unmet");
+    expect(oldMergeRightCompositionVerdict({ kind: "right_only" })).toBe("unmet");
+    expect(oldMergeRightCompositionVerdict({ kind: "initial_right", acquiredAfterApproval: true, residedOneYear: true })).toBe("unmet");
+    expect(oldMergeRightCompositionVerdict({ kind: "succeeded_right", ownedBeforeRight: true })).toBe("unmet");
+    expect(oldMergeRightCompositionVerdict({ kind: "presale_right", ownedBeforeRight: true })).toBe("unmet");
+    const p = {
+      transferDate: D("2022-03-02"),
+      sellingHouseAcquisitionDate: D("2016-01-01"),
+      countedRightAcquisitionDates: [D("2019-01-01")],
+      marriageDate: D("2020-05-01"),
+      parentalCareMergeDate: D("2020-06-01"),
+      composition: "met" as const,
+      skipMarriageAxis: false,
+    };
+    expect(resolveOldMergeRightClause(p)).toMatchObject({ kind: "marriage" });
+    expect(resolveOldMergeRightClause({ ...p, composition: "unmet" })).toBeUndefined();
+    expect(resolveOldMergeRightClause({ ...p, composition: "unknown" })).toBeUndefined();
+    // 차감이 일어난 세대는 혼인 축(7호)만 건너뛴다 — 동거봉양 축(6호)은 차감이 없어 그대로 선다
+    expect(resolveOldMergeRightClause({ ...p, skipMarriageAxis: true })).toMatchObject({ kind: "parental_care" });
+    expect(resolveOldMergeRightClause({ ...p, skipMarriageAxis: true, parentalCareMergeDate: undefined })).toBeUndefined();
   });
 });
 

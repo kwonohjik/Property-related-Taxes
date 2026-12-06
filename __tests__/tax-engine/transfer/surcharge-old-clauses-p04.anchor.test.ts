@@ -16,8 +16,11 @@ import type {
   DeemedOneHouseBasis,
   HouseInfo,
   MultiHouseSurchargeInput,
+  PresaleRight,
 } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import type { ParentalCareParentAge } from "@/lib/tax-engine/types/transfer.types";
+import { withRentalResidenceSurchargeHouses } from "@/lib/tax-engine/transfer-tax-mixed-use-rental-residence";
+import type { MixedUseAssetInput } from "@/lib/tax-engine/types/transfer-mixed-use.types";
 
 const D = (s: string) => new Date(s);
 const house = (id: string, acq: string): HouseInfo => ({
@@ -109,5 +112,97 @@ describe("MHS2612-MS-10 종단 — 중과 배제 여부가 갈릴 때만 warning
     expect(t.isExcluded).toBe(true);
     expect(t.warnings).toBeUndefined();
     expect(terminal(input("2021-06-01", "care_benefit", { deemedOneHouseBy155: undefined })).warnings).toBeUndefined();
+  });
+});
+
+/**
+ * MHS2612-MS-09 — 구 §167의11①6·7호(주택 1 + 권리 1) 합가 전 보유 구성 · 차감 가드 · 고지(판정이 갈린 바로 그 분기에서 만든다).
+ * 시료: 양도 주택 2016 · 입주권 2019 · 혼인 2020-05-01(또는 동거봉양 2014) · 양도 2022-03-02. 중과 주택 수 2(주택 1 + 권리 1).
+ */
+describe("MHS2612-MS-09 구 6·7호 — 합가 전 보유 구성 · { reason, notices }", () => {
+  const RIGHT: PresaleRight = { id: "rt", type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: D("2019-01-01"), region: "capital" };
+  const RIGHT09 = { ...RIGHT, acquisitionDate: D("2013-06-01") };
+  const marriage = (over: Partial<MultiHouseSurchargeInput> = {}): MultiHouseSurchargeInput => ({
+    houses: [house("selling", "2016-01-01")],
+    sellingHouseId: "selling",
+    transferDate: D("2022-03-02"),
+    isOneHousehold: true,
+    presaleRights: [RIGHT],
+    marriageMerge: { marriageDate: D("2020-05-01") },
+    ...over,
+  });
+  const run = (i: MultiHouseSurchargeInput, subtracted = false) => resolveDeemedSurchargeExclusion(i, 2, 1, subtracted, [RIGHT]);
+
+  it("09-2 미선택 — 배제 없음 + 고지 1건(채널 중립 · 판정 메뉴 공용 입력 · 「보유 주택·권리」 단계 · 확인 필요 · 조문 상수 보간)", () => {
+    const r = run(marriage());
+    expect(r.reason).toBeUndefined();
+    expect(r.notices).toHaveLength(1);
+    expect(r.notices[0]).toContain(MULTI_HOUSE.HOUSE_RIGHT_MARRIAGE_MERGE_BASIS_OLD);
+    expect(r.notices[0]).toContain("판정 메뉴(1세대1주택 비과세·다주택 중과 공용 입력)");
+    expect(r.notices[0]).toContain("「보유 주택·권리」 단계");
+    expect(r.notices[0]).toContain("확인 필요");
+  });
+  it("09-4 house_only — 7호 배제 · 고지 없음(양성)", () => {
+    const r = run(marriage({ mergedHouseholdFirstHouse: { kind: "house_only" } }));
+    expect(r.reason?.type).toBe("marriage_merge");
+    expect(r.notices).toEqual([]);
+  });
+  it("09-3 none · 입주권 갈래 · right_only — 사실로 불성립 · 고지 없음(열람 전 기본은 고지 없는 불성립)", () => {
+    for (const kind of [{ kind: "none" as const }, { kind: "right_only" as const }, { kind: "succeeded_right" as const, ownedBeforeRight: true }]) {
+      expect(run(marriage({ mergedHouseholdFirstHouse: kind })), kind.kind).toEqual({ reason: undefined, notices: [] });
+    }
+  });
+  it("09-5 동거봉양(6호) 미선택 — 불성립 + 동거봉양 근거 상수 고지 · house_only면 6호 배제", () => {
+    const pc = marriage({ houses: [house("selling", "2012-01-01")], presaleRights: [RIGHT09], marriageMerge: undefined, parentalCareMerge: { mergeDate: D("2014-01-01"), parentAge: "over_60" } });
+    const run09 = (i: MultiHouseSurchargeInput) => resolveDeemedSurchargeExclusion(i, 2, 1, false, [RIGHT09]);
+    const r = run09(pc);
+    expect(r.reason).toBeUndefined();
+    expect(r.notices).toHaveLength(1);
+    expect(r.notices[0]).toContain(MULTI_HOUSE.HOUSE_RIGHT_PARENTAL_CARE_MERGE_BASIS_OLD);
+    expect(run09({ ...pc, mergedHouseholdFirstHouse: { kind: "house_only" } }).reason?.type).toBe("parental_care_merge");
+  });
+  it("09-10 차감 가드 — 배우자 차감이 일어난 세대는 혼인 축(7호)을 적용하지 않는다(house_only여도) · 미선택이어도 혼인 축 고지 없음", () => {
+    expect(run(marriage({ mergedHouseholdFirstHouse: { kind: "house_only" } }), true)).toEqual({ reason: undefined, notices: [] });
+    expect(run(marriage(), true)).toEqual({ reason: undefined, notices: [] });
+  });
+  it("09-10b 차감 가드는 혼인 축만 — 같은 세대의 동거봉양 축(6호)은 차감과 무관하게 선다", () => {
+    const both = marriage({ parentalCareMerge: { mergeDate: D("2020-06-01"), parentAge: "over_60" }, mergedHouseholdFirstHouse: { kind: "house_only" } });
+    expect(run(both, false).reason?.type).toBe("marriage_merge");
+    expect(run(both, true).reason?.type).toBe("parental_care_merge");
+  });
+  it("구 1호가 먼저 서면 그 배제가 남고 고지는 없다 · 구 호 시기 밖(2023-03-01) 고지 없음", () => {
+    const one = run(
+      marriage({ deemedOneHouseBy155: "house_with_redevelopment_right", rightDeemingCitedByOldClause1: true }),
+    );
+    expect(one.reason?.type).toBe("right_holding_one_house");
+    expect(one.notices).toEqual([]);
+    expect(run(marriage({ transferDate: D("2023-03-01") })).notices).toEqual([]);
+  });
+  it("종단 — 미선택 비배제 시 warnings에 고지 1건 · house_only(배제)면 warnings 없음", () => {
+    const unknown = determineSurchargeExclusion(marriage(), 2, null, null, new Set(), false, 1, [RIGHT]);
+    expect(unknown.isExcluded).toBe(false);
+    expect((unknown.warnings ?? []).filter((w) => w.includes("보유 구성을 선택하지 않아"))).toHaveLength(1);
+    const ho = determineSurchargeExclusion(marriage({ mergedHouseholdFirstHouse: { kind: "house_only" } }), 2, null, null, new Set(), false, 1, [RIGHT]);
+    expect(ho.isExcluded).toBe(true);
+    expect(ho.warnings).toBeUndefined();
+  });
+});
+
+/**
+ * MHS2612-MS-09 V9 — 겸용 ⑳ 「명부 없음」 경로(`withRentalResidenceSurchargeHouses`)에 실제로 닿는 계산기 시료는 찾지 못했다(시료는 `asset.multiHouse` 경로를 탄다 —
+ * 같은 시료에서 그 경로의 키를 지우면 결론이 바뀌지만 이 함수의 키를 지워도 바뀌지 않았다). 도달 시료가 없으므로 함수를 직접 불러 키가 실린다는 사실과
+ * 「선택 키 누락은 컴파일이 못 잡는다」는 것을 고정한다(키 가드는 함수 안에 있다).
+ */
+describe("MHS2612-MS-09 withRentalResidenceSurchargeHouses — mergedHouseholdFirstHouse 키(도달 시료 없음 · 직접 호출)", () => {
+  it("명부 없음(asset.multiHouse 없음) + ⑳ 판정 집합 — source 선언이 multiHouse 리터럴에 실린다", () => {
+    const decl = { kind: "house_only" as const };
+    const asset = {
+      rentalResidenceInput: { isOneHousehold: true, presaleRights: [], mergedHouseholdFirstHouse: decl },
+      surchargeFallback: { isRegulatedArea: true },
+    } as unknown as MixedUseAssetInput;
+    const houses = [house("selling", "2015-01-01")] as unknown as NonNullable<MixedUseAssetInput["multiHouse"]>["houses"];
+    const r = withRentalResidenceSurchargeHouses(asset, { surchargeHouses: houses } as never);
+    expect(r?.mergedHouseholdFirstHouse).toEqual(decl);
+    expect(r?.sellingHouseId).toBe("selling");
   });
 });

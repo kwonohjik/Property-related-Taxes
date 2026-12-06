@@ -44,6 +44,7 @@ import {
 import { resolveMergeExemptionYears } from "./data/merge-exemption-era";
 import {
   isOldSurchargeClauseEra,
+  oldMergeRightCompositionVerdict,
   resolveOldMergeRightClause,
 } from "./data/surcharge-old-clauses-era";
 import type {
@@ -295,8 +296,19 @@ export function resolveDeemedSurchargeExclusion(
   marriageSubtractionApplied: boolean,
   countedRightList: readonly PresaleRight[] = [],
 ): { reason: ExclusionReason | undefined; notices: string[] } {
-  const old = resolveOldClauseExclusion(input, effectiveHouseCount, countedRightCount, countedRightList);
-  if (old) return { reason: old, notices: [] };
+  // MHS2612-MS-09 — 구 6·7호의 혼인 축은 §167의3⑨·§167의4⑤ 배우자 차감이 일어난 세대에 적용하지 않는다(가드 순서: 구 호 판정 앞에서 값을 넘긴다).
+  const old = resolveOldClauseExclusion(input, effectiveHouseCount, countedRightCount, countedRightList, marriageSubtractionApplied);
+  if (old.reason) return old;
+  const rest = resolveDeemedAfterOldClause(input, effectiveHouseCount, countedRightCount, marriageSubtractionApplied);
+  return rest.reason ? rest : { reason: undefined, notices: [...old.notices, ...rest.notices] };
+}
+
+function resolveDeemedAfterOldClause(
+  input: MultiHouseSurchargeInput,
+  effectiveHouseCount: number,
+  countedRightCount: number,
+  marriageSubtractionApplied: boolean,
+): { reason: ExclusionReason | undefined; notices: string[] } {
   const deemed = input.deemedOneHouseBy155;
   if (!deemed) return { reason: undefined, notices: [] };
   if ((deemed === "marriage_merge" || deemed === "marriage_merge_overlap") && marriageSubtractionApplied) {
@@ -376,18 +388,23 @@ function resolveOldClauseExclusion(
   effectiveHouseCount: number,
   countedRightCount: number,
   countedRights: readonly PresaleRight[],
-): ExclusionReason | undefined {
-  if (!isOldSurchargeClauseEra(input.transferDate) || effectiveHouseCount !== 2) return undefined;
+  marriageSubtractionApplied: boolean,
+): { reason: ExclusionReason | undefined; notices: string[] } {
+  const NONE = { reason: undefined, notices: [] as string[] };
+  if (!isOldSurchargeClauseEra(input.transferDate) || effectiveHouseCount !== 2) return NONE;
   const rights = Math.max(countedRightCount, 0);
 
   if (rights === 0) {
-    if (input.oldClause8TemporaryTwoHouse !== true) return undefined;
+    if (input.oldClause8TemporaryTwoHouse !== true) return NONE;
     return {
-      type: "temporary_two_house",
-      detail: `일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (${MULTI_HOUSE.TEMP_TWO_HOUSE_2HOUSE_BASIS_OLD})`,
+      reason: {
+        type: "temporary_two_house",
+        detail: `일시적 2주택 종전 주택 — 다른 주택 취득일부터 3년 이내 (${MULTI_HOUSE.TEMP_TWO_HOUSE_2HOUSE_BASIS_OLD})`,
+      },
+      notices: [],
     };
   }
-  if (rights !== 1) return undefined;
+  if (rights !== 1) return NONE;
 
   // 구 1호 — 「제156조의2제3항부터 제5항까지 또는 제156조의3제2항ㆍ제3항에 따라 … 양도소득세가 과세되는 주택」
   const deemed = input.deemedOneHouseBy155;
@@ -396,13 +413,18 @@ function resolveOldClauseExclusion(
     input.rightDeemingCitedByOldClause1 === true
   ) {
     return {
-      type: "right_holding_one_house",
-      detail: `${deemedSourceLabel(input)} — 중과 배제 (${MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_DEEMED_BASIS_OLD})`,
+      reason: {
+        type: "right_holding_one_house",
+        detail: `${deemedSourceLabel(input)} — 중과 배제 (${MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_DEEMED_BASIS_OLD})`,
+      },
+      notices: [],
     };
   }
 
   // 구 6호(동거봉양)·7호(혼인) — 합침으로써 주택 1 + 권리 1
-  const merge = resolveOldMergeRightClause({
+  //   MHS2612-MS-09: 「각자 1주택 또는 1권리」 구성은 합가 전 보유 구성 선언(`mergedHouseholdFirstHouse`)으로 판정한다 — 미선택은 모름 = 불성립.
+  //   혼인 축은 §167의3⑨·§167의4⑤ 배우자 차감이 일어난 세대(`marriageSubtractionApplied`)에는 적용하지 않는다(동거봉양 축에는 차감이 없다).
+  const mergeArgs = {
     transferDate: input.transferDate,
     sellingHouseAcquisitionDate: input.houses.find((x) => x.id === input.sellingHouseId)?.acquisitionDate,
     countedRightAcquisitionDates: countedRights.map((r) => r.acquisitionDate),
@@ -413,15 +435,39 @@ function resolveOldClauseExclusion(
       parentalCareAgeVerdict(input.parentalCareMerge?.parentAge, "156_2_8", input.transferDate) === "met"
         ? input.parentalCareMerge?.mergeDate
         : undefined,
-  });
-  if (!merge) return undefined;
+    skipMarriageAxis: marriageSubtractionApplied,
+  };
+  const composition = oldMergeRightCompositionVerdict(input.mergedHouseholdFirstHouse);
+  const merge = resolveOldMergeRightClause({ ...mergeArgs, composition });
+  if (!merge) {
+    // 선택하면 결론이 바뀔 때만 고지한다 — 같은 인자 객체에서 composition만 met으로 바꿔 다시 부른다(판정·고지 조건이 갈라지지 않는다).
+    const ifDeclared = composition === "unknown" ? resolveOldMergeRightClause({ ...mergeArgs, composition: "met" }) : undefined;
+    return { reason: undefined, notices: ifDeclared ? [oldMergeCompositionNotice(ifDeclared.kind)] : [] };
+  }
   const marriage = merge.kind === "marriage";
   return {
-    type: marriage ? "marriage_merge" : "parental_care_merge",
-    detail:
-      `${marriage ? "혼인일" : "동거봉양 합가일"}(${merge.mergeDate.toISOString().slice(0, 10)}) ${merge.years}년 이내 — ` +
-      `합가로 주택 1 + 권리 1 · 중과 배제 (${
-        marriage ? MULTI_HOUSE.HOUSE_RIGHT_MARRIAGE_MERGE_BASIS_OLD : MULTI_HOUSE.HOUSE_RIGHT_PARENTAL_CARE_MERGE_BASIS_OLD
-      })`,
+    reason: {
+      type: marriage ? "marriage_merge" : "parental_care_merge",
+      detail:
+        `${marriage ? "혼인일" : "동거봉양 합가일"}(${merge.mergeDate.toISOString().slice(0, 10)}) ${merge.years}년 이내 — ` +
+        `합가로 주택 1 + 권리 1 · 중과 배제 (${
+          marriage ? MULTI_HOUSE.HOUSE_RIGHT_MARRIAGE_MERGE_BASIS_OLD : MULTI_HOUSE.HOUSE_RIGHT_PARENTAL_CARE_MERGE_BASIS_OLD
+        })`,
+    },
+    notices: [],
   };
+}
+
+/**
+ * MHS2612-MS-09 — 구 6·7호 합가 전 보유 구성 미선택 고지(확인 필요). 채널 중립: 다주택 중과 판정 메뉴도 1주택 메뉴와 같은
+ * 「합가 전 보유 구성」 카드를 자기 「보유 주택·권리」 단계에 그린다(계산기에는 그 카드가 없다).
+ */
+function oldMergeCompositionNotice(kind: "marriage" | "parental_care"): string {
+  const basis =
+    kind === "marriage" ? MULTI_HOUSE.HOUSE_RIGHT_MARRIAGE_MERGE_BASIS_OLD : MULTI_HOUSE.HOUSE_RIGHT_PARENTAL_CARE_MERGE_BASIS_OLD;
+  return (
+    `합가(${kind === "marriage" ? "혼인" : "동거봉양"}) 전 보유 구성을 선택하지 않아 ${basis} 중과 배제를 적용하지 않았습니다(확인 필요). ` +
+    "합가 전 이 주택을 소유하던 사람이 1주택만 갖고 있었는지 판정 메뉴(1세대1주택 비과세·다주택 중과 공용 입력)의 " +
+    "「보유 주택·권리」 단계 「합가 전 보유 구성」에서 사실대로 선택하면 판정합니다."
+  );
 }

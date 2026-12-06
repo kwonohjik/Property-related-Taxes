@@ -192,6 +192,7 @@ export function calculateBundledTransfer(
       sellingHouseId: data.sellingHouseId,
       marriageMerge: engineInput.marriageMerge,
       parentalCareMerge: engineInput.parentalCareMerge,
+      mergedHouseholdFirstHouse: engineInput.mergedHouseholdFirstHouse, // MHS2612-MS-09
       isFirstTransferredInMerge: engineInput.isFirstTransferredInMerge,
       gracePeriod: engineInput.gracePeriod,
       unavoidableOutsideCapitalHouse: engineInput.unavoidableOutsideCapitalHouse,

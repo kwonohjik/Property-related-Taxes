@@ -236,6 +236,7 @@ export const SHARE_HOUSE_FACT_KEYS = [
   "sellingHouseId",
   "marriageMerge",
   "parentalCareMerge",
+  "mergedHouseholdFirstHouse", // MHS2612-MS-09 — 구 §167의11①6·7호 합가 전 보유 구성
   "isFirstTransferredInMerge",
   "temporaryTwoHouse",
   "winWinRentalHouse",
@@ -264,6 +265,7 @@ export interface MixedUseCompanionContext {
     | "sellingHouseId"
     | "marriageMerge"
     | "parentalCareMerge"
+    | "mergedHouseholdFirstHouse"
     | "isFirstTransferredInMerge"
     | "gracePeriod"
     | "unavoidableOutsideCapitalHouse"

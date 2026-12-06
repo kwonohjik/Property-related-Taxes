@@ -11,7 +11,7 @@ import { determineMultiHouseSurcharge } from "./multi-house-surcharge";
 import { transitionExemptionMonths } from "./multi-house-surcharge-exclusion";
 import { withTaxIncentiveHouseNotices } from "./surcharge-tax-incentive-house-link";
 import { assembleSurchargeHouseSet, linkSurchargeHousesForSelling } from "./transfer-tax-judgment-steps";
-import { SURCHARGE_TRANSITION } from "./legal-codes";
+import { MULTI_HOUSE, SURCHARGE_TRANSITION } from "./legal-codes";
 import { buildNarrativeSteps, SELLING_RIGHT_ROW_ID, type SurchargeNarrative } from "./multi-house-surcharge-narrative-steps";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -42,7 +42,7 @@ export function decisionStageOf(r: MultiHouseSurchargeResult): DecisionStage {
 
 /** 민감도 — 간이 판정이 중과일 때 결론을 바꿀 수 있는, 명부 행에 없는 사실 */
 export interface SurchargeSensitivity {
-  id: "S1" | "S2" | "S3";
+  id: "S1" | "S2" | "S3" | "S7";
   message: string;
 }
 
@@ -102,6 +102,9 @@ export function judgeSurchargeRowSimplified(
     marriageMerge: workingInput.marriageMerge,
     parentalCareMerge: workingInput.parentalCareMerge,
     presaleRights: workingInput.presaleRights ?? [],
+    // MHS2612-MS-09 — `mergedHouseholdFirstHouse`는 일부러 넘기지 않는다: 「합가 전 최초양도주택을 소유하던 사람」의 보유 구성이라 양도 주택
+    //   한 채에 묶인 사실이다(D6 전환 때 지워진다) — 다른 주택 행의 판정에 넣으면 다른 사람에 관한 선언이 이 행의 결론을 정한다.
+    //   간이 판정 행은 「모름」(구 6·7호 불성립)이고, 선언하면 결론이 바뀔 행은 민감도 S7이 알린다(`surchargeRowSensitivity`). anchor RW-2가 지킨다.
   };
   // 원시 플래그(`isRegulatedArea`)는 원래 양도 주택의 소재지다 — 이 행에 쓰지 않는다. 코드가 없으면 지정으로 본다(모름 = 불리).
   const regionCodeMissing = !row.regionCode;
@@ -128,6 +131,9 @@ const S1_MESSAGE =
   "이 주택을 팔 때의 보유·거주 사실(일시적 2주택 등 소득세법 시행령 §155 특례)에 따라 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요";
 const S2_MESSAGE =
   "수도권 밖 부득이한 사유 주택(소득세법 시행령 §155⑧ · §167의10①4호)에 해당하면 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요";
+/** MHS2612-MS-09 — 구 §167의11①6·7호 합가 전 보유 구성(「모름」이라 중과가 된 행) */
+const s7Message = (clause: string) =>
+  `합가(혼인·동거봉양) 전 이 주택을 소유하던 사람이 「주택 1채만 갖고 있었다」(합가 전 보유 구성)에 해당하면 중과가 배제될 수 있습니다(${clause}) — 양도 예정 주택으로 바꿔 판정하세요`;
 const s3Message = (months: number) =>
   `${SURCHARGE_TRANSITION.DEADLINE}까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 ${months}개월 안에 양도하면 ` +
   `한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요`;
@@ -143,14 +149,15 @@ export function surchargeRowSensitivity(
   const { result, input } = simplified;
   if (!result.surchargeApplicable) return [];
   const rules = parsedRates.houseCountExclusionRules!;
-  const rerun = (over: Partial<MultiHouseSurchargeInput>) =>
+  const rerunResult = (over: Partial<MultiHouseSurchargeInput>) =>
     determineMultiHouseSurcharge(
       { ...input, ...over },
       rules,
       parsedRates.regulatedAreaHistory ?? null,
       parsedRates.surchargeSpecialRules,
       true,
-    ).surchargeApplicable;
+    );
+  const rerun = (over: Partial<MultiHouseSurchargeInput>) => rerunResult(over).surchargeApplicable;
   const out: SurchargeSensitivity[] = [];
   if (!rerun({ deemedOneHouseBy155: "temporary_two_house", sellingHouseMeetsOneHouseRequirements: true }))
     out.push({ id: "S1", message: S1_MESSAGE });
@@ -159,6 +166,18 @@ export function surchargeRowSensitivity(
   const months = transitionExemptionMonths(row?.regionCode);
   if (format(input.transferDate, "yyyy-MM-dd") > SURCHARGE_TRANSITION.DEADLINE && months !== null)
     out.push({ id: "S3", message: s3Message(months) });
+  // MHS2612-MS-09 S7 — 합가 전 보유 구성이 「주택 1채만」이면 구 6·7호로 배제되는 행(가드 뒤 · 중과 행에만). 차감 가드·시기·N년 기한은 엔진이 본다.
+  const s7 = rerunResult({ mergedHouseholdFirstHouse: { kind: "house_only" } });
+  if (!s7.surchargeApplicable) {
+    const t = s7.exclusionReasons.find((e) => e.type === "marriage_merge" || e.type === "parental_care_merge")?.type;
+    if (t)
+      out.push({
+        id: "S7",
+        message: s7Message(
+          t === "marriage_merge" ? MULTI_HOUSE.HOUSE_RIGHT_MARRIAGE_MERGE_BASIS_OLD : MULTI_HOUSE.HOUSE_RIGHT_PARENTAL_CARE_MERGE_BASIS_OLD,
+        ),
+      });
+  }
   return out;
 }
 

@@ -9,7 +9,7 @@
  */
 
 import type { AptTransferDeadlineExtension } from "../rental-article/rules";
-import type { ParentalCareParentAge, TemporaryTwoHouseDelayReason } from "./transfer.types";
+import type { MergedHouseholdFirstHouse, ParentalCareParentAge, TemporaryTwoHouseDelayReason } from "./transfer.types";
 
 // ============================================================
 // 타입 정의
@@ -792,6 +792,12 @@ export interface MultiHouseSurchargeInput {
     /** 직계존속 연령 요건 선언(결정 #9) — `TransferTaxInput.parentalCareMerge.parentAge`와 같은 값 */
     parentAge?: ParentalCareParentAge;
   };
+  /**
+   * MHS2612-MS-09 — 합가 전 최초양도주택을 소유하던 사람이 합가 전에 무엇을 갖고 있었는지(`TransferTaxInput.mergedHouseholdFirstHouse`와 같은 값).
+   * 구 §167의11①6·7호(2023.2.28. 전 · 주택 1 + 권리 1)가 「각자 1주택 또는 1권리」 구성을 읽는다 — 미선택은 「모름」(불성립 + 확인 필요).
+   * 표 ⑤ 행별 간이 판정(`multi-house-surcharge-narrative.ts`)에는 일부러 넘기지 않는다(양도 주택 한 채에 묶인 사실).
+   */
+  mergedHouseholdFirstHouse?: MergedHouseholdFirstHouse;
   /** 세대 보유 분양권/입주권 목록 */
   presaleRights: PresaleRight[];
   /**
