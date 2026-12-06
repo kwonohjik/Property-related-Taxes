@@ -406,6 +406,8 @@ export const VALUATION = {
   RENTAL_CONVERSION:   "상증법 §61⑤",
   /** 상증칙 §15의2 — 임대료환산 율(100분의 12 · 2009.4.22. 이전 상속·증여 100분의 18) */
   RENTAL_CONVERSION_RATE_RULE: "상증칙 §15의2",
+  /** 상증령 §50⑧1호 — 토지·건물 소유자가 같으면 임대료 환산가액을 토지·건물 기준시가로 나눠 각각의 평가가액으로 */
+  RENTAL_CONVERSION_LAND_BUILDING_SPLIT: "상증령 §50⑧1호",
   /** 상증법 §62 — 선박·항공기·차량 평가 */
   VEHICLE_VALUATION:   "상증법 §62",
   /** 상증법 §63 ④ — 예금·저금·적금·보험금 평가 (원금 + 미수이자 − 원천징수세액) */

@@ -46,6 +46,8 @@ import { giftBurdenedDistrictResetPatch } from "@/lib/calc/gift-burdened-one-hou
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { rentalConversionRatePercent } from "@/lib/tax-engine/valuation/rental-conversion-rate";
 import { rentalConversionNoRateNotice } from "@/lib/tax-engine/valuation/rental-conversion-rate";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { VALUATION } from "@/lib/tax-engine/legal-codes";
 
 // ============================================================
 // §23의2 자산 유형 옵션 — 정적 정의 (Tailwind JIT purge 안전)
@@ -128,6 +130,7 @@ export function EstateBodyRealEstate({
   showCollateralDeductToggle,
   hasCohabitantChild = false,
   hasOtherBurdenedGiftTransfer = false,
+  rentalSplitPeerNames = [],
   mode = "inheritance",
 }: VariantBodyProps) {
   const cat = item.category as
@@ -245,6 +248,7 @@ export function EstateBodyRealEstate({
       </EstateBodySection>
 
       {/* 담보·임대 (§66 하한·§14 공제·§23의2·§47①) — 평가방식과 직교, 상시 노출 (D-3) */}
+      {rentalSplitPeerNames.length > 0 && <RentalSplitCardsNotice peerNames={rentalSplitPeerNames} />}
       <CollateralLeaseFields
         item={item}
         set={set}
@@ -276,6 +280,30 @@ export function EstateBodyRealEstate({
 // ============================================================
 // RealEstateAdvancedFields — Issue 3 advanced 토글 묶음
 // ============================================================
+
+/**
+ * 같은 필지의 토지·건물을 다른 카드로 넣고 월 임대료가 있을 때 — §50⑧1호 기준시가 안분 안내.
+ * 엔진은 카드마다 환산가액과 그 카드 기준시가를 비교하므로 나누지 않으면 평가액이 커진다(lib/calc/rental-split-cards.ts).
+ * 같은 부동산인지는 소재지로만 추정하므로 막지 않고 알리기만 한다.
+ */
+function RentalSplitCardsNotice({ peerNames }: { peerNames: string[] }) {
+  return (
+    <div data-testid="rental-split-cards-notice">
+      <ToneCard tone="amber" title={`같은 소재지의 ${peerNames.join("·")} 카드가 따로 있습니다`}>
+        <p className="text-xs">
+          토지와 건물의 소유자가 같으면 임대료 환산가액(아래 월 임대료 칸의 산식)을 토지·건물 기준시가 비율로
+          나눠 각각의 평가액으로 합니다({VALUATION.RENTAL_CONVERSION_LAND_BUILDING_SPLIT}). 이 계산기는 카드마다 그 카드에
+          입력한 임대료로 환산해 그 카드의 기준시가와 비교하므로, 한 카드에 임대료 전액을 넣거나 두 카드에 모두 넣으면
+          평가액이 커집니다.
+        </p>
+        <p className="text-xs">
+          건물 카드의 부수토지 칸으로 한 카드에 합쳐 입력하거나, 월 임대료·임대보증금을 두 카드의 기준시가 비율로 나눠
+          입력하세요. 다른 부동산이면 그대로 두면 됩니다.
+        </p>
+      </ToneCard>
+    </div>
+  );
+}
 
 interface RealEstateAdvancedFieldsProps {
   item: EstateItem;
@@ -372,6 +400,8 @@ function CollateralLeaseFields({
                 임대 부동산 §61⑤ — <Frac top="월세 × 12" bottom={`${rentalRate}%`} /> + 임대보증금이
                 보충평가(공시지가)보다 크면 평가액으로 채택
                 {rentalRate === 18 && " (2009.4.22. 이전 상속·증여 — 18%, 당시 §61⑦)"}
+                {item.category !== "real_estate_apartment" &&
+                  ` · 토지와 건물을 다른 카드로 입력했다면 임대료·보증금을 기준시가 비율로 나눠 입력하세요(${VALUATION.RENTAL_CONVERSION_LAND_BUILDING_SPLIT}).`}
               </>
             )}
           </>
