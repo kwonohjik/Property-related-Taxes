@@ -112,4 +112,21 @@ describe("결과 표 — 교재 숫자", () => {
     expect(screen.getByText(/최소 평가액 적용/)).toBeTruthy();
     expect(result.isWithinRange).toBe(true); // 23,065 ∈ [22,288 · 41,390]
   });
+
+  it.each([
+    [false, "경상이익 비율에 3을, 순자산가액 비율에 2를 곱해 더한 뒤 5로 나눈 값.", false],
+    [true, "경상이익 비율에 2를, 순자산가액 비율에 3을 곱해 더한 뒤 5로 나눈 값 — 부동산과다보유법인", true],
+  ])("비교평가비율 설명 — 부동산과다보유=%s: 가중치 조사와 비율 정의", (heavy, phrase, hasHeavyNote) => {
+    const clm = calcSimilarListedComparison(TEXTBOOK, { isRealEstateHeavy: heavy, netAssetValuePerShare: 28_832 });
+    const result = applyEvaluationCommittee({ ...ON, taxpayerPerShareValuation: clm.comparisonValue }, 31_839);
+    result.similarListed = { ...clm, premiumRate: 0 };
+    render(<EvaluationCommitteeResultCard result={result} taxpayerPerShareValuation={result.taxpayerPerShareValuation} />);
+    const note = screen.getByText(/^비교평가비율 =/).textContent ?? "";
+    expect(note).toContain(phrase);
+    expect(note.includes("부동산과다보유법인")).toBe(hasHeavyNote);
+    expect(note).toContain(
+      "경상이익 비율은 평가대상 법인의 1주당 경상이익을 유사상장법인의 1주당 경상이익으로 나눈 값이고, 순자산가액 비율은 1주당 순자산가액끼리 같은 방식으로 나눈 값입니다.",
+    );
+    expect(note).not.toContain("× 2)을");
+  });
 });
