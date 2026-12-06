@@ -168,7 +168,7 @@ describe("U-04 — 비상장 V2 통합 (중견·최대주주)", () => {
     expect(r.premiumPercent).toBe(20);
     expect(r.totalValuation).toBe(1_043_640_000);
     expect(hasNotice(r.warnings, "중견기업 할증 제외는")).toBe(true);
-    expect(hasNotice(r.warnings, "확인 필요: 평가기준일 2019.12.31. 이전 — 최대주주등이 발행주식총수등의 100분의 50을 초과")).toBe(true);
+    expect(hasNotice(r.warnings, "확인 필요: 평가기준일 2019.12.31. 이전 — 최대주주등이 의결권 있는 발행주식총수 또는 출자총액(상증법 법률 제14388호 부칙 §2)의 100분의 50을 초과")).toBe(true);
   });
 
   it("2019-06-30 + 50% 초과 보유 → 100분의 30 가산 ⑧ 6,281 · 1,130,580,000", () => {

@@ -388,7 +388,7 @@ export function ListingGainFields({ form, set }: Props) {
           checked={form.lgSurchargeExempt}
           onCheckedChange={(v) => set({ lgSurchargeExempt: v })}
           title="중소·중견기업 또는 3년연속 결손법인 — 할증 배제 (§63③ 단서)"
-          description="해당 시 최대주주여도 할증 미적용"
+          description="해당 시 최대주주여도 할증 미적용 — 중소기업·3년연속 결손법인은 정산기준일과 관계없이, 중견기업은 정산기준일 2023.1.1. 이후만 배제"
           data-testid="lg-surcharge-exempt-toggle"
         />
       )}
