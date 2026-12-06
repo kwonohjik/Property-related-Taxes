@@ -15,6 +15,7 @@ import {
 } from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type {
   EstateItem,
   InheritanceTaxResult,
@@ -32,7 +33,7 @@ export interface PaymentInKindAcceptanceInputs {
 
 const amountCell = "text-right font-mono tabular-nums whitespace-nowrap";
 
-function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
+function Row({ label, value, strong }: { label: React.ReactNode; value: string; strong?: boolean }) {
   return (
     <div
       className={`flex justify-between text-xs ${strong ? "font-semibold text-sky-700 dark:text-sky-300" : ""}`}
@@ -126,7 +127,11 @@ export function PaymentInKindAcceptanceBlock({
       )}
       <Row label="수납가액 (종목 전체)" value={formatKRW(r.acceptanceTotalValue)} />
       <Row
-        label="물납할 주식 수 = 물납신청세액 ÷ (수납가액 ÷ 주식 수), 1주 미만 버림"
+        label={
+          <>
+            물납할 주식 수 = <Frac top="물납신청세액 × 주식 수" bottom="수납가액" /> (1주 미만 버림)
+          </>
+        }
         value={`${r.sharesToPay.toLocaleString()}주`}
         strong
       />
