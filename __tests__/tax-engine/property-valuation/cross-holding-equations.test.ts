@@ -65,8 +65,10 @@ describe("solveCrossHolding — 상호출자 다원일차연립방정식", () =>
     expect(Math.max(60_000_000, aHoldsB.supplementaryValue)).toBe(78_810_000); // 6,000×13,135
   });
 
-  // ── 사례 Ⅰ net_asset_only + 할증 1.3 (ρ=0) — α만 동결(β 교재 quirk) ──
-  it("cross-holding-case1: 사례Ⅰ α=173,170 (순자산단독·1차분 할증)", () => {
+  // ── 사례 Ⅰ net_asset_only + 할증 1.3 (ρ=0) — α 교재 일치 · β 엔진정확값 동결 ──
+  //    교재 β 301,401은 덧셈 누락: β = 35,000 + 1.625 × 173,170 = 35,000 + 281,401 = 316,401.
+  //    교재 «할증된 1주당평가액» 391,821(= 301,401 × 1.3)도 같은 오류를 이어받는다(정확값 411,321).
+  it("cross-holding-case1: 사례Ⅰ α=173,170 · β=316,401 (순자산단독·1차분 할증, 교재 β 301,401은 덧셈 오류)", () => {
     const A = node("A", 80_000_000, 22_000_000, 1_000, 0, { B: 280 }, {
       valuationBasis: "net_asset_only",
       premiumOnHeld: true,
@@ -78,7 +80,8 @@ describe("solveCrossHolding — 상호출자 다원일차연립방정식", () =>
       premiumRate: 0.3,
     });
     const sol = solveCrossHolding([A, B]);
-    expect(sol.perShareNetAsset.A).toBe(173_170); // β=316,401(엔진정확)은 교재 301,401과 상이 — 미동결
+    expect(sol.perShareNetAsset.A).toBe(173_170);
+    expect(sol.perShareNetAsset.B).toBe(316_401); // 교재 301,401 (35,000 + 281,401 덧셈 오류)
   });
 
   // ── 게이트: 양방 ≤10% 상호출자 → 연립 미발동은 orchestrator 책임. 여기선 산식만 검증 ──
