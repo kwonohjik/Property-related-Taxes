@@ -316,11 +316,12 @@ export interface SwapSellingHouseResult {
  * MHS2612-MS-12 (P-05-f) — §155⑳ 카드(`assets[0].rentalHousingException`)의 임대 호를 명부 행으로 옮겨야 하는가.
  * 엔진이 카드 호를 중과 주택 집합에 더하는 조건의 클라이언트 쪽 짝이다(`cardRentalSurchargeHouses` R2·R4 — 시나리오 A · 미등기 아님 · 카드 ≥ 1호 ·
  * 명부에 「장기임대」 표시 행이 없음: `rosterCountsRentalUnits`). 표시 행이 있으면 엔진이 카드 호를 더하지 않으므로 옮기면 이중 계상이다(x-1·x-6).
- * 시나리오 B는 성립이면 더하지 않고 불성립이면 더해 어느 쪽인지 클라이언트가 가를 수 없어 옮기지 않는다(전환 전 행 판정은 엔진 몫).
+ * 시나리오 B는 1세대일 때 성립이면 더하지 않고 불성립이면 더해 어느 쪽인지 클라이언트가 가를 수 없어 옮기지 않는다(전환 전 행 판정은 엔진 몫).
+ * 1세대가 **아니면** 엔진 R5가 A·B와 성립 여부를 가리지 않고 카드 호를 더하므로 B도 옮긴다(MHS2612-MS-12 보완).
  */
 function cardRentalUnitsToMove(form: OneHouseJudgmentFormData, prevAsset: AssetForm): AssetForm["rentalHousingException"]["rentalUnits"] {
   const rh = prevAsset.rentalHousingException;
-  if (rh?.applyException !== true || rh.scenario !== "A" || prevAsset.assetKind !== "housing") return [];
+  if (rh?.applyException !== true || (rh.scenario !== "A" && form.isOneHousehold) || prevAsset.assetKind !== "housing") return [];
   if (form.isUnregistered || form.houses.some((h) => h.isLongTermRental)) return [];
   return rh.rentalUnits ?? [];
 }
@@ -383,7 +384,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
     ...(movedRentalRows.length > 0
       ? {
           notices: [
-            `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 카드의 임대주택 ${movedRentalRows.length}호를 보유 주택 목록의 「장기임대 등록주택」으로 옮겼습니다. 취득일·임대 기간(개시일·종료일)·임대 유형(가~자목) 등 카드에 없던 빈 칸을 채우세요 — 취득일이 비면 주택 수에 들어가지 않습니다.`,
+            `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 카드의 임대주택 ${movedRentalRows.length}호를 보유 주택 목록의 「장기임대 등록주택」으로 옮겼습니다. 카드에 없던 취득일·임대 개시일 등 빈 칸을 채워야 계산할 수 있습니다. 임대 유형(가~자목)도 고르세요 — 비워 두면 등록과 5년 임대만으로 판정해 카드와 결론이 달라질 수 있습니다.`,
           ],
         }
       : {}),

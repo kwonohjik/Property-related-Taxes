@@ -14,6 +14,7 @@ import { POST as surchargePOST } from "@/app/api/calc/multi-house-surcharge-judg
 import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
 import { ROW_FIELD_DISPOSITION, swapSellingHouse } from "@/lib/calc/swap-selling-house";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
@@ -189,11 +190,12 @@ async function judge(f: OneHouseJudgmentFormData) {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   return (await res.json()).data as any;
 }
-/** 전환 뒤 사용자가 채우는 값 — 양도가액 + 옮긴 행의 취득일(카드에 칸이 없다) */
+/** 전환 뒤 사용자가 채우는 값 — 양도가액 + 옮긴 행의 취득일·임대개시일(카드에 칸이 없다 — ⑧이 둘 다 요구한다) */
 const filled = (f: OneHouseJudgmentFormData): OneHouseJudgmentFormData => ({
   ...f, contractTotalPrice: "1500000000",
-  houses: f.houses.map((h) => (h.id.startsWith("rental-card-") ? { ...h, acquisitionDate: "2018-01-15" } : h)),
+  houses: f.houses.map((h) => (h.id.startsWith("rental-card-") ? { ...h, acquisitionDate: "2018-01-15", rentalStartDate: "2018-01-15" } : h)),
 });
+const houseErrors = (f: OneHouseJudgmentFormData) => validateAllSurchargeSteps(f).filter((e) => e.severity === "error" && e.field.startsWith("houses")).map((e) => e.field);
 
 describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
   it.each([
@@ -207,8 +209,27 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
     expect([rowK.effectiveHouseCount, rowK.surchargeType]).toEqual([3, "multi_house_3plus"]);
     const { form: next, notices } = swapSellingHouse(f, "d");
     expect(notices).toHaveLength(1);
+    expect(houseErrors(next)).not.toEqual([]); // 채우기 전에는 ⑧이 취득일·임대개시일을 막는다
+    expect(houseErrors(filled(next))).toEqual([]); // 채운 뒤에는 화면에서 도달하는 폼이다
     const after = await judge(filled(next));
     expect([after.headline.result.effectiveHouseCount, after.headline.result.surchargeType]).toEqual([rowK.effectiveHouseCount, rowK.surchargeType]);
+  });
+
+  it.each([
+    ["1세대 아님 · 시나리오 A", "A"],
+    ["1세대 아님 · 시나리오 B", "B"],
+  ] as const)("[%s] 엔진 R5는 1세대가 아니면 A·B 구분 없이 카드 호를 더한다 — 옮긴다 · 전환 전 행 k = 전환 뒤 headline", async (_n, scenario) => {
+    const base = cardForm("2020-08-03", "2019-01-01", { isOneHousehold: false });
+    const f = { ...base, assets: [{ ...base.assets[0], rentalHousingException: { ...base.assets[0].rentalHousingException, scenario } }] } as OneHouseJudgmentFormData;
+    const before = await judge(f);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const rowK = before.rows.houses.find((r: any) => r.houseId === "d").result;
+    expect([rowK.effectiveHouseCount, rowK.surchargeType]).toEqual([3, "multi_house_3plus"]);
+    const { form: next, notices } = swapSellingHouse(f, "d");
+    expect(next.houses.map((h) => h.id)).toEqual(["d", "rental-card-u1"]);
+    expect(notices).toHaveLength(1);
+    const after = await judge(filled(next));
+    expect([after.headline.result.effectiveHouseCount, after.headline.result.surchargeType]).toEqual([3, "multi_house_3plus"]);
   });
 
   it("옮긴 행은 카드가 입력한 사실만 싣는다 — 취득일·임대 유형은 빈칸(지어내지 않는다) · 카드는 비었다", () => {
@@ -225,7 +246,7 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
     expect(notices![0]).toContain("1호");
   });
 
-  it("옮기지 않는 경우 — 시나리오 B · 미등기 · 명부에 「장기임대」 표시 행(엔진이 카드 호를 더하지 않는다: 옮기면 이중 계상) · 카드 없음", () => {
+  it("옮기지 않는 경우 — 1세대 시나리오 B · 미등기 · 명부에 「장기임대」 표시 행(엔진이 카드 호를 더하지 않는다: 옮기면 이중 계상) · 카드 없음", () => {
     const base = cardForm("2020-08-03", "2019-01-01");
     const ids = (f: OneHouseJudgmentFormData) => swapSellingHouse(f, "d");
     const asB = { ...base, assets: [{ ...base.assets[0], rentalHousingException: { ...base.assets[0].rentalHousingException, scenario: "B" as const } }] };
