@@ -56,7 +56,15 @@ export function resolveMixedUseRentalResidence(asset: MixedUseAssetInput, parsed
 
   const carved = withMergeRentalCarveout(source);
   if (carved.mergeRentalCarveout) {
-    return { ...NONE, mergeCarved: true, mergeRentalRowId: carved.mergeRentalCarveout.rentalRowId, notices: [] };
+    // MHS2612-MS-19 — 임대가 명부 밖이면(`cardUnits`) 카드 호를 중과 주택 집합에 더한다(단건 R3와 같은 집합). 카드 호가 없으면 명부 그대로다.
+    const carvedSet = assembleSurchargeHouseSet(carved, parsedRates, resolveMixedHouseCountExclusionDate(asset));
+    return {
+      ...NONE,
+      mergeCarved: true,
+      mergeRentalRowId: carved.mergeRentalCarveout.rentalRowId,
+      ...(carvedSet?.cardRentalHouseIds ? { surchargeHouses: carvedSet.rawHouses, surchargeCardRentalHouseIds: carvedSet.cardRentalHouseIds } : {}),
+      notices: [],
+    };
   }
 
   const rhe = source.rentalHousingException;
@@ -100,7 +108,9 @@ export function resolveMixedUseRentalResidence(asset: MixedUseAssetInput, parsed
   const applied =
     `장기임대주택 ${rhe.rentalUnits.length}호를 ${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20}에 따라 주택 수에서 빼고 겸용주택의 주택 부분을 거주주택으로 보아 ` +
     `1세대1주택 비과세 요건(${TRANSFER.ONE_HOUSE_REQUIREMENT})을 적용했습니다(${MIXED_USE.HOUSE_RANGE_154_3}).`;
-  const deemedSet = roster || composition.status !== "met" ? undefined : assembleSurchargeHouseSet(source, parsedRates, generalDate);
+  // MHS2612-MS-12 — 명부 있음은 카드 호(R2)를 더한 집합일 때만 쓴다(그 밖에는 명부가 곧 `asset.multiHouse`의 집합이다).
+  const builtSet = composition.status !== "met" ? undefined : assembleSurchargeHouseSet(source, parsedRates, generalDate);
+  const deemedSet = roster && !builtSet?.cardRentalHouseIds ? undefined : builtSet;
   return {
     ...NONE,
     deemed: true,
@@ -117,7 +127,8 @@ export function withRentalResidenceSurchargeHouses(
 ): MixedUseAssetInput["multiHouse"] {
   const houses = rental?.surchargeHouses;
   if (!houses || houses.length === 0) return asset.multiHouse;
-  if (asset.multiHouse) return { ...asset.multiHouse, houses };
+  // MHS2612-MS-12 — 카드 행 id가 빠지면 혼인 차감 창이 카드 행(취득일 = 양도일 자리값)을 「혼인 뒤 취득」 단서로 읽는다.
+  if (asset.multiHouse) return { ...asset.multiHouse, houses, cardRentalHouseIds: rental?.surchargeCardRentalHouseIds };
   const source = asset.rentalResidenceInput!;
   const fromSource = {
     houses,

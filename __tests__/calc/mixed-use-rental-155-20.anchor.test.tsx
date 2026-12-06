@@ -222,6 +222,39 @@ describe("§155④⑤ 합가 상대 쪽 임대 (0061)", () => {
   });
 });
 
+// MHS2612-MS-12 · MS-19 (P-05-e) — P-05-V4 실측: 겸용 형제 경로(`:57` carveout · `:102` 명부 있음)가 단건과 갈렸다(카드 임대 호를 중과 주택 집합에 안 더함).
+//   2020-08-03 시료는 겸용 분리계산 범위 밖(MX-17b)이라 2026년 양도로 같은 사실의 단건(mixed:false)과 주택 수·유형을 맞춘다. 금액은 안분 기준이 달라 직접 비교하지 않는다.
+describe("MHS2612-MS-12 · MS-19 겸용 — 카드 임대 호를 중과 주택 집합에 더한다 (P-05-e)", () => {
+  const PAR = { parentalCareMergeDate: "2025-06-28", parentalCareParentAge: "over_60", isFirstTransferredInMerge: true };
+  const CARD = RHE({ counterpartHouseResidedTwoYears: "yes", rentalUnits: [unit({ mergeOrigin: "counterpart_side" })] });
+  const carveOpt = { region: GANGNAM, price: "2000000000", extra: BIG, transfer: "2026-06-18", merge: PAR, rhe: CARD, count: "2", houses: [{ ...A, ...PRICEY }] };
+  const sm = (r: { result: { multiHouseSurcharge?: never; multiHouseSurchargeDetail?: never } }) => (r.result.multiHouseSurcharge ?? r.result.multiHouseSurchargeDetail) as { rawHouseCount: number; effectiveHouseCount: number; surchargeType: string; exclusionReasons: { type: string }[] };
+  it("MX-P05e-1 ★ 0061 카드만(임대가 명부 밖) · 거주 0 → 단건과 같이 카드 호를 더해 주택 수 3 · 3주택 이상 중과(수정 전 주택 수 2 · 2주택 중과 885,954,283)", async () => {
+    const r = await runCalc(form(carveOpt));
+    const single = await runCalc(form({ ...carveOpt, mixed: false }));
+    expect(sm(r)).toMatchObject({ rawHouseCount: 3, effectiveHouseCount: 3, surchargeType: "multi_house_3plus" });
+    expect(sm(single)).toMatchObject({ rawHouseCount: 3, effectiveHouseCount: 3 });
+  });
+  it("MX-P05e-2 0061 카드만 · 거주 30 → 주택 수 3 · 15호 배제(parental_care_merge) · 총세액 불변 148,976,416(수정 전 주택 수 2)", async () => {
+    const r = await runCalc(form({ ...carveOpt, res: R30 }));
+    expect(sm(r)).toMatchObject({ rawHouseCount: 3, effectiveHouseCount: 3, surchargeType: "none" });
+    expect(sm(r).exclusionReasons.map((e) => e.type)).toEqual(["parental_care_merge"]);
+    expect(payable(r)).toBe(148_976_416);
+  });
+  it("MX-P05e-3 ⑳ A 성립(일시적 2주택 구성) · 명부 있음 · 「장기임대」 표시 행 없음 → 카드 호를 더해 주택 수 3 · 15호 배제 · 총세액 불변 119,201,848(수정 전 주택 수 2)", async () => {
+    const X = other("x", "2025-09-01", PRICEY);
+    const res = { residencePeriods: [{ moveInDate: "2015-02-01", moveOutDate: "2017-03-01" }] };
+    const r = await runCalc(form({ region: GANGNAM, price: "2000000000", extra: { ...BIG, acquisitionDate: "2015-01-01" }, transfer: "2026-07-01", count: "2", houses: [X], res }));
+    expect(sm(r)).toMatchObject({ rawHouseCount: 3, effectiveHouseCount: 3, surchargeType: "none" });
+    expect(sm(r).exclusionReasons.map((e) => e.type)).toEqual(["temporary_two_house"]);
+    expect(payable(r)).toBe(119_201_848);
+  });
+  it("MX-P05e-4 역단언 — 명부 임대 행을 「장기임대」로 표시하면 카드 호를 더하지 않는다(이중 계상 방지) · 주택 수 불변", async () => {
+    const r = await runCalc(form({ region: GANGNAM, price: "2000000000", extra: BIG, transfer: "2026-06-18", count: "2", houses: [{ ...R, ...PRICEY }], res: R30 }));
+    expect(sm(r).rawHouseCount).toBe(2);
+  });
+});
+
 describe("합가 상대 쪽 임대 — 중과 고지", () => {
   const notice = (r: { result: { warnings?: string[] } }) => (r.result.warnings ?? []).filter((m) => m.includes("중과 판정의 주택 수는")).join("\n");
   const rows = [other("a", "2018-09-27", { mergeOrigin: "counterpart_side", ...PRICEY }), other("b", "2018-09-27", { mergeOrigin: "counterpart_side", isLongTermRental: true, ...PRICEY })];
@@ -248,12 +281,13 @@ describe("합가 상대 쪽 임대 — 중과 고지", () => {
 
 // MHS2612-MS-09 — 겸용 ⑭ 배선: 합가 전 보유 구성(구 §167의11①7호 · 2023.2.28. 전)이 단건과 같이 겸용 서브엔진에 닿는다.
 //   겸용은 2022.1.1. 이후 양도분만 받는다(⑧) — 구 호 시기는 2022.1.1.~2023.2.27. · 시료: 겸용(2015 취득) + 광명 입주권(2015) · 혼인 2020-05-01 · 2022-03-02 양도.
+//   MHS2612-MS-12 (P-05-e) — ⑳ 선언을 끈 시료다. ⑳ 선언이 있으면 카드 임대 호가 집합에 들어 단건과 같이 only_one_remaining(3주택 · 565,372,500)이라 ⑭ 배선이 가려진다.
 describe("MHS2612-MS-09 겸용 — 합가 전 보유 구성 ⑭ 배선", () => {
   const RIGHT = { id: "rt", type: "redevelopment_right", memberOrigin: "successor", acquisitionDate: "2015-01-01", region: "capital", regionCode: GANGNAM };
   const kind = (k: string) =>
     runCalc(
       form({
-        region: GANGNAM, res: R30, price: "2000000000", transfer: "2022-03-02", extra: { ...BIG, acquisitionDate: "2015-01-01" },
+        region: GANGNAM, res: R30, price: "2000000000", transfer: "2022-03-02", extra: { ...BIG, acquisitionDate: "2015-01-01" }, rhe: null,
         merge: { marriageDate: "2020-05-01", isFirstTransferredInMerge: true, presaleRights: [RIGHT], householdNoPresaleRightsConfirmed: false, mergedHouseholdFirstHouseKind: k } as never,
       }),
     );
