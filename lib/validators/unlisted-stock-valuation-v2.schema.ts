@@ -12,6 +12,8 @@
  */
 
 import { z } from "zod";
+import { isSimilarListedActive } from "@/lib/tax-engine/property-valuation/similar-listed-comparison";
+import { similarListedInputError } from "@/lib/tax-engine/property-valuation/similar-listed-comparison";
 import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium-exclusion.types";
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
@@ -271,9 +273,24 @@ export const unlistedStockValuationV2Schema = z
     evaluationCommittee: z
       .object({
         method: z.enum(["clm", "dcf", "ddm", "other"]),
-        taxpayerPerShareValuation: z.number().positive(),
+        // 유사상장법인 비교평가 계산기 ON이면 신청 평가액은 계산 결과로 대체 — 0 허용(아래 superRefine)
+        taxpayerPerShareValuation: z.number().nonnegative(),
         methodNotes: z.string().optional(),
         evaluatorOrganization: z.string().optional(),
+        similarListed: z
+          .object({
+            targetPerShareOrdinaryIncome: z.number().finite(),
+            targetPerShareNetAsset: z.number().finite(),
+            companies: z.array(
+              z.object({
+                name: z.string(),
+                avgClosingPrice: z.number().finite(),
+                perShareOrdinaryIncome: z.number().finite(),
+                perShareNetAsset: z.number().finite(),
+              }),
+            ),
+          })
+          .optional(),
       })
       .optional(),
     // PR-G (§56②): 추정이익 갈음 옵션 (둘 이상 평가기관 1주당 추정이익 평균가액)
@@ -419,6 +436,22 @@ export const unlistedStockValuationV2Schema = z
         path: ["evaluationCommittee", "methodNotes"],
         message: "기타 평가법 선택 시 평가법 사유(methodNotes)가 필수입니다. (§49의2⑤2호)",
       });
+    }
+    // 평가심의위 신청 평가액 — 계산기 OFF면 양수 필수 · ON이면 계산기 입력 검증(⑧ 같은 함수·문구)
+    const ec = input.evaluationCommittee;
+    if (ec) {
+      if (isSimilarListedActive(ec)) {
+        const err = similarListedInputError(ec.similarListed);
+        if (err) {
+          ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["evaluationCommittee", "similarListed"], message: err });
+        }
+      } else if (!(ec.taxpayerPerShareValuation > 0)) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ["evaluationCommittee", "taxpayerPerShareValuation"],
+          message: "평가심의위 신청 평가액(1주당)을 입력하세요. (상증령 §49의2⑤)",
+        });
+      }
     }
     // PR-G (§56②): 추정이익 갈음 ON 시 둘 이상 평가기관 산출액 필수
     if (input.estimatedProfit && input.estimatedProfit.agencyEstimates.length < 2) {

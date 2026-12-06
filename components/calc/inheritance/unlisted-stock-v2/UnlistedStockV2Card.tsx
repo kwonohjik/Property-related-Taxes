@@ -466,7 +466,7 @@ function EvaluationCommitteeResultPanel({
   return (
     <EvaluationCommitteeResultCard
       result={result.evaluationCommitteeApplied}
-      taxpayerPerShareValuation={input.evaluationCommittee.taxpayerPerShareValuation}
+      taxpayerPerShareValuation={result.evaluationCommitteeApplied.taxpayerPerShareValuation}
       baseDate={input.evaluationDate}
       taxKind={taxKind}
     />
