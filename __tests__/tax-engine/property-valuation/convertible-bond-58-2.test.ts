@@ -97,7 +97,25 @@ describe("전환사채 등의 평가 (§58의2)", () => {
     expect(r.valuatedAmount).toBe(400_000_000);
   });
 
-  // ── 사례 C: 신주인수권부사채 (전환가능, 무할증, R=3% r=8%) ─────────
+  // ── 사례 C: 신주인수권부사채 (무할증, R=3% r=8%, 발행 2015.1.1. 만기 3년) ─────────
+  // 교재 Ⅰ 1,024,986천원 = 10억 + 발생이자 10억×3%×304/365(24,986,301) — 원 단위까지 일치
+  it("[cb-C0] 신주인수권부사채 전환금지(Ⅰ 2015.11.1) = 1,024,986,301", () => {
+    const r = evaluateConvertibleBond(
+      base({
+        cbSecurityType: "bond_with_warrant",
+        cbTradedOnExchange: false,
+        cbConvertible: false,
+        cbPrincipal: 1_000_000_000,
+        cbCouponRate: 3,
+        cbMaturityYears: 3,
+        cbHasRedemptionPremium: false,
+        cbInterestBaseDate: new Date("2015-01-01"), // 발행일=직전 이자기산
+        cbValuationDate: new Date("2015-11-01"),
+      }),
+    );
+    expect(r.valuatedAmount).toBe(1_024_986_301);
+  });
+
   it("[cb-C] 신주인수권부사채 전환가능 = 1,278,624,603 (±2,000 천원절사)", () => {
     const r = evaluateConvertibleBond(
       base({
@@ -108,8 +126,7 @@ describe("전환사채 등의 평가 (§58의2)", () => {
         cbCouponRate: 3,
         cbMaturityYears: 3,
         cbHasRedemptionPremium: false,
-        // 교재 발생이자 91일 근사(2016 윤년 date-fns는 92일) — 직접 산정값 override
-        cbAccruedInterestOverride: 7_479_452, // 10억×3%×91/365
+        cbInterestBaseDate: new Date("2016-01-01"), // 직전 이자지급일 — 91일, 10억×3%×91/365=7,479,452
         cbConvertibleShareValue: 1_200_000_000,
         cbSubscriptionPrice: 800_000_000,
         cbValuationDate: new Date("2016-04-01"),
