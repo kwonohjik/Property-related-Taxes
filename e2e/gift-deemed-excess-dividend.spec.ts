@@ -182,6 +182,35 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await expect(page.getByText("339,888,000").first()).toBeVisible();
   });
 
+  test("구법(2019 배당) 기적용 공제만 입력 → 증여세 계산기: 증여자·기사용 공제가 넘어가 공제를 다시 주지 않는다", async ({ page }) => {
+    // ED-1(2026-12-06) — 사전증여 행 없이 기적용 공제 5천만 · 산출 4,540,000,000 − 4,164,600,000 → 3% → 364,138,000
+    test.setTimeout(120_000);
+    await page.goto("/calc/gift-deemed");
+    await page.getByTestId("deemed-type-excess_dividend").click();
+    const dialog = page.getByTestId("deemed-detail-dialog");
+    await fillGiftDate(dialog, "2019", "6", "1");
+    await addShareholder(dialog, { name: "갑", role: "major_shareholder", dividend: "0", ratio: "50" });
+    await addShareholder(dialog, { name: "을", role: "related_party", dividend: "20000000000", ratio: "50" });
+    await dialog.getByTestId("ed-rel-lineal-adult").click();
+    await dialog.getByLabel("10년 내 기적용 공제 누계 (선택)").fill("50000000");
+    await page.getByTestId("deemed-detail-confirm").click();
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("10,000,000,000", { timeout: 15_000 });
+
+    await page.getByText("이 금액으로 증여세 계산하기").click();
+    await page.waitForURL(/gift-tax/, { timeout: 20_000 });
+    // 증여자를 다시 고르지 않는다 — 증여의제 화면의 관계가 넘어온다
+    await expect(page.locator("select").first()).toHaveValue("father");
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 증여재산
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
+    await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
+    await calcAndWaitResult(page, { taxType: "gift" });
+
+    await expect(page.getByTestId("besshi10-0-㉜")).toContainText("4,540,000,000");
+    await expect(page.getByTestId("besshi10-0-㊶")).toContainText("4,164,600,000");
+    await expect(page.getByText("364,138,000").first()).toBeVisible();
+  });
+
   test("2017 손자녀 배당: 소득세 상당액은 §56 산출세액까지만 — 화면·계산기 모두 할증액이 남는다", async ({ page }) => {
     // 초과배당 30억 · §56 1,020,000,000 · §57 306,000,000 · 소득세 상당액 1,170,600,000 (2017.12.19. 개정 전 §41의2②)
     test.setTimeout(120_000);

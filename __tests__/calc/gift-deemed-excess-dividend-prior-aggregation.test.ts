@@ -155,4 +155,27 @@ describe("구 §41의2③ 비교 증여세 — 10년 합산", () => {
     expect(tax.finalTax).toBe(0);
     expect(tax.warnings.join(" ")).toContain("과세 대상이 아닙니다");
   });
+
+  // ED-1(2026-12-06) — 기사용 공제 칸은 관계만 고르면 보인다. 사전증여 행이 없어도 마법사로 넘겨야 §53 한도를 다시 주지 않는다.
+  it("마법사 이관 — 사전증여 행 없이 기사용 공제만 있어도 증여자·기사용 공제를 넘긴다", () => {
+    const f = form({ edShareholders: BIG, edPriorDeductionApplied: "50000000" });
+    const legacy = run(f).excessDividendDetail!.legacyCredit!;
+    const { prefill, tax } = wizard(f);
+    expect(prefill.donor).toBe("father");
+    expect(prefill.donorRelation).toBe("lineal_ascendant_adult");
+    expect(prefill.priorUsedDeduction).toBe("50000000");
+    expect(prefill.priorGifts).toBeUndefined();
+    expect(tax.totalDeduction).toBe(0);
+    // 증여의제 화면 비교세액과 같은 산출세액 — 종전 4,515,000,000(공제 5천만 재적용)
+    expect(tax.computedTax).toBe(legacy.grossGiftTax);
+    expect(tax.computedTax).toBe(4_540_000_000);
+    // (4,540,000,000 − 소득세 상당액 4,164,600,000) × 97% — 종전 339,888,000
+    expect(tax.finalTax).toBe(364_138_000);
+  });
+
+  it("마법사 이관 — 관계를 고르지 않았으면 증여자를 비워 마법사에서 고르게 한다(종전과 같음)", () => {
+    const { prefill } = wizard(form({ giftDate: "2022-03-25", edShareholders: BIG, edDonorRelationship: undefined }));
+    expect(prefill.donor).toBe("");
+    expect(prefill.priorUsedDeduction).toBeUndefined();
+  });
 });
