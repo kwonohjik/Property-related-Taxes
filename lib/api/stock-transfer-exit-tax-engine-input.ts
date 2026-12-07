@@ -100,7 +100,7 @@ export function buildExitTaxEngineInput(rawInput: Record<string, unknown>) {
     actualTransferPricePerShare: coerced.actualTransferPricePerShare as number | undefined,
 
     foreignTaxPaid: coerced.foreignTaxPaid as number | undefined,
-    // 외화 + 기준환율 (소령 §178의5) — 둘 다 있으면 엔진이 환산해 우선 적용
+    // 외화 + 기준환율 (소득세법 시행규칙 §60② 납부한 때) — 엔진이 환산 · 원화와 같이 넣으면 엔진이 거부
     foreignTaxPaidForeign: coerced.foreignTaxPaidForeign as number | undefined,
     foreignTaxCurrencyCode: coerced.foreignTaxCurrencyCode as string | undefined,
     foreignTaxExchangeRate: coerced.foreignTaxExchangeRate as number | undefined,
