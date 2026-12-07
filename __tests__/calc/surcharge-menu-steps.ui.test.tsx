@@ -77,6 +77,29 @@ describe("SM-2 — 양도 주택 자체 배제 섹션", () => {
   });
 });
 
+// MHS2612-N1 — 주택 1 + 분양권 1 세대도 양도 주택 자체 배제 섹션이 열린다(종전 닫힘). 권리 0이면 닫혀 있다.
+describe("SM-2b — 1+권리 세대의 양도 주택 자체 배제 섹션 (MHS2612-N1)", () => {
+  const withRights = (n: number) =>
+    form(GANGNAM, {
+      transferDate: "2026-07-01",
+      houses: [],
+      presaleRights: Array.from({ length: n }, (_, i) => ({
+        id: `r${i + 1}`, type: "presale_right" as const, acquisitionDate: "2022-01-01", region: "capital" as const,
+      })),
+    });
+  it("주택 1 + 분양권 1 → 저당권 실행·장기임대·감면임대 섹션이 뜬다", () => {
+    render(<Step2 form={withRights(1)} onChange={() => {}} menu="surcharge" />);
+    expect(screen.queryAllByText(/저당권 실행/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/양도 주택이 장기임대주택인 경우/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/양도 주택이 조특법 감면 임대주택인 경우/).length).toBeGreaterThan(0);
+    expect(screen.queryAllByText(/§167의11①2호/).length).toBeGreaterThan(0);
+  });
+  it("주택 1 + 권리 0 → 닫힌다 (음성 짝)", () => {
+    render(<Step2 form={withRights(0)} onChange={() => {}} menu="surcharge" />);
+    expect(screen.queryAllByText(/저당권 실행/)).toHaveLength(0);
+  });
+});
+
 describe("SM-3 — 한시배제 창 안 안내", () => {
   const inWindow = () =>
     form(GANGNAM, { transferDate: "2024-06-01", houses: [makeHouse("h1", { acquisitionDate: "2010-01-01", regionCode: GANGNAM, officialPrice: "500000000" })] });

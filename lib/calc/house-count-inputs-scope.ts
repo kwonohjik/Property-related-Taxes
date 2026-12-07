@@ -23,6 +23,20 @@
  */
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { isHousingLike, usesHouseCountRoster } from "@/lib/calc/housing-like-asset";
+import { householdFactsAssetOf } from "@/lib/calc/household-facts-asset";
+import { housingPlusRightsAtTransfer } from "@/lib/calc/household-house-count";
+
+/**
+ * MHS2612-N1 — 양도 주택 자체 배제 섹션 4종 게이트의 「주택 + 양도일 현재 보유 권리 수」.
+ * 주택 1 + 조합원입주권·분양권 1은 영 §167의11①2호, 합 3 이상은 §167의4③2호가 같은 배제 호를 준용한다.
+ * 기준 자산은 세대 기준 자산(`householdFactsAssetOf`) — 한시 유예 게이트(`gracePeriodInScope`)와 같은 술어다.
+ */
+export function housingPlusRightsOfForm(
+  form: Pick<TransferFormData, "householdHousingCount" | "presaleRights" | "transferDate" | "assets" | "assetSplitMode">,
+): number {
+  const primary = householdFactsAssetOf(form.assets, form.assetSplitMode);
+  return housingPlusRightsAtTransfer(form, primary?.assetKind);
+}
 
 /** 주택수 판정 입력에 **이미 담긴 데이터**가 있는가 — 있으면 지울 화면도 있어야 한다. */
 export function houseCountInputsHaveData(form: TransferFormData): boolean {
@@ -103,7 +117,8 @@ export function houseRosterRendered(form: TransferFormData, primaryKind: string 
 export function sellingHouseExclusionVisible(form: TransferFormData): boolean {
   const se = form.sellingHouseExclusion;
   if (se?.isEmployeeHousing || se?.isDayCareCenter) return true;
-  return parseInt(form.householdHousingCount || "1", 10) >= 2;
+  // MHS2612-N1 — 주택 + 권리 수(영 §167의11①2호·§167의4③2호).
+  return housingPlusRightsOfForm(form) >= 2;
 }
 
 /**
@@ -119,7 +134,8 @@ export function sellingHouseExclusionVisible(form: TransferFormData): boolean {
 export function sellingHouseTwoHouseExclusionVisible(form: TransferFormData): boolean {
   const se = form.sellingHouseExclusion;
   if (se?.isUnavoidableReason || se?.isLitigationHousing) return true;
-  return parseInt(form.householdHousingCount || "1", 10) >= 2;
+  // MHS2612-N1 — 주택 + 권리 수(영 §167의11①2호·§167의4③2호).
+  return housingPlusRightsOfForm(form) >= 2;
 }
 
 /**
@@ -135,5 +151,6 @@ export function sellingHouseTwoHouseExclusionVisible(form: TransferFormData): bo
  */
 export function sellingHouseLongTermRentalVisible(form: TransferFormData): boolean {
   if (form.sellingHouseExclusion?.longTermRental?.isLongTermRental) return true;
-  return parseInt(form.householdHousingCount || "1", 10) >= 2;
+  // MHS2612-N1 — 주택 + 권리 수(영 §167의11①2호·§167의4③2호).
+  return housingPlusRightsOfForm(form) >= 2;
 }

@@ -14,6 +14,7 @@
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { DayCareUsageFields } from "@/components/calc/transfer/DayCareUsageFields";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 
@@ -34,7 +35,8 @@ export function SellingHouseExclusionSection({ value, onChange }: Props) {
     <ToneCard tone="amber" bodyClassName="space-y-2.5" title="양도 주택 중과배제 특례 (2주택 이상 시)">
       <p className="text-caption text-muted-foreground">
         양도하는 주택 자체가 아래 사유에 해당하면 2주택 이상이어도 중과 배제됩니다
-        (3주택 이상은 소령 §167의3①, 2주택은 소령 §167의10①2호 준용).
+        (3주택 이상은 소령 §167의3①, 2주택은 소령 §167의10①2호 준용,
+        주택과 조합원입주권·분양권 각 1개는 {MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_REFERENCE_BASIS}, 합 3 이상은 {MULTI_HOUSE.HOUSE_RIGHT_3PLUS_REFERENCE_BASIS} 준용).
       </p>
 
       {/* 저당권 실행 취득 (취득 후 3년 이내) */}

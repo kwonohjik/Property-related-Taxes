@@ -19,6 +19,7 @@
  */
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TaxIncentiveRentalFacts } from "@/lib/stores/calc-wizard-asset-nbl";
+import { housingPlusRightsOfForm } from "./house-count-inputs-scope";
 import { aptDeadlineExtensionIncomplete, aptDeadlineExtensionPayload } from "./apt-deadline-extension-scope";
 import { rentalDeclarationUrbanLifeQuestionInScope } from "./apt-deadline-extension-scope";
 import type { RentalDeclaration } from "@/lib/stores/calc-wizard-asset-nbl";
@@ -33,7 +34,8 @@ type SellingExclusion = TransferFormData["sellingHouseExclusion"];
  */
 export function sellingHouseTaxIncentiveRentalVisible(form: TransferFormData): boolean {
   if (form.sellingHouseExclusion?.taxIncentiveRental?.isTaxIncentiveRental) return true;
-  return parseInt(form.householdHousingCount || "1", 10) >= 2;
+  // MHS2612-N1 — 주택 + 권리 수(영 §167의11①2호·§167의4③2호).
+  return housingPlusRightsOfForm(form) >= 2;
 }
 
 /** 양도 주택의 2호 선언이 켜져 있으면 임대기간·아파트 여부는 그 칸을 쓴다. */

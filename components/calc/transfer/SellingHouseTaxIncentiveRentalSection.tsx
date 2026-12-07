@@ -13,6 +13,7 @@
  */
 
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { TaxIncentiveRentalFields } from "@/components/calc/transfer/TaxIncentiveRentalFields";
 import {
@@ -44,7 +45,8 @@ export function SellingHouseTaxIncentiveRentalSection({ value, onChange }: Props
       <p className="text-caption text-muted-foreground">
         양도하는 주택 자체가 「조세특례제한법」 제97조ㆍ제97조의2 및 제98조에 따라 양도소득세가 감면되는
         임대주택으로서 5년 이상 임대한 국민주택이면 중과 대상에서 제외됩니다 (소령 §167의3①3호 · 2주택은
-        §167의10①2호 준용). 조특법 §98 감면은 감면 단계에서 입력해 요건을 충족하면 자동으로 반영됩니다.
+        §167의10①2호 준용, 주택과 조합원입주권·분양권 각 1개는 {MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_REFERENCE_BASIS},
+        합 3 이상은 {MULTI_HOUSE.HOUSE_RIGHT_3PLUS_REFERENCE_BASIS} 준용). 조특법 §98 감면은 감면 단계에서 입력해 요건을 충족하면 자동으로 반영됩니다.
       </p>
 
       <ToggleCard
