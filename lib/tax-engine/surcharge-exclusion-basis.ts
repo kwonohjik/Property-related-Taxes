@@ -36,6 +36,50 @@ export function surchargeExclusionBasis(id: string | undefined, household?: Surc
 }
 const DECREE_PREFIX = "소득세법 시행령 ";
 
+// MHS2612-MS-41 — 양도 주택 자신의 배제·2주택 전용 호를 세대 구성(권리 수 × 유효 수)으로 고른다. 권리 수는 호출부의 지역 변수를 넘긴다
+// (배제 경로 결과 객체에는 `countedRightCount`가 실리지 않는다).
+// 두 형식을 일부러 둔다(결정 D-6): 감면주택(`surchargeExclusionBasis`)은 정의 조항이 감면 종류를 가르므로 「정의·준용」으로 잇고,
+// 2~8호의2 자기 배제는 detail 문장이 사유를 이미 말하므로 1+1은 준용 조항 단독(§167의10①2호 꼴과 같다), 합 3 이상은 정의 조항에 준용 조항을 붙인다.
+
+/** 양도 주택 자신의 §167의3①2~8·8의2호 배제 근거 */
+export function selfExclusionBasis(threeHouse: string, hh: SurchargeHousehold): string {
+  const threePlus = hh.effectiveHouseCount >= 3;
+  if (hh.countedRightCount > 0) {
+    return threePlus
+      ? `${threeHouse}·${MULTI_HOUSE.HOUSE_RIGHT_3PLUS_REFERENCE_BASIS.replace(DECREE_PREFIX, "")}`
+      : MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_REFERENCE_BASIS;
+  }
+  return threePlus ? threeHouse : MULTI_HOUSE.TWO_HOUSE_167_3_REFERENCE_BASIS;
+}
+
+/** 2주택 전용 호(§167의10①3·4·7·9호)와 짝인 주택·권리 각 1개 세대의 호(§167의11①4·5·8·9호) */
+export function twoRegimeBasis(
+  kind: "unavoidable" | "outside_capital" | "litigation" | "small_house",
+  hh: SurchargeHousehold,
+): string {
+  const rights = hh.countedRightCount > 0;
+  switch (kind) {
+    case "unavoidable":
+      return rights ? MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_UNAVOIDABLE : MULTI_HOUSE.TWO_HOUSE_UNAVOIDABLE;
+    case "outside_capital":
+      return rights ? MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_OUTSIDE_CAPITAL : MULTI_HOUSE.TWO_HOUSE_OUTSIDE_CAPITAL;
+    case "litigation":
+      return rights ? MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_LITIGATION : MULTI_HOUSE.TWO_HOUSE_LITIGATION;
+    case "small_house":
+      return rights ? MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_SMALL_HOUSE : MULTI_HOUSE.TWO_HOUSE_SMALL_HOUSE;
+  }
+}
+
+/** 유일한 일반주택 근거 — 주택만 §167의3①10호, 권리 세대 §167의4③4호 */
+export function soleGeneralHouseBasis(hh: SurchargeHousehold): string {
+  return hh.countedRightCount > 0 ? MULTI_HOUSE.HOUSE_RIGHT_3PLUS_ONLY_GENERAL : MULTI_HOUSE.THREE_HOUSE_EXCLUSION_SOLE;
+}
+
+/** 2주택 전용 배제 문구의 세대 표기 */
+export function twoRegimeLabel(hh: SurchargeHousehold): string {
+  return hh.countedRightCount > 0 ? "주택과 조합원입주권·분양권 각 1개 세대 중과배제" : "2주택 중과배제";
+}
+
 /** STEP 0.45 배제 단계 라벨 — 결과 카드가 이 단계의 근거(`legalBasis`)를 읽는 키(US-85). */
 export const SURCHARGE_EXCLUSION_STEP_LABEL = "감면주택 다주택 중과 배제";
 

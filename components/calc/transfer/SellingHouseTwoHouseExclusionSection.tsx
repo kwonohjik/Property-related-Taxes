@@ -35,10 +35,11 @@ export function SellingHouseTwoHouseExclusionSection({ value, onChange }: Props)
     onChange({ ...v, ...partial });
   }
 
+  // MHS2612-MS-41 — 문구는 §167의11 짝호를 함께 적는다(세대별 분기 없이 병기)
   return (
     <ToneCard tone="rose" bodyClassName="space-y-2.5" title="양도 주택 중과배제 특례 (2주택 시)">
       <p className="text-caption text-muted-foreground">
-        양도하는 주택 자체가 아래 사유에 해당하면 2주택이어도 중과 배제됩니다 (소령 §167의10①3호·7호).
+        양도하는 주택 자체가 아래 사유에 해당하면 2주택이어도 중과 배제됩니다 (소령 §167의10①3호·7호 · 주택과 조합원입주권·분양권 각 1개 세대는 §167의11①4호·8호).
         유효 주택 수(§167의10① 괄호의 불산입 주택 제외)가 2채일 때만 적용됩니다.
       </p>
 
@@ -57,7 +58,7 @@ export function SellingHouseTwoHouseExclusionSection({ value, onChange }: Props)
           })
         }
         title="부득이한 사유 취득 주택"
-        description="취학·근무상 형편·질병 요양 등으로 다른 시·군으로 주거를 이전하며 취득 (소령 §167의10①3호)"
+        description="취학·근무상 형편·질병 요양 등으로 다른 시·군으로 주거를 이전하며 취득 (소령 §167의10①3호 · 주택과 조합원입주권·분양권 각 1개 세대는 §167의11①4호)"
       >
         <div className="space-y-2 pt-1">
           <div className="space-y-1">
@@ -126,7 +127,7 @@ export function SellingHouseTwoHouseExclusionSection({ value, onChange }: Props)
           })
         }
         title="소송 취득·진행 중 주택"
-        description="소유권에 관한 소송이 진행 중이거나 그 소송 결과로 취득 (소령 §167의10①7호)"
+        description="소유권에 관한 소송이 진행 중이거나 그 소송 결과로 취득 (소령 §167의10①7호 · 주택과 조합원입주권·분양권 각 1개 세대는 §167의11①8호)"
       >
         <div className="space-y-2 pt-1">
           {/* 7호 「소송이 진행 중이거나 … 확정판결일부터 3년」 — 확정판결일 또는 「진행 중」 택일(빈 값 = 모름은 ⑧이 막는다) */}

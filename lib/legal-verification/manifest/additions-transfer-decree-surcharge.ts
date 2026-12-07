@@ -44,6 +44,10 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
     keywords: [
       "주택의 양도 당시 법 제99조에 따른 기준시가가 1억원 이하인 주택",
       "사업시행구역에 소재하는 주택(주거환경개선사업의 경우 해당 사업시행자에게 양도하는 주택은 제외한다)은 제외한다",
+      // MHS2612-MS-41 — ①4호·5호·8호(엔진 `HOUSE_RIGHT_ONE_EACH_UNAVOIDABLE`·`_OUTSIDE_CAPITAL`·`_LITIGATION`). MST 292131 실독 2026-12-08.
+      "1주택과 1조합원입주권 또는 1주택과 1분양권을 소유하게 된 경우 해당 주택(취득 후 1년 이상 거주하고 해당 사유가 해소된 날부터 3년이 경과하지 않은 경우로 한정한다)",
+      "제155조제8항에 따른 수도권 밖에 소재하는 주택",
+      "주택의 소유권에 관한 소송이 진행 중이거나 해당 소송결과로 취득한 주택(소송으로 인한 확정판결일부터 3년이 경과하지 아니한 경우에 한정한다)",
     ],
     keywordMode: "ALL",
   },
@@ -168,12 +172,14 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
     // 주택 + 권리 합 3 이상(법 §104⑦4호)의 수 계산 ②1호(수도권 밖 3억 이하 미산입)·③4호(유일한 일반주택).
     // 명부 없는 직접 API의 권리 수 산입(`noRosterCountedRightCount` · `HOUSE_RIGHT_3PLUS_RULE` · #3607)과 그 고지가
     // 이 문언에 기댄다. KoreanLaw MST 290841 실독 2026-11-23.
+    // MHS2612-MS-41 — ③4호 문언에 `HOUSE_RIGHT_3PLUS_ONLY_GENERAL`도 기대고, ④ 키워드에 `HOUSE_RIGHT_3PLUS_167_3_REFERENCE`가 기댄다(MST 292131 실독 2026-12-08).
     id: "TRANSFER_DECREE.HOUSE_RIGHT_3PLUS_COUNT_RULE",
     citation: "소득세법 시행령 §167의4",
     keywords: [
       "법 제104조제7항제4호에서 1세대가 소유한 주택(주택에 딸린 토지를 포함한다. 이하 이 조에서 같다)과 조합원입주권 또는 분양권의 수를 계산할 때 다음 각 호의 주택, 조합원입주권 또는 분양권은 이를 산입하지 않는다",
       "분양권의 가액[주택에 대한 공급계약서상의 공급가격(선택품목에 대한 가격은 제외한다)을 말한다]이 해당 주택 또는 그 밖의 주택의 양도 당시 3억원을 초과하지 않는 주택, 조합원입주권 또는 분양권",
       "1세대가 제1호 및 제2호에 해당하는 주택을 제외하고 1개의 주택만을 소유하고 있는 경우의 당해 주택",
+      "제2항 및 제3항을 적용할 때 제167조의3제2항부터 제8항까지 및 제10항을 준용한다",
     ],
     keywordMode: "ALL",
   },

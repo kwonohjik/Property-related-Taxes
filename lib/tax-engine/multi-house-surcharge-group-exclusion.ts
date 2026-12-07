@@ -11,6 +11,7 @@
 
 import { isWithinDeadline, isWithinDeadlineMonths } from "./civil-period";
 import { MULTI_HOUSE } from "./legal-codes";
+import { soleGeneralHouseBasis } from "./surcharge-exclusion-basis";
 import type { HouseInfo } from "./types/multi-house-surcharge.types";
 import {
   calcTaxIncentiveRentalPeriodYears,
@@ -146,3 +147,28 @@ export const DUTY_PERIOD_PENDING_WARNING =
   "임대의무호수를 임대하지 않은 기간이 6개월을 지난 경우도 그 사유에 포함됩니다. 수용 등 부득이한 사유, 재개발·재건축·" +
   "리모델링 기간, 임대의무기간의 2분의 1 이상 임대한 뒤의 자진말소 등은 의무임대기간등 산정특례에 따릅니다" +
   `(${MULTI_HOUSE.DUTY_PERIOD_CALC_SPECIAL_BASIS}).`;
+
+/**
+ * MHS2612-MS-41 — 주택과 조합원입주권·분양권 합 3 이상 세대의 의무기간 충족 전 경고. 영 §167의4④이 §167의3②~⑧·⑩을 준용해 ④가 적용된다.
+ * 괄호의 근거만 다르고 나머지 문구는 `DUTY_PERIOD_PENDING_WARNING`과 같다.
+ * (2주택 10호 경로 `only_general_two_house`의 같은 경고는 권리 세대에 닿지 않는다 — 권리 세대는 P-06-V3 전제와 같다.)
+ */
+export const DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT = DUTY_PERIOD_PENDING_WARNING.replace(
+  `(${MULTI_HOUSE.DUTY_PERIOD_PENDING_BASIS})`,
+  `(${MULTI_HOUSE.DUTY_PERIOD_PENDING_BASIS}·${MULTI_HOUSE.HOUSE_RIGHT_3PLUS_167_3_REFERENCE.replace("소득세법 시행령 ", "")} 준용)`,
+);
+
+/**
+ * 「유일한 일반주택」 배제 문장 — 다른 주택이 모두 ①~⑨(또는 ④ 의제)라 양도 주택만 남는 경우.
+ * 권리 세대(MS-41 D-9)는 §167의4③4호가 ③1호·2호 주택을 제외하고 1개의 주택만 소유하는 경우를 정하므로 그 조문 이름으로 적는다.
+ */
+export function soleGeneralDetail(otherHouseCount: number, countedRightCount: number): string {
+  const basis = soleGeneralHouseBasis({ countedRightCount, effectiveHouseCount: 3 });
+  if (countedRightCount > 0) {
+    return (
+      `양도 주택 외 다른 주택(${otherHouseCount}채)이 모두 §167의4③1호(②에 따라 산입하지 않는 주택)·2호(§167의3①2호~8호의2 주택)에 해당해, ` +
+      `그 주택을 제외하면 1개의 주택만 소유 — 유일한 일반주택 (${basis})`
+    );
+  }
+  return `양도 주택 외 다른 주택(${otherHouseCount}채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (${basis})`;
+}

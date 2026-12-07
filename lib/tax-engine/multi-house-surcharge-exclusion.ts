@@ -18,6 +18,9 @@ import {
 } from "./tax-utils";
 import { deadlineEnd, isWithinDeadline } from "./civil-period";
 import { surchargeExclusionBasis } from "./surcharge-exclusion-basis";
+import { selfExclusionBasis } from "./surcharge-exclusion-basis";
+import { twoRegimeBasis } from "./surcharge-exclusion-basis";
+import { twoRegimeLabel } from "./surcharge-exclusion-basis";
 import { isHeirInheritedHouse } from "./transfer-inheritance-exclusion";
 import {
   MULTI_HOUSE,
@@ -62,6 +65,8 @@ export {
   isExcludableForGeneralHouse,
   getGeneralHouseExcludeReason,
   DUTY_PERIOD_PENDING_WARNING,
+  DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT,
+  soleGeneralDetail,
 } from "./multi-house-surcharge-group-exclusion";
 import {
   isDayCareCenterExempt,
@@ -434,8 +439,8 @@ export function determineSurchargeExclusion(
   //    2호 장기임대·7호 상속 5년도 D16(2026-09-18)부터 여기서 판정한다 — 종전에는 주택 수에서
   //    빼는 바람에 양도 주택 자체가 상속 5년이면 그 주택을 뺀 나머지로 중과했다(과다).
   if (effectiveHouseCount >= 2 && sellingHouse) {
-    const selfBasis = (threeHouse: string) =>
-      effectiveHouseCount >= 3 ? threeHouse : MULTI_HOUSE.TWO_HOUSE_167_3_REFERENCE_BASIS;
+    // MHS2612-MS-41 — 권리 수를 함께 본다(주택·권리 각 1개 세대는 §167의11①2호, 합 3 이상은 §167의4③2호 준용)
+    const selfBasis = (threeHouse: string) => selfExclusionBasis(threeHouse, { countedRightCount, effectiveHouseCount });
 
     if (isSurchargeExemptInherited(sellingHouse, input.transferDate)) {
       exclusionReasons.push({
@@ -549,6 +554,7 @@ export function determineSurchargeExclusion(
 
   // 2주택 전용 배제 (소령 §167-10 ①)
   if (effectiveHouseCount === 2 && sellingHouse) {
+    const hh = { countedRightCount, effectiveHouseCount }; // MHS2612-MS-41
     const otherEffectiveHouses = input.houses.filter(
       (h) => h.id !== input.sellingHouseId && !excludedHouseIds.has(h.id),
     );
@@ -570,7 +576,7 @@ export function determineSurchargeExclusion(
     if (input.unavoidableOutsideCapitalHouse && uocInTwoHouses) {
       exclusionReasons.push({
         type: "unavoidable_outside_capital",
-        detail: `부득이한 사유로 취득한 수도권 밖 주택 보유 — 2주택 중과배제 (${MULTI_HOUSE.TWO_HOUSE_OUTSIDE_CAPITAL})`,
+        detail: `부득이한 사유로 취득한 수도권 밖 주택 보유 — ${twoRegimeLabel(hh)} (${twoRegimeBasis("outside_capital", hh)})`,
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
@@ -582,8 +588,12 @@ export function determineSurchargeExclusion(
      * 다른 주택이 해당하는 경로의 근거는 10호(「1호부터 7호까지…를 제외하고 1개의 주택만」)다 —
      * 3호·7호는 9호와 달리 그 인용 범위 **안**이라 결론이 같다. 근거 인용만 나누어 적는다.
      */
-    const basisFor = (h: HouseInfo, clause: string) =>
-      h === sellingHouse ? clause : `${clause}·${MULTI_HOUSE.TWO_HOUSE_ONLY_GENERAL}`;
+    // MHS2612-MS-41 — 양도 주택 자신이 해당하면 세대 구성(`hh`)으로 조문을 고른다. 다른 주택이 해당하는 경로의 근거는 §167의10①10호인데
+    //   §167의11에는 10호에 대응하는 호가 없다. 이 경로는 양도 주택이 주택 수에서 빠진 1+1(예: 공동상속 소수지분)에서만 닿고(P-06-V3 실측),
+    //   결론 축을 따로 판단해야 하므로 종전 인용·문구를 그대로 둔다(이번 범위 밖).
+    const basisFor = (h: HouseInfo, kind: "unavoidable" | "litigation", legacyClause: string) =>
+      h === sellingHouse ? twoRegimeBasis(kind, hh) : `${legacyClause}·${MULTI_HOUSE.TWO_HOUSE_ONLY_GENERAL}`;
+    const labelFor = (h: HouseInfo) => (h === sellingHouse ? twoRegimeLabel(hh) : "2주택 중과배제");
     const subjectOf = (h: HouseInfo) => (h === sellingHouse ? "양도하는 주택이 해당" : "해당 주택 보유");
 
     // ③ 취학·근무상 형편·질병 등 부득이한 사유
@@ -595,8 +605,8 @@ export function determineSurchargeExclusion(
         type: "unavoidable_reason_two_house",
         detail:
           `취학·근무상 형편·질병 요양 등 부득이한 사유로 취득한 주택 (취득 당시 기준시가 3억 이하·` +
-          `1년 이상 거주) — ${subjectOf(unavoidableHouse)} · 2주택 중과배제 ` +
-          `(${basisFor(unavoidableHouse, MULTI_HOUSE.TWO_HOUSE_UNAVOIDABLE)})`,
+          `1년 이상 거주) — ${subjectOf(unavoidableHouse)} · ${labelFor(unavoidableHouse)} ` +
+          `(${basisFor(unavoidableHouse, "unavoidable", MULTI_HOUSE.TWO_HOUSE_UNAVOIDABLE)})`,
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
@@ -606,10 +616,10 @@ export function determineSurchargeExclusion(
       ? sellingHouse
       : otherEffectiveHouses.find((h) => matchesLitigationHousing(h, input.transferDate));
     if (litigationHouse) {
-      const basis = basisFor(litigationHouse, MULTI_HOUSE.TWO_HOUSE_LITIGATION);
+      const basis = basisFor(litigationHouse, "litigation", MULTI_HOUSE.TWO_HOUSE_LITIGATION);
       const detail = litigationHouse.litigationAcquisitionDate
-        ? `소송 확정판결(${litigationHouse.litigationAcquisitionDate.toISOString().slice(0, 10)})부터 3년 이내 — ${subjectOf(litigationHouse)} · 2주택 중과배제 (${basis})`
-        : `소송 진행 중인 주택 — ${subjectOf(litigationHouse)} · 2주택 중과배제 (${basis})`;
+        ? `소송 확정판결(${litigationHouse.litigationAcquisitionDate.toISOString().slice(0, 10)})부터 3년 이내 — ${subjectOf(litigationHouse)} · ${labelFor(litigationHouse)} (${basis})`
+        : `소송 진행 중인 주택 — ${subjectOf(litigationHouse)} · ${labelFor(litigationHouse)} (${basis})`;
       exclusionReasons.push({ type: "litigation_housing_two_house", detail });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
@@ -649,7 +659,7 @@ export function determineSurchargeExclusion(
         type: "low_price_two_house",
         detail:
           `양도 당시 기준시가 ${sellingTransferPrice.toLocaleString()}원(1억 이하) — ` +
-          `2주택 중과배제 (${MULTI_HOUSE.TWO_HOUSE_SMALL_HOUSE})`,
+          `${twoRegimeLabel(hh)} (${twoRegimeBasis("small_house", hh)})`,
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
