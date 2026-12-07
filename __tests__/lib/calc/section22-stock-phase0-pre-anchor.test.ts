@@ -166,21 +166,16 @@ describe("[Phase 0] 비상장주식 §22 suggest 평가액 연동 (구현 후 GR
   });
 
   /**
-   * AN-MKTVAL: marketValue 있으면 computeStockValuation보다 우선 (AN-2 보존)
-   * 비상장 V2지만 marketValue=663,200,000이 있으면 663,200,000 반환.
+   * AN-MKTVAL (2026-12-07 갱신): 정식평가(V2)는 시가 칸을 보지 않는다 — 엔진 evaluateAllEstateItems와 같은 정식평가값
+   * (V2 + 시가 동시 입력은 ⑫가 막는다). 간편평가(V1)는 종전대로 시가 우선(AN-2 보존).
    */
-  it("AN-MKTVAL: marketValue 있으면 computeStockValuation보다 우선 (AN-2 보존)", () => {
-    const item: EstateItem = {
-      id: "v2-with-mktval",
-      category: "unlisted_stock",
-      name: "비상장주식 V2 (marketValue 입력)",
-      marketValue: 663_200_000,
-      unlistedValuationMode: "formal",
-      unlistedStockValuationV2: unlistedV2ItemRealForm().unlistedStockValuationV2,
-    };
-    const result = suggestNetFinancialAssets([item], []);
-    // marketValue 우선 → computeStockValuation 호출 없음
-    expect(result.value).toBe(663_200_000);
+  it("AN-MKTVAL: V2 정식평가 + marketValue → 정식평가값 · V1 간편 + marketValue → 시가", () => {
+    const real = unlistedV2ItemRealForm();
+    const v2 = { ...real, id: "v2-with-mktval", marketValue: 663_200_000 } as EstateItem;
+    expect(suggestNetFinancialAssets([v2], []).value).toBe(suggestNetFinancialAssets([real], []).value);
+    expect(suggestNetFinancialAssets([v2], []).value).not.toBe(663_200_000);
+    const v1 = { ...unlistedV1ItemRealForm(), marketValue: 663_200_000 } as EstateItem;
+    expect(suggestNetFinancialAssets([v1], []).value).toBe(663_200_000);
   });
 
   /**

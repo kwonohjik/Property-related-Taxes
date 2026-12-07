@@ -17,6 +17,8 @@ import { migrateListedPremiumReason } from "@/lib/tax-engine/types/stock-premium
 import { isSmeReasonWithLargeSize } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { SME_REASON_LARGE_SIZE_MESSAGE } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
+import { formalV2MarketFieldConflict } from "@/lib/tax-engine/valuation/unlisted-display-mode";
+import { FORMAL_V2_MARKET_FIELD_MESSAGE } from "@/lib/tax-engine/valuation/unlisted-display-mode";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export { heirAllocationSchema } from "./estate-item-base-schema";
@@ -164,6 +166,11 @@ export const unlistedStockItemSchema = baseItemSchema.extend({
       path: ["unlistedStockData"],
       message: "비상장주식은 legacy 입력 또는 V2 입력 중 하나는 필수입니다.",
     });
+  }
+  // 정식평가(V2) + 시가류 동시 입력 — 엔진은 V2만 본다(화면으로는 못 만드는 조합 · API 전용 차단)
+  const mvConflict = formalV2MarketFieldConflict(item as unknown as EstateItem);
+  if (mvConflict) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: [mvConflict], message: FORMAL_V2_MARKET_FIELD_MESSAGE });
   }
   // U-26 — 간편평가 §63③ 할증 입력 (⑧ unlistedSimplePremiumError와 같은 술어·모드 판정)
   if (resolveUnlistedDisplayMode(item as unknown as EstateItem) === "simple") {

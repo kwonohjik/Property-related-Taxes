@@ -16,6 +16,7 @@ import type { EstateItem } from "../types/inheritance-gift.types";
 import { SECTION_53_8_2_FAIL_LABELS } from "../data/stock-premium-exclusion-labels";
 import { resolveListedPremiumRate } from "./listed-stock";
 import { applyPremiumPercent, maxShareholderPremiumEraNotices } from "./max-shareholder-premium-era";
+import { isFormalUnlistedV2 } from "../valuation/unlisted-display-mode";
 import type { PremiumPercent } from "./max-shareholder-premium-era";
 
 /** 시가 할증 시작 평가기준일 (법률 제9269호 부칙 §3) */
@@ -55,6 +56,8 @@ export function resolveStockMarketValuePremium(
   valuationDate?: Date | string,
 ): StockMarketValuePremium | undefined {
   if (item.category !== "listed_stock" && item.category !== "unlisted_stock") return undefined;
+  // 정식평가(V2)는 시가류 칸을 보지 않는다 — 엔진 V2 라우팅과 같은 값(⑫ `formalV2MarketFieldConflict`가 함께 오면 막는다)
+  if (isFormalUnlistedV2(item)) return undefined;
   const mv = stockMarketValueBase(item);
   if (!mv) return undefined;
   const label = SOURCE_LABEL[mv.source];

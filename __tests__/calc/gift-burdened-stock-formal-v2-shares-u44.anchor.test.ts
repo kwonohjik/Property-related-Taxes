@@ -14,6 +14,7 @@ import { addStockRefines, stockTransferInputSchema } from "@/lib/api/stock-trans
 import { buildEngineInput } from "@/lib/api/stock-transfer-engine-input";
 import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
 import { coerceDates } from "@/lib/api/date-coerce";
+import { toDate } from "@/lib/api/date-coerce";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { createDefaultUnlistedStockV2 } from "@/components/calc/inheritance/unlisted-stock-v2/UnlistedStockV2Card";
@@ -21,16 +22,30 @@ import { createDefaultUnlistedStockV2 } from "@/components/calc/inheritance/unli
 const DATE_FIELDS = ["transferDate", "acquisitionDate", "filingDate", "priorYearEndDate", "listingDate"];
 const GIFT_DATE = "2025-06-02";
 
-/** 시가 50억 · 채무 10억 · 정식평가 V2 보유 10,000주 / 발행 100,000주 */
+const d = (s: string) => toDate(s, "anchor");
+/**
+ * 평가액 50억 · 채무 10억 · 정식평가 V2 보유 10,000주 / 발행 100,000주.
+ * 50억은 V2 입력으로 만든다(1주당 순자산 500,000 = 총자산 500억 ÷ 100,000주 · 순손익 500,000 = 연 50억 ÷ 100,000주 ÷ 10%).
+ * 종전 픽스처는 V2 카드에 시가 칸(marketValue)을 얹었다 — 화면으로는 못 만드는 조합이고 지금은 ⑫가 막는다.
+ */
 function formalItem(v1: { totalShares: number; ownedShares: number } | undefined): EstateItem {
+  const def = createDefaultUnlistedStockV2();
+  const fy = (y: string) => ({ fiscalYearLabel: y, fiscalYearEndDate: d(`${y}-12-31`), taxableIncome: 5_000_000_000 });
   return {
     id: "u1",
     name: "비상장",
     category: "unlisted_stock",
-    marketValue: 5_000_000_000,
     assumedDebtForGift: 1_000_000_000,
     unlistedValuationMode: "formal",
-    unlistedStockValuationV2: { ...createDefaultUnlistedStockV2(), totalShares: 100_000, ownedShares: 10_000 },
+    unlistedStockValuationV2: {
+      ...def,
+      totalShares: 100_000,
+      ownedShares: 10_000,
+      evaluationDate: d(GIFT_DATE),
+      businessStartDate: d("2000-01-01"),
+      fiscalYears: [fy("2024"), fy("2023"), fy("2022")],
+      netAssetValueRaw: { ...def.netAssetValueRaw, bsTotalAssets: 50_000_000_000 },
+    },
     ...(v1 ? { unlistedStockData: v1 } : {}),
     burdenedGiftStockTransferTax: {
       marketType: "unlisted",
