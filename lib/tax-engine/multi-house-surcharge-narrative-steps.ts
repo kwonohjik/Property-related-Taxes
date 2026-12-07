@@ -270,13 +270,13 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
       const deadline = headline.surchargeSuspensionDeadline ? ymd(headline.surchargeSuspensionDeadline) : "기한";
       sentences.push(
         b === "na"
-          ? // MHS2612-MS-54 — 날짜는 허가 「신청」에만 붙는다(나목1)). 계약은 5.10. 이후일 수 있고, 그러면 기한은 절대기한이다(나목4) 단서).
+          ? // MHS2612-MS-54 — 날짜는 허가 「신청」에만 붙는다(나목1)). 계약은 5.10. 이후일 수 있고, 그러면 기한은 절대기한이다(나목 넷째 요건 단서).
             `토지거래허가 대상 주택으로, ${SURCHARGE_TRANSITION.DEADLINE}까지 토지거래허가를 신청해 그 허가를 받았고 계약금 증빙이 있는 매매계약을 맺은 뒤 양도 기한(${deadline}) 안에 양도해 한시 유예됩니다.`
           : `${SURCHARGE_TRANSITION.DEADLINE}까지 매매계약을 하고 양도 기한(${deadline}) 안에 양도해 한시 유예됩니다.`,
       );
       if (b === "na" && graceContractDate && ymd(graceContractDate) > SURCHARGE_TRANSITION.DEADLINE) {
         sentences.push(
-          `매매계약을 ${SURCHARGE_TRANSITION.ABSOLUTE_DEADLINE_CONTRACT_FROM} 이후에 맺어, 양도 기한은 계약일부터 센 개월 수가 아니라 나목 4) 단서의 절대기한(${deadline})입니다.`,
+          `매매계약을 ${SURCHARGE_TRANSITION.ABSOLUTE_DEADLINE_CONTRACT_FROM} 이후에 맺어, 양도 기한은 계약일부터 센 개월 수가 아니라 나목의 넷째 요건 단서가 정한 절대기한(${deadline})입니다.`,
         );
       }
       basis.push(clause ? `${clause} ${b === "na" ? "나목" : "다목"}` : SURCHARGE_TRANSITION.BASIS);

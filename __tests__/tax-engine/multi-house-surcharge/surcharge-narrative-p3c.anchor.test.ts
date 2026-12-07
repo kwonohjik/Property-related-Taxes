@@ -421,6 +421,16 @@ describe("NP-1~7 나목 유예 문장 (MHS2612-MS-54)", () => {
     expect(t).toContain("2026-09-09");
     expect(t).not.toContain("2026-11-09");
   });
+  it("[NP-8] 절대기한 문장(NP-1·NP-4 시료) · 모든 단계 문장 괄호 짝 · 「나목 4)」 표기 없음 (ND-4 가드 확장)", () => {
+    const balanced = (t: string) => (t.match(/\(/g) ?? []).length === (t.match(/\)/g) ?? []).length;
+    for (const c of ["2026-06-01", "2026-05-10"]) {
+      const { n } = mapo(c, "2026-10-01");
+      const texts = n.steps.flatMap((s) => [...s.sentences, ...s.houseNotes.map((h) => h.text)]).concat(n.checks);
+      for (const t of texts) expect(balanced(t), t).toBe(true);
+      expect(suspension(n)).toContain("절대기한");
+      expect(texts.join("\n")).not.toMatch(/나목 4\)/);
+    }
+  });
   it("[NP-7b] 같은 시료 양도 09-20 → 중과 그대로", () => {
     expect(na(house("selling", GANGNAM), house("h2", SEOCHO), "2026-06-01", "2026-09-20").n.stage).toBe("surcharged");
   });

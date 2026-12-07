@@ -82,11 +82,19 @@ describe("MHS2612-MS-38 SL — 양도 주택 자체 저가(1호) ②③ 근거�
     expect(basisOf(h.n, "criteria")).toEqual([L("§167의10①1호")]);
     expect(basisOf(h.n, "count")).toEqual([L("§167의10①1호")]);
   });
+  // SL-10b 시료 변경 사유(MHS2612-MS-38): 계획 시료(포승+강남+권리, 2025-06-01)는 유효 주택 수가 2라 각 1 갈래(§167의11)다.
+  // 합 3 갈래(§167의4)를 비조정 Step 4에서 보이려고 서초 1채를 더했다. 계획 시료는 아래 SL-10c로 따로 고정한다.
   it("[SL-10b] 비조정 · 포승 + 강남 + 입주권 · 2025-06-01 → 합 3 · §167의4③1호·②1호", () => {
     const h = run([sellingPoseung(), house("h2", GANGNAM), house("h3", SEOCHO)], "2025-06-01", [right("r1")]);
     expect(h.n.stage).toBe("not_regulated");
     expect(h.headline.lowPriceSelfBasis).toBe(L("§167의4③1호·②1호"));
     expect(basisOf(h.n, "criteria")).toEqual([L("§167의4③1호·②1호")]);
+  });
+  it("[SL-10c] 계획 시료 — 비조정 · 포승 + 강남 + 입주권 · 2025-06-01 → 각 1 · §167의11①3호·②1호(O-33 비조정 도달)", () => {
+    const h = run([sellingPoseung(), house("h2", GANGNAM)], "2025-06-01", [right("r1")]);
+    expect(h.n.stage).toBe("not_regulated");
+    expect(h.headline.lowPriceSelfBasis).toBe(L("§167의11①3호·②1호"));
+    expect(basisOf(h.n, "criteria")).toEqual([L("§167의11①3호·②1호")]);
   });
   it("[SL-11] 회귀 — Step 3(1주택 이하): 포승 + 강남 1 · 2021-06-01 → 근거 그대로(§167의3①1호 / §167의3)", () => {
     const h = run([sellingPoseung(), house("h2", GANGNAM)], "2021-06-01");
