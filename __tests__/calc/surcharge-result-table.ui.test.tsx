@@ -23,6 +23,8 @@ import {
 } from "@/lib/stores/one-house-judgment-form.types";
 import type { HouseEntry, PresaleRightEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 import { makeHouse } from "./one-house-rulings/harness";
+import { surchargeCardTone } from "@/components/calc/results/surcharge/surcharge-labels";
+import { TONE } from "@/components/calc/shared/tones";
 
 vi.mock("@/components/ui/law-article-modal", () => ({ LawArticleModal: ({ label }: { label: string }) => <span>{label}</span> }));
 afterEach(cleanup);
@@ -109,7 +111,9 @@ describe("RV-1~5 — 표", () => {
     expect(within(screen.getByTestId("surcharge-cell-counted-h1")).getByLabelText("산입")).toBeTruthy();
     const h2 = screen.getByTestId("surcharge-cell-counted-h2");
     expect(within(h2).getByLabelText("불산입")).toBeTruthy();
-    expect(h2.textContent).toMatch(/지방 공시가 3억 이하/);
+    // MHS2612-MS-48 — 수도권 읍·면에도 붙는 사유라 「지방」을 쓰지 않는다(가액기준 지역으로 말한다)
+    expect(h2.textContent).toMatch(/가액기준 지역 · 양도 당시 기준시가 3억 이하/);
+    expect(h2.textContent).not.toMatch(/지방/);
   });
 
   it("[RV-4] ④ 소재지 코드 없는 행 — 「주소 미입력 · 확인 필요」 · ① 수동 지역 구분", async () => {
@@ -333,5 +337,95 @@ describe("RV-15 1세대 아님 설명 (MS-43)", () => {
     await show(q4Form(true));
     expect(document.body.textContent).toContain(S1_TEXT);
     expect(document.body.textContent).not.toContain("1세대가 아니라고 선택해");
+  });
+});
+
+// MHS2612-MS-30 · MS-35 · MS-46 · MS-47 — P-10-b 결과 화면. 이 describe의 모든 행은 취득일을 명시한다(공유 `row()` 기본 2010-01-01은 위기 창 안이라 일부러 쓸 때만).
+describe("RV-16~19 위기 취득 라벨·톤 · ④ 확인 필요 · 미보유 권리 (P-10-b)", () => {
+  const withSelling = (f: OneHouseJudgmentFormData, over: Record<string, unknown>) =>
+    ({ ...f, ...over, assets: [{ ...f.assets[0], ...(over.asset as object) }] }) as OneHouseJudgmentFormData;
+  const SEOCHO = "1165010100";
+
+  it("[RV-16] MS-30 — 양도 주택이 위기 취득 → 결론 「2주택 중과 대상 — 세율 가산 없음」 = 설명문 결론 verdict · 톤 amber(렌더)", async () => {
+    const f = withSelling(form("2021-06-01", [row("h1", { regionCode: SEOCHO, acquisitionDate: "2015-01-01" })], [], "900000000"), { asset: { acquisitionDate: "2010-06-01" } });
+    const r = await show(f);
+    const label = screen.getByTestId("surcharge-conclusion-label").textContent;
+    expect(label).toBe("2주택 중과 대상 — 세율 가산 없음");
+    expect(label).toBe(r.headline!.narrative.steps.at(-1)!.verdict);
+    expect(surchargeCardTone(r.headline!.result)).toBe("amber");
+    const card = screen.getByTestId("surcharge-conclusion").firstElementChild as HTMLElement;
+    for (const c of TONE.amber.card.split(" ")) expect(card.className).toContain(c);
+    expect(card.className).not.toContain("border-rose-200");
+  });
+
+  it("[RV-16 짝] 일반 중과는 rose · 행 ⑤ 위기 취득 행만 「세율 가산 없음」 · 창 밖 행은 그대로", async () => {
+    const f = form("2021-06-01", [row("h1", { regionCode: SEOCHO, acquisitionDate: "2010-06-01" }), row("h2", { regionCode: SEOCHO, acquisitionDate: "2015-01-01" })], [], "900000000");
+    const r = await show(f);
+    expect(surchargeCardTone(r.headline!.result)).toBe("rose");
+    expect(screen.getByTestId("surcharge-conclusion-label").textContent).toBe("3주택 이상 중과");
+    expect((screen.getByTestId("surcharge-conclusion").firstElementChild as HTMLElement).className).toContain("border-rose-200");
+    expect(screen.getByTestId("surcharge-cell-ifSold-h1").textContent).toMatch(/중과 대상 — 세율 가산 없음/);
+    expect(screen.getByTestId("surcharge-cell-ifSold-h2").textContent).not.toMatch(/세율 가산 없음/);
+  });
+
+  it("[RV-16 짝2] 양도 주택은 창 밖 · 행만 위기 취득 → 행 ⑤ 「2주택 중과 대상 — 세율 가산 없음 (간이)」", async () => {
+    const r = await show(form("2021-06-01", [row("h1", { regionCode: SEOCHO, acquisitionDate: "2010-06-01" })], [], "900000000"));
+    expect(r.headline!.result.surchargeType).toBe("multi_house_2");
+    expect(screen.getByTestId("surcharge-cell-ifSold-h1").textContent).toMatch(/^2주택 중과 대상 — 세율 가산 없음 \(간이\)/);
+  });
+
+  const noAddress = (isRegulatedArea: boolean) =>
+    withSelling(form("2021-06-01", [row("h1", { regionCode: SEOCHO, acquisitionDate: "2015-01-01" })], [], "900000000"), {
+      isRegulatedArea,
+      isRegulatedAreaTouched: true,
+      asset: { regionCode: "" },
+    });
+  it("[RV-17] MS-47 — 양도 주택 주소 없음 · 조정대상지역 직접 「예」 → ○ + 「직접 선택 · 주소 미입력 · 확인 필요」", async () => {
+    await show(noAddress(true));
+    const cell = screen.getByTestId("surcharge-cell-regulated-selling");
+    expect(within(cell).getByLabelText("조정대상지역")).toBeTruthy();
+    expect(cell.textContent).toContain("직접 선택 · 주소 미입력 · 확인 필요");
+    // 명부 행(코드 있음)은 그대로 — 꼬리가 없다
+    expect(screen.getByTestId("surcharge-cell-regulated-h1").textContent).not.toContain("확인 필요");
+  });
+  it("[RV-17 짝] 같은 시료 「아니오」 → × + 같은 꼬리 (regionCodeMissing이 아니라 응답의 양도일 지정 값을 읽는다)", async () => {
+    await show(noAddress(false));
+    const cell = screen.getByTestId("surcharge-cell-regulated-selling");
+    expect(within(cell).getByLabelText("조정대상지역 아님")).toBeTruthy();
+    expect(cell.textContent).toContain("직접 선택 · 주소 미입력 · 확인 필요");
+  });
+
+  it("[RV-18] MS-46 (가) — 양도일 뒤 취득한 분양권은 표에서 사라지지 않는다 · 회색 행 「양도일 현재 보유하지 않음」", async () => {
+    const r1 = { id: "r1", type: "presale_right", acquisitionDate: "2022-01-01", region: "capital", rightValue: "" } as unknown as PresaleRightEntry;
+    await show(form("2021-06-01", [row("h1", { regionCode: SEOCHO, acquisitionDate: "2015-01-01" })], [r1], "900000000"));
+    const tr = screen.getByTestId("surcharge-row-r1");
+    expect(tr.textContent).toContain("분양권 1");
+    expect(tr.textContent).toContain("양도일 현재 보유하지 않음 — 주택 수에 넣지 않습니다");
+    expect(tr.className).toContain("text-muted-foreground");
+    // 보유 권리는 이 행이 아니다 — 같은 시료의 보유 분양권은 ③ 셀을 가진다
+    cleanup();
+    await show(form("2021-06-01", [row("h1", { regionCode: SEOCHO, acquisitionDate: "2015-01-01" })], [{ ...r1, acquisitionDate: "2019-01-01" }], "900000000"));
+    expect(screen.getByTestId("surcharge-cell-counted-r1")).toBeTruthy();
+  });
+
+  it("[RV-19] MS-35 — 지구 한정 동(매탄) 미응답 → ④ 「○ · … 안인지 확인 필요」 + ⑤ 확인 필요 / 지구 밖 선언 → × · 확인 필요 없음 / 안 선언 → ○ · 확인 필요 없음", async () => {
+    const mk = (inDistrict: boolean | undefined) =>
+      form("2019-06-01", [row("h2", { regionCode: "4111710100", acquisitionDate: "2015-01-01", ...(inDistrict === undefined ? {} : { inDesignatedDistrict: inDistrict }) })], [], "900000000");
+    const r = await show(mk(undefined));
+    const district = r.rows!.houses.find((h) => h.houseId === "h2")!.regulated!.districtOnly!.district;
+    const cell = screen.getByTestId("surcharge-cell-regulated-h2");
+    expect(within(cell).getByLabelText("조정대상지역")).toBeTruthy();
+    expect(cell.textContent).toContain(`${district} 안인지 확인 필요`);
+    expect(screen.getByTestId("surcharge-district-unanswered-h2")).toBeTruthy();
+    expect(screen.getByTestId("surcharge-cell-ifSold-h2").textContent).toContain("지구 안인지 답하지 않아");
+    cleanup();
+    await show(mk(false));
+    expect(within(screen.getByTestId("surcharge-cell-regulated-h2")).getByLabelText("조정대상지역 아님")).toBeTruthy();
+    expect(screen.queryByTestId("surcharge-district-unanswered-h2")).toBeNull();
+    expect(screen.getByTestId("surcharge-cell-ifSold-h2").textContent).not.toContain("확인 필요");
+    cleanup();
+    await show(mk(true));
+    expect(screen.queryByTestId("surcharge-district-unanswered-h2")).toBeNull();
+    expect(screen.getByTestId("surcharge-cell-regulated-h2").textContent).not.toContain("확인 필요");
   });
 });

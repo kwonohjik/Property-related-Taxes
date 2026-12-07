@@ -114,6 +114,9 @@ export function SurchargeHouseTable({
   const sellingRight = rights.find((r) => r.rightId === SELLING_RIGHT_ROW_ID);
   const heldRights = rights.filter((r) => r.rightId !== SELLING_RIGHT_ROW_ID);
   const notOwned = formHouses.filter((h) => !judged.has(h.id));
+  // MHS2612-MS-46 (가) — 양도일 당일·뒤에 취득해 응답 `rights`에 없는 권리. 날짜는 비교하지 않고 응답과 대조만 한다(T5) — 주택 `notOwned`와 같은 방식.
+  const heldRightIds = new Set(rights.map((r) => r.rightId));
+  const notHeldRights = formRights.filter((r) => !heldRightIds.has(r.id));
 
   const nameOf = (id: string) => (id === SELLING ? "양도 예정 주택" : (countExclusionHouseRef(formHouses, id) ?? "보유 주택"));
 
@@ -174,7 +177,22 @@ export function SurchargeHouseTable({
                   </td>
                   <td className="px-2 py-2" data-testid={`surcharge-cell-regulated-${id}`}>
                     {row.regulated ? (
-                      row.regulated.isRegulated ? <Yes label="조정대상지역" /> : <No label="조정대상지역 아님" />
+                      <>
+                        {row.regulated.isRegulated ? <Yes label="조정대상지역" /> : <No label="조정대상지역 아님" />}
+                        {/* MHS2612-MS-35 — 동 안 일부 지구만 지정된 동에서 지구 안인지 답하지 않았다. 코드로는 지정으로 본 값이라 확인을 요청한다(답하면 districtOnly가 없다) */}
+                        {row.regulated.districtOnly && (
+                          <span data-testid={`surcharge-district-unanswered-${id}`} className="text-rose-700 dark:text-rose-400">
+                            {" "}
+                            · {row.regulated.districtOnly.district} 안인지 확인 필요
+                          </span>
+                        )}
+                      </>
+                    ) : row.basis === "headline" ? (
+                      <>
+                        {/* MHS2612-MS-47 — 양도 예정 주택은 코드가 없으면 직접 고른 조정대상지역 여부(응답 `isRegulatedAtTransfer`)로 판정한다 */}
+                        {row.result.isRegulatedAtTransfer ? <Yes label="조정대상지역" /> : <No label="조정대상지역 아님" />}
+                        <span className="text-rose-700 dark:text-rose-400"> · 직접 선택 · 주소 미입력 · 확인 필요</span>
+                      </>
                     ) : (
                       <span className="text-rose-700 dark:text-rose-400">주소 미입력 · 확인 필요</span>
                     )}
@@ -241,6 +259,14 @@ export function SurchargeHouseTable({
             {notOwned.map((h) => (
               <tr key={h.id} data-testid={`surcharge-row-${h.id}`} className="border-b align-top text-muted-foreground">
                 <td className="px-2 py-2">{nameOf(h.id)}</td>
+                <td className="px-2 py-2" colSpan={5}>
+                  양도일 현재 보유하지 않음 — 주택 수에 넣지 않습니다
+                </td>
+              </tr>
+            ))}
+            {notHeldRights.map((r) => (
+              <tr key={r.id} data-testid={`surcharge-row-${r.id}`} className="border-b align-top text-muted-foreground">
+                <td className="px-2 py-2">{`${RIGHT_TYPE_LABEL[r.type]} ${formRights.findIndex((x) => x.id === r.id) + 1}`}</td>
                 <td className="px-2 py-2" colSpan={5}>
                   양도일 현재 보유하지 않음 — 주택 수에 넣지 않습니다
                 </td>

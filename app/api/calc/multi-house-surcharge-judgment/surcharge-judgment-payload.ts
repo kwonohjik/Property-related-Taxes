@@ -43,6 +43,8 @@ import {
   SURCHARGE_SUBJECT_PROPERTY_TYPES,
   type SurchargeApplication,
 } from "@/lib/tax-engine/transfer-tax-surcharge-predicate";
+import { SAME_DAY_RIGHT_NOTICE } from "@/lib/tax-engine/one-house/same-day-right";
+import { withSameDayRightsHeld } from "@/lib/tax-engine/one-house/same-day-right";
 import { withMergeRentalCarveout } from "@/lib/tax-engine/one-house/merge-rental-carveout";
 import { NON_RESIDENT_SURCHARGE_NOTICE } from "@/lib/tax-engine/surcharge-non-resident";
 import { NON_RESIDENT_ROWS_ONLY_NOTICE } from "@/lib/tax-engine/surcharge-non-resident";
@@ -248,6 +250,7 @@ function houseRowsOf(
     return {
       ...row,
       regionCriteria: code ? classifyRegionCriteriaDetail(code) : null,
+      // MHS2612-MS-76 — 지구 한정 동의 지구 안 선언을 4번째 인자로 넘긴다(미응답이면 districtOnly·medium). 안전망: MH-D1~D3
       regulated: code ? isRegulatedByBjdCode(code, transferDate, h?.inDesignatedDistrict) : null,
       countExclusion: excluded ? { reason: excluded.reason, detail: excluded.detail } : null,
     };
@@ -282,6 +285,7 @@ function rightSaleTable(
   if (engineInput.propertyType !== "right_to_move_in" || !parsedRates.houseCountExclusionRules) return {};
   const rowInput = rightSaleRowInput(engineInput, sellingRightValue);
   const judged = judgeSurchargeRows(rowInput, parsedRates, undefined, resolveHceGeneralHouseAcquisitionDate(engineInput));
+  // MHS2612-MS-75 — 행마다 주택 수가 다르면 요약 수를 싣지 않는다(화면이 줄을 그리지 않는다). 안전망: RS-7 · RS-7u(`surcharge-right-sale-table-v5.anchor.test.ts`)
   const counts = new Set(judged.map((r) => r.result.effectiveHouseCount));
   return {
     rows: { houses: houseRowsOf(rowInput, judged, undefined), rights: rightRowsOf(rowInput, parsedRates, judged[0]?.result) },
@@ -389,6 +393,21 @@ export function buildSurchargeJudgmentPayload(
     parsedRates.surchargeSpecialRules,
   );
 
+  // MHS2612-MS-46 (나) — 같은 날 취득 권리를 보유로 세면 결론 카드 라벨의 입력 셋이 달라질 때만 알린다(주택 수·단계만 바뀌면 알리지 않는다).
+  //   계산기 `withSameDayRightWarning`과 같은 「같은 파이프라인을 한 번 더」 방식 — 입주권 양도 경로는 headline이 없어 해당하지 않는다.
+  const sameDayNotices: string[] = [];
+  if ((engineInput.sameDayAcquiredPresaleRights?.length ?? 0) > 0) {
+    const alt = runMultiHouseSurchargeStep(withSameDayRightsHeld(engineInput), parsedRates, [], exclusionByReduction, hce);
+    if (
+      alt &&
+      (alt.surchargeType !== headline.surchargeType ||
+        !!alt.isSurchargeSuspended !== !!headline.isSurchargeSuspended ||
+        !!alt.rateSurchargeStatutoryExcluded !== !!headline.rateSurchargeStatutoryExcluded)
+    ) {
+      sameDayNotices.push(SAME_DAY_RIGHT_NOTICE);
+    }
+  }
+
   const houses = houseRowsOf(engineInput, judgeSurchargeRows(engineInput, parsedRates, headline, hce), headline);
   const rights = rightRowsOf(engineInput, parsedRates, headline);
 
@@ -404,6 +423,6 @@ export function buildSurchargeJudgmentPayload(
     rows: { houses, rights },
     rateImpact: rateImpactOf(headline, application, transferDate),
     // MHS2612-MS-42 — 비거주자면 거주자와 같은 방법으로 판정했다는 고지(①) + 양도 주택의 3호 선언을 닫았으면 그 사실(②)
-    notices: [...base.notices, ...nonResidentNotices(engineInput, transferDate)],
+    notices: [...base.notices, ...nonResidentNotices(engineInput, transferDate), ...sameDayNotices],
   };
 }

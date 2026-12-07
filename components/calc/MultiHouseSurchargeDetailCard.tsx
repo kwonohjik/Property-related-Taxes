@@ -41,8 +41,9 @@ export const EXCLUDED_REASON_LABEL: Record<string, string> = {
   inherited_5years: "상속주택 (5년 이내)",
   co_inherited_minor_share: "공동상속주택 소수지분 (§167의3②2호)",
   long_term_rental: "장기임대 등록주택",
-  low_price_non_capital: "지방 저가주택",
-  low_price_local_300: "지방 공시가 3억 이하",
+  // MHS2612-MS-48 — 두 사유는 같은 한도식(기준시가 3억 이하)이고 수도권 읍·면에도 붙는다 — 「지방」이라 쓰지 않는다. 표 ① 칸의 말(가액기준)과 맞춘다.
+  low_price_non_capital: "가액기준(주소 미입력) · 양도 당시 기준시가 3억 이하",
+  low_price_local_300: "가액기준 지역 · 양도 당시 기준시가 3억 이하",
   unsold_housing: "미분양주택",
   officetel_pre2022: "2022년 이전 취득 오피스텔",
   small_new_house: "소형 신축·미분양 특례",

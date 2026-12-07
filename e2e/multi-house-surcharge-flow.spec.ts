@@ -218,6 +218,24 @@ test.describe("다주택 중과 판정 — 흐름", () => {
     );
   });
 
+  // MHS2612-MS-30 — 양도 주택이 위기 취득(2009.3.16.~2012.12.31.)이면 결론이 「세율 가산 없음」을 말하고 카드 톤이 amber다(rose 단일 톤 아님).
+  test("MHF-10 MHS2612-MS-30 양도 주택 위기 취득 2010-06-01 + 서초 1채 → 결론 「2주택 중과 대상 — 세율 가산 없음」 · amber 카드 · 표 ⑤ 같은 문구", async ({ page }) => {
+    test.setTimeout(90_000);
+    const crisis = { ...seedForm().state.formData.assets[0], acquisitionDate: "2010-06-01" };
+    await gotoResult(page, { assets: [crisis], houses: [{ ...house("h1"), regionCode: "1165010100", acquisitionDate: "2015-01-01" }] });
+    await expect(page.getByTestId("surcharge-conclusion-label")).toHaveText("2주택 중과 대상 — 세율 가산 없음");
+    await expect(page.getByTestId("surcharge-conclusion").locator("> div").first()).toHaveClass(/border-amber-200/);
+    await expect(page.getByTestId("surcharge-cell-ifSold-selling")).toContainText("2주택 중과 대상 — 세율 가산 없음");
+  });
+
+  // MHS2612-MS-35 — 지구 한정 동(수원 영통구 매탄동)의 보유 주택이 지구 안인지 답하지 않았으면 ④와 ⑤가 확인을 요청한다.
+  test("MHF-11 MHS2612-MS-35 양도 2019-06-01 · 매탄 행 지구 안 미응답 → ④ 「안인지 확인 필요」 · ⑤ 「지구 안인지 답하지 않아」", async ({ page }) => {
+    test.setTimeout(90_000);
+    await gotoResult(page, { transferDate: "2019-06-01", houses: [{ ...house("h2"), regionCode: "4111710100", acquisitionDate: "2015-01-01" }] });
+    await expect(page.getByTestId("surcharge-district-unanswered-h2")).toContainText("안인지 확인 필요");
+    await expect(page.getByTestId("surcharge-cell-ifSold-h2")).toContainText("지구 안인지 답하지 않아");
+  });
+
   test("MHF-3 두 메뉴 교차 링크는 입력을 유지한다", async ({ page }) => {
     test.setTimeout(90_000);
     await gotoResult(page);

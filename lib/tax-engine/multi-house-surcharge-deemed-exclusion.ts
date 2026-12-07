@@ -349,7 +349,7 @@ function resolveDeemedAfterOldClause(
 }
 
 /** MHS2612-MS-10 — 구 5호 요양급여 갈래 없음 설명(확정 사실 — 「확인 필요」 문구를 쓰지 않는다). */
-const OLD_CLAUSE_5_CARE_BENEFIT_NOTICE =
+export const OLD_CLAUSE_5_CARE_BENEFIT_NOTICE =
   `${MULTI_HOUSE.PARENTAL_CARE_MERGE_2HOUSE_BASIS_OLD}는 60세 이상의 직계존속(어느 한 사람이 60세 미만인 경우 포함)만 정하고 ` +
   "요양급여를 받는 60세 미만 갈래가 없어 중과 배제를 적용하지 않았습니다 — " +
   `1세대1주택 비과세(${TRANSFER.PARENTAL_CARE_MERGE_EXEMPT})는 이 갈래로 판정합니다. ` +

@@ -25,6 +25,8 @@ import { OneHouseContestedIssuesCard } from "./OneHouseContestedIssuesCard";
 import { OneHousePendingCard, OneHouseUndeterminedCard, type PendingItem } from "./OneHouseJudgmentFollowUpCards";
 import { JudgmentHandoffNotes } from "./JudgmentHandoffNotes";
 import { rowConclusionLabel } from "./surcharge/surcharge-labels";
+import { surchargeCardTone } from "./surcharge/surcharge-labels";
+import { OLD_CLAUSE_5_CARE_BENEFIT_NOTICE } from "@/lib/tax-engine/multi-house-surcharge-deemed-exclusion";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { NBL } from "@/lib/tax-engine/legal-codes/transfer-nbl";
 
@@ -36,6 +38,8 @@ const SCOPE_REASON_TEXT: Record<SurchargeJudgmentScopeReason, string> = {
   // MHS2612-MS-01
   demolished_before_balance: `매매특약에 따라 잔금청산 전에 주택을 멸실했고 매매계약이 2022.12.20. 이후라, 잔금청산일 현재 나대지를 양도한 것으로 봅니다(기획재정부 재산세제과-1543) — 주택을 양도할 때 적용하는 다주택 중과(${MULTI_HOUSE.SURCHARGE_RATE})는 판정하지 않습니다. 토지로서 비사업용 토지(${NBL.MAIN})인지는 이 화면이 판정하지 않으니 확인이 필요합니다.`,
 };
+
+const EXEMPT_OVERRIDES_SURCHARGE_LABEL = "비과세라 중과는 세액에 영향 없음";
 
 type Props = {
   result: MultiHouseSurchargeJudgmentResponse;
@@ -65,6 +69,9 @@ export function MultiHouseSurchargeResultView({
   let n = 0;
   const next = () => String(++n);
   const { headline, rows, rateImpact } = result;
+  // P-04-V4 (나) — 전액 비과세면 중과는 세액에 영향이 없다. 중과가 있는 결론이면 표지를 바꾸고 MS-10 설명을 숨긴다(응답·엔진 결론은 그대로 — 표시만).
+  const fullyExempt = result.exemption.judgment.isExempt === true && result.exemption.judgment.isPartialExempt !== true;
+  const exemptOverridesSurcharge = fullyExempt && headline !== undefined && headline.result.surchargeType !== "none";
 
   return (
     <div className="space-y-6" data-testid="surcharge-result">
@@ -84,10 +91,15 @@ export function MultiHouseSurchargeResultView({
 
       {headline && (
         <div data-testid="surcharge-conclusion">
-          <ToneCard tone={headline.result.surchargeType === "none" || headline.result.isSurchargeSuspended ? "emerald" : "rose"} sectionNum={next()} title="양도 예정 주택 결론">
+          <ToneCard tone={exemptOverridesSurcharge ? "emerald" : surchargeCardTone(headline.result)} sectionNum={next()} title="양도 예정 주택 결론">
             <p className="text-2xl font-bold" data-testid="surcharge-conclusion-label">
-              {rowConclusionLabel(headline.result)}
+              {exemptOverridesSurcharge ? EXEMPT_OVERRIDES_SURCHARGE_LABEL : rowConclusionLabel(headline.result)}
             </p>
+            {exemptOverridesSurcharge && (
+              <p className="text-sm text-muted-foreground" data-testid="surcharge-conclusion-exempt-note">
+                1세대1주택 비과세로 양도소득세가 없어 중과 판정은 세액에 영향이 없습니다. 아래 표·판정 순서는 비과세가 아닐 때의 결론입니다.
+              </p>
+            )}
             <p className="text-sm text-muted-foreground">양도일 {result.transferDate} 기준 판정입니다.</p>
           </ToneCard>
         </div>
@@ -112,7 +124,15 @@ export function MultiHouseSurchargeResultView({
 
       {headline && (
         <ToneCard tone="violet" sectionNum={next()} title="양도 예정 주택 — 판정 순서">
-          <SurchargeSellingDetail narrative={headline.narrative} formHouses={formHouses} cardRentalHouseIds={headline.result.cardRentalHouseIds} />
+          <SurchargeSellingDetail
+            narrative={
+              exemptOverridesSurcharge
+                ? { ...headline.narrative, checks: headline.narrative.checks.filter((c) => !c.includes(OLD_CLAUSE_5_CARE_BENEFIT_NOTICE)) }
+                : headline.narrative
+            }
+            formHouses={formHouses}
+            cardRentalHouseIds={headline.result.cardRentalHouseIds}
+          />
         </ToneCard>
       )}
 

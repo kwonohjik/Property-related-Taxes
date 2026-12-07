@@ -327,3 +327,19 @@ describe("MHS2612-MS-43 1세대 아님 반사실 설명 (NR-Q4)", () => {
     expect(step(off.n, "exclusion").sentences[0]).toBe("국가유산(문화재) 주택.");
   });
 });
+
+// MHS2612-MS-76 — 지구 한정 동(매탄) 양도 주택의 설명문 확인 필요. 문장은 `districtOnlyUnansweredCheck` 하나(표 ⑤ S6과 같은 leaf).
+describe("NR-20 지구 한정 동 미응답 확인 필요 (MHS2612-MS-76)", () => {
+  const MAETAN = "4111710100";
+  const at2019 = (inDistrict: boolean | undefined) =>
+    narrate(
+      input(
+        [house("selling", MAETAN, inDistrict === undefined ? {} : { inDesignatedDistrict: inDistrict }), house("h2", GANGNAM)],
+        { transferDate: new Date("2019-06-01") },
+      ),
+    );
+  it("[NR-20] 미응답 → checks에 「지구 안인지 답하지 않아」 · 선언(true/false)이면 지구 문장 없음", () => {
+    expect(at2019(undefined).n.checks.join("\n")).toContain("지구 안인지 답하지 않아");
+    for (const v of [true, false]) expect(at2019(v).n.checks.join("\n")).not.toContain("지구 안인지 답하지 않아");
+  });
+});

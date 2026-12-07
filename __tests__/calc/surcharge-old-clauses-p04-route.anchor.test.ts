@@ -218,7 +218,7 @@ describe("MHS2612-MS-10 구 §167의10①5호 요양급여 게이트 — 계산�
     expect(o).toMatchObject({ totalTax: 47_245_000, exclusion: ["parental_care_merge"] });
     expect(noticeCount(o)).toBe(0);
   });
-  it("10-8 care_benefit 2019-02-12(전액 비과세) — 세액 0 불변(표지·설명 노출은 P-04-V4 — 브라우저 확인 미수행)", async () => {
+  it("10-8 care_benefit 2019-02-12(전액 비과세) — 세액 0 불변(계산기 결과는 그대로 · 판정 메뉴 표지·설명은 P-04-V4 (나)로 화면이 처리)", async () => {
     expect(await single(m11("care_benefit", "2019-02-12"))).toMatchObject({ isExempt: true, totalTax: 0 });
   });
 });
@@ -325,7 +325,7 @@ describe("MHS2612-MS-10·MS-11 다주택 중과 판정 메뉴 route", () => {
       expect([sims(d).withSurcharge.totalTax, sims(d).withoutSurcharge.totalTax], t).toEqual([82_940_000, without]);
     }
   });
-  it("10-8m care_benefit 2019-02-12(전액 비과세) — 현행 동작 기록: headline 2주택 중과 · 세액 0 · MS-10 설명(narrative.checks) 1건 (MHS2612-MS-10 · P-04-V4 결정 시 갱신)", async () => {
+  it("10-8m care_benefit 2019-02-12(전액 비과세) — 응답 불변: headline 2주택 중과 · 세액 0 · MS-10 설명(narrative.checks) 1건. 표지·설명은 화면이 숨긴다(P-04-V4 (나) — `surcharge-exempt-display-p04v4.ui.test.tsx`)", async () => {
     const d = await menu({ age: "care_benefit", transferDate: "2019-02-12", price: "500000000" });
     expect(d.exemption.judgment.isExempt).toBe(true);
     expect(d.headline.result.surchargeType).toBe("multi_house_2");

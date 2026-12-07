@@ -16,6 +16,7 @@ import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import fs from "node:fs";
+import { rowConclusionLabel } from "@/components/calc/results/surcharge/surcharge-labels";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
@@ -234,6 +235,9 @@ describe("MH-B 경계", () => {
       lthdExcluded: true,
       rateSurchargeStatutoryExcluded: true,
     });
+    // MHS2612-MS-30 — 결론 카드·표 ⑤ 라벨은 설명문 결론 verdict와 같은 문구다(「세율 가산 없음」)
+    expect(rowConclusionLabel(d.headline!.result)).toBe(d.headline!.narrative.steps.at(-1)!.verdict);
+    expect(rowConclusionLabel(d.headline!.result)).toBe("2주택 중과 대상 — 세율 가산 없음");
   });
 
   it("[MH-B5] 양도일에 취득한 행은 양도일 현재 보유가 아니다 — 행에 없고 주택 수에 들지 않는다", async () => {

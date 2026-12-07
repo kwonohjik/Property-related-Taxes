@@ -87,6 +87,11 @@ export function districtOnlyUnansweredCheck(district: string): string {
   return `소재지 동 안의 일부 지구(${district})만 조정대상지역입니다 — 지구 안인지 답하지 않아 지정으로 보았습니다. 주택이 지구 밖이면 판정이 달라질 수 있습니다`;
 }
 
+/**
+ * MHS2612-MS-30 — 위기 취득(부칙 §14①) 행의 결론 꼬리. 설명문 결론 verdict와 표 ⑤·결론 카드 라벨(`rowConclusionLabel`)이 같은 문구를 쓴다(단일 소스).
+ */
+export const RATE_SURCHARGE_EXCLUDED_SUFFIX = "대상 — 세율 가산 없음";
+
 function regulatedStep(
   headline: MultiHouseSurchargeResult,
   selling: HouseInfo | undefined,
@@ -294,7 +299,7 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
     return {
       id: "conclusion",
       title: "결론",
-      verdict: `${label} 중과 대상 — 세율 가산 없음`,
+      verdict: `${label} 중과 ${RATE_SURCHARGE_EXCLUDED_SUFFIX}`, // MHS2612-MS-30
       sentences: [`${label} 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다.`],
       houseNotes: [],
       basis: [MULTI_HOUSE.SURCHARGE_RATE],
