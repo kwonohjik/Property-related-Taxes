@@ -12,9 +12,14 @@ import { transitionExemptionMonths } from "./multi-house-surcharge-exclusion";
 import { withTaxIncentiveHouseNotices } from "./surcharge-tax-incentive-house-link";
 import { assembleSurchargeHouseSet, linkSurchargeHousesForSelling, runMultiHouseSurchargeStep } from "./transfer-tax-judgment-steps";
 import { differs } from "./multi-house-surcharge-spouse-notice";
-import { readMarriageNewAcquisition, readSpouseHolding, spouseSideOriginOf } from "./spouse-holding-at-transfer";
+import { readMarriageNewAcquisition } from "./spouse-holding-at-transfer";
+import { readSpouseHolding } from "./spouse-holding-at-transfer";
+import { spouseSideOriginOf } from "./spouse-holding-at-transfer";
 import { has3ho5ho, isSurchargedStage, S8_MESSAGE, without3ho5ho } from "./surcharge-non-resident";
 import { SURCHARGE_TRANSITION } from "./legal-codes";
+import { isWithinSurchargeSuspensionWindow } from "./legal-codes";
+import { meetsSurchargeSuspensionHolding } from "./tax-utils";
+import { resolveSurchargeHoldingStart } from "./multi-house-surcharge-holding-start";
 import { MULTI_HOUSE } from "./legal-codes";
 import { buildNarrativeSteps, SELLING_RIGHT_ROW_ID, type SurchargeNarrative } from "./multi-house-surcharge-narrative-steps";
 import type { SurchargeNarrativeFacts } from "./multi-house-surcharge-narrative-steps";
@@ -144,7 +149,7 @@ const s7Message = (clause: string) =>
 const S4_MESSAGE = "배우자 소유 주택이라 파는 사람 기준으로 주택 수가 달라집니다 — 이 주택으로 바꿔 판정해 확인하세요";
 /** MHS2612-MS-36 V18(사용자 결정 (나)) — 혼인 질문이 숨은 폼에서 숨기기 전 남은 응답으로 배우자 몫을 뺀 행 */
 const S9_MESSAGE =
-  "양도 예정 주택이 조정대상지역이 아니거나 한시 유예 기간이라 배우자 보유 여부 질문이 화면에 나오지 않았습니다 — 숨기 전에 남은 응답으로 배우자 보유 주택 수를 뺀 판정입니다. 이 주택으로 바꿔 판정해 확인하세요";
+  "양도 주택이 조정대상지역이 아니거나 한시배제 기간(양도 2022.5.10.~2026.5.9.·보유 2년 이상)이라 배우자 보유 여부 질문이 나오지 않았습니다 — 숨기기 전 남은 응답으로 배우자 보유 주택 수를 뺀 판정입니다. 이 주택으로 바꿔 판정해 확인하세요";
 const s3Message = (months: number) =>
   `${SURCHARGE_TRANSITION.DEADLINE}까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 ${months}개월 안에 양도하면 ` +
   `한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요`;
@@ -286,8 +291,17 @@ export function judgeSurchargeRows(
 ): SurchargeRowJudgment[] {
   const sellingId = workingInput.sellingHouseId;
   const rows: SurchargeRowJudgment[] = [];
-  // MHS2612-MS-36 V18 — 혼인 질문이 숨는 조건(양도 예정 주택이 비조정 · 한시 유예)을 headline 결과로 읽는다(화면 술어와 같은 사실).
-  const answersHidden = !!headline && (!headline.isRegulatedAtTransfer || headline.isSurchargeSuspended);
+  // MHS2612-MS-36 V18 — 혼인 질문이 숨는 조건을 화면 술어(`marriageWindowQuestionApplies`)와 같은 사실로 읽는다: 양도 예정 주택이 비조정이거나,
+  //   가목 창(양도일) + 보유 2년(`resolveSurchargeHoldingStart` · 엔진·화면 같은 leaf). 나·다목 유예·headline 결론(배제·유예)은 질문을 숨기지 않는다.
+  const sellingRow = headline
+    ? rowJudgmentHouses(workingInput, parsedRates, sellingId ?? "", generalHouseAcquisitionDate)?.find((h) => h.id === sellingId)
+    : undefined;
+  const answersHidden =
+    !!headline &&
+    (!headline.isRegulatedAtTransfer ||
+      (!!sellingRow &&
+        isWithinSurchargeSuspensionWindow(format(workingInput.transferDate, "yyyy-MM-dd")) &&
+        meetsSurchargeSuspensionHolding(resolveSurchargeHoldingStart(sellingRow).date, workingInput.transferDate)));
   for (const h of workingInput.houses ?? []) {
     if (h.id === sellingId && headline) {
       rows.push({ houseId: h.id, basis: "headline", result: headline, stage: decisionStageOf(headline), sensitivity: [], regionCodeMissing: !h.regionCode });
