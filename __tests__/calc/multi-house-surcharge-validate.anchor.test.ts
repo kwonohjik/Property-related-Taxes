@@ -186,6 +186,11 @@ describe("Q1 — 배우자 쪽 행의 「양도일 현재 배우자 보유」 �
     const f = marriedForm({ isInherited: true, inheritedDate: "" });
     expect(errorsOf(f, 2).filter((e) => e.field.startsWith("houses.1"))).toHaveLength(1);
   });
+  it("[Q1-4 짝] 양도일에 보유하지 않는 행(§154⑨ 같은 날 먼저 양도)은 배우자 보유도 묻지 않는다 — MS-59 owned 필터와 같은 기준", () => {
+    const f = marriedForm({ spouseHeldAtTransfer: "yes" });
+    const g = { ...f, houses: [...f.houses, row("h3", { ...ROW, mergeOrigin: "counterpart_side", soldSameDay: true, sameDayTransferOrder: "first" })] } as OneHouseJudgmentFormData;
+    expect(spouseFields(g)).toEqual([]);
+  });
   it("[Q1-4 짝] 혼인일이 없으면(질문이 닫혀 있으면) 막지 않는다", () => {
     expect(spouseFields({ ...marriedForm({}), marriageDate: "" })).toEqual([]);
   });

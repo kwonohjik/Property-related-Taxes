@@ -254,6 +254,19 @@ describe("Q1 파는 사람이 바뀌는 전환 (MHS2612-Q1)", () => {
     const d = await judge(f);
     expect([d.headline.result.effectiveHouseCount, d.headline.result.surchargeType, d.headline.decisionStage]).toEqual([1, "none", "one_house_or_less"]);
   });
+  it("[Q1-6] 쪽은 양도자 쪽이지만 배우자 보유 「예」인 행 전환 → 다른 행 응답을 비워 ⑧이 쪽을 다시 묻는다", () => {
+    const f0 = base();
+    const f1 = { ...f0, houses: f0.houses.map((h) => (h.id === "h2" ? { ...h, mergeOrigin: "seller_side", spouseHeldAtTransfer: "yes" } : h)) } as OneHouseJudgmentFormData;
+    const r = swapRefill(f1, "h2");
+    expect(r.f.houses.find((h) => h.id === "h1")).toMatchObject({ mergeOrigin: undefined, spouseHeldAtTransfer: undefined });
+    expect(errs(r.f)).toEqual(expect.arrayContaining(["houses.0.mergeOrigin"]));
+  });
+  it("[Q1-7] 권리 행의 배우자 보유 응답도 비워진다 — 양도자 쪽 전환이면 그대로", () => {
+    const right = { id: "r1", type: "presale_right", acquisitionDate: "2021-02-01", region: "capital", spouseHeldAtTransfer: "yes", isSpouseOwned: true };
+    const f0 = { ...base(), presaleRights: [right] } as unknown as OneHouseJudgmentFormData;
+    expect(swapRefill(f0, "h2").f.presaleRights[0]).toMatchObject({ id: "r1", spouseHeldAtTransfer: undefined, isSpouseOwned: undefined });
+    expect(swapRefill(f0, "h1").f.presaleRights[0]).toMatchObject({ spouseHeldAtTransfer: "yes", isSpouseOwned: true });
+  });
   // P-08-V1 실측: 동거봉양 단일 합가·이중 합가에서 비우고 다시 답한 뒤 headline = 전환 전 headline(3 · multi_house_3plus · surcharged) — 답을 만들지 않아 같은 결론으로 돌아온다.
   const parentalCare = (over: Partial<OneHouseJudgmentFormData>, origin: "counterpart_side" | "second_merge_side") => {
     const f0 = { ...base(), marriageDate: undefined, marriageNewAcquisition: undefined, ...over, parentalCareParentAge: "over_60" } as unknown as OneHouseJudgmentFormData;
@@ -273,7 +286,9 @@ describe("Q1 파는 사람이 바뀌는 전환 (MHS2612-Q1)", () => {
       const r = swapRefill(f0, "h2");
       expect(r.f.houses.find((h) => h.id === "h1")).toMatchObject({ mergeOrigin: undefined, spouseHeldAtTransfer: undefined });
       expect(errs(r.f)).toEqual(expect.arrayContaining(["houses.0.mergeOrigin", "houses.1.mergeOrigin"]));
-      const back = { ...r.f, houses: r.f.houses.map((h) => ({ ...h, mergeOrigin: h.id === "h1" ? ("seller_side" as const) : origin })) } as OneHouseJudgmentFormData;
+      // 새 양도자(합친 가족) 관점의 재답 — 옛 양도자 주택 h1은 상대 쪽이다. 동거봉양 합가는 중과 주택 수에 쪽 답이 쓰이지 않아(§167의3에 동거봉양 차감 없음)
+      //   재답과 관계없이 3·surcharged라 아래 headline 단언은 쪽 라벨을 검출하지 못한다 — 검출하는 것은 비우기·⑧ 재질문이다(혼인 시료 Q1-5가 쪽에 민감).
+      const back = { ...r.f, houses: r.f.houses.map((h) => ({ ...h, mergeOrigin: h.id === "h1" ? ("counterpart_side" as const) : origin })) } as OneHouseJudgmentFormData;
       expect(errs(back)).toEqual([]);
       expect(await headlineOf(back)).toEqual(pre);
       expect(pre).toEqual([3, "multi_house_3plus", "surcharged"]);

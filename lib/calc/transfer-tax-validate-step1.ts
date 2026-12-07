@@ -223,6 +223,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
         );
       }
       // 결정 #47 §167의3⑨ — 양도일 현재도 배우자 쪽이 보유하는지(예/아니오/모름). 미응답으로 두면 차감 여부를 정할 수 없다.
+      // MHS2612-Q1 — 판정 메뉴 중과 ⑧과 같은 문구 함수.
       if (spouseHoldingUnanswered.has(i)) return fieldError(rowKey, spouseHoldingUnansweredMessage(label));
       return null;
     })();

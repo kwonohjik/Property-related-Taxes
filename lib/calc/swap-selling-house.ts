@@ -266,6 +266,7 @@ export const SELLING_EXCLUSION_DISPOSITION = {
 /**
  * 같은 양도자일 때 남기는 세대·양도자 사실. 나머지 폼 칸은 초기값으로 돌린다.
  * 비거주자 4키는 양도자 개인 사실이라, 파는 사람이 바뀌는 전환이면 값은 두고 `reAnswer`로 다시 확인을 요구한다(P-08-c).
+ * 파는 사람이 바뀌는 전환에서는 `presaleRights`의 배우자 보유 응답만 비운다(MHS2612-Q1).
  * MHS2612-MS-77 — export해 `swap-selling-house.test.ts` SW-11이 전수 단언한다.
  */
 export const KEEP_FORM_KEYS = [
