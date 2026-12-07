@@ -1,0 +1,122 @@
+/**
+ * 상속세 사전증여 기납부 증여세 자동계산 — 같은 수증자 앞 증여 §47② 합산 anchor.
+ *
+ * 근거: 상증법 §28①(증여 당시 그 증여재산에 대한 증여세산출세액) · §58
+ *   서면인터넷방문상담4팀-1833(2005.10.6.) — 2차분 세액 = 1·2차 합산 산출세액 − 1차분 기납부세액
+ *   교재 「증여세액공제 계산사례」(서사-916, 2004.6.22. 인용) — 1998·2002 父 증여 → 2002분 37,000,000
+ */
+import { describe, it, expect } from "vitest";
+import {
+  autoComputePriorGiftTax,
+  autoComputePriorGiftTaxInList,
+  refreshAggregatedPriorGiftTaxes,
+} from "@/lib/calc/prior-gift-auto-tax";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+
+function row(giftDate: string, giftAmount: number, giftTaxPaid: number, extra: Partial<PriorGift> = {}): PriorGift {
+  return {
+    giftDate,
+    giftAmount,
+    giftTaxPaid,
+    isHeir: true,
+    beneficiaryType: "heir",
+    doneeId: "c1",
+    doneeRelation: "lineal_descendant",
+    ...extra,
+  };
+}
+
+describe("autoComputePriorGiftTaxInList — §47② 합산 후 앞 회차 세액 차감", () => {
+  it("교재 사례(서사-916): 1998 1억 → 7,000,000 / 2002 2억 → 44,000,000 − 7,000,000 = 37,000,000", () => {
+    const gifts = [row("1998-07-01", 100_000_000, 7_000_000), row("2002-07-01", 200_000_000, 0)];
+    expect(autoComputePriorGiftTaxInList(gifts, 0)).toBe(7_000_000);
+    expect(autoComputePriorGiftTaxInList(gifts, 1)).toBe(37_000_000);
+  });
+
+  it("앞 증여가 없으면 단순 1건 값과 같다 (2002 2억 단독 → 24,000,000)", () => {
+    const gifts = [row("2002-07-01", 200_000_000, 0)];
+    expect(autoComputePriorGiftTaxInList(gifts, 0)).toBe(24_000_000);
+    expect(autoComputePriorGiftTaxInList(gifts, 0)).toBe(
+      autoComputePriorGiftTax(200_000_000, "lineal_descendant", "2002-07-01"),
+    );
+  });
+
+  it("서면4팀-1833: 1차 산출세액 0 → 2차분 = 1·2차 합산 산출세액 137,058,824", () => {
+    const gifts = [row("2000-02-24", 2_862_747, 0), row("2003-07-08", 684_000_000, 0)];
+    expect(autoComputePriorGiftTaxInList(gifts, 0)).toBe(0);
+    expect(autoComputePriorGiftTaxInList(gifts, 1)).toBe(137_058_824);
+  });
+
+  it("서면4팀-1833 3차: 합산 산출세액 156,843,811 − 앞 회차 137,058,824 = 19,784,987", () => {
+    const gifts = [
+      row("2000-02-24", 2_862_747, 0),
+      row("2003-07-08", 684_000_000, 137_058_824),
+      row("2004-07-16", 65_949_957, 0),
+    ];
+    expect(autoComputePriorGiftTaxInList(gifts, 2)).toBe(19_784_987);
+  });
+
+  it("앞 회차는 입력된 기납부 증여세 값을 쓴다 (신고서 값 존중)", () => {
+    const gifts = [row("1998-07-01", 100_000_000, 5_000_000), row("2002-07-01", 200_000_000, 0)];
+    expect(autoComputePriorGiftTaxInList(gifts, 1)).toBe(39_000_000);
+  });
+
+  it("§58② 한도: 앞 회차 세액이 한도를 넘으면 한도까지만 뺀다 — 44,000,000 × 7천만 ÷ 2억7천만 = 11,407,407", () => {
+    const gifts = [row("1998-07-01", 100_000_000, 50_000_000), row("2002-07-01", 200_000_000, 0)];
+    expect(autoComputePriorGiftTaxInList(gifts, 1)).toBe(44_000_000 - 11_407_407);
+  });
+
+  it("1999.1.1. 전 증여는 5년만 합산: 1993 증여는 2002 증여에 합산하지 않는다", () => {
+    const gifts = [row("1993-07-01", 100_000_000, 7_000_000), row("2002-07-01", 200_000_000, 0)];
+    expect(autoComputePriorGiftTaxInList(gifts, 1)).toBe(24_000_000);
+  });
+
+  it("다른 수증자·영리법인·조특법 특례 행은 합산하지 않는다", () => {
+    const base = row("2002-07-01", 200_000_000, 0);
+    for (const other of [
+      row("1998-07-01", 100_000_000, 7_000_000, { doneeId: "c2" }),
+      row("1998-07-01", 100_000_000, 7_000_000, { beneficiaryType: "corporate" }),
+      row("1998-07-01", 100_000_000, 7_000_000, { specialTreatmentType: "startup" }),
+    ]) {
+      expect(autoComputePriorGiftTaxInList([other, base], 1)).toBe(24_000_000);
+    }
+  });
+
+  it("같은 날 증여는 입력 순서로 앞뒤를 정한다", () => {
+    const gifts = [row("2002-07-01", 100_000_000, 0), row("2002-07-01", 200_000_000, 0)];
+    expect(autoComputePriorGiftTaxInList(gifts, 0)).toBe(7_000_000);
+    const withFirstPaid = [{ ...gifts[0], giftTaxPaid: 7_000_000 }, gifts[1]];
+    expect(autoComputePriorGiftTaxInList(withFirstPaid, 1)).toBe(37_000_000);
+  });
+});
+
+describe("refreshAggregatedPriorGiftTaxes — 앞 증여 변경 시 뒤 회차 자동값 갱신", () => {
+  it("2002분(자동 24,000,000)만 있을 때 1998분을 추가하면 37,000,000으로 바뀐다", () => {
+    const g02 = row("2002-07-01", 200_000_000, 24_000_000);
+    const prev = [g02];
+    const next = [g02, row("1998-07-01", 100_000_000, 7_000_000)];
+    const out = refreshAggregatedPriorGiftTaxes(prev, next);
+    expect(out[0].giftTaxPaid).toBe(37_000_000);
+    expect(out[1].giftTaxPaid).toBe(7_000_000); // 추가·수정된 행(새 객체)은 그대로
+  });
+
+  it("1998분을 삭제하면 2002분이 단순 1건 값 24,000,000으로 돌아간다", () => {
+    const g98 = row("1998-07-01", 100_000_000, 7_000_000);
+    const g02 = row("2002-07-01", 200_000_000, 37_000_000);
+    const out = refreshAggregatedPriorGiftTaxes([g98, g02], [g02]);
+    expect(out[0].giftTaxPaid).toBe(24_000_000);
+  });
+
+  it("직접 입력한 값은 덮지 않는다", () => {
+    const g02 = row("2002-07-01", 200_000_000, 30_000_000);
+    const out = refreshAggregatedPriorGiftTaxes([g02], [g02, row("1998-07-01", 100_000_000, 7_000_000)]);
+    expect(out[0].giftTaxPaid).toBe(30_000_000);
+  });
+
+  it("바뀐 것이 없으면 같은 배열을 돌려준다", () => {
+    const g98 = row("1998-07-01", 100_000_000, 7_000_000);
+    const g02 = row("2002-07-01", 200_000_000, 37_000_000);
+    const next = [g98, g02];
+    expect(refreshAggregatedPriorGiftTaxes(next, next)).toEqual(next);
+  });
+});

@@ -2,7 +2,9 @@
  * 사전증여 기납부 증여세 자동계산 — single-source (donee-phase2)
  *
  * 단순 1건 독립 산식: (증여재산가액 − §53 관계별 증여재산공제) × §56 누진세율.
- *   동일인 10년 합산·§57 세대생략 할증·§69 신고세액공제는 미반영 (인터뷰 Q1: 단순 1건 독립).
+ *   §57 세대생략 할증·§69 신고세액공제는 미반영 (인터뷰 Q1).
+ *   같은 수증자의 앞 증여가 함께 입력돼 있으면 `autoComputePriorGiftTaxInList`가 §47② 합산 후
+ *   앞 회차 세액을 뺀 값을 낸다 (서면4팀-1833 · 교재 서사-916 — 2026-12 사용자 결정으로 Q1 확장).
  *
  * 라우팅:
  *   - 자연인(상속인·수유자)·비영리법인 → giftTaxPaid 제안 (§28 증여세액공제용)
@@ -15,6 +17,10 @@
  */
 
 import { calcRelationDeduction } from "@/lib/tax-engine/deductions/gift-deductions";
+import { sequentialRelationDeductions } from "@/lib/tax-engine/deductions/gift-deductions";
+import { isWithinSec47Window } from "@/lib/tax-engine/gift-prior-aggregation";
+import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+import { parseISO } from "@/lib/tax-engine/utc-date";
 import { calcInheritanceGiftTax } from "@/lib/tax-engine/inheritance-gift-common";
 import { giftTaxBaseMinimum } from "@/lib/tax-engine/gift-tax-helpers";
 import { TAX_BASE_MIN } from "@/lib/tax-engine/gift-tax-helpers";
@@ -89,6 +95,111 @@ export function autoComputePriorGiftTax(
   giftDate: string,
 ): number {
   return estimateTax(autoComputeGiftTaxBase(giftAmount, doneeRelation, giftDate), giftDate);
+}
+
+/** 합산 자동계산 대상 행 — 수증자·가액·증여일이 있고, 영리법인·조특법 특례(§47② 합산 제외)가 아닌 행 */
+function isAggregatable(g: PriorGift): boolean {
+  return (
+    Boolean(g.doneeId) &&
+    Boolean(g.giftDate) &&
+    (g.giftAmount ?? 0) > 0 &&
+    g.beneficiaryType !== "corporate" &&
+    !g.specialTreatmentType
+  );
+}
+
+/**
+ * 상속세 사전증여 1건의 기납부 증여세 자동계산 — 같은 수증자의 앞 증여를 §47② 합산한다.
+ *
+ * 상속세 화면의 사전증여는 증여자가 모두 피상속인이라, 같은 수증자(doneeId)의 앞 증여는
+ * 그 증여 당시 §47②로 합산 과세됐다. 그 증여의 증여세(§28① 「증여 당시의 그 증여재산에 대한
+ * 증여세산출세액」)는 합산 산출세액에서 앞 회차 세액(§58)을 뺀 값이다
+ * (서면인터넷방문상담4팀-1833, 2005.10.6. · 교재 인용 서사-916, 2004.6.22.).
+ *
+ *   합산 과세표준 = Σ(합산기간 안 증여재산가액 − §53 순차 공제)   [기간: 10년, 1999.1.1. 전 증여분 5년]
+ *   합산 산출세액 = §56 세율 (§55② 과세최저한 포함)
+ *   앞 회차 공제 = Min(앞 회차 기납부 증여세 합, 합산 산출세액 × 앞 회차 과세표준 ÷ 합산 과세표준)  [§58]
+ *   이 회차 세액 = 합산 산출세액 − 앞 회차 공제
+ *
+ * 앞 회차 세액은 그 행에 입력된 「기납부 증여세」 값을 쓴다(신고서에서 옮긴 값 존중).
+ * 같은 날 증여는 입력 순서로 앞뒤를 정한다. 앞 회차가 없으면 단순 1건 값과 같다.
+ * 한계: 합산기간이 앞 회차를 일부만 포함할 때 앞 회차 과세표준은 이 합산 안의 순차 공제로 다시 나눈다
+ *   (재산세과-289의 공제액 안분과 다를 수 있다 — 한도가 걸리는 경우에만 차이).
+ *
+ * @param gifts 사전증여 목록 전체 (화면 입력 순서)
+ * @param index 계산할 행
+ */
+export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number): number {
+  const target = gifts[index];
+  const single = autoComputePriorGiftTax(target.giftAmount ?? 0, target.doneeRelation, target.giftDate);
+  if (!isAggregatable(target)) return single;
+
+  const ref = parseISO(target.giftDate);
+  const isEarlier = (i: number) =>
+    gifts[i].giftDate < target.giftDate || (gifts[i].giftDate === target.giftDate && i < index);
+  const priorIdx = gifts
+    .map((_, i) => i)
+    .filter(
+      (i) =>
+        i !== index &&
+        isAggregatable(gifts[i]) &&
+        gifts[i].doneeId === target.doneeId &&
+        isEarlier(i) &&
+        isWithinSec47Window(gifts[i].giftDate, ref),
+    );
+  if (priorIdx.length === 0) return single;
+
+  const windowIdx = [...priorIdx, index];
+  const relation = inheritanceRowRelation(target.doneeRelation);
+  const deductions = relation
+    ? sequentialRelationDeductions(
+        windowIdx.map((i) => ({
+          giftDate: gifts[i].giftDate,
+          donorRelation: relation,
+          giftAmount: gifts[i].giftAmount,
+        })),
+      )
+    : windowIdx.map(() => 0);
+  const bases = windowIdx.map((i, k) => Math.max(0, gifts[i].giftAmount - deductions[k]));
+  const totalBase = bases.reduce((s, b) => s + b, 0);
+  const priorBase = bases.slice(0, -1).reduce((s, b) => s + b, 0);
+
+  const aggregatedTax = estimateTax(totalBase, target.giftDate);
+  const priorPaid = priorIdx.reduce((s, i) => s + (gifts[i].giftTaxPaid ?? 0), 0);
+  const limit = totalBase > 0 ? safeMultiplyThenDivide(aggregatedTax, priorBase, totalBase) : 0;
+  return Math.max(0, aggregatedTax - Math.min(priorPaid, limit));
+}
+
+/** 그 행의 기납부 증여세가 자동값(합산값 또는 어느 시기의 단순 1건 추정값)인가 */
+function isAutoPriorGiftTax(gifts: PriorGift[], index: number): boolean {
+  const g = gifts[index];
+  return (
+    g.giftTaxPaid === autoComputePriorGiftTaxInList(gifts, index) ||
+    isReplaceablePriorGiftTax(g.giftTaxPaid, g.giftAmount ?? 0, g.doneeRelation)
+  );
+}
+
+/**
+ * 목록이 바뀐 뒤, 바뀌기 전에 자동값이던 다른 행의 기납부 증여세를 다시 계산한다 (상속세 모드).
+ *
+ * 앞 증여를 추가·수정·삭제하면 같은 수증자 뒤 회차의 합산 세액이 달라진다. 그 행 카드는 열려 있지
+ * 않으므로 목록 단위에서 갱신한다(onChange 경로 — useEffect 미러링 아님). 직접 입력한 값은 덮지 않는다.
+ * 행은 객체 동일성으로 대응한다 — 수정된 행(새 객체)은 그 카드가 이미 처리했으므로 건드리지 않는다.
+ * 앞 회차 값이 뒤 회차 계산에 쓰이므로 증여일 순서로 갱신한다.
+ */
+export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGift[]): PriorGift[] {
+  const wasAuto = new Set(prev.filter((_, i) => isAggregatable(prev[i]) && isAutoPriorGiftTax(prev, i)));
+  const order = next
+    .map((_, i) => i)
+    .filter((i) => wasAuto.has(next[i]))
+    .sort((a, b) => next[a].giftDate.localeCompare(next[b].giftDate) || a - b);
+  if (order.length === 0) return next;
+  const out = [...next];
+  for (const i of order) {
+    const tax = autoComputePriorGiftTaxInList(out, i);
+    if (tax !== out[i].giftTaxPaid) out[i] = { ...out[i], giftTaxPaid: tax };
+  }
+  return out;
 }
 
 /**

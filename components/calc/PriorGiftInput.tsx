@@ -15,6 +15,7 @@ import { NomineePriorScopeHint } from "@/components/calc/gift/NomineeAggregation
 import { NomineePriorInputGuide } from "@/components/calc/gift/NomineeAggregationNotices";
 import { Button } from "@/components/ui/button";
 import { GiftRowEditor } from "@/components/calc/prior-gift/GiftRowEditor";
+import { refreshAggregatedPriorGiftTaxes } from "@/lib/calc/prior-gift-auto-tax";
 import { PriorGiftTableView } from "@/components/calc/prior-gift/PriorGiftTableView";
 import { AggregationSummary } from "@/components/calc/prior-gift/AggregationSummary";
 import {
@@ -91,8 +92,12 @@ export function PriorGiftInput({
     onChange([...gifts, makeEmptyGift()]);
     setSelectedIndex(gifts.length);
   };
+  // 상속세 모드 — 앞 증여가 바뀌면 같은 수증자 뒤 회차의 자동 기납부 증여세(§47② 합산)도 다시 계산
+  const commit = (next: PriorGift[]) =>
+    onChange(mode === "inheritance" ? refreshAggregatedPriorGiftTaxes(gifts, next) : next);
+
   const handleAddFromHistory = (priorGift: PriorGift) => {
-    onChange([...gifts, priorGift]);
+    commit([...gifts, priorGift]);
     setSelectedIndex(gifts.length);
   };
 
@@ -104,12 +109,12 @@ export function PriorGiftInput({
       updated = { ...updated, sourceCalculationId: undefined };
     }
     next[index] = updated;
-    onChange(next);
+    commit(next);
   };
 
   // 삭제는 모달 내부에서만 호출(테이블에 인라인 삭제 없음) → 항상 모달 닫힘(E-2).
   const handleRemove = (index: number) => {
-    onChange(gifts.filter((_, i) => i !== index));
+    commit(gifts.filter((_, i) => i !== index));
     setSelectedIndex(null);
   };
 
@@ -255,6 +260,7 @@ export function PriorGiftInput({
                 onUpdate={(updated) => handleUpdate(selectedIndex, updated)}
                 onRemove={() => handleRemove(selectedIndex)}
                 heirs={heirs}
+                siblings={mode === "inheritance" ? gifts : undefined}
               />
             )}
           </div>
