@@ -78,6 +78,34 @@ describe("MHS2612-MS-39 D-10 — 목 신설(2026-02-27) 전 양도는 호만 적
   });
 });
 
+describe("MHS2612-MS-39 불변 — 창 시작 전 else 분기 · 성립 4종 · 세율·문장", () => {
+  it("창 시작 전(2022-05-01) 2+0 — ⑤ 단계 자체가 없다(basis 불변) · 중과 유지", () => {
+    const { s, n, headline } = suspensionStep(2, 0, "2022-05-01", "2022-03-01");
+    expect(n.stage).toBe("surcharged");
+    expect(s).toBeUndefined();
+    expect(headline.surchargeType).toBe("multi_house_2");
+  });
+  it.each([
+    ["2+0", 2, 0, C.TWO_HOUSE],
+    ["3+0", 3, 0, C.THREE_PLUS],
+    ["1+1", 1, 1, C.HOUSE_RIGHT_ONE_EACH],
+    ["2+1", 2, 1, C.HOUSE_RIGHT_THREE_PLUS],
+  ] as const)("성립 가목 · 2026-05-09 · %s — 목 유지", (_l, h, r, clause) => {
+    const { s, headline } = suspensionStep(h, r, "2026-05-09");
+    expect(headline.isSurchargeSuspended).toBe(true);
+    expect(s.verdict).toBe("한시 유예");
+    expect(s.basis).toEqual([`${clause} 가목`]);
+  });
+  it("basis만 바뀐다 — 2025-06-01과 2026-07-01의 중과 유형·불성립 문장이 같다", () => {
+    const before = suspensionStep(2, 0, "2025-06-01", "2025-03-01");
+    const after = suspensionStep(2, 0, "2026-07-01", "2026-03-01");
+    expect(before.headline.surchargeType).toBe(after.headline.surchargeType);
+    const sentence = ["다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다."];
+    expect(before.s.sentences).toEqual(sentence);
+    expect(after.s.sentences).toEqual(sentence);
+  });
+});
+
 describe("MHS2612-MS-39 transitionItemCitation", () => {
   it("양도일 미상(빈 문자열·undefined)은 종전대로 목을 붙인다", () => {
     expect(transitionItemCitation("X", "가목", "")).toBe("X 가목");
