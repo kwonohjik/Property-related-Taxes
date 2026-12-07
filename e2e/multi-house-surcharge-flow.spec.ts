@@ -196,7 +196,9 @@ test.describe("다주택 중과 판정 — 흐름", () => {
       presaleRights: [right],
       gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true },
     });
-    await expect(page.getByTestId("surcharge-result")).toContainText("한시 유예");
+    // MHS2612-MS-04 — 결론 라벨이 유예를 가른다(suspension 단계 제목에도 「한시 유예」가 있어 결과 전체 부분 일치는 중과 결과에서도 통과한다)
+    await expect(page.getByTestId("surcharge-conclusion-label")).toHaveText("2주택 중과 — 한시 유예");
+    await expect(page.getByTestId("surcharge-step-suspension")).toContainText("§167의11①12호 다목");
     await expect(page.getByTestId("surcharge-result")).toContainText("§167의11①12호");
   });
 

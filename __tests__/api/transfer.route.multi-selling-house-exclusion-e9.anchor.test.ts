@@ -117,7 +117,8 @@ async function single(f: Form): Promise<Verdict> {
   const r = ((await res.json()) as { data: { result: Verdict } }).data.result;
   return { isExempt: r.isExempt, totalTax: r.totalTax };
 }
-async function multi(f: Form): Promise<Verdict> {
+type MultiData = { totalTax: number; properties: { isExempt: boolean; multiHouseSurchargeEvaluation?: { isSurchargeSuspended?: boolean; surchargeSuspensionClause?: string } }[] };
+async function multiRaw(f: Form): Promise<MultiData> {
   const mf = {
     taxYear: Number(f.transferDate.slice(0, 4)),
     annualBasicDeductionUsed: "0",
@@ -128,9 +129,10 @@ async function multi(f: Form): Promise<Verdict> {
   );
   const res = await post(MULTI, "http://l/api/calc/transfer/multi", body);
   expect(res.status).toBe(200);
-  const d = ((await res.json()) as {
-    data: { totalTax: number; properties: { isExempt: boolean }[] };
-  }).data;
+  return ((await res.json()) as { data: MultiData }).data;
+}
+async function multi(f: Form): Promise<Verdict> {
+  const d = await multiRaw(f);
   return { isExempt: d.properties[0].isExempt, totalTax: d.totalTax };
 }
 
@@ -249,6 +251,10 @@ describe("E-9 MHS2612-MS-04 — 1+분양권 세대의 한시 유예 (E9-6 확장
     const m = await multi(withGp);
     expect(m.totalTax).toBeLessThan((await multi(noGp)).totalTax);
     expect(m).toEqual(await single(withGp));
+    // MHS2612-MS-04 (P-06-V1) — route 응답 echo까지: 1+분양권 세대의 유예가 §167의11①12호로 실린다(세액만으론 호를 가르지 못한다).
+    const ev = (await multiRaw(withGp)).properties[0].multiHouseSurchargeEvaluation;
+    expect(ev?.isSurchargeSuspended).toBe(true);
+    expect(ev?.surchargeSuspensionClause).toContain("§167의11①12호");
   });
 });
 

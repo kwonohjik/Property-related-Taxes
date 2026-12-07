@@ -269,7 +269,7 @@ describe("MS-04 — 1+권리 세대의 한시 유예 카드와 문구", () => {
     const f = onePlusRight(0);
     render(<SurchargeJudgmentSection form={f} onChange={() => {}} primaryKind="housing" primaryAcquisitionDate="2015-01-01" />);
     const text = document.body.textContent ?? "";
-    expect(text).toContain("«분양권·입주권» 아래에 열립니다");
+    expect(text).toContain("«분양권·입주권»에 1건 이상 입력하면 그 아래에 열립니다"); // MHS2612-MS-04 — 행 입력 조건 병기
     expect(text).toContain("주택과 조합원입주권·분양권이 합해 2 이상");
     expect(text).not.toContain("(1세대 + 2주택 이상)");
   });
