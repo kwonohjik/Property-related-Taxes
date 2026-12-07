@@ -22,6 +22,9 @@ import { toOptionalDate } from "@/lib/api/date-coerce";
 import { mapSpecialHouseExclusionsToEngine } from "@/lib/api/transfer-route-multi-house";
 import { rowSpecialHouseExclusions } from "./house-count-exclusion-rows";
 import { isConfirmed5hoDeclaration } from "@/lib/tax-engine/surcharge-tax-incentive-house-link";
+import { mergeContextOf } from "./merge-house-origin";
+import { mergeHouseSideOf } from "./merge-house-origin";
+import { readSpouseHolding } from "@/lib/tax-engine/spouse-holding-at-transfer";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import {
   createInitialOneHouseJudgmentForm,
@@ -449,6 +452,17 @@ function cardRentalUnitsToMove(form: OneHouseJudgmentFormData, prevAsset: AssetF
   return rh.rentalUnits ?? [];
 }
 
+/**
+ * MHS2612-Q1 — 이 행으로 바꾸면 **양도하는 사람(본인 ↔ 배우자·합친 가족)이 바뀌는가**.
+ * 합가 전 보유자가 배우자 쪽(`counterpart_side`)·나중에 합친 쪽(`second_merge_side`)이거나, 양도일 현재 배우자 보유 「예」인 행이다.
+ * 합가 전 보유자 응답이 비어 있으면 가를 수 없어 거짓이다(확인 대화상자 문장이 보완 — 모름은 비트리거).
+ */
+function sellerChangesOnSwap(form: OneHouseJudgmentFormData, row: HouseEntry): boolean {
+  const ctx = mergeContextOf(form);
+  const side = ctx ? mergeHouseSideOf(row, ctx) : undefined;
+  return side === "counterpart_side" || side === "second_merge_side" || readSpouseHolding(row) === "yes";
+}
+
 export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string): SwapSellingHouseResult {
   const row = form.houses.find((h) => h.id === houseId);
   const prevAsset = form.assets[0];
@@ -502,6 +516,21 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   const unset = Object.fromEntries(Object.keys(form).map((k) => [k, undefined]));
   const notices: string[] = [];
   const reAnswer: string[] = [];
+  // MHS2612-Q1 — 파는 사람이 바뀌면 다른 행·권리의 「합가 전 보유자」·「양도일 현재 배우자 보유」는 옛 양도자 기준이라 비우고 다시 묻는다(자동 반전 없음).
+  //   행 팩토리 기본값(`isSpouseOwned: false`)·권리는 키 없음으로 되돌린다. 같은 양도자면 다른 행 객체를 그대로 둔다(SW-4 동일성).
+  const sellerChanges = sellerChangesOnSwap(form, row);
+  const answeredBefore = (a: Pick<HouseEntry, "mergeOrigin" | "spouseHeldAtTransfer" | "isSpouseOwned">) =>
+    meaningful(a.mergeOrigin) || meaningful(a.spouseHeldAtTransfer) || meaningful(a.isSpouseOwned);
+  const otherRows = form.houses.filter((h) => h.id !== houseId);
+  const rights = form.presaleRights ?? [];
+  if (sellerChanges && (otherRows.some(answeredBefore) || rights.some(answeredBefore))) {
+    reAnswer.push("양도하는 사람이 바뀌어 비운 답 — 보유 주택·권리의 「합가 전 보유자」와 「양도일 현재 배우자 보유」를 새 양도자 기준으로 다시 답하세요.");
+  }
+  if (sellerChanges && (form.transferorNonResident === true || form.nonResidentPeriod === true)) {
+    reAnswer.push("양도하는 사람이 바뀌었습니다 — 「양도일 현재 비거주자」와 「보유 중 비거주 기간」은 옛 양도자의 답입니다. 새 양도자 기준으로 다시 확인하세요.");
+  } else if (!sellerChanges && form.nonResidentPeriod === true) {
+    reAnswer.push("양도하는 주택이 바뀌었습니다 — 「보유 중 비거주 기간」은 새 양도 주택을 보유한 기간 기준입니다(「비거주자가 된 날」을 비웠다면 새 주택 취득일부터로 읽습니다). 다시 확인하세요.");
+  }
   // MHS2612-MS-21 — 양도 주택 5호 토글은 조특법 §77(공익사업 시행자 양도·수용 감면)도 함께 받는 한 칸이다. §77은 그 주택을 이번에 팔 때만
   //   성립하므로, 토글이 조문을 가리지 않는 한 옮긴 5호가 보유 주택에 없는 사실일 수 있다 — 값은 옮기되 다시 확인하게 한다(00-main O-43 (a)).
   if (se?.isTaxSpecialExemption === true) {
@@ -525,7 +554,17 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
       ...initial,
       ...pick(form, KEEP_FORM_KEYS),
       assets: [assetFromRow(row, prevAsset, initial.assets[0])],
-      houses: [...form.houses.map((h) => (h.id === houseId ? rowFromSelling(prevAsset, se, row.id) : h)), ...movedRentalRows],
+      houses: [
+        ...form.houses.map((h) =>
+          h.id === houseId
+            ? rowFromSelling(prevAsset, se, row.id)
+            : sellerChanges
+              ? { ...h, mergeOrigin: undefined, spouseHeldAtTransfer: undefined, isSpouseOwned: false }
+              : h,
+        ),
+        ...movedRentalRows,
+      ],
+      ...(sellerChanges ? { presaleRights: rights.map((r) => ({ ...r, spouseHeldAtTransfer: undefined, isSpouseOwned: undefined })) } : {}),
       sellingHouseExclusion: Object.keys(nextExclusion).length > 0 ? nextExclusion : undefined,
     },
     cleared: [...cleared],

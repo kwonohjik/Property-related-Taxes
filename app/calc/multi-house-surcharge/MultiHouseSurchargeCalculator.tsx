@@ -399,7 +399,7 @@ export default function MultiHouseSurchargeCalculator() {
           if (!open) setPendingSwapId(null);
         }}
         title="이 주택을 양도 예정 주택으로 바꿀까요?"
-        description="양도 예정 주택이 바뀌고, 입력을 함께 쓰는 1세대1주택 비과세 판정 메뉴에도 반영됩니다. 지금 양도 예정 주택은 보유 주택 목록으로 옮겨지고, 양도가액·거주기간처럼 양도에 관한 입력은 비워집니다."
+        description="양도 예정 주택이 바뀌고, 입력을 함께 쓰는 1세대1주택 비과세 판정 메뉴에도 반영됩니다. 지금 양도 예정 주택은 보유 주택 목록으로 옮겨지고, 양도가액·거주기간처럼 양도에 관한 입력은 비워집니다. 배우자가 파는 주택으로 바꾸면 양도하는 사람이 바뀝니다 — 비거주자 여부 등 양도자에 관한 답을 그 사람 기준으로 다시 확인하세요."
         confirmLabel="바꿔서 판정"
         onConfirm={handleConfirmSwap}
       />

@@ -4,6 +4,7 @@
  * - SWP-1 다른 보유 주택 행에만 버튼 · 확인하면 폼이 맞바뀌고 두 메뉴 결과가 비며 ② 단계 + 비운 입력 고지
  * - SWP-2 취소하면 아무것도 바뀌지 않는다
  * - SWP-3 고지는 단계를 옮기면 닫힌다
+ * - SWP-4 (c몫, MHS2612-Q1) 배우자 쪽 행으로 전환하면 다른 행·권리 답이 비워지고 재답 문장이 보인다 · 확인 대화상자에 양도자 변경 문장이 있다
  * - SWP-4 (a몫, MHS2612-MS-21) 양도 주택 5호 토글을 켠 채 전환하면 §77 확인 문장(`surcharge-swap-reanswer`)이 보인다 · 토글이 없으면 없다
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -128,5 +129,26 @@ describe("SWP 전환", () => {
     act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
     await flush();
     expect(screen.queryByTestId("surcharge-swap-reanswer")).toBeNull();
+  });
+
+  it("[SWP-4c] MHS2612-Q1 배우자 쪽 행으로 전환하면 다른 행 응답이 비워지고 재답·비거주자 문장이 보인다 · 대화상자에 양도자 변경 문장", async () => {
+    stubFetch();
+    const f = form0();
+    const spouseRow = { ...HOUSE, id: "h2", isEmployeeHousing: false, mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", isSpouseOwned: true };
+    useOneHouseJudgmentStore.setState({
+      formData: { ...f, marriageDate: "2020-01-01", transferorNonResident: true, houses: [{ ...HOUSE, mergeOrigin: "seller_side" } as never, spouseRow as never] },
+      surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 },
+    });
+    render(<Calc />);
+    await flush();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h2")); });
+    expect(screen.getByText(/배우자가 파는 주택으로 바꾸면 양도하는 사람이 바뀝니다/)).toBeTruthy();
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    const text = screen.getByTestId("surcharge-swap-reanswer").textContent ?? "";
+    expect(text).toContain("합가 전 보유자");
+    expect(text).toContain("양도하는 사람이 바뀌었습니다");
+    expect(store().formData.houses.find((h) => h.id === "h1")).toMatchObject({ mergeOrigin: undefined, spouseHeldAtTransfer: undefined });
+    expect(store().formData.transferorNonResident).toBe(true);
   });
 });

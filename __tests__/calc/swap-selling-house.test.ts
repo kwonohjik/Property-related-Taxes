@@ -603,3 +603,83 @@ describe("SW-13 MHS2612-MS-50 비운 입력 고지 라벨", () => {
     expect(c).not.toContain(base);
   });
 });
+
+describe("SW-12 MHS2612-Q1 파는 사람이 바뀌는 전환", () => {
+  const MARRIED = { marriageDate: "2020-01-01" } as Partial<OneHouseJudgmentFormData>;
+  const h = (id: string, over: Partial<HouseEntry> = {}): HouseEntry => ({ ...createHouseEntry(id), regionCode: GANGNAM, acquisitionDate: "2015-01-01", officialPrice: "400000000", ...over });
+  const RIGHT = { id: "r1", type: "presale_right", acquisitionDate: "2021-02-01", region: "capital", spouseHeldAtTransfer: "yes", isSpouseOwned: true } as const;
+  const sideRe = /합가 전 보유자/;
+  const personRe = /양도하는 사람이 바뀌었습니다/;
+  const periodRe = /양도하는 주택이 바뀌었습니다/;
+
+  it("[Q1-1] 합가 문맥 없음 · 배우자 보유 응답 없음 → 다른 행 객체 그대로(toBe) · reAnswer 없음", () => {
+    const f = form({ houses: [h("h1", { mergeOrigin: "seller_side" }), h("h2")] });
+    const r = swapSellingHouse(f, "h2");
+    expect(r.form.houses[0]).toBe(f.houses[0]);
+    expect(r.reAnswer).toEqual([]);
+  });
+  it("[Q1-2] 양도자 쪽 h1 전환(비트리거) → h2 응답 유지 · 재답 문장 없음", () => {
+    const f = form({ ...MARRIED, houses: [h("h1", { mergeOrigin: "seller_side" }), h("h2", { mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", isSpouseOwned: true })] });
+    const r = swapSellingHouse(f, "h1");
+    expect(r.form.houses[1]).toBe(f.houses[1]);
+    expect(r.reAnswer.some((m) => sideRe.test(m))).toBe(false);
+  });
+  it("[Q1-3] 배우자 쪽 h2 전환 → 다른 행의 쪽·배우자 보유가 비워지고(행 팩토리 기본값 isSpouseOwned false) 재답 문장이 뜬다", () => {
+    const f = form({ ...MARRIED, houses: [h("h1", { mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" }), h("h2", { mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", isSpouseOwned: true })] });
+    const r = swapSellingHouse(f, "h2");
+    expect(r.form.houses[0]).toMatchObject({ id: "h1", mergeOrigin: undefined, spouseHeldAtTransfer: undefined, isSpouseOwned: false });
+    expect(r.reAnswer.filter((m) => sideRe.test(m))).toHaveLength(1);
+    expect(r.reAnswer.join()).toContain("양도일 현재 배우자 보유");
+  });
+  it("[Q1-3 짝] 트리거인데 비울 답이 하나도 없으면 재답 문장은 없다", () => {
+    const f = form({ ...MARRIED, houses: [h("h1"), h("h2", { mergeOrigin: "counterpart_side" })] });
+    expect(swapSellingHouse(f, "h2").reAnswer.some((m) => sideRe.test(m))).toBe(false);
+  });
+  it("[Q1-6] 합가 전 보유자는 양도자 쪽이지만 배우자 보유 「예」인 행 → 트리거", () => {
+    const f = form({ ...MARRIED, houses: [h("h1", { mergeOrigin: "seller_side", spouseHeldAtTransfer: "no" }), h("h2", { mergeOrigin: "seller_side", spouseHeldAtTransfer: "yes" })] });
+    const r = swapSellingHouse(f, "h2");
+    expect(r.form.houses[0]).toMatchObject({ mergeOrigin: undefined, spouseHeldAtTransfer: undefined });
+  });
+  it("[Q1-6 짝] 배우자 보유 「아니오」·「모름」·미응답은 비트리거", () => {
+    for (const v of ["no", "unknown", undefined] as const) {
+      const f = form({ ...MARRIED, houses: [h("h1", { mergeOrigin: "seller_side" }), h("h2", { mergeOrigin: "seller_side", spouseHeldAtTransfer: v })] });
+      expect(swapSellingHouse(f, "h2").form.houses[0]).toBe(f.houses[0]);
+    }
+  });
+  it("[Q1-7] 분양권 행 배우자 보유 응답 → 비움(권리 팩토리 기본은 키 없음) · 같은 양도자면 그대로", () => {
+    const f = form({ ...MARRIED, presaleRights: [RIGHT as never], houses: [h("h1"), h("h2", { mergeOrigin: "counterpart_side" })] });
+    const r = swapSellingHouse(f, "h2");
+    expect(r.form.presaleRights[0]).toMatchObject({ id: "r1", type: "presale_right", acquisitionDate: "2021-02-01", spouseHeldAtTransfer: undefined, isSpouseOwned: undefined });
+    expect(r.reAnswer.filter((m) => sideRe.test(m))).toHaveLength(1);
+    const same = form({ ...MARRIED, presaleRights: [RIGHT as never], houses: [h("h1", { mergeOrigin: "seller_side" }), h("h2", { mergeOrigin: "seller_side" })] });
+    expect(swapSellingHouse(same, "h2").form.presaleRights[0]).toBe(same.presaleRights[0]);
+  });
+  it("[Q1-8] 동거봉양 합친 가족 쪽(단일)·나중에 합친 쪽(이중) 행도 트리거", () => {
+    const single = form({ parentalCareMergeDate: "2020-01-01", houses: [h("h1", { mergeOrigin: "seller_side" }), h("h2", { mergeOrigin: "counterpart_side" })] });
+    expect(swapSellingHouse(single, "h2").form.houses[0].mergeOrigin).toBeUndefined();
+    const dual = form({ marriageDate: "2019-01-01", parentalCareMergeDate: "2020-06-01", houses: [h("h1", { mergeOrigin: "seller_side" }), h("h2", { mergeOrigin: "second_merge_side" })] });
+    expect(swapSellingHouse(dual, "h2").form.houses[0].mergeOrigin).toBeUndefined();
+  });
+  it("[Q1-10] 트리거 + 비거주자 「예」 → 값은 그대로 · 양도자 변경 문장 1건 (기간만 「예」여도)", () => {
+    for (const nr of [{ transferorNonResident: true }, { nonResidentPeriod: true }]) {
+      const f = form({ ...MARRIED, ...nr, houses: [h("h1"), h("h2", { mergeOrigin: "counterpart_side" })] } as Partial<OneHouseJudgmentFormData>);
+      const r = swapSellingHouse(f, "h2");
+      expect(r.reAnswer.filter((m) => personRe.test(m))).toHaveLength(1);
+      expect(r.reAnswer.some((m) => periodRe.test(m))).toBe(false);
+      expect(r.form).toMatchObject(nr);
+    }
+  });
+  it("[Q1-11] 트리거 + 비거주자 두 칸 모두 아니오 → 비거주자 문장 없음", () => {
+    const f = form({ ...MARRIED, transferorNonResident: false, nonResidentPeriod: false, houses: [h("h1"), h("h2", { mergeOrigin: "counterpart_side" })] });
+    expect(swapSellingHouse(f, "h2").reAnswer.some((m) => personRe.test(m) || periodRe.test(m))).toBe(false);
+  });
+  it("[Q1-12] 비트리거 + 보유 중 비거주 기간 → 새 양도 주택 기준 문장 · 사실 칸은 「비거주자 사실」로 고지", () => {
+    const f = form({ nonResidentPeriod: true, nonResidentResidedAtConversion: true, houses: [h("h1"), h("h2")] } as Partial<OneHouseJudgmentFormData>);
+    const r = swapSellingHouse(f, "h2");
+    expect(r.reAnswer.filter((m) => periodRe.test(m))).toHaveLength(1);
+    expect(r.reAnswer.some((m) => personRe.test(m))).toBe(false);
+    expect(r.cleared).toContain("비거주자 사실(그 주택에 거주한 상태로 거주자가 됨)");
+    const none = swapSellingHouse(form({ houses: [h("h1"), h("h2")] }), "h2");
+    expect(none.reAnswer.some((m) => periodRe.test(m))).toBe(false);
+  });
+});
