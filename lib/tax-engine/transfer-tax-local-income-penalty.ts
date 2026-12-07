@@ -24,7 +24,7 @@
  * 모든 날짜는 UTC 달력일로 다룬다(`date-coerce` 운영 경로 = UTC 자정). 결과의 날짜는 ISO `YYYY-MM-DD` 문자열이다(JSON 안전).
  */
 import { LOCAL_PENALTY } from "./legal-codes";
-import { deadlineEnd } from "./civil-period";
+import { deadlineEnd, periodEndFromMonths } from "./civil-period";
 import { applyRate, applyRateFraction, coerceOptionalDate, safeMultiply } from "./tax-utils";
 import type { FilingPenaltyInput, PenaltyReason, TransferTaxPenaltyResult } from "./transfer-tax-penalty";
 import type { LateFilingReductionInput } from "./late-filing-reduction";
@@ -165,9 +165,13 @@ export function localDeadlineOf(nationalDeadline: Date): { end: Date; extended: 
 /** 지방 법정기한이 독립세 체계(2014.1.1. 이후) 이전인가 */
 const isBeforeIndependentTax = (localEnd: Date): boolean => dayKey(localEnd) < ERA.INDEPENDENT_FROM;
 
-/** `date`가 `base`로부터 `months`개월이 지난 날(응당일)보다 늦은가 — 「N개월 이내」 판정의 부정 */
+/**
+ * `date`가 「`base`(법정신고기한)가 지난 후 `months`개월」의 만료일보다 늦은가 — 「N개월 이내」 판정의 부정.
+ * 기간은 민법을 따른다(지방세기본법 §23): 기한 다음 날부터 세어(§157) 만료 월의 응당일 전날(§160②)이다.
+ * 기한이 말일이면 만료 월의 말일이다(4.30. 기한 → 5.31., 응당일 5.30.이 아니다).
+ */
 const isAfterMonths = (date: Date, base: Date, months: number): boolean =>
-  dayKey(date) > dayKey(addMonthsUtc(base, months));
+  dayKey(date) > dayKey(periodEndFromMonths(base, months));
 
 // ============================================================
 // 지방세기본법 §57② 감면 계단
