@@ -179,6 +179,22 @@ describe("MH-1~5 교재 사례 (양도일 2021-06-01)", () => {
     expect(d.headline!.decisionStage).toBe("excluded");
     expect(d.headline!.result.exclusionReasons.map((e) => e.type)).toEqual(["low_price_two_house"]);
   });
+
+  // MHS2612-MS-05 (P-07-f) — MH-5 후속의 짝: 같은 시료(강남 1억 + 해운대)에 양도 주택 정비구역·사업시행구역 답을 더한다.
+  //   종전에는 양도 행에 이 사실을 실을 칸이 없어 「예」여도 9호로 배제했다(칸 없음 = 「정비구역 아님」).
+  it("[MH-5 정비구역 · MS-05] 양도 강남 1억 + 해운대 — 「예」면 9호 불성립(중과) · 「아니오」면 배제 · 「모름」이면 중과 + 확인 필요 경고", async () => {
+    const base = () =>
+      form({ regionCode: C.GANGNAM, price: "100000000" }, [{ id: "hd", regionCode: C.HAEUNDAE, officialPrice: "200000000", region: "non_capital" }]);
+    const withAnswer = (a: "yes" | "no" | "unknown") => ({ ...base(), sellingHouseExclusion: { redevelopmentZoneAnswer: a } }) as OneHouseJudgmentFormData;
+    const yes = await judge(withAnswer("yes"));
+    expect(yes.headline!.decisionStage).toBe("surcharged");
+    expect(yes.headline!.result.exclusionReasons).toEqual([]);
+    const no = await judge(withAnswer("no"));
+    expect(no.headline!.result.exclusionReasons.map((e) => e.type)).toEqual(["low_price_two_house"]);
+    const unknown = await judge(withAnswer("unknown"));
+    expect(unknown.headline!.result.exclusionReasons).toEqual([]);
+    expect(unknown.headline!.result.warnings.filter((w) => w.includes("정비구역·사업시행구역에 소재하는지 확인되지 않아"))).toHaveLength(1);
+  });
 });
 
 describe("MH-B 경계", () => {

@@ -492,6 +492,8 @@ export function HouseEntryEditor({
   sellingAcquisitionDate,
   otherUocRowNumber,
 }: Props) {
+  // §71의2 블록 노출 — 같은 필드(`acquisitionOfficialPrice`)를 받는 ④ 세컨드홈 칸이 이 값으로 숨는다(MHS2612-MS-06).
+  const popDeclineBlockShown = popDeclineEnabled && popDeclineRowCandidate(house);
   return (
     <div className="space-y-3">
       <HouseEntryBasicInfoSection
@@ -523,7 +525,7 @@ export function HouseEntryEditor({
       <LongTermRentalSection house={house} onUpdate={onUpdate} aptDeadlineExtensionEnabled={taxIncentiveRentalEnabled} />
       {/* ④ 중과 배제 사유 — 1세대1주택 판정 메뉴는 담긴 값이 있는 행에서만 연다(MHS2612-MS-61)(꺼서 비울 길을 남긴다 · house-entry-judgment-scope.ts) */}
       {houseEntrySpecialExclusionVisible(house, hideSurchargeInputs) && (
-        <HouseEntrySpecialExclusionSection house={house} onUpdate={onUpdate} />
+        <HouseEntrySpecialExclusionSection house={house} onUpdate={onUpdate} popDeclineBlockShown={popDeclineBlockShown} />
       )}
       {/* ⑤ 비과세 축 — ④(중과 배제)와 **요건이 다르므로** 카드를 가른다(D-6). */}
       {oneHouseFactsEnabled ? (
@@ -543,7 +545,7 @@ export function HouseEntryEditor({
         <HouseEntryCountExclusionSection house={house} onUpdate={onUpdate} transferDate={transferDate} />
       )}
       {/* ⑥′ 조특법 §71의2① 인구감소지역주택 — 선언이 아니라 명부에서 도출하는 의제라 토글 없이 과거 사실만 받는다(결정 #42) */}
-      {popDeclineEnabled && popDeclineRowCandidate(house) && (
+      {popDeclineBlockShown && (
         <HouseEntryPopDeclineBlock house={house} onUpdate={onUpdate} sellingAcquisitionDate={sellingAcquisitionDate} />
       )}
     </div>

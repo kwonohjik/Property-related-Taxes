@@ -44,6 +44,7 @@ const secondHome = (overrides: Partial<HouseInfo> = {}) =>
     populationAreaType: "interest",
     acquisitionDate: new Date("2026-01-15"),
     officialPrice: 300_000_000,
+    acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 안)
     ...overrides,
   });
 
@@ -77,7 +78,7 @@ describe("양도 주택 자체가 12호 다·라목 세컨드홈 — 중과 배�
 
 describe("[대조] 다·라목 요건을 못 갖추면 그대로 중과", () => {
   it("가액 한도 초과(관심지역 4억 초과) → 중과", () => {
-    const r = run([secondHome({ officialPrice: 500_000_000 }), ...others(2)]);
+    const r = run([secondHome({ officialPrice: 500_000_000, acquisitionOfficialPrice: 500_000_000 }), ...others(2)]);
     expect(r.surchargeApplicable).toBe(true);
     expect(r.exclusionReasons.some((e) => e.type === "population_decline_second_home")).toBe(false);
   });

@@ -49,6 +49,7 @@ import { housesOwnedAtTransfer } from "./household-house-count";
 import { houseRowSurchargeAxisIssue } from "./transfer-tax-validate-surcharge-axis";
 import { collectSellingHouseSurchargeIssues } from "./transfer-tax-validate-surcharge-axis";
 import { collectGracePeriodIssues } from "./transfer-tax-validate-surcharge-axis";
+import { collectSellingSmallHouseFactsIssues } from "./selling-house-12ho-9ho";
 import { householdFactsKindOfForm } from "./household-facts-asset";
 
 export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
@@ -238,6 +239,8 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
 
   // ⑧ 양도 주택 자체 중과배제 특례·공고 전 매매계약 — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
   for (const issue of collectSellingHouseSurchargeIssues(form)) issues.push({ step, ...issue });
+  // ⑧ MHS2612-MS-05 양도 주택 9호 단서 3상태·12호 가·나목 칸 — 판정 메뉴 ⑧과 같은 leaf(계산기는 한시배제 창 밖에서만 묻는다).
+  for (const issue of collectSellingSmallHouseFactsIssues(form, { judgmentMenu: false })) issues.push({ step, ...issue });
 
   // ⑧ OH-12c — 피상속인 증여분 선언이면 증여일 필수(2018-02-13 부칙 게이트). ⑤와 같은 게이트
   //    (`HouseCountExemptionInputs` — 명부에 상속주택이 있을 때만 토글·날짜 칸이 열린다).

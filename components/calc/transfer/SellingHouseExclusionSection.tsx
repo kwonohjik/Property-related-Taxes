@@ -13,7 +13,9 @@
 
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { DayCareUsageFields } from "@/components/calc/transfer/DayCareUsageFields";
+import { EmployeeHousingUsageFields } from "@/components/calc/transfer/EmployeeHousingUsageFields";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { employeeHousingUsageAsked } from "@/lib/calc/employee-housing-usage-status";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -23,9 +25,14 @@ type SellingExclusion = NonNullable<TransferFormData["sellingHouseExclusion"]>;
 interface Props {
   value: SellingExclusion | undefined;
   onChange: (v: SellingExclusion | undefined) => void;
+  /**
+   * MHS2612-MS-23 — 사원용(10년 미만) 제공 상태 칸을 연다. **다주택 중과 판정 메뉴만** true다. 양도 주택 자신의 4호는 10년 이상만 보고,
+   * 10년 미만 상태는 표 ⑤(다른 행을 양도 주택으로 볼 때)·D6 전환에서만 쓰여 계산기 결론에 닿지 않는다.
+   */
+  askEmployeeHousingUsage?: boolean;
 }
 
-export function SellingHouseExclusionSection({ value, onChange }: Props) {
+export function SellingHouseExclusionSection({ value, onChange, askEmployeeHousingUsage = false }: Props) {
   const v = value ?? {};
   function patch(partial: Partial<SellingExclusion>) {
     onChange({ ...v, ...partial });
@@ -53,7 +60,14 @@ export function SellingHouseExclusionSection({ value, onChange }: Props) {
         variant="card"
         tone="amber"
         checked={v.isEmployeeHousing ?? false}
-        onCheckedChange={(b) => patch({ isEmployeeHousing: b, freeProvisionYears: b ? v.freeProvisionYears : undefined })}
+        onCheckedChange={(b) =>
+          patch({
+            isEmployeeHousing: b,
+            freeProvisionYears: b ? v.freeProvisionYears : undefined,
+            employeeHousingInUse: b ? v.employeeHousingInUse : undefined,
+            employeeHousingEndDate: b ? v.employeeHousingEndDate : undefined,
+          })
+        }
         title="사원용 주택"
         description="종업원에게 10년 이상 무상 제공"
       >
@@ -66,6 +80,22 @@ export function SellingHouseExclusionSection({ value, onChange }: Props) {
           />
           <p className="text-caption text-muted-foreground">10년 이상이어야 배제 적용</p>
         </div>
+        {askEmployeeHousingUsage && (
+          <>
+            <EmployeeHousingUsageFields
+              value={v}
+              onPatch={patch}
+              tone="amber"
+              fieldEndDate="sellingHouseExclusion.employeeHousingEndDate"
+              inUseTestId="selling-employee-in-use"
+            />
+            {employeeHousingUsageAsked(v) && (
+              <p className="text-caption text-muted-foreground">
+                제공 상태는 이 주택을 다른 주택으로 볼 때(표 ⑤ · 양도 주택 바꾸기) 쓰입니다.
+              </p>
+            )}
+          </>
+        )}
       </ToggleCard>
 
       {/* 조특법 감면주택 — 소령 §167의3①5호. §97·§97의2·§98 감면 임대주택은 3호라 별도 섹션이다. */}

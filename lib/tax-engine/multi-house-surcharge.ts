@@ -15,6 +15,7 @@
 
 import { inheritedPresaleRightHouseholdNotices } from "./presale-right-definition-date";
 import { format } from "./utc-date";
+import { resolvePopulationDeclineSecondHome } from "./multi-house-surcharge-12ho";
 import { applyMarriageSubtraction } from "./multi-house-surcharge-marriage-subtraction";
 import { marriageAnswerDecides } from "./multi-house-surcharge-spouse-notice";
 import { spouseHoldingNotices } from "./multi-house-surcharge-spouse-notice";
@@ -136,6 +137,7 @@ import {
   determineSurchargeExclusion,
   resolveLowPriceLocalHouse,
   isLowPriceSmallHouseUndecidable,
+  LOW_PRICE_SMALL_HOUSE_CAP,
   isLowPriceLocalHouseUndecidable,
   isUnavoidableReasonUndecidable,
   isAptTransferDeadlinePending,
@@ -473,6 +475,28 @@ function computeMultiHouseSurcharge(
     }
   }
 
+  // MHS2612-MS-06 — 인구감소지역 세컨드홈(12호 다·라목) 후보인데 취득일 현재 기준시가가 없어 가액 요건을 판정하지 못한 행.
+  //   중과가 남는 경로에서만 알린다(비조정·배제 확정 양도는 결론이 같다). 양도 주택 자신은 이 화면에 입력 칸이 없다(O-17).
+  if (!isExcluded) {
+    const excludedIds = new Set(excludedHouses.map((e) => e.houseId));
+    const secondHomeUndecided = input.houses.filter(
+      (h) =>
+        !excludedIds.has(h.id) &&
+        resolvePopulationDeclineSecondHome(h, input.houses, input.presaleRights, input.transferDate)?.acqPriceUndecided,
+    );
+    if (secondHomeUndecided.some((h) => h.id === input.sellingHouseId)) {
+      warnings.push(
+        `양도 주택이 인구감소지역 세컨드홈 후보인데 이 화면은 취득일 현재 기준시가를 받지 않아 가액 요건(${MULTI_HOUSE.SECOND_HOME_DEPOPULATION} 3))을 판정하지 못했습니다 — 중과 배제를 적용하지 않았습니다(확인 필요)`,
+      );
+    }
+    const otherSecondHomes = secondHomeUndecided.filter((h) => h.id !== input.sellingHouseId).length;
+    if (otherSecondHomes > 0) {
+      warnings.push(
+        `다른 보유 주택 ${otherSecondHomes}채가 인구감소지역 세컨드홈 후보인데 취득일 현재 기준시가가 입력되지 않아 가액 요건(${MULTI_HOUSE.SECOND_HOME_DEPOPULATION} 3))을 판정하지 못했습니다 — 주택 수에 넣었습니다(확인 필요)`,
+      );
+    }
+  }
+
   // 9호(양도 당시 기준시가 1억 이하)를 판정할 값이 없으면 중과를 그대로 적용하되 그 사실을 알린다.
   if (
     !isExcluded &&
@@ -482,6 +506,19 @@ function computeMultiHouseSurcharge(
     warnings.push(
       `양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(${MULTI_HOUSE.TWO_HOUSE_SMALL_HOUSE}) 해당 여부를 판정하지 못했습니다`,
     );
+  }
+
+  // MHS2612-MS-05 — 양도 주택의 정비구역·사업시행구역 소재 여부를 「모름」으로 답했다. 9호 단서를 판정할 수 없어 배제를 적용하지 않고 알린다.
+  //   근거 조문은 보유 권리 수로 가른다(주택 + 권리 1개 세대는 §167의11①9호 단서, 그 밖의 2주택은 §167의10①9호 단서).
+  if (!isExcluded && effectiveHouseCount === 2) {
+    const sellingForZone = input.houses.find((h) => h.id === input.sellingHouseId);
+    const zonePrice = sellingForZone?.transferOfficialPrice ?? sellingForZone?.officialPrice ?? 0;
+    if (sellingForZone?.redevelopmentZoneUnknown && zonePrice > 0 && zonePrice <= LOW_PRICE_SMALL_HOUSE_CAP) {
+      const zoneBasis = `${countedRightCount > 0 ? MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_SMALL_HOUSE : MULTI_HOUSE.TWO_HOUSE_SMALL_HOUSE} 단서`;
+      warnings.push(
+        `양도 주택이 정비구역·사업시행구역에 소재하는지 확인되지 않아 1억원 이하 중과배제(${zoneBasis})를 적용하지 않았습니다 — 확인 필요`,
+      );
+    }
   }
 
   // 3호(부득이한 사유 취득)는 **취득 당시** 기준시가 3억 이하를 요건으로 한다 — 그 값이 없으면

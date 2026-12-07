@@ -152,6 +152,7 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     litigationAcquisitionDate: toOptionalDate(h.litigationAcquisitionDate),
     litigationPending: h.litigationPending,
     isRedevelopmentZone: h.isRedevelopmentZone,
+    redevelopmentZoneUnknown: h.redevelopmentZoneUnknown, // MHS2612-MS-05 9호 단서 「모름」
     isPopulationDeclineArea: h.isPopulationDeclineArea,
     populationAreaType: h.populationAreaType,
     // 조특법 §71의2① 인구감소지역주택(결정 #42) — 날짜는 Date 변환. 단건·다건·겸용이 이 매퍼를 공유한다.
@@ -164,6 +165,9 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     isMortgageExecution: h.isMortgageExecution,
     isEmployeeHousing: h.isEmployeeHousing,
     freeProvisionYears: h.freeProvisionYears,
+    // MHS2612-MS-23 — `employeeHousingEndDate`는 일부러 매핑하지 않는다. 엔진이 읽지 않는 ⑫ 검증 전용 키다(택일 모순 · 종료일 > 양도일).
+    //   「⑫는 받는데 ⑭가 버린다」는 침묵 stripping이 아니다 — 결론에 쓰일 곳이 없다(`employee-housing-usage-status.ts`).
+    employeeHousingInUse: h.employeeHousingInUse,
     isTaxSpecialExemption: h.isTaxSpecialExemption,
     isCulturalHeritage: h.isCulturalHeritage,
     isUnavoidableOutsideCapital: h.isUnavoidableOutsideCapital,

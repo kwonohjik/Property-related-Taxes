@@ -377,6 +377,10 @@ export interface HouseEntry {
   isEmployeeHousing?: boolean;
   /** 무상 제공 기간(년) — 10년 이상 요건 */
   freeProvisionYears?: string;
+  /** MHS2612-MS-23 「양도일 현재 종업원에게 무상 제공 중」 — 10년 미만 §167의3④ 의제 요건. 종료일과 택일(`employee-housing-usage-status.ts`) */
+  employeeHousingInUse?: boolean;
+  /** MHS2612-MS-23 무상 제공을 그만둔 날 — 「제공 중」과 택일. ①④⑫까지만(엔진 미사용) */
+  employeeHousingEndDate?: string;
   /** 인가·위탁 어린이집으로 사용하는 주택(8호의2) */
   isDayCareCenter?: boolean;
   /** 어린이집 사용 기간(년) — 5년 이상 요건(가·나목 전환 시 합산) */
@@ -385,7 +389,7 @@ export interface HouseEntry {
   dayCareEndDate?: string;
   /** 「양도일 현재 어린이집으로 사용 중」 */
   dayCareInUse?: boolean;
-  /** 정비구역(재개발·재건축) 지정 주택 — 기준시가 1억↓ 소형 배제에서 제외(정비구역은 산입) */
+  /** 정비구역·사업시행구역 소재 주택(재개발·재건축·주거환경개선 · 빈집·소규모주택정비) — 기준시가 1억↓ 소형 배제 단서로 제외(산입). MHS2612-MS-05 */
   isRedevelopmentZone?: boolean;
   /** 인구감소지역 소재 주택 — 소령 §167의3①12 다·라목 (세컨드홈 특례) */
   isPopulationDeclineArea?: boolean;

@@ -22,7 +22,7 @@ import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 
 const GANGNAM = "1168010100";
 const JEONJU = "4511110100";
-const BOOL = /^(is|has)|^(litigationPending|dayCareInUse|unavoidableReasonUnresolved|rentIncreaseUnder5Pct|nonHeirBequest|decedentSameHouseholdAtInheritance|parentalCareMergeInheritedHouse|inDesignatedDistrict|oneHouseCulturalHeritage)$/;
+const BOOL = /^(is|has)|^(litigationPending|dayCareInUse|employeeHousingInUse|unavoidableReasonUnresolved|rentIncreaseUnder5Pct|nonHeirBequest|decedentSameHouseholdAtInheritance|parentalCareMergeInheritedHouse|inDesignatedDistrict|oneHouseCulturalHeritage)$/;
 const carriedKeys = (Object.entries(ROW_FIELD_DISPOSITION) as [keyof HouseEntry, string][])
   .filter(([, d]) => d === "carried")
   .map(([k]) => k)
@@ -386,5 +386,55 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
     const marked = { ...base, houses: [...base.houses, { ...createHouseEntry("r"), isLongTermRental: true, acquisitionDate: "2016-01-01" }] };
     expect(ids(marked).notices).toBeUndefined();
     expect(ids(form()).notices).toBeUndefined();
+  });
+});
+
+describe("SW-15 MHS2612-MS-23 사원용 제공 상태 — 두 칸이 행 ↔ 양도 주택으로 옮겨진다", () => {
+  it("양도 주택 → 행 → 양도 주택: 제공 중 / 그만둔 날 보존", () => {
+    for (const state of [{ employeeHousingInUse: true }, { employeeHousingEndDate: "2020-01-01" }]) {
+      const f = form({ sellingHouseExclusion: { isEmployeeHousing: true, freeProvisionYears: "3", ...state } });
+      const toRow = swapSellingHouse(f, "h2").form;
+      expect(toRow.houses[1]).toMatchObject({ isEmployeeHousing: true, freeProvisionYears: "3", ...state });
+      const back = swapSellingHouse(toRow, "h2").form;
+      expect(back.sellingHouseExclusion).toMatchObject({ isEmployeeHousing: true, freeProvisionYears: "3", ...state });
+    }
+  });
+});
+
+describe("SW-16 MHS2612-MS-05 양도 주택 9호 단서·12호 가·나목 칸 — 행 ↔ 양도 주택", () => {
+  const facts = { smallNewHouseDeclared: true, acquisitionPrice: "500000000", exclusiveArea: "50", completionDate: "2024-03-01", isUnsoldNewHouse: false, isApartment: true };
+  it("양도 주택 → 행 → 양도 주택: 12호 사실 5칸 + 9호 「예」·「아니오」 보존 · 「모름」은 비우고 고지", () => {
+    for (const answer of ["yes", "no"] as const) {
+      const f = form({ sellingHouseExclusion: { ...facts, redevelopmentZoneAnswer: answer } });
+      const toRow = swapSellingHouse(f, "h2").form;
+      expect(toRow.houses[1]).toMatchObject({
+        acquisitionPrice: "500000000", exclusiveArea: "50", completionDate: "2024-03-01", isApartment: true, isRedevelopmentZone: answer === "yes",
+      });
+      const back = swapSellingHouse(toRow, "h2").form.sellingHouseExclusion;
+      expect(back).toMatchObject({ smallNewHouseDeclared: true, acquisitionPrice: "500000000", exclusiveArea: "50", completionDate: "2024-03-01", isApartment: true });
+      // 행 → 양도: 「예」만 옮긴다(행 false는 「안 건드림」과 같아 비운다 — 「아니오」 답은 왕복에서 다시 묻는다)
+      expect(back?.redevelopmentZoneAnswer).toBe(answer === "yes" ? "yes" : undefined);
+    }
+    const unknown = swapSellingHouse(form({ sellingHouseExclusion: { redevelopmentZoneAnswer: "unknown" } }), "h2");
+    expect(unknown.form.houses[1].isRedevelopmentZone).toBeUndefined();
+    expect(unknown.cleared.join("\n")).toContain("정비구역·사업시행구역 소재 「모름」 답");
+  });
+  it("토글이 꺼진 양도 주택의 12호 칸 값은 행으로 옮기지 않는다 · 2호 선언이 켜져 있으면 12호 아파트 칸은 옮기지 않는다(2호 칸 값이 행에 간다)", () => {
+    const off = swapSellingHouse(form({ sellingHouseExclusion: { acquisitionPrice: "1", exclusiveArea: "2" } }), "h2").form.houses[1];
+    expect([off.acquisitionPrice, off.exclusiveArea]).toEqual(["", ""]);
+    const rental = swapSellingHouse(
+      form({ sellingHouseExclusion: { ...facts, isApartment: false, longTermRental: { isLongTermRental: true, rentalType: "B", isApartment: true } } }),
+      "h2",
+    ).form.houses[1];
+    expect(rental.isApartment).toBe(true);
+  });
+  it("행 → 양도 「예」 전환은 사업시행자 양도 예외 안내를 notices로 낸다 · 값이 없으면 내지 않는다", () => {
+    const f = form();
+    // 새 양도 주택이 9호 범위 안(양도 당시 기준시가 1억 이하)일 때만 낸다 — 범위 밖이면 바꿀 칸이 화면에 없다(MS-05 보완)
+    f.houses[1] = { ...f.houses[1], isRedevelopmentZone: true, officialPrice: "90000000" };
+    expect(swapSellingHouse(f, "h2").notices?.join("")).toContain("주거환경개선사업 구역 주택을 그 사업시행자에게 양도하는 경우라면 「아니오」로 바꾸세요");
+    f.houses[1] = { ...f.houses[1], officialPrice: "400000000" };
+    expect(swapSellingHouse(f, "h2").notices).toBeUndefined();
+    expect(swapSellingHouse(form(), "h2").notices).toBeUndefined();
   });
 });
