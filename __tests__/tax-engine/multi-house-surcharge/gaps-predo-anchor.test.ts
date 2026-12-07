@@ -144,6 +144,7 @@ describe("Pre-Do #3: 인구감소 세컨드홈 가액한도 (§167의3①12 다�
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       populationAreaType: "interest",
       officialPrice: 500_000_000, // > 4억 한도
+      acquisitionOfficialPrice: 500_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     const input = makeInput([selling, second], { sellingHouseId: "h1", transferDate: new Date("2026-03-10") }) // F-11 — 12호 다·라목 시행(2026.2.27) 후;
     const r = determineMultiHouseSurcharge(
@@ -165,6 +166,7 @@ describe("Pre-Do #3: 인구감소 세컨드홈 가액한도 (§167의3①12 다�
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       populationAreaType: "decline",
       officialPrice: 800_000_000, // ≤ 9억
+      acquisitionOfficialPrice: 800_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     const input = makeInput([selling, second], { sellingHouseId: "h1", transferDate: new Date("2026-03-10") }) // F-11 — 12호 다·라목 시행(2026.2.27) 후;
     const r = determineMultiHouseSurcharge(
@@ -186,6 +188,7 @@ describe("Pre-Do #3: 인구감소 세컨드홈 가액한도 (§167의3①12 다�
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       populationAreaType: "decline",
       officialPrice: 1_000_000_000, // > 9억
+      acquisitionOfficialPrice: 1_000_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     const input = makeInput([selling, second], { sellingHouseId: "h1", transferDate: new Date("2026-03-10") }) // F-11 — 12호 다·라목 시행(2026.2.27) 후;
     const r = determineMultiHouseSurcharge(

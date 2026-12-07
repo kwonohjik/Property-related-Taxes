@@ -15,6 +15,7 @@
 
 import { inheritedPresaleRightHouseholdNotices } from "./presale-right-definition-date";
 import { format } from "./utc-date";
+import { resolvePopulationDeclineSecondHome } from "./multi-house-surcharge-12ho";
 import { applyMarriageSubtraction } from "./multi-house-surcharge-marriage-subtraction";
 import { marriageAnswerDecides } from "./multi-house-surcharge-spouse-notice";
 import { spouseHoldingNotices } from "./multi-house-surcharge-spouse-notice";
@@ -469,6 +470,28 @@ function computeMultiHouseSurcharge(
     if (others > 0) {
       warnings.push(
         `다른 보유 주택 ${others}채의 양도 당시 기준시가가 입력되지 않아 지방 저가주택(3억원 이하 — ${MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS}) 해당 여부를 판정하지 못했습니다 — 주택 수에 넣었습니다`,
+      );
+    }
+  }
+
+  // MHS2612-MS-06 — 인구감소지역 세컨드홈(12호 다·라목) 후보인데 취득일 현재 기준시가가 없어 가액 요건을 판정하지 못한 행.
+  //   중과가 남는 경로에서만 알린다(비조정·배제 확정 양도는 결론이 같다). 양도 주택 자신은 이 화면에 입력 칸이 없다(O-17).
+  if (!isExcluded) {
+    const excludedIds = new Set(excludedHouses.map((e) => e.houseId));
+    const secondHomeUndecided = input.houses.filter(
+      (h) =>
+        !excludedIds.has(h.id) &&
+        resolvePopulationDeclineSecondHome(h, input.houses, input.presaleRights, input.transferDate)?.acqPriceUndecided,
+    );
+    if (secondHomeUndecided.some((h) => h.id === input.sellingHouseId)) {
+      warnings.push(
+        `양도 주택이 인구감소지역 세컨드홈 후보인데 이 화면은 취득일 현재 기준시가를 받지 않아 가액 요건(${MULTI_HOUSE.SECOND_HOME_DEPOPULATION} 3))을 판정하지 못했습니다 — 중과 배제를 적용하지 않았습니다(확인 필요)`,
+      );
+    }
+    const otherSecondHomes = secondHomeUndecided.filter((h) => h.id !== input.sellingHouseId).length;
+    if (otherSecondHomes > 0) {
+      warnings.push(
+        `다른 보유 주택 ${otherSecondHomes}채가 인구감소지역 세컨드홈 후보인데 취득일 현재 기준시가가 입력되지 않아 가액 요건(${MULTI_HOUSE.SECOND_HOME_DEPOPULATION} 3))을 판정하지 못했습니다 — 주택 수에 넣었습니다(확인 필요)`,
       );
     }
   }

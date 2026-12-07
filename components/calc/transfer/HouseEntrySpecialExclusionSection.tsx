@@ -21,11 +21,14 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { classifyPopulationDeclineArea } from "@/lib/tax-engine/data/population-decline-areas";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes";
+import { SECOND_HOME_ACQ_FROM_YMD } from "@/lib/tax-engine/multi-house-surcharge-12ho";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 
 interface Props {
   house: HouseEntry;
   onUpdate: (patch: Partial<HouseEntry>) => void;
+  /** 같은 행에 §71의2 블록이 열려 있으면 true — 그 블록이 같은 필드(`acquisitionOfficialPrice`)를 받으므로 칸을 숨긴다(MHS2612-MS-06). */
+  popDeclineBlockShown?: boolean;
 }
 
 /**
@@ -37,7 +40,7 @@ const POP_DECLINE_TOGGLE_DESCRIPTION =
   `1세대1주택 비과세의 인구감소지역주택 특례(${TRANSFER.POP_DECLINE_HOUSE_71_2})에 함께 쓰이며, 끄면 두 판정 모두 인구감소지역이 아닌 것으로 봅니다. ` +
   "수도권(접경지역 제외)·광역시 자치구는 켜도 대상이 아닙니다. 중과 주택 수 제외는 2026.1.1. 이후 취득·가액 한도 이하·취득 전 보유주택과 다른 시·군·구일 때입니다(등록 요건 없음).";
 
-export function HouseEntrySpecialExclusionSection({ house, onUpdate }: Props) {
+export function HouseEntrySpecialExclusionSection({ house, onUpdate, popDeclineBlockShown = false }: Props) {
   /**
    * 소재지 코드에서 파생한 다·라목 구분 — **엔진과 같은 함수**(`classifyPopulationDeclineArea`).
    * 표시 fallback 전용이다(store에 쓰지 않는다 — `useEffect → store` 미러링 금지).
@@ -278,6 +281,22 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate }: Props) {
               ]}
             />
           </div>
+          {/* MHS2612-MS-06 — 다·라목 가액 한도는 「해당 주택 취득일 현재」 기준시가다(양도일 공시가격이 아니다). 2026.1.1. 전 취득은 다·라목 밖이라 묻지 않는다. */}
+          {(!house.acquisitionDate || house.acquisitionDate >= SECOND_HOME_ACQ_FROM_YMD) &&
+            (popDeclineBlockShown ? (
+              <p className="text-caption text-muted-foreground" data-testid={`house-pop-second-home-acq-price-note-${house.id}`}>
+                이 한도는 아래 §71의2 칸의 「취득 당시 공시가격」을 함께 씁니다.
+              </p>
+            ) : (
+              <div data-testid={`house-pop-second-home-acq-price-${house.id}`}>
+                <CurrencyInput
+                  label="취득일 현재 기준시가"
+                  value={house.acquisitionOfficialPrice ?? ""}
+                  onChange={(v) => onUpdate({ acquisitionOfficialPrice: v || undefined })}
+                  hint="취득일 현재 주택과 딸린 토지의 기준시가 합계입니다(양도일 공시가격과 다릅니다). 비우면 한도를 확인할 수 없어 주택 수에 넣고, 중과가 남으면 확인 필요로 알립니다."
+                />
+              </div>
+            ))}
         </div>
       </ToggleCard>
     </ToneCard>

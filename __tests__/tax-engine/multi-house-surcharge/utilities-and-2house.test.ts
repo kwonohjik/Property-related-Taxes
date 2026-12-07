@@ -285,6 +285,7 @@ describe("MH-NEW-02: classifyPopulationDeclineArea — 시군구코드 자동 �
       region: "non_capital",
       regionCode: "51820",           // 강원 고성군 (인구감소지역, 정확 코드)
       isPopulationDeclineArea: undefined, // 명시 안 함
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
     });
 

@@ -148,7 +148,7 @@ describe("B — 「수도권」 판정은 법정동코드 시도로 (지역기�
 
   /** §167의3①12호 다목 3) — 4억원(수도권 밖의 인구감소지역인 경우 9억원) */
   function secondHome(code: string) {
-    const h = apiHouse("s", code, { acquisitionDate: new Date("2026-03-01"), officialPrice: 800_000_000, isApartment: false });
+    const h = apiHouse("s", code, { acquisitionDate: new Date("2026-03-01"), officialPrice: 800_000_000, acquisitionOfficialPrice: 800_000_000, isApartment: false }); // MHS2612-MS-06
     const seoul = apiHouse("x", SEOUL_GANGNAM, { acquisitionDate: new Date("2015-01-01"), officialPrice: 1_000_000_000 });
     return resolvePopulationDeclineSecondHome(h, [seoul, h], [], T);
   }
