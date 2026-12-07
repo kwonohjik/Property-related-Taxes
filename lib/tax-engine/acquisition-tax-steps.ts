@@ -15,6 +15,7 @@ import type { assessSurcharge } from "./acquisition-tax-surcharge";
 import { isCorporateHouseAcquirer } from "./acquisition-tax-surcharge";
 import type { applySpecialRate } from "./acquisition-tax-rate-special";
 import type { assessSelfCultivationReduction } from "./acquisition-self-cultivation-reduction";
+import { selfCultivationShareText } from "./acquisition-self-cultivation-reduction";
 import type { AcquisitionTaxInput, AcquisitionTaxResult, AcquisitionCalculationStep, TaxRateDecision } from "./types/acquisition.types";
 import type { HouseCountResult } from "./house-count/types";
 
@@ -43,12 +44,14 @@ export function buildMainTaxSteps(ctx: {
   bestReduction: { label: string; legalBasis: string; formula?: string };
   reductionSurtax: ReductionSurtaxResult;
   totalTaxAfterReduction: number;
+  /** 자경농지 면적 한도 초과 — 경감대상 비율(계산 과정 문구용) */
+  selfCultivationShare?: { eligibleArea: number; totalArea: number };
 }): AcquisitionCalculationStep[] {
   const {
     input, effectiveInput, taxBaseResult, taxBase, basicRateDecision, corpSurchargeResult, surchargeDecision,
     specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
-    reductionSurtax,
+    reductionSurtax, selfCultivationShare,
   } = ctx;
   const steps: AcquisitionCalculationStep[] = [];
   // 취득세 본세 세율 표현부(선두 "과세표준 × " 제외) — 과세표준값·결과값 인라인 조립용.
@@ -111,7 +114,9 @@ export function buildMainTaxSteps(ctx: {
     steps.push({
       label: bestReduction.label,
       formula: reductionType === "self_cultivation"
-        ? `취득세 본세 ${acquisitionTax.toLocaleString()} × 50% = ${reductionAmount.toLocaleString()} (${ACQUISITION.SELF_CULTIVATION_REDUCTION})`
+        ? (selfCultivationShare
+          ? `취득세 본세 ${acquisitionTax.toLocaleString()} 중 경감대상(${selfCultivationShareText(selfCultivationShare)}) × 50% = ${reductionAmount.toLocaleString()} (${ACQUISITION.SELF_CULTIVATION_REDUCTION})`
+          : `취득세 본세 ${acquisitionTax.toLocaleString()} × 50% = ${reductionAmount.toLocaleString()} (${ACQUISITION.SELF_CULTIVATION_REDUCTION})`)
         : bestReduction.formula ?? `취득세 본세 감면 = ${reductionAmount.toLocaleString()}`,
       amount: -reductionAmount,
       legalBasis: bestReduction.legalBasis,
@@ -124,7 +129,9 @@ export function buildMainTaxSteps(ctx: {
     if (eduCut > 0) {
       steps.push({
         label: "지방교육세 감면",
-        formula: `지방교육세 ${additional.localEducationTax.toLocaleString()} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString()}`,
+        formula: reductionSurtax.eligibleEducationTax !== undefined && selfCultivationShare
+          ? `지방교육세 ${additional.localEducationTax.toLocaleString()} 중 경감대상(${selfCultivationShareText(selfCultivationShare)}) ${reductionSurtax.eligibleEducationTax.toLocaleString()} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString()}`
+          : `지방교육세 ${additional.localEducationTax.toLocaleString()} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString()}`,
         amount: -eduCut,
         legalBasis: ACQUISITION.LOCAL_EDU_REDUCTION_LINK,
       });

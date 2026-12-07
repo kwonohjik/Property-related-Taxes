@@ -60,6 +60,16 @@ export interface SelfCultivationReductionResult {
   legalBasis: string;
   /** 경고·안내 메시지 */
   warnings: string[];
+  /**
+   * 면적 한도 초과 시 경감대상 비율(지특령 §3②3호 「초과부분만을 경감대상에서 제외」) — 한도 면적/취득 농지 면적.
+   * 본세 감면과 같은 비율을 지방교육세 감면(지방세법 §151①1호 다목1))에도 쓴다. 한도 이내면 undefined(전부 경감대상).
+   */
+  eligibleAreaShare?: { eligibleArea: number; totalArea: number };
+}
+
+/** 한도 면적 비율 문구 — 「한도 30,000㎡를 취득 면적 60,000㎡로 나눈 비율」 (계산 과정 표시용) */
+export function selfCultivationShareText(share: { eligibleArea: number; totalArea: number }): string {
+  return `한도 ${share.eligibleArea.toLocaleString()}㎡를 취득 면적 ${share.totalArea.toLocaleString()}㎡로 나눈 비율`;
 }
 
 // ============================================================
@@ -189,5 +199,6 @@ export function assessSelfCultivationReduction(
     ineligibleReasons: [],
     legalBasis: ACQUISITION.SELF_CULTIVATION_REDUCTION,
     warnings,
+    ...(isAreaExceeded ? { eligibleAreaShare: { eligibleArea: maxArea, totalArea: farmlandArea as number } } : {}),
   };
 }

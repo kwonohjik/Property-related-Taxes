@@ -12,6 +12,7 @@
  */
 import { ACQUISITION, ACQUISITION_CONST } from "./legal-codes";
 import { applyRate } from "./tax-utils";
+import { safeMultiplyThenDivide } from "./tax-utils";
 import { isNationalHousingScale } from "./acquisition-tax-rate";
 import { calcFirstHomeReductionAmount } from "./acquisition-first-home-era";
 import type { FirstHomeRegime } from "./acquisition-first-home-era";
@@ -21,6 +22,8 @@ export interface ReductionSurtaxResult {
   localEducationTaxReduction: number;
   /** 적용한 취득세 감면율 (산식 표시용) */
   reductionRate?: number;
+  /** 자경농지 면적 한도 초과 시 경감대상 지방교육세(산식 표시용) — 전부 경감대상이면 undefined */
+  eligibleEducationTax?: number;
   /** 감면분 농어촌특별세 (0이면 비과세 또는 감면 없음) */
   ruralSpecialTaxOnReduction: number;
   /** 농어촌특별세 부과분(§5①6호) 감면액 = 감면 전 6호 − 감면 후 6호 (생애최초만) */
@@ -35,6 +38,8 @@ export function computeReductionSurtax(args: {
   reductionAmount: number;
   /** 감면법령이 정한 취득세 감면율 (1 = 면제 · 0.5 = 50% 경감) — 정액 공제면 undefined */
   reductionRate?: number;
+  /** 자경농지 면적 한도 초과 — 경감대상 비율(한도 면적/취득 면적). 지방교육세도 그 부분만 감면한다(지특령 §3②3호) */
+  eligibleAreaShare?: { eligibleArea: number; totalArea: number };
   /** 감면 전 지방교육세 (§151①1호 본문 계산액) */
   localEducationTax: number;
   propertyType: string;
@@ -55,8 +60,13 @@ export function computeReductionSurtax(args: {
   const warnings: string[] = [];
   const legalBasis: string[] = [];
 
+  // 경감대상 지방교육세 — 본세(`acquisition-self-cultivation-reduction.ts` eligibleBaseTax)와 같은 한도 면적 비율·절사
+  const share = args.eligibleAreaShare;
+  const eligibleEducationTax = share
+    ? safeMultiplyThenDivide(args.localEducationTax, share.eligibleArea, share.totalArea)
+    : args.localEducationTax;
   const localEducationTaxReduction =
-    args.reductionRate !== undefined ? applyRate(args.localEducationTax, args.reductionRate) : 0;
+    args.reductionRate !== undefined ? applyRate(eligibleEducationTax, args.reductionRate) : 0;
   if (localEducationTaxReduction > 0) legalBasis.push(ACQUISITION.LOCAL_EDU_REDUCTION_LINK);
 
   let ruralSpecialTaxOnReduction = 0;
@@ -85,6 +95,6 @@ export function computeReductionSurtax(args: {
     if (ruralSpecialTaxReduction > 0) legalBasis.push(ACQUISITION.RURAL_BASE_AFTER_REDUCTION);
   }
   return {
-    localEducationTaxReduction, reductionRate: args.reductionRate, ruralSpecialTaxOnReduction, ruralSpecialTaxReduction, warnings, legalBasis,
+    localEducationTaxReduction, reductionRate: args.reductionRate, eligibleEducationTax: share ? eligibleEducationTax : undefined, ruralSpecialTaxOnReduction, ruralSpecialTaxReduction, warnings, legalBasis,
   };
 }
