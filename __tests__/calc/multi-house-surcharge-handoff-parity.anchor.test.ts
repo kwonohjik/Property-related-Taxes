@@ -13,18 +13,27 @@
  * 절대값 짝 단언: 메뉴와 계산기가 같은 carved 입력으로 같은 `assembleSurchargeHouseSet`을 부르므로 메뉴↔계산기 비교만으로는
  * R3(0061 carveout 카드 행)를 되돌려도 양쪽이 함께 바뀌어 통과한다 — 그래서 카드만 ↔ 명부 행(S1=S2 · S3=S4 · S5=S6)과 절대값을 따로 단언한다.
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe } from "vitest";
+import { it } from "vitest";
+import { expect } from "vitest";
+import { vi } from "vitest";
+import { beforeEach } from "vitest";
 vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/db/tax-rates")>();
   return { ...actual, preloadTaxRates: vi.fn() };
 });
-import { preloadTaxRates, loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { preloadTaxRates } from "@/lib/db/tax-rates";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-form.types";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
-import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
-import { handoff, runCalc, runSurchargeJudgment, withToday } from "./one-house-pr6b/_helpers";
+import { buildCaseForm } from "./one-house-rulings/harness";
+import type { RulingCase } from "./one-house-rulings/harness";
+import { handoff } from "./one-house-pr6b/_helpers";
+import { runCalc } from "./one-house-pr6b/_helpers";
+import { runSurchargeJudgment } from "./one-house-pr6b/_helpers";
+import { withToday } from "./one-house-pr6b/_helpers";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(
@@ -140,8 +149,11 @@ async function runPair(f: OneHouseJudgmentFormData, calcForm?: TransferFormData)
   return withToday("2026-12-08", async () => {
     const m = await runSurchargeJudgment(f, SIM);
     expect(m.status, JSON.stringify(m.data)).toBe(200);
+    // 화면에서 도달 가능한 경로인지 — 메뉴 ⑧ 오류와 계산기 ⑧ 이슈(소재지 지번은 판정과 무관)가 없어야 한다(MS-69 · 막힌 셀 parity 방지)
+    expect(m.ve.filter((v) => v.startsWith("error")), `메뉴 ⑧ ${td}`).toEqual([]);
     const k = await runCalc(calcForm ?? neutral(handoff(f)));
     expect(k.status, `계산기 비-200(${td}): ${JSON.stringify(k.result)}`).toBe(200);
+    expect(k.issues.filter((i) => !i.includes("[addressJibun]")), `계산기 ⑧ ${td}`).toEqual([]);
     return {
       menu: factsOf(m.data.headline.result),
       calc: factsOf(k.result.multiHouseSurchargeEvaluation),
@@ -191,6 +203,7 @@ const CELLS: Cell[] = [
   { id: "G1", mk: () => twoHouse("2023-06-01"), want: { effectiveHouseCount: 2, surchargeType: "multi_house_2", exclusionTypes: [], suspended: true } },
 ];
 
+// 순서 의존 — 아래 값·짝 describe는 첫 describe(격자)와 KNOWN_DIVERGENT의 it이 채운 pairs/diverged를 읽는다. `-t`로 일부만 돌리면 pairOf가 undefined가 된다(vitest 기본 순차 실행에서만 유효).
 const pairs = new Map<string, Pair>();
 const pairOf = (id: string) => pairs.get(id)!;
 const simOf = (p: Pair) => (p.menuData.simulation as { status: string; withSurcharge: Any }).withSurcharge;
@@ -215,7 +228,7 @@ describe("핸드오프 parity 격자 — 메뉴 headline = 계산기 multiHouseS
 /** 합계 — 같은 시료의 메뉴 ⑤ 시뮬레이션(중과 적용 쪽) 총세액 = 계산기 총세액. 절대값은 계획 §5.2~5.4 실측이다. */
 const TOTAL: Record<string, number> = {
   S1: 42_229_000, S2: 42_229_000, S3: 750_486_000, S4: 750_486_000, S5: 751_080_000, S6: 751_080_000, S7: 22_093_500,
-  "a-1(K1)": 234_410_000, "a-2(K2)": 71_247_000, "a-3(K3)": 14_124_000, "c-1": 77_935_000, A1: 234_410_000, A3: 146_960_000,
+  "a-1(K1)": 234_410_000, "a-2(K2)": 71_247_000, "a-3(K3)": 14_124_000, "c-3": 14_124_000, "c-1": 77_935_000, A1: 234_410_000, A3: 146_960_000,
 };
 
 describe("격자 값 — ⑤ 시뮬레이션 ↔ 계산기 · 메뉴 §5.4 불변식 (MHS2612-MS-69)", () => {
@@ -244,7 +257,7 @@ describe("격자 값 — ⑤ 시뮬레이션 ↔ 계산기 · 메뉴 §5.4 불�
   });
 });
 
-describe("카드만 ↔ 명부 행 짝 — 절대값 (계산기 쪽 · MHS2612-MS-19 R3)", () => {
+describe("카드만 ↔ 명부 행 짝 — 절대값 (메뉴·계산기 · MHS2612-MS-69 — MS-19 R3 뮤턴트 감지)", () => {
   const eq = (a: string, b: string) => {
     for (const side of ["menu", "calc"] as const) {
       expect([pairOf(a)[side].effectiveHouseCount, pairOf(a)[side].surchargeType], `${a}=${b} ${side}`).toEqual([
@@ -291,18 +304,20 @@ const giftHandoff = (f: OneHouseJudgmentFormData, co: Record<string, string>): T
 const A_ADOPTED = { donorAcquisitionPrice: "100,000,000", giftDateValuation: "1,000,000,000", giftTaxAmount: "0" };
 const B_ADOPTED = { donorAcquisitionPrice: "1,400,000,000", giftDateValuation: "1,450,000,000", giftTaxAmount: "0" };
 
-interface GiftCell { id: string; f: () => OneHouseJudgmentFormData; co: Record<string, string>; checks: boolean }
+interface GiftCell { id: string; f: () => OneHouseJudgmentFormData; co: Record<string, string>; checks: boolean; adopted: "A" | "B" }
 const GIFT_CELLS: GiftCell[] = [
+  // 「창 경계」 실측: 2년 경계(증여 2024-02-29·03-01·03-02 · 양도 2026-03-01 · A 채택)는 메뉴·계산기 모두 유예=true로 같았고 확인 필요 0건 — 갈림 목록이 바뀌지 않아 셀로 두지 않는다. GW(2023-06-01)는 2년 기준에서 9개월 떨어진 창 밖 대조군이다.
   // 한시 유예 반사실 — A 채택이면 계산기는 유예(갈림) · B 채택이면 중과(같음, 확인 필요는 붙는다) · 증여일부터도 2년 이상이면 확인 필요 없음
-  { id: "GA 직계존속 A 채택 · 2026-03-01", f: () => giftForm(), co: A_ADOPTED, checks: true },
-  { id: "GB 직계존속 B 채택 · 2026-03-01", f: () => giftForm(), co: B_ADOPTED, checks: true },
-  { id: "GW 증여 2023-06-01 창 밖 · A 채택", f: () => giftForm({ acquisitionDate: "2023-06-01" }), co: A_ADOPTED, checks: false },
+  { id: "GA 직계존속 A 채택 · 2026-03-01", f: () => giftForm(), co: A_ADOPTED, checks: true, adopted: "A" },
+  { id: "GB 직계존속 B 채택 · 2026-03-01", f: () => giftForm(), co: B_ADOPTED, checks: true, adopted: "B" },
+  { id: "GW 증여 2023-06-01 창 밖 · A 채택", f: () => giftForm({ acquisitionDate: "2023-06-01" }), co: A_ADOPTED, checks: false, adopted: "A" },
   // 구 12호(2020.6.30.까지 10년 보유 중과 배제) 반사실
   {
     id: "G12 배우자 12호 · A 채택 · 2020-03-01",
     f: () => giftForm({ acquisitionDate: "2019-01-01", donorAcquisitionDate: "2005-01-01", giftDonorRelation: "spouse" }, { transferDate: "2020-03-01" }),
     co: A_ADOPTED,
     checks: true,
+    adopted: "A",
   },
 ];
 /** 실제로 갈리는 것으로 측정된 셀 — 이 집합이 실제 갈림 집합과 같은지도 단언한다. */
@@ -314,6 +329,8 @@ describe("KNOWN_DIVERGENT — 이월과세 증여 주택: 갈림 = 확인 필요
     it(`[${g.id}]`, async () => {
       const f = g.f();
       const p = await runPair(f, giftHandoff(f, g.co));
+      // 채택 시나리오 라벨 — 시료 사실이 바뀌어 채택이 뒤집히면 셀 이름이 거짓이 된다
+      expect((p.calcResult.carryoverTaxationDetail as Any | undefined)?.adoptedScenario, `${g.id} 채택`).toBe(g.adopted);
       const same = JSON.stringify(p.menu) === JSON.stringify(p.calc);
       if (!same) diverged.push(g.id);
       if (!KNOWN_DIVERGENT.includes(g.id)) expect(p.calc, `메뉴 ${JSON.stringify(p.menu)}`).toEqual(p.menu);
