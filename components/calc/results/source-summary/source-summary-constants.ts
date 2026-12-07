@@ -67,9 +67,9 @@ export const VALUATION_METHOD_LABEL: Record<ValuationMethod, string> = {
 
 export const PRESUMED_CATEGORY_LABEL: Record<PresumedCategory, string> = {
   real_estate: "부동산 및 부동산 권리",
-  deposit: "예금",
+  deposit: "현금·예금·유가증권",
   other_asset: "기타재산",
-  financial_debt: "금융기관 채무",
+  financial_debt: "채무 부담",
 };
 
 // ============================================================

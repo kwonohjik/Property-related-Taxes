@@ -948,9 +948,9 @@ export interface PropertyValuationResult {
 
 export type PresumedCategory =
   | "real_estate"      // 부동산 및 부동산권리
-  | "deposit"          // 예금 인출
+  | "deposit"          // 현금·예금·유가증권 인출·처분
   | "other_asset"      // 기타재산
-  | "financial_debt";  // 금융기관채무
+  | "financial_debt";  // 채무 부담 §15①2호 (금융기관 차입금·임대보증금 등 전체 — 키 이름과 달리 금융기관에 한정되지 않음)
 
 export interface PresumedInheritanceItem {
   id: string;

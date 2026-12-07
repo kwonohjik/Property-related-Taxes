@@ -11,7 +11,7 @@
  *   - 부동산처분: 1년 385M + 2년 500M, 확인 600M → 108M 가산
  *   - 예금인출: 2년 1,500M, 확인 1,200M → 100M 가산
  *   - 기타재산: 1년 180M (200M 미만 → 임계 미발동, 0)
- *   - 금융기관채무: 2년 1,000M, 확인 658M → 142M 가산
+ *   - 채무 부담: 2년 1,000M, 확인 658M → 142M 가산
  *
  * 임계 자동 판정: 1년 ≥ 2억 OR 2년 ≥ 5억 → 발동. Min(처분금액 × 20%, 2억) 차감.
  *   추정상속재산 가산 = max(0, 미소명 − 기준차감)
@@ -56,7 +56,7 @@ const CATEGORY_META: Record<
   },
   deposit: {
     label: "현금·예금·유가증권 인출·처분액",
-    hint: "현금·예금·적금의 인출액 + 주식·채권 등 유가증권 처분액 (§11⑤1호 단일 종류, 사용처 미입증 부분)",
+    hint: "현금·예금·적금 인출액과 주식·채권 등 유가증권 처분액의 합계를 입력합니다(§11⑤1호 단일 종류). 통장·위탁자계좌는 기간 중 출금 합계에서 입금 합계를 빼되, 그 통장·계좌에서 출금한 돈이 아닌 입금(따로 마련한 돈)은 빼지 않습니다. 사용처가 확인된 금액은 「사용처 확인 금액」 칸에 따로 입력합니다.",
     buttonClass:
       "border-sky-300 bg-sky-50/60 text-sky-700 hover:bg-sky-100 dark:bg-sky-950/30 dark:text-sky-300 dark:hover:bg-sky-900/40",
     chipClass:
@@ -71,8 +71,8 @@ const CATEGORY_META: Record<
       "bg-violet-100 text-violet-700 dark:bg-violet-900/40 dark:text-violet-300",
   },
   financial_debt: {
-    label: "금융기관 채무 부담",
-    hint: "은행·금융기관에서 부담한 채무액 (사용처 미입증 부분)",
+    label: "채무 부담",
+    hint: "금융기관 차입금뿐 아니라 임대보증금 등 피상속인이 부담한 채무를 모두 합친 금액을 입력합니다(§15①2호). 사용처가 확인된 금액은 「사용처 확인 금액」 칸에 따로 입력합니다.",
     buttonClass:
       "border-rose-300 bg-rose-50/60 text-rose-700 hover:bg-rose-100 dark:bg-rose-950/30 dark:text-rose-300 dark:hover:bg-rose-900/40",
     chipClass:

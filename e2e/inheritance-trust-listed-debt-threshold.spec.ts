@@ -66,9 +66,9 @@ test.describe("상속세 — 신탁재산 §9 · 상장주식 평균 평가 · �
     await stock.getByRole("button", { name: "닫기" }).click();
     await expect(stock).toBeHidden();
 
-    // 3) 금융기관 채무 부담 4억 — 1년 6개월 전이라 «1년 초과~2년 이내» 칸, 사용처 확인 0.
+    // 3) 채무 부담 4억 — 1년 6개월 전이라 «1년 초과~2년 이내» 칸, 사용처 확인 0.
     //    2년 내 합계 4억 < 5억 → 임계 미달(가산 0)
-    await page.getByRole("button", { name: /\+ 금융기관 채무 부담/ }).click();
+    await page.getByRole("button", { name: /\+ 채무 부담/ }).click();
     const debt = page.getByTestId("presumed-edit-dialog");
     await expect(debt).toBeVisible();
     await debt.getByPlaceholder("0").nth(1).fill("400000000");
