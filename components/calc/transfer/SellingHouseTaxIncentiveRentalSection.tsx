@@ -7,7 +7,7 @@
  *    (5호 = 조특법 §77·§98의2·§98의3·§98의5~§98의8·§99·§99의2·§99의3) 요건(5년 임대·국민주택·후단)을
  *    전혀 확인하지 않았다.
  *
- * 노출 게이트는 2호 섹션과 같은 **2채**다(`sellingHouseTaxIncentiveRentalVisible`). 조특법 §98 감면을
+ * 노출 게이트는 2호 섹션과 같은 **주택+권리 수 2 이상**이다(`sellingHouseTaxIncentiveRentalVisible`). 조특법 §98 감면을
  * 감면 단계에서 입력해 적격이면 엔진이 이 선언 없이도 배제한다(`resolveSurchargeExclusionByReduction`) —
  * 두 경로는 OR로 공존한다.
  */
