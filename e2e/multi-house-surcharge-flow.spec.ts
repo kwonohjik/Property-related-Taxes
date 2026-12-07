@@ -202,6 +202,22 @@ test.describe("다주택 중과 판정 — 흐름", () => {
     await expect(page.getByTestId("surcharge-result")).toContainText("§167의11①12호");
   });
 
+  test("MHF-9 MHS2612-MS-36 혼인 합가 — 배우자 보유 명부 행(h2)의 표 ⑤ 칸에 S4 확인 필요(결론은 3주택 이상 중과 그대로)", async ({ page }) => {
+    test.setTimeout(90_000);
+    // 혼인 2020-01-01 · 양도 2021-06-01(5년 안) · 본인 쪽 h1 · 배우자 쪽 h2(양도일 현재도 배우자 보유) · 혼인 뒤 새 취득 없음
+    await gotoResult(page, {
+      marriageDate: "2020-01-01",
+      marriageNewAcquisition: "no",
+      houses: [
+        { ...house("h1"), mergeOrigin: "seller_side" },
+        { ...house("h2"), mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", isSpouseOwned: true },
+      ],
+    });
+    await expect(page.getByTestId("surcharge-cell-ifSold-h2")).toContainText(
+      "배우자 소유 주택이라 파는 사람 기준으로 주택 수가 달라집니다 — 이 주택으로 바꿔 판정해 확인하세요",
+    );
+  });
+
   test("MHF-3 두 메뉴 교차 링크는 입력을 유지한다", async ({ page }) => {
     test.setTimeout(90_000);
     await gotoResult(page);

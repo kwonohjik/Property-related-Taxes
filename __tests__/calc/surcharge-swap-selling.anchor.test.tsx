@@ -7,6 +7,7 @@
  * - SWP-4 (c몫, MHS2612-Q1) 배우자 쪽 행으로 전환하면 다른 행·권리 답이 비워지고 재답 문장이 보인다 · 확인 대화상자에 양도자 변경 문장이 있다
  * - SWP-4 (d몫, MHS2612-MS-22) 피상속인 세대 「모름」 상속 행은 버튼 대신 차단 문장 · 결과 표가 남고 store error가 null
  * - SWP-4 (b몫, MHS2612-MS-37) ⑤ 입력 후 전환하면 ② 고지에 시뮬레이션 라벨이 뜨고 store simulationInput이 빈다 · 입력이 없으면 라벨 없음 · 대화상자 구절
+ * - SWP-4 (d3몫, MHS2612-MS-36 S4-10) 배우자 보유 + 피상속인 세대 「모름」 상속 행은 같은 칸에 S4 확인 필요와 차단 문장이 함께 있고 전환 버튼은 없다
  * - SWP-4 (d2몫, MHS2612-MS-16) 원조합원 행으로 전환하면 ② 고지에 경위 묶음 대신 완공일 묶음이 뜨고 양도 주택 취득일이 기존주택 취득일로 옮겨진다
  * - SWP-4 (a몫, MHS2612-MS-21) 양도 주택 5호 토글을 켠 채 전환하면 §77 확인 문장(`surcharge-swap-reanswer`)이 보인다 · 토글이 없으면 없다
  */
@@ -187,6 +188,28 @@ describe("SWP 전환", () => {
     expect(store().surcharge.result?.headline).toBeTruthy();
     expect(store().error).toBeNull();
     expect(screen.queryByText("다시 판정하기")).toBeNull();
+  });
+
+  it("[SWP-4d3] MHS2612-MS-36 S4-10 배우자 보유 행이 피상속인 세대 「모름」 상속 행이면 같은 칸에 S4 확인 필요와 전환 차단 문장이 함께 있고 버튼은 없다", async () => {
+    stubFetch();
+    const spouseInh = {
+      ...HOUSE, id: "h2", isEmployeeHousing: false, isInherited: true, inheritedDate: "2016-01-01", acquisitionDate: "2016-01-01",
+      regionCode: GANGNAM, mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", isSpouseOwned: true,
+    };
+    useOneHouseJudgmentStore.setState({
+      formData: {
+        ...form0(), marriageDate: "2020-01-01", marriageNewAcquisition: "no",
+        houses: [{ ...HOUSE, mergeOrigin: "seller_side" } as never, spouseInh as never],
+      } as OneHouseJudgmentFormData,
+      surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 },
+    });
+    render(<Calc />);
+    await flush();
+    const cell = screen.getByTestId("surcharge-cell-ifSold-h2").textContent ?? "";
+    expect(cell).toContain("배우자 소유 주택이라 파는 사람 기준으로 주택 수가 달라집니다 — 이 주택으로 바꿔 판정해 확인하세요");
+    expect(screen.getByTestId("surcharge-swap-blocked-h2").textContent).toContain("이 주택으로 바꿔 판정할 수 없습니다");
+    expect(screen.queryByTestId("surcharge-swap-h2")).toBeNull();
+    expect(store().error).toBeNull();
   });
 
   it("[SWP-4d2] MHS2612-MS-22 대화상자를 연 뒤 그 행이 「모름」으로 바뀌어도 확인은 아무것도 바꾸지 않는다 · 결과 표 유지 · error null", async () => {

@@ -175,3 +175,133 @@ describe("MHS2612-MS-09 S7 — 합가 전 보유 구성 모름 행 민감도", (
     expect(surchargeRowSensitivity(simplified, rates7).map((s) => s.id)).not.toContain("S7");
   });
 });
+
+/**
+ * MHS2612-MS-36 S4 — 배우자 보유 명부 행의 표 ⑤ 간이 판정은 양도자가 본인이라 ⑨ 차감을 반영하지 못한다. 배우자를 양도자로 본 반사실로
+ * 결론이 갈리면 결론은 그대로 두고 확인 필요(S4)를 단다(Q-1 확정문 · 비중과 행 포함 — 0-11).
+ * 시료(vB-C32-01 S-A): 본인 selling + h1(seller_side) · 배우자 h2(counterpart · 「예」) · 혼인 2020-01-01 · 양도 2021-06-01.
+ */
+describe("MHS2612-MS-36 S4 — 배우자를 양도자로 본 반사실", () => {
+  const TD4 = new Date("2021-06-01");
+  const rates4 = parseRatesFromMap(loadFallbackTransferRates(TD4));
+  const S4_MESSAGE = "배우자 소유 주택이라 파는 사람 기준으로 주택 수가 달라집니다 — 이 주택으로 바꿔 판정해 확인하세요";
+  const yes = { spouseHeldAtTransfer: "yes", isSpouseOwned: true };
+  const i4 = (houses: object[], over: Partial<TransferTaxInput> = {}) =>
+    input(houses, {
+      transferDate: TD4, householdHousingCount: houses.length,
+      marriageMerge: { marriageDate: new Date("2020-01-01"), newAcquisitionSinceMarriage: "no" },
+      ...over,
+    });
+  const base = (extra: object[] = [], over: Partial<TransferTaxInput> = {}) =>
+    i4([
+      house("selling", GANGNAM), house("h1", SEOCHO, { mergeOrigin: "seller_side" }),
+      house("h2", GANGNAM, { mergeOrigin: "counterpart_side", ...yes }), ...extra,
+    ], over);
+  const rowOf = (i: TransferTaxInput, id: string) => judgeSurchargeRows(i, rates4, undefined).find((r) => r.houseId === id)!;
+  const ids = (i: TransferTaxInput, id: string) => rowOf(i, id).sensitivity.map((s) => s.id);
+
+  it("[S4-1] 본인 1 + seller_side 1 + 배우자 보유 행 — h2 행: 결론 중과 그대로 · S4 문구 = Q-1 확정문", () => {
+    const r = rowOf(base(), "h2");
+    expect(r.result.surchargeType).toBe("multi_house_3plus");
+    expect(r.result.effectiveHouseCount).toBe(3);
+    const s4 = r.sensitivity.filter((s) => s.id === "S4");
+    expect(s4).toHaveLength(1);
+    expect(s4[0].message).toBe(S4_MESSAGE);
+  });
+  it("[S4-2] 본인 2 + 배우자 2 — 배우자 쪽 두 행 모두 S4", () => {
+    const i = i4([
+      house("selling", GANGNAM), house("h1", SEOCHO, { mergeOrigin: "seller_side" }),
+      house("h2", GANGNAM, { mergeOrigin: "counterpart_side", ...yes }), house("h3", SEOCHO, { mergeOrigin: "counterpart_side", ...yes }),
+    ]);
+    expect(rowOf(i, "h2").result.surchargeType).toBe("multi_house_3plus");
+    expect(ids(i, "h2")).toContain("S4");
+    expect(ids(i, "h3")).toContain("S4");
+  });
+  it("[S4-3] 혼인 5년 경과 양도(2025-06-02) — 두 관점 모두 창이 닫혀 S4 없음", () => {
+    const d = new Date("2025-06-02");
+    const r5 = parseRatesFromMap(loadFallbackTransferRates(d));
+    const r = judgeSurchargeRows(base([], { transferDate: d }), r5, undefined).find((x) => x.houseId === "h2")!;
+    expect(r.sensitivity.map((s) => s.id)).not.toContain("S4");
+  });
+  it("[S4-4] 비중과 행 — 반사실로 결론이 갈리지 않으면 S4 없음 · 비중과→중과 시료는 격자 실측에서 찾지 못했다(V6)", () => {
+    // 격자(양도 주택 지역 2 × 행 3개(지역·합가 전 보유자·응답·취득일 각 2) + 4행째 선택)를 훑어 비중과 행에 S4가 붙는 시료 0건 — 반사실은 양도 주택 쪽을 더 빼므로
+    // 비중과 행의 결론을 중과로 뒤집지 못한다. S4는 가드 앞에서 평가하므로(0-11) 시료가 생기면 바로 붙는다.
+    const i = i4([
+      house("selling", GANGNAM), house("h1", GANGNEUNG, { mergeOrigin: "seller_side" }),
+      house("h2", GANGNEUNG, { mergeOrigin: "counterpart_side", ...yes }),
+    ]);
+    const r = rowOf(i, "h2");
+    expect(r.result.surchargeApplicable).toBe(false); // 구별력 — 비중과 행이다
+    expect(r.sensitivity.map((s) => s.id)).not.toContain("S4");
+  });
+  it("[S4-5] headline 결론·세액 입력은 S4 때문에 바뀌지 않는다 — 행 result는 S4 전후 같다", () => {
+    const i = base();
+    const r = rowOf(i, "h2");
+    const simplified = judgeSurchargeRowSimplified(i, rates4, "h2")!;
+    expect(r.result.surchargeType).toBe(simplified.result.surchargeType);
+    expect(r.result.effectiveHouseCount).toBe(simplified.result.effectiveHouseCount);
+  });
+  it("[S4-6] 우선순위 — h1이 seller_side + 「예」면 규칙 1(「예」→「아니오」)만 적용된다(규칙 2가 먼저면 h1이 「예」로 남아 S4가 붙는 뮤턴트를 죽인다)", () => {
+    const i = i4([
+      house("selling", GANGNAM), house("h1", SEOCHO, { mergeOrigin: "seller_side", ...yes }),
+      house("h2", GANGNAM, { mergeOrigin: "counterpart_side", ...yes }),
+    ]);
+    // 간이: h1 「예」 차감 → 2주택 · 반사실: h1 「아니오」 · selling 「예」 → 2주택 — 결론이 같아 S4 없음
+    const r = rowOf(i, "h2");
+    expect(r.result.effectiveHouseCount).toBe(2);
+    expect(r.result.surchargeType).toBe("multi_house_2");
+    expect(r.sensitivity.map((s) => s.id)).not.toContain("S4");
+  });
+  it("[S4-7] 산입 권리가 있는 세대에는 S4를 내지 않는다(0-10 (2))", () => {
+    const right = { id: "rt", type: "redevelopment_right" as const, memberOrigin: "successor" as const, acquisitionDate: new Date("2018-01-01"), region: "capital" as const, regionCode: GANGNAM, ...yes, mergeOrigin: "counterpart_side" as const };
+    const i = base([], { presaleRights: [right] as never });
+    expect(ids(i, "h2")).not.toContain("S4");
+  });
+  it("[S4-8] 동거봉양이 혼인보다 먼저인 이중 합가에는 S4를 내지 않는다(0-10 (3))", () => {
+    const i = i4([
+      house("selling", GANGNAM), house("h1", SEOCHO, { mergeOrigin: "counterpart_side" }),
+      house("h2", GANGNAM, { mergeOrigin: "second_merge_side", ...yes }),
+    ], { parentalCareMerge: { mergeDate: new Date("2019-06-01") } as never });
+    expect(ids(i, "h2")).not.toContain("S4");
+  });
+  it("[S4-9] 새 취득 응답 미응답 — 양쪽 모두 「아니오」로 두고 비교하므로 S4가 나온다", () => {
+    const i = base([], { marriageMerge: { marriageDate: new Date("2020-01-01") } });
+    expect(ids(i, "h2")).toContain("S4");
+  });
+  it("[S4-V18] 응답이 없는 폼은 S4 없음 · 배우자 행이 아닌 행(응답 「아니오」)도 없음", () => {
+    const i = i4([house("selling", GANGNAM), house("h1", SEOCHO, { mergeOrigin: "seller_side" }), house("h2", GANGNAM, { mergeOrigin: "counterpart_side" })]);
+    expect(ids(i, "h2")).not.toContain("S4");
+    expect(ids(i, "h1")).not.toContain("S4");
+  });
+
+  // V18(사용자 결정 (나)) — 혼인 질문이 숨은 폼(양도 주택 비조정)에서 숨기기 전 남은 응답으로 배우자 몫을 뺀 표 ⑤ 행: 결론 유지 + 확인 필요(S9)
+  describe("V18 숨은 응답 차감 행", () => {
+    const hidden = (spouseAnswer: object) =>
+      i4([
+        house("selling", GANGNEUNG), house("h1", GANGNAM, { mergeOrigin: "seller_side" }),
+        house("h2", GANGNAM, { mergeOrigin: "counterpart_side", ...spouseAnswer }),
+      ], { isRegulatedArea: false });
+    const rowsOf = (i: TransferTaxInput) =>
+      judgeSurchargeRows(i, rates4, runMultiHouseSurchargeStep(i, rates4, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!);
+    it("[V18-1] 숨은 응답 있음 — h1 행: 결론 중과 유지(count 2) · S9 확인 필요", () => {
+      const rows = rowsOf(hidden(yes));
+      expect(rows.find((r) => r.houseId === "selling")!.stage).toBe("not_regulated");
+      const h1 = rows.find((r) => r.houseId === "h1")!;
+      expect(h1.result.effectiveHouseCount).toBe(2);
+      expect(h1.result.surchargeType).toBe("multi_house_2");
+      const s9 = h1.sensitivity.filter((s) => s.id === "S9");
+      expect(s9).toHaveLength(1);
+      expect(s9[0].message).toContain("이 주택으로 바꿔 판정해 확인하세요");
+    });
+    it("[V18-2] 숨은 응답 없음 — 차감 없음(count 3) · S9 없음", () => {
+      const h1 = rowsOf(hidden({})).find((r) => r.houseId === "h1")!;
+      expect(h1.result.effectiveHouseCount).toBe(3);
+      expect(h1.sensitivity.map((s) => s.id)).not.toContain("S9");
+    });
+    it("[V18-3] 질문이 열린 폼(양도 주택 조정) — S9 없음(S4가 맡는다)", () => {
+      const i = base();
+      const rows = judgeSurchargeRows(i, rates4, runMultiHouseSurchargeStep(i, rates4, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!);
+      expect(rows.flatMap((r) => r.sensitivity.map((s) => s.id))).not.toContain("S9");
+    });
+  });
+});

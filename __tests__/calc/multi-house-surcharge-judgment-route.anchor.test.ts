@@ -542,6 +542,9 @@ describe("MH-M 혼인 배우자 차감 (MHS2612-MS-72)", () => {
     expect(typeOf(d, "a2")).toBe("multi_house_2");
     expect(d.rows!.houses.find((r) => r.houseId === "a2")!.result.effectiveHouseCount).toBe(2);
     expect(typeOf(d, "b")).toBe("multi_house_3plus");
+    // MHS2612-MS-36 V18(사용자 결정 (나)) — 결론은 그대로 두고 숨은 응답으로 뺀 행에 확인 필요(S9)를 단다. 응답이 없는 b 행에는 없다.
+    expect(d.rows!.houses.find((r) => r.houseId === "a2")!.sensitivity.map((s) => s.id)).toContain("S9");
+    expect(d.rows!.houses.find((r) => r.houseId === "b")!.sensitivity.map((s) => s.id)).not.toContain("S9");
   });
 
   it("[MH-M9 p02sync-02 C] 배우자 쪽 c1·c2 미응답 + 새 칸 미응답 — 차감 없음 · headline 결합 확인 필요 문구(MHS2612-MS-15)", async () => {

@@ -11,6 +11,8 @@ import { determineMultiHouseSurcharge } from "./multi-house-surcharge";
 import { transitionExemptionMonths } from "./multi-house-surcharge-exclusion";
 import { withTaxIncentiveHouseNotices } from "./surcharge-tax-incentive-house-link";
 import { assembleSurchargeHouseSet, linkSurchargeHousesForSelling } from "./transfer-tax-judgment-steps";
+import { differs } from "./multi-house-surcharge-spouse-notice";
+import { readMarriageNewAcquisition, readSpouseHolding, spouseSideOriginOf } from "./spouse-holding-at-transfer";
 import { has3ho5ho, isSurchargedStage, S8_MESSAGE, without3ho5ho } from "./surcharge-non-resident";
 import { SURCHARGE_TRANSITION } from "./legal-codes";
 import { MULTI_HOUSE } from "./legal-codes";
@@ -44,7 +46,7 @@ export function decisionStageOf(r: MultiHouseSurchargeResult): DecisionStage {
 
 /** 민감도 — 간이 판정이 중과일 때 결론을 바꿀 수 있는, 명부 행에 없는 사실 */
 export interface SurchargeSensitivity {
-  id: "S1" | "S2" | "S3" | "S7" | "S8";
+  id: "S1" | "S2" | "S3" | "S4" | "S7" | "S8" | "S9";
   message: string;
 }
 
@@ -136,18 +138,87 @@ const S2_MESSAGE =
 /** MHS2612-MS-09 — 구 §167의11①6·7호 합가 전 보유 구성(「모름」이라 중과가 된 행) */
 const s7Message = (clause: string) =>
   `합가(혼인·동거봉양) 전 이 주택을 소유하던 사람이 「주택 1채만 갖고 있었다」(합가 전 보유 구성)에 해당하면 중과가 배제될 수 있습니다(${clause}) — 양도 예정 주택으로 바꿔 판정하세요`;
+/** MHS2612-MS-36 S4 — Q-1 확정문(문구 변경 금지) */
+const S4_MESSAGE = "배우자 소유 주택이라 파는 사람 기준으로 주택 수가 달라집니다 — 이 주택으로 바꿔 판정해 확인하세요";
+/** MHS2612-MS-36 V18(사용자 결정 (나)) — 혼인 질문이 숨은 폼에서 숨기기 전 남은 응답으로 배우자 몫을 뺀 행 */
+const S9_MESSAGE =
+  "양도 예정 주택이 조정대상지역이 아니거나 한시 유예 기간이라 배우자 보유 여부 질문이 화면에 나오지 않았습니다 — 숨기 전에 남은 응답으로 배우자 보유 주택 수를 뺀 판정입니다. 이 주택으로 바꿔 판정해 확인하세요";
 const s3Message = (months: number) =>
   `${SURCHARGE_TRANSITION.DEADLINE}까지 매매계약(토지거래허가 대상이면 허가 신청)을 하고 계약일부터 ${months}개월 안에 양도하면 ` +
   `한시 유예(소득세법 시행령 §167의3①12의2 나·다목)로 중과가 배제될 수 있습니다 — 양도 예정 주택으로 바꿔 판정하세요`;
 
 /**
+ * MHS2612-MS-36 S4 — 행 k가 배우자 보유(「예」)라 간이 판정(양도자 = 본인)이 ⑨ 차감을 반영하지 못한다. 배우자를 양도자로 본 반사실
+ * (k 외 행: 현재 「예」 → 「아니오」를 먼저, 그다음 원래 양도 주택·`seller_side` 행 → 「예」)과 결론이 갈리면 true.
+ * 산입 권리가 있는 세대와 동거봉양이 혼인보다 먼저인 이중 합가는 권리·합가 전 보유자 칸이 없어 어느 쪽으로도 확정하지 못하므로 내지 않는다(V7).
+ * 새 취득 응답이 미응답·모름이면 양쪽 모두 「아니오」로 두고 관점 차이만 비교한다(새 칸의 모름은 결합 고지가 맡는다).
+ */
+function spouseViewDiffers(
+  simplified: NonNullable<ReturnType<typeof judgeSurchargeRowSimplified>>,
+  parsedRates: ParsedRates,
+  originalSellingId: string | undefined,
+): boolean {
+  const { result, input } = simplified;
+  const marriage = input.marriageMerge;
+  if (!marriage) return false;
+  const row = input.houses.find((h) => h.id === input.sellingHouseId);
+  if (!row || readSpouseHolding(row) !== "yes") return false;
+  if (result.marriageSubtractionStatus?.path === "house_and_right") return false;
+  if (spouseSideOriginOf(marriage.marriageDate, input.parentalCareMerge?.mergeDate) === "second_merge_side") return false;
+  const answer = readMarriageNewAcquisition(marriage.newAcquisitionSinceMarriage);
+  const fixed = answer === "yes" || answer === "no" ? marriage : { ...marriage, newAcquisitionSinceMarriage: "no" as const };
+  const run = (over: Partial<MultiHouseSurchargeInput>) =>
+    determineMultiHouseSurcharge(
+      { ...input, ...over },
+      parsedRates.houseCountExclusionRules!,
+      parsedRates.regulatedAreaHistory ?? null,
+      parsedRates.surchargeSpecialRules,
+      true,
+    );
+  const counterfactual = input.houses.map((h): HouseInfo => {
+    if (h.id === input.sellingHouseId) return h;
+    if (readSpouseHolding(h) === "yes") return { ...h, spouseHeldAtTransfer: "no", isSpouseOwned: false };
+    if (h.id === originalSellingId || h.mergeOrigin === "seller_side") return { ...h, spouseHeldAtTransfer: "yes" };
+    return h;
+  });
+  return differs(run({ marriageMerge: fixed }), run({ marriageMerge: fixed, houses: counterfactual }));
+}
+
+/**
+ * MHS2612-MS-36 V18 — 혼인 질문이 숨은 폼(`answersHidden`: 양도 예정 주택이 비조정이거나 한시 유예)에서 행이 남은 응답으로 배우자 몫을 뺐고(창 열림 · 차감 1건 이상),
+ * 그 응답을 지운(미응답) 반사실과 결론이 갈리면 true. 결론은 바꾸지 않는다.
+ */
+function hiddenAnswerSubtractionDiffers(
+  simplified: NonNullable<ReturnType<typeof judgeSurchargeRowSimplified>>,
+  parsedRates: ParsedRates,
+): boolean {
+  const { result, input } = simplified;
+  const status = result.marriageSubtractionStatus;
+  if (!input.marriageMerge || status?.state !== "open" || status.subtractedHouseIds.length + status.subtractedRightIds.length === 0) return false;
+  const cleared = { spouseHeldAtTransfer: undefined, isSpouseOwned: undefined };
+  const cf = determineMultiHouseSurcharge(
+    {
+      ...input,
+      houses: input.houses.map((h) => (readSpouseHolding(h) === undefined ? h : { ...h, ...cleared })),
+      presaleRights: input.presaleRights.map((r) => (readSpouseHolding(r) === undefined ? r : { ...r, ...cleared })),
+    },
+    parsedRates.houseCountExclusionRules!,
+    parsedRates.regulatedAreaHistory ?? null,
+    parsedRates.surchargeSpecialRules,
+    true,
+  );
+  return differs(result, cf);
+}
+
+/**
  * 간이 판정이 중과일 때만 반사실 재판정으로 결론이 바뀌는 사실을 고른다(저장소 관례 — `spouseHoldingNotices`).
  * S3은 재판정이 아니라 조건이다 — 계약·허가 사실은 그 주택을 팔 때의 사실이라 명부에 없다.
+ * S4(MHS2612-MS-36)는 예외다 — 간이 결과가 비중과여도 배우자 관점 반사실로 결론이 갈리면 낸다(Q-1 · 0-11).
  */
 export function surchargeRowSensitivity(
   simplified: NonNullable<ReturnType<typeof judgeSurchargeRowSimplified>>,
   parsedRates: ParsedRates,
-  opts: { nonResident?: boolean } = {},
+  opts: { nonResident?: boolean; originalSellingId?: string; answersHidden?: boolean } = {},
 ): SurchargeSensitivity[] {
   const { result, input } = simplified;
   const rules = parsedRates.houseCountExclusionRules!;
@@ -164,6 +235,9 @@ export function surchargeRowSensitivity(
     );
     if (isSurchargedStage(cf)) out.push({ id: "S8", message: S8_MESSAGE });
   }
+  // MHS2612-MS-36 S4 — 가드 **앞**(비중과 행 포함). 결론은 바꾸지 않는다(Q-1).
+  if (spouseViewDiffers(simplified, parsedRates, opts.originalSellingId)) out.push({ id: "S4", message: S4_MESSAGE });
+  if (opts.answersHidden && hiddenAnswerSubtractionDiffers(simplified, parsedRates)) out.push({ id: "S9", message: S9_MESSAGE });
   if (!result.surchargeApplicable) return out;
   const rerunResult = (over: Partial<MultiHouseSurchargeInput>) =>
     determineMultiHouseSurcharge(
@@ -209,6 +283,8 @@ export function judgeSurchargeRows(
 ): SurchargeRowJudgment[] {
   const sellingId = workingInput.sellingHouseId;
   const rows: SurchargeRowJudgment[] = [];
+  // MHS2612-MS-36 V18 — 혼인 질문이 숨는 조건(양도 예정 주택이 비조정 · 한시 유예)을 headline 결과로 읽는다(화면 술어와 같은 사실).
+  const answersHidden = !!headline && (!headline.isRegulatedAtTransfer || headline.isSurchargeSuspended);
   for (const h of workingInput.houses ?? []) {
     if (h.id === sellingId && headline) {
       rows.push({ houseId: h.id, basis: "headline", result: headline, stage: decisionStageOf(headline), sensitivity: [], regionCodeMissing: !h.regionCode });
@@ -221,7 +297,7 @@ export function judgeSurchargeRows(
       basis: "simplified",
       result: simplified.result,
       stage: decisionStageOf(simplified.result),
-      sensitivity: surchargeRowSensitivity(simplified, parsedRates, { nonResident: workingInput.transferorNonResidentAtTransfer === true }),
+      sensitivity: surchargeRowSensitivity(simplified, parsedRates, { nonResident: workingInput.transferorNonResidentAtTransfer === true, originalSellingId: sellingId, answersHidden }),
       regionCodeMissing: simplified.regionCodeMissing,
     });
   }
