@@ -47,6 +47,8 @@ export function PresumedInheritanceTable({
     (acc, it) => acc + (resultMap.get(it.id)?.baseDeduction ?? 0),
     0,
   );
+  // 2002.12.31. 이전 상속개시 — 엔진 echo(baseDeductionApplied=false)로만 판정(화면 재계산 금지)
+  const preDeductionEra = (resultItems ?? []).some((r) => r.baseDeductionApplied === false);
   const totalAdded = presumedItems.reduce(
     (acc, it) => acc + (resultMap.get(it.id)?.addedAmount ?? 0),
     0,
@@ -160,7 +162,14 @@ export function PresumedInheritanceTable({
       <div className="rounded-md border border-blue-200 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/30 px-4 py-3 text-xs text-blue-900 dark:text-blue-200">
         <p className="mb-1 font-medium">산식 (상증법 §15)</p>
         <p>㉠ 미소명액 = 처분액 − 사용처확인액</p>
-        <p>㉡ 추정상속재산 = 미소명액 − (처분액의 20%와 2억원 중 적은 금액), 음수면 0</p>
+        {preDeductionEra ? (
+          <p>
+            ㉡ 추정상속재산 = 미소명액이 기준금액(처분액의 20%와 2억원 중 적은 금액) 이상이면 미소명액 전액, 미달이면 0
+            — 2002.12.31. 이전 상속개시는 기준금액을 빼지 않음(상증령 대통령령 제17828호 부칙 §2)
+          </p>
+        ) : (
+          <p>㉡ 추정상속재산 = 미소명액 − (처분액의 20%와 2억원 중 적은 금액), 음수면 0</p>
+        )}
       </div>
 
       <div className="rounded-md border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/20 px-4 py-3 text-xs text-slate-700 dark:text-slate-300">

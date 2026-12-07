@@ -132,8 +132,8 @@ export function sumEstateItemsValuation(
 }
 
 /** 추정상속재산(§15) 항목 배열의 가산액 합계. */
-export function sumPresumedItems(items: PresumedInheritanceItem[]): number {
-  return items.reduce((s, it) => s + evaluatePresumedItem(it).addedAmount, 0);
+export function sumPresumedItems(items: PresumedInheritanceItem[], deathDate?: string): number {
+  return items.reduce((s, it) => s + evaluatePresumedItem(it, deathDate).addedAmount, 0);
 }
 
 // ────────────────────────────────────────────────────
@@ -152,7 +152,7 @@ export function computeInheritanceSummary(
     sumEstateItemsValuation(form.stockItems, form.valuationDate);
 
   // ── 추정상속재산 §15 가산 ──
-  const presumedAdded = sumPresumedItems(form.presumedItems);
+  const presumedAdded = sumPresumedItems(form.presumedItems, form.deathDate || undefined);
 
   // ── 채무·공과·장례 ──
   let totalDebts = 0;

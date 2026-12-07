@@ -2,6 +2,7 @@
  * 재산평가 입력 Zod 스키마
  * 상속·증여 API Route에서 입력 검증에 사용
  */
+import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { z } from "zod";
 import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-data";
 
@@ -548,6 +549,9 @@ export const inheritanceTaxInputSchema = z.object({
    */
   filingPenalty: inheritanceGiftFilingPenaltySchema.optional(),
 }).superRefine((d, ctx) => {
+  // §15 상속추정 시기 — ⑧ validateInheritanceTaxInput과 같은 술어(presumedEraIssue)
+  const presumedEraErr = presumedEraIssue(d.deathDate, d.presumedItems?.length ?? 0);
+  if (presumedEraErr) ctx.addIssue({ code: "custom", path: ["presumedItems"], message: presumedEraErr });
   // 사전증여 상속인 여부 — 상속세 합산기간(상증법 §13① 1호 10년·2호 5년)을 가른다. 엔진은
   // `isHeir ? 10 : 5`로 읽어 비우면 5년이 됐다(2026-09-30). 화면은 항상 싣는다(prior-gift meta).
   // 공용 `priorGiftSchema`는 증여 route도 쓰고 거기서는 엔진이 읽지 않으므로 여기서만 요구한다.

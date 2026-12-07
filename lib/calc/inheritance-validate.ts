@@ -9,6 +9,7 @@
  *   - 자동 안분 fallback 금지 — 미입력은 검증 오류
  */
 
+import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import type {
   InheritanceTaxInput,
   EstateItem,
@@ -207,6 +208,9 @@ export function validateInheritanceTaxInput(
       if (e) return e;
     }
   }
+  // §15 상속추정 시기 — ⑫ superRefine·단계 진행 게이트와 같은 술어
+  const presumedEraErr = presumedEraIssue(input.deathDate, input.presumedItems?.length ?? 0);
+  if (presumedEraErr) return presumedEraErr;
   if (input.presumedItems) {
     for (const pi of input.presumedItems) {
       const e = validatePresumedItem(pi);

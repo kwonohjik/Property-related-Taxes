@@ -66,6 +66,16 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywords: ["이사 또는 사용인의 불법행위로 인하여 출연받은 재산등이 감소된 경우", "출연받은 재산등을 분실하거나 도난당한 경우", "해당 금액을 출연받은 재산등의 가액에서 뺀 금액을 기준으로 한다"],
     keywordMode: "ALL",
   },
+  // ── §15 상속추정 기준금액(§11④) — KoreanLaw 현행(2026.10.1. 시행) 본문 실독(2026-12-07). 2003.1.1. 전 「차감」 없는 종전 문언은 부칙으로 가른다(엔진 presumed-inheritance.ts) ──
+  {
+    id: "INH_DECREE.PRESUMPTION_UNVERIFIED_BASE",
+    citation: "상증령 §11",
+    keywords: [
+      "적은 금액을 차감한 금액을 용도가 객관적으로 명백하지 아니한 것으로 추정한다",
+      "상속개시일전 1년 또는 2년 이내에 실제 수입한 금액",
+    ],
+    keywordMode: "ALL",
+  },
   // ── 재산취득자금 등의 증여추정 — KoreanLaw MST 290845 실독(2026-12-03) ──
   {
     id: "INH.GIFT_PRESUMED_ACQUISITION_FUND_DECREE",

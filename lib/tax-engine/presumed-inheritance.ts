@@ -15,6 +15,13 @@
  *   기준차감액   = Min(소명대상 × 20%, 2억)
  *   추정상속재산 = max(0, 미소명 - 기준차감액)
  *
+ * 상속개시일별 시기 구분 (KoreanLaw 시행본·부칙 실독 2026-12-07):
+ *   - 2003.1.1. 이후: 위 산식 (상증령 §11④ 「적은 금액을 차감한 금액」 — 대통령령 제17828호 부칙 §2)
+ *   - 2001.1.1.~2002.12.31.: 미소명이 기준금액 「미달」이면 0, 이상이면 **미소명 전액** (차감 없음)
+ *   - 2000.12.31. 이전: 지원 안 함 — 상증령 §11①이 1년 이내 금액만 정했고(「1년 또는 2년」은
+ *     대통령령 제17039호 부칙 §2로 2001.1.1. 이후 상속개시분부터), 그 전 재산 종류도 5분류였다.
+ *     ⑧ `presumedEraIssue`·⑫ 같은 술어로 입력을 막는다.
+ *
  * 적용 카테고리 (시행령 §11⑤ 재산종류별 — 종류별로 임계·20% 차감 독립):
  *   real_estate    — §11⑤2호 부동산 및 부동산에 관한 권리
  *   deposit        — §11⑤1호 현금·예금·유가증권 (유가증권 포함 — 예금과 단일 종류)
@@ -47,6 +54,27 @@ const BASE_DEDUCTION_RATE = 0.20;
 /** 기준차감액 최댓값: 2억원 */
 const BASE_DEDUCTION_MAX = 200_000_000;
 
+/** 상증령 §11④ 기준금액 차감 — 2003.1.1. 이후 최초 상속개시분부터 (대통령령 제17828호 부칙 §2) */
+export const PRESUMED_BASE_DEDUCTION_FROM = "2003-01-01";
+/** 계산 지원 하한 — 상증령 §11① 「1년 또는 2년 이내」는 2001.1.1. 이후 최초 상속개시분부터 (대통령령 제17039호 부칙 §2) */
+export const PRESUMED_SUPPORTED_FROM = "2001-01-01";
+
+/**
+ * 상속추정 입력의 상속개시일 지원 범위 — ⑧(validate·단계 진행)과 ⑫(Zod)가 같은 술어를 쓴다.
+ * 상속추정 항목이 있고 상속개시일이 2001.1.1. 전이면 오류 문구, 아니면 null.
+ */
+export function presumedEraIssue(
+  deathDate: string | undefined,
+  itemCount: number,
+): string | null {
+  if (itemCount === 0 || !deathDate || deathDate >= PRESUMED_SUPPORTED_FROM) return null;
+  return (
+    "2000.12.31. 이전에 개시된 상속의 추정상속재산(상증법 §15)은 계산하지 않습니다 — " +
+    "그때 시행령은 1년 이내 처분·인출금액만 정했고 재산 종류도 지금과 달랐습니다(상증령 §11①은 2001.1.1. 이후 상속개시분부터 「1년 또는 2년 이내」). " +
+    "추정상속재산 항목을 지우고 계산하세요."
+  );
+}
+
 // ────────────────────────────────────────────────────
 // 카테고리 라벨 (breakdown 표시용)
 // ────────────────────────────────────────────────────
@@ -66,12 +94,15 @@ const CATEGORY_LABEL: Record<string, string> = {
  * 추정상속재산 단일 항목 평가.
  *
  * @param item PresumedInheritanceItem (category, amountWithin1Y, amountWithin2Y, verifiedUseAmount)
+ * @param deathDate 상속개시일(YYYY-MM-DD). 2003.1.1. 전이면 기준금액을 차감하지 않는다. 미입력(화면 입력 중)은 현행 산식.
  * @returns PresumedInheritanceItemResult — 임계 발동 여부·미소명·기준차감·가산액
  */
 export function evaluatePresumedItem(
   item: PresumedInheritanceItem,
+  deathDate?: string,
 ): PresumedInheritanceItemResult {
   const label = CATEGORY_LABEL[item.category] ?? item.category;
+  const baseDeductionApplied = !deathDate || deathDate >= PRESUMED_BASE_DEDUCTION_FROM;
   const total = item.amountWithin1Y + item.amountWithin2Y;
 
   // 임계 판정
@@ -87,6 +118,7 @@ export function evaluatePresumedItem(
       scrutinyAmount: 0,
       unverifiedAmount: 0,
       baseDeduction: 0,
+      baseDeductionApplied,
       addedAmount: 0,
       breakdown: [
         {
@@ -106,7 +138,12 @@ export function evaluatePresumedItem(
     Math.floor(scrutinyAmount * BASE_DEDUCTION_RATE),
     BASE_DEDUCTION_MAX,
   );
-  const addedAmount = Math.max(0, unverifiedAmount - baseDeduction);
+  // 2003.1.1. 전 상속개시: §11④ 종전 문언은 「미달하는 경우에는 추정하지 아니한다」뿐 — 이상이면 미소명 전액.
+  const addedAmount = baseDeductionApplied
+    ? Math.max(0, unverifiedAmount - baseDeduction)
+    : unverifiedAmount < baseDeduction
+      ? 0
+      : unverifiedAmount;
 
   const breakdown: CalculationStep[] = [
     {
@@ -125,11 +162,21 @@ export function evaluatePresumedItem(
       label: "미소명 금액",
       amount: unverifiedAmount,
     },
-    {
-      label: "기준차감액 (처분금액의 20%와 2억원 중 적은 금액)",
-      amount: -baseDeduction,
-      note: `${scrutinyAmount.toLocaleString()} × 20% = ${Math.floor(scrutinyAmount * BASE_DEDUCTION_RATE).toLocaleString()}, 한도 2억`,
-    },
+    baseDeductionApplied
+      ? {
+          label: "기준차감액 (처분금액의 20%와 2억원 중 적은 금액)",
+          amount: -baseDeduction,
+          note: `${scrutinyAmount.toLocaleString()} × 20% = ${Math.floor(scrutinyAmount * BASE_DEDUCTION_RATE).toLocaleString()}, 한도 2억`,
+          lawRef: INH.PRESUMPTION_UNVERIFIED_BASE,
+        }
+      : {
+          label: "기준금액 (처분금액의 20%와 2억원 중 적은 금액) — 2002.12.31. 이전 상속개시는 차감하지 않음",
+          amount: 0,
+          note:
+            `기준금액 ${baseDeduction.toLocaleString()} — 미소명 ${unverifiedAmount.toLocaleString()}이 ` +
+            (unverifiedAmount < baseDeduction ? "기준금액 미달 → 추정하지 않음" : "기준금액 이상 → 미소명 전액 추정"),
+          lawRef: INH.PRESUMPTION_DEDUCTION_2003_ADDENDA,
+        },
     {
       label: `${label} — 추정상속재산 가산액`,
       amount: addedAmount,
@@ -144,6 +191,7 @@ export function evaluatePresumedItem(
     scrutinyAmount,
     unverifiedAmount,
     baseDeduction,
+    baseDeductionApplied,
     addedAmount,
     breakdown,
   };
@@ -157,6 +205,7 @@ export function evaluatePresumedItem(
  * 추정상속재산 §15 — 4종 카테고리 통합 평가.
  *
  * @param items PresumedInheritanceItem 배열
+ * @param deathDate 상속개시일 — 2003.1.1. 전이면 기준금액 차감 없음 (evaluatePresumedItem 참조)
  * @returns { items: 항목별 결과, total: 가산액 합계 }
  *
  * @example PDF 종합사례 (책 1857)
@@ -164,8 +213,9 @@ export function evaluatePresumedItem(
  */
 export function evaluatePresumedInheritance(
   items: PresumedInheritanceItem[],
+  deathDate?: string,
 ): { items: PresumedInheritanceItemResult[]; total: number } {
-  const itemResults = items.map(evaluatePresumedItem);
+  const itemResults = items.map((it) => evaluatePresumedItem(it, deathDate));
   const total = itemResults.reduce((sum, r) => sum + r.addedAmount, 0);
 
   return { items: itemResults, total };
