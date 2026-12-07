@@ -37,7 +37,8 @@ interface Props {
 }
 
 // 제외 사유 레이블 매핑
-export const EXCLUDED_REASON_LABEL: Record<string, string> = {
+// MHS2612-MS-65 — satisfies 키 가드: 엔진 union 키가 빠지면 컴파일 실패(타입 주석으로 바꾸지 말 것)
+export const EXCLUDED_REASON_LABEL = {
   inherited_5years: "상속주택 (5년 이내)",
   co_inherited_minor_share: "공동상속주택 소수지분 (§167의3②2호)",
   long_term_rental: "장기임대 등록주택",
@@ -50,11 +51,12 @@ export const EXCLUDED_REASON_LABEL: Record<string, string> = {
   population_decline_second_home: "인구감소지역 세컨드홈 특례",
   // MHS2612-MS-40 — 근거 조문(§167의3⑨ 또는 §167의4⑤)은 같은 칸의 엔진 detail이 말한다.
   spouse_marriage_subtraction: "혼인합가 배우자 보유 주택 차감",
-};
+} satisfies Record<ExcludedHouse["reason"], string>;
 
 // 배제 사유 레이블 매핑
 // 🔑 합가 기한 연수(5년·10년)는 라벨에 적지 않는다 — 양도일 연혁이라 엔진 `detail`이 말한다.
-export const EXCLUSION_REASON_LABEL: Record<string, string> = {
+// MHS2612-MS-65 — satisfies 키 가드(위와 같음)
+export const EXCLUSION_REASON_LABEL = {
   temporary_two_house: "일시적 2주택 특례",
   rural_house: "농어촌주택 1세대1주택 의제 (§155⑦)",
   marriage_merge: "혼인합가 1세대1주택 의제 (2주택)",
@@ -84,7 +86,7 @@ export const EXCLUSION_REASON_LABEL: Record<string, string> = {
   unavoidable_outside_capital_house: "수도권 밖 부득이한 사유 주택 보유 일반주택 1세대1주택 의제 (§155⑧)",
   right_holding_one_house: "주택과 조합원입주권·분양권 보유 1세대1주택 의제 (§156의2·§156의3)",
   long_holding_10y_until_2020_06_30: "보유 10년 이상 주택 2020.6.30.까지 양도",
-};
+} satisfies Record<ExclusionReason["type"], string>;
 
 export function MultiHouseSurchargeDetailCard({ detail }: Props) {
   const surchargeTypeLabel =

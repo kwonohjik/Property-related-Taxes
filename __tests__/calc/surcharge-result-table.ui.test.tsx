@@ -155,6 +155,8 @@ describe("RV-6·7 — 상세 · 세율 영향", () => {
     await show(form("2026-04-01", [row("h1", {}), row("h2", {})]));
     expect(screen.getByTestId("surcharge-conclusion-label").textContent).toBe("3주택 이상 중과 — 한시 유예");
     expect(screen.getByTestId("surcharge-rate-suspension").textContent).toMatch(/^가목 — /);
+    // MHS2612-MS-78-M15 — 한시 유예면 세율 줄이 「기본세율 — 한시 유예」다(`SurchargeRateImpactCard`의 `r.suspension` 분기)
+    expect(screen.getByTestId("surcharge-rate-line").textContent).toBe("기본세율 — 한시 유예");
     expect(screen.getByTestId("surcharge-rate-lthd").textContent).toMatch(/일반 요건대로/);
   });
   it("[RV-7 목 신설 전 짝] 한시 유예(2024 양도 — 목 신설 전) — 목 표기 없이 양도 기간만 (MHS2612-MS-28 · D-10, ⑤ 단계 `transitionItemCitation`과 같은 규칙)", async () => {
@@ -435,5 +437,46 @@ describe("RV-16~19 위기 취득 라벨·톤 · ④ 확인 필요 · 미보유 �
     await show(mk(true));
     expect(screen.queryByTestId("surcharge-district-unanswered-h2")).toBeNull();
     expect(screen.getByTestId("surcharge-cell-regulated-h2").textContent).not.toContain("확인 필요");
+  });
+});
+
+// MHS2612-MS-64 · MS-66 · MS-74 — 표시 규칙(role=img · ToneCard) · 안내 notices 렌더
+describe("RV-12~14 표시 규칙 (P-12-c)", () => {
+  it("[RV-12] MHS2612-MS-64 — ○/× 글리프는 role=img로 이름을 갖는다(③ 산입·불산입 · ④ 조정대상지역·아님)", async () => {
+    await show(threeHouse());
+    expect(within(screen.getByTestId("surcharge-cell-counted-h1")).getByRole("img", { name: "산입" })).toBeTruthy();
+    expect(within(screen.getByTestId("surcharge-cell-counted-h2")).getByRole("img", { name: "불산입" })).toBeTruthy();
+    expect(within(screen.getByTestId("surcharge-cell-regulated-h1")).getByRole("img", { name: "조정대상지역" })).toBeTruthy();
+    expect(within(screen.getByTestId("surcharge-cell-regulated-h2")).getByRole("img", { name: "조정대상지역 아님" })).toBeTruthy();
+  });
+
+  it("[RV-13] MHS2612-MS-66 — 「확인이 필요합니다」 상자는 rose ToneCard · 제목 1회 · li 수 = checks 수 · checks 0건이면 상자 없음", async () => {
+    const f = form("2021-06-01", [row("h1", {}), row("h2", {})]);
+    f.assets = [{ ...f.assets[0], regionCode: "" }] as typeof f.assets;
+    const r = await show(f);
+    const checks = r.headline!.narrative.checks;
+    expect(checks.length).toBeGreaterThan(0);
+    const box = screen.getByTestId("surcharge-checks");
+    expect(box.textContent!.split("확인이 필요합니다").length - 1).toBe(1);
+    expect(box.querySelectorAll("li").length).toBe(checks.length);
+    for (const cls of TONE.rose.card.split(" ")) expect(box.firstElementChild!.className).toContain(cls);
+    cleanup();
+    // 음성 짝 — checks가 비면 상자가 없다(응답의 checks만 비운 같은 응답)
+    const emptied = { ...r, headline: { ...r.headline!, narrative: { ...r.headline!.narrative, checks: [] } } };
+    render(<MultiHouseSurchargeResultView result={emptied} formHouses={f.houses} formRights={f.presaleRights} sellingStdPrice={f.assets[0].standardPriceAtTransfer} />);
+    expect(screen.queryByTestId("surcharge-checks")).toBeNull();
+  });
+
+  it("[RV-14] MHS2612-MS-74 — notices의 고지는 surcharge-result 안 sky 카드로 보이고, 빈 배열이면 없다", async () => {
+    const f = form("2021-06-01", [row("h1", {})]);
+    const result = await judge(f);
+    const NOTICE = "양도일이 오늘보다 뒤입니다 — 시험용 고지";
+    const props = { formHouses: f.houses, formRights: f.presaleRights, sellingStdPrice: f.assets[0].standardPriceAtTransfer };
+    render(<MultiHouseSurchargeResultView result={{ ...result, notices: [NOTICE] }} {...props} />);
+    const card = within(screen.getByTestId("surcharge-result")).getByText(NOTICE).closest("div")!;
+    for (const cls of TONE.sky.card.split(" ")) expect(card.className).toContain(cls);
+    cleanup();
+    render(<MultiHouseSurchargeResultView result={{ ...result, notices: [] }} {...props} />);
+    expect(screen.queryByText(/양도일이 오늘보다 뒤입니다/)).toBeNull();
   });
 });
