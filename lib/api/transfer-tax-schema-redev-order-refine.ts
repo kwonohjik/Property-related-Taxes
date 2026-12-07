@@ -14,6 +14,8 @@ import { redevOriginalMemberAcquiredAfterApproval } from "@/lib/calc/redev-origi
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { redevCompletionRequiredMessage } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+import { redevCompletionAfterTransfer } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+import { REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 
 /**
  * 이월과세 자산의 취득일은 증여 등기접수일이다 — ⑧(`primaryAcquisitionDateOf`)·④(`carryoverAcquisitionDateFallback`)와 같은 값.
@@ -65,8 +67,14 @@ export function refineCompanionRedevCompletion(
   ctx: z.RefinementCtx,
   basePath: (string | number)[],
   isOneHousehold: boolean,
+  transferDate: string,
 ): void {
   const rd = c.redevelopment;
+  // MHS2612-MS-20 (P-03-h) — 준공일 > 양도일(주 자산 refine과 같은 술어·같은 문구 · 단독신고 제외)
+  if (rd?.subject === "apt" && rd.receiveOnlyMode !== true && redevCompletionAfterTransfer(rd.completionDate, transferDate)) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...basePath, "redevelopment", "completionDate"], message: REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE });
+    return;
+  }
   if (!rd || rd.completionDate) return;
   const landNeeds = redevCompletionDateRequiredForHolding({
     subject: rd.subject,

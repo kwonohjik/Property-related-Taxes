@@ -7,6 +7,8 @@
  * 모순이 된다(14지점 ⑧·⑩).
  */
 import { householdBuildingResidenceOverflow, redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+import { redevCompletionAfterTransfer } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+import { REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { redevGiftPriorResidenceBeforeGift } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { successorGiftHouseholdConsolidates } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { successorGiftHouseholdStartIssue } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
@@ -461,6 +463,15 @@ export function refinePrimaryAcquisitionInputs(data: PrimaryLike, ctx: z.Refinem
     !data.redevelopment?.completionDate
   ) {
     issue(["redevelopment", "completionDate"], redevCompletionRequiredMessage(data.isOneHousehold === true));
+  }
+  // MHS2612-MS-20 (P-03-h) — 준공일 > 양도일: 준공 전 양도는 조합원입주권 양도다. ⑧ `redevCompletionAfterTransferInScope`와 같은 술어·같은 문구(컴패니언은 `refineCompanionRedevCompletion`).
+  //   청산금 수령 단독신고는 신축주택을 양도하지 않아 제외한다.
+  if (
+    data.redevelopment?.subject === "apt" &&
+    data.redevelopment.receiveOnlyMode !== true &&
+    redevCompletionAfterTransfer(data.redevelopment.completionDate, data.transferDate)
+  ) {
+    issue(["redevelopment", "completionDate"], REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE);
   }
 
   // I-8 — 승계조합원 완공APT 거주 개월 수 ≤ 준공일~양도일 개월 수(⑧ `successorAptResidenceOverflow` 같은 leaf).
