@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import { calcForeignTaxCredit } from "@/lib/tax-engine/credits/foreign-tax-credit";
+import { isBeforeForeignCreditTaxBaseRatio } from "@/lib/tax-engine/credits/foreign-tax-credit";
+import { FOREIGN_CREDIT_PRE_TAX_BASE_RATIO_NOTICE } from "@/lib/tax-engine/credits/foreign-tax-credit";
 import { calcInheritanceTaxCredits } from "@/lib/tax-engine/inheritance-gift-tax-credit";
 
 // 상증법 §29 / 상증령 §21① — 외국납부세액공제 점유비 한도
@@ -134,5 +136,24 @@ describe("외국납부세액공제 §29 — 통합 (calcInheritanceTaxCredits, R
     expect(result.foreignTaxCredit).toBeLessThan(1_500_000_000);
     // echo creditAmount = 클램핑 후 최종
     expect(result.foreignCreditDetail?.creditAmount).toBe(result.foreignTaxCredit);
+  });
+});
+
+// 대통령령 제15509호(1997.11.10.) 부칙 ② — 시행 후 최초 상속개시·증여분부터 과세표준 비율.
+// 그 전 개시분은 재산가액 비율(미구현) → 상속세 화면 안내만(증여세는 2000.1.1. 전 증여일 자체 차단).
+describe("외국납부세액공제 — 1997.11.10. 시기 구분 안내", () => {
+  it("FTC-ERA-01: 1997-11-09 개시 → 안내 대상", () => {
+    expect(isBeforeForeignCreditTaxBaseRatio("1997-11-09")).toBe(true);
+  });
+  it("FTC-ERA-02: 1997-11-10 당일(시행일) → 안내 대상 아님", () => {
+    expect(isBeforeForeignCreditTaxBaseRatio("1997-11-10")).toBe(false);
+  });
+  it("FTC-ERA-03: 빈 값·현행 → 안내 대상 아님", () => {
+    expect(isBeforeForeignCreditTaxBaseRatio("")).toBe(false);
+    expect(isBeforeForeignCreditTaxBaseRatio(undefined)).toBe(false);
+    expect(isBeforeForeignCreditTaxBaseRatio("2026-12-07")).toBe(false);
+  });
+  it("FTC-ERA-04: 안내 문구 — 개정 전 재산가액 비율 서술", () => {
+    expect(FOREIGN_CREDIT_PRE_TAX_BASE_RATIO_NOTICE).toContain("상속재산가액 중 외국에서 상속세가 부과된");
   });
 });
