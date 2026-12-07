@@ -240,14 +240,18 @@ test.describe("신탁수익권 §61 · 정기금받을권리 §62 평가", () =>
     return dialog;
   }
 
-  /** 계산하기를 눌러 ⑧ 오류 문구가 보이고 계산 API가 불리지 않았는지 본다 */
-  async function expectBlockedBeforeApi(page: import("@playwright/test").Page, message: RegExp) {
+  /**
+   * 1단계(재산) 「다음」에서 ⑧ 오류 문구가 보이고 계산 API가 불리지 않았는지 본다 — 상속 1단계 게이트가 최종 ⑧과 같은
+   * 자산 종류별 검사(신탁 수익 일정·평가기준일)를 부른다(IB-2, 2026-12-07). 종전에는 3단계를 넘어가 「계산하기」에서야 막혔다.
+   */
+  async function expectBlockedAtEstateStep(page: import("@playwright/test").Page, message: RegExp) {
     let posted = false;
     page.on("request", (r) => {
       if (r.url().includes("/api/calc/inheritance") && r.method() === "POST") posted = true;
     });
-    await page.getByRole("button", { name: /계산하기/ }).first().click();
+    await page.getByRole("button", { name: /^다음/ }).click();
     await expect(page.getByText(message).first()).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole("button", { name: /상속재산 추가/ })).toBeVisible();
     expect(posted).toBe(false);
   }
 
@@ -257,8 +261,7 @@ test.describe("신탁수익권 §61 · 정기금받을권리 §62 평가", () =>
     await fillScopeDate(dialog.getByTestId(/trust-first-income-/), { year: "2027", month: "1", day: "3" });
     await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
     await expect(dialog).toBeHidden();
-    await nextSteps(page, 3);
-    await expectBlockedBeforeApi(page, /수익 만기일을 입력하세요/);
+    await expectBlockedAtEstateStep(page, /수익 만기일을 입력하세요/);
   });
 
   test("TE-1 평가기준일 2016.6.1. 수익권 → 2017.3.10. 전 차단, API 미호출", async ({ page }) => {
@@ -268,8 +271,7 @@ test.describe("신탁수익권 §61 · 정기금받을권리 §62 평가", () =>
     await fillScopeDate(dialog.getByTestId(/trust-maturity-/), { year: "2019", month: "6", day: "1" });
     await page.getByRole("dialog").getByRole("button", { name: "닫기" }).click();
     await expect(dialog).toBeHidden();
-    await nextSteps(page, 3);
-    await expectBlockedBeforeApi(page, /2017\.3\.10\. 전이면 원본권·수익권을 계산할 수 없습니다/);
+    await expectBlockedAtEstateStep(page, /2017\.3\.10\. 전이면 원본권·수익권을 계산할 수 없습니다/);
   });
 
   test("PP-6 2010.6.30. 상속 유기 10년 — 이자율 6.5% → 86,265,959 · 고시 원문 미대조 안내(입력·결과)", async ({ page }) => {

@@ -4,6 +4,13 @@
  * `InheritanceTaxForm.tsx`에서 분리했다(800줄 정책). 그 파일은 폼 상태·렌더링을 맡고,
  * 여기는 필드 라벨·API 오류 포매팅·단계별 필수값 수집만 맡는다(순수 함수 · leaf).
  */
+import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
+import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
+import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
+import { trustScheduleIssue } from "@/lib/calc/estate-item-trust-validate";
+import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
+import { validatePeriodicItem } from "@/lib/calc/estate-item-periodic-validate";
+import { validateVacancyPortion } from "@/lib/calc/estate-item-vacancy-validate";
 import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
@@ -188,6 +195,16 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         const active = resolveActiveUnlistedValuation(item);
         const e = validateUnlistedStockV2(active, evalCtx) ?? validateListedStockBesshi(active, form.deathDate || undefined);
         if (e) errors.push(e);
+        // 자산 종류별 필수 입력·시기 — 최종 validateInheritanceTaxInput·증여 1단계 게이트와 같은 leaf (IB-2, 2026-12-07).
+        // 종전에는 주식만 봐서 정기금·채권·신탁·예금·가상자산·공실 오류가 마지막 단계에서야 나왔다.
+        const itemErr =
+          validateFinancialSavingsFields(item) ??
+          validateCryptoFields(item) ??
+          validateReceivableItem(item, form.deathDate) ??
+          (trustScheduleIssue(item) ?? trustDateIssue(item, form.deathDate || undefined))?.message ??
+          validatePeriodicItem(item, form.deathDate) ??
+          validateVacancyPortion(item);
+        if (itemErr) errors.push(itemErr);
       }
     }
     // §15 상속추정 시기 — 최종 validateInheritanceTaxInput·⑫와 같은 술어
