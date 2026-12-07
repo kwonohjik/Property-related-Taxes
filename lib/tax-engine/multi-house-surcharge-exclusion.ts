@@ -576,7 +576,7 @@ export function determineSurchargeExclusion(
     if (input.unavoidableOutsideCapitalHouse && uocInTwoHouses) {
       exclusionReasons.push({
         type: "unavoidable_outside_capital",
-        detail: `부득이한 사유로 취득한 수도권 밖 주택 보유 — ${twoRegimeLabel(hh)} (${twoRegimeBasis("outside_capital", hh)})`,
+        detail: `부득이한 사유로 취득한 수도권 밖 주택 보유 — ${twoRegimeLabel(hh)} (${twoRegimeBasis("outside_capital", hh)})`, // MHS2612-MS-41
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }
@@ -631,6 +631,7 @@ export function determineSurchargeExclusion(
     //   종전에는 7호·2호를 주택 수에서 빼 1주택으로 만들었고, 사원용 등 나머지 2호 주택은 이 호가
     //   없어 +20%p 중과였다(D16).
     //   §167의3④(②로 준용) — 의무기간만 모자란 임대주택등도 여기서는 장기임대주택등으로 본다(F-10).
+    // MHS2612-MS-41 P-06-V3 — 이 경로는 양도 주택이 주택 수에서 빠진 1+1에서도 닿는다. §167의11에는 10호 대응 호가 없어 종전 인용·문구를 그대로 둔다(이번 범위 밖 · 결론 축은 사용자 결정 대기).
     const otherIsExcludable = otherEffectiveHouses.find((h) => isExcludableForGeneralHouse(h, input.transferDate));
     if (otherEffectiveHouses.length === 1 && otherIsExcludable) {
       exclusionReasons.push({
@@ -659,7 +660,7 @@ export function determineSurchargeExclusion(
         type: "low_price_two_house",
         detail:
           `양도 당시 기준시가 ${sellingTransferPrice.toLocaleString()}원(1억 이하) — ` +
-          `${twoRegimeLabel(hh)} (${twoRegimeBasis("small_house", hh)})`,
+          `${twoRegimeLabel(hh)} (${twoRegimeBasis("small_house", hh)})`, // MHS2612-MS-41
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }

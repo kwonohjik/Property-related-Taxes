@@ -151,7 +151,8 @@ export const DUTY_PERIOD_PENDING_WARNING =
 /**
  * MHS2612-MS-41 — 주택과 조합원입주권·분양권 합 3 이상 세대의 의무기간 충족 전 경고. 영 §167의4④이 §167의3②~⑧·⑩을 준용해 ④가 적용된다.
  * 괄호의 근거만 다르고 나머지 문구는 `DUTY_PERIOD_PENDING_WARNING`과 같다.
- * (2주택 10호 경로 `only_general_two_house`의 같은 경고는 권리 세대에 닿지 않는다 — 권리 세대는 P-06-V3 전제와 같다.)
+ * (P-06-V3 실측: 양도 주택이 주택 수에서 빠진 1+1(공동상속 소수지분 등)에서는 2주택 10호 경로 `only_general_two_house`의 같은 경고가 닿는다.
+ *  그 경로는 `DUTY_PERIOD_PENDING_WARNING`(§167의4④ 준용 없음) 그대로이고 이번 범위 밖이다 — 결론 축은 사용자 결정 대기.)
  */
 export const DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT = DUTY_PERIOD_PENDING_WARNING.replace(
   `(${MULTI_HOUSE.DUTY_PERIOD_PENDING_BASIS})`,
@@ -160,7 +161,7 @@ export const DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT = DUTY_PERIOD_PENDING_WARNI
 
 /**
  * 「유일한 일반주택」 배제 문장 — 다른 주택이 모두 ①~⑨(또는 ④ 의제)라 양도 주택만 남는 경우.
- * 권리 세대(MS-41 D-9)는 §167의4③4호가 ③1호·2호 주택을 제외하고 1개의 주택만 소유하는 경우를 정하므로 그 조문 이름으로 적는다.
+ * 권리 세대(MHS2612-MS-41 D-9)는 §167의4③4호가 ③1호·2호 주택을 제외하고 1개의 주택만 소유하는 경우를 정하므로 그 조문 이름으로 적는다.
  */
 export function soleGeneralDetail(otherHouseCount: number, countedRightCount: number): string {
   const basis = soleGeneralHouseBasis({ countedRightCount, effectiveHouseCount: 3 });

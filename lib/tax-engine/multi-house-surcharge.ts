@@ -419,7 +419,7 @@ function computeMultiHouseSurcharge(
       const exclusionReasons: ExclusionReason[] = [
         {
           type: "only_one_remaining",
-          detail: soleGeneralDetail(otherEffectiveHouses.length, countedRightCount),
+          detail: soleGeneralDetail(otherEffectiveHouses.length, countedRightCount), // MHS2612-MS-41 D-9
         },
       ];
       return {
@@ -507,7 +507,7 @@ function computeMultiHouseSurcharge(
     isLowPriceSmallHouseUndecidable(input.houses.find((h) => h.id === input.sellingHouseId))
   ) {
     warnings.push(
-      `양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(${twoRegimeBasis("small_house", { countedRightCount, effectiveHouseCount })}) 해당 여부를 판정하지 못했습니다`,
+      `양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(${twoRegimeBasis("small_house", { countedRightCount, effectiveHouseCount })}) 해당 여부를 판정하지 못했습니다`, // MHS2612-MS-41
     );
   }
 
@@ -529,9 +529,11 @@ function computeMultiHouseSurcharge(
   if (!isExcluded && effectiveHouseCount === 2) {
     const undecidable = input.houses.filter(isUnavoidableReasonUndecidable);
     if (undecidable.length > 0) {
+      // MHS2612-MS-41 — 양도 주택이 판정 불가일 때만 세대 구성으로 호를 고른다. 다른 주택이면 배제 경로(`basisFor`)처럼 종전 인용을 유지한다(P-06-V3).
+      const sellingUndecidable = undecidable.some((h) => h.id === input.sellingHouseId);
       warnings.push(
         `부득이한 사유로 취득한 주택의 **취득 당시 기준시가**가 입력되지 않아 3억원 이하 중과배제` +
-          `(${twoRegimeBasis("unavoidable", { countedRightCount, effectiveHouseCount })}) 해당 여부를 판정하지 못했습니다`,
+          `(${twoRegimeBasis("unavoidable", { countedRightCount: sellingUndecidable ? countedRightCount : 0, effectiveHouseCount })}) 해당 여부를 판정하지 못했습니다`,
       );
     }
   }
