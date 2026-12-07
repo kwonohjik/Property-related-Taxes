@@ -11,7 +11,9 @@
  *    중과 대상 ∧ 한시 유예 아님 ∧ (위기 취득 배제됨 ∨ 관리처분계획 인가일 ≤ 2012-12-31 — 준공일은 인가일 뒤이므로 인가일이 창 뒤면 준공일도 창 안일 수 없다).
  * 판정 결론은 바꾸지 않는다. 명부 없는 fallback은 반사실을 낼 판정 결과가 없어 싣지 않는다(남은 한계 P-03-V29).
  */
-import { CRISIS_HOUSE_CONTRIBUTED_NOTICE, CRISIS_HOUSE_CONTRIBUTED_NO_COMPLETION_NOTICE, REDEV_SURCHARGE_NOTICES } from "./multi-house-surcharge-holding-start";
+import { CRISIS_HOUSE_CONTRIBUTED_NOTICE } from "./multi-house-surcharge-holding-start";
+import { CRISIS_HOUSE_CONTRIBUTED_NO_COMPLETION_NOTICE } from "./multi-house-surcharge-holding-start";
+import { REDEV_SURCHARGE_NOTICES } from "./multi-house-surcharge-holding-start";
 import { CRISIS_ACQ_EXCLUSION_WINDOW } from "./legal-codes";
 import type { MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
 import type { TransferTaxInput } from "./types/transfer.types";

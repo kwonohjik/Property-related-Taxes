@@ -21,7 +21,7 @@ import { collateralForcesStdAcquisition } from "./transfer-tax-schema-collateral
 import { bgActualAcquisitionMissing } from "./transfer-tax-schema-collateral-win";
 import { refineCarryoverTaxation } from "./transfer-tax-schema-companion-refines";
 import { refineRedevOriginalMemberOrder } from "./transfer-tax-schema-redev-order-refine";
-import { redevCompletionRequiredMessage } from "./transfer-tax-schema-redev-order-refine";
+import { redevCompletionRequiredMessage } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { carryoverDebtPiecesUnsupportedReason } from "@/lib/tax-engine/carryover-debt-pieces-scope";
 import {
   refineMixedUsePresence,

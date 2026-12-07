@@ -35,11 +35,22 @@ function redevCrisis(evaluation: Pick<MultiHouseSurchargeResult, "crisisAcquisit
   return c && (c.kind === "redev_successor_completion" || c.kind === "redev_land_completion") ? c : undefined;
 }
 
-/** 줄을 그리는가 — 호출부 `hasAny`가 같은 술어를 쓴다. 기산일 줄은 모든 kind, 위기 취득 줄은 재개발 kind만. */
+/**
+ * 위기 취득 판정일 줄을 그리는가 — 배제됐으면(applied) 늘, 「적용하지 않았습니다」(not-applied)는 중과 대상이었는데 행 취득일이 창 안인 결과에서만(MHS2612-MS-20 · 보완).
+ * 1주택·비조정·한시 유예처럼 배제할 중과가 없는 결과는 이 특례가 판정 대상이 아니라 말하지 않는다. 엔진이 낸 `surchargeType`·`isSurchargeSuspended`를 읽을 뿐이다.
+ */
+type CrisisLineInput = Partial<Pick<MultiHouseSurchargeResult, "crisisAcquisition" | "surchargeType" | "isSurchargeSuspended">>;
+function crisisLineShown(evaluation: CrisisLineInput | undefined): boolean {
+  const c = redevCrisis(evaluation);
+  if (!c || !evaluation) return false;
+  return c.excluded || (c.rowAcquisitionInWindow && evaluation.surchargeType !== "none" && !evaluation.isSurchargeSuspended);
+}
+
+/** 줄을 그리는가 — 호출부 `hasAny`가 같은 술어를 쓴다. 기산일 줄은 모든 kind, 위기 취득 줄은 재개발 kind이면서 그릴 문장이 있을 때만(빈 래퍼 방지). */
 export function holdingStartLineApplies(
-  evaluation: Pick<MultiHouseSurchargeResult, "holdingStart" | "crisisAcquisition"> | undefined,
+  evaluation: (Pick<MultiHouseSurchargeResult, "holdingStart"> & CrisisLineInput) | undefined,
 ): boolean {
-  return !!evaluation?.holdingStart || !!redevCrisis(evaluation);
+  return !!evaluation?.holdingStart || crisisLineShown(evaluation);
 }
 
 /**
@@ -79,7 +90,7 @@ export function SurchargeHoldingStartLine({
           )}
         </p>
       )}
-      {crisis && (crisis.excluded || crisis.rowAcquisitionInWindow) && (
+      {crisis && crisisLineShown(evaluation) && (
         <p
           className="text-xs text-muted-foreground"
           data-testid={crisis.excluded ? "surcharge-crisis-redev-applied" : "surcharge-crisis-redev-not-applied"}

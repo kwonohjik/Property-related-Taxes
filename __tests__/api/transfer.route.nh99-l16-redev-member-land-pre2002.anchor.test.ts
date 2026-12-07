@@ -172,7 +172,7 @@ describe("L14-2 — §99의3 승계조합원 × 승계일 (인가 2000-09-01 · 
   });
 });
 
-/* ── STEP 0.45 · 판정 메뉴 (프로덕션 폴백 세율 · 양도 2021-09-01) ───────────── */
+/* ── STEP 0.45 · 판정 메뉴 (프로덕션 폴백 세율 · 양도 2021-09-01) — MHS2612-MS-20: 준공 2014-06-01로 옮겨 위기 취득 창 밖(준공일 판정) ───────────── */
 describe("STEP 0.45 · 판정 메뉴 — 승계조합원 완공 APT(준공 2014-06-01 — 위기 취득 창 밖 · 잔여주택 계약 「예」) · 주택 1채 더 · 조정대상지역", () => {
   const TD = "2021-09-01";
   const fallback = () => vi.mocked(preloadTaxRates).mockImplementation(async () => loadFallbackTransferRates(new Date(TD)) as Awaited<ReturnType<typeof preloadTaxRates>>);

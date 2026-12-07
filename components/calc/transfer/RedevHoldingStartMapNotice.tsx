@@ -10,7 +10,8 @@
  * 줄을 고르는 술어는 기존 leaf 둘(`landContributedOriginalApt` · `householdBuildingCarryoverApplied`)뿐이다.
  */
 import { ToneCard } from "@/components/calc/shared/ToneCard";
-import { householdBuildingCarryoverApplied, landContributedOriginalApt } from "@/lib/calc/redev-field-scope";
+import { householdBuildingCarryoverApplied } from "@/lib/calc/redev-field-scope";
+import { landContributedOriginalApt } from "@/lib/calc/redev-field-scope";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 

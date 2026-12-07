@@ -27,7 +27,7 @@ import type {
 export type SingleResult = ReturnType<typeof calculateTransferTax>;
 
 /**
- * 단건 결과 → 자산별 breakdown으로 옮길 **평가·판정 상세 14종** (R1-a·R1-b).
+ * 단건 결과 → 자산별 breakdown으로 옮길 **평가·판정 상세 20종** (R1-a·R1-b).
  *
  * `pickReductionDetails()`(감면 24종)와 같은 목적·같은 유지 규칙이다.
  * 목록은 `TransferValuationDetailSource`(transfer-result.types.ts)와 **1:1로 맞춘다** —

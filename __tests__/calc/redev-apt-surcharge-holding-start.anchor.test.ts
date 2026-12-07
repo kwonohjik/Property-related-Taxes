@@ -8,7 +8,8 @@
  * 🔴 Pre-Do — 수정 전(HEAD 06ad69c4a) 같은 입력의 값을 먼저 쟀고(R20-3 0.6 유예 · R20-4 0.42 유예 장특 235,000,000 · R20-S1 0.45 위기 취득 배제 · R20-S2 0.75 등), 셀 주석에 「수정 전」으로 적었다.
  */
 import { describe, it, expect } from "vitest";
-import { redevSurchargeDates, redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+import { redevSurchargeDates } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+import { redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { classifyRateGroup } from "@/lib/tax-engine/transfer-tax-aggregate-helpers";
@@ -201,6 +202,14 @@ describe("MS-20 fallback(명부 없음) — 같은 날짜를 읽는다 (MHS2612-
     expect(rate).toBe(0.7); // P-03-g 뒤(O-38) — P-03-c 열 0.72
     expect(lthd).toBe(0);
     expect(r.warnings!.filter((x) => x.includes(W2))).toEqual([]);
+    expect(r.warnings!.filter((x) => x.includes("다른 보유 주택 목록이 입력되지 않아"))).toHaveLength(1); // fallback 확인 필요 1줄(MHS2612-MS-20)
+  });
+  it("[R20-9c] 토지 출자 · 토지 2013-03-01 · 준공 2024-06-01 · fallback — 중과 + 장특 0 · W2 0줄 · fallback 확인 필요 1줄(명부 셀 R20-4의 형제 대조)", () => {
+    const { r, rate, lthd } = run("land", { acq: "2013-03-01", completion: "2024-06-01", transfer: "2025-03-04", roster: false });
+    expect(rate).toBe(0.7);
+    expect(lthd).toBe(0);
+    expect(r.warnings!.filter((x) => x.includes(W2))).toEqual([]);
+    expect(r.warnings!.filter((x) => x.includes("다른 보유 주택 목록이 입력되지 않아"))).toHaveLength(1);
   });
   it("[R20-9d] R20-9b 사실 + #12 건물 2005-05-01 — 유예(건물 취득일 기산) · 고지 0줄(남은 한계 P-03-V29)", () => {
     const { r, rate, lthd } = run("land", { acq: "2010-03-01", completion: "2024-06-01", transfer: "2025-03-04", roster: false, bldg: "2005-05-01" });
@@ -391,5 +400,45 @@ describe("MS-20 O-38 — 토지 출자 단기세율 기산은 준공일 (MHS2612
     const rb = calculateTransferTax(b, rates);
     expect(rb.rateClause).toBe("104-1-3");
     expect(classifyRateGroup(b as never, rb)).toBe("short_term");
+  });
+});
+
+describe("MS-20 보완 셀 — 1년 9개월·1세대 아님·양도일 대조·승계 표지 (MHS2612-MS-20)", () => {
+  it("[R20-4d] 토지 출자 · 토지 2010-03-01 · 준공 2023-06-01(1년 9개월) — 중과 + 장특 0 + W2 1줄(수정 전 유예 · 장특 292,000,000)", () => {
+    const { m, rate, lthd, w } = run("land", { acq: "2010-03-01", completion: "2023-06-01", transfer: "2025-03-04" });
+    expect(m!.isSurchargeSuspended).toBe(false);
+    expect(rate).toBe(0.72); // 중과 72%가 단기 60%를 이긴다
+    expect(lthd).toBe(0);
+    expect(noteOf(w, W2)).toHaveLength(1);
+  });
+  it("[R20-7·7c] 토지 출자 · 1세대 아님 — 토지 2013-03-01(창 밖)·2010-03-01(창 안) 모두 중과 + 장특 0 + W2 1줄(1세대 짝과 같은 값)", () => {
+    for (const acq of ["2013-03-01", "2010-03-01"]) {
+      const { m, rate, lthd, w } = run("land", { acq, completion: "2024-06-01", transfer: "2025-03-04", hh: false });
+      expect(m!.isSurchargeSuspended, acq).toBe(false);
+      expect(rate, acq).toBe(0.7);
+      expect(lthd, acq).toBe(0);
+      expect(noteOf(w, W2), acq).toHaveLength(1);
+    }
+  });
+  it("[R20-L1b] 토지 2005-03-01 · 준공 2011-06-01 · 양도 2025-03-04 — 한시 유예 · 위기 취득 표지 true(세율은 유예라 0.42 · 장특 유지)", () => {
+    const { m, rate, lthd } = run("land", { acq: "2005-03-01", approval: "2008-06-01", completion: "2011-06-01", transfer: "2025-03-04" });
+    expect(m!.isSurchargeSuspended).toBe(true);
+    expect(m!.crisisAcquisition).toMatchObject({ date: "2011-06-01", excluded: true });
+    expect(rate).toBe(0.42);
+    expect(lthd).toBe(300_000_000);
+  });
+  it("[R20-L5·L6] 토지 2013-03-01 · 준공 2024-06-01 — 양도 18개월·30개월 모두 중과 0.72(중과가 단기 60%를 이긴다) · 장특 0", () => {
+    for (const transfer of ["2025-12-01", "2026-12-01"]) {
+      const { rate, lthd } = run("land", { acq: "2013-03-01", completion: "2024-06-01", transfer });
+      expect(rate, transfer).toBe(0.72);
+      expect(lthd, transfer).toBe(0);
+    }
+  });
+  it("[R20-S3] 승계 · 승계일 2011-03-01 · 준공 2024-06-01 · 양도 2025-03-04 — 유예 false · 위기 취득 표지 false · surchargeApplicable true(단기 70%가 이겨 세율 같음)", () => {
+    const { m, rate } = run("succ", { acq: "2011-03-01", completion: "2024-06-01", transfer: "2025-03-04" });
+    expect(m!.isSurchargeSuspended).toBe(false);
+    expect(m!.surchargeApplicable).toBe(true);
+    expect(m!.crisisAcquisition).toMatchObject({ kind: "redev_successor_completion", excluded: false, rowAcquisitionInWindow: true });
+    expect(rate).toBe(0.7);
   });
 });

@@ -100,6 +100,17 @@ export function redevCompletionDateRequiredForHolding(f: {
 }
 
 /**
+ * MHS2612-MS-20 (O-37·O-38) — 토지 출자 완공APT 준공일 필수 메시지의 **단일 소스**. ⑧(`validateRedevelopmentAsset`)·⑫(필수 refine·컴패니언)가 같은 함수를 부른다
+ * (문구가 갈라지지 않게 · ⑧은 앞에 라벨 접두만 붙인다). 1세대 여부는 필수 술어가 아니라 메시지 갈래에만 쓴다(1세대 아니면 「1세대1주택 비과세」를 말하지 않는다).
+ */
+export function redevCompletionRequiredMessage(isOneHousehold: boolean): string {
+  const scope = isOneHousehold
+    ? "1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일입니다"
+    : "다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일입니다";
+  return `토지만 출자한 완공APT는 준공일(사용승인서 교부일)이 필요합니다 — ${scope}(소득세법 시행령 §162①4호 · 서면-2022-부동산-1616).`;
+}
+
+/**
  * MHS2612-MS-20 — 재개발 완공APT의 12의2·구 12호 보유기간 기산일(Q-2 · O-39)과 위기 취득 특례 판정일(O-37).
  *
  *  · 보유 기산(영 §167의3①12의2·§167의10①12의2·구 12호 「법 제95조제4항에 따른 보유기간」) — 승계조합원·토지만 출자한 원조합원은 신축주택

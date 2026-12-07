@@ -13,6 +13,7 @@ import { z } from "zod";
 import { redevOriginalMemberAcquiredAfterApproval } from "@/lib/calc/redev-original-member-order";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+import { redevCompletionRequiredMessage } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 
 /**
  * 이월과세 자산의 취득일은 증여 등기접수일이다 — ⑧(`primaryAcquisitionDateOf`)·④(`carryoverAcquisitionDateFallback`)와 같은 값.
@@ -50,17 +51,6 @@ export function refineRedevOriginalMemberOrder(
     path: [...basePath, "redevelopment", "approvalDate"],
     message: `관리처분계획 인가일은 종전 부동산 취득일 이후일 수 없습니다 — 인가 뒤에 취득했으면 승계조합원(redevelopment.isSuccessorMember)으로 보내세요 (${REDEVELOPMENT.RIGHT_DEFINITION} · 사전-2019-법령해석재산-0649)`,
   });
-}
-
-/**
- * MHS2612-MS-20 (O-37·O-38) — 토지 출자 완공APT 준공일 필수 메시지. 1세대 여부는 필수 술어가 아니라 메시지 갈래에만 쓴다
- * (⑧ `validateRedevelopmentAsset`와 같은 문장 — 1세대 아니면 「1세대1주택 비과세」를 말하지 않는다).
- */
-export function redevCompletionRequiredMessage(isOneHousehold: boolean): string {
-  const scope = isOneHousehold
-    ? "1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일입니다"
-    : "다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일입니다";
-  return `토지만 출자한 완공APT는 준공일(사용승인서 교부일)이 필요합니다 — ${scope}(시행령 §162①4호).`;
 }
 
 /**

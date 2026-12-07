@@ -47,6 +47,17 @@ describe("준공일 FieldCard hint — #12 분기 (O-39)", () => {
     const { container } = render(<RedevelopmentBlock asset={apt()} onChange={() => {}} isOneHouseSingle={true} />);
     expect(text(container)).toContain("비과세 보유·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 판정을 이 날부터 셉니다. 장기보유특별공제는 이와 따로 기존건물분·청산금 납부분으로 나눠 셉니다.");
     expect(text(container)).not.toContain("판정을 받는 경우 필수");
+    expect(text(container)).not.toContain("토지 취득일부터입니다"); // 종전 문구 회귀 방지(사실 아님 — 영 §166⑤2호가목)
+  });
+  it("150자 가드 — MS-20 hint·description·title 문장은 한 요소 안에서 150자 이하(MHS2612-MS-20)", () => {
+    const keys = ["다주택 중과 한시 유예", "위기 취득"];
+    for (const o of [{}, HH, { redevIsSuccessorMember: "yes" as const, redevOriginalAssetType: "housing" as const }]) {
+      const { container, unmount } = render(<RedevelopmentBlock asset={apt(o)} onChange={() => {}} isOneHouseSingle={true} />);
+      const leaves = Array.from(container.querySelectorAll("*")).filter((el) => el.children.length === 0 && keys.some((k) => (el.textContent ?? "").includes(k)));
+      expect(leaves.length).toBeGreaterThan(0);
+      for (const el of leaves) expect((el.textContent ?? "").length, el.textContent ?? "").toBeLessThanOrEqual(150);
+      unmount();
+    }
   });
   it("#12 적용 — 비과세 보유·다주택 중과 한시 유예 보유는 세대원 건물 취득일부터", () => {
     const { container } = render(<RedevelopmentBlock asset={apt(HH)} onChange={() => {}} isOneHouseSingle={true} />);
@@ -128,6 +139,22 @@ describe("SurchargeHoldingStartLine — 재개발 kind (MHS2612-MS-20)", () => {
     expect(container.innerHTML).toBe("");
     expect(holdingStartLineApplies(ev({ crisisAcquisition: crisis({ kind: "original_member_house" }) }))).toBe(false);
     expect(holdingStartLineApplies(ev({ crisisAcquisition: crisis({}) }))).toBe(true);
+  });
+  it("MHS2612-MS-20 보완 — not-applied 줄은 중과 대상(none 아님 · 유예 아님)일 때만 · 그릴 줄이 없으면 래퍼도 없다", () => {
+    const crisis = { kind: "redev_land_completion", date: "2024-06-01", rowAcquisitionDate: "2010-03-01", rowAcquisitionInWindow: true, excluded: false };
+    const none = ev({ crisisAcquisition: crisis, surchargeType: "none", isSurchargeSuspended: false });
+    const suspended = ev({ crisisAcquisition: crisis, surchargeType: "multi_house_3plus", isSurchargeSuspended: true });
+    const target = ev({ crisisAcquisition: crisis, surchargeType: "multi_house_3plus", isSurchargeSuspended: false });
+    const outsideWindow = ev({ crisisAcquisition: { ...crisis, rowAcquisitionInWindow: false }, surchargeType: "multi_house_3plus", isSurchargeSuspended: false });
+    for (const e of [none, suspended, outsideWindow]) {
+      expect(holdingStartLineApplies(e)).toBe(false);
+      const { container, unmount } = render(<SurchargeHoldingStartLine evaluation={e} />);
+      expect(container.innerHTML).toBe("");
+      unmount();
+    }
+    expect(holdingStartLineApplies(target)).toBe(true);
+    render(<SurchargeHoldingStartLine evaluation={target} />);
+    expect(screen.getByTestId("surcharge-crisis-redev-not-applied")).toBeTruthy();
   });
 });
 

@@ -209,6 +209,7 @@ describe("MS-16 양도 주택 원조합원 블록 (P-03-b · MHS2612-MS-16)", ()
     const d = await judge(f);
     expect(d.headline!.result.isSurchargeSuspended).toBe(true);
     expect(d.headline!.result.holdingStart).toMatchObject({ kind: "original_member_house", provision: "12의2" });
+    expect(d.headline!.result.warnings.filter((w) => w.includes("확인이 필요합니다"))).toEqual([]); // MHS2612-MS-20 — W3 0줄(반사실도 유예)
   });
 
   it("[M16-6b] 대조 — 갈래를 「일반 취득」으로 두면(날짜 없음) 완공일부터 세어 중과", async () => {
