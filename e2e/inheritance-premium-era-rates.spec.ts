@@ -95,6 +95,9 @@ test.describe("§63③ 최대주주 할증 평가기준일별 가산율 (상장�
     await expect(page.getByTestId("ls-besshi-result-section")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByTestId("ls-besshi-p1-⑩")).toContainText("10,142");
     await expect(page.getByTestId("ls-besshi-p1-premium-rate")).toContainText("20%");
+    // 「이하」 입력도 결과 재산평가 고지에 남는다(종전엔 「초과」·「미입력」만 고지 — 2026-12-07)
+    await page.getByRole("button", { name: /재산 평가 내역 \(1건\)/ }).click();
+    await expect(page.getByText(/100분의 50 이하를 보유\(입력\)해 100분의 20을 가산/).first()).toBeVisible({ timeout: 15_000 });
   });
 
   test("미선택 → 1단계(재산) 「다음」에서 막는다(요청 0건·결과 없음)", async ({ page }) => {
