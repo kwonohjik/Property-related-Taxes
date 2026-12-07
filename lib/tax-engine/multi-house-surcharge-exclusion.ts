@@ -78,7 +78,7 @@ import {
 const GRACE_PERIOD_A_DEADLINE = new Date(SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW.end);
 
 /** §167의10①9호 — 양도 당시 기준시가 상한(1억원). */
-const LOW_PRICE_SMALL_HOUSE_CAP = 100_000_000;
+export const LOW_PRICE_SMALL_HOUSE_CAP = 100_000_000;
 
 /** 9호를 판정할 수 없는 상태 — 양도 주택의 양도 당시 기준시가가 미입력(0)이다. */
 export function isLowPriceSmallHouseUndecidable(house: HouseInfo | undefined): boolean {
@@ -642,7 +642,8 @@ export function determineSurchargeExclusion(
     if (
       sellingTransferPrice > 0 &&
       sellingTransferPrice <= LOW_PRICE_SMALL_HOUSE_CAP &&
-      !sellingHouse.isRedevelopmentZone
+      !sellingHouse.isRedevelopmentZone &&
+      !sellingHouse.redevelopmentZoneUnknown // MHS2612-MS-05 「모름」 = 9호 불성립(경고는 `multi-house-surcharge.ts`)
     ) {
       exclusionReasons.push({
         type: "low_price_two_house",

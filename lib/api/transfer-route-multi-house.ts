@@ -152,6 +152,7 @@ export function mapHousesToEngine(houses: HouseInput[] | undefined, transferDate
     litigationAcquisitionDate: toOptionalDate(h.litigationAcquisitionDate),
     litigationPending: h.litigationPending,
     isRedevelopmentZone: h.isRedevelopmentZone,
+    redevelopmentZoneUnknown: h.redevelopmentZoneUnknown, // MHS2612-MS-05 9호 단서 「모름」
     isPopulationDeclineArea: h.isPopulationDeclineArea,
     populationAreaType: h.populationAreaType,
     // 조특법 §71의2① 인구감소지역주택(결정 #42) — 날짜는 Date 변환. 단건·다건·겸용이 이 매퍼를 공유한다.

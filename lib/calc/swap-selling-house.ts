@@ -14,6 +14,7 @@ import { deriveHouseRegionFromCode } from "./house-region";
 import { effectiveSellingTaxIncentiveRental } from "./tax-incentive-rental-scope";
 import { effectiveSellingUrbanLife, sellingUrbanLifeAsked } from "./tax-incentive-rental-scope";
 import { rentalUnitsToRosterRows } from "./rental-units-to-roster-rows";
+import { sellingHouseApartmentAskedHere } from "./selling-house-12ho-9ho";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import {
@@ -53,6 +54,11 @@ const SAME_NAME_EXCLUSION_KEYS = [
   "acquisitionOfficialPrice", "isLitigationHousing", "litigationAcquisitionDate", "litigationPending",
 ] as const satisfies readonly (keyof SellingExclusion & keyof HouseEntry)[];
 
+/** MHS2612-MS-05 12호 가·나목 4칸 — 양도 주택 칸과 행이 같은 이름·같은 뜻이다. 행 → 양도는 값이 하나라도 있으면 토글을 켜고, 양도 → 행은 토글이 켜졌을 때만 옮긴다. */
+const SMALL_NEW_HOUSE_KEYS = [
+  "acquisitionPrice", "exclusiveArea", "completionDate", "isUnsoldNewHouse",
+] as const satisfies readonly (keyof SellingExclusion & keyof HouseEntry)[];
+
 const ADDRESS_KEYS = [
   "addressRoad", "addressJibun", "buildingName", "addressDetail", "addressDong", "addressHo", "longitude", "latitude",
 ] as const satisfies readonly (keyof AssetForm & keyof HouseEntry)[];
@@ -78,10 +84,10 @@ export const ROW_FIELD_DISPOSITION = {
   acquisitionOrigin: RIGHT_ORIGIN,
   rightAcquisitionDate: RIGHT_ORIGIN,
   rightApprovalDate: RIGHT_ORIGIN,
-  acquisitionPrice: "취득가액·전용면적(미분양 판정용)",
-  exclusiveArea: "취득가액·전용면적(미분양 판정용)",
-  isUnsoldNewHouse: "신축·미분양 사실",
-  completionDate: "신축·미분양 사실",
+  acquisitionPrice: "carried", // MHS2612-MS-05
+  exclusiveArea: "carried", // MHS2612-MS-05
+  isUnsoldNewHouse: "carried", // MHS2612-MS-05
+  completionDate: "carried", // MHS2612-MS-05
   isSpouseOwned: "배우자 보유·합가 사실",
   spouseHeldAtTransfer: "배우자 보유·합가 사실",
   mergeOrigin: "배우자 보유·합가 사실",
@@ -174,7 +180,7 @@ export const ROW_FIELD_DISPOSITION = {
   dayCareOperationYears: "carried",
   dayCareEndDate: "carried",
   dayCareInUse: "carried",
-  isRedevelopmentZone: "재개발·재건축 구역 여부",
+  isRedevelopmentZone: "carried", // MHS2612-MS-05 — 행 true ↔ 양도 「예」. 행 false는 「안 건드림」과 같아 비운다(⑧이 다시 묻는다)
   isPopulationDeclineArea: POP_DECLINE,
   populationAreaType: POP_DECLINE,
   popDeclSoleAtAcquisition: POP_DECLINE,
@@ -259,10 +265,33 @@ function assetFromRow(row: HouseEntry, prev: AssetForm, base: AssetForm): AssetF
   };
 }
 
+/**
+ * MHS2612-MS-05 — 행의 12호 사실 → 양도 주택 12호 칸. 의미 있는 값이 하나라도 있으면 토글을 켜고 그 값을 옮긴다.
+ * 아파트 여부는 행 `true`일 때만 옮긴다(행 `false`는 팩토리 기본값이라 「아파트 아님」이라는 답이 아니다 — 옮기면 손대지 않은 아파트 행에 12호 가목이 조용히 성립한다).
+ * 행의 도시형 생활주택 「예」는 12호 칸의 「그 밖」이다. 행이 2호·3호 임대 선언이면 아파트 여부는 그 칸으로 옮겨져 12호 칸은 읽기 전용이다.
+ */
+function smallNewHouseFactsFromRow(row: HouseEntry): Partial<SellingExclusion> {
+  const facts = Object.fromEntries(SMALL_NEW_HOUSE_KEYS.flatMap((k) => (meaningful(row[k]) ? [[k, row[k]]] : [])));
+  if (Object.keys(facts).length === 0) return {};
+  const rentalShares = row.isLongTermRental || row.isTaxIncentiveRental;
+  return {
+    smallNewHouseDeclared: true,
+    ...facts,
+    ...(row.isApartment === true && !rentalShares ? { isApartment: row.isUrbanLifeHousingApartment !== true } : {}),
+  };
+}
+
+/** 이 행의 아파트 여부가 12호 칸으로 옮겨지는가 — 그러면 「아파트 여부」 고지를 내지 않는다 */
+function apartmentCarriedToSmallNewHouse(row: HouseEntry): boolean {
+  return smallNewHouseFactsFromRow(row).isApartment !== undefined;
+}
+
 /** 명부 행 → 양도 주택 배제 사실 */
 function exclusionFromRow(row: HouseEntry): SellingExclusion {
   return {
     ...pick(row, SAME_NAME_EXCLUSION_KEYS),
+    ...(row.isRedevelopmentZone === true ? { redevelopmentZoneAnswer: "yes" as const } : {}),
+    ...smallNewHouseFactsFromRow(row),
     ...(row.oneHouseCulturalHeritage ? { isCulturalHeritage: true } : {}),
     ...(row.isLongTermRental ? { longTermRental: pick(row, RENTAL_KEYS) } : {}),
     ...(row.isTaxIncentiveRental ? { taxIncentiveRental: pick(row, TAX_INCENTIVE_KEYS) } : {}),
@@ -294,6 +323,10 @@ function rowFromSelling(asset: AssetForm, se: SellingExclusion | undefined, id: 
         }
       : {}),
     ...pick(se, SAME_NAME_EXCLUSION_KEYS),
+    // MHS2612-MS-05 — 9호 단서 3상태(「모름」은 행 칩에 자리가 없어 비우고 고지) · 12호 가·나목 4칸(토글이 켜졌을 때만) · 아파트 여부(12호 칸이 직접 답했을 때만)
+    ...(se?.redevelopmentZoneAnswer === "yes" ? { isRedevelopmentZone: true } : se?.redevelopmentZoneAnswer === "no" ? { isRedevelopmentZone: false } : {}),
+    ...(se?.smallNewHouseDeclared ? pick(se, SMALL_NEW_HOUSE_KEYS) : {}),
+    ...(se?.smallNewHouseDeclared && sellingHouseApartmentAskedHere(se) && se.isApartment !== undefined ? { isApartment: se.isApartment } : {}),
     ...(se?.isCulturalHeritage ? { oneHouseCulturalHeritage: true } : {}),
     ...(ltr ? pick(ltr, RENTAL_KEYS) : {}),
     ...(tir ? pick(tir, TAX_INCENTIVE_KEYS) : {}),
@@ -339,7 +372,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   for (const [key, disposition] of Object.entries(ROW_FIELD_DISPOSITION) as [keyof HouseEntry, Disposition][]) {
     if (disposition === "carried" || !meaningful(row[key])) continue;
     if (key === "region" && row.regionCode) continue; // 소재지 코드에서 다시 파생된다
-    if (key === "isApartment" && (row.isLongTermRental || row.isTaxIncentiveRental)) continue; // 임대 사실로 옮겨진다
+    if (key === "isApartment" && (row.isLongTermRental || row.isTaxIncentiveRental || apartmentCarriedToSmallNewHouse(row))) continue; // 임대 사실·12호 칸으로 옮겨진다
     // 「일반 취득」은 권리·재건축 사실이 아니다 — 양도 주택에는 이 질문이 없고 잃는 사실도 없다
     if (key === "acquisitionOrigin" && row.acquisitionOrigin === "general") continue;
     cleared.add(disposition);
@@ -347,6 +380,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   // ② 옛 양도 주택의 배제 사실 중 행에 칸이 없는 것
   if (se?.isTaxSpecialExemption) cleared.add("조세특례제한법 감면 중과 배제 선언");
   if (se?.saleDepositReceived || se?.saleContractDate) cleared.add("공고 전 매매계약(11호)");
+  if (se?.redevelopmentZoneAnswer === "unknown") cleared.add("정비구역·사업시행구역 소재 「모름」 답(보유 주택 칩에는 「모름」이 없습니다)"); // MHS2612-MS-05
   // ③ 옛 양도 주택 자산에서 행으로 옮기지 못한 칸
   // 🔴 `rentalHousingException`은 아래 처분 표(`ROW_FIELD_DISPOSITION`·`SELLING_EXCLUSION_DISPOSITION`) 밖의 자산 칸이다 — 컴파일 가드가 잡지 않는다.
   //    임대 호는 `cardRentalUnitsToMove`가 명부 행으로 옮기고(MHS2612-MS-12), 나머지 카드 사실은 아래 ③이 「그 밖의 입력」으로 고지한다.
@@ -373,6 +407,16 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   const movedRentalRows = rentalUnitsToRosterRows(cardRentalUnitsToMove(form, prevAsset), { asset: prevAsset, transferDate: form.transferDate });
   // store `updateFormData`는 얕은 병합이다 — 새 폼에 키가 없으면 옛 값(예: `gracePeriod`)이 남으므로 옛 키를 전부 명시한다.
   const unset = Object.fromEntries(Object.keys(form).map((k) => [k, undefined]));
+  const notices: string[] = [];
+  if (movedRentalRows.length > 0) {
+    notices.push(
+      `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 카드의 임대주택 ${movedRentalRows.length}호를 보유 주택 목록의 「장기임대 등록주택」으로 옮겼습니다. 카드에 없던 취득일 등 빈 칸을 채워야 계산할 수 있습니다. 임대 유형(가~자목)과 임대 개시일은 카드 입력으로 채웠으니 확인하고, 비어 있는 호는 직접 채우세요 — 임대 유형이 비면 등록과 5년 임대만으로 판정해 카드와 결론이 달라질 수 있습니다.`,
+    );
+  }
+  // MHS2612-MS-05 — 행 칩(정비구역·사업시행구역 소재)에는 주거환경개선사업 사업시행자 양도 예외를 담을 자리가 없다. 「예」로 옮긴 뒤 그 예외를 알린다.
+  if (row.isRedevelopmentZone === true) {
+    notices.push("정비구역·사업시행구역 소재 「예」를 양도 주택 칸으로 옮겼습니다. 주거환경개선사업 구역 주택을 그 사업시행자에게 양도하는 경우라면 「아니오」로 바꾸세요.");
+  }
   return {
     form: {
       ...(unset as Partial<OneHouseJudgmentFormData>),
@@ -383,12 +427,6 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
       sellingHouseExclusion: Object.keys(nextExclusion).length > 0 ? nextExclusion : undefined,
     },
     cleared: [...cleared],
-    ...(movedRentalRows.length > 0
-      ? {
-          notices: [
-            `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 카드의 임대주택 ${movedRentalRows.length}호를 보유 주택 목록의 「장기임대 등록주택」으로 옮겼습니다. 카드에 없던 취득일 등 빈 칸을 채워야 계산할 수 있습니다. 임대 유형(가~자목)과 임대 개시일은 카드 입력으로 채웠으니 확인하고, 비어 있는 호는 직접 채우세요 — 임대 유형이 비면 등록과 5년 임대만으로 판정해 카드와 결론이 달라질 수 있습니다.`,
-          ],
-        }
-      : {}),
+    ...(notices.length > 0 ? { notices } : {}),
   };
 }

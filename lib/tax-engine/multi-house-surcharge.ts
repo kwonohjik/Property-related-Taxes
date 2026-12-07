@@ -137,6 +137,7 @@ import {
   determineSurchargeExclusion,
   resolveLowPriceLocalHouse,
   isLowPriceSmallHouseUndecidable,
+  LOW_PRICE_SMALL_HOUSE_CAP,
   isLowPriceLocalHouseUndecidable,
   isUnavoidableReasonUndecidable,
   isAptTransferDeadlinePending,
@@ -505,6 +506,19 @@ function computeMultiHouseSurcharge(
     warnings.push(
       `양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(${MULTI_HOUSE.TWO_HOUSE_SMALL_HOUSE}) 해당 여부를 판정하지 못했습니다`,
     );
+  }
+
+  // MHS2612-MS-05 — 양도 주택의 정비구역·사업시행구역 소재 여부를 「모름」으로 답했다. 9호 단서를 판정할 수 없어 배제를 적용하지 않고 알린다.
+  //   근거 조문은 보유 권리 수로 가른다(주택 + 권리 1개 세대는 §167의11①9호 단서, 그 밖의 2주택은 §167의10①9호 단서).
+  if (!isExcluded && effectiveHouseCount === 2) {
+    const sellingForZone = input.houses.find((h) => h.id === input.sellingHouseId);
+    const zonePrice = sellingForZone?.transferOfficialPrice ?? sellingForZone?.officialPrice ?? 0;
+    if (sellingForZone?.redevelopmentZoneUnknown && zonePrice > 0 && zonePrice <= LOW_PRICE_SMALL_HOUSE_CAP) {
+      const zoneBasis = `${countedRightCount > 0 ? MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_SMALL_HOUSE : MULTI_HOUSE.TWO_HOUSE_SMALL_HOUSE} 단서`;
+      warnings.push(
+        `양도 주택이 정비구역·사업시행구역에 소재하는지 확인되지 않아 1억원 이하 중과배제(${zoneBasis})를 적용하지 않았습니다 — 확인 필요`,
+      );
+    }
   }
 
   // 3호(부득이한 사유 취득)는 **취득 당시** 기준시가 3억 이하를 요건으로 한다 — 그 값이 없으면

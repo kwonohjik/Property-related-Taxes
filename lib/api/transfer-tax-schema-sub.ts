@@ -327,6 +327,8 @@ export const houseSchema = z.object({
   /** 「양도일 현재 소송 진행 중」 — 확정판결일과 택일(⑫ `refineHouseExclusionInputs`) */
   litigationPending: z.boolean().optional(),
   isRedevelopmentZone: z.boolean().optional(),
+  /** MHS2612-MS-05 양도 주택 9호 단서 「모름」 — `isRedevelopmentZone`과 함께 보내지 않는다(⑫ `refineHouseExclusionInputs` 모순 refine). 미전송 = 「정비구역 아님」(종전) */
+  redevelopmentZoneUnknown: z.boolean().optional(),
   isPopulationDeclineArea: z.boolean().optional(),
   populationAreaType: z.enum(["decline", "interest"]).optional(),
   // ── 조특법 §71의2① 인구감소지역주택 의제(결정 #42) — 명부에 없는 과거 사실 3종. 키가 없으면 「모름」(불성립 + 확인 필요) ──

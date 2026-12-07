@@ -238,7 +238,7 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate, popDeclineB
         tone="rose"
         checked={house.isRedevelopmentZone ?? false}
         onCheckedChange={(v) => onUpdate({ isRedevelopmentZone: v })}
-        title="정비구역(재개발·재건축) 지정"
+        title="정비구역·사업시행구역 소재"
       />
 
       {/* 인구감소지역 세컨드홈 */}

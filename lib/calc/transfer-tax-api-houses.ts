@@ -29,6 +29,8 @@ import { effectiveNewHouseAcquisitionDate, housesOwnedAtTransfer } from "./house
 import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { sellingOriginalMemberHouseDate } from "./selling-house-origin-scope";
+import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
+import { sellingSmallNewHousePayload } from "./selling-house-12ho-9ho";
 
 /**
  * ④⑬ 양도 주택의 §167의3①2호 장기임대 선언 → `houseSchema` 필드.
@@ -246,6 +248,10 @@ export function buildHousesPayload(
     ...buildSellingRentalPayload(sellingRentalDeclarationView(se)),
     // ④⑬ §167의3①3호 — 위 2호 spread 뒤(아파트 사실 덮어쓰기 순서 — 함수 주석)
     ...buildSellingTaxIncentiveRentalPayload(se),
+    // ④⑬ MHS2612-MS-05 — 9호 단서 3상태 · 12호 가·나목 4칸 + 아파트 여부(12호 칸이 답했을 때만). 12호 spread는 2호·3호 spread **뒤**에 둔다(앞선 `isApartment`를 덮지 않는 값만 싣는다).
+    //   술어는 ⑤·⑧과 같은 leaf다 — 사실 범위만 보고 주택 수·조정대상지역·창은 엔진이 건다. `primary`는 호출부가 넘긴 세대 기준 자산이다.
+    ...sellingRedevZonePayload(primary, se, transferDate),
+    ...sellingSmallNewHousePayload(primary, se, transferDate),
     isOfficetel: false,
     isUnsoldHousing: false,
     // P2 양도 주택 자체 배제 특례(2주택 이상)

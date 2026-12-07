@@ -407,6 +407,21 @@ export interface TransferFormData extends ForeignRealEstateFormSlice {
     employeeHousingInUse?: boolean;
     /** MHS2612-MS-23 무상 제공을 그만둔 날 — 「제공 중」과 택일 */
     employeeHousingEndDate?: string;
+    // ── MHS2612-MS-05 양도 주택 9호 단서·12호 가·나목 사실(`selling-house-12ho-9ho.ts`) — 부재(구 세션) = 미답 ──
+    /** 정비구역·사업시행구역 소재 여부(§167의10①9호 단서 · §167의11①9호 단서) — 예/아니오/모름. 「모름」은 9호 불성립 + 확인 필요 */
+    redevelopmentZoneAnswer?: "yes" | "no" | "unknown";
+    /** 소형 신축주택·준공 후 미분양주택(§167의3①12호 가·나목) 선언 — 켜면 아래 사실을 받는다. 클라이언트 전용(엔진은 사실만 읽는다) */
+    smallNewHouseDeclared?: boolean;
+    /** 12호 취득가액(원, 문자열) — 가목 6억(수도권 밖 3억) · 나목 6억·7억 한도 */
+    acquisitionPrice?: string;
+    /** 12호 전용면적(㎡, 문자열) — 가목 60㎡ · 나목 85㎡ */
+    exclusiveArea?: string;
+    /** 12호 준공일 — 가목 3호(2024.1.10.~2027.12.31.) */
+    completionDate?: string;
+    /** 준공 후 미분양주택(나목) */
+    isUnsoldNewHouse?: boolean;
+    /** 12호 가목 4) — 아파트(도시형 생활주택인 아파트 제외)인가. 2호·3호 선언이 없을 때만 이 칸이 묻는다(`sellingHouseApartmentFact`) */
+    isApartment?: boolean;
     /** 조세특례제한법 특례 적용 주택 */
     isTaxSpecialExemption?: boolean;
     /** 국가유산(문화재) 주택 */

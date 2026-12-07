@@ -41,7 +41,8 @@ export function isCapitalAreaHouse(house: Pick<HouseInfo, "isCapitalArea" | "reg
  * 「제167조의3제1항 각 호 외의 부분 및 같은 항 제12호의 개정규정은 이 영 시행 이후 주택을 양도하는
  * 경우부터 적용한다」. 그 전 시행본의 12호는 「삭제<2023.2.28>」이고 괄호도 「제1호」뿐이다(F-11).
  */
-const SMALL_NEW_HOUSE_TRANSFER_FROM = new Date("2024-02-29");
+export const SMALL_NEW_HOUSE_TRANSFER_FROM_YMD = "2024-02-29"; // 화면·④ 범위 술어(MHS2612-MS-05)와 같은 값
+const SMALL_NEW_HOUSE_TRANSFER_FROM = new Date(SMALL_NEW_HOUSE_TRANSFER_FROM_YMD);
 /** §167의3①12호 다·라목(인구감소지역·관심지역 세컨드홈) — 2026.2.27 시행본 신설 · 2026.1.1 이후 취득분 */
 const SECOND_HOME_TRANSFER_FROM = new Date("2026-02-27");
 export const SECOND_HOME_ACQ_FROM_YMD = "2026-01-01"; // 화면 노출 술어(MHS2612-MS-06)와 같은 값
@@ -71,7 +72,7 @@ export function isSmallNewHouseSpecial(house: HouseInfo, transferDate: Date): bo
     house.completionDate >= new Date("2024-01-10") &&
     house.completionDate <= new Date("2027-12-31") &&
     area <= 60 &&
-    !house.isApartment &&
+    !(house.isApartment && house.isUrbanLifeHousingApartment !== true) && // 가목 4) 괄호 — 도시형 생활주택인 아파트는 아파트에서 제외(MHS2612-MS-05)
     house.acquisitionPrice <= (isCapital ? 600_000_000 : 300_000_000)
   ) {
     return true;
@@ -107,8 +108,13 @@ export function isSmallNewHouseAreaMissing(house: HouseInfo, transferDate: Date)
  * MHS2612-MS-53 — 12호 가·나목 성립 행의 detail. 호출 전제: `isSmallNewHouseSpecial` === true(전용면적 있음 — P-11-d).
  * 면적 미입력 갈래는 두지 않는다(미입력은 특례 불성립 + 확인 필요 경고).
  */
-export function formatSmallNewHouseDetail(house: Pick<HouseInfo, "exclusiveArea" | "acquisitionPrice">): string {
-  return `소형 신축/미분양 특례 (전용 ${house.exclusiveArea}㎡, 취득가 ${(house.acquisitionPrice ?? 0).toLocaleString()})`;
+export function formatSmallNewHouseDetail(
+  house: Pick<HouseInfo, "exclusiveArea" | "acquisitionPrice" | "completionDate" | "isUnsoldNewHouse">,
+): string {
+  // MHS2612-MS-05 — 양도 주택 칸이 준공일·준공 후 미분양도 받으므로 근거 문구가 두 사실을 함께 보인다(없으면 생략).
+  const completion = house.completionDate ? `, 준공일 ${house.completionDate.toISOString().slice(0, 10)}` : "";
+  const unsold = house.isUnsoldNewHouse ? ", 준공 후 미분양" : "";
+  return `소형 신축/미분양 특례 (전용 ${house.exclusiveArea}㎡, 취득가 ${(house.acquisitionPrice ?? 0).toLocaleString()}${completion}${unsold})`;
 }
 
 /** MHS2612-P11D — 면적 미입력으로 12호 가·나목을 적용하지 않은 행의 확인 필요 경고 */

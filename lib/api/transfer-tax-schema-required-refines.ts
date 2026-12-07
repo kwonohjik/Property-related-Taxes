@@ -72,6 +72,8 @@ type HouseRow = {
   rentalPeriodYears?: number;
   rentalStartDate?: string;
   isUnavoidableOutsideCapital?: boolean;
+  isRedevelopmentZone?: boolean;
+  redevelopmentZoneUnknown?: boolean;
 };
 
 /**
@@ -97,6 +99,9 @@ export function refineHouseExclusionInputs(
     // `twoHouseExclusionStatusIssue`의 거울 + 택일 모순(빈 값 = 「모름」이 엔진에서 불성립으로 조용히 바뀌지 않게 막는다).
     const statusIssue = twoHouseExclusionStatusIssue(h) ?? twoHouseExclusionStatusConflict(h);
     if (statusIssue) issue(["houses", i, statusIssue.field], statusIssue.message);
+    // MHS2612-MS-05 9호 단서 3상태 — 「모름」과 「예·아니오」(`isRedevelopmentZone`)는 택일이다. 같이 오면 어느 쪽이 답인지 알 수 없다.
+    if (h.redevelopmentZoneUnknown === true && h.isRedevelopmentZone !== undefined)
+      issue(["houses", i, "redevelopmentZoneUnknown"], "정비구역·사업시행구역 소재 여부는 「예·아니오」와 「모름」 중 하나만 보낼 수 있습니다");
     if (h.isEmployeeHousing && !positive(h.freeProvisionYears))
       issue(["houses", i, "freeProvisionYears"], "사원용 주택은 무상 제공 기간(년)이 필요합니다");
     // MHS2612-MS-23 §167의3④ — 10년 미만 사원용 주택의 제공 상태(미입력 · 택일 모순 · 종료일 > 양도일). ⑧ `houseSpecialUseIssue`의 거울.

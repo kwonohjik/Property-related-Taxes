@@ -455,6 +455,12 @@ export interface HouseInfo {
    * 정비구역·사업시행구역 소재 주택은 제외된다.
    */
   isRedevelopmentZone?: boolean;
+  /**
+   * MHS2612-MS-05 — 정비구역·사업시행구역 소재 여부를 「모름」으로 답한 양도 주택(9호 단서 3상태의 세 번째).
+   * 이 값이 true이면 9호(양도 당시 기준시가 1억 이하) 중과배제를 적용하지 않고 확인 필요 경고를 단다(「모름 = 혜택 불성립」).
+   * `isRedevelopmentZone`과 함께 싣지 않는다(⑫ 모순 refine). 미전송(undefined)의 뜻은 종전 그대로 「정비구역 아님」이다.
+   */
+  redevelopmentZoneUnknown?: boolean;
   // ── 소송 취득 주택 ──
   /**
    * 소송으로 인하여 취득하거나 소송이 진행 중인 주택 여부.

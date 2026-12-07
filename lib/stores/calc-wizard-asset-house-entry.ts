@@ -389,7 +389,7 @@ export interface HouseEntry {
   dayCareEndDate?: string;
   /** 「양도일 현재 어린이집으로 사용 중」 */
   dayCareInUse?: boolean;
-  /** 정비구역(재개발·재건축) 지정 주택 — 기준시가 1억↓ 소형 배제에서 제외(정비구역은 산입) */
+  /** 정비구역·사업시행구역 소재 주택(재개발·재건축·주거환경개선 · 빈집·소규모주택정비) — 기준시가 1억↓ 소형 배제 단서로 제외(산입). MHS2612-MS-05 */
   isRedevelopmentZone?: boolean;
   /** 인구감소지역 소재 주택 — 소령 §167의3①12 다·라목 (세컨드홈 특례) */
   isPopulationDeclineArea?: boolean;
