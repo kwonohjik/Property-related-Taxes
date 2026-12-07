@@ -499,6 +499,16 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // §70⑧ 수납가액 재평가 신청 의무(2020.2.11. 신설) — 현행 본문 verbatim(KoreanLaw 2026-12-07 실독)
+    id: "INH_DECREE.PAYMENT_IN_KIND_APPLICATION",
+    citation: "상증령 §70",
+    keywords: [
+      "물납재산의 수납일을 지정하여야 한다",
+      "물납 재산 수납가액 재평가를 신청해야 한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // §75①3호 유가증권 하락 시 수납가액 — 현행 본문 verbatim(KoreanLaw 2026-12-07 실독).
     // 2020.2.10. 이전(100분의 50·부실 경영)·2002.12.31. 이전(3호 없음)은 부칙으로 가른다(엔진 payment-in-kind-acceptance.ts).
     id: "INH_DECREE.PAYMENT_IN_KIND_ACCEPTANCE",

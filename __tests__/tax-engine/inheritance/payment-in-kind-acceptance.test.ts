@@ -139,7 +139,7 @@ describe("3호 후단 — 다른 상속재산 합산", () => {
     expect(r.remainingTax).toBe(90_000_000);
   });
 
-  it("다른 재산을 더해도 모자라면 남은 미달분만 가산 + 확인 필요 안내", () => {
+  it("다른 재산을 더해도 모자라면 남은 미달분만 가산 + 근거 안내(확인 필요 아님)", () => {
     const r = calcSecuritiesAcceptance({
       ...TEXTBOOK,
       noticeUnitValue: 3_000,
@@ -149,7 +149,8 @@ describe("3호 후단 — 다른 상속재산 합산", () => {
     expect(r.acceptanceTotalValue).toBe(346_000_000);
     expect(r.sharesToPay).toBe(102_000);
     expect(r.remainingTax).toBe(50_000_000);
-    expect(r.warnings.some((w) => w.includes("확인 필요"))).toBe(true);
+    expect(r.warnings.some((w) => w.includes("확인 필요"))).toBe(false);
+    expect(r.warnings.some((w) => w.includes("합산하고도 모자란 금액만 가산"))).toBe(true);
   });
 });
 
@@ -160,6 +161,9 @@ describe("1주 미만", () => {
     expect(r.sharesToPay).toBe(6_666);
     expect(r.paidValue).toBe(99_990_000);
     expect(r.remainingTax).toBe(10_000);
+    // 올림 시 초과분은 포기·국가 증여 조건 — 근거 해석 안내(확인 필요 아님)
+    expect(r.warnings.some((w) => w.includes("재재산46014-151"))).toBe(true);
+    expect(r.warnings.some((w) => w.includes("확인이 필요"))).toBe(false);
   });
 });
 
