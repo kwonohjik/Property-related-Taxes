@@ -14,7 +14,6 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { HouseholdFactsSection } from "./step4-sections/HouseholdFactsSection";
-import { HouseCountExemptionInputs } from "./step4-sections/HouseCountExemptionInputs";
 import { CalcCountExclusionLegacyNotice } from "./step4-sections/CalcCountExclusionLegacyNotice";
 import { SurchargeJudgmentSection } from "./step4-sections/SurchargeJudgmentSection";
 import { TemporaryTwoHouseSection } from "./step4-sections/TemporaryTwoHouseSection";
@@ -55,8 +54,6 @@ import {
 } from "@/lib/calc/household-house-count";
 import { temporaryTwoHouseSectionVisible } from "@/lib/calc/temporary-two-house-section-scope";
 import { highValueThresholdForDisplay } from "@/lib/calc/high-value-threshold-display";
-import { countExclusionRowApplies, countExclusionRowsInScope } from "@/lib/calc/house-count-exclusion-rows";
-import { mergeContextOf } from "@/lib/calc/merge-house-origin";
 import { spouseHoldingQuestionApplies } from "@/lib/calc/spouse-holding-scope";
 
 /**
@@ -558,57 +555,14 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
           계속 검증해 지울 화면이 없는 dead-end가 됐다. ⑧의 skip은 D4-03에서 이미 걷어낸
           것이므로(무검증 통과 비대칭) 고칠 곳은 렌더 게이트다. */}
       <CalcCountExclusionLegacyNotice form={form} onChange={onChange} />
-      {surchargeSuspended && houseRosterRendered(form, householdKind) && (
-        <section className="rounded-xl border border-violet-200 bg-violet-50/30 p-4 dark:border-violet-900/50 dark:bg-violet-950/20">
-          <SectionHeader
-            title="④ 주택수 판정 (비과세)"
-            description="세대 보유 주택·분양권·상속주택·감면주택은 1세대1주택 비과세 판정의 주택수를 바꿉니다 — 중과 한시배제와 무관합니다"
-          />
-          <div className="space-y-3">
-            {/*
-              🔴 §155②③ — 한시배제 창에서 상속주택 선언 경로가 사라져 있었다.
-
-              「소득세법 시행령」 §155②·③은 「제154조제1항을 적용할 때 … 국내에 1개의 주택을
-              소유하고 있는 것으로 본다」로 **§89①3호 비과세** 판정을 바꾼다. §104⑦ 중과와는
-              층위가 다르다. 그런데 `houses[]`의 유일한 입력 위젯인 `HousesListSection`이
-              ④(중과 트랙) 게이트 안에 있어, 한시배제 창(2022-05-10~2026-05-09) 안의
-              양도에서는 `isInherited`를 켤 칸 자체가 없었다 → 유효 주택수가 2로 남아
-              12억 비과세를 통째로 잃었다(실측: 양도 10억·취득 5억·2014-01-01 취득·
-              2025-06-01 양도·상속주택 1채 → 선언 시 총부담 0 ↔ 미선언 시 141,966,000원).
-
-              같은 게이트가 `presaleRights`도 가둔다 — 「소득세법」 §89②(주택 + 권리 보유 세대의
-              주택 양도 → §89①3호 배제) 역시 비과세 축이다. ② 섹션은 `< 2`에서만 열므로
-              2채 이상 + 한시배제에서는 선언 경로가 없었다.
-
-              ④와 이 분기는 `surchargeSuspended`로 **배타**라 같은 배열을 두 컴포넌트가
-              각각 patch하는 last-write-wins 위험이 없다(D4-03과 동일 논거). 두 분기가 같은 JSX를
-              복제해 한쪽만 고쳐 갈라지는 것이 이 결함의 원인이었으므로 3종은
-              `HouseCountExemptionInputs` 한 곳에 모았다.
-
-              여기서 열지 않는 것은 **중과 전용** 둘뿐이다 —
-                · 양도일 기준 조정대상지역 (이 분기에 없음)
-                · 중과 경과조치 나·다목 (`hideGracePeriod`) — 창 안에서는
-                  `checkGracePeriodExemption`의 가목 우선 게이트가 내용과 무관하게
-                  `suspended: true`를 내므로 **증명 가능한 no-op**이다.
-                  ⑧ validate도 같은 조건으로 건너뛴다(보이지 않는 필드 차단 방지).
-            */}
-            <HouseCountExemptionInputs
-              form={householdView}
-              onChange={householdOnChange}
-              hideGracePeriod
-              countExclusionEnabled={countExclusionRowsInScope(householdKind)}
-              countExclusionApplies={(h) => countExclusionRowApplies(householdKind, h)}
-              // §155④⑤ 합가 전 소유 쪽 — 판정 메뉴와 같은 파생(합가일 없으면 undefined, PR-2).
-              mergeContext={mergeContextOf(form)}
-            />
-          </div>
-        </section>
-      )}
-
       {/* ④ 주택수·중과 판정 — 세대 주택 목록·감면주택 제외·양도일 조정대상지역 (중과 트랙).
           800줄 정책으로 `step4-sections/SurchargeJudgmentSection.tsx`로 분리(2026-09-02). */}
-      {!surchargeSuspended && houseCountInputsVisible(form, householdKind) && (
+      {/* MHS2612-MS-16·MS-24 — 한시배제 분기(「④ 주택수 판정 (비과세)」)도 같은 컴포넌트·같은 자리다.
+          원조합원 블록의 기존주택 취득일이 `surchargeSuspended`를 뒤집으므로(isSurchargeSuppressedForPrimary) 두 자리로 나누면
+          입력 중 섹션이 언마운트돼 월·일이 지워진다. 배타(같은 배열을 두 컴포넌트가 patch하는 위험 없음)는 그대로다. */}
+      {(surchargeSuspended ? houseRosterRendered(form, householdKind) : houseCountInputsVisible(form, householdKind)) && (
         <SurchargeJudgmentSection
+          suspended={surchargeSuspended}
           form={form}
           onChange={onChange}
           primaryKind={primaryKind}

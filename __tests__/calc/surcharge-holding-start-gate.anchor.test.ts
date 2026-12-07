@@ -15,6 +15,7 @@ import {
 import { sellingOriginalMemberHouseDate, sellingHouseOriginIssue } from "@/lib/calc/selling-house-origin-scope";
 import { sellingInheritedDate, buildHousesPayload } from "@/lib/calc/transfer-tax-api-houses";
 import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
+import { marriageWindowQuestionApplies, spouseHoldingQuestionApplies } from "@/lib/calc/spouse-holding-scope";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
@@ -112,6 +113,46 @@ describe("⑧ 메시지 — 헐기 전 날짜가 취득일보다 늦다", () => 
   });
   it("V-2 완공일을 취득일 칸에 넣은 블록 모델(기존주택 ≤ 취득일)은 막지 않는다 — O-7 기본안", () => {
     expect(sellingHouseOriginIssue(member(), 2)).toBeNull();
+  });
+});
+
+// §5.4 화면 게이트 parity 격자 — 행(일반·원조합원·자가 재건축·상속·이월과세 증여) × 열(leaf 기산일 · 한시배제 · 경과조치 칸 · 혼인 창 · 배우자 보유 질문).
+// 엔진 열(isSurchargeSuspended)은 route 셀 M16-6·M24-6(`__tests__/api/`)이 같은 시료로 대조한다. 재개발 행은 P-03-c 몫.
+describe("화면 게이트 parity 격자 (§5.4)", () => {
+  const rows = [
+    { id: "B", acquisitionDate: "2005-01-01" },
+    { id: "C", acquisitionDate: "2006-01-01" },
+  ] as unknown as HouseEntry[];
+  const formOf = (a: AssetForm) =>
+    ({
+      transferDate: "2025-03-04",
+      isOneHousehold: true,
+      householdHousingCount: "3",
+      houses: rows,
+      presaleRights: [],
+      marriageDate: "2024-06-01",
+      isRegulatedArea: true,
+      assets: [a],
+    }) as never;
+  const carryover = asset({ acquisitionCause: "carryover_gift", acquisitionDate: "2000-01-01", carryover: { giftRegistryDate: "2024-01-15" } } as unknown as Partial<AssetForm>);
+
+  it.each([
+    // [행, 자산, leaf 기산일, 한시배제, 경과조치 칸, 혼인 창 질문]
+    ["일반 취득", asset(), "2024-01-15", false, true, true],
+    ["원조합원 블록", member(), "2010-05-01", true, false, false],
+    ["자가 재건축(괄호 밖)", member({ sellingHouseRebuildKind: "self_rebuild" }), "2024-01-15", false, true, true],
+    ["상속(숨은 개시일)", inherited(), "2024-01-15", false, true, true],
+  ] as const)("P-%s — leaf·한시배제·경과조치 칸·혼인 창이 한 기산일로 갈린다", (_n, a, leaf, suspended, grace, marriage) => {
+    const f = formOf(a);
+    expect(surchargeHoldingStartOfPrimary(a, 2)).toBe(leaf);
+    expect(isSurchargeSuppressedForPrimary("2025-03-04", a, 2)).toBe(suspended);
+    expect(gracePeriodInScope(f)).toBe(grace);
+    expect(marriageWindowQuestionApplies(f)).toBe(marriage);
+    expect(spouseHoldingQuestionApplies(f)).toBe(marriage);
+  });
+  it("P-이월과세 증여 — 화면 leaf는 증여 등기일(수증자 취득일), 엔진은 증여자 취득일 — 갈림이 기대값(기존 결정 surcharge-oos-remaining F)", () => {
+    expect(surchargeHoldingStartOfPrimary(carryover, 2)).toBe("2024-01-15");
+    expect(isSurchargeSuppressedForPrimary("2025-03-04", carryover, 2)).toBe(false);
   });
 });
 

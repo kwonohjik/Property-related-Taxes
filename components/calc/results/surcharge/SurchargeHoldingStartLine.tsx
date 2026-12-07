@@ -30,11 +30,15 @@ export function holdingStartLineApplies(evaluation: Pick<MultiHouseSurchargeResu
   return !!evaluation?.holdingStart && GENERAL_KINDS.includes(evaluation.holdingStart.kind);
 }
 
-export function SurchargeHoldingStartLine({ evaluation }: { evaluation: MultiHouseSurchargeResult | undefined }) {
+/**
+ * `cardShown` — 같은 결과의 중과 카드(`MultiHouseSurchargeDetailCard`)가 이미 그려졌는가. 카드가 `warnings`를 전부 그리므로
+ * 확인 필요 문장은 카드가 없을 때만 여기서 그린다(MHS2612-MS-16·MS-24 — 같은 문장 두 번 방지).
+ */
+export function SurchargeHoldingStartLine({ evaluation, cardShown = false }: { evaluation: MultiHouseSurchargeResult | undefined; cardShown?: boolean }) {
   if (!evaluation || !evaluation.holdingStart || !holdingStartLineApplies(evaluation)) return null;
   const { kind, startDate, provision } = evaluation.holdingStart;
   const lead = provision === "12" ? "2020.6.30.까지 10년 보유 중과 배제의 보유기간 기산일" : "다주택 중과 한시 유예 보유기간 기산일";
-  const notices = (evaluation.warnings ?? []).filter((w) => HOLDING_START_NOTICES.includes(w));
+  const notices = cardShown ? [] : (evaluation.warnings ?? []).filter((w) => HOLDING_START_NOTICES.includes(w));
   return (
     <div className="space-y-1" data-testid="surcharge-holding-start-line">
       <p className="text-xs text-muted-foreground" data-testid="surcharge-holding-start-text">

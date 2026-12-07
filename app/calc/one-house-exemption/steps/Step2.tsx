@@ -198,7 +198,7 @@ export function Step2({ form, onChange, menu = "one_house" }: Props) {
       </ToneCard>
 
       {/*
-        T11 — 한시배제 창 안 양도(계산기 Step4와 같은 술어). 중과 경과조치 칸은 `gracePeriodInScope`가 스스로 닫는다.
+        T11 · MHS2612-MS-16·MS-24 — 한시배제 창 안 양도(계산기 Step4와 같은 술어). 중과 경과조치 칸은 `gracePeriodInScope`가 스스로 닫는다.
         나머지 중과 칸은 연다: 결과가 「이론상 중과 유형 + 유예 근거」를 함께 보여 주고, 그 유형을 이 칸들이 가른다.
       */}
       {menu === "surcharge" && isSurchargeSuppressedForPrimary(form.transferDate, form.assets?.[0], form.houses?.length) && (

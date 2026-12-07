@@ -31,6 +31,11 @@ describe("SurchargeHoldingStartLine", () => {
     expect(screen.getByTestId("surcharge-holding-start-text").textContent).toMatch(/\(상속개시일\) — .*162/);
     expect(screen.getAllByTestId("surcharge-holding-start-notice").map((n) => n.textContent)).toEqual([HOLDING_START_INHERITANCE_NOTICE]);
   });
+  it("H-3b 중과 카드가 이미 그려졌으면(cardShown) 확인 필요 문장은 줄이 다시 그리지 않는다 — 같은 문장 두 번 방지", () => {
+    render(<SurchargeHoldingStartLine cardShown evaluation={ev(hs({ kind: "inheritance", startDate: "2024-01-15" }), [HOLDING_START_INHERITANCE_NOTICE])} />);
+    expect(screen.getByTestId("surcharge-holding-start-text")).toBeTruthy();
+    expect(screen.queryAllByTestId("surcharge-holding-start-notice")).toHaveLength(0);
+  });
   it("H-4 echo가 없거나 재개발 kind(P-03-c 몫)면 그리지 않는다", () => {
     const { container, rerender } = render(<SurchargeHoldingStartLine evaluation={ev(undefined)} />);
     expect(container.innerHTML).toBe("");
