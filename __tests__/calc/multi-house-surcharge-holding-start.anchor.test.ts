@@ -337,6 +337,8 @@ describe("MS-02 이월과세 증여 주택 — 증여자 취득일 기산 반사
     merged.assets[0] = { ...merged.assets[0], carryover: { ...merged.assets[0].carryover, ...co } } as never;
     return merged;
   };
+  const NARRATIVE_SENTENCE = "이월과세가 적용되면 달라질 수 있습니다 — 보유기간을 증여자 취득일부터 센 결론은 「확인 필요」에 적었습니다."; // MHS2612-MS-02
+  const stepSentences = (d: MultiHouseSurchargeJudgmentResponse, id: string) => d.headline!.narrative.steps.find((st) => st.id === id)?.sentences ?? [];
   const warnOf = (d: MultiHouseSurchargeJudgmentResponse) => d.headline!.result.warnings.filter((c) => c.includes(CARRYOVER_CHECK));
 
   it("[M02-1] windowA 직계존속 · 증여 2025-06-01 · 증여자 취득 2000-06-01 · 양도 2026-03-01 → 중과 불변 + 한시 유예 확인 필요 1줄(§97의2② 정정 문구)", async () => {
@@ -352,6 +354,9 @@ describe("MS-02 이월과세 증여 주택 — 증여자 취득일 기산 반사
     expect(checksOf(d)[0]).toContain("이월과세를 적용한 결정세액과 적용하지 않은 결정세액의 비교");
     expect(checksOf(d)[0]).not.toContain("증여세 상당액을 더한");
     expect(JSON.stringify(d.headline!.narrative.steps)).toContain("이월과세가 적용되면 달라질 수 있습니다"); // 설명문 문장
+    // 문장은 결론이 갈린 단계(한시 유예)에만 붙고 배제 단계에는 없다 — 단계 선택 뮤턴트 가드
+    expect(stepSentences(d, "suspension")).toContain(NARRATIVE_SENTENCE);
+    expect(stepSentences(d, "exclusion")).not.toContain(NARRATIVE_SENTENCE);
   });
 
   it("[M02-2] 12호 — 배우자 · 증여 2019-01-01 · 증여자 취득 2005-01-01 · 양도 2020-03-01 → 중과 불변 + 12호 배제 확인 필요 1줄", async () => {
@@ -362,6 +367,9 @@ describe("MS-02 이월과세 증여 주택 — 증여자 취득일 기산 반사
     expect(d.headline!.result.exclusionReasons).toEqual([]);
     expect(checksOf(d)).toHaveLength(1);
     expect(checksOf(d)[0]).toContain("2020.6.30.까지 10년 보유 중과 배제");
+    // 12호는 유예 단계가 없고 문장은 배제 단계 끝에 붙는다
+    expect(d.headline!.narrative.steps.some((st) => st.id === "suspension")).toBe(false);
+    expect(stepSentences(d, "exclusion")).toContain(NARRATIVE_SENTENCE);
   });
 
   it("[M02-3] gift2yr — 증여 2023-06-01(증여일부터도 2년 이상) → 한시 유예 · 추가 없음", async () => {
@@ -403,6 +411,9 @@ describe("MS-02 이월과세 증여 주택 — 증여자 취득일 기산 반사
     const { status, result } = await runCalc(carryoverHandoff(f, { donorAcquisitionPrice: "100,000,000", giftDateValuation: "1,000,000,000", giftTaxAmount: "0" }));
     expect(status).toBe(200);
     expect(result.multiHouseSurchargeEvaluation.isSurchargeSuspended).toBe(true);
+    expect(result.carryoverTaxationDetail?.adoptedScenario).toBe("A"); // MHS2612-MS-02 — A 채택 짝
+    expect(result.determinedTax).toBe(374_610_000);
+    expect(result.appliedRate).toBe(0.42);
   });
 
   it("[M02-7] 같은 짝, B 채택(취득가 14억 · 평가 14.5억) — 계산기는 중과. 메뉴 headline 중과 + 확인 필요가 함께 있어도 모순 아님", async () => {
@@ -414,6 +425,8 @@ describe("MS-02 이월과세 증여 주택 — 증여자 취득일 기산 반사
     expect(status).toBe(200);
     expect(result.multiHouseSurchargeEvaluation.isSurchargeSuspended).toBeFalsy();
     expect(result.multiHouseSurchargeEvaluation.surchargeApplicable).toBe(true);
+    expect(result.carryoverTaxationDetail?.adoptedScenario).toBe("B"); // MHS2612-MS-02 — B 채택 짝
+    expect(result.determinedTax).toBe(33_250_000);
   });
 
   it("[M02-8] 기간 경과(적격 판정 음성) — 직계존속 · 증여 2014-01-01(5년 규칙) · 증여자 취득 2005-01-01 · 양도 2020-03-01 → 중과 · 추가 없음", async () => {

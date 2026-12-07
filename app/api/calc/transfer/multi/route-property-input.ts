@@ -212,7 +212,7 @@ export function toMultiEngineItem(
       giftPriorHouseholdResidenceMonths: p.giftPriorHouseholdResidenceMonths,
       giftDonorDeceased: p.giftDonorDeceased,
       giftRejoinedAfterDivorce: p.giftRejoinedAfterDivorce,
-      giftDonorRelation: p.giftDonorRelation,
+      giftDonorRelation: p.giftDonorRelation, // MHS2612-MS-02 — 중과 메뉴 이월과세 반사실(1주택 판정은 읽지 않음)
     }),
     /**
      * ⑭ 비주택 → 주택 용도변경 §95⑤·⑥ — 날짜만 Date 로, 절사 개월은 number 그대로.

@@ -136,7 +136,7 @@ export function buildTransferEngineInput(
       giftPriorHouseholdResidenceMonths: data.giftPriorHouseholdResidenceMonths,
       giftDonorDeceased: data.giftDonorDeceased,
       giftRejoinedAfterDivorce: data.giftRejoinedAfterDivorce,
-      giftDonorRelation: data.giftDonorRelation,
+      giftDonorRelation: data.giftDonorRelation, // MHS2612-MS-02 — 중과 메뉴 이월과세 반사실(1주택 판정은 읽지 않음)
     }),
     // ⑭ 이월과세 §97의2 — spread + 일자만 덮어쓰기(근거·주의는 `lib/api/carryover-engine-input.ts` 머리주석).
     carryoverTaxation: toEngineCarryoverTaxation(data.carryoverTaxation, "carryoverTaxation"),

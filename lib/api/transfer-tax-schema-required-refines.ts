@@ -13,6 +13,7 @@ import { redevGiftPriorResidenceBeforeGift } from "@/lib/tax-engine/one-house/re
 import { successorGiftHouseholdConsolidates } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { successorGiftHouseholdStartIssue } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { z } from "zod";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 import { successorAptMaxResidenceMonths } from "@/lib/tax-engine/redevelopment-lthd";
 import { toDate } from "./date-coerce";
 import { refineBgDonorBuilt } from "./transfer-tax-schema-donor-built";
@@ -317,7 +318,7 @@ export function refinePrimaryAcquisitionInputs(data: PrimaryLike, ctx: z.Refinem
   // MHS2612-MS-02 — 이혼 후 재결합은 배우자 증여의 사실이다. 관계가 **실려 있으면서** 배우자가 아니면 막는다(⑧ `giftHouseholdFactErrors`의 rejoined 규칙과
   //   같은 술어). 관계가 없는 옛 본문·직접 호출은 통과시킨다(통산하지 않는 보수 방향 — `giftRejoinedAfterDivorce` 주석).
   if (data.giftRejoinedAfterDivorce === true && data.giftDonorRelation !== undefined && data.giftDonorRelation !== "spouse") {
-    issue(["giftRejoinedAfterDivorce"], "이혼 후 재결합은 배우자에게서 증여받은 경우에만 보낼 수 있습니다 (소득세법 §88 6호)");
+    issue(["giftRejoinedAfterDivorce"], `이혼 후 재결합은 배우자에게서 증여받은 경우에만 보낼 수 있습니다 (${TRANSFER.ONE_HOUSEHOLD_STATUTE_88_6})`);
   }
   const ownValuation =
     !!data.generalBuildingValuation || !!data.redevelopment || !!data.mixedUse || !!data.commercialBuildingValuation;

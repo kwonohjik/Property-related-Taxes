@@ -30,7 +30,8 @@ import {
   type DecisionStage,
   type SurchargeRowJudgment,
 } from "@/lib/tax-engine/multi-house-surcharge-narrative";
-import type { SurchargeNarrative, SurchargeNarrativeFacts } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
+import type { SurchargeNarrative } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
+import type { SurchargeNarrativeFacts } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
 import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
 import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
 import { resolveSurchargeExclusionByReduction } from "@/lib/tax-engine/transfer-reductions/income-deduction-router";

@@ -16,7 +16,8 @@ import { readMarriageNewAcquisition, readSpouseHolding, spouseSideOriginOf } fro
 import { has3ho5ho, isSurchargedStage, S8_MESSAGE, without3ho5ho } from "./surcharge-non-resident";
 import { SURCHARGE_TRANSITION } from "./legal-codes";
 import { MULTI_HOUSE } from "./legal-codes";
-import { buildNarrativeSteps, SELLING_RIGHT_ROW_ID, type SurchargeNarrative, type SurchargeNarrativeFacts } from "./multi-house-surcharge-narrative-steps";
+import { buildNarrativeSteps, SELLING_RIGHT_ROW_ID, type SurchargeNarrative } from "./multi-house-surcharge-narrative-steps";
+import type { SurchargeNarrativeFacts } from "./multi-house-surcharge-narrative-steps";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { SurchargeExclusionByReduction } from "./transfer-reductions/income-deduction-router";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -359,7 +360,7 @@ export function buildSurchargeNarrative(
       ? runMultiHouseSurchargeStep({ ...workingInput, isOneHousehold: true }, parsedRates, [], facts.surchargeExclusionByReduction, generalHouseAcquisitionDate)
       : undefined;
   return buildNarrativeSteps(headline, stage, selling, workingInput.transferDate, rules, {
-    carryoverCounterfactualStage: facts.carryoverCounterfactualStage,
+    carryoverCounterfactualStage: facts.carryoverCounterfactualStage, // MHS2612-MS-02
     oneHouseholdCounterfactual: counterfactual?.surchargeType === "none" ? counterfactual : undefined,
   });
 }
