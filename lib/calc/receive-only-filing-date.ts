@@ -5,6 +5,7 @@
  * 기한 = 양도일이 속하는 달의 말일부터 2개월(「소득세법」 §105①1호 — 계획서 `receive-only-filing-deadline.plan.md`).
  */
 import { getFilingDeadline } from "./filing-deadline";
+import { extendedFilingDeadline } from "./filing-deadline";
 
 export const RECEIVE_ONLY_FILING_DATE_MESSAGE =
   "청산금 수령분 단독 신고의 양도일은 소유권이전 고시일 다음날입니다. 양도일을 그 날짜로 입력하세요.";
@@ -20,9 +21,11 @@ export function receiveOnlyFilingDateIssue(args: {
   const { transferDate, filingDate, isBurdenedGift, assets } = args;
   const first = assets[0]?.saleDate;
   if (first && assets.every((a) => a.receiveOnly) && first !== transferDate) return RECEIVE_ONLY_FILING_DATE_MESSAGE;
+  // 국세기본법 §5① 연장 후 기한끼리 비교한다 — 역상 기한과 비교하면 토요일 기한을 넘긴 월요일 신고(기한 내)를 막았다(IA-3).
   const deadlines = assets
     .map((a) => getFilingDeadline(a.receiveOnly && a.saleDate ? a.saleDate : transferDate, isBurdenedGift))
     .filter(Boolean)
+    .map(extendedFilingDeadline)
     .sort();
   const late = new Set(deadlines).size > 1 && filingDate > deadlines[0];
   return late ? RECEIVE_ONLY_FILING_DEADLINES_MESSAGE : null;
