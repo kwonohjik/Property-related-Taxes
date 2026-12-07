@@ -32,6 +32,7 @@ import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
 import { MULTI_HOUSE } from "./legal-codes";
 import { isCrisisAcqExempt } from "./legal-codes";
 import { surchargeTransitionClause } from "./legal-codes";
+import { lowPriceSelfBasis } from "./surcharge-exclusion-basis";
 import { twoRegimeBasis } from "./surcharge-exclusion-basis";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { REVERSE_DOUBLE_MERGE_NOTICE } from "./one-house/merge-deeming";
@@ -339,6 +340,16 @@ function computeMultiHouseSurcharge(
     };
   }
 
+  // 산입 권리 수 — `countEffectiveHouses`와 같은 술어(`isPresaleRightCounted`)에서 ⑨ 차감분(Step 1.5)을 뺀다.
+  const presaleStartDate = new Date(houseCountRules.presaleRightStartDate);
+  const countedRights = input.presaleRights.filter((r) => isPresaleRightCounted(r, presaleStartDate));
+  const countedRightCount = countedRights.length - excludedPresaleRights.length;
+  // MHS2612-MS-38 — 양도 주택 자체가 1호면 그 근거(세대 구성·양도일). Step 4(비조정)·Step 4.5가 같은 값을 싣는다(유효 수 ≥ 2 보장).
+  const selfLowPriceBasis =
+    sellingHouse && resolveLowPriceLocalHouse(sellingHouse, houseCountRules)
+      ? lowPriceSelfBasis({ countedRightCount, effectiveHouseCount }, format(input.transferDate, "yyyy-MM-dd"))
+      : undefined;
+
   // Step 4: 비조정지역 → 중과 없음
   if (!isRegulatedAtTransfer) {
     return {
@@ -352,28 +363,16 @@ function computeMultiHouseSurcharge(
       surchargeType: "none",
       isSurchargeSuspended: false,
       exclusionReasons: [],
+      ...(selfLowPriceBasis ? { lowPriceSelfBasis: selfLowPriceBasis } : {}),
       warnings,
     };
   }
-
-  // 산입 권리 수 — `countEffectiveHouses`와 같은 술어(`isPresaleRightCounted`)에서 ⑨ 차감분(Step 1.5)을 뺀다.
-  const presaleStartDate = new Date(houseCountRules.presaleRightStartDate);
-  const countedRights = input.presaleRights.filter((r) => isPresaleRightCounted(r, presaleStartDate));
-  const countedRightCount = countedRights.length - excludedPresaleRights.length;
 
   // Step 4.5: 양도 주택 **자체**가 1호(지방 기준시가 3억 이하)면 중과 배제.
   //   1호는 주택 수 불산입(①본문 괄호)이면서 「다음 각 호의 어느 하나에 해당하지 않는 주택」의 한 호다 —
   //   2주택 §167의10①1호, 주택+권리 §167의11①3호·§167의4③1호(각 ② 인용)도 같다. 종전에는 주택 수에서만
   //   빼서, 양도 주택을 뺀 나머지 주택 수로 그 주택을 중과했다(과다). 주택 수 산정과 같은 술어를 쓴다.
-  if (sellingHouse && resolveLowPriceLocalHouse(sellingHouse, houseCountRules)) {
-    const basis =
-      countedRightCount > 0
-        ? effectiveHouseCount >= 3
-          ? MULTI_HOUSE.LOW_PRICE_SELF_HOUSE_RIGHT_3PLUS_BASIS
-          : MULTI_HOUSE.LOW_PRICE_SELF_HOUSE_RIGHT_ONE_EACH_BASIS
-        : effectiveHouseCount >= 3
-          ? MULTI_HOUSE.LOW_PRICE_SELF_THREE_HOUSE_BASIS
-          : MULTI_HOUSE.LOW_PRICE_SELF_TWO_HOUSE_BASIS;
+  if (selfLowPriceBasis && sellingHouse) {
     const price = sellingHouse.transferOfficialPrice ?? sellingHouse.officialPrice;
     return {
       effectiveHouseCount,
@@ -388,9 +387,10 @@ function computeMultiHouseSurcharge(
       exclusionReasons: [
         {
           type: "low_price_local_house",
-          detail: `양도 주택이 지방 저가주택(양도 당시 기준시가 ${price.toLocaleString()}, 3억 이하) — 중과 배제 (${basis})`,
+          detail: `양도 주택이 지방 저가주택(양도 당시 기준시가 ${price.toLocaleString()}, 3억 이하) — 중과 배제 (${selfLowPriceBasis})`,
         },
       ],
+      lowPriceSelfBasis: selfLowPriceBasis,
       warnings,
     };
   }
@@ -578,7 +578,7 @@ function computeMultiHouseSurcharge(
   const surchargeType: "multi_house_2" | "multi_house_3plus" =
     effectiveHouseCount >= 3 ? "multi_house_3plus" : "multi_house_2";
 
-  // 부칙 §9270호 §14① — 2009.3.16~2012.12.31 취득 주택은 조정대상지역 다주택이어도 §104⑦ 세율 중과 배제(기본세율).
+  // 소득세법 부칙(2008.12.26.) 제14조① — 2009.3.16~2012.12.31 취득 주택은 조정대상지역 다주택이어도 §104⑦ 세율 중과 배제(기본세율). MHS2612-C37
   //   세율만 배제: surchargeType은 유지 → isSurchargeCase=true → §95② 장기보유특별공제 배제 판정 보존
   //   (서울행정법원 2024구단72950 국승). isSurchargeSuspended(한시 유예)도 미변경.
   //   근거: 기재부 재산세제과-1422(2023.12.26.) — 조정지역 소재 시 §104①1호 세율.

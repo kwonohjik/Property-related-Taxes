@@ -126,7 +126,13 @@ function regulatedStep(
   return { id: "regulated", title: "조정대상지역", verdict: regulated ? "조정대상지역" : "조정대상지역 아님", sentences, houseNotes: [], basis, sources };
 }
 
-function criteriaStep(selling: HouseInfo, rules: HouseCountExclusionRules, checks: string[]): Omit<NarrativeStep, "decisive"> {
+function criteriaStep(
+  selling: HouseInfo,
+  rules: HouseCountExclusionRules,
+  checks: string[],
+  /** MHS2612-MS-38 — 양도 주택 자체가 1호일 때 엔진이 고른 근거(`headline.lowPriceSelfBasis`). 없으면 1호 일반 근거 */
+  lowPriceSelfBasis: string | undefined,
+): Omit<NarrativeStep, "decisive"> {
   const sentences: string[] = [];
   let criteria: "REGION" | "VALUE";
   if (selling.regionCriteria) {
@@ -139,10 +145,15 @@ function criteriaStep(selling: HouseInfo, rules: HouseCountExclusionRules, check
     sentences.push(`소재지가 ${why}${criteria === "REGION" ? "지역기준" : "가액기준"}이 적용됩니다.`);
   } else {
     criteria = selling.region === "capital" ? "REGION" : "VALUE";
+    // MHS2612-MS-51 — 판정 메뉴에 없는 「입력하신 지역 구분」이라 하지 않는다(직접 API는 region을 명시해 보낼 수도 있다). 틀릴 수 있는 방향을 확인 필요로 가리킨다.
     sentences.push(
-      `소재지 법정동코드가 없어 입력하신 지역 구분(${selling.region === "capital" ? "수도권·광역시 등" : "그 밖의 지역"})으로 ${criteria === "REGION" ? "지역기준" : "가액기준"}을 적용했습니다.`,
+      `소재지 법정동코드가 없어 ${criteria === "REGION" ? "지역기준(수도권·광역시 등)" : "가액기준(그 밖의 지역)"}으로 보았습니다 — 주소를 입력하면 소재지로 지역기준·가액기준을 판정합니다.`,
     );
-    checks.push("양도 예정 주택의 주소(법정동코드)가 없어 지역기준·가액기준을 입력하신 지역 구분으로 정했습니다 — 읍·면·군 지역은 가액기준입니다");
+    checks.push(
+      criteria === "REGION"
+        ? "양도 예정 주택의 주소(법정동코드)가 없어 지역기준으로 보았습니다 — 읍·면·군 지역이면 가액기준일 수 있으니 주소를 입력하세요"
+        : "양도 예정 주택의 주소(법정동코드)가 없어 가액기준으로 보았습니다 — 수도권·광역시·특별자치시의 동 지역이면 지역기준이라 주택 수에 산입됩니다. 주소를 입력하세요",
+    );
   }
   const low = resolveLowPriceLocalHouse(selling, rules);
   if (criteria === "REGION") {
@@ -173,7 +184,7 @@ function criteriaStep(selling: HouseInfo, rules: HouseCountExclusionRules, check
             : "가액기준 — 기준시가 초과",
     sentences,
     houseNotes: [],
-    basis: [MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS],
+    basis: [lowPriceSelfBasis ?? MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS], // MHS2612-MS-38
     sources: [],
   };
 }
@@ -213,7 +224,7 @@ function countStep(headline: MultiHouseSurchargeResult): Omit<NarrativeStep, "de
     verdict: n <= 1 ? `${n} — 1 이하` : `${n}`,
     sentences,
     houseNotes: headline.excludedHouses.map((e) => ({ houseId: e.houseId, text: e.detail })),
-    basis: [MULTI_HOUSE.HOUSE_COUNT_RULE, ...marriageBasis],
+    basis: [headline.lowPriceSelfBasis ?? MULTI_HOUSE.HOUSE_COUNT_RULE, ...marriageBasis], // MHS2612-MS-38
     sources: [],
   };
 }
@@ -247,7 +258,7 @@ function exclusionStep(
   };
 }
 
-function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date): Omit<NarrativeStep, "decisive"> | null {
+function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date, graceContractDate: Date | undefined): Omit<NarrativeStep, "decisive"> | null {
   const sentences: string[] = [];
   const basis: string[] = [];
   let verdict: string;
@@ -259,9 +270,15 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
       const deadline = headline.surchargeSuspensionDeadline ? ymd(headline.surchargeSuspensionDeadline) : "기한";
       sentences.push(
         b === "na"
-          ? `토지거래허가 대상 주택으로 ${SURCHARGE_TRANSITION.DEADLINE}까지 허가를 신청하고 계약한 뒤 양도 기한(${deadline}) 안에 양도해 한시 유예됩니다.`
+          ? // MHS2612-MS-54 — 날짜는 허가 「신청」에만 붙는다(나목1)). 계약은 5.10. 이후일 수 있고, 그러면 기한은 절대기한이다(나목4) 단서).
+            `토지거래허가 대상 주택으로, ${SURCHARGE_TRANSITION.DEADLINE}까지 토지거래허가를 신청해 그 허가를 받았고 계약금 증빙이 있는 매매계약을 맺은 뒤 양도 기한(${deadline}) 안에 양도해 한시 유예됩니다.`
           : `${SURCHARGE_TRANSITION.DEADLINE}까지 매매계약을 하고 양도 기한(${deadline}) 안에 양도해 한시 유예됩니다.`,
       );
+      if (b === "na" && graceContractDate && ymd(graceContractDate) > SURCHARGE_TRANSITION.DEADLINE) {
+        sentences.push(
+          `매매계약을 ${SURCHARGE_TRANSITION.ABSOLUTE_DEADLINE_CONTRACT_FROM} 이후에 맺어, 양도 기한은 계약일부터 센 개월 수가 아니라 나목 4) 단서의 절대기한(${deadline})입니다.`,
+        );
+      }
       basis.push(clause ? `${clause} ${b === "na" ? "나목" : "다목"}` : SURCHARGE_TRANSITION.BASIS);
     } else {
       sentences.push(`보유기간 2년 이상인 주택을 ${SURCHARGE_TRANSITION.DEADLINE}까지 양도해 한시 유예됩니다.`);
@@ -371,6 +388,8 @@ export interface SurchargeNarrativeFacts {
   carryoverCounterfactualStage?: DecisionStage;
   /** MHS2612-MS-28 — 세율 영향 사실 묶음(미등기·단기 보유 비교). 카드(`rateImpact`)와 같은 묶음이다. 없으면 새 문장을 내지 않는다. */
   rateFacts?: SurchargeRateFacts;
+  /** MHS2612-MS-54 — 나목 유예 문장이 읽는 매매계약 체결일(`gracePeriod.contractDate`). 2026-05-10 이후면 절대기한 문장을 더한다. */
+  graceContractDate?: Date;
 }
 
 const CARRYOVER_COUNTERFACTUAL_SENTENCE = "이월과세가 적용되면 달라질 수 있습니다 — 보유기간을 증여자 취득일부터 센 결론은 「확인 필요」에 적었습니다.";
@@ -386,11 +405,11 @@ export function buildNarrativeSteps(
 ): SurchargeNarrative {
   const checks: string[] = [];
   const drafts: Array<Omit<NarrativeStep, "decisive">> = [regulatedStep(headline, selling, transferDate, checks)];
-  if (selling) drafts.push(criteriaStep(selling, rules, checks));
+  if (selling) drafts.push(criteriaStep(selling, rules, checks, headline.lowPriceSelfBasis));
   drafts.push(countStep(headline));
   if (REACHED_EXCLUSION.has(stage)) {
     drafts.push(exclusionStep(headline, stage, facts.oneHouseholdCounterfactual));
-    const s = stage === "only_one_remaining" || stage === "excluded" ? null : suspensionStep(headline, transferDate);
+    const s = stage === "only_one_remaining" || stage === "excluded" ? null : suspensionStep(headline, transferDate, facts.graceContractDate);
     if (s) drafts.push(s);
   }
   // MHS2612-MS-02 — 반사실이 갈린 단계(한시 유예 → 유예 단계, 그 밖의 배제 → 배제 단계)의 끝에 확인 필요 참조 한 문장.

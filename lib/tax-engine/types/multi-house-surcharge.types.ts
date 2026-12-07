@@ -1014,6 +1014,11 @@ export interface MultiHouseSurchargeResult {
    */
   countedRightCount?: number;
   /**
+   * [echo] MHS2612-MS-38 — 양도 주택 **자체**가 1호(지방 기준시가 3억 이하)일 때 세대 구성·양도일로 고른 근거 — Step 4(비조정)·Step 4.5 반환에만.
+   * 설명문 ②③ basis와 엔진 detail 괄호가 같은 값을 읽는다. Step 3(주택 수 1 이하)에는 싣지 않는다. 세액 불변.
+   */
+  lowPriceSelfBasis?: string;
+  /**
    * [echo] MHS2612-MS-16·MS-24 — 12의2(한시 유예 보유 2년)·구 12호(10년 보유 배제) 「법 §95④ 보유기간」 기산일이 행 취득일과 다를 때(kind ≠ `acquisition`)
    * 양도일이 그 호의 창 안일 때만 싣는다. 세액 불변 — `provision`은 어느 호의 기산인지다(화면 문구를 호별로 가른다).
    */
