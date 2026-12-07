@@ -294,12 +294,24 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
   };
 }
 
+/**
+ * 설명문 사실 묶음(00-main S-14) — `buildSurchargeNarrative`·`buildNarrativeSteps`의 마지막 인자. 헤드라인 결과만으로 알 수 없는 사실을 싣는다.
+ * 뒤 PR은 위치 인자를 쌓지 않고 이 객체에 필드를 더한다.
+ */
+export interface SurchargeNarrativeFacts {
+  /** MHS2612-MS-02 — 이월과세가 적용되면(증여자 취득일 기산) 갈리는 결정 단계. 있으면 그 단계 문장 끝에 확인 필요 참조 한 문장을 붙인다. */
+  carryoverCounterfactualStage?: DecisionStage;
+}
+
+const CARRYOVER_COUNTERFACTUAL_SENTENCE = "이월과세가 적용되면 달라질 수 있습니다 — 보유기간을 증여자 취득일부터 센 결론은 「확인 필요」에 적었습니다.";
+
 export function buildNarrativeSteps(
   headline: MultiHouseSurchargeResult,
   stage: DecisionStage,
   selling: HouseInfo | undefined,
   transferDate: Date,
   rules: HouseCountExclusionRules,
+  facts: SurchargeNarrativeFacts = {},
 ): SurchargeNarrative {
   const checks: string[] = [];
   const drafts: Array<Omit<NarrativeStep, "decisive">> = [regulatedStep(headline, selling, transferDate, checks)];
@@ -309,6 +321,10 @@ export function buildNarrativeSteps(
     drafts.push(exclusionStep(headline, stage));
     const s = stage === "only_one_remaining" || stage === "excluded" ? null : suspensionStep(headline, transferDate);
     if (s) drafts.push(s);
+  }
+  // MHS2612-MS-02 — 반사실이 갈린 단계(한시 유예 → 유예 단계, 그 밖의 배제 → 배제 단계)의 끝에 확인 필요 참조 한 문장.
+  if (facts.carryoverCounterfactualStage !== undefined && facts.carryoverCounterfactualStage !== stage) {
+    drafts.find((d) => d.id === (facts.carryoverCounterfactualStage === "suspended" ? "suspension" : "exclusion"))?.sentences.push(CARRYOVER_COUNTERFACTUAL_SENTENCE);
   }
   drafts.push(conclusionStep(headline, transferDate));
   // 코드 없음 경고는 ①이 풀어 쓴 확인 필요로 대신한다(같은 사실 — 내부 필드명이 화면에 나가지 않게).

@@ -13,7 +13,7 @@ import { withTaxIncentiveHouseNotices } from "./surcharge-tax-incentive-house-li
 import { assembleSurchargeHouseSet, linkSurchargeHousesForSelling } from "./transfer-tax-judgment-steps";
 import { SURCHARGE_TRANSITION } from "./legal-codes";
 import { MULTI_HOUSE } from "./legal-codes";
-import { buildNarrativeSteps, SELLING_RIGHT_ROW_ID, type SurchargeNarrative } from "./multi-house-surcharge-narrative-steps";
+import { buildNarrativeSteps, SELLING_RIGHT_ROW_ID, type SurchargeNarrative, type SurchargeNarrativeFacts } from "./multi-house-surcharge-narrative-steps";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { HouseInfo, MultiHouseSurchargeInput, MultiHouseSurchargeResult, PresaleRight } from "./types/multi-house-surcharge.types";
@@ -250,6 +250,8 @@ export function buildSurchargeNarrative(
   parsedRates: ParsedRates,
   headline: MultiHouseSurchargeResult,
   generalHouseAcquisitionDate?: Date,
+  /** 설명문 사실 묶음(S-14) — 뒤 PR은 필드만 더한다. */
+  facts: SurchargeNarrativeFacts = {},
 ): SurchargeNarrative | undefined {
   const rules = parsedRates.houseCountExclusionRules;
   if (!rules) return undefined;
@@ -257,5 +259,5 @@ export function buildSurchargeNarrative(
   // STEP 0.5와 같은 양도 주택 식별(`sellingHouseId ?? rawHouses[0].id`)
   const sellingId = workingInput.sellingHouseId ?? set?.rawHouses[0]?.id;
   const selling = set?.rawHouses.find((h) => h.id === sellingId);
-  return buildNarrativeSteps(headline, decisionStageOf(headline), selling, workingInput.transferDate, rules);
+  return buildNarrativeSteps(headline, decisionStageOf(headline), selling, workingInput.transferDate, rules, facts);
 }

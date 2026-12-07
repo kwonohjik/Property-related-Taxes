@@ -14,6 +14,8 @@ import { isMultiHouseLthdExclusionEra } from "@/lib/tax-engine/data/lthd-multi-h
 import { DEMOLISHED_HOUSE_SALE_DECISIONS } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { isDemolishedLandSale } from "@/lib/tax-engine/data/demolished-before-balance-era";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { judgeCarryoverEligibility } from "@/lib/tax-engine/transfer-tax-carryover-eligibility";
 import { CRISIS_ACQ_EXCLUSION_WINDOW } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import {
   classifyRegionCriteriaDetail,
@@ -28,7 +30,7 @@ import {
   type DecisionStage,
   type SurchargeRowJudgment,
 } from "@/lib/tax-engine/multi-house-surcharge-narrative";
-import type { SurchargeNarrative } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
+import type { SurchargeNarrative, SurchargeNarrativeFacts } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
 import { runMultiHouseSurchargeStep } from "@/lib/tax-engine/transfer-tax-judgment-steps";
 import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer-tax-precalc";
 import { resolveSurchargeExclusionByReduction } from "@/lib/tax-engine/transfer-reductions/income-deduction-router";
@@ -150,6 +152,52 @@ function demolishedLandSaleNotice(r: SurchargeRateImpact): string {
       ? ` 취득일이 ${dotYmd(CRISIS_ACQ_EXCLUSION_WINDOW.start)}~${dotYmd(CRISIS_ACQ_EXCLUSION_WINDOW.end)}이라 세율 가산은 없습니다.`
       : "")
   );
+}
+
+/**
+ * MHS2612-MS-02 — 이월과세(§97의2) 대상 증여 주택의 증여자 취득일 기산 반사실. 결론(headline)은 바꾸지 않는다.
+ *
+ * 메뉴는 §97의2②3호 비교(결정세액)에 필요한 가액을 받지 않아 이월과세를 스스로 채택하지 못한다. 그래서 증여 등기일부터 센 결과(headline)가
+ * 증여자 취득일부터 센 결과(반사실 — §95④ 단서)와 결정 단계가 갈리면 headline에 「확인 필요」를 한 줄 더하고 설명문에 같은 사실을 알린다.
+ * 대상 판정은 핸드오프 `giftHandoffAsset`과 같은 leaf(`judgeCarryoverEligibility`)·같은 인자다 — 관계가 배우자·직계존비속이 아니거나 기간 밖·증여자 사망(배우자)이면 반사실을 내지 않는다.
+ */
+function withCarryoverCounterfactual(
+  engineInput: TransferTaxInput,
+  parsedRates: ParsedRates,
+  exclusionByReduction: Parameters<typeof runMultiHouseSurchargeStep>[3],
+  hce: Date | undefined,
+  headline: MultiHouseSurchargeResult,
+): { headline: MultiHouseSurchargeResult; facts: SurchargeNarrativeFacts } {
+  const basis = engineInput.giftHouseholdBasis;
+  const relation = basis?.donorRelation;
+  if (!basis || (relation !== "spouse" && relation !== "lineal") || engineInput.carryoverHoldingStartDate) return { headline, facts: {} };
+  const eligibility = judgeCarryoverEligibility(
+    {
+      giftRegistryDate: basis.giftDate,
+      donorAcquisitionDate: basis.donorAcquisitionDate,
+      useEstimatedAcquisition: false,
+      giftTaxAmount: 0,
+      giftDateValuation: 0,
+      donorRelation: relation,
+      donorDeceased: basis.donorDeceased,
+    },
+    engineInput.transferDate,
+  );
+  if (!eligibility.isEligible) return { headline, facts: {} };
+  const counterfactual = runMultiHouseSurchargeStep({ ...engineInput, carryoverHoldingStartDate: basis.donorAcquisitionDate }, parsedRates, [], exclusionByReduction, hce);
+  if (!counterfactual) return { headline, facts: {} };
+  const stage = decisionStageOf(counterfactual);
+  if (stage === decisionStageOf(headline)) return { headline, facts: {} };
+  const conclusion =
+    stage === "suspended"
+      ? "한시 유예"
+      : counterfactual.exclusionReasons.some((r) => r.type === "long_holding_10y_until_2020_06_30")
+        ? "2020.6.30.까지 10년 보유 중과 배제"
+        : "중과 배제";
+  const notice =
+    `배우자·직계존비속에게서 받은 주택이라 이월과세가 적용되면 보유기간을 증여자 취득일부터 세어 결론이 달라집니다(${conclusion}). ` +
+    `적용 여부는 이월과세를 적용한 결정세액과 적용하지 않은 결정세액의 비교 등(${TRANSFER.CARRYOVER_EXCLUSION})으로 정해지므로 양도세 계산기에서 확인하세요.`;
+  return { headline: { ...headline, warnings: [...headline.warnings, notice] }, facts: { carryoverCounterfactualStage: stage } };
 }
 
 function rateImpactOf(
@@ -303,8 +351,10 @@ export function buildSurchargeJudgmentPayload(
     isUnregistered: engineInput.isUnregistered,
   });
   const hce = resolveHceGeneralHouseAcquisitionDate(engineInput);
-  const headline = runMultiHouseSurchargeStep(engineInput, parsedRates, [], exclusionByReduction, hce);
-  if (!headline) return unsupported("no_house_roster");
+  const plainHeadline = runMultiHouseSurchargeStep(engineInput, parsedRates, [], exclusionByReduction, hce);
+  if (!plainHeadline) return unsupported("no_house_roster");
+  // MHS2612-MS-02 — 이월과세 증여 반사실 확인 필요(결론 불변). 이후 모든 판정은 확인 필요가 더해진 같은 headline을 읽는다.
+  const { headline, facts: narrativeFacts } = withCarryoverCounterfactual(engineInput, parsedRates, exclusionByReduction, hce, plainHeadline);
 
   // `transfer-tax.ts` 장특 축 호출과 같은 입력
   // MHS2612-MS-20 — 메뉴는 `redevelopment_apt`를 받지 않아(#144) `redevelopment`·`carryoverHoldingStartDate`(fallback 전용 칸)를 싣지 않는다(미도달). headline이 있어 fallback 날짜는 읽히지도 않는다.
@@ -329,7 +379,7 @@ export function buildSurchargeJudgmentPayload(
       result: headline,
       application,
       decisionStage: decisionStageOf(headline),
-      narrative: buildSurchargeNarrative(engineInput, parsedRates, headline, hce)!,
+      narrative: buildSurchargeNarrative(engineInput, parsedRates, headline, hce, narrativeFacts)!,
     },
     rows: { houses, rights },
     rateImpact: rateImpactOf(headline, application, transferDate),

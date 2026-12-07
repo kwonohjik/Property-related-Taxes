@@ -94,6 +94,11 @@ export interface GiftHouseholdBasis {
    */
   rejoinedAfterDivorce?: boolean;
   /**
+   * MHS2612-MS-02 — 증여자와의 관계. 다주택 중과 판정 메뉴가 이월과세(§97의2) 대상 증여 주택의 증여자 취득일 기산 반사실을 낼 때만 읽는다.
+   * **1주택 판정(`gift-household-basis.ts`의 모든 함수)은 읽지 않는다** — anchor `gift-household-judgment-g45`·M02-5가 지킨다. undefined = 미답.
+   */
+  donorRelation?: "spouse" | "lineal" | "other";
+  /**
    * **반사실 판정 전용** — 같은 세대 확인 시 「취득 당시」 조정대상지역을 증여일을 섞지 않고 세대 보유 시작일만으로 본다(거울상을 세대
    * 취득일로 읽는 쪽). 확인 필요 고지가 「거울상이 결론을 가르는가」를 알아내는 데에만 쓴다 — 입력 경로가 없다.
    */

@@ -136,6 +136,7 @@ export function buildTransferEngineInput(
       giftPriorHouseholdResidenceMonths: data.giftPriorHouseholdResidenceMonths,
       giftDonorDeceased: data.giftDonorDeceased,
       giftRejoinedAfterDivorce: data.giftRejoinedAfterDivorce,
+      giftDonorRelation: data.giftDonorRelation,
     }),
     // ⑭ 이월과세 §97의2 — spread + 일자만 덮어쓰기(근거·주의는 `lib/api/carryover-engine-input.ts` 머리주석).
     carryoverTaxation: toEngineCarryoverTaxation(data.carryoverTaxation, "carryoverTaxation"),

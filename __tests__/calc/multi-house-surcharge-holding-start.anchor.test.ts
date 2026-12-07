@@ -21,6 +21,9 @@ import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
+import { POST as POST_OH } from "@/app/api/calc/one-house-exemption/route";
+import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
+import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { handoff, runCalc } from "./one-house-pr6b/_helpers";
 
 const GANGNAM = "1168010100";
@@ -309,5 +312,148 @@ describe("O-37 주택 출자 원조합원 위기 취득 판정일 (P-03-c · MHS
   it("[M16-6 W3 0줄] 한시 유예 양도 2025-03-04 · 블록 모델 headline에는 위기 취득 확인 필요가 없다", async () => {
     const r = (await judge(form([B, C], {}, block))).headline!.result;
     expect(r.warnings.filter((w) => w.includes("위기 취득 특례"))).toEqual([]);
+  });
+});
+
+// P-03-e — MS-02 이월과세 대상 증여 주택 반사실 확인 필요(결론 불변). 강남 양도(증여) + 서초 보유(2015) · 2주택 · 1세대.
+describe("MS-02 이월과세 증여 주택 — 증여자 취득일 기산 반사실 확인 필요 (P-03-e · MHS2612-MS-02)", () => {
+  const SC: Row = { id: "sc", regionCode: SEOCHO, officialPrice: "900000000", acquisitionDate: "2015-01-01", acquisitionOrigin: "general" };
+  const CARRYOVER_CHECK = "증여자 취득일부터 세어 결론이 달라집니다";
+  const giftAsset = (over: Record<string, unknown> = {}) => ({
+    acquisitionCause: "gift",
+    acquisitionDate: "2025-06-01",
+    donorAcquisitionDate: "2000-06-01",
+    giftDonorRelation: "lineal",
+    giftSameHousehold: "no",
+    standardPriceAtTransfer: "1000000000",
+    ...over,
+  });
+  const giftForm = (assetOver: Record<string, unknown> = {}, top: Record<string, unknown> = {}) =>
+    form([SC], { transferDate: "2026-03-01", ...top }, giftAsset(assetOver));
+  const checksOf = (d: MultiHouseSurchargeJudgmentResponse) => d.headline!.narrative.checks.filter((c) => c.includes(CARRYOVER_CHECK));
+  /** 판정 메뉴 → 계산기 핸드오프(중과 메뉴) + 이월과세 채택 비교용 가액 칸. */
+  const carryoverHandoff = (f: OneHouseJudgmentFormData, co: Record<string, string>): TransferFormData => {
+    const merged = { ...createDefaultTransferFormData(), ...toTransferFormPatch(f, undefined, undefined, "surcharge") } as TransferFormData;
+    merged.assets[0] = { ...merged.assets[0], carryover: { ...merged.assets[0].carryover, ...co } } as never;
+    return merged;
+  };
+  const warnOf = (d: MultiHouseSurchargeJudgmentResponse) => d.headline!.result.warnings.filter((c) => c.includes(CARRYOVER_CHECK));
+
+  it("[M02-1] windowA 직계존속 · 증여 2025-06-01 · 증여자 취득 2000-06-01 · 양도 2026-03-01 → 중과 불변 + 한시 유예 확인 필요 1줄(§97의2② 정정 문구)", async () => {
+    const f = giftForm();
+    expect(errorsOf(f)).toEqual([]);
+    const d = await judge(f);
+    expect(d.headline!.decisionStage).toBe("surcharged");
+    expect(d.headline!.result.surchargeType).toBe("multi_house_2");
+    expect(d.headline!.result.isSurchargeSuspended).toBeFalsy();
+    expect(checksOf(d)).toHaveLength(1);
+    expect(warnOf(d)).toHaveLength(1);
+    expect(checksOf(d)[0]).toContain("(한시 유예)");
+    expect(checksOf(d)[0]).toContain("이월과세를 적용한 결정세액과 적용하지 않은 결정세액의 비교");
+    expect(checksOf(d)[0]).not.toContain("증여세 상당액을 더한");
+    expect(JSON.stringify(d.headline!.narrative.steps)).toContain("이월과세가 적용되면 달라질 수 있습니다"); // 설명문 문장
+  });
+
+  it("[M02-2] 12호 — 배우자 · 증여 2019-01-01 · 증여자 취득 2005-01-01 · 양도 2020-03-01 → 중과 불변 + 12호 배제 확인 필요 1줄", async () => {
+    const f = giftForm({ acquisitionDate: "2019-01-01", donorAcquisitionDate: "2005-01-01", giftDonorRelation: "spouse" }, { transferDate: "2020-03-01" });
+    expect(errorsOf(f)).toEqual([]);
+    const d = await judge(f);
+    expect(d.headline!.decisionStage).toBe("surcharged");
+    expect(d.headline!.result.exclusionReasons).toEqual([]);
+    expect(checksOf(d)).toHaveLength(1);
+    expect(checksOf(d)[0]).toContain("2020.6.30.까지 10년 보유 중과 배제");
+  });
+
+  it("[M02-3] gift2yr — 증여 2023-06-01(증여일부터도 2년 이상) → 한시 유예 · 추가 없음", async () => {
+    const d = await judge(giftForm({ acquisitionDate: "2023-06-01" }));
+    expect(d.headline!.result.isSurchargeSuspended).toBe(true);
+    expect(checksOf(d)).toEqual([]);
+    expect(warnOf(d)).toEqual([]);
+  });
+
+  it("[M02-4] windowOther — 그 밖의 친족은 이월과세 대상이 아니다 → 중과 · 추가 없음", async () => {
+    const d = await judge(giftForm({ giftDonorRelation: "other" }));
+    expect(d.headline!.decisionStage).toBe("surcharged");
+    expect(checksOf(d)).toEqual([]);
+  });
+
+  it("[M02-5] 1주택 메뉴 — 관계를 실어도 1주택 판정 결과는 관계 없는 본문과 같다(P-03-V8 · GiftHouseholdBasis.donorRelation은 1주택 판정이 읽지 않는다)", async () => {
+    const f = giftForm({ giftSameHousehold: "yes", giftHouseholdHoldingStartDate: "2000-06-01" });
+    const body = buildOneHouseExemptionApiBody(f) as unknown as Record<string, unknown>;
+    expect(body.giftDonorRelation).toBe("lineal"); // 긍정 짝 — 새 키가 실제로 실린다
+    const post = async (b: Record<string, unknown>) =>
+      (await POST_OH(
+        new NextRequest("http://localhost/api/calc/one-house-exemption", {
+          method: "POST",
+          headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+          body: JSON.stringify(b),
+        }),
+      ).then((r) => r.json())) as { data?: unknown; error?: unknown };
+    const { giftDonorRelation: _omit, ...legacy } = body;
+    void _omit;
+    const withRelation = await post(body);
+    expect(withRelation.data, JSON.stringify(withRelation.error)).toBeDefined();
+    expect(withRelation.data).toEqual((await post(legacy)).data);
+  });
+
+  it("[M02-6] 핸드오프 parity — 메뉴 → 계산기, 이월과세 A 채택 짝: 계산기 결론은 한시 유예(메뉴 확인 필요 문장이 말한 쪽)", async () => {
+    const f = giftForm();
+    const d = await judge(f);
+    expect(checksOf(d)).toHaveLength(1);
+    const { status, result } = await runCalc(carryoverHandoff(f, { donorAcquisitionPrice: "100,000,000", giftDateValuation: "1,000,000,000", giftTaxAmount: "0" }));
+    expect(status).toBe(200);
+    expect(result.multiHouseSurchargeEvaluation.isSurchargeSuspended).toBe(true);
+  });
+
+  it("[M02-7] 같은 짝, B 채택(취득가 14억 · 평가 14.5억) — 계산기는 중과. 메뉴 headline 중과 + 확인 필요가 함께 있어도 모순 아님", async () => {
+    const f = giftForm();
+    const d = await judge(f);
+    expect(d.headline!.decisionStage).toBe("surcharged");
+    expect(checksOf(d)).toHaveLength(1);
+    const { status, result } = await runCalc(carryoverHandoff(f, { donorAcquisitionPrice: "1,400,000,000", giftDateValuation: "1,450,000,000", giftTaxAmount: "0" }));
+    expect(status).toBe(200);
+    expect(result.multiHouseSurchargeEvaluation.isSurchargeSuspended).toBeFalsy();
+    expect(result.multiHouseSurchargeEvaluation.surchargeApplicable).toBe(true);
+  });
+
+  it("[M02-8] 기간 경과(적격 판정 음성) — 직계존속 · 증여 2014-01-01(5년 규칙) · 증여자 취득 2005-01-01 · 양도 2020-03-01 → 중과 · 추가 없음", async () => {
+    const f = giftForm({ acquisitionDate: "2014-01-01", donorAcquisitionDate: "2005-01-01" }, { transferDate: "2020-03-01" });
+    expect(errorsOf(f)).toEqual([]);
+    const d = await judge(f);
+    expect(d.headline!.decisionStage).toBe("surcharged");
+    expect(checksOf(d)).toEqual([]);
+  });
+
+  it("[M02-9] 배우자 · 증여자 사망 · M02-1과 같음 → 중과 · 추가 없음(relation_invalid — §97의2① 사망으로 혼인관계가 소멸된 경우는 제외)", async () => {
+    const f = giftForm({ giftDonorRelation: "spouse", giftDonorDeceased: true });
+    expect(errorsOf(f)).toEqual([]);
+    const d = await judge(f);
+    expect(d.headline!.decisionStage).toBe("surcharged");
+    expect(checksOf(d)).toEqual([]);
+  });
+
+  it("[M02-10] M02-9 폼의 ④ 본문 — 사망 분기에도 giftDonorRelation: spouse와 giftDonorDeceased: true가 함께 실린다", () => {
+    const body = buildMultiHouseSurchargeApiBody(giftForm({ giftDonorRelation: "spouse", giftDonorDeceased: true })) as { property: Record<string, unknown> };
+    expect(body.property.giftDonorRelation).toBe("spouse");
+    expect(body.property.giftDonorDeceased).toBe(true);
+  });
+
+  it("[M02-11] ⑫ refine — rejoined + 관계 lineal 직접 호출 400 · 관계 없이 rejoined만 보내면 200(옛 본문 호환)", async () => {
+    const f = giftForm({ giftDonorRelation: "spouse", giftSameHousehold: "rejoined" });
+    const body = buildMultiHouseSurchargeApiBody(f) as { property: Record<string, unknown> };
+    expect(body.property.giftRejoinedAfterDivorce).toBe(true);
+    const post = async (property: Record<string, unknown>) =>
+      surchargePOST(
+        new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+          method: "POST",
+          headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+          body: JSON.stringify({ ...body, property }),
+        }),
+      );
+    expect((await post({ ...body.property, giftDonorRelation: "lineal" })).status).toBe(400);
+    const { giftDonorRelation: _omit, ...legacy } = body.property;
+    void _omit;
+    expect((await post(legacy)).status).toBe(200);
+    expect((await post(body.property)).status).toBe(200); // 긍정 짝 — 배우자 + rejoined
   });
 });

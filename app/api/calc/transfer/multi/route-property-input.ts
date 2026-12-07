@@ -212,6 +212,7 @@ export function toMultiEngineItem(
       giftPriorHouseholdResidenceMonths: p.giftPriorHouseholdResidenceMonths,
       giftDonorDeceased: p.giftDonorDeceased,
       giftRejoinedAfterDivorce: p.giftRejoinedAfterDivorce,
+      giftDonorRelation: p.giftDonorRelation,
     }),
     /**
      * ⑭ 비주택 → 주택 용도변경 §95⑤·⑥ — 날짜만 Date 로, 절사 개월은 number 그대로.
