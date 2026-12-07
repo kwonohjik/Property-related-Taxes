@@ -40,6 +40,7 @@ import {
   autoComputePriorGiftTax,
 } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
+import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
@@ -77,6 +78,8 @@ export interface GiftRowEditorProps {
   onRemove: () => void;
   /** 상속세 모드 — 영리법인 doneeId select 옵션 (PR-C) */
   heirs?: Heir[];
+  /** 상속세 모드 — 사전증여 목록 전체. 같은 수증자 앞 증여의 §47② 합산 세액 자동계산용 */
+  siblings?: PriorGift[];
   /** 증여세 모드 — 금번이 2004~2018 명의신탁 증여의제 일반 스트림: ⑤·⑦ 자동 추정을 끈다 */
   nomineeAggregation?: boolean;
   /** 증여세 모드 — 이번 증여자·증여일. «같은 사람인가» 질문의 노출 조건 */
@@ -94,6 +97,7 @@ export function GiftRowEditor({
   onUpdate,
   onRemove,
   heirs,
+  siblings,
   nomineeAggregation = false,
   currentDonor,
   currentGiftDate,
@@ -119,7 +123,10 @@ export function GiftRowEditor({
    */
   function computeTaxPatch(next: PriorGift): Partial<PriorGift> {
     if (userTouchedTax) return {};
-    const tax = autoComputePriorGiftTax(next.giftAmount ?? 0, next.doneeRelation, next.giftDate);
+    // 같은 수증자 앞 증여가 목록에 있으면 §47② 합산 세액 − 앞 회차 세액 (서면4팀-1833)
+    const tax = siblings
+      ? autoComputePriorGiftTaxInList(siblings.map((g, i) => (i === index ? next : g)), index)
+      : autoComputePriorGiftTax(next.giftAmount ?? 0, next.doneeRelation, next.giftDate);
     if (next.beneficiaryType === "corporate") {
       // 세액 0(가액 미입력 등)이면 cgct를 undefined로 — 0 store 잔재 예방(빈칸 버그 발생 경로 차단).
       return {
@@ -164,7 +171,8 @@ export function GiftRowEditor({
         ? isReplaceablePriorGiftBaseTax(gift, gift.donor, gift.giftAmount ?? 0)
         : isCorporate
           ? isReplaceablePriorGiftTax(gift.corporateGiftComputedTax, gift.giftAmount ?? 0, gift.doneeRelation)
-          : isReplaceablePriorGiftTax(gift.giftTaxPaid, gift.giftAmount ?? 0, gift.doneeRelation));
+          : isReplaceablePriorGiftTax(gift.giftTaxPaid, gift.giftAmount ?? 0, gift.doneeRelation) ||
+            (siblings !== undefined && gift.giftTaxPaid === autoComputePriorGiftTaxInList(siblings, index)));
     const patch = !replaceable ? {} : showGiftPhaseA ? computeBaseTaxPatch(next) : computeTaxPatch(next);
     set({ giftDate, ...patch });
   }
@@ -573,12 +581,12 @@ export function GiftRowEditor({
               hint={
                 isCorporate
                   ? "영리법인 증여세는 비과세(§4의2③). §28 증여세액공제의 증여세 산출세액 상당액 — 증여일·증여재산가액·관계로 자동 산출(수정 가능)."
-                  : "§28 증여세액공제 계산 — 증여일·증여재산가액·수증자 관계로 자동 산출(수정 가능)."
+                  : "§28 증여세액공제 계산 — 증여일·증여재산가액·수증자 관계로 자동 산출(수정 가능). 이 증여 전 합산기간(10년, 1999.1.1. 전 증여는 5년) 안에 피상속인에게서 받은 앞 증여가 있으면 상속개시 10년 전 증여라도 함께 입력하세요. 앞 증여와 합산한 세액에서 앞 회차 세액을 뺀 값으로 계산합니다(서면4팀-1833)."
               }
             />
             {showAutoBadge && (
               <p className="text-caption text-emerald-700 dark:text-emerald-400">
-                🧮 자동계산 (증여재산가액 − 증여일의 §53 공제 → §56 세율). 직접 입력 시 자동 갱신 중지.
+                🧮 자동계산 (증여재산가액 − 증여일의 §53 공제 → §56 세율 · 같은 수증자의 앞 증여가 있으면 합산 세액 − 앞 회차 세액). 직접 입력 시 자동 갱신 중지.
               </p>
             )}
           </div>
