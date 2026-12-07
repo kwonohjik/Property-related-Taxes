@@ -162,3 +162,22 @@ describe("SM-5 — 1+권리 세대의 중과 경과조치 조건 입력 (MHS2612
     expect(title()).toHaveLength(0);
   });
 });
+
+// MHS2612-MS-61 — ①↔④ 정합성 안내: 중과 메뉴는 「1세대1주택 비과세 판정」이라고만 말하지 않는다(Q-P07-4 중립 문구). 1주택 메뉴 짝은 그대로.
+describe("MHS2612-MS-61 ①↔④ 안내 문구 — 메뉴별", () => {
+  const oneHouse = () => form(GANGNAM, { houses: [makeHouse("S", { acquisitionDate: "2010-01-01" })] });
+  const flat = (c: HTMLElement) => (c.textContent ?? "").replace(/\s+/g, " ");
+  it("중과 메뉴: 「이 판정 메뉴의 판정입니다」 · 「1세대1주택 비과세 판정입니다」 없음", () => {
+    const { container } = render(<Step2 form={oneHouse()} onChange={() => {}} menu="surcharge" />);
+    const t = flat(container);
+    expect(t).toContain("세대 주택 수는 이 다른 보유 주택 목록 기준으로 산정됩니다");
+    expect(t).toContain("이 판정 메뉴의 판정입니다");
+    expect(t).not.toContain("1세대1주택 비과세 판정입니다");
+  });
+  it("1주택 메뉴(짝): 「1세대1주택 비과세 판정입니다」 · 중립 문구 없음", () => {
+    const { container } = render(<Step2 form={oneHouse()} onChange={() => {}} />);
+    const t = flat(container);
+    expect(t).toContain("1세대1주택 비과세 판정입니다");
+    expect(t).not.toContain("이 판정 메뉴의 판정입니다");
+  });
+});
