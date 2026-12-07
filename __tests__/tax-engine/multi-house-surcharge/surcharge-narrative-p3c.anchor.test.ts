@@ -147,6 +147,8 @@ describe("F-7 판정하지 못한 사실 — warnings 전건", () => {
       input([house("selling", GANGNAM), house("h2", SEOCHO), house("h3", ASAN, { region: "non_capital", officialPrice: 200_000_000 })]),
     );
     expect(step(n, "count").houseNotes.map((h) => h.houseId)).toEqual(["h3"]);
+    // MHS2612-MS-53 — 가액기준 저가 문구도 같은 시료에서 고정
+    expect(step(n, "count").houseNotes.map((h) => h.text)).toContain("가액기준 지역 · 양도 당시 기준시가 200,000,000 (300,000,000 이하)");
     expect(allText(n)).not.toMatch(/\b(selling|h2|h3)\b/);
   });
 });
@@ -185,14 +187,23 @@ describe("MHS2612-MS-53 count detail 문구", () => {
     expect(countNotes(n).join("\n")).not.toMatch(/\?㎡|undefined/);
   });
 
+  it("[ND-6] 양도 주택이 소형 신축 → exclusion backstop의 exclusionReasons detail에 전용·취득가", () => {
+    const { n, headline } = narrate(input([smallNew("selling"), house("h2", GANGNAM), house("h3", GANGNAM)], { transferDate: new Date("2025-06-01") }));
+    const detail = "소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000)";
+    expect(headline.exclusionReasons.map((e) => e.detail)).toEqual([detail]);
+    expect(step(n, "exclusion").sentences[0]).toBe(`${detail}.`);
+  });
+
   it("[ND-4 가드] 모든 단계 문장·houseNotes·checks의 괄호 짝 · 내부 표지 없음", () => {
     const samples = [
       narrate(input([house("selling", GWACHEON), house("h2", POSEUNG, { region: "non_capital", officialPrice: 200_000_000 }), house("h3", GANGNAM)], { transferDate: new Date("2021-06-01") })),
       narrate(input([house("selling", GANGNAM), smallNew("h2")], { transferDate: new Date("2025-06-01") })),
       narrate(input([house("selling", GANGNAM), smallNew("h2", { exclusiveArea: undefined })], { transferDate: new Date("2025-06-01") })),
+      narrate(input([smallNew("selling"), house("h2", GANGNAM), house("h3", GANGNAM)], { transferDate: new Date("2025-06-01") })),
+      narrate(input([house("selling", GANGNAM), house("h2", SEOCHO), house("h3", ASAN, { region: "non_capital", officialPrice: 200_000_000 })])),
     ];
     for (const { n, headline } of samples) {
-      for (const t of [...allTexts(n), ...headline.excludedHouses.map((e) => e.detail)]) {
+      for (const t of [...allTexts(n), ...headline.excludedHouses.map((e) => e.detail), ...headline.exclusionReasons.map((e) => e.detail)]) {
         expect(balanced(t), t).toBe(true);
         expect(t).not.toMatch(/VALUE|REGION|\?㎡|undefined/);
       }
