@@ -74,6 +74,7 @@ function form(ltr: RentalDeclaration): Form {
 const reg = (d: string): RentalDeclaration => ({
   isRegisteredRental: true,
   rentalRegistrationDate: d,
+  rentalRegisteredDate: d, // MHS2612-MS-07 — 양도 주택 2호도 ⑧이 등록일을 필수로 막는다(신청일과 같은 날로 둬 엔진 결론은 종전 신청일 대체와 같다)
   businessRegistrationDate: d,
   rentalStartDate: "2019-01-01",
 });

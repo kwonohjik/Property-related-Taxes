@@ -229,10 +229,28 @@ describe("H-3 장기임대 다목 — 임대개시 당시 공시가격·면적",
     await rejected(SINGLE, body({ rentalLandArea: undefined }), "houses.1.rentalLandArea");
   });
 
-  it("양도 행의 임대 선언에는 요구하지 않는다 — ⑧에 그 검증이 없다(막다른 길 방지)", async () => {
+  it("MHS2612-MS-07 양도 행의 임대 선언에도 요구한다 — ⑧ `collectSellingHouseSurchargeIssues`가 같은 칸을 막는다(⑧⑫ 거울)", async () => {
     const b = body({});
     b.houses = [
       row("selling", "2015-01-01", { regionCode: "1168010100", isLongTermRental: true, rentalType: "C" }),
+      rent({}),
+    ];
+    const r = await post(SINGLE, b);
+    expect(r.status).toBe(400);
+    expect(Object.keys(r.json.error?.fieldErrors ?? {})).toContain("houses.0.rentalStartOfficialPrice");
+  });
+
+  it("MHS2612-MS-07 양도 행에 가격·면적을 채우면 400이 없다(긍정 짝)", async () => {
+    const b = body({});
+    b.houses = [
+      row("selling", "2015-01-01", {
+        regionCode: "1168010100",
+        isLongTermRental: true,
+        rentalType: "C",
+        rentalStartOfficialPrice: 700_000_000,
+        rentalLandArea: 100,
+        rentalTotalFloorArea: 80,
+      }),
       rent({}),
     ];
     const r = await post(SINGLE, b);

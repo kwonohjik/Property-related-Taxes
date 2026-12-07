@@ -51,6 +51,7 @@ const ltr = (patch: Partial<RentalDeclaration> = {}): RentalDeclaration => ({
   isRegisteredRental: true,
   rentalType: "A",
   rentalRegistrationDate: "2018-01-01",
+  rentalRegisteredDate: "2018-01-01", // MHS2612-MS-07 — ⑧이 등록일을 필수로 막는다(신청일과 같은 날 = 종전 신청일 대체와 같은 결론)
   businessRegistrationDate: "2018-01-01",
   rentalStartOfficialPrice: "300000000",
   rentIncreaseUnder5Pct: true,
