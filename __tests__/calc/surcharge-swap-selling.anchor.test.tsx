@@ -6,6 +6,7 @@
  * - SWP-3 고지는 단계를 옮기면 닫힌다
  * - SWP-4 (c몫, MHS2612-Q1) 배우자 쪽 행으로 전환하면 다른 행·권리 답이 비워지고 재답 문장이 보인다 · 확인 대화상자에 양도자 변경 문장이 있다
  * - SWP-4 (d몫, MHS2612-MS-22) 피상속인 세대 「모름」 상속 행은 버튼 대신 차단 문장 · 결과 표가 남고 store error가 null
+ * - SWP-4 (b몫, MHS2612-MS-37) ⑤ 입력 후 전환하면 ② 고지에 시뮬레이션 라벨이 뜨고 store simulationInput이 빈다 · 입력이 없으면 라벨 없음 · 대화상자 구절
  * - SWP-4 (a몫, MHS2612-MS-21) 양도 주택 5호 토글을 켠 채 전환하면 §77 확인 문장(`surcharge-swap-reanswer`)이 보인다 · 토글이 없으면 없다
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -171,5 +172,23 @@ describe("SWP 전환", () => {
     expect(store().surcharge.result?.headline).toBeTruthy();
     expect(store().error).toBeNull();
     expect(screen.queryByText("다시 판정하기")).toBeNull();
+  });
+
+  it("[SWP-4b] MHS2612-MS-37 ⑤ 입력 후 전환하면 고지에 시뮬레이션 라벨이 뜨고 simulationInput이 빈다 · 입력이 없으면 라벨 없음", async () => {
+    await atJudgedResult();
+    act(() => store().setSurchargeSimulationInput({ acquisitionPrice: "300000000", expenses: "2000000" }));
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    expect(screen.getByText(/세부담 시뮬레이션의 취득가액·필요경비도 비워집니다/)).toBeTruthy();
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    expect(screen.getByTestId("surcharge-swap-cleared").textContent).toContain("세부담 시뮬레이션 취득가액·필요경비");
+    expect(store().surcharge.simulationInput).toEqual({ acquisitionPrice: "", expenses: "" });
+    cleanup();
+    useOneHouseJudgmentStore.getState().reset();
+    await atJudgedResult();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    expect(screen.getByTestId("surcharge-swap-cleared").textContent).not.toContain("세부담 시뮬레이션");
   });
 });
