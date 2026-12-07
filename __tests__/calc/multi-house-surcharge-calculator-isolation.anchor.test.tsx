@@ -225,6 +225,26 @@ describe("CI-6·7 — 단계 화면 menu · 사이드바 echo", () => {
     expect(row).toContain("2");
     expect(row).not.toContain("채");
   });
+  // MHS2612-MS-67 — 계획 §5.5 둘째 행: 주택 1 + 분양권 1은 보유 「1채」 옆 중과 판정 수가 「2」(채 없음)
+  it("[CI-7b] 주택 1 + 분양권 1 — 「세대 보유 주택 수」는 1채, 「중과 판정 주택 수(조합원입주권·분양권 포함)」는 채 없는 2", async () => {
+    stubFetch(false);
+    const f = {
+      ...form0(),
+      houses: [],
+      presaleRights: [{ id: "p1", type: "presale_right", acquisitionDate: "2021-02-01", region: "capital" }],
+    } as unknown as OneHouseJudgmentFormData;
+    atResult(f);
+    render(<Calc />);
+    await flush();
+    const rowOf = (text: string) =>
+      screen
+        .getAllByText(text)
+        .find((el) => !el.closest('[data-testid="surcharge-count-summary"]'))!.parentElement!.textContent ?? "";
+    expect(rowOf("세대 보유 주택 수")).toMatch(/1채/);
+    const judged = rowOf("중과 판정 주택 수(조합원입주권·분양권 포함)");
+    expect(judged).toContain("2");
+    expect(judged).not.toContain("채");
+  });
 });
 
 describe("CI-8 — 계산기 넘기기(D3d)", () => {
