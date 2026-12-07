@@ -14,6 +14,8 @@
  */
 
 import { addMonths, addYears, isAfter } from "./utc-date";
+import { nationalTaxDeadlineEnd } from "./civil-period";
+import { periodEndFromMonths } from "./civil-period";
 import {
   AMENDMENT_REDUCTION_48_2,
   AMENDMENT_45,
@@ -43,7 +45,9 @@ import type {
 
 /**
  * §48②1호 감면율 결정.
- * "법정신고기한 후 N개월 이내" = filingDate <= addMonths(deadline, N). 오름차순 순차 매칭.
+ * "법정신고기한이 지난 후 N개월 이내" = 신고일 ≤ 「기한이 지난 후 N개월」 만료일(민법 §157·§160 — 기한이
+ * 말일이면 만료 월의 말일). 기한은 토·일·공휴일이면 다음 날로 연장한다(국세기본법 §5① — 입력은 역상 기한,
+ * 이미 연장된 평일을 넣어도 그대로다). 오름차순 순차 매칭.
  * - notified=true → 0 (경정 예고 배제).
  * - deadline·filingDate 미제공 → 0 (validate에서 사전 차단; 방어적 0).
  * - 2년 초과 → 0.
@@ -55,9 +59,9 @@ export function resolveAmendmentReductionRate(
 ): number {
   if (notified) return 0;
   if (!deadline || !filingDate) return 0;
+  const extendedDeadline = nationalTaxDeadlineEnd(deadline).end;
   for (const { maxMonths, rate } of AMENDMENT_REDUCTION_48_2) {
-    // filingDate <= deadline + maxMonths
-    if (!isAfter(filingDate, addMonths(deadline, maxMonths))) return rate;
+    if (!isAfter(filingDate, periodEndFromMonths(extendedDeadline, maxMonths))) return rate;
   }
   return 0; // 2년 초과
 }
