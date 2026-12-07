@@ -279,7 +279,7 @@ export function validateStep2(form: OneHouseJudgmentFormData, menu: JudgmentMenu
       errors.push(err(`houses.${i}.${unavoidableIssue.field}`, `보유 주택 ${i + 1}: ${unavoidableIssue.message}`));
     }
     // D7 §167의3①4호·8호의2 — ④ 카드는 담긴 값이 있으면 이 화면에도 열리고 ⑫가 같은 조건으로 400을 낸다(계산기 ⑧과 같은 leaf).
-    const specialUseIssue = houseSpecialUseIssue(h);
+    const specialUseIssue = houseSpecialUseIssue(h, form.transferDate);
     if (specialUseIssue) {
       errors.push(err(`houses.${i}.${specialUseIssue.field}`, `보유 주택 ${i + 1}: ${specialUseIssue.message}`));
     }

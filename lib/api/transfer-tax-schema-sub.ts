@@ -327,6 +327,8 @@ export const houseSchema = z.object({
   /** 「양도일 현재 소송 진행 중」 — 확정판결일과 택일(⑫ `refineHouseExclusionInputs`) */
   litigationPending: z.boolean().optional(),
   isRedevelopmentZone: z.boolean().optional(),
+  /** MHS2612-MS-05 양도 주택 9호 단서 「모름」 — `isRedevelopmentZone`과 함께 보내지 않는다(⑫ `refineHouseExclusionInputs` 모순 refine). 미전송 = 「정비구역 아님」(종전) */
+  redevelopmentZoneUnknown: z.boolean().optional(),
   isPopulationDeclineArea: z.boolean().optional(),
   populationAreaType: z.enum(["decline", "interest"]).optional(),
   // ── 조특법 §71의2① 인구감소지역주택 의제(결정 #42) — 명부에 없는 과거 사실 3종. 키가 없으면 「모름」(불성립 + 확인 필요) ──
@@ -339,6 +341,10 @@ export const houseSchema = z.object({
   isMortgageExecution: z.boolean().optional(),
   isEmployeeHousing: z.boolean().optional(),
   freeProvisionYears: z.number().nonnegative().optional(),
+  /** MHS2612-MS-23 「양도일 현재 종업원에게 무상 제공 중」 — 종료일과 택일(⑫ `refineHouseExclusionInputs`) */
+  employeeHousingInUse: z.boolean().optional(),
+  /** MHS2612-MS-23 무상 제공을 그만둔 날 — 검증 전용(엔진 미사용 · ⑭ 미매핑) */
+  employeeHousingEndDate: z.string().date().optional(),
   isTaxSpecialExemption: z.boolean().optional(),
   /**
    * ⚠️ 이 칸만은 **selling 전용이 아니다** (2026-09-22) — §167의3①6호가 §155⑥1호를 그대로

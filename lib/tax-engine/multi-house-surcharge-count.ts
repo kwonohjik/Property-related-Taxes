@@ -577,10 +577,11 @@ export function countEffectiveHouses(
     if (secondHome) {
       warnings.push(...secondHome.warnings);
       if (secondHome.qualifies) {
+        // MHS2612-MS-06 — detail의 가액은 취득일 현재 기준시가
         excluded.push({
           houseId: house.id,
           reason: "population_decline_second_home",
-          detail: `인구감소지역 세컨드홈 특례 (${MULTI_HOUSE.SECOND_HOME_DEPOPULATION}) — 기준시가 ${house.officialPrice.toLocaleString()} ≤ ${secondHome.popCap.toLocaleString()}, 주택 수 산정 배제`,
+          detail: `인구감소지역 세컨드홈 특례 (${MULTI_HOUSE.SECOND_HOME_DEPOPULATION}) — 취득일 현재 기준시가 ${(house.acquisitionOfficialPrice ?? 0).toLocaleString()} ≤ ${secondHome.popCap.toLocaleString()}, 주택 수 산정 배제`,
         });
         continue;
       }

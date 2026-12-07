@@ -15,7 +15,7 @@ import type {
   EstateItem,
   FinancialBreakdownRow,
 } from "./types/inheritance-gift.types";
-import { resolveEstateItemValue } from "./valuation/resolve-estate-item-value";
+import { resolveFinancialAssetValue } from "./inheritance-tax-financial-value";
 import { sumCollateralFinancialDebt } from "./inheritance-collateral-debt";
 import { isFinancialAssetEligible } from "./inheritance-tax-financial-eligibility";
 
@@ -38,7 +38,8 @@ export function buildPhaseDFinancialRows(
     // §22 적격 판정 — 단일 헬퍼(isFinancialAssetEligible)로 판정.
     // 우선순위: §22② 최대주주 강제 배제 > 명시값 > deemedCategory > 카테고리 default.
     if (!isFinancialAssetEligible(item)) continue;
-    const val = resolveEstateItemValue(item, deathDate);
+    // §22 base와 같은 가액 — 종류별 평가기(대여금·전환사채·전세보증금·신탁) 반영 (IB-1)
+    const val = resolveFinancialAssetValue(item, deathDate);
     if (val <= 0) continue;
     // 표시 레이블 분류 (§22 적격 통과 후)
     if (item.deemedCategory === "insurance") {

@@ -4,6 +4,11 @@
  * - SWP-1 다른 보유 주택 행에만 버튼 · 확인하면 폼이 맞바뀌고 두 메뉴 결과가 비며 ② 단계 + 비운 입력 고지
  * - SWP-2 취소하면 아무것도 바뀌지 않는다
  * - SWP-3 고지는 단계를 옮기면 닫힌다
+ * - SWP-4 (c몫, MHS2612-Q1) 배우자 쪽 행으로 전환하면 다른 행·권리 답이 비워지고 재답 문장이 보인다 · 확인 대화상자에 양도자 변경 문장이 있다
+ * - SWP-4 (d몫, MHS2612-MS-22) 피상속인 세대 「모름」 상속 행은 버튼 대신 차단 문장 · 결과 표가 남고 store error가 null
+ * - SWP-4 (b몫, MHS2612-MS-37) ⑤ 입력 후 전환하면 ② 고지에 시뮬레이션 라벨이 뜨고 store simulationInput이 빈다 · 입력이 없으면 라벨 없음 · 대화상자 구절
+ * - SWP-4 (d2몫, MHS2612-MS-16) 원조합원 행으로 전환하면 ② 고지에 경위 묶음 대신 완공일 묶음이 뜨고 양도 주택 취득일이 기존주택 취득일로 옮겨진다
+ * - SWP-4 (a몫, MHS2612-MS-21) 양도 주택 5호 토글을 켠 채 전환하면 §77 확인 문장(`surcharge-swap-reanswer`)이 보인다 · 토글이 없으면 없다
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { render, screen, cleanup, act, fireEvent } from "@testing-library/react";
@@ -105,5 +110,123 @@ describe("SWP 전환", () => {
     act(() => { fireEvent.click(screen.getByLabelText("이전 단계로 이동")); });
     act(() => store().setSurchargeStep(1));
     expect(screen.queryByTestId("surcharge-swap-notice")).toBeNull();
+  });
+
+  it("[SWP-4e] MHS2612-MS-16 원조합원 행 전환 — 고지에 완공일 묶음 · 경위 묶음 없음 · 취득일 = 기존주택 취득일 · 블록 채워짐", async () => {
+    await atJudgedResult();
+    const member = { ...HOUSE, acquisitionDate: "2024-01-15", acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2010-05-01" };
+    act(() => useOneHouseJudgmentStore.setState({ formData: { ...store().formData, houses: [member as never] } })); // 결과는 두고 행만 바꾼다(updateFormData는 결과를 비운다)
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    const a = store().formData.assets[0];
+    expect([a.acquisitionDate, a.sellingHouseRebuildKind, a.sellingHouseExistingAcquisitionDate]).toEqual(["2010-05-01", "original_member_house", "2010-05-01"]);
+    const cleared = screen.getByTestId("surcharge-swap-cleared").textContent ?? "";
+    expect(cleared).toContain("원조합원 신축주택 완공일");
+    expect(cleared).not.toContain("신규 주택 취득 경위");
+  });
+
+  it("[SWP-4a] MHS2612-MS-21 5호 토글을 켠 채 전환하면 reanswer(§77 확인 문장)가 보이고 행 5호 칩으로 옮겨진다 · 토글이 없으면 없다", async () => {
+    stubFetch();
+    useOneHouseJudgmentStore.setState({ formData: { ...form0(), sellingHouseExclusion: { isTaxSpecialExemption: true } }, surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 } });
+    render(<Calc />);
+    await flush();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    const text = screen.getByTestId("surcharge-swap-reanswer").textContent ?? "";
+    expect(text).toContain("조특법 §77");
+    expect(text).toContain("보유 주택 편집에서 끄세요");
+    expect(store().formData.houses[0].isUnsoldHousing).toBe(true);
+    expect(screen.getByTestId("surcharge-swap-cleared").textContent).not.toContain("조세특례제한법 감면 중과 배제 선언");
+    cleanup();
+    useOneHouseJudgmentStore.getState().reset();
+    await atJudgedResult();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    expect(screen.queryByTestId("surcharge-swap-reanswer")).toBeNull();
+  });
+
+  it("[SWP-4c] MHS2612-Q1 배우자 쪽 행으로 전환하면 다른 행 응답이 비워지고 재답·비거주자 문장이 보인다 · 대화상자에 양도자 변경 문장", async () => {
+    stubFetch();
+    const f = form0();
+    const spouseRow = { ...HOUSE, id: "h2", isEmployeeHousing: false, mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes", isSpouseOwned: true };
+    useOneHouseJudgmentStore.setState({
+      formData: { ...f, marriageDate: "2020-01-01", transferorNonResident: true, houses: [{ ...HOUSE, mergeOrigin: "seller_side" } as never, spouseRow as never] },
+      surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 },
+    });
+    render(<Calc />);
+    await flush();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h2")); });
+    expect(screen.getByText(/배우자가 파는 주택이면 양도자가 바뀌니/)).toBeTruthy();
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    const text = screen.getByTestId("surcharge-swap-reanswer").textContent ?? "";
+    expect(text).toContain("합가 전 보유자");
+    expect(text).toContain("양도하는 사람이 바뀌었습니다");
+    expect(store().formData.houses.find((h) => h.id === "h1")).toMatchObject({ mergeOrigin: undefined, spouseHeldAtTransfer: undefined });
+    expect(store().formData.transferorNonResident).toBe(true);
+  });
+
+  it("[SWP-4d] MHS2612-MS-22 피상속인 세대 「모름」 상속 행: 버튼 대신 차단 문장 · 결과 표가 남고 error가 null", async () => {
+    stubFetch();
+    const inh = { ...HOUSE, id: "h2", isEmployeeHousing: false, isInherited: true, inheritedDate: "2023-01-01", acquisitionDate: "2023-01-01", regionCode: GANGNAM };
+    useOneHouseJudgmentStore.setState({
+      formData: { ...form0(), transferDate: "2026-07-01", houses: [HOUSE as never, inh as never] },
+      surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 },
+    });
+    render(<Calc />);
+    await flush();
+    expect(screen.queryByTestId("surcharge-swap-h2")).toBeNull();
+    expect(screen.getByTestId("surcharge-swap-blocked-h2").textContent).toContain("이 주택으로 바꿔 판정할 수 없습니다");
+    expect(screen.queryByTestId("surcharge-swap-blocked-h1")).toBeNull();
+    expect(screen.getByTestId("surcharge-swap-h1")).toBeTruthy();
+    // 표가 그대로 남고 판정 실패 화면(store error · 「다시 판정하기」)으로 바뀌지 않는다. 막힌 행에는 버튼이 없다(대화상자 도중 답이 지워지는 경로는 SWP-4d2) —
+    // 그 분기의 결과 모양은 swap-selling-house.test.ts SW-9가, 대화상자 확인 경로는 SWP-4d2가 단언한다.
+    expect(store().surcharge.result?.headline).toBeTruthy();
+    expect(store().error).toBeNull();
+    expect(screen.queryByText("다시 판정하기")).toBeNull();
+  });
+
+  it("[SWP-4d2] MHS2612-MS-22 대화상자를 연 뒤 그 행이 「모름」으로 바뀌어도 확인은 아무것도 바꾸지 않는다 · 결과 표 유지 · error null", async () => {
+    stubFetch();
+    const inh = { ...HOUSE, id: "h2", isEmployeeHousing: false, isInherited: true, inheritedDate: "2023-01-01", acquisitionDate: "2023-01-01", regionCode: GANGNAM, decedentHouseholdSeparate: true };
+    useOneHouseJudgmentStore.setState({
+      formData: { ...form0(), transferDate: "2026-07-01", houses: [HOUSE as never, inh as never] },
+      surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 },
+    });
+    render(<Calc />);
+    await flush();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h2")); });
+    // 대화상자가 열린 사이 그 행의 답이 지워진다(「모름」) — 막힌 행 id로 handleConfirmSwap에 닿는 유일한 경로
+    const unknownFd = { ...store().formData, houses: store().formData.houses.map((h) => (h.id === "h2" ? { ...h, decedentHouseholdSeparate: undefined } : h)) } as OneHouseJudgmentFormData;
+    act(() => { useOneHouseJudgmentStore.setState({ formData: unknownFd }); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    expect(store().formData).toBe(unknownFd);
+    expect(store().surcharge.currentStep).toBe(3);
+    expect(store().surcharge.result?.headline).toBeTruthy();
+    expect(store().error).toBeNull();
+    expect(screen.queryByText("다시 판정하기")).toBeNull();
+    expect(screen.queryByTestId("surcharge-swap-notice")).toBeNull();
+  });
+
+  it("[SWP-4b] MHS2612-MS-37 ⑤ 입력 후 전환하면 고지에 시뮬레이션 라벨이 뜨고 simulationInput이 빈다 · 입력이 없으면 라벨 없음", async () => {
+    await atJudgedResult();
+    act(() => store().setSurchargeSimulationInput({ acquisitionPrice: "300000000", expenses: "2000000" }));
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    expect(screen.getByText(/시뮬레이션 취득가액·필요경비는 비웁니다/)).toBeTruthy();
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    expect(screen.getByTestId("surcharge-swap-cleared").textContent).toContain("세부담 시뮬레이션 취득가액·필요경비");
+    expect(store().surcharge.simulationInput).toEqual({ acquisitionPrice: "", expenses: "" });
+    cleanup();
+    useOneHouseJudgmentStore.getState().reset();
+    await atJudgedResult();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    expect(screen.getByTestId("surcharge-swap-cleared").textContent).not.toContain("세부담 시뮬레이션");
   });
 });

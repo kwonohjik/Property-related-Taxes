@@ -7,7 +7,7 @@
  * - M16-1~5·8·9·11·12 원조합원 기존주택 취득일(명부 행 ④ echo — ⑤ 경위 질문이 열린 행만)
  * - M24-1~5·7 상속 행의 기산은 상속개시일(영 §162①5호)
  *
- * (P-03-b 몫: M16-6·7 양도 주택 블록, M24-6 · P-03-d 몫: M16-10 D6 원조합원 전환 — 이 파일에 두지 않는다)
+ * (P-03-b 몫: M16-6·7 양도 주택 블록, M24-6 · P-03-d 몫: M16-10 D6 원조합원 전환 — `swap-selling-house-original-member.test.ts`에 둔다)
  */
 import { describe, it, expect } from "vitest";
 import { NextRequest } from "next/server";

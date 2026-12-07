@@ -41,10 +41,12 @@ export function isCapitalAreaHouse(house: Pick<HouseInfo, "isCapitalArea" | "reg
  * 「제167조의3제1항 각 호 외의 부분 및 같은 항 제12호의 개정규정은 이 영 시행 이후 주택을 양도하는
  * 경우부터 적용한다」. 그 전 시행본의 12호는 「삭제<2023.2.28>」이고 괄호도 「제1호」뿐이다(F-11).
  */
-const SMALL_NEW_HOUSE_TRANSFER_FROM = new Date("2024-02-29");
+export const SMALL_NEW_HOUSE_TRANSFER_FROM_YMD = "2024-02-29"; // 화면·④ 범위 술어(MHS2612-MS-05)와 같은 값
+const SMALL_NEW_HOUSE_TRANSFER_FROM = new Date(SMALL_NEW_HOUSE_TRANSFER_FROM_YMD);
 /** §167의3①12호 다·라목(인구감소지역·관심지역 세컨드홈) — 2026.2.27 시행본 신설 · 2026.1.1 이후 취득분 */
 const SECOND_HOME_TRANSFER_FROM = new Date("2026-02-27");
-const SECOND_HOME_ACQ_FROM = new Date("2026-01-01");
+export const SECOND_HOME_ACQ_FROM_YMD = "2026-01-01"; // 화면 노출 술어(MHS2612-MS-06)와 같은 값
+const SECOND_HOME_ACQ_FROM = new Date(SECOND_HOME_ACQ_FROM_YMD);
 /**
  * §167의3①12호 나목2) 취득가액 6억 → 7억 — 2026.2.27 개정 부칙 §11 「이 영 시행 이후 준공 후
  * 미분양주택을 **취득**하는 경우부터 적용」. 그 전 취득분은 6억이다(F-11).
@@ -70,7 +72,7 @@ export function isSmallNewHouseSpecial(house: HouseInfo, transferDate: Date): bo
     house.completionDate >= new Date("2024-01-10") &&
     house.completionDate <= new Date("2027-12-31") &&
     area <= 60 &&
-    !house.isApartment &&
+    !(house.isApartment && house.isUrbanLifeHousingApartment !== true) && // 가목 4) 괄호 — 도시형 생활주택인 아파트는 아파트에서 제외(MHS2612-MS-05)
     house.acquisitionPrice <= (isCapital ? 600_000_000 : 300_000_000)
   ) {
     return true;
@@ -106,8 +108,13 @@ export function isSmallNewHouseAreaMissing(house: HouseInfo, transferDate: Date)
  * MHS2612-MS-53 — 12호 가·나목 성립 행의 detail. 호출 전제: `isSmallNewHouseSpecial` === true(전용면적 있음 — P-11-d).
  * 면적 미입력 갈래는 두지 않는다(미입력은 특례 불성립 + 확인 필요 경고).
  */
-export function formatSmallNewHouseDetail(house: Pick<HouseInfo, "exclusiveArea" | "acquisitionPrice">): string {
-  return `소형 신축/미분양 특례 (전용 ${house.exclusiveArea}㎡, 취득가 ${(house.acquisitionPrice ?? 0).toLocaleString()})`;
+export function formatSmallNewHouseDetail(
+  house: Pick<HouseInfo, "exclusiveArea" | "acquisitionPrice" | "completionDate" | "isUnsoldNewHouse">,
+): string {
+  // MHS2612-MS-05 — 양도 주택 칸이 준공일·준공 후 미분양도 받으므로 근거 문구가 두 사실을 함께 보인다(없으면 생략).
+  const completion = house.completionDate ? `, 준공일 ${house.completionDate.toISOString().slice(0, 10)}` : "";
+  const unsold = house.isUnsoldNewHouse ? ", 준공 후 미분양" : "";
+  return `소형 신축/미분양 특례 (전용 ${house.exclusiveArea}㎡, 취득가 ${(house.acquisitionPrice ?? 0).toLocaleString()}${completion}${unsold})`;
 }
 
 /** MHS2612-P11D — 면적 미입력으로 12호 가·나목을 적용하지 않은 행의 확인 필요 경고 */
@@ -119,6 +126,10 @@ export function smallNewHouseAreaMissingWarning(house: Pick<HouseInfo, "id">): s
  * 영 §167의3①12호 다·라목(인구감소지역·관심지역 세컨드홈) 판정 — 주택 수 산정(`countEffectiveHouses`)과
  * 양도 주택 자체의 중과 배제(`determineSurchargeExclusion`)가 같은 술어를 쓴다.
  *
+ * 가액 한도는 「해당 주택 취득일 현재」 기준시가(`acquisitionOfficialPrice`)로 판정한다(MHS2612-MS-06) —
+ * 양도일 현재 공시가격(`officialPrice`)이 아니다. 값이 없거나 0 이하이면 한도를 판정하지 못해 불성립으로
+ * 읽고(`acqPriceUndecided`) 주택 수에 산입한다(「모름 = 혜택 불성립」). 확인 필요 경고는 중과가 남는 경로(Step 6)가 낸다.
+ *
  * null = 다·라목 대상 아님(소재·시행 시기·취득일·가액 중 하나라도 불충족 — 한도 초과는 일반 산입).
  * `qualifies: false` = 가액까지 맞지만 취득 전 보유주택·권리와 같은 시·군·구(다·라목 2호).
  * 등록·신청 요건은 없다 — 다·라목 문언은 취득시기·소재·동일 시·군·구·가액만 요구하고, ⑩이 위임한
@@ -129,7 +140,7 @@ export function resolvePopulationDeclineSecondHome(
   houses: readonly HouseInfo[],
   presaleRights: readonly PresaleRight[],
   transferDate: Date,
-): { qualifies: boolean; popCap: number; warnings: string[] } | null {
+): { qualifies: boolean; popCap: number; warnings: string[]; acqPriceUndecided?: true } | null {
   // 「취득하는 주택」의 소재 — 취득일 현재 지정으로 판정한다(고시 제2026-61호 · D-43).
   const autoKind = house.regionCode ? classifyPopulationDeclineArea(house.regionCode, house.acquisitionDate).kind : null;
   const isPopDecline = house.isPopulationDeclineArea ?? (autoKind !== null);
@@ -147,7 +158,11 @@ export function resolvePopulationDeclineSecondHome(
     !isCapitalAreaHouse(house) && effectiveAreaType === "decline"
       ? MULTI_HOUSE.POP_DECLINE_PRICE_CAP_NONCAPITAL
       : MULTI_HOUSE.POP_DECLINE_PRICE_CAP_DEFAULT;
-  if (house.officialPrice > popCap) return null; // 한도 초과 → 배제 미적용, 일반 산입
+  // MHS2612-MS-06 — 취득일 현재 기준시가. 미입력(없음·0 이하)이면 한도를 판정하지 못한다.
+  //   2호(같은 시·군·구)로 이미 불충족이 확정되면 가액과 무관하므로 미입력 표지를 붙이지 않는다(아래 반환 직전).
+  const acqPrice = house.acquisitionOfficialPrice ?? 0;
+  const acqPriceKnown = acqPrice > 0;
+  if (acqPriceKnown && acqPrice > popCap) return null; // 한도 초과 → 배제 미적용, 일반 산입
 
   // 다목 2호·라목 2호: 해당 주택 취득 전에 보유한 주택과 동일한 시·군·구에
   // 소재하는 주택이 아닐 것. 동일 시·군·구 보유주택이 있으면 특례 미적용(산입).
@@ -191,5 +206,7 @@ export function resolvePopulationDeclineSecondHome(
       `주택 ${house.id}: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).`,
     );
   }
+  // MHS2612-MS-06 — 2호로 불충족이 확정된 행은 가액을 몰라도 결론이 같다 → 미입력 표지 없음(2호 사유 문구만).
+  if (!hasSameSigunguPriorHouse && !acqPriceKnown) return { qualifies: false, popCap, warnings: [], acqPriceUndecided: true };
   return { qualifies: !hasSameSigunguPriorHouse, popCap, warnings };
 }

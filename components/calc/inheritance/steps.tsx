@@ -19,6 +19,8 @@ import { HeirComposition } from "@/components/calc/HeirComposition";
 import { CohabitantDependentSection } from "./CohabitantDependentSection";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { DebtAllocationInput } from "./DebtAllocationInput";
 import {
   Dialog,
@@ -98,6 +100,14 @@ export function Step0({
               상속개시일 (사망일) <span className="text-destructive">*</span>
             </label>
             <DateInput value={form.deathDate} onChange={(v) => set({ deathDate: v })} />
+            {/* 세액 계산 하한 — ⑧(1단계·최종)·⑫와 같은 술어·문구 (IB-4) */}
+            {deathDateBelowTaxFloor(form.deathDate) && (
+              <div data-testid="inheritance-death-date-floor-notice">
+                <ToneCard tone="rose">
+                  <p className="text-xs">{PRE_1997_INHERITANCE_TAX_MESSAGE}</p>
+                </ToneCard>
+              </div>
+            )}
           </div>
         </div>
 

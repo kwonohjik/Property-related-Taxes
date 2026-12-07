@@ -96,6 +96,15 @@ describe("차이 2 — 가산율 적용 방법 시기 구분 (상증령 §69·�
     expect(row(r, 5).surcharge).toBe(2_100_000); // 만 1년(366일) → 100M × 2.1%
   });
 
+  it("ERA-2a2 개정 미선택 종전 신청분 — 2023.2.28. 이후 납부분(4·5회)도 신청일 율 하나 · §69② 겹치지 않는 근거 안내", () => {
+    const r = calcInstallmentSchedule(pre2020);
+    // §69②는 ①(납부일 현재)의 율이 바뀔 때 나누는 규정 — 종전 §69(신청일 현재)를 따르는 이 신청분에는 나눌 율이 없다
+    const note = r.notes.find((n) => n.includes("§69②"));
+    expect(note).toContain("신청일 현재 가산율 하나로");
+    expect(note).toContain("영 제30391호 부칙 제12조");
+    expect(r.notes.some((n) => n.includes("§69②") && n.includes("확인이 필요"))).toBe(false);
+  });
+
   it("ERA-2b 부칙 제12조 선택 → 2020.2.11. 이후 납부분은 납부일 율, 2023.2.28. 이후는 구간 분할", () => {
     const r = calcInstallmentSchedule({ ...pre2020, surchargeElections: { elect2020Amendment: true } });
     expect(row(r, 1).surcharge).toBe(9_000_000); // 만 1년(366일) → 500M × 1.8%(2020-07-31 현재)

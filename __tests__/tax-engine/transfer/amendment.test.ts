@@ -104,12 +104,12 @@ describe("computeAmendment — 수정신고 추가납부세액", () => {
     expect(r.totalPayable).toBe(21_000_000);
   });
 
-  it("A6-b 경계 — 기한+3개월 당일=75%, +1일=50%", () => {
+  it("A6-b 경계 — 기한+3개월 끝(8/31 토 → 9/2, 민법 §161) 당일=75%, +1일=50%", () => {
     const at3 = computeAmendment(
       baseAmend({
         applyUnderReportingPenalty: true, underReductionMode: "auto_48_2",
         statutoryFilingDeadline: new Date("2024-05-31"),
-        amendedFilingDate: new Date("2024-08-31"), // 정확히 +3개월
+        amendedFilingDate: new Date("2024-09-02"), // 3개월 끝 8/31(토) → 9/2(월)
       }),
       50_000_000,
     );
@@ -120,7 +120,7 @@ describe("computeAmendment — 수정신고 추가납부세액", () => {
       baseAmend({
         applyUnderReportingPenalty: true, underReductionMode: "auto_48_2",
         statutoryFilingDeadline: new Date("2024-05-31"),
-        amendedFilingDate: new Date("2024-09-01"), // +3개월 1일
+        amendedFilingDate: new Date("2024-09-03"), // 연장된 끝 다음 날
       }),
       50_000_000,
     );

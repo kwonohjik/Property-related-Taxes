@@ -27,6 +27,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       regionCode: "51820",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 800_000_000,
+      acquisitionOfficialPrice: 800_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(excluded.find((e) => e.houseId === "h")?.reason).toBe("population_decline_second_home");
   });
@@ -37,6 +38,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       regionCode: "51820",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 1_000_000_000,
+      acquisitionOfficialPrice: 1_000_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(count).toBe(1);
   });
@@ -47,6 +49,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       regionCode: "28710",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 300_000_000,
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(excluded.find((e) => e.houseId === "h")?.reason).toBe("population_decline_second_home");
   });
@@ -57,6 +60,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       regionCode: "28710",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 500_000_000,
+      acquisitionOfficialPrice: 500_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(count).toBe(1);
   });
@@ -67,6 +71,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       regionCode: "26350",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 300_000_000,
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(count).toBe(1);
   });
@@ -78,6 +83,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       populationAreaType: "decline",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 800_000_000,
+      acquisitionOfficialPrice: 800_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(excluded.find((e) => e.houseId === "h")?.reason).toBe("population_decline_second_home");
   });
@@ -88,6 +94,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       regionCode: "42800",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 300_000_000,
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(count).toBe(1);
   });
@@ -99,6 +106,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       regionCode: "51150",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 300_000_000,
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(excluded.find((e) => e.houseId === "h")?.reason).toBe("population_decline_second_home");
   });
@@ -110,6 +118,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       regionCode: "51150",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 500_000_000,
+      acquisitionOfficialPrice: 500_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(count).toBe(1);
   });
@@ -120,6 +129,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       regionCode: "27720",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 800_000_000,
+      acquisitionOfficialPrice: 800_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(excluded.find((e) => e.houseId === "h")?.reason).toBe("population_decline_second_home");
   });
@@ -131,6 +141,7 @@ describe("§167의3①12 다·라목 — 인구감소지역 데이터·판정 �
       regionCode: "46840",
       acquisitionDate: new Date("2026-01-15"), // F-11 — 12호 다·라목은 2026.1.1 이후 취득분
       officialPrice: 300_000_000,
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
     });
     expect(count).toBe(1);
   });

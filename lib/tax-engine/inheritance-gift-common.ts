@@ -156,7 +156,19 @@ export function findApplicableBracket(
  *   서서이-1447, 2008.6.17.: §27 ① 분모 "총상속재산가액"에서 영리법인 등의 증여재산은 차감.
  *   분모 = totalEstateValue − nonHeirNonLegateeGifts. 상속세만 적용 (gift 모드는 무시).
  * @param assetValueForThreshold 40% 판정 기준 재산가액 (미제공 시 상속: generationSkipAssetAmount ?? totalEstateValue, 증여: taxBase로 fallback)
+ * @param eventDate 상속개시일·증여일(YYYY-MM-DD) — 2016.1.1. 전이면 40% 없이 30%(`isGenerationSkip40Era`). 미전달 = 현행.
  */
+/**
+ * §27②·§57② 미성년 20억 초과 40% 할증의 시행일 — 법률 제13557호(2015.12.15.) 부칙 §2
+ * 「이 법 시행(2016.1.1.) 이후 상속이 개시되거나 증여받는 경우부터 적용」. 그 전은 30% 단일(2015.12.31. 시행본 §27·§57).
+ */
+export const GENERATION_SKIP_40_FROM = "2016-01-01";
+
+/** 40% 할증 시행 구간인가 — 날짜 없으면 현행으로 본다(종전 호출 동작 불변). */
+export function isGenerationSkip40Era(eventDate?: string): boolean {
+  return !eventDate || eventDate >= GENERATION_SKIP_40_FROM;
+}
+
 export function calcGenerationSkipSurcharge(
   computedTax: number,
   isGenerationSkip: boolean,
@@ -167,6 +179,7 @@ export function calcGenerationSkipSurcharge(
   totalEstateValue?: number,
   nonHeirNonLegateeGifts?: number,
   assetValueForThreshold?: number,
+  eventDate?: string,
 ): { surchargeAmount: number; breakdown: CalculationStep[] } {
   if (!isGenerationSkip || computedTax <= 0) {
     return { surchargeAmount: 0, breakdown: [] };
@@ -182,7 +195,7 @@ export function calcGenerationSkipSurcharge(
       ? (generationSkipAssetAmount ?? totalEstateValue ?? taxBase)
       : taxBase);
   const surchargeRate =
-    isMinorDonee && thresholdValue > SURCHARGE_THRESHOLD ? 0.4 : 0.3;
+    isMinorDonee && isGenerationSkip40Era(eventDate) && thresholdValue > SURCHARGE_THRESHOLD ? 0.4 : 0.3;
 
   const lawRef = mode === "inheritance" ? INH.GENERATION_SKIP : GIFT.GENERATION_SKIP;
 
@@ -319,7 +332,7 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
     giftDate >= "2016-02-05" ? totalGiftAmount : currentGiftValue;
   const surchargeRate =
     isMinorDonee &&
-    giftDate >= "2016-01-01" &&
+    isGenerationSkip40Era(giftDate) &&
     thresholdValue > SURCHARGE_THRESHOLD_FOR_40
       ? 0.4
       : 0.3;

@@ -37,6 +37,7 @@ function validatorKeys(): Set<string> {
     "rental-4ho-proviso.ts",
     "final-house-restart.ts",
     "pre-designation-contract-scope.ts",
+    "selling-house-12ho-9ho.ts", // MHS2612-MS-05 — 양도 주택 9호 단서·12호 칸 ⑧ field 키
   ]);
   for (const name of readdirSync(dir)) {
     if (!(/^transfer-tax-validate.*\.ts$/.test(name) || LEAF_VALIDATORS.has(name)) || name === "transfer-tax-validate-field.ts") continue;

@@ -26,6 +26,50 @@ const SURCHARGE_SUSPENSION_KEYWORDS = [
 
 export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
   {
+    // MHS2612-MS-23 — §167의3①4호 장기사원용주택(「제공하는」 현재시제 · 무상제공기간 10년 이상)과 ④ 의무무상기간 충족 전 의제.
+    // 엔진 `dutyPeriodPendingReason`·`EMPLOYEE_HOUSING_4HO`. 원문 MST 292131(시행 2026.12.3.) 실독 2026-12-07.
+    id: "TRANSFER_DECREE.EMPLOYEE_HOUSING_4HO_AND_DUTY_PENDING_167_3",
+    citation: "소득세법 시행령 §167의3",
+    keywords: [
+      "무상으로 제공하는 사용자 소유의 주택으로서 당해 무상제공기간이 10년 이상",
+      "요건을 충족하기 전에 일반주택을 양도하는 경우에도",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // MHS2612-MS-05 — 주택 + 조합원입주권·분양권 각 1개 세대의 §167의11①9호(양도 당시 기준시가 1억 이하) 본문·단서(정비구역·사업시행구역 소재 제외).
+    // §167의10①9호와 같은 문언이다. 엔진 `HOUSE_RIGHT_ONE_EACH_SMALL_HOUSE`·`redevelopmentZoneUnknown`. 원문 MST 292131(시행 2026.12.3.) 실독 2026-12-07.
+    id: "TRANSFER_DECREE.HOUSE_RIGHT_ONE_EACH_TWO_REGIME_CLAUSES",
+    citation: "소득세법 시행령 §167의11",
+    keywords: [
+      "주택의 양도 당시 법 제99조에 따른 기준시가가 1억원 이하인 주택",
+      "사업시행구역에 소재하는 주택(주거환경개선사업의 경우 해당 사업시행자에게 양도하는 주택은 제외한다)은 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // MHS2612-MS-05 — 2주택 세대의 §167의10①9호(양도 당시 기준시가 1억 이하) 본문·단서(정비구역·사업시행구역 소재 제외). 엔진 경고·⑧ 문구 `TWO_HOUSE_SMALL_HOUSE 단서`가 인용한다.
+    // 원문 MST 292131(시행 2026.12.3.) 실독 2026-12-07.
+    id: "TRANSFER_DECREE.TWO_HOUSE_SMALL_HOUSE_ZONE_PROVISO",
+    citation: "소득세법 시행령 §167의10",
+    keywords: [
+      "주택의 양도 당시 법 제99조에 따른 기준시가가 1억원 이하인 주택",
+      "사업시행구역에 소재하는 주택(주거환경개선사업의 경우 해당 사업시행자에게 양도하는 주택은 제외한다)은 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // MHS2612-MS-05 — §167의3①12호 가·나목의 재정경제부령 요건(사업주체·분양사업자로부터 최초 매매계약 · 준공 후 미분양 확인). 12호 칸 안내문 `SMALL_NEW_HOUSE_RULE_REQUIREMENTS`.
+    // 원문 소득세법 시행규칙 MST 286379(시행 2026.5.22.) 실독 2026-12-07.
+    id: "TRANSFER_RULE.SMALL_NEW_HOUSE_REQUIREMENTS_82",
+    citation: "소득세법 시행규칙 §82",
+    keywords: [
+      "양수자가 해당 주택에 대한 매매계약",
+      "해당 주택이 준공 후 미분양주택이라는 확인을 받은 주택일 것",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // S-3 — §167의3⑤ 추징 사유(6개월 미임대 포함)·2호 의무임대기간등 산정특례. 엔진 `DUTY_PERIOD_PENDING_WARNING`.
     // 원문: `.legal-cache/article_ef_003956_제167조의3_v3.json`(2026-10-26 저장) 실독 2026-11-14.
     id: "TRANSFER_DECREE.DUTY_PERIOD_CALC_SPECIAL_167_3_5",

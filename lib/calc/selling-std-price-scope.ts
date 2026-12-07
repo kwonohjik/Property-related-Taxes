@@ -35,7 +35,7 @@ import { DEEMED_ACQUISITION_DATE } from "./transfer-163-9-base-date";
 const SURCHARGE_START = "2018-04-01";
 
 /** 주택 양도인가 — 입주권·분양권 양도는 §104⑦ 밖. 겸용·부담부증여(시가 비환산 주택 제외)는 범위 밖(머리 주석) */
-function isHouseSale(asset: AssetForm): boolean {
+export function isHouseSale(asset: AssetForm): boolean {
   return (
     (asset.assetKind === "housing" || asset.assetKind === "redevelopment_apt") &&
     !asset.isMixedUseHouse &&

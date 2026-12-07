@@ -56,6 +56,7 @@ const UNSOLD_NEW = (acq: string) => ({
 const SECOND_HOME = (acq: string) => ({
   acquisitionDate: new Date(acq),
   isPopulationDeclineArea: true,
+  acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가(한도 판정 기준)
 });
 
 describe("F-11 A — 12호 가·나목은 2024-02-29 이후 양도분부터", () => {

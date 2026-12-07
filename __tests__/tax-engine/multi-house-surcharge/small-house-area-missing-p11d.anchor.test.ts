@@ -163,6 +163,7 @@ describe("P-11-d 명부 행 전용면적 미입력 × 12호 가·나목", () => 
       completionDate: new Date("2026-02-01"),
       acquisitionPrice: 200_000_000,
       officialPrice: 350_000_000,
+      acquisitionOfficialPrice: 350_000_000, // MHS2612-MS-06
       isApartment: false,
       exclusiveArea: undefined,
     });

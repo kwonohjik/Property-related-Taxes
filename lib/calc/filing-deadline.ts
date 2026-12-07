@@ -61,8 +61,12 @@ export function isFilingOverdue(
   if (!transferDate || !filingDate) return false;
   const deadline = getFilingDeadline(transferDate, isBurdenedGift);
   if (!deadline) return false;
-  const extended = nationalTaxDeadlineEnd(parseISO(deadline)).end.toISOString().slice(0, 10);
-  return filingDate > extended;
+  return filingDate > extendedFilingDeadline(deadline);
+}
+
+/** 역상 신고기한(YYYY-MM-DD) → 국세기본법 §5① 토·일·공휴일 연장 후 기한. 기한 초과 판정은 이 값과 비교한다. */
+export function extendedFilingDeadline(deadline: string): string {
+  return nationalTaxDeadlineEnd(parseISO(deadline)).end.toISOString().slice(0, 10);
 }
 
 /** derivePenaltyFields가 읽는 현재 가산세 상태 (cross-field 파생용) */
