@@ -22,7 +22,8 @@ export function SurchargeTargetDetailCard({
   const [open, setOpen] = useState(false);
   const total = result.summaryTable?.surchargeTargetTaxableValue ?? 0;
   const perHeir = result.heirAllocationResult?.perHeir ?? {};
-  const rows = sortHeirs(heirs).filter((h) => h.relation !== "corporate");
+  // 납세의무자만 (엔진 isTaxPayer — 집계표 payerOnly와 같은 판정, RO2612 view-inheritance-07)
+  const rows = sortHeirs(heirs).filter((h) => perHeir[h.id]?.isTaxPayer !== false);
 
   return (
     <div data-testid="calc-basis-card-surcharge-target">

@@ -14,11 +14,11 @@ import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
 import { DetailTable, DetailRow, ExpandButton } from "../deduction-breakdown/shared";
 import { Frac } from "../shared/FormulaParts";
 
-/** R2: 영리법인 제외 상속인의 사전증여 증여세 산출세액 합 (⑫ 표시 조건) */
+/** R2: 납세의무자(엔진 isTaxPayer)의 사전증여 증여세 산출세액 합 (⑫ 표시 조건) — 영리법인·상속인 외 자연인은 ⑩ */
 export function hasHeirGiftCredit(result: InheritanceTaxResult, heirs: Heir[]): boolean {
   const perHeir = result.heirAllocationResult?.perHeir ?? {};
   return heirs
-    .filter((h) => h.relation !== "corporate")
+    .filter((h) => perHeir[h.id]?.isTaxPayer !== false)
     .reduce((s, h) => s + (perHeir[h.id]?.priorGiftComputedTax ?? 0), 0) > 0;
 }
 
@@ -34,7 +34,7 @@ export function HeirGiftCreditDetailCard({
 
   const perHeir = result.heirAllocationResult?.perHeir ?? {};
   const rows = sortHeirs(heirs).filter(
-    (h) => h.relation !== "corporate" && (perHeir[h.id]?.priorGiftComputedTax ?? 0) > 0,
+    (h) => perHeir[h.id]?.isTaxPayer !== false && (perHeir[h.id]?.priorGiftComputedTax ?? 0) > 0,
   );
   const total = rows.reduce((s, h) => s + (perHeir[h.id]?.priorGiftCredit ?? 0), 0);
 

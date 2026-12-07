@@ -24,6 +24,8 @@ import {
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { ASSET_CATEGORY_LABELS } from "./InheritanceTaxResultView.types";
+import { isStatutoryHeir } from "@/lib/calc/heir-allocation-summary";
+import { isRenouncedHeir } from "@/lib/tax-engine/inheritance-legal-share";
 
 interface DerivedArgs {
   result: InheritanceTaxResult;
@@ -78,7 +80,13 @@ export function useInheritanceResultDerived({
       s.add("corporate-exemption");
     if (hasAlloc && hasDebtOrCollateral) s.add("debt-allocation");
     if (hasAlloc) s.add("filing-form-9");
-    if (hasAlloc && (items.length > 0 || (priorGifts?.length ?? 0) > 0))
+    // 부표2 시트는 법정상속인·상속포기자만 둔다(buildBuppyo2Data) — 0장이면 섹션이 null이라
+    //   선택해도 출력되지 않는다. 렌더 술어와 맞춘다 (RO2612 pdf-besshi-inheritance-11)
+    if (
+      hasAlloc &&
+      (items.length > 0 || (priorGifts?.length ?? 0) > 0) &&
+      heirs!.some((h) => isStatutoryHeir(h) || isRenouncedHeir(h))
+    )
       s.add("besshi-buppyo-2");
     if (result.deductionDetail) s.add("deduction-besshi");
     s.add("valuation-detail");

@@ -12,6 +12,7 @@ import type {
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
+import { ratePercent } from "@/lib/tax-engine/tax-utils";
 
 export type SummaryGroupId =
   | "asset"
@@ -651,7 +652,8 @@ export function buildSummaryTable(
     rowId: "row-14-filingCredit",
     groupId: "final",
     rowNo: "⑭",
-    label: "신고세액공제 (⑬ × 0.03)",
+    // §69 율은 상속개시일별(10·7·5·3%) — 엔진 연도율 echo를 쓴다 (RO2612 view-inheritance-12, IG-158 형제)
+    label: `신고세액공제 (⑬ × ${ratePercent(result.creditDetail?.filingCreditRate ?? 0.03)}%)`,
     total: sumByHeirNoCorp((id) => get(id)?.filingCredit) || null,
     perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.filingCredit)),
   });

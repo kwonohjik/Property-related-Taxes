@@ -3,7 +3,8 @@
 /**
  * ③ 상속인별 과세표준 상당액 (⑥) — TaxBaseShareDetailCard (집행기준 19-17-1)
  * ㉠ 직접배부 + ㉡ 간접배부(분자×본인*1÷분모) = ㉢ 계. 영리법인 포함(㉠ 사전증여 과세표준).
- * *3 분모(computedTaxShareDenominator)는 영리법인 제외.
+ * *3 = 집계표 *3(summaryTable.distributableTaxBaseAfterGifts — 영리법인 유증분까지 제외).
+ *   ⑪ 산식의 분모(computedTaxShareDenominator)는 영리법인 유증분을 포함하므로 다르면 따로 적는다.
  * echo: perHeir.directTaxBaseShare/indirectTaxBaseShare/taxBaseShare,
  *       heirAllocationResult.indirectNumerator/indirectDistributionBase/computedTaxShareDenominator
  */
@@ -27,7 +28,9 @@ export function TaxBaseShareDetailCard({
   const perHeir = a?.perHeir ?? {};
   const numerator = a?.indirectNumerator ?? 0;
   const denomBase = a?.indirectDistributionBase ?? 0;
-  const star3 = a?.computedTaxShareDenominator ?? 0;
+  const allocDenom = a?.computedTaxShareDenominator ?? 0;
+  // 집계표 *3과 같은 값 (RO2612 view-inheritance-06). 구 결과(필드 없음)는 ⑪ 분모로 대체 — 유증 기능 전엔 같은 값.
+  const star3 = result.summaryTable?.distributableTaxBaseAfterGifts ?? allocDenom;
   const rows = sortHeirs(heirs); // ⑥은 영리법인 포함 (U6)
 
   return (
@@ -85,7 +88,10 @@ export function TaxBaseShareDetailCard({
               </div>
             );
           })}
-          <SubTotalRow label="*3 분모 (영리법인 제외)" value={formatKRW(star3)} />
+          <SubTotalRow label="*3 상속인등 과세표준상당액 (영리법인 제외)" value={formatKRW(star3)} />
+          {allocDenom !== star3 && (
+            <DetailRow label="⑪ 배부 분모 (영리법인 유증분 포함)" value={formatKRW(allocDenom)} muted />
+          )}
         </DetailTable>
       </div>
     </div>

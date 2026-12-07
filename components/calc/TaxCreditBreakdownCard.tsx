@@ -404,8 +404,13 @@ function CreditRow({ label, amount, lawRef, highlight, formula }: CreditRowProps
           - {amount.toLocaleString()}
         </span>
       </div>
-      {expanded && formula && (
-        <div className="ml-3 px-3 py-2 text-caption text-gray-600 dark:text-gray-400 bg-gray-50/60 dark:bg-gray-900/40 rounded-md space-y-1">
+      {/* 접혀도 마운트 — 인쇄 시 자동 펼침 (print-only-css-toggle, RO2612 print-wiring-06) */}
+      {formula && (
+        <div
+          className={`ml-3 px-3 py-2 text-caption text-gray-600 dark:text-gray-400 bg-gray-50/60 dark:bg-gray-900/40 rounded-md space-y-1 ${
+            expanded ? "" : "hidden print:block"
+          }`}
+        >
           {formula}
         </div>
       )}

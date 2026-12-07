@@ -77,8 +77,11 @@ export function PriorGiftSummaryTable({ priorGifts }: Props) {
   // 영리법인 행은 산출세액을 `corporateGiftComputedTax`에 저장하고 `computedTax`는 두지 않는다
   // — 형제 표(InheritanceFilingFormTable:200)와 같은 분기를 쓴다. 종전에는 computedTax만 읽어
   // 영리법인 사전증여의 산출세액 칸·소계가 항상 공란이었다.
+  // 상속인·수유자 행은 엔진 ⑫a와 같은 소스(giftTaxPaid — inheritance-allocation.ts computedTaxByDonee)를 쓴다.
+  //   상속세 마법사는 기납부 증여세를 giftTaxPaid에만 저장하므로 computedTax로 읽으면 늘 공란이었다
+  //   (RO2612 view-inheritance-10).
   const computedTaxOf = (g: (typeof priorGifts)[number]): number | undefined =>
-    g.beneficiaryType === "corporate" ? g.corporateGiftComputedTax : g.computedTax;
+    g.beneficiaryType === "corporate" ? g.corporateGiftComputedTax : g.giftTaxPaid;
   const totalComputed = priorGifts.reduce((acc, g) => acc + (computedTaxOf(g) ?? 0), 0);
   /** 전 회차가 auto(과세표준 미입력)면 공제·과세표준 소계는 의미가 없다. */
   const allAutoDerived = priorGifts.every((g) => g.giftTaxBase == null);

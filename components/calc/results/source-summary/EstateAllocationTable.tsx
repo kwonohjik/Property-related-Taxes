@@ -44,7 +44,7 @@ export function EstateAllocationTable({
 }: Props) {
   if (!estateItems || estateItems.length === 0) return null;
 
-  const groups = groupEstateItems(estateItems);
+  const groups = groupEstateItems(estateItems, deathDate);
   const groupMap = new Map<string, GroupedEstateItems>(
     groups.map((g) => [g.group, g] as const),
   );

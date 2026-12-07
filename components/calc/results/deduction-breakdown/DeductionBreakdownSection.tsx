@@ -49,6 +49,26 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
   // §22② 최대주주 제외 자산 존재 여부
   const hasSection22Excluded = (estateItems ?? []).some(isSection22MajorShareholderExcluded);
 
+  // 비거주자 — 엔진은 §18 기초공제 외 거주자 전용 공제를 0으로 만들지만 detail은 계산값 그대로 echo한다.
+  //   detail을 그리면 「인적공제 0」 아래 공제된 것 같은 산식이 나온다 (RO2612 view-inheritance-14).
+  const isNonResident = result.decedentType === "non_resident";
+
+  // 가업·영농·동거주택 detail은 입력이 없어도 엔진이 늘 채운다 — 입력·미적용 사유가 있을 때만 카드를 그린다
+  //   (RO2612 view-inheritance-13). 가업: legacy 0원 경로만 breakdown이 비어 있다 / 영농: evaluated /
+  //   동거주택: 주택가액 또는 미적용 사유(isExcluded — IG-076 경로 유지).
+  const showFamilyBusiness =
+    dd.familyBusinessDeduction > 0 ||
+    (!isNonResident && (dd.familyBusinessDetail?.breakdown?.length ?? 0) > 0);
+  const showFarming =
+    dd.farmingDeduction > 0 ||
+    (!isNonResident &&
+      (dd.farmingDetail?.evaluated === true || (dd.farmingDetail?.appliedAssetValue ?? 0) > 0));
+  const showCohabit =
+    dd.cohabitationDeduction > 0 ||
+    (!isNonResident &&
+      (dd.cohabitDeductionDetail?.isExcluded === true ||
+        (dd.cohabitDeductionDetail?.housingValue ?? 0) > 0));
+
   return (
     <div
       className="border rounded-xl overflow-hidden"
@@ -102,8 +122,11 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
                 triggerLabel="기초공제 (§18)"
                 triggerValue={formatKRW(dd.basicDeduction)}
               />
+              {isNonResident && (
+                <Row label="ⓘ 비거주자 — 인적공제 등 거주자 전용 공제 배제 (§18 기초공제만)" value="적용 안 함" />
+              )}
               <PersonalDeductionDetailCard
-                detail={dd.personalDeductionDetail}
+                detail={isNonResident ? undefined : dd.personalDeductionDetail}
                 deathDate={deathDate}
                 triggerLabel="인적공제 합계 (§20)"
                 triggerValue={formatKRW(dd.personalDeductionTotal)}
@@ -121,18 +144,19 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
           )}
 
           {/* ② 가업상속공제 */}
-          {(dd.familyBusinessDeduction > 0 || dd.familyBusinessDetail !== undefined) && (
+          {showFamilyBusiness && (
             <FamilyBusinessDetailCard
               detail={dd.familyBusinessDetail}
               triggerLabel="가업상속 공제 (§18의2)"
               triggerValue={formatKRW(dd.familyBusinessDeduction)}
               heirs={heirs}
               heirId={familyBusinessHeirId}
+              deathDate={deathDate}
             />
           )}
 
           {/* 영농상속공제 */}
-          {(dd.farmingDeduction > 0 || dd.farmingDetail !== undefined) && (
+          {showFarming && (
             <FarmingDeductionDetailCard
               detail={dd.farmingDetail}
               triggerLabel="영농상속 공제 (§18의3)"
@@ -181,7 +205,7 @@ export function DeductionBreakdownSection({ result, estateItems, debtItems, heir
               엔진은 §23의2 미적용(1+1 입주권·분양권·동거 10년 미충족) 시 공제를 0으로 만들면서
               동시에 `cohabitDeductionDetail.isExcluded=true`를 채운다. 종전 게이트(>0)는 그 순간
               카드를 언마운트해, 카드가 가진 미적용 배지·상세표가 «어떤 입력으로도» 나올 수 없었다. */}
-          {(dd.cohabitationDeduction > 0 || dd.cohabitDeductionDetail !== undefined) && (
+          {showCohabit && (
             <CohabitDeductionDetailCard
               detail={dd.cohabitDeductionDetail}
               triggerLabel="동거주택 공제 (§23의2)"

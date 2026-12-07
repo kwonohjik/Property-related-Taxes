@@ -97,7 +97,7 @@ export interface GroupedEstateItems {
   groupValuationTotal: number;
 }
 
-export function groupEstateItems(items: EstateItem[]): GroupedEstateItems[] {
+export function groupEstateItems(items: EstateItem[], deathDate?: string): GroupedEstateItems[] {
   const map = new Map<EstateGroupKey, EstateItem[]>();
   for (const item of items) {
     const g = resolveEstateGroup(item.category);
@@ -106,7 +106,8 @@ export function groupEstateItems(items: EstateItem[]): GroupedEstateItems[] {
   }
   const result: GroupedEstateItems[] = [];
   for (const [group, groupItems] of map.entries()) {
-    const total = groupItems.reduce((acc, it) => acc + resolveValuation(it), 0);
+    // 소계도 행·합계와 같은 평가기준일로 평가한다 (U-18 누락분 — RO2612 view-inheritance-08)
+    const total = groupItems.reduce((acc, it) => acc + resolveValuation(it, deathDate), 0);
     result.push({ group, items: groupItems, groupValuationTotal: total });
   }
   return result;

@@ -1,11 +1,13 @@
 "use client";
 
 /**
- * ⑤ 상속인·수유자가 아닌 자(영리법인)의 증여세액 공제 (⑩) — CorporateGiftCreditDetailCard (§3의2②)
- * ⑩a 증여세 산출세액 / ⑩b 한도(산출세액×영리법인 과세표준÷과세표준) / ⑩c Min
- * 영리법인 과세표준 = taxBase − computedTaxShareDenominator (역산 R4)
- * echo: perHeir[corp].priorGiftComputedTax/priorGiftCreditLimit · corporateExemption.amount ·
- *       summaryTable.corporateExemptionLimitDisplay
+ * ⑤ 상속인·수유자가 아닌 자(영리법인·상속인 외 자연인)의 증여세액 공제 (⑩) — CorporateGiftCreditDetailCard (§28)
+ * ⑩a 증여세 산출세액 / ⑩b 한도(산출세액×그 사람의 증여 과세표준÷과세표준) / ⑩c Min
+ * 대상 = 엔진 isTaxPayer === false 전원 — 상속인별 집계표 ⑩a~c와 같은 집합(RO2612 view-inheritance-07).
+ * ⑩c = 영리법인 사전증여 §28 공제(priorGiftCreditAmount) + 상속인 외 자연인 공제(nonHeirGiftCredit).
+ *   영리법인 유증분 §3의2② 면제는 증여세액공제가 아니어서 넣지 않는다 — 집계표 ⑩d (view-inheritance-04).
+ * echo: perHeir.priorGiftComputedTax/priorGiftCreditLimit/nonHeirGiftCreditLimit/nonHeirGiftCredit ·
+ *       corporateExemption.priorGiftCreditAmount
  */
 
 import { useState } from "react";
@@ -25,11 +27,16 @@ export function CorporateGiftCreditDetailCard({
   const [open, setOpen] = useState(false);
   const a = result.heirAllocationResult;
   const perHeir = a?.perHeir ?? {};
-  const corps = sortHeirs(heirs).filter((h) => h.relation === "corporate");
+  const corps = sortHeirs(heirs).filter((h) => perHeir[h.id]?.isTaxPayer === false);
   if (corps.length === 0) return null;
 
-  const exemption = result.corporateExemption?.amount ?? 0;
-  const limitDisplay = result.summaryTable?.corporateExemptionLimitDisplay ?? 0;
+  const exemption =
+    (result.corporateExemption?.priorGiftCreditAmount ?? 0) +
+    corps.reduce((s, h) => s + (perHeir[h.id]?.nonHeirGiftCredit ?? 0), 0);
+  const bequestExemption = corps.reduce(
+    (s, h) => s + (perHeir[h.id]?.corporateBequestExemption ?? 0),
+    0,
+  );
 
   return (
     <div data-testid="calc-basis-card-corporate-credit">
@@ -45,10 +52,14 @@ export function CorporateGiftCreditDetailCard({
           {corps.map((h) => {
             const p = perHeir[h.id];
             if (!p) return null;
+            const isNatural = p.nonHeirGiftCreditLimit !== undefined; // 상속인 외 자연인 (§28② 본문)
             return (
               <div key={h.id}>
                 <DetailRow label={`${labelOf(h.id, heirs)} ⓐ 증여세 산출세액`} value={formatKRW(p.priorGiftComputedTax ?? 0)} />
-                <DetailRow label={`${labelOf(h.id, heirs)} ⓑ 공제 한도`} value={formatKRW(p.priorGiftCreditLimit ?? 0)} />
+                <DetailRow
+                  label={`${labelOf(h.id, heirs)} ⓑ 공제 한도`}
+                  value={formatKRW((isNatural ? p.nonHeirGiftCreditLimit : p.priorGiftCreditLimit) ?? 0)}
+                />
                 <DetailRow
                   label={
                     <>
@@ -60,7 +71,7 @@ export function CorporateGiftCreditDetailCard({
                           자연인 사전증여 과세표준)이 된다. 법인이 2곳 이상이거나 비상속인 자연인
                           사전증여가 있으면 산식과 값이 어긋났다. 엔진 echo를 행마다 그대로 쓴다. */}
                       <Frac
-                        top={`영리법인 과세표준 ${formatKRW(p.directTaxBaseShare ?? 0)}`}
+                        top={`${isNatural ? "증여재산 과세표준" : "영리법인 과세표준"} ${formatKRW(p.directTaxBaseShare ?? 0)}`}
                         bottom={`과세표준 ${formatKRW(result.taxBase)}`}
                       />
                     </>
@@ -73,10 +84,12 @@ export function CorporateGiftCreditDetailCard({
             );
           })}
           <SubTotalRow label="ⓒ 공제할 증여세액 = ⓐ와 ⓑ 중 작은 금액" value={formatKRW(exemption)} />
-          <div className="px-3 py-2 text-caption text-muted-foreground leading-relaxed">
-            ⓘ 합계행 공제 한도 {formatKRW(limitDisplay)}는 산출세액+세대생략(⑨ 소계) 기준(할증 포함),
-            영리법인 행 한도는 산출세액(⑦) 기준(할증 미포함)으로 차이가 있습니다. 주주 환원 명세는 별지 부표5 참조.
-          </div>
+          {bequestExemption > 0 && (
+            <div className="px-3 py-2 text-caption text-muted-foreground leading-relaxed">
+              ⓘ 영리법인 유증분 면제세액 {formatKRW(bequestExemption)}(§3의2②)은 증여세액공제가 아니어서
+              ⓒ에 넣지 않습니다 — 상속인별 집계표 ⑩d·위 ⑪ 산출세액 배부의 영리법인 행 참조. 주주 환원 명세는 별지 부표5 참조.
+            </div>
+          )}
         </DetailTable>
       </div>
     </div>
