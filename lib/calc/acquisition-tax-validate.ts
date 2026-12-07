@@ -23,6 +23,10 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { formReportedPrice } from "@/lib/calc/acquisition-form-price";
 import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
+import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
+import { formAcquisitionDate } from "@/lib/calc/acquisition-form-date";
+import { format } from "@/lib/tax-engine/utc-date";
+import { localTodayAsUtc } from "@/lib/tax-engine/utc-date";
 
 /**
  * 단계 공통 cross-field 검증.
@@ -57,7 +61,15 @@ export function validateAcquisitionCrossFields(
 
   // ── step 5 (감면) — 생애최초 소형주택(지특법 §36의3①1호 가~다목) 요건 대조 ──
   // ⑫(`lib/validators/acquisition-input.ts`)·엔진과 같은 술어. ④가 보내는 조건(주택·생애최초)과 같은 축.
-  if (step === 5 && form.propertyType === "housing" && form.isFirstHome && form.isSmallHouseFirstHome) {
+  // 엔진이 요건을 보는 경우(유상거래 · 2025.1.1. 이후 취득)만 막는다 — 그 밖은 엔진이 200만원 한도·감면 제외로 계산하고 고지한다.
+  // 취득일은 화면 Step5와 같은 값(비면 오늘 — 엔진 규약).
+  if (
+    step === 5 && form.propertyType === "housing" && form.isFirstHome && form.isSmallHouseFirstHome &&
+    isSmallHouseCheckApplicable({
+      acquisitionCause: form.acquisitionCause,
+      acquisitionDate: formAcquisitionDate(form) ?? format(localTodayAsUtc(), "yyyy-MM-dd"),
+    })
+  ) {
     const area = parseFloat(form.areaSqm);
     const small = smallHouseRequirementIssue({
       areaSqm: Number.isFinite(area) ? area : undefined,

@@ -20,6 +20,8 @@ import {
 } from "@/lib/calc/acquisition-required-inputs";
 import { smallHouseRequirementIssue } from "@/lib/tax-engine/acquisition-first-home-era";
 import { smallHouseIssueMessage } from "@/lib/tax-engine/acquisition-first-home-era";
+import { isSmallHouseCheckApplicable } from "@/lib/tax-engine/acquisition-first-home-era";
+import { determineAcquisitionTiming } from "@/lib/tax-engine/acquisition-timing";
 
 // ============================================================
 // 공통 프리미티브
@@ -547,7 +549,23 @@ export const acquisitionTaxInputSchema = z.object({
   // 엔진은 전체 주택 시가표준액이 있을 때만 이 판정을 한다. ④는 주택이면 토글 값을 항상 싣는다.
   // 생애최초 소형주택(지특법 §36의3①1호 가~다목) — 전용 60㎡·3억(수도권 6억) 요건과 모순이면 300만원 한도가
   // 조용히 적용됐다. ⑧(`lib/calc/acquisition-tax-validate.ts`)·엔진과 같은 술어(Q-1 (가) 면적 필수).
-  if (d.propertyType === "housing" && d.isFirstHome === true && d.isSmallHouseFirstHome === true) {
+  // 엔진이 요건을 보는 경우(유상거래 · 2025.1.1. 이후 취득)만 — 엔진과 같은 §20 취득일(`acquisition-tax.ts` timingResult).
+  if (
+    d.propertyType === "housing" && d.isFirstHome === true && d.isSmallHouseFirstHome === true &&
+    isSmallHouseCheckApplicable({
+      acquisitionCause: d.acquisitionCause,
+      acquisitionDate: determineAcquisitionTiming({
+        acquisitionCause: d.acquisitionCause,
+        balancePaymentDate: d.balancePaymentDate || undefined,
+        registrationDate: d.registrationDate || undefined,
+        contractDate: d.contractDate || undefined,
+        usageApprovalDate: d.usageApprovalDate || undefined,
+        actualUsageDate: d.actualUsageDate || undefined,
+        deemedAcquisitionDate: d.balancePaymentDate || undefined,
+        installments: d.installments,
+      }).acquisitionDate,
+    })
+  ) {
     const small = smallHouseRequirementIssue({
       areaSqm: d.areaSqm,
       acquisitionValue: d.reportedPrice,

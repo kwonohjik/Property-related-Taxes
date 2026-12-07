@@ -20,6 +20,7 @@
 import { resolveFirstHomeRegime } from "../acquisition-first-home-era";
 import { judgeFirstHomeEligibility } from "../acquisition-first-home-era";
 import { calcFirstHomeReductionAmount } from "../acquisition-first-home-era";
+import { FIRST_HOME_ONEROUS_CAUSES } from "../acquisition-first-home-era";
 import { ACQUISITION, ACQUISITION_CONST } from "../legal-codes";
 import type { SurchargeDecision } from "../types/acquisition.types";
 
@@ -397,6 +398,18 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
     warnings.push(luxuryResult.reason);
 
     return {
+      // 지특법 §177 — 고급주택 등은 이 법의 감면대상에서 제외(생애최초 토글을 조용히 버리지 않고 고지)
+      ...(isHousing && input.isFirstHome
+        ? {
+            firstHomeReduction: {
+              isEligible: false,
+              reductionAmount: 0,
+              warnings: [
+                `생애최초 감면 미적용 — 사치성 재산(${ACQUISITION.LUXURY_SURCHARGE_PROVISION})인 ${input.luxuryType === "villa" ? "별장" : "고급주택"}은 ${ACQUISITION.REDUCTION_EXCLUDED_PROPERTY}에 따라 감면대상에서 제외됩니다.`,
+              ],
+            },
+          }
+        : {}),
       isSurcharged: luxuryResult.isSurcharged,
       surchargeRate: luxuryResult.surchargeRate,
       surchargeReason: luxuryResult.reason,
@@ -596,12 +609,17 @@ function calcFirstHomeReduction(
   surchargeRate: number | undefined
 ): ExtendedSurchargeDecision["firstHomeReduction"] {
   if (!input.isFirstHome) return undefined;
+  if (input.propertyType !== "housing") return undefined;
 
-  const isOnerousHousing =
-    input.propertyType === "housing" &&
-    ["purchase", "auction", "exchange"].includes(input.acquisitionCause);
-
-  if (!isOnerousHousing) return undefined;
+  if (!FIRST_HOME_ONEROUS_CAUSES.includes(input.acquisitionCause)) {
+    return {
+      isEligible: false,
+      reductionAmount: 0,
+      warnings: [
+        `생애최초 감면 미적용 — ${ACQUISITION.FIRST_HOME_REDUCTION}①은 주택을 유상거래(부담부증여는 제외한다)로 취득하는 경우에만 감면합니다.`,
+      ],
+    };
+  }
 
   // §20 취득일 — 미전달 시 잔금일 → 오늘(엔진 취득시기 기본값과 같은 규약)
   const acquisitionDate = input.acquisitionDate ?? input.balanceDate ?? new Date().toISOString().slice(0, 10);

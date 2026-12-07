@@ -639,6 +639,8 @@ export interface AcquisitionTaxResult {
   propertyType: PropertyObjectType;
   acquisitionCause: AcquisitionCause;
   acquisitionValue: number;      // 실제 적용 취득가액
+  /** 지분 취득 주택의 세율 판정 가액 — 전체 주택의 취득당시가액(지분 가액을 지분율로 나눈 값, 지방세법 §11①8호 후단). 지분 취득이 아니면 undefined */
+  housingShareRateBasis?: number;
 
   // ─── 과세표준 ───
   taxBase: number;               // 최종 과세표준 (원 단위 — 취득세 과세표준 절사 규정 없음)

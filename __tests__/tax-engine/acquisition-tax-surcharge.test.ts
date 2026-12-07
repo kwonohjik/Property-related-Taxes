@@ -353,8 +353,10 @@ describe("assessSurcharge — 생애최초 감면", () => {
       isFirstHome: true,
       isMetropolitan: false,
     });
-    // 상속은 isOnerousHousing 아님 → firstHomeReduction=undefined
-    expect(result.firstHomeReduction).toBeUndefined();
+    // 상속은 §36의3① 유상거래 아님 → 감면 0 + 미적용 고지(AQ-4 — 종전엔 토글을 고지 없이 버렸다)
+    expect(result.firstHomeReduction?.isEligible).toBe(false);
+    expect(result.firstHomeReduction?.reductionAmount).toBe(0);
+    expect(result.firstHomeReduction?.warnings.join("")).toContain("유상거래(부담부증여는 제외한다)");
   });
 });
 

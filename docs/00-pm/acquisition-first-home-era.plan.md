@@ -133,3 +133,10 @@ C·D는 소득 토글이 꺼져 있으면 0(「모름」= 혜택 불성립 + 확
 1. Pre-Do: anchor 시료 A~H 작성 → 수정 전 실패 확인
 2. PR-1 엔진 → `acquisition-cost-review` → push(load 게이트) → CI 전건 SUCCESS + head 일치 → 머지
 3. PR-2 화면 → `ui-engine-sync-checker` → Playwright E2E → 머지
+
+## 후속 — 형제 리뷰 2026-12-07 (AQ-3 · AQ-4)
+
+- **AQ-3** 지분 취득 주택 + 선형보간: 엔진은 전체 주택 가액(지방세법 §11①8호 후단)으로 세율을 정하는데 결과 화면 `LinearInterpolationGraph`·`RateScenarioTable`이 지분 가액으로 그렸다(지분 3.5억/50% → 엔진 1.67%, 그래프 「3.5억」). 결과에 `housingShareRateBasis`(지분 취득일 때만)를 싣고 두 컴포넌트가 그 값과 「전체 주택 가액」 라벨을 쓴다. 세액 불변.
+- **AQ-4 (a)** ⑧·⑫가 엔진이 소형주택 요건을 보지 않는 경우에도 막았다 — 2024 매매+소형 토글+70㎡(엔진 200만원 한도+고지)·2025 증여+소형 토글+면적 미입력. 공용 술어 `isSmallHouseCheckApplicable`(유상거래 원인 `FIRST_HOME_ONEROUS_CAUSES` · 300만원 구간)로 ⑧(`formAcquisitionDate`)·⑫(`determineAcquisitionTiming`, 엔진과 같은 §20 취득일)를 게이트.
+- **AQ-4 (b)** 생애최초 토글을 고지 없이 버리던 경로에 고지: 유상거래가 아닌 원인(증여·부담부증여·상속 등 — §36의3① 「유상거래(부담부증여는 제외한다)」) · 사치성 중과 분기(고급주택 — 지방세특례제한법 §177 3호, `ACQUISITION.REDUCTION_EXCLUDED_PROPERTY` 매니페스트 등록). 세액 불변.
+- anchor: `__tests__/components/acquisition-aq3-aq4.anchor.test.tsx`(10건 · 뮤테이션 5/5). 기존 `acquisition-tax-surcharge.test.ts` 「상속은 생애최초 감면 대상 아님」은 undefined → 미적용 고지로 단언 갱신.
