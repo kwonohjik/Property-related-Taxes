@@ -59,6 +59,24 @@ import { isForProfitCorporate } from "./inheritance-gift-common";
 import { toCollateralDebtItems } from "./inheritance-collateral-debt";
 import type { TaxBracket } from "./types";
 
+/**
+ * §26 세율 연혁 — 1999.12.28. 개정(법률 제6048호) 부칙 §2: 2000.1.1. 이후 상속개시분부터 현행표(30억 초과 50%).
+ * 그 전(1997.1.1. 시행본 = 1999.1.1. 시행본)은 10억~50억 40%·50억 초과 45%. 1997.1.1. 전은 ⑧·⑫가 막는다.
+ * 부칙 §5(2000 이후 상속에 2000 전 증여분을 합산해 30억 초과 시 종전 세율 안분)는 구현하지 않았다 — 확인 필요.
+ */
+export const INHERITANCE_BRACKETS_PRE_2000: TaxBracket[] = [
+  { min: 0,             max: 100_000_000,   rate: 0.10, deduction: 0           },
+  { min: 100_000_001,   max: 500_000_000,   rate: 0.20, deduction: 10_000_000  },
+  { min: 500_000_001,   max: 1_000_000_000, rate: 0.30, deduction: 60_000_000  },
+  { min: 1_000_000_001, max: 5_000_000_000, rate: 0.40, deduction: 160_000_000 },
+  { min: 5_000_000_001, max: null,          rate: 0.45, deduction: 410_000_000 },
+];
+
+/** 상속개시일이 2000.1.1. 전이면 종전 §26 표, 아니면 주입된 현행 표 */
+export function resolveInheritanceBrackets(deathDate: string, current: TaxBracket[]): TaxBracket[] {
+  return deathDate && deathDate < "2000-01-01" ? INHERITANCE_BRACKETS_PRE_2000 : current;
+}
+
 // ============================================================
 // 상속세 메인 계산
 // ============================================================
@@ -80,7 +98,7 @@ export function calcInheritanceTax(
   input: InheritanceTaxInput,
   options: InheritanceTaxEngineOptions = {},
 ): InheritanceTaxResult {
-  const brackets = options.brackets ?? DEFAULT_INHERITANCE_GIFT_BRACKETS;
+  const brackets = resolveInheritanceBrackets(input.deathDate, options.brackets ?? DEFAULT_INHERITANCE_GIFT_BRACKETS);
   const appliedLawDate = input.deathDate;
   const allBreakdown: CalculationStep[] = [];
   const allWarnings: string[] = [];

@@ -24,6 +24,7 @@ import {
 import {
   resolveMinorBeneficiary,
   calcGenerationSkipSurcharge,
+  isGenerationSkip40Era,
 } from "./inheritance-gift-common";
 import { INH } from "./legal-codes";
 import { safeMultiplyThenDivide } from "./tax-utils";
@@ -129,11 +130,11 @@ export function computeGenerationSkipSurcharge(
         continue;
       }
 
-      // §27②: 미성년 + 개인재산 20억 초과 → 40%, 그 외 30%
+      // §27②: 미성년 + 개인재산 20억 초과 → 40%, 그 외 30% — 40%는 2016.1.1. 이후 상속개시분부터(IB-3)
       // 할증율을 정수(×10)로 올려 safeMultiplyThenDivide(BigInt 단일 floor)로 계산 —
       // 정본 calcGenerationSkipSurcharge(안분 경로)와 동일 패턴. 부동소수 rate 곱 제거 (L-1).
       const rateTenths =
-        isMinor && numerator > MINOR_SURCHARGE_THRESHOLD ? 4 : 3;
+        isMinor && isGenerationSkip40Era(input.deathDate) && numerator > MINOR_SURCHARGE_THRESHOLD ? 4 : 3;
       const rate = rateTenths / 10; // 표시용 echo (0.3 / 0.4)
 
       const surcharge =
@@ -183,6 +184,8 @@ export function computeGenerationSkipSurcharge(
       input.generationSkipAssetAmount,
       surchargeDenominator,
       nonHeirNonLegateeGifts,
+      undefined,
+      input.deathDate,
     );
     generationSkipSurcharge = genSkipResult.surchargeAmount;
     perHeirSurcharge = undefined;
@@ -200,6 +203,7 @@ export function computeGenerationSkipSurcharge(
     if (generationSkipSurcharge > 0) {
       const surchargeRate =
         (input.isMinorHeir ?? false) &&
+        isGenerationSkip40Era(input.deathDate) &&
         (input.generationSkipAssetAmount ?? 0) > MINOR_SURCHARGE_THRESHOLD
           ? 0.4
           : 0.3;

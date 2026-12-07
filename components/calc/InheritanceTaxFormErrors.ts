@@ -4,6 +4,8 @@
  * `InheritanceTaxForm.tsx`에서 분리했다(800줄 정책). 그 파일은 폼 상태·렌더링을 맡고,
  * 여기는 필드 라벨·API 오류 포매팅·단계별 필수값 수집만 맡는다(순수 함수 · leaf).
  */
+import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { validateFinancialSavingsFields } from "@/lib/calc/inheritance-validate";
 import { validateCryptoFields } from "@/lib/calc/inheritance-validate";
 import { validateReceivableItem } from "@/lib/calc/estate-item-receivable-validate";
@@ -176,6 +178,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
   const errors: string[] = [];
   if (step === 0) {
     if (!form.deathDate) errors.push("상속개시일(사망일)을 입력하세요.");
+    else if (deathDateBelowTaxFloor(form.deathDate)) errors.push(PRE_1997_INHERITANCE_TAX_MESSAGE);
     if (form.heirs.length === 0)
       errors.push(
         "상속인·수유자를 1명 이상 등록하세요. (협의분할·법정상속분 안분의 기준)",

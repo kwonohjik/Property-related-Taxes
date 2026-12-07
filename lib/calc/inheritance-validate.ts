@@ -9,6 +9,8 @@
  *   - 자동 안분 fallback 금지 — 미입력은 검증 오류
  */
 
+import { deathDateBelowTaxFloor } from "./inheritance-required-inputs";
+import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
 import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import type {
   InheritanceTaxInput,
@@ -94,6 +96,7 @@ export function validateInheritanceTaxInput(
   input: InheritanceTaxInput,
 ): string | null {
   if (!input.deathDate) return "상속개시일을 입력하세요.";
+  if (deathDateBelowTaxFloor(input.deathDate)) return PRE_1997_INHERITANCE_TAX_MESSAGE;
   if (input.estateItems.length === 0) return "상속재산을 1개 이상 입력하세요.";
 
   // ⑧ 장례비 음수 가드 (상증령 §9②) — Zod min(0) 통과 후에도 방어적 검증

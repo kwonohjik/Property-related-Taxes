@@ -15,7 +15,7 @@ import {
   resolveFinancialDebt,
   resolveFinancialEligibility,
 } from "@/lib/calc/financial-deduction-resolver";
-import { getValuatedAmount } from "@/lib/calc/inheritance-deduction-suggest";
+import { resolveFinancialAssetValue } from "@/lib/tax-engine/inheritance-tax-financial-value"; // §22 base (IB-1)
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
 
 const TIER_LABELS: Record<string, string> = {
@@ -46,11 +46,11 @@ export function FinancialDeductionDetailCard({
 
   // §22② 최대주주 제외 (기존 FinancialDeductionCountRow 로직 흡수)
   const excludedBySection22 = (estateItems ?? []).filter(isSection22MajorShareholderExcluded);
-  const excludedTotal = excludedBySection22.reduce((sum, i) => sum + getValuatedAmount(i, deathDate), 0);
+  const excludedTotal = excludedBySection22.reduce((sum, i) => sum + resolveFinancialAssetValue(i, deathDate), 0);
 
   const eligibleAssets = (estateItems ?? []).filter(resolveFinancialEligibility);
   const eligibleDebts = (debtItems ?? []).filter(resolveFinancialDebt);
-  const assetTotal = eligibleAssets.reduce((sum, i) => sum + getValuatedAmount(i, deathDate), 0);
+  const assetTotal = eligibleAssets.reduce((sum, i) => sum + resolveFinancialAssetValue(i, deathDate), 0);
   const debtTotal = eligibleDebts.reduce((sum, d) => sum + d.amount, 0);
   const hasCountInfo =
     eligibleAssets.length > 0 || eligibleDebts.length > 0 || excludedBySection22.length > 0;
