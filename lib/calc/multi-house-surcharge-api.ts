@@ -55,6 +55,18 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
  * ⑬ fetch — 판정 route envelope(`{ data }` · `{ error: { code, message, fieldErrors? } }`)는 1주택 판정과 같다.
  * `simulation`을 주면 같은 요청이 판정과 세부담 시뮬레이션(D3c)을 함께 돌려준다.
  */
+/**
+ * MHS2612-MS-56 — route가 `propertySchema`를 `property` 아래에 중첩해 400 fieldErrors 키에 `property.`가 붙는다.
+ * 선두 `property.`만 떼어 1주택 판정과 같은 한국어 라벨(`translateField`)로 보인다. `sellingRightValue`·`simulation.*`은 그대로 둔다.
+ */
+export function stripPropertyPrefix(fieldErrors: Record<string, string[]>): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [key, msgs] of Object.entries(fieldErrors)) {
+    out[key.startsWith("property.") ? key.slice("property.".length) : key] = msgs;
+  }
+  return out;
+}
+
 export async function callMultiHouseSurchargeJudgmentAPI(
   form: OneHouseJudgmentFormData,
   simulation?: SurchargeSimulationInputForm,
@@ -72,7 +84,7 @@ export async function callMultiHouseSurchargeJudgmentAPI(
     const error = (json as { error?: { message?: string; fieldErrors?: Record<string, string[]> } } | null)?.error;
     const message = error?.message ?? `HTTP ${res.status}`;
     if (error?.fieldErrors && Object.keys(error.fieldErrors).length > 0) {
-      throw new Error(formatFieldErrors(error.fieldErrors, message));
+      throw new Error(formatFieldErrors(stripPropertyPrefix(error.fieldErrors), message));
     }
     throw new Error(message);
   }

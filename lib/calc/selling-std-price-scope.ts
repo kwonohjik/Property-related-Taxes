@@ -31,7 +31,7 @@ import { isRedev166_3PreDeemedAsset } from "./transfer-tax-validate-clause-a";
 import { bgMarketHousingSellingStdPriceCell, stdPriceAtTransferComesFromElsewhere } from "./burdened-gift-transfer-price-scope";
 import { DEEMED_ACQUISITION_DATE } from "./transfer-163-9-base-date";
 
-/** §104⑦ 다주택 중과 시행일 — 그 전 양도는 중과가 없다 */
+/** §104⑦ 다주택 중과 시행일 — §104⑦ 시행 전 양도는 이 축의 중과가 없다 (MHS2612-MS-61) */
 const SURCHARGE_START = "2018-04-01";
 
 /** 주택 양도인가 — 입주권·분양권 양도는 §104⑦ 밖. 겸용·부담부증여(시가 비환산 주택 제외)는 범위 밖(머리 주석) */

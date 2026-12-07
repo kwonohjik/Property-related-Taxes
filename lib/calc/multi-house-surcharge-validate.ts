@@ -9,7 +9,7 @@
  *
  * 중과 축은 계산기 ⑧과 **같은 leaf**(`transfer-tax-validate-surcharge-axis.ts`)를 부르고, 게이트는 ⑤ 위젯과 같은 술어다:
  * - 명부 행: `houseRowSurchargeAxisIssue` — 1주택 검증이 그 행에 이미 오류를 냈으면 더하지 않는다(계산기와 같은 「행별 첫 오류 1건」).
- *   가액기준 행의 기준시가(`houseRowIsValueCriteria`) — 비우면 엔진이 0을 3억 이하로 읽는다.
+ *   가액기준 행의 기준시가(`houseRowIsValueCriteria`) — 비우면 ④가 0을 싣고 엔진은 0을 미입력으로 본다(MHS2612-MS-61).
  * - 양도 주택: M1 양도 당시 기준시가(`sellingTransferStdPriceRequired`) · 자체 배제 특례 · 공고 전 매매계약
  * - 한시 유예 나·다목: `collectGracePeriodIssues` — 판정 폼엔 주택 수 스칼라가 없어 파생 폼으로(④ 전송과 같은 게이트)
  */

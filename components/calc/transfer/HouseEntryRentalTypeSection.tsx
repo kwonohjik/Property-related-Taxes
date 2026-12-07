@@ -33,8 +33,8 @@ interface Props {
   idPrefix: string;
   onUpdate: (patch: RentalDeclaration) => void;
   /**
-   * §167의3⑪ 기한 연장 사실 칸을 연다 — 다주택 중과 엔진을 부르는 계산기 전용. 판정 메뉴는 이 사실로
-   * 판정을 바꾸지 않아(중과 축 미호출) 넘기지 않는다. 범위는 ④·⑧과 같은 술어(`rentalDeclarationAptDeadlineInScope`).
+   * §167의3⑪ 기한 연장 사실 칸을 연다 — 다주택 중과 엔진을 부르는 화면(계산기·다주택 중과 판정 메뉴)이 연다.
+   * 1세대1주택 판정 메뉴는 이 사실로 판정을 바꾸지 않아(중과 축 미호출) 넘기지 않는다(`judgment-menu-flags.ts`, MHS2612-MS-61). 범위는 ④·⑧과 같은 술어(`rentalDeclarationAptDeadlineInScope`).
    */
   aptDeadlineExtensionEnabled?: boolean;
   /**

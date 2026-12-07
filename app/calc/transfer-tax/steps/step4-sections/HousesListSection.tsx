@@ -142,7 +142,7 @@ export function HousesListSection({
 }) {
   const houses = form.houses;
   const [editingId, setEditingId] = useState<string | null>(null);
-  // 결정 #47 — 「양도일 현재도 배우자 쪽이 보유하나요」 질문 노출(⑧과 같은 술어). 판정 메뉴는 묻지 않는다.
+  // 결정 #47 — 「양도일 현재도 배우자 쪽이 보유하나요」 질문 노출(⑧과 같은 술어). 1세대1주택 판정 메뉴는 묻지 않고 다주택 중과 판정 메뉴는 묻는다(`judgment-menu-flags.ts`, MHS2612-MS-61).
   const spouseHoldingOpen = !hideSpouseOwned && spouseHoldingQuestionApplies(form);
 
   /**
@@ -421,8 +421,11 @@ export function HousesListSection({
               <b>세대 주택 수</b>는 이 <b>다른 보유 주택 목록</b> 기준으로 산정됩니다 —{" "}
               {divergence.selfOffset === 0 ? (
                 <><b>조합원입주권 비과세 판정</b>(소득세법 §89①4호)입니다.</>
+              ) : judgmentMenu && !hideSurchargeInputs ? (
+                // 중과 판정 메뉴(`hideSurchargeInputs:false`)는 비과세 판정이라고만 말하지 않는다 — 중립 문구(MHS2612-MS-61 · Q-P07-4)
+                <>이 판정 메뉴의 판정입니다.</>
               ) : judgmentMenu ? (
-                // 판정 메뉴는 중과를 판정하지 않고 ① 세대 보유 주택 수 칸도 없다(주택 수는 명부에서만 나온다 — S14a-12)
+                // 1세대1주택 판정 메뉴는 중과를 판정하지 않고 ① 세대 보유 주택 수 칸도 없다. (주택 수는 명부에서만 나온다 — S14a-12)
                 <><b>1세대1주택 비과세 판정</b>입니다.</>
               ) : (
                 <>중과 2주택·3주택 판정(배제규칙 반영)과 <b>1세대1주택 비과세 판정</b> 모두입니다.</>
@@ -526,7 +529,7 @@ export function HousesListSection({
 
       {/* ── 조정대상지역 공고 전 매매계약 (영 §167의10①11호 등) ──
           양도 매매계약 사실이라 12의2 나·다목(아래 gracePeriod)과 나란히 둔다 — 칸은 따로다(Q-3).
-          범위는 ④·⑧과 같은 술어(`pre-designation-contract-scope.ts`). 판정 메뉴는 이 사실을 싣지 않는다. */}
+          범위는 ④·⑧과 같은 술어(`pre-designation-contract-scope.ts`). 1세대1주택 판정 메뉴는 이 사실을 싣지 않는다(MHS2612-MS-61). */}
       {!hideSellingHouseExclusion && preDesignationContractInScopeOf(form) && (
         <SellingHousePreDesignationContractSection
           value={form.sellingHouseExclusion}
