@@ -48,6 +48,17 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // MHS2612-MS-05 — 2주택 세대의 §167의10①9호(양도 당시 기준시가 1억 이하) 본문·단서(정비구역·사업시행구역 소재 제외). 엔진 경고·⑧ 문구 `TWO_HOUSE_SMALL_HOUSE 단서`가 인용한다.
+    // 원문 MST 292131(시행 2026.12.3.) 실독 2026-12-07.
+    id: "TRANSFER_DECREE.TWO_HOUSE_SMALL_HOUSE_ZONE_PROVISO",
+    citation: "소득세법 시행령 §167의10",
+    keywords: [
+      "주택의 양도 당시 법 제99조에 따른 기준시가가 1억원 이하인 주택",
+      "사업시행구역에 소재하는 주택(주거환경개선사업의 경우 해당 사업시행자에게 양도하는 주택은 제외한다)은 제외한다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // MHS2612-MS-05 — §167의3①12호 가·나목의 재정경제부령 요건(사업주체·분양사업자로부터 최초 매매계약 · 준공 후 미분양 확인). 12호 칸 안내문 `SMALL_NEW_HOUSE_RULE_REQUIREMENTS`.
     // 원문 소득세법 시행규칙 MST 286379(시행 2026.5.22.) 실독 2026-12-07.
     id: "TRANSFER_RULE.SMALL_NEW_HOUSE_REQUIREMENTS_82",

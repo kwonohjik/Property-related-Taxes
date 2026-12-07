@@ -430,8 +430,11 @@ describe("SW-16 MHS2612-MS-05 양도 주택 9호 단서·12호 가·나목 칸 �
   });
   it("행 → 양도 「예」 전환은 사업시행자 양도 예외 안내를 notices로 낸다 · 값이 없으면 내지 않는다", () => {
     const f = form();
-    f.houses[1] = { ...f.houses[1], isRedevelopmentZone: true };
+    // 새 양도 주택이 9호 범위 안(양도 당시 기준시가 1억 이하)일 때만 낸다 — 범위 밖이면 바꿀 칸이 화면에 없다(MS-05 보완)
+    f.houses[1] = { ...f.houses[1], isRedevelopmentZone: true, officialPrice: "90000000" };
     expect(swapSellingHouse(f, "h2").notices?.join("")).toContain("주거환경개선사업 구역 주택을 그 사업시행자에게 양도하는 경우라면 「아니오」로 바꾸세요");
+    f.houses[1] = { ...f.houses[1], officialPrice: "400000000" };
+    expect(swapSellingHouse(f, "h2").notices).toBeUndefined();
     expect(swapSellingHouse(form(), "h2").notices).toBeUndefined();
   });
 });

@@ -15,6 +15,7 @@ import { effectiveSellingTaxIncentiveRental } from "./tax-incentive-rental-scope
 import { effectiveSellingUrbanLife, sellingUrbanLifeAsked } from "./tax-incentive-rental-scope";
 import { rentalUnitsToRosterRows } from "./rental-units-to-roster-rows";
 import { sellingHouseApartmentAskedHere } from "./selling-house-12ho-9ho";
+import { sellingRedevZoneFactInScope } from "./selling-house-12ho-9ho";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import {
@@ -273,11 +274,15 @@ function assetFromRow(row: HouseEntry, prev: AssetForm, base: AssetForm): AssetF
 function smallNewHouseFactsFromRow(row: HouseEntry): Partial<SellingExclusion> {
   const facts = Object.fromEntries(SMALL_NEW_HOUSE_KEYS.flatMap((k) => (meaningful(row[k]) ? [[k, row[k]]] : [])));
   if (Object.keys(facts).length === 0) return {};
+  // 전용면적은 공시가격 조회가 자동으로 채우는 칸이라 12호 선언의 근거가 아니다 — 취득가액·준공일·미분양 칩이 있을 때만 토글을 켠다(면적만 있으면 옮기지 않는다).
+  const declared = meaningful(row.acquisitionPrice) || meaningful(row.completionDate) || row.isUnsoldNewHouse === true;
+  if (!declared) return {};
   const rentalShares = row.isLongTermRental || row.isTaxIncentiveRental;
   return {
     smallNewHouseDeclared: true,
     ...facts,
-    ...(row.isApartment === true && !rentalShares ? { isApartment: row.isUrbanLifeHousingApartment !== true } : {}),
+    // 행의 도시형 생활주택 사실은 2호·3호 선언일 때만 묻고 ④도 그때만 싣는다 — 선언이 없으면 남은 값이라 옮기지 않고 행의 아파트 「예」를 그대로 옮긴다.
+    ...(row.isApartment === true && !rentalShares ? { isApartment: true } : {}),
   };
 }
 
@@ -414,7 +419,8 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
     );
   }
   // MHS2612-MS-05 — 행 칩(정비구역·사업시행구역 소재)에는 주거환경개선사업 사업시행자 양도 예외를 담을 자리가 없다. 「예」로 옮긴 뒤 그 예외를 알린다.
-  if (row.isRedevelopmentZone === true) {
+  //   새 양도 주택이 9호 범위 밖(기준시가 1억 초과 등)이라 그 칸이 화면에 없으면 바꿀 곳이 없으므로 고지하지 않는다.
+  if (row.isRedevelopmentZone === true && sellingRedevZoneFactInScope(assetFromRow(row, prevAsset, initial.assets[0]), form.transferDate)) {
     notices.push("정비구역·사업시행구역 소재 「예」를 양도 주택 칸으로 옮겼습니다. 주거환경개선사업 구역 주택을 그 사업시행자에게 양도하는 경우라면 「아니오」로 바꾸세요.");
   }
   return {

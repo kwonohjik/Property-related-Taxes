@@ -261,7 +261,7 @@ describe("MS05-D 12호 가·나목 — 양도 주택 칸", () => {
 
 describe("MS05-E D6 왕복 (#15·#15b)", () => {
   it("[#15] 행(정비구역 true) → 양도 「예」 → 행(true) · 양도 「모름」 → 행(비움 + 고지)", () => {
-    const f = menuForm("2021-06-01", "2015-01-01", "500000000", [SC({ isRedevelopmentZone: true })]);
+    const f = menuForm("2021-06-01", "2015-01-01", "500000000", [SC({ isRedevelopmentZone: true, officialPrice: "90000000" })]);
     const once = swapSellingHouse(f, "sc");
     expect(once.form.sellingHouseExclusion).toMatchObject({ redevelopmentZoneAnswer: "yes" });
     expect(once.notices?.join("\n")).toContain("사업시행자에게 양도하는 경우라면 「아니오」로 바꾸세요");
@@ -285,13 +285,63 @@ describe("MS05-E D6 왕복 (#15·#15b)", () => {
     expect(mk({}).sellingHouseExclusion?.isApartment).toBeUndefined();
     expect(menuIssues({ ...mk({}), contractTotalPrice: "500000000" } as OneHouseJudgmentFormData).map((e) => e.field)).toEqual(["sellingHouseExclusion.isApartment"]);
     expect(mk({ isApartment: true }).sellingHouseExclusion?.isApartment).toBe(true);
-    expect(mk({ isApartment: true, isUrbanLifeHousingApartment: true }).sellingHouseExclusion?.isApartment).toBe(false);
+    // 행의 도시형 생활주택 「예」는 2호·3호 선언 아래에서만 묻는 칸이라 선언 없는 행에서는 남은 값이다 — 표 ⑤·④가 아파트로 읽는 것과 같게 아파트 「예」를 그대로 옮긴다(MS-05 보완)
+    expect(mk({ isApartment: true, isUrbanLifeHousingApartment: true }).sellingHouseExclusion?.isApartment).toBe(true);
     // 양도 → 행: 12호 칸이 답했을 때만 아파트 여부를 옮긴다
     const toRow = swapSellingHouse(
       withSe(menuForm("2026-07-01", "2015-01-01", "500000000", [SC()]), { smallNewHouseDeclared: true, acquisitionPrice: "1", exclusiveArea: "2", completionDate: "2024-03-01", isApartment: true }),
       "sc",
     ).form.houses.find((h) => h.id === "sc")!;
     expect([toRow.acquisitionPrice, toRow.exclusiveArea, toRow.completionDate, toRow.isApartment]).toEqual(["1", "2", "2024-03-01", true]);
+  });
+});
+
+describe("MS05-E2 D6 보완 — 조회가 채운 면적 · 범위 밖 고지 · ④ 가드", () => {
+  it("[SW-16b] 공시가격 조회가 채운 전용면적만 있는 행 → 양도: 12호 토글 꺼짐 · ⑧ 0건(선언하지 않은 12호 오류로 막지 않는다)", () => {
+    const row = { ...createHouseEntry("nh"), regionCode: GANGNAM, acquisitionDate: "2015-01-01", officialPrice: "500000000", exclusiveArea: "84.97", isApartment: true };
+    const once = swapSellingHouse(menuForm("2026-07-01", "2015-01-01", "500000000", [row]), "nh");
+    expect(once.form.sellingHouseExclusion?.smallNewHouseDeclared).toBeUndefined();
+    expect(menuIssues({ ...once.form, contractTotalPrice: "500000000" } as OneHouseJudgmentFormData)).toEqual([]);
+  });
+
+  it("[SW-16c] 새 양도 주택이 9호 범위 밖(기준시가 5억) → 정비구역 「예」 고지를 내지 않는다 · 범위 안(9천만)이면 낸다", () => {
+    const out = swapSellingHouse(menuForm("2021-06-01", "2015-01-01", "500000000", [SC({ isRedevelopmentZone: true, officialPrice: "500000000" })]), "sc");
+    expect(out.notices?.join("\n") ?? "").not.toContain("사업시행자에게 양도하는 경우라면");
+    const inScope = swapSellingHouse(menuForm("2021-06-01", "2015-01-01", "500000000", [SC({ isRedevelopmentZone: true, officialPrice: "90000000" })]), "sc");
+    expect(inScope.notices?.join("\n")).toContain("사업시행자에게 양도하는 경우라면");
+  });
+
+  it("[#13b-route] 2호 ON · 도시형 생활주택인 아파트 「예」 → 가목 4) 충족 · route 결론 12호 성립(none · 1) / 「아니오」면 불성립", async () => {
+    const mk = (urban: boolean) =>
+      withSe(menuForm("2026-07-01", "2024-06-01", "500000000", [SC()]), {
+        smallNewHouseDeclared: true, acquisitionPrice: "500000000", exclusiveArea: "50", completionDate: "2024-03-01",
+        longTermRental: { isLongTermRental: true, isApartment: true, rentalType: "A", isUrbanLifeHousingApartment: urban, isRegisteredRental: true, rentalStartOfficialPrice: "400000000" },
+      });
+    const yes = await judge(mk(true));
+    const no = await judge(mk(false));
+    expect([yes.type, yes.count]).toEqual(["none", 1]);
+    expect([no.type, no.count]).not.toEqual(["none", 1]);
+  });
+
+  it("[#14-payload] 나목(준공 후 미분양 ON) — ④가 준공일·아파트 여부를 싣지 않는다(숨은 값이 가목을 성립시키지 않는다) · route: 강남 12호 불성립. 나목 단독 성립은 비수도권 조정대상지역이라 화면 도달 불가 — 엔진 V10-1·V10-2로만 본다", async () => {
+    const f = menuForm("2026-07-01", "2015-01-01", "500000000", [SC()]);
+    const se = { smallNewHouseDeclared: true, acquisitionPrice: "500000000", exclusiveArea: "50", completionDate: "2024-03-01", isApartment: false, isUnsoldNewHouse: true };
+    const payload = sellingSmallNewHousePayload(f.assets[0], se, f.transferDate) as Record<string, unknown>;
+    expect(payload).toMatchObject({ isUnsoldNewHouse: true, exclusiveArea: 50 });
+    expect("completionDate" in payload && payload.completionDate !== undefined).toBe(false);
+    expect("isApartment" in payload).toBe(false);
+    const r = await judge(withSe(f, se));
+    expect([r.type, r.count]).toEqual(["multi_house_2", 2]);
+  });
+
+  it("[#13d-guard] 12호 라디오 「그 밖」 + 2호 ON(아파트) → 12호 칸 값이 2호의 아파트 값을 덮어쓰지 않는다", () => {
+    const f = menuForm("2026-07-01", "2015-01-01", "500000000", [SC()]);
+    const se = {
+      smallNewHouseDeclared: true, acquisitionPrice: "500000000", exclusiveArea: "50", completionDate: "2024-03-01", isApartment: false,
+      longTermRental: { isLongTermRental: true, isApartment: true },
+    };
+    const payload = sellingSmallNewHousePayload(f.assets[0], se, f.transferDate) as Record<string, unknown>;
+    expect("isApartment" in payload).toBe(false); // 2호 값은 앞선 spread가 싣는다 — 이 함수가 false로 덮지 않는다
   });
 });
 

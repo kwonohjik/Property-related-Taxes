@@ -157,13 +157,13 @@ export function SellingHouseSmallHouseFactsSection({ form, onChange, judgmentMen
                   </div>
                 ) : (
                   <p className="text-caption text-muted-foreground" data-testid="selling-small-apartment-readonly">
-                    아파트 여부는 위 장기임대 선언의 답을 씁니다 — 현재 「{declaredApartment ? APARTMENT_YES : APARTMENT_NO}」
+                    아파트 여부는 아래 장기임대(2호)·감면대상장기임대(3호) 선언의 답을 씁니다 — 현재 「{declaredApartment ? APARTMENT_YES : APARTMENT_NO}」
                   </p>
                 )}
               </>
             )}
             <p className="text-caption text-muted-foreground" data-testid="selling-small-new-house-rule-notice">
-              {MULTI_HOUSE.SMALL_NEW_HOUSE_RULE_REQUIREMENTS}의 요건(사업주체·분양사업자로부터 최초 매매계약, 그 전 입주 사실 없음, 준공 후 미분양 확인 날인)은 이 화면에서 묻지 않습니다 —
+              {MULTI_HOUSE.SMALL_NEW_HOUSE_RULE_REQUIREMENTS}의 요건(사업주체·분양사업자(그로부터 공사대금으로 주택을 받은 시공자 포함)로부터 최초 매매계약, 그 전 입주 사실 없음, 준공 후 미분양주택 확인)은 이 화면에서 묻지 않습니다 —
               갖췄는지 확인하세요
             </p>
           </div>
