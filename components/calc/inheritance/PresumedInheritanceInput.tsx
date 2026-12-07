@@ -48,7 +48,7 @@ const CATEGORY_META: Record<
 > = {
   real_estate: {
     label: "부동산 및 부동산권리 처분",
-    hint: "토지·건물·아파트 등 부동산 및 권리의 처분금액",
+    hint: "토지·건물·아파트 등 부동산 및 권리의 처분가액 중 상속개시일 전 1년·2년 이내에 실제로 받은 금액을 받은 날 기준으로 나눠 입력합니다(시행령 §11①1호). 계약금·중도금을 2년보다 앞서 받았다면 그 금액은 넣지 않습니다. 사용처가 확인된 금액은 「사용처 확인 금액」 칸에 따로 입력합니다.",
     buttonClass:
       "border-amber-300 bg-amber-50/60 text-amber-700 hover:bg-amber-100 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:bg-amber-900/40",
     chipClass:
@@ -64,7 +64,7 @@ const CATEGORY_META: Record<
   },
   other_asset: {
     label: "그 밖의 기타재산 처분",
-    hint: "영업권·회원권 등 그 밖의 기타재산 처분금액 (유가증권은 위 '현금·예금·유가증권'에 입력 — §11⑤1호)",
+    hint: "영업권·회원권 등 그 밖의 기타재산의 처분가액 중 상속개시일 전 1년·2년 이내에 실제로 받은 금액을 받은 날 기준으로 나눠 입력합니다(시행령 §11①1호). 계약금·중도금을 2년보다 앞서 받았다면 그 금액은 넣지 않습니다. 사용처가 확인된 금액은 「사용처 확인 금액」 칸에 따로 입력합니다. 유가증권은 위 「현금·예금·유가증권」에 입력합니다(§11⑤1호).",
     buttonClass:
       "border-violet-300 bg-violet-50/60 text-violet-700 hover:bg-violet-100 dark:bg-violet-950/30 dark:text-violet-300 dark:hover:bg-violet-900/40",
     chipClass:
