@@ -273,7 +273,7 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (await judge(f)).rows.houses.find((r: any) => r.houseId === "d").result;
 
-  /** 취득일만 채운다 — 임대개시일은 이동 행이 이미 싣고 있어야 ⑧을 통과한다(⑧은 유형을 요구하지 않는다) */
+  /** 취득일만 채운다 — 임대개시일은 이동 행이 이미 싣고 있어야 ⑧을 통과한다(증여 승계 호가 아니면 ⑧은 유형을 요구하지 않는다 — MHS2612-MS-71) */
   const acqFilled = (f: OneHouseJudgmentFormData): OneHouseJudgmentFormData => ({
     ...f, contractTotalPrice: "1500000000",
     houses: f.houses.map((h) => (h.id.startsWith("rental-card-") ? { ...h, acquisitionDate: "2018-01-15" } : h)),
@@ -318,7 +318,7 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
   it("[비움] 소수 개월·증여 승계 호는 임대개시일(·유형)을 지어내지 않는다", () => {
     const frac = swapSellingHouse(tenHoForm("250000000", { rentalMonths: "100.5" }), "d").form.houses.find((h) => h.id === "rental-card-u1")!;
     expect([frac.rentalType, frac.rentalStartDate]).toEqual(["A", undefined]);
-    const gift = swapSellingHouse(tenHoForm("250000000", { rentalSuccession: "household_gift" }), "d").form.houses.find((h) => h.id === "rental-card-u1")!;
+    const gift = swapSellingHouse(tenHoForm("250000000", { rentalSuccession: "household_gift" }), "d").form.houses.find((h) => h.id === "rental-card-gift-u1")!;
     expect([gift.rentalType, gift.rentalStartDate]).toEqual([undefined, undefined]);
     const noDate = swapSellingHouse({ ...tenHoForm("250000000"), transferDate: "" }, "d").form.houses.find((h) => h.id === "rental-card-u1")!;
     expect([noDate.rentalType, noDate.rentalStartDate]).toEqual([undefined, undefined]);
@@ -364,6 +364,36 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
     expect(moved.rentalType).toBeUndefined();
     const after = await judge(acqFilled(swapSellingHouse(f, "d").form));
     expect([after.headline.result.effectiveHouseCount, after.headline.result.surchargeType]).toEqual([rowK.effectiveHouseCount, rowK.surchargeType]);
+    // MHS2612-MS-71 — 멸실 「예」 말소 호는 ⑧이 유형을 강제하지 않는다(유형을 고르면 명부가 2호로 읽어 엔진 카드 판정과 갈린다)
+    const demolished = acqFilled(swapSellingHouse(f, "d").form);
+    expect(houseErrors({ ...demolished, houses: demolished.houses.map((h) => (h.id.startsWith("rental-card-") ? { ...h, rentalStartDate: h.rentalStartDate || "2015-03-01" } : h)) })).toEqual([]);
+  });
+
+  it("[증여 승계 이동 행 · MHS2612-MS-71] 전환 → ⑧이 유형 칸을 막는다 → 유형 A를 고르면 ⑧ 0건 · 전환 전 행 k = 전환 뒤 headline", async () => {
+    const f = tenHoForm("700000000", {
+      rentalSuccession: "household_gift", donorBusinessRegistrationDate: "2017-03-01", donorRentalRegistrationDate: "2017-03-01", donorRentalRegisteredDate: "2017-03-01",
+    });
+    const rowK = await rowKOf(f);
+    const { form: next } = swapSellingHouse(f, "d");
+    const moved = next.houses.find((h) => h.id === "rental-card-gift-u1")!;
+    expect(moved.rentalType).toBeUndefined();
+    expect(houseErrors({ ...acqFilled(next), houses: acqFilled(next).houses.map((h) => (h === moved ? { ...h, acquisitionDate: "2018-01-15", rentalStartDate: "2018-01-15" } : h)) })).toEqual(["houses.1.rentalType"]);
+    const picked = { ...next, houses: next.houses.map((h) => (h === moved ? { ...h, rentalType: "A" as const, rentalStartOfficialPrice: "700000000", rentalStartDate: "2018-01-15" } : h)) };
+    expect(houseErrors(acqFilled(picked))).toEqual([]);
+    const after = await judge(acqFilled(picked));
+    expect([after.headline.result.effectiveHouseCount, after.headline.result.surchargeType]).toEqual([rowK.effectiveHouseCount, rowK.surchargeType]);
+  });
+
+  it("[이동 행 표시가 넘어가지 않는다 · MHS2612-MS-71] 이동 행을 양도 주택으로 되돌려 바꾸면 옛 양도 주택 행은 새 id — 유형 빈칸 장기임대여도 ⑧이 막지 않는다", () => {
+    const f = tenHoForm("700000000", { rentalSuccession: "household_gift" });
+    const { form: next } = swapSellingHouse(f, "d");
+    const giftRow = next.houses.find((h) => h.id === "rental-card-gift-u1")!;
+    const ltr = { ...next, houses: next.houses.map((h) => (h === giftRow ? { ...h, isLongTermRental: true } : h)) };
+    const back = swapSellingHouse(ltr, giftRow.id).form;
+    const old = back.houses.find((h) => h.id.startsWith("swapped-"));
+    expect(old).toBeDefined();
+    expect(old!.id.startsWith("rental-card-")).toBe(false);
+    expect(validateAllSurchargeSteps(back).some((e) => e.field.endsWith(".rentalType"))).toBe(false);
   });
 
   it("[말소 호 개시일] 말소일 기준으로 거슬러 올라간 날을 싣는다(양도일 기준이면 말소일보다 뒤가 된다)", () => {

@@ -16,7 +16,7 @@ import { employeeHousingEndAfterTransferIssue } from "./employee-housing-usage-s
 import { employeeHousingUsageStatusIssue } from "./employee-housing-usage-status";
 import { housesOwnedAtTransfer, isOwnedAtTransfer } from "./household-house-count";
 import { parseAmount } from "./number-parse";
-import { isRentalCardRowId } from "./rental-card-row-id";
+import { isGiftRentalCardRowId } from "./rental-card-row-id";
 
 export interface HouseRowIssue {
   field: string;
@@ -60,9 +60,10 @@ export function rentalRegistrationChainIssue(d: RentalRegistrationFields): strin
 
 /** 장기임대 9유형(§167의3①2호 가~자목) 유형별 필수 입력 — 미입력이면 엔진이 현재 공시가격·규모 미확인으로 오판정한다(H-3). */
 export function houseRentalTypeIssue(h: RentalFields): HouseRowIssue | null {
-  // MHS2612-MS-71 (P-08-g · 사용자 결정): D6 전환으로 옮긴 카드 임대 호 행은 유형이 비면 막는다 — 증여 승계·멸실 「예」 말소 호는 이동 때 유형을 싣지 못해
-  // 명부가 legacy 2호 경로로 판정하며 엔진의 카드 판정과 갈린다. 행의 「편집」 ③ 장기임대 정보에 유형 선택 칸이 있다. 이동하지 않은 행은 기존대로 비워 둘 수 있다.
-  if (h.isLongTermRental && !h.rentalType && isRentalCardRowId(h.id))
+  // MHS2612-MS-71 (P-08-g · 사용자 결정): D6 전환으로 옮긴 **증여 승계** 카드 임대 호 행은 유형이 비면 막는다 — 엔진은 증여자 등록일로 목을 고르는데 명부 행에는
+  // 그 칸이 없어 이동 때 유형을 싣지 못한다. 행의 「편집」 ③ 장기임대 정보에 유형 선택 칸이 있다. 이동하지 않은 행과 멸실 「예」 말소 호(유형을 고르면 명부가
+  // 2호로 읽어 엔진 판정과 갈린다 — 명부에 멸실 답 칸이 없다)는 기존대로 비워 둘 수 있다.
+  if (h.isLongTermRental && !h.rentalType && isGiftRentalCardRowId(h.id))
     return {
       field: "rentalType",
       message: "장기임대주택 유형(가~자목)을 고르세요 — 양도 주택을 바꾸며 옮긴 임대 호라 유형을 알 수 없습니다(행의 「편집」 ③ 장기임대 정보).",

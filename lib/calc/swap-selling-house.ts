@@ -31,6 +31,7 @@ import {
   createInitialOneHouseJudgmentForm,
   type OneHouseJudgmentFormData,
 } from "@/lib/stores/one-house-judgment-form.types";
+import { isRentalCardRowId } from "./rental-card-row-id";
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { HouseEntry, RentalDeclaration, TaxIncentiveRentalFacts } from "@/lib/stores/calc-wizard-asset-nbl";
 
@@ -408,7 +409,7 @@ function exclusionFromRow(row: HouseEntry, transferDate: string): SellingExclusi
   };
 }
 
-/** 옛 양도 주택(자산 + 배제 사실) → 명부 행. 행 id는 맞바꾼 행의 id를 물려받는다(표 순서 유지). */
+/** 옛 양도 주택(자산 + 배제 사실) → 명부 행. 행 id는 맞바꾼 행의 id를 물려받는다(표 순서 유지). 옮긴 카드 호 행의 id는 물려받지 않는다(MHS2612-MS-71 — 증여 승계 이동 행 표시가 다른 주택으로 넘어가지 않게). */
 function rowFromSelling(asset: AssetForm, se: SellingExclusion | undefined, id: string): HouseEntry {
   const inherited = asset.acquisitionCause === "inheritance";
   const ltr = se?.longTermRental?.isLongTermRental ? se.longTermRental : undefined;
@@ -594,7 +595,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   }
   if (movedRentalRows.length > 0) {
     notices.push(
-      `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 카드의 임대주택 ${movedRentalRows.length}호를 보유 주택 목록의 「장기임대 등록주택」으로 옮겼습니다. 카드에 없던 취득일 등 빈 칸을 채워야 계산할 수 있습니다. 임대 유형(가~자목)과 임대 개시일은 카드 입력으로 채웠으니 확인하고, 비어 있는 호는 직접 채우세요 — 임대 유형이 비면 등록과 5년 임대만으로 판정해 카드와 결론이 달라질 수 있습니다.`,
+      `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 카드의 임대주택 ${movedRentalRows.length}호를 보유 주택 목록의 「장기임대 등록주택」으로 옮겼습니다. 카드에 없던 취득일 등 빈 칸을 채워야 계산할 수 있습니다. 임대 유형(가~자목)과 임대 개시일은 카드 입력으로 채웠으니 확인하고, 비어 있는 호는 직접 채우세요 — 증여 승계 호는 임대 유형을 싣지 못하니 행의 「편집」 ③ 장기임대 정보에서 골라야 계산할 수 있습니다.`,
     );
   }
   // MHS2612-MS-05 — 행 칩(정비구역·사업시행구역 소재)에는 주거환경개선사업 사업시행자 양도 예외를 담을 자리가 없다. 「예」로 옮긴 뒤 그 예외를 알린다.
@@ -611,7 +612,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
       houses: [
         ...form.houses.map((h) =>
           h.id === houseId
-            ? rowFromSelling(prevAsset, se, row.id)
+            ? rowFromSelling(prevAsset, se, isRentalCardRowId(row.id) ? `swapped-${row.id}` : row.id)
             : sellerChanges
               ? { ...h, mergeOrigin: undefined, spouseHeldAtTransfer: undefined, isSpouseOwned: false }
               : h,
