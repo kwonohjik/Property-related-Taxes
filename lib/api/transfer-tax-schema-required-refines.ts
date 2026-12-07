@@ -39,6 +39,9 @@ import { twoHouseExclusionStatusConflict } from "@/lib/calc/two-house-exclusion-
 import { twoHouseExclusionStatusIssue } from "@/lib/calc/two-house-exclusion-status";
 import { dayCareUsageStatusConflict } from "@/lib/calc/daycare-usage-status";
 import { dayCareUsageStatusIssue } from "@/lib/calc/daycare-usage-status";
+import { employeeHousingEndAfterTransferIssue } from "@/lib/calc/employee-housing-usage-status";
+import { employeeHousingUsageStatusConflict } from "@/lib/calc/employee-housing-usage-status";
+import { employeeHousingUsageStatusIssue } from "@/lib/calc/employee-housing-usage-status";
 import { duplicateUnavoidableOutsideCapitalRows } from "@/lib/calc/house-row-required-issues";
 import { duplicateUnavoidableOutsideCapitalMessage } from "@/lib/calc/house-row-required-issues";
 
@@ -48,6 +51,9 @@ const issuer = (ctx: z.RefinementCtx): Issue => (path, message) =>
 const positive = (v: number | undefined) => typeof v === "number" && v > 0;
 
 type HouseRow = {
+  id?: string;
+  employeeHousingInUse?: boolean;
+  employeeHousingEndDate?: string;
   isUnavoidableReason?: boolean;
   unavoidableResidenceYears?: number;
   unavoidableReasonResolvedDate?: string;
@@ -66,6 +72,8 @@ type HouseRow = {
   rentalPeriodYears?: number;
   rentalStartDate?: string;
   isUnavoidableOutsideCapital?: boolean;
+  isRedevelopmentZone?: boolean;
+  redevelopmentZoneUnknown?: boolean;
 };
 
 /**
@@ -75,6 +83,9 @@ type HouseRow = {
 export function refineHouseExclusionInputs(
   houses: ReadonlyArray<HouseRow> | undefined,
   ctx: z.RefinementCtx,
+  /** MHS2612-MS-23 — 사원용 제공 상태 검사용(종료일 > 양도일 · 양도 행 건너뛰기) */
+  transferDate?: string,
+  sellingHouseId?: string,
 ) {
   const issue = issuer(ctx);
   (houses ?? []).forEach((h, i) => {
@@ -88,8 +99,18 @@ export function refineHouseExclusionInputs(
     // `twoHouseExclusionStatusIssue`의 거울 + 택일 모순(빈 값 = 「모름」이 엔진에서 불성립으로 조용히 바뀌지 않게 막는다).
     const statusIssue = twoHouseExclusionStatusIssue(h) ?? twoHouseExclusionStatusConflict(h);
     if (statusIssue) issue(["houses", i, statusIssue.field], statusIssue.message);
+    // MHS2612-MS-05 9호 단서 3상태 — 「모름」과 「예·아니오」(`isRedevelopmentZone`)는 택일이다. 같이 오면 어느 쪽이 답인지 알 수 없다.
+    if (h.redevelopmentZoneUnknown === true && h.isRedevelopmentZone !== undefined)
+      issue(["houses", i, "redevelopmentZoneUnknown"], "정비구역·사업시행구역 소재 여부는 「예·아니오」와 「모름」 중 하나만 보낼 수 있습니다");
     if (h.isEmployeeHousing && !positive(h.freeProvisionYears))
       issue(["houses", i, "freeProvisionYears"], "사원용 주택은 무상 제공 기간(년)이 필요합니다");
+    // MHS2612-MS-23 §167의3④ — 10년 미만 사원용 주택의 제공 상태(미입력 · 택일 모순 · 종료일 > 양도일). ⑧ `houseSpecialUseIssue`의 거울.
+    //   양도 행(`sellingHouseId`)은 건너뛴다 — 양도 주택 자신의 4호는 10년 이상만 보고, 제공 상태 칸은 다주택 중과 메뉴에만 있다(계산기엔 고칠 칸이 없다).
+    if (!(sellingHouseId !== undefined && h.id === sellingHouseId)) {
+      const employeeIssue =
+        employeeHousingUsageStatusIssue(h) ?? employeeHousingUsageStatusConflict(h) ?? employeeHousingEndAfterTransferIssue(h, transferDate);
+      if (employeeIssue) issue(["houses", i, employeeIssue.field], employeeIssue.message);
+    }
     if (h.isDayCareCenter && !positive(h.dayCareOperationYears))
       issue(["houses", i, "dayCareOperationYears"], "어린이집은 운영 기간(년)이 필요합니다");
     // §167의3①8호의2 「사용하지 않게 된 날부터 6개월」 — 사용 종료일과 「사용 중」은 택일(⑧ `dayCareUsageStatusIssue`의 거울 + 모순).
@@ -537,7 +558,7 @@ export function refinePropertyRequiredInputs(
     Required2aLike,
   ctx: z.RefinementCtx,
 ) {
-  refineHouseExclusionInputs(data.houses, ctx);
+  refineHouseExclusionInputs(data.houses, ctx, data.transferDate, data.sellingHouseId);
   refineBurdenedGiftInputs(data, ctx);
   refineBgDonorBuilt(data as Parameters<typeof refineBgDonorBuilt>[0], ctx); // 부담부증여 × 증여자 신축·증축 (PR-4)
   refineGbBgCarryoverBundled(data as Parameters<typeof refineGbBgCarryoverBundled>[0], ctx); // 일반건물 부담부증여 × 이월과세 × 묶음 (F27 B PR-3)

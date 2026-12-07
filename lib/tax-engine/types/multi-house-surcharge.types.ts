@@ -401,6 +401,11 @@ export interface HouseInfo {
    * 중과 주택 수 2채 **안**에 있는지만 가린다(영 §167의10①4호). 명부 없는 합성 주택에는 실리지 않는다.
    */
   isUnavoidableOutsideCapital?: boolean;
+  /**
+   * MHS2612-MS-23 「양도일 현재 종업원에게 무상 제공 중」 — 10년 미만 사원용 주택의 §167의3④ 의제 요건. 없으면 「모름」(불성립).
+   * 종료일은 엔진이 읽지 않아 이 타입에 두지 않는다(화면·⑫ 검증 전용).
+   */
+  employeeHousingInUse?: boolean;
   /** 어린이집으로 운영 중인 주택 여부 (⑨ 5년 이상 운영 → 3주택+ 중과배제) */
   isDayCareCenter?: boolean;
   /** 어린이집 운영 기간(년) — 가목(인가)↔나목(위탁) 전환 시 각 사용기간 합산(영 §167의3①8호의2 후단, 2022.2.15. 이후 양도) */
@@ -450,6 +455,12 @@ export interface HouseInfo {
    * 정비구역·사업시행구역 소재 주택은 제외된다.
    */
   isRedevelopmentZone?: boolean;
+  /**
+   * MHS2612-MS-05 — 정비구역·사업시행구역 소재 여부를 「모름」으로 답한 양도 주택(9호 단서 3상태의 세 번째).
+   * 이 값이 true이면 9호(양도 당시 기준시가 1억 이하) 중과배제를 적용하지 않고 확인 필요 경고를 단다(「모름 = 혜택 불성립」).
+   * `isRedevelopmentZone`과 함께 싣지 않는다(⑫ 모순 refine). 미전송(undefined)의 뜻은 종전 그대로 「정비구역 아님」이다.
+   */
+  redevelopmentZoneUnknown?: boolean;
   // ── 소송 취득 주택 ──
   /**
    * 소송으로 인하여 취득하거나 소송이 진행 중인 주택 여부.

@@ -92,6 +92,7 @@ describe("D-2 — 전남 인구감소지역 세컨드홈 (§167의3①12 다목)
               regionCode,
               acquisitionDate: D("2026-02-01"),
               officialPrice: 500_000_000,
+              acquisitionOfficialPrice: 500_000_000, // MHS2612-MS-06
               regionCriteria: "REGION",
               region: "non_capital",
             }),

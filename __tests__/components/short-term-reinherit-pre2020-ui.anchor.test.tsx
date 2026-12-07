@@ -51,7 +51,7 @@ function credit(deathDate: string) {
 }
 
 describe("C-1 결과 산식", () => {
-  it("2015 상속개시 → 차감식·확인 필요 표시", () => {
+  it("2015 상속개시 → 차감식·상당액 정의(조심2015중3571) 표시", () => {
     const { container } = render(
       <TaxCreditBreakdownCard credit={credit("2015-06-01")} taxBeforeCredit={10_000_000_000} />,
     );
@@ -60,7 +60,9 @@ describe("C-1 결과 산식", () => {
     expect(text).toContain("전의 상속세 상당액");
     expect(text).toContain("3,710,000,000");
     expect(text).toContain("구 §30③");
-    expect(text).toContain("확인 필요");
+    expect(text).toContain("실제 부담한 상속세");
+    expect(text).toContain("조심2015중3571");
+    expect(text).not.toContain("확인 필요");
   });
   it("2020 상속개시 → 차감식 없음", () => {
     const { container } = render(

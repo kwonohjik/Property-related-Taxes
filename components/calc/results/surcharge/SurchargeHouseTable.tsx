@@ -16,6 +16,7 @@ import { HOLDING_START_NOTICES } from "@/lib/tax-engine/multi-house-surcharge-ho
 import { HOLDING_START_KIND_LABEL } from "./SurchargeHoldingStartLine";
 import { ymdOf } from "./SurchargeHoldingStartLine";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
+import { swapBlockedReason } from "@/lib/calc/swap-selling-house";
 import { countExclusionHouseRef } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 import type {
   SurchargeHouseRow,
@@ -144,6 +145,7 @@ export function SurchargeHouseTable({
             {houses.map((row) => {
               const entry = formHouses.find((h) => h.id === row.houseId);
               const id = row.houseId;
+              const swapBlocked = entry && id !== SELLING ? swapBlockedReason(entry) : null;
               return (
                 <tr
                   key={id}
@@ -205,7 +207,13 @@ export function SurchargeHouseTable({
                         ))}
                       </ul>
                     )}
-                    {onSwapSelling && id !== SELLING && entry && (
+                    {/* MHS2612-MS-22 — 피상속인 세대 「모름」 상속 행은 전환을 막고 사유를 보인다(차단 판정은 `swapBlockedReason` 하나) */}
+                    {onSwapSelling && swapBlocked && (
+                      <p data-testid={`surcharge-swap-blocked-${id}`} className="mt-1 text-xs text-muted-foreground print:hidden">
+                        {swapBlocked}
+                      </p>
+                    )}
+                    {onSwapSelling && id !== SELLING && entry && !swapBlocked && (
                       <button
                         type="button"
                         data-testid={`surcharge-swap-${id}`}

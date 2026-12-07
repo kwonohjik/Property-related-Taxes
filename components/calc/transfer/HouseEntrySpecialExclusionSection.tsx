@@ -14,17 +14,21 @@ import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { DayCareUsageFields } from "@/components/calc/transfer/DayCareUsageFields";
+import { EmployeeHousingUsageFields } from "@/components/calc/transfer/EmployeeHousingUsageFields";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { classifyPopulationDeclineArea } from "@/lib/tax-engine/data/population-decline-areas";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes";
+import { SECOND_HOME_ACQ_FROM_YMD } from "@/lib/tax-engine/multi-house-surcharge-12ho";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
 
 interface Props {
   house: HouseEntry;
   onUpdate: (patch: Partial<HouseEntry>) => void;
+  /** 같은 행에 §71의2 블록이 열려 있으면 true — 그 블록이 같은 필드(`acquisitionOfficialPrice`)를 받으므로 칸을 숨긴다(MHS2612-MS-06). */
+  popDeclineBlockShown?: boolean;
 }
 
 /**
@@ -36,7 +40,7 @@ const POP_DECLINE_TOGGLE_DESCRIPTION =
   `1세대1주택 비과세의 인구감소지역주택 특례(${TRANSFER.POP_DECLINE_HOUSE_71_2})에 함께 쓰이며, 끄면 두 판정 모두 인구감소지역이 아닌 것으로 봅니다. ` +
   "수도권(접경지역 제외)·광역시 자치구는 켜도 대상이 아닙니다. 중과 주택 수 제외는 2026.1.1. 이후 취득·가액 한도 이하·취득 전 보유주택과 다른 시·군·구일 때입니다(등록 요건 없음).";
 
-export function HouseEntrySpecialExclusionSection({ house, onUpdate }: Props) {
+export function HouseEntrySpecialExclusionSection({ house, onUpdate, popDeclineBlockShown = false }: Props) {
   /**
    * 소재지 코드에서 파생한 다·라목 구분 — **엔진과 같은 함수**(`classifyPopulationDeclineArea`).
    * 표시 fallback 전용이다(store에 쓰지 않는다 — `useEffect → store` 미러링 금지).
@@ -64,7 +68,12 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate }: Props) {
         tone="rose"
         checked={house.isEmployeeHousing ?? false}
         onCheckedChange={(v) =>
-          onUpdate({ isEmployeeHousing: v, freeProvisionYears: v ? house.freeProvisionYears : undefined })
+          onUpdate({
+            isEmployeeHousing: v,
+            freeProvisionYears: v ? house.freeProvisionYears : undefined,
+            employeeHousingInUse: v ? house.employeeHousingInUse : undefined,
+            employeeHousingEndDate: v ? house.employeeHousingEndDate : undefined,
+          })
         }
         title="사원용 주택"
         description="종업원(특수관계인 제외)에게 10년 이상 무상 제공하는 사용자 소유 주택 (소령 §167의3①4호)"
@@ -76,8 +85,18 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate }: Props) {
             onChange={(v) => onUpdate({ freeProvisionYears: v || undefined })}
             placeholder="무상 제공 기간"
           />
-          <p className="text-caption text-muted-foreground">10년 이상이어야 배제 적용</p>
+          {/* MHS2612-MS-23 — 10년 미만도 ④ 의제로 배제될 수 있어 종전 「10년 이상이어야 배제 적용」은 엔진과 반대였다 */}
+          <p className="text-caption text-muted-foreground">
+            10년 이상이면 4호로 중과 대상에서 빠집니다. 10년 미만이면 양도일 현재 무상 제공 중일 때만, 다른 일반주택을 양도할 때 이 주택을 배제 주택으로
+            봅니다({MULTI_HOUSE.DUTY_PERIOD_PENDING_BASIS}).
+          </p>
         </div>
+        <EmployeeHousingUsageFields
+          value={house}
+          onPatch={onUpdate}
+          tone="rose"
+          inUseTestId={`house-employee-in-use-${house.id}`}
+        />
       </ToggleCard>
 
       {/* D7 — 소령 §167의3①8호의2 어린이집 */}
@@ -219,7 +238,7 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate }: Props) {
         tone="rose"
         checked={house.isRedevelopmentZone ?? false}
         onCheckedChange={(v) => onUpdate({ isRedevelopmentZone: v })}
-        title="정비구역(재개발·재건축) 지정"
+        title="정비구역·사업시행구역 소재"
       />
 
       {/* 인구감소지역 세컨드홈 */}
@@ -262,6 +281,22 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate }: Props) {
               ]}
             />
           </div>
+          {/* MHS2612-MS-06 — 다·라목 가액 한도는 「해당 주택 취득일 현재」 기준시가다(양도일 공시가격이 아니다). 2026.1.1. 전 취득은 다·라목 밖이라 묻지 않는다. */}
+          {(!house.acquisitionDate || house.acquisitionDate >= SECOND_HOME_ACQ_FROM_YMD) &&
+            (popDeclineBlockShown ? (
+              <p className="text-caption text-muted-foreground" data-testid={`house-pop-second-home-acq-price-note-${house.id}`}>
+                이 한도는 아래 §71의2 칸의 「취득 당시 공시가격」을 함께 씁니다.
+              </p>
+            ) : (
+              <div data-testid={`house-pop-second-home-acq-price-${house.id}`}>
+                <CurrencyInput
+                  label="취득일 현재 기준시가"
+                  value={house.acquisitionOfficialPrice ?? ""}
+                  onChange={(v) => onUpdate({ acquisitionOfficialPrice: v || undefined })}
+                  hint="취득일 현재 주택과 딸린 토지의 기준시가 합계입니다(양도일 공시가격과 다릅니다). 비우면 한도를 확인할 수 없어 주택 수에 넣고, 중과가 남으면 확인 필요로 알립니다."
+                />
+              </div>
+            ))}
         </div>
       </ToggleCard>
     </ToneCard>

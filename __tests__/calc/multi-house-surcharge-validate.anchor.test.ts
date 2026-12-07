@@ -16,6 +16,7 @@ import { POST as oneHousePOST } from "@/app/api/calc/one-house-exemption/route";
 import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
 import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
 import { validateSurchargeStepByIndex } from "@/lib/calc/multi-house-surcharge-validate";
+import { spouseHoldingUnansweredMessage } from "@/lib/calc/spouse-holding-scope";
 import { validateStepByIndex } from "@/lib/calc/one-house-exemption-validate";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import {
@@ -154,5 +155,43 @@ describe("MH-P8 — 1주택 판정 불변", () => {
     const b = await post(oneHousePOST, "/api/calc/one-house-exemption", buildOneHouseExemptionApiBody(filled));
     expect([a.status, b.status]).toEqual([200, 200]);
     expect(b.json.data.judgment).toEqual(a.json.data.judgment);
+  });
+});
+
+describe("Q1 — 배우자 쪽 행의 「양도일 현재 배우자 보유」 미응답 ⑧ (MHS2612-Q1)", () => {
+  const ROW = { regionCode: GANGNAM, officialPrice: "500000000", acquisitionDate: "2015-01-01" };
+  const marriedForm = (spouse: Partial<HouseEntry>) =>
+    form(GANGNAM, "500000000", [row("h1", { ...ROW, mergeOrigin: "seller_side" }), row("h2", { ...ROW, mergeOrigin: "counterpart_side", ...spouse })], {
+      marriageDate: "2020-01-01",
+      marriageNewAcquisition: "no",
+      assets: [{ ...createInitialOneHouseJudgmentForm().assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" }],
+    });
+  const spouseFields = (f: OneHouseJudgmentFormData) => fields(f, 2).filter((x) => x.endsWith("spouseHeldAtTransfer"));
+
+  it("[Q1-9] 배우자 쪽 행이 미응답이면 막는다 — 오류 필드·문구는 계산기 ⑧과 같은 함수", () => {
+    const f = marriedForm({});
+    expect(spouseFields(f)).toEqual(["houses.1.spouseHeldAtTransfer"]);
+    const msg = errorsOf(f, 2).find((e) => e.field === "houses.1.spouseHeldAtTransfer")!.message;
+    expect(msg).toBe(spouseHoldingUnansweredMessage("보유 주택 2"));
+    expect(msg).toContain("소득세법 시행령 §167의3⑨");
+  });
+  it("[Q1-9 짝] 「예」·「아니오」·「모름」은 응답이라 통과", () => {
+    for (const v of ["yes", "no", "unknown"] as const) expect(spouseFields(marriedForm({ spouseHeldAtTransfer: v }))).toEqual([]);
+  });
+  it("[Q1-4] 양도자 쪽 행은 선택 응답이라 막지 않는다 · 1주택 판정 메뉴 ⑧에는 이 오류가 없다(짝)", () => {
+    expect(spouseFields(marriedForm({}))).not.toContain("houses.0.spouseHeldAtTransfer");
+    expect(validateStepByIndex(marriedForm({}), 2).map((e) => e.field)).not.toContain("houses.1.spouseHeldAtTransfer");
+  });
+  it("[Q1-4 짝] 1주택 검증이 이미 오류를 낸 행에는 더하지 않는다(행별 첫 오류 1건)", () => {
+    const f = marriedForm({ isInherited: true, inheritedDate: "" });
+    expect(errorsOf(f, 2).filter((e) => e.field.startsWith("houses.1"))).toHaveLength(1);
+  });
+  it("[Q1-4 짝] 양도일에 보유하지 않는 행(§154⑨ 같은 날 먼저 양도)은 배우자 보유도 묻지 않는다 — MS-59 owned 필터와 같은 기준", () => {
+    const f = marriedForm({ spouseHeldAtTransfer: "yes" });
+    const g = { ...f, houses: [...f.houses, row("h3", { ...ROW, mergeOrigin: "counterpart_side", soldSameDay: true, sameDayTransferOrder: "first" })] } as OneHouseJudgmentFormData;
+    expect(spouseFields(g)).toEqual([]);
+  });
+  it("[Q1-4 짝] 혼인일이 없으면(질문이 닫혀 있으면) 막지 않는다", () => {
+    expect(spouseFields({ ...marriedForm({}), marriageDate: "" })).toEqual([]);
   });
 });

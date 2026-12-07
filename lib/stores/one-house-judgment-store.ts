@@ -76,6 +76,11 @@ export interface OneHouseJudgmentState {
 export interface OneHouseJudgmentActions {
   setStep: (step: number) => void;
   updateFormData: (patch: Partial<OneHouseJudgmentFormData>) => void;
+  /**
+   * MHS2612-MS-37 — D6 주택 전환 저장. 한 `set`에서 입력을 바꾸고 두 메뉴의 결과와 ⑤ 시뮬레이션 입력(옛 양도 주택의 취득가액·필요경비)을 비운다.
+   * `currentStep`·`error`·`surcharge.currentStep`은 그대로다(호출부가 단계를 옮긴다). `updateFormData`는 시뮬레이션 입력을 남기는 설계라 따로 둔다.
+   */
+  applySellingHouseSwap: (next: OneHouseJudgmentFormData) => void;
   /** @param clientId 판정을 **요청한 시점**의 의뢰인. 응답 도착 시점의 값이 아니다. */
   setResult: (result: OneHouseExemptionResponse | null, clientId?: string | null) => void;
   /** 다른 의뢰인의 결과를 비우고 1단계로 — 입력(formData)은 유지한다. 결과가 있는 메뉴(1주택·중과)만 비운다. */
@@ -118,6 +123,18 @@ export const useOneHouseJudgmentStore = create<OneHouseJudgmentStore>()(
           result: null,
           resultClientId: null,
           surcharge: { ...state.surcharge, result: null, resultClientId: null },
+        })),
+      applySellingHouseSwap: (next) =>
+        set((state) => ({
+          formData: { ...state.formData, ...next },
+          result: null,
+          resultClientId: null,
+          surcharge: {
+            ...state.surcharge,
+            result: null,
+            resultClientId: null,
+            simulationInput: createInitialSurchargeSimulationInput(),
+          },
         })),
       setResult: (result, clientId = null) =>
         set({ result, resultClientId: result ? clientId : null }),

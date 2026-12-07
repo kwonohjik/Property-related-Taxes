@@ -64,6 +64,7 @@ function seedForm() {
             regionCode: PYEONGCHANG,
             acquisitionDate: "2026-01-15",
             officialPrice: "500000000",
+            acquisitionOfficialPrice: "500000000", // MHS2612-MS-06 — 다목 가액 한도는 취득일 현재 기준시가(9억 이하)
             isInherited: false,
             isLongTermRental: false,
             isApartment: false,

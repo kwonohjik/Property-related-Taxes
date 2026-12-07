@@ -237,7 +237,8 @@ export function calcShortTermReinheritCredit(
 
   if (isShortTermReinheritPre2020Regime(currentDeathDate) && hasPriorEstate) {
     // 구 §30③: 재상속분 재산가액 = 전의 상속재산가액 − 전의 상속세 상당액.
-    // 상당액을 재산별로 나누는 방법은 법문에 없어 합계에서 한 번 뺀다(결과 화면에 확인 필요 표시).
+    // 상당액 = 1차 때 실제 부담한 상속세(신고세액공제 등 차감 후) 중 재상속 재산 몫(조심2015중3571).
+    // 합계에서 한 번 뺀다 — 산식이 선형이라 재산별로 나눠 빼도 절사 차이(몇 원)만 난다.
     const grossValue = prorationApplied
       ? normalizedAssets.reduce((s, a) => s + a.priorValue, 0)
       : priorEstateValue!;

@@ -12,7 +12,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { HousesListSection } from "@/app/calc/transfer-tax/steps/step4-sections/HousesListSection";
 import { collectStep1Issues } from "@/lib/calc/transfer-tax-validate-step1";
-import { spouseHoldingQuestionApplies, spouseHoldingRowRole } from "@/lib/calc/spouse-holding-scope";
+import { spouseHoldingQuestionApplies, spouseHoldingRowRole, spouseHoldingUnansweredMessage } from "@/lib/calc/spouse-holding-scope";
 import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
 import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
 import { calcForm, runCalc } from "./_one-house-pr11-helpers";
@@ -69,6 +69,12 @@ describe("#47 ⑤ 노출 게이트 / ⑧ 응답 요구", () => {
     expect(spouseIssues(form([ROW("b", { isSpouseOwned: false }), ROW("c", { isSpouseOwned: true })]))).toHaveLength(1);
     expect(spouseIssues(form([ROW("b", { mergeOrigin: "seller_side" }), ROW("c", { mergeOrigin: "seller_side" })]))).toHaveLength(0);
     expect(spouseIssues(form([ROW("b"), ROW("c")], {}, NON_REGULATED_ADDRESS))).toHaveLength(0);
+  });
+
+  it("[SQ-2 문구] ⑧ 문구는 판정 메뉴 중과 ⑧과 같은 함수(MHS2612-Q1) — 혼인한 날 현재 3주택 요건 문장을 담는다", () => {
+    const msgs = spouseIssues(form([ROW("b"), ROW("c")])).map((i) => i.message);
+    expect(msgs).toEqual([spouseHoldingUnansweredMessage("보유 주택 1"), spouseHoldingUnansweredMessage("보유 주택 2")]);
+    expect(msgs[0]).toContain("혼인한 날 현재 3주택 이상");
   });
 
   it("[SQ-3] 이중 합가 — 동거봉양이 먼저면 「혼인한 배우자 쪽」(second_merge_side) 행만 필수", () => {

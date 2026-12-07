@@ -28,6 +28,7 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
       region: "non_capital",
       populationAreaType: "decline",
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가
       officialPrice: 300_000_000, // 9억 한도 이하
     });
     const prior = makeHouse("h1", {
@@ -50,6 +51,7 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
       region: "non_capital",
       populationAreaType: "decline",
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가
     });
     const prior = makeHouse("h1", {
       regionCode: CAPITAL_OTHER,
@@ -71,6 +73,7 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
       region: "non_capital",
       populationAreaType: "decline",
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가
     });
     const later = makeHouse("h1", {
       regionCode: DECLINE_SGG_OTHER, // 같은 시·군·구
@@ -90,6 +93,7 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
     const second = makeHouse("h2", {
       isPopulationDeclineArea: true, // regionCode 없이 boolean 직접 지정
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가
     });
     const input = makeInput([makeHouse("h1", { regionCode: CAPITAL_OTHER }), second], {
       sellingHouseId: "h1",
@@ -106,6 +110,7 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
       region: "non_capital",
       populationAreaType: "decline",
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가
     });
     const prior = makeHouse("h1", { regionCode: undefined, acquisitionDate: new Date("2024-01-01") });
     const input = makeInput([prior, second], {
@@ -122,6 +127,7 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
       region: "non_capital",
       populationAreaType: "decline",
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 1_000_000_000, // MHS2612-MS-06 취득일 현재 기준시가
       officialPrice: 1_000_000_000, // 9억 초과
     });
     const input = makeInput([makeHouse("h1", { regionCode: CAPITAL_OTHER }), second], {
@@ -139,6 +145,7 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
       region: "non_capital",
       populationAreaType: "interest", // 라목 → 4억 한도
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가
       officialPrice: 300_000_000, // 4억 이하
     });
     const prior = makeHouse("h1", {
@@ -168,6 +175,7 @@ describe("§167의3①12 다·라목 2호 — 취득 전 보유주택 동일 시
       region: "non_capital",
       populationAreaType: "decline",
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가
     });
     const input = makeInput([selling, rental, second], {
       sellingHouseId: "h0",
@@ -189,6 +197,7 @@ describe("§167의3①12 다·라목 2호 괄호 — 취득 전 보유 입주권
       region: "non_capital",
       populationAreaType: "decline",
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가
     });
     const input = makeInput([makeHouse("h1", { regionCode: CAPITAL_OTHER }), second], {
       sellingHouseId: "h1",
@@ -213,6 +222,7 @@ describe("§167의3①12 다·라목 2호 괄호 — 취득 전 보유 입주권
       region: "non_capital",
       populationAreaType: "decline",
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가
     });
     const input = makeInput([makeHouse("h1", { regionCode: CAPITAL_OTHER }), second], {
       sellingHouseId: "h1",
@@ -237,6 +247,7 @@ describe("§167의3①12 다·라목 2호 괄호 — 취득 전 보유 입주권
       region: "non_capital",
       populationAreaType: "decline",
       acquisitionDate: new Date("2026-03-01"),
+      acquisitionOfficialPrice: 300_000_000, // MHS2612-MS-06 취득일 현재 기준시가
     });
     const input = makeInput([makeHouse("h1", { regionCode: CAPITAL_OTHER }), second], {
       sellingHouseId: "h1",

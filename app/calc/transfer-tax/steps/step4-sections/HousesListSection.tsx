@@ -44,6 +44,8 @@ import { SellingHouseLongTermRentalSection } from "@/components/calc/transfer/Se
 import { SellingHouseTaxIncentiveRentalSection } from "@/components/calc/transfer/SellingHouseTaxIncentiveRentalSection";
 import { sellingHouseTaxIncentiveRentalVisible } from "@/lib/calc/tax-incentive-rental-scope";
 import { SellingHouseTwoHouseExclusionSection } from "@/components/calc/transfer/SellingHouseTwoHouseExclusionSection";
+import { SellingHouseSmallHouseFactsSection } from "@/components/calc/transfer/SellingHouseSmallHouseFactsSection";
+import { sellingSmallHouseFactsSectionVisible } from "@/components/calc/transfer/SellingHouseSmallHouseFactsSection";
 import { SellingHousePreDesignationContractSection } from "@/components/calc/transfer/SellingHousePreDesignationContractSection";
 import { preDesignationContractInScopeOf } from "@/lib/calc/pre-designation-contract-scope";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
@@ -142,7 +144,7 @@ export function HousesListSection({
 }) {
   const houses = form.houses;
   const [editingId, setEditingId] = useState<string | null>(null);
-  // 결정 #47 — 「양도일 현재도 배우자 쪽이 보유하나요」 질문 노출(⑧과 같은 술어). 1세대1주택 판정 메뉴는 묻지 않고 다주택 중과 판정 메뉴는 묻는다(`judgment-menu-flags.ts`, MHS2612-MS-61).
+  // 결정 #47 — 「양도일 현재도 배우자 쪽이 보유하나요」 질문 노출(⑧과 같은 술어). 1세대1주택 판정 메뉴는 묻지 않는다(`hideSpouseOwned`). 다주택 중과 판정 메뉴는 묻고, 계산기와 같은 술어·같은 문구 함수로 ⑧이 요구한다(MHS2612-Q1).
   const spouseHoldingOpen = !hideSpouseOwned && spouseHoldingQuestionApplies(form);
 
   /**
@@ -494,6 +496,7 @@ export function HousesListSection({
         <SellingHouseExclusionSection
           value={form.sellingHouseExclusion}
           onChange={(sellingHouseExclusion) => onChange({ sellingHouseExclusion })}
+          askEmployeeHousingUsage={judgmentMenu}
         />
       )}
 
@@ -504,6 +507,16 @@ export function HousesListSection({
         <SellingHouseTwoHouseExclusionSection
           value={form.sellingHouseExclusion}
           onChange={(sellingHouseExclusion) => onChange({ sellingHouseExclusion })}
+        />
+      )}
+
+      {/* ── 양도 주택의 9호 단서(정비구역·사업시행구역) · 12호 가·나목(소형 신축·준공 후 미분양) 사실 (MHS2612-MS-05) ──
+          주택 1 + 조합원입주권 1 세대도 보아야 해 「2주택 전용」 섹션 밖에 둔다. 노출은 leaf 술어 하나(⑤·④·⑧ 같음 — 토글이 켜져 있으면 끌 화면을 남긴다). */}
+      {!hideSellingHouseExclusion && sellingSmallHouseFactsSectionVisible(form, judgmentMenu) && (
+        <SellingHouseSmallHouseFactsSection
+          form={form}
+          onChange={(sellingHouseExclusion) => onChange({ sellingHouseExclusion })}
+          judgmentMenu={judgmentMenu}
         />
       )}
 

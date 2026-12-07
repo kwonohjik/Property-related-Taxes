@@ -77,7 +77,7 @@ export function houseRowSurchargeAxisIssue(
   const unavoidableIssue = houseUnavoidableIssue(h);
   if (unavoidableIssue) return `${label}: ${unavoidableIssue.message}`;
   // D7 §167의3①4호·8호의2 — 기간(년)·어린이집 사용 상태(판정 메뉴 ⑧과 같은 leaf · ⑫ 거울).
-  const specialUseIssue = houseSpecialUseIssue(h);
+  const specialUseIssue = houseSpecialUseIssue(h, transferDate);
   if (specialUseIssue) return `${label}: ${specialUseIssue.message}`;
   // §167의10①3호·7호 기산 상태 — 날짜 또는 「양도일 현재 미해소·진행 중」 택일(⑫ 거울 · 빈 값 = 「모름」 차단)
   const statusIssue = twoHouseExclusionStatusIssue(h);

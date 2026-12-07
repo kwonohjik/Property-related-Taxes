@@ -116,8 +116,9 @@ export function dutyPeriodPendingReason(house: HouseInfo, transferDate: Date): s
   if (house.isTaxIncentiveRental && house.isNationalSizeHousing && calcTaxIncentiveRentalPeriodYears(house, transferDate) < 5) {
     return `③ 조특법 감면 임대주택 (${basis})`;
   }
-  if (house.isEmployeeHousing && (house.freeProvisionYears ?? 0) < 10) {
-    return `④ 사원용 주택 (${basis})`;
+  // MHS2612-MS-23 — 사원용 4호는 「제공하는」 주택이라 양도일 현재 무상 제공 중일 때만 의제한다. 상태 없음(모름) = 불성립.
+  if (house.isEmployeeHousing && house.employeeHousingInUse === true && (house.freeProvisionYears ?? 0) < 10) {
+    return `④ 사원용 주택 · 양도일 현재 무상 제공 중 (${basis})`;
   }
   // 의무사용기간 「충족 전」은 아직 어린이집으로 쓰는 중일 때뿐이다 — 5년 전에 사용을 그만뒀으면 요건을 못 채운 것이다(⑤ 추징 사유).
   if (house.isDayCareCenter && house.dayCareInUse === true && (house.dayCareOperationYears ?? 0) < DAYCARE_DUTY_YEARS) {
