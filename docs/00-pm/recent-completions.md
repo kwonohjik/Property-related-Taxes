@@ -224,3 +224,5 @@
 ## 2026-05-08
 
 - **상업용건물·오피스텔 환산취득가 사례 29 + 일반건물 일괄 환산취득가 사례 31**. 신규 `propertyType: "general_building"` + `lib/tax-engine/general-building-valuation.ts`(382줄, §166⑥ + §176의2④ + §163⑥ + §102② 1차 통산 위임). 양도시 건물기준시가 잠금값 20,629,440(BigInt 손계산 함정 주의). anchor 38개 toBe. 2,233/2,233 회귀 보존.
+
+- 2026-12-07 상속·증여 12-07 형제 리뷰 PR-1 세액 — IB-1 §22 금융재산공제 base를 엔진 권위 평가액으로(대여금·전환사채·전세보증금·신탁수익권 0원 해소) · IB-3 §27② 40% 2016.1.1. 이후 상속개시분만 · IB-4 2000.1.1. 전 상속개시 ⑧·⑫·1단계 차단(증여와 같은 하한). anchor `__tests__/tax-engine/inheritance/sibling-review-2026-12-07-tax.anchor.test.ts`.

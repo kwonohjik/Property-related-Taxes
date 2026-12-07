@@ -19,6 +19,8 @@ import {
   type PriorRoundRequiredField,
 } from "@/lib/calc/gift-required-inputs";
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
+import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_2000_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
 import { spouseDeductedBefore2003Issue } from "@/lib/calc/gift-required-inputs";
@@ -95,6 +97,7 @@ interface InheritanceRequiredShape {
 
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
 export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx: Ctx): void {
+  if (deathDateBelowTaxFloor(d.deathDate)) add(ctx, ["deathDate"], PRE_2000_INHERITANCE_TAX_MESSAGE);
   refineStockPremiumEra(d.estateItems, d.deathDate, "estateItems", ctx);
   refineTrustFirstIncome(d.estateItems, d.deathDate, "estateItems", ctx);
   // #6 생년월일 — 엔진은 상위 `heirs`(세대생략 미성년·사전증여 미성년)와 `deductionInput.heirs`

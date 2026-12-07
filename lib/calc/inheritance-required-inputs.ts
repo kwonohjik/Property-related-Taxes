@@ -188,3 +188,22 @@ export function shortTermReinheritIssue(
   }
   return null;
 }
+
+// ============================================================
+// 상속개시일 하한 (⑧·⑫·1단계 게이트·화면 고지 단일 소스) — 증여 `GIFT_TAX_MIN_DATE`와 같은 하한 (IB-4, 2026-12-07)
+// ============================================================
+
+/**
+ * 상속세 세액 계산이 지원하는 가장 이른 상속개시일. 1999.12.28. 개정(법률 제6048호) 부칙 — 2000.1.1. 이후
+ * 상속개시분부터 현행 §26 세율. 그 전(1999.1.1. 시행본)은 10억~50억 40%·50억 초과 45%라 엔진의 현행표로 계산하면 과대다.
+ * 같은 시기의 다른 구법 차이(§22 금융재산 등)도 이 하한으로 함께 범위 밖이 된다.
+ */
+export const INHERITANCE_TAX_MIN_DATE = "2000-01-01";
+
+export const PRE_2000_INHERITANCE_TAX_MESSAGE =
+  "상속개시일이 2000.1.1. 전인 상속세 계산은 지원하지 않습니다. 당시 세율은 과세표준 30억원을 넘는 구간이 현행과 다릅니다 (상속세 및 증여세법 §26).";
+
+/** 상속개시일이 세액 계산 하한 전인가 */
+export function deathDateBelowTaxFloor(deathDate: string | undefined): boolean {
+  return !!deathDate && /^\d{4}-\d{2}-\d{2}$/.test(deathDate) && deathDate < INHERITANCE_TAX_MIN_DATE;
+}
