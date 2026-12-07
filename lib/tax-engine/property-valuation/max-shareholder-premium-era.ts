@@ -364,6 +364,10 @@ export function maxShareholderPremiumEraNotices(p: PremiumEraNoticeInput): strin
       notices.push(
         `평가기준일 2019.12.31. 이전 — 최대주주등이 ${over50Base(d)}의 100분의 50을 초과 보유(입력)해 100분의 ${p.premiumRate === 0.15 ? 15 : 30}을 가산했습니다(종전 ${VALUATION.MAX_SHAREHOLDER_PREMIUM} 단서, ${VALUATION.PREMIUM_2000_ADDENDA}; 2020.1.1. 폐지 ${VALUATION.PREMIUM_30_TIER_ADDENDA}).`,
       );
+    } else if (p.isOver50 === false) {
+      notices.push(
+        `평가기준일 2019.12.31. 이전 — 최대주주등이 ${over50Base(d)}의 100분의 50 이하를 보유(입력)해 100분의 ${p.premiumRate === 0.1 ? 10 : 20}을 가산했습니다(100분의 50 초과면 100분의 ${p.premiumRate === 0.1 ? 15 : 30} — 종전 ${VALUATION.MAX_SHAREHOLDER_PREMIUM} 단서, ${VALUATION.PREMIUM_2000_ADDENDA}).`,
+      );
     } else if (p.isOver50 === undefined) {
       notices.push(
         `확인 필요: 평가기준일 2019.12.31. 이전 — 최대주주등이 ${over50Base(d)}의 100분의 50을 초과 보유하면 가산율이 100분의 30(중소기업 15)입니다. 50% 초과 보유 여부 입력이 없어 100분의 ${p.premiumRate === 0.1 ? 10 : 20}으로 계산했습니다.`,
