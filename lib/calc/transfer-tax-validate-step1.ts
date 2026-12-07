@@ -34,6 +34,7 @@ import { temporaryTwoHouseSectionVisible } from "./temporary-two-house-section-s
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { marriageNewAcquisitionUnanswered } from "./spouse-holding-scope";
 import { spouseHoldingUnansweredIndexes } from "./spouse-holding-scope";
+import { spouseHoldingUnansweredMessage } from "./spouse-holding-scope";
 import { fieldError } from "./transfer-tax-validate-field";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { ValidationIssue } from "./transfer-tax-validate";
@@ -222,12 +223,8 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
         );
       }
       // 결정 #47 §167의3⑨ — 양도일 현재도 배우자 쪽이 보유하는지(예/아니오/모름). 미응답으로 두면 차감 여부를 정할 수 없다.
-      if (spouseHoldingUnanswered.has(i)) {
-        return fieldError(
-          rowKey,
-          `${label}: 양도일 현재도 배우자 쪽이 이 주택을 보유하는지 고르세요 — 혼인 5년 안 양도라 「소득세법 시행령」 §167의3⑨에 따라 양도일 현재 배우자가 보유한 주택은 주택 수에서 뺍니다(모르면 「모름」을 고르세요).`,
-        );
-      }
+      // MHS2612-Q1 — 판정 메뉴 중과 ⑧과 같은 문구 함수.
+      if (spouseHoldingUnanswered.has(i)) return fieldError(rowKey, spouseHoldingUnansweredMessage(label));
       return null;
     })();
     if (firstError) issues.push({ step, message: firstError });

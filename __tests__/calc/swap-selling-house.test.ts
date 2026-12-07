@@ -6,6 +6,7 @@
  * - SW-3 행에만 있는 칸(농어촌·조특 제외 선언)은 비우고 고지 · 값이 없던 칸은 고지하지 않는다
  * - SW-4 세대 사실은 남고, 다른 행·행 순서는 그대로
  * - SW-5 없는 행 id → 그대로
+ * - SW-1b·SW-8~SW-13·SW-9(P-08 대응표 묶음)는 `swap-selling-house-p08.test.ts`로 분리했다(800줄 정책).
  * - SW-14 MHS2612-MS-12 — §155⑳ 카드 임대 호는 명부 「장기임대」 행으로 옮긴다 · 전환 전 행 k 판정 = 전환 뒤 headline (SW-8~13은 P-08-a 몫)
  */
 import { describe, it, expect } from "vitest";
@@ -15,7 +16,10 @@ import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharg
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
 import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
-import { ROW_FIELD_DISPOSITION, swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import {
+  ROW_FIELD_DISPOSITION,
+  swapSellingHouse,
+} from "@/lib/calc/swap-selling-house";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
@@ -74,7 +78,10 @@ describe("SW-2 옛 양도 주택 → 행", () => {
     expect(next.assets[0].standardPriceAtTransfer).toBe("400000000");
     expect(next.contractTotalPrice).toBe("");
     expect(next.sellingHouseExclusion).toBeUndefined();
-    expect(cleared).toEqual(expect.arrayContaining(["예상 양도가액", "거주기간", "공고 전 매매계약(11호)", "조세특례제한법 감면 중과 배제 선언"]));
+    expect(cleared).toEqual(expect.arrayContaining(["예상 양도가액", "거주기간", "공고 전 매매계약(11호)"]));
+    // MHS2612-MS-21 — 5호 토글은 비우지 않고 행 5호 칩으로 옮긴다(옛 단언 「조세특례제한법 감면 중과 배제 선언」 고지는 반전)
+    expect(cleared).not.toContain("조세특례제한법 감면 중과 배제 선언");
+    expect(row.isUnsoldHousing).toBe(true);
   });
 
   it("장기임대·조특 감면 임대 — 공유 칸(임대기간·아파트)은 2호 칸 값으로 행 한 칸에", () => {
@@ -143,6 +150,12 @@ describe("SW-4·5", () => {
     expect(next.marriageNewAcquisition).toBe("no");
     expect(cleared.join("|")).not.toContain("1세대1주택 특례 입력");
   });
+  it("[SW-4c] MHS2612-MS-71 — 혼인 뒤 새 취득 응답 3상태 모두 전환 뒤 그대로 남는다", () => {
+    for (const answer of ["yes", "no", "unknown"] as const) {
+      const f = form({ marriageDate: "2019-01-01", marriageNewAcquisition: answer });
+      expect(swapSellingHouse(f, "h2").form.marriageNewAcquisition).toBe(answer);
+    }
+  });
   it("[SW-6] 얕은 병합(store updateFormData)으로 덮어도 옛 양도 주택 값이 남지 않는다 — 한시 유예 나·다목", () => {
     const f = form({ gracePeriod: { basis: "na" } as never });
     const { form: next, cleared } = swapSellingHouse(f, "h2");
@@ -155,7 +168,9 @@ describe("SW-4·5", () => {
   });
   it("[SW-5] 없는 행 id → 그대로", () => {
     const f = form();
-    expect(swapSellingHouse(f, "nope")).toEqual({ form: f, cleared: [] });
+    const r = swapSellingHouse(f, "nope");
+    expect(r).toEqual({ form: f, cleared: [], reAnswer: [] });
+    expect("blocked" in r).toBe(false);
   });
 });
 
@@ -247,7 +262,7 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     (await judge(f)).rows.houses.find((r: any) => r.houseId === "d").result;
 
-  /** 취득일만 채운다 — 임대개시일은 이동 행이 이미 싣고 있어야 ⑧을 통과한다(⑧은 유형을 요구하지 않는다) */
+  /** 취득일만 채운다 — 임대개시일은 이동 행이 이미 싣고 있어야 ⑧을 통과한다(증여 승계 호가 아니면 ⑧은 유형을 요구하지 않는다 — MHS2612-MS-71) */
   const acqFilled = (f: OneHouseJudgmentFormData): OneHouseJudgmentFormData => ({
     ...f, contractTotalPrice: "1500000000",
     houses: f.houses.map((h) => (h.id.startsWith("rental-card-") ? { ...h, acquisitionDate: "2018-01-15" } : h)),
@@ -292,7 +307,7 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
   it("[비움] 소수 개월·증여 승계 호는 임대개시일(·유형)을 지어내지 않는다", () => {
     const frac = swapSellingHouse(tenHoForm("250000000", { rentalMonths: "100.5" }), "d").form.houses.find((h) => h.id === "rental-card-u1")!;
     expect([frac.rentalType, frac.rentalStartDate]).toEqual(["A", undefined]);
-    const gift = swapSellingHouse(tenHoForm("250000000", { rentalSuccession: "household_gift" }), "d").form.houses.find((h) => h.id === "rental-card-u1")!;
+    const gift = swapSellingHouse(tenHoForm("250000000", { rentalSuccession: "household_gift" }), "d").form.houses.find((h) => h.id === "rental-card-gift-u1")!;
     expect([gift.rentalType, gift.rentalStartDate]).toEqual([undefined, undefined]);
     const noDate = swapSellingHouse({ ...tenHoForm("250000000"), transferDate: "" }, "d").form.houses.find((h) => h.id === "rental-card-u1")!;
     expect([noDate.rentalType, noDate.rentalStartDate]).toEqual([undefined, undefined]);
@@ -338,6 +353,36 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
     expect(moved.rentalType).toBeUndefined();
     const after = await judge(acqFilled(swapSellingHouse(f, "d").form));
     expect([after.headline.result.effectiveHouseCount, after.headline.result.surchargeType]).toEqual([rowK.effectiveHouseCount, rowK.surchargeType]);
+    // MHS2612-MS-71 — 멸실 「예」 말소 호는 ⑧이 유형을 강제하지 않는다(유형을 고르면 명부가 2호로 읽어 엔진 카드 판정과 갈린다)
+    const demolished = acqFilled(swapSellingHouse(f, "d").form);
+    expect(houseErrors({ ...demolished, houses: demolished.houses.map((h) => (h.id.startsWith("rental-card-") ? { ...h, rentalStartDate: h.rentalStartDate || "2015-03-01" } : h)) })).toEqual([]);
+  });
+
+  it("[증여 승계 이동 행 · MHS2612-MS-71] 전환 → ⑧이 유형 칸을 막는다 → 유형 A를 고르면 ⑧ 0건 · 전환 전 행 k = 전환 뒤 headline", async () => {
+    const f = tenHoForm("700000000", {
+      rentalSuccession: "household_gift", donorBusinessRegistrationDate: "2017-03-01", donorRentalRegistrationDate: "2017-03-01", donorRentalRegisteredDate: "2017-03-01",
+    });
+    const rowK = await rowKOf(f);
+    const { form: next } = swapSellingHouse(f, "d");
+    const moved = next.houses.find((h) => h.id === "rental-card-gift-u1")!;
+    expect(moved.rentalType).toBeUndefined();
+    expect(houseErrors({ ...acqFilled(next), houses: acqFilled(next).houses.map((h) => (h === moved ? { ...h, acquisitionDate: "2018-01-15", rentalStartDate: "2018-01-15" } : h)) })).toEqual(["houses.1.rentalType"]);
+    const picked = { ...next, houses: next.houses.map((h) => (h === moved ? { ...h, rentalType: "A" as const, rentalStartOfficialPrice: "700000000", rentalStartDate: "2018-01-15" } : h)) };
+    expect(houseErrors(acqFilled(picked))).toEqual([]);
+    const after = await judge(acqFilled(picked));
+    expect([after.headline.result.effectiveHouseCount, after.headline.result.surchargeType]).toEqual([rowK.effectiveHouseCount, rowK.surchargeType]);
+  });
+
+  it("[이동 행 표시가 넘어가지 않는다 · MHS2612-MS-71] 이동 행을 양도 주택으로 되돌려 바꾸면 옛 양도 주택 행은 새 id — 유형 빈칸 장기임대여도 ⑧이 막지 않는다", () => {
+    const f = tenHoForm("700000000", { rentalSuccession: "household_gift" });
+    const { form: next } = swapSellingHouse(f, "d");
+    const giftRow = next.houses.find((h) => h.id === "rental-card-gift-u1")!;
+    const ltr = { ...next, houses: next.houses.map((h) => (h === giftRow ? { ...h, isLongTermRental: true } : h)) };
+    const back = swapSellingHouse(ltr, giftRow.id).form;
+    const old = back.houses.find((h) => h.id.startsWith("swapped-"));
+    expect(old).toBeDefined();
+    expect(old!.id.startsWith("rental-card-")).toBe(false);
+    expect(validateAllSurchargeSteps(back).some((e) => e.field.endsWith(".rentalType"))).toBe(false);
   });
 
   it("[말소 호 개시일] 말소일 기준으로 거슬러 올라간 날을 싣는다(양도일 기준이면 말소일보다 뒤가 된다)", () => {
@@ -418,6 +463,15 @@ describe("SW-16 MHS2612-MS-05 양도 주택 9호 단서·12호 가·나목 칸 �
     const unknown = swapSellingHouse(form({ sellingHouseExclusion: { redevelopmentZoneAnswer: "unknown" } }), "h2");
     expect(unknown.form.houses[1].isRedevelopmentZone).toBeUndefined();
     expect(unknown.cleared.join("\n")).toContain("정비구역·사업시행구역 소재 「모름」 답");
+  });
+  it("[MHS2612-MS-71] 준공 후 미분양 칸 — 「예」는 왕복에서 보존, false·undefined는 양도 칸(2상태 칩)에서 같은 「아니오」 상태", () => {
+    for (const unsold of [true, false]) {
+      const f = form({ sellingHouseExclusion: { ...facts, isUnsoldNewHouse: unsold } });
+      const toRow = swapSellingHouse(f, "h2").form;
+      expect(toRow.houses[1].isUnsoldNewHouse).toBe(unsold);
+      // 양도 칸 읽기는 `=== true`(SellingHouseSmallHouseFactsSection) — false·undefined 표현 차이는 고정하지 않는다
+      expect(swapSellingHouse(toRow, "h2").form.sellingHouseExclusion?.isUnsoldNewHouse === true).toBe(unsold);
+    }
   });
   it("토글이 꺼진 양도 주택의 12호 칸 값은 행으로 옮기지 않는다 · 2호 선언이 켜져 있으면 12호 아파트 칸은 옮기지 않는다(2호 칸 값이 행에 간다)", () => {
     const off = swapSellingHouse(form({ sellingHouseExclusion: { acquisitionPrice: "1", exclusiveArea: "2" } }), "h2").form.houses[1];

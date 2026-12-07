@@ -27,6 +27,8 @@ import { houseRowIsValueCriteria } from "./surcharge-price-criteria";
 import { sellingTransferStdPriceRequired } from "./surcharge-price-criteria";
 import { surchargeJudgmentDateInScope } from "./surcharge-price-criteria";
 import { housesOwnedAtTransfer } from "./household-house-count";
+import { spouseHoldingUnansweredIndexes } from "./spouse-holding-scope";
+import { spouseHoldingUnansweredMessage } from "./spouse-holding-scope";
 import { collectSellingSmallHouseFactsIssues } from "./selling-house-12ho-9ho";
 import { employeeHousingEndAfterTransferIssue } from "./employee-housing-usage-status";
 import { employeeHousingUsageStatusIssue } from "./employee-housing-usage-status";
@@ -73,6 +75,13 @@ function surchargeRosterIssues(form: OneHouseJudgmentFormData, oneHouse: Errors)
     const issue = houseRowSurchargeAxisIssue(h, label, form.transferDate, undefined);
     if (issue) out.push(err(`houses.${i}`, issue));
   });
+  // MHS2612-Q1 — 배우자 쪽 행의 「양도일 현재도 배우자 쪽이 보유하나요」 미응답은 계산기 ⑧과 같은 술어·같은 문구로 막는다(⑤ `Step2`와 같은 파생 폼).
+  //   안 막으면 전환·직접 입력 뒤 조용히 차감 없는 3주택 이상 중과(+30%p)가 나온다. 「모름」은 응답이라 막지 않는다. 1주택 검증이 이미 오류를 낸 행은 더하지 않는다.
+  for (const i of spouseHoldingUnansweredIndexes(withDerivedHouseCount(form))) {
+    // MHS2612-MS-59 — 양도일에 보유하지 않아 ④·⑫가 싣지 않는 행(§154⑨ 같은 날 먼저 양도 등)은 위 행 검사와 같이 묻지 않는다.
+    if (rowsWithError.has(String(i)) || !owned.has(form.houses[i])) continue;
+    out.push(err(`houses.${i}.spouseHeldAtTransfer`, spouseHoldingUnansweredMessage(`보유 주택 ${i + 1}`)));
+  }
   // MHS2612-MS-58 — 조합원입주권 양도에는 양도 주택 전용 칸이 닫힌다(⑤ `Step2`의 `judgmentSaleIsHousing` 게이트·④와 같은 술어).
   if (judgmentSaleIsHousing(form)) {
     for (const issue of collectSellingHouseSurchargeIssues(form)) out.push(err(issue.field ?? "sellingHouseExclusion", issue.message));

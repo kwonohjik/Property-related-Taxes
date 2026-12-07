@@ -20,6 +20,14 @@ export function createInitialSurchargeSimulationInput(): SurchargeSimulationInpu
   return { acquisitionPrice: "", expenses: "" };
 }
 
+/** MHS2612-MS-37 — 주택 전환 고지에 쓰는 ⑤ 입력 이름 */
+export const SIMULATION_INPUT_SWAP_LABEL = "세부담 시뮬레이션 취득가액·필요경비";
+
+/** MHS2612-MS-37 — 취득가액이나 필요경비가 공백 아닌 문자열로 들어 있는가(전환이 비울 입력이 있는가) */
+export function hasSimulationInput(input: SurchargeSimulationInputForm): boolean {
+  return input.acquisitionPrice.trim() !== "" || input.expenses.trim() !== "";
+}
+
 /** 상속·증여 취득 — ⑤가 이 술어와 route 응답(`not_purchase_housing` — 본문에 보이는 원인만 다시 확인한다)에 같은 문장을 쓴다 */
 export const SIMULATION_NOT_PURCHASE_HOUSING_TEXT =
   "상속·증여로 취득한 주택은 취득가액과 보유기간을 정하는 방식이 달라 이 화면에서 계산하지 않습니다 — 양도세 계산기에서 확인하세요.";

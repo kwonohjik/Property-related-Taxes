@@ -21,6 +21,7 @@ import type { RentalDeclaration } from "@/lib/stores/calc-wizard-store";
 import { rentIncreaseContractDateInScope } from "@/lib/calc/rent-cap-contract-date-scope";
 import { rentalDeclarationAptDeadlineInScope } from "@/lib/calc/apt-deadline-extension-scope";
 import { rentalDeclarationUrbanLifeQuestionInScope } from "@/lib/calc/apt-deadline-extension-scope";
+import { isGiftRentalCardRowId } from "@/lib/calc/rental-card-row-id";
 import { AptDeadlineExtensionFields } from "@/components/calc/transfer/AptDeadlineExtensionFields";
 
 interface Props {
@@ -129,7 +130,7 @@ export function HouseEntryRentalTypeSection({
       {/* 유형 선택 (가~자목) */}
       <div className="space-y-1">
         <label className="block text-caption text-muted-foreground font-medium">
-          장기임대주택 유형 <span className="text-muted-foreground font-normal">(미선택 시 등록임대 5년 단순 판정)</span>
+          장기임대주택 유형 <span className="text-muted-foreground font-normal">{isGiftRentalCardRowId(idPrefix) ? "(옮긴 증여 승계 임대 호 — 유형을 골라야 계산할 수 있습니다)" : "(미선택 시 등록임대 5년 단순 판정)"}</span>
         </label>
         <RadioCardGroup
           name={`rental-type-${idPrefix}`}

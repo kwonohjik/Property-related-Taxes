@@ -12,7 +12,8 @@
  * - 그 밖의 행(양도자 쪽 등) — 선택 응답(예/아니오, 빈칸 = 아니오). 「예」면 차감하되 해석례를 확인하지 못해 확인 필요를 고지한다.
  * - 분양권·입주권 행 — 합가 전 보유자 칸이 없어 필수로 막지 않는다. 예/아니오/모름, 기본(미응답) = 모름(차감 없음).
  *
- * 1세대1주택 판정 메뉴는 묻지 않는다(`hideSpouseOwned:true`) — 중과 축 전용 사실이다. (MHS2612-MS-61) 다주택 중과 판정 메뉴는 `hideSpouseOwned:false`라 묻는다(`judgment-menu-flags.ts`).
+ * 1세대1주택 판정 메뉴는 묻지 않는다(`hideSpouseOwned:true`) — 중과 축 전용 사실이다. (MHS2612-MS-61) 다주택 중과 판정 메뉴는 묻고(`hideSpouseOwned:false` — `judgment-menu-flags.ts`),
+ * 계산기와 같은 술어·같은 문구 함수(`spouseHoldingUnansweredMessage`)로 ⑧이 요구한다(MHS2612-Q1).
  */
 import { isSurchargeSuppressedForPrimary } from "./surcharge-holding-start";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
@@ -32,6 +33,7 @@ import { presaleRightCountReason } from "@/lib/tax-engine/multi-house-surcharge-
 import { marriageBaseAxis, marriageSubtractionGate } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
 import { readMarriageNewAcquisition } from "@/lib/tax-engine/spouse-holding-at-transfer";
 import { readSpouseHolding } from "@/lib/tax-engine/spouse-holding-at-transfer";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { type SpouseHoldingAnswer } from "@/lib/tax-engine/spouse-holding-at-transfer";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
@@ -184,4 +186,12 @@ export function spouseHoldingUnansweredIndexes(form: Form): number[] {
     if (spouseHoldingRowRole(h, form) === "spouse_side" && readSpouseHolding(h) === undefined) out.push(i);
   });
   return out;
+}
+
+/**
+ * MHS2612-Q1 — ⑧ 문구. 계산기 ⑧과 다주택 중과 판정 메뉴 ⑧이 같은 문장을 쓴다(사본 금지).
+ * §167의3⑨ 본문 요건(혼인한 날 현재 1세대3주택 이상 · 혼인한 날부터 5년 이내)에 맞춰, 혼인일 현재 3주택 요건을 빼고 단정하지 않는다.
+ */
+export function spouseHoldingUnansweredMessage(label: string): string {
+  return `${label}: 양도일 현재도 배우자 쪽이 이 주택을 보유하는지 고르세요 — 혼인한 날 현재 3주택 이상이고 혼인 5년 안 양도라면 ${MULTI_HOUSE.MARRIAGE_SUBTRACT_3HOUSE_BASIS}에 따라 양도일 현재 배우자가 보유한 주택을 주택 수에서 뺍니다(모르면 「모름」을 고르세요).`;
 }

@@ -60,7 +60,7 @@ export interface HouseEntry {
   isSpouseOwned?: boolean;
   /**
    * §167의3⑨ 「양도일 현재 양도자의 배우자가 보유한」 주택인가 — 계산기 3-state 응답(결정 #47: 예/아니오/모름). 있으면 `isSpouseOwned`(레거시 칩)보다 우선한다.
-   * 키 없음(미응답)·모름은 차감하지 않는다. 혼인 전 보유자(`mergeOrigin`)와 **다른 사실**이다. 1세대1주택 판정 메뉴는 묻지 않고 다주택 중과 판정 메뉴는 묻는다(`judgment-menu-flags.ts`, MHS2612-MS-61).
+   * 키 없음(미응답)·모름은 차감하지 않는다. 혼인 전 보유자(`mergeOrigin`)와 **다른 사실**이다. 1세대1주택 판정 메뉴는 묻지 않는다(`hideSpouseOwned`). 다주택 중과 판정 메뉴는 묻고, 계산기와 같은 술어·같은 문구 함수로 ⑧이 요구한다(`judgment-menu-flags.ts`, MHS2612-Q1).
    */
   spouseHeldAtTransfer?: "yes" | "no" | "unknown";
   /**

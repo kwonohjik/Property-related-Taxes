@@ -64,6 +64,14 @@ const ARTICLE_167_3_CLAUSE = {
 const clauseOf = (article: string): "3" | "5" | undefined =>
   (ARTICLE_167_3_CLAUSE as Record<string, "3" | "5" | undefined>)[article];
 
+/**
+ * MHS2612-MS-21 — ⑥ 선언이 5호 조문이고 그 주택이 감면 요건을 갖췄는가(양도 주택 전환이 같은 술어를 쓴다 — 사본 금지).
+ * `linked5hoIds`의 선언 한 건 조건과 같다. 행 id·양도 주택 여부는 호출부가 본다.
+ */
+export function isConfirmed5hoDeclaration(d: SpecialHouseExclusionInput, transferDate: Date): boolean {
+  return clauseOf(d.article) === "5" && meetsSpecialHouseReductionRequirements(d, transferDate);
+}
+
 /** 5호로 잇는 행 id — 행 id가 있고 감면 요건을 갖춘 선언만. 양도 주택 행은 ⑥의 대상이 아니다. */
 function linked5hoIds(
   declarations: SpecialHouseExclusionInput[] | undefined,
@@ -72,8 +80,8 @@ function linked5hoIds(
 ): Set<string> {
   const ids = new Set<string>();
   for (const d of declarations ?? []) {
-    if (!d.houseId || d.houseId === sellingHouseId || clauseOf(d.article) !== "5") continue;
-    if (meetsSpecialHouseReductionRequirements(d, transferDate)) ids.add(d.houseId);
+    if (!d.houseId || d.houseId === sellingHouseId) continue;
+    if (isConfirmed5hoDeclaration(d, transferDate)) ids.add(d.houseId);
   }
   return ids;
 }

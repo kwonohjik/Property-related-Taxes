@@ -13,7 +13,7 @@
  *     양도일에서 임대개월을 거슬러 올라간 날을 임대개시일로 싣고 종료일은 비운다(양도일까지 임대). 정수 개월만 옮긴다 — 소수 개월·양도일 없음·카드가
  *     엔진 입력으로 읽히지 않는 호(등록일 비어 있음 등)는 비워 둔다(⑧이 막는다).
  *   - 증여 승계 호는 유형·기간도 옮기지 않는다 — 엔진은 증여자 등록일로 목을 고르는데(`registrationBasis`) 명부 행에는 그 칸이 없어 같은 결정을 재현할 수 없다.
- *     (⑧은 유형을 요구하지 않는다 — 이 호의 10호 갈림은 남는 한계다.)
+ *     (MHS2612-MS-71 P-08-g · 사용자 결정 「나」: 유형이 빈 증여 승계 이동 행은 ⑧이 막는다 — `houseRentalTypeIssue`가 행 id 접두사(`rental-card-gift-`)로 식별한다.)
  *   - 포괄양수 호는 증여자 등록이 없어 엔진도 본인 등록일로 목을 고른다 → 유형을 싣는다. 명부는 전 사업자 개월을 따로 더하지 않으므로 그 개월이 있으면 개시일은 비운다.
  *   - 2020.8.18. 전 멸실 답이 「예」인 말소 호는 유형을 싣지 않는다 — 명부 행에 그 칸이 없어(`rental-cancellation-deeming.ts`) 유형이 있으면 2호로 판정돼 엔진과 갈린다.
  *     말소 호의 임대개시일은 양도일이 아니라 말소일에서 거슬러 올라간다(임대는 말소일까지).
@@ -29,6 +29,7 @@ import { toRentalHousingExceptionApi } from "./transfer-tax-api-rental-housing";
 import { rentalSuccessionOf } from "@/lib/stores/calc-wizard-asset-rental-period";
 import { rentalUnitSchema } from "@/lib/api/transfer-tax-schema-rental-exception";
 import { toRentalHousingExceptionEngineInput } from "@/app/api/calc/transfer/_rental-engine-input";
+import { rentalCardRowId } from "./rental-card-row-id";
 import { rentalCardRentalType } from "@/lib/tax-engine/rental-card-surcharge-rows";
 import { rentalUnitAptDeadlineInScope } from "./apt-deadline-extension-scope";
 import { rentalUnitUrbanLifeQuestionInScope } from "./apt-deadline-extension-scope";
@@ -40,8 +41,7 @@ import { subMonths } from "@/lib/tax-engine/utc-date";
 
 type RentalUnitForm = AssetForm["rentalHousingException"]["rentalUnits"][number];
 
-/** 옮긴 행 id — 카드 호 식별자(`unitId`)에서 만든다. 명부의 다른 행 id와 겹치지 않는다. */
-export const rentalCardRowId = (unitId: string) => `rental-card-${unitId}`;
+export { rentalCardRowId };
 
 /** 이동 행의 유형·기간을 정하는 맥락 — 양도 주택 자산(카드가 속한 자산)과 양도일. */
 export interface RentalMoveContext {
@@ -88,7 +88,7 @@ function engineChosenRentalFacts(u: RentalUnitForm, ctx: RentalMoveContext): Pic
 export function rentalUnitToRosterRow(u: RentalUnitForm, ctx: RentalMoveContext): HouseEntry {
   const inheritedRental = u.rentalSuccession === "inheritance" || u.isInheritedRental === true;
   return {
-    ...createHouseEntry(rentalCardRowId(u.unitId)),
+    ...createHouseEntry(rentalCardRowId(u.unitId, rentalSuccessionOf(u) === "household_gift")),
     region: u.region === "seoul-metro" ? "capital" : "non_capital",
     regionCode: u.regionCode || undefined,
     officialPrice: u.officialPriceAtResidenceTransfer ?? "",
