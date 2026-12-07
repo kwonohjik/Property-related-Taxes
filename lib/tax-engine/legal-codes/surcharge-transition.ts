@@ -74,7 +74,7 @@ export const SURCHARGE_TRANSITION_FOUR_MONTH_SGG: ReadonlySet<string> = new Set(
 export const SURCHARGE_TRANSITION_DESIGNATION_DATE = "2025-10-16" as const;
 
 /**
- * 부칙 §9270호 §14① — 2009.3.16~2012.12.31 취득 자산 양도세 중과세율 배제(→§104①1호 기본세율,
+ * MHS2612-C37 — 소득세법 부칙(2008.12.26.) 제14조① — 2009.3.16~2012.12.31 취득 자산 양도세 중과세율 배제(→§104①1호 기본세율,
  * 보유 2년 미만이면 §104①2·3호 단기). **취득일 기준 영구배제**(양도일 기준 한시유예와 별개).
  * - 세율: 기획재정부 재산세제과-1422(2023.12.26.)로 현행 §104⑦(조정지역 다주택 중과)에도 적용.
  * - 장특: 서울행정법원 2024구단72950(국승)로 §95② 장기보유특별공제 배제는 존속(세율만 배제).
@@ -85,7 +85,17 @@ export const CRISIS_ACQ_EXCLUSION_WINDOW = {
 } as const;
 
 /**
- * 취득일(Date)이 부칙 §14① 배제 윈도우 내인지. 엔진 acquisitionDate가 Date이므로 new Date 비교
+ * MHS2612-C37 — 위기 취득 특례 근거 표기. 설명문 `sources`(일반 텍스트) 전용이며 법령 배지가 아니다.
+ * 부칙 제14조②는 「삭제 <2012.1.1>」이라 인용하지 않는다(MST 131369 실독 2026-12-06).
+ * RULING은 같은 번호의 다른 해석(재산세제과-1422[법규과-3294], 2022.11.14. — 조합원입주권 거주요건)과 구별되도록 일자를 함께 적는다.
+ */
+export const CRISIS_ACQ_SOURCES = {
+  ADDENDUM: "소득세법 부칙(2008.12.26.) 제14조①(2010.12.27. 개정)",
+  RULING: "기획재정부 재산세제과-1422 (2023.12.26.)",
+} as const;
+
+/**
+ * 취득일(Date)이 소득세법 부칙(2008.12.26.) 제14조① 배제 윈도우 내인지. 엔진 acquisitionDate가 Date이므로 new Date 비교
  * (`multi-house-surcharge-exclusion.ts`의 `new Date(SURCHARGE_EXCLUSION_WINDOW.start)` 선례와 동일).
  */
 export function isCrisisAcqExempt(acquisitionDate: Date): boolean {

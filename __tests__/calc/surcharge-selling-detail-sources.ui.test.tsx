@@ -1,6 +1,6 @@
 /**
  * anchor(⑦) — 설명문 `sources` 출처 줄 (MHS2612-MS-52 · P-11 §5.7 단언 1·3).
- * 단언 1은 실제 route 응답을 렌더한다(손 fixture는 엔진과 어긋나도 초록). 단언 2(위기 취득 부칙)는 P-11-a2.
+ * 단언 1은 실제 route 응답을 렌더한다(손 fixture는 엔진과 어긋나도 초록). 단언 2(위기 취득 부칙 · MHS2612-C37)는 P-11-a2.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, within } from "@testing-library/react";
@@ -15,6 +15,7 @@ import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgme
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 import type { SurchargeNarrative } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
+import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 import { makeHouse } from "./one-house-rulings/harness";
 
 const badgeSpy = vi.hoisted(() => vi.fn());
@@ -69,6 +70,20 @@ describe("MHS2612-MS-52 출처 줄", () => {
     expect(regulated.getByTestId("surcharge-step-sources").textContent).toContain(`출처 · ${NOTICE}`);
     expect(badgeSpy.mock.calls.map((c) => c[0])).not.toContain(NOTICE);
     expect(badgeSpy.mock.calls.length).toBeGreaterThan(0); // 구별력 — 다른 단계의 법령 배지는 그려진다
+  });
+
+  it("[단언 2] 위기 취득(2010-06-01 취득) — ⑤ 출처 줄에 부칙·해석례가 보이고 법령 배지로 가지 않는다 (MHS2612-C37)", async () => {
+    const f = form("2021-06-01", [row("h1", { regionCode: SEOCHO })]);
+    f.assets[0] = { ...f.assets[0], acquisitionDate: "2010-06-01" };
+    const result = await judge(f);
+    render(<MultiHouseSurchargeResultView result={result} formHouses={f.houses} formRights={f.presaleRights} sellingStdPrice="" />);
+    const suspension = within(screen.getByTestId("surcharge-step-suspension"));
+    expect(suspension.getByTestId("surcharge-step-sources").textContent).toBe(`출처 · ${CRISIS_ACQ_SOURCES.ADDENDUM} / ${CRISIS_ACQ_SOURCES.RULING}`);
+    // 계획 §5.7 — 같은 응답에서 ①도 출처(고시)가 있다
+    expect(within(screen.getByTestId("surcharge-step-regulated")).getByTestId("surcharge-step-sources").textContent).toContain(`출처 · ${NOTICE}`);
+    const badges = badgeSpy.mock.calls.map((c) => c[0]);
+    expect(badges).not.toContain(CRISIS_ACQ_SOURCES.ADDENDUM);
+    expect(badges).not.toContain(CRISIS_ACQ_SOURCES.RULING);
   });
 
   it("[단언 3] 손 fixture — ⑤ 단계에 basis 1·sources 2를 주면 배지는 basis 1건만", () => {

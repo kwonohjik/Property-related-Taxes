@@ -537,7 +537,10 @@ export function TransferTaxResultView({
 
         {/* 다주택 중과세 상세 */}
         {result.multiHouseSurchargeDetail && (
-          <MultiHouseSurchargeDetailCard detail={result.multiHouseSurchargeDetail} />
+          <MultiHouseSurchargeDetailCard
+            detail={result.multiHouseSurchargeDetail}
+            lthdExcludedBySurcharge={result.lthdExclusionReason === "multi_house_surcharge"}
+          />
         )}
         {/* MHS2612-MS-16·MS-24·MHS2612-MS-20 — 12의2·구 12호 보유기간 기산일 근거(카드 조건 밖 형제 — 재개발 결과에는 카드가 없어 MS-20 재개발 kind 줄도 여기서 그린다) */}
         <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} lthdExclusionReason={result.lthdExclusionReason} />
