@@ -64,6 +64,12 @@ export function SurchargeSellingDetail({
                 ))}
               </div>
             )}
+            {/* MHS2612-MS-52 — 법령 조문이 아닌 출처(고시·지정 이력)는 배지가 아니라 일반 텍스트 줄 */}
+            {step.sources.length > 0 && (
+              <p data-testid="surcharge-step-sources" className="mt-1 text-xs text-muted-foreground">
+                출처 · {step.sources.join(" / ")}
+              </p>
+            )}
           </li>
         ))}
       </ol>

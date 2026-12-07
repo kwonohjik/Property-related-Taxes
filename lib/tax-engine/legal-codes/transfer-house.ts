@@ -29,6 +29,10 @@ export const MULTI_HOUSE = {
   // ── 중과세율 근거 ──
   /** 소득세법 §104 ⑦ — 다주택 중과세율 (+20%p / +30%p) */
   SURCHARGE_RATE:                 "소득세법 §104 ⑦",
+  /** 소득세법 §104 ⑦ 후단 — 보유기간 2년 미만 주택은 중과세율 산출세액과 §104①2·3호 단기세율 산출세액 중 큰 세액 (MHS2612-MS-28 · MS-44) */
+  SURCHARGE_SHORT_TERM_COMPARE:   "소득세법 §104 ⑦ 후단",
+  /** 소득세법 §104 ②2호 — 이월과세(§97의2①) 자산의 단기세율 보유기간은 증여자가 그 자산을 취득한 날부터 (MHS2612-MS-28 RI-15) */
+  SHORT_TERM_DONOR_START:         "소득세법 §104 ②2호",
   /** 한시배제(§167의3·167의10 12의2) 양도 주택 보유기간 최소 요건(년) — 2년 이상만 배제 */
   SURCHARGE_SUSPENSION_MIN_HOLDING_YEARS: 2,
   /** 소득세법 시행령 §152의3 — 1세대의 범위 (단일 소스: `ONE_HOUSEHOLD_DEF_CITATION`) */
@@ -154,6 +158,11 @@ export const MULTI_HOUSE = {
   LOW_PRICE_SELF_TWO_HOUSE_BASIS:        "소득세법 시행령 §167의10①1호",
   LOW_PRICE_SELF_HOUSE_RIGHT_ONE_EACH_BASIS: "소득세법 시행령 §167의11①3호·②",
   LOW_PRICE_SELF_HOUSE_RIGHT_3PLUS_BASIS: "소득세법 시행령 §167의4③1호·②1호",
+  // MHS2612-MS-38 — §167의4②·§167의11② 「각 호」 재편(대통령령 제34265호, 2024.2.29. 공포=시행). 1호 문언은 종전 ② 본문과 같다.
+  //   위 두 근거 중 합 3+ 쪽(②1호)은 재편 뒤 문언, 각 1 쪽(②)은 재편 전 문언이라 시기 짝을 아래 상수로 채운다.
+  LOW_PRICE_SELF_ITEM_SPLIT_FROM: "2024-02-29",
+  LOW_PRICE_SELF_HOUSE_RIGHT_3PLUS_BASIS_PRE_ITEM_SPLIT: "소득세법 시행령 §167의4③1호·②",
+  LOW_PRICE_SELF_HOUSE_RIGHT_ONE_EACH_BASIS_ITEM_SPLIT: "소득세법 시행령 §167의11①3호·②1호",
   /** §167의3①2호 — 장기임대주택: 중과 **대상에서** 제외(주택 수에는 산입 — D16) */
   LONG_TERM_RENTAL_EXCLUSION_BASIS: "소득세법 시행령 §167의3①2호",
   /** §167의3①2호 단서 — 가·다~마목 장기임대주택(법률 제17482호 부칙 제5조① 적용분)이 자동말소(민특법 §6⑤)되면 임대의무기간 종료일에 임대기간요건 충족 간주 */

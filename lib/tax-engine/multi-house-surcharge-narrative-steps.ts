@@ -12,6 +12,7 @@
  */
 import { format } from "./utc-date";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
+import { shortTermRateNote, type SurchargeRateFacts } from "./multi-house-surcharge-rate-facts";
 import { marriageSubtractionStatusSentences } from "./multi-house-surcharge-marriage-subtraction";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
@@ -22,6 +23,7 @@ import {
   MULTI_HOUSE,
   SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW,
   SURCHARGE_TRANSITION,
+  TRANSFER,
   surchargeTransitionClause,
   transitionItemCitation,
 } from "./legal-codes";
@@ -42,8 +44,10 @@ export interface NarrativeStep {
   sentences: string[];
   /** 주택별 서술 — 화면이 `houseId`를 행 이름으로 바꾼다 */
   houseNotes: Array<{ houseId: string; text: string }>;
-  /** 근거 조문·고시 */
+  /** 근거 법령 조문 — 법령명+조항 인용만(`LawArticleModal`이 연다). 고시·지정 이력은 `sources` */
   basis: string[];
+  /** MHS2612-MS-52 — 법령 조문이 아닌 출처(고시·지정 이력·부칙·해석례) — 일반 텍스트로 그린다 */
+  sources: string[];
 }
 
 export interface SurchargeNarrative {
@@ -103,11 +107,12 @@ function regulatedStep(
   const regulated = headline.isRegulatedAtTransfer;
   const status = regulated ? "조정대상지역입니다" : "조정대상지역이 아닙니다";
   const basis: string[] = [];
+  const sources: string[] = [];
   const sentences: string[] = [];
   if (selling?.regionCode) {
     const j = isRegulatedByBjdCode(selling.regionCode, ymd(transferDate), selling.inDesignatedDistrict);
     sentences.push(`양도일(${ymd(transferDate)}) 현재 양도 예정 주택의 소재지는 ${status}.`);
-    basis.push(j.basis);
+    sources.push(j.basis); // MHS2612-MS-52 — 고시·미수록·미지정 문구는 법령 인용이 아니라 출처
     if (j.districtOnly && selling.inDesignatedDistrict === undefined) {
       checks.push(districtOnlyUnansweredCheck(j.districtOnly.district));
     } else if (j.confidence !== "high") {
@@ -118,10 +123,16 @@ function regulatedStep(
     checks.push("양도 예정 주택의 주소(법정동코드)가 입력되지 않아 조정대상지역 여부를 입력값으로 판정했습니다 — 주소를 입력하면 지정·해제 이력으로 판정합니다");
   }
   if (!regulated) sentences.push("양도일 현재 조정대상지역에 있지 않은 주택은 다주택 중과 대상이 아닙니다.");
-  return { id: "regulated", title: "조정대상지역", verdict: regulated ? "조정대상지역" : "조정대상지역 아님", sentences, houseNotes: [], basis };
+  return { id: "regulated", title: "조정대상지역", verdict: regulated ? "조정대상지역" : "조정대상지역 아님", sentences, houseNotes: [], basis, sources };
 }
 
-function criteriaStep(selling: HouseInfo, rules: HouseCountExclusionRules, checks: string[]): Omit<NarrativeStep, "decisive"> {
+function criteriaStep(
+  selling: HouseInfo,
+  rules: HouseCountExclusionRules,
+  checks: string[],
+  /** MHS2612-MS-38 — 양도 주택 자체가 1호일 때 엔진이 고른 근거(`headline.lowPriceSelfBasis`). 없으면 1호 일반 근거 */
+  lowPriceSelfBasis: string | undefined,
+): Omit<NarrativeStep, "decisive"> {
   const sentences: string[] = [];
   let criteria: "REGION" | "VALUE";
   if (selling.regionCriteria) {
@@ -134,10 +145,15 @@ function criteriaStep(selling: HouseInfo, rules: HouseCountExclusionRules, check
     sentences.push(`소재지가 ${why}${criteria === "REGION" ? "지역기준" : "가액기준"}이 적용됩니다.`);
   } else {
     criteria = selling.region === "capital" ? "REGION" : "VALUE";
+    // MHS2612-MS-51 — 판정 메뉴에 없는 「입력하신 지역 구분」이라 하지 않는다(직접 API는 region을 명시해 보낼 수도 있다). 틀릴 수 있는 방향을 확인 필요로 가리킨다.
     sentences.push(
-      `소재지 법정동코드가 없어 입력하신 지역 구분(${selling.region === "capital" ? "수도권·광역시 등" : "그 밖의 지역"})으로 ${criteria === "REGION" ? "지역기준" : "가액기준"}을 적용했습니다.`,
+      `소재지 법정동코드가 없어 ${criteria === "REGION" ? "지역기준(수도권·광역시 등)" : "가액기준(그 밖의 지역)"}으로 보았습니다 — 주소를 입력하면 소재지로 지역기준·가액기준을 판정합니다.`,
     );
-    checks.push("양도 예정 주택의 주소(법정동코드)가 없어 지역기준·가액기준을 입력하신 지역 구분으로 정했습니다 — 읍·면·군 지역은 가액기준입니다");
+    checks.push(
+      criteria === "REGION"
+        ? "양도 예정 주택의 주소(법정동코드)가 없어 지역기준으로 보았습니다 — 읍·면·군 지역이면 가액기준일 수 있으니 주소를 입력하세요"
+        : "양도 예정 주택의 주소(법정동코드)가 없어 가액기준으로 보았습니다 — 수도권·광역시·특별자치시의 동 지역이면 지역기준이라 주택 수에 산입됩니다. 주소를 입력하세요",
+    );
   }
   const low = resolveLowPriceLocalHouse(selling, rules);
   if (criteria === "REGION") {
@@ -168,7 +184,8 @@ function criteriaStep(selling: HouseInfo, rules: HouseCountExclusionRules, check
             : "가액기준 — 기준시가 초과",
     sentences,
     houseNotes: [],
-    basis: [MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS],
+    basis: [lowPriceSelfBasis ?? MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS], // MHS2612-MS-38
+    sources: [],
   };
 }
 
@@ -207,7 +224,8 @@ function countStep(headline: MultiHouseSurchargeResult): Omit<NarrativeStep, "de
     verdict: n <= 1 ? `${n} — 1 이하` : `${n}`,
     sentences,
     houseNotes: headline.excludedHouses.map((e) => ({ houseId: e.houseId, text: e.detail })),
-    basis: [MULTI_HOUSE.HOUSE_COUNT_RULE, ...marriageBasis],
+    basis: [headline.lowPriceSelfBasis ?? MULTI_HOUSE.HOUSE_COUNT_RULE, ...marriageBasis], // MHS2612-MS-38
+    sources: [],
   };
 }
 
@@ -236,10 +254,11 @@ function exclusionStep(
     sentences,
     houseNotes: (headline.onlyOneRemainingDetail?.otherHousesExcluded ?? []).map((o) => ({ houseId: o.houseId, text: o.reason })),
     basis: [],
+    sources: [],
   };
 }
 
-function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date): Omit<NarrativeStep, "decisive"> | null {
+function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date, graceContractDate: Date | undefined): Omit<NarrativeStep, "decisive"> | null {
   const sentences: string[] = [];
   const basis: string[] = [];
   let verdict: string;
@@ -251,9 +270,15 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
       const deadline = headline.surchargeSuspensionDeadline ? ymd(headline.surchargeSuspensionDeadline) : "기한";
       sentences.push(
         b === "na"
-          ? `토지거래허가 대상 주택으로 ${SURCHARGE_TRANSITION.DEADLINE}까지 허가를 신청하고 계약한 뒤 양도 기한(${deadline}) 안에 양도해 한시 유예됩니다.`
+          ? // MHS2612-MS-54 — 날짜는 허가 「신청」에만 붙는다(나목1)). 계약은 5.10. 이후일 수 있고, 그러면 기한은 절대기한이다(나목 넷째 요건 단서).
+            `토지거래허가 대상 주택으로, ${SURCHARGE_TRANSITION.DEADLINE}까지 토지거래허가를 신청해 그 허가를 받았고 계약금 증빙이 있는 매매계약을 맺은 뒤 양도 기한(${deadline}) 안에 양도해 한시 유예됩니다.`
           : `${SURCHARGE_TRANSITION.DEADLINE}까지 매매계약을 하고 양도 기한(${deadline}) 안에 양도해 한시 유예됩니다.`,
       );
+      if (b === "na" && graceContractDate && ymd(graceContractDate) > SURCHARGE_TRANSITION.DEADLINE) {
+        sentences.push(
+          `매매계약을 ${SURCHARGE_TRANSITION.ABSOLUTE_DEADLINE_CONTRACT_FROM} 이후에 맺어, 양도 기한은 계약일부터 센 개월 수가 아니라 나목의 넷째 요건 단서가 정한 절대기한(${deadline})입니다.`,
+        );
+      }
       basis.push(clause ? `${clause} ${b === "na" ? "나목" : "다목"}` : SURCHARGE_TRANSITION.BASIS);
     } else {
       sentences.push(`보유기간 2년 이상인 주택을 ${SURCHARGE_TRANSITION.DEADLINE}까지 양도해 한시 유예됩니다.`);
@@ -284,31 +309,61 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
     verdict = headline.isSurchargeSuspended ? verdict : "취득 시기 특례 — 세율 가산 없음";
   }
   if (sentences.length === 0) return null;
-  return { id: "suspension", title: "한시 유예·취득 시기 특례", verdict, sentences, houseNotes: [], basis };
+  return { id: "suspension", title: "한시 유예·취득 시기 특례", verdict, sentences, houseNotes: [], basis, sources: [] };
 }
 
-function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date): Omit<NarrativeStep, "decisive"> {
+function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date, rateFacts: SurchargeRateFacts | undefined): Omit<NarrativeStep, "decisive"> {
   const type = headline.surchargeType;
   // 위기 취득 특례는 `surchargeApplicable`을 끄지만 중과 유형은 남긴다 — 「중과 없음」보다 먼저 가린다.
-  if (type === "none" || headline.isSurchargeSuspended || (!headline.surchargeApplicable && !headline.rateSurchargeStatutoryExcluded)) {
+  const noSurcharge = type === "none" || headline.isSurchargeSuspended || (!headline.surchargeApplicable && !headline.rateSurchargeStatutoryExcluded);
+  const label = type === "multi_house_3plus" ? "3주택 이상" : "2주택";
+  // MHS2612-MS-28 — 미등기는 엔진 T-1이 중과·단기 비교 전에 70%로 끝낸다. verdict는 기존 첫 분기와 같은 술어(noSurcharge)로 가른다 — 12의2로 배제된 주택을 「중과 대상」이라 하지 않는다.
+  if (rateFacts?.isUnregistered) {
+    const unregistered = `미등기양도자산이라 양도소득 과세표준의 70%(${TRANSFER.UNREGISTERED_SURCHARGE})로 계산`;
+    return noSurcharge
+      ? {
+          id: "conclusion",
+          title: "결론",
+          verdict: "중과 없음 — 미등기 70%",
+          sentences: [headline.isSurchargeSuspended ? "한시 유예로 다주택 중과를 적용하지 않습니다." : "다주택 중과를 적용하지 않습니다.", `${unregistered}합니다.`],
+          houseNotes: [],
+          basis: [TRANSFER.UNREGISTERED_SURCHARGE],
+          sources: [],
+        }
+      : {
+          id: "conclusion",
+          title: "결론",
+          verdict: `${label} 중과 대상 — 미등기 70% 단일세율`,
+          sentences: [`${unregistered}하고 다주택 가산세율(${MULTI_HOUSE.SURCHARGE_RATE})과 비교하지 않습니다.`],
+          houseNotes: [],
+          basis: [TRANSFER.UNREGISTERED_SURCHARGE],
+          sources: [],
+        };
+  }
+  // MHS2612-MS-28 — 단기 보유 비교 한 문장(카드 단기 줄과 같은 문자열). 판정 결론(verdict)은 바꾸지 않는다.
+  const shortTermNote = rateFacts ? shortTermRateNote(rateFacts) : null;
+  const shortTermSentence = shortTermNote === null ? [] : [shortTermNote];
+  const noteBasis = shortTermNote === null ? [] : [rateFacts?.isRateSurchargeApplied ? MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE : TRANSFER.HIGHER_TAX_RULE];
+  if (noSurcharge) {
     return {
       id: "conclusion",
       title: "결론",
       verdict: "중과 없음",
-      sentences: [headline.isSurchargeSuspended ? "한시 유예로 다주택 중과를 적용하지 않습니다." : "다주택 중과를 적용하지 않습니다."],
+      sentences: [headline.isSurchargeSuspended ? "한시 유예로 다주택 중과를 적용하지 않습니다." : "다주택 중과를 적용하지 않습니다.", ...shortTermSentence],
       houseNotes: [],
-      basis: [],
+      basis: noteBasis,
+      sources: [],
     };
   }
-  const label = type === "multi_house_3plus" ? "3주택 이상" : "2주택";
   if (headline.rateSurchargeStatutoryExcluded) {
     return {
       id: "conclusion",
       title: "결론",
       verdict: `${label} 중과 ${RATE_SURCHARGE_EXCLUDED_SUFFIX}`, // MHS2612-MS-30
-      sentences: [`${label} 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다.`],
+      sentences: [`${label} 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다.`, ...shortTermSentence],
       houseNotes: [],
-      basis: [MULTI_HOUSE.SURCHARGE_RATE],
+      basis: [MULTI_HOUSE.SURCHARGE_RATE, ...noteBasis],
+      sources: [],
     };
   }
   const addon = resolveSurchargeAddonRate(transferDate, type);
@@ -317,9 +372,10 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
     id: "conclusion",
     title: "결론",
     verdict: `${label} 중과${addonText}`,
-    sentences: [`${label} 중과${addonText}를 적용합니다.`],
+    sentences: [`${label} 중과${addonText}를 적용합니다.`, ...shortTermSentence],
     houseNotes: [],
-    basis: [MULTI_HOUSE.SURCHARGE_RATE],
+    basis: [MULTI_HOUSE.SURCHARGE_RATE, ...noteBasis],
+    sources: [],
   };
 }
 
@@ -330,6 +386,10 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
 export interface SurchargeNarrativeFacts {
   /** MHS2612-MS-02 — 이월과세가 적용되면(증여자 취득일 기산) 갈리는 결정 단계. 있으면 그 단계 문장 끝에 확인 필요 참조 한 문장을 붙인다. */
   carryoverCounterfactualStage?: DecisionStage;
+  /** MHS2612-MS-28 — 세율 영향 사실 묶음(미등기·단기 보유 비교). 카드(`rateImpact`)와 같은 묶음이다. 없으면 새 문장을 내지 않는다. */
+  rateFacts?: SurchargeRateFacts;
+  /** MHS2612-MS-54 — 나목 유예 문장이 읽는 매매계약 체결일(`gracePeriod.contractDate`). 2026-05-10 이후면 절대기한 문장을 더한다. */
+  graceContractDate?: Date;
 }
 
 const CARRYOVER_COUNTERFACTUAL_SENTENCE = "이월과세가 적용되면 달라질 수 있습니다 — 보유기간을 증여자 취득일부터 센 결론은 「확인 필요」에 적었습니다.";
@@ -345,18 +405,18 @@ export function buildNarrativeSteps(
 ): SurchargeNarrative {
   const checks: string[] = [];
   const drafts: Array<Omit<NarrativeStep, "decisive">> = [regulatedStep(headline, selling, transferDate, checks)];
-  if (selling) drafts.push(criteriaStep(selling, rules, checks));
+  if (selling) drafts.push(criteriaStep(selling, rules, checks, headline.lowPriceSelfBasis));
   drafts.push(countStep(headline));
   if (REACHED_EXCLUSION.has(stage)) {
     drafts.push(exclusionStep(headline, stage, facts.oneHouseholdCounterfactual));
-    const s = stage === "only_one_remaining" || stage === "excluded" ? null : suspensionStep(headline, transferDate);
+    const s = stage === "only_one_remaining" || stage === "excluded" ? null : suspensionStep(headline, transferDate, facts.graceContractDate);
     if (s) drafts.push(s);
   }
   // MHS2612-MS-02 — 반사실이 갈린 단계(한시 유예 → 유예 단계, 그 밖의 배제 → 배제 단계)의 끝에 확인 필요 참조 한 문장.
   if (facts.carryoverCounterfactualStage !== undefined && facts.carryoverCounterfactualStage !== stage) {
     drafts.find((d) => d.id === (facts.carryoverCounterfactualStage === "suspended" ? "suspension" : "exclusion"))?.sentences.push(CARRYOVER_COUNTERFACTUAL_SENTENCE);
   }
-  drafts.push(conclusionStep(headline, transferDate));
+  drafts.push(conclusionStep(headline, transferDate, facts.rateFacts));
   // 코드 없음 경고는 ①이 풀어 쓴 확인 필요로 대신한다(같은 사실 — 내부 필드명이 화면에 나가지 않게).
   checks.push(...headline.warnings.filter((w) => !(w === REGION_CODE_MISSING_WARNING && !selling?.regionCode)));
   const decisive = DECISIVE_STEP[stage];

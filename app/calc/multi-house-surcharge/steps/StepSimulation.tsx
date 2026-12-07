@@ -15,10 +15,14 @@ import { parseAmount } from "@/lib/calc/number-parse";
 import { judgmentSimulationOwnershipRatio } from "@/lib/calc/judgment-ownership-share";
 import { formatOwnershipPercent } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { applyRatio } from "@/lib/tax-engine/tax-utils";
+import { simulationShortTermNote } from "@/lib/tax-engine/multi-house-surcharge-rate-facts";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 import {
   SIMULATION_DEMOLISHED_TEXT,
   SIMULATION_NON_RESIDENT_TEXT,
   SIMULATION_NOT_PURCHASE_HOUSING_TEXT,
+  SIMULATION_REDEV_MEMBER_NOTICE,
+  SIMULATION_UNREGISTERED_NOTICE,
   surchargeSimulationUnsupportedReason,
   type SurchargeSimulationInputForm,
 } from "@/lib/calc/surcharge-simulation-input";
@@ -65,6 +69,9 @@ export function StepSimulation({ form, result, input, onInputChange, onSimulate,
   const primary = form.assets?.[0];
   const shareRatio = judgmentSimulationOwnershipRatio(primary);
   const sharePercent = shareRatio !== undefined && primary ? formatOwnershipPercent(primary.ownershipNumerator, primary.ownershipDenominator) : null;
+
+  // MHS2612-MS-44 — 단기 보유 고지는 양도일 연혁에 맞춘다. 판정 사실을 고치면 결과가 비워져(`result === null`) route의 범위 밖 판정이 없으므로 li가 스스로 날짜 게이트를 가진다(null = 시행 전 양도 → li 없음).
+  const shortTermNote = simulationShortTermNote(toOptionalDate(form.transferDate));
 
   return (
     <div className="space-y-6">
@@ -113,7 +120,10 @@ export function StepSimulation({ form, result, input, onInputChange, onSimulate,
         </FieldCard>
         <ul className="list-disc space-y-1 pl-5 text-xs text-muted-foreground">
           <li>연간 기본공제는 이 양도에 처음 쓰는 것으로 보았습니다.</li>
-          <li>보유 2년 미만이면 엔진이 단기 보유 세율과 중과세율 중 큰 세액으로 계산합니다.</li>
+          {shortTermNote !== null && <li data-testid="surcharge-simulation-short-term-notice">{shortTermNote}</li>}
+          {form.isUnregistered && <li data-testid="surcharge-simulation-unregistered-notice">{SIMULATION_UNREGISTERED_NOTICE}</li>}
+          {/* MHS2612-MS-27 — 원조합원 재개발 신축주택은 판정 폼이 가를 수 없어(표식 칸 없음) 고정 안내만 둔다 */}
+          <li data-testid="surcharge-simulation-redev-notice">{SIMULATION_REDEV_MEMBER_NOTICE}</li>
           <li>지방소득세를 포함한 금액입니다.</li>
           {/* 리뷰 US-70 — 시뮬레이션은 취득가액·경비만 바꿔 계산한다. 감면 입력을 받지 않으므로 반영하지 않는다는 사실을 알린다 */}
           <li data-testid="surcharge-simulation-no-reduction-notice">

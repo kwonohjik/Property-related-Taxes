@@ -8,6 +8,7 @@
  * - SS-5 상속 취득 · 조합원입주권 양도 → 계산하지 않는다는 안내 · 버튼 없음
  * - SS-6 대기 중 시뮬레이션 입력을 고치면 늦게 온 옛 응답은 버린다(짝: 고치지 않으면 결과가 된다)
  * - MHS2612-MS-26 SS-8·9 공동명의 지분 — 본문 `simulation.ownershipRatio` · 소개문 · 지분 양도가액 줄
+ * - MHS2612-MS-27·28·44 SS-10~16b ⑤ 입력 카드 고지 — 원조합원 재개발 고정 안내 · 양도일 연혁별 단기 보유 문장 · 미등기 안내 · 시행 전 게이트
  * - SS-7 비교 카드 — 두 쪽 모두 비과세면 비교 해당 없음 · 같은 세액이면 「같습니다」
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -233,5 +234,83 @@ describe("SS-7 비교 카드", () => {
     expect(screen.queryByTestId("surcharge-sim-row-reduction")).toBeNull();
     expect(screen.getByTestId("surcharge-sim-a-rate").textContent).toBe("40%");
     expect(screen.queryByTestId("surcharge-sim-a-rate-sub")).toBeNull();
+  });
+});
+
+describe("MHS2612-MS-27·28·44 ⑤ 입력 카드 고지 (SS-10~16b)", () => {
+  const withDates = (transferDate: string, acquisitionDate: string, over: Partial<OneHouseJudgmentFormData> = {}): OneHouseJudgmentFormData => ({
+    ...form0({ acquisitionDate }),
+    transferDate,
+    ...over,
+  });
+  const shortTerm = () => screen.queryByTestId("surcharge-simulation-short-term-notice")?.textContent ?? null;
+
+  it("[SS-10] 매매 주택 ⑤ 입력 카드에 원조합원 재개발 고정 안내 — §166 인용", () => {
+    atStep(4);
+    render(<Calc />);
+    const t = screen.getByTestId("surcharge-simulation-redev-notice").textContent!;
+    expect(t).toContain("§166");
+    expect(t).toContain("원조합원");
+    expect(t).toContain("양도세 계산기의 재개발 입력");
+  });
+  it("[SS-10b] 상속 취득은 입력 카드 자체가 없어 안내도 없다", () => {
+    atStep(4, form0({ acquisitionCause: "inheritance" }));
+    render(<Calc />);
+    expect(screen.queryByTestId("surcharge-simulation-redev-notice")).toBeNull();
+  });
+  it("[SS-11] 양도일 2019-06-01 · 취득 2018-01-01 — 「보유 1년 미만」 · §104 ①3호 · 「2년 미만」 없음", () => {
+    atStep(4, withDates("2019-06-01", "2018-01-01"));
+    render(<Calc />);
+    expect(shortTerm()).toContain("보유 1년 미만");
+    expect(shortTerm()).toContain("§104 ①3호");
+    expect(shortTerm()).not.toContain("2년 미만");
+  });
+  it("[SS-12] 양도일 2021-07-01 · 취득 2020-02-01 — 「2년 미만」 · §104 ①2호 · ①3호 · ⑦ 후단", () => {
+    atStep(4, withDates("2021-07-01", "2020-02-01"));
+    render(<Calc />);
+    expect(shortTerm()).toContain("보유 2년 미만");
+    expect(shortTerm()).toContain("§104 ①2호");
+    expect(shortTerm()).toContain("§104 ①3호");
+    expect(shortTerm()).toContain("§104 ⑦ 후단");
+  });
+  it("[SS-13] 2021-05-31 / 2021-06-01 경계 짝 — 1년 / 2년으로 갈린다", () => {
+    atStep(4, withDates("2021-05-31", "2020-02-01"));
+    const { unmount } = render(<Calc />);
+    expect(shortTerm()).toContain("보유 1년 미만");
+    unmount();
+    atStep(4, withDates("2021-06-01", "2020-02-01"));
+    render(<Calc />);
+    expect(shortTerm()).toContain("보유 2년 미만");
+  });
+  it("[SS-14] 양도일 빈칸 — 기간 없는 문장(자동 추정 없음)", () => {
+    atStep(4, withDates("", "2020-02-01"));
+    render(<Calc />);
+    expect(shortTerm()).toContain("보유기간이 짧으면");
+    expect(shortTerm()).not.toMatch(/\d년 미만/);
+  });
+  it("[SS-15] 미등기 ON — 70% 단일세율 안내 li · OFF는 없음", () => {
+    atStep(4, { ...form0(), isUnregistered: true });
+    const { unmount } = render(<Calc />);
+    const t = screen.getByTestId("surcharge-simulation-unregistered-notice").textContent!;
+    expect(t).toContain("70%");
+    expect(t).toContain("§104 ①10호");
+    expect(t).toContain("A와 B가 같게");
+    unmount();
+    atStep(4, form0());
+    render(<Calc />);
+    expect(screen.queryByTestId("surcharge-simulation-unregistered-notice")).toBeNull();
+  });
+  it("[SS-16] 양도일 2017-06-01 · result null(판정 사실을 고친 직후) — 단기 보유 li 없음 · 「§104 ⑦」 없음", () => {
+    atStep(4, withDates("2017-06-01", "2017-01-01"));
+    render(<Calc />);
+    expect(store().surcharge.result).toBeNull();
+    expect(shortTerm()).toBeNull();
+    expect(screen.getByTestId("surcharge-simulation-redev-notice")).toBeTruthy();
+    expect(document.body.textContent).not.toContain("§104 ⑦");
+  });
+  it("[SS-16b] 같은 폼 · 양도일 2018-04-01(시행일 당일) — 「보유 1년 미만」 문장", () => {
+    atStep(4, withDates("2018-04-01", "2017-11-01"));
+    render(<Calc />);
+    expect(shortTerm()).toContain("보유 1년 미만");
   });
 });

@@ -344,3 +344,97 @@ describe("NR-20 지구 한정 동 미응답 확인 필요 (MHS2612-MS-76)", () =
     for (const v of [true, false]) expect(at2019(v).n.checks.join("\n")).not.toContain("지구 안인지 답하지 않아");
   });
 });
+
+// MHS2612-MS-51 (P-11-b E-4) — 주소 없는 양도 주택: 판정 메뉴에 없는 「입력하신 지역 구분」으로 정했다고 말하지 않는다.
+describe("NC-3~5 주소 없는 양도 주택 문구 (MHS2612-MS-51)", () => {
+  const noCode = (region: "capital" | "non_capital") =>
+    narrate(input([house("selling", undefined, { region, officialPrice: 500_000_000 }), house("h2", GANGNAM)], { transferDate: new Date("2021-06-01") }));
+  it("[NC-3] region=capital → 「지역기준(수도권·광역시 등)으로 보았습니다」 · 「입력하신 지역 구분」 없음 · 읍·면·군 확인 필요", () => {
+    const { n } = noCode("capital");
+    expect(n.stage).toBe("surcharged"); // 구별력 — 결론 불변
+    const s = step(n, "criteria").sentences[0];
+    expect(s).toContain("지역기준(수도권·광역시 등)으로 보았습니다");
+    expect(s).not.toContain("입력하신");
+    expect(n.checks.join("\n")).not.toContain("입력하신 지역 구분");
+    expect(n.checks.join("\n")).toContain("읍·면·군 지역이면 가액기준일 수 있으니");
+    expect(n.checks.join("\n")).not.toContain("동 지역이면 지역기준");
+  });
+  it("[NC-4] region=non_capital → 「가액기준(그 밖의 지역)으로 보았습니다」 · 동 지역이면 지역기준 확인 필요", () => {
+    const { n } = noCode("non_capital");
+    expect(step(n, "criteria").sentences[0]).toContain("가액기준(그 밖의 지역)으로 보았습니다");
+    expect(n.checks.join("\n")).toContain("수도권·광역시·특별자치시의 동 지역이면 지역기준이라 주택 수에 산입됩니다");
+    expect(n.checks.join("\n")).not.toContain("읍·면·군 지역이면");
+    expect(n.checks.join("\n")).not.toContain("입력하신 지역 구분");
+  });
+  it("[NC-5] 회귀 — ① 문장 「입력하신 조정대상지역 여부」는 그대로", () => {
+    expect(step(noCode("capital").n, "regulated").sentences.join(" ")).toContain("입력하신 조정대상지역 여부");
+  });
+});
+
+// MHS2612-MS-54 (P-11-b E-5) — 나목 유예 문장: 2026-05-09는 허가 「신청」에만 걸리고, 05-10 이후 계약이면 절대기한이라는 사실을 밝힌다.
+describe("NP-1~7 나목 유예 문장 (MHS2612-MS-54)", () => {
+  const MAPO = "1144010100";
+  const na = (selling: object, h2: object, contract: string, transfer: string) =>
+    narrate(
+      input([selling, h2], {
+        transferDate: new Date(transfer),
+        gracePeriod: { contractDate: new Date(contract), isLandPermitTarget: true, permitApplicationDate: new Date("2026-05-01"), permitGranted: true, depositReceiptConfirmed: true } as never,
+      }),
+    );
+  const mapo = (contract: string, transfer: string) => na(house("selling", MAPO), house("h2", SEOCHO), contract, transfer);
+  const suspension = (n: ReturnType<typeof narrate>["n"]) => step(n, "suspension").sentences.join(" ");
+  it("[NP-1] 계약 06-01 · 양도 10-01 → 신청에만 날짜 · 절대기한 문장(2026-05-10 이후 · 2026-11-09)", () => {
+    const { n, headline } = mapo("2026-06-01", "2026-10-01");
+    expect(headline.surchargeSuspensionBasis).toBe("na");
+    expect(ymdOf(headline.surchargeSuspensionDeadline)).toBe("2026-11-09");
+    const t = suspension(n);
+    expect(t).toContain("2026-05-09까지 토지거래허가를 신청");
+    expect(t).not.toContain("신청하고 계약한 뒤");
+    expect(t).toContain("2026-05-10 이후");
+    expect(t).toContain("2026-11-09");
+  });
+  it("[NP-2] 계약 04-10 · 양도 08-01 → 절대기한 문장 없음 · 기한 2026-10-12", () => {
+    const { n, headline } = mapo("2026-04-10", "2026-08-01");
+    expect(ymdOf(headline.surchargeSuspensionDeadline)).toBe("2026-10-12");
+    expect(suspension(n)).not.toContain("2026-05-10 이후");
+  });
+  it("[NP-3] 경계 계약 05-09 → 절대기한 문장 없음 · 기한 2026-11-09", () => {
+    const { n, headline } = mapo("2026-05-09", "2026-10-01");
+    expect(ymdOf(headline.surchargeSuspensionDeadline)).toBe("2026-11-09");
+    expect(suspension(n)).not.toContain("2026-05-10 이후");
+  });
+  it("[NP-4] 경계 계약 05-10 → 절대기한 문장 있음 · 기한 2026-11-09", () => {
+    const { n, headline } = mapo("2026-05-10", "2026-10-01");
+    expect(ymdOf(headline.surchargeSuspensionDeadline)).toBe("2026-11-09");
+    expect(suspension(n)).toContain("2026-05-10 이후");
+  });
+  it("[NP-5] 양도 11-20(기한 뒤) → 중과 · 유예 단계 「해당하지 않습니다」 그대로", () => {
+    const { n } = mapo("2026-06-01", "2026-11-20");
+    expect(n.stage).toBe("surcharged");
+    expect(suspension(n)).toContain("해당하지 않습니다");
+  });
+  it("[NP-7] 4개월 지역(강남 양도) 계약 06-01 · 양도 08-01 → 기한 2026-09-09 — 문장에 2026-09-09, 2026-11-09 없음", () => {
+    const { n, headline } = na(house("selling", GANGNAM), house("h2", SEOCHO), "2026-06-01", "2026-08-01");
+    expect(ymdOf(headline.surchargeSuspensionDeadline)).toBe("2026-09-09");
+    const t = suspension(n);
+    expect(t).toContain("2026-05-10 이후");
+    expect(t).toContain("2026-09-09");
+    expect(t).not.toContain("2026-11-09");
+  });
+  it("[NP-8] 절대기한 문장(NP-1·NP-4 시료) · 모든 단계 문장 괄호 짝 · 「나목 4)」 표기 없음 (ND-4 가드 확장)", () => {
+    const balanced = (t: string) => (t.match(/\(/g) ?? []).length === (t.match(/\)/g) ?? []).length;
+    for (const c of ["2026-06-01", "2026-05-10"]) {
+      const { n } = mapo(c, "2026-10-01");
+      const texts = n.steps.flatMap((s) => [...s.sentences, ...s.houseNotes.map((h) => h.text)]).concat(n.checks);
+      for (const t of texts) expect(balanced(t), t).toBe(true);
+      expect(suspension(n)).toContain("절대기한");
+      expect(texts.join("\n")).not.toMatch(/나목 4\)/);
+    }
+  });
+  it("[NP-7b] 같은 시료 양도 09-20 → 중과 그대로", () => {
+    expect(na(house("selling", GANGNAM), house("h2", SEOCHO), "2026-06-01", "2026-09-20").n.stage).toBe("surcharged");
+  });
+});
+function ymdOf(d: Date | undefined): string | undefined {
+  return d ? d.toISOString().slice(0, 10) : undefined;
+}

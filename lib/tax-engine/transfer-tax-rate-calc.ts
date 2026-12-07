@@ -28,9 +28,7 @@ import type { ParsedRates } from "./transfer-tax-helpers";
 import { resolveCompanionLandRate } from "./appurtenant-land-rate";
 import { APPURTENANT_LAND_HOUSING_RATE_FROM } from "./appurtenant-land-rate";
 import { appurtenantCardHouseHoldingMonths } from "./land-only-owner-household";
-import { resolveRateBasisAcquisitionDate } from "./transfer-rate-holding-basis";
-import { resolveRateBasis } from "./transfer-rate-holding-basis";
-import { redevRateBasisAcquisitionDate } from "./one-house/redev-apt-judgment-input";
+import { rateHoldingBasis } from "./rate-holding-months";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
 import { resolveShortTermRate, type ShortTermAssetClass } from "./data/short-term-rate-history";
 import type { ShortTermRateResolution } from "./data/short-term-rate-history";
@@ -436,16 +434,8 @@ export function calcTax(
   // 판정은 `transfer-rate-holding-basis.ts` 단일 소스. **단순 증여(`gift`)는 통산하지 않는다** —
   // §104②2호의 대상은 「§97의2①에 **해당하는 자산**」뿐이고 단서는 3개 호 한정 열거다.
   // T-2 비사업용 토지 §104①후단 비교와 T-2.5 단기 특례세율이 공유.
-  // MHS2612-MS-20 (O-38) — 승계·토지 출자 신축주택의 §104② 보유기간은 준공일(영 §162①4호)부터. 장기보유특별공제 기산은 이와 따로다(영 §166⑤ 구분).
-  const redevRateBasis = redevRateBasisAcquisitionDate(input);
-  // 토지 출자 가드는 원 입력 사실로 — 이월과세 A 입력은 acquisitionCause가 "gift"(rule "own")로 바뀌어 있다(O-51 전까지 현행 유지). 승계는 취득원인과 무관(종전과 같다).
-  const redevBasisUsed =
-    redevRateBasis !== undefined &&
-    (input.redevelopment?.isSuccessorMember === true ||
-      (input.carryoverHoldingStartDate === undefined && resolveRateBasis(input).rule === "own"));
-  const rateBasisAcquisitionDate = redevBasisUsed ? redevRateBasis : resolveRateBasisAcquisitionDate(input);
-  const holdingForRate = calculateHoldingPeriod(rateBasisAcquisitionDate, input.transferDate);
-  const holdingMonthsTotal = holdingForRate.years * 12 + holdingForRate.months;
+  // MHS2612-MS-28 — 세율 보유기간·재개발 준공일 기산은 leaf 단일 소스(`rateHoldingBasis`, MS-20 O-38 포함).
+  const { months: holdingMonthsTotal, redevBasisUsed } = rateHoldingBasis(input);
 
   // T-2: 비사업용 토지 누진 + 10%p (§104①8호)
   if (input.isNonBusinessLand && surchargeRates.non_business_land) {
@@ -529,7 +519,7 @@ export function calcTax(
 
   // T-2.5: 단기보유 특례세율 (소득세법 §104①2~3호, 7~8호)
   // 사례 48 — 승계조합원 신축APT 양도 시 기산일 = 준공일 (사전-2019-법령해석재산-0649).
-  // 보유기간 기산(rateBasisAcquisitionDate·holdingMonthsTotal)은 T-2 앞에서 계산됨 (§104② 공유).
+  // 보유기간 기산(`rateHoldingBasis`·holdingMonthsTotal)은 T-2 앞에서 계산됨 (§104② 공유).
   // 겸용 컴패니언 상가 카드(§154③ 본문 주택 의제)는 비과세만 주택이고 세율은 비주택이다(`nonHousingForRate`).
   const isHousingLikeProp =
     !input.nonHousingForRate &&

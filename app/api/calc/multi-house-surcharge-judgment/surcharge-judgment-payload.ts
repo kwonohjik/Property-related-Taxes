@@ -51,6 +51,9 @@ import { NON_RESIDENT_SURCHARGE_NOTICE } from "@/lib/tax-engine/surcharge-non-re
 import { NON_RESIDENT_ROWS_ONLY_NOTICE } from "@/lib/tax-engine/surcharge-non-resident";
 import { nonResidentClosedSelling3ho } from "@/lib/tax-engine/surcharge-non-resident";
 import { nonResidentSelling3hoNotice } from "@/lib/tax-engine/surcharge-non-resident";
+import { buildSurchargeRateFacts } from "@/lib/tax-engine/multi-house-surcharge-rate-facts";
+import { shortTermRateNote } from "@/lib/tax-engine/multi-house-surcharge-rate-facts";
+import type { SurchargeRateFacts } from "@/lib/tax-engine/multi-house-surcharge-rate-facts";
 import type { ParsedRates } from "@/lib/tax-engine/transfer-tax-helpers";
 import type { ExcludedHouse, MultiHouseSurchargeResult, PresaleRight } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
@@ -108,6 +111,12 @@ export interface SurchargeRateImpact {
   /** 한시 유예 근거 목 · 나·다목 양도 기한 */
   suspension: { basis: "a" | "na" | "da"; deadline?: string } | null;
   rateSurchargeStatutoryExcluded: boolean;
+  /** MHS2612-MS-28 — 미등기양도(§104①10호 70% 단일세율). 세율·장특 줄이 이것을 먼저 따른다 */
+  isUnregistered: boolean;
+  /** MHS2612-MS-28 — 단기 보유 비교(§104⑦ 후단). 미등기·전액 비과세·시행 전 양도·단기세율 없는 보유면 null */
+  shortTerm: { holdingMonths: number; clause: "104-1-2" | "104-1-3"; thresholdMonths: 12 | 24 } | null;
+  /** MHS2612-MS-28 — 카드가 그대로 그리는 단기 줄 문장. 설명문 결론 추가 문장과 같은 문자열(`shortTermRateNote`) */
+  shortTermNote: string | null;
 }
 
 export interface MultiHouseSurchargeJudgmentResponse {
@@ -212,6 +221,7 @@ function rateImpactOf(
   headline: MultiHouseSurchargeResult,
   app: SurchargeApplication,
   transferDate: Date,
+  rateFacts: SurchargeRateFacts,
 ): SurchargeRateImpact {
   const type = app.effectiveSurchargeType;
   return {
@@ -230,6 +240,9 @@ function rateImpactOf(
         }
       : null,
     rateSurchargeStatutoryExcluded: headline.rateSurchargeStatutoryExcluded === true,
+    isUnregistered: rateFacts.isUnregistered,
+    shortTerm: rateFacts.shortTerm,
+    shortTermNote: shortTermRateNote(rateFacts),
   };
 }
 
@@ -394,6 +407,9 @@ export function buildSurchargeJudgmentPayload(
     parsedRates.surchargeSpecialRules,
   );
 
+  // MHS2612-MS-28 — 카드(`rateImpactOf`)와 설명문 결론이 같은 사실 묶음을 읽는다. 전액 비과세만 단기 줄을 끈다(부분 과세는 과세분에 단기세율이 걸린다).
+  const rateFacts = buildSurchargeRateFacts(engineInput, application, exemption.judgment.isExempt);
+
   // MHS2612-MS-46 (나) — 같은 날 취득 권리를 보유로 세면 결론 카드 라벨의 입력 셋이 달라질 때만 알린다(주택 수·단계만 바뀌면 알리지 않는다).
   //   계산기 `withSameDayRightWarning`과 같은 「같은 파이프라인을 한 번 더」 방식 — 입주권 양도 경로는 headline이 없어 해당하지 않는다.
   //   비과세 판정이 같은 날 권리 확인 필요를 이미 올렸으면(같은 문구) 한 화면에 두 번 나오지 않게 여기서는 싣지 않는다.
@@ -423,10 +439,10 @@ export function buildSurchargeJudgmentPayload(
       result: headline,
       application,
       decisionStage: decisionStageOf(headline),
-      narrative: buildSurchargeNarrative(engineInput, parsedRates, headline, hce, { ...narrativeFacts, surchargeExclusionByReduction: exclusionByReduction })!,
+      narrative: buildSurchargeNarrative(engineInput, parsedRates, headline, hce, { ...narrativeFacts, rateFacts, surchargeExclusionByReduction: exclusionByReduction })!,
     },
     rows: { houses, rights },
-    rateImpact: rateImpactOf(headline, application, transferDate),
+    rateImpact: rateImpactOf(headline, application, transferDate, rateFacts),
     // MHS2612-MS-42 — 비거주자면 거주자와 같은 방법으로 판정했다는 고지(①) + 양도 주택의 3호 선언을 닫았으면 그 사실(②)
     notices: [...base.notices, ...nonResidentNotices(engineInput, transferDate), ...sameDayNotices],
   };

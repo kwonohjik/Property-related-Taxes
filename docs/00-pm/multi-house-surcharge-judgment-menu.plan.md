@@ -196,7 +196,7 @@ store.surcharge.result ──> MultiHouseSurchargeResultView
 | 장기보유특별공제 배제 | `app.isSurchargeCase && !suspended && isMultiHouseLthdExclusionEra(date)` (`transfer-tax-lthd.ts:176`), 라벨 `LTHD_EXCLUSION_LABEL.multi_house_surcharge` |
 | 한시 유예 | `isSurchargeSuspended`·`surchargeSuspensionBasis`(가·나·다)·`surchargeSuspensionDeadline`, 보유 2년 `meetsSurchargeSuspensionHolding`(`tax-utils.ts:495`) |
 | 위기취득 부칙 | `rateSurchargeStatutoryExcluded` — **세율만 배제, 장특 배제는 존속**(서울행정법원 2024구단72950). 두 축(`isSurchargeCase` 장특 축 / `isRateSurchargeApplied` 세율 축)을 따로 표시 |
-| 단기보유 비교과세 | 「보유 2년 미만이면 단기세율과 중과세율 중 큰 세액」 한 줄 고지(수치는 시뮬레이션에서만) |
+| 단기보유 비교과세 | 양도일 연혁에 맞춘 한 줄 고지(수치는 시뮬레이션에서만) — 2018.4.1.~2021.5.31. 양도는 「보유 1년 미만」(3호), 2021.6.1. 이후는 「보유 2년 미만」(2·3호), 2018.4.1. 전은 고지 없음(`shortTermCompareEra`, MHS2612-MS-44). 미등기는 70% 단일세율이라 비교하지 않는다(MHS2612-MS-28) |
 
 ### 4.7 세부담 시뮬레이션 (D3c · D8)
 

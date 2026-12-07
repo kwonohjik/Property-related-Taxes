@@ -36,6 +36,27 @@ export function surchargeExclusionBasis(id: string | undefined, household?: Surc
 }
 const DECREE_PREFIX = "소득세법 시행령 ";
 
+/**
+ * MHS2612-MS-38 — 양도 주택 **자체**가 1호(지방 기준시가 3억 이하)일 때의 중과 배제 근거. 세대 구성(권리 수 × 유효 수)과 양도일로 고른다.
+ *   주택만 · 3 이상 §167의3①1호 · 2주택 §167의10①1호 · 주택+권리 각 1 §167의11①3호·②(2024-02-29. 이후 ②1호) · 합 3+ §167의4③1호·②(이후 ②1호).
+ * 시기 분기는 §167의4②·§167의11②의 「각 호」 재편(2024.2.29.)이다 — 그 전 판은 ② 본문 하나라 「1호」가 없다.
+ * @param transferYmd 양도일(yyyy-MM-dd)
+ */
+export function lowPriceSelfBasis(hh: SurchargeHousehold, transferYmd: string): string {
+  const split = transferYmd >= MULTI_HOUSE.LOW_PRICE_SELF_ITEM_SPLIT_FROM;
+  const threePlus = hh.effectiveHouseCount >= 3;
+  if (hh.countedRightCount > 0) {
+    return threePlus
+      ? split
+        ? MULTI_HOUSE.LOW_PRICE_SELF_HOUSE_RIGHT_3PLUS_BASIS
+        : MULTI_HOUSE.LOW_PRICE_SELF_HOUSE_RIGHT_3PLUS_BASIS_PRE_ITEM_SPLIT
+      : split
+        ? MULTI_HOUSE.LOW_PRICE_SELF_HOUSE_RIGHT_ONE_EACH_BASIS_ITEM_SPLIT
+        : MULTI_HOUSE.LOW_PRICE_SELF_HOUSE_RIGHT_ONE_EACH_BASIS;
+  }
+  return threePlus ? MULTI_HOUSE.LOW_PRICE_SELF_THREE_HOUSE_BASIS : MULTI_HOUSE.LOW_PRICE_SELF_TWO_HOUSE_BASIS;
+}
+
 // MHS2612-MS-41 — 양도 주택 자신의 배제·2주택 전용 호를 세대 구성(권리 수 × 유효 수)으로 고른다. 권리 수는 호출부의 지역 변수를 넘긴다
 // (배제 경로 결과 객체에는 `countedRightCount`가 실리지 않는다).
 // 두 형식을 일부러 둔다(결정 D-6): 감면주택(`surchargeExclusionBasis`)은 정의 조항이 감면 종류를 가르므로 「정의·준용」으로 잇고,

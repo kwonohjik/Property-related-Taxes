@@ -96,9 +96,11 @@ describe("NH-26 지분 양도 STEP 0.45 — 고가(고급)주택 판정은 물�
   });
 
   it("다주택 중과 판정 메뉴 payload도 같은 선판정 인자 — S1 지분은 중과 배제 대상이 아니다", () => {
+    // 운영 route는 실제 비과세 판정을 넘긴다 — payload가 읽는 최소 형태(과세 · 확인 필요 없음)만 싣는다(MHS2612-MS-28 세율 사실 묶음이 isExempt를 읽음).
+    const exemption = { judgment: { isExempt: false, undetermined: [] } } as never;
     const parsed = parseRatesFromMap(rates);
-    const withRed = buildSurchargeJudgmentPayload(mk("1999-01-01", "2021-08-01", { ...S1, reductions: red99() }), parsed, D("2021-08-01"), {} as never);
-    const control = buildSurchargeJudgmentPayload(mk("1999-01-01", "2021-08-01", { ...S1, reductions: [] }), parsed, D("2021-08-01"), {} as never);
+    const withRed = buildSurchargeJudgmentPayload(mk("1999-01-01", "2021-08-01", { ...S1, reductions: red99() }), parsed, D("2021-08-01"), exemption);
+    const control = buildSurchargeJudgmentPayload(mk("1999-01-01", "2021-08-01", { ...S1, reductions: [] }), parsed, D("2021-08-01"), exemption);
     expect(JSON.stringify(withRed)).toBe(JSON.stringify(control));
   });
 });

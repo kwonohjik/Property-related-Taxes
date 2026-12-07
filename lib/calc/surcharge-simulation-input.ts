@@ -8,6 +8,7 @@ import { parseAmount } from "./number-parse";
 import { judgmentDemolishedStatusRuleApplies } from "./one-house-demolished";
 import { judgmentSimulationOwnershipRatio } from "./judgment-ownership-share";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
+import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-redevelopment";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 
 export interface SurchargeSimulationInputForm {
@@ -44,6 +45,18 @@ export const SIMULATION_NON_RESIDENT_TEXT =
 /** MHS2612-MS-17 — 잔금 전 멸실 특약(2022.12.20. 이후 계약)은 양도 대상을 토지로 본다. */
 export const SIMULATION_DEMOLISHED_TEXT =
   "잔금 전 멸실 특약(2022.12.20. 이후 계약)은 양도 대상을 토지로 보아 주택 세액을 비교하지 않습니다 — 양도세 계산기에서 양도 대상을 「단순토지」로 입력해 확인하세요(비사업용 토지 여부는 확인 필요).";
+
+/**
+ * MHS2612-MS-27 — ⑤ 입력 카드의 고정 안내(O-23 안 A: 판정 폼에 원조합원 표식 칸을 두지 않는다).
+ * 「계산하지 않는다」는 사실이 아니다 — 이 경로는 실제로 계산한다(status computed). 청산금 납부·수령 여부는 판정 폼이 모르므로 조건문으로 쓴다.
+ * §166②는 「기존건물과 그 부수토지를 제공하고」 취득한 신축주택이라 「종전 주택을 낸 원조합원」 문장에만 조문을 단다(토지만 출자·승계조합원에게 붙이면 귀속 오류).
+ */
+export const SIMULATION_REDEV_MEMBER_NOTICE =
+  `재개발·재건축 조합원으로 받은 신축주택이면 이 화면의 결과가 맞지 않을 수 있습니다 — 종전 주택을 조합에 낸 원조합원이 청산금을 내거나 받았으면 관리처분계획 인가 전후로 양도차익과 장기보유특별공제 보유기간을 나눠 계산합니다(${REDEVELOPMENT.APT_PAY}·${REDEVELOPMENT.APT_RECEIVE}·${REDEVELOPMENT.LTHD_PERIOD}). 양도세 계산기의 재개발 입력으로 확인하세요.`;
+
+/** MHS2612-MS-28 — 미등기 양도 ⑤ 안내: 엔진 T-1이 중과 분기 전에 70%로 끝내 A와 B가 같다 */
+export const SIMULATION_UNREGISTERED_NOTICE =
+  `미등기 양도라 70% 단일세율(${TRANSFER.UNREGISTERED_SURCHARGE})·기본공제 없음(${TRANSFER.BASIC_DEDUCTION_UNREGISTERED_EXCLUSION})으로 계산해 A와 B가 같게 나옵니다.`;
 
 /**
  * D8 — 매매로 취득한 주택만 계산한다. 상속·증여 취득은 취득가액 산정(§163⑨ 평가액 등)과 보유기간 기산이 달라 이 화면의 두 칸으로 계산하면
