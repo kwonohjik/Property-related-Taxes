@@ -6,14 +6,18 @@
  * (11호 공고 전 계약·12의2 나·다목·감면 배제 주입)과 그 주택을 팔 때의 §154①·§155 사실은 비운다(모름 = 불성립). 그래서 간이
  * 결과가 중과일 때만 결론을 바꿀 수 있는 사실을 민감도(S1~S3)로 알린다(D6 「필요할 때만 확인 필요」).
  */
-import { format, parseISO } from "./utc-date";
-import { deadlineEnd, isWithinDeadline } from "./civil-period";
+import { format } from "./utc-date";
+import { parseISO } from "./utc-date";
+import { deadlineEnd } from "./civil-period";
+import { isWithinDeadline } from "./civil-period";
 import { isCapitalAreaByRegionCode } from "@/lib/geo/rural-house-location";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { resolveMergeExemptionYears } from "./data/merge-exemption-era";
-import { isOldSurchargeClauseEra, qualifiesOldClause8TemporaryTwoHouse } from "./data/surcharge-old-clauses-era";
+import { isOldSurchargeClauseEra } from "./data/surcharge-old-clauses-era";
+import { qualifiesOldClause8TemporaryTwoHouse } from "./data/surcharge-old-clauses-era";
 import { resolveMergeComposition } from "./one-house/merge-composition";
-import { isHeirInheritedHouse, resolveInheritedHouseExclusion } from "./transfer-inheritance-exclusion";
+import { isHeirInheritedHouse } from "./transfer-inheritance-exclusion";
+import { resolveInheritedHouseExclusion } from "./transfer-inheritance-exclusion";
 import { determineMultiHouseSurcharge } from "./multi-house-surcharge";
 import { civilMonthsDeadline } from "./multi-house-surcharge-exclusion";
 import { isLowPriceSmallHouseUndecidable } from "./multi-house-surcharge-exclusion";
@@ -35,7 +39,8 @@ import { isWithinSurchargeSuspensionWindow } from "./legal-codes";
 import { meetsSurchargeSuspensionHolding } from "./tax-utils";
 import { resolveSurchargeHoldingStart } from "./multi-house-surcharge-holding-start";
 import { MULTI_HOUSE } from "./legal-codes";
-import { buildNarrativeSteps, districtOnlyUnansweredCheck, SELLING_RIGHT_ROW_ID, type SurchargeNarrative } from "./multi-house-surcharge-narrative-steps";
+import { districtOnlyUnansweredCheck } from "./multi-house-surcharge-narrative-steps";
+import { buildNarrativeSteps, SELLING_RIGHT_ROW_ID, type SurchargeNarrative } from "./multi-house-surcharge-narrative-steps";
 import type { SurchargeNarrativeFacts } from "./multi-house-surcharge-narrative-steps";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import type { SurchargeExclusionByReduction } from "./transfer-reductions/income-deduction-router";
@@ -170,10 +175,10 @@ const s2Message = (crisis: boolean) =>
 /** MHS2612-MS-29 — 구 호 시기(2023.2.28. 전 양도) 2주택 행의 S1. 항목은 기존 법령 상수로 만든다(조문 번호 새로 쓰지 않음). */
 type OldClauseTag = "temp8" | "temp8_past3" | "marriage6" | "parental5" | "inherited13" | "rental14";
 const OLD_CLAUSE_TAG_TEXT: Record<OldClauseTag, string> = {
-  temp8: `일시적 2주택 종전 주택(${MULTI_HOUSE.TEMP_TWO_HOUSE_2HOUSE_BASIS_OLD})`,
+  temp8: `일시적 2주택 종전 주택 — ${MULTI_HOUSE.TEMP_TWO_HOUSE_2HOUSE_BASIS_OLD}`,
   temp8_past3:
-    `일시적 2주택 종전 주택(${MULTI_HOUSE.TEMP_TWO_HOUSE_2HOUSE_BASIS_OLD} — 다른 주택을 취득한 날부터 3년(공공기관·법인 지방 이전 세대는 5년)이 지났으면 ` +
-    "매각 의뢰·경매 등 연장 사유가 있을 때만)",
+    `일시적 2주택 종전 주택 — ${MULTI_HOUSE.TEMP_TWO_HOUSE_2HOUSE_BASIS_OLD} · 다른 주택을 취득한 날부터 3년(공공기관·법인 지방 이전 세대는 5년)이 지났으면 ` +
+    "매각 의뢰·경매 등 연장 사유가 있을 때만",
   marriage6: `혼인 합가(${MULTI_HOUSE.MARRIAGE_MERGE_2HOUSE_BASIS_OLD})`,
   parental5: `동거봉양 합가(${MULTI_HOUSE.PARENTAL_CARE_MERGE_2HOUSE_BASIS_OLD})`,
   inherited13: `상속주택과 일반주택(${MULTI_HOUSE.INHERITED_GENERAL_HOUSE_2HOUSE_BASIS_OLD})`,
@@ -368,12 +373,12 @@ export function surchargeRowSensitivity(
       out.push({ id: "S1", message: s1Message(crisis) });
     }
   }
-  // MHS2612-MS-33 · MS-73 S2 소재지 게이트 — 「§155⑧에 따른 수도권 밖에 소재하는 주택」은 주택이어야 하므로 효과 주택이 모두 수도권이면 어느 호로도 서지 않는다.
+  // MHS2612-MS-33 · MHS2612-MS-73 S2 소재지 게이트 — 「§155⑧에 따른 수도권 밖에 소재하는 주택」은 주택이어야 하므로 효과 주택이 모두 수도권이면 어느 호로도 서지 않는다.
   //   한 채라도 수도권 밖이거나 코드가 없으면(모름) 돌린다. 코드 없는 §155⑳ 카드 임대 호는 `isCapitalArea`로 판정한다.
   const effective = input.houses.filter((h) => !result.excludedHouses.some((e) => e.houseId === h.id));
   const allCapital = effective.length >= 1 && effective.every((h) => (h.isCapitalArea ?? isCapitalAreaByRegionCode(h.regionCode)) === true);
   if (!allCapital && !stillSurcharged({ unavoidableOutsideCapitalHouse: true })) out.push({ id: "S2", message: s2Message(crisis) });
-  // MHS2612-MS-32 · MS-73 S3 — 지역별 마지막 양도일(`deadlineEnd(civilMonthsDeadline(2026-05-09, 개월))` — 엔진 `checkGracePeriodExemption`과 같은 leaf)과 보유 2년.
+  // MHS2612-MS-32 · MHS2612-MS-73 S3 — 지역별 마지막 양도일(`deadlineEnd(civilMonthsDeadline(2026-05-09, 개월))` — 엔진 `checkGracePeriodExemption`과 같은 leaf)과 보유 2년.
   //   months가 null이면 `civilMonthsDeadline`이 날짜를 그대로 돌려줘 마지막 날이 2026-05-11로 늘어나므로 **마지막 날 비교보다 먼저** 걸러야 한다.
   const months = transitionExemptionMonths(row?.regionCode);
   if (row && months !== null && format(td, "yyyy-MM-dd") > SURCHARGE_TRANSITION.DEADLINE) {

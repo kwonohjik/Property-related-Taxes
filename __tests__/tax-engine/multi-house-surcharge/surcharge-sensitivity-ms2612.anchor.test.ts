@@ -65,11 +65,24 @@ describe("MHS2612-MS-31 위기 취득 행도 S1~S3를 계산한다", () => {
     expect(ids(input("2026-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: CRISIS })]))).toEqual(["S1", "S3"]);
   });
   it("[SX-31d] 양도 강릉 + 위기 서초 → S1·S2·S3", () => {
-    expect(ids(input("2026-06-01", [house("selling", GANGNEUNG), house("h2", SEOCHO, { acquisitionDate: CRISIS })]))).toEqual(["S1", "S2", "S3"]);
+    const i = input("2026-06-01", [house("selling", GANGNEUNG), house("h2", SEOCHO, { acquisitionDate: CRISIS })]);
+    expect(ids(i)).toEqual(["S1", "S2", "S3"]);
+    expect(msg(i, "S2")).toContain("장기보유특별공제 배제가 풀릴 수 있습니다");
   });
   it("[SX-31e] 2021-06-01 · 2주택 · 위기 서초 → S1 (구 8호 3년 지남 문구 — O-24 단다)", () => {
     const i = input("2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: CRISIS })]);
     expect(ids(i)).toEqual(["S1"]);
+    expect(msg(i, "S1")).toContain("장기보유특별공제 배제가 풀릴 수 있습니다");
+  });
+  it("[SX-31g] 3주택 · 위기 행 + 수도권 밖(해운대) 한 채 → S2 없음(재판정은 위기 행의 세율 가산이 아니라 중과 단계로 비교)", () => {
+    const hs = () => [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: CRISIS }), house("h3", HAEUNDAE)];
+    expect(ids(input("2026-06-01", hs()))).toEqual(["S1", "S3"]);
+    expect(ids(input("2021-06-01", hs()))).toEqual(["S1"]);
+  });
+  it("[SX-31h] O-29 — S5 꼬리(위기 행 · 기준시가 0 · 2021)", () => {
+    const i = input("2021-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: CRISIS, officialPrice: 0, transferOfficialPrice: 0 })]);
+    expect(ids(i)).toEqual(["S1", "S5"]);
+    expect(msg(i, "S5")).toContain("장기보유특별공제 배제가 풀릴 수 있습니다");
   });
   it("[SX-31f] O-29 — 위기 취득 행의 S1~S3 문구는 「장기보유특별공제 배제」 꼬리, 일반 행은 「중과가 배제될 수 있습니다」", () => {
     const crisis = input("2026-06-01", [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: CRISIS })]);
@@ -149,14 +162,30 @@ describe("MHS2612-MS-29 2023.2.28. 전 2주택 행의 S1 — 구 호 후보", ()
     expect(ids(i)).toEqual(["S1"]);
     expect(msg(i, "S1")).toContain(R6);
   });
-  it("[SX-29i] 음성 — 혼인 2015-01-01(5년 지남)", () => {
+  it("[SX-29i] 음성 — 혼인 2015-01-01(5년 지남) · 행 2016(혼인 뒤 취득)", () => {
     const i = input(D, [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: new Date("2016-01-01") })], { marriageMerge: { marriageDate: new Date("2015-01-01") } });
+    expect(ids(i)).toEqual([]);
+  });
+  it("[SX-29i-1] 음성 — 5년 지남만(혼인 2015 · 행 2010은 합가 전 취득 · 양도 주택 2008로 8호 차단) → 6호 기한 거르기 단독 고정", () => {
+    const i = input(D, [house("selling", GANGNAM, { acquisitionDate: new Date("2008-01-01") }), house("h2", SEOCHO, { acquisitionDate: new Date("2010-01-01") })], { marriageMerge: { marriageDate: new Date("2015-01-01") } });
+    expect(ids(i)).toEqual([]);
+  });
+  it("[SX-29i-2] 음성 — 5년 안이나 행이 합가 뒤 취득(혼인 2019-03-01 · 행 2020) → 합가일까지 취득 거르기 단독 고정", () => {
+    const i = input(D, [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: new Date("2020-01-01") })], { marriageMerge: { marriageDate: new Date("2019-03-01") } });
+    expect(ids(i)).toEqual([]);
+  });
+  it("[SX-29i-3] 음성 — 구 8호는 실제 소유 2채만(명부 2채 · householdHousingCount 3) → S1 없음", () => {
+    const i = input("2021-06-01", [house("selling", GANGNAM, { acquisitionDate: new Date("2020-03-01") }), house("h2", SEOCHO)], { householdHousingCount: 3 });
     expect(ids(i)).toEqual([]);
   });
   it("[SX-29j] P — 동거봉양 2017-01-01 · over_60 → S1(5호)", () => {
     const i = input(D, [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: new Date("2016-01-01") })], { parentalCareMerge: { mergeDate: new Date("2017-01-01"), parentAge: "over_60" } });
     expect(ids(i)).toEqual(["S1"]);
     expect(msg(i, "S1")).toContain(R5);
+  });
+  it("[SX-29k] P-10-V2 — 동거봉양 · parentAge 없음 → [] (P-04 연령 게이트 뒤 반사실이 뒤집히지 않는다 · 연령 「모름」 확인 필요는 사용자 결정 대기)", () => {
+    const i = input(D, [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: new Date("2016-01-01") })], { parentalCareMerge: { mergeDate: new Date("2017-01-01") } });
+    expect(ids(i)).toEqual([]);
   });
   it("[SX-29l] 대조 — 2026-06-01(15호 시기)은 S1 · S3 (S2는 서울+서울 게이트)", () => {
     expect(ids(input("2026-06-01", [house("selling", GANGNAM), house("h2", SEOCHO)]))).toEqual(["S1", "S3"]);
