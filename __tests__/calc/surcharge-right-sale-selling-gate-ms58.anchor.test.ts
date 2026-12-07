@@ -36,6 +36,11 @@ describe("MHS2612-MS-58 입주권 양도의 양도 주택 전용 칸", () => {
     expect(errFields(f)).not.toContain("gracePeriod.contractDate");
     expect(buildMultiHouseSurchargeApiBody(f).property.gracePeriod).toBeUndefined();
   });
+  it("[3] 2024-06-01 한시 배제 창 안(이미 닫힘) — 입주권 양도·유예 ON·계약일 비움 → ⑧ 0건 · ④ gracePeriod 없음(회귀 가드)", () => {
+    const f = form("right_to_move_in", "2024-06-01", grace);
+    expect(errFields(f)).not.toContain("gracePeriod.contractDate");
+    expect(buildMultiHouseSurchargeApiBody(f).property.gracePeriod).toBeUndefined();
+  });
   it("[4] 주택 양도 + 사원용 기간 비움 → ⑧ 1건(회귀 가드)", () => {
     expect(errFields(form("housing", "2021-06-01", employee))).toContain("sellingHouseExclusion.freeProvisionYears");
   });

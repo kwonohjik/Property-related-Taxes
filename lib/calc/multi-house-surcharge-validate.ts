@@ -23,9 +23,13 @@ import {
   collectSellingHouseSurchargeIssues,
   houseRowSurchargeAxisIssue,
 } from "./transfer-tax-validate-surcharge-axis";
-import { houseRowIsValueCriteria, sellingTransferStdPriceRequired, surchargeJudgmentDateInScope } from "./surcharge-price-criteria";
+import { houseRowIsValueCriteria } from "./surcharge-price-criteria";
+import { sellingTransferStdPriceRequired } from "./surcharge-price-criteria";
+import { surchargeJudgmentDateInScope } from "./surcharge-price-criteria";
 import { housesOwnedAtTransfer } from "./household-house-count";
-import { judgmentSaleIsHousing, withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { judgmentSaleIsHousing } from "@/lib/stores/one-house-judgment-form.types";
+import { withDerivedHouseCount } from "@/lib/stores/one-house-judgment-form.types";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 
 type Errors = OneHouseJudgmentValidationError[];
 

@@ -6,6 +6,7 @@ import { describe, it, expect } from "vitest";
 import { validateSurchargeStepByIndex } from "@/lib/calc/multi-house-surcharge-validate";
 import { houseUnavoidableIssue } from "@/lib/calc/house-row-required-issues";
 import { collectSellingHouseSurchargeIssues } from "@/lib/calc/transfer-tax-validate-surcharge-axis";
+import { validateStepByIndex as validateOneHouseStepByIndex } from "@/lib/calc/one-house-exemption-validate";
 import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { makeHouse } from "./one-house-rulings/harness";
 
@@ -21,7 +22,7 @@ function form(price: string | undefined, rowPrice?: string): OneHouseJudgmentFor
     houses:
       rowPrice === undefined
         ? []
-        : [makeHouse("h1", { acquisitionDate: "2010-01-01", isUnavoidableReason: true, unavoidableResidenceYears: "2", acquisitionOfficialPrice: rowPrice })],
+        : [makeHouse("h1", { acquisitionDate: "2010-01-01", isUnavoidableReason: true, unavoidableResidenceYears: "2", unavoidableReasonUnresolved: true, acquisitionOfficialPrice: rowPrice })],
   } as OneHouseJudgmentFormData;
 }
 const sellingFields = (f: OneHouseJudgmentFormData) => collectSellingHouseSurchargeIssues(f).map((i) => i.field);
@@ -37,7 +38,15 @@ describe("MHS2612-MS-57 부득이 사유 주택 취득 당시 기준시가", () 
       expect(houseUnavoidableIssue({ isUnavoidableReason: true, unavoidableResidenceYears: "2", acquisitionOfficialPrice: v })?.field).toBe("acquisitionOfficialPrice");
     }
     const errs = validateSurchargeStepByIndex(form("1", "0"), 2).filter((e) => e.severity === "error");
-    expect(errs.some((e) => e.field.startsWith("houses.0"))).toBe(true);
+    expect(errs.map((e) => e.field)).toContain("houses.0.acquisitionOfficialPrice");
+    // 「1」이면 같은 칸 오류가 없다 — 「0」 차단이 없어도 참이던 종전 `startsWith("houses.0")` 단언의 감도 보강.
+    const ok = validateSurchargeStepByIndex(form("1", "500000000"), 2).filter((e) => e.severity === "error");
+    expect(ok.map((e) => e.field)).not.toContain("houses.0.acquisitionOfficialPrice");
+  });
+  it("[2b] 1주택 메뉴 ⑧ — 명부 행 「0」 차단", () => {
+    const f = { ...form("1", "0"), isOneHousehold: true } as OneHouseJudgmentFormData;
+    const errs = validateOneHouseStepByIndex(f, 2, "one_house").filter((e) => e.severity === "error");
+    expect(errs.map((e) => e.field)).toContain("houses.0.acquisitionOfficialPrice");
   });
   it("[3] 「1」은 통과(회귀 가드)", () => {
     expect(sellingFields(form("1"))).not.toContain("sellingHouseExclusion.acquisitionOfficialPrice");
