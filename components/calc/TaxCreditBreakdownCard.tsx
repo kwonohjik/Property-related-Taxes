@@ -193,7 +193,7 @@ function buildSection30Formula(
             <Amt val={pre2020Deduction.priorTaxEquivalent} /> = <Amt val={pre2020Deduction.netValue} />{" "}
             (구 §30③ · 2019.12.31. 이전 상속개시분)
             <div className="text-micro">
-              ※ 상속세 상당액을 재산별로 나누는 방법은 법문에 없어 합계에서 한 번 뺐습니다 — 확인 필요
+              ※ 전의 상속세 상당액 = 1차 상속 때 실제 부담한 상속세(신고세액공제 등 차감 후) 중 재상속 재산 몫(조심2015중3571). 합계에서 한 번 빼며, 재산별로 나눠 빼도 공제액은 몇 원의 절사 차이만 납니다.
             </div>
           </div>
         )}
