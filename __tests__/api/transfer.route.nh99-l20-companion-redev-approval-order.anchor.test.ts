@@ -82,7 +82,8 @@ async function probe(a: Partial<AssetForm>, pos: Pos) {
 
 const AFTER = { acquisitionDate: "2017-03-01" };
 const SAME_DAY = { acquisitionDate: "2016-06-01" };
-const LAND = { redevOriginalAssetType: "land" } as unknown as Partial<AssetForm>;
+// MHS2612-MS-20 — 토지 출자 완공APT는 준공일이 필수(1세대 여부 무관 · ⑧ + ⑫ 컴패니언). 인가(2016-06-01) 뒤·양도(2024-06-01) 앞.
+const LAND = { redevOriginalAssetType: "land", redevCompletionDate: "2020-01-01" } as unknown as Partial<AssetForm>;
 /** 측정값(수정 전후 동일) — 인가 전/같은 날 취득 총세액 */
 const TAX = {
   right: { before: 267_003_000, sameDay: 303_963_000 },

@@ -102,6 +102,7 @@ export function ValuationDetailCards({
     !!result.commercialNblPart ||
     !!result.nonBusinessLandJudgmentDetail ||
     !!result.multiHouseSurchargeDetail ||
+    // MHS2612-MS-20 — 재개발 위기 취득 줄도 같은 술어가 센다(그릴 줄이 없으면 빈 컨테이너를 만들지 않는다)
     holdingStartLineApplies(result.multiHouseSurchargeEvaluation) ||
     !!result.expropriationValuationDetail ||
     !!result.housingExpropriationValuationDetail ||
@@ -123,7 +124,7 @@ export function ValuationDetailCards({
         <MultiHouseSurchargeDetailCard detail={result.multiHouseSurchargeDetail} />
       )}
       {/* MHS2612-MS-16·MS-24 — 기산일 근거 줄(다건·일괄 breakdown은 pickValuationDetails가 echo를 싣는다) */}
-      <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} />
+      <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} lthdExclusionReason={result.lthdExclusionReason} />
       {result.nonBusinessLandJudgmentDetail && (
         <NonBusinessLandResultCard
           judgment={withoutCarryoverDeemedDuplicate(result.nonBusinessLandJudgmentDetail, result.carryoverTaxationDetail ? nblCarryoverDeemed : undefined)}

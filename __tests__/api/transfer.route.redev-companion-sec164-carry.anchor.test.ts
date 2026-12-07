@@ -89,6 +89,8 @@ const IND: A = { inheritanceAssetKind: "house_individual", inhHouseValLandArea: 
   inhHouseValHousePriceAtFirst: "900000000", inhHouseValLandPricePerSqmAtInheritance: "800000" };
 /** ② 토지 출자 §164④ — 3,000,000 × 200㎡ × 80,000 ÷ 100,000 = 480,000,000 */
 const LANDOM: A = { redevOriginalAssetType: "land", redevLandArea: "200" };
+/** MHS2612-MS-20 — 토지 출자 완공APT는 준공일이 필수(1세대 여부 무관) — 완공 아파트 셀에만 더한다(입주권은 준공일이 없다). */
+const COMPLETED: A = { redevCompletionDate: "2024-06-01" };
 const GRADE: A = { pre1990GradeMode: "value", pre1990Grade_current: "100000", pre1990Grade_prev: "100000", pre1990Grade_atAcq: "80000", pre1990PricePerSqm_1990: "3000000" };
 const pair = (o: A) => mkO([LAND, OM(o)]);
 
@@ -125,11 +127,12 @@ describe("CC-2 원조합원 종전 토지(토지 출자) — 1990.8.30. 전 상�
     ["입주권", {}, 211_650_000],
     ["완공 아파트", APT, 153_193_334],
   ] as [string, A, number][])("%s 1988 상속 · ① 3억 + ② 4.8억 → ① 4.8억과 같은 세액 · pre1990Land 운반", async (_n, kind, tax) => {
-    const r = await check(pair({ ...at("1988-06-01"), ...LANDOM, ...kind, ...GRADE }));
+    const done = kind === APT ? COMPLETED : {};
+    const r = await check(pair({ ...at("1988-06-01"), ...LANDOM, ...kind, ...done, ...GRADE }));
     expect(r.issue).toBe("");
     expect(r.comp.pre1990Land).toBeDefined();
     expect(r.total).toBe(tax);
-    const asReported = await check(pair({ ...at("1988-06-01"), ...LANDOM, ...kind, publishedValueAtInheritance: "480000000" }));
+    const asReported = await check(pair({ ...at("1988-06-01"), ...LANDOM, ...kind, ...done, publishedValueAtInheritance: "480000000" }));
     expect(asReported.total).toBe(tax);
   });
   it("입주권 1988 ①만 → 264,570,000(종전과 같다) · ②만 → 200 · 211,650,000", async () => {

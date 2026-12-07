@@ -114,7 +114,7 @@ describe("RG — 칸을 열지 않는 축 (Q-1 a 범위 밖)", () => {
   it("RG-7 토지만 출자한 원조합원 — 저장값이 있어도 싣지 않고, 결론과 무관한 「세대 관계 미입력」 고지도 없다 (Q-4 a)", async () => {
     const r = await runCalc(giftAptForm({ redevOriginalAssetType: "land" }));
     expect(sentFacts(r.body)).toEqual([]);
-    expect(r.result.determinedTax).toBe(149_060_000);
+    expect(r.result.determinedTax).toBe(262_500_000); // P-03-g(O-38) — 토지 출자 준공일 기산 단기세율(수정 전 149,060,000 · MHS2612-MS-20)
     expect(warnings(r).some((w) => w.includes(NOT_REFLECTED))).toBe(false);
   });
 

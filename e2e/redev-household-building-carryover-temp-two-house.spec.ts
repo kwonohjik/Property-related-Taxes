@@ -87,7 +87,7 @@ test("[HBE-2] 건물 취득 9개월 뒤 다른 주택 — 1년 요건 불충족 
   const { request, body } = await calculate(page);
   expect(request.temporaryTwoHouse).toMatchObject({ previousAcquisitionDate: "2019-01-01", newAcquisitionDate: "2019-10-01" });
   expect(body.data.result.isExempt).toBe(false);
-  expect(body.data.result.totalTax).toBe(218_625_000);
+  expect(body.data.result.totalTax).toBe(367_950_000); // P-03-g(O-38) — 준공 2021-02-15 · 양도 2022-06-01(15개월) 단기 60%(수정 전 218,625,000 · MHS2612-MS-20)
 });
 
 test("[HBE-3] 건물을 먼저(2003)·토지를 나중(2018) 취득 — 일시적 2주택 고가주택 부분 과세", async ({ page }) => {
@@ -95,5 +95,5 @@ test("[HBE-3] 건물을 먼저(2003)·토지를 나중(2018) 취득 — 일시�
   const { request, body } = await calculate(page);
   expect(request.temporaryTwoHouse).toMatchObject({ previousAcquisitionDate: "2003-01-01", newAcquisitionDate: "2019-01-01" });
   expect(body.data.result.isPartialExempt).toBe(true);
-  expect(body.data.result.totalTax).toBe(13_450_800);
+  expect(body.data.result.totalTax).toBe(55_979_000); // P-03-g(O-38) — 준공 2021-02-15 · 양도 2021-12-01(9개월) 단기 70%(수정 전 13,450,800 · MHS2612-MS-20)
 });

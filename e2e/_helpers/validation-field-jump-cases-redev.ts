@@ -35,7 +35,8 @@ const right = (patch: Record<string, unknown> = {}) =>
   apt({ assetKind: "right_to_move_in", redevSubject: "right", ...patch });
 
 /** 토지 출자 */
-const land = (patch: Record<string, unknown> = {}) => apt({ redevOriginalAssetType: "land", ...patch });
+// MHS2612-MS-20 — 토지 출자 완공APT는 1세대 여부와 무관하게 준공일이 필수라 기본 시료에 준공일을 둔다(각 케이스가 보는 다른 칸이 먼저 막히게).
+const land = (patch: Record<string, unknown> = {}) => apt({ redevOriginalAssetType: "land", redevCompletionDate: "2023-06-01", ...patch });
 
 /** 완공 APT + 환산 — 최초공시일 이후 취득(§164⑦ 미발동) */
 const est = (patch: Record<string, unknown> = {}) =>

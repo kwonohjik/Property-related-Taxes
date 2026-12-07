@@ -121,7 +121,7 @@ describe("세대원 건물 출자 통산 × §155① 종전주택 취득일 = �
     expect(r.issues).toEqual([]);
     expect(tth(r.body)).toMatchObject({ previousAcquisitionDate: "2019-01-01", newAcquisitionDate: "2019-10-01" });
     expect(r.result.isExempt).toBe(false);
-    expect(r.result.totalTax).toBe(218_625_000);
+    expect(r.result.totalTax).toBe(367_950_000); // P-03-g(O-38) — 준공 2021-02-15 · 양도 2022-06-01(15개월)이라 단기 60%(수정 전 218,625,000 · MHS2612-MS-20)
   });
 
   it("HB-3 건물을 먼저(2003)·토지를 나중(2018) 취득 — 일시적 2주택 고가주택 부분 과세", async () => {
@@ -131,7 +131,7 @@ describe("세대원 건물 출자 통산 × §155① 종전주택 취득일 = �
     expect(tth(r.body)).toMatchObject({ previousAcquisitionDate: "2003-01-01", newAcquisitionDate: "2019-01-01" });
     expect(r.result.isPartialExempt).toBe(true);
     expect(r.result.exemptReason).toBe("일시적 2주택 고가주택");
-    expect(r.result.totalTax).toBe(13_450_800);
+    expect(r.result.totalTax).toBe(55_979_000); // P-03-g(O-38) — 준공 2021-02-15 · 양도 2021-12-01(9개월)이라 단기 70%(수정 전 13,450,800 · MHS2612-MS-20)
   });
 
   it("HB-4 API 직접 호출이 토지 취득일을 보내도 엔진은 건물 취득일로 판정한다", async () => {
@@ -139,7 +139,7 @@ describe("세대원 건물 출자 통산 × §155① 종전주택 취득일 = �
     const r = await postTransfer({ ...base.body, temporaryTwoHouse: { ...tth(base.body), previousAcquisitionDate: LAND_DATE } });
     expect(r.status).toBe(200);
     expect(r.result.isExempt).toBe(false);
-    expect(r.result.totalTax).toBe(218_625_000);
+    expect(r.result.totalTax).toBe(367_950_000); // P-03-g(O-38) — 준공 2021-02-15 · 양도 2022-06-01(15개월)이라 단기 60%(수정 전 218,625,000 · MHS2612-MS-20)
   });
 
   it("HB-5 API 직접 — 건물 취득일이 인가일보다 늦으면 ⑫가 막는다(엔진 가드는 HB-6 단위)", async () => {

@@ -116,7 +116,7 @@ function successorApt(acq: string, over: Partial<TransferTaxInput> = {}): Transf
   return baseTransferInput({
     propertyType: "redevelopment_apt", transferPrice: 525_000_000, transferDate: new Date("2026-02-16"), acquisitionDate: D(acq),
     acquisitionPrice: 300_000_000, expenses: 0, useEstimatedAcquisition: false, isOneHousehold: false, householdHousingCount: 2, residencePeriodMonths: 0,
-    redevelopment: { ...case44RedevelopmentInfo(), approvalDate: D("2000-09-01"), completionDate: D("2012-06-01"), isSuccessorMember: true },
+    redevelopment: { ...case44RedevelopmentInfo(), approvalDate: D("2000-09-01"), /* MHS2612-MS-20 (O-37) — 준공일이 위기 취득 판정일이다. 2012-06-01은 창 안이라 세율 가산이 꺼져 STEP 0.45 중과 배제 대조를 가린다 → 창 밖 */ completionDate: D("2014-06-01"), isSuccessorMember: true },
     reductions: [R993] as unknown as TransferTaxInput["reductions"],
     ...over,
   });

@@ -81,7 +81,18 @@ describe("#12 ⑧ — validate", () => {
       validateRedevelopmentAsset(asset({ ...CARRY, redevHouseholdBuildingAcquisitionDate: "" }), "자산1", true),
     );
     expect(err).toContain("세대원이 철거된 기존 건물을 취득한 날");
+    expect(err).toContain("비과세 보유기간과 다주택 중과 한시 유예 보유기간을 그 날부터 통산합니다"); // MHS2612-MS-20
     expect(fieldOf(err!)).toBe("redevHouseholdBuildingAcquisitionDate");
+  });
+  it("MHS2612-MS-20 — 토지 출자 준공일 비움 · 1세대 아님은 「1세대1주택 비과세」·「취득 당시」 없음 · 1세대는 둘 다 있음(⑫와 같은 단일 문장)", () => {
+    const { result: no, fieldOf } = collectWithFields(() => validateRedevelopmentAsset(asset({ redevCompletionDate: "" }), "자산1", false));
+    expect(no).toContain("준공일(사용승인서 교부일)이 필요합니다");
+    expect(no).toContain("다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일");
+    expect(no).not.toContain("1세대1주택 비과세");
+    expect(no).not.toContain("취득 당시");
+    expect(fieldOf(no!)).toBe("redevCompletionDate");
+    const { result: yes } = collectWithFields(() => validateRedevelopmentAsset(asset({ redevCompletionDate: "" }), "자산1", true));
+    expect(yes).toContain("1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일");
   });
   it("건물 취득일이 인가일 뒤면 차단", () => {
     const { result: err, fieldOf } = collectWithFields(() =>

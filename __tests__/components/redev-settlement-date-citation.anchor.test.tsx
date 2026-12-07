@@ -23,6 +23,8 @@ const textOf = (ui: React.ReactElement) => render(ui).container.textContent ?? "
 const noDateAsset = (patch: Partial<AssetForm>) =>
   asset({
     redevSubject: "apt",
+    // MHS2612-MS-20 — 토지 출자 완공APT는 준공일이 필수라 이 셀이 보는 청산금 수령 고시일 오류가 먼저 나오도록 준공일을 둔다.
+    redevCompletionDate: "2024-06-01",
     redevSettlementDirection: "receive",
     redevSettlementSaleDate: "",
     redevSettlementAmount: "100000000",

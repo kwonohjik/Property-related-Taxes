@@ -37,6 +37,8 @@ import { isFractionalOwnership } from "@/lib/calc/transfer-tax-api-helpers";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { clearOutOfScopeRedevPatch } from "@/lib/calc/redev-field-scope";
 import { landContributedOriginalApt } from "@/lib/calc/redev-field-scope";
+import { householdBuildingCarryoverApplied } from "@/lib/calc/redev-field-scope";
+import { redevShortRateStartsAtCompletion } from "@/lib/calc/redev-field-scope";
 import { redevPreApprovalAcqMode } from "@/lib/calc/redev-pre-approval-acq-mode";
 import { isRedevCarryoverDonorBasis } from "@/lib/calc/redev-carryover-acq-mode";
 import { redevPreApprovalExpensesUnused } from "@/lib/calc/redev-pre-approval-acq-mode";
@@ -54,6 +56,7 @@ import { useMemo } from "react";
 import { RedevelopmentValuationSection } from "./RedevelopmentValuationSection";
 import { RedevelopmentResidenceSplitSection } from "./RedevelopmentResidenceSplitSection";
 import { HouseholdBuildingCarryoverSection } from "./HouseholdBuildingCarryoverSection";
+import { RedevHoldingStartMapNotice } from "./RedevHoldingStartMapNotice";
 import { ImportedRedevRightFactsCard } from "./ImportedRedevRightFactsCard";
 import { HousingContribEstimatedSection } from "./HousingContribEstimatedSection";
 import {
@@ -222,7 +225,13 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
           <FieldCard
             label="사용승인일 (사용승인서 교부일 · 임시사용승인·사실상 사용이 먼저면 그날)"
             field="redevCompletionDate"
-            hint="1세대1주택 비과세 판정에만 쓰입니다(판정을 받는 경우 필수). 토지만 출자한 조합원의 신축주택 취득시기로, 보유 2년 기산과 「취득 당시」 조정대상지역 판정에 쓰입니다. 양도차익(§166) 취득일은 토지 취득일 그대로입니다."
+            hint={
+              householdBuildingCarryoverApplied(asset)
+                ? `토지만 출자한 조합원의 신축주택 취득시기입니다. 「취득 당시」 조정대상지역·${redevShortRateStartsAtCompletion(asset) ? "단기세율·" : ""}위기 취득 판정은 이 날부터, 비과세 보유·다주택 중과 한시 유예 보유는 세대원 건물 취득일부터 셉니다.`
+                : redevShortRateStartsAtCompletion(asset)
+                  ? "토지만 출자한 조합원의 신축주택 취득시기입니다. 비과세 보유·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 판정을 이 날부터 셉니다. 장기보유특별공제는 이와 따로 기존건물분·청산금 납부분으로 나눠 셉니다."
+                  : "토지만 출자한 조합원의 신축주택 취득시기입니다. 비과세 보유·「취득 당시」 조정대상지역·다주택 중과 한시 유예·위기 취득 판정을 이 날부터 셉니다. 단기세율 보유는 상속·이월과세 단서가 먼저입니다(확인 필요). 장기보유특별공제는 이와 따로 셉니다."
+            }
             trailing={
               <LawArticleModal legalBasis="소득세법 시행령 §162 ① 4호" label="시행령 §162①4호" />
             }
@@ -233,6 +242,8 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
             />
           </FieldCard>
         )}
+        {/* MHS2612-MS-20 (Q-2 · O-37 · O-39) — 같은 준공일을 읽는 축과 따로 세는 축의 대비표(표시 전용 — store에 쓰지 않는다). */}
+        <RedevHoldingStartMapNotice asset={asset} />
         {/* #12 — 세대원 건물 출자 통산: 토지 출자 원조합원 완공APT가 같은 세대 세대원의 건물 보유·거주를 비과세 요건에 통산한다. */}
         <HouseholdBuildingCarryoverSection asset={asset} onChange={onChange} />
       </ToneCard>

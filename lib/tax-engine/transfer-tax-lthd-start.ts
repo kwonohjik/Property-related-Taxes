@@ -72,7 +72,7 @@ export function resolveLTHDStartDate(input: TransferTaxInput): Date {
   return conversionDate;
 }
 
-/** 승계 세율 기산 기준 취득일 — resolveLTHDStartDate 위임 (rate-calc 사용) */
+/** 승계 기산 기준 취득일 — resolveLTHDStartDate 위임 (finalize re-export·테스트용 — 세율 기산은 rate-calc가 `redevRateBasisAcquisitionDate`로 따로 정한다) */
 export function getEffectiveAcquisitionDate(input: TransferTaxInput): Date {
   return resolveLTHDStartDate(input);
 }

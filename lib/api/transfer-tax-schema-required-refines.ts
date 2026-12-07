@@ -21,6 +21,7 @@ import { collateralForcesStdAcquisition } from "./transfer-tax-schema-collateral
 import { bgActualAcquisitionMissing } from "./transfer-tax-schema-collateral-win";
 import { refineCarryoverTaxation } from "./transfer-tax-schema-companion-refines";
 import { refineRedevOriginalMemberOrder } from "./transfer-tax-schema-redev-order-refine";
+import { redevCompletionRequiredMessage } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { carryoverDebtPiecesUnsupportedReason } from "@/lib/tax-engine/carryover-debt-pieces-scope";
 import {
   refineMixedUsePresence,
@@ -447,10 +448,11 @@ export function refinePrimaryAcquisitionInputs(data: PrimaryLike, ctx: z.Refinem
   // G3-4 — 토지만 출자한 원조합원의 완공APT: §154① 비과세 보유기간은 사용승인서 교부일부터 센다(영 §162①4호 ·
   //   서면-2022-부동산-1616). 비우면 엔진이 토지 취득일 기산으로 판정해 준공 후 2년 안 양도도 전액 비과세가 났다.
   //   ⑧ `validateRedevelopmentAsset`의 `landContributedOriginalApt`와 같은 조건(승계 아님 · 토지 출자 · 단독신고 아님).
-  //   그 값은 1세대1주택 판정에만 쓰이므로 1세대일 때만 필수다 — ⑧·엔진과 같은 술어(`redevCompletionDateRequiredForHolding`).
+  //   MHS2612-MS-20 (O-37·O-38) — 1세대 여부·양도일과 무관하게 필수다: 다주택 중과 12의2·구 12호 보유 기산(Q-2)과 위기 취득 특례 판정일이
+  //   같은 날짜를 읽는다. 비우면 엔진이 토지 취득일로 세는 침묵 fallback이다. ⑧·엔진과 같은 술어(`redevCompletionDateRequiredForHolding`).
+  //   1세대 여부는 메시지 갈래에만 쓴다. 컴패니언 자산은 아래 `refineCompanionRedevCompletion`이 같은 술어로 막는다.
   if (
     redevCompletionDateRequiredForHolding({
-      isOneHousehold: data.isOneHousehold,
       subject: data.redevelopment?.subject,
       isSuccessorMember: data.redevelopment?.isSuccessorMember,
       originalAssetType: data.redevelopment?.originalAssetType,
@@ -458,10 +460,7 @@ export function refinePrimaryAcquisitionInputs(data: PrimaryLike, ctx: z.Refinem
     }) &&
     !data.redevelopment?.completionDate
   ) {
-    issue(
-      ["redevelopment", "completionDate"],
-      "토지만 출자한 완공APT는 준공일(사용승인서 교부일)이 필요합니다 — 1세대1주택 비과세 보유기간 기산일이자 「취득 당시」 조정대상지역 판정일입니다 (소득세법 시행령 §162①4호 · 서면-2022-부동산-1616)",
-    );
+    issue(["redevelopment", "completionDate"], redevCompletionRequiredMessage(data.isOneHousehold === true));
   }
 
   // I-8 — 승계조합원 완공APT 거주 개월 수 ≤ 준공일~양도일 개월 수(⑧ `successorAptResidenceOverflow` 같은 leaf).

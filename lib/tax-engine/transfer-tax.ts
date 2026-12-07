@@ -504,6 +504,8 @@ function calculateTransferTaxCore(
     oneHouseUnitRole: effectiveInput.oneHouseUnitRole,
     appurtenantHouseVerdict: effectiveInput.appurtenantHouseVerdict,
     acquisitionDate: effectiveInput.acquisitionDate, surchargeExcludedByReduction: effectiveInput.surchargeExcludedByReduction, // fallback 전용 — US-08 위기취득 · US-38 감면주택
+    // MHS2612-MS-20 — 재개발 완공APT는 `:183`이 먼저 반환해 닿지 않는다. 3중 패턴을 눈에 보이게 두 칸을 방어적으로 더한다(빠지면 본문 취득일로 센다).
+    redevelopment: effectiveInput.redevelopment, carryoverHoldingStartDate: effectiveInput.carryoverHoldingStartDate,
   };
   const surchargeApplication = resolveSurchargeApplication(surchargeArgs, multiHouseSurchargeResult, parsedRates.surchargeSpecialRules);
   const { isSurchargeCase, isSuspended: suspendedResult } = surchargeApplication;

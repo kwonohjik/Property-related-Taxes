@@ -344,6 +344,50 @@ export function redevAptHoldingStartDate(
 }
 
 /**
+ * MHS2612-MS-20 (Q-2 · O-39) — 12의2·구 12호 「법 §95④ 보유기간」 기산일의 **클라이언트 leaf** (한시배제 창 게이트 5곳 공용).
+ * 엔진 `redevSurchargeDates`(`holdingStart`)와 같은 규칙이다 — 승계조합원은 준공일, 토지만 출자한 원조합원은 준공일이되 세대원 건물 출자 통산(#12)을
+ * 선언했고 건물 취득일 ≤ 인가일이면 그 건물 취득일. 승계·토지 출자가 아니면(주택 출자 · 일반) `undefined` — 호출부가 행 취득일을 쓴다.
+ *
+ * 기존 `redevAptHoldingStartDate`는 이 게이트에 쓰지 않는다 — #12를 읽지 않아 선언해도 준공일을 돌려주고, 준공일이 비면 `acquisitionDate`(토지 취득일)로 떨어진다.
+ * 준공일이 비면 **undefined**를 돌려주고 토지 취득일로 대신하지 않는다(그 입력은 ⑧이 막는다) — undefined면 한시 유예로 보지 않는다(「모름 = 혜택 불성립」).
+ */
+export function redevSurchargeHoldingStartDate(
+  asset: Parameters<typeof redevAptHoldingStartDate>[0] &
+    Pick<AssetForm, "redevHouseholdBuildingCarryover" | "redevHouseholdBuildingAcquisitionDate" | "redevApprovalDate">,
+): string | undefined {
+  const isSuccessorApt =
+    asset.assetKind === "redevelopment_apt" && resolveRedevSubject(asset) === "apt" && asset.redevIsSuccessorMember === "yes";
+  if (isSuccessorApt) return asset.redevCompletionDate || undefined;
+  if (!landContributedOriginalApt(asset)) return undefined;
+  const building = asset.redevHouseholdBuildingAcquisitionDate;
+  if (householdBuildingCarryoverApplied(asset) && building && (!asset.redevApprovalDate || building <= asset.redevApprovalDate) && asset.redevCompletionDate) {
+    return building;
+  }
+  return asset.redevCompletionDate || undefined;
+}
+
+/**
+ * MHS2612-MS-20 (O-38 · O-51) — 토지 출자 완공APT의 **단기세율(§104②) 기산이 준공일인가**의 클라이언트 leaf. 엔진 가드(`redevBasisUsed`)와 같은 사실 —
+ * 상속(피상속인 취득일 입력 · 수유자 제외)·이월과세는 §104② 단서(1호·2호) 날짜가 먼저라 준공일로 덮지 않는다(O-51 현행 유지).
+ * 화면은 엔진보다 먼저 말하지 않는다 — 이 갈래에서는 「준공일부터 단기세율」을 쓰지 않는다. 표시 전용(store에 쓰지 않는다).
+ */
+export function redevShortRateStartsAtCompletion(
+  asset: Pick<AssetForm, "acquisitionCause" | "decedentAcquisitionDate" | "nonHeirBequest">,
+): boolean {
+  if (asset.acquisitionCause === "carryover_gift") return false;
+  if (asset.acquisitionCause === "inheritance" && !!asset.decedentAcquisitionDate && asset.nonHeirBequest !== true) return false;
+  return true;
+}
+
+/** 이 양도 행이 재개발 12의2 기산 갈래(승계 · 토지 출자)인가 — 이월과세·주택 출자는 해당하지 않는다(엔진 `redevSurchargeDates`가 undefined). */
+export function isRedevSurchargeHoldingBranch(
+  asset: Parameters<typeof redevSurchargeHoldingStartDate>[0] & Pick<AssetForm, "acquisitionCause">,
+): boolean {
+  if (asset.assetKind !== "redevelopment_apt" || asset.acquisitionCause === "carryover_gift") return false;
+  return (resolveRedevSubject(asset) === "apt" && asset.redevIsSuccessorMember === "yes") || landContributedOriginalApt(asset);
+}
+
+/**
  * **토지만 출자한 원조합원**의 완공APT인가 — 「소득세법 시행령」 §154① 보유기간을 **사용승인서 교부일**부터 세는 축
  * (G3-4 · ⑤ UI · ④ payload · ⑧ validate 공용).
  *

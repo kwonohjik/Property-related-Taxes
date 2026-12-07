@@ -42,7 +42,8 @@ const LAND: A = { redevOriginalAssetType: "land", redevLandArea: "100", redevLan
 const SHARE_COMMON = (set: number): A => ({ acquisitionCause: "purchase", redevSubject: "apt", redevApprovalLawBasis: "urban_renovation_art_74", redevApprovalDate: "2018-06-01", redevRightsValue: "219218500",
   redevPreApprovalExpenses: "0", redevSettlementDirection: "pay", redevSettlementAmount: String(set) });
 /** 토지 출자 지분 카드에 보이는 칸 — 인가전 분 「환산취득가액」 · ㎡당 공시지가 두 칸(토지면적 칸은 없다). */
-const LAND_SHARE: A = { ...SHARE_COMMON(SET * 0.4), acquisitionDate: "2015-01-01", redevOriginalAssetType: "land", useEstimatedAcquisition: true, redevLandPricePerSqmAtAcq: "1500000", redevLandPricePerSqmAtApproval: "3000000" };
+const LAND_SHARE: A = { ...SHARE_COMMON(SET * 0.4), acquisitionDate: "2015-01-01", redevOriginalAssetType: "land", useEstimatedAcquisition: true, redevLandPricePerSqmAtAcq: "1500000", redevLandPricePerSqmAtApproval: "3000000",
+  /* MHS2612-MS-20 — 토지 출자 완공APT 지분 카드도 준공일이 필수(1세대 여부 무관 · 같은 칸을 카드마다 ⑧이 본다) */ redevCompletionDate: "2022-09-01" };
 const SUCC: A = { redevIsSuccessorMember: "yes", acquisitionDate: "2019-03-01", redevSettlementAmount: "0" };
 /** 승계조합원 지분 카드에 보이는 칸 — 조합원 구분 · 준공일. */
 const SUCC_SHARE: A = { ...SHARE_COMMON(0), acquisitionDate: "2019-03-01", redevOriginalAssetType: "housing", redevIsSuccessorMember: "yes", redevCompletionDate: "2022-09-01" };

@@ -117,7 +117,7 @@ describe("⑧ 메시지 — 헐기 전 날짜가 취득일보다 늦다", () => 
 });
 
 // §5.4 화면 게이트 parity 격자 — 행(일반·원조합원·자가 재건축·상속·이월과세 증여) × 열(leaf 기산일 · 한시배제 · 경과조치 칸 · 혼인 창 · 배우자 보유 질문).
-// 엔진 열(isSurchargeSuspended)은 route 셀 M16-6·M24-6(`__tests__/api/`)이 같은 시료로 대조한다. 재개발 행은 P-03-c 몫.
+// 엔진 열(isSurchargeSuspended)은 route 셀 M16-6·M24-6(`__tests__/api/`)이 같은 시료로 대조한다. 재개발 행은 아래 별도 describe(P-03-c).
 describe("화면 게이트 parity 격자 (§5.4)", () => {
   const rows = [
     { id: "B", acquisitionDate: "2005-01-01" },
@@ -153,6 +153,53 @@ describe("화면 게이트 parity 격자 (§5.4)", () => {
   it("P-이월과세 증여 — 화면 leaf는 증여 등기일(수증자 취득일), 엔진은 증여자 취득일 — 갈림이 기대값(기존 결정 surcharge-oos-remaining F)", () => {
     expect(surchargeHoldingStartOfPrimary(carryover, 2)).toBe("2024-01-15");
     expect(isSurchargeSuppressedForPrimary("2025-03-04", carryover, 2)).toBe(false);
+  });
+});
+
+// P-03-c — §5.4 재개발 행 (MHS2612-MS-20 · Q-2 · O-39). 엔진 열은 `redev-apt-surcharge-holding-start.anchor.test.ts`의 같은 시료(R20-1·2·3·4e·12a·12b·12c)다.
+describe("화면 게이트 parity 격자 — 재개발 행 (MHS2612-MS-20)", () => {
+  const rows = [
+    { id: "B", acquisitionDate: "2003-01-01" },
+    { id: "C", acquisitionDate: "2004-01-01" },
+  ] as unknown as HouseEntry[];
+  const formOf = (a: AssetForm) =>
+    ({ transferDate: "2025-03-04", isOneHousehold: true, householdHousingCount: "3", houses: rows, presaleRights: [], isRegulatedArea: true, assets: [a] }) as never;
+  const redev = (over: Partial<AssetForm>) =>
+    asset({
+      assetKind: "redevelopment_apt", redevSubject: "apt", redevApprovalDate: "2017-06-01", redevIsSuccessorMember: "no", redevOriginalAssetType: "land", ...over,
+    } as Partial<AssetForm>);
+  const succ = (acq: string, completion: string) => redev({ acquisitionDate: acq, redevIsSuccessorMember: "yes", redevOriginalAssetType: "housing", redevCompletionDate: completion });
+  const land = (acq: string, completion: string, over: Partial<AssetForm> = {}) => redev({ acquisitionDate: acq, redevCompletionDate: completion, ...over });
+  const hh = { redevHouseholdBuildingCarryover: "yes", redevHouseholdBuildingAcquisitionDate: "2005-05-01" } as Partial<AssetForm>;
+
+  it.each([
+    // [행, 자산, leaf 기산일, 한시배제(엔진 isSurchargeSuspended와 같아야 한다), 경과조치 칸]
+    ["승계 준공 2024-06-01(R20-1)", succ("2018-03-01", "2024-06-01"), "2024-06-01", false, true],
+    ["승계 준공 2023-03-05(R20-2 경계 당일)", succ("2018-03-01", "2023-03-05"), "2023-03-05", true, false],
+    ["승계 준공 2023-03-06(R20-3)", succ("2018-03-01", "2023-03-06"), "2023-03-06", false, true],
+    ["토지 출자 준공 2024-06-01(R20-4)", land("2013-03-01", "2024-06-01"), "2024-06-01", false, true],
+    ["토지 출자 준공 2022-06-01(R20-4e 대조)", land("2010-03-01", "2022-06-01"), "2022-06-01", true, false],
+    ["토지 출자 + #12(R20-12a)", land("2013-03-01", "2024-06-01", hh), "2005-05-01", true, false],
+    ["토지 출자 + #12 · 준공 2023-06-01(R20-12c)", land("2010-03-01", "2023-06-01", hh), "2005-05-01", true, false],
+    ["같은 사실에서 #12 끔", land("2010-03-01", "2023-06-01"), "2023-06-01", false, true],
+  ] as const)("P-%s — leaf·한시배제·경과조치 칸이 엔진과 같은 기산일로 갈린다", (_n, a, leaf, suspended, grace) => {
+    expect(surchargeHoldingStartOfPrimary(a, 2)).toBe(leaf);
+    expect(isSurchargeSuppressedForPrimary("2025-03-04", a, 2)).toBe(suspended);
+    expect(gracePeriodInScope(formOf(a))).toBe(grace);
+  });
+  it("P-토지 출자 · 준공일 비움(R20-6) — leaf undefined · 게이트 false(토지 취득일 2010-03-01로 대신하지 않는다 · ⑧이 막는다)", () => {
+    const a = land("2010-03-01", "");
+    expect(surchargeHoldingStartOfPrimary(a, 2)).toBeUndefined();
+    expect(isSurchargeSuppressedForPrimary("2025-03-04", a, 2)).toBe(false);
+  });
+  it("P-주택 출자 — 재개발 갈래가 아니다: 종전주택 취득일(자산 취득일) 그대로", () => {
+    const a = redev({ acquisitionDate: "2010-03-01", redevOriginalAssetType: "housing", redevCompletionDate: "2024-06-01" });
+    expect(surchargeHoldingStartOfPrimary(a, 2)).toBe("2010-03-01");
+  });
+  it("P-승계 + 이월과세 증여(R20-11) — 재개발 갈래를 타지 않는다(이월과세 우선 · 화면은 기존 결정대로 증여 등기일)", () => {
+    const a = succ("2018-03-01", "2024-06-01");
+    const c = { ...a, acquisitionCause: "carryover_gift", carryover: { giftRegistryDate: "2024-01-15" } } as unknown as AssetForm;
+    expect(surchargeHoldingStartOfPrimary(c, 2)).toBe("2024-01-15");
   });
 });
 

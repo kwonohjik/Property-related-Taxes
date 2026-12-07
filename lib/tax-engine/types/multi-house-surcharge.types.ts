@@ -72,9 +72,14 @@ export interface HouseInfo {
   holdingPeriodStartDate?: Date;
   /**
    * MHS2612-MS-16 — `holdingPeriodStartDate`가 어느 사유의 기산일인가(STEP 0.5만 싣는다 · Zod 없음). 없으면 이월과세 증여자 취득일(`carryover_donor`).
-   * 재개발 `redev_land_household_building`은 P-03-c가 더한다.
+   * 재개발 갈래(MS-20 · Q-2 · O-39): 승계조합원·토지 출자 원조합원은 준공일, 세대원 건물 출자 통산(#12) 토지 출자는 세대원 건물 취득일.
    */
-  holdingPeriodStartKind?: "carryover_donor" | "redev_successor_completion" | "redev_land_completion";
+  holdingPeriodStartKind?: "carryover_donor" | "redev_successor_completion" | "redev_land_completion" | "redev_land_household_building";
+  /**
+   * MHS2612-MS-20 (O-37) — 재개발 승계·토지 출자 신축주택의 위기 취득 특례(「소득세법」 부칙(2008.12.26.) 제14조① 「…취득한 자산」) 판정일 = 준공일(영 §162①4호).
+   * 엔진 내부(STEP 0.5가 싣고 래퍼의 W3 반사실 사본도 싣는다 — Zod 없음, 와이어로 받지 않는다). 행 취득일은 주택 수 선후에 계속 쓴다.
+   */
+  crisisAcquisitionDate?: Date;
   /**
    * MHS2612-MS-16 — 정비사업조합 조합원이 기존건물과 그 부수토지를 제공해 받은 신축주택 행의 **기존건물 취득일**(12의2·12호 괄호의 기산일).
    * `predecessorHouseAcquisitionDate`와 달리 자가 재건축은 싣지 않는다(괄호는 조합원만). 행 취득일(완공일)보다 늦은 값은 기산에 쓰지 않는다.
@@ -984,10 +989,29 @@ export interface MultiHouseSurchargeResult {
    * 양도일이 그 호의 창 안일 때만 싣는다. 세액 불변 — `provision`은 어느 호의 기산인지다(화면 문구를 호별로 가른다).
    */
   holdingStart?: {
-    kind: "carryover_donor" | "redev_successor_completion" | "redev_land_completion" | "original_member_house" | "share" | "inheritance";
+    kind:
+      | "carryover_donor"
+      | "redev_successor_completion"
+      | "redev_land_completion"
+      | "redev_land_household_building"
+      | "original_member_house"
+      | "share"
+      | "inheritance";
     startDate: Date;
     rowAcquisitionDate: Date;
     provision: "12의2" | "12";
+  };
+  /**
+   * [echo] MHS2612-MS-20 (O-37) — 위기 취득 특례 판정일이 행 취득일과 다른 행의 근거. 재개발 kind(`redev_*`)는 창 안팎과 무관하게 늘,
+   * `original_member_house`는 판정일 ≠ 행 취득일일 때(블록·명부 모델)만 싣는다. 세액 불변.
+   * 날짜는 `YYYY-MM-DD`이고 창 판정은 엔진이 `rowAcquisitionInWindow`·`excluded`로 미리 낸다 — 화면이 JSON 왕복 뒤 날짜를 비교하지 않는다.
+   */
+  crisisAcquisition?: {
+    kind: "redev_successor_completion" | "redev_land_completion" | "original_member_house";
+    date: string;
+    rowAcquisitionDate: string;
+    rowAcquisitionInWindow: boolean;
+    excluded: boolean;
   };
 }
 

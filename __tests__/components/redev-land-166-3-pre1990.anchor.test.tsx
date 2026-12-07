@@ -79,7 +79,8 @@ const OM = (over: A): A => ({
   ...over,
 });
 const at = (dt: string): A => ({ acquisitionDate: dt, inheritanceStartDate: dt });
-const APT: A = { assetKind: "redevelopment_apt", redevSubject: "apt" };
+/** MHS2612-MS-20 — 토지 출자 완공APT는 준공일이 필수(1세대 여부 무관). */
+const APT: A = { assetKind: "redevelopment_apt", redevSubject: "apt", redevCompletionDate: "2024-06-01" };
 // ② §164④ = 1990.1.1. ㎡당 3,000,000 × 200㎡ × 80,000 ÷ 100,000 = 480,000,000
 const GRADE: A = { pre1990GradeMode: "value", pre1990Grade_current: "100000", pre1990Grade_prev: "100000", pre1990Grade_atAcq: "80000", pre1990PricePerSqm_1990: "3000000" };
 const issueText = (r: { issue: unknown }) => (r.issue ? String((r.issue as { message?: string }).message ?? r.issue) : "");
@@ -125,7 +126,8 @@ describe("술어 — 원조합원 · 환산 · 1990.8.30. 전 · 그 칸을 분�
 describe("Q-1 토지 출자 §166③ 분자", () => {
   it.each([
     ["입주권 매매 1987", PUR(GRADE), 340_976_400],
-    ["완공 아파트 매매 1987", PUR({ ...APT, ...GRADE }), 257_676_400],
+    // P-03-g(O-38) — 준공 2024-06-01 · 양도 2026-02-16(20개월)이라 단기 60%가 선다(수정 전 누진 257,676,400). MHS2612-MS-20
+    ["완공 아파트 매매 1987", PUR({ ...APT, ...GRADE }), 419_452_000],
     ["이월과세 증여자 취득 1987", CAR(GRADE), 341_010_000],
   ] as [string, A, number][])("%s · 분자 빈칸 + §164④ 칸 → ⑧·⑫ 통과 · 분자 480,000,000 · 손으로 2,400,000을 넣은 세액과 같다", async (_n, a, tax) => {
     const r = await check(mk([a]));

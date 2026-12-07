@@ -83,7 +83,8 @@ const OM = (over: A): A => ({
   ...over,
 });
 const at = (dt: string): A => ({ acquisitionDate: dt, inheritanceStartDate: dt });
-const APT: A = { assetKind: "redevelopment_apt", redevSubject: "apt" };
+/** MHS2612-MS-20 — 토지 출자 완공APT는 준공일이 필수(1세대 여부 무관). 주택 출자 셀에도 실려 가지만 세액에는 닿지 않는다(감면 패널 칸 · NH-36). */
+const APT: A = { assetKind: "redevelopment_apt", redevSubject: "apt", redevCompletionDate: "2024-06-01" };
 // ② §164④ = 1990.1.1. ㎡당 3,000,000 × 200㎡ × 80,000 ÷ 100,000 = 480,000,000
 const GRADE: A = { pre1990GradeMode: "value", pre1990Grade_current: "100000", pre1990Grade_prev: "100000", pre1990Grade_atAcq: "80000", pre1990PricePerSqm_1990: "3000000" };
 const GIFT = (o: A): A => ({ acquisitionCause: "gift", donorAcquisitionDate: "1980-01-01", giftDonorRelation: "lineal", giftSameHouseholdAtTransfer: "no", publishedValueAtInheritance: "", inheritanceStartDate: "", fixedAcquisitionPrice: "300000000", ...o });

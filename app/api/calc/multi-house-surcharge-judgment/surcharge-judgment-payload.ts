@@ -307,6 +307,7 @@ export function buildSurchargeJudgmentPayload(
   if (!headline) return unsupported("no_house_roster");
 
   // `transfer-tax.ts` 장특 축 호출과 같은 입력
+  // MHS2612-MS-20 — 메뉴는 `redevelopment_apt`를 받지 않아(#144) `redevelopment`·`carryoverHoldingStartDate`(fallback 전용 칸)를 싣지 않는다(미도달). headline이 있어 fallback 날짜는 읽히지도 않는다.
   const application = resolveSurchargeApplication(
     {
       propertyType: engineInput.propertyType,

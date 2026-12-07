@@ -35,6 +35,7 @@ import { judgeNewHouseOrigin, OLD_CLAUSE_8_ORIGIN_DIVERGENCE_NOTE } from "./one-
 import { waivesTempTwoHousePairOneYearGap } from "./transfer-tax-exemption-requirements";
 import type { IncomeDeductionId } from "./transfer-reductions";
 import { translateRedevAptForHousingJudgment } from "./one-house/redev-apt-judgment-input";
+import { redevSurchargeDates } from "./one-house/redev-apt-judgment-input";
 import { selfDeclaredReductionHouseNotice } from "./surcharge-self-declared-reduction-notice";
 import { assembleSurchargeHouseSet } from "./transfer-tax-surcharge-house-set";
 import { resolveSurchargeDeemedOneHouseDetail } from "./transfer-tax-surcharge-house-set";
@@ -91,14 +92,26 @@ export function linkSurchargeHousesForSelling(
   return linkTaxIncentiveHouse5ho(rawHouses, workingInput.specialHouseExclusions, workingInput.transferDate, sellingId);
 }
 
-/** 이월과세 시나리오 A — 양도 행의 §95④ 단서 보유 기산일(증여자 취득일)을 싣는다. 행 취득일은 그대로다. */
-function withCarryoverHoldingStart(
+/**
+ * STEP 0.5 — 양도 행의 12의2·구 12호 「법 §95④ 보유기간」 기산일을 싣는다. 행 취득일(주택 수 선후)은 그대로다.
+ *  1. 이월과세 시나리오 A — §95④ 단서의 증여자 취득일(`carryover_donor`). 재개발과 겹치면 이월과세가 이긴다(P-03-V2 · O-9).
+ *  2. (MHS2612-MS-20 · Q-2 · O-39) 재개발 완공APT 승계조합원·토지만 출자한 원조합원 — 준공일(#12 선언 토지 출자는 세대원 건물 취득일).
+ *     위기 취득 특례 판정일(`crisisAcquisitionDate` — O-37)도 준공일로 함께 싣는다. 값은 `redevSurchargeDates`가 정한다(주택 출자 원조합원은 싣지 않는다).
+ */
+function withSurchargeHoldingStart(
   houses: NonNullable<TransferTaxInput["houses"]>,
   workingInput: TransferTaxInput,
   sellingId: string,
 ): NonNullable<TransferTaxInput["houses"]> {
   const start = workingInput.carryoverHoldingStartDate;
-  return start ? houses.map((h) => (h.id === sellingId ? { ...h, holdingPeriodStartDate: start } : h)) : houses;
+  if (start) return houses.map((h) => (h.id === sellingId ? { ...h, holdingPeriodStartDate: start, holdingPeriodStartKind: "carryover_donor" as const } : h));
+  const redev = redevSurchargeDates(workingInput);
+  if (!redev) return houses;
+  return houses.map((h) =>
+    h.id === sellingId
+      ? { ...h, holdingPeriodStartDate: redev.holdingStart.date, holdingPeriodStartKind: redev.holdingStart.kind, crisisAcquisitionDate: redev.crisis.date }
+      : h,
+  );
 }
 
 /**
@@ -121,7 +134,7 @@ export function runMultiHouseSurchargeStep(
     const { rawHouses } = houseSet;
     const sellingId = workingInput.sellingHouseId ?? rawHouses[0].id;
     // ⑥ 주택 수 제외의 확인된 영 §167의3①5호 조문 → 10호 「일반주택」 판정의 5호 주택(결정 #16 공백 · 겸용과 같은 leaf)
-    const houses = withCarryoverHoldingStart(linkSurchargeHousesForSelling(rawHouses, workingInput, sellingId), workingInput, sellingId);
+    const houses = withSurchargeHoldingStart(linkSurchargeHousesForSelling(rawHouses, workingInput, sellingId), workingInput, sellingId);
     // 조특법 §99의4⑤(2019.1.1.~2020.12.31. 양도) — 양도 뒤 예정신고기한 안에 농어촌주택등을 취득하면 §104⑦ 비적용·장특 허용(리뷰 NH-51).
     //   중과 배제 선판정이라 감면주택(§167의3①5호)과 같은 경로(양도 주택 행의 특례 표지)로 닫는다 — 세율 가산·장특 배제 두 축이 함께 닫힌다.
     const para5 = evaluateNew994Para5({

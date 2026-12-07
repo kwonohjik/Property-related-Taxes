@@ -594,7 +594,8 @@ export function SuccessorMemberSection({
           <FieldCard
             label="준공일 (사용검사필증 교부일)"
             field="redevCompletionDate"
-            hint="보유기간·세율의 기산일이 됩니다."
+            // MHS2612-MS-20 (Q-2 · O-37) — 승계조합원 준공일은 12의2 보유 2년·위기 취득 판정일도 겸한다
+            hint="장기보유특별공제·세율의 기산일이며, 다주택 중과 한시 유예 보유 2년과 위기 취득 특례 판정도 이 날을 기준으로 합니다."
             trailing={
               <LawArticleModal
                 legalBasis="소득세법 시행령 §162 ① 4호"
@@ -645,6 +646,7 @@ export function SuccessorMemberSection({
             <ul className="list-disc pl-4 space-y-0.5">
               <li>보유기간 = 양도일 − 준공일 (사전-2019-법령해석재산-0649)</li>
               <li>장기보유특별공제·세율의 기산일 = 준공일</li>
+              <li>다주택 중과 한시 유예 보유 2년·위기 취득 특례(2009.3.16.~2012.12.31. 취득) 판정일 = 준공일</li>
               <li>{table2EntryBullet(transferDate)}</li>
               <li>§166 인가전·인가후 안분 산식 미적용 (단순 차감)</li>
               <li>1세대1주택 비과세는 준공일 기준 2년 보유 충족 시 적용</li>

@@ -261,6 +261,7 @@ function calcMixedUseCore(
    *    fallback으로 계산했을 때는 아래에서 경고를 남긴다.
    */
   //   fallback도 양도 주택 자신의 사실(건물 취득일 · 감면주택 선판정)은 본다 — 단건과 같은 술어 입력(리뷰 US-08 · US-38 · 12의2 보유 2년).
+  // MHS2612-MS-20 — 겸용은 재개발 완공APT가 아니라 `redevelopment`·`carryoverHoldingStartDate`(fallback 전용 칸)를 싣지 않는다(미도달).
   const surchargeApplication = resolveSurchargeApplication(
     { ...mixedSurchargeFallbackFacts(asset), transferDate, surchargeExcludedByReduction: reductionExclusion?.excluded === true },
     multiHouseSurcharge,

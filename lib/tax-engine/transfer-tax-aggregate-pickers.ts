@@ -27,7 +27,7 @@ import type {
 export type SingleResult = ReturnType<typeof calculateTransferTax>;
 
 /**
- * 단건 결과 → 자산별 breakdown으로 옮길 **평가·판정 상세 13종** (R1-a·R1-b).
+ * 단건 결과 → 자산별 breakdown으로 옮길 **평가·판정 상세 20종** (R1-a·R1-b).
  *
  * `pickReductionDetails()`(감면 24종)와 같은 목적·같은 유지 규칙이다.
  * 목록은 `TransferValuationDetailSource`(transfer-result.types.ts)와 **1:1로 맞춘다** —
@@ -44,6 +44,8 @@ export function pickValuationDetails(r: SingleResult): TransferValuationDetailSo
     multiHouseSurchargeDetail: r.multiHouseSurchargeDetail,
     // MHS2612-MS-16·MS-24 — 12의2·구 12호 보유기간 기산일 근거(holdingStart echo) — 다건·일괄 카드의 기산일 줄이 읽는다.
     multiHouseSurchargeEvaluation: r.multiHouseSurchargeEvaluation,
+    // MHS2612-MS-20 — 재개발 토지 출자 기산일 줄의 둘째 문장이 「따로 센다」와 「장특 배제」를 가르는 사유(다건·일괄 카드도 같은 줄을 그린다).
+    lthdExclusionReason: r.lthdExclusionReason,
     expropriationValuationDetail: r.expropriationValuationDetail,
     housingExpropriationValuationDetail: r.housingExpropriationValuationDetail,
     auctionValuationDetail: r.auctionValuationDetail,

@@ -64,6 +64,7 @@ import { parseRatesFromMap } from "./transfer-tax-helpers";
 import { TRANSFER } from "./legal-codes";
 import { carryoverExclusionReasonLabel } from "./transfer-carryover-exclusion-labels";
 import { assertSelfBuiltHousingInput } from "./transfer-tax-self-built-housing-penalty";
+import { redevCalcSurchargeNotices } from "./transfer-tax-redev-surcharge-notices";
 import type { TaxRatesMap } from "@/lib/db/tax-rates";
 import type {
   TransferTaxInput,
@@ -383,6 +384,14 @@ export function runSurchargeAndLandSteps(
     surchargeExclusionByReduction,
     hceGeneralHouseAcquisitionDate,
   );
+  // MHS2612-MS-20 — 재개발 W1·W2·W3·W3′은 재개발 결과에 중과 카드가 없어 호출부 `warnings`(결과 `warnings`)로 싣는다(일반 경로는 닿지 않는다).
+  if (warnings && workingInput.propertyType === "redevelopment_apt") {
+    warnings.push(
+      ...redevCalcSurchargeNotices(workingInput, multiHouseSurchargeResult, (alt) =>
+        runMultiHouseSurchargeStep(alt, parsedRates, [], surchargeExclusionByReduction, hceGeneralHouseAcquisitionDate),
+      ),
+    );
+  }
 
   /**
    * 명부 없는 fallback — 정밀 경로는 양도 주택 행에 감면주택 표지를 주입해 중과를 닫는다(`runMultiHouseSurchargeStep`).

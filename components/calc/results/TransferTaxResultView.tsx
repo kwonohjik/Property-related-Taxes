@@ -538,8 +538,8 @@ export function TransferTaxResultView({
         {result.multiHouseSurchargeDetail && (
           <MultiHouseSurchargeDetailCard detail={result.multiHouseSurchargeDetail} />
         )}
-        {/* MHS2612-MS-16·MS-24 — 12의2·구 12호 보유기간 기산일 근거(카드 조건 밖 형제 — 재개발 kind는 P-03-c) */}
-        <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} />
+        {/* MHS2612-MS-16·MS-24·MHS2612-MS-20 — 12의2·구 12호 보유기간 기산일 근거(카드 조건 밖 형제 — 재개발 결과에는 카드가 없어 MS-20 재개발 kind 줄도 여기서 그린다) */}
+        <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} lthdExclusionReason={result.lthdExclusionReason} />
 
         {/* 비사업용토지 판정 상세 */}
         {result.nonBusinessLandJudgmentDetail && (

@@ -244,6 +244,10 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
     verdict = "해당 없음";
   }
   if (headline.rateSurchargeStatutoryExcluded) {
+    // MHS2612-MS-20 (O-37) — 블록 모델 입력(취득일 = 완공일)에서 아래 「양도 주택을 …취득해」가 입력한 취득일과 달라 보이지 않게 판정일을 먼저 밝힌다.
+    if (headline.crisisAcquisition?.kind === "original_member_house") {
+      sentences.push(`주택을 출자한 원조합원 주택이라 헐기 전 종전주택 취득일(${headline.crisisAcquisition.date})로 보았습니다.`);
+    }
     sentences.push(
       `양도 주택을 ${CRISIS_ACQ_EXCLUSION_WINDOW.start}부터 ${CRISIS_ACQ_EXCLUSION_WINDOW.end}까지 취득해 다주택 중과세율 대신 기본세율을 적용합니다. ` +
         "중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다.",

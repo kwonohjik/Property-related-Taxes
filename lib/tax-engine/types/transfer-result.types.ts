@@ -476,6 +476,8 @@ export interface TransferTaxResult {
     cardRentalHouseIds?: string[];
     /** 부칙 §9270호 §14① — 2009.3.16~2012.12.31 취득 주택 세율 중과배제(기본세율). 장특 배제는 유지. */
     rateSurchargeStatutoryExcluded?: boolean;
+    /** MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo(계산기 중과 카드는 `original_member_house` 갈래만 읽는다). 세액 불변 */
+    crisisAcquisition?: MultiHouseSurchargeResult["crisisAcquisition"];
   };
   /**
    * houses[] 정밀 다주택 중과 판정의 **원본 결과** echo (2026-08-13 F01). 세액 로직 불변.
@@ -732,6 +734,7 @@ export type TransferValuationDetailSource = Pick<
   | "nblSurchargeExcludedBy"
   | "multiHouseSurchargeDetail"
   | "multiHouseSurchargeEvaluation"
+  | "lthdExclusionReason"
   | "expropriationValuationDetail"
   | "housingExpropriationValuationDetail"
   | "auctionValuationDetail"
