@@ -108,8 +108,8 @@ test("[AQ-3] 지분 50% 3.5억 — 선형보간 그래프는 전체 주택 가�
   await selectHouseCountOne(page);
   await next(page);
   await next(page); // ④ → ⑤
+  await next(page); // ⑤ → ⑥ 감면 확인 (Step5 — 지분 토글)
   await turnOn(page, "지분 취득 (공유지분)"); // 기본 0.5
-  await next(page); // ⑤ → ⑥
 
   const data = await calc(page);
   expect(data.appliedRate).toBe(0.0167);
