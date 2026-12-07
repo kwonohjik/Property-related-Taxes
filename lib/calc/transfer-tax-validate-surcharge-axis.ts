@@ -28,6 +28,7 @@ import type { ValidationIssue } from "./transfer-tax-validate";
 import { twoHouseExclusionStatusIssue } from "./two-house-exclusion-status";
 import { houseRentalTypeIssue } from "./house-row-required-issues";
 import { houseUnavoidableIssue } from "./house-row-required-issues";
+import { acquisitionOfficialPriceMissing } from "./house-row-required-issues";
 import { houseSpecialUseIssue } from "./house-row-required-issues";
 import { dayCareUsageStatusIssue } from "./daycare-usage-status";
 import { houseUnavoidableOutsideCapitalIssue } from "./house-row-required-issues";
@@ -134,7 +135,7 @@ export function collectSellingHouseSurchargeIssues(form: TransferFormData): Surc
   if (se?.isUnavoidableReason) {
     if (!se.unavoidableResidenceYears || parseFloat(se.unavoidableResidenceYears) <= 0)
       out.push({ field: "sellingHouseExclusion.unavoidableResidenceYears", message: "양도 주택 부득이한 사유: 거주기간(년)을 입력하세요." });
-    if (!se.acquisitionOfficialPrice)
+    if (acquisitionOfficialPriceMissing(se.acquisitionOfficialPrice))
       out.push({ field: "sellingHouseExclusion.acquisitionOfficialPrice", message: "양도 주택 부득이한 사유: 취득 당시 기준시가를 입력하세요." });
   }
   const sellStatusIssue = se ? twoHouseExclusionStatusIssue(se) : null;

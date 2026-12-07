@@ -45,6 +45,7 @@ import { eraFormWithOriginDates } from "./temporary-two-house-era-facts";
 import { temporaryTwoHouseEraIssues } from "./temporary-two-house-era-facts";
 import { sellingHouseOriginIssue } from "./selling-house-origin-scope";
 import { duplicateOwnedUnavoidableOutsideCapitalRows } from "./house-row-required-issues";
+import { housesOwnedAtTransfer } from "./household-house-count";
 import { houseRowSurchargeAxisIssue } from "./transfer-tax-validate-surcharge-axis";
 import { collectSellingHouseSurchargeIssues } from "./transfer-tax-validate-surcharge-axis";
 import { collectGracePeriodIssues } from "./transfer-tax-validate-surcharge-axis";
@@ -195,6 +196,8 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
   const uocDuplicateOf = new Map(
     duplicateOwnedUnavoidableOutsideCapitalRows(houses, form.transferDate, householdView.assets?.[0]?.assetKind).map((d) => [d.index, d.firstIndex]),
   );
+  // MHS2612-MS-59 — 중과 축 ⑧은 양도일 현재 보유 행만(④ 엔진 명부·⑫와 같은 `housesOwnedAtTransfer`). 취득일·기준시가 필수는 그대로 모든 행에 건다.
+  const ownedRows = new Set(housesOwnedAtTransfer(houses, form.transferDate, householdView.assets?.[0]?.assetKind));
   for (let i = 0; i < houses.length; i++) {
     const h = houses[i];
     const label = `보유 주택 ${i + 1}`;
@@ -205,7 +208,7 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
       if (!h.officialPrice || parseAmount(h.officialPrice) <= 0)
         return fieldError(rowKey, `${label}: 기준시가(공시가격)를 입력하세요.`);
       // 중과 축(상속 5년·장기임대·3호·⑪·부득이·4호·8호의2·3호/7호 기산·§155⑧) — 다주택 중과 판정 메뉴 ⑧과 같은 leaf.
-      const surchargeIssue = houseRowSurchargeAxisIssue(h, label, form.transferDate, uocDuplicateOf.get(i));
+      const surchargeIssue = ownedRows.has(h) ? houseRowSurchargeAxisIssue(h, label, form.transferDate, uocDuplicateOf.get(i)) : null;
       if (surchargeIssue) return fieldError(rowKey, surchargeIssue);
       // 명부 행 사실 답 누락 — D7 §155⑦1호 동일세대 · §155⑦2·3호 재귀농 · §155⑦3호 귀농 ⑩3·4호·⑪ · §155① 신규 주택 취득 경위(판정 메뉴 ⑧과 같은 leaf).
       const factIssue = houseRowFactIssues(h, newHouseRowId)[0];

@@ -13,6 +13,7 @@ import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { unavoidableOutsideCapitalStatusIssue } from "./two-house-exclusion-status";
 import { dayCareUsageStatusIssue } from "./daycare-usage-status";
 import { housesOwnedAtTransfer, isOwnedAtTransfer } from "./household-house-count";
+import { parseAmount } from "./number-parse";
 
 export interface HouseRowIssue {
   field: string;
@@ -69,6 +70,14 @@ export function houseRentalTypeIssue(h: RentalFields): HouseRowIssue | null {
   return null;
 }
 
+/**
+ * MHS2612-MS-57 — 부득이 사유(§167의10①3호) 취득 당시 기준시가가 미입력·0원인가.
+ * ⑫ `refineHouseExclusionInputs`의 `positive()`(> 0)와 같은 판정 — 문자열 「0」을 `!v`로 통과시키지 않는다. ⑧ 두 곳(명부 행·양도 주택)이 함께 쓴다.
+ */
+export function acquisitionOfficialPriceMissing(v: string | undefined): boolean {
+  return parseAmount(v ?? "") <= 0;
+}
+
 /** §167의10①3호 부득이한 사유 주택 — 거주기간(년)·취득 당시 기준시가 필수(엔진 ≥1년 판정 · 비우면 0으로 읽혀 배제 미발동). */
 export function houseUnavoidableIssue(
   h: Pick<HouseEntry, "isUnavoidableReason" | "unavoidableResidenceYears" | "acquisitionOfficialPrice">,
@@ -77,7 +86,7 @@ export function houseUnavoidableIssue(
   if (!h.unavoidableResidenceYears || parseFloat(h.unavoidableResidenceYears) <= 0)
     return { field: "unavoidableResidenceYears", message: "부득이한 사유 주택의 거주기간(년)을 입력하세요." };
   // 3호의 기준시가는 「취득 당시」다 — 미입력이면 엔진이 판정 불가로 두고 배제하지 않는다(F-16).
-  if (!h.acquisitionOfficialPrice)
+  if (acquisitionOfficialPriceMissing(h.acquisitionOfficialPrice))
     return { field: "acquisitionOfficialPrice", message: "부득이한 사유 주택의 취득 당시 기준시가를 입력하세요." };
   return null;
 }

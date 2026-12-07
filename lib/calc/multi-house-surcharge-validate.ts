@@ -23,8 +23,9 @@ import {
   collectSellingHouseSurchargeIssues,
   houseRowSurchargeAxisIssue,
 } from "./transfer-tax-validate-surcharge-axis";
-import { houseRowIsValueCriteria, sellingTransferStdPriceRequired } from "./surcharge-price-criteria";
-import { withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { houseRowIsValueCriteria, sellingTransferStdPriceRequired, surchargeJudgmentDateInScope } from "./surcharge-price-criteria";
+import { housesOwnedAtTransfer } from "./household-house-count";
+import { judgmentSaleIsHousing, withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 
 type Errors = OneHouseJudgmentValidationError[];
 
@@ -47,10 +48,12 @@ function surchargeRosterIssues(form: OneHouseJudgmentFormData, oneHouse: Errors)
   const rowsWithError = new Set(
     oneHouse.filter((e) => e.severity === "error" && e.field.startsWith("houses.")).map((e) => e.field.split(".")[1]),
   );
+  // MHS2612-MS-59 — ④·⑫가 싣지 않는 행(양도일 당일·이후 취득, §154⑨ 「먼저 양도」)은 중과 ⑧도 묻지 않는다. 라벨은 원래 순번을 유지한다.
+  const owned = new Set(housesOwnedAtTransfer(form.houses, form.transferDate, form.assets?.[0]?.assetKind));
   form.houses?.forEach((h, i) => {
-    if (!h.acquisitionDate || rowsWithError.has(String(i))) return;
+    if (!h.acquisitionDate || rowsWithError.has(String(i)) || !owned.has(h)) return;
     const label = `보유 주택 ${i + 1}`;
-    if (houseRowIsValueCriteria(h) && parseAmount(h.officialPrice) <= 0) {
+    if (surchargeJudgmentDateInScope(form) && houseRowIsValueCriteria(h) && parseAmount(h.officialPrice) <= 0) {
       out.push(
         err(
           `houses.${i}.officialPrice`,
@@ -63,8 +66,11 @@ function surchargeRosterIssues(form: OneHouseJudgmentFormData, oneHouse: Errors)
     const issue = houseRowSurchargeAxisIssue(h, label, form.transferDate, undefined);
     if (issue) out.push(err(`houses.${i}`, issue));
   });
-  for (const issue of collectSellingHouseSurchargeIssues(form)) out.push(err(issue.field ?? "sellingHouseExclusion", issue.message));
-  for (const issue of collectGracePeriodIssues(withDerivedHouseCount(form))) out.push(err(issue.field ?? "gracePeriod", issue.message));
+  // MHS2612-MS-58 — 조합원입주권 양도에는 양도 주택 전용 칸이 닫힌다(⑤ `Step2`의 `judgmentSaleIsHousing` 게이트·④와 같은 술어).
+  if (judgmentSaleIsHousing(form)) {
+    for (const issue of collectSellingHouseSurchargeIssues(form)) out.push(err(issue.field ?? "sellingHouseExclusion", issue.message));
+    for (const issue of collectGracePeriodIssues(withDerivedHouseCount(form))) out.push(err(issue.field ?? "gracePeriod", issue.message));
+  }
   return out;
 }
 

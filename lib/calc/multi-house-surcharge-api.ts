@@ -33,7 +33,8 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
   //   (보유 권리 목록 ④ `buildPresaleRightsPayload`와 같은 규칙 — route는 산입으로 판정한다).
   const sellingRightValue =
     primary.assetKind === "right_to_move_in" ? parseAmount(form.surchargeSellingRightValue) || undefined : undefined;
-  const houses = buildHousesPayload(primary, form.houses, form.presaleRights.length, form.sellingHouseExclusion, form.transferDate, {
+  // MHS2612-MS-58 — 조합원입주권 양도에는 양도 주택 전용 배제·한시 유예를 싣지 않는다(⑧·⑤와 같은 `judgmentSaleIsHousing` 게이트).
+  const houses = buildHousesPayload(primary, form.houses, form.presaleRights.length, judgmentSaleIsHousing(form) ? form.sellingHouseExclusion : undefined, form.transferDate, {
     includeSellingWithoutRoster: true,
     // D-66 — 1주택 본문과 같은 게이트(입주권 양도면 행의 §155⑧ echo를 싣지 않는다)
     omitOneHouseFactRows: !judgmentSaleIsHousing(form),
@@ -44,7 +45,7 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
     property: {
       ...base,
       ...(houses ? { houses, sellingHouseId: "selling" } : {}),
-      ...(gracePeriodInScope(withDerivedHouseCount(form)) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),
+      ...(judgmentSaleIsHousing(form) && gracePeriodInScope(withDerivedHouseCount(form)) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),
     },
     ...(sellingRightValue ? { sellingRightValue } : {}),
   };

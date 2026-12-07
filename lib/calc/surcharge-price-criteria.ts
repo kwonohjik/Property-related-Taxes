@@ -10,6 +10,7 @@
  */
 import { classifyRegionCriteriaByCode } from "@/lib/tax-engine/multi-house-surcharge-count";
 import { judgmentSaleIsHousing, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { MULTI_HOUSE_SURCHARGE_START_DATE } from "@/lib/tax-engine/data/multi-house-surcharge-rate-history";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 
 /** 명부 행이 가액기준인가 — `buildOtherHousesPayload`가 싣는 `regionCode`(10자리만)·`region`과 같은 입력으로 판정 */
@@ -24,7 +25,15 @@ export function sellingHouseIsValueCriteria(form: Pick<OneHouseJudgmentFormData,
   return !!code && classifyRegionCriteriaByCode(code) === "VALUE";
 }
 
-/** M1 — 양도 주택의 양도 당시 기준시가가 필수인가(주택 양도 · 가액기준) */
+/**
+ * MHS2612-MS-60 — 양도일이 메뉴 판정 범위(2018-04-01 이후)인가. 양도일을 모르면 범위 안으로 본다.
+ * route 게이트(`surcharge-judgment-payload.ts`의 `before_2018_04_01`)와 같은 상수다 — 그 전 양도는 중과가 없어 가액기준 기준시가가 결론에 쓰이지 않는다.
+ */
+export function surchargeJudgmentDateInScope(form: Pick<OneHouseJudgmentFormData, "transferDate">): boolean {
+  return !form.transferDate || form.transferDate >= MULTI_HOUSE_SURCHARGE_START_DATE;
+}
+
+/** M1 — 양도 주택의 양도 당시 기준시가가 필수인가(주택 양도 · 가액기준 · 메뉴 판정 범위 안) */
 export function sellingTransferStdPriceRequired(form: OneHouseJudgmentFormData): boolean {
-  return judgmentSaleIsHousing(form) && sellingHouseIsValueCriteria(form);
+  return judgmentSaleIsHousing(form) && sellingHouseIsValueCriteria(form) && surchargeJudgmentDateInScope(form);
 }
