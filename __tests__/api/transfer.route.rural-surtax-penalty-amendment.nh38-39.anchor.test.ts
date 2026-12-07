@@ -246,30 +246,32 @@ describe("NH-39 route — 농특세 정정 별도 줄(양도소득세와 상계 
     expect(a.steps.map((s: { label: string }) => s.label)).toContain("농어촌특별세 추가 납부");
   });
 
-  it("C4 수정신고(8.5억 → 9억 · 당초 농특세 12,034,000): 소득세 9,019,634 그대로 + 농특세 1,204,000 + 납부지연 72,577", async () => {
+  it("C4 수정신고(8.5억 → 9억 · 당초 농특세 12,034,000): 소득세 9,016,123 그대로 + 농특세 1,204,000 + 납부지연 72,047", async () => {
     const r = await result({
       ...BASE99, reductions: [R99(160_000_000)],
       amendment: { ...AMEND, originalDeterminedTax: 66_890_000, originalRuralSurtax: 12_034_000 },
     });
     const a = r.amendmentDetail;
-    expect(a.totalPayable).toBe(9_019_634);
+    // 법정신고기한 2025-05-31(토) → 국세기본법 §5① 6/2(월) — 납부지연 2025-06-03 ~ 2026-03-01 = 272일
+    expect(a.totalPayable).toBe(9_016_123);
     expect(a.ruralSurtax).toEqual({
       originalRuralSurtax: 12_034_000, amendedRuralSurtax: 13_238_000, additionalRuralSurtax: 1_204_000,
-      latePaymentPenalty: 72_577, refundRuralSurtax: 0, totalPayable: 1_276_577,
+      latePaymentPenalty: 72_047, refundRuralSurtax: 0, totalPayable: 1_276_047,
     });
     // 과소신고가산세는 농특세에 붙지 않는다(§47의3① 괄호) — 0원 고지 줄
     const excluded = a.steps.find((s: { label: string }) => s.label.startsWith("농어촌특별세 과소신고가산세"));
     expect(excluded?.amount).toBe(0);
   });
 
-  it("C6 수정신고(5년 시점 기준시가 2억 → 1.6억): 농특세 과납 8,437,000 환급 줄 · 소득세 납부지연 2,542,911 현행 유지(심판례 노선 미채택)", async () => {
+  it("C6 수정신고(5년 시점 기준시가 2억 → 1.6억): 농특세 과납 8,437,000 환급 줄 · 소득세 납부지연 2,524,350 현행 유지(심판례 노선 미채택)", async () => {
     const r = await result({
       ...BASE99, reductions: [R99(160_000_000)],
       amendment: { ...AMEND, originalDeterminedTax: 32_685_000, originalRuralSurtax: 21_675_000 },
     });
     const a = r.amendmentDetail;
-    expect(a.latePaymentPenalty).toBe(2_542_911);
-    expect(a.totalPayable).toBe(47_680_861);
+    // 42,185,000 × 272일(기한 5/31 토 → §5① 6/2) × 0.022% = 2,524,350
+    expect(a.latePaymentPenalty).toBe(2_524_350);
+    expect(a.totalPayable).toBe(47_662_300); // 납부지연 −18,561(2일분)만 달라진다
     expect(a.ruralSurtax).toMatchObject({ additionalRuralSurtax: 0, refundRuralSurtax: 8_437_000, totalPayable: 0 });
   });
 

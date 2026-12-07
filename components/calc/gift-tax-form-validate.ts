@@ -90,6 +90,9 @@ import { stockValuationGateError } from "@/components/calc/gift-tax-form-validat
 import { ineligibleSpecialCategoryMessage } from "@/components/calc/gift-tax-form-validate-items";
 import { unassignedSpecialItemsMessage } from "@/components/calc/gift-tax-form-validate-items";
 import { giftInstallmentError } from "@/lib/calc/gift-installment";
+import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
+import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
+import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
 
 /**
  * G-M4: 동일그룹 판정은 isSameDonorGroup 엔진 헬퍼 재사용(동시증여는 earlierSameGroupGifts 경유).
@@ -533,6 +536,13 @@ export function validateStep(step: number, form: FormState): string | null {
      */
     if (form.filingStatus === "late" && !form.lateFilingDate) {
       return "기한후신고일을 입력하세요. (국세기본법 §48②2호 감면 구간 판정에 필요)";
+    }
+    // 연장된 법정신고기한(국세기본법 §5①) 이내면 기한 후 신고가 아니다 — ⑫와 같은 술어·같은 기한(④)
+    if (form.filingStatus === "late") {
+      const deadline = resolveGiftStatutoryDeadline(form);
+      if (deadline && isLateFilingWithinDeadline(deadline, form.lateFilingDate)) {
+        return lateFilingWithinDeadlineMessage(deadline);
+      }
     }
     // 🔴 SC-K·RC-P: §68① 단서 건(§45의3·§45의5 이관)은 법정신고기한이 «증여일에서 파생되지
     //    않는다» — 「수혜법인 또는 특정법인의 법인세법 §60①에 따른 과세표준의 신고기한이

@@ -67,13 +67,13 @@ describe("F33 — 양도차손 조기반환 경로의 신고불성실·납부지
     expect(r.penaltyDetail).toBeDefined();
     expect(r.penaltyDetail!.filingPenalty?.penaltyBase).toBe(50_000_000);
     expect(r.penaltyDetail!.filingPenalty?.filingPenalty).toBe(5_000_000);
-    expect(r.penaltyDetail!.delayedPaymentPenalty?.delayedPaymentPenalty).toBe(2_402_400);
-    expect(r.penaltyDetail!.totalPenalty).toBe(7_402_400);
+    expect(r.penaltyDetail!.delayedPaymentPenalty?.delayedPaymentPenalty).toBe(2_389_200); // 기한 2024-08-31(토) → §5① 9/2 — 362일 × 30,000,000 × 0.022%
+    expect(r.penaltyDetail!.totalPenalty).toBe(7_389_200);
     // US-29 — 지방소득세 가산세 700,640 별도 가산(손계산):
     //  과소신고 지방 base 50,000,000 × 10% = 5,000,000 × 10% = 500,000
     //  납부지연 지방 미납 3,000,000 × 304일(2024-11-01 ~ 2025-08-31, 지방 기한 2024-10-31) × 10만분의 22 = 200,640
     expect(r.localIncomePenalty?.total).toBe(700_640);
-    expect(r.totalTax).toBe(7_402_400 + 700_640);
+    expect(r.totalTax).toBe(7_389_200 + 700_640);
 
     // 지방소득세 base는 §114조의2분만 — 국기법 가산세는 base에 들어가지 않는다.
     expect(r.penaltyTax).toBe(0);
@@ -83,8 +83,8 @@ describe("F33 — 양도차손 조기반환 경로의 신고불성실·납부지
     const labels = r.steps.map((s) => s.label);
     expect(labels).toContain("가산세 합계");
     expect(labels).toContain("신고불성실가산세 (10%)");
-    // G-03: 산정일수 364일(납부일 전날까지) · G-04: 이자율 표기를 4자리로 통일
-    expect(labels).toContain("납부지연가산세 (364일 × 0.0220%)");
+    // G-03: 산정일수 362일(납부일 전날까지 · 기한 토요일 → §5① 다음 영업일) · G-04: 이자율 표기를 4자리로 통일
+    expect(labels).toContain("납부지연가산세 (362일 × 0.0220%)");
   });
 
   it("같은 가산세 입력의 이익 케이스와 값이 일치한다 (차손이라는 이유만으로 사라지지 않는다)", () => {
@@ -98,7 +98,7 @@ describe("F33 — 양도차손 조기반환 경로의 신고불성실·납부지
     // inclusion.anchor.test.ts) 장특 10% ⇒ 267,500,000 × 38% − 19,940,000 = 81,710,000.
     // 종전(초일·말일 불산입) 구현은 4년·8%로 83,990,000이었다. 가산세 축은 보유기간과 무관.
     expect(gain.determinedTax).toBe(81_710_000);
-    expect(gain.penaltyDetail!.totalPenalty).toBe(7_402_400);
+    expect(gain.penaltyDetail!.totalPenalty).toBe(7_389_200);
     expect(loss.penaltyDetail!.totalPenalty).toBe(gain.penaltyDetail!.totalPenalty);
   });
 
@@ -109,9 +109,9 @@ describe("F33 — 양도차손 조기반환 경로의 신고불성실·납부지
     );
     expect(r.penaltyDetail).toBeDefined();
     expect(r.penaltyDetail!.filingPenalty).toBeNull();
-    expect(r.penaltyDetail!.totalPenalty).toBe(2_402_400);
+    expect(r.penaltyDetail!.totalPenalty).toBe(2_389_200); // 기한 2024-08-31(토) → §5① 9/2 — 362일 × 30,000,000 × 0.022%
     // US-29 — 지방 납부지연 200,640(3,000,000 × 304일 × 10만분의 22) 별도 가산
-    expect(r.totalTax).toBe(2_402_400 + 200_640);
+    expect(r.totalTax).toBe(2_389_200 + 200_640);
   });
 
   it("가산세 미입력 차손: 종전 동작 보존 (penaltyDetail 없음 · totalTax 0)", () => {

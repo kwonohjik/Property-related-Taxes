@@ -11,6 +11,9 @@
  *     양도일 2025-12-20 → 신고기한 2026-02-28 (부담부증여는 2026-03-31)
  */
 
+import { nationalTaxDeadlineEnd } from "@/lib/tax-engine/civil-period";
+import { parseISO } from "@/lib/tax-engine/utc-date";
+
 /**
  * 전 자산이 부담부증여 양도인지 — §105①3호 3개월 기한 적용 판정.
  * 일반 양도와 혼합된 일괄양도는 일반분 기한(2개월)이 더 이르므로 false (2개월 기준 유지).
@@ -45,6 +48,10 @@ export function getFilingDeadline(transferDate: string, isBurdenedGift = false):
 /**
  * 신고일이 신고기한을 지났는지 판단.
  * 신고일이 비어있으면 false.
+ *
+ * 기한이 토·일·공휴일·근로자의 날이면 그 다음날까지가 기한이다(국세기본법 §5①) — 역상 기한
+ * (`getFilingDeadline`, 화면·엔진 입력)이 아니라 연장된 기한과 비교한다. 엔진의 감면·납부지연 계산도
+ * 같은 `nationalTaxDeadlineEnd`로 연장한다.
  */
 export function isFilingOverdue(
   transferDate: string,
@@ -54,7 +61,8 @@ export function isFilingOverdue(
   if (!transferDate || !filingDate) return false;
   const deadline = getFilingDeadline(transferDate, isBurdenedGift);
   if (!deadline) return false;
-  return filingDate > deadline;
+  const extended = nationalTaxDeadlineEnd(parseISO(deadline)).end.toISOString().slice(0, 10);
+  return filingDate > extended;
 }
 
 /** derivePenaltyFields가 읽는 현재 가산세 상태 (cross-field 파생용) */
