@@ -23,7 +23,8 @@ import { classifyRegionCriteriaByCode } from "./multi-house-surcharge-region-cri
 import { classifyRegionCriteriaDetail } from "./multi-house-surcharge-region-criteria";
 import type { RegionCriteriaReason } from "./multi-house-surcharge-region-criteria";
 import type { RegionCriteriaDetail } from "./multi-house-surcharge-region-criteria";
-import { isSmallNewHouseAreaMissing, smallNewHouseAreaMissingWarning } from "./multi-house-surcharge-12ho";
+import { isSmallNewHouseAreaMissing } from "./multi-house-surcharge-12ho";
+import { smallNewHouseAreaMissingWarning } from "./multi-house-surcharge-12ho";
 import { formatSmallNewHouseDetail } from "./multi-house-surcharge-12ho";
 import { checkRentalArticle, type NormalizedRentalUnit } from "./rental-article/check";
 import { registeredDateOf } from "./rental-article/registered-date";
@@ -571,9 +572,6 @@ export function countEffectiveHouses(
       continue;
     }
 
-    // MHS2612-P11D — 면적 미입력으로 12호 가·나목을 적용하지 않은 행: 산입하고 확인 필요 경고
-    if (isSmallNewHouseAreaMissing(house, transferDate)) warnings.push(smallNewHouseAreaMissingWarning(house));
-
     // 배제 7: ⑭ 인구감소지역/관심지역 세컨드홈 특례 (소령 §167의3①12 다·라목)
     const secondHome = resolvePopulationDeclineSecondHome(house, houses, presaleRights, transferDate);
     if (secondHome) {
@@ -588,6 +586,8 @@ export function countEffectiveHouses(
       }
     }
 
+    // MHS2612-P11D — 면적 미입력으로 12호 가·나목을 적용하지 않은 행: 산입이 확정된 행(세컨드홈 배제 뒤)에만 확인 필요 경고
+    if (isSmallNewHouseAreaMissing(house, transferDate)) warnings.push(smallNewHouseAreaMissingWarning(house));
     count++;
   }
 

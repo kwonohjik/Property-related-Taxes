@@ -38,7 +38,8 @@ function calcWith(area: string, transferDate = "2026-06-01") {
   } as unknown as RulingCase;
   return runCalc(handoff(buildCaseForm(c)));
 }
-const warns = (r: { result: { warnings?: unknown } }) => ((r.result?.warnings ?? []) as string[]);
+// 12호 경고는 최상위 result.warnings가 아니라 multiHouseSurchargeEvaluation.warnings에 실린다
+const warns = (r: { result: { multiHouseSurchargeEvaluation: { warnings?: unknown } } }) => ((r.result.multiHouseSurchargeEvaluation.warnings ?? []) as string[]);
 
 describe("MA-6 계산기 route — 명부 행 전용면적 미입력", () => {
   it("[MA-6] exclusiveArea \"\" → 서초 행 산입 · 중과 2주택 · 확인 필요 경고", async () => {
@@ -48,12 +49,15 @@ describe("MA-6 계산기 route — 명부 행 전용면적 미입력", () => {
     expect(ev.surchargeType).toBe("multi_house_2");
     expect(ev.effectiveHouseCount).toBe(2);
     expect((ev.warnings as string[]).filter((w) => w.includes(WARN))).toHaveLength(1);
+    expect(r.result.totalTax).toBe(998_178_500); // 61㎡ 값과 같다(면적 미입력 = 불성립)
   });
 
   it("[MA-6c] 대조 59㎡ → 특례 성립 · 중과 없음 · 경고 없음", async () => {
     const r = await calcWith("59");
     expect(r.status).toBe(200);
-    expect(r.result.multiHouseSurchargeEvaluation.surchargeType).not.toBe("multi_house_2");
+    expect(r.result.multiHouseSurchargeEvaluation.surchargeType).toBe("none");
+    expect(r.result.multiHouseSurchargeEvaluation.effectiveHouseCount).toBe(1);
+    expect(r.result.totalTax).toBe(668_728_500);
     expect(warns(r).filter((w) => w.includes(WARN))).toEqual([]);
   });
 
@@ -61,6 +65,7 @@ describe("MA-6 계산기 route — 명부 행 전용면적 미입력", () => {
     const r = await calcWith("61");
     const ev = r.result.multiHouseSurchargeEvaluation;
     expect(ev.surchargeType).toBe("multi_house_2");
+    expect(r.result.totalTax).toBe(998_178_500);
     expect(warns(r).filter((w) => w.includes(WARN))).toEqual([]);
   });
 });
