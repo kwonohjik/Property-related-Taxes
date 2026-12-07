@@ -20,7 +20,7 @@ import { CohabitantDependentSection } from "./CohabitantDependentSection";
 import { CollapsibleHintCard } from "@/components/calc/shared/CollapsibleHintCard";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
-import { PRE_2000_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
+import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { DebtAllocationInput } from "./DebtAllocationInput";
 import {
   Dialog,
@@ -104,7 +104,7 @@ export function Step0({
             {deathDateBelowTaxFloor(form.deathDate) && (
               <div data-testid="inheritance-death-date-floor-notice">
                 <ToneCard tone="rose">
-                  <p className="text-xs">{PRE_2000_INHERITANCE_TAX_MESSAGE}</p>
+                  <p className="text-xs">{PRE_1997_INHERITANCE_TAX_MESSAGE}</p>
                 </ToneCard>
               </div>
             )}

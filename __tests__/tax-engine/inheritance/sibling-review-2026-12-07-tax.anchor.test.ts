@@ -5,7 +5,8 @@
  *      대여금·전환사채·전세보증금·신탁수익권의 종류별 평가기를 몰라 §22를 켜도 0원(또는 남은 옛 시가 칸 값).
  *      카드·서버와 같은 엔진 권위 평가액(`resolveEngineValuatedAmount`)으로.
  * IB-3 §27② 미성년 20억 초과 40% — 법률 제13557호 부칙 §2(2016.1.1. 이후 상속개시분부터). 그 전은 30%.
- * IB-4 2000.1.1. 전 상속개시를 현행 §26 세율로 계산했다 — 증여(`GIFT_TAX_MIN_DATE`)와 같은 하한으로 ⑧·⑫·1단계에서 막는다.
+ * IB-4 2000.1.1. 전 상속개시를 현행 §26 세율로 계산했다 — 1997.1.1.~1999.12.31.은 종전 표(50억 초과 45%,
+ *      법률 제6048호 부칙 §2)로 계산하고, 상증법 시행(1997.1.1.) 전 상속개시는 ⑧·⑫·1단계에서 막는다(사용자 결정 2026-12-07).
  */
 import { describe, it, expect } from "vitest";
 import { suggestNetFinancialAssets } from "@/lib/calc/inheritance-deduction-suggest";
@@ -97,22 +98,43 @@ describe("IB-3 §27② 세대생략 40% — 2016.1.1. 이후 상속개시분부�
   });
 });
 
-describe("IB-4 상속개시일 하한 2000.1.1. — ⑧·⑫ 같은 술어", () => {
-  const input = (deathDate: string) =>
+describe("IB-4 §26 세율 연혁 — 2000.1.1. 전은 종전 표 · 1997.1.1. 전은 차단", () => {
+  const input = (deathDate: string, cash = 8_000_000_000) =>
     inheritanceInput(deathDate, {
       heirs: [{ id: "c", relation: "child", name: "자녀", birthDate: "1960-01-01", isHeir: true }],
-      estateItems: [{ id: "e", category: "cash", name: "현금", marketValue: 8_000_000_000 }],
+      estateItems: [{ id: "e", category: "cash", name: "현금", marketValue: cash }],
     });
 
-  it("1999-06-01 — ⑧·⑫ 차단 (종전: 현행 세율로 1,947,272,726 산출)", () => {
-    expect(validateInheritanceTaxInput(input("1999-06-01"))).toContain("2000.1.1. 전인 상속세 계산은 지원하지 않습니다");
-    const z = inheritanceTaxInputSchema.safeParse(input("1999-06-01"));
+  it("1999-06-01 현금 80억(과세표준 4,814,545,452) — 1,765,818,180 (종전: 현행 표 30억 초과 50%로 1,947,272,726)", () => {
+    const r = calcInheritanceTax(input("1999-06-01"));
+    expect(r.taxBase).toBe(4_814_545_452);
+    expect(r.computedTax).toBe(1_765_818_180);
+    expect(r.computedTaxAppliedRate).toBe(0.4);
+  });
+
+  it("1999-06-01 현금 120억(과세표준 7,995,000,000) — 50억 초과 45% · 3,187,750,000", () => {
+    const r = calcInheritanceTax(input("1999-06-01", 12_000_000_000));
+    expect(r.computedTax).toBe(3_187_750_000);
+    expect(r.computedTaxAppliedRate).toBe(0.45);
+    expect(r.computedTaxProgressiveDeduction).toBe(410_000_000);
+  });
+
+  it("짝 — 2000-01-01은 현행 표 · 80억 1,947,272,726 · 120억 3,537,500,000", () => {
+    expect(calcInheritanceTax(input("2000-01-01")).computedTax).toBe(1_947_272_726);
+    const r = calcInheritanceTax(input("2000-01-01", 12_000_000_000));
+    expect(r.computedTax).toBe(3_537_500_000);
+    expect(r.computedTaxAppliedRate).toBe(0.5);
+  });
+
+  it("1996-12-31 — ⑧·⑫ 차단 (상증법 시행 전)", () => {
+    expect(validateInheritanceTaxInput(input("1996-12-31"))).toContain("1997.1.1. 전인 상속세 계산은 지원하지 않습니다");
+    const z = inheritanceTaxInputSchema.safeParse(input("1996-12-31"));
     expect(z.success).toBe(false);
     expect(z.success ? [] : z.error.issues.map((i) => i.path.join("."))).toContain("deathDate");
   });
 
-  it("짝 — 하한 당일(2000-01-01)·2000-06-01은 통과", () => {
-    for (const d of [INHERITANCE_TAX_MIN_DATE, "2000-06-01"]) {
+  it("짝 — 하한 당일(1997-01-01)·1999-06-01은 통과", () => {
+    for (const d of [INHERITANCE_TAX_MIN_DATE, "1999-06-01"]) {
       expect(validateInheritanceTaxInput(input(d))).toBeNull();
       expect(inheritanceTaxInputSchema.safeParse(input(d)).success).toBe(true);
     }
