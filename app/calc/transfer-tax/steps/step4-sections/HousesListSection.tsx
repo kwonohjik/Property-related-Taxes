@@ -316,6 +316,7 @@ export function HousesListSection({
         {/* 양도 주택이 기존주택의 연장이면 §155① 종전주택 취득일을 헐기 전 주택 취득일로 본다(결정 #43 하위 2) — 명부가 있을 때만 묻는다. */}
         {sellingHouseOriginQuestionVisible(form.assets?.[0], houses.length) && (
           <SellingHouseOriginBlock
+            judgmentMenu={judgmentMenu}
             asset={form.assets[0]}
             onUpdate={(patch) => onChange({ assets: form.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) })}
           />

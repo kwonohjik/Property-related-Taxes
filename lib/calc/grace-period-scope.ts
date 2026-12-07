@@ -28,9 +28,8 @@
  *    `suspended: true`를 낸다. 그래서 「창 안 = 범위 밖」은 이 술어에서도 유지한다.
  */
 
-import { isMultiHouseSurchargeSuppressed } from "./transfer-tax-api-helpers";
+import { isSurchargeSuppressedForPrimary } from "./surcharge-holding-start";
 import { isHousingLike } from "./housing-like-asset";
-import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 
 export function gracePeriodInScope(
@@ -44,8 +43,8 @@ export function gracePeriodInScope(
   // ④가 `housesPayload`로 이미 요구하던 조건 — 양도 물건이 주택 계열이 아니면 중과 축 자체가 없다.
   if (!isHousingLike(primary.assetKind)) return false;
   // 한시배제 창 안 = 증명 가능한 no-op (위 ⚠️).
-  //   이월과세는 증여 등기접수일(④ 와이어 `acquisitionDate` · Step4 한시배제 카드와 같은 leaf · L23).
-  if (isMultiHouseSurchargeSuppressed(form.transferDate, primaryAcquisitionDateOf(primary))) return false;
+  //   보유기간 기산일은 ④ 와이어(원조합원 기존주택 취득일 · 상속개시일 · 이월과세 증여 등기접수일)와 같은 leaf다 — MHS2612-MS-16·MS-24.
+  if (isSurchargeSuppressedForPrimary(form.transferDate, primary, form.houses?.length)) return false;
   if (!form.isOneHousehold) return false;
   if ((parseInt(form.householdHousingCount || "1", 10) || 0) < 2) return false;
   return (form.houses?.length ?? 0) > 0 || (form.presaleRights?.length ?? 0) > 0;

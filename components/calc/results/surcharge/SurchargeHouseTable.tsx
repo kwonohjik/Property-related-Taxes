@@ -13,6 +13,8 @@ import { SELLING_RIGHT_ROW_ID } from "@/lib/tax-engine/multi-house-surcharge-nar
 import { EXCLUDED_REASON_LABEL } from "@/components/calc/MultiHouseSurchargeDetailCard";
 import { HOLDING_START_INHERITANCE_BASIS } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
 import { HOLDING_START_NOTICES } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
+import { HOLDING_START_KIND_LABEL } from "./SurchargeHoldingStartLine";
+import { ymdOf } from "./SurchargeHoldingStartLine";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { countExclusionHouseRef } from "@/components/calc/results/transfer/count-exclusion-house-ref";
 import type {
@@ -23,19 +25,6 @@ import type { HouseEntry, PresaleRightEntry } from "@/lib/stores/calc-wizard-ass
 import { priceCell, RIGHT_COUNT_REASON_LABEL, RIGHT_TYPE_LABEL, rowConclusionLabel } from "./surcharge-labels";
 
 const SELLING = "selling";
-
-/** MHS2612-MS-16·MS-24 — 12의2·구 12호 기산일 줄의 사유 이름. 응답 echo의 kind를 글로 옮길 뿐 판정하지 않는다. */
-const HOLDING_START_KIND_LABEL = {
-  carryover_donor: "증여자 취득일",
-  redev_successor_completion: "준공일",
-  redev_land_completion: "준공일",
-  original_member_house: "기존주택 취득일",
-  share: "지분 취득일",
-  inheritance: "상속개시일",
-} as const;
-
-/** 응답 날짜는 JSON을 거쳐 문자열이다 — 비교하지 않고 모양만 맞춘다. */
-const ymdOf = (d: Date | string): string => (typeof d === "string" ? d.slice(0, 10) : d.toISOString().slice(0, 10));
 
 type Props = {
   houses: SurchargeHouseRow[];

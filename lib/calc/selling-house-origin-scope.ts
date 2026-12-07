@@ -8,11 +8,15 @@
  * - 노출·적용: 양도 자산이 `housing`이고 보유 주택 명부에 행이 있을 때만(명부가 없으면 §155① 짝을 고를 대상이 없다).
  *   재개발 신축(`redevelopment_apt`)은 별도 축(`RedevelopmentFormSlice`)이라 이 질문을 받지 않는다.
  * - 비운 칸은 「일반 취득」이다 — 취득일 그대로(종전 동작). 갈래만 고르고 날짜를 비우면 ⑧이 막는다.
- * - 이 날짜는 §155① 종전주택 취득일에만 쓴다. 비과세 보유기간(§154①)·장기보유특별공제 기산은 그대로 양도 주택 「취득일」을 쓴다.
+ * - 이 날짜는 §155① 종전주택 취득일과 (원조합원이면) 다주택 중과 한시 유예 보유기간 기산(`sellingOriginalMemberHouseDate` — MHS2612-MS-16)에 쓴다.
+ *   비과세 보유기간(§154①)·장기보유특별공제 기산은 그대로 양도 주택 「취득일」을 쓴다.
+ * - 입력 모델이 둘이다(MHS2612-MS-16): 모델 1 = 「취득일」에 헐기 전 종전주택 취득일을 넣는다(판정 메뉴 Step3 규약 — 같은 날짜를 여기에도),
+ *   블록 모델 = 「취득일」에 완공일을 넣고 이 칸에 헐기 전 날짜를 넣는다(계산기 안내). 어느 쪽이든 ⑧은 「헐기 전 날짜 ≤ 취득일」만 막는다.
  */
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { householdBuildingCarryoverApplied } from "@/lib/calc/redev-field-scope";
 import { landContributedOriginalApt } from "@/lib/calc/redev-field-scope";
+import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
 
 type SellingAsset = Partial<AssetForm>;
 
@@ -62,6 +66,19 @@ export function sellingHousePreviousDateOverride(primary: SellingAsset | undefin
   return primary.sellingHouseExistingAcquisitionDate;
 }
 
+/**
+ * MHS2612-MS-16 — 12의2·구 12호 「법 §95④ 보유기간」 기산에 쓸 원조합원 기존주택 취득일(양도 행). ④ 전송(`buildHousesPayload` sellingHouse)과
+ * 클라이언트 게이트 leaf(`surchargeHoldingStartOfPrimary`)가 같은 함수를 읽는다 — 엔진 leaf `resolveSurchargeHoldingStart` 우선순위 2와 같은 술어
+ * (갈래가 원조합원 ∧ 날짜가 양도 행 취득일 이전). 갈래가 자가 재건축이면 괄호 밖이라 싣지 않는다. 질문이 닫혀 있으면 옛 값(stale)은 읽지 않는다.
+ */
+export function sellingOriginalMemberHouseDate(primary: SellingAsset | undefined, houseCount: number | undefined): string | undefined {
+  if (!primary || !sellingHouseOriginQuestionVisible(primary, houseCount)) return undefined;
+  if (primary.sellingHouseRebuildKind !== "original_member_house" || !primary.sellingHouseExistingAcquisitionDate) return undefined;
+  const acquisition = primaryAcquisitionDateOf(primary as AssetForm);
+  if (!acquisition || primary.sellingHouseExistingAcquisitionDate > acquisition) return undefined;
+  return primary.sellingHouseExistingAcquisitionDate;
+}
+
 /** ⑧ — 갈래를 골랐는데 헐기 전 주택 취득일이 비었거나 양도 주택 취득일보다 늦다. */
 export function sellingHouseOriginIssue(
   primary: SellingAsset | undefined,
@@ -78,7 +95,7 @@ export function sellingHouseOriginIssue(
   if (primary.acquisitionDate && existing > primary.acquisitionDate) {
     return {
       field: "sellingHouseExistingAcquisitionDate",
-      message: "헐기 전 주택 취득일은 양도 주택의 취득일(사용승인·잔금일)보다 늦을 수 없습니다.",
+      message: "헐기 전 주택 취득일은 양도 주택의 취득일보다 늦을 수 없습니다 — 취득일 칸에 헐기 전 날짜를 넣었다면 같은 날짜를 넣으세요.",
     };
   }
   return null;

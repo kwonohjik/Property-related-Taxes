@@ -16,10 +16,12 @@ import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharg
 import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
 import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
 import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
+import { handoff, runCalc } from "./one-house-pr6b/_helpers";
 
 const GANGNAM = "1168010100";
 const SEOCHO = "1165010100";
@@ -179,5 +181,64 @@ describe("MS-24 상속 행 기산은 상속개시일 (MHS2612-MS-24)", () => {
     expect(hit.result.warnings.filter((w) => w.includes("상속개시일부터 셌습니다"))).toHaveLength(1);
     const same = rowOf(await judge(form([inh({ acquisitionDate: "2010-01-01", inheritedDate: "2024-01-15" }), C])), "B");
     expect(same.result.warnings.filter((w) => w.includes("상속개시일부터 셌습니다"))).toEqual([]);
+  });
+});
+
+// P-03-b — 양도 주택(headline) 행. 주택은 양도 주택 + 명부 B·C(2주택 이상) · 양도 2025-03-04 · 1세대.
+describe("MS-16 양도 주택 원조합원 블록 (P-03-b · MHS2612-MS-16)", () => {
+  const B: Row = { id: "B", regionCode: GANGNAM, officialPrice: "900000000", acquisitionDate: "2005-01-01", acquisitionOrigin: "general" };
+
+  it("[M16-6] 블록 모델 — 양도 주택 취득일 2024-01-15(완공일) + 블록 원조합원 2010-05-01 → headline 한시 유예 · ④ 본문에 기존주택 취득일", async () => {
+    const asset = { acquisitionDate: "2024-01-15", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-05-01" };
+    const f = form([B, C], {}, asset);
+    expect(errorsOf(f)).toEqual([]);
+    const body = buildMultiHouseSurchargeApiBody(f) as { property: { houses: Record<string, unknown>[] } };
+    expect(body.property.houses.find((h) => h.id === "selling")!.originalMemberHouseAcquisitionDate).toBe("2010-05-01"); // MHS2612-MS-16
+    const d = await judge(f);
+    expect(d.headline!.result.isSurchargeSuspended).toBe(true);
+    expect(d.headline!.result.holdingStart).toMatchObject({ kind: "original_member_house", provision: "12의2" });
+  });
+
+  it("[M16-6b] 대조 — 갈래를 「일반 취득」으로 두면(날짜 없음) 완공일부터 세어 중과", async () => {
+    const d = await judge(form([B, C], {}, { acquisitionDate: "2024-01-15" }));
+    expect(d.headline!.result.isSurchargeSuspended).toBeFalsy();
+    expect(d.headline!.result.surchargeApplicable).toBe(true);
+  });
+
+  it("[M16-7] 힌트 모델 — 양도 주택 취득일 2010-05-01 → 한시 유예(불변)", async () => {
+    const d = await judge(form([B, C], {}, { acquisitionDate: "2010-05-01" }));
+    expect(d.headline!.result.isSurchargeSuspended).toBe(true);
+  });
+
+  it("[M16-6d] 계산기 경로 — 같은 입력의 결과가 한시 유예 + echo(근거 줄 재료)를 싣는다", async () => {
+    const asset = { acquisitionDate: "2024-01-15", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-05-01" };
+    const { status, result } = await runCalc(handoff(form([B, C], {}, asset)));
+    expect(status).toBe(200);
+    expect(result.multiHouseSurchargeEvaluation.isSurchargeSuspended).toBe(true);
+    expect(result.multiHouseSurchargeEvaluation.holdingStart).toMatchObject({ kind: "original_member_house", provision: "12의2" });
+  });
+
+  it("[M16-6c] 1주택 본문(비과세 메뉴)에는 양도 행 새 키가 없다", () => {
+    const asset = { acquisitionDate: "2024-01-15", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-05-01" };
+    const oneHouse = buildOneHouseExemptionApiBody(form([B, C], {}, asset)) as unknown as { houses?: Record<string, unknown>[] };
+    expect(JSON.stringify(oneHouse.houses ?? [])).not.toContain("originalMemberHouseAcquisitionDate");
+  });
+});
+
+describe("MS-24 양도 행 상속개시일 (P-03-b · MHS2612-MS-24)", () => {
+  it("[M24-6] 양도 주택 상속 · 취득 2000-01-01 · 숨은 상속개시일 2024-01-15 → headline 중과(엔진은 개시일 기산) · 화면 게이트도 같은 결론", async () => {
+    const B: Row = { id: "B", regionCode: GANGNAM, officialPrice: "900000000", acquisitionDate: "2005-01-01", acquisitionOrigin: "general" };
+    const asset = {
+      acquisitionCause: "inheritance", acquisitionDate: "2000-01-01", inheritanceDate: "2024-01-15",
+      decedentSameHouseholdBeforeInheritance: true, decedentAcquisitionDate: "1995-01-01", decedentCohabitationHoldingStartDate: "1995-01-01",
+    };
+    const f = form([B, C], {}, asset);
+    const d = await judge(f);
+    expect(d.headline!.result.holdingStart).toMatchObject({ kind: "inheritance" });
+    expect(d.headline!.result.isSurchargeSuspended).toBeFalsy();
+    // 화면 게이트(한시 유예 경과조치 칸 노출 범위)는 엔진과 같이 「창 안 아님」 → 칸이 열린다.
+    // 대조 — 숨은 상속개시일이 없으면(취득일 2000-01-01 기산) 창 안 · 2년 이상이라 칸이 닫힌다.
+    expect(gracePeriodInScope({ ...form([B, C], {}, { ...asset, inheritanceDate: "" }), householdHousingCount: "3" })).toBe(false);
+    expect(gracePeriodInScope({ ...f, householdHousingCount: "3" })).toBe(true);
   });
 });

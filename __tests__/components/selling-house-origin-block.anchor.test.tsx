@@ -37,4 +37,25 @@ describe("SellingHouseOriginBlock", () => {
     fireEvent.click(screen.getByTestId("selling-house-origin-general"));
     expect(onUpdate).toHaveBeenLastCalledWith({ sellingHouseRebuildKind: undefined, sellingHouseExistingAcquisitionDate: undefined });
   });
+  // MHS2612-MS-16 — 안내 문구가 화면(판정 메뉴·계산기)·갈래별로 갈린다.
+  it("W-3 원조합원 · 판정 메뉴 — 「취득일」에 헐기 전 종전주택 취득일을 넣는 원칙과 한시 유예 보유기간 기산", () => {
+    render(<SellingHouseOriginBlock judgmentMenu asset={{ sellingHouseRebuildKind: "original_member_house" }} onUpdate={vi.fn()} />);
+    const hint = screen.getByTestId("selling-house-origin-hint").textContent ?? "";
+    expect(hint).toContain("헐기 전 종전주택 취득일을 넣는 것이 원칙");
+    expect(hint).toContain("다주택 중과 한시 유예 보유기간 기산에 쓰입니다");
+  });
+  it("W-4 원조합원 · 계산기 — 「재개발/재건축 APT」 유도와 한시 유예 보유기간 기산에만", () => {
+    render(<SellingHouseOriginBlock asset={{ sellingHouseRebuildKind: "original_member_house" }} onUpdate={vi.fn()} />);
+    const hint = screen.getByTestId("selling-house-origin-hint").textContent ?? "";
+    expect(hint).toContain("「재개발/재건축 APT」");
+    expect(hint).toContain("한시 유예 보유기간 기산에만 쓰입니다");
+    expect(hint).not.toContain("넣는 것이 원칙");
+  });
+  it("W-5 자가 재건축 — 두 화면 공통, 한시 유예 보유기간은 완공일부터(확인 필요)", () => {
+    for (const judgmentMenu of [true, false]) {
+      const { unmount } = render(<SellingHouseOriginBlock judgmentMenu={judgmentMenu} asset={{ sellingHouseRebuildKind: "self_rebuild" }} onUpdate={vi.fn()} />);
+      expect(screen.getByTestId("selling-house-origin-hint").textContent).toContain("완공일부터 셉니다(확인 필요)");
+      unmount();
+    }
+  });
 });

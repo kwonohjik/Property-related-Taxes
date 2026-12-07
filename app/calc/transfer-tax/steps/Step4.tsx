@@ -5,7 +5,7 @@ import { householdViewOnChange } from "@/lib/calc/household-facts-view";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { meetsOneHouseResidenceRequirement } from "@/lib/tax-engine/transfer-tax-exemption";
 import { buildResidenceReqInput } from "@/lib/calc/transfer-tax-api";
-import { isMultiHouseSurchargeSuppressed } from "@/lib/calc/transfer-tax-api-helpers";
+import { isSurchargeSuppressedForPrimary } from "@/lib/calc/surcharge-holding-start";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
 import { isFullFractionalBundle } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { landHoldingResidenceDirectHintApplies } from "@/lib/calc/transfer-land-holding-residence-scope";
@@ -144,9 +144,11 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
   // 다주택 중과 한시배제(§167의3·167의10 12의2): 양도일 ∈ [2022-05-10, 2026-05-09] AND 보유 2년 이상
   // → 중과 전면배제(일반세율)이므로 ④ 주택수·중과 판정 섹션을 숨기고 안내 카드로 대체.
   // 엔진 배제 결과(determineMultiHouseSurcharge)와 동일 조건(양도일 윈도우 + 보유기간 differenceInYears)이어야 함.
+  // 보유기간 기산일은 엔진·④와 같은 leaf다(원조합원 기존주택 취득일 · 상속개시일 — MHS2612-MS-16·MS-24).
+  const houseRowCount = form.houses?.length;
   const surchargeSuspended = useMemo(
-    () => isMultiHouseSurchargeSuppressed(form.transferDate, primaryAcquisitionDate),
-    [form.transferDate, primaryAcquisitionDate],
+    () => isSurchargeSuppressedForPrimary(form.transferDate, primary, houseRowCount),
+    [form.transferDate, primary, houseRowCount],
   );
 
   // 1세대1주택 안내 배너의 고가주택 기준금액 — 양도일 기준 6억·9억·12억 (OH-65, 안내 전용)
