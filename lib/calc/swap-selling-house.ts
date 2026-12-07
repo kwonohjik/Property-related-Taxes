@@ -88,6 +88,8 @@ const RURAL = "농어촌주택 사실(§155⑦)";
 const OUTSIDE_CAPITAL = "수도권 밖 부득이 취득 사실(§155⑧)";
 const RIGHT_ORIGIN = "신규 주택 취득 경위(§155① — 분양권·입주권·재건축)";
 const POP_DECLINE = "인구감소지역 사실";
+/** MHS2612-MS-16 — 원조합원 행의 완공일(행 「취득일」)은 양도 주택에 칸이 없어 비운다 — 취득일 칸이 기존주택 취득일로 바뀌기 때문이다. */
+const MEMBER_COMPLETION = "원조합원 신축주택 완공일(취득일 칸은 헐기 전 종전주택 취득일로 옮김)";
 
 export const ROW_FIELD_DISPOSITION = {
   id: "carried",
@@ -303,17 +305,39 @@ const pick = <T extends object, K extends keyof T>(o: T | undefined, keys: reado
   return out;
 };
 
+/**
+ * MHS2612-MS-16 (P-03-d) — 원조합원 행이 양도 주택 블록으로 옮겨 갈 기존주택 취득일(없으면 `undefined`).
+ * 판정 메뉴 Step3 규약(모델 1)대로 양도 주택 「취득일」은 헐기 전 종전주택 취득일이고, 블록의 기존주택 취득일에도 같은 날짜를 넣는다.
+ * 기존주택 취득일이 비었거나 행 완공일보다 늦으면(⑧이 막는 모순 입력) 옮기지 않는다 — `sellingOriginalMemberHouseDate`와 같은 선후 조건이다.
+ * 상속 행은 원조합원 경위가 성립하지 않아 옮기지 않는다.
+ */
+function memberExistingDateOf(row: HouseEntry): string | undefined {
+  if (row.isInherited || row.acquisitionOrigin !== "original_member_house" || !meaningful(row.rightAcquisitionDate)) return undefined;
+  if (row.acquisitionDate && row.rightAcquisitionDate! > row.acquisitionDate) return undefined;
+  return row.rightAcquisitionDate;
+}
+
+/** 옛 양도 주택이 원조합원 블록(갈래 + 기존주택 취득일)이면 그 기존주택 취득일 — 행으로 되돌릴 값(MHS2612-MS-16). 상속 자산은 제외. */
+function sellingMemberExistingDateOf(asset: AssetForm): string | undefined {
+  if (asset.acquisitionCause === "inheritance" || asset.sellingHouseRebuildKind !== "original_member_house") return undefined;
+  return meaningful(asset.sellingHouseExistingAcquisitionDate) ? asset.sellingHouseExistingAcquisitionDate : undefined;
+}
+
 /** 명부 행 → 양도 주택 자산 — 판정 폼 초기 자산에서 시작한다(판정 메뉴 기본값 · 그 밖의 칸은 비운다) */
 function assetFromRow(row: HouseEntry, prev: AssetForm, base: AssetForm): AssetForm {
   const inherited = row.isInherited;
+  // MHS2612-MS-16 — 원조합원 행: 취득일 = 기존주택 취득일(모델 1) · 블록에도 같은 날짜
+  const memberExisting = memberExistingDateOf(row);
+  const acquisitionDate = memberExisting ?? row.acquisitionDate;
   return {
     ...base,
     assetId: prev.assetId,
     assetKind: "housing",
     acquisitionCause: inherited ? "inheritance" : "purchase",
-    acquisitionDate: row.acquisitionDate,
+    acquisitionDate,
     // 분리 OFF 불변식 `landAcquisitionDate === acquisitionDate`(`calc-wizard-asset-migrate.ts` M-1a)
-    landAcquisitionDate: row.acquisitionDate,
+    landAcquisitionDate: acquisitionDate,
+    ...(memberExisting ? { sellingHouseRebuildKind: "original_member_house" as const, sellingHouseExistingAcquisitionDate: memberExisting } : {}),
     standardPriceAtTransfer: row.officialPrice,
     regionCode: row.regionCode,
     regionInDesignatedDistrict: row.inDesignatedDistrict,
@@ -388,6 +412,7 @@ function rowFromSelling(asset: AssetForm, se: SellingExclusion | undefined, id: 
   const inherited = asset.acquisitionCause === "inheritance";
   const ltr = se?.longTermRental?.isLongTermRental ? se.longTermRental : undefined;
   const tir = effectiveSellingTaxIncentiveRental(se);
+  const memberExisting = sellingMemberExistingDateOf(asset); // MHS2612-MS-16
   return {
     ...createHouseEntry(id),
     region: deriveHouseRegionFromCode(asset.regionCode),
@@ -396,6 +421,7 @@ function rowFromSelling(asset: AssetForm, se: SellingExclusion | undefined, id: 
     addressPnu: asset.addressPnu,
     ...Object.fromEntries(ADDRESS_KEYS.map((k) => [k, asset[k] || undefined])),
     acquisitionDate: asset.acquisitionDate,
+    ...(memberExisting ? { acquisitionOrigin: "original_member_house" as const, rightAcquisitionDate: memberExisting } : {}),
     officialPrice: asset.standardPriceAtTransfer ?? "",
     ...(inherited
       ? {
@@ -485,6 +511,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   if (blocked) return { form, cleared: [], reAnswer: [], blocked };
   const se = form.sellingHouseExclusion;
   const cleared = new Set<string>();
+  const memberExisting = memberExistingDateOf(row); // MHS2612-MS-16 — 양도 주택 블록으로 옮겨지는 원조합원 경위
 
   // ① 명부 행에서 옮기지 못한 칸
   for (const [key, disposition] of Object.entries(ROW_FIELD_DISPOSITION) as [keyof HouseEntry, Disposition][]) {
@@ -493,8 +520,12 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
     if (key === "isApartment" && (row.isLongTermRental || row.isTaxIncentiveRental || apartmentCarriedToSmallNewHouse(row))) continue; // 임대 사실·12호 칸으로 옮겨진다
     // 「일반 취득」은 권리·재건축 사실이 아니다 — 양도 주택에는 이 질문이 없고 잃는 사실도 없다
     if (key === "acquisitionOrigin" && row.acquisitionOrigin === "general") continue;
+    // MHS2612-MS-16 — 원조합원 행의 경위·기존주택 취득일은 양도 주택 블록으로 옮겨진다
+    if (memberExisting && (key === "acquisitionOrigin" || key === "rightAcquisitionDate")) continue;
     cleared.add(disposition);
   }
+  // MHS2612-MS-16 — 옮기지 못하는 사실은 행의 완공일뿐이다(양도 주택에 완공일 칸이 없다). 기존주택 취득일과 같은 날이면 잃는 값이 없다.
+  if (memberExisting && meaningful(row.acquisitionDate) && row.acquisitionDate !== memberExisting) cleared.add(MEMBER_COMPLETION);
   // ② 옛 양도 주택의 배제 사실 중 행에 칸이 없는 것 — 처분 표(`SELLING_EXCLUSION_DISPOSITION`)를 순회한다(MHS2612-MS-71)
   for (const [key, disposition] of Object.entries(SELLING_EXCLUSION_DISPOSITION) as [keyof SellingExclusion, Disposition | "same"][]) {
     if (disposition === "same" || disposition === "carried" || disposition === null) continue;
@@ -512,6 +543,8 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
     "assetId", "assetLabel", "assetKind", "acquisitionCause", "acquisitionDate", "landAcquisitionDate", "standardPriceAtTransfer", "regionCode",
     "regionInDesignatedDistrict", "addressPnu", ...ADDRESS_KEYS, "inheritanceDate", "nonHeirBequest",
     "decedentSameHouseholdBeforeInheritance", "parentalCareMergeInheritedHouse", "isRankingDisqualifiedInheritedHouse",
+    // MHS2612-MS-16 — 원조합원 블록은 행의 경위·기존주택 취득일로 되돌아간다(자가 재건축은 되돌릴 칸이 없어 계속 고지)
+    ...(sellingMemberExistingDateOf(prevAsset) ? ["sellingHouseRebuildKind", "sellingHouseExistingAcquisitionDate"] : []),
   ]);
   const initial = createInitialOneHouseJudgmentForm();
   const defaultAsset = initial.assets[0] as unknown as Record<string, unknown>;

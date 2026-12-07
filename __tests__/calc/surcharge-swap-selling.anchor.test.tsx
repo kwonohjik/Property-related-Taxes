@@ -7,6 +7,7 @@
  * - SWP-4 (c몫, MHS2612-Q1) 배우자 쪽 행으로 전환하면 다른 행·권리 답이 비워지고 재답 문장이 보인다 · 확인 대화상자에 양도자 변경 문장이 있다
  * - SWP-4 (d몫, MHS2612-MS-22) 피상속인 세대 「모름」 상속 행은 버튼 대신 차단 문장 · 결과 표가 남고 store error가 null
  * - SWP-4 (b몫, MHS2612-MS-37) ⑤ 입력 후 전환하면 ② 고지에 시뮬레이션 라벨이 뜨고 store simulationInput이 빈다 · 입력이 없으면 라벨 없음 · 대화상자 구절
+ * - SWP-4 (d2몫, MHS2612-MS-16) 원조합원 행으로 전환하면 ② 고지에 경위 묶음 대신 완공일 묶음이 뜨고 양도 주택 취득일이 기존주택 취득일로 옮겨진다
  * - SWP-4 (a몫, MHS2612-MS-21) 양도 주택 5호 토글을 켠 채 전환하면 §77 확인 문장(`surcharge-swap-reanswer`)이 보인다 · 토글이 없으면 없다
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -109,6 +110,20 @@ describe("SWP 전환", () => {
     act(() => { fireEvent.click(screen.getByLabelText("이전 단계로 이동")); });
     act(() => store().setSurchargeStep(1));
     expect(screen.queryByTestId("surcharge-swap-notice")).toBeNull();
+  });
+
+  it("[SWP-4e] MHS2612-MS-16 원조합원 행 전환 — 고지에 완공일 묶음 · 경위 묶음 없음 · 취득일 = 기존주택 취득일 · 블록 채워짐", async () => {
+    await atJudgedResult();
+    const member = { ...HOUSE, acquisitionDate: "2024-01-15", acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2010-05-01" };
+    act(() => useOneHouseJudgmentStore.setState({ formData: { ...store().formData, houses: [member as never] } })); // 결과는 두고 행만 바꾼다(updateFormData는 결과를 비운다)
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    const a = store().formData.assets[0];
+    expect([a.acquisitionDate, a.sellingHouseRebuildKind, a.sellingHouseExistingAcquisitionDate]).toEqual(["2010-05-01", "original_member_house", "2010-05-01"]);
+    const cleared = screen.getByTestId("surcharge-swap-cleared").textContent ?? "";
+    expect(cleared).toContain("원조합원 신축주택 완공일");
+    expect(cleared).not.toContain("신규 주택 취득 경위");
   });
 
   it("[SWP-4a] MHS2612-MS-21 5호 토글을 켠 채 전환하면 reanswer(§77 확인 문장)가 보이고 행 5호 칩으로 옮겨진다 · 토글이 없으면 없다", async () => {
