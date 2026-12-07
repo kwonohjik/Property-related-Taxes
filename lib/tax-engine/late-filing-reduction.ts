@@ -31,7 +31,7 @@
  */
 
 import { isAfter, parseISO } from "./utc-date";
-import { nationalTaxDeadlineEnd, periodEndFromMonths } from "./civil-period";
+import { nationalTaxDeadlineEnd, reductionPeriodEnd } from "./civil-period";
 import {
   LATE_FILING_45_3,
   LATE_FILING_REDUCTION_48_2_2,
@@ -85,7 +85,8 @@ function toDateOrNull(v: Date | string | undefined): Date | null {
  * 🔑 호출부는 세법의 **역상** 기한을 넘긴다. 국세기본법 §5①(토·일·공휴일·대체공휴일·근로자의 날이면
  *    다음날)은 여기서 적용한다 — 「법정신고기한」 자체가 그 다음날이 되므로 기한 내 판정과 「지난 후 N개월」
  *    기산이 모두 연장된 기한을 쓴다. 「N개월 이내」의 끝은 기한 다음날부터 역으로 센 만료일(민법 §157·§160,
- *    기한이 말일이면 만료 월의 말일)이다 — `addMonths`는 4.30 + 1개월 = 5.30으로 하루 짧다.
+ *    기한이 말일이면 만료 월의 말일)이다 — `addMonths`는 4.30 + 1개월 = 5.30으로 하루 짧다. 그 만료일이
+ *    토요일·공휴일이면 익일(민법 §161 — 기간이라 §5①이 아니라 국세기본법 §4로 민법을 따른다).
  */
 export function resolveLateFilingReduction(
   input: LateFilingReductionInput,
@@ -112,7 +113,7 @@ export function resolveLateFilingReduction(
 
   // ── §48②2호 — 1개월 50% · 3개월 30% · 6개월 20% (오름차순 순차 매칭) ──
   for (const { maxMonths, rate } of LATE_FILING_REDUCTION_48_2_2_TABLE) {
-    if (!isAfter(filingDate, periodEndFromMonths(deadline, maxMonths))) {
+    if (!isAfter(filingDate, reductionPeriodEnd(deadline, maxMonths))) {
       return { rate, ruleRef: `${LATE_FILING_REDUCTION_48_2_2} (${LATE_FILING_45_3})` };
     }
   }

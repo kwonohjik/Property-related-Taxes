@@ -237,13 +237,13 @@ describe("US-29 무신고 §57② 감면 — 2호 계단과 4호가목", () => {
   it("R-1: 기한 내 신고는 무신고가 아니다", () => {
     expect(red("2026-07-31").rate).toBe(0);
   });
-  it("R-2: 4호 없이 2호만 — 1개월(08-31) 50% / 3개월(10-31) 30% / 6개월(2027-01-31) 20% / 초과 0", () => {
+  it("R-2: 4호 없이 2호만 — 1개월(08-31) 50% / 3개월(10-31 토 → 11-02) 30% / 6개월(2027-01-31 일 → 02-01) 20% / 초과 0 (민법 §161)", () => {
     expect(red("2026-08-31", false)).toMatchObject({ rate: 0.5, ref: "지방세기본법 §57②2호가목" });
     expect(red("2026-09-01", false)).toMatchObject({ rate: 0.3, ref: "지방세기본법 §57②2호나목" });
-    expect(red("2026-10-31", false).rate).toBe(0.3);
-    expect(red("2026-11-01", false)).toMatchObject({ rate: 0.2, ref: "지방세기본법 §57②2호다목" });
-    expect(red("2027-01-31", false).rate).toBe(0.2);
-    expect(red("2027-02-01", false).rate).toBe(0);
+    expect(red("2026-11-02", false).rate).toBe(0.3);
+    expect(red("2026-11-03", false)).toMatchObject({ rate: 0.2, ref: "지방세기본법 §57②2호다목" });
+    expect(red("2027-02-01", false).rate).toBe(0.2);
+    expect(red("2027-02-02", false).rate).toBe(0);
   });
   it("R-3: 4호가목 — 지방 확정신고기한(2027-08-02)까지는 50%, 하루 지나면 0", () => {
     expect(red("2027-08-02")).toMatchObject({ rate: 0.5, ref: "지방세기본법 §57②4호가목" });
