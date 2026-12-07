@@ -102,6 +102,14 @@ export function isSmallNewHouseAreaMissing(house: HouseInfo, transferDate: Date)
   return !((house.exclusiveArea ?? 0) > 0) && isSmallNewHouseSpecial({ ...house, exclusiveArea: 1 }, transferDate);
 }
 
+/**
+ * MHS2612-MS-53 — 12호 가·나목 성립 행의 detail. 호출 전제: `isSmallNewHouseSpecial` === true(전용면적 있음 — P-11-d).
+ * 면적 미입력 갈래는 두지 않는다(미입력은 특례 불성립 + 확인 필요 경고).
+ */
+export function formatSmallNewHouseDetail(house: Pick<HouseInfo, "exclusiveArea" | "acquisitionPrice">): string {
+  return `소형 신축/미분양 특례 (전용 ${house.exclusiveArea}㎡, 취득가 ${(house.acquisitionPrice ?? 0).toLocaleString()})`;
+}
+
 /** MHS2612-P11D — 면적 미입력으로 12호 가·나목을 적용하지 않은 행의 확인 필요 경고 */
 export function smallNewHouseAreaMissingWarning(house: Pick<HouseInfo, "id">): string {
   return `주택 ${house.id}: 전용면적이 없어 소형 신축·준공 후 미분양 특례(소득세법 시행령 §167의3①12호 가·나목)를 적용하지 않고 주택 수에 산입했습니다 — 전용면적을 입력하면 특례 여부를 판정합니다`;

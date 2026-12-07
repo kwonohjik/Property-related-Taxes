@@ -51,6 +51,7 @@ import {
 import { resolveSurchargeHoldingStart } from "./multi-house-surcharge-holding-start";
 import { isAfterDutyCancelledRentalExempt } from "./multi-house-rental-after-duty";
 import { afterDutyExclusionDetail } from "./multi-house-rental-after-duty";
+import { formatSmallNewHouseDetail } from "./multi-house-surcharge-12ho";
 
 export {
   isGroupExcludable,
@@ -521,7 +522,7 @@ export function determineSurchargeExclusion(
     if (isSmallNewHouseSpecial(sellingHouse, input.transferDate)) {
       exclusionReasons.push({
         type: "small_new_house",
-        detail: `소형 신축/미분양 특례 (전용 ${sellingHouse.exclusiveArea ?? "?"}㎡)`,
+        detail: formatSmallNewHouseDetail(sellingHouse), // MHS2612-MS-53
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };
     }

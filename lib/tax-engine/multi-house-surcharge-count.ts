@@ -24,6 +24,7 @@ import { classifyRegionCriteriaDetail } from "./multi-house-surcharge-region-cri
 import type { RegionCriteriaReason } from "./multi-house-surcharge-region-criteria";
 import type { RegionCriteriaDetail } from "./multi-house-surcharge-region-criteria";
 import { isSmallNewHouseAreaMissing, smallNewHouseAreaMissingWarning } from "./multi-house-surcharge-12ho";
+import { formatSmallNewHouseDetail } from "./multi-house-surcharge-12ho";
 import { checkRentalArticle, type NormalizedRentalUnit } from "./rental-article/check";
 import { registeredDateOf } from "./rental-article/registered-date";
 import {
@@ -545,7 +546,8 @@ export function countEffectiveHouses(
       excluded.push({
         houseId: house.id,
         reason: house.regionCriteria || house.regionCode ? "low_price_local_300" : "low_price_non_capital",
-        detail: `지방(VALUE) 기준시가 ${lowPrice.price.toLocaleString()} (${lowPrice.threshold.toLocaleString()} 이하)`,
+        // MHS2612-MS-53
+        detail: `가액기준 지역 · 양도 당시 기준시가 ${lowPrice.price.toLocaleString()} (${lowPrice.threshold.toLocaleString()} 이하)`,
       });
       continue;
     }
@@ -564,7 +566,7 @@ export function countEffectiveHouses(
       excluded.push({
         houseId: house.id,
         reason: "small_new_house",
-        detail: `소형 신축/미분양 특례 (전용 ${house.exclusiveArea ?? "?"}㎡, 취득가 ${(house.acquisitionPrice ?? 0).toLocaleString()}`,
+        detail: formatSmallNewHouseDetail(house), // MHS2612-MS-53
       });
       continue;
     }
