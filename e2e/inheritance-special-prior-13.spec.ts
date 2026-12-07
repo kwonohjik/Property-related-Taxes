@@ -95,7 +95,7 @@ test.describe("조특법 특례 사전증여 상속 UI (§30의5⑨·§30의6⑤
     ).toHaveCount(0);
   });
 
-  test("SP-E2E-3: 12년 전 창업자금 입력 → 계산 → 사전증여 §30의5⑧ 기간무관 가산 결과 확인", async ({
+  test("SP-E2E-3: 12년 전 창업자금 입력 → 계산 → 사전증여 §30의5⑨ 기간무관 가산 결과 확인", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -155,8 +155,8 @@ test.describe("조특법 특례 사전증여 상속 UI (§30의5⑨·§30의6⑤
       .first()
       .click();
 
-    // §30의5⑧ 기간무관 가산 라벨 확인
-    await expect(page.getByText("§30의5⑧ 기간무관 가산")).toBeVisible();
+    // §30의5⑨ 기간무관 가산 라벨 확인
+    await expect(page.getByText("조특법 §30의5⑨ 기간무관 가산")).toBeVisible();
 
     // 다크 대비 — 포함 행 명세표(드리프트 방지). 「§13 합산 기간 도과」 참고 행은 이 흐름에 나오지 않는다
     // (특례 사전증여는 기간 무관 가산) — `inheritance-prior-13-excluded-row-dark-contrast.spec.ts`가 잰다.

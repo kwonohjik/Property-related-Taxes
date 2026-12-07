@@ -19,6 +19,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { InheritanceTaxSummaryCard } from "@/components/calc/results/inheritance/InheritanceTaxSummaryCard";
 import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildInheritanceSummaryRows } from "@/lib/pdf/inheritance-summary-rows";
 import { AllocationBreakdownSection } from "@/components/calc/results/allocation-breakdown/AllocationBreakdownSection";
 import { ComputedTaxDetailCard } from "@/components/calc/results/allocation-breakdown/ComputedTaxDetailCard";
 import { CorporateGiftCreditDetailCard } from "@/components/calc/results/allocation-breakdown/CorporateGiftCreditDetailCard";
@@ -104,6 +105,11 @@ describe("view-inheritance-01 — 과세 요약 총 납부세액 = 별지9호 �
     const m = s.match(/총 납부세액 \([^)]*\) ([\d,]+)/);
     expect(m?.[1]).toBe(b41.toLocaleString());
     expect(s).toContain("징수유예");
+    // PDF 과세 요약 마지막 행도 같은 값 (리뷰 지적: 화면만 고치면 PDF와 새로 어긋남)
+    const rows = buildInheritanceSummaryRows(r);
+    const total = rows.filter((x) => x.label.startsWith("총 납부세액")).at(-1);
+    expect(total?.amount).toBe(b41);
+    expect(total?.label).toContain("징수유예");
   });
 });
 

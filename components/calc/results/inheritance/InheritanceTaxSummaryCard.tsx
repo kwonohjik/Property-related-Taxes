@@ -11,6 +11,7 @@ import { FilingPenaltyDetailCard } from "@/components/calc/results/shared/Filing
 import { LatePaymentPenaltyDetailCard } from "@/components/calc/results/shared/LatePaymentPenaltyDetailCard";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
+import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { SummaryRow } from "../SummaryRow";
 
@@ -23,11 +24,7 @@ export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxRe
   //   달랐다(RO2612 view-inheritance-01). ㉗·㊱이 없으면 두 값은 같다.
   const deferredTax = result.culturalHeritageDeferredTax ?? 0;
   const exemptedPayable = bequestCorporateExemptedPayable(result);
-  const totalPayable =
-    netTaxAfterCulturalDeferral(result.finalTax, deferredTax) +
-    exemptedPayable +
-    (result.underreportPenalty ?? 0) +
-    (result.latePaymentPenalty ?? 0);
+  const totalPayable = inheritanceForm9TotalPayable(result);
   const totalPayableLabel =
     "총 납부세액 (결정세액" +
     (deferredTax > 0 ? " − 징수유예" : "") +
