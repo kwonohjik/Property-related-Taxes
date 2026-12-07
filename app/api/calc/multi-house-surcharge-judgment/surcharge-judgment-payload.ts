@@ -398,7 +398,7 @@ export function buildSurchargeJudgmentPayload(
       result: headline,
       application,
       decisionStage: decisionStageOf(headline),
-      narrative: buildSurchargeNarrative(engineInput, parsedRates, headline, hce, narrativeFacts)!,
+      narrative: buildSurchargeNarrative(engineInput, parsedRates, headline, hce, { ...narrativeFacts, surchargeExclusionByReduction: exclusionByReduction })!,
     },
     rows: { houses, rights },
     rateImpact: rateImpactOf(headline, application, transferDate),

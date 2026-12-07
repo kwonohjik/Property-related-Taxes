@@ -10,7 +10,7 @@ import { format } from "./utc-date";
 import { determineMultiHouseSurcharge } from "./multi-house-surcharge";
 import { transitionExemptionMonths } from "./multi-house-surcharge-exclusion";
 import { withTaxIncentiveHouseNotices } from "./surcharge-tax-incentive-house-link";
-import { assembleSurchargeHouseSet, linkSurchargeHousesForSelling } from "./transfer-tax-judgment-steps";
+import { assembleSurchargeHouseSet, linkSurchargeHousesForSelling, runMultiHouseSurchargeStep } from "./transfer-tax-judgment-steps";
 import { differs } from "./multi-house-surcharge-spouse-notice";
 import { readMarriageNewAcquisition, readSpouseHolding, spouseSideOriginOf } from "./spouse-holding-at-transfer";
 import { has3ho5ho, isSurchargedStage, S8_MESSAGE, without3ho5ho } from "./surcharge-non-resident";
@@ -18,6 +18,7 @@ import { SURCHARGE_TRANSITION } from "./legal-codes";
 import { MULTI_HOUSE } from "./legal-codes";
 import { buildNarrativeSteps, SELLING_RIGHT_ROW_ID, type SurchargeNarrative, type SurchargeNarrativeFacts } from "./multi-house-surcharge-narrative-steps";
 import type { ParsedRates } from "./transfer-tax-helpers";
+import type { SurchargeExclusionByReduction } from "./transfer-reductions/income-deduction-router";
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { HouseInfo, MultiHouseSurchargeInput, MultiHouseSurchargeResult, PresaleRight } from "./types/multi-house-surcharge.types";
 
@@ -248,7 +249,8 @@ export function surchargeRowSensitivity(
       true,
     );
   const rerun = (over: Partial<MultiHouseSurchargeInput>) => rerunResult(over).surchargeApplicable;
-  if (!rerun({ deemedOneHouseBy155: "temporary_two_house", sellingHouseMeetsOneHouseRequirements: true }))
+  // MHS2612-MS-43 (Q-4) — 「1세대 아님」이면 §155 의제(15호·13호)가 닫힌 채로 선택한 결론이다 — S1(그 특례로 배제될 수 있음)을 내지 않는다.
+  if (input.isOneHousehold && !rerun({ deemedOneHouseBy155: "temporary_two_house", sellingHouseMeetsOneHouseRequirements: true }))
     out.push({ id: "S1", message: S1_MESSAGE });
   if (!rerun({ unavoidableOutsideCapitalHouse: true })) out.push({ id: "S2", message: S2_MESSAGE });
   const row = input.houses.find((h) => h.id === input.sellingHouseId);
@@ -339,9 +341,9 @@ export function buildSurchargeNarrative(
   workingInput: TransferTaxInput,
   parsedRates: ParsedRates,
   headline: MultiHouseSurchargeResult,
-  generalHouseAcquisitionDate?: Date,
-  /** 설명문 사실 묶음(S-14) — 뒤 PR은 필드만 더한다. */
-  facts: SurchargeNarrativeFacts = {},
+  generalHouseAcquisitionDate: Date | undefined,
+  /** 설명문 사실 묶음(S-14) — 뒤 PR은 필드만 더한다. `surchargeExclusionByReduction`은 headline을 만든 감면 선판정이다(MS-43 반사실이 같은 값을 쓴다). */
+  facts: SurchargeNarrativeFacts & { surchargeExclusionByReduction: SurchargeExclusionByReduction },
 ): SurchargeNarrative | undefined {
   const rules = parsedRates.houseCountExclusionRules;
   if (!rules) return undefined;
@@ -349,5 +351,15 @@ export function buildSurchargeNarrative(
   // STEP 0.5와 같은 양도 주택 식별(`sellingHouseId ?? rawHouses[0].id`)
   const sellingId = workingInput.sellingHouseId ?? set?.rawHouses[0]?.id;
   const selling = set?.rawHouses.find((h) => h.id === sellingId);
-  return buildNarrativeSteps(headline, decisionStageOf(headline), selling, workingInput.transferDate, rules, facts);
+  const stage = decisionStageOf(headline);
+  // MHS2612-MS-43 (Q-4) — 「1세대 아님」이 결론을 가를 때만 설명한다: 같은 입력을 1세대로 다시 판정(반사실)해 중과가 아니게 되면 그 배제 사유를 적는다.
+  //   반사실과 headline은 `isOneHousehold` 하나만 다르다. 반사실은 설명문에만 쓰고 headline·행·세율에는 넣지 않는다.
+  const counterfactual =
+    !workingInput.isOneHousehold && stage === "surcharged"
+      ? runMultiHouseSurchargeStep({ ...workingInput, isOneHousehold: true }, parsedRates, [], facts.surchargeExclusionByReduction, generalHouseAcquisitionDate)
+      : undefined;
+  return buildNarrativeSteps(headline, stage, selling, workingInput.transferDate, rules, {
+    carryoverCounterfactualStage: facts.carryoverCounterfactualStage,
+    oneHouseholdCounterfactual: counterfactual?.surchargeType === "none" ? counterfactual : undefined,
+  });
 }

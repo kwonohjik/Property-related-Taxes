@@ -198,11 +198,20 @@ function countStep(headline: MultiHouseSurchargeResult): Omit<NarrativeStep, "de
   };
 }
 
-function exclusionStep(headline: MultiHouseSurchargeResult, stage: DecisionStage): Omit<NarrativeStep, "decisive"> {
+function exclusionStep(
+  headline: MultiHouseSurchargeResult,
+  stage: DecisionStage,
+  oneHouseholdCounterfactual: MultiHouseSurchargeResult | undefined,
+): Omit<NarrativeStep, "decisive"> {
   const sentences = headline.exclusionReasons.map((r) => `${r.detail}.`);
   const excluded = stage === "excluded" || stage === "only_one_remaining";
   if (excluded) sentences.push("이 사유로 다주택 중과가 배제됩니다.");
   else if (headline.exclusionReasons.length === 0) sentences.push("검토한 중과 배제 사유 중 해당하는 것이 없습니다.");
+  // MHS2612-MS-43 (Q-4) — 1세대로 판정하면 중과가 아니게 되는 입력: 그 판정이 낸 배제 사유(엔진 detail — 그 양도일·세대의 실제 호)를 적는다. 결론은 중과 그대로다.
+  //   배제 사유가 0건인데 중과가 아니게 된 경우(주택 수가 줄어든 경우 등)는 닿는 시료를 찾지 못해(P-12-V12) 문장을 두지 않는다.
+  if (oneHouseholdCounterfactual) {
+    for (const r of oneHouseholdCounterfactual.exclusionReasons) sentences.push(`1세대가 아니라고 선택해 적용하지 않은 중과 배제: ${r.detail}.`);
+  }
   if (headline.warnings.length > 0) sentences.push("판정에 쓰지 못한 사실은 「확인 필요」에 적었습니다.");
   return {
     id: "exclusion",
@@ -311,14 +320,15 @@ export function buildNarrativeSteps(
   selling: HouseInfo | undefined,
   transferDate: Date,
   rules: HouseCountExclusionRules,
-  facts: SurchargeNarrativeFacts = {},
+  /** MHS2612-MS-43 — `oneHouseholdCounterfactual`은 필수 키(값은 undefined 가능): 빠뜨리면 컴파일 오류. 이 파일은 엔진을 다시 돌리지 않고 결과만 읽는다. */
+  facts: SurchargeNarrativeFacts & { oneHouseholdCounterfactual: MultiHouseSurchargeResult | undefined },
 ): SurchargeNarrative {
   const checks: string[] = [];
   const drafts: Array<Omit<NarrativeStep, "decisive">> = [regulatedStep(headline, selling, transferDate, checks)];
   if (selling) drafts.push(criteriaStep(selling, rules, checks));
   drafts.push(countStep(headline));
   if (REACHED_EXCLUSION.has(stage)) {
-    drafts.push(exclusionStep(headline, stage));
+    drafts.push(exclusionStep(headline, stage, facts.oneHouseholdCounterfactual));
     const s = stage === "only_one_remaining" || stage === "excluded" ? null : suspensionStep(headline, transferDate);
     if (s) drafts.push(s);
   }

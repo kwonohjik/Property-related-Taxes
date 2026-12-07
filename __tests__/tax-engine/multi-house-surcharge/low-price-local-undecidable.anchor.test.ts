@@ -37,7 +37,7 @@ function judge(houses: object[]) {
   const i = input(houses);
   const hce = resolveHceGeneralHouseAcquisitionDate(i);
   const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, hce)!;
-  return { headline, narrative: buildSurchargeNarrative(i, rates, headline, hce)! };
+  return { headline, narrative: buildSurchargeNarrative(i, rates, headline, hce, { surchargeExclusionByReduction: { excluded: false } as never })! };
 }
 const SELLING_WARNING = /양도 주택의 양도 당시 기준시가가 입력되지 않아 지방 저가주택/;
 const ROW_WARNING = /다른 보유 주택 1채의 양도 당시 기준시가가 입력되지 않아/;

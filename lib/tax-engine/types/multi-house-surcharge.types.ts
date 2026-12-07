@@ -744,7 +744,25 @@ export interface MultiHouseSurchargeInput {
   sellingHouseId: string;
   /** 양도일 */
   transferDate: Date;
-  /** 1세대 여부 */
+  /**
+   * 1세대 여부 — MHS2612-MS-80.
+   *
+   * 단건 중과 엔진(`determineMultiHouseSurcharge`)은 이 값을 읽지 않는다. 1세대 게이트는 호출부가 만든 선판정 슬롯에 반영돼 들어온다.
+   * 아래는 확인한 위치이고 전부라고 단정하지 않는다.
+   * - `one-house/merge-deeming.ts` `resolveDeemedOneHouseBy155` (§155 의제 · 구 5·6호 합가)
+   * - `transfer-tax-89-2-exclusion.ts` `resolveArticle89Clause2` (1세대가 아니면 `not_applicable` → §156의2·§156의3 권리 의제가 서지 않는다 — §167의11①13호 · §167의4③7호 · 구 §167의11①1호)
+   * - `transfer-tax-surcharge-house-set.ts` (§155⑳)
+   * - `transfer-tax-house-exclusion-step.ts` (상속 · 문화유산 · 조특법)
+   * - `data/surcharge-old-clauses-era.ts` `qualifiesOldClause8TemporaryTwoHouse` (구 8호)
+   *
+   * 구 §167의11①6·7호(주택 1 + 권리 1 합가, 2023.2.28. 전 — `resolveOldMergeRightClause`)에는 1세대 게이트가 없다. 1세대가 아니어도 이 호의 배제가 선다.
+   *
+   * 이 값을 읽는 곳은 두 군데다.
+   * - 겸용 경로: `MixedUseAssetInput.multiHouse` 운반체를 거친다.
+   * - 판정 메뉴 `multi-house-surcharge-narrative.ts`: 간이 판정의 S1 민감도 게이트와, 설명문의 1세대 반사실 판정(1세대가 아니고 중과일 때만 1세대로 다시 판정 — MS-43).
+   *
+   * 필드를 지우려면 겸용 운반체와 키 가드(`mixed-use-asset-input.ts`)를 함께 고쳐야 한다.
+   */
   isOneHousehold: boolean;
   /**
    * §155 1세대1주택 **의제 성립** 여부 — 영 §167의10①15호(·§167의3①13호) ① 요소.

@@ -27,7 +27,7 @@ const C = {
   GANGNAM: "1168010100", SEOCHO: "1165010100", SUSEONG: "2726010100", HAEUNDAE: "2635010100", BUNDANG: "4113510100",
   GWANGMYEONG: "4121010100", GUMI: "4719010100",
 };
-type Row = { id?: string; regionCode: string; officialPrice: string; acquisitionDate?: string; region?: string; mergeOrigin?: string };
+type Row = { id?: string; regionCode: string; officialPrice: string; acquisitionDate?: string; region?: string; mergeOrigin?: string; acquisitionOrigin?: string };
 
 function form(
   selling: { regionCode: string; price: string; acquisitionDate?: string; assetKind?: string },
@@ -658,5 +658,46 @@ describe("MH-P2 0061 — 합가 × ⑳ 상대 쪽 카드만 (MHS2612-MS-03)", ()
     expect(d.headline!.result.effectiveHouseCount).toBe(3);
     expect(d.rateImpact!.addonRate === null).toBe(sim.withSurcharge.surchargeRate === null);
     expect(sim.withSurcharge.surchargeRate).toBeNull();
+  });
+});
+
+// MHS2612-MS-43 (Q-4) — 「1세대 아님」: 결론(중과)은 그대로이고, 1세대로 판정하면 배제되는 입력이면 그 배제 사유를 설명문에 적는다. S1 민감도는 1세대일 때만.
+describe("MH-Q4 1세대 아님 (MS-43)", () => {
+  const PREFIX = "1세대가 아니라고 선택해 적용하지 않은 중과 배제:";
+  const sell = { regionCode: C.GANGNAM, price: "900000000" };
+  const exclusionSentences = (d: MultiHouseSurchargeJudgmentResponse) =>
+    (d.headline!.narrative.steps.find((st) => st.id === "exclusion") as { sentences: string[] }).sentences;
+  const rowIds = (d: MultiHouseSurchargeJudgmentResponse, id: string) => d.rows!.houses.find((r) => r.houseId === id)!.sensitivity.map((x) => x.id);
+  const two = [{ id: "h1", regionCode: C.SEOCHO, officialPrice: "800000000", acquisitionDate: "2025-12-01", acquisitionOrigin: "general" }];
+  const three = [
+    { id: "h1", regionCode: C.SEOCHO, officialPrice: "800000000", acquisitionDate: "2016-01-01", acquisitionOrigin: "general" },
+    { id: "h2", regionCode: C.SEOCHO, officialPrice: "800000000", acquisitionDate: "2017-01-01", acquisitionOrigin: "general" },
+  ];
+
+  it("[Q4-R1·R2] 일시적 2주택 — ON은 배제 · OFF는 중과 그대로 + 설명 한 문장 + S1 없음 · S3 있음", async () => {
+    const on = await judge(form(sell, two, { transferDate: "2026-11-02", isOneHousehold: true }));
+    const off = await judge(form(sell, two, { transferDate: "2026-11-02", isOneHousehold: false }));
+    expect(on.headline!.result.surchargeType).toBe("none");
+    expect(off.headline!.result.surchargeType).toBe("multi_house_2");
+    expect(off.headline!.decisionStage).toBe("surcharged");
+    expect(exclusionSentences(on).some((t) => t.startsWith(PREFIX))).toBe(false);
+    const q4 = exclusionSentences(off).filter((t) => t.startsWith(PREFIX));
+    expect(q4).toEqual([`${PREFIX} ${on.headline!.result.exclusionReasons[0].detail}.`]);
+    expect(q4[0]).toContain("§167의10①15호");
+    expect(rowIds(on, "h1")).toContain("S1");
+    expect(rowIds(off, "h1")).not.toContain("S1");
+    expect(rowIds(off, "h1")).toContain("S3");
+  });
+
+  it("[Q4-R3] 3주택 — 반사실도 중과라 설명 문장 없음 · OFF는 S1 없음 · S3 있음", async () => {
+    const on = await judge(form(sell, three, { transferDate: "2026-11-02", isOneHousehold: true }));
+    const off = await judge(form(sell, three, { transferDate: "2026-11-02", isOneHousehold: false }));
+    expect(off.headline!.result.surchargeType).toBe("multi_house_3plus");
+    expect(exclusionSentences(off).some((t) => t.startsWith(PREFIX))).toBe(false);
+    for (const id of ["h1", "h2"]) {
+      expect(rowIds(on, id)).toContain("S1");
+      expect(rowIds(off, id)).not.toContain("S1");
+      expect(rowIds(off, id)).toContain("S3");
+    }
   });
 });

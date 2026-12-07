@@ -125,6 +125,33 @@ describe("MH-P5 민감도 — 간이 결과가 중과일 때만", () => {
     expect(row.regionCodeMissing).toBe(true);
     expect(row.result.isRegulatedAtTransfer).toBe(true);
   });
+  // MHS2612-MS-43 (Q-4) — S1(§155 의제로 배제될 수 있음)은 1세대일 때만. 「1세대 아님」은 그 특례가 닫힌 채로 선택한 결론이다. S2는 단언하지 않는다(P-12-V9).
+  const sens = (houses: object[], over: Partial<TransferTaxInput>, rowId: string) => {
+    const i = input(houses, over);
+    return judgeSurchargeRows(i, rates, headlineOf(i)).find((r) => r.houseId === rowId)!.sensitivity.map((s) => s.id);
+  };
+  it("[SN-4] 1세대 ON은 S1·S3 / OFF는 S1 없음 · S3 있음 (같은 2주택 입력)", () => {
+    const two = [house("selling", GANGNAM), house("h2", SEOCHO)];
+    expect(sens(two, { isOneHousehold: true }, "h2")).toEqual(expect.arrayContaining(["S1", "S3"]));
+    const off = sens(two, { isOneHousehold: false }, "h2");
+    expect(off).not.toContain("S1");
+    expect(off).toContain("S3");
+  });
+  it("[SN-5] OFF 3주택 — 두 행 모두 S1 없음 · S3 있음", () => {
+    const three = [house("selling", GANGNAM), house("h2", SEOCHO), house("h3", GANGNAM)];
+    for (const id of ["h2", "h3"]) {
+      expect(sens(three, { isOneHousehold: true }, id)).toContain("S1");
+      const off = sens(three, { isOneHousehold: false }, id);
+      expect(off).not.toContain("S1");
+      expect(off).toContain("S3");
+    }
+  });
+  it("[SN-6] 2023.2.28. 전 양도 2주택 — ON·OFF 모두 S1 없음(그 시기엔 반사실 15호가 없다)", () => {
+    const two = [house("selling", GANGNAM), house("h2", SEOCHO)];
+    const d = { transferDate: new Date("2021-06-01") };
+    expect(sens(two, { ...d, isOneHousehold: true }, "h2")).not.toContain("S1");
+    expect(sens(two, { ...d, isOneHousehold: false }, "h2")).not.toContain("S1");
+  });
 });
 
 /**
