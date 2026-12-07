@@ -12,6 +12,7 @@
  */
 import { format } from "./utc-date";
 import { TRANSFER_RENTAL_HOUSING } from "./legal-codes/transfer";
+import { shortTermRateNote, type SurchargeRateFacts } from "./multi-house-surcharge-rate-facts";
 import { marriageSubtractionStatusSentences } from "./multi-house-surcharge-marriage-subtraction";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
@@ -22,6 +23,7 @@ import {
   MULTI_HOUSE,
   SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW,
   SURCHARGE_TRANSITION,
+  TRANSFER,
   surchargeTransitionClause,
   transitionItemCitation,
 } from "./legal-codes";
@@ -287,28 +289,54 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
   return { id: "suspension", title: "한시 유예·취득 시기 특례", verdict, sentences, houseNotes: [], basis };
 }
 
-function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date): Omit<NarrativeStep, "decisive"> {
+function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date, rateFacts: SurchargeRateFacts | undefined): Omit<NarrativeStep, "decisive"> {
   const type = headline.surchargeType;
   // 위기 취득 특례는 `surchargeApplicable`을 끄지만 중과 유형은 남긴다 — 「중과 없음」보다 먼저 가린다.
-  if (type === "none" || headline.isSurchargeSuspended || (!headline.surchargeApplicable && !headline.rateSurchargeStatutoryExcluded)) {
+  const noSurcharge = type === "none" || headline.isSurchargeSuspended || (!headline.surchargeApplicable && !headline.rateSurchargeStatutoryExcluded);
+  const label = type === "multi_house_3plus" ? "3주택 이상" : "2주택";
+  // MHS2612-MS-28 — 미등기는 엔진 T-1이 중과·단기 비교 전에 70%로 끝낸다. verdict는 기존 첫 분기와 같은 술어(noSurcharge)로 가른다 — 12의2로 배제된 주택을 「중과 대상」이라 하지 않는다.
+  if (rateFacts?.isUnregistered) {
+    const unregistered = `미등기양도자산이라 양도소득 과세표준의 70%(${TRANSFER.UNREGISTERED_SURCHARGE})로 계산`;
+    return noSurcharge
+      ? {
+          id: "conclusion",
+          title: "결론",
+          verdict: "중과 없음 — 미등기 70%",
+          sentences: [headline.isSurchargeSuspended ? "한시 유예로 다주택 중과를 적용하지 않습니다." : "다주택 중과를 적용하지 않습니다.", `${unregistered}합니다.`],
+          houseNotes: [],
+          basis: [TRANSFER.UNREGISTERED_SURCHARGE],
+        }
+      : {
+          id: "conclusion",
+          title: "결론",
+          verdict: `${label} 중과 대상 — 미등기 70% 단일세율`,
+          sentences: [`${unregistered}하고 다주택 가산세율(${MULTI_HOUSE.SURCHARGE_RATE})과 비교하지 않습니다.`],
+          houseNotes: [],
+          basis: [TRANSFER.UNREGISTERED_SURCHARGE],
+        };
+  }
+  // MHS2612-MS-28 — 단기 보유 비교 한 문장(카드 단기 줄과 같은 문자열). 판정 결론(verdict)은 바꾸지 않는다.
+  const shortTermNote = rateFacts ? shortTermRateNote(rateFacts) : null;
+  const shortTermSentence = shortTermNote === null ? [] : [shortTermNote];
+  const noteBasis = shortTermNote === null ? [] : [rateFacts?.isRateSurchargeApplied ? MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE : TRANSFER.HIGHER_TAX_RULE];
+  if (noSurcharge) {
     return {
       id: "conclusion",
       title: "결론",
       verdict: "중과 없음",
-      sentences: [headline.isSurchargeSuspended ? "한시 유예로 다주택 중과를 적용하지 않습니다." : "다주택 중과를 적용하지 않습니다."],
+      sentences: [headline.isSurchargeSuspended ? "한시 유예로 다주택 중과를 적용하지 않습니다." : "다주택 중과를 적용하지 않습니다.", ...shortTermSentence],
       houseNotes: [],
-      basis: [],
+      basis: noteBasis,
     };
   }
-  const label = type === "multi_house_3plus" ? "3주택 이상" : "2주택";
   if (headline.rateSurchargeStatutoryExcluded) {
     return {
       id: "conclusion",
       title: "결론",
       verdict: `${label} 중과 ${RATE_SURCHARGE_EXCLUDED_SUFFIX}`, // MHS2612-MS-30
-      sentences: [`${label} 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다.`],
+      sentences: [`${label} 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다.`, ...shortTermSentence],
       houseNotes: [],
-      basis: [MULTI_HOUSE.SURCHARGE_RATE],
+      basis: [MULTI_HOUSE.SURCHARGE_RATE, ...noteBasis],
     };
   }
   const addon = resolveSurchargeAddonRate(transferDate, type);
@@ -317,9 +345,9 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
     id: "conclusion",
     title: "결론",
     verdict: `${label} 중과${addonText}`,
-    sentences: [`${label} 중과${addonText}를 적용합니다.`],
+    sentences: [`${label} 중과${addonText}를 적용합니다.`, ...shortTermSentence],
     houseNotes: [],
-    basis: [MULTI_HOUSE.SURCHARGE_RATE],
+    basis: [MULTI_HOUSE.SURCHARGE_RATE, ...noteBasis],
   };
 }
 
@@ -330,6 +358,8 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
 export interface SurchargeNarrativeFacts {
   /** MHS2612-MS-02 — 이월과세가 적용되면(증여자 취득일 기산) 갈리는 결정 단계. 있으면 그 단계 문장 끝에 확인 필요 참조 한 문장을 붙인다. */
   carryoverCounterfactualStage?: DecisionStage;
+  /** MHS2612-MS-28 — 세율 영향 사실 묶음(미등기·단기 보유 비교). 카드(`rateImpact`)와 같은 묶음이다. 없으면 새 문장을 내지 않는다. */
+  rateFacts?: SurchargeRateFacts;
 }
 
 const CARRYOVER_COUNTERFACTUAL_SENTENCE = "이월과세가 적용되면 달라질 수 있습니다 — 보유기간을 증여자 취득일부터 센 결론은 「확인 필요」에 적었습니다.";
@@ -356,7 +386,7 @@ export function buildNarrativeSteps(
   if (facts.carryoverCounterfactualStage !== undefined && facts.carryoverCounterfactualStage !== stage) {
     drafts.find((d) => d.id === (facts.carryoverCounterfactualStage === "suspended" ? "suspension" : "exclusion"))?.sentences.push(CARRYOVER_COUNTERFACTUAL_SENTENCE);
   }
-  drafts.push(conclusionStep(headline, transferDate));
+  drafts.push(conclusionStep(headline, transferDate, facts.rateFacts));
   // 코드 없음 경고는 ①이 풀어 쓴 확인 필요로 대신한다(같은 사실 — 내부 필드명이 화면에 나가지 않게).
   checks.push(...headline.warnings.filter((w) => !(w === REGION_CODE_MISSING_WARNING && !selling?.regionCode)));
   const decisive = DECISIVE_STEP[stage];

@@ -256,6 +256,16 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** 판정 메뉴 세율 영향 카드·설명문·⑤ 고지의 §104⑦ 후단(단기 보유 비교) 인용(`MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE`) · KoreanLaw 현행 MST 280405 실독(2026-12-06) · MHS2612-MS-28. */
+    id: "MULTI_HOUSE.SURCHARGE_SHORT_TERM_COMPARE",
+    citation: "소득세법 §104 ⑦",
+    keywords: [
+      "해당 주택 보유기간이 2년 미만인 경우에는",
+      "100분의 30)을 더한 세율을 적용하여 계산한 양도소득 산출세액과 제1항제2호 또는 제3호의 세율을 적용하여 계산한 양도소득 산출세액 중 큰 세액",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     /** 결과 카드 산출세액 근거 — §104① 1·2·3호(`TRANSFER.TAX_RATE_BASIC_CLAUSE`·`TAX_RATE_SHORT_1Y_TO_2Y`·`TAX_RATE_SHORT_UNDER_1Y` · R-c01-03) · KoreanLaw 현행 MST 280405 실측(2026-11-21). */
     id: "TRANSFER.TAX_RATE_CLAUSES_1_2_3",
     citation: "소득세법 §104 ①",

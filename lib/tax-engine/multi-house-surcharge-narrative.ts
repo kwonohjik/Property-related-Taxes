@@ -522,6 +522,7 @@ export function buildSurchargeNarrative(
       : undefined;
   return buildNarrativeSteps(headline, stage, selling, workingInput.transferDate, rules, {
     carryoverCounterfactualStage: facts.carryoverCounterfactualStage, // MHS2612-MS-02
+    rateFacts: facts.rateFacts, // MHS2612-MS-28
     oneHouseholdCounterfactual: counterfactual?.surchargeType === "none" ? counterfactual : undefined,
   });
 }

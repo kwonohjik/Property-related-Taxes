@@ -6,25 +6,39 @@
  */
 import type { SurchargeRateImpact } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload";
 import { SURCHARGE_TYPE_LABEL } from "./surcharge-labels";
+import { LTHD_EXCLUSION_LABEL } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes/surcharge-transition";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
 
 function rateLine(r: SurchargeRateImpact): string {
+  // MHS2612-MS-28 — 미등기는 엔진 T-1이 중과·한시 유예·단기 비교 전에 70% 단일세율로 끝낸다. 이 줄이 가장 먼저다.
+  if (r.isUnregistered) return `미등기양도 — 양도소득 과세표준의 70%(${TRANSFER.UNREGISTERED_SURCHARGE}) · 다주택 가산세율과 비교하지 않습니다`;
   if (r.isRateSurchargeApplied && r.addonRate !== null) return `기본세율 + ${(r.addonRate * 100).toFixed(0)}%p`;
   if (r.rateSurchargeStatutoryExcluded) return "기본세율 — 2009.3.16.~2012.12.31. 취득 주택이라 세율을 더하지 않습니다";
   if (r.suspension) return "기본세율 — 한시 유예";
   return "기본세율";
 }
 
-function suspensionLine(s: NonNullable<SurchargeRateImpact["suspension"]>): string {
-  if (s.basis === "a") return "가목 — 2022.5.10.~2026.5.9. 양도 · 보유 2년 이상";
+/**
+ * MHS2612-MS-39 D-10 · MHS2612-MS-28 — 목(가·나·다) 신설일(`SURCHARGE_TRANSITION.ITEMS_FROM`) 전 양도에는 목이 없으니 목 표기를 뺀다(`transitionItemCitation`과 같은 규칙).
+ * 양도일을 모르면 종전대로 목을 붙인다.
+ */
+function suspensionLine(s: NonNullable<SurchargeRateImpact["suspension"]>, transferDate: string | undefined): string {
+  const itemsEra = !transferDate || transferDate >= SURCHARGE_TRANSITION.ITEMS_FROM;
+  if (s.basis === "a") return `${itemsEra ? "가목 — " : ""}2022.5.10.~2026.5.9. 양도 · 보유 2년 이상`;
   const mok = s.basis === "na" ? "나목" : "다목";
-  return `${mok} — ${s.deadline ? `${s.deadline}까지 양도` : "양도 기한 확인 필요"}`;
+  const tail = s.deadline ? `${s.deadline}까지 양도` : "양도 기한 확인 필요";
+  return itemsEra ? `${mok} — ${tail}` : tail;
 }
 
 export function SurchargeRateImpactCard({
   rateImpact,
   incentiveHouseDeclared = false,
+  transferDate,
 }: {
   rateImpact: SurchargeRateImpact;
+  /** 중과 판정 기준일(양도일, YYYY-MM-DD — 응답 `transferDate`) — 한시 유예 근거 줄의 목 표기를 양도일 연혁에 맞춘다 */
+  transferDate?: string;
   /** 양도 예정 주택이 5호(조특법 감면주택)·3호(감면 임대주택) 선언으로 중과에서 빠졌다 — 특례세율·감면은 이 판정 밖이다(리뷰 US-70) */
   incentiveHouseDeclared?: boolean;
 }) {
@@ -36,8 +50,18 @@ export function SurchargeRateImpactCard({
       <dd data-testid="surcharge-rate-line">{rateLine(rateImpact)}</dd>
       <dt className="text-muted-foreground">장기보유특별공제</dt>
       <dd data-testid="surcharge-rate-lthd">
-        {rateImpact.lthdExcluded ? "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)" : "일반 요건대로 적용합니다"}
+        {rateImpact.isUnregistered
+          ? LTHD_EXCLUSION_LABEL.unregistered
+          : rateImpact.lthdExcluded
+            ? "적용하지 않습니다(소득세법 §95② — 중과 대상 주택)"
+            : "일반 요건대로 적용합니다"}
       </dd>
+      {rateImpact.shortTermNote && (
+        <>
+          <dt className="text-muted-foreground">단기 보유 비교</dt>
+          <dd data-testid="surcharge-rate-short-term">{rateImpact.shortTermNote}</dd>
+        </>
+      )}
       {incentiveHouseDeclared && (
         <>
           <dt className="text-muted-foreground">조특법 특례</dt>
@@ -49,7 +73,7 @@ export function SurchargeRateImpactCard({
       {rateImpact.suspension && (
         <>
           <dt className="text-muted-foreground">한시 유예 근거</dt>
-          <dd data-testid="surcharge-rate-suspension">{suspensionLine(rateImpact.suspension)}</dd>
+          <dd data-testid="surcharge-rate-suspension">{suspensionLine(rateImpact.suspension, transferDate)}</dd>
         </>
       )}
     </dl>

@@ -82,6 +82,9 @@ describe("US-70 — 판정 메뉴 세율 영향 카드: 5호·3호 선언이면 
     lthdExcluded: false,
     suspension: null,
     rateSurchargeStatutoryExcluded: false,
+    isUnregistered: false, // MHS2612-MS-28
+    shortTerm: null,
+    shortTermNote: null,
   };
   it("R-1: 🔴 선언 → 안내 표시", () => {
     render(<SurchargeRateImpactCard rateImpact={impact} incentiveHouseDeclared />);

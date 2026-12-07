@@ -151,10 +151,18 @@ describe("RV-6·7 — 상세 · 세율 영향", () => {
     expect(screen.getByTestId("surcharge-rate-line").textContent).toBe("기본세율 + 30%p");
     expect(screen.getByTestId("surcharge-rate-lthd").textContent).toMatch(/적용하지 않습니다/);
   });
-  it("[RV-7 짝] 한시 유예(2024 양도) — 이론상 유형 + 유예 근거 가목 · 장특 일반", async () => {
+  it("[RV-7 짝] 한시 유예(2026-04-01 양도 — 목 신설 2026-02-27 뒤) — 이론상 유형 + 유예 근거 가목 · 장특 일반", async () => {
+    await show(form("2026-04-01", [row("h1", {}), row("h2", {})]));
+    expect(screen.getByTestId("surcharge-conclusion-label").textContent).toBe("3주택 이상 중과 — 한시 유예");
+    expect(screen.getByTestId("surcharge-rate-suspension").textContent).toMatch(/^가목 — /);
+    expect(screen.getByTestId("surcharge-rate-lthd").textContent).toMatch(/일반 요건대로/);
+  });
+  it("[RV-7 목 신설 전 짝] 한시 유예(2024 양도 — 목 신설 전) — 목 표기 없이 양도 기간만 (MHS2612-MS-28 · D-10, ⑤ 단계 `transitionItemCitation`과 같은 규칙)", async () => {
     await show(form("2024-06-01", [row("h1", {}), row("h2", {})]));
     expect(screen.getByTestId("surcharge-conclusion-label").textContent).toBe("3주택 이상 중과 — 한시 유예");
-    expect(screen.getByTestId("surcharge-rate-suspension").textContent).toMatch(/가목/);
+    const line = screen.getByTestId("surcharge-rate-suspension").textContent!;
+    expect(line).toBe("2022.5.10.~2026.5.9. 양도 · 보유 2년 이상");
+    expect(line).not.toMatch(/가목|나목|다목/);
     expect(screen.getByTestId("surcharge-rate-lthd").textContent).toMatch(/일반 요건대로/);
   });
 });

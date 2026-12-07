@@ -140,6 +140,7 @@ export function MultiHouseSurchargeResultView({
         <ToneCard tone="amber" sectionNum={next()} title="세율 영향">
           <SurchargeRateImpactCard
             rateImpact={rateImpact}
+            transferDate={result.transferDate}
             incentiveHouseDeclared={
               headline?.result.exclusionReasons.some((r) => r.type === "tax_special_exemption" || r.type === "tax_incentive_rental") ?? false
             }
