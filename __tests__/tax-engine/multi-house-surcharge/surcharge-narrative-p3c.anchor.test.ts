@@ -113,7 +113,8 @@ describe("MH-P7 단계 배열 — 판정이 끝난 단계에서 멈춘다", () =
     const { n } = narrate(input([house("selling", GANGNAM), house("h2", SEOCHO)], { transferDate: new Date("2024-03-01") }));
     expect(n.stage).toBe("suspended");
     expect(decisiveOf(n)).toEqual(["suspension"]);
-    expect(step(n, "suspension").basis).toEqual([`${SURCHARGE_TRANSITION_CLAUSE.TWO_HOUSE} 가목`]);
+    // MHS2612-MS-39 D-10 — 2024-03-01 양도는 목 신설(2026-02-27) 전이라 호만 적는다.
+    expect(step(n, "suspension").basis).toEqual([SURCHARGE_TRANSITION_CLAUSE.TWO_HOUSE]);
     expect(step(n, "conclusion").verdict).toBe("중과 없음");
   });
 

@@ -22,6 +22,8 @@ import {
   MULTI_HOUSE,
   SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW,
   SURCHARGE_TRANSITION,
+  surchargeTransitionClause,
+  transitionItemCitation,
 } from "./legal-codes";
 import type { DecisionStage } from "./multi-house-surcharge-narrative";
 import type { HouseCountExclusionRules, HouseInfo, MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
@@ -255,13 +257,17 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
       basis.push(clause ? `${clause} ${b === "na" ? "나목" : "다목"}` : SURCHARGE_TRANSITION.BASIS);
     } else {
       sentences.push(`보유기간 2년 이상인 주택을 ${SURCHARGE_TRANSITION.DEADLINE}까지 양도해 한시 유예됩니다.`);
-      basis.push(clause ? `${clause} 가목` : SURCHARGE_TRANSITION.BASIS_A);
+      basis.push(clause ? transitionItemCitation(clause, "가목", ymd(transferDate)) : SURCHARGE_TRANSITION.BASIS_A);
     }
     sentences.push("중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다.");
     verdict = "한시 유예";
   } else if (ymd(transferDate) >= SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW.start) {
     sentences.push("다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.");
-    basis.push(SURCHARGE_TRANSITION.BASIS_A, SURCHARGE_TRANSITION.BASIS);
+    // MHS2612-MS-39 — 성립 경로와 같은 호 선택(세대의 주택·권리 수). 이 분기는 중과 대상(effectiveHouseCount ≥ 2)이다.
+    const clause = surchargeTransitionClause(headline.effectiveHouseCount, headline.countedRightCount ?? 0);
+    basis.push(
+      ...(ymd(transferDate) >= SURCHARGE_TRANSITION.ITEMS_FROM ? [`${clause} 가목`, `${clause} 나·다목`] : [clause]),
+    );
     verdict = "해당 없음";
   } else {
     verdict = "해당 없음";

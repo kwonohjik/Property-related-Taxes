@@ -22,6 +22,8 @@ export const SURCHARGE_TRANSITION = {
   BASIS: "소득세법 시행령 §167의3①12의2 나·다목 · §167의10①12의2 나·다목",
   /** 가목 — 보유기간 2년 이상 주택을 2026.5.9.까지 양도(MST 290841 실독 2026-10-22) */
   BASIS_A: "소득세법 시행령 §167의3①12의2 가목 · §167의10①12의2 가목",
+  /** 가·나·다목 신설일 — 대통령령 제36129호 부칙 제1조 본문(공포한 날 시행). 그 전 양도분 본문에는 목이 없다(MHS2612-MS-39 D-10). */
+  ITEMS_FROM: "2026-02-27",
 } as const;
 
 /**
@@ -42,6 +44,14 @@ export function surchargeTransitionClause(effectiveHouseCount: number, countedRi
   const c = SURCHARGE_TRANSITION_CLAUSE;
   if (countedRightCount > 0) return effectiveHouseCount >= 3 ? c.HOUSE_RIGHT_THREE_PLUS : c.HOUSE_RIGHT_ONE_EACH;
   return effectiveHouseCount >= 3 ? c.THREE_PLUS : c.TWO_HOUSE;
+}
+
+/**
+ * MHS2612-MS-39 — 근거 호에 목을 붙인다. 목 신설(ITEMS_FROM) 전 양도면 호만 적는다(D-10).
+ * 양도일을 모르면(빈 문자열·undefined) 종전대로 목을 붙인다.
+ */
+export function transitionItemCitation(clause: string, item: "가목" | "나목" | "다목" | "나·다목", transferYmd: string | undefined): string {
+  return !transferYmd || transferYmd >= SURCHARGE_TRANSITION.ITEMS_FROM ? `${clause} ${item}` : clause;
 }
 
 /**
