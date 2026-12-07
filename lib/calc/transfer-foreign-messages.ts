@@ -6,6 +6,7 @@
  */
 
 import { TRANSFER_FOREIGN_RE as RE } from "../tax-engine/legal-codes/transfer-foreign-realestate";
+import { STOCK_FOREIGN as SF } from "../tax-engine/legal-codes/stock";
 
 /**
  * `callTransferTaxAPI`(국내 전용) 가드 — 국외 폼은 `callForeignRealEstateAPI`로만 계산한다.
@@ -52,7 +53,9 @@ export const FOREIGN_UNSUPPORTED_ITEMS = [
   },
   {
     key: "installment",
-    text: `장기할부조건 양도 — ${RE.DECREE_178_5_2_INSTALLMENT}에 따른 양도일·취득일 기준 환산은 지원하지 않습니다. 입력한 항목별 날짜와 환율 그대로 계산합니다.`,
+    // 화면은 양도가액을 양도일 한 칸의 환율로 환산한다 — 장기할부조건이면 그 자체가 영 §178의5②(양도일 1회)다(법 §118의8이 §98 준용 → 영 §162①3호).
+    // 지원하지 않는 쪽은 장기할부가 아닌 분할 수령(받은 날마다 환율 — 영 §178의5①)이다. 장기할부 요건(소칙 §78③) 판정은 하지 않는다.
+    text: `대금을 나눠 받은 양도 — 장기할부조건(${SF.DECREE_162_1_3_LONG_TERM_INSTALLMENT}·${SF.RULE_78_3_LONG_TERM_INSTALLMENT})이면 ${RE.DECREE_178_5_2_INSTALLMENT}에 따라 소유권이전등기 접수일·인도일·사용수익일 중 빠른 날을 양도일로 넣으면 그 날 기준환율 한 번으로 맞게 계산됩니다(할부로 취득했다면 취득일도 같습니다). 장기할부조건이 아니면 받은 날마다 그 날 환율로 환산해야 하지만(${RE.DECREE_178_5_FX_BASE_RATE}) 이 계산기는 양도일에 한 번에 받은 것으로 계산합니다. 장기할부조건 해당 여부는 판정하지 않습니다.`,
   },
   {
     key: "market",
