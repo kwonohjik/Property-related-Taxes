@@ -139,8 +139,8 @@ export function buildHousesPayload(
   sellingExclusion: TransferFormData["sellingHouseExclusion"] | undefined,
   /**
    * 양도일 — ① 그날 이후(같은 날 포함) 취득한 명부 행은 양도일 현재 보유 주택이 아니라 싣지 않는다
-   * (`isOwnedAtTransfer` — D2). ② 공고 전 매매계약(11호) 범위 판정. 판정 메뉴는 `sellingExclusion`을
-   * 넘기지 않으므로 ②는 그쪽에서 실리지 않는다. 필수: 빠뜨린 호출부를 컴파일러가 찾는다.
+   * (`isOwnedAtTransfer` — D2). ② 공고 전 매매계약(11호) 범위 판정. 1세대1주택 판정 메뉴는
+   * `sellingExclusion`을 넘기지 않으므로 ②는 그쪽에서 실리지 않는다(다주택 중과 판정 메뉴는 넘긴다 — MHS2612-MS-61). 필수: 빠뜨린 호출부를 컴파일러가 찾는다.
    */
   transferDate: string | undefined,
   /**

@@ -9,7 +9,7 @@
  *
  * 중과 축은 계산기 ⑧과 **같은 leaf**(`transfer-tax-validate-surcharge-axis.ts`)를 부르고, 게이트는 ⑤ 위젯과 같은 술어다:
  * - 명부 행: `houseRowSurchargeAxisIssue` — 1주택 검증이 그 행에 이미 오류를 냈으면 더하지 않는다(계산기와 같은 「행별 첫 오류 1건」).
- *   가액기준 행의 기준시가(`houseRowIsValueCriteria`) — 비우면 엔진이 0을 3억 이하로 읽는다.
+ *   가액기준 행의 기준시가(`houseRowIsValueCriteria`) — 비우면 ④가 0을 싣고 엔진은 0을 미입력으로 본다(MHS2612-MS-61).
  * - 양도 주택: M1 양도 당시 기준시가(`sellingTransferStdPriceRequired`) · 자체 배제 특례 · 공고 전 매매계약
  * - 한시 유예 나·다목: `collectGracePeriodIssues` — 판정 폼엔 주택 수 스칼라가 없어 파생 폼으로(④ 전송과 같은 게이트)
  */
@@ -23,8 +23,13 @@ import {
   collectSellingHouseSurchargeIssues,
   houseRowSurchargeAxisIssue,
 } from "./transfer-tax-validate-surcharge-axis";
-import { houseRowIsValueCriteria, sellingTransferStdPriceRequired } from "./surcharge-price-criteria";
-import { withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { houseRowIsValueCriteria } from "./surcharge-price-criteria";
+import { sellingTransferStdPriceRequired } from "./surcharge-price-criteria";
+import { surchargeJudgmentDateInScope } from "./surcharge-price-criteria";
+import { housesOwnedAtTransfer } from "./household-house-count";
+import { judgmentSaleIsHousing } from "@/lib/stores/one-house-judgment-form.types";
+import { withDerivedHouseCount } from "@/lib/stores/one-house-judgment-form.types";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 
 type Errors = OneHouseJudgmentValidationError[];
 
@@ -47,10 +52,12 @@ function surchargeRosterIssues(form: OneHouseJudgmentFormData, oneHouse: Errors)
   const rowsWithError = new Set(
     oneHouse.filter((e) => e.severity === "error" && e.field.startsWith("houses.")).map((e) => e.field.split(".")[1]),
   );
+  // MHS2612-MS-59 — ④·⑫가 싣지 않는 행(양도일 당일·이후 취득, §154⑨ 「먼저 양도」)은 중과 ⑧도 묻지 않는다. 라벨은 원래 순번을 유지한다.
+  const owned = new Set(housesOwnedAtTransfer(form.houses, form.transferDate, form.assets?.[0]?.assetKind));
   form.houses?.forEach((h, i) => {
-    if (!h.acquisitionDate || rowsWithError.has(String(i))) return;
+    if (!h.acquisitionDate || rowsWithError.has(String(i)) || !owned.has(h)) return;
     const label = `보유 주택 ${i + 1}`;
-    if (houseRowIsValueCriteria(h) && parseAmount(h.officialPrice) <= 0) {
+    if (surchargeJudgmentDateInScope(form) && houseRowIsValueCriteria(h) && parseAmount(h.officialPrice) <= 0) {
       out.push(
         err(
           `houses.${i}.officialPrice`,
@@ -63,8 +70,11 @@ function surchargeRosterIssues(form: OneHouseJudgmentFormData, oneHouse: Errors)
     const issue = houseRowSurchargeAxisIssue(h, label, form.transferDate, undefined);
     if (issue) out.push(err(`houses.${i}`, issue));
   });
-  for (const issue of collectSellingHouseSurchargeIssues(form)) out.push(err(issue.field ?? "sellingHouseExclusion", issue.message));
-  for (const issue of collectGracePeriodIssues(withDerivedHouseCount(form))) out.push(err(issue.field ?? "gracePeriod", issue.message));
+  // MHS2612-MS-58 — 조합원입주권 양도에는 양도 주택 전용 칸이 닫힌다(⑤ `Step2`의 `judgmentSaleIsHousing` 게이트·④와 같은 술어).
+  if (judgmentSaleIsHousing(form)) {
+    for (const issue of collectSellingHouseSurchargeIssues(form)) out.push(err(issue.field ?? "sellingHouseExclusion", issue.message));
+    for (const issue of collectGracePeriodIssues(withDerivedHouseCount(form))) out.push(err(issue.field ?? "gracePeriod", issue.message));
+  }
   return out;
 }
 

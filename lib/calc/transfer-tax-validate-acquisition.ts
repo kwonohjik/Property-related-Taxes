@@ -20,6 +20,8 @@ import { validateCarryoverEventTail } from "./transfer-tax-validate-carryover-as
 import { isCarryoverSuccessorRight } from "./transfer-successor-right";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { successorAptResidenceOverflow } from "./redev-field-scope";
+import { redevCompletionAfterTransferInScope } from "./redev-field-scope";
+import { REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 import { successorAptResidenceOverflowMessage } from "./redev-field-scope";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { giftEstimatedModeError } from "./transfer-tax-validate-gift-163-9";
@@ -324,6 +326,9 @@ function validateAssetAcquisitionBranches(
   // redevSubject="" 미입력 시에도 redev 검증 진입 (3중 패턴 — API/validate 동기화):
   // buildRedevelopmentPayload와 동일 fallback (right_to_move_in → "right", 그 외 → "apt")
   if (asset.assetKind === "redevelopment_apt" || asset.assetKind === "right_to_move_in") {
+    // MHS2612-MS-20 (P-03-h) — 준공일 > 양도일: 준공 전 양도는 조합원입주권 양도다(⑫ 같은 술어·같은 문구 · 승계 분기의 조기 반환보다 앞).
+    if (redevCompletionAfterTransferInScope(asset, formTransferDate))
+      return fieldError("redevCompletionDate", `${label}: ${REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE}`);
     const redevError = validateRedevelopmentAsset(asset, label, isOneHousehold, typeToggleSection, isFractionalSplitAxis === true);
     if (redevError) return redevError;
     // 재개발 × 이월과세(비부담부증여) — 이 분기는 `validateCarryoverAsset`를 타지 않으므로 증여 사건 칸(가업상속·날짜·관계·평가액 / 음수·채무·세대)을

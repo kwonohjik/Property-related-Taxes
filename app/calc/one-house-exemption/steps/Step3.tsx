@@ -65,6 +65,8 @@ import { RegulatedAreaField } from "@/components/calc/transfer/RegulatedAreaFiel
 import { HousingStdPriceLookupField } from "@/components/calc/inputs/HousingStdPriceLookupField";
 import type { JudgmentMenu } from "@/lib/calc/judgment-menu-flags";
 import { sellingTransferStdPriceRequired } from "@/lib/calc/surcharge-price-criteria";
+import { sellingHouseIsValueCriteria } from "@/lib/calc/surcharge-price-criteria";
+import { surchargeJudgmentDateInScope } from "@/lib/calc/surcharge-price-criteria";
 
 type Props = {
   form: OneHouseJudgmentFormData;
@@ -257,6 +259,9 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
                 jibun: primary.addressJibun ?? "",
                 building: primary.buildingName ?? "",
                 detail: primary.addressDetail ?? "",
+                // MHS2612-MS-08 — 고른 동·호를 저장해 M1 공시가격 조회가 그 세대로 나간다(계산기 `AssetSectionBasic`과 같다).
+                dong: primary.addressDong || undefined,
+                ho: primary.addressHo || undefined,
                 lng: "",
                 lat: "",
               } satisfies AddressValue
@@ -267,6 +272,8 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
                 addressJibun: v.jibun,
                 buildingName: v.building,
                 addressDetail: v.detail,
+                addressDong: v.dong ?? "",
+                addressHo: v.ho ?? "",
               };
               if (v.pnu && v.pnu.length >= 10) {
                 patch.regionCode = v.pnu.slice(0, 10);
@@ -418,7 +425,10 @@ export function Step3({ form, onChange, menu = "one_house" }: Props) {
             label="양도 당시 기준시가 (공시가격)"
             required={sellingTransferStdPriceRequired(form)}
             hint={
-              sellingTransferStdPriceRequired(form)
+              // MHS2612-MS-60 — 2018-04-01 전 양도는 이 메뉴가 중과를 판정하지 않는다(날짜 범위 밖이면 가액기준 문구를 쓰지 않는다).
+              !surchargeJudgmentDateInScope(form)
+                ? "2018년 4월 1일 전 양도는 이 메뉴가 다주택 중과를 판정하지 않습니다"
+                : sellingHouseIsValueCriteria(form)
                 ? "가액기준 지역 주택입니다 — 양도 당시 기준시가 3억원 이하면 주택 수에 넣지 않습니다(소득세법 시행령 §167의3①1호)"
                 : "지역기준 지역은 주택 수와 무관합니다 — 2주택이면 1억원 이하 소형주택 배제(§167의10①9호) 판정에 씁니다"
             }

@@ -33,7 +33,8 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
   //   (보유 권리 목록 ④ `buildPresaleRightsPayload`와 같은 규칙 — route는 산입으로 판정한다).
   const sellingRightValue =
     primary.assetKind === "right_to_move_in" ? parseAmount(form.surchargeSellingRightValue) || undefined : undefined;
-  const houses = buildHousesPayload(primary, form.houses, form.presaleRights.length, form.sellingHouseExclusion, form.transferDate, {
+  // MHS2612-MS-58 — 조합원입주권 양도에는 양도 주택 전용 배제·한시 유예를 싣지 않는다(⑧·⑤와 같은 `judgmentSaleIsHousing` 게이트).
+  const houses = buildHousesPayload(primary, form.houses, form.presaleRights.length, judgmentSaleIsHousing(form) ? form.sellingHouseExclusion : undefined, form.transferDate, {
     includeSellingWithoutRoster: true,
     // D-66 — 1주택 본문과 같은 게이트(입주권 양도면 행의 §155⑧ echo를 싣지 않는다)
     omitOneHouseFactRows: !judgmentSaleIsHousing(form),
@@ -44,10 +45,22 @@ export function buildMultiHouseSurchargeApiBody(form: OneHouseJudgmentFormData):
     property: {
       ...base,
       ...(houses ? { houses, sellingHouseId: "selling" } : {}),
-      ...(gracePeriodInScope(withDerivedHouseCount(form)) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),
+      ...(judgmentSaleIsHousing(form) && gracePeriodInScope(withDerivedHouseCount(form)) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),
     },
     ...(sellingRightValue ? { sellingRightValue } : {}),
   };
+}
+
+/**
+ * MHS2612-MS-56 — route가 `propertySchema`를 `property` 아래에 중첩해 400 fieldErrors 키에 `property.`가 붙는다.
+ * 선두 `property.`만 떼어 1주택 판정과 같은 한국어 라벨(`translateField`)로 보인다. `sellingRightValue`·`simulation.*`은 그대로 둔다.
+ */
+export function stripPropertyPrefix(fieldErrors: Record<string, string[]>): Record<string, string[]> {
+  const out: Record<string, string[]> = {};
+  for (const [key, msgs] of Object.entries(fieldErrors)) {
+    out[key.startsWith("property.") ? key.slice("property.".length) : key] = msgs;
+  }
+  return out;
 }
 
 /**
@@ -71,7 +84,7 @@ export async function callMultiHouseSurchargeJudgmentAPI(
     const error = (json as { error?: { message?: string; fieldErrors?: Record<string, string[]> } } | null)?.error;
     const message = error?.message ?? `HTTP ${res.status}`;
     if (error?.fieldErrors && Object.keys(error.fieldErrors).length > 0) {
-      throw new Error(formatFieldErrors(error.fieldErrors, message));
+      throw new Error(formatFieldErrors(stripPropertyPrefix(error.fieldErrors), message));
     }
     throw new Error(message);
   }

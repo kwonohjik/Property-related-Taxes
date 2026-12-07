@@ -13,13 +13,14 @@
  *  · 세대원 건물 출자 통산을 적용했다 — 정면 해석례 없는 유추(#12) — 통산을 빼면 결론이 바뀔 때만
  */
 import { format } from "./utc-date";
+import { calculateHoldingPeriod } from "./tax-utils";
+import { resolveRateBasis } from "./transfer-rate-holding-basis";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { describeOneHouseResidenceRequirement } from "./transfer-tax-exemption-holding";
-import {
-  householdBuildingCarryover,
-  isLandContributedOriginalApt,
-  translateRedevAptForHousingJudgment,
-} from "./one-house/redev-apt-judgment-input";
+import { householdBuildingCarryover } from "./one-house/redev-apt-judgment-input";
+import { isLandContributedOriginalApt } from "./one-house/redev-apt-judgment-input";
+import { redevRateBasisAcquisitionDate } from "./one-house/redev-apt-judgment-input";
+import { translateRedevAptForHousingJudgment } from "./one-house/redev-apt-judgment-input";
 import type { OneHouseSpecialRulesData } from "./schemas/rate-table.schema";
 import type { TransferTaxInput } from "./types/transfer.types";
 
@@ -109,4 +110,29 @@ export function redevLandAptResidenceNotices(
     }
   }
   return notices;
+}
+
+/**
+ * MHS2612-MS-20 (P-03-h · 사용자 결정 2026-12-07) — 토지만 출자한 원조합원의 신축주택 양도 + 청산금 **수령** 동시신고 확인 필요 고지.
+ *
+ * 동시신고는 한 건으로 계산해 단기세율(§104②) 보유기간을 준공일부터 센다(O-38, `redevRateBasisAcquisitionDate`) — 그 세율이 청산금 몫(종전 토지의 일부 양도)에도 같이 걸린다.
+ * 청산금 몫은 단독신고(`receiveOnlyMode`)에서 토지 취득일부터 센다. 세율·세액은 바꾸지 않고(현행 유지) 몫별 분리 여부만 알린다.
+ *
+ * 이 함수는 입력 쪽 술어만 본다 — 단기세율(104-1-2·104-1-3)이 실제로 세율을 정한 결과인지는 호출부(`transfer-tax-redevelopment-branch.ts`)가 결과 `rateClause`로 걸러 싣는다.
+ * 준공일 기산이 실제로 쓰이는 갈래·창에서만 낸다 — 발화 술어는 엔진 가드(`redevBasisUsed` · `transfer-tax-rate-calc.ts`)와 같은 사실이다:
+ * 토지 출자(승계·주택 출자 제외) ∧ 수령액 > 0 ∧ 동시신고 ∧ 준공일 있음 ∧ 이월과세·상속 기산 아님 ∧ 준공일부터 2년 미만(단기세율이 걸릴 수 있는 구간).
+ */
+export function redevSettlementSimultaneousHoldingNotice(input: TransferTaxInput): string | undefined {
+  const redev = input.redevelopment;
+  if (!redev || !isLandContributedOriginalApt(input)) return undefined;
+  if (redev.settlementDirection !== "receive" || redev.receiveOnlyMode === true || !(redev.settlementAmount > 0)) return undefined;
+  const basis = redevRateBasisAcquisitionDate(input);
+  if (!basis || input.carryoverHoldingStartDate !== undefined || resolveRateBasis(input).rule !== "own") return undefined;
+  const holding = calculateHoldingPeriod(basis, input.transferDate);
+  if (holding.years * 12 + holding.months >= 24) return undefined;
+  return (
+    "청산금 수령분(종전 토지 양도)은 단기세율 보유기간을 토지 취득일부터 따로 봐야 할 수 있습니다 — " +
+    "이 계산은 신축주택과 청산금 수령분을 한 건으로 보아 단기세율 보유기간을 준공일(사용승인일)부터 세었습니다. " +
+    "청산금 몫은 단독신고로 나눠 계산하세요 — 확인 필요."
+  );
 }

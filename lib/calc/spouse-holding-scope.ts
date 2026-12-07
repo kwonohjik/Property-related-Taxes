@@ -12,7 +12,7 @@
  * - 그 밖의 행(양도자 쪽 등) — 선택 응답(예/아니오, 빈칸 = 아니오). 「예」면 차감하되 해석례를 확인하지 못해 확인 필요를 고지한다.
  * - 분양권·입주권 행 — 합가 전 보유자 칸이 없어 필수로 막지 않는다. 예/아니오/모름, 기본(미응답) = 모름(차감 없음).
  *
- * 1주택 판정 메뉴는 묻지 않는다(`hideSpouseOwned:true`) — 중과 축 전용 사실이다. 다주택 중과 판정 메뉴는 `hideSpouseOwned:false`라 묻는다(`judgment-menu-flags.ts`).
+ * 1세대1주택 판정 메뉴는 묻지 않는다(`hideSpouseOwned:true`) — 중과 축 전용 사실이다. (MHS2612-MS-61) 다주택 중과 판정 메뉴는 `hideSpouseOwned:false`라 묻는다(`judgment-menu-flags.ts`).
  */
 import { isSurchargeSuppressedForPrimary } from "./surcharge-holding-start";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";

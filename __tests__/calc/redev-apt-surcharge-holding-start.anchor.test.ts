@@ -482,3 +482,165 @@ describe("MS-20 보완 셀 — 1년 9개월·1세대 아님·양도일 대조·�
     expect(rate).toBe(0.7);
   });
 });
+
+// ─────────────────────────────────────────────────────────────────────────────
+// P-03-h — MS-20 후속(사용자 결정 2026-12-07): (1) 청산금 수령 동시신고 확인 필요 고지(세액 불변) · (2) 준공일 > 양도일 ⑧·⑫ 차단 (MHS2612-MS-20)
+// 🔴 Pre-Do — 수정 전 값을 먼저 쟀다(셀 주석 「수정 전」).
+// ─────────────────────────────────────────────────────────────────────────────
+import { validateAssetAcquisition } from "@/lib/calc/transfer-tax-validate-acquisition";
+import { REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
+import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
+
+const SETTLEMENT_NOTICE = "청산금 수령분(종전 토지 양도)은 단기세율 보유기간을 토지 취득일부터 따로 봐야 할 수 있습니다";
+const settlementNotices = (w: string[]) => w.filter((x) => x.includes(SETTLEMENT_NOTICE));
+
+/** 동시신고 시료 — 토지 출자 · 준공 2024-06-01 · 양도 2025-03-04 · 비조정 · 명부 없음 · 청산금 수령 */
+function runSettlement(p: { kind?: "land" | "succ" | "house"; amount?: number; receiveOnly?: boolean; direction?: "receive" | "pay"; over?: Record<string, unknown>; redevOver?: Record<string, unknown>; mkOpts?: Record<string, unknown>; keepMk?: boolean }) {
+  const base = mk(p.kind ?? "land", { acq: "2013-03-01", completion: "2024-06-01", transfer: "2025-03-04", hh: false, roster: false, ...(p.mkOpts ?? {}) } as Parameters<typeof mk>[1]);
+  const redev = {
+    ...base.redevelopment!,
+    settlementDirection: p.direction ?? "receive",
+    settlementAmount: p.amount ?? 100_000_000,
+    ...(p.receiveOnly ? { receiveOnlyMode: true, settlementSaleDate: D("2025-03-04") } : {}),
+    ...(p.redevOver ?? {}),
+  };
+  const input = { ...base, ...(p.keepMk ? {} : { isRegulatedArea: false, wasRegulatedAtAcquisition: false, householdHousingCount: 1 }), redevelopment: redev, ...(p.over ?? {}) } as typeof base;
+  const r = calculateTransferTax(input, rates);
+  return { r, clause: r.rateClause, rate: r.appliedRate, total: r.totalTax, notices: settlementNotices(r.warnings ?? []) };
+}
+
+describe("P-03-h (1) 청산금 수령 동시신고 확인 필요 고지 (MHS2612-MS-20)", () => {
+  // 🔴 Pre-Do 실측(수정 전 HEAD): 이 시료 appliedRate 0.7 · notices 0건 · totalTax = TOTAL_BEFORE (엔진 세액은 수정 후에도 같아야 한다)
+  const TOTAL_BEFORE = 700_315_000;
+  it("[H1 Pre-Do 세액 불변] 토지 출자 동시신고 — 세율 0.7(O-38 준공일 기산) · 수정 전 실측 총세액과 같다", () => {
+    const g = runSettlement({});
+    expect(g.rate).toBe(0.7);
+    expect(g.total).toBe(TOTAL_BEFORE);
+  });
+  it("[H2] 토지 출자 동시신고(수령액 > 0) · 준공 후 9개월 — 고지 1줄(수정 전 0줄) · 세율은 H1과 같다(현행 유지)", () => {
+    const g = runSettlement({});
+    expect(g.notices).toHaveLength(1);
+    expect(g.notices[0]).toContain("단독신고로 나눠 계산하세요");
+    expect(g.notices[0]).toContain("확인 필요");
+    expect(g.rate).toBe(0.7);
+  });
+  it("[H3] 준공일부터 2년 이상 지난 양도 — 단기세율이 걸리지 않으므로 고지 없음(양도 2026-12-01 · 30개월)", () => {
+    expect(runSettlement({ over: { transferDate: D("2026-12-01") } }).notices).toHaveLength(0);
+  });
+  it("[H3b MHS2612-MS-20 보완] 중과가 이긴 결과(양도 2025-12-01 · 명부 3주택 · 104-7-3) — 「세었습니다」 고지 없음(R20-L5n 원칙)", () => {
+    const g = runSettlement({ keepMk: true, mkOpts: { transfer: "2025-12-01", roster: true } });
+    expect(g.clause).toBe("104-7-3");
+    expect(g.notices).toHaveLength(0);
+  });
+  it("[H3c MHS2612-MS-20 보완] 2021.6.1. 전 양도(준공 2019-06-01 · 양도 2020-12-01 · 토지 2010-03-01 · 104-1-1) — 단기세율이 없으므로 고지 없음", () => {
+    const g = runSettlement({ mkOpts: { acq: "2010-03-01", completion: "2019-06-01", transfer: "2020-12-01" } });
+    expect(g.clause).toBe("104-1-1");
+    expect(g.notices).toHaveLength(0);
+  });
+  it("[H4] 단독신고(receiveOnlyMode) — 고지 없음(준공일 기산에서 이미 빠짐)", () => {
+    expect(runSettlement({ receiveOnly: true }).notices).toHaveLength(0);
+  });
+  it("[H5] 청산금 납부(pay) 동시 아님 — 고지 없음", () => {
+    expect(runSettlement({ direction: "pay" }).notices).toHaveLength(0);
+  });
+  it("[H6] 수령액 0원 — 고지 없음", () => {
+    expect(runSettlement({ amount: 0 }).notices).toHaveLength(0);
+  });
+  it("[H7] 승계조합원 — 종전 토지 양도가 아니므로 고지 없음", () => {
+    expect(runSettlement({ kind: "succ" }).notices).toHaveLength(0);
+  });
+  it("[H8] 주택 출자 원조합원 — 고지 없음(O-38 기산이 적용되지 않는 갈래)", () => {
+    expect(runSettlement({ kind: "house" }).notices).toHaveLength(0);
+  });
+  it("[H9] 토지 출자 · 상속(O-51 현행) — 준공일 기산이 적용되지 않으므로 고지 없음", () => {
+    const g = runSettlement({ over: { acquisitionCause: "inheritance", decedentAcquisitionDate: D("1980-01-01"), acquisitionDate: D("2000-06-01") } });
+    expect(g.notices).toHaveLength(0);
+  });
+  it("[H10] 토지 출자 · 이월과세 A(carryoverHoldingStartDate) — 고지 없음", () => {
+    const g = runSettlement({ over: { acquisitionCause: "gift", acquisitionDate: D("2000-01-01"), carryoverHoldingStartDate: D("2000-01-01") } });
+    expect(g.notices).toHaveLength(0);
+  });
+  it("[H11] 준공일 없음(직접 호출) — 준공일 기산이 없으므로 고지 없음", () => {
+    expect(runSettlement({ redevOver: { completionDate: undefined } }).notices).toHaveLength(0);
+  });
+});
+
+describe("P-03-h (2) 준공일 > 양도일 ⑧·⑫ 차단 (MHS2612-MS-20)", () => {
+  const body = (completion: string, transfer: string, redev: Record<string, unknown> = {}) => ({
+    propertyType: "redevelopment_apt", transferPrice: 1_500_000_000, transferDate: transfer, acquisitionPrice: 400_000_000, acquisitionDate: "2013-03-01",
+    expenses: 0, useEstimatedAcquisition: false, householdHousingCount: 1, residencePeriodMonths: 0, isRegulatedArea: false, wasRegulatedAtAcquisition: false,
+    isUnregistered: false, isNonBusinessLand: false, isOneHousehold: false,
+    redevelopment: { subject: "apt", approvalLawBasis: "urban_renovation_art_74", approvalDate: "2017-06-01", rightsValue: 900_000_000, settlementDirection: "pay", settlementAmount: 100_000_000, preApprovalExpenses: 0, postApprovalExpenses: 0, originalAssetType: "land", completionDate: completion, ...redev },
+  });
+  const issuesOf = (b: unknown) => { const r = propertySchema.safeParse(b); return r.success ? [] : r.error.issues; };
+  const hitMsg = (issues: { path: PropertyKey[]; message: string }[]) => issues.find((i) => i.path.join(".") === "redevelopment.completionDate" && i.message === REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE);
+
+  it("[H20 Pre-Do ⑫] 준공일 2025-06-01 > 양도일 2025-03-04 토지 출자 — 수정 전 ⑫ 이슈 없음(통과) · 수정 후 이슈", () => {
+    expect(hitMsg(issuesOf(body("2025-06-01", "2025-03-04")))).toBeDefined();
+  });
+  it("[H21 ⑫] 승계조합원도 같다", () => {
+    expect(hitMsg(issuesOf(body("2025-06-01", "2025-03-04", { isSuccessorMember: true, originalAssetType: "housing" })))).toBeDefined();
+  });
+  it("[H22 ⑫] 주택 출자 원조합원도 같다", () => {
+    expect(hitMsg(issuesOf(body("2025-06-01", "2025-03-04", { originalAssetType: "housing" })))).toBeDefined();
+  });
+  it("[H23 ⑫ 경계] 같은 날은 막지 않는다 · 하루 전도 통과", () => {
+    expect(hitMsg(issuesOf(body("2025-03-04", "2025-03-04")))).toBeUndefined();
+    expect(hitMsg(issuesOf(body("2025-03-03", "2025-03-04")))).toBeUndefined();
+  });
+  it("[H24 ⑫] 청산금 수령 단독신고는 신축주택을 양도하지 않으므로 막지 않는다", () => {
+    expect(hitMsg(issuesOf(body("2025-06-01", "2025-03-04", { receiveOnlyMode: true, settlementDirection: "receive" })))).toBeUndefined();
+  });
+  it("[H25 ⑫ 컴패니언] 함께 양도 컴패니언도 같은 leaf", () => {
+    const comp = { assetId: "c1", assetLabel: "컴패니언", assetKind: "redevelopment_apt", acquisitionDate: "2013-03-01", acquisitionCause: "purchase", fixedSalePrice: 800_000_000, fixedAcquisitionPrice: 400_000_000, useEstimatedAcquisition: false,
+      redevelopment: { ...body("2025-06-01", "2025-03-04").redevelopment, settlementAmount: 0 } };
+    const issues = issuesOf({ ...body("2024-06-01", "2025-03-04"), householdHousingCount: 2, companionAssets: [comp] });
+    expect(issues.find((i) => i.path.join(".") === "companionAssets.0.redevelopment.completionDate" && i.message === REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE)).toBeDefined();
+    expect(hitMsg(issues)).toBeUndefined();
+  });
+  it("[H26 메시지] 150자 이하 · 조합원입주권 안내", () => {
+    expect(REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE).toContain("조합원입주권 양도로 입력하세요");
+    expect(REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE.length).toBeLessThanOrEqual(150);
+  });
+
+  const asset = (completion: string, over: Partial<AssetForm> = {}): AssetForm => ({
+    ...makeDefaultAsset(1), assetKind: "redevelopment_apt", acquisitionDate: "2013-03-01", acquisitionCause: "purchase",
+    redevSubject: "apt", redevApprovalDate: "2017-06-01", redevCompletionDate: completion, redevOriginalAssetType: "land", redevIsSuccessorMember: "no",
+    redevRightsValue: "900,000,000", redevSettlementDirection: "pay", redevSettlementAmount: "100,000,000", redevActualAcquisitionPrice: "400,000,000",
+    ...over,
+  } as AssetForm);
+  it("[H30 대조] 준공일 ≤ 양도일 ⑧ 통과(기준 시료가 다른 사유로 막히지 않는다)", () => {
+    expect(validateAssetAcquisition(asset("2024-06-01"), "자산1", "2025-03-04")).toBeNull();
+  });
+  it("[H31 ⑧] 준공일 > 양도일 — 같은 문구 · 토지 출자·승계·주택 출자", () => {
+    for (const over of [{}, { redevIsSuccessorMember: "yes", acquisitionDate: "2018-03-01", redevSettlementAmount: "" }, { redevOriginalAssetType: "housing" }] as Partial<AssetForm>[]) {
+      const m = validateAssetAcquisition(asset("2025-06-01", over), "자산1", "2025-03-04");
+      expect(m, JSON.stringify(over)).toContain(REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE);
+    }
+  });
+  it("[H31b ⑧ 승계 정상 입력] 승계취득가액을 채운 승계 시료 — 준공일 ≤ 양도일은 null · 준공일 > 양도일은 같은 문구(검사 순서에 기대지 않는다)", () => {
+    const succ = { redevIsSuccessorMember: "yes", acquisitionDate: "2018-03-01", redevSettlementAmount: "", fixedAcquisitionPrice: "400,000,000" } as Partial<AssetForm>;
+    expect(validateAssetAcquisition(asset("2024-06-01", succ), "자산1", "2025-03-04")).toBeNull();
+    expect(validateAssetAcquisition(asset("2025-06-01", succ), "자산1", "2025-03-04")).toContain(REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE);
+  });
+  it("[H34 메뉴 해당 없음] 판정 메뉴 본문(중과·1주택)에는 redevelopment 키가 없다 — 준공일 > 양도일 ⑫는 메뉴 경로에 닿지 않는다", () => {
+    const c = { id: "h34", form: { transferDate: "2025-03-04", contractTotalPrice: "500000000", isOneHousehold: true, asset: { assetKind: "apartment", acquisitionDate: "2015-01-01", regionCode: "1168010100", standardPriceAtTransfer: "500000000" }, houses: [] } } as unknown as RulingCase;
+    const f = buildCaseForm(c);
+    expect(buildMultiHouseSurchargeApiBody(f).property).not.toHaveProperty("redevelopment");
+    expect(buildOneHouseExemptionApiBody(f)).not.toHaveProperty("redevelopment");
+  });
+  it("[H32 ⑧ 경계] 같은 날 통과 · 단독신고 통과 · 양도일 미입력 통과", () => {
+    expect(validateAssetAcquisition(asset("2025-03-04"), "자산1", "2025-03-04")).toBeNull();
+    expect(validateAssetAcquisition(asset("2025-06-01", { redevReceiveOnlyMode: "yes", redevSettlementDirection: "receive" } as Partial<AssetForm>) , "자산1", "2025-03-04") ?? "").not.toContain(REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE);
+    expect(validateAssetAcquisition(asset("2025-06-01"), "자산1", undefined) ?? "").not.toContain(REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE);
+  });
+  it("[H33 3중 격자] ⑧ 차단 ⇔ ⑫ 차단 — 준공일 × 양도일 격자에서 같은 판정", () => {
+    for (const [c, t] of [["2025-06-01", "2025-03-04"], ["2025-03-04", "2025-03-04"], ["2025-03-03", "2025-03-04"], ["2025-03-05", "2025-03-04"]]) {
+      const f8 = (validateAssetAcquisition(asset(c), "자산1", t) ?? "").includes(REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE);
+      const f12 = hitMsg(issuesOf(body(c, t))) !== undefined;
+      expect(f8, `${c}/${t}`).toBe(f12);
+    }
+  });
+});

@@ -111,6 +111,17 @@ export function redevCompletionRequiredMessage(isOneHousehold: boolean): string 
 }
 
 /**
+ * MHS2612-MS-20 (P-03-h · 사용자 결정 2026-12-07) — 완공APT 준공일(사용승인일)이 양도일보다 늦다. 준공 전 양도는 신축주택 양도가 아니라 조합원입주권 양도다.
+ * ⑧(`validateAssetAcquisition`)·⑫(필수 refine·컴패니언)가 같은 술어·같은 문구를 쓴다(3중 패턴). 두 날짜는 `yyyy-MM-dd` 문자열이라 사전순이 날짜순이다 — 같은 날은 막지 않는다.
+ */
+export function redevCompletionAfterTransfer(completionDate: string | undefined, transferDate: string | undefined): boolean {
+  return !!completionDate && !!transferDate && completionDate > transferDate;
+}
+
+export const REDEV_COMPLETION_AFTER_TRANSFER_MESSAGE =
+  "준공일(사용승인일)이 양도일보다 늦습니다 — 준공 전에 양도했다면 조합원입주권 양도로 입력하세요";
+
+/**
  * MHS2612-MS-20 — 재개발 완공APT의 12의2·구 12호 보유기간 기산일(Q-2 · O-39)과 위기 취득 특례 판정일(O-37).
  *
  *  · 보유 기산(영 §167의3①12의2·§167의10①12의2·구 12호 「법 제95조제4항에 따른 보유기간」) — 승계조합원·토지만 출자한 원조합원은 신축주택

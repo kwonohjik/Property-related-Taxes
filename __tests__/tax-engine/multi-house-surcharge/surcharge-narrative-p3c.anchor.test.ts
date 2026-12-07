@@ -13,6 +13,7 @@ import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer
 import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
 import { SURCHARGE_TRANSITION_CLAUSE } from "@/lib/tax-engine/legal-codes";
+import { formatSmallNewHouseDetail } from "@/lib/tax-engine/multi-house-surcharge-12ho";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { baseTransferInput } from "../_helpers/mock-rates";
 
@@ -146,6 +147,70 @@ describe("F-7 판정하지 못한 사실 — warnings 전건", () => {
       input([house("selling", GANGNAM), house("h2", SEOCHO), house("h3", ASAN, { region: "non_capital", officialPrice: 200_000_000 })]),
     );
     expect(step(n, "count").houseNotes.map((h) => h.houseId)).toEqual(["h3"]);
+    // MHS2612-MS-53 — 가액기준 저가 문구도 같은 시료에서 고정
+    expect(step(n, "count").houseNotes.map((h) => h.text)).toContain("가액기준 지역 · 양도 당시 기준시가 200,000,000 (300,000,000 이하)");
     expect(allText(n)).not.toMatch(/\b(selling|h2|h3)\b/);
+  });
+});
+
+// MHS2612-MS-53 — count detail 문구: 내부 열거값(VALUE)·닫히지 않은 괄호·「?㎡」 제거
+describe("MHS2612-MS-53 count detail 문구", () => {
+  const GWACHEON = "4129010100";
+  const POSEUNG = "4122025621"; // 평택 포승읍 — 수도권 읍·면(가액기준)
+  const countNotes = (n: ReturnType<typeof narrate>["n"]) => step(n, "count").houseNotes.map((h) => h.text);
+  const smallNew = (id: string, over: Record<string, unknown> = {}) =>
+    house(id, SEOCHO, {
+      acquisitionDate: new Date("2024-03-01"), completionDate: new Date("2024-03-01"), isApartment: false,
+      exclusiveArea: 59, acquisitionPrice: 500_000_000, ...over,
+    });
+  const balanced = (t: string) => (t.match(/\(/g) ?? []).length === (t.match(/\)/g) ?? []).length;
+  const allTexts = (n: ReturnType<typeof narrate>["n"]) =>
+    n.steps.flatMap((s) => [...s.sentences, ...s.houseNotes.map((h) => h.text)]).concat(n.checks);
+
+  it("[ND-1] 가액기준 저가주택 → 「가액기준 지역 · 양도 당시 기준시가 …」 · VALUE 노출 없음", () => {
+    const { n } = narrate(
+      input([house("selling", GWACHEON), house("h2", POSEUNG, { region: "non_capital", officialPrice: 200_000_000 }), house("h3", GANGNAM)], {
+        transferDate: new Date("2021-06-01"),
+      }),
+    );
+    expect(countNotes(n)).toContain("가액기준 지역 · 양도 당시 기준시가 200,000,000 (300,000,000 이하)");
+    expect(countNotes(n).join("\n")).not.toMatch(/VALUE|지방\(/);
+  });
+
+  it("[ND-2] 소형 신축 특례 → 괄호가 닫힌다 · 전용·취득가", () => {
+    const { n } = narrate(input([house("selling", GANGNAM), smallNew("h2")], { transferDate: new Date("2025-06-01") }));
+    expect(countNotes(n)).toContain("소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000)");
+  });
+
+  it("[ND-3] 면적 없음 → houseNotes에 「?㎡」·「undefined」가 없다 (특례 성립은 단언하지 않는다 — P-11-d)", () => {
+    const { n } = narrate(input([house("selling", GANGNAM), smallNew("h2", { exclusiveArea: undefined })], { transferDate: new Date("2025-06-01") }));
+    expect(countNotes(n).join("\n")).not.toMatch(/\?㎡|undefined/);
+  });
+
+  it("[ND-6] 양도 주택이 소형 신축 → exclusion backstop의 exclusionReasons detail에 전용·취득가", () => {
+    const { n, headline } = narrate(input([smallNew("selling"), house("h2", GANGNAM), house("h3", GANGNAM)], { transferDate: new Date("2025-06-01") }));
+    const detail = "소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000)";
+    expect(headline.exclusionReasons.map((e) => e.detail)).toEqual([detail]);
+    expect(step(n, "exclusion").sentences[0]).toBe(`${detail}.`);
+  });
+
+  it("[ND-4 가드] 모든 단계 문장·houseNotes·checks의 괄호 짝 · 내부 표지 없음", () => {
+    const samples = [
+      narrate(input([house("selling", GWACHEON), house("h2", POSEUNG, { region: "non_capital", officialPrice: 200_000_000 }), house("h3", GANGNAM)], { transferDate: new Date("2021-06-01") })),
+      narrate(input([house("selling", GANGNAM), smallNew("h2")], { transferDate: new Date("2025-06-01") })),
+      narrate(input([house("selling", GANGNAM), smallNew("h2", { exclusiveArea: undefined })], { transferDate: new Date("2025-06-01") })),
+      narrate(input([smallNew("selling"), house("h2", GANGNAM), house("h3", GANGNAM)], { transferDate: new Date("2025-06-01") })),
+      narrate(input([house("selling", GANGNAM), house("h2", SEOCHO), house("h3", ASAN, { region: "non_capital", officialPrice: 200_000_000 })])),
+    ];
+    for (const { n, headline } of samples) {
+      for (const t of [...allTexts(n), ...headline.excludedHouses.map((e) => e.detail), ...headline.exclusionReasons.map((e) => e.detail)]) {
+        expect(balanced(t), t).toBe(true);
+        expect(t).not.toMatch(/VALUE|REGION|\?㎡|undefined/);
+      }
+    }
+  });
+
+  it("[ND-5] formatSmallNewHouseDetail 직접 호출", () => {
+    expect(formatSmallNewHouseDetail(smallNew("h2") as never)).toBe("소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000)");
   });
 });

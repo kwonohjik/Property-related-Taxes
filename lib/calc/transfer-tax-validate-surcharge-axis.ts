@@ -27,7 +27,9 @@ import type { HouseEntry, TransferFormData } from "@/lib/stores/calc-wizard-stor
 import type { ValidationIssue } from "./transfer-tax-validate";
 import { twoHouseExclusionStatusIssue } from "./two-house-exclusion-status";
 import { houseRentalTypeIssue } from "./house-row-required-issues";
+import { rentalRegistrationChainIssue } from "./house-row-required-issues";
 import { houseUnavoidableIssue } from "./house-row-required-issues";
+import { acquisitionOfficialPriceMissing } from "./house-row-required-issues";
 import { houseSpecialUseIssue } from "./house-row-required-issues";
 import { dayCareUsageStatusIssue } from "./daycare-usage-status";
 import { houseUnavoidableOutsideCapitalIssue } from "./house-row-required-issues";
@@ -50,14 +52,9 @@ export function houseRowSurchargeAxisIssue(
   if (h.isInherited && !h.inheritedDate)
     return `${label}: 상속주택이면 상속개시일을 입력하세요. (상속 5년 중과배제 판정 기준)`;
   // 장기임대 등록 경로: 등록사업자 선택 시 등록일 2종·임대기간 필수
-  if (h.isLongTermRental && h.isRegisteredRental) {
-    if (!h.rentalRegistrationDate) return `${label}: 임대사업자 등록 신청일을 입력하세요.`;
-    // V-3 — 2018.3.31. 등록 기한·임대기간 기산은 등록일(서면-2021-법규재산-3280). 신청일로 간주하지 않는다.
-    if (!h.rentalRegisteredDate) return `${label}: 임대사업자 등록일(등록증의 등록일)을 입력하세요.`;
-    if (h.rentalRegisteredDate < h.rentalRegistrationDate)
-      return `${label}: 임대사업자 등록일은 등록 신청일(${h.rentalRegistrationDate}) 이후여야 합니다.`;
-    if (!h.businessRegistrationDate) return `${label}: 사업자 등록일을 입력하세요.`;
-    if (!h.rentalStartDate) return `${label}: 임대개시일을 입력하세요.`;
+  if (h.isLongTermRental) {
+    const registrationIssue = rentalRegistrationChainIssue(h);
+    if (registrationIssue) return `${label}: ${registrationIssue}`;
   }
   if (h.isLongTermRental) {
     const periodIssue = rentalPeriodDatesIssue(h);
@@ -110,9 +107,21 @@ export function collectSellingHouseSurchargeIssues(form: TransferFormData): Surc
   // ⑧ 양도 주택 §167의3①3호 — 2호 선언이 켜져 있으면 그 칸의 임대기간을 함께 쓴다(⑤·④와 같은 유효 사실).
   if (taxIncentiveRentalPeriodMissing(effectiveSellingTaxIncentiveRental(se)))
     out.push({ field: "sellingHouseExclusion.taxIncentiveRentalYears", message: "양도 주택 조특법 감면 임대주택: 임대개시일을 입력하세요." });
-  // ⑧ 양도 주택 2호 — 날짜 역전·상속 개월 미입력(명부 행과 같은 leaf)
-  const sellPeriodIssue = se?.longTermRental?.isLongTermRental ? rentalPeriodDatesIssue(se.longTermRental) : null;
-  if (sellPeriodIssue) out.push({ message: `양도 주택 장기임대: ${sellPeriodIssue}` });
+  // ⑧ 양도 주택 2호 — 명부 행과 같은 leaf를 같은 순서로(등록 경로 사슬 → 날짜 역전·상속 개월 → 유형별 필수 칸) 첫 오류 1건.
+  //    MHS2612-MS-07: 종전에는 날짜 역전만 봐서 임대개시(취득) 당시 공시가격·등록일을 비워도 통과했고, 엔진이 양도 당시 기준시가·신청일로
+  //    대신 읽어 결론이 뒤집혔다. ⑫ `refineRentalRows`가 거울이다. field는 달지 않는다 — 이 위젯에는 앵커가 없다(종전 `sellPeriodIssue`와 같다).
+  //    나·라목 취득 당시 공시가격은 부득이 3호 칸과 하나라(④ `acquisitionOfficialPrice`) 두 칸의 유효값으로 본다.
+  const sellLtr = se?.longTermRental;
+  if (sellLtr?.isLongTermRental) {
+    const sellLtrIssue =
+      rentalRegistrationChainIssue(sellLtr) ??
+      rentalPeriodDatesIssue(sellLtr) ??
+      houseRentalTypeIssue({
+        ...sellLtr,
+        acquisitionOfficialPrice: sellLtr.acquisitionOfficialPrice || (se?.isUnavoidableReason ? se.acquisitionOfficialPrice : undefined),
+      })?.message;
+    if (sellLtrIssue) out.push({ message: `양도 주택 장기임대: ${sellLtrIssue}` });
+  }
   const tirPeriodIssue = se?.taxIncentiveRental?.isTaxIncentiveRental && !sellingTaxIncentiveSharesRentalFacts(se)
     ? rentalPeriodDatesIssue({ rentalStartDate: se.taxIncentiveRental.rentalStartDate, rentalEndDate: se.taxIncentiveRental.rentalEndDate })
     : null;
@@ -134,7 +143,7 @@ export function collectSellingHouseSurchargeIssues(form: TransferFormData): Surc
   if (se?.isUnavoidableReason) {
     if (!se.unavoidableResidenceYears || parseFloat(se.unavoidableResidenceYears) <= 0)
       out.push({ field: "sellingHouseExclusion.unavoidableResidenceYears", message: "양도 주택 부득이한 사유: 거주기간(년)을 입력하세요." });
-    if (!se.acquisitionOfficialPrice)
+    if (acquisitionOfficialPriceMissing(se.acquisitionOfficialPrice))
       out.push({ field: "sellingHouseExclusion.acquisitionOfficialPrice", message: "양도 주택 부득이한 사유: 취득 당시 기준시가를 입력하세요." });
   }
   const sellStatusIssue = se ? twoHouseExclusionStatusIssue(se) : null;

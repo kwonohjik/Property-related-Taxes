@@ -217,8 +217,9 @@ export function Step2({ form, onChange, menu = "one_house" }: Props) {
         onChange={onChange}
         // 열고 닫는 칸은 메뉴별 표 한 곳(`judgmentMenuFlags`)에 있다 — 1주택 메뉴는 중과 축 입력을 닫는다.
         //   「배우자 단독 보유」(중과 축)는 1주택 판정에 쓰이지 않는다 — 같은 사실을 합가 전 보유 쪽이 묻는다.
-        hideGracePeriod={flags.hideGracePeriod}
-        hideSellingHouseExclusion={flags.hideSellingHouseExclusion}
+        // MHS2612-MS-58 — 조합원입주권 양도에는 양도 주택 전용 배제·한시 유예가 닫힌다(입주권 여부는 메뉴가 아니라 폼 사실이다).
+        hideGracePeriod={flags.hideGracePeriod || !judgmentSaleIsHousing(form)}
+        hideSellingHouseExclusion={flags.hideSellingHouseExclusion || !judgmentSaleIsHousing(form)}
         hideSpouseOwned={flags.hideSpouseOwned}
         hideSurchargeInputs={flags.hideSurchargeInputs}
         taxIncentiveRentalEnabled={flags.taxIncentiveRentalEnabled}

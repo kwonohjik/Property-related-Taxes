@@ -13,13 +13,14 @@ import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { unavoidableOutsideCapitalStatusIssue } from "./two-house-exclusion-status";
 import { dayCareUsageStatusIssue } from "./daycare-usage-status";
 import { housesOwnedAtTransfer, isOwnedAtTransfer } from "./household-house-count";
+import { parseAmount } from "./number-parse";
 
 export interface HouseRowIssue {
   field: string;
   message: string;
 }
 
-type RentalFields = Pick<
+type RentalFields = Partial<Pick<
   HouseEntry,
   | "isLongTermRental"
   | "rentalType"
@@ -30,7 +31,28 @@ type RentalFields = Pick<
   | "firstSaleContractDate"
   | "rentalCancellationDate"
   | "saMokBaseArticle"
+>>;
+
+type RentalRegistrationFields = Partial<
+  Pick<HouseEntry, "isRegisteredRental" | "rentalRegistrationDate" | "rentalRegisteredDate" | "businessRegistrationDate" | "rentalStartDate">
 >;
+
+/**
+ * MHS2612-MS-07 — 장기임대 정식 등록 경로(등록사업자) 필수 칸 첫 오류 **문구**(라벨 없음) 또는 null.
+ * 명부 행(`houseRowSurchargeAxisIssue`)과 양도 주택 2호 선언(`collectSellingHouseSurchargeIssues`)이 같이 부른다 — 호출부가 라벨을 붙인다.
+ * V-3 — 2018.3.31. 등록 기한·임대기간 기산은 등록일(서면-2021-법규재산-3280)이라 신청일로 간주하지 않는다.
+ * 정식 등록 토글이 꺼져 있으면 묻지 않는다(미완비 경고만 — 엔진은 침묵 미적용).
+ */
+export function rentalRegistrationChainIssue(d: RentalRegistrationFields): string | null {
+  if (!d.isRegisteredRental) return null;
+  if (!d.rentalRegistrationDate) return "임대사업자 등록 신청일을 입력하세요.";
+  if (!d.rentalRegisteredDate) return "임대사업자 등록일(등록증의 등록일)을 입력하세요.";
+  if (d.rentalRegisteredDate < d.rentalRegistrationDate)
+    return `임대사업자 등록일은 등록 신청일(${d.rentalRegistrationDate}) 이후여야 합니다.`;
+  if (!d.businessRegistrationDate) return "사업자 등록일을 입력하세요.";
+  if (!d.rentalStartDate) return "임대개시일을 입력하세요.";
+  return null;
+}
 
 /** 장기임대 9유형(§167의3①2호 가~자목) 유형별 필수 입력 — 미입력이면 엔진이 현재 공시가격·규모 미확인으로 오판정한다(H-3). */
 export function houseRentalTypeIssue(h: RentalFields): HouseRowIssue | null {
@@ -69,6 +91,14 @@ export function houseRentalTypeIssue(h: RentalFields): HouseRowIssue | null {
   return null;
 }
 
+/**
+ * MHS2612-MS-57 — 부득이 사유(§167의10①3호) 취득 당시 기준시가가 미입력·0원인가.
+ * ⑫ `refineHouseExclusionInputs`의 `positive()`(> 0)와 같은 판정 — 문자열 「0」을 `!v`로 통과시키지 않는다. ⑧ 두 곳(명부 행·양도 주택)이 함께 쓴다.
+ */
+export function acquisitionOfficialPriceMissing(v: string | undefined): boolean {
+  return parseAmount(v ?? "") <= 0;
+}
+
 /** §167의10①3호 부득이한 사유 주택 — 거주기간(년)·취득 당시 기준시가 필수(엔진 ≥1년 판정 · 비우면 0으로 읽혀 배제 미발동). */
 export function houseUnavoidableIssue(
   h: Pick<HouseEntry, "isUnavoidableReason" | "unavoidableResidenceYears" | "acquisitionOfficialPrice">,
@@ -77,7 +107,7 @@ export function houseUnavoidableIssue(
   if (!h.unavoidableResidenceYears || parseFloat(h.unavoidableResidenceYears) <= 0)
     return { field: "unavoidableResidenceYears", message: "부득이한 사유 주택의 거주기간(년)을 입력하세요." };
   // 3호의 기준시가는 「취득 당시」다 — 미입력이면 엔진이 판정 불가로 두고 배제하지 않는다(F-16).
-  if (!h.acquisitionOfficialPrice)
+  if (acquisitionOfficialPriceMissing(h.acquisitionOfficialPrice))
     return { field: "acquisitionOfficialPrice", message: "부득이한 사유 주택의 취득 당시 기준시가를 입력하세요." };
   return null;
 }

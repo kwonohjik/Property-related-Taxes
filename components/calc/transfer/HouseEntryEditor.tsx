@@ -52,7 +52,7 @@ interface Props {
   /**
    * 「양도일 현재도 배우자 쪽이 보유하나요」 질문의 행 역할(§167의3⑨, 결정 #47) — 없으면 질문을 열지 않는다. 호출부가
    * `spouseHoldingQuestionApplies`(혼인 5년 안 양도·3주택↑·중과가 걸리는 양도)와 `spouseHoldingRowRole`로 정한다.
-   * 종전 「배우자 단독 보유 주택」 칩을 대체한다. 판정 메뉴는 열지 않는다.
+   * 종전 「배우자 단독 보유 주택」 칩을 대체한다. 1세대1주택 판정 메뉴는 열지 않고 다주택 중과 판정 메뉴는 연다(`judgment-menu-flags.ts`). (MHS2612-MS-61)
    */
   spouseHoldingRole?: SpouseHoldingRole;
   /** 양도일 — 공시가격 조회 기준연도 기본값(§167의3①1호 기준시가는 **양도 당시**) */
@@ -70,8 +70,8 @@ interface Props {
    */
   oneHouseFactsEnabled?: boolean;
   /**
-   * 「특례 구분」에 §167의3①3호 감면대상장기임대주택 칩을 연다 — 계산기 전용(중과 축).
-   * 판정 메뉴는 넘기지 않는다(그 화면은 중과 엔진을 부르지 않는다 · 연결은 후속).
+   * 「특례 구분」에 §167의3①3호 감면대상장기임대주택 칩을 연다 — 중과 축. 계산기와 다주택 중과 판정 메뉴는 연다.
+   * 1세대1주택 판정 메뉴는 넘기지 않는다(그 화면은 중과 엔진을 부르지 않는다 — `judgment-menu-flags.ts` 표). (MHS2612-MS-61)
    */
   taxIncentiveRentalEnabled?: boolean;
   /**
@@ -519,9 +519,9 @@ export function HouseEntryEditor({
         />
       )}
       <InheritanceSection house={house} onUpdate={onUpdate} householdGiftEnabled={householdGiftEnabled} />
-      {/* ⑪ 연장 사실은 3호 칩과 같은 축(중과) — 계산기만 연다 */}
+      {/* ⑪ 연장 사실은 3호 칩과 같은 축(중과) — 계산기와 중과 판정 메뉴가 연다(`judgment-menu-flags.ts`) — MHS2612-MS-61 */}
       <LongTermRentalSection house={house} onUpdate={onUpdate} aptDeadlineExtensionEnabled={taxIncentiveRentalEnabled} />
-      {/* ④ 중과 배제 사유 — 판정 메뉴는 담긴 값이 있는 행에서만 연다(꺼서 비울 길을 남긴다 · house-entry-judgment-scope.ts) */}
+      {/* ④ 중과 배제 사유 — 1세대1주택 판정 메뉴는 담긴 값이 있는 행에서만 연다(MHS2612-MS-61)(꺼서 비울 길을 남긴다 · house-entry-judgment-scope.ts) */}
       {houseEntrySpecialExclusionVisible(house, hideSurchargeInputs) && (
         <HouseEntrySpecialExclusionSection house={house} onUpdate={onUpdate} />
       )}

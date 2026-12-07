@@ -72,13 +72,13 @@ export type HouseholdRefineInput = {
  * 비우면 엔진이 임대개시 당시 공시가격을 **현재** 공시가격으로 읽고(`multi-house-surcharge-count.ts`
  * `rentalStartOfficialPrice ?? officialPrice`) 규모는 미확인으로 본다 — 실측 185,310,000 ↔ 275,300,000.
  *
- * ⚠️ 양도 행(`sellingHouseId`)은 제외한다 — ⑧은 「다른 보유 주택」 행만 검증한다(양도 주택의 임대 선언에는
- *    필수 검증이 없다). 여기서 요구하면 화면에서 고칠 칸이 없는 400이 된다.
+ * MHS2612-MS-07 — 양도 행(`sellingHouseId`)도 같이 검사한다. 양도 주택 2호 선언은 그 주택 자신의 결론에 쓰이고, ⑧
+ *    `collectSellingHouseSurchargeIssues`가 같은 칸을 막으므로(위젯 `SellingHouseLongTermRentalSection`에 칸이 있다) 막다른 길이 아니다.
+ *    1주택 메뉴는 양도 행에 임대 선언을 싣지 않아(`isLongTermRental: false`) 영향이 없다.
  * 값의 존재만 본다(⑧은 칸이 비었는지만 본다 — 「0」 입력은 통과시키고 ④가 0으로 보낸다).
  */
 function refineRentalRows(data: HouseholdRefineInput, issue: Issue) {
   (data.houses ?? []).forEach((h, i) => {
-    if (data.sellingHouseId !== undefined && h.id === data.sellingHouseId) return;
     if (!h.isLongTermRental || !h.rentalType) return;
     const need = (key: keyof RentalRow, label: string) => {
       if (h[key] === undefined || h[key] === "")
