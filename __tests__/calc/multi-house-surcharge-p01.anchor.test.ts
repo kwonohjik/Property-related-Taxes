@@ -365,6 +365,26 @@ describe("P-01-b MS-25 양도 주택 3호 닫기 (Q-3)", () => {
     expect(res.notices).toEqual([]);
     expect(sensIds(res, "gnm")).not.toContain("S8");
   }, 60_000);
+
+  it("[26c] 입주권 양도 + 비거주자 + 보유 주택 0채 — 판정한 주택 행이 없으면 「같은 방법으로 판정했습니다」 고지를 싣지 않는다 (MHS2612-MS-42)", async () => {
+    const form = (houses: object[]) => ({
+      ...buildCaseForm({
+        id: "p01b-26c", docNo: "", docDate: "", basis: "current", today: "2026-12-06", summary: "", bucket: "match",
+        form: {
+          transferDate: "2021-06-01", contractTotalPrice: "500000000", isOneHousehold: true, ...NONRES,
+          asset: { assetKind: "right_to_move_in", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "500000000" },
+          houses,
+        },
+      } as unknown as RulingCase),
+      surchargeSellingRightValue: "",
+    }) as OneHouseJudgmentFormData;
+    const none = await judge(form([]), undefined);
+    expect(none.scope).toEqual({ supported: false, reason: "non_housing_sale" });
+    expect(none.rows?.houses).toHaveLength(0);
+    expect(none.notices.filter((n) => n.includes("보유 주택별 표는 거주자와 같은 방법으로 판정했습니다"))).toHaveLength(0);
+    const one = await judge(form([{ id: "gnm", acquisitionDate: "2015-01-01", regionCode: GANGNAM, officialPrice: "500000000" }]), undefined);
+    expect(one.notices.filter((n) => n.includes("보유 주택별 표는 거주자와 같은 방법으로 판정했습니다"))).toHaveLength(1);
+  }, 60_000);
 });
 
 describe("P-01-b MS-42 일시적 2주택 등 §154① 연결 호 — 비거주자 확인 필요 N4", () => {

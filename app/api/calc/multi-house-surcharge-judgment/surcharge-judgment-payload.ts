@@ -328,7 +328,7 @@ export function buildSurchargeJudgmentPayload(
   if (!SURCHARGE_SUBJECT_PROPERTY_TYPES.has(engineInput.propertyType)) {
     const table = rightSaleTable(engineInput, parsedRates, sellingRightValue);
     // MHS2612-MS-42 — 보유 주택별 표(⑤)는 비거주자 사실 없이 간이 판정된다. 판정한 표가 있을 때만 고지한다(판정한 것이 없으면 「같은 방법으로 판정했다」가 성립하지 않는다).
-    const rowsNotices = table.rows && engineInput.transferorNonResidentAtTransfer === true ? [NON_RESIDENT_ROWS_ONLY_NOTICE] : [];
+    const rowsNotices = table.rows?.houses.length && engineInput.transferorNonResidentAtTransfer === true ? [NON_RESIDENT_ROWS_ONLY_NOTICE] : [];
     return { ...unsupported("non_housing_sale"), ...table, notices: [...base.notices, ...rowsNotices] };
   }
   if (!parsedRates.houseCountExclusionRules) return unsupported("rules_not_loaded");

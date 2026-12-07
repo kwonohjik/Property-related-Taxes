@@ -277,7 +277,12 @@ export function runMultiHouseSurchargeStep(
     const declaredNotice = selfDeclaredReductionHouseNotice(houses, sellingId, workingInput.reductions, surchargeExclusionByReduction, multiHouseSurchargeResult);
     if (declaredNotice) multiHouseSurchargeResult = { ...multiHouseSurchargeResult, warnings: [...(multiHouseSurchargeResult.warnings ?? []), declaredNotice] };
     // 근거는 세대 구성(산입 조합원입주권·분양권 유무)에 맞춘다 — NH-82
-    if (surchargeExclusionByReduction.excluded) {
+    //   MHS2612-MS-25 — 비거주자라 §98 자동 표지를 닫았으면(사용자 5호 선언이 없을 때) 그 배제는 적용하지 않았으므로 단계도 싣지 않는다.
+    const closedAuto98 =
+      workingInput.transferorNonResidentAtTransfer === true &&
+      surchargeExclusionByReduction.appliedId === "unsold_98" &&
+      !houses.find((h) => h.id === sellingId)?.isTaxSpecialExemption;
+    if (surchargeExclusionByReduction.excluded && !closedAuto98) {
       const household = surchargeHousehold(mhInput.presaleRights, parsedRates.houseCountExclusionRules, multiHouseSurchargeResult);
       steps.push(buildSurchargeExclusionStep(withSurchargeExclusionRegime(surchargeExclusionByReduction, household)));
     }

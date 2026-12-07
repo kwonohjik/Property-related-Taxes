@@ -134,6 +134,11 @@ describe("[25b] MHS2612-MS-25 §98 자동 표지(unsold_98) 닫기 — 엔진 �
     expect(r.multiHouseSurchargeEvaluation?.surchargeType).toBe("multi_house_2");
     expect(r.multiHouseSurchargeEvaluation?.warnings.filter((w) => w.includes("양도일 현재 비거주자"))).toEqual([]);
   });
+  it("플래그 true → 표지를 닫아 중과가 되면 STEP 0.45 「감면주택 다주택 중과 배제」 단계도 싣지 않는다 · 플래그 없음은 싣는다 (MHS2612-MS-25)", () => {
+    const stepNames = (o: object) => calc({ reductions: [R98], ...o }).steps.map((s) => s.label);
+    expect(stepNames({}).some((l) => l.includes("감면주택 다주택 중과 배제"))).toBe(true);
+    expect(stepNames({ transferorNonResidentAtTransfer: true }).some((l) => l.includes("감면주택 다주택 중과 배제"))).toBe(false);
+  });
   it("사용자가 5호를 직접 선언한 같은 시료는 닫지 않고 N2 확인 필요", () => {
     const r = calc({
       transferorNonResidentAtTransfer: true,
