@@ -494,6 +494,7 @@ export function HousesListSection({
         <SellingHouseExclusionSection
           value={form.sellingHouseExclusion}
           onChange={(sellingHouseExclusion) => onChange({ sellingHouseExclusion })}
+          askEmployeeHousingUsage={judgmentMenu}
         />
       )}
 

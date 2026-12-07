@@ -12,6 +12,8 @@
 import type { HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { unavoidableOutsideCapitalStatusIssue } from "./two-house-exclusion-status";
 import { dayCareUsageStatusIssue } from "./daycare-usage-status";
+import { employeeHousingEndAfterTransferIssue } from "./employee-housing-usage-status";
+import { employeeHousingUsageStatusIssue } from "./employee-housing-usage-status";
 import { housesOwnedAtTransfer, isOwnedAtTransfer } from "./household-house-count";
 import { parseAmount } from "./number-parse";
 
@@ -115,15 +117,26 @@ export function houseUnavoidableIssue(
 /**
  * D7 §167의3①4호 사원용 주택·8호의2 어린이집 — 무상 제공 기간·사용 기간(년)과 어린이집 사용 상태(종료일 또는 「사용 중」).
  * ⑫ `refineHouseExclusionInputs`의 거울이다 — 비우면 엔진이 0년·「모름」으로 읽어 배제가 조용히 빠진다.
+ * MHS2612-MS-23 — 10년 미만 사원용 주택은 제공 상태(「제공 중」 또는 그만둔 날)도 묻는다. `transferDate`가 있으면 종료일 > 양도일도 막는다.
  */
 export function houseSpecialUseIssue(
   h: Pick<
     HouseEntry,
-    "isEmployeeHousing" | "freeProvisionYears" | "isDayCareCenter" | "dayCareOperationYears" | "dayCareEndDate" | "dayCareInUse"
+    | "isEmployeeHousing"
+    | "freeProvisionYears"
+    | "employeeHousingInUse"
+    | "employeeHousingEndDate"
+    | "isDayCareCenter"
+    | "dayCareOperationYears"
+    | "dayCareEndDate"
+    | "dayCareInUse"
   >,
+  transferDate?: string,
 ): HouseRowIssue | null {
   if (h.isEmployeeHousing && (!h.freeProvisionYears || parseFloat(h.freeProvisionYears) <= 0))
     return { field: "freeProvisionYears", message: "사원용 주택의 무상 제공 기간(년)을 입력하세요." };
+  const employeeIssue = employeeHousingUsageStatusIssue(h) ?? employeeHousingEndAfterTransferIssue(h, transferDate);
+  if (employeeIssue) return employeeIssue;
   if (h.isDayCareCenter && (!h.dayCareOperationYears || parseFloat(h.dayCareOperationYears) <= 0))
     return { field: "dayCareOperationYears", message: "어린이집 사용 기간(년)을 입력하세요." };
   return dayCareUsageStatusIssue(h);

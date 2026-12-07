@@ -22,6 +22,7 @@ import { aptDeadlineExtensionPayload, rentalDeclarationAptDeadlineInScope } from
 import { rentalDeclarationUrbanLifeQuestionInScope } from "./apt-deadline-extension-scope";
 import { twoHouseExclusionStatusPayload } from "./two-house-exclusion-status";
 import { dayCareUsageStatusPayload } from "./daycare-usage-status";
+import { employeeHousingUsagePayload } from "./employee-housing-usage-status";
 import { popDeclineAcquiredFromOther } from "@/lib/tax-engine/transfer-reductions/population-decline-71-2";
 import { decedentHouseholdEngineBoolean, decedentHouseholdOf } from "./decedent-household";
 import { effectiveNewHouseAcquisitionDate, housesOwnedAtTransfer } from "./household-house-count";
@@ -252,6 +253,8 @@ export function buildHousesPayload(
     isEmployeeHousing: se?.isEmployeeHousing,
     freeProvisionYears:
       se?.isEmployeeHousing && se.freeProvisionYears ? parseFloat(se.freeProvisionYears) : undefined,
+    // ④⑬ MHS2612-MS-23 사원용 4호 제공 상태(10년 미만일 때만) — 명부 행과 같은 leaf. 종료일은 ⑫ 검사용으로만 싣는다(엔진 미사용)
+    ...employeeHousingUsagePayload(se ?? {}),
     isTaxSpecialExemption: se?.isTaxSpecialExemption,
     isCulturalHeritage: se?.isCulturalHeritage,
     isDayCareCenter: se?.isDayCareCenter,
@@ -458,6 +461,7 @@ export function buildOtherHousesPayload(
       isEmployeeHousing: h.isEmployeeHousing,
       freeProvisionYears:
         h.isEmployeeHousing && h.freeProvisionYears ? parseFloat(h.freeProvisionYears) : undefined,
+      ...employeeHousingUsagePayload(h), // MHS2612-MS-23
       isDayCareCenter: h.isDayCareCenter,
       dayCareOperationYears:
         h.isDayCareCenter && h.dayCareOperationYears ? parseFloat(h.dayCareOperationYears) : undefined,

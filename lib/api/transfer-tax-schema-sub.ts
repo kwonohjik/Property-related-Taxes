@@ -339,6 +339,10 @@ export const houseSchema = z.object({
   isMortgageExecution: z.boolean().optional(),
   isEmployeeHousing: z.boolean().optional(),
   freeProvisionYears: z.number().nonnegative().optional(),
+  /** MHS2612-MS-23 「양도일 현재 종업원에게 무상 제공 중」 — 종료일과 택일(⑫ `refineHouseExclusionInputs`) */
+  employeeHousingInUse: z.boolean().optional(),
+  /** MHS2612-MS-23 무상 제공을 그만둔 날 — 검증 전용(엔진 미사용 · ⑭ 미매핑) */
+  employeeHousingEndDate: z.string().date().optional(),
   isTaxSpecialExemption: z.boolean().optional(),
   /**
    * ⚠️ 이 칸만은 **selling 전용이 아니다** (2026-09-22) — §167의3①6호가 §155⑥1호를 그대로

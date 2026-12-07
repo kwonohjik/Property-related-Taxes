@@ -48,7 +48,7 @@ const TAX_INCENTIVE_KEYS = [
 
 /** 양쪽에 같은 이름·같은 뜻으로 있는 중과 배제 사실(§167의3①4·8·8의2호 · §167의10①3·7호) */
 const SAME_NAME_EXCLUSION_KEYS = [
-  "isMortgageExecution", "isEmployeeHousing", "freeProvisionYears", "isDayCareCenter", "dayCareOperationYears", "dayCareEndDate",
+  "isMortgageExecution", "isEmployeeHousing", "freeProvisionYears", "employeeHousingInUse", "employeeHousingEndDate", "isDayCareCenter", "dayCareOperationYears", "dayCareEndDate",
   "dayCareInUse", "isUnavoidableReason", "unavoidableResidenceYears", "unavoidableReasonResolvedDate", "unavoidableReasonUnresolved",
   "acquisitionOfficialPrice", "isLitigationHousing", "litigationAcquisitionDate", "litigationPending",
 ] as const satisfies readonly (keyof SellingExclusion & keyof HouseEntry)[];
@@ -168,6 +168,8 @@ export const ROW_FIELD_DISPOSITION = {
   isMortgageExecution: "carried",
   isEmployeeHousing: "carried",
   freeProvisionYears: "carried",
+  employeeHousingInUse: "carried", // MHS2612-MS-23
+  employeeHousingEndDate: "carried", // MHS2612-MS-23
   isDayCareCenter: "carried",
   dayCareOperationYears: "carried",
   dayCareEndDate: "carried",

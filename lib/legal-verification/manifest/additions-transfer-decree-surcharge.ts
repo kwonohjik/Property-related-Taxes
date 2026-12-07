@@ -26,6 +26,17 @@ const SURCHARGE_SUSPENSION_KEYWORDS = [
 
 export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
   {
+    // MHS2612-MS-23 — §167의3①4호 장기사원용주택(「제공하는」 현재시제 · 무상제공기간 10년 이상)과 ④ 의무무상기간 충족 전 의제.
+    // 엔진 `dutyPeriodPendingReason`·`EMPLOYEE_HOUSING_4HO`. 원문 MST 292131(시행 2026.12.3.) 실독 2026-12-07.
+    id: "TRANSFER_DECREE.EMPLOYEE_HOUSING_4HO_AND_DUTY_PENDING_167_3",
+    citation: "소득세법 시행령 §167의3",
+    keywords: [
+      "무상으로 제공하는 사용자 소유의 주택으로서 당해 무상제공기간이 10년 이상",
+      "요건을 충족하기 전에 일반주택을 양도하는 경우에도",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // S-3 — §167의3⑤ 추징 사유(6개월 미임대 포함)·2호 의무임대기간등 산정특례. 엔진 `DUTY_PERIOD_PENDING_WARNING`.
     // 원문: `.legal-cache/article_ef_003956_제167조의3_v3.json`(2026-10-26 저장) 실독 2026-11-14.
     id: "TRANSFER_DECREE.DUTY_PERIOD_CALC_SPECIAL_167_3_5",

@@ -14,6 +14,7 @@ import { CurrencyInput } from "@/components/calc/inputs/CurrencyInput";
 import { DateInput } from "@/components/ui/date-input";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { DayCareUsageFields } from "@/components/calc/transfer/DayCareUsageFields";
+import { EmployeeHousingUsageFields } from "@/components/calc/transfer/EmployeeHousingUsageFields";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
@@ -64,7 +65,12 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate }: Props) {
         tone="rose"
         checked={house.isEmployeeHousing ?? false}
         onCheckedChange={(v) =>
-          onUpdate({ isEmployeeHousing: v, freeProvisionYears: v ? house.freeProvisionYears : undefined })
+          onUpdate({
+            isEmployeeHousing: v,
+            freeProvisionYears: v ? house.freeProvisionYears : undefined,
+            employeeHousingInUse: v ? house.employeeHousingInUse : undefined,
+            employeeHousingEndDate: v ? house.employeeHousingEndDate : undefined,
+          })
         }
         title="사원용 주택"
         description="종업원(특수관계인 제외)에게 10년 이상 무상 제공하는 사용자 소유 주택 (소령 §167의3①4호)"
@@ -76,8 +82,18 @@ export function HouseEntrySpecialExclusionSection({ house, onUpdate }: Props) {
             onChange={(v) => onUpdate({ freeProvisionYears: v || undefined })}
             placeholder="무상 제공 기간"
           />
-          <p className="text-caption text-muted-foreground">10년 이상이어야 배제 적용</p>
+          {/* MHS2612-MS-23 — 10년 미만도 ④ 의제로 배제될 수 있어 종전 「10년 이상이어야 배제 적용」은 엔진과 반대였다 */}
+          <p className="text-caption text-muted-foreground">
+            10년 이상이면 4호로 중과 대상에서 빠집니다. 10년 미만이면 양도일 현재 무상 제공 중일 때만, 다른 일반주택을 양도할 때 이 주택을 배제 주택으로
+            봅니다({MULTI_HOUSE.DUTY_PERIOD_PENDING_BASIS}).
+          </p>
         </div>
+        <EmployeeHousingUsageFields
+          value={house}
+          onPatch={onUpdate}
+          tone="rose"
+          inUseTestId={`house-employee-in-use-${house.id}`}
+        />
       </ToggleCard>
 
       {/* D7 — 소령 §167의3①8호의2 어린이집 */}

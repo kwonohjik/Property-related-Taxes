@@ -22,7 +22,7 @@ import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 
 const GANGNAM = "1168010100";
 const JEONJU = "4511110100";
-const BOOL = /^(is|has)|^(litigationPending|dayCareInUse|unavoidableReasonUnresolved|rentIncreaseUnder5Pct|nonHeirBequest|decedentSameHouseholdAtInheritance|parentalCareMergeInheritedHouse|inDesignatedDistrict|oneHouseCulturalHeritage)$/;
+const BOOL = /^(is|has)|^(litigationPending|dayCareInUse|employeeHousingInUse|unavoidableReasonUnresolved|rentIncreaseUnder5Pct|nonHeirBequest|decedentSameHouseholdAtInheritance|parentalCareMergeInheritedHouse|inDesignatedDistrict|oneHouseCulturalHeritage)$/;
 const carriedKeys = (Object.entries(ROW_FIELD_DISPOSITION) as [keyof HouseEntry, string][])
   .filter(([, d]) => d === "carried")
   .map(([k]) => k)
@@ -386,5 +386,17 @@ describe("SW-14 MHS2612-MS-12 카드 임대 호 → 명부 행 (D6)", () => {
     const marked = { ...base, houses: [...base.houses, { ...createHouseEntry("r"), isLongTermRental: true, acquisitionDate: "2016-01-01" }] };
     expect(ids(marked).notices).toBeUndefined();
     expect(ids(form()).notices).toBeUndefined();
+  });
+});
+
+describe("SW-15 MHS2612-MS-23 사원용 제공 상태 — 두 칸이 행 ↔ 양도 주택으로 옮겨진다", () => {
+  it("양도 주택 → 행 → 양도 주택: 제공 중 / 그만둔 날 보존", () => {
+    for (const state of [{ employeeHousingInUse: true }, { employeeHousingEndDate: "2020-01-01" }]) {
+      const f = form({ sellingHouseExclusion: { isEmployeeHousing: true, freeProvisionYears: "3", ...state } });
+      const toRow = swapSellingHouse(f, "h2").form;
+      expect(toRow.houses[1]).toMatchObject({ isEmployeeHousing: true, freeProvisionYears: "3", ...state });
+      const back = swapSellingHouse(toRow, "h2").form;
+      expect(back.sellingHouseExclusion).toMatchObject({ isEmployeeHousing: true, freeProvisionYears: "3", ...state });
+    }
   });
 });

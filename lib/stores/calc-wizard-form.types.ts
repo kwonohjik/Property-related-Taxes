@@ -403,6 +403,10 @@ export interface TransferFormData extends ForeignRealEstateFormSlice {
     /** 사원용 주택 (10년 이상 무상 제공) */
     isEmployeeHousing?: boolean;
     freeProvisionYears?: string;
+    /** MHS2612-MS-23 「양도일 현재 종업원에게 무상 제공 중」 — 종료일과 택일(`employee-housing-usage-status.ts`). 다주택 중과 판정 메뉴 전용 칸 */
+    employeeHousingInUse?: boolean;
+    /** MHS2612-MS-23 무상 제공을 그만둔 날 — 「제공 중」과 택일 */
+    employeeHousingEndDate?: string;
     /** 조세특례제한법 특례 적용 주택 */
     isTaxSpecialExemption?: boolean;
     /** 국가유산(문화재) 주택 */

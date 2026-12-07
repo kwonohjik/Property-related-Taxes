@@ -27,6 +27,8 @@ import { houseRowIsValueCriteria } from "./surcharge-price-criteria";
 import { sellingTransferStdPriceRequired } from "./surcharge-price-criteria";
 import { surchargeJudgmentDateInScope } from "./surcharge-price-criteria";
 import { housesOwnedAtTransfer } from "./household-house-count";
+import { employeeHousingEndAfterTransferIssue } from "./employee-housing-usage-status";
+import { employeeHousingUsageStatusIssue } from "./employee-housing-usage-status";
 import { judgmentSaleIsHousing } from "@/lib/stores/one-house-judgment-form.types";
 import { withDerivedHouseCount } from "@/lib/stores/one-house-judgment-form.types";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
@@ -73,6 +75,11 @@ function surchargeRosterIssues(form: OneHouseJudgmentFormData, oneHouse: Errors)
   // MHS2612-MS-58 — 조합원입주권 양도에는 양도 주택 전용 칸이 닫힌다(⑤ `Step2`의 `judgmentSaleIsHousing` 게이트·④와 같은 술어).
   if (judgmentSaleIsHousing(form)) {
     for (const issue of collectSellingHouseSurchargeIssues(form)) out.push(err(issue.field ?? "sellingHouseExclusion", issue.message));
+    // MHS2612-MS-23 — 양도 주택 사원용 제공 상태는 **이 메뉴 ⑧에서만** 묻는다(공용 axis에 두지 않는다). 양도 주택 자신의 4호는 10년 이상만 보고
+    //   10년 미만 상태는 표 ⑤·D6(메뉴 전용)에서만 쓰여 계산기 결론에 닿지 않는다 — 계산기엔 그 칸이 없어 막으면 고칠 곳이 없다.
+    const se = form.sellingHouseExclusion;
+    const sellingEmployeeIssue = se ? (employeeHousingUsageStatusIssue(se) ?? employeeHousingEndAfterTransferIssue(se, form.transferDate)) : null;
+    if (sellingEmployeeIssue) out.push(err(`sellingHouseExclusion.${sellingEmployeeIssue.field}`, `양도 주택 ${sellingEmployeeIssue.message}`));
     for (const issue of collectGracePeriodIssues(withDerivedHouseCount(form))) out.push(err(issue.field ?? "gracePeriod", issue.message));
   }
   return out;
