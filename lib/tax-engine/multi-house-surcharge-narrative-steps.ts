@@ -20,6 +20,7 @@ import { classifyRegionCriteriaDetail, resolveLowPriceLocalHouse, type RegionCri
 import { REGION_CODE_MISSING_WARNING } from "./multi-house-surcharge";
 import {
   CRISIS_ACQ_EXCLUSION_WINDOW,
+  CRISIS_ACQ_SOURCES,
   MULTI_HOUSE,
   SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW,
   SURCHARGE_TRANSITION,
@@ -261,6 +262,7 @@ function exclusionStep(
 function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date, graceContractDate: Date | undefined): Omit<NarrativeStep, "decisive"> | null {
   const sentences: string[] = [];
   const basis: string[] = [];
+  const sources: string[] = [];
   let verdict: string;
   if (headline.isSurchargeSuspended) {
     const b = headline.surchargeSuspensionBasis;
@@ -307,9 +309,11 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
         "중과 대상이라는 판정은 그대로라 장기보유특별공제 배제 여부는 따로 판단합니다.",
     );
     verdict = headline.isSurchargeSuspended ? verdict : "취득 시기 특례 — 세율 가산 없음";
+    // MHS2612-C37 — 위기 취득 특례 근거는 법령 배지(basis)가 아니라 출처(sources)로 싣는다(부칙은 조문 API 대상이 아니다).
+    sources.push(CRISIS_ACQ_SOURCES.ADDENDUM, CRISIS_ACQ_SOURCES.RULING);
   }
   if (sentences.length === 0) return null;
-  return { id: "suspension", title: "한시 유예·취득 시기 특례", verdict, sentences, houseNotes: [], basis, sources: [] };
+  return { id: "suspension", title: "한시 유예·취득 시기 특례", verdict, sentences, houseNotes: [], basis, sources };
 }
 
 function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date, rateFacts: SurchargeRateFacts | undefined): Omit<NarrativeStep, "decisive"> {

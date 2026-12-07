@@ -13,6 +13,7 @@ import type { ExcludedHouse, ExclusionReason } from "@/lib/tax-engine/multi-hous
 import { marriageSubtractionStatusSentences } from "@/lib/tax-engine/multi-house-surcharge-marriage-subtraction";
 import type { MarriageSubtractionStatus } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
+import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes/surcharge-transition";
 
 interface MultiHouseSurchargeDetail {
   effectiveHouseCount: number;
@@ -26,7 +27,7 @@ interface MultiHouseSurchargeDetail {
   marriageSubtractionStatus?: MarriageSubtractionStatus;
   /** MHS2612-MS-45 — 중과 판정 주택 집합에 STEP 0.5가 더한 §155⑳ 카드 임대 호 행 id(echo) */
   cardRentalHouseIds?: string[];
-  /** 부칙 §9270호 §14① — 취득기간(2009.3.16~2012.12.31) 세율 중과배제(장특 배제는 유지) */
+  /** 소득세법 부칙(2008.12.26.) 제14조① — 취득기간(2009.3.16~2012.12.31) 세율 중과배제(장특 배제는 유지). MHS2612-C37 */
   rateSurchargeStatutoryExcluded?: boolean;
   /** MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo. 이 카드는 `original_member_house` 갈래(블록 모델)만 읽는다 */
   crisisAcquisition?: { kind: string; date: string };
@@ -34,6 +35,8 @@ interface MultiHouseSurchargeDetail {
 
 interface Props {
   detail: MultiHouseSurchargeDetail;
+  /** MHS2612-C37 (D-11) — 엔진이 실제로 장기보유특별공제를 배제했을 때(`lthdExclusionReason === "multi_house_surcharge"`)만 true. 없으면 장특 배제 문장을 그리지 않는다. */
+  lthdExcludedBySurcharge?: boolean;
 }
 
 // 제외 사유 레이블 매핑
@@ -88,7 +91,7 @@ export const EXCLUSION_REASON_LABEL = {
   long_holding_10y_until_2020_06_30: "보유 10년 이상 주택 2020.6.30.까지 양도",
 } satisfies Record<ExclusionReason["type"], string>;
 
-export function MultiHouseSurchargeDetailCard({ detail }: Props) {
+export function MultiHouseSurchargeDetailCard({ detail, lthdExcludedBySurcharge }: Props) {
   const surchargeTypeLabel =
     detail.effectiveHouseCount >= 3
       ? "3주택+"
@@ -113,13 +116,18 @@ export function MultiHouseSurchargeDetailCard({ detail }: Props) {
         </span>
       </div>
 
-      {/* 부칙 §9270호 §14① — 취득기간 세율 중과배제 */}
+      {/* 소득세법 부칙(2008.12.26.) 제14조① — 취득기간 세율 중과배제 (MHS2612-C37) */}
       {detail.rateSurchargeStatutoryExcluded && (
         <div className="px-4 py-2 bg-blue-50 dark:bg-blue-900/20 border-b border-border text-xs text-blue-800 dark:text-blue-300 leading-snug">
           {detail.crisisAcquisition?.kind === "original_member_house"
             ? `판정일 ${detail.crisisAcquisition.date}(헐기 전 종전주택 취득일)이 2009.3.16~2012.12.31`
             : "양도주택 취득일이 2009.3.16~2012.12.31"}{" "}
-          — 다주택 <strong>중과세율 배제(기본세율)</strong> 적용(부칙 §9270호 §14①·기재부 재산세제과-1422). 단, 장기보유특별공제는 조정대상지역 다주택 기준으로 <strong>별도 배제</strong>됩니다(서울행정법원 2024구단72950).
+          — 다주택 <strong>중과세율 배제(기본세율)</strong> 적용({CRISIS_ACQ_SOURCES.ADDENDUM}·{CRISIS_ACQ_SOURCES.RULING}).
+          {lthdExcludedBySurcharge && (
+            <>
+              {" "}단, 장기보유특별공제는 조정대상지역 다주택 기준으로 <strong>별도 배제</strong>됩니다(서울행정법원 2024구단72950).
+            </>
+          )}
         </div>
       )}
 

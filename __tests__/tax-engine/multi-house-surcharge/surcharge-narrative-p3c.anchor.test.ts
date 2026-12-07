@@ -13,6 +13,7 @@ import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer
 import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
 import { SURCHARGE_TRANSITION_CLAUSE } from "@/lib/tax-engine/legal-codes";
+import { CRISIS_ACQ_SOURCES } from "@/lib/tax-engine/legal-codes";
 import { formatSmallNewHouseDetail } from "@/lib/tax-engine/multi-house-surcharge-12ho";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { baseTransferInput } from "../_helpers/mock-rates";
@@ -433,6 +434,39 @@ describe("NP-1~7 나목 유예 문장 (MHS2612-MS-54)", () => {
   });
   it("[NP-7b] 같은 시료 양도 09-20 → 중과 그대로", () => {
     expect(na(house("selling", GANGNAM), house("h2", SEOCHO), "2026-06-01", "2026-09-20").n.stage).toBe("surcharged");
+  });
+});
+describe("NX-1~5 위기 취득 특례 근거 표기 (MHS2612-C37 · P-11-a2)", () => {
+  const crisis = (transferDate: string, acq = "2010-06-01") =>
+    narrate(input([house("selling", GANGNAM, { acquisitionDate: new Date(acq) }), house("h2", SEOCHO)], { transferDate: new Date(transferDate), acquisitionDate: new Date(acq) }));
+  const SRC = [CRISIS_ACQ_SOURCES.ADDENDUM, CRISIS_ACQ_SOURCES.RULING];
+  it("[NX-1] 2021-06-01 — ⑤ basis 비고 sources=[부칙, 해석]", () => {
+    const { n, headline } = crisis("2021-06-01");
+    expect(headline.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(step(n, "suspension").basis).toEqual([]);
+    expect(step(n, "suspension").sources).toEqual(SRC);
+  });
+  it("[NX-2] 2024-03-01(유예 창) — sources만 단언(basis·문장은 시기 조문 확인 필요라 단언하지 않는다)", () => {
+    expect(step(crisis("2024-03-01").n, "suspension").sources).toEqual(SRC);
+  });
+  it("[NX-3] 2026-06-01 — basis 그대로 · sources 부착", () => {
+    const { n } = crisis("2026-06-01");
+    expect(step(n, "suspension").basis.length).toBeGreaterThan(0);
+    expect(step(n, "suspension").basis).not.toContain(CRISIS_ACQ_SOURCES.ADDENDUM);
+    expect(step(n, "suspension").sources).toEqual(SRC);
+  });
+  it("[NX-4] 대조 — 2015 취득 · 위기 취득 아님 → sources 없음", () => {
+    const { n, headline } = crisis("2026-09-18", "2015-01-01");
+    expect(headline.rateSurchargeStatutoryExcluded).toBeFalsy();
+    expect(n.steps.flatMap((s) => s.sources)).not.toContain(CRISIS_ACQ_SOURCES.ADDENDUM);
+    expect(step(n, "suspension").sources).toEqual([]);
+  });
+  it("[NX-5] 회귀 — 문장 「따로 판단합니다」 유지 · 상수에 법률 번호 괄호 없음 · RULING에 일자", () => {
+    for (const td of ["2021-06-01", "2024-03-01", "2026-06-01"]) {
+      expect(step(crisis(td).n, "suspension").sentences.join("")).toContain("장기보유특별공제 배제 여부는 따로 판단합니다");
+    }
+    expect(CRISIS_ACQ_SOURCES.RULING).toContain("(2023.12.26.)");
+    expect(`${CRISIS_ACQ_SOURCES.ADDENDUM}${CRISIS_ACQ_SOURCES.RULING}`).not.toMatch(/법률 제\d+호/);
   });
 });
 function ymdOf(d: Date | undefined): string | undefined {

@@ -121,7 +121,10 @@ export function ValuationDetailCards({
   return (
     <div className="mt-3 space-y-3">
       {result.multiHouseSurchargeDetail && (
-        <MultiHouseSurchargeDetailCard detail={result.multiHouseSurchargeDetail} />
+        <MultiHouseSurchargeDetailCard
+          detail={result.multiHouseSurchargeDetail}
+          lthdExcludedBySurcharge={result.lthdExclusionReason === "multi_house_surcharge"}
+        />
       )}
       {/* MHS2612-MS-16·MS-24 — 기산일 근거 줄(다건·일괄 breakdown은 pickValuationDetails가 echo를 싣는다) */}
       <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} lthdExclusionReason={result.lthdExclusionReason} />
