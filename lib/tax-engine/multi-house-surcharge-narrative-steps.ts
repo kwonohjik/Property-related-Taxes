@@ -95,7 +95,7 @@ export function districtOnlyUnansweredCheck(district: string): string {
 }
 
 /**
- * MHS2612-MS-30 — 위기 취득(부칙 §14①) 행의 결론 꼬리. 설명문 결론 verdict와 표 ⑤·결론 카드 라벨(`rowConclusionLabel`)이 같은 문구를 쓴다(단일 소스).
+ * MHS2612-MS-30 · MHS2612-C37 — 위기 취득(소득세법 부칙(2008.12.26.) 제14조①) 행의 결론 꼬리. 설명문 결론 verdict와 표 ⑤·결론 카드 라벨(`rowConclusionLabel`)이 같은 문구를 쓴다(단일 소스).
  */
 export const RATE_SURCHARGE_EXCLUDED_SUFFIX = "대상 — 세율 가산 없음";
 

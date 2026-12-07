@@ -79,6 +79,8 @@ describe("MHS2612-MS-52 출처 줄", () => {
     render(<MultiHouseSurchargeResultView result={result} formHouses={f.houses} formRights={f.presaleRights} sellingStdPrice="" />);
     const suspension = within(screen.getByTestId("surcharge-step-suspension"));
     expect(suspension.getByTestId("surcharge-step-sources").textContent).toBe(`출처 · ${CRISIS_ACQ_SOURCES.ADDENDUM} / ${CRISIS_ACQ_SOURCES.RULING}`);
+    // 계획 §5.7 — 같은 응답에서 ①도 출처(고시)가 있다
+    expect(within(screen.getByTestId("surcharge-step-regulated")).getByTestId("surcharge-step-sources").textContent).toContain(`출처 · ${NOTICE}`);
     const badges = badgeSpy.mock.calls.map((c) => c[0]);
     expect(badges).not.toContain(CRISIS_ACQ_SOURCES.ADDENDUM);
     expect(badges).not.toContain(CRISIS_ACQ_SOURCES.RULING);
