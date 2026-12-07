@@ -17,6 +17,7 @@ import { resolveShortTermRate } from "./data/short-term-rate-history";
 import { MULTI_HOUSE, TRANSFER } from "./legal-codes";
 import type { TransferTaxInput } from "./types/transfer.types";
 import type { SurchargeApplication } from "./transfer-tax-surcharge-predicate";
+import { judgeCarryoverEligibility } from "./transfer-tax-carryover-eligibility";
 
 export type ShortTermClause = "104-1-2" | "104-1-3";
 
@@ -57,6 +58,30 @@ export function surchargeShortTermFact(input: TransferTaxInput): ShortTermFact |
   return { holdingMonths: months, clause: r.clause, thresholdMonths: era.thresholdMonths };
 }
 
+/**
+ * MHS2612-MS-28 — 증여 취득의 이월과세 「확인 필요」 문장을 붙일지. 증여 사실(`giftHouseholdBasis`)을 알면 MS-02 반사실과 같은 leaf(`judgeCarryoverEligibility`)로 거른다 —
+ * 관계가 배우자·직계존비속이 아니거나 부적격이면 이월과세가 서지 않아 확인할 것이 없다. 증여 사실을 모르면(직접 API 등) 모름 = 확인 필요로 붙인다.
+ */
+function giftCarryoverMayApply(engineInput: TransferTaxInput): boolean {
+  if (engineInput.acquisitionCause !== "gift") return false;
+  const basis = engineInput.giftHouseholdBasis;
+  if (!basis) return true;
+  const relation = basis.donorRelation;
+  if (relation !== "spouse" && relation !== "lineal") return false;
+  return judgeCarryoverEligibility(
+    {
+      giftRegistryDate: basis.giftDate,
+      donorAcquisitionDate: basis.donorAcquisitionDate,
+      useEstimatedAcquisition: false,
+      giftTaxAmount: 0,
+      giftDateValuation: 0,
+      donorRelation: relation,
+      donorDeceased: basis.donorDeceased,
+    },
+    engineInput.transferDate,
+  ).isEligible;
+}
+
 export function buildSurchargeRateFacts(
   engineInput: TransferTaxInput,
   application: Pick<SurchargeApplication, "isRateSurchargeApplied">,
@@ -71,7 +96,7 @@ export function buildSurchargeRateFacts(
     isRateSurchargeApplied: application.isRateSurchargeApplied,
     shortTerm,
     // 엔진 `resolveRateBasis`는 단순 증여(`gift`)를 §104②2호 대상으로 보지 않고, 판정 메뉴에는 이월과세(§97의2①) 선언 칸이 없다 — 모름 = 확인 필요.
-    shortTermCaveats: shortTerm && engineInput.acquisitionCause === "gift" ? ["gift_carryover"] : [],
+    shortTermCaveats: shortTerm && giftCarryoverMayApply(engineInput) ? ["gift_carryover"] : [],
   };
 }
 

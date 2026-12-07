@@ -12,6 +12,8 @@ import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { toDate } from "@/lib/api/date-coerce";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { mk, rates } from "./_helpers/redev-surcharge-engine";
 import { shortTermCompareEra } from "@/lib/tax-engine/multi-house-surcharge-rate-facts";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
@@ -78,6 +80,7 @@ describe("MS-28 세율 영향 — 단기 보유 비교 (RI-1~5)", () => {
     expect(note).toContain("큰 세액");
     expect(note).toContain("§104 ⑦ 후단");
     expectNoteInConclusion(d);
+    expect(conclusion(d).basis).toContain("소득세법 §104 ⑦ 후단"); // MHS2612-MS-28 noteBasis — 가산 적용은 ⑦ 후단
     expect([sim(d).withSurcharge.appliedRate, sim(d).withSurcharge.totalTax]).toEqual([0.5, 240_185_000]);
     expect([sim(d).withoutSurcharge.appliedRate, sim(d).withoutSurcharge.totalTax]).toEqual([0.4, 214_500_000]);
   }, 60_000);
@@ -142,6 +145,7 @@ describe("MS-28 세율 영향 — 중과 없음 × 단기 보유 · 대조군 (R
     expect(d.rateImpact!.shortTermNote).toContain("§104 ① 후단");
     expect(conclusion(d).verdict).toBe("중과 없음");
     expect(conclusion(d).sentences).toEqual(["다주택 중과를 적용하지 않습니다.", d.rateImpact!.shortTermNote]);
+    expect(conclusion(d).basis).toContain("소득세법 §104 ① 후단"); // 가산 없음은 ① 후단(큰 세액)
     expect([sim(d).withSurcharge.appliedRate, sim(d).withSurcharge.totalTax]).toEqual([0.7, 375_375_000]);
   }, 60_000);
 
@@ -163,7 +167,18 @@ describe("MS-28 세율 영향 — 중과 없음 × 단기 보유 · 대조군 (R
     const d = await judge(form(2, "2021-06-01", "2015-01-01"));
     expect(d.rateImpact).toMatchObject({ shortTerm: null, shortTermNote: null, isUnregistered: false });
     expect(conclusion(d).sentences).toEqual(["3주택 이상 중과(기본세율 +30%p)를 적용합니다."]);
+    expect(conclusion(d).basis.join(" ")).not.toContain("후단"); // 단기 문장이 없으면 noteBasis도 없다
     expect([sim(d).withSurcharge.appliedRate, sim(d).withSurcharge.totalTax, sim(d).withoutSurcharge.totalTax]).toEqual([0.7, 347_435_000, 160_688_000]);
+  }, 60_000);
+});
+
+describe("MS-28 세율 영향 — 미등기 × 단기 보유 (RI-6u)", () => {
+  it("[RI-6u] 3주택 2023-06-01 · 8개월 · 미등기 — 단기 비교 줄·문장 없음(미등기 가드) · ⑤ 70%", async () => {
+    const d = await judge(form(2, "2023-06-01", "2022-10-01", { top: { isUnregistered: true } }));
+    expect(d.rateImpact).toMatchObject({ isUnregistered: true, shortTerm: null, shortTermNote: null });
+    expect(conclusion(d).sentences.join(" ")).not.toContain("단기");
+    expect(conclusion(d).sentences.join(" ")).not.toContain("큰 세액");
+    expect([sim(d).withSurcharge.appliedRate, sim(d).withSurcharge.totalTax]).toEqual([0.7, 377_300_000]);
   }, 60_000);
 });
 
@@ -178,9 +193,11 @@ describe("MS-28 세율 영향 — 취득 원인·비과세 게이트 (RI-12~15)"
     expect(e1.exemption.judgment.isExempt).toBe(true);
     expect(e1.rateImpact).toMatchObject({ shortTerm: null, shortTermNote: null });
     expect(conclusion(e1).sentences).toEqual(["다주택 중과를 적용하지 않습니다."]);
+    expect([sim(e1).withSurcharge.totalTax, sim(e1).withoutSurcharge.totalTax]).toEqual([0, 0]); // ⑤ 전액 비과세 0
     const e2 = await judge(form(0, "2023-06-01", "2022-10-01", { top: { provisoReason: "overseas_migration", provisoDepartureDate: "2023-03-01", provisoDepartureOnlyHouse: "yes" } }));
     expect(e2.exemption.judgment.isExempt).toBe(true);
     expect(e2.rateImpact).toMatchObject({ shortTerm: null, shortTermNote: null });
+    expect([sim(e2).withSurcharge.totalTax, sim(e2).withoutSurcharge.totalTax]).toEqual([0, 0]);
   }, 60_000);
 
   it("[RI-13c] RI-13에서 단서만 없음(대조군 = RI-8) — 단기 줄 있음", async () => {
@@ -193,7 +210,7 @@ describe("MS-28 세율 영향 — 취득 원인·비과세 게이트 (RI-12~15)"
     const d = await judge(form(0, "2023-06-01", "2022-10-01", { price: "2000000000" }));
     expect(d.rateImpact!.shortTerm).toMatchObject({ clause: "104-1-3", thresholdMonths: 24 });
     expectNoteInConclusion(d);
-    expect(sim(d).withSurcharge.appliedRate).toBe(0.7);
+    expect([sim(d).withSurcharge.appliedRate, sim(d).withSurcharge.totalTax, sim(d).withoutSurcharge.totalTax]).toEqual([0.7, 1_145_375_000, 1_145_375_000]);
   }, 60_000);
 
   it("[RI-14b] 같은 사실 · 수용 단서 → 부분 과세 — 단기 줄 유지(과세분에 단기세율)", async () => {
@@ -202,7 +219,7 @@ describe("MS-28 세율 영향 — 취득 원인·비과세 게이트 (RI-12~15)"
     expect(d.exemption.judgment.isPartialExempt).toBe(true);
     expect(d.rateImpact!.shortTerm).not.toBeNull();
     expectNoteInConclusion(d);
-    expect(sim(d).withSurcharge.appliedRate).toBe(0.7);
+    expect([sim(d).withSurcharge.appliedRate, sim(d).withSurcharge.totalTax, sim(d).withoutSurcharge.totalTax]).toEqual([0.7, 456_995_000, 456_995_000]);
   }, 60_000);
 
   it("[RI-15] 증여(배우자) · 본인 8개월 · 증여자 2013-01-01 — 단기 줄 + 이월과세 확인 필요 문장", async () => {
@@ -215,6 +232,16 @@ describe("MS-28 세율 영향 — 취득 원인·비과세 게이트 (RI-12~15)"
     expect(note).toContain("증여자가 취득한 날부터");
     expect(note).toContain("§104 ②2호");
     expect(note).toContain("확인이 필요합니다");
+    expectNoteInConclusion(d);
+    expect(d.simulation).toMatchObject({ status: "unsupported", reason: "not_purchase_housing" }); // ⑤ 없음
+  }, 60_000);
+
+  it("[RI-15o] 증여자 관계 「기타」 — 이월과세가 서지 않아 단기 줄은 있고 확인 필요 문장은 없다 (MS-02 반사실과 같은 술어)", async () => {
+    const d = await judge(form(0, "2023-06-01", "2022-10-01", {
+      asset: { acquisitionCause: "gift", donorAcquisitionDate: "2013-01-01", giftDonorRelation: "other", giftSameHousehold: "no" },
+    }));
+    expect(d.rateImpact!.shortTerm).toMatchObject({ clause: "104-1-3", holdingMonths: 8 });
+    expect(d.rateImpact!.shortTermNote).not.toContain("이월과세");
     expectNoteInConclusion(d);
   }, 60_000);
 
@@ -232,6 +259,12 @@ describe("MS-28 세율 영향 — 재개발 토지 출자 원조합원 parity (R
     expect(d.rateImpact!.shortTermNote).not.toContain("관리처분");
     // 계산기 재개발 경로(토지 출자 · 준공 2021-12-01 기산)의 세율은 P-03 §5.3a N4(준공 뒤 18개월 → 0.6) — 판정 메뉴 ⑤ A 세율과 같다
     expect(sim(d).withSurcharge.appliedRate).toBe(0.6);
+    // 계산기 재개발 경로 route(엔진)와 직접 대조 — 토지 출자 · 준공 2021-12-01 · 양도 2023-06-01 (P-09-V10)
+    // 시료 정합: P-03-g runO38과 같은 덮어쓰기(비조정 · 가구 1주택) — 판정 메뉴 시료도 중과 없는 1주택이다.
+    const base = mk("land", { acq: "2013-03-01", completion: "2021-12-01", transfer: "2023-06-01", hh: false, roster: false });
+    const calc = calculateTransferTax({ ...base, isRegulatedArea: false, wasRegulatedAtAcquisition: false, householdHousingCount: 1 } as typeof base, rates);
+    expect(calc.appliedRate).toBe(0.6);
+    expect(sim(d).withSurcharge.appliedRate).toBe(calc.appliedRate);
   }, 60_000);
 });
 
