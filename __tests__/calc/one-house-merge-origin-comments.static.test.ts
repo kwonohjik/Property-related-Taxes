@@ -12,7 +12,7 @@ const read = (rel: string) => fs.readFileSync(path.join(ROOT, rel), "utf8");
 
 describe("S14a-13 — mergeOrigin 주석·화면 설명", () => {
   it("사실(계산기도 입력·전송)이 코드에 있다 — 주석의 근거", () => {
-    expect(read("app/calc/transfer-tax/steps/Step4.tsx")).toMatch(/mergeContext=\{mergeContextOf\(form\)\}/);
+    // MHS2612-MS-16·MS-24 — 한시배제 분기가 SurchargeJudgmentSection으로 합쳐져 Step4 자리의 단언은 아래 한 곳이 이어받는다.
     expect(read("app/calc/transfer-tax/steps/step4-sections/SurchargeJudgmentSection.tsx")).toMatch(
       /mergeContext=\{mergeContextOf\(form\)\}/,
     );

@@ -42,6 +42,8 @@ export function pickValuationDetails(r: SingleResult): TransferValuationDetailSo
     nblSurchargeExcluded: r.nblSurchargeExcluded,
     nblSurchargeExcludedBy: r.nblSurchargeExcludedBy,
     multiHouseSurchargeDetail: r.multiHouseSurchargeDetail,
+    // MHS2612-MS-16·MS-24 — 12의2·구 12호 보유기간 기산일 근거(holdingStart echo) — 다건·일괄 카드의 기산일 줄이 읽는다.
+    multiHouseSurchargeEvaluation: r.multiHouseSurchargeEvaluation,
     expropriationValuationDetail: r.expropriationValuationDetail,
     housingExpropriationValuationDetail: r.housingExpropriationValuationDetail,
     auctionValuationDetail: r.auctionValuationDetail,

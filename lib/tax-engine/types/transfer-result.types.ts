@@ -731,6 +731,7 @@ export type TransferValuationDetailSource = Pick<
   | "nblSurchargeExcluded"
   | "nblSurchargeExcludedBy"
   | "multiHouseSurchargeDetail"
+  | "multiHouseSurchargeEvaluation"
   | "expropriationValuationDetail"
   | "housingExpropriationValuationDetail"
   | "auctionValuationDetail"

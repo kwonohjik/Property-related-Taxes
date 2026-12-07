@@ -117,7 +117,8 @@ async function single(f: Form): Promise<Verdict> {
   const r = ((await res.json()) as { data: { result: Verdict } }).data.result;
   return { isExempt: r.isExempt, totalTax: r.totalTax };
 }
-async function multi(f: Form): Promise<Verdict> {
+type MultiData = { totalTax: number; properties: { isExempt: boolean; multiHouseSurchargeEvaluation?: { isSurchargeSuspended?: boolean; surchargeSuspensionClause?: string } }[] };
+async function multiRaw(f: Form): Promise<MultiData> {
   const mf = {
     taxYear: Number(f.transferDate.slice(0, 4)),
     annualBasicDeductionUsed: "0",
@@ -128,9 +129,10 @@ async function multi(f: Form): Promise<Verdict> {
   );
   const res = await post(MULTI, "http://l/api/calc/transfer/multi", body);
   expect(res.status).toBe(200);
-  const d = ((await res.json()) as {
-    data: { totalTax: number; properties: { isExempt: boolean }[] };
-  }).data;
+  return ((await res.json()) as { data: MultiData }).data;
+}
+async function multi(f: Form): Promise<Verdict> {
+  const d = await multiRaw(f);
   return { isExempt: d.properties[0].isExempt, totalTax: d.totalTax };
 }
 
@@ -226,6 +228,33 @@ describe("E-9 ⑬ — 다건 `selling` 행 = 단건 `selling` 행 (같은 빌더
       expect(s.gracePeriod, "단건 대조군").toEqual(expected);
       expect(m.gracePeriod).toEqual(s.gracePeriod);
     }
+  });
+});
+
+describe("E-9 MHS2612-MS-04 — 1+분양권 세대의 한시 유예 (E9-6 확장 · P-06-V1)", () => {
+  const grace = { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true };
+  const right: PresaleRightEntry = { id: "r1", type: "presale_right", acquisitionDate: "2022-01-01", region: "capital" };
+  const onePlusRight = () => Object.assign(form(0), { transferDate: "2026-07-01", presaleRights: [right], gracePeriod: grace });
+
+  it("E9-6b 주택 1 + 분양권 1 — 단건·다건 모두 gracePeriod를 싣는다 (종전엔 둘 다 비었다)", async () => {
+    const f = onePlusRight();
+    const s = await bodyOf(() => callTransferTaxAPI(f));
+    const m = buildPropertyPayload(f) as Obj;
+    expect(s.gracePeriod, "단건").toEqual(grace);
+    expect(m.gracePeriod, "다건").toEqual(grace);
+  });
+
+  it("E9-6c 다건 route도 유예를 엔진에 넘긴다 — 다목 없는 같은 세대보다 세액이 낮고 단건과 같다 (V1)", async () => {
+    const withGp = onePlusRight();
+    const noGp = Object.assign(form(0), { transferDate: "2026-07-01", presaleRights: [right] });
+    expect(validateMultiSupportedMode(withGp)).toBeNull();
+    const m = await multi(withGp);
+    expect(m.totalTax).toBeLessThan((await multi(noGp)).totalTax);
+    expect(m).toEqual(await single(withGp));
+    // MHS2612-MS-04 (P-06-V1) — route 응답 echo까지: 1+분양권 세대의 유예가 §167의11①12호로 실린다(세액만으론 호를 가르지 못한다).
+    const ev = (await multiRaw(withGp)).properties[0].multiHouseSurchargeEvaluation;
+    expect(ev?.isSurchargeSuspended).toBe(true);
+    expect(ev?.surchargeSuspensionClause).toContain("§167의11①12호");
   });
 });
 

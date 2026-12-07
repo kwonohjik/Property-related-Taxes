@@ -14,7 +14,8 @@
  *
  * 1주택 판정 메뉴는 묻지 않는다(`hideSpouseOwned:true`) — 중과 축 전용 사실이다. 다주택 중과 판정 메뉴는 `hideSpouseOwned:false`라 묻는다(`judgment-menu-flags.ts`).
  */
-import { isMultiHouseSurchargeSuppressed } from "./transfer-tax-api-helpers";
+import { isSurchargeSuppressedForPrimary } from "./surcharge-holding-start";
+import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { calcEffectiveIsRegulatedAtTransfer, type RegulatedFlagsForm } from "./effective-regulated-at-acquisition";
 import { housesOwnedAtTransfer } from "./household-house-count";
 import { isOwnedAtTransfer } from "./household-house-count";
@@ -23,7 +24,6 @@ import { isSameDayFirstTransferred } from "./same-day-transfer-order";
 import { isOneHouseExemptionAsset } from "./housing-like-asset";
 import { mergeContextOf, mergeHouseSideOf, type MergeContext } from "./merge-house-origin";
 import { buildPresaleRightsPayload } from "./presale-rights-payload";
-import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { toDate } from "@/lib/api/date-coerce";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { mapPresaleRightsToEngine } from "@/lib/api/transfer-route-multi-house";
@@ -85,7 +85,8 @@ export function marriageWindowQuestionApplies(form: Form): boolean {
   if (!marriage || !transfer) return false;
   if (!calcEffectiveIsRegulatedAtTransfer(form)) return false;
   const primaryAcquisition = primaryAcquisitionDateOf(primary);
-  if (isMultiHouseSurchargeSuppressed(form.transferDate, primaryAcquisition)) return false;
+  // MHS2612-MS-16·MS-24 — 한시 유예 보유기간 기산일은 엔진·④와 같은 leaf. 혼인 창 계산(아래 취득일 목록)은 행 취득일 그대로다.
+  if (isSurchargeSuppressedForPrimary(form.transferDate, primary, form.houses?.length)) return false;
   const held = housesOwnedAtTransfer(form.houses ?? [], form.transferDate, primary?.assetKind);
   const rights = form.presaleRights ?? [];
   // MHS2612-MS-12 — §155⑳ 카드의 임대 호는 엔진 STEP 0.5가 카드마다 1행으로 더하고 Step 1.5가 혼인일 현재 보유로 센다(`cardRentalHouseIds`).

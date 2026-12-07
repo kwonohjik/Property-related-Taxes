@@ -24,6 +24,7 @@ import { RentalPeriodDatesFields } from "@/components/calc/transfer/RentalPeriod
 import { REGISTERED_DATE_HINT } from "@/components/calc/transfer/RentalPeriodDatesFields";
 import { registeredDateAfterApplicationChange } from "@/lib/stores/calc-wizard-asset-rental-period";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { HouseEntryRentalTypeSection } from "@/components/calc/transfer/HouseEntryRentalTypeSection";
 import { RentalCancellationReasonField } from "@/components/calc/transfer/RentalCancellationReasonField";
@@ -51,7 +52,8 @@ export function SellingHouseLongTermRentalSection({ value, onChange }: Props) {
     <ToneCard tone="violet" bodyClassName="space-y-2.5" title="양도 주택이 장기임대주택인 경우">
       <p className="text-caption text-muted-foreground">
         양도하는 주택 자체가 등록 장기임대주택이면 중과 대상에서 제외됩니다 (소령 §167의3①2호 ·
-        2주택은 §167의10①2호 준용).
+        2주택은 §167의10①2호 준용, 주택과 조합원입주권·분양권 각 1개는 {MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_REFERENCE_BASIS},
+        합 3 이상은 {MULTI_HOUSE.HOUSE_RIGHT_3PLUS_REFERENCE_BASIS} 준용).
       </p>
 
       <ToggleCard

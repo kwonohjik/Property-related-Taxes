@@ -34,7 +34,7 @@ import {
 import { MarriageNewAcquisitionQuestion } from "@/components/calc/transfer/MarriageNewAcquisitionQuestion";
 import { HouseEntryEditor } from "@/components/calc/transfer/HouseEntryEditor";
 import { SellingHouseOriginBlock } from "@/components/calc/transfer/SellingHouseOriginBlock";
-import { sellingHouseOriginQuestionVisible, sellingHousePreviousDateOverride } from "@/lib/calc/selling-house-origin-scope";
+import { sellingHouseOriginQuestionVisible } from "@/lib/calc/selling-house-origin-scope";
 import type { MergeContext } from "@/lib/calc/merge-house-origin";
 import { spouseHoldingQuestionApplies, spouseHoldingRowRole } from "@/lib/calc/spouse-holding-scope";
 import { deriveOneHouseFactsFromHouses } from "@/lib/calc/one-house-row-facts";
@@ -56,11 +56,8 @@ import { housesPatchWithDerivedCount, presaleRightsPatchWithConfirmClear } from 
 import { sameDayOrderApplies } from "@/lib/calc/household-house-count";
 import { sameDayOrderNotice } from "@/lib/calc/same-day-transfer-notice";
 import { popDeclineQuestionAsset } from "@/lib/calc/pop-decline-71-2-scope";
-import { newHouseOriginQuestionVisible } from "@/lib/calc/new-house-origin-scope";
+import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
-import { deriveCalcTemporaryTwoHouse } from "@/lib/calc/transfer-tax-api-body-blocks";
-import { judgmentNewHouseOriginRowIds } from "@/lib/calc/one-house-judgment-new-house";
-import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { TransferFormData, HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { GracePeriodSection } from "./GracePeriodSection";
 import { HouseTableRow } from "./HouseTableRow";
@@ -198,7 +195,7 @@ export function HousesListSection({
     onChange(patchHouses(latest.houses.map((h) => (h.id === id ? { ...h, ...patch } : h)), latest));
   }
 
-  // gracePeriod 노출 조건: 1세대 + 주택수 2채 이상 + (보유 주택 OR 분양권·입주권) 1건 이상.
+  // gracePeriod 노출 조건: 1세대 + (주택 + 양도일 현재 분양권·입주권) 수 2 이상 + (보유 주택 OR 분양권·입주권) 1건 이상 (MHS2612-MS-04).
   // 보유 항목 0건이면 엔진이 gracePeriod를 소비하지 않으므로(houses[] 경로 전용 — rate-calc:307·helpers:783)
   // 위젯·API 전송(housesPayload && gracePeriod)·엔진 사용을 일치시켜 침묵 무시(silent omission) 차단.
   // 술어는 ④ 전송·⑧ validate와 **같은 함수**다 (Q03 — `gracePeriodInScope`).
@@ -319,6 +316,7 @@ export function HousesListSection({
         {/* 양도 주택이 기존주택의 연장이면 §155① 종전주택 취득일을 헐기 전 주택 취득일로 본다(결정 #43 하위 2) — 명부가 있을 때만 묻는다. */}
         {sellingHouseOriginQuestionVisible(form.assets?.[0], houses.length) && (
           <SellingHouseOriginBlock
+            judgmentMenu={judgmentMenu}
             asset={form.assets[0]}
             onUpdate={(patch) => onChange({ assets: form.assets.map((a, i) => (i === 0 ? { ...a, ...patch } : a)) })}
           />
@@ -572,17 +570,8 @@ export function HousesListSection({
               sellingAcquisitionDate={primaryAcquisitionDateOf(form.assets?.[0])}
               // §155⑧ 「각각 1개씩」 — 다른 행의 ⑧ 표시를 ⑤ 카드가 알린다(⑧·⑫는 둘째 행을 막는다).
               otherUocRowNumber={otherUocRowNumberOf(houses, editingHouse.id, form.transferDate, form.assets?.[0]?.assetKind)}
-              newHouseOriginEnabled={newHouseOriginQuestionVisible(
-                form.assets?.[0]?.assetKind,
-                // 양도 주택이 기존주택의 연장이면 후보 선후도 헐기 전 주택 취득일 기준이다(④와 같은 leaf).
-                sellingHousePreviousDateOverride(form.assets?.[0], houses.length) ?? primaryAcquisitionDateOf(form.assets?.[0]),
-                editingHouse,
-                // ⑧이 필수로 요구하는 행(도출된 신규 주택)은 항상 연다 — 판정 메뉴·계산기가 각자 ⑧과 같은 도출을 읽는다.
-                // 판정 메뉴는 양론 반대 입장 짝의 신규 주택 행도 ⑧이 요구한다(D-79 안 A · `judgmentNewHouseOriginRowIds`).
-                judgmentMenu
-                  ? judgmentNewHouseOriginRowIds(form as unknown as OneHouseJudgmentFormData).find((id) => id === editingHouse.id)
-                  : deriveCalcTemporaryTwoHouse(form, form.assets?.[0])?.newHouseRowId,
-              )}
+              // ⑤ 노출 술어는 leaf `rosterOriginQuestionOpen` 하나다 — ④ 원조합원 echo가 같은 술어를 부른다(MHS2612-MS-16).
+              newHouseOriginEnabled={rosterOriginQuestionOpen(form, editingHouse, judgmentMenu)}
             />
           )}
           <div className="flex justify-end pt-2 border-t border-border">

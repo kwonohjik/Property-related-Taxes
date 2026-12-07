@@ -8,7 +8,7 @@
  */
 
 import { useMemo } from "react";
-import { meetsSurchargeSuspensionHolding } from "@/lib/tax-engine/tax-utils";
+import { surchargeHoldingMetForPrimary } from "@/lib/calc/surcharge-holding-start";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
@@ -22,7 +22,20 @@ import {
 } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
 import type { GraceUnmetCode } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
 import { SURCHARGE_TRANSITION } from "@/lib/tax-engine/legal-codes";
-import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
+import { SURCHARGE_TRANSITION_CLAUSE } from "@/lib/tax-engine/legal-codes";
+
+/**
+ * MHS2612-MS-04 (D-5) — 한시 유예 나·다목이 든 네 호. 세대가 가진 주택·조합원입주권·분양권 수로 호만 갈리고 문언은 같다
+ * (`SURCHARGE_TRANSITION_CLAUSE` — 「소득세법 시행령 」 접두는 떼어 잇는다). 입력 카드·⑤ 안내 문구가 함께 쓴다.
+ */
+export const GRACE_PERIOD_CLAUSES_KO = [
+  SURCHARGE_TRANSITION_CLAUSE.TWO_HOUSE,
+  SURCHARGE_TRANSITION_CLAUSE.THREE_PLUS,
+  SURCHARGE_TRANSITION_CLAUSE.HOUSE_RIGHT_ONE_EACH,
+  SURCHARGE_TRANSITION_CLAUSE.HOUSE_RIGHT_THREE_PLUS,
+]
+  .map((c) => c.replace("소득세법 시행령 ", ""))
+  .join(" · ");
 
 // ============================================================
 // gracePeriod 섹션 (중과세 한시 유예 2022.5.10~2026.5.9)
@@ -109,15 +122,8 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
      *    취득일을 아직 안 넣은 사용자에게 「보유 2년 미만」이라고 단정하면 그것대로 거짓이다.
      *    그 경우는 종전처럼 나·다목 조건만 미리 보여 준다.
      */
-    // 이월과세는 증여 등기접수일(칸 없는 `acquisitionDate` 잔재가 아니다) — ④ 와이어 `sellingHouse.acquisitionDate`와 같은 leaf (L25).
-    const sellingAcqDate = primaryAcquisitionDateOf(form.assets?.[0]);
-    const sellingAcq = sellingAcqDate ? new Date(sellingAcqDate) : null;
-    if (
-      sellingAcq &&
-      !Number.isNaN(sellingAcq.getTime()) &&
-      // 엔진·④ 게이트와 같은 함수 — §95④ 보유기간 초일 산입(E-11).
-      !meetsSurchargeSuspensionHolding(sellingAcq, transferDate)
-    ) {
+    // 보유기간 기산일은 ④ 와이어·엔진과 같은 leaf(이월과세 증여 등기접수일 · 원조합원 기존주택 취득일 · 상속개시일) — §95④ 초일 산입(E-11). MHS2612-MS-16·MS-24.
+    if (surchargeHoldingMetForPrimary(transferDate, form.assets?.[0], form.houses?.length) === false) {
       return { suspended: false, deadline: undefined, holdingGateFailed: true };
     }
     return checkGracePeriodExemption(
@@ -137,6 +143,7 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
     gp,
     form.transferDate,
     form.assets,
+    form.houses,
     sellingRegionCode,
   ]);
 
@@ -147,9 +154,9 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
         tone="violet"
         checked={isOn}
         onCheckedChange={handleToggle}
-        title="중과 경과조치 조건 입력 (§167의3①12의2 나·다목)"
-        description="2026.5.9까지 양도(가목)는 자동 전면배제 적용됩니다. 이 입력은 2026.5.10 이후 양도분(나·다목 — 계약·허가 기반 경과조치)에 사용하세요."
-        trailing={<LawArticleModal legalBasis="소득세법 시행령 §167의3" label="§167의3①12의2" />}
+        title="중과 경과조치 조건 입력 (한시 유예 나·다목)"
+        description={`2026.5.9까지 양도(가목)는 자동 전면배제 적용됩니다. 이 입력은 2026.5.10 이후 양도분(나·다목 — 계약·허가 기반 경과조치)에 사용하세요. 근거는 ${GRACE_PERIOD_CLAUSES_KO}이며, 세대의 주택·조합원입주권·분양권 수에 따라 호가 갈립니다.`}
+        trailing={<LawArticleModal legalBasis="소득세법 시행령 §167의3" label="§167의3①12의2 등" />}
       >
         {/* ON 시 세부 조건 노출 */}
         {isOn && gp && (
@@ -286,7 +293,7 @@ export function GracePeriodSection({ form, onChange }: GracePeriodSectionProps) 
                     {preview.suspended
                       ? "충족 — 중과 경과조치 배제 대상"
                       : "holdingGateFailed" in preview
-                        ? `미충족 — 양도 주택 보유기간이 ${MULTI_HOUSE.SURCHARGE_SUSPENSION_MIN_HOLDING_YEARS}년 미만입니다 (§167의3①12의2 본문)`
+                        ? `미충족 — 양도 주택 보유기간이 ${MULTI_HOUSE.SURCHARGE_SUSPENSION_MIN_HOLDING_YEARS}년 미만입니다 (${GRACE_PERIOD_CLAUSES_KO} 본문)`
                         : "미충족 — 현재 입력 기준 경과조치 배제 미해당"}
                   </p>
                 )}

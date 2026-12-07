@@ -22,6 +22,8 @@ import { rentalCancellationNotices } from "./rental-cancellation-deeming";
 import { addenda7DeemedCancellationNotices } from "./rental-cancellation-deeming";
 import { separateHouseholdGiftNotices } from "./rental-cancellation-deeming";
 import { afterDutyCancellationNotices } from "./multi-house-rental-after-duty";
+import { holdingStartEcho } from "./multi-house-surcharge-holding-start";
+import { holdingStartNotices } from "./multi-house-surcharge-holding-start";
 import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
 import { MULTI_HOUSE } from "./legal-codes";
 import { isCrisisAcqExempt } from "./legal-codes";
@@ -205,7 +207,12 @@ export function determineMultiHouseSurcharge(
   notices.push(...separateHouseholdGiftNotices(input, result, recompute));
   // §6①3호 — 의무기간 후 말소 신청 주택을 다른 주택 양도에서 보지 않은 것 · 양도 주택 사유 선택이 결론을 가를 때만 알린다.
   notices.push(...afterDutyCancellationNotices(input, result, recompute));
-  return notices.length > 0 ? { ...result, warnings: [...result.warnings, ...notices] } : result;
+  // MHS2612-MS-16·MS-24 — 12의2·구 12호 보유기간 기산일을 정하지 못한 행(상속 권리 완공 · 상가 출자 원조합원)이 결론을 가를 때만 알린다.
+  notices.push(...holdingStartNotices(input, result, recompute));
+  // 기산일 echo는 모든 반환에 붙인다(구 12호 10년 보유 배제 반환부 포함) — 반환부가 여럿이라 마지막 반환부에 붙이면 빠진다.
+  const holdingStart = holdingStartEcho(input);
+  const echoed = holdingStart ? { ...result, holdingStart } : result;
+  return notices.length > 0 ? { ...echoed, warnings: [...echoed.warnings, ...notices] } : echoed;
 }
 
 function computeMultiHouseSurcharge(

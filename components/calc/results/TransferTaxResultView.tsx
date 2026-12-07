@@ -21,6 +21,7 @@ import { NblCarryoverDeemedNoteCard } from "@/components/calc/results/transfer/N
 import { nblCarryoverDeemedBeforeGift } from "@/lib/calc/nbl-carryover-deemed-before-gift";
 import { withoutCarryoverDeemedDuplicate } from "@/lib/calc/nbl-carryover-deemed-before-gift";
 import { MultiHouseSurchargeDetailCard } from "@/components/calc/MultiHouseSurchargeDetailCard";
+import { SurchargeHoldingStartLine } from "@/components/calc/results/surcharge/SurchargeHoldingStartLine";
 import { FilingFormTable } from "@/components/calc/results/transfer/FilingFormTable";
 import { DetailedCalculationStatementCard } from "@/components/calc/results/transfer/DetailedCalculationStatementCard";
 import { resolveBgCarryoverSingleDisplay } from "@/components/calc/results/transfer/DetailedStatementBgFormulas";
@@ -537,6 +538,8 @@ export function TransferTaxResultView({
         {result.multiHouseSurchargeDetail && (
           <MultiHouseSurchargeDetailCard detail={result.multiHouseSurchargeDetail} />
         )}
+        {/* MHS2612-MS-16·MS-24 — 12의2·구 12호 보유기간 기산일 근거(카드 조건 밖 형제 — 재개발 kind는 P-03-c) */}
+        <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} />
 
         {/* 비사업용토지 판정 상세 */}
         {result.nonBusinessLandJudgmentDetail && (

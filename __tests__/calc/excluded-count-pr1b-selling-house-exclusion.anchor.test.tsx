@@ -53,16 +53,16 @@ describe("S14b-2 anchor draft", () => {
     for (const t of TOGGLES) expect(screen.queryAllByText(t, { exact: false }).length, t).toBeGreaterThan(0);
     expect(screen.queryAllByText(/조특법 감면주택|조세특례/).length).toBeGreaterThan(0);
   });
-  it("2주택 — 섹션이 렌더되고 제목이 「3주택 이상 시」 전용으로 읽히지 않는다(긍정 짝: 「2주택 이상 시」가 있다)", () => {
+  it("2주택 — 섹션이 렌더되고 제목이 「3주택 이상 시」 전용으로 읽히지 않는다(긍정 짝: 「주택·입주권·분양권 합 2 이상 시」가 있다 — MHS2612-N1 제목 변경)", () => {
     render(<HousesListSection form={form(1)} onChange={() => {}} />);
     expect(screen.queryByText("양도 주택 중과배제 특례 (3주택 이상 시)")).toBeNull();
-    expect(screen.queryByText("양도 주택 중과배제 특례 (2주택 이상 시)")).not.toBeNull();
+    expect(screen.queryByText("양도 주택 중과배제 특례 (주택·입주권·분양권 합 2 이상 시)")).not.toBeNull();
   });
   it("3주택(명부 2행)도 열린다 — 상위 구간은 그대로다", () => {
     const f = form(2);
     expect(sellingHouseExclusionVisible(f)).toBe(true);
     render(<HousesListSection form={f} onChange={() => {}} />);
-    expect(screen.queryByText("양도 주택 중과배제 특례 (2주택 이상 시)")).not.toBeNull();
+    expect(screen.queryByText("양도 주택 중과배제 특례 (주택·입주권·분양권 합 2 이상 시)")).not.toBeNull();
   });
   it("짝 결함 — 스칼라 3(불산입 주택이 낀 유효 2채 세대)에서도 2주택 전용 섹션(§167의10①3호·7호)이 열린다", () => {
     expect(sellingHouseTwoHouseExclusionVisible(form(2))).toBe(true);

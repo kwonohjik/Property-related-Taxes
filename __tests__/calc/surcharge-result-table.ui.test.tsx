@@ -281,3 +281,34 @@ describe("RV-M 혼인 배우자 차감 ③ 셀 (MHS2612-MS-72 · MS-40)", () => 
     expect(houseCell.textContent).not.toContain("3주택");
   });
 });
+
+describe("HS 표 ⑤ 보유기간 기산일 줄 (MHS2612-MS-16 · MS-24)", () => {
+  // 양도 주택 2015-01-01(강남) + 명부 B(⑤ 경위 질문이 열린 행) + C — 양도 2025-03-04
+  const hsForm = (b: Partial<HouseEntry>) =>
+    ({
+      ...form("2025-03-04", [row("B", { acquisitionDate: "2024-01-15", ...b }), row("C", { acquisitionDate: "2016-01-01" })], [], "900000000"),
+    }) as OneHouseJudgmentFormData;
+
+  it("[HS-1] 원조합원 기존주택 취득일로 센 행 — 「보유기간 기산일 2010-05-01(기존주택 취득일)」", async () => {
+    await show(hsForm({ acquisitionOrigin: "original_member_house", rightAcquisitionDate: "2010-05-01" }));
+    const line = screen.getByTestId("surcharge-cell-holding-start-B");
+    expect(line.textContent).toContain("보유기간 기산일 2010-05-01(기존주택 취득일)");
+    expect(screen.queryByTestId("surcharge-cell-holding-start-C")).toBeNull();
+  });
+
+  it("[HS-2] 상속개시일로 센 행 — 「(상속개시일)」 + 영 §162①5호 근거 · 확인 필요 줄은 결론이 갈릴 때만", async () => {
+    await show(
+      hsForm({ acquisitionDate: "2010-01-01", isInherited: true, inheritedDate: "2020-01-01", decedentSameHouseholdAtInheritance: true }),
+    );
+    const line = screen.getByTestId("surcharge-cell-holding-start-B");
+    expect(line.textContent).toContain("보유기간 기산일 2020-01-01(상속개시일)");
+    expect(line.textContent).toContain("§162");
+    expect(screen.getByTestId("surcharge-cell-holding-start-notice-B").textContent).toContain("상속개시일부터 셌습니다");
+  });
+
+  it("[HS-3] 일반 취득 행은 줄이 없다", async () => {
+    await show(hsForm({ acquisitionOrigin: "general" }));
+    expect(screen.queryByTestId("surcharge-cell-holding-start-B")).toBeNull();
+    expect(screen.queryByTestId("surcharge-cell-holding-start-notice-B")).toBeNull();
+  });
+});

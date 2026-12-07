@@ -23,6 +23,20 @@
  */
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { isHousingLike, usesHouseCountRoster } from "@/lib/calc/housing-like-asset";
+import { householdFactsAssetOf } from "@/lib/calc/household-facts-asset";
+import { housingPlusRightsAtTransfer } from "@/lib/calc/household-house-count";
+
+/**
+ * MHS2612-N1 — 양도 주택 자체 배제 섹션 4종 게이트의 「주택 + 양도일 현재 보유 권리 수」.
+ * 주택 1 + 조합원입주권·분양권 1은 영 §167의11①2호, 합 3 이상은 §167의4③2호가 같은 배제 호를 준용한다.
+ * 기준 자산은 세대 기준 자산(`householdFactsAssetOf`) — 한시 유예 게이트(`gracePeriodInScope`)와 같은 술어다.
+ */
+export function housingPlusRightsOfForm(
+  form: Pick<TransferFormData, "householdHousingCount" | "presaleRights" | "transferDate" | "assets" | "assetSplitMode">,
+): number {
+  const primary = householdFactsAssetOf(form.assets, form.assetSplitMode);
+  return housingPlusRightsAtTransfer(form, primary?.assetKind);
+}
 
 /** 주택수 판정 입력에 **이미 담긴 데이터**가 있는가 — 있으면 지울 화면도 있어야 한다. */
 export function houseCountInputsHaveData(form: TransferFormData): boolean {
@@ -91,7 +105,7 @@ export function houseRosterRendered(form: TransferFormData, primaryKind: string 
 /**
  * 「양도 주택 자체 중과배제 특례」(§167의3①4·5·6·8·8의2호) 섹션을 렌더하는가.
  *
- * ⚠️ 기준은 **2채**다(재검증 S14b-2). 종전에는 3채였다 — 「양도 주택 3주택+ 전용」으로 알았기 때문이다.
+ * ⚠️ 기준은 **주택+권리 수 2 이상**이다(재검증 S14b-2 · MHS2612-N1). 종전에는 3채였다 — 「양도 주택 3주택+ 전용」으로 알았기 때문이다.
  *    그러나 2주택은 「소득세법 시행령」 §167의10①2호가 「제167조의3제1항제2호부터 제8호까지 및 제8호의2 중 어느 하나에
  *    해당하는 주택」을 중과 대상에서 빼므로(준용), 엔진도 `effectiveHouseCount >= 2`에서 판정한다
  *    (`multi-house-surcharge-exclusion.ts` — F-7). 3으로 두면 2주택 사용자는 **선언할 화면이 없고**(세대 주택 수는 명부 파생
@@ -103,7 +117,8 @@ export function houseRosterRendered(form: TransferFormData, primaryKind: string 
 export function sellingHouseExclusionVisible(form: TransferFormData): boolean {
   const se = form.sellingHouseExclusion;
   if (se?.isEmployeeHousing || se?.isDayCareCenter) return true;
-  return parseInt(form.householdHousingCount || "1", 10) >= 2;
+  // MHS2612-N1 — 주택 + 권리 수(영 §167의11①2호·§167의4③2호).
+  return housingPlusRightsOfForm(form) >= 2;
 }
 
 /**
@@ -119,13 +134,14 @@ export function sellingHouseExclusionVisible(form: TransferFormData): boolean {
 export function sellingHouseTwoHouseExclusionVisible(form: TransferFormData): boolean {
   const se = form.sellingHouseExclusion;
   if (se?.isUnavoidableReason || se?.isLitigationHousing) return true;
-  return parseInt(form.householdHousingCount || "1", 10) >= 2;
+  // MHS2612-N1 — 주택 + 권리 수(영 §167의11①2호·§167의4③2호).
+  return housingPlusRightsOfForm(form) >= 2;
 }
 
 /**
  * 「양도 주택이 장기임대주택인 경우」 섹션(§167의3①2호)을 렌더하는가.
  *
- * ⚠️ 기준은 **2채**다 — 위 3주택+ 게이트와 다르다. 2호는 2주택에서도 §167의10①2호가
+ * ⚠️ 기준은 **주택+권리 수 2 이상**이다(MHS2612-N1) — 위 3주택+ 게이트와 다르다. 2호는 2주택에서도 §167의10①2호가
  *    「제167조의3제1항제2호부터 제8호까지」를 준용해 성립하고, 엔진도 `effectiveHouseCount >= 2`
  *    에서 판정한다(`multi-house-surcharge-exclusion.ts`). 3으로 좁히면 2주택 사용자가
  *    **선언할 화면을 잃는다**.
@@ -135,5 +151,6 @@ export function sellingHouseTwoHouseExclusionVisible(form: TransferFormData): bo
  */
 export function sellingHouseLongTermRentalVisible(form: TransferFormData): boolean {
   if (form.sellingHouseExclusion?.longTermRental?.isLongTermRental) return true;
-  return parseInt(form.householdHousingCount || "1", 10) >= 2;
+  // MHS2612-N1 — 주택 + 권리 수(영 §167의11①2호·§167의4③2호).
+  return housingPlusRightsOfForm(form) >= 2;
 }

@@ -81,3 +81,12 @@ export function isCrisisAcqExempt(acquisitionDate: Date): boolean {
     acquisitionDate <= new Date(CRISIS_ACQ_EXCLUSION_WINDOW.end)
   );
 }
+
+/**
+ * MHS2612-MS-24 — 12의2·구 12호 「법 §95④ 보유기간」 기산일(`resolveSurchargeHoldingStart`)의 근거.
+ * 상속받은 주택은 피상속인 취득일이 아니라 상속개시일부터 센다(§95④ 단서의 통산은 가업상속공제 적용분뿐).
+ */
+export const SURCHARGE_HOLDING_START = {
+  /** 상속 취득시기 — 상속이 개시된 날 */
+  INHERITED_ACQUISITION_DATE: "소득세법 시행령 §162 ① 5호 (상속이 개시된 날)",
+} as const;

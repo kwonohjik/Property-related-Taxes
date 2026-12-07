@@ -25,6 +25,7 @@ import {
 } from "@/lib/tax-engine/legal-codes/transfer";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
+import { GRACE_PERIOD_CLAUSES_KO } from "./GracePeriodSection";
 import { countExclusionRowApplies, countExclusionRowsInScope } from "@/lib/calc/house-count-exclusion-rows";
 import { mergeContextOf } from "@/lib/calc/merge-house-origin";
 
@@ -42,6 +43,7 @@ export function SurchargeJudgmentSection({
   primaryAcquisitionDate,
   householdForm = form,
   onHouseholdChange = onChange,
+  suspended = false,
 }: {
   form: TransferFormData;
   onChange: (d: Partial<TransferFormData>) => void;
@@ -55,13 +57,25 @@ export function SurchargeJudgmentSection({
   /** NH-14 후속 — 세대 명부를 그리는 세대 기준 폼 뷰와 그 patch 경로(`household-facts-view.ts`). 미지정이면 `form`·`onChange`. */
   householdForm?: TransferFormData;
   onHouseholdChange?: (d: Partial<TransferFormData>) => void;
+  /**
+   * 한시배제 창 안 양도(`isSurchargeSuppressedForPrimary`) — 중과 전용 칸(조정대상지역·경과조치 나·다목)을 닫고 비과세 주택수 입력 3종만 둔다.
+   * 같은 컴포넌트·같은 트리 위치라 원조합원 블록 날짜 입력 중 이 값이 뒤집혀도 위젯이 언마운트되지 않는다(MHS2612-MS-16·MS-24).
+   */
+  suspended?: boolean;
 }) {
   // ④가 싣는 값과 같은 실효값 — 주소가 있으면 주소 판정(저장된 토글이 아니다), 없으면 토글.
   const transferVerdict = calcTransferRegulatedVerdict(form);
   const regulatedAtTransfer = calcEffectiveIsRegulatedAtTransfer(form);
   return (
     <section className="rounded-xl border border-violet-200 bg-violet-50/30 p-4 dark:border-violet-900/50 dark:bg-violet-950/20">
-      <SectionHeader title="④ 주택수·중과 판정" description="세대 전체 보유 주택·양도일 조정대상지역으로 다주택 중과를 판정합니다" />
+      <SectionHeader
+        title={suspended ? "④ 주택수 판정 (비과세)" : "④ 주택수·중과 판정"}
+        description={
+          suspended
+            ? "세대 보유 주택·분양권·상속주택·감면주택은 1세대1주택 비과세 판정의 주택수를 바꿉니다 — 중과 한시배제와 무관합니다"
+            : "세대 전체 보유 주택·양도일 조정대상지역으로 다주택 중과를 판정합니다"
+        }
+      />
       <div className="space-y-3">
         {/*
           🔴 2026-08-26 이동(C1-01): 주택 1채 미만 세대의 분양권·입주권 목록은 **② 비과세 판정**
@@ -80,6 +94,7 @@ export function SurchargeJudgmentSection({
           <HouseCountExemptionInputs
             form={householdForm}
             onChange={onHouseholdChange}
+            hideGracePeriod={suspended}
             countExclusionEnabled={countExclusionRowsInScope(householdKind)}
             countExclusionApplies={(h) => countExclusionRowApplies(householdKind, h)}
             // §155④⑤ 합가 전 소유 쪽 — 판정 메뉴와 같은 파생(합가일 없으면 undefined, PR-2).
@@ -91,7 +106,7 @@ export function SurchargeJudgmentSection({
             분양권의 양도일 칸은 여기가 아니라 «세대 보유 주택 수» 곁에 있다(`HouseholdHousingCountSection`) — 이 섹션은 분양권에서 열리지 않을 수 있다.
             계획서 `docs/00-pm/regulated-rights-transfer-toggle.plan.md` Q-1 a. */}
         {/* 결정 #5(G7-6) — 주소(법정동코드)가 있으면 토글을 숨기고 엔진과 같은 자동 판정을 읽기 전용으로 보인다(없으면 토글). */}
-        {isOneHouseExemptionAsset(primaryKind) && (
+        {!suspended && isOneHouseExemptionAsset(primaryKind) && (
           <RegulatedAreaField
             verdict={transferVerdict}
             autoLabel="양도일 기준 조정대상지역"
@@ -109,7 +124,7 @@ export function SurchargeJudgmentSection({
             한시배제 충족(B1: surchargeSuspended)이면 ④ 섹션 자체가 sky 안내 카드로 대체되어 이 팁은
             미도달 — 여기서는 B2(윈도우 내·보유 2년 미만)·B3(종료일 이후)의 혼선만 보강.
             (plan: step4-regulated-tip-surcharge-suspension) */}
-        {isOneHouseExemptionAsset(primaryKind) && regulatedAtTransfer && (
+        {!suspended && isOneHouseExemptionAsset(primaryKind) && regulatedAtTransfer && (
           <div className="rounded-lg border border-amber-200 bg-amber-50/40 px-3 py-2 text-xs text-amber-900 dark:text-amber-200 dark:bg-amber-950/40">
             <p className="font-medium">⚠️ 양도일 현재 조정대상지역</p>
             <p className="mt-0.5 text-caption leading-relaxed text-amber-800 dark:text-amber-200">
@@ -118,7 +133,7 @@ export function SurchargeJudgmentSection({
             {/* B2: 양도일은 한시배제 윈도우 내이나 보유 2년 미만 (충족 시 섹션 대체로 미도달) */}
             {isWithinSurchargeSuspensionWindow(form.transferDate) && !!primaryAcquisitionDate && (
               <p className="mt-0.5 text-caption leading-relaxed text-amber-800 dark:text-amber-200">
-                보유 2년 미만은 다주택 중과 한시배제(§167의3①12의2) 대상이 아닙니다(단기양도세율과
+                보유 2년 미만은 다주택 중과 한시배제({GRACE_PERIOD_CLAUSES_KO}) 대상이 아닙니다(단기양도세율과
                 비교 적용).
               </p>
             )}
@@ -130,7 +145,7 @@ export function SurchargeJudgmentSection({
                     `HouseCountExemptionInputs → HousesListSection` 안에 렌더된다 —
                     「아래 ④」는 방향이 반대다.
                  ② 더 중요한 것은 **존재 여부**다. 노출 게이트는
-                    `gracePeriodInScope`(1세대 + 2주택 이상 + 주택 목록 **또는** 분양권 1건 이상)인데,
+                    `gracePeriodInScope`(1세대 + 주택·조합원입주권·분양권 합 2 이상 + 주택 목록 **또는** 분양권 1건 이상 — MHS2612-MS-04)인데,
                     주택 목록은 (당시) 화면에 「정밀 중과세 판정용, 선택」이라 적힌 **선택 입력**이었다(결정 #41로 머리글에서 「선택」을 뺐다 — ⑧이 행 또는 「없음」을 요구한다).
                     비워 두면 입력 자체가 없는데 안내만 「거기서 판정합니다」라고 말했다.
               ⇒ 같은 술어로 문구를 갈라, 없으면 **여는 방법**을 알려 준다.
@@ -139,10 +154,11 @@ export function SurchargeJudgmentSection({
               form.transferDate > SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW.end && (
                 <p className="mt-0.5 text-caption leading-relaxed text-amber-800 dark:text-amber-200">
                   {SUSPENSION_END_KO}까지 매매계약 체결(계약금 수령)·토지거래허가 신청분은
-                  경과조치로 중과가 배제될 수 있습니다(§167의3①12의2 나·다, §167의10①12의2 나·다).
+                  경과조치로 중과가 배제될 수 있습니다({GRACE_PERIOD_CLAUSES_KO} 나·다목 — 세대의 주택·조합원입주권·분양권
+                  수에 따라 호가 갈립니다).
                   {gracePeriodInScope(form)
                     ? " 위 「다른 보유 주택 목록」 아래의 «중과 경과조치 조건» 입력에서 나·다목을 판정합니다."
-                    : " 나·다목 판정 입력은 «다른 보유 주택 목록» 또는 «분양권»을 1건 이상 입력하면 그 아래에 열립니다(1세대 + 2주택 이상)."}
+                    : " 나·다목 판정 입력은 1세대이고 양도 주택을 포함해 주택과 조합원입주권·분양권이 합해 2 이상이며, «다른 보유 주택 목록» 또는 «분양권·입주권»에 1건 이상 입력하면 그 아래에 열립니다."}
                 </p>
               )}
           </div>

@@ -23,6 +23,8 @@
 
 import type { TransferValuationDetailSource } from "@/lib/tax-engine/types/transfer-result.types";
 import { MultiHouseSurchargeDetailCard } from "@/components/calc/MultiHouseSurchargeDetailCard";
+import { SurchargeHoldingStartLine } from "@/components/calc/results/surcharge/SurchargeHoldingStartLine";
+import { holdingStartLineApplies } from "@/components/calc/results/surcharge/SurchargeHoldingStartLine";
 import { NonBusinessLandResultCard } from "@/components/calc/NonBusinessLandResultCard";
 import { NblCarryoverDeemedNoteCard } from "@/components/calc/results/transfer/NblCarryoverDeemedNoteCard";
 import { withoutCarryoverDeemedDuplicate } from "@/lib/calc/nbl-carryover-deemed-before-gift";
@@ -100,6 +102,7 @@ export function ValuationDetailCards({
     !!result.commercialNblPart ||
     !!result.nonBusinessLandJudgmentDetail ||
     !!result.multiHouseSurchargeDetail ||
+    holdingStartLineApplies(result.multiHouseSurchargeEvaluation) ||
     !!result.expropriationValuationDetail ||
     !!result.housingExpropriationValuationDetail ||
     !!result.auctionValuationDetail ||
@@ -119,6 +122,8 @@ export function ValuationDetailCards({
       {result.multiHouseSurchargeDetail && (
         <MultiHouseSurchargeDetailCard detail={result.multiHouseSurchargeDetail} />
       )}
+      {/* MHS2612-MS-16·MS-24 — 기산일 근거 줄(다건·일괄 breakdown은 pickValuationDetails가 echo를 싣는다) */}
+      <SurchargeHoldingStartLine evaluation={result.multiHouseSurchargeEvaluation} cardShown={!!result.multiHouseSurchargeDetail} />
       {result.nonBusinessLandJudgmentDetail && (
         <NonBusinessLandResultCard
           judgment={withoutCarryoverDeemedDuplicate(result.nonBusinessLandJudgmentDetail, result.carryoverTaxationDetail ? nblCarryoverDeemed : undefined)}

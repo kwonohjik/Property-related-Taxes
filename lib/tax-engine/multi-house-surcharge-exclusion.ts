@@ -48,6 +48,7 @@ import {
   isSmallNewHouseSpecial,
   resolvePopulationDeclineSecondHome,
 } from "./multi-house-surcharge-count";
+import { resolveSurchargeHoldingStart } from "./multi-house-surcharge-holding-start";
 import { isAfterDutyCancelledRentalExempt } from "./multi-house-rental-after-duty";
 import { afterDutyExclusionDetail } from "./multi-house-rental-after-duty";
 
@@ -315,20 +316,12 @@ function resolvePreDesignationContractExclusion(
 }
 
 /**
- * 12호·12의2호의 「법 제95조제4항에 따른 보유기간」 기산일 — 이월과세 행(`holdingPeriodStartDate` · §95④ 단서 증여자 취득일) →
- * 축 B 지분 행(`shareAcquisitionDate`) → 행 취득일 순.
- */
-function surchargeHoldingStartDate(h: HouseInfo): Date {
-  return h.holdingPeriodStartDate ?? h.shareAcquisitionDate ?? h.acquisitionDate;
-}
-
-/**
  * 「법 제95조제4항에 따른 보유기간이 10년 … 이상인 주택을 2020년 6월 30일까지 양도하는 경우 그 해당 주택」 —
  * 영 §167의3①12호 · §167의4③6호 · §167의10①12호 · §167의11①11호(2020.2.11. 신설 · 2019.12.17. 이후 양도분 —
  * 제30395호 부칙 제18조). 네 호의 문언이 같고, 세대의 주택·권리 수로 호만 갈린다.
  *
- * 보유기간은 양도 주택의 취득일부터 센다 — 12의2호 판정(아래 `suspensionHoldingYears`)과 같은 관례
- * (재개발·재건축 조합원의 기존건물 기산은 `acquisitionDate`가 그 기산일을 담는다는 전제).
+ * 보유기간 기산일은 `resolveSurchargeHoldingStart`가 정한다(MHS2612-MS-16·MS-24 — 이월과세 증여자 취득일 · 원조합원 기존건물 취득일 ·
+ * 지분 취득일 · 상속개시일 · 행 취득일). 12의2호 판정(아래 `meetsSuspensionHolding`)과 같은 leaf를 쓴다.
  */
 function resolveLongHoldingTemporaryExclusion(
   input: MultiHouseSurchargeInput,
@@ -339,7 +332,7 @@ function resolveLongHoldingTemporaryExclusion(
   const w = LONG_HOLDING_TEMPORARY_EXCLUSION;
   if (!sellingHouse || input.transferDate < w.FROM || input.transferDate > w.UNTIL) return undefined;
   // 「법 제95조제4항에 따른 보유기간」 — 초일(취득일) 산입(유형 C · MST 214261 실독 · E-11).
-  const years = calculateHoldingPeriod(surchargeHoldingStartDate(sellingHouse), input.transferDate).years;
+  const years = calculateHoldingPeriod(resolveSurchargeHoldingStart(sellingHouse).date, input.transferDate).years;
   if (years < w.MIN_HOLDING_YEARS) return undefined;
   const basis =
     countedRightCount > 0
@@ -667,11 +660,11 @@ export function determineSurchargeExclusion(
   let suspensionDeadline: Date | undefined;
 
   // 12의2 본문: 양도 주택 보유기간 2년 이상 요건(§95④ 기산). 미충족 시 배제(suspension) 부적용
-  // → 기존 §104 경로(단기 단일세율 vs 기본+중과 비교과세)로 처리. (재개발 조합원 기존건물 기산은
-  //   sellingHouse.acquisitionDate가 그 기산일을 담는다는 전제 — 기존 §167의3 3년 판정 L213과 동일 관례.)
+  // → 기존 §104 경로(단기 단일세율 vs 기본+중과 비교과세)로 처리. 기산일은 `resolveSurchargeHoldingStart`가 정한다
+  //   (MHS2612-MS-16·MS-24 — 원조합원 기존건물 취득일 · 상속개시일 · 이월과세 증여자 취득일 · 지분 취득일 · 행 취득일).
   //   E-11 — §95④ 보유기간은 초일 산입(`meetsSurchargeSuspensionHolding` — ⑤ 화면 게이트와 같은 함수).
   const meetsSuspensionHolding = sellingHouse
-    ? meetsSurchargeSuspensionHolding(surchargeHoldingStartDate(sellingHouse), input.transferDate)
+    ? meetsSurchargeSuspensionHolding(resolveSurchargeHoldingStart(sellingHouse).date, input.transferDate)
     : false;
 
   // 2022.5.10. 전 양도분에는 12의2(가·나·다목 모두)가 없다 — 제32654호 부칙 제4조(E-14k).

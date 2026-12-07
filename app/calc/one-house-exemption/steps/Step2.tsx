@@ -28,7 +28,7 @@ import { SectionHeader } from "@/components/calc/shared/SectionHeader";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { HouseCountExemptionInputs } from "@/app/calc/transfer-tax/steps/step4-sections/HouseCountExemptionInputs";
 import { judgmentMenuFlags, type JudgmentMenu } from "@/lib/calc/judgment-menu-flags";
-import { isMultiHouseSurchargeSuppressed } from "@/lib/calc/transfer-tax-api-helpers";
+import { isSurchargeSuppressedForPrimary } from "@/lib/calc/surcharge-holding-start";
 import { TemporaryTwoHouseSection } from "@/app/calc/transfer-tax/steps/step4-sections/TemporaryTwoHouseSection";
 import { DeclaredNewHouseOriginBlock } from "@/components/calc/transfer/DeclaredNewHouseOriginBlock";
 import { RightThreeYearExceptionSection } from "@/components/calc/transfer/RightThreeYearExceptionSection";
@@ -198,10 +198,10 @@ export function Step2({ form, onChange, menu = "one_house" }: Props) {
       </ToneCard>
 
       {/*
-        T11 — 한시배제 창 안 양도(계산기 Step4와 같은 술어). 중과 경과조치 칸은 `gracePeriodInScope`가 스스로 닫는다.
+        T11 · MHS2612-MS-16·MS-24 — 한시배제 창 안 양도(계산기 Step4와 같은 술어). 중과 경과조치 칸은 `gracePeriodInScope`가 스스로 닫는다.
         나머지 중과 칸은 연다: 결과가 「이론상 중과 유형 + 유예 근거」를 함께 보여 주고, 그 유형을 이 칸들이 가른다.
       */}
-      {menu === "surcharge" && isMultiHouseSurchargeSuppressed(form.transferDate, form.assets?.[0]?.acquisitionDate) && (
+      {menu === "surcharge" && isSurchargeSuppressedForPrimary(form.transferDate, form.assets?.[0], form.houses?.length) && (
         <ToneCard tone="sky" title="다주택 중과 한시 배제기간">
           <p data-testid="surcharge-judgment-suspended-notice" className="text-sm leading-relaxed">
             양도일이 다주택 중과 한시 배제기간(2022-05-10~2026-05-09)에 해당하고 보유기간이 2년 이상이라

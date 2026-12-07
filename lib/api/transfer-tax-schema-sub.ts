@@ -238,6 +238,9 @@ export const houseSchema = z.object({
   completionDate: z.string().date().optional(),
   // ⑫ 결정 #43 — 기존주택의 연장인 행(원조합원 기존주택·자가 재건축)의 기존주택 취득일(취득 선후 판정용)
   predecessorHouseAcquisitionDate: z.string().date().optional(),
+  // ⑫ MHS2612-MS-16 — 정비사업조합 원조합원 신축주택 행의 기존건물 취득일(12의2·12호 괄호 기산) · 상가·토지 출자 원조합원 표지(확인 필요 고지만)
+  originalMemberHouseAcquisitionDate: z.string().date().optional(),
+  originalMemberNonHouse: z.boolean().optional(),
   // #2a 배우자 단독 보유 (§167의3⑨ 혼인 5년내 차감) — 레거시. 있으면 아래 3-state 응답이 우선한다
   isSpouseOwned: z.boolean().optional(),
   // ⑫ 결정 #47 — 「양도일 현재 배우자 보유」 3-state 응답(예/아니오/모름). 미응답(키 없음)과 모름은 차감하지 않는다

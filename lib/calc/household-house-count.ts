@@ -155,6 +155,24 @@ export function rightsOwnedAtTransfer<T extends { acquisitionDate?: string }>(
   return (rights ?? []).filter((r) => isOwnedAtTransfer(r.acquisitionDate, transferDate));
 }
 
+/**
+ * MHS2612-MS-04 — 「양도일 현재 주택 수 + 보유 분양권·조합원입주권 수」.
+ *   법 §104⑦2호·4호는 주택과 조합원입주권·분양권 수를 합쳐 센다. 그 세대의 한시 유예 나·다목 경과조치는
+ *   영 §167의11①12호(각 1개)·§167의4③6의2(합 3 이상)다.
+ *   양도 대상이 §104⑦의 「주택」(housing·redevelopment_apt)일 때만 권리를 더한다 — 입주권·분양권 양도는 종전 그대로(D-2).
+ *   취득일 없는 행은 ④ `buildPresaleRightsPayload`가 싣지 않으므로 세지 않는다(D-3).
+ *   산입 여부(2021.1.1. 전 분양권·지방 3억 이하 등)는 화면에서 판정하지 않는다 — 엔진 DB 값이 정본이다(D-4, 과다 개방).
+ *   ⑤·④·⑧ 범위 술어가 함께 쓴다(grace-period-scope · P-06-e 형제 게이트 · P-07-f 술어).
+ */
+export function housingPlusRightsAtTransfer(
+  form: Pick<TransferFormData, "householdHousingCount" | "presaleRights" | "transferDate">,
+  sellingAssetKind: string | undefined,
+): number {
+  const housing = parseInt(form.householdHousingCount || "1", 10) || 0;
+  if (!isOneHouseExemptionAsset(sellingAssetKind)) return housing;
+  return housing + rightsOwnedAtTransfer(form.presaleRights, form.transferDate).filter((r) => !!r.acquisitionDate).length;
+}
+
 /** §154⑨ 「같은 날 양도 순서」가 닿는 양도 대상인가 — ⑤ 입력 게이트·④ 주택 수·⑧ 검증·표시가 모두 이 한 술어다. */
 export function sameDayOrderApplies(primaryKind: string | undefined): boolean {
   return isOneHouseExemptionAsset(primaryKind);

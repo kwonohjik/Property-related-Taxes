@@ -5,17 +5,15 @@ import { householdViewOnChange } from "@/lib/calc/household-facts-view";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { meetsOneHouseResidenceRequirement } from "@/lib/tax-engine/transfer-tax-exemption";
 import { buildResidenceReqInput } from "@/lib/calc/transfer-tax-api";
-import { isMultiHouseSurchargeSuppressed } from "@/lib/calc/transfer-tax-api-helpers";
+import { isSurchargeSuppressedForPrimary } from "@/lib/calc/surcharge-holding-start";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
 import { isFullFractionalBundle } from "@/lib/calc/transfer-tax-api-asset-basics";
 import { landHoldingResidenceDirectHintApplies } from "@/lib/calc/transfer-land-holding-residence-scope";
 import { ONE_HOUSE_RESIDENCE } from "@/lib/tax-engine/legal-codes/transfer";
-import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { SectionHeader } from "@/components/calc/shared/SectionHeader";
-import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
-import { HouseCountExemptionInputs } from "./step4-sections/HouseCountExemptionInputs";
+import { HouseholdFactsSection } from "./step4-sections/HouseholdFactsSection";
 import { CalcCountExclusionLegacyNotice } from "./step4-sections/CalcCountExclusionLegacyNotice";
 import { SurchargeJudgmentSection } from "./step4-sections/SurchargeJudgmentSection";
 import { TemporaryTwoHouseSection } from "./step4-sections/TemporaryTwoHouseSection";
@@ -34,7 +32,6 @@ import { calcReplacementHouseApplies } from "@/lib/calc/replacement-house-scope"
 import { JudgmentHandoffNoticeCard } from "@/components/calc/transfer/JudgmentHandoffNoticeCard";
 import { DeclaredNewHouseOriginBlock } from "@/components/calc/transfer/DeclaredNewHouseOriginBlock";
 import { presaleRightNoHouseExceptionVisible } from "@/lib/calc/presale-right-no-house-exception-scope";
-import { HouseholdHousingCountSection } from "./step4-sections/HouseholdHousingCountSection";
 import { FirstAssetChangeNoticeCard } from "./step4-sections/FirstAssetChangeNoticeCard";
 
 // Step4 내부 공용 헬퍼 — 주택·입주권·분양권·재개발APT 계열 판정
@@ -57,8 +54,6 @@ import {
 } from "@/lib/calc/household-house-count";
 import { temporaryTwoHouseSectionVisible } from "@/lib/calc/temporary-two-house-section-scope";
 import { highValueThresholdForDisplay } from "@/lib/calc/high-value-threshold-display";
-import { countExclusionRowApplies, countExclusionRowsInScope } from "@/lib/calc/house-count-exclusion-rows";
-import { mergeContextOf } from "@/lib/calc/merge-house-origin";
 import { spouseHoldingQuestionApplies } from "@/lib/calc/spouse-holding-scope";
 
 /**
@@ -119,23 +114,6 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
   /** OH-48 — 재개발 카드의 분리 입력이 §154① 거주기간을 대신하는가(엔진 `resolveAptResidenceMonths`와 같은 조건). */
   const redevSplitResidence = !!exemptPrimary && redevSplitResidenceSupersedesStep4(exemptPrimary);
 
-  /**
-   * 토지만 출자한 조합원입주권 — §89①4호 비과세는 **같은 세대가 철거 대상 건물을 소유**한 경우에만 성립한다(#13).
-   *
-   *   §89①4호 본문: 「…관리처분계획의 인가일… 현재 제3호가목에 해당하는 **기존주택을 소유하는
-   *     세대**」 ⇒ 토지만 출자했고 세대도 그 건물을 소유하지 않았다면 불성립. 세대원이 건물을 가졌다면 성립할 여지가 있다
-   *     (재산세과-1748).
-   *   §95② 단서: 「1세대 1주택…에 해당하는 **자산**」 ⇒ 종전자산이 주택이 아니면 표2 진입 불가 — 세대원 건물 소유 「예」로 가·나목이 성립하면 표2(#13 조건 4 · 2026-10-12).
-   *
-   * 🔴 「1세대 해당」 토글은 **잠그지 않는다** — 1세대 성립은 프로그램이 판정하지 않고 사용자 선언으로 받는다(Q-3′).
-   *    토지 출자의 불성립은 1세대 문제가 아니라 §89①4호 본문(기존주택 소유) 문제이고, 판정 메뉴의 「세대원 건물 소유」 선언과
-   *    결과 고지가 말한다. subject fallback은 API 변환·validate와 동일(미입력 시 입주권 자산 → "right").
-   */
-  // 대상은 세대 기준 자산이다 — 첫 자산이 토지여도 함께 양도하는 입주권이 기준이면 그 입주권(`exemptPrimary` = 세대 기준 폼 뷰의 첫 자산).
-  const isLandContributedRight =
-    exemptPrimary?.redevOriginalAssetType === "land" &&
-    (exemptPrimary?.redevSubject || (householdKind === "right_to_move_in" ? "right" : "apt")) === "right";
-  const isOneHouseholdEffective = form.isOneHousehold;
 
   const primaryAddress =
     (exemptPrimary?.addressRoad || exemptPrimary?.addressJibun) ?? "";
@@ -163,9 +141,11 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
   // 다주택 중과 한시배제(§167의3·167의10 12의2): 양도일 ∈ [2022-05-10, 2026-05-09] AND 보유 2년 이상
   // → 중과 전면배제(일반세율)이므로 ④ 주택수·중과 판정 섹션을 숨기고 안내 카드로 대체.
   // 엔진 배제 결과(determineMultiHouseSurcharge)와 동일 조건(양도일 윈도우 + 보유기간 differenceInYears)이어야 함.
+  // 보유기간 기산일은 엔진·④와 같은 leaf다(원조합원 기존주택 취득일 · 상속개시일 — MHS2612-MS-16·MS-24).
+  const houseRowCount = form.houses?.length;
   const surchargeSuspended = useMemo(
-    () => isMultiHouseSurchargeSuppressed(form.transferDate, primaryAcquisitionDate),
-    [form.transferDate, primaryAcquisitionDate],
+    () => isSurchargeSuppressedForPrimary(form.transferDate, primary, houseRowCount),
+    [form.transferDate, primary, houseRowCount],
   );
 
   // 1세대1주택 안내 배너의 고가주택 기준금액 — 양도일 기준 6억·9억·12억 (OH-65, 안내 전용)
@@ -311,129 +291,18 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
       {/* 조정대상지역 자동 판별 안내 — 입주권·분양권(섹션② 미노출 자산)만 최상단 */}
       {householdKind !== "housing" && regulatedAutoTip}
 
-      {/* 주택·입주권·분양권: 1세대 여부 + 주택 수 + 거주기간 + 조정대상지역 */}
-      {isHousingLike(householdKind) && (
-        <section className="rounded-xl border border-sky-200 bg-sky-50/30 p-4 dark:border-sky-900/50 dark:bg-sky-950/20">
-        <SectionHeader title="① 세대·주택 현황" />
-        <div className="space-y-3">
-          {/* NH-14 — 첫 자산이 주택이 아닌데 함께 양도하는 주택 때문에 이 칸이 열렸다. 그 주택이 세대 사실을 첫 자산의 폼 값으로 받는다. */}
-          {householdFactsOpenedByCompanion(form) && (
-            <ToneCard tone="sky" title={`함께 양도하는 ${householdKind === "right_to_move_in" ? "조합원입주권" : "주택"}의 세대·주택 현황`}>
-              <p className="text-caption leading-relaxed text-sky-800 dark:text-sky-300" data-testid="household-facts-companion-notice">
-                {householdKind === "right_to_move_in"
-                  ? "첫 자산이 주택이 아니어도, 함께 양도하는 조합원입주권의 §89①4호 비과세 판정은 이 세대 현황(1세대 여부·세대 보유 주택·분양권·입주권)을 사용합니다."
-                  : "첫 자산이 주택이 아니어도, 함께 양도하는 주택의 1세대1주택 비과세·다주택 중과 판정은 이 세대 현황(1세대 여부·세대 보유 주택·분양권·입주권)을 사용합니다."}
-                양도일 현재 기준으로 입력하세요.
-              </p>
-            </ToneCard>
-          )}
-          {/* 1세대 여부 */}
-          <ToggleCard
-            data-field="isOneHousehold"
-            checked={isOneHouseholdEffective}
-            onCheckedChange={(v) => onChange({ isOneHousehold: v })}
-            title="1세대 해당"
-            description="독립적인 생계를 유지하는 세대"
-            tone="violet"
-          />
-          {isLandContributedRight && (
-            <div
-              className="rounded-lg border border-amber-200 bg-amber-50/50 px-3 py-2 text-caption leading-relaxed text-amber-900 dark:text-amber-200 dark:bg-amber-950/40"
-              data-testid="land-contributed-right-notice"
-            >
-              <p className="font-medium">토지만 출자한 조합원입주권</p>
-              <p className="mt-0.5">
-                §89①4호 비과세는 관리처분계획 인가일과 양도일 현재 <b>같은 세대가 철거 대상 건물(기존주택)을 소유</b>한 경우에만 성립합니다
-                (소득세법 §89①4호 본문 · 재산세과-1748). 그 선언은 판정 메뉴 §89①4호 카드에서 받습니다
-                {exemptPrimary?.redevLandHouseholdOwnedBuilding === "yes"
-                  ? " — 「예」로 선언되어 있습니다."
-                  : exemptPrimary?.redevLandHouseholdOwnedBuilding === "no"
-                    ? " — 「아니오」로 선언되어 비과세·고가 안분을 적용하지 않습니다."
-                    : " — 선언이 없어 비과세·고가 안분을 적용하지 않습니다(확인 필요)."}
-                {" "}장기보유특별공제 표2(1세대1주택 우대)도 「예」로 선언해 비과세 요건이 성립할 때만 적용합니다(§95② 단서).
-              </p>
-            </div>
-          )}
-
-          <HouseholdHousingCountSection
-            form={form}
-            onChange={onChange}
-            primaryKind={householdKind}
-            derivedHouseholdHousingCount={derivedHouseholdHousingCount}
-            houseCountLocked={houseCountLocked}
-          />
-
-          {/*
-            세대 보유 조합원입주권 수 — right_to_move_in 자산 유형에서만 노출 (§89①4호 본문 판정).
-            PR-D(2026-10-05, 계획서 §4-6 Q-20) — 숫자 칸(0/1/2+)이 아래 「분양권·입주권」 목록과
-            같은 사실의 **이중 입력**이었다(V-5). 숫자 칸을 없애고 양도 대상 입주권 1개 + 목록의
-            조합원입주권(`type: "redevelopment_right"`) 항목 수로 도출한다 — ④ 단건·다건과 같은
-            leaf(`resolveHouseholdRightCount`, 3중 패턴).
-          */}
-          {householdKind === "right_to_move_in" && (
-            <div className="space-y-1.5">
-              <label className="block text-sm font-medium">세대 보유 조합원입주권 수</label>
-              <p className="text-sm" data-testid="household-right-count-derived">
-                {derivedHouseholdRightCount}개
-                <span className="ml-1.5 text-xs text-muted-foreground">
-                  (이번에 양도하는 입주권 {soldRightCount}개 + 아래 목록의 조합원입주권 항목 수로 자동 산정됩니다)
-                </span>
-              </p>
-              {/*
-                §89①4호 가목 본문 요건 안내 — 분양권 보유 여부는 **아래 목록이 정본**이라 「없음」 확인이 있을 때만
-                「미보유」를 적는다(S15-13 — 입주권 항목만 있는 목록은 입주권 수가 2가 되어 이 안내가 숨는다). 목록에 분양권이 있으면 가·나목 모두 분양권 요건을 받는다 — 2022.1.1. 전 취득분
-                적용 범위는 법률 제18578호 부칙 제7조 ②·③(법제처 실독)이라 여기서 충족·불성립을 가르지 않는다.
-              */}
-              {isOneHouseholdEffective && derivedHouseholdRightCount === 1 && form.householdHousingCount === "0" && (
-                <div
-                  className="rounded-lg border border-violet-200 bg-violet-50/40 px-3 py-2 text-xs text-violet-900 dark:text-violet-200 dark:bg-violet-950/40"
-                  data-testid="one-right-requirement-notice"
-                >
-                  <p className="font-medium">1세대1입주권 비과세 요건 (양도일 현재)</p>
-                  <p className="mt-0.5 text-caption leading-relaxed text-violet-800 dark:text-violet-200">
-                    {form.presaleRights.some((p) => p.type === "presale_right") ? (
-                      <>
-                        다른 주택 없음(0채) + 1입주권만(1개)이 입력되어 있습니다. 가목·나목은 <b>분양권을 보유하지 않을 것</b>도
-                        요구하며, 아래 목록의 분양권이 이 요건에 걸리는지는 입주권 취득일(관리처분계획인가일)과 분양권 취득일
-                        (2022.1.1. 전·후)에 따라 갈립니다 — {REDEVELOPMENT.ONE_RIGHT_PRESALE_ADDENDUM}.
-                      </>
-                    ) : form.householdNoPresaleRightsConfirmed ? (
-                      <>다른 주택 없음(0채) + 1입주권만(1개) + <b>분양권 미보유</b>로 입력되어 있습니다.</>
-                    ) : (
-                      <>
-                        다른 주택 없음(0채) + 1입주권만(1개)이 입력되어 있습니다. 가목·나목은 <b>분양권을 보유하지 않을 것</b>도
-                        요구하므로 아래에서 분양권 보유 여부를 입력하세요.
-                      </>
-                    )}{" "}
-                    인가일 기준 보유·거주요건(§89①3호 가목 기존주택 소유)은 판정 메뉴에서 선언한 사실을 1단계 「판정 불러오기」로 가져오며, 이 화면에서는 수정할 수 없습니다.
-                  </p>
-                </div>
-              )}
-
-              {/*
-                세대 보유 분양권·입주권 — §89①4호 가목 「다른 주택 **또는 분양권**을 보유하지
-                아니할 것」 + 본문 「조합원입주권을 1개 보유한 1세대」(위 입주권 수도 이 목록에서
-                도출한다). ④ 주택수·중과 판정 섹션은 세대 주택 2채 이상에서만 이 목록을 렌더하는데,
-                가목이 요구하는 상태는 「주택 0채」라 **분양권을 선언할 경로가 전무했다**(L1-03).
-                ④ 목록이 렌더 중이면 중복이므로 그 술어(`houseRosterRendered`)의 부정일 때만 연다 — 값은 같은 `form.presaleRights`다.
-              */}
-              {!houseRosterRendered(householdView, householdKind) && (
-                <PresaleRightsSection
-                  rights={householdView.presaleRights}
-                  onChange={(presaleRights) => householdOnChange(presaleRightsPatchWithConfirmClear(presaleRights))}
-                  showSpouseOwned={spouseHoldingQuestionApplies(householdView)}
-                  primaryKind={householdKind}
-                  confirmed={householdView.householdNoPresaleRightsConfirmed}
-                  onConfirmedChange={(v) => householdOnChange({ householdNoPresaleRightsConfirmed: v })}
-                  transferDate={householdView.transferDate}
-                />
-              )}
-            </div>
-          )}
-
-        </div>
-        </section>
-      )}
+      <HouseholdFactsSection
+        form={form}
+        onChange={onChange}
+        householdKind={householdKind}
+        householdView={householdView}
+        householdOnChange={householdOnChange}
+        exemptPrimary={exemptPrimary}
+        derivedHouseholdHousingCount={derivedHouseholdHousingCount}
+        houseCountLocked={houseCountLocked}
+        derivedHouseholdRightCount={derivedHouseholdRightCount}
+        soldRightCount={soldRightCount}
+      />
 
       {/* ② 1세대1주택 비과세 판정 — 취득일 조정지역·거주기간·§154① 면제사유 (비과세 트랙)
           재개발 신축주택도 §89①3호가목의 「주택」이라 같은 판정을 받는다(술어 JSDoc 참조). */}
@@ -686,57 +555,14 @@ export function Step4({ form, onChange }: { form: TransferFormData; onChange: (d
           계속 검증해 지울 화면이 없는 dead-end가 됐다. ⑧의 skip은 D4-03에서 이미 걷어낸
           것이므로(무검증 통과 비대칭) 고칠 곳은 렌더 게이트다. */}
       <CalcCountExclusionLegacyNotice form={form} onChange={onChange} />
-      {surchargeSuspended && houseRosterRendered(form, householdKind) && (
-        <section className="rounded-xl border border-violet-200 bg-violet-50/30 p-4 dark:border-violet-900/50 dark:bg-violet-950/20">
-          <SectionHeader
-            title="④ 주택수 판정 (비과세)"
-            description="세대 보유 주택·분양권·상속주택·감면주택은 1세대1주택 비과세 판정의 주택수를 바꿉니다 — 중과 한시배제와 무관합니다"
-          />
-          <div className="space-y-3">
-            {/*
-              🔴 §155②③ — 한시배제 창에서 상속주택 선언 경로가 사라져 있었다.
-
-              「소득세법 시행령」 §155②·③은 「제154조제1항을 적용할 때 … 국내에 1개의 주택을
-              소유하고 있는 것으로 본다」로 **§89①3호 비과세** 판정을 바꾼다. §104⑦ 중과와는
-              층위가 다르다. 그런데 `houses[]`의 유일한 입력 위젯인 `HousesListSection`이
-              ④(중과 트랙) 게이트 안에 있어, 한시배제 창(2022-05-10~2026-05-09) 안의
-              양도에서는 `isInherited`를 켤 칸 자체가 없었다 → 유효 주택수가 2로 남아
-              12억 비과세를 통째로 잃었다(실측: 양도 10억·취득 5억·2014-01-01 취득·
-              2025-06-01 양도·상속주택 1채 → 선언 시 총부담 0 ↔ 미선언 시 141,966,000원).
-
-              같은 게이트가 `presaleRights`도 가둔다 — 「소득세법」 §89②(주택 + 권리 보유 세대의
-              주택 양도 → §89①3호 배제) 역시 비과세 축이다. ② 섹션은 `< 2`에서만 열므로
-              2채 이상 + 한시배제에서는 선언 경로가 없었다.
-
-              ④와 이 분기는 `surchargeSuspended`로 **배타**라 같은 배열을 두 컴포넌트가
-              각각 patch하는 last-write-wins 위험이 없다(D4-03과 동일 논거). 두 분기가 같은 JSX를
-              복제해 한쪽만 고쳐 갈라지는 것이 이 결함의 원인이었으므로 3종은
-              `HouseCountExemptionInputs` 한 곳에 모았다.
-
-              여기서 열지 않는 것은 **중과 전용** 둘뿐이다 —
-                · 양도일 기준 조정대상지역 (이 분기에 없음)
-                · 중과 경과조치 나·다목 (`hideGracePeriod`) — 창 안에서는
-                  `checkGracePeriodExemption`의 가목 우선 게이트가 내용과 무관하게
-                  `suspended: true`를 내므로 **증명 가능한 no-op**이다.
-                  ⑧ validate도 같은 조건으로 건너뛴다(보이지 않는 필드 차단 방지).
-            */}
-            <HouseCountExemptionInputs
-              form={householdView}
-              onChange={householdOnChange}
-              hideGracePeriod
-              countExclusionEnabled={countExclusionRowsInScope(householdKind)}
-              countExclusionApplies={(h) => countExclusionRowApplies(householdKind, h)}
-              // §155④⑤ 합가 전 소유 쪽 — 판정 메뉴와 같은 파생(합가일 없으면 undefined, PR-2).
-              mergeContext={mergeContextOf(form)}
-            />
-          </div>
-        </section>
-      )}
-
       {/* ④ 주택수·중과 판정 — 세대 주택 목록·감면주택 제외·양도일 조정대상지역 (중과 트랙).
           800줄 정책으로 `step4-sections/SurchargeJudgmentSection.tsx`로 분리(2026-09-02). */}
-      {!surchargeSuspended && houseCountInputsVisible(form, householdKind) && (
+      {/* MHS2612-MS-16·MS-24 — 한시배제 분기(「④ 주택수 판정 (비과세)」)도 같은 컴포넌트·같은 자리다.
+          원조합원 블록의 기존주택 취득일이 `surchargeSuspended`를 뒤집으므로(isSurchargeSuppressedForPrimary) 두 자리로 나누면
+          입력 중 섹션이 언마운트돼 월·일이 지워진다. 배타(같은 배열을 두 컴포넌트가 patch하는 위험 없음)는 그대로다. */}
+      {(surchargeSuspended ? houseRosterRendered(form, householdKind) : houseCountInputsVisible(form, householdKind)) && (
         <SurchargeJudgmentSection
+          suspended={surchargeSuspended}
           form={form}
           onChange={onChange}
           primaryKind={primaryKind}

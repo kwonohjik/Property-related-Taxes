@@ -66,10 +66,25 @@ export interface HouseInfo {
   shareAcquisitionDate?: Date;
   /**
    * 양도 행의 「법 제95조제4항에 따른 보유기간」 기산일이 행 취득일과 다를 때 — §97의2① 이월과세 자산은 §95④ 단서로 **증여자 취득일**부터 센다.
-   * 영 §167의3①12의2·§167의10①12의2(한시배제 2년)와 12호(10년)의 보유 요건만 이 날짜를 읽는다(`surchargeHoldingStartDate`).
+   * 영 §167의3①12의2·§167의10①12의2(한시배제 2년)와 12호(10년)의 보유 요건만 이 날짜를 읽는다(`resolveSurchargeHoldingStart` — `multi-house-surcharge-holding-start.ts`).
    * 행 취득일(주택 수 선후·제9270호 부칙 §14① 「취득한」 등)은 바꾸지 않는다. 엔진 내부 값(STEP 0.5가 이월과세 시나리오 A에서 싣는다).
    */
   holdingPeriodStartDate?: Date;
+  /**
+   * MHS2612-MS-16 — `holdingPeriodStartDate`가 어느 사유의 기산일인가(STEP 0.5만 싣는다 · Zod 없음). 없으면 이월과세 증여자 취득일(`carryover_donor`).
+   * 재개발 `redev_land_household_building`은 P-03-c가 더한다.
+   */
+  holdingPeriodStartKind?: "carryover_donor" | "redev_successor_completion" | "redev_land_completion";
+  /**
+   * MHS2612-MS-16 — 정비사업조합 조합원이 기존건물과 그 부수토지를 제공해 받은 신축주택 행의 **기존건물 취득일**(12의2·12호 괄호의 기산일).
+   * `predecessorHouseAcquisitionDate`와 달리 자가 재건축은 싣지 않는다(괄호는 조합원만). 행 취득일(완공일)보다 늦은 값은 기산에 쓰지 않는다.
+   */
+  originalMemberHouseAcquisitionDate?: Date;
+  /**
+   * MHS2612-MS-16 — 상가·토지 등을 출자한 원조합원(`original_member_non_house`) 경위 행의 표지. 기산일은 바꾸지 않는다(건물 취득일 칸이 없다 · P-03-V4).
+   * 결론이 갈릴 때만 확인 필요를 낸다(`holdingStartNotices`).
+   */
+  originalMemberNonHouse?: boolean;
   /** 공시가격 (원) — 취득 시 기준 */
   officialPrice: number;
   /**
@@ -964,6 +979,16 @@ export interface MultiHouseSurchargeResult {
    * 중과 유형이 정해진 반환(Step 7)에만 싣는다 — 신고서 ③ «주택과 조합원입주권 또는 분양권» 코드 표시 전용(R-c10-04). 세액 불변.
    */
   countedRightCount?: number;
+  /**
+   * [echo] MHS2612-MS-16·MS-24 — 12의2(한시 유예 보유 2년)·구 12호(10년 보유 배제) 「법 §95④ 보유기간」 기산일이 행 취득일과 다를 때(kind ≠ `acquisition`)
+   * 양도일이 그 호의 창 안일 때만 싣는다. 세액 불변 — `provision`은 어느 호의 기산인지다(화면 문구를 호별로 가른다).
+   */
+  holdingStart?: {
+    kind: "carryover_donor" | "redev_successor_completion" | "redev_land_completion" | "original_member_house" | "share" | "inheritance";
+    startDate: Date;
+    rowAcquisitionDate: Date;
+    provision: "12의2" | "12";
+  };
 }
 
 // ============================================================

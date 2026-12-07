@@ -59,6 +59,7 @@ import { buildLandRebuildPayload } from "./transfer-land-rebuild";
 import { anyPartCarryover } from "./transfer-land-part-cause";
 import { legacyExpenseMovesToParts } from "./split-legacy-expense";
 import { buildHousesPayload } from "./transfer-tax-api-houses";
+import { rosterOriginQuestionOpen } from "./roster-origin-question";
 import { householdFactsAssetOf } from "./household-facts-asset";
 import { householdFactsFormView } from "./household-facts-view";
 import { householdFactsCompanionAssetId } from "./household-facts-view";
@@ -155,6 +156,8 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
     form.presaleRights.length,
     form.sellingHouseExclusion,
     form.transferDate,
+    // MHS2612-MS-16 — 원조합원 기존건물 취득일은 ⑤ 경위 질문이 열린 행만(⑤ `HousesListSection`과 같은 leaf)
+    { originQuestionOpen: (h) => rosterOriginQuestionOpen(form, h, false) },
   );
 
   // ── 세대 보유 분양권·입주권 (취득일 입력분만 — §104⑦2호·4호 주택수 산입) ──

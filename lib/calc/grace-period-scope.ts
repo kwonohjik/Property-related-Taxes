@@ -8,9 +8,13 @@
  *
  * | 층 | 종전 조건 |
  * |---|---|
- * | ⑤ 위젯 노출 | `!hideGracePeriod && isOneHousehold && 주택수≥2 && (houses>0 ‖ 분양권>0)` |
+ * | ⑤ 위젯 노출 | `!hideGracePeriod && isOneHousehold && 주택수≥2(MS-04: 주택+권리) && (houses>0 ‖ 분양권>0)` |
  * | ④ 전송 | `housesPayload && form.gracePeriod` — 즉 `isHousingLike(주자산) && (houses>0 ‖ 분양권>0)` |
  * | ⑧ validate | `!graceHidden && **houses.length > 0** && form.gracePeriod` |
+ *
+ * MHS2612-MS-04 — 아래 표의 「주택수≥2」는 **주택 + 양도일 현재 보유 분양권·조합원입주권 수 ≥ 2**로 바뀌었다
+ * (`housingPlusRightsAtTransfer`, 법 §104⑦2호·4호). 기준 자산도 `form.assets[0]`이 아니라 세대 기준 자산이다
+ * (`householdFactsAssetOf` — 토지 먼저 함께 양도 묶음에서 ⑤ 뷰와 ④⑧ 원래 폼이 같은 자산을 본다).
  *
  * 두 갈래로 갈라졌다:
  *
@@ -28,25 +32,28 @@
  *    `suspended: true`를 낸다. 그래서 「창 안 = 범위 밖」은 이 술어에서도 유지한다.
  */
 
-import { isMultiHouseSurchargeSuppressed } from "./transfer-tax-api-helpers";
+import { isSurchargeSuppressedForPrimary } from "./surcharge-holding-start";
 import { isHousingLike } from "./housing-like-asset";
-import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
+import { householdFactsAssetOf } from "./household-facts-asset";
+import { housingPlusRightsAtTransfer } from "./household-house-count";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 
 export function gracePeriodInScope(
   form: Pick<
     TransferFormData,
-    "transferDate" | "assets" | "isOneHousehold" | "householdHousingCount" | "houses" | "presaleRights"
+    "transferDate" | "assets" | "assetSplitMode" | "isOneHousehold" | "householdHousingCount" | "houses" | "presaleRights"
   >,
 ): boolean {
-  const primary = form.assets?.[0];
+  // MHS2612-MS-04 — 세대 기준 자산으로 판정한다(D-8). 함께 양도 묶음에서 토지가 먼저여도 ⑤(세대 기준 뷰)와 ④⑧(원래 폼)이 같은 자산을 본다.
+  const primary = householdFactsAssetOf(form.assets, form.assetSplitMode);
   if (!primary) return false;
   // ④가 `housesPayload`로 이미 요구하던 조건 — 양도 물건이 주택 계열이 아니면 중과 축 자체가 없다.
   if (!isHousingLike(primary.assetKind)) return false;
   // 한시배제 창 안 = 증명 가능한 no-op (위 ⚠️).
-  //   이월과세는 증여 등기접수일(④ 와이어 `acquisitionDate` · Step4 한시배제 카드와 같은 leaf · L23).
-  if (isMultiHouseSurchargeSuppressed(form.transferDate, primaryAcquisitionDateOf(primary))) return false;
+  //   보유기간 기산일은 ④ 와이어(원조합원 기존주택 취득일 · 상속개시일 · 이월과세 증여 등기접수일)와 같은 leaf다 — MHS2612-MS-16·MS-24.
+  if (isSurchargeSuppressedForPrimary(form.transferDate, primary, form.houses?.length)) return false;
   if (!form.isOneHousehold) return false;
-  if ((parseInt(form.householdHousingCount || "1", 10) || 0) < 2) return false;
+  // MHS2612-MS-04 — 주택 + 양도일 현재 권리 수(D-2·D-3). 종전은 주택만 세어 1+권리 세대의 입력이 ⑤·④·⑧ 모두 닫혔다.
+  if (housingPlusRightsAtTransfer(form, primary.assetKind) < 2) return false;
   return (form.houses?.length ?? 0) > 0 || (form.presaleRights?.length ?? 0) > 0;
 }

@@ -19,6 +19,7 @@
  */
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import type { TaxIncentiveRentalFacts } from "@/lib/stores/calc-wizard-asset-nbl";
+import { housingPlusRightsOfForm } from "./house-count-inputs-scope";
 import { aptDeadlineExtensionIncomplete, aptDeadlineExtensionPayload } from "./apt-deadline-extension-scope";
 import { rentalDeclarationUrbanLifeQuestionInScope } from "./apt-deadline-extension-scope";
 import type { RentalDeclaration } from "@/lib/stores/calc-wizard-asset-nbl";
@@ -26,14 +27,15 @@ import type { RentalDeclaration } from "@/lib/stores/calc-wizard-asset-nbl";
 type SellingExclusion = TransferFormData["sellingHouseExclusion"];
 
 /**
- * ⑤ 「양도 주택이 조특법 감면 임대주택인 경우」 섹션을 렌더하는가 — 2호 섹션과 **같은 게이트(2채)**.
+ * ⑤ 「양도 주택이 조특법 감면 임대주택인 경우」 섹션을 렌더하는가 — 2호 섹션과 **같은 게이트(주택+권리 수 2 이상)**.
  * 3호도 2주택에서 §167의10①2호(「제167조의3제1항제2호부터 제8호까지」 준용)로 성립하고 엔진이
  * `effectiveHouseCount >= 2`에서 판정한다. 켜져 있으면 주택수와 무관하게 남긴다(끌 화면이 사라지면
  * ⑧의 임대기간 요구가 막다른 길이 된다).
  */
 export function sellingHouseTaxIncentiveRentalVisible(form: TransferFormData): boolean {
   if (form.sellingHouseExclusion?.taxIncentiveRental?.isTaxIncentiveRental) return true;
-  return parseInt(form.householdHousingCount || "1", 10) >= 2;
+  // MHS2612-N1 — 주택 + 권리 수(영 §167의11①2호·§167의4③2호).
+  return housingPlusRightsOfForm(form) >= 2;
 }
 
 /** 양도 주택의 2호 선언이 켜져 있으면 임대기간·아파트 여부는 그 칸을 쓴다. */

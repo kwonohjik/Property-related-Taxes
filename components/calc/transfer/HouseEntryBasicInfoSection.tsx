@@ -163,6 +163,12 @@ export function HouseEntryBasicInfoSection({
             value={house.acquisitionDate}
             onChange={(v) => onUpdate({ acquisitionDate: v })}
           />
+          {/* MHS2612-MS-24 — 상속 행의 12의2·12호 보유기간은 상속개시일부터 센다(영 §162①5호). 피상속인 취득일을 넣으면 보유가 길어져 결론이 뒤집힌다. */}
+          {house.isInherited && (
+            <p className="text-micro text-muted-foreground" data-testid="house-row-acq-inherited-hint">
+              상속받은 주택은 상속개시일을 넣으세요(상속받은 입주권·분양권이 완공된 주택은 완공일). 피상속인 취득일이 아닙니다.
+            </p>
+          )}
         </div>
 
         {/* 준공일 (가목 소형신축 3호) — 중과 축이라 판정 메뉴에는 없다 */}
