@@ -108,6 +108,6 @@ test.describe("취득세 간주취득 — §15② 단서 입력 경로", () => {
 
     // 결과 카드에 물건별 표가 뜬다
     await expect(page.getByTestId("deemed-bucket-breakdown")).toBeVisible();
-    await expect(page.getByText("물건별 (아래 표)")).toBeVisible();
+    await expect(page.getByText("물건별 (위 표)")).toBeVisible();
   });
 });
