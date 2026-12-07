@@ -122,3 +122,9 @@
 1. Pre-Do: V-1·V-2 조문 확인 → V-3 실측 → anchor A~G 작성 → 수정 전 실패 확인
 2. PR-1 엔진 → `acquisition-cost-review` → push(load 게이트) → CI 전건 SUCCESS + head 일치 → 머지
 3. PR-2 화면·PDF → `ui-engine-sync-checker` → Playwright → 머지
+
+## 후속 — 형제 리뷰 2026-12-07 (AQ-1 · AQ-2)
+
+- **AQ-1** 자경농지 면적 한도 초과: 본세 감면은 한도 면적 비율(지특령 §3②3호 「초과부분만을 경감대상에서 제외」)로 줄이는데 지방교육세 감면은 전체 × 50%였다. 자경농지 결과의 `eligibleAreaShare`(한도 면적/취득 면적)를 `computeReductionSurtax`에 넘겨 경감대상 교육세 × 50%로 고쳤다. 실측: 농지 3억·60,000㎡ → 교육세 감면 300,000 → 150,000, 납부 7,050,000 → 7,200,000. 계산 과정 문구도 경감대상 비율을 말한다.
+- **AQ-2** 지방교육세 본문 경로(사치성·§15① 특례)의 표준세율 본세 `Math.floor(taxBase × basicRate)` → `applyRate` — 6억~9억 선형보간 세율에서 1원 과소(623,250,000 → 722,969 vs 722,970). 1b960fcf3의 「교육세·농특세 경로 영향 없음」은 이 경로에서 사실과 달랐다.
+- anchor: `__tests__/tax-engine/acquisition-tax/aq1-aq2-surtax.anchor.test.ts`(6건 · 격자 6억~9억 1만원 단위 · 뮤테이션 2/2).

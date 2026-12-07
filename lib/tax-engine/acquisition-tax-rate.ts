@@ -498,7 +498,8 @@ export function calcLocalEducationTax(input: AdditionalTaxInput): number {
     // 사치성이면 표준본세 = taxBase×basicRate. 비중과면 acquisitionTax가 곧 표준본세
     // (6~9억 선형보간 BigInt 정밀도 보존).
     // §15① 특례(환매 주택)도 본세가 표준세율 본세가 아니므로 표준세율로 다시 산출한다.
-    const standardTax = isSurcharged || input.isSpecialRate ? Math.floor(taxBase * basicRate) : acquisitionTax;
+    // applyRate — 6억~9억 선형보간 세율(소수 넷째 자리)을 double로 곱하면 1원 과소(623,250,000 × 1.16% → 7,229,699).
+    const standardTax = isSurcharged || input.isSpecialRate ? applyRate(taxBase, basicRate) : acquisitionTax;
     return Math.floor(standardTax * 0.5 * ACQUISITION_CONST.EDU_RATE);
   }
 

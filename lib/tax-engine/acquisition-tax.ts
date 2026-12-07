@@ -619,6 +619,8 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     formula?: string;
     /** 감면법령이 정한 취득세 감면율 — 지방교육세 연동(§151①1호 다목1)) · 정액 공제면 undefined */
     reductionRate?: number;
+    /** 자경농지 면적 한도 초과 — 경감대상 비율(지특령 §3②3호) */
+    eligibleAreaShare?: { eligibleArea: number; totalArea: number };
   }
   const reductionCandidates: ReductionCandidate[] = [];
 
@@ -656,6 +658,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
       legalBasis: ACQUISITION.SELF_CULTIVATION_REDUCTION,
       label: "자경농지 감면 (50%)",
       reductionRate: ACQUISITION_CONST.SELF_CULTIVATION_REDUCTION_RATE,
+      eligibleAreaShare: selfCultivResult.eligibleAreaShare,
     });
   }
 
@@ -672,6 +675,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     reductionType,
     reductionAmount,
     reductionRate: (bestReduction as ReductionCandidate).reductionRate,
+    eligibleAreaShare: (bestReduction as ReductionCandidate).eligibleAreaShare,
     localEducationTax: additional.localEducationTax,
     propertyType: input.propertyType,
     areaSqm: input.areaSqm,
@@ -700,7 +704,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     input, effectiveInput, taxBaseResult, taxBase, basicRateDecision, corpSurchargeResult, surchargeDecision,
     specialRateResult, shareRateBasis, finalRate, acquisitionTax, ruralSpecialTax, additional, totalTax,
     surchargeTypeForEdu, reductionAmount, reductionType, bestReduction, totalTaxAfterReduction,
-    reductionSurtax,
+    reductionSurtax, selfCultivationShare: (bestReduction as ReductionCandidate).eligibleAreaShare,
   }));
   // V-3: 부담부증여는 유상분(§13의2①)·무상분(§13의2②)을 따로 중과 판정한다 — 분리 전 단일 판정
   // (`surchargeDecision`)은 전체를 무상취득으로 보아 「중과 아님」이 된다. 부분 중 하나라도 중과면 최상위에 싣는다.
