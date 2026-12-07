@@ -54,8 +54,8 @@ export function Step1({ form, set }: { form: FormState; set: FormSet }) {
     [form.stockItems, form.deathDate],
   );
   const presumedTotal = useMemo(
-    () => sumPresumedItems(form.presumedItems),
-    [form.presumedItems],
+    () => sumPresumedItems(form.presumedItems, form.deathDate || undefined),
+    [form.presumedItems, form.deathDate],
   );
 
   return (
@@ -142,6 +142,7 @@ export function Step1({ form, set }: { form: FormState; set: FormSet }) {
         <PresumedInheritanceInput
           items={form.presumedItems}
           heirs={form.heirs}
+          deathDate={form.deathDate || undefined}
           onChange={(items) => set({ presumedItems: items })}
         />
       </CollapsibleEstateGroup>

@@ -149,7 +149,7 @@ export function runEstateValuationSteps(
     | { items: ReturnType<typeof evaluatePresumedInheritance>["items"]; total: number }
     | undefined;
   if (input.presumedItems && input.presumedItems.length > 0) {
-    const presumedResult = evaluatePresumedInheritance(input.presumedItems);
+    const presumedResult = evaluatePresumedInheritance(input.presumedItems, input.deathDate);
     presumedTotal = presumedResult.total;
     presumedDetail = presumedResult;
     for (const ir of presumedResult.items) {

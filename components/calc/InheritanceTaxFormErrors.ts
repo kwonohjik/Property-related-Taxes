@@ -4,6 +4,7 @@
  * `InheritanceTaxForm.tsx`에서 분리했다(800줄 정책). 그 파일은 폼 상태·렌더링을 맡고,
  * 여기는 필드 라벨·API 오류 포매팅·단계별 필수값 수집만 맡는다(순수 함수 · leaf).
  */
+import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateUnlistedStockV2 } from "@/lib/calc/inheritance-validate";
 import { validateListedStockBesshi } from "@/lib/calc/inheritance-validate";
@@ -189,6 +190,9 @@ export function collectStepErrors(step: number, form: FormState): string[] {
         if (e) errors.push(e);
       }
     }
+    // §15 상속추정 시기 — 최종 validateInheritanceTaxInput·⑫와 같은 술어
+    const presumedEraErr = presumedEraIssue(form.deathDate || undefined, form.presumedItems.length);
+    if (presumedEraErr) errors.push(presumedEraErr);
   }
   if (step === 2) {
     // 방안 C — 협의분할 ON 모드일 때만 항목 검증

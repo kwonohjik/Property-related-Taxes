@@ -36,6 +36,8 @@ import {
 interface PresumedInheritanceInputProps {
   items: PresumedInheritanceItem[];
   heirs: Heir[];
+  /** 상속개시일 — 2003.1.1. 전이면 기준금액을 차감하지 않는다(엔진 evaluatePresumedItem) */
+  deathDate?: string;
   onChange: (items: PresumedInheritanceItem[]) => void;
 }
 
@@ -89,11 +91,12 @@ const newId = () => `presumed_${Date.now()}_${++nextId}`;
 
 interface PresumedTableProps {
   items: PresumedInheritanceItem[];
+  deathDate?: string;
   selectedId: string | null;
   onSelect: (id: string) => void;
 }
 
-function PresumedTable({ items, selectedId, onSelect }: PresumedTableProps) {
+function PresumedTable({ items, deathDate, selectedId, onSelect }: PresumedTableProps) {
   if (items.length === 0) return null;
   return (
     <div className="overflow-x-auto" role="group" aria-label="추정상속재산 목록">
@@ -110,7 +113,7 @@ function PresumedTable({ items, selectedId, onSelect }: PresumedTableProps) {
         <tbody>
           {items.map((it) => {
             const meta = CATEGORY_META[it.category];
-            const result = evaluatePresumedItem(it);
+            const result = evaluatePresumedItem(it, deathDate);
             const hasAllocation = (it.heirAllocations?.length ?? 0) > 0;
             const handleKeyDown = (e: React.KeyboardEvent<HTMLTableRowElement>) => {
               if (e.key === "Enter" || e.key === " ") {
@@ -184,13 +187,14 @@ function PresumedTable({ items, selectedId, onSelect }: PresumedTableProps) {
 
 interface PresumedItemEditorProps {
   item: PresumedInheritanceItem;
+  deathDate?: string;
   heirs: Heir[];
   onUpdate: (patch: Partial<PresumedInheritanceItem>) => void;
 }
 
-function PresumedItemEditor({ item, heirs, onUpdate }: PresumedItemEditorProps) {
+function PresumedItemEditor({ item, deathDate, heirs, onUpdate }: PresumedItemEditorProps) {
   const meta = CATEGORY_META[item.category];
-  const result = evaluatePresumedItem(item);
+  const result = evaluatePresumedItem(item, deathDate);
 
   return (
     <div className="space-y-3">
@@ -232,7 +236,16 @@ function PresumedItemEditor({ item, heirs, onUpdate }: PresumedItemEditorProps) 
       {result.thresholdTriggered && (
         <div className="text-xs px-2 py-1.5 rounded bg-white dark:bg-slate-900 border border-border space-y-0.5">
           <div>소명대상 {formatKRW(result.scrutinyAmount)} − 확인 {formatKRW(item.verifiedUseAmount)} = 미소명 {formatKRW(result.unverifiedAmount)}</div>
-          <div>− 기준차감 {formatKRW(result.baseDeduction)} (처분액의 20%와 2억원 중 작은 금액)</div>
+          {result.baseDeductionApplied ? (
+            <div>− 기준차감 {formatKRW(result.baseDeduction)} (처분액의 20%와 2억원 중 작은 금액)</div>
+          ) : (
+            <div>
+              기준금액 {formatKRW(result.baseDeduction)} (처분액의 20%와 2억원 중 작은 금액) —{" "}
+              {result.unverifiedAmount < result.baseDeduction
+                ? "미소명이 기준금액에 못 미쳐 추정하지 않습니다"
+                : "2002.12.31. 이전 상속개시라 차감하지 않고 미소명 전액을 더합니다"}
+            </div>
+          )}
           <div className="font-semibold pt-0.5 border-t border-border">
             추정상속재산 가산 = {formatKRW(result.addedAmount)}
           </div>
@@ -258,6 +271,7 @@ function PresumedItemEditor({ item, heirs, onUpdate }: PresumedItemEditorProps) 
 export function PresumedInheritanceInput({
   items,
   heirs,
+  deathDate,
   onChange,
 }: PresumedInheritanceInputProps) {
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -289,7 +303,7 @@ export function PresumedInheritanceInput({
     if (selectedId === removedId) setSelectedId(null);
   };
 
-  const total = items.reduce((s, it) => s + evaluatePresumedItem(it).addedAmount, 0);
+  const total = items.reduce((s, it) => s + evaluatePresumedItem(it, deathDate).addedAmount, 0);
 
   return (
     <div className="space-y-3">
@@ -323,7 +337,7 @@ export function PresumedInheritanceInput({
           해당하는 항목이 있으면 위 버튼으로 추가하세요.
         </p>
       ) : (
-        <PresumedTable items={items} selectedId={selectedId} onSelect={setSelectedId} />
+        <PresumedTable items={items} deathDate={deathDate} selectedId={selectedId} onSelect={setSelectedId} />
       )}
 
       {/* 편집 모달 */}
@@ -346,6 +360,7 @@ export function PresumedInheritanceInput({
             {selectedItem && (
               <PresumedItemEditor
                 item={selectedItem}
+                deathDate={deathDate}
                 heirs={heirs}
                 onUpdate={(patch) => update(selectedIndex, patch)}
               />

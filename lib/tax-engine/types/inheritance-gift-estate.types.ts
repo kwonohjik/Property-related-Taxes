@@ -974,9 +974,11 @@ export interface PresumedInheritanceItemResult {
   scrutinyAmount: number;
   /** 미소명 = 소명대상 − 확인금액 */
   unverifiedAmount: number;
-  /** Min(처분금액 × 20%, 2억) */
+  /** 기준금액 Min(처분금액 × 20%, 2억) — 2003.1.1. 이후 상속개시는 이 금액을 차감한다 */
   baseDeduction: number;
-  /** 추정상속재산 가산액 = max(0, 미소명 − baseDeduction) */
+  /** 기준금액 차감 여부 — false면 2002.12.31. 이전 상속개시(상증령 §11④ 종전 문언, 기준 이상이면 미소명 전액) */
+  baseDeductionApplied: boolean;
+  /** 추정상속재산 가산액 = max(0, 미소명 − baseDeduction) · 2002.12.31. 이전 상속개시는 미소명 < 기준 ? 0 : 미소명 */
   addedAmount: number;
   breakdown: CalculationStep[];
 }
