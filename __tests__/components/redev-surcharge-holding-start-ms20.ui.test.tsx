@@ -45,12 +45,12 @@ const HH = { redevHouseholdBuildingCarryover: "yes", redevHouseholdBuildingAcqui
 describe("준공일 FieldCard hint — #12 분기 (O-39)", () => {
   it("#12 아님 — 비과세 보유·다주택 중과 한시 유예·위기 취득 판정을 준공일부터 · 장특은 따로 · 「판정을 받는 경우 필수」는 사라졌다", () => {
     const { container } = render(<RedevelopmentBlock asset={apt()} onChange={() => {}} isOneHouseSingle={true} />);
-    expect(text(container)).toContain("비과세 보유·「취득 당시」 조정대상지역·다주택 중과 한시 유예·위기 취득 판정을 이 날부터 셉니다. 장기보유특별공제는 이와 따로 기존건물분·청산금 납부분으로 나눠 셉니다.");
+    expect(text(container)).toContain("비과세 보유·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 판정을 이 날부터 셉니다. 장기보유특별공제는 이와 따로 기존건물분·청산금 납부분으로 나눠 셉니다.");
     expect(text(container)).not.toContain("판정을 받는 경우 필수");
   });
   it("#12 적용 — 비과세 보유·다주택 중과 한시 유예 보유는 세대원 건물 취득일부터", () => {
     const { container } = render(<RedevelopmentBlock asset={apt(HH)} onChange={() => {}} isOneHouseSingle={true} />);
-    expect(text(container)).toContain("「취득 당시」 조정대상지역·위기 취득 판정은 이 날부터, 비과세 보유·다주택 중과 한시 유예 보유는 세대원 건물 취득일부터 셉니다.");
+    expect(text(container)).toContain("「취득 당시」 조정대상지역·단기세율·위기 취득 판정은 이 날부터, 비과세 보유·다주택 중과 한시 유예 보유는 세대원 건물 취득일부터 셉니다.");
   });
   it("#12 토글 title·description·건물 취득일 hint에 다주택 중과 한시 유예가 들어갔다(「비과세만」 문구 제거)", () => {
     const { container } = render(<RedevelopmentBlock asset={apt(HH)} onChange={() => {}} isOneHouseSingle={true} />);
@@ -69,14 +69,17 @@ describe("준공일 FieldCard hint — #12 분기 (O-39)", () => {
   });
 });
 
-describe("RedevHoldingStartMapNotice — 다섯 줄 (단기세율 줄은 P-03-g 몫)", () => {
-  const ids = ["lthd", "exemption", "atAcq", "surcharge2y", "crisis"];
-  it("토지 출자 — 다섯 줄 · 「단기세율」 낱말과 shortRate 줄이 없다", () => {
+describe("RedevHoldingStartMapNotice — 여섯 줄 (단기세율 줄은 P-03-g · O-38)", () => {
+  const ids = ["lthd", "exemption", "atAcq", "surcharge2y", "shortRate", "crisis"];
+  it("토지 출자 — 여섯 줄 · 단기세율 줄은 준공일부터(#12여도 같다 — O-48)", () => {
     const { container } = render(<RedevHoldingStartMapNotice asset={apt()} />);
     expect(screen.getByTestId("redev-holding-start-map")).toBeTruthy();
     for (const id of ids) expect(screen.getByTestId(`redev-holding-map-${id}`)).toBeTruthy();
-    expect(screen.queryByTestId("redev-holding-map-shortRate")).toBeNull();
-    expect(text(container)).not.toContain("단기세율");
+    expect(text(screen.getByTestId("redev-holding-map-shortRate"))).toContain("단기세율 §104② 보유(1년 미만·2년 미만) — 준공일부터 (2024-06-01)");
+    expect(text(container)).toContain("단기세율");
+    cleanup();
+    render(<RedevHoldingStartMapNotice asset={apt(HH)} />);
+    expect(text(screen.getByTestId("redev-holding-map-shortRate"))).toContain("준공일부터 (2024-06-01)");
   });
   it("입력된 날짜만 줄 끝에 덧붙인다 · #12면 12의2 줄이 세대원 건물 취득일 + 해석례 없음 fine-print", () => {
     render(<RedevHoldingStartMapNotice asset={apt(HH)} />);

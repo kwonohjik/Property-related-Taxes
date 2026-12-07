@@ -171,8 +171,8 @@ export function validateRedevelopmentAsset(
   ) {
     if (!asset.redevCompletionDate) {
       const scope = isOneHousehold
-        ? "1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·위기 취득 특례 판정의 기준일입니다"
-        : "다주택 중과 한시 유예·위기 취득 특례 판정의 기준일입니다";
+        ? "1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일입니다"
+        : "다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일입니다";
       return fieldError("redevCompletionDate", `${label}: 토지만 출자한 완공APT는 준공일(사용승인서 교부일)이 필요합니다 — ${scope}(시행령 §162①4호).`);
     }
   }

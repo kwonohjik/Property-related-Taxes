@@ -103,14 +103,14 @@ describe("G3-4 ⑧ — 필수 입력", () => {
   it("🔑 1세대가 아니어도 준공일은 필수 — 메시지는 「1세대1주택 비과세」·「취득 당시」를 말하지 않는다(R20-6)", () => {
     const err = validateRedevelopmentAsset(asset(LAND("")), "자산1", false);
     expect(err).toContain("준공일");
-    expect(err).toContain("다주택 중과 한시 유예·위기 취득 특례 판정의 기준일");
+    expect(err).toContain("다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일");
     expect(err).not.toContain("1세대1주택 비과세");
     expect(err).not.toContain("취득 당시");
     expect(validateRedevelopmentAsset(asset(LAND("")), "자산1")).toContain("준공일"); // 미전달도 필수
   });
   it("1세대면 비과세 보유기간·「취득 당시」 조정대상지역까지 말한다(R20-6b — 분기 제거 뮤턴트를 죽인다)", () => {
     const err = validateRedevelopmentAsset(asset(LAND("")), "자산1", true);
-    expect(err).toContain("1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·위기 취득 특례 판정의 기준일");
+    expect(err).toContain("1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 특례 판정의 기준일");
   });
   it("입력돼 있으면 1세대 여부와 무관하게 인가일 이후여야 한다", () => {
     expect(validateRedevelopmentAsset(asset(LAND("2015-01-01")), "자산1", false)).toContain("인가일 이후");

@@ -528,6 +528,8 @@ export function calculateRedevelopmentTax(
     basicDeduction,
     taxBase,
     appliedRate: taxResult.appliedRate,
+    // MHS2612-MS-20 (O-38) — 준공일 기산 단기세율 구절을 결과·신고서 주석까지 보낸다(종전 재개발 결과는 이 값을 싣지 않았다)
+    shortTermNote: taxResult.shortTermNote,
     ...filingRateEcho(taxResult), // 신고서 ③ — 호·§98 특례·비사업용 단기·중과 후보 단기 호(일반 경로와 같은 규약)
     progressiveDeduction: taxResult.progressiveDeduction,
     calculatedTax: taxResult.calculatedTax,

@@ -141,6 +141,21 @@ export function redevSurchargeDates(
 }
 
 /**
+ * MHS2612-MS-20 (O-38) — 승계조합원·토지만 출자한 원조합원 신축주택의 단기세율(「소득세법」 §104②) 보유 기산일 = 준공일(영 §162①4호 — 사용승인서 교부일).
+ * 그 밖(주택 출자 · 준공일 없음 · 일반 자산)은 undefined — 호출자가 본문 취득일 규칙(`resolveRateBasisAcquisitionDate`)을 쓴다.
+ * 장기보유특별공제 기산(영 §166⑤ 구분)과 #12 세대원 건물 통산은 읽지 않는다 — #12를 선언해도 단기세율은 준공일이다(O-48).
+ * 승계 조건은 종전 `getEffectiveAcquisitionDate`(`resolveLTHDStartDate`)와 같다(subject를 보지 않는다).
+ */
+export function redevRateBasisAcquisitionDate(
+  input: Pick<TransferTaxInput, "propertyType" | "redevelopment">,
+): Date | undefined {
+  const redev = input.redevelopment;
+  if (!redev?.completionDate) return undefined;
+  if (input.propertyType === "redevelopment_apt" && redev.isSuccessorMember === true) return redev.completionDate;
+  return isLandContributedOriginalApt(input) ? redev.completionDate : undefined;
+}
+
+/**
  * 완공APT면 1세대1주택 판정 입력으로 번역한 사본, 아니면 입력 그대로(동일 참조).
  *
  * `residencePeriodMonths`는 `resolveAptResidenceMonths`가 정한다 — 재개발 카드의 분리 입력(§154⑧1호 통산)과

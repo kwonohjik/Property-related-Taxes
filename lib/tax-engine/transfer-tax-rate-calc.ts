@@ -28,8 +28,9 @@ import type { ParsedRates } from "./transfer-tax-helpers";
 import { resolveCompanionLandRate } from "./appurtenant-land-rate";
 import { APPURTENANT_LAND_HOUSING_RATE_FROM } from "./appurtenant-land-rate";
 import { appurtenantCardHouseHoldingMonths } from "./land-only-owner-household";
-import { getEffectiveAcquisitionDate } from "./transfer-tax-lthd-start";
 import { resolveRateBasisAcquisitionDate } from "./transfer-rate-holding-basis";
+import { resolveRateBasis } from "./transfer-rate-holding-basis";
+import { redevRateBasisAcquisitionDate } from "./one-house/redev-apt-judgment-input";
 import { resolveSurchargeAddonRate } from "./data/multi-house-surcharge-rate-history";
 import { resolveShortTermRate, type ShortTermAssetClass } from "./data/short-term-rate-history";
 import type { ShortTermRateResolution } from "./data/short-term-rate-history";
@@ -55,7 +56,7 @@ export {
   PROGRESSIVE_RATE_CLAUSES,
   clauseBucketKey,
 } from "./transfer-tax-rate-clause";
-import { isCrisisAcqExempt, TRANSFER, TRANSFER_REDUCTION_ARTICLE } from "./legal-codes";
+import { isCrisisAcqExempt, REDEVELOPMENT, TRANSFER, TRANSFER_REDUCTION_ARTICLE } from "./legal-codes";
 import { UNSOLD_98_FLAT_RATE, UNSOLD_98_FLAT_RATE_LABEL } from "./transfer-reductions/unsold-98-constants";
 import { judgeNblRateDeferral } from "./data/nbl-rate-deferral-era";
 import type { NblSurchargeExclusionReason } from "./types/transfer-result.types";
@@ -434,14 +435,14 @@ export function calcTax(
   // 판정은 `transfer-rate-holding-basis.ts` 단일 소스. **단순 증여(`gift`)는 통산하지 않는다** —
   // §104②2호의 대상은 「§97의2①에 **해당하는 자산**」뿐이고 단서는 3개 호 한정 열거다.
   // T-2 비사업용 토지 §104①후단 비교와 T-2.5 단기 특례세율이 공유.
-  const successorRateBasis = getEffectiveAcquisitionDate(input);
-  const isSuccessorRedev =
-    input.propertyType === "redevelopment_apt" &&
-    input.redevelopment?.isSuccessorMember === true &&
-    input.redevelopment?.completionDate !== undefined;
-  const rateBasisAcquisitionDate = isSuccessorRedev
-    ? successorRateBasis
-    : resolveRateBasisAcquisitionDate(input);
+  // MHS2612-MS-20 (O-38) — 승계·토지 출자 신축주택의 §104② 보유기간은 준공일(영 §162①4호)부터. 장기보유특별공제 기산은 이와 따로다(영 §166⑤ 구분).
+  const redevRateBasis = redevRateBasisAcquisitionDate(input);
+  // 토지 출자 가드는 원 입력 사실로 — 이월과세 A 입력은 acquisitionCause가 "gift"(rule "own")로 바뀌어 있다(O-51 전까지 현행 유지). 승계는 취득원인과 무관(종전과 같다).
+  const redevBasisUsed =
+    redevRateBasis !== undefined &&
+    (input.redevelopment?.isSuccessorMember === true ||
+      (input.carryoverHoldingStartDate === undefined && resolveRateBasis(input).rule === "own"));
+  const rateBasisAcquisitionDate = redevBasisUsed ? redevRateBasis : resolveRateBasisAcquisitionDate(input);
   const holdingForRate = calculateHoldingPeriod(rateBasisAcquisitionDate, input.transferDate);
   const holdingMonthsTotal = holdingForRate.years * 12 + holdingForRate.months;
 
@@ -589,7 +590,7 @@ export function calcTax(
    * (계획서 `docs/00-pm/non-heir-bequest-followups.plan.md` §4-3 B). 사인증여는 서면4팀-3304가 직접 근거, 유증은 확인 필요.
    */
   const nonHeirRateNote = (() => {
-    if (shortTermFlatRate === null || isSuccessorRedev) return "";
+    if (shortTermFlatRate === null || redevBasisUsed) return "";
     if (input.acquisitionCause !== "inheritance" || input.nonHeirBequest !== true || !input.decedentAcquisitionDate) return "";
     const heir = calculateHoldingPeriod(input.decedentAcquisitionDate, input.transferDate);
     const heirRate = resolveShortTermRate(input.transferDate, heir.years * 12 + heir.months, shortTermAssetClass, shortTermOpts)?.rate ?? null;
@@ -599,6 +600,11 @@ export function calcTax(
       "(소득세법 §104②1호 · 사인증여는 서면인터넷방문상담4팀-3304, 유증은 직접 해석이 없어 확인 필요)"
     );
   })();
+  // MHS2612-MS-20 (O-38) — 준공일 기산으로 단기세율이 선 경우만 밝힌다. 토지 출자는 장특이 따로 센다는 것도 한 결과에 함께 보인다.
+  const redevRateBasisNote = redevBasisUsed
+    ? ` — 신축주택 취득시기(사용승인서 교부일 · ${TRANSFER.SELF_BUILT_ACQUISITION_DATE})부터 보유기간을 셌습니다` +
+      (input.redevelopment?.isSuccessorMember === true ? "" : `(장기보유특별공제 보유기간은 이와 따로 ${REDEVELOPMENT.LTHD_PERIOD} 구분대로 셉니다)`)
+    : "";
   const shortTermNote =
     shortTermFlatRate === null
       ? undefined
@@ -610,7 +616,7 @@ export function calcTax(
             ? `분양권 60% 세율(${TRANSFER.TAX_RATE_BASIC_CLAUSE})`
             : holdingMonthsTotal < 12
               ? "보유기간 1년 미만 특례세율 적용"
-              : "보유기간 2년 미만 특례세율 적용") + presaleRightClause4TiedNote(shortTermResolution) + nonHeirRateNote;
+              : "보유기간 2년 미만 특례세율 적용") + presaleRightClause4TiedNote(shortTermResolution) + nonHeirRateNote + redevRateBasisNote;
 
   if (shortTermFlatRate !== null) {
     const shortTermTax = applyRate(taxBase, shortTermFlatRate);

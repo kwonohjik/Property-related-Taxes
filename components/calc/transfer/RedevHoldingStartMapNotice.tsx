@@ -6,7 +6,7 @@
  * 사용자 결정 Q-2: 12의2(·구 12호) 보유기간은 준공일(사용승인일)부터 세고, 장기보유특별공제는 기존 결정(영 §166⑤ 구분)대로 따로 센다.
  * 두 축의 기산점이 갈리는 것을 입력 카드에서 보인다. 표시 전용 — store에 쓰지 않는다(useEffect 미러링 없음).
  *
- * 「단기세율」 줄은 이 PR 범위 밖이다(엔진이 아직 토지 출자 세율을 토지 취득일로 센다 — 화면이 엔진보다 먼저 말하지 않는다).
+ * 「단기세율」 줄(P-03-g · O-38): 토지 출자 신축주택의 단기세율(§104②) 보유도 준공일부터다 — #12를 선언해도 같다(O-48).
  * 줄을 고르는 술어는 기존 leaf 둘(`landContributedOriginalApt` · `householdBuildingCarryoverApplied`)뿐이다.
  */
 import { ToneCard } from "@/components/calc/shared/ToneCard";
@@ -44,6 +44,9 @@ export function RedevHoldingStartMapNotice({ asset }: { asset: AssetForm }) {
             다주택 중과 한시 유예 보유 2년(2020년 10년 보유 배제 포함) — {household ? "세대원 건물 취득일부터" : "준공일부터"}
             {stamp(household ? building : completion)}
             {household ? " · 세대 단위 적용은 정면 해석례가 없습니다." : ""}
+          </li>
+          <li data-testid="redev-holding-map-shortRate">
+            단기세율 §104② 보유(1년 미만·2년 미만) — 준공일부터{stamp(completion)}
           </li>
           <li data-testid="redev-holding-map-crisis">위기 취득 특례(2009.3.16.~2012.12.31. 취득) 판정일 — 준공일{stamp(completion)}</li>
         </ul>
