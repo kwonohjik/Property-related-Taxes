@@ -163,6 +163,8 @@ export function redevRateBasisAcquisitionDate(
   const redev = input.redevelopment;
   if (!redev?.completionDate) return undefined;
   if (input.propertyType === "redevelopment_apt" && redev.isSuccessorMember === true) return redev.completionDate;
+  // MHS2612-MS-20 — 청산금 수령 단독신고는 신축주택을 양도하지 않는다(종전 토지 일부 양도) — 보유 기산은 토지 취득일 그대로다(`redevCompletionDateRequiredForHolding`와 같은 제외).
+  if (redev.receiveOnlyMode === true) return undefined;
   return isLandContributedOriginalApt(input) ? redev.completionDate : undefined;
 }
 

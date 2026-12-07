@@ -38,6 +38,7 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { clearOutOfScopeRedevPatch } from "@/lib/calc/redev-field-scope";
 import { landContributedOriginalApt } from "@/lib/calc/redev-field-scope";
 import { householdBuildingCarryoverApplied } from "@/lib/calc/redev-field-scope";
+import { redevShortRateStartsAtCompletion } from "@/lib/calc/redev-field-scope";
 import { redevPreApprovalAcqMode } from "@/lib/calc/redev-pre-approval-acq-mode";
 import { isRedevCarryoverDonorBasis } from "@/lib/calc/redev-carryover-acq-mode";
 import { redevPreApprovalExpensesUnused } from "@/lib/calc/redev-pre-approval-acq-mode";
@@ -226,8 +227,10 @@ export function RedevelopmentBlock({ asset, onChange, isOneHouseSingle, judgment
             field="redevCompletionDate"
             hint={
               householdBuildingCarryoverApplied(asset)
-                ? "토지만 출자한 조합원의 신축주택 취득시기입니다. 「취득 당시」 조정대상지역·단기세율·위기 취득 판정은 이 날부터, 비과세 보유·다주택 중과 한시 유예 보유는 세대원 건물 취득일부터 셉니다."
-                : "토지만 출자한 조합원의 신축주택 취득시기입니다. 비과세 보유·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 판정을 이 날부터 셉니다. 장기보유특별공제는 이와 따로 기존건물분·청산금 납부분으로 나눠 셉니다."
+                ? `토지만 출자한 조합원의 신축주택 취득시기입니다. 「취득 당시」 조정대상지역·${redevShortRateStartsAtCompletion(asset) ? "단기세율·" : ""}위기 취득 판정은 이 날부터, 비과세 보유·다주택 중과 한시 유예 보유는 세대원 건물 취득일부터 셉니다.`
+                : redevShortRateStartsAtCompletion(asset)
+                  ? "토지만 출자한 조합원의 신축주택 취득시기입니다. 비과세 보유·「취득 당시」 조정대상지역·다주택 중과 한시 유예·단기세율·위기 취득 판정을 이 날부터 셉니다. 장기보유특별공제는 이와 따로 기존건물분·청산금 납부분으로 나눠 셉니다."
+                  : "토지만 출자한 조합원의 신축주택 취득시기입니다. 비과세 보유·「취득 당시」 조정대상지역·다주택 중과 한시 유예·위기 취득 판정을 이 날부터 셉니다. 단기세율 보유는 상속·이월과세 단서가 먼저입니다(확인 필요). 장기보유특별공제는 이와 따로 셉니다."
             }
             trailing={
               <LawArticleModal legalBasis="소득세법 시행령 §162 ① 4호" label="시행령 §162①4호" />

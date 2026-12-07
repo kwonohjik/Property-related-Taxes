@@ -56,7 +56,8 @@ export {
   PROGRESSIVE_RATE_CLAUSES,
   clauseBucketKey,
 } from "./transfer-tax-rate-clause";
-import { isCrisisAcqExempt, REDEVELOPMENT, TRANSFER, TRANSFER_REDUCTION_ARTICLE } from "./legal-codes";
+import { isCrisisAcqExempt, TRANSFER, TRANSFER_REDUCTION_ARTICLE } from "./legal-codes";
+import { REDEVELOPMENT } from "./legal-codes";
 import { UNSOLD_98_FLAT_RATE, UNSOLD_98_FLAT_RATE_LABEL } from "./transfer-reductions/unsold-98-constants";
 import { judgeNblRateDeferral } from "./data/nbl-rate-deferral-era";
 import type { NblSurchargeExclusionReason } from "./types/transfer-result.types";
@@ -659,7 +660,8 @@ export function calcTax(
           appliedRate: roundRate(baseRateST + additionalRateST),
           progressiveDeduction: deductionST,
           surchargeSuspended: false,
-          shortTermNote,
+          // MHS2612-MS-20 — 중과가 이기면 준공일 기산 단기세율이 선 것이 아니다. 재개발 기산 고지(「셌습니다」·「따로 … 셉니다」)를 싣지 않는다.
+          shortTermNote: redevBasisUsed ? undefined : shortTermNote,
           rateClause: surchargeClause(effectiveSurchargeType),
           candidateClauses: stCandidates,
         };

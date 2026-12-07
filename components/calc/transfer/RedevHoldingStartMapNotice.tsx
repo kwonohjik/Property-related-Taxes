@@ -12,6 +12,7 @@
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { householdBuildingCarryoverApplied } from "@/lib/calc/redev-field-scope";
 import { landContributedOriginalApt } from "@/lib/calc/redev-field-scope";
+import { redevShortRateStartsAtCompletion } from "@/lib/calc/redev-field-scope";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
 import type { AssetForm } from "@/lib/stores/calc-wizard-store";
 
@@ -47,7 +48,9 @@ export function RedevHoldingStartMapNotice({ asset }: { asset: AssetForm }) {
             {household ? " · 세대 단위 적용은 정면 해석례가 없습니다." : ""}
           </li>
           <li data-testid="redev-holding-map-shortRate">
-            단기세율 §104② 보유(1년 미만·2년 미만) — 준공일부터{stamp(completion)}
+            {redevShortRateStartsAtCompletion(asset)
+              ? <>단기세율(소득세법 §104②) 보유(1년 미만·2년 미만) — 준공일부터{stamp(completion)}</>
+              : "단기세율(소득세법 §104②) 보유 — 상속·이월과세는 피상속인·증여자 취득일 단서(§104②1호·2호)가 먼저입니다(확인 필요)"}
           </li>
           <li data-testid="redev-holding-map-crisis">위기 취득 특례(2009.3.16.~2012.12.31. 취득) 판정일 — 준공일{stamp(completion)}</li>
         </ul>

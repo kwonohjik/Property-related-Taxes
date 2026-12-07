@@ -86,11 +86,27 @@ describe("RedevHoldingStartMapNotice — 여섯 줄 (단기세율 줄은 P-03-g 
     const { container } = render(<RedevHoldingStartMapNotice asset={apt()} />);
     expect(screen.getByTestId("redev-holding-start-map")).toBeTruthy();
     for (const id of ids) expect(screen.getByTestId(`redev-holding-map-${id}`)).toBeTruthy();
-    expect(text(screen.getByTestId("redev-holding-map-shortRate"))).toContain("단기세율 §104② 보유(1년 미만·2년 미만) — 준공일부터 (2024-06-01)");
+    expect(text(screen.getByTestId("redev-holding-map-shortRate"))).toContain("단기세율(소득세법 §104②) 보유(1년 미만·2년 미만) — 준공일부터 (2024-06-01)");
     expect(text(container)).toContain("단기세율");
     cleanup();
     render(<RedevHoldingStartMapNotice asset={apt(HH)} />);
     expect(text(screen.getByTestId("redev-holding-map-shortRate"))).toContain("준공일부터 (2024-06-01)");
+  });
+  it("[MHS2612-MS-20] 상속(피상속인 취득일 입력)·이월과세 토지 출자 — 엔진이 준공일로 덮지 않으므로 「준공일부터」를 말하지 않고 확인 필요(O-51)", () => {
+    for (const o of [{ acquisitionCause: "inheritance", decedentAcquisitionDate: "1980-01-01" }, { acquisitionCause: "carryover_gift" }] as Partial<AssetForm>[]) {
+      const { unmount } = render(<RedevHoldingStartMapNotice asset={apt(o)} />);
+      const line = text(screen.getByTestId("redev-holding-map-shortRate"));
+      expect(line).not.toContain("준공일부터");
+      expect(line).toContain("확인 필요");
+      unmount();
+      const hint = render(<RedevelopmentBlock asset={apt(o)} onChange={() => {}} isOneHouseSingle={true} />);
+      expect(text(hint.container)).not.toContain("위기 취득 판정을 이 날부터 셉니다. 장기보유특별공제는 이와 따로 기존건물분");
+      expect(text(hint.container)).toContain("단기세율 보유는 상속·이월과세 단서가 먼저입니다");
+      hint.unmount();
+    }
+    // 수유자·피상속인 취득일 없음은 엔진도 준공일로 센다
+    render(<RedevHoldingStartMapNotice asset={apt({ acquisitionCause: "inheritance", decedentAcquisitionDate: "1980-01-01", nonHeirBequest: true })} />);
+    expect(text(screen.getByTestId("redev-holding-map-shortRate"))).toContain("준공일부터");
   });
   it("입력된 날짜만 줄 끝에 덧붙인다 · #12면 12의2 줄이 세대원 건물 취득일 + 해석례 없음 fine-print", () => {
     render(<RedevHoldingStartMapNotice asset={apt(HH)} />);

@@ -14,7 +14,8 @@ import { selectActiveIncomeDeduction } from "./transfer-tax-income-deduction-det
 import { pickIncomeDeductionDetails } from "./transfer-tax-income-deduction-details";
 import { applyIncomeDeductionSurtax } from "./transfer-tax-income-deduction-details";
 import { mergeHybridTaxDetail } from "./transfer-tax-income-deduction-details";
-import { calcTax, calcReductions } from "./transfer-tax-rate-calc";
+import { calcTax } from "./transfer-tax-rate-calc";
+import { calcReductions } from "./transfer-tax-rate-calc";
 import { getReductionLegalBasis } from "./transfer-tax-helpers";
 import type { ParsedRates } from "./transfer-tax-helpers";
 import { ruralSurtaxDeductionBasis } from "./rural-surtax-basis";

@@ -366,6 +366,19 @@ export function redevSurchargeHoldingStartDate(
   return asset.redevCompletionDate || undefined;
 }
 
+/**
+ * MHS2612-MS-20 (O-38 · O-51) — 토지 출자 완공APT의 **단기세율(§104②) 기산이 준공일인가**의 클라이언트 leaf. 엔진 가드(`redevBasisUsed`)와 같은 사실 —
+ * 상속(피상속인 취득일 입력 · 수유자 제외)·이월과세는 §104② 단서(1호·2호) 날짜가 먼저라 준공일로 덮지 않는다(O-51 현행 유지).
+ * 화면은 엔진보다 먼저 말하지 않는다 — 이 갈래에서는 「준공일부터 단기세율」을 쓰지 않는다. 표시 전용(store에 쓰지 않는다).
+ */
+export function redevShortRateStartsAtCompletion(
+  asset: Pick<AssetForm, "acquisitionCause" | "decedentAcquisitionDate" | "nonHeirBequest">,
+): boolean {
+  if (asset.acquisitionCause === "carryover_gift") return false;
+  if (asset.acquisitionCause === "inheritance" && !!asset.decedentAcquisitionDate && asset.nonHeirBequest !== true) return false;
+  return true;
+}
+
 /** 이 양도 행이 재개발 12의2 기산 갈래(승계 · 토지 출자)인가 — 이월과세·주택 출자는 해당하지 않는다(엔진 `redevSurchargeDates`가 undefined). */
 export function isRedevSurchargeHoldingBranch(
   asset: Parameters<typeof redevSurchargeHoldingStartDate>[0] & Pick<AssetForm, "acquisitionCause">,

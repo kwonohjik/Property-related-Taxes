@@ -12,6 +12,10 @@ import { redevSurchargeDates } from "@/lib/tax-engine/one-house/redev-apt-judgme
 import { redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
+import { buildRows } from "@/components/calc/results/transfer/FilingFormTableHelpers";
+import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
+import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
+import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { classifyRateGroup } from "@/lib/tax-engine/transfer-tax-aggregate-helpers";
 import { rates } from "./_helpers/redev-surcharge-engine";
 import { D } from "./_helpers/redev-surcharge-engine";
@@ -172,8 +176,9 @@ describe("MS-20 O-39 — 세대원 건물 출자 통산(#12) 12의2 기산은 �
     expect(noteOf(w, W1)).toHaveLength(1);
   });
   it("[R20-12c] 준공 2023-06-01(1년 9개월) — 건물 취득일 기산이라 유예 + W1 1줄(준공일 기산이면 중과)", () => {
-    const { m, w } = run("land", { acq: "2010-03-01", completion: "2023-06-01", transfer: "2025-03-04", bldg: "2005-05-01" });
+    const { m, w, rate } = run("land", { acq: "2010-03-01", completion: "2023-06-01", transfer: "2025-03-04", bldg: "2005-05-01" });
     expect(m!.isSurchargeSuspended).toBe(true);
+    expect(rate).toBe(0.6); // P-03-g 뒤(O-38) — 세율은 준공일 기산 단기 60%(12의2 유예 보유만 건물 취득일)
     expect(noteOf(w, W1)).toHaveLength(1);
   });
   it("[R20-12d] R20-12a 사실 · 양도 2026-12-01 — 12의2 창 밖이라 기산 무관 · echo·W1 없음", () => {
@@ -368,18 +373,31 @@ describe("MS-20 O-38 — 토지 출자 단기세율 기산은 준공일 (MHS2612
     expect(g.note).toBe(`보유기간 1년 미만 특례세율 적용 — ${NOTE_BASE}${NOTE_LTHD}`);
     expect(g.r.shortTermNote).toBe(g.note);
   });
+  it("[N8 신고서] N1 결과의 shortTermNote가 신고서 산출세액 행 주석에도 같은 문자열로 실린다", () => {
+    const g = L("2025-03-04", true);
+    const form = createDefaultTransferFormData();
+    form.transferDate = "2025-03-04";
+    form.assets = [{ ...makeDefaultAsset(1), assetKind: "redevelopment_apt", acquisitionDate: "2013-03-01" } as AssetForm];
+    const rows = buildRows(g.r, "single", form, form.assets[0]);
+    const taxRow = rows.find((x) => x.label === "산출세액")!;
+    expect(taxRow.notes).toEqual({ total: g.note });
+  });
   it("[N8b] N6 승계의 shortTermNote — 토지 출자 끝 구절 없음(수정 전 값 없음)", () => {
     const g = runO38("succ", { acq: "2018-03-01", completion: "2024-06-01", transfer: "2025-03-04" });
     expect(g.note).toBe(`보유기간 1년 미만 특례세율 적용 — ${NOTE_BASE}`);
   });
   it("[N7a] 토지 출자 + 상속(피상속인 취득 1980-01-01) — 가드가 rule decedent를 덮지 않는다(O-51 현행 유지) · 단기세율 없음", () => {
     const g = L("2025-03-04", false, { acquisitionCause: "inheritance", decedentAcquisitionDate: D("1980-01-01"), acquisitionDate: D("2000-06-01") });
-    expect(g.rate).toBeLessThan(0.6);
+    expect(g.rate).toBe(0.42);
+    expect(g.lthd).toBe(292_000_000);
+    expect(g.total).toBe(286_407_000);
     expect(g.note).toBeUndefined();
   });
   it("[N7b] 토지 출자 + 이월과세 A(`carryoverHoldingStartDate` 있음 · 본문 취득일 = 증여자 취득일) — 덮지 않는다(O-51 현행 유지)", () => {
     const g = L("2025-03-04", false, { acquisitionCause: "gift", acquisitionDate: D("2000-01-01"), carryoverHoldingStartDate: D("2000-01-01") });
-    expect(g.rate).toBeLessThan(0.6);
+    expect(g.rate).toBe(0.42);
+    expect(g.lthd).toBe(292_000_000);
+    expect(g.total).toBe(286_407_000);
     expect(g.note).toBeUndefined();
   });
   it("[N7c] 토지 출자 + 이월과세 B(본문 취득일 = 증여 등기일 2023-01-01 · 준공 2024-06-01) — 기본안: 가드를 지나 준공일로 센다(확인 필요 O-51)", () => {
@@ -433,6 +451,28 @@ describe("MS-20 보완 셀 — 1년 9개월·1세대 아님·양도일 대조·�
       expect(rate, transfer).toBe(0.72);
       expect(lthd, transfer).toBe(0);
     }
+  });
+  it("[R20-L5n MHS2612-MS-20] 중과가 단기세율을 이긴 결과(양도 2025-12-01 · 토지·승계)에는 「셌습니다」·「따로 … 셉니다」 고지가 실리지 않는다", () => {
+    const land = calculateTransferTax(mk("land", { acq: "2013-03-01", completion: "2024-06-01", transfer: "2025-12-01", hh: false }), rates);
+    expect(land.rateClause).toBe("104-7-3");
+    expect(land.shortTermNote ?? "").not.toContain("셌습니다");
+    expect(land.shortTermNote ?? "").not.toContain("셉니다");
+    const succ = calculateTransferTax(mk("succ", { acq: "2018-03-01", completion: "2024-06-01", transfer: "2025-12-01", hh: false }), rates);
+    expect(succ.rateClause).toBe("104-7-3");
+    expect(succ.shortTermNote ?? "").not.toContain("셌습니다");
+  });
+  it("[R20-RO MHS2612-MS-20] 청산금 수령 단독신고(receiveOnlyMode · 토지 출자) — 준공일이 있어도 단기세율 기산은 토지 취득일(0.35 · 104-1-1) · 준공일 없음과 같다", () => {
+    const solo = (completion?: string) => {
+      const base = mk("land", { acq: "2001-01-01", approval: "2014-02-01", completion, transfer: "2022-03-01", hh: false, roster: false });
+      const redev = { ...base.redevelopment!, settlementDirection: "receive" as const, settlementAmount: 200_000_000, receiveOnlyMode: true, settlementSaleDate: D("2022-03-01") };
+      return calculateTransferTax({ ...base, isRegulatedArea: false, wasRegulatedAtAcquisition: false, householdHousingCount: 1, transferPrice: 200_000_000, acquisitionPrice: 25_000_000, redevelopment: redev } as typeof base, rates);
+    };
+    const withDate = solo("2021-12-01");
+    const without = solo(undefined);
+    expect(withDate.appliedRate).toBe(without.appliedRate);
+    expect(withDate.rateClause).toBe(without.rateClause);
+    expect(withDate.calculatedTax).toBe(without.calculatedTax);
+    expect(withDate.appliedRate).toBeLessThan(0.6);
   });
   it("[R20-S3] 승계 · 승계일 2011-03-01 · 준공 2024-06-01 · 양도 2025-03-04 — 유예 false · 위기 취득 표지 false · surchargeApplicable true(단기 70%가 이겨 세율 같음)", () => {
     const { m, rate } = run("succ", { acq: "2011-03-01", completion: "2024-06-01", transfer: "2025-03-04" });
