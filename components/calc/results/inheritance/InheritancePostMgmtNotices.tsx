@@ -1,23 +1,57 @@
 "use client";
 
 /**
- * InheritancePostMgmtNotices — 사후관리 안내 3종(영농 §18의3④ · 공익법인 출연 §48②1호 ·
- * 가업 §18의2⑤)과 추징 시뮬레이터 진입 링크. 화면 전용(print:hidden).
+ * InheritancePostMgmtNotices — 배우자상속재산분할기한 안내(§19②)와 사후관리 안내 3종(영농 §18의3④ ·
+ * 공익법인 출연 §48②1호 · 가업 §18의2⑤)·추징 시뮬레이터 진입 링크. 화면 전용(print:hidden).
  * InheritanceTaxResultView에서 분리(800줄 정책).
  */
 
 import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business-autoderive";
+import { SPOUSE_MIN } from "@/lib/tax-engine/deductions/inheritance-deduction-items";
+import { INH } from "@/lib/tax-engine/legal-codes";
+import { getSpouseDivisionDeadline } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export function InheritancePostMgmtNotices({
   result,
   deathDate,
+  filingDeadline,
 }: {
   result: InheritanceTaxResult;
   deathDate?: string;
+  /** 상속세 신고기한 "YYYY-MM-DD" (§67 — 비거주자 9개월 반영값) */
+  filingDeadline?: string;
 }) {
+  // §19② 배우자상속재산분할기한 — 5억원(§19④ 최소 공제)은 분할과 무관하므로 그 초과분이 있을 때만 안내
+  const spouseDeduction = result.deductionDetail.spouseDeduction;
+  const spouseDivisionDeadline =
+    spouseDeduction > SPOUSE_MIN ? getSpouseDivisionDeadline(filingDeadline) : undefined;
   return (
     <>
+      {spouseDivisionDeadline && (
+        <ToneCard
+          tone="amber"
+          title={`배우자상속공제 분할기한 안내 (${INH.SPOUSE_DIVISION_DEADLINE})`}
+          className="print:hidden"
+        >
+          <div data-testid="spouse-division-deadline-notice" className="text-sm space-y-1">
+            <p>
+              배우자상속재산분할기한{" "}
+              <b className="font-mono tabular-nums">{spouseDivisionDeadline}</b>
+              (신고기한 <span className="font-mono tabular-nums">{filingDeadline}</span> 다음날부터 9개월)까지
+              배우자 몫으로 분할한 재산만 배우자가 실제 상속받은 금액으로 인정됩니다. 등기·등록·명의개서가
+              필요한 재산은 그것까지 마쳐야 하고, 분할 사실은 같은 기한까지 관할세무서장에게 신고해야 합니다.
+            </p>
+            <p>
+              기한까지 분할하지 않으면 배우자상속공제는 5억원만 적용됩니다(§19④). 소송·심판청구 등 부득이한
+              사유로 분할하지 못할 때는 그 사유를 기한까지 신고하고, 기한(소송·심판청구는 그 종료일) 다음날부터
+              6개월 안에 분할해 신고하면 기한까지 분할한 것으로 봅니다(§19③).
+            </p>
+          </div>
+        </ToneCard>
+      )}
+
       {/* 영농상속공제 사후관리 안내 */}
       {result.deductionDetail.farmingDeduction > 0 && (
         <div className="rounded-md border border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-800 p-3 space-y-2 print:hidden">

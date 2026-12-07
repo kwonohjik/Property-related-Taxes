@@ -335,8 +335,8 @@ export function InheritanceTaxResultView({
         </PrintSection>
       )}
 
-      {/* 사후관리 안내 — 영농 §18의3④ · 공익법인 출연 §48②1호 · 가업 §18의2⑤ */}
-      <InheritancePostMgmtNotices result={result} deathDate={deathDate} />
+      {/* 사후관리 안내 — 배우자 분할기한 §19② · 영농 §18의3④ · 공익법인 출연 §48②1호 · 가업 §18의2⑤ */}
+      <InheritancePostMgmtNotices result={result} deathDate={deathDate} filingDeadline={splitDueDates?.filing} />
 
       {/* 재산 평가 내역 */}
       <PrintSection id="valuation-detail" selectedIds={selectedPrintIds}>

@@ -191,7 +191,7 @@ const BASE_MANIFEST: VerificationRule[] = [
   {
     id: "INH.SPOUSE_DEDUCTION",
     citation: "상증법 §19",
-    keywords: ["배우자", "30억원", "5억원"],
+    keywords: ["배우자", "30억원", "5억원", "배우자상속재산분할기한"],
   },
   {
     id: "INH.LUMP_SUM",
