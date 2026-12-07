@@ -160,6 +160,10 @@ export const MULTI_HOUSE = {
   TAX_INCENTIVE_HOUSE_5_BASIS: "소득세법 시행령 §167의3①5호",
   /** §167의3①3호 — 조특법 §97·§97의2·§98 감면 임대주택으로서 5년 이상 임대한 국민주택(감면대상장기임대주택) */
   TAX_INCENTIVE_RENTAL_3_BASIS: "소득세법 시행령 §167의3①3호",
+  /** MHS2612-MS-25 — 3호의 인용 조문 3건이 모두 「거주자가」를 요건으로 한다(§97①·§97의2①·§98①). 비거주자의 양도 주택 3호 배제를 닫는 근거 */
+  TAX_INCENTIVE_RENTAL_RESIDENT_REQUIREMENT: "조세특례제한법 §97①·§97의2①·§98①",
+  /** MHS2612-MS-25 — 5호 조문 중 §99①은 「거주자」, §99의2①은 「거주자 또는 비거주자」 — 앞은 거주자만, 뒤는 비거주자도 받는다 */
+  TAX_INCENTIVE_HOUSE_5_RESIDENT_SPLIT: "조세특례제한법 §99①·§99의2①",
   /** §167의3①3호 + 2주택 §167의10①2호 준용 병기 — §98 입력 폼·세율 고지 문구 (manifest: TRANSFER_DECREE.TAX_INCENTIVE_HOUSE_167_3 · TWO_HOUSE_167_10_REFERENCE) */
   TAX_INCENTIVE_RENTAL_3_WITH_TWO_HOUSE_BASIS: "소득세법 시행령 §167의3①3호·§167의10①2호",
   /**

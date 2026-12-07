@@ -43,6 +43,10 @@ import {
   type SurchargeApplication,
 } from "@/lib/tax-engine/transfer-tax-surcharge-predicate";
 import { withMergeRentalCarveout } from "@/lib/tax-engine/one-house/merge-rental-carveout";
+import { NON_RESIDENT_SURCHARGE_NOTICE } from "@/lib/tax-engine/surcharge-non-resident";
+import { NON_RESIDENT_ROWS_ONLY_NOTICE } from "@/lib/tax-engine/surcharge-non-resident";
+import { nonResidentClosedSelling3ho } from "@/lib/tax-engine/surcharge-non-resident";
+import { nonResidentSelling3hoNotice } from "@/lib/tax-engine/surcharge-non-resident";
 import type { ParsedRates } from "@/lib/tax-engine/transfer-tax-helpers";
 import type { ExcludedHouse, MultiHouseSurchargeResult, PresaleRight } from "@/lib/tax-engine/types/multi-house-surcharge.types";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
@@ -284,6 +288,18 @@ function rightSaleTable(
   };
 }
 
+/** MHS2612-MS-42 — 비거주자 고지 ①(늘) · ②(양도 주택 3호 선언을 닫았을 때만) */
+function nonResidentNotices(engineInput: TransferTaxInput, transferDate: Date): string[] {
+  if (engineInput.transferorNonResidentAtTransfer !== true) return [];
+  const closed = nonResidentClosedSelling3ho(
+    engineInput.houses ?? [],
+    engineInput.sellingHouseId ?? engineInput.houses?.[0]?.id,
+    transferDate,
+    true,
+  );
+  return [NON_RESIDENT_SURCHARGE_NOTICE, ...(closed.closed ? [nonResidentSelling3hoNotice(closed)] : [])];
+}
+
 export function buildSurchargeJudgmentPayload(
   rawEngineInput: TransferTaxInput,
   parsedRates: ParsedRates,
@@ -309,7 +325,10 @@ export function buildSurchargeJudgmentPayload(
 
   if (ymd(transferDate) < MULTI_HOUSE_SURCHARGE_START_DATE) return unsupported("before_2018_04_01");
   if (!SURCHARGE_SUBJECT_PROPERTY_TYPES.has(engineInput.propertyType)) {
-    return { ...unsupported("non_housing_sale"), ...rightSaleTable(engineInput, parsedRates, sellingRightValue) };
+    const table = rightSaleTable(engineInput, parsedRates, sellingRightValue);
+    // MHS2612-MS-42 — 보유 주택별 표(⑤)는 비거주자 사실 없이 간이 판정된다. 판정한 표가 있을 때만 고지한다(판정한 것이 없으면 「같은 방법으로 판정했다」가 성립하지 않는다).
+    const rowsNotices = table.rows && engineInput.transferorNonResidentAtTransfer === true ? [NON_RESIDENT_ROWS_ONLY_NOTICE] : [];
+    return { ...unsupported("non_housing_sale"), ...table, notices: [...base.notices, ...rowsNotices] };
   }
   if (!parsedRates.houseCountExclusionRules) return unsupported("rules_not_loaded");
 
@@ -383,5 +402,7 @@ export function buildSurchargeJudgmentPayload(
     },
     rows: { houses, rights },
     rateImpact: rateImpactOf(headline, application, transferDate),
+    // MHS2612-MS-42 — 비거주자면 거주자와 같은 방법으로 판정했다는 고지(①) + 양도 주택의 3호 선언을 닫았으면 그 사실(②)
+    notices: [...base.notices, ...nonResidentNotices(engineInput, transferDate)],
   };
 }

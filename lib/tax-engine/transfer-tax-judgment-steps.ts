@@ -38,6 +38,9 @@ import { translateRedevAptForHousingJudgment } from "./one-house/redev-apt-judgm
 import { redevSurchargeDates } from "./one-house/redev-apt-judgment-input";
 import { selfDeclaredReductionHouseNotice } from "./surcharge-self-declared-reduction-notice";
 import { assembleSurchargeHouseSet } from "./transfer-tax-surcharge-house-set";
+import { closeNonResidentSellingRental3ho } from "./surcharge-non-resident";
+import { withNonResidentSurchargeNotices } from "./surcharge-non-resident";
+import { nonResidentExcludesOneHouse } from "./one-house/non-resident";
 import { resolveSurchargeDeemedOneHouseDetail } from "./transfer-tax-surcharge-house-set";
 import { surchargeSlotInput } from "./transfer-tax-surcharge-house-set";
 export {
@@ -147,7 +150,9 @@ export function runMultiHouseSurchargeStep(
       presaleRightCount: workingInput.presaleRights?.length ?? 0,
     });
     const para5Applied = para5?.isEligible === true;
-    const housesForSurcharge =
+    // MHS2612-MS-25 (Q-3) — 양도일 현재 비거주자면 양도 주택의 조특법 감면임대(3호) 표지를 닫는다(5호 자동 표지 주입 뒤라 §98 표지도 닫힌다).
+    //   플래그가 undefined(계산기·다건·겸용)면 항등이다.
+    const housesForSurcharge = closeNonResidentSellingRental3ho(
       surchargeExclusionByReduction.excluded || para5Applied
         ? houses.map((h) =>
             h.id === sellingId
@@ -159,7 +164,10 @@ export function runMultiHouseSurchargeStep(
                 }
               : h,
           )
-        : houses;
+        : houses,
+      sellingId,
+      workingInput.transferorNonResidentAtTransfer === true,
+    );
     const deemed = resolveSurchargeDeemedOneHouseDetail(workingInput, parsedRates, generalHouseAcquisitionDate);
     const mhInput: MultiHouseSurchargeInput = {
       houses: housesForSurcharge,
@@ -208,9 +216,9 @@ export function runMultiHouseSurchargeStep(
           )
         : undefined,
     };
-    const judge = (hs: NonNullable<TransferTaxInput["houses"]>) =>
+    const judge = (hs: NonNullable<TransferTaxInput["houses"]>, over: Partial<MultiHouseSurchargeInput> = {}) =>
       determineMultiHouseSurcharge(
-        { ...mhInput, houses: hs },
+        { ...mhInput, ...over, houses: hs },
         parsedRates.houseCountExclusionRules!,
         parsedRates.regulatedAreaHistory ?? null,
         parsedRates.surchargeSpecialRules,
@@ -225,6 +233,15 @@ export function runMultiHouseSurchargeStep(
       sellingId,
       judge,
     );
+    // MHS2612-MS-42 — 비거주자 확인 필요(N2~N4): 결론은 두고, 그 배제가 없으면 중과가 되는 경우에만 싣는다.
+    if (workingInput.transferorNonResidentAtTransfer === true) {
+      multiHouseSurchargeResult = withNonResidentSurchargeNotices(multiHouseSurchargeResult, {
+        houses: housesForSurcharge,
+        sellingId,
+        excludes89_1_3: nonResidentExcludesOneHouse(workingInput),
+        judge,
+      });
+    }
     // MHS2612-MS-12·MS-45 echo — 더한 카드 임대 호 id(표시 전용 · 세액 불변)
     if (houseSet.cardRentalHouseIds) {
       multiHouseSurchargeResult = { ...multiHouseSurchargeResult, cardRentalHouseIds: houseSet.cardRentalHouseIds };

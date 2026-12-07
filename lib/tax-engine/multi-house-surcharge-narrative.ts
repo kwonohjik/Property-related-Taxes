@@ -11,6 +11,7 @@ import { determineMultiHouseSurcharge } from "./multi-house-surcharge";
 import { transitionExemptionMonths } from "./multi-house-surcharge-exclusion";
 import { withTaxIncentiveHouseNotices } from "./surcharge-tax-incentive-house-link";
 import { assembleSurchargeHouseSet, linkSurchargeHousesForSelling } from "./transfer-tax-judgment-steps";
+import { has3ho5ho, isSurchargedStage, S8_MESSAGE, without3ho5ho } from "./surcharge-non-resident";
 import { SURCHARGE_TRANSITION } from "./legal-codes";
 import { MULTI_HOUSE } from "./legal-codes";
 import { buildNarrativeSteps, SELLING_RIGHT_ROW_ID, type SurchargeNarrative, type SurchargeNarrativeFacts } from "./multi-house-surcharge-narrative-steps";
@@ -43,7 +44,7 @@ export function decisionStageOf(r: MultiHouseSurchargeResult): DecisionStage {
 
 /** 민감도 — 간이 판정이 중과일 때 결론을 바꿀 수 있는, 명부 행에 없는 사실 */
 export interface SurchargeSensitivity {
-  id: "S1" | "S2" | "S3" | "S7";
+  id: "S1" | "S2" | "S3" | "S7" | "S8";
   message: string;
 }
 
@@ -146,10 +147,24 @@ const s3Message = (months: number) =>
 export function surchargeRowSensitivity(
   simplified: NonNullable<ReturnType<typeof judgeSurchargeRowSimplified>>,
   parsedRates: ParsedRates,
+  opts: { nonResident?: boolean } = {},
 ): SurchargeSensitivity[] {
   const { result, input } = simplified;
-  if (!result.surchargeApplicable) return [];
   const rules = parsedRates.houseCountExclusionRules!;
+  const out: SurchargeSensitivity[] = [];
+  // MHS2612-MS-25 S8 — 양도일 현재 비거주자 · 비중과 행(가드 **앞**): 3호·5호에 기대는 행 결론이 거주자 요건으로 갈릴 수 있다. 결론은 바꾸지 않는다(Q-1과 같은 방식).
+  //   모든 행의 3호·5호 표지를 끈 반사실이 중과 대상일 때만 단다(행 k 자신과 원래 양도 주택 포함).
+  if (opts.nonResident && !isSurchargedStage(result) && input.houses.some(has3ho5ho)) {
+    const cf = determineMultiHouseSurcharge(
+      { ...input, houses: input.houses.map(without3ho5ho) },
+      rules,
+      parsedRates.regulatedAreaHistory ?? null,
+      parsedRates.surchargeSpecialRules,
+      true,
+    );
+    if (isSurchargedStage(cf)) out.push({ id: "S8", message: S8_MESSAGE });
+  }
+  if (!result.surchargeApplicable) return out;
   const rerunResult = (over: Partial<MultiHouseSurchargeInput>) =>
     determineMultiHouseSurcharge(
       { ...input, ...over },
@@ -159,7 +174,6 @@ export function surchargeRowSensitivity(
       true,
     );
   const rerun = (over: Partial<MultiHouseSurchargeInput>) => rerunResult(over).surchargeApplicable;
-  const out: SurchargeSensitivity[] = [];
   if (!rerun({ deemedOneHouseBy155: "temporary_two_house", sellingHouseMeetsOneHouseRequirements: true }))
     out.push({ id: "S1", message: S1_MESSAGE });
   if (!rerun({ unavoidableOutsideCapitalHouse: true })) out.push({ id: "S2", message: S2_MESSAGE });
@@ -207,7 +221,7 @@ export function judgeSurchargeRows(
       basis: "simplified",
       result: simplified.result,
       stage: decisionStageOf(simplified.result),
-      sensitivity: surchargeRowSensitivity(simplified, parsedRates),
+      sensitivity: surchargeRowSensitivity(simplified, parsedRates, { nonResident: workingInput.transferorNonResidentAtTransfer === true }),
       regionCodeMissing: simplified.regionCodeMissing,
     });
   }

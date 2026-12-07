@@ -49,7 +49,7 @@
 - 대상: 「소득세법」 §104⑦(조정대상지역 주택 중과) — 1호(1세대 2주택, 「소득세법 시행령」 §167의10), 2호(1주택+1권리, 같은 영 §167의11), 3호(1세대 3주택 이상, 같은 영 §167의3), 4호(주택+권리 3 이상, 같은 영 §167의4). 장기보유특별공제 배제는 같은 법 §95②.
 - 기간: 2018-04-01 이후 양도분. 가산율 연혁은 `resolveSurchargeAddonRate`(2018-04-01~2021-05-31 +10%p/+20%p, 2021-06-01~ +20%p/+30%p).
 - 교재 판정 순서(①조정대상지역 → ②지역·가액기준 → ③중과 주택 수 → ④배제) — 엔진 순서는 다르지만 결론이 같다(조건이 모두 「그리고」). 설명문은 **교재 순서**로 서술하고 각 단계의 사실은 엔진 결과에서 가져온다.
-- 범위 밖: 겸용주택(`transfer-tax-mixed-use.ts` 별도 경로 — 1주택 route에도 겸용 분기가 없다), 다건 연간 합산, 2018-04-01 전, 비거주자 특례(중과 엔진은 비거주자를 읽지 않는다 — 결과에 고지).
+- 범위 밖: 겸용주택(`transfer-tax-mixed-use.ts` 별도 경로 — 1주택 route에도 겸용 분기가 없다), 다건 연간 합산, 2018-04-01 전. 비거주자 특례 — **결정 변경(2026-12-06 Q-3 · MHS2612-MS-25·42)**: 중과 엔진은 양도일 현재 비거주자(판정 메뉴 전용 사실)면 양도 주택의 조특법 감면임대(영 §167의3①3호) 중과 배제를 적용하지 않고(`surcharge-non-resident.ts`), 5호·다른 주택 3호·§154① 연결 호 배제는 결론을 바꾸지 않고 확인 필요로 알린다. 결과에는 비거주자 고지를 싣는다.
 - 법령 인용: 새로 쓰는 조문은 KoreanLaw MCP로 본문 확인 → `lib/tax-engine/legal-codes/` 상수 → `lib/legal-verification/manifest/additions-transfer*.ts` 등록(`__tests__/lib/legal-verification-coverage-complete.test.ts` 게이트).
 
 ## 2. 재사용 자산 (실측)
@@ -231,7 +231,7 @@ type MultiHouseSurchargeJudgmentResponse = {
   exemption: { judgment: OneHouseJudgment; houseCount: OneHouseCountBreakdown };
   rateImpact: RateImpact;
   simulation?: SimulationResult | { status: "unsupported"; reason: string };
-  notices: string[];             // 비거주자 미반영 · 미래 양도일 · 기본공제 0 가정 등
+  notices: string[];             // 비거주자 고지(Q-3 변경 — 「미반영」이 아니라 3호 닫기 + 확인 필요 · MHS2612-MS-42) · 미래 양도일 · 기본공제 0 가정 등
 };
 ```
 

@@ -9,6 +9,7 @@ import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { NextRequest } from "next/server";
 import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
+import { ValidationWarnings } from "@/components/calc/shared/ValidationWarnings";
 import { MultiHouseSurchargeResultView } from "@/components/calc/results/MultiHouseSurchargeResultView";
 import { StepSimulation } from "@/app/calc/multi-house-surcharge/steps/StepSimulation";
 import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
@@ -121,5 +122,30 @@ describe("P-01-a StepSimulation (MHS2612-MS-17)", () => {
     const result = { scope: { supported: true }, simulation: { status: "unsupported", reason } } as unknown as MultiHouseSurchargeJudgmentResponse;
     renderStep(form(), result);
     expect(screen.getByTestId("surcharge-simulation-server-unsupported").textContent).toBe(text);
+  });
+});
+
+describe("P-01-b ⑧ 비거주자 문구 (MHS2612-MS-42)", () => {
+  const nonResWarn = (errs: { field: string; message: string }[]) => errs.filter((e) => e.field === "transferorNonResident").map((e) => e.message);
+  it("[27] 중과 메뉴 — 3호 닫기 문장(법령명 포함 · 「(3호)」 조각 없음) · 1주택 메뉴는 현재 문장 그대로", () => {
+    const f = form({ transferorNonResident: true });
+    const surcharge = nonResWarn(validateAllSurchargeSteps(f));
+    expect(surcharge).toHaveLength(1);
+    expect(surcharge[0]).toContain("소득세법 시행령 §167의3①3호");
+    expect(surcharge[0]).not.toContain("(3호)");
+    expect(surcharge[0]).not.toContain("이 판정에만 반영됩니다");
+    expect(surcharge[0]).toContain("양도세 계산기로 넘기면 거주자 기준");
+    const oneHouse = nonResWarn(validateAllSteps(f));
+    expect(oneHouse).toHaveLength(1);
+    expect(oneHouse[0]).toBe("비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요.");
+  });
+  it("[27] 결과 단계 배너 — 비거주자 ON이면 「양도세 계산기」 절이 뜨고 OFF면 없다", () => {
+    const banner = (f: OneHouseJudgmentFormData) =>
+      render(<ValidationWarnings items={validateAllSurchargeSteps(f)} title="판정 시 전제된 주의사항" testId="surcharge-validation-warnings" />);
+    banner(form({ transferorNonResident: true }));
+    expect(screen.getByTestId("surcharge-validation-warnings").textContent).toContain("양도세 계산기로 넘기면 거주자 기준");
+    cleanup();
+    banner(form());
+    expect(screen.queryByTestId("surcharge-validation-warnings")?.textContent ?? "").not.toContain("양도세 계산기로 넘기면");
   });
 });
