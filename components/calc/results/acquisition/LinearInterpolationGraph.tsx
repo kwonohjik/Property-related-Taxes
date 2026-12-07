@@ -14,15 +14,19 @@ import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 
 interface Props {
+  /** 세율 판정 가액 — 지분 취득이면 전체 주택 가액(엔진 `housingShareRateBasis`) */
   acquisitionValue: number;
   appliedRate: number;
+  /** 지분 취득 — 라벨을 「전체 주택 가액」으로 (지방세법 §11①8호 후단) */
+  isShareBasis?: boolean;
 }
 
 function formatKRW(v: number): string {
   return (v / 100_000_000).toFixed(2).replace(/\.?0+$/, "") + "억";
 }
 
-export function LinearInterpolationGraph({ acquisitionValue, appliedRate }: Props) {
+export function LinearInterpolationGraph({ acquisitionValue, appliedRate, isShareBasis }: Props) {
+  const valueLabel = isShareBasis ? "전체 주택 가액" : "취득가액";
   const MIN = ACQUISITION_CONST.HOUSING_BRACKET_LOW;   // 6억
   const MAX = ACQUISITION_CONST.HOUSING_BRACKET_HIGH;  // 9억
 
@@ -57,7 +61,7 @@ export function LinearInterpolationGraph({ acquisitionValue, appliedRate }: Prop
       <svg
         viewBox={`0 0 ${W} ${H}`}
         className="w-full"
-        aria-label={`취득가액 ${formatKRW(acquisitionValue)} 기준 적용 세율 ${ratePercent}%`}
+        aria-label={`${valueLabel} ${formatKRW(acquisitionValue)} 기준 적용 세율 ${ratePercent}%`}
       >
         {/* 트랙 배경 */}
         <rect
@@ -119,7 +123,7 @@ export function LinearInterpolationGraph({ acquisitionValue, appliedRate }: Prop
       {/* 세율 결과 highlight */}
       <div className="flex items-center justify-between rounded-md bg-violet-50/70 border border-violet-200 px-3 py-2 dark:bg-violet-950/40">
         <span className="text-xs text-violet-700 dark:text-violet-300">
-          취득가액 {(acquisitionValue / 100_000_000).toLocaleString("ko-KR")}억 원 적용 세율
+          {valueLabel} {(acquisitionValue / 100_000_000).toLocaleString("ko-KR")}억 원 적용 세율
         </span>
         <span className="text-sm font-bold text-violet-800 dark:text-violet-200">
           {ratePercent}%
@@ -133,7 +137,7 @@ export function LinearInterpolationGraph({ acquisitionValue, appliedRate }: Prop
           <Frac
             top={
               <>
-                <Frac top="취득가액 × 2" bottom="3억" /> − 3
+                <Frac top={`${valueLabel} × 2`} bottom="3억" /> − 3
               </>
             }
             bottom="100"

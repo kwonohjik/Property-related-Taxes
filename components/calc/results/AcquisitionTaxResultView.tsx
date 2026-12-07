@@ -609,8 +609,9 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
         <PrintSection id="reduction-panel" selectedIds={selectedPrintIds} className="space-y-4">
           {result.rateType === "linear_interpolation" && !isBurdenedSplit && (
             <LinearInterpolationGraph
-              acquisitionValue={result.acquisitionValue}
+              acquisitionValue={result.housingShareRateBasis ?? result.acquisitionValue}
               appliedRate={result.appliedRate}
+              isShareBasis={result.housingShareRateBasis !== undefined}
             />
           )}
           <ReductionPossibilityPanel result={result} onGoToStep={onGoToStep} />
@@ -671,7 +672,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
             result={result}
             isRegulatedArea={isRegulatedArea}
             isCorporation={isCorporation}
-            acquisitionValue={result.acquisitionValue}
+            acquisitionValue={result.housingShareRateBasis ?? result.acquisitionValue}
           />}
         </PrintSection>
       )}

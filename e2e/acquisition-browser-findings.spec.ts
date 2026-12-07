@@ -99,6 +99,24 @@ test("[F-2] 개인 1주택 7.5억 — 결과 화면에 「지방세법 §11①8�
   await expect(page.getByText(/§11①8호 나목/).first()).toBeVisible();
 });
 
+test("[AQ-3] 지분 50% 3.5억 — 선형보간 그래프는 전체 주택 가액 7억 기준 1.67%", async ({ page }) => {
+  await open(page);
+  await fillAndVerify(page.getByPlaceholder("계약서상 거래금액"), "350000000");
+  await fillFirstDate(page, "2026", "11", "01");
+  await next(page);
+  await next(page);
+  await selectHouseCountOne(page);
+  await next(page);
+  await next(page); // ④ → ⑤
+  await turnOn(page, "지분 취득 (공유지분)"); // 기본 0.5
+  await next(page); // ⑤ → ⑥
+
+  const data = await calc(page);
+  expect(data.appliedRate).toBe(0.0167);
+  expect(data.housingShareRateBasis).toBe(700_000_000);
+  await expect(page.getByText("전체 주택 가액 7억 원 적용 세율").first()).toBeVisible();
+});
+
 /**
  * V-1 · Q-1 (계획: docs/00-pm/acquisition-residual-values.plan.md) — 별장 중과 폐지는 §20 취득일 기준.
  * 등기접수일만 넣은 2024년 매매는 폐지 후라 4%이고, 날짜가 하나도 없으면 ⑧이 막는다.

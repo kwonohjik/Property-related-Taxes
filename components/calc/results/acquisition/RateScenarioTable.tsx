@@ -10,6 +10,7 @@
 import { linearInterpolationRate } from "@/lib/tax-engine/acquisition-tax-rate";
 import { SURCHARGE_RATES } from "@/lib/tax-engine/acquisition-surcharge/multi-house";
 import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
+import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { isPre16855MidBracket } from "@/lib/tax-engine/acquisition-housing-rate-era";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 
@@ -119,7 +120,7 @@ export function RateScenarioTable({ result, isRegulatedArea, isCorporation, acqu
     <div className="rounded-lg border border-border overflow-hidden">
       <div className="px-4 py-2.5 bg-muted/30 border-b">
         <p className="text-sm font-semibold">보유 주택 수별 세율 시뮬레이션</p>
-        <p className="text-xs text-muted-foreground">현재 취득가액 기준 — 강조 행이 현재 적용 세율</p>
+        <p className="text-xs text-muted-foreground">{result.housingShareRateBasis !== undefined ? `전체 주택 가액(지분 취득 — ${ACQUISITION.HOUSING_SHARE_RATE_BASIS})` : "현재 취득가액"} 기준 — 강조 행이 현재 적용 세율</p>
       </div>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">

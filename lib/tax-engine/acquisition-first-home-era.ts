@@ -41,6 +41,17 @@ export function isFirstHomeSmallTierInForce(regime: FirstHomeRegime): boolean {
   return regime === "small_300" || regime === "small_300_depop";
 }
 
+/** ① 「유상거래(부담부증여는 제외한다)」 — 엔진이 생애최초 감면을 판정하는 취득원인 */
+export const FIRST_HOME_ONEROUS_CAUSES: readonly string[] = ["purchase", "auction", "exchange"];
+
+/**
+ * ⑧·⑫가 소형주택(가~다목) 요건을 대조하는 조건 — 엔진이 그 요건을 실제로 보는 경우와 같다:
+ * 유상거래 취득원인이고 취득일이 300만원 구간. 그 밖이면 엔진은 200만원 한도·감면 제외로 계산하고 고지한다.
+ */
+export function isSmallHouseCheckApplicable(p: { acquisitionCause: string; acquisitionDate: string }): boolean {
+  return FIRST_HOME_ONEROUS_CAUSES.includes(p.acquisitionCause) && isFirstHomeSmallTierInForce(resolveFirstHomeRegime(p.acquisitionDate));
+}
+
 /**
  * §36의3①1호 가~다목 요건 위반 사유 — ⑧(`lib/calc/acquisition-tax-validate.ts`)·⑫(`lib/validators/acquisition-input.ts`)·
  * 엔진이 같이 쓴다(3중 패턴). 가목 「아파트는 제외」는 주택 종류 칸이 없어 판정하지 않는다(토글 설명 안내).

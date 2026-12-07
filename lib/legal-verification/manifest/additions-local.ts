@@ -361,6 +361,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** 사치성 재산(고급주택 등)에 생애최초 감면을 적용하지 않는 근거 — `acquisition-surcharge/index.ts` 사치성 분기 고지 */
+    id: "ACQUISITION.REDUCTION_EXCLUDED_PROPERTY",
+    citation: "지방세특례제한법 §177",
+    keywords: ["감면대상에서 제외한다", "고급주택", "고급오락장", "고급선박"],
+    keywordMode: "ALL",
+  },
+  {
     id: "ACQUISITION.FIRST_HOME_CLAWBACK",
     citation: "지방세특례제한법 §36의3④",
     keywords: ["감면받은 사람이 해당 주택을 취득한 날", "3년 이내에 해당 주택을 매각ㆍ증여", "감면된 취득세를 추징한다"],

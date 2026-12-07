@@ -714,6 +714,7 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     propertyType: input.propertyType,
     acquisitionCause: input.acquisitionCause,
     acquisitionValue: taxBase,
+    ...(shareRateBasis !== undefined ? { housingShareRateBasis: shareRateBasis } : {}),
 
     taxBase,
     taxBaseMethod: taxBaseResult.method,
