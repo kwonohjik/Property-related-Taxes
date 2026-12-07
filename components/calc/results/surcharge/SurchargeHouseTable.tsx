@@ -47,16 +47,17 @@ type Props = {
   onSwapSelling?: (houseId: string) => void;
 };
 
+// MHS2612-MS-64 — 글리프 span은 role=img로 이름(aria-label)을 갖는다
 function Yes({ label }: { label: string }) {
   return (
-    <span aria-label={label} className="text-emerald-700 dark:text-emerald-400">
+    <span role="img" aria-label={label} className="text-emerald-700 dark:text-emerald-400">
       ○
     </span>
   );
 }
 function No({ label }: { label: string }) {
   return (
-    <span aria-label={label} className="text-rose-700 dark:text-rose-400">
+    <span role="img" aria-label={label} className="text-rose-700 dark:text-rose-400">
       ×
     </span>
   );

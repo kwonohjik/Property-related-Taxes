@@ -3,9 +3,12 @@ import { vi } from "vitest";
 import { NextRequest } from "next/server";
 import { POST as POST_TRANSFER } from "@/app/api/calc/transfer/route";
 import { POST as POST_OH } from "@/app/api/calc/one-house-exemption/route";
+import { POST as POST_SURCHARGE } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import { callTransferTaxAPI } from "@/lib/calc/transfer-tax-api";
 import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
+import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
+import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
 import { validateAllSteps } from "@/lib/calc/one-house-exemption-validate";
 import { toTransferFormPatch } from "@/lib/calc/one-house-judgment-handoff";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -70,6 +73,22 @@ export async function runJudgment(form: OneHouseJudgmentFormData) {
   const body = buildOneHouseExemptionApiBody(form);
   const res = await POST_OH(
     new NextRequest("http://localhost/api/calc/one-house-exemption", {
+      method: "POST",
+      headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+      body: JSON.stringify(body),
+    }),
+  );
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const json = (await res.json()) as any;
+  return { status: res.status, ve, data: json?.data };
+}
+
+/** 중과 판정 메뉴 ⑧ → ④ → route(⑫⑭). `runJudgment`의 짝 — MHS2612-MS-69 핸드오프 parity 격자가 쓴다. */
+export async function runSurchargeJudgment(form: OneHouseJudgmentFormData, simulation?: { acquisitionPrice: number; expenses: number }) {
+  const ve = validateAllSurchargeSteps(form).map((e) => `${e.severity}:${e.field}: ${e.message}`);
+  const body = { ...buildMultiHouseSurchargeApiBody(form), ...(simulation ? { simulation } : {}) };
+  const res = await POST_SURCHARGE(
+    new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
       method: "POST",
       headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
       body: JSON.stringify(body),

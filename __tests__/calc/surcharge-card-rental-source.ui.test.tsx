@@ -177,16 +177,16 @@ describe("MHS2612-MS-45 중과 메뉴 사이드바 (⑥)", () => {
     render(<MultiHouseSurchargeSidebar form={f} currentStep={3} onStepClick={() => {}} result={result} />);
     return result;
   }
-  it("[SB] 카드 2호 — 「중과 판정 주택 수 4채」 + 「판정에 함께 넣은 장기임대주택 카드의 임대주택 2호」", async () => {
+  it("[SB] 카드 2호 — 「중과 판정 주택 수(조합원입주권·분양권 포함) 4」 + 「판정에 함께 넣은 장기임대주택 카드의 임대주택 2호」", async () => {
     await side(N2());
     const text = document.body.textContent ?? "";
-    expect(text).toContain("중과 판정 주택 수");
+    expect(text).toContain("중과 판정 주택 수(조합원입주권·분양권 포함)");
     expect(text).toContain("판정에 함께 넣은 장기임대주택 카드의 임대주택");
     expect(text).toMatch(/판정에 함께 넣은 장기임대주택 카드의 임대주택\s*2호/);
   });
-  it("[SB a-1] 명부 0행 · 카드 2호 — 「중과 판정 주택 수」 값 3채", async () => {
+  it("[SB a-1] 명부 0행 · 카드 2호 — 「중과 판정 주택 수(조합원입주권·분양권 포함)」 값 3(MHS2612-MS-67 단위 없음)", async () => {
     await side(cardForm({ td: "2020-08-03", units: u2, residence: "48", houses: [] }));
-    expect(document.body.textContent).toMatch(/중과 판정 주택 수\s*3채/);
+    expect(document.body.textContent).toMatch(/중과 판정 주택 수\(조합원입주권·분양권 포함\)\s*3(?!채)/);
   });
   it("[SB 역단언] 미선언 — 항목 없음", async () => {
     await side(N4());

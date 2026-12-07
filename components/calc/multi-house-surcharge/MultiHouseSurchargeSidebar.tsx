@@ -50,7 +50,8 @@ export function MultiHouseSurchargeSidebar({
     const items = computeOneHouseJudgmentSummary(form).map((i) => ({ label: i.label, value: i.value }));
     const regulated = transferRegulatedLabel(form);
     if (regulated) items.push({ label: "양도일 현재 조정대상지역", value: regulated });
-    if (result?.headline) items.push({ label: "중과 판정 주택 수", value: `${result.headline.result.effectiveHouseCount}채` });
+    // MHS2612-MS-67 — 권리(조합원입주권·분양권)를 포함한 수라 「채」를 붙이지 않는다(결과 표 요약 `SurchargeHouseTable`과 같은 라벨)
+    if (result?.headline) items.push({ label: "중과 판정 주택 수(조합원입주권·분양권 포함)", value: `${result.headline.result.effectiveHouseCount}` });
     // MHS2612-MS-45 — 카드 임대 호가 판정 집합에 들어갔으면 출처를 한 줄 더한다. echo의 개수만 옮긴다(F-8). 「포함」은 덧붙이지 않는다 — 1호로 빠진 호가 있으면 수와 맞지 않는다.
     const cardCount = result?.headline?.result.cardRentalHouseIds?.length ?? 0;
     if (cardCount > 0) items.push({ label: "판정에 함께 넣은 장기임대주택 카드의 임대주택", value: `${cardCount}호` });

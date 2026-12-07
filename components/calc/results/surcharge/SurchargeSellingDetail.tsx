@@ -4,6 +4,7 @@
  * D1 양도 예정 주택 상세 — 응답 설명문(`narrative`)을 교재 판정 순서(①~⑥)대로 번호 매겨 그린다(계획서 §5.5 · P7).
  * 화면은 문장을 만들지 않는다(T5). 주택별 서술의 `houseId`만 화면 명부 순번(「보유 주택 N」)으로 바꾼다.
  */
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { TRANSFER_RENTAL_HOUSING } from "@/lib/tax-engine/legal-codes/transfer";
 import { countExclusionHouseRef } from "@/components/calc/results/transfer/count-exclusion-house-ref";
@@ -74,13 +75,15 @@ export function SurchargeSellingDetail({
         ))}
       </ol>
       {narrative.checks.length > 0 && (
-        <div data-testid="surcharge-checks" className="rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 dark:border-rose-800 dark:bg-rose-950/30">
-          <p className="text-sm font-semibold text-rose-700 dark:text-rose-300">확인이 필요합니다</p>
-          <ul className="mt-1 list-disc space-y-0.5 pl-5 text-sm text-rose-700 dark:text-rose-300">
-            {narrative.checks.map((c) => (
-              <li key={c}>{c}</li>
-            ))}
-          </ul>
+        // MHS2612-MS-66 — 인라인 rose 클래스 대신 ToneCard(tones.ts 단일 소스)
+        <div data-testid="surcharge-checks">
+          <ToneCard tone="rose" title="확인이 필요합니다">
+            <ul className="ml-4 list-disc space-y-0.5 text-sm">
+              {narrative.checks.map((c) => (
+                <li key={c}>{c}</li>
+              ))}
+            </ul>
+          </ToneCard>
         </div>
       )}
     </div>
