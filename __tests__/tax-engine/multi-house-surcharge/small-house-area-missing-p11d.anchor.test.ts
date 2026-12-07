@@ -1,0 +1,115 @@
+/**
+ * MHS2612-P11D (P-11-d · D-13 · 검토 P-11-L01) — 전용면적 미입력을 0㎡로 읽어 12호 가·나목이 성립하던 결함.
+ *
+ * 「모름 = 혜택 불성립 + 확인 필요」. 면적이 없으면(없음·0) 특례를 적용하지 않고 주택 수에 산입하며, 명부 행에는
+ * 확인 필요 경고를 단다. 면적이 있고 요건을 못 채운 경우(61㎡)는 확인 필요 대상이 아니다.
+ *
+ * | # | 주장 |
+ * |---|---|
+ * | MA-1 | 서초 소형 신축 행 면적 미입력 · 2026-06-01 → 산입(eff=2) · 중과 2주택 · 경고 1건 |
+ * | MA-2 | 같은 시료 · 2025-06-01 → 한시 유예(가목 아닌 유예) · 경고 1건 |
+ * | MA-3 | 59㎡ → 특례 성립(주택 수 제외) · 경고 없음 |
+ * | MA-4 | 61㎡ → 산입 · 중과 · 경고 없음 |
+ * | MA-5 | 양도 주택 자체가 면적 없는 소형 신축 → backstop 배제 없음 · 경고 1건 |
+ * | MA-7 | 나목 경계 — 면적 미입력이면 불성립 · 85㎡ 성립 · 86㎡ 불성립 |
+ */
+import { describe, it, expect } from "vitest";
+import {
+  determineMultiHouseSurcharge,
+  isSmallNewHouseSpecial,
+  type HouseInfo,
+} from "@/lib/tax-engine/multi-house-surcharge";
+import { isSmallNewHouseAreaMissing } from "@/lib/tax-engine/multi-house-surcharge-12ho";
+import { defaultRules, mockRegulatedHistory, suspensionNone, suspensionActive, makeHouse, makeInput } from "../_helpers/multi-house-mock";
+
+const GANGNAM = "11680";
+const SEOCHO = "11650";
+const WARN = "전용면적이 없어 소형 신축·준공 후 미분양 특례";
+
+const seoCho = (area: number | undefined): HouseInfo =>
+  makeHouse("sc", {
+    regionCode: SEOCHO,
+    acquisitionDate: new Date("2024-03-01"),
+    completionDate: new Date("2024-03-01"),
+    acquisitionPrice: 500_000_000,
+    isApartment: false,
+    exclusiveArea: area,
+    isCapitalArea: true,
+  });
+const gangnam = (): HouseInfo =>
+  makeHouse("gn", { regionCode: GANGNAM, acquisitionDate: new Date("2015-01-01"), acquisitionPrice: 300_000_000 });
+
+const run = (houses: HouseInfo[], transferDate: string, selling = "gn", suspended = false) =>
+  determineMultiHouseSurcharge(
+    makeInput(houses, { sellingHouseId: selling, transferDate: new Date(transferDate) }),
+    defaultRules,
+    mockRegulatedHistory,
+    suspended ? suspensionActive : suspensionNone,
+    true,
+  );
+const areaWarns = (r: { warnings: string[] }) => r.warnings.filter((w) => w.includes(WARN));
+
+describe("P-11-d 명부 행 전용면적 미입력 × 12호 가·나목", () => {
+  it("[MA-1] 면적 미입력 · 2026-06-01 → 서초 행 산입(eff=2) · 중과 · 경고 1건", () => {
+    const r = run([gangnam(), seoCho(undefined)], "2026-06-01");
+    expect(r.effectiveHouseCount).toBe(2);
+    expect(r.exclusionReasons.map((e) => e.type)).not.toContain("small_new_house");
+    expect(r.surchargeApplicable).toBe(true);
+    expect(areaWarns(r)).toHaveLength(1);
+  });
+
+  it("[MA-1b] 면적 0도 미입력으로 본다", () => {
+    const r = run([gangnam(), seoCho(0)], "2026-06-01");
+    expect(r.effectiveHouseCount).toBe(2);
+    expect(areaWarns(r)).toHaveLength(1);
+  });
+
+  it("[MA-2] 면적 미입력 · 2025-06-01(한시 유예 활성) → 중과 아님(유예) · 경고 1건 · 주택 수 2", () => {
+    const r = run([gangnam(), seoCho(undefined)], "2025-06-01", "gn", true);
+    expect(r.effectiveHouseCount).toBe(2);
+    expect(r.isSurchargeSuspended).toBe(true);
+    expect(areaWarns(r)).toHaveLength(1);
+  });
+
+  it("[MA-3] 대조 59㎡ → 특례 성립 · 주택 수 1 · 경고 없음", () => {
+    const r = run([gangnam(), seoCho(59)], "2026-06-01");
+    expect(r.effectiveHouseCount).toBe(1);
+    expect(r.surchargeApplicable).toBe(false);
+    expect(areaWarns(r)).toEqual([]);
+  });
+
+  it("[MA-4] 대조 61㎡ → 산입 · 중과 · 경고 없음(면적이 있고 요건을 못 채움)", () => {
+    const r = run([gangnam(), seoCho(61)], "2026-06-01");
+    expect(r.effectiveHouseCount).toBe(2);
+    expect(r.surchargeApplicable).toBe(true);
+    expect(areaWarns(r)).toEqual([]);
+  });
+
+  it("[MA-5] 양도 주택 자체가 면적 없는 소형 신축 → 12호 배제 없음 · 주택 수 산입 · 경고 1건", () => {
+    const selling = { ...seoCho(undefined), id: "sc" };
+    const others = [gangnam(), makeHouse("o2", { regionCode: "11710", acquisitionDate: new Date("2016-01-01") })];
+    const r = run([selling, ...others], "2026-06-01", "sc");
+    expect(r.exclusionReasons.map((e) => e.type)).not.toContain("small_new_house");
+    expect(r.effectiveHouseCount).toBe(3);
+    expect(areaWarns(r)).toHaveLength(1);
+  });
+
+  it("[MA-7] 나목 경계 — 비수도권 준공 후 미분양: 미입력 불성립 · 85㎡ 성립 · 86㎡ 불성립", () => {
+    const unsold = (area: number | undefined) =>
+      makeHouse("u", {
+        acquisitionDate: new Date("2025-03-01"),
+        acquisitionPrice: 500_000_000,
+        isApartment: true,
+        isCapitalArea: false,
+        region: "non_capital",
+        isUnsoldNewHouse: true,
+        exclusiveArea: area,
+      });
+    const td = new Date("2026-06-01");
+    expect(isSmallNewHouseSpecial(unsold(undefined), td)).toBe(false);
+    expect(isSmallNewHouseSpecial(unsold(85), td)).toBe(true);
+    expect(isSmallNewHouseSpecial(unsold(86), td)).toBe(false);
+    expect(isSmallNewHouseAreaMissing(unsold(undefined), td)).toBe(true);
+    expect(isSmallNewHouseAreaMissing(unsold(86), td)).toBe(false);
+  });
+});

@@ -18,6 +18,7 @@ import { MULTI_HOUSE } from "./legal-codes";
 import { isWithinDeadline } from "./civil-period";
 import { isSmallNewHouseSpecial, resolvePopulationDeclineSecondHome } from "./multi-house-surcharge-12ho";
 import { isCapitalAreaHouse } from "./multi-house-surcharge-12ho";
+import { isSmallNewHouseAreaMissing, smallNewHouseAreaMissingWarning } from "./multi-house-surcharge-12ho";
 import { checkRentalArticle, type NormalizedRentalUnit } from "./rental-article/check";
 import { registeredDateOf } from "./rental-article/registered-date";
 import {
@@ -720,6 +721,9 @@ export function countEffectiveHouses(
       });
       continue;
     }
+
+    // MHS2612-P11D — 면적 미입력으로 12호 가·나목을 적용하지 않은 행: 산입하고 확인 필요 경고
+    if (isSmallNewHouseAreaMissing(house, transferDate)) warnings.push(smallNewHouseAreaMissingWarning(house));
 
     // 배제 7: ⑭ 인구감소지역/관심지역 세컨드홈 특례 (소령 §167의3①12 다·라목)
     const secondHome = resolvePopulationDeclineSecondHome(house, houses, presaleRights, transferDate);

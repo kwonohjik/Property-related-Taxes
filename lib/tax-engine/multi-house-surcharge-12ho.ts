@@ -53,6 +53,9 @@ const UNSOLD_NEW_HOUSE_7EOK_ACQ_FROM = new Date("2026-02-27");
 
 export function isSmallNewHouseSpecial(house: HouseInfo, transferDate: Date): boolean {
   if (!house.acquisitionDate || !house.acquisitionPrice) return false;
+  // MHS2612-P11D — 전용면적 미입력(없음·0)은 0㎡가 아니라 「모름」이다. 혜택 불성립 + 확인 필요(`isSmallNewHouseAreaMissing`).
+  const area = house.exclusiveArea;
+  if (area === undefined || !(area > 0)) return false;
   if (transferDate < SMALL_NEW_HOUSE_TRANSFER_FROM) return false;
 
   const acqDate = house.acquisitionDate;
@@ -66,7 +69,7 @@ export function isSmallNewHouseSpecial(house: HouseInfo, transferDate: Date): bo
     !!house.completionDate &&
     house.completionDate >= new Date("2024-01-10") &&
     house.completionDate <= new Date("2027-12-31") &&
-    (house.exclusiveArea ?? 0) <= 60 &&
+    area <= 60 &&
     !house.isApartment &&
     house.acquisitionPrice <= (isCapital ? 600_000_000 : 300_000_000)
   ) {
@@ -81,7 +84,7 @@ export function isSmallNewHouseSpecial(house: HouseInfo, transferDate: Date): bo
     acqDate >= new Date("2024-01-10") &&
     acqDate <= new Date("2027-12-31") &&
     !isCapital &&
-    (house.exclusiveArea ?? 0) <= 85 &&
+    area <= 85 &&
     house.acquisitionPrice <= unsoldNewPriceCap &&
     house.isUnsoldNewHouse
   ) {
@@ -89,6 +92,19 @@ export function isSmallNewHouseSpecial(house: HouseInfo, transferDate: Date): bo
   }
 
   return false;
+}
+
+/**
+ * MHS2612-P11D — 전용면적만 채우면(가목 60㎡·나목 85㎡ 이하 가정) 12호 가·나목이 성립하는 행인가.
+ * 참이면 면적 미입력 때문에 특례를 적용하지 않은 것이라 확인 필요 경고를 단다. 판정 술어는 두 벌 두지 않는다.
+ */
+export function isSmallNewHouseAreaMissing(house: HouseInfo, transferDate: Date): boolean {
+  return !((house.exclusiveArea ?? 0) > 0) && isSmallNewHouseSpecial({ ...house, exclusiveArea: 1 }, transferDate);
+}
+
+/** MHS2612-P11D — 면적 미입력으로 12호 가·나목을 적용하지 않은 행의 확인 필요 경고 */
+export function smallNewHouseAreaMissingWarning(house: Pick<HouseInfo, "id">): string {
+  return `주택 ${house.id}: 전용면적이 없어 소형 신축·준공 후 미분양 특례(소득세법 시행령 §167의3①12호 가·나목)를 적용하지 않고 주택 수에 산입했습니다 — 전용면적을 입력하면 특례 여부를 판정합니다`;
 }
 
 /**
