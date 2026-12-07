@@ -13,6 +13,8 @@
  * | RS-4 | 비과세 요약(1주택 판정 본문)은 이 칸과 무관 — 본문에 싣지 않고 결론도 같다 |
  * | RS-5 | ④ — 입주권 양도일 때만 · 0·빈 값은 싣지 않는다 · 주택 양도에 남은 값도 싣지 않는다 · ⑫는 0을 받지 않는다 |
  * | RS-6 | 넘기기(계산기)에는 이 칸을 넘기지 않는다 |
+ * | RS-7 | MHS2612-MS-75 — 행마다 주택 수가 다르면 `rightSaleHouseCount`를 싣지 않는다(같을 때만 싣는다) |
+ * | RS-7u | 같은 분기를 ④를 거치지 않고 직접 API 입력(engineInput)으로 고정 — O-27(잔존 값 전송은 정리하지 않음)이 바뀌어도 지켜진다 |
  */
 import { describe, it, expect } from "vitest";
 import { NextRequest } from "next/server";
@@ -25,6 +27,10 @@ import { SELLING_RIGHT_ROW_ID } from "@/lib/tax-engine/multi-house-surcharge-nar
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildSurchargeJudgmentPayload } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
 
 const GUMI = "4719010100";
 const GWANGMYEONG = "4121010100";
@@ -121,5 +127,48 @@ describe("RS 주택 양도는 그대로", () => {
     expect(d.headline).toBeDefined();
     expect(d.rightSaleHouseCount).toBeUndefined();
     expect(sellingRight(d)).toBeUndefined();
+  });
+});
+
+// MHS2612-MS-75 — `surcharge-judgment-payload.ts`의 `counts.size === 1`(행마다 같을 때만 요약 수를 싣는다)을 실제 응답으로 고정한다.
+describe("RS-7 입주권 양도 — 행마다 주택 수가 다를 때 요약 수를 싣지 않는다 (MHS2612-MS-75)", () => {
+  // 혼인 2019-01-01 · 배우자 쪽 2채(양도일 현재 배우자 보유 「예」) · 새 취득 「아니오」(P-02-b 새 칸 — MHS2612-MS-15).
+  // 주의: 이 칸들은 주택 양도에서 답한 뒤 입주권으로 바꾼 **잔존 값**이다 — 입주권 양도 화면은 새 칸·배우자 응답을 묻지 않지만(`marriageWindowQuestionApplies`는
+  // housing·redevelopment_apt만) ④(`transfer-tax-api-houses.ts`)가 계속 싣는다. O-27 = 안전망만(정리하지 않음). 정리되면 RS-7u가 같은 분기를 지킨다.
+  const marriageForm = (newAcquisition: "no" | undefined): OneHouseJudgmentFormData => {
+    const base = form(GUMI, "");
+    const mk = (id: string, regionCode: string, over: Record<string, unknown>) => ({
+      ...base.houses[0], id, regionCode, acquisitionDate: "2015-01-01", officialPrice: "500000000", ...over,
+    });
+    return {
+      ...base,
+      marriageDate: "2019-01-01",
+      ...(newAcquisition ? { marriageNewAcquisition: newAcquisition } : {}),
+      houses: [
+        mk("m1", "1168010100", { mergeOrigin: "seller_side" }),
+        mk("s1", "1165010100", { mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" }),
+        mk("s2", "1168010100", { mergeOrigin: "counterpart_side", spouseHeldAtTransfer: "yes" }),
+      ],
+    } as OneHouseJudgmentFormData;
+  };
+
+  it("[RS-7] 새 칸 「아니오」 → 행별 주택 수 [2,3,3] · rightSaleHouseCount 없음 / 새 칸 미응답 짝 → 모두 4 · 4", async () => {
+    const d = await judge(marriageForm("no"));
+    expect(houseCells(d).map((c) => c[3])).toEqual([2, 3, 3]);
+    expect(d.rightSaleHouseCount).toBeUndefined();
+    const pair = await judge(marriageForm(undefined));
+    expect(houseCells(pair).map((c) => c[3])).toEqual([4, 4, 4]);
+    expect(pair.rightSaleHouseCount).toBe(4);
+  });
+
+  it("[RS-7u] 직접 API 입력(engineInput) — 같은 분기 · ④·잔존 값 전송과 무관하게 행별 주택 수가 갈리고 rightSaleHouseCount가 없다", () => {
+    const body = buildMultiHouseSurchargeApiBody(marriageForm("no")) as unknown as { property: Parameters<typeof buildJudgmentEngineInput>[0] };
+    const { engineInput, transferDate } = buildJudgmentEngineInput(body.property);
+    expect(engineInput.propertyType).toBe("right_to_move_in");
+    expect(engineInput.marriageMerge?.newAcquisitionSinceMarriage).toBe("no");
+    const rates = parseRatesFromMap(loadFallbackTransferRates(transferDate));
+    const d = buildSurchargeJudgmentPayload(engineInput, rates, transferDate, {} as never, undefined);
+    expect(d.rows!.houses.map((h) => h.result.effectiveHouseCount)).toEqual([2, 3, 3]);
+    expect(d.rightSaleHouseCount).toBeUndefined();
   });
 });

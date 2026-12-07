@@ -32,6 +32,7 @@ import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
 import { MULTI_HOUSE } from "./legal-codes";
 import { isCrisisAcqExempt } from "./legal-codes";
 import { surchargeTransitionClause } from "./legal-codes";
+import { twoRegimeBasis } from "./surcharge-exclusion-basis";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { REVERSE_DOUBLE_MERGE_NOTICE } from "./one-house/merge-deeming";
 import { INHERITED_SPECIAL_OVERLAP_NOTICE } from "./one-house/overlap-notice";
@@ -134,6 +135,8 @@ import {
   isGroupExcludable,
   dutyPeriodPendingReason,
   DUTY_PERIOD_PENDING_WARNING,
+  DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT,
+  soleGeneralDetail,
   determineSurchargeExclusion,
   resolveLowPriceLocalHouse,
   isLowPriceSmallHouseUndecidable,
@@ -411,12 +414,12 @@ function computeMultiHouseSurcharge(
 
     if (remainingGeneralCount === 0 && otherEffectiveHouses.length > 0) {
       if (otherEffectiveHouses.some((h) => usesDutyPeriodPending(h, input.transferDate))) {
-        warnings.push(DUTY_PERIOD_PENDING_WARNING);
+        warnings.push(countedRightCount > 0 ? DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT : DUTY_PERIOD_PENDING_WARNING); // MHS2612-MS-41
       }
       const exclusionReasons: ExclusionReason[] = [
         {
           type: "only_one_remaining",
-          detail: `양도 주택 외 다른 주택(${otherEffectiveHouses.length}채)이 모두 1호부터 8호까지 및 8호의2에 해당하여 유일한 일반주택 (${MULTI_HOUSE.THREE_HOUSE_EXCLUSION_SOLE})`,
+          detail: soleGeneralDetail(otherEffectiveHouses.length, countedRightCount), // MHS2612-MS-41 D-9
         },
       ];
       return {
@@ -504,7 +507,7 @@ function computeMultiHouseSurcharge(
     isLowPriceSmallHouseUndecidable(input.houses.find((h) => h.id === input.sellingHouseId))
   ) {
     warnings.push(
-      `양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(${MULTI_HOUSE.TWO_HOUSE_SMALL_HOUSE}) 해당 여부를 판정하지 못했습니다`,
+      `양도 주택의 양도 당시 기준시가가 입력되지 않아 1억원 이하 중과배제(${twoRegimeBasis("small_house", { countedRightCount, effectiveHouseCount })}) 해당 여부를 판정하지 못했습니다`, // MHS2612-MS-41
     );
   }
 
@@ -514,7 +517,7 @@ function computeMultiHouseSurcharge(
     const sellingForZone = input.houses.find((h) => h.id === input.sellingHouseId);
     const zonePrice = sellingForZone?.transferOfficialPrice ?? sellingForZone?.officialPrice ?? 0;
     if (sellingForZone?.redevelopmentZoneUnknown && zonePrice > 0 && zonePrice <= LOW_PRICE_SMALL_HOUSE_CAP) {
-      const zoneBasis = `${countedRightCount > 0 ? MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_SMALL_HOUSE : MULTI_HOUSE.TWO_HOUSE_SMALL_HOUSE} 단서`;
+      const zoneBasis = `${twoRegimeBasis("small_house", { countedRightCount, effectiveHouseCount })} 단서`; // MHS2612-MS-41 W4
       warnings.push(
         `양도 주택이 정비구역·사업시행구역에 소재하는지 확인되지 않아 1억원 이하 중과배제(${zoneBasis})를 적용하지 않았습니다 — 확인 필요`,
       );
@@ -526,9 +529,11 @@ function computeMultiHouseSurcharge(
   if (!isExcluded && effectiveHouseCount === 2) {
     const undecidable = input.houses.filter(isUnavoidableReasonUndecidable);
     if (undecidable.length > 0) {
+      // MHS2612-MS-41 — 양도 주택이 판정 불가일 때만 세대 구성으로 호를 고른다. 다른 주택이면 배제 경로(`basisFor`)처럼 종전 인용을 유지한다(P-06-V3).
+      const sellingUndecidable = undecidable.some((h) => h.id === input.sellingHouseId);
       warnings.push(
         `부득이한 사유로 취득한 주택의 **취득 당시 기준시가**가 입력되지 않아 3억원 이하 중과배제` +
-          `(${MULTI_HOUSE.TWO_HOUSE_UNAVOIDABLE}) 해당 여부를 판정하지 못했습니다`,
+          `(${twoRegimeBasis("unavoidable", { countedRightCount: sellingUndecidable ? countedRightCount : 0, effectiveHouseCount })}) 해당 여부를 판정하지 못했습니다`,
       );
     }
   }

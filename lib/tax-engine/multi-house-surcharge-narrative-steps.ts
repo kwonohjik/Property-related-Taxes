@@ -22,6 +22,8 @@ import {
   MULTI_HOUSE,
   SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW,
   SURCHARGE_TRANSITION,
+  surchargeTransitionClause,
+  transitionItemCitation,
 } from "./legal-codes";
 import type { DecisionStage } from "./multi-house-surcharge-narrative";
 import type { HouseCountExclusionRules, HouseInfo, MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
@@ -79,6 +81,19 @@ export const REGION_REASON_TEXT: Record<Exclude<RegionCriteriaReason, "no_code">
 const won = (n: number) => n.toLocaleString("ko-KR");
 const ymd = (d: Date) => format(d, "yyyy-MM-dd");
 
+/**
+ * MHS2612-MS-35 · MS-76 — 소재지 동 안의 일부 지구만 조정대상지역인데 지구 안인지 답하지 않았을 때의 확인 필요 문장.
+ * 설명문 checks와 표 ⑤ 민감도 S6이 같은 문장을 쓴다(단일 소스).
+ */
+export function districtOnlyUnansweredCheck(district: string): string {
+  return `소재지 동 안의 일부 지구(${district})만 조정대상지역입니다 — 지구 안인지 답하지 않아 지정으로 보았습니다. 주택이 지구 밖이면 판정이 달라질 수 있습니다`;
+}
+
+/**
+ * MHS2612-MS-30 — 위기 취득(부칙 §14①) 행의 결론 꼬리. 설명문 결론 verdict와 표 ⑤·결론 카드 라벨(`rowConclusionLabel`)이 같은 문구를 쓴다(단일 소스).
+ */
+export const RATE_SURCHARGE_EXCLUDED_SUFFIX = "대상 — 세율 가산 없음";
+
 function regulatedStep(
   headline: MultiHouseSurchargeResult,
   selling: HouseInfo | undefined,
@@ -94,9 +109,7 @@ function regulatedStep(
     sentences.push(`양도일(${ymd(transferDate)}) 현재 양도 예정 주택의 소재지는 ${status}.`);
     basis.push(j.basis);
     if (j.districtOnly && selling.inDesignatedDistrict === undefined) {
-      checks.push(
-        `소재지 동 안의 일부 지구(${j.districtOnly.district})만 조정대상지역입니다 — 지구 안인지 답하지 않아 지정으로 보았습니다. 주택이 지구 밖이면 판정이 달라질 수 있습니다`,
-      );
+      checks.push(districtOnlyUnansweredCheck(j.districtOnly.district));
     } else if (j.confidence !== "high") {
       checks.push(`조정대상지역 여부 확인 필요 — ${j.basis}`);
     }
@@ -244,13 +257,17 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
       basis.push(clause ? `${clause} ${b === "na" ? "나목" : "다목"}` : SURCHARGE_TRANSITION.BASIS);
     } else {
       sentences.push(`보유기간 2년 이상인 주택을 ${SURCHARGE_TRANSITION.DEADLINE}까지 양도해 한시 유예됩니다.`);
-      basis.push(clause ? `${clause} 가목` : SURCHARGE_TRANSITION.BASIS_A);
+      basis.push(clause ? transitionItemCitation(clause, "가목", ymd(transferDate)) : SURCHARGE_TRANSITION.BASIS_A);
     }
     sentences.push("중과 대상이지만 한시 유예 기간이라 다주택 중과를 적용하지 않습니다.");
     verdict = "한시 유예";
   } else if (ymd(transferDate) >= SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW.start) {
     sentences.push("다주택 중과 한시 유예(보유기간 2년 이상 · 2026-05-09까지 양도 또는 그날까지의 계약·허가 신청)에 해당하지 않습니다.");
-    basis.push(SURCHARGE_TRANSITION.BASIS_A, SURCHARGE_TRANSITION.BASIS);
+    // MHS2612-MS-39 — 성립 경로와 같은 호 선택(세대의 주택·권리 수). 이 분기는 중과 대상(effectiveHouseCount ≥ 2)이다.
+    const clause = surchargeTransitionClause(headline.effectiveHouseCount, headline.countedRightCount ?? 0);
+    basis.push(
+      ...(ymd(transferDate) >= SURCHARGE_TRANSITION.ITEMS_FROM ? [`${clause} 가목`, `${clause} 나·다목`] : [clause]),
+    );
     verdict = "해당 없음";
   } else {
     verdict = "해당 없음";
@@ -288,7 +305,7 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
     return {
       id: "conclusion",
       title: "결론",
-      verdict: `${label} 중과 대상 — 세율 가산 없음`,
+      verdict: `${label} 중과 ${RATE_SURCHARGE_EXCLUDED_SUFFIX}`, // MHS2612-MS-30
       sentences: [`${label} 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다.`],
       houseNotes: [],
       basis: [MULTI_HOUSE.SURCHARGE_RATE],

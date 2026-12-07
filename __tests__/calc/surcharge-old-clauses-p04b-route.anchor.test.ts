@@ -230,14 +230,15 @@ describe("MHS2612-MS-09 RW — 표 ⑤ 행 S7", () => {
     expect(declared.result.surchargeType).toBe(blank.result.surchargeType);
     expect(ids(declared)).toEqual(ids(blank));
   });
-  /** RW-3 — 입주권 양도 표: 「합가 전 보유 구성」 카드가 숨어 선언을 낼 수 없다(막다른 길 방지). 행은 간이 판정 · S2 + S7 */
+  /** RW-3 — 입주권 양도 표: 「합가 전 보유 구성」 카드가 숨어 선언을 낼 수 없다(막다른 길 방지). 행은 간이 판정 · S7 (S2는 수도권 게이트 — MS-33) */
   const RIGHT_SALE = { assetKind: "right_to_move_in", regionCode: GWANGMYEONG, standardPriceAtTransfer: "500000000" };
   const GNM = { id: "gnm", region: "capital", regionCode: GANGNAM, acquisitionDate: "2015-01-01", officialPrice: "500000000", isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false };
-  it("RW-3 입주권 양도 표 — gnm 행 간이 판정 · 2주택 중과 · S2·S7 · house_only 선언이 넘어가도 같다", async () => {
+  it("RW-3 입주권 양도 표 — gnm 행 간이 판정 · 2주택 중과 · S7 · house_only 선언이 넘어가도 같다", async () => {
     const blank = gn2(await menu({ asset: RIGHT_SALE, rights: [], houses: [GNM] }));
     expect(blank.basis).toBe("simplified");
     expect(blank.result.surchargeType).toBe("multi_house_2");
-    expect(ids(blank)).toEqual(expect.arrayContaining(["S2", "S7"]));
+    // MHS2612-MS-33 재기준(P-10-a E2) — 양도 입주권(광명)과 이 행(강남)이 모두 수도권이라 S2(§155⑧ 수도권 밖)는 성립할 수 없다. S7만 남는다.
+    expect(ids(blank)).toEqual(["S7"]);
     expect(blank.sensitivity.find((x: { id: string }) => x.id === "S7").message).toContain(MULTI_HOUSE.HOUSE_RIGHT_MARRIAGE_MERGE_BASIS_OLD);
     const declared = gn2(await menu({ kind: "house_only", asset: RIGHT_SALE, rights: [], houses: [GNM] }));
     expect(declared.basis).toBe("simplified");

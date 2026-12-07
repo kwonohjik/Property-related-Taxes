@@ -177,6 +177,14 @@ describe("R-c01-05 다주택 중과 한시유예 근거 줄 (TransferTaxResultVi
     expect(t).toContain(`근거: 2026-05-09까지 양도 (${clause} 가목)`);
   });
 
+  it("M8-11b MHS2612-MS-39 D-10 — 목 신설(2026-02-27) 전 양도의 가목은 호만 적는다(계산기)", () => {
+    const r = household("2025-06-01", "2025-07-01");
+    expect([r.isSurchargeSuspended, r.surchargeSuspensionBasis]).toEqual([true, "a"]);
+    const t = render(<TransferTaxResultView result={r} formData={{ ...createDefaultTransferFormData(), transferDate: "2025-06-01" }} onReset={() => {}} onBack={() => {}} />).container.textContent ?? "";
+    expect(t).toContain("근거: 2026-05-09까지 양도 (소득세법 시행령 §167의10①12의2)");
+    expect(t).not.toContain("§167의10①12의2 가목");
+  });
+
   it("M8-12 다목 — 경과조치 줄에도 그 세대의 호가 붙는다", () => {
     const r = household("2026-08-01", "2026-04-01");
     expect(r.surchargeSuspensionBasis).toBe("da");
