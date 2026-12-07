@@ -492,7 +492,7 @@ export function redevCompletionDateInScope(
 
 /**
  * MHS2612-MS-20 (P-03-h) — ⑧ 준공일 > 양도일. ④가 준공일을 싣는 범위(`redevCompletionDateInScope` ∨ 주택 출자 원조합원)의 완공APT만 본다.
- * 청산금 수령 단독신고는 신축주택을 양도하지 않아 제외한다(⑫ `refineRedevCompletionAfterTransfer`와 같은 술어 `redevCompletionAfterTransfer`).
+ * 청산금 수령 단독신고는 신축주택을 양도하지 않아 제외한다(⑫ `refinePrimaryAcquisitionInputs`·`refineCompanionRedevCompletion`과 같은 술어 `redevCompletionAfterTransfer`).
  */
 export function redevCompletionAfterTransferInScope(
   asset: Parameters<typeof redevCompletionDateInScope>[0] & Parameters<typeof houseContributedOriginalApt>[0] & Pick<AssetForm, "redevCompletionDate">,

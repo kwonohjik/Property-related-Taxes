@@ -132,8 +132,8 @@ export function runRedevelopmentBranch(a: RedevelopmentBranchArgs): TransferTaxR
   });
   if (redevBgNotice) warnings.push(redevBgNotice);
   // MHS2612-MS-20 (P-03-h) — 청산금 수령 동시신고 × 토지 출자 준공일 단기세율 기산: 세액은 현행, 몫별 분리는 확인 필요로만 알린다.
+  //   고지는 단기세율(104-1-2·104-1-3)이 실제로 세율을 정한 결과에만 싣는다(R20-L5n — 중과·일반 누진이 이기면 준공일 기산 단기세율이 선 것이 아니다). 아래 계산 뒤에 붙인다.
   const redevSettlementHoldingNotice = redevSettlementSimultaneousHoldingNotice(redevInput);
-  if (redevSettlementHoldingNotice) warnings.push(redevSettlementHoldingNotice);
   if (redevInput.mergeRentalCarveout && multiHouseSurchargeResult?.surchargeApplicable) {
     warnings.push(
       mergeRentalCarveoutSurchargeNotice(
@@ -144,7 +144,7 @@ export function runRedevelopmentBranch(a: RedevelopmentBranchArgs): TransferTaxR
     );
   }
 
-  return calculateRedevelopmentTax(redevInput, parsedRates, steps, multiHouseSurchargeResult, {
+  const redevResult = calculateRedevelopmentTax(redevInput, parsedRates, steps, multiHouseSurchargeResult, {
     exemptionResult: redevExemption,
     oneHouseTable2Axis: redevOneHouseTable2Axis,
     carryoverDetail,
@@ -153,4 +153,8 @@ export function runRedevelopmentBranch(a: RedevelopmentBranchArgs): TransferTaxR
     inheritedAcquisitionStep,
     burdenedGift: transferBurdenedGiftBreakdown,
   });
+  if (redevSettlementHoldingNotice && (redevResult.rateClause === "104-1-2" || redevResult.rateClause === "104-1-3")) {
+    redevResult.warnings = [...(redevResult.warnings ?? []), redevSettlementHoldingNotice];
+  }
+  return redevResult;
 }

@@ -17,12 +17,10 @@ import { calculateHoldingPeriod } from "./tax-utils";
 import { resolveRateBasis } from "./transfer-rate-holding-basis";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { describeOneHouseResidenceRequirement } from "./transfer-tax-exemption-holding";
-import {
-  householdBuildingCarryover,
-  isLandContributedOriginalApt,
-  redevRateBasisAcquisitionDate,
-  translateRedevAptForHousingJudgment,
-} from "./one-house/redev-apt-judgment-input";
+import { householdBuildingCarryover } from "./one-house/redev-apt-judgment-input";
+import { isLandContributedOriginalApt } from "./one-house/redev-apt-judgment-input";
+import { redevRateBasisAcquisitionDate } from "./one-house/redev-apt-judgment-input";
+import { translateRedevAptForHousingJudgment } from "./one-house/redev-apt-judgment-input";
 import type { OneHouseSpecialRulesData } from "./schemas/rate-table.schema";
 import type { TransferTaxInput } from "./types/transfer.types";
 
@@ -120,6 +118,7 @@ export function redevLandAptResidenceNotices(
  * 동시신고는 한 건으로 계산해 단기세율(§104②) 보유기간을 준공일부터 센다(O-38, `redevRateBasisAcquisitionDate`) — 그 세율이 청산금 몫(종전 토지의 일부 양도)에도 같이 걸린다.
  * 청산금 몫은 단독신고(`receiveOnlyMode`)에서 토지 취득일부터 센다. 세율·세액은 바꾸지 않고(현행 유지) 몫별 분리 여부만 알린다.
  *
+ * 이 함수는 입력 쪽 술어만 본다 — 단기세율(104-1-2·104-1-3)이 실제로 세율을 정한 결과인지는 호출부(`transfer-tax-redevelopment-branch.ts`)가 결과 `rateClause`로 걸러 싣는다.
  * 준공일 기산이 실제로 쓰이는 갈래·창에서만 낸다 — 발화 술어는 엔진 가드(`redevBasisUsed` · `transfer-tax-rate-calc.ts`)와 같은 사실이다:
  * 토지 출자(승계·주택 출자 제외) ∧ 수령액 > 0 ∧ 동시신고 ∧ 준공일 있음 ∧ 이월과세·상속 기산 아님 ∧ 준공일부터 2년 미만(단기세율이 걸릴 수 있는 구간).
  */
