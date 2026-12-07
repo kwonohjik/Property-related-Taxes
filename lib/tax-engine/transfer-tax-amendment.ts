@@ -13,9 +13,10 @@
  * 과소신고가산세는 붙지 않는다(§47의3① 괄호 「「농어촌특별세법」에 따른 신고는 제외」).
  */
 
-import { addMonths, addYears, isAfter } from "./utc-date";
+import { isAfter } from "./utc-date";
 import { nationalTaxDeadlineEnd } from "./civil-period";
 import { periodEndFromMonths } from "./civil-period";
+import { periodEndFrom } from "./civil-period";
 import {
   AMENDMENT_REDUCTION_48_2,
   AMENDMENT_45,
@@ -80,18 +81,25 @@ function toISODateUTC(d: Date): string {
 
 /**
  * 경정청구 청구기한 도출 (국세기본법 §45의2).
- * - ordinary(①): 법정신고기한 + 5년.
- * - posterior(②): 후발적 사유 안 날 + 3개월.
- * 날짜 연산(addYears/addMonths) — 일수환산·differenceInCalendarMonths 금지(경계 오판정).
+ * - ordinary(①): (§5① 연장된) 법정신고기한이 지난 후 5년 — 민법 기간 계산 후 §5① 연장.
+ * - posterior(②): 후발적 사유를 안 날부터 3개월 — 민법 기간 계산 후 §5① 연장.
+ * 날짜 연산은 `civil-period`(periodEndFrom·periodEndFromMonths) — addYears/addMonths·일수환산 금지(말일 경계 오판정).
  */
 export function resolveClaimDeadline(
   reasonType: "ordinary" | "posterior" | undefined,
   statutoryFilingDeadline: Date | undefined,
   posteriorEventDate: Date | undefined,
 ): Date | undefined {
+  // 민법 §157·§160(초일불산입·말일 응당일) + 국세기본법 §5①(청구에 관한 기한 — 토·일·공휴일이면 다음날).
+  // 종전 addMonths·addYears는 말일 사건에서 짧았다(안 날 2.28 + 3개월 = 5.28 · 법정 5.31 → 연장 6.2 — IA-1·IA-2, 2026-12-07).
   if (reasonType === "posterior")
-    return posteriorEventDate ? addMonths(posteriorEventDate, CLAIM_PERIOD_POSTERIOR_MONTHS) : undefined;
-  return statutoryFilingDeadline ? addYears(statutoryFilingDeadline, CLAIM_PERIOD_ORDINARY_YEARS) : undefined;
+    return posteriorEventDate
+      ? nationalTaxDeadlineEnd(periodEndFromMonths(posteriorEventDate, CLAIM_PERIOD_POSTERIOR_MONTHS)).end
+      : undefined;
+  if (!statutoryFilingDeadline) return undefined;
+  // 「법정신고기한이 지난 후 5년」 — 법정신고기한도 §5①로 연장된 날을 기한으로 본다(사용자 결정 2026-12-07 · 806f641d7 §48②와 같은 원칙).
+  const extendedFilingDeadline = nationalTaxDeadlineEnd(statutoryFilingDeadline).end;
+  return nationalTaxDeadlineEnd(periodEndFrom(extendedFilingDeadline, CLAIM_PERIOD_ORDINARY_YEARS)).end;
 }
 
 /**
