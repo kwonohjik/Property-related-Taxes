@@ -125,16 +125,16 @@ test.describe("가업상속공제 사후관리 시뮬레이터", () => {
     const result = page.getByTestId("fb-postmgmt-result");
     await expect(result).toBeVisible();
 
-    // 배너 = 가장 이른 기한 (2026-06-30 + 6개월).
+    // 배너 = 가장 이른 기한 (6월 말일부터 6개월 = 만료 월의 말일 2026-12-31, 민법 §157·§160①).
     // ⚠️ 결과 섹션 전체를 보면 «건별 기한 열»의 같은 날짜에 걸려 통과한다 — 배너로 스코프한다.
     const banner = page.getByTestId("fb-postmgmt-deadline-banner");
-    await expect(banner).toContainText("2026-12-30");
+    await expect(banner).toContainText("2026-12-31");
     await expect(banner).not.toContainText("2028-09-30");
     // 여러 건 안내
     await expect(page.getByTestId("fb-postmgmt-multi-deadline")).toBeVisible();
     // 건별 기한 — 첫 행(늦은 사건)은 2028-09-30
     await expect(page.getByTestId("fb-postmgmt-deadline-0")).toContainText("2028-09-30");
-    await expect(page.getByTestId("fb-postmgmt-deadline-1")).toContainText("2026-12-30");
+    await expect(page.getByTestId("fb-postmgmt-deadline-1")).toContainText("2026-12-31");
   });
 
   test("IG-095: 「직접입력 모드」는 조작 가능한 토글이 아니라 읽기 전용 표시다", async ({ page }) => {
