@@ -12,6 +12,9 @@ import { describe, it, expect, beforeEach } from "vitest";
 import { useOneHouseJudgmentStore, createInitialSurchargeSlot } from "@/lib/stores/one-house-judgment-store";
 import { useProfessionalStore } from "@/lib/stores/professional-store";
 import { hasSimulationInput } from "@/lib/calc/surcharge-simulation-input";
+import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import type { OneHouseExemptionResponse } from "@/app/api/calc/one-house-exemption/route";
 
@@ -148,9 +151,15 @@ describe("SS-5 — MHS2612-MS-37 주택 전환 저장", () => {
   });
 
   it("V6 짝 — 12호 취득가액(sellingHouseExclusion.acquisitionPrice)은 시뮬레이션 입력과 다른 칸이라 전환이 서로 섞지 않는다", () => {
+    const base = createInitialOneHouseJudgmentForm();
+    const form = {
+      ...base,
+      houses: [createHouseEntry("h1"), { ...createHouseEntry("h2"), acquisitionPrice: "999" }],
+    } as OneHouseJudgmentFormData;
     st().setSurchargeSimulationInput({ acquisitionPrice: "777" });
-    st().applySellingHouseSwap({ ...st().formData, sellingHouseExclusion: { acquisitionPrice: "999" } as never });
+    // 실제 전환 처분(acquisitionPrice: "same")을 거쳐 12호 칸이 옮겨진 폼을 넣는다
+    st().applySellingHouseSwap(swapSellingHouse(form, "h2").form);
     expect(st().surcharge.simulationInput.acquisitionPrice).toBe("");
-    expect((st().formData.sellingHouseExclusion as { acquisitionPrice?: string }).acquisitionPrice).toBe("999");
+    expect(st().formData.sellingHouseExclusion?.acquisitionPrice).toBe("999");
   });
 });
