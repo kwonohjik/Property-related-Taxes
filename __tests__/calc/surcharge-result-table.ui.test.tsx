@@ -451,19 +451,20 @@ describe("RV-12~14 표시 규칙 (P-12-c)", () => {
   });
 
   it("[RV-13] MHS2612-MS-66 — 「확인이 필요합니다」 상자는 rose ToneCard · 제목 1회 · li 수 = checks 수 · checks 0건이면 상자 없음", async () => {
-    const f = form("2021-06-01", [row("h1", {}), row("h2", {})]);
+    // 리뷰 probe vA-C60-01과 같은 입력 — 조정대상지역 직접 「예」 · 양도 주택 주소 없음
+    const f = { ...form("2021-06-01", [row("h1", {}), row("h2", {})]), isRegulatedArea: true, isRegulatedAreaTouched: true };
     f.assets = [{ ...f.assets[0], regionCode: "" }] as typeof f.assets;
     const r = await show(f);
     const checks = r.headline!.narrative.checks;
-    expect(checks.length).toBeGreaterThan(0);
+    expect(checks.length).toBe(2);
     const box = screen.getByTestId("surcharge-checks");
     expect(box.textContent!.split("확인이 필요합니다").length - 1).toBe(1);
     expect(box.querySelectorAll("li").length).toBe(checks.length);
     for (const cls of TONE.rose.card.split(" ")) expect(box.firstElementChild!.className).toContain(cls);
     cleanup();
-    // 음성 짝 — checks가 비면 상자가 없다(응답의 checks만 비운 같은 응답)
-    const emptied = { ...r, headline: { ...r.headline!, narrative: { ...r.headline!.narrative, checks: [] } } };
-    render(<MultiHouseSurchargeResultView result={emptied} formHouses={f.houses} formRights={f.presaleRights} sellingStdPrice={f.assets[0].standardPriceAtTransfer} />);
+    // 음성 짝 — 주소가 있는 기본 시료의 실제 응답은 checks가 0건이고 상자가 없다
+    const r0 = await show(form("2021-06-01", [row("h1", {}), row("h2", {})]));
+    expect(r0.headline!.narrative.checks).toEqual([]);
     expect(screen.queryByTestId("surcharge-checks")).toBeNull();
   });
 
