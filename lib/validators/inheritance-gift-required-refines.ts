@@ -22,6 +22,9 @@ import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { deathDateBelowTaxFloor } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
+import { inheritancePre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
+import { giftPre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
+import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "@/lib/calc/pre-2000-gift-rate-transition";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
 import { spouseDeductedBefore2003Issue } from "@/lib/calc/gift-required-inputs";
 import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
@@ -38,6 +41,7 @@ import type {
   CohabitantDependent,
   InheritanceDeductionInput,
   GiftDeductionInput,
+  PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 type Ctx = z.RefinementCtx;
@@ -84,6 +88,7 @@ function refineTrustFirstIncome(items: readonly unknown[], date: string, key: "e
 interface InheritanceRequiredShape {
   estateItems: readonly unknown[];
   deathDate: string;
+  preGiftsWithin10Years?: readonly unknown[];
   heirs: Pick<Heir, "relation" | "birthDate" | "residentNumber">[];
   deductionInput: Pick<
     InheritanceDeductionInput,
@@ -98,6 +103,8 @@ interface InheritanceRequiredShape {
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
 export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx: Ctx): void {
   if (deathDateBelowTaxFloor(d.deathDate)) add(ctx, ["deathDate"], PRE_1997_INHERITANCE_TAX_MESSAGE);
+  if (inheritancePre2000GiftsOver30B(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
+    add(ctx, ["preGiftsWithin10Years"], PRE_2000_GIFTS_OVER_30B_MESSAGE);
   refineStockPremiumEra(d.estateItems, d.deathDate, "estateItems", ctx);
   refineTrustFirstIncome(d.estateItems, d.deathDate, "estateItems", ctx);
   // #6 생년월일 — 엔진은 상위 `heirs`(세대생략 미성년·사전증여 미성년)와 `deductionInput.heirs`
@@ -173,6 +180,9 @@ export function refineGiftRequiredInputs(data: GiftRequiredShape, ctx: Ctx): voi
 /** 증여일 연혁 게이트 — ⑧ `gift-tax-form-validate.ts`와 같은 술어(금번 증여일 하한 · 부칙 §10 · §53의2) */
 function refineGiftDateEraInputs(data: GiftRequiredShape, ctx: Ctx): void {
   if (giftDateBelowTaxFloor(data.giftDate)) add(ctx, ["giftDate"], PRE_2000_GIFT_TAX_MESSAGE);
+  // 법률 제6048호 부칙 §5 1호 — ⑧ `giftDeductionEraError`와 같은 술어
+  if (giftPre2000GiftsOver30B(data.giftDate, data.donor, data.priorGiftsWithin10Years as PriorGift[]))
+    add(ctx, ["priorGiftsWithin10Years"], PRE_2000_GIFTS_OVER_30B_MESSAGE);
   const d = data.deductionInput;
   if (spouseDeductedBefore2003Required(data.giftItems, d.donorRelation, data.giftDate)) {
     const issue = spouseDeductedBefore2003Issue(d.spouseDeductedBefore2003);
