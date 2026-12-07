@@ -115,3 +115,27 @@ describe("SM-4 — 양도 조합원입주권의 종전 주택의 가격 칸(V-5)
     expect(onChange).toHaveBeenCalledWith({ surchargeSellingRightValue: "250000000" });
   });
 });
+
+// MHS2612-MS-04 — 주택 1 + 조합원입주권 1(승계) 세대: 한시 유예 나·다목 입력 카드가 열린다(종전 `graceTitle=0`).
+describe("SM-5 — 1+권리 세대의 중과 경과조치 조건 입력 (MHS2612-MS-04)", () => {
+  const rights = (n: number) =>
+    Array.from({ length: n }, (_, i) => ({
+      id: `r${i + 1}`,
+      type: "redevelopment_right" as const,
+      acquisitionDate: "2022-05-01",
+      region: "capital" as const,
+      memberOrigin: "successor" as const,
+    }));
+  const f = (n: number) => form(GANGNAM, { transferDate: "2026-07-01", houses: [], presaleRights: rights(n) });
+  const title = () => screen.queryAllByText(/중과 경과조치 조건 입력/);
+
+  it("주택 1 + 입주권 1 → 카드가 열리고 제목이 «한시 유예 나·다목»이다", () => {
+    render(<Step2 form={f(1)} onChange={() => {}} menu="surcharge" />);
+    expect(title().length).toBeGreaterThan(0);
+    expect(title()[0].textContent).toContain("한시 유예 나·다목");
+  });
+  it("주택 1 + 권리 0 → 닫힌다 (음성 짝)", () => {
+    render(<Step2 form={f(0)} onChange={() => {}} menu="surcharge" />);
+    expect(title()).toHaveLength(0);
+  });
+});

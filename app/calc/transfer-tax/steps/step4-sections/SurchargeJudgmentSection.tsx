@@ -25,6 +25,7 @@ import {
 } from "@/lib/tax-engine/legal-codes/transfer";
 import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { gracePeriodInScope } from "@/lib/calc/grace-period-scope";
+import { GRACE_PERIOD_CLAUSES_KO } from "./GracePeriodSection";
 import { countExclusionRowApplies, countExclusionRowsInScope } from "@/lib/calc/house-count-exclusion-rows";
 import { mergeContextOf } from "@/lib/calc/merge-house-origin";
 
@@ -118,7 +119,7 @@ export function SurchargeJudgmentSection({
             {/* B2: 양도일은 한시배제 윈도우 내이나 보유 2년 미만 (충족 시 섹션 대체로 미도달) */}
             {isWithinSurchargeSuspensionWindow(form.transferDate) && !!primaryAcquisitionDate && (
               <p className="mt-0.5 text-caption leading-relaxed text-amber-800 dark:text-amber-200">
-                보유 2년 미만은 다주택 중과 한시배제(§167의3①12의2) 대상이 아닙니다(단기양도세율과
+                보유 2년 미만은 다주택 중과 한시배제({GRACE_PERIOD_CLAUSES_KO}) 대상이 아닙니다(단기양도세율과
                 비교 적용).
               </p>
             )}
@@ -130,7 +131,7 @@ export function SurchargeJudgmentSection({
                     `HouseCountExemptionInputs → HousesListSection` 안에 렌더된다 —
                     「아래 ④」는 방향이 반대다.
                  ② 더 중요한 것은 **존재 여부**다. 노출 게이트는
-                    `gracePeriodInScope`(1세대 + 2주택 이상 + 주택 목록 **또는** 분양권 1건 이상)인데,
+                    `gracePeriodInScope`(1세대 + 주택·조합원입주권·분양권 합 2 이상 + 주택 목록 **또는** 분양권 1건 이상 — MHS2612-MS-04)인데,
                     주택 목록은 (당시) 화면에 「정밀 중과세 판정용, 선택」이라 적힌 **선택 입력**이었다(결정 #41로 머리글에서 「선택」을 뺐다 — ⑧이 행 또는 「없음」을 요구한다).
                     비워 두면 입력 자체가 없는데 안내만 「거기서 판정합니다」라고 말했다.
               ⇒ 같은 술어로 문구를 갈라, 없으면 **여는 방법**을 알려 준다.
@@ -139,10 +140,11 @@ export function SurchargeJudgmentSection({
               form.transferDate > SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW.end && (
                 <p className="mt-0.5 text-caption leading-relaxed text-amber-800 dark:text-amber-200">
                   {SUSPENSION_END_KO}까지 매매계약 체결(계약금 수령)·토지거래허가 신청분은
-                  경과조치로 중과가 배제될 수 있습니다(§167의3①12의2 나·다, §167의10①12의2 나·다).
+                  경과조치로 중과가 배제될 수 있습니다({GRACE_PERIOD_CLAUSES_KO} 나·다목 — 세대의 주택·조합원입주권·분양권
+                  수에 따라 호가 갈립니다).
                   {gracePeriodInScope(form)
                     ? " 위 「다른 보유 주택 목록」 아래의 «중과 경과조치 조건» 입력에서 나·다목을 판정합니다."
-                    : " 나·다목 판정 입력은 «다른 보유 주택 목록» 또는 «분양권»을 1건 이상 입력하면 그 아래에 열립니다(1세대 + 2주택 이상)."}
+                    : " 나·다목 판정 입력은 1세대이고 양도 주택을 포함해 주택과 조합원입주권·분양권이 합해 2 이상이면 «다른 보유 주택 목록» 또는 «분양권·입주권» 아래에 열립니다."}
                 </p>
               )}
           </div>

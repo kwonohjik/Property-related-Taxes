@@ -195,7 +195,7 @@ export function HousesListSection({
     onChange(patchHouses(latest.houses.map((h) => (h.id === id ? { ...h, ...patch } : h)), latest));
   }
 
-  // gracePeriod 노출 조건: 1세대 + 주택수 2채 이상 + (보유 주택 OR 분양권·입주권) 1건 이상.
+  // gracePeriod 노출 조건: 1세대 + (주택 + 양도일 현재 분양권·입주권) 수 2 이상 + (보유 주택 OR 분양권·입주권) 1건 이상 (MHS2612-MS-04).
   // 보유 항목 0건이면 엔진이 gracePeriod를 소비하지 않으므로(houses[] 경로 전용 — rate-calc:307·helpers:783)
   // 위젯·API 전송(housesPayload && gracePeriod)·엔진 사용을 일치시켜 침묵 무시(silent omission) 차단.
   // 술어는 ④ 전송·⑧ validate와 **같은 함수**다 (Q03 — `gracePeriodInScope`).

@@ -186,6 +186,20 @@ test.describe("다주택 중과 판정 — 흐름", () => {
     await expect(page.getByTestId("surcharge-swap-h1")).toHaveCount(0);
   });
 
+  // MHS2612-MS-04 — 주택 1 + 조합원입주권 1(승계) 세대도 한시 유예 나·다목 입력이 ④로 실려 결과가 「한시 유예」다(종전: 중과).
+  test("MHF-8 강남 1채 + 조합원입주권 1(승계) · 양도 2026-07-01 · 다목 사실 → 결과 한시 유예(§167의11①12호 다목)", async ({ page }) => {
+    test.setTimeout(90_000);
+    const right = { id: "r1", type: "redevelopment_right", acquisitionDate: "2022-05-01", region: "capital", memberOrigin: "successor" };
+    await gotoResult(page, {
+      transferDate: "2026-07-01",
+      houses: [],
+      presaleRights: [right],
+      gracePeriod: { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true },
+    });
+    await expect(page.getByTestId("surcharge-result")).toContainText("한시 유예");
+    await expect(page.getByTestId("surcharge-result")).toContainText("§167의11①12호");
+  });
+
   test("MHF-3 두 메뉴 교차 링크는 입력을 유지한다", async ({ page }) => {
     test.setTimeout(90_000);
     await gotoResult(page);

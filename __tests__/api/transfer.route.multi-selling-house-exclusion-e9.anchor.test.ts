@@ -229,6 +229,29 @@ describe("E-9 ⑬ — 다건 `selling` 행 = 단건 `selling` 행 (같은 빌더
   });
 });
 
+describe("E-9 MHS2612-MS-04 — 1+분양권 세대의 한시 유예 (E9-6 확장 · P-06-V1)", () => {
+  const grace = { contractDate: "2026-04-01", isLandPermitTarget: false, depositReceiptConfirmed: true };
+  const right: PresaleRightEntry = { id: "r1", type: "presale_right", acquisitionDate: "2022-01-01", region: "capital" };
+  const onePlusRight = () => Object.assign(form(0), { transferDate: "2026-07-01", presaleRights: [right], gracePeriod: grace });
+
+  it("E9-6b 주택 1 + 분양권 1 — 단건·다건 모두 gracePeriod를 싣는다 (종전엔 둘 다 비었다)", async () => {
+    const f = onePlusRight();
+    const s = await bodyOf(() => callTransferTaxAPI(f));
+    const m = buildPropertyPayload(f) as Obj;
+    expect(s.gracePeriod, "단건").toEqual(grace);
+    expect(m.gracePeriod, "다건").toEqual(grace);
+  });
+
+  it("E9-6c 다건 route도 유예를 엔진에 넘긴다 — 다목 없는 같은 세대보다 세액이 낮고 단건과 같다 (V1)", async () => {
+    const withGp = onePlusRight();
+    const noGp = Object.assign(form(0), { transferDate: "2026-07-01", presaleRights: [right] });
+    expect(validateMultiSupportedMode(withGp)).toBeNull();
+    const m = await multi(withGp);
+    expect(m.totalTax).toBeLessThan((await multi(noGp)).totalTax);
+    expect(m).toEqual(await single(withGp));
+  });
+});
+
 describe("E-9 판정 — 화면 경로(⑬→⑫→⑭)가 단건과 같다", () => {
   it("E9-3 [대조군] 배제 선언이 없으면 3주택 중과 · 2주택 중과로 단건 = 다건", async () => {
     for (const n of [2, 1]) {

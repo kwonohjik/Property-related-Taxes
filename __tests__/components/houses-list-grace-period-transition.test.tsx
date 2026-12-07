@@ -15,6 +15,7 @@
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { SurchargeJudgmentSection } from "@/app/calc/transfer-tax/steps/step4-sections/SurchargeJudgmentSection";
 import { HousesListSection } from "@/app/calc/transfer-tax/steps/step4-sections/HousesListSection";
 import { createDefaultTransferFormData, type TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset";
@@ -58,7 +59,7 @@ describe("GracePeriodSection — §167의3①12의2 나·다목 UI", () => {
     };
     const { rerender } = renderSection(form, onChange);
 
-    fireEvent.click(screen.getByRole("switch", { name: "중과 경과조치 조건 입력 (§167의3①12의2 나·다목)" }));
+    fireEvent.click(screen.getByRole("switch", { name: "중과 경과조치 조건 입력 (한시 유예 나·다목)" }));
     rerender(<HousesListSection form={form} onChange={onChange} />);
 
     expect(screen.getByTestId("grace-period-basis-na")).toBeTruthy();
@@ -224,5 +225,52 @@ describe("GracePeriodSection — §167의3①12의2 나·다목 UI", () => {
     renderSection(form, onChange);
 
     expect(screen.getByText(/미충족 — 현재 입력 기준/)).toBeTruthy();
+  });
+});
+
+// MHS2612-MS-04 — 주택 1 + 분양권 1 세대(V7)와 D-5 문구(조문 네 호 · 닫힘 안내).
+describe("MS-04 — 1+권리 세대의 한시 유예 카드와 문구", () => {
+  const onePlusRight = (rights: number): TransferFormData => {
+    const f = baseForm({
+      householdHousingCount: "1",
+      houses: [],
+      isRegulatedArea: true,
+      presaleRights: Array.from({ length: rights }, (_, i) => ({
+        id: `p${i + 1}`,
+        type: "presale_right" as const,
+        acquisitionDate: "2022-05-01",
+        region: "capital" as const,
+      })),
+    });
+    f.transferDate = "2026-07-01";
+    f.assets[0].acquisitionDate = "2015-01-01";
+    return f;
+  };
+
+  it("V7 주택 1 + 분양권 1 → 계산기 HousesListSection에 스위치가 보인다 · 권리 0이면 없다", () => {
+    renderSection(onePlusRight(1), () => {});
+    expect(screen.getByRole("switch", { name: "중과 경과조치 조건 입력 (한시 유예 나·다목)" })).toBeTruthy();
+    cleanup();
+    renderSection(onePlusRight(0), () => {});
+    expect(screen.queryByRole("switch", { name: /중과 경과조치 조건 입력/ })).toBeNull();
+  });
+
+  it("D-5 (i) 열림 — ⑤ 안내가 네 호 나·다목과 «호가 갈립니다»를 담고 카드 설명도 같다", () => {
+    const f = onePlusRight(1);
+    render(<SurchargeJudgmentSection form={f} onChange={() => {}} primaryKind="housing" primaryAcquisitionDate="2015-01-01" />);
+    const text = document.body.textContent ?? "";
+    for (const c of ["§167의10①12의2", "§167의3①12의2", "§167의11①12호", "§167의4③6의2"]) expect(text).toContain(c);
+    expect(text).toContain("나·다목 — 세대의 주택·조합원입주권·분양권 수에 따라 호가 갈립니다");
+    expect(text).toContain("«중과 경과조치 조건» 입력에서 나·다목을 판정합니다");
+    expect(text).toContain("중과 경과조치 조건 입력 (한시 유예 나·다목)");
+  });
+
+  it("D-5 (ii) 닫힘 — 안내가 «분양권·입주권» 아래에 열리는 조건을 말한다", () => {
+    const f = onePlusRight(0);
+    render(<SurchargeJudgmentSection form={f} onChange={() => {}} primaryKind="housing" primaryAcquisitionDate="2015-01-01" />);
+    const text = document.body.textContent ?? "";
+    expect(text).toContain("«분양권·입주권» 아래에 열립니다");
+    expect(text).toContain("주택과 조합원입주권·분양권이 합해 2 이상");
+    expect(text).not.toContain("(1세대 + 2주택 이상)");
   });
 });
