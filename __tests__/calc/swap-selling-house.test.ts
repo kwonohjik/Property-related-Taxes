@@ -157,6 +157,12 @@ describe("SW-4·5", () => {
     expect(next.marriageNewAcquisition).toBe("no");
     expect(cleared.join("|")).not.toContain("1세대1주택 특례 입력");
   });
+  it("[SW-4c] MHS2612-MS-71 — 혼인 뒤 새 취득 응답 3상태 모두 전환 뒤 그대로 남는다", () => {
+    for (const answer of ["yes", "no", "unknown"] as const) {
+      const f = form({ marriageDate: "2019-01-01", marriageNewAcquisition: answer });
+      expect(swapSellingHouse(f, "h2").form.marriageNewAcquisition).toBe(answer);
+    }
+  });
   it("[SW-6] 얕은 병합(store updateFormData)으로 덮어도 옛 양도 주택 값이 남지 않는다 — 한시 유예 나·다목", () => {
     const f = form({ gracePeriod: { basis: "na" } as never });
     const { form: next, cleared } = swapSellingHouse(f, "h2");
@@ -434,6 +440,14 @@ describe("SW-16 MHS2612-MS-05 양도 주택 9호 단서·12호 가·나목 칸 �
     const unknown = swapSellingHouse(form({ sellingHouseExclusion: { redevelopmentZoneAnswer: "unknown" } }), "h2");
     expect(unknown.form.houses[1].isRedevelopmentZone).toBeUndefined();
     expect(unknown.cleared.join("\n")).toContain("정비구역·사업시행구역 소재 「모름」 답");
+  });
+  it("[MHS2612-MS-71] 준공 후 미분양 칸 — 「예」는 왕복에서 보존, 행 false는 미조작과 같아 양도 쪽에서 비운다(행 false 비전달 처분과 같은 원리)", () => {
+    for (const unsold of [true, false]) {
+      const f = form({ sellingHouseExclusion: { ...facts, isUnsoldNewHouse: unsold } });
+      const toRow = swapSellingHouse(f, "h2").form;
+      expect(toRow.houses[1].isUnsoldNewHouse).toBe(unsold);
+      expect(swapSellingHouse(toRow, "h2").form.sellingHouseExclusion?.isUnsoldNewHouse).toBe(unsold ? true : undefined);
+    }
   });
   it("토글이 꺼진 양도 주택의 12호 칸 값은 행으로 옮기지 않는다 · 2호 선언이 켜져 있으면 12호 아파트 칸은 옮기지 않는다(2호 칸 값이 행에 간다)", () => {
     const off = swapSellingHouse(form({ sellingHouseExclusion: { acquisitionPrice: "1", exclusiveArea: "2" } }), "h2").form.houses[1];
