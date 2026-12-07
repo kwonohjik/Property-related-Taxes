@@ -44,8 +44,10 @@ export interface NarrativeStep {
   sentences: string[];
   /** 주택별 서술 — 화면이 `houseId`를 행 이름으로 바꾼다 */
   houseNotes: Array<{ houseId: string; text: string }>;
-  /** 근거 조문·고시 */
+  /** 근거 법령 조문 — 법령명+조항 인용만(`LawArticleModal`이 연다). 고시·지정 이력은 `sources` */
   basis: string[];
+  /** MHS2612-MS-52 — 법령 조문이 아닌 출처(고시·지정 이력·부칙·해석례) — 일반 텍스트로 그린다 */
+  sources: string[];
 }
 
 export interface SurchargeNarrative {
@@ -105,11 +107,12 @@ function regulatedStep(
   const regulated = headline.isRegulatedAtTransfer;
   const status = regulated ? "조정대상지역입니다" : "조정대상지역이 아닙니다";
   const basis: string[] = [];
+  const sources: string[] = [];
   const sentences: string[] = [];
   if (selling?.regionCode) {
     const j = isRegulatedByBjdCode(selling.regionCode, ymd(transferDate), selling.inDesignatedDistrict);
     sentences.push(`양도일(${ymd(transferDate)}) 현재 양도 예정 주택의 소재지는 ${status}.`);
-    basis.push(j.basis);
+    sources.push(j.basis); // MHS2612-MS-52 — 고시·미수록·미지정 문구는 법령 인용이 아니라 출처
     if (j.districtOnly && selling.inDesignatedDistrict === undefined) {
       checks.push(districtOnlyUnansweredCheck(j.districtOnly.district));
     } else if (j.confidence !== "high") {
@@ -120,7 +123,7 @@ function regulatedStep(
     checks.push("양도 예정 주택의 주소(법정동코드)가 입력되지 않아 조정대상지역 여부를 입력값으로 판정했습니다 — 주소를 입력하면 지정·해제 이력으로 판정합니다");
   }
   if (!regulated) sentences.push("양도일 현재 조정대상지역에 있지 않은 주택은 다주택 중과 대상이 아닙니다.");
-  return { id: "regulated", title: "조정대상지역", verdict: regulated ? "조정대상지역" : "조정대상지역 아님", sentences, houseNotes: [], basis };
+  return { id: "regulated", title: "조정대상지역", verdict: regulated ? "조정대상지역" : "조정대상지역 아님", sentences, houseNotes: [], basis, sources };
 }
 
 function criteriaStep(selling: HouseInfo, rules: HouseCountExclusionRules, checks: string[]): Omit<NarrativeStep, "decisive"> {
@@ -171,6 +174,7 @@ function criteriaStep(selling: HouseInfo, rules: HouseCountExclusionRules, check
     sentences,
     houseNotes: [],
     basis: [MULTI_HOUSE.LOW_PRICE_LOCAL_BASIS],
+    sources: [],
   };
 }
 
@@ -210,6 +214,7 @@ function countStep(headline: MultiHouseSurchargeResult): Omit<NarrativeStep, "de
     sentences,
     houseNotes: headline.excludedHouses.map((e) => ({ houseId: e.houseId, text: e.detail })),
     basis: [MULTI_HOUSE.HOUSE_COUNT_RULE, ...marriageBasis],
+    sources: [],
   };
 }
 
@@ -238,6 +243,7 @@ function exclusionStep(
     sentences,
     houseNotes: (headline.onlyOneRemainingDetail?.otherHousesExcluded ?? []).map((o) => ({ houseId: o.houseId, text: o.reason })),
     basis: [],
+    sources: [],
   };
 }
 
@@ -286,7 +292,7 @@ function suspensionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
     verdict = headline.isSurchargeSuspended ? verdict : "취득 시기 특례 — 세율 가산 없음";
   }
   if (sentences.length === 0) return null;
-  return { id: "suspension", title: "한시 유예·취득 시기 특례", verdict, sentences, houseNotes: [], basis };
+  return { id: "suspension", title: "한시 유예·취득 시기 특례", verdict, sentences, houseNotes: [], basis, sources: [] };
 }
 
 function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date, rateFacts: SurchargeRateFacts | undefined): Omit<NarrativeStep, "decisive"> {
@@ -305,6 +311,7 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
           sentences: [headline.isSurchargeSuspended ? "한시 유예로 다주택 중과를 적용하지 않습니다." : "다주택 중과를 적용하지 않습니다.", `${unregistered}합니다.`],
           houseNotes: [],
           basis: [TRANSFER.UNREGISTERED_SURCHARGE],
+          sources: [],
         }
       : {
           id: "conclusion",
@@ -313,6 +320,7 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
           sentences: [`${unregistered}하고 다주택 가산세율(${MULTI_HOUSE.SURCHARGE_RATE})과 비교하지 않습니다.`],
           houseNotes: [],
           basis: [TRANSFER.UNREGISTERED_SURCHARGE],
+          sources: [],
         };
   }
   // MHS2612-MS-28 — 단기 보유 비교 한 문장(카드 단기 줄과 같은 문자열). 판정 결론(verdict)은 바꾸지 않는다.
@@ -327,6 +335,7 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
       sentences: [headline.isSurchargeSuspended ? "한시 유예로 다주택 중과를 적용하지 않습니다." : "다주택 중과를 적용하지 않습니다.", ...shortTermSentence],
       houseNotes: [],
       basis: noteBasis,
+      sources: [],
     };
   }
   if (headline.rateSurchargeStatutoryExcluded) {
@@ -337,6 +346,7 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
       sentences: [`${label} 중과 대상이지만 취득 시기 특례로 세율은 기본세율을 적용합니다.`, ...shortTermSentence],
       houseNotes: [],
       basis: [MULTI_HOUSE.SURCHARGE_RATE, ...noteBasis],
+      sources: [],
     };
   }
   const addon = resolveSurchargeAddonRate(transferDate, type);
@@ -348,6 +358,7 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date,
     sentences: [`${label} 중과${addonText}를 적용합니다.`, ...shortTermSentence],
     houseNotes: [],
     basis: [MULTI_HOUSE.SURCHARGE_RATE, ...noteBasis],
+    sources: [],
   };
 }
 
