@@ -15,6 +15,7 @@ import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharg
 import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
 import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
 import { sellingHouseOriginIssue } from "@/lib/calc/selling-house-origin-scope";
+import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
 import { swapSellingHouse, ROW_FIELD_DISPOSITION } from "@/lib/calc/swap-selling-house";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
@@ -28,12 +29,12 @@ const RIGHT_ORIGIN = "신규 주택 취득 경위(§155① — 분양권·입주
 const COMPLETION_LABEL = "원조합원 신축주택 완공일(취득일 칸은 헐기 전 종전주택 취득일로 옮김)";
 type Row = Record<string, unknown> & { id: string };
 
-function form(houses: Row[]): OneHouseJudgmentFormData {
+function form(houses: Row[], sellingAcquisitionDate = "2005-01-01"): OneHouseJudgmentFormData {
   const c = {
     id: "p03d", docNo: "", docDate: "", basis: "current", today: "2026-12-07", summary: "", bucket: "match",
     form: {
       transferDate: "2025-03-04", contractTotalPrice: "1500000000", isOneHousehold: true,
-      asset: { assetKind: "housing", acquisitionDate: "2005-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "900000000" },
+      asset: { assetKind: "housing", acquisitionDate: sellingAcquisitionDate, regionCode: GANGNAM, standardPriceAtTransfer: "900000000" },
       houses,
     },
   } as unknown as RulingCase;
@@ -85,7 +86,7 @@ describe("SW-17 MHS2612-MS-16 원조합원 행 → 양도 주택 (모델 1)", ()
   });
 
   it("[17-5] 승계 권리·자가 재건축·분양권 행은 계속 경위 묶음으로 고지하고 블록을 채우지 않는다", () => {
-    for (const origin of ["successor_right", "self_rebuild", "presale"]) {
+    for (const origin of ["successor_right", "self_rebuild", "presale", "original_member_non_house"]) {
       const { form: next, cleared } = swapSellingHouse(form([memberRow({ acquisitionOrigin: origin }), C]), "B");
       expect(cleared, origin).toContain(RIGHT_ORIGIN);
       expect(next.assets[0].sellingHouseRebuildKind, origin).toBeUndefined();
@@ -107,6 +108,42 @@ describe("SW-17 MHS2612-MS-16 원조합원 행 → 양도 주택 (모델 1)", ()
     const { form: next, cleared } = swapSellingHouse(f, "B");
     expect(cleared).toContain("양도 주택의 그 밖의 입력");
     expect(next.houses.find((h) => h.id === "B")!.acquisitionOrigin).not.toBe("self_rebuild");
+  });
+
+  it("[17-9] MS-16 ⑤ 경위 질문이 닫힌 행의 남은 값은 옮기지 않는다 — 취득일 그대로 · 경위 묶음 고지 · 표 ⑤ B 행 단계 = 전환 뒤 headline", async () => {
+    // 양도 주택(2024-06-01 취득)이 행 B 완공일(2024-01-15)보다 늦어 B의 ⑤ 경위 질문이 닫혀 있다 — 남은 원조합원 값이다
+    const before = form([memberRow(), C], "2024-06-01");
+    expect(rosterOriginQuestionOpen(before, { id: "B", acquisitionDate: "2024-01-15" }, true)).toBe(false);
+    const stageBefore = (await judge(before)).rows!.houses.find((r) => r.houseId === "B")!.stage;
+    const { form: next, cleared } = swapSellingHouse(before, "B");
+    expect(next.assets[0].acquisitionDate).toBe("2024-01-15");
+    expect(next.assets[0].sellingHouseRebuildKind).toBeUndefined();
+    expect(cleared).toContain(RIGHT_ORIGIN);
+    expect(cleared).not.toContain(COMPLETION_LABEL);
+    const swapped: OneHouseJudgmentFormData = {
+      ...next, contractTotalPrice: "1500000000",
+      assets: [{ ...next.assets[0], residenceInputMode: "direct", residencePeriods: [], rentalHousingException: answeredNo(next.assets[0].rentalHousingException) }],
+    };
+    const d = await judge(swapped);
+    expect(stageBefore).toBe("surcharged");
+    expect(d.headline!.result.isSurchargeSuspended).toBe(false);
+  });
+
+  it("[17-10] 상속 행 · 기존주택 취득일이 완공일보다 늦은 모순 행은 옮기지 않고 경위 묶음으로 고지", () => {
+    for (const over of [{ isInherited: true, inheritedDate: "2024-01-15", decedentSameHouseholdAtInheritance: true }, { rightAcquisitionDate: "2024-03-01" }]) {
+      const { form: next, cleared } = swapSellingHouse(form([memberRow(over), C]), "B");
+      expect(cleared, JSON.stringify(over)).toContain(RIGHT_ORIGIN);
+      expect(next.assets[0].sellingHouseRebuildKind, JSON.stringify(over)).toBeUndefined();
+      expect(next.assets[0].acquisitionDate, JSON.stringify(over)).not.toBe(over.rightAcquisitionDate ?? "2010-05-01");
+    }
+  });
+
+  it("[17-11] 상속 양도 주택에 남은 원조합원 블록은 행으로 되돌리지 않고 「그 밖의 입력」으로 고지", () => {
+    const f = form([memberRow({ acquisitionOrigin: "general" }), C]);
+    f.assets[0] = { ...f.assets[0], acquisitionCause: "inheritance", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2004-01-01" };
+    const { form: next, cleared } = swapSellingHouse(f, "B");
+    expect(cleared).toContain("양도 주택의 그 밖의 입력");
+    expect(next.houses.find((h) => h.id === "B")!.rightAcquisitionDate).not.toBe("2004-01-01");
   });
 
   it("[17-8] ROW_FIELD_DISPOSITION 값 불변 — 경위 세 칸은 그대로 고지 묶음 이름", () => {

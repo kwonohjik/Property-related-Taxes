@@ -26,6 +26,7 @@ import { decedentHouseholdOf, decedentHouseholdPatch } from "./decedent-househol
 import { mergeContextOf } from "./merge-house-origin";
 import { mergeHouseSideOf } from "./merge-house-origin";
 import { readSpouseHolding } from "@/lib/tax-engine/spouse-holding-at-transfer";
+import { rosterOriginQuestionOpen } from "./roster-origin-question";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import {
   createInitialOneHouseJudgmentForm,
@@ -311,10 +312,11 @@ const pick = <T extends object, K extends keyof T>(o: T | undefined, keys: reado
  * MHS2612-MS-16 (P-03-d) — 원조합원 행이 양도 주택 블록으로 옮겨 갈 기존주택 취득일(없으면 `undefined`).
  * 판정 메뉴 Step3 규약(모델 1)대로 양도 주택 「취득일」은 헐기 전 종전주택 취득일이고, 블록의 기존주택 취득일에도 같은 날짜를 넣는다.
  * 기존주택 취득일이 비었거나 행 완공일보다 늦으면(⑧이 막는 모순 입력) 옮기지 않는다 — `sellingOriginalMemberHouseDate`와 같은 선후 조건이다.
- * 상속 행은 원조합원 경위가 성립하지 않아 옮기지 않는다.
+ * 상속 행은 옮기지 않는다 — 상속 자산은 블록(`sellingHouseRebuildKind`)을 읽지 않는 별도 취득 갈래다(`sellingMemberExistingDateOf`와 같은 제외 · 법령 근거 확인 필요).
+ * 행의 ⑤ 경위 질문이 닫혀 있으면(`rosterOriginQuestionOpen`) 남은 값이라 옮기지 않는다 — ④가 싣지 않는 값을 취득일로 옮기면 표 ⑤ 행과 전환 뒤 headline이 갈린다(MHS2612-MS-16 · P-03-V11).
  */
-function memberExistingDateOf(row: HouseEntry): string | undefined {
-  if (row.isInherited || row.acquisitionOrigin !== "original_member_house" || !meaningful(row.rightAcquisitionDate)) return undefined;
+function memberExistingDateOf(row: HouseEntry, questionOpen: boolean): string | undefined {
+  if (!questionOpen || row.isInherited || row.acquisitionOrigin !== "original_member_house" || !meaningful(row.rightAcquisitionDate)) return undefined;
   if (row.acquisitionDate && row.rightAcquisitionDate! > row.acquisitionDate) return undefined;
   return row.rightAcquisitionDate;
 }
@@ -326,10 +328,9 @@ function sellingMemberExistingDateOf(asset: AssetForm): string | undefined {
 }
 
 /** 명부 행 → 양도 주택 자산 — 판정 폼 초기 자산에서 시작한다(판정 메뉴 기본값 · 그 밖의 칸은 비운다) */
-function assetFromRow(row: HouseEntry, prev: AssetForm, base: AssetForm): AssetForm {
+function assetFromRow(row: HouseEntry, prev: AssetForm, base: AssetForm, memberExisting: string | undefined): AssetForm {
   const inherited = row.isInherited;
   // MHS2612-MS-16 — 원조합원 행: 취득일 = 기존주택 취득일(모델 1) · 블록에도 같은 날짜
-  const memberExisting = memberExistingDateOf(row);
   const acquisitionDate = memberExisting ?? row.acquisitionDate;
   return {
     ...base,
@@ -513,7 +514,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   if (blocked) return { form, cleared: [], reAnswer: [], blocked };
   const se = form.sellingHouseExclusion;
   const cleared = new Set<string>();
-  const memberExisting = memberExistingDateOf(row); // MHS2612-MS-16 — 양도 주택 블록으로 옮겨지는 원조합원 경위
+  const memberExisting = memberExistingDateOf(row, rosterOriginQuestionOpen(form, row, true)); // MHS2612-MS-16 — 양도 주택 블록으로 옮겨지는 원조합원 경위
 
   // ① 명부 행에서 옮기지 못한 칸
   for (const [key, disposition] of Object.entries(ROW_FIELD_DISPOSITION) as [keyof HouseEntry, Disposition][]) {
@@ -600,7 +601,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   }
   // MHS2612-MS-05 — 행 칩(정비구역·사업시행구역 소재)에는 주거환경개선사업 사업시행자 양도 예외를 담을 자리가 없다. 「예」로 옮긴 뒤 그 예외를 알린다.
   //   새 양도 주택이 9호 범위 밖(기준시가 1억 초과 등)이라 그 칸이 화면에 없으면 바꿀 곳이 없으므로 고지하지 않는다.
-  if (row.isRedevelopmentZone === true && sellingRedevZoneFactInScope(assetFromRow(row, prevAsset, initial.assets[0]), form.transferDate)) {
+  if (row.isRedevelopmentZone === true && sellingRedevZoneFactInScope(assetFromRow(row, prevAsset, initial.assets[0], memberExisting), form.transferDate)) {
     notices.push("정비구역·사업시행구역 소재 「예」를 양도 주택 칸으로 옮겼습니다. 주거환경개선사업 구역 주택을 그 사업시행자에게 양도하는 경우라면 「아니오」로 바꾸세요.");
   }
   return {
@@ -608,7 +609,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
       ...(unset as Partial<OneHouseJudgmentFormData>),
       ...initial,
       ...pick(form, KEEP_FORM_KEYS),
-      assets: [assetFromRow(row, prevAsset, initial.assets[0])],
+      assets: [assetFromRow(row, prevAsset, initial.assets[0], memberExisting)],
       houses: [
         ...form.houses.map((h) =>
           h.id === houseId
