@@ -27,6 +27,7 @@ import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import { PropertyLandSplitCard, LAND_SPLIT_CARD_NOTICES } from "@/components/calc/results/PropertyLandSplitCard";
+import { PropertyInstallmentNotice } from "@/components/calc/results/PropertyInstallmentNotice";
 import {
   PROPERTY_PRINT_SECTIONS,
   type PropertyPrintSectionId,
@@ -661,24 +662,7 @@ export function PropertyTaxResultView({ result }: Props) {
       {/* ─── 분납 안내 ─── */}
       {installment.eligible && (
         <PrintSection id="installment" selectedIds={selectedPrintIds}>
-        <section className="rounded-md bg-blue-50 border border-blue-200 p-4 space-y-2 dark:bg-blue-950/40">
-          <h4 className="text-sm font-semibold text-blue-800 dark:text-blue-200">
-            분납 안내 (지방세법 §115)
-          </h4>
-          <p className="text-xs text-blue-700 dark:text-blue-300">
-            재산세 산출세액이 20만원을 초과하여 7월과 9월에 나누어 납부할 수 있습니다.
-          </p>
-          <div className="grid grid-cols-2 gap-2 text-sm">
-            <div className="rounded bg-white dark:bg-gray-900 border p-2 text-center">
-              <div className="text-xs text-muted-foreground mb-1">1차 (7월)</div>
-              <div className="font-semibold">{formatKRW(installment.firstPayment)}</div>
-            </div>
-            <div className="rounded bg-white dark:bg-gray-900 border p-2 text-center">
-              <div className="text-xs text-muted-foreground mb-1">2차 (9월)</div>
-              <div className="font-semibold">{formatKRW(installment.secondPayment)}</div>
-            </div>
-          </div>
-        </section>
+          <PropertyInstallmentNotice installment={installment} />
         </PrintSection>
       )}
 

@@ -121,7 +121,8 @@ export function ComprehensiveFilingFormBuppyo5({
                 className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
                 data-besshi-cell={besshiTestId("comp-b5-", "①", "housing")}
               >
-                {fmtKRW(result.includedAssessedValue)}
+                {/* 「감면후 공시가격」 = 공시가격 × 지분율 × (1 − 감면율) (별지 제35호서식 작성방법 1 → 제32호 작성방법 14) — RO2612 view-05 */}
+                {fmtKRW(result.effectiveIncludedAssessedValue ?? result.includedAssessedValue)}
               </td>
               <td
                 className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}

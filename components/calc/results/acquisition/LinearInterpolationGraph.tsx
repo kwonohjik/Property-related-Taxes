@@ -148,7 +148,7 @@ export function LinearInterpolationGraph({ acquisitionValue, appliedRate, isShar
           <Frac top={bracketStr} bottom="100" />
         </p>
         <p className="font-semibold text-foreground">
-          = {ratePercent}% (소수점 5자리)
+          = {ratePercent}% (소수점 이하 다섯째 자리에서 반올림해 넷째 자리까지)
         </p>
       </div>
 

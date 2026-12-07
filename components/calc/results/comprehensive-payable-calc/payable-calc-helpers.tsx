@@ -18,14 +18,15 @@ import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 export function won(n: number): string {
   return `${Math.round(n).toLocaleString("ko-KR")}원`;
 }
-/** 240,000,000 → "2.4억원" / 675,000,000 → "6.75억원" (교재 억원 표기) */
+/** 240,000,000 → "2.4억원" / 675,000,000 → "6.75억원" (교재 억원 표기)
+ *  1원 = 0.00000001억 — 소수 8자리까지 그대로 적는다(toLocaleString 기본 3자리 반올림 금지 · RO2612 view-15). */
 export function eok(n: number): string {
-  const v = parseFloat((n / 100_000_000).toFixed(6));
-  return `${v.toLocaleString("ko-KR")}억원`;
+  const v = parseFloat((n / 100_000_000).toFixed(8));
+  return `${v.toLocaleString("ko-KR", { maximumFractionDigits: 8 })}억원`;
 }
 /** 0.45 → "45%" / 0.006 → "0.6%" / 1.3 → "130%" */
 export function pct(r: number): string {
-  return `${parseFloat((r * 100).toFixed(6)).toLocaleString("ko-KR")}%`;
+  return `${parseFloat((r * 100).toFixed(6)).toLocaleString("ko-KR", { maximumFractionDigits: 6 })}%`;
 }
 
 // ── 라인 프리미티브 ────────────────────────────────────────

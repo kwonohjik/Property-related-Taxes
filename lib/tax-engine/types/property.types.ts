@@ -345,6 +345,12 @@ export interface InstallmentInfo {
   firstPayment: number;
   /** 2차 납부액 (9월) */
   secondPayment: number;
+  /**
+   * 분납 근거 echo (세액 무관 — 결과 화면 문구 분기용, RO2612 view-acq-prop-comp-07).
+   * housing = §115①3호 7·9월 1/2 / non_housing = §118 분할납부(납부기한이 지난 날부터 3개월 이내).
+   * 이 필드 이전에 저장된 이력에는 없다.
+   */
+  basis?: "housing" | "non_housing";
 }
 
 /**

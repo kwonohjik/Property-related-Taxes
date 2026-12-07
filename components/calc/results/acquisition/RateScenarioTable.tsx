@@ -13,6 +13,7 @@ import { ACQUISITION_CONST } from "@/lib/tax-engine/legal-codes";
 import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import { isPre16855MidBracket } from "@/lib/tax-engine/acquisition-housing-rate-era";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
+import { isGiftSurcharge } from "./acquisition-result-labels";
 
 interface Props {
   result: AcquisitionTaxResult;
@@ -93,14 +94,20 @@ function buildScenarioRows(
     },
   ];
 
-  // 현재 적용 세율 행 강조 (임계 비교도 엔진 상수)
-  if (currentSurcharge) {
-    if (result.appliedRate === SURCHARGE_RATES.MULTI_HOUSE_8) {
-      const idx = rows.findIndex(r => r.label === "2주택 (일시적 X)");
-      if (idx >= 0) rows[idx] = { ...rows[idx], isCurrent: true };
-    } else if (result.appliedRate === SURCHARGE_RATES.MULTI_HOUSE_12) {
-      const idx = rows.findIndex(r => r.label === "3주택");
-      if (idx >= 0) rows[idx] = { ...rows[idx], isCurrent: true };
+  // 현재 적용 세율 행 강조 — 세율 값만으로는 행이 정해지지 않는다(비조정 3주택 8% = 조정 2주택 8%).
+  // 실효 조정 여부 칸에서 적용 세율과 같은 행 중, 주택 수(엔진 effectiveHouseCount)에 맞는 행을 고른다.
+  // 증여 중과(§13의2②)는 주택 수별 세율이 아니므로 강조하지 않는다 (RO2612 view-10).
+  if (currentSurcharge && !isGiftSurcharge(result)) {
+    const applied = pctLabel(result.appliedRate);
+    const count = result.surchargeDetail?.effectiveHouseCount;
+    const byCount = count === undefined ? undefined : count >= 4 ? "4주택 이상" : count === 3 ? "3주택" : count === 2 ? "2주택 (일시적 X)" : undefined;
+    const candidates = rows
+      .slice(1, 4)
+      .filter((r) => (isRegulated ? r.regulated : r.nonRegulated) === applied);
+    const pick = candidates.find((r) => r.label === byCount) ?? candidates[0];
+    if (pick) {
+      const idx = rows.indexOf(pick);
+      rows[idx] = { ...pick, isCurrent: true };
     }
   }
 
@@ -111,9 +118,11 @@ function buildScenarioRows(
 // 메인 컴포넌트
 // ============================================================
 
-export function RateScenarioTable({ result, isRegulatedArea, isCorporation, acquisitionValue }: Props) {
+export function RateScenarioTable({ result, isRegulatedArea: isRegulatedInput, isCorporation, acquisitionValue }: Props) {
   if (result.propertyType !== "housing") return null;
 
+  // §13의2④ 지정 전 계약은 비조정지역 취득으로 본다 — 강조 칸도 실효 조정 여부로
+  const isRegulatedArea = isRegulatedInput && result.surchargeDetail?.preRegulationContractApplied !== true;
   const rows = buildScenarioRows(result, isRegulatedArea, isCorporation, acquisitionValue);
 
   return (

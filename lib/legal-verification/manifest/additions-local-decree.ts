@@ -275,6 +275,17 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // RO2612 view-acq-prop-comp-07 — 비주택 재산세 분할납부 금액 기준(`PROPERTY.INSTALLMENT_SPLIT_AMOUNT`). KoreanLaw 2026.12.3. 시행본 실독.
+    id: "LOCAL_DECREE.PROPERTY_INSTALLMENT_SPLIT_AMOUNT",
+    citation: "지방세법 시행령 §116",
+    keywords: [
+      "분할납부세액의 기준 및 분할납부신청",
+      "납부할 세액이 500만원 이하인 경우: 250만원을 초과하는 금액",
+      "그 세액의 100분의 50 이하의 금액",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     id: "LOCAL_DECREE.HOUSE_APPURTENANT_LAND",
     citation: "지방세법 시행령 §105",
     keywords: [

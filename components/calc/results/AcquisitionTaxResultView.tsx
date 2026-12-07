@@ -28,6 +28,8 @@ import { LinearInterpolationGraph } from "./acquisition/LinearInterpolationGraph
 import { ReductionPossibilityPanel } from "./acquisition/ReductionPossibilityPanel";
 import { DeemedAcquisitionResultCard } from "./acquisition/DeemedAcquisitionResultCard";
 import { InstallmentResultCard } from "./acquisition/InstallmentResultCard";
+import { EXEMPTION_TYPE_LABELS } from "./acquisition/acquisition-result-labels";
+import { corpSurchargeTypeLabel } from "./acquisition/acquisition-result-labels";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
@@ -145,7 +147,7 @@ function CorpSurchargeDetailCard({ detail }: { detail: NonNullable<AcquisitionTa
     <div className="rounded-lg border border-rose-200 bg-rose-50/30 p-3 text-sm dark:bg-rose-950/40">
       <p className="font-semibold text-rose-800 mb-1 dark:text-rose-200">법인·공장 중과 적용</p>
       <div className="space-y-1 text-muted-foreground text-xs">
-        <p>중과 유형: {detail.surchargeType}</p>
+        <p>중과 유형: {corpSurchargeTypeLabel(detail.surchargeType)}</p>
         <p>기본세율 {formatRate(detail.basicRate)} → 중과세율 {formatRate(detail.surchargeRate)}</p>
         <p>{detail.reason}</p>
         {detail.legalBasis.map((b, i) => (
@@ -246,7 +248,7 @@ function TemporaryTwoHouseDeadlineCard({
       </p>
       <p className="text-sm text-sky-700 dark:text-sky-300">
         종전 주택을{" "}
-        <strong>{deadline.toLocaleDateString("ko-KR")}까지</strong> 처분하면
+        <strong>{deadline.toLocaleDateString("ko-KR", { timeZone: "UTC" })}까지</strong> 처분하면
         취득세 중과가 적용되지 않습니다
         {deadlineYears !== undefined && ` (처분기한: ${deadlineYears}년)`}.
       </p>
@@ -415,12 +417,7 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
       <div className="rounded-lg border bg-muted/50 p-4 text-center">
         <p className="text-lg font-semibold">비과세</p>
         <p className="mt-1 text-sm text-muted-foreground">
-          {result.exemptionType === "government_acquisition" && "국가·지방자치단체 취득 — 취득세 비과세 (지방세법 §9①1)"}
-          {result.exemptionType === "trust_return" && "신탁 위탁자 반환 — 취득세 비과세 (지방세법 §9①2)"}
-          {result.exemptionType === "cemetery" && "묘지 취득 — 취득세 비과세 (지방세법 §9①3)"}
-          {result.exemptionType === "religious_nonprofit" && "종교·비영리 법인 용도 취득 — 취득세 비과세 (지방세법 §9①4)"}
-          {result.exemptionType === "temporary_building" && "임시건축물 취득 — 취득세 비과세 (지방세법 §9①5)"}
-          {result.exemptionType === "self_cultivated_farmland" && "자경농지 취득 — 취득세 비과세 (지방세법 §9①6)"}
+          {result.exemptionType && EXEMPTION_TYPE_LABELS[result.exemptionType]}
         </p>
       </div>
     );
@@ -701,32 +698,31 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
           <button
             type="button"
             onClick={() => setShowSteps((v) => !v)}
-            className="w-full flex items-center justify-between rounded-lg border border-border px-4 py-3 text-sm font-medium hover:bg-muted/40 transition-colors"
+            className="w-full flex items-center justify-between rounded-lg border border-border px-4 py-3 text-sm font-medium hover:bg-muted/40 transition-colors print:hidden"
           >
             <span>계산 과정 상세 보기</span>
             <span className={expandToggleClass("slate")} aria-hidden>{expandToggleLabel(showSteps)}</span>
           </button>
 
-          {showSteps && (
-            <div className="rounded-lg border border-border divide-y divide-border text-sm">
-              {result.steps.map((step, i) => (
-                <div key={i} className="px-4 py-3 flex justify-between gap-4">
-                  <div className="min-w-0">
-                    <p className="font-medium">{step.label}</p>
-                    <p className="text-xs text-muted-foreground mt-0.5">{<FormulaText value={step.formula} />}</p>
-                    {step.legalBasis && (
-                      <LawArticleModal legalBasis={step.legalBasis} />
-                    )}
-                  </div>
-                  <p className="font-mono font-medium shrink-0">
-                    {step.amount < 0
-                      ? `−${Math.abs(step.amount).toLocaleString("ko-KR")}`
-                      : formatKRW(step.amount)}
-                  </p>
+          {/* print-only-css-toggle — 접혀 있어도 「계산 과정」을 고르면 인쇄된다 (RO2612 print-wiring-02) */}
+          <div className={`rounded-lg border border-border divide-y divide-border text-sm ${showSteps ? "" : "hidden print:block"}`}>
+            {result.steps.map((step, i) => (
+              <div key={i} className="px-4 py-3 flex justify-between gap-4">
+                <div className="min-w-0">
+                  <p className="font-medium">{step.label}</p>
+                  <p className="text-xs text-muted-foreground mt-0.5">{<FormulaText value={step.formula} />}</p>
+                  {step.legalBasis && (
+                    <LawArticleModal legalBasis={step.legalBasis} />
+                  )}
                 </div>
-              ))}
-            </div>
-          )}
+                <p className="font-mono font-medium shrink-0">
+                  {step.amount < 0
+                    ? `−${Math.abs(step.amount).toLocaleString("ko-KR")}`
+                    : formatKRW(step.amount)}
+                </p>
+              </div>
+            ))}
+          </div>
         </PrintSection>
       )}
 

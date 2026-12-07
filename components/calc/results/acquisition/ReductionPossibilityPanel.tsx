@@ -68,7 +68,8 @@ export function ReductionPossibilityPanel({ result, onGoToStep }: Props) {
     items.push({
       id: "temporary_two_house",
       label: "일시적 2주택 중과 배제",
-      description: "종전 주택 처분 예정이면 중과 미적용 — 처분기한 3년 내 처분 조건",
+      // 처분기한은 취득 시기·종전/신규 주택 지역에 따라 1~3년(엔진 acquisition-surcharge/multi-house) — 3년 고정 금지 (RO2612 view-19)
+      description: "종전 주택 처분 예정이면 중과 미적용 — 처분기한(취득 시기·지역에 따라 1~3년) 내 처분 조건",
       step: 3,
       badge: "중과 배제 가능",
     });

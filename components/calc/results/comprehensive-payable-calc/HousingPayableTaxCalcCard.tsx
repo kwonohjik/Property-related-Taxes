@@ -727,18 +727,17 @@ function MultiFamilyBreakdownRow({
         <span className={expandToggleClass("violet")}>{expandToggleLabel(expanded)}</span>
         다가구 구별 안분 명세 ({bd.length}개 구)
       </button>
-      {expanded && (
-        <div className="mt-1 rounded-md border border-violet-200 bg-violet-50/40 px-3 py-2 text-xs text-violet-900 space-y-0.5 dark:text-violet-200 dark:bg-violet-950/40">
-          {bd.map((row, i) => (
-            <div key={i} className="flex justify-between">
-              <span>{row.label}</span>
-              <span>
-                안분 공시 {won(row.apportionedAssessedValue)} → 재산세 {won(row.tax)}
-              </span>
-            </div>
-          ))}
-        </div>
-      )}
+      {/* print-only-css-toggle — 접혀 있어도 인쇄된다 (RO2612 print-wiring-08). 버튼 글자는 인쇄에서 소제목 구실 — ▼ 표시만 print:hidden */}
+      <div className={`mt-1 rounded-md border border-violet-200 bg-violet-50/40 px-3 py-2 text-xs text-violet-900 space-y-0.5 dark:text-violet-200 dark:bg-violet-950/40 ${expanded ? "" : "hidden print:block"}`}>
+        {bd.map((row, i) => (
+          <div key={i} className="flex justify-between">
+            <span>{row.label}</span>
+            <span>
+              안분 공시 {won(row.apportionedAssessedValue)} → 재산세 {won(row.tax)}
+            </span>
+          </div>
+        ))}
+      </div>
     </div>
   );
 }
