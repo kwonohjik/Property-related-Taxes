@@ -37,6 +37,10 @@ import { isExitTaxFrom2027 } from "@/lib/tax-engine/data/exit-tax-2027-era";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
 import { isForeignValuationMode } from "./exit-tax-fx";
 import { resolveForeignHoldingKrw } from "./exit-tax-fx";
+import { toKrwExact } from "./exit-tax-fx";
+import { fxRateProblem } from "./exit-tax-fx";
+import { TaxCalculationError } from "@/lib/tax-engine/tax-errors";
+import { TaxErrorCode } from "@/lib/tax-engine/tax-errors";
 import { calcLocalIncomeTaxTable, floorTen } from "./exit-tax-bucket";
 import { calcBuckets } from "./exit-tax-multi-bucket";
 import { assertHoldingActualInputs } from "./exit-tax-actual-transfer";
@@ -309,16 +313,34 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
 
   // 외국납부세액공제 §118의13
   //
-  // 외화로 넣었으면 **기준환율로 환산**한다(소령 §178의5 — 수령·지출일 현재 외국환거래법
-  // 기준환율 또는 재정환율). 둘 다 있어야 환산한다 — 환율만 있고 외화가 없으면 조용히 0을
-  // 만들지 않고 원화 입력값을 그대로 쓴다.
-  const foreignTaxPaidKrw =
+  // 외화로 넣었으면 **외국세액을 납부한 때의 기준환율로 환산**한다(소득세법 시행규칙 §60②).
+  // 둘 다 있어야 환산한다 — 환율만 있고 외화가 없으면 조용히 0을 만들지 않고 원화 입력값을 그대로 쓴다.
+  // 원화와 외화를 같이 넣으면 어느 쪽을 쓸지 정하지 않고 거부한다 — 종목별 실제 양도(`exit-tax-actual-transfer.ts`)와 같은 규칙.
+  // ⑧·⑫는 이 거부를 그대로 받는다(`exit-tax-input-check.ts`).
+  // 환산은 정수 산술(`toKrwExact`) — 부동소수 곱은 1원 과소였다(3,000 × 1,300.1 → 3,900,299).
+  const hasForeignTaxFx =
     input.foreignTaxPaidForeign != null &&
     input.foreignTaxPaidForeign > 0 &&
     input.foreignTaxExchangeRate != null &&
-    input.foreignTaxExchangeRate > 0
-      ? Math.floor(input.foreignTaxPaidForeign * input.foreignTaxExchangeRate)
-      : (input.foreignTaxPaid ?? 0);
+    input.foreignTaxExchangeRate > 0;
+  if (hasForeignTaxFx && (input.foreignTaxPaid ?? 0) > 0) {
+    throw new TaxCalculationError(
+      TaxErrorCode.INVALID_INPUT,
+      "외국납부세액은 원화 또는 외화+기준환율 중 한쪽만 입력하세요 — 둘 다 있으면 어느 쪽을 쓸지 정할 수 없습니다",
+      { path: "foreignTaxPaidForeign" },
+    );
+  }
+  const foreignTaxRateProblem = hasForeignTaxFx ? fxRateProblem(input.foreignTaxExchangeRate as number) : null;
+  if (foreignTaxRateProblem) {
+    throw new TaxCalculationError(
+      TaxErrorCode.INVALID_INPUT,
+      `외국납부세액 기준환율 — ${foreignTaxRateProblem}`,
+      { path: "foreignTaxExchangeRate" },
+    );
+  }
+  const foreignTaxPaidKrw = hasForeignTaxFx
+    ? toKrwExact(input.foreignTaxPaidForeign as number, input.foreignTaxExchangeRate as number)
+    : (input.foreignTaxPaid ?? 0);
   const hasForeignTax = foreignTaxPaidKrw > 0;
   const adjForCredit = adjustmentDeduction ?? 0;
 

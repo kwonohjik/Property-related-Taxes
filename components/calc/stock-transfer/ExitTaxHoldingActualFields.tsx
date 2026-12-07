@@ -27,6 +27,7 @@ import type {
   ExitTaxHoldingForm,
 } from "@/lib/stores/calc-wizard-stock-store";
 import { CURRENCY_OPTIONS } from "./currency-options";
+import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 
 const SELECT_CLASS =
   "w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-violet-400";
@@ -39,7 +40,7 @@ const FOREIGN_TAX_METHOD_OPTIONS = [
   {
     value: "foreign",
     label: "외화 + 납세일 기준환율로 입력",
-    description: "소득세법 시행령 §178의5 — 외화 금액과 납세일 기준환율을 입력하면 엔진이 환산",
+    description: `${TRANSFER_FOREIGN_RE.RULE_60_2_FTC_FX_RATE} — 외화 금액과 납세일 기준환율을 입력하면 엔진이 환산`,
   },
 ] as const;
 
@@ -205,7 +206,7 @@ export function ExitTaxHoldingActualFields({ holding, actual, index, onChange }:
                 label="납세일 기준환율"
                 required
                 stacked
-                hint="외국환거래법 기준환율 또는 재정환율 (소득세법 시행령 §178의5)"
+                hint={`외국세액을 납부한 때의 기준환율 또는 재정환율 (${TRANSFER_FOREIGN_RE.RULE_60_2_FTC_FX_RATE})`}
                 field={at("foreignTaxExchangeRate")}
               >
                 <DecimalInput

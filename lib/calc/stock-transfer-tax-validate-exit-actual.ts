@@ -15,6 +15,7 @@
 
 import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import type { StockValidationError } from "./stock-transfer-tax-validate";
+import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import type { ExitTaxActualModeInfo } from "./stock-transfer-exit-tax-actual-mode";
 import {
   hasGlobalActualInput,
@@ -100,7 +101,7 @@ export function validateExitTaxActualTransfer(
       if (isEmpty(a.foreignTaxExchangeRate) || parseF(a.foreignTaxExchangeRate) <= 0) {
         errors.push({
           field: at("foreignTaxExchangeRate"),
-          message: `${prefix}: 외국납부세액 납세일 기준환율(원/외화)을 입력하세요 (소득세법 시행령 §178의5)`,
+          message: `${prefix}: 외국납부세액 납세일 기준환율(원/외화)을 입력하세요 (${TRANSFER_FOREIGN_RE.RULE_60_2_FTC_FX_RATE})`,
           severity: "error",
         });
       }

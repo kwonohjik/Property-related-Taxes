@@ -13,6 +13,7 @@
 
 import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { CURRENCY_OPTIONS } from "./currency-options";
+import { TRANSFER_FOREIGN_RE } from "@/lib/tax-engine/legal-codes/transfer-foreign-realestate";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
@@ -220,12 +221,12 @@ export function ExitTaxSettlementBlock({ form, onChange }: StockStepBlockProps) 
             외화 + 기준환율 — §118의13 외국납부세액은 본래 **외국에서 낸 세금**이라 외화다.
             종전에는 원화 환산액만 받아 **사용자가 스스로 곱해** 넣어야 했고, 어떤 환율을
             썼는지 화면에 남지 않아 검산이 불가능했다.
-            소득세법 시행령 §178의5 는 「수령·지출일 현재 외국환거래법 **기준환율 또는
-            재정환율**」을 정한다 — 그 환율을 직접 넣으면 **환산은 엔진이** 한다.
-            ⚠️ 외화·환율이 **둘 다** 있어야 환산한다. 하나만 넣으면 위 원화 입력이 그대로 쓰인다.
+            소득세법 시행규칙 §60②는 「외국세액을 **납부한 때**의 외국환거래법 기준환율 또는
+            재정환율」을 정한다 — 그 환율을 직접 넣으면 **환산은 엔진이** 한다.
+            ⚠️ 외화·환율이 **둘 다** 있어야 환산한다. 원화와 외화를 같이 넣으면 엔진이 거부한다(⑧·⑫ 같은 판정).
           */}
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
-            <FieldCard label="외국납부세액 (외화)" hint="외국에서 실제 납부한 금액">
+            <FieldCard label="외국납부세액 (외화)" hint="외국에서 실제 납부한 금액" field="etForeignTaxPaidForeign">
               <DecimalInput
                 value={form.etForeignTaxPaidForeign}
                 onChange={(v) => onChange({ etForeignTaxPaidForeign: v })}
@@ -245,7 +246,8 @@ export function ExitTaxSettlementBlock({ form, onChange }: StockStepBlockProps) 
             </FieldCard>
             <FieldCard
               label="납세일 기준환율"
-              hint="외국환거래법 기준환율 또는 재정환율 (소득세법 시행령 §178의5)"
+              field="etForeignTaxExchangeRate"
+              hint={`외국세액을 납부한 때의 기준환율 또는 재정환율 (${TRANSFER_FOREIGN_RE.RULE_60_2_FTC_FX_RATE}) · 원화 칸과 함께 넣지 마세요`}
               unit={`KRW/${form.etForeignTaxCurrencyCode || "USD"}`}
             >
               <DecimalInput

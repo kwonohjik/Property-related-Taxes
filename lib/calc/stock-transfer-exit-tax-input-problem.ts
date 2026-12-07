@@ -67,5 +67,8 @@ export function exitTaxProblemField(
     return allocFallback;
   }
   if (parts[0] === "actualTransferPricePerShare") return "etActualTransferPricePerShare";
+  // 최상위 외국납부세액(§118의13) — 원화·외화 혼용·환율 자릿수 (3단계 입력칸)
+  if (parts[0] === "foreignTaxPaidForeign") return "etForeignTaxPaidForeign";
+  if (parts[0] === "foreignTaxExchangeRate") return "etForeignTaxExchangeRate";
   return "etHoldings";
 }
