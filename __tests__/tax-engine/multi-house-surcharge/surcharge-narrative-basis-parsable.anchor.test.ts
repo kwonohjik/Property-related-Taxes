@@ -12,14 +12,19 @@ import { resolveHceGeneralHouseAcquisitionDate } from "@/lib/tax-engine/transfer
 import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
 import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
 import { parseLawRef } from "@/lib/utils/law-url";
-import { articleKeys, isLegalCitation } from "@/lib/legal-verification/coverage";
+import { articleKeys } from "@/lib/legal-verification/coverage";
+import { isLegalCitation } from "@/lib/legal-verification/coverage";
 import type { TransferTaxInput } from "@/lib/tax-engine/types/transfer.types";
 import { baseTransferInput } from "../_helpers/mock-rates";
 
 const GANGNAM = "1168010100";
 const SEOCHO = "1165010100";
+const POSEUNG = "4122025621"; // 평택시 포승읍 — 저가(1호) 양도 주택
+const GWACHEON = "4129010100";
 const GANGNEUNG = "5115010100"; // 데이터 미수록 시도(51)
 const ASAN = "4420010100"; // 2021-06-01 미지정
+const right = (id: string) => ({ id, type: "presale_right", acquisitionDate: new Date("2021-03-01"), region: "capital", regionCriteria: "REGION" });
+const sellingPoseung = () => house("selling", POSEUNG, { region: "non_capital", regionCriteria: "VALUE", officialPrice: 200_000_000 });
 const house = (id: string, regionCode: string | undefined, over: Record<string, unknown> = {}) => ({
   id, acquisitionDate: new Date("2015-01-01"), officialPrice: 500_000_000, region: "capital", regionCode,
   isInherited: false, isLongTermRental: false, isApartment: true, isOfficetel: false, isUnsoldHousing: false, ...over,
@@ -49,6 +54,13 @@ const CASES: Array<{ name: string; i: TransferTaxInput }> = [
   { name: "위기 취득 2021-06-01", i: input([house("selling", GANGNAM, CRISIS), house("h2", SEOCHO)], "2021-06-01", CRISIS) },
   { name: "위기 취득 2024-03-01", i: input([house("selling", GANGNAM, CRISIS), house("h2", SEOCHO)], "2024-03-01", CRISIS) },
   { name: "위기 취득 2026-06-01", i: input([house("selling", GANGNAM, CRISIS), house("h2", SEOCHO)], "2026-06-01", CRISIS) },
+  { name: "SL-1 저가 양도·다른 주택 2 · 2021-06-01", i: input([sellingPoseung(), house("h2", GANGNAM), house("h3", GWACHEON)], "2021-06-01") },
+  { name: "SL-3 저가 양도·주택 1+입주권 1 · 2021-06-01", i: input([sellingPoseung(), house("h2", GANGNAM)], "2021-06-01", { presaleRights: [right("r1")] } as never) },
+  { name: "SL-4 저가 양도·주택 2+입주권 1 · 2021-06-01", i: input([sellingPoseung(), house("h2", GANGNAM), house("h3", GWACHEON)], "2021-06-01", { presaleRights: [right("r1")] } as never) },
+  { name: "SL-5 합 3+ · 2024-02-28", i: input([sellingPoseung(), house("h2", GANGNAM), house("h3", SEOCHO)], "2024-02-28", { presaleRights: [right("r1")] } as never) },
+  { name: "SL-8 각 1 · 2024-02-29", i: input([sellingPoseung(), house("h2", GANGNAM)], "2024-02-29", { presaleRights: [right("r1")] } as never) },
+  { name: "SL-10 비조정 · 포승+강남·과천 · 2025-06-01", i: input([sellingPoseung(), house("h2", GANGNAM), house("h3", GWACHEON)], "2025-06-01") },
+  { name: "SL-10b 비조정 · 포승+강남+입주권 · 2025-06-01", i: input([sellingPoseung(), house("h2", GANGNAM), house("h3", SEOCHO)], "2025-06-01", { presaleRights: [right("r1")] } as never) },
   { name: "유예 뒤 2026-09-18 중과", i: input([house("selling", GANGNAM), house("h2", SEOCHO)], "2026-09-18") },
 ];
 const narratives = CASES.map((c) => ({ name: c.name, n: narrate(c.i) }));

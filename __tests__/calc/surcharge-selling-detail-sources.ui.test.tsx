@@ -11,7 +11,8 @@ import { SurchargeSellingDetail } from "@/components/calc/results/surcharge/Surc
 import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
-import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
+import { createInitialOneHouseJudgmentForm } from "@/lib/stores/one-house-judgment-form.types";
+import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 import type { SurchargeNarrative } from "@/lib/tax-engine/multi-house-surcharge-narrative-steps";
 import { makeHouse } from "./one-house-rulings/harness";
