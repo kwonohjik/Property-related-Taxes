@@ -584,7 +584,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   //   성립하므로, 토글이 조문을 가리지 않는 한 옮긴 5호가 보유 주택에 없는 사실일 수 있다 — 값은 옮기되 다시 확인하게 한다(00-main O-43 (a)).
   if (se?.isTaxSpecialExemption === true) {
     reAnswer.push(
-      `옛 양도 주택의 「조특법 감면주택(5호)」을 보유 주택으로 옮겼습니다 — ${TRANSFER.REDUCTION_PUBLIC_EXPROPRIATION}(공익사업 시행자에게 양도·수용될 때의 감면) 때문에 켰다면 그 주택을 양도할 때만 성립하니, 보유 주택 편집에서 끄세요.`,
+      `옛 양도 주택의 「조특법 감면주택(5호)」을 보유 주택으로 옮겼습니다 — ${TRANSFER.REDUCTION_PUBLIC_EXPROPRIATION}(공익사업·정비사업 시행자에게 양도하거나 수용될 때의 감면) 때문에 켰다면 그 주택을 양도할 때만 성립하니, 보유 주택 편집에서 끄세요.`,
     );
   }
   // MHS2612-MS-22 — 양도 주택 칸의 OFF는 「별도세대」 답이 아니라 켜지 않은 상태다. 행은 미답(모름)으로 돌아오므로 다시 고르게 한다(상속 자산일 때만).

@@ -28,6 +28,7 @@ import { NextRequest } from "next/server";
 import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
 import { swapBlockedReason } from "@/lib/calc/swap-selling-house";
 import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
 import { decedentHouseholdAnswer } from "@/lib/calc/decedent-household";
@@ -278,4 +279,34 @@ describe("Q1 파는 사람이 바뀌는 전환 (MHS2612-Q1)", () => {
       expect(pre).toEqual([3, "multi_house_3plus", "surcharged"]);
     });
   }
+});
+
+describe("SW-14 P-05 시료 한 줄 (MHS2612-MS-12 · P-08-a 교차 검토)", () => {
+  it("[b-1 · 2020-08-03] 카드 임대 호 폼: 전환 전 표 ⑤ 행 d = 전환 뒤 headline (유효 주택 수·중과 유형)", async () => {
+    const f = createInitialOneHouseJudgmentForm();
+    const unit = {
+      ...makeDefaultRentalUnit(), unitId: "u1", businessRegistrationDate: "2018-01-15", rentalRegistrationDate: "2018-01-15", rentalRegisteredDate: "2018-01-15",
+      rentalCategory: "long_general" as const, regionCode: GANGNAM, region: "seoul-metro" as const, standardPriceAtRentalStart: "250000000",
+      acquisitionOfficialPrice: "250000000", isNationalSizeHousing: true, hasMinimum2Units: true, rentalMonths: "100", rentalInputMode: "direct" as const, requirementsConfirmed: true,
+    };
+    const f0 = {
+      ...f, isOneHousehold: true, transferDate: "2020-08-03", contractTotalPrice: "1500000000",
+      assets: [{
+        ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "2000000000",
+        residenceInputMode: "direct", residencePeriodMonthsAsset: "60",
+        rentalHousingException: { ...f.assets[0].rentalHousingException, applyException: true, scenario: "A", rentalUnits: [unit], priorRentalExemptionHistory: "none", phrp154_10Answer: "no" },
+      }],
+      houses: [{ ...createHouseEntry("d"), region: "capital", regionCode: SEOCHO, acquisitionDate: "2019-01-01", officialPrice: "900000000", isApartment: true }],
+    } as unknown as OneHouseJudgmentFormData;
+    const before = await judge(f0);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const rowK = before.rows.houses.find((r: any) => r.houseId === "d").result;
+    const { form: next } = swapSellingHouse(f0, "d");
+    const filled = {
+      ...next, contractTotalPrice: "1500000000",
+      houses: next.houses.map((h) => (h.id.startsWith("rental-card-") ? { ...h, acquisitionDate: "2018-01-15", rentalStartDate: "2018-01-15" } : h)),
+    } as OneHouseJudgmentFormData;
+    const after = await judge(filled);
+    expect([after.headline.result.effectiveHouseCount, after.headline.result.surchargeType]).toEqual([rowK.effectiveHouseCount, rowK.surchargeType]);
+  });
 });
