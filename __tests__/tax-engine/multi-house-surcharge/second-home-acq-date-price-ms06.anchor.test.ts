@@ -14,6 +14,8 @@
  * | 6b | 비조정 양도 + 다른 행 세컨드홈 후보 · 비움 | 산입 · 경고 없음 |
  * | 6c | 조정 양도 + 비움 + 양도 주택 4호 배제 확정 | 경고 없음 |
  * | 6d | 양도 주택 자신이 후보 · 조정 · 중과 잔존 | 산입 · 「이 화면은 …」 경고 |
+ * | 7 | 같은 시·군·구에 취득 전 보유 주택(2호 불충족) + 취득일 현재 비움 | 산입 · 2호 문구만, 확인 필요 경고 없음(결론이 2호로 확정) |
+ * | 7b | 같은 시·군·구 보유 주택 없음 + 비움 | 산입 · 확인 필요 경고 1건(#2와 같음) |
  */
 import { describe, it, expect, vi } from "vitest";
 // 가상 — 강릉시(51150)가 조정대상지역(6d: 양도 주택 자신이 세컨드홈 + 조정지역 시료).
@@ -114,5 +116,20 @@ describe("MHS2612-MS-06 다·라목 가액 기준일 = 취득일 현재", () => 
     expect(r.surchargeApplicable).toBe(true);
     expect(r.exclusionReasons.some((e) => e.type === "population_decline_second_home")).toBe(false);
     expect(warns(r, WARN_SELF)).toHaveLength(1);
+  });
+
+  // MHS2612-MS-06 — 2호(같은 시·군·구)로 불충족이 확정된 행은 가액을 몰라도 결론이 같다 → 「판정 못함」 경고를 붙이지 않는다.
+  it("[#7] 같은 시·군·구 취득 전 보유 주택 + 취득일 현재 비움 → 산입 · 2호 문구만, 확인 필요 경고 없음", () => {
+    const prior = makeHouse("gp", { regionCode: GANGHWA, acquisitionDate: new Date("2020-05-01"), officialPrice: 200_000_000 });
+    const r = run([gangnam(), seocho(), prior, ganghwa(390_000_000)]);
+    expect(r.effectiveHouseCount).toBe(4);
+    expect(warns(r, "다·라목 2호")).toHaveLength(1);
+    expect(warns(r, WARN_OTHER)).toHaveLength(0);
+  });
+
+  it("[#7b] 같은 시·군·구 보유 주택 없음 + 비움 → 확인 필요 경고 1건 (#7의 짝)", () => {
+    const r = run([gangnam(), seocho(), ganghwa(390_000_000)]);
+    expect(warns(r, "다·라목 2호")).toHaveLength(0);
+    expect(warns(r, WARN_OTHER)).toHaveLength(1);
   });
 });

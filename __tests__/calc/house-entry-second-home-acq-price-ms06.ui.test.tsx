@@ -11,9 +11,11 @@
  * | U-3 | 2025-12-31 취득(다·라목 밖) → 칸 숨김 |
  * | U-4 | §71의2 블록이 열린 행(`popDeclineBlockShown`) → 칸 숨김 + 안내 한 줄 |
  * | U-5 | 토글 OFF → 칸 숨김(자식은 ToggleCard가 닫는다) |
+ * | U-6 | HouseEntryEditor 경유 — popDeclineEnabled 켜진 후보 행은 칸 숨김 + 안내 / 꺼지면 칸 노출(prop 연결 안전망) |
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
+import { HouseEntryEditor } from "@/components/calc/transfer/HouseEntryEditor";
 import { HouseEntrySpecialExclusionSection } from "@/components/calc/transfer/HouseEntrySpecialExclusionSection";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 
@@ -62,5 +64,16 @@ describe("MS-06 ④ 인구감소 토글 — 취득일 현재 기준시가 칸", 
   it("[U-5] 토글 OFF → 칸 숨김", () => {
     render(<HouseEntrySpecialExclusionSection house={row({ isPopulationDeclineArea: false })} onUpdate={vi.fn()} />);
     expect(screen.queryByTestId("house-pop-second-home-acq-price-g")).toBeNull();
+  });
+  // MHS2612-MS-06 — Editor가 popDeclineBlockShown을 Section에 넘기는 연결(prop 전달을 지우면 U-4만으로는 못 잡는다)
+  it("[U-6] HouseEntryEditor · popDeclineEnabled=true 후보 행 → 칸 숨김 + 안내 한 줄", () => {
+    render(<HouseEntryEditor house={row()} onUpdate={vi.fn()} popDeclineEnabled />);
+    expect(screen.getByTestId("house-pop-second-home-acq-price-note-g")).toBeTruthy();
+    expect(screen.queryByTestId("house-pop-second-home-acq-price-g")).toBeNull();
+  });
+  it("[U-6b] HouseEntryEditor · popDeclineEnabled=false → 칸 노출 · 안내 없음", () => {
+    render(<HouseEntryEditor house={row()} onUpdate={vi.fn()} popDeclineEnabled={false} />);
+    expect(screen.getByTestId("house-pop-second-home-acq-price-g")).toBeTruthy();
+    expect(screen.queryByTestId("house-pop-second-home-acq-price-note-g")).toBeNull();
   });
 });

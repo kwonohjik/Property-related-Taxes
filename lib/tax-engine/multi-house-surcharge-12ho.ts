@@ -158,10 +158,11 @@ export function resolvePopulationDeclineSecondHome(
     !isCapitalAreaHouse(house) && effectiveAreaType === "decline"
       ? MULTI_HOUSE.POP_DECLINE_PRICE_CAP_NONCAPITAL
       : MULTI_HOUSE.POP_DECLINE_PRICE_CAP_DEFAULT;
-  // MHS2612-MS-06 — 취득일 현재 기준시가. 미입력(없음·0 이하)은 판정 불가 → 산입(경고는 Step 6).
+  // MHS2612-MS-06 — 취득일 현재 기준시가. 미입력(없음·0 이하)이면 한도를 판정하지 못한다.
+  //   2호(같은 시·군·구)로 이미 불충족이 확정되면 가액과 무관하므로 미입력 표지를 붙이지 않는다(아래 반환 직전).
   const acqPrice = house.acquisitionOfficialPrice ?? 0;
-  if (!(acqPrice > 0)) return { qualifies: false, popCap, warnings: [], acqPriceUndecided: true };
-  if (acqPrice > popCap) return null; // 한도 초과 → 배제 미적용, 일반 산입
+  const acqPriceKnown = acqPrice > 0;
+  if (acqPriceKnown && acqPrice > popCap) return null; // 한도 초과 → 배제 미적용, 일반 산입
 
   // 다목 2호·라목 2호: 해당 주택 취득 전에 보유한 주택과 동일한 시·군·구에
   // 소재하는 주택이 아닐 것. 동일 시·군·구 보유주택이 있으면 특례 미적용(산입).
@@ -205,5 +206,7 @@ export function resolvePopulationDeclineSecondHome(
       `주택 ${house.id}: 취득 전 보유한 동일 시·군·구 주택이 있어 인구감소지역 세컨드홈 특례를 적용하지 않습니다(소령 §167의3①12 다·라목 2호).`,
     );
   }
+  // MHS2612-MS-06 — 2호로 불충족이 확정된 행은 가액을 몰라도 결론이 같다 → 미입력 표지 없음(2호 사유 문구만).
+  if (!hasSameSigunguPriorHouse && !acqPriceKnown) return { qualifies: false, popCap, warnings: [], acqPriceUndecided: true };
   return { qualifies: !hasSameSigunguPriorHouse, popCap, warnings };
 }

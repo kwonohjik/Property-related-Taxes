@@ -577,6 +577,7 @@ export function countEffectiveHouses(
     if (secondHome) {
       warnings.push(...secondHome.warnings);
       if (secondHome.qualifies) {
+        // MHS2612-MS-06 — detail의 가액은 취득일 현재 기준시가
         excluded.push({
           houseId: house.id,
           reason: "population_decline_second_home",
