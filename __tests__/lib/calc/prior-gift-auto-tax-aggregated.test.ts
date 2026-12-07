@@ -5,6 +5,7 @@
  *   서면인터넷방문상담4팀-1833(2005.10.6.) — 2차분 세액 = 1·2차 합산 산출세액 − 1차분 기납부세액
  *   교재 「증여세액공제 계산사례」(서사-916, 2004.6.22. 인용) — 1998·2002 父 증여 → 2002분 37,000,000
  *   재산세과-289(2009.9.23.) — §58② 가산 과세표준: 당시 공제 미적용분은 이번 공제를 가액 비율로 안분
+ *   재산세과-449(2012.12.12.) — 10년 지난 증여를 빼고 일부만 합산: 가산 과세표준 = 가액 − 그때 적용된 공제
  */
 import { describe, it, expect } from "vitest";
 import {
@@ -75,6 +76,25 @@ describe("autoComputePriorGiftTaxInList — §47② 합산 후 앞 회차 세액
     const gifts = [row("1997-06-01", 40_000_000, 0), row("2001-06-01", 40_000_000, 0), row("2009-06-01", 20_000_000, 0)];
     for (let i = 0; i < gifts.length; i++) gifts[i] = { ...gifts[i], giftTaxPaid: autoComputePriorGiftTaxInList(gifts, i) };
     expect(gifts.map((g) => g.giftTaxPaid)).toEqual([1_000_000, 4_000_000, 1_000_000]);
+  });
+
+  it("재산세과-449(2012.12.12.): 10년 지난 1~3차를 빼고 4~7차만 합산 — 7차 1,167,482,000 − 66,612,800", () => {
+    // 배우자 증여: 1~3차(2000~2002)가 공제 128,100천원을 쓰고, 4·5차는 남은 171,900천원, 6차(2008)는 3억 증가분.
+    // 해석례 한도 분자 = 4~6차 (가액 − 그때 적용된 공제) = 383,064천원 → 공제 Min(66,612,800, 한도)
+    const sp = (giftDate: string, giftAmount: number, giftTaxPaid: number) =>
+      row(giftDate, giftAmount, giftTaxPaid, { doneeId: "sp", doneeRelation: "spouse" });
+    const gifts = [
+      sp("2000-01-19", 20_000_000, 0),
+      sp("2000-01-27", 30_000_000, 0),
+      sp("2002-05-27", 78_100_000, 0),
+      sp("2003-05-12", 25_000_000, 0),
+      sp("2003-11-13", 529_964_000, 66_612_800),
+      sp("2008-03-04", 300_000_000, 0),
+      sp("2012-12-20", 3_000_000_000, 0),
+    ];
+    expect(autoComputePriorGiftTaxInList(gifts, 4)).toBe(66_612_800);
+    expect(autoComputePriorGiftTaxInList(gifts, 5)).toBe(0);
+    expect(autoComputePriorGiftTaxInList(gifts, 6)).toBe(1_167_482_000 - 66_612_800);
   });
 
   it("재산세과-289 [을]: 1997 5천만·2009 5천만 → 합산 안 됨, 각 2,000,000", () => {
