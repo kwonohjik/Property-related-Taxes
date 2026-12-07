@@ -159,7 +159,7 @@ describe("SWP 전환", () => {
     render(<Calc />);
     await flush();
     act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h2")); });
-    expect(screen.getByText(/배우자가 파는 주택으로 바꾸면 양도하는 사람이 바뀝니다/)).toBeTruthy();
+    expect(screen.getByText(/배우자가 파는 주택이면 양도자가 바뀌니/)).toBeTruthy();
     act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
     await flush();
     const text = screen.getByTestId("surcharge-swap-reanswer").textContent ?? "";
@@ -216,7 +216,7 @@ describe("SWP 전환", () => {
     await atJudgedResult();
     act(() => store().setSurchargeSimulationInput({ acquisitionPrice: "300000000", expenses: "2000000" }));
     act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h1")); });
-    expect(screen.getByText(/세부담 시뮬레이션의 취득가액·필요경비도 비워집니다/)).toBeTruthy();
+    expect(screen.getByText(/시뮬레이션 취득가액·필요경비는 비웁니다/)).toBeTruthy();
     act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
     await flush();
     expect(screen.getByTestId("surcharge-swap-cleared").textContent).toContain("세부담 시뮬레이션 취득가액·필요경비");
