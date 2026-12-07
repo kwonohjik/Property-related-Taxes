@@ -36,7 +36,9 @@ describe("기간 상한 (§71②2호)", () => {
 
   it("GI-2 §30의6 특례 — 신고기한 2024.1.1. 이후 15년 / 그 전 5년(부칙 제19932호 제5조)", () => {
     expect(giftMaxYears(d("2024-01-01"), true)).toBe(15);
-    expect(giftMaxYears(d("2023-12-31"), true)).toBe(5);
+    expect(giftMaxYears(d("2023-11-30"), true)).toBe(5); // 목요일 — 연장 없음, 2024 전 신청
+    // 2023-12-31(일) → 국세기본법 §5① 2024-01-02(신정 다음 날)까지 신청 가능 → 15년
+    expect(giftMaxYears(d("2023-12-31"), true)).toBe(15);
     expect(giftMaxYears(d("2025-06-30"), false)).toBe(5);
 
     // 결정세액 3.2억: 회분 = 320M/16 = 20,000,000 > 1천만 → 15년 그대로 (종전 M-3)
@@ -54,8 +56,8 @@ describe("기간 상한 (§71②2호)", () => {
       ...gift,
       finalTax: 320_000_000,
       giftSpecialTreatment: true,
-      eventDate: d("2023-09-10"),
-      filingDeadline: d("2023-12-31"),
+      eventDate: d("2023-08-10"),
+      filingDeadline: d("2023-11-30"), // 목요일 — 2023-12-31(일)은 §5①로 2024-01-02 신청 가능(15년)
       requestedYears: 15,
     });
     expect(pre.appliedYears).toBe(5);
@@ -196,8 +198,8 @@ describe("§30의6 특례분 + 일반분 혼합", () => {
   it("GI-11 2024.1.1. 전 신청 — 둘 다 5년이라 일정표를 만든다", () => {
     const r = calcInstallmentSchedule({
       ...mixed,
-      eventDate: d("2023-09-10"),
-      filingDeadline: d("2023-12-31"),
+      eventDate: d("2023-08-10"),
+      filingDeadline: d("2023-11-30"), // 목요일 — 2023-12-31(일)은 §5①로 2024-01-02 신청 가능(15년)
     });
     expect(r.unsupportedReason).toBeUndefined();
     expect(r.appliedYears).toBe(5);

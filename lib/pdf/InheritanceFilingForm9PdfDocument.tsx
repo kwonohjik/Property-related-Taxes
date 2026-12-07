@@ -15,6 +15,7 @@ import { registerFonts } from "./fonts";
 import { s, C } from "./besshi-pdf-styles";
 import type { FilingFormRow } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
 import {
   FF9_FORM_TITLE,
   FF9_FORM_SUBTITLE,
@@ -90,7 +91,7 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
           <Text style={s.metaLabel}>⑬ 상속개시일</Text>
           <Text style={s.metaValue}>{data.deathDate}</Text>
           <Text style={s.metaLabel}>신고기한</Text>
-          <Text style={s.metaValue}>{data.filingDueDate}</Text>
+          <Text style={s.metaValue}>{data.filingDueDate ? displayDueDate(data.filingDueDate) : ""}</Text>
         </View>
 
         {/* 세액 계산 (좌 ⑱~㉟ → 우 영리법인 면제~㊺) */}

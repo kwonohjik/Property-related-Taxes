@@ -12,6 +12,8 @@
  */
 import { format, parseISO } from "@/lib/tax-engine/utc-date";
 import { monthEndPeriodEnd, periodEndFromMonths } from "@/lib/tax-engine/civil-period";
+import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "@/lib/tax-engine/legal-codes/common";
+import { extendedFilingDeadline } from "./filing-deadline";
 
 export interface FilingDueDates {
   /** 신고기한 "YYYY-MM-DD" */
@@ -28,6 +30,16 @@ function buildDueDates(base: Date, months: number): FilingDueDates {
     filing: format(filing, "yyyy-MM-dd"),
     installment: format(installment, "yyyy-MM-dd"),
   };
+}
+
+/**
+ * 화면에 보일 기한 — 달력상 기한이 토요일·일요일·공휴일이면 국세기본법 §5①로 늘어난 날을 보이고
+ * 원래 날짜를 괄호로 밝힌다. `FilingDueDates` 값 자체는 연장 전 날짜로 둔다: 분납 2개월은 연장 전
+ * 납부기한부터 센다(국세청 재일01254-2072, 1990.10.26. — 끝나는 날만 §5①로 늘어난다).
+ */
+export function displayDueDate(iso: string): string {
+  const ext = extendedFilingDeadline(iso);
+  return ext === iso ? iso : `${ext} (${iso}이 토요일·일요일·공휴일이라 다음 날, ${NATIONAL_TAX_DEADLINE_SPECIAL_5})`;
 }
 
 /** 증여세 신고·분납기한 (§68① 말일 + 3개월). giftDate 미입력·오류 시 undefined. */

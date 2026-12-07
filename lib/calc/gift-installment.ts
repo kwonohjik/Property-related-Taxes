@@ -25,7 +25,10 @@ export function giftInstallmentFilingDeadline(slice: Pick<GiftInstallmentSlice, 
   return resolveGiftFilingDueDates(slice.giftDate, slice.statutoryDeadline)?.filing ?? "";
 }
 
-/** 희망 기간 상한 — §71②2호 (§30의6 특례 선택 + 신고기한 2024.1.1. 이후 15년, 그 밖 5년) */
+/**
+ * 희망 기간 상한 — §71②2호 (§30의6 특례 선택 + 2024.1.1. 이후 신고기한 내 신청 15년, 그 밖 5년).
+ * 국세기본법 §5① 연장은 `giftMaxYears`가 반영한다(결과 카드·엔진과 같은 판정).
+ */
 export function giftInstallmentMaxYearsFor(
   slice: Pick<GiftInstallmentSlice, "giftDate" | "statutoryDeadline" | "specialTreatment">,
 ): number {

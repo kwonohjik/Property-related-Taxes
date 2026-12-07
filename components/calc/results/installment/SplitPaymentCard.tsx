@@ -11,6 +11,7 @@
  */
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
 import {
   calcInstallmentSplit,
   isInstallmentSplitEligible,
@@ -19,9 +20,9 @@ import {
 export interface SplitPaymentCardProps {
   /** 납부할 세액 (= 결정세액, payableTax) */
   finalTax: number;
-  /** 신고기한 YYYY-MM-DD */
+  /** 신고기한 YYYY-MM-DD (달력상 — 표시할 때 §5① 연장, `displayDueDate`) */
   filingDeadline?: string;
-  /** 분납기한 YYYY-MM-DD (신고기한 + 2개월) */
+  /** 분납기한 YYYY-MM-DD (연장 전 신고기한 + 2개월 — 표시할 때 §5① 연장) */
   installmentDueDate?: string;
   /** 분납 신청 여부 */
   splitPaymentEnabled: boolean;
@@ -77,7 +78,7 @@ export function SplitPaymentCard({
           {installmentDueDate && (
             <div className="flex items-center justify-between">
               <span>분납기한</span>
-              <span data-testid="split-payment-due-date">{installmentDueDate}</span>
+              <span data-testid="split-payment-due-date">{displayDueDate(installmentDueDate)}</span>
             </div>
           )}
           <p className="pt-1">
@@ -115,7 +116,7 @@ export function SplitPaymentCard({
           </div>
           <div className="mt-0.5 flex items-center justify-between text-caption text-gray-600 dark:text-gray-400">
             <span>= 납부할 세액 − 분납액</span>
-            {filingDeadline && <span>기한 {filingDeadline}</span>}
+            {filingDeadline && <span>기한 {displayDueDate(filingDeadline)}</span>}
           </div>
         </div>
 
@@ -130,7 +131,7 @@ export function SplitPaymentCard({
             <span>= 분납 신청액 (최대 50%)</span>
             {installmentDueDate && (
               <span data-testid="split-payment-due-date">
-                기한 {installmentDueDate}
+                기한 {displayDueDate(installmentDueDate)}
               </span>
             )}
           </div>
