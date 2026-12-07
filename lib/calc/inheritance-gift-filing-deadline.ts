@@ -107,3 +107,15 @@ export function getInheritanceFilingDueDates(
   if (isNaN(base.getTime())) return { filing: "", installment: "" };
   return buildDueDates(base, decedentType === "non_resident" ? 9 : 6);
 }
+
+/**
+ * 배우자상속재산분할기한 (상증법 §19②) — 「§67에 따른 상속세과세표준신고기한의 다음날부터
+ * 9개월이 되는 날」. 신고기한 다음날부터 기산한다(민법 §157·§160 — `periodEndFromMonths`).
+ * filingDeadline 미입력·오류 시 undefined.
+ */
+export function getSpouseDivisionDeadline(filingDeadline?: string): string | undefined {
+  if (!filingDeadline) return undefined;
+  const d = parseISO(filingDeadline);
+  if (isNaN(d.getTime())) return undefined;
+  return format(periodEndFromMonths(d, 9), "yyyy-MM-dd");
+}
