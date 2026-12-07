@@ -455,7 +455,13 @@ export function calcInheritanceDeductions(
         ]),
     { label: "공제 소계", amount: rawTotal },
     {
-      label: `§24 종합한도 (과세가액 ${taxableEstateValue.toLocaleString()} - 사전증여 ${priorGiftToHeirTotal.toLocaleString()})`,
+      // 라벨 항목 = 실제 차감액(ceilingDetail) — 0인 호는 생략. 사전증여는 증여재산공제 등 차감 후·§24 단서(5억 이하 미차감) 반영값.
+      label: `§24 종합한도 (${[
+        `과세가액 ${taxableEstateValue.toLocaleString()}`,
+        ...(ceilingDetail.legateeAmountNonHeir > 0 ? [`상속인 외 유증 ${ceilingDetail.legateeAmountNonHeir.toLocaleString()}`] : []),
+        ...(ceilingDetail.heirWaiverAmount > 0 ? [`상속포기로 후순위가 받은 재산 ${ceilingDetail.heirWaiverAmount.toLocaleString()}`] : []),
+        ...(ceilingDetail.netPriorGiftDeducted > 0 ? [`사전증여(증여재산공제 등 차감 후) ${ceilingDetail.netPriorGiftDeducted.toLocaleString()}`] : []),
+      ].join(" - ")})`,
       amount: ceiling,
       lawRef: INH.DEDUCTION_LIMIT,
     },

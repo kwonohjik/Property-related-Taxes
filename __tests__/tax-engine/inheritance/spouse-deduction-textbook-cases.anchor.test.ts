@@ -120,5 +120,14 @@ describe("교재 배우자상속공제 계산사례 (§19①)", () => {
     expect(t?.numerator).toBe(5460 * M);
     expect(t?.spouseGiftTaxBaseDeducted).toBe(400 * M);
     expect(r.deductionDetail.spouseDeduction).toBe(1940 * M);
+
+    // §24 종합한도 라벨 = 실제 차감액 — 사전증여 3호는 증여세 과세표준 합계
+    //   배우자 1,000 − 배우자공제 6억 = 400 · 동생(2012) 250 − 기타친족 500만 = 245 → 645
+    //   (종전 라벨은 「사전증여 1,000,000,000」(상속인 사전증여 가액)이라 5,700 − 1,000 ≠ 한도 5,055)
+    const limitStep = r.deductionDetail.breakdown.find((s) => s.label?.startsWith("§24 종합한도"));
+    expect(limitStep?.amount).toBe(5055 * M);
+    expect(limitStep?.label).toBe(
+      "§24 종합한도 (과세가액 5,700,000,000 - 사전증여(증여재산공제 등 차감 후) 645,000,000)",
+    );
   });
 });
