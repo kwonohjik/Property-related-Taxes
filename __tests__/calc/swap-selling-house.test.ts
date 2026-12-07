@@ -445,12 +445,13 @@ describe("SW-16 MHS2612-MS-05 양도 주택 9호 단서·12호 가·나목 칸 �
     expect(unknown.form.houses[1].isRedevelopmentZone).toBeUndefined();
     expect(unknown.cleared.join("\n")).toContain("정비구역·사업시행구역 소재 「모름」 답");
   });
-  it("[MHS2612-MS-71] 준공 후 미분양 칸 — 「예」는 왕복에서 보존, 행 false는 미조작과 같아 양도 쪽에서 비운다(행 false 비전달 처분과 같은 원리)", () => {
+  it("[MHS2612-MS-71] 준공 후 미분양 칸 — 「예」는 왕복에서 보존, false·undefined는 양도 칸(2상태 칩)에서 같은 「아니오」 상태", () => {
     for (const unsold of [true, false]) {
       const f = form({ sellingHouseExclusion: { ...facts, isUnsoldNewHouse: unsold } });
       const toRow = swapSellingHouse(f, "h2").form;
       expect(toRow.houses[1].isUnsoldNewHouse).toBe(unsold);
-      expect(swapSellingHouse(toRow, "h2").form.sellingHouseExclusion?.isUnsoldNewHouse).toBe(unsold ? true : undefined);
+      // 양도 칸 읽기는 `=== true`(SellingHouseSmallHouseFactsSection) — false·undefined 표현 차이는 고정하지 않는다
+      expect(swapSellingHouse(toRow, "h2").form.sellingHouseExclusion?.isUnsoldNewHouse === true).toBe(unsold);
     }
   });
   it("토글이 꺼진 양도 주택의 12호 칸 값은 행으로 옮기지 않는다 · 2호 선언이 켜져 있으면 12호 아파트 칸은 옮기지 않는다(2호 칸 값이 행에 간다)", () => {
