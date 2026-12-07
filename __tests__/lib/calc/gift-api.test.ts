@@ -76,6 +76,12 @@ function makeForm(overrides: Partial<FormState> = {}): FormState {
     familyBusinessYears: "",
     splitPaymentEnabled: false,
     splitPaymentAmount: "",
+    installmentEnabled: false,
+    installmentYears: "5",
+    installmentPermitDate: "",
+    installmentFutureRate: "3.1",
+    installmentElect2020: false,
+    installmentOptOut2023: false,
     ...INITIAL_APPRAISAL_FEE_FIELDS,
     ...overrides,
   };

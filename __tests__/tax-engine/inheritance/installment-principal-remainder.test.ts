@@ -11,7 +11,7 @@ import { calcInstallmentSchedule } from "@/lib/tax-engine/credits/installment-pa
 
 const d = (s: string) => new Date(`${s}T00:00:00Z`);
 const base = {
-  inheritanceStartDate: d("2024-03-01"),
+  eventDate: d("2024-03-01"),
   filingDeadline: d("2025-06-30"),
   today: d("2030-01-01"),
 };

@@ -1,9 +1,9 @@
 /**
- * 상속세 연부연납 일정표 (상증법 §71·§72, 상증령 §68·§69)
+ * 상속세·증여세 연부연납 일정표 (상증법 §71·§72, 상증령 §68·§69)
  *
- * 신고기한 즉납 1회 + 매년 분할납부. 상속개시일로 기간 상한(§71②)을, 신청일(=신고기한)로
- * 가산금 가산율 적용 방법(상증령 §69·부칙)을 시기 구분한다.
- * 설계: docs/02-design/features/inheritance-installment-payment.design.md
+ * 신고기한 즉납 1회 + 매년 분할납부. 상속개시일(상속세)·신청일(증여세)로 기간 상한(§71②)을,
+ * 신청일(=신고기한)로 가산금 가산율 적용 방법(상증령 §69·부칙)을 시기 구분한다.
+ * 설계: docs/02-design/features/inheritance-installment-payment.design.md (§11 증여세)
  */
 
 import { addDays, addYears, differenceInCalendarDays } from "../utc-date";
@@ -62,10 +62,29 @@ export function isInstallmentEligible(finalTax: number): boolean {
  * 상속개시일별 일반 상속재산 연부연납 기간 상한 (§71②).
  * 2022.1.1. 이후 상속개시 10년, 그 전 5년 (법률 제18591호 부칙 제2조).
  */
-export function inheritanceGeneralMaxYears(inheritanceStartDate: Date): number {
-  return inheritanceStartDate.getTime() >= PERIOD_EXTENSION_START
+export function inheritanceGeneralMaxYears(eventDate: Date): number {
+  return eventDate.getTime() >= PERIOD_EXTENSION_START
     ? INHERITANCE_GENERAL_MAX_YEARS
     : INHERITANCE_GENERAL_MAX_YEARS_PRE_2022;
+}
+
+/** 증여세 최대 연부연납 기간 (§71②2호나) */
+const GIFT_GENERAL_MAX_YEARS = 5;
+
+/** 조특법 §30의6 과세특례 증여재산 최대 기간 (§71②2호가, 법률 제19932호 신설) */
+const GIFT_SPECIAL_TREATMENT_MAX_YEARS = 15;
+
+/** §71②2호가 적용 시작 — 부칙 제19932호 제5조: 시행(2024.1.1.) 이후 증여세 신고기한 내 신청분부터 */
+const GIFT_SPECIAL_TREATMENT_START = Date.UTC(2024, 0, 1);
+
+/**
+ * 증여세 연부연납 기간 상한 (§71②2호). 신청일(=신고기한) 2024.1.1. 이후 §30의6 과세특례분 15년,
+ * 그 밖에는 5년 (법률 제19932호 부칙 제5조).
+ */
+export function giftMaxYears(applicationDate: Date, specialTreatment: boolean): number {
+  return specialTreatment && applicationDate.getTime() >= GIFT_SPECIAL_TREATMENT_START
+    ? GIFT_SPECIAL_TREATMENT_MAX_YEARS
+    : GIFT_GENERAL_MAX_YEARS;
 }
 
 /**
@@ -83,16 +102,28 @@ export interface SurchargeElections {
 export type FamilyBusinessInstallmentMode = "straight20" | "grace10";
 
 export interface InstallmentScheduleInput {
-  /** 결정세액 = 연부연납 대상금액 (상속세 납부세액) */
+  /** 결정세액 = 연부연납 대상금액 (상속세·증여세 납부세액) */
   finalTax: number;
-  /** 상속개시일 — §71② 기간 상한 시기 구분 (부칙 제18591호 제2조) */
-  inheritanceStartDate: Date;
+  /** 세목 — 기본 상속세. 증여세는 §71②2호 기간(5년·§30의6 15년)을 쓰고 가업상속 분기는 없다 */
+  taxKind?: "inheritance" | "gift";
+  /** 증여세: 조특법 §30의6 과세특례를 적용받은 증여재산 (§71②2호가) */
+  giftSpecialTreatment?: boolean;
+  /**
+   * 증여세: §30의6 특례분과 함께 일반 과세분(일반 스트림 세액)도 있는가. 두 부분의 기간(15년·5년)이
+   * 갈리는데 연부연납 대상금액을 나누는 산식(상증령 §68)이 없어 일정표를 만들지 않는다.
+   */
+  giftHasOrdinaryPortion?: boolean;
+  /**
+   * 상속개시일(상속세) 또는 증여일(증여세) — 상속세 §71② 기간 상한 시기 구분(부칙 제18591호 제2조),
+   * 상증령 §69 「신청일 현재」 문언 신설(영 제26960호 부칙 제2조: 상속개시·증여받는 분부터) 시기 구분
+   */
+  eventDate: Date;
   /**
    * 연부연납 허가일 — 회차 1.. 납부기한 = 허가일부터 매년(§71②). 미입력이면 신고기한을 허가일로 본다
    * (신고기한에 신청하고 국세징수법 §18①1~4호 담보를 제공하면 신청일에 허가 의제, §71① 후단).
    */
   permitDate?: Date;
-  /** 신고·납부기한 = 상속개시일이 속하는 달의 말일부터 6개월 (§67①, 해외 9개월) */
+  /** 신고·납부기한 = 상속개시일이 속하는 달의 말일부터 6개월 (§67①, 해외 9개월) / 증여일 말일부터 3개월 (§68①) */
   filingDeadline: Date;
   /** 사용자 희망 연부연납 기간(년) — 일반분 상한(≤10) 적용 */
   requestedYears: number;
@@ -363,8 +394,9 @@ function resolveAppliedYears(segTax: number, requested: number, cap: number): nu
 /** 가산율 적용 방법 안내 문구 (신청 시기·부칙 선택에 따라) */
 function surchargeMethodNotes(
   applicationDate: Date,
-  inheritanceStartDate: Date,
+  eventDate: Date,
   elections: SurchargeElections,
+  isGift: boolean,
 ): string[] {
   const app = applicationDate.getTime();
   const notes: string[] = [];
@@ -377,8 +409,8 @@ function surchargeMethodNotes(
   notes.push("연부연납 신청일을 신고기한으로 보고 가산율 적용 방법을 정했습니다.");
   if (app < SURCHARGE_PAYMENT_DATE_RULE_START && !elections.elect2020Amendment) {
     notes.push(
-      inheritanceStartDate.getTime() < OLD_SURCHARGE_TEXT_END
-        ? "2016. 2. 5. 전 상속개시 — 당시 상증령 §69에는 「신청일 현재」 문언이 없어, 조세심판원 합동회의(조심2017서2859)에 따라 모든 회차에 연부연납 신청일 현재 가산율을 적용했습니다. 법원은 같은 쟁점에서 기간 중 개정된 가산율을 기간별로 적용해야 한다고 판결했습니다(서울중앙지법 2018가단5121908 등, 국가 상고 대법원 2020다288184·2020다297805 심리불속행 기각) — 관할 세무서·세무사 확인이 필요합니다."
+      eventDate.getTime() < OLD_SURCHARGE_TEXT_END
+        ? `2016. 2. 5. 전 ${isGift ? "증여" : "상속개시"} — 당시 상증령 §69에는 「신청일 현재」 문언이 없어, 조세심판원 합동회의(조심2017서2859)에 따라 모든 회차에 연부연납 신청일 현재 가산율을 적용했습니다. 법원은 같은 쟁점에서 기간 중 개정된 가산율을 기간별로 적용해야 한다고 판결했습니다(서울중앙지법 2018가단5121908 등, 국가 상고 대법원 2020다288184·2020다297805 심리불속행 기각) — 관할 세무서·세무사 확인이 필요합니다.`
         : "2020. 2. 11. 전 신청 — 모든 회차에 연부연납 신청일 현재 가산율을 적용했습니다(2016. 2. 5. 시행 상증령 §69).",
     );
     notes.push("2023. 2. 28. 이후 납부분에 상증령 §69②가 함께 적용되는지는 확인이 필요합니다.");
@@ -407,15 +439,17 @@ export function calcInstallmentSchedule(
 ): InstallmentScheduleResult {
   const {
     finalTax,
-    inheritanceStartDate,
+    eventDate,
     filingDeadline,
     requestedYears,
-    familyBusiness,
     futureSurchargeRate = CURRENT_SURCHARGE_RATE,
     surchargeElections = {},
     today,
   } = input;
   const permitDate = input.permitDate ?? filingDeadline;
+  const isGift = input.taxKind === "gift";
+  // 가업상속재산 분기(§71②1호가·§68②)는 상속세 전용
+  const familyBusiness = isGift ? undefined : input.familyBusiness;
 
   const notes: string[] = [];
   const eligible = isInstallmentEligible(finalTax);
@@ -435,7 +469,29 @@ export function calcInstallmentSchedule(
     };
   }
 
-  const isPre2022 = inheritanceStartDate.getTime() < PERIOD_EXTENSION_START;
+  const isPre2022 = !isGift && eventDate.getTime() < PERIOD_EXTENSION_START;
+
+  if (
+    isGift &&
+    input.giftSpecialTreatment &&
+    input.giftHasOrdinaryPortion &&
+    giftMaxYears(filingDeadline, true) === GIFT_SPECIAL_TREATMENT_MAX_YEARS
+  ) {
+    return {
+      eligible: true,
+      requestedYears,
+      appliedYears: 0,
+      autoShortened: false,
+      deferredTotal: 0,
+      rows: [],
+      totalPrincipal: 0,
+      totalSurcharge: 0,
+      grandTotal: 0,
+      notes: [],
+      unsupportedReason:
+        "가업승계 과세특례(조특법 §30의6)분과 일반 증여분이 함께 있습니다. 연부연납 기간이 특례분은 15년, 일반분은 5년으로 다른데(상증법 §71②2호), 두 부분의 연부연납 대상금액을 나누는 산식이 법령에 없어 이 일정표는 계산하지 않습니다 — 관할 세무서·세무사 확인이 필요합니다.",
+    };
+  }
 
   // 2022.1.1. 전 상속개시 가업상속재산분은 기간·거치 구조가 다르다(2021.1.1. 시행 §71②1호:
   // 10년 또는 3년 거치 후 7년, 가업상속재산 비율 50% 이상이면 20년 또는 5년 거치 후 15년).
@@ -475,7 +531,19 @@ export function calcInstallmentSchedule(
   }
 
   // ── 일반재산분: 1천만원 단서 자동 단축 ────────────────────────────
-  const generalMaxYears = inheritanceGeneralMaxYears(inheritanceStartDate);
+  const generalMaxYears = isGift
+    ? giftMaxYears(filingDeadline, input.giftSpecialTreatment === true)
+    : inheritanceGeneralMaxYears(eventDate);
+  if (isGift && input.giftSpecialTreatment && generalMaxYears < GIFT_SPECIAL_TREATMENT_MAX_YEARS) {
+    notes.push(
+      `2024. 1. 1. 전 신청 — 조특법 §30의6 과세특례 증여재산도 당시 상증법 §71②2호에 따라 허가일부터 ${generalMaxYears}년 이내입니다(15년은 2024. 1. 1. 이후 신고기한 내 신청분부터, 법률 제19932호 부칙 제5조).`,
+    );
+  }
+  if (isGift && requestedYears > generalMaxYears) {
+    notes.push(
+      `증여세 연부연납 기간은 허가일부터 ${generalMaxYears}년 이내(상증법 §71②2호)라 ${generalMaxYears}년으로 계산했습니다(희망 ${requestedYears}년).`,
+    );
+  }
   if (isPre2022 && requestedYears > generalMaxYears) {
     notes.push(
       `2022. 1. 1. 전 상속개시 — 일반 상속재산 연부연납 기간은 허가일부터 ${generalMaxYears}년 이내(당시 상증법 §71②2호)라 ${generalMaxYears}년으로 계산했습니다(희망 ${requestedYears}년).`,
@@ -485,12 +553,12 @@ export function calcInstallmentSchedule(
   const autoShortened = generalAppliedYears < Math.min(requestedYears, generalMaxYears);
   if (autoShortened) {
     notes.push(
-      `§71② 단서(각 회분 분납세액 1천만원 초과)로 일반분 연부연납 기간을 ${generalAppliedYears}년으로 단축(희망 ${requestedYears}년)`,
+      `§71② 단서(각 회분 분납세액 1천만원 초과)로 ${isGift ? "" : "일반분 "}연부연납 기간을 ${generalAppliedYears}년으로 단축(희망 ${requestedYears}년)`,
     );
   }
   if (floorTo10(generalTax / 2) <= MIN_PER_INSTALLMENT) {
     notes.push(
-      "일반분이 1회 분할(1년)에서도 회분 1천만원 초과 요건을 충족하지 못함 — 연부연납 실익 제한",
+      `${isGift ? "" : "일반분이 "}1회 분할(1년)에서도 회분 1천만원 초과 요건을 충족하지 못함 — 연부연납 실익 제한`,
     );
   }
 
@@ -596,7 +664,7 @@ export function calcInstallmentSchedule(
       ? "2회차부터 납부기한은 허가일부터 매년, 1회차 가산금은 신고기한 다음 날부터 계산했습니다(상증법 §71②·§72 1호)."
       : "허가일 미입력 — 신고기한에 허가(담보 제공 시 신청일 허가 의제, 상증법 §71① 후단)된 것으로 보고 납부기한을 정했습니다. 허가일이 늦으면 1회차 가산금이 늘어납니다.",
   );
-  notes.push(...surchargeMethodNotes(filingDeadline, inheritanceStartDate, surchargeElections));
+  notes.push(...surchargeMethodNotes(filingDeadline, eventDate, surchargeElections, isGift));
 
   if (futureSurchargeRate !== CURRENT_SURCHARGE_RATE) {
     notes.push(

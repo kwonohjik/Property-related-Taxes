@@ -17,6 +17,7 @@ import {
   buildDueDatesFrom,
   getGiftFilingDueDates,
   getSec68ProvisoGiftFilingDueDates,
+  resolveGiftFilingDueDates,
 } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { calcInheritanceGiftFilingPenalty } from "@/lib/tax-engine/inheritance-gift-penalty";
 import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
@@ -186,9 +187,14 @@ describe("배관 — 폼 → 결과뷰", () => {
   });
 
   it("[P-9b] 결과뷰는 이관된 기한을 «우선»하고, 없을 때만 본문을 파생한다", () => {
+    // 우선순위 로직은 공용 resolveGiftFilingDueDates(연부연납 입력도 같은 기한을 쓴다)로 옮겼다
     const view = read("components/calc/results/GiftTaxResultView.tsx");
-    expect(view).toMatch(/if \(provided\) return buildDueDatesFrom\(provided\);/);
-    expect(view).toMatch(/return getGiftFilingDueDates\(giftDate\);/);
+    expect(view).toMatch(/resolveGiftFilingDueDates\(giftDate, statutoryDeadline\)/);
+    const lib = read("lib/calc/inheritance-gift-filing-deadline.ts");
+    expect(lib).toMatch(/if \(provided\) return buildDueDatesFrom\(provided\);/);
+    expect(lib).toMatch(/return getGiftFilingDueDates\(giftDate\);/);
+    expect(resolveGiftFilingDueDates("2025-03-10", "2025-09-30")?.filing).toBe("2025-09-30");
+    expect(resolveGiftFilingDueDates("2025-03-10", " ")?.filing).toBe("2025-06-30");
     // 종전: 무조건 본문 파생 — 이 형태가 남아 있으면 이관 값이 화면에 닿지 않는다
     expect(view).not.toMatch(/useMemo\(\(\) => getGiftFilingDueDates\(giftDate\), \[giftDate\]\)/);
   });

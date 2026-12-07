@@ -1,13 +1,13 @@
 "use client";
 
 /**
- * 연부연납 일정표 결과 카드 (상속세, 상증법 §71·§72)
+ * 연부연납 일정표 결과 카드 (상속세·증여세, 상증법 §71·§72)
  *
  * 요약 카드(허가총세액·가산금 합계·총 납부세액) + 회차별 상세 표(일자·원금·가산금·합계).
  * 결정세액에 영향을 주지 않는 투영 — 폼 입력(여부·기간·가업·미래율)을 받아
  * 순수 엔진 calcInstallmentSchedule 호출(단일 진실, dual-truth 회피).
  *
- * 설계: docs/02-design/features/inheritance-installment-payment.design.md §5.2
+ * 설계: docs/02-design/features/inheritance-installment-payment.design.md §5.2 · §11(증여세)
  */
 
 import { useState } from "react";
@@ -23,26 +23,21 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import {
   calcInstallmentSchedule,
+  giftMaxYears,
   inheritanceGeneralMaxYears,
   isInstallmentEligible,
   CURRENT_SURCHARGE_RATE,
   type FamilyBusinessInstallmentMode,
+  type InstallmentScheduleInput,
   type SurchargeElections,
 } from "@/lib/tax-engine/credits/installment-payment";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
-export interface InstallmentScheduleCardProps {
-  result: InheritanceTaxResult;
-  /** 상속개시일(ISO) — 신고기한 산정 (§67① 말일+6개월) */
-  deathDate?: string;
-  /** 거주자/비거주자 — 비거주자(외국 주소)는 신고기한 9개월 (§67④) */
-  decedentType?: "resident" | "non_resident";
+interface CommonProps {
   enabled: boolean;
   /** 희망 연부연납 기간(년, 문자열) */
   years: string;
-  familyBusiness: boolean;
-  fbMode: FamilyBusinessInstallmentMode;
   /** 미래 회차 가산율(연 %, 문자열) */
   futureRate: string;
   /** 가산율 적용 방법 부칙 선택권 (상증령 §69 부칙) */
@@ -51,48 +46,120 @@ export interface InstallmentScheduleCardProps {
   permitDate?: string;
 }
 
+interface InheritanceProps extends CommonProps {
+  taxKind?: "inheritance";
+  result: InheritanceTaxResult;
+  /** 상속개시일(ISO) — 신고기한 산정 (§67① 말일+6개월) */
+  deathDate?: string;
+  /** 거주자/비거주자 — 비거주자(외국 주소)는 신고기한 9개월 (§67④) */
+  decedentType?: "resident" | "non_resident";
+  familyBusiness: boolean;
+  fbMode: FamilyBusinessInstallmentMode;
+}
+
+interface GiftProps extends CommonProps {
+  taxKind: "gift";
+  /** 증여세 결정세액 (연부연납 대상) */
+  finalTax: number;
+  /** 증여일(ISO) — 상증령 §69 「신청일 현재」 문언 시기 구분 */
+  giftDate?: string;
+  /** 신고기한(ISO) — 결과 화면이 §68①(단서 포함)으로 정한 값 */
+  filingDeadline?: string;
+  /** 조특법 §30의6 가업승계 과세특례 적용 (§71②2호가 15년) */
+  giftSpecialTreatment: boolean;
+  /** 특례분과 함께 일반 과세분 세액도 있는가 (기간이 갈려 일정표를 만들지 않는다) */
+  giftHasOrdinaryPortion: boolean;
+}
+
+export type InstallmentScheduleCardProps = InheritanceProps | GiftProps;
+
 const cardWrap =
   "border border-amber-200 dark:border-amber-700 rounded-xl overflow-hidden";
 const amountCell = "text-right font-mono tabular-nums whitespace-nowrap";
 
-export function InstallmentScheduleCard({
-  result,
-  deathDate,
-  decedentType = "resident",
-  enabled,
-  years,
-  familyBusiness,
-  fbMode,
-  futureRate,
-  surchargeElections,
-  permitDate,
-}: InstallmentScheduleCardProps) {
-  const finalTax = result.finalTax;
+/** 세목별 엔진 입력 (상속: 상속개시일·말일+6/9개월·가업분 / 증여: 증여일·주어진 신고기한·§30의6) */
+function scheduleBase(props: InstallmentScheduleCardProps): {
+  finalTax: number;
+  maxYearsLabel: string;
+  stepLabel: string;
+  input: Omit<InstallmentScheduleInput, "requestedYears" | "futureSurchargeRate" | "surchargeElections" | "permitDate" | "today">;
+} {
+  if (props.taxKind === "gift") {
+    // 신고기한 미확정(증여일 미입력)이면 오늘 기준 §68① — 상속 카드와 같은 대체
+    const eventDate = props.giftDate && isRealIsoDate(props.giftDate) ? parseISO(props.giftDate) : localTodayAsUtc();
+    const filingDeadline =
+      props.filingDeadline && isRealIsoDate(props.filingDeadline)
+        ? parseISO(props.filingDeadline)
+        : addMonths(endOfMonth(eventDate), 3);
+    const max = giftMaxYears(filingDeadline, props.giftSpecialTreatment);
+    return {
+      finalTax: props.finalTax,
+      maxYearsLabel: props.giftSpecialTreatment && max === 15 ? "가업승계 과세특례 15년" : `${max}년`,
+      stepLabel: "4단계(공제·세액공제)",
+      input: {
+        taxKind: "gift",
+        finalTax: props.finalTax,
+        eventDate,
+        filingDeadline,
+        giftSpecialTreatment: props.giftSpecialTreatment,
+        giftHasOrdinaryPortion: props.giftHasOrdinaryPortion,
+      },
+    };
+  }
+  const { result } = props;
+  // 상속개시일 — §71② 기간 상한 시기 구분(2022.1.1.). 미입력이면 오늘(신고기한 산정과 같은 기준)
+  const eventDate = props.deathDate ? parseISO(props.deathDate) : localTodayAsUtc();
+  const generalMaxYears = inheritanceGeneralMaxYears(eventDate);
+  // 신고기한 = 상속개시일이 속하는 달의 말일부터 6개월(거주자) / 9개월(비거주자, §67④)
+  const filingMonths = props.decedentType === "non_resident" ? 9 : 6;
+  const fbValue = result.deductionDetail.familyBusinessDetail?.finalValue ?? 0;
+  const useFb = props.familyBusiness && fbValue > 0;
+  return {
+    finalTax: result.finalTax,
+    maxYearsLabel: `일반 ${generalMaxYears}년${generalMaxYears === 10 ? " / 가업상속 20년" : ""}`,
+    stepLabel: "5단계(공제·세액공제) 하단",
+    input: {
+      finalTax: result.finalTax,
+      eventDate,
+      filingDeadline: addMonths(endOfMonth(eventDate), filingMonths),
+      familyBusiness: useFb
+        ? {
+            familyBusinessValue: fbValue,
+            familyBusinessDeduction: result.deductionDetail.familyBusinessDeduction,
+            grossEstateValue: result.grossEstateValue,
+            mode: props.fbMode,
+          }
+        : undefined,
+    },
+  };
+}
+
+export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
+  const { enabled, years, futureRate, surchargeElections, permitDate } = props;
+  const decedentType = props.taxKind === "gift" ? "resident" : (props.decedentType ?? "resident");
   // 기본 접힘 — 다른 섹션(상장주식 평가조서 등)과 통일. 인쇄 시 CSS 자동 펼침.
   const [open, setOpen] = useState(false);
+
+  const base = scheduleBase(props);
+  const finalTax = base.finalTax;
 
   // 부적격(2천만원 이하)이면 표시 안 함
   if (!isInstallmentEligible(finalTax)) return null;
 
-  // 상속개시일 — §71② 기간 상한 시기 구분(2022.1.1.). 미입력이면 오늘(신고기한 산정과 같은 기준)
-  const startDate = deathDate ? parseISO(deathDate) : localTodayAsUtc();
-  const generalMaxYears = inheritanceGeneralMaxYears(startDate);
-
   // ── 미신청: 적격 안내 요약만 ──────────────────────────────────────
   if (!enabled) {
     return (
-      <div className={cardWrap}>
+      <div className={cardWrap} data-testid="installment-schedule-guide">
         <div className="bg-amber-50 dark:bg-amber-900/20 px-4 py-3">
           <h4 className="text-sm font-medium text-amber-800 dark:text-amber-200">
             연부연납 안내 (상증법 §71)
           </h4>
           <p className="mt-0.5 text-xs text-amber-700 dark:text-amber-400">
-            결정세액 2천만원 초과 — 분할납부 신청 가능 (일반 {generalMaxYears}년
-            {generalMaxYears === 10 && " / 가업상속 20년"})
+            결정세액 2천만원 초과 — 분할납부 신청 가능 ({base.maxYearsLabel})
           </p>
         </div>
         <div className="p-3 text-xs text-gray-600 dark:text-gray-300">
-          5단계(공제·세액공제) 하단에서 <b>연부연납 신청</b>을 켜면 회차별 납부
+          {base.stepLabel}에서 <b>연부연납 신청</b>을 켜면 회차별 납부
           일정표(일자·원금·가산금·합계)가 여기에 표시됩니다.
         </div>
       </div>
@@ -103,33 +170,17 @@ export function InstallmentScheduleCard({
   const reqYears = parseInt(years, 10) || 5;
   const futureRateDecimal = (parseFloat(futureRate) || CURRENT_SURCHARGE_RATE * 100) / 100;
 
-  // 신고기한 = 상속개시일이 속하는 달의 말일부터 6개월(거주자) / 9개월(비거주자, §67④)
-  const filingMonths = decedentType === "non_resident" ? 9 : 6;
-  const filingDeadline = addMonths(endOfMonth(startDate), filingMonths);
-
-  const fbValue = result.deductionDetail.familyBusinessDetail?.finalValue ?? 0;
-  const useFb = familyBusiness && fbValue > 0;
-
   const schedule = calcInstallmentSchedule({
-    finalTax,
-    inheritanceStartDate: startDate,
-    filingDeadline,
+    ...base.input,
     permitDate: permitDate && isRealIsoDate(permitDate) ? parseISO(permitDate) : undefined,
     requestedYears: reqYears,
     futureSurchargeRate: futureRateDecimal,
     surchargeElections,
     today: new Date(),
-    familyBusiness: useFb
-      ? {
-          familyBusinessValue: fbValue,
-          familyBusinessDeduction: result.deductionDetail.familyBusinessDeduction,
-          grossEstateValue: result.grossEstateValue,
-          mode: fbMode,
-        }
-      : undefined,
   });
+  const useFb = base.input.familyBusiness !== undefined;
 
-  // 일정표를 만들지 않는 시기(2022.1.1. 전 상속개시 가업상속재산분) — 사유만 안내
+  // 일정표를 만들지 않는 경우(2022.1.1. 전 상속개시 가업상속재산분 · 증여 특례분+일반분 혼합) — 사유만 안내
   if (schedule.unsupportedReason) {
     return (
       <ToneCard tone="amber" title="연부연납 일정표 (상증법 §71·§72)">

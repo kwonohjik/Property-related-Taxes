@@ -68,9 +68,14 @@ describe("IG-080 · IG-081 — 신고기한·물납액이 화면과 신고서에
 describe("IG-072 — 연부연납 가산율을 하드코딩하지 않는다", () => {
   it("F-6: 정본 상수를 렌더한다 (현행 3.1%)", () => {
     expect(CURRENT_SURCHARGE_RATE).toBeCloseTo(0.031, 5);
-    const src = read("components/calc/results/GiftTaxResultViewHelpers.tsx");
-    expect(src).toMatch(/CURRENT_SURCHARGE_RATE \* 100/);
-    expect(src).not.toMatch(/※ 이자 상당액\(연 1\.8%/); // 종전 «렌더되던» 문자열
+    // 종전 간이 안내 카드(InstallmentGuide)는 상속세와 같은 일정표 카드로 교체됐다(2026-12-07).
+    // 일정표는 고시 연혁 테이블을 쓰고, 미래 회차 기본 가산율도 정본 상수에서 온다.
+    const helpers = read("components/calc/results/GiftTaxResultViewHelpers.tsx");
+    expect(helpers).not.toMatch(/※ 이자 상당액\(연 1\.8%/); // 종전 «렌더되던» 문자열
+    const view = read("components/calc/results/GiftTaxResultView.tsx");
+    expect(view).toMatch(/futureRate=\{installment\?\.futureRate \?\? \(CURRENT_SURCHARGE_RATE \* 100\)/);
+    const form = read("components/calc/gift-tax-form-shared.tsx");
+    expect(form).toMatch(/installmentFutureRate: \(CURRENT_SURCHARGE_RATE \* 100\)\.toFixed\(1\)/);
   });
 });
 

@@ -37,6 +37,7 @@ import { NomineeDeductionNotice } from "@/components/calc/gift/NomineeAggregatio
 import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
 
 // ============================================================
 // 폼 상태 타입
@@ -186,6 +187,19 @@ export interface FormState extends AppraisalFeeFormFields {
   splitPaymentEnabled: boolean;
   /** 분납 희망액 (원, 빈 문자열 허용 — 미입력 시 최대 분납액) */
   splitPaymentAmount: string;
+  // 연부연납 (Step3 끝, 상증법 §71·§72) — 결정세액 미영향 투영, API 미전송(결과 화면 일정표만)
+  /** 연부연납 신청 여부 (분납과 배타, §70② 단서) */
+  installmentEnabled: boolean;
+  /** 희망 연부연납 기간(년, 문자열) — 상한 5년 / §30의6 특례 15년 (§71②2호) */
+  installmentYears: string;
+  /** 연부연납 허가일(ISO, 선택) — 빈 값이면 신고기한에 허가된 것으로 본다(§71① 후단) */
+  installmentPermitDate: string;
+  /** 미래 회차 가산율(연 %, 문자열) */
+  installmentFutureRate: string;
+  /** 2020. 2. 11. 개정 가산율 적용 신청 (상증령 부칙 제30391호 제12조 단서) */
+  installmentElect2020: boolean;
+  /** 상증령 §69② 적용 안 함 선택 (부칙 제33278호 제9조②) */
+  installmentOptOut2023: boolean;
   /**
    * §36 채무면제 — 증여자가 수증자의 증여세를 대납(代納)하는 경우.
    * true 시 gross-up 순환계산 적용. (UI 위젯은 UI senior 담당)
@@ -268,6 +282,13 @@ export const INITIAL_FORM: FormState = {
   familyBusinessYears: "",
   splitPaymentEnabled: false,
   splitPaymentAmount: "",
+  installmentEnabled: false,
+  installmentYears: "5",
+  installmentPermitDate: "",
+  // 가산율은 고시로 바뀐다 — 정본 상수(IG-072, 하드코딩 금지)
+  installmentFutureRate: (CURRENT_SURCHARGE_RATE * 100).toFixed(1),
+  installmentElect2020: false,
+  installmentOptOut2023: false,
   donorPaysGiftTax: false,
   donorHasJointLiability: false,
   doneePaidGiftTax: "",

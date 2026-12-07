@@ -26,7 +26,7 @@ describe("연부연납 일정표 — 적격 판정 (§71①)", () => {
     expect(isInstallmentEligible(20_000_000)).toBe(false);
     const r = calcInstallmentSchedule({
       finalTax: 20_000_000,
-      inheritanceStartDate: POST_2022_DEATH,
+      eventDate: POST_2022_DEATH,
       filingDeadline: new Date("2024-12-31"),
       requestedYears: 5,
       today: new Date("2024-01-01"),
@@ -45,7 +45,7 @@ describe("연부연납 일정표 — 일반 상속 (§68①·§72)", () => {
   // 교재 사례 가 구조(결정세액 6억·5년) + 앱 모델(미래율 1.8% 고정)
   const base = {
     finalTax: 600_000_000,
-    inheritanceStartDate: POST_2022_DEATH,
+    eventDate: POST_2022_DEATH,
     filingDeadline: new Date("2024-12-31"),
     requestedYears: 5,
     futureSurchargeRate: 0.018,
@@ -84,7 +84,7 @@ describe("연부연납 일정표 — 일반 상속 (§68①·§72)", () => {
   it("INS-04 일반 10년 — 회차 0~10, /(10+1)", () => {
     const r = calcInstallmentSchedule({
       finalTax: 550_000_000,
-      inheritanceStartDate: POST_2022_DEATH,
+      eventDate: POST_2022_DEATH,
       filingDeadline: new Date("2025-06-30"),
       requestedYears: 10,
       today: new Date("2030-01-01"),
@@ -98,7 +98,7 @@ describe("연부연납 일정표 — 일반 상속 (§68①·§72)", () => {
   it("INS-05 1천만원 단서 자동단축 — 3천만원·10년요청 → 1년", () => {
     const r = calcInstallmentSchedule({
       finalTax: 30_000_000,
-      inheritanceStartDate: POST_2022_DEATH,
+      eventDate: POST_2022_DEATH,
       filingDeadline: new Date("2024-12-31"),
       requestedYears: 10,
       today: new Date("2024-01-01"),
@@ -114,7 +114,7 @@ describe("연부연납 일정표 — 일반 상속 (§68①·§72)", () => {
   it("INS-11 끝수 — 나누어 떨어지지 않으면 첫 회(회차0)가 끝수를 받는다 (국고금 관리법 시행령 §109조의2①)", () => {
     const r = calcInstallmentSchedule({
       finalTax: 100_000_001,
-      inheritanceStartDate: POST_2022_DEATH,
+      eventDate: POST_2022_DEATH,
       filingDeadline: new Date("2025-06-30"),
       requestedYears: 5,
       today: new Date("2030-01-01"),
@@ -133,7 +133,7 @@ describe("연부연납 가산금 — 변동율 일수 안분 (§69②)", () => {
     // filingDeadline 2025-06-30 → 회차1 2026-06-30, 전 구간 3.1% (경계 없음)
     const r = calcInstallmentSchedule({
       finalTax: 100_000_000,
-      inheritanceStartDate: POST_2022_DEATH,
+      eventDate: POST_2022_DEATH,
       filingDeadline: new Date("2025-06-30"),
       requestedYears: 1,
       today: new Date("2030-01-01"),
@@ -146,7 +146,7 @@ describe("연부연납 가산금 — 변동율 일수 안분 (§69②)", () => {
     // filingDeadline 2024-09-30 → 회차1 2025-09-30: 구간 2024.10~2025.9 에 2025.3.21(3.5→3.1) 경계 포함
     const r = calcInstallmentSchedule({
       finalTax: 100_000_000,
-      inheritanceStartDate: POST_2022_DEATH,
+      eventDate: POST_2022_DEATH,
       filingDeadline: new Date("2024-09-30"),
       requestedYears: 1,
       today: new Date("2030-01-01"),
@@ -163,7 +163,7 @@ describe("연부연납 가산금 — 변동율 일수 안분 (§69②)", () => {
   it("INS-07 미래 회차 — 사용자 입력율 적용", () => {
     const r = calcInstallmentSchedule({
       finalTax: 100_000_000,
-      inheritanceStartDate: POST_2022_DEATH,
+      eventDate: POST_2022_DEATH,
       filingDeadline: new Date("2024-12-31"),
       requestedYears: 1,
       futureSurchargeRate: 0.05,
@@ -178,7 +178,7 @@ describe("연부연납 — 가업상속 (§68②, 모드 A straight20)", () => {
   // 교재 사례 나: 납부세액 11억, 가업비율 40%
   const fbInput = {
     finalTax: 1_100_000_000,
-    inheritanceStartDate: POST_2022_DEATH,
+    eventDate: POST_2022_DEATH,
     filingDeadline: new Date("2025-06-30"),
     requestedYears: 10,
     futureSurchargeRate: 0.018,
@@ -219,7 +219,7 @@ describe("연부연납 — 가업상속 모드 B (grace10, §68①1호)", () => 
   // 가업비율 100% → 전액 가업분, 10년 거치 + 11회 분할(/11) 검증
   const grace = {
     finalTax: 1_100_000_000,
-    inheritanceStartDate: POST_2022_DEATH,
+    eventDate: POST_2022_DEATH,
     filingDeadline: new Date("2025-06-30"),
     requestedYears: 10,
     futureSurchargeRate: 0.031,
@@ -275,7 +275,7 @@ describe("연부연납 — 가산율 연혁 + 신고기한 9개월(§67④)", ()
     // 단일 율 구간(2025.3.21~)·미래 회차로 3.1% 적용 확인
     const r = calcInstallmentSchedule({
       finalTax: 100_000_000,
-      inheritanceStartDate: POST_2022_DEATH,
+      eventDate: POST_2022_DEATH,
       filingDeadline: new Date("2026-06-30"),
       requestedYears: 1,
       today: new Date("2030-01-01"),
@@ -290,7 +290,7 @@ describe("연부연납 — 가산율 연혁 + 신고기한 9개월(§67④)", ()
     const deadline9 = new Date("2025-03-31"); // 사망 2024-06 → 말일 2024-06-30 +9월 = 2025-03-31
     const r = calcInstallmentSchedule({
       finalTax: 600_000_000,
-      inheritanceStartDate: POST_2022_DEATH,
+      eventDate: POST_2022_DEATH,
       filingDeadline: deadline9,
       requestedYears: 5,
       today: new Date("2024-01-01"),
@@ -299,16 +299,7 @@ describe("연부연납 — 가산율 연혁 + 신고기한 9개월(§67④)", ()
   });
 });
 
-describe("연부연납 — 기존 calcInstallmentPayment(증여세 공용) 보존 회귀", () => {
-  it("증여세 5년 경로 시그니처·동작 유지", async () => {
-    const { calcInstallmentPayment } = await import(
-      "@/lib/tax-engine/credits/installment-payment"
-    );
-    const r = calcInstallmentPayment({ finalTax: 100_000_000, isFamilyBusiness: false });
-    expect(r.eligible).toBe(true);
-    expect(r.appliedYears).toBe(5); // 증여세 일반 5년 유지
-  });
-
+describe("연부연납 — 재수출 상수", () => {
   it("CURRENT_SURCHARGE_RATE export = 3.1%", () => {
     expect(CURRENT_SURCHARGE_RATE).toBe(0.031);
   });

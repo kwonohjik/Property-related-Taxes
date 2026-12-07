@@ -37,14 +37,15 @@ import { ListedStockBesshiResultSection } from "@/components/calc/results/Listed
 import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalScrollContainer";
 import {
   LawBadge,
-  InstallmentGuide,
   AggregationExcludedCard,
 } from "@/components/calc/results/GiftTaxResultViewHelpers";
 import { SplitPaymentCard } from "@/components/calc/results/installment/SplitPaymentCard";
+import { InstallmentScheduleCard } from "@/components/calc/results/installment/InstallmentScheduleCard";
+import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
 import { ListingSettlementAggregationNotice } from "@/components/calc/results/ListingSettlementAggregationNotice";
 import { hasListingGainTransferredItem } from "@/components/calc/results/ListingSettlementAggregationNotice";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
-import { buildDueDatesFrom, getGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { resolveGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { SaveButton } from "@/components/calc/shared/SaveButton";
 import { SaveToast, type SaveToastMessage } from "@/components/calc/shared/SaveToast";
 import { formatGiftSaveMessage, useRecordCount } from "@/components/calc/gift-tax-save-handler";
@@ -122,6 +123,15 @@ interface Props {
   /** 분납 입력 (Step3, §70②) — 결정세액 미영향 투영 */
   splitPaymentEnabled?: boolean;
   splitPaymentAmount?: string;
+  /** 연부연납 입력 (Step3, §71·§72) — 결정세액 미영향 투영, 결과 화면 일정표만 */
+  installment?: {
+    enabled: boolean;
+    years: string;
+    permitDate: string;
+    futureRate: string;
+    elect2020: boolean;
+    optOut2023: boolean;
+  };
   /** 부담부증여 양도소득세 결과 목록 — burdenedGiftTransferTax ON 자산 순서대로 */
   transferTaxResults?: TransferTaxResult[];
   /** 부담부증여 양도소득세 계산 실패 시 경고 메시지 (증여세 결과 표시는 계속) */
@@ -159,6 +169,7 @@ export function GiftTaxResultView({
   statutoryDeadline,
   splitPaymentEnabled = false,
   splitPaymentAmount = "",
+  installment,
   transferTaxResults = [],
   transferTaxError,
   stockTransferTaxResults = [],
@@ -238,11 +249,10 @@ export function GiftTaxResultView({
   //    법인세법 §60①에 따른 과세표준의 신고기한이 속하는 달의 말일부터 3개월」이라
   //    증여일에서 파생되지 않는다(3개월 어긋난다). 의제 계산기가 파생해 실어 보낸 값을
   //    **우선**하고, 분납기한(§70② +2개월)도 그 기한에서 다시 센다.
-  const giftDueDates = useMemo(() => {
-    const provided = statutoryDeadline?.trim();
-    if (provided) return buildDueDatesFrom(provided);
-    return getGiftFilingDueDates(giftDate);
-  }, [giftDate, statutoryDeadline]);
+  const giftDueDates = useMemo(
+    () => resolveGiftFilingDueDates(giftDate, statutoryDeadline),
+    [giftDate, statutoryDeadline],
+  );
 
   return (
     <div className="space-y-5">
@@ -638,15 +648,27 @@ export function GiftTaxResultView({
         />
       </PrintSection>
 
-      {/* 연부연납 안내 */}
+      {/* 연부연납 일정표 (§71·§72) — 상속세와 같은 엔진(taxKind "gift") */}
       <PrintSection id="installment" selectedIds={selectedPrintIds}>
-        <InstallmentGuide
+        <InstallmentScheduleCard
+          taxKind="gift"
           finalTax={result.finalTax}
-          specialTreatmentSuccession={result.specialTreatmentType === "family_business"}
+          giftDate={giftDate}
+          filingDeadline={giftDueDates?.filing}
+          giftSpecialTreatment={result.specialTreatmentType === "family_business"}
+          giftHasOrdinaryPortion={(result.specialStreamTax ?? 0) > 0 && (result.ordinaryStreamTax ?? 0) > 0}
+          enabled={installment?.enabled ?? false}
+          years={installment?.years ?? "5"}
+          permitDate={installment?.permitDate}
+          futureRate={installment?.futureRate ?? (CURRENT_SURCHARGE_RATE * 100).toFixed(1)}
+          surchargeElections={{
+            elect2020Amendment: installment?.elect2020,
+            optOut2023Split: installment?.optOut2023,
+          }}
         />
       </PrintSection>
 
-      {/* 분납 일정 (§70②) — 증여는 연부연납 입력 없음 (applyLongTermInstallment 생략) */}
+      {/* 분납 일정 (§70②) — 연부연납과 배타(§70② 단서, 4단계 입력에서 차단) */}
       <PrintSection id="split-payment" selectedIds={selectedPrintIds}>
         <SplitPaymentCard
           finalTax={result.finalTax}
