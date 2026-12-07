@@ -76,7 +76,7 @@ export default function MultiHouseSurchargeCalculator() {
    * 둘 다 이 화면의 일회성 표시라 store에 두지 않는다(입력 사실이 아니다). 고지는 단계를 옮기면 닫는다.
    */
   const [pendingSwapId, setPendingSwapId] = useState<string | null>(null);
-  const [swapNotice, setSwapNotice] = useState<string[] | null>(null);
+  const [swapNotice, setSwapNotice] = useState<{ cleared: string[]; reAnswer: string[] } | null>(null);
   // MHS2612-MS-12 — 비운 것이 아니라 옮긴 것의 고지문(카드 임대 호 → 보유 주택 목록)
   const [swapMoved, setSwapMoved] = useState<string[]>([]);
 
@@ -138,9 +138,9 @@ export default function MultiHouseSurchargeCalculator() {
    */
   const handleConfirmSwap = useCallback(() => {
     if (!pendingSwapId) return;
-    const { form: next, cleared, notices } = swapSellingHouse(formData, pendingSwapId);
+    const { form: next, cleared, reAnswer, notices } = swapSellingHouse(formData, pendingSwapId);
     updateFormData(next);
-    setSwapNotice(cleared);
+    setSwapNotice({ cleared, reAnswer });
     setSwapMoved(notices ?? []);
     setError(null);
     setStep(SELLING_STEP);
@@ -288,9 +288,15 @@ export default function MultiHouseSurchargeCalculator() {
                 새 양도 예정 주택의 양도가액·거주기간 등 양도에 관한 사실을 입력하세요. 주택 속성(소재지·취득일·기준시가·상속 여부·중과 배제
                 사실)은 두 주택 사이에서 서로 옮겼습니다.
               </p>
-              {swapNotice.length > 0 && (
+              {swapNotice.cleared.length > 0 && (
                 <p className="text-sm leading-relaxed" data-testid="surcharge-swap-cleared">
-                  옮길 칸이 없어 비운 입력: {swapNotice.join(" · ")}
+                  옮길 칸이 없어 비운 입력: {swapNotice.cleared.join(" · ")}
+                </p>
+              )}
+              {/* MHS2612-MS-21 — 옮겼지만 다시 확인할 답(조특법 §77 5호 토글 등) */}
+              {swapNotice.reAnswer.length > 0 && (
+                <p className="text-sm leading-relaxed" data-testid="surcharge-swap-reanswer">
+                  다시 확인할 답: {swapNotice.reAnswer.join(" · ")}
                 </p>
               )}
               {swapMoved.map((m) => (

@@ -6,6 +6,7 @@
  * - SW-3 행에만 있는 칸(농어촌·조특 제외 선언)은 비우고 고지 · 값이 없던 칸은 고지하지 않는다
  * - SW-4 세대 사실은 남고, 다른 행·행 순서는 그대로
  * - SW-5 없는 행 id → 그대로
+ * - SW-1b·SW-8·SW-10·SW-11·SW-13 MHS2612-MS-21·50·71·77 (P-08-a) — 처분 표 완전성·5호 상호 이동·KEEP 전수·라벨
  * - SW-14 MHS2612-MS-12 — §155⑳ 카드 임대 호는 명부 「장기임대」 행으로 옮긴다 · 전환 전 행 k 판정 = 전환 뒤 headline (SW-8~13은 P-08-a 몫)
  */
 import { describe, it, expect } from "vitest";
@@ -15,7 +16,14 @@ import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharg
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
 import { makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
 import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
-import { ROW_FIELD_DISPOSITION, swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import {
+  KEEP_FORM_KEYS,
+  ROW_FIELD_DISPOSITION,
+  SAME_NAME_EXCLUSION_KEYS,
+  SELLING_EXCLUSION_DISPOSITION,
+  SMALL_NEW_HOUSE_KEYS,
+  swapSellingHouse,
+} from "@/lib/calc/swap-selling-house";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
@@ -74,7 +82,10 @@ describe("SW-2 옛 양도 주택 → 행", () => {
     expect(next.assets[0].standardPriceAtTransfer).toBe("400000000");
     expect(next.contractTotalPrice).toBe("");
     expect(next.sellingHouseExclusion).toBeUndefined();
-    expect(cleared).toEqual(expect.arrayContaining(["예상 양도가액", "거주기간", "공고 전 매매계약(11호)", "조세특례제한법 감면 중과 배제 선언"]));
+    expect(cleared).toEqual(expect.arrayContaining(["예상 양도가액", "거주기간", "공고 전 매매계약(11호)"]));
+    // MHS2612-MS-21 — 5호 토글은 비우지 않고 행 5호 칩으로 옮긴다(옛 단언 「조세특례제한법 감면 중과 배제 선언」 고지는 반전)
+    expect(cleared).not.toContain("조세특례제한법 감면 중과 배제 선언");
+    expect(row.isUnsoldHousing).toBe(true);
   });
 
   it("장기임대·조특 감면 임대 — 공유 칸(임대기간·아파트)은 2호 칸 값으로 행 한 칸에", () => {
@@ -155,7 +166,9 @@ describe("SW-4·5", () => {
   });
   it("[SW-5] 없는 행 id → 그대로", () => {
     const f = form();
-    expect(swapSellingHouse(f, "nope")).toEqual({ form: f, cleared: [] });
+    const r = swapSellingHouse(f, "nope");
+    expect(r).toEqual({ form: f, cleared: [], reAnswer: [] });
+    expect("blocked" in r).toBe(false);
   });
 });
 
@@ -436,5 +449,157 @@ describe("SW-16 MHS2612-MS-05 양도 주택 9호 단서·12호 가·나목 칸 �
     f.houses[1] = { ...f.houses[1], officialPrice: "400000000" };
     expect(swapSellingHouse(f, "h2").notices).toBeUndefined();
     expect(swapSellingHouse(form(), "h2").notices).toBeUndefined();
+  });
+});
+
+// ─────────────────────────────────────────────────────────────────────────────
+// P-08-a — MHS2612-MS-71 · MS-21 · MS-50 · MS-77
+// ─────────────────────────────────────────────────────────────────────────────
+const norm = (v: unknown) => (v === undefined || v === null || v === "" || v === false || (Array.isArray(v) && v.length === 0) ? null : v);
+
+describe("SW-1b MHS2612-MS-71 BOOL 키 false·undefined 변형 왕복", () => {
+  it.each([false, undefined])("BOOL 키 = %s (게이트 3개는 true) — meaningful 정규화 후 왕복 같다 · 막히지 않는다", (fill) => {
+    const row = createHouseEntry("h1") as unknown as Record<string, unknown>;
+    for (const k of carriedKeys) row[k] = BOOL.test(k) ? fill : `v-${k}`;
+    // 게이트: 끄면 종속 문자열 키(`inheritedDate`·`rentalType` 등)가 변환에서 빠진다
+    Object.assign(row, { isInherited: true, isLongTermRental: true, isTaxIncentiveRental: true, regionCode: JEONJU, acquisitionDate: "2012-03-04", officialPrice: "250000000" });
+    // 피상속인 세대는 별도세대로 명시한다 — 표시 없는 false·undefined는 「모름」으로 읽혀 P-08-d부터 전환이 막힌다
+    Object.assign(row, { decedentSameHouseholdAtInheritance: false, decedentHouseholdSeparate: true });
+    const f0 = form({ houses: [row as unknown as HouseEntry] });
+    const r1 = swapSellingHouse(f0, "h1");
+    expect("blocked" in r1).toBe(false);
+    expect(r1.form).not.toBe(f0);
+    const r2 = swapSellingHouse(r1.form, "h1");
+    expect("blocked" in r2).toBe(false);
+    expect(r2.form).not.toBe(r1.form);
+    const back = r2.form.houses[0] as unknown as Record<string, unknown>;
+    expect(carriedKeys.filter((k) => JSON.stringify(norm(back[k])) !== JSON.stringify(norm(row[k])))).toEqual([]);
+  });
+});
+
+describe("SW-8 MHS2612-MS-21 5호 상호 이동", () => {
+  const spec = (over: Record<string, unknown> = {}) => ({ kind: "special", special: { article: "unsold_99_2", houseAcquisitionDate: "", houseContractDate: "2013-06-01", isNationalHousing: false, requirementsConfirmed: true, ...over } });
+  const fx = (houseOver: Partial<HouseEntry>, over: Partial<OneHouseJudgmentFormData> = {}) => {
+    const f = form({ transferDate: "2026-07-01", ...over });
+    f.houses[1] = { ...f.houses[1], acquisitionDate: "2013-08-01", ...houseOver } as HouseEntry;
+    return f;
+  };
+  it("[21-2] 행 5호 칩 → 양도 주택 5호 토글 · 「미분양주택 여부」 고지 없음 · 5호 없는 행은 키를 만들지 않는다(짝)", () => {
+    const on = swapSellingHouse(fx({ isUnsoldHousing: true }), "h2");
+    expect(on.form.sellingHouseExclusion?.isTaxSpecialExemption).toBe(true);
+    expect(on.cleared).not.toContain("미분양주택 여부");
+    expect(on.reAnswer).toEqual([]);
+    const off = swapSellingHouse(fx({}), "h2");
+    expect(off.form.sellingHouseExclusion).toBeUndefined();
+  });
+  it("[21-4·21-7] 양도 주택 5호 토글 → 행 5호 칩 · 「조세특례제한법 감면 중과 배제 선언」 고지 없음 · §77 확인 문장이 reAnswer로 · 토글 OFF면 없음(짝)", () => {
+    const on = swapSellingHouse(fx({}, { sellingHouseExclusion: { isTaxSpecialExemption: true } }), "h2");
+    expect(on.form.houses[1].isUnsoldHousing).toBe(true);
+    expect(on.cleared).not.toContain("조세특례제한법 감면 중과 배제 선언");
+    expect(on.reAnswer).toHaveLength(1);
+    expect(on.reAnswer[0]).toContain("조특법 §77");
+    expect(on.reAnswer[0]).toContain("보유 주택 편집에서 끄세요");
+    const off = swapSellingHouse(fx({}, { sellingHouseExclusion: { isEmployeeHousing: true } }), "h2");
+    expect(off.form.houses[1].isUnsoldHousing).toBeFalsy();
+    expect(off.reAnswer).toEqual([]);
+  });
+  it("[21-6] 왕복 — 행 5호 칩 → 양도 → 행: 보존 · 양도 토글 → 행 → 양도: 보존", () => {
+    const once = swapSellingHouse(fx({ isUnsoldHousing: true }), "h2").form;
+    expect(swapSellingHouse(once, "h2").form.houses[1].isUnsoldHousing).toBe(true);
+    const toRow = swapSellingHouse(fx({}, { sellingHouseExclusion: { isTaxSpecialExemption: true } }), "h2").form;
+    expect(swapSellingHouse(toRow, "h2").form.sellingHouseExclusion?.isTaxSpecialExemption).toBe(true);
+  });
+  it("[21-8] ⑥ 확인된 5호 선언 행 → 5호 토글 · 선언은 비우고 고지", () => {
+    const r = swapSellingHouse(fx({ countExclusion: spec() as never }), "h2");
+    expect(r.form.sellingHouseExclusion?.isTaxSpecialExemption).toBe(true);
+    expect(r.cleared).toContain("조세특례제한법 주택 수 제외 선언");
+  });
+  it("[21-9] 요건 미확인·3호 조문·양도일 없음은 5호로 잇지 않는다(모름 = 불성립)", () => {
+    for (const [h, over] of [
+      [{ countExclusion: spec({ requirementsConfirmed: false }) as never }, {}],
+      [{ countExclusion: spec({ article: "rental_97" }) as never }, {}],
+      [{ countExclusion: spec() as never }, { transferDate: "" }],
+    ] as [Partial<HouseEntry>, Partial<OneHouseJudgmentFormData>][]) {
+      expect(swapSellingHouse(fx(h, over), "h2").form.sellingHouseExclusion?.isTaxSpecialExemption).toBeUndefined();
+    }
+  });
+});
+
+describe("SW-10 MHS2612-MS-71 양도 주택 배제 사실 처분 표", () => {
+  const sameKeys = Object.entries(SELLING_EXCLUSION_DISPOSITION).filter(([, d]) => d === "same").map(([k]) => k).sort();
+  it("표의 「same」 키 집합 = SAME_NAME_EXCLUSION_KEYS + SMALL_NEW_HOUSE_KEYS", () => {
+    expect(sameKeys).toEqual([...SAME_NAME_EXCLUSION_KEYS, ...SMALL_NEW_HOUSE_KEYS].sort());
+  });
+  it("양도 → 행 → 양도 왕복에서 「same」 키 값 보존", () => {
+    const se = {
+      isMortgageExecution: true, isEmployeeHousing: true, freeProvisionYears: "11", employeeHousingInUse: true, employeeHousingEndDate: "2020-01-01",
+      isDayCareCenter: true, dayCareOperationYears: "6", dayCareEndDate: "2020-02-01", dayCareInUse: true,
+      isUnavoidableReason: true, unavoidableResidenceYears: "3", unavoidableReasonResolvedDate: "2019-01-01", unavoidableReasonUnresolved: true,
+      acquisitionOfficialPrice: "200000000", isLitigationHousing: true, litigationAcquisitionDate: "2018-01-01", litigationPending: true,
+      smallNewHouseDeclared: true, acquisitionPrice: "500000000", exclusiveArea: "50", completionDate: "2024-03-01", isUnsoldNewHouse: true,
+    };
+    const toRow = swapSellingHouse(form({ sellingHouseExclusion: se }), "h2").form;
+    const back = swapSellingHouse(toRow, "h2").form.sellingHouseExclusion as Record<string, unknown>;
+    expect(sameKeys.filter((k) => JSON.stringify(back[k]) !== JSON.stringify((se as Record<string, unknown>)[k]))).toEqual([]);
+  });
+  it("문자열 처분은 값이 있을 때만 고지 · ConditionalNotice(9호 「모름」)는 noticeWhen이 참일 때만", () => {
+    expect(swapSellingHouse(form({ sellingHouseExclusion: { saleDepositReceived: true } }), "h2").cleared).toContain("공고 전 매매계약(11호)");
+    expect(swapSellingHouse(form({ sellingHouseExclusion: { saleDepositReceived: false } }), "h2").cleared).not.toContain("공고 전 매매계약(11호)");
+    const label = "정비구역·사업시행구역 소재 「모름」 답(보유 주택 칩에는 「모름」이 없습니다)";
+    expect(swapSellingHouse(form({ sellingHouseExclusion: { redevelopmentZoneAnswer: "unknown" } }), "h2").cleared).toContain(label);
+    for (const a of ["yes", "no"] as const) {
+      expect(swapSellingHouse(form({ sellingHouseExclusion: { redevelopmentZoneAnswer: a } }), "h2").cleared).not.toContain(label);
+    }
+  });
+});
+
+describe("SW-11 MHS2612-MS-77 KEEP_FORM_KEYS 전수 단언(비트리거 전환)", () => {
+  const KEEP_SAMPLE = {
+    isOneHousehold: true, transferDate: "2021-06-01", presaleRights: [{ id: "r1" }], marriageDate: "2019-01-01", marriageNewAcquisition: "yes",
+    parentalCareMergeDate: "2018-01-01", parentalCareParentAge: "over_60", transferorNonResident: true, nonResidentPeriod: true,
+    nonResidentStartDate: "2016-01-01", residentFromDate: "2018-01-01", legacyHouseCountPrecedence: true,
+  } satisfies Record<(typeof KEEP_FORM_KEYS)[number], unknown>;
+  it("KEEP 키 전부 의미 있는 값 → 전환 뒤 그대로 · 「1세대1주택 특례 입력」 고지 없음", () => {
+    expect(Object.keys(KEEP_SAMPLE).sort()).toEqual([...KEEP_FORM_KEYS].sort());
+    const f = form(KEEP_SAMPLE as unknown as Partial<OneHouseJudgmentFormData>);
+    const { form: next, cleared } = swapSellingHouse(f, "h2");
+    expect(KEEP_FORM_KEYS.filter((k) => JSON.stringify(next[k]) !== JSON.stringify((KEEP_SAMPLE as Record<string, unknown>)[k]))).toEqual([]);
+    expect(cleared).not.toContain("1세대1주택 특례 입력");
+  });
+});
+
+describe("SW-13 MHS2612-MS-50 비운 입력 고지 라벨", () => {
+  const base = "1세대1주택 특례 입력";
+  const withForm = (over: Record<string, unknown>) => swapSellingHouse(form(over as Partial<OneHouseJudgmentFormData>), "h2").cleared;
+  it("[50-1·50-2] 조정대상지역 칸(양도 당시·취득 당시) → 「조정대상지역(직접 선택)」", () => {
+    for (const key of ["isRegulatedArea", "wasRegulatedAtAcquisition"]) {
+      const c = withForm({ [key]: true });
+      expect(c).toContain("조정대상지역(직접 선택)");
+      expect(c).not.toContain(base);
+    }
+  });
+  it("[50-3] 주소 조회 표시는 화면 상태라 고지하지 않는다", () => {
+    const f = form();
+    f.houses[1] = { ...f.houses[1], addressLookupFilled: true };
+    expect(swapSellingHouse(f, "h2").cleared).toEqual(["예상 양도가액"]);
+  });
+  it("[50-4] 공동상속·재상속·증여 사실 라벨 · 별도세대 답은 고지하지 않는다(자산으로 옮김)", () => {
+    const f = form();
+    f.houses[1] = { ...f.houses[1], isInherited: true, inheritedDate: "2014-01-01", isCoInherited: true, isLargestCoInheritedShareholder: true, reInheritedFromSeparateHousehold: true, decedentHouseholdSeparate: true };
+    const { cleared, form: next } = swapSellingHouse(f, "h2");
+    expect(cleared).toContain("공동상속 지분(최대 지분 상속인 여부)");
+    expect(cleared).toContain("상속 주택 세부(재상속·증여 사실)");
+    expect(cleared.join("|")).not.toContain("1세대1주택 판정 칸");
+    expect(next.assets[0].decedentSameHouseholdBeforeInheritance).toBe(false);
+  });
+  it("[50-5] 그 주택에 거주한 상태로 거주자가 됨 → 전용 라벨", () => {
+    const c = withForm({ nonResidentResidedAtConversion: true });
+    expect(c).toContain("비거주자 사실(그 주택에 거주한 상태로 거주자가 됨)");
+    expect(c).not.toContain(base);
+  });
+  it("[50-6] 잔금 전 멸실 특약 → 전용 라벨", () => {
+    const c = withForm({ demolishedBeforeBalance: true, demolishedBeforeBalanceContractDate: "2021-01-01" });
+    expect(c).toContain("잔금 전 멸실 특약");
+    expect(c).not.toContain(base);
   });
 });

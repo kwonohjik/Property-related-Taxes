@@ -32,14 +32,14 @@ const SEOCHO = "1165010100";
 const GANGNAM = "1168010100";
 
 /** 전환 뒤 사용자가 다시 채우는 양도 행위 사실 — 양도가액·거주기간·§154⑩ 답 */
-const refill = (a: AssetForm, price: string): AssetForm =>
+const refill = (a: AssetForm): AssetForm =>
   ({ ...a, residenceInputMode: "direct", residencePeriods: [], residencePeriodMonthsAsset: "0", rentalHousingException: answeredNo(a.rentalHousingException) }) as AssetForm;
 
 function mk(td: string, asset: Partial<AssetForm>, rows: HouseEntry[], over: Partial<OneHouseJudgmentFormData> = {}): OneHouseJudgmentFormData {
   const f = createInitialOneHouseJudgmentForm();
   return {
     ...f, transferDate: td, isOneHousehold: true, contractTotalPrice: "900000000",
-    assets: [refill({ ...f.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2016-03-02", landAcquisitionDate: "2016-03-02", regionCode: SEOCHO, addressJibun: "서울 서초구 서초동 1", standardPriceAtTransfer: "600000000", ...asset } as AssetForm, "900000000")],
+    assets: [refill({ ...f.assets[0], assetKind: "housing", acquisitionCause: "purchase", acquisitionDate: "2016-03-02", landAcquisitionDate: "2016-03-02", regionCode: SEOCHO, addressJibun: "서울 서초구 서초동 1", standardPriceAtTransfer: "600000000", ...asset } as AssetForm)],
     houses: rows, ...over,
   } as OneHouseJudgmentFormData;
 }
@@ -52,7 +52,7 @@ function swapRefill(f0: OneHouseJudgmentFormData, id: string) {
   const r = swapSellingHouse(f0, id);
   const merged = { ...f0, ...r.form } as OneHouseJudgmentFormData;
   const f = {
-    ...merged, contractTotalPrice: f0.contractTotalPrice || "900000000", assets: [refill(merged.assets[0], "900000000")],
+    ...merged, contractTotalPrice: f0.contractTotalPrice || "900000000", assets: [refill(merged.assets[0])],
     houses: merged.houses.map((h) => (h.id === id && !h.acquisitionOrigin ? { ...h, acquisitionOrigin: "general" as const } : h)),
   } as OneHouseJudgmentFormData;
   return { f, cleared: r.cleared };
@@ -134,7 +134,7 @@ describe("21-2~21-5 5호 상호 이동 (MHS2612-MS-21)", () => {
 
 describe("21-8·21-9 ⑥ 주택 수 제외 5호 조문 선언 행 → 양도 주택 (MHS2612-MS-21)", () => {
   const special = { article: "unsold_99_2", houseAcquisitionDate: "", houseContractDate: "2013-06-01", isNationalHousing: false, requirementsConfirmed: true };
-  const h2 = (sp: Record<string, unknown>) => row("h2", { acquisitionDate: "2013-08-01", countExclusion: { kind: "special", special: sp } } as Partial<HouseEntry>);
+  const h2 = (sp: Record<string, unknown>) => row("h2", { acquisitionDate: "2013-08-01", countExclusion: { kind: "special", special: sp } } as unknown as Partial<HouseEntry>);
   it("[21-8] 확인된 5호 선언 행: 전환 전 headline none/special_act_house_exclusion → 전환 뒤 headline none/tax_special_exemption", async () => {
     const f0 = mk("2026-07-01", {}, [h2(special)]);
     const d0 = await judge(f0);
