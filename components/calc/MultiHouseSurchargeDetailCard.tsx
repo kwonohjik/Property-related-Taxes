@@ -121,16 +121,16 @@ export function MultiHouseSurchargeDetailCard({ detail }: Props) {
         </div>
       )}
 
-      {/* 주택 수 요약 */}
+      {/* 주택 수 요약 — MHS2612-MS-67: 조합원입주권·분양권을 포함한 수라 「채」를 쓰지 않는다 */}
       <div className="grid grid-cols-2 divide-x divide-border border-b border-border">
         <div className="px-4 py-3 text-center">
-          <p className="text-xs text-muted-foreground mb-1">전체 보유 주택 수</p>
-          <p className="text-2xl font-bold">{detail.rawHouseCount}<span className="text-base font-normal">채</span></p>
+          <p className="text-xs text-muted-foreground mb-1">보유 주택·조합원입주권·분양권</p>
+          <p className="text-2xl font-bold">{detail.rawHouseCount}<span className="text-base font-normal">개</span></p>
         </div>
         <div className="px-4 py-3 text-center">
-          <p className="text-xs text-muted-foreground mb-1">중과 산정 주택 수</p>
+          <p className="text-xs text-muted-foreground mb-1">중과 산정 주택 수(조합원입주권·분양권 포함)</p>
           <p className={cn("text-2xl font-bold", detail.effectiveHouseCount >= 2 ? "text-amber-700 dark:text-amber-400" : "text-emerald-700 dark:text-emerald-400")}>
-            {detail.effectiveHouseCount}<span className="text-base font-normal">채</span>
+            {detail.effectiveHouseCount}
           </p>
         </div>
       </div>
