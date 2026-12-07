@@ -230,6 +230,16 @@ function extendWhile(calendarEnd: Date, isHoliday: (d: Date) => boolean): Deadli
   };
 }
 
+/**
+ * 가산세 감면 「법정신고기한이 지난 후 `months`개월 이내」의 마지막 날 — 국세기본법 §48② · 지방세기본법 §57②.
+ * 기간이라 민법을 따른다(국세기본법 §4 · 지방세기본법 §23): 만료일(§157·§160)이 토요일·공휴일이면 그 익일(§161).
+ * 국세기본법 §5①(신고·납부 「기한」 특례)은 기간에 적용하지 않는다 — 근로자의 날은 연장 사유가 아니다.
+ * `deadline`은 이미 연장된 법정신고기한이다.
+ */
+export function reductionPeriodEnd(deadline: Date, months: number): Date {
+  return deadlineEnd(periodEndFromMonths(deadline, months)).end;
+}
+
 /** 「`event`한 날부터 `years`년 이내」의 말일(민법 §161 반영) */
 export function deadlineEndFrom(event: Date, years: number): DeadlineEnd {
   return deadlineEnd(periodEndFrom(event, years));

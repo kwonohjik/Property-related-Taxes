@@ -60,10 +60,11 @@ describe("기한후신고 감면 (§48②2호) — 연장된 기한 기준 · �
     expect(r.filingPenalty).toBe(10_000_000);
   });
 
-  it("NTD-3 평일 말일 기한 4/30 — 1개월 이내 = 5/31(만료 월의 말일, 민법 §157·§160)", () => {
+  it("NTD-3 평일 말일 기한 4/30 — 1개월 이내 = 5/31(만료 월의 말일, 민법 §157·§160) · 토요일이라 6/2(§161)", () => {
     const r = (f: string) => resolveLateFilingReduction({ statutoryDeadline: "2025-04-30", actualFilingDate: f }).rate;
     expect(r("2025-05-31")).toBe(0.5);
-    expect(r("2025-06-01")).toBe(0.3);
+    expect(r("2025-06-02")).toBe(0.5);
+    expect(r("2025-06-03")).toBe(0.3);
   });
 });
 
@@ -103,7 +104,7 @@ describe("⑧·⑫ — 「기한후신고」인데 신고일이 연장된 기한
     const msg = validateStep(3, { ...INITIAL_FORM, giftDate: "2021-04-10", filingStatus: "late", lateFilingDate: "2021-08-02" });
     expect(msg).toContain("「기한 내 신고」를 선택하세요");
     expect(msg).toContain("2021-08-02");
-  });
+  }, 30_000); // 폼 모듈 동적 import — 부하가 높으면 기본 5초를 넘긴다
 
   it("NTD-8 Zod ⑫ — 같은 입력을 API도 막는다 (8/3은 통과)", async () => {
     const { inheritanceGiftFilingPenaltySchema } = await import("@/lib/validators/property-valuation-input");
@@ -113,5 +114,5 @@ describe("⑧·⑫ — 「기한후신고」인데 신고일이 연장된 기한
     expect(bad.success).toBe(false);
     expect(JSON.stringify(bad.error?.issues)).toContain("기한 내 신고");
     expect(parse("2021-08-03").success).toBe(true);
-  });
+  }, 30_000);
 });
