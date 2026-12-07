@@ -79,6 +79,14 @@ export const REGION_REASON_TEXT: Record<Exclude<RegionCriteriaReason, "no_code">
 const won = (n: number) => n.toLocaleString("ko-KR");
 const ymd = (d: Date) => format(d, "yyyy-MM-dd");
 
+/**
+ * MHS2612-MS-35 · MS-76 — 소재지 동 안의 일부 지구만 조정대상지역인데 지구 안인지 답하지 않았을 때의 확인 필요 문장.
+ * 설명문 checks와 표 ⑤ 민감도 S6이 같은 문장을 쓴다(단일 소스).
+ */
+export function districtOnlyUnansweredCheck(district: string): string {
+  return `소재지 동 안의 일부 지구(${district})만 조정대상지역입니다 — 지구 안인지 답하지 않아 지정으로 보았습니다. 주택이 지구 밖이면 판정이 달라질 수 있습니다`;
+}
+
 function regulatedStep(
   headline: MultiHouseSurchargeResult,
   selling: HouseInfo | undefined,
@@ -94,9 +102,7 @@ function regulatedStep(
     sentences.push(`양도일(${ymd(transferDate)}) 현재 양도 예정 주택의 소재지는 ${status}.`);
     basis.push(j.basis);
     if (j.districtOnly && selling.inDesignatedDistrict === undefined) {
-      checks.push(
-        `소재지 동 안의 일부 지구(${j.districtOnly.district})만 조정대상지역입니다 — 지구 안인지 답하지 않아 지정으로 보았습니다. 주택이 지구 밖이면 판정이 달라질 수 있습니다`,
-      );
+      checks.push(districtOnlyUnansweredCheck(j.districtOnly.district));
     } else if (j.confidence !== "high") {
       checks.push(`조정대상지역 여부 확인 필요 — ${j.basis}`);
     }

@@ -674,7 +674,7 @@ describe("MH-Q4 1세대 아님 (MS-43)", () => {
     { id: "h2", regionCode: C.SEOCHO, officialPrice: "800000000", acquisitionDate: "2017-01-01", acquisitionOrigin: "general" },
   ];
 
-  it("[Q4-R1·R2] 일시적 2주택 — ON은 배제 · OFF는 중과 그대로 + 설명 한 문장 + S1 없음 · S3 있음", async () => {
+  it("[Q4-R1·R2] 일시적 2주택 — ON은 배제 · OFF는 중과 그대로 + 설명 한 문장 + S1 없음(행 민감도 ON [S1] · OFF [])", async () => {
     const on = await judge(form(sell, two, { transferDate: "2026-11-02", isOneHousehold: true }));
     const off = await judge(form(sell, two, { transferDate: "2026-11-02", isOneHousehold: false }));
     expect(on.headline!.result.surchargeType).toBe("none");
@@ -684,20 +684,20 @@ describe("MH-Q4 1세대 아님 (MS-43)", () => {
     const q4 = exclusionSentences(off).filter((t) => t.startsWith(PREFIX));
     expect(q4).toEqual([`${PREFIX} ${on.headline!.result.exclusionReasons[0].detail}.`]);
     expect(q4[0]).toContain("§167의10①15호");
-    expect(rowIds(on, "h1")).toContain("S1");
-    expect(rowIds(off, "h1")).not.toContain("S1");
-    expect(rowIds(off, "h1")).toContain("S3");
+    // 재기준(P-10-a · MS-32·33 · 검토 S01) — 양도일 2026-11-02는 나·다목 마지막 날(강남 4개월 2026-09-09) 뒤라 S3가 없고, 서울+서울이라 S2도 없다.
+    //   「OFF에서도 S2·S3는 남는다」는 p3b SN-4·SN-5가 지킨다(이 시료로는 닿지 않는다).
+    expect(rowIds(on, "h1")).toEqual(["S1"]);
+    expect(rowIds(off, "h1")).toEqual([]);
   });
 
-  it("[Q4-R3] 3주택 — 반사실도 중과라 설명 문장 없음 · OFF는 S1 없음 · S3 있음", async () => {
+  it("[Q4-R3] 3주택 — 반사실도 중과라 설명 문장 없음 · OFF는 S1 없음(행 민감도 ON [S1] · OFF [])", async () => {
     const on = await judge(form(sell, three, { transferDate: "2026-11-02", isOneHousehold: true }));
     const off = await judge(form(sell, three, { transferDate: "2026-11-02", isOneHousehold: false }));
     expect(off.headline!.result.surchargeType).toBe("multi_house_3plus");
     expect(exclusionSentences(off).some((t) => t.startsWith(PREFIX))).toBe(false);
     for (const id of ["h1", "h2"]) {
-      expect(rowIds(on, id)).toContain("S1");
-      expect(rowIds(off, id)).not.toContain("S1");
-      expect(rowIds(off, id)).toContain("S3");
+      expect(rowIds(on, id)).toEqual(["S1"]);
+      expect(rowIds(off, id)).toEqual([]);
     }
   });
 });

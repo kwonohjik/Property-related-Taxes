@@ -102,15 +102,20 @@ describe("MH-P10 명부와 판정 집합이 갈리는 경우 — §155⑳ 불성
 });
 
 describe("MH-P5 민감도 — 간이 결과가 중과일 때만", () => {
-  it("[SN-1] 2주택 강남(양도)+서초 — 서초 행은 중과 · S1(§155 의제)·S3(나·다목 4개월)이 결론을 바꿀 수 있다", () => {
-    const rows = judgeSurchargeRows(input([house("selling", GANGNAM), house("h2", SEOCHO)]), rates, headlineOf(input([house("selling", GANGNAM), house("h2", SEOCHO)])));
+  // MHS2612-MS-73 — SN-1은 나·다목 4개월 마지막 날(2026-09-09) 안의 양도일로 옮긴다. 모듈 TD(2026-09-18)는 마지막 날 뒤라 S3가 성립할 수 없다(MS-32).
+  //   모듈 상수 TD·rates는 다른 케이스가 쓰므로 그대로 둔다.
+  const TD_S3 = new Date("2026-09-01");
+  const rates_S3 = parseRatesFromMap(loadFallbackTransferRates(TD_S3));
+  it("[SN-1] 2주택 강남(양도)+서초 · 2026-09-01 — 서초 행은 중과 · S1(§155 의제)·S3(나·다목 4개월 · 늦어도 2026-09-09)이 결론을 바꿀 수 있다 (S2는 서울+서울이라 없다)", () => {
+    const i = input([house("selling", GANGNAM), house("h2", SEOCHO)], { transferDate: TD_S3 });
+    const headline = runMultiHouseSurchargeStep(i, rates_S3, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!;
+    const rows = judgeSurchargeRows(i, rates_S3, headline);
     const seocho = rows.find((r) => r.houseId === "h2")!;
     expect(seocho.basis).toBe("simplified");
     expect(seocho.stage).toBe("surcharged");
-    const ids = seocho.sensitivity.map((s) => s.id);
-    expect(ids).toContain("S1");
-    expect(ids).toContain("S3");
+    expect(seocho.sensitivity.map((s) => s.id)).toEqual(["S1", "S3"]);
     expect(seocho.sensitivity.find((s) => s.id === "S3")!.message).toContain("4개월");
+    expect(seocho.sensitivity.find((s) => s.id === "S3")!.message).toContain("2026-09-09");
     expect(rows.find((r) => r.houseId === "selling")!.basis).toBe("headline");
   });
   it("[SN-2] 간이 결과가 중과가 아니면 민감도 없음(비조정 행)", () => {
@@ -125,32 +130,35 @@ describe("MH-P5 민감도 — 간이 결과가 중과일 때만", () => {
     expect(row.regionCodeMissing).toBe(true);
     expect(row.result.isRegulatedAtTransfer).toBe(true);
   });
-  // MHS2612-MS-43 (Q-4) — S1(§155 의제로 배제될 수 있음)은 1세대일 때만. 「1세대 아님」은 그 특례가 닫힌 채로 선택한 결론이다. S2는 단언하지 않는다(P-12-V9).
+  // MHS2612-MS-43 (Q-4) — S1(§155 의제로 배제될 수 있음)은 1세대일 때만. 「1세대 아님」은 그 특례가 닫힌 채로 선택한 결론이다. S2·S3는 1세대와 무관하다.
+  //   MHS2612-MS-33·32 재기준(P-10-a · 검토 S01) — 모듈 TD 2026-09-18 + 강남·서초는 S2(수도권 게이트)·S3(마지막 날 2026-09-09)가 성립할 수 없어, S2·S3가 살아 있는 시료로 옮겼다.
   const sens = (houses: object[], over: Partial<TransferTaxInput>, rowId: string) => {
-    const i = input(houses, over);
-    return judgeSurchargeRows(i, rates, headlineOf(i)).find((r) => r.houseId === rowId)!.sensitivity.map((s) => s.id);
+    const i = input(houses, { transferDate: TD_S3, ...over });
+    const headline = runMultiHouseSurchargeStep(i, rates_S3, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!;
+    return judgeSurchargeRows(i, rates_S3, headline).find((r) => r.houseId === rowId)!.sensitivity.map((s) => s.id);
   };
-  it("[SN-4] 1세대 ON은 S1·S3 / OFF는 S1 없음 · S3 있음 (같은 2주택 입력)", () => {
-    const two = [house("selling", GANGNAM), house("h2", SEOCHO)];
-    expect(sens(two, { isOneHousehold: true }, "h2")).toEqual(expect.arrayContaining(["S1", "S3"]));
-    const off = sens(two, { isOneHousehold: false }, "h2");
-    expect(off).not.toContain("S1");
-    expect(off).toContain("S3");
+  it("[SN-4] 양도 강릉 + 행 서초 2015 · 2026-09-01 — 1세대 ON은 S1·S2·S3 / OFF는 S1만 없다(S2·S3 유지)", () => {
+    const two = [house("selling", GANGNEUNG), house("h2", SEOCHO)];
+    expect(sens(two, { isOneHousehold: true, isRegulatedArea: false }, "h2")).toEqual(["S1", "S2", "S3"]);
+    expect(sens(two, { isOneHousehold: false, isRegulatedArea: false }, "h2")).toEqual(["S2", "S3"]);
   });
-  it("[SN-5] OFF 3주택 — 두 행 모두 S1 없음 · S3 있음", () => {
-    const three = [house("selling", GANGNAM), house("h2", SEOCHO), house("h3", GANGNAM)];
+  it("[SN-5] 3주택 강남+서초+서초 · 2026-09-01 — 두 행 ON은 S1·S3 / OFF는 S3 (S1만 없다)", () => {
+    const three = [house("selling", GANGNAM), house("h2", SEOCHO), house("h3", SEOCHO)];
     for (const id of ["h2", "h3"]) {
-      expect(sens(three, { isOneHousehold: true }, id)).toContain("S1");
-      const off = sens(three, { isOneHousehold: false }, id);
-      expect(off).not.toContain("S1");
-      expect(off).toContain("S3");
+      expect(sens(three, { isOneHousehold: true }, id)).toEqual(["S1", "S3"]);
+      expect(sens(three, { isOneHousehold: false }, id)).toEqual(["S3"]);
     }
   });
-  it("[SN-6] 2023.2.28. 전 양도 2주택 — ON·OFF 모두 S1 없음(그 시기엔 반사실 15호가 없다)", () => {
-    const two = [house("selling", GANGNAM), house("h2", SEOCHO)];
+  it("[SN-6] 2023.2.28. 전 양도(2021-06-01) 2주택 강남+해운대 — 구 호 후보가 없어 ON·OFF 모두 S2만 (S1 없음)", () => {
+    const two = [house("selling", GANGNAM), house("h2", "2635010100")];
     const d = { transferDate: new Date("2021-06-01") };
-    expect(sens(two, { ...d, isOneHousehold: true }, "h2")).not.toContain("S1");
-    expect(sens(two, { ...d, isOneHousehold: false }, "h2")).not.toContain("S1");
+    // 이 파일의 rates_S3는 2026 값이라 양도일이 다른 시료는 따로 잰다
+    const rates21 = parseRatesFromMap(loadFallbackTransferRates(d.transferDate));
+    for (const on of [true, false]) {
+      const i = input(two, { ...d, isOneHousehold: on });
+      const headline = runMultiHouseSurchargeStep(i, rates21, [], { excluded: false } as never, resolveHceGeneralHouseAcquisitionDate(i))!;
+      expect(judgeSurchargeRows(i, rates21, headline).find((r) => r.houseId === "h2")!.sensitivity.map((s) => s.id)).toEqual(["S2"]);
+    }
   });
 });
 

@@ -197,7 +197,8 @@ describe("22-4·22-5 피상속인 세대 A2 (MHS2612-MS-22)", () => {
       // P-08-V11 — 표 ⑤ 그 행의 확인 필요(sensitivity)를 그대로 기록한다
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const sens = (d.rows.houses.find((x: any) => x.houseId === "h2")?.sensitivity ?? []) as unknown[];
-      expect(sens.map((x) => (x as { id: string }).id)).toEqual(["S1", "S2", "S3"]);
+      // MHS2612-MS-33 재기준(P-10-a) — 양도 주택·행이 모두 강남(수도권)이라 S2(§155⑧ 수도권 밖)는 성립할 수 없다. 이전 기록 S1·S2·S3에서 S2만 빠진다.
+      expect(sens.map((x) => (x as { id: string }).id)).toEqual(["S1", "S3"]);
       // V11 실측(2026-12-07): 확인 필요는 S1~S3 일반 문장뿐이고 피상속인 세대 「모름」을 말하는 줄은 없다 → 00-main O-11 (c)와 같은 축의 형제 결함(이 PR은 차단 문장만)
       expect(sens.map((x) => (x as { message: string }).message).some((m) => m.includes("피상속인"))).toBe(false);
       // 막지 않던 때의 전환 뒤 headline(수정 전 실측 2026-12-07): 같은 행이 별도세대로 읽혀 none/excluded(inherited_house_5years) — 표 ⑤는 multi_house_2/surcharged
