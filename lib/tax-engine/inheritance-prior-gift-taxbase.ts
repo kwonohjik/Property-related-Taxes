@@ -19,10 +19,18 @@
  *   ③ doneeId → heirs.relation 매핑 → §53 관계공제
  *   ④ 도출 불가(legatee·corporate·orphan·doneeId 無) → giftAmount 유지 (§53 대상 아님)
  *
+ * 풀린 공제 보정(`freedDeductionTaxBase`): 합산기간 밖으로 빠진 더 앞 증여가 쓰던 공제가 그 증여의
+ * 합산에서 다시 생기면, 순차 공제는 그 공제를 전부 이 증여에 배정해 과세표준이 0(음수)이 된다.
+ * 이때만 이 증여의 과세표준 = 그 합산의 과세표준 − 앞 회차 과세표준(재산세과-289 방식)으로 둔다.
+ * (조심2018서4769: 과세표준이 음수가 돼 기납부 증여세를 공제하지 못하는 해석은 §28② 개정취지에 반함.)
+ *
  * Pure Engine. mutate 금지 — 새 배열 반환.
  */
 
 import { sequentialRelationDeductions } from "./deductions/gift-deductions";
+import { isWithinSec47Window } from "./gift-prior-aggregation";
+import { safeMultiplyThenDivide } from "./tax-utils";
+import { parseISO } from "./utc-date";
 // 엔진→lib/calc import (선례: inheritance-farming-deduction.ts:20). derive는 types만 의존 → 순환 없음.
 import { deriveDoneeRelationFromHeir } from "@/lib/calc/prior-gift-donee-derive";
 import { makeMarriageBirthCapper } from "@/lib/calc/prior-gift-marriage-birth-cap";
@@ -35,6 +43,66 @@ import type {
   Heir,
   DonorRelation,
 } from "./types/inheritance-gift.types";
+
+interface DeductionRow {
+  giftDate: string;
+  giftAmount: number;
+}
+
+/**
+ * 풀린 공제가 있는 합산에서 이 증여의 과세표준 (상증법 §28② 「가산한 증여재산의 과세표준」).
+ *
+ * 그 증여일의 §47② 합산(10년, 1999.1.1. 전 증여 5년) 안에서 순차 공제한 합계가, 같은 증여들이
+ * 각자 증여 당시 받은 공제(`original`) 합계보다 크면 — 합산기간 밖으로 빠진 더 앞 증여가 쓰던 공제가
+ * 이 합산에서 다시 생긴 것이다. 그때만
+ *   이 증여의 과세표준 = 그 합산의 과세표준 − Σ 앞 회차 과세표준
+ *   앞 회차 과세표준 = 당시 공제를 받았으면 가액 − 그 공제, 못 받았으면 가액 − 이번 합산 공제의 가액 비율 안분
+ *   (재산세과-289, 2009.9.23. · 서일46014-10913, 2003.7.11.)
+ * 으로 계산한다. 풀린 공제가 없으면 undefined(순차 공제 그대로 — 재산세과-449·법규재산2014-254와 같다).
+ *
+ * @param rows 같은 수증자의 사전증여 (입력 순서)
+ * @param original 각 행이 증여 당시 받은 §53 공제 (전체 순차)
+ * @param k 계산할 행
+ */
+function freedDeductionTaxBase(
+  rows: DeductionRow[],
+  rel: DonorRelation,
+  original: number[],
+  k: number,
+): number | undefined {
+  const target = rows[k];
+  if (!target.giftDate) return undefined;
+  const ref = parseISO(target.giftDate);
+  const windowPos = rows
+    .map((_, p) => p)
+    .filter(
+      (p) =>
+        p === k ||
+        (Boolean(rows[p].giftDate) &&
+          (rows[p].giftDate < target.giftDate || (rows[p].giftDate === target.giftDate && p < k)) &&
+          isWithinSec47Window(rows[p].giftDate, ref)),
+    );
+  if (windowPos.length < 2) return undefined;
+
+  const windowDeductions = sequentialRelationDeductions(
+    windowPos.map((p) => ({ giftDate: rows[p].giftDate, donorRelation: rel, giftAmount: rows[p].giftAmount })),
+  );
+  const windowDeduction = windowDeductions.reduce((s, d) => s + d, 0);
+  const originalDeduction = windowPos.reduce((s, p) => s + original[p], 0);
+  if (windowDeduction <= originalDeduction) return undefined; // 풀린 공제 없음
+
+  const windowAmount = windowPos.reduce((s, p) => s + rows[p].giftAmount, 0);
+  const windowTaxBase = windowAmount - windowDeduction;
+  const priorTaxBase = windowPos
+    .filter((p) => p !== k)
+    .reduce((s, p) => {
+      const amount = rows[p].giftAmount;
+      const deduction =
+        original[p] > 0 ? original[p] : safeMultiplyThenDivide(windowDeduction, amount, windowAmount);
+      return s + Math.max(0, amount - deduction);
+    }, 0);
+  return Math.min(target.giftAmount, Math.max(0, windowTaxBase - priorTaxBase));
+}
 
 /**
  * 사전증여 배열의 각 항목에 giftTaxBase(증여 과세표준 = giftAmount − §53 공제)를 도출하여 부여.
@@ -100,10 +168,13 @@ export function derivePriorGiftTaxBase(
     //   미성년 여부는 키의 대표 건(첫 입력 건) giftDate 기준 (v1 — 동일 수증자 혼합연령 다건은 후속).
     const rel = resolveDeductionRel(gifts[indexes[0]]);
     if (!rel) continue;
-    const deductions = sequentialRelationDeductions(
-      indexes.map((i) => ({ giftDate: gifts[i].giftDate, donorRelation: rel, giftAmount: gifts[i].giftAmount })),
-    );
-    indexes.forEach((i, k) => deductionByIndex.set(i, deductions[k]));
+    const rows = indexes.map((i) => ({ giftDate: gifts[i].giftDate, giftAmount: gifts[i].giftAmount }));
+    const deductions = sequentialRelationDeductions(rows.map((r) => ({ ...r, donorRelation: rel })));
+    indexes.forEach((i, k) => {
+      // 풀린 공제 보정 — 합산 과세표준 − 앞 회차 과세표준 (없으면 순차 공제 그대로)
+      const freedBase = freedDeductionTaxBase(rows, rel, deductions, k);
+      deductionByIndex.set(i, freedBase === undefined ? deductions[k] : gifts[i].giftAmount - freedBase);
+    });
   }
 
   // §53의2③ 수증자별 합산 1억 캡 — branch 2(자동 도출) 건만 take (early-return 건 미호출, 순서 보존).
