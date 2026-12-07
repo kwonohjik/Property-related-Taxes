@@ -11,7 +11,8 @@
 
 import { DateInput } from "@/components/ui/date-input";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
-import { employeeHousingUsageAsked, type EmployeeHousingUsageSource } from "@/lib/calc/employee-housing-usage-status";
+import { employeeHousingUsageAsked } from "@/lib/calc/employee-housing-usage-status";
+import type { EmployeeHousingUsageSource } from "@/lib/calc/employee-housing-usage-status";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 
 export interface EmployeeHousingUsageValue {

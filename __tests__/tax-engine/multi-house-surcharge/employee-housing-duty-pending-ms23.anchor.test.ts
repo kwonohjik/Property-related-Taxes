@@ -39,4 +39,13 @@ describe("MHS2612-MS-23 사원용 ④ 의제 — 양도일 현재 무상 제공 
   it("MS23-E5 정확히 10년 · 상태 없음 → 10년 이상 경로", () => {
     expect(run({ isEmployeeHousing: true, freeProvisionYears: 10 }).surchargeApplicable).toBe(false);
   });
+  it("MS23-E6 9.99년 · 제공 중 → ④ 의제 + 사유 문구에 「양도일 현재 무상 제공 중」", () => {
+    const r = run({ isEmployeeHousing: true, freeProvisionYears: 9.99, employeeHousingInUse: true });
+    expect(r.surchargeApplicable).toBe(false);
+    expect(r.exclusionReasons.some((e) => e.detail.includes("양도일 현재 무상 제공 중"))).toBe(true);
+  });
+  it("MS23-E7 어린이집 대조 — 3년 · 사용 중 → 배제 / 종료(6개월 지남) → 중과 (같은 규약, 사원용만 바뀐 것)", () => {
+    expect(run({ isDayCareCenter: true, dayCareOperationYears: 3, dayCareInUse: true }).surchargeApplicable).toBe(false);
+    expect(run({ isDayCareCenter: true, dayCareOperationYears: 3, dayCareEndDate: new Date("2020-01-01") }).surchargeApplicable).toBe(true);
+  });
 });
