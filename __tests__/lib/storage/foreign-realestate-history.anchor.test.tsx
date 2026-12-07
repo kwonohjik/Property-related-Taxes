@@ -17,7 +17,7 @@ import { extractBusinessKey } from "@/lib/storage/business-key";
 import { foreignTaxLawVersion } from "@/lib/storage/foreign-history";
 import { isTransferFormEmpty, transferTaxLawVersion } from "@/components/calc/transfer-tax-save-handler";
 import { HistoryDetailDrawer, extractResultSummaryItems } from "@/components/history/HistoryDetailDrawer";
-import { extractTotalTax } from "@/app/history/HistoryClient";
+import { extractTotalTax } from "@/lib/calc/result-headline-tax";
 import { resumeCalculationRecord } from "@/lib/calc/history-resume-entry";
 import { foreignResultSummaryItems } from "@/lib/calc/transfer-foreign-history";
 import { createDefaultTransferFormData, mergePersistedWizard, migratePersistedTransferForm, useCalcWizardStore } from "@/lib/stores/calc-wizard-store";

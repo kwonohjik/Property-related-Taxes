@@ -6,7 +6,7 @@
  * 다른 세목 분기(재산세 top-level totalPayable · 종부세 grandTotal 등)에 회귀가 없음도 함께 고정.
  */
 import { describe, it, expect } from "vitest";
-import { extractTotalTax } from "@/app/history/HistoryClient";
+import { extractTotalTax } from "@/lib/calc/result-headline-tax";
 
 describe("extractTotalTax 세목별 추출", () => {
   it("겸용주택 = result.total.totalPayable (본세 + 지방소득세)", () => {

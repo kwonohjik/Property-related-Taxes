@@ -19,6 +19,9 @@ import { InheritanceSelectedBesshiPages } from "@/lib/pdf/inheritance-besshi-pag
 import { GiftSelectedBesshiPages } from "@/lib/pdf/gift-besshi-pages";
 import { BuildingStdReportPdfPages } from "@/lib/pdf/BuildingStdReportPdfPages";
 import { buildBuildingStdReportsFromInput } from "@/lib/calc/building-std-pdf-data";
+import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
+import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
+import type { HeadlineTax } from "@/lib/calc/result-headline-tax";
 // ⑲ 세액감면대상금액은 조문별로 기준이 다르다(§77·§77의3 = 양도소득금액 전액 / §77의2 = 대토보상분 echo).
 // 화면·신고서와 **같은 헬퍼**를 써야 값이 갈리지 않는다 — 순수 함수라 레이어 역행 없이 재사용한다
 // (dual-truth 회피: memory `single-source-engine-helper`).
@@ -56,14 +59,47 @@ export interface ResultPdfProps {
 
 // ─── 헬퍼 ────────────────────────────────────────────────────────
 
-// 세금 유형별 총 납부세액 필드 매핑
-function getTotalTax(taxType: string, r: R): number | undefined {
-  if (taxType === "transfer" || taxType === "transfer_multi" || taxType === "transfer_foreign") return num(r.totalTax);
-  if (taxType === "acquisition") return num(r.totalTaxAfterReduction) ?? num(r.totalTax);
-  if (taxType === "inheritance" || taxType === "gift") return num(r.finalTax) ?? num(r.totalTax);
-  if (taxType === "property") return num(r.totalPayable) ?? num(r.totalTax);
-  if (taxType === "comprehensive_property") return num(r.grandTotal) ?? num(r.totalTax);
-  return num(r.totalTax);
+/**
+ * 맨 위 금액 카드의 보조 줄 — 헤드라인 금액이 문서 안에서 어떻게 이뤄졌는지 적는다.
+ * 금액(헤드라인) 정의는 정본 `resolveHeadlineTax`(화면·이력과 공용)에 있고, 여기는 표시만 한다.
+ */
+function headlineSubLines(taxType: string, r: R, headline: HeadlineTax | undefined): string[] {
+  if (headline?.kind !== "amount") return [];
+  const d = headline.amendment;
+  if (d) {
+    // 수정신고·경정청구 — 화면 AmendmentResultCard의 당초·정정 결정세액과 「참고 · 정정 후 전체 세액」(pdf-transfer-01)
+    const word = d.correctionKind === "refund_claim" ? "경정" : "수정";
+    return [
+      `당초 결정세액 ${fmt(d.originalDeterminedTax)}`,
+      `${word} 결정세액 ${fmt(d.amendedDeterminedTax)}`,
+      `참고 · ${word} 후 전체 세액 ${fmt(r.totalTax)}`,
+    ];
+  }
+  if (taxType === "inheritance" || taxType === "gift") {
+    const withPenalty = num(r.totalPayableWithPenalty);
+    const finalTax = num(r.finalTax);
+    // 화면 증여 헤드라인 보조 줄과 같은 「결정세액 + 가산세」(pdf-core-02)
+    if (withPenalty !== undefined && finalTax !== undefined) {
+      return [`결정세액 ${fmt(finalTax)}`, `가산세 ${fmt(withPenalty - finalTax)}`];
+    }
+    return [];
+  }
+  if (taxType === "comprehensive_property" && num(r.grandTotal) !== undefined) {
+    // 종합 납부 합계 = 주택분 + 토지분 + 재산세(참고 · 7·9월 별도 고지) — 화면 「최종 합계」 섹션과 같은 구성(pdf-core-03)
+    const land = (isRecord(r.aggregateLandTax) ? num(r.aggregateLandTax.totalTax) ?? 0 : 0)
+      + (isRecord(r.separateLandTax) ? num(r.separateLandTax.totalTax) ?? 0 : 0);
+    return [
+      `주택분 총납부세액 ${fmt(num(r.totalHousingTax) ?? 0)}`,
+      ...(land > 0 ? [`토지분 ${fmt(land)}`] : []),
+      `재산세 (참고 · 별도 고지) ${fmt(num(r.totalPropertyTax) ?? 0)}`,
+    ];
+  }
+  const determinedTax = num(r.determinedTax);
+  const localIncomeTax = num(r.localIncomeTax);
+  if (determinedTax !== undefined && localIncomeTax !== undefined) {
+    return [`결정세액 ${fmt(determinedTax)}`, `지방소득세 ${fmt(localIncomeTax)}`];
+  }
+  return [];
 }
 // ─── 양도세 섹션 3종 — ResultPdfTransferSections.tsx로 분리 (800줄 정책) ───
 import { TransferSection, TransferMultiSection, RegulatedAssumptionPdfNote } from "./ResultPdfTransferSections";
@@ -202,7 +238,14 @@ function InheritanceGiftSection({
           <View style={s.row}><Text style={s.lbl}>세액공제</Text><Text style={s.val}>- {fmt(r.totalTaxCredit)}</Text></View>
         )}
         {num(r.finalTax) !== undefined && (
-          <View style={s.rowLast}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.finalTax)}</Text></View>
+          <View style={num(r.totalPayableWithPenalty) !== undefined ? s.rowBg : s.rowLast}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.finalTax)}</Text></View>
+        )}
+        {/* 가산세 — 화면 헤드라인 「총 납부세액 (결정세액 + 가산세)」과 같은 축(pdf-core-02). 상속 표(`inheritance-summary-rows`)와 같은 라벨. */}
+        {num(r.totalPayableWithPenalty) !== undefined && num(r.finalTax) !== undefined && (
+          <>
+            <View style={s.row}><Text style={s.lbl}>가산세</Text><Text style={s.val}>+ {fmt((r.totalPayableWithPenalty as number) - (r.finalTax as number))}</Text></View>
+            <View style={s.rowLast}><Text style={s.lbl}>총 납부세액 (결정세액 + 가산세)</Text><Text style={s.valAccent}>{fmt(r.totalPayableWithPenalty)}</Text></View>
+          </>
         )}
       </View>
       )}
@@ -471,13 +514,13 @@ export function ResultPdfDocument({
   inputData,
   selectedSectionIds,
 }: ResultPdfProps) {
-  const isExempt = bool(r.isExempt);
-  const totalTax = getTotalTax(taxType, r);
+  // 맨 위 금액 — 세목별 정본(화면·이력과 같은 축). 비과세 경정청구는 비과세 카드 대신 환급 금액을 싣는다.
+  const headline = resolveHeadlineTax(taxType, r);
+  const isExempt = headline?.kind === "exempt";
+  const subLines = headlineSubLines(taxType, r, headline);
   const steps = Array.isArray(r.steps) ? (r.steps as CalcStep[])
     : Array.isArray(r.breakdown) ? (r.breakdown as CalcStep[])
     : [];
-  const determinedTax = num(r.determinedTax);
-  const localIncomeTax = num(r.localIncomeTax);
 
   return (
     <Document title={`${taxTypeLabel} 계산 결과`} author="KoreanTaxCalc">
@@ -501,12 +544,11 @@ export function ResultPdfDocument({
           </View>
         ) : (
           <View style={s.totalCard}>
-            <Text style={s.totalLabel}>총 납부세액</Text>
-            <Text style={s.totalAmount}>{fmt(totalTax)}</Text>
-            {determinedTax !== undefined && localIncomeTax !== undefined && (
+            <Text style={s.totalLabel}>{headline?.kind === "amount" ? headline.label : DEFAULT_HEADLINE_LABEL}</Text>
+            <Text style={s.totalAmount}>{fmt(headline?.kind === "amount" ? headline.amount : undefined)}</Text>
+            {subLines.length > 0 && (
               <View style={s.totalSub}>
-                <Text style={s.totalSubText}>결정세액 {fmt(determinedTax)}</Text>
-                <Text style={s.totalSubText}>지방소득세 {fmt(localIncomeTax)}</Text>
+                {subLines.map((line) => (<Text key={line} style={s.totalSubText}>{line}</Text>))}
               </View>
             )}
           </View>

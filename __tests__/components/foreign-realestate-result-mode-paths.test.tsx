@@ -8,7 +8,7 @@
 import { describe, it, expect } from "vitest";
 import { calculateForeignRealEstateTransferTax as calc } from "@/lib/tax-engine/foreign-realestate";
 import { k1Input, ratesAt } from "../tax-engine/foreign-realestate/_fixtures";
-import { extractTotalTax } from "@/app/history/HistoryClient";
+import { extractTotalTax } from "@/lib/calc/result-headline-tax";
 import { classifyAmendableTransfer } from "@/lib/calc/transfer-amendment-entry";
 import { classifyLoadableTransfer } from "@/lib/calc/transfer-multi-load-entry";
 import { extractGiftResaleDeterminedTax } from "@/lib/calc/gift-resale-101-2-history";

@@ -27,6 +27,9 @@ import { HistoryDetailDrawer } from "@/components/history/HistoryDetailDrawer";
 import { HistoryBackupActions } from "@/components/history/HistoryBackupActions";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { deemedGiftHeadline } from "@/lib/calc/gift-deemed-history";
+import { extractTotalTax } from "@/lib/calc/result-headline-tax";
+import { historyHeadlineLabel } from "@/lib/calc/result-headline-tax";
+import { extractStockValuationTotal } from "@/lib/calc/result-headline-tax";
 
 /**
  * 배지·필터 라벨 — **`TAX_LABEL`이 정본**이다(`title-generator.ts`). 제목 접두어를 만드는 것과
@@ -165,41 +168,6 @@ export function extractCardSummary(
     return { address: company, dateLabel: fmt(inputData.valuationDate as string | undefined, "평가기준일") };
   }
   return { address: null, dateLabel: null };
-}
-
-/** 주식 평가 이력 — 총 평가액 표시값. */
-function extractStockValuationTotal(resultData: Record<string, unknown>): string {
-  const total = resultData?.totalValuationAmount;
-  return typeof total === "number" ? total.toLocaleString() : "-";
-}
-
-export function extractTotalTax(resultData: Record<string, unknown>): string {
-  const inner = resultData?.result as Record<string, unknown> | undefined;
-  if (inner) {
-    if (inner.isExempt) return "비과세";
-    if (typeof inner.totalTax === "number") return inner.totalTax.toLocaleString();
-    if (typeof inner.finalTax === "number") return inner.finalTax.toLocaleString();
-    // 겸용주택(mode:"mixed-use") — 납부세액이 result.total 한 단계 깊음
-    const mixedTotal = inner.total as { totalPayable?: number } | undefined;
-    if (typeof mixedTotal?.totalPayable === "number")
-      return mixedTotal.totalPayable.toLocaleString();
-  }
-  const agg = resultData?.aggregated as Record<string, unknown> | undefined;
-  if (typeof agg?.totalTax === "number") return agg.totalTax.toLocaleString();
-  if (inner && typeof inner.totalTax === "number") return inner.totalTax.toLocaleString();
-  if (resultData?.isExempt) return "비과세";
-  if (typeof resultData?.totalTax === "number") return resultData.totalTax.toLocaleString();
-  // 주식 다종목 합산 — StockTransferAggregateResult는 최상위에 totalFinalTax를 싣는다.
-  // finalTax보다 **먼저** 본다: 종전에는 합산 이력이 마지막 종목 per-item 결과로 저장돼
-  // 차손 종목이 마지막이면 「납부세액 0」이 떴다(계획서 §2 G-B).
-  if (typeof resultData?.totalFinalTax === "number")
-    return resultData.totalFinalTax.toLocaleString();
-  // 증여세·상속세 finalTax (top-level)
-  if (typeof resultData?.finalTax === "number") return resultData.finalTax.toLocaleString();
-  // 재산세(totalPayable) · 종부세(grandTotal) — 결과 객체를 최상위에 직접 저장(래핑 없음)
-  if (typeof resultData?.totalPayable === "number") return resultData.totalPayable.toLocaleString();
-  if (typeof resultData?.grandTotal === "number") return resultData.grandTotal.toLocaleString();
-  return "-";
 }
 
 export function HistoryClient() {
@@ -555,7 +523,8 @@ export function HistoryClient() {
                     /* 증여이익 계산기는 **세액이 없다** — 증여재산가액을 띄운다(카드·드로어 공용 leaf). */
                     <>증여이익: <span className="font-semibold text-foreground">{deemedGiftHeadline(record.resultData)}</span></>
                   ) : (
-                    <>납부세액: <span className="font-semibold text-foreground">{extractTotalTax(record.resultData)}</span></>
+                    /* 헤드라인 축은 결과 화면과 같은 정본(`resolveStoredHeadlineTax`) — 정정이면 「추가 납부세액/환급 청구세액」 */
+                    <>{historyHeadlineLabel(record.resultData)}: <span className="font-semibold text-foreground">{extractTotalTax(record.resultData)}</span></>
                   )}
                 </p>
               </div>
