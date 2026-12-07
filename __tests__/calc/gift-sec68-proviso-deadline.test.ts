@@ -34,17 +34,19 @@ describe("기한 파생 — 2단 기산", () => {
   });
 
   it("[P-1] 성실신고확인서 제출 법인은 1단이 4개월 (법인세법 §60① 괄호)", () => {
-    expect(getSec68ProvisoGiftFilingDueDates("2024-12-31", true)?.filing).toBe("2025-07-30");
+    // 법인세 신고기한 2025-04-30 → 그 달 말일부터 3개월 = 2025-07-31 (민법 §157·§160① — 말일 다음날부터 역으로 세어 만료 월의 말일)
+    expect(getSec68ProvisoGiftFilingDueDates("2024-12-31", true)?.filing).toBe("2025-07-31");
   });
 
   it("[P-2] 3월말 결산도 같은 규칙으로 밀린다 — 12월말 전용 상수가 아니다", () => {
     expect(getSec68ProvisoGiftFilingDueDates("2025-03-31")?.filing).toBe("2025-09-30");
-    expect(getSec68ProvisoGiftFilingDueDates("2024-06-30")?.filing).toBe("2024-12-30");
+    expect(getSec68ProvisoGiftFilingDueDates("2024-06-30")?.filing).toBe("2024-12-31");
   });
 
-  it("[P-3] 분납기한은 §70② 그대로 신고기한 + 2개월", () => {
-    expect(getSec68ProvisoGiftFilingDueDates("2024-12-31")?.installment).toBe("2025-08-30");
-    expect(buildDueDatesFrom("2025-06-30")?.installment).toBe("2025-08-30");
+  it("[P-3] 분납기한은 §70② 그대로 신고기한이 지난 후 2개월", () => {
+    // 신고기한(말일) 다음날부터 2개월 = 만료 월의 말일 (민법 §157·§160① — 말일 다음날부터 역으로 세어 만료 월의 말일)
+    expect(getSec68ProvisoGiftFilingDueDates("2024-12-31")?.installment).toBe("2025-08-31");
+    expect(buildDueDatesFrom("2025-06-30")?.installment).toBe("2025-08-31");
   });
 
   it("[P-4] 사업연도 종료일이 없으면 undefined — 본문으로 되메우지 않는다", () => {
@@ -160,7 +162,7 @@ describe("이관 payload — 단서 표지와 기한", () => {
       { ...INITIAL_DEEMED, type: "related_corp", giftDate: "2024-12-31", corpHonestFilingConfirm: true } as never,
       { type: "related_corp", deemedGiftValue: 1_000_000, applied: true, breakdown: [] } as never,
     );
-    expect(out.statutoryDeadline).toBe("2025-07-30");
+    expect(out.statutoryDeadline).toBe("2025-07-31");
   });
 
   it("[P-8d] 단서 대상이 아닌 유형에는 표지가 붙지 않는다", () => {

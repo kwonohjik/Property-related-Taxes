@@ -9,7 +9,8 @@
  * 계획서: docs/00-pm/inheritance-family-business-postmgmt.plan.md (v3) §3
  */
 
-import { addMonths, addYears, differenceInDays, endOfMonth, format, parseISO } from "../utc-date";
+import { addYears, differenceInDays, format, parseISO } from "../utc-date";
+import { monthEndPeriodEnd } from "../civil-period";
 
 import { INH } from "../legal-codes";
 import {
@@ -198,7 +199,7 @@ export function calcFamilyBusinessPostMgmt(
  * 건별로 기한이 생긴다. 호출부가 배열 첫 원소만 넘기면 더 이른 기한이 화면에서 사라진다.
  */
 export function familyBusinessAmendmentDeadline(violationDate: string): string {
-  return format(addMonths(endOfMonth(parseISO(violationDate)), 6), "yyyy-MM-dd");
+  return format(monthEndPeriodEnd(parseISO(violationDate), 6), "yyyy-MM-dd");
 }
 
 /**

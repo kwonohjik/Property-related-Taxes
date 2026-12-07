@@ -12,7 +12,8 @@
  *   - store=기초데이터, 엔진=resolve(미러링 없음).
  */
 
-import { addMonths, addYears, differenceInDays, differenceInYears, endOfMonth, format, parseISO, subYears } from "../utc-date";
+import { addYears, differenceInDays, differenceInYears, format, parseISO, subYears } from "../utc-date";
+import { monthEndPeriodEnd } from "../civil-period";
 
 import type { FamilyBusinessInheritanceInput } from "../types/inheritance-gift.types";
 import type { Heir } from "../types/inheritance-gift.types";
@@ -22,12 +23,12 @@ export type FamilyBusinessRequirementSource = "auto" | "override" | "legacy";
 
 /**
  * 상속세 신고기한 (상증법 §67①) — 상속개시일이 속하는 달의 말일부터 6개월 이내.
- * 국세기본법 §4 → 민법 준용. 산식: endOfMonth(사망일) + 6개월 (세무행정 실무 표준).
+ * 국세기본법 §4 → 민법 §157·§160① — 상속개시월 말일 다음날부터 6개월 = 만료 월의 말일.
  * deriveDueDates(filing-form-9-data.ts)와 동일 산식. YYYY-MM-DD 보장 → 후속 문자열 비교 가능.
  * 외국 거주 시 9개월(§67④)은 본 함수 미적용 — 호출처에서 별도 처리.
  */
 export function calcInheritanceFilingDeadline(deathDate: string): string {
-  return format(addMonths(endOfMonth(parseISO(deathDate)), 6), "yyyy-MM-dd");
+  return format(monthEndPeriodEnd(parseISO(deathDate), 6), "yyyy-MM-dd");
 }
 
 /**

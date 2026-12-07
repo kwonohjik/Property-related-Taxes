@@ -6,10 +6,12 @@
  *   §67④ 피상속인이나 상속인이 외국에 주소를 둔 경우 9개월.
  * - 분납기한(§70②)은 신고기한 + 2개월.
  *
- * 모든 기간은 "그 날이 속하는 달의 말일"부터 기산(endOfMonth). 증여일/상속개시일에 직접
- * 개월을 더하면 최대 30일 이르게 계산되므로 반드시 말일 기산.
+ * 모든 기간은 "그 날이 속하는 달의 말일"부터 기산 — 말일 다음날(다음 달 1일)부터 역으로 세어
+ * 만료 월의 말일이다(민법 §157·§160①, `monthEndPeriodEnd`). 증여일/상속개시일에 직접 개월을
+ * 더하면 최대 30일 이르고, 말일에 `addMonths`를 하면 30·28일인 달에서 1~3일 이르다.
  */
-import { addMonths, endOfMonth, format, parseISO } from "@/lib/tax-engine/utc-date";
+import { format, parseISO } from "@/lib/tax-engine/utc-date";
+import { monthEndPeriodEnd, periodEndFromMonths } from "@/lib/tax-engine/civil-period";
 
 export interface FilingDueDates {
   /** 신고기한 "YYYY-MM-DD" */
@@ -19,8 +21,9 @@ export interface FilingDueDates {
 }
 
 function buildDueDates(base: Date, months: number): FilingDueDates {
-  const filing = addMonths(endOfMonth(base), months);
-  const installment = addMonths(filing, 2);
+  const filing = monthEndPeriodEnd(base, months);
+  // §70② 「납부기한이 지난 후 2개월」 — 납부기한(말일) 다음날부터 → 만료 월의 말일
+  const installment = monthEndPeriodEnd(filing, 2);
   return {
     filing: format(filing, "yyyy-MM-dd"),
     installment: format(installment, "yyyy-MM-dd"),
@@ -42,7 +45,7 @@ export function getGiftFilingDueDates(giftDate?: string): FilingDueDates | undef
 export function buildDueDatesFrom(filingDate: string): FilingDueDates | undefined {
   const d = parseISO(filingDate);
   if (isNaN(d.getTime())) return undefined;
-  return { filing: format(d, "yyyy-MM-dd"), installment: format(addMonths(d, 2), "yyyy-MM-dd") };
+  return { filing: format(d, "yyyy-MM-dd"), installment: format(periodEndFromMonths(d, 2), "yyyy-MM-dd") };
 }
 
 /**
@@ -84,7 +87,7 @@ export function getSec68ProvisoGiftFilingDueDates(
   const fye = parseISO(corpFiscalYearEndDate);
   if (isNaN(fye.getTime())) return undefined;
   // 1단 — 법인세법 §60① 신고기한
-  const corpFiling = addMonths(endOfMonth(fye), honestFilingConfirm ? 4 : 3);
+  const corpFiling = monthEndPeriodEnd(fye, honestFilingConfirm ? 4 : 3);
   // 2단 — 그 기한이 «속하는 달의 말일»부터 3개월
   return buildDueDates(corpFiling, 3);
 }

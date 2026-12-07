@@ -26,8 +26,8 @@ const read = (p: string) => readFileSync(join(ROOT, p), "utf-8");
 
 describe("[G8-A] IG-013 — 수정신고 기한은 사건별로 계산된다 (§18의2⑨)", () => {
   it("A-1: 위반일이 속하는 달의 말일 + 6개월", () => {
-    // 2026-06-15 위반 → 말일 2026-06-30 → +6개월 = 2026-12-30
-    expect(familyBusinessAmendmentDeadline("2026-06-15")).toBe("2026-12-30");
+    // 2026-06-15 위반 → 말일 2026-06-30 → 6개월 = 2026-12-31 (민법 §157·§160① — 말일 다음날부터 역으로 세어 만료 월의 말일)
+    expect(familyBusinessAmendmentDeadline("2026-06-15")).toBe("2026-12-31");
     // 말일이 31일인 달 → +6개월이 30일뿐인 달이면 클램프
     expect(familyBusinessAmendmentDeadline("2026-01-10")).toBe("2026-07-31");
   });
