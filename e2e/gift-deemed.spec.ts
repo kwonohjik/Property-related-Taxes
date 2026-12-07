@@ -27,6 +27,8 @@ test.describe("증여로 보는 경우 (gift-deemed)", () => {
     await closeDetail(page);
     await page.getByTestId("deemed-calc-btn").click();
     await expect(page.getByTestId("deemed-result-value")).toContainText("100,000,000");
+    // §43② 1년 합산 «확인 필요» 고지(세액 불변 · A안 유지)
+    await expect(page.getByTestId("deemed-annual-aggregation-notice")).toContainText("상증법 §43②");
     await clickAndExpectUrl(page, page.getByTestId("deemed-to-wizard"), /\/calc\/gift-tax/);
   });
 
@@ -80,5 +82,7 @@ test.describe("증여로 보는 경우 (gift-deemed)", () => {
     await closeDetail(page);
     await page.getByTestId("deemed-calc-btn").click();
     await expect(page.getByTestId("deemed-exclusion")).toBeVisible();
+    // 기준 미달(차액 2억)도 차액을 계산했으므로 §43② 고지 — 1년 안 다른 거래 합산 여부는 확인 필요
+    await expect(page.getByTestId("deemed-annual-aggregation-notice")).toContainText("거래 1건 기준");
   });
 });

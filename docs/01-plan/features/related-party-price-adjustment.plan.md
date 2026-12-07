@@ -885,4 +885,5 @@ leaf 시가 필수 요건을 `side === "purchase" && counterparty === "related_c
 - 구현: `relatedPartyAnnualAggregationNotice(side)`(`lib/tax-engine/related-party-price-notices.ts`) — `buildRelatedPartyWarnings`가 §35를 실제로 계산한 쪽(적용 `96_3_2_ga`·`163_10_1` 또는 `below_threshold`)에만 `[양도측]`·`[취득측]` 접두로 붙인다. 부동산 route·주식 엔진이 같은 함수를 쓴다.
 - 고지하지 않는 경우: 특수관계법인(§96③1호·영 §163⑩2호) · 정당한 사유 있음·모름 · 증여세 과세 «아니오» · 방향 아님.
 - anchor: `__tests__/api/related-party-price-43-2-notice.anchor.test.ts`(5건 · 뮤테이션 2종 검출).
-- 증여의제 계산기의 §35(`gift-deemed/bargain-transfer.ts`)도 §43② 합산 입력이 없다 — 이번 범위 밖(확인 필요).
+- 증여의제 계산기의 §35(`gift-deemed/bargain-transfer.ts`)도 §43② 합산 입력이 없다 — 2026-09-29 A안 «대상 없음(대수적 무효)»으로 이미 닫힌 축이다(`docs/review/gift-39/README.md`).
+- 문구 정정(2026-12-07, 사용자 결정 «문구 고쳐 고지»): 「합산해 판정하므로」는 A안 아래에서 결과가 바뀔 수 있는 것처럼 읽혀 「합산 대상 · 합산 차액에서 기준금액을 빼는 산식의 해석례가 없어 1건 기준」으로 바꾸고, 증여의제 §35 결과에도 같은 문구를 붙였다.

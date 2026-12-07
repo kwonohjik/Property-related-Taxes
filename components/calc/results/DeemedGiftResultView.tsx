@@ -99,6 +99,12 @@ export function DeemedGiftResultView({
           </p>
         )}
 
+        {result.annualAggregationNotice && (
+          <p className="mt-2 text-xs text-amber-800 dark:text-amber-200" data-testid="deemed-annual-aggregation-notice">
+            {result.annualAggregationNotice}
+          </p>
+        )}
+
         <div className={open ? "mt-3 block" : "mt-3 hidden print:block"}>
           <table className="w-full text-sm">
             <tbody>
