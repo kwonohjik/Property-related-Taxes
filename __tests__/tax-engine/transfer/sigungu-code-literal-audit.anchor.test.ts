@@ -37,7 +37,8 @@ import SUBAREA_STATUS from "./fixtures/regulated-subarea-code-status.json";
 const AUDITED_FILES = [
   "lib/tax-engine/data/regulated-areas-data.ts",
   "lib/tax-engine/data/population-decline-areas.ts",
-  "lib/tax-engine/multi-house-surcharge-count.ts",
+  // MHS2612-P11D 분리(8335450dc) — 지역기준 분류 구간이 count.ts에서 region-criteria.ts로 옮겨졌다
+  "lib/tax-engine/multi-house-surcharge-region-criteria.ts",
   "lib/tax-engine/legal-codes/surcharge-transition.ts",
   "lib/tax-engine/data/one-house-holding-residence-era.ts",
   // 조특법 §99의4①1호가목1) 단서 수도권 예외 군(연천·가평·강화·옹진) — 리뷰 NH-20
