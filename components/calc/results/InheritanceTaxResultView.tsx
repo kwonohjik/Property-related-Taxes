@@ -13,13 +13,8 @@ import { generateResultPdf } from "@/lib/pdf/generate-result-pdf";
 import { buildInheritancePdfInputData } from "@/lib/pdf/inheritance-gift-pdf-input";
 import { formatIsoStamp } from "@/lib/utils/file-download";
 import type { FarmingDeductionDetail } from "@/lib/tax-engine/types/inheritance-farming.types";
-import { calcInheritanceFilingDeadline } from "@/lib/tax-engine/deductions/family-business-autoderive";
-import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
-import { SummaryRow } from "./SummaryRow";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
-import { FilingPenaltyDetailCard } from "@/components/calc/results/shared/FilingPenaltyDetailCard";
-import { LatePaymentPenaltyDetailCard } from "@/components/calc/results/shared/LatePaymentPenaltyDetailCard";
 import { LoginPromptBanner } from "@/components/calc/shared/LoginPromptBanner";
 import { HeirAllocationSummaryTable } from "@/components/calc/results/HeirAllocationSummaryTable";
 import { FilingForm9CoverSection } from "@/components/calc/inheritance/filing-form-9/FilingForm9CoverSection";
@@ -38,6 +33,8 @@ import { InstallmentScheduleCard } from "./installment/InstallmentScheduleCard";
 import { PaymentInKindCard } from "./payment-in-kind/PaymentInKindCard";
 import { SplitPaymentCard } from "./installment/SplitPaymentCard";
 import { CulturalHeritageDeferralCard } from "./inheritance/CulturalHeritageDeferralCard";
+import { InheritanceTaxSummaryCard } from "./inheritance/InheritanceTaxSummaryCard";
+import { InheritancePostMgmtNotices } from "./inheritance/InheritancePostMgmtNotices";
 import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPanel";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import { BuildingStdPriceReportSection } from "@/components/calc/results/BuildingStdPriceReportSection";
@@ -50,7 +47,6 @@ import { type InheritanceTaxResultViewProps } from "./InheritanceTaxResultView.t
 import { useInheritanceResultDerived } from "./useInheritanceResultDerived";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { STEPS as INHERITANCE_STEPS } from "@/components/calc/inheritance/shared";
-import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 // re-export 보존 — shared.tsx 에서 실제 구현
 export { Row, formatBillion, LawBadge } from "./deduction-breakdown/shared";
 
@@ -157,9 +153,6 @@ export function InheritanceTaxResultView({
     paymentInKindRequestedAmount,
   });
 
-  // 영리법인 차감 = 사전증여 §28 증여세액공제(상속증여세과-544) + 유증 §3의2② 면제
-  const corpPriorCredit = result.corporateExemption?.priorGiftCreditAmount ?? 0;
-  const corpBequestExempt = (result.corporateExemption?.amount ?? 0) - corpPriorCredit;
   return (
     <div className="space-y-5">
       {/* 출력 항목 선택 패널 (선택 항목만 인쇄·PDF) */}
@@ -178,167 +171,7 @@ export function InheritanceTaxResultView({
 
       {/* 과세 요약 */}
       <PrintSection id="tax-summary" selectedIds={selectedPrintIds}>
-      <div className="border rounded-xl overflow-hidden">
-        <div className="bg-muted/30 px-4 py-3">
-          <h3 className="text-sm font-semibold">상속세 과세 요약</h3>
-        </div>
-        <div className="divide-y divide-border">
-          <SummaryRow label="상속재산 평가액" value={formatKRW(result.grossEstateValue)} />
-          {/* §15 추정상속재산 — 과세가액에 더해지므로 행이 없으면 요약 행 합계가 과세가액과 어긋난다 */}
-          {(result.presumedInheritanceDetail?.total ?? 0) > 0 && (
-            <SummaryRow
-              label="추정상속재산 합산"
-              value={`+ ${formatKRW(result.presumedInheritanceDetail?.total ?? 0)}`}
-              sub
-            />
-          )}
-          {result.exemptAmount > 0 &&
-            (() => {
-              // 과세가액 불산입(§16·§17)이 있으면 비과세/불산입 2행 분리 (작업1)
-              const ni = result.exemptionDetail?.notIncludedTotal ?? 0;
-              const nt = result.exemptionDetail?.nonTaxableTotal ?? 0;
-              if (ni > 0) {
-                return (
-                  <>
-                    {nt > 0 && (
-                      <SummaryRow label="비과세 차감" value={`- ${formatKRW(nt)}`} sub deduction />
-                    )}
-                    <SummaryRow
-                      label="과세가액 불산입 차감"
-                      value={`- ${formatKRW(ni)}`}
-                      sub
-                      deduction
-                    />
-                  </>
-                );
-              }
-              return (
-                <SummaryRow label="비과세 차감" value={`- ${formatKRW(result.exemptAmount)}`} sub deduction />
-              );
-            })()}
-          {result.deductedBeforeAggregation > 0 && (
-            <SummaryRow
-              label="장례비·채무 차감"
-              value={`- ${formatKRW(result.deductedBeforeAggregation)}`}
-              sub
-              deduction
-            />
-          )}
-          {result.priorGiftAggregated > 0 && (
-            <SummaryRow
-              label="사전증여재산 합산"
-              value={`+ ${formatKRW(result.priorGiftAggregated)}`}
-              sub
-            />
-          )}
-          <SummaryRow label="상속세 과세가액" value={formatKRW(result.taxableEstateValue)} highlight />
-          <SummaryRow label="상속공제 합계" value={`- ${formatKRW(result.totalDeduction)}`} sub deduction />
-          {(result.appraisalFeeDeduction ?? 0) > 0 && (
-            <SummaryRow
-              label="감정평가수수료 공제"
-              value={`- ${formatKRW(result.appraisalFeeDeduction ?? 0)}`}
-              sub
-              deduction
-            />
-          )}
-          <SummaryRow label="과세표준" value={formatKRW(result.taxBase)} highlight />
-          <SummaryRow label="산출세액 (누진세율)" value={formatKRW(result.computedTax)} />
-          {result.generationSkipSurcharge > 0 && (
-            <SummaryRow
-              label="세대생략 할증 (30% / 40%)"
-              value={`+ ${formatKRW(result.generationSkipSurcharge)}`}
-            />
-          )}
-          {corpPriorCredit > 0 && (
-            <SummaryRow label="영리법인 사전증여 증여세액공제 (§28)" value={`- ${formatKRW(corpPriorCredit)}`} deduction />
-          )}
-          {corpBequestExempt > 0 && (
-            <SummaryRow label="영리법인 면제 (§3의2②)" value={`- ${formatKRW(corpBequestExempt)}`} deduction />
-          )}
-          {result.totalTaxCredit > 0 && (
-            <SummaryRow
-              label="세액공제"
-              value={`- ${formatKRW(result.totalTaxCredit)}`}
-              deduction
-            />
-          )}
-          <SummaryRow label="결정세액" value={formatKRW(result.finalTax)} highlight />
-          {bequestCorporateExemptedPayable(result) > 0 && (
-            // Q-1(2026-11-30): 결정세액에 넣지 않고 따로 보인다 — 영리법인 유증 §3의2② 지분상당액(별지9호 ㊱)
-            <SummaryRow
-              label="면제분 납부세액 — 영리법인 주주인 상속인·직계비속 별도 납부 (별지9호 ㊱)"
-              value={formatKRW(bequestCorporateExemptedPayable(result))}
-              sub
-            />
-          )}
-          {(result.culturalHeritageDeferredTax ?? 0) > 0 && (
-            <>
-              <SummaryRow
-                label="문화유산 등 징수유예 (§74)"
-                value={`- ${formatKRW(result.culturalHeritageDeferredTax ?? 0)}`}
-                sub
-                deduction
-              />
-              <SummaryRow
-                label="납부할세액 (징수유예 차감)"
-                // H-51: 징수유예(산출세액 기준)가 결정세액 초과 시 음수 방지 — 별지9호 ㊶(b41)와 정합, 납부세액 0 하한
-                value={formatKRW(
-                  netTaxAfterCulturalDeferral(
-                    result.finalTax,
-                    result.culturalHeritageDeferredTax,
-                  ),
-                )}
-                highlight
-              />
-            </>
-          )}
-          {/**
-           * 🔴 G-07 B1: 신고불성실가산세 — 「국세기본법」 §47의2·§47의3. **신고 단위 1회**다
-           * (상속인별 안분 아님). `finalTax`(결정세액)는 불변이고 총 납부세액을 따로 낸다.
-           */}
-          {/* 게이트를 «가산세 종류별»로 나눈다 (IG-070).
-              종전에는 두 행이 `underreportPenalty > 0` 하나에 함께 묶여 있어, 기한 내 정확히
-              신고했지만 납부만 늦은 경우(신고불성실 0 · 납부지연 >0) 요약이 «결정세액»에서
-              끝났다 — 사용자가 그 숫자를 실제 납부액으로 오인한다(별지9호 ㊶에 해당하는 값). */}
-          {(result.underreportPenalty ?? 0) > 0 && (
-            <SummaryRow
-              label="신고불성실가산세 (국세기본법 §47의2·§47의3)"
-              value={`+ ${formatKRW(result.underreportPenalty ?? 0)}`}
-              sub
-            />
-          )}
-          {(result.latePaymentPenalty ?? 0) > 0 && (
-            <SummaryRow
-              label="납부지연가산세 (국세기본법 §47의4)"
-              value={`+ ${formatKRW(result.latePaymentPenalty ?? 0)}`}
-              sub
-            />
-          )}
-          {((result.underreportPenalty ?? 0) > 0 ||
-            (result.latePaymentPenalty ?? 0) > 0) && (
-            <SummaryRow
-              label="총 납부세액 (결정세액 + 가산세)"
-              value={formatKRW(result.totalPayableWithPenalty ?? result.finalTax)}
-              highlight
-            />
-          )}
-        </div>
-
-        {result.filingPenaltyDetail && (
-          <FilingPenaltyDetailCard detail={result.filingPenaltyDetail} />
-        )}
-
-        {/* 🔴 G-07 B3: 납부지연가산세 산출근거 — 「국세기본법」 §47의4 */}
-        {result.latePaymentPenaltyDetail && (
-          <LatePaymentPenaltyDetailCard detail={result.latePaymentPenaltyDetail} />
-        )}
-
-        {/*
-          🔴 G-07 B3 — 「미포함」 배너를 **제거**했다.
-          B1(일반율) → B2(부정행위 40·60%) → B3(납부지연 §47의4)로 남은 축이 사라졌다.
-          계산해 놓고 안 했다고 말하면 반대 방향의 거짓이 된다.
-        */}
-      </div>
+        <InheritanceTaxSummaryCard result={result} />
       </PrintSection>
 
       {/* §74 지정문화유산 등 징수유예 */}
@@ -502,71 +335,8 @@ export function InheritanceTaxResultView({
         </PrintSection>
       )}
 
-      {/* 영농상속공제 사후관리 안내 */}
-      {result.deductionDetail.farmingDeduction > 0 && (
-        <div className="rounded-md border border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-800 p-3 space-y-2 print:hidden">
-          <p className="text-xs font-semibold text-blue-800 dark:text-blue-200">
-            영농상속공제 사후관리 안내 (§18의3④ + §16⑦⑧)
-          </p>
-          <p className="text-caption text-blue-700 dark:text-blue-300">
-            상속개시일부터 5년 이내 영농상속재산을 처분하거나 영농 종사를 중단하면
-            공제받은 금액 100%가 추징되고 이자상당액이 가산됩니다. 조세포탈·회계부정 형 확정 시 5년 무관 추징.
-          </p>
-          <a
-            href={`/calc/inheritance-postmgmt?originalDeduction=${result.deductionDetail.farmingDeduction}&baseTaxable=${result.taxBase}${deathDate ? `&deathDate=${deathDate}&filingDeadline=${calcInheritanceFilingDeadline(deathDate)}` : ""}`}
-            className="inline-block text-xs font-medium text-blue-700 dark:text-blue-300 underline hover:text-blue-900 dark:hover:text-blue-100"
-          >
-            → 사후관리 추징 시뮬레이터 진입
-          </a>
-        </div>
-      )}
-
-      {/* 공익법인 출연재산 사후관리 안내 (§48②1호 + 상증령 §40①1호) —
-          출연이 실제로 인정된 경우에만 노출한다. 납세의무자가 **공익법인등 본인**이라
-          상속인의 결정세액과는 무관하지만, 3년 사후관리 위반 시 공익법인이 증여세를 부담한다. */}
-      {(() => {
-        const pi = result.exemptionDetail?.itemResults.find(
-          (r) => r.ruleId === "inh_public_interest" && r.exemptAmount > 0,
-        );
-        if (!pi) return null;
-        return (
-          <div className="rounded-md border border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-800 p-3 space-y-2 print:hidden">
-            <p className="text-xs font-semibold text-blue-800 dark:text-blue-200">
-              공익법인 출연재산 사후관리 안내 (§48②1호)
-            </p>
-            <p className="text-caption text-blue-700 dark:text-blue-300">
-              출연받은 날부터 3년 이내에 직접 공익목적사업 등에 사용하지 않거나 용도 외에 사용하면,
-              그 가액을 <b>공익법인등이 증여받은 것으로 보아 즉시 증여세</b>가 부과됩니다.
-              부득이한 사유를 보고하고 사유가 없어진 날부터 1년 이내에 사용하면 제외됩니다(같은 호 단서).
-            </p>
-            <a
-              href={`/calc/public-interest-postmgmt?donatedValue=${pi.exemptAmount}`}
-              className="inline-block text-xs font-medium text-blue-700 dark:text-blue-300 underline hover:text-blue-900 dark:hover:text-blue-100"
-            >
-              → 사후관리 추징 시뮬레이터 진입
-            </a>
-          </div>
-        );
-      })()}
-
-      {/* 가업상속공제 사후관리 안내 (§18의2⑤ + §15⑮⑯) */}
-      {result.familyBusinessPostMgmtMeta && (
-        <div className="rounded-md border border-blue-200 bg-blue-50/40 dark:bg-blue-950/20 dark:border-blue-800 p-3 space-y-2 print:hidden">
-          <p className="text-xs font-semibold text-blue-800 dark:text-blue-200">
-            가업상속공제 사후관리 안내 (§18의2⑤ + §15⑮⑯)
-          </p>
-          <p className="text-caption text-blue-700 dark:text-blue-300">
-            상속개시일부터 5년 이내 가업용 자산 40% 이상 처분·가업 미종사·지분 감소·고용 미달(정규직&총급여 각 목 모두 90% 미달) 시
-            공제받은 금액이 추징되고 이자상당액이 가산됩니다. 위반일 말일부터 6개월 이내 신고·납부 의무.
-          </p>
-          <a
-            href={`/calc/family-business-postmgmt?originalDeduction=${result.familyBusinessPostMgmtMeta.appliedDeduction}&baseTaxable=${result.familyBusinessPostMgmtMeta.baseTaxableAmount}&deathDate=${result.familyBusinessPostMgmtMeta.deathDate}&filingDeadline=${result.familyBusinessPostMgmtMeta.filingDeadline}${result.familyBusinessPostMgmtMeta.ofzExemptionActive ? "&ofz=1" : ""}${result.familyBusinessPostMgmtMeta.usedDirectInput ? "&direct=1" : ""}`}
-            className="inline-block text-xs font-medium text-blue-700 dark:text-blue-300 underline hover:text-blue-900 dark:hover:text-blue-100"
-          >
-            → 가업 사후관리 추징 시뮬레이터 진입
-          </a>
-        </div>
-      )}
+      {/* 사후관리 안내 — 영농 §18의3④ · 공익법인 출연 §48②1호 · 가업 §18의2⑤ */}
+      <InheritancePostMgmtNotices result={result} deathDate={deathDate} />
 
       {/* 재산 평가 내역 */}
       <PrintSection id="valuation-detail" selectedIds={selectedPrintIds}>
