@@ -1,0 +1,301 @@
+/**
+ * anchor — 재개발 완공APT 12의2·구 12호 기산(Q-2 · O-39) · 위기 취득 판정일(O-37) · 준공일 필수(O-37·O-38) (P-03-c · MHS2612-MS-20).
+ *
+ * 계산기 경로(`calculateTransferTax` — STEP 0.5 `withSurchargeHoldingStart` · fallback `resolveSurchargeApplication`)와 ⑧·⑫ 필수 술어를 고정한다.
+ * 시료: 재개발 완공APT · 명부 = 양도 행 + 강남 2003 + 서초 2004(가구 3주택) · 조정대상지역 · 1세대 · 인가 2017-06-01(따로 적은 셀만 다르다).
+ * 한시 유예 규칙은 mock(`suspended_until: 2026-05-09`)이라 세액 절대값은 mock 세율표 기준이다 — 셀의 의미는 세율·유예·위기 취득 표지·echo·고지 줄 수다.
+ *
+ * 🔴 Pre-Do — 수정 전(HEAD 06ad69c4a) 같은 입력의 값을 먼저 쟀고(R20-3 0.6 유예 · R20-4 0.42 유예 장특 235,000,000 · R20-S1 0.45 위기 취득 배제 · R20-S2 0.75 등), 셀 주석에 「수정 전」으로 적었다.
+ */
+import { describe, it, expect } from "vitest";
+import { redevSurchargeDates, redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
+
+import { D } from "./_helpers/redev-surcharge-engine";
+import { mk } from "./_helpers/redev-surcharge-engine";
+import { run } from "./_helpers/redev-surcharge-engine";
+const noteOf = (w: string[], part: string) => w.filter((x) => x.includes(part));
+const W1 = "세대원이 출자한 건물의 취득일부터 세었습니다";
+const W2 = "토지만 출자해 준공일부터 셌습니다";
+const W3 = "주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다(재건축주택은 기존주택의 연장)";
+const W3P = "준공일(사용승인일)이 입력되지 않아";
+
+describe("MS-20 Q-2 — 승계·토지 출자 12의2 기산은 준공일 (MHS2612-MS-20)", () => {
+  it("[R20-1] 승계 · 준공 2024-06-01(양도까지 9개월) — 한시 유예 아님(수정 전 유예 true · 입주권 승계일 기산)", () => {
+    const { m, rate } = run("succ", { acq: "2018-03-01", completion: "2024-06-01", transfer: "2025-03-04" });
+    expect(m!.isSurchargeSuspended).toBe(false);
+    expect(rate).toBe(0.7); // 단기 70%가 이긴다 — 세액은 같고 표지만 바뀐다
+    expect(m!.holdingStart).toMatchObject({ kind: "redev_successor_completion", provision: "12의2" });
+  });
+  it("[R20-2] 승계 · 준공 2023-03-05 — 경계 당일 충족(유예) · 불변", () => {
+    const { m } = run("succ", { acq: "2018-03-01", completion: "2023-03-05", transfer: "2025-03-04" });
+    expect(m!.isSurchargeSuspended).toBe(true);
+  });
+  it("[R20-3] 승계 · 준공 2023-03-06 — 보유 2년 미만이라 중과(수정 전 0.6 유예 → 0.75)", () => {
+    const { m, rate, lthd } = run("succ", { acq: "2018-03-01", completion: "2023-03-06", transfer: "2025-03-04" });
+    expect(m!.isSurchargeSuspended).toBe(false);
+    expect(m!.surchargeApplicable).toBe(true);
+    expect(rate).toBe(0.75);
+    expect(lthd).toBe(0);
+  });
+  it("[R20-4] 토지 출자 · 토지 2013-03-01 · 준공 2024-06-01 — 중과 + W2 1줄(수정 전 0.42 유예 · 장특 235,000,000)", () => {
+    const { m, rate, lthd, w } = run("land", { acq: "2013-03-01", completion: "2024-06-01", transfer: "2025-03-04" });
+    expect(m!.isSurchargeSuspended).toBe(false);
+    expect(rate).toBe(0.72);
+    expect(lthd).toBe(0);
+    expect(m!.holdingStart).toMatchObject({ kind: "redev_land_completion" });
+    expect(noteOf(w, W2)).toHaveLength(1);
+  });
+  it("[R20-4e] 토지 출자 · 준공 2022-06-01(보유 2년 이상, 대조) — 유예 · 불변 · W2 0줄", () => {
+    const { m, rate, lthd, w } = run("land", { acq: "2010-03-01", completion: "2022-06-01", transfer: "2025-03-04" });
+    expect(m!.isSurchargeSuspended).toBe(true);
+    expect(rate).toBe(0.42);
+    expect(lthd).toBe(292_000_000);
+    expect(noteOf(w, W2)).toEqual([]);
+  });
+  it("[R20-13] 토지 출자 · 준공 2023-03-05(경계 당일 충족) — 유예 · W2 0줄(반사실도 유예)", () => {
+    const { m, w } = run("land", { acq: "2013-03-01", completion: "2023-03-05", transfer: "2025-03-04" });
+    expect(m!.isSurchargeSuspended).toBe(true);
+    expect(noteOf(w, W2)).toEqual([]);
+  });
+  it("[R20-12e·g 구 12호] 양도 2020-03-02 · 토지 출자 준공 2015-01-15 — 10년 보유 배제 없음(Q-2 준공일 기산) / 준공 2008-01-15면 배제(대조)", () => {
+    const young = run("land", { acq: "2003-01-01", approval: "2010-06-01", completion: "2015-01-15", transfer: "2020-03-02" });
+    expect(young.m!.holdingStart).toMatchObject({ kind: "redev_land_completion", provision: "12" });
+    expect(young.m!.exclusionReasons.map((e) => e.type)).not.toContain("long_holding_10y_until_2020_06_30");
+    const old = run("land", { acq: "2003-01-01", approval: "2006-06-01", completion: "2008-01-15", transfer: "2020-03-02" });
+    expect(old.m!.exclusionReasons.map((e) => e.type)).toContain("long_holding_10y_until_2020_06_30");
+  });
+});
+
+describe("MS-20 O-37 — 위기 취득 특례 판정일은 준공일 (MHS2612-MS-20)", () => {
+  it("[R20-S1] 승계 · 승계일 2011-03-01(창 안) · 준공 2024-06-01 · 양도 2026-12-01 — 위기 취득 배제 사라짐(수정 전 배제 · 0.45 → 0.75)", () => {
+    const { m, rate } = run("succ", { acq: "2011-03-01", completion: "2024-06-01", transfer: "2026-12-01" });
+    expect(m!.rateSurchargeStatutoryExcluded).toBeFalsy();
+    expect(m!.surchargeApplicable).toBe(true);
+    expect(rate).toBe(0.75);
+    expect(m!.crisisAcquisition).toEqual({ kind: "redev_successor_completion", date: "2024-06-01", rowAcquisitionDate: "2011-03-01", rowAcquisitionInWindow: true, excluded: false });
+  });
+  it("[R20-S2] 승계 · 승계일 2008-05-01 · 준공 2011-06-01(창 안) — 위기 취득 세율 배제(수정 전 0.75 → 0.45)", () => {
+    const { m, rate } = run("succ", { acq: "2008-05-01", completion: "2011-06-01", transfer: "2026-12-01" });
+    expect(m!.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(m!.surchargeApplicable).toBe(false);
+    expect(rate).toBe(0.45);
+    expect(m!.crisisAcquisition).toMatchObject({ kind: "redev_successor_completion", date: "2011-06-01", excluded: true, rowAcquisitionInWindow: false });
+  });
+  it("[R20-4c] 토지 출자 · 토지 2010-03-01(창 안) · 준공 2024-06-01 — 중과(수정 전 위기 취득 배제 · 0.42 유예)", () => {
+    const { m, rate, lthd } = run("land", { acq: "2010-03-01", completion: "2024-06-01", transfer: "2025-03-04" });
+    expect(m!.rateSurchargeStatutoryExcluded).toBeFalsy();
+    expect(m!.isSurchargeSuspended).toBe(false);
+    expect(rate).toBe(0.72);
+    expect(lthd).toBe(0);
+  });
+  it("[R20-L1] 토지 출자 · 토지 2005-03-01(창 밖) · 준공 2011-06-01(창 안) · 양도 2026-12-01 — 위기 취득 세율 배제(수정 전 0.72)", () => {
+    const { m, rate } = run("land", { acq: "2005-03-01", approval: "2008-06-01", completion: "2011-06-01", transfer: "2026-12-01" });
+    expect(m!.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(rate).toBe(0.42);
+  });
+  it("[R20-L2] 토지 출자 · 토지 2010-03-01(창 안) · 준공 2024-06-01 · 양도 2026-12-01 — 중과(수정 전 위기 취득 배제 0.42 → 0.72) · echo 「적용하지 않음」", () => {
+    const { m, rate } = run("land", { acq: "2010-03-01", completion: "2024-06-01", transfer: "2026-12-01" });
+    expect(rate).toBe(0.72);
+    expect(m!.crisisAcquisition).toMatchObject({ kind: "redev_land_completion", excluded: false, rowAcquisitionInWindow: true });
+  });
+  it.each([
+    ["R20-W1 창 전날 2009-03-15", "2009-03-15", false],
+    ["R20-W2 창 첫날 2009-03-16", "2009-03-16", true],
+    ["R20-W3 창 끝날 2012-12-31", "2012-12-31", true],
+    ["R20-W4 창 다음 날 2013-01-01", "2013-01-01", false],
+  ])("[%s] 승계 준공 %s — 위기 취득 배제 %s", (_n, completion, excluded) => {
+    const { m } = run("succ", { acq: "2008-05-01", approval: "2007-06-01", completion, transfer: "2026-12-01" });
+    expect(!!m!.rateSurchargeStatutoryExcluded).toBe(excluded);
+    expect(m!.crisisAcquisition!.excluded).toBe(excluded);
+  });
+});
+
+describe("MS-20 주택 출자 원조합원 — 종전주택 취득일(O-50 기본안) · W3·W3′ (MHS2612-MS-20)", () => {
+  it("[R20-5] 주택 출자 · 종전 2010-03-01 · 준공 2024-06-01 · 양도 2025-03-04 — 유예 · 불변 · W3 0줄(유예라 가산이 없어 반사실도 같다)", () => {
+    const { m, rate, w } = run("house", { acq: "2010-03-01", completion: "2024-06-01", transfer: "2025-03-04" });
+    expect(m!.isSurchargeSuspended).toBe(true);
+    expect(rate).toBe(0.42);
+    expect(noteOf(w, W3)).toEqual([]);
+    expect(m!.crisisAcquisition).toBeUndefined();
+  });
+  it("[R20-H1] 주택 출자 · 종전 2010-03-01 · 준공 2024-06-01 · 양도 2026-12-01 — 위기 취득 배제 불변 + W3 1줄", () => {
+    const { m, rate, w } = run("house", { acq: "2010-03-01", completion: "2024-06-01", transfer: "2026-12-01" });
+    expect(m!.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(rate).toBe(0.42);
+    expect(noteOf(w, W3)).toHaveLength(1);
+  });
+  it("[R20-H2] 주택 출자 · 종전 2005-03-01 · 준공 2011-06-01 · 양도 2026-12-01 — 중과 불변 + W3 1줄(준공일 판정이면 배제)", () => {
+    const { m, rate, w } = run("house", { acq: "2005-03-01", approval: "2008-06-01", completion: "2011-06-01", transfer: "2026-12-01" });
+    expect(m!.rateSurchargeStatutoryExcluded).toBeFalsy();
+    expect(rate).toBe(0.72);
+    expect(noteOf(w, W3)).toHaveLength(1);
+  });
+  it("[R20-H3] 주택 출자 · 종전 2013-03-01 · 준공 2024-06-01 · 양도 2026-12-01 — 두 날짜 모두 창 밖 · W3 0줄", () => {
+    const { w } = run("house", { acq: "2013-03-01", completion: "2024-06-01", transfer: "2026-12-01" });
+    expect(noteOf(w, W3)).toEqual([]);
+  });
+  it("[R20-H4] R20-H1 사실에서 준공일만 비움 — 위기 취득 배제 불변 + W3′ 1줄 · W3 0줄", () => {
+    const { m, w } = run("house", { acq: "2010-03-01", transfer: "2026-12-01" });
+    expect(m!.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(noteOf(w, W3P)).toHaveLength(1);
+    expect(noteOf(w, W3)).toHaveLength(0);
+  });
+  it("[R20-H5] R20-H2 사실에서 준공일만 비움(인가 2008-06-01 ≤ 2012-12-31) — W3′ 1줄", () => {
+    const { w } = run("house", { acq: "2005-03-01", approval: "2008-06-01", transfer: "2026-12-01" });
+    expect(noteOf(w, W3P)).toHaveLength(1);
+  });
+  it("[R20-H6] R20-H3 사실에서 준공일만 비움(인가 2017-06-01 — 준공일도 창 안일 수 없다) — W3′ 0줄", () => {
+    const { w } = run("house", { acq: "2013-03-01", transfer: "2026-12-01" });
+    expect(noteOf(w, W3P)).toEqual([]);
+  });
+});
+
+describe("MS-20 O-39 — 세대원 건물 출자 통산(#12) 12의2 기산은 건물 취득일 (MHS2612-MS-20)", () => {
+  it("[R20-12a] 토지 2013-03-01 · #12 건물 2010-05-01 · 준공 2024-06-01 · 양도 2025-03-04 — 유예(세액 불변) · kind 건물 · W1 1줄 · W2 0줄", () => {
+    const { m, rate, lthd, w } = run("land", { acq: "2013-03-01", completion: "2024-06-01", transfer: "2025-03-04", bldg: "2010-05-01" });
+    expect(m!.isSurchargeSuspended).toBe(true);
+    expect(rate).toBe(0.42);
+    expect(lthd).toBe(235_000_000);
+    expect(m!.holdingStart).toMatchObject({ kind: "redev_land_household_building" });
+    expect(noteOf(w, W1)).toHaveLength(1);
+    expect(noteOf(w, W2)).toEqual([]);
+  });
+  it("[R20-12b] 토지 2010-03-01(창 안) · #12 건물 2005-05-01 · 준공 2024-06-01 — 유예 · 위기 취득 판정일은 준공일(표지 true → false) · W1 1줄", () => {
+    const { m, rate, w } = run("land", { acq: "2010-03-01", completion: "2024-06-01", transfer: "2025-03-04", bldg: "2005-05-01" });
+    expect(m!.isSurchargeSuspended).toBe(true);
+    expect(rate).toBe(0.42);
+    expect(m!.rateSurchargeStatutoryExcluded).toBeFalsy();
+    expect(noteOf(w, W1)).toHaveLength(1);
+  });
+  it("[R20-12c] 준공 2023-06-01(1년 9개월) — 건물 취득일 기산이라 유예 + W1 1줄(준공일 기산이면 중과)", () => {
+    const { m, w } = run("land", { acq: "2010-03-01", completion: "2023-06-01", transfer: "2025-03-04", bldg: "2005-05-01" });
+    expect(m!.isSurchargeSuspended).toBe(true);
+    expect(noteOf(w, W1)).toHaveLength(1);
+  });
+  it("[R20-12d] R20-12a 사실 · 양도 2026-12-01 — 12의2 창 밖이라 기산 무관 · echo·W1 없음", () => {
+    const { m, rate, w } = run("land", { acq: "2013-03-01", completion: "2024-06-01", transfer: "2026-12-01", bldg: "2010-05-01" });
+    expect(m!.holdingStart).toBeUndefined();
+    expect(rate).toBe(0.72);
+    expect(noteOf(w, W1)).toEqual([]);
+  });
+  it("[R20-12f 구 12호] #12 건물 2000-05-01 · 준공 2015-01-15 · 양도 2020-03-02 — 10년 보유 배제(건물 취득일 통산) + W1 1줄(반사실은 중과)", () => {
+    const { m, w } = run("land", { acq: "2003-01-01", approval: "2010-06-01", completion: "2015-01-15", transfer: "2020-03-02", bldg: "2000-05-01" });
+    expect(m!.exclusionReasons.map((e) => e.type)).toContain("long_holding_10y_until_2020_06_30");
+    expect(noteOf(w, W1)).toHaveLength(1);
+  });
+});
+
+describe("MS-20 fallback(명부 없음) — 같은 날짜를 읽는다 (MHS2612-MS-20)", () => {
+  it("[R20-9a] 승계 · 승계일 2011-03-01 · 준공 2024-06-01 · 양도 2026-12-01 — 위기 취득 판정일 준공일(수정 전 0.45 → 0.75) · 장특 0 · W·위기 취득 echo 없음", () => {
+    const { r, rate, lthd, m } = run("succ", { acq: "2011-03-01", completion: "2024-06-01", transfer: "2026-12-01", roster: false });
+    expect(rate).toBe(0.75);
+    expect(lthd).toBe(0);
+    expect(m).toBeUndefined();
+    expect(r.warnings!.filter((x) => x.includes("다른 보유 주택 목록이 입력되지 않아"))).toHaveLength(1);
+  });
+  it("[R20-9b] 토지 출자 · 토지 2010-03-01 · 준공 2024-06-01 · 양도 2025-03-04 — 보유 기산 준공일(수정 전 0.42 유예 · 장특 292,000,000 → 0.72 · 장특 0) · W2 0줄", () => {
+    const { r, rate, lthd } = run("land", { acq: "2010-03-01", completion: "2024-06-01", transfer: "2025-03-04", roster: false });
+    expect(rate).toBe(0.72);
+    expect(lthd).toBe(0);
+    expect(r.warnings!.filter((x) => x.includes(W2))).toEqual([]);
+  });
+  it("[R20-9d] R20-9b 사실 + #12 건물 2005-05-01 — 유예(건물 취득일 기산) · 고지 0줄(남은 한계 P-03-V29)", () => {
+    const { r, rate, lthd } = run("land", { acq: "2010-03-01", completion: "2024-06-01", transfer: "2025-03-04", roster: false, bldg: "2005-05-01" });
+    expect(rate).toBe(0.42);
+    expect(lthd).toBe(292_000_000);
+    expect(r.warnings ?? []).toEqual([]);
+  });
+});
+
+describe("MS-20 이월과세 우선 · 술어 단위 (MHS2612-MS-20)", () => {
+  const base = mk("succ", { acq: "2018-03-01", completion: "2024-06-01", transfer: "2025-03-04" });
+  it("[R20-11] 이월과세 시나리오 A(증여자 취득일)가 있으면 재개발 날짜를 만들지 않는다(P-03-V2 현행 유지)", () => {
+    expect(redevSurchargeDates({ ...base, carryoverHoldingStartDate: D("2015-01-01") })).toBeUndefined();
+    expect(redevSurchargeDates(base)).toMatchObject({ holdingStart: { kind: "redev_successor_completion" }, crisis: { kind: "redev_successor_completion" } });
+  });
+  it("[R20-11b] 토지 출자 + 이월과세도 undefined · 주택 출자·준공일 없음·일반 자산도 undefined", () => {
+    const land = mk("land", { acq: "2013-03-01", completion: "2024-06-01", transfer: "2025-03-04" });
+    expect(redevSurchargeDates({ ...land, carryoverHoldingStartDate: D("2015-01-01") })).toBeUndefined();
+    expect(redevSurchargeDates(mk("house", { acq: "2010-03-01", completion: "2024-06-01", transfer: "2025-03-04" }))).toBeUndefined();
+    expect(redevSurchargeDates(mk("land", { acq: "2013-03-01", transfer: "2025-03-04" }))).toBeUndefined();
+    expect(redevSurchargeDates({ ...land, propertyType: "housing" })).toBeUndefined();
+  });
+  it("[필수 술어] 1세대·양도일과 무관하게 토지 출자 완공APT 승계 아님 청산금 단독신고 아님이면 필수", () => {
+    const f = { subject: "apt", originalAssetType: "land" } as const;
+    expect(redevCompletionDateRequiredForHolding(f)).toBe(true);
+    expect(redevCompletionDateRequiredForHolding({ ...f, isSuccessorMember: true })).toBe(false);
+    expect(redevCompletionDateRequiredForHolding({ ...f, originalAssetType: "housing" })).toBe(false);
+    expect(redevCompletionDateRequiredForHolding({ ...f, receiveOnlyMode: true })).toBe(false);
+    expect(redevCompletionDateRequiredForHolding({ ...f, subject: "right" })).toBe(false);
+  });
+});
+
+// ── ⑫ 필수 술어 무조건화 + 컴패니언 ──────────────────────────────────────────
+import { propertySchema } from "@/lib/api/transfer-tax-schema";
+
+describe("MS-20 ⑫ 준공일 필수 — 1세대·양도일과 무관(R20-6·6b·8·C1·C2)", () => {
+  const redevBody = (over: Record<string, unknown> = {}, redev: Record<string, unknown> = {}) => ({
+    propertyType: "redevelopment_apt",
+    transferPrice: 1_500_000_000,
+    transferDate: "2025-03-04",
+    acquisitionPrice: 400_000_000,
+    acquisitionDate: "2013-03-01",
+    expenses: 0,
+    useEstimatedAcquisition: false,
+    householdHousingCount: 1,
+    residencePeriodMonths: 0,
+    isRegulatedArea: false,
+    wasRegulatedAtAcquisition: false,
+    isUnregistered: false,
+    isNonBusinessLand: false,
+    isOneHousehold: false,
+    redevelopment: {
+      subject: "apt", approvalLawBasis: "urban_renovation_art_74", approvalDate: "2017-06-01", rightsValue: 900_000_000,
+      settlementDirection: "pay", settlementAmount: 100_000_000, preApprovalExpenses: 0, postApprovalExpenses: 0, originalAssetType: "land", ...redev,
+    },
+    ...over,
+  });
+  const pathsOf = (body: unknown) => {
+    const r = propertySchema.safeParse(body);
+    return r.success ? [] : r.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
+  };
+  const hit = (issues: { path: string; message: string }[], path: string) => issues.find((i) => i.path === path);
+
+  it("[R20-6] 토지 출자 · 1세대 아님 · 준공일 비움 → ⑫ 400 — 「1세대1주택 비과세」·「취득 당시」 없음(수정 전 통과)", () => {
+    const i = hit(pathsOf(redevBody()), "redevelopment.completionDate");
+    expect(i, "준공일 필수 이슈").toBeDefined();
+    expect(i!.message).toContain("다주택 중과 한시 유예·위기 취득 특례 판정의 기준일");
+    expect(i!.message).not.toContain("1세대1주택 비과세");
+    expect(i!.message).not.toContain("취득 당시");
+  });
+  it("[R20-6b] 토지 출자 · 1세대 · 준공일 비움 → 메시지에 비과세 보유기간·「취득 당시」 있음", () => {
+    const i = hit(pathsOf(redevBody({ isOneHousehold: true })), "redevelopment.completionDate");
+    expect(i!.message).toContain("1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·위기 취득 특례 판정의 기준일");
+  });
+  it("[R20-8] 토지 출자 · 1세대 아님 · 준공일 비움 · 양도 2027-01-02(창 밖) → 여전히 ⑫ 400(창 조건 폐기)", () => {
+    expect(hit(pathsOf(redevBody({ transferDate: "2027-01-02" })), "redevelopment.completionDate")).toBeDefined();
+  });
+  it("대조 — 준공일을 넣으면 통과 · 주택 출자는 필수 아님 · 청산금 단독신고는 필수 아님", () => {
+    expect(hit(pathsOf(redevBody({}, { completionDate: "2024-06-01" })), "redevelopment.completionDate")).toBeUndefined();
+    expect(hit(pathsOf(redevBody({}, { originalAssetType: "housing" })), "redevelopment.completionDate")).toBeUndefined();
+    expect(hit(pathsOf(redevBody({}, { receiveOnlyMode: true })), "redevelopment.completionDate")).toBeUndefined();
+  });
+  const companion = (redev: Record<string, unknown>) => ({
+    assetId: "c1", assetLabel: "컴패니언", assetKind: "redevelopment_apt", acquisitionDate: "2013-03-01", acquisitionCause: "purchase",
+    fixedSalePrice: 800_000_000, fixedAcquisitionPrice: 400_000_000, useEstimatedAcquisition: false,
+    redevelopment: { subject: "apt", approvalLawBasis: "urban_renovation_art_74", approvalDate: "2017-06-01", rightsValue: 900_000_000, settlementDirection: "pay", settlementAmount: 0, preApprovalExpenses: 0, postApprovalExpenses: 0, originalAssetType: "land", ...redev },
+  });
+  it("[R20-C1] 함께 양도 컴패니언 토지 출자 · 준공일 없음 → ⑫ 400 companionAssets.0.redevelopment.completionDate", () => {
+    const issues = pathsOf(redevBody({ householdHousingCount: 2, companionAssets: [companion({})] }, { completionDate: "2024-06-01" }));
+    expect(hit(issues, "companionAssets.0.redevelopment.completionDate")?.message).toContain("준공일(사용승인서 교부일)이 필요합니다");
+    expect(hit(issues, "redevelopment.completionDate")).toBeUndefined(); // 주 자산은 입력돼 통과
+  });
+  it("[R20-C2] 함께 양도 컴패니언 승계조합원 · 준공일 없음 → ⑫ 400(같은 경로 — 승계도 주 자산 전용이던 공백)", () => {
+    const issues = pathsOf(redevBody({ householdHousingCount: 2, companionAssets: [companion({ isSuccessorMember: true, originalAssetType: "housing" })] }, { completionDate: "2024-06-01" }));
+    expect(hit(issues, "companionAssets.0.redevelopment.completionDate")?.message).toContain("승계조합원은 준공일");
+  });
+  it("대조 — 컴패니언에 준공일이 있으면 막지 않는다", () => {
+    const issues = pathsOf(redevBody({ householdHousingCount: 2, companionAssets: [companion({ completionDate: "2024-06-01" })] }, { completionDate: "2024-06-01" }));
+    expect(hit(issues, "companionAssets.0.redevelopment.completionDate")).toBeUndefined();
+  });
+});

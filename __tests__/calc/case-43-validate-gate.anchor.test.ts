@@ -32,6 +32,8 @@ function landEstimatedReceive(over: Partial<AssetForm> = {}): AssetForm {
     redevRightsValue: "500,000,000",
     redevSettlementAmount: "114,000,000",
     redevSettlementSaleDate: "2023-03-02",
+    // MHS2612-MS-20 — 토지 출자 완공APT는 준공일이 필수(1세대 여부 무관). 이 셀이 보는 게이트·§166③ 입력 사유가 먼저 막히도록 준공일을 둔다.
+    redevCompletionDate: "2022-06-01",
     // §166③ 분자·분모 — 3중 패턴(단가×면적 우선)
     redevLandArea: "100",
     redevLandPricePerSqmAtAcq: "600,000",

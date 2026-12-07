@@ -254,3 +254,59 @@ describe("MS-24 양도 행 상속개시일 (P-03-b · MHS2612-MS-24)", () => {
     expect(gracePeriodInScope({ ...f, householdHousingCount: "3" })).toBe(true);
   });
 });
+
+// P-03-c — O-37 위기 취득 특례 판정일 (MHS2612-MS-20). 주택을 출자한 원조합원은 종전주택 취득일로 판정한다(O-50 기본안).
+describe("O-37 주택 출자 원조합원 위기 취득 판정일 (P-03-c · MHS2612-MS-20)", () => {
+  const B: Row = { id: "B", regionCode: GANGNAM, officialPrice: "900000000", acquisitionDate: "2005-01-01", acquisitionOrigin: "general" };
+  const block = { acquisitionDate: "2024-01-15", sellingHouseRebuildKind: "original_member_house", sellingHouseExistingAcquisitionDate: "2010-05-01" };
+  const W3 = "위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다";
+  const w3Of = (warnings: string[]) => warnings.filter((w) => w.includes(W3));
+
+  it("[M37-1] 양도 2026-12-01 · 블록 모델 headline — 위기 취득 세율 배제 · crisisAcquisition echo · 설명문 ⑤ 원조합원 문장 · W3 1줄", async () => {
+    const f = form([B, C], { transferDate: "2026-12-01" }, block);
+    expect(errorsOf(f)).toEqual([]);
+    const r = (await judge(f)).headline!.result;
+    expect(r.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(r.surchargeApplicable).toBe(false);
+    expect(r.crisisAcquisition).toMatchObject({ kind: "original_member_house", date: "2010-05-01", rowAcquisitionDate: "2024-01-15", excluded: true });
+    expect(w3Of(r.warnings)).toHaveLength(1);
+    const d = await judge(f);
+    expect(JSON.stringify(d.headline!.narrative)).toContain("헐기 전 종전주택 취득일(2010-05-01)로 보았습니다");
+  });
+
+  it("[M37-2] 양도 2026-12-01 · 명부 행 B 원조합원(행 2024-01-15 + 기존 2010-05-01) → 표 ⑤ B 위기 취득 · W3 1줄", async () => {
+    const r = rowOf(await judge(form([memberRow(), C], { transferDate: "2026-12-01" })), "B").result;
+    expect(r.surchargeApplicable).toBe(false);
+    expect(r.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(w3Of(r.warnings)).toHaveLength(1);
+  });
+
+  it("[M37-3] 같은 사실의 자가 재건축 행 — 위기 취득 불변(괄호·연장 대상 아님) · W3 0줄", async () => {
+    const r = rowOf(await judge(form([memberRow({ acquisitionOrigin: "self_rebuild" }), C], { transferDate: "2026-12-01" })), "B").result;
+    expect(r.surchargeApplicable).toBe(true);
+    expect(r.rateSurchargeStatutoryExcluded).toBeFalsy();
+    expect(r.crisisAcquisition).toBeUndefined();
+    expect(w3Of(r.warnings)).toEqual([]);
+  });
+
+  it("[M37-4] 모델 1(취득일 = 기존주택 취득일) — 위기 취득 불변 · W3 0줄 · echo 없음 · 설명문 ⑤ 원조합원 문장 없음", async () => {
+    const d = await judge(form([B, C], { transferDate: "2026-12-01" }, { acquisitionDate: "2010-05-01" }));
+    const r = d.headline!.result;
+    expect(r.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(r.crisisAcquisition).toBeUndefined();
+    expect(w3Of(r.warnings)).toEqual([]);
+    expect(JSON.stringify(d.headline!.narrative)).not.toContain("헐기 전 종전주택 취득일");
+  });
+
+  it("[M37-5] 양도 2025-03-04 · 블록 모델 — 한시 유예 · 위기 취득 표지 true · W3 0줄(반사실도 유예라 가산 여부 같음)", async () => {
+    const r = (await judge(form([B, C], {}, block))).headline!.result;
+    expect(r.isSurchargeSuspended).toBe(true);
+    expect(r.rateSurchargeStatutoryExcluded).toBe(true);
+    expect(w3Of(r.warnings)).toEqual([]);
+  });
+
+  it("[M16-6 W3 0줄] 한시 유예 양도 2025-03-04 · 블록 모델 headline에는 위기 취득 확인 필요가 없다", async () => {
+    const r = (await judge(form([B, C], {}, block))).headline!.result;
+    expect(r.warnings.filter((w) => w.includes("위기 취득 특례"))).toEqual([]);
+  });
+});

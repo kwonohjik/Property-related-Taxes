@@ -75,6 +75,8 @@ describe("NH-16 — 재개발 승계조합원 × STEP 0.45 중과 배제", () =>
     wasRegulatedAtAcquisition: false,
     sellingHouseId: "s",
     houses: [h("s", "2005-04-09"), h("h2", "2015-01-01"), h("h3", "2015-01-01")],
+    // MHS2612-MS-20 (O-37) — 승계조합원 위기 취득 판정일은 준공일이다. 준공 2012-06-01은 위기 취득 창(2009.3.16.~2012.12.31.) 안이라 세율 가산이 꺼져 이 셀의 의도(STEP 0.45 중과 배제만 본다)를 가린다 — 창 밖 준공일로 둔다.
+    redevelopment: { ...redevApt(successor).redevelopment!, completionDate: new Date("2014-06-01") },
     reductions: (withRed ? [R993] : []) as unknown as TransferTaxInput["reductions"],
   }) as TransferTaxInput;
   const reasons = (r: ReturnType<typeof calculateTransferTax>) =>

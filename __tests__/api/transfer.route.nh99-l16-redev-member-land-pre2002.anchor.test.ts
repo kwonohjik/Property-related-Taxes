@@ -173,14 +173,14 @@ describe("L14-2 — §99의3 승계조합원 × 승계일 (인가 2000-09-01 · 
 });
 
 /* ── STEP 0.45 · 판정 메뉴 (프로덕션 폴백 세율 · 양도 2021-09-01) ───────────── */
-describe("STEP 0.45 · 판정 메뉴 — 승계조합원 완공 APT(준공 2012-06-01 · 잔여주택 계약 「예」) · 주택 1채 더 · 조정대상지역", () => {
+describe("STEP 0.45 · 판정 메뉴 — 승계조합원 완공 APT(준공 2014-06-01 — 위기 취득 창 밖 · 잔여주택 계약 「예」) · 주택 1채 더 · 조정대상지역", () => {
   const TD = "2021-09-01";
   const fallback = () => vi.mocked(preloadTaxRates).mockImplementation(async () => loadFallbackTransferRates(new Date(TD)) as Awaited<ReturnType<typeof preloadTaxRates>>);
   const f2 = (acq: string, red: boolean): TransferFormData => {
     const base = createDefaultTransferFormData() as unknown as Record<string, unknown>;
     const a = apt({
       ...SUCC, ...PURCHASE, acquisitionDate: acq, addressJibun: "서울특별시 강남구 역삼동 1-1", regionCode: "1168010100",
-      actualSalePrice: "800,000,000", redevCompletionDate: "2012-06-01", standardPriceAtTransfer: "400,000,000", reductions: red ? [r993({ remainderContract993: "yes" })] : [],
+      actualSalePrice: "800,000,000", redevCompletionDate: "2014-06-01", standardPriceAtTransfer: "400,000,000", reductions: red ? [r993({ remainderContract993: "yes" })] : [],
     });
     const houses = [{
       ...createHouseEntry("h2"), region: "capital", regionCode: "1168010100", acquisitionDate: "2010-01-01", officialPrice: "500,000,000",

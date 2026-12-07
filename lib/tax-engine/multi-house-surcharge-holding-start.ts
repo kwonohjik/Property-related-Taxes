@@ -12,6 +12,7 @@ import { SURCHARGE_HOLDING_START } from "./legal-codes";
 import { SURCHARGE_SUSPENSION_TRANSFER_DATE_WINDOW } from "./legal-codes";
 import { SURCHARGE_TRANSITION } from "./legal-codes";
 import { LONG_HOLDING_TEMPORARY_EXCLUSION } from "./legal-codes";
+import { isCrisisAcqExempt } from "./legal-codes";
 import { subDays, subYears } from "./utc-date";
 import type { HouseInfo, MultiHouseSurchargeInput, MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
 
@@ -38,6 +39,29 @@ export function resolveSurchargeHoldingStart(h: HouseInfo): { date: Date; kind: 
   if (h.isInherited && h.inheritedDate && h.inheritedDate.getTime() > h.acquisitionDate.getTime()) {
     return { date: h.inheritedDate, kind: "inheritance" };
   }
+  return { date: h.acquisitionDate, kind: "acquisition" };
+}
+
+export type SurchargeCrisisKind = "redev_successor_completion" | "redev_land_completion" | "original_member_house" | "share" | "acquisition";
+
+/**
+ * MHS2612-MS-20 (O-37) — 위기 취득 특례(「소득세법」 부칙(2008.12.26.) 제14조① 「2009년 3월 16일부터 2012년 12월 31일까지 취득한 자산」) 판정일.
+ * 12의2·구 12호 기산(`resolveSurchargeHoldingStart`)과 다른 날일 수 있어 따로 둔다(#12 선언 토지 출자는 기산 = 세대원 건물 취득일 · 판정일 = 준공일, O-48).
+ *
+ * 우선순위(처음 맞는 것):
+ *  1. `crisisAcquisitionDate` — 재개발 승계·토지 출자 신축주택의 준공일(영 §162①4호). kind는 함께 실린 `holdingPeriodStartKind`로 가른다(승계 → 승계, 그 밖 → 토지 출자)
+ *  2. `originalMemberHouseAcquisitionDate`(≤ 행 취득일) — 주택을 출자한 원조합원의 종전주택 취득일(O-50 기본안 — 재건축주택은 기존주택의 연장)
+ *  3. `shareAcquisitionDate`  4. 행 취득일
+ * 상속·이월과세 행은 바꾸지 않는다 — 이월과세는 STEP 0.5가 `crisisAcquisitionDate`를 싣지 않아 지금처럼 바뀐 본문 취득일이다(O-37 범위 밖).
+ */
+export function resolveSurchargeCrisisAcquisition(h: HouseInfo): { date: Date; kind: SurchargeCrisisKind } {
+  if (h.crisisAcquisitionDate) {
+    return { date: h.crisisAcquisitionDate, kind: h.holdingPeriodStartKind === "redev_successor_completion" ? "redev_successor_completion" : "redev_land_completion" };
+  }
+  if (h.originalMemberHouseAcquisitionDate && h.originalMemberHouseAcquisitionDate.getTime() <= h.acquisitionDate.getTime()) {
+    return { date: h.originalMemberHouseAcquisitionDate, kind: "original_member_house" };
+  }
+  if (h.shareAcquisitionDate) return { date: h.shareAcquisitionDate, kind: "share" };
   return { date: h.acquisitionDate, kind: "acquisition" };
 }
 
@@ -110,6 +134,98 @@ export function holdingStartNotices(
   if (selling.originalMemberNonHouse === true && holdingStartProvision(input.transferDate)) {
     const earliest = subDays(subYears(input.transferDate, 10), 1);
     if (stageSignature(result) !== stageSignature(recompute(withStart(earliest)))) notices.push(HOLDING_START_NON_HOUSE_NOTICE);
+  }
+  return notices;
+}
+
+
+const ymdOf = (d: Date): string => d.toISOString().slice(0, 10);
+
+/**
+ * MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo. 재개발 kind는 창 안팎과 무관하게 늘, `original_member_house`는 판정일 ≠ 행 취득일일 때만 싣는다.
+ * 래퍼가 모든 반환에 붙인다(세액 불변). 창·배제 판정은 엔진이 미리 내 화면이 날짜를 비교하지 않는다.
+ */
+export function crisisAcquisitionEcho(input: MultiHouseSurchargeInput, result: MultiHouseSurchargeResult): MultiHouseSurchargeResult["crisisAcquisition"] | undefined {
+  const selling = sellingRowOf(input);
+  if (!selling) return undefined;
+  const { date, kind } = resolveSurchargeCrisisAcquisition(selling);
+  const redev = kind === "redev_successor_completion" || kind === "redev_land_completion";
+  if (!redev && !(kind === "original_member_house" && date.getTime() !== selling.acquisitionDate.getTime())) return undefined;
+  return {
+    kind,
+    date: ymdOf(date),
+    rowAcquisitionDate: ymdOf(selling.acquisitionDate),
+    rowAcquisitionInWindow: isCrisisAcqExempt(selling.acquisitionDate),
+    excluded: result.rateSurchargeStatutoryExcluded === true,
+  };
+}
+
+/** W1 — #12 선언 토지 출자는 세대원 건물 취득일부터 셌다(세대 단위 괄호 적용 — O-39). 정면 해석이 없어 준공일 기산과 결론이 갈리면 알린다. */
+export const HOLDING_START_HOUSEHOLD_BUILDING_NOTICE =
+  "세대원이 출자한 건물의 취득일부터 세었습니다(세대 단위로 괄호를 적용). 이 해석은 정면 해석이 없어, 준공일부터 세면 다주택 중과 결론이 달라집니다 — 확인이 필요합니다.";
+
+/** W2 — 토지만 출자해 준공일부터 센 갈래. 상가 등 건물을 함께 출자했으면 그 건물 취득일부터 셀 수 있다(P-03-V4). #12 행에는 돌리지 않는다. */
+export const HOLDING_START_LAND_ONLY_NOTICE =
+  "토지만 출자해 준공일부터 셌습니다. 상가 등 건물을 함께 출자했다면 그 건물 취득일부터 셀 수 있어 다주택 중과 결론이 달라질 수 있습니다 — 확인이 필요합니다.";
+
+/** W3 — 주택을 출자한 원조합원 신축주택의 위기 취득 판정일은 종전주택 취득일로 했다(재건축주택은 기존주택의 연장). 직접 해석이 없어 준공일로 보면 결론이 달라진다(O-50). */
+export const CRISIS_HOUSE_CONTRIBUTED_NOTICE =
+  "주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다(재건축주택은 기존주택의 연장). 이 특례에 대한 직접 해석은 없어 준공일로 보면 결론이 달라집니다 — 확인이 필요합니다.";
+
+/** W3′ — 주택 출자 원조합원의 준공일이 비어 W3 반사실을 만들 수 없을 때(준공일은 이 갈래에서 필수 칸이 아니다). */
+export const CRISIS_HOUSE_CONTRIBUTED_NO_COMPLETION_NOTICE =
+  "주택을 출자한 원조합원 신축주택이라 위기 취득 특례(2009.3.16.~2012.12.31. 취득)를 종전주택 취득일로 판정했습니다. 준공일(사용승인일)이 입력되지 않아 준공일로 보면 결론이 달라지는지 확인하지 못했습니다 — 확인이 필요합니다.";
+
+/** 계산기 재개발 결과에는 중과 카드가 없어 호출부 `warnings`로 옮기는 문장들(`transfer-tax-precalc.ts`) — 같은 상수를 쓴다. */
+export const REDEV_SURCHARGE_NOTICES: readonly string[] = [
+  HOLDING_START_HOUSEHOLD_BUILDING_NOTICE,
+  HOLDING_START_LAND_ONLY_NOTICE,
+  CRISIS_HOUSE_CONTRIBUTED_NOTICE,
+];
+
+/** 위기 취득 세율 가산 여부 — W3 반사실은 이것만 본다(한시 유예로 이미 가산이 없는 양도에서 세액에 닿지 않는 경고가 뜨지 않게). */
+const rateApplicable = (r: MultiHouseSurchargeResult): boolean => r.surchargeApplicable;
+
+/**
+ * MHS2612-MS-20 — 재개발 W1·W2·W3(명부·메뉴 행 + 계산기 양도 행). 반사실은 같은 엔진을 날짜만 바꿔 다시 돌린다.
+ *  - W1(kind `redev_land_household_building`): 기산일을 준공일(`crisisAcquisitionDate`)로 바꾼 반사실과 결론 단계가 갈릴 때.
+ *  - W2(kind `redev_land_completion`, 12의2·구 12호 창 안): 기산일을 「보유 요건을 확실히 채우는 날」(양도일 − 10년 − 1일)로 바꾼 반사실과 갈릴 때.
+ *  - W3(`originalMemberHouseAcquisitionDate` ≠ 행 취득일 · 중과 대상): 위기 취득 판정일만 행 취득일(블록·명부 모델의 완공일)로 바꾼 반사실과 `surchargeApplicable`이 갈릴 때.
+ *    기산 leaf는 `crisisAcquisitionDate`를 읽지 않으므로 반사실에서 12의2 기산은 기존주택 취득일 그대로다(위기 취득과 무관한 차이로 거짓 경고가 뜨지 않는다).
+ */
+export function redevHoldingNotices(
+  input: MultiHouseSurchargeInput,
+  result: MultiHouseSurchargeResult,
+  recompute: (alt: MultiHouseSurchargeInput) => MultiHouseSurchargeResult,
+): string[] {
+  const selling = sellingRowOf(input);
+  if (!selling) return [];
+  const withRow = (patch: Partial<HouseInfo>): MultiHouseSurchargeInput => ({
+    ...input,
+    houses: input.houses.map((h) => (h.id === selling.id ? { ...h, ...patch } : h)),
+  });
+  const notices: string[] = [];
+  const kind = selling.holdingPeriodStartKind;
+  if (kind === "redev_land_household_building" && selling.crisisAcquisitionDate) {
+    if (stageSignature(result) !== stageSignature(recompute(withRow({ holdingPeriodStartDate: selling.crisisAcquisitionDate })))) {
+      notices.push(HOLDING_START_HOUSEHOLD_BUILDING_NOTICE);
+    }
+  }
+  if (kind === "redev_land_completion" && holdingStartProvision(input.transferDate)) {
+    const earliest = subDays(subYears(input.transferDate, 10), 1);
+    if (stageSignature(result) !== stageSignature(recompute(withRow({ holdingPeriodStartDate: earliest })))) {
+      notices.push(HOLDING_START_LAND_ONLY_NOTICE);
+    }
+  }
+  const memberDate = selling.originalMemberHouseAcquisitionDate;
+  if (
+    memberDate &&
+    !selling.crisisAcquisitionDate &&
+    memberDate.getTime() < selling.acquisitionDate.getTime() &&
+    result.surchargeType !== "none" &&
+    rateApplicable(result) !== rateApplicable(recompute(withRow({ crisisAcquisitionDate: selling.acquisitionDate })))
+  ) {
+    notices.push(CRISIS_HOUSE_CONTRIBUTED_NOTICE);
   }
   return notices;
 }

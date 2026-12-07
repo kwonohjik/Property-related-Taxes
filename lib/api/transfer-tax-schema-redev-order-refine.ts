@@ -12,6 +12,7 @@
 import { z } from "zod";
 import { redevOriginalMemberAcquiredAfterApproval } from "@/lib/calc/redev-original-member-order";
 import { REDEVELOPMENT } from "@/lib/tax-engine/legal-codes/transfer-house";
+import { redevCompletionDateRequiredForHolding } from "@/lib/tax-engine/one-house/redev-apt-judgment-input";
 
 /**
  * 이월과세 자산의 취득일은 증여 등기접수일이다 — ⑧(`primaryAcquisitionDateOf`)·④(`carryoverAcquisitionDateFallback`)와 같은 값.
@@ -48,5 +49,45 @@ export function refineRedevOriginalMemberOrder(
     code: z.ZodIssueCode.custom,
     path: [...basePath, "redevelopment", "approvalDate"],
     message: `관리처분계획 인가일은 종전 부동산 취득일 이후일 수 없습니다 — 인가 뒤에 취득했으면 승계조합원(redevelopment.isSuccessorMember)으로 보내세요 (${REDEVELOPMENT.RIGHT_DEFINITION} · 사전-2019-법령해석재산-0649)`,
+  });
+}
+
+/**
+ * MHS2612-MS-20 (O-37·O-38) — 토지 출자 완공APT 준공일 필수 메시지. 1세대 여부는 필수 술어가 아니라 메시지 갈래에만 쓴다
+ * (⑧ `validateRedevelopmentAsset`와 같은 문장 — 1세대 아니면 「1세대1주택 비과세」를 말하지 않는다).
+ */
+export function redevCompletionRequiredMessage(isOneHousehold: boolean): string {
+  const scope = isOneHousehold
+    ? "1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·위기 취득 특례 판정의 기준일입니다"
+    : "다주택 중과 한시 유예·위기 취득 특례 판정의 기준일입니다";
+  return `토지만 출자한 완공APT는 준공일(사용승인서 교부일)이 필요합니다 — ${scope}(시행령 §162①4호).`;
+}
+
+/**
+ * MHS2612-MS-20 (검토 반영 O3X-S06) — 함께 양도 컴패니언 ⑫ 준공일 필수. 주 자산 refine(`refinePrimaryAcquisitionInputs`)은 컴패니언에 닿지 않아
+ * 직접 API로 보낸 준공일 없는 토지 출자·승계 컴패니언이 통과하고 엔진은 토지 취득일·승계일로 세는 침묵 fallback을 했다(⑧은 자산마다 돈다).
+ * 술어는 주 자산과 같은 `redevCompletionDateRequiredForHolding`(토지 출자)·승계 조합원 분기다. 1세대는 최상위 값을 받는다.
+ */
+export function refineCompanionRedevCompletion(
+  c: {
+    redevelopment?: { subject?: string; isSuccessorMember?: boolean; originalAssetType?: string; receiveOnlyMode?: boolean; completionDate?: string } | null;
+  },
+  ctx: z.RefinementCtx,
+  basePath: (string | number)[],
+  isOneHousehold: boolean,
+): void {
+  const rd = c.redevelopment;
+  if (!rd || rd.completionDate) return;
+  const landNeeds = redevCompletionDateRequiredForHolding({
+    subject: rd.subject,
+    isSuccessorMember: rd.isSuccessorMember,
+    originalAssetType: rd.originalAssetType,
+    receiveOnlyMode: rd.receiveOnlyMode,
+  });
+  if (!landNeeds && rd.isSuccessorMember !== true) return;
+  ctx.addIssue({
+    code: z.ZodIssueCode.custom,
+    path: [...basePath, "redevelopment", "completionDate"],
+    message: landNeeds ? redevCompletionRequiredMessage(isOneHousehold) : "승계조합원은 준공일(사용검사필증 교부일)이 필요합니다 (소득세법 시행령 §162①4호)",
   });
 }

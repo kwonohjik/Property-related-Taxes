@@ -36,11 +36,11 @@ describe("SurchargeHoldingStartLine", () => {
     expect(screen.getByTestId("surcharge-holding-start-text")).toBeTruthy();
     expect(screen.queryAllByTestId("surcharge-holding-start-notice")).toHaveLength(0);
   });
-  it("H-4 echo가 없거나 재개발 kind(P-03-c 몫)면 그리지 않는다", () => {
+  it("H-4 echo가 없으면 그리지 않는다(재개발 kind는 P-03-c(MHS2612-MS-20)부터 그린다 — 종전 「그리지 않는다」 단언을 의도적으로 반전, 그 문구는 redev-surcharge-holding-start-ms20.ui.test.tsx)", () => {
     const { container, rerender } = render(<SurchargeHoldingStartLine evaluation={ev(undefined)} />);
     expect(container.innerHTML).toBe("");
     rerender(<SurchargeHoldingStartLine evaluation={ev(hs({ kind: "redev_land_completion" }))} />);
-    expect(container.innerHTML).toBe("");
+    expect(screen.getByTestId("surcharge-holding-start-text").textContent).toContain("(준공일)");
     rerender(<SurchargeHoldingStartLine evaluation={undefined} />);
     expect(container.innerHTML).toBe("");
     expect(holdingStartLineApplies(ev(hs()))).toBe(true);

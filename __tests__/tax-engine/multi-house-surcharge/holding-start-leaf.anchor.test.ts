@@ -2,13 +2,14 @@
  * anchor — 12의2·구 12호 「법 §95④ 보유기간」 기산 leaf (P-03-a · MHS2612-MS-16 · MHS2612-MS-24).
  *
  * L1~L13: `resolveSurchargeHoldingStart` 우선순위 격자(HouseInfo 직접) + 래퍼(`determineMultiHouseSurcharge`) echo·확인 필요 notice.
- * (L14~L19 위기 취득 판정일 leaf는 P-03-c 몫)
+ * L14~L19: 위기 취득 판정일 leaf `resolveSurchargeCrisisAcquisition`(P-03-c · MHS2612-MS-20 · O-37).
  */
 import { describe, it, expect } from "vitest";
 import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
 import {
   HOLDING_START_INHERITANCE_NOTICE,
   HOLDING_START_NON_HOUSE_NOTICE,
+  resolveSurchargeCrisisAcquisition,
   resolveSurchargeHoldingStart,
 } from "@/lib/tax-engine/multi-house-surcharge-holding-start";
 import { defaultRules, makeHouse, makeInput, mockRegulatedHistory, suspensionActive } from "../_helpers/multi-house-mock";
@@ -137,5 +138,47 @@ describe("래퍼 — echo · 확인 필요 notice (MHS2612-MS-16 · MS-24)", () 
     const r = run([sel({}), ...others], "2025-03-04");
     expect(r.warnings).not.toContain(HOLDING_START_NON_HOUSE_NOTICE);
     expect(r.warnings).not.toContain(HOLDING_START_INHERITANCE_NOTICE);
+  });
+});
+
+// P-03-c — 위기 취득 판정일 leaf (MHS2612-MS-20 · O-37)
+const crisis = (over: Parameters<typeof makeHouse>[1]) => {
+  const r = resolveSurchargeCrisisAcquisition(makeHouse("s", { acquisitionDate: d("2024-01-15"), ...over }));
+  return { kind: r.kind, date: ymd(r.date) };
+};
+describe("resolveSurchargeCrisisAcquisition — 위기 취득 판정일 우선순위 (O-37)", () => {
+  it("[L14] crisisAcquisitionDate 2024-06-01 + kind 승계 · 행 취득일 2011-03-01 → redev_successor_completion · 준공일(우선순위 1)", () => {
+    expect(crisis({ acquisitionDate: d("2011-03-01"), crisisAcquisitionDate: d("2024-06-01"), holdingPeriodStartKind: "redev_successor_completion" })).toEqual({
+      kind: "redev_successor_completion",
+      date: "2024-06-01",
+    });
+  });
+  it("[L15] #12(redev_land_household_building) · 준공일 판정 → kind는 토지 출자(O-48 기본안 — #12여도 위기 취득 판정일은 준공일)", () => {
+    expect(crisis({ crisisAcquisitionDate: d("2024-06-01"), holdingPeriodStartKind: "redev_land_household_building" })).toEqual({
+      kind: "redev_land_completion",
+      date: "2024-06-01",
+    });
+  });
+  it("[L16] 원조합원 2010-05-01 · 행 취득일 2024-01-15 · crisisAcquisitionDate 없음 → original_member_house · 2010-05-01(우선순위 2)", () => {
+    expect(crisis({ originalMemberHouseAcquisitionDate: d("2010-05-01") })).toEqual({ kind: "original_member_house", date: "2010-05-01" });
+  });
+  it("[L17] 원조합원 날짜 2025-01-01 > 행 취득일(직접 호출) → acquisition(버림 — L5와 같은 규칙)", () => {
+    expect(crisis({ originalMemberHouseAcquisitionDate: d("2025-01-01") })).toEqual({ kind: "acquisition", date: "2024-01-15" });
+  });
+  it("[L18] 원조합원 2010-05-01 + 지분 2015-01-01 → original_member_house(원조합원 > 지분 — 기산 leaf 우선순위 2·3과 같은 순서)", () => {
+    expect(crisis({ originalMemberHouseAcquisitionDate: d("2010-05-01"), shareAcquisitionDate: d("2015-01-01") })).toEqual({
+      kind: "original_member_house",
+      date: "2010-05-01",
+    });
+  });
+  it("[L19] crisisAcquisitionDate 2024-06-01 + 원조합원 2010-05-01(메뉴 W3 반사실 사본) → 2024-06-01 · 기산 leaf는 crisisAcquisitionDate를 읽지 않는다", () => {
+    const h = { crisisAcquisitionDate: d("2024-06-01"), originalMemberHouseAcquisitionDate: d("2010-05-01") };
+    expect(crisis(h).date).toBe("2024-06-01");
+    expect(leaf(h)).toEqual({ kind: "original_member_house", date: "2010-05-01" });
+  });
+  it("지분만 → share · 아무것도 없으면 acquisition · 상속은 바꾸지 않는다(O-37 범위 밖)", () => {
+    expect(crisis({ shareAcquisitionDate: d("2020-02-02") })).toEqual({ kind: "share", date: "2020-02-02" });
+    expect(crisis({})).toEqual({ kind: "acquisition", date: "2024-01-15" });
+    expect(crisis({ acquisitionDate: d("2000-01-01"), isInherited: true, inheritedDate: d("2024-01-15") }).kind).toBe("acquisition");
   });
 });

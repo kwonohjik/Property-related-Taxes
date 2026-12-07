@@ -51,6 +51,7 @@ import { meetsSurchargeSuspensionHolding } from "./tax-utils";
 import type { MultiHouseSurchargeResult } from "./types/multi-house-surcharge.types";
 import { MULTI_HOUSE } from "./legal-codes";
 import { isCrisisAcqExempt } from "./legal-codes";
+import { redevSurchargeDates } from "./one-house/redev-apt-judgment-input";
 import { appurtenantCardHouseSurcharge } from "./appurtenant-card-surcharge";
 import { landOnlyBuildingOwnerOtherHousehold } from "./land-only-owner-household";
 import type { TransferTaxInput } from "./types/transfer.types";
@@ -142,6 +143,13 @@ export interface SurchargeApplicationInput {
    * 정밀 경로는 양도 주택 행에 `isTaxSpecialExemption`을 주입해 같은 결론을 낸다(`transfer-tax-judgment-steps.ts`).
    */
   surchargeExcludedByReduction?: boolean;
+  /**
+   * MHS2612-MS-20 — **fallback 전용**. 재개발 완공APT(승계조합원·토지 출자 원조합원)의 12의2·구 12호 보유 기산(Q-2 · O-39)과 위기 취득 판정일(O-37)이
+   * `redevSurchargeDates`로 갈려 한 칸으로 못 넘긴다 — 전체 입력을 넘기는 호출부는 자동으로 닿고, 리터럴 호출부는 두 칸을 함께 싣는다(빠지면 본문 취득일로 센다).
+   */
+  redevelopment?: TransferTaxInput["redevelopment"];
+  /** MHS2612-MS-20 — **fallback 전용**. 이월과세 시나리오 A의 증여자 취득일 — 있으면 재개발 날짜보다 이월과세가 먼저다(`redevSurchargeDates`). */
+  carryoverHoldingStartDate?: Date;
 }
 
 export interface SurchargeApplication {
@@ -247,6 +255,12 @@ export function resolveSurchargeApplication(
   // fallback도 정밀 경로가 반영하는 양도 주택 자신의 사실 둘은 본다(리뷰 US-38 · US-08) — 다른 주택의 각 호 해당 여부(모름 = 불리)와 달리
   //   양도 자산의 입력(감면 판정·취득일)만으로 정해진다(사용자 결정 2026-10-04의 「모르는 사실」 대상이 아니다).
   // fallback 주택 수 = 세대 주택 수 + 함께 보낸 산입 권리 수(법 §104⑦2호·4호 「주택과 조합원입주권 또는 분양권」 — `noRosterCountedRightCount`).
+  // MHS2612-MS-20 — 재개발 완공APT면 준공일(#12는 건물 취득일) 기산 · 위기 취득 판정일 준공일(명부 있는 정밀 경로 STEP 0.5와 같은 leaf).
+  const redevDates = redevSurchargeDates({
+    propertyType: input.propertyType as TransferTaxInput["propertyType"],
+    redevelopment: input.redevelopment,
+    carryoverHoldingStartDate: input.carryoverHoldingStartDate,
+  });
   const fallbackRightCount = multiHouseSurchargeResult ? 0 : noRosterCountedRightCount(input.presaleRights);
   const fallbackHouseCount = input.householdHousingCount + fallbackRightCount;
   const isSurchargeCase =
@@ -264,7 +278,7 @@ export function resolveSurchargeApplication(
     isSurchargeCase &&
     input.isRegulatedArea === true &&
     !!input.acquisitionDate &&
-    isCrisisAcqExempt(input.acquisitionDate);
+    isCrisisAcqExempt(redevDates?.crisis.date ?? input.acquisitionDate);
 
   const effectiveHouseCount = multiHouseSurchargeResult
     ? multiHouseSurchargeResult.effectiveHouseCount
@@ -277,7 +291,7 @@ export function resolveSurchargeApplication(
     : isSurchargeCase
       ? // 12의2 본문 「법 제95조제4항에 따른 보유기간이 2년 이상인 주택」 — 정밀 경로(`multi-house-surcharge-exclusion.ts`)와 같은 요건.
         //   종전 fallback은 양도일 창만 봐 보유 1~2년 양도도 한시배제해 §104⑦ 비교과세가 빠졌다. 취득일이 없는 호출(겸용 자산별 fallback)은 종전 그대로다.
-        (!input.acquisitionDate || meetsSurchargeSuspensionHolding(input.acquisitionDate, input.transferDate)) &&
+        (!input.acquisitionDate || meetsSurchargeSuspensionHolding(redevDates?.holdingStart.date ?? input.acquisitionDate, input.transferDate)) &&
         isSurchargeSuspended(surchargeSpecialRules, input.transferDate, surchargeTypeKey)
       : false;
 

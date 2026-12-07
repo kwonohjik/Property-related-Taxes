@@ -98,9 +98,19 @@ describe("G3-4 ⑧ — 필수 입력", () => {
   it("준공일 입력 → 통과", () => {
     expect(validateRedevelopmentAsset(asset(LAND("2023-01-15")), "자산1", true)).toBeNull();
   });
-  it("🔑 1세대가 아니면 준공일 없이 통과 — 그 값은 1세대1주택 판정에만 쓰인다(미전달=직접 호출도 요구하지 않는다)", () => {
-    expect(validateRedevelopmentAsset(asset(LAND("")), "자산1", false)).toBeNull();
-    expect(validateRedevelopmentAsset(asset(LAND("")), "자산1")).toBeNull();
+  // MHS2612-MS-20 (O-37·O-38) — 종전 「1세대가 아니면 준공일 없이 통과」를 의도적으로 뒤집었다: 준공일은 이제 다주택 중과 12의2·구 12호 기산과
+  //   위기 취득 판정일이 1세대·양도일과 무관하게 읽는다. 비우면 엔진이 토지 취득일로 세는 침묵 fallback이 된다. 1세대 여부는 메시지 갈래에만 쓴다.
+  it("🔑 1세대가 아니어도 준공일은 필수 — 메시지는 「1세대1주택 비과세」·「취득 당시」를 말하지 않는다(R20-6)", () => {
+    const err = validateRedevelopmentAsset(asset(LAND("")), "자산1", false);
+    expect(err).toContain("준공일");
+    expect(err).toContain("다주택 중과 한시 유예·위기 취득 특례 판정의 기준일");
+    expect(err).not.toContain("1세대1주택 비과세");
+    expect(err).not.toContain("취득 당시");
+    expect(validateRedevelopmentAsset(asset(LAND("")), "자산1")).toContain("준공일"); // 미전달도 필수
+  });
+  it("1세대면 비과세 보유기간·「취득 당시」 조정대상지역까지 말한다(R20-6b — 분기 제거 뮤턴트를 죽인다)", () => {
+    const err = validateRedevelopmentAsset(asset(LAND("")), "자산1", true);
+    expect(err).toContain("1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·위기 취득 특례 판정의 기준일");
   });
   it("입력돼 있으면 1세대 여부와 무관하게 인가일 이후여야 한다", () => {
     expect(validateRedevelopmentAsset(asset(LAND("2015-01-01")), "자산1", false)).toContain("인가일 이후");
@@ -141,7 +151,9 @@ describe("G3-4 ⑫·⑭ — route", () => {
     expect(r.issues.some((i) => i.field === "redevCompletionDate")).toBe(true);
   });
 
-  it("🔑 1세대가 아닌 토지 출자 완공APT — 준공일 없이도 ⑧·⑫ 통과 · 세액은 준공일 유무와 무관(결론에 쓰이지 않는 입력)", async () => {
+  // MHS2612-MS-20 (O-37·O-38) — 종전 「1세대가 아니면 준공일 없이도 통과 · 세액은 준공일과 무관」을 의도적으로 뒤집었다. 준공일은 이제 다주택 중과 12의2 기산·위기 취득
+  //   판정일이 1세대와 무관하게 읽어 세액에 쓰인다(비우면 토지 취득일로 세는 침묵 fallback) — 비움은 ⑧ 오류 + ⑫ 400이다.
+  it("🔑 1세대가 아닌 토지 출자 완공APT — 준공일을 비우면 ⑧ 오류 + ⑫ 400(필수), 넣으면 200", async () => {
     const mk = (completion: string) =>
       redevAptForm({
         count: "2",
@@ -149,11 +161,11 @@ describe("G3-4 ⑫·⑭ — route", () => {
         assetOver: LAND(completion, { redevActualAcquisitionPrice: "100000000", fixedAcquisitionPrice: "100000000" }),
       });
     const without = await runCalc(mk(""));
-    expect(without.issues.some((i) => i.field === "redevCompletionDate")).toBe(false);
-    expect(without.status).toBe(200);
+    expect(without.issues.some((i) => i.field === "redevCompletionDate")).toBe(true);
+    expect(without.status).toBe(400);
     const withDate = await runCalc(mk("2023-01-15"));
+    expect(withDate.issues.some((i) => i.field === "redevCompletionDate")).toBe(false);
     expect(withDate.status).toBe(200);
-    expect(without.result.totalTax).toBe(withDate.result.totalTax);
   });
 
   it("⑫ — 준공일 없이 직접 호출하면 400(필수)", async () => {

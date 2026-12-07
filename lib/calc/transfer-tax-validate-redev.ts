@@ -153,17 +153,16 @@ export function validateRedevelopmentAsset(
   }
 
   /**
-   * 토지만 출자한 원조합원의 완공APT — **1세대이면 준공일(사용승인서 교부일)이 필수**다 (G3-4).
+   * 토지만 출자한 원조합원의 완공APT — **준공일(사용승인서 교부일)이 필수**다 (G3-4 · MHS2612-MS-20 (O-37·O-38)).
    *
-   * §154① 비과세 보유기간을 그 날부터 센다(「소득세법 시행령」 §162①4호 · 서면-2022-부동산-1616). 비우면 엔진이
-   * 토지 취득일부터 센 보유기간으로 비과세를 판정해 준공 후 2년 안에 양도해도 전액 비과세가 난다 — 자동 안분
-   * fallback 금지(미입력은 검증 오류로 차단). 그 값은 1세대1주택 판정에만 쓰이므로 1세대가 아니면 요구하지 않는다
-   * (결론에 쓰이지 않는 입력이 저장 이력 재계산을 막지 않게). ⑫·엔진과 **같은 술어**
-   * (`redevCompletionDateRequiredForHolding`)다. 입력칸은 ② 「출자 자산」 카드 안에 있다.
+   * 1세대면 §154① 비과세 보유기간·「취득 당시」 조정대상지역을 그 날부터 세고(「소득세법 시행령」 §162①4호 · 서면-2022-부동산-1616),
+   * 1세대 여부·양도일과 무관하게 다주택 중과 한시 유예(12의2·구 12호) 보유 기산과 위기 취득 특례 판정일이 같은 날짜를 읽는다.
+   * 비우면 엔진이 토지 취득일로 세는 침묵 fallback이 된다 — 자동 안분 fallback 금지(미입력은 검증 오류로 차단).
+   * ⑫(본 자산·컴패니언)·엔진과 **같은 술어**(`redevCompletionDateRequiredForHolding`)다. 입력칸은 ② 「출자 자산」 카드 안에 있다.
+   * 1세대 여부는 필수 술어에 쓰지 않고 메시지 갈래에만 쓴다(1세대 아니면 「1세대1주택 비과세」를 말하지 않는다).
    */
   if (
     redevCompletionDateRequiredForHolding({
-      isOneHousehold,
       subject,
       isSuccessorMember: asset.redevIsSuccessorMember === "yes",
       originalAssetType,
@@ -171,7 +170,10 @@ export function validateRedevelopmentAsset(
     })
   ) {
     if (!asset.redevCompletionDate) {
-      return fieldError("redevCompletionDate", `${label}: 토지만 출자한 완공APT — 준공일(사용승인서 교부일)을 입력하세요. 1세대1주택 비과세 보유기간과 「취득 당시」 조정대상지역 판정은 그 날을 기준으로 합니다. (시행령 §162①4호 · 서면-2022-부동산-1616)`);
+      const scope = isOneHousehold
+        ? "1세대1주택 비과세 보유기간·「취득 당시」 조정대상지역·다주택 중과 한시 유예·위기 취득 특례 판정의 기준일입니다"
+        : "다주택 중과 한시 유예·위기 취득 특례 판정의 기준일입니다";
+      return fieldError("redevCompletionDate", `${label}: 토지만 출자한 완공APT는 준공일(사용승인서 교부일)이 필요합니다 — ${scope}(시행령 §162①4호).`);
     }
   }
   // 입력돼 있으면(1세대 여부와 무관하게) 인가일 이후여야 한다.
@@ -187,7 +189,7 @@ export function validateRedevelopmentAsset(
   if (householdBuildingCarryoverApplied(asset)) {
     const acq = asset.redevHouseholdBuildingAcquisitionDate;
     if (!acq) {
-      return fieldError("redevHouseholdBuildingAcquisitionDate", `${label}: 세대원 건물 출자 통산 — 세대원이 철거된 기존 건물을 취득한 날을 입력하세요. 비과세 보유기간을 그 날부터 통산합니다.`);
+      return fieldError("redevHouseholdBuildingAcquisitionDate", `${label}: 세대원 건물 출자 통산 — 세대원이 철거된 기존 건물을 취득한 날을 입력하세요. 비과세 보유기간과 다주택 중과 한시 유예 보유기간을 그 날부터 통산합니다.`);
     }
     if (asset.redevApprovalDate && acq > asset.redevApprovalDate) {
       return fieldError("redevHouseholdBuildingAcquisitionDate", `${label}: 세대원 건물 취득일은 관리처분계획 인가일 이전이어야 합니다(건물은 인가로 멸실됩니다).`);

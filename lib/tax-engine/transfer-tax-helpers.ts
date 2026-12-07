@@ -558,6 +558,8 @@ export function buildMultiHouseSurchargeDetail(
     marriageSubtractionStatus: result.marriageSubtractionStatus,
     cardRentalHouseIds: result.cardRentalHouseIds,
     rateSurchargeStatutoryExcluded: result.rateSurchargeStatutoryExcluded,
+    // MHS2612-MS-20 (O-37) — 위기 취득 판정일 echo(계산기 중과 카드의 `original_member_house` 구절)
+    crisisAcquisition: result.crisisAcquisition,
   };
 }
 

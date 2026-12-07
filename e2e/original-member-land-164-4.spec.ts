@@ -84,7 +84,8 @@ test("OL-E1: 토지 출자 입주권 1988 상속 — §164④ 칸이 뜨고 ②�
 
 test("OL-E2: 토지 출자 완공 아파트 2000 상속 — 주택 §164⑦ 칸 없음 · 남은 값 안 실림", async ({ page }) => {
   test.setTimeout(240_000);
-  const a = OM({ ...at("2000-06-01"), ...APT, ...IND });
+  // MHS2612-MS-20 (O-37·O-38) — 토지 출자 완공APT는 1세대 여부와 무관하게 준공일이 필수다(⑧·⑫) — §164⑦ 칸 축 셀이라 준공일만 더한다.
+  const a = OM({ ...at("2000-06-01"), ...APT, ...IND, redevCompletionDate: "2024-06-01" });
   await seedOnly(page, [a]);
   await page.getByRole("button", { name: /3\s*취득/ }).first().click();
   await expect(page.locator('[data-field="publishedValueAtInheritance"]').first()).toBeVisible();

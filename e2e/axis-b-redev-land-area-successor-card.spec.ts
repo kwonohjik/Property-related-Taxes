@@ -66,7 +66,9 @@ test.describe("축 B × 재개발 — 「+ 지분 추가」 기본값 지분 카
   test("LAE-1 토지 출자 × 부담부증여 K-5 — 지분 카드에 토지면적 칸 없이 → 475,865,550", async ({ page }) => {
     test.setTimeout(120_000);
     await seed(page, { ...K5, redevOriginalAssetType: "land", redevLandArea: "100", redevLandStdPriceAtAcq: "150000000", redevLandStdPriceAtApproval: "300000000" },
-      { acquisitionDate: "2015-01-01", redevSettlementAmount: "37112600", redevOriginalAssetType: "land", useEstimatedAcquisition: true, redevLandPricePerSqmAtAcq: "1500000", redevLandPricePerSqmAtApproval: "3000000" });
+      { acquisitionDate: "2015-01-01", redevSettlementAmount: "37112600", redevOriginalAssetType: "land", useEstimatedAcquisition: true, redevLandPricePerSqmAtAcq: "1500000", redevLandPricePerSqmAtApproval: "3000000",
+        // MHS2612-MS-20 — 토지 출자 완공APT 지분 카드도 준공일이 필수(1세대 여부 무관)
+        redevCompletionDate: "2022-09-01" });
     const card = await shareCard(page);
     await expect(card.locator('[data-field="redevLandArea"]')).toHaveCount(0);
     const j = await calc(page);

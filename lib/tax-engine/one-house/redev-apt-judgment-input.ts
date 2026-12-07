@@ -78,27 +78,66 @@ export function isLandContributedOriginalApt(
 }
 
 /**
- * **준공일 입력이 판정에 쓰이는 조건** — 토지 출자 원조합원 완공APT ∧ 1세대 (G3-4 보정).
+ * **준공일 입력이 필수인 조건** — 토지 출자 원조합원 완공APT (G3-4 보정 · MHS2612-MS-20 (O-37·O-38)).
  *
- * `exemptionHoldingStartDate`는 §154① 비과세 보유 기산일에만 쓰인다. 1세대가 아니면 1세대1주택 판정 자체가 없어
- * 결론에 쓰이지 않는 입력이므로 ⑧·⑫가 그것을 필수로 요구하면 저장 이력 재계산만 막는다. ⑧(`validateRedevelopmentAsset`)·
- * ⑫(`refinePrimaryAcquisitionInputs`)·엔진의 소비 조건이 어긋나지 않게 이 술어 하나를 쓴다(3중 패턴).
- * 청산금 수령 단독신고는 신축주택을 양도하지 않아 제외한다(엔진도 그 판정을 겹치지 않는다).
+ * 준공일은 §154① 비과세 보유 기산일(1세대 판정)에만 쓰이던 때에는 1세대에게만 필수였다. 이제는 1세대 여부·양도일과 무관하게
+ * 다주택 중과 12의2·구 12호 보유 기산(Q-2)과 위기 취득 특례 판정일(O-37)이 같은 날짜를 읽는다 — 비워 두면 엔진이 토지 취득일로 세는
+ * 침묵 fallback이 된다(자동 안분 fallback 금지). ⑧(`validateRedevelopmentAsset`)·⑫(`refinePrimaryAcquisitionInputs` · 컴패니언)·엔진의 소비 조건이
+ * 어긋나지 않게 이 술어 하나를 쓴다(3중 패턴). 청산금 수령 단독신고는 신축주택을 양도하지 않아 제외한다(엔진도 그 판정을 겹치지 않는다).
  */
 export function redevCompletionDateRequiredForHolding(f: {
-  isOneHousehold?: boolean;
   subject?: string;
   isSuccessorMember?: boolean;
   originalAssetType?: string;
   receiveOnlyMode?: boolean;
 }): boolean {
   return (
-    f.isOneHousehold === true &&
     f.subject === "apt" &&
     f.isSuccessorMember !== true &&
     f.originalAssetType === "land" &&
     f.receiveOnlyMode !== true
   );
+}
+
+/**
+ * MHS2612-MS-20 — 재개발 완공APT의 12의2·구 12호 보유기간 기산일(Q-2 · O-39)과 위기 취득 특례 판정일(O-37).
+ *
+ *  · 보유 기산(영 §167의3①12의2·§167의10①12의2·구 12호 「법 제95조제4항에 따른 보유기간」) — 승계조합원·토지만 출자한 원조합원은 신축주택
+ *    취득시기인 **준공일**(영 §162①4호 — 사용승인서 교부일, Q-2). 세대원 건물 출자 통산(#12)을 선언한 토지 출자는 **세대원 건물 취득일**
+ *    (세대 단위로 괄호를 적용 — Q-B1과 같은 독법, O-39). #12가 선언됐는데 helper가 값을 주지 않으면(건물 취득일 > 인가일 — ⑧·⑫가 먼저 막는다) 준공일.
+ *  · 위기 취득 판정일(「소득세법」 부칙(2008.12.26.) 제14조① 「…취득한 자산」) — 승계·토지 출자 모두 준공일. #12 선언과 무관하다(O-48 기본안 —
+ *    부칙 제14조에는 영 §167의3 괄호 같은 기산 규정이 없다).
+ *  · 주택(기존건물+부수토지)을 출자한 원조합원은 undefined — 본문 취득일(종전주택 취득일)이 이미 괄호 기산일이자 위기 취득 판정일이다(O-50 기본안).
+ *  · `carryoverHoldingStartDate`가 있으면 undefined — 이월과세 우선 현행 유지(P-03-V2 · O-9). 이월과세 A 입력은 본문 취득일이 이미 증여자 취득일이다.
+ *
+ * 정본 `redevAptJudgmentAcquisitionDate`와 같은 술어(`isRedevApt` ∧ 승계 ∨ 토지 출자 ∧ 준공일)를 쓴다.
+ */
+export function redevSurchargeDates(
+  input: Pick<TransferTaxInput, "propertyType" | "redevelopment" | "carryoverHoldingStartDate">,
+):
+  | {
+      holdingStart: { date: Date; kind: "redev_successor_completion" | "redev_land_completion" | "redev_land_household_building" };
+      crisis: { date: Date; kind: "redev_successor_completion" | "redev_land_completion" };
+    }
+  | undefined {
+  if (input.carryoverHoldingStartDate) return undefined;
+  const redev = input.redevelopment;
+  if (!isRedevApt(input) || !redev?.completionDate) return undefined;
+  const completion = redev.completionDate;
+  if (redev.isSuccessorMember === true) {
+    return {
+      holdingStart: { date: completion, kind: "redev_successor_completion" },
+      crisis: { date: completion, kind: "redev_successor_completion" },
+    };
+  }
+  if (!isLandContributedOriginalApt(input)) return undefined;
+  const carryover = householdBuildingCarryover(redev);
+  return {
+    holdingStart: carryover
+      ? { date: carryover.holdingStart, kind: "redev_land_household_building" }
+      : { date: completion, kind: "redev_land_completion" },
+    crisis: { date: completion, kind: "redev_land_completion" },
+  };
 }
 
 /**
@@ -176,7 +215,7 @@ export function translateRedevAptForHousingJudgment<T extends TransferTaxInput>(
 }
 
 /**
- * **세대원 건물 출자 통산**(#12) — 토지 출자 원조합원 완공APT가 세대원 건물을 선언했을 때의 비과세 통산 값.
+ * **세대원 건물 출자 통산**(#12) — 토지 출자 원조합원 완공APT가 세대원 건물을 선언했을 때의 비과세 통산 값이자 12의2·구 12호 보유 기산일(O-39 — `redevSurchargeDates`가 읽는다).
  * 건물 취득일이 사용승인일 뒤면(입력 오류 — ⑧·⑫가 먼저 막는다) 통산하지 않는다. 장기보유특별공제(`redevelopment-lthd.ts`)는 이 값을 읽지 않는다.
  */
 export function householdBuildingCarryover(

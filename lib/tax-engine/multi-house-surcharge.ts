@@ -22,8 +22,11 @@ import { rentalCancellationNotices } from "./rental-cancellation-deeming";
 import { addenda7DeemedCancellationNotices } from "./rental-cancellation-deeming";
 import { separateHouseholdGiftNotices } from "./rental-cancellation-deeming";
 import { afterDutyCancellationNotices } from "./multi-house-rental-after-duty";
+import { crisisAcquisitionEcho } from "./multi-house-surcharge-holding-start";
 import { holdingStartEcho } from "./multi-house-surcharge-holding-start";
 import { holdingStartNotices } from "./multi-house-surcharge-holding-start";
+import { redevHoldingNotices } from "./multi-house-surcharge-holding-start";
+import { resolveSurchargeCrisisAcquisition } from "./multi-house-surcharge-holding-start";
 import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
 import { MULTI_HOUSE } from "./legal-codes";
 import { isCrisisAcqExempt } from "./legal-codes";
@@ -209,9 +212,12 @@ export function determineMultiHouseSurcharge(
   notices.push(...afterDutyCancellationNotices(input, result, recompute));
   // MHS2612-MS-16·MS-24 — 12의2·구 12호 보유기간 기산일을 정하지 못한 행(상속 권리 완공 · 상가 출자 원조합원)이 결론을 가를 때만 알린다.
   notices.push(...holdingStartNotices(input, result, recompute));
-  // 기산일 echo는 모든 반환에 붙인다(구 12호 10년 보유 배제 반환부 포함) — 반환부가 여럿이라 마지막 반환부에 붙이면 빠진다.
+  // MHS2612-MS-20 — 재개발 W1(#12 건물 취득일 기산)·W2(상가 출자 가능)·W3(주택 출자 위기 취득 판정일)이 결론을 가를 때만 알린다.
+  notices.push(...redevHoldingNotices(input, result, recompute));
+  // 기산일·위기 취득 판정일 echo는 모든 반환에 붙인다(구 12호 10년 보유 배제 반환부 포함) — 반환부가 여럿이라 마지막 반환부에 붙이면 빠진다.
   const holdingStart = holdingStartEcho(input);
-  const echoed = holdingStart ? { ...result, holdingStart } : result;
+  const crisisAcquisition = crisisAcquisitionEcho(input, result);
+  const echoed = holdingStart || crisisAcquisition ? { ...result, ...(holdingStart ? { holdingStart } : {}), ...(crisisAcquisition ? { crisisAcquisition } : {}) } : result;
   return notices.length > 0 ? { ...echoed, warnings: [...echoed.warnings, ...notices] } : echoed;
 }
 
@@ -534,9 +540,9 @@ function computeMultiHouseSurcharge(
   //   세율만 배제: surchargeType은 유지 → isSurchargeCase=true → §95② 장기보유특별공제 배제 판정 보존
   //   (서울행정법원 2024구단72950 국승). isSurchargeSuspended(한시 유예)도 미변경.
   //   근거: 기재부 재산세제과-1422(2023.12.26.) — 조정지역 소재 시 §104①1호 세율.
-  //   sellingHouse는 L202에서 이미 산정(input.sellingHouseId).
+  //   sellingHouse는 L202에서 이미 산정(input.sellingHouseId). 판정일은 `resolveSurchargeCrisisAcquisition`(MHS2612-MS-20 — 재개발 준공일 · 주택 출자 원조합원 종전주택 취득일 · 지분 · 행 취득일).
   const statutoryRateExcluded =
-    !!sellingHouse && isRegulatedAtTransfer && isCrisisAcqExempt(sellingHouse.shareAcquisitionDate ?? sellingHouse.acquisitionDate);
+    !!sellingHouse && isRegulatedAtTransfer && isCrisisAcqExempt(resolveSurchargeCrisisAcquisition(sellingHouse).date);
 
   return {
     effectiveHouseCount,
