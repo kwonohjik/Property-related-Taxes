@@ -152,12 +152,24 @@ function isoOf(d: Date): string {
 }
 
 /**
+ * 「국세 기한에 2개월을 더한 날」 — 국세 기한이 말일이면 2개월 뒤 달의 **말일**(2.28. → 4.30. · 6.30. → 8.31.
+ * · 11.30. → 1.31.), 아니면 응당일. 양도소득세 신고기한은 「말일부터 N개월」·「5월 31일」이라 말일이다
+ * (2026-12-07 사용자 결정 — 응당일 방식 4.28.은 쓰지 않는다).
+ */
+function plusTwoMonths(nationalDeadline: Date): Date {
+  const y = nationalDeadline.getUTCFullYear();
+  const m = nationalDeadline.getUTCMonth();
+  const isMonthEnd = nationalDeadline.getUTCDate() === new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  return isMonthEnd ? new Date(Date.UTC(y, m + 3, 0)) : addMonthsUtc(nationalDeadline, 2);
+}
+
+/**
  * 지방 법정기한 → 지방세기본법 §24① (토·일·공휴일이면 다음 날).
- *  · 국세 기한이 2020-03-01 이후: 국세 기한 + 2개월 (지방세법 2019.12.31. 개정 §103의5①·§103의7①)
+ *  · 국세 기한이 2020-03-01 이후: 국세 기한 + 2개월 (지방세법 2019.12.31. 개정 §103의5①·§103의7①) — `plusTwoMonths`
  *  · 그 전: 소득세법 신고기한 그대로 (2014~2019 시행본 「해당 신고기한까지」)
  */
 export function localDeadlineOf(nationalDeadline: Date): { end: Date; extended: boolean } {
-  const calendar = addsTwoMonths(dayKey(nationalDeadline)) ? addMonthsUtc(nationalDeadline, 2) : nationalDeadline;
+  const calendar = addsTwoMonths(dayKey(nationalDeadline)) ? plusTwoMonths(nationalDeadline) : nationalDeadline;
   const r = deadlineEnd(calendar);
   return { end: r.end, extended: r.extended };
 }
