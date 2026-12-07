@@ -46,6 +46,27 @@ const COUNTERFACTUAL_UNCONFIRMED_IDS: ReadonlySet<string> = new Set([
 const OVERSEAS_REASONS = new Set(["overseas_migration", "overseas_residence"]);
 
 /**
+ * 시행령 §180의2① 단서 — §154①2호 나·다목(해외이주·1년 이상 국외거주) 요건을 충족한 비거주자는 §89①3호 배제의 제외 대상이다.
+ * MHS2612-MS-42 — 다주택 중과 확인 필요(`surcharge-non-resident.ts` N4)가 같은 술어를 쓴다(사본 금지).
+ */
+export function meetsNonResidentProviso(input: TransferTaxInput): boolean {
+  const reason = input.oneHouseExemptionProviso?.reason;
+  return !!reason && OVERSEAS_REASONS.has(reason) && resolveExemptionProviso(input) === "both";
+}
+
+/**
+ * MHS2612-MS-42 — 양도일 현재 비거주자이고 §89①3호 배제가 적용되는가(2010.1.1. 이후 양도 · 나·다목 단서 불성립).
+ * 3호 닫기(조특법 §97 계열 거주자 요건)는 §180의2① 단서와 무관해 이 술어를 쓰지 않는다 — `transferorNonResidentAtTransfer === true`만 본다.
+ */
+export function nonResidentExcludesOneHouse(input: TransferTaxInput): boolean {
+  return (
+    input.transferorNonResidentAtTransfer === true &&
+    input.transferDate >= NON_RESIDENT_HOUSE_EXCLUSION_TRANSFER_START &&
+    !meetsNonResidentProviso(input)
+  );
+}
+
+/**
  * 주택 양도(§89①3호)의 판정에 비거주자 배제를 반영한다 — route 마지막 단계(§155⑳ · §89①4호 다음).
  * 입주권 양도는 2020.1.1. 이후분을 `resolveOneRightExemptionClause`가 이미 걸렀고, 여기서는 그 전 양도분의 판정 보류만 붙인다.
  */
@@ -75,8 +96,8 @@ export function applyNonResidentVerdict(
     );
   }
   // §154①2호 나·다목 요건을 충족한 비거주자는 §121② 단서의 제외 대상이다 — 본체 판정을 그대로 둔다.
-  const reason = input.oneHouseExemptionProviso?.reason;
-  if (reason && OVERSEAS_REASONS.has(reason) && resolveExemptionProviso(input) === "both") {
+  if (meetsNonResidentProviso(input)) {
+    const reason = input.oneHouseExemptionProviso!.reason;
     // 2026-11 리뷰 D-20 — E-4는 §154① 결론을 바꾼 단서만 근거로 적는다. 여기서는 그 단서가 비거주자 배제의 예외(§121② 단서)로 결론을 갈랐으므로
     //   비과세면 단서 행을 근거로 싣는다(이미 있으면 그대로).
     const id = `154-1-proviso:${reason}`;

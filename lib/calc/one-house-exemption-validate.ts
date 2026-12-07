@@ -25,6 +25,7 @@ import { deriveResidencePeriodMonths } from "@/lib/stores/calc-wizard-asset-resi
 import { parentalCareAgeIssues } from "./parental-care-age-issue";
 import { generalHouseRightAtInheritanceVisible } from "./inheritance-general-house-scope";
 import { judgmentNonResidentPeriodVisible } from "./one-house-non-resident";
+import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 
 // ⑤·⑧ 공용 노출 술어 — 계산기와 **같은 것**을 쓴다(두 벌이 되면 한쪽만 개정 반영된다).
 import { rightThreeYearExceptionCiteText, rightThreeYearExceptionRightKinds } from "./right-three-year-exception-scope";
@@ -84,7 +85,7 @@ export type { OneHouseJudgmentValidationError } from "./one-house-exemption-vali
 export { validateStep3 } from "./one-house-exemption-validate-step3";
 
 /** ① 세대 — 1세대 해당 선언(Q-3′ 자기선언). 합가일 정합성은 칸과 함께 ③(`validateStep2`)으로 옮겼다. */
-export function validateStep1(form: OneHouseJudgmentFormData): Errors {
+export function validateStep1(form: OneHouseJudgmentFormData, menu: JudgmentMenu = "one_house"): Errors {
   const errors: Errors = [];
 
   /**
@@ -103,7 +104,10 @@ export function validateStep1(form: OneHouseJudgmentFormData): Errors {
     errors.push(
       warn(
         form.transferorNonResident ? "transferorNonResident" : "nonResidentPeriod",
-        "비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요.",
+        // MHS2612-MS-42 — 중과 메뉴는 3호 닫기에만 쓰고 나머지는 거주자와 같은 방법으로 판정한다. 「이 판정에만 반영」은 중과 메뉴에서 사실과 반대다(양도 주택 3호 닫기).
+        form.transferorNonResident && menu === "surcharge"
+          ? `비거주자 사실은 이 판정에서 양도 주택의 조특법 감면임대(${MULTI_HOUSE.TAX_INCENTIVE_RENTAL_3_BASIS}) 중과 배제를 적용하지 않는 데 쓰고, 다주택 중과와 나머지 배제는 거주자와 같은 방법으로 판정합니다(결론을 가르는 항목은 확인 필요로 표시). 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제·조특법 감면임대 중과 배제 포함)으로 다시 계산되니 세액은 따로 확인하세요.`
+          : "비거주자 사실은 이 판정에만 반영됩니다 — 양도세 계산기로 넘기면 거주자 기준(1세대1주택 비과세·장기보유특별공제 포함)으로 다시 계산되니 세액은 따로 확인하세요.",
       ),
     );
   }
@@ -576,7 +580,7 @@ function collectTempTwoHouseEraIssues(form: OneHouseJudgmentFormData): Errors {
 export function validateStepByIndex(form: OneHouseJudgmentFormData, step: number, menu: JudgmentMenu = "one_house"): Errors {
   switch (step) {
     case 0:
-      return validateStep1(form);
+      return validateStep1(form, menu);
     case 1:
       return validateStep3(form, menu);
     case 2:

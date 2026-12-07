@@ -109,8 +109,12 @@ export function buildGiftHouseholdPayload(primary: GiftFactFields | undefined): 
   giftPriorHouseholdResidenceMonths?: number;
   giftDonorDeceased?: boolean;
   giftRejoinedAfterDivorce?: boolean;
+  /** MHS2612-MS-02 — 증여자와의 관계(이월과세 대상 여부 반사실용). 답했을 때만 싣는다. */
+  giftDonorRelation?: "spouse" | "lineal" | "other";
 } {
   if (!primary || !giftHouseholdFactVisible(primary)) return {};
+  // MHS2612-MS-02 — 사망 분기를 포함한 두 반환 분기가 같은 관계 조각을 싣는다(중과 메뉴 `judgeCarryoverEligibility` 반사실이 관계·사망을 함께 읽는다).
+  const relation = primary.giftDonorRelation ? { giftDonorRelation: primary.giftDonorRelation } : {};
   // 결정 #34 조건 · #38-6 — 증여자 사망은 「계속 같은 세대」 질문을 띄우지 않으므로 그 답(남아 있는 stale 값 포함)을 싣지 않는다.
   //   엔진은 통산 없이 계산하고 확인 필요를 고지한다(`GiftHouseholdBasis.donorDeceased`).
   if (primary.giftDonorDeceased) {
@@ -118,6 +122,7 @@ export function buildGiftHouseholdPayload(primary: GiftFactFields | undefined): 
       acquisitionCause: "gift",
       donorAcquisitionDate: primary.donorAcquisitionDate || undefined,
       giftDonorDeceased: true,
+      ...relation,
     };
   }
   // 결정 #38-7 — 증여 전 동일세대 거주 개월은 「계속 같은 세대 = 예」일 때만 싣는다(⑤가 그때만 묻는다). 비었으면 미답이라 싣지 않는다.
@@ -125,6 +130,7 @@ export function buildGiftHouseholdPayload(primary: GiftFactFields | undefined): 
   return {
     acquisitionCause: "gift",
     donorAcquisitionDate: primary.donorAcquisitionDate || undefined,
+    ...relation,
     ...(primary.giftSameHousehold === "no" ? { giftSameHouseholdContinuous: false } : {}),
     // 재결합은 배우자 증여의 사실이다 — 관계가 배우자가 아니면(⑧이 막는다) 싣지 않는다. 「아니오」로 계산한다.
     ...(primary.giftSameHousehold === "rejoined" && primary.giftDonorRelation === "spouse"

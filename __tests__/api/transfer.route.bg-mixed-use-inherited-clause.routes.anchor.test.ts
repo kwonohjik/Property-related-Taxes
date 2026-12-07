@@ -154,7 +154,7 @@ describe("PR-7b-7a-2 · 단서 구간(1985.1.1.~2005.4.29.) — 채무비율 전
 
   it("[C-3] 1995 증여 · PHD — 같은 비교(cause=gift) · ② 채택 114,398,536(C-2와 같은 세액)", async () => {
     const r = await run(form({
-      ...PHD, ...Y95_PHD, acquisitionCause: "gift", donorAcquisitionDate: "1980-01-01", giftDonorRelation: "lineal_ascendant", giftSameHousehold: "no",
+      ...PHD, ...Y95_PHD, acquisitionCause: "gift", donorAcquisitionDate: "1980-01-01", giftDonorRelation: "lineal", giftSameHousehold: "no",
       mixedHousingGiftValueOverride: "100000000", mixedCommercialGiftValueOverride: "100000000",
     }));
     expect(r.issues).toEqual([]);

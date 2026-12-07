@@ -312,3 +312,26 @@ describe("HS 표 ⑤ 보유기간 기산일 줄 (MHS2612-MS-16 · MS-24)", () =>
     expect(screen.queryByTestId("surcharge-cell-holding-start-notice-B")).toBeNull();
   });
 });
+
+// MHS2612-MS-43 (Q-4) RV-15 — 「1세대 아님」: 상세 ③ 중과 배제 단계에 반사실 문장이 있고, 표 ⑤ 서초 행에는 S1 문구가 없다(ON 짝에는 있다).
+describe("RV-15 1세대 아님 설명 (MS-43)", () => {
+  const q4Form = (isOneHousehold: boolean) =>
+    ({ ...form("2026-11-02", [row("h2", { regionCode: "1165010100", officialPrice: "800000000", acquisitionDate: "2025-12-01" })], [], "900000000"), isOneHousehold }) as OneHouseJudgmentFormData;
+  const S1_TEXT = "일시적 2주택 등 소득세법 시행령 §155 특례";
+
+  it("[RV-15] OFF — 배제 단계에 「1세대가 아니라고 선택해 …」 + §167의10①15호 · 표 ⑤에 S1 문구 없음 / ON 짝은 S1 문구 있고 문장 없음", async () => {
+    await show(q4Form(false));
+    const exclusion = screen.getByTestId("surcharge-step-exclusion");
+    const line = within(exclusion).getByText(/^1세대가 아니라고 선택해 적용하지 않은 중과 배제:/);
+    expect(line.textContent).toContain("§167의10①15호");
+    // 새 법령 칩 없음(basis []) — 칩 묶음(div.flex-wrap)은 basis가 있을 때만 그려지고, 칩 라벨 span은 그 안에서만 나온다
+    expect(exclusion.querySelector("div.flex-wrap")).toBeNull();
+    expect(exclusion.querySelectorAll("span")).toHaveLength(0);
+    expect(document.body.textContent).not.toContain(S1_TEXT);
+    expect(document.body.textContent).not.toMatch(/\b(selling|h2)\b/);
+    cleanup();
+    await show(q4Form(true));
+    expect(document.body.textContent).toContain(S1_TEXT);
+    expect(document.body.textContent).not.toContain("1세대가 아니라고 선택해");
+  });
+});

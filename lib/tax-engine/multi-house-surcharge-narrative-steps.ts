@@ -198,11 +198,23 @@ function countStep(headline: MultiHouseSurchargeResult): Omit<NarrativeStep, "de
   };
 }
 
-function exclusionStep(headline: MultiHouseSurchargeResult, stage: DecisionStage): Omit<NarrativeStep, "decisive"> {
+function exclusionStep(
+  headline: MultiHouseSurchargeResult,
+  stage: DecisionStage,
+  oneHouseholdCounterfactual: MultiHouseSurchargeResult | undefined,
+): Omit<NarrativeStep, "decisive"> {
   const sentences = headline.exclusionReasons.map((r) => `${r.detail}.`);
   const excluded = stage === "excluded" || stage === "only_one_remaining";
   if (excluded) sentences.push("이 사유로 다주택 중과가 배제됩니다.");
   else if (headline.exclusionReasons.length === 0) sentences.push("검토한 중과 배제 사유 중 해당하는 것이 없습니다.");
+  // MHS2612-MS-43 (Q-4) — 1세대로 판정하면 중과가 아니게 되는 입력: 그 판정이 낸 배제 사유(엔진 detail — 그 양도일·세대의 실제 호)를 적는다. 결론은 중과 그대로다.
+  //   배제 사유가 0건인데 중과가 아니게 된 경우는 P-12-V12 실측으로 닿는다 — §155⑳ 시나리오 B 성립 카드(918 제외 호)는 1세대 ON에서 카드 행을 더하지 않아(R2) 주택 1채가 된다. 대체 문장을 둔다.
+  if (oneHouseholdCounterfactual) {
+    for (const r of oneHouseholdCounterfactual.exclusionReasons) sentences.push(`1세대가 아니라고 선택해 적용하지 않은 중과 배제: ${r.detail}.`);
+    if (oneHouseholdCounterfactual.exclusionReasons.length === 0) {
+      sentences.push("1세대가 아니라고 선택해 1세대를 전제로 한 규정을 적용하지 않았습니다 — 1세대로 판정하면 다주택 중과 대상이 아닙니다.");
+    }
+  }
   if (headline.warnings.length > 0) sentences.push("판정에 쓰지 못한 사실은 「확인 필요」에 적었습니다.");
   return {
     id: "exclusion",
@@ -294,21 +306,38 @@ function conclusionStep(headline: MultiHouseSurchargeResult, transferDate: Date)
   };
 }
 
+/**
+ * 설명문 사실 묶음(00-main S-14) — `buildSurchargeNarrative`·`buildNarrativeSteps`의 마지막 인자. 헤드라인 결과만으로 알 수 없는 사실을 싣는다.
+ * 뒤 PR은 위치 인자를 쌓지 않고 이 객체에 필드를 더한다.
+ */
+export interface SurchargeNarrativeFacts {
+  /** MHS2612-MS-02 — 이월과세가 적용되면(증여자 취득일 기산) 갈리는 결정 단계. 있으면 그 단계 문장 끝에 확인 필요 참조 한 문장을 붙인다. */
+  carryoverCounterfactualStage?: DecisionStage;
+}
+
+const CARRYOVER_COUNTERFACTUAL_SENTENCE = "이월과세가 적용되면 달라질 수 있습니다 — 보유기간을 증여자 취득일부터 센 결론은 「확인 필요」에 적었습니다.";
+
 export function buildNarrativeSteps(
   headline: MultiHouseSurchargeResult,
   stage: DecisionStage,
   selling: HouseInfo | undefined,
   transferDate: Date,
   rules: HouseCountExclusionRules,
+  /** MHS2612-MS-43 — `oneHouseholdCounterfactual`은 필수 키(값은 undefined 가능): 빠뜨리면 컴파일 오류. 이 파일은 엔진을 다시 돌리지 않고 결과만 읽는다. */
+  facts: SurchargeNarrativeFacts & { oneHouseholdCounterfactual: MultiHouseSurchargeResult | undefined },
 ): SurchargeNarrative {
   const checks: string[] = [];
   const drafts: Array<Omit<NarrativeStep, "decisive">> = [regulatedStep(headline, selling, transferDate, checks)];
   if (selling) drafts.push(criteriaStep(selling, rules, checks));
   drafts.push(countStep(headline));
   if (REACHED_EXCLUSION.has(stage)) {
-    drafts.push(exclusionStep(headline, stage));
+    drafts.push(exclusionStep(headline, stage, facts.oneHouseholdCounterfactual));
     const s = stage === "only_one_remaining" || stage === "excluded" ? null : suspensionStep(headline, transferDate);
     if (s) drafts.push(s);
+  }
+  // MHS2612-MS-02 — 반사실이 갈린 단계(한시 유예 → 유예 단계, 그 밖의 배제 → 배제 단계)의 끝에 확인 필요 참조 한 문장.
+  if (facts.carryoverCounterfactualStage !== undefined && facts.carryoverCounterfactualStage !== stage) {
+    drafts.find((d) => d.id === (facts.carryoverCounterfactualStage === "suspended" ? "suspension" : "exclusion"))?.sentences.push(CARRYOVER_COUNTERFACTUAL_SENTENCE);
   }
   drafts.push(conclusionStep(headline, transferDate));
   // 코드 없음 경고는 ①이 풀어 쓴 확인 필요로 대신한다(같은 사실 — 내부 필드명이 화면에 나가지 않게).

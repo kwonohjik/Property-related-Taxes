@@ -111,12 +111,17 @@ export const propertyBaseShape = {
   giftPriorHouseholdResidenceMonths: z.number().int().nonnegative().optional(),
   /**
    * 증여자가 양도 전에 사망했다 / 증여 뒤 이혼했다가 같은 사람과 재결합했다 — 둘 다 「계속 같은 세대」를 묻지 않고 통산 없이 계산하며
-   * 엔진이 확인 필요를 고지한다(결정 #34 조건 · #38-6). 재결합이 배우자 증여의 사실인지는 ⑧(`giftHouseholdFactErrors`)만 막는다 —
-   * 증여자와의 관계는 API 본문에 실리지 않아 이 스키마에는 묶는 refine이 없다. 직접 호출로 비배우자에게 true를 보내도 통산하지 않는
-   * 쪽(보수 방향)이라 세액이 줄지 않는다.
+   * 엔진이 확인 필요를 고지한다(결정 #34 조건 · #38-6). 재결합이 배우자 증여의 사실인지는 ⑧(`giftHouseholdFactErrors`)이 막고,
+   * MHS2612-MS-02부터 관계(`giftDonorRelation`)가 본문에 실리면 ⑫도 같은 규칙으로 막는다(`refinePrimaryAcquisitionInputs`).
+   * 관계가 없는 옛 본문·직접 호출은 지금처럼 통과시킨다 — 통산하지 않는 쪽(보수 방향)이라 세액이 줄지 않는다.
    */
   giftDonorDeceased: z.boolean().optional(),
   giftRejoinedAfterDivorce: z.boolean().optional(),
+  /**
+   * MHS2612-MS-02 — 증여자와의 관계(판정 메뉴·계산기가 답했을 때만). 중과 판정 메뉴가 이월과세(§97의2) 대상 증여 주택의 증여자 취득일 기산
+   * 반사실을 낼 때 읽는다(`GiftHouseholdBasis.donorRelation`). 1주택 판정은 읽지 않는다. 값은 이월과세 관계(`carryoverTaxation.donorRelation`)와 같다.
+   */
+  giftDonorRelation: z.enum(["spouse", "lineal", "other"]).optional(),
   expenses: z.number().int().nonnegative(),
   /** §97①2호 자본적 지출 — §97② 단서 swap 분리 입력용 (선택). 미명시 시 swap 비활성, expenses fallback */
   capitalExpenditure: z.number().int().nonnegative().optional(),

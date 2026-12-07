@@ -38,7 +38,7 @@ function narrate(i: TransferTaxInput) {
   const rates = parseRatesFromMap(loadFallbackTransferRates(i.transferDate));
   const hce = resolveHceGeneralHouseAcquisitionDate(i);
   const headline = runMultiHouseSurchargeStep(i, rates, [], { excluded: false } as never, hce)!;
-  return { headline, n: buildSurchargeNarrative(i, rates, headline, hce)! };
+  return { headline, n: buildSurchargeNarrative(i, rates, headline, hce, { surchargeExclusionByReduction: { excluded: false } as never })! };
 }
 const ids = (n: ReturnType<typeof narrate>["n"]) => n.steps.map((s) => s.id);
 const decisiveOf = (n: ReturnType<typeof narrate>["n"]) => n.steps.filter((s) => s.decisive).map((s) => s.id);
@@ -213,5 +213,117 @@ describe("MHS2612-MS-53 count detail 문구", () => {
 
   it("[ND-5] formatSmallNewHouseDetail 직접 호출", () => {
     expect(formatSmallNewHouseDetail(smallNew("h2") as never)).toBe("소형 신축/미분양 특례 (전용 59㎡, 취득가 500,000,000, 준공일 2024-03-01)");
+  });
+});
+
+// MHS2612-MS-43 (Q-4) — 「1세대 아님」 선언 + 중과일 때, 같은 입력을 1세대로 다시 판정(반사실)해 중과가 아니게 되면 그 배제 사유를 적는다. 결론은 바꾸지 않는다.
+describe("MHS2612-MS-43 1세대 아님 반사실 설명 (NR-Q4)", () => {
+  const PREFIX = "1세대가 아니라고 선택해 적용하지 않은 중과 배제: ";
+  const ON_OFF = (houses: object[], over: Partial<TransferTaxInput> = {}) => ({
+    on: narrate(input(houses, { ...over, isOneHousehold: true })),
+    off: narrate(input(houses, { ...over, isOneHousehold: false })),
+  });
+  const q4Sentences = (n: ReturnType<typeof narrate>["n"]) => step(n, "exclusion")?.sentences.filter((t) => t.startsWith(PREFIX)) ?? [];
+  const FALLBACK = "1세대가 아니라고 선택해 1세대를 전제로 한 규정을 적용하지 않았습니다 — 1세대로 판정하면 다주택 중과 대상이 아닙니다.";
+  const noQ4 = (n: ReturnType<typeof narrate>["n"]) => {
+    expect(allText(n)).not.toContain(PREFIX);
+    expect(allText(n)).not.toContain(FALLBACK);
+  };
+  /** 같은 입력을 1세대 ON으로 판정한 배제 사유 detail — 호를 문자열로 다시 적지 않는다 */
+  const expectQ4 = (houses: object[], over: Partial<TransferTaxInput>, clauseText: string) => {
+    const { on, off } = ON_OFF(houses, over);
+    expect(on.headline.surchargeType).toBe("none"); // 구별력 — ON은 배제
+    expect(off.n.stage).toBe("surcharged");
+    const cf = on.headline.exclusionReasons[0].detail;
+    expect(cf).toContain(clauseText);
+    expect(q4Sentences(off.n)).toEqual([`${PREFIX}${cf}.`]);
+    expect(step(off.n, "exclusion").basis).toEqual([]);
+    // 결론 불변 — 1세대 ON이 아니라 OFF의 수정 전 값(중과)
+    expect(off.headline.surchargeType).not.toBe("none");
+    expect(step(off.n, "conclusion").verdict).toMatch(/중과\(기본세율 \+\d+%p\)/);
+    return { on, off };
+  };
+  const tth = (prev: string, next: string) => ({ temporaryTwoHouse: { previousAcquisitionDate: new Date(prev), newAcquisitionDate: new Date(next) } } as Partial<TransferTaxInput>);
+  const two = (nextAcq: string) => [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: new Date(nextAcq), acquisitionOrigin: "general" })];
+
+  it("[NR-Q4-1] 일시적 2주택 · 양도 2026-09-18 → 15호·§155① 문장 (ON 짝은 문장 없음)", () => {
+    const { on } = expectQ4(two("2025-12-01"), tth("2015-01-01", "2025-12-01"), "§167의10①15호");
+    noQ4(on.n);
+  });
+  it("[NR-Q4-2] 일시적 2주택 · 양도 2021-06-01 → 구 8호 문장(「의제」 문구 아님 — L04)", () => {
+    expectQ4(two("2020-12-01"), { ...tth("2015-01-01", "2020-12-01"), transferDate: new Date("2021-06-01") }, "§167의10①8호");
+  });
+  const merge = (marriageDate: string, transferDate: string) => ({
+    houses: [house("selling", GANGNAM, { mergeOrigin: "seller_side" }), house("h2", SEOCHO, { mergeOrigin: "counterpart_side" })],
+    over: { marriageMerge: { marriageDate: new Date(marriageDate) }, isFirstTransferredInMerge: true, transferDate: new Date(transferDate) } as Partial<TransferTaxInput>,
+  });
+  it("[NR-Q4-3] 혼인 합가 2주택 · 양도 2021-06-01 → 구 6호 문장", () => {
+    const m = merge("2020-01-01", "2021-06-01");
+    expectQ4(m.houses, m.over, "§167의10①6호");
+  });
+  it("[NR-Q4-4] 혼인 합가 2주택 · 양도 2026-09-18 → 15호·§155⑤ 문장", () => {
+    const m = merge("2022-01-01", "2026-09-18");
+    expectQ4(m.houses, m.over, "§155⑤");
+  });
+  const right = (id: string, over: Record<string, unknown> = {}) => ({
+    id, type: "redevelopment_right", acquisitionDate: new Date("2025-01-01"), region: "capital", ...over,
+  });
+  it("[NR-Q4-5] 주택 1 + 입주권 1 (2025-01-01 취득) · 양도 2026-09-18 → §167의11①13호 문장", () => {
+    expectQ4([house("selling", GANGNAM)], { presaleRights: [right("r1")] as never }, "§167의11①13호");
+  });
+  const negative = (houses: object[], over: Partial<TransferTaxInput> = {}) => {
+    const { on, off } = ON_OFF(houses, over);
+    noQ4(off.n);
+    return { on, off };
+  };
+  it("[NR-Q4-6·7] 의제 후보 없는 2·3주택 OFF → 반사실도 중과 — 문장 없음", () => {
+    expect(negative([house("selling", GANGNAM), house("h2", SEOCHO)]).off.n.stage).toBe("surcharged");
+    expect(negative([house("selling", GANGNAM), house("h2", SEOCHO), house("h3", GANGNAM)]).off.n.stage).toBe("surcharged");
+  });
+  it("[NR-Q4-8] 한시 유예 OFF → 반사실을 돌리지 않는다 — 문장 없음", () => {
+    expect(negative([house("selling", GANGNAM), house("h2", SEOCHO)], { transferDate: new Date("2024-06-01") }).off.n.stage).toBe("suspended");
+  });
+  it("[NR-Q4-9] 위기 취득 OFF → 반사실도 중과(세율 가산 없음) — 문장 없음 · 결론 그대로", () => {
+    const { off } = negative([house("selling", GANGNAM, { acquisitionDate: new Date("2010-01-01") }), house("h2", SEOCHO)], { acquisitionDate: new Date("2010-01-01") });
+    expect(step(off.n, "conclusion").verdict).toBe("2주택 중과 대상 — 세율 가산 없음");
+  });
+  it("[NR-Q4-10·11·12] 입주권 OFF — 2019 취득(2주택·3주택) · 2021 양도는 반사실도 중과 — 문장 없음", () => {
+    const r19 = { presaleRights: [right("r1", { acquisitionDate: new Date("2019-01-01") })] as never };
+    negative([house("selling", GANGNAM)], r19);
+    negative([house("selling", GANGNAM), house("h2", SEOCHO)], r19);
+    negative([house("selling", GANGNAM)], { ...r19, transferDate: new Date("2021-06-01") });
+  });
+  it("[NR-Q4-13] 비조정 OFF → exclusion 단계 없음 · 문장 없음", () => {
+    const { off } = negative([house("selling", GANGNEUNG), house("h2", GANGNAM)]);
+    expect(ids(off.n)).not.toContain("exclusion");
+  });
+  // MHS2612-MS-43 · P-12-V12 — 배제 사유가 0건인데 1세대 OFF만으로 중과가 되는 도달 시료(실측): §155⑳ 시나리오 B 성립 카드(918 제외 호)는
+  // 1세대 ON에서는 카드 행을 더하지 않아(R2) 주택 1채 → 중과 아님, OFF에서는 R5가 행을 더해 2주택 중과다. 반사실에 배제 사유가 없어도 설명이 있어야 한다.
+  it("[NR-Q4-15] ⑳ B 성립 카드(918 제외 호) · 1세대 OFF → 배제 사유 0건 — 대체 문장 1개 · basis []", () => {
+    const D = (x: string) => new Date(x);
+    const rhe = {
+      applyException: true, scenario: "B", priorRentalExemptionHistory: "none",
+      rentalUnits: [{
+        businessRegistrationDate: D("2019-03-01"), rentalRegistrationDate: D("2019-03-01"), rentalCategory: "long_general", rentalAcquisitionType: "purchase",
+        isApartment: false, region: "seoul-metro", regionCode: GANGNAM, standardPriceAtRentalStart: 250_000_000, acquisitionOfficialPrice: 250_000_000,
+        isNationalSizeHousing: true, hasMinimum2Units: true, rentalMonths: 80, requirementsConfirmed: true, rentalAutoTermination: false, isExcluded918Rule: true,
+      }],
+      priorResidenceTransferDate: D("2016-08-25"), standardPriceAtAcquisition: 300_000_000, standardPriceAtPriorTransfer: 450_000_000,
+      standardPriceAtTransfer: 500_000_000, postRegistrationResidenceMonths: 30, wasRegisteredRentalOrChildcare: true,
+    };
+    const over = { transferDate: new Date("2026-08-01"), rentalHousingException: rhe, residencePeriodMonths: 30, householdHousingCount: 2 } as Partial<TransferTaxInput>;
+    const { on, off } = ON_OFF([house("selling", GANGNAM)], over);
+    expect(on.headline.surchargeType).toBe("none"); // 구별력 — ON은 카드 행 없이 주택 1채
+    expect(off.headline.exclusionReasons).toHaveLength(0);
+    expect(off.n.stage).toBe("surcharged");
+    expect(step(off.n, "exclusion").sentences.filter((t) => t === FALLBACK)).toEqual([FALLBACK]);
+    expect(q4Sentences(off.n)).toEqual([]); // 사유 문장(PREFIX)과 겹치지 않는다
+    expect(step(off.n, "exclusion").basis).toEqual([]);
+    expect(allText(on.n)).not.toContain(FALLBACK);
+  });
+  it("[NR-Q4-14] 문화유산 OFF → 반사실을 돌리지 않는다(excluded) — 1세대 문장 없음", () => {
+    const { off } = negative([house("selling", GANGNAM, { isCulturalHeritage: true }), house("h2", SEOCHO)]);
+    expect(off.n.stage).toBe("excluded");
+    expect(step(off.n, "exclusion").sentences[0]).toBe("국가유산(문화재) 주택.");
   });
 });

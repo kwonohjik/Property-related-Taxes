@@ -84,7 +84,7 @@ export async function run(f: TransferFormData) {
 }
 
 /** 증여자가 증여로 취득(§163⑨ 평가액 = 취득가액 경로) — 지분 카드도 같은 취득(같은 날 · 같은 원인) */
-const GIFT_ACQ = { acquisitionCause: "gift", acquisitionDate: "2015-01-01", donorAcquisitionDate: "1970-01-01", giftDonorRelation: "lineal_ascendant", giftSameHousehold: "no", mixedHousingGiftValueOverride: "400000000", mixedCommercialGiftValueOverride: "300000000" };
+const GIFT_ACQ = { acquisitionCause: "gift", acquisitionDate: "2015-01-01", donorAcquisitionDate: "1970-01-01", giftDonorRelation: "lineal", giftSameHousehold: "no", mixedHousingGiftValueOverride: "400000000", mixedCommercialGiftValueOverride: "300000000" };
 const S3C = { ...BG_MKT, bgMortgageAttribution: "split", bgMortgageSplitHousing: "200000000", bgMortgageSplitCommercial: "100000000", bgMortgageSplitUnallocated: "300000000" };
 const SAMPLES: [name: string, bg: Over, obj: Over, form: Over, single: number, axisB: number, ratios?: string[]][] = [
   ["S1 기준시가 보충 승 · 불분명 6억", BG_STD, {}, {}, 67_033_120, 67_033_120],

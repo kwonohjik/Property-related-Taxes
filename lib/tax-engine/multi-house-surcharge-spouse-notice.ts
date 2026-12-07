@@ -19,7 +19,7 @@ import { readSpouseHolding } from "./spouse-holding-at-transfer";
 import { spouseSideOriginOf } from "./spouse-holding-at-transfer";
 import type { HouseInfo, MultiHouseSurchargeInput, MultiHouseSurchargeResult, PresaleRight } from "./types/multi-house-surcharge.types";
 
-const differs = (a: MultiHouseSurchargeResult, b: MultiHouseSurchargeResult): boolean =>
+export const differs = (a: MultiHouseSurchargeResult, b: MultiHouseSurchargeResult): boolean =>
   a.surchargeApplicable !== b.surchargeApplicable || a.surchargeType !== b.surchargeType;
 
 const unanswered = (h: Pick<HouseInfo, "spouseHeldAtTransfer" | "isSpouseOwned">): boolean => {

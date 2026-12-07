@@ -439,14 +439,15 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
     id: "SPECIAL.LONG_TERM_RENTAL_HOUSE_EXEMPT",
     citation: "조특법 §97",
     // ② 「임대주택은 그 거주자의 소유주택으로 보지 아니한다」 — 비과세 주택 수 제외(`RENTAL_HOUSE_COUNT_EXCLUSION`)
-    keywords: ["국민주택", "5년 이상 임대", "양도소득세의 100분의 50에 상당하는 세액을 감면", "그 거주자의 소유주택으로 보지 아니한다"],
+    // MHS2612-MS-25 「대통령령으로 정하는 거주자가」 — 비거주자 3호 닫기(`surcharge-non-resident.ts`)의 거주자 요건 근거
+    keywords: ["국민주택", "5년 이상 임대", "양도소득세의 100분의 50에 상당하는 세액을 감면", "그 거주자의 소유주택으로 보지 아니한다", "대통령령으로 정하는 거주자가"],
     keywordMode: "ALL",
   },
   {
     id: "SPECIAL.NEW_BUILD_RENTAL_EXEMPT",
     citation: "조특법 §97의2",
     // ② 「제97조제2항부터 제4항까지의 규정을 준용한다」 — 비과세 주택 수 제외(`RENTAL_HOUSE_COUNT_EXCLUSION`)
-    keywords: ["신축임대주택", "5년 이상 임대한 후 양도", "양도소득세를 면제", "제97조제2항부터 제4항까지의 규정을 준용한다"],
+    keywords: ["신축임대주택", "5년 이상 임대한 후 양도", "양도소득세를 면제", "제97조제2항부터 제4항까지의 규정을 준용한다", "대통령령으로 정하는 거주자가"],
     keywordMode: "ALL",
   },
   {
@@ -470,7 +471,7 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "SPECIAL.UNSOLD_HOUSE_1995",
     citation: "조특법 §98",
-    keywords: ["미분양 국민주택", "5년 이상 보유ㆍ임대", "100분의 20으로 한다"],
+    keywords: ["미분양 국민주택", "5년 이상 보유ㆍ임대", "100분의 20으로 한다", "거주자가 대통령령으로 정하는 미분양 국민주택"],
     keywordMode: "ALL",
   },
   {
@@ -540,13 +541,13 @@ export const TRANSFER_ADDITIONS: VerificationRule[] = [
   {
     id: "SPECIAL.NEW_HOUSE_1998_BUYER",
     citation: "조특법 §99",
-    keywords: ["신축주택", "1998년 5월 22일부터 1999년 6월 30일", "양도소득금액을 양도소득세 과세대상소득금액에서 빼"],
+    keywords: ["신축주택", "1998년 5월 22일부터 1999년 6월 30일", "양도소득금액을 양도소득세 과세대상소득금액에서 빼", "거주자(주택건설사업자는 제외한다)가"],
     keywordMode: "ALL",
   },
   {
     id: "SPECIAL.NEW_HOUSE_2013_BUYER",
     citation: "조특법 §99의2",
-    keywords: ["2013년 4월 1일부터 2013년 12월 31일", "양도소득세의 100분의 100에 상당하는 세액을 감면", "1세대 1주택자의 주택"],
+    keywords: ["2013년 4월 1일부터 2013년 12월 31일", "양도소득세의 100분의 100에 상당하는 세액을 감면", "1세대 1주택자의 주택", "거주자 또는 비거주자가"],
     keywordMode: "ALL",
   },
   {
