@@ -224,7 +224,11 @@ describe("MHS2612-MS-43 1세대 아님 반사실 설명 (NR-Q4)", () => {
     off: narrate(input(houses, { ...over, isOneHousehold: false })),
   });
   const q4Sentences = (n: ReturnType<typeof narrate>["n"]) => step(n, "exclusion")?.sentences.filter((t) => t.startsWith(PREFIX)) ?? [];
-  const noQ4 = (n: ReturnType<typeof narrate>["n"]) => expect(allText(n)).not.toContain(PREFIX);
+  const FALLBACK = "1세대가 아니라고 선택해 1세대를 전제로 한 규정을 적용하지 않았습니다 — 1세대로 판정하면 다주택 중과 대상이 아닙니다.";
+  const noQ4 = (n: ReturnType<typeof narrate>["n"]) => {
+    expect(allText(n)).not.toContain(PREFIX);
+    expect(allText(n)).not.toContain(FALLBACK);
+  };
   /** 같은 입력을 1세대 ON으로 판정한 배제 사유 detail — 호를 문자열로 다시 적지 않는다 */
   const expectQ4 = (houses: object[], over: Partial<TransferTaxInput>, clauseText: string) => {
     const { on, off } = ON_OFF(houses, over);
@@ -292,6 +296,30 @@ describe("MHS2612-MS-43 1세대 아님 반사실 설명 (NR-Q4)", () => {
   it("[NR-Q4-13] 비조정 OFF → exclusion 단계 없음 · 문장 없음", () => {
     const { off } = negative([house("selling", GANGNEUNG), house("h2", GANGNAM)]);
     expect(ids(off.n)).not.toContain("exclusion");
+  });
+  // MHS2612-MS-43 · P-12-V12 — 배제 사유가 0건인데 1세대 OFF만으로 중과가 되는 도달 시료(실측): §155⑳ 시나리오 B 성립 카드(918 제외 호)는
+  // 1세대 ON에서는 카드 행을 더하지 않아(R2) 주택 1채 → 중과 아님, OFF에서는 R5가 행을 더해 2주택 중과다. 반사실에 배제 사유가 없어도 설명이 있어야 한다.
+  it("[NR-Q4-15] ⑳ B 성립 카드(918 제외 호) · 1세대 OFF → 배제 사유 0건 — 대체 문장 1개 · basis []", () => {
+    const D = (x: string) => new Date(x);
+    const rhe = {
+      applyException: true, scenario: "B", priorRentalExemptionHistory: "none",
+      rentalUnits: [{
+        businessRegistrationDate: D("2019-03-01"), rentalRegistrationDate: D("2019-03-01"), rentalCategory: "long_general", rentalAcquisitionType: "purchase",
+        isApartment: false, region: "seoul-metro", regionCode: GANGNAM, standardPriceAtRentalStart: 250_000_000, acquisitionOfficialPrice: 250_000_000,
+        isNationalSizeHousing: true, hasMinimum2Units: true, rentalMonths: 80, requirementsConfirmed: true, rentalAutoTermination: false, isExcluded918Rule: true,
+      }],
+      priorResidenceTransferDate: D("2016-08-25"), standardPriceAtAcquisition: 300_000_000, standardPriceAtPriorTransfer: 450_000_000,
+      standardPriceAtTransfer: 500_000_000, postRegistrationResidenceMonths: 30, wasRegisteredRentalOrChildcare: true,
+    };
+    const over = { transferDate: new Date("2026-08-01"), rentalHousingException: rhe, residencePeriodMonths: 30, householdHousingCount: 2 } as Partial<TransferTaxInput>;
+    const { on, off } = ON_OFF([house("selling", GANGNAM)], over);
+    expect(on.headline.surchargeType).toBe("none"); // 구별력 — ON은 카드 행 없이 주택 1채
+    expect(off.headline.exclusionReasons).toHaveLength(0);
+    expect(off.n.stage).toBe("surcharged");
+    expect(step(off.n, "exclusion").sentences.filter((t) => t === FALLBACK)).toEqual([FALLBACK]);
+    expect(q4Sentences(off.n)).toEqual([]); // 사유 문장(PREFIX)과 겹치지 않는다
+    expect(step(off.n, "exclusion").basis).toEqual([]);
+    expect(allText(on.n)).not.toContain(FALLBACK);
   });
   it("[NR-Q4-14] 문화유산 OFF → 반사실을 돌리지 않는다(excluded) — 1세대 문장 없음", () => {
     const { off } = negative([house("selling", GANGNAM, { isCulturalHeritage: true }), house("h2", SEOCHO)]);

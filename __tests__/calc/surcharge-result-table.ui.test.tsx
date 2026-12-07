@@ -324,6 +324,9 @@ describe("RV-15 1세대 아님 설명 (MS-43)", () => {
     const exclusion = screen.getByTestId("surcharge-step-exclusion");
     const line = within(exclusion).getByText(/^1세대가 아니라고 선택해 적용하지 않은 중과 배제:/);
     expect(line.textContent).toContain("§167의10①15호");
+    // 새 법령 칩 없음(basis []) — 칩 묶음(div.flex-wrap)은 basis가 있을 때만 그려지고, 칩 라벨 span은 그 안에서만 나온다
+    expect(exclusion.querySelector("div.flex-wrap")).toBeNull();
+    expect(exclusion.querySelectorAll("span")).toHaveLength(0);
     expect(document.body.textContent).not.toContain(S1_TEXT);
     expect(document.body.textContent).not.toMatch(/\b(selling|h2)\b/);
     cleanup();
