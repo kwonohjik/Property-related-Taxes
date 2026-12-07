@@ -7,6 +7,7 @@
 
 import React from "react";
 import { Text, View, StyleSheet } from "@react-pdf/renderer";
+import { BESSHI_FONT_STACK } from "@/lib/pdf/fonts";
 import type {
   Heir,
   InheritanceTaxResult,
@@ -18,7 +19,7 @@ import {
 } from "@/lib/calc/heir-allocation-summary";
 
 const s = StyleSheet.create({
-  section: { marginTop: 12, fontFamily: "Korean" as "Helvetica" },
+  section: { marginTop: 12, fontFamily: [...BESSHI_FONT_STACK] },
   title: { fontSize: 11, fontWeight: 700, marginBottom: 6, color: "#5b21b6" },
   table: { borderTop: 0.5, borderColor: "#c4b5fd", marginTop: 4 },
   row: {
