@@ -117,7 +117,7 @@ export function ShortTermReinheritSection({
           {isShortTermReinheritPre2020Regime(form.deathDate) && (
             <FieldCard
               label="전의 상속세 상당액"
-              hint="2019.12.31. 이전 상속개시분은 재상속분 재산가액 합계에서 이 금액을 뺍니다(구 §30③). 재상속분 재산은 1차에서 받은 것 전부를 1차 가액으로 적고, 상속세를 냈는지와 관계없이 뺍니다. 없으면 0."
+              hint="2019.12.31. 이전 상속개시분은 재상속분 재산가액 합계에서 이 금액을 뺍니다(구 §30③). 1차 상속 때 실제 부담한 상속세(신고세액공제 등을 뺀 뒤) 중 재상속 재산 몫이고, 누가 냈는지와 관계없이 뺍니다. 없으면 0."
             >
               <CurrencyInput
                 label="전의 상속세 상당액"
