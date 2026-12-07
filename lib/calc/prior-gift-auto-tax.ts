@@ -121,10 +121,15 @@ function isAggregatable(g: PriorGift): boolean {
  *   앞 회차 공제 = Min(앞 회차 기납부 증여세 합, 합산 산출세액 × 앞 회차 과세표준 ÷ 합산 과세표준)  [§58]
  *   이 회차 세액 = 합산 산출세액 − 앞 회차 공제
  *
+ * §58② 「가산한 증여재산의 과세표준」(재산세과-289, 2009.9.23. · 서일46014-10913, 2003.7.11.):
+ *   - 그 증여 당시 증여재산공제가 적용됐으면 → 증여재산가액 − 그 공제액
+ *   - 적용되지 않았으면(더 앞 증여가 공제를 다 썼으면) → 증여재산가액 − 이번 합산의 공제액을
+ *     합산 대상 증여재산가액 비율로 안분한 금액
+ *   더 앞 증여가 합산기간 밖으로 빠진 3차 합산에서 차이가 난다
+ *   (1997 4천만·2001 4천만·2009 2천만 → 2009분 1,000,000. 이번 합산 안 순차 공제로 나누면 2,000,000).
+ *
  * 앞 회차 세액은 그 행에 입력된 「기납부 증여세」 값을 쓴다(신고서에서 옮긴 값 존중).
  * 같은 날 증여는 입력 순서로 앞뒤를 정한다. 앞 회차가 없으면 단순 1건 값과 같다.
- * 한계: 합산기간이 앞 회차를 일부만 포함할 때 앞 회차 과세표준은 이 합산 안의 순차 공제로 다시 나눈다
- *   (재산세과-289의 공제액 안분과 다를 수 있다 — 한도가 걸리는 경우에만 차이).
  *
  * @param gifts 사전증여 목록 전체 (화면 입력 순서)
  * @param index 계산할 행
@@ -151,18 +156,31 @@ export function autoComputePriorGiftTaxInList(gifts: PriorGift[], index: number)
 
   const windowIdx = [...priorIdx, index];
   const relation = inheritanceRowRelation(target.doneeRelation);
-  const deductions = relation
-    ? sequentialRelationDeductions(
-        windowIdx.map((i) => ({
-          giftDate: gifts[i].giftDate,
-          donorRelation: relation,
-          giftAmount: gifts[i].giftAmount,
-        })),
-      )
-    : windowIdx.map(() => 0);
-  const bases = windowIdx.map((i, k) => Math.max(0, gifts[i].giftAmount - deductions[k]));
-  const totalBase = bases.reduce((s, b) => s + b, 0);
-  const priorBase = bases.slice(0, -1).reduce((s, b) => s + b, 0);
+  const deductionsOf = (idx: number[]) =>
+    relation
+      ? sequentialRelationDeductions(
+          idx.map((i) => ({ giftDate: gifts[i].giftDate, donorRelation: relation, giftAmount: gifts[i].giftAmount })),
+        )
+      : idx.map(() => 0);
+  // 이번 합산의 과세표준 — 합산기간 안 증여에 §53 공제를 날짜순으로
+  const windowDeductions = deductionsOf(windowIdx);
+  const windowAmount = windowIdx.reduce((s, i) => s + gifts[i].giftAmount, 0);
+  const totalBase = Math.max(0, windowAmount - windowDeductions.reduce((s, d) => s + d, 0));
+  const currentDeduction = windowAmount - totalBase;
+
+  // 앞 회차 과세표준(§58② 한도 분자) — 그 증여 당시 받은 공제(같은 수증자 전체 순차)로 판정
+  const donorIdx = gifts
+    .map((_, i) => i)
+    .filter((i) => isAggregatable(gifts[i]) && gifts[i].doneeId === target.doneeId);
+  const originalDeductions = deductionsOf(donorIdx);
+  const originalDeductionOf = (i: number) => originalDeductions[donorIdx.indexOf(i)] ?? 0;
+  const priorBase = priorIdx.reduce((s, i) => {
+    const amount = gifts[i].giftAmount;
+    const original = originalDeductionOf(i);
+    const deduction =
+      original > 0 ? original : safeMultiplyThenDivide(currentDeduction, amount, windowAmount);
+    return s + Math.max(0, amount - deduction);
+  }, 0);
 
   const aggregatedTax = estimateTax(totalBase, target.giftDate);
   const priorPaid = priorIdx.reduce((s, i) => s + (gifts[i].giftTaxPaid ?? 0), 0);
