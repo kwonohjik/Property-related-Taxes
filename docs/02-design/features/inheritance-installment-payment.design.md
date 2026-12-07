@@ -440,4 +440,4 @@ anchor `__tests__/tax-engine/inheritance/installment-textbook-general-case.test.
 
 입력: 4단계 체크리스트 칩 「연부연납 신청 (§71)」 → `GiftInstallmentSection`(기간·허가일·부칙 선택 2·미래 가산율). 분납과 배타(§70② 단서 — 양쪽 토글 disabled + ⑧ 차단). API 미전송(결과 화면 투영, 상속과 같음). ⑧ `giftInstallmentError`(`lib/calc/gift-installment.ts`) = 화면 선택지와 같은 상한.
 
-🟡 확인 필요(이번 범위 밖): 공용 신고기한 헬퍼가 `addMonths(말일, n)`이라 30일·28일로 끝나는 달은 하루~사흘 짧다(증여일 2025-04-10 → 2025-07-30, 민법 §157·§160①로는 2025-07-31). 증여·상속 신고기한을 쓰는 곳 전반에 걸친 별건.
+✅ 2026-12-07 정정: 공용 신고기한 헬퍼가 `addMonths(말일, n)`이라 30·28일로 끝나는 달에서 1~3일 짧던 결함을 `monthEndPeriodEnd`(민법 §157·§160① — 만료 월의 말일)로 고쳤다. anchor `__tests__/calc/month-end-filing-deadline.anchor.test.ts`.

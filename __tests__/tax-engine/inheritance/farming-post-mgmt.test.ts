@@ -144,8 +144,8 @@ describe("calcFarmingPostMgmt — 신고기한 §18의3⑦", () => {
       ...BASE,
       violationDate: "2028-02-10",
     });
-    // 2028은 윤년 → 2/29 + 6개월 = 2028-08-29
-    expect(r.reportDeadline).toBe("2028-08-29");
+    // 2028은 윤년 → 2/29 말일부터 6개월 = 2028-08-31 (민법 §157·§160① — 말일 다음날부터 역으로 세어 만료 월의 말일)
+    expect(r.reportDeadline).toBe("2028-08-31");
   });
 });
 

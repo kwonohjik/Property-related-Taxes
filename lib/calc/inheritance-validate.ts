@@ -25,7 +25,8 @@ import { validateUnlistedStockV2 } from "./inheritance-validate-unlisted";
 import { listedStockPremiumError } from "./inheritance-validate-unlisted";
 export { validateUnlistedStockV2 };
 import { isCompleteResidentNumber } from "@/lib/calc/resident-number";
-import { endOfMonth, addMonths, format } from "@/lib/tax-engine/utc-date";
+import { format } from "@/lib/tax-engine/utc-date";
+import { monthEndPeriodEnd } from "@/lib/tax-engine/civil-period";
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
 import { casualtyLossDateMissing } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
@@ -277,7 +278,7 @@ export function validateInheritanceTaxInput(
     if (input.deathDate && casualtyLoss.disasterDate) {
       const deathDateObj = toOptionalDate(input.deathDate);
       if (deathDateObj) {
-        const filingDeadline = format(addMonths(endOfMonth(deathDateObj), 6), "yyyy-MM-dd");
+        const filingDeadline = format(monthEndPeriodEnd(deathDateObj, 6), "yyyy-MM-dd");
         if (casualtyLoss.disasterDate > filingDeadline) {
           return `§23 요건: 신고기한(${filingDeadline}) 이내 발생한 재난이어야 합니다.`;
         }

@@ -15,7 +15,8 @@
  * 정수 연산: 이자상당액 BigInt 단일 floor (applyRate 다중 호출 정밀도 손실 회피)
  */
 
-import { addMonths, addYears, differenceInDays, endOfMonth, isAfter, parseISO } from "../utc-date";
+import { addYears, differenceInDays, isAfter, parseISO } from "../utc-date";
+import { monthEndPeriodEnd } from "../civil-period";
 
 import { calcInheritanceGiftTax } from "../inheritance-gift-common";
 import type {
@@ -103,8 +104,8 @@ function calcInterestAmount(
 
 function calcReportDeadline(violationDate: string): string {
   const date = parseISO(violationDate);
-  const monthEnd = endOfMonth(date);
-  const deadline = addMonths(monthEnd, 6);
+  // 말일 다음날부터 6개월 = 만료 월의 말일 (민법 §157·§160①)
+  const deadline = monthEndPeriodEnd(date, 6);
   // YYYY-MM-DD 직렬화
   return deadline.toISOString().slice(0, 10);
 }

@@ -94,6 +94,16 @@ export function periodEndFromMonths(event: Date, months: number): Date {
   return civilPeriodEnd(new Date(dayKey(event) + DAY_MS), months);
 }
 
+/**
+ * 「`event`가 속하는 달의 말일부터 `months`개월」의 만료일 — 상증법 §67①·§68①·§18의2⑨·법인세법 §60① 등.
+ * 말일은 초일불산입(민법 §157)이라 다음 달 1일부터 역으로 센다(§160①) → **만료 월의 말일**이다.
+ * `addMonths(endOfMonth(event), months)`는 말일이 30·28일인 달에서 짧다(4.30 + 3개월 = 7.30 · 법정 7.31,
+ * 2.28 + 3개월 = 5.28 · 법정 5.31). 말일인 기한에서 다시 세는 「기한이 지난 후 N개월」(§70② 분납)도 같다.
+ */
+export function monthEndPeriodEnd(event: Date, months: number): Date {
+  return new Date(Date.UTC(event.getUTCFullYear(), event.getUTCMonth() + months + 1, 0));
+}
+
 /** 「`event`한 날부터 `years`년 이상이 지난 후」를 충족하는 **최초의 날**(= 만료일 다음날) */
 export function firstDayAfterPeriod(event: Date, years: number): Date {
   return new Date(dayKey(periodEndFrom(event, years)) + DAY_MS);

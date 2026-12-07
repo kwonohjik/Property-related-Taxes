@@ -12,13 +12,12 @@
 
 import { useState } from "react";
 import {
-  addMonths,
-  endOfMonth,
   format,
   isRealIsoDate,
   localTodayAsUtc,
   parseISO,
 } from "@/lib/tax-engine/utc-date";
+import { monthEndPeriodEnd } from "@/lib/tax-engine/civil-period";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import {
@@ -90,7 +89,7 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
     const filingDeadline =
       props.filingDeadline && isRealIsoDate(props.filingDeadline)
         ? parseISO(props.filingDeadline)
-        : addMonths(endOfMonth(eventDate), 3);
+        : monthEndPeriodEnd(eventDate, 3);
     const max = giftMaxYears(filingDeadline, props.giftSpecialTreatment);
     return {
       finalTax: props.finalTax,
@@ -121,7 +120,7 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
     input: {
       finalTax: result.finalTax,
       eventDate,
-      filingDeadline: addMonths(endOfMonth(eventDate), filingMonths),
+      filingDeadline: monthEndPeriodEnd(eventDate, filingMonths),
       familyBusiness: useFb
         ? {
             familyBusinessValue: fbValue,

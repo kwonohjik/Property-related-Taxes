@@ -22,8 +22,9 @@ const base: GiftInstallmentSlice = {
 
 describe("신고기한·기간 상한", () => {
   it("GV-1 신고기한 = 증여일 말일 + 3개월, §68① 단서 기한이 있으면 그 기한", () => {
-    // 31일로 끝나는 달(3월) — 30일·28일로 끝나는 달의 말일 기산은 별도 확인 항목(공용 헬퍼 결함)
     expect(giftInstallmentFilingDeadline({ ...base, giftDate: "2025-03-10" })).toBe("2025-06-30");
+    // 30일로 끝나는 달 — 말일 다음날부터 3개월 = 7/31 (민법 §157·§160①)
+    expect(giftInstallmentFilingDeadline(base)).toBe("2025-07-31");
     expect(giftInstallmentFilingDeadline({ ...base, statutoryDeadline: "2025-09-30" })).toBe("2025-09-30");
   });
 
