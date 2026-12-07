@@ -9,6 +9,13 @@
  *
  * 공제율(§30②2호 — 경과 구간별):
  *   1년 이내 100% / 2년 이내 90% / 3년 이내 80% / … / 10년 이내 10% / 10년 초과 0%
+ *
+ * 시기 구분(2차 상속개시일 기준):
+ *   2003.1.1.~2019.12.31. — 구 §30③(법률 제6780호 신설·부칙 §2) 「재상속분의 재산가액은 전의
+ *     상속재산가액에서 전의 상속세 상당액을 차감한 것」. 법률 제16846호(2019.12.31.)가 ③을 바꾸고
+ *     부칙 §2로 2020.1.1. 이후 상속개시분부터 적용 → 그 전 상속개시분은 상당액을 뺀다.
+ *     납부 여부·납부 재원과 관계없이 전액 차감(조심2015부0091).
+ *   2002.12.31. 이전 — 계산 범위 밖(validate 차단).
  */
 
 import { differenceInYears, addYears, parseISO } from "../utc-date";
@@ -37,6 +44,24 @@ const SHORT_TERM_CREDIT_RATES: { maxYears: number; rate: number }[] = [
   { maxYears: 9, rate: 0.2 },
   { maxYears: 10, rate: 0.1 },
 ];
+
+// ============================================================
+// 시기 구분 (2차 상속개시일)
+// ============================================================
+
+/** 구 §30③(상속세 상당액 차감)이 적용되는 2차 상속개시일 첫날 — 법률 제6780호 시행일 */
+export const SHORT_TERM_REINH_PRE2020_START = "2003-01-01";
+/** 구 §30③이 적용되는 2차 상속개시일 마지막 날 — 법률 제16846호 부칙 §2(2020.1.1. 이후 상속개시분부터 현행) */
+export const SHORT_TERM_REINH_PRE2020_END = "2019-12-31";
+
+/** 2차 상속개시일이 구 §30③(전의 상속세 상당액 차감) 구간인지 */
+export function isShortTermReinheritPre2020Regime(deathDate: string | undefined): boolean {
+  return (
+    !!deathDate &&
+    deathDate >= SHORT_TERM_REINH_PRE2020_START &&
+    deathDate <= SHORT_TERM_REINH_PRE2020_END
+  );
+}
 
 // ============================================================
 // 공제율 조회
@@ -109,6 +134,13 @@ export interface ShortTermReinheritInput {
    * 미입력/0 시 전부재상속(분수=1) fallback.
    */
   shortTermReinheritPriorEstateValue?: number;
+  /** 2차(현재) 상속개시일 — 구 §30③ 시기 구분용 */
+  currentDeathDate?: string;
+  /**
+   * 전의 상속세 상당액 — 구 §30③(2차 상속개시일 2003.1.1.~2019.12.31.)에서
+   * 재상속분 재산가액 합계에서 뺀다. 그 밖의 시기에는 쓰지 않는다.
+   */
+  priorTaxEquivalent?: number;
 }
 
 export interface ShortTermReinheritResult {
@@ -121,6 +153,15 @@ export interface ShortTermReinheritResult {
   perAsset: ShortTermReinheritPerAsset[];
   /** 안분 분수 적용 여부 (전부재상속=false). */
   prorationApplied: boolean;
+  /** 구 §30③ 적용 시 차감 내역 (2차 상속개시일 2003.1.1.~2019.12.31.) */
+  pre2020Deduction?: {
+    /** 재상속분 재산가액 합계(차감 전) */
+    grossValue: number;
+    /** 전의 상속세 상당액 */
+    priorTaxEquivalent: number;
+    /** 차감 후 재상속분 재산가액 (0 미만이면 0) */
+    netValue: number;
+  };
   breakdown: CalculationStep[];
 }
 
@@ -144,6 +185,8 @@ export function calcShortTermReinheritCredit(
     assets,
     shortTermReinheritAssetValue,
     shortTermReinheritPriorEstateValue,
+    currentDeathDate,
+    priorTaxEquivalent,
   } = input;
 
   const creditRate = getShortTermReinheritRate(elapsedYears);
@@ -190,8 +233,28 @@ export function calcShortTermReinheritCredit(
 
   const perAsset: ShortTermReinheritPerAsset[] = [];
   let creditAmount = 0;
+  let pre2020Deduction: ShortTermReinheritResult["pre2020Deduction"];
 
-  if (prorationApplied) {
+  if (isShortTermReinheritPre2020Regime(currentDeathDate) && hasPriorEstate) {
+    // 구 §30③: 재상속분 재산가액 = 전의 상속재산가액 − 전의 상속세 상당액.
+    // 상당액을 재산별로 나누는 방법은 법문에 없어 합계에서 한 번 뺀다(결과 화면에 확인 필요 표시).
+    const grossValue = prorationApplied
+      ? normalizedAssets.reduce((s, a) => s + a.priorValue, 0)
+      : priorEstateValue!;
+    const equivalent = priorTaxEquivalent ?? 0;
+    const netValue = Math.max(0, grossValue - equivalent);
+    const base = safeMultiplyThenDivide(priorTaxPaid, netValue, priorEstateValue!);
+    const credit = applyRate(base, creditRate);
+    creditAmount = credit;
+    prorationApplied = true;
+    pre2020Deduction = { grossValue, priorTaxEquivalent: equivalent, netValue };
+    perAsset.push({
+      name: "재상속분 합계 − 전의 상속세 상당액",
+      priorValue: netValue,
+      base,
+      credit,
+    });
+  } else if (prorationApplied) {
     // §30②1호 약분: 재산별 floor(전 산출세액 × priorValue / 전 상속재산가액) × 공제율
     normalizedAssets.forEach((a, i) => {
       const base = safeMultiplyThenDivide(priorTaxPaid, a.priorValue, priorEstateValue!);
@@ -229,6 +292,14 @@ export function calcShortTermReinheritCredit(
     },
   ];
 
+  if (pre2020Deduction) {
+    breakdown.push({
+      label: `재상속분 재산가액 ${pre2020Deduction.grossValue.toLocaleString()} − 전의 상속세 상당액 ${pre2020Deduction.priorTaxEquivalent.toLocaleString()} = ${pre2020Deduction.netValue.toLocaleString()} (2019.12.31. 이전 상속개시분)`,
+      amount: pre2020Deduction.netValue,
+      lawRef: TAX_CREDIT.SHORT_TERM_REINH_PRE2020,
+    });
+  }
+
   if (prorationApplied) {
     breakdown.push({
       label: `재상속분 안분 (재산 ${perAsset.length}건, 전의 상속재산가액 ${priorEstateValue!.toLocaleString()}) — §30②1호`,
@@ -257,6 +328,7 @@ export function calcShortTermReinheritCredit(
     band: elapsedYears,
     perAsset,
     prorationApplied,
+    pre2020Deduction,
     breakdown,
   };
 }

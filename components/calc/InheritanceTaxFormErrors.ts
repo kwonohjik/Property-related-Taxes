@@ -85,6 +85,7 @@ const INHERITANCE_FIELD_LABELS: Record<string, string> = {
   shortTermReinheritTaxPaid: "단기재상속 — 전 상속세액",
   shortTermReinheritAssetValue: "단기재상속 재산가액",
   shortTermReinheritPriorEstateValue: "단기재상속 — 전 상속재산가액",
+  shortTermReinheritPriorTaxEquivalent: "단기재상속 — 전의 상속세 상당액",
   isFiledOnTime: "법정신고기한 내 신고",
   filingStatus: "신고 상태",
   statutoryDeadline: "법정신고기한",

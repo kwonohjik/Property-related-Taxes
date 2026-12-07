@@ -15,6 +15,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   deriveShortTermReinheritBand,
   getShortTermReinheritRate,
+  isShortTermReinheritPre2020Regime,
 } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import type { FormState, FormSet } from "./shared";
 
@@ -112,6 +113,20 @@ export function ShortTermReinheritSection({
               onChange={(v) => set({ shortTermReinheritPriorEstateValue: v })}
             />
           </FieldCard>
+
+          {isShortTermReinheritPre2020Regime(form.deathDate) && (
+            <FieldCard
+              label="전의 상속세 상당액"
+              hint="2019.12.31. 이전 상속개시분은 재상속분 재산가액 합계에서 이 금액을 뺍니다(구 §30③). 재상속분 재산은 1차에서 받은 것 전부를 1차 가액으로 적고, 상속세를 냈는지와 관계없이 뺍니다. 없으면 0."
+            >
+              <CurrencyInput
+                label="전의 상속세 상당액"
+                hideLabel
+                value={form.shortTermReinheritPriorTaxEquivalent}
+                onChange={(v) => set({ shortTermReinheritPriorTaxEquivalent: v })}
+              />
+            </FieldCard>
+          )}
 
           {/* 재상속분 재산 목록 (재산별 구분) */}
           <div className="rounded-md border border-sky-100 bg-white/60 dark:bg-white/5 p-2.5 space-y-2">

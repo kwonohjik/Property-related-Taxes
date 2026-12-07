@@ -446,6 +446,8 @@ export const inheritanceTaxCreditInputSchema = z.object({
   // ⑫ 동기화 지점: 누락 시 Zod strip → 엔진 미도달 침묵 오류 차단.
   shortTermReinheritAssetValue: z.number().int().nonnegative().optional(),
   shortTermReinheritPriorEstateValue: z.number().int().nonnegative().optional(),
+  // 구 §30③ 전의 상속세 상당액 (2차 상속개시 2003.1.1.~2019.12.31.). ⑫ 동기화 지점 — 누락 시 Zod strip.
+  shortTermReinheritPriorTaxEquivalent: z.number().int().nonnegative().optional(),
   isFiledOnTime: z.boolean(),
 });
 

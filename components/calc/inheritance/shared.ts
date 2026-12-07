@@ -204,6 +204,11 @@ export interface FormState extends AppraisalFeeFormFields {
    * 미입력 시 엔진이 전부재상속(분수=1) fallback 처리.
    */
   shortTermReinheritPriorEstateValue: string;
+  /**
+   * 구 §30③ 전의 상속세 상당액 — 상속개시일 2003.1.1.~2019.12.31.일 때만 입력·전송.
+   * 0 허용(빈 문자열=미입력 → validate 차단).
+   */
+  shortTermReinheritPriorTaxEquivalent: string;
 
   // 연부연납 (Step4 끝, 상증법 §71·§72) — 결정세액 미영향 투영 입력
   /** 연부연납 신청 여부 */
@@ -341,6 +346,7 @@ export const INITIAL_FORM: FormState = {
   shortTermReinheritTaxPaid: "",
   shortTermReinheritAssetValue: "",
   shortTermReinheritPriorEstateValue: "",
+  shortTermReinheritPriorTaxEquivalent: "",
 
   // 연부연납 기본값 (§71·§72)
   installmentEnabled: false,

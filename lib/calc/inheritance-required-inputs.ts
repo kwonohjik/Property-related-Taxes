@@ -7,6 +7,10 @@
  * 2026-09-30 Zod↔엔진 필수 점검 2차(#6·#7·#10·#11).
  */
 import {
+  isShortTermReinheritPre2020Regime,
+  SHORT_TERM_REINH_PRE2020_START,
+} from "@/lib/tax-engine/credits/short-term-reinheritance";
+import {
   parseResidentNumber,
   isCompleteResidentNumber,
 } from "@/lib/calc/resident-number";
@@ -79,6 +83,7 @@ export function shortTermReinheritIssue(
         | "shortTermReinheritPriorEstateValue"
         | "shortTermReinheritAssetValue"
         | "shortTermReinheritTaxPaid"
+        | "shortTermReinheritPriorTaxEquivalent"
       >
     | undefined,
   deathDate: string | undefined,
@@ -99,6 +104,31 @@ export function shortTermReinheritIssue(
       ["shortTermReinheritPriorDeathDate"],
       "단기재상속 §30: 1차(전의) 상속개시일은 상속개시일보다 이후일 수 없습니다.",
     );
+  }
+
+  // ── 시기 구분 (2차 상속개시일) ──
+  const applying =
+    credit.shortTermReinheritTaxPaid != null && credit.shortTermReinheritTaxPaid > 0;
+  if (applying && deathDate && deathDate < SHORT_TERM_REINH_PRE2020_START) {
+    return issue(
+      ["shortTermReinheritTaxPaid"],
+      "단기재상속 §30: 상속개시일이 2002.12.31. 이전이면 이 계산기로 계산하지 않습니다(범위 밖).",
+    );
+  }
+  if (applying && isShortTermReinheritPre2020Regime(deathDate)) {
+    // 구 §30③ — 재상속분 재산가액 = 전의 상속재산가액 − 전의 상속세 상당액 (분모 필수)
+    if (!hasPrior) {
+      return issue(
+        ["shortTermReinheritPriorEstateValue"],
+        "단기재상속 §30: 2019.12.31. 이전 상속개시분은 전의 상속재산가액을 입력해야 합니다(구 §30③).",
+      );
+    }
+    if (credit.shortTermReinheritPriorTaxEquivalent == null) {
+      return issue(
+        ["shortTermReinheritPriorTaxEquivalent"],
+        "단기재상속 §30: 2019.12.31. 이전 상속개시분은 전의 상속세 상당액을 입력해야 합니다(구 §30③ — 납부하지 않았어도 뺍니다).",
+      );
+    }
   }
 
   if (hasArrayAssets) {

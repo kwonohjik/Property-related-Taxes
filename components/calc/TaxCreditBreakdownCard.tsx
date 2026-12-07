@@ -173,6 +173,7 @@ function buildSection30Formula(
       priorComputedTax,
       priorEstateValue,
       perAsset,
+      pre2020Deduction,
       creditAmount,
       limit,
     } = detail;
@@ -186,6 +187,16 @@ function buildSection30Formula(
           경과 구간 {band}년 이내 → 공제율 {(creditRate * 100).toFixed(0)}% · 전의 산출세액{" "}
           <Amt val={priorComputedTax} />, 전의 상속재산가액 <Amt val={priorEstateValue} />
         </div>
+        {pre2020Deduction && (
+          <div className="text-gray-600 dark:text-gray-400 mt-1">
+            재상속분 재산가액 = 재상속분 재산 합계 <Amt val={pre2020Deduction.grossValue} /> − 전의 상속세 상당액{" "}
+            <Amt val={pre2020Deduction.priorTaxEquivalent} /> = <Amt val={pre2020Deduction.netValue} />{" "}
+            (구 §30③ · 2019.12.31. 이전 상속개시분)
+            <div className="text-micro">
+              ※ 상속세 상당액을 재산별로 나누는 방법은 법문에 없어 합계에서 한 번 뺐습니다 — 확인 필요
+            </div>
+          </div>
+        )}
         <table className="mt-1 w-full text-caption">
           <thead>
             <tr className="text-gray-600 dark:text-gray-400">
@@ -213,7 +224,8 @@ function buildSection30Formula(
           </tbody>
         </table>
         <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
-          §30③ 한도(산출세액 − §28 − §29) <Amt val={limit} />{" "}
+          {/* 2019.12.31. 이전 상속개시분의 구 §30③은 차감 규정이라 한도 조문 번호를 붙이지 않는다 */}
+          {pre2020Deduction ? "공제 한도" : "§30③ 한도"}(산출세액 − §28 − §29) <Amt val={limit} />{" "}
           {creditAmount <= limit ? "≥ 공제액 → 전액 공제" : "→ 한도까지 공제"}
         </div>
         <div className="text-micro text-gray-600 dark:text-gray-400">

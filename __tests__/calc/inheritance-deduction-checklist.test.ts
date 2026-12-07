@@ -53,6 +53,7 @@ function emptyForm(): ChecklistFormSlice {
     shortTermReinheritTaxPaid: "",
     shortTermReinheritAssetValue: "",
     shortTermReinheritPriorEstateValue: "",
+    shortTermReinheritPriorTaxEquivalent: "",
     shortTermReinheritYears: "",
     deductionChecklistOverrides: {},
   };

@@ -158,6 +158,7 @@ export function Step4({
       form.shortTermReinheritTaxPaid,
       form.shortTermReinheritAssetValue,
       form.shortTermReinheritPriorEstateValue,
+      form.shortTermReinheritPriorTaxEquivalent,
       form.shortTermReinheritYears,
     ].some(has);
   const groupPaymentData =
