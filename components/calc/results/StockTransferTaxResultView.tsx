@@ -54,6 +54,7 @@ import {
   swapExcludedAcquisitionPrice,
 } from "@/lib/calc/stock-swap-display";
 import { Cross1045AdjustmentCard } from "@/components/calc/stock-transfer/Cross1045AdjustmentCard";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import {
   fmt,
   ResultRow,
@@ -62,6 +63,9 @@ import {
   RuleBadges,
   Warnings,
   UnsupportedItemsCard,
+  TransferPriceFormulaCard,
+  DeterminedTaxRows,
+  StockAggregateResultTable,
 } from "@/components/calc/results/StockTransferTaxResultViewHelpers";
 
 interface StockTransferTaxResultViewProps {
@@ -142,79 +146,6 @@ const CATEGORY_LAW_MAP: Record<StockTransferResult["taxCategory"], string> = {
   exit_tax: "소득세법 §118의9",
 };
 
-/**
- * 양도가액 산식 카드 — per_share / total 분기 표시.
- * exchange 모드(transferPriceBreakdown 존재) 또는 split 모드는 표시 안 함.
- */
-function TransferPriceFormulaCard({
-  result,
-  shareCount,
-  transferActualInputMode,
-  perShareTransferPrice,
-}: {
-  result: StockTransferResult;
-  shareCount: number;
-  transferActualInputMode: "per_share" | "total";
-  perShareTransferPrice: number;
-}) {
-  // 교환·분할 모드는 별도 표시 — 본 카드 미렌더
-  if (result.transferPriceBreakdown) return null;
-  /**
-   * 🔴 **`ownTransferPrice`(당회차분)로 등식을 맺는다.** `transferPrice` 는 영 §158②
-   *    기신고분 합산 «후» 총액이라, 그것을 쓰면 「1주당 단가 × 주식수 = 총액」이
-   *    **눈에 보이게 거짓**이 된다(당회차 40,000주 × 37,500 인데 2,100,000,000 이라 적힌다).
-   *    합산분은 아래에 «더하는 줄»로 따로 보여 준다
-   *    ([[feedback_aggregate_display_rederives_engine_value]]).
-   */
-  /**
-   * 특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 «입력한 값 × 주식수» 등식은 조정 전 거래대가와 맺는다 —
-   * `ownTransferPrice`는 조정 «후» 값이라 그대로 쓰면 「1주당 단가 × 주식수 = 총액」이 눈에 보이게 거짓이 된다.
-   * 조정은 바로 아래 `StockRelatedPartyPriceResultCard`가 풀어쓴다.
-   */
-  const rpSale = result.relatedPartyPriceAdjustment?.sale;
-  const rpApplied = rpSale?.applied === true;
-  const own = rpApplied ? rpSale.contractPrice : result.ownTransferPrice;
-  const prior = result.priorAggregation?.transferPrice ?? 0;
-  return (
-    <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 px-4 py-3 text-sm dark:bg-emerald-950/40">
-      <p className="font-semibold text-emerald-800 mb-1 dark:text-emerald-200">양도가액 산식 (§96① 실지거래가액)</p>
-      {transferActualInputMode === "total" ? (
-        <>
-          <p className="text-emerald-900 dark:text-emerald-200">
-            양도가액 합계 직접 입력 = <strong>{fmt(own)}</strong>
-          </p>
-          {shareCount > 0 && (() => {
-            const exact = own % shareCount === 0;
-            const reverse = own / shareCount;
-            return (
-              <p className="text-xs text-emerald-700 mt-1 dark:text-emerald-300">
-                참고: 역산 1주당 단가 = {exact ? reverse.toLocaleString() : reverse.toFixed(4)}
-                {!exact && " (정확히 떨어지지 않음 — 계산에 미사용)"}
-              </p>
-            );
-          })()}
-        </>
-      ) : (
-        <p className="text-emerald-900 dark:text-emerald-200">
-          1주당 양도가액 {perShareTransferPrice.toLocaleString()} × {shareCount.toLocaleString()}주
-          = <strong>{fmt(own)}</strong>
-        </p>
-      )}
-      {prior > 0 && (
-        <p className="text-emerald-900 mt-1 border-t border-emerald-200 pt-1 dark:text-emerald-200">
-          {rpApplied && (
-            <>
-              조정 후 양도가액 <strong>{fmt(result.ownTransferPrice)}</strong>{" "}
-            </>
-          )}
-          + 기신고분 합산 <strong>{fmt(prior)}</strong> (소득세법 시행령 §158②) ={" "}
-          <strong>{fmt(result.transferPrice)}</strong>
-        </p>
-      )}
-    </div>
-  );
-}
-
 export function StockTransferTaxResultView({
   result,
   shareCount,
@@ -249,16 +180,38 @@ export function StockTransferTaxResultView({
     .map((item, index) => ({ item, index }))
     .filter(({ item }) => item.familyBusinessDetail !== undefined);
 
+  const lastItemNotice = isMultiItem ? (
+    <ToneCard tone="amber">
+      <p className="text-xs">
+      분류 배지·산식·상세 카드는 종목 {aggregate.items.length}({taxCategoryLabel(result.taxCategory)} — 마지막으로 입력한 종목) 하나의
+      것입니다. 「계산 결과」 표와 신고서 합계 열은 {aggregate.items.length}종목 합산이고, 다른 종목의 금액은 신고서 종목 열에 있습니다.
+      </p>
+    </ToneCard>
+  ) : null;
+
   // 신고서 양식 헤더용 양도인·과세연도 메타 (디자인 §4.2)
   // — 국외주식 결과 화면과 **같은 훅**을 쓴다. 양도인 분기(전문가 모드 의뢰인 ↔ 내 프로필)를
   //   화면마다 따로 구현하면 신고서의 양도인이 화면마다 달라진다.
+  //
+  // 🔑 다종목이면 종목·증권사·계좌·양도일을 싣지 않는다 — 폼 값은 마지막(편집 중) 종목 하나뿐이라
+  //   합산 신고서가 그 종목의 신고서처럼 인쇄된다. 종목별 내역은 신고서 종목 열이 보인다.
+  //   과세연도는 합산 신고 전체가 같은 과세기간이라 마지막 종목 양도일에서 읽어도 같다.
+  const headerSecurityName = isMultiItem ? `${aggregate.items.length}종목 합산 신고 (종목별 내역은 신고서 종목 열)` : securityName;
   const filingHeaderProps = useStockFilingHeaderMeta({
-    securityName,
-    securityCode,
-    brokerage,
-    accountNumberMasked,
+    securityName: headerSecurityName,
+    securityCode: isMultiItem ? "" : securityCode,
+    brokerage: isMultiItem ? "" : brokerage,
+    accountNumberMasked: isMultiItem ? "" : accountNumberMasked,
     transferDate,
   });
+  const headerCard = (
+    <StockTaxpayerHeaderCard
+      securityName={headerSecurityName}
+      securityCode={isMultiItem ? "" : securityCode}
+      brokerage={isMultiItem ? "" : brokerage}
+      transferDate={isMultiItem ? "" : transferDate}
+    />
+  );
 
   // 출력 항목 선택 (PR-F3) — 기존 printScoped("full"/"form-table") → PrintSelectionPanel 통일.
   // ⚠️ pdf 채널 0(ResultPdfDocument에 stock 섹션 부재) → onPrintPdf 미전달.
@@ -282,8 +235,9 @@ export function StockTransferTaxResultView({
     [hasStx],
   );
 
-  // 비과세 화면
-  if (result.isExempt) {
+  // 비과세 화면 — **단건만**. 다종목에서 대표 `result`(마지막 종목)가 비과세라고 이 화면으로 가면
+  // 다른 종목의 세액이 있는데도 「비과세 · 최종 납부세액 0」이 인쇄된다. 합산 신고는 아래 과세 분기가 합계를 그린다.
+  if (result.isExempt && !isMultiItem) {
     const exemptReasonLabel =
       result.exemptReason === "kotc_sme_mid"
         ? "K-OTC 중소·중견 소액주주 비과세 (§94①3 나목 단서)"
@@ -301,12 +255,7 @@ export function StockTransferTaxResultView({
              앞으로 나오므로 떼어내 자기 leaf(`taxpayer-header`)를 줬다.
         */}
         <PrintSection id="taxpayer-header" selectedIds={selectedPrintIds}>
-          <StockTaxpayerHeaderCard
-          securityName={securityName}
-          securityCode={securityCode}
-          brokerage={brokerage}
-          transferDate={transferDate}
-        />
+          {headerCard}
         </PrintSection>
 
         {/* ② 출력 항목 선택 패널 (선택 항목만 인쇄 — 브라우저 PDF 저장) */}
@@ -382,11 +331,19 @@ export function StockTransferTaxResultView({
             <ResultRow label="기본공제" value={result.basicDeduction} />
             <ResultRow label="과세표준" value={result.taxBase} highlight />
             <ResultRow label="산출세액 (가상)" value={result.calculatedTax} highlight />
-            <ResultRow label="지방소득세 (10%) — 비과세 미적용" value={result.localIncomeTax} />
+            {/* 지방소득세는 비과세 결과에서 0으로 확정돼 가상값이 없다 — 「비과세 미적용」이라 적으면 0이 거짓 값이 된다 */}
+            <ResultRow label="지방소득세 — 비과세로 부과되지 않음" value={result.localIncomeTax} />
           </div>
+          {/* 고지 근거는 비과세 사유별이다 — 위 배지(exemptReasonLabel)와 같은 축 */}
           <div className="bg-emerald-100 dark:bg-emerald-950/30 px-4 py-3 text-xs text-emerald-800 dark:text-emerald-200">
-            ※ §94①3 가목 2) 반대해석(비대주주의 장내 양도는 과세대상 아님)에 따라 위 산출세액은 면제 — 최종 납부세액 <strong>0</strong>.
-            {" "}장외 거래·대주주 양도분이라면 산출세액 <strong>{fmt(result.calculatedTax)}</strong>이 그대로 부과됩니다.
+            {result.exemptReason === "non_major_in_market" ? (
+              <>
+                ※ §94①3 가목 2) 반대해석(비대주주의 장내 양도는 과세대상 아님)에 따라 위 산출세액은 면제 — 최종 납부세액 <strong>0</strong>.
+                {" "}장외 거래·대주주 양도분이라면 산출세액 <strong>{fmt(result.calculatedTax)}</strong>이 그대로 부과됩니다.
+              </>
+            ) : (
+              <>※ {exemptReasonLabel}에 따라 위 산출세액은 부과되지 않습니다 — 최종 납부세액 <strong>0</strong>.</>
+            )}
           </div>
         </div>
         </PrintSection>
@@ -424,12 +381,7 @@ export function StockTransferTaxResultView({
     <div className="space-y-6">
       {/* ① 의뢰인·종목 헤더 카드 — 위 비과세 분기와 **같은 순서**다(제보). */}
       <PrintSection id="taxpayer-header" selectedIds={selectedPrintIds}>
-        <StockTaxpayerHeaderCard
-          securityName={securityName}
-          securityCode={securityCode}
-          brokerage={brokerage}
-          transferDate={transferDate}
-        />
+        {headerCard}
       </PrintSection>
 
       {/* ② 출력 항목 선택 패널 (선택 항목만 인쇄 — 브라우저 PDF 저장) */}
@@ -447,6 +399,8 @@ export function StockTransferTaxResultView({
 
       {/* ④ ── 핵심 결과 (키움배지·분류·결과표·양도가액 산식) ── */}
       <PrintSection id="calculation" selectedIds={selectedPrintIds} className="space-y-6">
+      {/* 다종목 — 분류·산식·상세 카드는 대표 종목(마지막 입력 종목) 하나의 것이다. 그 사실을 화면·인쇄물에 남긴다. */}
+      {isMultiItem && lastItemNotice}
       {/* F-12 키움 자동조회 출처 라벨 */}
       <KiwoomFetchSourceBadge fetchedAt={kiwoomLastFetchedAt} />
 
@@ -483,7 +437,13 @@ export function StockTransferTaxResultView({
         )}
       </div>
 
-      {/* 8항목 결과 표 */}
+      {/*
+        8항목 결과 표 — 다종목이면 **엔진 합계**로 그린다. 대표 `result`는 마지막 종목이라 그 값을 쓰면
+        「총 납부세액」이 신고서 31행 합계와 다르게 인쇄된다.
+      */}
+      {isMultiItem ? (
+        <StockAggregateResultTable aggregate={aggregate.aggregated} />
+      ) : (
       <div className="rounded-xl border border-slate-200 overflow-hidden">
         <div className="bg-slate-50 dark:bg-slate-800/20 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-400">계산 결과</div>
         <div className="divide-y divide-slate-100">
@@ -546,6 +506,12 @@ export function StockTransferTaxResultView({
             </>
           ) : null}
           <ResultRow label="산출세액" value={result.calculatedTax} highlight />
+          <DeterminedTaxRows
+            foreignCredit={0}
+            electronicFilingCredit={result.electronicFilingCredit}
+            penalty={result.underReportPenalty + result.latePaymentPenalty}
+            finalTax={result.finalTax}
+          />
           <ResultRow label="지방소득세 (10%)" value={result.localIncomeTax} />
           {result.clause168_2Credit ? (
             <p className="px-4 pb-2 text-caption text-slate-600 dark:text-slate-400">
@@ -564,6 +530,8 @@ export function StockTransferTaxResultView({
           </div>
         </div>
       </div>
+      )}
+
 
       {/* 양도가액 산식 (per_share / total 분기) */}
       <TransferPriceFormulaCard
@@ -582,6 +550,7 @@ export function StockTransferTaxResultView({
 
       {/* ── 상세 분해·판정 (환산·누진·매매·자본·가산세·보유기간·로트·취득후상장·사례49·대주주) ── */}
       <PrintSection id="detail-cards" selectedIds={selectedPrintIds} className="space-y-6">
+      {isMultiItem && lastItemNotice}
       {/* 환산 취득가 분해 (사례 48) */}
       {result.usedEstimatedAcquisition && result.valuationDetail && (
         <EstimatedValuationBreakdown result={result} />
@@ -691,7 +660,7 @@ export function StockTransferTaxResultView({
        *  [GAP-D] valuationDetail에 부가 필드 직접 노출되어 역산 불필요 */}
       {acqFaceValueOnly && result.valuationDetail?.method === "acq_face_value_only" && (
         <CaseFortyNineFormulaCard
-          transferPrice={result.transferPrice}
+          transferPrice={result.ownTransferPrice ?? result.transferPrice}
           acqFaceValuePerShare={result.valuationDetail.acqFaceValuePerShare ?? 0}
           shareCount={shareCount}
           niPerShare={result.valuationDetail.niPerShare ?? 0}
@@ -704,7 +673,7 @@ export function StockTransferTaxResultView({
           transferStdPriceAfterFloor={result.valuationDetail.finalPerShareValue}
           floor80Applied={result.valuationDetail.netAssetFloorApplied}
           acquisitionStdPriceTotal={result.valuationDetail.acquisitionStdPriceTotal ?? 0}
-          acquisitionPrice={result.acquisitionPrice}
+          acquisitionPrice={result.ownAcquisitionPrice ?? result.acquisitionPrice}
           estimatedDeduction={result.estimatedDeduction ?? 0}
           swapApplied={result.swapApplied === true}
           directExpenses={result.expenses}
@@ -713,6 +682,9 @@ export function StockTransferTaxResultView({
 
       {/* 대주주 판정 카드 (상장 3시장만 — 비상장·기타자산 자동 미렌더) */}
       <MajorShareholderResultCard result={result} />
+
+      {/* 현재 미지원 항목 고지 — 상세 분해 leaf 안에 둔다(밖이면 출력 항목 선택과 무관하게 항상 인쇄된다) */}
+      <UnsupportedItemsCard />
       </PrintSection>
 
       {/* ── 증권거래세 (정보용) — 양도소득세와 별도 납부 ── */}
@@ -725,9 +697,6 @@ export function StockTransferTaxResultView({
           />
         </PrintSection>
       )}
-
-      {/* 현재 미지원 항목 고지 — 종전 개발용 PR 로드맵 카드를 대체한다 */}
-      <UnsupportedItemsCard />
 
       {/* §104⑤ 8호·9호 의제 조정액 — 부동산 8호 과세표준이 입력된 9호 종목에서만 (C-2 / 2-3′) */}
       {result.cross1045Adjustment && (

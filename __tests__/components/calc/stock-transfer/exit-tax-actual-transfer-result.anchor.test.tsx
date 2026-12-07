@@ -103,7 +103,8 @@ describe("R-4 전역 입력 결과는 종전 그대로", () => {
     expect(r.adjustmentDeduction).toBeGreaterThan(0);
     const out = html(<ExitTaxResultCard result={r} />);
     expect(out).not.toContain("exit-actual-transfer-result");
-    expect(out).toContain("조정공제 (§118의12) = 출국일 시가 - 실양도가액 차이분");
+    // RO2612 view-stock-17 — 가격 차이가 아니라 세액(차이 × §118의11 세율)이다
+    expect(out).toContain("조정공제 (§118의12①) = (출국일 양도가액 − 실제 양도가액) × §118의11 세율");
   });
 });
 

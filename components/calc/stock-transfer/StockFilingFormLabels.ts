@@ -139,6 +139,34 @@ export function isExitTaxCategory(result: StockTransferResult): boolean {
   return result.taxCategory === "exit_tax";
 }
 
+/**
+ * 기타자산 주식(§94①4호 다목·라목)인가 — §94② 우선으로 4호가 된 상장·비상장 주식 포함(엔진 `appliedSection94`).
+ *
+ * 예정신고 기한이 §105①**1호**(양도일이 속하는 **달**의 말일부터 2개월)이고, 세율은 §104①1호(§55①) 또는 9호다.
+ * 반기 기준(§105①2호)은 §94①3호 가목·나목 주식에만 걸린다.
+ */
+export function isOtherAssetStock(result: StockTransferResult): boolean {
+  return result.appliedSection94 === "①4다" || result.appliedSection94 === "①4라";
+}
+
+/** §104①9호(비사업용 토지 과다소유법인 주식) 분류인가 — 세율표가 §104①9호 표(16~55%)다. */
+function isClause9Category(result: StockTransferResult): boolean {
+  return (
+    result.taxCategory === "other_asset_block_shareholder_nbl" ||
+    result.taxCategory === "other_asset_heavy_re_nbl"
+  );
+}
+
+/**
+ * 누진세율 근거 라벨 — 세율 «숫자»가 아니라 **분류**로 고른다.
+ * §104①9호 표에는 25% 구간이 있어 숫자만 보면 대주주 §104①11호 가목2)로 오인용된다.
+ */
+export function progressiveBasisLabel(result: StockTransferResult): string | undefined {
+  if (isClause9Category(result)) return "§104①9호 세율표";
+  if (isOtherAssetStock(result)) return "§104①1호 → §55① 기본세율";
+  return undefined;
+}
+
 export function rateLabel(result: StockTransferResult): string {
   if (result.isExempt) return "비과세";
   const pct = (result.appliedRate * 100).toFixed(1);
@@ -155,6 +183,8 @@ export function rateLabel(result: StockTransferResult): string {
     if (result.appliedRate === 0.10) return "10% (§104①12 가목 중소)";
     return `${pct}% (§104①12)`;
   }
+  const otherAssetBasis = progressiveBasisLabel(result);
+  if (otherAssetBasis) return `${pct}% (${otherAssetBasis})`;
   if (result.appliedRate === 0.30) return "30% (§104①11 가목1) 단기)";
   if (result.appliedRate === 0.20) return "20% (§104①11 가목2) / 나목2))";
   if (result.appliedRate === 0.10) return "10% (§104①11 나목1) 중소)";
@@ -162,3 +192,53 @@ export function rateLabel(result: StockTransferResult): string {
   return `${pct}% (§55 누진)`;
 }
 
+
+/**
+ * 32행 신고기한 — 라벨·값.
+ *
+ * 🔑 국외주식(§94①3호**다목**)에는 **예정신고 의무가 없다** — §105① 본문 괄호가
+ *   「같은 항 제3호다목 … 은 제외한다」로 빼고, 2호도 「제3호**가목 및 나목**」만 든다.
+ *   남는 것은 §110①의 확정신고뿐이다.
+ * 🔑 국외전출세는 **§118의15②** — 「출국일이 속하는 달의 말일부터 3개월 이내(납세관리인을
+ *   신고한 경우에는 §110①에 따른 확정신고 기간 내)」다.
+ * 🔑 기타자산 주식(§94①4호 다목·라목)은 **§105①1호** — 양도일이 속하는 **달**의 말일부터 2개월.
+ *   반기 말일 기준(§105①2호)은 §94①3호 가목·나목 주식뿐이다. 두 종류가 섞인 합산 신고는 종목별로 적는다.
+ */
+export function filingDeadlineRow(
+  isExit: boolean,
+  allForeign: boolean,
+  items: StockTransferResult[],
+): { label: string; text: string } {
+  if (isExit) {
+    return {
+      label: "32. 신고기한 §118의15②",
+      text: "출국일이 속하는 달의 말일 + 3개월 (납세관리인 신고 시 §110① 확정신고 기간 내)",
+    };
+  }
+  if (allForeign) {
+    return {
+      label: "32. 신고기한 §110① (확정신고)",
+      text: "확정신고: 다음연도 5월 31일 (§110①) — 예정신고 의무 없음 (§105① 본문 괄호)",
+    };
+  }
+  const domestic = items.filter((i) => !isForeignStockCategory(i));
+  const otherCount = domestic.filter(isOtherAssetStock).length;
+  if (otherCount > 0 && otherCount === domestic.length) {
+    return {
+      label: "32. 신고기한 §105①1호 (양도일이 속하는 달의 말일 + 2개월)",
+      text: "예정신고: 양도일이 속하는 달의 말일 + 2개월 / 확정신고: 다음연도 5월 31일",
+    };
+  }
+  if (otherCount > 0) {
+    return {
+      label: "32. 신고기한 §105①1호·2호 (종목별)",
+      text:
+        "예정신고: 기타자산 주식(§94①4호)은 양도일이 속하는 달의 말일 + 2개월(§105①1호), " +
+        "그 밖의 주식은 반기 말일 + 2개월(§105①2호) / 확정신고: 다음연도 5월 31일",
+    };
+  }
+  return {
+    label: "32. 신고기한 §105①2호 (양도일 반기 말일 + 2개월)",
+    text: "예정신고: 반기 말일 + 2개월 / 확정신고: 다음연도 5월 31일",
+  };
+}

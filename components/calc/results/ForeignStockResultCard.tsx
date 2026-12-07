@@ -353,7 +353,7 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
           <Row
             label="납부지연 가산세 (국세기본법 §47조의4)"
             value={result.latePaymentPenalty!}
-            sub="미납세액 × 산정일수(법정납부기한 다음 날 ~ 납부일 전날) × 1일 10만분의 22 (국기령 §27조의4①)"
+            sub="미납세액 × 산정일수(법정납부기한 다음 날 ~ 납부일 전날) × 1일 이자율 (현행 1일 10만분의 22 · 이자율 개정 전 기간은 당시 이자율로 나눠 계산 — 국기령 §27조의4①)"
             indent
           />
         )}
@@ -374,7 +374,7 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
         <Row
           label="지방소득세"
           value={result.localIncomeTax}
-          sub="최종 소득세 × 10% (10원 미만 절사, §103의3)"
+          sub={`${hasForeignTaxCredit ? "(산출세액 − 외국납부세액공제)" : "산출세액"} × 10% (가산세 제외, 10원 미만 절사, §103의3)`}
           indent
         />
         <Divider />

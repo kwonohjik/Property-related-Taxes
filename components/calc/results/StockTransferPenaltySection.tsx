@@ -15,6 +15,7 @@
 
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
+import { isOtherAssetStock } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 
 function fmt(n: number): string {
   return n.toLocaleString();
@@ -41,6 +42,7 @@ export function StockTransferPenaltySection({
     return null;
   }
 
+  const otherAsset = isOtherAssetStock(result);
   const violation = filingViolation || "none";
   const isNonReport = violation === "non_report";
   const isUnderReport = violation === "under_report";
@@ -192,9 +194,9 @@ export function StockTransferPenaltySection({
               </tr>
               <tr>
                 <td className="px-3 py-2 text-slate-700 dark:text-slate-300">납부지연</td>
-                <td className="px-3 py-2 text-center font-mono">1일 22/100,000</td>
+                <td className="px-3 py-2 text-center font-mono">기간별 1일 이자율</td>
                 <td className="px-3 py-2 text-slate-600 dark:text-slate-400">국세기본법 §47조의4</td>
-                <td className="px-3 py-2 text-slate-600 dark:text-slate-400">납부기한 다음날부터 1일당 약 0.022%</td>
+                <td className="px-3 py-2 text-slate-600 dark:text-slate-400">납부기한 다음날부터 — 현행 1일 10만분의 22, 이자율 개정 전 기간은 당시 이자율로 나눠 계산 (국기령 §27조의4)</td>
               </tr>
             </tbody>
           </table>
@@ -202,9 +204,14 @@ export function StockTransferPenaltySection({
 
         {/* 신고기한 안내 */}
         <div className="rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-950/30 px-3 py-2.5 text-xs text-sky-800 dark:text-sky-200 space-y-1">
-          <p className="font-semibold">주식 양도세 신고기한 (§105①2호)</p>
+          {/* 기타자산 주식(§94①4호)은 §105①1호 — 반기가 아니라 양도일이 속하는 달의 말일 + 2개월 */}
+          <p className="font-semibold">주식 양도세 신고기한 ({otherAsset ? "§105①1호" : "§105①2호"})</p>
           <p className="text-sky-700 leading-relaxed dark:text-sky-300">
-            예정신고: <strong>양도일이 속한 반기 말일 + 2개월</strong> (상반기 양도→8.31 / 하반기 양도→다음해 2월 말)
+            {otherAsset ? (
+              <>예정신고: <strong>양도일이 속하는 달의 말일 + 2개월</strong> (기타자산 주식 — 소득세법 §94①4호)</>
+            ) : (
+              <>예정신고: <strong>양도일이 속한 반기 말일 + 2개월</strong> (상반기 양도→8.31 / 하반기 양도→다음해 2월 말)</>
+            )}
             <br />
             확정신고: <strong>양도일 다음해 5.1 ~ 5.31</strong> (§110)
             <br />

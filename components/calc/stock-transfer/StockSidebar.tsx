@@ -276,6 +276,11 @@ export function StockSidebar({
       if (result.basicDeduction > 0) {
         items.push({ label: "기본공제", value: result.basicDeduction });
       }
+      if (result.isExempt) {
+        // 비과세 — 과세표준·산출세액은 정보용 echo(비과세 적용 전)라 과세 금액처럼 싣지 않는다(본문 「최종 납부세액 0」과 같은 축).
+        items.push({ label: "비과세 — 최종 납부세액", value: 0, highlight: true });
+        return items;
+      }
       if (result.taxBase > 0) {
         items.push({ label: "과세표준", value: result.taxBase, highlight: true });
       }
@@ -287,6 +292,12 @@ export function StockSidebar({
       }
       if (result.calculatedTax > 0) {
         items.push({ label: "산출세액", value: result.calculatedTax, highlight: true });
+      }
+      // 가산세·결정세액 — 다종목 분기와 같은 규약(0원 제외). 없으면 산출세액 + 지방소득세가 본문 총 납부세액과 어긋난다.
+      const penalty = result.underReportPenalty + result.latePaymentPenalty;
+      if (penalty > 0) items.push({ label: "가산세", value: penalty });
+      if (result.finalTax > 0 && result.finalTax !== result.calculatedTax) {
+        items.push({ label: "결정세액", value: result.finalTax, highlight: true });
       }
       if (result.localIncomeTax > 0) {
         items.push({ label: "지방소득세", value: result.localIncomeTax });
