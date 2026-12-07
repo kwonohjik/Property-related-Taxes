@@ -67,6 +67,7 @@ import {
 } from "@/lib/calc/inheritance-deduction-suggest";
 import { resolveFamilyBusinessHeirId } from "@/lib/tax-engine/deductions/family-business";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
+import { isShortTermReinheritPre2020Regime } from "@/lib/tax-engine/credits/short-term-reinheritance";
 import {
   type FormState,
   INITIAL_FORM,
@@ -386,6 +387,13 @@ export function InheritanceTaxForm() {
       shortTermReinheritPriorEstateValue: isManualItemActive(form, "shortTermReinherit")
         ? parseAmount(form.shortTermReinheritPriorEstateValue) || undefined
         : undefined,
+      // 구 §30③ — 상속개시일 2003.1.1.~2019.12.31.일 때만 전송. 0 허용(물납 등), 빈 값=미입력.
+      shortTermReinheritPriorTaxEquivalent:
+        isManualItemActive(form, "shortTermReinherit") &&
+        isShortTermReinheritPre2020Regime(form.deathDate) &&
+        form.shortTermReinheritPriorTaxEquivalent.trim() !== ""
+          ? parseAmount(form.shortTermReinheritPriorTaxEquivalent)
+          : undefined,
       isFiledOnTime: form.isFiledOnTime,
     };
     // 종합사례 PDF — debtItems 입력 시 legacy debts·funeralExpense는 0으로 (엔진 분기 통일)

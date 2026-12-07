@@ -66,6 +66,12 @@ export interface InheritanceTaxCreditInput {
    */
   shortTermReinheritPriorEstateValue?: number;
   /**
+   * 단기재상속 — 전의 상속세 상당액 (구 §30③). 2차 상속개시일(deathDate)이
+   * 2003.1.1.~2019.12.31.일 때만 쓴다: 재상속분 재산가액 합계에서 뺀다.
+   * 그 시기에 §30을 적용하면 필수(0 허용) — validate가 요구.
+   */
+  shortTermReinheritPriorTaxEquivalent?: number;
+  /**
    * @deprecated shortTermReinheritPriorDeathDate + deathDate 자동 banding 권장.
    * priorDeathDate 부재 시 수동 band(공제율 구간 정수) fallback.
    */
@@ -179,6 +185,12 @@ export interface TaxCreditResult {
     priorEstateValue: number;
     /** 재산별 표 (legacy lump = 1행) */
     perAsset: ShortTermReinheritPerAsset[];
+    /** 구 §30③ 차감 내역 (2차 상속개시일 2003.1.1.~2019.12.31.) */
+    pre2020Deduction?: {
+      grossValue: number;
+      priorTaxEquivalent: number;
+      netValue: number;
+    };
     /** Σ per-asset.credit (§30③ 한도 적용 전) */
     creditAmount: number;
     /** §30③ 한도(= 산출세액 − §28 − §29, orchestrator remainingTax) */

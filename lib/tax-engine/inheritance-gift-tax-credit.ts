@@ -326,6 +326,8 @@ export function calcInheritanceTaxCredits(
       assets: creditInput.shortTermReinheritAssets,
       shortTermReinheritAssetValue: creditInput.shortTermReinheritAssetValue,
       shortTermReinheritPriorEstateValue: creditInput.shortTermReinheritPriorEstateValue,
+      currentDeathDate: deathDate,
+      priorTaxEquivalent: creditInput.shortTermReinheritPriorTaxEquivalent,
     });
     // §30③ — 선행 공제 차감 후 잔액(remainingTax)을 초과하지 않도록 클램핑
     shortTermReinheritCredit = Math.min(shortTermResult.creditAmount, remainingTax);
@@ -339,6 +341,7 @@ export function calcInheritanceTaxCredits(
         priorComputedTax: creditInput.shortTermReinheritTaxPaid,
         priorEstateValue: creditInput.shortTermReinheritPriorEstateValue ?? 0,
         perAsset: shortTermResult.perAsset,
+        pre2020Deduction: shortTermResult.pre2020Deduction,
         creditAmount: shortTermResult.perAsset.reduce((s, p) => s + p.credit, 0),
         limit: remainingTax,
       };
