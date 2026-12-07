@@ -56,7 +56,7 @@ import { housesPatchWithDerivedCount, presaleRightsPatchWithConfirmClear } from 
 import { sameDayOrderApplies } from "@/lib/calc/household-house-count";
 import { sameDayOrderNotice } from "@/lib/calc/same-day-transfer-notice";
 import { popDeclineQuestionAsset } from "@/lib/calc/pop-decline-71-2-scope";
-import { rosterOriginQuestionOpen } from "@/lib/calc/new-house-origin-scope";
+import { rosterOriginQuestionOpen } from "@/lib/calc/roster-origin-question";
 import { primaryAcquisitionDateOf } from "@/lib/calc/transfer-tax-api-carryover";
 import type { TransferFormData, HouseEntry } from "@/lib/stores/calc-wizard-store";
 import { GracePeriodSection } from "./GracePeriodSection";

@@ -116,6 +116,7 @@ describe("MS-16 원조합원 기존주택 취득일 — 표 ⑤ 명부 행 (MHS2
     const rowsOf = (b: { property: Record<string, unknown> }) => (b.property.houses as Record<string, unknown>[]).find((h) => h.id === "B")!;
     expect(rowsOf(buildMultiHouseSurchargeApiBody(f) as never).originalMemberHouseAcquisitionDate).toBe("2010-05-01");
     const oneHouse = (buildOneHouseExemptionApiBody(f) as unknown as { houses?: Record<string, unknown>[] }).houses ?? [];
+    expect(oneHouse.length).toBeGreaterThan(0); // 전제 — houses가 비면 아래 not.toContain이 공허하게 통과한다
     expect(JSON.stringify(oneHouse)).not.toContain("originalMemberHouseAcquisitionDate");
     expect(JSON.stringify(oneHouse)).not.toContain("originalMemberNonHouse");
   });
@@ -124,7 +125,9 @@ describe("MS-16 원조합원 기존주택 취득일 — 표 ⑤ 명부 행 (MHS2
     const f = form([memberRow(), C], {}, { acquisitionDate: "2024-06-01" });
     const body = buildMultiHouseSurchargeApiBody(f) as { property: { houses: Record<string, unknown>[] } };
     expect(body.property.houses.find((h) => h.id === "B")!.originalMemberHouseAcquisitionDate).toBeUndefined();
-    expect(rowOf(await judge(f), "B").result.holdingStart).toBeUndefined();
+    const row = rowOf(await judge(f), "B");
+    expect(row.result.holdingStart).toBeUndefined();
+    expect(row.stage).toBe("surcharged"); // 남은 한계 고정 — 완공일 기산
   });
 
   it("[M16-12] 질문이 닫힌 뒤 남은 stale 값은 싣지 않는다 — 결론은 일반 취득 완공일 기산", async () => {
@@ -173,6 +176,15 @@ describe("MS-24 상속 행 기산은 상속개시일 (MHS2612-MS-24)", () => {
     const f = form([inh(), C]);
     const swapped = swapSellingHouse(f, "B").form;
     expect(errorsOf(swapped).length).toBeGreaterThan(0);
+    // ⑫ — ⑧을 우회해 직접 POST해도 400(피상속인 취득일 등 요구)
+    const res = await surchargePOST(
+      new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
+        method: "POST",
+        headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
+        body: JSON.stringify(buildMultiHouseSurchargeApiBody(swapped)),
+      }),
+    );
+    expect(res.status).toBe(400);
   });
 
   it("[M24-7] 상속 권리 완공 반례 — 취득 2010-01-01 · 개시 2020-01-01 → 표 ⑤ B에 확인 필요 1줄 / 개시 2024-01-15면 0줄", async () => {

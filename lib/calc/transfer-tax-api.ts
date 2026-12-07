@@ -59,7 +59,7 @@ import { buildLandRebuildPayload } from "./transfer-land-rebuild";
 import { anyPartCarryover } from "./transfer-land-part-cause";
 import { legacyExpenseMovesToParts } from "./split-legacy-expense";
 import { buildHousesPayload } from "./transfer-tax-api-houses";
-import { rosterOriginQuestionOpen } from "./new-house-origin-scope";
+import { rosterOriginQuestionOpen } from "./roster-origin-question";
 import { householdFactsAssetOf } from "./household-facts-asset";
 import { householdFactsFormView } from "./household-facts-view";
 import { householdFactsCompanionAssetId } from "./household-facts-view";

@@ -16,7 +16,7 @@ import { buildOneHouseExemptionApiBody } from "./one-house-exemption-api";
 import { judgmentSaleIsHousing } from "@/lib/stores/one-house-judgment-form.types";
 import { buildHousesPayload } from "./transfer-tax-api-houses";
 import { gracePeriodInScope } from "./grace-period-scope";
-import { rosterOriginQuestionOpen } from "./new-house-origin-scope";
+import { rosterOriginQuestionOpen } from "./roster-origin-question";
 import { formatFieldErrors } from "./transfer-tax-error-format";
 import { withDerivedHouseCount, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { parseAmount } from "@/lib/calc/number-parse";
