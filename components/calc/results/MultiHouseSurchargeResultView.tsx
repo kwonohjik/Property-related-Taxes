@@ -97,7 +97,7 @@ export function MultiHouseSurchargeResultView({
             </p>
             {exemptOverridesSurcharge && (
               <p className="text-sm text-muted-foreground" data-testid="surcharge-conclusion-exempt-note">
-                1세대1주택 비과세로 양도소득세가 없어 중과 판정은 세액에 영향이 없습니다. 아래 표·판정 순서는 비과세가 아닐 때의 결론입니다.
+                1세대1주택 비과세로 양도소득세가 없어 중과 판정은 세액에 영향이 없습니다. 아래 표·판정 순서·세율 영향은 비과세가 아닐 때의 결론입니다.
               </p>
             )}
             <p className="text-sm text-muted-foreground">양도일 {result.transferDate} 기준 판정입니다.</p>

@@ -44,6 +44,7 @@ import {
   type SurchargeApplication,
 } from "@/lib/tax-engine/transfer-tax-surcharge-predicate";
 import { SAME_DAY_RIGHT_NOTICE } from "@/lib/tax-engine/one-house/same-day-right";
+import { SAME_DAY_RIGHT_UNVERIFIED_ID } from "@/lib/tax-engine/one-house/same-day-right";
 import { withSameDayRightsHeld } from "@/lib/tax-engine/one-house/same-day-right";
 import { withMergeRentalCarveout } from "@/lib/tax-engine/one-house/merge-rental-carveout";
 import { NON_RESIDENT_SURCHARGE_NOTICE } from "@/lib/tax-engine/surcharge-non-resident";
@@ -395,8 +396,12 @@ export function buildSurchargeJudgmentPayload(
 
   // MHS2612-MS-46 (나) — 같은 날 취득 권리를 보유로 세면 결론 카드 라벨의 입력 셋이 달라질 때만 알린다(주택 수·단계만 바뀌면 알리지 않는다).
   //   계산기 `withSameDayRightWarning`과 같은 「같은 파이프라인을 한 번 더」 방식 — 입주권 양도 경로는 headline이 없어 해당하지 않는다.
+  //   비과세 판정이 같은 날 권리 확인 필요를 이미 올렸으면(같은 문구) 한 화면에 두 번 나오지 않게 여기서는 싣지 않는다.
   const sameDayNotices: string[] = [];
-  if ((engineInput.sameDayAcquiredPresaleRights?.length ?? 0) > 0) {
+  if (
+    (engineInput.sameDayAcquiredPresaleRights?.length ?? 0) > 0 &&
+    !exemption.judgment.undetermined.some((u) => u.id === SAME_DAY_RIGHT_UNVERIFIED_ID)
+  ) {
     const alt = runMultiHouseSurchargeStep(withSameDayRightsHeld(engineInput), parsedRates, [], exclusionByReduction, hce);
     if (
       alt &&

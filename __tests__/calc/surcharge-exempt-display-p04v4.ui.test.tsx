@@ -52,10 +52,9 @@ describe("P-04-V4 (나) 전액 비과세 결과의 중과 표지", () => {
     expect(r.headline!.result.surchargeType).toBe("multi_house_2"); // 엔진 결론 불변
     expect(r.headline!.narrative.checks.filter((c) => c === OLD_CLAUSE_5_CARE_BENEFIT_NOTICE)).toHaveLength(1); // 응답 불변 — 표시에서만 숨긴다
     expect(screen.getByTestId("surcharge-conclusion-label").textContent).toBe("비과세라 중과는 세액에 영향 없음");
-    expect(screen.getByTestId("surcharge-conclusion-exempt-note")).toBeTruthy();
+    expect(screen.getByTestId("surcharge-conclusion-exempt-note").textContent).toContain("판정 순서·세율 영향은 비과세가 아닐 때의 결론"); // 세율 영향 카드(중과 세율 줄)도 덮는다
     expect((screen.getByTestId("surcharge-conclusion").firstElementChild as HTMLElement).className).toContain("border-emerald-200");
     expect(document.body.textContent).not.toContain("요양급여를 받는 60세 미만 갈래가 없어");
-    expect(document.body.textContent).not.toMatch(/2주택 중과$/m);
   });
 
   it("[V4-1 짝] 2021-06-01 · 합가 2019-06-01 · 15억(과세 · 10-3m 시료) — 표지 「2주택 중과」 · rose · MS-10 설명 그대로 보인다", async () => {

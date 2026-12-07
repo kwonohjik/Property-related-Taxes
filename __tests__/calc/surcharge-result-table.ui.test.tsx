@@ -380,7 +380,7 @@ describe("RV-16~19 위기 취득 라벨·톤 · ④ 확인 필요 · 미보유 �
       isRegulatedAreaTouched: true,
       asset: { regionCode: "" },
     });
-  it("[RV-17] MS-47 — 양도 주택 주소 없음 · 조정대상지역 직접 「예」 → ○ + 「직접 선택 · 주소 미입력 · 확인 필요」", async () => {
+  it("[RV-17] MHS2612-MS-47 — 양도 주택 주소 없음 · 조정대상지역 직접 「예」 → ○ + 「직접 선택 · 주소 미입력 · 확인 필요」", async () => {
     await show(noAddress(true));
     const cell = screen.getByTestId("surcharge-cell-regulated-selling");
     expect(within(cell).getByLabelText("조정대상지역")).toBeTruthy();
@@ -395,7 +395,7 @@ describe("RV-16~19 위기 취득 라벨·톤 · ④ 확인 필요 · 미보유 �
     expect(cell.textContent).toContain("직접 선택 · 주소 미입력 · 확인 필요");
   });
 
-  it("[RV-18] MS-46 (가) — 양도일 뒤 취득한 분양권은 표에서 사라지지 않는다 · 회색 행 「양도일 현재 보유하지 않음」", async () => {
+  it("[RV-18] MHS2612-MS-46 (가) — 양도일 뒤 취득한 분양권은 표에서 사라지지 않는다 · 회색 행 「양도일 현재 보유하지 않음」", async () => {
     const r1 = { id: "r1", type: "presale_right", acquisitionDate: "2022-01-01", region: "capital", rightValue: "" } as unknown as PresaleRightEntry;
     await show(form("2021-06-01", [row("h1", { regionCode: SEOCHO, acquisitionDate: "2015-01-01" })], [r1], "900000000"));
     const tr = screen.getByTestId("surcharge-row-r1");
@@ -408,7 +408,7 @@ describe("RV-16~19 위기 취득 라벨·톤 · ④ 확인 필요 · 미보유 �
     expect(screen.getByTestId("surcharge-cell-counted-r1")).toBeTruthy();
   });
 
-  it("[RV-19] MS-35 — 지구 한정 동(매탄) 미응답 → ④ 「○ · … 안인지 확인 필요」 + ⑤ 확인 필요 / 지구 밖 선언 → × · 확인 필요 없음 / 안 선언 → ○ · 확인 필요 없음", async () => {
+  it("[RV-19] MHS2612-MS-35 — 지구 한정 동(매탄) 미응답 → ④ 「○ · … 안인지 확인 필요」 + ⑤ 확인 필요 / 지구 밖 선언 → × · 확인 필요 없음 / 안 선언 → ○ · 확인 필요 없음", async () => {
     const mk = (inDistrict: boolean | undefined) =>
       form("2019-06-01", [row("h2", { regionCode: "4111710100", acquisitionDate: "2015-01-01", ...(inDistrict === undefined ? {} : { inDesignatedDistrict: inDistrict }) })], [], "900000000");
     const r = await show(mk(undefined));

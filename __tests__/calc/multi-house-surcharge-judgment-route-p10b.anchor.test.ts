@@ -12,7 +12,11 @@ import { NextRequest } from "next/server";
 import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
-import { SAME_DAY_RIGHT_NOTICE } from "@/lib/tax-engine/one-house/same-day-right";
+import { SAME_DAY_RIGHT_NOTICE, SAME_DAY_RIGHT_UNVERIFIED_ID, withSameDayRightsHeld } from "@/lib/tax-engine/one-house/same-day-right";
+import { buildJudgmentEngineInput } from "@/app/api/calc/one-house-exemption/judgment-request";
+import { buildSurchargeJudgmentPayload } from "@/app/api/calc/multi-house-surcharge-judgment/surcharge-judgment-payload";
+import { loadFallbackTransferRates } from "@/lib/db/tax-rates";
+import { parseRatesFromMap } from "@/lib/tax-engine/transfer-tax-helpers";
 import type { MultiHouseSurchargeJudgmentResponse } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import { buildCaseForm, type RulingCase } from "./one-house-rulings/harness";
@@ -85,6 +89,34 @@ describe("MH-B7 같은 날 취득 권리 알림 (MHS2612-MS-46 (나))", () => {
     const d = await judge(form({ regionCode: C.GANGNAM }, [], { presaleRights: [right("presale_right", TD)] }));
     expect(d.headline!.result.surchargeType).toBe("none");
     expect(d.notices).not.toContain(SAME_DAY_RIGHT_NOTICE);
+  });
+});
+
+describe("MH-B8 알림 중복 방지 (MHS2612-MS-46 (나) · 보완)", () => {
+  it("[MH-B8] 일시적 2주택(강남 + 강릉) · 비과세 쪽이 이미 같은 날 권리 확인 필요를 올린 시료 — 중과 notices에는 같은 문구를 다시 싣지 않는다(한 화면에 두 번 나오지 않게)", async () => {
+    const d = await judge(
+      form({ regionCode: C.GANGNAM }, [{ id: "gr", regionCode: C.GANGNEUNG, officialPrice: "500000000", acquisitionDate: "2020-01-01", acquisitionOrigin: "general" }], {
+        presaleRights: [right("presale_right", TD)],
+      }),
+    );
+    expect(d.exemption.judgment.undetermined.some((u) => u.id === SAME_DAY_RIGHT_UNVERIFIED_ID)).toBe(true);
+    expect(d.notices).not.toContain(SAME_DAY_RIGHT_NOTICE);
+  });
+});
+
+describe("MH-V9 입주권 양도 표 × 같은 날 권리 — 현재 동작 기록 (MHS2612-MS-46 · P-10-V9)", () => {
+  it("[MH-V9] 입주권 양도 + 같은 날 분양권 — 같은 날 권리를 보유로 세면 행 결론이 갈리지만 notices는 비어 있다(후속 항목 · 01-work-packages §7 · 고치면 이 단언을 갱신)", async () => {
+    const f = form({ regionCode: C.GWANGMYEONG }, [{ id: "gnm", regionCode: C.GANGNAM, officialPrice: "500000000" }], { presaleRights: [right("presale_right", TD)] });
+    f.assets[0].assetKind = "right_to_move_in" as never;
+    const d = await judge(f);
+    expect(d.headline).toBeUndefined();
+    expect(d.notices).not.toContain(SAME_DAY_RIGHT_NOTICE);
+    const body = buildMultiHouseSurchargeApiBody(f) as unknown as { property: Parameters<typeof buildJudgmentEngineInput>[0] };
+    const { engineInput, transferDate } = buildJudgmentEngineInput(body.property);
+    const rates = parseRatesFromMap(loadFallbackTransferRates(transferDate));
+    const cells = (x: typeof engineInput) =>
+      buildSurchargeJudgmentPayload(x, rates, transferDate, {} as never, undefined).rows!.houses.map((h) => [h.result.surchargeType, h.result.effectiveHouseCount]);
+    expect(cells(withSameDayRightsHeld(engineInput))).not.toEqual(cells(engineInput));
   });
 });
 
