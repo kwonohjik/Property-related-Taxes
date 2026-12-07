@@ -121,7 +121,7 @@ describe("21-2~21-5 5호 상호 이동 (MHS2612-MS-21)", () => {
       const f0 = mk("2026-07-01", {}, [row("h2", { isUnsoldHousing: true, acquisitionDate: acq })]);
       const pre = tableRow(await judge(f0), "h2");
       expect(pre).toMatchObject({ type: "none", reasons: ["tax_special_exemption"] });
-      const post = head(await judge((() => { const q = swapRefill(f0, "h2").f; return { ...q, assets: [{ ...q.assets[0], decedentAcquisitionDate: "2000-01-01" } as AssetForm] } as OneHouseJudgmentFormData; })()));
+      const post = head(await judge(swapRefill(f0, "h2").f));
       expect({ type: post.type, stage: post.stage, reasons: post.reasons }).toEqual(pre);
     });
     it(`[21-b ${acq}] 양도 주택 5호 토글 → 행: 옛 양도 주택 행 ⑤ = 5호 · headline = 전환 전 ⑤ h2 (none/only_general_two_house)`, async () => {
@@ -152,12 +152,12 @@ describe("21-8·21-9 ⑥ 주택 수 제외 5호 조문 선언 행 → 양도 주
     expect(head(d0)).toMatchObject({ type: "none", reasons: ["special_act_house_exclusion"] });
     // 의도된 예외 — 표 ⑤ h2는 그 행 자신의 ⑥ 5호 선언을 읽지 않아 multi_house_2다(P-10 형제 결함). 맞는 쪽은 headline.
     expect(tableRow(d0, "h2")).toMatchObject({ type: "multi_house_2" });
-    const post = head(await judge((() => { const q = swapRefill(f0, "h2").f; return { ...q, assets: [{ ...q.assets[0], decedentAcquisitionDate: "2000-01-01" } as AssetForm] } as OneHouseJudgmentFormData; })()));
+    const post = head(await judge(swapRefill(f0, "h2").f));
     expect(post).toMatchObject({ type: "none", stage: "excluded", reasons: ["tax_special_exemption"] });
   });
   it("[21-9] 요건 미확인 선언은 5호로 잇지 않는다(모름 = 불성립)", async () => {
     const f0 = mk("2026-07-01", {}, [h2({ ...special, requirementsConfirmed: false })]);
-    const post = head(await judge((() => { const q = swapRefill(f0, "h2").f; return { ...q, assets: [{ ...q.assets[0], decedentAcquisitionDate: "2000-01-01" } as AssetForm] } as OneHouseJudgmentFormData; })()));
+    const post = head(await judge(swapRefill(f0, "h2").f));
     expect(post.reasons).not.toContain("tax_special_exemption");
     expect(post.type).toBe("multi_house_2");
   });
@@ -197,7 +197,7 @@ describe("22-4·22-5 피상속인 세대 A2 (MHS2612-MS-22)", () => {
       // P-08-V11 — 표 ⑤ 그 행의 확인 필요(sensitivity)를 그대로 기록한다
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const sens = (d.rows.houses.find((x: any) => x.houseId === "h2")?.sensitivity ?? []) as unknown[];
-      expect(Array.isArray(sens)).toBe(true);
+      expect(sens.map((x) => (x as { id: string }).id)).toEqual(["S1", "S2", "S3"]);
       // V11 실측(2026-12-07): 확인 필요는 S1~S3 일반 문장뿐이고 피상속인 세대 「모름」을 말하는 줄은 없다 → 00-main O-11 (c)와 같은 축의 형제 결함(이 PR은 차단 문장만)
       expect(sens.map((x) => (x as { message: string }).message).some((m) => m.includes("피상속인"))).toBe(false);
       // 막지 않던 때의 전환 뒤 headline(수정 전 실측 2026-12-07): 같은 행이 별도세대로 읽혀 none/excluded(inherited_house_5years) — 표 ⑤는 multi_house_2/surcharged

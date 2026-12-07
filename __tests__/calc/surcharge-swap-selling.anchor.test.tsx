@@ -182,11 +182,34 @@ describe("SWP 전환", () => {
     expect(screen.getByTestId("surcharge-swap-blocked-h2").textContent).toContain("이 주택으로 바꿔 판정할 수 없습니다");
     expect(screen.queryByTestId("surcharge-swap-blocked-h1")).toBeNull();
     expect(screen.getByTestId("surcharge-swap-h1")).toBeTruthy();
-    // 표가 그대로 남고 판정 실패 화면(store error · 「다시 판정하기」)으로 바뀌지 않는다. 막힌 행에는 버튼이 없어 UI로 handleConfirmSwap에 닿을 수 없다 —
-    // 그 분기의 결과 모양은 swap-selling-house.test.ts SW-9가 단언한다.
+    // 표가 그대로 남고 판정 실패 화면(store error · 「다시 판정하기」)으로 바뀌지 않는다. 막힌 행에는 버튼이 없다(대화상자 도중 답이 지워지는 경로는 SWP-4d2) —
+    // 그 분기의 결과 모양은 swap-selling-house.test.ts SW-9가, 대화상자 확인 경로는 SWP-4d2가 단언한다.
     expect(store().surcharge.result?.headline).toBeTruthy();
     expect(store().error).toBeNull();
     expect(screen.queryByText("다시 판정하기")).toBeNull();
+  });
+
+  it("[SWP-4d2] MHS2612-MS-22 대화상자를 연 뒤 그 행이 「모름」으로 바뀌어도 확인은 아무것도 바꾸지 않는다 · 결과 표 유지 · error null", async () => {
+    stubFetch();
+    const inh = { ...HOUSE, id: "h2", isEmployeeHousing: false, isInherited: true, inheritedDate: "2023-01-01", acquisitionDate: "2023-01-01", regionCode: GANGNAM, decedentHouseholdSeparate: true };
+    useOneHouseJudgmentStore.setState({
+      formData: { ...form0(), transferDate: "2026-07-01", houses: [HOUSE as never, inh as never] },
+      surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 },
+    });
+    render(<Calc />);
+    await flush();
+    act(() => { fireEvent.click(screen.getByTestId("surcharge-swap-h2")); });
+    // 대화상자가 열린 사이 그 행의 답이 지워진다(「모름」) — 막힌 행 id로 handleConfirmSwap에 닿는 유일한 경로
+    const unknownFd = { ...store().formData, houses: store().formData.houses.map((h) => (h.id === "h2" ? { ...h, decedentHouseholdSeparate: undefined } : h)) } as OneHouseJudgmentFormData;
+    act(() => { useOneHouseJudgmentStore.setState({ formData: unknownFd }); });
+    act(() => { fireEvent.click(screen.getByRole("button", { name: "바꿔서 판정" })); });
+    await flush();
+    expect(store().formData).toBe(unknownFd);
+    expect(store().surcharge.currentStep).toBe(3);
+    expect(store().surcharge.result?.headline).toBeTruthy();
+    expect(store().error).toBeNull();
+    expect(screen.queryByText("다시 판정하기")).toBeNull();
+    expect(screen.queryByTestId("surcharge-swap-notice")).toBeNull();
   });
 
   it("[SWP-4b] MHS2612-MS-37 ⑤ 입력 후 전환하면 고지에 시뮬레이션 라벨이 뜨고 simulationInput이 빈다 · 입력이 없으면 라벨 없음", async () => {
