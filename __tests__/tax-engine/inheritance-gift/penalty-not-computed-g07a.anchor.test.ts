@@ -115,6 +115,8 @@ describe("G-07 A-2·A-3 결과 화면 고지 — 법정기한 내 신고가 아�
   it.each([
     ["components/calc/results/GiftTaxResultView.tsx"],
     ["components/calc/results/InheritanceTaxResultView.tsx"],
+    // 상속세 과세 요약은 800줄 분리로 이 파일로 옮겼다
+    ["components/calc/results/inheritance/InheritanceTaxSummaryCard.tsx"],
   ])("A2-3: ⛔ %s 에 「미포함」 배너가 없다 (B3 이후)", (rel) => {
     const src = read(rel);
     expect(src).not.toContain("PenaltyNotIncludedNotice");
@@ -133,7 +135,8 @@ describe("G-07 A-2·A-3 결과 화면 고지 — 법정기한 내 신고가 아�
    */
   it.each([
     ["components/calc/results/GiftTaxResultView.tsx"],
-    ["components/calc/results/InheritanceTaxResultView.tsx"],
+    // 상속세 과세 요약(가산세 카드 포함)은 800줄 분리로 이 파일로 옮겼다
+    ["components/calc/results/inheritance/InheritanceTaxSummaryCard.tsx"],
   ])("A2-4: 🔴 %s 가 신고불성실·납부지연 산출근거 카드를 모두 배선한다", (rel) => {
     const src = read(rel);
     expect(src).toContain("<FilingPenaltyDetailCard detail={result.filingPenaltyDetail} />");

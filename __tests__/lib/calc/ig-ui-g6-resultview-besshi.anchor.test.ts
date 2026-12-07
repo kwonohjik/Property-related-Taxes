@@ -127,7 +127,8 @@ describe("IG-152 — 안전망이 «화면에 있는» 컴포넌트를 본다", 
 // ════════════════════════════════════════════════
 
 describe("IG-070 — 납부지연만 있어도 총 납부세액이 보인다", () => {
-  const src = () => read("components/calc/results/InheritanceTaxResultView.tsx");
+  // 과세 요약은 800줄 분리로 InheritanceTaxSummaryCard로 옮겼다
+  const src = () => read("components/calc/results/inheritance/InheritanceTaxSummaryCard.tsx");
 
   it("F-11 (양성): 총 납부세액 행이 «두 가산세 OR» 게이트를 쓴다", () => {
     expect(src()).toMatch(
