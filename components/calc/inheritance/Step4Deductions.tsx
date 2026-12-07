@@ -55,6 +55,9 @@ import type { Step4Autos } from "./steps";
 // ────────────────────────────────────────────────────
 import type { DeductionSuggestion } from "@/lib/calc/inheritance-deduction-suggest";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { isBeforeForeignCreditTaxBaseRatio } from "@/lib/tax-engine/credits/foreign-tax-credit";
+import { FOREIGN_CREDIT_PRE_TAX_BASE_RATIO_NOTICE } from "@/lib/tax-engine/credits/foreign-tax-credit";
 
 function autoFillValue(raw: string, s: DeductionSuggestion): string {
   if (raw !== "") return raw;
@@ -706,6 +709,13 @@ export function Step4({
               <Frac top="국외 상속재산 과세표준" bottom="상속세 과세표준" />
               으로 계산됩니다 (상증령 §21①).
             </p>
+            {isBeforeForeignCreditTaxBaseRatio(form.deathDate) && (
+              <ToneCard tone="amber" className="py-2">
+                <p data-testid="foreign-credit-pre-1997-notice" className="text-xs">
+                  {FOREIGN_CREDIT_PRE_TAX_BASE_RATIO_NOTICE}
+                </p>
+              </ToneCard>
+            )}
             <FieldCard
               label="외국에서 납부한 상속세액"
               hint="외국 법령에 따라 부과된 상속세액 (한도 비교 대상)."
