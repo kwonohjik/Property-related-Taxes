@@ -7,9 +7,17 @@
  *
  * 🔑 옮기는 것은 **카드가 입력한 사실뿐**이다 — 값을 지어내지 않는다.
  *   - 취득일은 카드에 칸이 없다 → 빈칸. 명부 ④는 취득일 없는 행을 싣지 않으므로(`buildOtherHousesPayload`) 사용자가 채워야 센다.
- *   - 임대기간은 카드가 개월·기간 목록, 명부는 개시일·종료일(연수는 ④가 싣지 않는다 — Q-3)이라 모양이 다르다 → 옮기지 않는다(고지로 채우게 한다).
- *   - 「임대 유형(가~자목)」은 엔진이 목을 등록 시기로 정하지 않고 대 보는 판정이라(`rental-card-surcharge-rows.ts`) 클라이언트가 정하지 않는다 →
- *     비워 두면 명부의 등록 사실(legacy 경로)로 판정되고, 사용자가 유형을 고르면 아래 옮긴 9유형 사실이 그대로 쓰인다.
+ *   - 임대 유형(가~자목)·임대기간(P-05-f2 · 사용자 결정 (b)): 엔진이 같은 카드 호에 고르는 유형(`rentalCardRentalType` — `rentalCardSurchargeRows`와
+ *     같은 결정 하나)과 임대개월을 이동 행에 싣는다. 유형이 비면 명부는 legacy 2호 경로(등록 + 5년만 · 가격 상한 미적용)로 판정해 엔진의 카드 판정과
+ *     갈린다(1호 불산입 옛 주택 + 가격 상한 초과 카드 호 — 10호 갈래). 카드는 임대기간을 개월로, 명부는 개시일·종료일로만 싣는다(연수는 ④가 싣지 않는다 — Q-3) →
+ *     양도일에서 임대개월을 거슬러 올라간 날을 임대개시일로 싣고 종료일은 비운다(양도일까지 임대). 정수 개월만 옮긴다 — 소수 개월·양도일 없음·카드가
+ *     엔진 입력으로 읽히지 않는 호(등록일 비어 있음 등)는 비워 둔다(⑧이 막는다).
+ *   - 증여 승계 호는 유형·기간도 옮기지 않는다 — 엔진은 증여자 등록일로 목을 고르는데(`registrationBasis`) 명부 행에는 그 칸이 없어 같은 결정을 재현할 수 없다.
+ *     (⑧은 유형을 요구하지 않는다 — 이 호의 10호 갈림은 남는 한계다.)
+ *   - 포괄양수 호는 증여자 등록이 없어 엔진도 본인 등록일로 목을 고른다 → 유형을 싣는다. 명부는 전 사업자 개월을 따로 더하지 않으므로 그 개월이 있으면 개시일은 비운다.
+ *   - 2020.8.18. 전 멸실 답이 「예」인 말소 호는 유형을 싣지 않는다 — 명부 행에 그 칸이 없어(`rental-cancellation-deeming.ts`) 유형이 있으면 2호로 판정돼 엔진과 갈린다.
+ *     말소 호의 임대개시일은 양도일이 아니라 말소일에서 거슬러 올라간다(임대는 말소일까지).
+ *   - 9유형 사실(아파트·도시형·연장·말소)은 ④와 같은 범위 술어를 거친 값만 싣는다 — 화면이 묻지 않는 구분에 남은 값은 엔진도 보내지 않는다.
  *
  * 🔴 `swapSellingHouse`의 자산 칸 `rentalHousingException`은 처분 표(`ROW_FIELD_DISPOSITION`·`SELLING_EXCLUSION_DISPOSITION`) 밖이다 — 컴파일 가드가 잡지
  *    않는다. P-08-a(전환 대응표 완전성 가드)가 이 대응을 parity anchor로 옮길 수 있게 이 파일이 그 처리를 한 곳에 모은다(00-main S-12).
@@ -17,17 +25,67 @@
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
+import { toRentalHousingExceptionApi } from "./transfer-tax-api-rental-housing";
+import { rentalSuccessionOf } from "@/lib/stores/calc-wizard-asset-rental-period";
+import { rentalUnitSchema } from "@/lib/api/transfer-tax-schema-rental-exception";
+import { toRentalHousingExceptionEngineInput } from "@/app/api/calc/transfer/_rental-engine-input";
+import { rentalCardRentalType } from "@/lib/tax-engine/rental-card-surcharge-rows";
+import { rentalUnitAptDeadlineInScope } from "./apt-deadline-extension-scope";
+import { rentalUnitUrbanLifeQuestionInScope } from "./apt-deadline-extension-scope";
+import { rentalUnitTerminationInScope } from "./rental-unit-termination-scope";
+import { rentalUnitApartmentInScope } from "./rental-unit-apartment-scope";
+import { toOptionalDate } from "@/lib/api/date-coerce";
+import { format } from "@/lib/tax-engine/utc-date";
+import { subMonths } from "@/lib/tax-engine/utc-date";
 
 type RentalUnitForm = AssetForm["rentalHousingException"]["rentalUnits"][number];
 
 /** 옮긴 행 id — 카드 호 식별자(`unitId`)에서 만든다. 명부의 다른 행 id와 겹치지 않는다. */
 export const rentalCardRowId = (unitId: string) => `rental-card-${unitId}`;
 
+/** 이동 행의 유형·기간을 정하는 맥락 — 양도 주택 자산(카드가 속한 자산)과 양도일. */
+export interface RentalMoveContext {
+  asset: AssetForm;
+  transferDate: string;
+}
+
 /**
- * 카드 임대 호 하나 → 명부 「장기임대」 행. 카드에 없는 칸(취득일·임대기간·유형)은 비워 둔다.
+ * MHS2612-MS-12 (P-05-f2) — 엔진이 이 카드 호에 고르는 유형과, 그 유형 판정이 읽는 임대개시일.
+ * 폼 → 엔진 입력은 계산 화면과 같은 변환 하나(`toRentalHousingExceptionApi` → `rentalUnitSchema` → `toRentalHousingExceptionEngineInput`)를 거친다.
+ */
+function engineChosenRentalFacts(u: RentalUnitForm, ctx: RentalMoveContext): Pick<HouseEntry, "rentalType" | "rentalStartDate"> {
+  const kind = rentalSuccessionOf(u);
+  if (kind === "household_gift") return {};
+  const transferDate = toOptionalDate(ctx.transferDate);
+  if (!transferDate) return {};
+  const rh = ctx.asset.rentalHousingException;
+  const wire = toRentalHousingExceptionApi({ ...ctx.asset, rentalHousingException: { ...rh, applyException: true, scenario: "A", rentalUnits: [u] } }) as
+    | { rentalUnits: unknown[] }
+    | undefined;
+  const parsed = rentalUnitSchema.safeParse(wire?.rentalUnits[0]);
+  if (!parsed.success) return {};
+  const engineUnit = toRentalHousingExceptionEngineInput({ applyException: true, scenario: "A", rentalUnits: [parsed.data] })?.rentalUnits[0];
+  if (!engineUnit) return {};
+  // 2020.8.18. 전 멸실 「예」 — 명부 행에 그 칸이 없다(유형을 실으면 명부가 2호로 판정해 엔진 not_deemed와 갈린다).
+  if (engineUnit.rentalAutoTermination && engineUnit.preAddendaDemolished === true) return {};
+  const predecessor = parseFloat(u.decedentRentalMonths ?? "") || 0;
+  // 상속 승계는 명부가 피상속인 개월(`decedentRentalMonths`)을 따로 더한다 — 엔진 개월은 이미 합산돼 있어 본인 개월만 날짜로 옮긴다.
+  // 포괄양수는 명부가 전 사업자 개월을 더하지 않아 합산분을 날짜로 옮길 수 없다 → 그 개월이 있으면 개시일을 비운다.
+  const ownMonths = engineUnit.rentalMonths - (kind === "inheritance" ? predecessor : 0);
+  const movable = Number.isInteger(ownMonths) && ownMonths > 0 && !(kind === "assumption" && predecessor > 0);
+  // 말소 호의 임대는 말소일까지 — 양도일에서 거슬러 오르면 개시일이 말소일보다 뒤가 된다.
+  const end = engineUnit.rentalAutoTermination && engineUnit.registrationCancellationDate ? engineUnit.registrationCancellationDate : transferDate;
+  return {
+    rentalType: rentalCardRentalType(engineUnit, transferDate),
+    ...(movable ? { rentalStartDate: format(subMonths(end, ownMonths), "yyyy-MM-dd") } : {}),
+  };
+}
+
+/**
+ * 카드 임대 호 하나 → 명부 「장기임대」 행. 카드에 없는 칸(취득일)은 비워 둔다. 임대 유형·임대개시일은 엔진이 고른 값을 싣는다(위 머리말).
  * 상속 승계 호는 피상속인 등록 사실까지 옮기고, 증여·포괄양수 승계는 명부에 같은 칸이 없어 옮기지 않는다.
  */
-export function rentalUnitToRosterRow(u: RentalUnitForm): HouseEntry {
+export function rentalUnitToRosterRow(u: RentalUnitForm, ctx: RentalMoveContext): HouseEntry {
   const inheritedRental = u.rentalSuccession === "inheritance" || u.isInheritedRental === true;
   return {
     ...createHouseEntry(rentalCardRowId(u.unitId)),
@@ -36,8 +94,10 @@ export function rentalUnitToRosterRow(u: RentalUnitForm): HouseEntry {
     officialPrice: u.officialPriceAtResidenceTransfer ?? "",
     isLongTermRental: true,
     isRegisteredRental: true,
-    isApartment: u.isApartment,
-    isUrbanLifeHousingApartment: u.isUrbanLifeHousingApartment,
+    ...engineChosenRentalFacts(u, ctx),
+    // ④와 같은 범위 술어 — 화면이 묻지 않는 구분에 남은 값은 엔진도 보내지 않는다(SYNC-3).
+    isApartment: rentalUnitApartmentInScope(u) ? u.isApartment : false,
+    isUrbanLifeHousingApartment: rentalUnitUrbanLifeQuestionInScope(u) && u.isUrbanLifeHousingApartment === true ? true : undefined,
     businessRegistrationDate: u.businessRegistrationDate,
     rentalRegistrationDate: u.rentalRegistrationDate,
     rentalRegisteredDate: u.rentalRegisteredDate,
@@ -54,8 +114,8 @@ export function rentalUnitToRosterRow(u: RentalUnitForm): HouseEntry {
     isExcluded918Rule: u.isExcluded918Rule,
     hasContractDepositProof: u.hasContractDepositProof,
     isExcludedShortToLongChange: u.isExcludedShortToLongChange,
-    rentalAptDeadlineExtension: u.aptDeadlineExtension,
-    ...(u.rentalAutoTermination
+    rentalAptDeadlineExtension: rentalUnitAptDeadlineInScope(u) ? u.aptDeadlineExtension : undefined,
+    ...(rentalUnitTerminationInScope(u)
       ? { rentalCancelledDate: u.registrationCancellationDate || undefined, rentalCancellationReason: u.terminationReason || undefined }
       : {}),
     ...(inheritedRental
@@ -70,6 +130,6 @@ export function rentalUnitToRosterRow(u: RentalUnitForm): HouseEntry {
   };
 }
 
-export function rentalUnitsToRosterRows(units: readonly RentalUnitForm[]): HouseEntry[] {
-  return units.map(rentalUnitToRosterRow);
+export function rentalUnitsToRosterRows(units: readonly RentalUnitForm[], ctx: RentalMoveContext): HouseEntry[] {
+  return units.map((u) => rentalUnitToRosterRow(u, ctx));
 }

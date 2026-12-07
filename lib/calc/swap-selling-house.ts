@@ -368,7 +368,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
   }
 
   const nextExclusion = exclusionFromRow(row);
-  const movedRentalRows = rentalUnitsToRosterRows(cardRentalUnitsToMove(form, prevAsset));
+  const movedRentalRows = rentalUnitsToRosterRows(cardRentalUnitsToMove(form, prevAsset), { asset: prevAsset, transferDate: form.transferDate });
   // store `updateFormData`는 얕은 병합이다 — 새 폼에 키가 없으면 옛 값(예: `gracePeriod`)이 남으므로 옛 키를 전부 명시한다.
   const unset = Object.fromEntries(Object.keys(form).map((k) => [k, undefined]));
   return {
@@ -384,7 +384,7 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
     ...(movedRentalRows.length > 0
       ? {
           notices: [
-            `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 카드의 임대주택 ${movedRentalRows.length}호를 보유 주택 목록의 「장기임대 등록주택」으로 옮겼습니다. 카드에 없던 취득일·임대 개시일 등 빈 칸을 채워야 계산할 수 있습니다. 임대 유형(가~자목)도 고르세요 — 비워 두면 등록과 5년 임대만으로 판정해 카드와 결론이 달라질 수 있습니다.`,
+            `${TRANSFER_RENTAL_HOUSING.PIT_RD_155_20} 카드의 임대주택 ${movedRentalRows.length}호를 보유 주택 목록의 「장기임대 등록주택」으로 옮겼습니다. 카드에 없던 취득일 등 빈 칸을 채워야 계산할 수 있습니다. 임대 유형(가~자목)과 임대 개시일은 카드 입력으로 채웠으니 확인하고, 비어 있는 호는 직접 채우세요 — 임대 유형이 비면 등록과 5년 임대만으로 판정해 카드와 결론이 달라질 수 있습니다.`,
           ],
         }
       : {}),
