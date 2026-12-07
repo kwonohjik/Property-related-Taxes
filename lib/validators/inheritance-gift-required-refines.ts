@@ -26,12 +26,14 @@ import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
 import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { vacancyPortionIssue } from "@/lib/calc/estate-item-vacancy-validate";
 import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
+import { disabledLifeTableMessage } from "@/lib/calc/disabled-life-table-validate";
 import { resolveUnlistedDisplayMode } from "@/lib/tax-engine/valuation/resolve-estate-item-value";
 import { premiumEraInputIssues } from "@/lib/tax-engine/property-valuation/max-shareholder-premium-era";
 import type {
   EstateItem,
   GiftDonorRelation,
   Heir,
+  CohabitantDependent,
   InheritanceDeductionInput,
   GiftDeductionInput,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -84,7 +86,10 @@ interface InheritanceRequiredShape {
   deductionInput: Pick<
     InheritanceDeductionInput,
     "casualtyLoss" | "ancillaryLandArea" | "buildingFootprintArea" | "ancillaryLandRegion" | "ancillaryLandStdPrice"
-  > & { heirs: Pick<Heir, "relation" | "birthDate" | "residentNumber">[] };
+  > & {
+    heirs: Pick<Heir, "relation" | "birthDate" | "residentNumber" | "name" | "isDisabled" | "lifeExpectancyOverride">[];
+    cohabitantDependents?: Pick<CohabitantDependent, "name" | "isDisabled" | "lifeExpectancyOverride">[];
+  };
   creditInput: Parameters<typeof shortTermReinheritIssue>[0];
 }
 
@@ -99,6 +104,15 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   d.deductionInput.heirs.forEach(
     (h, i) => heirLacksBirthDateSource(h) && add(ctx, ["deductionInput", "heirs", i, "birthDate"], birth),
   );
+  // §20①4호 장애인공제 — 상속개시일에 쓸 생명표가 없으면 기대여명 직접 입력 (⑧과 같은 leaf)
+  d.deductionInput.heirs.forEach((h, i) => {
+    const m = disabledLifeTableMessage(h, d.deathDate || undefined, "장애인 상속인");
+    if (m) add(ctx, ["deductionInput", "heirs", i, "lifeExpectancyOverride"], m);
+  });
+  (d.deductionInput.cohabitantDependents ?? []).forEach((dep, i) => {
+    const m = disabledLifeTableMessage(dep, d.deathDate || undefined, "동거가족");
+    if (m) add(ctx, ["deductionInput", "cohabitantDependents", i, "lifeExpectancyOverride"], m);
+  });
   // #7 §23 재해손실 — 재난 발생일
   if (casualtyLossDateMissing(d.deductionInput.casualtyLoss))
     add(ctx, ["deductionInput", "casualtyLoss", "disasterDate"], "재난 발생일이 필요합니다 (상속세 및 증여세법 §23① 신고기한 이내 재난)");

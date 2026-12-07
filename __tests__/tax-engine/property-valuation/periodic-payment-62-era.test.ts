@@ -117,9 +117,10 @@ describe("종신 연수 시기 (2011.1.1. 기대여명 / 그 전 75세까지)", 
     expect(evaluatePeriodicPayment(item).valuatedAmount).toBe(0);
   });
 
-  it("2011.1.1. — 기대여명(2023 생명표 floor), 75세까지와 다름", () => {
-    const years = resolvePeriodicYears(periodic({ ...life, periodicBeneficiaryGender: "male" }), "2011-01-01");
-    expect(years).toBeGreaterThan(15);
+  it("2011.1.1.부터는 기대여명 — 그 날 생명표가 데이터에 없으면 0(⑧·⑫가 직접 입력 요구) · 2017.1.1.은 2015년 표 남 60세 22.2 → 22", () => {
+    const male = periodic({ ...life, periodicBeneficiaryGender: "male" });
+    expect(resolvePeriodicYears(male, "2011-01-01")).toBe(0);
+    expect(resolvePeriodicYears(male, "2017-01-01")).toBe(22);
   });
 
   it("override는 시기와 관계없이 우선", () => {

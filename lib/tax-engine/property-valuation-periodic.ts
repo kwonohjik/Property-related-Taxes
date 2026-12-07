@@ -25,6 +25,7 @@
 import { VALUATION } from "./legal-codes";
 import { pvAtRate, resolveAnnuityYears, SURRENDER_PROVISO_START, type AnnualRate } from "./valuation-annuity-core";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
+import { LIFE_TABLE_BASIS_NOTICE, resolveLifeTable, type LifeTableData } from "./life-expectancy";
 import type {
   EstateItem,
   PropertyValuationResult,
@@ -125,6 +126,7 @@ export function evaluatePeriodicPayment(item: EstateItem): PropertyValuationResu
   ];
 
   let body: number;
+  let lifeTableUsed: LifeTableData | null = null;
   if (type === "perpetual") {
     // §62 2호 무기정기금 = 1년분 × 20
     body = cap;
@@ -170,8 +172,14 @@ export function evaluatePeriodicPayment(item: EstateItem): PropertyValuationResu
       body = capped;
     } else {
       // 종신(§62 3호) — 기대여명(2011.1.1. 전 75세까지) 현가합, 20배 cap 미적용
-      const yearsBasis =
-        valuationISO && valuationISO < PERIODIC_LIFE_EXPECTANCY_START ? "75세까지" : "기대여명";
+      const pre2011 = !!valuationISO && valuationISO < PERIODIC_LIFE_EXPECTANCY_START;
+      // 직접 입력 없이 생명표로 연수를 정했으면 어느 해 표인지 밝힌다
+      lifeTableUsed = !pre2011 && item.periodicRemainingYearsOverride == null ? resolveLifeTable(valuationISO) : null;
+      const yearsBasis = pre2011
+        ? "75세까지"
+        : lifeTableUsed
+          ? `기대여명(${lifeTableUsed.year}년 생명표)`
+          : "기대여명(직접 입력)";
       breakdown.push({
         label: `종신정기금 평가 (${yearsBasis} ${N}년 · 이자율 연 ${rate.label} 현가합, §62 3호)`,
         amount: pv,
@@ -200,6 +208,7 @@ export function evaluatePeriodicPayment(item: EstateItem): PropertyValuationResu
   }
   // 무기정기금(1년분×20)은 이자율을 쓰지 않는다
   if (rate.unverified && type !== "perpetual") warnings.push(PERIODIC_RATE_UNVERIFIED_NOTICE);
+  if (lifeTableUsed) warnings.push(LIFE_TABLE_BASIS_NOTICE);
 
   return {
     estateItemId: item.id,

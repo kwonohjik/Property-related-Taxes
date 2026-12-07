@@ -487,7 +487,7 @@ export function calcMinorPersonalDeduction(
 
 // calcDisabledPersonalDeduction (78−age 단순식) 제거 (2026-06-05, G3-c) —
 // 장애인공제는 personal-deduction-calc.ts의 calcDisabledDeduction
-// (성별·연령별 2023 생명표 getLifeExpectancyByGender)로 일원화.
+// (성별·연령별 기대여명 — 상속개시일 현재 최신 생명표, life-expectancy.ts)로 일원화.
 
 /**
  * 평가기간 필터 — 상증법 §60 ② 기준

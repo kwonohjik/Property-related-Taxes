@@ -6,7 +6,6 @@
 import { describe, it, expect } from "vitest";
 import { calcTrustBenefit } from "@/lib/tax-engine/gift-deemed/trust-benefit";
 import type { TrustBenefitInput } from "@/lib/tax-engine/gift-deemed/types";
-import { LIFE_EXPECTANCY_MALE_2023 } from "@/lib/tax-engine/data/life-expectancy-2023";
 
 const base: TrustBenefitInput = {
   beneficiaryType: "same",
@@ -64,15 +63,13 @@ describe("신탁이익 증여시기 분리 (§33·§25·§61②)", () => {
     expect(pvRows(r)).toHaveLength(25);
   });
 
-  it("[TT-A5b] 종신 성별·연령 → 2023표 기대여명 floor", () => {
-    const r = calcTrustBenefit({
-      ...base,
-      incomeAnnuityType: "lifetime",
-      beneficiaryGender: "male",
-      beneficiaryAge: 60,
-      installments: undefined,
-    });
-    expect(pvRows(r)).toHaveLength(Math.floor(LIFE_EXPECTANCY_MALE_2023[60]));
+  it("[TT-A5b] 종신 성별·연령 → 수익권 증여시기 현재 최신 생명표 기대여명 floor", () => {
+    const life = { ...base, incomeAnnuityType: "lifetime" as const, beneficiaryGender: "male" as const, beneficiaryAge: 60, installments: undefined };
+    // 2025.6.1. → 2023년 표(2024.12.4. 공표) 남 60세 23.4 → 23
+    expect(pvRows(calcTrustBenefit({ ...life, incomeGiftDate: new Date("2025-06-01") }))).toHaveLength(23);
+    // 2025.12.3. → 2024년 표(같은 날 공표) 남 60세 23.7 → 23 · 2022.12.6. → 2021년 표 23.5 → 23 · 2023.12.1. → 2022년 표 22.8 → 22
+    expect(pvRows(calcTrustBenefit({ ...life, incomeGiftDate: new Date("2023-12-01") }))).toHaveLength(22);
+    expect(pvRows(calcTrustBenefit({ ...life, incomeGiftDate: new Date("2023-11-30") }))).toHaveLength(23);
   });
 
   it("[TT-A6] diff_income → subGifts 수익권 1건", () => {

@@ -18,6 +18,7 @@ import { validateReceivableItem } from "./estate-item-receivable-validate";
 import { trustScheduleIssue } from "./estate-item-trust-validate";
 import { trustDateIssue } from "./estate-item-trust-validate";
 import { validatePeriodicItem } from "./estate-item-periodic-validate";
+import { disabledLifeTableMessage } from "./disabled-life-table-validate";
 import { injectSavingsAccrualIfAuto } from "@/lib/tax-engine/property-valuation";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 import { validateUnlistedStockV2 } from "./inheritance-validate-unlisted";
@@ -122,6 +123,9 @@ export function validateInheritanceTaxInput(
       const who = heir.name?.trim() || "장애인 상속인";
       return `${who}의 성별을 입력하세요. (장애인공제 §20①4호 — 성별·연령별 기대여명 기준)`;
     }
+    // 상속개시일에 쓸 생명표가 없으면 기대여명 직접 입력 (⑧↔⑫ 같은 leaf)
+    const lt = disabledLifeTableMessage(heir, input.deathDate, "장애인 상속인");
+    if (lt) return lt;
 
     // ⑧ Phase 4: §23의2② 부득이사유 날짜 정합성 검증 (비차단 경고 사유는 엔진 처리)
     if (heir.cohabitReasons && heir.cohabitReasons.length > 0) {
@@ -142,6 +146,8 @@ export function validateInheritanceTaxInput(
       const who = dep.name?.trim() || "동거가족";
       return `${who}의 성별을 입력하세요. (장애인공제 §20①4호 — 성별·연령별 기대여명 기준)`;
     }
+    const lt = disabledLifeTableMessage(dep, input.deathDate, "동거가족");
+    if (lt) return lt;
   }
 
   // 비과세·불산입 입력 검증 (면적 §8③ + 특수관계법인 주식 §16② + 협의분할) — 단일 집계

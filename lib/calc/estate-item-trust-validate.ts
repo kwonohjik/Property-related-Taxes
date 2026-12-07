@@ -8,6 +8,7 @@
  */
 import { parseISO } from "@/lib/tax-engine/utc-date";
 import { trustRateAt } from "@/lib/tax-engine/valuation-annuity-core";
+import { lifeTableGapReason } from "@/lib/tax-engine/life-expectancy";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 export interface TrustBenefitIssue {
@@ -55,6 +56,11 @@ export function trustDateIssue(item: EstateItem, valuationDate?: Date | string):
     };
   }
   const timing = item.trustAnnuityType ?? "finite";
+  // 종신(§61② → §62 3호 기대여명) — 그 평가기준일에 쓸 생명표가 없으면 직접 입력 필수
+  if (timing === "lifetime" && item.trustRemainingYearsOverride == null) {
+    const gap = lifeTableGapReason(valuationDate);
+    if (gap) return { field: "trustBeneficiaryAge", message: `신탁수익권: ${gap} — 「기대여명 연수 직접 입력」 칸에 연수를 입력하세요.` };
+  }
   if (timing === "finite" && item.trustRemainingYearsOverride == null && item.trustFirstIncomeDate && toUtc(item.trustFirstIncomeDate) < v) {
     return { field: "trustFirstIncomeDate", message: "신탁수익권: 첫 수익 지급일은 평가기준일(상속개시일·증여일)보다 빠를 수 없습니다. 평가기준일 이후 첫 지급일을 입력하세요." };
   }

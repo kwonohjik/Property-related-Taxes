@@ -78,6 +78,11 @@ export interface Heir {
    */
   gender?: "male" | "female";
   /**
+   * 장애인공제(§20①4호) 기대여명 직접 입력(년, 생명표 값 소수 그대로) — 상속개시일에 쓸 생명표가 데이터에 없는
+   * 구간(2016.12.2. 전·다음 표 미수록)은 필수, 그 밖은 선택(생명표 조회 대신 사용). 버림/올림은 엔진이 시기별로 한다.
+   */
+  lifeExpectancyOverride?: number;
+  /**
    * 태아 여부 — §20①1호·2호 "태아를 포함한다" (2023.1.1.~).
    * 자녀공제(1호): count 포함. 미성년자공제(2호): 만 0세 간주 → (19−0)×1천만=1.9억.
    * 시행령 §18② 신고기한 내 임신 확인 서류 제출 요건.
@@ -220,6 +225,8 @@ export interface CohabitantDependent {
   isDisabled?: boolean;
   /** 장애인(isDisabled) 시 필수 — §20①4호 성별·연령별 기대여명 */
   gender?: "male" | "female";
+  /** 장애인공제 기대여명 직접 입력 — Heir.lifeExpectancyOverride와 같다 */
+  lifeExpectancyOverride?: number;
   /**
    * 시령 §18① 제한: 직계존비속(배우자의 직계존속 포함)·형제자매.
    * - lineal_ascendant: 부·모·조부모·장인·장모(배우자 직계존속 포함)

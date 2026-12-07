@@ -24,6 +24,7 @@ import {
 } from "@/lib/tax-engine/property-valuation-periodic";
 import { SURRENDER_PROVISO_START } from "@/lib/tax-engine/valuation-annuity-core";
 import { PERIODIC_RATE_UNVERIFIED_NOTICE } from "@/lib/tax-engine/property-valuation-periodic";
+import { lifeTableHint } from "@/lib/calc/life-table-hint";
 import { EstateBodySection } from "./EstateBodySection";
 import { makePatcher } from "./EstateBodyHelpers";
 import type { VariantBodyProps } from "./types";
@@ -151,7 +152,7 @@ export function EstateBodyPeriodicPayment({ item, onUpdate, valuationDate }: Var
                 hint={
                   isPre2011
                     ? "비워 두면 75세에서 수급자 나이를 뺀 연수를 씁니다."
-                    : "비워 두면 통계청 2023년 생명표의 성별·연령별 기대여명(소수점 이하 버림)을 씁니다. 평가기준일에 적용되는 생명표의 연수가 다르면 그 연수를 입력하세요."
+                    : lifeTableHint(valuationDate)
                 }
               >
                 <div data-testid={`periodic-years-override-${item.id}`}>

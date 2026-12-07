@@ -106,7 +106,7 @@ export function PersonalDeductionDetailCard({
               <DetailRow
                 key={`disabled-${i}`}
                 indent
-                label={`${who}: ${genderLabel} 만 ${r.age}세 기대여명 ${r.lifeExpectancy}년 × ${manLabel(p20.perYearAmount)}`}
+                label={`${who}: ${genderLabel} 만 ${r.age}세 기대여명 ${r.lifeExpectancy}년${r.lifeTableLabel ? `(${r.lifeTableLabel})` : ""} × ${manLabel(p20.perYearAmount)}`}
                 value={formatKRW(r.deduction)}
               />
             );

@@ -9,7 +9,7 @@
  *   정기금(§62):     "평가기준일부터의 경과연수" n=1,2… (ordinary, 계수표 정합)
  */
 
-import { getLifeExpectancyFloor } from "./data/life-expectancy-2023";
+import { lifeExpectancyFloor } from "./life-expectancy";
 import { parseISO, differenceInYears } from "./utc-date";
 
 /**
@@ -85,13 +85,14 @@ export interface ResolveAnnuityYearsInput {
  * §61②·§62 연수 도출:
  *   perpetual → 20 (§62 2호) · lifetime → 기대여명 floor(§62 3호, 소수점 버림) · finite → 만기−평가기준일 floor.
  *   미입력은 0 (validate가 차단). override 최우선.
- *   ⚠️ 기대여명은 getLifeExpectancyFloor(§62 floor) — §20③ 인적공제 ceil(getLifeExpectancyByGender)과 혼동 금지.
+ *   기대여명은 평가기준일 현재 공표된 최신 생명표(life-expectancy) — 표가 없는 구간도 0(validate가 직접 입력 요구).
+ *   ⚠️ §62 floor — §20③ 인적공제 올림(personal-deduction-calc)과 혼동 금지.
  */
 export function resolveAnnuityYears(input: ResolveAnnuityYearsInput): number {
   if (input.override != null) return Math.max(0, Math.trunc(input.override));
   if (input.kind === "perpetual") return 20;
   if (input.kind === "lifetime") {
-    if (input.gender && input.age != null) return getLifeExpectancyFloor(input.gender, input.age);
+    if (input.gender && input.age != null) return lifeExpectancyFloor(input.gender, input.age, input.valuationDate) ?? 0;
     return 0;
   }
   // finite

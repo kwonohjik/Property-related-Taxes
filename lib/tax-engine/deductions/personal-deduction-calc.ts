@@ -24,10 +24,30 @@ import type {
   CohabitantDependent,
 } from "../types/inheritance-gift.types";
 import type { PersonalDeductionDetail } from "../types/inheritance-deduction-detail.types";
-import { getLifeExpectancyByGender } from "../data/life-expectancy-2023";
+import { lifeExpectancyRaw, resolveLifeTable } from "../life-expectancy";
 
-// 성별·연령별 기대여명 헬퍼 재노출 (단일 출처 — data/life-expectancy-2023.ts)
-export { getLifeExpectancyByGender } from "../data/life-expectancy-2023";
+/**
+ * §20①4호 기대여명 연수 끝수 처리 — 상속개시일 시기별.
+ *   2016.12.31.까지: 소수점 이하 버림 — 2015.3.19. 시행본 4호 「(소수점 이하는 버린다)」, 2016.1.1. 시행본은 2호 괄호
+ *     「(年數, 소수점 이하는 버린다. 이하 이 항에서 같다)」가 4호에도 미친다(KoreanLaw 본문 확인 2026-12-07).
+ *   2017.1.1.부터: 위 괄호 삭제(법률 제14388호, 부칙 제2조 상속개시분부터) → §20③ 「1년 미만의 기간은 1년」 = 올림.
+ *   §20③은 두 시기 모두 있어 버림 시기에도 1년 미만은 1년으로 한다.
+ */
+const S20_LIFE_EXPECTANCY_CEIL_START = "2017-01-01";
+
+export function disabledLifeExpectancyYears(raw: number, deathDate?: string): number {
+  if (deathDate != null && deathDate < S20_LIFE_EXPECTANCY_CEIL_START) return raw < 1 ? 1 : Math.floor(raw);
+  return Math.ceil(raw);
+}
+
+/**
+ * 성별·연령별 기대여명 연수(§20①4호) — 상속개시일 현재 공표된 최신 생명표 + 시기별 끝수 처리.
+ * 그 날짜에 쓸 생명표가 없으면 null(⑧·⑫가 직접 입력을 요구). deathDate 없음 = 데이터상 최신 표·현행 올림.
+ */
+export function getLifeExpectancyByGender(gender: "male" | "female", age: number, deathDate?: string): number | null {
+  const raw = lifeExpectancyRaw(gender, age, deathDate);
+  return raw == null ? null : disabledLifeExpectancyYears(raw, deathDate);
+}
 
 // ============================================================
 // §20 단가·연령 — 상속개시일(deathDate) 연도별 tier
@@ -248,6 +268,8 @@ export interface DisabledDeductionResult {
     gender: "male" | "female" | undefined;
     age: number;
     lifeExpectancy: number;
+    /** 기대여명 출처 — 「2024년 생명표」 또는 「직접 입력」 */
+    lifeTableLabel?: string;
     deduction: number;
   }[];
   totalDeduction: number;
@@ -258,7 +280,8 @@ export interface DisabledDeductionResult {
 /**
  * 장애인공제: 성별·연령별 기대여명(년) × 1,000만원 (§20①4호)
  * 대상: 상속인 및 동거가족 중 장애인 (배우자 포함 — 4호+§19 합산 가능).
- * 기대여명: 통계청 2023 생명표 (getLifeExpectancyByGender, Math.ceil 올림 §20③).
+ * 기대여명: 상속개시일 현재 공표된 최신 통계청 생명표(life-expectancy) 또는 직접 입력(lifeExpectancyOverride),
+ *   끝수는 시기별(disabledLifeExpectancyYears — 2017.1.1. 전 버림·그 뒤 올림).
  * 성별 미입력 시 계산 불가 → TaxCalculationError (1차 게이트는 validation ⑧, 자동추정 금지).
  *
  * @param heirs 상속인 목록
@@ -277,6 +300,7 @@ export function calcDisabledDeduction(
 
     let age = 0;
     let lifeExpectancy = 0;
+    let tableLabel: string | undefined;
     if (heir.birthDate) {
       age = differenceInYears(base, new Date(heir.birthDate));
       if (!heir.gender) {
@@ -286,7 +310,21 @@ export function calcDisabledDeduction(
           "장애인공제(§20①4호): 상속인 성별 미입력 — 성별·연령별 기대여명 산정 불가.",
         );
       }
-      lifeExpectancy = getLifeExpectancyByGender(heir.gender, age);
+      if (heir.lifeExpectancyOverride != null) {
+        lifeExpectancy = disabledLifeExpectancyYears(Math.max(0, heir.lifeExpectancyOverride), baseDate);
+        tableLabel = "직접 입력";
+      } else {
+        const years = getLifeExpectancyByGender(heir.gender, age, baseDate);
+        if (years == null) {
+          // 상속개시일에 쓸 생명표가 데이터에 없음 — 조용히 다른 해 표로 계산하지 않는다(1차 게이트는 ⑧·⑫)
+          throw new TaxCalculationError(
+            TaxErrorCode.INVALID_INPUT,
+            "장애인공제(§20①4호): 상속개시일에 적용할 생명표가 없어 기대여명을 직접 입력해야 합니다.",
+          );
+        }
+        lifeExpectancy = years;
+        tableLabel = `${resolveLifeTable(baseDate)?.year}년 생명표`;
+      }
     }
 
     const deduction = lifeExpectancy * p.perYearAmount;
@@ -296,6 +334,7 @@ export function calcDisabledDeduction(
       gender: heir.gender,
       age,
       lifeExpectancy,
+      lifeTableLabel: tableLabel,
       deduction,
     });
   }
@@ -308,7 +347,7 @@ export function calcDisabledDeduction(
     breakdown: perHeir.map((r) => ({
       label: `장애인공제 (${
         r.gender === "male" ? "남" : r.gender === "female" ? "여" : "-"
-      } 만${r.age}세): 기대여명 ${r.lifeExpectancy}년 × ${manLabel(p.perYearAmount)}`,
+      } 만${r.age}세): 기대여명 ${r.lifeExpectancy}년${r.lifeTableLabel ? `(${r.lifeTableLabel})` : ""} × ${manLabel(p.perYearAmount)}`,
       amount: r.deduction,
       lawRef: INH.PERSONAL_DEDUCTION,
     })),
@@ -345,6 +384,7 @@ function toPersonalHeir(d: CohabitantDependent): Heir {
     birthDate: d.birthDate,
     isDisabled: d.isDisabled,
     gender: d.gender,
+    lifeExpectancyOverride: d.lifeExpectancyOverride,
     relation: d.relation === "lineal_descendant" ? "other" : d.relation,
   };
 }
@@ -402,6 +442,7 @@ export function calcPersonalDeductions(
       gender: r.gender,
       age: r.age,
       lifeExpectancy: r.lifeExpectancy,
+      lifeTableLabel: r.lifeTableLabel,
       deduction: r.deduction,
       isCohabitant: cohabitantIds.has(r.heirId),
     })),

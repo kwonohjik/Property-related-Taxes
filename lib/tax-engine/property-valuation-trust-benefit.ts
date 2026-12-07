@@ -17,6 +17,7 @@ import { VALUATION } from "./legal-codes";
 import { applyRateFraction } from "./tax-utils";
 import { pvAt3pct, trustSurrenderInForce } from "./valuation-annuity-core";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
+import { LIFE_TABLE_BASIS_NOTICE, resolveLifeTable } from "./life-expectancy";
 import type {
   EstateItem,
   PropertyValuationResult,
@@ -57,6 +58,11 @@ export function evaluateTrustBenefit(item: EstateItem): PropertyValuationResult 
   // 수익권 현가합 (§61①2호나) — n = 평가기준일부터 수익시기까지의 연수.
   // k회차 n = 첫 지급일까지 연수(trustFirstIncomeYears, 미주입=0 → 평가기준일=첫 수익시기) + k
   const N = Math.max(0, Math.floor(item.trustRemainingYears ?? 0));
+  // 수익시기 미정 종신(§61② → §62 3호) — 직접 입력 없이 생명표로 연수를 정했으면 어느 해 표인지 밝힌다
+  const lifeTableUsed =
+    beneficiaryType !== "same" && item.trustAnnuityType === "lifetime" && item.trustRemainingYearsOverride == null
+      ? resolveLifeTable(item.trustValuationDate)
+      : null;
   const n0 = Math.max(0, Math.floor(item.trustFirstIncomeYears ?? 0));
   const incomeRows: CalculationStep[] = [];
   let incomeRight = 0;
@@ -99,7 +105,13 @@ export function evaluateTrustBenefit(item: EstateItem): PropertyValuationResult 
       lawRef: VALUATION.ANNUITY_RATE,
     });
     breakdown.push(...incomeRows);
-    breakdown.push({ label: "수익권 평가 (현가합, §61①2호나)", amount: incomeRight, lawRef: VALUATION.TRUST_BENEFIT_RIGHT });
+    breakdown.push({
+      label: lifeTableUsed
+        ? `수익권 평가 (현가합 — 수익시기 미정 종신: 기대여명 ${N}년, ${lifeTableUsed.year}년 생명표, §61①2호나·②)`
+        : "수익권 평가 (현가합, §61①2호나)",
+      amount: incomeRight,
+      lawRef: VALUATION.TRUST_BENEFIT_RIGHT,
+    });
   }
   breakdown.push({
     label:
@@ -124,10 +136,13 @@ export function evaluateTrustBenefit(item: EstateItem): PropertyValuationResult 
     method: "standard_price",
     valuatedAmount,
     breakdown,
-    warnings: surrenderApplied
-      ? ["해지일시금이 평가액보다 커 일시금 적용(§61① 단서)"]
-      : surrenderBlockedByEra
-        ? ["평가기준일이 2019.2.12. 전이라 해지·철회·취소 일시금 비교(§61① 단서)를 적용하지 않음 — 대통령령 제29533호 부칙 제10조"]
-        : [],
+    warnings: [
+      ...(surrenderApplied
+        ? ["해지일시금이 평가액보다 커 일시금 적용(§61① 단서)"]
+        : surrenderBlockedByEra
+          ? ["평가기준일이 2019.2.12. 전이라 해지·철회·취소 일시금 비교(§61① 단서)를 적용하지 않음 — 대통령령 제29533호 부칙 제10조"]
+          : []),
+      ...(lifeTableUsed ? [LIFE_TABLE_BASIS_NOTICE] : []),
+    ],
   };
 }

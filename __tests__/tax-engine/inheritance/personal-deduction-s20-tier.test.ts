@@ -42,9 +42,13 @@ describe("§20 인적공제 연도별 tier (리뷰 #18)", () => {
     expect(r.totalDeduction).toBe(30_000_000);
   });
 
-  it("[S20-DISABLED-PRE] 남 만40세 장애인 → 기대여명 42년 × 500만 = 2억1천 (2015)", () => {
-    const r = calcDisabledDeduction([h({ id: "d1", relation: "lineal_ascendant", birthDate: "1975-01-01", isDisabled: true, gender: "male" })], "2015-01-01");
-    expect(r.totalDeduction).toBe(210_000_000);
+  it("[S20-DISABLED-PRE] 남 만40세 장애인 (2015) — 당시 생명표가 데이터에 없어 직접 입력 41.6 → 버림 41년 × 500만 = 2억5백만", () => {
+    // 2015.1.1. 상속: 그때 공표된 생명표 값은 2016.12.2. 소급 수정으로 구할 수 없다 → 직접 입력 필수(⑧·⑫ 차단, 엔진 throw).
+    // 끝수: 2015.3.19. 전 시행본도 4호 「(소수점 이하는 버린다)」 — 종전 단언 42년(2023년 표 41.6 올림)은 표 연도·끝수 둘 다 틀렸다.
+    const d = { id: "d1", relation: "lineal_ascendant" as const, birthDate: "1975-01-01", isDisabled: true, gender: "male" as const };
+    expect(() => calcDisabledDeduction([h(d)], "2015-01-01")).toThrow(/직접 입력/);
+    const r = calcDisabledDeduction([h({ ...d, lifeExpectancyOverride: 41.6 })], "2015-01-01");
+    expect(r.totalDeduction).toBe(205_000_000);
   });
 
   // ── 현행 tier 회귀 (상속개시일 2016+) ──
