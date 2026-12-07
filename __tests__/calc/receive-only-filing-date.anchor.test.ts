@@ -117,7 +117,8 @@ describe("함께 양도 — 자산별 기한이 다르면", () => {
     expect(issues(form("2024-06-20", "2024-08-15", list, BUNDLE))).toEqual([]);
     const late = form("2024-06-20", "2024-09-15", list, BUNDLE);
     expect(issues(late)).toEqual([]);
-    expect(await tax(late)).toBe(391_061_154);
+    // 예정신고기한 2024-08-31(토) → 국세기본법 §5① 9/2 — 납부지연 이틀분(71,511원/일) 적다
+    expect(await tax(late)).toBe(390_918_132);
   });
 });
 

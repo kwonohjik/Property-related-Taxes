@@ -95,34 +95,34 @@ describe("납부지연가산세 이자율 경계 기간분할", () => {
   // ── 🔴 G-33: 0.03% 구간 · 2019-02-12 경계 — 종전 무커버리지 ────────────────
 
   it("B-1 전 구간 0.03% (2019-02-11 이전) — 종전 무커버리지 구간", () => {
-    // 납부기한 2018-06-30, 납부 2018-12-31 → 산정 2018-07-01 ~ 2018-12-30 = 183일
-    //   (7월 31 + 8월 31 + 9월 30 + 10월 31 + 11월 30 + 12월 30)
+    // 납부기한 2018-06-29(금), 납부 2018-12-31 → 산정 2018-06-30 ~ 2018-12-30 = 184일
+    //   (6월 1 + 7월 31 + 8월 31 + 9월 30 + 10월 31 + 11월 30 + 12월 30) — 평일 기한(§5① 연장 없음)
     const result = calculateDelayedPaymentPenalty({
       unpaidTax,
-      paymentDeadline: new Date("2018-06-30"),
+      paymentDeadline: new Date("2018-06-29"),
       actualPaymentDate: new Date("2018-12-31"),
     });
 
-    expect(result.elapsedDays).toBe(183);
+    expect(result.elapsedDays).toBe(184);
     expect(result.breakdown).toHaveLength(1);
     expect(result.breakdown[0]).toMatchObject({
       dailyRate: 0.0003,
-      days: 183,
+      days: 184,
       effectiveFrom: "~2019-02-11",
     });
-    // 10,000,000 × 183 × 30/100,000 = 549,000
-    expect(result.delayedPaymentPenalty).toBe(549_000);
+    // 10,000,000 × 184 × 30/100,000 = 552,000
+    expect(result.delayedPaymentPenalty).toBe(552_000);
     expect(result.dailyRate).toBe(0.0003);
   });
 
   it("B-2 0.03% 구간 1일 — 정수 분수연산 (부동소수면 2,999로 1원 부족)", () => {
     // 🔴 G-15 판별 격자: `10,000,000 × 1 × 0.0003 = 2999.9999999999995` → floor 2,999.
     //    정수 분수연산(× 30 ÷ 100,000)이면 정확히 3,000.
-    // 납부기한 2018-06-30, 납부 2018-07-02 → 산정 2018-07-01 ~ 2018-07-01 = 1일
+    // 납부기한 2018-06-29(금 — 평일, §5① 연장 없음), 납부 2018-07-01 → 산정 2018-06-30 ~ 2018-06-30 = 1일
     const result = calculateDelayedPaymentPenalty({
       unpaidTax,
-      paymentDeadline: new Date("2018-06-30"),
-      actualPaymentDate: new Date("2018-07-02"),
+      paymentDeadline: new Date("2018-06-29"),
+      actualPaymentDate: new Date("2018-07-01"),
     });
 
     expect(result.elapsedDays).toBe(1);

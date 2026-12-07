@@ -172,7 +172,8 @@ function inheritanceWithLate(fp: Partial<InheritanceGiftPenaltyInput> = {}) {
       filingStatus: "on_time",
       unpaidTax: 100_000_000,
       paymentDeadline: "2023-09-30",
-      actualPaymentDate: "2024-01-07", // 산정기간 [2023-10-01, 2024-01-06] = 98일
+      // 기한 2023-09-30(토·추석) → 10/1(일)·10/2(임시공휴일)·10/3(개천절) → 국세기본법 §5① 10/4(수)
+      actualPaymentDate: "2024-01-07", // 산정기간 [2023-10-05, 2024-01-06] = 94일
       ...fp,
     },
   });
@@ -181,22 +182,22 @@ function inheritanceWithLate(fp: Partial<InheritanceGiftPenaltyInput> = {}) {
 describe("B3-5 상속 엔진 결과 배선 (M9)", () => {
   it("B3-5-1: 🔴 `latePaymentPenalty` 가 실값으로 실린다", () => {
     const r = inheritanceWithLate();
-    // 미납 1억 × 98일 × 0.022% = 2,156,000
-    expect(r.latePaymentPenalty).toBe(2_156_000);
-    expect(r.latePaymentPenaltyDetail!.elapsedDays).toBe(98);
+    // 미납 1억 × 94일 × 0.022% = 2,068,000
+    expect(r.latePaymentPenalty).toBe(2_068_000);
+    expect(r.latePaymentPenaltyDetail!.elapsedDays).toBe(94);
   });
 
   it("B3-5-2: 🔑 `finalTax`(결정세액)는 불변 — 총액만 늘어난다", () => {
     const plain = calcInheritanceTax(EXAMPLE_INPUT);
     const late = inheritanceWithLate();
     expect(late.finalTax).toBe(plain.finalTax);
-    expect(late.totalPayableWithPenalty).toBe(plain.finalTax + 2_156_000);
+    expect(late.totalPayableWithPenalty).toBe(plain.finalTax + 2_068_000);
   });
 
   it("B3-5-3: 신고불성실과 **합산**된다 (두 축은 독립)", () => {
     const both = inheritanceWithLate({ isUnderReported: true, originalFiledTax: 100_000_000 });
     expect(both.underreportPenalty!).toBeGreaterThan(0);
-    expect(both.latePaymentPenalty).toBe(2_156_000);
+    expect(both.latePaymentPenalty).toBe(2_068_000);
     expect(both.totalPayableWithPenalty).toBe(
       both.finalTax + both.underreportPenalty! + both.latePaymentPenalty!,
     );
@@ -216,7 +217,7 @@ describe("B3-6 별지9호 ㊵ 배선 (M10)", () => {
     expect(cell(calcInheritanceTax(EXAMPLE_INPUT), "㊵").display).toBe("dash");
     const late = cell(inheritanceWithLate(), "㊵");
     expect(late.display).toBe("amount");
-    expect(late.amount).toBe(2_156_000);
+    expect(late.amount).toBe(2_068_000);
   });
 
   it("B3-6-2: 🔑 ㊶ 「납부할세액(합계액)」이 ㊵ 를 포함한다 — 산식이 금액을 재현한다", () => {
@@ -226,7 +227,7 @@ describe("B3-6 별지9호 ㊵ 배선 (M10)", () => {
       Math.max(0, v["㉕"] + v["㉖"] - v["㉗"] - v["㉘"]) + v["㊴"] + v["㊵"],
     );
     // ⛔ ㊲ 를 상수 0 으로 되돌리면 이 등식이 깨진다
-    expect(v["㊵"]).toBe(2_156_000);
+    expect(v["㊵"]).toBe(2_068_000);
   });
 });
 

@@ -30,13 +30,15 @@
  * @see docs/reviews/penalty-code-review-2026-09.md §G-05
  */
 
-import { addMonths, isAfter, parseISO } from "./utc-date";
+import { isAfter, parseISO } from "./utc-date";
+import { nationalTaxDeadlineEnd, periodEndFromMonths } from "./civil-period";
 import {
   LATE_FILING_45_3,
   LATE_FILING_REDUCTION_48_2_2,
   LATE_FILING_REDUCTION_48_2_2_TABLE,
   LATE_FILING_REDUCTION_48_2_3_RA,
   LATE_FILING_REDUCTION_48_2_3_RA_RATE,
+  NATIONAL_TAX_DEADLINE_SPECIAL_5,
 } from "./legal-codes/common";
 
 /** 기한 후 신고 감면 판정 입력 */
@@ -79,21 +81,28 @@ function toDateOrNull(v: Date | string | undefined): Date | null {
  * 기한 후 신고 감면율 결정 — 라목 우선, 그다음 2호 체감표.
  *
  * 기한·신고일이 없으면 0을 돌려준다(방어적 — 입력이 없으면 감면을 만들지 않는다).
+ *
+ * 🔑 호출부는 세법의 **역상** 기한을 넘긴다. 국세기본법 §5①(토·일·공휴일·대체공휴일·근로자의 날이면
+ *    다음날)은 여기서 적용한다 — 「법정신고기한」 자체가 그 다음날이 되므로 기한 내 판정과 「지난 후 N개월」
+ *    기산이 모두 연장된 기한을 쓴다. 「N개월 이내」의 끝은 기한 다음날부터 역으로 센 만료일(민법 §157·§160,
+ *    기한이 말일이면 만료 월의 말일)이다 — `addMonths`는 4.30 + 1개월 = 5.30으로 하루 짧다.
  */
 export function resolveLateFilingReduction(
   input: LateFilingReductionInput,
 ): LateFilingReduction {
   if (input.priorAssessmentNotified) return NONE;
 
-  const deadline = toDateOrNull(input.statutoryDeadline);
+  const calendarDeadline = toDateOrNull(input.statutoryDeadline);
   const filingDate = toDateOrNull(input.actualFilingDate);
-  if (!deadline || !filingDate) return NONE;
+  if (!calendarDeadline || !filingDate) return NONE;
+  const deadline = nationalTaxDeadlineEnd(calendarDeadline).end;
 
   // 기한 내 신고면 애초에 기한 후 신고가 아니다.
   if (!isAfter(filingDate, deadline)) return NONE;
 
   // ── §48②3호라목 — 「제2호에도 불구하고」 확정신고기한 이내면 일률 50% ──
-  const finalDeadline = toDateOrNull(input.finalReturnDeadline);
+  const calendarFinal = toDateOrNull(input.finalReturnDeadline);
+  const finalDeadline = calendarFinal ? nationalTaxDeadlineEnd(calendarFinal).end : null;
   if (finalDeadline && !isAfter(filingDate, finalDeadline)) {
     return {
       rate: LATE_FILING_REDUCTION_48_2_3_RA_RATE,
@@ -103,10 +112,34 @@ export function resolveLateFilingReduction(
 
   // ── §48②2호 — 1개월 50% · 3개월 30% · 6개월 20% (오름차순 순차 매칭) ──
   for (const { maxMonths, rate } of LATE_FILING_REDUCTION_48_2_2_TABLE) {
-    if (!isAfter(filingDate, addMonths(deadline, maxMonths))) {
+    if (!isAfter(filingDate, periodEndFromMonths(deadline, maxMonths))) {
       return { rate, ruleRef: `${LATE_FILING_REDUCTION_48_2_2} (${LATE_FILING_45_3})` };
     }
   }
 
   return NONE; // 6개월 초과 — 감면 없음
+}
+
+/**
+ * 「기한후신고」로 고른 신고일이 사실은 법정신고기한(국세기본법 §5① 연장 반영) **이내**인가.
+ * 그렇다면 기한 후 신고가 아니다 — 무신고가산세를 감면 없이 매기면 안 되므로 ⑧·⑫가 이 술어로 막는다.
+ * (토요일 기한 다음 월요일 신고처럼 역상 기한만 보면 늦어 보이는 경우가 주로 걸린다.)
+ */
+export function isLateFilingWithinDeadline(
+  statutoryDeadline: Date | string | undefined,
+  actualFilingDate: Date | string | undefined,
+): boolean {
+  const calendarDeadline = toDateOrNull(statutoryDeadline);
+  const filingDate = toDateOrNull(actualFilingDate);
+  if (!calendarDeadline || !filingDate) return false;
+  return !isAfter(filingDate, nationalTaxDeadlineEnd(calendarDeadline).end);
+}
+
+/** `isLateFilingWithinDeadline`이 참일 때의 안내 — ⑧·⑫ 공통 문구 */
+export function lateFilingWithinDeadlineMessage(statutoryDeadline: Date | string): string {
+  const cal = toDateOrNull(statutoryDeadline);
+  const ext = cal ? nationalTaxDeadlineEnd(cal) : undefined;
+  const until = ext ? ext.end.toISOString().slice(0, 10) : String(statutoryDeadline);
+  const why = ext?.extended ? ` — 기한이 토요일·일요일·공휴일이라 그 다음날까지 늘어납니다(${NATIONAL_TAX_DEADLINE_SPECIAL_5})` : "";
+  return `기한후신고일이 법정신고기한(${until}) 이내입니다${why}. 「기한 내 신고」를 선택하세요.`;
 }

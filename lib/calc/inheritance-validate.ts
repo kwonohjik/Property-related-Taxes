@@ -26,6 +26,8 @@ import { listedStockPremiumError } from "./inheritance-validate-unlisted";
 export { validateUnlistedStockV2 };
 import { isCompleteResidentNumber } from "@/lib/calc/resident-number";
 import { format } from "@/lib/tax-engine/utc-date";
+import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
+import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 import { monthEndPeriodEnd } from "@/lib/tax-engine/civil-period";
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
 import { casualtyLossDateMissing } from "@/lib/calc/inheritance-required-inputs";
@@ -312,6 +314,10 @@ export function validateInheritanceTaxInput(
     const fp = input.filingPenalty;
     if (fp?.filingStatus === "late" && !fp.actualFilingDate) {
       return "기한후신고일을 입력하세요. (국세기본법 §48②2호 감면 구간 판정에 필요)";
+    }
+    // 연장된 법정신고기한(국세기본법 §5①) 이내면 기한 후 신고가 아니다 — ⑫와 같은 술어
+    if (fp?.filingStatus === "late" && fp.statutoryDeadline && isLateFilingWithinDeadline(fp.statutoryDeadline, fp.actualFilingDate)) {
+      return lateFilingWithinDeadlineMessage(fp.statutoryDeadline);
     }
     if (fp?.filingStatus === "on_time" && fp.isUnderReported) {
       if (fp.originalFiledTax === undefined) {

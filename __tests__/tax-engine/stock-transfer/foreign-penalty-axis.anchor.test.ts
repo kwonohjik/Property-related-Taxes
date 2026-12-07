@@ -86,7 +86,7 @@ describe("FP-1 국외 단건", () => {
     expect(r.underReportPenalty).toBe(3_800_000); // (19,500,000 − 10,000,000) × 40%
   });
 
-  it("FP-1-5: §47조의4 납부지연도 계산된다 — 30일 × 0.022%", () => {
+  it("FP-1-5: §47조의4 납부지연도 계산된다 — 28일 × 0.022% (기한 토요일 → §5① 다음 영업일)", () => {
     const r = calculateForeignStockTax(
       fx(100_000_000, {
         ...FRAUD,
@@ -95,7 +95,7 @@ describe("FP-1 국외 단건", () => {
         actualPaymentDate: new Date("2024-10-01"),
       }),
     );
-    expect(r.latePaymentPenalty).toBe(66_000);
+    expect(r.latePaymentPenalty).toBe(61_600); // 2024-08-31(토) → 국세기본법 §5① 9/2(월)까지 기한 → 9/3~9/30 28일
   });
 });
 

@@ -207,6 +207,11 @@ export const PERIOD_CALCULATION_LOCAL_23 = "지방세기본법 §23";
  * 「~이내」 기한(civil-period.ts 유형 B)에만 쓴다 — 「~이 지난 후」 경계에는 쓰지 않는다.
  */
 export const DEADLINE_HOLIDAY_EXTENSION_161 = "민법 §161";
+/**
+ * 국세기본법 §5① — 신고·납부 등 「기한」이 토요일·일요일·공휴일·대체공휴일·근로자의 날(노동절)이면 그 다음날
+ * (KoreanLaw 실독 2026-12-07 — 2006.4.28. 전은 공휴일만·납부기한은 근로자의 날도). `civil-period.ts` `nationalTaxDeadlineEnd`.
+ */
+export const NATIONAL_TAX_DEADLINE_SPECIAL_5 = "국세기본법 §5①";
 
 /**
  * 민법 §4 — 성년 연령. 현행 「사람은 19세로 성년에 이르게 된다」(2013.7.1. 시행).

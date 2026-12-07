@@ -10,7 +10,9 @@
  */
 
 import { differenceInCalendarDays, addDays, startOfDay } from "./utc-date";
+import { nationalTaxDeadlineEnd } from "./civil-period";
 import { PENALTY, PENALTY_CONST } from "./legal-codes";
+import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "./legal-codes/common";
 import { applyRate, applyRateFraction, safeMultiply, truncateToWon } from "./tax-utils";
 import {
   resolveLateFilingReduction,
@@ -540,7 +542,9 @@ export function calculateDelayedPaymentPenalty(
 
   // 산정기간 [기한+1일, 납부일−1일] 양끝 포함 ⇒ 일수 = (납부일 − 기한) − 1.
   // 기한 당일 납부·1일 지연은 기간이 0일이라 가산세가 없다(§47의4①1호).
-  const periodStart = addDays(startOfDay(input.paymentDeadline), 1);
+  // 기한은 국세기본법 §5①을 적용한 날이다 — 역상 납부기한이 토·일·공휴일·근로자의 날이면 그 다음날.
+  const deadlineEnd = nationalTaxDeadlineEnd(startOfDay(input.paymentDeadline), "payment");
+  const periodStart = addDays(deadlineEnd.end, 1);
   const periodEnd = addDays(startOfDay(calcDate), -1);
   const elapsedDays = Math.max(0, differenceInCalendarDays(periodEnd, periodStart) + 1);
 
@@ -568,7 +572,7 @@ export function calculateDelayedPaymentPenalty(
 
   steps.push({
     label: "산정일수",
-    formula: `납부기한(${input.paymentDeadline.toLocaleDateString("ko-KR", { timeZone: "UTC" })}) 다음날 ~ 납부일(${calcDate.toLocaleDateString("ko-KR", { timeZone: "UTC" })}) 전날`,
+    formula: `납부기한(${deadlineEnd.end.toLocaleDateString("ko-KR", { timeZone: "UTC" })}${deadlineEnd.extended ? ` — 역상 기한 ${deadlineEnd.calendarEnd.toLocaleDateString("ko-KR", { timeZone: "UTC" })}이 토·일·공휴일이라 다음날, ${NATIONAL_TAX_DEADLINE_SPECIAL_5}` : ""}) 다음날 ~ 납부일(${calcDate.toLocaleDateString("ko-KR", { timeZone: "UTC" })}) 전날`,
     amount: elapsedDays,
     legalBasis: PENALTY.DELAYED_PAYMENT,
   });

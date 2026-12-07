@@ -142,9 +142,9 @@ describe("국내 — 비상장 동일 사업연도(소칙 §81④1호)", () => {
 });
 
 describe("납부지연가산세 — 법정납부기한", () => {
-  it("B19 국내 🟢 1,588,620 / 🔴 기한 없음 → 400 (종전 1,562,000 — 가산세 0)", async () => {
+  it("B19 국내 🟢 1,588,400 (기한 2025-08-31(일) → §5① 9/1) / 🔴 기한 없음 → 400 (종전 1,562,000 — 가산세 0)", async () => {
     const p = { ...BASE, filingViolation: "under_report", unpaidTax: 1_000_000, paymentDeadline: "2025-08-31", actualPaymentDate: "2025-12-31" };
-    await expectFinalTax(p, 1_588_620);
+    await expectFinalTax(p, 1_588_400);
     await expectRejected(without(p, "paymentDeadline"), "paymentDeadline");
   });
 });
@@ -182,7 +182,7 @@ describe("국외주식", () => {
     await expectRejected(without(FOREIGN, "foreignTaxExchangeRate"), "foreignTaxExchangeRate");
   });
 
-  it("B20 🟢 2,996,620 / 🔴 기한 없음 → 400 (종전 2,970,000 — 가산세 0)", async () => {
+  it("B20 🟢 2,996,400 (기한 2025-08-31(일) → §5① 9/1) / 🔴 기한 없음 → 400 (종전 2,970,000 — 가산세 0)", async () => {
     const p = {
       ...FOREIGN,
       hasForeignTax: false,
@@ -191,7 +191,7 @@ describe("국외주식", () => {
       paymentDeadline: "2025-08-31",
       actualPaymentDate: "2025-12-31",
     };
-    await expectFinalTax(p, 2_996_620);
+    await expectFinalTax(p, 2_996_400);
     await expectRejected(without(p, "paymentDeadline"), "paymentDeadline");
   });
 

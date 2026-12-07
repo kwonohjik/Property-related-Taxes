@@ -9,6 +9,8 @@ import { unlistedStockDataSchema } from "./property-valuation-input-unlisted-dat
 import { familyBusinessInheritanceInputSchema } from "./family-business-inheritance-schema";
 import { refineInheritanceRequiredInputs } from "./inheritance-gift-required-refines";
 import { refineGiftTaxInput } from "./gift-tax-input-refine";
+import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
+import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
 // 영농상속공제 사후관리 스키마 — 800줄 정책으로 sibling 분리(2026-06-07)
 import {
   farmingPostMgmtInputSchema,
@@ -498,6 +500,9 @@ export const inheritanceGiftFilingPenaltySchema = z.object({
   if (fp.filingStatus === "late") {
     if (!fp.actualFilingDate) issue("actualFilingDate", "기한후신고일이 필요합니다 (국세기본법 §48②2호 감면 구간 판정)");
     if (!fp.statutoryDeadline) issue("statutoryDeadline", "법정신고기한이 필요합니다 (국세기본법 §48②2호 감면 구간 판정)");
+    // 연장된 법정신고기한(국세기본법 §5①) 이내면 기한 후 신고가 아니다 — ⑧과 같은 술어
+    if (fp.statutoryDeadline && isLateFilingWithinDeadline(fp.statutoryDeadline, fp.actualFilingDate))
+      issue("actualFilingDate", lateFilingWithinDeadlineMessage(fp.statutoryDeadline));
   }
   if (fp.filingStatus === "on_time" && fp.isUnderReported === true && fp.originalFiledTax === undefined)
     issue("originalFiledTax", "당초 신고세액이 필요합니다 (국세기본법 §47의3① 과소신고한 납부세액 산정)");

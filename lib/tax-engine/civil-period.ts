@@ -174,10 +174,49 @@ function isSaturdayOrPublicHoliday(d: Date): boolean {
 
 /** 역상 말일 `calendarEnd`에 민법 §161을 적용한다 — 토요일·공휴일이면 그 익일(익일도 그러면 다시 익일). */
 export function deadlineEnd(calendarEnd: Date): DeadlineEnd {
+  return extendWhile(calendarEnd, isSaturdayOrPublicHoliday);
+}
+
+// ── 국세기본법 §5① — 신고·납부 「기한」의 토요일·일요일·공휴일·근로자의 날(노동절) 연장 ─────────────────
+//
+// 「이 법 또는 세법에서 규정하는 신고, 신청, 청구, 그 밖에 서류의 제출, 통지, 납부 또는 징수에 관한 기한이
+// … 그 다음날을 기한으로 한다」. 민법 §161(기간의 말일)과 별개 조문이고 사유도 다르다(근로자의 날).
+// 연혁(KoreanLaw 실독 2026-12-07):
+//  · 2006.4.28. 전(법률 제7032호 시행본): ① 공휴일만 · ② **납부** 기한만 근로자의 날 — 토요일 없음
+//  · 2006.4.28.(법률 제7930호, 공포일 시행)~: 공휴일·토요일·근로자의 날(신고·납부 공통)
+//  · 2023.1.1.~(2022.12.31. 개정): 1. 토요일 및 일요일 2. 공휴일 및 대체공휴일 3. 근로자의 날(2025.11.11. 노동절)
+// 대체공휴일은 그 전에도 「관공서의 공휴일에 관한 규정」 §3에 따른 공휴일이라 같은 표로 판정한다.
+
+/** 국세기본법 §5① 토요일·근로자의 날(신고 기한) 추가 — 법률 제7930호 시행일 */
+export const NATIONAL_TAX_DEADLINE_SATURDAY_START = new Date(Date.UTC(2006, 3, 28));
+
+/** 국세기본법 §5①의 연장 사유일인가 — 기한 종류(신고·납부)에 따라 2006.4.28. 전 근로자의 날이 갈린다 */
+function isNationalTaxDeadlineHoliday(d: Date, kind: "filing" | "payment"): boolean {
+  const w = d.getUTCDay();
+  if (w === 0) return true; // 일요일 — 관공서의 공휴일에 관한 규정 §2 1호(2023년부터 §5① 1호 명시)
+  const amended = dayKey(d) >= dayKey(NATIONAL_TAX_DEADLINE_SATURDAY_START);
+  if (w === 6) return amended;
+  if (d.getUTCMonth() === 4 && d.getUTCDate() === 1) return amended || kind === "payment"; // 근로자의 날(노동절)
+  return inHolidayTable(d) && PUBLIC_HOLIDAYS_KR[d.toISOString().slice(0, 10)] !== undefined;
+}
+
+/**
+ * 세법이 정한 신고·납부 기한(역상 날짜 `calendarEnd`)에 국세기본법 §5①을 적용한 기한 — 토요일·일요일·공휴일·
+ * 대체공휴일·근로자의 날이면 그 다음날(다음날도 그러면 다시 다음날). 표 밖의 해는 토·일요일·5.1.만 반영한다.
+ */
+export function nationalTaxDeadlineEnd(
+  calendarEnd: Date,
+  kind: "filing" | "payment" = "filing",
+): DeadlineEnd {
+  return extendWhile(calendarEnd, (d) => isNationalTaxDeadlineHoliday(d, kind));
+}
+
+/** `calendarEnd`부터 `isHoliday`인 동안 하루씩 미룬다 — 표 밖·예정 공휴일 해가 걸렸는지도 함께 돌려준다 */
+function extendWhile(calendarEnd: Date, isHoliday: (d: Date) => boolean): DeadlineEnd {
   let end = new Date(dayKey(calendarEnd));
   let uncovered = !inHolidayTable(end);
   let provisional = inProvisionalHolidayYears(end);
-  while (isSaturdayOrPublicHoliday(end)) {
+  while (isHoliday(end)) {
     end = new Date(dayKey(end) + DAY_MS);
     if (!inHolidayTable(end)) uncovered = true;
     if (inProvisionalHolidayYears(end)) provisional = true;
