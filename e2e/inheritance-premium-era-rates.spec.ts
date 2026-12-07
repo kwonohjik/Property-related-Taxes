@@ -97,7 +97,8 @@ test.describe("§63③ 최대주주 할증 평가기준일별 가산율 (상장�
     await expect(page.getByTestId("ls-besshi-p1-premium-rate")).toContainText("20%");
   });
 
-  test("미선택 → ⑧이 계산 전에 막는다(요청 0건·결과 없음)", async ({ page }) => {
+  test("미선택 → 1단계(재산) 「다음」에서 막는다(요청 0건·결과 없음)", async ({ page }) => {
+    // 2026-12-07 — 종전엔 1단계 게이트가 상장주식 검사를 안 불러 마지막 계산에서야 막혔다(collectStepErrors step 1)
     test.setTimeout(90_000);
     const calls: string[] = [];
     page.on("request", (r) => {
@@ -107,10 +108,12 @@ test.describe("§63③ 최대주주 할증 평가기준일별 가산율 (상장�
     await openListedStockCard(page);
     await fillListedMajorShareholder(page);
     await closeStockModal(page);
-    await gotoLastStepAndCalc(page);
+    await page.getByRole("button", { name: /^다음/ }).click();
 
     await expect(page.getByText(/50% 초과 보유 여부를 선택해야 합니다/).first()).toBeVisible({ timeout: 10_000 });
-    await expect(page.getByTestId("ls-besshi-result-section")).toHaveCount(0);
+    // 1단계에 머문다 — 주식 추가 버튼이 그대로 보이고 계산 버튼은 없다
+    await expect(page.getByRole("button", { name: /주식·지분 추가/ }).first()).toBeVisible();
+    await expect(page.getByRole("button", { name: /계산하기/ })).toHaveCount(0);
     expect(calls).toHaveLength(0);
   });
 
