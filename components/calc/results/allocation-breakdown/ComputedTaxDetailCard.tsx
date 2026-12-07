@@ -32,7 +32,15 @@ export function ComputedTaxDetailCard({
   const subtotal = result.computedTax + result.generationSkipSurcharge;
   const rate = result.computedTaxAppliedRate;
   const deduction = result.computedTaxProgressiveDeduction;
-  const rows = sortHeirs(heirs).filter((h) => h.relation !== "corporate");
+  // 납세의무자 판정은 엔진 echo(isTaxPayer)로 한다 — relation 문자열로 가르면 비영리법인 수유자(납부의무자)가
+  //   빠지고 상속인 외 자연인(며느리 등)이 0원 행으로 들어간다(RO2612 view-inheritance-07).
+  //   영리법인 유증분은 ⑪(= §3의2② 면제세액)로 배부되므로 행을 둔다 — Σ⑪ = 배부대상 (view-inheritance-05).
+  const rows = sortHeirs(heirs).filter(
+    (h) => perHeir[h.id]?.isTaxPayer !== false || (perHeir[h.id]?.corporateBequestExemption ?? 0) > 0,
+  );
+  // 배부대상 산출세액에서 뺀 영리법인 차감액은 «사전증여분 §28 공제»뿐이다 — 유증 면제는 배부 «뒤»에
+  //   corporateExemption.amount에 합산된다(inheritance-tax.ts STEP 13.2).
+  const corpPriorCredit = result.corporateExemption?.priorGiftCreditAmount ?? 0;
 
   return (
     <div data-testid="calc-basis-card-computed-tax">
@@ -69,7 +77,7 @@ export function ComputedTaxDetailCard({
               값이 0인 항은 적지 않는다. */}
           <DetailRow
             label={
-              `배부대상 산출세액 = ⑦ − 영리법인 공제·면제 ${formatKRW(result.corporateExemption?.amount ?? 0)}` +
+              `배부대상 산출세액 = ⑦ − 영리법인 사전증여 증여세액공제 ${formatKRW(corpPriorCredit)}` +
               (nonPayerNaturalGiftCredit > 0
                 ? ` − 상속인 외 자 증여세액공제 ${formatKRW(nonPayerNaturalGiftCredit)}`
                 : "")
@@ -79,18 +87,23 @@ export function ComputedTaxDetailCard({
           {rows.map((h) => {
             const p = perHeir[h.id];
             if (!p) return null;
+            // 영리법인 유증분 ⑪ = 배부대상 × 간접배부(유증분) ÷ 분모 (inheritance-allocation-corporate.ts)
+            const isBequestCorp = p.isTaxPayer === false;
             return (
               <div key={h.id}>
                 <DetailRow
-                  label={`${labelOf(h.id, heirs)} ⑪ 산출세액 배부`}
+                  label={`${labelOf(h.id, heirs)} ⑪ 산출세액 배부${isBequestCorp ? " (영리법인 유증분 — §3의2② 면제세액)" : ""}`}
                   value={formatKRW(p.computedTaxShare)}
                 />
                 <DetailRow
                   label={
                     <>
                       = {formatKRW(distributable)} ×{" "}
-                      <Frac top={formatKRW(p.taxBaseShare)} bottom={formatKRW(denom)} /> · *5 부담비율{" "}
-                      {p.burdenRatio?.toFixed(4) ?? "—"}
+                      <Frac
+                        top={formatKRW(isBequestCorp ? p.indirectTaxBaseShare : p.taxBaseShare)}
+                        bottom={formatKRW(denom)}
+                      />
+                      {!isBequestCorp && <> · *5 부담비율 {p.burdenRatio?.toFixed(4) ?? "—"}</>}
                     </>
                   }
                   value=""

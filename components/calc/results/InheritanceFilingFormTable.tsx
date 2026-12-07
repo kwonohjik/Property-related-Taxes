@@ -39,6 +39,7 @@ import type {
   Heir,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import {
   getPropertyCategoryLabel,
@@ -249,7 +250,8 @@ function renderGiftRow(
         {/* 조특법 특례 라벨 — §30의5⑨·§30의6⑤ 기간 무관 가산 (상속세 경로 전용) */}
         {!dimmed && !isCorporate && gift.specialTreatmentType === "startup" && (
           <span className="ml-1 inline-block bg-emerald-100 dark:bg-emerald-900/30 text-emerald-700 dark:text-emerald-300 rounded px-1">
-            §30의5⑧ 기간무관 가산
+            {/* 기간 무관 가산은 ⑨ — ⑧은 §3의2① 상속재산 가산 간주 조항 (RO2612 pdf-besshi-inheritance-08) */}
+            {TAX_CREDIT.STARTUP_FUND_AGGREGATION} 기간무관 가산
           </span>
         )}
         {!dimmed && !isCorporate && gift.specialTreatmentType === "family_business" && (

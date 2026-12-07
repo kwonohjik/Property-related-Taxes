@@ -28,7 +28,9 @@ export function AllocationBreakdownSection({ result, heirs }: Props) {
 
   if (!result.heirAllocationResult || heirs.length === 0) return null;
 
-  const hasCorporate = heirs.some((h) => h.relation === "corporate");
+  // ⑩ 대상 = 엔진 isTaxPayer === false(영리법인 + 상속인 외 자연인) — 집계표와 같은 집합 (RO2612 view-inheritance-07)
+  const perHeir = result.heirAllocationResult.perHeir;
+  const hasNonPayer = heirs.some((h) => perHeir[h.id]?.isTaxPayer === false);
 
   return (
     <div className="border rounded-xl overflow-hidden" data-testid="allocation-breakdown-section">
@@ -50,7 +52,7 @@ export function AllocationBreakdownSection({ result, heirs }: Props) {
           <SurchargeTargetDetailCard result={result} heirs={heirs} />
           <TaxBaseShareDetailCard result={result} heirs={heirs} />
           <ComputedTaxDetailCard result={result} heirs={heirs} />
-          {hasCorporate && <CorporateGiftCreditDetailCard result={result} heirs={heirs} />}
+          {hasNonPayer && <CorporateGiftCreditDetailCard result={result} heirs={heirs} />}
           <HeirGiftCreditDetailCard result={result} heirs={heirs} />
           <div className="px-4 py-2 text-micro text-muted-foreground">
             산출 근거:

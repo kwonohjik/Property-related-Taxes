@@ -150,9 +150,11 @@ describe("IG-068 — 증여세 헤드라인 라벨이 값을 따라간다", () =
 });
 
 describe("IG-076 — 동거주택공제 «미적용» 경로가 도달 가능하다", () => {
-  it("F-14: 게이트에 detail 존재 조건이 OR로 들어갔다", () => {
+  it("F-14: 게이트에 «미적용 사유(isExcluded)» 조건이 OR로 들어갔다", () => {
+    // RO2612 view-inheritance-13: detail 존재만으로는 입력 없는 결과에도 0원 카드가 떴다 —
+    //   미적용 사유 경로(IG-076)는 isExcluded로 유지한다. 렌더 anchor: ro2612-c1-inheritance-view.anchor.test.tsx
     const src = read("components/calc/results/deduction-breakdown/DeductionBreakdownSection.tsx");
-    expect(src).toMatch(/dd\.cohabitationDeduction > 0 \|\| dd\.cohabitDeductionDetail !== undefined/);
+    expect(src).toMatch(/dd\.cohabitationDeduction > 0 \|\|[\s\S]{0,80}dd\.cohabitDeductionDetail\?\.isExcluded === true/);
   });
 });
 

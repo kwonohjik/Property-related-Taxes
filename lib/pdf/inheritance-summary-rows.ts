@@ -7,6 +7,7 @@
  * 카드 행을 고치면 이 목록도 같이 고친다.
  */
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
+import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -87,9 +88,16 @@ export function buildInheritanceSummaryRows(result: InheritanceTaxResult): Inher
     push({ label: "납부지연가산세 (국세기본법 §47의4)", amount: latePayment, sign: "+", sub: true });
   }
   if (underreport > 0 || latePayment > 0) {
+    // 화면 과세 요약·별지9호 ㊶과 같은 값·같은 라벨 (RO2612 view-inheritance-01)
     push({
-      label: "총 납부세액 (결정세액 + 가산세)",
-      amount: result.totalPayableWithPenalty ?? result.finalTax,
+      label:
+        "총 납부세액 (결정세액" +
+        (deferred > 0 ? " − 징수유예" : "") +
+        (exemptedPayable > 0 ? " + 면제분 납부세액" : "") +
+        " + 가산세" +
+        (deferred > 0 || exemptedPayable > 0 ? " · 별지9호 ㊶" : "") +
+        ")",
+      amount: inheritanceForm9TotalPayable(result),
       highlight: true,
     });
   }

@@ -14,6 +14,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { Heir, HeirRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { formatBillion, DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
+import { familyBusinessCap } from "@/lib/tax-engine/deductions/family-business";
 
 /** 가업상속인명 resolve — id 직접노출 금지 (feedback_no_internal_id_in_result) */
 function resolveHeirName(heirId: string | undefined, heirs: Heir[] | undefined): string {
@@ -54,12 +55,25 @@ const FamilyBusinessIneligibleReasonLabels: Record<FamilyBusinessIneligibleReaso
   decedent_non_resident: "피상속인 비거주자 (§18의2① — 거주자 사망만 적용)",
 };
 
-// 한도표 — 영위 연수별 (§18의2 ①)
-const FAMILY_BUSINESS_CAP_TABLE = [
-  { label: "10년 이상~20년 미만", cap: 30_000_000_000 },
-  { label: "20년 이상~30년 미만", cap: 40_000_000_000 },
-  { label: "30년 이상", cap: 60_000_000_000 },
-];
+/**
+ * 한도표 — 영위 연수별 (§18의2 ①). 상속개시일 시기별 한도·구간 경계(2014~2017 15·20년)를
+ * 엔진 헬퍼 familyBusinessCap에서 그대로 읽는다 — 아래 「적용한도」(엔진 값)와 같은 시기 표가 된다
+ * (UI 자체 표 금지 — RO2612 view-inheritance-11). 10~40년을 훑어 한도가 바뀌는 연수를 구간 경계로 쓴다.
+ */
+function buildCapTable(deathDate?: string): { label: string; cap: number }[] {
+  const bands: { from: number; to?: number; cap: number }[] = [];
+  for (let years = 10; years <= 40; years++) {
+    const cap = familyBusinessCap(years, deathDate);
+    const last = bands[bands.length - 1];
+    if (last && last.cap === cap) continue;
+    if (last) last.to = years;
+    bands.push({ from: years, cap });
+  }
+  return bands.map((b) => ({
+    label: b.to ? `${b.from}년 이상~${b.to}년 미만` : `${b.from}년 이상`,
+    cap: b.cap,
+  }));
+}
 
 interface Props {
   detail?: FamilyBusinessDeductionDetail;
@@ -69,9 +83,11 @@ interface Props {
   heirs?: Heir[];
   /** 가업상속인 heirId — detail.resolvedRequirements와 함께 노출 */
   heirId?: string;
+  /** 상속개시일 — 영위 연수별 한도표 시기 구분 (§18의2① 개정연혁) */
+  deathDate?: string;
 }
 
-export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, heirs, heirId }: Props) {
+export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, heirs, heirId, deathDate }: Props) {
   const [open, setOpen] = useState(false);
 
   const hasExpandable = detail !== undefined;
@@ -142,7 +158,7 @@ export function FamilyBusinessDetailCard({ detail, triggerLabel, triggerValue, h
               <div className="px-3 py-1 text-caption font-semibold text-muted-foreground bg-muted/30">
                 영위 연수별 한도 (§18의2 ①)
               </div>
-              {FAMILY_BUSINESS_CAP_TABLE.map((row) => (
+              {buildCapTable(deathDate).map((row) => (
                 <DetailRow
                   key={row.label}
                   label={row.label}

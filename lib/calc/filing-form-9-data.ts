@@ -20,6 +20,7 @@
 
 import { format, parseISO } from "@/lib/tax-engine/utc-date";
 import { bequestExemptedPayableTotal } from "@/lib/tax-engine/inheritance-corporate-exemption";
+import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import type {
   FilingFormRow,
@@ -115,6 +116,19 @@ export function buildDecedentAddressText(addr?: AddressValue): string {
  */
 export function bequestCorporateExemptedPayable(result: InheritanceTaxResult): number {
   return bequestExemptedPayableTotal(result.corporateExemption, result.heirAllocationResult?.perHeir);
+}
+
+/**
+ * 별지 9호 ㊶ 납부할 세액(합계액) = max(0, 결정세액 − ㉗ 징수유예) + ㊱ 면제분 납부세액 − ㊳(0) + ㊴ + ㊵.
+ * 신고서·화면 과세 요약·PDF 과세 요약이 같은 값을 쓰도록 단일 소스로 둔다(RO2612 view-inheritance-01).
+ */
+export function inheritanceForm9TotalPayable(result: InheritanceTaxResult): number {
+  return (
+    netTaxAfterCulturalDeferral(result.finalTax, result.culturalHeritageDeferredTax) +
+    bequestCorporateExemptedPayable(result) +
+    (result.underreportPenalty ?? 0) +
+    (result.latePaymentPenalty ?? 0)
+  );
 }
 
 export function buildFilingForm9Data(

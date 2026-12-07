@@ -74,11 +74,17 @@ describe("[PE-A] PrintExpandable — 접혀도 DOM 에 남는다", () => {
 
 describe("[PE-B] 카드 8개 — 전부 접힌 초기 상태에서 상세가 DOM 에 있다", () => {
   const result = calcInheritanceTax(EXAMPLE_INPUT);
+  // 영농 카드는 입력(영농상속재산)이 있을 때만 그린다(RO2612 view-inheritance-13) — 종합사례엔 영농 입력이
+  //   없어 legacy 영농상속재산을 넣은 결과로 잰다(요건 미입력 방식 → 「요건 미평가」 상세).
+  const farmingResult = calcInheritanceTax({
+    ...EXAMPLE_INPUT,
+    deductionInput: { ...EXAMPLE_INPUT.deductionInput, farmingAssetValue: 100_000_000 },
+  });
 
-  function renderSection() {
+  function renderSection(r = result) {
     return render(
       <DeductionBreakdownSection
-        result={result}
+        result={r}
         estateItems={EXAMPLE_ESTATE_ITEMS}
         debtItems={EXAMPLE_DEBT_ITEMS}
         heirs={EXAMPLE_HEIRS}
@@ -115,7 +121,7 @@ describe("[PE-B] 카드 8개 — 전부 접힌 초기 상태에서 상세가 DOM
 
   for (const [name, marker] of DETAIL_MARKERS) {
     it(`B-${name}: 접힌 채로도 상세 문구가 DOM 에 있고 인쇄 래퍼 안에 있다`, () => {
-      const { container } = renderSection();
+      const { container } = renderSection(name === "영농상속공제" ? farmingResult : result);
       const hit = [...container.querySelectorAll("*")].find(
         (el) => el.children.length === 0 && marker.test(el.textContent ?? ""),
       );

@@ -16,6 +16,8 @@ import {
   resolveFinancialEligibility,
 } from "@/lib/calc/financial-deduction-resolver";
 import { resolveFinancialAssetValue } from "@/lib/tax-engine/inheritance-tax-financial-value"; // §22 base (IB-1)
+import { COLLATERAL_FINANCIAL_DEBT_ROW_LABEL } from "@/lib/tax-engine/inheritance-tax-financial-rows";
+import { deriveCollateralDebts } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
 
 const TIER_LABELS: Record<string, string> = {
@@ -51,9 +53,14 @@ export function FinancialDeductionDetailCard({
   const eligibleAssets = (estateItems ?? []).filter(resolveFinancialEligibility);
   const eligibleDebts = (debtItems ?? []).filter(resolveFinancialDebt);
   const assetTotal = eligibleAssets.reduce((sum, i) => sum + resolveFinancialAssetValue(i, deathDate), 0);
-  const debtTotal = eligibleDebts.reduce((sum, d) => sum + d.amount, 0);
+  // §14 담보채무 자동공제분 중 금융저당(§22 순금융 차감) — 엔진 rows의 「담보 금융저당」 행과 같은 소스
+  const collateralFinancial = deriveCollateralDebts(estateItems).filter((d) => d.financialDebtAmount > 0);
+  const debtCount = eligibleDebts.length + collateralFinancial.length;
+  const debtTotal =
+    eligibleDebts.reduce((sum, d) => sum + d.amount, 0) +
+    collateralFinancial.reduce((sum, d) => sum + d.financialDebtAmount, 0);
   const hasCountInfo =
-    eligibleAssets.length > 0 || eligibleDebts.length > 0 || excludedBySection22.length > 0;
+    eligibleAssets.length > 0 || debtCount > 0 || excludedBySection22.length > 0;
 
   // detail 없어도 §22② 안내는 표시
   const hasDetail = detail !== undefined;
@@ -75,10 +82,10 @@ export function FinancialDeductionDetailCard({
           {/* §22 대상 자산/채무 카운트 안내 */}
           {hasCountInfo && (
             <div className="px-4 pb-1 -mt-1 space-y-0.5">
-              {(eligibleAssets.length > 0 || eligibleDebts.length > 0) && (
+              {(eligibleAssets.length > 0 || debtCount > 0) && (
                 <p className="text-caption text-gray-600 dark:text-gray-400 pl-3">
                   ⓘ §22 대상: 자산 {eligibleAssets.length}건 ({formatKRW(assetTotal)}) − 채무{" "}
-                  {eligibleDebts.length}건 ({formatKRW(debtTotal)})
+                  {debtCount}건 ({formatKRW(debtTotal)})
                 </p>
               )}
               {excludedBySection22.length > 0 && (
@@ -98,7 +105,11 @@ export function FinancialDeductionDetailCard({
             <DetailTable>
               {/* 순금융재산 구성 rows */}
               {detail.rows.map((row, i) => {
-                const isDebt = row.label.includes("채무") || row.label.includes("부채");
+                // 「담보 금융저당」은 두 단어가 없어 부분 문자열로는 못 잡는다 — 엔진 상수로 판정 (RO2612 view-inheritance-09)
+                const isDebt =
+                  row.label.includes("채무") ||
+                  row.label.includes("부채") ||
+                  row.label === COLLATERAL_FINANCIAL_DEBT_ROW_LABEL;
                 return (
                   <DetailRow
                     key={i}

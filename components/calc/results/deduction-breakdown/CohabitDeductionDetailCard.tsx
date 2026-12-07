@@ -111,7 +111,11 @@ export function CohabitDeductionDetailCard({ detail, triggerLabel, triggerValue 
         <PrintExpandable open={open}>
         <DetailTable>
           <DetailRow
-            label={`선택 자산 종류(${exclusionReason ? EXCLUSION_REASON_LABEL[exclusionReason] : "미적용"})는 §23의2 동거주택 상속공제 대상이 아닙니다.`}
+            label={
+              exclusionReason === "under_ten_years"
+                ? "피상속인과의 동거기간이 10년 미만(미성년 기간 제외)이어서 §23의2 동거주택 상속공제 대상이 아닙니다."
+                : `선택 자산 종류(${exclusionReason ? EXCLUSION_REASON_LABEL[exclusionReason] : "미적용"})는 §23의2 동거주택 상속공제 대상이 아닙니다.`
+            }
             value="공제 0"
             muted
           />
@@ -270,7 +274,7 @@ export function CohabitDeductionDetailCard({ detail, triggerLabel, triggerValue 
             muted
           />
           <SubTotalRow
-            label={`(공시가격 × ${(detail.rate * 100).toFixed(0)}%)와 ${(detail.cap / 100_000_000).toFixed(0)}억원 중 작은 금액`}
+            label={`(공제 기준액 × ${(detail.rate * 100).toFixed(0)}%)와 ${(detail.cap / 100_000_000).toFixed(0)}억원 중 작은 금액`}
             value={formatKRW(detail.cappedDeduction)}
             tone="blue"
           />
