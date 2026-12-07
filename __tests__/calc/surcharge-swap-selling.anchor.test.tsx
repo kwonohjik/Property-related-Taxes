@@ -5,6 +5,7 @@
  * - SWP-2 취소하면 아무것도 바뀌지 않는다
  * - SWP-3 고지는 단계를 옮기면 닫힌다
  * - SWP-4 (c몫, MHS2612-Q1) 배우자 쪽 행으로 전환하면 다른 행·권리 답이 비워지고 재답 문장이 보인다 · 확인 대화상자에 양도자 변경 문장이 있다
+ * - SWP-4 (d몫, MHS2612-MS-22) 피상속인 세대 「모름」 상속 행은 버튼 대신 차단 문장 · 결과 표가 남고 store error가 null
  * - SWP-4 (a몫, MHS2612-MS-21) 양도 주택 5호 토글을 켠 채 전환하면 §77 확인 문장(`surcharge-swap-reanswer`)이 보인다 · 토글이 없으면 없다
  */
 import { describe, it, expect, vi, afterEach } from "vitest";
@@ -150,5 +151,25 @@ describe("SWP 전환", () => {
     expect(text).toContain("양도하는 사람이 바뀌었습니다");
     expect(store().formData.houses.find((h) => h.id === "h1")).toMatchObject({ mergeOrigin: undefined, spouseHeldAtTransfer: undefined });
     expect(store().formData.transferorNonResident).toBe(true);
+  });
+
+  it("[SWP-4d] MHS2612-MS-22 피상속인 세대 「모름」 상속 행: 버튼 대신 차단 문장 · 결과 표가 남고 error가 null", async () => {
+    stubFetch();
+    const inh = { ...HOUSE, id: "h2", isEmployeeHousing: false, isInherited: true, inheritedDate: "2023-01-01", acquisitionDate: "2023-01-01", regionCode: GANGNAM };
+    useOneHouseJudgmentStore.setState({
+      formData: { ...form0(), transferDate: "2026-07-01", houses: [HOUSE as never, inh as never] },
+      surcharge: { ...createInitialSurchargeSlot(), currentStep: 3 },
+    });
+    render(<Calc />);
+    await flush();
+    expect(screen.queryByTestId("surcharge-swap-h2")).toBeNull();
+    expect(screen.getByTestId("surcharge-swap-blocked-h2").textContent).toContain("이 주택으로 바꿔 판정할 수 없습니다");
+    expect(screen.queryByTestId("surcharge-swap-blocked-h1")).toBeNull();
+    expect(screen.getByTestId("surcharge-swap-h1")).toBeTruthy();
+    // 표가 그대로 남고 판정 실패 화면(store error · 「다시 판정하기」)으로 바뀌지 않는다. 막힌 행에는 버튼이 없어 UI로 handleConfirmSwap에 닿을 수 없다 —
+    // 그 분기의 결과 모양은 swap-selling-house.test.ts SW-9가 단언한다.
+    expect(store().surcharge.result?.headline).toBeTruthy();
+    expect(store().error).toBeNull();
+    expect(screen.queryByText("다시 판정하기")).toBeNull();
   });
 });

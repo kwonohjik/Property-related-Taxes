@@ -7,6 +7,7 @@
  * - SW-4 세대 사실은 남고, 다른 행·행 순서는 그대로
  * - SW-5 없는 행 id → 그대로
  * - SW-1b·SW-8·SW-10·SW-11·SW-13 MHS2612-MS-21·50·71·77 (P-08-a) — 처분 표 완전성·5호 상호 이동·KEEP 전수·라벨
+ * - SW-9 MHS2612-MS-22 (P-08-d) — 피상속인 세대 「모름」 상속 행은 세 경로 모두 전환이 막힌다 · 양도 주택 OFF → 행 재답 문장 · 동일세대 leaf·동거봉양
  * - SW-14 MHS2612-MS-12 — §155⑳ 카드 임대 호는 명부 「장기임대」 행으로 옮긴다 · 전환 전 행 k 판정 = 전환 뒤 headline (SW-8~13은 P-08-a 몫)
  */
 import { describe, it, expect } from "vitest";
@@ -22,8 +23,10 @@ import {
   SAME_NAME_EXCLUSION_KEYS,
   SELLING_EXCLUSION_DISPOSITION,
   SMALL_NEW_HOUSE_KEYS,
+  swapBlockedReason,
   swapSellingHouse,
 } from "@/lib/calc/swap-selling-house";
+import { decedentHouseholdAnswer } from "@/lib/calc/decedent-household";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 import type { HouseEntry } from "@/lib/stores/calc-wizard-asset-nbl";
@@ -681,5 +684,56 @@ describe("SW-12 MHS2612-Q1 파는 사람이 바뀌는 전환", () => {
     expect(r.cleared).toContain("비거주자 사실(그 주택에 거주한 상태로 거주자가 됨)");
     const none = swapSellingHouse(form({ houses: [h("h1"), h("h2")] }), "h2");
     expect(none.reAnswer.some((m) => periodRe.test(m))).toBe(false);
+  });
+});
+
+describe("SW-9 MHS2612-MS-22 피상속인 세대 A2", () => {
+  const inh = (over: Partial<HouseEntry>): HouseEntry => ({ ...createHouseEntry("h2"), regionCode: GANGNAM, acquisitionDate: "2023-01-01", isInherited: true, inheritedDate: "2023-01-01", officialPrice: "400000000", ...over });
+  const PATHS: [string, Partial<HouseEntry>][] = [
+    ["① 모름 표시", { decedentHouseholdUnknown: true }],
+    ["② 세 키 모두 없는 미답", { decedentSameHouseholdAtInheritance: undefined, decedentHouseholdUnknown: undefined, decedentHouseholdSeparate: undefined }],
+    ["③ 표시 없는 낡은 false", { decedentSameHouseholdAtInheritance: false }],
+  ];
+  it.each(PATHS)("[22-4 %s] 막힌다: 같은 폼 참조 · cleared·reAnswer 빈 배열 · blocked 문구 = swapBlockedReason", (_n, over) => {
+    const f0 = form({ houses: [createHouseEntry("h1"), inh(over)] });
+    const r = swapSellingHouse(f0, "h2");
+    expect(r.form).toBe(f0);
+    expect(r.cleared).toEqual([]);
+    expect(r.reAnswer).toEqual([]);
+    expect(r.blocked).toBe(swapBlockedReason(f0.houses[1]));
+    expect(r.blocked).toContain("이 주택으로 바꿔 판정할 수 없습니다");
+    expect("notices" in r).toBe(false);
+  });
+  it("[22-4 짝] 별도세대·동일세대 답과 상속이 아닌 행은 막지 않는다 · SW-1 변형 시료(별도세대 명시)는 막히지 않는다", () => {
+    expect(swapBlockedReason(inh({ decedentHouseholdSeparate: true, decedentSameHouseholdAtInheritance: false }))).toBeNull();
+    expect(swapBlockedReason(inh({ decedentSameHouseholdAtInheritance: true }))).toBeNull();
+    expect(swapBlockedReason({ ...inh({}), isInherited: false })).toBeNull();
+    expect("blocked" in swapSellingHouse(form({ houses: [inh({ decedentHouseholdSeparate: true, decedentSameHouseholdAtInheritance: false })] }), "h2")).toBe(false);
+  });
+  it("[22-2] 행 별도세대 → 양도 주택 false · 고지에 피상속인 세대 문구 없음 · 다시 행으로 오면 미답(모름) + reAnswer 문장", () => {
+    const f0 = form({ houses: [createHouseEntry("h1"), inh({ decedentHouseholdSeparate: true, decedentSameHouseholdAtInheritance: false })] });
+    const once = swapSellingHouse(f0, "h2");
+    expect(once.form.assets[0].decedentSameHouseholdBeforeInheritance).toBe(false);
+    expect(once.cleared.join("|")).not.toContain("피상속인 세대 답");
+    expect(once.reAnswer).toEqual([]);
+    const back = swapSellingHouse(once.form, "h2");
+    expect(decedentHouseholdAnswer(back.form.houses[1])).toBeUndefined();
+    expect(back.reAnswer.some((m) => m.includes("피상속인 세대") && m.includes("별도세대"))).toBe(true);
+  });
+  it("[22-3·22-6] 행 동일세대 → 양도 주택 true → 행: 동일세대 leaf · 동거봉양 예외 보존 · reAnswer 없음 · 비동일이면 예외 비움", () => {
+    const f0 = form({ houses: [createHouseEntry("h1"), inh({ decedentSameHouseholdAtInheritance: true, parentalCareMergeInheritedHouse: true })] });
+    const once = swapSellingHouse(f0, "h2");
+    expect(once.form.assets[0].decedentSameHouseholdBeforeInheritance).toBe(true);
+    const back = swapSellingHouse(once.form, "h2");
+    expect(back.form.houses[1]).toMatchObject({ decedentSameHouseholdAtInheritance: true, parentalCareMergeInheritedHouse: true });
+    expect(decedentHouseholdAnswer(back.form.houses[1])).toBe("same");
+    expect(back.reAnswer.some((m) => m.includes("피상속인 세대"))).toBe(false);
+    const f1 = form();
+    f1.assets[0] = { ...f1.assets[0], acquisitionCause: "inheritance", inheritanceDate: "2023-01-01", decedentSameHouseholdBeforeInheritance: false, parentalCareMergeInheritedHouse: true };
+    const off = swapSellingHouse(f1, "h2").form.houses[1];
+    expect([off.parentalCareMergeInheritedHouse, off.decedentSameHouseholdAtInheritance, off.decedentHouseholdUnknown, off.decedentHouseholdSeparate]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+  it("[22-5] 상속이 아닌 양도 주택은 피상속인 세대 문장이 없다(짝)", () => {
+    expect(swapSellingHouse(form(), "h2").reAnswer.some((m) => m.includes("피상속인 세대"))).toBe(false);
   });
 });

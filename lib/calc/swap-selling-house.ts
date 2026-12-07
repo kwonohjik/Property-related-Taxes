@@ -22,6 +22,7 @@ import { toOptionalDate } from "@/lib/api/date-coerce";
 import { mapSpecialHouseExclusionsToEngine } from "@/lib/api/transfer-route-multi-house";
 import { rowSpecialHouseExclusions } from "./house-count-exclusion-rows";
 import { isConfirmed5hoDeclaration } from "@/lib/tax-engine/surcharge-tax-incentive-house-link";
+import { decedentHouseholdOf, decedentHouseholdPatch } from "./decedent-household";
 import { mergeContextOf } from "./merge-house-origin";
 import { mergeHouseSideOf } from "./merge-house-origin";
 import { readSpouseHolding } from "@/lib/tax-engine/spouse-holding-at-transfer";
@@ -401,8 +402,10 @@ function rowFromSelling(asset: AssetForm, se: SellingExclusion | undefined, id: 
           isInherited: true,
           inheritedDate: asset.inheritanceDate || asset.acquisitionDate || undefined,
           nonHeirBequest: asset.nonHeirBequest,
-          decedentSameHouseholdAtInheritance: asset.decedentSameHouseholdBeforeInheritance,
-          parentalCareMergeInheritedHouse: asset.parentalCareMergeInheritedHouse,
+          // MHS2612-MS-22 — 양도 주택 칸은 2상태라 켠 것(true)만 동일세대 답이다. 그 밖(OFF·미답)은 행 칸을 쓰지 않는다(미답 = 모름 — 답을 만들지 않는다).
+          ...(asset.decedentSameHouseholdBeforeInheritance === true
+            ? decedentHouseholdPatch("same", { parentalCareMergeInheritedHouse: asset.parentalCareMergeInheritedHouse, reInheritedFromSeparateHousehold: undefined })
+            : {}),
           isRankingDisqualifiedInheritedHouse: asset.isRankingDisqualifiedInheritedHouse ?? false,
         }
       : {}),
@@ -436,6 +439,8 @@ export interface SwapSellingHouseResult {
    * `cleared`와 섞지 않는다 — 화면이 「옮길 칸이 없어 비운 입력」 줄에 이 문장을 넣으면 사실과 반대가 된다.
    */
   notices?: string[];
+  /** MHS2612-MS-22 — 전환할 수 없는 사유. 있으면 `form`은 같은 참조이고 `cleared`·`reAnswer`는 비어 있다. 없으면 키 자체가 없다. */
+  blocked?: string;
 }
 
 /**
@@ -463,10 +468,21 @@ function sellerChangesOnSwap(form: OneHouseJudgmentFormData, row: HouseEntry): b
   return side === "counterpart_side" || side === "second_merge_side" || readSpouseHolding(row) === "yes";
 }
 
+/**
+ * MHS2612-MS-22 — 이 행으로 바꿀 수 없는 사유(없으면 null). 피상속인 세대를 「모름」으로 두었거나 고르지 않은 상속 행이다.
+ * 양도 주택 칸에는 「모름」이 없어 그대로 옮기면 별도세대(특례 성립 쪽)로 읽히고 확인 필요도 사라진다. 술어는 행 ④·⑧과 같은 leaf를 쓴다(사본 금지).
+ */
+export function swapBlockedReason(row: HouseEntry): string | null {
+  if (!row.isInherited || decedentHouseholdOf(row) !== "unknown") return null;
+  return "이 주택으로 바꿔 판정할 수 없습니다 — 피상속인 세대를 「모름」으로 두었거나 고르지 않았는데, 양도 예정 주택 칸에는 「모름」이 없어 그대로 옮기면 별도세대로 읽힙니다. 알고 있다면 보유 주택 편집에서 「동일세대」나 「별도세대」를 고른 뒤 바꿔 주세요. 모르면 바꾼 판정은 할 수 없고, 지금 표의 이 줄은 피상속인 세대를 「모름」(상속주택 특례 불성립)으로 읽은 결론입니다.";
+}
+
 export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string): SwapSellingHouseResult {
   const row = form.houses.find((h) => h.id === houseId);
   const prevAsset = form.assets[0];
   if (!row || !prevAsset) return { form, cleared: [], reAnswer: [] };
+  const blocked = swapBlockedReason(row);
+  if (blocked) return { form, cleared: [], reAnswer: [], blocked };
   const se = form.sellingHouseExclusion;
   const cleared = new Set<string>();
 
@@ -537,6 +553,10 @@ export function swapSellingHouse(form: OneHouseJudgmentFormData, houseId: string
     reAnswer.push(
       `옛 양도 주택의 「조특법 감면주택(5호)」을 보유 주택으로 옮겼습니다 — ${TRANSFER.REDUCTION_PUBLIC_EXPROPRIATION}(공익사업 시행자에게 양도·수용될 때의 감면) 때문에 켰다면 그 주택을 양도할 때만 성립하니, 보유 주택 편집에서 끄세요.`,
     );
+  }
+  // MHS2612-MS-22 — 양도 주택 칸의 OFF는 「별도세대」 답이 아니라 켜지 않은 상태다. 행은 미답(모름)으로 돌아오므로 다시 고르게 한다(상속 자산일 때만).
+  if (prevAsset.acquisitionCause === "inheritance" && prevAsset.decedentSameHouseholdBeforeInheritance !== true) {
+    reAnswer.push("피상속인 세대 — 양도 예정 주택 칸은 「동일세대」를 켜지 않은 상태를 별도세대로 읽었지만, 보유 주택은 고르지 않은 값을 「모름」으로 봅니다. 별도세대였다면 보유 주택 편집에서 「별도세대」를 고르세요.");
   }
   if (movedRentalRows.length > 0) {
     notices.push(

@@ -138,7 +138,12 @@ export default function MultiHouseSurchargeCalculator() {
    */
   const handleConfirmSwap = useCallback(() => {
     if (!pendingSwapId) return;
-    const { form: next, cleared, reAnswer, notices } = swapSellingHouse(formData, pendingSwapId);
+    const { form: next, cleared, reAnswer, notices, blocked } = swapSellingHouse(formData, pendingSwapId);
+    // MHS2612-MS-22 — 막힌 행은 표가 사유를 보인다. `setError`를 부르면 결과 단계가 판정 실패 화면으로 바뀌므로 대화상자만 닫는다.
+    if (blocked) {
+      setPendingSwapId(null);
+      return;
+    }
     updateFormData(next);
     setSwapNotice({ cleared, reAnswer });
     setSwapMoved(notices ?? []);

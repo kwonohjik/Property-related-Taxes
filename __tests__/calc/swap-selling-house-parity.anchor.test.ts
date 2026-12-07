@@ -14,7 +14,7 @@
  *    `surcharge-tax-incentive-house-link.ts` `d.houseId === sellingHouseId`). 맞는 쪽은 전환 후 headline이다(P-10 형제 결함).
  *  - 법령 한계: 21-4의 양도 주택 5호 토글이 조특법 §77 때문이면 표 ⑤ h2와 전환 후 headline이 같은 쪽으로 같이 틀린다.
  *    토글이 조문을 가리지 않아 시료로 구별할 수 없다(00-main O-43 — 새 칸은 별건).
- *  - 22-4(모름 상속 행 막힘)·22-5(OFF → 모름)은 P-08-d 몫이다.
+ *  - 22-4(모름 상속 행 막힘)·22-5(OFF → 모름 + 재답 문장) — MHS2612-MS-22(P-08-d). 표 ⑤ 간이 판정과 전환 뒤 headline이 갈리는 이유를 기록한다.
  *
  * MHS2612-Q1 (P-08-c, Pre-Do) — 파는 사람이 바뀌는 전환(배우자 쪽 행·배우자 보유 「예」 행·동거봉양 합친 가족 쪽 행)
  * - Q1-2 양도자 쪽 h1 전환(비트리거): h2의 쪽·배우자 보유 답이 그대로(SW-4 동일성)
@@ -28,7 +28,9 @@ import { NextRequest } from "next/server";
 import { POST } from "@/app/api/calc/multi-house-surcharge-judgment/route";
 import { buildMultiHouseSurchargeApiBody } from "@/lib/calc/multi-house-surcharge-api";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { swapBlockedReason } from "@/lib/calc/swap-selling-house";
 import { swapSellingHouse } from "@/lib/calc/swap-selling-house";
+import { decedentHouseholdAnswer } from "@/lib/calc/decedent-household";
 import { validateAllSurchargeSteps } from "@/lib/calc/multi-house-surcharge-validate";
 import { createHouseEntry } from "@/lib/stores/house-entry-factory";
 import { createInitialOneHouseJudgmentForm, type OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
@@ -118,7 +120,7 @@ describe("21-2~21-5 5호 상호 이동 (MHS2612-MS-21)", () => {
       const f0 = mk("2026-07-01", {}, [row("h2", { isUnsoldHousing: true, acquisitionDate: acq })]);
       const pre = tableRow(await judge(f0), "h2");
       expect(pre).toMatchObject({ type: "none", reasons: ["tax_special_exemption"] });
-      const post = head(await judge(swapRefill(f0, "h2").f));
+      const post = head(await judge((() => { const q = swapRefill(f0, "h2").f; return { ...q, assets: [{ ...q.assets[0], decedentAcquisitionDate: "2000-01-01" } as AssetForm] } as OneHouseJudgmentFormData; })()));
       expect({ type: post.type, stage: post.stage, reasons: post.reasons }).toEqual(pre);
     });
     it(`[21-b ${acq}] 양도 주택 5호 토글 → 행: 옛 양도 주택 행 ⑤ = 5호 · headline = 전환 전 ⑤ h2 (none/only_general_two_house)`, async () => {
@@ -149,12 +151,12 @@ describe("21-8·21-9 ⑥ 주택 수 제외 5호 조문 선언 행 → 양도 주
     expect(head(d0)).toMatchObject({ type: "none", reasons: ["special_act_house_exclusion"] });
     // 의도된 예외 — 표 ⑤ h2는 그 행 자신의 ⑥ 5호 선언을 읽지 않아 multi_house_2다(P-10 형제 결함). 맞는 쪽은 headline.
     expect(tableRow(d0, "h2")).toMatchObject({ type: "multi_house_2" });
-    const post = head(await judge(swapRefill(f0, "h2").f));
+    const post = head(await judge((() => { const q = swapRefill(f0, "h2").f; return { ...q, assets: [{ ...q.assets[0], decedentAcquisitionDate: "2000-01-01" } as AssetForm] } as OneHouseJudgmentFormData; })()));
     expect(post).toMatchObject({ type: "none", stage: "excluded", reasons: ["tax_special_exemption"] });
   });
   it("[21-9] 요건 미확인 선언은 5호로 잇지 않는다(모름 = 불성립)", async () => {
     const f0 = mk("2026-07-01", {}, [h2({ ...special, requirementsConfirmed: false })]);
-    const post = head(await judge(swapRefill(f0, "h2").f));
+    const post = head(await judge((() => { const q = swapRefill(f0, "h2").f; return { ...q, assets: [{ ...q.assets[0], decedentAcquisitionDate: "2000-01-01" } as AssetForm] } as OneHouseJudgmentFormData; })()));
     expect(post.reasons).not.toContain("tax_special_exemption");
     expect(post.type).toBe("multi_house_2");
   });
@@ -175,6 +177,50 @@ describe("22-2·22-3 상속 행 전환 — 결론 불변 안전망 (MHS2612-MS-7
       expect({ type: post.type, stage: post.stage, reasons: post.reasons }).toEqual(pre);
     });
   }
+});
+
+describe("22-4·22-5 피상속인 세대 A2 (MHS2612-MS-22)", () => {
+  const h2Of = (over: Partial<HouseEntry>) =>
+    row("h2", { regionCode: GANGNAM, addressJibun: "서울 강남구 역삼동 1", acquisitionDate: "2023-01-01", isInherited: true, inheritedDate: "2023-01-01", ...over });
+  // 「모름」 세 경로 — ① 표시 ② 세 키 없는 미답 ③ 표시 없는 낡은 false
+  const UNKNOWN_PATHS: [string, Partial<HouseEntry>][] = [
+    ["① 모름 표시", { decedentHouseholdUnknown: true }],
+    ["② 미답", {}],
+    ["③ 낡은 false", { decedentSameHouseholdAtInheritance: false }],
+  ];
+  for (const [name, over] of UNKNOWN_PATHS) {
+    it(`[22-4 ${name}] 행 「모름」: 표 ⑤ 간이 판정은 multi_house_2 · 전환은 막힌다(전환하면 별도세대로 읽혀 none) · V11 sensitivity 기록`, async () => {
+      const f0 = mk("2026-07-01", {}, [h2Of(over)]);
+      const d = await judge(f0);
+      expect(tableRow(d, "h2").type).toBe("multi_house_2");
+      // P-08-V11 — 표 ⑤ 그 행의 확인 필요(sensitivity)를 그대로 기록한다
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const sens = (d.rows.houses.find((x: any) => x.houseId === "h2")?.sensitivity ?? []) as unknown[];
+      expect(Array.isArray(sens)).toBe(true);
+      // V11 실측(2026-12-07): 확인 필요는 S1~S3 일반 문장뿐이고 피상속인 세대 「모름」을 말하는 줄은 없다 → 00-main O-11 (c)와 같은 축의 형제 결함(이 PR은 차단 문장만)
+      expect(sens.map((x) => (x as { message: string }).message).some((m) => m.includes("피상속인"))).toBe(false);
+      // 막지 않던 때의 전환 뒤 headline(수정 전 실측 2026-12-07): 같은 행이 별도세대로 읽혀 none/excluded(inherited_house_5years) — 표 ⑤는 multi_house_2/surcharged
+      const r = swapSellingHouse(f0, "h2");
+      expect(r.blocked, "전환이 막혀야 한다").toBeTruthy();
+      expect(r.form).toBe(f0);
+      expect([r.cleared, r.reAnswer]).toEqual([[], []]);
+      expect(swapBlockedReason(f0.houses[0])).toBe(r.blocked);
+    });
+  }
+  it("[22-4 짝] 행 「별도세대」·「동일세대」는 막지 않는다 · 상속이 아닌 행은 막지 않는다", () => {
+    expect(swapBlockedReason(h2Of({ decedentHouseholdSeparate: true, decedentSameHouseholdAtInheritance: false }))).toBeNull();
+    expect(swapBlockedReason(h2Of({ decedentSameHouseholdAtInheritance: true }))).toBeNull();
+    expect(swapBlockedReason(row("h2", {}))).toBeNull();
+  });
+  it("[22-5] 양도 주택 상속 OFF → 행: 행은 미답(모름)으로 돌아오고 reAnswer 문장이 뜬다 · ON(동일세대)이면 문장 없음(짝)", () => {
+    const asset = { acquisitionCause: "inheritance", inheritanceDate: "2023-01-01", acquisitionDate: "2023-01-01", landAcquisitionDate: "2023-01-01", regionCode: GANGNAM } as Partial<AssetForm>;
+    const off = swapSellingHouse(mk("2026-07-01", { ...asset, decedentSameHouseholdBeforeInheritance: false }, [row("h1", {})]), "h1");
+    expect(decedentHouseholdAnswer(off.form.houses[0])).toBeUndefined();
+    expect(off.reAnswer.some((m) => m.includes("피상속인 세대"))).toBe(true);
+    const on = swapSellingHouse(mk("2026-07-01", { ...asset, decedentSameHouseholdBeforeInheritance: true }, [row("h1", {})]), "h1");
+    expect(decedentHouseholdAnswer(on.form.houses[0])).toBe("same");
+    expect(on.reAnswer.some((m) => m.includes("피상속인 세대"))).toBe(false);
+  });
 });
 
 describe("Q1 파는 사람이 바뀌는 전환 (MHS2612-Q1)", () => {
