@@ -74,7 +74,7 @@ const INH: Loose = {
 const GIFT: Loose = {
   acquisitionCause: "gift",
   donorAcquisitionDate: "2000-01-01",
-  giftDonorRelation: "lineal_ascendant",
+  giftDonorRelation: "lineal",
   giftSameHousehold: "no",
   bgAcquisitionMethod: "",
   bgActualAcquisitionTotal: "",

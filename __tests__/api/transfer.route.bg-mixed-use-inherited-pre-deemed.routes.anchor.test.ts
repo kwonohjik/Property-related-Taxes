@@ -110,7 +110,7 @@ const Y83: Loose = {
   mixedAcqLandPricePerSqm: "800000",
   mixedAcqCommercialBuildingPrice: "30000000",
 };
-const GIFT: Loose = { acquisitionCause: "gift", inheritanceStartDate: "", decedentAcquisitionDate: "", donorAcquisitionDate: "1970-01-01", giftDonorRelation: "lineal_ascendant", giftSameHousehold: "no" };
+const GIFT: Loose = { acquisitionCause: "gift", inheritanceStartDate: "", decedentAcquisitionDate: "", donorAcquisitionDate: "1970-01-01", giftDonorRelation: "lineal", giftSameHousehold: "no" };
 const GV = (h: string, c: string): Loose => ({ mixedHousingGiftValueOverride: h, mixedCommercialGiftValueOverride: c });
 const STD: Loose = { bgValuationMode: "sangjeungbeop_standard", bgMarketValueAtTransfer: "", bgHousingAppraisalDeclared: "" };
 const tot = (h: number, c: number) => ({ housing: h, commercial: c, total: h + c });
