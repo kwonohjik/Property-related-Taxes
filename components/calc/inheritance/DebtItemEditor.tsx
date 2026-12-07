@@ -17,6 +17,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { CurrencyInput, parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { DateInput } from "@/components/ui/date-input";
 import { HeirAllocationInput } from "./HeirAllocationInput";
@@ -49,6 +50,18 @@ export function DebtItemEditor({ item, heirs, onUpdate }: DebtItemEditorProps) {
           />
         </div>
       </div>
+
+      {/* 사적채무 증명 요건 — 빼는 요건(§14④·상증령 §10①2호)과 산입 요건(§15②·상증령 §11③)이 같은 서류 기준이라
+          증명되지 않은 채무를 입력하지 않는 것이 「빼지 않고 산입」과 세액상 같다 → 별도 입력 칸 없이 안내만 둔다. */}
+      {item.category === "personal" && (
+        <ToneCard tone="amber">
+          <p className="text-caption" data-testid="debt-personal-15-2-notice">
+            채무부담계약서·채권자확인서·담보설정·이자지급 증빙 등으로 상속인이 실제로 부담하는 사실이
+            확인되는 채무만 입력합니다(상증법 §14④·상증령 §10①2호). 확인되지 않는 채무는 상속재산 가액에서
+            빼지 않고 상속세 과세가액에 산입합니다(상증법 §15②·상증령 §11③).
+          </p>
+        </ToneCard>
+      )}
 
       {/* 장례비 봉안 토글 — native checkbox 금지, ToggleCard 강제 */}
       {item.category === "funeral" && (
