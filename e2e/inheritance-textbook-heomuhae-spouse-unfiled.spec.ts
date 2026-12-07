@@ -92,7 +92,7 @@ async function fillUntilDeductionStep(page: Page) {
   await expect(stock).toBeHidden();
 
   // 추정상속재산 §15 — 금융기관 채무 3.5억(1년 이내), 사용처 확인 1억 → 용도불분명 2.5억
-  await page.getByRole("button", { name: /\+ 금융기관 채무 부담/ }).click();
+  await page.getByRole("button", { name: /\+ 채무 부담/ }).click();
   const presumed = page.getByTestId("presumed-edit-dialog");
   await expect(presumed).toBeVisible();
   await presumed.getByPlaceholder("0").nth(0).fill("350000000");
