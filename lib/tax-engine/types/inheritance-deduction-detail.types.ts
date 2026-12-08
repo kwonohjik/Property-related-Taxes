@@ -321,8 +321,16 @@ export interface DeductionLimitCeilingDetail {
   legateeAmountNonHeir: number;
   /** 2호 선순위 상속인의 상속포기로 다음 순위가 받은 재산 가액 (§24 분자 차감). 대습상속 제외. (H-19) */
   heirWaiverAmount: number;
-  /** ③ 합산된 모든 사전증여 가산가액 (§13 대상 — 상속인 + 영리법인 + legatee 포함) */
+  /**
+   * ③ 합산된 모든 사전증여 가산가액 (§13 대상 — 상속인 + 영리법인 + legatee 포함).
+   * 조특법 특례(창업자금·가업승계) 증여는 빠진다 — §30의5⑨ 후단·§30의6⑤ (specialPriorGiftExcluded).
+   */
   totalPriorGiftAmount: number;
+  /**
+   * ③에서 뺀 조특법 특례 증여가액 합 — 과세가액에는 가산했지만 §24 3호를 적용할 때에는
+   * 「가산한 증여재산가액으로 보지 아니한다」(§30의5⑨ 후단, 가업승계 §30의6⑤ 준용). 없으면 undefined (표시 전용 echo)
+   */
+  specialPriorGiftExcluded?: number;
   /** ③ 사전증여에 대한 증여재산공제 합계 */
   priorGiftDeductionTotal: number;
   /** ③ 신고기한 내 재해손실공제 */

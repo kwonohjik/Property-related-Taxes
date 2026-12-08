@@ -61,6 +61,11 @@ export interface SummaryTableData {
   priorGiftOverflowTotal: number;
   /** §29·§30 안분 echo(otherCreditTotal)가 있는 새 결과인지 — 옛 이력은 false(종전 고지 유지) */
   hasOtherCreditEcho: boolean;
+  /**
+   * 상증령 §3①1호 가목(과세표준 − 가산 증여재산 과세표준)이 음수일 때 그 값 — 이때 상속재산을 받은 상속인의
+   * 간접배부·⑪이 음수가 된다. 해당 없으면 null. 배분 계산은 바꾸지 않고 고지만 낸다(음수 처리 규정 없음, 확인 필요).
+   */
+  negativeIndirectNumerator: number | null;
 }
 
 /**
@@ -734,5 +739,9 @@ export function buildSummaryTable(
     otherCreditRedistributed: result.heirAllocationResult?.otherCreditRedistributed ?? 0,
     priorGiftOverflowTotal: priorGiftOverflowShareTotal,
     hasOtherCreditEcho: result.heirAllocationResult?.otherCreditTotal !== undefined,
+    negativeIndirectNumerator:
+      (result.heirAllocationResult?.indirectNumerator ?? 0) < 0
+        ? result.heirAllocationResult!.indirectNumerator
+        : null,
   };
 }

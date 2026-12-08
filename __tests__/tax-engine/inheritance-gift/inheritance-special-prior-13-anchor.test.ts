@@ -11,7 +11,7 @@
  *
  * anchor 구성:
  *   (a) SP-C6: specialTreatmentType="startup", 12년 전 증여 → 기간 무관 가산 (현행→기대)
- *   (b) SP-D2: §24 분모에서 특례 prior 제외 → ceiling 상승 (현행→기대)
+ *   (b) SP-D2: §24 3호에서 특례 prior 제외(§30의5⑨ 후단) → ceiling 상승 (현행→기대)
  *   (c) SP-E2: §30의5⑩ 직접 공제 (안분 없음, 초과환급 불가) (현행→기대)
  *   (d) SP-REG: 일반 prior 기존 무변경 — CUTOFF-B3 재현 (회귀 방어)
  *
@@ -191,20 +191,19 @@ describe("(b) SP-C6 통합: 창업자금 12년 prior → 상속세 과세가액 
 // ──────────────────────────────────────────────────────────────
 // (c) SP-D2: §24 분모에서 특례 prior 제외 → ceiling 상승
 // ──────────────────────────────────────────────────────────────
-describe("(c) SP-D2: §24 분모 특례 prior 제외 (§30의5⑨ 단서)", () => {
+describe("(c) SP-D2: §24 3호 특례 prior 제외 (§30의5⑨ 후단)", () => {
   /**
-   * §24 3호: 상속세 과세가액 > 5억 시 "사전증여 가산가액 - 증여재산공제"를 분모에서 차감
-   * §30의5⑩ 단서: 특례 prior는 §24 3호 분모 대상에서 제외
+   * §24 3호: 상속세 과세가액 > 5억 시 "가산한 증여재산가액 − 증여재산공제"를 한도에서 차감
+   * 조특법 §30의5⑨ 후단(§30의6⑤ 준용): 특례 prior는 §24 3호를 적용할 때 「가산한 증여재산가액으로 보지 아니한다」
+   *   → 가액·공제 모두 빠진다.
    *
-   * 현행(버그): 특례 prior 12년 미가산 → 과세가액 995M < 분자계산 여부 무관
-   * 구현 후:
    *   과세가액 = 1,295M (특례 prior 300M 가산)
-   *   §24 3호 분모: totalPriorGiftAmount는 일반만 포함 (특례 제외) → 0
+   *   §24 3호 차감: totalPriorGiftAmount는 일반만 포함 (특례 제외) → 0
    *   ceiling = 1,295M - 0 = 1,295M
-   *   공제(일괄500M) < ceiling → 한도 미초과
    *
-   * 검증 방법:
-   *   ceilingDetail.netPriorGiftDeducted = 0 (특례 제외로 분모 0)
+   * 2026-12-08 강화: 종전 단언은 엔진에 없는 limitCeiling 키를 읽어 항상 finalTax 분기로 빠졌고
+   *   (공제 500M < 결함 한도 995M이라) 특례 가액이 남아 있어도 통과했다. deductionLimitDetail을 직접 단언한다.
+   *   수정 전 실측: totalPriorGiftAmount 300,000,000 · netPriorGiftDeducted 300,000,000 · ceiling 995,000,000.
    */
 
   const resultD2 = calcInheritanceTax(
@@ -218,19 +217,13 @@ describe("(c) SP-D2: §24 분모 특례 prior 제외 (§30의5⑨ 단서)", () =
     expect(resultD2.deductionDetail).toBeDefined();
   });
 
-  it("SP-D2: limitCeiling — 구현 후 1,295M (특례 prior 분모 제외)", () => {
-    // §24 3호: 과세가액 1,295M > 5억 → 단서 적용
-    // 분모: 특례 prior 제외 → netPriorGiftDeducted = 0
-    // ceiling = 1,295M - 0 = 1,295M
-    const ceiling = (resultD2.deductionDetail as unknown as Record<string, unknown>)?.limitCeiling as number | undefined;
-    // limitCeiling이 result에 직접 노출되지 않으면 finalTax 정합성으로 간접 확인
-    // (공제 500M < ceiling 1,295M → 한도 미초과 → 정상 공제)
-    if (ceiling !== undefined) {
-      expect(ceiling).toBe(1_295_000_000);
-    } else {
-      // limitCeiling이 직접 노출되지 않는 경우: 공제 정상 적용 확인 (한도 미초과)
-      expect(resultD2.finalTax).toBe(163_445_000);
-    }
+  it("SP-D2: §24 한도 1,295M — 특례 가액·공제 모두 §24 3호에서 제외", () => {
+    const lim = resultD2.deductionDetail.deductionLimitDetail!;
+    expect(lim.totalPriorGiftAmount).toBe(0);
+    expect(lim.netPriorGiftDeducted).toBe(0);
+    expect(lim.specialPriorGiftExcluded).toBe(300_000_000);
+    expect(lim.ceiling).toBe(1_295_000_000);
+    expect(resultD2.finalTax).toBe(163_445_000);
   });
 });
 

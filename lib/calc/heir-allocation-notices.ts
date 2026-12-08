@@ -45,6 +45,13 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     });
   }
 
+  if (data.negativeIndirectNumerator !== null) {
+    out.push({
+      key: "negative-indirect-note",
+      text: `가산 증여재산의 과세표준이 상속세 과세표준보다 커서(${INH.TAXPAYER_SHARE_RATIO}1호 가목 ${fmt(data.negativeIndirectNumerator)}원) 상속인별 배분이 비정상(음수 과세표준상당액·⑪ 등)일 수 있습니다 — 법문에 음수 처리 규정이 없어 문언대로 계산했습니다. ${INH.TAXPAYER_SHARE_RATIO} 적용 방식은 확인 필요입니다.`,
+    });
+  }
+
   if (data.unallocatedCreditTotal > 0) {
     out.push(
       data.hasOtherCreditEcho
