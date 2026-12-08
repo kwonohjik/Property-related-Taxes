@@ -18,6 +18,8 @@
  * Plan: docs/00-pm/inheritance-unlisted-stock-evaluation-committee-section-54-6.plan.md PR-K-5
  */
 
+import { EVALUATION_COMMITTEE_HOLIDAY_NOTE } from "@/lib/calc/evaluation-committee-deadline";
+
 export interface EvaluationCommitteeFilingGuideCardProps {
   /** 상속·증여 분기 — 기한 안내 분기 표시 */
   taxKind?: "inheritance" | "gift";
@@ -108,6 +110,9 @@ export function EvaluationCommitteeFilingGuideCard({
           ② 신청기한 상증령 §49의2⑤ · 통지기한 상증령 §49의2⑥ ({taxKind === "inheritance" ? "상속세" : "증여세"})
         </p>
         <p className="text-sky-700 dark:text-sky-300">{deadlineLabel}</p>
+        <p className="text-caption text-sky-700 dark:text-sky-300" data-testid="evaluation-committee-deadline-holiday-note">
+          {EVALUATION_COMMITTEE_HOLIDAY_NOTE}
+        </p>
       </section>
 
       {/* §49의2⑦ 심의 고려사항 */}

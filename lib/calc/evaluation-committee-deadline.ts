@@ -90,6 +90,17 @@ export function evaluationCommitteeNotificationDeadline(
   );
 }
 
+/**
+ * 기한 카드 안내 — 신고기한·신청기한이 휴일일 때 국세기본법 §5① 연장을 이 기한(「신고기한 만료 4개월 전」·「70일 전」)에
+ * 어떻게 적용하는지 정한 해석례·재결례·판례가 없다(검색 2026-12-08: 국세청 해석 7건·조세심판 188건 중 0건 · 국세청훈령
+ * 「평가심의위원회 운영 규정」 §13①·§35①도 「만료 4월 전」뿐, §14②1호는 기한 경과 신청을 반려). 그래서 표시 날짜는
+ * 연장 전 신고기한에서 세고 신청기한 자체도 늘리지 않는다 — 항상 가장 이른 날이라 그대로 따라도 반려되지 않는다.
+ * 2020~2030 월말 신고기한 132개월 중 상속·증여 각 41개월은 연장을 반영하면 1~6일 늦어진다.
+ */
+export const EVALUATION_COMMITTEE_HOLIDAY_NOTE =
+  "신고기한·신청기한이 토요일·일요일·공휴일·근로자의 날이면 기한이 며칠 늦춰질 수 있습니다(국세기본법 §5①). " +
+  "다만 이 기한에 적용한 해석례가 없어 늦춰지지 않은 가장 이른 날을 기준으로 안내합니다 — 관할 지방국세청 확인 필요.";
+
 /** 기한까지 남은 일수 (양수 = 미래, 음수 = 초과). */
 export function daysUntilDeadline(deadline: Date, today: Date = new Date()): number {
   return differenceInCalendarDays(deadline, today);

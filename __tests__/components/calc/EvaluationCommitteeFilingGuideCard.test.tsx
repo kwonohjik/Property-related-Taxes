@@ -9,6 +9,7 @@
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup } from "@testing-library/react";
 import { EvaluationCommitteeFilingGuideCard } from "@/components/calc/inheritance/unlisted-stock-v2/EvaluationCommitteeFilingGuideCard";
+import { EVALUATION_COMMITTEE_HOLIDAY_NOTE } from "@/lib/calc/evaluation-committee-deadline";
 
 afterEach(() => cleanup());
 
@@ -36,6 +37,7 @@ describe("[PR-K-5] EvaluationCommitteeFilingGuideCard", () => {
     expect(deadlineGuide.textContent).toContain("증여세");
     expect(deadlineGuide.textContent).toContain("70일");
     expect(deadlineGuide.textContent).toContain("20일");
+    expect(screen.getByTestId("evaluation-committee-deadline-holiday-note").textContent).toBe(EVALUATION_COMMITTEE_HOLIDAY_NOTE);
   });
 
   it("K-5-3: 신용평가전문기관 안내 표시 (수수료 납세자 부담)", () => {

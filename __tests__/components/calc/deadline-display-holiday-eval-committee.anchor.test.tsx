@@ -20,6 +20,7 @@ import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing
 import { resolveGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { EvaluationCommitteeResultCard } from "@/components/calc/inheritance/unlisted-stock-v2/EvaluationCommitteeResultCard";
 import { applyEvaluationCommittee } from "@/lib/tax-engine/property-valuation/evaluation-committee-section-54-6";
+import { EVALUATION_COMMITTEE_HOLIDAY_NOTE } from "@/lib/calc/evaluation-committee-deadline";
 
 afterEach(() => cleanup());
 
@@ -79,5 +80,23 @@ describe("C-2 평가심의위 기한 — 넘겨받은 법정신고기한에서 �
     );
     expect(shown()).toContain("2025-04-21");
     expect(shown()).toContain("2025-06-10");
+  });
+
+  // 「4개월 전」을 연장 전/후 어느 기한에서 세는지 해석례 없음(2026-12-08 조사) → 가장 이른 날 + 안내 문구.
+  it("휴일 신고기한 2020-09-30(추석 연휴 → 10.5.) — 연장 전에서 세어 신청 5.30.(연장 후면 6.5.) + 안내 문구", () => {
+    render(
+      <EvaluationCommitteeResultCard result={result} taxpayerPerShareValuation={9_500} baseDate={D("2020-03-15")} taxKind="inheritance" filingDeadline="2020-09-30" today={D("2020-01-01")} />,
+    );
+    expect(shown()).toContain("2020-05-30");
+    expect(shown()).not.toContain("2020-06-05");
+    expect(screen.getByTestId("evaluation-committee-deadline-holiday-note").textContent).toBe(EVALUATION_COMMITTEE_HOLIDAY_NOTE);
+  });
+
+  it("짝 — 증여 같은 신고기한 → 신청 7.22.(연장 후면 7.27.)", () => {
+    render(
+      <EvaluationCommitteeResultCard result={result} taxpayerPerShareValuation={9_500} baseDate={D("2020-06-15")} taxKind="gift" filingDeadline="2020-09-30" today={D("2020-01-01")} />,
+    );
+    expect(shown()).toContain("2020-07-22");
+    expect(shown()).not.toContain("2020-07-27");
   });
 });
