@@ -63,6 +63,7 @@ import { generateResultPdf } from "@/lib/pdf/generate-result-pdf";
 import { buildGiftPdfInputData } from "@/lib/pdf/inheritance-gift-pdf-input";
 import { formatIsoStamp } from "@/lib/utils/file-download";
 import { GIFT_PRINT_SECTIONS } from "@/lib/print/gift-print-sections";
+import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 
 // ============================================================
 // 메인 컴포넌트
@@ -414,12 +415,18 @@ export function GiftTaxResultView({
 
       {/* §57 세대생략 할증과세 산출근거 — 그룹 B 조부모→손자녀 시만 활성.
           ⑦은 detail 자신의 ⑬ − ⑫(= 일반 증여재산 ⑦, §45의5② 한도 전)이다. 결과의 computedTax는
-          합산배제분(§41의3·§41의5)까지 더한 값이라 ⑧·⑬ 산식이 성립하지 않았다(RO2612 view-gift-03). */}
+          합산배제분(§41의3·§41의5)까지 더한 값이라 ⑧·⑬ 산식이 성립하지 않았다(RO2612 view-gift-03).
+          §45의5② 한도가 걸리면 핵심 결과 카드의 산출세액·할증은 한도 후 값이라 이 카드(한도 전)와 다르다 → 안내. */}
       {result.generationSkipSurchargeDetail && (
         <PrintSection id="gen-skip-surcharge" selectedIds={selectedPrintIds}>
         {result.aggregationExcludedDetail && (
           <p className="mb-1 px-1 text-xs text-muted-foreground">
-            아래 할증 산출근거는 일반 증여재산분입니다. 합산배제증여재산분 할증은 「합산배제증여재산 별도 과세」 카드에 있습니다.
+            아래 할증 산출근거는 일반 증여재산분입니다. 합산배제증여재산분 할증은 「합산배제증여재산 — 개별 건별 과세」 카드에 있습니다.
+          </p>
+        )}
+        {result.appliedLaws.includes(GIFT.SPECIFIC_CORP_LIMIT) && (
+          <p className="mb-1 px-1 text-xs text-muted-foreground">
+            {`아래 할증 산출근거는 ${GIFT.SPECIFIC_CORP_LIMIT} 한도 적용 전 금액입니다. 한도 적용 후 산출세액·세대생략 할증은 위 결과 카드의 값입니다.`}
           </p>
         )}
         <GenerationSkipSurchargeBreakdownCard

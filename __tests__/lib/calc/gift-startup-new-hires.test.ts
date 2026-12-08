@@ -86,7 +86,7 @@ describe("[GM-G] startupNewHiresAtLeast10 — schema round-trip + 엔진 도달 
     /**
      * 60억 증여 + 10인 이상 신규 고용(한도 100억) → 60억 전액 특례 적용.
      * 특례 스트림세액 = (60억 - 5억) × 10% = 5억5천만
-     * filingCredit = 0 (§30의5⑫ 배제 — 특례 스트림에 §69 미적용)
+     * filingCredit = 0 (§30의5⑪(2022.12.31.까지 ⑩) 배제 — 특례 스트림에 §69 미적용)
      *
      * 2-스트림 재산정 (법령 정합, probe 실측):
      *   specialTreatmentCredit deprecated(0) → specialStreamTax로 대체
@@ -102,7 +102,7 @@ describe("[GM-G] startupNewHiresAtLeast10 — schema round-trip + 엔진 도달 
     const result = calcGiftTax(parsed.data as unknown as GiftTaxInput);
     // 2-스트림: specialStreamTax = 550,000,000 (5.5억)
     expect(result.specialStreamTax).toBe(550_000_000);
-    // §30의5⑫ 배제 — 특례 스트림은 §69 미적용 → filingCredit = 0
+    // §30의5⑪(2022.12.31.까지 ⑩) 배제 — 특례 스트림은 §69 미적용 → filingCredit = 0
     expect(result.creditDetail.filingCredit).toBe(0);
     // finalTax = specialStreamTax (일반 스트림 없음)
     expect(result.finalTax).toBe(550_000_000);
@@ -113,7 +113,7 @@ describe("[GM-G] startupNewHiresAtLeast10 — schema round-trip + 엔진 도달 
      * 60억 증여 + 고용 미달(한도 50억) → 특례 한도 50억, 초과분 10억은 경고.
      * 단일 자산 → 자동 특례 귀속 → 일반 스트림 없음.
      * 특례 스트림 세액 = (50억 - 5억) × 10% = 4억5천만
-     * filingCredit = 0 (§30의5⑫ 배제)
+     * filingCredit = 0 (§30의5⑪(2022.12.31.까지 ⑩) 배제)
      *
      * 2-스트림 재산정 (법령 정합, probe 실측):
      *   specialTreatmentCredit deprecated(0) → specialStreamTax로 대체

@@ -9,6 +9,8 @@
  *  view-gift-11 핵심 결과 카드 하위 칸으로 결정세액을 재구성할 수 있다(특례세액·농지 감면)
  *  view-gift-02 특례 신고세액공제 배제 인용 = 증여일 시행본 §30의5 항(2023.1.1. 전 ⑩ · 이후 ⑪)
  *  print-wiring-04 결과 카드는 모두 어느 PrintSection에 속한다
+ *  리뷰 반영 — 할증 카드 안내문이 가리키는 카드명은 실제 합산배제 카드 제목이다
+ *  리뷰 반영 — §45의5② 한도가 걸리면 할증 카드(한도 전)와 핵심 카드(한도 후) 숫자가 다르다 → 안내
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { render, cleanup, screen } from "@testing-library/react";
@@ -27,6 +29,11 @@ import { GiftTaxResultView } from "@/components/calc/results/GiftTaxResultView";
 import { GenerationSkipSurchargeBreakdownCard } from "@/components/calc/results/GenerationSkipSurchargeBreakdownCard";
 import { buildGiftAvailablePrintIds } from "@/components/calc/results/gift-available-print-ids";
 import type { GiftTaxInput, GiftTaxResult, EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { buildGiftWizardPrefill } from "@/lib/calc/gift-deemed-api";
+import { calcSpecificCorpGiftMulti } from "@/lib/tax-engine/gift-deemed/specific-corp";
+import { INITIAL_DEEMED } from "@/components/calc/deemed-gift/shared";
+import type { DeemedFormState } from "@/components/calc/deemed-gift/shared";
+import type { SpecificCorpInput } from "@/lib/tax-engine/gift-deemed/types";
 
 afterEach(cleanup);
 
@@ -94,6 +101,67 @@ describe("view-gift-03 · 09 — 세대생략 할증 카드", () => {
     expect(formula).toBeTruthy();
     const box = formula!.closest(".print\\:block")!;
     expect(box.className).toContain("hidden");
+  });
+});
+
+describe("리뷰 반영 — 할증 카드 안내문", () => {
+  it("합산배제 병존 안내문이 가리키는 카드명이 실제 합산배제 카드 제목과 같다", () => {
+    const r = calcGiftTax(grandparentWithAggExcl(500_000_000));
+    renderView(r);
+    const card = screen.getByText("세대생략 할증과세 산출근거").closest('[data-print-id="gen-skip-surcharge"]')!;
+    expect(flat(card.textContent)).toContain("「합산배제증여재산 — 개별 건별 과세」 카드");
+    // 실제 제목은 「합산배제증여재산 (구분) — 개별 건별 과세」 — 구분 괄호는 사례마다 다르다
+    const heading = flat(screen.getByTestId("aggregation-excluded-heading").textContent);
+    expect(heading.startsWith("합산배제증여재산")).toBe(true);
+    expect(heading).toContain("— 개별 건별 과세");
+  });
+
+  /** 교재 사례2(특정법인 거래이익 30억 · 한도 189,000,000)를 조부모 증여로 바꾼 사례 */
+  const capRoster = {
+    type: "specific_corp",
+    counterparty: "ruling_shareholder",
+    transactionType: "gratuitous",
+    transactionBenefit: 3_000_000_000,
+    annualIncome: 4_000_000_000,
+    corporateTaxComputed: 780_000_000,
+    giftDeduction: 50_000_000,
+    shareholders: [
+      { id: "gap", name: "갑", relation: "lineal_descendant", shares: 60_000, totalShares: 100_000, isDonor: false, isRelated: true },
+      { id: "byeong", name: "병", relation: "other", shares: 40_000, totalShares: 100_000, isDonor: false, isRelated: false },
+    ],
+  } as unknown as SpecificCorpInput;
+  const capForm = { ...INITIAL_DEEMED, type: "specific_corp", giftDate: "2026-03-02" } as DeemedFormState;
+  const capInput = (withCap: boolean): GiftTaxInput => {
+    const item = buildGiftWizardPrefill(capForm, calcSpecificCorpGiftMulti(capRoster)).giftItems![0] as EstateItem;
+    return {
+      ...baseInput,
+      giftDate: "2026-03-02",
+      donor: "grandparent",
+      isGenerationSkip: true,
+      giftItems: [withCap ? item : { ...item, deemedGiftTaxCap: undefined }],
+    } as unknown as GiftTaxInput;
+  };
+  const CAP_NOTICE = "할증 산출근거는 상증법 §45의5② 한도 적용 전 금액입니다";
+
+  it("§45의5② 한도가 걸리면 할증 카드(한도 전)와 핵심 카드(한도 후)가 어긋나므로 안내한다", () => {
+    const r = calcGiftTax(capInput(true));
+    // 실측: 핵심 카드 = 한도 후(산출 189,000,000 · 할증 0), 할증 카드 = 한도 전(⑦ 399,600,000 · ⑫ 119,880,000)
+    expect(r.computedTax).toBe(189_000_000);
+    expect(r.generationSkipSurcharge).toBe(0);
+    const d = r.generationSkipSurchargeDetail!;
+    expect(d.totalComputedTaxWithSurcharge - d.additionalSurcharge).toBe(399_600_000);
+    expect(d.additionalSurcharge).toBe(119_880_000);
+    renderView(r);
+    const card = screen.getByText("세대생략 할증과세 산출근거").closest('[data-print-id="gen-skip-surcharge"]')!;
+    expect(flat(card.textContent)).toContain(CAP_NOTICE);
+  });
+
+  it("한도가 없으면 안내하지 않는다", () => {
+    const r = calcGiftTax(capInput(false));
+    expect(r.appliedLaws).not.toContain("상증법 §45의5②");
+    renderView(r);
+    const card = screen.getByText("세대생략 할증과세 산출근거").closest('[data-print-id="gen-skip-surcharge"]')!;
+    expect(flat(card.textContent)).not.toContain(CAP_NOTICE);
   });
 });
 
