@@ -288,18 +288,14 @@ export function AcquisitionTaxForm() {
   };
 
   const handleBack = () => {
-    if (step === 0) {
-      window.location.href = "/";
-    } else {
-      const prevStep = computeNextStep(step, form, false);
-      if (prevStep === -99) {
-        window.location.href = "/";
-        return;
-      }
-      setError(null);
-      setResult(null);
-      setStep(prevStep);
-    }
+    // step 0에서는 상단 「이전」 버튼이 렌더되지 않고(`step > 0` 조건), 하단 `WizardBackNav`는
+    // `onBack` 대신 HomeButton을 직접 렌더한다(`WizardNav.tsx` isFirstStep 분기).
+    // 종전의 step 0·`-99` 홈 이동은 그래서 **도달하지 않는 코드**였다(PropertyTaxForm과 같은 정리).
+    // step > 0이면 `computeNextStep(…, false)`는 0 이상을 돌려준다 — 경계 가드만 남긴다.
+    if (step === 0) return;
+    setError(null);
+    setResult(null);
+    setStep(computeNextStep(step, form, false));
   };
 
   const set = <K extends keyof FormState>(key: K, value: FormState[K]) =>
