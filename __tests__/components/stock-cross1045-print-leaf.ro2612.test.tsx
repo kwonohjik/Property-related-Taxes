@@ -1,7 +1,7 @@
 /**
  * @vitest-environment jsdom
  *
- * RO2612 view-stock-24 — §104⑤ 8호·9호 합산 조정액 카드가 **출력 항목 선택**으로 인쇄된다.
+ * RO2612 view-stock-24 — §104⑤ 후단(§104①8호·9호 동일 자산 의제) 합산 조정액 카드가 **출력 항목 선택**으로 인쇄된다.
  *
  * 종전: 카드(`Cross1045AdjustmentCard`)가 `print:hidden`이고 어느 `PrintSection` 밖에 있어,
  * 「위 차이 N원은 이 계산기의 산출세액에 포함되어 있지 않습니다」는 고지가 어떤 출력물에도 나가지 않았다.
@@ -73,7 +73,10 @@ describe("RO2612 view-stock-24 — §104⑤ 합산 조정액 카드 인쇄", () 
     }
     expect(container.querySelectorAll(`[data-print-id="${LEAF}"]`)).toHaveLength(1);
     // 출력 항목 선택 패널에 그 leaf 라벨이 뜬다
-    expect(getByTestId("print-selection-panel").textContent).toContain("§104⑤ 8호·9호 합산 조정액");
+    // 조문 표기: 8·9호는 §104①의 호이고, 동일 자산 의제는 §104⑤ 본문 후단이다(⑤에는 1·2호만 있다)
+    const panelText = getByTestId("print-selection-panel").textContent;
+    expect(panelText).toContain("소득세법 §104⑤ 후단 — §104①8호·9호 합산 조정액");
+    expect(panelText).not.toContain("§104⑤ 8호·9호");
   });
 
   it("조정액이 없으면 leaf도 없고 패널에도 뜨지 않는다(거짓 선택 방지)", () => {
@@ -81,6 +84,6 @@ describe("RO2612 view-stock-24 — §104⑤ 합산 조정액 카드 인쇄", () 
     expect(r.cross1045Adjustment).toBeUndefined();
     const { container, getByTestId } = render(<StockTransferTaxResultView result={r} shareCount={100} />);
     expect(container.querySelector(`[data-print-id="${LEAF}"]`)).toBeNull();
-    expect(getByTestId("print-selection-panel").textContent).not.toContain("§104⑤ 8호·9호 합산 조정액");
+    expect(getByTestId("print-selection-panel").textContent).not.toContain("§104①8호·9호 합산 조정액");
   });
 });
