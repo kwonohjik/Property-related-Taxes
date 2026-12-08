@@ -150,7 +150,7 @@ export function calcSurtax(
 }
 
 // ============================================================
-// 분납 계산 (지방세법 §115) — property-tax.ts 에서 분리 (800줄 정책)
+// 분납 계산 (주택 지방세법 §115①3호 · 비주택 §118·시행령 §116①) — property-tax.ts 에서 분리 (800줄 정책)
 // ============================================================
 
 export function calcInstallment(
@@ -158,7 +158,7 @@ export function calcInstallment(
   objectType: PropertyTaxInput["objectType"],
   totalSurtax = 0,
 ): InstallmentInfo {
-  // 지방세법 §115①: 주택 20만원 초과, 토지·건축물 등 비주택 250만원 초과 시 분납 가능
+  // 주택 20만원 초과(지방세법 §115①3호), 토지·건축물 등 비주택 250만원 초과(§118) 시 분납 가능
   const threshold =
     objectType === "housing"
       ? PROPERTY_CONST.INSTALLMENT_THRESHOLD
@@ -177,8 +177,19 @@ export function calcInstallment(
   if (!eligible) {
     return { eligible: false, firstPayment: installmentBase, secondPayment: 0, basis };
   }
-  // 균등 분납: 홀수 원은 1차에 포함
-  const secondPayment = Math.floor(installmentBase / 2);
+  if (objectType === "housing") {
+    // 균등 분납: 홀수 원은 1차에 포함
+    const secondPayment = Math.floor(installmentBase / 2);
+    const firstPayment = installmentBase - secondPayment;
+    return { eligible: true, firstPayment, secondPayment, basis };
+  }
+  // 비주택 분할납부세액 (지방세법 시행령 §116①):
+  //   1호 납부할 세액 500만원 이하 → 250만원을 초과하는 금액
+  //   2호 500만원 초과 → 그 세액의 100분의 50 이하의 금액(최대 금액 — 원 미만 버림, 나머지는 납기 내 납부)
+  const secondPayment =
+    installmentBase <= PROPERTY_CONST.INSTALLMENT_SPLIT_UPPER_NON_HOUSE
+      ? installmentBase - threshold
+      : Math.floor(installmentBase / 2);
   const firstPayment = installmentBase - secondPayment;
-  return { eligible: true, firstPayment, secondPayment, basis };
+  return { eligible: true, firstPayment, secondPayment, basis, splitAmountRule: "decree_116_1" };
 }

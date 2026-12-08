@@ -2,6 +2,8 @@
  * PSE-E0 — 분리과세 «면적 한도 초과 0» 입력 모음. 골든(`separated-excess-zero-golden.json`)은 PSE 구현 전 master(f6a059725)의
  * `calculatePropertyTax` 결과를 그대로 저장한 값이다 — 초과 0 경로가 바이트 단위로 불변인지 PSE-E2 이후에도 고정한다.
  * (골든 재생성 금지 — 값이 달라지면 회귀다. 입력 목록을 늘릴 때만 새 항목의 값을 같은 방법으로 추가한다.)
+ * 예외: RO2612 X-prop-inst — 비주택 분할납부세액 시행령 §116① 정정으로 분할납부 대상 2건(회원제 골프장·고급오락장)의
+ * `installment`만 손으로 고쳤다(세액 2,800,000 → 납기 내 2,500,000 · 분할 300,000). 나머지 값은 그대로다.
  */
 import type { PropertyTaxInput } from "../../../../lib/tax-engine/types/property.types";
 

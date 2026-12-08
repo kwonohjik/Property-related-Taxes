@@ -26,11 +26,11 @@ describe("주택 분납 총액 분할 (§115①3호 버그 수정)", () => {
     expect(r.secondPayment).toBe(0);
   });
 
-  it("비주택(건축물): 본세만 분할 — totalSurtax 무관(§118)", () => {
+  it("비주택(건축물): 본세만 분할 — totalSurtax 무관(§118) · 분할납부세액은 시행령 §116①1호(250만원 초과분)", () => {
     const r = calcInstallment(3_000_000, "building", 500_000);
     expect(r.eligible).toBe(true);
-    expect(r.firstPayment).toBe(1_500_000);
-    expect(r.secondPayment).toBe(1_500_000);
+    expect(r.firstPayment).toBe(2_500_000);
+    expect(r.secondPayment).toBe(500_000);
   });
 
   it("totalSurtax 미전달(기본 0) — 하위호환: 본세만 분할", () => {
