@@ -121,7 +121,7 @@ export function finalizeRentalHousingIncomeDeduction(args: {
   if (surtax.taxReduction > 0 && !active.isExempt) {
     steps.push({
       label: `${active.articleLabel} 농어촌특별세 (감면세액 × 20%)`,
-      formula: `(감면 전 산출세액 ${taxBefore.toLocaleString()} − 감면 후 산출세액 ${taxAfter.toLocaleString()}) × 20% = ${surtax.ruralSurtax.toLocaleString()}`,
+      formula: `(감면 전 산출세액 ${taxBefore.toLocaleString("ko-KR")} − 감면 후 산출세액 ${taxAfter.toLocaleString("ko-KR")}) × 20% = ${surtax.ruralSurtax.toLocaleString("ko-KR")}`,
       amount: surtax.ruralSurtax,
       legalBasis: ruralSurtaxDeductionBasis(args.transferDate),
     });

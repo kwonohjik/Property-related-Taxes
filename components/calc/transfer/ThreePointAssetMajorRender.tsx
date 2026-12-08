@@ -49,7 +49,7 @@ interface Point {
   commercialField?: string;
 }
 
-const fmt = (n: number | null) => (n && n > 0 ? n.toLocaleString() : "—");
+const fmt = (n: number | null) => (n && n > 0 ? n.toLocaleString("ko-KR") : "—");
 
 function AssetSection({
   label,

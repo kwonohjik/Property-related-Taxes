@@ -93,7 +93,7 @@ export function MixedUseLegacyStdPrice({
   const acqCommercialBuilding = parseAmount(asset.mixedAcqCommercialBuildingPrice) ?? 0;
   const acqCommercialTotal = acqCommercialLandStd + acqCommercialBuilding;
 
-  const fmtKrw = (v: number) => v > 0 ? `${v.toLocaleString()}` : "—";
+  const fmtKrw = (v: number) => v > 0 ? `${v.toLocaleString("ko-KR")}` : "—";
   const fmtSqm = (v: number) => `${v.toFixed(2)}㎡`;
 
   // 취득 기준일 — 취득시 개별공시지가(건물 위치지수 산정용): 건물 취득일 기준

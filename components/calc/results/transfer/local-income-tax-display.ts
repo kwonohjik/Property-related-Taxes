@@ -63,11 +63,11 @@ export function localCalculatedTaxFormula(determinedTax: number, section114_2Pen
   if (section114_2Penalty > 0) {
     // ⚠️ 여는 괄호와 닫는 괄호를 **같은 줄**에 둔다 — 결과탭 표시 규약 anchor
     //    (`transfer-result-display-convention.anchor.test.ts` D-2)가 줄 단위로 검사한다.
-    const d = determinedTax.toLocaleString();
-    const p = section114_2Penalty.toLocaleString();
+    const d = determinedTax.toLocaleString("ko-KR");
+    const p = section114_2Penalty.toLocaleString("ko-KR");
     const base = `(결정세액 ${d} + 소득세법 §114조의2 가산세 ${p}) × 10%`;
     const basis = "§114조의2분의 근거는 지방세법 §103의9②(환산·감정취득가액 × 0.5%)";
     return `${base} — ${basis}이며, ${note}`;
   }
-  return `결정세액 ${determinedTax.toLocaleString()} × 10% — ${note}`;
+  return `결정세액 ${determinedTax.toLocaleString("ko-KR")} × 10% — ${note}`;
 }

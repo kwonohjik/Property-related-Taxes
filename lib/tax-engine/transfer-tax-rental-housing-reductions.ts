@@ -144,7 +144,7 @@ export function applyRentalHousingReductions(args: {
     steps.push({
       label: "감면세액",
       formula: reductionResult.reductionType
-        ? `${reductionResult.reductionType} 감면 ${rheReductionAmount.toLocaleString()}`
+        ? `${reductionResult.reductionType} 감면 ${rheReductionAmount.toLocaleString("ko-KR")}`
         : "감면 없음",
       amount: rheReductionAmount,
       // D1-12 — **id**를 넘긴다(라벨 아님).
@@ -206,7 +206,7 @@ export function applyRentalHousingReductions(args: {
   if (rheSurtaxVerdict.surtax > 0) {
     steps.push({
       label: "농어촌특별세 (감면세액 × 20%)",
-      formula: `감면세액 ${rheReductionAmount.toLocaleString()} × 20% = ${rheSurtaxVerdict.surtax.toLocaleString()} — ${rheSurtaxVerdict.reason}`,
+      formula: `감면세액 ${rheReductionAmount.toLocaleString("ko-KR")} × 20% = ${rheSurtaxVerdict.surtax.toLocaleString("ko-KR")} — ${rheSurtaxVerdict.reason}`,
       amount: rheSurtaxVerdict.surtax,
       legalBasis: rheSurtaxVerdict.legalBasis,
     });

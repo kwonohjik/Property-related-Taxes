@@ -48,7 +48,7 @@ export function Row({
 export function formatBillion(amount: number): string {
   if (amount === 0) return "0";
   const eok = amount / 100_000_000;
-  return `${eok.toLocaleString()}억`;
+  return `${eok.toLocaleString("ko-KR")}억`;
 }
 
 // ============================================================

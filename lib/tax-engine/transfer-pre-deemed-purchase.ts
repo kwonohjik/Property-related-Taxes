@@ -175,9 +175,9 @@ export function runPreDeemedPurchaseStep(
   const step: CalculationStep = {
     label: "의제취득일 전 매수 — 취득가액 비교",
     formula:
-      `② 취득 당시 실지거래가액 ${actualBase.toLocaleString()} × ${ratioText} = ${clause2Amount.toLocaleString()}` +
+      `② 취득 당시 실지거래가액 ${actualBase.toLocaleString("ko-KR")} × ${ratioText} = ${clause2Amount.toLocaleString("ko-KR")}` +
       (clause1
-        ? ` · ① 의제취득일 현재 ${METHOD_LABEL[clause1.method]} ${clause1.amount.toLocaleString()} → ${selected === "clause1" ? "①" : "②"} 채택`
+        ? ` · ① 의제취득일 현재 ${METHOD_LABEL[clause1.method]} ${clause1.amount.toLocaleString("ko-KR")} → ${selected === "clause1" ? "①" : "②"} 채택`
         : " · ① 미산정 → ② 적용"),
     amount: selected === "clause1" ? clause1!.amount : clause2Amount,
     legalBasis: `${TRANSFER.PRE_DEEMED_PURCHASE_MAX} · ${TRANSFER.PRE_DEEMED_PPI_RATE_RULE}`,

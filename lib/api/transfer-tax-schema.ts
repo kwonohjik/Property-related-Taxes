@@ -202,7 +202,7 @@ export const propertySchema = z
       ctx.addIssue({
         code: "custom",
         path: ["mixedUse", "landTransferPrice"],
-        message: `겸용주택 계약서 구분가액 합(${(mu.landTransferPrice + mu.buildingTransferPrice).toLocaleString()})이 양도가액(${data.transferPrice.toLocaleString()})과 같아야 합니다 (소득세법 §100②)`,
+        message: `겸용주택 계약서 구분가액 합(${(mu.landTransferPrice + mu.buildingTransferPrice).toLocaleString("ko-KR")})이 양도가액(${data.transferPrice.toLocaleString("ko-KR")})과 같아야 합니다 (소득세법 §100②)`,
       });
     }
     // E-5 지분 × 가업상속 — 지분율을 곱한 평가액 0원(⑧ V8-3과 같은 엔진 술어 · 주 자산·컴패니언 모두)
@@ -334,7 +334,7 @@ export const propertySchema = z
           ctx.addIssue({
             code: z.ZodIssueCode.custom,
             path: ["totalSalePrice"],
-            message: `지분 분할 취득: 자산별 양도가액 합(${sumShares.toLocaleString()})이 총 양도가액(${data.totalSalePrice.toLocaleString()})과 허용오차(${tolerance.toLocaleString()}원)를 넘게 다릅니다 — 지분율 합계가 100%가 되어야 합니다`,
+            message: `지분 분할 취득: 자산별 양도가액 합(${sumShares.toLocaleString("ko-KR")})이 총 양도가액(${data.totalSalePrice.toLocaleString("ko-KR")})과 허용오차(${tolerance.toLocaleString("ko-KR")}원)를 넘게 다릅니다 — 지분율 합계가 100%가 되어야 합니다`,
           });
         }
       }
@@ -403,7 +403,7 @@ export const propertySchema = z
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
               path: ["primaryActualSalePrice"],
-              message: `구분 기재된 양도가액 합(${sumFixed.toLocaleString()})이 총 양도가액(${data.totalSalePrice.toLocaleString()})과 일치하지 않습니다`,
+              message: `구분 기재된 양도가액 합(${sumFixed.toLocaleString("ko-KR")})이 총 양도가액(${data.totalSalePrice.toLocaleString("ko-KR")})과 일치하지 않습니다`,
             });
           }
         }

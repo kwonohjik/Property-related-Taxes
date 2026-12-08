@@ -143,7 +143,7 @@ export function calcFbLatterLongTermHolding(a: {
   };
 
   // 산식 표시 — 부분별 양도차익 × 부분별 공제율. 차손 부분은 0%로 쓴다.
-  const money = (v: number): string => v.toLocaleString();
+  const money = (v: number): string => v.toLocaleString("ko-KR");
   const part = (label: string, gain: number, base: number, holdRate: number, from: string, years: number): string =>
     gain < 0
       ? `${label} 양도차손 ${money(gain)} × 0% (차손 부분은 공제하지 않음)`

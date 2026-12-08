@@ -7,7 +7,7 @@ interface Props {
   breakdown: CalculationStep[];
 }
 
-const formatKRW = (n: number): string => `${n.toLocaleString()}원`;
+const formatKRW = (n: number): string => `${n.toLocaleString("ko-KR")}원`;
 
 /**
  * §24 종합한도 발동 안내 카드.

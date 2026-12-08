@@ -74,7 +74,7 @@ export function applyRedevelopmentReductions(a: RedevelopmentReductionArgs) {
     if (ruralSurtax993 > 0) {
       steps.push({
         label: "차감형 감면 농어촌특별세 (감면세액 × 20%)",
-        formula: `(감면 전 산출세액 ${taxResultBefore993.calculatedTax.toLocaleString()} − 감면 후 산출세액 ${taxResult.calculatedTax.toLocaleString()}) × 20% = ${ruralSurtax993.toLocaleString()}`,
+        formula: `(감면 전 산출세액 ${taxResultBefore993.calculatedTax.toLocaleString("ko-KR")} − 감면 후 산출세액 ${taxResult.calculatedTax.toLocaleString("ko-KR")}) × 20% = ${ruralSurtax993.toLocaleString("ko-KR")}`,
         amount: ruralSurtax993,
         legalBasis: ruralSurtaxDeductionBasis(input.transferDate),
       });
@@ -126,7 +126,7 @@ export function applyRedevelopmentReductions(a: RedevelopmentReductionArgs) {
   );
   steps.push({
     label: "감면세액",
-    formula: reductionType ? `${reductionType} 감면 ${reductionAmount.toLocaleString()}` : "감면 없음",
+    formula: reductionType ? `${reductionType} 감면 ${reductionAmount.toLocaleString("ko-KR")}` : "감면 없음",
     amount: reductionAmount,
     // D1-12 — **id**를 넘긴다(라벨 아님).
     legalBasis: getReductionLegalBasis(
@@ -167,7 +167,7 @@ export function applyRedevelopmentReductions(a: RedevelopmentReductionArgs) {
       if (!hybridSurtax.isExempt) {
         steps.push({
           label: `${hybridSurtax.articleLabel} 농어촌특별세 (감면세액 × 20%)`,
-          formula: `감면세액 ${cappedReductionAmount.toLocaleString()} × 20% = ${ruralSurtax.toLocaleString()}`,
+          formula: `감면세액 ${cappedReductionAmount.toLocaleString("ko-KR")} × 20% = ${ruralSurtax.toLocaleString("ko-KR")}`,
           amount: ruralSurtax,
           legalBasis: TRANSFER.RURAL_SURTAX_REDUCTION,
         });
@@ -182,7 +182,7 @@ export function applyRedevelopmentReductions(a: RedevelopmentReductionArgs) {
       if (verdict.surtax > 0) {
         steps.push({
           label: "농어촌특별세 (감면세액 × 20%)",
-          formula: `감면세액 ${cappedReductionAmount.toLocaleString()} × 20% = ${verdict.surtax.toLocaleString()} — ${verdict.reason}`,
+          formula: `감면세액 ${cappedReductionAmount.toLocaleString("ko-KR")} × 20% = ${verdict.surtax.toLocaleString("ko-KR")} — ${verdict.reason}`,
           amount: verdict.surtax,
           legalBasis: verdict.legalBasis,
         });

@@ -57,5 +57,5 @@ export const GIFT_BG_EXTENSION_APPRAISAL_REQUIRED_ERROR =
 
 /** 증축한 부분의 감정가액이 감정가액 총액보다 클 때(⑧) — 엔진과 같은 상한. */
 export function giftBgExtensionAppraisalExceedsError(cap: number): string {
-  return `증축한 부분의 감정가액이 감정가액 총액(${cap.toLocaleString()}원)보다 클 수 없습니다.`;
+  return `증축한 부분의 감정가액이 감정가액 총액(${cap.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`;
 }

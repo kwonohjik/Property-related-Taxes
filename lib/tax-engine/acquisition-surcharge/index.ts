@@ -282,7 +282,7 @@ export function assessSurcharge(input: SurchargeCheckInput): ExtendedSurchargeDe
       if (isExemptFromSurcharge_LowValue(stdValue, isMetro, isUrbanRegen, lowValueDate)) {
         const limit = describeLowValueHouseLimit(isMetro, lowValueDate);
         exceptions.push(
-          `시가표준액 ${stdValue.toLocaleString()}원이 ${limit}원 이하 — 중과 배제 (${ACQUISITION.SURCHARGE_EXCLUSION} 1호)`
+          `시가표준액 ${stdValue.toLocaleString("ko-KR")}원이 ${limit}원 이하 — 중과 배제 (${ACQUISITION.SURCHARGE_EXCLUSION} 1호)`
         );
         // 생애최초 감면 처리 후 배제 결과 반환
         const firstHomeReduction = calcFirstHomeReduction(input, undefined);

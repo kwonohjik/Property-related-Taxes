@@ -83,27 +83,27 @@ export function ListedStockValuationPreviewCard({ item, valuationDate }: Props) 
     if (premiumApplied) {
       perShareLabel = "⑰ 최대주주 1주당 평가액";
       perShareFormula = sameBaseDate
-        ? `floor(${closingAvg.toLocaleString()} × ${multiplier}) = ${perShareValueDisplay.toLocaleString()}`
-        : `floor((${closingAvg.toLocaleString()} − ${(dividendDifference ?? 0).toLocaleString()}) × ${multiplier}) = ${perShareValueDisplay.toLocaleString()}`;
+        ? `floor(${closingAvg.toLocaleString("ko-KR")} × ${multiplier}) = ${perShareValueDisplay.toLocaleString("ko-KR")}`
+        : `floor((${closingAvg.toLocaleString("ko-KR")} − ${(dividendDifference ?? 0).toLocaleString("ko-KR")}) × ${multiplier}) = ${perShareValueDisplay.toLocaleString("ko-KR")}`;
     } else {
       perShareLabel = "1주당 평가액 (⑯·⑰)";
       perShareFormula = sameBaseDate
-        ? `${closingAvg.toLocaleString()}`
-        : `${closingAvg.toLocaleString()} − ${(dividendDifference ?? 0).toLocaleString()} = ${perShareValueDisplay.toLocaleString()}`;
+        ? `${closingAvg.toLocaleString("ko-KR")}`
+        : `${closingAvg.toLocaleString("ko-KR")} − ${(dividendDifference ?? 0).toLocaleString("ko-KR")} = ${perShareValueDisplay.toLocaleString("ko-KR")}`;
     }
   } else {
     // 일반 분기 — ⑨ → ⑩
     perShareValueDisplay = perShareMajorShareholder;
     if (premiumApplied) {
       perShareLabel = "⑩ 최대주주 1주당 평가액";
-      perShareFormula = `floor(${closingAvg.toLocaleString()} × ${multiplier}) = ${perShareValueDisplay.toLocaleString()}`;
+      perShareFormula = `floor(${closingAvg.toLocaleString("ko-KR")} × ${multiplier}) = ${perShareValueDisplay.toLocaleString("ko-KR")}`;
     } else {
       perShareLabel = "1주당 평가액 (⑨·⑩)";
-      perShareFormula = `${closingAvg.toLocaleString()}`;
+      perShareFormula = `${closingAvg.toLocaleString("ko-KR")}`;
     }
   }
 
-  const totalFormula = `${perShareValueDisplay.toLocaleString()} × ${shares.toLocaleString()}주`;
+  const totalFormula = `${perShareValueDisplay.toLocaleString("ko-KR")} × ${shares.toLocaleString("ko-KR")}주`;
   const resultLabel = isCapIncSection ? "§63②3호 평가액" : "상장주식 평가액";
 
   return (

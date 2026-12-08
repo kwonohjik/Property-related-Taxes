@@ -563,7 +563,7 @@ export function StockBurdenedDebtSection({
                         시가총액{" "}
                         {threshold.marketCapThreshold === Infinity
                           ? "해당 없음"
-                          : `${(threshold.marketCapThreshold / 100_000_000).toLocaleString()}억원`}
+                          : `${(threshold.marketCapThreshold / 100_000_000).toLocaleString("ko-KR")}억원`}
                       </strong>{" "}
                       ({threshold.ruleSource}) → 현재 입력은{" "}
                       <strong>{autoIsMajor ? "대주주" : "대주주 아님"}</strong>

@@ -302,7 +302,7 @@ export function GiftTaxValuationFormTable({
                     &nbsp;
                   </td>
                   <td className={CELL_AMOUNT} data-testid="col-shares">
-                    {quantityOrArea ? quantityOrArea.toLocaleString() : ""}
+                    {quantityOrArea ? quantityOrArea.toLocaleString("ko-KR") : ""}
                   </td>
                   <td className={CELL_AMOUNT} data-testid="col-unit-price">
                     {unitPrice ? formatKRW(unitPrice) : ""}

@@ -73,7 +73,7 @@ export function PostListingCapitalEventSection({ form, onChange }: Props) {
         {/* 절단 미리보기 */}
         {form.listingPriceIncreaseDate && preview.truncation && (
           <div className="rounded border border-rose-200 bg-rose-50/60 px-3 py-2 text-xs text-rose-700 dark:text-rose-300 dark:bg-rose-950/40">
-            기간 조정 후 평균 {preview.avg.toLocaleString()} (포함 {preview.truncation.includedDays}거래일 · 제외{" "}
+            기간 조정 후 평균 {preview.avg.toLocaleString("ko-KR")} (포함 {preview.truncation.includedDays}거래일 · 제외{" "}
             {preview.truncation.excludedDays}일)
           </div>
         )}

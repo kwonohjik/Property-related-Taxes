@@ -333,7 +333,7 @@ function calculateTransferTaxCore(
     const selfLabel = selfOwns === "building_only" ? "건물" : "토지";
     steps.push({
       label: `본인 신고분: ${selfLabel}`,
-      formula: `일괄양도가액 ${input.transferPrice.toLocaleString()} 중 ${selfLabel} 분만 신고 — 나머지는 타인 소유`,
+      formula: `일괄양도가액 ${input.transferPrice.toLocaleString("ko-KR")} 중 ${selfLabel} 분만 신고 — 나머지는 타인 소유`,
       amount: transferGain,
       legalBasis: TRANSFER.TRANSFER_GAIN,
     });

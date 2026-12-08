@@ -226,7 +226,7 @@ export function pushAssetAndCostRows(
     // 환산 모드에서는 이 값이 곧 환산취득가액(영 §176의2②1호)이다 — 12-1·12-2가 그 분자·분모다.
     label: result.swapApplied
       ? // §97②2호 단서 — 환산취득가액을 차감하지 않았다(필요경비 = 실비). 표의 ①−②−③ 이 18행과 맞도록 차감된 값만 싣는다.
-        `11. 취득가액 (② — §97②2호 단서로 환산취득가액 ${swapExcludedAcquisitionPrice(result).toLocaleString()} 미차감)`
+        `11. 취득가액 (② — §97②2호 단서로 환산취득가액 ${swapExcludedAcquisitionPrice(result).toLocaleString("ko-KR")} 미차감)`
       : result.usedEstimatedAcquisition
       ? "11. 취득가액 (② = 환산취득가액)"
       : (aggregate?.items ?? [result]).some((r) => r.familyBusinessDetail !== undefined)

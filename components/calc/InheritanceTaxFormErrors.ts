@@ -246,7 +246,7 @@ export function collectStepErrors(step: number, form: FormState): string[] {
             const sum = di.heirAllocations.reduce((s, a) => s + a.amount, 0);
             if (sum !== di.amount) {
               errors.push(
-                `채무 "${label}" 협의분할 합계 ${sum.toLocaleString()}원 ≠ 금액 ${di.amount.toLocaleString()}원`,
+                `채무 "${label}" 협의분할 합계 ${sum.toLocaleString("ko-KR")}원 ≠ 금액 ${di.amount.toLocaleString("ko-KR")}원`,
               );
             }
           }

@@ -640,10 +640,10 @@ export function emitRedevelopmentSteps(
     steps.push({
       label: isRight ? "평가액 ± 청산금 (§166① 공제액)" : "분양가",
       formula: isRight
-        ? `기존건물·부수토지 평가액 ${redevInfo.rightsValue.toLocaleString()} ${sign} ${
+        ? `기존건물·부수토지 평가액 ${redevInfo.rightsValue.toLocaleString("ko-KR")} ${sign} ${
             isPay ? "납부한" : "지급받은"
-          } 청산금 ${redevInfo.settlementAmount.toLocaleString()}`
-        : `권리가액 ${redevInfo.rightsValue.toLocaleString()} ${sign} 청산금 ${redevInfo.settlementAmount.toLocaleString()}`,
+          } 청산금 ${redevInfo.settlementAmount.toLocaleString("ko-KR")}`
+        : `권리가액 ${redevInfo.rightsValue.toLocaleString("ko-KR")} ${sign} 청산금 ${redevInfo.settlementAmount.toLocaleString("ko-KR")}`,
       amount: redev.salePriceTotal,
       legalBasis: isRight
         ? isPay
@@ -684,10 +684,10 @@ export function emitRedevelopmentSteps(
   steps.push({
     label: "인가전 분 양도차익",
     formula:
-      `의제 양도가액 ${redev.preApproval.apportionedTransfer.toLocaleString()}` +
-      ` - 취득가 ${redev.preApproval.apportionedAcquisition.toLocaleString()}` +
-      ` - ${preApprovalExpenseLabel} ${preApprovalExpenseChosen.toLocaleString()}` +
-      (preApprovalGiftTax > 0 ? ` - 이월과세 증여세 상당액 ${preApprovalGiftTax.toLocaleString()}` : ""),
+      `의제 양도가액 ${redev.preApproval.apportionedTransfer.toLocaleString("ko-KR")}` +
+      ` - 취득가 ${redev.preApproval.apportionedAcquisition.toLocaleString("ko-KR")}` +
+      ` - ${preApprovalExpenseLabel} ${preApprovalExpenseChosen.toLocaleString("ko-KR")}` +
+      (preApprovalGiftTax > 0 ? ` - 이월과세 증여세 상당액 ${preApprovalGiftTax.toLocaleString("ko-KR")}` : ""),
     amount: redev.preApproval.gain,
     legalBasis: redevInfo.subject === "apt" ? REDEVELOPMENT.APT_PAY : REDEVELOPMENT.RIGHT_PAY,
   });
@@ -696,7 +696,7 @@ export function emitRedevelopmentSteps(
   if (redev.postApprovalExistingHouse.gain > 0) {
     steps.push({
       label: "인가후 기존주택분 양도차익",
-      formula: `안분 양도가 ${redev.postApprovalExistingHouse.apportionedTransfer.toLocaleString()} - 안분 취득가 ${redev.postApprovalExistingHouse.apportionedAcquisition.toLocaleString()}`,
+      formula: `안분 양도가 ${redev.postApprovalExistingHouse.apportionedTransfer.toLocaleString("ko-KR")} - 안분 취득가 ${redev.postApprovalExistingHouse.apportionedAcquisition.toLocaleString("ko-KR")}`,
       amount: redev.postApprovalExistingHouse.gain,
       legalBasis: REDEVELOPMENT.APT_PAY,
     });
@@ -707,8 +707,8 @@ export function emitRedevelopmentSteps(
     steps.push({
       label: redevInfo.settlementDirection === "pay" ? "청산금 납부분 양도차익" : "청산금 수령분 양도차익",
       formula:
-        `안분 양도가 ${redev.settlement.apportionedTransfer.toLocaleString()} - 안분 취득가 ${redev.settlement.apportionedAcquisition.toLocaleString()}` +
-        ((redev.settlement.expenses ?? 0) > 0 ? ` - 필요경비 ${(redev.settlement.expenses ?? 0).toLocaleString()}` : ""),
+        `안분 양도가 ${redev.settlement.apportionedTransfer.toLocaleString("ko-KR")} - 안분 취득가 ${redev.settlement.apportionedAcquisition.toLocaleString("ko-KR")}` +
+        ((redev.settlement.expenses ?? 0) > 0 ? ` - 필요경비 ${(redev.settlement.expenses ?? 0).toLocaleString("ko-KR")}` : ""),
       amount: redev.settlement.gain,
       legalBasis: redevInfo.settlementDirection === "pay" ? REDEVELOPMENT.APT_PAY : REDEVELOPMENT.RIGHT_RECEIVE,
     });
@@ -738,7 +738,7 @@ function pushLthdStep(
   const months = holdingMonths % 12;
   steps.push({
     label,
-    formula: `${netted ? "기존건물분 양도차익(인가 전 분과 인가 후 기존주택분을 합한 금액)" : "양도차익"} ${gain.toLocaleString()} × ${Math.round(rate * 100)}% (보유 ${years}년 ${months}개월, ${REDEVELOPMENT.LTHD_PERIOD})${rateBasis ? ` — ${rateBasis}` : ""}`,
+    formula: `${netted ? "기존건물분 양도차익(인가 전 분과 인가 후 기존주택분을 합한 금액)" : "양도차익"} ${gain.toLocaleString("ko-KR")} × ${Math.round(rate * 100)}% (보유 ${years}년 ${months}개월, ${REDEVELOPMENT.LTHD_PERIOD})${rateBasis ? ` — ${rateBasis}` : ""}`,
     amount,
     legalBasis: REDEVELOPMENT.LTHD_PERIOD,
   });

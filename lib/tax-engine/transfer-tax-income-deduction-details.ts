@@ -108,14 +108,14 @@ function patchNew993SurtaxSteps(
       return {
         ...s,
         value: reduction,
-        formula: `감면 전 산출세액 ${taxBefore.toLocaleString()} − 감면 후 산출세액 ${taxAfter.toLocaleString()} = ${reduction.toLocaleString()}`,
+        formula: `감면 전 산출세액 ${taxBefore.toLocaleString("ko-KR")} − 감면 후 산출세액 ${taxAfter.toLocaleString("ko-KR")} = ${reduction.toLocaleString("ko-KR")}`,
       };
     }
     if (s.label === "농어촌특별세 (20%)") {
       return {
         ...s,
         value: ruralSurtax,
-        formula: `감면세액 ${reduction.toLocaleString()} × 20% = ${ruralSurtax.toLocaleString()}`,
+        formula: `감면세액 ${reduction.toLocaleString("ko-KR")} × 20% = ${ruralSurtax.toLocaleString("ko-KR")}`,
       };
     }
     return s;

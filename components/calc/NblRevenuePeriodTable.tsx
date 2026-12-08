@@ -36,7 +36,7 @@ export function NblRevenuePeriodTable({ history }: Props) {
       <ToneCard tone="violet" title="기간 분석 — 업종 영위 기간·과세기간별 수입금액비율">
         <p className="text-xs" data-testid="nbl-revenue-period-result-operating">
           {operatingInterval
-            ? `소유기간 중 영위 기간 ${rangeText(operatingInterval, "operatingInterval")} (${operatingDays.toLocaleString()}일)`
+            ? `소유기간 중 영위 기간 ${rangeText(operatingInterval, "operatingInterval")} (${operatingDays.toLocaleString("ko-KR")}일)`
             : "소유기간 중 영위한 날이 없습니다."}
         </p>
         <div className="overflow-x-auto print:overflow-visible">
@@ -58,23 +58,23 @@ export function NblRevenuePeriodTable({ history }: Props) {
                 <tr key={y.taxYear} data-testid={`nbl-revenue-period-result-year-${y.taxYear}`} className="border-t border-violet-200/60 dark:border-violet-800/60 align-top">
                   <td className="py-1 pr-2 whitespace-nowrap">{y.taxYear}년</td>
                   <td className={NUM}>
-                    {y.operatingDays.toLocaleString()}일 / {y.yearDays.toLocaleString()}일
+                    {y.operatingDays.toLocaleString("ko-KR")}일 / {y.yearDays.toLocaleString("ko-KR")}일
                   </td>
-                  <td className={NUM}>{y.annualizedRevenue === undefined ? "—" : y.annualizedRevenue.toLocaleString()}</td>
+                  <td className={NUM}>{y.annualizedRevenue === undefined ? "—" : y.annualizedRevenue.toLocaleString("ko-KR")}</td>
                   <td className={NUM}>{pct(y.ratioCurrent)}</td>
                   <td className={NUM}>{pct(y.ratioCombined)}</td>
                   <td className={NUM}>{(y.threshold * 100).toFixed(0)}%</td>
                   <td className="py-1 pr-2 whitespace-nowrap" data-testid={`nbl-revenue-period-result-year-${y.taxYear}-verdict`}>
                     {!y.known ? "모름 — 불통과" : y.pass ? "충족" : "미충족"}
                   </td>
-                  <td className={`${NUM} pr-0`}>{y.businessDays.toLocaleString()}일</td>
+                  <td className={`${NUM} pr-0`}>{y.businessDays.toLocaleString("ko-KR")}일</td>
                 </tr>
               ))}
               <tr className="border-t border-violet-300 dark:border-violet-700 font-medium" data-testid="nbl-revenue-period-result-total">
                 <td className="py-1 pr-2">사업용으로 센 기간</td>
-                <td className={NUM}>{operatingDays.toLocaleString()}일</td>
+                <td className={NUM}>{operatingDays.toLocaleString("ko-KR")}일</td>
                 <td colSpan={5} />
-                <td className={`${NUM} pr-0`}>{businessDays.toLocaleString()}일</td>
+                <td className={`${NUM} pr-0`}>{businessDays.toLocaleString("ko-KR")}일</td>
               </tr>
             </tbody>
           </table>
@@ -97,13 +97,13 @@ export function NblRevenuePeriodTable({ history }: Props) {
           <div className="space-y-0.5" data-testid="nbl-revenue-period-result-grace10">
             {excludedGrace10.map((g, i) => (
               <p key={i} className="text-xs">
-                「휴·폐업·이전」(10호) 유예(기산일 {iso(toDate(g.anchorDate, `excludedGrace10.${i}.anchorDate`))}) 제외 — 기산일 이전 영위 통산 {g.operatingDaysBefore.toLocaleString()}일이 요구 일수 {g.requiredDays.toLocaleString()}일에 못 미칩니다.
+                「휴·폐업·이전」(10호) 유예(기산일 {iso(toDate(g.anchorDate, `excludedGrace10.${i}.anchorDate`))}) 제외 — 기산일 이전 영위 통산 {g.operatingDaysBefore.toLocaleString("ko-KR")}일이 요구 일수 {g.requiredDays.toLocaleString("ko-KR")}일에 못 미칩니다.
               </p>
             ))}
           </div>
         )}
         <p className="text-xs font-medium" data-testid="nbl-revenue-period-result-verdict">
-          사업용 구간 {businessDays.toLocaleString()}일(입력한 유예기간이 있으면 함께 센 것)만으로 본 기간기준({NBL.CRITERIA}): {meets ? "충족" : "미충족"}
+          사업용 구간 {businessDays.toLocaleString("ko-KR")}일(입력한 유예기간이 있으면 함께 센 것)만으로 본 기간기준({NBL.CRITERIA}): {meets ? "충족" : "미충족"}
         </p>
       </ToneCard>
     </div>

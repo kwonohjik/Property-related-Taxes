@@ -60,7 +60,7 @@ export function computeCorporateExemptionStep(
   appliedLaws.push(TAX_CREDIT.GIFT_TAX_CREDIT);
   if (taxableEstateValue <= TAX_CREDIT.GIFT_TAX_CREDIT_EXCLUSION_THRESHOLD) {
     breakdown.push({
-      label: `영리법인 사전증여 증여세액공제 배제 — 상속세 과세가액(${taxableEstateValue.toLocaleString()}) ≤ 5억원`,
+      label: `영리법인 사전증여 증여세액공제 배제 — 상속세 과세가액(${taxableEstateValue.toLocaleString("ko-KR")}) ≤ 5억원`,
       amount: 0,
       lawRef: `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 단서`,
     });
@@ -154,7 +154,7 @@ export function mergeCorporateBequestExemption(
     perCorporate.push(buildPerCorporateDetail(heir.id, bequestValue, bequestTax, heir.shareholders ?? []));
     if (row.debtShare > 0) {
       warnings.push(
-        `영리법인 ${heir.name ?? heir.id}이(가) 채무·공과금·장례비를 분담했습니다. 부담부 유증의 「유증 등 재산가액」(부표 5 ④)을 총액과 순액 중 무엇으로 볼지는 확인 필요 — 총액 ${bequestValue.toLocaleString()}원으로 계산했습니다.`,
+        `영리법인 ${heir.name ?? heir.id}이(가) 채무·공과금·장례비를 분담했습니다. 부담부 유증의 「유증 등 재산가액」(부표 5 ④)을 총액과 순액 중 무엇으로 볼지는 확인 필요 — 총액 ${bequestValue.toLocaleString("ko-KR")}원으로 계산했습니다.`,
       );
     }
   }
@@ -174,12 +174,12 @@ export function mergeCorporateBequestExemption(
   ];
   if (paymentTotal > 0) {
     warnings.push(
-      `영리법인 주주인 상속인 등의 면제분 납부세액(지분상당액) 합계 ${paymentTotal.toLocaleString()}원은 결정세액과 별도로 납부하며 신고세액공제를 적용하지 않습니다 — 상증법 §69①의 공제 대상은 상속세산출세액이고, 별지 제9호서식(2026.3.20. 개정) ㊲은 세액공제 계(㉘)를 뺀 뒤 면제분 납부세액(㊱)을 더합니다.`,
+      `영리법인 주주인 상속인 등의 면제분 납부세액(지분상당액) 합계 ${paymentTotal.toLocaleString("ko-KR")}원은 결정세액과 별도로 납부하며 신고세액공제를 적용하지 않습니다 — 상증법 §69①의 공제 대상은 상속세산출세액이고, 별지 제9호서식(2026.3.20. 개정) ㊲은 세액공제 계(㉘)를 뺀 뒤 면제분 납부세액(㊱)을 더합니다.`,
     );
   }
   if ((allocation.corporateBequestOverflowCapped ?? 0) > 0) {
     warnings.push(
-      `상속인의 과세가액 상당액이 음수(장례비·채무 부담이 받은 재산보다 큼)여서 영리법인 유증 몫을 ${allocation.corporateBequestOverflowCapped!.toLocaleString()}원 줄여 산출세액 안으로 맞췄습니다(영리법인 비율 상한 100%). 상속인 순재산이 0인 경우는 국세청 재삼46014-434(순재산 점유비율)와 같은 결과이나, 순재산이 음수인 경우를 직접 다룬 해석례는 없어 확인 필요입니다.`,
+      `상속인의 과세가액 상당액이 음수(장례비·채무 부담이 받은 재산보다 큼)여서 영리법인 유증 몫을 ${allocation.corporateBequestOverflowCapped!.toLocaleString("ko-KR")}원 줄여 산출세액 안으로 맞췄습니다(영리법인 비율 상한 100%). 상속인 순재산이 0인 경우는 국세청 재삼46014-434(순재산 점유비율)와 같은 결과이나, 순재산이 음수인 경우를 직접 다룬 해석례는 없어 확인 필요입니다.`,
     );
   }
 

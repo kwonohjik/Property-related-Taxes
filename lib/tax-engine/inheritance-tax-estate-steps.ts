@@ -113,7 +113,7 @@ export function runEstateValuationSteps(
       lawRef: INH.DEBT_DEDUCTION,
       note: isNonResident
         ? "비거주자는 §14②에 장례비 호 부재 → 차감 불가"
-        : `식대 ${funeralMeal.toLocaleString()} → ${Math.min(Math.max(funeralMeal, 5_000_000), 10_000_000).toLocaleString()}, 봉안 ${funeralBongan.toLocaleString()} → ${Math.min(funeralBongan, 5_000_000).toLocaleString()}`,
+        : `식대 ${funeralMeal.toLocaleString("ko-KR")} → ${Math.min(Math.max(funeralMeal, 5_000_000), 10_000_000).toLocaleString("ko-KR")}, 봉안 ${funeralBongan.toLocaleString("ko-KR")} → ${Math.min(funeralBongan, 5_000_000).toLocaleString("ko-KR")}`,
     });
     allBreakdown.push({
       label: isNonResident ? "공과금 차감 (비거주자 §14②1호 — 무담보 일반채무 배제)" : "공과금·채무 차감",
@@ -145,7 +145,7 @@ export function runEstateValuationSteps(
       amount: -collateralTotal,
       lawRef: INH.DEBT_DEDUCTION,
       note: collateralDebts
-        .map((d) => `${d.creditorName} ${d.amount.toLocaleString()}`)
+        .map((d) => `${d.creditorName} ${d.amount.toLocaleString("ko-KR")}`)
         .join(", "),
     });
   }

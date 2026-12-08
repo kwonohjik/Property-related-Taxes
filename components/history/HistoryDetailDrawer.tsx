@@ -72,7 +72,7 @@ export function extractResultSummaryItems(
 
   function addNum(label: string, key: string) {
     const v = src[key];
-    if (typeof v === "number") items.push({ label, value: v.toLocaleString() });
+    if (typeof v === "number") items.push({ label, value: v.toLocaleString("ko-KR") });
   }
 
   /**
@@ -120,7 +120,7 @@ export function extractResultSummaryItems(
     if (!judgment) return items;
     items.push({ label: "판정", value: nblVerdictLabel(resultData) });
     if (typeof judgment.totalOwnershipDays === "number" && judgment.totalOwnershipDays > 0) {
-      items.push({ label: "소유기간", value: `${judgment.totalOwnershipDays.toLocaleString()}일` });
+      items.push({ label: "소유기간", value: `${judgment.totalOwnershipDays.toLocaleString("ko-KR")}일` });
     }
     const ratio = judgment.areaProportioning?.nonBusinessRatio;
     if (typeof ratio === "number" && ratio > 0 && ratio < 1) {
@@ -142,7 +142,7 @@ export function extractResultSummaryItems(
     // 상속 별지9호 ㊶(징수유예·면제분 납부세액·가산세 반영) — 결과 화면 과세 요약 마지막 행과 같다.
     const headline = resolveStoredHeadlineTax(resultData);
     if (headline?.kind === "amount" && headline.label !== DEFAULT_HEADLINE_LABEL) {
-      items.push({ label: headline.label, value: headline.amount.toLocaleString() });
+      items.push({ label: headline.label, value: headline.amount.toLocaleString("ko-KR") });
     }
   } else if (taxType === "acquisition") {
     // 취득세 — 양도세 라벨(「양도소득 과세표준」)로 떨어지지 않게 전용 분기(history-restore-07).
@@ -177,10 +177,10 @@ export function extractResultSummaryItems(
         ? multiTransferSettlementBreakdown(src)
         : undefined;
     if (settlement && headline?.kind === "amount") {
-      items.push({ label: "세액 합계 (기납부 차감 전)", value: settlement.totalBeforePrior.toLocaleString() });
-      items.push({ label: "기납부세액 (국세·지방소득세) 차감", value: settlement.priorPaid.toLocaleString() });
-      if (settlement.refund > 0) items.push({ label: "환급세액 (별도 환급)", value: settlement.refund.toLocaleString() });
-      items.push({ label: headline.label, value: headline.amount.toLocaleString() });
+      items.push({ label: "세액 합계 (기납부 차감 전)", value: settlement.totalBeforePrior.toLocaleString("ko-KR") });
+      items.push({ label: "기납부세액 (국세·지방소득세) 차감", value: settlement.priorPaid.toLocaleString("ko-KR") });
+      if (settlement.refund > 0) items.push({ label: "환급세액 (별도 환급)", value: settlement.refund.toLocaleString("ko-KR") });
+      items.push({ label: headline.label, value: headline.amount.toLocaleString("ko-KR") });
     } else {
       addNum("납부세액", "totalTax");
     }
@@ -189,7 +189,7 @@ export function extractResultSummaryItems(
   // bundled 모드: aggregated 안에 합산 세액
   const agg = resultData?.aggregated as Record<string, unknown> | undefined;
   if (agg && typeof agg.totalTax === "number") {
-    items.push({ label: "합산 납부세액", value: agg.totalTax.toLocaleString() });
+    items.push({ label: "합산 납부세액", value: agg.totalTax.toLocaleString("ko-KR") });
   }
 
   return items;

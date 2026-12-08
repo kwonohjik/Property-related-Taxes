@@ -168,7 +168,7 @@ function PriorGiftTableRow({
       {/* 증여재산가액 (우정렬 — amount-column-align) */}
       <td className="pr-2 py-1.5 text-xs text-right font-mono tabular-nums whitespace-nowrap">
         {gift.giftAmount > 0 ? (
-          gift.giftAmount.toLocaleString()
+          gift.giftAmount.toLocaleString("ko-KR")
         ) : (
           <span className="text-gray-600 dark:text-gray-400">미입력</span>
         )}

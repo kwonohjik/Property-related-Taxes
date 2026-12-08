@@ -33,7 +33,7 @@ export function NblVacantLotPeriodNote({ vacantLot, graceJudged }: Props) {
     <div className="px-4 py-3 border-b border-border" data-testid="nbl-vacant-lot-period">
       <ToneCard tone="sky" title={`${label} 적용 기간`}>
         <p className="text-xs" data-testid="nbl-vacant-lot-period-summary">
-          {label}로 사업용에 센 기간 {businessDays.toLocaleString()}일 · 세대 주택 소유로 제외한 기간 {houseOwnedDays.toLocaleString()}일
+          {label}로 사업용에 센 기간 {businessDays.toLocaleString("ko-KR")}일 · 세대 주택 소유로 제외한 기간 {houseOwnedDays.toLocaleString("ko-KR")}일
         </p>
         <p className="text-caption text-muted-foreground leading-snug" data-testid="nbl-vacant-lot-period-scope">
           {scope === "bare_intervals" ? "소유기간 중 건축물이 없던 구간 가운데 세대가 주택을 소유하지 않은 기간입니다." : "소유기간 가운데 세대가 주택을 소유하지 않은 기간입니다."}
@@ -47,7 +47,7 @@ export function NblVacantLotPeriodNote({ vacantLot, graceJudged }: Props) {
                   <span className="font-mono tabular-nums whitespace-nowrap">
                     {iso(start)} ~ {iso(addDays(start, iv.days - 1))}
                   </span>{" "}
-                  <span className="font-mono tabular-nums text-right">{iv.days.toLocaleString()}일</span>
+                  <span className="font-mono tabular-nums text-right">{iv.days.toLocaleString("ko-KR")}일</span>
                 </li>
               );
             })}
@@ -55,7 +55,7 @@ export function NblVacantLotPeriodNote({ vacantLot, graceJudged }: Props) {
         )}
         {graceJudged && (
           <p className="text-caption text-muted-foreground leading-snug" data-testid="nbl-vacant-lot-period-grace-judged">
-            13호로 인정되지 않아 비사업용으로 남은 부분(660㎡ 초과분 · 세대 주택 소유 기간)은 {NBL.UNAVOIDABLE_PERIOD}의 유예기간 {graceJudged.gracePeriodDays.toLocaleString()}일(소유기간 {graceJudged.totalOwnershipDays.toLocaleString()}일 중)을 사업용으로 보아 {NBL.CRITERIA}의 기간기준을 다시 판정했습니다 —{" "}
+            13호로 인정되지 않아 비사업용으로 남은 부분(660㎡ 초과분 · 세대 주택 소유 기간)은 {NBL.UNAVOIDABLE_PERIOD}의 유예기간 {graceJudged.gracePeriodDays.toLocaleString("ko-KR")}일(소유기간 {graceJudged.totalOwnershipDays.toLocaleString("ko-KR")}일 중)을 사업용으로 보아 {NBL.CRITERIA}의 기간기준을 다시 판정했습니다 —{" "}
             {graceJudged.meets ? "충족합니다." : "충족하지 않습니다."} 위 «기간 분석»의 사업용 일수·비율은 이 재판정 기준이라 13호로 센 기간과 다릅니다.
           </p>
         )}

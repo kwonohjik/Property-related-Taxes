@@ -106,9 +106,9 @@ export function assertBurdenedGiftEligible(args: {
     throw new TaxCalculationError(
       TaxErrorCode.INVALID_INPUT,
       "[EXCESS_BURDENED_GIFT] 채무액(B=" +
-        assumedDebt.toLocaleString() +
+        assumedDebt.toLocaleString("ko-KR") +
         "원)이 증여가액(C=" +
-        giftValuation.toLocaleString() +
+        giftValuation.toLocaleString("ko-KR") +
         "원)을 초과합니다. " +
         "채무액÷증여가액이 1을 넘으면 증여가액을 초과하는 부분까지 양도로 보게 되어 계산할 수 없습니다 (소득세법 §88 1호 후단, 소령 §159①). " +
         "다음 중 하나로 재입력하세요: ① 양도 형태 = '일반 양도' + 취득원인 = '매매' (사실상 매매 의제). " +

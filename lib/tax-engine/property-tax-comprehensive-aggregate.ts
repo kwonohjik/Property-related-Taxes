@@ -644,8 +644,8 @@ export function calculateComprehensiveAggregate(
   if (appliedCapRate !== undefined) {
     legalBasis.push(PROPERTY_CAL.BURDEN_CAP);
     warnings.push(
-      `세부담상한(150%) 적용: 산출세액 ${grossTax.toLocaleString()} → ` +
-      `${taxAfterCap.toLocaleString()}`,
+      `세부담상한(150%) 적용: 산출세액 ${grossTax.toLocaleString("ko-KR")} → ` +
+      `${taxAfterCap.toLocaleString("ko-KR")}`,
     );
   }
 

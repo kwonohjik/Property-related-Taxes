@@ -215,19 +215,19 @@ export function UnlistedStockPreview({
           <span>
             3년 가중평균 순손익 (회사 전체, §56①)
           </span>
-          <span>{Math.floor(companyWeightedNetIncome).toLocaleString()}</span>
+          <span>{Math.floor(companyWeightedNetIncome).toLocaleString("ko-KR")}</span>
         </div>
       )}
       <div className="flex justify-between text-gray-600 dark:text-gray-400">
         <span>1주당 순손익가치</span>
-        <span>{preview.perShareIncomeValue.toLocaleString()}</span>
+        <span>{preview.perShareIncomeValue.toLocaleString("ko-KR")}</span>
       </div>
 
       {/* 영업권(§59②) 가산 — 이미지25 ㉮㉯㉰㉱ */}
       <div className="border-t border-gray-200 dark:border-gray-700 pt-1.5 mt-1.5 space-y-1">
         <div className="flex justify-between text-gray-600 dark:text-gray-400">
           <span>㉮ 영업권 포함 전 순자산가액 <span className="text-micro text-gray-600 dark:text-gray-400">(회사 전체)</span></span>
-          <span>{goodwill.selfCapital.toLocaleString()}</span>
+          <span>{goodwill.selfCapital.toLocaleString("ko-KR")}</span>
         </div>
         {hasGoodwill ? (
           <>
@@ -241,21 +241,21 @@ export function UnlistedStockPreview({
                 <span className={expandToggleClass("slate")} aria-hidden>{expandToggleLabel(goodwillOpen)}</span>
               </button>
               <span className="hidden print:inline">㉯ 영업권 평가액 (§59②)</span>
-              <span>{goodwill.goodwillFinal.toLocaleString()}</span>
+              <span>{goodwill.goodwillFinal.toLocaleString("ko-KR")}</span>
             </div>
             {/* 산출근거 6줄 — 인쇄 시 자동 펼침 (print-only-css-toggle) */}
             <div className={`${goodwillOpen ? "block" : "hidden print:block"} rounded bg-indigo-50/60 dark:bg-indigo-900/20 px-2 py-1.5 space-y-0.5 text-caption text-gray-600 dark:text-gray-400`}>
-              <div className="flex justify-between"><span>가. 최근 3년 가중평균 순손익액</span><span>{goodwill.weightedAvg3y.toLocaleString()}</span></div>
-              <div className="flex justify-between"><span>나. 가 × 50%</span><span>{goodwill.weightedAvgHalf.toLocaleString()}</span></div>
-              <div className="flex justify-between"><span>다. 자기자본 (영업권 포함 전 순자산)</span><span>{goodwill.selfCapital.toLocaleString()}</span></div>
-              <div className="flex justify-between"><span>마. 다 × 이자율(10%)</span><span>{goodwill.selfCapitalRate.toLocaleString()}</span></div>
-              <div className="flex justify-between"><span>초과이익 (나 − 마, 음수 시 0)</span><span>{goodwill.annualExcessProfit.toLocaleString()}</span></div>
-              <div className="flex justify-between font-medium text-gray-600 dark:text-gray-300"><span>자. 영업권 = 초과이익 × 5년 연금현가</span><span>{goodwill.goodwillFinal.toLocaleString()}</span></div>
+              <div className="flex justify-between"><span>가. 최근 3년 가중평균 순손익액</span><span>{goodwill.weightedAvg3y.toLocaleString("ko-KR")}</span></div>
+              <div className="flex justify-between"><span>나. 가 × 50%</span><span>{goodwill.weightedAvgHalf.toLocaleString("ko-KR")}</span></div>
+              <div className="flex justify-between"><span>다. 자기자본 (영업권 포함 전 순자산)</span><span>{goodwill.selfCapital.toLocaleString("ko-KR")}</span></div>
+              <div className="flex justify-between"><span>마. 다 × 이자율(10%)</span><span>{goodwill.selfCapitalRate.toLocaleString("ko-KR")}</span></div>
+              <div className="flex justify-between"><span>초과이익 (나 − 마, 음수 시 0)</span><span>{goodwill.annualExcessProfit.toLocaleString("ko-KR")}</span></div>
+              <div className="flex justify-between font-medium text-gray-600 dark:text-gray-300"><span>자. 영업권 = 초과이익 × 5년 연금현가</span><span>{goodwill.goodwillFinal.toLocaleString("ko-KR")}</span></div>
               <p className="text-micro text-gray-600 dark:text-gray-400 pt-0.5">5년 연금현가계수 3.7908 적용 (상증령 §59② · 상증규 §19① 10%)</p>
             </div>
             <div className="flex justify-between text-gray-600 dark:text-gray-400">
               <span>㉰ 영업권 포함 순자산가액 <span className="text-micro text-gray-600 dark:text-gray-400">(회사 전체)</span></span>
-              <span>{preview.netAssetWithGoodwill.toLocaleString()}</span>
+              <span>{preview.netAssetWithGoodwill.toLocaleString("ko-KR")}</span>
             </div>
           </>
         ) : (
@@ -271,31 +271,31 @@ export function UnlistedStockPreview({
 
       <div className="flex justify-between text-gray-600 dark:text-gray-400">
         <span>{hasGoodwill ? "㉱ 1주당 순자산가치 (영업권 포함)" : "1주당 순자산가치"}</span>
-        <span>{preview.perShareAssetValue.toLocaleString()}</span>
+        <span>{preview.perShareAssetValue.toLocaleString("ko-KR")}</span>
       </div>
       <div className="flex justify-between text-gray-600 dark:text-gray-400">
         <span>
           가중평균 <Frac top={`순손익×${iw} + 순자산×${aw}`} bottom="5" />
         </span>
-        <span>{preview.perShareWeightedValue.toLocaleString()}</span>
+        <span>{preview.perShareWeightedValue.toLocaleString("ko-KR")}</span>
       </div>
       {!assetValueOnlyReason && (
         <div className="flex justify-between text-gray-600 dark:text-gray-400">
           <span>{hasMinFloor ? `최소값 (순자산가치 × ${minPct})` : "최소값 (평가기준일 2017.4.1. 전 — 하한 없음)"}</span>
-          <span>{hasMinFloor ? preview.perShareMinValue.toLocaleString() : "—"}</span>
+          <span>{hasMinFloor ? preview.perShareMinValue.toLocaleString("ko-KR") : "—"}</span>
         </div>
       )}
       <div className="flex justify-between font-semibold text-gray-700 dark:text-gray-200 border-t border-gray-200 dark:border-gray-700 pt-1">
         <span>1주당 최종 평가액</span>
         <span className={isMinValueApplied ? "text-amber-700 dark:text-amber-400" : ""}>
-          {preview.perShareFinalValue.toLocaleString()}
+          {preview.perShareFinalValue.toLocaleString("ko-KR")}
           {isMinValueApplied && " (최소값 적용)"}
         </span>
       </div>
       {premium && premium.premiumRate > 0 && (
         <div data-testid="simple-preview-premium" className="flex justify-between font-semibold text-gray-700 dark:text-gray-200">
           <span>최대주주 할증 후 1주당 (§63③ — 1주당 최종 평가액 × {premiumMultiplierPercentLabel(premium.premiumPercent)})</span>
-          <span>{premium.premiumPerShare.toLocaleString()}</span>
+          <span>{premium.premiumPerShare.toLocaleString("ko-KR")}</span>
         </div>
       )}
       {premium?.exclusionReason && (
@@ -592,7 +592,7 @@ export function UnlistedStockSimpleFields({
             <p className="text-indigo-700 dark:text-indigo-400">
               = <Frac top="직전1년×3 + 직전2년×2 + 직전3년×1" bottom="6" />
               {" = "}
-              <span className="font-medium">{weightedNetIncomePreview.toLocaleString()}</span>
+              <span className="font-medium">{weightedNetIncomePreview.toLocaleString("ko-KR")}</span>
               {weightedNetIncomePreview <= 0 && (
                 <span className="ml-1 text-amber-700 dark:text-amber-400">
                   → 0 적용 (음수 시 0, §56① 단서)
@@ -657,14 +657,14 @@ export function UnlistedStockSimpleFields({
       {preview && data && data.totalShares > 0 && data.ownedShares > 0 &&
        data.netAssetValue > 0 && preview.perShareAssetValue === 0 && (
         <div className="rounded-md border border-amber-300 bg-amber-50/70 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-          ⚠️ 입력한 회사 전체 순자산가치({data.netAssetValue.toLocaleString()}원)가 발행주식 수({data.totalShares.toLocaleString()}주)에 비해 매우 작아 1주당 가액이 0으로 절사됩니다.
+          ⚠️ 입력한 회사 전체 순자산가치({data.netAssetValue.toLocaleString("ko-KR")}원)가 발행주식 수({data.totalShares.toLocaleString("ko-KR")}주)에 비해 매우 작아 1주당 가액이 0으로 절사됩니다.
           입력 단위가 &quot;회사 전체&quot;인지 다시 확인하세요. (1주당 금액을 입력하시려면 회사 전체 금액을 발행주식 수로 나눈 뒤 입력)
         </div>
       )}
       {preview && data && data.totalShares > 0 && data.ownedShares > 0 &&
        resolvedNetIncome > 0 && preview.perShareIncomeValue === 0 && (
         <div className="rounded-md border border-amber-300 bg-amber-50/70 dark:bg-amber-900/20 px-3 py-2 text-xs text-amber-800 dark:text-amber-200">
-          ⚠️ 입력한 회사 전체 가중평균 순손익({resolvedNetIncome.toLocaleString()}원)이 발행주식 수에 비해 매우 작아 1주당 순손익가치가 0으로 절사됩니다. 단위 재확인 필요.
+          ⚠️ 입력한 회사 전체 가중평균 순손익({resolvedNetIncome.toLocaleString("ko-KR")}원)이 발행주식 수에 비해 매우 작아 1주당 순손익가치가 0으로 절사됩니다. 단위 재확인 필요.
         </div>
       )}
 
@@ -719,7 +719,7 @@ function NetIncomeYearRow({
       hint={hint ?? "회사 전체 금액 (1주당 ✗)."}
       warning={
         value !== undefined && value < 0
-          ? `결손 입력: ${value.toLocaleString()} (가중평균 산식에 음수로 반영)`
+          ? `결손 입력: ${value.toLocaleString("ko-KR")} (가중평균 산식에 음수로 반영)`
           : undefined
       }
     >

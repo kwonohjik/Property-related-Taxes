@@ -59,7 +59,7 @@ export function emitPenaltySteps(
     if (penaltyTax > 0) {
       steps.push({
         label: "환산가액적용가산세 (§114조의2)",
-        formula: `${penaltyBase.toLocaleString()} × 5% (${penaltyNote ?? ""})`,
+        formula: `${penaltyBase.toLocaleString("ko-KR")} × 5% (${penaltyNote ?? ""})`,
         amount: penaltyTax,
         legalBasis: TRANSFER.BUILDING_PENALTY,
         sub: true,
@@ -89,7 +89,7 @@ export function emitPenaltySteps(
     }
     steps.push({
       label: "총결정세액",
-      formula: `결정세액 ${determinedTax.toLocaleString()} + 가산세 합계 ${totalAllPenalty.toLocaleString()}`,
+      formula: `결정세액 ${determinedTax.toLocaleString("ko-KR")} + 가산세 합계 ${totalAllPenalty.toLocaleString("ko-KR")}`,
       amount: determinedTax + totalAllPenalty,
       legalBasis: TRANSFER.FINAL_TAX,
     });

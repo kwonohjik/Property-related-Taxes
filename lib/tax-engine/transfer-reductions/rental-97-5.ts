@@ -304,7 +304,7 @@ export function evaluateRental975(input: Rental97EvaluationInput): Rental97Resul
         // G5-2 — 6개월 이내 공실 일수를 뺐다(교재 384쪽 본문 · 사용자 정책 — 법령 근거로 쓰지 않는다)
         const graceNote =
           continuity.graceVacancyDays > 0
-            ? ` 6개월 이내 공실 ${continuity.graceVacancyDays.toLocaleString()}일은 계속 임대가 끊긴 것으로 보지 않지만 ` +
+            ? ` 6개월 이내 공실 ${continuity.graceVacancyDays.toLocaleString("ko-KR")}일은 계속 임대가 끊긴 것으로 보지 않지만 ` +
               `10년을 셀 때는 빼고 셉니다 — 그만큼 더 임대해야 합니다.`
             : "";
         const mergeNote = rentalPeriod975

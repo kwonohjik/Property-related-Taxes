@@ -90,7 +90,7 @@ export function TriStateRadio<T extends TriValue>({
   );
 }
 
-const won = (n: number) => n.toLocaleString();
+const won = (n: number) => n.toLocaleString("ko-KR");
 
 function Row({ label, value, strong }: { label: string; value: string; strong?: boolean }) {
   return (

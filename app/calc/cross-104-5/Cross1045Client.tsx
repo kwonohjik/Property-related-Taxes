@@ -42,7 +42,7 @@ import { pickBestAllocation, type AllocationOutcome } from "@/lib/calc/cross-104
 import { buildCrossLossRows } from "@/lib/calc/cross-102-2-loss-offset";
 import { isSec104_5ReductionParenthesisInForceForTaxYear } from "@/lib/tax-engine/data/sec104-5-reduction-parenthesis-era";
 
-const won = (n: number) => n.toLocaleString();
+const won = (n: number) => n.toLocaleString("ko-KR");
 
 /** 재계산으로 얻은 결과 — 이력 대신 이것을 쓴다 */
 interface Recalced {

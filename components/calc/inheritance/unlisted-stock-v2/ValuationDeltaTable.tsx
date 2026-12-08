@@ -318,7 +318,7 @@ export function ValuationDeltaTable({
                         delta < 0 ? "text-rose-700 dark:text-rose-300" : "text-sky-900 dark:text-sky-200"
                       }`}
                     >
-                      {delta < 0 ? `△${Math.abs(delta).toLocaleString()}` : delta.toLocaleString()}
+                      {delta < 0 ? `△${Math.abs(delta).toLocaleString("ko-KR")}` : delta.toLocaleString("ko-KR")}
                     </div>
                     <button
                       type="button"
@@ -364,7 +364,7 @@ export function ValuationDeltaTable({
             <div className="border-t border-sky-300 pt-1 mt-1 flex justify-between text-caption font-bold text-sky-900 dark:text-sky-200">
               <span>① 자산 합계</span>
               <span className="font-mono tabular-nums" data-testid="valuation-delta-asset-total">
-                {assetTotal < 0 ? `△${Math.abs(assetTotal).toLocaleString()}` : assetTotal.toLocaleString()}
+                {assetTotal < 0 ? `△${Math.abs(assetTotal).toLocaleString("ko-KR")}` : assetTotal.toLocaleString("ko-KR")}
               </span>
             </div>
           </div>
@@ -434,7 +434,7 @@ export function ValuationDeltaTable({
                         data-testid={`payable-derived-${row.rowId}`}
                         aria-label="평가액 (자동 계산)"
                       >
-                        {evaluationAmount.toLocaleString()}
+                        {evaluationAmount.toLocaleString("ko-KR")}
                       </div>
                     </div>
                   ) : (
@@ -462,7 +462,7 @@ export function ValuationDeltaTable({
                       delta < 0 ? "text-rose-700 dark:text-rose-300" : "text-rose-900 dark:text-rose-200"
                     }`}
                   >
-                    {delta < 0 ? `△${Math.abs(delta).toLocaleString()}` : delta.toLocaleString()}
+                    {delta < 0 ? `△${Math.abs(delta).toLocaleString("ko-KR")}` : delta.toLocaleString("ko-KR")}
                   </div>
                   <button
                     type="button"
@@ -480,7 +480,7 @@ export function ValuationDeltaTable({
             <div className="border-t border-rose-300 pt-1 mt-1 flex justify-between text-caption font-bold text-rose-900 dark:text-rose-200">
               <span>② 부채 합계</span>
               <span className="font-mono tabular-nums" data-testid="valuation-delta-liability-total">
-                {liabilityTotal < 0 ? `△${Math.abs(liabilityTotal).toLocaleString()}` : liabilityTotal.toLocaleString()}
+                {liabilityTotal < 0 ? `△${Math.abs(liabilityTotal).toLocaleString("ko-KR")}` : liabilityTotal.toLocaleString("ko-KR")}
               </span>
             </div>
           </div>
@@ -501,8 +501,8 @@ export function ValuationDeltaTable({
               }`}
             >
               {evaluationDelta < 0
-                ? `△${Math.abs(evaluationDelta).toLocaleString()}`
-                : evaluationDelta.toLocaleString()}
+                ? `△${Math.abs(evaluationDelta).toLocaleString("ko-KR")}`
+                : evaluationDelta.toLocaleString("ko-KR")}
               원
             </span>
           </div>
@@ -553,7 +553,7 @@ export function ValuationDeltaTable({
         onOpenChange={setDiscardOpen}
         title="행 단위 입력을 폐기할까요?"
         description={`입력한 계정과목 ${evaluationDeltaRows.length}행이 모두 삭제되고 총액 직접 입력 모드로 돌아갑니다. 현재 계산된 평가차액은 총액 칸으로 이월됩니다 — 총액 칸이 ${
-          evaluationDelta < 0 ? `△${Math.abs(evaluationDelta).toLocaleString()}` : evaluationDelta.toLocaleString()
+          evaluationDelta < 0 ? `△${Math.abs(evaluationDelta).toLocaleString("ko-KR")}` : evaluationDelta.toLocaleString("ko-KR")
         }원으로 바뀝니다.${
           // 충돌 행의 차액도 총액으로 옮겨진다 — 총액 모드는 ⑧·⑫가 막지 않으므로 이중 가산을 알린다(조용히 빼지 않는다)
           linkedConflicts.length > 0

@@ -661,7 +661,7 @@ export function calcBuildingStandardPrice(
       // 설명이 없으면 「양도당시 = 취득당시」가 오류로 보인다.
       warnings.push(
         `취득전기(${acquisitionYear - 1}년) 기준시가는 고시 이전이라 ${sub.legalBasis}로 ` +
-          `대체산정했습니다 — 최초고시 기준시가 × 기준율 = ${sub.value.toLocaleString()}`,
+          `대체산정했습니다 — 최초고시 기준시가 × 기준율 = ${sub.value.toLocaleString("ko-KR")}`,
       );
     } else {
       if (input.prevLandPricePerM2 === undefined || !(input.prevLandPricePerM2 > 0)) {

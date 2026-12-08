@@ -76,7 +76,7 @@ export function resolveHousingExcessAcqContract(
   const total = input.acquisitionPrice ?? 0;
   if (land + building !== total) {
     return fail(
-      `계약서 토지 금액과 건물 금액의 합(${(land + building).toLocaleString()})이 취득가액(${total.toLocaleString()})과 같아야 합니다.`,
+      `계약서 토지 금액과 건물 금액의 합(${(land + building).toLocaleString("ko-KR")})이 취득가액(${total.toLocaleString("ko-KR")})과 같아야 합니다.`,
     );
   }
 

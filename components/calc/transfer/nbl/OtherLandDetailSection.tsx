@@ -363,7 +363,7 @@ export function OtherLandDetailSection({
                       />{" "}
                       환산
                     </p>
-                    <p className="font-semibold">연간환산 수입금액 = {revenuePreview.annualized.toLocaleString()}원</p>
+                    <p className="font-semibold">연간환산 수입금액 = {revenuePreview.annualized.toLocaleString("ko-KR")}원</p>
                   </div>
                 ) : (
                   <p className="text-caption text-amber-700 dark:text-amber-300/80">영위 {revenuePreview.days}일 = {revenuePreview.taxYear}년 총일수 → 환산 없음(raw 그대로)</p>

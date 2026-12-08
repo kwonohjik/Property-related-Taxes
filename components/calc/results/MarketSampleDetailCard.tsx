@@ -14,7 +14,7 @@ interface Props {
 }
 
 function fmt(n?: number) {
-  return n !== undefined ? n.toLocaleString() : "—";
+  return n !== undefined ? n.toLocaleString("ko-KR") : "—";
 }
 
 export function MarketSampleDetailCard({ detail, shareCount }: Props) {

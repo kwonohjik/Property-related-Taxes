@@ -58,7 +58,7 @@ function evaluateSingleExemption(
     if (claimedM2 > limitM2) {
       exemptAmount = safeMultiplyThenDivide(item.claimedAmount, limitM2, claimedM2);
       taxableOverflow = item.claimedAmount - exemptAmount;
-      warnings.push(`금양임야 면적 ${claimedM2}㎡ 중 ${limitM2}㎡(9,900㎡ 한도)만 비과세, 초과분 ${taxableOverflow.toLocaleString()} 과세 (상증령 §8③1호)`);
+      warnings.push(`금양임야 면적 ${claimedM2}㎡ 중 ${limitM2}㎡(9,900㎡ 한도)만 비과세, 초과분 ${taxableOverflow.toLocaleString("ko-KR")} 과세 (상증령 §8③1호)`);
     } else {
       exemptAmount = item.claimedAmount;
     }
@@ -74,7 +74,7 @@ function evaluateSingleExemption(
     if (claimedM2 > limitM2) {
       exemptAmount = safeMultiplyThenDivide(item.claimedAmount, limitM2, claimedM2);
       taxableOverflow = item.claimedAmount - exemptAmount;
-      warnings.push(`묘토 면적 ${claimedM2}㎡ 중 ${limitM2}㎡(1,980㎡ 한도)만 비과세, 초과분 ${taxableOverflow.toLocaleString()} 과세 (상증령 §8③2호)`);
+      warnings.push(`묘토 면적 ${claimedM2}㎡ 중 ${limitM2}㎡(1,980㎡ 한도)만 비과세, 초과분 ${taxableOverflow.toLocaleString("ko-KR")} 과세 (상증령 §8③2호)`);
     } else {
       exemptAmount = item.claimedAmount;
     }
@@ -91,7 +91,7 @@ function evaluateSingleExemption(
     breakdown.push({ label: `족보·제구 비과세 (1천만원 한도)`, amount: exemptAmount, lawRef: EXEMPTION.GRAVE_RITUAL });
     if (taxableOverflow > 0) {
       breakdown.push({ label: "족보·제구 1천만원 초과 과세", amount: taxableOverflow });
-      warnings.push(`족보·제구 1천만원 한도 초과분 ${taxableOverflow.toLocaleString()} 과세 (상증령 §8③3호 단서)`);
+      warnings.push(`족보·제구 1천만원 한도 초과분 ${taxableOverflow.toLocaleString("ko-KR")} 과세 (상증령 §8③3호 단서)`);
     }
     return { ...base, exemptAmount, taxableOverflow, breakdown, warnings };
   }
@@ -115,10 +115,10 @@ function evaluateSingleExemption(
         label: `특수관계법인 주식 한도 = 발행 ${ex.limitShares + (item.relatedStockPriorHeld ?? 0)}주 기준 ${Math.round(ex.ratio * 100)}% (한도 ${ex.limitShares}주, 초과 ${ex.excessShares}주)`,
         amount: taxableOverflow,
         lawRef: EXEMPTION.INH_RELATED_STOCK,
-        note: `초과 ${ex.excessShares}주 × ${(item.relatedStockValuePerShare ?? 0).toLocaleString()}원 = ${taxableOverflow.toLocaleString()}원 상속세 과세 (§16②)`,
+        note: `초과 ${ex.excessShares}주 × ${(item.relatedStockValuePerShare ?? 0).toLocaleString("ko-KR")}원 = ${taxableOverflow.toLocaleString("ko-KR")}원 상속세 과세 (§16②)`,
       });
       if (taxableOverflow > 0) {
-        warnings.push(`공익법인 특수관계법인 주식 한도(${Math.round(ex.ratio * 100)}%) 초과 — 초과분 ${taxableOverflow.toLocaleString()} 상속세 과세 (${EXEMPTION.INH_RELATED_STOCK})`);
+        warnings.push(`공익법인 특수관계법인 주식 한도(${Math.round(ex.ratio * 100)}%) 초과 — 초과분 ${taxableOverflow.toLocaleString("ko-KR")} 상속세 과세 (${EXEMPTION.INH_RELATED_STOCK})`);
       }
     } else if (item.relatedStockExceeded && item.excessStockAmount != null && item.excessStockAmount > 0) {
       // ② 수동 fallback: 초과분 직접 입력 (자동계산 입력 부재 시)
@@ -129,9 +129,9 @@ function evaluateSingleExemption(
         label: `특수관계법인 주식 한도 초과분 — 상속세 과세 (수동 입력, ${EXEMPTION.INH_RELATED_STOCK})`,
         amount: taxableOverflow,
         lawRef: EXEMPTION.INH_RELATED_STOCK,
-        note: `초과분 ${taxableOverflow.toLocaleString()}원은 상속재산 합산 과세`,
+        note: `초과분 ${taxableOverflow.toLocaleString("ko-KR")}원은 상속재산 합산 과세`,
       });
-      warnings.push(`공익법인 특수관계법인 주식 한도 초과 보유 — 초과분 ${taxableOverflow.toLocaleString()} 상속세 과세 (${EXEMPTION.INH_RELATED_STOCK})`);
+      warnings.push(`공익법인 특수관계법인 주식 한도 초과 보유 — 초과분 ${taxableOverflow.toLocaleString("ko-KR")} 상속세 과세 (${EXEMPTION.INH_RELATED_STOCK})`);
     } else if (item.relatedStockExceeded) {
       // ③ 초과 표시만 있고 금액·주식수 미입력 → 경고(자동 산입 금지, 미입력=검증오류 성격)
       warnings.push(`공익법인 특수관계법인 주식 한도 초과 보유 확인됨 — 유형·주식수 또는 초과분 금액 입력 필요 (${EXEMPTION.INH_RELATED_STOCK})`);
@@ -154,14 +154,14 @@ function evaluateSingleExemption(
     taxableOverflow = item.claimedAmount - exemptAmount;
 
     breakdown.push({
-      label: `장애인 신탁 한도 (5억 − 기사용 ${priorUsed.toLocaleString()} = 잔여 ${remaining.toLocaleString()})`,
+      label: `장애인 신탁 한도 (5억 − 기사용 ${priorUsed.toLocaleString("ko-KR")} = 잔여 ${remaining.toLocaleString("ko-KR")})`,
       amount: exemptAmount,
       // 한도 근거는 본조가 아니라 §52의2③("…합산한 금액은 5억원을 한도로 한다")이다.
       lawRef: EXEMPTION.DISABLED_TRUST_LIMIT_REF,
     });
     if (taxableOverflow > 0) {
       breakdown.push({ label: "5억 초과 — 일반 증여세 과세", amount: taxableOverflow });
-      warnings.push(`장애인 신탁 한도(5억) 초과 ${taxableOverflow.toLocaleString()}원은 일반 증여세 과세`);
+      warnings.push(`장애인 신탁 한도(5억) 초과 ${taxableOverflow.toLocaleString("ko-KR")}원은 일반 증여세 과세`);
     }
     warnings.push(`신탁 해지 시 잔존 원금 즉시 증여세 과세 (${EXEMPTION.DISABLED_TRUST_REVOKE})`);
     return { ...base, exemptAmount, taxableOverflow, breakdown, warnings };
@@ -235,7 +235,7 @@ function applyGraveGroupCap(itemResults: ExemptionItemResult[]): void {
     itemResults[forestIdx].taxableOverflow += prev - cappedForest;
     itemResults[forestIdx].exemptAmount = cappedForest;
     itemResults[forestIdx].warnings.push(
-      `금양임야·묘토 합산 2억원 한도 초과 — 금양임야 비과세 ${cappedForest.toLocaleString()}원으로 조정 (상증령 §8③ 단서)`,
+      `금양임야·묘토 합산 2억원 한도 초과 — 금양임야 비과세 ${cappedForest.toLocaleString("ko-KR")}원으로 조정 (상증령 §8③ 단서)`,
     );
   }
   if (graveIdx >= 0) {
@@ -243,7 +243,7 @@ function applyGraveGroupCap(itemResults: ExemptionItemResult[]): void {
     itemResults[graveIdx].taxableOverflow += prev - cappedGrave;
     itemResults[graveIdx].exemptAmount = cappedGrave;
     itemResults[graveIdx].warnings.push(
-      `금양임야·묘토 합산 2억원 한도 초과 — 묘토 비과세 ${cappedGrave.toLocaleString()}원으로 조정 (상증령 §8③ 단서)`,
+      `금양임야·묘토 합산 2억원 한도 초과 — 묘토 비과세 ${cappedGrave.toLocaleString("ko-KR")}원으로 조정 (상증령 §8③ 단서)`,
     );
   }
 }

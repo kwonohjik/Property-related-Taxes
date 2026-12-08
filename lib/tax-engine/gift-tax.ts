@@ -194,7 +194,7 @@ export function calcGiftTax(
   // STEP G-3: _donorPaidTaxAddition — aggregatedGiftValue에만 가산 (netCurrentGiftValue 불변 → §53 공제 동결)
   const donorPaidTaxAddition = input._donorPaidTaxAddition ?? 0;
   const aggregatedGiftValue = netCurrentGiftValue + priorAggregation.totalAmount + donorPaidTaxAddition;
-  const aggregatedNote = `금번 ${netCurrentGiftValue.toLocaleString()} + 기증여 ${priorAggregation.totalAmount.toLocaleString()}${donorPaidTaxAddition > 0 ? ` + 대납가산 ${donorPaidTaxAddition.toLocaleString()}` : ""}`;
+  const aggregatedNote = `금번 ${netCurrentGiftValue.toLocaleString("ko-KR")} + 기증여 ${priorAggregation.totalAmount.toLocaleString("ko-KR")}${donorPaidTaxAddition > 0 ? ` + 대납가산 ${donorPaidTaxAddition.toLocaleString("ko-KR")}` : ""}`;
   allBreakdown.push({ label: "10년 합산 증여가액 ③", amount: aggregatedGiftValue, lawRef: GIFT_LAW.TAXABLE_VALUE, note: aggregatedNote });
 
   const undeductedPrior = priorUndeductedAmount(
@@ -326,7 +326,7 @@ export function calcGiftTax(
       label: "§45의5② 특정법인 증여세 한도 — 초과액 제외",
       amount: -(rawComputedTaxWithSurcharge - capDecision.limitAmount),
       lawRef: "상증법 §45의5②",
-      note: `직접증여 가정 증여세 − 법인세 상당액 = ${capDecision.limitAmount.toLocaleString()}`,
+      note: `직접증여 가정 증여세 − 법인세 상당액 = ${capDecision.limitAmount.toLocaleString("ko-KR")}`,
     });
   }
   if (capDecision.status === "skipped") {

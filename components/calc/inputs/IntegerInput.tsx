@@ -57,10 +57,10 @@ export function IntegerInput({
 }: IntegerInputProps) {
   const display = allowEmpty
     ? value != null
-      ? value.toLocaleString()
+      ? value.toLocaleString("ko-KR")
       : ""
     : value
-      ? value.toLocaleString()
+      ? value.toLocaleString("ko-KR")
       : "";
   return (
     <input

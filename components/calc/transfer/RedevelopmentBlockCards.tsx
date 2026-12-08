@@ -206,10 +206,10 @@ export function SalePriceTotalPreviewCard({ asset }: { asset: AssetForm }) {
         />
       </div>
       <p className="text-sky-700 font-mono tabular-nums dark:text-sky-300">
-        {term} = {isRight ? "기존건물·부수토지 평가액" : "권리가액"} {preview.rights.toLocaleString()} −{" "}
-        {isRight ? "지급받은 청산금" : "청산금 수령액"} {preview.settle.toLocaleString()}
+        {term} = {isRight ? "기존건물·부수토지 평가액" : "권리가액"} {preview.rights.toLocaleString("ko-KR")} −{" "}
+        {isRight ? "지급받은 청산금" : "청산금 수령액"} {preview.settle.toLocaleString("ko-KR")}
       </p>
-      <p className="text-sky-700 font-mono tabular-nums dark:text-sky-300">= {preview.salePriceTotal.toLocaleString()}</p>
+      <p className="text-sky-700 font-mono tabular-nums dark:text-sky-300">= {preview.salePriceTotal.toLocaleString("ko-KR")}</p>
       <p className="text-caption text-sky-700 dark:text-sky-400">
         {isRight
           ? "※ 이 값은 양도가액에서 빼는 금액입니다 — 권리가액·청산금 입력으로 자동 도출되므로 별도로 입력하지 않습니다."

@@ -21,7 +21,7 @@ interface PhdRowProps {
 }
 
 function PhdRow({ label, value, formula, highlight }: PhdRowProps) {
-  const fmt = (n: number) => n.toLocaleString();
+  const fmt = (n: number) => n.toLocaleString("ko-KR");
   return (
     <div className="border-b border-blue-200/50 dark:border-blue-900/40 last:border-0 py-2">
       <div className="flex items-baseline justify-between gap-4">
@@ -57,7 +57,7 @@ export function PreHousingDisclosureDetailSection({ result, phdApartment, onPrin
   if (!phd) return null;
   const i = phd.inputs;
   if (!i) return null;
-  const fmt = (n: number) => n.toLocaleString();
+  const fmt = (n: number) => n.toLocaleString("ko-KR");
   // §164⑦ 산식 결과의 이름 — 주택 종류별(단독·다가구 «환산 개별주택가격» / 공동주택 «환산 공동주택가격»)
   const convertedName = phdConvertedPriceName(phdApartment);
   /**

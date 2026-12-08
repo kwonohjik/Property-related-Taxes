@@ -43,7 +43,7 @@ export interface WizardSidebarProps {
 
 function renderValue(value: number | string | null, unit?: string): string {
   if (value === null) return "—";
-  if (typeof value === "number") return value.toLocaleString() + (unit ?? "");
+  if (typeof value === "number") return value.toLocaleString("ko-KR") + (unit ?? "");
   return value;
 }
 

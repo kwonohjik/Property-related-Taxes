@@ -81,13 +81,13 @@ export function CaseFortyNineFormulaCard({
         {isNetAssetOnly ? (
           <p className="text-fuchsia-700 dark:text-fuchsia-300">
             순자산가치 단독 평가 ({netAssetOnlyCitationLabel(netAssetOnlyReason)}) = 1주당 순자산가치 ={" "}
-            <strong>{naPerShare.toLocaleString()}</strong>
+            <strong>{naPerShare.toLocaleString("ko-KR")}</strong>
           </p>
         ) : isMaxModel ? (
           <>
             <p className="text-fuchsia-700 dark:text-fuchsia-300">
-              양도기준시가 = 순손익가치 {niPerShare.toLocaleString()}·순자산가치 {naPerShare.toLocaleString()} 중 큰 금액 ={" "}
-              <strong>{transferStdPriceAfterFloor.toLocaleString()}</strong>
+              양도기준시가 = 순손익가치 {niPerShare.toLocaleString("ko-KR")}·순자산가치 {naPerShare.toLocaleString("ko-KR")} 중 큰 금액 ={" "}
+              <strong>{transferStdPriceAfterFloor.toLocaleString("ko-KR")}</strong>
             </p>
             <p className="text-caption text-fuchsia-700 dark:text-fuchsia-300">({UNLISTED_MESSAGES.MAX_MODEL_CAPTION})</p>
           </>
@@ -103,21 +103,21 @@ export function CaseFortyNineFormulaCard({
             <p className="text-fuchsia-700 dark:text-fuchsia-300">
               ={" "}
               <Frac
-                top={`${niPerShare.toLocaleString()} × ${niWeight} + ${naPerShare.toLocaleString()} × ${naWeight}`}
+                top={`${niPerShare.toLocaleString("ko-KR")} × ${niWeight} + ${naPerShare.toLocaleString("ko-KR")} × ${naWeight}`}
                 bottom="5"
               />{" "}
-              = <strong>{weighted.toLocaleString()}</strong>
+              = <strong>{weighted.toLocaleString("ko-KR")}</strong>
             </p>
             {floor80Applied && (
               <p className="text-rose-700 dark:text-rose-300">
                 ※ 80% 하한 발동 (§165④1 단서): 1주당 순자산가치 × 80% ={" "}
-                {naPerShare.toLocaleString()} × 80% = <strong>{floor80Value.toLocaleString()}</strong>
-                {" "}→ 양도기준시가 = <strong>{transferStdPriceAfterFloor.toLocaleString()}</strong>
+                {naPerShare.toLocaleString("ko-KR")} × 80% = <strong>{floor80Value.toLocaleString("ko-KR")}</strong>
+                {" "}→ 양도기준시가 = <strong>{transferStdPriceAfterFloor.toLocaleString("ko-KR")}</strong>
               </p>
             )}
             {!floor80Applied && (
               <p className="text-emerald-700 dark:text-emerald-300">
-                양도기준시가 = <strong>{transferStdPriceAfterFloor.toLocaleString()}</strong>{" "}
+                양도기준시가 = <strong>{transferStdPriceAfterFloor.toLocaleString("ko-KR")}</strong>{" "}
                 (80% 하한 미발동)
               </p>
             )}
@@ -131,9 +131,9 @@ export function CaseFortyNineFormulaCard({
           ② 취득기준시가 (<LawArticleModal legalBasis="소득세법 §99 ① 4호" label="§99①4 후단" /> — 장부분실 액면가)
         </p>
         <p className="text-fuchsia-700 dark:text-fuchsia-300">
-          = 1주당 액면가 × 주식수 = {acqFaceValuePerShare.toLocaleString()} ×{" "}
-          {shareCount.toLocaleString()}주 ={" "}
-          <strong>{acquisitionStdPriceTotal.toLocaleString()}</strong>
+          = 1주당 액면가 × 주식수 = {acqFaceValuePerShare.toLocaleString("ko-KR")} ×{" "}
+          {shareCount.toLocaleString("ko-KR")}주 ={" "}
+          <strong>{acquisitionStdPriceTotal.toLocaleString("ko-KR")}</strong>
         </p>
       </section>
 
@@ -146,13 +146,13 @@ export function CaseFortyNineFormulaCard({
           = 양도가 × <Frac top="1주당 액면가" bottom="양도기준시가" />
         </p>
         <p className="text-fuchsia-700 dark:text-fuchsia-300">
-          = {transferPrice.toLocaleString()} ×{" "}
+          = {transferPrice.toLocaleString("ko-KR")} ×{" "}
           <Frac
-            top={acqFaceValuePerShare.toLocaleString()}
-            bottom={transferStdPriceAfterFloor.toLocaleString()}
+            top={acqFaceValuePerShare.toLocaleString("ko-KR")}
+            bottom={transferStdPriceAfterFloor.toLocaleString("ko-KR")}
           />{" "}
           ={" "}
-          <strong className="text-fuchsia-900 dark:text-fuchsia-200">{acquisitionPrice.toLocaleString()}</strong>
+          <strong className="text-fuchsia-900 dark:text-fuchsia-200">{acquisitionPrice.toLocaleString("ko-KR")}</strong>
         </p>
       </section>
 
@@ -162,13 +162,13 @@ export function CaseFortyNineFormulaCard({
           ④ 개산공제 (<LawArticleModal legalBasis="소득세법 시행령 §163 ⑥ 4호" label="§163⑥4" /> — 1% 자동 적용)
         </p>
         <p className="text-fuchsia-700 dark:text-fuchsia-300">
-          = 취득기준시가 × 1% = {acquisitionStdPriceTotal.toLocaleString()} × 1% ={" "}
-          <strong>{estimatedDeduction.toLocaleString()}</strong>
+          = 취득기준시가 × 1% = {acquisitionStdPriceTotal.toLocaleString("ko-KR")} × 1% ={" "}
+          <strong>{estimatedDeduction.toLocaleString("ko-KR")}</strong>
         </p>
         {swapApplied && (
           <p data-testid="case49-swap-note" className="text-rose-700 dark:text-rose-300">
             ※ §97②2호 단서 — (③ 환산취득가 + ④ 개산공제)보다 실제 필요경비{" "}
-            <strong>{directExpenses.toLocaleString()}</strong>가 커서 그 금액을 필요경비로 합니다. ③·④는 양도차익에서 빼지 않습니다.
+            <strong>{directExpenses.toLocaleString("ko-KR")}</strong>가 커서 그 금액을 필요경비로 합니다. ③·④는 양도차익에서 빼지 않습니다.
           </p>
         )}
       </section>

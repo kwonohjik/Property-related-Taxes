@@ -39,14 +39,14 @@ export function ListedStockBesshiResultView({ item, besshi, valuatedAmount }: Pr
             {item.name} {item.listedStockCode ? `(${item.listedStockCode})` : ""}
           </h3>
           <p className="text-xs text-slate-600">
-            보유 주식수: {(item.listedStockShares ?? 0).toLocaleString()}주 ·
-            평균 종가: {besshi.page1Values.closingAvg.toLocaleString()}원/주
+            보유 주식수: {(item.listedStockShares ?? 0).toLocaleString("ko-KR")}주 ·
+            평균 종가: {besshi.page1Values.closingAvg.toLocaleString("ko-KR")}원/주
           </p>
         </div>
         <div className="text-right">
           <div className="text-xs text-slate-600">평가액</div>
           <div className="text-xl font-bold text-rose-700 tabular-nums dark:text-rose-300">
-            {valuatedAmount.toLocaleString()}원
+            {valuatedAmount.toLocaleString("ko-KR")}원
           </div>
         </div>
       </header>

@@ -335,7 +335,7 @@ function increaseHigh(input: CapitalIncreaseInput): DeemedGiftResult {
         ? safeMultiplyThenDivide(base, numer, denom)
         : base;
     if (weighted !== base && numer != null && denom != null)
-      weightNote = `§29②3호 다목 — 특수관계인이 인수한 실권주수 ${numer.toLocaleString()} ÷ 실권주 총수 ${denom.toLocaleString()}`;
+      weightNote = `§29②3호 다목 — 특수관계인이 인수한 실권주수 ${numer.toLocaleString("ko-KR")} ÷ 실권주 총수 ${denom.toLocaleString("ko-KR")}`;
     applied = weighted > 0;
     value = applied ? weighted : 0;
     exclusionReason = applied ? undefined : "인수가가 증자후가 이하 — 이익 없음";
@@ -347,8 +347,8 @@ function increaseHigh(input: CapitalIncreaseInput): DeemedGiftResult {
     if (weighted !== base)
       weightNote =
         subType === "no_realloc"
-          ? `§29②4호 — 특수관계인이 인수한 신주수 ${numer.toLocaleString()} ÷ 균등증자 가정 증자 주식총수 ${denom.toLocaleString()}`
-          : `§29②5호 — 특수관계인이 인수한 신주수 ${numer.toLocaleString()} ÷ 주주 아닌 자 배정·초과인수 총수 ${denom.toLocaleString()}`;
+          ? `§29②4호 — 특수관계인이 인수한 신주수 ${numer.toLocaleString("ko-KR")} ÷ 균등증자 가정 증자 주식총수 ${denom.toLocaleString("ko-KR")}`
+          : `§29②5호 — 특수관계인이 인수한 신주수 ${numer.toLocaleString("ko-KR")} ÷ 주주 아닌 자 배정·초과인수 총수 ${denom.toLocaleString("ko-KR")}`;
     if (subType === "no_realloc") {
       // §29②4: 가중이익 ≥ 3억 또는 차액 ≥ 증자후가 100분의 30
       // §43② — 3억 arm만 1년 이내 같은 호(2호) 선행 이익을 더해 판정한다. 비율 arm은 건별(#19).

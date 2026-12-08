@@ -276,7 +276,7 @@ function ManualChip({
           className="text-micro text-amber-800 dark:text-amber-200"
           title="협의분할에서 도출해 계산에 자동 반영됩니다(강행규정). 다른 금액이면 칩을 켜고 직접 입력하세요."
         >
-          자동 반영 {autoAppliedAmount.toLocaleString()}원
+          자동 반영 {autoAppliedAmount.toLocaleString("ko-KR")}원
         </span>
       )}
       {/* 값 있는데 비활성 → amber 경고 점 */}

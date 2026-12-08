@@ -118,7 +118,7 @@ export function resolve985Reduction(input: {
     return {
       kind: "ok",
       rate,
-      label: `분양가격 인하율 = (입주자 모집공고안에 공시된 분양가격 ${a.toLocaleString()}원 − 매매계약서상의 매매가격 ${c.toLocaleString()}원) ÷ (공시된 분양가격) × 100 = ${formatPct985(diff, A)}% (${tierLabel985(rate)}) → 감면율 ${Math.round(rate * 100)}%`,
+      label: `분양가격 인하율 = (입주자 모집공고안에 공시된 분양가격 ${a.toLocaleString("ko-KR")}원 − 매매계약서상의 매매가격 ${c.toLocaleString("ko-KR")}원) ÷ (공시된 분양가격) × 100 = ${formatPct985(diff, A)}% (${tierLabel985(rate)}) → 감면율 ${Math.round(rate * 100)}%`,
     };
   }
   if (pct === undefined) return { kind: "missing", reason: "none" };

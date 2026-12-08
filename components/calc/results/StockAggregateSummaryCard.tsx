@@ -18,7 +18,7 @@ import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transf
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 
-const won = (n: number) => `${n.toLocaleString()}원`;
+const won = (n: number) => `${n.toLocaleString("ko-KR")}원`;
 
 /**
  * §102① 호별 통산 그룹 — 표시 순서·라벨 단일 소스.

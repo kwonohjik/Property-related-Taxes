@@ -47,13 +47,13 @@ const TAXABLE_BADGE_CLS = {
  */
 function formulaText(corpProfit: number, d: SpecificCorpDonee): string {
   if (d.gain === 0 && !d.isTaxable) return "산입 제외";
-  const direct = d.totalShares > 0 ? `${d.shares.toLocaleString()}/${d.totalShares.toLocaleString()}` : "0";
+  const direct = d.totalShares > 0 ? `${d.shares.toLocaleString("ko-KR")}/${d.totalShares.toLocaleString("ko-KR")}` : "0";
   const base = formatKRW(corpProfit);
   // 🔴 SC-2-g: 간접분을 `toFixed(4)%`로 적으면 **반올림한 수를 산식의 인수로** 쓰는 것이라
   //    그 식을 그대로 계산해도 옆 칸 금액이 나오지 않는다(실측 890원 차).
   //    엔진이 쓴 **약분 분수**를 그대로 보이면 등식이 성립한다. 백분율은 title로 남긴다.
   return d.ratioFrac
-    ? `${base} × ${d.ratioFrac.numer.toLocaleString()}/${d.ratioFrac.denom.toLocaleString()}`
+    ? `${base} × ${d.ratioFrac.numer.toLocaleString("ko-KR")}/${d.ratioFrac.denom.toLocaleString("ko-KR")}`
     : `${base} × ${direct}`;
 }
 
@@ -151,7 +151,7 @@ export function SpecificCorpMultiResultView({
                       {RELATION_LABEL[d.relation]}
                     </td>
                     <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                      {d.shares.toLocaleString()}
+                      {d.shares.toLocaleString("ko-KR")}
                     </td>
                     <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap text-xs">
                       {d.ownershipRatioPct.toFixed(1)}%

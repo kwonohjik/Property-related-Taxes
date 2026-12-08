@@ -306,7 +306,7 @@ export function evaluateUnsold988(input: Unsold988Input): Unsold988Result {
     formulaSteps.push({
       label: "5년 이내 양도 — 양도소득금액 전액 기준",
       value: base,
-      formula: `취득일부터 5년 이내 양도 — 양도소득금액 ${input.transferIncome.toLocaleString()} 전액이 5년간 발생분`,
+      formula: `취득일부터 5년 이내 양도 — 양도소득금액 ${input.transferIncome.toLocaleString("ko-KR")} 전액이 5년간 발생분`,
     });
   } else {
     const stdAtAcq = input.standardPriceAtAcquisition ?? 0;
@@ -351,8 +351,8 @@ export function evaluateUnsold988(input: Unsold988Input): Unsold988Result {
     label: "공제할 양도소득금액 (50%)",
     value: reducible,
     formula: isNonPositiveDenominator
-      ? `5년간 발생분 × 50% 후 양도소득금액 ${incomeCap.toLocaleString()} 상한 = ${reducible.toLocaleString()} (양도소득금액 전액)`
-      : `5년간 발생분 ${rawFiveYear.toLocaleString()} × 50% = ${applyRate(rawFiveYear, UNSOLD_98_8_DEDUCTION_RATE).toLocaleString()}${applyRate(rawFiveYear, UNSOLD_98_8_DEDUCTION_RATE) > incomeCap ? `이나 양도소득금액 ${incomeCap.toLocaleString()}을 넘는 초과금액은 없는 것으로 하여 ${reducible.toLocaleString()}` : ""}`,
+      ? `5년간 발생분 × 50% 후 양도소득금액 ${incomeCap.toLocaleString("ko-KR")} 상한 = ${reducible.toLocaleString("ko-KR")} (양도소득금액 전액)`
+      : `5년간 발생분 ${rawFiveYear.toLocaleString("ko-KR")} × 50% = ${applyRate(rawFiveYear, UNSOLD_98_8_DEDUCTION_RATE).toLocaleString("ko-KR")}${applyRate(rawFiveYear, UNSOLD_98_8_DEDUCTION_RATE) > incomeCap ? `이나 양도소득금액 ${incomeCap.toLocaleString("ko-KR")}을 넘는 초과금액은 없는 것으로 하여 ${reducible.toLocaleString("ko-KR")}` : ""}`,
   });
 
   return {

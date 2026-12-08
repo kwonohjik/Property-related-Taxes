@@ -213,10 +213,10 @@ function FractionalAutoSalePriceCard({
         자동 계산 (총 양도가액 × 지분율)
       </div>
       <div className="font-mono tabular-nums text-base font-semibold text-amber-900 dark:text-amber-200">
-        {allocated.toLocaleString()} 원
+        {allocated.toLocaleString("ko-KR")} 원
       </div>
       <div className="text-micro text-amber-700 mt-0.5 dark:text-amber-300">
-        {total.toLocaleString()} × {numerator || "?"}/{denominator || "?"} = {ratioPct}% × 총양도가
+        {total.toLocaleString("ko-KR")} × {numerator || "?"}/{denominator || "?"} = {ratioPct}% × 총양도가
       </div>
     </div>
   );

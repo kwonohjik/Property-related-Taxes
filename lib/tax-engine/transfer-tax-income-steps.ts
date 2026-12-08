@@ -27,7 +27,7 @@ export function runIncomeAndBaseSteps(args: {
   const transferIncomeBefore993 = Math.max(0, taxableGain - longTermHoldingDeduction);
   steps.push({
     label: "양도소득금액",
-    formula: `양도차익 ${taxableGain.toLocaleString()} - 장기보유특별공제 ${longTermHoldingDeduction.toLocaleString()}`,
+    formula: `양도차익 ${taxableGain.toLocaleString("ko-KR")} - 장기보유특별공제 ${longTermHoldingDeduction.toLocaleString("ko-KR")}`,
     amount: transferIncomeBefore993,
     legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
   });
@@ -77,7 +77,7 @@ export function runIncomeAndBaseSteps(args: {
   if (!effectiveInput.skipBasicDeduction) {
     steps.push({
       label: "기본공제",
-      formula: `연 한도 ${parsedRates.basicDeductionRules.annualLimit.toLocaleString()} - 기사용 ${effectiveInput.annualBasicDeductionUsed.toLocaleString()}`,
+      formula: `연 한도 ${parsedRates.basicDeductionRules.annualLimit.toLocaleString("ko-KR")} - 기사용 ${effectiveInput.annualBasicDeductionUsed.toLocaleString("ko-KR")}`,
       amount: basicDeduction,
       legalBasis: TRANSFER.BASIC_DEDUCTION,
     });
@@ -87,7 +87,7 @@ export function runIncomeAndBaseSteps(args: {
   const taxBase = Math.max(0, transferIncome - basicDeduction);
   steps.push({
     label: "과세표준",
-    formula: `양도소득금액 ${transferIncome.toLocaleString()} - 기본공제 ${basicDeduction.toLocaleString()}`,
+    formula: `양도소득금액 ${transferIncome.toLocaleString("ko-KR")} - 기본공제 ${basicDeduction.toLocaleString("ko-KR")}`,
     amount: taxBase,
     legalBasis: TRANSFER.TAX_BASE_CALC,
   });

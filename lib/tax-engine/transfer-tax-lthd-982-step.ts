@@ -95,8 +95,8 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
       if (rental97Applied && longTermHoldingDeduction > deduction982) {
         lthd982Echo = { outcome: "rental97_kept", ...holdingColumn, appliedDeduction: longTermHoldingDeduction, rental97Deduction: longTermHoldingDeduction };
         a.warnings.push(
-          `조특법 §97의3 특례 장기보유특별공제 ${longTermHoldingDeduction.toLocaleString()}원과 §98의2 표2 보유기간별 공제율 장기보유특별공제 ` +
-            `${deduction982.toLocaleString()}원 중 큰 금액인 §97의3 특례 공제액을 적용했습니다. 두 조문의 적용 순서를 정한 규정은 확인되지 않아 확인 필요합니다.`,
+          `조특법 §97의3 특례 장기보유특별공제 ${longTermHoldingDeduction.toLocaleString("ko-KR")}원과 §98의2 표2 보유기간별 공제율 장기보유특별공제 ` +
+            `${deduction982.toLocaleString("ko-KR")}원 중 큰 금액인 §97의3 특례 공제액을 적용했습니다. 두 조문의 적용 순서를 정한 규정은 확인되지 않아 확인 필요합니다.`,
         );
       } else {
         const rental97Before = rental97Applied ? longTermHoldingDeduction : undefined;
@@ -110,8 +110,8 @@ export function applyLthd982AndPushSteps(a: Lthd982StepArgs): Lthd982StepResult 
         }
         if (rental97Before !== undefined) {
           a.warnings.push(
-            `조특법 §98의2 표2 보유기간별 공제율 장기보유특별공제 ${deduction982.toLocaleString()}원과 §97의3 특례 장기보유특별공제 ` +
-              `${rental97Before.toLocaleString()}원 중 큰 금액인 §98의2 공제액을 적용했습니다. 두 조문의 적용 순서를 정한 규정은 확인되지 않아 확인 필요합니다.`,
+            `조특법 §98의2 표2 보유기간별 공제율 장기보유특별공제 ${deduction982.toLocaleString("ko-KR")}원과 §97의3 특례 장기보유특별공제 ` +
+              `${rental97Before.toLocaleString("ko-KR")}원 중 큰 금액인 §98의2 공제액을 적용했습니다. 두 조문의 적용 순서를 정한 규정은 확인되지 않아 확인 필요합니다.`,
           );
         }
       }

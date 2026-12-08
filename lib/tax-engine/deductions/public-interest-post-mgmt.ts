@@ -120,7 +120,7 @@ export function calcPublicInterestPostMgmt(
   const cappedBase = Math.min(rawBase, Math.max(0, Math.floor(input.donatedValue)));
   if (rawBase > cappedBase) {
     warnings.push(
-      `추징 대상 가액이 출연받은 재산가액(${input.donatedValue.toLocaleString()}원)을 초과해 출연가액으로 제한했습니다.`,
+      `추징 대상 가액이 출연받은 재산가액(${input.donatedValue.toLocaleString("ko-KR")}원)을 초과해 출연가액으로 제한했습니다.`,
     );
   }
 
@@ -166,7 +166,7 @@ export function calcPublicInterestPostMgmt(
 
   steps.push({
     label: "추징 대상 가액",
-    formula: `${VIOLATION_LABELS[input.violation]} — ${clawbackBase.toLocaleString()}원`,
+    formula: `${VIOLATION_LABELS[input.violation]} — ${clawbackBase.toLocaleString("ko-KR")}원`,
     amount: clawbackBase,
     legalBasis: "상증령 §40①1호",
   });
@@ -183,15 +183,15 @@ export function calcPublicInterestPostMgmt(
     applyMinimumTaxBase(clawbackBase, input.assessmentDate);
   if (belowMinimumTaxBase) {
     warnings.push(
-      `추징 대상 가액이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `추징 대상 가액이 ${minimum.toLocaleString("ko-KR")}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 
   steps.push({
     label: "추징 증여세",
     formula:
-      `과세표준 ${taxBase.toLocaleString()} × ${(rate * 100).toFixed(0)}%` +
-      (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString()}` : ""),
+      `과세표준 ${taxBase.toLocaleString("ko-KR")} × ${(rate * 100).toFixed(0)}%` +
+      (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString("ko-KR")}` : ""),
     amount: giftTax,
     legalBasis: "상증법 §56",
   });
@@ -308,7 +308,7 @@ export function calcPublicInterestSaleProceeds(
     const v = Math.max(0, Math.floor(raw ?? 0));
     if (v > saleProceeds) {
       warnings.push(
-        `${label}이 매각대금(${saleProceeds.toLocaleString()}원)을 초과해 매각대금으로 제한했습니다.`,
+        `${label}이 매각대금(${saleProceeds.toLocaleString("ko-KR")}원)을 초과해 매각대금으로 제한했습니다.`,
       );
       return saleProceeds;
     }
@@ -341,7 +341,7 @@ export function calcPublicInterestSaleProceeds(
   });
   steps.push({
     label: "사용기준금액",
-    formula: `매각대금 ${saleProceeds.toLocaleString()} × 90%`,
+    formula: `매각대금 ${saleProceeds.toLocaleString("ko-KR")} × 90%`,
     amount: useThreshold,
     legalBasis: "상증령 §38④",
   });
@@ -349,25 +349,25 @@ export function calcPublicInterestSaleProceeds(
   steps.push({
     label: "공익목적사업 외 사용분 (가목)",
     formula:
-      `사용기준금액 ${useThreshold.toLocaleString()} ×` +
-      ` (공익목적사업 외 사용액 ${cappedOutsideUse.toLocaleString()}` +
-      ` ÷ 매각대금 ${saleProceeds.toLocaleString()})`,
+      `사용기준금액 ${useThreshold.toLocaleString("ko-KR")} ×` +
+      ` (공익목적사업 외 사용액 ${cappedOutsideUse.toLocaleString("ko-KR")}` +
+      ` ÷ 매각대금 ${saleProceeds.toLocaleString("ko-KR")})`,
     amount: outsideUseTaxable,
     legalBasis: "상증령 §40①3호 가목",
   });
   steps.push({
     label: "미달사용분 (나목)",
     formula:
-      `사용기준금액 ${useThreshold.toLocaleString()} −` +
-      ` 직접 사용실적 ${cappedDirectUse.toLocaleString()} −` +
-      ` 가목 ${outsideUseTaxable.toLocaleString()} −` +
-      ` 납부한 가산세 ${cappedPaidPenalty.toLocaleString()} (0보다 작으면 0)`,
+      `사용기준금액 ${useThreshold.toLocaleString("ko-KR")} −` +
+      ` 직접 사용실적 ${cappedDirectUse.toLocaleString("ko-KR")} −` +
+      ` 가목 ${outsideUseTaxable.toLocaleString("ko-KR")} −` +
+      ` 납부한 가산세 ${cappedPaidPenalty.toLocaleString("ko-KR")} (0보다 작으면 0)`,
     amount: shortfall,
     legalBasis: "상증령 §40①3호 나목",
   });
   steps.push({
     label: "과세가액 (가목 + 나목)",
-    formula: `${outsideUseTaxable.toLocaleString()} + ${shortfall.toLocaleString()}`,
+    formula: `${outsideUseTaxable.toLocaleString("ko-KR")} + ${shortfall.toLocaleString("ko-KR")}`,
     amount: clawbackBase,
     legalBasis: "상증령 §40①3호",
   });
@@ -378,7 +378,7 @@ export function calcPublicInterestSaleProceeds(
 
   if (belowMinimumTaxBase) {
     warnings.push(
-      `과세표준이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `과세표준이 ${minimum.toLocaleString("ko-KR")}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 
@@ -386,8 +386,8 @@ export function calcPublicInterestSaleProceeds(
     label: "추징 증여세",
     formula:
       taxBase > 0
-        ? `과세표준 ${taxBase.toLocaleString()} × ${(rate * 100).toFixed(0)}%` +
-          (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString()}` : "")
+        ? `과세표준 ${taxBase.toLocaleString("ko-KR")} × ${(rate * 100).toFixed(0)}%` +
+          (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString("ko-KR")}` : "")
         : "과세표준 0 — 부과 세액 없음",
     amount: giftTax,
     legalBasis: "상증법 §56",
@@ -513,10 +513,10 @@ export function calcPublicInterestOperatingIncome(
     label: "출연재산 평가가액",
     formula:
       (chapter4ClauseApplied
-        ? `제4장 평가액 ${nonStockValue.toLocaleString()} (재무상태표상 가액 ${bookValue.toLocaleString()}이 70% 이하라 단서 적용)`
-        : `재무상태표상 가액 ${nonStockValue.toLocaleString()}`) +
+        ? `제4장 평가액 ${nonStockValue.toLocaleString("ko-KR")} (재무상태표상 가액 ${bookValue.toLocaleString("ko-KR")}이 70% 이하라 단서 적용)`
+        : `재무상태표상 가액 ${nonStockValue.toLocaleString("ko-KR")}`) +
       (longHeldStockParValue > 0
-        ? ` + 1년 이상 보유 주식등 액면가액 ${longHeldStockParValue.toLocaleString()}`
+        ? ` + 1년 이상 보유 주식등 액면가액 ${longHeldStockParValue.toLocaleString("ko-KR")}`
         : ""),
     amount: assetValue,
     legalBasis: "상증칙 §13②③",
@@ -528,7 +528,7 @@ export function calcPublicInterestOperatingIncome(
   if (operatingIncome > 0 && rawOutsideUse > operatingIncome) {
     cappedOutsideUse = operatingIncome;
     warnings.push(
-      `공익목적사업 외 사용금액이 운용소득(${operatingIncome.toLocaleString()}원)을 초과해 운용소득으로 제한했습니다 — 산식의 비율은 1을 넘을 수 없습니다.`,
+      `공익목적사업 외 사용금액이 운용소득(${operatingIncome.toLocaleString("ko-KR")}원)을 초과해 운용소득으로 제한했습니다 — 산식의 비율은 1을 넘을 수 없습니다.`,
     );
   }
 
@@ -547,9 +547,9 @@ export function calcPublicInterestOperatingIncome(
   steps.push({
     label: "과세가액",
     formula:
-      `평가가액 ${assetValue.toLocaleString()} ×` +
-      ` (공익목적사업 외 사용액 ${cappedOutsideUse.toLocaleString()}` +
-      ` ÷ 운용소득 ${operatingIncome.toLocaleString()})`,
+      `평가가액 ${assetValue.toLocaleString("ko-KR")} ×` +
+      ` (공익목적사업 외 사용액 ${cappedOutsideUse.toLocaleString("ko-KR")}` +
+      ` ÷ 운용소득 ${operatingIncome.toLocaleString("ko-KR")})`,
     amount: clawbackBase,
     legalBasis: "상증령 §40①2의2호",
   });
@@ -559,7 +559,7 @@ export function calcPublicInterestOperatingIncome(
 
   if (belowMinimumTaxBase) {
     warnings.push(
-      `과세표준이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `과세표준이 ${minimum.toLocaleString("ko-KR")}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 
@@ -567,8 +567,8 @@ export function calcPublicInterestOperatingIncome(
     label: "추징 증여세",
     formula:
       taxBase > 0
-        ? `과세표준 ${taxBase.toLocaleString()} × ${(rate * 100).toFixed(0)}%` +
-          (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString()}` : "")
+        ? `과세표준 ${taxBase.toLocaleString("ko-KR")} × ${(rate * 100).toFixed(0)}%` +
+          (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString("ko-KR")}` : "")
         : "과세표준 0 — 부과 세액 없음",
     amount: giftTax,
     legalBasis: "상증법 §56",

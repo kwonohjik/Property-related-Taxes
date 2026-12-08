@@ -18,7 +18,7 @@ import { STOCK } from "@/lib/tax-engine/legal-codes/stock";
 import { isOtherAssetStock } from "@/components/calc/stock-transfer/StockFilingFormLabels";
 
 function fmt(n: number): string {
-  return n.toLocaleString();
+  return n.toLocaleString("ko-KR");
 }
 
 interface PenaltyDetailCardProps {

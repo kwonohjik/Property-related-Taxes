@@ -67,7 +67,7 @@ export function housingExcessCapexNotice(input: TransferTaxInput, splitDetail: S
   // PHD(§164⑦) 분리 경로는 자산 전체 자본적지출을 토지분 비율로 나눠 쓴다(`calcSplitGainPreDisclosure`) — 반영하지 않았다는 고지는 5칸 경로만이다.
   if (!housingExcessNeedsStdInputsOfInput(input)) return null;
   return (
-    `자산 전체 자본적지출 ${capex.toLocaleString()}은 배율 초과분을 나눈 토지·건물 계산에 넣지 않았습니다 — 자본적지출은 공통 비용 안분 대상이 아니어서` +
+    `자산 전체 자본적지출 ${capex.toLocaleString("ko-KR")}은 배율 초과분을 나눈 토지·건물 계산에 넣지 않았습니다 — 자본적지출은 공통 비용 안분 대상이 아니어서` +
     "(소득세법 §100② 후문) 토지분·건물분 귀속을 알아야 하는데 토지분·건물분 자본적지출이 입력되지 않았습니다. 실지거래가액 취득이면 필요경비에, 환산취득가액이면 " +
     "자본적지출 + 양도비와 환산취득가액 + 개산공제의 비교(소득세법 §97②2호 단서)에 들어가지 않았습니다 — 확인이 필요합니다."
   );

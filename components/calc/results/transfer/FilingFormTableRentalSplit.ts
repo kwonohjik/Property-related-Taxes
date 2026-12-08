@@ -80,7 +80,7 @@ export function rentalSplitTwoColFinancials(
   setNote("nontaxableIncome", "land", alloc);
   setNote("nontaxableIncome", "building", alloc);
   if (nb) {
-    const f = (n: number) => n.toLocaleString();
+    const f = (n: number) => n.toLocaleString("ko-KR");
     setNote(
       "ltDeduction",
       "land",

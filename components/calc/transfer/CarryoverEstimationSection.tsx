@@ -174,11 +174,11 @@ export function CarryoverEstimationSection({
                 <br />
                 개산공제 = 취득시 기준시가{" "}
                 <span className="font-mono tabular-nums whitespace-nowrap">
-                  {parseAmount(c.donorStandardPriceAtAcquisition).toLocaleString()}
+                  {parseAmount(c.donorStandardPriceAtAcquisition).toLocaleString("ko-KR")}
                 </span>{" "}
                 × 3% ={" "}
                 <span className="font-mono tabular-nums whitespace-nowrap">
-                  {Math.floor(parseAmount(c.donorStandardPriceAtAcquisition) * 0.03).toLocaleString()}
+                  {Math.floor(parseAmount(c.donorStandardPriceAtAcquisition) * 0.03).toLocaleString("ko-KR")}
                 </span>
               </div>
             )}

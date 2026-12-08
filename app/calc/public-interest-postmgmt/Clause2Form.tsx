@@ -391,8 +391,8 @@ export function Clause2Form() {
                 {result.excessCappedByAcquired && (
                   <p className="text-caption" data-testid="pi2-capped">
                     합산분만으로 이미 한도를 넘어, 과세 대상이{" "}
-                    <b>이번에 취득한 {result.taxableShares.toLocaleString()}주 전부</b>로
-                    제한되었습니다(초과 {result.excessShares.toLocaleString()}주).
+                    <b>이번에 취득한 {result.taxableShares.toLocaleString("ko-KR")}주 전부</b>로
+                    제한되었습니다(초과 {result.excessShares.toLocaleString("ko-KR")}주).
                   </p>
                 )}
               </>

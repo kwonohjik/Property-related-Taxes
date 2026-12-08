@@ -46,13 +46,13 @@ const METHOD_LABEL = { general: "전체 누진세율", groups: "세율군별" } 
 /** 결정 사유 한 문장 — 5단계 산출세액 행과 세율군 카드가 같이 쓴다. */
 export function describeComparativeDecision(v: ComparativeTaxView): string {
   return v.reason === "larger"
-    ? `두 금액 중 큰 금액인 ${METHOD_LABEL[v.applied]} ${v.chosenAmount.toLocaleString()}을(를) 산출세액으로 결정했습니다`
-    : `감면세액을 뺀 세액이 더 큰 ${METHOD_LABEL[v.applied]} ${v.chosenAmount.toLocaleString()}을(를) 산출세액으로 결정했습니다(§104⑤ 괄호)`;
+    ? `두 금액 중 큰 금액인 ${METHOD_LABEL[v.applied]} ${v.chosenAmount.toLocaleString("ko-KR")}을(를) 산출세액으로 결정했습니다`
+    : `감면세액을 뺀 세액이 더 큰 ${METHOD_LABEL[v.applied]} ${v.chosenAmount.toLocaleString("ko-KR")}을(를) 산출세액으로 결정했습니다(§104⑤ 괄호)`;
 }
 
 /** 5단계 산출세액 행의 산식 문구 — A·B 두 금액과 결정 사유. */
 export function describeComparativeTax(v: ComparativeTaxView): string {
-  return `전체 누진세율 적용(방법 A) ${v.methodA.toLocaleString()} ↔ 세율군별 분리 산출(방법 B) ${v.methodB.toLocaleString()} — ${describeComparativeDecision(v)}. 소득세법 §104⑤ 비교과세`;
+  return `전체 누진세율 적용(방법 A) ${v.methodA.toLocaleString("ko-KR")} ↔ 세율군별 분리 산출(방법 B) ${v.methodB.toLocaleString("ko-KR")} — ${describeComparativeDecision(v)}. 소득세법 §104⑤ 비교과세`;
 }
 
 /**

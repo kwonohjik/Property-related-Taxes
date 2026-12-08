@@ -162,7 +162,7 @@ export function RevenuePeriodSection({ asset, onAssetChange, transferDate }: Rev
           </FieldCard>
           {preview?.operatingInterval && (
             <p className="text-caption text-muted-foreground leading-snug" data-testid="nbl-revenue-period-operating">
-              소유기간 중 영위 기간: {iso(preview.operatingInterval.start)} ~ {iso(addDays(preview.operatingInterval.end, -1))} ({preview.operatingDays.toLocaleString()}일)
+              소유기간 중 영위 기간: {iso(preview.operatingInterval.start)} ~ {iso(addDays(preview.operatingInterval.end, -1))} ({preview.operatingDays.toLocaleString("ko-KR")}일)
             </p>
           )}
           {inUse && asset.nblRevenueBusinessEndDate && !hasClosureGraceRow && (
@@ -207,7 +207,7 @@ export function RevenuePeriodSection({ asset, onAssetChange, transferDate }: Rev
                       titleExtra={
                         j ? (
                           <span className="text-caption text-muted-foreground" data-testid={`nbl-revenue-period-row-${y}-days`}>
-                            영위 {j.operatingDays.toLocaleString()}일 / {j.yearDays.toLocaleString()}일
+                            영위 {j.operatingDays.toLocaleString("ko-KR")}일 / {j.yearDays.toLocaleString("ko-KR")}일
                           </span>
                         ) : undefined
                       }
@@ -248,7 +248,7 @@ export function RevenuePeriodSection({ asset, onAssetChange, transferDate }: Rev
                   <span className="font-medium">{y}년({which} 과세기간)</span>{" "}
                   {j ? (
                     <>
-                      영위 {j.operatingDays.toLocaleString()}일 / {j.yearDays.toLocaleString()}일 — {judgmentText(j)}
+                      영위 {j.operatingDays.toLocaleString("ko-KR")}일 / {j.yearDays.toLocaleString("ko-KR")}일 — {judgmentText(j)}
                     </>
                   ) : (
                     <span className="text-muted-foreground">{UNREAD_YEAR_NOTE}</span>

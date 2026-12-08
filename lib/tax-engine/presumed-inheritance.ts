@@ -122,7 +122,7 @@ export function evaluatePresumedItem(
       addedAmount: 0,
       breakdown: [
         {
-          label: `${label} — 소명대상 미발동 (1년 ${item.amountWithin1Y.toLocaleString()} < 2억, 2년 합 ${total.toLocaleString()} < 5억)`,
+          label: `${label} — 소명대상 미발동 (1년 ${item.amountWithin1Y.toLocaleString("ko-KR")} < 2억, 2년 합 ${total.toLocaleString("ko-KR")} < 5억)`,
           amount: 0,
           lawRef: INH.PRESUMPTION,
         },
@@ -151,8 +151,8 @@ export function evaluatePresumedItem(
       amount: scrutinyAmount,
       lawRef: INH.PRESUMPTION,
       note: triggered2Y
-        ? `1년 ${item.amountWithin1Y.toLocaleString()} + 2년 ${item.amountWithin2Y.toLocaleString()}`
-        : `1년 처분액 ${item.amountWithin1Y.toLocaleString()} (2년 합 5억 미달 → 1~2년분 ${item.amountWithin2Y.toLocaleString()} 제외)`,
+        ? `1년 ${item.amountWithin1Y.toLocaleString("ko-KR")} + 2년 ${item.amountWithin2Y.toLocaleString("ko-KR")}`
+        : `1년 처분액 ${item.amountWithin1Y.toLocaleString("ko-KR")} (2년 합 5억 미달 → 1~2년분 ${item.amountWithin2Y.toLocaleString("ko-KR")} 제외)`,
     },
     {
       label: "사용처 확인 금액",
@@ -166,14 +166,14 @@ export function evaluatePresumedItem(
       ? {
           label: "기준차감액 (처분금액의 20%와 2억원 중 적은 금액)",
           amount: -baseDeduction,
-          note: `${scrutinyAmount.toLocaleString()} × 20% = ${Math.floor(scrutinyAmount * BASE_DEDUCTION_RATE).toLocaleString()}, 한도 2억`,
+          note: `${scrutinyAmount.toLocaleString("ko-KR")} × 20% = ${Math.floor(scrutinyAmount * BASE_DEDUCTION_RATE).toLocaleString("ko-KR")}, 한도 2억`,
           lawRef: INH.PRESUMPTION_UNVERIFIED_BASE,
         }
       : {
           label: "기준금액 (처분금액의 20%와 2억원 중 적은 금액) — 2002.12.31. 이전 상속개시는 차감하지 않음",
           amount: 0,
           note:
-            `기준금액 ${baseDeduction.toLocaleString()} — 미소명 ${unverifiedAmount.toLocaleString()}이 ` +
+            `기준금액 ${baseDeduction.toLocaleString("ko-KR")} — 미소명 ${unverifiedAmount.toLocaleString("ko-KR")}이 ` +
             (unverifiedAmount < baseDeduction ? "기준금액 미달 → 추정하지 않음" : "기준금액 이상 → 미소명 전액 추정"),
           lawRef: INH.PRESUMPTION_DEDUCTION_2003_ADDENDA,
         },

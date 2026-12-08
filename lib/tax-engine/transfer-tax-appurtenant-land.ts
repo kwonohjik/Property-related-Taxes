@@ -268,7 +268,7 @@ function extensionLandExclusionReason(ext: HouseExtensionLandExclusion, extGain:
   return (
     `증축으로 늘어난 부수토지 ${ext.addedArea.toFixed(2)}㎡(한도 내 토지 ${ext.withinLimitArea.toFixed(2)}㎡ 중 — 증축 후 보유 ${held.years}년 ${held.months}개월)는 ` +
     `「소득세법 시행령」 제154조 제1항 보유요건 미충족으로 1세대1주택 비과세 대상이 아님(국세청 재일46014-165 · 재일46014-1298) — ` +
-    `한도 내 토지분 양도차익 × ${ext.addedArea.toFixed(2)} / ${ext.withinLimitArea.toFixed(2)}(늘어난 면적 / 한도 내 토지 면적, ㎡) = ${extGain.toLocaleString()}을 고가주택 안분 없이 전액 과세`
+    `한도 내 토지분 양도차익 × ${ext.addedArea.toFixed(2)} / ${ext.withinLimitArea.toFixed(2)}(늘어난 면적 / 한도 내 토지 면적, ㎡) = ${extGain.toLocaleString("ko-KR")}을 고가주택 안분 없이 전액 과세`
   );
 }
 
@@ -484,7 +484,7 @@ export function laterLandExclusionReason(input: TransferTaxInput, housingLandGai
     `주택 취득 후 취득한 부수토지(보유 ${held.years}년 ${held.months}개월)는 「소득세법」 ` +
     `시행령 제154조 제1항 보유요건 미충족으로 1세대1주택 비과세 대상이 아님 — ` +
     // 「12억」 리터럴 금지 — 고가주택 기준금액은 양도일 연혁(6억·9억·12억)이다.
-    `양도차익 ${housingLandGain.toLocaleString()}을 고가주택 안분 없이 전액 과세`
+    `양도차익 ${housingLandGain.toLocaleString("ko-KR")}을 고가주택 안분 없이 전액 과세`
   );
 }
 
@@ -599,15 +599,15 @@ export function applyHousingLandExclusions(args: {
         (excess.deemedBusiness
           ? `비과세 범위(영 §154⑦)를 넘어 — 비사업용 토지로 보지 않는 토지(${excess.deemedBusiness.legalBasis}) — `
           : "「소득세법」 제104조의3 제1항 제5호의 비사업용 토지 — ") +
-        `양도차익 ${nonBusinessGain.toLocaleString()}을 분리해 전액 과세`,
+        `양도차익 ${nonBusinessGain.toLocaleString("ko-KR")}을 분리해 전액 과세`,
     );
   }
   if (rulingApplies) {
     const diff = wholeLandProrated - excessForRuling;
     reasons.push(
-      `고가주택(기준금액 초과) — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식: 전체 부수토지 양도차익 ${wholeLandGain.toLocaleString()}의 ` +
-        `안분 후 과세분 ${wholeLandProrated.toLocaleString()} − 배율 초과분 ${excessForRuling.toLocaleString()} = ` +
-        `기준면적 이내 토지분 과세 양도차익 ${landTaxableGain.toLocaleString()}` +
+      `고가주택(기준금액 초과) — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식: 전체 부수토지 양도차익 ${wholeLandGain.toLocaleString("ko-KR")}의 ` +
+        `안분 후 과세분 ${wholeLandProrated.toLocaleString("ko-KR")} − 배율 초과분 ${excessForRuling.toLocaleString("ko-KR")} = ` +
+        `기준면적 이내 토지분 과세 양도차익 ${landTaxableGain.toLocaleString("ko-KR")}` +
         (landTaxableGain !== diff ? (wholeLandGain < 0 ? " (토지 차손인데 양수여서 0)" : " (음수여서 0)") : "") +
         (unitShare !== undefined && unitShare !== nonBusinessGain
           ? ` (함께 양도하는 부수토지의 배율 초과분${unitShare < 0 ? " 양도차손" : ""}을 단위로 합산해 이 카드 몫으로 나눈 값)`
@@ -627,7 +627,7 @@ export function applyHousingLandExclusions(args: {
     taxableGain,
     step: {
       label: "부수토지 비과세 제외",
-      formula: `${reasons.join(" / ")} · 건물분 과세 양도차익 ${buildingTaxableGain.toLocaleString()}`,
+      formula: `${reasons.join(" / ")} · 건물분 과세 양도차익 ${buildingTaxableGain.toLocaleString("ko-KR")}`,
       amount: taxableGain,
       legalBasis: TRANSFER.ONE_HOUSE_EXEMPT,
     },

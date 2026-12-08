@@ -209,7 +209,7 @@ export function StockFamilyBusinessCard(props: Props) {
               )}
               {note?.kind === "applied" && (
                 <p className="text-xs text-emerald-800 dark:text-emerald-200" data-testid="stock-fb-lookup-note">
-                  이력의 상속개시일 평가액(참고 · 해당 가업 자산 총액): {note.reference.toLocaleString()} — 위 취득가액 칸은 바꾸지 않았습니다.
+                  이력의 상속개시일 평가액(참고 · 해당 가업 자산 총액): {note.reference.toLocaleString("ko-KR")} — 위 취득가액 칸은 바꾸지 않았습니다.
                   양도하는 주식분의 평가액과 같은지 확인하세요.
                   {!note.basisFilled && " 이력에서 적용률의 법정량(금액)을 구할 수 없어 아래 적용률 칸은 직접 입력해야 합니다."}
                 </p>
@@ -382,13 +382,13 @@ export function StockFamilyBusinessCard(props: Props) {
           {cgtEraOk && preview !== null && fb && frac && (
             <ToneCard tone="emerald" title="의제 취득가액 미리보기 (소법 §97의2④)" bodyClassName="space-y-1">
               <p className="text-xs text-emerald-700 dark:text-emerald-300" data-testid={`${tid}-preview`}>
-                피상속인 {fb.decedentCapitalExpenditure ? "(" : ""}취득가액 {(fb.decedentAcquisitionPricePerShare * shares).toLocaleString()}
-                {fb.decedentCapitalExpenditure ? ` + 자본적지출 ${fb.decedentCapitalExpenditure.toLocaleString()})` : ""}
+                피상속인 {fb.decedentCapitalExpenditure ? "(" : ""}취득가액 {(fb.decedentAcquisitionPricePerShare * shares).toLocaleString("ko-KR")}
+                {fb.decedentCapitalExpenditure ? ` + 자본적지출 ${fb.decedentCapitalExpenditure.toLocaleString("ko-KR")})` : ""}
                 {" × "}
-                {formatFractionPercent(frac.numerator, frac.denominator)}%{" + "}상속개시일 평가액 {valuation.toLocaleString()}
+                {formatFractionPercent(frac.numerator, frac.denominator)}%{" + "}상속개시일 평가액 {valuation.toLocaleString("ko-KR")}
                 {" × "}
                 {formatFractionPercent(frac.denominator - frac.numerator, frac.denominator)}%{" = "}
-                <strong>{preview.toLocaleString()}</strong>
+                <strong>{preview.toLocaleString("ko-KR")}</strong>
               </p>
               <p className="text-micro text-emerald-700 dark:text-emerald-400">※ 최종 의제 취득가액은 계산 결과 화면에서 확인하세요.</p>
             </ToneCard>

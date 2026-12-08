@@ -192,16 +192,16 @@ export function calcPublicInterestPenalty(
     steps.push({
       label: "2호 매각대금 1년 이내",
       formula:
-        `기준 ${ex1.net.toLocaleString()} × ${SALE_USE_PERCENT_1Y}% = ${threshold1y.toLocaleString()}` +
-        ` − 사용실적 ${y1.used.toLocaleString()} → 미달 ${y1.shortfall.toLocaleString()} × ${PENALTY_RATE_DEFAULT}%`,
+        `기준 ${ex1.net.toLocaleString("ko-KR")} × ${SALE_USE_PERCENT_1Y}% = ${threshold1y.toLocaleString("ko-KR")}` +
+        ` − 사용실적 ${y1.used.toLocaleString("ko-KR")} → 미달 ${y1.shortfall.toLocaleString("ko-KR")} × ${PENALTY_RATE_DEFAULT}%`,
       amount: y1.penalty,
       legalBasis: "상증령 §38⑦ · 상증법 §78⑨2호",
     });
     steps.push({
       label: "2호 매각대금 2년 이내",
       formula:
-        `기준 ${ex2.net.toLocaleString()} × ${SALE_USE_PERCENT_2Y}% = ${threshold2y.toLocaleString()}` +
-        ` − 사용실적(누계) ${y2.used.toLocaleString()} → 미달 ${y2.shortfall.toLocaleString()} × ${PENALTY_RATE_DEFAULT}%`,
+        `기준 ${ex2.net.toLocaleString("ko-KR")} × ${SALE_USE_PERCENT_2Y}% = ${threshold2y.toLocaleString("ko-KR")}` +
+        ` − 사용실적(누계) ${y2.used.toLocaleString("ko-KR")} → 미달 ${y2.shortfall.toLocaleString("ko-KR")} × ${PENALTY_RATE_DEFAULT}%`,
       amount: y2.penalty,
       legalBasis: "상증령 §38⑦ · 상증법 §78⑨2호",
     });
@@ -237,7 +237,7 @@ export function calcPublicInterestPenalty(
     steps.push({
       label: "3호 의무지출 기준금액",
       formula:
-        `출연받은 재산의 가액 ${exclusion.net.toLocaleString()}${exclusion.excluded > 0 ? "(§38⑨ 차감 후)" : ""} × ${rateNumer}%` +
+        `출연받은 재산의 가액 ${exclusion.net.toLocaleString("ko-KR")}${exclusion.excluded > 0 ? "(§38⑨ 차감 후)" : ""} × ${rateNumer}%` +
         (md.exceedsTenPercentHolding ? " (발행주식총수등 10% 초과 보유)" : ""),
       amount: threshold,
       legalBasis: "상증법 §48②7호 · 상증령 §38⑱",
@@ -246,9 +246,9 @@ export function calcPublicInterestPenalty(
       steps.push({
         label: "3호 5년 평균 사용실적",
         formula:
-          `5개 사업연도 사용액 합계 ${average.priorUsed.reduce((sum, v) => sum + v, currentUsed).toLocaleString()}` +
-          ` ÷ 5 = 평균 ${average.average.toLocaleString()}` +
-          ` → 해당 사업연도 ${currentUsed.toLocaleString()}, 둘 중 큰 금액 ${base.used.toLocaleString()}`,
+          `5개 사업연도 사용액 합계 ${average.priorUsed.reduce((sum, v) => sum + v, currentUsed).toLocaleString("ko-KR")}` +
+          ` ÷ 5 = 평균 ${average.average.toLocaleString("ko-KR")}` +
+          ` → 해당 사업연도 ${currentUsed.toLocaleString("ko-KR")}, 둘 중 큰 금액 ${base.used.toLocaleString("ko-KR")}`,
         amount: base.used,
         legalBasis: EXEMPTION.PUBLIC_INTEREST_MANDATORY_AVERAGE,
       });
@@ -256,7 +256,7 @@ export function calcPublicInterestPenalty(
     steps.push({
       label: "3호 가산세",
       formula:
-        `(기준금액 ${threshold.toLocaleString()} − 사용액 ${base.used.toLocaleString()})` +
+        `(기준금액 ${threshold.toLocaleString("ko-KR")} − 사용액 ${base.used.toLocaleString("ko-KR")})` +
         ` × ${penaltyRatePercent}%` +
         (gaRate ? " (§48②7호 가목 공익법인등)" : "") +
         (revised ? "" : " (2024.1.1. 전 부과사유 — 종전 규정)"),
@@ -295,7 +295,7 @@ export function calcPublicInterestPenalty(
     steps.push({
       label: "1호·3호 택일",
       formula:
-        `1호 ${p1.toLocaleString()} vs 3호 ${p3.toLocaleString()} → 더 큰 금액` +
+        `1호 ${p1.toLocaleString("ko-KR")} vs 3호 ${p3.toLocaleString("ko-KR")} → 더 큰 금액` +
         ` (${clause1And3Applied === "clause3" ? "3호" : "1호"} 채택)`,
       amount: clause1And3Penalty,
       legalBasis: "상증법 §78⑨ 후단",
@@ -316,7 +316,7 @@ export function calcPublicInterestPenalty(
   steps.push({
     label: "가산세 합계",
     formula:
-      `1호·3호 택일 ${clause1And3Penalty.toLocaleString()} + 2호 ${(saleProceeds?.penalty ?? 0).toLocaleString()}`,
+      `1호·3호 택일 ${clause1And3Penalty.toLocaleString("ko-KR")} + 2호 ${(saleProceeds?.penalty ?? 0).toLocaleString("ko-KR")}`,
     amount: totalPenalty,
     legalBasis: "상증법 §78⑨",
   });

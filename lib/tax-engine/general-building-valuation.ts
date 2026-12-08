@@ -221,7 +221,7 @@ export function allocateBundledTransferPrice(input: BundledSaleAllocationInput):
   if (landIn != null && buildingIn != null && landIn + buildingIn !== input.totalTransferPrice) {
     throw new TaxCalculationError(
       TaxErrorCode.INVALID_INPUT,
-      `일반건물: 토지·건물 양도가액의 합(${(landIn + buildingIn).toLocaleString()}원)이 총 양도가액(${input.totalTransferPrice.toLocaleString()}원)과 다릅니다 — 한쪽만 입력하면 나머지는 총액에서 자동 계산됩니다.`,
+      `일반건물: 토지·건물 양도가액의 합(${(landIn + buildingIn).toLocaleString("ko-KR")}원)이 총 양도가액(${input.totalTransferPrice.toLocaleString("ko-KR")}원)과 다릅니다 — 한쪽만 입력하면 나머지는 총액에서 자동 계산됩니다.`,
       { what: "양도가액", reason: "sale_split_sum_mismatch" },
     );
   }

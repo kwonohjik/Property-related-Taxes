@@ -30,7 +30,7 @@ import { SPLIT_SEC164_VALUE_LABEL } from "@/lib/tax-engine/transfer-tax-split-di
 import type { AssetForm } from "@/lib/stores/calc-wizard-asset";
 import { isPreDeemedLandPart } from "@/lib/tax-engine/transfer-split-part-cause";
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("ko-KR");
 
 export function LandSec164Card(props: {
   asset: AssetForm;

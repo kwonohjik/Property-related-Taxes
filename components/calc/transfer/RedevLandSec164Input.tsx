@@ -31,7 +31,7 @@ function sharesSec163_9LandFields(asset: AssetForm): boolean {
 export function RedevLandSec164Input({ asset, onChange, isFractionalSplit }: Props) {
   if (!redevLandSec164Applies(asset, isFractionalSplit)) return null;
   const derived = deriveRedevLandSec164PerSqm(asset);
-  const derivedText = derived ? `${derived.toLocaleString()}원/㎡` : "칸을 모두 채우면 계산됩니다";
+  const derivedText = derived ? `${derived.toLocaleString("ko-KR")}원/㎡` : "칸을 모두 채우면 계산됩니다";
 
   if (sharesSec163_9LandFields(asset)) {
     return (

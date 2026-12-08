@@ -152,7 +152,7 @@ export function StockValuationTool() {
                   <tr key={it.id} className="border-t border-border">
                     <td className="px-3 py-2">{it.companyName}</td>
                     <td className={`px-3 py-2 ${AMOUNT_CELL}`}>
-                      {it.shares.toLocaleString()}
+                      {it.shares.toLocaleString("ko-KR")}
                     </td>
                     <td className={`px-3 py-2 ${AMOUNT_CELL}`}>{formatKRW(it.valuationAmount)}</td>
                   </tr>

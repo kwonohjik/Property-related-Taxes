@@ -242,7 +242,7 @@ export function validateEstateItemAllocations(
   if (expected === 0) return null;
   const sum = item.heirAllocations.reduce((s, a) => s + a.amount, 0);
   if (sum !== expected) {
-    return `자산 "${item.name}" 협의분할 합계 ${sum.toLocaleString()}원 ≠ 평가액 ${expected.toLocaleString()}원`;
+    return `자산 "${item.name}" 협의분할 합계 ${sum.toLocaleString("ko-KR")}원 ≠ 평가액 ${expected.toLocaleString("ko-KR")}원`;
   }
   return null;
 }
@@ -257,7 +257,7 @@ export function validateDebtItemAllocations(item: DebtItem): string | null {
   if (item.category === "funeral") return null;
   const sum = item.heirAllocations.reduce((s, a) => s + a.amount, 0);
   if (sum !== item.amount) {
-    return `채무 "${item.name}" 협의분할 합계 ${sum.toLocaleString()}원 ≠ 금액 ${item.amount.toLocaleString()}원`;
+    return `채무 "${item.name}" 협의분할 합계 ${sum.toLocaleString("ko-KR")}원 ≠ 금액 ${item.amount.toLocaleString("ko-KR")}원`;
   }
   return null;
 }
@@ -271,7 +271,7 @@ export function validatePresumedItem(
 ): string | null {
   const total = item.amountWithin1Y + item.amountWithin2Y;
   if (item.verifiedUseAmount > total) {
-    return `추정상속 "${item.id}" 사용처 확인 금액 ${item.verifiedUseAmount.toLocaleString()}원이 처분·인출 합계 ${total.toLocaleString()}원을 초과`;
+    return `추정상속 "${item.id}" 사용처 확인 금액 ${item.verifiedUseAmount.toLocaleString("ko-KR")}원이 처분·인출 합계 ${total.toLocaleString("ko-KR")}원을 초과`;
   }
   if (
     item.amountWithin1Y < 0 ||
@@ -405,7 +405,7 @@ export function warnCollateralDebtDuplication(
     );
     if (duplicate) {
       warnings.push(
-        `채무 "${duplicate.name}"(${matchAmount.toLocaleString()}원)이 자산 평가 담보채무와 금액 일치 — 이중 공제 위험. 재산평가에서 §14 자동공제 ON 시 채무 명세에 중복 입력하지 마세요.`,
+        `채무 "${duplicate.name}"(${matchAmount.toLocaleString("ko-KR")}원)이 자산 평가 담보채무와 금액 일치 — 이중 공제 위험. 재산평가에서 §14 자동공제 ON 시 채무 명세에 중복 입력하지 마세요.`,
       );
     }
   }

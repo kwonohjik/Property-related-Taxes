@@ -132,8 +132,8 @@ export function NblLandValueAutoFetchButton({
         priorYear: prior.year,
       });
       setInfo(
-        `당해 ${cur.year}년 ${cur.pricePerSqm.toLocaleString()}원/㎡ · ` +
-          `직전 ${prior.year}년 ${prior.pricePerSqm.toLocaleString()}원/㎡ × ${area}㎡` +
+        `당해 ${cur.year}년 ${cur.pricePerSqm.toLocaleString("ko-KR")}원/㎡ · ` +
+          `직전 ${prior.year}년 ${prior.pricePerSqm.toLocaleString("ko-KR")}원/㎡ × ${area}㎡` +
           (ratio !== 1 ? ` × 지분 ${ratio}` : ""),
       );
     } catch (e) {

@@ -614,7 +614,7 @@ export default function TransferTaxCalculator({
                   <p className="font-medium text-muted-foreground">신고불성실가산세</p>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">납부세액 기준</span>
-                    <span className="font-mono tabular-nums whitespace-nowrap">{penaltyResult.filingPenalty.penaltyBase.toLocaleString()}</span>
+                    <span className="font-mono tabular-nums whitespace-nowrap">{penaltyResult.filingPenalty.penaltyBase.toLocaleString("ko-KR")}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">적용 세율</span>
@@ -622,7 +622,7 @@ export default function TransferTaxCalculator({
                   </div>
                   <div className="flex justify-between font-medium">
                     <span>신고불성실가산세</span>
-                    <span className="font-mono tabular-nums whitespace-nowrap text-destructive">{penaltyResult.filingPenalty.filingPenalty.toLocaleString()}</span>
+                    <span className="font-mono tabular-nums whitespace-nowrap text-destructive">{penaltyResult.filingPenalty.filingPenalty.toLocaleString("ko-KR")}</span>
                   </div>
                 </div>
               )}
@@ -631,7 +631,7 @@ export default function TransferTaxCalculator({
                   <p className="font-medium text-muted-foreground">지연납부가산세</p>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">미납세액</span>
-                    <span className="font-mono tabular-nums whitespace-nowrap">{penaltyResult.delayedPaymentPenalty.unpaidTax.toLocaleString()}</span>
+                    <span className="font-mono tabular-nums whitespace-nowrap">{penaltyResult.delayedPaymentPenalty.unpaidTax.toLocaleString("ko-KR")}</span>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-muted-foreground">경과일수</span>
@@ -643,13 +643,13 @@ export default function TransferTaxCalculator({
                   </div>
                   <div className="flex justify-between font-medium">
                     <span>지연납부가산세</span>
-                    <span className="font-mono tabular-nums whitespace-nowrap text-destructive">{penaltyResult.delayedPaymentPenalty.delayedPaymentPenalty.toLocaleString()}</span>
+                    <span className="font-mono tabular-nums whitespace-nowrap text-destructive">{penaltyResult.delayedPaymentPenalty.delayedPaymentPenalty.toLocaleString("ko-KR")}</span>
                   </div>
                 </div>
               )}
               <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
                 <span>가산세 합계</span>
-                <span className="font-mono tabular-nums whitespace-nowrap text-destructive">{penaltyResult.totalPenalty.toLocaleString()}</span>
+                <span className="font-mono tabular-nums whitespace-nowrap text-destructive">{penaltyResult.totalPenalty.toLocaleString("ko-KR")}</span>
               </div>
             </div>
           )}

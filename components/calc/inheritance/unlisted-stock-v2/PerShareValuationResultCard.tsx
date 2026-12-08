@@ -44,7 +44,7 @@ const AGENCY_TYPE_LABEL: Record<AgencyType, string> = {
  * capRate는 최상위 UnlistedStockValuationResult.capitalizationRate 주입
  */
 function buildEstimatedProfitHint(r: EstimatedProfitResult, capRate: number): string {
-  const base = `§56② 추정이익 평균가액 ${r.estimatedProfitAverage.toLocaleString()}원 (기관 ${r.agencyCount}개 평균)을 환원율 ${(capRate * 100).toFixed(0)}%로 나눈 값`;
+  const base = `§56② 추정이익 평균가액 ${r.estimatedProfitAverage.toLocaleString("ko-KR")}원 (기관 ${r.agencyCount}개 평균)을 환원율 ${(capRate * 100).toFixed(0)}%로 나눈 값`;
   if (r.agencyMeta && r.agencyMeta.length > 0) {
     const agencyList = r.agencyMeta
       .map((a) => (a.name ? `${AGENCY_TYPE_LABEL[a.type]} ${a.name}` : AGENCY_TYPE_LABEL[a.type]))
@@ -63,7 +63,7 @@ export interface PerShareValuationResultCardProps {
 }
 
 function fmt(n: number): string {
-  return n.toLocaleString();
+  return n.toLocaleString("ko-KR");
 }
 
 export function PerShareValuationResultCard({ input, sectionNum = 11, section22Applied }: PerShareValuationResultCardProps) {

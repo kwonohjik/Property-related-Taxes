@@ -166,11 +166,11 @@ export function OtherLandDemolishedFactsField({ index: i, idKey, event: ev, view
         {showOutcome && win && closedRow && (
           <div className="space-y-1.5" data-testid={`nbl-other-state-event-${i}-demolished-outcome`}>
             <p className="text-xs font-medium" data-testid={`nbl-other-state-event-${i}-demolished-window`}>
-              한시 지위 인정 기간: {win.start} ~ {win.lastDay}({win.days.toLocaleString()}일{closedRow.temporaryStatusMonths ? ` · 한시 기간 ${MONTHS_TEXT[closedRow.temporaryStatusMonths]}` : ""}{closedRow.temporaryStatusPublicUse && !closedRow.temporaryStatusPublicUseMixed ? " · 국가 등 공용 사용 기간만" : ""}{closedRow.temporaryStatusPublicUseMixed && !closedRow.temporaryStatusPublicUseWindow ? " · 한시 기간 + 국가 등 공용 사용 기간" : ""})
+              한시 지위 인정 기간: {win.start} ~ {win.lastDay}({win.days.toLocaleString("ko-KR")}일{closedRow.temporaryStatusMonths ? ` · 한시 기간 ${MONTHS_TEXT[closedRow.temporaryStatusMonths]}` : ""}{closedRow.temporaryStatusPublicUse && !closedRow.temporaryStatusPublicUseMixed ? " · 국가 등 공용 사용 기간만" : ""}{closedRow.temporaryStatusPublicUseMixed && !closedRow.temporaryStatusPublicUseWindow ? " · 한시 기간 + 국가 등 공용 사용 기간" : ""})
             </p>
             {closedRow.temporaryStatusPublicUseWindow && (
               <p className="text-xs font-medium" data-testid={`nbl-other-state-event-${i}-demolished-publicuse-window`}>
-                공용 사용 단서 인정 기간: {closedRow.temporaryStatusPublicUseWindow.start} ~ {closedRow.temporaryStatusPublicUseWindow.lastDay}({closedRow.temporaryStatusPublicUseWindow.days.toLocaleString()}일 · 국가 등 공용 사용 기간만) — 위 기간과 합쳐 인정합니다
+                공용 사용 단서 인정 기간: {closedRow.temporaryStatusPublicUseWindow.start} ~ {closedRow.temporaryStatusPublicUseWindow.lastDay}({closedRow.temporaryStatusPublicUseWindow.days.toLocaleString("ko-KR")}일 · 국가 등 공용 사용 기간만) — 위 기간과 합쳐 인정합니다
               </p>
             )}
             <ToneCard tone="amber">

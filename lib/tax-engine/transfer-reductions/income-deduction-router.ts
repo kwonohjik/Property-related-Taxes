@@ -626,7 +626,7 @@ export function buildIncomeDeductionStep(
   if (resolution.appliedId) {
     return {
       label: `${resolution.stepLabel} — 양도소득금액 차감`,
-      formula: `양도소득금액 ${incomeBefore.toLocaleString()} - 감면 양도소득금액 ${resolution.reducible.toLocaleString()} = ${incomeAfter.toLocaleString()}`,
+      formula: `양도소득금액 ${incomeBefore.toLocaleString("ko-KR")} - 감면 양도소득금액 ${resolution.reducible.toLocaleString("ko-KR")} = ${incomeAfter.toLocaleString("ko-KR")}`,
       amount: incomeAfter,
       legalBasis: resolution.legalBasis ?? "",
     };

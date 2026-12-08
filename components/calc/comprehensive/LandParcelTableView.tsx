@@ -60,7 +60,7 @@ function LandParcelTableRow({ parcel, index, kind, isSelected, onSelect }: LandP
       </td>
       {/* 면적 (우정렬) */}
       <td className="pr-2 py-1.5 text-xs text-right font-mono tabular-nums whitespace-nowrap">
-        {area > 0 ? `${area.toLocaleString()}㎡` : <span className="text-gray-600 dark:text-gray-400">미입력</span>}
+        {area > 0 ? `${area.toLocaleString("ko-KR")}㎡` : <span className="text-gray-600 dark:text-gray-400">미입력</span>}
       </td>
       {/* 지분 */}
       <td className="pr-2 py-1.5 text-xs text-right font-mono tabular-nums whitespace-nowrap">
@@ -68,7 +68,7 @@ function LandParcelTableRow({ parcel, index, kind, isSelected, onSelect }: LandP
       </td>
       {/* 당해 공시지가 (원/㎡, 우정렬) */}
       <td className="pr-2 py-1.5 text-xs text-right font-mono tabular-nums whitespace-nowrap">
-        {price > 0 ? price.toLocaleString() : <span className="text-gray-600 dark:text-gray-400">미입력</span>}
+        {price > 0 ? price.toLocaleString("ko-KR") : <span className="text-gray-600 dark:text-gray-400">미입력</span>}
       </td>
       {/* 편집 힌트 */}
       <td className="pr-3 py-1.5 text-right text-xs select-none whitespace-nowrap">

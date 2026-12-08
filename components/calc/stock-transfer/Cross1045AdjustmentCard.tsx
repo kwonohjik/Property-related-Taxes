@@ -20,7 +20,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import type { Cross1045Adjustment } from "@/lib/tax-engine/comparative-104-5-cross";
 
-const won = (n: number) => n.toLocaleString();
+const won = (n: number) => n.toLocaleString("ko-KR");
 
 export function Cross1045AdjustmentCard({ detail }: { detail: Cross1045Adjustment }) {
   return (

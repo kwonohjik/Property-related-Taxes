@@ -204,20 +204,20 @@ function buildPreDeemedFormula(b: PreDeemedBreakdown, acquisitionPrice: number, 
   const notSelected = " (미적용 — 더 작은 금액)";
   if (b.reportedAmount !== null) {
     lines.push(
-      `① 상증법 평가액(${isGift ? "증여세" : "상속세"} 신고가액): ${b.reportedAmount.toLocaleString()}` +
+      `① 상증법 평가액(${isGift ? "증여세" : "상속세"} 신고가액): ${b.reportedAmount.toLocaleString("ko-KR")}` +
         (b.selectedMethod === "reported" ? "" : notSelected),
     );
   }
   if (b.sec164Amount !== null) {
     lines.push(
-      `② §164 취득당시 기준시가: ${b.sec164Amount.toLocaleString()}` +
+      `② §164 취득당시 기준시가: ${b.sec164Amount.toLocaleString("ko-KR")}` +
         (b.selectedMethod === "sec164" ? "" : notSelected),
     );
   }
   const convertedLabel =
     b.convertedBasis === "redevelopment_166_3" ? "③ §166③ 재개발 환산취득가액" : "③ 환산취득가액";
   lines.push(
-    `${convertedLabel}: ${b.convertedAmount.toLocaleString()}` +
+    `${convertedLabel}: ${b.convertedAmount.toLocaleString("ko-KR")}` +
       (b.selectedMethod === "converted" ? "" : notSelected),
   );
 
@@ -227,7 +227,7 @@ function buildPreDeemedFormula(b: PreDeemedBreakdown, acquisitionPrice: number, 
       : b.selectedMethod === "sec164"
         ? "② §164 취득당시 기준시가"
         : convertedLabel;
-  lines.push(`→ 적용 (①②③ 중 큰 금액, ${label}): ${acquisitionPrice.toLocaleString()}`);
+  lines.push(`→ 적용 (①②③ 중 큰 금액, ${label}): ${acquisitionPrice.toLocaleString("ko-KR")}`);
   return lines.join("\n");
 }
 
@@ -302,8 +302,8 @@ function calcPostDeemed(input: InheritanceAcquisitionInput): InheritanceAcquisit
               ? TRANSFER.INHERITED_AFTER_DEEMED_BUILDING_MAX
               : TRANSFER.INHERITED_AFTER_DEEMED_LAND_MAX,
       formula:
-        `상증법 평가액 ${reported.toLocaleString()}과 ` +
-        `${clause} 취득당시 기준시가 ${std.toLocaleString()} 중 큰 금액 = ${acquisitionPrice.toLocaleString()} ` +
+        `상증법 평가액 ${reported.toLocaleString("ko-KR")}과 ` +
+        `${clause} 취득당시 기준시가 ${std.toLocaleString("ko-KR")} 중 큰 금액 = ${acquisitionPrice.toLocaleString("ko-KR")} ` +
         `(${disclosureLabel} · ${sec164Wins ? `${clause} 채택` : "상증법 평가액 채택"})`,
     };
   }
@@ -316,7 +316,7 @@ function calcPostDeemed(input: InheritanceAcquisitionInput): InheritanceAcquisit
         acquisitionPrice: Math.floor(input.reportedValue),
         method: input.reportedMethod,
         legalBasis: TRANSFER.INHERITED_AFTER_DEEMED,
-        formula: `증여세 신고가액(증여일 현재 상증법 평가액) ${input.reportedValue.toLocaleString()} 적용`,
+        formula: `증여세 신고가액(증여일 현재 상증법 평가액) ${input.reportedValue.toLocaleString("ko-KR")} 적용`,
       };
     }
     return {
@@ -343,7 +343,7 @@ function resolvePostDeemedLegalBasis(method: InheritanceAcquisitionMethod): stri
 }
 
 function resolvePostDeemedFormula(method: InheritanceAcquisitionMethod, value: number): string {
-  const v = value.toLocaleString();
+  const v = value.toLocaleString("ko-KR");
   switch (method) {
     case "market_value":        return `매매사례가액 ${v}원 (상속세 신고가액) 적용`;
     case "appraisal":           return `감정평가액 ${v}원 (상속세 신고가액) 적용`;
@@ -371,7 +371,7 @@ function legacyFallback(
       acquisitionPrice: Math.floor(marketValue),
       method: "market_value",
       legalBasis: "상증법 §60 ①",
-      formula: `시가 ${marketValue.toLocaleString()} 적용`,
+      formula: `시가 ${marketValue.toLocaleString("ko-KR")} 적용`,
     };
   }
 
@@ -381,7 +381,7 @@ function legacyFallback(
       acquisitionPrice: Math.floor(appraisalAverage),
       method: "appraisal",
       legalBasis: "상증법 §60 ⑤",
-      formula: `감정평가액 평균 ${appraisalAverage.toLocaleString()} 적용`,
+      formula: `감정평가액 평균 ${appraisalAverage.toLocaleString("ko-KR")} 적용`,
     };
   }
 
@@ -407,7 +407,7 @@ function computeSupplementary(
     const amount = multiplyByArea(publishedValue, area);
     return {
       amount,
-      formula: `개별공시지가 ${publishedValue.toLocaleString()}/㎡ × ${area}㎡ = ${amount.toLocaleString()}`,
+      formula: `개별공시지가 ${publishedValue.toLocaleString("ko-KR")}/㎡ × ${area}㎡ = ${amount.toLocaleString("ko-KR")}`,
     };
   }
 
@@ -415,6 +415,6 @@ function computeSupplementary(
   const label = assetKind === "house_individual" ? "개별주택가격" : "공동주택가격";
   return {
     amount,
-    formula: `${label} ${amount.toLocaleString()} 적용`,
+    formula: `${label} ${amount.toLocaleString("ko-KR")} 적용`,
   };
 }

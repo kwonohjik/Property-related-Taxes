@@ -164,7 +164,7 @@ export function evaluatePeriodicPayment(item: EstateItem): PropertyValuationResu
       breakdown.push({
         label:
           capped < pv
-            ? `유기정기금 평가 (이자율 연 ${rate.label} 현가합 ${pv.toLocaleString()} → 1년분×20 한도 적용, §62 1호 단서)`
+            ? `유기정기금 평가 (이자율 연 ${rate.label} 현가합 ${pv.toLocaleString("ko-KR")} → 1년분×20 한도 적용, §62 1호 단서)`
             : `유기정기금 평가 (이자율 연 ${rate.label} 현가합, §62 1호)`,
         amount: capped,
         lawRef: VALUATION.PERIODIC_PAYMENT,

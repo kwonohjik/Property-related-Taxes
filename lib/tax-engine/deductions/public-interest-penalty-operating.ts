@@ -89,7 +89,7 @@ export function calcOperatingIncomeClause(
   const penalty = applyRateFraction(shortfall, PENALTY_PERCENT, 100);
   const carryForward = shortfall - penalty;
 
-  const n = (v: number) => v.toLocaleString();
+  const n = (v: number) => v.toLocaleString("ko-KR");
   const exclusionSteps = (fiveYear ? fiveYear.rows : [current])
     .filter((row) => row.excluded > 0)
     .map((row) => lossExclusionStep(`1호 ${row.incomeYearStart} 개시 사업연도 운용소득`, row.income, row.excluded));

@@ -26,7 +26,7 @@ export function Pagination({ page, pageSize, totalCount, onChange, disabled }: P
   return (
     <nav className="flex flex-wrap items-center justify-between gap-3 py-2" aria-label="페이지 이동">
       <p className="text-xs text-muted-foreground">
-        총 <span className="font-medium">{totalCount.toLocaleString()}</span>건 · {page} / {totalPages} 페이지
+        총 <span className="font-medium">{totalCount.toLocaleString("ko-KR")}</span>건 · {page} / {totalPages} 페이지
       </p>
       <div className="flex flex-wrap items-center gap-1">
         <PageButton

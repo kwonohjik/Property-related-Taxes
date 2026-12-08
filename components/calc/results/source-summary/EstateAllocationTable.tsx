@@ -107,7 +107,7 @@ export function EstateAllocationTable({
               상속재산 합계
             </td>
             <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-              {totalValuation.toLocaleString()}
+              {totalValuation.toLocaleString("ko-KR")}
             </td>
             {heirs.map((h) => (
               <td
@@ -132,7 +132,7 @@ export function EstateAllocationTable({
                   부동산 처분 등
                 </td>
                 <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                  {presumedTotal.toLocaleString()}
+                  {presumedTotal.toLocaleString("ko-KR")}
                 </td>
                 <td
                   colSpan={heirs.length}
@@ -150,7 +150,7 @@ export function EstateAllocationTable({
                   상속재산 총계
                 </td>
                 <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                  {grandTotalValuation.toLocaleString()}
+                  {grandTotalValuation.toLocaleString("ko-KR")}
                 </td>
                 <td
                   colSpan={heirs.length + 1}
@@ -186,7 +186,7 @@ function GroupRows({
             {formatQuantity(item)}
           </td>
           <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-            {resolveValuation(item, deathDate).toLocaleString()}
+            {resolveValuation(item, deathDate).toLocaleString("ko-KR")}
           </td>
           {heirs.map((h) => (
             <td
@@ -210,7 +210,7 @@ function GroupRows({
           {ESTATE_GROUP_LABEL[group.group]} 소계
         </td>
         <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-          {group.groupValuationTotal.toLocaleString()}
+          {group.groupValuationTotal.toLocaleString("ko-KR")}
         </td>
         {heirs.map((h) => (
           <td

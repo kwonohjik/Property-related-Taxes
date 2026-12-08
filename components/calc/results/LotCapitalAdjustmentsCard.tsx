@@ -62,18 +62,18 @@ export function LotCapitalAdjustmentsCard({
               <tr key={d.lotId ?? i} className="border-b border-violet-100 last:border-0">
                 <td className="py-1 pr-2 text-violet-900 dark:text-violet-200">{d.lotId ?? `lot ${i + 1}`}</td>
                 <td className="py-1 px-2 text-right font-mono tabular-nums whitespace-nowrap">
-                  {d.beforeShares.toLocaleString()}
+                  {d.beforeShares.toLocaleString("ko-KR")}
                 </td>
                 <td className="py-1 px-2 text-right font-mono tabular-nums whitespace-nowrap">
-                  {d.afterShares.toLocaleString()}
+                  {d.afterShares.toLocaleString("ko-KR")}
                 </td>
                 <td className="py-1 px-2 text-right font-mono tabular-nums whitespace-nowrap">
-                  {d.adjustedPerShareCost.toLocaleString()}
+                  {d.adjustedPerShareCost.toLocaleString("ko-KR")}
                 </td>
                 {hasDonor && (
                   <td className="py-1 px-2 text-right font-mono tabular-nums whitespace-nowrap">
                     {d.adjustedDonorPerShareCost !== undefined
-                      ? d.adjustedDonorPerShareCost.toLocaleString()
+                      ? d.adjustedDonorPerShareCost.toLocaleString("ko-KR")
                       : "—"}
                   </td>
                 )}

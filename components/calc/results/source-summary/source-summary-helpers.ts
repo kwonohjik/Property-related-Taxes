@@ -59,16 +59,16 @@ export function formatQuantity(item: EstateItem): string {
   if (cat === "listed_stock" || cat === "unlisted_stock") {
     // 비상장은 엔진이 평가한 모드(V1·V2)의 주식수 (U-05 후속, extractShares 단일 헬퍼)
     const shares = item.listedStockShares ?? (cat === "unlisted_stock" ? extractShares(item) : undefined);
-    return shares && shares > 0 ? `${shares.toLocaleString()}주` : "";
+    return shares && shares > 0 ? `${shares.toLocaleString("ko-KR")}주` : "";
   }
   if (isRealEstateCategory(cat)) {
     // 우선순위: areaSqm 명시 > Σ(heirAllocations.areaM2) fallback (D-15)
     const area = item.areaSqm ?? sumAreaM2(item.heirAllocations);
-    return area > 0 ? `${area.toLocaleString()}㎡` : "";
+    return area > 0 ? `${area.toLocaleString("ko-KR")}㎡` : "";
   }
   if (cat === "other") {
     return item.quantityCount && item.quantityCount > 0
-      ? `${item.quantityCount.toLocaleString()}점`
+      ? `${item.quantityCount.toLocaleString("ko-KR")}점`
       : "";
   }
   // cash · financial · deposit → 빈칸
@@ -157,7 +157,7 @@ export function formatCellOrDash(value: number | string | undefined | null): str
   if (value === undefined || value === null || value === "") return "-";
   if (typeof value === "number") {
     if (value === 0) return "-";
-    return value.toLocaleString();
+    return value.toLocaleString("ko-KR");
   }
   return value;
 }

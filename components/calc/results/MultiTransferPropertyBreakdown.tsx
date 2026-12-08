@@ -193,7 +193,7 @@ export function filingTransferPriceOverride(b: PerPropertyBreakdown): number | u
  * 자산별 산출세액(참고) — 엔진이 다건 컨텍스트로 미리 계산한 `refCalculatedTax`.
  *
  * 🔴 **가드가 있어야 하는 이유**: 결과는 IndexedDB에 저장·복원된다. 옛 저장 결과·HMR 부분
- * 적용 등으로 이 필드가 없는 breakdown이 도달할 수 있고, 그대로 `.toLocaleString()`을 부르면
+ * 적용 등으로 이 필드가 없는 breakdown이 도달할 수 있고, 그대로 `.toLocaleString("ko-KR")`을 부르면
  * `TypeError`로 결과 페이지 전체가 죽는다. 없으면 「과세표준 기여분 × 세율 − 누진공제」으로
  * 인라인 재계산한다(NaN 차단).
  *

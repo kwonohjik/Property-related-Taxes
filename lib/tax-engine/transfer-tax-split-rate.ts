@@ -362,7 +362,7 @@ export function buildCalculatedTaxStep(
 ): CalculationStep {
   return {
     label: "산출세액",
-    formula: `과세표준 ${taxBase.toLocaleString()} × 세율 ${pct(taxResult.appliedRate)}${taxResult.surchargeRate ? ` (+중과 ${pct(taxResult.surchargeRate)})` : ""}${taxResult.progressiveDeduction ? ` - 누진공제 ${taxResult.progressiveDeduction.toLocaleString()}` : ""}${taxResult.shortTermNote ? ` (${taxResult.shortTermNote})` : ""}`,
+    formula: `과세표준 ${taxBase.toLocaleString("ko-KR")} × 세율 ${pct(taxResult.appliedRate)}${taxResult.surchargeRate ? ` (+중과 ${pct(taxResult.surchargeRate)})` : ""}${taxResult.progressiveDeduction ? ` - 누진공제 ${taxResult.progressiveDeduction.toLocaleString("ko-KR")}` : ""}${taxResult.shortTermNote ? ` (${taxResult.shortTermNote})` : ""}`,
     amount: taxResult.calculatedTax,
     legalBasis: taxResult.surchargeRate ? TRANSFER.SURCHARGE : TRANSFER.TAX_RATE,
   };
@@ -493,8 +493,8 @@ function computePartialNblTax(
         : {}),
       shortTermNote:
         `한 필지 중 비사업용 ${Math.round(ratio * 100)}% 분리(소득세법 §104⑤ 본문 후단): ` +
-        `합산 누진세액 ${clause1.toLocaleString()}이 별개 자산별 합계 ` +
-        `${clause2.toLocaleString()}보다 크다`,
+        `합산 누진세액 ${clause1.toLocaleString("ko-KR")}이 별개 자산별 합계 ` +
+        `${clause2.toLocaleString("ko-KR")}보다 크다`,
       splitPartDetail,
     };
   }
@@ -512,9 +512,9 @@ function computePartialNblTax(
       : {}),
     shortTermNote:
       `한 필지 중 비사업용 ${Math.round(ratio * 100)}% 분리(소득세법 §104⑤ 2호·본문 후단): ` +
-      `비사업용 ${nblPart.calculatedTax.toLocaleString()} + 그 외 ` +
-      `${otherPart.calculatedTax.toLocaleString()} ` +
-      `(합산 누진세액 ${clause1.toLocaleString()}과 비교한 큰 세액)`,
+      `비사업용 ${nblPart.calculatedTax.toLocaleString("ko-KR")} + 그 외 ` +
+      `${otherPart.calculatedTax.toLocaleString("ko-KR")} ` +
+      `(합산 누진세액 ${clause1.toLocaleString("ko-KR")}과 비교한 큰 세액)`,
   };
 }
 
@@ -615,7 +615,7 @@ const PART_LABEL: Record<SplitRatePart["kind"], string> = {
 /** 파트 차손 통산 내역 — 산출세액 단계 문구 끝에 붙인다. 파트 소득금액이 공제 후 값이라, 이 줄이 없으면 차손 파트가 소득 0으로만 보인다. */
 function lossOffsetNote(d: SplitPartRateResult): string {
   if (!d.lossOffset?.length) return "";
-  const rows = d.lossOffset.map((r) => `${PART_LABEL[r.from]} 양도차손 ${r.amount.toLocaleString()}을 ${PART_LABEL[r.to]} 양도소득금액에서 공제`);
+  const rows = d.lossOffset.map((r) => `${PART_LABEL[r.from]} 양도차손 ${r.amount.toLocaleString("ko-KR")}을 ${PART_LABEL[r.to]} 양도소득금액에서 공제`);
   return ` · ${rows.join(", ")}(${TRANSFER.LOSS_OFFSET})`;
 }
 
@@ -653,8 +653,8 @@ export function resolveSplitAwareTax(
       if (!keep) return { ...base, partRateBasisApplied: true };
       // 파트를 남기면 자산 breakdown의 「산출세액 (참고)」 산식 문구가 이 분기의 값(1호 합산 누진)을 설명해야 한다.
       const clause1Note =
-        `토지·건물 파트별 세율 비교(소득세법 §104⑤): 합산 누진세액 ${chosenTax.toLocaleString()}이 ` +
-        `자산별 합계 ${parts.perAssetTotal.toLocaleString()} 이상이라 합산 누진세액을 산출세액으로 한다`;
+        `토지·건물 파트별 세율 비교(소득세법 §104⑤): 합산 누진세액 ${chosenTax.toLocaleString("ko-KR")}이 ` +
+        `자산별 합계 ${parts.perAssetTotal.toLocaleString("ko-KR")} 이상이라 합산 누진세액을 산출세액으로 한다`;
       return {
         ...base,
         // 비주택은 자산 단위 문구(건물 취득일 하나로 본 단기세율 비교)가 파트 계산을 설명하지 못한다 — 파트 비교 문구로 바꾼다.
@@ -673,8 +673,8 @@ export function resolveSplitAwareTax(
       progressiveDeduction: deduction,
       surchargeSuspended: false,
       shortTermNote:
-        `토지·건물 파트별 세율 비교(소득세법 §104⑤): 합산 누진세액 ${chosenTax.toLocaleString()}이 ` +
-        `자산별 합계 ${parts.perAssetTotal.toLocaleString()}보다 크다${lossOffsetNote(parts)}`,
+        `토지·건물 파트별 세율 비교(소득세법 §104⑤): 합산 누진세액 ${chosenTax.toLocaleString("ko-KR")}이 ` +
+        `자산별 합계 ${parts.perAssetTotal.toLocaleString("ko-KR")}보다 크다${lossOffsetNote(parts)}`,
       splitPartDetail: parts,
       partRateBasisApplied: true,
     };
@@ -701,9 +701,9 @@ export function resolveSplitAwareTax(
     shortTermNote:
       `파트별 세율(소득세법 §104⑤2호): ` +
       parts.parts
-        .map((p) => `${label[p.kind]} ${pct(p.appliedRate)} ${p.calculatedTax.toLocaleString()}`)
+        .map((p) => `${label[p.kind]} ${pct(p.appliedRate)} ${p.calculatedTax.toLocaleString("ko-KR")}`)
         .join(" + ") +
-      ` (합산 누진세액 ${parts.aggregateProgressive.toLocaleString()}과 비교한 큰 세액)` +
+      ` (합산 누진세액 ${parts.aggregateProgressive.toLocaleString("ko-KR")}과 비교한 큰 세액)` +
       lossOffsetNote(parts),
     splitPartDetail: parts,
     partRateBasisApplied: true,

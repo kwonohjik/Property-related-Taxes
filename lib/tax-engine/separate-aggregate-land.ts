@@ -573,7 +573,7 @@ export function calculateSeparateAggregateTax(
   if (appliedCapRate !== undefined) {
     legalBasis.push(PROPERTY_SEPARATE.BURDEN_CAP);
     warnings.push(
-      `세부담상한(150%) 적용: 산출세액 ${grossTax.toLocaleString()} → 상한 세액 ${taxAfterCap.toLocaleString()}`,
+      `세부담상한(150%) 적용: 산출세액 ${grossTax.toLocaleString("ko-KR")} → 상한 세액 ${taxAfterCap.toLocaleString("ko-KR")}`,
     );
   }
 

@@ -7,10 +7,10 @@ import type { ExtractionRun } from "@/lib/one-house-ai/extract";
 export function OneHouseAiUsageCost({ model, usage }: { model: string; usage: ExtractionRun["usage"] }) {
   const cost = estimateUsageCostUsd(model, usage);
   const tokens = [
-    `입력 ${usage.input.toLocaleString()}`,
-    `캐시 읽기 ${usage.cacheRead.toLocaleString()}`,
-    `캐시 쓰기 ${usage.cacheWrite.toLocaleString()}`,
-    `출력 ${usage.output.toLocaleString()}`,
+    `입력 ${usage.input.toLocaleString("ko-KR")}`,
+    `캐시 읽기 ${usage.cacheRead.toLocaleString("ko-KR")}`,
+    `캐시 쓰기 ${usage.cacheWrite.toLocaleString("ko-KR")}`,
+    `출력 ${usage.output.toLocaleString("ko-KR")}`,
   ].join(" · ");
   return (
     <p className="text-caption text-muted-foreground" data-testid="one-house-ai-usage-cost">

@@ -20,7 +20,7 @@ export { parseAmount } from "@/lib/calc/number-parse";
 
 /** 원화 표시 (아라비아 숫자 + 천단위 콤마, "원" 단위 생략 — 사용자 정책 2026-05-03) */
 export function formatKRW(amount: number): string {
-  return amount.toLocaleString();
+  return amount.toLocaleString("ko-KR");
 }
 
 /**

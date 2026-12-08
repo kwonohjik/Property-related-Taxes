@@ -217,7 +217,7 @@ export function runLandContribEstimated(
         input.ownershipRatio,
       ),
       denominator: redevelopment.landStdPriceAtApproval,
-      rationale: `§166③ 토지 환산취득가 = 권리가액 ${redevelopment.rightsValue.toLocaleString()} × 취득시공시지가 ${(redevelopment.landStdPriceAtAcq ?? 0).toLocaleString()} / 인가시공시지가 ${(redevelopment.landStdPriceAtApproval ?? 0).toLocaleString()} = ${landResult.convertedAcquisition.toLocaleString()} / 개산공제 §163⑥ = ${computeLumpSumDeductionBase(redevelopment.landStdPriceAtAcq ?? 0, input.ownershipRatio).toLocaleString()} × ${lumpRatePct(input.isUnregistered)} = ${landResult.estimatedDeduction.toLocaleString()}`,
+      rationale: `§166③ 토지 환산취득가 = 권리가액 ${redevelopment.rightsValue.toLocaleString("ko-KR")} × 취득시공시지가 ${(redevelopment.landStdPriceAtAcq ?? 0).toLocaleString("ko-KR")} / 인가시공시지가 ${(redevelopment.landStdPriceAtApproval ?? 0).toLocaleString("ko-KR")} = ${landResult.convertedAcquisition.toLocaleString("ko-KR")} / 개산공제 §163⑥ = ${computeLumpSumDeductionBase(redevelopment.landStdPriceAtAcq ?? 0, input.ownershipRatio).toLocaleString("ko-KR")} × ${lumpRatePct(input.isUnregistered)} = ${landResult.estimatedDeduction.toLocaleString("ko-KR")}`,
     },
     estimatedLumpDeduction: landResult.estimatedDeduction,
     ...(landResult.carryoverGiftTaxApplied !== undefined
@@ -406,12 +406,12 @@ export function runHousingContribReceiveEstimated(
       ),
       denominator: redevelopment.housingStdPriceAtApproval,
       rationale:
-        `§166③ 주택 환산취득가 = 권리가액 ${redevelopment.rightsValue.toLocaleString()}` +
-        ` × 취득시PHD ${(redevelopment.housingStdPriceAtAcq ?? 0).toLocaleString()}` +
-        ` / 인가시PHD ${(redevelopment.housingStdPriceAtApproval ?? 0).toLocaleString()}` +
-        ` = ${housingResult.convertedAcquisition.toLocaleString()}` +
-        ` / 개산공제 §163⑥ = ${computeLumpSumDeductionBase(redevelopment.housingStdPriceAtAcq ?? 0, input.ownershipRatio).toLocaleString()} × ${lumpRatePct(input.isUnregistered)}` +
-        ` = ${housingResult.estimatedDeduction.toLocaleString()}`,
+        `§166③ 주택 환산취득가 = 권리가액 ${redevelopment.rightsValue.toLocaleString("ko-KR")}` +
+        ` × 취득시PHD ${(redevelopment.housingStdPriceAtAcq ?? 0).toLocaleString("ko-KR")}` +
+        ` / 인가시PHD ${(redevelopment.housingStdPriceAtApproval ?? 0).toLocaleString("ko-KR")}` +
+        ` = ${housingResult.convertedAcquisition.toLocaleString("ko-KR")}` +
+        ` / 개산공제 §163⑥ = ${computeLumpSumDeductionBase(redevelopment.housingStdPriceAtAcq ?? 0, input.ownershipRatio).toLocaleString("ko-KR")} × ${lumpRatePct(input.isUnregistered)}` +
+        ` = ${housingResult.estimatedDeduction.toLocaleString("ko-KR")}`,
     },
     estimatedLumpDeduction: housingResult.estimatedDeduction,
     // 입주권 청산금 수령 — 실제 양도차익에서 빠진 산입액은 나목이 안분한 몫이다(`runOriginalMember` 결과 echo와 같은 규약).

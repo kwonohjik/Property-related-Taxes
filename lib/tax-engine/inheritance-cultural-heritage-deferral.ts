@@ -136,7 +136,7 @@ export function calcCulturalHeritageDeferral(
             label: "문화유산 등 징수유예세액 (§74)",
             amount: -deferredTax,
             lawRef: INH.CULTURAL_HERITAGE_DEFERRAL_CALC,
-            note: `산출세액 ${computedTax.toLocaleString()} × (${qualifyingAssetValue.toLocaleString()} ÷ ${totalEstateWithPriorGifts.toLocaleString()})`,
+            note: `산출세액 ${computedTax.toLocaleString("ko-KR")} × (${qualifyingAssetValue.toLocaleString("ko-KR")} ÷ ${totalEstateWithPriorGifts.toLocaleString("ko-KR")})`,
           },
         ]
       : [];

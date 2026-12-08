@@ -159,7 +159,7 @@ export function KiwoomMarketCapHelper({
           <div className="space-y-1">
             <p>
               ✓ 직전 사업연도말 종가:{" "}
-              <strong>{info.close.toLocaleString()}</strong>원{" "}
+              <strong>{info.close.toLocaleString("ko-KR")}</strong>원{" "}
               <span className="text-emerald-700 dark:text-emerald-300">
                 ({info.priorTradingDate && info.priorTradingDate !== info.date
                   ? `${info.date} 비거래일 → 직전 거래일 ${info.priorTradingDate}`
@@ -175,12 +175,12 @@ export function KiwoomMarketCapHelper({
               <div className="flex justify-between">
                 <span>종가 × 본인 단독 보유 주식수</span>
                 <span className="tabular-nums">
-                  {info.close.toLocaleString()} × {selfShares.toLocaleString()}
+                  {info.close.toLocaleString("ko-KR")} × {selfShares.toLocaleString("ko-KR")}
                 </span>
               </div>
               <div className="flex justify-between border-t border-emerald-100 pt-0.5">
                 <span className="font-semibold">= 본인 단독 시가총액</span>
-                <strong className="tabular-nums">{info.selfCap.toLocaleString()}원</strong>
+                <strong className="tabular-nums">{info.selfCap.toLocaleString("ko-KR")}원</strong>
               </div>
               {info.selfCap >= 5_000_000_000 ? (
                 <p className="text-rose-700 font-semibold text-right dark:text-rose-300">
@@ -195,12 +195,12 @@ export function KiwoomMarketCapHelper({
                 <div className="flex justify-between">
                   <span>종가 × 합산 보유 주식수</span>
                   <span className="tabular-nums">
-                    {info.close.toLocaleString()} × {combinedShares.toLocaleString()}
+                    {info.close.toLocaleString("ko-KR")} × {combinedShares.toLocaleString("ko-KR")}
                   </span>
                 </div>
                 <div className="flex justify-between border-t border-emerald-100 pt-0.5">
                   <span className="font-semibold">= 합산 시가총액</span>
-                  <strong className="tabular-nums">{info.combinedCap.toLocaleString()}원</strong>
+                  <strong className="tabular-nums">{info.combinedCap.toLocaleString("ko-KR")}원</strong>
                 </div>
                 {info.combinedCap >= 5_000_000_000 ? (
                   <p className="text-rose-700 font-semibold text-right dark:text-rose-300">

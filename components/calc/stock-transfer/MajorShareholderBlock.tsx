@@ -115,7 +115,7 @@ function IssuedSharesReadout({ total }: { total: string }) {
     <p className="text-xs text-violet-700 dark:text-violet-300">
       발행주식 총수{" "}
       {parsed > 0 ? (
-        <strong>{parsed.toLocaleString()}주</strong>
+        <strong>{parsed.toLocaleString("ko-KR")}주</strong>
       ) : (
         <strong className="text-violet-700 dark:text-violet-400">미입력</strong>
       )}

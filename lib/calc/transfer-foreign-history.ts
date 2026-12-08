@@ -22,7 +22,7 @@ export function foreignResultSummaryItems(resultData: Record<string, unknown>): 
   const items: HistorySummaryItem[] = [];
   const add = (label: string, key: string) => {
     const v = r[key];
-    if (typeof v === "number" && v !== 0) items.push({ label, value: v.toLocaleString() });
+    if (typeof v === "number" && v !== 0) items.push({ label, value: v.toLocaleString("ko-KR") });
   };
   if (r.isLiable === false) {
     items.push({ label: "과세 여부", value: "납세의무 없음 (국외자산 양도 5년 거주 요건 미충족)" });

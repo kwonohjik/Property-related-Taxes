@@ -481,15 +481,15 @@ export function FamilyBusinessInheritanceTransferSection({ asset, onChange, tran
                     엔진은 `(원취득가 + 자본적지출) × 적용률`인데 괄호가 없으면
                     「원취득가 + (자본적지출 × 적용률)」로 읽힌다 — 산식이 거짓이 된다. */}
                 피상속인 {previewFb!.decedentCapitalExpenditure ? "(" : ""}원취득가액{" "}
-                {previewFb!.decedentAcquisitionPrice.toLocaleString()}
+                {previewFb!.decedentAcquisitionPrice.toLocaleString("ko-KR")}
                 {previewFb!.decedentCapitalExpenditure
-                  ? ` + 자본적지출 ${previewFb!.decedentCapitalExpenditure.toLocaleString()})`
+                  ? ` + 자본적지출 ${previewFb!.decedentCapitalExpenditure.toLocaleString("ko-KR")})`
                   : ""}
                 {" × "}{formatFractionPercent(rateFrac!.numerator, rateFrac!.denominator)}%
-                {" + "}상속개시일 평가액 {previewFb!.inheritanceMarketValue.toLocaleString()}
+                {" + "}상속개시일 평가액 {previewFb!.inheritanceMarketValue.toLocaleString("ko-KR")}
                 {" × "}{formatFractionPercent(rateFrac!.denominator - rateFrac!.numerator, rateFrac!.denominator)}%
                 {" = "}
-                <strong>{previewValue.toLocaleString()}</strong>
+                <strong>{previewValue.toLocaleString("ko-KR")}</strong>
               </p>
               <p className="text-micro text-emerald-700 dark:text-emerald-400">
                 ※ 최종 의제 취득가액은 엔진 계산 결과로 확인하세요.

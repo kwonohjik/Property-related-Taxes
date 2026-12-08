@@ -349,7 +349,7 @@ export function PointBlock({
     >
       <div className="flex h-9 items-center rounded-md border border-input bg-muted/40 px-3 text-sm tabular-nums text-muted-foreground">
         {landStdPrice !== null
-          ? landStdPrice.toLocaleString()
+          ? landStdPrice.toLocaleString("ko-KR")
           : <span className="text-muted-foreground">자동 계산</span>}
       </div>
     </FieldCard>
@@ -393,7 +393,7 @@ export function PointBlock({
             >
               <div className="flex h-9 items-center rounded-md border border-input bg-muted/40 px-3 text-sm tabular-nums text-muted-foreground">
                 {housingLandStd !== null
-                  ? housingLandStd.toLocaleString()
+                  ? housingLandStd.toLocaleString("ko-KR")
                   : <span className="text-muted-foreground">자동 계산</span>}
               </div>
             </FieldCard>
@@ -404,7 +404,7 @@ export function PointBlock({
             >
               <div className="flex h-9 items-center rounded-md border border-input bg-muted/40 px-3 text-sm tabular-nums text-muted-foreground">
                 {commercialLandStd !== null
-                  ? commercialLandStd.toLocaleString()
+                  ? commercialLandStd.toLocaleString("ko-KR")
                   : <span className="text-muted-foreground">자동 계산</span>}
               </div>
             </FieldCard>
@@ -513,15 +513,15 @@ export function PointBlock({
             <div className={`rounded-md px-3 py-2 text-sm space-y-1 ${toneClasses ? toneClasses.summary : "bg-muted/40 border border-border text-foreground"}`}>
               <div className="flex justify-between items-center text-xs">
                 <span>주택분 기준시가 합계 (주택분토지 + 주택건물)</span>
-                <span className="font-mono tabular-nums">{housingTotal.toLocaleString()}</span>
+                <span className="font-mono tabular-nums">{housingTotal.toLocaleString("ko-KR")}</span>
               </div>
               <div className="flex justify-between items-center text-xs">
                 <span>상가분 기준시가 합계 (상가분토지 + 상가건물)</span>
-                <span className="font-mono tabular-nums">{commercialTotal.toLocaleString()}</span>
+                <span className="font-mono tabular-nums">{commercialTotal.toLocaleString("ko-KR")}</span>
               </div>
               <div className="flex justify-between items-center pt-1 border-t border-current/20">
                 <span className="text-xs font-semibold">전체 합산기준시가 (주택분 + 상가분)</span>
-                <span className="font-semibold tabular-nums">{total.toLocaleString()}</span>
+                <span className="font-semibold tabular-nums">{total.toLocaleString("ko-KR")}</span>
               </div>
             </div>
           );
@@ -532,7 +532,7 @@ export function PointBlock({
           <div className={`rounded-md px-3 py-2 text-sm ${toneClasses ? toneClasses.summary : "bg-muted/40 border border-border text-foreground"}`}>
             <div className="flex justify-between items-center">
               <span className="text-xs font-semibold">{labels.totalLabel}</span>
-              <span className="font-semibold tabular-nums">{total.toLocaleString()}</span>
+              <span className="font-semibold tabular-nums">{total.toLocaleString("ko-KR")}</span>
             </div>
           </div>
         );

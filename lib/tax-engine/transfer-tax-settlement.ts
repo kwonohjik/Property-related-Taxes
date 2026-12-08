@@ -64,10 +64,10 @@ export function computeSettlement(input: SettlementInput): SettlementResult {
   const step: CalculationStep = {
     label: "예정신고 기납부세액 정산",
     formula:
-      `국세 ${nationalDue.toLocaleString()} − 기납부 ${input.priorPaidTax.toLocaleString()} = ` +
+      `국세 ${nationalDue.toLocaleString("ko-KR")} − 기납부 ${input.priorPaidTax.toLocaleString("ko-KR")} = ` +
       (input.priorPaidTax <= nationalDue
-        ? `추가납부 ${settlementAdditionalPayable.toLocaleString()}`
-        : `환급 ${settlementRefund.toLocaleString()}`),
+        ? `추가납부 ${settlementAdditionalPayable.toLocaleString("ko-KR")}`
+        : `환급 ${settlementRefund.toLocaleString("ko-KR")}`),
     amount: settlementAdditionalPayable,
     legalBasis: PENALTY.FINAL_RETURN_SETTLEMENT,
   };

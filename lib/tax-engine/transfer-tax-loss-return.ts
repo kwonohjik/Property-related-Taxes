@@ -143,7 +143,7 @@ export function buildLossTransferTaxResult({
   const selfBuiltEcho = selfBuiltHousingEchoOf(selfBuiltAxis, pt0);
   const lit0 = pt0 > 0 ? applyRate(pt0, 0.1) : 0;
   if (pt0 > 0) {
-    steps.push({ label: "지방소득세", formula: `${pt0.toLocaleString()} × 10%`, amount: lit0, legalBasis: TRANSFER.LOCAL_INCOME_TAX });
+    steps.push({ label: "지방소득세", formula: `${pt0.toLocaleString("ko-KR")} × 10%`, amount: lit0, legalBasis: TRANSFER.LOCAL_INCOME_TAX });
   }
   /**
    * 🔑 **양도차손 경로도 국세기본법 §47의2~§47의4 가산세를 싣는다** (2026-08-13 F33).
@@ -176,7 +176,7 @@ export function buildLossTransferTaxResult({
   if (lossTotalTax > 0) {
     steps.push({
       label: "총 납부세액",
-      formula: `가산세 합계 ${(pt0 + lossFilingDelayed).toLocaleString()} + 지방소득세 ${lit0.toLocaleString()}${lossLocalPenalty && lossLocalPenalty.total > 0 ? ` + 지방소득세 가산세 ${lossLocalPenalty.total.toLocaleString()}` : ""}`,
+      formula: `가산세 합계 ${(pt0 + lossFilingDelayed).toLocaleString("ko-KR")} + 지방소득세 ${lit0.toLocaleString("ko-KR")}${lossLocalPenalty && lossLocalPenalty.total > 0 ? ` + 지방소득세 가산세 ${lossLocalPenalty.total.toLocaleString("ko-KR")}` : ""}`,
       amount: lossTotalTax,
       legalBasis: TRANSFER.BUILDING_PENALTY,
     });

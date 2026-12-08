@@ -28,7 +28,7 @@ export function TransferSidebarSummary({ summary }: { summary: TransferPerAssetS
           {note && <span className="text-xs text-muted-foreground">{note}</span>}
         </div>
         {value > 0 ? (
-          <p className="text-right font-mono tabular-nums">{value.toLocaleString()}</p>
+          <p className="text-right font-mono tabular-nums">{value.toLocaleString("ko-KR")}</p>
         ) : pending ? (
           <p className="text-right text-xs text-muted-foreground">계산 후 표시</p>
         ) : (
@@ -46,7 +46,7 @@ export function TransferSidebarSummary({ summary }: { summary: TransferPerAssetS
           : row.saleIsApportioned
           ? "기준시가 안분"
           : row.ownershipRatio < 1
-            ? `지분 ${(row.ownershipRatio * 100).toLocaleString(undefined, { maximumFractionDigits: 2 })}%`
+            ? `지분 ${(row.ownershipRatio * 100).toLocaleString("ko-KR", { maximumFractionDigits: 2 })}%`
             : undefined;
         return (
           // 자산 2건 이상일 때 자산 사이에 구분선(상단 border) 삽입
@@ -84,7 +84,7 @@ export function TransferSidebarSummary({ summary }: { summary: TransferPerAssetS
         <div className="flex items-baseline justify-between gap-2 border-t pt-2 text-sm font-semibold">
           <span>합계 양도가액</span>
           <span className="text-right font-mono tabular-nums">
-            {summary.totalSalePrice.toLocaleString()}
+            {summary.totalSalePrice.toLocaleString("ko-KR")}
           </span>
         </div>
       )}

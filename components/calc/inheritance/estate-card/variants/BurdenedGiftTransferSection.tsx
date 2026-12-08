@@ -328,7 +328,7 @@ export function BurdenedGiftTransferSection({
                 hint="위 등급 환산값을 씁니다. 직접 입력하려면 등급 환산을 끄세요."
               >
                 <p data-testid="bg-transfer-acq-stdprice-grade" className="font-mono tabular-nums text-sm">
-                  {landGradeStd.toLocaleString()}
+                  {landGradeStd.toLocaleString("ko-KR")}
                 </p>
               </FieldCard>
             ) : (

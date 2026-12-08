@@ -359,11 +359,11 @@ export function calculateFilingPenalty(
   steps.push({
     label: "납부세액 (가산세 기준)",
     formula: [
-      `결정세액 ${input.determinedTax.toLocaleString()}`,
-      input.priorPaidTax      > 0 ? `− 기납부 ${input.priorPaidTax.toLocaleString()}` : null,
-      input.originalFiledTax  > 0 ? `− 당초신고 ${input.originalFiledTax.toLocaleString()}` : null,
-      input.interestSurcharge > 0 ? `− 이자상당액 ${input.interestSurcharge.toLocaleString()}` : null,
-      input.excessRefundAmount > 0 ? `+ 초과환급 ${input.excessRefundAmount.toLocaleString()}` : null,
+      `결정세액 ${input.determinedTax.toLocaleString("ko-KR")}`,
+      input.priorPaidTax      > 0 ? `− 기납부 ${input.priorPaidTax.toLocaleString("ko-KR")}` : null,
+      input.originalFiledTax  > 0 ? `− 당초신고 ${input.originalFiledTax.toLocaleString("ko-KR")}` : null,
+      input.interestSurcharge > 0 ? `− 이자상당액 ${input.interestSurcharge.toLocaleString("ko-KR")}` : null,
+      input.excessRefundAmount > 0 ? `+ 초과환급 ${input.excessRefundAmount.toLocaleString("ko-KR")}` : null,
     ].filter(Boolean).join(" "),
     amount: penaltyBase,
     legalBasis: PENALTY.ADDENDUM_2015,
@@ -414,7 +414,7 @@ export function calculateFilingPenalty(
 
     steps.push({
       label: "가목 — 부정행위분",
-      formula: `${fraudBase.toLocaleString()} × ${fraudRateLabel}${
+      formula: `${fraudBase.toLocaleString("ko-KR")} × ${fraudRateLabel}${
         input.penaltyReason === "offshore_fraud" ? " (역외거래)" : ""
       }`,
       amount: fraudPart,
@@ -422,13 +422,13 @@ export function calculateFilingPenalty(
     });
     steps.push({
       label: "나목 — 그 밖의 과소신고분",
-      formula: `${normalBase.toLocaleString()} × ${normalRateLabel}`,
+      formula: `${normalBase.toLocaleString("ko-KR")} × ${normalRateLabel}`,
       amount: normalPart,
       legalBasis,
     });
     steps.push({
       label: "신고불성실가산세",
-      formula: `가목 ${fraudPart.toLocaleString()} + 나목 ${normalPart.toLocaleString()}`,
+      formula: `가목 ${fraudPart.toLocaleString("ko-KR")} + 나목 ${normalPart.toLocaleString("ko-KR")}`,
       amount: filingPenalty,
       legalBasis,
     });
@@ -468,7 +468,7 @@ export function calculateFilingPenalty(
 
   steps.push({
     label: "신고불성실가산세",
-    formula: `납부세액 ${penaltyBase.toLocaleString()} × ${rateLabel}`,
+    formula: `납부세액 ${penaltyBase.toLocaleString("ko-KR")} × ${rateLabel}`,
     amount: grossFilingPenalty,
     legalBasis,
   });
@@ -495,14 +495,14 @@ export function calculateFilingPenalty(
     steps.push({
       label: `기한 후 신고 감면 (${Math.round(reduction.rate * 100)}%)`,
       formula:
-        `${grossFilingPenalty.toLocaleString()} × ${Math.round(reduction.rate * 100)}%`,
+        `${grossFilingPenalty.toLocaleString("ko-KR")} × ${Math.round(reduction.rate * 100)}%`,
       amount: -lateFilingReductionAmount,
       legalBasis: reduction.ruleRef,
     });
     steps.push({
       label: "신고불성실가산세 (감면 후)",
       formula:
-        `${grossFilingPenalty.toLocaleString()} − ${lateFilingReductionAmount.toLocaleString()}`,
+        `${grossFilingPenalty.toLocaleString("ko-KR")} − ${lateFilingReductionAmount.toLocaleString("ko-KR")}`,
       amount: filingPenalty,
       legalBasis,
     });
@@ -588,10 +588,10 @@ export function calculateDelayedPaymentPenalty(
         ? breakdown
             .map(
               (b) =>
-                `${b.effectiveFrom} 시행분 ${b.days}일 × ${(b.dailyRate * 100).toFixed(4)}% = ${b.amount.toLocaleString()}`,
+                `${b.effectiveFrom} 시행분 ${b.days}일 × ${(b.dailyRate * 100).toFixed(4)}% = ${b.amount.toLocaleString("ko-KR")}`,
             )
             .join(" + ")
-        : `미납세액 ${input.unpaidTax.toLocaleString()} × ${elapsedDays}일 × ${rateLabel}`,
+        : `미납세액 ${input.unpaidTax.toLocaleString("ko-KR")} × ${elapsedDays}일 × ${rateLabel}`,
     amount: delayedPaymentPenalty,
     legalBasis: PENALTY.DAILY_RATE,
   });
@@ -645,19 +645,19 @@ export function formatFilingPenaltyFormula(
     const fraudPart = truncateToWon(applyRate(s.fraudBase, s.fraudRate));
     const normalPart = truncateToWon(applyRate(s.normalBase, s.normalRate));
     return (
-      `가목 ${s.fraudBase.toLocaleString()} × ${(s.fraudRate * 100).toFixed(0)}% = ${fraudPart.toLocaleString()}` +
-      ` + 나목 ${s.normalBase.toLocaleString()} × ${(s.normalRate * 100).toFixed(0)}% = ${normalPart.toLocaleString()}`
+      `가목 ${s.fraudBase.toLocaleString("ko-KR")} × ${(s.fraudRate * 100).toFixed(0)}% = ${fraudPart.toLocaleString("ko-KR")}` +
+      ` + 나목 ${s.normalBase.toLocaleString("ko-KR")} × ${(s.normalRate * 100).toFixed(0)}% = ${normalPart.toLocaleString("ko-KR")}`
     );
   }
   const gross =
-    `${baseLabel ? baseLabel + " " : ""}${f.penaltyBase.toLocaleString()}` +
+    `${baseLabel ? baseLabel + " " : ""}${f.penaltyBase.toLocaleString("ko-KR")}` +
     ` × ${(f.penaltyRate * 100).toFixed(0)}%`;
   // 🔴 G-05 — 감면이 있으면 「감면 전 − 감면액」까지 적어야 산식이 금액을 재현한다.
   if (f.lateFilingReductionRate > 0) {
     return (
-      `${gross} = ${f.grossFilingPenalty.toLocaleString()}` +
+      `${gross} = ${f.grossFilingPenalty.toLocaleString("ko-KR")}` +
       ` − 감면 ${Math.round(f.lateFilingReductionRate * 100)}%` +
-      ` ${f.lateFilingReductionAmount.toLocaleString()}`
+      ` ${f.lateFilingReductionAmount.toLocaleString("ko-KR")}`
     );
   }
   return gross;
@@ -687,11 +687,11 @@ export function formatDelayedPaymentFormula(
     return d.breakdown
       .map(
         (b) =>
-          `${b.effectiveFrom} 시행분 ${b.days}일 × ${(b.dailyRate * 100).toFixed(4)}% = ${b.amount.toLocaleString()}`,
+          `${b.effectiveFrom} 시행분 ${b.days}일 × ${(b.dailyRate * 100).toFixed(4)}% = ${b.amount.toLocaleString("ko-KR")}`,
       )
       .join(" + ");
   }
-  return `${baseLabel ? baseLabel + " " : ""}${d.unpaidTax.toLocaleString()} × ${d.elapsedDays}일 × ${(d.dailyRate * 100).toFixed(4)}%`;
+  return `${baseLabel ? baseLabel + " " : ""}${d.unpaidTax.toLocaleString("ko-KR")} × ${d.elapsedDays}일 × ${(d.dailyRate * 100).toFixed(4)}%`;
 }
 
 // ============================================================

@@ -450,8 +450,8 @@ export function validateInheritanceSplitPaymentLimit(
   const requested = parseAmount(slice.splitPaymentAmount);
   if (requested <= split.maxSplitAmount) return null;
   return (
-    `분납 희망액(${requested.toLocaleString()}원)이 최대 분납액(${split.maxSplitAmount.toLocaleString()}원)을 넘습니다. ` +
-    `결정세액 ${finalTax.toLocaleString()}원 기준 한도(2천만원 이하는 1천만원 초과분, 2천만원 초과는 세액의 50%)입니다. ` +
+    `분납 희망액(${requested.toLocaleString("ko-KR")}원)이 최대 분납액(${split.maxSplitAmount.toLocaleString("ko-KR")}원)을 넘습니다. ` +
+    `결정세액 ${finalTax.toLocaleString("ko-KR")}원 기준 한도(2천만원 이하는 1천만원 초과분, 2천만원 초과는 세액의 50%)입니다. ` +
     "희망액을 한도 이하로 고치거나 비워 두세요(비우면 최대 분납액으로 신청합니다)."
   );
 }

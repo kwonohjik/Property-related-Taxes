@@ -72,17 +72,17 @@ export function KiwoomValuationResultCard({
         </p>
         <p>
           거래일 <strong>{info.tradingDays}</strong>일 · 종가합계{" "}
-          <strong>{info.sum.toLocaleString()}</strong>원
+          <strong>{info.sum.toLocaleString("ko-KR")}</strong>원
         </p>
         <p>
           전후 2개월 종가 단순평균 ={" "}
           <Frac
-            top={<strong>{info.sum.toLocaleString()}</strong>}
+            top={<strong>{info.sum.toLocaleString("ko-KR")}</strong>}
             bottom={<strong>{info.tradingDays}</strong>}
           />{" "}
           ={" "}
           <strong className="text-emerald-900 text-sm dark:text-emerald-200">
-            {info.average.toLocaleString()}
+            {info.average.toLocaleString("ko-KR")}
           </strong>
           원 (원미만 절사)
         </p>
@@ -119,7 +119,7 @@ export function KiwoomValuationResultCard({
                 >
                   <span>{iso}</span>
                   <span>
-                    {isTrading ? `${close.toLocaleString()}원` : label || "—"}
+                    {isTrading ? `${close.toLocaleString("ko-KR")}원` : label || "—"}
                   </span>
                 </div>
               );

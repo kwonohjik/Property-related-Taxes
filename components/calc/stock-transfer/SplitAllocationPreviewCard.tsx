@@ -17,9 +17,9 @@ import type { StockTransferFormData } from "@/lib/stores/calc-wizard-stock-form"
 
 const METHOD_LABEL = { specific: "개별법", fifo: "선입선출법", moving_avg: "이동평균법" } as const;
 const fmtDate = (d: Date) => d.toISOString().slice(0, 10);
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("ko-KR");
 /** 이동평균법의 ① 채택 주식수는 풀 비율 안분이라 소수가 될 수 있다 */
-const fmtShares = (n: number) => (Number.isInteger(n) ? n : Number(n.toFixed(2))).toLocaleString();
+const fmtShares = (n: number) => (Number.isInteger(n) ? n : Number(n.toFixed(2))).toLocaleString("ko-KR");
 
 export function SplitAllocationPreviewCard({
   form,

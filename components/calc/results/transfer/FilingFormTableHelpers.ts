@@ -393,7 +393,7 @@ export function buildRows(
         setRoseNote(
           "acquisitionPrice",
           part.key,
-          `${part.label}: 「소득세법」 §97②2호 단서 — 환산취득가액 ${part.acquisitionPrice.toLocaleString()}을 차감하지 않고 자본적지출·양도비를 필요경비로 적용`,
+          `${part.label}: 「소득세법」 §97②2호 단서 — 환산취득가액 ${part.acquisitionPrice.toLocaleString("ko-KR")}을 차감하지 않고 자본적지출·양도비를 필요경비로 적용`,
         );
       }
     }
@@ -442,7 +442,7 @@ export function buildRows(
       setRoseNote(
         "expenses",
         "total",
-        `자본적지출·양도비 ${notDeducted.toLocaleString()}은 필요경비개산공제로 갈음되어 차감되지 않습니다 (소득세법 시행령 §163⑥)`,
+        `자본적지출·양도비 ${notDeducted.toLocaleString("ko-KR")}은 필요경비개산공제로 갈음되어 차감되지 않습니다 (소득세법 시행령 §163⑥)`,
       );
     }
   } else {
@@ -467,7 +467,7 @@ export function buildRows(
     setRoseNote(
       "acquisitionPrice",
       "total",
-      `감가상각비 ${depreciation.toLocaleString()}을 공제한 취득가액입니다 (소득세법 §97③ · 별지 제84호서식 부표3 ④)`,
+      `감가상각비 ${depreciation.toLocaleString("ko-KR")}을 공제한 취득가액입니다 (소득세법 §97③ · 별지 제84호서식 부표3 ④)`,
     );
   }
 
@@ -498,7 +498,7 @@ export function buildRows(
       setRoseNote(
         "transferGain",
         "total",
-        `양도차손 ${Math.abs(effGain).toLocaleString()}이 발생했습니다. 같은 과세연도에 양도한 다른 자산이 있으면 연간 합산에서 통산할 수 있습니다 (소득세법 §102②).`,
+        `양도차손 ${Math.abs(effGain).toLocaleString("ko-KR")}이 발생했습니다. 같은 과세연도에 양도한 다른 자산이 있으면 연간 합산에서 통산할 수 있습니다 (소득세법 §102②).`,
       );
     }
   }

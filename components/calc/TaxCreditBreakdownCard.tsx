@@ -25,7 +25,7 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 // ============================================================
 
 function Amt({ val }: { val: number }) {
-  return <span className="font-mono tabular-nums">{val.toLocaleString()}</span>;
+  return <span className="font-mono tabular-nums">{val.toLocaleString("ko-KR")}</span>;
 }
 
 // ============================================================
@@ -210,16 +210,16 @@ function buildSection30Formula(
             {perAsset.map((p, i) => (
               <tr key={i}>
                 <td className="text-left">{p.name}</td>
-                <td className="text-right font-mono tabular-nums">{p.priorValue.toLocaleString()}</td>
-                <td className="text-right font-mono tabular-nums">{p.base.toLocaleString()}</td>
-                <td className="text-right font-mono tabular-nums">{p.credit.toLocaleString()}</td>
+                <td className="text-right font-mono tabular-nums">{p.priorValue.toLocaleString("ko-KR")}</td>
+                <td className="text-right font-mono tabular-nums">{p.base.toLocaleString("ko-KR")}</td>
+                <td className="text-right font-mono tabular-nums">{p.credit.toLocaleString("ko-KR")}</td>
               </tr>
             ))}
             <tr className="border-t border-gray-200 dark:border-gray-700 font-semibold">
               <td className="text-left">합계</td>
-              <td className="text-right font-mono tabular-nums">{priorSum.toLocaleString()}</td>
+              <td className="text-right font-mono tabular-nums">{priorSum.toLocaleString("ko-KR")}</td>
               <td></td>
-              <td className="text-right font-mono tabular-nums">{creditAmount.toLocaleString()}</td>
+              <td className="text-right font-mono tabular-nums">{creditAmount.toLocaleString("ko-KR")}</td>
             </tr>
           </tbody>
         </table>
@@ -401,7 +401,7 @@ function CreditRow({ label, amount, lawRef, highlight, formula }: CreditRowProps
               : "text-blue-700 dark:text-blue-400"
           }`}
         >
-          - {amount.toLocaleString()}
+          - {amount.toLocaleString("ko-KR")}
         </span>
       </div>
       {/* 접혀도 마운트 — 인쇄 시 자동 펼침 (print-only-css-toggle, RO2612 print-wiring-06) */}

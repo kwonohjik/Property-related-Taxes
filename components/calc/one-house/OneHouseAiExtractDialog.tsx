@@ -155,7 +155,7 @@ export function OneHouseAiExtractDialog({ form, onApply }: Props) {
               className="w-full rounded-md border border-input bg-background px-3 py-2 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             />
             <p className={`text-right text-xs ${overLimit ? "text-rose-700 dark:text-rose-400" : "text-muted-foreground"}`}>
-              {length.toLocaleString()} / {ONE_HOUSE_AI_TEXT_MAX.toLocaleString()}자
+              {length.toLocaleString("ko-KR")} / {ONE_HOUSE_AI_TEXT_MAX.toLocaleString("ko-KR")}자
             </p>
           </div>
 

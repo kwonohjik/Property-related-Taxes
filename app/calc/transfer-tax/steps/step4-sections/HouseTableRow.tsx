@@ -60,7 +60,7 @@ function fmtPrice(s: string): string {
   if (n === 0) return "—";
   if (n >= 100_000_000) return `${(n / 100_000_000).toFixed(1)}억`;
   if (n >= 10_000) return `${Math.floor(n / 10_000)}만`;
-  return n.toLocaleString();
+  return n.toLocaleString("ko-KR");
 }
 
 // ============================================================

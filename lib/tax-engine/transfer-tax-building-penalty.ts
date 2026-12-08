@@ -117,7 +117,7 @@ export function resolveExtensionPenaltyBase(
     if (fullBuildingBase > 0 && extensionAppraisal > fullBuildingBase) {
       throw new TaxCalculationError(
         TaxErrorCode.INVALID_INPUT,
-        `증축한 부분의 감정가액이 감정가액(${fullBuildingBase.toLocaleString()}원)보다 클 수 없습니다.`,
+        `증축한 부분의 감정가액이 감정가액(${fullBuildingBase.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`,
       );
     }
     return extensionAppraisal;
@@ -196,7 +196,7 @@ export function splitExtensionPenaltyBase(
   if (full > 0 && extensionAppraisal > full) {
     throw new TaxCalculationError(
       TaxErrorCode.INVALID_INPUT,
-      `증축한 부분의 감정가액이 건물 감정가액(${full.toLocaleString()}원)보다 클 수 없습니다.`,
+      `증축한 부분의 감정가액이 건물 감정가액(${full.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`,
     );
   }
   return extensionAppraisal;

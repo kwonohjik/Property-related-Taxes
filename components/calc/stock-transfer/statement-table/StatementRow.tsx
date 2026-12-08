@@ -55,7 +55,7 @@ function CandidateChips({
           className="rounded border border-green-300 bg-green-100 px-1.5 py-0.5 text-micro text-green-800 hover:bg-green-200"
           title={`${it.label} 값을 이 칸에 넣습니다`}
         >
-          {it.label} {Number(it.value).toLocaleString()}
+          {it.label} {Number(it.value).toLocaleString("ko-KR")}
         </button>
       ))}
     </div>

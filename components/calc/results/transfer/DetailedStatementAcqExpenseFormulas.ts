@@ -43,8 +43,8 @@ export function buildAcquisitionPriceFormula(
    */
   aggModes?: Set<AggHeadingMode>,
 ): ReactNode {
-  const capExStr = capEx > 0 ? ` + 자본적지출 ${capEx.toLocaleString()}` : "";
-  const depStr = depreciation > 0 ? ` − 감가상각비 ${depreciation.toLocaleString()} (소득세법 §97③)` : "";
+  const capExStr = capEx > 0 ? ` + 자본적지출 ${capEx.toLocaleString("ko-KR")}` : "";
+  const depStr = depreciation > 0 ? ` − 감가상각비 ${depreciation.toLocaleString("ko-KR")} (소득세법 §97③)` : "";
   // 환산취득가 = 양도가액 × (취득시 기준시가 ÷ 양도시 기준시가) — 분수를 Frac로 표기 (PR #746 표준).
   const estFrac = (prefix: string, stdAcq: number, stdTransfer: number, suffix: string): ReactNode =>
     createElement(
@@ -52,8 +52,8 @@ export function buildAcquisitionPriceFormula(
       null,
       prefix,
       createElement(Frac, {
-        top: `취득시 기준시가 ${stdAcq.toLocaleString()}`,
-        bottom: `양도시 기준시가 ${stdTransfer.toLocaleString()}`,
+        top: `취득시 기준시가 ${stdAcq.toLocaleString("ko-KR")}`,
+        bottom: `양도시 기준시가 ${stdTransfer.toLocaleString("ko-KR")}`,
       }),
       suffix,
     );
@@ -88,7 +88,7 @@ export function buildAcquisitionPriceFormula(
       const stdTransfer = a.estimatedStdPriceAtTransfer;
       return stdAcq != null && stdTransfer != null
         ? estFrac(
-            `증여자 취득 당시 환산취득가 ${fmt(a.acquisitionPrice)} = 양도가액 ${totalTransferPrice.toLocaleString()} × `,
+            `증여자 취득 당시 환산취득가 ${fmt(a.acquisitionPrice)} = 양도가액 ${totalTransferPrice.toLocaleString("ko-KR")} × `,
             stdAcq,
             stdTransfer,
             `${capExStr} — 이월과세 §97의2① (증여자 취득가액 승계·시행령 §163⑨)`,
@@ -117,9 +117,9 @@ export function buildAcquisitionPriceFormula(
     const imputedTerms = `${decedent} × ${ratePct}% + 상속개시일 평가액 ${fmt(fb.inheritanceMarketValue)} × ${restPct}%`;
     // 자본적지출 가산·감가상각비(§97③) 공제는 의제 취득가액 등식 **밖**이다 — 꼬리에 붙이면 「의제 = … − 감가상각비」로 등식이 깨진다(칸 값 = 공제 후).
     if (capExStr || depStr) {
-      const depTail = depreciation > 0 ? ` − 감가상각비 ${depreciation.toLocaleString()}` : "";
+      const depTail = depreciation > 0 ? ` − 감가상각비 ${depreciation.toLocaleString("ko-KR")}` : "";
       const depBasis = depreciation > 0 ? " (감가상각비 소득세법 §97③)" : "";
-      return `의제 취득가액 ${fmt(fb.imputedAcquisitionPrice)}(= ${imputedTerms})${capExStr}${depTail} = ${singleAcq.toLocaleString()}${depBasis} — ${TRANSFER.CARRYOVER_FAMILY_BUSINESS}`;
+      return `의제 취득가액 ${fmt(fb.imputedAcquisitionPrice)}(= ${imputedTerms})${capExStr}${depTail} = ${singleAcq.toLocaleString("ko-KR")}${depBasis} — ${TRANSFER.CARRYOVER_FAMILY_BUSINESS}`;
     }
     return `의제 취득가액 ${fmt(fb.imputedAcquisitionPrice)} = ${imputedTerms} — ${TRANSFER.CARRYOVER_FAMILY_BUSINESS}`;
   }
@@ -147,8 +147,8 @@ export function buildAcquisitionPriceFormula(
     const transferExp = Math.max(0, (result.expenses ?? 0) - capEx);
     // RO2612 r2-transfer-new-04 — 머리는 **칸 값(자본적지출)** 으로 끝난다. 양도비는 필요경비 칸(행)이 적으므로
     // 나목 합계(자본적지출 + 양도비)는 비교 근거 괄호에만 둔다 — 종전 「자본적지출 + 양도비 = 나목 합계」는 칸 값과 달랐다.
-    const head = `자본적지출 ${capEx.toLocaleString()} — 「소득세법」 §97②2호 단서 적용`;
-    const transferExpNote = transferExp > 0 ? ` · 양도비 ${transferExp.toLocaleString()}는 필요경비 칸에 적습니다` : "";
+    const head = `자본적지출 ${capEx.toLocaleString("ko-KR")} — 「소득세법」 §97②2호 단서 적용`;
+    const transferExpNote = transferExp > 0 ? ` · 양도비 ${transferExp.toLocaleString("ko-KR")}는 필요경비 칸에 적습니다` : "";
     const cmp = result.swapComparison;
     // `swapComparison`이 없는 경로(분리 입력이 아닌 legacy)에서는 비교 괄호를 생략한다 —
     // 없는 수를 지어내지 않는다.
@@ -156,16 +156,16 @@ export function buildAcquisitionPriceFormula(
       cmp == null
         ? ""
         : transferExp > 0
-          ? `나목 자본적지출 ${capEx.toLocaleString()} + 양도비 ${transferExp.toLocaleString()} = ${cmp.directSide.toLocaleString()}`
-          : `나목 ${cmp.directSide.toLocaleString()}`;
+          ? `나목 자본적지출 ${capEx.toLocaleString("ko-KR")} + 양도비 ${transferExp.toLocaleString("ko-KR")} = ${cmp.directSide.toLocaleString("ko-KR")}`
+          : `나목 ${cmp.directSide.toLocaleString("ko-KR")}`;
     const basis =
       cmp != null
-        ? ` (가목 환산취득가액 ${(result.estimatedBase ?? 0).toLocaleString()} + 개산공제 ${(result.estimatedDeduction ?? 0).toLocaleString()} = ${cmp.estimatedSide.toLocaleString()} < ${directText}이므로 나목을 필요경비로 적용 — 환산취득가액은 차감하지 않습니다${transferExpNote})`
+        ? ` (가목 환산취득가액 ${(result.estimatedBase ?? 0).toLocaleString("ko-KR")} + 개산공제 ${(result.estimatedDeduction ?? 0).toLocaleString("ko-KR")} = ${cmp.estimatedSide.toLocaleString("ko-KR")} < ${directText}이므로 나목을 필요경비로 적용 — 환산취득가액은 차감하지 않습니다${transferExpNote})`
         : ` (가목보다 커 나목을 필요경비로 적용 — 환산취득가액은 차감하지 않습니다${transferExpNote})`;
     return head + basis;
   }
   if (result.usedEstimatedAcquisition) {
-    const estBase = (result.estimatedBase ?? 0).toLocaleString();
+    const estBase = (result.estimatedBase ?? 0).toLocaleString("ko-KR");
     const stdAcq = result.estimatedStdPriceAtAcquisition;
     const stdTransfer = result.estimatedStdPriceAtTransfer;
     /**
@@ -186,7 +186,7 @@ export function buildAcquisitionPriceFormula(
       : "";
     return stdAcq != null && stdTransfer != null
       ? estFrac(
-          `환산취득가 ${estBase} = 양도가액 ${totalTransferPrice.toLocaleString()} × `,
+          `환산취득가 ${estBase} = 양도가액 ${totalTransferPrice.toLocaleString("ko-KR")} × `,
           stdAcq,
           stdTransfer,
           `${capExStr}${depStr} — 시행령 §163·§176의2②${sapNote}`,
@@ -195,12 +195,12 @@ export function buildAcquisitionPriceFormula(
   }
   // 영 §176조의2④ ② 채택 — 입력 실가가 아니라 실가 + 생산자물가상승분이다(파트 비교는 위 파트 문구)
   if (result.preDeemedPurchaseDetail?.selected === "clause2" && !result.preDeemedPurchaseDetail.part) {
-    return `취득가액 ${(singleAcq - capEx + depreciation).toLocaleString()}${capExStr} (취득 당시 실지거래가액 + 생산자물가상승분)${depStr}`;
+    return `취득가액 ${(singleAcq - capEx + depreciation).toLocaleString("ko-KR")}${capExStr} (취득 당시 실지거래가액 + 생산자물가상승분)${depStr}`;
   }
   // 실가 — 값은 공제 후이므로 산식은 「실지거래가액 − 감가상각비」로 적어 값이 자기를 만들게 한다.
   return depreciation > 0
-    ? `취득가액 ${(singleAcq - capEx + depreciation).toLocaleString()}${capExStr} (실제 거래가액)${depStr}`
-    : `취득가액 ${(singleAcq - capEx).toLocaleString()}${capExStr} (실제 거래가액)`;
+    ? `취득가액 ${(singleAcq - capEx + depreciation).toLocaleString("ko-KR")}${capExStr} (실제 거래가액)${depStr}`
+    : `취득가액 ${(singleAcq - capEx).toLocaleString("ko-KR")}${capExStr} (실제 거래가액)`;
 }
 
 /**
@@ -238,7 +238,7 @@ export function buildNecessaryExpenseFormula(
     const a = coA.scenarioA;
     const splitText = splitExpenseText(result.splitDetail, lumpRate, a.giftTaxAddedToExpense);
     if (splitText) {
-      const limitNote = a.giftTaxLimitApplied ? ` (증여세 상당액 한도 ${a.giftTaxLimitCap.toLocaleString()} = 증여세 가산 전 본인 파트 양도차익 적용)` : "";
+      const limitNote = a.giftTaxLimitApplied ? ` (증여세 상당액 한도 ${a.giftTaxLimitCap.toLocaleString("ko-KR")} = 증여세 가산 전 본인 파트 양도차익 적용)` : "";
       const giftNote = a.giftTaxAddedToExpense > 0 ? ` ※ 증여세 상당액 — 이월과세 §97의2①3호·시행령 §163의2②${limitNote}` : "";
       const guardNote = a.donorCapexGuardApplied ? " ※ 양도일 2024-01-01 전 — 증여자 자본적지출 불산입(§97의2①2호 시행일)" : "";
       return splitText + giftNote + guardNote;
@@ -266,18 +266,18 @@ export function buildNecessaryExpenseFormula(
     const lumpBase = a.lumpDeductionBase ?? stdAcq;
     const isLumpDeduction = a.necessaryExpenseIsLumpDeduction === true && lumpBase != null;
     const baseLabel = isLumpDeduction
-      ? `개산공제 ${baseExp.toLocaleString()} = 취득시 기준시가 ${lumpBase!.toLocaleString()} × ${formatLumpRate(lumpRate)} — 시행령 §163⑥`
-      : `양도비 등 ${baseExp.toLocaleString()} (중개수수료·법무사 비용 등) — ${NECESSARY_EXPENSE.TRANSFER_COST}`;
+      ? `개산공제 ${baseExp.toLocaleString("ko-KR")} = 취득시 기준시가 ${lumpBase!.toLocaleString("ko-KR")} × ${formatLumpRate(lumpRate)} — 시행령 §163⑥`
+      : `양도비 등 ${baseExp.toLocaleString("ko-KR")} (중개수수료·법무사 비용 등) — ${NECESSARY_EXPENSE.TRANSFER_COST}`;
     // 증여자 자본적지출만 있고 양도비 등이 0 이면 「양도비 등 0」 항을 적지 않는다.
     const parts: string[] = donorCapex > 0 && baseExp === 0 ? [] : [baseLabel];
     if (donorCapex > 0) {
-      parts.push(`증여자 자본적지출 ${donorCapex.toLocaleString()} — 이월과세 §97의2①2호`);
+      parts.push(`증여자 자본적지출 ${donorCapex.toLocaleString("ko-KR")} — 이월과세 §97의2①2호`);
     }
     if (gift > 0) {
       const limitNote = a.giftTaxLimitApplied
-        ? ` (한도 ${a.giftTaxLimitCap.toLocaleString()} = 증여세 가산 전 양도차익 적용)`
+        ? ` (한도 ${a.giftTaxLimitCap.toLocaleString("ko-KR")} = 증여세 가산 전 양도차익 적용)`
         : "";
-      parts.push(`증여세 상당액 ${gift.toLocaleString()}${limitNote} — 이월과세 §97의2①3호·시행령 §163의2②`);
+      parts.push(`증여세 상당액 ${gift.toLocaleString("ko-KR")}${limitNote} — 이월과세 §97의2①3호·시행령 §163의2②`);
     }
     const guardNote = a.donorCapexGuardApplied
       ? " ※ 양도일 2024-01-01 전 — 증여자 자본적지출 불산입(§97의2①2호 시행일)"
@@ -296,13 +296,13 @@ export function buildNecessaryExpenseFormula(
       // 취득가액 칸이 **나목**(자본적지출 + 양도비)이므로 이 칸은 양도비만 남는다.
       // 종전 문구(「자본적지출은 취득가액에 합산 표시」)는 취득가액 칸에 환산취득가액까지
       // 섞여 있던 동안 **사실이 아니었다** — 그 칸이 나목 축으로 내려와 이제 성립한다.
-      return `양도비 ${singleExp.toLocaleString()} (「소득세법」 §97②2호 단서 적용 — 자본적지출은 취득가액 칸에 합산 표시)`;
+      return `양도비 ${singleExp.toLocaleString("ko-KR")} (「소득세법」 §97②2호 단서 적용 — 자본적지출은 취득가액 칸에 합산 표시)`;
     }
-    const ded = (result.estimatedDeduction ?? 0).toLocaleString();
+    const ded = (result.estimatedDeduction ?? 0).toLocaleString("ko-KR");
     const stdAcq = result.estimatedStdPriceAtAcquisition;
     const rateLabel = formatLumpRate(lumpRate);
     return stdAcq != null
-      ? `개산공제 ${ded} = 취득시 기준시가 ${stdAcq.toLocaleString()} × ${rateLabel} — ${NECESSARY_EXPENSE.LUMP_DEDUCTION}`
+      ? `개산공제 ${ded} = 취득시 기준시가 ${stdAcq.toLocaleString("ko-KR")} × ${rateLabel} — ${NECESSARY_EXPENSE.LUMP_DEDUCTION}`
       : `개산공제 ${ded} (취득시 기준시가 × ${rateLabel}) — ${NECESSARY_EXPENSE.LUMP_DEDUCTION}`;
   }
   // 실가 모드 — 자본적지출은 취득가액이 아니라 **필요경비**다(§97① 2호). 이 칸은 엔진이 차감한 전액이므로
@@ -311,8 +311,8 @@ export function buildNecessaryExpenseFormula(
   if (capEx > 0 && capEx <= singleExp) {
     const transferExp = singleExp - capEx;
     return transferExp > 0
-      ? `자본적지출 ${capEx.toLocaleString()} + 양도비 ${transferExp.toLocaleString()} (중개수수료·법무사 비용 등) = ${singleExp.toLocaleString()} — §97① 2호·3호`
-      : `자본적지출 ${capEx.toLocaleString()} — §97① 2호`;
+      ? `자본적지출 ${capEx.toLocaleString("ko-KR")} + 양도비 ${transferExp.toLocaleString("ko-KR")} (중개수수료·법무사 비용 등) = ${singleExp.toLocaleString("ko-KR")} — §97① 2호·3호`
+      : `자본적지출 ${capEx.toLocaleString("ko-KR")} — §97① 2호`;
   }
-  return `양도비 ${singleExp.toLocaleString()} (중개수수료·법무사 비용 등) — ${NECESSARY_EXPENSE.TRANSFER_COST}`;
+  return `양도비 ${singleExp.toLocaleString("ko-KR")} (중개수수료·법무사 비용 등) — ${NECESSARY_EXPENSE.TRANSFER_COST}`;
 }

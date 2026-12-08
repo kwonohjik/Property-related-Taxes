@@ -173,11 +173,11 @@ export function resolveCommercialNblPart(args: {
   steps.push({
     label: "비사업용 파트 — 토지분 양도차익 × 초과 면적 비율",
     formula:
-      `토지분 양도차익 ${landGain.toLocaleString()} (양도 ${t.land.toLocaleString()} − 취득 ${a.land.toLocaleString()} − 경비 ${e.land.toLocaleString()}) · ` +
-      `건물분 ${buildingGain.toLocaleString()} · 초과 면적 비율 ${excess100}/${total100} → 비사업용 파트 ${nonBusinessGain.toLocaleString()}` +
+      `토지분 양도차익 ${landGain.toLocaleString("ko-KR")} (양도 ${t.land.toLocaleString("ko-KR")} − 취득 ${a.land.toLocaleString("ko-KR")} − 경비 ${e.land.toLocaleString("ko-KR")}) · ` +
+      `건물분 ${buildingGain.toLocaleString("ko-KR")} · 초과 면적 비율 ${excess100}/${total100} → 비사업용 파트 ${nonBusinessGain.toLocaleString("ko-KR")}` +
       (applied
         ? partial
-          ? ` (자산 양도차익 ${totalGain.toLocaleString()}의 ${((nonBusinessGain / totalGain) * 100).toFixed(2)}%에만 §104①8호 +10%p)`
+          ? ` (자산 양도차익 ${totalGain.toLocaleString("ko-KR")}의 ${((nonBusinessGain / totalGain) * 100).toFixed(2)}%에만 §104①8호 +10%p)`
           : " (자산 양도차익 전부가 비사업용 파트)"
         : " — 비사업용 파트에 양도소득이 없어 중과하지 않음"),
     amount: nonBusinessGain,

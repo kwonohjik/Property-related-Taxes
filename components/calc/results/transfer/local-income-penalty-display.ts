@@ -7,7 +7,7 @@
 import type { StatementItem } from "./DetailedStatementHelpers";
 import type { LocalIncomePenaltyDetail } from "@/lib/tax-engine/transfer-tax-local-income-penalty";
 
-const won = (n: number): string => n.toLocaleString();
+const won = (n: number): string => n.toLocaleString("ko-KR");
 
 /** 지방소득세 가산세 한 줄 산식 — 무신고/과소신고 + 납부지연 */
 export function localIncomePenaltyFormula(d: LocalIncomePenaltyDetail): string {

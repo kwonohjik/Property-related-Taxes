@@ -234,8 +234,8 @@ export function IncomeDeductionDetailCard({ kind, result, calculatedTax, aggrega
             </span>
             <span className="text-sm font-bold text-emerald-900 dark:text-emerald-100 font-mono tabular-nums">
               {isTaxAmountMode
-                ? (result as UnsoldHybridResult).reductionAmount.toLocaleString()
-                : (aggregateApplied ?? result.reducibleTransferIncome).toLocaleString()}
+                ? (result as UnsoldHybridResult).reductionAmount.toLocaleString("ko-KR")
+                : (aggregateApplied ?? result.reducibleTransferIncome).toLocaleString("ko-KR")}
             </span>
           </div>
         )}
@@ -260,8 +260,8 @@ export function IncomeDeductionDetailCard({ kind, result, calculatedTax, aggrega
             <>
               <p className="text-caption text-muted-foreground">감면세액 = 산출세액 × 감면율</p>
               <p className="text-xs font-mono tabular-nums font-semibold text-emerald-900 dark:text-emerald-200">
-                {calculatedTax.toLocaleString()} × {hybridRatePct}% ={" "}
-                {(result as UnsoldHybridResult).reductionAmount.toLocaleString()}
+                {calculatedTax.toLocaleString("ko-KR")} × {hybridRatePct}% ={" "}
+                {(result as UnsoldHybridResult).reductionAmount.toLocaleString("ko-KR")}
               </p>
             </>
           )}
@@ -279,8 +279,8 @@ export function IncomeDeductionDetailCard({ kind, result, calculatedTax, aggrega
       {!aggregatedTaxAmount && aggregateApplied === undefined && result.ruralSurtax > 0 && (
         <div className={cn("rounded-md border px-3 py-2", TONE.sky.card)}>
           <p className="text-caption text-sky-900 dark:text-sky-300">
-            농어촌특별세: 감면세액 {result.taxReductionForRuralSurtax.toLocaleString()} × 20% ={" "}
-            {result.ruralSurtax.toLocaleString()} ({isTaxAmountMode ? TRANSFER.RURAL_SURTAX_REDUCTION : (ruralSurtaxBasis ?? TRANSFER.RURAL_SURTAX_DEDUCTION)} — 총 납부세액에 합산)
+            농어촌특별세: 감면세액 {result.taxReductionForRuralSurtax.toLocaleString("ko-KR")} × 20% ={" "}
+            {result.ruralSurtax.toLocaleString("ko-KR")} ({isTaxAmountMode ? TRANSFER.RURAL_SURTAX_REDUCTION : (ruralSurtaxBasis ?? TRANSFER.RURAL_SURTAX_DEDUCTION)} — 총 납부세액에 합산)
           </p>
         </div>
       )}
@@ -312,7 +312,7 @@ export function AggregateAppliedNote({ single, applied }: { single: number; appl
   if (applied === undefined || applied === single) return null;
   return (
     <p data-testid="income-deduction-aggregate-applied" className="text-caption text-muted-foreground">
-      위 산식 값 {single.toLocaleString()}에서 함께 양도한 다른 자산의 양도차손 중 감면소득 몫을 뺀 금액입니다({TRANSFER.LOSS_OFFSET}).
+      위 산식 값 {single.toLocaleString("ko-KR")}에서 함께 양도한 다른 자산의 양도차손 중 감면소득 몫을 뺀 금액입니다({TRANSFER.LOSS_OFFSET}).
     </p>
   );
 }

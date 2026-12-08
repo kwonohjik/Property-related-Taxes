@@ -71,7 +71,7 @@ interface StageData {
 function NetAssetOnlyRow({ netAsset, value }: { netAsset: number; value: number }) {
   return (
     <p>
-      = 순자산가치 {netAsset.toLocaleString()} → <strong>{value.toLocaleString()}</strong>{" "}
+      = 순자산가치 {netAsset.toLocaleString("ko-KR")} → <strong>{value.toLocaleString("ko-KR")}</strong>{" "}
       <span className="text-caption">(순자산가치 단독 — 소득세법 시행령 §165④3)</span>
     </p>
   );
@@ -82,7 +82,7 @@ function NetIncomeZeroFloorNote({ raw, value }: { raw?: number; value: number })
   if (raw === undefined) return null;
   return (
     <p className="text-caption">
-      순손익가치 {raw.toLocaleString()} → {value.toLocaleString()} ({STOCK.INH_DECREE_56_1_NET_INCOME_ZERO_FLOOR} 후단 준용)
+      순손익가치 {raw.toLocaleString("ko-KR")} → {value.toLocaleString("ko-KR")} ({STOCK.INH_DECREE_56_1_NET_INCOME_ZERO_FLOOR} 후단 준용)
     </p>
   );
 }
@@ -101,7 +101,7 @@ function PlaceholderRow({ message }: { message: string }) {
 function Floor80Row({ netAsset, value }: { netAsset: number; value: number }) {
   return (
     <p className="text-violet-800 dark:text-violet-200">
-      → 순자산가치 {netAsset.toLocaleString()} × 80% = <strong>{value.toLocaleString()}</strong>{" "}
+      → 순자산가치 {netAsset.toLocaleString("ko-KR")} × 80% = <strong>{value.toLocaleString("ko-KR")}</strong>{" "}
       <span className="text-caption">
         (가중평균이 순자산가치의 80%에 미달 — 소득세법 시행령 §165④1 단서)
       </span>
@@ -216,7 +216,7 @@ export function PostListingFormulaPreview({ form }: PostListingFormulaPreviewPro
           {(data.listingAvg ?? 0) > 0 ? (
             <p>
               상장일 이후 1개월 종가평균 ={" "}
-              <strong>{(data.listingAvg ?? 0).toLocaleString()}</strong>
+              <strong>{(data.listingAvg ?? 0).toLocaleString("ko-KR")}</strong>
             </p>
           ) : (
             <PlaceholderRow message="거래일별 종가 입력 시 평균이 표시됩니다" />
@@ -235,15 +235,15 @@ export function PostListingFormulaPreview({ form }: PostListingFormulaPreviewPro
                 <NetAssetOnlyRow netAsset={data.listingNA ?? 0} value={data.listingEval ?? 0} />
               ) : data.isMaxModel ? (
                 <p>
-                  = 순손익가치 {(data.listingNI ?? 0).toLocaleString()}·순자산가치{" "}
-                  {(data.listingNA ?? 0).toLocaleString()} 중 큰 금액 ={" "}
-                  <strong>{(data.listingEval ?? 0).toLocaleString()}</strong>
+                  = 순손익가치 {(data.listingNI ?? 0).toLocaleString("ko-KR")}·순자산가치{" "}
+                  {(data.listingNA ?? 0).toLocaleString("ko-KR")} 중 큰 금액 ={" "}
+                  <strong>{(data.listingEval ?? 0).toLocaleString("ko-KR")}</strong>
                 </p>
               ) : (
                 <p>
-                  = {(data.listingNI ?? 0).toLocaleString()}×{isHeavyRE ? "2/5" : "3/5"} +{" "}
-                  {(data.listingNA ?? 0).toLocaleString()}×{isHeavyRE ? "3/5" : "2/5"} ={" "}
-                  <strong>{(data.listingWeightedRaw ?? 0).toLocaleString()}</strong>
+                  = {(data.listingNI ?? 0).toLocaleString("ko-KR")}×{isHeavyRE ? "2/5" : "3/5"} +{" "}
+                  {(data.listingNA ?? 0).toLocaleString("ko-KR")}×{isHeavyRE ? "3/5" : "2/5"} ={" "}
+                  <strong>{(data.listingWeightedRaw ?? 0).toLocaleString("ko-KR")}</strong>
                 </p>
               )}
               {data.listingFloorApplied && (
@@ -265,15 +265,15 @@ export function PostListingFormulaPreview({ form }: PostListingFormulaPreviewPro
                 <NetAssetOnlyRow netAsset={data.acqNA ?? 0} value={data.acqEval ?? 0} />
               ) : data.isMaxModel ? (
                 <p>
-                  = 순손익가치 {(data.acqNI ?? 0).toLocaleString()}·순자산가치{" "}
-                  {(data.acqNA ?? 0).toLocaleString()} 중 큰 금액 ={" "}
-                  <strong>{(data.acqEval ?? 0).toLocaleString()}</strong>
+                  = 순손익가치 {(data.acqNI ?? 0).toLocaleString("ko-KR")}·순자산가치{" "}
+                  {(data.acqNA ?? 0).toLocaleString("ko-KR")} 중 큰 금액 ={" "}
+                  <strong>{(data.acqEval ?? 0).toLocaleString("ko-KR")}</strong>
                 </p>
               ) : (
                 <p>
-                  = {(data.acqNI ?? 0).toLocaleString()}×{isHeavyRE ? "2/5" : "3/5"} +{" "}
-                  {(data.acqNA ?? 0).toLocaleString()}×{isHeavyRE ? "3/5" : "2/5"} ={" "}
-                  <strong>{(data.acqWeightedRaw ?? 0).toLocaleString()}</strong>
+                  = {(data.acqNI ?? 0).toLocaleString("ko-KR")}×{isHeavyRE ? "2/5" : "3/5"} +{" "}
+                  {(data.acqNA ?? 0).toLocaleString("ko-KR")}×{isHeavyRE ? "3/5" : "2/5"} ={" "}
+                  <strong>{(data.acqWeightedRaw ?? 0).toLocaleString("ko-KR")}</strong>
                 </p>
               )}
               {data.acqFloorApplied && (
@@ -293,24 +293,24 @@ export function PostListingFormulaPreview({ form }: PostListingFormulaPreviewPro
               <p>
                 환산비율 ={" "}
                 <Frac
-                  top={(data.acqEval ?? 0).toLocaleString()}
-                  bottom={(data.listingEval ?? 0).toLocaleString()}
+                  top={(data.acqEval ?? 0).toLocaleString("ko-KR")}
+                  bottom={(data.listingEval ?? 0).toLocaleString("ko-KR")}
                 />{" "}
                 ={" "}
                 <strong>{(data.ratio ?? 0).toFixed(5)}</strong>
               </p>
               <p>
-                1주당 취득기준시가 = 종가평균 {(data.listingAvg ?? 0).toLocaleString()} ×{" "}
+                1주당 취득기준시가 = 종가평균 {(data.listingAvg ?? 0).toLocaleString("ko-KR")} ×{" "}
                 {(data.ratio ?? 0).toFixed(5)} ={" "}
-                <strong>{(data.perShareStdPrice ?? 0).toLocaleString()}</strong>
+                <strong>{(data.perShareStdPrice ?? 0).toLocaleString("ko-KR")}</strong>
               </p>
               {(data.shareCount ?? 0) > 0 && (
                 <p className="text-violet-900 font-medium dark:text-violet-200">
                   {/* U-40 — 1주당 × 주식수는 개산공제 기준액이다. 환산취득가(§176의2②1호)는 위 안내 산식(양도가 기준) */}
                   취득 당시 기준시가 합계 (개산공제 기준 — {STOCK.ENFORCEMENT_DECREE_163_6_4_ESTIMATED_EXPENSE}) ={" "}
-                  {(data.perShareStdPrice ?? 0).toLocaleString()} ×{" "}
-                  {(data.shareCount ?? 0).toLocaleString()}주 ={" "}
-                  <strong>{(data.totalAcqPrice ?? 0).toLocaleString()}</strong>
+                  {(data.perShareStdPrice ?? 0).toLocaleString("ko-KR")} ×{" "}
+                  {(data.shareCount ?? 0).toLocaleString("ko-KR")}주 ={" "}
+                  <strong>{(data.totalAcqPrice ?? 0).toLocaleString("ko-KR")}</strong>
                 </p>
               )}
             </div>

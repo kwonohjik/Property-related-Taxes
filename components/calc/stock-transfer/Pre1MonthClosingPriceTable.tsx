@@ -238,8 +238,8 @@ export function Pre1MonthClosingPriceTable({
       {preview.tradingDays > 0 && (
         <div className="rounded border border-amber-300 bg-amber-100/60 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 dark:bg-amber-900/40">
           거래일 <strong>{preview.tradingDays}</strong>일 · 종가합계{" "}
-          <strong>{preview.sum.toLocaleString()}</strong> · 1개월 종가평균{" "}
-          <strong className="text-amber-900 dark:text-amber-200">{preview.avg.toLocaleString()}</strong>
+          <strong>{preview.sum.toLocaleString("ko-KR")}</strong> · 1개월 종가평균{" "}
+          <strong className="text-amber-900 dark:text-amber-200">{preview.avg.toLocaleString("ko-KR")}</strong>
           {" "}→ 「{targetLabel}」로 자동 입력됩니다 (§99①3 환산 {roleLabel})
         </div>
       )}

@@ -178,7 +178,7 @@ export function evaluateScTransaction(input: SpecificCorpInput): ScTransactionGa
         counterpartyMet,
         transactionType,
         significance,
-        exclusionReason: `시가와 대가의 차액 ${diff.toLocaleString()}원이 시가의 100분의 30(${rateThreshold.toLocaleString()}원)과 3억원에 모두 미달합니다 — 「현저히 ${transactionType === "low_price" ? "낮은" : "높은"} 대가」가 아닙니다 (상증령 §34의5⑦)`,
+        exclusionReason: `시가와 대가의 차액 ${diff.toLocaleString("ko-KR")}원이 시가의 100분의 30(${rateThreshold.toLocaleString("ko-KR")}원)과 3억원에 모두 미달합니다 — 「현저히 ${transactionType === "low_price" ? "낮은" : "높은"} 대가」가 아닙니다 (상증령 §34의5⑦)`,
       };
     }
     // §43② 합산 — 현저성은 «그 거래가 2·3호 거래인지»를 가르는 **요건**이라 건별로 판정하고

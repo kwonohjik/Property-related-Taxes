@@ -10,7 +10,7 @@
 import type { CommercialNblPartEcho } from "@/lib/tax-engine/types/commercial-appurtenant.types";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
-const f = (n: number) => n.toLocaleString();
+const f = (n: number) => n.toLocaleString("ko-KR");
 
 export function CommercialNblPartCard({ part }: { part: CommercialNblPartEcho }) {
   const excessPct = part.totalLandArea100 > 0 ? (part.excessArea100 / part.totalLandArea100) * 100 : 0;
@@ -39,7 +39,7 @@ export function CommercialNblPartCard({ part }: { part: CommercialNblPartEcho })
           <span className="font-mono tabular-nums text-right font-semibold" data-testid="cb-nbl-part-building-gain">{f(part.buildingGain)}</span>
         </div>
         <div className="mt-1.5 text-xs grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
-          <span className="text-muted-foreground">초과 면적 비율 (초과 {(part.excessArea100 / 100).toLocaleString()}㎡를 집합건물 전체 대지 {(part.totalLandArea100 / 100).toLocaleString()}㎡로 나눈 값)</span>
+          <span className="text-muted-foreground">초과 면적 비율 (초과 {(part.excessArea100 / 100).toLocaleString("ko-KR")}㎡를 집합건물 전체 대지 {(part.totalLandArea100 / 100).toLocaleString("ko-KR")}㎡로 나눈 값)</span>
           <span className="font-mono tabular-nums text-right">{excessPct.toFixed(2)}%</span>
           <span className="text-muted-foreground font-medium">비사업용 파트 양도차익 (토지분 양도차익 × 초과 면적 비율)</span>
           <span className="font-mono tabular-nums text-right font-semibold" data-testid="cb-nbl-part-nbl-gain">{f(part.nonBusinessGain)}</span>

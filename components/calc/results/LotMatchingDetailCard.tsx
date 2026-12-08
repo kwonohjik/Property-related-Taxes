@@ -58,7 +58,7 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition }: Props)
         ⓘ 산정방법은 납세자 입증책임 — 세법 명문 부재 (KoreanLaw 검증 2026-05-18 / §104②·§163)
         {detail.method === "moving_avg" && detail.weightedAvgPerShare !== undefined && (
           <span className="ml-1">
-            · 이동평균 단가 (마지막 매도 적용) <strong>{detail.weightedAvgPerShare.toLocaleString()}</strong>
+            · 이동평균 단가 (마지막 매도 적용) <strong>{detail.weightedAvgPerShare.toLocaleString("ko-KR")}</strong>
             <span className="ml-1 text-violet-700 dark:text-violet-400">— 매도별 단가는 아래 표 매수단가 열 참조</span>
           </span>
         )}
@@ -88,19 +88,19 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition }: Props)
                   <td className="border border-violet-200 p-1.5">{idx + 1}</td>
                   <td className="border border-violet-200 p-1.5">{formatDate(sub.acquisitionDate)}</td>
                   <td className="border border-violet-200 p-1.5">{formatDate(sub.saleDate)}</td>
-                  <td className="border border-violet-200 p-1.5 text-right">{sub.buyShares.toLocaleString()}</td>
+                  <td className="border border-violet-200 p-1.5 text-right">{sub.buyShares.toLocaleString("ko-KR")}</td>
                   <td className="border border-violet-200 p-1.5 text-right">
-                    {sub.perShareBuyPrice.toLocaleString()}
+                    {sub.perShareBuyPrice.toLocaleString("ko-KR")}
                     {sub.buyCost !== undefined && (
                       <span className="ml-1 text-emerald-700 dark:text-emerald-300" data-testid="lot-detail-fb-tag">의제</span>
                     )}
                   </td>
                   {showCostColumn && (
                     <td className="border border-violet-200 p-1.5 text-right" data-testid="lot-detail-row-cost">
-                      {(sub.buyCost ?? sub.buyShares * sub.perShareBuyPrice).toLocaleString()}
+                      {(sub.buyCost ?? sub.buyShares * sub.perShareBuyPrice).toLocaleString("ko-KR")}
                     </td>
                   )}
-                  <td className="border border-violet-200 p-1.5 text-right">{sub.perShareSalePrice.toLocaleString()}</td>
+                  <td className="border border-violet-200 p-1.5 text-right">{sub.perShareSalePrice.toLocaleString("ko-KR")}</td>
                   <td className="border border-violet-200 p-1.5 text-right">{sub.holdingDays}</td>
                   <td className="border border-violet-200 p-1.5 text-center">
                     {sub.isShortTerm ? (
@@ -111,8 +111,8 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition }: Props)
                   </td>
                   <td className={`border border-violet-200 p-1.5 text-right ${sub.perLotGain < 0 ? "text-red-700 dark:text-red-300" : ""}`}>
                     {sub.perLotGain < 0
-                      ? `(${Math.abs(sub.perLotGain).toLocaleString()})`
-                      : sub.perLotGain.toLocaleString()}
+                      ? `(${Math.abs(sub.perLotGain).toLocaleString("ko-KR")})`
+                      : sub.perLotGain.toLocaleString("ko-KR")}
                   </td>
                   <td className="border border-violet-200 p-1.5 text-right">{(sub.appliedRate * 100).toFixed(1)}%</td>
                 </tr>
@@ -123,16 +123,16 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition }: Props)
                   합계
                 </td>
                 <td className="border border-violet-400 p-1.5 text-right">
-                  {detail.matched.reduce((s, m) => s + m.buyShares, 0).toLocaleString()}
+                  {detail.matched.reduce((s, m) => s + m.buyShares, 0).toLocaleString("ko-KR")}
                 </td>
                 <td colSpan={showCostColumn ? 3 : 2} className="border border-violet-400 p-1.5 text-right">
-                  {detail.totalTransferPrice.toLocaleString()} − {detail.totalAcquisitionPrice.toLocaleString()}
+                  {detail.totalTransferPrice.toLocaleString("ko-KR")} − {detail.totalAcquisitionPrice.toLocaleString("ko-KR")}
                 </td>
-                <td colSpan={2} className="border border-violet-400 p-1.5 text-center">단기 {detail.shortTermGain.toLocaleString()} · 장기 {detail.longTermGain.toLocaleString()}</td>
+                <td colSpan={2} className="border border-violet-400 p-1.5 text-center">단기 {detail.shortTermGain.toLocaleString("ko-KR")} · 장기 {detail.longTermGain.toLocaleString("ko-KR")}</td>
                 <td className={`border border-violet-400 p-1.5 text-right ${detail.totalGain < 0 ? "text-red-700 dark:text-red-300" : ""}`}>
                   {detail.totalGain < 0
-                    ? `(${Math.abs(detail.totalGain).toLocaleString()})`
-                    : detail.totalGain.toLocaleString()}
+                    ? `(${Math.abs(detail.totalGain).toLocaleString("ko-KR")})`
+                    : detail.totalGain.toLocaleString("ko-KR")}
                 </td>
                 <td className="border border-violet-400 p-1.5 text-center">—</td>
               </tr>
@@ -142,7 +142,7 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition }: Props)
 
       {swapRemovedAcquisition !== undefined && swapRemovedAcquisition > 0 && (
         <p className="mt-3 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-2 text-xs text-amber-900 dark:text-amber-200" data-testid="lot-swap-removed-note">
-          §97②2호 단서 적용 — 위 표의 매수단가·취득가액 합계는 ① 환산 채택분 {swapRemovedAcquisition.toLocaleString()}을 포함한 총액입니다.
+          §97②2호 단서 적용 — 위 표의 매수단가·취득가액 합계는 ① 환산 채택분 {swapRemovedAcquisition.toLocaleString("ko-KR")}을 포함한 총액입니다.
           결과의 취득가액은 이 금액을 차감하지 않은 값이며, 실제 필요경비가 대신 반영됩니다.
         </p>
       )}

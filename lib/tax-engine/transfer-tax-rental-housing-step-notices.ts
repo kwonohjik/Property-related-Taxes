@@ -103,7 +103,7 @@ export function buildRentalSpecialNotices(a: RentalSpecialNoticeArgs): RentalSpe
             `부수토지분(보유 ${held.years}년 ${held.months}개월)을 비과세에서 제외해 전액 과세하고 나머지 주택분에만 §161 기준시가 안분을 적용했습니다 — ` +
             `이 토지분과 §161 안분의 결합을 정면으로 다룬 해석은 확인하지 못했습니다` +
             (splitDetail!.building.gain < 0
-              ? ` · 건물분 양도차손 ${(-splitDetail!.building.gain).toLocaleString()}도 §161 안분과 결합하는 방법을 정한 근거를 확인하지 못해 0으로 계산했습니다`
+              ? ` · 건물분 양도차손 ${(-splitDetail!.building.gain).toLocaleString("ko-KR")}도 §161 안분과 결합하는 방법을 정한 근거를 확인하지 못해 0으로 계산했습니다`
               : "") +
             ` — 확인 필요`
           );
@@ -121,9 +121,9 @@ export function buildRentalSpecialNotices(a: RentalSpecialNoticeArgs): RentalSpe
     steps.push({
       label: "고가주택 + 배율 초과 부수토지 — 재산세제과-915 회신 방식",
       formula:
-        `기준면적 이내 토지분 = 전체 부수토지 양도차익 ${rulingTrace.wholeLandGain.toLocaleString()}의 안분값 ${rulingTrace.wholeLandProrated.toLocaleString()} − 배율 초과분 ${rulingTrace.excessGain.toLocaleString()}` +
-        `${rulingTrace.wholeLandProrated - rulingTrace.excessGain < 0 ? " (음수여서 0)" : ""} = ${rulingTrace.landTaxableGain.toLocaleString()} · ` +
-        `건물분 안분값 ${rulingTrace.buildingTaxableGain.toLocaleString()} → 과세 양도차익 ${rulingTrace.taxableBeforeLthd.toLocaleString()}에 표2 장기보유특별공제를 적용해 과세대상 양도소득금액 ${rhe.taxableGain.toLocaleString()}`,
+        `기준면적 이내 토지분 = 전체 부수토지 양도차익 ${rulingTrace.wholeLandGain.toLocaleString("ko-KR")}의 안분값 ${rulingTrace.wholeLandProrated.toLocaleString("ko-KR")} − 배율 초과분 ${rulingTrace.excessGain.toLocaleString("ko-KR")}` +
+        `${rulingTrace.wholeLandProrated - rulingTrace.excessGain < 0 ? " (음수여서 0)" : ""} = ${rulingTrace.landTaxableGain.toLocaleString("ko-KR")} · ` +
+        `건물분 안분값 ${rulingTrace.buildingTaxableGain.toLocaleString("ko-KR")} → 과세 양도차익 ${rulingTrace.taxableBeforeLthd.toLocaleString("ko-KR")}에 표2 장기보유특별공제를 적용해 과세대상 양도소득금액 ${rhe.taxableGain.toLocaleString("ko-KR")}`,
       amount: rhe.taxableGain,
       legalBasis: rheBasis,
     });
@@ -207,10 +207,10 @@ export function pushRentalTaxStageSteps(a: RentalTaxStageStepsArgs): {
     steps.push({
       label: "산출세액",
       formula:
-        `과세표준 ${rheTaxBase.toLocaleString()} × 세율 ` +
+        `과세표준 ${rheTaxBase.toLocaleString("ko-KR")} × 세율 ` +
         `${Math.round(rheTaxResult.appliedRate * 100)}%` +
         (rheTaxResult.progressiveDeduction
-          ? ` - 누진공제 ${rheTaxResult.progressiveDeduction.toLocaleString()}`
+          ? ` - 누진공제 ${rheTaxResult.progressiveDeduction.toLocaleString("ko-KR")}`
           : "") +
         (rheTaxResult.shortTermNote ? ` (${rheTaxResult.shortTermNote})` : ""),
       amount: rheTaxResult.calculatedTax,
@@ -247,7 +247,7 @@ export function pushRentalTaxStageSteps(a: RentalTaxStageStepsArgs): {
   if (nontaxableGainAmount > 0) {
     steps.push({
       label: nontaxableIncomeLabel(rhe.scenarioId),
-      formula: `§95① 양도소득금액 ${gain95Applied.toLocaleString()} − 과세대상 양도소득금액 ${rhe.taxableGain.toLocaleString()} = ${nontaxableGainAmount.toLocaleString()}`,
+      formula: `§95① 양도소득금액 ${gain95Applied.toLocaleString("ko-KR")} − 과세대상 양도소득금액 ${rhe.taxableGain.toLocaleString("ko-KR")} = ${nontaxableGainAmount.toLocaleString("ko-KR")}`,
       amount: nontaxableGainAmount,
       legalBasis: rheBasis,
     });

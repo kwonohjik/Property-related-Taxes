@@ -37,7 +37,7 @@ export function validateSelfBuiltHousing(
     // 감정가액 총액 — 부담부증여는 ⑤ 부담부증여 블록의 감정가액 총액(V-7)
     const total = parseAmount(scope.burdenedGift ? asset.bgPresumedAcquisitionTotal : asset.fixedAcquisitionPrice);
     if (total > 0 && direct > total)
-      return fieldError("selfBuiltBuildingAppraisal", `${label}: 건물 감정가액(${direct.toLocaleString()}원)이 감정가액 총액(${total.toLocaleString()}원)보다 클 수 없습니다.`);
+      return fieldError("selfBuiltBuildingAppraisal", `${label}: 건물 감정가액(${direct.toLocaleString("ko-KR")}원)이 감정가액 총액(${total.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`);
     return null;
   }
 

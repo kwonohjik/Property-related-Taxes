@@ -19,7 +19,7 @@ import type { MixedPartKey } from "@/lib/tax-engine/types/transfer-mixed-use-par
  */
 export const sepAcqModeLabel: (mode: PartAcqMode) => string = splitAcqModeLabel;
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("ko-KR");
 
 /** 신고서 4열의 취득가액 행 열별 주석 — 열마다 산정방식과 안분 근거를 밝힌다. echo가 없으면 `undefined`. */
 export function separateAcqFilingNotes(

@@ -60,8 +60,8 @@ export function applyReductionStatutoryCap(args: ReductionCapArgs): {
     step: {
       label: "§133 종합한도",
       formula: fiveInfo?.cappedByFiveYear
-        ? `감면세액 ${reductionAmount.toLocaleString()} → ${capped.toLocaleString()} (5년 한도 ${fiveInfo.fiveYearLimit.toLocaleString()} − 과거 4개 연도 누적 ${fiveInfo.priorGroupSum.toLocaleString()} = 잔여 ${fiveInfo.remaining.toLocaleString()})`
-        : `감면세액 ${reductionAmount.toLocaleString()} → ${capped.toLocaleString()} (연간 한도 ${Number.isFinite(annualInfo?.annualLimit) ? annualInfo!.annualLimit.toLocaleString() : ""})`,
+        ? `감면세액 ${reductionAmount.toLocaleString("ko-KR")} → ${capped.toLocaleString("ko-KR")} (5년 한도 ${fiveInfo.fiveYearLimit.toLocaleString("ko-KR")} − 과거 4개 연도 누적 ${fiveInfo.priorGroupSum.toLocaleString("ko-KR")} = 잔여 ${fiveInfo.remaining.toLocaleString("ko-KR")})`
+        : `감면세액 ${reductionAmount.toLocaleString("ko-KR")} → ${capped.toLocaleString("ko-KR")} (연간 한도 ${Number.isFinite(annualInfo?.annualLimit) ? annualInfo!.annualLimit.toLocaleString("ko-KR") : ""})`,
       amount: capped,
       legalBasis: fiveInfo?.cappedByFiveYear ? fiveInfo.legalBasis : (annualInfo?.legalBasis ?? ""),
     },

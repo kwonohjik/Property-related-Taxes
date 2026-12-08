@@ -75,7 +75,7 @@ export function giftBgSelfBuiltHousingError(bgt: BurdenedGiftTransferTaxInput, s
   if (scope.directAppraisal) {
     if (!pos(h.buildingAppraisalValue)) return `${head} — 감정평가서에 구분 표시된 건물 감정가액을 입력하세요. 구분 표시가 없으면 「건물 가액이 구분 표시되어 있지 않다」를 켜세요.`;
     if (pos(bgt.presumedAcquisitionTotal) && h.buildingAppraisalValue > bgt.presumedAcquisitionTotal)
-      return `${label}: 건물 감정가액(${h.buildingAppraisalValue.toLocaleString()}원)이 감정가액 총액(${bgt.presumedAcquisitionTotal.toLocaleString()}원)보다 클 수 없습니다.`;
+      return `${label}: 건물 감정가액(${h.buildingAppraisalValue.toLocaleString("ko-KR")}원)이 감정가액 총액(${bgt.presumedAcquisitionTotal.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`;
   }
   if (scope.acq) {
     if (!pos(h.landPricePerSqmAtAcquisition)) return `${head} — 취득(신축) 당시 토지의 ㎡당 개별공시지가를 입력하세요.`;

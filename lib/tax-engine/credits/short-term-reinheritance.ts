@@ -295,7 +295,7 @@ export function calcShortTermReinheritCredit(
 
   if (pre2020Deduction) {
     breakdown.push({
-      label: `재상속분 재산가액 ${pre2020Deduction.grossValue.toLocaleString()} − 전의 상속세 상당액 ${pre2020Deduction.priorTaxEquivalent.toLocaleString()} = ${pre2020Deduction.netValue.toLocaleString()} (2019.12.31. 이전 상속개시분)`,
+      label: `재상속분 재산가액 ${pre2020Deduction.grossValue.toLocaleString("ko-KR")} − 전의 상속세 상당액 ${pre2020Deduction.priorTaxEquivalent.toLocaleString("ko-KR")} = ${pre2020Deduction.netValue.toLocaleString("ko-KR")} (2019.12.31. 이전 상속개시분)`,
       amount: pre2020Deduction.netValue,
       lawRef: TAX_CREDIT.SHORT_TERM_REINH_PRE2020,
     });
@@ -303,7 +303,7 @@ export function calcShortTermReinheritCredit(
 
   if (prorationApplied) {
     breakdown.push({
-      label: `재상속분 안분 (재산 ${perAsset.length}건, 전의 상속재산가액 ${priorEstateValue!.toLocaleString()}) — §30②1호`,
+      label: `재상속분 안분 (재산 ${perAsset.length}건, 전의 상속재산가액 ${priorEstateValue!.toLocaleString("ko-KR")}) — §30②1호`,
       amount: rawCredit,
       lawRef: TAX_CREDIT.SHORT_TERM_REINH,
     });
@@ -319,7 +319,7 @@ export function calcShortTermReinheritCredit(
     breakdown.push({
       label: "당해 산출세액 한도 적용 (§30②)",
       amount: finalCredit,
-      note: `원래 공제액 ${rawCredit.toLocaleString()} → 한도 초과로 ${currentComputedTax.toLocaleString()} 적용`,
+      note: `원래 공제액 ${rawCredit.toLocaleString("ko-KR")} → 한도 초과로 ${currentComputedTax.toLocaleString("ko-KR")} 적용`,
     });
   }
 

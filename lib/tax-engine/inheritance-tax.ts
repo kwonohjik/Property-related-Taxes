@@ -480,7 +480,7 @@ export function calcInheritanceTax(
   );
   if (exemptedPayable > 0 && filingPenaltyResult.filingPenalty > 0) {
     allWarnings.push(
-      `신고불성실가산세 ${filingPenaltyResult.filingPenalty.toLocaleString()}원의 기준 금액에 면제분 납부세액(별지 제9호서식 ㊱) ${exemptedPayable.toLocaleString()}원을 포함했습니다 — 지분상당액도 같은 신고로 납부할 상속세이기 때문입니다(국세기본법 §47의2①). 다만 지분상당액에 가산세가 붙는지를 직접 다룬 해석례는 없어 확인 필요입니다.`,
+      `신고불성실가산세 ${filingPenaltyResult.filingPenalty.toLocaleString("ko-KR")}원의 기준 금액에 면제분 납부세액(별지 제9호서식 ㊱) ${exemptedPayable.toLocaleString("ko-KR")}원을 포함했습니다 — 지분상당액도 같은 신고로 납부할 상속세이기 때문입니다(국세기본법 §47의2①). 다만 지분상당액에 가산세가 붙는지를 직접 다룬 해석례는 없어 확인 필요입니다.`,
     );
   }
 

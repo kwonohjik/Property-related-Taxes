@@ -40,7 +40,7 @@ export const LOSS_OFFSET_NOTICE_RULE = STOCK_FOREIGN.SECTION_102_1_2_INCOME_GROU
  */
 export function stockLossOffsetNotice(transferIncome: number): string {
   return (
-    `양도손실 발생 (${transferIncome.toLocaleString()}원) — ` +
+    `양도손실 발생 (${transferIncome.toLocaleString("ko-KR")}원) — ` +
     `같은 과세기간의 국내·국외 주식(§94①3호) 양도소득금액에서 공제됩니다(§102②). ` +
     `이 계산기에서는 「종목 추가」로 합산신고를 계산할 때 반영됩니다.`
   );

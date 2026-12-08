@@ -94,9 +94,9 @@ export function splitAppurtenantExcess(
         `배율 초과분 ${excess.excessArea.toFixed(2)}㎡(한도 정착면적 × ${excess.multiplier}배 = ` +
         `${excess.limitArea.toFixed(2)}㎡)는 ` +
         (excess.deemedBusiness ? `비사업용 토지로 보지 않는 토지(${excess.deemedBusiness.legalBasis}) — ` : "「소득세법」 제104조의3 제1항 제5호의 비사업용 토지 — ") +
-        `§155⑳ 특례(§154① 적용 의제)의 대상이 아니므로 양도차익 ${gain.toLocaleString()}을 ` +
+        `§155⑳ 특례(§154① 적용 의제)의 대상이 아니므로 양도차익 ${gain.toLocaleString("ko-KR")}을 ` +
         `분리해 전액 과세 (장기보유특별공제는 §95② 표1 ${Math.round(longTermRate * 100)}% ` +
-        `${longTermDeduction.toLocaleString()})`,
+        `${longTermDeduction.toLocaleString("ko-KR")})`,
       amount: gain - longTermDeduction,
       legalBasis: NBL.MAIN,
     },
@@ -158,7 +158,7 @@ export function splitLaterAcquiredLand(
             label: "부수토지 비과세 제외 (§155⑳ 특례 경로)",
             formula:
               `${laterLandExclusionReason(input, gain)} — §155⑳은 거주주택을 1주택으로 보아 제154조제1항을 적용할 뿐이라 이 토지분은 특례 대상 주택분에 넣지 않았습니다 · ` +
-              `특례 대상 주택분(건물) 양도차익 ${housingGain.toLocaleString()}`,
+              `특례 대상 주택분(건물) 양도차익 ${housingGain.toLocaleString("ko-KR")}`,
             amount: gain - longTermDeduction,
             legalBasis: TRANSFER.ONE_HOUSE_EXEMPT,
           }
@@ -369,7 +369,7 @@ export function resolveClause5TaxDetailed(args: Clause5Args): Clause5Detail {
           : {}),
         shortTermNote:
           `배율 초과 부수토지 분리(소득세법 §104⑤ 본문 후단): 합산 누진세액 ` +
-          `${clause1.toLocaleString()}이 별개 자산별 합계 ${clause2.toLocaleString()}보다 크다`,
+          `${clause1.toLocaleString("ko-KR")}이 별개 자산별 합계 ${clause2.toLocaleString("ko-KR")}보다 크다`,
       },
     };
   }
@@ -389,9 +389,9 @@ export function resolveClause5TaxDetailed(args: Clause5Args): Clause5Detail {
         : {}),
       shortTermNote:
         `파트별 세율(소득세법 §104⑤2호·본문 후단): 주택분 ` +
-        `${Math.round(housingPart.appliedRate * 100)}% ${housingPart.calculatedTax.toLocaleString()} + ` +
+        `${Math.round(housingPart.appliedRate * 100)}% ${housingPart.calculatedTax.toLocaleString("ko-KR")} + ` +
         `배율 초과 토지(비사업용) ${Math.round(nblPart.appliedRate * 100)}% ` +
-        `${nblPart.calculatedTax.toLocaleString()} (합산 누진세액 ${clause1.toLocaleString()}과 비교한 큰 세액)`,
+        `${nblPart.calculatedTax.toLocaleString("ko-KR")} (합산 누진세액 ${clause1.toLocaleString("ko-KR")}과 비교한 큰 세액)`,
     },
   };
 }

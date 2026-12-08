@@ -21,7 +21,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 function fmt(n: number) {
-  return n.toLocaleString();
+  return n.toLocaleString("ko-KR");
 }
 function fmtDate(d: Date) {
   return new Date(d).toISOString().slice(0, 10);

@@ -29,7 +29,7 @@ export function validateBgHouseSplit(asset: AssetForm, label: string): string | 
     const sum = parseAmount(asset.bgMarketValueLand) + parseAmount(asset.bgMarketValueBuilding);
     const total = parseAmount(asset.bgMarketValueAtTransfer);
     if (sum !== total)
-      return fieldError("bgMarketValueLand", `${label}: 토지분·건물분 평가액 합계(${sum.toLocaleString()}원)가 시가(${total.toLocaleString()}원)와 다릅니다.`);
+      return fieldError("bgMarketValueLand", `${label}: 토지분·건물분 평가액 합계(${sum.toLocaleString("ko-KR")}원)가 시가(${total.toLocaleString("ko-KR")}원)와 다릅니다.`);
   }
 
   // 양도시 토지·건물 기준시가 — 기준시가 평가의 파트 A, 환산(K-5)의 분모. 시가 평가 + 다른 방식은 파트 평가액이 대신한다.

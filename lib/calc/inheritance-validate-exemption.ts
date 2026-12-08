@@ -61,7 +61,7 @@ export function validateExemptionItemAllocations(
   const name = findExemptionRuleById(item.ruleId)?.name ?? "비과세 항목";
   const sum = item.heirAllocations.reduce((s, a) => s + a.amount, 0);
   if (sum !== item.claimedAmount) {
-    return `"${name}" 협의분할 합계 ${sum.toLocaleString()}원 ≠ 청구액 ${item.claimedAmount.toLocaleString()}원`;
+    return `"${name}" 협의분할 합계 ${sum.toLocaleString("ko-KR")}원 ≠ 청구액 ${item.claimedAmount.toLocaleString("ko-KR")}원`;
   }
   return null;
 }

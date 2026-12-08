@@ -284,13 +284,13 @@ export function buildStatementItems(
     formula: bgMixed
       ? buildBgMixedTransferFormula(bgMixed)
       : burdenedGift
-      ? `양도가액 = 인수 채무액 (임대보증금 + 담보차입금) = ${burdenedGift.assumedDebtAmount.toLocaleString()} (소령 §159 — 채무 인수분이 양도가액으로 의제, 자산별 §166⑥ 비율 안분)`
+      ? `양도가액 = 인수 채무액 (임대보증금 + 담보차입금) = ${burdenedGift.assumedDebtAmount.toLocaleString("ko-KR")} (소령 §159 — 채무 인수분이 양도가액으로 의제, 자산별 §166⑥ 비율 안분)`
       : isAggregate
         ? allPropertiesReceiveOnly(properties)
           ? "자산별 청산금 수령액 합계"
           : "자산별 양도가액 합계 — §166⑥ 안분(토지·건물·증축건물 기준시가 비율) 후"
         : ownerSplitTransfer
-          ? `본인 소유 파트 양도가 — ${ownerSplitTransfer.parts.map((p) => `${p.label} ${p.transferPrice.toLocaleString()}`).join(" + ")} (일괄양도가액 ${totalTransferPrice.toLocaleString()} 중${ownerSplitApportioned ? ` · ${TRANSFER.BUNDLED_APPORTIONMENT}` : ""})`
+          ? `본인 소유 파트 양도가 — ${ownerSplitTransfer.parts.map((p) => `${p.label} ${p.transferPrice.toLocaleString("ko-KR")}`).join(" + ")} (일괄양도가액 ${totalTransferPrice.toLocaleString("ko-KR")} 중${ownerSplitApportioned ? ` · ${TRANSFER.BUNDLED_APPORTIONMENT}` : ""})`
           : rpSaleView?.formula
             ? `${rpSaleView.formula} — ${rpSaleView.law}`
             : "사용자 입력 (실제 매매계약서상 거래금액)",
@@ -553,17 +553,17 @@ export function buildStatementItems(
   const taxableFormula: ReactNode = isAggregate
     ? "각 자산 과세대상 양도차익 합계"
     : isRentalHousingException
-      ? `전체 양도차익 ${totalTransferGainVal.toLocaleString()} (비과세분은 양도소득금액 단계에서 가른다)`
+      ? `전체 양도차익 ${totalTransferGainVal.toLocaleString("ko-KR")} (비과세분은 양도소득금액 단계에서 가른다)`
       : proratedStep
       ? prorationFormulaAsFrac(proratedStep.formula)
       : exemptVal === 0
-        ? `전체 양도차익 ${totalTransferGainVal.toLocaleString()} (전액 과세)`
-        : `전체 양도차익 ${totalTransferGainVal.toLocaleString()} − 비과세 양도차익 ${exemptVal.toLocaleString()}`;
+        ? `전체 양도차익 ${totalTransferGainVal.toLocaleString("ko-KR")} (전액 과세)`
+        : `전체 양도차익 ${totalTransferGainVal.toLocaleString("ko-KR")} − 비과세 양도차익 ${exemptVal.toLocaleString("ko-KR")}`;
   const exemptFormula = isAggregate
     ? "각 자산 비과세 양도차익 합계 (§89 비과세 또는 §95 고가주택 기준금액 초과 안분)"
     : isRentalHousingException
     ? `비과세분은 양도차익이 아니라 양도소득금액 단계에서 가른다 — 아래 「${nontaxableIncomeLabel(rhScenarioId)}」 행 참조`
-    : `전체 양도차익 ${totalTransferGainVal.toLocaleString()} − 과세대상 양도차익 ${taxableGainVal.toLocaleString()} (§89 비과세 또는 ${prorationCitation})`;
+    : `전체 양도차익 ${totalTransferGainVal.toLocaleString("ko-KR")} − 과세대상 양도차익 ${taxableGainVal.toLocaleString("ko-KR")} (§89 비과세 또는 ${prorationCitation})`;
   items.set("exemptGain", {
     label: "비과세 양도차익",
     value: exemptVal,

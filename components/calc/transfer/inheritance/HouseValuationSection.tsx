@@ -388,7 +388,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
           return (
             <div className="flex items-center justify-between rounded bg-muted/40 px-3 py-2">
               <span className="text-caption text-muted-foreground">최초고시 합산기준시가 ({clauseLabel} 분모)</span>
-              <span className="text-sm font-semibold tabular-nums">{sumF.toLocaleString()}</span>
+              <span className="text-sm font-semibold tabular-nums">{sumF.toLocaleString("ko-KR")}</span>
             </div>
           );
         })()}
@@ -483,8 +483,8 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
             : null;
 
           const landStdAFormula = isBefore1990
-            ? `취득시 토지기준시가 = 등급가액 환산 ${landStdA.toLocaleString()}`
-            : `취득시 토지기준시가 = 공시지가(${landPricePerSqmAtInheritance.toLocaleString()}/㎡) × ${area}㎡ = ${landStdA.toLocaleString()}`;
+            ? `취득시 토지기준시가 = 등급가액 환산 ${landStdA.toLocaleString("ko-KR")}`
+            : `취득시 토지기준시가 = 공시지가(${landPricePerSqmAtInheritance.toLocaleString("ko-KR")}/㎡) × ${area}㎡ = ${landStdA.toLocaleString("ko-KR")}`;
 
           return (
             <div className="space-y-1">
@@ -499,10 +499,10 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
                     />
                   </span>
                   <span className="text-caption text-muted-foreground tabular-nums block">
-                    {P_F.toLocaleString()} ×{" "}
+                    {P_F.toLocaleString("ko-KR")} ×{" "}
                     <Frac
-                      top={`${landStdA.toLocaleString()} + ${buildingA.toLocaleString()}`}
-                      bottom={`${landStdF.toLocaleString()} + ${buildingStdF.toLocaleString()}`}
+                      top={`${landStdA.toLocaleString("ko-KR")} + ${buildingA.toLocaleString("ko-KR")}`}
+                      bottom={`${landStdF.toLocaleString("ko-KR")} + ${buildingStdF.toLocaleString("ko-KR")}`}
                     />
                   </span>
                   {landStdA > 0 && (
@@ -512,7 +512,7 @@ export function HouseValuationSection({ asset, onChange, transferDate }: Props) 
                   )}
                 </div>
                 <span className="text-sm font-semibold tabular-nums shrink-0">
-                  {estimated !== null ? `${estimated.toLocaleString()}` : "—"}
+                  {estimated !== null ? `${estimated.toLocaleString("ko-KR")}` : "—"}
                 </span>
               </div>
             </div>

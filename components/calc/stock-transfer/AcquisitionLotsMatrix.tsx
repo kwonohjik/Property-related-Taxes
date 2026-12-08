@@ -144,7 +144,7 @@ export function AcquisitionLotsMatrix({
         >
           개별법: 각 매수 건에 배정한 수량의 합계가 양도 주식수와 일치해야 합니다.
           <span className="ml-1 font-semibold">
-            배정 합계 {allocSum.toLocaleString()} / 양도 {transferShareCount.toLocaleString()}주
+            배정 합계 {allocSum.toLocaleString("ko-KR")} / 양도 {transferShareCount.toLocaleString("ko-KR")}주
           </span>
         </div>
       )}
@@ -195,12 +195,12 @@ export function AcquisitionLotsMatrix({
       {/* 합계 미리보기 */}
       <ToneCard tone="sky" className="text-sm text-sky-900 dark:text-sky-200" bodyClassName="">
         <p>
-          총 매수 <strong>{summary.totalAcq.toLocaleString()}주</strong>
+          총 매수 <strong>{summary.totalAcq.toLocaleString("ko-KR")}주</strong>
         </p>
         {summary.weightedAvg !== null && summary.weightedAvg > 0 && (
           <p className="text-xs mt-1 text-sky-700 dark:text-sky-300">
             참고용 평균단가:{" "}
-            <strong>{summary.weightedAvg.toLocaleString()}</strong>{" "}
+            <strong>{summary.weightedAvg.toLocaleString("ko-KR")}</strong>{" "}
             — 실제 이동평균은 매도 순서·시점에 따라 달라질 수 있습니다 (정확한 값은 계산 결과 참조)
           </p>
         )}

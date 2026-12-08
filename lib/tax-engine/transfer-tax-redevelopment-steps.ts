@@ -142,7 +142,7 @@ export function runRedevelopmentGainSteps(
       label: "1세대1주택 비과세",
       formula:
         `§89①3호 가목 — ${aptExemption?.exemptReason ?? "1세대1주택 요건 충족"} + ` +
-        `양도가액 ${input.transferPrice.toLocaleString()} ≤ ${exemptThresholdLabel} → ${exemptScope}`,
+        `양도가액 ${input.transferPrice.toLocaleString("ko-KR")} ≤ ${exemptThresholdLabel} → ${exemptScope}`,
       amount: 0,
       legalBasis: REDEVELOPMENT.GAIN_BASE,
     });
@@ -236,9 +236,9 @@ export function runRedevelopmentGainSteps(
               : "물건 전체 양도가액";
         // 수령 방향은 신축주택분만 안분한다(청산금분은 Step A.6) — 산식이 자기 값을 만들도록 같은 합을 적는다.
         const gainLabel = settlementJudgedSeparately
-          ? `신축주택분 양도차익 ${(redevRaw.preApproval.gain + redevRaw.postApprovalExistingHouse.gain).toLocaleString()}`
-          : `전체 양도차익 ${redevRaw.total.gain.toLocaleString()}`;
-        return `${gainLabel} × (${baseLabel} ${highValueBase.toLocaleString()} - ${formatHighValueThresholdLabel(highValueThreshold)}) / (${baseLabel} ${highValueBase.toLocaleString()}) = ${ha.taxableGain.toLocaleString()} (비과세분 ${ha.nontaxableGain.toLocaleString()})`;
+          ? `신축주택분 양도차익 ${(redevRaw.preApproval.gain + redevRaw.postApprovalExistingHouse.gain).toLocaleString("ko-KR")}`
+          : `전체 양도차익 ${redevRaw.total.gain.toLocaleString("ko-KR")}`;
+        return `${gainLabel} × (${baseLabel} ${highValueBase.toLocaleString("ko-KR")} - ${formatHighValueThresholdLabel(highValueThreshold)}) / (${baseLabel} ${highValueBase.toLocaleString("ko-KR")}) = ${ha.taxableGain.toLocaleString("ko-KR")} (비과세분 ${ha.nontaxableGain.toLocaleString("ko-KR")})`;
       })(),
       amount: ha.taxableGain,
       legalBasis: REDEVELOPMENT.REDEV_HIGH_VALUE_ALLOCATION,
@@ -271,9 +271,9 @@ export function runRedevelopmentGainSteps(
     steps.push({
       label: "청산금 수령분 1세대1주택 비과세 차감",
       formula:
-        `양도차익 ${exemptedGain.toLocaleString()} + 장기보유특별공제 ${exemptedLthd.toLocaleString()} 합산 제외 ` +
+        `양도차익 ${exemptedGain.toLocaleString("ko-KR")} + 장기보유특별공제 ${exemptedLthd.toLocaleString("ko-KR")} 합산 제외 ` +
         `(청산금분 양도일 ${settlementSaleDateLabel} 현재 1세대1주택 + 종전주택 보유 요건 충족 · ` +
-        `${settlementRightsLabel} ${settlementRightsValueBase(input.redevelopment!).toLocaleString()} ≤ ${settlementThresholdLabel} — ` +
+        `${settlementRightsLabel} ${settlementRightsValueBase(input.redevelopment!).toLocaleString("ko-KR")} ≤ ${settlementThresholdLabel} — ` +
         `${REDEVELOPMENT.REDEV_SETTLEMENT_ONE_HOUSE_RULING} · ${REDEVELOPMENT.REDEV_SETTLEMENT_SALE_DATE_RULING})`,
       amount: -(exemptedGain - exemptedLthd),
       legalBasis: REDEVELOPMENT.ONE_HOUSE_REQUIREMENT,
@@ -284,10 +284,10 @@ export function runRedevelopmentGainSteps(
     steps.push({
       label: `청산금 수령분 ${settlementThresholdLabel} 초과 과세대상 양도차익 안분`,
       formula:
-        `청산금분 양도차익 ${sh.gainBeforeAllocation.toLocaleString()} ` +
-        `× (${settlementRightsLabel} ${sh.rightsValue.toLocaleString()} - ${settlementThresholdLabel}) / (${settlementRightsLabel} ${sh.rightsValue.toLocaleString()}) ` +
-        `= ${sh.taxableGain.toLocaleString()} ` +
-        `(비과세분 ${sh.nontaxableGain.toLocaleString()}) — 청산금분 양도일 ${settlementSaleDateLabel} 현재 1세대1주택 · ` +
+        `청산금분 양도차익 ${sh.gainBeforeAllocation.toLocaleString("ko-KR")} ` +
+        `× (${settlementRightsLabel} ${sh.rightsValue.toLocaleString("ko-KR")} - ${settlementThresholdLabel}) / (${settlementRightsLabel} ${sh.rightsValue.toLocaleString("ko-KR")}) ` +
+        `= ${sh.taxableGain.toLocaleString("ko-KR")} ` +
+        `(비과세분 ${sh.nontaxableGain.toLocaleString("ko-KR")}) — 청산금분 양도일 ${settlementSaleDateLabel} 현재 1세대1주택 · ` +
         `${REDEVELOPMENT.REDEV_SETTLEMENT_HIGH_VALUE_RULING}`,
       amount: sh.taxableGain,
       legalBasis: REDEVELOPMENT.REDEV_HIGH_VALUE_ALLOCATION,
@@ -431,8 +431,8 @@ export function runRedevelopmentGainSteps(
           (input.redevelopment!.subject === "right"
             ? `조합원입주권은 관리처분계획 인가 전 양도차익에만 적용 (소득세법 §95② 괄호). `
             : `인가전·인가후 기존건물·청산금 3분기에 각각 적용 (소득세법 시행령 §166⑤). `) +
-          `공제액 ${deductionWithoutSpecial.toLocaleString()} → ` +
-          `${deductionWithSpecial.toLocaleString()}`,
+          `공제액 ${deductionWithoutSpecial.toLocaleString("ko-KR")} → ` +
+          `${deductionWithSpecial.toLocaleString("ko-KR")}`,
         amount: redevAfterRight.total.lthd,
         legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       });
@@ -440,8 +440,8 @@ export function runRedevelopmentGainSteps(
       steps.push({
         label: "장기보유특별공제 특례 — 미적용 (조특법 §97의3③)",
         formula:
-          `일반 장기보유특별공제액 ${deductionWithoutSpecial.toLocaleString()}이 ` +
-          `특례 적용 공제액 ${deductionWithSpecial.toLocaleString()}보다 커서 특례를 적용하지 않은 것으로 계산했습니다.`,
+          `일반 장기보유특별공제액 ${deductionWithoutSpecial.toLocaleString("ko-KR")}이 ` +
+          `특례 적용 공제액 ${deductionWithSpecial.toLocaleString("ko-KR")}보다 커서 특례를 적용하지 않은 것으로 계산했습니다.`,
         amount: redevAfterRight.total.lthd,
         legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       });
@@ -473,8 +473,8 @@ export function runRedevelopmentGainSteps(
         formula:
           `분기별 §95② 공제율 + 추가율 ${(rental97Special.additionalRate * 100).toFixed(0)}%p. ` +
           `보유 3년 미만으로 기본 공제율이 0인 분기는 가산하지 않는다. ` +
-          `공제액 ${redevAfterLthdExclusion.total.lthd.toLocaleString()} → ` +
-          `${redevAfterRight.total.lthd.toLocaleString()}`,
+          `공제액 ${redevAfterLthdExclusion.total.lthd.toLocaleString("ko-KR")} → ` +
+          `${redevAfterRight.total.lthd.toLocaleString("ko-KR")}`,
         amount: redevAfterRight.total.lthd,
         legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       });
@@ -486,7 +486,7 @@ export function runRedevelopmentGainSteps(
       label: "장기보유특별공제 배제 (미등기양도자산)",
       formula:
         `§95② 괄호 — 「제104조제3항에 따른 미등기양도자산 … 은 제외한다」. ` +
-        `배제 전 공제액 ${redevAfterRightRaw.total.lthd.toLocaleString()}`,
+        `배제 전 공제액 ${redevAfterRightRaw.total.lthd.toLocaleString("ko-KR")}`,
       amount: 0,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
     });
@@ -495,7 +495,7 @@ export function runRedevelopmentGainSteps(
       label: "장기보유특별공제 배제 (다주택 중과)",
       formula:
         `§95② 괄호 — 「제104조제7항 각 호에 따른 자산은 제외한다」. ` +
-        `중과 유형 ${surchargeApplication.surchargeTypeKey} · 배제 전 공제액 ${redevAfterRightRaw.total.lthd.toLocaleString()}`,
+        `중과 유형 ${surchargeApplication.surchargeTypeKey} · 배제 전 공제액 ${redevAfterRightRaw.total.lthd.toLocaleString("ko-KR")}`,
       amount: 0,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
     });
@@ -517,7 +517,7 @@ export function runRedevelopmentGainSteps(
   if (redevAfterRight.oneRightExemptionApplied) {
     steps.push({
       label: "1세대1입주권 비과세",
-      formula: `§89①4호 가목 — 양도일 현재 입주권 1개 + 다른 주택 없음 + 인가일 기준 종전주택 비과세 요건 충족 + ${oneRightBaseLabel} ${oneRightBase.toLocaleString()} ≤ ${oneRightThresholdLabel} → 전액 비과세`,
+      formula: `§89①4호 가목 — 양도일 현재 입주권 1개 + 다른 주택 없음 + 인가일 기준 종전주택 비과세 요건 충족 + ${oneRightBaseLabel} ${oneRightBase.toLocaleString("ko-KR")} ≤ ${oneRightThresholdLabel} → 전액 비과세`,
       amount: 0,
       legalBasis: REDEVELOPMENT.GAIN_BASE,
     });
@@ -527,7 +527,7 @@ export function runRedevelopmentGainSteps(
     const ha = redevAfterRight.highValueAllocation;
     steps.push({
       label: `1세대1입주권 ${oneRightThresholdLabel} 초과 과세대상 양도차익 안분`,
-      formula: `§89①4호 각 목 외의 부분 단서 + §95③ — 전체 양도차익 ${redev.total.gain.toLocaleString()} × (${oneRightBaseLabel} ${oneRightBase.toLocaleString()} - ${oneRightThresholdLabel}) / ${oneRightBaseLabel} ${oneRightBase.toLocaleString()} = ${ha.taxableGain.toLocaleString()} (비과세분 ${ha.nontaxableGain.toLocaleString()})`,
+      formula: `§89①4호 각 목 외의 부분 단서 + §95③ — 전체 양도차익 ${redev.total.gain.toLocaleString("ko-KR")} × (${oneRightBaseLabel} ${oneRightBase.toLocaleString("ko-KR")} - ${oneRightThresholdLabel}) / ${oneRightBaseLabel} ${oneRightBase.toLocaleString("ko-KR")} = ${ha.taxableGain.toLocaleString("ko-KR")} (비과세분 ${ha.nontaxableGain.toLocaleString("ko-KR")})`,
       amount: ha.taxableGain,
       legalBasis: REDEVELOPMENT.REDEV_HIGH_VALUE_ALLOCATION,
     });

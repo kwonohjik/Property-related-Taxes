@@ -7,7 +7,7 @@
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 
-const fmt = (n: number): string => n.toLocaleString();
+const fmt = (n: number): string => n.toLocaleString("ko-KR");
 
 export function StockDeemedProfit453ResultCard({ result }: { result: Pick<StockTransferResult, "deemedProfit453Addition"> }) {
   const e = result.deemedProfit453Addition;

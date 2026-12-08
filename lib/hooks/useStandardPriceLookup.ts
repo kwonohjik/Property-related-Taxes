@@ -182,7 +182,7 @@ export function useStandardPriceLookup(defaultPropertyType = "housing") {
         lastYearRef.current = filledYear;
         if (upgraded) setYear(filledYear);
         setMsg({
-          text: `${data.message ?? "조회 성공"}: ${price.toLocaleString()}` +
+          text: `${data.message ?? "조회 성공"}: ${price.toLocaleString("ko-KR")}` +
             (upgraded ? " — 기준일 현재 당해분이 공시되어 있어 당해분을 채웠습니다." : ""),
           kind: "ok",
         });

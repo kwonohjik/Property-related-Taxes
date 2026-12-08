@@ -150,7 +150,7 @@ export function ForeignCarryoverDonorPriceSection({ form, onChange }: ForeignSto
 
       {krw !== null && (
         <ToneCard tone="amber" bodyClassName="space-y-1">
-          <p className="text-xs">증여자 취득가액(원화 환산 참고): {krw.toLocaleString()}</p>
+          <p className="text-xs">증여자 취득가액(원화 환산 참고): {krw.toLocaleString("ko-KR")}</p>
         </ToneCard>
       )}
     </SectionBox>

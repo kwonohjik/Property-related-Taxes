@@ -61,7 +61,7 @@ export function compactBody(text: string, opts: CompactOptions = {}): string {
 
   const omitted = text.length - head.length - tail.length;
   if (omitted < MIN_SAVE) return text;
-  return `${head}\n\n⋯ 중략 ${omitted.toLocaleString()}자 (전문 보기 활성화 시 전체) ⋯\n\n${tail}`;
+  return `${head}\n\n⋯ 중략 ${omitted.toLocaleString("ko-KR")}자 (전문 보기 활성화 시 전체) ⋯\n\n${tail}`;
 }
 
 /**

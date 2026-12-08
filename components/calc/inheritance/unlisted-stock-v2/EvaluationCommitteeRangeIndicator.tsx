@@ -98,17 +98,17 @@ export function EvaluationCommitteeRangeIndicator({
         <div>
           <span className="font-semibold">70% 하한</span>
           <br />
-          {lower.toLocaleString()}
+          {lower.toLocaleString("ko-KR")}
         </div>
         <div className="text-center">
           <span className="font-semibold">100% 보충적</span>
           <br />
-          {supplementary.toLocaleString()}
+          {supplementary.toLocaleString("ko-KR")}
         </div>
         <div className="text-right">
           <span className="font-semibold">130% 상한</span>
           <br />
-          {upper.toLocaleString()}
+          {upper.toLocaleString("ko-KR")}
         </div>
       </div>
     </div>

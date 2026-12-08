@@ -384,7 +384,7 @@ export function CorporateInfoSection({
               capital
                 ? "제1쪽 1번"
                 : faceValuePerShare > 0 && totalShares > 0
-                  ? `액면가(${faceValuePerShare.toLocaleString()}) × 발행주식총수(${totalShares.toLocaleString()}) 자동 계산 — 수정 가능`
+                  ? `액면가(${faceValuePerShare.toLocaleString("ko-KR")}) × 발행주식총수(${totalShares.toLocaleString("ko-KR")}) 자동 계산 — 수정 가능`
                   : "제1쪽 1번 (선택)"
             }
           >

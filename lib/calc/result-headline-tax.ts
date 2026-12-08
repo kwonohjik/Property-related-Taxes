@@ -220,7 +220,7 @@ export function resolveStoredHeadlineTax(resultData: R | null | undefined): Head
 export function extractTotalTax(resultData: R): string {
   const h = resolveStoredHeadlineTax(resultData);
   if (!h) return "-";
-  return h.kind === "exempt" ? "비과세" : h.amount.toLocaleString();
+  return h.kind === "exempt" ? "비과세" : h.amount.toLocaleString("ko-KR");
 }
 
 /** 이력 카드·드로어 헤드라인 라벨 — 정정(수정신고·경정청구)이면 화면 정정 카드와 같은 라벨, 그 밖에는 「납부세액」. */
@@ -232,5 +232,5 @@ export function historyHeadlineLabel(resultData: R): string {
 /** 주식 평가 이력 — 총 평가액 표시값(카드·드로어 공용). */
 export function extractStockValuationTotal(resultData: R): string {
   const total = resultData?.totalValuationAmount;
-  return typeof total === "number" ? total.toLocaleString() : "-";
+  return typeof total === "number" ? total.toLocaleString("ko-KR") : "-";
 }

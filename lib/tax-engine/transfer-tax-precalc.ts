@@ -136,9 +136,9 @@ export function runPreCalculationSteps(
     steps.push({
       label: pre1990LandResult.caseLabel,
       formula:
-        `취득기준시가 = ${pre1990LandResult.pricePerSqmAtAcquisition.toLocaleString()}/㎡ × ` +
-        `${rawInput.pre1990Land.areaSqm.toLocaleString()}㎡ = ` +
-        `${pre1990LandResult.standardPriceAtAcquisition.toLocaleString()}`,
+        `취득기준시가 = ${pre1990LandResult.pricePerSqmAtAcquisition.toLocaleString("ko-KR")}/㎡ × ` +
+        `${rawInput.pre1990Land.areaSqm.toLocaleString("ko-KR")}㎡ = ` +
+        `${pre1990LandResult.standardPriceAtAcquisition.toLocaleString("ko-KR")}`,
       amount: pre1990LandResult.standardPriceAtAcquisition,
       sub: true,
     });
@@ -230,7 +230,7 @@ export function runPreCalculationSteps(
       steps.push({
         label: "배우자등 이월과세 판정",
         formula: carryoverResult.detail.isEligible
-          ? `Scenario A(결정세액 ${carryoverResult.detail.scenarioA.determinedTax.toLocaleString()}) vs B(${carryoverResult.detail.scenarioB.determinedTax.toLocaleString()}) → ${carryoverResult.detail.adoptedScenario} 채택${
+          ? `Scenario A(결정세액 ${carryoverResult.detail.scenarioA.determinedTax.toLocaleString("ko-KR")}) vs B(${carryoverResult.detail.scenarioB.determinedTax.toLocaleString("ko-KR")}) → ${carryoverResult.detail.adoptedScenario} 채택${
               // 다건 신고에서는 판정이 **신고 전체 결정세액**(§92③2호)으로 이뤄진다.
               // 그 사실을 적지 않으면 위 두 금액만 보고 「작은 쪽이 채택됐다」는 오독이 생긴다.
               options?.carryoverScenarioOverride ? " (신고 전체 결정세액 비교 · §92③2호)" : ""

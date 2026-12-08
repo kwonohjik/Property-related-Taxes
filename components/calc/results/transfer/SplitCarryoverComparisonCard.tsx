@@ -24,7 +24,7 @@ import {
 import { splitCarryoverNumeratorText } from "@/lib/tax-engine/transfer-tax-split-carryover-display";
 import type { SplitGainResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("ko-KR");
 
 function PartBlock({ v, p }: { v: SplitCarryoverView; p: SplitCarryoverPartView }) {
   const tid = `split-carryover-${p.key}`;

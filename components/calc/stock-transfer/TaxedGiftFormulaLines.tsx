@@ -7,7 +7,7 @@
 import type { ReactNode } from "react";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 
-const fmt = (n: number): string => n.toLocaleString();
+const fmt = (n: number): string => n.toLocaleString("ko-KR");
 
 function AmountLine({ label, amount, children, testId }: { label: string; amount: number; children: ReactNode; testId: string }) {
   return (

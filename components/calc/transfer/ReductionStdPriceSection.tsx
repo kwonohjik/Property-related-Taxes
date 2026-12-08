@@ -195,7 +195,7 @@ export function ReductionStdPriceSection({
                 최초공시 전 환산 자동 계산(§164⑦):{" "}
                 <span className="font-semibold font-mono">
                   {phdEchoAcqStdPrice != null
-                    ? `${phdEchoAcqStdPrice.toLocaleString()} 원`
+                    ? `${phdEchoAcqStdPrice.toLocaleString("ko-KR")} 원`
                     : "위 환산 입력을 완료하세요"}
                 </span>
               </p>

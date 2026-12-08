@@ -114,7 +114,7 @@ export function formatSmallNewHouseDetail(
   // MHS2612-MS-05 — 양도 주택 칸이 준공일·준공 후 미분양도 받으므로 근거 문구가 두 사실을 함께 보인다(없으면 생략).
   const completion = house.completionDate ? `, 준공일 ${house.completionDate.toISOString().slice(0, 10)}` : "";
   const unsold = house.isUnsoldNewHouse ? ", 준공 후 미분양" : "";
-  return `소형 신축/미분양 특례 (전용 ${house.exclusiveArea}㎡, 취득가 ${(house.acquisitionPrice ?? 0).toLocaleString()}${completion}${unsold})`;
+  return `소형 신축/미분양 특례 (전용 ${house.exclusiveArea}㎡, 취득가 ${(house.acquisitionPrice ?? 0).toLocaleString("ko-KR")}${completion}${unsold})`;
 }
 
 /** MHS2612-P11D — 면적 미입력으로 12호 가·나목을 적용하지 않은 행의 확인 필요 경고 */

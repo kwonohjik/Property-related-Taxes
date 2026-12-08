@@ -139,7 +139,7 @@ export function calcCorporateExemption(
       label: "공제 한도(§28② 전단) — 산출세액 × (영리법인 증여 과세표준) ÷ (상속세 과세표준)",
       amount: limit,
       lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
-      note: `${totalComputedTax.toLocaleString()} × ${corporateGiftTaxBase.toLocaleString()} ÷ ${totalTaxBase.toLocaleString()}`,
+      note: `${totalComputedTax.toLocaleString("ko-KR")} × ${corporateGiftTaxBase.toLocaleString("ko-KR")} ÷ ${totalTaxBase.toLocaleString("ko-KR")}`,
     },
     {
       label: "영리법인 사전증여 증여세액공제 — 증여세 산출세액 상당액과 한도 중 작은 금액",

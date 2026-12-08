@@ -78,7 +78,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
       sumAtFirst = multiplyByArea(landFirst, area) + bldFirst;
       if (sumAtFirst > 0) {
         P_A = Number((BigInt(A) * BigInt(sumAtAcq)) / BigInt(sumAtFirst));
-        step1Formula = `${A.toLocaleString()} × ${sumAtAcq.toLocaleString()} ÷ ${sumAtFirst.toLocaleString()}`;
+        step1Formula = `${A.toLocaleString("ko-KR")} × ${sumAtAcq.toLocaleString("ko-KR")} ÷ ${sumAtFirst.toLocaleString("ko-KR")}`;
       } else {
         P_A = 0;
       }
@@ -100,7 +100,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
       sumAtAcq, sumAtFirst,
       P_A, D, rights,
       step1Formula,
-      step2Formula: `${rights.toLocaleString()} × ${P_A.toLocaleString()} ÷ ${D.toLocaleString()}`,
+      step2Formula: `${rights.toLocaleString("ko-KR")} × ${P_A.toLocaleString("ko-KR")} ÷ ${D.toLocaleString("ko-KR")}`,
     };
   }, [
     acqMode,
@@ -173,7 +173,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
       rights,
       acq,
       approval,
-      formula: `${rights.toLocaleString()} × ${acq.toLocaleString()} ÷ ${approval.toLocaleString()}`,
+      formula: `${rights.toLocaleString("ko-KR")} × ${acq.toLocaleString("ko-KR")} ÷ ${approval.toLocaleString("ko-KR")}`,
     };
   }, [
     isLand,
@@ -387,18 +387,18 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
               <>
                 <p className="text-rose-700 dark:text-rose-300">
                   취득시 합계 기준시가 = 공시지가 × 면적 + 건물 기준시가 ={" "}
-                  <span className="font-mono tabular-nums">{valuationPreview.sumAtAcq.toLocaleString()}</span>
+                  <span className="font-mono tabular-nums">{valuationPreview.sumAtAcq.toLocaleString("ko-KR")}</span>
                 </p>
                 <p className="text-rose-700 dark:text-rose-300">
                   최초공시 당시 합계 기준시가 = 공시지가 × 면적 + 건물 기준시가 ={" "}
-                  <span className="font-mono tabular-nums">{valuationPreview.sumAtFirst.toLocaleString()}</span>
+                  <span className="font-mono tabular-nums">{valuationPreview.sumAtFirst.toLocaleString("ko-KR")}</span>
                 </p>
                 <p className="text-rose-700 dark:text-rose-300">
                   1단계 (§164⑦ 본문) — 환산 개별주택가격 = 최초공시 주택가격 ×{" "}
               <Frac top="취득시 합계 기준시가" bottom="최초공시 당시 합계 기준시가" />
                 </p>
                 <p className="text-rose-700 font-mono tabular-nums dark:text-rose-300">
-                  = <FormulaText value={valuationPreview.step1Formula} /> = {valuationPreview.P_A.toLocaleString()}
+                  = <FormulaText value={valuationPreview.step1Formula} /> = {valuationPreview.P_A.toLocaleString("ko-KR")}
                 </p>
               </>
             )}
@@ -407,7 +407,7 @@ export function RedevelopmentValuationSection({ asset, onChange, isFractionalSpl
               <Frac top={valuationPreview.canApplyMain ? "환산 개별주택가격" : "취득당시 주택가격"} bottom="관리처분 인가일 주택가격" />
             </p>
             <p className="text-rose-700 font-mono tabular-nums dark:text-rose-300">= <FormulaText value={valuationPreview.step2Formula} /></p>
-            <p className="text-rose-700 font-mono tabular-nums dark:text-rose-300">= {valuationPreview.converted.toLocaleString()}</p>
+            <p className="text-rose-700 font-mono tabular-nums dark:text-rose-300">= {valuationPreview.converted.toLocaleString("ko-KR")}</p>
             <p className="text-rose-700 dark:text-rose-300">
               §164⑦ 본문:{" "}
               <span className={valuationPreview.canApplyMain ? "font-semibold text-rose-900 dark:text-rose-200" : "text-rose-700 dark:text-rose-400"}>

@@ -12,7 +12,7 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import type { EvaluationDeltaRow } from "@/lib/tax-engine/property-valuation/evaluation-delta";
 import { evaluatePayablePV, isPayablePvMethod } from "@/lib/tax-engine/property-valuation-payable";
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("ko-KR");
 
 export function PayablePvBreakdown({ row, evaluationDate }: { row: EvaluationDeltaRow; evaluationDate?: Date | string }) {
   const out = evaluatePayablePV(row, evaluationDate);

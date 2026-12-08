@@ -138,8 +138,8 @@ export function calcPublicInterestOperationViolation(
     label: "과세가액",
     formula:
       input.violation === "residual_not_transferred"
-        ? `귀속시키지 아니한 잔여재산가액 ${clawbackBase.toLocaleString()}`
-        : `혜택을 받은 일부에게만 제공된 재산가액 또는 경제적 이익 상당액 ${clawbackBase.toLocaleString()}`,
+        ? `귀속시키지 아니한 잔여재산가액 ${clawbackBase.toLocaleString("ko-KR")}`
+        : `혜택을 받은 일부에게만 제공된 재산가액 또는 경제적 이익 상당액 ${clawbackBase.toLocaleString("ko-KR")}`,
     amount: clawbackBase,
     legalBasis: VALUE_BASIS[input.violation],
   });
@@ -149,7 +149,7 @@ export function calcPublicInterestOperationViolation(
 
   if (belowMinimumTaxBase) {
     warnings.push(
-      `과세표준이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `과세표준이 ${minimum.toLocaleString("ko-KR")}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 
@@ -157,8 +157,8 @@ export function calcPublicInterestOperationViolation(
     label: "추징 증여세",
     formula:
       taxBase > 0
-        ? `과세표준 ${taxBase.toLocaleString()} × ${(rate * 100).toFixed(0)}%` +
-          (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString()}` : "")
+        ? `과세표준 ${taxBase.toLocaleString("ko-KR")} × ${(rate * 100).toFixed(0)}%` +
+          (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString("ko-KR")}` : "")
         : "과세표준 0 — 부과 세액 없음",
     amount: giftTax,
     legalBasis: "상증법 §56",

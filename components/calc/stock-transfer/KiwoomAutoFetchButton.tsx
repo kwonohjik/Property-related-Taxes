@@ -246,11 +246,11 @@ export function KiwoomAutoFetchButton({
             <p>
               평균 ={" "}
               <Frac
-                top={<strong>{info.sum.toLocaleString()}</strong>}
+                top={<strong>{info.sum.toLocaleString("ko-KR")}</strong>}
                 bottom={<strong>{info.tradingDays}</strong>}
               />{" "}
               ={" "}
-              <strong className="text-emerald-900 text-sm dark:text-emerald-200">{info.average.toLocaleString()}</strong>원 (원미만 절사)
+              <strong className="text-emerald-900 text-sm dark:text-emerald-200">{info.average.toLocaleString("ko-KR")}</strong>원 (원미만 절사)
             </p>
             <p className="text-emerald-700 dark:text-emerald-300">
               → §99①3 환산 {isAcquisition ? "분자" : "분모"}에 자동 입력됩니다
@@ -343,13 +343,13 @@ export function KiwoomAutoFetchButton({
                       }`}
                     >
                       <span className="text-gray-600 dark:text-gray-400 tabular-nums">{pos + 1}. {iso}</span>
-                      <span className="tabular-nums">{isTrading ? close.toLocaleString() : label || "—"}</span>
+                      <span className="tabular-nums">{isTrading ? close.toLocaleString("ko-KR") : label || "—"}</span>
                     </div>
                   );
                 })}
               </div>
               <p className="text-micro text-emerald-700 pt-1 border-t border-emerald-100 sticky bottom-0 bg-white dark:bg-gray-900 dark:text-emerald-300">
-                합계 = {info.sum.toLocaleString()} · 거래일 = {info.tradingDays} · 평균 = floor(합계/거래일) = {info.average.toLocaleString()}
+                합계 = {info.sum.toLocaleString("ko-KR")} · 거래일 = {info.tradingDays} · 평균 = floor(합계/거래일) = {info.average.toLocaleString("ko-KR")}
               </p>
             </div>
           )}

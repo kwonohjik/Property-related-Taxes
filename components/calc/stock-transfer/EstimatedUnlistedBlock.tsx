@@ -463,7 +463,7 @@ export function EstimatedUnlistedBlock({ form, onChange, simpleOnly = false, acq
             }`}
           >
             <span className="font-medium">
-              양도기준시가 (1주당): {transferStdPricePreview.perShare.toLocaleString()}원
+              양도기준시가 (1주당): {transferStdPricePreview.perShare.toLocaleString("ko-KR")}원
             </span>
             {transferStdPricePreview.floor80Applied && (
               <span className="ml-2 text-xs">(80% 하한 발동 — §165④1 단서)</span>
@@ -521,13 +521,13 @@ export function EstimatedUnlistedBlock({ form, onChange, simpleOnly = false, acq
       {/* 취득기준시가 미리보기 — simple·full 양 모드 공통 노출 (양도측 전용 모드는 분자가 증여자 값이라 숨김) */}
       {!transferSideOnly && acquisitionStdPricePreview !== null && (
         <div className="mt-2 rounded border border-sky-200 bg-sky-50/60 px-3 py-2 text-sm text-sky-700 dark:text-sky-300 dark:bg-sky-950/40">
-          취득기준시가 (1주당): {acquisitionStdPricePreview.toLocaleString()}원
+          취득기준시가 (1주당): {acquisitionStdPricePreview.toLocaleString("ko-KR")}원
           {acqFaceValueOnly && !acquisitionSideOnly && (
             <span className="ml-2 text-xs text-amber-700 dark:text-amber-300">(액면가 — §99①4 후단)</span>
           )}
           <span className="ml-2 text-xs">
-            (개산공제 기준 = {acquisitionStdPricePreview.toLocaleString()} ×{" "}
-            {shareCountNum.toLocaleString()}주 × 1%)
+            (개산공제 기준 = {acquisitionStdPricePreview.toLocaleString("ko-KR")} ×{" "}
+            {shareCountNum.toLocaleString("ko-KR")}주 × 1%)
           </span>
         </div>
       )}
@@ -568,12 +568,12 @@ export function EstimatedUnlistedBlock({ form, onChange, simpleOnly = false, acq
           <p className="text-xs">
             = (양도가) ×{" "}
             <Frac
-              top={acqFaceValuePerShareNum.toLocaleString()}
-              bottom={transferStdPricePreview.perShare.toLocaleString()}
+              top={acqFaceValuePerShareNum.toLocaleString("ko-KR")}
+              bottom={transferStdPricePreview.perShare.toLocaleString("ko-KR")}
             />
           </p>
           <p className="font-semibold text-fuchsia-900 dark:text-fuchsia-200">
-            = {conversionPreview.toLocaleString()}원
+            = {conversionPreview.toLocaleString("ko-KR")}원
           </p>
         </div>
       )}

@@ -69,7 +69,7 @@ export interface SelfCultivationReductionResult {
 
 /** 한도 면적 비율 문구 — 「한도 30,000㎡를 취득 면적 60,000㎡로 나눈 비율」 (계산 과정 표시용) */
 export function selfCultivationShareText(share: { eligibleArea: number; totalArea: number }): string {
-  return `한도 ${share.eligibleArea.toLocaleString()}㎡를 취득 면적 ${share.totalArea.toLocaleString()}㎡로 나눈 비율`;
+  return `한도 ${share.eligibleArea.toLocaleString("ko-KR")}㎡를 취득 면적 ${share.totalArea.toLocaleString("ko-KR")}㎡로 나눈 비율`;
 }
 
 // ============================================================
@@ -177,8 +177,8 @@ export function assessSelfCultivationReduction(
 
   if (isAreaExceeded) {
     warnings.push(
-      `취득 농지 면적(${(farmlandArea as number).toLocaleString()}㎡)이 경감대상 한도 ${maxArea.toLocaleString()}㎡ 초과 — ` +
-      `초과분은 경감대상에서 제외되어 한도 비율(${maxArea.toLocaleString()}㎡분)만 감면 적용 (지특령 §3②3호).`
+      `취득 농지 면적(${(farmlandArea as number).toLocaleString("ko-KR")}㎡)이 경감대상 한도 ${maxArea.toLocaleString("ko-KR")}㎡ 초과 — ` +
+      `초과분은 경감대상에서 제외되어 한도 비율(${maxArea.toLocaleString("ko-KR")}㎡분)만 감면 적용 (지특령 §3②3호).`
     );
   }
 

@@ -26,8 +26,8 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 
 export type CarryoverCardVariant = "domestic" | "foreign";
 
-const wonSuffix = (n: number) => `${n.toLocaleString()}원`;
-const plain = (n: number) => n.toLocaleString();
+const wonSuffix = (n: number) => `${n.toLocaleString("ko-KR")}원`;
+const plain = (n: number) => n.toLocaleString("ko-KR");
 
 /** 금액 셀 — 천·백만 콤마 세로 정렬(금액 칼럼 규칙) */
 function Amount({

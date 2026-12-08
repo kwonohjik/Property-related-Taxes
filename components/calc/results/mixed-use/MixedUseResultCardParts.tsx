@@ -13,8 +13,8 @@ import type { MixedUseGainBreakdown } from "@/lib/tax-engine/types/transfer-mixe
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 
 // 결과 데이터에 신규 필드가 누락된 캐시 케이스를 안전하게 처리하기 위해 nullish 가드.
-export const fmt = (n: number | undefined | null) => (n ?? 0).toLocaleString();
-export const fmtPlain = (n: number | undefined | null) => (n ?? 0).toLocaleString();
+export const fmt = (n: number | undefined | null) => (n ?? 0).toLocaleString("ko-KR");
+export const fmtPlain = (n: number | undefined | null) => (n ?? 0).toLocaleString("ko-KR");
 export const fmtPct = (r: number | undefined | null) => `${((r ?? 0) * 100).toFixed(2)}%`;
 export const fmtSqm = (n: number | undefined | null) => `${(n ?? 0).toFixed(2)} ㎡`;
 

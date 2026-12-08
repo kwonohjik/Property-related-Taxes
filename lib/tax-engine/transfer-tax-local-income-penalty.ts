@@ -581,7 +581,7 @@ export function computeAmendmentLocalPenalty(a: LocalAmendmentPenaltyArgs): Loca
 // 산출근거 단계 (한국어 풀어쓰기)
 // ============================================================
 
-const won = (n: number): string => n.toLocaleString();
+const won = (n: number): string => n.toLocaleString("ko-KR");
 
 function filingStep(f: LocalFilingPenaltyDetail): CalculationStep {
   const label = f.kind === "non_filing" ? "지방소득세 무신고가산세" : "지방소득세 과소신고가산세";
