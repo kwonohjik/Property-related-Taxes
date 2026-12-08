@@ -398,6 +398,13 @@ export interface TransferFormData extends ForeignRealEstateFormSlice {
    * 양도 주택을 기술하므로 폼-전역. effectiveHouseCount≥2에서 의미. 날짜·연수는 폼 문자열.
    */
   sellingHouseExclusion?: {
+    /**
+     * MHS2612-COINH 양도 주택이 공동상속주택 — 영 §167의3②2호상 소수지분 상속인이면 법 §104⑦ 세율을 적용하지 않는다.
+     * 노출·④·⑧은 `sellingCoInheritedVisible`·`sellingCoInheritedFactScope` 하나의 술어(`lib/calc/selling-co-inherited.ts`). 부재 = 공동상속 아님.
+     */
+    isCoInherited?: boolean;
+    /** 상속지분 지위 3지선다 — minor 소수지분 상속인 · owner 소유자로 보는 상속인(최대지분, 지분이 같으면 §155③ 순서) · unknown 모름(산입·중과 + 확인 필요). 부재 = 미답(⑧이 막는다) */
+    coInheritedShareAnswer?: "minor" | "owner" | "unknown";
     /** 저당권 실행·채권변제 취득 (취득 후 3년 이내) */
     isMortgageExecution?: boolean;
     /** 사원용 주택 (10년 이상 무상 제공) */

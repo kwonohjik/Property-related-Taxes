@@ -27,6 +27,7 @@ import { popDeclineAcquiredFromOther } from "@/lib/tax-engine/transfer-reduction
 import { decedentHouseholdEngineBoolean, decedentHouseholdOf } from "./decedent-household";
 import { effectiveNewHouseAcquisitionDate, housesOwnedAtTransfer } from "./household-house-count";
 import { effectiveBuildingCauseMix } from "./transfer-land-part-cause";
+import { sellingCoInheritedPayload } from "./selling-co-inherited";
 import { primaryAcquisitionDateOf } from "./transfer-tax-api-carryover";
 import { sellingOriginalMemberHouseDate } from "./selling-house-origin-scope";
 import { sellingRedevZonePayload } from "./selling-house-12ho-9ho";
@@ -205,6 +206,8 @@ export function buildHousesPayload(
     isInherited: primary.acquisitionCause === "inheritance" && !d2,
     // 수유자 — §167의3①7호의 「제155조제2항에 해당하는 상속받은 주택」이 아니다(부동산거래관리과-307 · 조심2013중2654)
     nonHeirBequest: primary.acquisitionCause === "inheritance" && !d2 && primary.nonHeirBequest ? true : undefined,
+    // ④⑬ MHS2612-COINH — 양도 주택 자신이 공동상속주택 소수지분(영 §167의3②2호)이면 중과 비적용. 3지선다 → 엔진 사실(⑤·⑧과 같은 leaf)
+    ...sellingCoInheritedPayload(primary, se),
     /**
      * 기산일 fallback — **상속 자산의 취득시기가 곧 상속개시일**이다.
      *

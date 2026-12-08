@@ -3,15 +3,14 @@
  * 2주택 조문 유추 표기와 확인 필요 문구가 판정 메뉴 화면과 계산기 결과 카드 양쪽에 나온다.
  *
  * 시료: 강남 양도 주택(공동상속주택 소수지분 — 주택 수 불산입) + 서초 주택(소송 진행 중) + 분양권 1개 → 주택 1 + 권리 1.
- * 화면 폼은 양도 주택 행에 공동상속 칸을 싣지 않는다(`buildHousesPayload` 양도 행 · 맞바꾸기도 `CO_INHERITED` 고지 후 비움) —
- * 이 세대는 API 직접 호출로만 생긴다. 그래서 화면 폼이 만든 본문의 양도 행에 공동상속 사실만 덧붙여 route를 통과시키고,
- * 그 응답을 화면 컴포넌트에 그대로 넣는다.
+ * MHS2612-COINH — 화면 폼이 양도 주택 칸(`sellingHouseExclusion.isCoInherited` + 3지선다)으로 공동상속 사실을 싣는다. 종전에는 폼에 그 칸이 없어
+ * 본문의 양도 행에 사실을 덧붙였지만, 이제 폼 값 → ④ 빌더 → route 경로 그대로 통과시키고 그 응답을 화면 컴포넌트에 넣는다.
  *
  * | # | 경로 | 기대 |
  * |---|---|---|
- * | M1 | 판정 메뉴 route → `MultiHouseSurchargeResultView` | 결론 none · 「확인 필요」 칸에 NOTICE · 배제 사유에 「유추」 |
+ * | M1 | 판정 메뉴 route → `MultiHouseSurchargeResultView` | 결론 none · 새 사유(co_inherited_minor_share_house) 하나 · NOTICE 없음 · 매입 지분 확인 필요 (MHS2612-COINH로 갱신) |
  * | M2 | 판정 메뉴 대조군(분양권·공동상속 없음 = 양도 주택 산입 2주택) | 결론 none · 「2주택 중과배제」 · NOTICE 없음 |
- * | C1 | 계산기 route → `MultiHouseSurchargeDetailCard` | 결론 none · 카드 경고에 NOTICE · 배제 사유에 「유추」 |
+ * | C1 | 계산기 route → `MultiHouseSurchargeDetailCard` | 결론 none · 새 사유 하나 · NOTICE 없음 · 매입 지분 확인 필요 (MHS2612-COINH로 갱신) |
  * | C2 | 계산기 대조군(분양권·공동상속 없음 = 2주택) | 「2주택 중과배제」 · NOTICE 없음 |
  */
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
@@ -53,14 +52,8 @@ const LITIGATION_ROW = makeHouse("sc", {
   litigationPending: true,
 });
 
-/** 화면 폼이 만든 본문의 양도 행에 공동상속 소수지분 사실만 덧붙인다(화면에 그 칸이 없다 — 머리 주석). 대조군(withRight=false)은 덧붙이지 않는다. */
-function coInheritSelling(houses: unknown): Obj[] {
-  return (houses as Obj[]).map((h) =>
-    h.id === "selling"
-      ? { ...h, isInherited: true, inheritedDate: "2010-01-01", isCoInherited: true, isLargestCoInheritedShareholder: false }
-      : h,
-  );
-}
+/** 양도 주택 공동상속 소수지분 — 화면 입력 칸의 값(MHS2612-COINH). 대조군은 상속 취득이 아니라 싣지 않는다. */
+const CO_INHERIT_SELLING = { isCoInherited: true, coInheritedShareAnswer: "minor" } as const;
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockImplementation(
@@ -80,20 +73,31 @@ function menuForm(withRight: boolean): OneHouseJudgmentFormData {
     isOneHousehold: true,
     transferDate: TRANSFER_DATE,
     contractTotalPrice: "800000000",
-    assets: [{ ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", regionCode: GANGNAM, standardPriceAtTransfer: "400000000", residenceInputMode: "direct", residencePeriods: [] }],
+    assets: [
+      {
+        ...f.assets[0],
+        assetKind: "housing",
+        acquisitionDate: "2015-01-01",
+        regionCode: GANGNAM,
+        standardPriceAtTransfer: "400000000",
+        residenceInputMode: "direct",
+        residencePeriods: [],
+        ...(withRight ? { acquisitionCause: "inheritance", inheritanceDate: "2010-01-01", decedentAcquisitionDate: "2009-12-31" } : {}),
+      },
+    ],
     houses: [LITIGATION_ROW],
     presaleRights: withRight ? [RIGHT] : [],
+    ...(withRight ? { sellingHouseExclusion: CO_INHERIT_SELLING } : {}),
   } as OneHouseJudgmentFormData;
 }
 async function judge(withRight: boolean): Promise<MultiHouseSurchargeJudgmentResponse> {
   const f = menuForm(withRight);
   const body = buildMultiHouseSurchargeApiBody(f);
-  const property = withRight ? { ...body.property, houses: coInheritSelling(body.property.houses) } : body.property;
   const res = await JUDGE(
     new NextRequest("http://localhost/api/calc/multi-house-surcharge-judgment", {
       method: "POST",
       headers: { "content-type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
-      body: JSON.stringify({ ...body, property }),
+      body: JSON.stringify(body),
     }),
   );
   const json = await res.json();
@@ -102,16 +106,18 @@ async function judge(withRight: boolean): Promise<MultiHouseSurchargeJudgmentRes
 }
 
 describe("P-06-V3 판정 메뉴 — route 응답이 결과 화면 「확인 필요」에 그려진다", () => {
-  it("[M1] 주택 1 + 분양권 1 · 다른 주택 소송 → 배제 유지 · 유추 표기 · 확인 필요", async () => {
+  it("[M1] 주택 1 + 분양권 1 · 다른 주택 소송 → 새 사유 하나로 배제 · 유추 NOTICE 없음 · 매입 지분 확인 필요", async () => {
     const d = await judge(true);
     const h = d.headline!.result;
     expect(h.excludedHouses.map((e) => e.houseId)).toEqual(["selling"]);
     expect(h.surchargeType).toBe("none");
-    expect(h.exclusionReasons.map((r) => r.type)).toEqual(["litigation_housing_two_house"]);
-    expect(h.exclusionReasons[0].detail).toContain("2주택 중과배제 유추");
-    expect(h.warnings.filter((w) => w === NOTICE)).toHaveLength(1);
+    // MHS2612-COINH — 양도 주택 자체가 공동상속 소수지분이면 새 사유 하나로 끝난다(유추 NOTICE는 닿지 않는다)
+    expect(h.exclusionReasons.map((r) => r.type)).toEqual(["co_inherited_minor_share_house"]);
+    expect(h.exclusionReasons[0].detail).not.toContain("유추");
+    expect(h.warnings).not.toContain(NOTICE);
     render(<MultiHouseSurchargeResultView result={d} formHouses={[LITIGATION_ROW]} formRights={[RIGHT]} sellingStdPrice={undefined} />);
-    expect(screen.getByTestId("surcharge-checks").textContent).toContain(NOTICE);
+    expect(screen.getByTestId("surcharge-checks").textContent).not.toContain(NOTICE);
+    expect(screen.getByTestId("surcharge-checks").textContent).toContain("상속개시일 뒤 매입한 지분");
   }, 60_000);
   it("[M2] 대조군 — 분양권·공동상속 없음(양도 주택 산입 2주택) · 다른 주택 소송 → 배제 유지 · 확인 필요 없음", async () => {
     const d = await judge(false);
@@ -130,8 +136,16 @@ describe("P-06-V3 판정 메뉴 — route 응답이 결과 화면 「확인 필�
 function calcForm(withRight: boolean) {
   const f = createDefaultTransferFormData();
   f.isOneHousehold = true;
-  f.assets[0] = { ...f.assets[0], assetKind: "housing", acquisitionDate: "2015-01-01", fixedAcquisitionPrice: "300,000,000", regionCode: GANGNAM };
+  f.assets[0] = {
+    ...f.assets[0],
+    assetKind: "housing",
+    acquisitionDate: "2015-01-01",
+    fixedAcquisitionPrice: "300,000,000",
+    regionCode: GANGNAM,
+    ...(withRight ? { acquisitionCause: "inheritance" as const, inheritanceDate: "2010-01-01", decedentAcquisitionDate: "2009-12-31" } : {}),
+  };
   return Object.assign(f, {
+    ...(withRight ? { sellingHouseExclusion: CO_INHERIT_SELLING } : {}),
     transferDate: TRANSFER_DATE,
     contractTotalPrice: "800,000,000",
     residencePeriodMonths: "0",
@@ -157,7 +171,7 @@ async function calc(withRight: boolean) {
     new NextRequest("http://localhost/api/calc/transfer", {
       method: "POST",
       headers: { "Content-Type": "application/json", [RATE_LIMIT_BYPASS_HEADER]: "1" },
-      body: JSON.stringify(withRight ? { ...body, houses: coInheritSelling(body.houses) } : body),
+      body: JSON.stringify(body),
     }),
   );
   const json = await res.json();
@@ -167,17 +181,19 @@ async function calc(withRight: boolean) {
 }
 
 describe("P-06-V3 계산기 — route 결과의 중과 상세가 결과 카드 경고에 그려진다", () => {
-  it("[C1] 주택 1 + 분양권 1 · 다른 주택 소송 → 배제 유지 · 유추 표기 · 확인 필요", async () => {
+  it("[C1] 주택 1 + 분양권 1 · 다른 주택 소송 → 새 사유 하나로 배제 · 유추 NOTICE 없음 · 매입 지분 확인 필요", async () => {
     const r = await calc(true);
     const d = r.multiHouseSurchargeDetail;
     // `TransferTaxResultView`는 `multiHouseSurchargeDetail`이 있으면 이 카드를 마운트한다
     expect(d).toBeDefined();
     expect(d.excludedHouses.map((e: { houseId: string }) => e.houseId)).toEqual(["selling"]);
-    expect(d.exclusionReasons.map((x: { type: string }) => x.type)).toEqual(["litigation_housing_two_house"]);
-    expect(d.exclusionReasons[0].detail).toContain("2주택 중과배제 유추");
-    expect(d.warnings.filter((w: string) => w === NOTICE)).toHaveLength(1);
+    expect(d.exclusionReasons.map((x: { type: string }) => x.type)).toEqual(["co_inherited_minor_share_house"]);
+    expect(d.exclusionReasons[0].detail).not.toContain("유추");
+    expect(d.warnings).not.toContain(NOTICE);
     const { container } = render(<MultiHouseSurchargeDetailCard detail={d} />);
-    expect(container.textContent).toContain(NOTICE);
+    expect(container.textContent).not.toContain(NOTICE);
+    expect(container.textContent).toContain("양도 주택이 공동상속주택 소수지분");
+    expect(container.textContent).toContain("상속개시일 뒤 매입한 지분");
   }, 60_000);
   it("[C2] 대조군 — 분양권·공동상속 없음(2주택) · 다른 주택 소송 → 배제 유지 · 확인 필요 없음", async () => {
     const r = await calc(false);

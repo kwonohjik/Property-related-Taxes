@@ -40,6 +40,8 @@ import { spouseHoldingQuestionApplies, spouseHoldingRowRole } from "@/lib/calc/s
 import { deriveOneHouseFactsFromHouses } from "@/lib/calc/one-house-row-facts";
 import { PresaleRightsSection } from "@/components/calc/transfer/PresaleRightsSection";
 import { SellingHouseExclusionSection } from "@/components/calc/transfer/SellingHouseExclusionSection";
+import { SellingHouseCoInheritedSection } from "@/components/calc/transfer/SellingHouseCoInheritedSection";
+import { sellingCoInheritedVisible } from "@/lib/calc/selling-co-inherited";
 import { SellingHouseLongTermRentalSection } from "@/components/calc/transfer/SellingHouseLongTermRentalSection";
 import { SellingHouseTaxIncentiveRentalSection } from "@/components/calc/transfer/SellingHouseTaxIncentiveRentalSection";
 import { sellingHouseTaxIncentiveRentalVisible } from "@/lib/calc/tax-incentive-rental-scope";
@@ -492,6 +494,16 @@ export function HousesListSection({
           🔴 「담긴 값이 있으면」도 연다 (2026-09-07 대장 재대조). 토글을 켠 뒤 주택수를 1채로
              낮추면 섹션이 사라지는데 ⑧(`transfer-tax-validate.ts`)은 켜진 토글의 기간(년)을
              계속 요구해, 그 토글을 끌 화면이 없는 dead-end가 됐다. 술어는 leaf 단일 소스. */}
+      {/* ── 양도 주택이 공동상속주택 소수지분 (MHS2612-COINH · 영 §167의3②2호) ──
+          노출·④·⑧은 `sellingCoInheritedVisible`·`sellingCoInheritedFactScope` 한 leaf. 1주택 판정 메뉴는 `hideSellingHouseExclusion`으로 닫힌다.
+          엔진 순서(자체 배제 1.5가 배제 3보다 앞)와 화면 순서를 맞추려고 `SellingHouseExclusionSection` 바로 앞에 한 번만 둔다. */}
+      {!hideSellingHouseExclusion && sellingCoInheritedVisible(form) && (
+        <SellingHouseCoInheritedSection
+          value={form.sellingHouseExclusion}
+          onChange={(sellingHouseExclusion) => onChange({ sellingHouseExclusion })}
+        />
+      )}
+
       {!hideSellingHouseExclusion && sellingHouseExclusionVisible(form) && (
         <SellingHouseExclusionSection
           value={form.sellingHouseExclusion}
