@@ -23,6 +23,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { AddressValue } from "@/components/ui/address-search";
+import type { LegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 import { extractRelevantBuildingStdSnapshots } from "@/lib/storage/use-auto-save-calculation";
 
 export function buildInheritancePdfInputData(p: {
@@ -40,6 +41,8 @@ export function buildInheritancePdfInputData(p: {
   /** 별지9호 ㊹ 분납액·㊸ 물납액 — 결과뷰가 화면 서식에 넘기는 확정값(연부연납 ON이면 분납 없음) */
   splitPaymentFilingAmount?: number;
   paymentInKindFilingAmount?: number;
+  /** 부표3 기본 입력 모드(협의분할 OFF) 장례비·「공과금+채무」 — 화면 서식과 같은 값 */
+  legacyFuneralDebt?: LegacyFuneralDebtInput;
 }): Record<string, unknown> {
   return {
     heirs: p.heirs,
@@ -54,6 +57,7 @@ export function buildInheritancePdfInputData(p: {
     decedentAddress: p.decedentAddress,
     splitPaymentFilingAmount: p.splitPaymentFilingAmount,
     paymentInKindFilingAmount: p.paymentInKindFilingAmount,
+    legacyFuneralDebt: p.legacyFuneralDebt,
     buildingStdSnapshots: extractRelevantBuildingStdSnapshots({ estateItems: p.estateItems }),
   };
 }

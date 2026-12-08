@@ -8,6 +8,7 @@
 import type { Buppyo3Data } from "@/lib/calc/deduction-besshi-data";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { BP3, BP3_COLS, BP3_DEDUCTION_ROWS, PAPER_FOOTER, HANDWRITE_NOTE } from "./deduction-besshi-constants";
+import { BP3_COMBINED_DEBT_NOTE } from "./deduction-besshi-constants";
 
 const HEAD = "border border-black p-1 bg-gray-100 text-micro font-medium text-center align-middle";
 const VAL = "border border-black p-1 text-micro align-middle";
@@ -74,6 +75,9 @@ export function Buppyo3FormTable({ data }: { data: Buppyo3Data }) {
           </tr>
         </tbody>
       </table>
+      {data.combinedDebtUtilityRow ? (
+        <p className="mt-1 text-micro text-gray-600" data-testid="bp3-combined-debt-note">{BP3_COMBINED_DEBT_NOTE}</p>
+      ) : null}
 
       {/* 나. 공과금 */}
       <p className="mb-1 mt-3 text-caption font-bold">나. 공과금</p>

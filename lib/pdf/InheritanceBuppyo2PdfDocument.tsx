@@ -32,6 +32,8 @@ import {
   BP2_PROPERTY_TYPE_LABEL,
   type Buppyo2KyeKey,
 } from "@/components/calc/inheritance/besshi-buppyo-2/besshi-buppyo-2-constants";
+import { buppyo2KyeValue } from "@/components/calc/inheritance/besshi-buppyo-2/besshi-buppyo-2-constants";
+import { BP2_HANDWRITE_NOTE } from "@/components/calc/inheritance/besshi-buppyo-2/besshi-buppyo-2-constants";
 
 registerFonts();
 
@@ -221,17 +223,6 @@ function NaBlock({ rows, total }: { rows: Buppyo2ItemRow[]; total: number }) {
   );
 }
 
-function kyeValue(key: Buppyo2KyeKey, t: Buppyo2SectionTotal): number | null {
-  switch (key) {
-    case "estate_total": return t.grossEstateValue;
-    case "presumed": return t.presumedAmount;
-    case "prior_gift_13": return t.priorGift13;
-    case "prior_gift_30_5": return t.priorGift30_5;
-    case "prior_gift_30_6": return t.priorGift30_6;
-    case "total": return t.total;
-    default: return null;
-  }
-}
 
 type KyeRowMeta = {
   no: string;
@@ -266,7 +257,7 @@ function KyeBlock({ t }: { t: Buppyo2SectionTotal }) {
           <Cell w={2} align="center">{row.group}</Cell>
           <View style={[bp.col, { flexGrow: GROUPED_LABEL_W + 2 }]}>
             {members.map((m) => (
-              <KyeRowPdf key={m.key} no={m.no} label={m.label} v={kyeValue(m.key, t)} labelW={GROUPED_LABEL_W} />
+              <KyeRowPdf key={m.key} no={m.no} label={m.label} v={buppyo2KyeValue(m.key, t)} labelW={GROUPED_LABEL_W} />
             ))}
           </View>
         </View>,
@@ -274,7 +265,7 @@ function KyeBlock({ t }: { t: Buppyo2SectionTotal }) {
       i += row.groupSize;
     } else {
       elements.push(
-        <KyeRowPdf key={row.key} no={row.no} label={row.label} v={kyeValue(row.key, t)} labelW={UNGROUPED_LABEL_W} />,
+        <KyeRowPdf key={row.key} no={row.no} label={row.label} v={buppyo2KyeValue(row.key, t)} labelW={UNGROUPED_LABEL_W} />,
       );
       i += 1;
     }
@@ -298,8 +289,7 @@ function FallbackNote() {
   );
 }
 
-const FOOTER_NOTE =
-  "※ 주민등록번호·주소·단가 등 미수집 칸과 비과세·과세가액불산입 세부는 인쇄 후 수기 작성.";
+const FOOTER_NOTE = BP2_HANDWRITE_NOTE;
 
 /** 부표2 Page 배열 — 통합 결과 PDF(ResultPdfDocument)에서 재사용 (상속인별 N장) */
 export function Buppyo2Pages({ data }: { data: Buppyo2HeirData[] }) {

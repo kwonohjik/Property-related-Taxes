@@ -16,6 +16,7 @@ import type {
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
+import type { LegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 import {
   buildBuppyo3Data,
   buildBesshi5Data,
@@ -37,6 +38,8 @@ interface Props {
   result: InheritanceTaxResult;
   heirs?: Heir[];
   debtItems?: DebtItem[];
+  /** 기본 입력 모드(협의분할 OFF) 장례비·「공과금+채무」 — 엔진에 보낸 값 */
+  legacyFuneralDebt?: LegacyFuneralDebtInput;
   estateItems?: EstateItem[];
   familyBusinessInput?: FamilyBusinessInheritanceInput;
   deathDate?: string;
@@ -48,6 +51,7 @@ export function DeductionBesshiFormsSection({
   result,
   heirs,
   debtItems,
+  legacyFuneralDebt,
   estateItems,
   familyBusinessInput,
   deathDate,
@@ -56,7 +60,10 @@ export function DeductionBesshiFormsSection({
 }: Props) {
   const [open, setOpen] = useState(false);
 
-  const bp3 = useMemo(() => buildBuppyo3Data(result, debtItems), [result, debtItems]);
+  const bp3 = useMemo(
+    () => buildBuppyo3Data(result, debtItems, legacyFuneralDebt),
+    [result, debtItems, legacyFuneralDebt],
+  );
   const b5 = useMemo(
     () => buildBesshi5Data(result, estateItems, debtItems, heirs, decedentName, decedentResidentNumber, deathDate),
     [result, estateItems, debtItems, heirs, decedentName, decedentResidentNumber, deathDate],

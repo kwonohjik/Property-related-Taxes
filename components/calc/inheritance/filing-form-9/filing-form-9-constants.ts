@@ -43,6 +43,11 @@ export const FF9_FOREIGN_HEIR_OPTIONS = ["있음", "없음"] as const;
 export const FF9_RESIDENCY_OPTIONS = ["거주자", "비거주자"] as const;
 export const FF9_CAUSE_OPTIONS = ["사망", "실종", "인정사망", "기타"] as const;
 
+/** 체크칸 표기 — 화면·PDF 공용 */
+export function ff9CheckLabel(label: string, checked: boolean): string {
+  return `${checked ? "[V]" : "[ ]"} ${label}`;
+}
+
 /**
  * 계산 표 칸 라벨 (⑱~㊺, 2026.3.20. 개정). FilingFormRow.label 로 주입.
  * ㉑ 서식 원문은 「과세표준 (⑰ - ⑱ - ⑲ - ⑳)」이나 ⑰은 세무대리인 전화번호라 산식이 성립하지 않는다 —
@@ -119,6 +124,13 @@ export const FF9_CONFIRM_TEXT =
 
 export const FF9_AGENT_CONFIRM_TEXT =
   "세무대리인은 조세전문자격자로서 위 신고서를 성실하고 공정하게 작성하였음을 확인합니다.";
+
+/**
+ * 인쇄 후 수기 작성 안내 — 실제로 비는 칸만 가리킨다(RO2612 pdf-besshi-inheritance-13).
+ * ①②⑤⑧⑨⑪⑫⑬·계산 표·㊸ 물납·㊹ 분납 금액은 입력·계산값으로 채워진다.
+ */
+export const FF9_HANDWRITE_NOTE =
+  "※ 이 계산기가 받지 않는 칸(③ 전자우편 주소·④ 주소·⑥ 전화번호·⑦·⑩ 표시·세무대리인 ⑭~⑰·㊷ 연부연납·납부·신청 일자)과 입력하지 않아 비어 있는 칸은 인쇄 후 수기 작성.";
 
 /** 행정정보 공동이용 동의서 */
 export const FF9_CONSENT_TITLE = "행정정보 공동이용 동의서";

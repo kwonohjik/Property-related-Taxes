@@ -20,6 +20,7 @@ import {
   B1_COLS,
   BP3_DEDUCTION_ROWS,
 } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
+import { BP3_COMBINED_DEBT_NOTE } from "@/components/calc/inheritance/deduction-besshi/deduction-besshi-constants";
 
 registerFonts();
 
@@ -33,6 +34,12 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
   const sum = (arr: readonly string[]) => `${arr.slice(0, -1).reduce((a, w) => a + parseFloat(w), 0)}%`;
   return (
     <Page size="A4" style={s.page}>
+      {/* 채무가 많아 다음 쪽으로 넘어가면 그 쪽 머리에 서식명·「(계속)」을 반복한다(첫 쪽은 아래 제목이 있다 — r2-print-layout-08) */}
+      <Text
+        fixed
+        style={{ position: "absolute", top: 12, left: 30, right: 30, fontSize: 8, color: "#6b7280" }}
+        render={({ subPageNumber }) => (subPageNumber > 1 ? `${BP3.subtitle} ${BP3.title} (계속)` : "")}
+      />
       <Text style={{ fontSize: 8, color: "#6b7280", marginBottom: 2 }}>{BP3.subtitle}</Text>
       <Text style={s.title}>{BP3.title}</Text>
 
@@ -56,6 +63,9 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
         <PadRows count={Math.max(0, BP3.rowsDebt - d.debtRows.length)} widths={DE} amtIdx={[6]} />
         <View style={b1RowS}><Cell w={sum(DE)} kind="head">⑦ 계</Cell><Cell w={DE[6]} kind="amt">{f(d.debtTotal)}</Cell></View>
       </View>
+      {d.combinedDebtUtilityRow ? (
+        <Text style={{ fontSize: 7, color: "#374151", marginTop: -4, marginBottom: 4 }}>{BP3_COMBINED_DEBT_NOTE}</Text>
+      ) : null}
 
       {/* 나. 공과금 */}
       <Text style={b1SectionTitle}>나. 공과금</Text>
@@ -91,7 +101,8 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
         <View style={b1RowS}><Cell w={sum(FU)} kind="head">⑰ 계</Cell><Cell w={FU[3]} kind="amt">{f(d.funeralTotal)}</Cell></View>
       </View>
 
-      {/* 라. 상속공제 */}
+      {/* 라. 상속공제 — 제목·표를 한 덩어리로 다음 쪽에 넘긴다(쪽 경계에서 행이 갈라지지 않게 — r2-print-layout-08) */}
+      <View wrap={false}>
       <Text style={b1SectionTitle}>라. 상속공제</Text>
       <View style={b1Wrap}>
         {BP3_DEDUCTION_ROWS.map((row) => {
@@ -105,6 +116,7 @@ function Buppyo3Page({ d }: { d: Buppyo3Data }) {
             </View>
           );
         })}
+      </View>
       </View>
       <Text style={s.footer}>{BP3.subtitle} · 인쇄 후 식별정보 수기 작성</Text>
     </Page>
@@ -274,6 +286,10 @@ function Besshi1Page({ d }: { d: Besshi1Data }) {
           <Cell w={P[0]} kind="head">개업연월일</Cell><Cell w={P[1]} kind="val">{d.openDate ?? " "}</Cell>
           <Cell w={P[2]} kind="head">업종</Cell><Cell w={P[3]} kind="val">{d.industry ?? " "}</Cell>
         </View>
+        <View style={b1RowS}>
+          <Cell w={P[0]} kind="head">기준총급여액</Cell><Cell w={P[1]} kind="amt">{d.baseSalary != null ? f(d.baseSalary) : " "}</Cell>
+          <Cell w={P[2]} kind="head">기준고용인원</Cell><Cell w={P[3]} kind="val">{d.baseHeadcount != null ? `${d.baseHeadcount}명` : " "}</Cell>
+        </View>
       </View>
 
       {/* 나. 중소·중견 여부 */}
@@ -321,6 +337,10 @@ function Besshi1Page({ d }: { d: Besshi1Data }) {
         <View style={b1RowS}>
           <Cell w={P[0]} kind="head">가업종사기간</Cell><Cell w={P[1]} kind="val">{d.heirEngagement ?? " "}</Cell>
           <Cell w={P[2]} kind="head">임원/대표이사 취임일</Cell><Cell w={P[3]} kind="val">{d.officerAppointDate ?? " "}</Cell>
+        </View>
+        <View style={b1RowS}>
+          <Cell w={P[0]} kind="head">주소</Cell>
+          <Cell w={`${100 - parseFloat(P[0])}%`} kind="val">{d.heirAddress ?? " "}</Cell>
         </View>
       </View>
 

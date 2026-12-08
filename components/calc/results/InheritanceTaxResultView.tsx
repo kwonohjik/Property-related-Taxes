@@ -29,6 +29,7 @@ import { UnlistedStockSimpleValuationSection } from "@/components/calc/results/U
 import { ListedStockBesshiResultSection } from "@/components/calc/results/ListedStockBesshiResultSection";
 import { SourceDataSummarySection } from "@/components/calc/results/source-summary/SourceDataSummarySection";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
+import { inheritanceSplitPaymentFilingAmount } from "@/lib/calc/inheritance-split-payment";
 import { InstallmentScheduleCard } from "./installment/InstallmentScheduleCard";
 import { PaymentInKindCard } from "./payment-in-kind/PaymentInKindCard";
 import { SplitPaymentCard } from "./installment/SplitPaymentCard";
@@ -91,14 +92,19 @@ export function InheritanceTaxResultView({
   paymentInKindRequestedAmount = "",
   paymentInKindSecurities,
   decedentType = "resident",
+  legacyFuneralDebt,
 }: InheritanceTaxResultViewProps) {
   const [showValuation, setShowValuation] = useState(false);
   const [pdfBusy, setPdfBusy] = useState(false);
   // 결과 화면·인쇄 선택·PDF는 엔진에 간 활성 모드 자산만 본다 — 간편평가에 남은 V2 별지를 찍지 않는다 (U-05)
   const estateItems = useMemo(() => formEstateItems?.map(resolveActiveUnlistedValuation), [formEstateItems]);
-  // 별지9호 ㊹ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다(연부연납 ON이면 분납 없음)
-  const ff9SplitPaymentAmount =
-    !installmentEnabled && splitPaymentEnabled && splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined;
+  // 별지9호 ㊹ 분납액 — 화면 서식과 PDF가 같은 값을 쓴다. 분납 카드와 같은 한도 조정값(빈칸이면 최대 분납액,
+  // 연부연납 ON이면 분납 없음 — RO2612 view-inheritance-02). 한도 초과 입력은 ⑧에서 계산 단계에 막는다.
+  const ff9SplitPaymentAmount = inheritanceSplitPaymentFilingAmount(result.finalTax, {
+    installmentEnabled,
+    splitPaymentEnabled,
+    splitPaymentAmount,
+  });
 
   // 선택 항목 PDF 다운로드 — 클라이언트 react-pdf 생성(로컬 result 기준, savedId 비의존).
   async function handlePrintPdf(pdfSections: string[]) {
@@ -112,7 +118,7 @@ export function InheritanceTaxResultView({
         // 별지(비상장 부표3·상장·9호·부표2)·상속인별 집계·건물 기준시가는 inputData에서만 재산·상속인을 읽는다(U-12).
         inputData: buildInheritancePdfInputData({
           heirs, estateItems, debtItems, priorGifts, exemptions, deathDate, familyBusinessInput,
-          decedentName, decedentResidentNumber, decedentAddress,
+          decedentName, decedentResidentNumber, decedentAddress, legacyFuneralDebt,
           splitPaymentFilingAmount: ff9SplitPaymentAmount,
           paymentInKindFilingAmount,
         }),
@@ -256,6 +262,7 @@ export function InheritanceTaxResultView({
               heirAllocationResult={result.heirAllocationResult}
               heirs={heirs}
               collateralDebtDetail={result.collateralDebtDetail}
+              decedentType={result.decedentType ?? decedentType}
             />
           </PrintSection>
         )}
@@ -326,6 +333,7 @@ export function InheritanceTaxResultView({
             result={result}
             heirs={heirs}
             debtItems={debtItems}
+            legacyFuneralDebt={legacyFuneralDebt}
             estateItems={estateItems}
             familyBusinessInput={familyBusinessInput}
             deathDate={deathDate}

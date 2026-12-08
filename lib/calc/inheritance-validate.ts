@@ -39,6 +39,9 @@ import { casualtyLossDateMissing } from "@/lib/calc/inheritance-required-inputs"
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
 import { shortTermReinheritIssue } from "@/lib/calc/inheritance-required-inputs";
 import { validateAllExemptionInputs } from "./inheritance-validate-exemption";
+import { inheritanceSplitPaymentResult } from "./inheritance-split-payment";
+import type { InheritanceSplitPaymentSlice } from "./inheritance-split-payment";
+import { parseAmount } from "@/lib/calc/number-parse";
 // 800줄 분리 — 외부 import 호환 보존 (feedback_800line_split_export_preservation)
 export {
   validateExemptionAreaInput,
@@ -430,4 +433,24 @@ export function warnCohabitHouseRightType(
   }
 
   return warnings;
+}
+
+/**
+ * ⑧ 분납 희망액 한도(상증법 §70②·상증령 §66②) — 결정세액을 받은 뒤(결과 화면 진입 전) 부른다.
+ * 한도는 결정세액에 달려 있어 계산 전 단계 검증으로는 볼 수 없다. 빈칸은 최대 분납액으로 신청한 것으로 보아 통과한다
+ * (분납 카드·별지9호 ㊹와 같은 calcInstallmentSplit — `inheritance-split-payment.ts`).
+ */
+export function validateInheritanceSplitPaymentLimit(
+  finalTax: number,
+  slice: InheritanceSplitPaymentSlice,
+): string | null {
+  const split = inheritanceSplitPaymentResult(finalTax, slice);
+  if (!split?.applied || !slice.splitPaymentAmount) return null;
+  const requested = parseAmount(slice.splitPaymentAmount);
+  if (requested <= split.maxSplitAmount) return null;
+  return (
+    `분납 희망액(${requested.toLocaleString()}원)이 최대 분납액(${split.maxSplitAmount.toLocaleString()}원)을 넘습니다. ` +
+    `결정세액 ${finalTax.toLocaleString()}원 기준 한도(2천만원 이하는 1천만원 초과분, 2천만원 초과는 세액의 50%)입니다. ` +
+    "희망액을 한도 이하로 고치거나 비워 두세요(비우면 최대 분납액으로 신청합니다)."
+  );
 }

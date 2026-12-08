@@ -10,6 +10,7 @@
  */
 
 import type { Buppyo2ItemRow } from "@/lib/calc/besshi-buppyo-2-data";
+import type { Buppyo2SectionTotal } from "@/lib/calc/besshi-buppyo-2-data";
 
 export const BP2_FORM_TITLE = "상속인별 상속재산 및 평가명세서";
 export const BP2_FORM_SUBTITLE = "[별지 제9호서식 부표 2] (개정 2024.3.22.)";
@@ -100,6 +101,51 @@ export const BP2_KYE_ROWS = [
 }[];
 
 export type Buppyo2KyeKey = (typeof BP2_KYE_ROWS)[number]["key"];
+
+/**
+ * 인쇄 후 수기 작성 안내 — 실제로 비는 칸만 가리킨다(RO2612 pdf-besshi-inheritance-13·04).
+ * ④ 주소는 받지 않고, ③ 주민등록번호·⑫ 사업자등록번호(계좌번호)·⑭ 단가는 입력·자산 종류에 따라 빈다.
+ * 계 ⑲~㉔ 비과세·과세가액불산입은 상속인별 인정액으로 채워진다(화면·PDF 같은 값).
+ */
+export const BP2_HANDWRITE_NOTE =
+  "※ ④ 주소와 비어 있는 칸(주민등록번호·사업자등록번호(계좌번호)·단가 등)은 인쇄 후 수기 작성.";
+
+/**
+ * 계 행 key → 금액 — 화면(Buppyo2KyeSection)·PDF(InheritanceBuppyo2PdfDocument) 단일 소스.
+ * 종전에는 두 곳에 따로 있어 화면에만 ⑲~㉔(비과세·과세가액불산입 상속인별 인정액)가 찍히고 PDF는 공란이었다
+ * (RO2612 pdf-besshi-inheritance-04).
+ */
+export function buppyo2KyeValue(key: Buppyo2KyeKey, t: Buppyo2SectionTotal): number | null {
+  switch (key) {
+    case "estate_total":
+      return t.grossEstateValue;
+    case "presumed":
+      return t.presumedAmount;
+    case "prior_gift_13":
+      return t.priorGift13;
+    case "prior_gift_30_5":
+      return t.priorGift30_5;
+    case "prior_gift_30_6":
+      return t.priorGift30_6;
+    case "total":
+      return t.total;
+    // 비과세 ⑲⑳㉑ · 과세가액불산입 ㉒㉓㉔ — per-heir 인정액
+    case "nontax_farmland":
+      return t.nonTaxableFarmland;
+    case "nontax_public":
+      return t.nonTaxablePublic;
+    case "nontax_other":
+      return t.nonTaxableOther;
+    case "excl_public_corp":
+      return t.exclusionPublicCorp;
+    case "excl_public_trust":
+      return t.exclusionPublicTrust;
+    case "excl_other":
+      return t.exclusionOther;
+    default:
+      return null;
+  }
+}
 
 /**
  * 재산구분코드 12종 (작성방법 §6) — KoreanLaw 검증.

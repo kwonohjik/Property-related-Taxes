@@ -160,11 +160,16 @@ export function buildFilingForm9Data(
   const b25 = b23 + b24;
   // ㉚ §28 = ⑩c(영리법인 사전증여분 §28) + ⑫c(상속인분)
   const b30 = rowTotal("row-10c-corpCredit") + rowTotal("row-12c-credit");
-  const b29 = b30; // ㉙ 소계 = ㉚ + ㉛(0)
+  // ㉛ 조특법 §30의5·§30의6 특례 증여세액공제 — 엔진이 상속세 산출세액에서 직접 공제한 값(작성방법 13: 구분하여 각각)
+  const b31 = result.creditDetail.specialTreatmentCredit ?? 0;
+  const b29 = b30 + b31; // ㉙ 소계 = ㉚ + ㉛
   // ㉜ §29 외국납부·㉝ §30 단기재상속은 상속인별 배부표에 행이 없어(전체 1건) creditDetail 직접 참조 (M-49)
   const b32 = result.creditDetail.foreignTaxCredit;
   const b33 = result.creditDetail.shortTermReinheritCredit;
-  const b34 = rowTotal("row-14-filingCredit"); // ㉞ §69 = ⑭
+  // ㉞ §69 신고세액공제 — 엔진이 결정세액에서 뺀 값(creditDetail). 배부표 ⑭는 §29·§30·조특 특례 공제를 빼기 전
+  //    금액에 3%를 곱해 이 공제들이 있으면 더 크다(RO2612 pdf-besshi-inheritance-02). 배부표와 기준이 같을 때는
+  //    엔진이 배부표 상속인별 합으로 맞춰 둔다(inheritance-summary-reconcile).
+  const b34 = result.creditDetail.filingCredit;
   // ㉟ 그 밖의 공제 = 영리법인 유증분 §3의2② 면제(⑩d) — ㊲ 산식상 면제세액이 빠지는 유일한 칸(V-4)
   const b35 = rowTotal("row-10d-corpBequest");
   const b28 = b29 + b32 + b33 + b34 + b35; // ㉘ 계 = ㉙ + ㉜ + ㉝ + ㉞ + ㉟
@@ -199,7 +204,7 @@ export function buildFilingForm9Data(
   const values: Record<string, number> = {
     "⑱": b18, "⑲": b19, "⑳": b20, "㉑": b21, "㉒": b22Rate,
     "㉓": b23, "㉔": b24, "㉕": b25, "㉖": 0, "㉗": b27,
-    "㉘": b28, "㉙": b29, "㉚": b30, "㉛": 0, "㉜": b32, "㉝": b33, "㉞": b34, "㉟": b35,
+    "㉘": b28, "㉙": b29, "㉚": b30, "㉛": b31, "㉜": b32, "㉝": b33, "㉞": b34, "㉟": b35,
     "㊱": b36, "㊲": b37, "㊳": b38, "㊴": b39, "㊵": b40, "㊶": b41,
   };
 
@@ -226,7 +231,7 @@ export function buildFilingForm9Data(
     amtRow("㉘", b28, "left", { forceAmount: true }),
     amtRow("㉙", b29, "left"),
     amtRow("㉚", b30, "left"),
-    amtRow("㉛", 0, "left"),
+    amtRow("㉛", b31, "left"),
     amtRow("㉜", b32, "left"),
     amtRow("㉝", b33, "left"),
     amtRow("㉞", b34, "left"),

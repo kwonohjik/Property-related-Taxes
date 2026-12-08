@@ -31,6 +31,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { AddressValue } from "@/components/ui/address-search";
+import type { LegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 
 type R = Record<string, unknown>;
 
@@ -74,6 +75,11 @@ export function InheritanceSelectedBesshiPages({
   const decedentAddress = inputData?.decedentAddress as AddressValue | undefined;
   const splitPaymentAmount = num(inputData?.splitPaymentFilingAmount);
   const paymentInKindAmount = num(inputData?.paymentInKindFilingAmount);
+  // 부표3 기본 입력 모드(협의분할 OFF) 장례비·「공과금+채무」 — 화면(DeductionBesshiFormsSection)과 같은 인자
+  const legacyFuneralDebt =
+    inputData?.legacyFuneralDebt && typeof inputData.legacyFuneralDebt === "object"
+      ? (inputData.legacyFuneralDebt as LegacyFuneralDebtInput)
+      : undefined;
   const hasAlloc = !!inhResult.heirAllocationResult && heirsArr.length > 0;
 
   // 별지 제9호 (PR-3a)
@@ -83,13 +89,13 @@ export function InheritanceSelectedBesshiPages({
 
   // 부표2 — 상속인별 N장
   const bp2 = want("besshi-buppyo-2") && hasAlloc
-    ? buildBuppyo2Data(inhResult, heirsArr, estateItemsArr, priorGiftsArr, exemptionsArr)
+    ? buildBuppyo2Data(inhResult, heirsArr, estateItemsArr, priorGiftsArr, exemptionsArr, deathDateStr)
     : null;
 
   // 부표3·별지5호·별지1호
   const dedu = want("deduction-besshi") && inhResult.deductionDetail
     ? {
-        bp3: buildBuppyo3Data(inhResult, debtItemsArr),
+        bp3: buildBuppyo3Data(inhResult, debtItemsArr, legacyFuneralDebt),
         b5: buildBesshi5Data(inhResult, estateItemsArr, debtItemsArr, heirsArr, decedentName, decedentResidentNumber, deathDateStr),
         b1: buildBesshi1Data(
           inhResult,

@@ -14,6 +14,7 @@ import type {
 import type { FamilyBusinessInheritanceInput } from "@/lib/tax-engine/types/inheritance-family-business.types";
 import type { AddressValue } from "@/components/ui/address-search";
 import type { PaymentInKindAcceptanceInputs } from "@/components/calc/results/payment-in-kind/PaymentInKindAcceptanceBlock";
+import type { LegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 
 /**
  * 재산 평가 내역 표시명 — 사용자가 자산 이름(name)을 비우면 내부 id(prop-…·stock-…) 대신
@@ -91,4 +92,6 @@ export interface InheritanceTaxResultViewProps {
   paymentInKindSecurities?: PaymentInKindAcceptanceInputs;
   /** 거주자/비거주자 — 연부연납 신고기한 6/9개월 산정 (§67④) */
   decedentType?: "resident" | "non_resident";
+  /** 기본 입력 모드(협의분할 OFF) 장례비·「공과금+채무」 — 엔진에 보낸 값(부표3 화면·PDF용). 협의분할 ON이면 undefined */
+  legacyFuneralDebt?: LegacyFuneralDebtInput;
 }

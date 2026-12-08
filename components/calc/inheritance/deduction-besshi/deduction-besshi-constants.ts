@@ -23,6 +23,10 @@ export const B6_2_EXCEPTION_TYPES = [
 export const HANDWRITE_NOTE =
   "※ 식별정보(주민등록번호·주소·계좌번호·사업자등록번호 등)는 자동 산출되지 않습니다 — 인쇄 후 수기 작성.";
 
+/** 부표3 — 기본 입력 모드 「공과금+채무」 한 금액을 가.채무 한 행으로 실었을 때 (RO2612 pdf-besshi-inheritance-01) */
+export const BP3_COMBINED_DEBT_NOTE =
+  "※ 공과금과 채무를 한 금액으로 입력해 「가. 채무」에 「채무·공과금」 한 행으로 적었습니다 — 공과금은 인쇄 후 「나. 공과금」으로 나누어 수기 작성.";
+
 export const BP3 = {
   title: "채무·공과금·장례비용 및 상속공제명세서",
   subtitle: "[별지 제9호서식 부표 3] (2020. 3. 13. 개정)",
@@ -41,8 +45,8 @@ export const BP3_COLS = {
 
 export const B5 = {
   title: "금융재산 상속공제 신고서",
-  subtitle: "[별지 제5호서식] (2020. 3. 13. 개정)", // 개정일 확인 필요 (HWP 앞쪽 미반환)
-  rows: 9,
+  subtitle: "[별지 제5호서식] (2020. 3. 13. 개정)", // KoreanLaw get_annexes bylSeq=000500 원문 <개정 2020. 3. 13.>
+  rows: 10, // 가-1·가-2 각 데이터 10행 + 합계행 (서식 원문)
 } as const;
 
 /** 별지5호 표 컬럼 폭 — 화면(colgroup)·PDF(width) 단일출처. */

@@ -114,8 +114,8 @@ export function inferPropertyKindCode(
 /**
  * ② 재산종류코드 — AssetCategory 9종 → 부표 1·2 코드.
  * Record<AssetCategory,...> 로 enum 누락을 컴파일러가 catch (enum-verification-before-mapping).
- * KoreanLaw 검증 (시행규칙 별지 제9호서식 부표 2 뒷면 §7) — 14종 중 EstateItem enum에
- * 없는 03/04/06/08/13/14는 미사용(해당 자산 12 기타재산 fallback).
+ * KoreanLaw 검증 (시행규칙 별지 제9호서식 부표 2 뒷면 §7·별지 제10호서식 부표 1 작성방법 2) — 14종 중 EstateItem enum에
+ * 없는 03/04/06/08/14는 미사용(해당 자산 12 기타재산 fallback). 가상자산은 13.
  * 예금(deposit)은 11 금융재산 (12 기타재산 아님).
  */
 export const ESTATE_ITEM_TYPE_CODE: Record<AssetCategory, string> = {
@@ -133,7 +133,7 @@ export const ESTATE_ITEM_TYPE_CODE: Record<AssetCategory, string> = {
   convertible_bond: "11", // 전환사채등 — 유가증권/금융재산(11)으로 잠정. ⚠️ 부표2 코드표 검증 후 동결 (plan §9)
   trust_benefit: "12", // 신탁수익권 — 부표2 전용코드 부재 → 12 기타재산 fallback. ⚠️ 코드표 검증 후 동결
   periodic_payment: "12", // 정기금받을권리 — 부표2 전용코드 부재 → 12 기타재산 fallback. ⚠️ 코드표 검증 후 동결
-  crypto_asset: "12", // 가상화폐(가상자산) — 부표2 전용코드 부재 → 12 기타재산 fallback
+  crypto_asset: "13", // 가상자산 — 부표1·부표2 작성방법 코드표 13 (기타재산 12는 01~11·13·14를 뺀 재산)
   other: "12",
 };
 

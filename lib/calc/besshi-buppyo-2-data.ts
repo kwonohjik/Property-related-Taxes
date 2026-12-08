@@ -41,6 +41,7 @@ import {
   inferPropertyKindCode,
   toPriorGiftPropertyTypeCode,
 } from "@/components/calc/results/inheritance-filing-form-helpers";
+import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 
 /** locationOrName fallback용 — 자산명 미입력 시 내부 id 대신 한글 카테고리 라벨 (feedback_no_internal_id_in_result) */
 const CATEGORY_LABEL_KO: Record<AssetCategory, string> = {
@@ -143,9 +144,9 @@ export interface Buppyo2SectionTotal {
   exclusionOther: number;
   /** 가산증여재산 §13 (= A21 상속인 + A22 상속인 외) */
   priorGift13: number;
-  /** 조특 §30의5 창업자금 (PriorGift 경로 없음 → 0) */
+  /** ㉖ 조특 §30의5 창업자금 특례 증여 (specialTreatmentType="startup") */
   priorGift30_5: number;
-  /** 조특 §30의6 가업승계 (PriorGift 경로 없음 → 0) */
+  /** ㉗ 조특 §30의6 가업승계 특례 증여 (specialTreatmentType="family_business") */
   priorGift30_6: number;
   total: number; // taxableValueShare
 }
@@ -193,6 +194,8 @@ export function buildBuppyo2Data(
   estateItems: EstateItem[],
   priorGifts: PriorGift[],
   exemptions: ExemptionCheckedItem[] = [],
+  /** 상속개시일 — §13 합산 기간(상속인 10년·비상속인 5년) 판정. 없으면 기간을 가릴 수 없어 전부 싣는다. */
+  deathDate?: string,
 ): Buppyo2HeirData[] {
   // 상속인만 — 비상속인(수유자·영리법인·isHeir===false 기타)은 부표2 미작성 (시트·번호·⑦ 분모 모두 상속인 기준)
   //   상속포기자(직계비속·직계존속 isHeir===false)도 상속인(상증법 §2 4호)·§3의2① 납부의무자라 시트를 둔다
@@ -272,9 +275,18 @@ export function buildBuppyo2Data(
     const breakdown = perHeir[heir.id];
     const grossInheritance = breakdown?.grossInheritance ?? 0;
     const presumedAmount = breakdown?.presumedAmount ?? 0;
-    // 사전증여 (doneeId 매칭) — 나 행·계 가산증여·⑧ 명세합계 공용 단일 소스
-    const myPriorGifts = priorGifts.filter((g) => g.doneeId === heir.id);
-    const priorGift13 = myPriorGifts.reduce((s, g) => s + g.giftAmount, 0);
+    // 사전증여 (doneeId 매칭) — 나 행·계 가산증여·⑧ 명세합계 공용 단일 소스.
+    //   엔진 STEP 4와 같은 isWithin13Cutoff로 §13 기간이 지난 증여를 뺀다(특례 증여는 기간 무관 가산 — 조특법 §30의5⑨·§30의6⑤).
+    const myPriorGifts = priorGifts.filter(
+      (g) => g.doneeId === heir.id && (!deathDate || isWithin13Cutoff(g, deathDate)),
+    );
+    // 계 ㉕ §13 · ㉖ 조특 §30의5(창업자금) · ㉗ 조특 §30의6(가업승계) — 나 행 재산구분코드(A21·A22/A23/A24)와 같은 분류
+    const sumGifts = (pred: (g: PriorGift) => boolean) =>
+      myPriorGifts.filter(pred).reduce((s, g) => s + g.giftAmount, 0);
+    const priorGift30_5 = sumGifts((g) => g.specialTreatmentType === "startup");
+    const priorGift30_6 = sumGifts((g) => g.specialTreatmentType === "family_business");
+    const priorGift13 = sumGifts((g) => g.specialTreatmentType === undefined);
+    const priorGiftTotal = priorGift13 + priorGift30_5 + priorGift30_6;
 
     // ── 가 섹션 ──
     const numerator = numeratorByHeir.get(heir.id);
@@ -295,7 +307,7 @@ export function buildBuppyo2Data(
       legalShareAmount,
       actualShareRatio,
       // ⑧ 실제상속재산가액 = 명세합계(본래+추정+사전증여), 작성방법 #5. 완전입력 시 itemRowsTotal과 동치
-      actualShareAmount: grossInheritance + presumedAmount + priorGift13,
+      actualShareAmount: grossInheritance + presumedAmount + priorGiftTotal,
     };
 
     // ── 나 섹션: 본래상속 행 (협의분할 입력분만, 자동 안분 금지) ──
@@ -369,10 +381,10 @@ export function buildBuppyo2Data(
       exclusionPublicTrust: ex?.exclusionPublicTrust ?? 0,
       exclusionOther: ex?.exclusionOther ?? 0,
       priorGift13,
-      priorGift30_5: 0,
-      priorGift30_6: 0,
-      // ㉘ 합계 = ⑰+⑱+㉕ (비과세·불산입은 ⑰에 포함된 메모 행 → 미차감) = ⑧ 실제상속재산가액
-      total: grossInheritance + presumedAmount + priorGift13,
+      priorGift30_5,
+      priorGift30_6,
+      // ㉘ 합계 = ⑰+⑱+㉕+㉖+㉗ (비과세·불산입은 ⑰에 포함된 메모 행 → 미차감) = ⑧ 실제상속재산가액
+      total: grossInheritance + presumedAmount + priorGiftTotal,
     };
 
     return {
