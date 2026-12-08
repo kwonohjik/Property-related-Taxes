@@ -512,6 +512,8 @@ export function GiftTaxResultView({
               aggregatedGiftValue={result.aggregatedGiftValue}
               debtAssumed={result.debtAssumed}
               donorPaidTax={result.donorPaidTaxGrossUp?.donorPaidTax}
+              besshi10Rows={result.besshi10Rows}
+              specialStreamItemIds={result.specialStreamItemIds}
               publicInterestExclusion={result.publicInterestExclusion}
               publicTrustExclusion={result.publicTrustExclusion}
               disabledTrustExclusion={result.disabledTrustExclusion}
@@ -542,6 +544,8 @@ export function GiftTaxResultView({
               aggregatedGiftValue={result.aggregatedGiftValue}
               debtAssumed={result.debtAssumed}
               donorPaidTax={result.donorPaidTaxGrossUp?.donorPaidTax}
+              besshi10Rows={result.besshi10Rows}
+              specialStreamItemIds={result.specialStreamItemIds}
               publicInterestExclusion={result.publicInterestExclusion}
               publicTrustExclusion={result.publicTrustExclusion}
               disabledTrustExclusion={result.disabledTrustExclusion}
@@ -573,7 +577,7 @@ export function GiftTaxResultView({
 
       {/* 비상장주식 별지 부표3 출력 (정식평가 V2 자산, R-6) */}
       <PrintSection id="unlisted-stock-besshi" selectedIds={selectedPrintIds}>
-        <UnlistedStockBesshiResultSection estateItems={estateItems} taxKind="gift" />
+        <UnlistedStockBesshiResultSection estateItems={estateItems} taxKind="gift" valuationDate={giftDate} />
       </PrintSection>
 
       {/* 비상장주식 평가조서 (간편평가 — 보충적 평가 자산) */}

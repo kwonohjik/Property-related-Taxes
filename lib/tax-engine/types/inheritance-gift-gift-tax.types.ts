@@ -236,6 +236,13 @@ export interface GiftTaxResult extends TaxResultMeta {
   specialStreamDebtExcessToOrdinary?: number;
 
   /**
+   * 특례 스트림에 귀속돼 과세된 자산 id echo (RO2612 B2-04) — 특례 적격일 때만, 미적격·특례 미선택은 undefined.
+   * 이 자산들은 별지 제10호의2서식 부표로 신고하므로 기본세율 신고용 부표1(별지 제10호서식 부표 1) 본문에 싣지 않는다
+   * (별지 제10호서식 작성방법 5: ⑰ = 부표1 ⑨ + 특례 한도 초과분). valuationResults에는 그대로 남는다(평가 산출근거 표시용).
+   */
+  specialStreamItemIds?: string[];
+
+  /**
    * U-17 가업자산상당액 echo (조특법 §30의6① · 조특령 §27의6⑩ → 상증령 §15⑤2호 준용, 기준일=증여일).
    * 가업승계 특례 적격 + 법인 총자산 입력 특례 주식이 있을 때만 채운다(그 밖에는 undefined).
    *   familyBusinessAssetEquivalent    — 특례 스트림에 넣은 주식가액 합계(가업자산상당액)

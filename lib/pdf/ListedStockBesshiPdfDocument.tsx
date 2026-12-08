@@ -27,6 +27,7 @@ import {
   LS_P1_STOCK_CLASS_LABEL,
   LS_P2_HEADERS,
   listedPremiumRateLine,
+  listedSection53_8_2FailLine,
   stripTradingExclusionSuffix,
 } from "@/components/calc/inheritance/listed-stock/besshi/listed-besshi-constants";
 import type {
@@ -129,7 +130,8 @@ interface Props {
 
 function fmt(n: number): string {
   if (n == null || isNaN(n)) return "";
-  return n.toLocaleString();
+  // 브라우저 기본 로케일이 아니라 ko-KR 고정 — fr-FR 등의 구분자(U+202F)는 PDF 글꼴에 없어 깨진다 (RO2612 r2-pdf-robust-01)
+  return n.toLocaleString("ko-KR");
 }
 
 function fmtDate(iso?: string): string {
@@ -247,6 +249,11 @@ function Page1(props: Props) {
         <Text style={{ fontSize: 8, marginTop: 4 }}>
           ※ 할증 배제 사유: {page1Values.premiumExclusionLabel}
         </Text>
+      )}
+
+      {/* §53⑧2호 배제 «거부» 사유 — 화면 Page1CoverSection과 같은 문구 (IG-054 · RO2612 B2-05) */}
+      {listedSection53_8_2FailLine(page1Values.section53_8_2FailLabel) && (
+        <Text style={{ fontSize: 8, marginTop: 4 }}>※ {listedSection53_8_2FailLine(page1Values.section53_8_2FailLabel)}</Text>
       )}
 
       <Text style={lsStyles.footer}>

@@ -590,6 +590,8 @@ export function calcGiftTaxTwoStream(
     specialStreamDebt: Math.min(specialItemsDebt, specialItemsValue) || undefined,
     // 특례 과세가액을 넘어 일반 스트림에서 뺀 인수 채무 (§47① 전액 차감 — 적격일 때만)
     specialStreamDebtExcessToOrdinary: specialDebtExcessToOrdinary || undefined,
+    // 특례 스트림 자산 id (적격일 때만) — 부표1 본문에서 뺀다(별지 제10호의2서식 부표 대상, RO2612 B2-04)
+    specialStreamItemIds: specialStream.isEligible ? partition.specialItems.map((i) => i.id) : undefined,
     // U-17 가업자산상당액 echo — 특례 적격 + 총자산 입력 자산이 있을 때만 (결과 ⑦ 자산별 산식 줄)
     ...(specialStream.isEligible && fbEquivalent && fbEquivalent.detail.length > 0
       ? {

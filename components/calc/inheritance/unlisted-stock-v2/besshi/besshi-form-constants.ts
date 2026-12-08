@@ -22,6 +22,7 @@ import type {
 import type { UnlistedPremiumExclusionReason } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
 import type { MergerNetIncomeResult } from "@/lib/tax-engine/types/merger-net-income.types";
 import type { MergerYearEcho } from "@/lib/tax-engine/types/merger-net-income.types";
+import type { PreIpoListingResult } from "@/lib/tax-engine/property-valuation/pre-ipo-listing-section-63-2";
 import { renderDelta } from "./BesshiSharedAtoms";
 import { STOCK_PREMIUM_EXCLUSION_SHORT_LABELS } from "@/lib/tax-engine/data/stock-premium-exclusion-labels";
 import { VALUATION } from "@/lib/tax-engine/legal-codes";
@@ -330,7 +331,7 @@ export function resolveP5FiscalYearRows(
         ...(b.targetApportioned !== 0
           ? [BESSHI_P5_SECTION6.mergerRowNote(b.acquirerNetIncome, b.targetApportioned)]
           : []),
-        ...(b.annualization ? [`1년 환산(상증규 §17의3②) · 환산 전 ${b.combinedNetIncome.toLocaleString()}`] : []),
+        ...(b.annualization ? [`1년 환산(상증규 §17의3②) · 환산 전 ${b.combinedNetIncome.toLocaleString("ko-KR")}`] : []),
       ],
     }));
   }
@@ -339,7 +340,7 @@ export function resolveP5FiscalYearRows(
     if (annualized === undefined || !annualizationApplied?.[i]) return { amount: fy.finalNetIncome, extraLines: [] };
     return {
       amount: annualized,
-      extraLines: [`1년 환산(상증규 §17의3②) · 환산 전 ${fy.finalNetIncome.toLocaleString()}`],
+      extraLines: [`1년 환산(상증규 §17의3②) · 환산 전 ${fy.finalNetIncome.toLocaleString("ko-KR")}`],
     };
   });
 }
@@ -435,4 +436,18 @@ export function resolveCapitalDisplay(
   if (capital && capital > 0) return capital;
   if (faceValuePerShare > 0 && totalShares > 0) return faceValuePerShare * totalShares;
   return undefined;
+}
+
+/**
+ * 제1쪽 §63② 기업공개·상장신청 준비 평가 반영 안내 — 화면(BesshiForm4Buppyo3PrintView)·PDF 단일 출처 (PR-L/L2 · RO2612 B2-08).
+ * 엔진이 ⑥을 MAX(공모가격, 보충적평가)로 덮었을 때(applied)만 낸다 — ⑥ 라벨 「㉮·㉯ 중 많은 금액」만으로는
+ * ㉮·㉯ 어느 쪽과도 다른 ⑥ 값을 설명할 수 없다.
+ */
+export function preIpoFinalPerShareNote(r: PreIpoListingResult | undefined): string | undefined {
+  if (!r?.applied) return undefined;
+  const clause =
+    r.preparationType === "association_registration"
+      ? "§63②2호(거래소 상장신청·협회 등록 준비) + 상증령 §57②"
+      : "§63②1호(기업공개 준비) + 상증령 §57①";
+  return `⑥ 최종 1주당 평가액은 ${clause}에 따라 MAX(공모가격 ${r.publicOfferingPrice.toLocaleString("ko-KR")}, 보충적평가)를 반영했습니다.`;
 }

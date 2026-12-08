@@ -417,7 +417,7 @@ export function InheritanceTaxResultView({
       {/* 비상장주식 별지 부표3 출력 (정식평가 V2 자산) */}
       {estateItems && (
         <PrintSection id="unlisted-stock-besshi" selectedIds={selectedPrintIds}>
-          <UnlistedStockBesshiResultSection estateItems={estateItems} />
+          <UnlistedStockBesshiResultSection estateItems={estateItems} valuationDate={deathDate} />
         </PrintSection>
       )}
 

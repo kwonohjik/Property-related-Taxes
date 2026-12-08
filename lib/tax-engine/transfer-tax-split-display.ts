@@ -248,7 +248,7 @@ export function splitAcqBasisView(
  * 1985.1.1. 전 토지 파트는 ③을 더한 3자(`…, 환산취득가액(영 §176조의2④) D) = E`), D2 1985 전 건물은 미비교 고지를 붙인다.
  */
 export function splitAcqBasisFormula(v: SplitAcqBasisView): string {
-  const f = (n: number) => n.toLocaleString();
+  const f = (n: number) => n.toLocaleString("ko-KR"); // PDF 산출근거에도 실린다 — 브라우저 로케일 무관 (RO2612 r2-pdf-robust-01)
   const third = v.converted !== undefined ? `, ${v.convertedLabel} ${f(v.converted)}` : "";
   const note = v.uncomparedNote ? ` — ${v.uncomparedNote}` : "";
   return `${v.partLabel} 취득가액 = 많은 금액(${v.reportedLabel} ${f(v.reported)}, ${v.sec164Label} ${f(v.sec164)}${third}) = ${f(v.adoptedValue)}${note}`;
@@ -360,7 +360,7 @@ export function summarizeSplitGain(sd: SplitGainResult): SplitGainSummary {
   };
 }
 
-const won = (n: number) => n.toLocaleString();
+const won = (n: number) => n.toLocaleString("ko-KR"); // 브라우저 로케일 무관 (RO2612 r2-pdf-robust-01)
 const joinOrZero = (xs: string[]) => (xs.length ? xs.join(" + ") : "0");
 
 /**

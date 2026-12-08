@@ -5,7 +5,7 @@
  *
  * 단일 출처: 화면(`GiftTaxValuationFormTable`)과 동일 입력(valuationResults·grossGiftValue 등)
  *   + 동일 헬퍼(toEstateItemTypeCode·toEstateItemValuationMethodCode·toPriorGiftPropertyTypeCode)
- *   + 동일 산식(computeRow10·computeRow14, gift-valuation-besshi) → dual-truth 0.
+ *   + 동일 산식(①·⑨·⑩·⑭·⑮·본문 당기 행 선별, gift-valuation-besshi) → dual-truth 0.
  * A4 가로(landscape) — 본문 10컬럼 + 계 영역 ⑨~⑮.
  *
  * 설계: docs/02-design/features/selective-print-6tax.ui.design.md §4
@@ -22,11 +22,16 @@ import {
 import {
   PROPERTY_TYPE_LABEL,
   computeRow10,
-  computeRow14,
+  resolveRow14,
+  computeRow9,
+  computeRow15,
+  buppyo1CurrentGiftResults,
+  buppyo1PropertyClassCode,
   buppyo1QuantityOrArea,
 } from "@/lib/calc/gift-valuation-besshi";
 import type {
   EstateItem,
+  FilingFormRow,
   PropertyValuationResult,
   PriorGift,
   GiftDonorRelation,
@@ -203,6 +208,10 @@ export interface GiftValuationFormPdfProps {
   /** §47① 채무인수·§36 대납가산 — ⑭ 역산 시 반영 (별지10호 ㉓ 정합, H-48) */
   debtAssumed?: number;
   donorPaidTax?: number;
+  /** 별지10호 행 — ⑭ = ㉓ 엔진 값 (화면과 같다, RO2612 B2-02) */
+  besshi10Rows?: FilingFormRow[];
+  /** 특례 스트림 자산 id 엔진 echo — 본문에서 뺀다 (화면과 같다, RO2612 B2-04) */
+  specialStreamItemIds?: string[];
   publicInterestExclusion?: number;
   publicTrustExclusion?: number;
   disabledTrustExclusion?: number;
@@ -223,6 +232,8 @@ export function GiftValuationFormPdfPage({
   aggregatedGiftValue,
   debtAssumed = 0,
   donorPaidTax = 0,
+  besshi10Rows,
+  specialStreamItemIds,
   publicInterestExclusion = 0,
   publicTrustExclusion = 0,
   disabledTrustExclusion = 0,
@@ -236,7 +247,8 @@ export function GiftValuationFormPdfPage({
       ? aggregatePriorGiftsForGift(allPriorGifts, giftDate, currentDonor).matchedPriorGifts
       : allPriorGifts;
   const itemMap = new Map(estateItems.map((it) => [it.id, it]));
-  const dataRowCount = valuationResults.length + priorGifts.length;
+  const currentGiftResults = buppyo1CurrentGiftResults(valuationResults, specialStreamItemIds);
+  const dataRowCount = currentGiftResults.length + priorGifts.length;
   const emptyRowCount = Math.max(0, ROWS_FIXED - dataRowCount);
 
   const row10 = computeRow10(
@@ -245,16 +257,25 @@ export function GiftValuationFormPdfPage({
     publicTrustExclusion,
     disabledTrustExclusion,
   );
-  const row14 = computeRow14(aggregatedGiftValue, grossGiftValue, exemptAmount, debtAssumed, donorPaidTax);
+  const row9 = computeRow9(currentGiftResults);
+  const row14 = resolveRow14(besshi10Rows, aggregatedGiftValue, grossGiftValue, exemptAmount, debtAssumed, donorPaidTax);
+  const row15 = computeRow15(
+    row9,
+    row10,
+    publicInterestExclusion,
+    publicTrustExclusion,
+    disabledTrustExclusion,
+    row14,
+  );
 
-  const valuationRows: string[][] = valuationResults.map((vr) => {
+  const valuationRows: string[][] = currentGiftResults.map((vr) => {
     const item = itemMap.get(vr.estateItemId);
     const propertyCode = item ? toEstateItemTypeCode(item.category) : "12";
     const methodCode = item ? toEstateItemValuationMethodCode(item, vr) : "08";
     const quantityOrArea = buppyo1QuantityOrArea(item);
     const unitPrice = item?.listedStockAvgPrice;
     return [
-      "A11",
+      buppyo1PropertyClassCode(item),
       propertyTypeText(propertyCode),
       "[ ]여 [ ]부",
       "",
@@ -311,20 +332,20 @@ export function GiftValuationFormPdfPage({
 
       {/* 계 영역 ⑨~⑮ */}
       <View style={t.sumTable}>
-        <SumRow label="⑨ 증여재산가액" amount={grossGiftValue} />
+        <SumRow label="⑨ 증여재산가액" amount={row9} />
         <SumRow label="⑩ 비과세재산가액" amount={row10} />
         <SumRow label="⑪ 공익법인 출연재산가액 (과세가액 불산입)" amount={publicInterestExclusion} />
         <SumRow label="⑫ 공익신탁 재산가액" amount={publicTrustExclusion} />
         <SumRow label="⑬ 장애인 신탁재산가액" amount={disabledTrustExclusion} />
         <SumRow label="⑭ 증여재산가산액" amount={row14} />
-        <SumRow label="⑮ 합계" amount={aggregatedGiftValue} total />
+        <SumRow label="⑮ 합계" amount={row15} total />
       </View>
 
       <View style={t.attach}>
         <Text>첨부서류: 증여재산 증명서류 (예: 잔고증명서, 예금통장 사본 등)</Text>
         <Text>수수료 없음</Text>
       </View>
-      <Text style={t.footer}>297mm×210mm[백상지 80g/㎡]</Text>
+      <Text style={t.footer}>210mm×297mm[백상지 80g/㎡]</Text>
     </Page>
   );
 }

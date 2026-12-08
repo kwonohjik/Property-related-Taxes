@@ -35,6 +35,7 @@ import { toDate } from "@/lib/api/date-coerce";
 import { reviveUnlistedV2Dates } from "@/lib/calc/unlisted-v2-restore-dates";
 import dynamic from "next/dynamic";
 import { Page1CoverSection } from "./besshi/Page1CoverSection";
+import { preIpoFinalPerShareNote } from "./besshi/besshi-form-constants";
 import { Page2NetAssetTable } from "./besshi/Page2NetAssetTable";
 import { Page4ValuationDeltaTable } from "./besshi/Page4ValuationDeltaTable";
 import { Page5GoodwillTable } from "./besshi/Page5GoodwillTable";
@@ -141,17 +142,13 @@ export function BesshiForm4Buppyo3PrintView({ input, taxKind }: BesshiForm4Buppy
           {/* 제1쪽 */}
           <Page1CoverSection input={safe} result={result} taxKind={taxKind} />
 
-          {/* PR-L/L2: §63② 기업공개·상장신청 준비 중 평가 적용 시 ⑥ 최종평가액 반영 안내 (preparationType 분기) */}
-          {result?.preIpoListingResult?.applied && (
+          {/* PR-L/L2: §63② 기업공개·상장신청 준비 중 평가 적용 시 ⑥ 최종평가액 반영 안내 (preparationType 분기) — 문구는 PDF와 단일 출처 */}
+          {preIpoFinalPerShareNote(result?.preIpoListingResult) && (
             <p
               className="text-micro text-emerald-800 bg-emerald-50 border border-emerald-200 p-1.5 mt-1 print:bg-emerald-50"
               data-testid="besshi-pre-ipo-note"
             >
-              ※ ⑥ 최종 1주당 평가액은{" "}
-              {result.preIpoListingResult.preparationType === "association_registration"
-                ? "§63②2호(거래소 상장신청·협회 등록 준비) + 상증령 §57②"
-                : "§63②1호(기업공개 준비) + 상증령 §57①"}
-              에 따라 MAX(공모가격 {result.preIpoListingResult.publicOfferingPrice.toLocaleString("ko-KR")}, 보충적평가)를 반영했습니다.
+              ※ {preIpoFinalPerShareNote(result?.preIpoListingResult)}
             </p>
           )}
 

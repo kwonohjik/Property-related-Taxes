@@ -15,6 +15,7 @@ import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.
 import { aggregatePriorGiftsForGift } from "@/lib/tax-engine/gift-prior-aggregation";
 import type {
   EstateItem,
+  FilingFormRow,
   PropertyValuationResult,
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -27,7 +28,11 @@ import {
 import {
   PROPERTY_TYPE_LABEL,
   computeRow10,
-  computeRow14,
+  resolveRow14,
+  computeRow9,
+  computeRow15,
+  buppyo1CurrentGiftResults,
+  buppyo1PropertyClassCode,
   buppyo1QuantityOrArea,
 } from "@/lib/calc/gift-valuation-besshi";
 
@@ -48,24 +53,31 @@ function toPropertyTypeDisplay(code: string): React.ReactNode {
   );
 }
 
-// computeRow10·computeRow14는 gift-valuation-besshi.ts 단일 출처 (화면·PDF 공유, dual-truth 0).
+// ①·⑨·⑩·⑭·⑮ 산식과 본문 당기 행 선별은 gift-valuation-besshi.ts 단일 출처 (화면·PDF 공유, dual-truth 0).
 
 // ============================================================
 // Props
 // ============================================================
 
 export interface GiftTaxValuationFormTableProps {
-  /** 본문 행 — A11 (당기 증여재산) */
+  /** 본문 행 — A11·A14 (당기 증여재산). 특례 스트림 자산은 specialStreamItemIds로 뺀다. */
   valuationResults: PropertyValuationResult[];
   /** valuationResults와 1:1 매칭되는 원본 EstateItem */
   estateItems: EstateItem[];
 
-  /** ⑨ 증여재산가액 (= A11 합) */
+  /**
+   * 엔진 grossGiftValue — ⑭ 역산 fallback(besshi10Rows 없을 때)에만 쓴다.
+   * ⑨는 본문 당기 행 합으로 계산한다(합산배제 combined·특례 자산이 섞이지 않게, RO2612 B2-02·04).
+   */
   grossGiftValue: number;
   /** ⑩+⑪+⑫+⑬ 합산 (엔진 단일 필드) */
   exemptAmount: number;
-  /** ⑮ 합계 = max(0, ⑨−⑩−⑪−⑫−⑬) + ⑭ */
+  /** 엔진 aggregatedGiftValue(= 별지10호 ㉔) — ⑭ 역산 fallback 전용. ⑮는 서식 계 영역 산식으로 계산한다(B2-06). */
   aggregatedGiftValue: number;
+  /** 별지10호 행 — ⑭ = ㉓ 엔진 값 (RO2612 B2-02). 없으면 역산 fallback. */
+  besshi10Rows?: FilingFormRow[];
+  /** 특례 스트림 자산 id 엔진 echo — 본문에서 뺀다 (별지 제10호의2서식 부표 대상, RO2612 B2-04). */
+  specialStreamItemIds?: string[];
   /** §47① 채무인수액 — ⑭ 사전증여가산 역산 시 차감 (별지10호 ㉓ 정합, H-48) */
   debtAssumed?: number;
   /** §36 대납가산분 — ⑭ 역산 시 제거 (별지10호 ㉓ 정합, H-48) */
@@ -146,6 +158,8 @@ export function GiftTaxValuationFormTable({
   aggregatedGiftValue,
   debtAssumed = 0,
   donorPaidTax = 0,
+  besshi10Rows,
+  specialStreamItemIds,
   publicInterestExclusion = 0,
   publicTrustExclusion = 0,
   disabledTrustExclusion = 0,
@@ -153,6 +167,7 @@ export function GiftTaxValuationFormTable({
   giftDate,
   currentDonor,
 }: GiftTaxValuationFormTableProps) {
+  const currentGiftResults = buppyo1CurrentGiftResults(valuationResults, specialStreamItemIds);
   // 본문 A24 행은 «엔진이 실제로 §47② 합산한 회차»만 찍는다 (IG-073).
   // 판정은 엔진 헬퍼 단일 소스 — 10년 도과·동일인 그룹 불일치·증여자 사망·조특법 특례를
   // 그대로 따른다. 판정 입력(증여일·현 증여자)이 없으면 좁히지 않는다(하위호환).
@@ -162,7 +177,7 @@ export function GiftTaxValuationFormTable({
       : priorGifts;
 
   const itemMap = new Map(estateItems.map((it) => [it.id, it]));
-  const dataRowCount = valuationResults.length + aggregatedPriorGifts.length;
+  const dataRowCount = currentGiftResults.length + aggregatedPriorGifts.length;
   const totalRows = Math.max(ROWS_FIXED, dataRowCount);
   const emptyRowCount = totalRows - dataRowCount;
 
@@ -172,7 +187,16 @@ export function GiftTaxValuationFormTable({
     publicTrustExclusion,
     disabledTrustExclusion,
   );
-  const row14 = computeRow14(aggregatedGiftValue, grossGiftValue, exemptAmount, debtAssumed, donorPaidTax);
+  const row9 = computeRow9(currentGiftResults);
+  const row14 = resolveRow14(besshi10Rows, aggregatedGiftValue, grossGiftValue, exemptAmount, debtAssumed, donorPaidTax);
+  const row15 = computeRow15(
+    row9,
+    row10,
+    publicInterestExclusion,
+    publicTrustExclusion,
+    disabledTrustExclusion,
+    row14,
+  );
 
   return (
     <div
@@ -239,7 +263,7 @@ export function GiftTaxValuationFormTable({
             </tr>
           </thead>
           <tbody data-testid="table-data-tbody">
-            {valuationResults.map((vr, i) => {
+            {currentGiftResults.map((vr, i) => {
               const item = itemMap.get(vr.estateItemId);
               const propertyCode = item ? toEstateItemTypeCode(item.category) : "12";
               const methodCode = item ? toEstateItemValuationMethodCode(item, vr) : "08";
@@ -248,7 +272,7 @@ export function GiftTaxValuationFormTable({
               return (
                 <tr key={vr.estateItemId} data-testid={`row-data-${i + 1}`}>
                   <td className={CELL_CENTER} data-testid="col-property-class">
-                    A11
+                    {buppyo1PropertyClassCode(item)}
                   </td>
                   <td className={CELL_CENTER} data-testid="col-property-type">
                     {toPropertyTypeDisplay(propertyCode)}
@@ -281,7 +305,7 @@ export function GiftTaxValuationFormTable({
               );
             })}
             {aggregatedPriorGifts.map((pg, i) => {
-              const idx = valuationResults.length + i + 1;
+              const idx = currentGiftResults.length + i + 1;
               return (
                 <tr
                   key={`prior-${pg.giftDate}-${i}`}
@@ -361,7 +385,7 @@ export function GiftTaxValuationFormTable({
               ⑨ 증여재산가액
             </td>
             <td className={CELL_AMOUNT} data-testid="row-9-gross">
-              {formatKRW(grossGiftValue)}
+              {formatKRW(row9)}
             </td>
           </tr>
           {/* ⑩ — 묶음 외부 */}
@@ -418,7 +442,7 @@ export function GiftTaxValuationFormTable({
               className={`${CELL_AMOUNT} border-t-2 border-black font-semibold`}
               data-testid="row-15-sum"
             >
-              {formatKRW(aggregatedGiftValue)}
+              {formatKRW(row15)}
             </td>
           </tr>
         </tbody>
@@ -442,7 +466,7 @@ export function GiftTaxValuationFormTable({
       </div>
 
       <p className="mt-1 text-right text-micro text-gray-700">
-        297mm×210mm[백상지 80g/㎡]
+        210mm×297mm[백상지 80g/㎡]
       </p>
     </div>
   );
