@@ -121,10 +121,11 @@ describe("상한 대상이 아니면 회귀 0", () => {
     expect("nonHousingUrbanCap" in r).toBe(false);
   });
 
-  it.each(["vessel", "aircraft"] as const)("%s — §112① 「토지등」이 아니라 상한 경로 없음(도시지역분 과세 자체는 별건)", (objectType) => {
+  it.each(["vessel", "aircraft"] as const)("%s — §112① 「토지등」이 아니라 도시지역분 0 · 상한 경로 없음(과세 범위는 urban-area-tax-scope-111.anchor)", (objectType) => {
     const base = { objectType, publishedPrice: 1_000_000_000, isUrbanArea: true, targetDate: "2026-06-01", previousYearTax: 1_000_000 };
     const before = calc(base);
     const after = calc({ ...base, previousYearUrbanTax: 100_000 });
+    expect(before.surtax.urbanAreaTax).toBe(0);
     expect(after.surtax.urbanAreaTax).toBe(before.surtax.urbanAreaTax);
     expect(after.totalPayable).toBe(before.totalPayable);
     expect("nonHousingUrbanCap" in after).toBe(false);

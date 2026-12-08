@@ -21,6 +21,7 @@ import { calcSurtax, calcInstallment } from "./property-tax-surtax";
 import { installmentWarnings } from "./property-tax-surtax";
 import { buildCapEcho } from "./property-tax-cap-echo";
 import { resolveNonHousingUrbanCap } from "./property-tax-urban-cap";
+import { resolveUrbanAreaTaxScope } from "./property-tax-urban-cap";
 import { buildTaxpayerOutcome } from "./property-taxpayer";
 import type { LandSplitBranchContext } from "./property-tax-land-split";
 import type { PropertyTaxResult } from "./types/property.types";
@@ -63,6 +64,10 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
     );
   }
 
+  // 도시지역분 대상 — 저율 토지(전·답·과수원·목장용지·임야)는 시행령 §111 1호가 제외(한도 초과 이관분도 지목이 같아 필지 전체)
+  const urbanScope = resolveUrbanAreaTaxScope(input);
+  warnings.push(...urbanScope.warnings);
+
   const separatedTaxBase = sepResult.taxBase ?? 0;
   const separatedTax = sepResult.calculatedTax ?? 0;
   const isExcluded = isExcludedFromComprehensiveTax(sepResult);
@@ -104,7 +109,7 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
     warnings.push(...urbanCapEx.warnings);
     legalBasis.push(...urbanCapEx.legalBasis);
     const surtaxEx = calcSurtax(
-      r.determinedTax, r.ownTaxBase, input.publishedPrice, input.objectType, input.isUrbanArea ?? false,
+      r.determinedTax, r.ownTaxBase, input.publishedPrice, input.objectType, urbanScope.applies,
       undefined, undefined, urbanCapEx.overrideUrbanTax,
     );
     legalBasis.push(...surtaxEx.legalBasis);
@@ -163,7 +168,7 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
     separatedTaxBase,
     input.publishedPrice,
     input.objectType,
-    input.isUrbanArea ?? false,
+    urbanScope.applies,
     undefined,
     undefined,
     urbanCapSep.overrideUrbanTax,

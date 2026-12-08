@@ -38,6 +38,7 @@ import { resolvePropertyTaxBaseDate } from "./property-separate-requirements";
 import { format } from "./utc-date";
 import { buildCapEcho } from "./property-tax-cap-echo";
 import { resolveNonHousingUrbanCap } from "./property-tax-urban-cap";
+import { resolveUrbanAreaTaxScope } from "./property-tax-urban-cap";
 import {
   computeHousingTransitionalStep3,
   applyTaxCap,
@@ -544,12 +545,15 @@ export function calculatePropertyTax(
       : undefined;
 
   // ── Step 4: 부가세 합산 (도시지역분은 상한 적용 후 effectiveTaxBase 기준) ──
+  //   도시지역분은 §112① 「토지등」만 — 선박·항공기 제외(고지)
+  const urbanScope = resolveUrbanAreaTaxScope(input);
+  warnings.push(...urbanScope.warnings);
   const surtaxResult = calcSurtax(
     determinedTax,
     effectiveTaxBase,
     input.publishedPrice,
     input.objectType,
-    input.isUrbanArea ?? false,
+    urbanScope.applies,
     input.fireHazardClass, // 화재위험 중과 (building 외에는 calcSurtax 내부 게이트로 무영향)
     housingFireServiceTaxBase, // 주택 건물분 소방분 과세표준 (§146④ 단서)
     overrideUrbanTax, // 도시지역분 세부담상한 적용 후 값 (주택 부칙 §15 v2 · 비주택 §122 각각 상한) — 미적용 시 undefined
