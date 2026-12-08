@@ -15,8 +15,9 @@
  *     그 상속인 §27 할증액 × 그 상속인이 받은 문화유산 가액 / 그 상속인 §27 분자 (calculateProration — 할증액 상한).
  *     옛 전역 세대생략 입력(prorationActive=false)은 누가 문화유산을 받았는지 알 수 없어 할증 몫 0 + 확인 필요 고지
  *     (자동 안분 fallback 금지).
- *   - 분자는 문화유산 평가액 그대로다. 관련 채무를 빼는지는 해석례가 없다 — 채무 때문에 분자가 분모를 넘어 비율 상한
- *     1.0에 걸리면 결과에 확인 필요를 고지한다(사용자 결정 2026-12-09).
+ *   - 분자는 문화유산 평가액 그대로다. 관련 채무를 빼는지는 해석례가 없다 — 분자가 분모를 넘어 비율 상한 1.0에 걸리고
+ *     §14 공과금·채무가 있으면 결과에 확인 필요를 고지한다(사용자 결정 2026-12-09). 공과금·채무가 0이면 분자에서 뺄 채무가
+ *     없어 순액·총액 어느 쪽이든 비율이 1.0이므로 고지하지 않는다(장례비·비과세 때문에 상한에 걸린 경우).
  *   - 차액 방식(문화재 포함/제외 산출세액 차감)은 명시적으로 배척 → 비례 곱셈만.
  *   - finalTax(결정세액)에서는 빼지 않는다 — 별지9호 ㉗ 표시 + ㊲(납부세액)에서만 차감.
  *     단 §69①1호에 따라 신고세액공제 기준에서는 뺀다(calcInheritanceTaxCredits culturalHeritageDeferredTax).
@@ -75,6 +76,8 @@ export interface CulturalHeritageDeferralParams {
   computedTax: number;
   /** §76① 분모 = 상속세 과세가액 상당액 (inheritance-tax-estate-steps taxableEstateValue) */
   taxableEstateValue: number;
+  /** §14 공과금·채무(장례비 제외 — estate-steps nonFuneralDebts). 0이면 상한 고지를 내지 않는다. 미전달 시 고지(채무 미상) */
+  debtDeduction?: number;
   /** 상속개시일 — 2023.1.1. 전이면 3호·4호 항목은 구 §12 2호 비과세라 징수유예 대상에서 뺀다. 미전달 시 게이트 없음 */
   deathDate?: string;
   /** 상속인 — 문화유산 수령액(협의분할, 미입력은 법정상속분)을 §27 분자와 같은 헬퍼로 집계 */
@@ -101,6 +104,7 @@ export function calcCulturalHeritageDeferral(
     valuatedAmountById,
     computedTax,
     taxableEstateValue,
+    debtDeduction,
     deathDate,
     heirs,
     generationSkipDetail,
@@ -155,7 +159,8 @@ export function calcCulturalHeritageDeferral(
   }
   const surchargeShareTotal = surchargeShares.reduce((s, r) => s + r.share, 0);
   const deferredTax = baseDeferredTax + surchargeShareTotal;
-  if (ratioCapped && deferredTax > 0) notices.push(CULTURAL_DEFERRAL_RATIO_CAP_NOTICE);
+  const hasDebt = debtDeduction === undefined || debtDeduction > 0;
+  if (ratioCapped && hasDebt && deferredTax > 0) notices.push(CULTURAL_DEFERRAL_RATIO_CAP_NOTICE);
 
   const deferralRatio = taxableEstateValue > 0 ? qualifyingAssetValue / taxableEstateValue : 0;
   const hasCollateralExemption =

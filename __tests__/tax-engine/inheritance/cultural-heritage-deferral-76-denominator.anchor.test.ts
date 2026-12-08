@@ -107,6 +107,16 @@ describe("§76① 분모 = 상속세 과세가액 (서일46014-10683·서면4팀
     expect(notices.some((n) => n.includes("관련 채무를 빼는지") && n.includes("확인 필요"))).toBe(true);
   });
 
+  it("짝 — 전부 문화유산·채무 0(2024-06-10 국가지정 30억): 장례비 500만원 때문에 분모 2,995,000,000 < 분자여도 뺄 채무가 없어 고지 없음", () => {
+    const r = calcInheritanceTax(input("2024-06-10", [CHILD], [
+      heritage("e1", 3_000_000_000, "designated", [["c1", 3_000_000_000]]),
+    ]));
+    expect(r.culturalHeritageDeferralDetail?.denominatorTaxableValue).toBe(2_995_000_000);
+    expect(r.computedTax).toBe(838_000_000);
+    expect(r.culturalHeritageDeferredTax).toBe(838_000_000); // 순액·총액 어느 쪽이든 비율 1.0
+    expect(r.culturalHeritageDeferralDetail?.notices ?? []).toHaveLength(0);
+  });
+
   it("§15 추정상속재산 4.8억(예금 인출 6억 − 기준금액 1.2억)은 분모에 들어간다: 분모 4,475,000,000 · 341,340,782", () => {
     const r = calcInheritanceTax(input("2026-06-01", [CHILD], [
       land("e1", 3_000_000_000, [["c1", 3_000_000_000]]),
@@ -238,5 +248,25 @@ describe("세대생략 할증 중 문화유산 몫 (서면4팀-1746 둘째 문�
     ]));
     const notices = r.culturalHeritageDeferralDetail?.notices ?? [];
     expect(notices.some((n) => n.includes("할증 몫은 반영하지 못했습니다"))).toBe(false);
+  });
+
+  it("S3-2022 손자가 1호 5억 + 구 §12 2호 비과세 국가지정 5억(2022-06-01): 할증 몫의 문화유산 수령액은 1호 5억만 — 44,549,356", () => {
+    // 손자 §27 분자 10억에는 비과세 국가지정 5억이 들어 있다(§27 분자 비과세 미구분 — 별건 등록). 그 별건을 고치면 할증·몫 갱신.
+    const r = calcInheritanceTax(input("2022-06-01", [CHILD, GRANDSON], [
+      land("e1", 3_000_000_000, [["c1", 3_000_000_000]]),
+      heritage("e2", 500_000_000, "heritage_data", [["g1", 500_000_000]]),
+      heritage("e3", 500_000_000, "designated", [["g1", 500_000_000]]),
+    ]));
+    const d = r.culturalHeritageDeferralDetail!;
+    expect(d.qualifyingAssetValue).toBe(500_000_000);
+    expect(d.denominatorTaxableValue).toBe(3_495_000_000);
+    expect(d.baseDeferredTax).toBe(148_497_854);
+    expect(d.surchargeShares).toEqual([
+      expect.objectContaining({ heirId: "g1", culturalValue: 500_000_000, numerator: 1_000_000_000, surcharge: 89_098_712, share: 44_549_356 }),
+    ]);
+    expect(r.culturalHeritageDeferredTax).toBe(193_047_210);
+    expect(r.finalTax).toBe(1_099_077_167);
+    expect(r.heirAllocationResult!.perHeir.g1.culturalDeferralShare).toBe(193_047_210);
+    expect(selfConsistent(r)).toBe(true);
   });
 });

@@ -79,6 +79,19 @@ describe("§74 지정문화유산 등 징수유예 — calcCulturalHeritageDefer
     expect(r.detail?.notices?.some((n) => n.includes("관련 채무를 빼는지 해석례 없음 — 확인 필요"))).toBe(true);
   });
 
+  // CHD-02c 짝: 상한에 걸려도 공과금·채무가 0이면(장례비·비과세 때문) 분자에서 뺄 채무가 없어 고지 없음
+  it("CHD-02c: 분자 10억 > 과세가액 9억 · 공과금·채무 0 → 산출세액 전액 · 고지 없음", () => {
+    const r = calcCulturalHeritageDeferral({
+      estateItems: [estate("e1", 1_000_000_000, "heritage_data")],
+      valuatedAmountById: new Map([["e1", 1_000_000_000]]),
+      computedTax: 200_000_000,
+      taxableEstateValue: 900_000_000,
+      debtDeduction: 0,
+    });
+    expect(r.deferredTax).toBe(200_000_000);
+    expect(r.detail?.notices).toBeUndefined();
+  });
+
   // CHD-06: 복수(1호 3억 + 3호 2억) 합산 분자 5억 / 20억
   it("CHD-06: 복수(1호+3호) 합산 분자", () => {
     const r = calcCulturalHeritageDeferral({
