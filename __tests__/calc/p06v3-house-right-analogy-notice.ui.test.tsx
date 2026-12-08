@@ -117,6 +117,7 @@ describe("P-06-V3 판정 메뉴 — route 응답이 결과 화면 「확인 필�
     expect(h.warnings.some((w: string) => w.includes("유추"))).toBe(false);
     render(<MultiHouseSurchargeResultView result={d} formHouses={[LITIGATION_ROW]} formRights={[RIGHT]} sellingStdPrice={undefined} />);
     expect(screen.getByTestId("surcharge-checks").textContent).toContain("상속개시일 뒤 매입한 지분");
+    expect(screen.getByTestId("surcharge-checks").textContent).not.toContain("유추");
   }, 60_000);
   it("[M2] 대조군 — 분양권·공동상속 없음(양도 주택 산입 2주택) · 다른 주택 소송 → 배제 유지 · 확인 필요 없음", async () => {
     const d = await judge(false);
@@ -127,6 +128,7 @@ describe("P-06-V3 판정 메뉴 — route 응답이 결과 화면 「확인 필�
     expect(h.exclusionReasons[0].detail).not.toContain("유추");
     expect(h.warnings.some((w: string) => w.includes("유추"))).toBe(false);
     render(<MultiHouseSurchargeResultView result={d} formHouses={[LITIGATION_ROW]} formRights={[]} sellingStdPrice={undefined} />);
+    expect(screen.getByTestId("surcharge-result").textContent).not.toContain("유추");
   }, 60_000);
 });
 
