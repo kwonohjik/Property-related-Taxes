@@ -17,7 +17,7 @@
  * - §133 종합한도: §97의5는 §133 열거 대상 아님 — 한도 미적용
  */
 
-import { isWithinDeadlineMonths } from "../civil-period";
+import { isWithinNationalTaxDeadlineMonths } from "../civil-period";
 import { safeMultiplyThenDivide } from "../tax-utils";
 import { TRANSFER_REDUCTION_ARTICLE } from "../legal-codes/transfer";
 import { RENTAL_97_5_PERIOD } from "../legal-codes/transfer";
@@ -153,10 +153,12 @@ export function evaluateRental975(input: Rental97EvaluationInput): Rental97Resul
 
   // 2) ①1호 — 취득일로부터 3개월 이내 등록.
   //    「~로부터 3개월 이내」는 기간이라 민법을 따른다(국세기본법 §4): 초일불산입·말일 응당일(취득일이 말일이면 만료 월의 말일, §157·§160)
-  //    · 만료일이 토요일·공휴일이면 익일(§161) — `isWithinDeadlineMonths`. 종전 `addMonths`는 4.30. 취득 → 7.30.으로
-  //    하루 짧아(민법 7.31.) 7.31. 등록을 「3개월 초과」로 보아 100% 감면을 전액 배제했다(리뷰 C-1, 2026-12-08).
+  //    · 만료일이 토요일·일요일·공휴일·근로자의 날이면 다음날(국세기본법 §5① — 세법이 정한 등록 기한, 법규과-1659)
+  //    — `isWithinNationalTaxDeadlineMonths`. 종전 `addMonths`는 4.30. 취득 → 7.30.으로 하루 짧아(민법 7.31.) 7.31. 등록을
+  //    「3개월 초과」로 보아 100% 감면을 전액 배제했다(리뷰 C-1, 2026-12-08). 민법 §161만 쓰면 평일 5.1. 만료(2.1. 취득)에
+  //    5.2. 등록을 배제한다(2017·2018 등).
   if (input.acquisitionDate && input.registrationDate) {
-    if (!isWithinDeadlineMonths(input.acquisitionDate, RENTAL_97_5_REGISTRATION_MONTHS, input.registrationDate)) {
+    if (!isWithinNationalTaxDeadlineMonths(input.acquisitionDate, RENTAL_97_5_REGISTRATION_MONTHS, input.registrationDate)) {
       reasons.push({
         code: "REGISTRATION_AFTER_3_MONTHS",
         message: "취득일로부터 3개월 이내에 장기일반민간임대주택등으로 등록하지 않았습니다 (§97의5①1호).",
@@ -176,7 +178,7 @@ export function evaluateRental975(input: Rental97EvaluationInput): Rental97Resul
    * 취득 전 사업자등록(다른 임대주택으로 이미 등록)은 통과한다.
    */
   if (input.acquisitionDate && input.isTaxRegistered && input.taxRegistrationDate) {
-    if (!isWithinDeadlineMonths(input.acquisitionDate, RENTAL_97_5_REGISTRATION_MONTHS, input.taxRegistrationDate)) {
+    if (!isWithinNationalTaxDeadlineMonths(input.acquisitionDate, RENTAL_97_5_REGISTRATION_MONTHS, input.taxRegistrationDate)) {
       reasons.push({
         code: "TAX_REGISTRATION_AFTER_3_MONTHS",
         message: "취득일로부터 3개월 이내에 세무서 사업자등록을 하지 않았습니다.",

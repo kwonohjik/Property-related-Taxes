@@ -24,7 +24,7 @@ import { RentalCommonFields, TaxRegistrationToggle } from "./RentalCommonFields"
 import { Rental975DeemedPeriodsField } from "./Rental975DeemedPeriodsField";
 import { Clause4GrandfatherQuestion } from "./Clause4GrandfatherQuestion";
 import type { RentalReductionFormVariant, RentalCommonFormFields } from "@/lib/stores/calc-wizard-asset-reduction";
-import { isWithinDeadlineMonths } from "@/lib/tax-engine/civil-period";
+import { isWithinNationalTaxDeadlineMonths } from "@/lib/tax-engine/civil-period";
 import { RENTAL_97_5_REGISTRATION_MONTHS } from "@/lib/tax-engine/transfer-reductions";
 import { evaluateRental975Continuity } from "@/lib/tax-engine/transfer-reductions/rental-97-5-period";
 import { rental975InheritanceInScope } from "@/lib/calc/rental-97-5-inheritance";
@@ -52,7 +52,7 @@ interface Props {
 /**
  * 취득일 대비 3개월 이내인가 — 지자체 등록일·세무서 사업자등록일 공용. 날짜가 없으면 배지 없음.
  *
- * **엔진과 같은 함수**(`isWithinDeadlineMonths` — 민법 §157·§160 말일 응당일 + §161 휴일 연장)와 같은 개월수
+ * **엔진과 같은 함수**(`isWithinNationalTaxDeadlineMonths` — 민법 §157·§160 말일 응당일 + 국세기본법 §5① 휴일·근로자의 날 연장)와 같은 개월수
  * 상수(`RENTAL_97_5_REGISTRATION_MONTHS`)를 쓴다 — 두 곳이 갈릴 수 없다.
  * 🔴 종전 `setMonth`(2018-11-30 + 3개월 → 3.2. 오버플로) → `addMonths`(4.30. → 7.30. 하루 짧음, 리뷰 C-1) 순으로 어긋났었다.
  */
@@ -65,7 +65,7 @@ function threeMonthBadge(
   const acq = toOptionalDate(acquisitionDate);
   const d = toOptionalDate(dateStr);
   if (!acq || !d) return null;
-  return isWithinDeadlineMonths(acq, RENTAL_97_5_REGISTRATION_MONTHS, d)
+  return isWithinNationalTaxDeadlineMonths(acq, RENTAL_97_5_REGISTRATION_MONTHS, d)
     ? { ok: true, text: okText }
     : { ok: false, text: failText };
 }

@@ -31,6 +31,7 @@ import { addDays, differenceInYears } from "../utc-date";
 import { RENTAL_97_4_PERIOD, TRANSFER_REDUCTION_ARTICLE } from "../legal-codes/transfer";
 import { MULTI_HOUSE, RENTAL_REGISTRATION_4HO, TRANSFER_RENTAL_HOUSING } from "../legal-codes";
 import { aptDeadlineConfirmNotice } from "../rental-article/rules";
+import { RA_CUT } from "../rental-article/rules";
 import { judgeRental974AptDeadline } from "./rental-97-4-apt-deadline";
 import { checkReductionPeriod } from "./period-check";
 import { toIsoDay } from "./rental-97-short-term-conversion";
@@ -71,8 +72,6 @@ export function getRental974AdditionalRate(rentalYears: number): number {
 const STD_PRICE_CAP_DEFAULT = 600_000_000;
 /** 가목 괄호 — 수도권 밖의 지역. 다목에는 이 분기가 없다. */
 const STD_PRICE_CAP_NON_CAPITAL = 300_000_000;
-/** 소령 §167의3①2호 가·다목 단서 — 「2018년 3월 31일까지 사업자등록등을 한 주택으로 한정」 */
-const REGISTRATION_SUNSET = new Date("2018-03-31");
 /** 그 단서의 시행일 (대통령령 제28637호). 이전 양도분에는 소급하지 않는다. */
 const CLAUSE_SUNSET_EFFECTIVE_FROM = new Date("2018-04-01");
 /**
@@ -191,14 +190,16 @@ export function evaluateRental974(input: Rental97EvaluationInput): Rental97Resul
     } else if (
       input.transferDate.getTime() >= CLAUSE_SUNSET_EFFECTIVE_FROM.getTime() &&
       sunsetBasisDate !== undefined &&
-      sunsetBasisDate.getTime() > REGISTRATION_SUNSET.getTime()
+      // 소령 §167의3①2호 가·다목 단서 「2018년 3월 31일까지 사업자등록등」 — 3.31.이 토요일이라 국세기본법 §5①로 4.2.(월)까지
+      // (서면-2021-법규재산-2109[법규과-1659] · 서면-2021-법규재산-3280). 다주택 판정과 같은 상수(`RA_CUT.Y2018_04_02`).
+      sunsetBasisDate.getTime() > RA_CUT.Y2018_04_02
     ) {
       reasons.push({
         code: "REGISTRATION_AFTER_2018_03_31",
         message:
-          `${inh ? "피상속인의 " : ""}사업자등록등(세무서 사업자등록·임대사업자등록 중 늦은 날)이 2018.3.31 이후입니다 — 소령 §167의3①2호 ` +
+          `${inh ? "피상속인의 " : ""}사업자등록등(세무서 사업자등록·임대사업자등록 중 늦은 날)이 2018.4.2.보다 늦습니다 — 소령 §167의3①2호 ` +
           `${isPurchase ? "가목" : "다목"} 단서는 「2018년 3월 31일까지 사업자등록등을 한 주택」에 ` +
-          "한정합니다 (대통령령 제28637호, 2018.4.1 시행).",
+          "한정합니다 (대통령령 제28637호, 2018.4.1 시행 · 3.31.이 토요일이라 국세기본법 §5①로 4.2.까지).",
         legalBasis: "소득세법 시행령 §167의3①2호",
       });
     } else if (std > cap) {

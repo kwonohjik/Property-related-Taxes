@@ -269,6 +269,15 @@ export function isWithinDeadlineMonths(event: Date, months: number, target: Date
   return dayKey(target) <= dayKey(deadlineEnd(calendarEnd).end);
 }
 
+/**
+ * 세법이 정한 「`event`한 날부터 `months`개월 이내」 **등록·신청 기한** 당일까지인가 — 기간 말일은 민법(§157·§160, 국세기본법 §4),
+ * 그 말일이 토요일·일요일·공휴일·근로자의 날이면 국세기본법 §5①로 다음날. 민법 §161(`isWithinDeadlineMonths`)과 달리
+ * 근로자의 날도 연장 사유다 — 세법이 정한 등록 기한에 §5①을 적용한 해석: 서면-2021-법규재산-2109(법규과-1659, 2022.5.30.).
+ */
+export function isWithinNationalTaxDeadlineMonths(event: Date, months: number, target: Date): boolean {
+  return dayKey(target) <= dayKey(nationalTaxDeadlineEnd(periodEndFromMonths(event, months)).end);
+}
+
 /** 날짜로 정해진 기한(말일 `calendarEnd`) **당일까지**인가(민법 §161 반영) */
 export function isOnOrBeforeDeadline(target: Date, calendarEnd: Date): boolean {
   return dayKey(target) <= dayKey(deadlineEnd(calendarEnd).end);
