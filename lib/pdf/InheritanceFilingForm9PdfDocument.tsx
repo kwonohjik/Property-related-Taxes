@@ -15,14 +15,22 @@ import { registerFonts } from "./fonts";
 import { s, C } from "./besshi-pdf-styles";
 import type { FilingFormRow } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FilingForm9Data } from "@/lib/calc/filing-form-9-data";
-import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
 import {
   FF9_FORM_TITLE,
   FF9_FORM_SUBTITLE,
+  FF9_FILING_KINDS,
+  FF9_IDENTITY_LABELS as L,
+  FF9_FOREIGN_HEIR_OPTIONS,
+  FF9_RESIDENCY_OPTIONS,
+  FF9_CAUSE_OPTIONS,
   FF9_SUBMISSION_DOCS,
   FF9_OFFICER_CHECK_DOCS,
+  FF9_CONFIRM_TEXT,
+  FF9_AGENT_CONFIRM_TEXT,
   FF9_CONSENT_TITLE,
   FF9_CONSENT_TEXT,
+  FF9_HANDWRITE_NOTE,
+  ff9CheckLabel as chk,
 } from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
 
 registerFonts();
@@ -58,6 +66,30 @@ function CalcRow({ row }: { row: FilingFormRow }) {
   );
 }
 
+const ff9Block = { fontSize: 8, fontWeight: 700 as const, marginTop: 3, marginBottom: 1 };
+
+/** 식별정보 한 줄 — 칸 둘 (화면 표의 「라벨 | 값 | 라벨 | 값」) */
+function MetaPair({ a, av, b, bv }: { a: string; av: string; b: string; bv: string }) {
+  return (
+    <View style={s.metaRow}>
+      <Text style={s.metaLabel}>{a}</Text>
+      <Text style={s.metaValue}>{av}</Text>
+      <Text style={s.metaLabel}>{b}</Text>
+      <Text style={s.metaValue}>{bv}</Text>
+    </View>
+  );
+}
+
+/** 식별정보 한 줄 — 칸 하나 (④ 주소·⑦ 체크) */
+function MetaFull({ a, av }: { a: string; av: string }) {
+  return (
+    <View style={s.metaRow}>
+      <Text style={s.metaLabel}>{a}</Text>
+      <Text style={s.metaValue}>{av}</Text>
+    </View>
+  );
+}
+
 /**
  * 별지9호 단일 Page — 통합 결과 PDF(ResultPdfDocument)에서 재사용 가능하도록 분리.
  * (Document 중첩 불가 → Page 단위로 추출)
@@ -68,31 +100,36 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
         <Text style={s.subtitle}>{FF9_FORM_SUBTITLE}</Text>
         <Text style={s.title}>{FF9_FORM_TITLE}</Text>
 
-        {/* 식별정보 (도출분) */}
-        <View style={s.metaRow}>
-          <Text style={s.metaLabel}>① 신고인</Text>
-          <Text style={s.metaValue}>{data.declarant?.name ?? ""}</Text>
-          <Text style={s.metaLabel}>② 주민등록번호</Text>
-          <Text style={s.metaValue}>{data.declarant?.residentNumber ?? ""}</Text>
-        </View>
-        <View style={s.metaRow}>
-          <Text style={s.metaLabel}>⑤ 관계</Text>
-          <Text style={s.metaValue}>{data.declarant?.relationLabel ?? ""}</Text>
-          <Text style={s.metaLabel} />
-          <Text style={s.metaValue} />
-        </View>
-        <View style={s.metaRow}>
-          <Text style={s.metaLabel}>⑧ 피상속인</Text>
-          <Text style={s.metaValue}>{data.decedentName}</Text>
-          <Text style={s.metaLabel}>⑨ 주민등록번호</Text>
-          <Text style={s.metaValue}>{data.decedentResidentNumber}</Text>
-        </View>
-        <View style={s.metaRow}>
-          <Text style={s.metaLabel}>⑬ 상속개시일</Text>
-          <Text style={s.metaValue}>{data.deathDate}</Text>
-          <Text style={s.metaLabel}>신고기한</Text>
-          <Text style={s.metaValue}>{data.filingDueDate ? displayDueDate(data.filingDueDate) : ""}</Text>
-        </View>
+        <Text style={{ fontSize: 8, textAlign: "center", marginBottom: 4 }}>
+          {FF9_FILING_KINDS.map((k) => `[ ] ${k}`).join("   ")}
+        </Text>
+
+        {/* 식별정보 3블록 — 화면(FilingForm9CoverSection)과 같은 칸 (RO2612 pdf-besshi-inheritance-10) */}
+        <Text style={ff9Block}>{L.declarantTitle}</Text>
+        <MetaPair a={`① ${L["①"]}`} av={data.declarant?.name ?? ""} b={`② ${L["②"]}`} bv={data.declarant?.residentNumber ?? ""} />
+        <MetaPair a={`③ ${L["③"]}`} av="" b={`⑤ ${L["⑤"]}`} bv={data.declarant?.relationLabel ?? ""} />
+        <MetaFull a={`④ ${L["④"]}`} av="" />
+        <MetaPair a={`⑥ ${L["⑥"]}`} av="" b={L.postManagement} bv="" />
+        <MetaFull a={`⑦ ${L["⑦"]}`} av={FF9_FOREIGN_HEIR_OPTIONS.map((o) => chk(o, false)).join(" ")} />
+
+        <Text style={ff9Block}>{L.decedentTitle}</Text>
+        <MetaPair a={`⑧ ${L["⑧"]}`} av={data.decedentName} b={`⑨ ${L["⑨"]}`} bv={data.decedentResidentNumber} />
+        <MetaPair
+          a={`⑪ ${L["⑪"]}`}
+          av={data.decedentAddressText}
+          b={`⑩ ${L["⑩"]}`}
+          bv={FF9_RESIDENCY_OPTIONS.map((o) => chk(o, false)).join(" ")}
+        />
+        <MetaPair
+          a={`⑫ ${L["⑫"]}`}
+          av={FF9_CAUSE_OPTIONS.map((o) => chk(o, o === "사망" && data.inheritanceCause === "death")).join(" ")}
+          b={`⑬ ${L["⑬"]}`}
+          bv={data.deathDate}
+        />
+
+        <Text style={ff9Block}>{L.agentTitle}</Text>
+        <MetaPair a={`⑭ ${L["⑭"]}`} av="" b={`⑮ ${L["⑮"]}`} bv="" />
+        <MetaPair a={`⑯ ${L["⑯"]}`} av="" b={`⑰ ${L["⑰"]}`} bv="" />
 
         {/* 세액 계산 (좌 ⑱~㉟ → 우 영리법인 면제~㊺) */}
         <Text style={s.sectionTitle}>세액 계산</Text>
@@ -107,6 +144,16 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
         {data.rightRows.map((r, i) => (
           <CalcRow key={`r-${i}`} row={r} />
         ))}
+
+        {/* 확인 문구 + 서명란 (화면과 같은 문구) */}
+        <View style={{ marginTop: 6 }} wrap={false}>
+          <Text style={{ fontSize: 7, lineHeight: 1.4 }}>{FF9_CONFIRM_TEXT}</Text>
+          <Text style={{ fontSize: 7, textAlign: "right", marginTop: 2 }}>
+            {data.filingDueDate ? `${data.filingDueDate}    ` : ""}신고인 (서명 또는 인)
+          </Text>
+          <Text style={{ fontSize: 7, lineHeight: 1.4, marginTop: 4 }}>{FF9_AGENT_CONFIRM_TEXT}</Text>
+          <Text style={{ fontSize: 7, textAlign: "right", marginTop: 2 }}>세무대리인 (서명 또는 인)    ___ 세무서장 귀하</Text>
+        </View>
 
         {/* 하단 제출서류·담당공무원 */}
         <Text style={s.sectionTitle}>신청(신고)인 제출서류</Text>
@@ -138,9 +185,7 @@ export function FilingForm9PdfPage({ data }: { data: FilingForm9Data }) {
           <Text style={{ fontSize: 7, marginTop: 2, lineHeight: 1.4 }}>{FF9_CONSENT_TEXT}</Text>
         </View>
 
-        <Text style={s.footer}>
-          ※ 식별정보(성명·주민등록번호·주소)·납부방법 금액은 자동 산출되지 않습니다 — 인쇄 후 수기 작성.
-        </Text>
+        <Text style={s.footer}>{FF9_HANDWRITE_NOTE}</Text>
       </Page>
   );
 }

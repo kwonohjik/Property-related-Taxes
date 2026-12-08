@@ -61,7 +61,7 @@ export function InstallmentInputSection({
         <div className="space-y-3 pt-1">
           <FieldCard
             label="분납 희망액"
-            hint="§70② 한도(2천만 이하→1천만 초과분 / 2천만 초과→50%) 이내에서 입력하세요. 비워두면 결과 화면에서 최대 분납액으로 안내합니다."
+            hint="§70② 한도(2천만 이하→1천만 초과분 / 2천만 초과→50%) 이내에서 입력하세요. 한도는 결정세액에 따라 정해져, 넘으면 계산할 때 최대 분납액과 함께 알립니다. 비워두면 최대 분납액으로 신청합니다."
           >
             <CurrencyInput
               label="분납 희망액"

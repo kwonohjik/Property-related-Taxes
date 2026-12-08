@@ -36,6 +36,8 @@ import {
   FF9_AGENT_CONFIRM_TEXT,
   FF9_CONSENT_TITLE,
   FF9_CONSENT_TEXT,
+  FF9_HANDWRITE_NOTE,
+  ff9CheckLabel as chk,
 } from "@/components/calc/inheritance/filing-form-9/filing-form-9-constants";
 
 // PDF 버튼은 dynamic(ssr:false) — react-pdf를 클라이언트에서만 로드(테스트/SSR 격리)
@@ -66,10 +68,6 @@ interface Props {
 
 const HEAD = "border border-black p-1.5 bg-gray-100 dark:bg-gray-800 text-caption font-medium align-middle";
 const VAL = "border border-black p-1.5 text-caption font-mono align-middle";
-
-function chk(label: string, checked: boolean): string {
-  return `${checked ? "[V]" : "[ ]"} ${label}`;
-}
 
 export function FilingForm9CoverSection({
   result,
@@ -104,6 +102,7 @@ export function FilingForm9CoverSection({
             deathDate={deathDate}
             decedentName={decedentName}
             decedentResidentNumber={decedentResidentNumber}
+            decedentAddress={decedentAddress}
             splitPaymentAmount={splitPaymentAmount}
             paymentInKindAmount={paymentInKindAmount}
           />
@@ -251,7 +250,7 @@ export function FilingForm9CoverSection({
           </div>
 
           <p className="mt-2 text-micro text-slate-600 dark:text-slate-400">
-            ※ 식별정보(성명·주민등록번호·주소 등)·납부방법 금액은 자동 산출되지 않습니다 — 인쇄 후 수기 작성.
+            {FF9_HANDWRITE_NOTE}
           </p>
         </div>
       </div>

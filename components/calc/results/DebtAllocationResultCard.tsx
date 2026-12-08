@@ -33,6 +33,8 @@ interface Props {
   heirs: Heir[];
   /** §14 자동공제 담보채무 상세 (결과 echo — 설계 §3-3 B7) */
   collateralDebtDetail?: DerivedCollateralDebt[];
+  /** 피상속인 거주 구분 — 비거주자는 §14②로 장례비·무담보 채무(금융·사적)가 공제되지 않는다 */
+  decedentType?: "resident" | "non_resident";
 }
 
 
@@ -40,6 +42,7 @@ export function DebtAllocationResultCard({
   debtItems,
   heirs,
   collateralDebtDetail,
+  decedentType,
 }: Props) {
   // 기본 접힘 — 인쇄 시 CSS로 자동 펼침 (print-only-css-toggle)
   const [open, setOpen] = useState(false);
@@ -63,9 +66,11 @@ export function DebtAllocationResultCard({
   // 엔진 단일 진실 — 상증령 §9②1호는 식대를 clamp[500만, 1천만]으로 «하한까지» 둔다.
   // 종전 로컬 재구현은 상한만 적용해 지출이 500만 미만이면 카드 합계가 엔진 공제액보다 작았다.
   const funeralCalc = calcFuneralExpenseDeduction(funeralMeal, funeralBongan);
+  // §14② 비거주자: 장례비(§14①2호)·무담보 일반채무(금융·사적)는 빼지 않는다 — 공과금만 공제(엔진 estate-steps STEP 3과 같다).
+  const isNonResident = decedentType === "non_resident";
   const funeralMealApplied = funeralCalc.mealApplied;
   const funeralBonganApplied = funeralCalc.bonganApplied;
-  const funeralApplied = funeralCalc.deduction;
+  const funeralApplied = isNonResident ? 0 : funeralCalc.deduction;
   // 하한이 걸리면 인정액 > 지출액이라 초과분은 음수가 된다 — 0으로 바닥을 깐다.
   const funeralExcess = Math.max(
     0,
@@ -73,8 +78,10 @@ export function DebtAllocationResultCard({
   );
 
   const totalInput = totals.financial + totals.tax + totals.personal + totals.funeral;
-  const totalAfterLimit =
-    totals.financial + totals.tax + totals.personal + funeralApplied;
+  const nonResidentExcluded = isNonResident ? totals.financial + totals.personal + totals.funeral : 0;
+  const totalAfterLimit = isNonResident
+    ? totals.tax
+    : totals.financial + totals.tax + totals.personal + funeralApplied;
 
   // ── 상속인별 채무 분담 (UI display — 카테고리별 sum) ──
   // 엔진 진실: 상속인별 산출세액은 HeirAllocationSummaryTable (heirAllocationResult)에 노출.
@@ -139,9 +146,15 @@ export function DebtAllocationResultCard({
             <dt>입력 합계 (한도 적용 전)</dt>
             <dd className="font-mono tabular-nums">{formatKRW(totalInput)}</dd>
           </div>
+          {isNonResident && (
+            <div className="flex justify-between text-amber-700 dark:text-amber-400">
+              <dt>비거주자 §14② 공제 제외 (장례비·금융채무·사적채무)</dt>
+              <dd className="font-mono tabular-nums" data-testid="debt-card-nonresident-excluded">{formatKRW(nonResidentExcluded)}</dd>
+            </div>
+          )}
           <div className="flex justify-between font-semibold text-rose-700 dark:text-rose-300">
-            <dt>한도 적용 후 합계</dt>
-            <dd className="font-mono tabular-nums">{formatKRW(totalAfterLimit)}</dd>
+            <dt>{isNonResident ? "공제 합계 (공과금만 — §14②1호)" : "한도 적용 후 합계"}</dt>
+            <dd className="font-mono tabular-nums" data-testid="debt-card-total-after-limit">{formatKRW(totalAfterLimit)}</dd>
           </div>
         </dl>
       </div>
@@ -158,23 +171,27 @@ export function DebtAllocationResultCard({
               <dt>식대 입력</dt>
               <dd className="font-mono tabular-nums">{formatKRW(funeralMeal)}</dd>
             </div>
-            <div className="flex justify-between text-emerald-700 dark:text-emerald-300">
-              <dt className="pl-3">→ 한도 적용 (최대 10,000,000)</dt>
-              <dd className="font-mono tabular-nums">{formatKRW(funeralMealApplied)}</dd>
-            </div>
+            {!isNonResident && (
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-300">
+                <dt className="pl-3">→ 한도 적용 (최대 10,000,000)</dt>
+                <dd className="font-mono tabular-nums">{formatKRW(funeralMealApplied)}</dd>
+              </div>
+            )}
             <div className="flex justify-between">
               <dt>봉안 입력</dt>
               <dd className="font-mono tabular-nums">{formatKRW(funeralBongan)}</dd>
             </div>
-            <div className="flex justify-between text-emerald-700 dark:text-emerald-300">
-              <dt className="pl-3">→ 한도 적용 (최대 5,000,000)</dt>
-              <dd className="font-mono tabular-nums">{formatKRW(funeralBonganApplied)}</dd>
-            </div>
+            {!isNonResident && (
+              <div className="flex justify-between text-emerald-700 dark:text-emerald-300">
+                <dt className="pl-3">→ 한도 적용 (최대 5,000,000)</dt>
+                <dd className="font-mono tabular-nums">{formatKRW(funeralBonganApplied)}</dd>
+              </div>
+            )}
             <div className="flex justify-between border-t border-emerald-200 dark:border-emerald-900 pt-1.5 font-semibold">
-              <dt>장례비 한도 적용 합계</dt>
+              <dt>{isNonResident ? "장례비 공제 (비거주자 §14② — 장례비 호 없음)" : "장례비 한도 적용 합계"}</dt>
               <dd className="font-mono tabular-nums">{formatKRW(funeralApplied)}</dd>
             </div>
-            {funeralExcess > 0 && (
+            {!isNonResident && funeralExcess > 0 && (
               <div className="flex justify-between text-amber-700 dark:text-amber-400">
                 <dt>미적용분 (한도 초과)</dt>
                 <dd className="font-mono tabular-nums">{formatKRW(funeralExcess)}</dd>

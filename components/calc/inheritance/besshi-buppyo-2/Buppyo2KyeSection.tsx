@@ -7,7 +7,8 @@
  */
 
 import type { Buppyo2SectionTotal } from "@/lib/calc/besshi-buppyo-2-data";
-import { BP2_KYE_ROWS, type Buppyo2KyeKey } from "./besshi-buppyo-2-constants";
+import { BP2_KYE_ROWS } from "./besshi-buppyo-2-constants";
+import { buppyo2KyeValue } from "./besshi-buppyo-2-constants";
 
 const NBSP = " ";
 const fmt = (n: number) => n.toLocaleString("ko-KR");
@@ -20,38 +21,6 @@ const LBL = "border border-black p-1 text-caption text-left align-middle";
 const AMT =
   "border border-black p-1 text-caption text-right font-mono tabular-nums whitespace-nowrap align-middle";
 
-/** 계 행 key → 금액. 공란(비과세·과세불산입 세부)은 null. UI 무산술. */
-function valueFor(key: Buppyo2KyeKey, t: Buppyo2SectionTotal): number | null {
-  switch (key) {
-    case "estate_total":
-      return t.grossEstateValue;
-    case "presumed":
-      return t.presumedAmount;
-    case "prior_gift_13":
-      return t.priorGift13;
-    case "prior_gift_30_5":
-      return t.priorGift30_5;
-    case "prior_gift_30_6":
-      return t.priorGift30_6;
-    case "total":
-      return t.total;
-    // 비과세 ⑲⑳㉑ · 과세가액불산입 ㉒㉓㉔ — per-heir 인정액
-    case "nontax_farmland":
-      return t.nonTaxableFarmland;
-    case "nontax_public":
-      return t.nonTaxablePublic;
-    case "nontax_other":
-      return t.nonTaxableOther;
-    case "excl_public_corp":
-      return t.exclusionPublicCorp;
-    case "excl_public_trust":
-      return t.exclusionPublicTrust;
-    case "excl_other":
-      return t.exclusionOther;
-    default:
-      return null;
-  }
-}
 
 // 그룹 레이아웃 사전 계산: 그룹 시작 idx → {라벨·rowSpan}, 그룹 멤버 idx Set
 const GROUP_START = new Map<number, { label: string; size: number }>();
@@ -77,7 +46,7 @@ export function Buppyo2KyeSection({
       <table className="w-full border-collapse">
         <tbody>
           {BP2_KYE_ROWS.map((row, i) => {
-            const v = valueFor(row.key, total);
+            const v = buppyo2KyeValue(row.key, total);
             const isTotal = row.key === "total";
             const groupStart = GROUP_START.get(i);
             const isUngrouped = !GROUP_MEMBER.has(i); // ⑰⑱㉘ — 그룹 셀 없음

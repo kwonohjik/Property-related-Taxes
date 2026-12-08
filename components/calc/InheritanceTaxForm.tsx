@@ -48,6 +48,8 @@ import {
   validateInheritanceTaxInput,
   warnCohabitHouseRightType,
 } from "@/lib/calc/inheritance-validate";
+import { validateInheritanceSplitPaymentLimit } from "@/lib/calc/inheritance-validate";
+import { buildLegacyFuneralDebtInput } from "@/lib/calc/inheritance-legacy-funeral-debt";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
 import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { injectSuperficiesRemainingYears, injectIntangibleRemainingYears, injectSavingsAccrualIfAuto, injectReceivableValuationDate, injectCbValuationDate, injectTrustBenefitRemainingYears, injectPeriodicRemainingYears, injectCryptoUnitPriceIfTimeseries } from "@/lib/calc/estate-item-valuation";
@@ -399,18 +401,16 @@ export function InheritanceTaxForm() {
     // 종합사례 PDF — debtItems 입력 시 legacy debts·funeralExpense는 0으로 (엔진 분기 통일)
     // 방안 C 3-state: undefined / [] / [...]. ON 모드 == debtItems !== undefined
     const usesDebtItems = form.debtItems !== undefined && form.debtItems.length > 0;
+    // 기본 모드 장례비·「공과금+채무」 — 부표3(화면·PDF)과 같은 단일 소스. §9②2호 봉안 빈칸이면 undefined(legacy boolean 경로 유지)
+    const legacyFuneralDebt = buildLegacyFuneralDebtInput(form);
     return {
       decedentType: form.decedentType,
       deathDate: form.deathDate,
       estateItems: allItems,
-      funeralExpense: usesDebtItems ? 0 : parseAmount(form.funeralExpense),
-      // §9②2호: 봉안시설·자연장지 별도 금액. 빈 문자열이면 undefined(legacy boolean 경로 유지)
-      funeralBonganExpense:
-        usesDebtItems || form.funeralBonganExpense === ""
-          ? undefined
-          : parseAmount(form.funeralBonganExpense) || undefined,
-      funeralIncludesBongan: usesDebtItems ? false : form.funeralIncludesBongan,
-      debts: usesDebtItems ? 0 : parseAmount(form.debts),
+      funeralExpense: legacyFuneralDebt?.funeralExpense ?? 0,
+      funeralBonganExpense: legacyFuneralDebt?.funeralBonganExpense,
+      funeralIncludesBongan: legacyFuneralDebt?.funeralIncludesBongan ?? false,
+      debts: legacyFuneralDebt?.debts ?? 0,
       debtItems: usesDebtItems ? form.debtItems : undefined,
       presumedItems: form.presumedItems.length > 0 ? form.presumedItems : undefined,
       exemptions: form.exemptionItems.length > 0 ? form.exemptionItems : undefined,
@@ -477,6 +477,13 @@ export function InheritanceTaxForm() {
         );
         return;
       }
+      // ⑧ 분납 희망액 한도(§70②·상증령 §66②) — 한도가 결정세액에 달려 있어 엔진 결과를 받은 뒤 막는다.
+      //    분납 카드·별지9호 ㊹와 같은 calcInstallmentSplit(inheritance-split-payment.ts).
+      const splitErr = validateInheritanceSplitPaymentLimit(res.data.result.finalTax, form);
+      if (splitErr) {
+        setError(splitErr);
+        return;
+      }
       setResult(res.data.result);
       setStep(STEPS.length);
     } catch {
@@ -541,6 +548,7 @@ export function InheritanceTaxForm() {
             otherEstateValue: form.paymentInKindSecOtherEstateValue,
           }}
           decedentType={form.decedentType}
+          legacyFuneralDebt={buildLegacyFuneralDebtInput(form)}
         />
         <div className="flex justify-end">
           <SaveButton variant="primary" onSave={handleManualSaveForForm} />

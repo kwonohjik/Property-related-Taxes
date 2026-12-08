@@ -53,6 +53,12 @@ export function Besshi1FormTable({ data }: { data: Besshi1Data }) {
             <th className={HEAD}>개업연월일</th><td className={VAL} data-testid="b1-가-개업일">{data.openDate ?? " "}</td>
             <th className={HEAD}>업종</th><td className={VAL} data-testid="b1-가-업종">{data.industry ?? " "}</td>
           </tr>
+          <tr>
+            <th className={HEAD}>기준총급여액</th>
+            <td className={AMT} data-testid="b1-가-기준총급여액">{data.baseSalary != null ? formatKRW(data.baseSalary) : " "}</td>
+            <th className={HEAD}>기준고용인원</th>
+            <td className={VAL} data-testid="b1-가-기준고용인원">{data.baseHeadcount != null ? `${data.baseHeadcount}명` : " "}</td>
+          </tr>
         </tbody>
       </table>
 
@@ -110,6 +116,10 @@ export function Besshi1FormTable({ data }: { data: Besshi1Data }) {
           <tr>
             <th className={HEAD}>가업종사기간</th><td className={VAL} data-testid="b1-라-종사기간">{data.heirEngagement ?? " "}</td>
             <th className={HEAD}>임원/대표이사 취임일</th><td className={VAL} data-testid="b1-라-취임일">{data.officerAppointDate ?? " "}</td>
+          </tr>
+          <tr>
+            <th className={HEAD}>주소</th>
+            <td className={VAL} colSpan={3} data-testid="b1-라-주소">{data.heirAddress ?? " "}</td>
           </tr>
         </tbody>
       </table>

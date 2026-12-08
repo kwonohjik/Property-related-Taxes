@@ -34,6 +34,7 @@ import {
 } from "@/lib/tax-engine/inheritance-gift-common";
 import { toCollateralDebtItems } from "@/lib/tax-engine/inheritance-collateral-debt";
 import { COLLATERAL_FINANCIAL_DEBT_ROW_LABEL } from "@/lib/tax-engine/inheritance-tax-financial-rows";
+import type { LegacyFuneralDebtInput } from "./inheritance-legacy-funeral-debt";
 
 // ── 코드 매핑 (Record<EnumType,…> — enum 추가 시 컴파일러 누락 catch) ──
 export const DEBT_CATEGORY_LABEL: Record<DebtCategory, string> = {
@@ -122,18 +123,27 @@ export interface Buppyo3Data {
   funeralTotal: number; // ⑰
   deduction: Buppyo3DeductionValues;
   selectedMethod: "lump_sum" | "itemized";
+  /** 기본 입력 모드 「공과금+채무」를 가.채무에 「채무·공과금」 한 행으로 실었다 — 공과금 구분 수기 작성 안내 게이트 */
+  combinedDebtUtilityRow: boolean;
 }
 
 export function buildBuppyo3Data(
   result: InheritanceTaxResult,
   debtItems: DebtItem[] | undefined,
-  legacy?: { funeralExpense: number; funeralIncludesBongan: boolean; debts: number },
+  /** 기본 입력 모드(협의분할 OFF) 엔진 입력값 — 폼 ④와 같은 `buildLegacyFuneralDebtInput` 결과 */
+  legacy?: LegacyFuneralDebtInput,
 ): Buppyo3Data {
   // §14 담보채무 자동도출분(result.collateralDebtDetail)을 「가. 채무」에 합산.
   // 엔진이 협의분할 합산(inheritance-tax.ts:725)에 쓰는 동일 헬퍼 재사용(category="personal" → 가.채무 필터 통과).
+  // 엔진은 담보채무를 debtItems/legacy 경로와 무관하게 더한다(estate-steps STEP 3) — legacy 판정은 수동 입력만 본다.
   const collateralItems = toCollateralDebtItems(result.collateralDebtDetail ?? []);
-  const items = [...(debtItems ?? []), ...collateralItems];
-  const useLegacy = items.length === 0 && legacy != null;
+  const userItems = debtItems ?? [];
+  const useLegacy = userItems.length === 0 && legacy != null;
+  // §14② 비거주자: 장례비·무담보 일반채무(financial·personal)는 엔진이 빼지 않는다 — 공과금(tax)·담보채무만 싣는다.
+  //   부표3 금액은 공제액이므로 공제되지 않은 행은 적지 않는다(엔진 estate-steps STEP 3 isNonResident 분기와 같다).
+  const isNonResident = result.decedentType === "non_resident";
+  const deductibleUserItems = isNonResident ? userItems.filter((d) => d.category === "tax") : userItems;
+  const items = [...deductibleUserItems, ...collateralItems];
 
   let debtRows: Buppyo3DebtRow[] = items
     .filter((d) => d.category === "financial" || d.category === "personal")
@@ -143,7 +153,7 @@ export function buildBuppyo3Data(
       creditorAddress: d.creditorAddress,
       amount: d.amount,
     }));
-  let utilityRows: Buppyo3UtilityRow[] = items
+  const utilityRows: Buppyo3UtilityRow[] = items
     .filter((d) => d.category === "tax")
     .map((d) => ({ detailName: d.name.trim() || undefined, amount: d.amount }));
   // 장례비 §14③: 식대 1,000만 + 봉안 500만 한도 내 공제 인정액만 표시 (행별 한도 적용, 합계 = funeralDeduction)
@@ -156,23 +166,37 @@ export function buildBuppyo3Data(
     amount: cappedFuneralAmounts[i],
   }));
   // §9②1호 식대 최소 500만: 식대 행이 하나도 없으면(봉안만/채무만) capFuneralRowAmounts가
-  // 보정할 행이 없으므로 합성 행 추가 → 별지서식 합계 = 엔진 funeralDeduction 정합.
-  if (!useLegacy && !funeralItems.some((d) => !d.isBongan)) {
+  // 보정할 행이 없으므로 합성 행 추가 → 별지서식 합계 = 엔진 funeralDeduction 정합. 비거주자는 장례비 공제 0.
+  if (!useLegacy && !isNonResident && !funeralItems.some((d) => !d.isBongan)) {
     funeralRows = [{ detail: "장례비", amount: FUNERAL_MIN }, ...funeralRows];
   }
 
-  // legacy fallback (debtItems 미입력 — funeralExpense/debts 단일 행)
+  // legacy (기본 입력 모드 — 장례비·「공과금+채무」 단일 금액). 엔진 STEP 3 else 분기와 같은 헬퍼·분기.
+  let combinedDebtUtilityRow = false;
   if (useLegacy) {
-    const legacyFuneralDeduction = calcFuneralExpenseDeduction(
-      legacy!.funeralExpense,
-      legacy!.funeralIncludesBongan,
-    ).deduction;
-    // 식대 최소 500만은 funeralExpense=0이어도 항상 적용 → 행 표시 (엔진 정합).
-    funeralRows = [
-      { detail: "장례비" + (legacy!.funeralIncludesBongan ? " (봉안시설)" : ""), amount: legacyFuneralDeduction },
-    ];
-    debtRows = legacy!.debts > 0 ? [{ kindLabel: "채무·공과금", amount: legacy!.debts }] : [];
-    utilityRows = [];
+    const lg = legacy!;
+    if (isNonResident) {
+      // 비거주자 — 장례비·미분류 legacy 채무 모두 §14② 배제(엔진 0)
+      funeralRows = [];
+    } else if (lg.funeralBonganExpense !== undefined) {
+      const fd = calcFuneralExpenseDeduction(lg.funeralExpense, lg.funeralBonganExpense);
+      funeralRows = [
+        { detail: "장례비", amount: fd.mealApplied },
+        ...(fd.bonganApplied > 0 ? [{ detail: "봉안시설·자연장지", amount: fd.bonganApplied }] : []),
+      ];
+    } else {
+      // 식대 최소 500만은 funeralExpense=0이어도 항상 적용 → 행 표시 (엔진 정합).
+      const fd = calcFuneralExpenseDeduction(lg.funeralExpense, lg.funeralIncludesBongan);
+      funeralRows = [
+        { detail: "장례비" + (lg.funeralIncludesBongan ? " (봉안시설)" : ""), amount: fd.deduction },
+      ];
+    }
+    // 「공과금+채무」는 한 금액이라 가.채무(⑦)·나.공과금(⑫)으로 나눌 수 없다 — 「채무·공과금」 한 행으로 ⑦에 싣고
+    // 구분은 인쇄 후 수기 작성(화면·PDF 안내). 담보채무 자동도출 행은 그 뒤에 둔다.
+    const legacyDebtRows: Buppyo3DebtRow[] =
+      !isNonResident && lg.debts > 0 ? [{ kindLabel: "채무·공과금", amount: lg.debts }] : [];
+    combinedDebtUtilityRow = legacyDebtRows.length > 0;
+    debtRows = [...legacyDebtRows, ...debtRows];
   }
 
   const d = result.deductionDetail;
@@ -209,6 +233,7 @@ export function buildBuppyo3Data(
     funeralTotal: sumAmount(funeralRows),
     deduction,
     selectedMethod: method,
+    combinedDebtUtilityRow,
   };
 }
 

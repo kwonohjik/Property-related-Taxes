@@ -24,6 +24,7 @@ import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { Buppyo2HeirSheet } from "./Buppyo2HeirSheet";
 import { BP2_FORM_SUBTITLE } from "./besshi-buppyo-2-constants";
+import { BP2_HANDWRITE_NOTE } from "./besshi-buppyo-2-constants";
 
 const Buppyo2PdfDownloadButton = dynamic(
   () =>
@@ -62,6 +63,7 @@ export function BesshiBuppyo2Section({
     estateItems ?? [],
     priorGifts ?? [],
     exemptions ?? [],
+    deathDate,
   );
 
   // 상속인이 0명(전원 수유자·영리법인)이면 부표2 미표시
@@ -99,8 +101,7 @@ export function BesshiBuppyo2Section({
           ))}
 
           <p className="mt-2 text-micro text-slate-600 dark:text-slate-400">
-            ※ 주민등록번호·주소·단가 등 미수집 칸과 비과세·과세가액불산입 세부 항목은
-            자동 산출되지 않습니다 — 인쇄 후 수기 작성.
+            {BP2_HANDWRITE_NOTE}
           </p>
         </div>
       </div>

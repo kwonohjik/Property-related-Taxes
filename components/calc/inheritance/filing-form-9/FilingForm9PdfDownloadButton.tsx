@@ -16,6 +16,7 @@ import type {
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import type { AddressValue } from "@/components/ui/address-search";
 import {
   InheritanceFilingForm9PdfDocument,
   generateFilingForm9PdfFilename,
@@ -51,13 +52,11 @@ interface Props {
    * 같은 어댑터를 5인자로만 불러 화면 별지9호에는 금액이 찍히는데 PDF에는 대시로 비어 나갔다.
    * 제출용 서식 두 벌이 서로 다른 납부방법을 말하게 된다 — 「단일 어댑터로 dual-truth를
    * 막는다」는 이 모듈의 전제가 깨진 지점이다.
-   *
-   * ⚠️ 8번째 인자 `decedentAddress`는 넘겨도 PDF가 달라지지 않는다 —
-   * `InheritanceFilingForm9PdfDocument`의 metaRow가 ⑪을 렌더하지 않기 때문이다.
-   * 그래서 Props에 추가하지 않는다(안 쓰는 prop을 만들지 않는다).
    */
   splitPaymentAmount?: number;
   paymentInKindAmount?: number;
+  /** ⑪ 피상속인 주소 — PDF도 화면과 같은 식별정보 전체를 싣는다(RO2612 pdf-besshi-inheritance-10) */
+  decedentAddress?: AddressValue;
 }
 
 export function FilingForm9PdfDownloadButton({
@@ -68,6 +67,7 @@ export function FilingForm9PdfDownloadButton({
   decedentResidentNumber,
   splitPaymentAmount,
   paymentInKindAmount,
+  decedentAddress,
 }: Props) {
   const data = useMemo(
     () =>
@@ -79,6 +79,7 @@ export function FilingForm9PdfDownloadButton({
         decedentResidentNumber,
         splitPaymentAmount,
         paymentInKindAmount,
+        decedentAddress,
       ),
     [
       result,
@@ -88,6 +89,7 @@ export function FilingForm9PdfDownloadButton({
       decedentResidentNumber,
       splitPaymentAmount,
       paymentInKindAmount,
+      decedentAddress,
     ],
   );
   const document = useMemo(
