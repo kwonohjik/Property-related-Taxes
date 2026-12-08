@@ -143,7 +143,9 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
   },
   {
     // 2주택 §167의10①10호(엔진 `TWO_HOUSE_ONLY_GENERAL` — 다른 주택이 1~7호라 1주택만 소유하는 경우의 배제 문구·`only_general_two_house`). 원문 MST 292131(시행 2026.12.3.) 실독 2026-12-08.
-    //   P-06-V3의 주택·권리 각 1개 세대 유추 분기는 #4122 뒤 도달 불가라 삭제했다(`HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS` 상수도 함께) — 이 규칙은 2주택 본래 문구가 계속 기댄다.
+    //   P-06-V3의 주택·권리 각 1개 세대 유추 중 배제 경로 분기는 #4122 뒤 도달 불가라 삭제했다. 오케스트레이터의 부득이 기준시가 미입력 경고
+    //   (`otherAnalogy`)는 엔진 직접 호출에서 닿아 남겼고 이 호를 유추 근거로 인용한다 — §167의11①(`HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS`)에는
+    //   대응 호가 없다(2·3·4·5·8·9·10·11·12·13호 · 1·6·7호 삭제). 「없음」은 키워드로 잡히지 않으므로 §167의11 개정 시 대응 호 신설 여부를 따로 본다.
     id: "TRANSFER_DECREE.TWO_HOUSE_ONLY_GENERAL_10HO",
     citation: "소득세법 시행령 §167의10",
     keywords: ["1세대가 제1호부터 제7호까지의 규정에 해당하는 주택을 제외하고 1개의 주택만을 소유하고 있는 경우 그 해당 주택"],

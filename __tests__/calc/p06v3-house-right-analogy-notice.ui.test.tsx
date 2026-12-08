@@ -1,7 +1,7 @@
 /**
  * anchor(route → 화면) — MHS2612-P06-V3 → MHS2612-COINH: 주택·권리 각 1개 세대에서 양도 주택이 공동상속 소수지분이면
  * 다른 주택이 소송·부득이·10호여도 새 사유 하나로 끝나고, 2주택 조문 유추 표기·확인 필요 문구(P-06-V3 (가))는 어디에도 나오지 않는다
- * (그 유추 분기는 #4122 뒤 도달 불가라 삭제 — 계획서 coinh-minority-selling.plan.md §16). 판정 메뉴 화면과 계산기 결과 카드 양쪽을 본다.
+ * (배제 경로의 유추 분기는 #4122 뒤 도달 불가라 삭제 — 계획서 coinh-minority-selling.plan.md §16. 부득이 미입력 경고 유추는 route로 닿지 않는 엔진 직접 호출 전용으로 남음 — §16.5). 판정 메뉴 화면과 계산기 결과 카드 양쪽을 본다.
  *
  * 시료: 강남 양도 주택(공동상속주택 소수지분 — 주택 수 불산입) + 서초 주택(소송 진행 중) + 분양권 1개 → 주택 1 + 권리 1.
  * MHS2612-COINH — 화면 폼이 양도 주택 칸(`sellingHouseExclusion.isCoInherited` + 3지선다)으로 공동상속 사실을 싣는다. 종전에는 폼에 그 칸이 없어
@@ -111,7 +111,7 @@ describe("P-06-V3 판정 메뉴 — route 응답이 결과 화면 「확인 필�
     const h = d.headline!.result;
     expect(h.excludedHouses.map((e) => e.houseId)).toEqual(["selling"]);
     expect(h.surchargeType).toBe("none");
-    // MHS2612-COINH — 양도 주택 자체가 공동상속 소수지분이면 새 사유 하나로 끝난다(2주택 조문 유추 분기는 삭제했다 — 계획서 §16)
+    // MHS2612-COINH — 양도 주택 자체가 공동상속 소수지분이면 새 사유 하나로 끝난다(배제 경로의 2주택 조문 유추 분기는 삭제했다 — 계획서 §16)
     expect(h.exclusionReasons.map((r) => r.type)).toEqual(["co_inherited_minor_share_house"]);
     expect(h.exclusionReasons[0].detail).not.toContain("유추");
     expect(h.warnings.some((w: string) => w.includes("유추"))).toBe(false);

@@ -593,7 +593,7 @@ export function determineSurchargeExclusion(
     // MHS2612-MS-41 — 양도 주택 자신이 해당하면 세대 구성(`hh`)으로 조문을 고른다. 다른 주택이 해당하는 경로의 근거는 §167의10①10호인데
     //   §167의11에는 10호에 대응하는 호가 없다. 주택·권리 각 1개 세대에서 다른 주택이 이 경로로 닿으려면 양도 주택이 주택 수에서 빠져야 하는데,
     //   그 사유는 모두 앞 단계가 먼저 끝낸다(소수지분 Step 4.6 · 1호 Step 4.5 · 12호 가·나·다·라목은 위 자기 배제) —
-    //   그래서 여기 다른 주택 경로는 권리 0인 2주택에서만 닿는다(MHS2612-COINH 뒤. 과거 P-06-V3 유추 분기는 삭제했다).
+    //   그래서 여기 다른 주택 경로는 권리 0인 2주택에서만 닿는다(MHS2612-COINH 뒤. 과거 P-06-V3의 이 경로 유추 분기는 삭제했다 — 오케스트레이터 부득이 미입력 경고 유추는 별도로 남음).
     const basisFor = (h: HouseInfo, kind: "unavoidable" | "litigation", legacyClause: string) =>
       h === sellingHouse ? twoRegimeBasis(kind, hh) : `${legacyClause}·${MULTI_HOUSE.TWO_HOUSE_ONLY_GENERAL}`;
     const labelFor = (h: HouseInfo) => (h === sellingHouse ? twoRegimeLabel(hh) : "2주택 중과배제");

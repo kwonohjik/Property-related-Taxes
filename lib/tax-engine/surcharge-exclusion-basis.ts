@@ -101,6 +101,25 @@ export function twoRegimeLabel(hh: SurchargeHousehold): string {
   return hh.countedRightCount > 0 ? "주택과 조합원입주권·분양권 각 1개 세대 중과배제" : "2주택 중과배제";
 }
 
+// MHS2612-P06-V3 — 주택·권리 각 1개 세대에서 **다른 주택**이 2주택 3호(부득이) 판정 불가 경고에 닿는 경로.
+//   §167의11①에는 §167의10①10호(「제1호부터 제7호까지의 규정에 해당하는 주택을 제외하고 1개의 주택만」)에 대응하는 호가 없다.
+//   사용자 결정 2026-12-08 (다)→(가): 근거를 2주택 조문 유추로 밝히고 확인 필요(`HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE`)를 싣는다.
+//   MHS2612-COINH 뒤 배제 경로(`determineSurchargeExclusion`)의 유추 분기는 도달 불가라 삭제했고, 오케스트레이터의 부득이 기준시가
+//   미입력 경고(`otherAnalogy`)만 남았다 — sellingHouseId가 houses에 없는 엔진 직접 호출에서 닿는다(계획서 coinh-minority-selling.plan.md §16).
+//   조사 기록: docs/00-pm/multi-house-surcharge-menu-review-fixes/notes/p06-v3-ruling-search.md
+
+/** 다른 주택 경로의 근거 — `twoHouseClause`는 다른 주택이 해당하는 2주택 호(3호). */
+export function houseRightOtherHouseAnalogyBasis(twoHouseClause: string): string {
+  return `${twoHouseClause}·${MULTI_HOUSE.TWO_HOUSE_ONLY_GENERAL} 유추 — ${MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS}에 대응 호 없음`;
+}
+
+/** 다른 주택 경로가 닿으면 결과 `warnings`에 싣는 확인 필요 — 판정 메뉴 「확인 필요」(narrative checks)와 계산기 중과 카드 경고가 함께 그린다. */
+export const HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE =
+  "주택과 조합원입주권·분양권을 각각 1개씩 보유한 세대에서 다른 주택이 소송·부득이한 사유·장기임대주택 등에 해당하는지에 따라 중과 배제 여부를 판정합니다. " +
+  `이 세대의 중과 배제 조문(${MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS})에는 그 주택을 제외하고 1개의 주택만 소유하는 경우의 호가 없어 ` +
+  `2주택 세대의 조문(${MULTI_HOUSE.TWO_HOUSE_ONLY_GENERAL})을 유추 적용했습니다. ` +
+  "국세청·기획재정부 해석례와 조세심판원 결정례를 찾아보았으나(2026.12.8. 검색) 이 세대 구성을 직접 다룬 사례는 확인하지 못했습니다 — 확인 필요.";
+
 /** STEP 0.45 배제 단계 라벨 — 결과 카드가 이 단계의 근거(`legalBasis`)를 읽는 키(US-85). */
 export const SURCHARGE_EXCLUSION_STEP_LABEL = "감면주택 다주택 중과 배제";
 

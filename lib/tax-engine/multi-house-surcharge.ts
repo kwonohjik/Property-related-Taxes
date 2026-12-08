@@ -38,6 +38,8 @@ import { isCrisisAcqExempt } from "./legal-codes";
 import { surchargeTransitionClause } from "./legal-codes";
 import { lowPriceSelfBasis } from "./surcharge-exclusion-basis";
 import { twoRegimeBasis } from "./surcharge-exclusion-basis";
+import { houseRightOtherHouseAnalogyBasis } from "./surcharge-exclusion-basis";
+import { HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE } from "./surcharge-exclusion-basis";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { REVERSE_DOUBLE_MERGE_NOTICE } from "./one-house/merge-deeming";
 import { INHERITED_SPECIAL_OVERLAP_NOTICE } from "./one-house/overlap-notice";
@@ -558,15 +560,26 @@ function computeMultiHouseSurcharge(
   if (!isExcluded && effectiveHouseCount === 2) {
     const undecidable = input.houses.filter(isUnavoidableReasonUndecidable);
     if (undecidable.length > 0) {
-      // MHS2612-MS-41 — 양도 주택이 판정 불가일 때만 세대 구성으로 호를 고른다. 다른 주택이면 배제 경로(`basisFor`)와 같은 규칙이다 —
-      //   2주택(권리 0)의 §167의10①3호. 주택·권리 각 1개 세대의 다른 주택 경로는 양도 주택이 주택 수에서 빠져야 닿는데
-      //   그 사유는 모두 앞 단계가 먼저 끝낸다(MHS2612-COINH 뒤 유추 분기 삭제 — 계획서 coinh-minority-selling.plan.md §16).
+      // MHS2612-MS-41 — 양도 주택이 판정 불가일 때만 세대 구성으로 호를 고른다. 다른 주택이면 2주택(권리 0)은 §167의10①3호,
+      //   주택·권리 각 1개 세대는 2주택 조문 유추(P-06-V3 · 사용자 결정 2026-12-08 (가)) + 확인 필요.
+      //   유추는 주택 수에 든 다른 주택이 판정 불가일 때만이다 — 주택 수에서 빠진 행은 보지 않는다.
       const sellingUndecidable = undecidable.some((h) => h.id === input.sellingHouseId);
-      const unavoidableBasis = twoRegimeBasis("unavoidable", { countedRightCount: sellingUndecidable ? countedRightCount : 0, effectiveHouseCount });
+      const excludedIds = new Set(excludedHouses.map((e) => e.houseId));
+      // ⚠️ MHS2612-COINH — `otherAnalogy` 참 갈래는 양도 주택이 houses에 **있으면** 닿지 않는다(유효 2 · 권리 1이면 양도 주택이 주택 수에서
+      //   빠져야 하는데, 그 사유 4종 중 소수지분은 Step 4.6, 1호는 Step 4.5, 12호 가·나·다·라는 자체 배제가 먼저 반환한다).
+      //   이 블록은 sellingHouse를 요구하지 않아 sellingHouseId가 houses에 없는 엔진 직접 호출에서는 닿는다 — 그래서 삭제하지 않았다
+      //   (계획서 coinh-minority-selling.plan.md §16 · anchor ms41 [V3g]). route로는 닿지 않는다(독해): 부득이 행의 취득 당시 기준시가 미입력을
+      //   Zod ⑫ `refineHouseExclusionInputs`(lib/api/transfer-tax-schema-required-refines.ts:93-97)가 400으로 막는다.
+      const otherAnalogy =
+        !sellingUndecidable && countedRightCount > 0 && undecidable.some((h) => !excludedIds.has(h.id));
+      const unavoidableBasis = otherAnalogy
+        ? houseRightOtherHouseAnalogyBasis(twoRegimeBasis("unavoidable", { countedRightCount: 0, effectiveHouseCount }))
+        : twoRegimeBasis("unavoidable", { countedRightCount: sellingUndecidable ? countedRightCount : 0, effectiveHouseCount });
       warnings.push(
         `부득이한 사유로 취득한 주택의 **취득 당시 기준시가**가 입력되지 않아 3억원 이하 중과배제` +
           `(${unavoidableBasis}) 해당 여부를 판정하지 못했습니다`,
       );
+      if (otherAnalogy) warnings.push(HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE);
     }
   }
 

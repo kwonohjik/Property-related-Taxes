@@ -564,10 +564,11 @@
 ## §16 O-6 후속 — 도달 불가 분기 삭제 (사용자 결정 2026-12-08 · MHS2612-COINH)
 
 사용자 결정: 「#4122로 실행되지 않게 된 기존 분기 지워」. P-06-V3(#4105)의 「주택·권리 각 1개 세대 다른 주택 경로 2주택 조문 유추」 분기를 삭제한다. 삭제 전에 갈래별로 도달 불가를 증명했다(코드 독해 + throw 뮤테이션 + 격자 probe).
+**정정(16.5 검토 반영)**: (a) 오케스트레이터 `otherAnalogy`는 sellingHouseId가 houses에 없는 엔진 직접 호출에서 **도달 가능**이라 삭제하지 않았다(복원). 삭제는 (b)~(e) 중 (a)가 쓰지 않는 것만이다.
 
 ### 16.1 도달 불가 증명
 
-**진입 조건(코드 독해).** 유추 갈래는 모두 「산입 권리 수 `countedRightCount` > 0 · 유효 주택 수 = 2 · 양도 주택이 아닌 **다른 주택이 주택 수에 든 채**」를 요건으로 한다. 유효 주택 수 = (주택 수에 든 주택 수) + (산입 권리 수) − (혼인 차감분)이므로, 권리 ≥ 1이고 유효 2이면 주택 수에 든 주택은 많아야 1채다. 그 1채가 다른 주택이면 양도 주택은 주택 수에서 빠져 있어야 한다(양도 주택이 산입되면 다른 주택이 주택 수에 들 자리가 없다). 혼인 차감(`multi-house-surcharge-marriage-subtraction.ts:314`)은 `h.id !== sellingHouseId`만 골라 양도 주택을 빼지 못한다. 양도 주택이 주택 수에서 빠지는 사유는 `countEffectiveHouses`(`multi-house-surcharge-count.ts:498~`)의 4종뿐이고, 사유마다 앞 단계가 먼저 반환한다.
+**진입 조건(코드 독해 — 양도 주택이 houses에 있을 때만 성립. 없을 때는 16.5).** 유추 갈래는 모두 「산입 권리 수 `countedRightCount` > 0 · 유효 주택 수 = 2 · 양도 주택이 아닌 **다른 주택이 주택 수에 든 채**」를 요건으로 한다. 유효 주택 수 = (주택 수에 든 주택 수) + (산입 권리 수) − (혼인 차감분)이므로, 권리 ≥ 1이고 유효 2이면 주택 수에 든 주택은 많아야 1채다. 그 1채가 다른 주택이면 양도 주택은 주택 수에서 빠져 있어야 한다(양도 주택이 산입되면 다른 주택이 주택 수에 들 자리가 없다). 혼인 차감(`multi-house-surcharge-marriage-subtraction.ts:314`)은 `h.id !== sellingHouseId`만 골라 양도 주택을 빼지 못한다. 양도 주택이 주택 수에서 빠지는 사유는 `countEffectiveHouses`(`multi-house-surcharge-count.ts:498~`)의 4종뿐이고, 사유마다 앞 단계가 먼저 반환한다.
 
 | count 사유 | 먼저 반환하는 곳 |
 |---|---|
@@ -578,31 +579,52 @@
 
 | 갈래 | 위치(삭제 전) | 결과 |
 |---|---|---|
-| (a) 오케스트레이터 `otherAnalogy` 참(부득이 기준시가 미입력 경고 근거 · NOTICE) | `multi-house-surcharge.ts` `otherAnalogy` | unreachable |
-| (b) 오케스트레이터 의무기간 경고 `_HOUSE_RIGHT_ONE_EACH` 선택(`countedRightCount > 0`) | 같은 파일 `only_general_two_house` 경고 | unreachable |
-| (c) `determineSurchargeExclusion`의 `analogy`(basisFor·labelFor·otherHouseExcluded·`only_general_two_house` detail) | `multi-house-surcharge-exclusion.ts` | unreachable — 호출자는 오케스트레이터뿐(lib·app·components grep). 테스트의 직접 호출은 L1 한 곳 |
+| (a) 오케스트레이터 `otherAnalogy` 참(부득이 기준시가 미입력 경고 근거 · NOTICE) | `multi-house-surcharge.ts` `otherAnalogy` | **도달 가능 — 삭제 안 함**(16.5). 양도 주택이 houses에 있으면 unreachable이지만, 이 블록은 sellingHouse를 요구하지 않는다 |
+| (b) 오케스트레이터 의무기간 경고 `_HOUSE_RIGHT_ONE_EACH` 선택(`countedRightCount > 0`) | 같은 파일 `only_general_two_house` 경고 | unreachable — `only_general_two_house`는 `multi-house-surcharge-exclusion.ts`의 `effectiveHouseCount === 2 && sellingHouse` 블록에서만 만들어지므로 양도 주택이 houses에 없으면 애초에 닿지 않는다 |
+| (c) `determineSurchargeExclusion`의 `analogy`(basisFor·labelFor·otherHouseExcluded·`only_general_two_house` detail) | `multi-house-surcharge-exclusion.ts` | unreachable — 호출자는 오케스트레이터뿐(lib·app·components grep). 테스트의 직접 호출은 L1 한 곳. 같은 `sellingHouse` 게이트 안이다 |
 | (d) 그룹 배제의 `DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH` 정의 | `multi-house-surcharge-group-exclusion.ts` | (b)(c)만 쓰던 상수 → 고아 |
-| (e) 술어를 공유하는 곳 | `houseRightOtherHouseAnalogyBasis`·`HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_LABEL`·`_NOTICE`(`surcharge-exclusion-basis.ts`) · `MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS` | (a)~(c)만 쓰던 것 → 고아. 화면 컴포넌트·판정 메뉴 narrative는 참조하지 않는다(components·app grep 0건) |
+| (e) 술어를 공유하는 곳 | `houseRightOtherHouseAnalogyBasis`·`HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_LABEL`·`_NOTICE`(`surcharge-exclusion-basis.ts`) · `MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS` | `_LABEL`만 (c) 전용 → 고아·삭제. `houseRightOtherHouseAnalogyBasis`·`_NOTICE`·`HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS`는 (a)가 써서 **복원**(16.5). 화면 컴포넌트·판정 메뉴 narrative는 참조하지 않는다(components·app grep 0건) |
 
 **throw 뮤테이션(실측).** (a)(b)(c) 진입 지점에 distinct 메시지로 throw를 넣고 `__tests__/tax-engine/multi-house-surcharge __tests__/calc __tests__/api __tests__/lib/calc`(2036 파일)를 돌렸다 → 실패 3건 모두 `co-inherited-self-minority-surcharge.anchor` L1·L1b·L1c(leaf 직접 호출 — 가짜 `excludedHouseIds`로 만든 상태)뿐이고 (a)(b) 실패 0건. 오케스트레이터 경유 테스트(ms41 V3~V3f · p06v3 UI M1~C2 포함)는 한 건도 닿지 않았다.
 
-**격자 probe(실측).** 엔진 직접 호출 77,699건: 주택 1~3채 × 권리 0~2(주택+권리 ≥ 2) × 주택별 속성 14종(일반 · 소수지분 isLargest false/미지정/true · 「모름」 표지 · 1호 지방 저가 · 12호 가·나 소형 신축 · 12호 다·라 세컨드홈(가상 조정지역) · 부득이 기준시가 입력/미입력 · 소송 · 의무기간 미충족 임대 · 상속 5년 · 9호 1억 이하) × 양도 주택 위치(모든 행을 한 번씩 — 표 ⑤ 행 판정이 같은 함수에 행 k를 양도 주택으로 넣어 부르는 것과 같다) × 양도일 3종(한시 유예 창 안 2023-06-01 · 밖 2024-06-01·2026-08-01). 같은 격자에 갈래 (a)(b)(c) throw를 넣어 돌렸더니 throw 0건. 양성 대조: 도달 가능한 `:449`(`DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT` 선택)에 throw를 넣으면 같은 격자에서 2,232건 던졌다 — probe가 갈래에 닿는 시료를 포함한다.
+**격자 probe(실측).** 엔진 직접 호출 77,699건: 주택 1~3채 × 권리 0~2(주택+권리 ≥ 2) × 주택별 속성 14종(일반 · 소수지분 isLargest false/미지정/true · 「모름」 표지 · 1호 지방 저가 · 12호 가·나 소형 신축 · 12호 다·라 세컨드홈(가상 조정지역) · 부득이 기준시가 입력/미입력 · 소송 · 의무기간 미충족 임대 · 상속 5년 · 9호 1억 이하) × 양도 주택 위치(모든 행을 한 번씩 — 표 ⑤ 행 판정이 같은 함수에 행 k를 양도 주택으로 넣어 부르는 것과 같다) × 양도일 3종(2023-06-01·2024-06-01 — 둘 다 한시 유예 창 2022.5.10.~2026.5.9. **안** · 2026-08-01 — 창 밖. 종전 「창 안 2023-06-01 · 밖 2024-06-01」은 오기). 유예 적용 여부는 날짜가 아니라 넘긴 규칙 데이터(`suspensionNone`/`suspensionActive`)가 정하는데, 이 probe에 어느 데이터를 넘겼는지는 probe 파일이 삭제돼 **확인 필요**. 같은 격자에 갈래 (a)(b)(c) throw를 넣어 돌렸더니 throw 0건. 양성 대조: 도달 가능한 `:449`(`DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT` 선택)에 throw를 넣으면 같은 격자에서 2,232건 던졌다 — probe가 갈래에 닿는 시료를 포함한다.
 
 ### 16.2 삭제 내역
 
-- `multi-house-surcharge.ts`: `otherAnalogy`·`excludedIds`·NOTICE 경고·`_ONE_EACH` 선택 삭제(부득이 경고 근거는 종전 비유추 식 그대로) · import·재export 정리.
+- `multi-house-surcharge.ts`: `_ONE_EACH` 선택 삭제 · import·재export 정리. (`otherAnalogy`·`excludedIds`·NOTICE 경고는 한 번 지웠다가 16.5로 **복원**.)
 - `multi-house-surcharge-exclusion.ts`: `analogy`·`otherHouseExcluded` 삭제, `basisFor`·`labelFor`·`only_general_two_house` detail은 비유추 갈래만 남김 · `warnings?` 주석 정리 · import 4건 삭제.
 - `multi-house-surcharge-group-exclusion.ts`: `DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH`·import 삭제.
-- `surcharge-exclusion-basis.ts`: `houseRightOtherHouseAnalogyBasis`·`HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_LABEL`·`_NOTICE` 삭제.
-- `legal-codes/transfer-house.ts`: 고아가 된 `MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS` 삭제(이 상수를 근거로 한 manifest 규칙은 없었다 — 주석에만 언급).
+- `surcharge-exclusion-basis.ts`: `HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_LABEL` 삭제. `houseRightOtherHouseAnalogyBasis`·`_NOTICE`는 16.5로 복원(인자 없는 호출은 (b)(c)만 했으므로 `twoHouseClause`를 필수로 바꿨다 — (a) 출력 동일).
+- `legal-codes/transfer-house.ts`: `MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS`는 16.5로 복원(이 상수를 근거로 한 manifest 규칙은 없다 — 주석에만 언급).
 - manifest `TRANSFER_DECREE.TWO_HOUSE_ONLY_GENERAL_10HO`는 **남긴다**: 상수 `TWO_HOUSE_ONLY_GENERAL`을 2주택 본래 배제 문구(`only_general_two_house`·`surcharge-tax-incentive-house-link.ts`)가 계속 쓴다. 주석만 정정.
-- 테스트: L1·L1b·L1c·L1d(leaf 직접 호출 · 상수 문자열 고정) 삭제. ms41 V3~V3f · p06v3 UI M1~C2는 남기고 NOTICE 상수 단언을 「경고·상세·화면에 `유추` 문구 없음」 문자열 단언으로 바꿨다 — 형제 안전망(V3e 2주택 다른 주택 문구, V3f 1+1 양도 주택 자기 배제 §167의11 호, 새 사유 하나 + 매입 지분 확인 필요, 공동상속 Step 4.6 E-시리즈)은 그대로다.
+- 테스트: L1·L1b·L1c·L1d(leaf 직접 호출 · 상수 문자열 고정) 삭제 — 모두 (b)(c) 갈래용이라 (a) 복원과 무관(종전에도 (a) anchor는 없었다). (a)는 ms41 [V3g]를 새로 둔다(16.5). ms41 V3~V3f · p06v3 UI M1~C2는 남기고 NOTICE 상수 단언을 「경고·상세·화면에 `유추` 문구 없음」 문자열 단언으로 바꿨다 — 형제 안전망(V3e 2주택 다른 주택 문구, V3f 1+1 양도 주택 자기 배제 §167의11 호, 새 사유 하나 + 매입 지분 확인 필요, 공동상속 Step 4.6 E-시리즈)은 그대로다.
 
 ### 16.3 행동 불변
 
-삭제 전(HEAD 55eebe92b)·후 같은 격자(77,699건)에서 `determineMultiHouseSurcharge` 결과 객체 전체(surchargeApplicable · surchargeType · exclusionReasons type/detail · warnings · effectiveHouseCount · 그 밖 모든 필드)의 JSON 해시를 비교 → 차이 0건. 검증: tsc 0 · 바꾼 파일 eslint ✖ 0 · `npx vitest run __tests__/tax-engine/multi-house-surcharge __tests__/calc __tests__/api __tests__/lib` 2183 파일 통과 · `npm run test:transfer` 2219 파일 통과.
+삭제 전(HEAD 55eebe92b)·후 같은 격자(77,699건)에서 `determineMultiHouseSurcharge` 결과 객체 전체(surchargeApplicable · surchargeType · exclusionReasons type/detail · warnings · effectiveHouseCount · 그 밖 모든 필드)의 JSON 해시를 비교 → 차이 0건. **단 이 격자는 양도 주택이 늘 houses에 있었다** — sellingHouseId가 houses에 없는 입력에서는 (a) 삭제로 출력이 달라졌다(16.5). (a) 복원 뒤 최종 행동 대조는 16.5. 검증: tsc 0 · 바꾼 파일 eslint ✖ 0 · `npx vitest run __tests__/tax-engine/multi-house-surcharge __tests__/calc __tests__/api __tests__/lib` 2183 파일 통과 · `npm run test:transfer` 2219 파일 통과.
 
 ### 16.4 §13~§15 「미완」 기록 정정
 
 - verify:legal: verify:legal 새 규칙 3건 PASS(2026-12-08, 법제처 현행 MST 292131 원문).
 - 브라우저: 브라우저 확인 완료(2026-12-08 Playwright — 이력 복원 단건 minor/unknown·다건, 판정 메뉴 노출/⑧ 차단/3답/계산기 인계 582,598,500/1주택 메뉴 미노출 — 결함 0, 미확인: 다건 「이력에서 불러오기」 모달 편입).
+
+### 16.5 검토 반영 — (a) 도달 가능 반례 · 복원 (2026-12-08)
+
+**반례(재현).** 엔진 직접 호출 `determineMultiHouseSurcharge`(regulated fallback true · 양도일 2026-08-01 · `suspensionNone`):
+houses = [h2 — 서초(11650) · `isUnavoidableReason` · 취득 당시 기준시가 미입력] · presaleRights = [분양권 1개] · sellingHouseId = `rightX`(houses에 없음).
+
+| 트리 | 결과 |
+|---|---|
+| base 55eebe92b | 유효 2 · `multi_house_2` · warnings 2건: 「…3억원 이하 중과배제(소득세법 시행령 §167의10①3호·소득세법 시행령 §167의10①10호 유추 — 소득세법 시행령 §167의11①에 대응 호 없음) 해당 여부를 판정하지 못했습니다」 + `HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE` |
+| 삭제 커밋 e03fe3550 | 같은 결론 · warnings 1건 「…(소득세법 시행령 §167의10①3호) 해당 여부를…」 — 근거 문구와 NOTICE가 달라졌다 |
+| 이 보완(복원) | base와 같다 — anchor ms41 [V3g]이 warnings 배열 전체를 고정 |
+
+**왜 닿는가(코드).** (a) 블록 진입은 `!isExcluded && effectiveHouseCount === 2`와 `undecidable`(부득이 + 취득 당시 기준시가 ≤ 0) 하나 이상뿐이고 sellingHouse를 요구하지 않는다. 양도 주택이 houses에 없으면 Step 2·4.5·4.6과 `determineSurchargeExclusion`의 자기 배제·2주택 블록(`effectiveHouseCount === 2 && sellingHouse`)이 모두 건너뛰어져 다른 주택 1채 + 권리 1로 유효 2가 된다. 16.1의 「양도 주택이 주택 수에서 빠져야 한다」 증명은 양도 주택이 houses에 있을 때만 맞다.
+
+**(b)(c)는 그대로 도달 불가.** 둘 다 `effectiveHouseCount === 2 && sellingHouse` 블록 안(또는 그 블록만 만드는 `only_general_two_house`)이라 sellingHouseId 미존재 입력은 닿지 않는다. 실측: 같은 반례 꼴에서 다른 주택을 소송·부득이(기준시가 입력)·의무기간 전 임대로 바꾼 3시료 모두 base에서 배제 사유 없음 · 유추 문구 없음.
+
+**처리.** 사용자 결정은 「#4122로 실행되지 않게 된 분기」 삭제다. (a)는 #4122 전후 모두 이 입력으로 닿으므로 대상이 아니다 → 복원(`otherAnalogy`·`excludedIds`·NOTICE 경고 · `houseRightOtherHouseAnalogyBasis` · `_NOTICE` · `HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS` · import). (b)~(e)의 나머지 삭제는 유지.
+
+**route 도달성(독해 — 실측 아님).** (a)의 전제(부득이 행의 취득 당시 기준시가 미입력)는 Zod ⑫ `refineHouseExclusionInputs`(`lib/api/transfer-tax-schema-required-refines.ts:93-97`)가 400으로 막는다. 이 함수는 `refinePropertyRequiredInputs`(:569)가 부르고, 그것을 `transfer-tax-schema.ts:171`(`propertySchema` — 판정 메뉴 route `multi-house-surcharge-judgment/route.ts:18·:36`도 이 스키마)이 부른다. 서버에서 `isUnavoidableReason`을 엔진 행에 싣는 곳은 `lib/api/transfer-route-multi-house.ts:148`(Zod를 통과한 값을 옮기기만)뿐이다(app·lib grep). 따라서 route 수준에서 (a)는 **#4122 전부터** 닿지 않았고, #4122는 엔진 직접 호출 중 양도 주택이 houses에 있는 입력에서의 마지막 경로(소수지분 양도)를 닫았을 뿐이다. 같은 이유로 남은 부득이 미입력 경고 블록 전체(비유추 갈래 포함)도 route로는 닿지 않는 엔진 직접 호출 전용이다 — 언급만 하고 손대지 않는다(요청 범위 밖). 화면이 늘 selling 행과 sellingHouseId `selling`을 함께 보낸다는 점은 검토자 독해이고 이번에 다시 확인하지 않았다.
+
+**최종 행동 대조(실측).** 엔진 직접 호출 격자 57,078건: 주택 1~3채 × 속성 9종(일반 · 부득이 미입력 · 부득이 입력 · 소송 · 의무기간 전 임대 · 소수지분 · 지방 저가(강릉 51150, 비수도권) · 상속 5년 · 9호 1억 이하) × 권리 0~2(주택+권리 ≥ 2) × sellingHouseId(각 행 + houses에 없는 `rightX`) × 양도일 3종(2023-06-01·2024-06-01·2026-08-01) × 유예 데이터 2종(`suspensionNone`·`suspensionActive`). 결과 객체 JSON 해시: base ↔ 이 보완 **차이 0건** · base ↔ 삭제 커밋 e03fe3550 차이 36건(전부 sellingHouseId `rightX` · 권리 1 · 부득이 미입력 행을 포함한 조합 — (a)뿐, (b)(c) 0건) · throw 0건. 세컨드홈(가상 조정지역 mock)은 이 격자에 넣지 않았다(12호 다·라 자기 배제는 양도 주택이 houses에 있어야 닿는다). 뮤테이션: `otherAnalogy`를 `false &&`로 끄면 [V3g] 실패.
