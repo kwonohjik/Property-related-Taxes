@@ -15,6 +15,7 @@ import {
   LS_P1_LABELS,
   LS_P1_STOCK_CLASS_LABEL,
   listedPremiumRateLine,
+  listedSection53_8_2FailLine,
 } from "./listed-besshi-constants";
 import type { ListedStockBesshiData } from "@/lib/tax-engine/types/listed-stock-valuation.types";
 
@@ -250,7 +251,7 @@ export function Page1CoverSection({ besshi }: Props) {
           className="text-xs text-rose-700 dark:text-rose-300 mt-2"
           data-testid="ls-besshi-p1-53-8-2-fail"
         >
-          ※ §53⑧2호 할증 배제가 적용되지 않았습니다 — {page1Values.section53_8_2FailLabel}
+          ※ {listedSection53_8_2FailLine(page1Values.section53_8_2FailLabel)}
         </div>
       )}
 

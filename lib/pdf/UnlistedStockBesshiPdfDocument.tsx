@@ -42,6 +42,7 @@ import {
 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import { resolveNonPremiumRow7Label } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import { resolveP5FiscalYearRows } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
+import { preIpoFinalPerShareNote } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
 import { buildTreasuryFormNotes } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-treasury-notes";
 import { resolveIssuedSharesDisplay } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-treasury-notes";
 import {
@@ -68,7 +69,7 @@ registerFonts();
 // ─────────────────────────────────────────────────────────────────
 
 function fmt(n: number): string {
-  return n.toLocaleString();
+  return n.toLocaleString("ko-KR"); // 브라우저 로케일 무관 (RO2612 r2-pdf-robust-01)
 }
 
 function renderDelta(n: number): string {
@@ -191,6 +192,10 @@ function Page1Cover({ input, result, taxKind }: { input: UnlistedStockValuationI
             <ResultRow cellNum="⑨" label={BESSHI_P1_SECTION3.reportingValue} value={result.finalPerShareForReporting} emphasized />
             <ResultRow cellNum="총" label={BESSHI_P1_SECTION3.total(fmt(input.ownedShares), taxKind)} value={result.totalValuation} emphasized />
           </View>
+          {/* §63② 공모가 MAX 반영 안내 — 화면 besshi-pre-ipo-note와 같은 문구 (RO2612 B2-08) */}
+          {preIpoFinalPerShareNote(result.preIpoListingResult) && (
+            <Text style={{ fontSize: 7, marginTop: 2 }}>※ {preIpoFinalPerShareNote(result.preIpoListingResult)}</Text>
+          )}
           {buildTreasuryFormNotes(input, result).map((note) => (
             <Text key={note} style={{ fontSize: 7, marginTop: 2 }}>※ {note}</Text>
           ))}

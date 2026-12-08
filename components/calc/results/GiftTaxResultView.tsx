@@ -24,6 +24,7 @@ import { LoginPromptBanner } from "@/components/calc/shared/LoginPromptBanner";
 import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
 import { GenerationSkipSurchargeBreakdownCard } from "@/components/calc/results/GenerationSkipSurchargeBreakdownCard";
 import { GiftTaxFilingFormTable } from "@/components/calc/results/GiftTaxFilingFormTable";
+import { buppyo1CurrentGiftResults } from "@/lib/calc/gift-valuation-besshi";
 import { GiftTaxValuationFormTable } from "@/components/calc/results/GiftTaxValuationFormTable";
 import { GiftValuationBasisCard } from "@/components/calc/results/GiftValuationBasisCard";
 import { UnlistedStockBesshiResultSection } from "@/components/calc/results/UnlistedStockBesshiResultSection";
@@ -498,7 +499,7 @@ export function GiftTaxResultView({
           className="w-full flex items-center justify-between px-4 py-3 bg-muted/30 hover:bg-muted/50 transition-colors text-sm font-medium print:hidden"
         >
           <span>
-            증여재산 및 평가명세서 (별지 제10호서식 부표 1) — {result.valuationResults.length}건
+            증여재산 및 평가명세서 (별지 제10호서식 부표 1) — {buppyo1CurrentGiftResults(result.valuationResults, result.specialStreamItemIds).length}건
           </span>
           <span className={expandToggleClass("slate")} aria-hidden>{expandToggleLabel(showValuation)}</span>
         </button>
@@ -512,6 +513,9 @@ export function GiftTaxResultView({
               aggregatedGiftValue={result.aggregatedGiftValue}
               debtAssumed={result.debtAssumed}
               donorPaidTax={result.donorPaidTaxGrossUp?.donorPaidTax}
+              besshi10Rows={result.besshi10Rows}
+              specialStreamItemIds={result.specialStreamItemIds}
+              familyBusinessNonBusinessPortion={result.familyBusinessNonBusinessPortion}
               publicInterestExclusion={result.publicInterestExclusion}
               publicTrustExclusion={result.publicTrustExclusion}
               disabledTrustExclusion={result.disabledTrustExclusion}
@@ -542,6 +546,9 @@ export function GiftTaxResultView({
               aggregatedGiftValue={result.aggregatedGiftValue}
               debtAssumed={result.debtAssumed}
               donorPaidTax={result.donorPaidTaxGrossUp?.donorPaidTax}
+              besshi10Rows={result.besshi10Rows}
+              specialStreamItemIds={result.specialStreamItemIds}
+              familyBusinessNonBusinessPortion={result.familyBusinessNonBusinessPortion}
               publicInterestExclusion={result.publicInterestExclusion}
               publicTrustExclusion={result.publicTrustExclusion}
               disabledTrustExclusion={result.disabledTrustExclusion}
@@ -573,7 +580,7 @@ export function GiftTaxResultView({
 
       {/* 비상장주식 별지 부표3 출력 (정식평가 V2 자산, R-6) */}
       <PrintSection id="unlisted-stock-besshi" selectedIds={selectedPrintIds}>
-        <UnlistedStockBesshiResultSection estateItems={estateItems} taxKind="gift" />
+        <UnlistedStockBesshiResultSection estateItems={estateItems} taxKind="gift" valuationDate={giftDate} />
       </PrintSection>
 
       {/* 비상장주식 평가조서 (간편평가 — 보충적 평가 자산) */}

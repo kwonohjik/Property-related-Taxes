@@ -200,7 +200,7 @@ export function StockValuationTool() {
               valuationDate={valuationDate}
             />
             {/* 간편평가로 돌아간 종목에 남은 V2는 별지에 싣지 않는다 — 평가액은 V1 (U-05) */}
-            <UnlistedStockBesshiResultSection estateItems={stockItems.map(resolveActiveUnlistedValuation)} />
+            <UnlistedStockBesshiResultSection estateItems={stockItems.map(resolveActiveUnlistedValuation)} valuationDate={valuationDate} />
             {hasUnlistedSimple && (
               <p
                 data-testid="stock-valuation-v1-notice"

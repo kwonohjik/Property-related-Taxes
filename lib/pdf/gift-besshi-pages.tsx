@@ -16,6 +16,7 @@ import { GiftValuationFormPdfPage } from "./GiftValuationFormPdfDocument";
 import { ListedStockBesshiPages } from "./ListedStockBesshiPdfDocument";
 import { UnlistedStockBesshiPages } from "./UnlistedStockBesshiPdfDocument";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
+import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import { evaluateListedStock } from "@/lib/tax-engine/property-valuation-stock";
 import type {
   GiftTaxResult,
@@ -94,7 +95,8 @@ export function GiftSelectedBesshiPages({
   const unlisted = want("unlisted-stock-besshi")
     ? estateItemsArr
         .filter((it) => it.unlistedStockValuationV2)
-        .map((it) => it.unlistedStockValuationV2!)
+        // 평가기준일 칸을 비운 V2는 ④와 같은 헬퍼로 증여일을 싣는다 — 엔진이 그 날로 평가했다 (RO2612 B2-01)
+        .map((it) => injectUnlistedV2EvaluationDate(it, giftDateStr).unlistedStockValuationV2!)
     : [];
 
   return (
@@ -116,6 +118,8 @@ export function GiftSelectedBesshiPages({
           aggregatedGiftValue={giftResult.aggregatedGiftValue}
           debtAssumed={giftResult.debtAssumed}
           donorPaidTax={giftResult.donorPaidTaxGrossUp?.donorPaidTax}
+          besshi10Rows={besshi10Rows}
+          specialStreamItemIds={giftResult.specialStreamItemIds}
           publicInterestExclusion={giftResult.publicInterestExclusion}
           publicTrustExclusion={giftResult.publicTrustExclusion}
           disabledTrustExclusion={giftResult.disabledTrustExclusion}

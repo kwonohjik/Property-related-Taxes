@@ -11,6 +11,8 @@
 
 import { computePriorGiftAddition } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { FilingFormRow } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PropertyValuationResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 /**
  * ② 재산종류코드 14종 라벨.
@@ -59,6 +61,69 @@ export function computeRow14(
   donorPaidTax: number = 0,
 ): number {
   return computePriorGiftAddition(aggregated, gross, exempt, debtAssumed, donorPaidTax);
+}
+
+/**
+ * ⑭ 표시값 — 별지10호 ㉓ 엔진 행이 있으면 그 값을 그대로 쓴다(RO2612 B2-02).
+ * 엔진 `grossGiftValue`는 합산배제증여재산(§47①)까지 더한 combined라 역산에 넣으면 ⑭가 0으로 무너진다.
+ * 별지10호는 일반 스트림 값으로 ㉓를 만든다(H-45) — 같은 행을 읽어야 부표1 ⑭ = 별지10호 ㉓(H-48).
+ * 행이 없는 저장 결과만 종전 역산(computeRow14)으로 둔다.
+ */
+export function resolveRow14(
+  besshi10Rows: FilingFormRow[] | undefined,
+  aggregated: number,
+  gross: number,
+  exempt: number,
+  debtAssumed: number = 0,
+  donorPaidTax: number = 0,
+): number {
+  const row23 = besshi10Rows?.find((r) => r.number === "㉓")?.amount;
+  return row23 ?? computeRow14(aggregated, gross, exempt, debtAssumed, donorPaidTax);
+}
+
+/**
+ * 본문 당기 증여재산 행 — 조특법 특례 스트림 자산은 뺀다(RO2612 B2-04).
+ * 「상증칙」 별지 제10호서식 작성방법 5: ⑰ = 부표1 ⑨ + 별지 제10호의2서식 부표의 특례 한도 초과분 —
+ * 특례 자산은 별지 제10호의2서식 부표에 적고 기본세율 신고용 부표1에는 일반 증여재산만 적는다.
+ * `specialStreamItemIds`는 엔진 echo(특례 적격일 때만) — 미적격이면 전 자산이 일반 과세라 그대로 둔다.
+ */
+export function buppyo1CurrentGiftResults(
+  valuationResults: PropertyValuationResult[],
+  specialStreamItemIds?: string[],
+): PropertyValuationResult[] {
+  if (!specialStreamItemIds || specialStreamItemIds.length === 0) return valuationResults;
+  const special = new Set(specialStreamItemIds);
+  return valuationResults.filter((vr) => !special.has(vr.estateItemId));
+}
+
+/** ⑨ 증여재산가액 = 본문 당기 증여재산 행(A11·A14) ⑦ 합 (RO2612 B2-02·04 — 합산배제·특례 자산 제외). */
+export function computeRow9(currentGiftResults: PropertyValuationResult[]): number {
+  return currentGiftResults.reduce((sum, vr) => sum + vr.valuatedAmount, 0);
+}
+
+/**
+ * ⑮ 합계 = max(0, ⑨ − ⑩ − ⑪ − ⑫ − ⑬) + ⑭ — 부표1 계 영역 산식(docs/02-design/features/gift-tax-valuation-besshi-10-buppyo.engine.design.md:48).
+ * 부표1 계 영역에는 채무 행이 없다 — §47① 인수채무(㉒)·§36 대납 재차증여 가산은 별지10호 ㉔에서만 반영한다(RO2612 B2-06).
+ * 서식 작성방법에 ⑮ 산식 문언은 없다 — 국세청 작성 예시 대조는 확인 필요.
+ */
+export function computeRow15(
+  row9: number,
+  row10: number,
+  excl11: number,
+  excl12: number,
+  excl13: number,
+  row14: number,
+): number {
+  return Math.max(0, row9 - row10 - excl11 - excl12 - excl13) + row14;
+}
+
+/**
+ * ① 재산구분코드 — 조특법 §71 영농자녀 증여 감면 농지(`isFarmlandGiftReduction`)는 A14 「증여재산(영농농지)」,
+ * 그 밖은 A11 「증여재산」(「상증칙」 별지 제10호서식 부표1 작성방법 1, RO2612 B2-11).
+ * 「영농농지 = §71 감면 농지」는 코드표 문언에서 읽은 것이다 — 국세청 작성 예시 대조는 확인 필요.
+ */
+export function buppyo1PropertyClassCode(item: EstateItem | undefined): "A11" | "A14" {
+  return item?.isFarmlandGiftReduction ? "A14" : "A11";
 }
 
 /**
