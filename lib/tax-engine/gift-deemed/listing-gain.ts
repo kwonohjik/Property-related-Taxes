@@ -7,6 +7,7 @@ import { judgeListingGainRequirements } from "./listing-gain-judge";
 import { resolveListingGainPremium } from "./listing-gain-premium";
 import { isListingGainMidSizedBeforeExclusion } from "./listing-gain-premium";
 import type { ListingGainPremium } from "./listing-gain-premium";
+import { over50BaseLabel } from "../property-valuation/max-shareholder-premium-era";
 
 const ABSOLUTE_THRESHOLD = 300_000_000;
 
@@ -202,9 +203,11 @@ export function calcListingGainGift(input: ListingGainInput): DeemedGiftResult {
   };
 }
 
-/** 할증 단계 note — 50% 초과 미입력 · 100분의 30 · 2023.1.1. 전 중견기업(배제 못 받음) */
+/** 할증 단계 note — 50% 초과 미입력 · 100분의 30 · 50% 이하(입력) · 2023.1.1. 전 중견기업(배제 못 받음) */
 function premiumStepNote(premium: ListingGainPremium, midSizedBeforeExclusion: boolean): { note?: string } {
   const notes: string[] = [];
+  // 50% 판정 분모 — 정산기준일 2017.1.1.부터 「의결권 있는 발행주식총수 또는 출자총액」(공용 고지와 같은 문구, SV-C1)
+  const base = over50BaseLabel(premium.settlementDate);
   if (midSizedBeforeExclusion) {
     notes.push(
       `중견기업 할증 제외는 정산기준일 2023.1.1. 이후분부터 적용(${VALUATION.MID_SIZED_PREMIUM_EXCLUSION_ADDENDA}) — 정산기준일(${premium.settlementDate})이 그 전이라 일반기업과 같이 가산했습니다.`,
@@ -212,11 +215,15 @@ function premiumStepNote(premium: ListingGainPremium, midSizedBeforeExclusion: b
   }
   if (premium.over50Missing) {
     notes.push(
-      `확인 필요: 정산기준일(${premium.settlementDate})이 2019.12.31. 이전이면 최대주주등이 100분의 50을 초과 보유할 때 100분의 30 — 50% 초과 보유 여부 입력이 없어 100분의 20으로 계산했습니다.`,
+      `확인 필요: 정산기준일(${premium.settlementDate})이 2019.12.31. 이전이면 최대주주등이 ${base}의 100분의 50을 초과 보유할 때 100분의 30 — 50% 초과 보유 여부 입력이 없어 100분의 20으로 계산했습니다.`,
     );
   } else if (premium.percent === 30) {
     notes.push(
-      `정산기준일(${premium.settlementDate})이 2019.12.31. 이전이고 최대주주등이 100분의 50을 초과 보유(입력) — 100분의 30 가산 (법률 제16846호 부칙 §2로 2020.1.1. 폐지)`,
+      `정산기준일(${premium.settlementDate})이 2019.12.31. 이전이고 최대주주등이 ${base}의 100분의 50을 초과 보유(입력) — 100분의 30 가산 (법률 제16846호 부칙 §2로 2020.1.1. 폐지)`,
+    );
+  } else if (premium.over50Within) {
+    notes.push(
+      `정산기준일(${premium.settlementDate})이 2019.12.31. 이전이고 최대주주등이 ${base}의 100분의 50 이하를 보유(입력) — 100분의 20 가산 (100분의 50 초과면 100분의 30 — 종전 ${VALUATION.MAX_SHAREHOLDER_PREMIUM} 단서, ${VALUATION.PREMIUM_30_TIER_ADDENDA}로 2020.1.1. 폐지)`,
     );
   }
   return notes.length ? { note: notes.join(" ") } : {};

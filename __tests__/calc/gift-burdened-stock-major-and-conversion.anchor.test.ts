@@ -298,6 +298,8 @@ describe("BG-VAL — 주식 부담부증여 ⑧ validate", () => {
     name: "삼성전자",
     category: "listed_stock",
     marketValue: 100_000_000,
+    // ⑫ listedStockItemSchema 필수 — ⑧도 요구한다(SV-B3, 2026-12-09)
+    listedStockAvgPrice: 100_000,
     listedStockShares: 1000,
     assumedDebtForGift: 10_000_000,
     burdenedGiftStockTransferTax: {

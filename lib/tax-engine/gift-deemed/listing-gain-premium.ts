@@ -75,6 +75,8 @@ export interface ListingGainPremium {
   apply: (settlementPerSharePrice: number) => number;
   /** 정산기준일 2019.12.31. 이전인데 50% 초과 입력이 없어 20%로 계산했나(도달 불가 방어) */
   over50Missing: boolean;
+  /** 정산기준일 2019.12.31. 이전이고 50% 이하 입력이라 100분의 20으로 계산했나(결과 고지용, SV-C1) */
+  over50Within: boolean;
   settlementDate?: string;
 }
 
@@ -82,7 +84,7 @@ export interface ListingGainPremium {
 export function resolveListingGainPremium(a: PremiumSubject): ListingGainPremium {
   const on = a.isMajorShareholder === true && !isListingGainSurchargeExempt(a);
   const settlementDate = listingGainSettlementDate(a);
-  if (!on) return { percent: 0, apply: (v) => v, over50Missing: false, settlementDate };
+  if (!on) return { percent: 0, apply: (v) => v, over50Missing: false, over50Within: false, settlementDate };
   const era = resolveMaxShareholderPremiumEra({
     valuationDate: settlementDate,
     companySize: "large",
@@ -92,6 +94,7 @@ export function resolveListingGainPremium(a: PremiumSubject): ListingGainPremium
     percent: era.percent,
     apply: (v) => applyPremiumPercent(v, era.percent),
     over50Missing: era.over50Missing,
+    over50Within: isListingGainOver50Required(a) && a.isMajorShareholderOver50 === false,
     settlementDate,
   };
 }

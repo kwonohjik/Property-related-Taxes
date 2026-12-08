@@ -67,6 +67,11 @@ function over50Base(d: Date): string {
     : `의결권 있는 발행주식총수 또는 출자총액(${VALUATION.PREMIUM_VOTING_SHARES_ADDENDA})`;
 }
 
+/** 같은 분모 문구 — §41의3 상장이익 할증 고지(정산기준일)가 쓴다. 날짜 없음 = 현행 문구 */
+export function over50BaseLabel(valuationDate: EraDate): string {
+  return over50Base(eraDate(valuationDate) ?? OVER50_VOTING_SHARES_BASE_FROM);
+}
+
 export type PremiumPercent = 0 | 10 | 15 | 20 | 30;
 /** 평가기준일 당시 존재한 §63③ 배제 사유 범위 — none(없음) · loss_only(3년 계속 결손만) · all(현행 목록) */
 export type PremiumReasonScope = "none" | "loss_only" | "all";
