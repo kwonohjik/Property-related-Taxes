@@ -12,6 +12,7 @@
 
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import { useState } from "react";
 import type {
   TaxCreditResult,
@@ -33,6 +34,7 @@ function Amt({ val }: { val: number }) {
 // §28 산식 빌더 (priorGiftCreditDetail + computedTax)
 //   상증법 §28: 증여세액공제 = Min(종전 증여재산에 대한 산출세액, 공제한도)
 //   공제한도 = 산출세액 × (가산한 증여재산의 과세표준 ÷ 합산 후 과세표준)
+//   2001.1.1. 전 증여분(echo valueRatio): 산출세액 × (가산한 증여재산가액 ÷ 당해·가산 증여재산가액 합계액) — 구 §58②
 // ============================================================
 
 function buildSection28Formula(
@@ -48,6 +50,7 @@ function buildSection28Formula(
     deceasedExclusion,
     deceasedMarginalNumerator,
     deceasedMarginalDenominator,
+    valueRatio,
   } = detail;
 
   return (
@@ -79,7 +82,22 @@ function buildSection28Formula(
             </div>
           </div>
         )}
-      {aggregatedTaxBase > 0 ? (
+      {valueRatio ? (
+        <>
+          <div className="text-gray-600 dark:text-gray-400 mt-1">
+            공제한도 = 산출세액 × <Frac top="가산한 증여재산가액" bottom="당해 증여재산가액과 가산한 증여재산가액의 합계액" />
+          </div>
+          <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400">
+            = <Amt val={computedTax} /> ×{" "}
+            <Frac top={<Amt val={valueRatio.priorAddedValue} />} bottom={<Amt val={valueRatio.aggregatedValue} />} /> ={" "}
+            <Amt val={creditLimit} />
+          </div>
+          <div className="text-micro text-gray-600 dark:text-gray-400 mt-1">
+            ※ 2001.1.1. 전 증여분이라 과세표준 비율이 아니라 재산가액 비율({GIFT.PRIOR_TAX_CREDIT_LIMIT_PRE2001})입니다.
+            합계액은 채무인수액을 뺀 10년 합산 증여가액으로 보았습니다 — 분모 구성 확인 필요.
+          </div>
+        </>
+      ) : aggregatedTaxBase > 0 ? (
         <>
           <div className="text-gray-600 dark:text-gray-400 mt-1">
             공제한도 = 산출세액 × <Frac top="가산한 증여재산 과세표준" bottom="합산 후 과세표준" />

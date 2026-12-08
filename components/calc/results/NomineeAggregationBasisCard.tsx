@@ -10,6 +10,7 @@ import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 
 function Amt({ v }: { v: number }) {
   return <span className="whitespace-nowrap font-mono tabular-nums">{v.toLocaleString("ko-KR")}원</span>;
@@ -135,14 +136,31 @@ export function NomineeAggregationBasisCard({ result }: { result: GiftTaxResult 
                 <Amt v={credit.priorPaidCredit} />
               </span>
             </p>
-            <p>
-              한도 = 산출세액 × <Frac top="가산한 증여재산의 과세표준" bottom="합산 과세표준" />
-            </p>
-            <p>
-              = <Amt v={result.computedTax} /> ×{" "}
-              <Frac top={<Amt v={credit.priorAddedTaxBase} />} bottom={<Amt v={credit.aggregatedTaxBase} />} /> ={" "}
-              <Amt v={credit.creditLimit} />
-            </p>
+            {credit.valueRatio ? (
+              // 2001.1.1. 전 증여분 — 구 §58② 재산가액 비율(엔진 giftPriorTaxCreditLimit)
+              <>
+                <p>
+                  한도 = 산출세액 × <Frac top="가산한 증여재산가액" bottom="당해 증여재산가액과 가산한 증여재산가액의 합계액" /> (
+                  {GIFT.PRIOR_TAX_CREDIT_LIMIT_PRE2001} — 분모 구성 확인 필요)
+                </p>
+                <p>
+                  = <Amt v={result.computedTax} /> ×{" "}
+                  <Frac top={<Amt v={credit.valueRatio.priorAddedValue} />} bottom={<Amt v={credit.valueRatio.aggregatedValue} />} /> ={" "}
+                  <Amt v={credit.creditLimit} />
+                </p>
+              </>
+            ) : (
+              <>
+                <p>
+                  한도 = 산출세액 × <Frac top="가산한 증여재산의 과세표준" bottom="합산 과세표준" />
+                </p>
+                <p>
+                  = <Amt v={result.computedTax} /> ×{" "}
+                  <Frac top={<Amt v={credit.priorAddedTaxBase} />} bottom={<Amt v={credit.aggregatedTaxBase} />} /> ={" "}
+                  <Amt v={credit.creditLimit} />
+                </p>
+              </>
+            )}
           </Line>
         )}
 

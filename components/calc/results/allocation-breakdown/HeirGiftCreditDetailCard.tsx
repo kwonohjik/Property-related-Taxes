@@ -5,6 +5,8 @@
  * ⓐ 증여세 산출세액 / ⓑ 한도((⑪ + *4 세대생략 할증) × 일반 증여 과세표준 / ⑥㉢) / ⓒ Min. 영리법인 제외.
  *   일반 증여 과세표준 = 직접배부 − 특례 증여 과세표준(조특법 §30의5⑩ — 특례분은 §28② 한도 밖).
  * §28① 단서: 제척기간 만료 증여세는 ⓐ에 남기고 따로 빼서 보인다(⑫a 서식 칸 그대로), 과세가액 5억원 이하면 ⓒ 0과 사유.
+ * 2001.1.1. 전 상속개시분(echo giftCreditValueRatio): ⓑ = 산출세액 × 증여재산가액 ÷ (상속재산 + 상속인·수유자 가산 증여재산가액)
+ *   + 할증 × 증여재산가액 ÷ 그 상속인 과세가액 상당액(구 §28② 후단 — 엔진 heirValueRatioLimit) + 「분모 구성 확인 필요」 고지.
  * echo: perHeir[h].priorGiftComputedTax/priorGiftCreditLimit/priorGiftCredit/computedTaxShare/
  *       directTaxBaseShare/priorGiftSpecialTaxBase/priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase/taxBaseShare ·
  *       heirAllocationResult.giftCreditExcludedByThreshold
@@ -17,6 +19,7 @@ import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
 import { DetailTable, DetailRow, ExpandButton } from "../deduction-breakdown/shared";
 import { Frac } from "../shared/FormulaParts";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { INH } from "@/lib/tax-engine/legal-codes";
 
 /** R2: 납세의무자(엔진 isTaxPayer)의 사전증여 증여세 산출세액 합 (⑫ 표시 조건) — 영리법인·상속인 외 자연인은 ⑩ */
 export function hasHeirGiftCredit(result: InheritanceTaxResult, heirs: Heir[]): boolean {
@@ -42,6 +45,7 @@ export function HeirGiftCreditDetailCard({
   );
   const total = rows.reduce((s, h) => s + (perHeir[h.id]?.priorGiftCredit ?? 0), 0);
   const excludedByThreshold = result.heirAllocationResult?.giftCreditExcludedByThreshold === true;
+  const valueRatio = result.heirAllocationResult?.giftCreditValueRatio;
 
   return (
     <div data-testid="calc-basis-card-heir-credit">
@@ -99,6 +103,31 @@ export function HeirGiftCreditDetailCard({
                 ) : (
                   <>
                     <DetailRow label={`${name} ⓑ 공제 한도`} value={formatKRW(p.priorGiftCreditLimit ?? 0)} />
+                    {valueRatio ? (
+                      <DetailRow
+                        label={
+                          <>
+                            = 산출세액 {formatKRW(valueRatio.computedTax)} ×{" "}
+                            <Frac
+                              top={`증여재산가액 ${formatKRW(p.priorGiftCreditValueRatioGiftValue ?? 0)}`}
+                              bottom={`상속재산 + 상속인·수유자 증여재산가액 ${formatKRW(valueRatio.heirsEstateValue)}`}
+                            />
+                            {p.generationSkipSurcharge > 0 && (
+                              <>
+                                {" "}+ 세대생략 할증 {formatKRW(p.generationSkipSurcharge)} ×{" "}
+                                <Frac
+                                  top={`증여재산가액 ${formatKRW(p.priorGiftCreditValueRatioGiftValue ?? 0)}`}
+                                  bottom={`과세가액 상당액 ${formatKRW(p.taxableValueShare)}`}
+                                />
+                              </>
+                            )}
+                          </>
+                        }
+                        value=""
+                        indent
+                        muted
+                      />
+                    ) : (
                     <DetailRow
                       label={
                         <>
@@ -117,6 +146,7 @@ export function HeirGiftCreditDetailCard({
                       indent
                       muted
                     />
+                    )}
                     {specialFull > 0 ? (
                       <>
                         <DetailRow
@@ -153,6 +183,13 @@ export function HeirGiftCreditDetailCard({
               </div>
             );
           })}
+          {valueRatio && !excludedByThreshold && (
+            <div className="px-3 py-2 text-caption text-muted-foreground leading-relaxed">
+              ⓘ 2001.1.1. 전 상속개시분이라 ⓑ 한도는 과세표준 비율이 아니라 재산가액 비율({TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} 후단)입니다.
+              「상속재산」은 상속세 과세가액 상당액으로 보고, 상속인·수유자가 아닌 사람이 받은 증여재산가액은 분모에서 뺐습니다({INH.TAXPAYER_SHARE_GIFTS_PRE2001}).
+              분모에 채무·비과세 재산을 어떻게 반영하는지 당시 해석례를 찾지 못했습니다 — 분모 구성 확인 필요.
+            </div>
+          )}
         </DetailTable>
       </div>
     </div>

@@ -652,7 +652,10 @@ export function buildSummaryTable(
     rowId: "row-12b-limit",
     groupId: "credit12",
     rowNo: "b",
-    label: "공제 한도 ((⑪ + *4) × 증여 과세표준 비율)",
+    // 2001.1.1. 전 상속개시분은 구 §28② 재산가액 비율(엔진 echo giftCreditValueRatio)
+    label: result.heirAllocationResult?.giftCreditValueRatio
+      ? "공제 한도 (산출세액 × 증여재산가액 비율 + *4 몫 — 2001.1.1. 전 상속개시분, 분모 구성 확인 필요)"
+      : "공제 한도 ((⑪ + *4) × 증여 과세표준 비율)",
     isGroupChild: true,
     total: sumByHeirNoCorp((id) => get(id)?.priorGiftCreditLimit) || null,
     perHeir: buildPerHeir(
