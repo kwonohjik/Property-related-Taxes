@@ -295,7 +295,7 @@ export const BESSHI_P5_SECTION6 = {
   selfCapitalRateLabel: "다 × 라",
   durationLabel: "영업권 지속연수",
   goodwillCalcLabel: "영업권 계산액",
-  goodwillCalcFormula: "Σⁿ₌₁ⁿ [ (나 − 마) / (1 + 0.1)ⁿ ]",
+  goodwillCalcFormula: "(나 − 마) / (1 + 0.1)ⁿ 을 n = 1부터 바(지속연수)까지 합한 금액",
   goodwillCalcNote: "n은 평가기준일부터의 경과연수",
   intangibleLabel:
     "영업권 상당액에 포함된 매입한 무체재산권가액 중 평가기준일까지의 감가상각비를 공제한 금액",
