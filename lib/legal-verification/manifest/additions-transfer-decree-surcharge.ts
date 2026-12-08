@@ -291,4 +291,29 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  {
+    // MHS2612-COINH — 양도 주택 자체가 공동상속주택 소수지분이면 법 §104⑦ 세율 비적용(재산세제과-1188). 엔진 `CO_INHERITED_SELF`·`isCoInheritedMinorShare`.
+    // §167의3②2호: 소수지분 상속인은 소유자로 보지 않는다. 원문 시행 2026.12.3. KoreanLaw MCP 실독 2026-12-08.
+    id: "TRANSFER_DECREE.CO_INHERITED_COUNT_167_3_2_2HO",
+    citation: "소득세법 시행령 §167의3",
+    keywords: [
+      "상속지분이 가장 큰 상속인의 소유로 하여 주택수를 계산하되",
+      "제155조제3항 각호의 순서에 의한 자가 당해 공동상속주택을 소유한 것으로 본다",
+    ],
+    keywordMode: "ALL",
+  },
+  {
+    // MHS2612-COINH — 2주택(법 §104⑦1호)은 §167의10②가 §167의3②를 준용한다.
+    id: "TRANSFER_DECREE.TWO_HOUSE_167_3_2_REFERENCE_167_10_2",
+    citation: "소득세법 시행령 §167의10",
+    keywords: ["제1항을 적용할 때 제167조의3제2항부터 제8항까지 및 제10항을 준용한다"],
+    keywordMode: "ALL",
+  },
+  {
+    // MHS2612-COINH — 주택·권리 각 1개(법 §104⑦2호)는 §167의11③이 준용한다. §167의4④(「제2항 및 제3항을」)와 뒤 절반이 같아 앞머리까지 키워드로 둔다.
+    id: "TRANSFER_DECREE.HOUSE_RIGHT_ONE_EACH_167_3_2_REFERENCE_167_11_3",
+    citation: "소득세법 시행령 §167의11",
+    keywords: ["제1항 및 제2항을 적용할 때 제167조의3제2항부터 제8항까지 및 제10항을 준용한다"],
+    keywordMode: "ALL",
+  },
 ];

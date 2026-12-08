@@ -22,6 +22,7 @@ import * as common from "@/lib/tax-engine/legal-codes/common";
 //    열거 누락은 `legal-coverage-module-enumeration.anchor.test.ts` 가 디렉터리와 대조해 잡는다.
 import * as buildingStandardPrice from "@/lib/tax-engine/legal-codes/building-standard-price";
 import * as surchargeTransition from "@/lib/tax-engine/legal-codes/surcharge-transition";
+import * as surchargeCoInheritedSelf from "@/lib/tax-engine/legal-codes/surcharge-co-inherited-self";
 import * as incomeTax from "@/lib/tax-engine/legal-codes/income-tax";
 import * as localTax from "@/lib/tax-engine/legal-codes/local-tax";
 import * as transferMixedUse from "@/lib/tax-engine/legal-codes/transfer-mixed-use";
@@ -50,6 +51,7 @@ const MODULES: unknown[] = [
   common,
   buildingStandardPrice,
   surchargeTransition,
+  surchargeCoInheritedSelf,
   incomeTax,
   localTax,
   transferMixedUse,
