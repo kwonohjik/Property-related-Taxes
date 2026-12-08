@@ -104,12 +104,13 @@ describe("IG-082 — 「납부할세액 (별지9호 ㊶)」이 신고서와 같�
 });
 
 describe("IG-052 — 별지9호 PDF가 ㊸·㊹을 받는다", () => {
-  it("F-9: PDF 버튼이 7인자로 어댑터를 부르고 부모가 그 값을 넘긴다", () => {
+  it("F-9: PDF 버튼이 8인자(⑪ 주소 포함 — RO2612 pdf-besshi-inheritance-10)로 어댑터를 부르고 부모가 그 값을 넘긴다", () => {
     const btn = read("components/calc/inheritance/filing-form-9/FilingForm9PdfDownloadButton.tsx");
-    expect(btn).toMatch(/splitPaymentAmount,\s*\n\s*paymentInKindAmount,\s*\n\s*\)/);
+    expect(btn).toMatch(/splitPaymentAmount,\s*\n\s*paymentInKindAmount,\s*\n\s*decedentAddress,\s*\n\s*\)/);
     const section = read("components/calc/inheritance/filing-form-9/FilingForm9CoverSection.tsx");
     expect(section).toMatch(/splitPaymentAmount=\{splitPaymentAmount\}/);
     expect(section).toMatch(/paymentInKindAmount=\{paymentInKindAmount\}/);
+    expect(section).toMatch(/decedentAddress=\{decedentAddress\}/);
   });
 });
 
