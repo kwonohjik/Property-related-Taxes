@@ -757,6 +757,8 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    * `market_value`로 판정하는데, 신주 인수·감자 등은 자본거래이지 매매거래가 아니다.
    *
    * ⚠️ `id`가 `deemed-`로 시작한다는 사실로 대신하지 말 것 — 그 문자열은 표시용이다.
+   * 기타재산 평가 분기(`property-valuation.ts`)는 이 표지가 있으면 「유형에 맞는 평가 방법 확인」
+   * 경고를 싣지 않는다 — 금액이 이미 법정 산식으로 정해진 재산이다.
    * ⚠️ 평가액 자체는 바꾸지 않는다(표시 전용). 보충평가 경로 필드로 옮겨 싣는 대안은
    * `property-valuation.ts`의 `standard_price` 분기가 켜져 §66 하한·§61⑤ 임대료환산이
    * 발동하므로 **평가액이 달라질 위험**이 있어 채택하지 않았다.
