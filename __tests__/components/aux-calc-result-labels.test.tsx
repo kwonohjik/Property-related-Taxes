@@ -66,6 +66,21 @@ describe("영농 사후관리 결과 — r2-aux-results-03 트랙별 이자상�
     expect(section.textContent).toContain("이자상당액 (상증령 §16⑧)");
     expect(section.textContent).not.toContain("§16⑩");
   });
+
+  // 과세표준 입력칸 hint도 트랙별 산입 근거 — ⑥2호 트랙에 ④ 전단을 고정으로 보이지 않는다 (RO2612 E2 리뷰)
+  const baseHint = () => screen.getByText(/추징세액은 이 과세표준에 산입액을 더해/).textContent ?? "";
+
+  it("⑥2호 조세포탈 → 과세표준 hint가 상증법 §18의3⑥2호 전단", () => {
+    renderFarming("2026-03-15", "조세포탈 형 확정");
+    expect(baseHint()).toContain("상증법 §18의3⑥2호 전단·상증법 §26 누진");
+    expect(baseHint()).not.toContain("§18의3④");
+  });
+
+  it("④ 처분 → 과세표준 hint가 상증법 §18의3④ 전단", () => {
+    render(<FarmingPostMgmtPage />);
+    expect(baseHint()).toContain("상증법 §18의3④ 전단·상증법 §26 누진");
+    expect(baseHint()).not.toContain("⑥2호");
+  });
 });
 
 describe("영농 사후관리 결과 — r2-aux-results-06 무추징이면 신고기한·적용 일수 없음", () => {

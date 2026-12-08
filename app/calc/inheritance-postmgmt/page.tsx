@@ -239,7 +239,8 @@ function FarmingPostMgmtPageInner() {
           label="원래 상속세 과세표준 (영농공제 반영 후)"
           value={baseTaxableAmount}
           onChange={setBaseTaxableAmount}
-          hint="추징세액은 이 과세표준에 산입액을 더해 재계산한 상속세 증가분(§18의3④ 전단·§26 누진)"
+          // 산입 근거는 트랙마다 다르다 — ④ 처분·종사중단은 법 §18의3④ 전단, ⑥2호 조세포탈·회계부정은 법 §18의3⑥2호 전단 (RO2612 E2 리뷰)
+          hint={`추징세액은 이 과세표준에 산입액을 더해 재계산한 상속세 증가분(${isFourthParaViolation ? INH.FARMING_POSTMGMT_RECAPTURE : INH.FARMING_FRAUD_RECAPTURE} 전단·${INH.TAX_RATE} 누진)`}
         />
         <div className="space-y-1 md:col-span-2">
           <label className="block text-xs font-medium text-gray-600 dark:text-gray-400">
