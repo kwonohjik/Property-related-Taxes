@@ -18,6 +18,7 @@ import { FieldCard } from "@/components/calc/inputs/FieldCard";
 import { evaluateUnlistedSimpleStock } from "@/lib/tax-engine/property-valuation-stock";
 import { applyCapitalIncreaseShareValuation } from "@/lib/tax-engine/property-valuation/dividend-difference-section-63-2-3";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
+import { injectUnlistedV2EvaluationDate } from "@/lib/calc/unlisted-valuation-mode";
 import type { EstateItem, Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { KiwoomValuationResultCard } from "@/components/calc/inheritance/listed-stock/KiwoomValuationResultCard";
 import { useKiwoomValuationFetch } from "@/components/calc/inheritance/listed-stock/useKiwoomValuationFetch";
@@ -391,7 +392,8 @@ function UnlistedStockCard({
   // 협의분할 effectiveValuation 계산 — 선택 모드에 따라 다른 평가 함수 사용
   const effectiveValuation = useMemo(() => {
     if (currentMode === "formal" && item.unlistedStockValuationV2) {
-      const v2 = item.unlistedStockValuationV2;
+      // 평가기준일 칸이 비면 상속개시일·증여일 — ④와 같은 헬퍼(R-1 · ⑧ 협의분할 검사와 같은 값)
+      const v2 = injectUnlistedV2EvaluationDate(item, valuationDate).unlistedStockValuationV2 ?? item.unlistedStockValuationV2;
       if (v2.totalShares > 0 && v2.ownedShares > 0) {
         try {
           const result = evaluateUnlistedStockV2(v2);
