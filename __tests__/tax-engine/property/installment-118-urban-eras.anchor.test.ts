@@ -302,3 +302,85 @@ describe("RO2612 prop-118-installment 리뷰 — 토지 분류별·분리과세 
     expect(r26.installment.eligible).toBe(true);
   });
 });
+
+describe("RO2612 prop-118-same-sigungu-notice — 이 물건만으론 기준액 이하일 때 같은 시·군·구 합산 안내용 echo (운영예규 법118-1 1.①)", () => {
+  it("비주택 2026 splitBase 1,750,000 — 비대상 + splitBase·splitThreshold·splitPeriodText echo, 분할 금액 게이트(splitAmountRule·splitUpper) 없음", () => {
+    const r = calc(1_750_000, 0, 2026);
+    expect(r).toStrictEqual({
+      eligible: false,
+      firstPayment: 1_750_000,
+      secondPayment: 0,
+      basis: "non_housing",
+      splitBase: 1_750_000,
+      splitThreshold: 2_500_000,
+      splitPeriodText: "3개월",
+    });
+  });
+
+  it("경계 — splitBase 정확히 2,500,000은 비대상 + echo / 2,500,001은 대상(기존)", () => {
+    const at = calc(1_000_000, 1_500_000, 2026);
+    expect(at.eligible).toBe(false);
+    expect(at.splitBase).toBe(2_500_000);
+    expect(at.splitThreshold).toBe(2_500_000);
+    const over = calc(1_000_000, 1_500_001, 2026);
+    expect(over.eligible).toBe(true);
+    expect(over.splitAmountRule).toBe("decree_116_1_incl_urban");
+  });
+
+  it("2019 과세연도 본세 4,000,000 — 비대상 echo도 과세연도별(500만원·2개월)", () => {
+    const r = calc(4_000_000, 0, 2019);
+    expect(r.eligible).toBe(false);
+    expect(r.splitThreshold).toBe(5_000_000);
+    expect(r.splitPeriodText).toBe("2개월");
+    expect(r.splitBase).toBe(4_000_000);
+  });
+
+  it("2010 과세연도 — splitEraUnverified만, 기준액 echo 없음(안내 게이트 닫힘)", () => {
+    const r = calc(1_750_000, 0, 2010);
+    expect(r.splitEraUnverified).toBe(true);
+    expect(r.splitThreshold).toBeUndefined();
+    expect(r.splitBase).toBeUndefined();
+  });
+
+  it("주택 — 각 기분 재산세액 ≤ 기준액이면 플래그 없이 연 재산세액 echo(splitBase = 본세 + 도시지역분), 7월·9월 금액 불변", () => {
+    const r = calcInstallment(3_000_000, "housing", { totalSurtax: 2_600_000, urbanAreaTax: 2_000_000, taxYear: 2026 });
+    expect(r.housingSplitNotice).toBeUndefined();
+    expect(r.splitBase).toBe(5_000_000);
+    expect(r.splitThreshold).toBe(2_500_000);
+    expect(r.splitPeriodText).toBe("3개월");
+    expect(r.firstPayment).toBe(2_800_000);
+    expect(r.secondPayment).toBe(2_800_000);
+    expect(r.splitAmountRule).toBeUndefined();
+  });
+
+  it("주택 — 플래그가 켜지는 경우는 종전 그대로(splitBase 없음) · 본세 20만원 이하는 echo 없음 · 2010년은 확인 필요 echo만", () => {
+    const flagged = calcInstallment(3_000_000, "housing", { totalSurtax: 0, urbanAreaTax: 2_000_002, taxYear: 2026 });
+    expect(flagged.housingSplitNotice).toBe(true);
+    expect(flagged.splitBase).toBeUndefined();
+    expect(calcInstallment(200_000, "housing", { totalSurtax: 0, urbanAreaTax: 0, taxYear: 2026 })).toStrictEqual({
+      eligible: false,
+      firstPayment: 200_000,
+      secondPayment: 0,
+      basis: "housing",
+    });
+    const y2010 = calcInstallment(570_000, "housing", { totalSurtax: 0, urbanAreaTax: 0, taxYear: 2010 });
+    expect(y2010.splitThreshold).toBeUndefined();
+    expect(y2010.splitBase).toBeUndefined();
+  });
+
+  it("엔진 전 경로(세액 불변 가드): 건축물 공시 10억 비도시 — 본세 1,750,000 · 납기 내 1,750,000 · 분할 0 + echo", () => {
+    const r = calculatePropertyTax({ objectType: "building", publishedPrice: 1_000_000_000 } as unknown as Input);
+    expect(r.determinedTax).toBe(1_750_000);
+    expect(r.installment).toMatchObject({ eligible: false, firstPayment: 1_750_000, secondPayment: 0, splitBase: 1_750_000, splitThreshold: 2_500_000 });
+  });
+
+  it("엔진 전 경로: 주택 공시 15억 도시지역 — 연 재산세액 4,230,000(본세 2,970,000 + 도시지역분 1,260,000) > 250만원이지만 기분 2,115,000 → 플래그 없음 + 연세액 echo", () => {
+    const r = calculatePropertyTax({ objectType: "housing", publishedPrice: 1_500_000_000, isUrbanArea: true } as unknown as Input);
+    expect(r.determinedTax).toBe(2_970_000);
+    expect(r.surtax.urbanAreaTax).toBe(1_260_000);
+    expect(r.installment.housingSplitNotice).toBeUndefined();
+    expect(r.installment.splitBase).toBe(4_230_000);
+    expect(r.installment.firstPayment).toBe(2_412_000);
+    expect(r.installment.secondPayment).toBe(2_412_000);
+  });
+});

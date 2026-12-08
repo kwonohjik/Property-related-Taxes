@@ -214,14 +214,18 @@ export function calcInstallment(
       secondPayment,
       basis: "housing",
       ...(era
-        ? perInstallmentFirst > era.threshold && {
-            housingSplitNotice: true as const,
-            splitThreshold: era.threshold,
-            splitPeriodText: era.periodText,
-            // 주택 건물분 소방분(§146④ 단서)이 있고 2022년분부터면 §147② 준용 안내
-            ...((regionalResourceTax ?? 0) > 0 &&
-              taxYear >= PROPERTY_CONST.INSTALLMENT_FIRE_SERVICE_FROM_YEAR && { fireServiceSplitNotice: true as const }),
-          }
+        ? perInstallmentFirst > era.threshold
+          ? {
+              housingSplitNotice: true as const,
+              splitThreshold: era.threshold,
+              splitPeriodText: era.periodText,
+              // 주택 건물분 소방분(§146④ 단서)이 있고 2022년분부터면 §147② 준용 안내
+              ...((regionalResourceTax ?? 0) > 0 &&
+                taxYear >= PROPERTY_CONST.INSTALLMENT_FIRE_SERVICE_FROM_YEAR && { fireServiceSplitNotice: true as const }),
+            }
+          : // 각 기분 재산세액이 기준액 이하 — 같은 시·군·구 합산 안내용 echo(운영예규 법118-1 1.①). splitBase = 연 재산세액
+            // (본세 + 도시지역분): 판정 단위(기분별·연세액)가 미확인이라 연세액이 기준액을 넘는 구간을 화면이 따로 밝힌다.
+            { splitBase: perInstallmentTax, splitThreshold: era.threshold, splitPeriodText: era.periodText }
         : { splitEraUnverified: true as const }),
     };
   }
@@ -234,7 +238,17 @@ export function calcInstallment(
   }
   // 법문 「납부세액이 N원을 초과하는 경우」 — 정확히 N원은 비대상
   if (splitBase <= era.threshold) {
-    return { eligible: false, firstPayment: splitBase, secondPayment: 0, basis: "non_housing" };
+    // 이 물건만으로는 비대상 — 같은 시·군·구 안의 다른 재산세 물건과 합산하면 대상이 될 수 있어(운영예규 법118-1 1.①) 안내용 echo만.
+    // splitAmountRule·splitUpper는 싣지 않는다(화면의 분할 금액 분기 게이트).
+    return {
+      eligible: false,
+      firstPayment: splitBase,
+      secondPayment: 0,
+      basis: "non_housing",
+      splitBase,
+      splitThreshold: era.threshold,
+      splitPeriodText: era.periodText,
+    };
   }
   // 분할납부세액 (지방세법 시행령 §116①):
   //   1호 납부할 세액이 구간 경계 이하 → 기준액을 초과하는 금액
