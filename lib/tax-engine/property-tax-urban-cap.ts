@@ -19,8 +19,10 @@
  *   - 종합합산 이관분이 있는 direct: 과세대상 구분이 직전과 달라져(시행령 §118 1호 다목) 본세처럼 상한 없이 안내만
  */
 import { applyRate } from "./tax-utils";
-import { PROPERTY, PROPERTY_CONST } from "./legal-codes";
-import type { PropertyTaxInput, PropertyTaxResult } from "./types/property.types";
+import { PROPERTY } from "./legal-codes";
+import { PROPERTY_CONST } from "./legal-codes";
+import type { PropertyTaxInput } from "./types/property.types";
+import type { PropertyTaxResult } from "./types/property.types";
 
 /** 도시지역분 상한 대상 물건인가 — ⑧(화면)·⑫(Zod)·엔진이 같이 쓴다(분리과세는 와이어 판정 플래그로 저율 토지를 가른다) */
 export function isNonHousingUrbanCapTarget(p: {
