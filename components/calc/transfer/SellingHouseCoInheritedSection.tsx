@@ -54,13 +54,13 @@ export function SellingHouseCoInheritedSection({ value, onChange }: Props) {
             {
               value: "minor",
               label: "소수지분 상속인",
-              description: "지분이 더 큰 상속인이 따로 있음 — 이 주택을 소유한 것으로 보지 않음",
+              description: "상속개시일 현재 상속지분이 더 큰 상속인이 따로 있음 — 이 주택을 소유한 것으로 보지 않음",
               testId: "selling-co-inherited-minor",
             },
             {
               value: "owner",
               label: "소유자로 보는 상속인",
-              description: "지분이 가장 크거나, 지분이 같아 그 주택 거주자 → 최연장자 순서(§155③)상 소유자로 봄 — 주택 수에 산입",
+              description: "상속개시일 현재 상속지분이 가장 크거나, 지분이 같아 그 주택 거주자 → 최연장자 순서(§155③)상 소유자로 봄 — 주택 수에 산입",
               testId: "selling-co-inherited-owner",
             },
             {

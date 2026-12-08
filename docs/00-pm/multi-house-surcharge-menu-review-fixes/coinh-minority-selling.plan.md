@@ -548,3 +548,15 @@
   3. **④ 범위**: 사실 범위(`sellingCoInheritedFactScope`)만 본다 — 주택+권리 수 ≥ 2는 ⑤·⑧만 더한다. 형제 `selling-house-12ho-9ho.ts`의 규약이고, 유효 주택 수 ≤ 1이면 엔진 Step 3이 먼저 끝내므로 주택 수가 줄어 칸이 숨은 뒤 남은 값은 세액에 닿지 않는다.
   4. **수유자 행 맞바꾸기**: 값은 그대로 옮긴다(왕복 보존 SW-1). ④가 수유자면 싣지 않고 엔진도 읽지 않는다.
 - 남은 확인: 다건 편집 화면이 `HousesListSection`을 마운트하는지·이력 복원(V-8)·브라우저 수동 확인(V-10)은 이 단계에서 수행하지 못했다.
+
+## §15 보완 기록 — 검증자 결함 7건 (2026-12-08 · MHS2612-COINH)
+
+| # | 결함 | 재현 | 처리 |
+|---|---|---|---|
+| 1 | `npm run verify:legal` 라이브 판정 없음 | `--id`로 새 규칙 3건만 돌림 → 3건 모두 ERR 「법령 검색 실패」. 원인 probe(`searchLaw` 직접 호출): `ConnectTimeoutError` www.law.go.kr:443 · `curl https://www.law.go.kr/` 15초 타임아웃(같은 셸에서 npm 레지스트리는 200) → **법제처 API 접속 장애**(키워드 불일치 FAIL이 아님) | 코드 변경 없음. 키워드는 KoreanLaw MCP 원문 대조(§1.3)까지만 확인된 상태로 남는다 — 접속이 되는 환경에서 `npm run verify:legal -- --id TRANSFER_DECREE.CO_INHERITED_COUNT_167_3_2_2HO` · `-- --id 167_3_2_REFERENCE_167_1`(2건)을 다시 돌려야 한다 |
+| 2 | 브라우저 확인·E2E 없음 | — | U8 E2E `e2e/transfer-selling-co-inherited-minority.spec.ts` 3건 추가 · 로컬 Playwright(headless, `E2E_PORT=3147`) 3건 통과: E1 단건 칸 → 「소수지분 상속인」 → 요청 본문 양도 행 `isCoInherited true`·`isLargestCoInheritedShareholder false` → totalTax 582,598,500 · 결과 라벨 표시 / E1+ 칸 끔 → 본문에 키 없음 · 1,327,903,500 / E2 **다건 편집 화면**에서 같은 칸 1개 노출 → 합산 본문 양도 행에 같은 키 · totalTax 582,598,500(V-8 다건 마운트 해소). 이력 복원(V-8 앞 절반)은 하지 않았다. 사람이 직접 한 수동 확인이 아니다 |
+| 3 | 도달 불가 코드·미작성 anchor | 코드 확인 | O-6대로 삭제하지 않고 `multi-house-surcharge.ts`의 `otherAnalogy`·의무기간 경고 선택 두 곳에 「도달 불가 · 알려진 한계」 주석. E14(1호 겹침 — `region: "non_capital"` legacy + fallback 조정으로 시료 성립, Step 4.5 `low_price_local_house`가 먼저 · 매입 지분 확인 필요 없음) · T5(표 ⑤ 소수지분 명부 행 → 행 판정 none·새 사유 / h3 행·headline multi_house_2 · 최대지분 대조군 3plus) · MU(겸용주택 양도 소수지분 → 새 사유 · 대조군 3plus · 세액 감소) anchor 추가 |
+| 4 | Step 4.6 detail 「장기보유특별공제 적용」 고정 | 코드 확인 — 보유기간과 무관한 고정 템플릿(§4.2 제안 문구 그대로) | 「법 §104⑦ 세율 비적용 · **중과에 따른 장기보유특별공제 배제 없음**」으로 바꿨다(공제액은 보유기간이 정한다 — 조건 없이 맞는 표현). §4.2 제안 문구는 이 문구로 대체한다. anchor E1′ |
+| 5 | 3지선다에 지위 판정 기준 시점 없음 | 사전-2020-법규재산-0566 회신 원문 KoreanLaw MCP 재조회: 「공동상속주택의 소유자 판정은 상속개시일을 기준으로 하는 것」 확인 | 선택지 minor·owner 설명에 「상속개시일 현재 상속지분」, 정적 안내(`CO_INHERITED_PURCHASED_SHARE_NOTICE`)에 「상속개시일 현재 상속지분으로 판정 — 상속 뒤 매입으로 지금 지분이 가장 커졌어도 지위 판정에 넣지 않음」. 명부 행 「본인이 최대지분 상속인」은 이미 「최대지분 판정 기준일은 상속개시일」 문장이 있어(`HouseEntryEditor.tsx` 안내 문단 · `field-catalog-houses.ts` hint) 바꾸지 않았다. 세액 로직 변경 없음 |
+| 6 | leaf 유추 문구(basis·label) 무방비 | 뮤테이션 재현 계획대로 | L1을 소송(detail 전문)·부득이·10호 3갈래로 넓히고 L1d에 오케스트레이터 쪽 상수 문자열을 고정. 뮤테이션: `labelFor` 유추 라벨 → 「2주택 중과배제」, `basisFor` 유추 갈래 → 일반 근거 — 둘 다 L1·L1b 실패(종전 0건). 10호 갈래는 `HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_LABEL`을 직접 써 L1c가 지킨다 |
+| 7 | P5·U1의 D2 시료가 실제로는 토지 | 뮤테이션 재현(`!effectiveBuildingCauseMix(primary) &&` → `true &&`): 보완 전 통과 | P5·U1에 D2 시료(`hasSeperateLandAcquisitionDate` · `landCauseHost: "inheritance"` · `landAcquisitionCause: "purchase"`)를 넣고 토지 시료는 「주택 아님」 행으로 분리 · U1에 D2 불성립 대조군(토지도 상속 → 열림). 같은 뮤테이션에서 P5·U1 실패 확인 |

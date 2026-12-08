@@ -79,6 +79,14 @@ describe("④ 양도 행 공동상속 — 3지선다 변환", () => {
     const se: Se = { isCoInherited: true, coInheritedShareAnswer: "minor" };
     expect(sellingRow(se, { acquisitionCause: "purchase" }).isCoInherited).toBeUndefined();
     expect(sellingRow(se, { nonHeirBequest: true }).isCoInherited).toBeUndefined();
+    // D2 — 주택 양도 · 건물만 상속 + 토지 매매(`effectiveBuildingCauseMix` 성립). 양도 행은 만들어지지만 공동상속 키는 없다.
+    const d2 = sellingRow(se, { hasSeperateLandAcquisitionDate: true, landCauseHost: "inheritance", landAcquisitionCause: "purchase" });
+    expect(d2.id).toBe("selling");
+    expect(d2.isCoInherited).toBeUndefined();
+    expect(d2.isLargestCoInheritedShareholder).toBeUndefined();
+  });
+  it("[P5b] 주택 아님 — 토지 양도는 양도 행 자체가 없다", () => {
+    const se: Se = { isCoInherited: true, coInheritedShareAnswer: "minor" };
     expect(sellingRow(se, { assetKind: "land" }).isCoInherited).toBeUndefined();
   });
 });

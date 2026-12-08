@@ -45,10 +45,20 @@ describe("U1 sellingCoInheritedVisible — 노출 격자", () => {
   it("열림: 주택 + 상속 + 주택 수 2", () => {
     expect(sellingCoInheritedVisible(form())).toBe(true);
   });
-  it("닫힘: 매매 취득 · 수유자 · 건물만 상속(D2) · 주택 수 1 · 토지 양도", () => {
+  it("닫힘: 매매 취득 · 수유자 · 건물만 상속(D2) · 주택 수 1", () => {
     expect(sellingCoInheritedVisible(form({ acquisitionCause: "purchase" }))).toBe(false);
     expect(sellingCoInheritedVisible(form({ nonHeirBequest: true }))).toBe(false);
+    expect(
+      sellingCoInheritedVisible(form({ hasSeperateLandAcquisitionDate: true, landCauseHost: "inheritance", landAcquisitionCause: "purchase" })),
+    ).toBe(false);
     expect(sellingCoInheritedVisible(form({}, { householdHousingCount: "1", houses: [] }))).toBe(false);
+  });
+  it("D2 대조군 — 토지 분리 취득일만 켜고 토지도 상속이면(D2 불성립) 열림", () => {
+    expect(
+      sellingCoInheritedVisible(form({ hasSeperateLandAcquisitionDate: true, landCauseHost: "inheritance", landAcquisitionCause: "inheritance" })),
+    ).toBe(true);
+  });
+  it("닫힘: 주택 아님(토지 양도)", () => {
     expect(sellingCoInheritedVisible(form({ assetKind: "land" }))).toBe(false);
   });
 });
@@ -82,6 +92,10 @@ describe("U3 위젯", () => {
   it("매입 지분 안내와 §155⑲ 안내가 정적으로 있다 · 칸 자리에 data-field 앵커가 있다", () => {
     render(<SellingHouseCoInheritedSection value={{ isCoInherited: true }} onChange={() => {}} />);
     expect(screen.getByTestId("selling-co-inherited-purchased-share-notice").textContent).toContain("0566");
+    // 지위 판정 기준 시점 — 상속 뒤 매입으로 지금 최대지분이 된 사용자가 「소유자로 보는 상속인」을 고르지 않게(사전-2020-법규재산-0566)
+    expect(screen.getByTestId("selling-co-inherited-purchased-share-notice").textContent).toContain("상속개시일 현재 상속지분으로 판정");
+    expect(screen.getByTestId("selling-co-inherited-minor").closest("label")?.textContent).toContain("상속개시일 현재");
+    expect(screen.getByTestId("selling-co-inherited-owner").closest("label")?.textContent).toContain("상속개시일 현재");
     expect(screen.getByTestId("selling-co-inherited-155-19-notice").textContent).toContain("§155⑲");
     expect(document.querySelector('[data-field="sellingHouseExclusion.coInheritedShareAnswer"]')).not.toBeNull();
   });
