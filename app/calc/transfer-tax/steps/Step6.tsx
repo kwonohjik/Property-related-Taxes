@@ -102,7 +102,7 @@ export function Step6({
           <SectionHeader title="신고불성실가산세" description="국세기본법 §47의2·§47의3" />
           <div className="space-y-3">
 
-            <div className="space-y-1.5">
+            <div className="space-y-1.5" data-field="filingType">
               <label className="block text-sm font-medium">신고 유형</label>
               <RadioCardGroup
                 name="filingType"
