@@ -24,6 +24,8 @@ import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
 import type { HeadlineTax } from "@/lib/calc/result-headline-tax";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
+import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
 // ⑲ 세액감면대상금액은 조문별로 기준이 다르다(§77·§77의3 = 양도소득금액 전액 / §77의2 = 대토보상분 echo).
 // 화면·신고서와 **같은 헬퍼**를 써야 값이 갈리지 않는다 — 순수 함수라 레이어 역행 없이 재사용한다
 // (dual-truth 회피: memory `single-source-engine-helper`).
@@ -302,7 +304,7 @@ function InheritanceGiftSection({
         )}
         {/* 합산배제 스트림은 단일 경로에선 산출세액에 이미 합쳐져 있다 — 2-스트림(특례 유형 echo가 있는 결과)에서만 따로 더한다 */}
         {r.specialTreatmentType !== undefined && isRecord(r.aggregationExcludedDetail) && (
-          <View style={s.row}><Text style={s.lbl}>합산배제 증여재산 세액 (§47①)</Text><Text style={s.val}>+ {fmt(r.aggregationExcludedDetail.finalTax)}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>합산배제 증여재산 세액 ({GIFT.AGGREGATION_EXCLUDED_PROPERTY})</Text><Text style={s.val}>+ {fmt(r.aggregationExcludedDetail.finalTax)}</Text></View>
         )}
         {num(r.finalTax) !== undefined && (
           <View style={num(r.totalPayableWithPenalty) !== undefined ? s.rowBg : s.rowLast}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.finalTax)}</Text></View>
@@ -332,8 +334,8 @@ function InheritanceGiftSection({
 
 /** 증여세 특례 스트림 조문 — 화면 `GiftTwoStreamDetailSection`과 같은 구분(창업자금 §30의5 · 가업승계 §30의6) */
 function giftSpecialLawLabel(type: unknown): string {
-  if (type === "startup") return " (조특법 §30의5 창업자금)";
-  if (type === "family_business") return " (조특법 §30의6 가업승계)";
+  if (type === "startup") return ` (${TAX_CREDIT.STARTUP_FUND} 창업자금)`;
+  if (type === "family_business") return ` (${TAX_CREDIT.FAMILY_BUSINESS} 가업승계)`;
   return "";
 }
 
