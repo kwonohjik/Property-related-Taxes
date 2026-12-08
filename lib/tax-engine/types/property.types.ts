@@ -343,20 +343,42 @@ export interface InstallmentInfo {
   eligible: boolean;
   /** 1차 납부액 — 주택: 7월 / 비주택: 납부기한까지 납부할 세액 */
   firstPayment: number;
-  /** 2차 납부액 — 주택: 9월 / 비주택: 분할납부세액(납부기한이 지난 날부터 3개월 이내) */
+  /** 2차 납부액 — 주택: 9월 / 비주택: 분할납부세액(납부기한이 지난 날부터 과세연도별 기간 이내 — `splitPeriodText`) */
   secondPayment: number;
   /**
    * 분납 근거 echo (세액 무관 — 결과 화면 문구 분기용, RO2612 view-acq-prop-comp-07).
-   * housing = §115①3호 7·9월 1/2 / non_housing = §118 분할납부(납부기한이 지난 날부터 3개월 이내).
+   * housing = §115①3호 7·9월 1/2 / non_housing = §118 분할납부(납부기한이 지난 날부터 과세연도별 기간 이내 — `splitPeriodText`).
    * 이 필드 이전에 저장된 이력에는 없다.
    */
   basis?: "housing" | "non_housing";
   /**
-   * 비주택 분할납부세액 산정 기준 echo — 분할납부 대상(eligible) 비주택에만 "decree_116_1".
-   * firstPayment = 납부기한까지 납부할 세액, secondPayment = 시행령 §116① 분할납부세액(500만원 이하: 250만원 초과 금액 /
-   * 500만원 초과: 100분의 50 — 최대 금액). 이 필드가 없는 비주택 이력은 종전 1/2 균등 금액이라 화면이 금액을 싣지 않는다.
+   * 비주택 분할납부세액 산정 기준 echo — 분할납부 대상(eligible) 비주택에만 싣는다.
+   * - "decree_116_1_incl_urban": 기준 세액 = 재산세 본세 + §112 도시지역분(지방세법 §112①·운영예규 법118-1 1.①).
+   *   firstPayment = 납부기한까지 납부할 세액, secondPayment = 시행령 §116① 분할납부세액(구간 이하: 기준액 초과 금액 /
+   *   구간 초과: 100분의 50 — 최대 금액). 기준액·구간·기간은 아래 split* echo(과세연도별).
+   * - "decree_116_1": 종전 이력(본세만 기준) — 금액이 새 기준과 달라 화면이 금액을 싣지 않고 기준 문구만 그린다.
+   * 필드가 없는 비주택 이력은 종전 1/2 균등 금액이라 마찬가지로 금액을 싣지 않는다.
    */
-  splitAmountRule?: "decree_116_1";
+  splitAmountRule?: "decree_116_1" | "decree_116_1_incl_urban";
+  /** 분할납부 기준 세액 = 재산세 본세 + 도시지역분 (decree_116_1_incl_urban 비주택) */
+  splitBase?: number;
+  /** 분할납부 기준 세액에 포함된 §112 도시지역분 (decree_116_1_incl_urban 비주택) */
+  splitUrbanAreaTax?: number;
+  /** 과세연도별 법 §118 기준액 — 납부세액이 이 금액을 「초과」하면 분할납부 (2011~2017·2018~2019: 500만원 / 2020~: 250만원) */
+  splitThreshold?: number;
+  /** 과세연도별 시행령 §116① 구간 경계 (1천만원 또는 500만원) */
+  splitUpper?: number;
+  /** 과세연도별 분할납부기간 문구 — 납부기한이 지난 날부터 N 이내 ("45일"·"2개월"·"3개월") */
+  splitPeriodText?: string;
+  /**
+   * 주택 §118 안내 플래그 — 각 기분 재산세액(본세 + 도시지역분, 홀수 원은 1차)이 그 연도 기준액을 넘을 때만 true.
+   * 금액은 계산하지 않는다(판정 단위 — 기분별·연세액 — 근거 미확보). 7월·9월 1/2(§115①3호) 금액은 그대로.
+   */
+  housingSplitNotice?: true;
+  /** 소방분 지역자원시설세 §147② 준용 안내 대상(2022년분부터) — 건축물·선박, 주택은 건물분 소방분(§146④ 단서)이 산출되고 `housingSplitNotice`일 때 */
+  fireServiceSplitNotice?: true;
+  /** 2011년 전 과세연도 — §118 분할납부 기준 근거 미확보로 안내·금액을 싣지 않았다(확인 필요) */
+  splitEraUnverified?: true;
 }
 
 /**
