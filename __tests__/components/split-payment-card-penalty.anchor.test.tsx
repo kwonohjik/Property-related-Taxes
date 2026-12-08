@@ -5,10 +5,16 @@
  * 그래서 가산세가 있으면 1차 납부 = (결정세액 + 가산세) − 분납액 = (53).
  * 입력: 2025-01-01 모→자 아파트 10억 · 정기신고 + 납부지연(미납 109,125,000 · 납부일 2025-05-20) · 분납 최대.
  */
-import { describe, it, expect, afterEach } from "vitest";
-import { render, screen, cleanup } from "@testing-library/react";
+import { describe } from "vitest";
+import { it } from "vitest";
+import { expect } from "vitest";
+import { afterEach } from "vitest";
+import { render } from "@testing-library/react";
+import { screen } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { SplitPaymentCard } from "@/components/calc/results/installment/SplitPaymentCard";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import type { GiftTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
@@ -52,6 +58,11 @@ describe("SplitPaymentCard — 가산세가 있으면 1차 납부에 포함", ()
     expect(screen.getByTestId("split-payment-second").textContent).toBe(formatKRW(row("(52)")));
     expect(screen.getByTestId("split-payment-penalty").textContent).toBe(formatKRW(456_142));
     expect(screen.getByText("1차 납부 (가산세 포함)")).toBeTruthy();
+    // 가산세 종류를 단정하지 않는다(이 사례는 납부지연가산세만 있다) · 기한은 무엇의 기한인지 밝힌다
+    expect(screen.getByText("가산세")).toBeTruthy();
+    expect(screen.queryByText(/신고불성실/)).toBeNull();
+    expect(screen.getByText(`법정신고기한 ${displayDueDate("2025-04-30")}`)).toBeTruthy();
+    expect(screen.getByText("1차 납부(가산세 포함) + 분납기한 이내 분납")).toBeTruthy();
   });
 
   it("[CARD-NO-PENALTY] 가산세 없으면 종전 그대로 — 1차 납부 = 결정세액 − 분납액", () => {
@@ -66,5 +77,7 @@ describe("SplitPaymentCard — 가산세가 있으면 1차 납부에 포함", ()
     expect(screen.getByTestId("split-payment-first").textContent).toBe(formatKRW(109_125_000));
     expect(screen.queryByTestId("split-payment-penalty")).toBeNull();
     expect(screen.getByText("1차 납부 (신고기한 이내)")).toBeTruthy();
+    expect(screen.getByText(`기한 ${displayDueDate("2025-04-30")}`)).toBeTruthy();
+    expect(screen.getByText("신고기한 내 납부 + 분납기한 이내 분납")).toBeTruthy();
   });
 });

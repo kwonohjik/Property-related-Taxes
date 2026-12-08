@@ -23,10 +23,13 @@
  * 입력: `gift-filing-penalty-g07b1.anchor.test.ts`와 같은 2025-01-01 모→자 아파트 10억.
  */
 
-import { describe, it, expect } from "vitest";
+import { describe } from "vitest";
+import { it } from "vitest";
+import { expect } from "vitest";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import type { InheritanceGiftPenaltyInput } from "@/lib/tax-engine/inheritance-gift-penalty";
-import type { GiftTaxInput, GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { GiftTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 function gi(pen?: InheritanceGiftPenaltyInput, onTime = true, split = false): GiftTaxInput {
   return {
