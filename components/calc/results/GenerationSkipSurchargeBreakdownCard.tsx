@@ -346,8 +346,13 @@ function Row({ number, label, amount, highlight, muted, formula }: RowProps) {
           {amount === null ? "—" : amount.toLocaleString()}
         </span>
       </div>
-      {expanded && formula && (
-        <div className="ml-3 px-3 py-2 text-caption text-gray-600 dark:text-gray-400 bg-rose-50/60 dark:bg-rose-900/20 rounded-md space-y-1 print:block">
+      {/* 접혀 있어도 DOM에 남겨 인쇄에서 펼친다 — 조건부 언마운트면 print:block이 무효다 (RO2612 view-gift-09) */}
+      {formula && (
+        <div
+          className={`ml-3 px-3 py-2 text-caption text-gray-600 dark:text-gray-400 bg-rose-50/60 dark:bg-rose-900/20 rounded-md space-y-1 ${
+            expanded ? "block" : "hidden print:block"
+          }`}
+        >
           <FormulaText value={formula} />
         </div>
       )}

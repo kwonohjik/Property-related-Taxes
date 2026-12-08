@@ -83,7 +83,7 @@ export function calcGiftTax(
   //   specialTreatment 선택 시 특례 스트림과 일반 스트림을 분리 계산.
   //   §30의5⑪: 일반 자산은 특례 스트림 과세가액에 §47② 합산 금지.
   //   §30의5①후단: 특례 prior는 기간무관 합산.
-  //   §30의5⑫: §69(신고세액공제) 배제 (특례 스트림에만 적용).
+  //   §30의5⑪(2022.12.31.까지 ⑩): §69(신고세액공제) 배제 (특례 스트림에만 적용).
   // ─────────────────────────────────────────────
   if (input.creditInput?.specialTreatment) {
     return calcGiftTaxTwoStream(input, options, brackets);

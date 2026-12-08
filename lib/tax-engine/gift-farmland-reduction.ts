@@ -72,6 +72,12 @@ export interface FarmlandGiftReductionResult {
   limitLawRef: string;
   /** 5년 누적 감면 (기감면 + ㉤) */
   cumulative5yrReduction: number;
+  /** ㉡ echo — 엔진이 실제로 쓴 합산 산출세액(손자 영농자녀면 ⑬). 결과 카드가 역산하지 않도록 (RO2612 view-gift-01) */
+  aggregatedComputedTax: number;
+  /** ㉠ echo — 엔진이 실제로 쓴 직전 회차 산출세액(손자 영농자녀면 직전 ⑬) */
+  priorComputedTax: number;
+  /** ㉣ 안분 분모 echo — 금번 증여재산 평가액 합계(농지 + 비농지). 농지가액보다 크면 안분 */
+  currentTotalGiftValue: number;
   breakdown: CalculationStep[];
   warnings: string[];
 }
@@ -180,6 +186,9 @@ export function calcFarmlandGiftReduction(
     excessFarmlandValue,
     limitLawRef,
     cumulative5yrReduction,
+    aggregatedComputedTax,
+    priorComputedTax,
+    currentTotalGiftValue,
     breakdown,
     warnings,
   };
@@ -236,7 +245,7 @@ export function deriveFarmlandReduction(
   });
 }
 
-/** GiftTaxResult.farmlandReductionDetail 매핑 — breakdown·warnings 제외 8필드 (orchestrator 1줄용) */
+/** GiftTaxResult.farmlandReductionDetail 매핑 — breakdown·warnings 제외 11필드 (orchestrator 1줄용) */
 export function toFarmlandReductionDetail(
   r: FarmlandGiftReductionResult,
 ): Omit<FarmlandGiftReductionResult, "breakdown" | "warnings"> {
@@ -249,5 +258,8 @@ export function toFarmlandReductionDetail(
     excessFarmlandValue: r.excessFarmlandValue,
     limitLawRef: r.limitLawRef,
     cumulative5yrReduction: r.cumulative5yrReduction,
+    aggregatedComputedTax: r.aggregatedComputedTax,
+    priorComputedTax: r.priorComputedTax,
+    currentTotalGiftValue: r.currentTotalGiftValue,
   };
 }

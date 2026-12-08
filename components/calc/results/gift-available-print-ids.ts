@@ -14,6 +14,7 @@ import { isSimpleModeUnlisted } from "@/lib/calc/unlisted-valuation-mode";
 import { isInstallmentEligible } from "@/lib/tax-engine/credits/installment-payment";
 import { isInstallmentSplitEligible } from "@/lib/tax-engine/credits/installment-split";
 import { hasBuildingStdReport } from "@/components/calc/results/BuildingStdPriceReportSection";
+import { hasGiftTwoStreamDetail } from "@/components/calc/results/GiftTwoStreamDetailSection";
 
 export function buildGiftAvailablePrintIds({
   result,
@@ -43,7 +44,9 @@ export function buildGiftAvailablePrintIds({
   s.add("tax-summary");
   if (result.generationSkipSurchargeDetail || result.generationSkipProvisoApplied)
     s.add("gen-skip-surcharge");
-  if (result.totalTaxCredit > 0) s.add("tax-credit");
+  // 카드(TaxCreditBreakdownCard) 자체 술어와 같다 — 일반 증여분 공제. 합산배제분만 공제가 있으면
+  // 결과 합계 totalTaxCredit은 0보다 커도 카드가 null이라 빈 섹션이 인쇄됐다(RO2612 view-gift-05).
+  if (result.creditDetail.totalCredit > 0) s.add("tax-credit");
   if (priorGifts.length > 0) s.add("prior-gift");
   if (result.filingFormRows && result.filingFormRows.length > 0)
     s.add("filing-form-10");
@@ -63,10 +66,13 @@ export function buildGiftAvailablePrintIds({
     s.add("listed-stock-besshi");
   if (isInstallmentEligible(result.finalTax)) s.add("installment");
   if (isInstallmentSplitEligible(result.finalTax, filingDeadline)) s.add("split-payment");
-  if (result.donorPaidTaxGrossUp?.applied) s.add("donor-paid-grossup");
+  // 연대납세의무로 gross-up이 적용되지 않은 안내도 같은 섹션에 그린다(RO2612 print-wiring-04)
+  if (result.donorPaidTaxGrossUp?.applied || result.donorPaidTaxGrossUp?.reasonNotApplied === "joint_liability")
+    s.add("donor-paid-grossup");
   if (result.farmlandReductionDetail) s.add("farmland-reduction");
   if (result.warnings.length > 0) s.add("warnings");
-  if (transferTaxResults.length > 0) s.add("burdened-transfer-tax");
+  // 부담부증여 양도세 계산 실패 배너도 같은 섹션에 그린다(RO2612 print-wiring-04)
+  if (transferTaxResults.length > 0 || transferTaxError) s.add("burdened-transfer-tax");
   if (stockTransferTaxResults.length > 0) s.add("burdened-stock-transfer-tax");
   // 세부담 비교 카드 — 부동산 또는 주식 양도세가 1건 이상 있어야 노출
   if (
@@ -79,5 +85,7 @@ export function buildGiftAvailablePrintIds({
   if (simultaneousResults && simultaneousResults.length > 0) {
     s.add("simultaneous-filing-10");
   }
+  if (hasGiftTwoStreamDetail(result)) s.add("two-stream-detail");
+  if (result.appliedLaws.length > 0) s.add("applied-laws");
   return s;
 }

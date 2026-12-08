@@ -9,6 +9,10 @@
  *   ㉮ 감면범위 = 농지가액 × ㉤ / ㉣ / ㉯ 초과분 = 농지가액 − ㉮ (일반 증여세 합산과세)
  *
  * 차감세액(§69 전) = ㉡ − §58 − ㉤. 결정세액(§69 후)은 본표 참조.
+ *
+ * ㉡·㉠·안분 분모는 엔진 echo(`aggregatedComputedTax`·`priorComputedTax`·`currentTotalGiftValue`)를
+ * 그대로 쓴다 — 결과의 ⑦로 역산하면 손자 영농자녀(㉡ = ⑬)·농지 + 비농지 혼합(㉣ 안분)에서
+ * 음수 ㉠·없는 직전 회차 세액이 찍힌다(RO2612 view-gift-01). echo가 없는 이전 저장 결과는 그 행을 그리지 않는다.
  */
 
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -17,17 +21,19 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
 
 interface Props {
   detail: NonNullable<GiftTaxResult["farmlandReductionDetail"]>;
-  /** ㉡ 합산 산출세액 (result.computedTax) */
-  computedTax: number;
   /** §58 기납부세액공제 (result.creditDetail.giftTaxCredit) */
   priorTaxCredit: number;
 }
 
-export function FarmlandReductionCard({ detail, computedTax, priorTaxCredit }: Props) {
-  // ㉠ 직전 회차 산출세액 = ㉡ − ㉣ (한도 미적용 안분 분모 기준)
-  const priorComputedTax = computedTax - detail.farmlandComputedTax;
+export function FarmlandReductionCard({ detail, priorTaxCredit }: Props) {
+  const aggregated = detail.aggregatedComputedTax;
+  const prior = detail.priorComputedTax;
+  const hasEcho = aggregated != null && prior != null;
+  // 농지 + 비농지 혼합 — ㉣를 금번 증여재산가액 비율로 안분한다(엔진 R-2)
+  const totalGiftValue = detail.currentTotalGiftValue;
+  const isMixed = totalGiftValue != null && detail.farmlandValue < totalGiftValue;
   // 차감세액(§69 전) = ㉡ − §58 − ㉤
-  const reducedTax = computedTax - priorTaxCredit - detail.reductionAmount;
+  const reducedTax = hasEcho ? aggregated - priorTaxCredit - detail.reductionAmount : null;
   const limitReached = detail.cumulative5yrReduction >= 100_000_000;
   // 한도 조문 — 엔진이 증여일 시행본 항(②·③·④)을 고른다. 이 필드 도입 전 저장 결과는 항 없이 표시.
   const limitLawRef = detail.limitLawRef ?? "조특법 §133";
@@ -47,18 +53,32 @@ export function FarmlandReductionCard({ detail, computedTax, priorTaxCredit }: P
           <span>감면농지 평가액</span>
           <span className="font-mono tabular-nums">{formatKRW(detail.farmlandValue)}</span>
         </div>
-        <div className="flex items-center justify-between px-3 py-2">
-          <span>합산 산출세액 ㉡</span>
-          <span className="font-mono tabular-nums">{formatKRW(computedTax)}</span>
-        </div>
-        <div className="flex items-center justify-between px-3 py-2">
-          <span>− 직전 회차 산출세액 ㉠</span>
-          <span className="font-mono tabular-nums">{formatKRW(priorComputedTax)}</span>
-        </div>
+        {hasEcho && (
+          <>
+            <div className="flex items-center justify-between px-3 py-2">
+              <span>합산 산출세액 ㉡</span>
+              <span className="font-mono tabular-nums">{formatKRW(aggregated)}</span>
+            </div>
+            <div className="flex items-center justify-between px-3 py-2">
+              <span>− 직전 회차 산출세액 ㉠</span>
+              <span className="font-mono tabular-nums">{formatKRW(prior)}</span>
+            </div>
+          </>
+        )}
         <div className="flex items-center justify-between px-3 py-2 font-semibold bg-emerald-100/60 dark:bg-emerald-900/20 rounded-lg">
           <span>농지분 산출세액 ㉣</span>
           <span className="font-mono tabular-nums">{formatKRW(detail.farmlandComputedTax)}</span>
         </div>
+        {hasEcho && isMixed && (
+          <div className="flex items-center gap-1.5 flex-wrap px-3 text-xs text-emerald-700 dark:text-emerald-300">
+            <span>= (㉡ {formatKRW(aggregated)} − ㉠ {formatKRW(prior)}) ×</span>
+            <Frac
+              top={`농지가액 ${formatKRW(detail.farmlandValue)}`}
+              bottom={`금번 증여재산가액 ${formatKRW(totalGiftValue)}`}
+            />
+            <span>(농지 외 재산이 함께 증여되어 농지분만 감면 대상)</span>
+          </div>
+        )}
 
         <div className="flex items-center justify-between px-3 py-2">
           <span>5년 감면한도 잔여 (1억원 − 기감면)</span>
@@ -101,10 +121,12 @@ export function FarmlandReductionCard({ detail, computedTax, priorTaxCredit }: P
       </div>
 
       {/* 차감세액(§69 전) */}
-      <div className="flex items-center justify-between px-3 py-2 font-semibold bg-emerald-100/60 dark:bg-emerald-900/20 rounded-lg text-sm">
-        <span>차감세액 (㉡ − §58 기납부 − 농지 감면세액)</span>
-        <span className="font-mono tabular-nums">{formatKRW(reducedTax)}</span>
-      </div>
+      {reducedTax != null && (
+        <div className="flex items-center justify-between px-3 py-2 font-semibold bg-emerald-100/60 dark:bg-emerald-900/20 rounded-lg text-sm">
+          <span>차감세액 (㉡ − §58 기납부 − 농지 감면세액)</span>
+          <span className="font-mono tabular-nums">{formatKRW(reducedTax)}</span>
+        </div>
+      )}
       <p className="px-3 text-xs text-muted-foreground">
         신고세액공제(§69) 적용 후 최종 결정세액은 증여세 본표를 참조하세요.
       </p>

@@ -165,9 +165,14 @@ function SingleStockTransferResultCard({
       */}
       <CalculationWarningsCard warnings={result.warnings} className="m-4 mb-0" />
 
-      {/* 상세 펼침 */}
-      {detailOpen && (
-        <div className="border-t border-emerald-200 dark:border-emerald-700 bg-emerald-50/30 dark:bg-emerald-900/10 px-4 py-3 space-y-1.5 text-xs text-gray-600 dark:text-gray-300">
+      {/* 상세 펼침 — 조건부 언마운트 금지: 토글 버튼은 print:hidden이라 접힌 채 인쇄하면 산식이 빠졌다.
+          형제 부동산 카드와 같은 print-only-css-toggle 패턴(RO2612 view-gift-08). */}
+      <div
+        className={
+          (detailOpen ? "block" : "hidden print:block") +
+          " border-t border-emerald-200 dark:border-emerald-700 bg-emerald-50/30 dark:bg-emerald-900/10 px-4 py-3 space-y-1.5 text-xs text-gray-600 dark:text-gray-300"
+        }
+      >
           <p className="font-semibold text-emerald-700 dark:text-emerald-300 mb-1">
             산식 상세 (소령 §159①1호 안분)
           </p>
@@ -205,8 +210,7 @@ function SingleStockTransferResultCard({
           <p className="text-amber-700 dark:text-amber-400">
             ※ 부담부증여(장외양도) — isOnMarketTransaction=false 고정 (§94①3가목2)
           </p>
-        </div>
-      )}
+      </div>
     </div>
   );
 }

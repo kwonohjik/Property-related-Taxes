@@ -13,7 +13,8 @@ import {
  * 설계: docs/02-design/features/selective-print-6tax.ui.design.md §1.3
  * - `allGroups` props로 세목별 레지스트리 주입 (상속세 하드코딩 제거)
  * - 계층형 체크박스 트리(그룹=부모 indeterminate, leaf=자식)
- * - 기본 전체 미선택, "전체 선택"/"전체 해제" 단축, 선택 0건이면 인쇄 버튼 disabled
+ * - 기본 전체 미선택, "전체 선택"/"전체 해제" 단축, 화면 인쇄 대상(screen 채널) 선택 0건이면 인쇄 버튼 disabled
+ * - PDF 전용 leaf(screen 채널 없음)는 「PDF 전용」 표지를 붙이고 화면 인쇄 버튼을 켜지 않는다
  * - 가용 노드(availableIds)만 표시 — 데이터 없는 서식 선택 방지
  * - 패널 자체 print:hidden
  */
@@ -77,6 +78,11 @@ export function PrintSelectionPanel({
 
   const allAvailable = useMemo(() => leaves.map((c) => c.id), [leaves]);
   const selectedCount = allAvailable.filter((id) => selectedIds.has(id)).length;
+  // 화면 인쇄(window.print)에 실제로 나오는 선택 — screen 채널 leaf만. PDF 전용 leaf(예: 증여세
+  // 「과세 요약」)만 골라도 인쇄 버튼이 켜져 빈 인쇄물이 나왔다 (RO2612 print-wiring-05).
+  const screenSelectedCount = leaves.filter(
+    (c) => c.channel.includes("screen") && selectedIds.has(c.id)
+  ).length;
 
   // 서버 PDF에 실제 포함될 항목 (선택 ∩ pdf 채널 ∩ 가용) — shared 단일 헬퍼 (groups 명시)
   const pdfSelected = useMemo(
@@ -138,6 +144,11 @@ export function PrintSelectionPanel({
               aria-label={leaf.label}
             />
             <span>{leaf.label}</span>
+            {!leaf.channel.includes("screen") && (
+              <span className="rounded border border-sky-300 px-1.5 py-0.5 text-micro text-sky-700 dark:border-sky-700 dark:text-sky-300">
+                PDF 전용
+              </span>
+            )}
           </label>
         ))}
       </div>
@@ -169,7 +180,12 @@ export function PrintSelectionPanel({
             type="button"
             data-testid="print-selected-button"
             onClick={() => window.print()}
-            disabled={selectedCount === 0}
+            disabled={screenSelectedCount === 0}
+            title={
+              selectedCount > 0 && screenSelectedCount === 0
+                ? "PDF 전용 항목은 「선택 항목 PDF」로 출력하세요"
+                : undefined
+            }
             className="inline-flex items-center gap-1.5 rounded-md bg-sky-700 px-4 py-2 text-sm font-medium text-white hover:bg-sky-800 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             <Printer className="h-4 w-4" />

@@ -320,5 +320,13 @@ export interface GiftTaxResult extends TaxResultMeta {
     /** 5년 1억 한도 조문(증여일 시행본 조특법 §133 ②·③·④). 이 필드 도입 전 저장된 결과엔 없음 → 화면은 「조특법 §133」 */
     limitLawRef?: string;
     cumulative5yrReduction: number; // 5년 누적 감면 echo(1억 도달)
+    /**
+     * ㉡·㉠·㉣ 안분 분모 echo (RO2612 view-gift-01) — 결과 카드는 이 값을 그대로 쓴다(역산 금지).
+     * 손자 영농자녀면 ㉡ = ⑬(⑦ + 할증)·㉠ = 직전 ⑬, 농지 + 비농지 혼합이면 ㉣ = (㉡ − ㉠) × 농지가액 / currentTotalGiftValue.
+     * 이 필드 도입 전 저장된 결과엔 없다 → 화면은 ㉡·㉠·차감세액 행을 그리지 않는다.
+     */
+    aggregatedComputedTax?: number;
+    priorComputedTax?: number;
+    currentTotalGiftValue?: number;
   } | null;
 }

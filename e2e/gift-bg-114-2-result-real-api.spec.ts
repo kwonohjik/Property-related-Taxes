@@ -18,7 +18,7 @@ import { test, expect } from "@playwright/test";
 import { fillAndVerify } from "./_helpers/tax-flow";
 import { addApartmentWithDebt, enableBurdenedTransferToggle, giftStep0 } from "./_helpers/gift-burdened-transfer";
 
-const PENALTY_LABEL = "감정가액 또는 환산취득가액 적용 가산세 (§114조의2①)";
+const PENALTY_LABEL = "감정가액 또는 환산취득가액 적용 가산세 (소득세법 §114조의2①)";
 
 test("GBV-1 증여세 마법사 · 일체 주택 신축 × 환산 — 실제 API 결과 화면 가산세 4,285,714(건물분)", async ({ page }) => {
   test.setTimeout(180_000);
