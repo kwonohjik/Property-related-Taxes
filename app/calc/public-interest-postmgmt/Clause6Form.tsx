@@ -24,6 +24,7 @@ import type {
   PublicInterestVotingRightsInput,
   PublicInterestVotingRightsResult,
 } from "@/lib/tax-engine/types/public-interest-post-mgmt.types";
+import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
 
 export function Clause6Form() {
   const [exerciseDate, setExerciseDate] = useState("");
@@ -36,7 +37,8 @@ export function Clause6Form() {
   const [isCharityPurpose, setIsCharityPurpose] = useState(true);
   const [isNaDaMokCorp, setIsNaDaMokCorp] = useState(false);
 
-  const [result, setResult] = useState<PublicInterestVotingRightsResult | null>(null);
+  // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
+  const [result, setResult] = useInputBoundResult<PublicInterestVotingRightsResult>([exerciseDate, totalShares, heldShares, pricePerShare, exercisedVotingRights, isCharityPurpose, isNaDaMokCorp]);
 
   const canCalculate = useMemo(() => {
     if (exerciseDate.length !== 10) return false;

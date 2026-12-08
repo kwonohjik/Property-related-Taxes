@@ -101,6 +101,16 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── 영농상속공제 사후관리 이자상당액 — §16⑧(법 §18의3④ 후단)·§16⑩(법 §18의3⑥2호 후단). KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-08) ──
+  {
+    id: "INH_DECREE.FARMING_POSTMGMT_INTEREST",
+    citation: "상증령 §16",
+    keywords: [
+      "법 제18조의3제4항 각 호 외의 부분 후단에서",
+      "법 제18조의3제6항제2호 후단에서",
+    ],
+    keywordMode: "ALL",
+  },
   // ══ 상속세 및 증여세법 시행령 ═══════════════════════════════════════
   // ── 비과세·공제·세액공제 ───────────────────────────────────────────
   {

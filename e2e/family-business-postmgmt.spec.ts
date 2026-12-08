@@ -37,12 +37,12 @@ test.describe("가업상속공제 사후관리 시뮬레이터", () => {
     const result = page.getByTestId("fb-postmgmt-result");
     await expect(result).toBeVisible();
     // 추징 발생 → 위반별 표에 "면제" 없음
-    await expect(result).not.toContainText("면제 (outside_five_year_period)");
+    await expect(result).not.toContainText("면제 (5년 사후관리기간 경과");
     // 순 추징세액 표시 (0원 아님)
     await expect(page.getByTestId("fb-postmgmt-net")).toBeVisible();
   });
 
-  test("5년 초과 위반 → 자동 면제(outside_five_year_period)", async ({ page }) => {
+  test("5년 초과 위반 → 자동 면제(5년 사후관리기간 경과)", async ({ page }) => {
     await page.goto(PREFILL);
     await page.getByText("가업 미종사", { exact: false }).first().click();
 
@@ -54,7 +54,9 @@ test.describe("가업상속공제 사후관리 시뮬레이터", () => {
 
     const result = page.getByTestId("fb-postmgmt-result");
     await expect(result).toBeVisible();
-    await expect(result).toContainText("outside_five_year_period");
+    // 내부 코드(outside_five_year_period)가 아니라 한국어 사유를 보인다 (RO2612 r2-aux-results-07)
+    await expect(result).toContainText("면제 (5년 사후관리기간 경과 · 상증법 §18의2⑤)");
+    await expect(result).not.toContainText("outside_five_year_period");
   });
 
   test("PR-5: cgt querystring → 양도소득세 환원 공제(§18의2⑩) prefill", async ({ page }) => {
@@ -108,7 +110,7 @@ test.describe("가업상속공제 사후관리 시뮬레이터", () => {
     await page.getByRole("button", { name: "추징세액 계산" }).click();
     const result = page.getByTestId("fb-postmgmt-result");
     await expect(result).toBeVisible();
-    await expect(result).not.toContainText("면제 (expropriation)");
+    await expect(result).not.toContainText("면제 (정당한 사유");
   });
 
   test("IG-013: 위반이 2건이면 기한이 «가장 이른» 사건 기준 + 건별 기한 표시", async ({ page }) => {

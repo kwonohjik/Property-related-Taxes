@@ -53,6 +53,7 @@ import {
   toSaleExclusion,
 } from "./LossExclusionFields";
 import { INITIAL_OPERATING_FORM, getOperatingMissing, toOperatingInput } from "./operating-income-form";
+import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
 
 export default function PublicInterestPenaltyPage() {
   // §78⑨1호 — 운용소득
@@ -77,7 +78,8 @@ export default function PublicInterestPenaltyPage() {
   const [exceedsTen, setExceedsTen] = useState(false);
   const [isClauseGa, setIsClauseGa] = useState(false);
 
-  const [result, setResult] = useState<PublicInterestPenaltyResult | null>(null);
+  // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
+  const [result, setResult] = useInputBoundResult<PublicInterestPenaltyResult>([hasOperating, operating, hasSale, saleProceeds, saleUsed1y, saleUsed2y, saleExclusion, hasMandatory, assetBase, mandatoryUsed, mandatoryAverage, mandatoryExclusion, mandatoryStart, mandatoryEnd, exceedsTen, isClauseGa]);
 
   const operatingMissing = useMemo(() => (hasOperating ? getOperatingMissing(operating) : []), [hasOperating, operating]);
   const missing = useMemo(() => {

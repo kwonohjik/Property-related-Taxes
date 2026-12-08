@@ -67,7 +67,8 @@ export function ComprehensiveRecaptureCalculator() {
 
   return (
     <div className="max-w-3xl mx-auto p-4 space-y-4">
-      <div className="flex flex-wrap items-center gap-2">
+      {/* 탐색·조작 요소는 인쇄하지 않는다 (RO2612 r2-aux-results-10) */}
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
         <HomeButton />
         <Link
           href="/calc/comprehensive-tax"
@@ -122,7 +123,7 @@ export function ComprehensiveRecaptureCalculator() {
         </ToneCard>
       )}
 
-      <Button type="button" className="w-full" disabled={loading} onClick={handleCalculate} data-testid="rc-calc">
+      <Button type="button" className="w-full print:hidden" disabled={loading} onClick={handleCalculate} data-testid="rc-calc">
         {loading ? "계산 중…" : "추징세액 계산"}
       </Button>
 

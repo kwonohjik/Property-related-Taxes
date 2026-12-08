@@ -20,12 +20,14 @@ import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { Button } from "@/components/ui/button";
 import { calcFarmingPostMgmt } from "@/lib/tax-engine/deductions/farming-post-mgmt";
 import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import type {
   FarmingPostMgmtInput,
   FarmingPostMgmtJustifiedReason,
   FarmingPostMgmtViolation,
   FarmingPostMgmtResult,
 } from "@/lib/tax-engine/types/inheritance-farming.types";
+import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
 
 const VIOLATION_OPTIONS: Array<{
   value: FarmingPostMgmtViolation;
@@ -122,7 +124,8 @@ function FarmingPostMgmtPageInner() {
   const [interestRate, setInterestRate] = useState(String(CURRENT_SURCHARGE_RATE));
   const [justifiedReason, setJustifiedReason] = useState<FarmingPostMgmtJustifiedReason | "">("");
   const [maintainsMajorShareholder, setMaintainsMajorShareholder] = useState(false);
-  const [result, setResult] = useState<FarmingPostMgmtResult | null>(null);
+  // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
+  const [result, setResult] = useInputBoundResult<FarmingPostMgmtResult>([violation, violationDate, inheritanceStartDate, filingDeadline, originalDeduction, baseTaxableAmount, interestRate, justifiedReason, maintainsMajorShareholder]);
 
   const isFourthParaViolation =
     violation === "asset_disposed" || violation === "farming_ceased";
@@ -163,7 +166,7 @@ function FarmingPostMgmtPageInner() {
       <header className="space-y-2">
         <h1 className="text-2xl font-bold">영농상속공제 사후관리 시뮬레이터</h1>
         <p className="text-sm text-muted-foreground">
-          상증법 §18의3④·⑥ + 시행령 §16⑥⑦⑧ 추징·이자상당액·신고기한 계산.
+          상증법 §18의3④·⑥ + 시행령 §16⑥⑦⑧⑩ 추징·이자상당액·신고기한 계산.
           5년 사후관리 또는 §18의3⑥ 사후 추징 시 사용.
         </p>
       </header>
@@ -254,7 +257,8 @@ function FarmingPostMgmtPageInner() {
           />
           <p className="text-micro text-muted-foreground">
             현행 {(CURRENT_SURCHARGE_RATE * 100).toFixed(1)}% (국세기본법 시행규칙 §19의3 — 연 1천분의 31).
-            상증령 §16⑧3호는 <strong>부과 당시</strong>의 율을 적용하므로 고시가 바뀌면 직접 입력하세요.
+            {/* 이자상당액 근거는 트랙마다 다르다 — ④ 처분·종사중단은 령 §16⑧, ⑥2호 조세포탈·회계부정은 령 §16⑩ (RO2612 r2-aux-results-03) */}
+            {isFourthParaViolation ? INH.FARMING_POSTMGMT_INTEREST : INH.FARMING_FRAUD_INTEREST}3호는 <strong>부과 당시</strong>의 율을 적용하므로 고시가 바뀌면 직접 입력하세요.
           </p>
         </div>
       </section>
@@ -333,7 +337,9 @@ function FarmingPostMgmtPageInner() {
                   <p className="font-semibold">{formatKRW(result.recaptureAmount)}</p>
                 </div>
                 <div>
-                  <p className="text-xs text-muted-foreground">이자상당액 (§16⑧)</p>
+                  <p className="text-xs text-muted-foreground">
+                    이자상당액 ({isFourthParaViolation ? INH.FARMING_POSTMGMT_INTEREST : INH.FARMING_FRAUD_INTEREST})
+                  </p>
                   <p className="font-semibold text-amber-700 dark:text-amber-400">
                     + {formatKRW(result.interestAmount)}
                   </p>
@@ -341,16 +347,20 @@ function FarmingPostMgmtPageInner() {
               </div>
             </div>
           )}
-          <div className="border-t border-border pt-3 space-y-1.5 text-xs">
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">신고기한 (§18의3⑦)</span>
-              <span className="font-medium">{result.reportDeadline}</span>
+          {/* §18의3⑦ 신고·납부 의무는 ④ 또는 ⑥2호에 해당할 때만 생긴다 — 5년 경과·정당사유 면제 건에는
+              기한을 그리지 않는다(가업 페이지 「—」와 같은 축). RO2612 r2-aux-results-06 */}
+          {result.recaptureRequired && (
+            <div className="border-t border-border pt-3 space-y-1.5 text-xs">
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">신고기한 (§18의3⑦)</span>
+                <span className="font-medium">{result.reportDeadline}</span>
+              </div>
+              <div className="flex justify-between">
+                <span className="text-muted-foreground">적용 일수</span>
+                <span className="font-medium">{result.interestDays}일</span>
+              </div>
             </div>
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">적용 일수</span>
-              <span className="font-medium">{result.interestDays}일</span>
-            </div>
-          </div>
+          )}
 
           {/* breakdown 펼침 */}
           <div className="border-t border-border pt-3">

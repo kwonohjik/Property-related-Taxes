@@ -18,6 +18,7 @@ import type {
   PublicInterestOperatingIncomeInput,
   PublicInterestOperatingIncomeResult,
 } from "@/lib/tax-engine/types/public-interest-post-mgmt.types";
+import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
 
 export function Clause3Form() {
   const [operatingIncome, setOperatingIncome] = useState("");
@@ -26,7 +27,8 @@ export function Clause3Form() {
   const [chapter4Value, setChapter4Value] = useState("");
   const [longHeldStockParValue, setLongHeldStockParValue] = useState("");
 
-  const [result, setResult] = useState<PublicInterestOperatingIncomeResult | null>(null);
+  // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
+  const [result, setResult] = useInputBoundResult<PublicInterestOperatingIncomeResult>([operatingIncome, outsideUseAmount, bookValue, chapter4Value, longHeldStockParValue]);
 
   const canCalculate = useMemo(() => {
     if (parseAmount(operatingIncome) <= 0) return false;

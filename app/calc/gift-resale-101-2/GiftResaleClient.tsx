@@ -100,7 +100,8 @@ export default function GiftResaleClient() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-4 p-4 sm:p-6">
-      <div className="flex flex-wrap items-center gap-2">
+      {/* 탐색·조작 요소는 인쇄하지 않는다 (RO2612 r2-aux-results-10) */}
+      <div className="flex flex-wrap items-center gap-2 print:hidden">
         <HomeButton />
         <Link
           href="/calc/transfer-tax?new=1"
@@ -147,7 +148,7 @@ export default function GiftResaleClient() {
         </ToneCard>
       )}
 
-      <Button type="button" className="w-full" disabled={loading} onClick={handleJudge} data-testid="gr-judge">
+      <Button type="button" className="w-full print:hidden" disabled={loading} onClick={handleJudge} data-testid="gr-judge">
         {loading ? "판정 중…" : "판정하기"}
       </Button>
 

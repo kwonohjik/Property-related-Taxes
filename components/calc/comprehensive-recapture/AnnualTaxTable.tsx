@@ -65,6 +65,7 @@ export function AnnualTaxTable({
               type="button"
               variant="outline"
               size="icon"
+              className="print:hidden"
               aria-label={`${i + 1}행 삭제`}
               disabled={rows.length <= 1}
               onClick={() => onChange(rows.filter((r) => r.id !== row.id))}
@@ -79,6 +80,7 @@ export function AnnualTaxTable({
         type="button"
         variant="outline"
         size="sm"
+        className="print:hidden"
         disabled={rows.length >= maxRows}
         onClick={() => onChange([...rows, { id: newRowId(), taxYear: "", amount: "" }])}
         data-testid="rc-add-row"
