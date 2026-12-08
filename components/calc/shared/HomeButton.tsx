@@ -54,7 +54,9 @@ export function HomeButton({
   // 🔑 hook 은 `confirmMessage` 분기 **앞**에서 부른다 — 분기 안에 두면 호출 순서가 흔들린다.
   const [confirmOpen, setConfirmOpen] = useState(false);
 
+  // print:hidden — 화면 조작 버튼 — 인쇄물에 나가지 않는다(RO2612 print-wiring-09)
   const baseClass =
+    "print:hidden " +
     (variant === "block"
       ? "inline-flex items-center justify-center gap-1.5 rounded-lg border border-border bg-background px-4 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring "
       : "inline-flex items-center gap-1.5 rounded-full border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ") +

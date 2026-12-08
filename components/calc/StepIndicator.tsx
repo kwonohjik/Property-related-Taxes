@@ -57,7 +57,8 @@ export function StepIndicator({
   const clickable = typeof onStepClick === "function";
 
   return (
-    <div className={cn("flex items-center gap-1 mb-6", className)}>
+    // 단계 표시는 화면 전용 — 인쇄물에 나가지 않는다(RO2612 print-wiring-09)
+    <div className={cn("flex items-center gap-1 mb-6 print:hidden", className)}>
       {steps.map((label, i) => {
         const status = stepStatus?.[i];
         const isCurrent = i === current;

@@ -206,17 +206,55 @@
   size: auto;
 }
 
+/* 가로 용지 양식 (RO2612 F1 · 결정 D1) — A4 세로에 안 들어가는 넓은 양식은 래퍼에 .print-landscape-sheet를 달아
+   A4 가로 쪽에 인쇄한다. named page가 바뀌는 곳에서 앞뒤 섹션과 쪽이 자동으로 나뉜다.
+   지원: `page` 속성 Chromium 85·Firefox 110, `@page size` Safari 18.2 (MDN browser-compat-data).
+   미지원 브라우저(Safari 18.2 미만 등)는 세로 쪽에 인쇄된다 — 넓은 양식은 인쇄에서 폭 100%·비율 열로 바뀌어
+   쪽 폭에 맞춰 줄어들므로 잘리지는 않는다(Safari 실기 확인 필요). 헬퍼·폭 예산: lib/print/landscape-sheet.ts */
+@page landscape-sheet {
+  size: A4 landscape;
+  margin: 10mm;
+}
+
+/* 비상장주식 평가서(별지 제4호 부표3) — 종전에는 컴포넌트가 전역 @page를 A4 세로·15mm로 덮어써
+   같은 화면의 가로 양식까지 세로로 고정했다(RO2612 pdf-besshi-gift-stock-10). 자기 쪽에만 건다. */
+@page besshi-form4 {
+  size: A4 portrait;
+  margin: 15mm;
+}
+
 @media print {
   /* 인쇄 불필요 UI 숨김 */
   .print\:hidden {
     display: none !important;
   }
 
-  /* 헤더·푸터·네비 숨김 */
-  header,
+  /* 앱 셸 헤더만 숨긴다 — 요소 선택자 `header`는 서식 머리글(별지9호·부표2·별지10호 등)까지 지웠다(RO2612 F1).
+     푸터·네비는 종전대로 숨긴다. */
+  header[data-site-header],
   footer,
   nav {
     display: none !important;
+  }
+
+  .print-landscape-sheet {
+    page: landscape-sheet;
+  }
+  .print-page-besshi-form4 {
+    page: besshi-form4;
+  }
+
+  /* named page 양식의 조상은 인쇄에서 block으로 둔다 — Chromium 실측(2026-12-08): flex·grid 조상 안의 named page는
+     첫 쪽 폭으로 배치돼, 가로 쪽이 첫 쪽이면 뒤 세로 쪽이 축소·잘리고(flex) 쪽 나눔이 무시된다(grid).
+     조상의 max-width·overflow도 풀어 가로 쪽 폭을 다 쓴다. 인쇄에서 빠지는(print:hidden 안) 양식은 대상이 아니다. */
+  :is(.flex, .inline-flex, .grid, .inline-grid):has(
+      :is(.print-landscape-sheet, .print-page-besshi-form4):not(.print\:hidden *)
+    ) {
+    display: block;
+  }
+  :has(:is(.print-landscape-sheet, .print-page-besshi-form4):not(.print\:hidden *)) {
+    max-width: none;
+    overflow: visible;
   }
 
   /* 배경색 유지 */
@@ -225,9 +263,10 @@
     print-color-adjust: exact;
   }
 
-  /* 카드 테두리 선명하게 */
-  .rounded-xl,
-  .rounded-lg {
+  /* 카드 테두리 선명하게 — 인쇄 테두리를 스스로 정한 요소(print:border-black·print:border-none 등 신고서·서식 래퍼)는
+     제외한다. 레이어 밖 !important라 그 유틸리티를 늘 이겨 #ccc 1px로 덮었다(RO2612 r2-print-layout-06). */
+  .rounded-xl:not([class*="print:border"]),
+  .rounded-lg:not([class*="print:border"]) {
     border: 1px solid #ccc !important;
   }
 }

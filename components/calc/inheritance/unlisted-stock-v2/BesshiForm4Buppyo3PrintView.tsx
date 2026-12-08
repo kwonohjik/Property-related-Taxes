@@ -97,7 +97,9 @@ export function BesshiForm4Buppyo3PrintView({ input, taxKind }: BesshiForm4Buppy
   }
 
   return (
-    <div className="rounded-lg border border-gray-300 bg-white dark:bg-gray-900 print:bg-white print:border-none">
+    // 자기 named page(app/globals.css `@page besshi-form4` — A4 세로·여백 15mm)에만 인쇄한다. 종전 전역 @page 주입은
+    // 같은 결과 화면의 가로 양식(부표1 등)까지 세로로 고정했다(RO2612 pdf-besshi-gift-stock-10).
+    <div className="print-page-besshi-form4 rounded-lg border border-gray-300 bg-white dark:bg-gray-900 print:bg-white print:border-none">
       {/* 헤더 — 토글 + PR-J PDF 다운로드 (화면 전용) */}
       <div className="flex items-center justify-between p-3 print:hidden">
         <button
@@ -112,19 +114,6 @@ export function BesshiForm4Buppyo3PrintView({ input, taxKind }: BesshiForm4Buppy
         </button>
         <UnlistedStockBesshiPdfDownloadButton input={safe} taxKind={taxKind} />
       </div>
-
-      {/* @page A4 portrait — 인쇄 시 5쪽 자동 분리 */}
-      <style jsx global>{`
-        @media print {
-          @page {
-            size: A4 portrait;
-            margin: 15mm;
-          }
-          body {
-            margin: 0;
-          }
-        }
-      `}</style>
 
       {/* 양식 본문 — 화면 토글 + 인쇄 자동 펼침 */}
       <div

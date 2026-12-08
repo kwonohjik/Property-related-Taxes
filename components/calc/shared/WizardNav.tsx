@@ -15,8 +15,9 @@ import { ChevronLeft, ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { HomeButton } from "./HomeButton";
 
+// `print:hidden` — 화면 조작 버튼 — 인쇄물에 나가지 않는다(RO2612 print-wiring-09)
 const NAV_CLASS =
-  "inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
+  "print:hidden inline-flex items-center gap-1.5 rounded-md border border-border bg-background px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-50";
 
 type NavButtonProps = Omit<ComponentProps<"button">, "children"> & {
   /** prev → ChevronLeft(라벨 앞) / next → ChevronRight(라벨 뒤) */
@@ -58,10 +59,11 @@ export function WizardBackNav({ isFirstStep, onBack, homeConfirmMessage, onBefor
   return <NavButton direction="prev" label="이전" onClick={onBack} />;
 }
 
+// `print:hidden` — 화면 조작 버튼 — 인쇄물에 나가지 않는다(RO2612 print-wiring-09)
 const CTA_SOLID =
-  "rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 transition-colors";
+  "print:hidden rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 disabled:opacity-60 transition-colors";
 const CTA_OUTLINE =
-  "rounded-lg border border-primary px-5 py-2.5 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-60 transition-colors";
+  "print:hidden rounded-lg border border-primary px-5 py-2.5 text-sm font-semibold text-primary hover:bg-primary/10 disabled:opacity-60 transition-colors";
 
 type CtaButtonProps = ComponentProps<"button"> & {
   /** solid = bg-primary(주 CTA) / outline = 테두리 primary(보조 CTA) */

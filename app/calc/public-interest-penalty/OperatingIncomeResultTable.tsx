@@ -3,6 +3,8 @@
 /** §78⑨1호 결과 — 상증칙 별지 제25호의4서식 1번 표의 배열(해당 사업연도 → 4년 전 → 5년 평균) */
 
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { cn } from "@/lib/utils";
+import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
 import type { OperatingIncomeClauseResult } from "@/lib/tax-engine/types/public-interest-post-mgmt.types";
 
 interface Column {
@@ -71,15 +73,17 @@ export function OperatingIncomeResultTable({ result }: { result: OperatingIncome
   const hasExclusion = columns.some((c) => c.excluded > 0);
   const lines = LINES.filter((l) => l.key !== "excluded" || hasExclusion);
   return (
-    <div className="rounded-lg border border-border bg-card p-4 space-y-3">
+    // 5년 평균 표(7열·자연폭 약 880px)는 A4 세로에 안 들어가 가로 쪽에 인쇄한다(RO2612 r2-aux-results-01 · 결정 D1)
+    <div className={cn("rounded-lg border border-border bg-card p-4 space-y-3", result.fiveYear && PRINT_LANDSCAPE_SHEET)}>
       <p className="text-sm font-semibold">운용소득 사용 명세 (상증칙 별지 제25호의4서식 1번 배열)</p>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto print:overflow-visible">
         <table className="w-full text-xs" data-testid="pn-op-table">
           <thead>
             <tr className="border-b border-border">
-              <th className="py-1.5 pr-3 text-left font-medium whitespace-nowrap">구분</th>
+              {/* 인쇄에서는 머리·구분 칸을 접어(금액 칸은 nowrap 유지) 가로 미지원 브라우저의 세로 쪽에서도 표 폭을 줄인다 */}
+              <th className="py-1.5 pr-3 text-left font-medium whitespace-nowrap print:whitespace-normal">구분</th>
               {columns.map((c) => (
-                <th key={c.key} className="py-1.5 pl-3 text-right font-medium whitespace-nowrap">
+                <th key={c.key} className="py-1.5 pl-3 text-right font-medium whitespace-nowrap print:whitespace-normal">
                   {c.title}
                   {c.sub && <span className="block font-normal text-muted-foreground">{c.sub}</span>}
                 </th>
@@ -89,7 +93,7 @@ export function OperatingIncomeResultTable({ result }: { result: OperatingIncome
           <tbody>
             {lines.map((line) => (
               <tr key={line.key} className="border-b border-border">
-                <td className="py-1.5 pr-3 whitespace-nowrap">{line.label}</td>
+                <td className="py-1.5 pr-3 whitespace-nowrap print:whitespace-normal">{line.label}</td>
                 {columns.map((c) => (
                   <td key={c.key} className="py-1.5 pl-3 text-right font-mono tabular-nums whitespace-nowrap" data-testid={`pn-op-cell-${c.key}-${line.key}`}>
                     {line.key === "diff" ? c.diff : formatKRW(c[line.key])}

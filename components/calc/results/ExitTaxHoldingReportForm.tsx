@@ -24,6 +24,7 @@
 
 import type { ExitTaxHoldingForm } from "@/lib/stores/calc-wizard-stock-types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
 
 /** 양식 고정 행 수 — 최신본(2026.3.20.) 기준 20행 */
 const ROWS_FIXED = 20;
@@ -57,7 +58,8 @@ export function ExitTaxHoldingReportForm({
   const emptyRowCount = Math.max(0, ROWS_FIXED - holdings.length);
 
   return (
-    <div className="border-2 border-black bg-white p-3 text-black print:bg-white print:text-black">
+    // 「2. 주식등 보유 현황」 표(min 750px)가 A4 세로에 안 들어가 서식 전체를 가로 쪽에 인쇄한다(RO2612 r2-print-layout-03 · 결정 D1)
+    <div className={`border-2 border-black bg-white p-3 text-black print:bg-white print:text-black ${PRINT_LANDSCAPE_SHEET}`}>
       <div className="mb-1 flex items-start justify-between text-micro">
         <span>■ 소득세법 시행규칙 [별지 제104호서식] 〈개정 2026. 3. 20.〉</span>
       </div>
@@ -121,9 +123,9 @@ export function ExitTaxHoldingReportForm({
         <p className="text-caption font-semibold">2. 주식등 보유 현황</p>
         <p className="text-micro">(주, 원, %)</p>
       </div>
-      <div className="overflow-x-auto">
+      <div className="overflow-x-auto print:overflow-visible">
         <table
-          className="w-full min-w-[750px] border-collapse"
+          className="w-full min-w-[750px] print:min-w-0 border-collapse"
           aria-label="국외전출자 주식등 보유 현황"
         >
           <caption className="sr-only">

@@ -9,6 +9,7 @@
 
 import type { Buppyo2HeirData } from "@/lib/calc/besshi-buppyo-2-data";
 import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalScrollContainer";
+import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
 import { Buppyo2GaSection } from "./Buppyo2GaSection";
 import { Buppyo2NaTable, Buppyo2NaPage1 } from "./Buppyo2NaTable";
 import { Buppyo2KyeSection } from "./Buppyo2KyeSection";
@@ -38,7 +39,8 @@ export function Buppyo2HeirSheet({
     splitBuppyo2NaRows(heirData.itemRows);
 
   return (
-    <div data-testid={`buppyo2-sheet-${idx}`} className="mb-6">
+    // 「나. 상속인별 상속재산명세」(277mm)가 들어간 A4 가로 양식이라 1·2쪽 모두 가로 쪽에 인쇄한다(RO2612 F1 · 결정 D1)
+    <div data-testid={`buppyo2-sheet-${idx}`} className={`mb-6 ${PRINT_LANDSCAPE_SHEET}`}>
       {/* ── 1쪽: 가 · 나(데이터/별지계속) · 계 ── */}
       <div
         data-testid={`buppyo2-sheet-${idx}-page1`}

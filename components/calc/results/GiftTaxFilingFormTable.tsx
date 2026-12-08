@@ -57,7 +57,8 @@ export function GiftTaxFilingFormTable({ rows, warnings, testIdPrefix }: Props) 
         </button>
       </header>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-0 border-t border-gray-300 dark:border-gray-700">
+      {/* 인쇄도 화면과 같은 2단 — A4 세로 인쇄 폭(약 718px)이 md(768px)보다 좁아 1단으로 접혔다(RO2612 r2-print-layout-09) */}
+      <div className="grid grid-cols-1 md:grid-cols-2 print:grid-cols-2 gap-0 border-t border-gray-300 dark:border-gray-700">
         <BesshiColumn rows={leftRows} showLaw={showLaw} testIdPrefix={testIdPrefix} />
         <BesshiColumn rows={rightRows} showLaw={showLaw} testIdPrefix={testIdPrefix} />
       </div>

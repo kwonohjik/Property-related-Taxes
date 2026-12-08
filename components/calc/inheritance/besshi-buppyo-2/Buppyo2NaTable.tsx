@@ -148,7 +148,9 @@ export function Buppyo2NaPage1({
   return (
     <table
       data-testid={`buppyo2-na-page1-${idx}`}
-      className="border-collapse"
+      // 인쇄에서는 277mm 고정폭을 풀어 시트 테두리 안(가로 쪽 폭)에 맞춘다 — 종전에는 테두리 밖으로 넘쳐 ⑯ 열이 잘리고
+      // 테두리 선이 ⑮ 금액 위를 지났다(RO2612 r2-print-layout-05). 열 mm 폭은 그대로라 ③ 소재지 열만 줄어든다.
+      className="border-collapse print:w-full!"
       style={{ width: "277mm" }}
     >
       <NaColgroup />
@@ -180,7 +182,9 @@ export function Buppyo2NaTable({
   return (
     <table
       data-testid={`buppyo2-na-table-${idx}`}
-      className="border-collapse"
+      // 인쇄에서는 277mm 고정폭을 풀어 시트 테두리 안(가로 쪽 폭)에 맞춘다 — 종전에는 테두리 밖으로 넘쳐 ⑯ 열이 잘리고
+      // 테두리 선이 ⑮ 금액 위를 지났다(RO2612 r2-print-layout-05). 열 mm 폭은 그대로라 ③ 소재지 열만 줄어든다.
+      className="border-collapse print:w-full!"
       style={{ width: "277mm" }}
     >
       <NaColgroup />
