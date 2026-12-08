@@ -277,6 +277,28 @@ export function buildPriorAggregation(
   };
 }
 
+/**
+ * 영 §168② — 「법 §104①1호를 적용할 때 법 §94①4**다목**에 따른 주식등의 양도소득산출세액에
+ * 대주주로서 납부하였거나 납부할 세액이 포함되어 있는 경우에는 이를 **차감하여 계산한 금액을
+ * 양도소득산출세액으로 한다**」(2024.12.31. 신설).
+ *
+ * 단건 STEP 9와 다종목 기타자산 패치(`processOtherAssetItem`)가 **같은 함수**를 쓴다 — 한쪽에만
+ * 있으면 다종목에서 차감이 조용히 사라진다(RO2612 view-stock-02 실례).
+ *
+ * - `applicable` 술어는 호출자가 분류 결과(`appliedSection94 === "①4다" && !isExempt`)로 정한다.
+ * - 차감액은 사용자 입력이라 10의 배수가 아닐 수 있어 `floorTen`을 다시 건다(국고금 관리법 §47①).
+ */
+export function applyClause168_2(
+  grossCalculatedTax: number,
+  applicable: boolean,
+  priorMajorShareholderTax: number | undefined,
+): { deducted: number; calculatedTax: number } {
+  const deducted = applicable
+    ? Math.min(grossCalculatedTax, Math.max(0, priorMajorShareholderTax ?? 0))
+    : 0;
+  return { deducted, calculatedTax: floorTen(grossCalculatedTax - deducted) };
+}
+
 /** 분할 모드 판정에 읽는 필드만 — 엔진 input과 Zod 파싱 결과(⑩ refine)가 같은 함수를 쓰게 한다 */
 export type SplitModeFields = {
   acquisitionLots?: readonly unknown[];

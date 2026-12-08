@@ -6,6 +6,7 @@
  */
 
 import { pushAssetAndCostRows } from "./StockFilingFormAssetCostRows";
+import { pushExitCreditRows, pushExitDeferralRows } from "./StockFilingFormExitRows";
 import type { StockTransferResult } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
 import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
@@ -20,6 +21,8 @@ import {
   rateLabel,
   isForeignStockCategory,
   isExitTaxCategory,
+  isOtherAssetStock,
+  filingDeadlineRow,
 } from "./StockFilingFormLabels";
 
 // ── Props ──────────────────────────────────────────────────────
@@ -211,6 +214,23 @@ export function buildRows(
    */
   const isExit = isExitTaxCategory(result);
 
+  /**
+   * 행 게이트가 보는 종목 — 다종목이면 **전부**다. 대표 `result`는 마지막 종목뿐이라 그것만 보면
+   * 같은 신고라도 종목 순서에 따라 행(24-1·24-2)과 라벨이 나타나기도 하고 사라지기도 한다.
+   */
+  const filingItems = isMulti && aggregate ? aggregate.items : [result];
+  const has168_2 = filingItems.some((i) => i.clause168_2Credit !== undefined);
+
+  /**
+   * 비과세 종목 열은 19행부터 비운다 — 엔진 합계(19행 이후)는 비과세 종목을 빼고 낸 값이라,
+   * 그 열에 단건 echo(가상 기본공제·과세표준·산출세액)를 실으면 열의 합이 합계 열과 어긋난다.
+   * 18행까지(양도가액·취득가액·필요경비·양도차익)는 그 종목의 실제 값이라 남기고, 18-3행이 합계에서 뺀다.
+   */
+  const taxable =
+    <T,>(fn: (item: StockTransferResult) => T) =>
+    (item: StockTransferResult): T | null =>
+      item.isExempt ? null : fn(item);
+
   // 보유기간 문자열
   //
   // 🔑 국외전출세는 **간주양도**(§118의9)라 보유기간이 세율을 가르지 않고(§118의11은
@@ -336,13 +356,24 @@ export function buildRows(
     }
   }
 
+  // 18-3. 비과세 종목 양도차익 — 다종목에서 비과세 종목이 섞였을 때만. 엔진 합계(19행)가 빼는 몫을 드러내
+  //       18 + 18-1 + 18-2 + 18-3 = 19가 합계 열에서 성립하게 한다(종목 열은 그 종목의 18행을 상쇄).
+  const hasExemptColumn = isMulti && filingItems.some((i) => i.isExempt);
+  if (hasExemptColumn) {
+    const exemptCell = (item: StockTransferResult) => (item.isExempt ? -incomeBeforeOffset(item) : null);
+    rows.push({
+      label: "18-3. 비과세 종목 양도차익(차손) 합산 제외분 (차익은 빼고 차손은 되돌림)",
+      values: val(null, (agg) => agg.items.reduce((s, r) => s + (exemptCell(r) ?? 0), 0), exemptCell),
+    });
+  }
+
   // 19. 양도소득금액 (LTHD 미적용 — 주식은 동일)
   rows.push({
     label: "19. 양도소득금액 (= 양도차익, 장특공제 없음)",
     values: val(
       result.transferIncome,
       (agg) => agg.totalTransferIncome,
-      (item) => item.transferIncome,
+      taxable((item) => item.transferIncome),
     ),
     highlight: true,
     separatorAfter: true,
@@ -359,7 +390,7 @@ export function buildRows(
     values: val(
       result.basicDeduction,
       (agg) => sumBasicDeductionByGroup(agg.basicDeductionByGroup),
-      (item) => item.basicDeduction,
+      taxable((item) => item.basicDeduction),
     ),
   });
 
@@ -371,8 +402,9 @@ export function buildRows(
     label: "21.   §94② 우선 — 부동산·기타자산 그룹 사용액",
     values: val(
       section94_2(result),
-      (agg) => agg.basicDeductionByGroup.real_estate_and_other_asset || null,
-      (item) => section94_2(item),
+      // 합계 열도 종목 열의 합이다 — 그룹 사용액 전체를 실으면 §94②가 적용되지 않은 기타자산(직접 선택)도 이 행에 찍힌다.
+      (agg) => agg.items.reduce((s, r) => s + (r.isExempt ? 0 : (section94_2(r) ?? 0)), 0) || null,
+      taxable((item) => section94_2(item)),
     ),
     indent: true,
   });
@@ -383,7 +415,7 @@ export function buildRows(
     values: val(
       result.taxBase,
       (agg) => agg.totalTaxBase,
-      (item) => item.taxBase,
+      taxable((item) => item.taxBase),
     ),
     highlight: true,
     separatorAfter: true,
@@ -428,11 +460,13 @@ export function buildRows(
       ? "24.   누진공제 (§118의11 → §104①11 가목2) 준용)"
       : allForeign
         ? "24.   누진공제 (§104①12 — 누진 구간 없음)"
-        : "24.   누진공제 (§55 / §104①11 가목2)",
+        : filingItems.every(isOtherAssetStock)
+          ? "24.   누진공제 (§104①1호 → §55① 기본세율 / §104①9호 세율표)"
+          : "24.   누진공제 (§55 / §104①11 가목2)",
     values: val(
       result.progressiveDeduction ?? null,
       () => null,
-      (item) => item.progressiveDeduction ?? null,
+      taxable((item) => item.progressiveDeduction ?? null),
     ),
     indent: true,
   });
@@ -441,25 +475,34 @@ export function buildRows(
   //
   // 🔑 이 차감은 **세액공제가 아니라 「산출세액」의 정의**다(영 §168②: 「차감하여 계산한 금액을
   //    양도소득산출세액으로 한다」). 그래서 25행 «앞»에 놓고, 25행은 **차감 후** 값이다.
-  if (result.clause168_2Credit) {
+  if (has168_2) {
     rows.push({
       label: "24-1. 산출세액 (차감 전)",
       values: val(
-        result.clause168_2Credit.grossCalculatedTax,
-        // 24-3 보정은 따로 한 행으로 싣는다 — 24-1 + 24-2 + 24-3 = 25가 성립해야 하므로 여기서는 뺀다.
-        (agg) =>
-          agg.totalCalculatedTax +
-          (agg.totalClause168_2Deducted ?? 0) -
-          (agg.majorProgressiveGroupTax?.adjustment ?? 0),
-        (item) => item.clause168_2Credit?.grossCalculatedTax ?? item.calculatedTax,
+        result.clause168_2Credit?.grossCalculatedTax ?? null,
+        // 합계 열 = 종목 열 24-1의 합 — 25행 합계에서 역산하지 않는다(역산하면 엔진이 차감을 빠뜨려도
+        // 24-1 + 24-2 = 25가 맞아 보인다 — RO2612 view-stock-02). 24-3 보정은 따로 한 행이다.
+        // 기타자산 2건 이상이면 §104⑤가 기타자산 버킷 세액을 다시 정하므로(합계 열에만 있는 값),
+        // 그 종목들의 차감 전 세액 대신 비교과세 결정액(`aggregatedTax`)을 쓴다.
+        (agg) => {
+          const gross = (r: StockTransferResult) =>
+            r.isExempt ? 0 : (r.clause168_2Credit?.grossCalculatedTax ?? r.calculatedTax);
+          const cmp = agg.otherAssetComparativeTax;
+          const inCmp = (r: StockTransferResult) =>
+            !!cmp && r.basicDeductionGroup === "real_estate_and_other_asset";
+          return (
+            agg.items.reduce((s, r) => s + (inCmp(r) ? 0 : gross(r)), 0) + (cmp?.aggregatedTax ?? 0)
+          );
+        },
+        taxable((item) => item.clause168_2Credit?.grossCalculatedTax ?? item.calculatedTax),
       ),
     });
     rows.push({
       label: "24-2. △ 대주주로서 납부하였거나 납부할 세액 (소득세법 시행령 §168②)",
       values: val(
-        -result.clause168_2Credit.deducted,
+        -(result.clause168_2Credit?.deducted ?? 0),
         (agg) => -(agg.totalClause168_2Deducted ?? 0),
-        (item) => -(item.clause168_2Credit?.deducted ?? 0),
+        taxable((item) => -(item.clause168_2Credit?.deducted ?? 0)),
       ),
     });
   }
@@ -484,13 +527,13 @@ export function buildRows(
 
   // 25. 산출세액
   rows.push({
-    label: result.clause168_2Credit
+    label: has168_2
       ? "25. 산출세액 (영 §168② 차감 후 · §47① 10원 미만 절사)"
       : "25. 산출세액 (§47① 10원 미만 절사)",
     values: val(
       result.calculatedTax,
       (agg) => agg.totalCalculatedTax,
-      (item) => item.calculatedTax,
+      taxable((item) => item.calculatedTax),
     ),
     highlight: true,
     separatorAfter: true,
@@ -529,40 +572,9 @@ export function buildRows(
     });
   }
 
-  /**
-   * ── 국외전출세 전용 공제·가산세 (25-E1~25-E4 · 조건부) ─────────────
-   *
-   * 국내 양도에 **대응 항목이 없어** 본행에 실을 수 없는 것들이다. 이 행들이 없으면
-   * 25행 산출세액과 29행 결정세액이 어긋나 **서식이 자기모순**이 된다
-   * (엔진: 결정세액 = 산출세액 − 조정공제 − §118의13 − §118의14 + §118의15④ 가산세).
-   *
-   * ⚠️ 값이 있을 때만 행을 만든다 — 0을 채우면 「공제 0원」과 「공제 자체가 없음」이
-   *   구분되지 않는다(18-1·18-2 행의 기존 규약과 같다).
-   */
-  const exitRowCount = (() => {
-    if (!isExit || !result.exitDetail) return 0;
-    const d = result.exitDetail;
-    let n = 0;
-
-    const pushExitRow = (label: string, v: number | undefined) => {
-      if (v === undefined || v <= 0) return;
-      rows.push({ label, values: val(v), indent: true });
-      n += 1;
-    };
-
-    // §118의12① 조정공제 — 실양도가가 출국일 시가보다 낮을 때 그 차액분 세액을 뺀다.
-    pushExitRow("25-E1. 조정공제 (§118의12①)", d.adjustmentDeduction);
-    // §118의13① 외국납부세액공제 — 실제 양도국에 낸 세액.
-    pushExitRow("25-E2. 외국납부세액공제 (§118의13①)", d.foreignTaxCreditApplied);
-    // §118의14① 비거주자의 국내원천소득 세액공제.
-    pushExitRow("25-E3. 비거주자 국내원천소득 세액공제 (§118의14①)", d.domesticTaxCreditApplied);
-    // §118의15④ — 「… 100분의 2에 상당하는 금액을 **산출세액에 더한다**」. 공제가 아니라 가산이다.
-    pushExitRow(
-      "25-E4. 보유현황 미신고 가산세 (§118의15④ — 액면금액 2%)",
-      d.holdingsReportPenalty,
-    );
-    return n;
-  })();
+  // 국외전출세 전용 공제·가산세 25-E1~25-E4 — 800줄 정책 분리(`StockFilingFormExitRows.ts`).
+  //   국외전출세는 다종목이 될 수 없어 단건 값(`val(v)`)만 쓴다.
+  const exitRowCount = isExit ? pushExitCreditRows(rows, result, (v) => val(v)) : 0;
 
   // ── [H] 가산세·공제 (26~28) ───────────────────────────────────
 
@@ -573,7 +585,7 @@ export function buildRows(
     values: val(
       result.underReportPenalty || null,
       (agg) => agg.totalUnderReportPenalty || null,
-      (item) => item.underReportPenalty || null,
+      taxable((item) => item.underReportPenalty || null),
     ),
   });
 
@@ -586,7 +598,7 @@ export function buildRows(
       result.latePaymentPenalty || null,
       // 신고 단위 1회 산정이라 합계 열에만 값이 있다(종목 열은 전부 0 → null)
       (agg) => agg.totalLatePaymentPenalty || null,
-      (item) => item.latePaymentPenalty || null,
+      taxable((item) => item.latePaymentPenalty || null),
     ),
   });
 
@@ -597,7 +609,7 @@ export function buildRows(
     values: val(
       result.electronicFilingCredit > 0 ? -result.electronicFilingCredit : null,
       (agg) => (agg.electronicFilingCredit > 0 ? -agg.electronicFilingCredit : null),
-      (item) => (item.electronicFilingCredit > 0 ? -item.electronicFilingCredit : null),
+      taxable((item) => (item.electronicFilingCredit > 0 ? -item.electronicFilingCredit : null)),
     ),
     separatorAfter: true,
   });
@@ -615,11 +627,21 @@ export function buildRows(
     highlight: true,
   });
 
-  // 30. 지방소득세 §103의3
+  // 30. 지방소득세 §103의3 — 라벨은 엔진이 실제로 곱한 기준 금액을 적는다(값과 라벨이 갈리지 않게).
+  const exitD = isExit ? result.exitDetail : undefined;
+  const exitCredited =
+    (exitD?.adjustmentDeduction ?? 0) + (exitD?.foreignTaxCreditApplied ?? 0) + (exitD?.domesticTaxCreditApplied ?? 0) > 0;
   rows.push({
-    label: result.clause168_2Credit
-      ? "30. 지방소득세 §103의3 (영 §168② 차감 «후» 산출세액 × 10%, 10원 절사)"
-      : "30. 지방소득세 §103의3 (산출세액 × 10%, 10원 절사)",
+    label:
+      exitD?.localIncomeTaxAlternative !== undefined
+        ? "30. 지방소득세 §103의3 (과세표준에 지방세법 §103의3⑧ 표 적용, 10원 절사)"
+        : exitCredited
+          ? "30. 지방소득세 §103의3 (경정 후 세액(산출세액 − 조정·외국납부·비거주자 공제) × 10%, 10원 절사)"
+          : has168_2
+            ? "30. 지방소득세 §103의3 (영 §168② 차감 «후» 산출세액 × 10%, 10원 절사)"
+            : hasForeignCredit
+              ? "30. 지방소득세 §103의3 ((산출세액 − 외국납부세액공제) × 10%, 10원 절사)"
+              : "30. 지방소득세 §103의3 (산출세액 × 10%, 10원 절사)",
     values: val(
       result.localIncomeTax,
       (agg) => agg.totalLocalIncomeTax,
@@ -671,71 +693,14 @@ export function buildRows(
 
   // ── [J] 신고 (32) ─────────────────────────────────────────────
 
-  /**
-   * ── §118의16 납부유예 (31-E1~E3 · 조건부) ─────────────────────
-   *
-   * 🔑 납부유예는 **세액을 줄이지 않는다** — 출국일부터 실제 양도까지 납부 **시기**를 미루는
-   *   것이다(§118의16①). 그래서 31행 총 납부세액 **뒤**에 오고 그 값을 건드리지 않는다.
-   *   위 25-E1~E4(공제·가산세)와 성격이 다르므로 자리도 가른다.
-   *
-   * ⚠️ 값이 있을 때만 행을 만든다 — 0을 채우면 「유예 0원」과 「유예 신청 자체가 없음」이
-   *   구분되지 않는다(25-E 계열과 같은 규약).
-   */
-  const deferralRowCount = (() => {
-    if (!isExit || !result.exitDetail) return 0;
-    const d = result.exitDetail;
-    if (d.deferredTaxAmount <= 0) return 0;
-    let n = 0;
+  // §118의16 납부유예 31-E1~E3 — 31행 «뒤»(세액을 줄이지 않고 납부 시기만 미룬다). 같은 파일로 분리.
+  const deferralRowCount = isExit ? pushExitDeferralRows(rows, result, (v) => val(v)) : 0;
 
-    rows.push({
-      label: "31-E1. 납부유예 신청 세액 (§118의16① — 세액 감면이 아니라 납부 시기 유예)",
-      values: val(d.deferredTaxAmount),
-      indent: true,
-    });
-    n += 1;
-
-    // §118의16② 「5년(국외유학 등 대통령령으로 정하는 사유 … 10년)」
-    rows.push({
-      label: "31-E2. 납부유예 기간 (§118의16② — 실제 양도 시 §118의16③)",
-      values: val(`${d.deferralYears}년`),
-      indent: true,
-    });
-    n += 1;
-
-    // §118의16④ 「… 납부유예를 받은 기간에 대한 이자상당액을 가산하여 납부하여야 한다」
-    if (d.deferralInterest !== undefined && d.deferralInterest > 0) {
-      rows.push({
-        label: "31-E3. 납부유예 이자상당액 (§118의16④ — 납부 시 가산)",
-        values: val(d.deferralInterest),
-        indent: true,
-      });
-      n += 1;
-    }
-    return n;
-  })();
-
-  // 32. 신고기한
-  //
-  // 🔑 국외주식(§94①3호**다목**)에는 **예정신고 의무가 없다** — §105① 본문 괄호가
-  //   「같은 항 제3호다목 … 은 제외한다」로 빼고, 2호도 「제3호**가목 및 나목**」만 든다.
-  //   남는 것은 §110①의 확정신고뿐이다. 종전에는 전부 국외인 신고서에도 「예정신고: 반기 말일
-  //   + 2개월」이 인쇄돼 **없는 의무를 안내**했다.
-  //
-  // 🔑 국외전출세는 **§118의15②** — 「출국일이 속하는 달의 말일부터 3개월 이내(납세관리인을
-  //   신고한 경우에는 §110①에 따른 확정신고 기간 내)」다. §105①2호(반기 말일 + 2개월)는
-  //   국외전출세에 **존재하지 않는 기한**이다.
-  const filingDeadlineText = isExit
-    ? "출국일이 속하는 달의 말일 + 3개월 (납세관리인 신고 시 §110① 확정신고 기간 내)"
-    : allForeign
-      ? "확정신고: 다음연도 5월 31일 (§110①) — 예정신고 의무 없음 (§105① 본문 괄호)"
-      : "예정신고: 반기 말일 + 2개월 / 확정신고: 다음연도 5월 31일";
+  // 32. 신고기한 — 법문 근거(§105①1호·2호·본문 괄호 · §110① · §118의15②)는 `filingDeadlineRow` 주석.
+  const deadline = filingDeadlineRow(isExit, allForeign, filingItems);
   rows.push({
-    label: isExit
-      ? "32. 신고기한 §118의15②"
-      : allForeign
-        ? "32. 신고기한 §110① (확정신고)"
-        : "32. 신고기한 §105①2호 (양도일 반기 말일 + 2개월)",
-    values: val(filingDeadlineText, () => filingDeadlineText, () => null),
+    label: deadline.label,
+    values: val(deadline.text, () => deadline.text, () => null),
   });
 
   // 행 수 검증 — 무조건 33행 + **조건부 행 3종**
@@ -758,7 +723,8 @@ export function buildRows(
     (aggregate?.aggregated.lossOffset ? 1 : 0) +
     (isMulti ? 1 : 0) +
     (hasForeignCredit ? 1 : 0) +
-    (result.clause168_2Credit ? 2 : 0) +
+    (has168_2 ? 2 : 0) +
+    (hasExemptColumn ? 1 : 0) +
     // §111③ 정산 3행 — 조건부 행을 추가할 때 여기에 항을 더하지 않으면 경고가 상시 발화해
     // 「진짜 행 누락」 신호가 죽는다(위 정정 2건이 그 실례다).
     (settlement ? 3 : 0) +

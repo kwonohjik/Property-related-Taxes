@@ -261,7 +261,11 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
           </>
         ) : (
           <Row
-            label="지방소득세 = 산출세액 × 10% (10원 미만 절사)"
+            label={
+              hasFinalAdj
+                ? "지방소득세 = 경정 후 최종세액 × 10% (10원 미만 절사)"
+                : "지방소득세 = 산출세액 × 10% (10원 미만 절사)"
+            }
             value={result.localIncomeTax}
           />
         )}
@@ -322,7 +326,7 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
                 label={
                   hasLots
                     ? "조정공제 (§118의12①) = 세율 구분별 조정공제의 합"
-                    : "조정공제 (§118의12) = 출국일 시가 - 실양도가액 차이분"
+                    : "조정공제 (§118의12①) = (출국일 양도가액 − 실제 양도가액) × §118의11 세율 — 출국일 기준 산출세액 − 실제 양도가액 기준 산출세액"
                 }
                 value={result.adjustmentDeduction!}
                 indent
@@ -350,7 +354,11 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
               <>
                 <Divider />
                 <Row
-                  label="경정 후 최종세액 = 산출세액 − 조정공제 − 외국납부세액공제"
+                  label={
+                    hasDomesticCredit
+                      ? "경정 후 최종세액 = 산출세액 − 조정공제 − 외국납부세액공제 − 비거주자 세액공제"
+                      : "경정 후 최종세액 = 산출세액 − 조정공제 − 외국납부세액공제"
+                  }
                   value={result.finalTaxAfterAdjustment!}
                   highlight
                 />
@@ -415,7 +423,7 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
 
       {/* ── 면책 고지 ── */}
       <div className="rounded-lg border border-slate-100 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-800/20 px-3 py-2 text-caption text-slate-600 dark:text-slate-400 leading-relaxed">
-        국외전출세는 2016.1.1. 도입 후 개정이 잦아 출국일 당시 시행 법령 확인이 필요합니다.
+        국외전출세는 2016.12.20. 신설되어 2018.1.1. 이후 출국분부터 적용되었고(2016.12.20. 개정 소득세법 부칙 제1조 단서·제9조) 개정이 잦아 출국일 당시 시행 법령 확인이 필요합니다.
         본 계산 결과는 참고용이며 세무전문가 확인을 권장합니다.
       </div>
     </div>

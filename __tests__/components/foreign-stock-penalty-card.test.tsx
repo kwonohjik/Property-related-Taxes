@@ -89,6 +89,8 @@ describe("FC-1 가산세 행", () => {
     // 🔴 G-03: 산정 종기는 「납부일의 전날」이다(국세기본법 §47의4①1호).
     expect(screen.getByText(/산정일수\(법정납부기한 다음 날 ~ 납부일 전날\)/)).toBeTruthy();
     expect(screen.getByText(/1일 10만분의 22/)).toBeTruthy();
+    // RO2612 view-stock-18 — 고정 이자율 단정이 아니라 기간별 이자율(국기령 §27조의4①)
+    expect(screen.getByText(/이자율 개정 전 기간은 당시 이자율로 나눠 계산 — 국기령 §27조의4①/)).toBeTruthy();
     expect(screen.getByText("68,200")).toBeTruthy();
   });
 

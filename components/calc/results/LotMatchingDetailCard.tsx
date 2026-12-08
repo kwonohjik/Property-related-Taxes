@@ -64,8 +64,8 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition }: Props)
         )}
       </p>
 
-      {expanded && (
-        <div className="overflow-x-auto">
+      {/* 접어도 DOM에 남긴다 — 인쇄 시 자동 펼침(print-only-css-toggle). 조건부 렌더면 접은 채 인쇄할 때 매칭 표가 빠진다. */}
+      <div className={expanded ? "overflow-x-auto" : "hidden print:block overflow-x-auto"}>
           <table className="w-full text-xs border-collapse">
             <thead>
               <tr className="bg-violet-100 text-violet-900">
@@ -138,8 +138,7 @@ export function LotMatchingDetailCard({ detail, swapRemovedAcquisition }: Props)
               </tr>
             </tbody>
           </table>
-        </div>
-      )}
+      </div>
 
       {swapRemovedAcquisition !== undefined && swapRemovedAcquisition > 0 && (
         <p className="mt-3 rounded bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 p-2 text-xs text-amber-900 dark:text-amber-200" data-testid="lot-swap-removed-note">

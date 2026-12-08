@@ -5,6 +5,7 @@
  *
  * ResultRow · EstimatedValuationBreakdown · ProgressiveTaxBreakdown
  * RuleBadges · Warnings · UnsupportedItemsCard
+ * TransferPriceFormulaCard · DeterminedTaxRows · StockAggregateResultTable
  *
  * 모두 순수 표시 컴포넌트 — hook 없음.
  */
@@ -17,6 +18,9 @@ import { netAssetOnlyCitationLabel } from "@/lib/tax-engine/stock-transfer/net-a
 import { UNLISTED_MESSAGES } from "@/lib/tax-engine/stock-transfer/unlisted-messages";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { STX_CUTOFF_DATE } from "@/lib/tax-engine/data/securities-transaction-tax-rates";
+import { progressiveBasisLabel } from "@/components/calc/stock-transfer/StockFilingFormLabels";
+import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transfer/stock-transfer-aggregate";
+import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 
 export function fmt(n: number): string {
   return n.toLocaleString();
@@ -249,9 +253,15 @@ export function ProgressiveTaxBreakdown({ result }: { result: StockTransferResul
   const upperPart = isMajorTwoTier ? Math.max(0, taxBase - THRESHOLD) : 0;
   const lowerPart = Math.min(taxBase, THRESHOLD);
 
+  // 기타자산은 분류로 근거를 고른다 — §104①9호 표에는 25% 구간이 있어 「§55① 8단계」 제목이 틀린다.
+  const otherAssetBasis = progressiveBasisLabel(result);
   const title = isMajorTwoTier
     ? "누진세율 산식 분해 (소득세법 §104①11호 가목2))"
-    : "누진세율 산식 분해 (소득세법 §55① 기본세율 8단계)";
+    : otherAssetBasis
+      ? `누진세율 산식 분해 (소득세법 ${otherAssetBasis})`
+      : "누진세율 산식 분해 (소득세법 §55① 기본세율 8단계)";
+  // 영 §168② 차감이 있으면 `calculatedTax`는 차감 «후»다 — 등식 우변은 차감 «전» 산출세액이어야 한다.
+  const credit168 = result.clause168_2Credit;
 
   return (
     <div className="rounded-xl border border-sky-200 bg-sky-50/60 px-5 py-4 space-y-2 dark:bg-sky-950/40">
@@ -266,8 +276,15 @@ export function ProgressiveTaxBreakdown({ result }: { result: StockTransferResul
         <p>
           산출세액: 과세표준 {fmt(taxBase)} × {ratePct}%
           {deduction > 0 && <> − 누진공제 {fmt(deduction)}</>} ={" "}
-          <strong>{fmt(result.calculatedTax)}</strong>
+          <strong>{fmt(credit168 ? credit168.grossCalculatedTax : result.calculatedTax)}</strong>
+          {credit168 && <> (차감 전)</>}
         </p>
+        {credit168 && (
+          <p>
+            산출세액 {fmt(credit168.grossCalculatedTax)} − 대주주로서 납부한 세액 {fmt(credit168.deducted)} (소득세법 시행령
+            §168②) = <strong>{fmt(result.calculatedTax)}</strong> (10원 미만 절사)
+          </p>
+        )}
       </div>
     </div>
   );
@@ -439,6 +456,163 @@ export function UnsupportedItemsCard() {
           </li>
         ))}
       </ul>
+    </div>
+  );
+}
+
+// ── TransferPriceFormulaCard (결과뷰 800줄 정책으로 이동) ──
+
+/**
+ * 양도가액 산식 카드 — per_share / total 분기 표시.
+ * exchange 모드(transferPriceBreakdown 존재) 또는 split 모드는 표시 안 함.
+ */
+export function TransferPriceFormulaCard({
+  result,
+  shareCount,
+  transferActualInputMode,
+  perShareTransferPrice,
+}: {
+  result: StockTransferResult;
+  shareCount: number;
+  transferActualInputMode: "per_share" | "total";
+  perShareTransferPrice: number;
+}) {
+  // 교환·분할 모드는 별도 표시 — 본 카드 미렌더.
+  // 분할(lot) 모드의 양도가액은 매도 lot 합이라 폼 전역 입력 방식·1주당 단가로 등식을 만들면 거짓이 된다
+  // (「직접 입력」 또는 「1주당 0 × 0주 = 총액」). 매칭 표가 그 합을 보인다.
+  if (result.transferPriceBreakdown || result.lotMatchingDetail) return null;
+  /**
+   * 🔴 **`ownTransferPrice`(당회차분)로 등식을 맺는다.** `transferPrice` 는 영 §158②
+   *    기신고분 합산 «후» 총액이라, 그것을 쓰면 「1주당 단가 × 주식수 = 총액」이
+   *    **눈에 보이게 거짓**이 된다(당회차 40,000주 × 37,500 인데 2,100,000,000 이라 적힌다).
+   *    합산분은 아래에 «더하는 줄»로 따로 보여 준다
+   *    ([[feedback_aggregate_display_rederives_engine_value]]).
+   */
+  /**
+   * 특수관계인 가격 조정(소득세법 §96③)이 적용됐으면 «입력한 값 × 주식수» 등식은 조정 전 거래대가와 맺는다 —
+   * `ownTransferPrice`는 조정 «후» 값이라 그대로 쓰면 「1주당 단가 × 주식수 = 총액」이 눈에 보이게 거짓이 된다.
+   * 조정은 바로 아래 `StockRelatedPartyPriceResultCard`가 풀어쓴다.
+   */
+  const rpSale = result.relatedPartyPriceAdjustment?.sale;
+  const rpApplied = rpSale?.applied === true;
+  const own = rpApplied ? rpSale.contractPrice : result.ownTransferPrice;
+  const prior = result.priorAggregation?.transferPrice ?? 0;
+  return (
+    <div className="rounded-lg border border-emerald-200 bg-emerald-50/40 px-4 py-3 text-sm dark:bg-emerald-950/40">
+      <p className="font-semibold text-emerald-800 mb-1 dark:text-emerald-200">양도가액 산식 (§96① 실지거래가액)</p>
+      {transferActualInputMode === "total" ? (
+        <>
+          <p className="text-emerald-900 dark:text-emerald-200">
+            양도가액 합계 직접 입력 = <strong>{fmt(own)}</strong>
+          </p>
+          {shareCount > 0 && (() => {
+            const exact = own % shareCount === 0;
+            const reverse = own / shareCount;
+            return (
+              <p className="text-xs text-emerald-700 mt-1 dark:text-emerald-300">
+                참고: 역산 1주당 단가 = {exact ? reverse.toLocaleString() : reverse.toFixed(4)}
+                {!exact && " (정확히 떨어지지 않음 — 계산에 미사용)"}
+              </p>
+            );
+          })()}
+        </>
+      ) : (
+        <p className="text-emerald-900 dark:text-emerald-200">
+          1주당 양도가액 {perShareTransferPrice.toLocaleString()} × {shareCount.toLocaleString()}주
+          = <strong>{fmt(own)}</strong>
+        </p>
+      )}
+      {prior > 0 && (
+        <p className="text-emerald-900 mt-1 border-t border-emerald-200 pt-1 dark:text-emerald-200">
+          {rpApplied && (
+            <>
+              조정 후 양도가액 <strong>{fmt(result.ownTransferPrice)}</strong>{" "}
+            </>
+          )}
+          + 기신고분 합산 <strong>{fmt(prior)}</strong> (소득세법 시행령 §158②) ={" "}
+          <strong>{fmt(result.transferPrice)}</strong>
+        </p>
+      )}
+    </div>
+  );
+}
+
+// ── DeterminedTaxRows ──
+
+/**
+ * 산출세액 → 결정세액 사이 행(외국납부세액공제·전자신고 세액공제·가산세)과 결정세액.
+ *
+ * 「계산 결과」 표가 산출세액 → 지방소득세 → 총 납부세액으로 바로 가면 공제·가산세가 있을 때
+ * 표 안의 합이 맞지 않는다(가산세 카드는 다른 출력 항목이라 「핵심 결과」만 고르면 빠진다).
+ * 값이 하나도 없으면 결정세액 = 산출세액이라 행을 만들지 않는다.
+ */
+export function DeterminedTaxRows({
+  foreignCredit,
+  electronicFilingCredit,
+  penalty,
+  finalTax,
+}: {
+  foreignCredit: number;
+  electronicFilingCredit: number;
+  penalty: number;
+  finalTax: number;
+}) {
+  if (foreignCredit <= 0 && electronicFilingCredit <= 0 && penalty <= 0) return null;
+  return (
+    <>
+      {foreignCredit > 0 && <ResultRow label="△ 외국납부세액공제 (소득세법 §118의6①1호)" value={-foreignCredit} />}
+      {electronicFilingCredit > 0 && (
+        <ResultRow label={`△ 전자신고 세액공제 (${STOCK.ELECTRONIC_FILING_CREDIT})`} value={-electronicFilingCredit} />
+      )}
+      {penalty > 0 && <ResultRow label="＋ 가산세 (신고불성실·납부지연)" value={penalty} />}
+      <ResultRow label="결정세액 (10원 미만 절사)" value={finalTax} highlight />
+    </>
+  );
+}
+
+// ── StockAggregateResultTable ──
+
+/**
+ * 다종목 합산 「계산 결과」 표 — **엔진 합계(aggregate)만** 읽는다.
+ *
+ * 대표 `result`는 마지막 종목이라 그 값으로 그리면 「총 납부세액」이 신고서 31행 합계와 달라지고
+ * (대주주 2종목 10,450,000인데 2,200,000), 마지막 종목이 비과세면 「최종 납부세액 0」이 인쇄됐다.
+ * 양도가액·취득가액·필요경비는 종목마다 축이 달라 합계 한 줄로 두지 않는다 — 신고서 종목 열이 보인다.
+ */
+export function StockAggregateResultTable({ aggregate }: { aggregate: StockTransferAggregateResult }) {
+  const a = aggregate;
+  // 신고서 25-1행과 같은 축(종목 echo의 합)
+  const foreignCredit = a.items.reduce((s, r) => s + (r.foreignDetail?.foreignTaxCreditApplied ?? 0), 0);
+  return (
+    <div className="rounded-xl border border-slate-200 overflow-hidden">
+      <div className="bg-slate-50 dark:bg-slate-800/20 px-4 py-2 text-sm font-semibold text-slate-600 dark:text-slate-400">
+        계산 결과 ({a.items.length}종목 합산 — 종목별 금액은 신고서의 종목 열)
+      </div>
+      <div className="divide-y divide-slate-100">
+        <ResultRow label="양도소득금액 합계" value={a.totalTransferIncome} highlight />
+        <ResultRow label="기본공제 (§103① 그룹별)" value={sumBasicDeductionByGroup(a.basicDeductionByGroup)} />
+        <ResultRow label="과세표준" value={a.totalTaxBase} highlight />
+        <ResultRow
+          label={(a.totalClause168_2Deducted ?? 0) > 0 ? "산출세액 (영 §168② 차감 후)" : "산출세액"}
+          value={a.totalCalculatedTax}
+          highlight
+        />
+        <DeterminedTaxRows
+          foreignCredit={foreignCredit}
+          electronicFilingCredit={a.electronicFilingCredit}
+          penalty={a.totalUnderReportPenalty + a.totalLatePaymentPenalty}
+          finalTax={a.totalFinalTax}
+        />
+        <ResultRow label="지방소득세" value={a.totalLocalIncomeTax} />
+      </div>
+      <div className="bg-sky-50 px-4 py-3 border-t border-sky-200 dark:bg-sky-950/40">
+        <div className="flex justify-between items-center">
+          <span className="text-sm font-semibold text-sky-800 dark:text-sky-200">총 납부세액 (양도세 + 지방세)</span>
+          <span className="text-base font-bold text-sky-900 dark:text-sky-200">
+            {fmt(a.totalFinalTax + a.totalLocalIncomeTax)}
+          </span>
+        </div>
+      </div>
     </div>
   );
 }

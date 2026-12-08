@@ -91,7 +91,9 @@ test.describe("주식 다종목 합산신고", () => {
 
     // ⑥ 사이드바가 **신고 전체**를 말한다 — 종전에는 편집 중 1건만 보였다(Phase D · A-1)
     await expect(page.getByText("2건 합산")).toBeVisible();
-    await expect(page.getByText("양도소득금액 합계")).toBeVisible();
+    // 결과 표(StockAggregateResultTable)에도 같은 라벨이 생겼다 — 사이드바·결과 표 둘 다 보이는지 따로 본다 (RO2612 D1)
+    await expect(page.getByText("양도소득금액 합계")).toHaveCount(2);
+    await expect(page.getByText(/계산 결과 \(2종목 합산/)).toBeVisible();
 
     // ⑦ 증권거래세 합계 — 엔진은 계산했는데 화면에 나온 적이 없었다(Phase D · A-2)
     await expect(page.getByText("증권거래세 합계 (정보성)")).toBeVisible();

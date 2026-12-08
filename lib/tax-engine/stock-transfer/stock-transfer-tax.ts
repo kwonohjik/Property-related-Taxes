@@ -28,6 +28,7 @@ import { calculateExitTax } from "./exit-tax";
 import { classifyStockTransfer } from "./stock-classification";
 import { isSection94_4Category } from "./stock-classification";
 import { calcHoldingPeriod, calcBasicDeduction, floorTaxBase, floorTen, applyDeemedAcquisitionDate, buildAppliedThreshold, buildPriorAggregation, isSplitMode } from "./stock-transfer-helpers";
+import { applyClause168_2 } from "./stock-transfer-helpers";
 import { computeCross89Adjustment } from "../comparative-104-5-cross";
 import { isSec104_5LatterClauseInForce } from "../data/sec104-5-latter-clause-era";
 import { stockFilingPenaltyEraNotice } from "../data/filing-penalty-base-era";
@@ -506,14 +507,12 @@ export function calculateStockTransferTaxInternal(input: StockTransferInput): St
    * 🔴 술어(`isClause168_2Applicable`)는 **STEP 4.5 에서 한 번 정의해 공유한다** — 합산과
    *    차감이 갈리지 않게 하기 위해서다. 술어를 왜 분류 결과로 잡는지는 그 정의부 주석 참조.
    */
-  const clause168_2Deducted = isClause168_2Applicable
-    ? Math.min(grossCalculatedTax, Math.max(0, input.priorMajorShareholderTax ?? 0))
-    : 0;
-  /**
-   * 🔑 **`floorTen` 재적용** — 차감액은 사용자 입력이라 10의 배수가 아닐 수 있다.
-   *    빼기만 하면 「산출세액 10원 미만 절사」(국고금 관리법 §47①)가 깨진다.
-   */
-  const calculatedTax = floorTen(grossCalculatedTax - clause168_2Deducted);
+  // 🔑 `floorTen` 재적용 포함 — 다종목 기타자산 패치(`processOtherAssetItem`)와 같은 함수.
+  const { deducted: clause168_2Deducted, calculatedTax } = applyClause168_2(
+    grossCalculatedTax,
+    isClause168_2Applicable,
+    input.priorMajorShareholderTax,
+  );
   if (clause168_2Deducted > 0) {
     // 규칙 마커는 `appliedRules`(결과 배지) · 조문 문자열은 `warnings`(산식 각주) —
     // 두 축이 다르다. 마커만 넣으면 화면이 조문을 못 찾고, 조문만 넣으면 배지가 안 뜬다.
