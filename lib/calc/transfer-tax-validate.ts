@@ -28,6 +28,10 @@ import { receiveOnlyShareIssue } from "./axis-b-receive-only";
 import { bundleReceiveOnlyIssue } from "./bundle-receive-only";
 import { receiveOnlyFilingDateIssue } from "./receive-only-filing-date";
 import { isAllBurdenedGift } from "./filing-deadline";
+import { getFilingDeadline } from "./filing-deadline";
+import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
+import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
+import { TRANSFER_WITHIN_DEADLINE_CHOICE } from "@/lib/tax-engine/late-filing-reduction";
 import { effectiveBundledSaleMode } from "./bundled-sale-mode";
 import { isReceiveOnlyFiling } from "./redev-field-scope";
 import type { AssetForm, TransferFormData } from "@/lib/stores/calc-wizard-store";
@@ -593,6 +597,14 @@ function collectStepIssuesRaw(step: number, form: TransferFormData): ValidationI
     !(form.unpaidTax ?? "").trim()
   )
     issues.push({ step, field: "unpaidTax", message: "미납·미달납부세액을 입력하세요 (완납이면 0)." });
+
+  // step 3: 무신고인데 신고일이 연장된 예정신고기한(국세기본법 §5①) 이내 — ⑫ `filingPenaltyDetailsSchema`와 같은 술어(리뷰 A-2).
+  //   ④ `buildLateFilingPayload`와 같은 기한 파생(`getFilingDeadline`)을 쓴다.
+  if (step === 3 && !form.amendmentMode && form.enablePenalty && form.filingType === "none" && form.transferDate && form.filingDate) {
+    const deadline = getFilingDeadline(form.transferDate, isAllBurdenedGift(form.assets));
+    if (deadline && isLateFilingWithinDeadline(deadline, form.filingDate))
+      issues.push({ step, field: "filingType", message: lateFilingWithinDeadlineMessage(deadline, TRANSFER_WITHIN_DEADLINE_CHOICE) });
+  }
 
   // step 3: 가산세 / 수정신고
   if (step === 3 && form.amendmentMode) {

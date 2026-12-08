@@ -211,6 +211,16 @@ export function nationalTaxDeadlineEnd(
   return extendWhile(calendarEnd, (d) => isNationalTaxDeadlineHoliday(d, kind));
 }
 
+/**
+ * 지방세기본법 §24① — 지방세 신고·납부 「기한」이 토요일·일요일·공휴일·근로자의 날(노동절)이면 그 다음날.
+ * 2014.1.1. 시행본 「공휴일, 토요일이거나 「근로자의 날 제정에 관한 법률」에 따른 근로자의 날」 → 2023.3.14.·2025.11.11. 각 호 열거(실독 2026-12-08).
+ * 민법 §161(토요일·공휴일)과 달리 근로자의 날도 연장 사유다. 사유가 국세기본법 §5①(2006.4.28. 이후)과 같아 같은 판정을 쓴다 —
+ * 호출부(지방소득세)는 2014.1.1. 이후 기한만 넘긴다.
+ */
+export function localTaxDeadlineEnd(calendarEnd: Date): DeadlineEnd {
+  return extendWhile(calendarEnd, (d) => isNationalTaxDeadlineHoliday(d, "filing"));
+}
+
 /** `calendarEnd`부터 `isHoliday`인 동안 하루씩 미룬다 — 표 밖·예정 공휴일 해가 걸렸는지도 함께 돌려준다 */
 function extendWhile(calendarEnd: Date, isHoliday: (d: Date) => boolean): DeadlineEnd {
   let end = new Date(dayKey(calendarEnd));
