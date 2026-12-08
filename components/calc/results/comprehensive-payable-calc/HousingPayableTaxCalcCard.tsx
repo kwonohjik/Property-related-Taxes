@@ -97,10 +97,9 @@ function Step1({
   const hasOwnershipRatio =
     !isNaN(ownershipRatioNum) && ownershipRatioNum < 100 && ownershipRatioNum >= 0;
 
-  // 감면율이 적용된 경우: effectiveIncludedAssessedValue < includedAssessedValue
-  const hasReduction =
-    result.effectiveIncludedAssessedValue != null &&
-    result.effectiveIncludedAssessedValue < result.includedAssessedValue;
+  // 감면율이 적용된 주택이 있을 때만 — 지분만 있으면 effective < included여도 감면 산식 줄이 아니다
+  // (지분만일 때 「15억원 = 10.5억원」 등식이 찍혔다 — RO2612 S4)
+  const hasReduction = result.properties.some((p) => !p.isExcluded && (p.reductionRate ?? 0) > 0);
   // 사례6: 건물·부속토지 시가표준액 안분 (form 직접 — result echo 역산 불가)
   const apProp = properties?.[0];
   const apLand = parseAmount(apProp?.landStdValue ?? "");
@@ -139,11 +138,12 @@ function Step1({
           과세 공시가격 :{" "}
           {result.properties
             .filter((p) => !p.isExcluded)
-            .map((p) =>
-              (p.reductionRate ?? 0) > 0
-                ? `${eok(p.assessedValue)}×(1−${pct(p.reductionRate ?? 0)})`
-                : eok(p.assessedValue),
-            )
+            .map((p) => {
+              // 지분율(echo)도 곱한다 — 빠지면 지분·감면이 함께 있을 때 등식이 맞지 않는다 (RO2612 S4)
+              const share = p.ownershipRatio != null && p.ownershipRatio < 1 ? `×${pct(p.ownershipRatio)}` : "";
+              const reduction = (p.reductionRate ?? 0) > 0 ? `×(1−${pct(p.reductionRate ?? 0)})` : "";
+              return `${eok(p.assessedValue)}${share}${reduction}`;
+            })
             .join(" + ")}{" "}
           = {eok(result.effectiveIncludedAssessedValue)}
         </Bullet>
@@ -722,12 +722,14 @@ function MultiFamilyBreakdownRow({
       <button
         type="button"
         onClick={() => setExpanded((v) => !v)}
-        className="flex items-center gap-1 text-xs text-violet-700 hover:underline dark:text-violet-300"
+        className="flex items-center gap-1 text-xs text-violet-700 hover:underline dark:text-violet-300 print:hidden"
       >
         <span className={expandToggleClass("violet")}>{expandToggleLabel(expanded)}</span>
         다가구 구별 안분 명세 ({bd.length}개 구)
       </button>
-      {/* print-only-css-toggle — 접혀 있어도 인쇄된다 (RO2612 print-wiring-08). 버튼 글자는 인쇄에서 소제목 구실 — ▼ 표시만 print:hidden */}
+      {/* print-only-css-toggle — 접혀 있어도 인쇄된다 (RO2612 print-wiring-08). 펼치기 버튼은 인쇄하지 않고
+          인쇄 전용 소제목을 둔다 (RO2612 S4) */}
+      <p className="hidden print:block text-xs text-violet-700 dark:text-violet-300">다가구 구별 안분 명세 ({bd.length}개 구)</p>
       <div className={`mt-1 rounded-md border border-violet-200 bg-violet-50/40 px-3 py-2 text-xs text-violet-900 space-y-0.5 dark:text-violet-200 dark:bg-violet-950/40 ${expanded ? "" : "hidden print:block"}`}>
         {bd.map((row, i) => (
           <div key={i} className="flex justify-between">

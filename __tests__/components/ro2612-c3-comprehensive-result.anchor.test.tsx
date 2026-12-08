@@ -102,9 +102,9 @@ describe("print-wiring-08 — 다가구 구별 안분 명세는 접혀 있어도
     expect(r.properties[0].multiFamilyBreakdown?.length).toBe(2);
     const { container } = render(<HousingPayableTaxCalcCard result={r} />);
     const btn = [...container.querySelectorAll("button")].find((b) => b.textContent?.includes("다가구 구별 안분 명세"))!;
-    // 버튼 글자는 인쇄물의 소제목으로 남기고 ▼ 표시만 숨긴다
-    expect(btn.querySelector("span")!.className).toContain("print:hidden");
-    const detail = btn.nextElementSibling!;
+    // 펼치기 버튼은 인쇄하지 않고(RO2612 S4) 인쇄 전용 소제목 다음에 명세가 온다
+    expect(btn.className).toContain("print:hidden");
+    const detail = btn.nextElementSibling!.nextElementSibling!;
     expect(detail.className).toContain("hidden print:block");
     expect(detail.textContent).toContain("1층");
     expect(detail.textContent).toContain("안분 공시");

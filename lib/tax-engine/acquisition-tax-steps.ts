@@ -11,6 +11,7 @@ import { buildLocalEducationTaxFormula } from "./acquisition-tax-rate";
 import type { AdditionalTaxInput, AdditionalTaxResult } from "./acquisition-tax-rate";
 import type { determineTaxBase } from "./acquisition-tax-base";
 import type { CorpSurchargeResult } from "./acquisition-corp-surcharge";
+import { CORP_SURCHARGE_TYPE_LABELS } from "./acquisition-corp-surcharge";
 import type { assessSurcharge } from "./acquisition-tax-surcharge";
 import { isCorporateHouseAcquirer } from "./acquisition-tax-surcharge";
 import type { applySpecialRate } from "./acquisition-tax-rate-special";
@@ -56,7 +57,7 @@ export function buildMainTaxSteps(ctx: {
   const steps: AcquisitionCalculationStep[] = [];
   // 취득세 본세 세율 표현부(선두 "과세표준 × " 제외) — 과세표준값·결과값 인라인 조립용.
   const bonseRateExpr = corpSurchargeResult.isSurcharged
-    ? `${corpSurchargeResult.surchargeType} 중과세율 ${(finalRate * 100).toFixed(1)}%`
+    ? `중과세율 ${(finalRate * 100).toFixed(1)}% (${CORP_SURCHARGE_TYPE_LABELS[corpSurchargeResult.surchargeType]})`
     : surchargeDecision.isSurcharged
       ? `중과세율 ${(finalRate * 100).toFixed(1)}%`
       : specialRateResult.isApplied

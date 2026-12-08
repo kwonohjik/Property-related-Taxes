@@ -94,8 +94,10 @@ test.describe("종합부동산세 사례7 — 다가구 면적안분 자동(floo
     await expect(page.getByTestId("payable-step6")).toContainText("560,595원");
 
     // 다가구 구별 안분 명세 echo (트랙 A — manual·단일 ⓐ와 직교, floorUnits 자동 시만 노출)
-    await expect(card.getByText(/다가구 구별 안분 명세/)).toBeVisible();
-    await card.getByText(/다가구 구별 안분 명세/).click();
+    // 같은 문구의 인쇄 전용 소제목(hidden print:block)이 있어 버튼으로 한정한다 (RO2612 S4)
+    const multiFamilyToggle = card.getByRole("button", { name: /다가구 구별 안분 명세/ });
+    await expect(multiFamilyToggle).toBeVisible();
+    await multiFamilyToggle.click();
     await expect(card.getByText(/재산세 300,000/).first()).toBeVisible();
     await expect(card.getByText(/재산세 114,000/)).toBeVisible();
 
