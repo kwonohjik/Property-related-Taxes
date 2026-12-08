@@ -171,6 +171,10 @@ export function computeLossFields(
   preserved: Partial<EstateItem>,
 ): LossFieldKey[] {
   return LOSS_TRACKED_KEYS.filter(
-    (k) => item[k] !== undefined && preserved[k] === undefined,
+    (k) =>
+      item[k] !== undefined &&
+      preserved[k] === undefined &&
+      // §71 감면 토글을 끈 토지(false)는 지울 신청이 없다 — 「감면 삭제」로 띄우지 않는다.
+      !(k === "isFarmlandGiftReduction" && item[k] !== true),
   );
 }

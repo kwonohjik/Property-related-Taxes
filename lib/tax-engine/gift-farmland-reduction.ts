@@ -218,6 +218,7 @@ export function deriveFarmlandReduction(
 ): FarmlandGiftReductionResult | null {
   // 감면 대상은 토지(real_estate_land)만 — UI 토글 노출 조건과 같은 축. 카테고리를 바꾼 뒤 남은 플래그
   // (저장된 옛 이력 포함)가 건물·현금·주식에 §71 감면을 계산하던 결함 차단(RO2612 서식 대조).
+  // 조특법 §71① 「농지등」 중 어선·어업권 등 토지 밖 자산은 입력 경로가 없어 대상 밖이다 — 입력을 열 때 이 가드도 넓힌다.
   const farmlandValue = giftItems.reduce(
     (s, item, idx) =>
       item.category === "real_estate_land" && item.isFarmlandGiftReduction

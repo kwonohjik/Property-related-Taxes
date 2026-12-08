@@ -210,6 +210,44 @@ describe("CategoryChangeDialog — 시각 분기 매트릭스", () => {
     );
   });
 
+  // RO2612 서식 대조 — 같은 그룹 안 변경에서 §71 영농 감면 플래그가 해제된다는 안내
+  describe("같은 그룹 안 변경 — 영농자녀 농지 감면 해제 안내", () => {
+    const FARM = "category-change-farmland-cleared-test-1";
+    function renderWith(item: EstateItem) {
+      render(
+        <CategoryChangeDialog
+          open={true}
+          item={item}
+          mode="gift"
+          onConfirm={() => {}}
+          onCancel={() => {}}
+        />,
+      );
+    }
+
+    it("토지(감면 신청) → 건물: 해제 안내가 보인다", () => {
+      renderWith(makeItem({ category: "real_estate_land", isFarmlandGiftReduction: true }));
+      fireEvent.click(screen.getByTestId("category-change-radio-real_estate_building-test-1"));
+      expect(screen.getByTestId(FARM).textContent).toContain(
+        "영농자녀 농지 증여세 감면 신청은 토지에서만 할 수 있어 해제됩니다",
+      );
+    });
+
+    it("토지(감면 미신청) → 건물: 안내가 없다", () => {
+      renderWith(makeItem({ category: "real_estate_land" }));
+      fireEvent.click(screen.getByTestId("category-change-radio-real_estate_building-test-1"));
+      expect(screen.getByText(/그룹 내 변경/)).toBeInTheDocument();
+      expect(screen.queryByTestId(FARM)).toBeNull();
+    });
+
+    it("건물(잔존 플래그) → 토지: 안내가 없다(토지에서는 감면 신청 유지)", () => {
+      renderWith(makeItem({ category: "real_estate_building", isFarmlandGiftReduction: true }));
+      fireEvent.click(screen.getByTestId("category-change-radio-real_estate_land-test-1"));
+      expect(screen.getByText(/그룹 내 변경/)).toBeInTheDocument();
+      expect(screen.queryByTestId(FARM)).toBeNull();
+    });
+  });
+
   it("취소 버튼 클릭 → onCancel 호출", () => {
     const onCancel = vi.fn();
     render(

@@ -189,9 +189,19 @@ describe("(C) §71 감면 플래그 — 토지에만 (세액 변경)", () => {
     expect(computeLossFields(land, pickPreservedFields({ item: land, newCategory: "cash" }))).toContain("isFarmlandGiftReduction");
   });
 
-  it("대조군: 건물 → 토지 변경은 (없던) 플래그를 만들지 않고, 토지 그대로면 보존", () => {
+  it("손실 목록: 토글을 끈 토지(false)는 「감면 삭제」로 띄우지 않는다 — 꺼져 있던 신청이므로", () => {
+    const off = { ...land, isFarmlandGiftReduction: false } as EstateItem;
+    expect(computeLossFields(off, pickPreservedFields({ item: off, newCategory: "cash" }))).not.toContain("isFarmlandGiftReduction");
+  });
+
+  it("대조군: 건물(잔존 플래그) → 토지는 플래그를 보존한다(토지에서는 토글이 보여 사용자가 끌 수 있음)", () => {
     const building = { ...land, category: "real_estate_building" } as EstateItem;
     expect({ ...building, ...pickPreservedFields({ item: building, newCategory: "real_estate_land" }) }.isFarmlandGiftReduction).toBe(true);
+  });
+
+  it("대조군: 플래그 없는 건물 → 토지는 플래그를 만들지 않는다", () => {
+    const building = { ...land, category: "real_estate_building", isFarmlandGiftReduction: undefined } as EstateItem;
+    expect({ ...building, ...pickPreservedFields({ item: building, newCategory: "real_estate_land" }) }.isFarmlandGiftReduction).toBeUndefined();
   });
 });
 

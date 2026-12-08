@@ -490,7 +490,7 @@ export function GiftTaxValuationFormTable({
     </div>
       {hasUnitPriceDiff && (
         <div className="mt-2" data-testid="buppyo1-unit-price-note">
-          <ToneCard tone="sky" title="⑥ 단가는 할증 전 1주당 종가평균입니다">
+          <ToneCard tone="sky" title="⑥ 단가는 할증·배당차액 차감 전 1주당 종가평균입니다">
             <p className="text-xs">
               상장주식 행의 ⑥ 단가는 할증 전 1주당 종가평균(상장주식 평가조서 ⑨)입니다. ⑦ 평가가액에는 최대주주 등
               할증({VALUATION.LISTED_STOCK_PREMIUM})이나 증자 신주 배당차액 차감({VALUATION.CAPITAL_INCREASE_UNLISTED})이
