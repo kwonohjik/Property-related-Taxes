@@ -135,8 +135,18 @@ test.describe("신고서 양식 표 — 열 폭", () => {
     expect(m.tablePx, "인쇄 미디어에서 표가 숨겨졌다").toBeGreaterThan(0);
 
     // print: 는 sticky 를 static 으로 바꾼다(`print:static`) — 폭 계산이 흔들리지 않는지 본다.
-    expect(m.itemColPx, `항목 열(print) ${m.itemColPx}px`).toBeGreaterThanOrEqual(200);
-    expect(m.totalColPx, `합계 열(print) ${m.totalColPx}px`).toBeLessThanOrEqual(170);
+    //
+    // 🔑 다종목 표는 인쇄에서 **가로 양식**이다(RO2612 F1 · 결정 D1) — 표가 쪽 폭 100%로 펼쳐지고 열은
+    //   지정 px의 **비율**(220 : 150 : 190)로 따라간다. 그래서 인쇄 미디어에서는 px가 아니라 비율을 본다
+    //   (종전 단언 「합계 ≤ 170px」는 A4 세로 고정폭 전제였다). 실제 용지 배치는 print-landscape-sheet.spec.ts.
+    const landscape = await page
+      .locator('[data-print-section="stock-form-table"]')
+      .evaluate((el) => el.classList.contains("print-landscape-sheet"));
+    expect(landscape, "다종목 신고서 래퍼에 가로 named page 클래스가 없다").toBe(true);
+    expect(m.itemColPx / m.totalColPx, `항목 ${m.itemColPx}px : 합계 ${m.totalColPx}px`).toBeCloseTo(220 / 150, 1);
+    for (const px of m.stockColsPx) {
+      expect(px / m.totalColPx, `종목 ${px}px : 합계 ${m.totalColPx}px`).toBeCloseTo(190 / 150, 1);
+    }
     expect(m.overflowing, JSON.stringify(m.overflowing)).toEqual([]);
   });
 });

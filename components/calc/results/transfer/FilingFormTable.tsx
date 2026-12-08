@@ -14,7 +14,8 @@ import {
   deriveColumns,
   buildRows,
 } from "./FilingFormTableHelpers";
-import { FilingFormGrid } from "./FilingFormGrid";
+import { FilingFormGrid, isFilingGridPrintWide } from "./FilingFormGrid";
+import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
 import { collectSaleSplitUnenteredNotices } from "./sale-split-unentered-notice";
 
 export type { FilingFormTableProps as FilingFormTableProps };
@@ -103,7 +104,9 @@ export function FilingFormTable({
     <div
       data-print-section="form-table"
       className={cn(
-        "rounded-xl border-2 bg-white dark:bg-slate-900 overflow-hidden print:border print:border-black",
+        "rounded-xl border-2 bg-white dark:bg-slate-900 overflow-hidden print:border print:border-black print:overflow-visible",
+        // 열이 A4 세로 폭을 넘으면 가로 쪽에 인쇄한다(RO2612 F1 · 결정 D1) — 판정은 격자와 같은 함수
+        isFilingGridPrintWide(columns.length) && PRINT_LANDSCAPE_SHEET,
         adopted === true
           ? "border-emerald-400"
           : adopted === false
@@ -111,9 +114,9 @@ export function FilingFormTable({
             : "border-slate-300",
       )}
     >
-      <div className="overflow-x-auto">
-        {/* inline-block으로 헤더+테이블을 묶어 동일 폭으로 유지 */}
-        <div className="inline-block min-w-full">
+      <div className="overflow-x-auto print:overflow-visible">
+        {/* inline-block으로 헤더+테이블을 묶어 동일 폭으로 유지 — 인쇄에서는 block(표가 쪽 폭 100%로 펼쳐진다) */}
+        <div className="inline-block min-w-full print:block">
           <div className={cn(
             "px-4 py-3 border-b print:bg-white",
             adopted === true

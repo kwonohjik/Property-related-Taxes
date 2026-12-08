@@ -25,6 +25,7 @@ import type {
 } from "@/lib/tax-engine/stock-transfer/types/exit-tax.types";
 import { BUCKET_SHORT } from "./ExitTaxBucketCard";
 import { fmt } from "./exit-tax-result-parts";
+import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
 
 /** 뒷면 «과세대상자산 및 세율» 코드 — 국내자산 7.(국외전출세) / 국외자산 3.(국외전출세) */
 const BUCKET_CODE: Record<ExitTaxRateBucket, string> = {
@@ -161,8 +162,9 @@ export function ExitTaxBucketFilingTable({
   });
 
   return (
+    // 세율구분별 열 표(min 750px)는 A4 세로에 안 들어가 가로 쪽에 인쇄한다(RO2612 r2-print-layout-03 · 결정 D1)
     <div
-      className="border-2 border-black bg-white p-3 text-black print:bg-white print:text-black"
+      className={`border-2 border-black bg-white p-3 text-black print:bg-white print:text-black ${PRINT_LANDSCAPE_SHEET}`}
       data-testid="exit-tax-bucket-filing-table"
     >
       <p className="mb-1 text-micro">■ 소득세법 시행규칙 [별지 제84호서식] 〈개정 2026. 3. 20.〉 — 2027. 1. 1. 시행</p>
@@ -174,8 +176,8 @@ export function ExitTaxBucketFilingTable({
         항목은 합계 열에만 적습니다. ① 신고인·② 양수인·세무대리인 칸은 계산기가 보관하지 않아 비워 둡니다. 참고용 — 실제
         신고서식과 다를 수 있습니다.
       </p>
-      <div className="overflow-x-auto">
-        <table className="w-full min-w-[750px] border-collapse" aria-label="국외전출자 양도소득세 신고서 — 세율구분별">
+      <div className="overflow-x-auto print:overflow-visible">
+        <table className="w-full min-w-[750px] print:min-w-0 border-collapse" aria-label="국외전출자 양도소득세 신고서 — 세율구분별">
           <thead>
             <tr>
               <th className={`${CELL_HEAD} w-[260px]`} scope="col">구분</th>

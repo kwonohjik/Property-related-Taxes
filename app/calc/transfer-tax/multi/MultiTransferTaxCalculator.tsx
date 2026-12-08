@@ -360,7 +360,8 @@ export default function MultiTransferTaxCalculator() {
     <div className="max-w-6xl mx-auto py-8 px-4 space-y-6">
       {/* 헤더 */}
       <div className="space-y-1">
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        {/* 경로 표시 버튼은 화면 전용 — 인쇄물에 나가지 않는다(RO2612 print-wiring-09) */}
+        <div className="flex items-center gap-2 text-sm text-muted-foreground print:hidden">
           <button onClick={() => router.push("/calc/transfer-tax")} className="hover:text-foreground">
             양도소득세
           </button>

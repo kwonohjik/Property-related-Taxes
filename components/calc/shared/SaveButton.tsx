@@ -43,7 +43,8 @@ export function SaveButton({
       onClick={onSave}
       disabled={disabled}
       title={disabled ? disabledReason : undefined}
-      className={(variant === "primary" ? primaryClass : outlineClass) + " " + className}
+      // print:hidden — 화면 조작 버튼 — 인쇄물에 나가지 않는다(RO2612 print-wiring-09)
+      className={(variant === "primary" ? primaryClass : outlineClass) + " print:hidden " + className}
       aria-label="현재 입력 저장"
     >
       <Save className={variant === "primary" ? "h-4 w-4" : "h-3.5 w-3.5"} />

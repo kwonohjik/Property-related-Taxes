@@ -22,6 +22,7 @@ import type {
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
 import {
   toPriorGiftPropertyTypeCode,
   toEstateItemTypeCode,
@@ -207,9 +208,11 @@ export function GiftTaxValuationFormTable({
   );
 
   return (
-    <>
+    // 부표1은 A4 가로 양식(277mm)이다 — 인쇄도 가로 쪽에 하고(RO2612 r2-print-layout-02 · 결정 D1), 고정폭은 인쇄에서
+    // 풀어 쪽 폭에 맞춘다(페이지 좌우 패딩만큼 넘쳐 문서 전체가 축소·잘리던 문제). 안내 카드도 같은 쪽에 둔다.
+    <div className={PRINT_LANDSCAPE_SHEET}>
     <div
-      className="border-2 border-black bg-white p-3 text-black print:bg-white print:text-black"
+      className="border-2 border-black bg-white p-3 text-black print:bg-white print:text-black print:w-full!"
       style={{ width: "277mm" }}
     >
       {/* 양식 헤더 */}
@@ -490,6 +493,6 @@ export function GiftTaxValuationFormTable({
           </ToneCard>
         </div>
       )}
-    </>
+    </div>
   );
 }

@@ -13,7 +13,8 @@ interface LoginPromptBannerProps {
  */
 export function LoginPromptBanner({ hasPendingResult = false }: LoginPromptBannerProps) {
   return (
-    <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30 px-4 py-3 text-sm">
+    // 화면 전용 안내 — 인쇄물에 나가지 않는다(RO2612 print-wiring-09)
+    <div className="rounded-lg border border-blue-200 bg-blue-50 dark:border-blue-800 dark:bg-blue-950/30 px-4 py-3 text-sm print:hidden">
       <p className="font-medium text-blue-800 dark:text-blue-300 mb-1">
         {hasPendingResult ? "💾 로그인하면 이 결과가 자동 저장됩니다" : "📋 계산 이력을 저장하려면 로그인하세요"}
       </p>
