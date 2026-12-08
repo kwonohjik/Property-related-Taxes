@@ -39,6 +39,8 @@
  *    있으므로(§167의10①4호는 정확히 2채, §167의3⑨는 3채 이상) 현재 조건이 둘을 함께 덮는다.
  */
 import { isHousingLike } from "@/lib/calc/housing-like-asset";
+import { householdFactsFormView } from "@/lib/calc/household-facts-view";
+import type { TransferFormData } from "@/lib/stores/calc-wizard-store";
 
 /**
  * ③ 섹션(§155①·⑦·⑧·⑯·⑱ · §154① 단서 · §156의2⑤)이 노출되는가.
@@ -53,4 +55,26 @@ export function temporaryTwoHouseSectionVisible(args: {
     isHousingLike(args.primaryAssetKind) &&
     parseInt(args.householdHousingCount ?? "0", 10) >= 2
   );
+}
+
+type CalcMergeForm = Pick<TransferFormData, "assets" | "assetSplitMode" | "householdHousingCount" | "parentalCareParentAge">;
+
+/** 계산기 ③ 섹션 노출 — 세대 기준 자산(NH-14 뷰)으로 부른다. ⑤ `Step4`·⑧ `transfer-tax-validate-step1.ts`와 같은 인자. */
+export function calcTemporaryTwoHouseSectionVisible(form: Omit<CalcMergeForm, "parentalCareParentAge">): boolean {
+  return temporaryTwoHouseSectionVisible({
+    primaryAssetKind: householdFactsFormView(form).assets?.[0]?.assetKind,
+    householdHousingCount: form.householdHousingCount,
+  });
+}
+
+/**
+ * ④ 계산기 단건·다건이 동거봉양 합가(`parentalCareMerge`)를 싣는가 — MHS2612-P10-V2(사용자 결정 2026-12-08: ⑫ 차단 + 계산기 ④ 전송 조건).
+ *
+ * ⑫는 합가일이 있으면 연령을 필수로 받는다. ⑧은 ③ 섹션(합가 칸)이 보일 때만 연령 미선택을 막으므로, 섹션이 숨었고 연령도 없는
+ * 합가일(칸이 사라진 뒤 남은 값)을 실으면 「⑧ 통과 ↔ ⑫ 400」 막다른 길이 된다 ⇒ 싣지 않는다.
+ * 연령이 있으면 섹션이 숨어도 싣는다 — 판정 메뉴는 계산기 ③보다 넓은 구간(주택 1 + 권리 — `judgmentMergeInputVisible`)에서
+ * 합가일·연령을 받아 넘긴다. 실측: 그 인계(주택 1 + 입주권 · 60세 이상)를 빼면 단건 route가 비과세 0원 → 과세 150,766,000원.
+ */
+export function calcParentalCareMergeSendable(form: CalcMergeForm): boolean {
+  return !!form.parentalCareParentAge || calcTemporaryTwoHouseSectionVisible(form);
 }

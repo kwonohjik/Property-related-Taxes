@@ -27,6 +27,8 @@ import {
 } from "./multi-transfer-tax-api";
 import { callStockTransferTaxAPI } from "./stock-transfer-tax-api";
 import { validateMultiSupportedMode } from "./multi-transfer-tax-validate";
+import { calcTemporaryTwoHouseSectionVisible } from "./temporary-two-house-section-scope";
+import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE, parentalCareParentAgeMissing } from "./parental-care-age-issue";
 import {
   defaultMultiTransferFormData,
   type MultiTransferFormData,
@@ -55,6 +57,8 @@ export type RecalcEligibility =
  * - `mode:"mixed-use"` → ❌ 미지원(W-1)
  * - 다건 ⑧이 막는 모드(재개발·입주권·부담부증여·이월과세·일반/상업용건물·PHD·가업상속·다필지·컴패니언 등)가
  *   하나라도 있으면 ❌ — 다건 계산기에서 막히는 자산을 크로스 「다시 계산」이 우회하면 안 된다(G2-2)
+ * - ③ 섹션이 보이는 구성에서 동거봉양 합가일만 있고 연령이 없으면 ❌ — 계산기 ⑧과 같은 술어(MHS2612-P10-V2).
+ *   이 경로는 ⑧ 없이 ④에 태우므로 연령 없는 합가가 실려 ⑫ 400이 되는데, 이 화면에는 연령 칸이 없다(연령 칸 도입 전 이력).
  */
 export function checkRealEstateRecalc(record: CalculationRecord): RecalcEligibility {
   const input = (record.inputData ?? {}) as Record<string, unknown>;
@@ -76,6 +80,7 @@ export function checkRealEstateRecalc(record: CalculationRecord): RecalcEligibil
     for (const p of items) {
       const unsupported = p?.form ? validateMultiSupportedMode(p.form) : null;
       if (unsupported) return { ok: false, reason: unsupportedRecalcReason(unsupported, p.propertyLabel) };
+      if (p?.form && parentAgeRecalcBlocked(p.form)) return { ok: false, reason: parentAgeRecalcReason(p.propertyLabel) };
     }
     return { ok: true, kind: "multi" };
   }
@@ -84,7 +89,18 @@ export function checkRealEstateRecalc(record: CalculationRecord): RecalcEligibil
   }
   const unsupported = validateMultiSupportedMode(input as unknown as TransferFormData);
   if (unsupported) return { ok: false, reason: unsupportedRecalcReason(unsupported) };
+  if (parentAgeRecalcBlocked(input as unknown as TransferFormData)) return { ok: false, reason: parentAgeRecalcReason() };
   return { ok: true, kind: "single" };
+}
+
+/** 계산기 ⑧(`transfer-tax-validate-step1.ts`)과 같은 술어 — ④가 연령 없는 합가를 싣는 조합이다(MHS2612-P10-V2). */
+function parentAgeRecalcBlocked(form: TransferFormData): boolean {
+  return calcTemporaryTwoHouseSectionVisible(form) && parentalCareParentAgeMissing(form);
+}
+
+function parentAgeRecalcReason(label?: string): string {
+  const msg = `${PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE} 계산기에서 이 이력을 불러와 연령을 선택하고 다시 계산·저장하세요.`;
+  return label ? `"${label}": ${msg}` : msg;
 }
 
 /** 다건 ⑧이 막는 모드 — 같은 사유 문구에 「왜 합산 화면에서 못 쓰는지」를 앞세운다. */

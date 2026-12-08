@@ -104,6 +104,7 @@ import { bgIgnoresCommercialEstimated } from "./bg-asset-acq-mode-scope";
 import { assetContractDateForCause } from "@/lib/tax-engine/transfer-reductions/asset-contract-date";
 import { isForeignRealEstateForm } from "./transfer-foreign-scope";
 import { FOREIGN_DOMESTIC_PATH_GUARD_MESSAGE } from "./transfer-foreign-messages";
+import { calcParentalCareMergeSendable } from "./temporary-two-house-section-scope";
 import type { ForeignTransferResult } from "./transfer-foreign-result";
 export { toEngineReductions } from "./transfer-tax-api-helpers";
 
@@ -637,8 +638,8 @@ export function buildTransferTaxRequestBody(formInput: TransferFormData): Record
     // ⑬ §89①4호 가·나목 분양권 게이트(`oneRightPresaleGate`) — PR-D ⑧ 확인 echo(roster-required-other-assets §4-6).
     //    목록이 비어 있을 때만 엔진이 보므로 비조건 전송해도 안전하다(⑫가 게이트, strip 방지).
     householdNoPresaleRightsConfirmed: form.householdNoPresaleRightsConfirmed,
-    // §155④⑤ 합가 — 증여세 부담부증여 경로와 공용 leaf(E-1 한계 G4)
-    ...buildMergeFacts(form),
+    // §155④⑤ 합가 — 증여세 부담부증여 경로와 공용 leaf(E-1 한계 G4). 동거봉양은 ⑧과 같은 게이트로 거른다(MHS2612-P10-V2 — 숨은 칸의 연령 없는 합가일 미전송).
+    ...buildMergeFacts(calcParentalCareMergeSendable(form) ? form : { ...form, parentalCareMergeDate: "" }),
     ...(form.generalHouseGiftedFromDecedentWithin2yr ? { generalHouseGiftedFromDecedentWithin2yr: true } : {}),
     // ⑬ OH-12c 증여일 · OH-12 상속개시 당시 보유 권리의 신축주택 — 게이트와 같은 조건(단일 빌더)
     ...buildInheritanceGeneralHousePayload(form),

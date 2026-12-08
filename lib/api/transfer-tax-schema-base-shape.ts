@@ -15,6 +15,7 @@ import { preDeemedPurchaseSchema } from "./transfer-tax-schema-pre-deemed-purcha
 import { relatedPartyPriceShape } from "./transfer-tax-schema-related-party-price";
 import { z } from "zod";
 import { COMPANION_ASSETS_MAX } from "@/lib/calc/asset-card-count-cap";
+import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE } from "@/lib/calc/parental-care-age-issue";
 import { rentalHousingExceptionSchema } from "./transfer-tax-schema-rental-exception";
 import { splitCarryoverShape } from "./transfer-tax-schema-split-carryover";
 import { donorBuiltShape, refineDonorBuiltInCarryover } from "./transfer-tax-schema-donor-built";
@@ -242,8 +243,11 @@ export const propertyBaseShape = {
   parentalCareMerge: z
     .object({
       mergeDate: z.string().date(),
-      // ⑫ 동거봉양 직계존속 연령 요건 선언(결정 #9) — 비어 있으면 모름(엔진이 불성립 + 확인 필요)
-      parentAge: z.enum(["over_60", "care_benefit", "none"]).optional(),
+      // ⑫ 동거봉양 직계존속 연령 요건 선언(결정 #9) — 합가일이 있으면 필수(P-10-V2 · 사용자 결정 2026-12-08: 화면 ⑧과 같은 문구로 400).
+      //    엔진의 「없음 = 모름 → 불성립 + 확인 필요」는 직접 호출 안전망으로 남는다(`lib/tax-engine/one-house/parental-care-age.ts`).
+      parentAge: z.enum(["over_60", "care_benefit", "none"], {
+        error: (iss) => (iss.input === undefined ? PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE : undefined),
+      }),
     })
     .optional(),
   // ⑫ 비거주자(§121② 단서 · 시행령 §154⑧2호) — 판정 메뉴 전용 입력. 계산기는 보내지 않는다.

@@ -31,6 +31,7 @@ import { collectCountExclusionIssues } from "./transfer-tax-validate-count-exclu
 import { mergeContextOf, mergeHouseSideOf } from "./merge-house-origin";
 import { PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE, parentalCareParentAgeMissing } from "./parental-care-age-issue";
 import { temporaryTwoHouseSectionVisible } from "./temporary-two-house-section-scope";
+import { calcTemporaryTwoHouseSectionVisible } from "./temporary-two-house-section-scope";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer-house";
 import { marriageNewAcquisitionUnanswered } from "./spouse-holding-scope";
 import { spouseHoldingUnansweredIndexes } from "./spouse-holding-scope";
@@ -131,13 +132,8 @@ export function collectStep1Issues(form: TransferFormData): ValidationIssue[] {
    * **비과세** 축이라 §104⑦ 중과 한시배제와 무관하다).
    */
   // 동거봉양 합가일을 넣었는데 직계존속 연령을 고르지 않음 — 차단(결정 #9 하위 1 가). 칸(`MergeDateSection`)과 같은 게이트.
-  if (
-    temporaryTwoHouseSectionVisible({
-      primaryAssetKind: householdView.assets?.[0]?.assetKind,
-      householdHousingCount: form.householdHousingCount,
-    }) &&
-    parentalCareParentAgeMissing(form)
-  ) {
+  //   ④(`calcParentalCareMergeSendable`)가 같은 술어로 숨은 칸의 연령 없는 합가일을 싣지 않는다 — ⑧ 통과 ⇒ ⑫ 통과(MHS2612-P10-V2).
+  if (calcTemporaryTwoHouseSectionVisible(form) && parentalCareParentAgeMissing(form)) {
     issues.push({ step, message: fieldError("parentalCareParentAge", PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE) });
   }
 

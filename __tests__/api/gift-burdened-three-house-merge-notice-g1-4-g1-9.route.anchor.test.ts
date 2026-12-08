@@ -23,7 +23,8 @@ vi.mock("@/lib/api/rate-limit", () => ({
 import { preloadTaxRates } from "@/lib/db/tax-rates";
 import { NO_ROSTER_THREE_HOUSE_MERGE_NOTICE } from "@/lib/tax-engine/one-house/merge-confirm-warnings";
 import type { BurdenedGiftTransferTaxInput } from "@/lib/tax-engine/types/inheritance-gift-estate.types";
-import { gift, giftBody, run, type Obj } from "./_gift-burdened-pr7-harness";
+import { gift, giftBody, post, run, type Obj } from "./_gift-burdened-pr7-harness";
+import { calcEngineParentAge } from "../calc/_helpers/parent-age-unknown-engine";
 
 beforeEach(() => vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates()));
 afterEach(() => vi.unstubAllGlobals());
@@ -92,7 +93,14 @@ describe("G1-4·G1-9 — 결론을 가르지 않으면 고지하지 않는다(�
   });
   it("N-12 ★ 동거봉양 직계존속 연령 「해당 없음」·미선택: 합가 특례가 어차피 서지 않는다 — 고지 없음(결정 #9)", async () => {
     expect(has(await gift("2022-06-01", { ...DOUBLE, parentalCareParentAge: "none" }))).toBe(false);
-    expect(has(await gift("2022-06-01", { ...DOUBLE, parentalCareParentAge: "" }))).toBe(false);
+    // MHS2612-P10-V2(사용자 결정 2026-12-08) — 미선택 본문은 ⑫가 400(증여 ⑧ `giftBurdenedMergeAgeError`도 같은 문구로 막는다).
+    //   엔진 「모름」 분기의 고지 없음은 엔진 직접 호출로 본다(짝: 연령을 지우지 않으면 route와 같이 고지가 있다).
+    const blank = await post(giftBody("2022-06-01", { ...DOUBLE, parentalCareParentAge: "" }));
+    expect(blank.status).toBe(400);
+    const okBody = giftBody("2022-06-01", DOUBLE);
+    expect(has(calcEngineParentAge(okBody) as unknown as Obj)).toBe(false);
+    expect(has(calcEngineParentAge(okBody, false) as unknown as Obj)).toBe(true);
+    expect(has(await run(okBody))).toBe(true);
   });
   it("N-13 단일 동거봉양 합가도 연령으로 가른다 — 요양급여(§155④ 경로 인정)는 고지 · 해당 없음은 없음", async () => {
     const SINGLE_PC = { ...BASE, parentalCareMergeDate: "2020-01-01", isFirstTransferredInMerge: true };

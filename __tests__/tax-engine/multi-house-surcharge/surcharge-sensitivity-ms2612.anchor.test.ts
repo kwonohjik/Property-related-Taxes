@@ -183,7 +183,12 @@ describe("MHS2612-MS-29 2023.2.28. 전 2주택 행의 S1 — 구 호 후보", ()
     expect(ids(i)).toEqual(["S1"]);
     expect(msg(i, "S1")).toContain(R5);
   });
-  it("[SX-29k] P-10-V2 — 동거봉양 · parentAge 없음 → [] (P-04 연령 게이트 뒤 반사실이 뒤집히지 않는다 · 연령 「모름」 확인 필요는 사용자 결정 대기)", () => {
+  /**
+   * MHS2612-P10-V2(사용자 결정 2026-12-08) — 이 상태(합가일 있음 · 연령 없음)는 이제 API 경로에서 닿지 않는다: ⑫가 400으로 막고
+   * 계산기 ④는 ③ 섹션이 숨은 폼의 연령 없는 합가일을 싣지 않는다(`parental-care-age-route-block-p10v2.anchor.test.ts`).
+   * 엔진 직접 호출 안전망으로 현재 값 `[]`을 고정한다 — 「연령 모름」 확인 필요 문구 분기는 두지 않는다.
+   */
+  it("[SX-29k] P-10-V2 — 동거봉양 · parentAge 없음 → [] (엔진 직접 호출 전용 상태 — route는 ⑫ 400 · P-04 연령 게이트 뒤 반사실이 뒤집히지 않는다)", () => {
     const i = input(D, [house("selling", GANGNAM), house("h2", SEOCHO, { acquisitionDate: new Date("2016-01-01") })], { parentalCareMerge: { mergeDate: new Date("2017-01-01") } });
     expect(ids(i)).toEqual([]);
   });
