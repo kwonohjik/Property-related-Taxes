@@ -19,6 +19,7 @@
 
 import { INH } from "./legal-codes";
 import { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
+import { isNonResidentExcludedDebt } from "./inheritance-tax-estate-steps";
 import { runInheritanceDeductionStep } from "./inheritance-tax-deduction-step";
 import type {
   InheritanceTaxInput,
@@ -323,7 +324,14 @@ export function calcInheritanceTax(
       estateItems: input.estateItems,
       presumedItems: input.presumedItems ?? [],
       // 담보채무 §14 자동공제분을 협의분할 채무에 합산 (heirAllocations 비율 환산 완료)
-      debtItems: [...(input.debtItems ?? []), ...toCollateralDebtItems(collateralDebts)],
+      // 비거주자: §14②로 빼지 않는 무담보 일반채무는 배부에서도 제외 — STEP 3 과세가액 차감과 같은 기준
+      //   (Σ perHeir.debtShare == deductedBeforeAggregation). RO2612 view-inheritance-03.
+      debtItems: [
+        ...(input.debtItems ?? []).filter(
+          (di) => !(input.decedentType === "non_resident" && isNonResidentExcludedDebt(di)),
+        ),
+        ...toCollateralDebtItems(collateralDebts),
+      ],
       // H-34/M-8: 장례비 인별 안분 단일진실 — 엔진 총액(§9② floor·한도·비거주자 반영) 주입
       funeralDeduction,
       priorGifts: cutoffFilteredGifts,

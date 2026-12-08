@@ -11,6 +11,7 @@
  */
 import { INH } from "./legal-codes";
 import type { InheritanceTaxInput, CalculationStep } from "./types/inheritance-gift.types";
+import type { DebtItem } from "./types/inheritance-gift.types";
 import { evaluateAllEstateItems } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
 import {
@@ -20,6 +21,16 @@ import {
 } from "./inheritance-gift-common";
 import { evaluatePresumedInheritance } from "./presumed-inheritance";
 import { deriveCollateralDebts, sumCollateralDebt } from "./inheritance-collateral-debt";
+
+/**
+ * 비거주자 §14② 차감 대상이 아닌 입력 채무인지 — 무담보 일반채무(financial·personal).
+ * 공과금(tax, §14②1호)은 차감, 장례비(funeral)는 금액 단계에서 0으로 처리(§14②에 장례비 호 없음).
+ * 담보채무(§14②2호)는 이 입력이 아니라 담보채무 자동공제(collateral)로 따로 들어온다.
+ * STEP 3 과세가액 차감과 상속인별 배부(calcHeirAllocation)가 같은 기준을 쓰도록 단일 판정.
+ */
+export function isNonResidentExcludedDebt(di: DebtItem): boolean {
+  return di.category !== "tax" && di.category !== "funeral";
+}
 
 export function runEstateValuationSteps(
   input: InheritanceTaxInput,
@@ -84,7 +95,7 @@ export function runEstateValuationSteps(
       if (di.category === "funeral") {
         if (di.isBongan) funeralBongan += di.amount;
         else funeralMeal += di.amount;
-      } else if (isNonResident && di.category !== "tax") {
+      } else if (isNonResident && isNonResidentExcludedDebt(di)) {
         // 비거주자 — 무담보 일반채무(financial·personal) §14② 배제. 공과금(tax)만 유지.
         continue;
       } else {
