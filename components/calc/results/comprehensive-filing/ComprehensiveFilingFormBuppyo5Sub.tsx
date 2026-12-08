@@ -87,7 +87,8 @@ export function ComprehensiveFilingFormBuppyo5Sub({ result }: Props) {
                 className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
                 data-besshi-cell={besshiTestId("comp-b5sub-", "①", "housing")}
               >
-                {fmtKRW(d.assessedValue)}
+                {/* 「감면후 공시가격」 — 엔진 echo 지분·감면 후 값 (RO2612 view-05) */}
+                {fmtKRW(d.effectiveAssessedValue ?? d.assessedValue)}
               </td>
               <td className="border border-gray-300"></td>
               <td className="border border-gray-300"></td>

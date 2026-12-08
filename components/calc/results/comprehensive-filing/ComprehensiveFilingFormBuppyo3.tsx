@@ -254,7 +254,7 @@ export function ComprehensiveFilingFormBuppyo3({ result, landArea, buildingArea 
             {/* ⑧⑨⑩⑪ 재산세 안분 공제 */}
             <tr className={BESSHI_ROW_HEADER}>
               <td colSpan={5} className="border border-gray-400 px-2 py-1 text-center font-semibold">
-                재산세 비율 안분 공제 (시행령 §4의3)
+                재산세 비율 안분 공제 (시행령 §4의3·§5의3)
               </td>
             </tr>
 

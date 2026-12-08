@@ -340,7 +340,13 @@ export function ComprehensiveFilingFormMain({ result }: Props) {
               >
                 {aggLand?.taxCap ? fmtKRW(Math.max(0, (aggLand.taxBeforeCap ?? 0) - (aggLand.taxCap as { cappedTax: number }).cappedTax)) : ""}
               </td>
-              <BlankCell />
+              {/* 별도합산도 §15② 세부담상한 대상 (엔진 G-3) — 종합합산 열과 같은 식 (RO2612 view-03) */}
+              <td
+                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
+                data-besshi-cell={besshiTestId("comp-main-", "⑨", "sep-land")}
+              >
+                {sepLand?.taxCap ? fmtKRW(Math.max(0, (sepLand.taxBeforeCap ?? 0) - sepLand.taxCap.cappedTax)) : ""}
+              </td>
             </tr>
 
             {/* ⑩ 결정세액 */}

@@ -21,6 +21,7 @@ import { ComprehensiveFilingFormMain } from "./ComprehensiveFilingFormMain";
 import { ComprehensiveFilingFormBuppyo3 } from "./ComprehensiveFilingFormBuppyo3";
 import { ComprehensiveFilingFormBuppyo5 } from "./ComprehensiveFilingFormBuppyo5";
 import { ComprehensiveFilingFormBuppyo5Sub } from "./ComprehensiveFilingFormBuppyo5Sub";
+import { PrintSection } from "../shared/PrintSection";
 
 // ============================================================
 // Props
@@ -38,6 +39,8 @@ interface Props {
    * 직접모드: 이 값 사용 (b5 ⑯에만)
    */
   previousYearTotalTaxDirect?: number;
+  /** 인쇄 선택 id — 서식마다 자기 id(filing-form-main·buppyo3·buppyo5·buppyo5sub)의 PrintSection으로 감싼다 */
+  selectedPrintIds: ReadonlySet<string>;
 }
 
 // ============================================================
@@ -49,6 +52,7 @@ export function ComprehensiveFilingFormSection({
   landArea,
   buildingArea,
   previousYearTotalTaxDirect,
+  selectedPrintIds,
 }: Props) {
   const [expanded, setExpanded] = useState(false);
 
@@ -84,33 +88,38 @@ export function ComprehensiveFilingFormSection({
       <div
         className={`${expanded ? "block" : "hidden"} print:block px-4 pb-4 space-y-6`}
       >
-        {/* 인적사항 */}
-        <FilingFormPersonalInfoPanel />
+        {/* 인적사항 + 신고서 본체 — 「종합부동산세 신고서」 선택 단위 */}
+        <PrintSection id="filing-form-main" selectedIds={selectedPrintIds} className="space-y-6">
+          <FilingFormPersonalInfoPanel />
 
-        {/* 구분선 (화면 전용) */}
-        <hr className="border-blue-200 print:hidden" />
+          {/* 구분선 (화면 전용) */}
+          <hr className="border-blue-200 print:hidden" />
 
-        {/* 신고서 본체 */}
-        <ComprehensiveFilingFormMain result={result} />
+          <ComprehensiveFilingFormMain result={result} />
+        </PrintSection>
 
         {/* 구분선 (화면 전용) */}
         <hr className="border-blue-200 print:hidden" />
 
         {/* 별지3호부표 */}
-        <ComprehensiveFilingFormBuppyo3
-          result={result}
-          landArea={landArea}
-          buildingArea={buildingArea}
-        />
+        <PrintSection id="filing-form-buppyo3" selectedIds={selectedPrintIds}>
+          <ComprehensiveFilingFormBuppyo3
+            result={result}
+            landArea={landArea}
+            buildingArea={buildingArea}
+          />
+        </PrintSection>
 
         {/* 별지5호 — taxCap 있을 때만 */}
         {showBuppyo5 && (
           <>
             <hr className="border-blue-200 print:hidden" />
-            <ComprehensiveFilingFormBuppyo5
-              result={result}
-              previousYearTotalTaxDirect={previousYearTotalTaxDirect}
-            />
+            <PrintSection id="filing-form-buppyo5" selectedIds={selectedPrintIds}>
+              <ComprehensiveFilingFormBuppyo5
+                result={result}
+                previousYearTotalTaxDirect={previousYearTotalTaxDirect}
+              />
+            </PrintSection>
           </>
         )}
 
@@ -118,7 +127,9 @@ export function ComprehensiveFilingFormSection({
         {showBuppyo5Sub && (
           <>
             <hr className="border-blue-200 print:hidden" />
-            <ComprehensiveFilingFormBuppyo5Sub result={result} />
+            <PrintSection id="filing-form-buppyo5sub" selectedIds={selectedPrintIds}>
+              <ComprehensiveFilingFormBuppyo5Sub result={result} />
+            </PrintSection>
           </>
         )}
       </div>

@@ -6,7 +6,7 @@
  * 8단계 중과 판정 흐름:
  *   [1] 사치성 판정 (§13⑤·⑥·⑦)
  *   [2] 법인 주택 12% (§13의2①1호)
- *   [3] 시가표준액 1억/2억 이하 배제 (§28의2①1호)
+ *   [3] 시가표준액 1억/2억 이하 배제 (시행령 §28의2 1호)
  *   [4] §13의2④ 지정 전 계약 보호
  *   [5] 일시적 2주택 (§28의5)
  *   [6] 주택 수 산정 (§28의4 — 6차원 매트릭스)
@@ -24,6 +24,8 @@ import { useState } from "react";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { expandToggleClass, expandToggleLabel } from "@/components/calc/results/shared/ExpandToggleButton";
+import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
+import { isGiftSurcharge } from "./acquisition-result-labels";
 
 interface Props {
   result: AcquisitionTaxResult;
@@ -47,15 +49,15 @@ function buildFlowSteps(result: AcquisitionTaxResult): FlowStep[] {
   steps.push({
     id: "luxury",
     label: "사치성 재산 판정",
-    legalBasis: "지방세법 §13①",
+    legalBasis: ACQUISITION.LUXURY_SURCHARGE,
     status: luxuryApplied ? "applied" : "irrelevant",
     detail: luxuryApplied
       ? `사치성 중과 적용 (세율: ${(result.appliedRate * 100).toFixed(5).replace(/\.?0+$/, "")}%)`
       : "해당 없음",
   });
 
-  // [2] 법인 주택 12%
-  const isCorpSurcharge = result.rateType === "surcharge_corporate";
+  // [2] 법인 주택 12% — rateType surcharge_corporate는 §13①② 법인·공장 중과(corpSurchargeDetail)에도 붙는다
+  const isCorpSurcharge = result.rateType === "surcharge_corporate" && !result.corpSurchargeDetail;
   steps.push({
     id: "corp",
     label: "법인 주택 12% 중과",
@@ -66,14 +68,16 @@ function buildFlowSteps(result: AcquisitionTaxResult): FlowStep[] {
       : "해당 없음",
   });
 
-  // [3] 시가표준액 이하 배제
-  const lowValueExcluded = result.warnings.some(w =>
-    w.includes("1억") || w.includes("2억") || w.includes("시가표준액")
+  // [3] 시가표준액 이하 배제 — 엔진은 이 사유를 중과 배제 사유(surchargeExceptions)에만 싣는다
+  //     (acquisition-surcharge 4단계 `(${SURCHARGE_EXCLUSION} 1호)`). 경고 문자열 검색은 「시가표준액 미입력」·증여 중과 문구에도 켜졌다.
+  const lowValueBasis = `${ACQUISITION.SURCHARGE_EXCLUSION} 1호`;
+  const lowValueExcluded = (result.surchargeDetail?.surchargeExceptions ?? []).some((e) =>
+    e.includes(`(${lowValueBasis})`)
   );
   steps.push({
     id: "low_value",
     label: "시가표준액 1억/2억 이하 중과 배제",
-    legalBasis: "지방세법시행령 §28의2①1호",
+    legalBasis: lowValueBasis,
     status: lowValueExcluded ? "excluded" : "irrelevant",
     detail: lowValueExcluded
       ? "시가표준액 한도 이하 — 중과 배제"
@@ -81,7 +85,7 @@ function buildFlowSteps(result: AcquisitionTaxResult): FlowStep[] {
   });
 
   // [4] §13의2④ 지정 전 계약 보호
-  const preRegApplied = result.surchargeReason?.includes("지정고시일 이전") || false;
+  const preRegApplied = result.surchargeDetail?.preRegulationContractApplied === true;
   steps.push({
     id: "pre_regulation",
     label: "조정지역 지정 전 계약 보호",
@@ -114,21 +118,35 @@ function buildFlowSteps(result: AcquisitionTaxResult): FlowStep[] {
     legalBasis: "지방세법시행령 §28의4",
     status: houseCountDetail ? "applied" : "irrelevant",
     detail: houseCountDetail
-      ? `산정 ${houseCountDetail.effectiveCount}주택 (보유 ${houseCountDetail.totalCount}주택 중 제외 ${houseCountDetail.totalCount - houseCountDetail.effectiveCount}주택)`
+      ? `산정 ${houseCountDetail.effectiveCount}주택 (보유 ${houseCountDetail.effectiveCount + (houseCountDetail.excludedDetails?.length ?? 0)}주택 중 제외 ${houseCountDetail.excludedDetails?.length ?? 0}주택)`
       : "직접 입력 방식",
   });
 
-  // [7-8] 다주택 중과 최종
+  // [7-8] 최종 — 증여 중과(§13의2②)는 다주택 중과와 rateType이 같아 따로 그린다.
+  //       법인·사치성 중과로 세율이 정해졌으면 다주택 중과는 「미해당」(기본세율 문구 금지).
   const isSurcharged = result.isSurcharged;
+  const ratePct = `${(result.appliedRate * 100).toFixed(5).replace(/\.?0+$/, "")}%`;
+  if (isGiftSurcharge(result)) {
+    steps.push({
+      id: "gift",
+      label: "증여 취득 중과",
+      legalBasis: ACQUISITION.GIFT_SURCHARGE,
+      status: "applied",
+      detail: `중과 적용 — ${ratePct} (${result.surchargeReason ?? ""})`,
+    });
+    return steps;
+  }
   const isMultiHouseSurcharge = isSurcharged && result.rateType === "surcharge_regulated";
   steps.push({
     id: "multi_house",
     label: "다주택 중과 적용",
     legalBasis: "지방세법 §13의2",
-    status: isMultiHouseSurcharge ? "applied" : "excluded",
+    status: isMultiHouseSurcharge ? "applied" : isSurcharged ? "irrelevant" : "excluded",
     detail: isMultiHouseSurcharge
       ? `중과 적용 — ${(result.appliedRate * 100).toFixed(0)}% (${result.surchargeReason ?? ""})`
-      : `기본세율 적용 — ${(result.appliedRate * 100).toFixed(5).replace(/\.?0+$/, "")}%`,
+      : isSurcharged
+      ? `다주택 중과 아님 — 다른 중과로 적용 세율 ${ratePct}`
+      : `기본세율 적용 — ${ratePct}`,
   });
 
   return steps;
@@ -214,14 +232,13 @@ export function SurchargeFlowDiagram({ result }: Props) {
                 </span>
               </button>
 
-              {expanded === step.id && (
-                <div className="mx-3 rounded-b-md border border-t-0 border-gray-200 bg-white/80 dark:bg-white/5 px-3 py-2">
-                  <p className="text-xs text-muted-foreground">{step.detail}</p>
-                  <div className="mt-1">
-                    <LawArticleModal legalBasis={step.legalBasis} />
-                  </div>
+              {/* print-only-css-toggle — 접힌 단계 설명도 인쇄에는 남는다 (RO2612 print-wiring-07·view-09) */}
+              <div className={`mx-3 rounded-b-md border border-t-0 border-gray-200 bg-white/80 dark:bg-white/5 px-3 py-2 ${expanded === step.id ? "" : "hidden print:block"}`}>
+                <p className="text-xs text-muted-foreground">{step.detail}</p>
+                <div className="mt-1">
+                  <LawArticleModal legalBasis={step.legalBasis} />
                 </div>
-              )}
+              </div>
             </div>
           );
         })}

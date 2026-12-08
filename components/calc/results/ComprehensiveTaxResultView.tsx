@@ -46,6 +46,14 @@ import {
   hasAggregationExclusionContent,
 } from "@/components/calc/results/comprehensive-result/AggregationExclusionSection";
 
+/** 신고서 서식 4종 leaf id (lib/print/comprehensive-print-sections) */
+const FILING_FORM_PRINT_IDS = [
+  "filing-form-main",
+  "filing-form-buppyo3",
+  "filing-form-buppyo5",
+  "filing-form-buppyo5sub",
+] as const satisfies readonly ComprehensivePrintSectionId[];
+
 // ============================================================
 // 주택분 과세표준 섹션
 // ============================================================
@@ -56,6 +64,8 @@ function HousingTaxBaseSection({
   result: ComprehensiveTaxResult;
 }) {
   const isCorporateSpecial = result.corporateHousingClass === "corporate_special";
+  // 엔진 과세표준은 지분·감면 후 공시가격(effectiveIncludedAssessedValue)으로 낸다 — 화면 산식도 같은 값으로 (RO2612 view-04)
+  const taxableAssessedValue = result.effectiveIncludedAssessedValue ?? result.includedAssessedValue;
 
   return (
     <section className="space-y-2">
@@ -65,6 +75,9 @@ function HousingTaxBaseSection({
           label="공시가격 합산 (합산배제 후)"
           amount={result.includedAssessedValue}
         />
+        {taxableAssessedValue !== result.includedAssessedValue && (
+          <TaxRow label="과세 공시가격 (지분·감면 반영)" amount={taxableAssessedValue} />
+        )}
         {/* 법인 §9②3호: 기본공제 0원 (§8①2호 — "적용 없음" 라벨) */}
         {isCorporateSpecial ? (
           <TaxLabelRow
@@ -91,7 +104,7 @@ function HousingTaxBaseSection({
         )}
         <TaxRow
           label="공제 후 금액"
-          amount={Math.max(result.includedAssessedValue - result.basicDeduction, 0)}
+          amount={Math.max(taxableAssessedValue - result.basicDeduction, 0)}
           sub
         />
         <TaxRow
@@ -403,7 +416,16 @@ function SeparateLandSection({
               amount={-land.propertyTaxCredit.creditAmount}
               sub
             />
-            <TaxRow label="결정세액 (세부담 상한 없음)" amount={land.determinedTax} highlight />
+            {/* 별도합산도 종부세법 §15② 150% 세부담상한 대상 (엔진 G-3) — RO2612 view-02 */}
+            {land.taxCap && (
+              <TaxRow
+                label={`세부담 상한 (150%)`}
+                amount={land.taxCap.cappedTax}
+                note={land.taxCap.isApplied ? "상한 적용됨" : "상한 미도달"}
+                sub
+              />
+            )}
+            <TaxRow label="결정세액" amount={land.determinedTax} highlight />
             <TaxRow label="농어촌특별세" amount={land.ruralSpecialTax} note="× 20%" sub />
             <TaxRow label="별도합산 토지 합계" amount={land.totalTax} highlight />
           </>
@@ -442,7 +464,8 @@ function GrandTotalSection({
         {result.separateLandTax?.isSubjectToTax && (
           <TaxRow label="별도합산 토지분 합계" amount={result.separateLandTax.totalTax} />
         )}
-        <TaxRow label="재산세 (참고)" amount={result.totalPropertyTax} note="재산세 별도 고지" />
+        {/* totalPropertyTax·grandTotal은 주택분 재산세만 담는다(엔진) — 토지분 재산세는 들어가지 않는다 (RO2612 view-16) */}
+        <TaxRow label="주택분 재산세 (참고)" amount={result.totalPropertyTax} note="재산세 별도 고지" />
         <TaxRow label="종합 납부 합계" amount={result.grandTotal} highlight />
       </div>
     </section>
@@ -571,16 +594,16 @@ export function ComprehensiveTaxResultView({ result }: Props) {
       </PrintSection>
 
       {/* 신고서 서식 4종 (2022년판)
-          인쇄 선택: 4개 id 중 하나라도 선택되면 컨테이너 표시.
-          ComprehensiveFilingFormSection 내부에서 개별 서식 조건부 표시.
-          PrintSection data-print-id는 인쇄 필터용 — 화면에서는 항상 노출. */}
-      <PrintSection id="filing-form-main" selectedIds={selectedPrintIds}>
+          인쇄 선택: 4개 id 중 하나라도 선택되면 컨테이너 표시, 서식은 ComprehensiveFilingFormSection 안에서
+          각자 자기 id의 PrintSection으로 감싸 고른 서식만 인쇄된다 (RO2612 print-wiring-01). */}
+      <div className={FILING_FORM_PRINT_IDS.some((id) => selectedPrintIds.has(id)) ? undefined : "print:hidden"}>
         <ComprehensiveFilingFormSection
           result={result}
           landArea={filingLandArea}
           buildingArea={filingBuildingArea}
+          selectedPrintIds={selectedPrintIds}
         />
-      </PrintSection>
+      </div>
 
       {/* 산출근거 — 교재(계산 사례) "주택분 종합부동산세 납부할세액의 계산" 형식 (기본 접힘).
           0채(토지전용)면 숨김. */}

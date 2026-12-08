@@ -18,7 +18,8 @@
     "installment": {
       "eligible": false,
       "firstPayment": 1120000,
-      "secondPayment": 0
+      "secondPayment": 0,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -56,7 +57,8 @@
     "installment": {
       "eligible": false,
       "firstPayment": 1120000,
-      "secondPayment": 0
+      "secondPayment": 0,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -94,7 +96,8 @@
     "installment": {
       "eligible": false,
       "firstPayment": 1120000,
-      "secondPayment": 0
+      "secondPayment": 0,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -133,7 +136,8 @@
     "installment": {
       "eligible": false,
       "firstPayment": 750000,
-      "secondPayment": 0
+      "secondPayment": 0,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -171,7 +175,8 @@
     "installment": {
       "eligible": false,
       "firstPayment": 1680000,
-      "secondPayment": 0
+      "secondPayment": 0,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -209,7 +214,8 @@
     "installment": {
       "eligible": false,
       "firstPayment": 14700,
-      "secondPayment": 0
+      "secondPayment": 0,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -247,7 +253,8 @@
     "installment": {
       "eligible": false,
       "firstPayment": 49000,
-      "secondPayment": 0
+      "secondPayment": 0,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -285,7 +292,8 @@
     "installment": {
       "eligible": false,
       "firstPayment": 49000,
-      "secondPayment": 0
+      "secondPayment": 0,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -323,7 +331,8 @@
     "installment": {
       "eligible": false,
       "firstPayment": 140000,
-      "secondPayment": 0
+      "secondPayment": 0,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -361,7 +370,8 @@
     "installment": {
       "eligible": false,
       "firstPayment": 140000,
-      "secondPayment": 0
+      "secondPayment": 0,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -399,7 +409,8 @@
     "installment": {
       "eligible": true,
       "firstPayment": 1400000,
-      "secondPayment": 1400000
+      "secondPayment": 1400000,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -437,7 +448,8 @@
     "installment": {
       "eligible": true,
       "firstPayment": 1400000,
-      "secondPayment": 1400000
+      "secondPayment": 1400000,
+      "basis": "non_housing"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [

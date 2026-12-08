@@ -85,7 +85,8 @@ export function HouseCountVerifier({ result }: Props) {
     );
   }
 
-  const excludedCount = detail.totalCount - detail.effectiveCount;
+  // 엔진 totalCount는 제외된 보유 주택을 이미 뺀 값이다(house-count Step 8) — 제외 수는 제외 내역으로 센다 (RO2612 view-13)
+  const excludedCount = detail.excludedDetails?.length ?? 0;
 
   return (
     <div className="rounded-lg border border-sky-200 bg-sky-50/30 dark:bg-sky-950/40">
@@ -99,82 +100,81 @@ export function HouseCountVerifier({ result }: Props) {
           <p className="text-sm font-semibold text-sky-800 dark:text-sky-200">주택 수 산정 결과</p>
           <p className="text-xs text-muted-foreground mt-0.5">
             실효 주택 수: <strong className="text-sky-700 dark:text-sky-300">{detail.effectiveCount}주택</strong>
-            {excludedCount > 0 && ` (보유 ${detail.totalCount}주택 중 ${excludedCount}주택 제외)`}
+            {excludedCount > 0 && ` (보유 ${detail.effectiveCount + excludedCount}주택 중 ${excludedCount}주택 제외)`}
           </p>
         </div>
         <span className={expandToggleClass("slate")} aria-hidden>{expandToggleLabel(open)}</span>
       </button>
 
-      {open && (
-        <div className="border-t border-sky-200 px-4 py-3 space-y-3">
-          {/* 기준일 */}
-          <div className="text-xs text-muted-foreground">
-            산정 기준일: <strong>{detail.referenceDate}</strong>
-            {detail.pendingAcquisitionIncluded && " (취득 대상 포함)"}
-          </div>
+      {/* print-only-css-toggle — 접혀 있어도 인쇄에는 상세가 남는다 (RO2612 print-wiring-07·view-09) */}
+      <div className={`border-t border-sky-200 px-4 py-3 space-y-3 ${open ? "" : "hidden print:block"}`}>
+        {/* 기준일 */}
+        <div className="text-xs text-muted-foreground">
+          산정 기준일: <strong>{detail.referenceDate}</strong>
+          {detail.pendingAcquisitionIncluded && " (취득 대상 포함)"}
+        </div>
 
-          {/* 제외 내역 */}
-          {detail.excludedDetails && detail.excludedDetails.length > 0 && (
-            <div>
-              <p className="text-xs font-semibold text-sky-700 mb-2 dark:text-sky-300">제외 항목</p>
-              <div className="space-y-1">
-                {detail.excludedDetails.map((excl, i) => (
-                  <div key={i} className="flex items-start gap-2 rounded bg-sky-50/70 px-2 py-1.5 text-xs dark:bg-sky-950/40">
-                    <span className="text-sky-700 shrink-0 mt-0.5 dark:text-sky-400">✓</span>
-                    <div>
-                      <span className="font-medium">
-                        {EXCLUSION_TYPE_LABELS[excl.reason] ?? "기타 제외 사유"}
-                      </span>
-                      {excl.description && (
-                        <span className="text-muted-foreground ml-1">— {excl.description}</span>
-                      )}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* 세대 별도 인정 정보 */}
-          {detail.separateHousehold && (
-            <div className="rounded bg-violet-50/70 border border-violet-200 p-2 text-xs dark:bg-violet-950/40">
-              <p className="font-semibold text-violet-700 mb-1 dark:text-violet-300">세대 별도 인정</p>
-              <p className="text-muted-foreground">
-                {detail.separateHousehold.description ??
-                  (detail.separateHousehold.reason
-                    ? SEPARATE_HOUSEHOLD_REASON_LABELS[detail.separateHousehold.reason]
-                    : "세대 별도 인정 사유")}
-              </p>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                미성년자는 소득 충족 시에도 별도 세대 인정 불가 (§28의3②1호 단서)
-              </p>
-            </div>
-          )}
-
-          {/* 신탁 주택 */}
-          {detail.trustedHouseCount && detail.trustedHouseCount > 0 && (
-            <div className="rounded bg-sky-50/70 border border-sky-200 p-2 text-xs dark:bg-sky-950/40">
-              신탁재산 위탁자 주택: {detail.trustedHouseCount}채 가산 (§13의3 1호)
-            </div>
-          )}
-
-          {/* 일시적 2주택 경고 */}
-          {detail.temporaryTwoHouseWarning && (
-            <div className="rounded bg-amber-50/70 border border-amber-200 p-2 text-xs text-amber-700 dark:text-amber-300 dark:bg-amber-950/40">
-              {detail.temporaryTwoHouseWarning}
-            </div>
-          )}
-
-          {/* 경고 */}
-          {detail.warnings && detail.warnings.length > 0 && (
+        {/* 제외 내역 */}
+        {detail.excludedDetails && detail.excludedDetails.length > 0 && (
+          <div>
+            <p className="text-xs font-semibold text-sky-700 mb-2 dark:text-sky-300">제외 항목</p>
             <div className="space-y-1">
-              {detail.warnings.map((w, i) => (
-                <p key={i} className="text-xs text-amber-700 dark:text-amber-300">• {w}</p>
+              {detail.excludedDetails.map((excl, i) => (
+                <div key={i} className="flex items-start gap-2 rounded bg-sky-50/70 px-2 py-1.5 text-xs dark:bg-sky-950/40">
+                  <span className="text-sky-700 shrink-0 mt-0.5 dark:text-sky-400">✓</span>
+                  <div>
+                    <span className="font-medium">
+                      {EXCLUSION_TYPE_LABELS[excl.reason] ?? "기타 제외 사유"}
+                    </span>
+                    {excl.description && (
+                      <span className="text-muted-foreground ml-1">— {excl.description}</span>
+                    )}
+                  </div>
+                </div>
               ))}
             </div>
-          )}
-        </div>
-      )}
+          </div>
+        )}
+
+        {/* 세대 별도 인정 정보 */}
+        {detail.separateHousehold && (
+          <div className="rounded bg-violet-50/70 border border-violet-200 p-2 text-xs dark:bg-violet-950/40">
+            <p className="font-semibold text-violet-700 mb-1 dark:text-violet-300">세대 별도 인정</p>
+            <p className="text-muted-foreground">
+              {detail.separateHousehold.description ??
+                (detail.separateHousehold.reason
+                  ? SEPARATE_HOUSEHOLD_REASON_LABELS[detail.separateHousehold.reason]
+                  : "세대 별도 인정 사유")}
+            </p>
+            <p className="text-xs text-muted-foreground mt-0.5">
+              미성년자는 소득 충족 시에도 별도 세대 인정 불가 (§28의3②1호 단서)
+            </p>
+          </div>
+        )}
+
+        {/* 신탁 주택 */}
+        {detail.trustedHouseCount && detail.trustedHouseCount > 0 && (
+          <div className="rounded bg-sky-50/70 border border-sky-200 p-2 text-xs dark:bg-sky-950/40">
+            신탁재산 위탁자 주택: {detail.trustedHouseCount}채 가산 (§13의3 1호)
+          </div>
+        )}
+
+        {/* 일시적 2주택 경고 */}
+        {detail.temporaryTwoHouseWarning && (
+          <div className="rounded bg-amber-50/70 border border-amber-200 p-2 text-xs text-amber-700 dark:text-amber-300 dark:bg-amber-950/40">
+            {detail.temporaryTwoHouseWarning}
+          </div>
+        )}
+
+        {/* 경고 */}
+        {detail.warnings && detail.warnings.length > 0 && (
+          <div className="space-y-1">
+            {detail.warnings.map((w, i) => (
+              <p key={i} className="text-xs text-amber-700 dark:text-amber-300">• {w}</p>
+            ))}
+          </div>
+        )}
+      </div>
     </div>
   );
 }

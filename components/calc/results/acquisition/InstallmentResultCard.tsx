@@ -14,6 +14,7 @@
 
 import { differenceInDays, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-date";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 
 // ============================================================
@@ -125,7 +126,7 @@ export function InstallmentResultCard({
       {/* 과세표준 결정 방식 안내 */}
       <div className="text-xs text-amber-700 space-y-1 dark:text-amber-300">
         <p>각 회차 지급액을 합산하여 과세표준 결정 (지방세법 §10의3 유상승계)</p>
-        <p>각 회차 지급일로부터 <strong>60일 이내</strong> 신고·납부 의무 (시행령 §20⑤·§20①)</p>
+        <p>각 회차 지급일로부터 <strong>60일 이내</strong> 신고·납부 의무 ({ACQUISITION.INSTALLMENT_TIMING}·{ACQUISITION.FILING_DEADLINE})</p>
       </div>
 
       {/* 회차별 신고기한 표 */}

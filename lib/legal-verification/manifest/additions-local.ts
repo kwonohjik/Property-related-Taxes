@@ -294,6 +294,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // RO2612 view-acq-prop-comp-07 — 비주택 재산세 분할납부(`PROPERTY.INSTALLMENT_SPLIT`). KoreanLaw 2026.7.1. 시행본 실독.
+    id: "PROPERTY.INSTALLMENT_SPLIT",
+    citation: "지방세법 §118",
+    keywords: ["재산세의 납부세액이 250만원을 초과하는 경우", "납부기한이 지난 날부터 3개월 이내에 분할납부"],
+    keywordMode: "ALL",
+  },
+  {
     id: "PROPERTY.REGIONAL_RESOURCE_TAX",
     citation: "지방세법 §146",
     keywords: ["소방분 지역자원시설세", "건축물", "시가표준액", "화재위험 건축물"],

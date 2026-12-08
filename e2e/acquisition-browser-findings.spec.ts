@@ -96,7 +96,8 @@ test("[F-2] 개인 1주택 7.5억 — 결과 화면에 「지방세법 §11①8�
   const data = await calc(page);
   expect(data.rateType).toBe("linear_interpolation");
   expect(data.legalBasis as string[]).toContain("지방세법 §11①8호 나목");
-  await expect(page.getByText(/§11①8호 나목/).first()).toBeVisible();
+  // 「계산 과정」은 접혀 있어도 인쇄용으로 DOM에 남는다(print-wiring-02) — 보이는 사본만 본다
+  await expect(page.getByText(/§11①8호 나목/).filter({ visible: true }).first()).toBeVisible();
 });
 
 test("[AQ-3] 지분 50% 3.5억 — 선형보간 그래프는 전체 주택 가액 7억 기준 1.67%", async ({ page }) => {

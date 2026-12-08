@@ -173,11 +173,12 @@ export function calcInstallment(
   const installmentBase =
     objectType === "housing" ? determinedTax + totalSurtax : determinedTax;
 
+  const basis = objectType === "housing" ? "housing" : "non_housing";
   if (!eligible) {
-    return { eligible: false, firstPayment: installmentBase, secondPayment: 0 };
+    return { eligible: false, firstPayment: installmentBase, secondPayment: 0, basis };
   }
   // 균등 분납: 홀수 원은 1차에 포함
   const secondPayment = Math.floor(installmentBase / 2);
   const firstPayment = installmentBase - secondPayment;
-  return { eligible: true, firstPayment, secondPayment };
+  return { eligible: true, firstPayment, secondPayment, basis };
 }

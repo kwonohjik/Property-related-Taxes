@@ -8,6 +8,7 @@
 
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { landTaxBaseLegalBasis } from "@/lib/tax-engine/acquisition-deemed";
+import { ACQUISITION } from "@/lib/tax-engine/legal-codes";
 import type { DeemedProviso } from "@/lib/tax-engine/acquisition-deemed-proviso";
 import type { AcquisitionTaxResult } from "@/lib/tax-engine/types/acquisition.types";
 
@@ -94,10 +95,15 @@ export function DeemedAcquisitionResultCard({ result }: Props) {
 
   // 비과세
   if (!detail.isSubjectToTax) {
+    // 과점주주 비과세 경로는 상장·설립 시 주식·50% 이하·증가 없음 4가지다(엔진 acquisition-deemed) — 근거로 가른다 (RO2612 view-14)
     const nonTaxReason =
-      result.acquisitionCause === "deemed_major_shareholder"
+      result.acquisitionCause !== "deemed_major_shareholder"
+        ? "변경·개수 후 시가표준액이 변경·개수 전 이하 — 과세 대상 없음"
+        : detail.legalBasis === ACQUISITION.LISTED_NOT_OLIGOPOLY
         ? "상장법인 주주의 과점주주 간주취득 적용 제외 (§7⑤·지방세기본법 §46)"
-        : "변경·개수 후 시가표준액이 변경·개수 전 이하 — 과세 대상 없음";
+        : detail.legalBasis === ACQUISITION.DEEMED_FOUNDING_EXEMPT
+        ? `법인 설립 시 발행 주식 취득으로 과점주주가 된 경우 — 취득으로 보지 아니함 (${ACQUISITION.DEEMED_FOUNDING_EXEMPT})`
+        : detail.warnings[0] ?? "과점주주 간주취득 과세 요건 미충족";
 
     return (
       <div className="rounded-lg border border-emerald-300 bg-emerald-50/50 p-4 space-y-3 dark:bg-emerald-950/40">
@@ -327,7 +333,7 @@ export function DeemedAcquisitionResultCard({ result }: Props) {
                  §7④⑤는 「취득으로 본다」는 **납세의무** 근거일 뿐 세율 근거가 아니다.
               버킷 모드는 행마다 세율이 갈려 단일 세율을 적지 않는다(위 표 참조).
             */}
-            {buckets.length > 0 ? "물건별 (아래 표)" : formatRate(result.appliedRate)}{" "}
+            {buckets.length > 0 ? "물건별 (위 표)" : formatRate(result.appliedRate)}{" "}
             <span className="text-xs">({detail.rateLegalBasis ?? detail.legalBasis})</span>
           </span>
         </div>
