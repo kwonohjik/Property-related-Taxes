@@ -63,28 +63,6 @@ describe("checkExemption", () => {
     expect(result.exemptionType).toBe("trust_return");
   });
 
-  it("묘지 취득: 비과세", () => {
-    const result = checkExemption({
-      propertyType: "land",
-      acquisitionCause: "purchase",
-      acquiredBy: "individual",
-      isCemetery: true,
-    });
-    expect(result.isExempt).toBe(true);
-    expect(result.exemptionType).toBe("cemetery");
-  });
-
-  it("비영리법인 종교용도 취득: 비과세", () => {
-    const result = checkExemption({
-      propertyType: "building",
-      acquisitionCause: "purchase",
-      acquiredBy: "nonprofit",
-      isReligiousNonprofit: true,
-    });
-    expect(result.isExempt).toBe(true);
-    expect(result.exemptionType).toBe("religious_nonprofit");
-  });
-
   it("임시건축물: 비과세", () => {
     const result = checkExemption({
       propertyType: "building",
@@ -96,17 +74,6 @@ describe("checkExemption", () => {
     expect(result.exemptionType).toBe("temporary_building");
   });
 
-  it("자경농지: 비과세", () => {
-    const result = checkExemption({
-      propertyType: "land_farmland",
-      acquisitionCause: "purchase",
-      acquiredBy: "individual",
-      isSelfCultivatedFarmland: true,
-    });
-    expect(result.isExempt).toBe(true);
-    expect(result.exemptionType).toBe("self_cultivated_farmland");
-  });
-
   it("일반 개인 주택 매매: 과세 대상 (비과세 없음)", () => {
     const result = checkExemption({
       propertyType: "housing",
@@ -116,12 +83,11 @@ describe("checkExemption", () => {
     expect(result.isExempt).toBe(false);
   });
 
-  it("비영리법인이지만 종교용도 아님: 과세 대상", () => {
+  it("비영리법인 취득: 과세 대상 (종교단체 면제는 지특법 §50① 감면 — 비과세 아님)", () => {
     const result = checkExemption({
       propertyType: "building",
       acquisitionCause: "purchase",
       acquiredBy: "nonprofit",
-      isReligiousNonprofit: false,
     });
     expect(result.isExempt).toBe(false);
   });

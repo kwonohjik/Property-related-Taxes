@@ -141,14 +141,12 @@ export type TaxRateType =
 
 /**
  * 비과세 사유 유형 (지방세법 §9)
+ * 묘지·종교·비영리 용도·자경농지는 §9에 없는 사유라 두지 않는다 (RO2612 X-acq-nontax — `acquisition-object.ts` checkExemption 주석).
  */
 export type AcquisitionExemptionType =
-  | "government_acquisition"  // 국가·지방자치단체 취득
-  | "trust_return"            // 신탁법상 위탁자 반환
-  | "cemetery"                // 묘지 취득
-  | "religious_nonprofit"     // 종교·비영리법인 용도 취득
-  | "temporary_building"      // 임시건축물 (1년 내 철거)
-  | "self_cultivated_farmland"; // 자경농지
+  | "government_acquisition"  // 국가·지방자치단체 등 취득 (§9①)
+  | "trust_return"            // 신탁의 종료로 위탁자 반환 (§9③2호)
+  | "temporary_building";     // 임시건축물 (§9⑤)
 
 // ============================================================
 // 입력 타입

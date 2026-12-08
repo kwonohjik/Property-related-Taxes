@@ -330,6 +330,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    /** acquisition.ts `RELIGIOUS_ORG_EXEMPTION` — Step0 비영리법인 안내 (RO2612 X-acq-nontax, KoreanLaw 2026.6.2. 시행본 실독 2026-12-08) */
+    id: "ACQUISITION.RELIGIOUS_ORG_EXEMPTION",
+    citation: "지방세특례제한법 §50",
+    keywords: ["종교단체 또는 향교", "종교행위 또는 제사를 목적으로 하는 사업에 직접 사용하기 위하여 취득하는 부동산", "취득세를 면제한다"],
+    keywordMode: "ALL",
+  },
+  {
     id: "LOCAL_SPECIAL.DISABLED_VEHICLE",
     citation: "지방세특례제한법 §17",
     keywords: ["장애인", "보철용", "생업활동용", "취득세 및 자동차세를 각각"],

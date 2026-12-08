@@ -123,6 +123,12 @@ export function Step0({
             { value: "nonprofit", label: "비영리법인" },
           ]}
         />
+        {form.acquiredBy === "nonprofit" && (
+          <p className="text-xs text-muted-foreground">
+            종교단체·향교가 종교행위·제사 사업에 직접 사용하려고 취득하는 부동산의 취득세 면제({ACQUISITION.RELIGIOUS_ORG_EXEMPTION})
+            등 비영리법인 감면은 이 계산기는 반영하지 않습니다 — 감면 해당 여부는 확인 필요합니다.
+          </p>
+        )}
       </ToneCard>
 
       {/* 물건 유형 — sky 카드 (간주취득 시 자동 설정, 읽기 전용 표시) */}
