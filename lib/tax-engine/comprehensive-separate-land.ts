@@ -229,7 +229,8 @@ export function calculateSeparateAggregateLandTax(
     totalPublicPrice > COMPREHENSIVE_LAND_CONST.SEPARATE_DEDUCTION_AMOUNT;
 
   if (!isSubjectToTax) {
-    return buildZeroResult(totalPublicPrice, fairMarketRatio);
+    // 종부세 비대상이어도 입력 재산세 합은 참고 값으로 echo — 공제용 ⓐ(0)와 별개 (RO2612 X-comp-total)
+    return buildZeroResult(totalPublicPrice, fairMarketRatio, totalPropertyTaxAmount);
   }
 
   // 과세표준: (합산 - 80억) × FMR → 만원 미만 절사
@@ -302,6 +303,7 @@ export function calculateSeparateAggregateLandTax(
     currentYearTotalEquivalent: taxCap
       ? totalPropertyTaxAmount + comprehensiveTaxAfterCredit
       : undefined,
+    referencePropertyTaxAmount: totalPropertyTaxAmount, // 참고 재산세 echo (RO2612 X-comp-total)
   };
 }
 
@@ -309,6 +311,7 @@ export function calculateSeparateAggregateLandTax(
 function buildZeroResult(
   totalPublicPrice: number,
   fairMarketRatio: number = COMPREHENSIVE_LAND_CONST.SEPARATE_FAIR_MARKET_RATIO,
+  referencePropertyTaxAmount: number = 0,
 ): SeparateAggregateLandTaxResult {
   return {
     isSubjectToTax: false,
@@ -330,5 +333,6 @@ function buildZeroResult(
     determinedTax: 0,
     ruralSpecialTax: 0,
     totalTax: 0,
+    referencePropertyTaxAmount,
   };
 }

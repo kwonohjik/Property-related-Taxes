@@ -459,6 +459,9 @@ export interface AggregateLandTaxResult {
   propertyFairMarketRatio?: number;                     // 재산세 FMR (0.70) — ②ⓐⓑⓒ bullet
   taxBeforeCap?: number;                                // ③ = calculatedTax − creditAmount (clamp 0)
   currentYearTotalEquivalent?: number;                  // ④가 = ②ⓐ + ③ (taxCap 존재 시)
+  // 참고 재산세 echo = 입력(필지 모드는 지자체별 부과) 재산세 부과세액 합 — 종부세 비대상(기본공제 이하)이어도 그 값.
+  // 최상위 totalPropertyTax(「재산세 (참고)」)·grandTotal 집계용. 공제용 ⓐ(propertyTaxCredit — 비대상이면 0)와 별개 (RO2612 X-comp-total)
+  referencePropertyTaxAmount?: number;
 }
 
 /**
@@ -504,6 +507,7 @@ export interface SeparateAggregateLandTaxResult {
   propertyFairMarketRatio?: number;
   taxBeforeCap?: number;
   currentYearTotalEquivalent?: number;
+  referencePropertyTaxAmount?: number;  // 참고 재산세 echo — 종합합산 AggregateLandTaxResult와 같은 의미
 }
 
 // ============================================================

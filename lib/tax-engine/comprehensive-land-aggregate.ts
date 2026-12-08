@@ -245,6 +245,8 @@ export function calculateAggregateLandTax(
       determinedTax: 0,
       ruralSpecialTax: 0,
       totalTax: 0,
+      // 종부세 비대상이어도 입력 재산세는 참고 값으로 echo — 공제용 ⓐ(0)와 별개 (RO2612 X-comp-total)
+      referencePropertyTaxAmount: propertyTaxAmount,
     };
   }
 
@@ -323,5 +325,6 @@ export function calculateAggregateLandTax(
     currentYearTotalEquivalent: taxCap
       ? propertyTaxAmount + comprehensiveTaxAfterCredit // ④가 = ②ⓐ + ③
       : undefined,
+    referencePropertyTaxAmount: propertyTaxAmount,    // 참고 재산세 echo (RO2612 X-comp-total)
   };
 }

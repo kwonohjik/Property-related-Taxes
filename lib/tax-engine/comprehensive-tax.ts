@@ -654,13 +654,14 @@ export function calculateComprehensiveTax(
       : undefined;
 
   // ── 최종 합계 ──
-  // 참고 표시용 재산세 = 주택분(주택별 실부과) + 토지분 ②ⓐ 재산세 부과세액(종합합산·별도합산) — RO2612 view-16.
-  // 비율안분 공제용 ⓐ(propertyTaxCredit)와 별개다 — 종부세 세액에는 쓰지 않는다.
-  // 기본공제 이하 토지는 토지 엔진이 ⓐ를 0으로 돌려주므로 여기에도 들어가지 않는다.
+  // 참고 표시용 재산세 = 주택분(주택별 실부과) + 토지분 재산세 부과세액(종합합산·별도합산) — RO2612 view-16.
+  // 토지분은 참고 echo(referencePropertyTaxAmount)를 쓴다 — 주택분이 종부세 비대상 주택의 재산세도 넣듯,
+  // 기본공제 이하(종부세 비대상) 토지의 입력 재산세도 넣는다. 비율안분 공제용 ⓐ(propertyTaxCredit — 비대상이면 0)와
+  // 별개이며 종부세 세액에는 쓰지 않는다 (X-comp-total 리뷰 반영).
   const totalPropertyTaxFinal =
     propertyResults.reduce((sum, p) => sum + p.propertyTax, 0) +
-    (aggregateLandTax?.propertyTaxCredit.propertyTaxAmount ?? 0) +
-    (separateLandTax?.propertyTaxCredit.propertyTaxAmount ?? 0);
+    (aggregateLandTax?.referencePropertyTaxAmount ?? 0) +
+    (separateLandTax?.referencePropertyTaxAmount ?? 0);
   const grandTotal =
     totalHousingTax +
     totalPropertyTaxFinal +

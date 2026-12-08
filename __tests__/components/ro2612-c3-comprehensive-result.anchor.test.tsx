@@ -167,6 +167,25 @@ describe("view-16 — 재산세 (참고)에 토지분 재산세도 넣는다 (�
     expect(t).toContain("140,400,000");
     expect(t).toContain((101_520_000 + 140_400_000).toLocaleString());
   });
+
+  it("주택만: 비고는 「재산세 별도 고지」 — 토지분이 섞인 것처럼 「주택분·토지분」을 쓰지 않는다", () => {
+    const sec = render(<ComprehensiveTaxResultView result={case3()} />).container.querySelector('[data-print-id="grand-total"]')!;
+    const t = sec.textContent ?? "";
+    expect(t).toContain("재산세 별도 고지");
+    expect(t).not.toContain("주택분·토지분");
+  });
+
+  it("주택 + 종부세 비대상 종합합산 토지(재산세 입력): 토지 재산세가 합계에 들어가므로 「주택분·토지분 재산세 별도 고지」", () => {
+    const r = calculateComprehensiveTax({
+      assessmentYear: 2022,
+      isOneHouseOwner: false,
+      properties: [{ propertyId: "p1", assessedValue: 1_500_000_000, exclusionType: "none" }],
+      landAggregate: { totalOfficialValue: 400_000_000, propertyTaxBase: 280_000_000, propertyTaxAmount: 1_000_000 },
+    } as ComprehensiveTaxInput);
+    expect(r.aggregateLandTax!.isSubjectToTax, "전제: 비대상").toBe(false);
+    const t = render(<ComprehensiveTaxResultView result={r} />).container.querySelector('[data-print-id="grand-total"]')!.textContent ?? "";
+    expect(t).toContain("주택분·토지분 재산세 별도 고지");
+  });
 });
 
 describe("view-23 — 부표3 재산세 공제 소제목은 토지분 조문도 인용한다", () => {
