@@ -25,7 +25,6 @@ import * as leaf from "@/lib/tax-engine/surcharge-exclusion-basis";
 import { CO_INHERITED_SELF_PURCHASED_SHARE_NOTICE } from "@/lib/tax-engine/legal-codes";
 import { HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE as NOTICE } from "@/lib/tax-engine/surcharge-exclusion-basis";
 import { DUTY_PERIOD_PENDING_WARNING } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
-import { DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
 const { surchargeExclusionBasis } = leaf;
 import { defaultRules, mockRegulatedHistory, suspensionNone, makeHouse, makeInput } from "../_helpers/multi-house-mock";
 

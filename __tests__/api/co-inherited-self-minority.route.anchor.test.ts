@@ -2,7 +2,7 @@
  * route anchor — MHS2612-COINH: 양도 주택이 공동상속 소수지분이면 `POST /api/calc/transfer`의 세액에서 다주택 중과(+20%p·+30%p)와
  * 장기보유특별공제 배제가 풀린다(계획서 §7.2 · §8). fallback 세율표 기준 · `totalTax`는 지방소득세 포함.
  *
- * 화면 폼은 아직 양도 행에 공동상속을 싣지 않는다 — 화면 폼이 만든 본문의 양도 행에 사실만 덧붙여 route를 통과시킨다(API 직접 호출과 같다).
+ * API 직접 호출 경로 — 화면 폼이 만든 본문의 양도 행에 사실만 덧붙여 route를 통과시킨다. 화면 경로(3지선다 칸 → ④)는 `co-inherited-self-screen-route.anchor`가 본다.
  * 공통: 양도 2026-09-18 · 양도가 20억 · 취득가 3억 · 강남 조정 · 2015-01-01 취득.
  */
 import { describe, it, expect, afterEach, beforeEach, vi } from "vitest";
