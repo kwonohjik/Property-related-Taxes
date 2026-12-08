@@ -21,6 +21,9 @@ import { surchargeExclusionBasis } from "./surcharge-exclusion-basis";
 import { selfExclusionBasis } from "./surcharge-exclusion-basis";
 import { twoRegimeBasis } from "./surcharge-exclusion-basis";
 import { twoRegimeLabel } from "./surcharge-exclusion-basis";
+import { houseRightOtherHouseAnalogyBasis } from "./surcharge-exclusion-basis";
+import { HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_LABEL } from "./surcharge-exclusion-basis";
+import { HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE } from "./surcharge-exclusion-basis";
 import { isHeirInheritedHouse } from "./transfer-inheritance-exclusion";
 import {
   MULTI_HOUSE,
@@ -66,6 +69,7 @@ export {
   getGeneralHouseExcludeReason,
   DUTY_PERIOD_PENDING_WARNING,
   DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT,
+  DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH,
   soleGeneralDetail,
 } from "./multi-house-surcharge-group-exclusion";
 import {
@@ -384,7 +388,10 @@ export function determineSurchargeExclusion(
   isSuspended: boolean;
   suspensionBasis?: "a" | "na" | "da";
   suspensionDeadline?: Date;
-  /** 판정하지 못한 배제 호 — 중과가 남는 경로에서만 실린다(배제가 선 경우 무의미) */
+  /**
+   * 판정하지 못한 배제 호 — 중과가 남는 경로에서 실린다. 배제가 선 경로는 하나만 싣는다:
+   * MHS2612-P06-V3 주택·권리 각 1개 세대의 다른 주택 경로(2주택 조문 유추 확인 필요).
+   */
   warnings?: string[];
 } {
   const exclusionReasons: ExclusionReason[] = [];
@@ -589,11 +596,24 @@ export function determineSurchargeExclusion(
      * 3호·7호는 9호와 달리 그 인용 범위 **안**이라 결론이 같다. 근거 인용만 나누어 적는다.
      */
     // MHS2612-MS-41 — 양도 주택 자신이 해당하면 세대 구성(`hh`)으로 조문을 고른다. 다른 주택이 해당하는 경로의 근거는 §167의10①10호인데
-    //   §167의11에는 10호에 대응하는 호가 없다. 이 경로는 양도 주택이 주택 수에서 빠진 1+1(예: 공동상속 소수지분)에서만 닿고(P-06-V3 실측),
-    //   결론 축을 따로 판단해야 하므로 종전 인용·문구를 그대로 둔다(이번 범위 밖).
+    //   §167의11에는 10호에 대응하는 호가 없다. 이 경로는 양도 주택이 주택 수에서 빠진 1+1(예: 공동상속 소수지분)에서만 닿는다(P-06-V3 실측).
+    // MHS2612-P06-V3 — 사용자 결정 2026-12-08 (다)→(가): 직접 해석례를 찾지 못해 결론(배제)은 유지하고, 1+1이면 근거를 2주택 조문 유추로
+    //   밝히고(`houseRightOtherHouseAnalogyBasis`) 확인 필요를 싣는다(`otherHouseExcluded`). 2주택(권리 0)은 종전 인용 그대로다.
+    const analogy = countedRightCount > 0;
     const basisFor = (h: HouseInfo, kind: "unavoidable" | "litigation", legacyClause: string) =>
-      h === sellingHouse ? twoRegimeBasis(kind, hh) : `${legacyClause}·${MULTI_HOUSE.TWO_HOUSE_ONLY_GENERAL}`;
-    const labelFor = (h: HouseInfo) => (h === sellingHouse ? twoRegimeLabel(hh) : "2주택 중과배제");
+      h === sellingHouse
+        ? twoRegimeBasis(kind, hh)
+        : analogy
+          ? houseRightOtherHouseAnalogyBasis(legacyClause)
+          : `${legacyClause}·${MULTI_HOUSE.TWO_HOUSE_ONLY_GENERAL}`;
+    const labelFor = (h: HouseInfo) =>
+      h === sellingHouse ? twoRegimeLabel(hh) : analogy ? HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_LABEL : "2주택 중과배제";
+    const otherHouseExcluded = (h: HouseInfo) => ({
+      isExcluded: true,
+      exclusionReasons,
+      isSuspended: false,
+      ...(h !== sellingHouse && analogy ? { warnings: [HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE] } : {}),
+    });
     const subjectOf = (h: HouseInfo) => (h === sellingHouse ? "양도하는 주택이 해당" : "해당 주택 보유");
 
     // ③ 취학·근무상 형편·질병 등 부득이한 사유
@@ -608,7 +628,7 @@ export function determineSurchargeExclusion(
           `1년 이상 거주) — ${subjectOf(unavoidableHouse)} · ${labelFor(unavoidableHouse)} ` +
           `(${basisFor(unavoidableHouse, "unavoidable", MULTI_HOUSE.TWO_HOUSE_UNAVOIDABLE)})`,
       });
-      return { isExcluded: true, exclusionReasons, isSuspended: false };
+      return otherHouseExcluded(unavoidableHouse);
     }
 
     // ⑦ 소송 취득/진행 중 주택
@@ -621,7 +641,7 @@ export function determineSurchargeExclusion(
         ? `소송 확정판결(${litigationHouse.litigationAcquisitionDate.toISOString().slice(0, 10)})부터 3년 이내 — ${subjectOf(litigationHouse)} · ${labelFor(litigationHouse)} (${basis})`
         : `소송 진행 중인 주택 — ${subjectOf(litigationHouse)} · ${labelFor(litigationHouse)} (${basis})`;
       exclusionReasons.push({ type: "litigation_housing_two_house", detail });
-      return { isExcluded: true, exclusionReasons, isSuspended: false };
+      return otherHouseExcluded(litigationHouse);
     }
 
     // §167의10①10호 — 「제1호부터 제7호까지의 규정에 해당하는 주택을 제외하고 1개의 주택만을
@@ -631,14 +651,18 @@ export function determineSurchargeExclusion(
     //   종전에는 7호·2호를 주택 수에서 빼 1주택으로 만들었고, 사원용 등 나머지 2호 주택은 이 호가
     //   없어 +20%p 중과였다(D16).
     //   §167의3④(②로 준용) — 의무기간만 모자란 임대주택등도 여기서는 장기임대주택등으로 본다(F-10).
-    // MHS2612-MS-41 P-06-V3 — 이 경로는 양도 주택이 주택 수에서 빠진 1+1에서도 닿는다. §167의11에는 10호 대응 호가 없어 종전 인용·문구를 그대로 둔다(이번 범위 밖 · 결론 축은 사용자 결정 대기).
+    // MHS2612-MS-41 P-06-V3 — 이 경로는 양도 주택이 주택 수에서 빠진 1+1에서도 닿는다. §167의11에는 10호 대응 호가 없다 —
+    //   사용자 결정 2026-12-08 (가): 결론 유지 · 1+1이면 유추 표기 + 확인 필요(위 `basisFor`와 같은 규칙).
     const otherIsExcludable = otherEffectiveHouses.find((h) => isExcludableForGeneralHouse(h, input.transferDate));
     if (otherEffectiveHouses.length === 1 && otherIsExcludable) {
+      const reason = getGeneralHouseExcludeReason(otherIsExcludable, input.transferDate);
       exclusionReasons.push({
         type: "only_general_two_house",
-        detail: `다른 주택이 ${getGeneralHouseExcludeReason(otherIsExcludable, input.transferDate)}에 해당 — 그 주택을 제외하고 1주택만 소유 (${MULTI_HOUSE.TWO_HOUSE_ONLY_GENERAL})`,
+        detail: analogy
+          ? `다른 주택이 ${reason}에 해당 — 그 주택을 제외하고 1주택만 소유 · ${HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_LABEL} (${houseRightOtherHouseAnalogyBasis()})`
+          : `다른 주택이 ${reason}에 해당 — 그 주택을 제외하고 1주택만 소유 (${MULTI_HOUSE.TWO_HOUSE_ONLY_GENERAL})`,
       });
-      return { isExcluded: true, exclusionReasons, isSuspended: false };
+      return otherHouseExcluded(otherIsExcludable);
     }
 
     /**
