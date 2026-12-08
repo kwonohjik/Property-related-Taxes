@@ -205,7 +205,9 @@ export function FamilyBusinessImputedComparisonCard({
         <p className="text-xs text-emerald-700 dark:text-emerald-400 mt-0.5">
           {multiLot
             ? "의제 취득가액 = 가업 lot마다 (피상속인 원취득가액 × 적용률 + 상속개시일 평가액 × (1 − 적용률))의 합계 — 적용률은 lot별 표"
-            : `의제 취득가액 = 피상속인 원취득가액 × ${ratePct}% + 상속개시일 평가액 × ${restPct}%`}
+            : decedentCapitalExpenditure
+              ? `의제 취득가액 = (피상속인 원취득가액 + 자본적지출) × ${ratePct}% + 상속개시일 평가액 × ${restPct}%`
+              : `의제 취득가액 = 피상속인 원취득가액 × ${ratePct}% + 상속개시일 평가액 × ${restPct}%`}
         </p>
         {share && (
           <p className="text-xs font-semibold text-amber-800 dark:text-amber-200 mt-0.5" data-testid="fb-share-caption">
@@ -350,7 +352,9 @@ export function FamilyBusinessImputedComparisonCard({
       {fbLthdDetail && share && (
         <p className="text-xs text-amber-800 dark:text-amber-200" data-testid="fb-lthd-share-caption">아래 부분별 장기보유특별공제는 내 지분 {share.pct} 기준입니다.</p>
       )}
-      {fbLthdDetail && <FamilyBusinessLthdPortionTable detail={fbLthdDetail} totalDeduction={longTermHoldingDeduction ?? 0} />}
+      {fbLthdDetail && (
+        <FamilyBusinessLthdPortionTable detail={fbLthdDetail} totalDeduction={longTermHoldingDeduction ?? 0} withDecedentCapex={!!decedentCapitalExpenditure} />
+      )}
 
       {/* 적용 분기 안내 */}
       {/*

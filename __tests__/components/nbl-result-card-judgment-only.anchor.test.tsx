@@ -93,7 +93,7 @@ describe("NonBusinessLandResultCard — judgmentOnly 문구", () => {
       const j = judgeFromAsset(c.over, c.transferDate);
       const strip = (h: string) =>
         h
-          .replace(/<p class="text-sm font-bold [^"]*">[^<]*<\/p>/, "<BANNER/>")
+          .replace(/<p class="text-sm font-bold [^"]*"(?: data-testid="nbl-judgment-banner")?>[^<]*<\/p>/, "<BANNER/>")
           .replace(/<p class="text-caption text-muted-foreground mt-2 leading-snug">[^<]*(?:<!-- -->)?[^<]*/g, (m) => (m.includes("면적분") ? "<AREA/>" : m));
       const off = render(<NonBusinessLandResultCard judgment={j} />);
       const a = strip(off.container.innerHTML);

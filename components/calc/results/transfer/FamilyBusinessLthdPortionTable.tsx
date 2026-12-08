@@ -25,6 +25,8 @@ interface Props {
   detail: FbLthdSliceDetail;
   /** 엔진이 확정한 장기보유특별공제 총액(`result.longTermHoldingDeduction`) — 열을 더하지 않고 그대로 읽는다 */
   totalDeduction: number;
+  /** 피상속인 자본적지출이 있는가 — 있으면 적용분 취득가액 항 = (피상속인 취득가액 + 자본적지출) × 적용률(엔진 decedentBase) */
+  withDecedentCapex?: boolean;
 }
 
 type SliceKey = "applied" | "rest";
@@ -44,7 +46,7 @@ function Cell({ id, slice, children, strong = false, off = false }: { id: string
   );
 }
 
-export function FamilyBusinessLthdPortionTable({ detail, totalDeduction }: Props) {
+export function FamilyBusinessLthdPortionTable({ detail, totalDeduction, withDecedentCapex = false }: Props) {
   if (detail.basis !== "slice_gain") return null;
   const { appliedRateFraction: f, decedentSlice: ds, heirSlice: hs } = detail;
   const pair: Array<[SliceKey, FbLthdSlice]> = [["applied", ds], ["rest", hs]];
@@ -99,7 +101,7 @@ export function FamilyBusinessLthdPortionTable({ detail, totalDeduction }: Props
             </tr>
             <tr>
               <td colSpan={3} className="pl-4 pr-2 pb-1 text-caption text-muted-foreground">
-                적용분 = 피상속인 취득가액 × 적용률 · 비적용분 = 상속개시일 평가액 × (1 − 적용률)
+                적용분 = {withDecedentCapex ? "(피상속인 취득가액 + 자본적지출)" : "피상속인 취득가액"} × 적용률 · 비적용분 = 상속개시일 평가액 × (1 − 적용률)
               </td>
             </tr>
             {showDepreciation && (

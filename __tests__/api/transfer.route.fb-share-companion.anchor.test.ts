@@ -25,6 +25,7 @@ import { collectStepIssues } from "@/lib/calc/transfer-tax-validate";
 import { makeDefaultAsset } from "@/lib/stores/calc-wizard-asset-factory";
 import { createDefaultTransferFormData, type AssetForm, type TransferFormData } from "@/lib/stores/calc-wizard-store";
 import { withTestAddress } from "@/__tests__/fixtures/transfer-test-address";
+import { buildLthFormula } from "@/components/calc/results/transfer/DetailedStatementFormulaBuilders";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates() as never);
@@ -163,5 +164,36 @@ describe("FS-19·21 ⑫ 직접 API — 컴패니언 FB 형식 오류·범위 밖
     const r = await postBody(body);
     expect(r.status).toBe(400);
     expect(Object.keys(r.j.error.fieldErrors ?? {})).toContain("companionAssets.0.familyBusinessInheritance");
+  });
+});
+
+/**
+ * RO2612 r2-transfer-changed-01·02 — 번들(축 B) 자산 열 표시.
+ * 01: 표시 echo 취득가액이 의제 취득가액이 아니라 상속개시일 평가액(지분분 750,000,000)이라 필요경비 역산이 −335,000,000(clamp 0)이었다.
+ *     손계산: 의제 = (5억 × 70% + 15억 × 30%) × 1/2 = 400,000,000 · 필요경비 = 양도비 3천만 × 1/2 = 15,000,000 · 900,000,000 − 400,000,000 − 15,000,000 = 485,000,000.
+ * 02: 자산별 장특 산식이 «과세대상양도차익 485,000,000 × 26.3%»(법정에 없는 혼합율 · 485,000,000 × 26.3% = 127,555,000 ≠ 127,700,000)였다.
+ *     손계산(§95④ 후단 부분별): 적용분 444,500,000 × 28% = 124,460,000 + 비적용분 40,500,000 × 8% = 3,240,000 → 127,700,000.
+ */
+describe("RO2612 r2-transfer-changed-01·02 — 번들 FB 자산 열(표시 echo · 세액 불변)", () => {
+  it.each([
+    ["둘째 카드 FB", () => axisB([purchaseCard("p"), inheritCard("s")]), 1],
+    ["첫째 카드 FB", () => axisB([inheritCard("s"), purchaseCard("p")]), 0],
+  ] as const)("%s — 취득가액 = 의제 400,000,000 · 필요경비 = 15,000,000 · 항등식 성립 · 합계 세액 불변", async (_n, form, idx) => {
+    const a = await run(form());
+    expect(totals(a)).toEqual(EXPECTED);
+    const s = a.properties[idx];
+    expect(s.acquisitionPrice).toBe(400_000_000);
+    expect(s.necessaryExpense).toBe(15_000_000);
+    expect(s.transferPrice - s.acquisitionPrice - s.necessaryExpense).toBe(s.transferGain);
+    expect(s.transferGain).toBe(485_000_000);
+  });
+
+  it("자산별 장특 산식 — 단일 혼합율 없이 부분별(적용분 × 28% + 비적용분 × 8%)", async () => {
+    const a = await run(axisB([purchaseCard("p"), inheritCard("s")]));
+    const f = buildLthFormula(a.properties[1] as never);
+    expect(f).toBe("적용분 444,500,000 × 28% + 비적용분 40,500,000 × 8% = 127,700,000 (가업상속공제 적용분·비적용분 부분별 공제 — 소득세법 §95 ④ 후단)");
+    expect(f).not.toContain("26.3%");
+    // 대조군 — FB 아닌 자산은 종전 문구
+    expect(buildLthFormula(a.properties[0] as never)).toBe("과세대상양도차익 300,000,000 × 6% = 18,000,000");
   });
 });

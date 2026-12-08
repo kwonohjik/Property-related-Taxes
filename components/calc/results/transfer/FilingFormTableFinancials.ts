@@ -13,6 +13,10 @@ import type { SplitPartResult } from "@/lib/tax-engine/types/transfer.types";
 import type { SplitNonBusinessLandPart } from "@/lib/tax-engine/types/transfer-split-gain.types";
 import { splitPartAcquisitionDeducted } from "@/lib/tax-engine/transfer-tax-split-display";
 import type { ColumnKey } from "./FilingFormTableHelpers";
+import { safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
+
+/** 4열 과세대상 양도차익의 열별 구성 — 그 열 자기 파트 몫 · 배율 초과(비사업용 토지 파트) 몫. 세율구분 코드가 「한 열에 두 호」 여부를 가른다. */
+export type FourPartTaxableSplit = Record<"housingLand" | "housingBuilding" | "commercialLand" | "commercialBuilding", { own: number; nb: number }>;
 
 export function fourPartFinancials(
   hp: MixedUseHousingPart,
@@ -25,7 +29,7 @@ export function fourPartFinancials(
    */
   nb: MixedUseNonBusinessLandPart | null,
   setNum: (rowKey: string, col: ColumnKey, n: number | null) => void,
-) {
+): FourPartTaxableSplit {
   const nbGain = nb?.transferGain ?? 0;
   const nbLtDeduction = nb?.longTermDeductionAmount ?? 0;
   const nbIncome = nb?.incomeAmount ?? 0;
@@ -136,19 +140,33 @@ export function fourPartFinancials(
     : cpPart
       ? cp.buildingTransferGain - cpPart.building.longTermDeduction
       : Math.floor(cp.incomeAmount * cpBuildRatio);
-  setNum("ltDeduction", "housingLand", hpLtLand + nbLtDeduction);
+  // RO2612 r2-transfer-new-03 — 비사업용 토지 파트의 장특·소득금액도 과세대상과 같은 규칙으로 나눈다: 주택분 몫(hpNbGain 비율)은 주택분 토지 열,
+  //   나머지(OH-17 상가분 몫)는 상가분 토지 열이 잔액을 흡수한다. 종전에는 파트 전체를 주택분 토지 열에만 더해 두 열의 「과세대상 − 장특 = 소득금액」이 깨졌다.
+  //   단서 경로는 cpNbGain = 0이라 주택분 몫 = 전체(종전과 같음).
+  const hpNbLt = cpNbGain === 0 ? nbLtDeduction : safeMultiplyThenDivide(nbLtDeduction, hpNbGain, nbGain);
+  const cpNbLt = nbLtDeduction - hpNbLt;
+  const hpNbIncome = cpNbGain === 0 ? nbIncome : hpNbGain - hpNbLt;
+  const cpNbIncome = nbIncome - hpNbIncome;
+  setNum("ltDeduction", "housingLand", hpLtLand + hpNbLt);
   setNum("ltDeduction", "housingBuilding", hpLtBuilding);
   // 주택으로 본 상가 부분은 건물분이 비과세라 장특(증축 증가분 토지 몫 — 계획서 §11)은 전부 토지 열이다. 종전 결과는 0이라 값 불변.
-  setNum("ltDeduction", "commercialLand", commercialExempt ? cp.longTermDeductionAmount : cpPart ? cpPart.land.longTermDeduction : Math.floor(cp.longTermDeductionAmount * cpLandRatio));
+  setNum("ltDeduction", "commercialLand", commercialExempt ? cp.longTermDeductionAmount + cpNbLt : cpPart ? cpPart.land.longTermDeduction : Math.floor(cp.longTermDeductionAmount * cpLandRatio));
   setNum("ltDeduction", "commercialBuilding", commercialExempt ? 0 : cpPart ? cpPart.building.longTermDeduction : Math.floor(cp.longTermDeductionAmount * cpBuildRatio));
-  setNum("incomeAmount", "housingLand", hpIncomeLand + nbIncome);
+  setNum("incomeAmount", "housingLand", hpIncomeLand + hpNbIncome);
   setNum("incomeAmount", "housingBuilding", hpIncomeBuilding);
-  setNum("incomeAmount", "commercialLand", cpIncomeLand);
+  setNum("incomeAmount", "commercialLand", cpIncomeLand + cpNbIncome);
   setNum("incomeAmount", "commercialBuilding", cpIncomeBuilding);
-  setNum("incomeAmountAfter", "housingLand", hpIncomeLand + nbIncome);
+  setNum("incomeAmountAfter", "housingLand", hpIncomeLand + hpNbIncome);
   setNum("incomeAmountAfter", "housingBuilding", hpIncomeBuilding);
-  setNum("incomeAmountAfter", "commercialLand", cpIncomeLand);
+  setNum("incomeAmountAfter", "commercialLand", cpIncomeLand + cpNbIncome);
   setNum("incomeAmountAfter", "commercialBuilding", cpIncomeBuilding);
+  const commercialLandTaxable = commercialExempt ? cpNbGain + commercialLandLaterTaxable : cp.landTransferGain;
+  return {
+    housingLand: { own: housingLandTaxable - hpNbGain, nb: hpNbGain },
+    housingBuilding: { own: housingBuildingTaxable, nb: 0 },
+    commercialLand: { own: commercialLandTaxable - cpNbGain, nb: cpNbGain },
+    commercialBuilding: { own: commercialExempt ? 0 : cp.buildingTransferGain, nb: 0 },
+  };
 }
 
 /**

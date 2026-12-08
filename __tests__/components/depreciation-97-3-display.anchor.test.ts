@@ -178,7 +178,7 @@ describe("D1-3 단서(swap) — 공제하지 않고, 비교 근거의 가목은 
   it("🔴 명세서 비교 근거 — (환산취득가액 + 개산공제) 산술이 자기 값을 만든다 · 감가상각비는 비교에 없다", () => {
     const { stmt } = single(swap, "400000000");
     expect(stmt.acqFormula).toContain("환산취득가액 200,000,000 + 개산공제 4,500,000 = 204,500,000");
-    expect(stmt.acqFormula).toContain("< 210,000,000");
+    expect(stmt.acqFormula).toContain("< 나목 210,000,000");
     expect(stmt.acqFormula).not.toContain("감가상각비");
   });
 });

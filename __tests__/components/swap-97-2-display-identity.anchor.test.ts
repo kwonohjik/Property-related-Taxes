@@ -338,6 +338,20 @@ describe("A-6 명세서 산식 — 거짓 등식을 만들지 않는다", () => 
     expect(stmt.acqFormula, "환산취득가액은 차감하지 않는다는 사실").toContain("차감하지 않습니다");
   });
 
+  it("🔴 RO2612 r2-transfer-new-04 — 양도비가 있으면(S2) 취득가액 산식은 칸 값(자본적지출)으로 끝나고, 나목 합계는 비교 근거 괄호에만 둔다", () => {
+    const { stmt } = cards(GRIDS[1]);
+    expect(stmt.acq).toBe(230_000_000);
+    expect(stmt.exp).toBe(20_000_000);
+    // 머리: 「자본적지출 230,000,000 — 단서 적용」 — 「+ 양도비 = 250,000,000」이 칸 값처럼 적히지 않는다.
+    expect(stmt.acqFormula.startsWith("자본적지출 230,000,000 — ")).toBe(true);
+    expect(stmt.acqFormula).not.toContain("= 250,000,000 —");
+    // 비교 근거: 나목 = 자본적지출 + 양도비 = 250,000,000 > 가목 204,500,000
+    expect(stmt.acqFormula).toContain("나목 자본적지출 230,000,000 + 양도비 20,000,000 = 250,000,000");
+    expect(stmt.acqFormula).toContain(GAMOK.toLocaleString());
+    // 양도비는 필요경비 칸(행)이 적는다
+    expect(stmt.expFormula).toContain("양도비 20,000,000");
+  });
+
   it("대조군 — 본문 축 산식은 종전 그대로(환산 비율식 유지)", () => {
     const { stmt } = cards(GRIDS[2]);
     expect(stmt.acqFormula).toContain("환산취득가");
