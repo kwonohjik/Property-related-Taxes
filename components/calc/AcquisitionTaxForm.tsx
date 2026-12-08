@@ -11,7 +11,7 @@
  * Step 5: 감면 확인 (생애최초·자경농지·농특세 분기) → 계산
  */
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { NavButton, CtaButton, WizardBackNav } from "@/components/calc/shared/WizardNav";
 import { StepIndicator } from "@/components/calc/StepIndicator";
 import { AcquisitionTaxResultView } from "@/components/calc/results/AcquisitionTaxResultView";
@@ -34,6 +34,7 @@ import {
   isDeemedAcquisitionCause,
   type FormState,
 } from "./acquisition/shared";
+import { normalizeAcquisitionForm } from "./acquisition/normalize";
 import { Step0 } from "./acquisition/Step0";
 import { Step1 } from "./acquisition/Step1";
 import { Step2 } from "./acquisition/Step2";
@@ -149,6 +150,21 @@ export function AcquisitionTaxForm() {
   const [standardValuePerSqm, setStandardValuePerSqm] = useState("");
 
   const { activeClientId } = useProfessionalStore();
+
+  // 이력 「이 조건으로 재계산」·「편집」 hydration — 마운트 시 1회, sessionStorage 키 즉시 소비
+  // (증여·상속세와 같은 패턴 · `lib/calc/history-resume-entry.ts`). 옛 이력의 누락 칸은 normalize가 기본값으로 채운다.
+  useEffect(() => {
+    const raw = sessionStorage.getItem("acquisitionTaxResumeInput");
+    if (!raw) return;
+    sessionStorage.removeItem("acquisitionTaxResumeInput");
+    try {
+      setForm(normalizeAcquisitionForm(JSON.parse(raw)));
+      setStep(0);
+      setMaxVisitedStep(0);
+    } catch {
+      // JSON 파싱 실패 시 무시 (빈 폼 유지)
+    }
+  }, []);
 
   // 로컬 이력 자동 저장 — 결과 화면 진입 시 1회
   const autoSave = useAutoSaveCalculation({

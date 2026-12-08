@@ -171,7 +171,46 @@ export async function resumeCalculationRecord(
     return null;
   }
 
-  // 취득세·재산세·종부세 — 종전부터 **hydrate 없이 이동만** 한다. 이 PR은 그 동작을 옮겨만 놓는다.
+  if (record.taxType === "acquisition") {
+    // 취득세 — AcquisitionTaxForm은 자체 useState 기반이라 sessionStorage 경유로 hydrate(증여·상속세와 같은 패턴).
+    // RO2612 history-restore-06: 종전엔 이동만 해 **빈 폼**이 열렸다.
+    sessionStorage.setItem("acquisitionTaxResumeInput", JSON.stringify(record.inputData));
+    router.push(route);
+    return null;
+  }
+
+  if (record.taxType === "property") {
+    // 재산세 — PropertyTaxForm도 자체 useState 기반이라 같은 방식. 종전엔 이동만 해 **빈 폼**이 열렸다.
+    sessionStorage.setItem("propertyTaxResumeInput", JSON.stringify(record.inputData));
+    router.push(route);
+    return null;
+  }
+
+  if (record.taxType === "comprehensive_property") {
+    /**
+     * 종부세 — sessionStorage persist store라, 이동만 하면 **같은 탭의 직전 입력(다른 계산)**이 열렸다
+     * (RO2612 history-restore-06). store를 이 record의 입력으로 채우고 결과는 비운다.
+     *
+     * 옛 이력의 누락 칸은 기본값 위에 얹은 뒤 persist rehydrate와 **같은 leaf**(`normalizeComprehensiveFormData`)로
+     * 보정한다. `buildingStdSnapshots`는 폼 칸이 아니다 — 위에서 스냅샷 store로 이미 복원했다.
+     */
+    const { useComprehensiveWizardStore, defaultFormData, normalizeComprehensiveFormData } = await import(
+      "@/lib/stores/comprehensive-wizard-store"
+    );
+    const { buildingStdSnapshots: _snapshots, ...saved } = (record.inputData ?? {}) as Record<string, unknown>;
+    void _snapshots;
+    useComprehensiveWizardStore.setState({
+      currentStep: 0,
+      formData: normalizeComprehensiveFormData({
+        ...defaultFormData,
+        ...saved,
+      } as typeof defaultFormData),
+      result: null,
+    });
+    router.push(route);
+    return null;
+  }
+
   router.push(route);
   return null;
 }

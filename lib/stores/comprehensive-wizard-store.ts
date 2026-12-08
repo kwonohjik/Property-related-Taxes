@@ -348,6 +348,121 @@ interface ComprehensiveWizardState {
 // 스토어 생성
 // ============================================================
 
+/**
+ * ③ normalize — 구 sessionStorage·옛 이력 입력에 없는 신규 필드 보정·레거시 값 매핑.
+ * persist rehydrate와 이력 재개(`lib/calc/history-resume-entry.ts`)가 **같은 leaf**를 쓴다 — 두 벌이면 갈라진다.
+ * 입력 객체는 건드리지 않고 사본을 돌려준다.
+ */
+export function normalizeComprehensiveFormData(raw: ComprehensiveFormData): ComprehensiveFormData {
+  const fd: ComprehensiveFormData = { ...raw };
+  fd.isMultiHouseInAdjustedArea =
+    fd.isMultiHouseInAdjustedArea ?? false;
+  // taxpayerType: 레거시 4-value → 2-value + corporateHousingType 매핑 (도출 class 동일 → 세액 불변)
+  const legacyTp = fd.taxpayerType as string | undefined;
+  if (legacyTp === "corporate_special") {
+    fd.taxpayerType = "corporate";
+    fd.corporateHousingType =
+      fd.corporateHousingType ?? "general_corp";
+  } else if (legacyTp === "corporate_general") {
+    fd.taxpayerType = "corporate";
+    fd.corporateHousingType =
+      fd.corporateHousingType ?? "public_housing_operator";
+  } else if (legacyTp === "corporate_public") {
+    fd.taxpayerType = "corporate";
+    fd.corporateHousingType =
+      fd.corporateHousingType ?? "public_interest_corp";
+    // 구 corporate_public = "공익법인 + 공익목적주택만 아님(=§9②2호)" → false가 동일 class(corporate_public)·세액 보존.
+    // undefined로 두면 정상 선택했던 레거시 사용자를 C-15가 불필요 차단 (의도적 false).
+    fd.corpHoldsOnlyPublicPurposeHousing =
+      fd.corpHoldsOnlyPublicPurposeHousing ?? false;
+  } else {
+    fd.taxpayerType = legacyTp === "corporate" ? "corporate" : "individual";
+  }
+  // corporateHousingType 필수 필드 보정 (구 세션·개인 경로 안전 기본 — 3중 일치)
+  fd.corporateHousingType =
+    fd.corporateHousingType ?? "general_corp";
+  // isJointOwnershipSpecialCase: 구 세션 복원 시 undefined → false 폴백 (3중 일치)
+  fd.isJointOwnershipSpecialCase =
+    fd.isJointOwnershipSpecialCase ?? false;
+  // §8④ per-property 신규 필드: 구 세션 복원 시 undefined → 기본값 (3중 일치)
+  if (Array.isArray(fd.properties)) {
+    fd.properties = fd.properties.map((p) => ({
+      ...p,
+      section8para4Type: p.section8para4Type ?? "none",
+      newHouseAcquisitionDate: p.newHouseAcquisitionDate ?? "",
+      inheritanceOpenDate: p.inheritanceOpenDate ?? "",
+      inheritanceShareRatio: p.inheritanceShareRatio ?? "",
+      // 서식 표시 전용 — 구 세션 누락 시 빈문자열
+      landArea: p.landArea ?? "",
+      // ③ normalize: 지자체 조례 재산세 감면율 — 구 세션 누락 시 빈문자열 (감면 없음)
+      reductionRate: p.reductionRate ?? "",
+      ownershipRatio: p.ownershipRatio ?? "100",
+      // ③ normalize: 사례6 건물·부속토지 분리 — 구 세션 누락 시 기본값
+      appurtenantSplitEnabled: p.appurtenantSplitEnabled ?? false,
+      appurtenantOwnedPart: p.appurtenantOwnedPart ?? "land",
+      landStdValue: p.landStdValue ?? "",
+      buildingStdValue: p.buildingStdValue ?? "",
+      priorLandStdValue: p.priorLandStdValue ?? "",
+      priorBuildingStdValue: p.priorBuildingStdValue ?? "",
+      // ③ normalize: 재산세 부과세액 직접입력 — 구 세션 누락 시 빈문자열(자동계산)
+      propertyTaxAmount: p.propertyTaxAmount ?? "",
+      // ③ normalize: 다가구주택 면적안분 (트랙 A) — 구 세션 누락 시 기본값
+      multiFamilyEnabled: p.multiFamilyEnabled ?? false,
+      floorUnits: p.floorUnits ?? [],
+      // ③ normalize: T-14 의제 다가구 — 구 세션 누락 시 OFF(현행 판정 불변)
+      deemedMultiFamily: p.deemedMultiFamily ?? false,
+      deemedNoConversionAfterCutoff: p.deemedNoConversionAfterCutoff ?? "",
+      // ③ normalize: 주택 세부담상한 (직전 공시가격 단일 입력원) — 구 세션 누락 시 기본값
+      priorAssessedValue: p.priorAssessedValue ?? "",
+      // ③ normalize: 읍·면 지역 여부 (existing_rental §3①3호 전용) — 구 세션 누락 시 false
+      isEupMyeonArea: p.isEupMyeonArea ?? false,
+      // ③ normalize: 30호 이상 여부 (§3①1·2·7·8호 공시가격 tier) — 구 세션 누락 시 false
+      isThirtyPlusUnits: p.isThirtyPlusUnits ?? false,
+    }));
+  }
+  // ── 세부담상한 2단계 통합 마이그레이션 (comprehensive-prior-year-2step) ──
+  //   구 auto: previousYearAutoHouseValues[i]→properties[i].priorAssessedValue,
+  //     previousYearAutoAssessedValue→properties[0].priorAssessedValue(1주택)로 흡수.
+  //   구 direct/미설정 → "none"(직전 세액은 종부세+재산세 합계라 재산세만으론 역산 불가
+  //     → 세부담상한 미적용이 안전). 신규 기본도 "none".
+  const legacyFd = fd as unknown as Record<string, unknown>;
+  const legacyCapMode = legacyFd.previousYearCapMode as string | undefined;
+  const legacyAutoHouseValues = legacyFd.previousYearAutoHouseValues as
+    | string[]
+    | undefined;
+  const legacyAutoAssessed = legacyFd.previousYearAutoAssessedValue as
+    | string
+    | undefined;
+  if (legacyCapMode === "auto" && Array.isArray(fd.properties)) {
+    fd.properties = fd.properties.map((p, i) => {
+      if (p.priorAssessedValue) return p; // 이미 입력된 직전공시 우선
+      const migrated = legacyAutoHouseValues?.[i] || (i === 0 ? legacyAutoAssessed : undefined);
+      return migrated ? { ...p, priorAssessedValue: migrated } : p;
+    });
+    fd.previousYearCapMode = "auto";
+  } else {
+    fd.previousYearCapMode = "none";
+  }
+  fd.previousYearAutoIsOneHouse =
+    fd.previousYearAutoIsOneHouse ?? false;
+  fd.previousYearAutoIsMultiAdjusted =
+    fd.previousYearAutoIsMultiAdjusted ?? false;
+  // 구 제거 필드 정리 (타입에서 사라짐 — 잔존 시 무시되나 명시 삭제)
+  delete legacyFd.previousYearTotalTax;
+  delete legacyFd.previousYearAutoAssessedValue;
+  delete legacyFd.previousYearAutoHouseValues;
+  // 토지 필지 모드 — 구 세션 누락 시 집계 모드 보존 (기존 동작)
+  fd.landAggregateMode = fd.landAggregateMode ?? "summary";
+  fd.landSeparateMode = fd.landSeparateMode ?? "summary";
+  fd.landAggregateParcels = fd.landAggregateParcels ?? [];
+  fd.landSeparateParcels = fd.landSeparateParcels ?? [];
+  fd.landAggregatePriorMode = fd.landAggregatePriorMode ?? "none";
+  fd.landSeparatePriorMode = fd.landSeparatePriorMode ?? "none";
+  fd.landSeparatePreviousYearTotalTax =
+    fd.landSeparatePreviousYearTotalTax ?? "";
+  return fd;
+}
+
 export const useComprehensiveWizardStore = create<ComprehensiveWizardState>()(
   persist(
     (set) => ({
@@ -491,115 +606,11 @@ export const useComprehensiveWizardStore = create<ComprehensiveWizardState>()(
         // 재진입·새로고침 시 항상 첫 스텝부터 (구 sessionStorage 잔존 currentStep 무시).
         if (state) state.currentStep = 0;
         if (state && state.formData) {
-          state.formData.isMultiHouseInAdjustedArea =
-            state.formData.isMultiHouseInAdjustedArea ?? false;
-          // taxpayerType: 레거시 4-value → 2-value + corporateHousingType 매핑 (도출 class 동일 → 세액 불변)
-          const legacyTp = state.formData.taxpayerType as string | undefined;
-          if (legacyTp === "corporate_special") {
-            state.formData.taxpayerType = "corporate";
-            state.formData.corporateHousingType =
-              state.formData.corporateHousingType ?? "general_corp";
-          } else if (legacyTp === "corporate_general") {
-            state.formData.taxpayerType = "corporate";
-            state.formData.corporateHousingType =
-              state.formData.corporateHousingType ?? "public_housing_operator";
-          } else if (legacyTp === "corporate_public") {
-            state.formData.taxpayerType = "corporate";
-            state.formData.corporateHousingType =
-              state.formData.corporateHousingType ?? "public_interest_corp";
-            // 구 corporate_public = "공익법인 + 공익목적주택만 아님(=§9②2호)" → false가 동일 class(corporate_public)·세액 보존.
-            // undefined로 두면 정상 선택했던 레거시 사용자를 C-15가 불필요 차단 (의도적 false).
-            state.formData.corpHoldsOnlyPublicPurposeHousing =
-              state.formData.corpHoldsOnlyPublicPurposeHousing ?? false;
-          } else {
-            state.formData.taxpayerType = legacyTp === "corporate" ? "corporate" : "individual";
-          }
-          // corporateHousingType 필수 필드 보정 (구 세션·개인 경로 안전 기본 — 3중 일치)
-          state.formData.corporateHousingType =
-            state.formData.corporateHousingType ?? "general_corp";
-          // isJointOwnershipSpecialCase: 구 세션 복원 시 undefined → false 폴백 (3중 일치)
-          state.formData.isJointOwnershipSpecialCase =
-            state.formData.isJointOwnershipSpecialCase ?? false;
-          // §8④ per-property 신규 필드: 구 세션 복원 시 undefined → 기본값 (3중 일치)
-          if (Array.isArray(state.formData.properties)) {
-            state.formData.properties = state.formData.properties.map((p) => ({
-              ...p,
-              section8para4Type: p.section8para4Type ?? "none",
-              newHouseAcquisitionDate: p.newHouseAcquisitionDate ?? "",
-              inheritanceOpenDate: p.inheritanceOpenDate ?? "",
-              inheritanceShareRatio: p.inheritanceShareRatio ?? "",
-              // 서식 표시 전용 — 구 세션 누락 시 빈문자열
-              landArea: p.landArea ?? "",
-              // ③ normalize: 지자체 조례 재산세 감면율 — 구 세션 누락 시 빈문자열 (감면 없음)
-              reductionRate: p.reductionRate ?? "",
-              ownershipRatio: p.ownershipRatio ?? "100",
-              // ③ normalize: 사례6 건물·부속토지 분리 — 구 세션 누락 시 기본값
-              appurtenantSplitEnabled: p.appurtenantSplitEnabled ?? false,
-              appurtenantOwnedPart: p.appurtenantOwnedPart ?? "land",
-              landStdValue: p.landStdValue ?? "",
-              buildingStdValue: p.buildingStdValue ?? "",
-              priorLandStdValue: p.priorLandStdValue ?? "",
-              priorBuildingStdValue: p.priorBuildingStdValue ?? "",
-              // ③ normalize: 재산세 부과세액 직접입력 — 구 세션 누락 시 빈문자열(자동계산)
-              propertyTaxAmount: p.propertyTaxAmount ?? "",
-              // ③ normalize: 다가구주택 면적안분 (트랙 A) — 구 세션 누락 시 기본값
-              multiFamilyEnabled: p.multiFamilyEnabled ?? false,
-              floorUnits: p.floorUnits ?? [],
-              // ③ normalize: T-14 의제 다가구 — 구 세션 누락 시 OFF(현행 판정 불변)
-              deemedMultiFamily: p.deemedMultiFamily ?? false,
-              deemedNoConversionAfterCutoff: p.deemedNoConversionAfterCutoff ?? "",
-              // ③ normalize: 주택 세부담상한 (직전 공시가격 단일 입력원) — 구 세션 누락 시 기본값
-              priorAssessedValue: p.priorAssessedValue ?? "",
-              // ③ normalize: 읍·면 지역 여부 (existing_rental §3①3호 전용) — 구 세션 누락 시 false
-              isEupMyeonArea: p.isEupMyeonArea ?? false,
-              // ③ normalize: 30호 이상 여부 (§3①1·2·7·8호 공시가격 tier) — 구 세션 누락 시 false
-              isThirtyPlusUnits: p.isThirtyPlusUnits ?? false,
-            }));
-          }
-          // ── 세부담상한 2단계 통합 마이그레이션 (comprehensive-prior-year-2step) ──
-          //   구 auto: previousYearAutoHouseValues[i]→properties[i].priorAssessedValue,
-          //     previousYearAutoAssessedValue→properties[0].priorAssessedValue(1주택)로 흡수.
-          //   구 direct/미설정 → "none"(직전 세액은 종부세+재산세 합계라 재산세만으론 역산 불가
-          //     → 세부담상한 미적용이 안전). 신규 기본도 "none".
-          const legacyFd = state.formData as unknown as Record<string, unknown>;
-          const legacyCapMode = legacyFd.previousYearCapMode as string | undefined;
-          const legacyAutoHouseValues = legacyFd.previousYearAutoHouseValues as
-            | string[]
-            | undefined;
-          const legacyAutoAssessed = legacyFd.previousYearAutoAssessedValue as
-            | string
-            | undefined;
-          if (legacyCapMode === "auto" && Array.isArray(state.formData.properties)) {
-            state.formData.properties = state.formData.properties.map((p, i) => {
-              if (p.priorAssessedValue) return p; // 이미 입력된 직전공시 우선
-              const migrated = legacyAutoHouseValues?.[i] || (i === 0 ? legacyAutoAssessed : undefined);
-              return migrated ? { ...p, priorAssessedValue: migrated } : p;
-            });
-            state.formData.previousYearCapMode = "auto";
-          } else {
-            state.formData.previousYearCapMode = "none";
-          }
-          state.formData.previousYearAutoIsOneHouse =
-            state.formData.previousYearAutoIsOneHouse ?? false;
-          state.formData.previousYearAutoIsMultiAdjusted =
-            state.formData.previousYearAutoIsMultiAdjusted ?? false;
-          // 구 제거 필드 정리 (타입에서 사라짐 — 잔존 시 무시되나 명시 삭제)
-          delete legacyFd.previousYearTotalTax;
-          delete legacyFd.previousYearAutoAssessedValue;
-          delete legacyFd.previousYearAutoHouseValues;
+          state.formData = normalizeComprehensiveFormData(state.formData);
           // currentStep 5단계→4단계 재매핑: 구 4(세부담상한)·5(결과) → 3(토지, 마지막 입력)
           if (typeof state.currentStep === "number" && state.currentStep >= 4) {
             state.currentStep = 3;
           }
-          // 토지 필지 모드 — 구 세션 누락 시 집계 모드 보존 (기존 동작)
-          state.formData.landAggregateMode = state.formData.landAggregateMode ?? "summary";
-          state.formData.landSeparateMode = state.formData.landSeparateMode ?? "summary";
-          state.formData.landAggregateParcels = state.formData.landAggregateParcels ?? [];
-          state.formData.landSeparateParcels = state.formData.landSeparateParcels ?? [];
-          state.formData.landAggregatePriorMode = state.formData.landAggregatePriorMode ?? "none";
-          state.formData.landSeparatePriorMode = state.formData.landSeparatePriorMode ?? "none";
-          state.formData.landSeparatePreviousYearTotalTax =
-            state.formData.landSeparatePreviousYearTotalTax ?? "";
         }
       },
     },
