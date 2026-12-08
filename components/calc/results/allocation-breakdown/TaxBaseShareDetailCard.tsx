@@ -59,7 +59,7 @@ export function TaxBaseShareDetailCard({
                 />
                 {p.directTaxBaseShare > 0 && giftDeduction > 0 && (
                   <DetailRow
-                    label={`= 사전증여 ${formatKRW(p.priorGiftAmount)} − 증여재산공제 ${formatKRW(giftDeduction)}`}
+                    label={`= 사전증여 ${formatKRW(p.priorGiftAmount)} − ${(p.priorGiftSpecialTaxBase ?? 0) > 0 ? "증여재산공제·조특법 특례 공제" : "증여재산공제"} ${formatKRW(giftDeduction)}`}
                     value=""
                     indent
                     muted

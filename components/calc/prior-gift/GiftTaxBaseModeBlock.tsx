@@ -5,6 +5,7 @@
  *
  * 상속세 모드(showIsHeir=true) 전용.
  * - "auto":   §53 관계공제 자동 도출 (derivePriorGiftTaxBase 엔진 단일 진실).
+ *             조특법 특례 증여(창업자금·가업승계)는 §53 대신 특례 공제(§30의5①·§30의6①)로 도출한다.
  * - "manual": 증여세 신고서 과세표준 ⑤ 직접 입력 → giftTaxBase 저장.
  *             manual 선택 + giftTaxBase 입력 시 §53의2 위젯 자동 숨김 (GiftRowEditor :361).
  *
@@ -17,6 +18,7 @@ import {
 } from "@/components/calc/inputs/CurrencyInput";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import { isBeforeMarriageBirthEra } from "@/lib/calc/gift-deduction-era-notes";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 interface GiftTaxBaseModeBlockProps {
@@ -32,6 +34,7 @@ export function GiftTaxBaseModeBlock({
   groupName,
 }: GiftTaxBaseModeBlockProps) {
   const mode = gift.priorGiftTaxBaseInputMode ?? "auto";
+  const isSpecial = gift.specialTreatmentType !== undefined;
 
   return (
     <div className="space-y-2">
@@ -57,7 +60,7 @@ export function GiftTaxBaseModeBlock({
         options={[
           {
             value: "auto",
-            label: "자동 도출 (§53 관계공제)",
+            label: isSpecial ? "자동 도출 (조특법 특례 공제)" : "자동 도출 (§53 관계공제)",
           },
           {
             value: "manual",
@@ -87,9 +90,16 @@ export function GiftTaxBaseModeBlock({
       )}
 
       {/* auto 선택 시 안내 */}
-      {mode === "auto" && (
+      {mode === "auto" && !isSpecial && (
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
           ⓘ §53 관계공제(수증자 관점)를 적용해 과세표준을 자동 도출합니다. 증여세 신고서가 있으면 직접 입력을 선택하세요.
+        </p>
+      )}
+      {mode === "auto" && isSpecial && (
+        <p className="text-caption text-emerald-700 dark:text-emerald-400">
+          ⓘ §53 관계공제 대신 특례 공제를 뺍니다 — 창업자금 5억원({TAX_CREDIT.STARTUP_FUND}①), 가업승계 2022.12.31.까지
+          증여분 5억원·2023.1.1. 이후 증여분 10억원({TAX_CREDIT.FAMILY_BUSINESS}①). 같은 특례를 여러 번 받았으면 합산해
+          공제합니다. 특례 한도를 넘는 금액이 있거나 증여세 신고서가 있으면 직접 입력을 선택하세요.
         </p>
       )}
     </div>
