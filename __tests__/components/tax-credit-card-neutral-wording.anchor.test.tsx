@@ -6,11 +6,16 @@
  * |---|---|
  * | N-1 | 헤더 비율은 「세액공제 전 세액의 N%」로 표시한다 |
  * | N-2 | 조특 특례가 있어도 펼친 산출근거 전체에 평가 표현이 없다 |
+ * | N-3 | 엔진 조특 특례 단계 라벨(창업자금·가업승계)도 「일반세액 − 특례세액」으로 쓴다 |
  */
 import { describe, it, expect, afterEach } from "vitest";
 import { render, screen, cleanup, fireEvent } from "@testing-library/react";
 import { TaxCreditBreakdownCard } from "@/components/calc/TaxCreditBreakdownCard";
 import { calcInheritanceTaxCredits } from "@/lib/tax-engine/inheritance-gift-tax-credit";
+import {
+  calcStartupFundSpecialTax,
+  calcFamilyBusinessSpecialTax,
+} from "@/lib/tax-engine/credits/special-tax-treatment";
 
 afterEach(cleanup);
 
@@ -34,5 +39,19 @@ describe("세액공제 카드 중립 표현", () => {
     for (const b of screen.queryAllByRole("button", { name: /펼치기/ })) fireEvent.click(b);
     expect(container.textContent).toContain("조특 특례 세액공제분 차감 후");
     expect(container.textContent).not.toMatch(/절감|절세|유리|불리/);
+  });
+
+  it("N-3 엔진 조특 특례 단계 라벨 — 평가 표현 없음", () => {
+    const startup = calcStartupFundSpecialTax({ giftAmount: 1_000_000_000, normalComputedTax: 240_000_000 });
+    const family = calcFamilyBusinessSpecialTax({
+      giftAmount: 1_000_000_000,
+      businessYears: 15,
+      normalComputedTax: 240_000_000,
+    });
+    for (const r of [startup, family]) {
+      const labels = r.breakdown.map((b) => b.label);
+      expect(labels).toContain("일반세액 − 특례세액 (공제 인정액)");
+      expect(labels.join(" ")).not.toMatch(/절감|절세|유리|불리/);
+    }
   });
 });
