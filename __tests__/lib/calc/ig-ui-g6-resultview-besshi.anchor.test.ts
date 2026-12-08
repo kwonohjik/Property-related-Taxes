@@ -144,7 +144,8 @@ describe("IG-070 — 납부지연만 있어도 총 납부세액이 보인다", (
 
 describe("IG-068 — 증여세 헤드라인 라벨이 값을 따라간다", () => {
   it("F-13: 가산세가 있으면 「총 납부세액」으로 표기하고 내역을 병기한다", () => {
-    const src = read("components/calc/results/GiftTaxResultView.tsx");
+    // RO2612 C2 — 핵심 결과 카드를 GiftCoreResultCard로 분리(800줄 정책). 헤드라인 분기는 그대로 옮겼다.
+    const src = read("components/calc/results/GiftCoreResultCard.tsx");
     expect(src).toMatch(/result\.totalPayableWithPenalty != null\s*\n?\s*\? "증여세 총 납부세액 \(결정세액 \+ 가산세\)"/);
     expect(src).toMatch(/결정세액 \{formatKRW\(result\.finalTax\)\} \+ 가산세/);
   });
