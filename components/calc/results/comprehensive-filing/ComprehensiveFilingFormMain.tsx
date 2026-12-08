@@ -167,13 +167,13 @@ export function ComprehensiveFilingFormMain({ result }: Props) {
           </thead>
           <tbody>
             <FormRow no="①" label="과세물건수" housing={countIncluded(h)} agg={agg ? "1" : ""} sep={sep ? "1" : ""} />
-            {/* ② 감면 후 공시가격 = 부표 ② (지분·감면 반영) */}
+            {/* ② 감면 후 공시가격 = 부표 ② (지분·감면 반영) — 작성방법 4에 따라 부표 ②와 같은 조건(토지 결과가 있으면)으로 적는다 */}
             <FormRow
               no="②"
               label="감면 후 공시가격"
               housing={fmtKRW(h.effectiveIncludedAssessedValue ?? h.includedAssessedValue)}
-              agg={agg ? fmtKRW(agg.totalOfficialValue) : ""}
-              sep={sep ? fmtKRW(sep.totalPublicPrice) : ""}
+              agg={aggLand ? fmtKRW(aggLand.totalOfficialValue) : ""}
+              sep={sepLand ? fmtKRW(sepLand.totalPublicPrice) : ""}
             />
             <FormRow
               no="③"

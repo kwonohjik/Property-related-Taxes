@@ -397,10 +397,10 @@ export interface TaxCapResult {
  */
 export interface PropertyTaxCredit {
   totalPropertyTax: number;      // ⓐ 재산세 부과세액 합계 (별지 제31호서식 부표 ⑥·제35호서식 ⑦)
-  propertyTaxBase: number;       // ⑥/⑩ 총 표준세율 재산세액 (역사적 명명 — 라벨은 서식 기준)
-  comprehensiveTaxBase: number;  // ⑤/⑨ 과세표준 표준세율 재산세액
+  propertyTaxBase: number;       // 총표준세율 재산세액 (별지 제31호서식 부표 ⑧·제35호서식 ⑨ — 역사적 명명, 라벨은 서식 기준)
+  comprehensiveTaxBase: number;  // 과세표준 표준세율 재산세액 (별지 제31호서식 부표 ⑦·제35호서식 ⑧)
   ratio: number;                 // 안분 비율 (≤ 1.0)
-  creditAmount: number;          // ⑪ 공제할 재산세액
+  creditAmount: number;          // 공제할 재산세액 (별지 제31호서식 부표 ⑨·제35호서식 ⑩)
   // ── 교재 p.186~187 "납부할세액의 계산" 카드 echo (계산 무변경 — 중간값 노출) ──
   propertyFairMarketRatio?: number;   // 재산세 공정시장가액비율 (②ⓐ "× 45%" — getPropertyFmrForProration)
   propertyTaxBaseAmount?: number;     // 재산세 과세표준 (②ⓐ 공시가격 × FMR — aggregatedPropertyTaxBase)

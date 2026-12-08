@@ -135,7 +135,8 @@ export function ComprehensiveFilingFormBuppyo5({
   // ⑬⑭⑮
   const prevPropertyTax = pyEquiv?.propertyTaxEquiv;
   const prevCompTax = pyEquiv?.comprehensiveTaxEquiv;
-  const prevTotal = pyEquiv?.total ?? previousYearTotalTaxDirect;
+  // 직접입력 경로는 엔진 echo taxCap.previousYearTotalTax로도 채운다(토지 열 c15와 같은 출처)
+  const prevTotal = pyEquiv?.total ?? previousYearTotalTaxDirect ?? taxCap?.previousYearTotalTax;
 
   // ⑯ 상한비율 — 실제 적용 비율 (현행 서식 원문은 150% 한 칸)
   const capRate = taxCap?.capRate;

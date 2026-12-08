@@ -13,8 +13,12 @@
  * 부표 ⑨ 괄호 산식은 원문 인쇄가 「(⑤ × ⑥ / ⑦)」이지만 칸 번호상 오기로 보아 「(⑥ × ⑦ / ⑧)」로 적는다(사용자 결정).
  * 세액은 바뀌지 않는다 — 모든 값은 엔진 결과에서 읽는다.
  */
-import { describe, it, expect, afterEach } from "vitest";
-import { render, cleanup } from "@testing-library/react";
+import { describe } from "vitest";
+import { it } from "vitest";
+import { expect } from "vitest";
+import { afterEach } from "vitest";
+import { render } from "@testing-library/react";
+import { cleanup } from "@testing-library/react";
 import { ComprehensiveFilingFormSection } from "@/components/calc/results/comprehensive-filing/ComprehensiveFilingFormSection";
 import { REQUIRED_DOCS } from "@/components/calc/results/comprehensive-filing/comprehensive-filing-constants";
 import { PAPER_SPEC } from "@/components/calc/results/comprehensive-filing/comprehensive-filing-constants";
@@ -180,6 +184,32 @@ describe("별지 제31호서식 신고서 — 칸 번호·라벨 원문", () => 
     expect(cell("comp-main-㉕-housing")).toBe(n(r.housingRuralSpecialTax));
   });
 
+  it("종부세 비대상 토지 — 본표 ② 토지 열 = 부표 ② 토지 열 (작성방법 4: 부표 ② 금액을 적는다)", () => {
+    const r = calculateComprehensiveTax({
+      assessmentYear: 2026,
+      isOneHouseOwner: false,
+      properties: [
+        { propertyId: "p1", assessedValue: 1_000_000_000, exclusionType: "none" },
+        { propertyId: "p2", assessedValue: 1_000_000_000, exclusionType: "none" },
+      ],
+      landAggregate: { totalOfficialValue: 300_000_000, propertyTaxBase: 210_000_000, propertyTaxAmount: 500_000 },
+    } as ComprehensiveTaxInput);
+    expect(r.aggregateLandTax!.isSubjectToTax, "전제: 비대상").toBe(false);
+    const { cell } = renderForms(r);
+    expect(cell("comp-b3-②-agg-land")).toBe("300,000,000");
+    expect(cell("comp-main-②-agg-land")).toBe(cell("comp-b3-②-agg-land"));
+  });
+
+  it("2022 귀속 3주택 — 본표 ⑨ 세부담상한초과세액 = 별지 제35호서식 ⑳ (작성방법 10)", () => {
+    const r = threeHouse2022();
+    expect(r.taxCap?.isApplied, "전제: 상한 적용").toBe(true);
+    const { cell } = renderForms(r);
+    const v = cell("comp-main-⑨-housing");
+    expect(v).toBe(cell("comp-b5-⑳-housing"));
+    expect(v).toBe(n(r.taxBeforeCap - r.taxCap!.cappedTax));
+    expect(r.taxBeforeCap - r.taxCap!.cappedTax).toBeGreaterThan(0);
+  });
+
   it("옛 구성(고령자·장기보유 2칸, 물납, 분납 현금, 구비서류, ㉖~㉘)이 남아 있지 않다", () => {
     const { container, scope } = renderForms(oneHouse2026());
     const text = scope("filing-form-main").textContent ?? "";
@@ -306,6 +336,17 @@ describe("별지 제35호서식 세부담 상한 초과세액 계산명세서", 
     const { scope, cell } = renderForms(r);
     expect(cell("comp-b5-⑯-housing")).toBe("300%");
     expect(scope("filing-form-buppyo5").textContent).toContain("현행 서식 원문은 150%");
+  });
+
+  it("주택 직전 총세액 직접입력(previousYearEquivalent 없음) — ⑮ = 입력 직전 총세액 · ⑬⑭ 빈칸 · ⑰ = ⑮ × ⑯", () => {
+    const r = threeHouse2022();
+    expect(r.previousYearEquivalent, "전제: 직접입력 경로").toBeUndefined();
+    const { cell } = renderForms(r);
+    expect(cell("comp-b5-⑬-housing")).toBe("");
+    expect(cell("comp-b5-⑭-housing")).toBe("");
+    expect(cell("comp-b5-⑮-housing")).toBe("1,000,000");
+    expect(cell("comp-b5-⑰-housing")).toBe(n(r.taxCap!.capAmount));
+    expect(r.taxCap!.capAmount).toBe(3_000_000);
   });
 });
 

@@ -79,9 +79,9 @@ export interface PriorPropertyTaxLine {
 }
 
 export interface PreviousYearEquivalentResult {
-  propertyTaxEquiv: number;        // ⑭(5호)/⑦(부표) 직전연도 재산세상당액 (표준세율 재계산)
-  comprehensiveTaxEquiv: number;   // ⑮(5호)/⑫(부표) 직전연도 종합부동산세상당액
-  total: number;                   // ⑯ = propertyTaxEquiv + comprehensiveTaxEquiv
+  propertyTaxEquiv: number;        // ⑬(제35호서식)/⑦(부표) 직전연도 재산세상당액 (표준세율 재계산)
+  comprehensiveTaxEquiv: number;   // ⑭(제35호서식)/⑫(부표) 직전연도 종합부동산세상당액
+  total: number;                   // ⑮(제35호서식) = propertyTaxEquiv + comprehensiveTaxEquiv
   detail: {
     assessedValue: number;         // 부표 ① 직전연도 공시가격
     basicDeduction: number;        // 부표 ② 공제금액 (실제 적용 공제액 — 1주택이면 1세대 1주택자 공제액)
