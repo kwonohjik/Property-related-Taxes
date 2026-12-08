@@ -741,6 +741,7 @@ export function calcHeirAllocation(
     ...(otherCreditTotal !== undefined ? { otherCreditTotal } : {}),
     ...((otherCredit?.redistributed ?? 0) > 0 ? { otherCreditRedistributed: otherCredit!.redistributed } : {}),
     ...((otherCredit?.unallocated ?? 0) > 0 ? { otherCreditUnallocated: otherCredit!.unallocated } : {}),
+    ...((otherCredit?.overflow ?? 0) > 0 ? { priorGiftOverflowTotal: otherCredit!.overflow } : {}),
     ...(allocationMismatch.length > 0 ? { allocationMismatch } : {}),
   };
 }

@@ -63,7 +63,7 @@ export function reconcileSummaryWithAllocation(
   return {
     filingCredit: allocFilingCredit,
     filingCreditBase: allocBase,
-    totalCredit: credit.giftTaxCredit + otherCredits + allocFilingCredit,
+    totalCredit: credit.giftTaxCredit + credit.specialTreatmentCredit + otherCredits + allocFilingCredit,
     finalTax: Math.max(0, finalTax - filingDelta),
   };
 }

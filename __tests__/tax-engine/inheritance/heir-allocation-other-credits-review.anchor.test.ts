@@ -1,0 +1,205 @@
+/**
+ * 상속인별 배부 §29·§30 안분 — 리뷰 반영 anchor (RO2612 법령 근거 레인 inh-29-30, 2026-12-08)
+ *
+ *  R1) reconcile 가드 통과 시 creditDetail.totalCredit에 조특법 특례 증여세액이 빠지지 않는다
+ *      (산출세액 + 할증 − totalCredit = 결정세액).
+ *  R2) 안분 전부터 ⑬이 음수인 상속인(일반 §28 공제 > ⑪ + 할증) — 음수 ⑬은 종전대로 두어 Σ⑬을 보존하고,
+ *      그 상속인 몫이 다른 상속인에게 옮겨 가면 재배부로 센다(경계값에 따라 안내가 갈리지 않는다).
+ *  R3) 특례 ⑫c가 수증 상속인 ⑪ + 할증을 넘는 초과분은 §29·§30과 별도 풀(priorGiftOverflowShare)로 배부 —
+ *      Σ특례 ⑫c + Σ초과분 재배부 = 요약 specialTreatmentCredit.
+ *  R4) 흡수 상속인(최다 과세표준상당액)이 특례 수증자여도 특례분이 ⑫c에 남는다.
+ *  R5) 반올림 잔차는 가중치 최대 납세의무자가 흡수한다 (Σ안분 = 공제 합).
+ *
+ * 기대값은 엔진 출력과 별도로 세액 항등식(Σ⑬ = 요약 §69 기준, Σ⑮ = 결정세액)을 함께 단언한다.
+ */
+import { describe, it, expect } from "vitest";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
+import type {
+  EstateItem,
+  Heir,
+  InheritanceTaxInput,
+  PriorGift,
+} from "@/lib/tax-engine/types/inheritance-gift.types";
+
+const SP: Heir = { id: "sp", relation: "spouse", name: "배우자" };
+const CH: Heir = { id: "ch", relation: "child", name: "장남", birthDate: "1975-01-01" };
+const CH2: Heir = { id: "ch2", relation: "child", name: "차남", birthDate: "1977-01-01" };
+const CH3: Heir = { id: "ch3", relation: "child", name: "삼남", birthDate: "1979-01-01" };
+const CORP: Heir = { id: "corp", relation: "corporate", name: "법인", isHeir: false, isForProfit: true };
+
+const cash = (id: string, heirId: string, v: number): EstateItem =>
+  ({ id, category: "cash", name: id, marketValue: v, heirAllocations: [{ heirId, amount: v }] }) as EstateItem;
+const apt = (v: number): EstateItem =>
+  ({ id: "a", category: "real_estate_apartment", name: "아파트", marketValue: v, heirAllocations: [{ heirId: "sp", amount: v }] }) as EstateItem;
+
+function mk(o: { heirs?: Heir[]; items: EstateItem[]; credit?: Record<string, unknown>; gifts?: PriorGift[] }): InheritanceTaxInput {
+  const heirs = o.heirs ?? [SP, CH];
+  return {
+    decedentType: "resident",
+    deathDate: "2026-01-01",
+    estateItems: o.items,
+    funeralExpense: 0,
+    funeralIncludesBongan: false,
+    debts: 0,
+    preGiftsWithin10Years: o.gifts ?? [],
+    heirs,
+    deductionInput: { heirs },
+    creditInput: { priorGifts: o.gifts ?? [], isFiledOnTime: true, ...(o.credit ?? {}) },
+  } as InheritanceTaxInput;
+}
+
+type R = ReturnType<typeof calcInheritanceTax>;
+const per = (r: R, id: string) => r.heirAllocationResult!.perHeir[id];
+function sum(r: R, key: "preFilingCreditTax" | "finalTax" | "priorGiftCredit" | "priorGiftSpecialCredit" | "priorGiftOverflowShare" | "otherCreditShare") {
+  return Object.values(r.heirAllocationResult!.perHeir)
+    .filter((h) => h.isTaxPayer !== false)
+    .reduce((s, h) => s + (h[key] ?? 0), 0);
+}
+
+// 창업자금 30억 증여(증여세 2.5억 납부) — 사용자가 직접 입력한 증여세 과세표준 5억(법규과-1702형 가산 증여 과세표준 축소)
+const SPECIAL: PriorGift = {
+  giftDate: "2020-01-01", isHeir: true, doneeId: "ch", giftAmount: 3_000_000_000, giftTaxBase: 500_000_000,
+  priorGiftTaxBaseInputMode: "manual", giftTaxPaid: 250_000_000, specialTreatmentType: "startup",
+} as PriorGift;
+// 증여세 과세표준 1억으로 줄면 ⑪(한도 아님) 자체가 증여세 2.5억보다 작아 초과분이 생긴다
+const SPECIAL_OVER: PriorGift = { ...SPECIAL, giftTaxBase: 100_000_000 } as PriorGift;
+const F29 = { foreignTaxPaid: 300_000_000, foreignInheritanceTaxBase: 3_000_000_000 };
+const F29_SMALL = { foreignTaxPaid: 30_000_000, foreignInheritanceTaxBase: 1_000_000_000 };
+
+describe("R1 — reconcile 통과 시 totalCredit에 특례 증여세액 포함", () => {
+  it("특례 한도 케이스: 산출세액 + 할증 − totalCredit = 결정세액 (371,125,000 = 특례 250,000,000 + §69 121,125,000)", () => {
+    const r = calcInheritanceTax(mk({ items: [apt(6e9), cash("b", "ch", 4e9)], gifts: [SPECIAL] }));
+    expect(r.creditDetail!.specialTreatmentCredit).toBe(250_000_000);
+    expect(r.creditDetail!.totalCredit).toBe(371_125_000);
+    expect(r.computedTax + r.generationSkipSurcharge - r.creditDetail!.totalCredit).toBe(r.finalTax);
+    expect(r.finalTax).toBe(3_916_375_000);
+  });
+
+  it("특례 + §29 3억: totalCredit 662,125,000 = 산출 4,287,500,000 − 결정 3,625,375,000", () => {
+    const r = calcInheritanceTax(mk({ items: [apt(6e9), cash("b", "ch", 4e9)], gifts: [SPECIAL], credit: F29 }));
+    expect(r.creditDetail!.totalCredit).toBe(662_125_000);
+    expect(r.computedTax + r.generationSkipSurcharge - r.creditDetail!.totalCredit).toBe(r.finalTax);
+    expect(sum(r, "finalTax")).toBe(r.finalTax);
+  });
+});
+
+describe("R2 — 안분 전부터 ⑬ 음수인 상속인: 음수 ⑬ 유지(Σ⑬ 보존) · 몫 이동은 재배부로 계상", () => {
+  // 배우자 현금 30억 · 장남은 사전증여 10억(증여세 입력 3억) + 간접배부 음수로 ⑫b 한도 > ⑪ → 장남 ⑬ = −24,583
+  const G: PriorGift = { giftDate: "2022-01-01", isHeir: true, doneeId: "ch", giftAmount: 1_000_000_000, giftTaxPaid: 300_000_000 } as PriorGift;
+  const items = [cash("a", "sp", 3e9)];
+
+  it("[대조군] 공제 없음 — 종전 그대로(장남 ⑬ −24,583·Σ⑮ − 결정세액 = −2)", () => {
+    const r = calcInheritanceTax(mk({ items, gifts: [G] }));
+    expect(per(r, "ch").preFilingCreditTax).toBe(-24_583);
+    expect(per(r, "ch").otherCreditShare).toBeUndefined();
+    expect(sum(r, "finalTax") - r.finalTax).toBe(-2);
+  });
+
+  it("§29 3천만: 장남 ⑬ 음수 유지 · 배우자가 3천만 전부 흡수 · 장남 몫 이동 26,024,744 재배부 · Σ⑬·Σ⑮ 항등식 ±2", () => {
+    const r = calcInheritanceTax(mk({ items, gifts: [G], credit: F29_SMALL }));
+    expect(per(r, "ch").preFilingCreditTax).toBe(-24_583);
+    expect(per(r, "ch").otherCreditShare).toBeUndefined();
+    expect(per(r, "sp").otherCreditShare).toBe(30_000_000);
+    expect(r.heirAllocationResult!.otherCreditRedistributed).toBe(26_024_744);
+    expect(Math.abs(sum(r, "preFilingCreditTax") - r.creditDetail!.filingCreditBase!)).toBeLessThanOrEqual(1);
+    expect(Math.abs(sum(r, "finalTax") - r.finalTax)).toBeLessThanOrEqual(2);
+    // 재배부가 있으니 고지도 나온다
+    const notices = buildAllocationNotices(buildSummaryTable(r, [SP, CH]), r.finalTax).map((n) => n.key);
+    expect(notices).toContain("other-credit-redistributed-note");
+  });
+});
+
+describe("R3 — 특례 ⑫c 초과분은 §29·§30과 별도 풀로 재배부", () => {
+  const items = [apt(6e9)];
+
+  it("§29 없음: 장남 ⑫c 특례분 40,879,505(⑪) · 초과 209,120,495는 배우자 ⑬에서 · Σ특례 ⑫c + Σ초과 = 요약 특례 250,000,000", () => {
+    const r = calcInheritanceTax(mk({ items, gifts: [SPECIAL_OVER] }));
+    expect(r.creditDetail!.specialTreatmentCredit).toBe(250_000_000);
+    expect(per(r, "ch").priorGiftSpecialCredit).toBe(40_879_505);
+    expect(per(r, "ch").priorGiftSpecialCut).toBe(209_120_495);
+    expect(per(r, "ch").preFilingCreditTax).toBe(0);
+    expect(per(r, "sp").priorGiftOverflowShare).toBe(209_120_495);
+    expect(per(r, "sp").otherCreditShare).toBeUndefined();
+    expect(sum(r, "priorGiftSpecialCredit") + sum(r, "priorGiftOverflowShare")).toBe(r.creditDetail!.specialTreatmentCredit);
+    expect(r.heirAllocationResult!.priorGiftOverflowTotal).toBe(209_120_495);
+    expect(r.heirAllocationResult!.otherCreditRedistributed).toBeUndefined();
+    expect(sum(r, "preFilingCreditTax")).toBe(r.creditDetail!.filingCreditBase);
+    expect(sum(r, "finalTax")).toBe(r.finalTax);
+  });
+
+  it("§29·§30이 0인데 「§29·§30 안분」 행·고지가 나오지 않고 ⑫c 초과분 행·고지만 나온다", () => {
+    const r = calcInheritanceTax(mk({ items, gifts: [SPECIAL_OVER] }));
+    const d = buildSummaryTable(r, [SP, CH]);
+    expect(d.rows.some((x) => x.rowId === "row-other-credit-alloc")).toBe(false);
+    const ov = d.rows.find((x) => x.rowId === "row-prior-gift-overflow");
+    expect(ov?.total).toBe(209_120_495);
+    expect(ov?.perHeir).toEqual({ sp: 209_120_495, ch: null });
+    expect(d.rows.find((x) => x.rowId === "row-13-preFiling")?.label).toBe("차가감세액 (⑪ + *4 − ⑫c − 특례 초과분 재배부)");
+    expect(d.rows.find((x) => x.rowId === "row-12c-credit")?.label).toContain("Min(a − 특례, b) + 특례 증여세");
+    const keys = buildAllocationNotices(d, r.finalTax).map((n) => n.key);
+    expect(keys).toEqual(["prior-gift-overflow-note"]);
+  });
+
+  it("§29 3천만 추가: 초과분 → §29 순서 · 수증 상속인(⑬ = 0 시작) 몫 536,125가 재배부로 계상 · Σ⑬ = 요약 §69 기준 · Σ⑮ = 결정세액", () => {
+    const r = calcInheritanceTax(mk({ items, gifts: [SPECIAL_OVER], credit: F29_SMALL }));
+    expect(per(r, "sp").priorGiftOverflowShare).toBe(209_120_495);
+    expect(per(r, "sp").otherCreditShare).toBe(30_000_000);
+    expect(per(r, "ch").otherCreditShare).toBeUndefined();
+    expect(r.heirAllocationResult!.otherCreditRedistributed).toBe(536_125);
+    expect(sum(r, "preFilingCreditTax")).toBe(r.creditDetail!.filingCreditBase);
+    expect(sum(r, "finalTax")).toBe(r.finalTax);
+    expect(r.finalTax).toBe(1_947_275_000);
+  });
+});
+
+describe("R4 — 흡수 상속인이 특례 수증자여도 특례분이 ⑫c에 남는다", () => {
+  it("장남(최다 과세표준상당액 = 흡수자) 특례 250,000,000 유지 · Σ⑮ = 결정세액", () => {
+    const r = calcInheritanceTax(
+      mk({ heirs: [SP, CH, CORP], items: [apt(2e9), cash("b", "ch", 6e9), cash("c", "corp", 1e9)], gifts: [SPECIAL] }),
+    );
+    const ph = r.heirAllocationResult!.perHeir;
+    expect(ph.ch.taxBaseShare).toBeGreaterThan(ph.sp.taxBaseShare);
+    expect(ph.ch.priorGiftSpecialCredit).toBe(250_000_000);
+    expect(ph.ch.priorGiftCredit).toBe(250_000_000);
+    expect(sum(r, "finalTax")).toBe(r.finalTax);
+  });
+});
+
+describe("R5 — 반올림 잔차는 가중치 최대 납세의무자가 흡수", () => {
+  it("3자녀 §29 1억: Σ안분 = 100,000,000 · 최대 가중치(장남)가 +1원 흡수 33,333,334 / 33,333,333 / 33,333,333", () => {
+    const r = calcInheritanceTax(
+      mk({
+        heirs: [CH, CH2, CH3],
+        items: [cash("a", "ch", 2e9), cash("b", "ch2", 2e9), cash("c", "ch3", 2e9)],
+        credit: { foreignTaxPaid: 100_000_000, foreignInheritanceTaxBase: 1_000_000_000 },
+      }),
+    );
+    expect(r.creditDetail!.foreignTaxCredit).toBe(100_000_000);
+    expect(per(r, "ch").otherCreditShare).toBe(33_333_334);
+    expect(per(r, "ch2").otherCreditShare).toBe(33_333_333);
+    expect(per(r, "ch3").otherCreditShare).toBe(33_333_333);
+    expect(sum(r, "otherCreditShare")).toBe(100_000_000);
+  });
+});
+
+describe("미배부 잔액 — 영리법인 면제와 겹쳐 결정세액이 0으로 잘린 경우", () => {
+  it("장남 현금 10억 · 영리법인 유증 90억 · §29 10억: Σ⑮ = 결정세액 = 0 · 잔액 573,180,340 — 「합계가 다릅니다」 고지가 아니라 잔액 고지", () => {
+    const r = calcInheritanceTax(
+      mk({
+        heirs: [CH, CORP],
+        items: [cash("a", "ch", 1e9), cash("b", "corp", 9e9)],
+        credit: { foreignTaxPaid: 1_000_000_000, foreignInheritanceTaxBase: 9_000_000_000 },
+      }),
+    );
+    expect(r.finalTax).toBe(0);
+    expect(sum(r, "finalTax")).toBe(0);
+    expect(r.heirAllocationResult!.otherCreditUnallocated).toBe(573_180_340);
+    const notices = buildAllocationNotices(buildSummaryTable(r, [CH, CORP]), r.finalTax);
+    const keys = notices.map((n) => n.key);
+    expect(keys).toContain("unallocated-remainder-note");
+    expect(keys).not.toContain("unallocated-credit-note");
+    expect(notices.map((n) => n.text).join("")).not.toContain("다릅니다");
+  });
+});

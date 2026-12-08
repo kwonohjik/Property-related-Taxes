@@ -117,6 +117,13 @@ export interface HeirTaxBreakdown {
    */
   priorGiftSpecialCredit?: number;
   /**
+   * 특례 증여세액이 이 상속인의 ⑪ + 할증을 넘어 ⑫c에서 잘라 낸 금액(잘라 낸 뒤 ⑫c 특례분 = priorGiftSpecialCredit).
+   * 잘라 낸 금액은 다른 납세의무자에게 납부비율로 배부한다(그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
+   */
+  priorGiftSpecialCut?: number;
+  /** 다른 상속인의 특례 ⑫c 초과분(priorGiftSpecialCut) 중 이 납세의무자에게 납부비율로 배부된 금액. ⑬에서 뺀다. 없으면 undefined */
+  priorGiftOverflowShare?: number;
+  /**
    * §29 외국납부·§30 단기재상속 세액공제의 이 납세의무자 안분액 — 상증령 §3① 납부비율(과세표준상당액 비율).
    * ⑬ = ⑪ + 할증 − ⑫c − 이 값. 이 값이 0보다 클 때만 채운다(공제 없는 결과는 종전과 같다).
    * 직접 정한 해석례는 없다(확인 필요) — 결과 화면이 고지한다.
@@ -186,6 +193,8 @@ export interface HeirAllocationResult {
   otherCreditRedistributed?: number;
   /** 납세의무자 ⑬을 모두 0으로 만들어도 남아 배부하지 못한 공제 합(영리법인 면제 등). 0이면 생략. */
   otherCreditUnallocated?: number;
+  /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합(조특법 §30의5⑩·§30의6⑤). 0이면 생략. */
+  priorGiftOverflowTotal?: number;
   breakdown: CalculationStep[];
 }
 

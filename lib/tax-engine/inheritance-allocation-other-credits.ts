@@ -8,12 +8,16 @@
  * → 사용자 결정(2026-12-08): ⑪ 배부와 같은 납부비율(과세표준상당액)로 납세의무자에게 안분한다.
  *
  * 규칙 (docs: __tests__/tax-engine/inheritance/heir-allocation-other-credits-29-30.anchor.test.ts):
- *   - 안분 대상 합 = §29 + §30 실제 공제액(요약 경로 한도·§30③ 클램프 후) [+ 아래 특례 초과분].
+ *   - 안분 대상 합 = §29 + §30 실제 공제액(요약 경로 한도·§30③ 클램프 후).
  *   - 가중치 = 납세의무자의 과세표준상당액. 영리법인·비납세 수유자 몫은 이 비율에 들어가지 않고
  *     자연인 납세의무자가 비례로 흡수한다(Σ안분 = 공제 합 — 요약 §69 기준과 Σ⑬을 맞춘다).
- *   - ⑬ = ⑪ + 할증 − ⑫c − 안분액. ⑬이 음수가 되는 납세의무자는 0으로 두고, 다 못 뺀 금액은 나머지 납세의무자에게
- *     같은 비율로 다시 안분한다(재배부로 또 음수가 되면 반복).
- *   - 조특법 §30의5⑩ 특례 증여세액(⑫c 특례분)이 그 상속인의 ⑪ + 할증을 넘으면 넘는 부분도 같은 풀에 넣는다.
+ *   - ⑬ = ⑪ + 할증 − ⑫c − (⑫c 초과분 재배부) − 안분액. 안분 몫이 ⑬을 넘는 납세의무자는 ⑬을 0으로 두고,
+ *     다 못 뺀 금액은 나머지 납세의무자에게 같은 비율로 다시 안분한다(재배부로 또 넘으면 반복).
+ *     처음부터 ⑬이 0 이하인 납세의무자도 처음 비율 계산에는 들어가므로 그 몫이 옮겨 가면 재배부로 센다.
+ *   - 조특법 §30의5⑩ 특례 증여세액(⑫c 특례분)이 그 상속인의 ⑪ + 할증을 넘으면 넘는 부분(⑫c 초과분)은 §29·§30과
+ *     별도 풀로 먼저 같은 비율로 다른 납세의무자에게 배부한다(echo priorGiftOverflowShare — §29·§30 안분과 섞지 않는다).
+ *   - 안분 전부터 ⑬이 음수인 납세의무자(일반 §28 공제가 ⑪ + 할증을 넘는 경우 — 간접배부 음수 등)는 종전처럼 음수 ⑬을
+ *     그대로 둔다(Σ⑬ 보존). 이 음수는 §29·§30 안분 대상이 아니다(해석 확인 필요).
  *   - 안분 몫 반올림은 round-half-up(bigIntRoundDiv), 반올림 잔차는 가중치 최대 납세의무자가 흡수한다.
  *
  * Pure Engine.
@@ -34,10 +38,12 @@ export interface OtherCreditAllocationInput {
 }
 
 export interface OtherCreditAllocationResult {
-  /** 처음 비율대로 안분한 몫을 넘어 다른 납세의무자에게 다시 안분한 금액 합 */
+  /** 처음 비율대로 안분한 몫을 넘어 다른 납세의무자에게 다시 안분한 §29·§30 금액 합 */
   redistributed: number;
-  /** 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액(배부 불가) */
+  /** 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액(§29·§30 + ⑫c 초과분, 배부 불가) */
   unallocated: number;
+  /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합 */
+  overflow: number;
 }
 
 /** 비율(weight)대로 pool을 나누고 반올림 잔차는 최대 가중치가 흡수. */
@@ -55,8 +61,44 @@ function proRata(pool: number, ids: string[], weight: Map<string, number>): Map<
   return out;
 }
 
+interface DistributeResult {
+  alloc: Map<string, number>;
+  /** 첫 회차 비율 안분(cap 무시) — 재배부 판정 기준 */
+  first?: Map<string, number>;
+  remaining: number;
+}
+
+/** pool을 weight>0인 ids에 비율대로 나누되 각자 capOf를 넘으면 cap까지만 채우고 나머지는 다시 안분(반복). */
+function distribute(
+  pool: number,
+  ids: string[],
+  weight: Map<string, number>,
+  capOf: (id: string) => number,
+): DistributeResult {
+  const alloc = new Map(ids.map((id) => [id, 0]));
+  let active = ids.filter((id) => (weight.get(id) ?? 0) > 0);
+  let remaining = pool;
+  let first: Map<string, number> | undefined;
+  while (remaining > 0 && active.length > 0) {
+    const tentative = proRata(remaining, active, weight);
+    first ??= tentative;
+    const over = active.filter((id) => (tentative.get(id) ?? 0) > capOf(id));
+    if (over.length === 0) {
+      for (const id of active) alloc.set(id, tentative.get(id) ?? 0);
+      remaining = 0;
+      break;
+    }
+    for (const id of over) {
+      alloc.set(id, capOf(id)); // ⑬ = 0 — 다 못 뺀 몫은 다음 회차에서 나머지에게
+      remaining -= capOf(id);
+    }
+    active = active.filter((id) => !over.includes(id));
+  }
+  return { alloc, first, remaining };
+}
+
 /**
- * 납세의무자별 ⑬·⑭·⑮ 재계산. 안분할 공제도 특례 초과분도 없으면 null(perHeir 무변경).
+ * 납세의무자별 ⑬·⑭·⑮ 재계산. 안분할 공제도 ⑫c 초과분도 없으면 null(perHeir 무변경).
  */
 export function allocateOtherCredits(
   i: OtherCreditAllocationInput,
@@ -64,59 +106,58 @@ export function allocateOtherCredits(
   const payers = i.payerIds.filter((id) => i.perHeir[id]);
   if (payers.length === 0) return null;
 
-  // 안분 전 ⑬(= ⑪ + 할증 − ⑫c). 음수는 특례 ⑫c가 그 상속인 세액을 넘은 경우뿐 — 넘는 부분을 풀에 넣는다.
-  const cap = new Map<string, number>();
-  let specialOverflow = 0;
+  // 안분 전 ⑬(= ⑪ + 할증 − ⑫c). 음수는 ⑫c가 그 상속인 세액을 넘은 경우 — 특례분은 넘는 부분을 별도 풀(⑫c 초과분)로 뺀다.
+  // 일반 §28 공제 때문에 남는 음수는 종전대로 음수 ⑬으로 둔다.
+  const rawCap = new Map<string, number>();
+  let overflowPool = 0;
   for (const id of payers) {
     const h = i.perHeir[id];
-    const pre = h.computedTaxShare + h.generationSkipSurcharge - h.priorGiftCredit;
-    if (pre < 0) {
+    let pre = h.computedTaxShare + h.generationSkipSurcharge - h.priorGiftCredit;
+    if (pre < 0 && (h.priorGiftSpecialCredit ?? 0) > 0) {
       const cut = Math.min(-pre, h.priorGiftSpecialCredit ?? 0);
-      specialOverflow += cut;
+      overflowPool += cut;
       h.priorGiftCredit -= cut;
       h.priorGiftSpecialCredit = (h.priorGiftSpecialCredit ?? 0) - cut;
+      h.priorGiftSpecialCut = cut;
+      pre += cut;
     }
-    cap.set(id, Math.max(0, pre));
+    rawCap.set(id, pre);
   }
-  const pool = i.totalCredit + specialOverflow;
-  if (pool <= 0) return null;
+  if (i.totalCredit + overflowPool <= 0) return null;
 
   const weight = new Map(payers.map((id) => [id, i.perHeir[id].taxBaseShare]));
-  const alloc = new Map(payers.map((id) => [id, 0]));
-  let active = payers.filter((id) => (cap.get(id) ?? 0) > 0 && (weight.get(id) ?? 0) > 0);
-  let remaining = pool;
-  let first: Map<string, number> | undefined;
-  while (remaining > 0 && active.length > 0) {
-    const tentative = proRata(remaining, active, weight);
-    first ??= tentative;
-    const over = active.filter((id) => (tentative.get(id) ?? 0) > (cap.get(id) ?? 0));
-    if (over.length === 0) {
-      for (const id of active) alloc.set(id, tentative.get(id) ?? 0);
-      remaining = 0;
-      break;
-    }
-    for (const id of over) {
-      alloc.set(id, cap.get(id) ?? 0); // ⑬ = 0 — 다 못 뺀 몫은 다음 회차에서 나머지에게
-      remaining -= cap.get(id) ?? 0;
-    }
-    active = active.filter((id) => !over.includes(id));
-  }
+  const effCap = new Map(payers.map((id) => [id, Math.max(0, rawCap.get(id) ?? 0)]));
+
+  // ① ⑫c 초과분 먼저(⑫c → §29 → §30 순서), ② §29·§30 — 남은 ⑬ 한도 안에서
+  const overflowRes = distribute(overflowPool, payers, weight, (id) => effCap.get(id) ?? 0);
+  const creditRes = distribute(
+    i.totalCredit,
+    payers,
+    weight,
+    (id) => (effCap.get(id) ?? 0) - (overflowRes.alloc.get(id) ?? 0),
+  );
 
   let redistributed = 0;
   for (const id of payers) {
-    const moved = (alloc.get(id) ?? 0) - (first?.get(id) ?? 0);
+    const moved = (creditRes.alloc.get(id) ?? 0) - (creditRes.first?.get(id) ?? 0);
     if (moved > 0) redistributed += moved;
   }
 
   for (const id of payers) {
     const h = i.perHeir[id];
-    const share = alloc.get(id) ?? 0;
+    const overflowShare = overflowRes.alloc.get(id) ?? 0;
+    const share = creditRes.alloc.get(id) ?? 0;
+    if (overflowShare > 0) h.priorGiftOverflowShare = overflowShare;
     if (share > 0) h.otherCreditShare = share;
-    h.preFilingCreditTax = (cap.get(id) ?? 0) - share;
+    h.preFilingCreditTax = (rawCap.get(id) ?? 0) - overflowShare - share;
     h.filingCredit = i.isFiledOnTime
       ? bigIntRoundDiv(BigInt(h.preFilingCreditTax) * BigInt(i.filingRatePct), 100n)
       : 0;
     h.finalTax = h.preFilingCreditTax - h.filingCredit;
   }
-  return { redistributed, unallocated: remaining };
+  return {
+    redistributed,
+    unallocated: overflowRes.remaining + creditRes.remaining,
+    overflow: overflowPool - overflowRes.remaining,
+  };
 }
