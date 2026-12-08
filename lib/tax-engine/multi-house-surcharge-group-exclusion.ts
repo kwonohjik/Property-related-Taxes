@@ -12,6 +12,7 @@
 import { isWithinDeadline, isWithinDeadlineMonths } from "./civil-period";
 import { MULTI_HOUSE } from "./legal-codes";
 import { soleGeneralHouseBasis } from "./surcharge-exclusion-basis";
+import { houseRightOtherHouseAnalogyBasis } from "./surcharge-exclusion-basis";
 import type { HouseInfo } from "./types/multi-house-surcharge.types";
 import {
   calcTaxIncentiveRentalPeriodYears,
@@ -152,11 +153,17 @@ export const DUTY_PERIOD_PENDING_WARNING =
  * MHS2612-MS-41 — 주택과 조합원입주권·분양권 합 3 이상 세대의 의무기간 충족 전 경고. 영 §167의4④이 §167의3②~⑧·⑩을 준용해 ④가 적용된다.
  * 괄호의 근거만 다르고 나머지 문구는 `DUTY_PERIOD_PENDING_WARNING`과 같다.
  * (P-06-V3 실측: 양도 주택이 주택 수에서 빠진 1+1(공동상속 소수지분 등)에서는 2주택 10호 경로 `only_general_two_house`의 같은 경고가 닿는다.
- *  그 경로는 `DUTY_PERIOD_PENDING_WARNING`(§167의4④ 준용 없음) 그대로이고 이번 범위 밖이다 — 결론 축은 사용자 결정 대기.)
+ *  그 경로는 아래 `DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH`를 쓴다 — 사용자 결정 2026-12-08 (가).)
  */
 export const DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT = DUTY_PERIOD_PENDING_WARNING.replace(
   `(${MULTI_HOUSE.DUTY_PERIOD_PENDING_BASIS})`,
   `(${MULTI_HOUSE.DUTY_PERIOD_PENDING_BASIS}·${MULTI_HOUSE.HOUSE_RIGHT_3PLUS_167_3_REFERENCE.replace("소득세법 시행령 ", "")} 준용)`,
+);
+
+/** MHS2612-P06-V3 — 주택·권리 각 1개 세대의 10호 유추 경로(`only_general_two_house`) 의무기간 충족 전 경고. 괄호에 유추 근거를 덧붙인다(나머지 문구 동일). */
+export const DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH = DUTY_PERIOD_PENDING_WARNING.replace(
+  `(${MULTI_HOUSE.DUTY_PERIOD_PENDING_BASIS})`,
+  `(${MULTI_HOUSE.DUTY_PERIOD_PENDING_BASIS} · ${houseRightOtherHouseAnalogyBasis()})`,
 );
 
 /**

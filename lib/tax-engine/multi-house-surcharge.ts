@@ -34,6 +34,8 @@ import { isCrisisAcqExempt } from "./legal-codes";
 import { surchargeTransitionClause } from "./legal-codes";
 import { lowPriceSelfBasis } from "./surcharge-exclusion-basis";
 import { twoRegimeBasis } from "./surcharge-exclusion-basis";
+import { houseRightOtherHouseAnalogyBasis } from "./surcharge-exclusion-basis";
+import { HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE } from "./surcharge-exclusion-basis";
 import { isRegulatedByBjdCode } from "./data/regulated-areas";
 import { REVERSE_DOUBLE_MERGE_NOTICE } from "./one-house/merge-deeming";
 import { INHERITED_SPECIAL_OVERLAP_NOTICE } from "./one-house/overlap-notice";
@@ -137,6 +139,7 @@ import {
   dutyPeriodPendingReason,
   DUTY_PERIOD_PENDING_WARNING,
   DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT,
+  DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH,
   soleGeneralDetail,
   determineSurchargeExclusion,
   resolveLowPriceLocalHouse,
@@ -457,7 +460,7 @@ function computeMultiHouseSurcharge(
     // E-14f 구 §167의11①6·7호 — 「합침으로써 1주택과 1권리」: 산입 권리의 취득일을 본다.
     countedRights,
   );
-  // 판정하지 못한 배제 호(예: 11호 공고일 표 누락) — 중과가 남는 경로에서만 실린다.
+  // 판정하지 못한 배제 호(예: 11호 공고일 표 누락) — 중과가 남는 경로에서 실린다. 배제 경로는 P-06-V3 유추 확인 필요만 싣는다.
   if (exclusionWarnings) warnings.push(...exclusionWarnings);
 
   // 1호(가액기준 · 양도 당시 기준시가 3억 이하)를 판정할 값이 없으면 산입·중과하되 그 사실을 알린다(9호와 같은 규약).
@@ -529,12 +532,21 @@ function computeMultiHouseSurcharge(
   if (!isExcluded && effectiveHouseCount === 2) {
     const undecidable = input.houses.filter(isUnavoidableReasonUndecidable);
     if (undecidable.length > 0) {
-      // MHS2612-MS-41 — 양도 주택이 판정 불가일 때만 세대 구성으로 호를 고른다. 다른 주택이면 배제 경로(`basisFor`)처럼 종전 인용을 유지한다(P-06-V3).
+      // MHS2612-MS-41 — 양도 주택이 판정 불가일 때만 세대 구성으로 호를 고른다. 다른 주택이면 배제 경로(`basisFor`)와 같은 규칙이다(P-06-V3):
+      //   2주택은 §167의10①3호, 주택·권리 각 1개 세대는 2주택 조문 유추(사용자 결정 2026-12-08 (가)) + 확인 필요.
+      //   유추는 배제 경로가 보는 다른 주택(주택 수에 든 행)이 판정 불가일 때만이다 — 주택 수에서 빠진 행은 배제 경로가 보지 않는다.
       const sellingUndecidable = undecidable.some((h) => h.id === input.sellingHouseId);
+      const excludedIds = new Set(excludedHouses.map((e) => e.houseId));
+      const otherAnalogy =
+        !sellingUndecidable && countedRightCount > 0 && undecidable.some((h) => !excludedIds.has(h.id));
+      const unavoidableBasis = otherAnalogy
+        ? houseRightOtherHouseAnalogyBasis(twoRegimeBasis("unavoidable", { countedRightCount: 0, effectiveHouseCount }))
+        : twoRegimeBasis("unavoidable", { countedRightCount: sellingUndecidable ? countedRightCount : 0, effectiveHouseCount });
       warnings.push(
         `부득이한 사유로 취득한 주택의 **취득 당시 기준시가**가 입력되지 않아 3억원 이하 중과배제` +
-          `(${twoRegimeBasis("unavoidable", { countedRightCount: sellingUndecidable ? countedRightCount : 0, effectiveHouseCount })}) 해당 여부를 판정하지 못했습니다`,
+          `(${unavoidableBasis}) 해당 여부를 판정하지 못했습니다`,
       );
+      if (otherAnalogy) warnings.push(HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE);
     }
   }
 
@@ -546,7 +558,8 @@ function computeMultiHouseSurcharge(
         (h) => h.id !== input.sellingHouseId && usesDutyPeriodPending(h, input.transferDate),
       )
     ) {
-      warnings.push(DUTY_PERIOD_PENDING_WARNING);
+      // MHS2612-P06-V3 — 주택·권리 각 1개 세대는 10호 유추 경로다(유추 근거를 괄호에 덧붙인다)
+      warnings.push(countedRightCount > 0 ? DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH : DUTY_PERIOD_PENDING_WARNING);
     }
     // D4 역순(동거봉양 합가 → 혼인) 의제로 배제했으면 해석 미확보를 알린다 — 역순 D4만 `parental_care_merge`로 분류된다.
     if (input.deemedOneHouseBy155 === "double_merge" && exclusionReasons.some((r) => r.type === "parental_care_merge")) {

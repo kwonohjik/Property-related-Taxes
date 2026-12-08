@@ -20,6 +20,8 @@ import { periodEndFrom } from "./civil-period";
 import { reductionPeriodEnd } from "./civil-period";
 import {
   AMENDMENT_REDUCTION_48_2,
+  AMENDMENT_REDUCTION_48_2_2007,
+  AMENDMENT_REDUCTION_48_2_2009,
   AMENDMENT_45,
   AMENDMENT_48_2,
   AMENDMENT_48_1_2,
@@ -53,6 +55,7 @@ import type {
  * - notified=true → 0 (경정 예고 배제).
  * - deadline·filingDate 미제공 → 0 (validate에서 사전 차단; 방어적 0).
  * - 2년 초과 → 0.
+ * - 감면표는 **수정신고일** 시기로 고른다(`amendmentReductionTable`) — 2020.1.1. 전 수정신고는 종전 표.
  */
 export function resolveAmendmentReductionRate(
   deadline: Date | undefined,
@@ -62,10 +65,29 @@ export function resolveAmendmentReductionRate(
   if (notified) return 0;
   if (!deadline || !filingDate) return 0;
   const extendedDeadline = nationalTaxDeadlineEnd(deadline).end;
-  for (const { maxMonths, rate } of AMENDMENT_REDUCTION_48_2) {
+  for (const { maxMonths, rate } of amendmentReductionTable(filingDate)) {
     if (!isAfter(filingDate, reductionPeriodEnd(extendedDeadline, maxMonths))) return rate;
   }
   return 0; // 2년 초과
+}
+
+const AMENDMENT_TABLE_2020_FROM = Date.UTC(2020, 0, 1);
+const AMENDMENT_TABLE_2009_FROM = Date.UTC(2009, 0, 1);
+const AMENDMENT_TABLE_2007_FROM = Date.UTC(2007, 0, 1);
+
+/**
+ * §48②1호 감면표 — 수정신고일 시기별(각 시행본 본문 · 부칙은 `legal-codes/common.ts` 표 주석).
+ * 2020.1.1. 이후 90~10% · 2009.1.1.~2019.12.31. 50/20/10 · 2007~2008 6개월 50% · 그 전 없음.
+ * 기한이 2020 전이어도 2020.1.1. 이후 처음 수정신고하면 현행 표다(2019.12.31. 개정 부칙 §8).
+ * ⚠️ 2020 전 수정신고한 분을 2020 이후 **다시** 수정신고하면 종전 규정(같은 부칙 §22 후단) — 이 계산기는 최초 수정신고만 받는다.
+ */
+export function amendmentReductionTable(
+  filingDate: Date,
+): readonly { readonly maxMonths: number; readonly rate: number }[] {
+  const t = filingDate.getTime();
+  if (t >= AMENDMENT_TABLE_2020_FROM) return AMENDMENT_REDUCTION_48_2;
+  if (t >= AMENDMENT_TABLE_2009_FROM) return AMENDMENT_REDUCTION_48_2_2009;
+  return t >= AMENDMENT_TABLE_2007_FROM ? AMENDMENT_REDUCTION_48_2_2007 : [];
 }
 
 /**

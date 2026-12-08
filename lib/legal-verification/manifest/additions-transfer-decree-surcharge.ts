@@ -142,6 +142,15 @@ export const TRANSFER_DECREE_SURCHARGE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // MHS2612-P06-V3 — 2주택 §167의10①10호(엔진 `TWO_HOUSE_ONLY_GENERAL`). 주택·권리 각 1개 세대의 다른 주택 경로가 이 호를 유추 적용한다 —
+    //   §167의11①(`HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS`)에는 대응 호가 없다(2·3·4·5·8·9·10·11·12·13호 · 1·6·7호 삭제). 「없음」은 키워드로 잡히지 않으므로
+    //   §167의11 개정 시 대응 호 신설 여부를 따로 본다. 원문 MST 292131(시행 2026.12.3.) 실독 2026-12-08.
+    id: "TRANSFER_DECREE.TWO_HOUSE_ONLY_GENERAL_10HO",
+    citation: "소득세법 시행령 §167의10",
+    keywords: ["1세대가 제1호부터 제7호까지의 규정에 해당하는 주택을 제외하고 1개의 주택만을 소유하고 있는 경우 그 해당 주택"],
+    keywordMode: "ALL",
+  },
+  {
     // E-14c — 주택 + 조합원입주권·분양권 **각각 1개** 세대(법 §104⑦2호)의 중과 배제. 13호가 §156의2·§156의3·
     // 조특법 의제를 받는다(제155조는 인용하지 않는다 — 15호와 다르다).
     id: "TRANSFER_DECREE.HOUSE_RIGHT_ONE_EACH_SURCHARGE_EXCLUSION",

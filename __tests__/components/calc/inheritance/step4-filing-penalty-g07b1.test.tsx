@@ -105,7 +105,7 @@ describe("G-07 B1 ⑤ — 상속 신고 상태 3-state", () => {
     ).toHaveLength(2);
     // 기한후신고만 §48②2호 감면 대상이라는 사실도 구분해 밝힌다
     expect(
-      screen.getByText(/§48②2호 감면\(1개월 50% · 3개월 30% · 6개월 20%\)/),
+      screen.getByText(/§48②2호 감면\(2020\.1\.1\. 이후 신고분 1개월 50% · 3개월 30% · 6개월 20%/),
     ).toBeTruthy();
     expect(
       screen.getByText(/기한후신고가 아니므로 §48②2호 감면 대상이 아닙니다/),
