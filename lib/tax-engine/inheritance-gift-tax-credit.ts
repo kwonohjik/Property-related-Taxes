@@ -40,6 +40,8 @@ import {
   calcHeirLimitedGiftCredits,
   type HeirGiftCreditBasis,
 } from "./inheritance-gift-credit-heir-limit";
+import { isGiftCreditExcludedByEstateThreshold } from "./inheritance-gift-credit-proviso";
+import { filterCreditableGifts } from "./inheritance-gift-credit-proviso";
 
 // ============================================================
 // 증여세액공제 (§28) — 10년 이내 증여재산 합산 시 중복 세부담 방지
@@ -56,6 +58,7 @@ import {
  * §28 ① 단서 — 과세가액 5억 이하 전면 배제:
  * "다만, … 상속세 과세가액이 5억원 이하인 경우에는 그러하지 아니하다"
  * → taxableEstateValue ≤ TAX_CREDIT.GIFT_TAX_CREDIT_EXCLUSION_THRESHOLD(5억)이면 공제 0.
+ *   2016.1.1. 전 상속개시분은 이 단서가 없다(inheritance-gift-credit-proviso.ts — 배부 엔진과 같은 판정).
  *
  * §28 ① 단서 전단 — 증여세 부과제척기간 만료(국기법 §26의2④⑤) 배제:
  * PriorGift.giftTaxTimeBarred=true인 사전증여는 증여세 부과 불가 → 공제 합계·§28② 한도
@@ -67,6 +70,7 @@ import {
  * @param taxableEstateValue 상속세 과세가액 (taxBase 미제공 시 fallback용 + §28① 단서 임계 비교)
  * @param heirLimitBasis §28② 후단 — 상속인·수유자별 (⑪ + §27 할증)·과세표준 상당액(배부 엔진 산출). 주면 그 수증자의 증여는
  *   상속인별 한도 합으로, 나머지(상속인·수유자 외 수증자)만 전단 한도로 공제한다. 없으면 전부 전단(배부 전 1차 계산).
+ * @param deathDate 상속개시일 — §28① 단서 후단(5억) 연혁 판정. 미전달 = 현행 규정
  */
 export function calcGiftTaxCredit(
   priorGifts: PriorGift[],
@@ -74,13 +78,11 @@ export function calcGiftTaxCredit(
   taxBase: number,
   taxableEstateValue?: number,
   heirLimitBasis?: ReadonlyMap<string, HeirGiftCreditBasis>,
+  deathDate?: string,
 ): { creditAmount: number; breakdown: CalculationStep[] } {
-  // §28 ① 단서: 상속세 과세가액 ≤ 5억이면 증여세액공제 전면 배제
+  // §28 ① 단서: 상속세 과세가액 ≤ 5억이면 증여세액공제 전면 배제 (2016.1.1. 이후 개시분)
   // taxableEstateValue 미제공(undefined) 시 단서 미적용(보수적 처리 — 과대공제 방향)
-  if (
-    taxableEstateValue !== undefined &&
-    taxableEstateValue <= TAX_CREDIT.GIFT_TAX_CREDIT_EXCLUSION_THRESHOLD
-  ) {
+  if (taxableEstateValue !== undefined && isGiftCreditExcludedByEstateThreshold(taxableEstateValue, deathDate)) {
     return {
       creditAmount: 0,
       breakdown: [
@@ -99,7 +101,7 @@ export function calcGiftTaxCredit(
   // §28① 단서 전단 — 증여세 부과제척기간 만료(국기법 §26의2④⑤)로 증여세를 부과할 수 없는
   //   사전증여는 증여세액공제에서 제외한다(공제 합계·§28② 한도 분자 양쪽). §13 상속재산 가산은
   //   별도(상속 제척기간)이므로 유지. giftTaxTimeBarred 미설정=현행(무회귀).
-  const creditableGifts = priorGifts.filter((g) => g.giftTaxTimeBarred !== true);
+  const creditableGifts = filterCreditableGifts(priorGifts);
   const timeBarredCount = priorGifts.length - creditableGifts.length;
 
   const totalGiftTaxPaid = creditableGifts.reduce(
@@ -142,6 +144,8 @@ export function calcGiftTaxCredit(
       computedTax,
       taxBase,
       taxableEstateValue,
+      undefined,
+      deathDate,
     );
     const heirTotal = heirCredits.reduce((s, h) => s + h.credit, 0);
     return {
@@ -304,13 +308,16 @@ export function calcInheritanceTaxCredits(
       taxBase ?? 0,          // §28 ① 분모: 과세표준 우선
       taxableEstateValue,    // 과세표준 0이면 과세가액 fallback
       heirGiftCreditBasis,   // §28② 후단 상속인별 한도 (배부 후 재계산)
+      deathDate,             // §28① 단서 후단 연혁(2016.1.1. 이후 개시분)
     );
   allBreakdown.push(...giftBreakdown);
   appliedLaws.add(TAX_CREDIT.GIFT_TAX_CREDIT);
 
   // 조특법 §30의5⑩ 직접 공제: specialTreatmentType prior의 giftTaxPaid 합계
   // 한도: max(0, 산출세액 − 일반 §28 공제분) — 초과환급 불가
-  const specialTaxPaidTotal = specialPriorGifts.reduce(
+  // §30의5⑩(§30의6⑤ 준용)은 §28②만 배제 → §28① 단서(제척기간 만료·과세가액 5억 이하)는 특례에도 적용
+  const specialExcluded = isGiftCreditExcludedByEstateThreshold(taxableEstateValue, deathDate);
+  const specialTaxPaidTotal = specialExcluded ? 0 : filterCreditableGifts(specialPriorGifts).reduce(
     (s, g) => s + (g.giftTaxPaid ?? 0),
     0,
   );
@@ -318,6 +325,14 @@ export function calcInheritanceTaxCredits(
     specialTaxPaidTotal,
     Math.max(0, totalComputedTax - giftTaxCredit),
   );
+  const specialBarredCount = specialPriorGifts.length - filterCreditableGifts(specialPriorGifts).length;
+  if (specialPriorGifts.length > 0 && (specialExcluded || specialBarredCount > 0)) {
+    allBreakdown.push({
+      label: `${TAX_CREDIT.STARTUP_FUND_TAX_CREDIT} 특례 증여세액 공제 제외 — ${specialExcluded ? "상속세 과세가액 5억원 이하" : `증여세 부과제척기간 만료 ${specialBarredCount}건`} (${TAX_CREDIT.GIFT_TAX_CREDIT} ① 단서)`,
+      amount: 0,
+      lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
+    });
+  }
   if (specialTreatmentCredit > 0) {
     allBreakdown.push({
       label: `조특법 §30의5⑩ 특례 증여세액 직접 공제`,

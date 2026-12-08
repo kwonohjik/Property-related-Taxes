@@ -36,6 +36,7 @@ import {
 import { allocateOtherCredits } from "./inheritance-allocation-other-credits";
 import { allocateCulturalDeferral } from "./inheritance-allocation-cultural-deferral";
 import { sumPriorGiftsByDonee } from "./inheritance-allocation-aggregate";
+import { filterCreditableGifts } from "./inheritance-gift-credit-proviso";
 // 800줄 정책 분리 — 기존 import 경로(inheritance-allocation) 유지용 re-export
 export {
   aggregateEstateByHeir,
@@ -120,6 +121,11 @@ export interface HeirAllocationParams {
    * (inheritance-allocation-cultural-deferral.ts). 미전달·0이면 종전 동작.
    */
   culturalDeferral?: { deferredTax: number; itemIds: string[] };
+  /**
+   * §28① 단서 후단 — 상속세 과세가액 5억원 이하(2016.1.1. 이후 개시분)라 증여세액공제를 하지 않는다
+   * (isGiftCreditExcludedByEstateThreshold — 요약 calcGiftTaxCredit과 같은 판정). true면 ⑩c·⑫c 모두 0.
+   */
+  giftCreditExcludedByThreshold: boolean;
 }
 
 
@@ -156,6 +162,7 @@ export function calcHeirAllocation(
     foreignTaxCredit,
     shortTermReinheritCredit,
     culturalDeferral,
+    giftCreditExcludedByThreshold,
   } = params;
 
   // §69 율 → 정수 퍼센트 (이산값 0.1·0.07·0.05·0.03 — 부동소수 반올림·절사 회피 위해 임계 비교).
@@ -261,10 +268,27 @@ export function calcHeirAllocation(
     amountByDonee,
     taxBaseByDonee,
     computedTaxByDonee,
-    specialTaxByDonee,
     specialTaxBaseByDonee,
     corporateComputedTaxByDonee,
   } = sumPriorGiftsByDonee(priorGifts);
+  // §28① 단서 전단 — 증여세 부과제척기간 만료 증여는 ⑥(직접·간접배부)·⑫a·⑩a에는 그대로 두고
+  //   §28 공제 집계(⑩b·⑩c·⑫b 분자·⑫c)에서만 뺀다(요약 calcGiftTaxCredit의 creditableGifts와 같은 기준).
+  //   특례 증여도 같다 — 조특법 §30의5⑩(§30의6⑤ 준용)은 §28②만 배제한다.
+  const credit = sumPriorGiftsByDonee(filterCreditableGifts(priorGifts));
+  /** 제척기간 만료로 공제에서 뺀 증여세·한도 분자 과세표준 echo (있을 때만) */
+  const timeBarredEcho = (id: string, taxBaseCut: number) => {
+    const tax = (computedTaxByDonee.get(id) ?? 0) - (credit.computedTaxByDonee.get(id) ?? 0);
+    return tax > 0 || taxBaseCut > 0
+      ? { priorGiftTimeBarredTax: tax, priorGiftTimeBarredTaxBase: taxBaseCut }
+      : {};
+  };
+  /** 상속인·수유자 외 자연인 ⑩b·⑩c — 한도 분자·증여세 모두 공제 대상(제척기간 만료 제외) 증여만 */
+  const nonHeirCreditOf = (id: string) => {
+    const gtb = credit.taxBaseByDonee.get(id) ?? 0;
+    const limit = taxBase > 0 && gtb > 0 ? Math.floor((computedTax * gtb) / taxBase) : 0;
+    const giftTax = credit.computedTaxByDonee.get(id) ?? 0;
+    return { limit, credit: giftCreditExcludedByThreshold ? 0 : Math.min(giftTax, limit) };
+  };
 
   // 13-3: 직접배부 과세표준 = priorGiftTaxBase (이미 증여공제 후 값)
   // 13-4 & 13-5: 간접배부 분모·분자
@@ -289,13 +313,8 @@ export function calcHeirAllocation(
     0,
   );
   // §28② 본문 공제 합 = Σ Min(증여세 산출세액, floor(computedTax × giftTaxBase / taxBase))
-  //   (§3의2② 영리법인 면제와 동일 산식 — inheritance-corporate-exemption.ts:102)
-  const nonPayerNaturalGiftCredit = nonPayerNaturals.reduce((s, h) => {
-    const gtb = taxBaseByDonee.get(h.id) ?? 0;
-    const giftTax = computedTaxByDonee.get(h.id) ?? 0;
-    const limit = taxBase > 0 && gtb > 0 ? Math.floor((computedTax * gtb) / taxBase) : 0;
-    return s + Math.min(giftTax, limit);
-  }, 0);
+  //   (§3의2② 영리법인 면제와 동일 산식 — inheritance-corporate-exemption.ts:102). §28① 단서는 nonHeirCreditOf.
+  const nonPayerNaturalGiftCredit = nonPayerNaturals.reduce((s, h) => s + nonHeirCreditOf(h.id).credit, 0);
 
   // 직접배부 합계 = Σ상속인 사전증여 과세표준 (영리법인 + 비상속인 자연인 제외)
   // PDF 책 1864 ② 간접배부대상 = taxBase − 상속인 직접 − 비납세의무자 사전증여 과세표준
@@ -356,10 +375,7 @@ export function calcHeirAllocation(
     // 비상속인 자연인 (후순위 other·인척 — 며느리 등 사전증여만): §3의2① 납부의무 없음.
     //   ⑪ 산출세액 배부·⑫ 증여세액공제 제외. ⑩ §28② 본문 증여세액공제 echo (영리법인 §3의2②와 평행).
     if (!isInheritanceTaxPayer(heir, legalShares)) {
-      const limit =
-        taxBase > 0 && giftTaxBase > 0
-          ? Math.floor((computedTax * giftTaxBase) / taxBase)
-          : 0;
+      const { limit, credit: nonHeirCredit } = nonHeirCreditOf(heir.id);
       const giftTax = computedTaxByDonee.get(heir.id) ?? 0;
       perHeir[heir.id] = {
         heirId: heir.id,
@@ -381,8 +397,9 @@ export function calcHeirAllocation(
         grossInheritance: 0,
         isTaxPayer: false,
         nonHeirGiftCreditLimit: limit, // ⑩b §28②본문 한도
-        nonHeirGiftCredit: Math.min(giftTax, limit), // ⑩c = Min(증여세, 한도)
-        priorGiftComputedTax: giftTax, // ⑩a
+        nonHeirGiftCredit: nonHeirCredit, // ⑩c = Min(증여세, 한도) — §28① 단서면 0
+        priorGiftComputedTax: giftTax, // ⑩a (제척기간 만료분 포함 — 서식 칸)
+        ...timeBarredEcho(heir.id, giftTaxBase - (credit.taxBaseByDonee.get(heir.id) ?? 0)),
       };
       continue;
     }
@@ -444,14 +461,17 @@ export function calcHeirAllocation(
     //   조특법 §30의5⑩·§30의6⑤ 특례분은 「같은 조 제2항에도 불구하고」 §28② 후단 한도를 받지 않는다.
     //   그래서 한도 분자(가산한 증여재산의 과세표준)도 일반 증여분만 — 특례 과세표준을 넣으면 특례 몫의
     //   산출세액이 일반분 한도로 한 번 더 쓰인다. 분모(과세표준상당액, 상증령 §3①1호)와 직접배부는 특례 포함 그대로.
-    const giftTaxPaid = computedTaxByDonee.get(heir.id) ?? 0;
-    const specialGiftTax = specialTaxByDonee.get(heir.id) ?? 0;
-    const generalGiftTax = giftTaxPaid - specialGiftTax;
+    //   §28① 단서: 제척기간 만료 증여는 증여세·한도 분자에서 빼고(credit 집계), 과세가액 5억원 이하면 ⑫c 전부 0.
+    const giftTaxPaid = computedTaxByDonee.get(heir.id) ?? 0; // ⑫a echo — 제척기간 만료분 포함(서식 칸)
+    const creditSpecialTax = credit.specialTaxByDonee.get(heir.id) ?? 0;
+    const specialGiftTax = giftCreditExcludedByThreshold ? 0 : creditSpecialTax;
+    const generalGiftTax = (credit.computedTaxByDonee.get(heir.id) ?? 0) - creditSpecialTax;
     const specialGiftTaxBase = specialTaxBaseByDonee.get(heir.id) ?? 0;
-    const generalGiftTaxBase = directTaxBaseShare - specialGiftTaxBase;
+    const generalGiftTaxBase =
+      (credit.taxBaseByDonee.get(heir.id) ?? 0) - (credit.specialTaxBaseByDonee.get(heir.id) ?? 0);
     let priorGiftCredit = 0;
     let priorGiftCreditLimitForEcho = 0; // Phase B2 echo (⑫b) — 특례만 있으면 0
-    if (taxBaseShare > 0 && generalGiftTaxBase > 0) {
+    if (!giftCreditExcludedByThreshold && taxBaseShare > 0 && generalGiftTaxBase > 0) {
       // PDF 책 안분 round-half-up — BigInt floor는 1원 차이 발생
       priorGiftCreditLimitForEcho = bigIntRoundDiv(
         BigInt(computedTaxShare + surchargeForHeir) * BigInt(generalGiftTaxBase),
@@ -512,6 +532,7 @@ export function calcHeirAllocation(
       // Phase B2 echo — heir 분기
       priorGiftCreditLimit: priorGiftCreditLimitForEcho, // ⑫b
       priorGiftComputedTax: giftTaxPaid, // ⑫a
+      ...timeBarredEcho(heir.id, directTaxBaseShare - specialGiftTaxBase - generalGiftTaxBase),
       burdenRatio, // *5
       isTaxPayer: true, // §3의2① 상속인·수유자 납부의무자
     };
@@ -533,9 +554,12 @@ export function calcHeirAllocation(
     computedTaxShareDenominator,
     isFiledOnTime,
     filingRatePct,
-    computedTaxByDonee,
-    specialTaxByDonee,
-    specialTaxBaseByDonee,
+    // §28 공제 재계산은 공제 대상(제척기간 만료 제외) 집계로 — 상속인별 루프와 같은 기준
+    computedTaxByDonee: credit.computedTaxByDonee,
+    specialTaxByDonee: credit.specialTaxByDonee,
+    specialTaxBaseByDonee: credit.specialTaxBaseByDonee,
+    creditTaxBaseByDonee: credit.taxBaseByDonee,
+    giftCreditExcludedByThreshold,
   });
 
   // 13-11 보강: §29·§30 세액공제 납부비율 안분 + ⑬ 음수 재배부 (⑭·⑮ 재계산)
@@ -628,5 +652,6 @@ export function calcHeirAllocation(
     ...((cultural?.redistributed ?? 0) > 0 ? { culturalDeferralRedistributed: cultural!.redistributed } : {}),
     ...((cultural?.unallocated ?? 0) > 0 ? { culturalDeferralUnallocated: cultural!.unallocated } : {}),
     ...(allocationMismatch.length > 0 ? { allocationMismatch } : {}),
+    ...(giftCreditExcludedByThreshold ? { giftCreditExcludedByThreshold: true as const } : {}),
   };
 }

@@ -48,6 +48,7 @@ import {
 import { calcInheritanceTaxCredits } from "./inheritance-gift-tax-credit";
 import { buildFamilyBusinessPostMgmtMeta } from "./credits/family-business-postmgmt-orchestrator";
 import { computeCorporateExemptionStep } from "./inheritance-corporate-exemption-step";
+import { isGiftCreditExcludedByEstateThreshold } from "./inheritance-gift-credit-proviso";
 import { bequestExemptedPayableTotal } from "./inheritance-corporate-exemption";
 import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemption-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
@@ -378,6 +379,8 @@ export function calcInheritanceTax(
         deferredTax: culturalHeritageDeferral.deferredTax,
         itemIds: (culturalHeritageDeferral.detail?.items ?? []).map((it) => it.estateItemId),
       },
+      // §28① 단서 후단 — 요약 calcGiftTaxCredit과 같은 판정(과세가액·상속개시일)
+      giftCreditExcludedByThreshold: isGiftCreditExcludedByEstateThreshold(taxableEstateValue, input.deathDate),
     });
     heirAllocationResult = runAllocation();
 

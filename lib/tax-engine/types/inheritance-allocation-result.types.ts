@@ -123,6 +123,16 @@ export interface HeirTaxBreakdown {
    */
   priorGiftSpecialTaxBase?: number;
   /**
+   * §28① 단서 전단 — 증여세 부과제척기간 만료로 공제에서 뺀 이 수증자의 증여세(⑩a·⑫a에는 들어 있다). 없으면 undefined.
+   * ⑩c·⑫c의 증여세 = ⑩a·⑫a − 이 값(⑫는 다시 특례분을 나눈다).
+   */
+  priorGiftTimeBarredTax?: number;
+  /**
+   * 같은 제척기간 만료 증여 중 ⑩b·⑫b 한도 분자에서 뺀 과세표준 — 표시 전용 echo.
+   * ⑫b 분자 = 직접배부 − 특례 증여 과세표준 − 이 값, ⑩b 분자 = 직접배부 − 이 값.
+   */
+  priorGiftTimeBarredTaxBase?: number;
+  /**
    * 특례 증여세액이 이 상속인의 ⑪ + 할증을 넘어 ⑫c에서 잘라 낸 금액(잘라 낸 뒤 ⑫c 특례분 = priorGiftSpecialCredit).
    * 잘라 낸 금액은 다른 납세의무자에게 납부비율로 배부한다(그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
    */
@@ -188,6 +198,11 @@ export interface HeirAllocationResult {
   computedTaxShareDenominator: number;
   /** 협의분할 미입력 자산이 법정상속분으로 자동 배분되었는지 (결과 카드 안내용 echo) */
   usedLegalShareFallback: boolean;
+  /**
+   * §28① 단서 후단 — 상속세 과세가액 5억원 이하(2016.1.1. 이후 상속개시분)라 ⑩c·⑫c 증여세액공제를 모두 하지 않았다.
+   * 결과 카드 배제 사유 표시용 echo. 해당 없으면 undefined.
+   */
+  giftCreditExcludedByThreshold?: true;
   /**
    * 영리법인 유증 몫 상한(D-5)으로 깎은 세액 합 — 상속인 과세가액 상당액이 음수(장례비 등 부담 > 받은 재산)여서
    * Σ배부가 배부대상 산출세액을 넘은 만큼. 0이면 생략. 해석례 미확인(«확인 필요» 경고 근거).

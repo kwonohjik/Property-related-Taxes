@@ -47,6 +47,7 @@ function params(
     grossEstateWithGifts: 350_000_000,
     isFiledOnTime: true,
     filingCreditRate: 0.03,
+    giftCreditExcludedByThreshold: false,
   };
 }
 

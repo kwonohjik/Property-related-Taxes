@@ -158,6 +158,7 @@ describe("L-2: 협의분할 추정상속재산 floor 잔액 흡수 (added ≠ to
       grossEstateWithGifts: 0,
       isFiledOnTime: true,
       filingCreditRate: 0.03,
+      giftCreditExcludedByThreshold: false,
     };
   }
 

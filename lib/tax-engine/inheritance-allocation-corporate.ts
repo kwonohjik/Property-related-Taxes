@@ -116,11 +116,16 @@ export interface BalanceInput {
   computedTaxShareDenominator: number;
   isFiledOnTime: boolean;
   filingRatePct: number;
+  /** §28 공제 대상 증여세 — §28① 단서 전단(제척기간 만료) 증여를 뺀 집계 */
   computedTaxByDonee: Map<string, number>;
   /** 조특법 특례 증여세(computedTaxByDonee의 부분집합) — §28② 후단 한도 배제 */
   specialTaxByDonee?: Map<string, number>;
   /** 같은 특례 증여의 과세표준 — §28② 후단 한도 분자에서 뺀다(inheritance-allocation.ts ⑫b와 같은 기준) */
   specialTaxBaseByDonee?: Map<string, number>;
+  /** §28 공제 대상 증여 과세표준(제척기간 만료 제외) — ⑫b 분자 = 이 값 − 특례 과세표준 */
+  creditTaxBaseByDonee: Map<string, number>;
+  /** §28① 단서 후단(과세가액 5억원 이하) — true면 흡수자 ⑫ 재계산 없음(상속인별 루프가 이미 0) */
+  giftCreditExcludedByThreshold: boolean;
 }
 
 /**
@@ -193,9 +198,11 @@ export function balanceAllocationTotals(b: BalanceInput): number {
     ab.computedTaxShare += computedResidual;
 
     // 흡수 상속인 하류 재계산 (preFiling → filing → final → burden → §28 한도 echo)
-    //   한도 = (⑪ + *4) × 일반 증여 과세표준(직접배부 − 특례 과세표준) / ⑥ — §28② 후단·조특법 §30의5⑩·§30의6⑤
-    const generalAb = ab.directTaxBaseShare - (b.specialTaxBaseByDonee?.get(absorberId) ?? 0);
-    if (ab.taxBaseShare > 0 && generalAb > 0) {
+    //   한도 = (⑪ + *4) × 일반 증여 과세표준(공제 대상 − 특례 과세표준) / ⑥ — §28② 후단·조특법 §30의5⑩·§30의6⑤
+    //   §28① 단서: 제척기간 만료 증여는 분자·증여세에서 빠지고, 과세가액 5억원 이하면 다시 계산하지 않는다.
+    const generalAb =
+      (b.creditTaxBaseByDonee.get(absorberId) ?? 0) - (b.specialTaxBaseByDonee?.get(absorberId) ?? 0);
+    if (!b.giftCreditExcludedByThreshold && ab.taxBaseShare > 0 && generalAb > 0) {
       const newLimit = bigIntRoundDiv(
         BigInt(ab.computedTaxShare + ab.generationSkipSurcharge) * BigInt(generalAb),
         BigInt(ab.taxBaseShare),
