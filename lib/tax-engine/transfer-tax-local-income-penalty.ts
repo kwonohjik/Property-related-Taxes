@@ -11,7 +11,7 @@
  *     없다(지방세법 §103의5④⑤·§103의7⑨⑩은 지방자치단체가 보낸 납부서를 납부한 경우만 의제).
  *  2. 지방 법정신고·납부기한: 입력한 국세 기한이 **2020-03-01 이후면 국세 기한 + 2개월**(지방세법 §103의5①·§103의7①, 2019.12.31. 개정,
  *     민법 §160 월 단위 — 해당 일이 없으면 말일), **그 전이면 소득세 기한과 같은 날**(2014~2019 시행본 「해당 신고기한까지」)이다.
- *     어느 쪽이든 지방세기본법 §24①(토·일·공휴일이면 다음 날)을 적용한다. 입력한 국세 기한을 그대로 쓰므로 국세기본법 §5 연장
+ *     어느 쪽이든 지방세기본법 §24①(토·일·공휴일·근로자의 날이면 다음 날)을 적용한다. 입력한 국세 기한을 그대로 쓰므로 국세기본법 §5 연장
  *     전·후 어느 쪽을 입력했는지에 따라 일수가 달라질 수 있다(리뷰 사례 304일 vs 301일).
  *     지방 법정기한이 **2014-01-01 전**이면 소득세 부가세 체계라 독립 가산세를 산정하지 않는다(`unsupportedReason`).
  *     시기별 규칙(이자율·75% 한도·§57② 계단)은 `transfer-tax-local-penalty-era.ts` 표.
@@ -24,7 +24,8 @@
  * 모든 날짜는 UTC 달력일로 다룬다(`date-coerce` 운영 경로 = UTC 자정). 결과의 날짜는 ISO `YYYY-MM-DD` 문자열이다(JSON 안전).
  */
 import { LOCAL_PENALTY } from "./legal-codes";
-import { deadlineEnd, reductionPeriodEnd } from "./civil-period";
+import { localTaxDeadlineEnd } from "./civil-period";
+import { reductionPeriodEnd } from "./civil-period";
 import { applyRate, applyRateFraction, coerceOptionalDate, safeMultiply } from "./tax-utils";
 import type { FilingPenaltyInput, PenaltyReason, TransferTaxPenaltyResult } from "./transfer-tax-penalty";
 import type { LateFilingReductionInput } from "./late-filing-reduction";
@@ -164,13 +165,14 @@ function plusTwoMonths(nationalDeadline: Date): Date {
 }
 
 /**
- * 지방 법정기한 → 지방세기본법 §24① (토·일·공휴일이면 다음 날).
+ * 지방 법정기한 → 지방세기본법 §24① (토·일·공휴일·근로자의 날이면 다음 날 — `localTaxDeadlineEnd`).
  *  · 국세 기한이 2020-03-01 이후: 국세 기한 + 2개월 (지방세법 2019.12.31. 개정 §103의5①·§103의7①) — `plusTwoMonths`
  *  · 그 전: 소득세법 신고기한 그대로 (2014~2019 시행본 「해당 신고기한까지」)
+ * 종전에는 민법 §161(토요일·공휴일)만 반영해 4.30.(일) → 5.1.(근로자의 날)에서 멈췄다(2017·2023 — 리뷰 A-1, 2026-12-08).
  */
 export function localDeadlineOf(nationalDeadline: Date): { end: Date; extended: boolean } {
   const calendar = addsTwoMonths(dayKey(nationalDeadline)) ? plusTwoMonths(nationalDeadline) : nationalDeadline;
-  const r = deadlineEnd(calendar);
+  const r = localTaxDeadlineEnd(calendar);
   return { end: r.end, extended: r.extended };
 }
 

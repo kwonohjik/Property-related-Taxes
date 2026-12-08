@@ -1,4 +1,7 @@
 import { z } from "zod";
+import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
+import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
+import { TRANSFER_WITHIN_DEADLINE_CHOICE } from "@/lib/tax-engine/late-filing-reduction";
 import { aptDeadlineExtensionSchema } from "./transfer-tax-schema-apt-deadline";
 import {
   unavoidableOutsideCapitalStatusConflict,
@@ -450,6 +453,16 @@ export const filingPenaltyDetailsSchema = z.object({
     finalReturnDeadline:     z.string().date().optional(),
     priorAssessmentNotified: z.boolean().optional(),
   }).optional(),
+}).superRefine((d, ctx) => {
+  // 무신고인데 신고일이 연장된 예정신고기한(국세기본법 §5①) 이내면 기한 후 신고가 아니다 — ⑧과 같은 술어(리뷰 A-2).
+  // 막지 않으면 엔진은 감면 없는 무신고가산세 20%를 매겨, 기한을 지킨 신고가 6.4. 기한후신고(50% 감면)보다 무겁다.
+  const lf = d.lateFiling;
+  if (d.filingType === "none" && lf && isLateFilingWithinDeadline(lf.statutoryDeadline, lf.actualFilingDate))
+    ctx.addIssue({
+      code: z.ZodIssueCode.custom,
+      path: ["lateFiling", "actualFilingDate"],
+      message: lateFilingWithinDeadlineMessage(lf.statutoryDeadline, TRANSFER_WITHIN_DEADLINE_CHOICE),
+    });
 });
 
 export const delayedPaymentDetailsSchema = z.object({

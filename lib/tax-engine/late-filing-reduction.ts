@@ -136,11 +136,20 @@ export function isLateFilingWithinDeadline(
   return !isAfter(filingDate, nationalTaxDeadlineEnd(calendarDeadline).end);
 }
 
-/** `isLateFilingWithinDeadline`이 참일 때의 안내 — ⑧·⑫ 공통 문구 */
-export function lateFilingWithinDeadlineMessage(statutoryDeadline: Date | string): string {
+/**
+ * `isLateFilingWithinDeadline`이 참일 때의 안내 — ⑧·⑫ 공통 문구.
+ * `choice`는 화면의 기한 내 선택지 이름(상속·증여 「기한 내 신고」 · 양도 「정상신고」(과소·초과환급신고 포함)).
+ */
+export function lateFilingWithinDeadlineMessage(
+  statutoryDeadline: Date | string,
+  choice: string = "「기한 내 신고」",
+): string {
   const cal = toDateOrNull(statutoryDeadline);
   const ext = cal ? nationalTaxDeadlineEnd(cal) : undefined;
   const until = ext ? ext.end.toISOString().slice(0, 10) : String(statutoryDeadline);
   const why = ext?.extended ? ` — 기한이 토요일·일요일·공휴일이라 그 다음날까지 늘어납니다(${NATIONAL_TAX_DEADLINE_SPECIAL_5})` : "";
-  return `기한후신고일이 법정신고기한(${until}) 이내입니다${why}. 「기한 내 신고」를 선택하세요.`;
+  return `기한후신고일이 법정신고기한(${until}) 이내입니다${why}. ${choice}를 선택하세요.`;
 }
+
+/** 양도소득세 화면의 기한 내 선택지 — ⑧(`transfer-tax-validate.ts`)·⑫(`filingPenaltyDetailsSchema`) 공통 */
+export const TRANSFER_WITHIN_DEADLINE_CHOICE = "「정상신고」(또는 과소·초과환급신고)";
