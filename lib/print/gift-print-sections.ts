@@ -26,7 +26,7 @@ import {
 
 export type { PrintChannel, GroupCheckState };
 
-/** 선택 가능 leaf 15종 (오타 방지·exact 매칭) */
+/** 선택 가능 leaf (오타 방지·exact 매칭) — 목록 정본은 아래 GIFT_PRINT_SECTIONS */
 export type GiftPrintSectionId =
   | "core-result"
   | "tax-summary"
@@ -48,7 +48,9 @@ export type GiftPrintSectionId =
   | "burdened-transfer-tax"
   | "burdened-stock-transfer-tax"
   | "burdened-gift-comparison"
-  | "aggregation-excluded";
+  | "aggregation-excluded"
+  | "two-stream-detail"
+  | "applied-laws";
 
 /** 증여세 leaf로 좁힌 제네릭 타입 (shared 재사용) */
 export type GiftPrintSectionNode = GenericNode<GiftPrintSectionId>;
@@ -80,6 +82,8 @@ export const GIFT_PRINT_SECTIONS: GiftPrintSectionGroup[] = [
     label: "계산 요약",
     children: [
       { id: "core-result", label: "핵심 결과 (결정세액)", channel: SCREEN },
+      // RO2612 print-wiring-04 — 종전에는 어느 leaf에도 속하지 않아 선택과 무관하게 항상 인쇄됐다
+      { id: "two-stream-detail", label: "조특법 과세특례 분리과세 상세 (§30의5·§30의6)", channel: SCREEN },
       // 화면 카드는 신고서 양식(filing-form-10)과 중복이라 제거 — PDF 계산표(ResultPdfDocument)로만 표현 → pdf 전용 채널
       { id: "tax-summary", label: "증여세 과세 요약", channel: PDF },
       { id: "gen-skip-surcharge", label: "세대생략 할증 근거 (§57)", channel: SCREEN },
@@ -117,6 +121,8 @@ export const GIFT_PRINT_SECTIONS: GiftPrintSectionGroup[] = [
       { id: "burdened-transfer-tax", label: "부담부증여 양도소득세 (증여자, 부동산)", channel: SCREEN },
       { id: "burdened-stock-transfer-tax", label: "부담부증여 주식 양도소득세 (증여자)", channel: SCREEN },
       { id: "burdened-gift-comparison", label: "세부담 비교 (단순증여 vs 부담부증여)", channel: SCREEN },
+      // RO2612 print-wiring-04 — 결과 하단 근거 조문 배지 묶음(종전 항상 인쇄)
+      { id: "applied-laws", label: "근거 조문 목록", channel: SCREEN },
     ],
   },
 ];

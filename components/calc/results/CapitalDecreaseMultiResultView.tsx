@@ -6,6 +6,7 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import type { CapitalDecreaseMultiResult } from "@/lib/tax-engine/gift-deemed/types";
 import { Frac, FLine } from "@/components/calc/results/shared/FormulaParts";
+import { CAPITAL_DECREASE_UNLISTED_HOLDER } from "@/lib/tax-engine/gift-deemed/capital-decrease-multi";
 
 export function CapitalDecreaseMultiResultView({
   multi,
@@ -115,8 +116,14 @@ export function CapitalDecreaseMultiResultView({
             </tbody>
           </table>
         </div>
+        {/* 종전 문구 「잔존주주 증감 합계 = 과세 증여이익 합계」는 고가소각(잔존주주가 증여자라 증감이 음수)·
+            요건(대주주·특수관계·기준금액) 미충족 수증자·일부 소각 주주가 있으면 성립하지 않았다(RO2612 view-gift-06). */}
         <p className="mt-2 text-xs text-muted-foreground">
-          증감 = 감자후 주식가액 + 감자대가 − 감자전 주식가액. 잔존주주 증감 합계 = 과세 증여이익 합계(자기일관).
+          증감 = 감자후 주식가액 + 감자대가 − 감자전 주식가액. 감자후 주식가액 = 감자 후 보유 주식수 × 감자 후 1주당
+          평가액(마지막 보유 주주가 원 미만 잔액 흡수)이며, 전 주주 증감 합계는 0입니다. 과세 증여이익은 대주주·특수관계·
+          기준금액 요건을 갖춘 수증자만 위 「수증자별 증여재산가액」 표에 따릅니다.
+          {multi.verification.some((v) => v.name === CAPITAL_DECREASE_UNLISTED_HOLDER) &&
+            " 「명단 외 주주」는 발행주식총수에서 입력한 주주의 주식을 뺀 나머지입니다."}
         </p>
       </div>
 

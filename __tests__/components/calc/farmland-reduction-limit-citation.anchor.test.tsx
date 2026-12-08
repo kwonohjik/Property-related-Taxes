@@ -85,7 +85,6 @@ describe("결과 카드 — 한도 인용", () => {
     const { container } = render(
       <FarmlandReductionCard
         detail={r.farmlandReductionDetail!}
-        computedTax={r.computedTax}
         priorTaxCredit={r.creditDetail.giftTaxCredit}
       />,
     );
@@ -99,7 +98,7 @@ describe("결과 카드 — 한도 인용", () => {
     const r = calcGiftTax(textbook);
     const { limitLawRef: _omit, ...legacy } = r.farmlandReductionDetail!;
     const { container } = render(
-      <FarmlandReductionCard detail={legacy} computedTax={r.computedTax} priorTaxCredit={r.creditDetail.giftTaxCredit} />,
+      <FarmlandReductionCard detail={legacy} priorTaxCredit={r.creditDetail.giftTaxCredit} />,
     );
     const text = container.textContent ?? "";
     expect(text).toContain("조특법 §133");

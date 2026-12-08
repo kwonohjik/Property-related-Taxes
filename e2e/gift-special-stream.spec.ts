@@ -139,9 +139,9 @@ test.describe("조특법 특례 2-스트림 분리과세 UI", () => {
       page.getByText("조특법 과세특례 스트림").first(),
     ).toBeVisible({ timeout: 10_000 });
 
-    // §69 배제 안내
+    // §69 배제 안내 — 증여일(2025) 시행본 항 §30의5⑪ (2022.12.31.까지 ⑩ · RO2612 view-gift-02)
     await expect(
-      page.getByText(/§30의5⑫/).first(),
+      page.getByText(/§30의5⑪/).first(),
     ).toBeVisible({ timeout: 10_000 });
 
     // 특례 세액 250,000,000 (30억 - 5억 = 25억, × 10%)
@@ -200,9 +200,9 @@ test.describe("조특법 특례 2-스트림 분리과세 UI", () => {
       page.getByText("조특법 과세특례 스트림").first(),
     ).toBeVisible({ timeout: 10_000 });
 
-    // 결과 검증: 최종 납부세액 합산 카드
+    // 결과 검증: 결정세액 합산 카드 (가산세 전 결정세액 합계 — RO2612 view-gift-11)
     await expect(
-      page.getByText("최종 납부세액 (일반 + 특례)").first(),
+      page.getByText("결정세액 합계 (일반 + 특례)").first(),
     ).toBeVisible({ timeout: 10_000 });
   });
 });

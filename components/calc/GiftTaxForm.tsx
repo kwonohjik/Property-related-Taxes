@@ -359,6 +359,9 @@ export function GiftTaxForm() {
           specialTreatmentType: pg.specialTreatmentType,
           donorDeceasedDate: pg.donorDeceasedDate,
           sameDonorAsCurrent: pg.sameDonorAsCurrent,
+          // §71 감면농지 회차 — 「사전증여 합산 내역」이 엔진 합산액(과세부분 ㉯)을 보인다 (RO2612 view-gift-10)
+          farmlandReductionApplied: pg.farmlandReductionApplied,
+          farmlandTaxablePortion: pg.farmlandTaxablePortion,
           // 부표 1 표시 메타 (2026-05-20) — 결과 화면 ②/③ 컬럼 표시용
           propertyCategory: pg.propertyCategory,
           propertyName: pg.propertyName,

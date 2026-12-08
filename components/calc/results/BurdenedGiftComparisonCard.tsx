@@ -41,12 +41,12 @@ export function BurdenedGiftComparisonCard({
     stockTransferTaxResults,
   );
 
+  // 차이 = 단순증여 합계 − 부담부증여 합계. 부호 기호(△·▼) 대신 산식과 ±로 적는다 — 세무 서식의 △는
+  // 음수 표기라 양수 △가 반대로 읽히고, 음수의 ▼는 「감소」로 읽혀 방향이 뒤집혔다(RO2612 view-gift-13).
   const diffText =
-    cmp.taxBurdenDiff > 0
-      ? `△ ${formatKRW(cmp.taxBurdenDiff)}`
-      : cmp.taxBurdenDiff === 0
-        ? "0"
-        : `▼ ${formatKRW(Math.abs(cmp.taxBurdenDiff))}`;
+    cmp.taxBurdenDiff < 0
+      ? `− ${formatKRW(Math.abs(cmp.taxBurdenDiff))}`
+      : formatKRW(cmp.taxBurdenDiff);
 
   return (
     <div className="rounded-xl border border-sky-200 dark:border-sky-800 bg-sky-50/40 dark:bg-sky-950/20 p-4">
@@ -91,7 +91,9 @@ export function BurdenedGiftComparisonCard({
               </td>
             </tr>
             <tr>
-              <td className="py-1.5 text-gray-700 dark:text-gray-300">세부담 차이</td>
+              <td className="py-1.5 text-gray-700 dark:text-gray-300">
+                세부담 차이 (단순증여 합계 − 부담부증여 합계)
+              </td>
               <td className="pr-4" />
               <td
                 className={`${AMOUNT_CELL} font-semibold text-sky-700 dark:text-sky-300`}

@@ -17,6 +17,7 @@
 import { useState } from "react";
 import type { TransferTaxResult } from "@/lib/tax-engine/types/transfer.types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { CalculationWarningsCard } from "@/components/calc/results/shared/CalculationWarningsCard";
@@ -242,7 +243,7 @@ function SingleTransferResultCard({
         <Row label="결정세액" value={formatKRW(result.determinedTax)} highlight />
         {result.penaltyTax > 0 && (
           <Row
-            label="감정가액 또는 환산취득가액 적용 가산세 (§114조의2①)"
+            label={`감정가액 또는 환산취득가액 적용 가산세 (${TRANSFER.BUILDING_PENALTY}①)`}
             value={formatKRW(result.penaltyTax)}
             sub
           />

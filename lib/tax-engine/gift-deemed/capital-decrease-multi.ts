@@ -19,6 +19,8 @@ import type {
 const ABSOLUTE_THRESHOLD = 300_000_000;
 /** 고가소각 — 차액 전부가 의제배당(소득세법 §17②1호)으로 과세돼 증여재산이 남지 않음(상증법 §4의2③) */
 export const DECREASE_DIVIDEND_ALL_TAXED_REASON = "의제배당 과세분 차감 후 이익 없음(§4의2③)";
+/** 검증표에서 명단에 없는 주식(발행주식총수 − 입력 주주 주식)을 묶는 행 이름 */
+export const CAPITAL_DECREASE_UNLISTED_HOLDER = "명단 외 주주";
 
 const postSharesOf = (s: CapitalDecreaseShareholder) => s.preShares - s.redeemedShares;
 const isRelated = (a: CapitalDecreaseShareholder, b: CapitalDecreaseShareholder) =>
@@ -158,22 +160,43 @@ export function calcCapitalDecreaseMulti(input: CapitalDecreaseInput): DeemedGif
     };
   });
 
-  // ─── 검증표 (잔존주주 postValue floor + 마지막 잔존 잔액 흡수 → 합계 증감 0) ───
+  // ─── 검증표 (감자 후 보유 주식 기준 postValue floor + 마지막 보유 행 잔액 흡수 → 합계 증감 0) ───
+  // RO2612 view-gift-06 — 감자후 가액은 「감자 후 보유 주식수 × 감자 후 1주당 정확값」이다.
+  //   · 일부만 소각한 주주도 남은 주식의 감자후 가액이 있다(종전: 소각 주주면 0).
+  //   · 명단 밖 주식(⑧은 명단 합계 = 발행주식총수를 요구하지 않는다)은 「명단 외 주주」 행으로 나눈다
+  //     (종전: 마지막 잔존주주가 그 몫까지 흡수해 감자후 가액·증감이 부풀었다).
+  //   표시용 검증표다 — 증여재산가액·세액 산식은 위 (4)~(7)이 정하고 여기서 바뀌지 않는다.
+  const listedPreShares = sh.reduce((a, s) => a + s.preShares, 0);
+  const unlistedPreShares = Math.max(0, preTotal - listedPreShares);
+  type VerifRow = { key: string; name: string; preShares: number; redeemedShares: number; redemptionPrice: number };
+  const verifRows: VerifRow[] = [
+    ...sh.map((s) => ({
+      key: s.id,
+      name: s.name,
+      preShares: s.preShares,
+      redeemedShares: s.redeemedShares,
+      redemptionPrice: s.redemptionPricePerShare ?? 0,
+    })),
+    ...(unlistedPreShares > 0
+      ? [{ key: "__unlisted__", name: CAPITAL_DECREASE_UNLISTED_HOLDER, preShares: unlistedPreShares, redeemedShares: 0, redemptionPrice: 0 }]
+      : []),
+  ];
+  const holders = verifRows.filter((v) => v.preShares - v.redeemedShares > 0);
   let postRunning = 0;
-  const survivorPostValue = new Map<string, number>();
-  survivors.forEach((s, idx) => {
-    const v =
-      idx < survivors.length - 1
-        ? safeMultiplyThenDivide(postSharesOf(s), postValueExactTotal, postTotal)
-        : postValueExactTotal - postRunning;
-    survivorPostValue.set(s.id, v);
-    postRunning += idx < survivors.length - 1 ? v : 0;
+  const postValueOf = new Map<string, number>();
+  holders.forEach((v, idx) => {
+    const isLast = idx === holders.length - 1;
+    const val = isLast
+      ? postValueExactTotal - postRunning
+      : safeMultiplyThenDivide(v.preShares - v.redeemedShares, postValueExactTotal, postTotal);
+    postValueOf.set(v.key, val);
+    if (!isLast) postRunning += val;
   });
-  const verification: CapitalDecreaseVerification[] = sh.map((s) => {
-    const preValue = safeMultiply(s.preShares, evalPrice);
-    const redemptionPaid = safeMultiply(s.redeemedShares, s.redemptionPricePerShare ?? 0);
-    const postValue = s.redeemedShares > 0 ? 0 : survivorPostValue.get(s.id) ?? 0;
-    return { name: s.name, preValue, redemptionPaid, postValue, delta: postValue + redemptionPaid - preValue };
+  const verification: CapitalDecreaseVerification[] = verifRows.map((v) => {
+    const preValue = safeMultiply(v.preShares, evalPrice);
+    const redemptionPaid = safeMultiply(v.redeemedShares, v.redemptionPrice);
+    const postValue = postValueOf.get(v.key) ?? 0;
+    return { name: v.name, preValue, redemptionPaid, postValue, delta: postValue + redemptionPaid - preValue };
   });
 
   // ─── 최종 조립 ───
