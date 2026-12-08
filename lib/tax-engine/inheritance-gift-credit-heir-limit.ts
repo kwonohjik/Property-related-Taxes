@@ -79,6 +79,7 @@ export function heirGiftCreditBasisFrom(
               heirsEstateValue: vr.heirsEstateValue,
               surcharge: p.generationSkipSurcharge,
               heirValue: p.taxableValueShare,
+              payableTax: p.computedTaxShare + p.generationSkipSurcharge,
             },
           }
         : {}),

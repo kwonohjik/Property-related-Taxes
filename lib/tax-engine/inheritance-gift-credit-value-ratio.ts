@@ -23,6 +23,11 @@
  *   §27 세대생략 할증은 그 상속인에게만 귀속하므로(사용자 결정 2026-12-09 할증 포함) 할증 × 가산 증여 ÷ 그 상속인
  *   과세가액 상당액을 더한다. ⑪ 산출세액 배부(현행 과세표준 상당액)는 바꾸지 않는다(1997~2000 §3① 배부는 별건).
  *
+ * 비율 상한 — 「…중 가산한 증여재산이 차지하는 비율」은 부분 ÷ 전체라 1을 넘지 않는다. 그래서
+ *   전단 한도 ≤ 산출세액, 후단 한도 ≤ 각자가 납부할 상속세액(⑪ + 그 상속인 할증 — 후단이 「각자가 납부할 상속세액에서
+ *   공제」하는 금액). 분모를 과세가액 상당액으로 본 결과 채무가 상속재산을 넘으면 약분식 비율이 1을 넘을 수 있어
+ *   (리뷰 지적 2026-12-09) 상한에 걸리면 그 금액으로 둔다 — 결과 카드에 「분모 구성 확인 필요」와 함께 밝힌다.
+ *
  * Pure Engine.
  */
 
@@ -37,9 +42,15 @@ export function isGiftCreditValueRatioEra(date: string | undefined): boolean {
   return !!date && date < GIFT_TAX_CREDIT_TAX_BASE_RATIO_FROM;
 }
 
-/** 전단·§58② 한도 = floor(산출세액 × 가산 증여재산가액 ÷ 분모). 분모 0이면 0 */
+/** 전단·§58② 비율이 1 이상(가산 증여재산가액 ≥ 분모)이라 한도 = 산출세액인가 */
+export function isValueRatioAtCap(addedGiftValue: number, denominator: number): boolean {
+  return addedGiftValue > 0 && addedGiftValue >= denominator;
+}
+
+/** 전단·§58② 한도 = floor(산출세액 × 가산 증여재산가액 ÷ 분모). 비율 1 이상이면 산출세액, 증여 0이면 0 */
 export function valueRatioLimit(tax: number, addedGiftValue: number, denominator: number): number {
-  return denominator > 0 && addedGiftValue > 0 ? safeMultiplyThenDivide(tax, addedGiftValue, denominator) : 0;
+  if (addedGiftValue <= 0) return 0;
+  return isValueRatioAtCap(addedGiftValue, denominator) ? tax : safeMultiplyThenDivide(tax, addedGiftValue, denominator);
 }
 
 /** 구 §28② 후단 상속인별 한도 기준값 (배부 엔진 산출) */
@@ -52,23 +63,38 @@ export interface HeirValueRatioBasis {
   surcharge: number;
   /** 그 상속인 과세가액 상당액(받은 재산 + 받은 가산 증여) — 할증 몫 분모 */
   heirValue: number;
+  /** 각자가 납부할 상속세액 = 그 상속인 ⑪ 산출세액 배부 + §27 할증 — 한도 상한(비율 ≤ 1) */
+  payableTax: number;
 }
 
 /**
- * 구 §28② 후단 상속인별 한도 = round(산출세액 × G ÷ 상속인 분모) + round(할증 × G ÷ 그 상속인 과세가액 상당액).
+ * 구 §28② 후단 상속인별 한도 = Min(round(산출세액 × G ÷ 상속인 분모) + round(할증 × G ÷ 그 상속인 과세가액 상당액),
+ * 각자가 납부할 상속세액). G가 상속인 분모 이상이면(비율 1 이상) 각자가 납부할 상속세액.
  * 반올림은 현행 ⑫b와 같이 round-half-up(PDF 책 1867) — 요약·배부·흡수자 재계산이 같은 함수를 써 Σ⑬ = 요약.
+ * cappedAtPayable = 상한(각자가 납부할 상속세액)에 걸렸다 — 결과 카드 표시용.
  */
-export function heirValueRatioLimit(b: HeirValueRatioBasis, giftValue: number): number {
-  if (giftValue <= 0) return 0;
-  const base =
-    b.heirsEstateValue > 0
-      ? bigIntRoundDiv(BigInt(b.computedTax) * BigInt(giftValue), BigInt(b.heirsEstateValue))
-      : 0;
+export function heirValueRatioLimitDetail(
+  b: HeirValueRatioBasis,
+  giftValue: number,
+): { limit: number; cappedAtPayable: boolean } {
+  if (giftValue <= 0) return { limit: 0, cappedAtPayable: false };
+  const payable = Math.max(0, b.payableTax);
+  if (giftValue >= b.heirsEstateValue) return { limit: payable, cappedAtPayable: true };
+  const base = bigIntRoundDiv(BigInt(b.computedTax) * BigInt(giftValue), BigInt(b.heirsEstateValue));
   const surcharge =
-    b.surcharge > 0 && b.heirValue > 0
-      ? bigIntRoundDiv(BigInt(b.surcharge) * BigInt(giftValue), BigInt(b.heirValue))
-      : 0;
-  return base + surcharge;
+    b.surcharge <= 0
+      ? 0
+      : giftValue >= b.heirValue
+        ? b.surcharge
+        : bigIntRoundDiv(BigInt(b.surcharge) * BigInt(giftValue), BigInt(b.heirValue));
+  return base + surcharge > payable
+    ? { limit: payable, cappedAtPayable: true }
+    : { limit: base + surcharge, cappedAtPayable: false };
+}
+
+/** 구 §28② 후단 상속인별 한도 (heirValueRatioLimitDetail의 limit) */
+export function heirValueRatioLimit(b: HeirValueRatioBasis, giftValue: number): number {
+  return heirValueRatioLimitDetail(b, giftValue).limit;
 }
 
 /** 증여세 §58② 한도 입력 — 현행(과세표준)·구법(재산가액) 두 축 */

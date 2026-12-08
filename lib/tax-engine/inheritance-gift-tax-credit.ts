@@ -161,7 +161,7 @@ export function calcGiftTaxCredit(
           amount: heirTotal,
           lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
           note: isGiftCreditValueRatioEra(deathDate)
-            ? `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도(2001.1.1. 전 상속개시분 ${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} — 산출세액 × (그 상속인 가산 증여재산가액) ÷ (상속재산 + 상속인·수유자 가산 증여재산가액) + 세대생략 할증 몫, 분모 구성 확인 필요) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`
+            ? `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도(2001.1.1. 전 상속개시분 ${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} — 산출세액 × (그 상속인 가산 증여재산가액) ÷ (상속재산 + 상속인·수유자 가산 증여재산가액) + 세대생략 할증 몫, 각자가 납부할 상속세액이 상한, 분모 구성 확인 필요) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`
             : `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도((산출세액 배부 + 세대생략 할증) × 과세표준 상당액 중 증여 과세표준 비율) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`,
         },
         ...(others.creditAmount > 0 ? others.breakdown : []),

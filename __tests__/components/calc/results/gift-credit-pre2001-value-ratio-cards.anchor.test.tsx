@@ -107,3 +107,50 @@ describe("증여세 §58② — TaxCreditBreakdownCard 한도 산식", () => {
     expect(s).not.toContain("분모 구성 확인 필요");
   });
 });
+
+describe("1999 상속개시 — 채무가 상속재산을 넘어 비율이 1을 넘는 사례: ⓑ 상한 표시 (리뷰 지적)", () => {
+  // 배우자 현금 2억 · 장남 현금 1억 · 채무 10억, 장남 1997 증여 10억(증여세 3억) · 며느리(비상속인) 1998 증여 10억(증여세 3억)
+  const SP = { id: "sp", relation: "spouse", name: "배우자" } as Heir;
+  const CH = { id: "ch", relation: "child", name: "장남", birthDate: "1955-01-01" } as Heir;
+  const DL = { id: "dl", relation: "other", name: "며느리", birthDate: "1958-01-01", isHeir: false } as Heir;
+  const heirs3 = [SP, CH, DL];
+  const g3: PriorGift[] = [
+    { giftDate: "1997-06-01", isHeir: true, doneeId: "ch", doneeRelation: "lineal_descendant", giftAmount: 1_000_000_000, giftTaxBase: 970_000_000, giftTaxPaid: 300_000_000 },
+    { giftDate: "1998-06-01", isHeir: false, doneeId: "dl", doneeRelation: "other_relative", giftAmount: 1_000_000_000, giftTaxBase: 995_000_000, giftTaxPaid: 300_000_000 },
+  ];
+  const item = (id: string, heirId: string, v: number) =>
+    ({ id, category: "cash", name: id, marketValue: v, heirAllocations: [{ heirId, amount: v }] });
+  const r = calcInheritanceTax({
+    decedentType: "resident", deathDate: "1999-06-01",
+    estateItems: [item("a", "sp", 200_000_000), item("b", "ch", 100_000_000)],
+    heirs: heirs3, preGiftsWithin10Years: g3, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    debtItems: [{ id: "d1", category: "debt", name: "채무", amount: 1_000_000_000, heirAllocations: [{ heirId: "sp", amount: 500_000_000 }, { heirId: "ch", amount: 500_000_000 }] }],
+    deductionInput: { heirs: heirs3, deathDate: "1999-06-01" }, creditInput: { priorGifts: g3, isFiledOnTime: true },
+  } as unknown as InheritanceTaxInput);
+
+  it("⑫ 카드: 약분식 다음에 각자가 납부할 상속세액으로 제한한 행 · ⓑ = 산출세액 배부 263,685,201", () => {
+    const s = show(HeirGiftCreditDetailCard, { result: r, heirs: heirs3 });
+    expect(r.heirAllocationResult!.perHeir.ch.priorGiftCreditLimit).toBe(263_685_201);
+    expect(s).toContain("상속재산 + 상속인·수유자 증여재산가액 295,000,000");
+    expect(s).toContain("각자가 납부할 상속세액(산출세액 배부 263,685,201)을 넘어 그 금액을 한도로 함");
+  });
+
+  it("상한에 걸리지 않은 사례(위 1999 자녀·손자)에는 제한 행이 없다", () => {
+    const s = show(HeirGiftCreditDetailCard, { result: run("1999-06-01"), heirs: [child, grandson] });
+    expect(s).not.toContain("그 금액을 한도로 함");
+  });
+
+  it("⑩ 카드: 증여재산가액이 과세가액 이상이면 비율 1 행(표시 판정 — 엔진 valueRatioLimit과 같은 헬퍼)", () => {
+    const base = show(CorporateGiftCreditDetailCard, { result: r, heirs: heirs3 });
+    expect(base).not.toContain("비율 1");
+    const a = r.heirAllocationResult!;
+    const forced = {
+      ...r,
+      heirAllocationResult: {
+        ...a,
+        perHeir: { ...a.perHeir, dl: { ...a.perHeir.dl, priorGiftCreditValueRatioGiftValue: a.giftCreditValueRatio!.taxableEstateValue } },
+      },
+    };
+    expect(show(CorporateGiftCreditDetailCard, { result: forced, heirs: heirs3 })).toContain("비율 1 — 한도 = 산출세액");
+  });
+});

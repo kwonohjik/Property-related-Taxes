@@ -9,6 +9,7 @@
  * §28① 단서: 제척기간 만료 증여세는 ⓐ에서 따로 빼서 보이고, 과세가액 5억원 이하면 ⓒ 0인 사유를 밝힌다.
  * 2001.1.1. 전 상속개시분(echo giftCreditValueRatio): 상속인 외 자연인 ⓑ = 산출세액 × 증여재산가액 ÷ 상속세 과세가액
  *   (구 §28② 전단 — 엔진 valueRatioLimit) + 「분모 구성 확인 필요」 고지. 영리법인 수증은 그 시기 ⑧·⑫에서 막는다.
+ *   증여재산가액이 과세가액 이상(비율 1 이상)이면 한도 = 산출세액인 행을 더 보인다(같은 헬퍼 판정).
  * echo: perHeir.priorGiftComputedTax/priorGiftCreditLimit/nonHeirGiftCreditLimit/nonHeirGiftCredit/
  *       priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase · corporateExemption.priorGiftCreditAmount ·
  *       heirAllocationResult.giftCreditExcludedByThreshold
@@ -21,6 +22,7 @@ import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton } from "../deduction-breakdown/shared";
 import { Frac } from "../shared/FormulaParts";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { isValueRatioAtCap } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
 
 export function CorporateGiftCreditDetailCard({
   result,
@@ -79,6 +81,7 @@ export function CorporateGiftCreditDetailCard({
                   value={formatKRW((isNatural ? p.nonHeirGiftCreditLimit : p.priorGiftCreditLimit) ?? 0)}
                 />
                 {valueRatio && isNatural ? (
+                  <>
                   <DetailRow
                     label={
                       <>
@@ -93,6 +96,15 @@ export function CorporateGiftCreditDetailCard({
                     indent
                     muted
                   />
+                  {isValueRatioAtCap(p.priorGiftCreditValueRatioGiftValue ?? 0, valueRatio.taxableEstateValue) && (
+                    <DetailRow
+                      label="→ 증여재산가액이 상속세 과세가액 이상이라 비율 1 — 한도 = 산출세액 (분모 구성 확인 필요)"
+                      value=""
+                      indent
+                      muted
+                    />
+                  )}
+                  </>
                 ) : (
                 <DetailRow
                   label={

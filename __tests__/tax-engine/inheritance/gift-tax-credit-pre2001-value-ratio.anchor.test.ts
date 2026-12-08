@@ -18,6 +18,9 @@ import { describe, expect, it } from "vitest";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
+import { balanceAllocationTotals } from "@/lib/tax-engine/inheritance-allocation-corporate";
+import { heirValueRatioLimit } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
+import type { HeirTaxBreakdown } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type {
   GiftTaxInput,
   Heir,
@@ -281,5 +284,129 @@ describe("§28② 후단 — 세대생략 수유자(손자) 수증: 할증 몫 =
     expect(p.priorGiftCredit).toBe(230_078_628);
     expect(r.creditDetail!.giftTaxCredit).toBe(230_078_628);
     expect(sumFinal(r)).toBe(r.finalTax);
+  });
+});
+
+describe("§28② 후단 한도 ≤ 각자가 납부할 상속세액 — 채무가 상속재산을 넘어 비율이 1을 넘는 사례 (1999, 리뷰 지적)", () => {
+  // 법문: 「각자가 납부할 상속세액에 … 받았거나 받을 상속재산중 가산한 증여재산이 차지하는 비율을 곱하여 계산한 금액을 한도로
+  //   각자가 납부할 상속세액에서 공제한다」 — 비율(부분 ÷ 전체)은 1을 넘지 않으므로 한도 ≤ 각자가 납부할 상속세액(⑪ + 할증).
+  // 입력: 배우자 현금 2억 · 장남 현금 1억 · 채무 10억, 장남 1997 증여 10억(증여세 3억) · 며느리(비상속인) 1998 증여 10억(증여세 3억)
+  //   과세가액 1,295,000,000 · 상속인 분모 295,000,000(= 과세가액 − 며느리 10억) · 산출세액 358,000,000 · 장남 ⑪ 263,685,201
+  //   약분식 round(358,000,000 × 10억 ÷ 2.95억) = 1,213,559,322(비율 3.39)는 장남 ⑪을 넘는다 → 한도 = ⑪ 263,685,201
+  //   (수정 전: ⑫b 1,213,559,322 · ⑫c 300,000,000 · 장남 ⑮ −32,683,320 · Σ⑮ −32,683,320 ≠ 결정세액 0)
+  const SP3: Heir = { id: "sp", relation: "spouse", name: "배우자" };
+  const CH3: Heir = { id: "ch", relation: "child", name: "장남", birthDate: "1955-01-01" };
+  const DIL = { id: "dl", relation: "other", name: "며느리", birthDate: "1958-01-01", isHeir: false } as Heir;
+  const item = (id: string, heirId: string, v: number) =>
+    ({ id, category: "cash", name: id, marketValue: v, heirAllocations: [{ heirId, amount: v }] });
+  const chGift: PriorGift = {
+    giftDate: "1997-06-01", isHeir: true, doneeId: "ch", doneeRelation: "lineal_descendant",
+    giftAmount: 1_000_000_000, giftTaxBase: 970_000_000, giftTaxPaid: 300_000_000,
+  };
+  const dlGift: PriorGift = {
+    giftDate: "1998-06-01", isHeir: false, doneeId: "dl", doneeRelation: "other_relative",
+    giftAmount: 1_000_000_000, giftTaxBase: 995_000_000, giftTaxPaid: 300_000_000,
+  };
+  const runDebt = (gifts: PriorGift[], heirs: Heir[], estate: { sp: number; ch: number }, debt: number) =>
+    calcInheritanceTax({
+      decedentType: "resident", deathDate: "1999-06-01",
+      estateItems: [item("a", "sp", estate.sp), item("b", "ch", estate.ch)],
+      heirs, preGiftsWithin10Years: gifts, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+      debtItems: [{ id: "d1", category: "debt", name: "채무", amount: debt, heirAllocations: [{ heirId: "sp", amount: debt / 2 }, { heirId: "ch", amount: debt / 2 }] }],
+      deductionInput: { heirs, deathDate: "1999-06-01" }, creditInput: { priorGifts: gifts, isFiledOnTime: true },
+    } as unknown as InheritanceTaxInput);
+
+  it("장남 ⑫b = ⑪ + 할증 263,685,201 · ⑫c 263,685,201 · ⑮ ≥ 0 · Σ⑮ = 결정세액 0", () => {
+    const r = runDebt([chGift, dlGift], [SP3, CH3, DIL], { sp: 200_000_000, ch: 100_000_000 }, 1_000_000_000);
+    const a = r.heirAllocationResult!;
+    expect(r.computedTax).toBe(358_000_000);
+    expect(a.giftCreditValueRatio?.heirsEstateValue).toBe(295_000_000);
+    const p = a.perHeir.ch;
+    expect(p.computedTaxShare).toBe(263_685_201);
+    expect(p.priorGiftCreditLimit).toBe(p.computedTaxShare + p.generationSkipSurcharge);
+    expect(p.priorGiftCredit).toBe(263_685_201);
+    expect(p.finalTax).toBe(0);
+    // 며느리 ⑩b(전단) = floor(358,000,000 × 10억 ÷ 12.95억) = 276,447,876 — 비율 1 미만이라 그대로
+    expect(a.perHeir.dl.nonHeirGiftCreditLimit).toBe(276_447_876);
+    expect(r.creditDetail!.giftTaxCredit).toBe(263_685_201 + 276_447_876);
+    expect(r.finalTax).toBe(0);
+    expect(sumFinal(r)).toBe(r.finalTax);
+  });
+
+  it("전단 ⑩b — 비상속인 증여재산가액이 과세가액을 넘으면 비율 1(한도 = 산출세액)", () => {
+    // 같은 입력에서 장남 증여 없이 며느리 증여만: 과세가액 2.95억 < 며느리 증여 10억 → 한도 = 산출세액
+    const r = runDebt([dlGift], [SP3, CH3, DIL], { sp: 200_000_000, ch: 100_000_000 }, 1_000_000_000);
+    const a = r.heirAllocationResult!;
+    expect(a.giftCreditValueRatio!.taxableEstateValue).toBeLessThan(1_000_000_000);
+    expect(a.perHeir.dl.nonHeirGiftCreditLimit).toBe(r.computedTax);
+    expect(sumFinal(r)).toBe(r.finalTax);
+  });
+});
+
+describe("증여세 §58② 2-스트림(조특법 특례 선택) — 일반 스트림도 2001.1.1. 전 증여는 재산가액 비율 (리뷰 지적 M15)", () => {
+  // 특례 선택에 증여일 연혁 게이트가 없어(⑧·⑫) 2000년 증여 + 창업자금 특례 입력이 2-스트림 엔진까지 온다.
+  // 父 1998-06-01 2억(그 회차 산출세액 38,000,000 입력·과세표준 1.7억) 뒤 2000-06-01 현금 55억 창업자금 특례 →
+  //   특례 한도 초과 5억이 일반 스트림으로: 일반 합산 증여가액 7억 · 과세표준 6.7억 · 산출세액 141,000,000
+  //   한도 = floor(141,000,000 × 2억 ÷ 7억) = 40,285,714 → 공제 Min(38,000,000, 40,285,714) = 38,000,000
+  //   (과세표준 비율이면 floor(141,000,000 × 1.7억 ÷ 6.7억) = 35,776,119 → 공제 35,776,119)
+  const prior = {
+    giftDate: "1998-06-01", donor: "father", isHeir: false, giftAmount: 200_000_000, giftTaxPaid: 0,
+    computedTax: 38_000_000, giftTaxBase: 170_000_000,
+  } as PriorGift;
+  const calc = (giftDate: string) =>
+    calcGiftTax({
+      giftDate, donorRelation: "lineal_ascendant_adult", donor: "father",
+      giftItems: [{ id: "g", category: "cash", name: "현금", marketValue: 5_500_000_000 }],
+      priorGiftsWithin10Years: [prior], isGenerationSkip: false, isMinorDonee: false,
+      deductionInput: { donorRelation: "lineal_ascendant_adult" },
+      creditInput: { isFiledOnTime: true, specialTreatment: "startup" },
+    } as GiftTaxInput);
+
+  it("2000-06-01 — ⑮ 한도 40,285,714 · echo valueRatio · 공제 38,000,000 · 결정 542,700,000", () => {
+    const r = calc("2000-06-01");
+    expect(r.computedTax).toBe(141_000_000);
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(40_285_714);
+    expect(r.priorGiftCreditDetail?.valueRatio).toEqual({ priorAddedValue: 200_000_000, aggregatedValue: 700_000_000 });
+    expect(r.creditDetail!.giftTaxCredit).toBe(38_000_000);
+    expect(r.finalTax).toBe(542_700_000);
+  });
+
+  it("2001-01-01 — 과세표준 비율 그대로(한도 35,776,119 · 결정 544,701,493)", () => {
+    const r = calc("2001-01-01");
+    expect(r.priorGiftCreditDetail?.creditLimit).toBe(35_776_119);
+    expect(r.priorGiftCreditDetail?.valueRatio).toBeUndefined();
+    expect(r.creditDetail!.giftTaxCredit).toBe(35_776_119);
+    expect(r.finalTax).toBe(544_701_493);
+  });
+});
+
+describe("흡수자 재계산 — 잔차로 ⑪이 바뀌면 상한(각자가 납부할 상속세액)도 따라간다 (balanceAllocationTotals 단위)", () => {
+  // 합성 입력: 배부대상 산출세액 1,000,001 · 장남 ⑪ 600,000 · 배우자 ⑪ 400,000 → 잔차 +1은 과세표준상당액 최다 장남이 흡수(⑪ 600,001).
+  //   장남 가산 증여재산가액 800 ≥ 상속인 분모 500 → 비율 1 이상이라 한도 = ⑪ + 할증. 재계산이 없으면 ⑫b·⑫c가 600,000에 남아 ⑬ = 1.
+  const row = (id: string, tbs: number, c11: number, giftValue: number): HeirTaxBreakdown =>
+    ({
+      heirId: id, taxBaseShare: tbs, indirectTaxBaseShare: tbs, directTaxBaseShare: 0, computedTaxShare: c11,
+      generationSkipSurcharge: 0, taxableValueShare: 1_000, priorGiftCredit: giftValue > 0 ? c11 : 0,
+      priorGiftCreditLimit: giftValue > 0 ? c11 : 0, priorGiftCreditValueRatioGiftValue: giftValue,
+      preFilingCreditTax: giftValue > 0 ? 0 : c11, filingCredit: 0, finalTax: 0, isTaxPayer: true,
+    }) as HeirTaxBreakdown;
+  const perHeir = { ch: row("ch", 600, 600_000, 800), sp: row("sp", 400, 400_000, 0) };
+  balanceAllocationTotals({
+    perHeir, payerIds: ["ch", "sp"], corporateBequestIds: [], indirectNumerator: 1_000, indirectDenominator: 1_000,
+    distributableTax: 1_000_001, computedTaxShareDenominator: 1_000, isFiledOnTime: false, filingRatePct: 0,
+    computedTaxByDonee: new Map([["ch", 900_000]]), creditTaxBaseByDonee: new Map(), giftCreditExcludedByThreshold: false,
+    giftCreditValueRatio: true,
+    valueRatioLimitOf: (h) =>
+      heirValueRatioLimit(
+        { computedTax: 1_000_001, heirsEstateValue: 500, surcharge: h.generationSkipSurcharge, heirValue: h.taxableValueShare, payableTax: h.computedTaxShare + h.generationSkipSurcharge },
+        h.priorGiftCreditValueRatioGiftValue ?? 0,
+      ),
+  });
+
+  it("장남 ⑪ 600,001 · ⑫b 600,001 · ⑫c 600,001 · ⑬ 0", () => {
+    expect(perHeir.ch.computedTaxShare).toBe(600_001);
+    expect(perHeir.ch.priorGiftCreditLimit).toBe(600_001);
+    expect(perHeir.ch.priorGiftCredit).toBe(600_001);
+    expect(perHeir.ch.preFilingCreditTax).toBe(0);
   });
 });

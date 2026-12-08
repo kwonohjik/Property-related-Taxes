@@ -509,7 +509,7 @@ export function calcHeirAllocation(
     if (valueRatioEcho) {
       if (!giftCreditExcludedByThreshold && generalGiftValue > 0) {
         priorGiftCreditLimitForEcho = heirValueRatioLimit(
-          { ...valueRatioEcho, surcharge: surchargeForHeir, heirValue: taxableValueShare },
+          { ...valueRatioEcho, surcharge: surchargeForHeir, heirValue: taxableValueShare, payableTax: computedTaxShare + surchargeForHeir },
           generalGiftValue,
         );
         if (generalGiftTax > 0) priorGiftCredit = Math.min(generalGiftTax, priorGiftCreditLimitForEcho);
@@ -605,6 +605,21 @@ export function calcHeirAllocation(
     creditTaxBaseByDonee: credit.taxBaseByDonee,
     giftCreditExcludedByThreshold,
     giftCreditValueRatio: valueRatioEcho !== undefined,
+    // 2001.1.1. 전 상속개시분 — 흡수자 ⑪이 바뀌면 한도 상한(각자가 납부할 상속세액)도 바뀌므로 같은 헬퍼로 다시 낸다
+    ...(valueRatioEcho
+      ? {
+          valueRatioLimitOf: (h: HeirTaxBreakdown) =>
+            heirValueRatioLimit(
+              {
+                ...valueRatioEcho,
+                surcharge: h.generationSkipSurcharge,
+                heirValue: h.taxableValueShare,
+                payableTax: h.computedTaxShare + h.generationSkipSurcharge,
+              },
+              h.priorGiftCreditValueRatioGiftValue ?? 0,
+            ),
+        }
+      : {}),
   });
 
   // 13-11 보강: §29·§30 세액공제 납부비율 안분 + ⑬ 음수 재배부 (⑭·⑮ 재계산)

@@ -126,8 +126,13 @@ export interface BalanceInput {
   creditTaxBaseByDonee: Map<string, number>;
   /** §28① 단서 후단(과세가액 5억원 이하) — true면 흡수자 ⑫ 재계산 없음(상속인별 루프가 이미 0) */
   giftCreditExcludedByThreshold: boolean;
-  /** 2001.1.1. 전 상속개시분(구 §28② 재산가액 비율) — 한도가 ⑪과 무관하므로 흡수자 ⑫ 한도를 다시 내지 않는다 */
+  /** 2001.1.1. 전 상속개시분(구 §28② 재산가액 비율) — 과세표준 비율로 흡수자 ⑫ 한도를 다시 내지 않는다 */
   giftCreditValueRatio: boolean;
+  /**
+   * 2001.1.1. 전 상속개시분 흡수자 ⑫b 재계산 — 한도 상한(각자가 납부할 상속세액 = ⑪ + 할증)이 ⑪을 따라가므로
+   * 배부 엔진과 같은 heirValueRatioLimit로 다시 낸다(inheritance-allocation.ts가 넘긴다).
+   */
+  valueRatioLimitOf?: (h: HeirTaxBreakdown) => number;
 }
 
 /**
@@ -209,6 +214,12 @@ export function balanceAllocationTotals(b: BalanceInput): number {
         BigInt(ab.computedTaxShare + ab.generationSkipSurcharge) * BigInt(generalAb),
         BigInt(ab.taxBaseShare),
       );
+      ab.priorGiftCreditLimit = newLimit;
+      const specialAb = b.specialTaxByDonee?.get(absorberId) ?? 0;
+      const giftTaxPaidAb = (b.computedTaxByDonee.get(absorberId) ?? 0) - specialAb;
+      ab.priorGiftCredit = (giftTaxPaidAb > 0 ? Math.min(giftTaxPaidAb, newLimit) : 0) + specialAb;
+    } else if (b.valueRatioLimitOf && !b.giftCreditExcludedByThreshold && (ab.priorGiftCreditValueRatioGiftValue ?? 0) > 0) {
+      const newLimit = b.valueRatioLimitOf(ab);
       ab.priorGiftCreditLimit = newLimit;
       const specialAb = b.specialTaxByDonee?.get(absorberId) ?? 0;
       const giftTaxPaidAb = (b.computedTaxByDonee.get(absorberId) ?? 0) - specialAb;

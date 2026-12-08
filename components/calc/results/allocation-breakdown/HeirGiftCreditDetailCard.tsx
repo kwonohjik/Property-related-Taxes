@@ -7,6 +7,7 @@
  * §28① 단서: 제척기간 만료 증여세는 ⓐ에 남기고 따로 빼서 보인다(⑫a 서식 칸 그대로), 과세가액 5억원 이하면 ⓒ 0과 사유.
  * 2001.1.1. 전 상속개시분(echo giftCreditValueRatio): ⓑ = 산출세액 × 증여재산가액 ÷ (상속재산 + 상속인·수유자 가산 증여재산가액)
  *   + 할증 × 증여재산가액 ÷ 그 상속인 과세가액 상당액(구 §28② 후단 — 엔진 heirValueRatioLimit) + 「분모 구성 확인 필요」 고지.
+ *   비율이 1 이상이거나 약분식이 각자가 납부할 상속세액(⑪ + 할증)을 넘으면 그 금액으로 제한한 행을 더 보인다(같은 헬퍼 판정).
  * echo: perHeir[h].priorGiftComputedTax/priorGiftCreditLimit/priorGiftCredit/computedTaxShare/
  *       directTaxBaseShare/priorGiftSpecialTaxBase/priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase/taxBaseShare ·
  *       heirAllocationResult.giftCreditExcludedByThreshold
@@ -20,6 +21,7 @@ import { DetailTable, DetailRow, ExpandButton } from "../deduction-breakdown/sha
 import { Frac } from "../shared/FormulaParts";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { INH } from "@/lib/tax-engine/legal-codes";
+import { heirValueRatioLimitDetail } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
 
 /** R2: 납세의무자(엔진 isTaxPayer)의 사전증여 증여세 산출세액 합 (⑫ 표시 조건) — 영리법인·상속인 외 자연인은 ⑩ */
 export function hasHeirGiftCredit(result: InheritanceTaxResult, heirs: Heir[]): boolean {
@@ -104,6 +106,7 @@ export function HeirGiftCreditDetailCard({
                   <>
                     <DetailRow label={`${name} ⓑ 공제 한도`} value={formatKRW(p.priorGiftCreditLimit ?? 0)} />
                     {valueRatio ? (
+                      <>
                       <DetailRow
                         label={
                           <>
@@ -127,6 +130,23 @@ export function HeirGiftCreditDetailCard({
                         indent
                         muted
                       />
+                      {heirValueRatioLimitDetail(
+                        {
+                          ...valueRatio,
+                          surcharge: p.generationSkipSurcharge,
+                          heirValue: p.taxableValueShare,
+                          payableTax: p.computedTaxShare + p.generationSkipSurcharge,
+                        },
+                        p.priorGiftCreditValueRatioGiftValue ?? 0,
+                      ).cappedAtPayable && (
+                        <DetailRow
+                          label={`→ 비율이 1을 넘거나 위 금액이 각자가 납부할 상속세액(산출세액 배부 ${formatKRW(p.computedTaxShare)}${p.generationSkipSurcharge > 0 ? ` + 세대생략 할증 ${formatKRW(p.generationSkipSurcharge)}` : ""})을 넘어 그 금액을 한도로 함 — 분모 구성 확인 필요`}
+                          value=""
+                          indent
+                          muted
+                        />
+                      )}
+                      </>
                     ) : (
                     <DetailRow
                       label={
