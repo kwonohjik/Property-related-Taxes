@@ -317,6 +317,11 @@ export const PROPERTY_CONST = {
    * 시행 이후 납세의무 성립분부터). 2021.1.1. 시행본(MST 225379) §147②에는 §118이 없다.
    */
   INSTALLMENT_FIRE_SERVICE_FROM_YEAR: 2022,
+  /**
+   * 운영 예규 법118-1(재산세 분납범위와 방법) 제정 시행 과세연도 — 행정안전부예규 제74호(2019.5.31. 발령, 2019.6.1. 시행).
+   * 그 전 과세연도 결과는 예규 대신 지방세법 §112①(「합산하여 산출한 세액을 재산세액으로 부과」)을 근거로 표기한다.
+   */
+  INSTALLMENT_RULING_FROM_YEAR: 2019,
 
   // ── 과세표준 절사 ──
   /** 과세표준 절사 단위 (천원) */
@@ -363,17 +368,13 @@ export interface PropertyInstallmentSplitEra {
   threshold: number;
   splitUpper: number;
   periodText: string;
-  /** 해당 구간의 법 §118 인용 */
-  law: string;
-  /** 해당 구간의 시행령 §116① 인용 */
-  decree: string;
 }
 
 export const PROPERTY_INSTALLMENT_SPLIT_ERAS: readonly PropertyInstallmentSplitEra[] = [
-  { fromYear: 2011, threshold: 5_000_000, splitUpper: 10_000_000, periodText: "45일", law: "구 지방세법 §118", decree: "구 지방세법 시행령 §116①" },
-  { fromYear: 2018, threshold: 5_000_000, splitUpper: 10_000_000, periodText: "2개월", law: "구 지방세법 §118", decree: "구 지방세법 시행령 §116①" },
-  { fromYear: 2020, threshold: 2_500_000, splitUpper: 5_000_000, periodText: "2개월", law: "구 지방세법 §118", decree: PROPERTY.INSTALLMENT_SPLIT_AMOUNT },
-  { fromYear: 2024, threshold: 2_500_000, splitUpper: 5_000_000, periodText: "3개월", law: PROPERTY.INSTALLMENT_SPLIT, decree: PROPERTY.INSTALLMENT_SPLIT_AMOUNT },
+  { fromYear: 2011, threshold: 5_000_000, splitUpper: 10_000_000, periodText: "45일" },
+  { fromYear: 2018, threshold: 5_000_000, splitUpper: 10_000_000, periodText: "2개월" },
+  { fromYear: 2020, threshold: 2_500_000, splitUpper: 5_000_000, periodText: "2개월" },
+  { fromYear: 2024, threshold: 2_500_000, splitUpper: 5_000_000, periodText: "3개월" },
 ];
 
 // ============================================================

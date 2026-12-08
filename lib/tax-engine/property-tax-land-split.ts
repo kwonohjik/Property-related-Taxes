@@ -7,7 +7,8 @@
  * `calculateSeparateAggregateTax`(다필지·지자체 안분)는 호출하지 않는다 — 단일 필지 경로는 그 함수의 세부담상한·안분이 필요 없다.
  */
 import { PROPERTY_SEPARATE } from "./legal-codes";
-import { calcSurtax, calcInstallment, installmentWarnings } from "./property-tax-surtax";
+import { calcSurtax, calcInstallment } from "./property-tax-surtax";
+import { installmentWarnings } from "./property-tax-surtax";
 import { buildCapEcho } from "./property-tax-cap-echo";
 import { buildTaxpayerOutcome } from "./property-taxpayer";
 import { calculateLandClassTax } from "./property-land-split-tax";

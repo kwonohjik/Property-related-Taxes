@@ -6,7 +6,8 @@
  */
 
 import { applyRate } from "./tax-utils";
-import { PROPERTY, PROPERTY_CONST, PROPERTY_INSTALLMENT_SPLIT_ERAS } from "./legal-codes";
+import { PROPERTY, PROPERTY_CONST } from "./legal-codes";
+import { PROPERTY_INSTALLMENT_SPLIT_ERAS } from "./legal-codes";
 import type { PropertyInstallmentSplitEra } from "./legal-codes";
 import type {
   PropertyTaxInput,
@@ -174,8 +175,14 @@ export function installmentWarnings(installment: InstallmentInfo): string[] {
 export interface InstallmentContext {
   /** 도시지역분·지방교육세·지역자원시설세 합계 — 주택 7·9월 각 기분 실납부액(총 납부세액 ÷ 2) 산정용 */
   totalSurtax: number;
-  /** 세부담상한 적용 후 결정된 §112 도시지역분 — 비주택 분할납부 기준 세액(재산세액)에 포함 */
+  /**
+   * 분할납부 기준 세액(재산세액)에 포함하는 §112 도시지역분 — 주택은 경과조치(부칙 §15)로 세부담상한(§122)을 적용한 값.
+   * 비주택은 §122 상한을 도시지역분에 적용하지 않은 값이다(본세에만 상한 적용 — 도시지역분의 직전 연도 상당액 입력이 없어
+   * 상한을 계산하지 못하는 기존 동작, 확인 필요). 상한이 걸린 비주택은 분할 대상 판정·분할액이 과대할 수 있다.
+   */
   urbanAreaTax: number;
+  /** 주택 소방분 지역자원시설세(§146④ 단서) 산출액 — 주택 §147② 준용 안내 판정용(미전달·0 = 소방분 없음) */
+  regionalResourceTax?: number;
   /** 과세연도(재산세 납세의무 성립일 6.1. 기준) — §118·시행령 §116① 연혁 구간 선택 */
   taxYear: number;
 }
@@ -183,7 +190,7 @@ export interface InstallmentContext {
 export function calcInstallment(
   determinedTax: number,
   objectType: PropertyTaxInput["objectType"],
-  { totalSurtax, urbanAreaTax, taxYear }: InstallmentContext,
+  { totalSurtax, urbanAreaTax, regionalResourceTax, taxYear }: InstallmentContext,
 ): InstallmentInfo {
   const era = resolveInstallmentSplitEra(taxYear);
 
@@ -211,6 +218,9 @@ export function calcInstallment(
             housingSplitNotice: true as const,
             splitThreshold: era.threshold,
             splitPeriodText: era.periodText,
+            // 주택 건물분 소방분(§146④ 단서)이 있고 2022년분부터면 §147② 준용 안내
+            ...((regionalResourceTax ?? 0) > 0 &&
+              taxYear >= PROPERTY_CONST.INSTALLMENT_FIRE_SERVICE_FROM_YEAR && { fireServiceSplitNotice: true as const }),
           }
         : { splitEraUnverified: true as const }),
     };
@@ -242,7 +252,7 @@ export function calcInstallment(
     splitThreshold: era.threshold,
     splitUpper: era.splitUpper,
     splitPeriodText: era.periodText,
-    // 소방분 지역자원시설세는 2022.1.1.~ 「재산세를 분할납부하는 경우에만」 §118 준용(§147②) — 건축물·선박분
+    // 소방분 지역자원시설세는 2022.1.1.~ 「재산세를 분할납부하는 경우에만」 §118 준용(§147②) — 건축물·선박분(주택 건물분은 위 주택 분기)
     ...((objectType === "building" || objectType === "vessel") &&
       taxYear >= PROPERTY_CONST.INSTALLMENT_FIRE_SERVICE_FROM_YEAR && { fireServiceSplitNotice: true as const }),
   };

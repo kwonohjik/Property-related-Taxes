@@ -57,19 +57,51 @@ describe("view-07 — 재산세 분납 안내 카드", () => {
     expect(text).toContain("최대");
   });
 
-  it("splitAmountRule echo 없는 비주택 이력(종전 1/2 균등) — 금액 없이 기준 문구만", () => {
-    const result = calculatePropertyTax({ objectType: "building", publishedPrice: 2_000_000_000 } as unknown as Input);
+  /** echo(splitAmountRule·split*)가 없는 옛 비주택 이력 카드 텍스트 — 과세연도는 targetDate로 정한다 */
+  const legacyNonHousingText = (targetDate: string) => {
+    const result = calculatePropertyTax({ objectType: "building", publishedPrice: 2_000_000_000, targetDate } as unknown as Input);
     const legacy = {
       ...result,
       installment: { eligible: true, firstPayment: 1_750_000, secondPayment: 1_750_000, basis: "non_housing" as const },
     };
     const { container } = render(<PropertyTaxResultView result={legacy} />);
-    const text = container.querySelector('[data-print-id="installment"]')?.textContent ?? "";
+    return container.querySelector('[data-print-id="installment"]')?.textContent ?? "";
+  };
+
+  it("splitAmountRule echo 없는 비주택 이력(종전 1/2 균등) — 금액은 숨기고 그 과세연도의 법정 기준 문구는 엔진 연혁 헬퍼로 채운다(2026: 250만원·3개월)", () => {
+    const text = legacyNonHousingText("2026-06-01");
     expect(text).toContain("지방세법 §118");
     expect(text).toContain("지방세법 시행령 §116①");
     expect(text).not.toContain("1,750,000");
     expect(text).not.toContain("납부기한까지 납부");
+    expect(text).toContain("250만원을 초과");
+    expect(text).toContain("납부기한이 지난 날부터 3개월 이내");
+    expect(text).toContain("500만원 이하이면 250만원을 초과하는 금액");
+    expect(text).toContain("지방세관계법 운영 예규 법118-1 1.②");
+  });
+
+  it("echo 없는 옛 이력 2018 과세연도 — 500만원·1천만원·2개월 · 예규(2019.6.1. 제정본) 시행일 전 연도라 예규 대신 §112①", () => {
+    const text = legacyNonHousingText("2018-06-01");
+    expect(text).toContain("500만원을 초과");
+    expect(text).toContain("납부기한이 지난 날부터 2개월 이내");
+    expect(text).toContain("1천만원 이하이면 500만원을 초과하는 금액");
+    expect(text).not.toContain("운영 예규");
+    expect(text).toContain("지방교육세도 함께 분납 처리됩니다");
+  });
+
+  it("echo 없는 옛 이력 2010 과세연도(2011년 전) — 현행 기준을 조용히 적용하지 않고 「확인 필요」", () => {
+    const text = legacyNonHousingText("2010-06-01");
+    expect(text).toContain("과세연도(2010년) 기준은 확인하지 못했습니다");
     expect(text).not.toContain("250만원");
+    expect(text).not.toContain("500만원을 초과");
+  });
+
+  it("새 결과 2018 과세연도 — echo가 있어도 예규 인용 없이 §112①(법118-1은 2019.6.1. 제정)", () => {
+    const { text } = installmentCard({ objectType: "building", publishedPrice: 4_571_428_572, targetDate: "2018-06-01" });
+    expect(text).toContain("지방세법 §112①");
+    expect(text).not.toContain("운영 예규");
+    const { text: t2026 } = installmentCard({ objectType: "building", publishedPrice: 2_000_000_000, isUrbanArea: true, targetDate: "2026-06-01" });
+    expect(t2026).toContain("지방세관계법 운영 예규 법118-1 1.①");
   });
 
   it("주택 공시 10억 — 종전 §115 7월·9월 1/2 안내 유지 (회귀)", () => {
@@ -139,6 +171,16 @@ describe("view-07 — 재산세 분납 안내 카드", () => {
     expect(text).toContain("판정 단위(기분별·연세액)는 관할 시·군·구 확인 필요");
     expect(text).toContain("지방교육세 분할 금액은 관할 시·군·구 확인 필요");
     expect(text).not.toContain("분할납부세액");
+  });
+
+  it("주택 30억 도시지역 + 건물분 소방분 — §118 안내와 함께 소방분 §147② 준용 안내(건물분 없으면 안내 없음)", () => {
+    const base = { objectType: "housing", publishedPrice: 3_000_000_000, isUrbanArea: true };
+    const { result, text } = installmentCard({ ...base, housingBuildingValue: 500_000_000 });
+    expect(result.installment.fireServiceSplitNotice).toBe(true);
+    expect(text).toContain("소방분 지역자원시설세는 재산세를 분할납부하는 경우에 한해");
+    expect(text).toContain("지방세법 §147②");
+    cleanup();
+    expect(installmentCard(base).text).not.toContain("소방분");
   });
 
   it("주택 10억(기분 재산세액 기준액 이하) — §118 안내 문구 없음", () => {

@@ -662,7 +662,7 @@ export function PropertyTaxResultView({ result }: Props) {
       {/* ─── 분납 안내 ─── */}
       {installment.eligible && (
         <PrintSection id="installment" selectedIds={selectedPrintIds}>
-          <PropertyInstallmentNotice installment={installment} />
+          <PropertyInstallmentNotice installment={installment} targetDate={result.targetDate} />
         </PrintSection>
       )}
 

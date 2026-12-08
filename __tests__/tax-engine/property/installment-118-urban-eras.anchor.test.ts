@@ -177,3 +177,128 @@ describe("③ 주택 — §115①3호 1/2 불변 · §118 안내 플래그만", 
     expect(r.splitEraUnverified).toBe(true);
   });
 });
+
+describe("RO2612 prop-118-installment 리뷰 — 소방분 §147② 안내 연도 경계(2022년분부터)", () => {
+  const fire = (objectType: "building" | "vessel", taxYear: number) =>
+    calcInstallment(3_000_000, objectType, { totalSurtax: 0, urbanAreaTax: 0, taxYear }).fireServiceSplitNotice;
+
+  it("건축물·선박 — 2021년분은 안내 없음, 2022년분부터 안내(법률 제18655호 부칙 제2조)", () => {
+    expect(fire("building", 2021)).toBeUndefined();
+    expect(fire("building", 2022)).toBe(true);
+    expect(fire("vessel", 2021)).toBeUndefined();
+    expect(fire("vessel", 2022)).toBe(true);
+  });
+
+  it("토지는 소방분 과세대상이 아니라 안내 없음", () => {
+    expect(fire("building", 2026)).toBe(true);
+    expect(calcInstallment(3_000_000, "land", { totalSurtax: 0, urbanAreaTax: 0, taxYear: 2026 }).fireServiceSplitNotice).toBeUndefined();
+  });
+
+  it("주택 — §118 안내가 켜지고 소방분(건물분)이 산출되며 2022년분 이후일 때만 안내", () => {
+    const ctx = { totalSurtax: 2_100_000, urbanAreaTax: 2_100_000, regionalResourceTax: 50_000 };
+    expect(calcInstallment(3_000_000, "housing", { ...ctx, taxYear: 2026 }).fireServiceSplitNotice).toBe(true);
+    expect(calcInstallment(3_000_000, "housing", { ...ctx, taxYear: 2022 }).fireServiceSplitNotice).toBe(true);
+    expect(calcInstallment(3_000_000, "housing", { ...ctx, taxYear: 2021 }).fireServiceSplitNotice).toBeUndefined();
+    // 소방분 없음(주택 건물분 미입력)
+    expect(calcInstallment(3_000_000, "housing", { ...ctx, regionalResourceTax: 0, taxYear: 2026 }).fireServiceSplitNotice).toBeUndefined();
+    expect(calcInstallment(3_000_000, "housing", { ...ctx, regionalResourceTax: undefined, taxYear: 2026 }).fireServiceSplitNotice).toBeUndefined();
+    // §118 안내(기분 재산세액 > 기준액) 없으면 소방분 안내도 없음
+    expect(
+      calcInstallment(300_000, "housing", { totalSurtax: 100_000, urbanAreaTax: 0, regionalResourceTax: 50_000, taxYear: 2026 }).fireServiceSplitNotice,
+    ).toBeUndefined();
+  });
+
+  it("엔진 전 경로: 주택 30억 도시지역 + 건물분 시가표준액 입력 → 안내 켜짐 · 건물분 없으면 꺼짐(결정세액·총납부세액은 소방분만큼만 차이)", () => {
+    const base = { objectType: "housing", publishedPrice: 3_000_000_000, isUrbanArea: true } as const;
+    const without = calculatePropertyTax(base as unknown as Input);
+    const withFire = calculatePropertyTax({ ...base, housingBuildingValue: 500_000_000 } as unknown as Input);
+    expect(withFire.surtax.regionalResourceTax).toBeGreaterThan(0);
+    expect(withFire.installment.fireServiceSplitNotice).toBe(true);
+    expect(without.installment.fireServiceSplitNotice).toBeUndefined();
+    expect(withFire.determinedTax).toBe(without.determinedTax);
+    expect(withFire.totalPayable).toBe(without.totalPayable + withFire.surtax.regionalResourceTax);
+  });
+});
+
+describe("RO2612 prop-118-installment 리뷰 — 토지 분류별·분리과세 이관 경로 배선(도시지역분·과세연도·경고)", () => {
+  const land = (over: Record<string, unknown>) =>
+    calculatePropertyTax({ objectType: "land", landTaxType: "comprehensive_aggregate", publishedPrice: 1_000_000_000, otherComprehensiveValue: 0, targetDate: "2026-06-01", ...over } as unknown as Input);
+
+  it("종합합산 토지 10억 도시지역 — 본세 3,250,000 + 도시지역분 980,000 = 4,230,000 → 납기 내 2,500,000 · 분할 1,730,000 · 결정세액·총납부세액 불변", () => {
+    const r = land({ isUrbanArea: true });
+    expect(r.determinedTax).toBe(3_250_000);
+    expect(r.surtax.urbanAreaTax).toBe(980_000);
+    expect(r.totalPayable).toBe(4_880_000);
+    expect(r.installment.eligible).toBe(true);
+    expect(r.installment.splitBase).toBe(4_230_000);
+    expect(r.installment.splitUrbanAreaTax).toBe(980_000);
+    expect(r.installment.firstPayment).toBe(2_500_000);
+    expect(r.installment.secondPayment).toBe(1_730_000);
+  });
+
+  it("같은 토지 도시지역 아님 — 본세 3,250,000만 기준(분할 750,000)", () => {
+    const r = land({ isUrbanArea: false });
+    expect(r.installment.splitBase).toBe(3_250_000);
+    expect(r.installment.secondPayment).toBe(750_000);
+  });
+
+  it("과세연도 배선 — 2019 과세연도는 500만원 구간(본세 3,250,000+도시지역분 980,000 = 4,230,000 ≤ 500만원 → 비대상) · 기준액 echo", () => {
+    const r = land({ isUrbanArea: true, targetDate: "2019-06-01" });
+    expect(r.installment.eligible).toBe(false);
+    expect(r.installment.firstPayment).toBe(r.determinedTax + r.surtax.urbanAreaTax);
+  });
+
+  it("경고 배선 — 2010 과세연도는 「과세연도 기준 확인 필요」 경고", () => {
+    const r = land({ isUrbanArea: true, targetDate: "2010-06-01" });
+    expect(r.installment.eligible).toBe(false);
+    expect(r.installment.splitEraUnverified).toBe(true);
+    expect(r.warnings.some((w) => w.includes("확인 필요") && w.includes("분할납부"))).toBe(true);
+  });
+
+  const F_ITEM = {
+    isFactoryLand: true, factoryLocation: "industrial_zone", factoryTotalLandArea: 15000, factoryFloorArea: 1200, factoryAreaRatePercent: 12,
+  };
+  const factory = (over: Record<string, unknown>) =>
+    calculatePropertyTax({
+      objectType: "land", landTaxType: "separated", publishedPrice: 1_500_000_000, targetDate: "2026-06-01",
+      separateTaxationItem: F_ITEM, otherComprehensiveValue: 0, ...over,
+    } as unknown as Input);
+
+  it("분리과세 공장용지 초과분 이관 도시지역 — 본세 2,480,000 + 도시지역분 1,470,000 = 3,950,000 → 납기 내 2,500,000 · 분할 1,450,000 · 총납부세액 불변", () => {
+    const r = factory({ isUrbanArea: true });
+    expect(r.determinedTax).toBe(2_480_000);
+    expect(r.surtax.urbanAreaTax).toBe(1_470_000);
+    expect(r.totalPayable).toBe(4_446_000);
+    expect(r.installment.splitBase).toBe(3_950_000);
+    expect(r.installment.firstPayment).toBe(2_500_000);
+    expect(r.installment.secondPayment).toBe(1_450_000);
+  });
+
+  it("분리과세 이관 경로 과세연도·경고 배선 — 2010 과세연도는 확인 필요 경고", () => {
+    const r = factory({ isUrbanArea: true, targetDate: "2010-06-01" });
+    expect(r.installment.splitEraUnverified).toBe(true);
+    expect(r.warnings.some((w) => w.includes("확인 필요") && w.includes("분할납부"))).toBe(true);
+  });
+
+  it("분리과세(초과 없음) 경로 경고 배선 — 2010 과세연도 회원제 골프장은 확인 필요 경고", () => {
+    const r = calculatePropertyTax({
+      objectType: "land", landTaxType: "separated", publishedPrice: 100_000_000, targetDate: "2010-06-01",
+      separateTaxationItem: { isGolfCourse: true, golfCourseType: "member" },
+    } as unknown as Input);
+    expect(r.installment.splitEraUnverified).toBe(true);
+    expect(r.warnings.some((w) => w.includes("확인 필요") && w.includes("분할납부"))).toBe(true);
+  });
+
+  it("분리과세(초과 없음) 경로 과세연도 배선 — 2019 과세연도 회원제 골프장(4%) 1억 → 본세 2,800,000 ≤ 500만원 비대상", () => {
+    const r = calculatePropertyTax({
+      objectType: "land", landTaxType: "separated", publishedPrice: 100_000_000, targetDate: "2019-06-01",
+      separateTaxationItem: { isGolfCourse: true, golfCourseType: "member" },
+    } as unknown as Input);
+    expect(r.installment.eligible).toBe(false);
+    const r26 = calculatePropertyTax({
+      objectType: "land", landTaxType: "separated", publishedPrice: 100_000_000, targetDate: "2026-06-01",
+      separateTaxationItem: { isGolfCourse: true, golfCourseType: "member" },
+    } as unknown as Input);
+    expect(r26.installment.eligible).toBe(true);
+  });
+});

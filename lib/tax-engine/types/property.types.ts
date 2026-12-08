@@ -343,11 +343,11 @@ export interface InstallmentInfo {
   eligible: boolean;
   /** 1차 납부액 — 주택: 7월 / 비주택: 납부기한까지 납부할 세액 */
   firstPayment: number;
-  /** 2차 납부액 — 주택: 9월 / 비주택: 분할납부세액(납부기한이 지난 날부터 3개월 이내) */
+  /** 2차 납부액 — 주택: 9월 / 비주택: 분할납부세액(납부기한이 지난 날부터 과세연도별 기간 이내 — `splitPeriodText`) */
   secondPayment: number;
   /**
    * 분납 근거 echo (세액 무관 — 결과 화면 문구 분기용, RO2612 view-acq-prop-comp-07).
-   * housing = §115①3호 7·9월 1/2 / non_housing = §118 분할납부(납부기한이 지난 날부터 3개월 이내).
+   * housing = §115①3호 7·9월 1/2 / non_housing = §118 분할납부(납부기한이 지난 날부터 과세연도별 기간 이내 — `splitPeriodText`).
    * 이 필드 이전에 저장된 이력에는 없다.
    */
   basis?: "housing" | "non_housing";
@@ -375,7 +375,7 @@ export interface InstallmentInfo {
    * 금액은 계산하지 않는다(판정 단위 — 기분별·연세액 — 근거 미확보). 7월·9월 1/2(§115①3호) 금액은 그대로.
    */
   housingSplitNotice?: true;
-  /** 소방분 지역자원시설세 §147② 준용 안내 대상(2022년분부터, 건축물·선박) */
+  /** 소방분 지역자원시설세 §147② 준용 안내 대상(2022년분부터) — 건축물·선박, 주택은 건물분 소방분(§146④ 단서)이 산출되고 `housingSplitNotice`일 때 */
   fireServiceSplitNotice?: true;
   /** 2011년 전 과세연도 — §118 분할납부 기준 근거 미확보로 안내·금액을 싣지 않았다(확인 필요) */
   splitEraUnverified?: true;
