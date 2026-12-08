@@ -37,6 +37,7 @@ import { resolveBasisTax } from "./property-tax-recompute";
 import { resolvePropertyTaxBaseDate } from "./property-separate-requirements";
 import { format } from "./utc-date";
 import { buildCapEcho } from "./property-tax-cap-echo";
+import { resolveNonHousingUrbanCap } from "./property-tax-urban-cap";
 import {
   computeHousingTransitionalStep3,
   applyTaxCap,
@@ -486,11 +487,13 @@ export function calculatePropertyTax(
   //   주택(2024~2028): 부칙 제15조 경과조치(종전 §122 105/110/130%) — 직전본세 입력 시에만.
   //     종부세 내부 calculatePropertyTax 호출(직전본세 미전달)은 미적용 → 종부세 회귀 0 (설계 C2).
   //   비주택·주택(2023↓·2029↑): 기존 applyTaxCap(주택 §122 단서 pass-through·비주택 150%).
+  //   비주택 도시지역분(건축물): 본세와 각각 150%(§122 괄호 「각각의 세액」·시행령 §118) — property-tax-urban-cap.ts.
   const calculatedTaxBeforeCap = calculatedTax;
   let determinedTax: number;
   let taxCapRateResult: number;
   let capEcho: ReturnType<typeof buildCapEcho> = {};
   let housingTransitionalCap: PropertyTaxResult["housingTransitionalCap"];
+  let nonHousingUrbanCap: PropertyTaxResult["nonHousingUrbanCap"];
   // [v2 §118 본문] 도시지역분 세부담상한 적용 후 값 — calcSurtax 주입용 (미적용 시 undefined → 산출 그대로)
   let overrideUrbanTax: number | undefined;
 
@@ -524,6 +527,13 @@ export function calculatePropertyTax(
     warnings.push(...capResult.warnings);
     legalBasis.push(capResult.legalBasis);
     capEcho = buildCapEcho(input, basisMain, taxYear - 1);
+    const urbanCap = resolveNonHousingUrbanCap({
+      input, taxYear, urbanTaxBase: effectiveTaxBase, recomputeAvailable: true, transferredFromSeparate: false,
+    });
+    overrideUrbanTax = urbanCap.overrideUrbanTax;
+    nonHousingUrbanCap = urbanCap.echo;
+    warnings.push(...urbanCap.warnings);
+    legalBasis.push(...urbanCap.legalBasis);
   }
 
   // 주택 건물분 소방분 과세표준 = 건물분가액 × FMR (§146④ 단서).
@@ -542,13 +552,13 @@ export function calculatePropertyTax(
     input.isUrbanArea ?? false,
     input.fireHazardClass, // 화재위험 중과 (building 외에는 calcSurtax 내부 게이트로 무영향)
     housingFireServiceTaxBase, // 주택 건물분 소방분 과세표준 (§146④ 단서)
-    overrideUrbanTax, // 도시지역분 세부담상한 적용 후 값 (주택 부칙 §15 v2, §118 본문) — 미적용 시 undefined
+    overrideUrbanTax, // 도시지역분 세부담상한 적용 후 값 (주택 부칙 §15 v2 · 비주택 §122 각각 상한) — 미적용 시 undefined
   );
   legalBasis.push(...surtaxResult.legalBasis);
 
   // ── Step 5: 분납 안내 ──
   //   비주택 분할납부(§118) 기준 세액 = 본세(상한 적용 후) + 도시지역분(§112①·운영예규 법118-1) · 과세연도별 기준(시행령 §116①).
-  //   도시지역분은 주택 경과조치 경로(overrideUrbanTax)만 §122 상한 적용 후 값 — 비주택은 상한 미적용(기존 동작, 확인 필요)
+  //   도시지역분은 §122 상한 적용 후 값(주택 경과조치·비주택 각각 상한 모두 overrideUrbanTax → surtax.urbanAreaTax)
   const installment = calcInstallment(determinedTax, input.objectType, {
     totalSurtax: surtaxResult.totalSurtax,
     urbanAreaTax: surtaxResult.surtax.urbanAreaTax,
@@ -586,6 +596,7 @@ export function calculatePropertyTax(
     targetDate,
     ...capEcho,
     ...(housingTransitionalCap && { housingTransitionalCap }),
+    ...(nonHousingUrbanCap && { nonHousingUrbanCap }),
     ...selectTaxpayerOutcome(taxpayerResult, input, coShares, determinedTax, totalPayable),
   };
 }

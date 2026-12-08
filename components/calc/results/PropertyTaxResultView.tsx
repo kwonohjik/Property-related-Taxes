@@ -354,6 +354,7 @@ export function PropertyTaxResultView({ result }: Props) {
     taxCapBasisTax,
     recomputeDetail,
     housingTransitionalCap,
+    nonHousingUrbanCap,
   } = result;
 
   // 토지 합산 과세 고지는 «토지 과세 구분별 세액» 카드가 보여 준다 — 경고 목록에서는 중복을 뺀다
@@ -600,6 +601,16 @@ export function PropertyTaxResultView({ result }: Props) {
                   label={`도시지역분 세부담상한 (상한율 ${formatRate(housingTransitionalCap.capRate)})`}
                   amount={surtax.urbanAreaTax}
                   note={`직전 도시지역분 ${formatKRW(housingTransitionalCap.previousYearUrbanTax!)} × ${(housingTransitionalCap.capRate * 100).toFixed(0)}% (부칙 제15조·§118 본문)`}
+                  sub
+                />
+              </>
+            ) : nonHousingUrbanCap ? (
+              <>
+                <TaxRow label="도시지역분 산출" amount={nonHousingUrbanCap.urbanCalculatedTax} note="과세표준 × 0.14%" sub />
+                <TaxRow
+                  label="도시지역분 세부담상한 (상한율 150%)"
+                  amount={surtax.urbanAreaTax}
+                  note={`${nonHousingUrbanCap.priorTaxBase != null ? `직전 과세표준 ${formatKRW(nonHousingUrbanCap.priorTaxBase)} × 0.14%(재산정)` : `직전 도시지역분 ${formatKRW(nonHousingUrbanCap.priorUrbanTax)}`} × 150%${nonHousingUrbanCap.capped ? "" : " — 산출이 상한 이내"} (§122 각각의 세액·시행령 §118)`}
                   sub
                 />
               </>

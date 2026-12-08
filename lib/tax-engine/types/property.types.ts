@@ -112,10 +112,18 @@ export interface PropertyTaxInput {
   housingBuildingValue?: number;
 
   /**
-   * 전년도 재산세 납부세액 (원) — 세부담상한 계산에 사용 (direct 모드, §118 단서)
+   * 직전연도 재산세 본세(§112①1호) 세액 (원) — 본세 세부담상한 계산에 사용 (direct 모드, 시행령 §118 단서).
+   * 도시지역분·지방교육세·지역자원시설세는 넣지 않는다(도시지역분은 `previousYearUrbanTax`로 따로).
    * 미입력 시 세부담상한 생략 + warnings에 안내 추가
    */
   previousYearTax?: number;
+  /**
+   * 직전연도 도시지역분(§112①2호·②) 세액 (원) — 비주택(건축물·토지, 분리과세 저율 토지 제외) 도시지역분 세부담상한용(direct 모드).
+   * 지방세법 §122 괄호 「제112조제1항 각 호 및 같은 조 제2항에 따른 각각의 세액」·시행령 §118 「각각 산출한 세액」 — 본세와 따로 150%.
+   * 2011년 과세분은 종전 「지방세법」에 따른 2010년도 도시계획세액 상당액(법률 제10221호 부칙 제6조의2①).
+   * recompute 모드에서는 읽지 않는다(직전 과세표준으로 재산정). 주택은 `previousYearHousingUrbanTax`.
+   */
+  previousYearUrbanTax?: number;
   /** 직전연도 과세표준 (원) — recompute 모드(§118 본문) 직전 세율 재산정용 (건축물·선박·종합합산) */
   previousYearTaxBase?: number;
   /** 세부담상한 모드 — "direct"(직전 세액 직접입력, 기본) | "recompute"(직전 과세표준 재산정) */
@@ -631,6 +639,27 @@ export interface PropertyTaxResult {
     urbanCapLimit?: number;
     /** 결정 도시지역분 (= surtax.urbanAreaTax, 상한 적용 후) */
     urbanDeterminedTax?: number;
+  };
+
+  /**
+   * 비주택 도시지역분(§112①2호·②) 세부담상한 echo (지방세법 §122 괄호 「각각의 세액」·시행령 §118) —
+   * 도시지역 + 상한 대상(건축물·토지, 분리과세 저율 토지 제외) + 직전 도시지역분(직접 입력 또는 재산정)이 있을 때만.
+   */
+  nonHousingUrbanCap?: {
+    /** direct = 직전 도시지역분 직접 입력 · recompute = 직전 과세표준 × 1천분의 1.4 재산정 */
+    mode: "direct" | "recompute";
+    /** 직전 연도 도시지역분 상당액(입력값 또는 재산정값) */
+    priorUrbanTax: number;
+    /** recompute — 직전 과세표준 */
+    priorTaxBase?: number;
+    /** 상한 전 도시지역분 산출 = floor(과세표준 × 0.14%) */
+    urbanCalculatedTax: number;
+    /** 상한 한도 = floor(직전 도시지역분 상당액 × 150%) */
+    urbanCapLimit: number;
+    /** 결정 도시지역분 (= surtax.urbanAreaTax) */
+    urbanDeterminedTax: number;
+    /** 상한으로 실제 줄었는가 (urbanDeterminedTax < urbanCalculatedTax) */
+    capped: boolean;
   };
 
   // ── 부가세 ──

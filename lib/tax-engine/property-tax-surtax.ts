@@ -80,7 +80,7 @@ function calcRegionalResourceTax(standardPrice: number): number {
  * @param isUrbanArea    도시지역 여부 (도시지역분 과세)
  * @param fireHazardClass 화재위험 등급 (building 전용 — 소방분 ×2/×3 중과, §146③2호·2의2호)
  * @param housingFireServiceTaxBase 주택 건물분 소방분 과세표준 (housing 전용 — 건물분 × FMR, §146④ 단서)
- * @param overrideUrbanTax 도시지역분 세부담상한 적용 후 값 (주택 부칙 §15 v2, §118 본문). 전달 시 taxBase×0.14% 대신 사용
+ * @param overrideUrbanTax 도시지역분 세부담상한 적용 후 값 (주택 부칙 §15 v2 · 비주택 §122 각각 상한). 전달 시 taxBase×0.14% 대신 사용
  * @returns { surtax, totalSurtax, legalBasis }
  */
 export function calcSurtax(
@@ -104,7 +104,7 @@ export function calcSurtax(
   );
 
   // 도시지역분 = 과세표준 × 0.14% (도시지역 한정).
-  //   주택 부칙 §15 v2(§118 본문): 세부담상한 적용 후 값을 overrideUrbanTax로 주입받으면 그 값 사용.
+  //   세부담상한 적용 후 값(주택 부칙 §15 v2 · 비주택 §122 각각 상한)을 overrideUrbanTax로 주입받으면 그 값 사용.
   const urbanAreaTax = !isUrbanArea
     ? 0
     : overrideUrbanTax ?? applyRate(taxBase, PROPERTY_CONST.URBAN_AREA_TAX_RATE);
@@ -176,9 +176,9 @@ export interface InstallmentContext {
   /** 도시지역분·지방교육세·지역자원시설세 합계 — 주택 7·9월 각 기분 실납부액(총 납부세액 ÷ 2) 산정용 */
   totalSurtax: number;
   /**
-   * 분할납부 기준 세액(재산세액)에 포함하는 §112 도시지역분 — 주택은 경과조치(부칙 §15)로 세부담상한(§122)을 적용한 값.
-   * 비주택은 §122 상한을 도시지역분에 적용하지 않은 값이다(본세에만 상한 적용 — 도시지역분의 직전 연도 상당액 입력이 없어
-   * 상한을 계산하지 못하는 기존 동작, 확인 필요). 상한이 걸린 비주택은 분할 대상 판정·분할액이 과대할 수 있다.
+   * 분할납부 기준 세액(재산세액)에 포함하는 §112 도시지역분 — 세부담상한(§122)을 적용한 뒤의 값.
+   * 주택은 경과조치(부칙 §15), 비주택(건축물·토지)은 본세와 각각 150%(§122 괄호 「각각의 세액」·시행령 §118 —
+   * `property-tax-urban-cap.ts`). 직전 도시지역분 상당액이 없어 상한을 계산하지 못한 경우는 산출 그대로다.
    */
   urbanAreaTax: number;
   /** 주택 소방분 지역자원시설세(§146④ 단서) 산출액 — 주택 §147② 준용 안내 판정용(미전달·0 = 소방분 없음) */

@@ -10,6 +10,7 @@ import { PROPERTY_SEPARATE } from "./legal-codes";
 import { calcSurtax, calcInstallment } from "./property-tax-surtax";
 import { installmentWarnings } from "./property-tax-surtax";
 import { buildCapEcho } from "./property-tax-cap-echo";
+import { resolveNonHousingUrbanCap } from "./property-tax-urban-cap";
 import { buildTaxpayerOutcome } from "./property-taxpayer";
 import { calculateLandClassTax } from "./property-land-split-tax";
 import { landSplitTaxBaseDate } from "./property-land-split-tax";
@@ -118,7 +119,17 @@ export function calculateLandSplitPropertyTax(ctx: LandSplitBranchContext): Prop
     warnings.push(NO_PREVIOUS_TAX_NOTICE);
   }
 
-  const surtax = calcSurtax(r.determinedTax, r.ownTaxBase, input.publishedPrice, input.objectType, input.isUrbanArea ?? false);
+  // 도시지역분 세부담상한 — 본세와 각각(§122 괄호·시행령 §118). 이관분이 있는 direct는 본세처럼 상한 없이 안내(영 §118 1호 다목)
+  const urbanCap = resolveNonHousingUrbanCap({
+    input, taxYear, urbanTaxBase: r.ownTaxBase, recomputeAvailable: true,
+    transferredFromSeparate: isSeparateType && excessArea > 0,
+  });
+  warnings.push(...urbanCap.warnings);
+  legalBasis.push(...urbanCap.legalBasis);
+  const surtax = calcSurtax(
+    r.determinedTax, r.ownTaxBase, input.publishedPrice, input.objectType, input.isUrbanArea ?? false,
+    undefined, undefined, urbanCap.overrideUrbanTax,
+  );
   legalBasis.push(...surtax.legalBasis);
   const installment = calcInstallment(r.determinedTax, input.objectType, {
     totalSurtax: surtax.totalSurtax,
@@ -146,6 +157,7 @@ export function calculateLandSplitPropertyTax(ctx: LandSplitBranchContext): Prop
     warnings,
     targetDate,
     landSplit: demolishedVerdict ? { ...r.landSplit, demolishedVerdict } : r.landSplit,
+    ...(urbanCap.echo && { nonHousingUrbanCap: urbanCap.echo }),
     ...buildCapEcho(input, r.cap.basisTax ?? (cap.mode === "recompute" ? 0 : input.previousYearTax), taxYear - 1),
     ...buildTaxpayerOutcome(ctx.taxpayerResult, ctx.coShares, r.determinedTax, totalPayable),
   };

@@ -175,7 +175,7 @@ test.describe("재산세 토지 — 분리과세 면적 한도 초과분 종합�
     await toStep3Factory(page);
     await fillAmount(page, page.getByTestId("other-comprehensive-value"), "0");
     await expect(page.getByTestId("land-split-direct-cap-note")).toContainText("세부담상한에 쓰지 않습니다");
-    await fillAmount(page, amountInput(page, /전년도 재산세 납부액/), "1000000");
+    await fillAmount(page, amountInput(page, /직전연도 재산세 본세/), "1000000");
     await calc(page);
     await expect(page.getByTestId("land-split-notices")).toContainText("세부담상한(150%)을 적용하지 않았습니다");
     await expect(totalPayable(page)).toHaveText(exact("2,976,000"));

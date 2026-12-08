@@ -8,6 +8,8 @@ import {
   missingHouseSplitInputs,
   needsPriorUrbanTax,
 } from "@/lib/calc/property-required-inputs";
+import { needsPriorNonHousingUrbanTaxFor } from "@/lib/calc/property-required-inputs";
+import { PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE } from "@/lib/calc/property-required-inputs";
 import { firstLandSplitIssue } from "@/lib/calc/property-land-split-inputs";
 import { buildingFactIssueOf } from "@/lib/calc/property-separate-requirements";
 import { demolishedFactIssueOf } from "@/lib/calc/property-separate-requirements";
@@ -160,7 +162,10 @@ export interface FormState {
   vesselType: "general" | "luxury";
   /** 화재위험 건축물 등급 — 소방분 중과(§146③2호·2의2호) (건축물 전용) */
   fireHazardClass: string;
+  /** 직전연도 재산세 본세(§112①1호) — 비주택 direct 모드. 도시지역분·지방교육세·지역자원시설세 제외 */
   previousYearTax: string;
+  /** 직전연도 도시지역분(§112①2호) — 비주택 direct 모드 + 도시지역(§122 각각 상한) */
+  previousYearUrbanTax: string;
   /** 직전연도 과세표준 (원) — recompute 모드(§118 본문, 비주택 building·vessel·aircraft·종합합산) */
   previousYearTaxBase: string;
   /** 세부담상한 모드 — "direct"(직전 세액 직접입력) | "recompute"(직전 과세표준 재산정) */
@@ -277,6 +282,7 @@ export const INITIAL_FORM: FormState = {
   vesselType: "general",
   fireHazardClass: "none",
   previousYearTax: "",
+  previousYearUrbanTax: "",
   previousYearTaxBase: "",
   taxCapMode: "direct",
   housingTaxCapEnabled: false,
@@ -529,6 +535,14 @@ export function validateStep(step: number, form: FormState): string | null {
   if (step === 3 && isRecomputeTarget(form) && form.taxCapMode === "recompute") {
     if (form.previousYearTaxBase && parseAmount(form.previousYearTaxBase) === null)
       return "직전연도 과세표준을 올바른 금액으로 입력하세요.";
+  }
+  // Step3(비주택): 도시지역 + 직전 본세 직접 입력 → 직전 도시지역분 필수(§122 각각 상한). ⑫와 같은 술어 — 요청 본문으로 판정.
+  if (step === 3 && form.objectType !== "housing") {
+    const body = buildPropertyTaxRequestBody(form) as Parameters<typeof needsPriorNonHousingUrbanTaxFor>[0];
+    if (needsPriorNonHousingUrbanTaxFor(body)) {
+      const prevUrban = parseAmount(form.previousYearUrbanTax);
+      if (prevUrban === null || prevUrban <= 0) return PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE;
+    }
   }
   // Step3(주택): 부칙 제15조 경과조치 토글 ON 시 직전본세 필수 (자동 안분 fallback 금지 — 미입력 차단)
   if (step === 3 && form.objectType === "housing" && form.housingTaxCapEnabled) {

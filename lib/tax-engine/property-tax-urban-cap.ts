@@ -1,0 +1,130 @@
+/**
+ * 비주택 도시지역분(지방세법 §112①2호·②) 세부담상한 — 본세와 **각각** 150%.
+ *
+ * 지방세법 §122 본문 괄호 「제112조제1항 각 호 및 같은 조 제2항에 따른 각각의 세액을 말한다」,
+ * 시행령 §118 각 호 외의 부분 「… 산출세액 각각에 대하여 다음 각 호의 방법에 따라 각각 산출한 세액 또는 산출세액 상당액」.
+ * 2011년도분은 법률 제10221호 부칙 제6조의2①이 「각각 구분하여 계산」하고 도시지역분은 종전 2010년도 도시계획세액 상당액을 기준으로 한다.
+ *
+ * 대상: 건축물·토지(종합합산·별도합산·분리과세). 분리과세 저율 토지(전·답·과수원·목장용지·임야)는 시행령 §111 1호가
+ * 도시지역분 대상에서 빼므로 상한 대상이 아니다. 선박·항공기는 §112① 「토지등」이 아니다. 주택은 §122 단서 — 2024~2028
+ * 경과조치(부칙 제15조)는 `property-tax-housing-cap.ts`가 따로 처리한다.
+ *
+ * 직전 연도 도시지역분 상당액:
+ *   - direct: 직전 연도에 실제 과세된 도시지역분(시행령 §118 1호 가목 단서·2호 가목 단서) — `previousYearUrbanTax`
+ *   - recompute: 직전 과세표준 × 1천분의 1.4(시행령 §118 1호 가목 괄호 「법 제110조에 따른 토지 등의 과세표준」·2호 가목 본문)
+ *   - 종합합산 이관분이 있는 direct: 과세대상 구분이 직전과 달라져(시행령 §118 1호 다목) 본세처럼 상한 없이 안내만
+ */
+import { applyRate } from "./tax-utils";
+import { PROPERTY, PROPERTY_CONST } from "./legal-codes";
+import type { PropertyTaxInput, PropertyTaxResult } from "./types/property.types";
+
+/** 도시지역분 상한 대상 물건인가 — ⑧(화면)·⑫(Zod)·엔진이 같이 쓴다(분리과세는 와이어 판정 플래그로 저율 토지를 가른다) */
+export function isNonHousingUrbanCapTarget(p: {
+  objectType?: string;
+  landTaxType?: string;
+  separateTaxationItem?: { isFarmland?: boolean; isLivestockFarm?: boolean; isProtectedForest?: boolean };
+}): boolean {
+  if (p.objectType === "building") return true;
+  if (p.objectType !== "land") return false;
+  if (p.landTaxType === "comprehensive_aggregate" || p.landTaxType === "separate_aggregate") return true;
+  if (p.landTaxType !== "separated") return false;
+  const st = p.separateTaxationItem;
+  return !(st?.isFarmland === true || st?.isLivestockFarm === true || st?.isProtectedForest === true);
+}
+
+export const NON_HOUSING_URBAN_CAP_MISSING_NOTICE =
+  `직전연도 도시지역분이 입력되지 않아 도시지역분에는 세부담상한(${PROPERTY.TAX_CAP} — 본세와 각각 150%)을 적용하지 않았습니다 — 확인 필요.`;
+export const NON_HOUSING_URBAN_CAP_RECOMPUTE_NOTICE =
+  "도시지역분 세부담상한의 직전 연도 상당액은 직전 과세표준에 1천분의 1.4를 적용해 재산정했습니다(「지방세법 시행령」 제118조). " +
+  "조례로 도시지역분 세율을 달리 정한 지역(「지방세법」 제112조 제2항), 직전 연도에 도시지역분 적용대상 지역이 아니었던 경우, " +
+  "직전 연도에 실제 과세된 세액이 있어 그 세액이 기준이 되는 경우(같은 조 제1호 가목 단서·제2호 가목 단서)에는 결과가 달라집니다 — 확인 필요.";
+export const NON_HOUSING_URBAN_CAP_TRANSFERRED_NOTICE =
+  "종합합산으로 넘어간 부분이 있어 직접 입력한 직전연도 도시지역분도 본세와 같이 세부담상한에 쓰지 않았습니다(「지방세법 시행령」 제118조 제1호 다목) — 확인 필요.";
+export const NON_HOUSING_URBAN_CAP_2011_NOTICE =
+  `2011년 과세분의 도시지역분 세부담상한 기준은 종전 「지방세법」에 따른 2010년도 도시계획세액 상당액입니다(${PROPERTY.TAX_CAP_URBAN_2011} 제1항) — 직전연도 도시지역분 칸의 금액이 그 금액인지 확인 필요.`;
+export const NON_HOUSING_URBAN_CAP_2011_RECOMPUTE_NOTICE =
+  `2011년 과세분의 도시지역분 세부담상한 기준은 종전 「지방세법」에 따른 2010년도 도시계획세액 상당액이라(${PROPERTY.TAX_CAP_URBAN_2011} 제1항) ` +
+  "직전 과세표준으로 자동 재산정하지 않았고 도시지역분에는 세부담상한을 적용하지 않았습니다 — 확인 필요.";
+export const NON_HOUSING_URBAN_CAP_PRE_2011_NOTICE =
+  "2010년 이전 과세분은 도시계획세가 재산세와 별도 세목이어서 도시지역분 세부담상한을 계산하지 않았습니다 — 확인 필요.";
+
+export interface NonHousingUrbanCapContext {
+  input: PropertyTaxInput;
+  taxYear: number;
+  /** 이 분기가 calcSurtax에 넘기는 도시지역분 과세표준 */
+  urbanTaxBase: number;
+  /** 이 분기에 recompute(직전 과세표준) 경로가 있는가 — 분리과세 단독(한도 안)은 없다 */
+  recomputeAvailable: boolean;
+  /** 종합합산 이관분이 있는가(별도합산 면적 초과·철거 접힘, 분리과세 면적 한도 초과) */
+  transferredFromSeparate: boolean;
+}
+
+export interface NonHousingUrbanCapOutcome {
+  /** calcSurtax 주입용 상한 적용 후 도시지역분 — 상한을 계산하지 않았으면 undefined(산출 그대로) */
+  overrideUrbanTax?: number;
+  echo?: PropertyTaxResult["nonHousingUrbanCap"];
+  warnings: string[];
+  legalBasis: string[];
+}
+
+export function resolveNonHousingUrbanCap(ctx: NonHousingUrbanCapContext): NonHousingUrbanCapOutcome {
+  const { input, taxYear } = ctx;
+  const out: NonHousingUrbanCapOutcome = { warnings: [], legalBasis: [] };
+  if (!(input.isUrbanArea ?? false) || !isNonHousingUrbanCapTarget(input)) return out;
+
+  const recompute = ctx.recomputeAvailable && input.taxCapMode === "recompute" && input.previousYearTaxBase != null;
+  const priorBase = input.previousYearTaxBase ?? 0;
+  const priorUrbanInput = input.previousYearUrbanTax ?? 0;
+  const priorMainInput = input.previousYearTax ?? 0;
+
+  if (taxYear < PROPERTY_CONST.NON_HOUSING_URBAN_TAX_CAP_FROM_YEAR) {
+    if ((recompute ? priorBase : Math.max(priorMainInput, priorUrbanInput)) > 0) {
+      out.warnings.push(NON_HOUSING_URBAN_CAP_PRE_2011_NOTICE);
+    }
+    return out;
+  }
+
+  let priorUrbanTax: number;
+  if (recompute) {
+    if (!(priorBase > 0)) return out;
+    if (taxYear === PROPERTY_CONST.NON_HOUSING_URBAN_TAX_CAP_FROM_YEAR) {
+      out.warnings.push(NON_HOUSING_URBAN_CAP_2011_RECOMPUTE_NOTICE);
+      out.legalBasis.push(PROPERTY.TAX_CAP_URBAN_2011);
+      return out;
+    }
+    priorUrbanTax = applyRate(priorBase, PROPERTY_CONST.URBAN_AREA_TAX_RATE);
+  } else {
+    if (ctx.transferredFromSeparate) {
+      if (priorUrbanInput > 0) out.warnings.push(NON_HOUSING_URBAN_CAP_TRANSFERRED_NOTICE);
+      return out;
+    }
+    if (!(priorUrbanInput > 0)) {
+      if (priorMainInput > 0) out.warnings.push(NON_HOUSING_URBAN_CAP_MISSING_NOTICE);
+      return out;
+    }
+    priorUrbanTax = priorUrbanInput;
+  }
+  if (!(priorUrbanTax > 0)) return out;
+
+  const urbanCalculatedTax = applyRate(ctx.urbanTaxBase, PROPERTY_CONST.URBAN_AREA_TAX_RATE);
+  const urbanCapLimit = applyRate(priorUrbanTax, PROPERTY_CONST.TAX_CAP_RATE_LAND);
+  const urbanDeterminedTax = Math.min(urbanCalculatedTax, urbanCapLimit);
+
+  out.legalBasis.push(PROPERTY.TAX_CAP, PROPERTY.TAX_CAP_URBAN_METHOD);
+  if (recompute) out.warnings.push(NON_HOUSING_URBAN_CAP_RECOMPUTE_NOTICE);
+  if (taxYear === PROPERTY_CONST.NON_HOUSING_URBAN_TAX_CAP_FROM_YEAR) {
+    out.warnings.push(NON_HOUSING_URBAN_CAP_2011_NOTICE);
+    out.legalBasis.push(PROPERTY.TAX_CAP_URBAN_2011);
+  }
+  out.overrideUrbanTax = urbanDeterminedTax;
+  out.echo = {
+    mode: recompute ? "recompute" : "direct",
+    priorUrbanTax,
+    ...(recompute && { priorTaxBase: priorBase }),
+    urbanCalculatedTax,
+    urbanCapLimit,
+    urbanDeterminedTax,
+    capped: urbanDeterminedTax < urbanCalculatedTax,
+  };
+  return out;
+}

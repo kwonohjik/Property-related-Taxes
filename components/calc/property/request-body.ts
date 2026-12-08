@@ -11,6 +11,7 @@ import {
   landSplitBodyFields,
   landSplitRequiredFromForm,
 } from "@/lib/calc/property-land-split-inputs";
+import { needsPriorNonHousingUrbanTaxFor } from "@/lib/calc/property-required-inputs";
 import type { FormState } from "./shared";
 
 /** 이 폼이 연 합산 칸 — 별도합산 필지·분리과세(공장·목장) 필지는 ④와 같은 객체로 분류 면적을 미리 판정한다. */
@@ -228,6 +229,15 @@ export function buildPropertyTaxRequestBody(form: FormState): Record<string, unk
       const prevTax = parseAmount(form.previousYearTax);
       if (prevTax !== null && prevTax > 0) {
         body.previousYearTax = prevTax;
+      }
+      // 직전 도시지역분(§122 괄호 「각각의 세액」) — 엔진이 읽는 경우(⑧·⑫ 필수 술어와 같은 판정)에만 전송
+      const prevUrban = parseAmount(form.previousYearUrbanTax);
+      if (
+        prevUrban !== null &&
+        prevUrban > 0 &&
+        needsPriorNonHousingUrbanTaxFor(body as Parameters<typeof needsPriorNonHousingUrbanTaxFor>[0])
+      ) {
+        body.previousYearUrbanTax = prevUrban;
       }
     }
   }
