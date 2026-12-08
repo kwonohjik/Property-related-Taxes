@@ -154,7 +154,7 @@ describe("G-07 A-4·A-5 입력 위젯 — 고르는 자리에서 밝힌다", () 
   it("A4-1: 증여 신고 상태 라디오가 적용 세율·감면을 밝힌다", () => {
     const src = read("components/calc/gift/GiftCreditChecklist.tsx");
     expect(src).toContain("무신고가산세 20% (국세기본법 §47의2①2호)");
-    expect(src).toContain("§48②2호 감면(1개월 50% · 3개월 30% · 6개월 20%)");
+    expect(src).toContain("§48②2호 감면(2020.1.1. 이후 신고분 1개월 50% · 3개월 30% · 6개월 20% · 그 전 신고분은 종전 표)");
     expect(src).toContain("기한후신고가 아니므로 §48②2호 감면 대상이 아닙니다");
   });
 
@@ -165,7 +165,7 @@ describe("G-07 A-4·A-5 입력 위젯 — 고르는 자리에서 밝힌다", () 
   it("A5-1: 상속 3-state late·none 이 적용 세율·감면을 밝힌다", () => {
     const src = read("components/calc/inheritance/Step4Deductions.tsx");
     expect(src).toContain("무신고가산세 20% (국세기본법 §47의2①2호)");
-    expect(src).toContain("§48②2호 감면(1개월 50% · 3개월 30% · 6개월 20%)");
+    expect(src).toContain("§48②2호 감면(2020.1.1. 이후 신고분 1개월 50% · 3개월 30% · 6개월 20% · 그 전 신고분은 종전 표)");
     expect(src).toContain("기한후신고가 아니므로 §48②2호 감면 대상이 아닙니다");
     // ⛔ 산출해 놓고 「안 했다」고 말하면 안 된다
     expect(src.match(/이 계산에 포함되지 않습니다/g) ?? []).toHaveLength(0);
