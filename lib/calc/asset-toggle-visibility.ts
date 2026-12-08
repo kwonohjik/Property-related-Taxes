@@ -101,7 +101,9 @@ const MATRIX: Record<AssetCategory, AssetToggleVisibility> = {
   trust_benefit: {
     farming: "hidden_permanent",
     familyBusiness: "hidden_permanent",
-    financialDeduction: "hidden_permanent", // 신탁수익권 — §19① 금융재산공제 미열거 (권리 평가)
+    // 신탁수익권 — 상증령 §19① 「금융회사등이 취급하는 … 신탁재산(금전신탁재산에 한한다)」. 수익권이 이 「신탁재산」에
+    //   드는지는 국세청 해석·심판례·판례 미확인(2026-12-08 검색) → 기본 꺼짐 + 추가옵션(금전신탁일 때 사용자가 지정).
+    financialDeduction: "hidden_expandable",
     deemedRetirementOption: "hidden",
   },
   periodic_payment: {

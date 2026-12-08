@@ -71,6 +71,9 @@ export function getFinancialDeductionHint(category: AssetCategory): string {
   ) {
     return "부동산은 §19① 미열거 — 원칙적 §22 미적용 (단, 부동산신탁 → 금전신탁 전환분은 §19① 적용)";
   }
+  if (category === "trust_benefit") {
+    return '§19① "신탁재산(금전신탁재산에 한한다)" — 금융회사등이 취급하는 금전신탁의 수익권일 때만 켜세요. 수익권이 이 신탁재산에 해당하는지 해석례 미확인 — 확인 필요';
+  }
   if (category === "deposit") {
     return '§19① "금융회사등이 취급" 한정 — 전세보증금 사인간 직접채권 미열거 (해석례 따라 사용자가 직접 지정할 수 있습니다)';
   }
