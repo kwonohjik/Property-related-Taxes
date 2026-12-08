@@ -10,6 +10,7 @@
  * 「총 납부세액」과 다른 축이었다(RO2612 view-gift-04). 합계 카드도 별지 표와 같은
  * `simultaneous-filing-10` 섹션에 넣어 선택 출력에 걸리게 했다(print-wiring-04).
  */
+import { GiftPenaltyStreamsCard } from "@/components/calc/results/GiftPenaltyStreamsCard";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { GIFT_DONOR_LABELS } from "@/components/calc/prior-gift/meta";
@@ -74,6 +75,8 @@ export function GiftSimultaneousResultSections({
               warnings={sr.warnings}
               testIdPrefix={`besshi10-${i + 1}-`}
             />
+            {/* 이 건에 일반분 + 합산배제·명의신탁·특례분이 함께 있으면 가산세 서식별 몫 */}
+            {sr.penaltyStreams && <GiftPenaltyStreamsCard shares={sr.penaltyStreams} />}
           </div>
         ))}
       </div>

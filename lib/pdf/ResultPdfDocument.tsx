@@ -315,6 +315,11 @@ function InheritanceGiftSection({
         {num(r.totalPayableWithPenalty) !== undefined && num(r.finalTax) !== undefined && (
           <>
             <View style={s.row}><Text style={s.lbl}>가산세</Text><Text style={s.val}>+ {fmt((r.totalPayableWithPenalty as number) - (r.finalTax as number))}</Text></View>
+            {/* 일반분 + 합산배제·명의신탁·특례분 병존 — 가산세는 서식(신고)별 몫(합계와 같은 echo, gift-penalty-streams.ts) */}
+            {Array.isArray(r.penaltyStreams) &&
+              r.penaltyStreams.filter(isRecord).map((sh, i) => (
+                <View key={`pen-${i}`} style={s.row}><Text style={s.lbl}>  ㄴ {String(sh.label)}</Text><Text style={s.val}>{fmt(sh.totalPenalty)}</Text></View>
+              ))}
             <View style={s.rowLast}><Text style={s.lbl}>총 납부세액 (결정세액 + 가산세)</Text><Text style={s.valAccent}>{fmt(r.totalPayableWithPenalty)}</Text></View>
           </>
         )}

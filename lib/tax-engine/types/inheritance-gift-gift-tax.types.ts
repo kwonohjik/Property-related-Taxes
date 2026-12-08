@@ -175,7 +175,17 @@ export interface GiftTaxResult extends TaxResultMeta {
    */
   totalPayableWithPenalty?: number;
   installmentPayment?: number;       // (51) §71 연부연납
-  cashDeferred?: number;             // (52) §70② 분납
+  /**
+   * (52) §70② 분납 합계 — 결정세액(가산세 제외) 합계 기준. 스트림이 둘 이상이면 별지10호는 일반분 몫만 담으므로
+   * (52)를 「—」로 두고 이 값은 결과 화면 분납 카드가 쓴다. 2019+ 명의신탁 몫은 그 몫 결정세액 기준으로 따로 더한다.
+   */
+  cashDeferred?: number;
+  /**
+   * 일반분·특례분·합산배제분·명의신탁분(2019+)이 한 계산에 둘 이상 있을 때만 — 서식(신고)별 결정세액·가산세 몫.
+   * 몫의 결정세액 합 = `finalTax`, 몫의 가산세 합 = `underreportPenalty + latePaymentPenalty`.
+   * 한 스트림뿐이면 undefined(종전 동작). 명의신탁 몫에는 그 몫의 분납(`installment`)이 붙는다.
+   */
+  penaltyStreams?: import("../gift-penalty-streams").GiftPenaltyStreamShare[];
   /** 별지 제10호서식 좌·우 컬럼 행 배열 (총 38행) — UI는 본 배열만 읽음 */
   besshi10Rows: FilingFormRow[];
 

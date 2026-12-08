@@ -21,11 +21,12 @@ import { evaluateExemptions } from "./exemption-evaluator";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
 import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
-import { calcInstallmentSplit } from "./credits/installment-split";
 import {
-  calcInheritanceGiftFilingPenalty,
-  calcInheritanceGiftLatePayment,
-} from "./inheritance-gift-penalty";
+  assessGiftPenaltyAndSplit,
+  giftPenaltyResultFields,
+  splitAggregationExcludedTaxes,
+} from "./gift-penalty-streams";
+import type { GiftStreamTaxes } from "./gift-penalty-streams";
 import {
   calcInheritanceGiftTax,
   calcGiftGenerationSkipSurchargeWithLimit,
@@ -49,7 +50,6 @@ import { calcAggregationExcludedStream } from "./gift-aggregation-excluded-strea
 import { applyFamilyBusinessAssetEquivalent } from "./gift-family-business-asset-equivalent";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_WARNING } from "./gift-family-business-asset-equivalent";
 import { formatBracketRate, giftTaxBaseMinimum, type GiftTaxEngineOptions } from "./gift-tax-helpers";
-import { filingDeadlineIsoFrom } from "./inheritance-gift-filing-era";
 
 /**
  * 2-스트림 분리과세:
@@ -485,31 +485,24 @@ export function calcGiftTaxTwoStream(
     appraisalFeeTotal: appraisalFee.total,
   });
 
-  const installmentSplit = calcInstallmentSplit({
-    payableTax: finalTax,
-    applyInstallmentSplit: input.applyInstallmentSplit ?? false,
-    requestedSplitAmount: input.requestedSplitAmount,
-    // 분납 신설(2001.1.1.) 전 신고기한분은 분납 없음 — 화면 카드·⑧과 같은 술어 (§68① 증여일 기준 3개월)
-    filingDeadline: filingDeadlineIsoFrom(input.giftDate, 3),
-    applyLongTermInstallment: false,
+  // 가산세(국기법 §47의2·§47의3·§47의4)·분납(§70②) — 특례분(별지 제10호의2)·일반분(별지 제10호, 한도 초과분 포함)·
+  // 합산배제분·명의신탁분은 서로 다른 신고서다. 스트림이 둘 이상이면 서식(신고)별로 산정하고 결정세액은 그대로 둔다
+  // (gift-penalty-streams.ts). 한 스트림뿐이면 종전과 같은 신고 단위 1회.
+  //   분납 신설(2001.1.1.) 전 신고기한분은 분납 없음 — 화면 카드·⑧과 같은 술어(§68① 증여일 기준 3개월).
+  const penaltyTaxes: GiftStreamTaxes = {
+    ...(effectiveOrdinaryGrossValue > 0 ? { ordinary: ordinaryFinalTax } : {}),
+    ...(specialStream.isEligible && partition.specialItems.length > 0
+      ? { special: specialStream.finalTax }
+      : {}),
+    ...(aggExcl
+      ? splitAggregationExcludedTaxes(aggExclItems, aggExcl, input, brackets, hasAppraisalValuation)
+      : {}),
+  };
+  const penalty = assessGiftPenaltyAndSplit({
+    taxes: Object.keys(penaltyTaxes).length > 0 ? penaltyTaxes : { ordinary: ordinaryFinalTax },
+    combinedFinalTax: finalTax,
+    input,
   });
-
-  /**
-   * 🔴 G-07 B1: 신고불성실가산세 — **신고 단위 1회** (국세기본법 §47의2·§47의3).
-   * base 는 두 스트림 합산 결정세액이다 — 신고서 1매가 곧 신고 단위다.
-   */
-  const filingPenaltyResult = calcInheritanceGiftFilingPenalty(
-    finalTax,
-    input.filingPenalty ?? { filingStatus: "on_time" },
-  );
-
-  // 🔴 G-07 B3 — 납부지연가산세(「국세기본법」 §47의4). 신고불성실과 **독립**이다:
-  //    §47의4①1호는 「법정납부기한까지 납부하지 아니한」 사실만 요건으로 하므로,
-  //    정기·정확 신고를 했어도 납부가 늦으면 붙는다.
-  const latePaymentResult = calcInheritanceGiftLatePayment(
-    input.filingPenalty ?? { filingStatus: "on_time" },
-  );
-  const totalPenalty = filingPenaltyResult.filingPenalty + latePaymentResult.penalty;
 
   const partialResult = {
     // 일반 스트림 기준 필드 (filingFormRows와 신고서 표시용)
@@ -551,24 +544,12 @@ export function calcGiftTaxTwoStream(
     interestEquivalent: 0,
     museumDeferredTax: 0,
     /**
-     * 🔴 G-07 B1: 신고불성실가산세 — 「국세기본법」 §47의2·§47의3.
-     * 입력(`input.filingPenalty`)이 없으면 0이다(종전 동작 보존).
+     * 🔴 G-07 B1·B3: 가산세(㊼신고불성실·㊽납부지연)·총 납부세액·(52) 분납 — 입력(`input.filingPenalty`)이
+     * 없으면 0이다. 스트림이 둘 이상이면 서식별 몫을 `penaltyStreams`로 싣는다.
      */
-    underreportPenalty: filingPenaltyResult.filingPenalty,
-    ...(filingPenaltyResult.filingPenalty > 0 || filingPenaltyResult.exclusionApplied
-      ? { filingPenaltyDetail: filingPenaltyResult }
-      : {}),
-    ...(totalPenalty > 0
-      ? { totalPayableWithPenalty: finalTax + totalPenalty }
-      : {}),
-    // 🔴 G-07 B3 — 납부지연가산세 (별지10호 ㊽). 공익법인 가산세(상증법 §78③~⑮)는 범위 밖이다.
-    latePaymentPenalty: latePaymentResult.penalty,
-    ...(latePaymentResult.penalty > 0 || latePaymentResult.exclusionApplied
-      ? { latePaymentPenaltyDetail: latePaymentResult }
-      : {}),
+    ...giftPenaltyResultFields(penalty, finalTax),
     publicInterestPenalty: 0,
     installmentPayment: 0,
-    cashDeferred: installmentSplit.splitAmount,
     // 합산배제증여재산 별도 스트림 echo (H-30·G-4) — 결과뷰 별도 카드. 빈 배열이면 undefined(현행 보존).
     aggregationExcludedDetail: aggExcl
       ? {
