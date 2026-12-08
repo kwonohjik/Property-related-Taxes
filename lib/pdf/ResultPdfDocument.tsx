@@ -266,6 +266,7 @@ function InheritanceGiftSection({
   const showSummary = !filtered || selectedSectionIds!.includes("tax-summary");
   const showHeirAllocation =
     !filtered || selectedSectionIds!.includes("heir-allocation-summary");
+  const hasSplitRows = !isInheritance && Array.isArray(r.penaltyStreams) && (num(r.cashDeferred) ?? 0) > 0;
   return (
     <>
       {showSummary && (
@@ -309,7 +310,7 @@ function InheritanceGiftSection({
           <View style={s.row}><Text style={s.lbl}>합산배제 증여재산 세액 ({GIFT.AGGREGATION_EXCLUDED_PROPERTY})</Text><Text style={s.val}>+ {fmt(r.aggregationExcludedDetail.finalTax)}</Text></View>
         )}
         {num(r.finalTax) !== undefined && (
-          <View style={num(r.totalPayableWithPenalty) !== undefined ? s.rowBg : s.rowLast}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.finalTax)}</Text></View>
+          <View style={num(r.totalPayableWithPenalty) !== undefined ? s.rowBg : hasSplitRows ? s.row : s.rowLast}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.finalTax)}</Text></View>
         )}
         {/* 가산세 — 화면 헤드라인 「총 납부세액 (결정세액 + 가산세)」과 같은 축(pdf-core-02). 상속 표(`inheritance-summary-rows`)와 같은 라벨. */}
         {num(r.totalPayableWithPenalty) !== undefined && num(r.finalTax) !== undefined && (
@@ -320,7 +321,18 @@ function InheritanceGiftSection({
               r.penaltyStreams.filter(isRecord).map((sh, i) => (
                 <View key={`pen-${i}`} style={s.row}><Text style={s.lbl}>  ㄴ {String(sh.label)}</Text><Text style={s.val}>{fmt(sh.totalPenalty)}</Text></View>
               ))}
-            <View style={s.rowLast}><Text style={s.lbl}>총 납부세액 (결정세액 + 가산세)</Text><Text style={s.valAccent}>{fmt(r.totalPayableWithPenalty)}</Text></View>
+            <View style={hasSplitRows ? s.row : s.rowLast}><Text style={s.lbl}>총 납부세액 (결정세액 + 가산세)</Text><Text style={s.valAccent}>{fmt(r.totalPayableWithPenalty)}</Text></View>
+          </>
+        )}
+        {/* 병존이면 별지 제10호 (52) 분납칸이 「—」(합계 기준)이라 화면 분납 카드의 값을 여기에도 싣는다 — 가산세는 분납 대상이 아니다 */}
+        {hasSplitRows && (
+          <>
+            <View style={s.row}><Text style={s.lbl}>분납 합계 (§70② — 결정세액 기준, 가산세 제외)</Text><Text style={s.val}>{fmt(r.cashDeferred)}</Text></View>
+            {(r.penaltyStreams as unknown[]).filter(isRecord).map((sh, i) =>
+              isRecord(sh.installment) && (num(sh.installment.splitAmount) ?? 0) > 0 ? (
+                <View key={`split-${i}`} style={s.row}><Text style={s.lbl}>  ㄴ {String(sh.label)} 분납</Text><Text style={s.val}>{fmt(sh.installment.splitAmount)}</Text></View>
+              ) : null,
+            )}
           </>
         )}
       </View>

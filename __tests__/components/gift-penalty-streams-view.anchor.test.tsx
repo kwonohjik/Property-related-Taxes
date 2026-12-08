@@ -22,6 +22,7 @@ vi.mock("next/navigation", () => ({
 }));
 
 import { GiftTaxResultView } from "@/components/calc/results/GiftTaxResultView";
+import { GiftSimultaneousResultSections } from "@/components/calc/results/GiftSimultaneousResultSections";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
@@ -105,5 +106,56 @@ describe("GiftTaxResultView — 일반 + 명의신탁(2019+) 병존 (무신고 +
     // 엔진 echo와 같은 값 — 두 번째 진실이 없다
     expect(r.penaltyStreams?.find((s) => s.key === "nominee_trust")?.installment?.splitAmount).toBe(25_000_000);
     expect(formatKRW(r.cashDeferred ?? 0)).toBe(formatKRW(65_000_000));
+  });
+});
+
+describe("GiftTaxResultView — 가산세 0원 병존은 서식별 가산세 카드를 그리지 않는다", () => {
+  it("일반 + 합산배제 기한 내 정상 신고 + 분납: 가산세 카드 없음, 분납 카드는 그대로", () => {
+    const r = calcGiftTax(
+      input([other("n", 500_000_000), aggExcl("x", 650_000_000)], {
+        creditInput: { isFiledOnTime: true },
+        filingPenalty: undefined,
+      }),
+    );
+    expect(r.penaltyStreams?.length).toBe(2); // 엔진 echo는 별지10호 (52) 판정용이라 유지
+    render(
+      <GiftTaxResultView result={wire(r)} onReset={() => {}} onBack={() => {}} giftDate="2025-01-01" splitPaymentEnabled splitPaymentAmount="" />,
+    );
+    expect(screen.queryByTestId("gift-penalty-streams-card")).toBeNull();
+    expect(screen.getByTestId("besshi10-0-(52)").textContent).toContain("분납은 합계 기준");
+    expect(screen.getByTestId("split-payment-card")).toBeTruthy();
+  });
+});
+
+describe("GiftTaxResultView — 명의신탁 의제일 2019.1.1. 부칙 §6 경과조치 확인 안내", () => {
+  const items = [other("n", 500_000_000), nominee("t", 300_000_000)];
+  it("의제일 2019-01-01: 카드에 부칙 §6 단서 · 일반 의제일(2025-01-01)에는 없음", () => {
+    const at = calcGiftTax(input(items, { giftDate: "2019-01-01" }));
+    render(
+      <GiftTaxResultView result={wire(at)} onReset={() => {}} onBack={() => {}} giftDate="2019-01-01" splitPaymentEnabled splitPaymentAmount="" />,
+    );
+    expect(screen.getByTestId("gift-penalty-streams-card").textContent).toContain("부칙 §6");
+    cleanup();
+    const plain = calcGiftTax(input(items, {}));
+    render(
+      <GiftTaxResultView result={wire(plain)} onReset={() => {}} onBack={() => {}} giftDate="2025-01-01" splitPaymentEnabled splitPaymentAmount="" />,
+    );
+    expect(screen.getByTestId("gift-penalty-streams-card").textContent).not.toContain("부칙 §6");
+  });
+});
+
+describe("GiftSimultaneousResultSections — 추가 건 병존의 분납 합계 행", () => {
+  it("추가 건 (52)가 「—」인 병존이면 그 건의 분납 합계(cashDeferred)를 행으로 보인다", () => {
+    const main = calcGiftTax(input([other("m", 100_000_000)], { filingPenalty: undefined, creditInput: { isFiledOnTime: true } }));
+    const sub = calcGiftTax(input([other("n", 500_000_000), aggExcl("x", 650_000_000)], {}));
+    expect(sub.cashDeferred).toBeGreaterThan(0);
+    render(
+      <GiftSimultaneousResultSections
+        result={wire(main)}
+        simultaneousResults={[wire(sub)]}
+        selectedPrintIds={new Set(["simultaneous-filing-10"])}
+      />,
+    );
+    expect(amountOf("sim-result-cash-deferred-0")).toBe(sub.cashDeferred);
   });
 });

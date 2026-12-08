@@ -42,8 +42,10 @@ import { calcAggregationExcludedStream } from "./gift-aggregation-excluded-strea
 import type { AggregationExcludedStreamResult } from "./gift-aggregation-excluded-stream";
 import { filingDeadlineIsoFrom } from "./inheritance-gift-filing-era";
 import { isNomineeGeneralStreamFiling, isPreAmendmentNomineeDate } from "./gift-nominee-trust-era";
+import { resolveSpecialAndOrdinaryStreams } from "./gift-special-stream-spill";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
-import type { EstateItem, GiftTaxInput } from "./types/inheritance-gift.types";
+import type { EstateItem, GiftTaxCreditInput, GiftTaxInput } from "./types/inheritance-gift.types";
+import type { PriorGift } from "./types/inheritance-prior-gift.types";
 import type { TaxBracket } from "./types";
 
 export type GiftPenaltyStreamKey = "ordinary" | "special" | "aggregation_excluded" | "nominee_trust";
@@ -53,7 +55,7 @@ const KEY_ORDER: GiftPenaltyStreamKey[] = ["ordinary", "special", "aggregation_e
 export const GIFT_PENALTY_STREAM_LABELS: Record<GiftPenaltyStreamKey, string> = {
   ordinary: "일반분 (별지 제10호서식)",
   special: "조특법 특례분 (별지 제10호의2서식)",
-  aggregation_excluded: "합산배제증여재산분",
+  aggregation_excluded: "합산배제증여재산분 (§55① 호별 과세표준)",
   nominee_trust: `명의신탁 의제분 (실제소유자 납부, ${GIFT.NOMINEE_TRUST_TAXPAYER})`,
 };
 
@@ -91,11 +93,18 @@ type StreamItem = Pick<
   "isAggregationExcludedGift" | "aggregationExcludedClass" | "isSpecialTreatmentAsset"
 >;
 
-/** 가산세·분납 게이트가 읽는 입력 — GiftTaxInput의 부분 집합(⑧은 폼에서, ⑩은 Zod 출력에서 같은 모양으로 만든다) */
-export interface GiftStreamGateFacts {
+/** 병존 판정이 읽는 입력 — 특례가 있으면 엔진과 같은 평가·한도 계산(`gift-special-stream-spill.ts`)에 쓰인다 */
+export interface GiftStreamKeyFacts {
   giftDate: string;
   giftItems: ReadonlyArray<StreamItem>;
   specialTreatment?: "startup" | "family_business";
+  /** 특례 한도 판정용 — 특례 prior(기간무관 합산)·창업자금 투자 완료·고용·가업 영위기간 */
+  priorGiftsWithin10Years?: ReadonlyArray<PriorGift>;
+  creditInput?: GiftTaxCreditInput;
+}
+
+/** 가산세·분납 게이트가 읽는 입력 — GiftTaxInput의 부분 집합(⑧은 폼에서, ⑩은 Zod 출력에서 같은 모양으로 만든다) */
+export interface GiftStreamGateFacts extends GiftStreamKeyFacts {
   filingPenalty?: Pick<
     InheritanceGiftPenaltyInput,
     | "filingStatus"
@@ -123,21 +132,31 @@ export function isSeparatelyTaxedNomineeItem(item: StreamItem, giftDate: string)
 
 /**
  * 입력에서 읽은 스트림(신고서) 구성 — ⑧·⑩의 병존 판정에 쓴다.
- * 엔진은 실제 계산 결과(특례 적격·한도 초과분)로 정하므로 이 판정보다 정확하다. 그 차이(특례 미적격이면
- * 이 판정만 병존으로 본다)는 입력을 더 막는 쪽이라 UI 통과 ↔ 엔진 거부 모순은 생기지 않는다.
+ *
+ * 특례(조특법 §30의5·§30의6)가 선택돼 있으면 엔진과 같은 함수로 평가·한도를 계산해 일반 스트림 존재를 정한다
+ * (`resolveSpecialAndOrdinaryStreams`) — 특례 1건이라도 사업무관자산 비율분·한도 초과 신규분은 일반 스트림이 되고,
+ * 특례 미적격이면 특례 스트림이 없다. 평가가 실패하면(엔진도 같은 입력으로 실패) 귀속 표시만으로 보수적으로 판정한다
+ * (병존으로 더 많이 막는 쪽이라 UI 통과 ↔ 엔진 거부 모순은 생기지 않는다).
  */
-export function detectGiftPenaltyStreamKeys(f: {
-  giftDate: string;
-  giftItems: ReadonlyArray<StreamItem>;
-  specialTreatment?: "startup" | "family_business";
-}): GiftPenaltyStreamKey[] {
+export function detectGiftPenaltyStreamKeys(f: GiftStreamKeyFacts): GiftPenaltyStreamKey[] {
   // 2004.1.1.~2018.12.31. 의제분 명의신탁만의 신고 — 합산배제가 아니라 일반 스트림 하나
   if (isNomineeGeneralStreamFiling([...f.giftItems], f.giftDate)) return ["ordinary"];
   const nonExcluded = f.giftItems.filter((i) => i.isAggregationExcludedGift !== true);
   const excluded = f.giftItems.filter((i) => i.isAggregationExcludedGift === true);
   const keys = new Set<GiftPenaltyStreamKey>();
   if (nonExcluded.length > 0) {
-    if (!f.specialTreatment) {
+    const exact = f.specialTreatment
+      ? resolveSpecialAndOrdinaryStreams({
+          giftDate: f.giftDate,
+          giftItems: f.giftItems as ReadonlyArray<EstateItem>,
+          priorGiftsWithin10Years: f.priorGiftsWithin10Years,
+          creditInput: { isFiledOnTime: true, ...f.creditInput, specialTreatment: f.specialTreatment },
+        })
+      : null;
+    if (exact) {
+      if (exact.special) keys.add("special");
+      if (exact.ordinary) keys.add("ordinary");
+    } else if (!f.specialTreatment) {
       keys.add("ordinary");
     } else if (nonExcluded.length === 1) {
       keys.add("special"); // 자산 1건은 전체가 특례 귀속(partitionGiftItems)
@@ -152,14 +171,23 @@ export function detectGiftPenaltyStreamKeys(f: {
 }
 
 const SPLIT_GUIDE = "서식(신고)별로 나눠 계산하세요 (자동 안분 없음).";
-const COEXIST_HEAD = "일반분·합산배제분·명의신탁분·과세특례분이 한 계산에 함께 있어";
+const SHORT_LABELS: Record<GiftPenaltyStreamKey, string> = {
+  ordinary: "일반분",
+  special: "과세특례분",
+  aggregation_excluded: "합산배제분",
+  nominee_trust: "명의신탁분",
+};
+/** 실제 병존 스트림을 적은 차단 문구 머리 — 「서식(신고)이 둘 이상」인 이유를 그대로 보인다 */
+const coexistHead = (keys: GiftPenaltyStreamKey[]) =>
+  `${keys.map((k) => SHORT_LABELS[k]).join("·")}이 한 계산에 함께 있어`;
 
 /**
  * 병존일 때 서식별로 나눌 수 없는 입력이 있으면 차단 사유. 없으면 null.
- * ⑧·⑩·엔진이 모두 이 함수를 쓴다(3중 패턴) — `coexisting`만 호출부가 정한다.
+ * ⑧·⑩·엔진이 모두 이 함수를 쓴다(3중 패턴) — 병존 스트림 목록(`keys`)만 호출부가 정한다.
  */
-export function giftPenaltyStreamInputIssueFor(coexisting: boolean, f: GiftStreamGateFacts): string | null {
-  if (!coexisting) return null;
+export function giftPenaltyStreamInputIssueFor(keys: GiftPenaltyStreamKey[], f: GiftStreamGateFacts): string | null {
+  if (keys.length < 2) return null;
+  const head = coexistHead(keys);
   const fp = f.filingPenalty;
   if (fp) {
     if (
@@ -167,29 +195,29 @@ export function giftPenaltyStreamInputIssueFor(coexisting: boolean, f: GiftStrea
       fp.originalFiledTax !== undefined ||
       fp.fraudulentPortion !== undefined
     ) {
-      return `${COEXIST_HEAD} 과소신고 가산세(당초 신고세액·부정행위분)를 계산할 수 없습니다. ${SPLIT_GUIDE}`;
+      return `${head} 과소신고 가산세(당초 신고세액·부정행위분)를 계산할 수 없습니다. ${SPLIT_GUIDE}`;
     }
     if ((fp.unpaidTax ?? 0) > 0) {
-      return `${COEXIST_HEAD} 납부지연가산세(미납세액·납부기한·납부일)를 계산할 수 없습니다. ${SPLIT_GUIDE}`;
+      return `${head} 납부지연가산세(미납세액·납부기한·납부일)를 계산할 수 없습니다. ${SPLIT_GUIDE}`;
     }
     if (fp.filingStatus === "late") {
       const differentDeadline =
         f.giftItems.some((i) => i.isAggregationExcludedGift === true && i.aggregationExcludedClass === "deemed_profit") ||
         (!!fp.statutoryDeadline && fp.statutoryDeadline !== filingDeadlineIsoFrom(f.giftDate, 3));
       if (differentDeadline) {
-        return `${COEXIST_HEAD} 신고기한이 서식마다 다른 건(${GIFT.FILING_DEADLINE_PROVISO} — 법인세 신고기한 기준 의제이익·상장·합병 정산)은 기한후신고 가산세를 계산할 수 없습니다. ${SPLIT_GUIDE}`;
+        return `${head} 신고기한이 서식마다 다를 수 있는 건(${GIFT.FILING_DEADLINE_PROVISO} — §45의3·§45의5는 법인세 신고기한, §41의3·§41의5는 정산 신고기한 기준)은 기한후신고 가산세를 계산할 수 없습니다. ${SPLIT_GUIDE}`;
       }
     }
   }
   if (f.applyInstallmentSplit === true && (f.requestedSplitAmount ?? 0) > 0) {
-    return `${COEXIST_HEAD} 분납 희망액을 서식별로 정할 수 없습니다. 희망액을 비우면 최대 분납액으로 계산합니다. ${SPLIT_GUIDE}`;
+    return `${head} 분납 희망액을 서식별로 정할 수 없습니다. 희망액을 비우면 최대 분납액으로 계산합니다. ${SPLIT_GUIDE}`;
   }
   return null;
 }
 
 /** 입력 기준 병존 판정 + 차단 사유 — ⑧(폼)·⑩(Zod)용 */
 export function giftPenaltyStreamInputIssue(f: GiftStreamGateFacts): string | null {
-  return giftPenaltyStreamInputIssueFor(detectGiftPenaltyStreamKeys(f).length >= 2, f);
+  return giftPenaltyStreamInputIssueFor(detectGiftPenaltyStreamKeys(f), f);
 }
 
 export interface GiftPenaltyAssessment {
@@ -265,7 +293,7 @@ export function assessGiftPenaltyAndSplit(args: {
   }
 
   // 실제 스트림이 둘 이상인데 서식별로 나눌 수 없는 입력이 있으면 계산하지 않는다(⑧·⑩이 먼저 막는다).
-  const issue = giftPenaltyStreamInputIssueFor(true, { ...input, filingPenalty: fp });
+  const issue = giftPenaltyStreamInputIssueFor(keys, { ...input, filingPenalty: fp });
   if (issue) throw new TaxCalculationError(TaxErrorCode.INVALID_INPUT, issue);
 
   const nomineeTax = taxes.nominee_trust;

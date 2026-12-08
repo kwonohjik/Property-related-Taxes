@@ -349,6 +349,13 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywords: ["증여세 과세표준 정산 신고기한은 정산기준일이 속하는 달의 말일부터 3개월이 되는 날로 하며"],
     keywordMode: "ALL",
   },
+  // §68① 단서 — §45의3·§45의5 신고기한(법인세 신고기한 기준) — 가산세 서식별 산정 게이트(FILING_DEADLINE_PROVISO)의 근거 문장
+  {
+    id: "INH.GIFT_FILING_SEC68_PROVISO_CORP_TAX",
+    citation: "상증법 §68",
+    keywords: ["제45조의3 및 제45조의5에 따른 증여세 과세표준 신고기한은 수혜법인 또는 특정법인의"],
+    keywordMode: "ALL",
+  },
   {
     id: "INH.GIFT_DEEMED_LISTING_GAIN",
     citation: "상증법 §41의3",

@@ -5,25 +5,32 @@
  * 부른다. 이 파일은 ④(`gift-api.ts`)가 엔진 입력으로 바꾸는 것과 **같은 변환**(가산세 3-state·법정신고기한·분납)으로
  * 폼에서 게이트 입력을 만든다 — ⑧이 보는 값 = API가 받는 값.
  */
-import { parseAmount } from "@/lib/calc/number-parse";
-import { resolveGiftStatutoryDeadline } from "@/lib/calc/gift-api";
-import { buildFilingPenaltyInput } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { buildGiftTaxInput } from "@/lib/calc/gift-api";
 import { giftPenaltyStreamInputIssue } from "@/lib/tax-engine/gift-penalty-streams";
 import type { FormState } from "@/components/calc/gift-tax-form-shared";
 
-/** 병존(일반분 + 합산배제·명의신탁·특례분)에서 서식별로 나눌 수 없는 입력이 있으면 차단 사유, 없으면 null */
+/**
+ * 병존(일반분 + 합산배제·명의신탁·특례분)에서 서식별로 나눌 수 없는 입력이 있으면 차단 사유, 없으면 null.
+ *
+ * 엔진 입력은 ④ `buildGiftTaxInput`이 만드는 것과 **같은 객체**를 쓴다 — 특례 단건의 사업무관자산 비율분·한도 초과는
+ * 평가액으로 정해지는데 평가는 ④의 주입(평가기준일 등)을 거친 자산으로 해야 엔진과 같은 값이 나온다.
+ * 동시증여 추가 건은 호출부가 `{ ...sub, giftDate: form.giftDate }`를 넘긴다(④와 같은 변환).
+ */
 export function giftPenaltyStreamFormIssue(form: FormState): string | null {
-  const { filingPenalty } = buildFilingPenaltyInput(
-    form.filingStatus,
-    form,
-    resolveGiftStatutoryDeadline(form),
-  );
+  let input: ReturnType<typeof buildGiftTaxInput>;
+  try {
+    input = buildGiftTaxInput(form);
+  } catch {
+    return null; // 입력 변환이 실패하면 다른 ⑧ 검사가 먼저 막는다 — 이 게이트가 새 사유를 만들지 않는다
+  }
   return giftPenaltyStreamInputIssue({
-    giftDate: form.giftDate,
-    giftItems: [...form.giftItems, ...form.stockItems],
-    specialTreatment: form.specialTreatment || undefined,
-    filingPenalty,
-    applyInstallmentSplit: form.splitPaymentEnabled,
-    requestedSplitAmount: form.splitPaymentAmount ? parseAmount(form.splitPaymentAmount) : undefined,
+    giftDate: input.giftDate,
+    giftItems: input.giftItems,
+    specialTreatment: input.creditInput?.specialTreatment,
+    priorGiftsWithin10Years: input.priorGiftsWithin10Years,
+    creditInput: input.creditInput,
+    filingPenalty: input.filingPenalty,
+    applyInstallmentSplit: input.applyInstallmentSplit,
+    requestedSplitAmount: input.requestedSplitAmount,
   });
 }

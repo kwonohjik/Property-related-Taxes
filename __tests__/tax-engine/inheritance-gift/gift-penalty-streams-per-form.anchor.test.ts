@@ -291,6 +291,8 @@ describe("D 명의신탁 의제(2019.1.1. 이후, 실제소유자 납부) — �
     expectFormSelfConsistent(r);
   });
 
+  // D2·E1의 무신고 + 분납 기대값은 현행 엔진 동작(기존 K1과 같은 계산)을 고정한 것이다 — §70①은 분납 전제를
+  // 「§67·§68에 따라 신고하는 자」로 정하므로 무신고·기한후신고자에게 분납이 허용되는지는 해석을 확보하지 못했다(확인 필요).
   it("D2 🔴 무신고 + 분납: 가산세 수증자 16,000,000 / 명의신탁 10,000,000 · 분납 40,000,000 + 25,000,000", () => {
     const r = calcGiftTax(gi({ items, pen: NONE, onTime: false, split: true }));
     expect(share(r, "ordinary")?.filingPenalty).toBe(16_000_000);
@@ -303,6 +305,23 @@ describe("D 명의신탁 의제(2019.1.1. 이후, 실제소유자 납부) — �
     expect(r.cashDeferred).toBe(40_000_000 + 25_000_000);
     expect(amt(r, "㊼")).toBe(16_000_000);
     expect(amt(r, "㊿")).toBe(96_000_000);
+    expectFormSelfConsistent(r);
+  });
+
+  /**
+   * D3 몫별 분납과 합계 기준 분납이 갈리는 구간 (calcInstallmentSplit — 2천만원 이하는 1천만원 초과분만, 초과는 최대 50%).
+   *   일반 180,000,000 − 공제 5천만 = 130,000,000 × 20% − 1천만 = 16,000,000 − §69 3% 480,000 = 15,520,000
+   *   명의신탁 110,000,000 × 20% − 1천만 = 12,000,000 − §69 3% 360,000 = 11,640,000
+   *   수증자 몫 15,520,000 → 분납 5,520,000 · 명의신탁 몫 11,640,000 → 분납 1,640,000 = 7,160,000
+   *   합계 27,160,000 기준이면 50% = 13,580,000 — 명의신탁 몫을 합치지 않는다는 차이가 값으로 보인다.
+   */
+  it("D3 🔴 몫별 분납 ≠ 합계 기준: 수증자 5,520,000 + 명의신탁 1,640,000 = 7,160,000 (합계 기준 13,580,000 아님)", () => {
+    const r = calcGiftTax(gi({ items: [other("n", 180_000_000), nominee("t", 110_000_000)], split: true }));
+    expect(share(r, "ordinary")?.finalTax).toBe(15_520_000);
+    expect(share(r, "nominee_trust")?.finalTax).toBe(11_640_000);
+    expect(share(r, "nominee_trust")?.installment?.splitAmount).toBe(1_640_000);
+    expect(r.cashDeferred).toBe(5_520_000 + 1_640_000);
+    expect(r.cashDeferred).not.toBe(13_580_000);
     expectFormSelfConsistent(r);
   });
 

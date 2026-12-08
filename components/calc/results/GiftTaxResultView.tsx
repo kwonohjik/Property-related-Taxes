@@ -19,6 +19,7 @@ import { BurdenedGiftComparisonCard } from "@/components/calc/results/BurdenedGi
 import { GiftSimultaneousResultSections } from "@/components/calc/results/GiftSimultaneousResultSections";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
 import { GiftPenaltyStreamsCard } from "@/components/calc/results/GiftPenaltyStreamsCard";
+import { isNomineeTransitionDate } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { FilingPenaltyDetailCard } from "@/components/calc/results/shared/FilingPenaltyDetailCard";
 import { LatePaymentPenaltyDetailCard } from "@/components/calc/results/shared/LatePaymentPenaltyDetailCard";
 import { LoginPromptBanner } from "@/components/calc/shared/LoginPromptBanner";
@@ -306,7 +307,7 @@ export function GiftTaxResultView({
       )}
 
       {/* 일반분 + 합산배제·명의신탁·특례분 병존 — 가산세는 서식(신고)별 몫 (합계 카드와 같은 echo) */}
-      {result.penaltyStreams && <GiftPenaltyStreamsCard shares={result.penaltyStreams} />}
+      {result.penaltyStreams && <GiftPenaltyStreamsCard shares={result.penaltyStreams} giftDate={giftDate ?? result.appliedLawDate} />}
 
       {/* 🔴 G-07 B3: 납부지연가산세 산출근거 — 「국세기본법」 §47의4 */}
       {result.latePaymentPenaltyDetail && (
@@ -648,7 +649,11 @@ export function GiftTaxResultView({
               filingDeadline={giftDueDates?.filing}
               installmentDueDate={giftDueDates?.installment}
               splitPaymentEnabled={splitPaymentEnabled}
-              heading="명의신탁 의제분 (실제소유자)"
+              heading={
+                isNomineeTransitionDate(giftDate ?? result.appliedLawDate)
+                  ? "명의신탁 의제분 (실제소유자) — 2018.12.31. 개정 부칙 §6 해당 시 종전 규정(확인 필요)"
+                  : "명의신탁 의제분 (실제소유자)"
+              }
               testIdSuffix="-nominee"
             />
           </>

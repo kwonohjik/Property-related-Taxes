@@ -680,6 +680,9 @@ export function validateStep(step: number, form: FormState): string | null {
         if (subPriorRowError) return `동시증여 건 ${i + 1}: ${subPriorRowError}`;
         const subPrefillIssue = firstPrefilledPriorRoundIssue(sub);
         if (subPrefillIssue) return `동시증여 건 ${i + 1}: ${subPrefillIssue}`;
+        // 추가 건 서브폼도 같은 가산세·분납 입력(신고 상태·과소신고·분납 희망액)을 가진다 — 주 건과 같은 술어
+        const subStreamErr = giftPenaltyStreamFormIssue(sub as FormState);
+        if (subStreamErr) return `동시증여 건 ${i + 1}: ${subStreamErr}`;
         const subNomineeBlock = giftNomineeBlockMessage(sub, true);
         if (subNomineeBlock) return `동시증여 건 ${i + 1}: ${subNomineeBlock}`;
         const subEraErr = giftDeductionEraError(sub);

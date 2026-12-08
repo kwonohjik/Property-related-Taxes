@@ -21,6 +21,7 @@ import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
 // 가산세·분납 서식(신고)별 산정 — 병존 시 서식별로 나눌 수 없는 입력 차단 (⑧ gift-penalty-stream-gate.ts와 같은 술어)
 import { giftPenaltyStreamInputIssue } from "@/lib/tax-engine/gift-penalty-streams";
+import type { GiftStreamKeyFacts } from "@/lib/tax-engine/gift-penalty-streams";
 
 type GiftTaxInputData = z.infer<typeof giftTaxInputObjectSchema>;
 
@@ -35,6 +36,10 @@ export function refineGiftTaxInput(data: GiftTaxInputData, ctx: z.RefinementCtx)
     giftDate: data.giftDate,
     giftItems: data.giftItems,
     specialTreatment: data.creditInput?.specialTreatment,
+    // 특례 단건이 일반 스트림으로 새는지(사업무관자산 비율분·한도 초과) — 엔진과 같은 평가·한도 계산에 필요
+    // 특례 한도 판정은 prior의 specialTreatmentType·giftAmount만 읽는다 — Zod 출력의 optional(isHeir 등)은 영향 없음
+    priorGiftsWithin10Years: data.priorGiftsWithin10Years as GiftStreamKeyFacts["priorGiftsWithin10Years"],
+    creditInput: data.creditInput,
     filingPenalty: data.filingPenalty,
     applyInstallmentSplit: data.applyInstallmentSplit,
     requestedSplitAmount: data.requestedSplitAmount,

@@ -10,6 +10,7 @@
  * 「총 납부세액」과 다른 축이었다(RO2612 view-gift-04). 합계 카드도 별지 표와 같은
  * `simultaneous-filing-10` 섹션에 넣어 선택 출력에 걸리게 했다(print-wiring-04).
  */
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { GiftPenaltyStreamsCard } from "@/components/calc/results/GiftPenaltyStreamsCard";
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -76,7 +77,25 @@ export function GiftSimultaneousResultSections({
               testIdPrefix={`besshi10-${i + 1}-`}
             />
             {/* 이 건에 일반분 + 합산배제·명의신탁·특례분이 함께 있으면 가산세 서식별 몫 */}
-            {sr.penaltyStreams && <GiftPenaltyStreamsCard shares={sr.penaltyStreams} />}
+            {sr.penaltyStreams && <GiftPenaltyStreamsCard shares={sr.penaltyStreams} giftDate={sr.appliedLawDate} />}
+            {/* 병존이면 이 건의 별지10호 (52)가 「—」다 — 분납액(합계 기준 + 명의신탁 몫)을 여기서 보인다.
+                화면 분납 카드는 건 0 하나라 추가 건 분납액은 이 행이 유일한 표시다 */}
+            {sr.penaltyStreams && (sr.cashDeferred ?? 0) > 0 && (
+              <ToneCard tone="sky" title="분납 (상증법 §70②) — 이 건" bodyClassName="space-y-1">
+                <p className="text-xs text-sky-800 dark:text-sky-200">
+                  분납액은 결정세액 합계(가산세 제외) 기준입니다
+                  {sr.penaltyStreams.some((x) => x.key === "nominee_trust") &&
+                    " — 명의신탁 의제분(실제소유자 납부)은 그 몫 결정세액 기준으로 따로 계산해 더했습니다"}
+                  .
+                </p>
+                <div className="flex items-center justify-between text-xs">
+                  <span>분납 합계</span>
+                  <span className="font-mono tabular-nums" data-testid={`sim-result-cash-deferred-${i}`}>
+                    {formatKRW(sr.cashDeferred ?? 0)}
+                  </span>
+                </div>
+              </ToneCard>
+            )}
           </div>
         ))}
       </div>
