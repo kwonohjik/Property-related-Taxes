@@ -84,7 +84,6 @@ const ADDRESS_KEYS = [
   "addressRoad", "addressJibun", "buildingName", "addressDetail", "addressDong", "addressHo", "longitude", "latitude",
 ] as const satisfies readonly (keyof AssetForm & keyof HouseEntry)[];
 
-const CO_INHERITED = "공동상속 지분(최대 지분 상속인 여부)"; // MHS2612-MS-50
 const INHERITED_FACTS = "상속 주택 세부(재상속·증여 사실)"; // MHS2612-MS-50
 const RURAL = "농어촌주택 사실(§155⑦)";
 const OUTSIDE_CAPITAL = "수도권 밖 부득이 취득 사실(§155⑧)";
@@ -117,8 +116,9 @@ export const ROW_FIELD_DISPOSITION = {
   mergeOrigin: "배우자 보유·합가 사실",
   nonHeirBequest: "carried",
   inheritedDate: "carried",
-  isCoInherited: CO_INHERITED, // MHS2612-MS-50
-  isLargestCoInheritedShareholder: CO_INHERITED, // MHS2612-MS-50
+  // MHS2612-COINH — 양도 주택 칸 `isCoInherited`·`coInheritedShareAnswer`(3지선다)로 옮긴다(상속·수유자 아님 게이트는 `exclusionFromRow`·`rowFromSelling`). 행 칩에 「모름」은 없다
+  isCoInherited: "carried",
+  isLargestCoInheritedShareholder: "carried",
   decedentSameHouseholdAtInheritance: "carried",
   decedentHouseholdUnknown: "피상속인 세대 답(동일·별도 세대)", // MHS2612-MS-50
   decedentHouseholdSeparate: null, // MHS2612-MS-50 — 별도세대 답은 `assetFromRow`가 자산 `false`(별도세대)로 옮긴다
@@ -261,6 +261,8 @@ export const SELLING_EXCLUSION_DISPOSITION = {
   smallNewHouseDeclared: "carried", // 행 12호 칸 값에서 다시 파생
   isApartment: "carried", // 12호 칸이 직접 답했을 때 행 아파트 여부로
   redevelopmentZoneAnswer: { carried: true, noticeWhen: (v) => v === "unknown", label: "정비구역·사업시행구역 소재 「모름」 답(보유 주택 칩에는 「모름」이 없습니다)" }, // MHS2612-MS-05
+  isCoInherited: "carried", // MHS2612-COINH → 행 `isCoInherited`(상속 행일 때만)
+  coInheritedShareAnswer: { carried: true, noticeWhen: (v) => v === "unknown", label: "공동상속 지분 지위 「모름」 답(보유 주택 칩에는 「모름」이 없어 비웁니다 — 행은 주택 수에 산입됩니다)" }, // MHS2612-COINH
   saleDepositReceived: "공고 전 매매계약(11호)",
   saleContractDate: "공고 전 매매계약(11호)",
 } as const satisfies Record<keyof SellingExclusion, Disposition | "same">;
@@ -405,6 +407,10 @@ function exclusionFromRow(row: HouseEntry, transferDate: string): SellingExclusi
     // MHS2612-MS-21 — 행 5호 칩 또는 ⑥ 확인된 5호 선언 → 양도 주택 5호 토글(같은 배제 사실)
     ...(row.isUnsoldHousing === true || hasConfirmed5hoDeclaration(row, transferDate) ? { isTaxSpecialExemption: true } : {}),
     ...(row.oneHouseCulturalHeritage ? { isCulturalHeritage: true } : {}),
+    // MHS2612-COINH — 상속 행의 공동상속 지위 → 양도 주택 3지선다(행의 최대지분 미답 = 소수지분 — 엔진 계약과 같다). 수유자 행도 값은 옮긴다(왕복 보존 — ④가 수유자면 싣지 않고 엔진도 읽지 않는다).
+    ...(row.isInherited && row.isCoInherited
+      ? { isCoInherited: true, coInheritedShareAnswer: row.isLargestCoInheritedShareholder === true ? ("owner" as const) : ("minor" as const) }
+      : {}),
     ...(row.isLongTermRental ? { longTermRental: pick(row, RENTAL_KEYS) } : {}),
     ...(row.isTaxIncentiveRental ? { taxIncentiveRental: pick(row, TAX_INCENTIVE_KEYS) } : {}),
   };
@@ -444,6 +450,10 @@ function rowFromSelling(asset: AssetForm, se: SellingExclusion | undefined, id: 
     ...(se?.smallNewHouseDeclared ? pick(se, SMALL_NEW_HOUSE_KEYS) : {}),
     ...(se?.smallNewHouseDeclared && sellingHouseApartmentAskedHere(se) && se.isApartment !== undefined ? { isApartment: se.isApartment } : {}),
     ...(se?.isCulturalHeritage ? { oneHouseCulturalHeritage: true } : {}),
+    // MHS2612-COINH — 양도 주택 공동상속 지위 → 행(「소수지분」·「소유자로 봄」만. 「모름」은 행 칩에 없어 비우면 행이 산입되므로 같은 결론이다).
+    ...(inherited && se?.isCoInherited && (se.coInheritedShareAnswer === "minor" || se.coInheritedShareAnswer === "owner")
+      ? { isCoInherited: true, isLargestCoInheritedShareholder: se.coInheritedShareAnswer === "owner" }
+      : {}),
     // MHS2612-MS-21 — 양도 주택 5호 토글 → 행 5호 칩. 5호가 없던 주택은 키를 만들지 않는다.
     ...(se?.isTaxSpecialExemption ? { isUnsoldHousing: true } : {}),
     ...(ltr ? pick(ltr, RENTAL_KEYS) : {}),

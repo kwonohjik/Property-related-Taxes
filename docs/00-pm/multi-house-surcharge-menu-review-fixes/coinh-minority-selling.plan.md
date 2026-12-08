@@ -537,3 +537,14 @@
 - V-2 실측(throw 뮤테이션): `determineSurchargeExclusion`의 유추 두 갈래(basisFor·otherHouseExcluded) → **L1만 실패**, 오케스트레이터 `otherAnalogy` 분기(:569~) throw → 실패 테스트 0건(도달 불가 코드 확정, O-6대로 삭제하지 않음).
 - 뮤테이션: Step 4.6 끄기 → E1~E4·E6·E7·E9·E13·E15~E17·R1~R3 실패. count와 Step 4.6이 같은 술어라 어긋난 술어는 E16a만 잡는다.
 - 정정: ms41 V3~V3d·p06v3 M1·C1은 새 사유 하나 + 매입 지분 확인 필요 1건으로 바꿨다(V3d는 중과에서 배제로, 미입력 경고 소멸 — 계획 §4.5 예측과 일치). R1~R4 세액은 계획 §8 수치와 원 단위로 일치했고, 피상속인 취득일은 상속개시일 하루 전(`decedentAcquisitionDate`)을 썼다.
+
+## §14 Do 기록 — UI 단계 (2026-12-08 · MHS2612-COINH)
+
+- 구현: ① `sellingHouseExclusion`에 `isCoInherited`·`coInheritedShareAnswer`("minor"|"owner"|"unknown") 2필드 · ④ `lib/calc/selling-co-inherited.ts`(`sellingCoInheritedFactScope`·`sellingCoInheritedVisible`·`sellingCoInheritedPayload`·`collectSellingCoInheritedIssues`) + `transfer-tax-api-houses.ts` 양도 행 spread 1줄 · ⑤ `SellingHouseCoInheritedSection`(ToggleCard + RadioCardGroup 3지선다 + 정적 안내 2줄)을 `HousesListSection`의 `SellingHouseExclusionSection` 바로 앞에 한 번 마운트 · ⑧ 계산기 `collectStep1Issues`·판정 `validateAllSurchargeSteps` 두 곳에서 같은 leaf 호출(판정은 `withDerivedHouseCount`) · 맞바꾸기 · §155⑲ 문구 상수화(`CO_INHERITED_155_19_NOTICE`, 행 편집기와 공유).
+- ②③: `sellingHouseExclusion`은 optional 묶음이라 initial·normalize·마이그레이션 변경 없음(키가 없으면 「공동상속 아님」). ⑥ 사이드바 변경 없음. ⑦ 라벨·확인 필요는 엔진 커밋이 이미 넣었고 p06v3 UI 테스트 M1·C1이 판정·계산기 결과 컴포넌트 표시를 고정한다. ⑨⑩⑪ 해당 없음, ⑫⑭는 엔진 단계, ⑬ 본문 spread 변경 없음.
+- 계획과 다르게 한 곳(정정 기록):
+  1. **키 이름**(D-8): 양도 주택 칸은 행의 두 boolean이 아니라 `isCoInherited` + 3지선다 `coInheritedShareAnswer`다. 「모름」이 boolean 쌍으로 표현되지 않고(미답과 구분 불가) 사용자 결정 O-1 (a)가 3지선다이기 때문이다. ④가 변환한다(minor → `isLargest false` · owner → `true` · unknown → `coInheritedShareStatusUnconfirmed true`). 맞바꾸기는 `SAME_NAME_EXCLUSION_KEYS`에 넣지 않고(이름이 다르다) 게이트 있는 spread로 옮긴다 — 행 → 양도는 행 미답 최대지분을 소수지분(엔진 계약)으로, 양도 → 행은 「모름」만 비우고 고지한다.
+  2. **술어 위치**(D-9): `house-count-inputs-scope.ts`가 아니라 새 leaf `lib/calc/selling-co-inherited.ts`에 둔다(그 파일을 import해 순환 없이 `housingPlusRightsOfForm` 재사용).
+  3. **④ 범위**: 사실 범위(`sellingCoInheritedFactScope`)만 본다 — 주택+권리 수 ≥ 2는 ⑤·⑧만 더한다. 형제 `selling-house-12ho-9ho.ts`의 규약이고, 유효 주택 수 ≤ 1이면 엔진 Step 3이 먼저 끝내므로 주택 수가 줄어 칸이 숨은 뒤 남은 값은 세액에 닿지 않는다.
+  4. **수유자 행 맞바꾸기**: 값은 그대로 옮긴다(왕복 보존 SW-1). ④가 수유자면 싣지 않고 엔진도 읽지 않는다.
+- 남은 확인: 다건 편집 화면이 `HousesListSection`을 마운트하는지·이력 복원(V-8)·브라우저 수동 확인(V-10)은 이 단계에서 수행하지 못했다.

@@ -40,6 +40,7 @@ import { SpouseHoldingQuestion } from "@/components/calc/transfer/SpouseHoldingQ
 import { spouseHoldingDisplayValue, type SpouseHoldingRole } from "@/lib/calc/spouse-holding-scope";
 import type { MergeContext } from "@/lib/calc/merge-house-origin";
 import { houseEntrySpecialExclusionVisible } from "@/lib/calc/house-entry-judgment-scope";
+import { CO_INHERITED_155_19_NOTICE } from "@/lib/calc/selling-co-inherited";
 import { decedentHouseholdAnswer, decedentHouseholdPatch, type DecedentHousehold } from "@/lib/calc/decedent-household";
 
 // ============================================================
@@ -159,11 +160,7 @@ function InheritanceSection({ house, onUpdate, householdGiftEnabled }: Props) {
 
         {/* §155⑲ — 협의분할 등기 전 법정상속분 의제 + 등기 후 추가 신고·납부(G5-9). 선언 칸(③) 앞에서 보이도록 카드 밖에 둔다 */}
         <p className="pt-2 text-caption text-muted-foreground" data-testid="house-entry-155-19-notice">
-          공동상속 여부와 최대지분 판정은, 양도일까지 협의분할(「민법」 제1013조)하여 등기하지 않았으면 법정상속분(「민법」
-          제1009조·제1010조)에 따라 상속주택을 소유하는 것으로 봅니다(소득세법 시행령 §155⑲). 미등기 상속주택은
-          법정상속분 기준으로 입력하세요. 양도 후 국세 부과 제척기간 내에 협의분할 등기를 하여 소득세법 시행령
-          §155②·③을 적용받지 못하게 되면, 등기일이 속하는 달의 말일부터 2개월 이내에 추가 납부세액을 신고·납부해야
-          합니다(같은 항 단서).
+          {CO_INHERITED_155_19_NOTICE}
         </p>
 
         {/* §155③ 공동상속주택 (2-A2) — 일반주택 양도 시 소수지분은 주택 수 제외 */}
