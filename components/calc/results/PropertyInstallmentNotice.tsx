@@ -33,7 +33,7 @@ export function PropertyInstallmentNotice({ installment }: { installment: Instal
           <>
             <div className="grid grid-cols-2 gap-2 text-sm">
               <div className="rounded bg-white dark:bg-gray-900 border p-2 text-center">
-                <div className="text-xs text-muted-foreground mb-1">납부기한까지 납부</div>
+                <div className="text-xs text-muted-foreground mb-1">재산세(본세) 납부기한까지 납부</div>
                 <div className="font-semibold">{formatKRW(installment.firstPayment)}</div>
               </div>
               <div className="rounded bg-white dark:bg-gray-900 border p-2 text-center">
@@ -41,6 +41,9 @@ export function PropertyInstallmentNotice({ installment }: { installment: Instal
                 <div className="font-semibold">{formatKRW(installment.secondPayment)}</div>
               </div>
             </div>
+            <p className="text-xs text-blue-700 dark:text-blue-300">
+              위 금액은 재산세 본세 기준입니다 — 함께 고지되는 지방교육세·재산세 도시지역분·소방분 지역자원시설세는 포함하지 않았습니다.
+            </p>
             {installment.firstPayment + installment.secondPayment > PROPERTY_CONST.INSTALLMENT_SPLIT_UPPER_NON_HOUSE && (
               <p className="text-xs text-blue-700 dark:text-blue-300">
                 납부할 세액이 500만원을 초과하므로 분할납부세액은 그 세액의 100분의 50 이하에서 정하며, 위 금액은 최대 금액입니다.

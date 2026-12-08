@@ -36,6 +36,9 @@ describe("view-07 — 재산세 분납 안내 카드", () => {
     expect(text).not.toContain("2차 (9월)");
     // 시행령 §116①1호: 3,500,000 중 250만원 초과분 1,000,000만 분할
     expect(text).toContain("납부기한까지 납부");
+    // 금액은 본세 기준 — 부가 세목 제외 안내 (RO2612 X-prop-inst 리뷰)
+    expect(text).toContain("재산세(본세) 납부기한까지 납부");
+    expect(text).toContain("재산세 본세 기준");
     expect(text).toContain("2,500,000");
     expect(text).toContain("분할납부세액");
     expect(text).toContain("1,000,000");
