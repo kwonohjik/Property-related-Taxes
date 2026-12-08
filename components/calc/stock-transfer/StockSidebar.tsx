@@ -130,6 +130,9 @@ export function StockSidebar({
           });
         if (a.totalCalculatedTax > 0)
           items.push({ label: "산출세액", value: a.totalCalculatedTax, highlight: true });
+        // 전자신고 세액공제(신고 단위 1회) — 단건 분기와 같은 규약(0원 제외). 없으면 산출세액 − 결정세액 차이가 설명되지 않는다.
+        if (a.electronicFilingCredit > 0)
+          items.push({ label: "△ 전자신고 세액공제", value: -a.electronicFilingCredit });
         if (penalty > 0) items.push({ label: "가산세", value: penalty });
         if (a.totalFinalTax > 0)
           items.push({ label: "결정세액", value: a.totalFinalTax, highlight: true });

@@ -222,6 +222,12 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
 
         {showBuckets ? (
           <ExitTaxBucketBreakdown result={result} />
+        ) : result.flatRateBefore2019 ? (
+          // 2019.1.1. 전(2018년) 출국분 — §118의11 2018 시행본은 「양도소득과세표준의 100분의 20」 단일세율이다(엔진 echo).
+          <div className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed px-1">
+            세율: §118의11 (2019.1.1. 전 출국분) — 과세표준의 100분의 20 단일세율, 누진공제 없음
+            (2018.12.31. 개정 소득세법 부칙 제13조① — 누진세율은 2019.1.1. 이후 출국분부터)
+          </div>
         ) : (
           <div className="mt-2 text-xs text-slate-600 dark:text-slate-400 leading-relaxed px-1">
             세율: §118의11 → §104①11가목2) — 과세표준 3억 이하 20%, 초과분 25%
@@ -236,7 +242,9 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
               ? multiBucket
                 ? "산출세액 = 세율 구분별 산출세액의 합계"
                 : "산출세액 = 과세표준 × 세율 (§118의11 2호)"
-              : "산출세액 = 과세표준 × 세율 − 누진공제"
+              : result.flatRateBefore2019
+                ? "산출세액 = 과세표준 × 20%"
+                : "산출세액 = 과세표준 × 세율 − 누진공제"
           }
           value={result.incomeTax}
           highlight
@@ -263,7 +271,7 @@ export function ExitTaxResultCard({ result }: ExitTaxResultCardProps) {
           <Row
             label={
               hasFinalAdj
-                ? "지방소득세 = 경정 후 최종세액 × 10% (10원 미만 절사)"
+                ? "지방소득세 = 산출세액 × 10% − 경정 공제(조정·외국납부·비거주자) × 10% (10원 미만 절사)"
                 : "지방소득세 = 산출세액 × 10% (10원 미만 절사)"
             }
             value={result.localIncomeTax}

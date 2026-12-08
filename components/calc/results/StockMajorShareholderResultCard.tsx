@@ -83,8 +83,11 @@ export function MajorShareholderResultCard({
         <div>· 판정 기준일: {t.priorYearEndDate}</div>
         <div>· 임계 적용 시작: {t.fromDate}</div>
         <div>· 지분율 기준: <strong>{(t.shareRatio * 100).toFixed(1)}%</strong></div>
-        {t.marketCap < Infinity && (
+        {/* null = 그 시기 임계표에 시총 기준이 없다(지분율만으로 판정) */}
+        {t.marketCap != null && Number.isFinite(t.marketCap) ? (
           <div>· 시총 기준: <strong>{t.marketCap.toLocaleString()}</strong></div>
+        ) : (
+          <div>· 시총 기준: 없음 (이 시기는 지분율 기준만 적용)</div>
         )}
         {/* Phase B (2026-05-19) — 적용 규칙 출처 명시 */}
         {t.ruleSource && (

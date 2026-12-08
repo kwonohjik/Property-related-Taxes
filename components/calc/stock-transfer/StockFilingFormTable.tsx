@@ -46,7 +46,7 @@ export function StockFilingFormTable({
   const rows = buildRows(result, columns, aggregate);
   const isMulti = Boolean(aggregate && aggregate.items.length > 1);
   const localOnCalculatedTax =
-    rows.find((r) => r.label.startsWith("30."))?.label.includes("(산출세액 × 10%") ?? true;
+    rows.find((r) => r.label.startsWith("30."))?.label.includes("(산출세액 × 10%, ") ?? true;
 
   /**
    * 열 폭 — **실측 기반**이다(계획서 §5.3(b), Playwright 3종목 · viewport 1280).
@@ -250,7 +250,7 @@ export function StockFilingFormTable({
               <p>
                 {localOnCalculatedTax
                   ? "* 지방소득세: 산출세액 × 10%, 10원 미만 절사 (지방세법 §103의3)."
-                  : "* 지방소득세: 30행 라벨의 기준 금액 × 10%, 10원 미만 절사 (지방세법 §103의3)."}
+                  : "* 지방소득세: 30행 라벨의 산식, 10원 미만 절사 (지방세법 §103의3)."}
               </p>
             )}
             <p>* 본 표는 참고용입니다. 실제 신고는 양도소득세 과세표준 신고서 (별지 제84호 서식)를 사용하세요.</p>

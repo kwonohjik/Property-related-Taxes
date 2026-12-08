@@ -48,7 +48,9 @@ test.describe("주식 결과 화면 — 섹션 순서", () => {
     const cardY = await topOf(page, '[data-print-id="taxpayer-header"]');
     const panelY = await topOf(page, 'text=출력 항목 선택');
     const filingY = await topOf(page, '[data-print-section="stock-form-table"]');
-    const summaryY = await topOf(page, 'text=다종목 합산');
+    // 출력 패널의 「다종목 합산 요약 …」 체크박스 라벨이 신고서보다 위에 있어 `text=다종목 합산`은
+    // 그 라벨을 먼저 잡는다 — 요약 카드를 감싼 PrintSection으로 짚는다.
+    const summaryY = await topOf(page, '[data-print-id="aggregate-summary"]');
 
     expect(cardY, `의뢰인 카드 ${cardY} vs 출력 패널 ${panelY}`).toBeLessThan(panelY);
     expect(panelY, `출력 패널 ${panelY} vs 신고서 ${filingY}`).toBeLessThan(filingY);

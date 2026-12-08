@@ -56,7 +56,12 @@ export type StockTransferPrintSectionId =
    * `filing-form`(별지 제84호 과세표준 신고서)과 **다른 서식**이라 별도 leaf 다 —
    * 하나는 세액 신고, 하나는 출국 전 현황 신고이므로 따로 고를 수 있어야 한다.
    */
-  | "exit-holding-report";
+  | "exit-holding-report"
+  /**
+   * 다종목 합산 요약(`StockAggregateSummaryCard` + 예정·다반기 안내) — 다종목일 때만 가용.
+   * 종전에는 PrintSection 밖(Calculator)이라 선택과 무관하게 항상 인쇄됐다(RO2612 view-stock-22).
+   */
+  | "aggregate-summary";
 
 /** 주식 양도세 leaf로 좁힌 제네릭 타입 (shared 재사용) */
 export type StockTransferPrintSectionNode = GenericNode<StockTransferPrintSectionId>;
@@ -90,6 +95,7 @@ export const STOCK_TRANSFER_PRINT_SECTIONS: StockTransferPrintSectionGroup[] = [
       { id: "calculation", label: "핵심 결과 (분류·결과표·양도가액 산식)", channel: SCREEN },
       { id: "detail-cards", label: "상세 분해·판정 (환산·누진·평가·가산세·대주주)", channel: SCREEN },
       { id: "securities-transaction-tax", label: "증권거래세 (정보용)", channel: SCREEN },
+      { id: "aggregate-summary", label: "다종목 합산 요약 (종목별 소득금액·통산·합계 납부세액)", channel: SCREEN },
     ],
   },
 ];

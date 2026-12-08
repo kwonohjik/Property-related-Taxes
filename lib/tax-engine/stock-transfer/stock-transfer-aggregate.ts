@@ -16,6 +16,7 @@ import type { StockTransferInput, StockTransferResult } from "./types/stock-tran
 import type { FraudPortionSplit } from "../transfer-tax-penalty";
 import { calculateStockTransferTaxInternal } from "./stock-transfer-tax";
 import { floorTen } from "./stock-transfer-helpers";
+import { calcStockLocalIncomeTax } from "./stock-transfer-helpers";
 import { applyStockTaxRate } from "./stock-transfer-rate-calc";
 import { finalizeStockTax } from "./stock-transfer-finalize";
 // §111③ 정산은 **세목 중립 leaf**다 — 부동산 다건과 같은 산식을 쓴다(dual truth 방지).
@@ -581,7 +582,8 @@ function aggregateInOrder(
       processedItems[globalIdx] = {
         ...item,
         finalTax: taxAfterCredit,
-        localIncomeTax: floorTen(taxAfterCredit * 0.1),
+        // 지방세법 §103의2 순서 — 지방 산출세액 − 외국납부세액공제의 10% → 10원 미만 절사(RO2612 X-stock 5)
+        localIncomeTax: calcStockLocalIncomeTax(item.calculatedTax, applied),
         foreignDetail: {
           ...item.foreignDetail!,
           foreignTaxCreditLimit: usesCredit ? limit : undefined,
@@ -664,8 +666,9 @@ function aggregateInOrder(
     0,
     floorTen(determinedTotal + totalUnderReportPenalty + totalLatePaymentPenalty),
   );
-  const totalLocalIncomeTax =
-    Math.floor(((totalCalculatedTax - totalForeignTaxCredit) * 0.10) / 10) * 10;
+  // 지방세법 §103의2 순서 — 지방 산출세액(산출세액 합계 × 10%) − 외국납부세액공제 합계의 10% → 10원 미만 절사(RO2612 X-stock 5).
+  // 전자신고 세액공제(조특법 §104의8)는 지특법 §167의2① 괄호가 제외한다.
+  const totalLocalIncomeTax = calcStockLocalIncomeTax(totalCalculatedTax, totalForeignTaxCredit);
 
   /**
    * §111③ 확정신고 기납부세액 정산 — 세목 중립 leaf(`computeSettlement`)를 그대로 쓴다.

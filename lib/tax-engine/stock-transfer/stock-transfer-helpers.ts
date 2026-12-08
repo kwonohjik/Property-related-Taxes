@@ -6,6 +6,7 @@
 
 import { differenceInDays, differenceInMonths } from "../utc-date";
 import { calculateHoldingPeriod } from "../tax-utils";
+import { applyRate } from "../tax-utils";
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 import type { ClassificationResult } from "./stock-classification";
 import {
@@ -161,6 +162,25 @@ export function floorLocalTax(amount: number): number {
   return Math.floor(amount / 10) * 10;
 }
 
+/**
+ * 주식 양도소득 개인지방소득세 — 지방세법 §103의2 순서(산출세액 → 공제 → 결정세액) + 10원 미만 절사.
+ *
+ *   1. 지방 산출세액 = 과세표준 × §103의3 세율. 주식 지방세율(①11호·12호, ⑧)은 소득세율의 정확히 1/10이라
+ *      floor(소득세 산출세액 × 10%)와 같다(floor(floor(x)/10) = floor(x/10)).
+ *   2. 공제 = 소득세 세액공제액의 100분의 10(지방세특례제한법 §167의2① · 국외자산 외국납부 §97③).
+ *      전자신고 세액공제(조특법 §104의8)는 §167의2① 괄호가 제외하므로 넘기지 않는다.
+ *      공제액이 산출세액을 넘으면 그 초과는 없는 것으로 한다(지방세법 §103의4 단서).
+ *   3. 10원 미만 절사.
+ *
+ * 종전 `floorTen((산출 − 공제) × 10%)`는 공제를 지방 세율 적용 «전»에 빼 끝수가 최대 10원 달랐다(RO2612 X-stock 5).
+ * 공제액 10%의 원 미만 끝수는 법문에 규정이 없어 엔진 정수 규칙(세율 × 금액 직후 절사)을 따른다 — 확인 필요.
+ */
+export function calcStockLocalIncomeTax(calculatedTax: number, taxCredit = 0): number {
+  const localCalculated = applyRate(Math.max(0, calculatedTax), 0.1);
+  const localCredit = applyRate(Math.max(0, taxCredit), 0.1);
+  return floorLocalTax(Math.max(0, localCalculated - localCredit));
+}
+
 // ============================================================
 // 전자신고 세액공제 (조특법 §104의8① — 「§52의2」가 아니다)
 // ============================================================
@@ -205,7 +225,8 @@ export function buildAppliedThreshold(
 
   return {
     shareRatio: t.shareRatio,
-    marketCap: t.marketCap,
+    // 시총 기준이 없는 시기는 임계표가 Infinity다 — 결과에는 null(「기준 없음」)로 싣는다(JSON·finiteJson 안전).
+    marketCap: Number.isFinite(t.marketCap) ? t.marketCap : null,
     marketType,
     priorYearEndDate: input.priorYearEndDate.toISOString().slice(0, 10),
     // 🔑 임계 수치와 **같은 날짜**(양도일)로 조회한다 — 두 값이 다른 날짜에서 나오면
