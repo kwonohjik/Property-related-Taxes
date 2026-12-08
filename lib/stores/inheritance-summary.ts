@@ -21,6 +21,7 @@ import type {
   ExemptionCheckedItem,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { evaluateExemptions } from "@/lib/tax-engine/exemption-evaluator";
+import { isLegacyNonTaxableCulturalHeritage } from "@/lib/tax-engine/inheritance-legacy-cultural-nontaxable";
 import { evaluatePresumedItem } from "@/lib/tax-engine/presumed-inheritance";
 import { computeEffectiveValuation } from "@/lib/calc/estate-item-valuation";
 import { resolveActiveUnlistedValuation } from "@/lib/calc/unlisted-valuation-mode";
@@ -209,11 +210,16 @@ export function computeInheritanceSummary(
   // result 도착 후: result.exemptAmount (엔진 정확값)
   // result 미도착: 입력된 exemptionItems로 evaluateExemptions 추정 (UI 자체 재구현 금지)
   const items = form.exemptionItems ?? [];
+  // 구 상증법 §12 2호 — 2022.12.31. 이전 개시분 국가·시도지정문화재(천연기념물 포함)는 비과세(엔진 STEP 2와 같은 판정 헬퍼)
+  const legacyCulturalEstimate = sumEstateItemsValuation(
+    form.estateItems.filter((it) => isLegacyNonTaxableCulturalHeritage(it, deathDate || undefined)),
+    form.valuationDate,
+  );
   const exemptEstimate =
     result?.exemptAmount ??
-    (items.length > 0
+    ((items.length > 0
       ? evaluateExemptions(items, totalEstate, "inheritance").totalExemptAmount
-      : 0);
+      : 0) + legacyCulturalEstimate);
 
   // ── 상속세 과세가액 ──
   // result 도착 시 엔진값 우선, 미도착 시 입력값 추정 (비과세 차감 포함 — §250 엔진 정합)

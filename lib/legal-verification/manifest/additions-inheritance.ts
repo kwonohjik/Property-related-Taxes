@@ -209,7 +209,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.FILING_TAX_CREDIT",
     citation: "상증법 §69",
-    keywords: ["상속세 과세표준을 신고한 경우", "100분의 3에 상당하는 금액을 공제", "산출세액에서 공제되거나 감면되는 금액"],
+    keywords: ["상속세 과세표준을 신고한 경우", "100분의 3에 상당하는 금액을 공제", "산출세액에서 공제되거나 감면되는 금액", "제74조에 따라 징수를 유예받은 금액"],
     keywordMode: "ALL",
   },
   {

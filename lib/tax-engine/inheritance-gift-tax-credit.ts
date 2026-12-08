@@ -233,6 +233,12 @@ export interface InheritanceTaxCreditParams {
    */
   corporateExemptionAmount?: number;
   /**
+   * §74 징수유예액 — §69①1호 「제74조에 따라 징수를 유예받은 금액」을 신고세액공제 기준에서 차감.
+   * 결정세액(finalTax)에서는 빼지 않는다(별지9호 ㊲에서만 뺀다). 기본 0.
+   * 증여세 §69②1호(§75 박물관자료 징수유예)는 증여세 엔진에 §75 경로가 없어 범위 밖 — §75를 구현할 때 같이 넣는다.
+   */
+  culturalHeritageDeferredTax?: number;
+  /**
    * §28② 후단 상속인별 한도 기준값(상속인별 배부 산출 — heirGiftCreditBasisFrom). 배부 후 재계산에서만 준다.
    * 미전달 시 전단(전체 합산) 한도 — 배부 전 1차 계산·배부 미발동(Path B).
    */
@@ -255,6 +261,7 @@ export function calcInheritanceTaxCredits(
     taxBase,
     deathDate,
     corporateExemptionAmount = 0,
+    culturalHeritageDeferredTax = 0,
     heirGiftCreditBasis,
   } = params;
 
@@ -390,8 +397,19 @@ export function calcInheritanceTaxCredits(
   }
 
   // 4. 신고세액공제 (§69) — 나머지 금액의 3%
+  //   §69①1호: §74 징수유예액을 기준에서 차감 (결정세액에서는 빼지 않음).
   //   §69①2호: 영리법인 면제세액(§3의2②)도 "산출세액에서 공제·감면되는 금액"에 해당 → 기준에서 차감.
-  const filingCreditBaseAmount = Math.max(0, remainingTax - corporateExemptionAmount);
+  const filingCreditBaseAmount = Math.max(
+    0,
+    remainingTax - corporateExemptionAmount - culturalHeritageDeferredTax,
+  );
+  if (culturalHeritageDeferredTax > 0) {
+    allBreakdown.push({
+      label: "신고세액공제 기준에서 뺀 문화유산 등 징수유예세액",
+      amount: -culturalHeritageDeferredTax,
+      lawRef: TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL,
+    });
+  }
   const filingResult = calcFilingCredit({
     isFiledOnTime: creditInput.isFiledOnTime,
     taxBeforeFilingCredit: filingCreditBaseAmount,
@@ -422,6 +440,8 @@ export function calcInheritanceTaxCredits(
     // §28·§29·§30 + 영리법인 면제(§3의2②) 차감 후·§69 적용 전 값(calcFilingCredit의
     // taxBeforeFilingCredit와 동일). 증여세 경로와 달리 단기재상속공제(§30)까지 반영됨.
     filingCreditBase: filingCreditBaseAmount,
+    // §69①1호로 기준에서 뺀 §74 징수유예액 echo (산식 표시용 — 옛 이력은 없음)
+    ...(culturalHeritageDeferredTax > 0 ? { filingCreditCulturalDeferral: culturalHeritageDeferredTax } : {}),
     filingCreditRate: filingResult.appliedRate,
     totalComputedTaxWithSurcharge: totalComputedTax,
     // 🔴 G-07: 결과 화면 「가산세 미포함」 고지 게이트 (표시 전용 echo)

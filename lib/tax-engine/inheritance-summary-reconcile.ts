@@ -6,8 +6,9 @@
  * 목적: §69 신고세액공제를 배부표(상속인별 `Math.round` 합, PDF 책 1867)와 정확히 일치시킨다.
  *
  * **가드 — 배부표 §69 기준 합이 요약 §69 기준과 일치할 때만** per-heir round 합을 채택한다.
- *   요약 §69 기준 = (산출세액 + 할증) − §28 − §29 − §30 − 영리법인 면제(§3의2②)  [calcInheritanceTaxCredits]
- *   배부표 §69 기준 = Σ perHeir.preFilingCreditTax (= 산출세액상당액 + 할증 − §28 − §29·§30 납부비율 안분)
+ *   요약 §69 기준 = (산출세액 + 할증) − §28 − §29 − §30 − 영리법인 면제(§3의2②) − §74 징수유예(§69①1호)
+ *   배부표 §69 기준 = Σ (perHeir.preFilingCreditTax − culturalDeferralShare)
+ *     (= 산출세액상당액 + 할증 − §28 − §29·§30 납부비율 안분 − 징수유예 상속인별 몫)
  *     §29·§30은 inheritance-allocation-other-credits.ts가 납세의무자 ⑬에서 빼므로 두 기준이 같다(2026-12-08 이전엔
  *     §29·§30이 있으면 항상 불일치해 요약 floor 값을 유지했다).
  *   두 기준이 같으면 차이는 floor(요약 단일) ↔ round 합(배부표)의 ±N원 정밀도뿐 → 배부표가 더 정밀.
@@ -44,7 +45,8 @@ export function reconcileSummaryWithAllocation(
 ): SummaryCreditReconciliation {
   const summaryBase = credit.filingCreditBase ?? 0;
   const ph = Object.values(allocation.perHeir);
-  const allocBase = ph.reduce((s, h) => s + h.preFilingCreditTax, 0);
+  // §69①1호 — 상속인별 징수유예 몫(culturalDeferralShare)도 기준에서 뺀다(요약 기준이 징수유예 전액을 빼므로).
+  const allocBase = ph.reduce((s, h) => s + h.preFilingCreditTax - (h.culturalDeferralShare ?? 0), 0);
 
   const kept: SummaryCreditReconciliation = {
     filingCredit: credit.filingCredit,

@@ -14,6 +14,7 @@
  *   - 계: 상속재산가액·추정상속재산 산입액·비과세 3종·과세가액불산입 3종·가산증여재산 3종·합계
  */
 
+import { buildLegacyCulturalNonTaxable } from "@/lib/tax-engine/inheritance-legacy-cultural-nontaxable";
 import type {
   InheritanceTaxResult,
   Heir,
@@ -234,7 +235,14 @@ export function buildBuppyo2Data(
     cur[field] += amt;
     exemptByHeir.set(heirId, cur);
   };
-  for (const ex of exemptions) {
+  // 구 상증법 §12 2호(2022.12.31. 이전 개시분 국가·시도지정문화재) — 엔진이 itemResults에 합친 항목과 같은 합성 항목
+  //   (estateItems·평가액·상속개시일로 같은 헬퍼가 다시 만든다 — ruleId 동일, 결과 echo가 인정액 단일진실)
+  const legacyCultural = buildLegacyCulturalNonTaxable(
+    estateItems,
+    new Map((result.valuationResults ?? []).map((v) => [v.estateItemId, v.valuatedAmount])),
+    deathDate ?? result.appliedLawDate,
+  ).exemptionItems;
+  for (const ex of [...exemptions, ...legacyCultural]) {
     const recognized = recognizedByRuleId.get(ex.ruleId) ?? 0;
     if (recognized <= 0) continue;
     const field = resolveExemptField(ex.ruleId);

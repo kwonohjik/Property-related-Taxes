@@ -45,6 +45,21 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     });
   }
 
+  if (data.culturalDeferralTotal > 0) {
+    const moved =
+      data.culturalDeferralRedistributed > 0
+        ? ` 받은 상속인의 ⑬을 넘거나 납세의무자가 아닌 자가 받은 ${fmt(data.culturalDeferralRedistributed)}원은 다른 납세의무자에게 납부비율로 다시 배부했습니다.`
+        : "";
+    const left =
+      data.culturalDeferralUnallocated > 0
+        ? ` 납세의무자 ⑬을 모두 써도 ${fmt(data.culturalDeferralUnallocated)}원은 배부하지 못했습니다.`
+        : "";
+    out.push({
+      key: "cultural-deferral-note",
+      text: `문화유산 등 징수유예(${INH.CULTURAL_HERITAGE_DEFERRAL})는 ${TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL}에 따라 신고세액공제 기준에서 뺍니다 — 상속인별로는 그 재산을 받은 상속인에게 귀속했습니다.${moved}${left} 징수유예를 상속인별로 나누는 방식을 정한 명문 규정·해석례는 없습니다(확인 필요). ⑮는 징수유예를 빼기 전 금액이고, 실제 납부할 세액은 별지 제9호서식 ㊲에서 징수유예를 뺀 금액입니다.`,
+    });
+  }
+
   if (data.negativeIndirectNumerator !== null) {
     out.push({
       key: "negative-indirect-note",

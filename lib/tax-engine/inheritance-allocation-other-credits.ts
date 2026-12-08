@@ -47,7 +47,7 @@ export interface OtherCreditAllocationResult {
 }
 
 /** 비율(weight)대로 pool을 나누고 반올림 잔차는 최대 가중치가 흡수. */
-function proRata(pool: number, ids: string[], weight: Map<string, number>): Map<string, number> {
+export function proRata(pool: number, ids: string[], weight: Map<string, number>): Map<string, number> {
   const total = ids.reduce((s, id) => s + (weight.get(id) ?? 0), 0);
   const out = new Map<string, number>();
   let assigned = 0;
@@ -69,7 +69,7 @@ interface DistributeResult {
 }
 
 /** pool을 weight>0인 ids에 비율대로 나누되 각자 capOf를 넘으면 cap까지만 채우고 나머지는 다시 안분(반복). */
-function distribute(
+export function distribute(
   pool: number,
   ids: string[],
   weight: Map<string, number>,

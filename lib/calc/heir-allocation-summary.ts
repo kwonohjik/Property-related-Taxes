@@ -12,8 +12,7 @@ import type {
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
-import { ratePercent } from "@/lib/tax-engine/tax-utils";
-import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { buildFinalRows } from "@/lib/calc/heir-allocation-summary-final-rows";
 
 export type SummaryGroupId =
   | "asset"
@@ -66,6 +65,12 @@ export interface SummaryTableData {
    * 간접배부·⑪이 음수가 된다. 해당 없으면 null. 배분 계산은 바꾸지 않고 고지만 낸다(음수 처리 규정 없음, 확인 필요).
    */
   negativeIndirectNumerator: number | null;
+  /** 상증법 §69①1호 — 상속인별 ⑭ 기준에서 뺀 §74 징수유예 몫 합. 없으면 0 */
+  culturalDeferralTotal: number;
+  /** 징수유예 몫 중 수령 상속인 ⑬을 넘거나 비납세자가 받아 다른 납세의무자에게 다시 배부한 금액. 없으면 0 */
+  culturalDeferralRedistributed: number;
+  /** 납세의무자 ⑬을 모두 써도 배부하지 못한 징수유예 몫. 없으면 0 */
+  culturalDeferralUnallocated: number;
 }
 
 /**
@@ -665,63 +670,15 @@ export function buildSummaryTable(
     perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.priorGiftCredit)),
   });
 
-  // ⑫c 초과분 재배부 — 특례 증여세가 수증 상속인 세액을 넘어 다른 납세의무자에게 납부비율로 배부한 금액 (⑫c 다음)
-  const priorGiftOverflowShareTotal = sumByHeirNoCorp((id) => get(id)?.priorGiftOverflowShare);
-  if (priorGiftOverflowShareTotal > 0) {
-    rows.push({
-      rowId: "row-prior-gift-overflow",
-      groupId: "final",
-      label: "특례 증여세 초과분 재배부 (납부비율)",
-      total: priorGiftOverflowShareTotal,
-      perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.priorGiftOverflowShare)),
-    });
-  }
-
-  // §29·§30 세액공제 납부비율 안분 — 안분액이 있을 때만 (⑫c와 ⑬ 사이)
-  const otherCreditAllocatedTotal = sumByHeirNoCorp((id) => get(id)?.otherCreditShare);
-  if (otherCreditAllocatedTotal > 0) {
-    rows.push({
-      rowId: "row-other-credit-alloc",
-      groupId: "final",
-      label: `${TAX_CREDIT.INH_FOREIGN_SHORT_TERM} 세액공제 안분 (납부비율)`,
-      total: otherCreditAllocatedTotal,
-      perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.otherCreditShare)),
-    });
-  }
-
-  // ⑬ 차가감세액
-  rows.push({
-    rowId: "row-13-preFiling",
-    groupId: "final",
-    rowNo: "⑬",
-    label: `차가감세액 (⑪ + *4 − ⑫c${priorGiftOverflowShareTotal > 0 ? " − 특례 초과분 재배부" : ""}${
-      otherCreditAllocatedTotal > 0 ? ` − ${TAX_CREDIT.INH_FOREIGN_SHORT_TERM} 안분` : ""
-    })`,
-    total: sumByHeirNoCorp((id) => get(id)?.preFilingCreditTax) || null,
-    perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.preFilingCreditTax)),
+  // ⑫c 초과분 재배부 · §29·§30 안분 · ⑬ · 징수유예(§69①1호) · ⑭ · ⑮ — heir-allocation-summary-final-rows.ts
+  const final = buildFinalRows({
+    result,
+    sumByHeirNoCorp,
+    perHeirOf: (accessor) => buildPerHeir(sorted, payerOnly((h) => accessor(h.id))),
+    get,
   });
-
-  // ⑭ 신고세액공제
-  rows.push({
-    rowId: "row-14-filingCredit",
-    groupId: "final",
-    rowNo: "⑭",
-    // §69 율은 상속개시일별(10·7·5·3%) — 엔진 연도율 echo를 쓴다 (RO2612 view-inheritance-12, IG-158 형제)
-    label: `신고세액공제 (⑬ × ${ratePercent(result.creditDetail?.filingCreditRate ?? 0.03)}%)`,
-    total: sumByHeirNoCorp((id) => get(id)?.filingCredit) || null,
-    perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.filingCredit)),
-  });
-
-  // ⑮ 차감자진납부세액 (강조)
-  rows.push({
-    rowId: "row-15-finalTax",
-    groupId: "final",
-    rowNo: "⑮",
-    label: "차감자진납부세액 (⑬ − ⑭)",
-    isBoldFinal: true,
-    total: sumByHeirNoCorp((id) => get(id)?.finalTax) || null,
-    perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.finalTax)),
-  });
+  rows.push(...final.rows);
+  const { priorGiftOverflowShareTotal, otherCreditAllocatedTotal } = final;
 
   return {
     heirOrder,
@@ -739,6 +696,9 @@ export function buildSummaryTable(
     otherCreditRedistributed: result.heirAllocationResult?.otherCreditRedistributed ?? 0,
     priorGiftOverflowTotal: priorGiftOverflowShareTotal,
     hasOtherCreditEcho: result.heirAllocationResult?.otherCreditTotal !== undefined,
+    culturalDeferralTotal: final.culturalDeferralTotal,
+    culturalDeferralRedistributed: result.heirAllocationResult?.culturalDeferralRedistributed ?? 0,
+    culturalDeferralUnallocated: result.heirAllocationResult?.culturalDeferralUnallocated ?? 0,
     negativeIndirectNumerator:
       (result.heirAllocationResult?.indirectNumerator ?? 0) < 0
         ? result.heirAllocationResult!.indirectNumerator

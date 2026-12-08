@@ -11,6 +11,7 @@
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 
 const HERITAGE_LABEL: Record<string, string> = {
   heritage_data: "1호 문화유산자료등",
@@ -113,6 +114,11 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
           </table>
         </div>
       )}
+
+      <p className="mt-2 text-xs text-emerald-800 dark:text-emerald-200">
+        신고세액공제는 이 징수유예세액을 뺀 금액을 기준으로 계산합니다 ({TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL}). 결정세액에서는
+        빼지 않고 납부할 세액에서만 뺍니다.
+      </p>
 
       <div className="mt-3 rounded-md border border-amber-200 bg-amber-50/70 p-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
         징수유예 재산을 유상양도하거나 인출하는 경우 즉시 징수됩니다 (상증법 §74②).

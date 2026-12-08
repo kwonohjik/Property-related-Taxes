@@ -273,6 +273,7 @@ function buildSection69Formula(
   credit: TaxCreditResult,
   corporateExemption: number,
   farmlandReduction: number,
+  culturalDeferral: number,
 ): React.ReactNode {
   const base = credit.filingCreditBase ?? 0;
   const totalWithSurcharge = credit.totalComputedTaxWithSurcharge ?? 0;
@@ -286,6 +287,8 @@ function buildSection69Formula(
   const shortTerm = credit.shortTermReinheritCredit;
   // 영리법인 면제(§3의2②) — §69①2호 "산출세액에서 공제·감면되는 금액"에 포함 → 기준세액에서 차감.
   const corp = corporateExemption;
+  // 문화유산 등 징수유예(§74) — §69①1호로 기준세액에서 차감 (상속세 전용, 0이면 항 미표시)
+  const cultural = culturalDeferral;
   const allOthersZero = foreign === 0 && special === 0 && shortTerm === 0;
 
   // §30의5⑪ 배제 케이스: 창업자금 특례 적격(specialTreatmentCredit > 0) + 신고세액공제 = 0
@@ -310,6 +313,7 @@ function buildSection69Formula(
       <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400 mt-1">
         신고분 세액 = (산출세액 + 세대생략 할증) − 증여세액공제
         {corp > 0 && <> − 영리법인 공제·면제</>}
+        {cultural > 0 && <> − 문화유산 등 징수유예(§74)</>}
         {foreign > 0 && <> − 외국납부세액공제</>}
         {shortTerm > 0 && <> − 단기재상속세액공제</>}
         {special > 0 && <> − 조특 특례공제</>}
@@ -319,6 +323,7 @@ function buildSection69Formula(
       <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400">
         = <Amt val={totalWithSurcharge} /> − <Amt val={giftCredit} />
         {corp > 0 && <> − <Amt val={corp} /></>}
+        {cultural > 0 && <> − <Amt val={cultural} /></>}
         {foreign > 0 && <> − <Amt val={foreign} /></>}
         {shortTerm > 0 && <> − <Amt val={shortTerm} /></>}
         {special > 0 && <> − <Amt val={special} /></>}
@@ -442,6 +447,11 @@ export interface TaxCreditBreakdownCardProps {
    * 증여세 전용. 미전달(0) 시 항 미표시.
    */
   farmlandReduction?: number;
+  /**
+   * 문화유산 등 징수유예(상증법 §74) — §69①1호로 신고분 세액에서 뺀 금액(엔진 echo creditDetail.filingCreditCulturalDeferral).
+   * 상속세 전용. 미전달(0) 시 항 미표시 — 이 차감 전에 저장된 옛 이력은 echo가 없어 종전 등식 그대로다.
+   */
+  culturalDeferral?: number;
 }
 
 export function TaxCreditBreakdownCard({
@@ -451,6 +461,7 @@ export function TaxCreditBreakdownCard({
   computedTax,
   corporateExemption = 0,
   farmlandReduction = 0,
+  culturalDeferral = 0,
 }: TaxCreditBreakdownCardProps) {
   if (credit.totalCredit === 0) return null;
 
@@ -480,7 +491,7 @@ export function TaxCreditBreakdownCard({
   const section69Formula =
     credit.filingCreditBase !== undefined &&
     credit.totalComputedTaxWithSurcharge !== undefined
-      ? buildSection69Formula(credit, corporateExemption, farmlandReduction)
+      ? buildSection69Formula(credit, corporateExemption, farmlandReduction, culturalDeferral)
       : undefined;
 
   return (
