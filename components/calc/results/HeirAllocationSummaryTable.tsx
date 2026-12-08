@@ -22,6 +22,7 @@ import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { INH } from "@/lib/tax-engine/legal-codes";
 
 interface Props {
   result: InheritanceTaxResult;
@@ -235,10 +236,18 @@ export function HeirAllocationSummaryTable({
       <p className="mt-3 text-micro text-violet-700 dark:text-violet-300">
         산출 근거:
         <LawArticleModal
-          legalBasis="상증법 §3의2②"
-          label="§3의2②"
+          legalBasis={INH.TAXPAYER_SHARE}
+          label="§3의2①"
           className="ml-1"
         />
+        {/* §3의2②(영리법인 주주등 지분상당액)는 영리법인 열이 있을 때만 근거가 된다 */}
+        {data.hasCorporate && (
+          <LawArticleModal
+            legalBasis={INH.TAXPAYER_CORPORATE_SHAREHOLDER}
+            label="§3의2②"
+            className="ml-1"
+          />
+        )}
         <LawArticleModal
           legalBasis="상증법 §27"
           label="§27"
@@ -247,6 +256,11 @@ export function HeirAllocationSummaryTable({
         <LawArticleModal
           legalBasis="상증법 §28"
           label="§28"
+          className="ml-1"
+        />
+        <LawArticleModal
+          legalBasis={INH.TAXPAYER_SHARE_RATIO}
+          label="상증령 §3①"
           className="ml-1"
         />
         ·집행기준 19-17-1

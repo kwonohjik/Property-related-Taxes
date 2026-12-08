@@ -8,6 +8,7 @@
 import React from "react";
 import { Text, View, StyleSheet } from "@react-pdf/renderer";
 import { BESSHI_FONT_STACK } from "@/lib/pdf/fonts";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import type {
   Heir,
   InheritanceTaxResult,
@@ -144,7 +145,7 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
       </View>
 
       <Text style={s.footer}>
-        산출 근거: 상증법 §3의2②·§27·§28·집행기준 19-17-1
+        산출 근거: {INH.TAXPAYER_SHARE}{data.hasCorporate ? "·②" : ""}·§27·§28 · {INH.TAXPAYER_SHARE_RATIO} · 집행기준 19-17-1
       </Text>
     </View>
   );

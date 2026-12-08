@@ -14,6 +14,11 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { DeductionBreakdownSection } from "@/components/calc/results/deduction-breakdown/DeductionBreakdownSection";
 import { HeirAllocationSummaryTable } from "@/components/calc/results/HeirAllocationSummaryTable";
+import { DebtAllocationResultCard } from "@/components/calc/results/DebtAllocationResultCard";
+import { InheritanceHeirAllocationSection } from "@/lib/pdf/sections/inheritance-heir-allocation-section";
+import { buildSummaryTable } from "@/lib/calc/heir-allocation-summary";
+import type { DebtItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { isValidElement, type ReactElement, type ReactNode } from "react";
 
 const txt = (h: string) => h.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -93,5 +98,82 @@ describe("상속인별 집계표 — §29·§30 미배부 고지", () => {
   it("공제가 없으면 고지 없음", () => {
     const r = calcInheritanceTax(input("resident"));
     expect(show(HeirAllocationSummaryTable, { result: r, heirs: HEIRS })).not.toContain("heir-summary-unallocated-credit-note");
+  });
+});
+
+/** react-pdf 엘리먼트 트리의 문자열 조각(함수 컴포넌트는 직접 실행해 펼친다). */
+function collectText(node: ReactNode, acc: string[] = []): string[] {
+  if (node == null || typeof node === "boolean") return acc;
+  if (typeof node === "string" || typeof node === "number") { acc.push(String(node)); return acc; }
+  if (Array.isArray(node)) { node.forEach((n) => collectText(n, acc)); return acc; }
+  if (isValidElement(node)) {
+    const el = node as ReactElement<{ children?: ReactNode }>;
+    if (typeof el.type === "function") return collectText((el.type as (p: unknown) => ReactNode)(el.props), acc);
+    collectText(el.props.children, acc);
+  }
+  return acc;
+}
+
+describe("상속인별 집계표 산출 근거 — 상속인별 배부는 §3의2①·상증령 §3① (RO2612 X-inh 리뷰)", () => {
+  const r = calcInheritanceTax(input("resident"));
+
+  it("화면: 영리법인이 없으면 §3의2①·상증령 §3①만, §3의2②는 없다", () => {
+    const s = txt(show(HeirAllocationSummaryTable, { result: r, heirs: HEIRS }));
+    expect(s).toContain("산출 근거: §3의2① ↗ §27 ↗ §28 ↗ 상증령 §3① ↗");
+    expect(s).not.toContain("§3의2②");
+  });
+
+  it("화면: 영리법인 열이 있으면 §3의2②를 함께 적는다", () => {
+    const heirs: Heir[] = [...HEIRS, { id: "k", relation: "corporate" }];
+    expect(buildSummaryTable(r, heirs).hasCorporate).toBe(true);
+    const s = txt(show(HeirAllocationSummaryTable, { result: r, heirs }));
+    expect(s).toContain("§3의2① ↗ §3의2② ↗ §27");
+  });
+
+  it("PDF footer: 같은 근거(영리법인 없음 → ② 생략)", () => {
+    const t = collectText(createElement(InheritanceHeirAllocationSection, { result: r, heirs: HEIRS })).join("");
+    expect(t).toContain("산출 근거: 상증법 §3의2①·§27·§28 · 상증령 §3① · 집행기준 19-17-1");
+    const tc = collectText(
+      createElement(InheritanceHeirAllocationSection, { result: r, heirs: [...HEIRS, { id: "k", relation: "corporate" }] }),
+    ).join("");
+    expect(tc).toContain("산출 근거: 상증법 §3의2①·②·§27·§28");
+  });
+});
+
+describe("채무 협의분할 카드 ③ — 비거주자는 §14② 공제분만 (집계표 ㉡와 일치)", () => {
+  const DEBTS: DebtItem[] = [
+    { id: "d1", category: "personal", name: "사적채무", amount: 100_000_000, heirAllocations: [{ heirId: "c", amount: 100_000_000 }] },
+    { id: "d2", category: "tax", name: "공과금", amount: 2_000_000, heirAllocations: [{ heirId: "c", amount: 2_000_000 }] },
+    { id: "d3", category: "funeral", name: "장례비", amount: 8_000_000, heirAllocations: [{ heirId: "c", amount: 8_000_000 }] },
+  ];
+  const card = (t: "resident" | "non_resident") => {
+    const r = calcInheritanceTax(input(t, { debtItems: DEBTS }));
+    const html = show(DebtAllocationResultCard, {
+      debtItems: DEBTS, heirAllocationResult: r.heirAllocationResult, heirs: HEIRS, decedentType: t,
+    });
+    return { r, s: txt(html) };
+  };
+  const shareRow = (s: string) => s.slice(s.indexOf("③ 상속인별 채무·공과·장례비 분담"));
+
+  it("비거주자: 자녀 행·합계 행 = 공과금 2,000,000뿐 — 집계표 ㉡ 공과금·채무·장례비와 같다", () => {
+    const { r, s } = card("non_resident");
+    const sec = shareRow(s);
+    expect(sec).not.toContain("100,000,000");
+    expect(sec).not.toContain("8,000,000");
+    expect(sec).toContain("비거주자는 §14②로 공제되는 공과금만 싣습니다");
+    const rows = buildSummaryTable(r, HEIRS).rows;
+    const row = (id: string) => rows.find((x) => x.rowId === id)!;
+    expect(row("row-b-debt-publiccharge").perHeir.c).toBe(2_000_000);
+    expect(row("row-b-debt-principal").perHeir.c ?? 0).toBe(0);
+    expect(row("row-b-debt-funeral").perHeir.c ?? 0).toBe(0);
+    // 배우자 행 전부 - · 자녀 행 - | 2,000,000 | - | - | 2,000,000 · 합계 행 0 | 2,000,000 | 0 | 0 | 2,000,000 (픽스처 상속인 이름 없음)
+    expect(sec).toContain("합계 - - - - - - 2,000,000 - - 2,000,000 합계 0 2,000,000 0 0 2,000,000");
+  });
+
+  it("거주자: 입력값 그대로(장례비는 한도 적용 전)", () => {
+    const { s } = card("resident");
+    const sec = shareRow(s);
+    expect(sec).toContain("합계 0 2,000,000 100,000,000 8,000,000 110,000,000");
+    expect(sec).toContain("장례비는 한도 적용 전 입력값 기준.");
   });
 });

@@ -33,6 +33,7 @@ import {
   FUNERAL_MIN,
 } from "@/lib/tax-engine/inheritance-gift-common";
 import { toCollateralDebtItems } from "@/lib/tax-engine/inheritance-collateral-debt";
+import { isNonResidentExcludedDebt } from "@/lib/tax-engine/inheritance-tax-estate-steps";
 import { COLLATERAL_FINANCIAL_DEBT_ROW_LABEL } from "@/lib/tax-engine/inheritance-tax-financial-rows";
 import type { LegacyFuneralDebtInput } from "./inheritance-legacy-funeral-debt";
 
@@ -140,9 +141,12 @@ export function buildBuppyo3Data(
   const userItems = debtItems ?? [];
   const useLegacy = userItems.length === 0 && legacy != null;
   // §14② 비거주자: 장례비·무담보 일반채무(financial·personal)는 엔진이 빼지 않는다 — 공과금(tax)·담보채무만 싣는다.
-  //   부표3 금액은 공제액이므로 공제되지 않은 행은 적지 않는다(엔진 estate-steps STEP 3 isNonResident 분기와 같다).
+  //   부표3 금액은 공제액이므로 공제되지 않은 행은 적지 않는다. 채무 판정은 엔진 STEP 3·상속인별 배부와 같은
+  //   isNonResidentExcludedDebt를 쓰고, 장례비는 엔진이 금액 단계에서 0으로 처리하므로 여기서 따로 뺀다.
   const isNonResident = result.decedentType === "non_resident";
-  const deductibleUserItems = isNonResident ? userItems.filter((d) => d.category === "tax") : userItems;
+  const deductibleUserItems = isNonResident
+    ? userItems.filter((d) => !isNonResidentExcludedDebt(d) && d.category !== "funeral")
+    : userItems;
   const items = [...deductibleUserItems, ...collateralItems];
 
   let debtRows: Buppyo3DebtRow[] = items

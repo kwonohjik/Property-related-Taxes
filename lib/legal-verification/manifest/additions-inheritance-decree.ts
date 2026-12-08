@@ -18,6 +18,13 @@
 import type { VerificationRule } from "../verifier-types";
 
 export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
+  // ── §3① 상속세 납부의무 비율 — KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-08) ──
+  {
+    id: "INH_DECREE.TAXPAYER_SHARE_RATIO",
+    citation: "상증령 §3",
+    keywords: ["대통령령으로 정하는 비율", "상속세 과세표준 상당액", "나누어 계산한 비율"],
+    keywordMode: "ALL",
+  },
   // ── §41의3 증권시장(유가증권·코스닥) — KoreanLaw 시행 2026.10.1. 본문 실독(2026-12-05) ──
   {
     id: "INH_DECREE.LISTING_GAIN_MARKET",
