@@ -4,8 +4,10 @@
  * ⑥ 상속인 및 수유자의 증여세액 공제 (⑫) — HeirGiftCreditDetailCard (§28)
  * ⓐ 증여세 산출세액 / ⓑ 한도((⑪ + *4 세대생략 할증) × 일반 증여 과세표준 / ⑥㉢) / ⓒ Min. 영리법인 제외.
  *   일반 증여 과세표준 = 직접배부 − 특례 증여 과세표준(조특법 §30의5⑩ — 특례분은 §28② 한도 밖).
+ * §28① 단서: 제척기간 만료 증여세는 ⓐ에 남기고 따로 빼서 보인다(⑫a 서식 칸 그대로), 과세가액 5억원 이하면 ⓒ 0과 사유.
  * echo: perHeir[h].priorGiftComputedTax/priorGiftCreditLimit/priorGiftCredit/computedTaxShare/
- *       directTaxBaseShare/priorGiftSpecialTaxBase/taxBaseShare
+ *       directTaxBaseShare/priorGiftSpecialTaxBase/priorGiftTimeBarredTax/priorGiftTimeBarredTaxBase/taxBaseShare ·
+ *       heirAllocationResult.giftCreditExcludedByThreshold
  */
 
 import { useState } from "react";
@@ -39,6 +41,7 @@ export function HeirGiftCreditDetailCard({
     (h) => perHeir[h.id]?.isTaxPayer !== false && (perHeir[h.id]?.priorGiftComputedTax ?? 0) > 0,
   );
   const total = rows.reduce((s, h) => s + (perHeir[h.id]?.priorGiftCredit ?? 0), 0);
+  const excludedByThreshold = result.heirAllocationResult?.giftCreditExcludedByThreshold === true;
 
   return (
     <div data-testid="calc-basis-card-heir-credit">
@@ -60,66 +63,92 @@ export function HeirGiftCreditDetailCard({
             const name = labelOf(h.id, heirs);
             // ⓑ 각자가 납부할 상속세액 = ⑪ + 그 상속인 §27 할증(*4) — 할증이 있으면 두 항을 나눠 보인다(엔진 ⑫b와 같음).
             // ⓑ 분자 = 일반 증여 과세표준. 특례 과세표준이 있으면 직접배부에서 뺀 값을 보인다(엔진 ⑫b 분자와 같음).
+            // §28① 단서 전단: 제척기간 만료 증여는 증여세(ⓐ에서 뺌)·한도 분자(직접배부에서 뺌) 모두 공제 밖(엔진 ⑫b·⑫c와 같음)
             const specialTaxBase = p.priorGiftSpecialTaxBase ?? 0;
+            const barredTax = p.priorGiftTimeBarredTax ?? 0;
+            const barredTaxBase = p.priorGiftTimeBarredTaxBase ?? 0;
+            const cuts = [
+              ...(specialTaxBase > 0 ? [`특례 증여 과세표준 ${formatKRW(specialTaxBase)}`] : []),
+              ...(barredTaxBase > 0 ? [`제척기간 만료 증여 과세표준 ${formatKRW(barredTaxBase)}`] : []),
+            ];
             const numerator =
-              specialTaxBase > 0
-                ? `일반 증여 과세표준 ${formatKRW(p.directTaxBaseShare - specialTaxBase)} (직접배부 ${formatKRW(p.directTaxBaseShare)} − 특례 증여 과세표준 ${formatKRW(specialTaxBase)})`
+              cuts.length > 0
+                ? `일반 증여 과세표준 ${formatKRW(p.directTaxBaseShare - specialTaxBase - barredTaxBase)} (직접배부 ${formatKRW(p.directTaxBaseShare)} − ${cuts.join(" − ")})`
                 : `직접배부 ${formatKRW(p.directTaxBaseShare)}`;
+            const aLessBarred = barredTax > 0 ? "ⓐ − 제척기간 만료분과" : "ⓐ와";
             return (
               <div key={h.id}>
                 <DetailRow
                   label={`${name} ⓐ ${specialFull > 0 ? "일반 " : ""}증여세 산출세액`}
                   value={formatKRW((p.priorGiftComputedTax ?? 0) - specialFull)}
                 />
-                <DetailRow label={`${name} ⓑ 공제 한도`} value={formatKRW(p.priorGiftCreditLimit ?? 0)} />
-                <DetailRow
-                  label={
-                    <>
-                      ={" "}
-                      {p.generationSkipSurcharge > 0
-                        ? `(산출세액 배부 ${formatKRW(p.computedTaxShare)} + 세대생략 할증 ${formatKRW(p.generationSkipSurcharge)})`
-                        : `산출세액 배부 ${formatKRW(p.computedTaxShare)}`}{" "}
-                      ×{" "}
-                      <Frac
-                        top={numerator}
-                        bottom={`과세표준상당액 ${formatKRW(p.taxBaseShare)}`}
-                      />
-                    </>
-                  }
-                  value=""
-                  indent
-                  muted
-                />
-                {specialFull > 0 ? (
-                  <>
-                    <DetailRow
-                      label={`${name} ⓒ 일반 증여세액공제 = ⓐ와 ⓑ 중 작은 금액`}
-                      value={formatKRW(p.priorGiftCredit - specialKept)}
-                    />
-                    <DetailRow
-                      label={`${name} ⓓ 특례 증여세액(${TAX_CREDIT.STARTUP_FUND_TAX_CREDIT}·${TAX_CREDIT.FAMILY_BUSINESS}⑤ — ⓑ 한도 없음)`}
-                      value={formatKRW(specialFull)}
-                    />
-                    {specialCut > 0 && (
-                      <DetailRow
-                        label={`${name} ⓔ ⓓ 중 ⑪ + 할증을 넘어 다른 납세의무자에게 배부한 금액`}
-                        value={`−${formatKRW(specialCut)}`}
-                        indent
-                        muted
-                      />
-                    )}
-                    <DetailRow
-                      label={`${name} ⑫c 사전증여세액공제 = ⓒ + ⓓ${specialCut > 0 ? " − ⓔ" : ""}`}
-                      value={formatKRW(p.priorGiftCredit)}
-                      deduction
-                    />
-                  </>
-                ) : (
+                {barredTax > 0 && (
                   <DetailRow
-                    label={`${name} ⓒ 사전증여세액공제 = ⓐ와 ⓑ 중 작은 금액`}
+                    label={`ⓐ 중 증여세 부과제척기간 만료분 — 공제 제외 (${TAX_CREDIT.GIFT_TAX_CREDIT}① 단서)`}
+                    value={`−${formatKRW(barredTax)}`}
+                    indent
+                    muted
+                  />
+                )}
+                {excludedByThreshold ? (
+                  <DetailRow
+                    label={`${name} ⓒ 사전증여세액공제 — 상속세 과세가액 5억원 이하라 공제하지 않음 (${TAX_CREDIT.GIFT_TAX_CREDIT}① 단서)`}
                     value={formatKRW(p.priorGiftCredit)}
                     deduction
                   />
+                ) : (
+                  <>
+                    <DetailRow label={`${name} ⓑ 공제 한도`} value={formatKRW(p.priorGiftCreditLimit ?? 0)} />
+                    <DetailRow
+                      label={
+                        <>
+                          ={" "}
+                          {p.generationSkipSurcharge > 0
+                            ? `(산출세액 배부 ${formatKRW(p.computedTaxShare)} + 세대생략 할증 ${formatKRW(p.generationSkipSurcharge)})`
+                            : `산출세액 배부 ${formatKRW(p.computedTaxShare)}`}{" "}
+                          ×{" "}
+                          <Frac
+                            top={numerator}
+                            bottom={`과세표준상당액 ${formatKRW(p.taxBaseShare)}`}
+                          />
+                        </>
+                      }
+                      value=""
+                      indent
+                      muted
+                    />
+                    {specialFull > 0 ? (
+                      <>
+                        <DetailRow
+                          label={`${name} ⓒ 일반 증여세액공제 = ${aLessBarred} ⓑ 중 작은 금액`}
+                          value={formatKRW(p.priorGiftCredit - specialKept)}
+                        />
+                        <DetailRow
+                          label={`${name} ⓓ 특례 증여세액(${TAX_CREDIT.STARTUP_FUND_TAX_CREDIT}·${TAX_CREDIT.FAMILY_BUSINESS}⑤ — ⓑ 한도 없음)`}
+                          value={formatKRW(specialFull)}
+                        />
+                        {specialCut > 0 && (
+                          <DetailRow
+                            label={`${name} ⓔ ⓓ 중 ⑪ + 할증을 넘어 다른 납세의무자에게 배부한 금액`}
+                            value={`−${formatKRW(specialCut)}`}
+                            indent
+                            muted
+                          />
+                        )}
+                        <DetailRow
+                          label={`${name} ⑫c 사전증여세액공제 = ⓒ + ⓓ${specialCut > 0 ? " − ⓔ" : ""}`}
+                          value={formatKRW(p.priorGiftCredit)}
+                          deduction
+                        />
+                      </>
+                    ) : (
+                      <DetailRow
+                        label={`${name} ⓒ 사전증여세액공제 = ${aLessBarred} ⓑ 중 작은 금액`}
+                        value={formatKRW(p.priorGiftCredit)}
+                        deduction
+                      />
+                    )}
+                  </>
                 )}
               </div>
             );
