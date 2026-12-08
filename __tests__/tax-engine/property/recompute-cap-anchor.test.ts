@@ -40,7 +40,7 @@ describe("P4: §118 recompute 모드 — 직전 과세표준 재산정", () => {
       taxCapMode: "recompute",
       previousYearTaxBase: 100_000_000,
     } as Input);
-    // 당해: 700M × 0.003 = 2,100,000 / recompute: 100M × 0.003 = 300,000 → ×150% = 450,000
+    // 당해: 1B(§110② 시가표준액 그대로) × 0.003 = 3,000,000 / recompute: 100M × 0.003 = 300,000 → ×150% = 450,000
     expect(r.determinedTax).toBe(450_000);
   });
 

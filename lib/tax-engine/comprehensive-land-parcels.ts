@@ -20,7 +20,7 @@ import { multiplyByAreaShare } from "./area-utils";
 
 export type LandKind = "aggregate" | "separate";
 
-/** 재산세 토지 공정시장가액비율 (지방세법 §110② — 70%) */
+/** 재산세 토지 공정시장가액비율 (지방세법 §110①1호·시행령 §109①1호 — 70%) */
 const LAND_PROPERTY_FMR = PROPERTY_SEPARATE_CONST.FAIR_MARKET_RATIO; // 0.70
 /** 토지 재산세 세부담상한율 (지방세법 §122 — 단일 150%, 주택만 105/110/130 단서) */
 const LAND_TAX_CAP_RATE = PROPERTY_CONST.TAX_CAP_RATE_LAND; // 1.50

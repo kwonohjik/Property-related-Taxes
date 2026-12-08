@@ -568,8 +568,10 @@ export interface PropertyTaxResult {
   // ── 과세표준 ──
   /** 공정시장가액비율 적용 전 공시가격 */
   publishedPrice: number;
-  /** 공정시장가액비율 (주택 0.60 / 토지·건축물 0.70) */
+  /** 공정시장가액비율 (주택 0.60 / 토지·건축물 0.70 / 선박·항공기 1 — 비율 미적용) */
   fairMarketRatio: number;
+  /** 선박·항공기 — 과세표준 = 시가표준액(지방세법 §110②), 공정시장가액비율 미적용. 결과 카드·PDF가 비율 행 대신 이 근거를 표시 */
+  fairMarketRatioNotApplied?: true;
   /** 과세표준 = 공시가격 × 공정시장가액비율 → 천원 절사 (지방세법 §110). 주택은 §110③ 과세표준상한 적용 후 값 */
   taxBase: number;
 

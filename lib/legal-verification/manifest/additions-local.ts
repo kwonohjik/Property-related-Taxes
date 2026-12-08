@@ -257,7 +257,12 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   {
     id: "PROPERTY.TAX_BASE",
     citation: "지방세법 §110",
-    keywords: ["시가표준액", "공정시장가액비율", "과세표준", "과세표준상한액"],
+    keywords: [
+      "시가표준액", "공정시장가액비율", "과세표준", "과세표준상한액",
+      // RO2612 — `PROPERTY.FAIR_MARKET_RATIO_LAND`(§110①1호) · `PROPERTY.VESSEL_AIRCRAFT_TAX_BASE`(§110②: 선박·항공기는 비율 미적용)
+      "토지 및 건축물: 시가표준액의 100분의 50부터 100분의 90까지",
+      "선박 및 항공기에 대한 재산세의 과세표준은 제4조제2항에 따른 시가표준액으로 한다",
+    ],
     keywordMode: "ALL",
   },
   {

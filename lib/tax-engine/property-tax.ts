@@ -84,6 +84,7 @@ function getFairMarketRatio(
  *   · 2024·2025·2026년 과세 1세대1주택: 공시가격 구간별 43%(3억 이하)·44%(6억 이하)·45%(6억 초과)
  *     — 시행령 §109①2호 단서. 공시가격 9억 초과 주택 포함 (특례세율 §111의2와 별개). 2022는 단일 45%·2023은 60%
  * - 토지·건축물: 공시가격 × 70%
+ * - 선박·항공기: 시가표준액 그대로 (§110② — 공정시장가액비율 미적용)
  * - 지방세법상 과세표준 절사 규정 없음 — 원 단위
  */
 export function calcTaxBase(
@@ -97,6 +98,12 @@ export function calcTaxBase(
       TaxErrorCode.INVALID_INPUT,
       "공시가격은 0원 이상이어야 합니다.",
     );
+  }
+
+  // 지방세법 §110② — 선박·항공기 과세표준 = 시가표준액(공정시장가액비율은 §110① 토지·건축물·주택만).
+  //   2011.1.1. 시행본·구 지방세법 §187②도 같은 문언 — 시기 게이트 없음.
+  if (objectType === "vessel" || objectType === "aircraft") {
+    return { taxBase: publishedPrice, fairMarketRatio: 1, legalBasis: PROPERTY.VESSEL_AIRCRAFT_TAX_BASE };
   }
 
   const isHousing = objectType === "housing";
@@ -577,6 +584,7 @@ export function calculatePropertyTax(
   return {
     publishedPrice: input.publishedPrice,
     fairMarketRatio,
+    ...((input.objectType === "vessel" || input.objectType === "aircraft") && { fairMarketRatioNotApplied: true as const }),
     taxBase: effectiveTaxBase,
     ...(taxBaseCap && {
       taxBaseBeforeCap: taxBaseCap.taxBaseBeforeCap,
