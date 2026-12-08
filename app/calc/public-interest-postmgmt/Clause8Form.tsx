@@ -24,6 +24,7 @@ import type {
   PublicInterestOperationViolationInput,
   PublicInterestOperationViolationResult,
 } from "@/lib/tax-engine/types/public-interest-post-mgmt.types";
+import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
 
 const VIOLATION_OPTIONS: Array<{
   value: OperationViolationKind;
@@ -80,7 +81,8 @@ export function Clause8Form() {
     "establishment_permit",
   );
 
-  const [result, setResult] = useState<PublicInterestOperationViolationResult | null>(null);
+  // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
+  const [result, setResult] = useInputBoundResult<PublicInterestOperationViolationResult>([violation, residualValue, benefitValue, hasException, consulted, scopeDefined, conditionType]);
 
   const isLimitedBenefit = violation === "benefit_to_limited_group";
 

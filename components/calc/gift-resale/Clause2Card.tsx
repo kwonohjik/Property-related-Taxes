@@ -25,7 +25,7 @@ export function Clause2Card({ form, onPatch, issues, historySources, onPickHisto
         <Link
           href={GIFT_RESALE_DONOR_CALC_HREF}
           data-testid="gr-donor-calc-link"
-          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground print:hidden"
         >
           양도세 계산기로
         </Link>

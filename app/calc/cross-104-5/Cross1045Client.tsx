@@ -19,6 +19,8 @@ import { Button } from "@/components/ui/button";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { HomeButton } from "@/components/calc/shared/HomeButton";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { expandToggleClass } from "@/components/calc/results/shared/ExpandToggleButton";
+import { expandToggleLabel } from "@/components/calc/results/shared/ExpandToggleButton";
 import { calculationRepository } from "@/lib/storage/calculation-repository";
 import type { CalculationRecord } from "@/lib/storage/types";
 import {
@@ -425,6 +427,8 @@ export default function Cross1045Client() {
                     setReId(null);
                     setOaId(null);
                     setResult(null);
+                    // 이전 연도의 차손 통산·기본공제 배분 카드가 새 연도 화면에 남지 않게 (RO2612 r2-aux-results-09)
+                    setAllocation(null);
                   }}
                 >
                   {y}년
@@ -666,8 +670,9 @@ function Row({ label, value, strong }: { label: string; value: string; strong?: 
   );
 }
 
-function CrossResult({ result }: { result: CrossCalcResponse }) {
+export function CrossResult({ result }: { result: CrossCalcResponse }) {
   const applied1 = result.applied === "clause1";
+  const [clause2Open, setClause2Open] = useState(false);
   return (
     <ToneCard
       tone="violet"
@@ -687,9 +692,20 @@ function CrossResult({ result }: { result: CrossCalcResponse }) {
         </dl>
       </div>
 
-      <details className="text-sm">
-        <summary className="cursor-pointer text-muted-foreground">2호 내역</summary>
-        <dl className="mt-2 space-y-1 pl-2">
+      {/* 닫힌 <details>는 인쇄되지 않는다 — 접힘은 화면에서만, 인쇄·PDF에는 늘 펼친다 (print-only-css-toggle · RO2612 r2-aux-results-08) */}
+      <div className="text-sm">
+        <button
+          type="button"
+          aria-expanded={clause2Open}
+          onClick={() => setClause2Open((v) => !v)}
+          className="flex items-center gap-2 text-muted-foreground"
+        >
+          <span>2호 내역</span>
+          <span className={expandToggleClass("violet")} aria-hidden>
+            {expandToggleLabel(clause2Open)}
+          </span>
+        </button>
+        <dl className={`${clause2Open ? "" : "hidden print:block "}mt-2 space-y-1 pl-2`} data-testid="cross-clause2-detail">
           <Row
             label={`§104①1호 합산 ${won(result.input.realEstateClause1TaxBase + result.input.otherAssetClause1TaxBase)}`}
             value={won(result.merged1Tax)}
@@ -712,7 +728,7 @@ function CrossResult({ result }: { result: CrossCalcResponse }) {
           )}
           <Row label="그 밖의 호" value={won(result.input.otherClausesTax)} />
         </dl>
-      </details>
+      </div>
 
       <div className="rounded-lg bg-muted/50 px-3 py-2 text-sm">
         <dl className="space-y-1">

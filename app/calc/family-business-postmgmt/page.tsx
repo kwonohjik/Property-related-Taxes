@@ -33,6 +33,7 @@ import type {
   JustifiableReasonCode,
   ViolationEvent,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
 
 const FB_CAP_30Y = 60_000_000_000; // §18의2① 최대 600억
 
@@ -85,6 +86,17 @@ const JUSTIFIABLE_REASON_OPTIONS: Array<{
   { value: "uniform_capital_decrease", label: "3호바. 균등 감자", forViolation: "share_decrease" },
   { value: "court_decision", label: "3호사. 법원결정 무상감자·출자전환", forViolation: "share_decrease" },
 ];
+
+/**
+ * 「위반별 상세」 면제 열 — 엔진의 면제 사유 코드를 화면 라벨로 바꾼다(내부 영문 코드 노출 금지 · RO2612 r2-aux-results-07).
+ * 자동 면제 2종은 엔진(orchestrator)이 붙인다: 5년 경과(법 §18의2⑤ 「상속개시일부터 5년 이내」 밖) · 기회발전특구(령 §15㉕).
+ */
+function exemptionReasonLabel(code: JustifiableReasonCode | undefined): string {
+  if (code === "outside_five_year_period") return "5년 사후관리기간 경과 · 상증법 §18의2⑤";
+  if (code === "ofz_exemption") return "기회발전특구 특례 · 상증령 §15㉕";
+  // 나머지 17종은 모두 JUSTIFIABLE_REASON_OPTIONS에 있다(사용자가 고른 §15⑧ 사유)
+  return `정당한 사유 상증령 §15⑧ ${JUSTIFIABLE_REASON_OPTIONS.find((o) => o.value === code)?.label ?? ""}`;
+}
 
 /** 해당 위반 유형에서 고를 수 있는 §15⑧ 정당한 사유. ⑤4호(고용 미달)는 빈 배열이다. */
 function justifiableReasonsFor(type: FamilyBusinessViolationType) {
@@ -176,7 +188,8 @@ function FamilyBusinessPostMgmtPageInner() {
   const [fiveYearSalary, setFiveYearSalary] = useState("");
   const [priorTwoYearSalary, setPriorTwoYearSalary] = useState("");
 
-  const [result, setResult] = useState<FamilyBusinessPostMgmtResult | null>(null);
+  // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
+  const [result, setResult] = useInputBoundResult<FamilyBusinessPostMgmtResult>([appliedDeduction, baseTaxableAmount, deathDate, filingDeadline, ofzExemptionActive, cgtCreditAmount, interestRate, violations, employmentEnabled, fiveYearAvg, priorTwoYearAvg, fiveYearSalary, priorTwoYearSalary]);
   const fromMain = !!searchParams.get("originalDeduction");
 
   // 신고기한 자동 채움 (deathDate 입력 시 §67 단일소스)
@@ -534,7 +547,7 @@ function FamilyBusinessPostMgmtPageInner() {
                     <td className="font-mono tabular-nums" data-testid={`fb-postmgmt-deadline-${i}`}>
                       {d.exempted || !d.event.date ? "—" : familyBusinessAmendmentDeadline(d.event.date)}
                     </td>
-                    <td>{d.exempted ? `면제 (${d.exemptionReason})` : "—"}</td>
+                    <td>{d.exempted ? `면제 (${exemptionReasonLabel(d.exemptionReason)})` : "—"}</td>
                   </tr>
                 ))}
               </tbody>
@@ -591,9 +604,9 @@ function FamilyBusinessPostMgmtPageInner() {
                 <ul className={`${amendOpen ? "" : "hidden print:block "}mt-2 space-y-1 text-caption`}>
                   <li className="flex justify-between"><span className="text-muted-foreground">추가 결정세액</span><span className="font-mono tabular-nums">{formatKRW(amendment.additionalDeterminedTax)}</span></li>
                   <li className="flex justify-between">{/* 🔴 G-41: 「가산세」가 아니다 — 상증법 §18의2⑤ 후단은 「이자상당액을 그 부과하는
-                      상속세에 **가산**한다」이고, 별지9호에서도 ㉕(이자상당액)과 ㊱(신고불성실가산세)는
+                      상속세에 **가산**한다」이고, 별지9호(2026.3.20. 개정)에서도 ㉖(이자상당액)과 ㊴(신고불성실가산세)는
                       다른 칸이다. 국세기본법 §47의3① 괄호도 이자상당가산액을 가산세 base 에서 제외한다. */}
-                  <span className="text-muted-foreground">이자상당액 (별지9호 ㉕)</span><span className="font-mono tabular-nums">{formatKRW(amendment.interestPenalty)}</span></li>
+                  <span className="text-muted-foreground">이자상당액 (별지9호 ㉖)</span><span className="font-mono tabular-nums">{formatKRW(amendment.interestPenalty)}</span></li>
                   <li className="flex justify-between"><span className="text-muted-foreground">양도세 환원 공제(기납부)</span><span className="font-mono tabular-nums">{formatKRW(amendment.cgtCreditReceived)}</span></li>
                   <li className="flex justify-between font-semibold"><span>최종 납부세액</span><span className="font-mono tabular-nums">{formatKRW(amendment.netPayable)}</span></li>
                 </ul>

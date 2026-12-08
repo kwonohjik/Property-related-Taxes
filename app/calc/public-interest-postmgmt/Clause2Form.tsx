@@ -28,6 +28,7 @@ import type {
   PublicInterestStockAcquisitionResult,
   StockAcquisitionForm,
 } from "@/lib/tax-engine/types/public-interest-post-mgmt.types";
+import { useInputBoundResult } from "@/lib/hooks/use-input-bound-result";
 
 const FORM_OPTIONS: Array<{ value: StockAcquisitionForm; label: string; description: string }> = [
   {
@@ -115,7 +116,8 @@ export function Clause2Form() {
   const [iaRatioMet, setIaRatioMet] = useState(false);
   const [iaNoOtherShares, setIaNoOtherShares] = useState(false);
 
-  const [result, setResult] = useState<PublicInterestStockAcquisitionResult | null>(null);
+  // 입력이 바뀌면 이전 결과를 보이지 않는다 — 화면의 입력과 결과 금액이 어긋나지 않게 (RO2612 r2-aux-results-04)
+  const [result, setResult] = useInputBoundResult<PublicInterestStockAcquisitionResult>([acquisitionForm, assessmentDate, totalShares, acquiredShares, heldShares, otherDonated, otherHeld, acquisitionCost, isRestrictedGroup, failsClause11, noVotingRights, isCharityPurpose, hardToValue, chapter4Value, clause1631, clause1633, hasIndustryAcademic, iaEstablished, iaRatioMet, iaNoOtherShares]);
 
   const canCalculate = useMemo(() => {
     if (assessmentDate.length !== 10) return false;

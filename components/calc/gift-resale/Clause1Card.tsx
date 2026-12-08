@@ -27,7 +27,7 @@ export function Clause1Card({ form, onPatch, issues, historySources, onPickHisto
       titleExtra={
         <Link
           href="/calc/transfer-tax?new=1"
-          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground"
+          className="text-xs text-muted-foreground underline underline-offset-2 hover:text-foreground print:hidden"
         >
           양도세 계산기로
         </Link>

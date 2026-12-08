@@ -25,6 +25,7 @@ export function GiftResaleHistoryPicker({
         type="button"
         size="sm"
         variant="modalLauncher"
+        className="print:hidden"
         onClick={() => setOpen(true)}
         data-testid={`${testIdPrefix}-history-launch`}
       >

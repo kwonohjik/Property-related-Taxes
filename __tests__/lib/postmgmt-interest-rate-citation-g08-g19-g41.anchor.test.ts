@@ -88,8 +88,10 @@ describe("G-19 근거 조문 — 국세기본법 **시행령** §43의3② (법 
   });
 
   it("G19-3: 이자상당액 산식 행의 lawRef 가 어느 시행령인지 밝힌다", () => {
+    // RO2612 r2-aux-results-03: lawRef 는 트랙별 법령 상수(INH.FARMING_POSTMGMT_INTEREST = 「상증령 §16⑧」 ·
+    //   INH.FARMING_FRAUD_INTEREST = 「상증령 §16⑩」)로 옮겼다 — 값 축은 farming-post-mgmt-fraud-track-citation.test.ts
     const src = read("lib/tax-engine/deductions/farming-post-mgmt.ts");
-    expect(src).toContain('lawRef: "상증령 §16⑧"');
+    expect(src).toContain("lawRef: fraudTrack ? INH.FARMING_FRAUD_INTEREST : INH.FARMING_POSTMGMT_INTEREST");
     expect(src).not.toContain('lawRef: "시행령 §16⑧"');
   });
 });
@@ -97,13 +99,15 @@ describe("G-19 근거 조문 — 국세기본법 **시행령** §43의3② (법 
 describe("G-41 명칭 — 「이자상당액」이지 「가산세」가 아니다", () => {
   /**
    * 상증법 §18의2⑤ 후단 「이자상당액을 그 부과하는 상속세에 **가산**한다」 · §18의2⑨
-   * 「해당 상속세와 이자상당액을」 — 가산세라는 표현이 없다. 별지 제9호서식에서도
-   * ㉕(이자상당액)과 ㊱(신고불성실가산세)는 **다른 칸**이고, 국세기본법 §47의3① 괄호가
+   * 「해당 상속세와 이자상당액을」 — 가산세라는 표현이 없다. 별지 제9호서식(2026.3.20. 개정)에서도
+   * ㉖(이자상당액)과 ㊴(신고불성실가산세)는 **다른 칸**이고, 국세기본법 §47의3① 괄호가
    * 이자상당가산액을 과소신고가산세 base 에서 제외한다.
    */
   it("G41-1: 🔴 별지9호 매핑 블록 라벨이 「이자상당액」이다", () => {
     const src = read(FB);
-    expect(src).toContain("이자상당액 (별지9호 ㉕)");
+    // 별지 제9호서식 2026.3.20. 개정 번호 — 이자상당액은 ㉖ (㉕는 산출세액). RO2612 r2-aux-results-02
+    expect(src).toContain("이자상당액 (별지9호 ㉖)");
+    expect(src).not.toContain("별지9호 ㉕");
     expect(src).not.toContain("이자상당액 가산세");
   });
 

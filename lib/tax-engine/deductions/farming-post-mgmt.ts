@@ -19,6 +19,7 @@ import { addYears, differenceInDays, isAfter, parseISO } from "../utc-date";
 import { monthEndPeriodEnd } from "../civil-period";
 
 import { calcInheritanceGiftTax } from "../inheritance-gift-common";
+import { INH } from "../legal-codes";
 import type {
   CalculationStep,
   FarmingPostMgmtInput,
@@ -236,13 +237,19 @@ export function calcFarmingPostMgmt(
     });
   }
 
+  // 산입·이자상당액 근거는 트랙마다 다르다 — ④는 법 §18의3④ 전단·령 §16⑦⑧, ⑥2호는 법 §18의3⑥2호·령 §16⑩.
+  //   금액은 같다(공제액 전액 산입 · 같은 이자 산식). RO2612 r2-aux-results-03.
+  const fraudTrack = !isJustifiedReasonApplicable(input.violation);
+
   breakdown.push(
     {
       label: "공제받은 영농상속공제액",
       amount: safeOriginal,
     },
     {
-      label: "상속세 과세가액 산입액 (§18의3④ 전단·§16⑦ 100%)",
+      label: fraudTrack
+        ? `상속세 과세가액 산입액 (${INH.FARMING_FRAUD_RECAPTURE} — 공제금액 전액)`
+        : "상속세 과세가액 산입액 (§18의3④ 전단·§16⑦ 100%)",
       amount: taxableAmountAddback,
     },
     {
@@ -252,7 +259,7 @@ export function calcFarmingPostMgmt(
     {
       label: "추징세액 = 상속세(과세표준+산입액) − 상속세(과세표준)",
       amount: recaptureAmount,
-      lawRef: "상증법 §18의3④",
+      lawRef: fraudTrack ? INH.FARMING_FRAUD_RECAPTURE : INH.FARMING_POSTMGMT_RECAPTURE,
     },
     {
       label: `이자상당액 산정 일수 (신고기한+1 ~ 위반일)`,
@@ -268,7 +275,7 @@ export function calcFarmingPostMgmt(
     {
       label: "이자상당액 = 추징세액 × 일수 × (이자율) / (365)",
       amount: interestAmount,
-      lawRef: "상증령 §16⑧",
+      lawRef: fraudTrack ? INH.FARMING_FRAUD_INTEREST : INH.FARMING_POSTMGMT_INTEREST,
     },
     {
       label: "총 추징액 (세액 + 이자)",
