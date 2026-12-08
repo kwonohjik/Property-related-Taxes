@@ -55,6 +55,21 @@ export function multiTransferFinalDue(r: {
   return r.settlementTotalDue + (r.ruralSurtax ?? 0) + (r.ruralSurtaxDelayedPenalty ?? 0) + (r.localIncomePenalty ?? 0);
 }
 
+/**
+ * 다건(연간 합산) §111③ 정산 구성 — 「납부할 세액」이 세액 합계에서 어떻게 나왔는지(세액 합계 − 기납부 + 환급).
+ * 예정신고 기납부세액(국세·지방소득세)이 **있을 때만** 값이 있다 — 없으면 납부할 세액 = 세액 합계(정산 항등)라 보조 정보가 없다.
+ * 결과 PDF 헤드라인 보조 줄과 이력 드로어 요약이 같은 조건·같은 값을 쓴다(RO2612 A1 후속).
+ */
+export function multiTransferSettlementBreakdown(
+  r: R,
+): { totalBeforePrior: number; priorPaid: number; refund: number } | undefined {
+  const total = n(r.totalTax);
+  if (n(r.settlementTotalDue) === undefined || total === undefined) return undefined;
+  const priorPaid = (n(r.priorPaidTax) ?? 0) + (n(r.priorPaidLocalTax) ?? 0);
+  if (priorPaid <= 0) return undefined;
+  return { totalBeforePrior: total, priorPaid, refund: (n(r.settlementRefund) ?? 0) + (n(r.settlementLocalRefund) ?? 0) };
+}
+
 /** 수정신고·경정청구 — `AmendmentResultCard` 맨 위 금액과 같은 라벨·값. */
 function amendmentHeadline(r: R): HeadlineTax | undefined {
   const d = r.amendmentDetail as AmendmentDetail | undefined;
