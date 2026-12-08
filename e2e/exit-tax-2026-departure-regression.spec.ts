@@ -145,7 +145,7 @@ test("X1-C 2026-09-01: 실양도 450,000,000 → 조정공제 12,500,000 · 경�
 
   await expect(rowOf(page, "산출세액 = 과세표준 × 세율 − 누진공제")).toContainText("84,375,000");
   await expect(
-    page.locator('div.flex:has(> span:text-matches("^조정공제 \\\\(§118의12\\\\)"))').first(),
+    page.locator('div.flex:has(> span:text-matches("^조정공제 \\\\(§118의12①?\\\\)"))').first(),
   ).toContainText("12,500,000");
   // 84,375,000 − 12,500,000 − 외국납부세액공제 0
   await expect(
