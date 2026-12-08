@@ -13,6 +13,7 @@ import type {
   Heir,
   InheritanceTaxResult,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
 import {
   buildSummaryTable,
   fmt,
@@ -87,13 +88,11 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
         </Text>
       )}
 
-      {data.unallocatedCreditTotal > 0 && (
-        <Text style={{ fontSize: 7, color: "#b45309", marginBottom: 3 }}>
-          ⓘ 외국납부세액공제(§29)·단기재상속세액공제(§30) {fmt(data.unallocatedCreditTotal)}원은 상속인별로
-          나누지 않아 ⑬~⑮에 빠져 있습니다 — ⑭·⑮ 합계가 결정세액 {fmt(result.finalTax)}원과 다릅니다(상속인별
-          배부 기준 확인 필요).
+      {buildAllocationNotices(data, result.finalTax).map((n) => (
+        <Text key={n.key} style={{ fontSize: 7, color: "#b45309", marginBottom: 3 }}>
+          ⓘ {n.text}
         </Text>
-      )}
+      ))}
 
       <View style={s.table}>
         {/* 헤더 */}

@@ -117,6 +117,8 @@ export interface BalanceInput {
   isFiledOnTime: boolean;
   filingRatePct: number;
   computedTaxByDonee: Map<string, number>;
+  /** 조특법 특례 증여세(computedTaxByDonee의 부분집합) — §28② 후단 한도 배제 */
+  specialTaxByDonee?: Map<string, number>;
 }
 
 /**
@@ -195,8 +197,9 @@ export function balanceAllocationTotals(b: BalanceInput): number {
         BigInt(ab.taxBaseShare),
       );
       ab.priorGiftCreditLimit = newLimit;
-      const giftTaxPaidAb = b.computedTaxByDonee.get(absorberId) ?? 0;
-      ab.priorGiftCredit = giftTaxPaidAb > 0 ? Math.min(giftTaxPaidAb, newLimit) : 0;
+      const specialAb = b.specialTaxByDonee?.get(absorberId) ?? 0;
+      const giftTaxPaidAb = (b.computedTaxByDonee.get(absorberId) ?? 0) - specialAb;
+      ab.priorGiftCredit = (giftTaxPaidAb > 0 ? Math.min(giftTaxPaidAb, newLimit) : 0) + specialAb;
     }
     ab.preFilingCreditTax = ab.computedTaxShare + ab.generationSkipSurcharge - ab.priorGiftCredit;
     ab.filingCredit = b.isFiledOnTime

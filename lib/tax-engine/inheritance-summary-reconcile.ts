@@ -7,7 +7,9 @@
  *
  * **가드 — 배부표 §69 기준 합이 요약 §69 기준과 일치할 때만** per-heir round 합을 채택한다.
  *   요약 §69 기준 = (산출세액 + 할증) − §28 − §29 − §30 − 영리법인 면제(§3의2②)  [calcInheritanceTaxCredits]
- *   배부표 §69 기준 = Σ perHeir.preFilingCreditTax (= 산출세액상당액 + 할증 − §28 안분)
+ *   배부표 §69 기준 = Σ perHeir.preFilingCreditTax (= 산출세액상당액 + 할증 − §28 − §29·§30 납부비율 안분)
+ *     §29·§30은 inheritance-allocation-other-credits.ts가 납세의무자 ⑬에서 빼므로 두 기준이 같다(2026-12-08 이전엔
+ *     §29·§30이 있으면 항상 불일치해 요약 floor 값을 유지했다).
  *   두 기준이 같으면 차이는 floor(요약 단일) ↔ round 합(배부표)의 ±N원 정밀도뿐 → 배부표가 더 정밀.
  *   다르면 배부표가 §28(doneeId 누락)·할증(수유자 미플래그)·§29·§30을 요약과 다르게 모델링한 것이므로
  *   요약 단일값을 그대로 유지한다(회귀 방지).
@@ -61,7 +63,7 @@ export function reconcileSummaryWithAllocation(
   return {
     filingCredit: allocFilingCredit,
     filingCreditBase: allocBase,
-    totalCredit: credit.giftTaxCredit + otherCredits + allocFilingCredit,
+    totalCredit: credit.giftTaxCredit + credit.specialTreatmentCredit + otherCredits + allocFilingCredit,
     finalTax: Math.max(0, finalTax - filingDelta),
   };
 }

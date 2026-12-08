@@ -13,6 +13,7 @@ import type { Heir, InheritanceTaxResult } from "@/lib/tax-engine/types/inherita
 import { sortHeirs, labelOf } from "@/lib/calc/heir-allocation-summary";
 import { DetailTable, DetailRow, ExpandButton } from "../deduction-breakdown/shared";
 import { Frac } from "../shared/FormulaParts";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 
 /** R2: 납세의무자(엔진 isTaxPayer)의 사전증여 증여세 산출세액 합 (⑫ 표시 조건) — 영리법인·상속인 외 자연인은 ⑩ */
 export function hasHeirGiftCredit(result: InheritanceTaxResult, heirs: Heir[]): boolean {
@@ -51,10 +52,18 @@ export function HeirGiftCreditDetailCard({
         <DetailTable>
           {rows.map((h) => {
             const p = perHeir[h.id]!;
+            // 조특법 특례 증여세는 ⓐ(증여세 산출세액)에 들어 있지만 §28② 후단 한도(ⓑ)를 받지 않는다 — 일반분·특례분을 나눠 보인다
+            const specialCut = p.priorGiftSpecialCut ?? 0;
+            const specialKept = p.priorGiftSpecialCredit ?? 0;
+            const specialFull = specialKept + specialCut;
+            const name = labelOf(h.id, heirs);
             return (
               <div key={h.id}>
-                <DetailRow label={`${labelOf(h.id, heirs)} ⓐ 증여세 산출세액`} value={formatKRW(p.priorGiftComputedTax ?? 0)} />
-                <DetailRow label={`${labelOf(h.id, heirs)} ⓑ 공제 한도`} value={formatKRW(p.priorGiftCreditLimit ?? 0)} />
+                <DetailRow
+                  label={`${name} ⓐ ${specialFull > 0 ? "일반 " : ""}증여세 산출세액`}
+                  value={formatKRW((p.priorGiftComputedTax ?? 0) - specialFull)}
+                />
+                <DetailRow label={`${name} ⓑ 공제 한도`} value={formatKRW(p.priorGiftCreditLimit ?? 0)} />
                 <DetailRow
                   label={
                     <>
@@ -69,11 +78,37 @@ export function HeirGiftCreditDetailCard({
                   indent
                   muted
                 />
-                <DetailRow
-                  label={`${labelOf(h.id, heirs)} ⓒ 사전증여세액공제 = ⓐ와 ⓑ 중 작은 금액`}
-                  value={formatKRW(p.priorGiftCredit)}
-                  deduction
-                />
+                {specialFull > 0 ? (
+                  <>
+                    <DetailRow
+                      label={`${name} ⓒ 일반 증여세액공제 = ⓐ와 ⓑ 중 작은 금액`}
+                      value={formatKRW(p.priorGiftCredit - specialKept)}
+                    />
+                    <DetailRow
+                      label={`${name} ⓓ 특례 증여세액(${TAX_CREDIT.STARTUP_FUND_TAX_CREDIT}·${TAX_CREDIT.FAMILY_BUSINESS}⑤ — ⓑ 한도 없음)`}
+                      value={formatKRW(specialFull)}
+                    />
+                    {specialCut > 0 && (
+                      <DetailRow
+                        label={`${name} ⓔ ⓓ 중 ⑪ + 할증을 넘어 다른 납세의무자에게 배부한 금액`}
+                        value={`−${formatKRW(specialCut)}`}
+                        indent
+                        muted
+                      />
+                    )}
+                    <DetailRow
+                      label={`${name} ⑫c 사전증여세액공제 = ⓒ + ⓓ${specialCut > 0 ? " − ⓔ" : ""}`}
+                      value={formatKRW(p.priorGiftCredit)}
+                      deduction
+                    />
+                  </>
+                ) : (
+                  <DetailRow
+                    label={`${name} ⓒ 사전증여세액공제 = ⓐ와 ⓑ 중 작은 금액`}
+                    value={formatKRW(p.priorGiftCredit)}
+                    deduction
+                  />
+                )}
               </div>
             );
           })}

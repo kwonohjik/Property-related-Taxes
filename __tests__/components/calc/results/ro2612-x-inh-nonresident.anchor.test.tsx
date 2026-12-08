@@ -81,15 +81,29 @@ describe("비거주자 — 가업·영농상속공제 배제 사유 고지", () 
   });
 });
 
-describe("상속인별 집계표 — §29·§30 미배부 고지", () => {
-  it("외국납부세액공제가 있으면 미반영 금액·결정세액을 고지", () => {
-    const r = calcInheritanceTax(
-      input("resident", {
-        creditInput: { priorGifts: [], isFiledOnTime: true, foreignTaxPaid: 50_000_000, foreignInheritanceTaxBase: 1_000_000_000 },
-      }),
+describe("상속인별 집계표 — §29·§30 납부비율 안분 고지", () => {
+  const creditInput = { priorGifts: [], isFiledOnTime: true, foreignTaxPaid: 50_000_000, foreignInheritanceTaxBase: 1_000_000_000 };
+
+  it("외국납부세액공제가 있으면 납부비율 안분·해석례 없음(확인 필요)을 고지 — 종전 미배부 고지는 없다", () => {
+    const r = calcInheritanceTax(input("resident", { creditInput }));
+    const html = show(HeirAllocationSummaryTable, { result: r, heirs: HEIRS });
+    expect(html).toContain('data-testid="heir-summary-other-credit-note"');
+    expect(html).not.toContain("heir-summary-unallocated-credit-note");
+    const s = txt(html);
+    expect(s).toContain("납부비율(상증령 §3①)로 안분해 ⑬에서 뺐습니다");
+    expect(s).toContain("직접 정한 해석례는 없습니다(확인 필요)");
+  });
+
+  it("옛 이력(안분 echo 없음)은 종전 미배부 고지(미반영 금액·결정세액) 유지", () => {
+    const r0 = calcInheritanceTax(input("resident", { creditInput }));
+    const ha = r0.heirAllocationResult!;
+    const perHeir = Object.fromEntries(
+      Object.entries(ha.perHeir).map(([id, h]) => [id, { ...h, otherCreditShare: undefined }]),
     );
+    const r = { ...r0, heirAllocationResult: { ...ha, perHeir, otherCreditTotal: undefined } };
     const html = show(HeirAllocationSummaryTable, { result: r, heirs: HEIRS });
     expect(html).toContain('data-testid="heir-summary-unallocated-credit-note"');
+    expect(html).not.toContain("heir-summary-other-credit-note");
     const s = txt(html);
     expect(s).toContain(`${r.creditDetail!.foreignTaxCredit.toLocaleString()}원`);
     expect(s).toContain(`결정세액 ${r.finalTax.toLocaleString()}원`);
@@ -97,7 +111,9 @@ describe("상속인별 집계표 — §29·§30 미배부 고지", () => {
 
   it("공제가 없으면 고지 없음", () => {
     const r = calcInheritanceTax(input("resident"));
-    expect(show(HeirAllocationSummaryTable, { result: r, heirs: HEIRS })).not.toContain("heir-summary-unallocated-credit-note");
+    const html = show(HeirAllocationSummaryTable, { result: r, heirs: HEIRS });
+    expect(html).not.toContain("heir-summary-unallocated-credit-note");
+    expect(html).not.toContain("heir-summary-other-credit-note");
   });
 });
 

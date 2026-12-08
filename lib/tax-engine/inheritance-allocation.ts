@@ -14,7 +14,7 @@
  *   13-8: 상속인별 산출세액상당액 = floor(배부대상 산출세액 × 과세표준상당액 / (taxBase − corporateGiftTaxBase))
  *   13-9: 세대생략 수유자 할증 가산 (분리 가산 — distributableTax는 할증 미포함)
  *   13-10: 사전증여세액공제 (§28 안분 한도)
- *   13-11: 차가감세액
+ *   13-11: 차가감세액 = ⑪ + 할증 − ⑫c − §29·§30 납부비율 안분액 (inheritance-allocation-other-credits.ts)
  *   13-12: 신고세액공제 (§69 상속개시일 연도율 — 2016이전 10·2017 7·2018 5·2019~ 3%)
  *   13-13: 자진납부세액
  *
@@ -34,6 +34,7 @@ import {
   buildCorporateRow,
   balanceAllocationTotals,
 } from "./inheritance-allocation-corporate";
+import { allocateOtherCredits } from "./inheritance-allocation-other-credits";
 import {
   resolveAllocationsByHeir,
   computeExemptByHeir,
@@ -157,6 +158,13 @@ export interface HeirAllocationParams {
   exemptionItems?: ExemptionCheckedItem[];
   /** ruleId → 인정 비과세액(itemResults[].exemptAmount). per-heir 차감 target. 작업4 */
   recognizedExemptByRuleId?: Map<string, number>;
+  /**
+   * §29 외국납부세액공제 실제 공제액 (요약 경로 — §29 한도·잔액 클램프 후 creditResult.foreignTaxCredit).
+   * §30과 합해 납세의무자 ⑬에서 납부비율로 안분해 뺀다. 미전달 시 안분하지 않는다(종전 동작).
+   */
+  foreignTaxCredit?: number;
+  /** §30 단기재상속세액공제 실제 공제액 (§30③ 클램프 후 creditResult.shortTermReinheritCredit) */
+  shortTermReinheritCredit?: number;
 }
 
 
@@ -167,11 +175,14 @@ function sumPriorGiftsByDonee(priorGifts: PriorGift[]): {
   amountByDonee: Map<string, number>;
   taxBaseByDonee: Map<string, number>;
   computedTaxByDonee: Map<string, number>;
+  /** 조특법 §30의5⑩·§30의6⑤ 특례(창업자금·가업승계) 증여세 — computedTaxByDonee의 부분집합 */
+  specialTaxByDonee: Map<string, number>;
   corporateComputedTaxByDonee: Map<string, number>;
 } {
   const amountByDonee = new Map<string, number>();
   const taxBaseByDonee = new Map<string, number>();
   const computedTaxByDonee = new Map<string, number>();
+  const specialTaxByDonee = new Map<string, number>();
   const corporateComputedTaxByDonee = new Map<string, number>();
 
   for (const gift of priorGifts) {
@@ -189,6 +200,12 @@ function sumPriorGiftsByDonee(priorGifts: PriorGift[]): {
       gift.doneeId,
       (computedTaxByDonee.get(gift.doneeId) ?? 0) + gift.giftTaxPaid,
     );
+    if (gift.specialTreatmentType !== undefined) {
+      specialTaxByDonee.set(
+        gift.doneeId,
+        (specialTaxByDonee.get(gift.doneeId) ?? 0) + gift.giftTaxPaid,
+      );
+    }
     // ⑩a 영리법인 증여세 산출세액 — PriorGift 단일 진실 (Heir.corporateGiftComputedTax 죽은 필드 대체).
     // 자연인 gift는 corporateGiftComputedTax undefined(→0)이라 키 값 0 — corporate 분기에서만 사용(무해).
     corporateComputedTaxByDonee.set(
@@ -202,6 +219,7 @@ function sumPriorGiftsByDonee(priorGifts: PriorGift[]): {
     amountByDonee,
     taxBaseByDonee,
     computedTaxByDonee,
+    specialTaxByDonee,
     corporateComputedTaxByDonee,
   };
 }
@@ -274,6 +292,8 @@ export function calcHeirAllocation(
     filingCreditRate,
     exemptionItems = [],
     recognizedExemptByRuleId = new Map(),
+    foreignTaxCredit,
+    shortTermReinheritCredit,
   } = params;
 
   // §69 율 → 정수 퍼센트 (이산값 0.1·0.07·0.05·0.03 — 부동소수 반올림·절사 회피 위해 임계 비교).
@@ -379,6 +399,7 @@ export function calcHeirAllocation(
     amountByDonee,
     taxBaseByDonee,
     computedTaxByDonee,
+    specialTaxByDonee,
     corporateComputedTaxByDonee,
   } = sumPriorGiftsByDonee(priorGifts);
 
@@ -555,8 +576,11 @@ export function calcHeirAllocation(
 
     // 13-10: 사전증여세액공제 (§28 안분 한도)
     //   한도 = floor(상속인별 산출세액상당액 × 사전증여 과세표준 / 과세표준상당액)
-    //   공제 = Min(증여세 산출세액(giftTaxPaid), 한도)
+    //   공제 = Min(일반 증여세 산출세액, 한도) + 특례 증여세액
+    //   조특법 §30의5⑩·§30의6⑤ 특례분은 「같은 조 제2항에도 불구하고」 §28② 후단 한도를 받지 않는다.
     const giftTaxPaid = computedTaxByDonee.get(heir.id) ?? 0;
+    const specialGiftTax = specialTaxByDonee.get(heir.id) ?? 0;
+    const generalGiftTax = giftTaxPaid - specialGiftTax;
     let priorGiftCredit = 0;
     let priorGiftCreditLimitForEcho = 0; // Phase B2 echo (⑫b)
     if (taxBaseShare > 0 && directTaxBaseShare > 0) {
@@ -565,10 +589,11 @@ export function calcHeirAllocation(
         BigInt(computedTaxShare) * BigInt(directTaxBaseShare),
         BigInt(taxBaseShare),
       );
-      if (giftTaxPaid > 0) {
-        priorGiftCredit = Math.min(giftTaxPaid, priorGiftCreditLimitForEcho);
+      if (generalGiftTax > 0) {
+        priorGiftCredit = Math.min(generalGiftTax, priorGiftCreditLimitForEcho);
       }
     }
+    priorGiftCredit += specialGiftTax;
 
     // 13-11: 차가감세액 = (산출세액상당액 + 할증) − 사전증여세액공제
     const preFilingCreditTax = computedTaxShare + surchargeForHeir - priorGiftCredit;
@@ -611,6 +636,7 @@ export function calcHeirAllocation(
       computedTaxShare,
       generationSkipSurcharge: surchargeForHeir,
       priorGiftCredit,
+      ...(specialGiftTax > 0 ? { priorGiftSpecialCredit: specialGiftTax } : {}),
       preFilingCreditTax,
       filingCredit,
       finalTax,
@@ -639,6 +665,20 @@ export function calcHeirAllocation(
     isFiledOnTime,
     filingRatePct,
     computedTaxByDonee,
+    specialTaxByDonee,
+  });
+
+  // 13-11 보강: §29·§30 세액공제 납부비율 안분 + ⑬ 음수 재배부 (⑭·⑮ 재계산)
+  const otherCreditTotal =
+    foreignTaxCredit !== undefined || shortTermReinheritCredit !== undefined
+      ? (foreignTaxCredit ?? 0) + (shortTermReinheritCredit ?? 0)
+      : undefined;
+  const otherCredit = allocateOtherCredits({
+    perHeir,
+    payerIds: heirs.filter((h) => perHeir[h.id]?.isTaxPayer).map((h) => h.id),
+    totalCredit: otherCreditTotal ?? 0,
+    isFiledOnTime,
+    filingRatePct,
   });
 
   // Phase B4: categoryBreakdown · grossInheritance를 heir 분기에 후입력
@@ -698,6 +738,10 @@ export function calcHeirAllocation(
     usedLegalShareFallback,
     breakdown,
     ...(corporateBequestOverflowCapped > 0 ? { corporateBequestOverflowCapped } : {}),
+    ...(otherCreditTotal !== undefined ? { otherCreditTotal } : {}),
+    ...((otherCredit?.redistributed ?? 0) > 0 ? { otherCreditRedistributed: otherCredit!.redistributed } : {}),
+    ...((otherCredit?.unallocated ?? 0) > 0 ? { otherCreditUnallocated: otherCredit!.unallocated } : {}),
+    ...((otherCredit?.overflow ?? 0) > 0 ? { priorGiftOverflowTotal: otherCredit!.overflow } : {}),
     ...(allocationMismatch.length > 0 ? { allocationMismatch } : {}),
   };
 }

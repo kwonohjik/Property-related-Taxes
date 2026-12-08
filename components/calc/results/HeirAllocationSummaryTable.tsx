@@ -17,6 +17,7 @@ import {
   fmt,
   labelOf,
 } from "@/lib/calc/heir-allocation-summary";
+import { buildAllocationNotices } from "@/lib/calc/heir-allocation-notices";
 import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalScrollContainer";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
@@ -39,6 +40,7 @@ export function HeirAllocationSummaryTable({
     () => buildSummaryTable(result, heirs),
     [result, heirs],
   );
+  const notices = useMemo(() => buildAllocationNotices(data, result.finalTax), [data, result.finalTax]);
   // 기본 펼침 — 접기 시 인쇄 시 CSS 자동 펼침 (print-only-css-toggle)
   const [open, setOpen] = useState(true);
 
@@ -80,14 +82,14 @@ export function HeirAllocationSummaryTable({
         </div>
       )}
 
-      {/* §29·§30 세액공제는 상속인별로 배부하지 않는다 — ⑬~⑮ 합계 ≠ 결정세액 고지 (RO2612 X-inh) */}
-      {data.unallocatedCreditTotal > 0 && (
+      {/* §29·§30 안분·⑫c 초과분 재배부·미배부 고지 — 문구 단일 소스: lib/calc/heir-allocation-notices.ts */}
+      {notices.length > 0 && (
         <ToneCard tone="amber" className="mb-3" bodyClassName="space-y-1">
-          <p className="text-xs" data-testid="heir-summary-unallocated-credit-note">
-            외국납부세액공제(§29)·단기재상속세액공제(§30) {fmt(data.unallocatedCreditTotal)}원은
-            상속인별로 나누지 않아 ⑬~⑮에 빠져 있습니다. 그래서 ⑭·⑮ 합계가 결정세액
-            {" "}{fmt(result.finalTax)}원과 다릅니다. 이 공제를 상속인별로 나누는 기준은 확인 필요입니다.
-          </p>
+          {notices.map((n) => (
+            <p key={n.key} className="text-xs" data-testid={`heir-summary-${n.key}`}>
+              {n.text}
+            </p>
+          ))}
         </ToneCard>
       )}
 

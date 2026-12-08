@@ -13,6 +13,7 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { isRealHeir } from "@/lib/tax-engine/inheritance-legal-share";
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 
 export type SummaryGroupId =
   | "asset"
@@ -47,11 +48,19 @@ export interface SummaryTableData {
   hasGenerationSkip: boolean;
   usedLegalShareFallback: boolean;
   /**
-   * 상속인별로 배부하지 않은 세액공제 합 — §29 외국납부 + §30 단기재상속.
-   * 배부 엔진은 ⑬ = ⑪ + *4 − ⑫c(§28)까지만 상속인별로 빼므로, 이 값이 있으면 ⑬~⑮ 합계가
-   * 결정세액과 다르다. 상속인별 배부 기준(상증법 §3의2①·상증령 §3①)은 확인 필요 — 화면·PDF가 고지.
+   * 상속인별로 배부하지 못한 세액공제 합 — §29 외국납부 + §30 단기재상속.
+   *  - 안분 echo가 있는 결과(2026-12-08 이후): 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액(보통 0).
+   *  - 안분 echo가 없는 옛 이력: §29 + §30 전액(⑬에서 빼지 않았다 — ⑬~⑮ 합계가 결정세액과 다르다).
    */
   unallocatedCreditTotal: number;
+  /** §29·§30을 상속인별 납부비율(상증령 §3①)로 안분해 ⑬에서 뺀 금액 합. 안분 없으면 0 */
+  otherCreditAllocatedTotal: number;
+  /** 안분 몫이 ⑬을 넘거나 ⑬이 이미 0 이하라 나머지 납세의무자에게 다시 안분한 금액 합. 없으면 0 */
+  otherCreditRedistributed: number;
+  /** 특례 ⑫c가 수증 상속인 세액(⑪ + 할증)을 넘어 다른 납세의무자에게 배부한 금액 합(조특법 §30의5⑩·§30의6⑤). 없으면 0 */
+  priorGiftOverflowTotal: number;
+  /** §29·§30 안분 echo(otherCreditTotal)가 있는 새 결과인지 — 옛 이력은 false(종전 고지 유지) */
+  hasOtherCreditEcho: boolean;
 }
 
 /**
@@ -633,22 +642,56 @@ export function buildSummaryTable(
       payerOnly((h) => get(h.id)?.priorGiftCreditLimit),
     ),
   });
+  // 조특법 특례 증여세(창업자금·가업승계)는 §28② 후단 한도 없이 공제 — 있으면 ⑫c 라벨에 밝힌다.
+  //   ⑫a(증여세 산출세액)에는 특례분도 들어 있어 일반분은 a − 특례, 특례분이 수증 상속인 ⑪ + 할증을 넘어 잘렸으면 그 한도까지.
+  const hasSpecialCredit = sumByHeirNoCorp((id) => get(id)?.priorGiftSpecialCredit) > 0;
+  const hasSpecialCut = sumByHeirNoCorp((id) => get(id)?.priorGiftSpecialCut) > 0;
   rows.push({
     rowId: "row-12c-credit",
     groupId: "credit12",
     rowNo: "c",
-    label: "사전증여세액공제 = Min(a, b)",
+    label: hasSpecialCredit
+      ? hasSpecialCut
+        ? "사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음 — 수증 상속인 ⑪ + *4까지)"
+        : "사전증여세액공제 = Min(a − 특례, b) + 특례 증여세(한도 없음)"
+      : "사전증여세액공제 = Min(a, b)",
     isGroupChild: true,
     total: sumByHeirNoCorp((id) => get(id)?.priorGiftCredit) || null,
     perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.priorGiftCredit)),
   });
+
+  // ⑫c 초과분 재배부 — 특례 증여세가 수증 상속인 세액을 넘어 다른 납세의무자에게 납부비율로 배부한 금액 (⑫c 다음)
+  const priorGiftOverflowShareTotal = sumByHeirNoCorp((id) => get(id)?.priorGiftOverflowShare);
+  if (priorGiftOverflowShareTotal > 0) {
+    rows.push({
+      rowId: "row-prior-gift-overflow",
+      groupId: "final",
+      label: "특례 증여세 초과분 재배부 (납부비율)",
+      total: priorGiftOverflowShareTotal,
+      perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.priorGiftOverflowShare)),
+    });
+  }
+
+  // §29·§30 세액공제 납부비율 안분 — 안분액이 있을 때만 (⑫c와 ⑬ 사이)
+  const otherCreditAllocatedTotal = sumByHeirNoCorp((id) => get(id)?.otherCreditShare);
+  if (otherCreditAllocatedTotal > 0) {
+    rows.push({
+      rowId: "row-other-credit-alloc",
+      groupId: "final",
+      label: `${TAX_CREDIT.INH_FOREIGN_SHORT_TERM} 세액공제 안분 (납부비율)`,
+      total: otherCreditAllocatedTotal,
+      perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.otherCreditShare)),
+    });
+  }
 
   // ⑬ 차가감세액
   rows.push({
     rowId: "row-13-preFiling",
     groupId: "final",
     rowNo: "⑬",
-    label: "차가감세액 (⑪ + *4 − ⑫c)",
+    label: `차가감세액 (⑪ + *4 − ⑫c${priorGiftOverflowShareTotal > 0 ? " − 특례 초과분 재배부" : ""}${
+      otherCreditAllocatedTotal > 0 ? ` − ${TAX_CREDIT.INH_FOREIGN_SHORT_TERM} 안분` : ""
+    })`,
     total: sumByHeirNoCorp((id) => get(id)?.preFilingCreditTax) || null,
     perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.preFilingCreditTax)),
   });
@@ -681,8 +724,15 @@ export function buildSummaryTable(
     hasCorporate,
     hasGenerationSkip,
     usedLegalShareFallback,
+    // 안분 echo(otherCreditTotal)가 있으면 안분하지 못한 잔액만, 옛 이력(echo 없음)은 종전대로 §29+§30 전액
     unallocatedCreditTotal:
-      (result.creditDetail?.foreignTaxCredit ?? 0) +
-      (result.creditDetail?.shortTermReinheritCredit ?? 0),
+      result.heirAllocationResult?.otherCreditTotal !== undefined
+        ? (result.heirAllocationResult.otherCreditUnallocated ?? 0)
+        : (result.creditDetail?.foreignTaxCredit ?? 0) +
+          (result.creditDetail?.shortTermReinheritCredit ?? 0),
+    otherCreditAllocatedTotal,
+    otherCreditRedistributed: result.heirAllocationResult?.otherCreditRedistributed ?? 0,
+    priorGiftOverflowTotal: priorGiftOverflowShareTotal,
+    hasOtherCreditEcho: result.heirAllocationResult?.otherCreditTotal !== undefined,
   };
 }
