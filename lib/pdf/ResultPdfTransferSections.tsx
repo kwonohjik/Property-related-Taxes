@@ -38,6 +38,7 @@ import {
   type SplitGainPartSummary,
 } from "@/lib/tax-engine/transfer-tax-split-display";
 import { lossOffsetGiverText } from "@/lib/tax-engine/transfer-tax-split-display";
+import { multiTransferFinalDue } from "@/lib/calc/result-headline-tax";
 import type { SplitGainResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
 import { phdConvertedPriceName } from "@/components/calc/results/transfer/phd-housing-term";
 import {
@@ -490,6 +491,20 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
   }
   // 농특세 총액 echo가 정본(화면 합산 신고서 표 총액 칸과 같다) — detail 합은 총액 echo가 없는 옛 저장 결과 전용 폴백.
   aggRuralSurtax = num(r.ruralSurtax) ?? aggRuralSurtax;
+  // 집계 가산세 2종(숫자 합계 · totalTax 포함)과 §111③ 정산 — 화면 `MultiTransferTaxSummaryCard`와 같은 필드.
+  const aggRuralPenalty = num(r.ruralSurtaxDelayedPenalty) ?? 0;
+  const aggLocalPenalty = num(r.localIncomePenalty) ?? 0;
+  const priorPaid = num(r.priorPaidTax) ?? 0;
+  const priorPaidLocal = num(r.priorPaidLocalTax) ?? 0;
+  // 맨 아래 「납부할 세액」 — 맨 위 금액과 같은 정본 식(옛 저장 결과처럼 정산 필드가 없으면 싣지 않는다)
+  const finalDue = num(r.settlementTotalDue) === undefined
+    ? undefined
+    : multiTransferFinalDue({
+        settlementTotalDue: r.settlementTotalDue as number,
+        ruralSurtax: num(r.ruralSurtax),
+        ruralSurtaxDelayedPenalty: aggRuralPenalty,
+        localIncomePenalty: aggLocalPenalty,
+      });
   // G2-6 — 부분 비과세(고가주택·§155⑳)가 있으면 `totalTransferGain`은 안분 전 값이라 정본 leaf 합으로 3행을 낸다(요약 카드와 같은 규칙).
   //   자산 열 leaf는 화면 합산 신고서와 같다 — §155⑳ 부분과세 자산은 비과세가 양도소득금액 단계(R-c06-04). 판정에 쓰는 표지·시나리오만 더 싣는다.
   const stageOf = (p: R) => ({
@@ -555,9 +570,22 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
           </Fragment>
         ))}
         <View style={s.rowBg}><Text style={s.lbl}>총결정세액</Text><Text style={s.valAccent}>{fmt(totalDeterminedTax)}</Text></View>
+        {/* 예정신고 기납부세액 정산(소득세법 §111③) — 화면 합산 결과 카드와 같은 라벨·부호(pdf-transfer-02) */}
+        {priorPaid > 0 && (<View style={s.row}><Text style={s.lbl}>기납부세액</Text><Text style={s.val}>- {fmt(priorPaid)}</Text></View>)}
+        {priorPaid > 0 && ((num(r.settlementRefund) ?? 0) > 0
+          ? (<View style={s.row}><Text style={s.lbl}>환급세액 (국세)</Text><Text style={s.val}>{fmt(r.settlementRefund)}</Text></View>)
+          : (<View style={s.row}><Text style={s.lbl}>이번에 납부할 세액</Text><Text style={s.val}>{fmt(r.settlementAdditionalPayable)}</Text></View>))}
         {aggRuralSurtax > 0 && (<View style={s.row}><Text style={s.lbl}>농어촌특별세</Text><Text style={s.val}>{fmt(aggRuralSurtax)}</Text></View>)}
         {codeLines("소득세 감면세액")}
-        <View style={s.rowLast}><Text style={s.lbl}>지방소득세 산출세액 (10%)</Text><Text style={s.val}>{fmt(r.localIncomeTax)}</Text></View>
+        {/* NH-38·US-29 — 집계 totalTax에 들어가는 두 가산세(단건 표와 같은 라벨, pdf-transfer-06) */}
+        {aggRuralPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>농어촌특별세 납부지연가산세</Text><Text style={s.val}>{fmt(aggRuralPenalty)}</Text></View>)}
+        <View style={finalDue === undefined ? s.rowLast : s.row}><Text style={s.lbl}>지방소득세 산출세액 (10%)</Text><Text style={s.val}>{fmt(r.localIncomeTax)}</Text></View>
+        {aggLocalPenalty > 0 && (<View style={s.row}><Text style={s.lbl}>지방소득세 가산세 (지방세기본법 §53~§55)</Text><Text style={s.val}>{fmt(aggLocalPenalty)}</Text></View>)}
+        {priorPaidLocal > 0 && (<View style={s.row}><Text style={s.lbl}>지방세 기납부 세액</Text><Text style={s.val}>- {fmt(priorPaidLocal)}</Text></View>)}
+        {priorPaidLocal > 0 && ((num(r.settlementLocalRefund) ?? 0) > 0
+          ? (<View style={s.row}><Text style={s.lbl}>환급세액 (지방소득세)</Text><Text style={s.val}>{fmt(r.settlementLocalRefund)}</Text></View>)
+          : (<View style={s.row}><Text style={s.lbl}>이번에 납부할 지방소득세</Text><Text style={s.val}>{fmt(r.settlementLocalPayable)}</Text></View>))}
+        {finalDue !== undefined && (<View style={s.rowLast}><Text style={s.lbl}>납부할 세액</Text><Text style={s.valAccent}>{fmt(finalDue)}</Text></View>)}
       </View>
 
       <LossOffsetTable lossTable={lossTable} />

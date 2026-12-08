@@ -27,6 +27,15 @@ import { StockHistoryAggregateModal } from "@/components/calc/stock-transfer/Sto
 import { TAX_TYPE_ROUTES } from "@/lib/storage/tax-type-routes";
 import { deemedGiftHeadline } from "@/lib/calc/gift-deemed-history";
 import { foreignResultSummaryItems } from "@/lib/calc/transfer-foreign-history";
+/**
+ * 🔴 헤드라인 추출의 사본이 여기 따로 있었다 — 카드(`HistoryClient`)에 겸용·주식 다종목 분기가 추가될 때
+ *    이쪽은 빠져 드로어 헤드라인이 「-」였다(history-restore-03). 정본(`lib/calc/result-headline-tax.ts`)을 import한다.
+ */
+import { extractTotalTax } from "@/lib/calc/result-headline-tax";
+import { historyHeadlineLabel } from "@/lib/calc/result-headline-tax";
+import { extractStockValuationTotal } from "@/lib/calc/result-headline-tax";
+import { resolveStoredHeadlineTax } from "@/lib/calc/result-headline-tax";
+import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
 
 interface Props {
   record: CalculationRecord;
@@ -44,24 +53,6 @@ function formatDate(iso: string): string {
     hour: "2-digit",
     minute: "2-digit",
   });
-}
-
-export function extractTotalTax(resultData: Record<string, unknown>): string {
-  const inner = resultData?.result as Record<string, unknown> | undefined;
-  if (inner) {
-    if (inner.isExempt) return "비과세";
-    if (typeof inner.totalTax === "number") return inner.totalTax.toLocaleString();
-    if (typeof inner.finalTax === "number") return inner.finalTax.toLocaleString();
-  }
-  const agg = resultData?.aggregated as Record<string, unknown> | undefined;
-  if (typeof agg?.totalTax === "number") return agg.totalTax.toLocaleString();
-  if (resultData?.isExempt) return "비과세";
-  if (typeof resultData?.totalTax === "number") return resultData.totalTax.toLocaleString();
-  if (typeof resultData?.finalTax === "number") return resultData.finalTax.toLocaleString();
-  // 재산세(totalPayable) · 종부세(grandTotal) — 결과 객체를 최상위에 직접 저장(래핑 없음)
-  if (typeof resultData?.totalPayable === "number") return resultData.totalPayable.toLocaleString();
-  if (typeof resultData?.grandTotal === "number") return resultData.grandTotal.toLocaleString();
-  return "-";
 }
 
 /** 결과 데이터에서 주요 항목을 key-value 목록으로 추출 */
@@ -146,6 +137,20 @@ export function extractResultSummaryItems(
     addNum("과세표준", "taxBase");
     addNum("산출세액", "computedTax");
     addNum("결정세액", "finalTax");
+    // 결정세액과 다른 납부 총액이 있으면 헤드라인과 같은 라벨·값의 행 — 증여 「결정세액 + 가산세」(history-restore-02),
+    // 상속 별지9호 ㊶(징수유예·면제분 납부세액·가산세 반영) — 결과 화면 과세 요약 마지막 행과 같다.
+    const headline = resolveStoredHeadlineTax(resultData);
+    if (headline?.kind === "amount" && headline.label !== DEFAULT_HEADLINE_LABEL) {
+      items.push({ label: headline.label, value: headline.amount.toLocaleString() });
+    }
+  } else if (taxType === "acquisition") {
+    // 취득세 — 양도세 라벨(「양도소득 과세표준」)로 떨어지지 않게 전용 분기(history-restore-07).
+    // 최종 납부세액은 감면 후 값(totalTaxAfterReduction) — 결과 화면 「(감면 후) 최종 납부세액」과 같다(history-restore-01).
+    addNum("과세표준", "taxBase");
+    addNum("취득세 본세", "acquisitionTax");
+    addNum("농어촌특별세", "ruralSpecialTax");
+    addNum("지방교육세", "localEducationTax");
+    addNum("최종 납부세액", "totalTaxAfterReduction");
   } else if (taxType === "property") {
     // 재산세: 과세표준 / 본세(determinedTax) / 부가세 합계(totalSurtax) / 납부세액(totalPayable)
     addNum("과세표준", "taxBase");
@@ -158,11 +163,18 @@ export function extractResultSummaryItems(
     addNum("납부세액", "grandTotal");
   } else {
     addNum("양도차익", "transferGain");
-    addNum("장기보유특별공제", "longTermDeduction");
+    addNum("장기보유특별공제", "longTermHoldingDeduction");
     addNum("양도소득 과세표준", "taxBase");
     addNum("산출세액", "calculatedTax");
     addNum("결정세액", "determinedTax");
-    addNum("납부세액", "totalTax");
+    const headline = resolveStoredHeadlineTax(resultData);
+    if (src === resultData && typeof src.settlementTotalDue === "number" && headline?.kind === "amount" && !headline.amendment) {
+      // 다건(연간 합산) — totalTax는 예정신고 기납부세액 정산 전이다. 헤드라인과 같은 「납부할 세액」을 함께 싣는다(history-restore-05).
+      addNum("세액 합계 (기납부 차감 전)", "totalTax");
+      items.push({ label: headline.label, value: headline.amount.toLocaleString() });
+    } else {
+      addNum("납부세액", "totalTax");
+    }
   }
 
   // bundled 모드: aggregated 안에 합산 세액
@@ -279,14 +291,16 @@ export function HistoryDetailDrawer({
             <p className="text-sm font-medium break-words">{record.title}</p>
           </div>
 
-          {/* 납부세액 — 판정 메뉴는 세액이 없으므로 그 자리에 판정 결론을 띄운다 */}
+          {/* 납부세액 — 판정 메뉴는 세액이 없으므로 그 자리에 판정 결론을, 주식 평가는 평가액을 띄운다(카드와 같은 leaf) */}
           <div className="rounded-lg bg-muted/40 px-4 py-3">
             <p className="text-xs text-muted-foreground mb-0.5">
               {record.taxType === "one_house_exemption" || record.taxType === "non_business_land_judgment"
                 ? "판정"
                 : record.taxType === "gift_deemed"
                   ? "증여이익"
-                  : "납부세액"}
+                  : record.taxType === "stock_valuation"
+                    ? "평가액"
+                    : historyHeadlineLabel(record.resultData)}
             </p>
             <p className="text-xl font-bold" data-testid="drawer-headline-value">
               {record.taxType === "one_house_exemption"
@@ -295,7 +309,9 @@ export function HistoryDetailDrawer({
                   ? nblVerdictLabel(record.resultData)
                   : record.taxType === "gift_deemed"
                     ? deemedGiftHeadline(record.resultData)
-                    : extractTotalTax(record.resultData)}
+                    : record.taxType === "stock_valuation"
+                      ? extractStockValuationTotal(record.resultData)
+                      : extractTotalTax(record.resultData)}
             </p>
           </div>
 

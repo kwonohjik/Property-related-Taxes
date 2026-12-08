@@ -22,6 +22,7 @@ import { LocalIncomePenaltyNotice } from "@/components/calc/results/shared/Local
 import type { AggregateTransferResult, PerPropertyBreakdown } from "@/lib/tax-engine/transfer-tax-aggregate";
 import type { PropertyItem } from "@/lib/stores/multi-transfer-tax-store";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { multiTransferFinalDue } from "@/lib/calc/result-headline-tax";
 
 /**
  * 자산별 다건 컨텍스트 결정세액 — 엔진이 채운 refDeterminedTax 우선,
@@ -126,14 +127,14 @@ export function MultiTransferTaxSummaryCard({
   const effectivePriorPaid = result.priorPaidTax;
   const priorPaidLocalTax = result.priorPaidLocalTax;
   const currentTaxDue = result.settlementAdditionalPayable;
-  const totalDue = result.settlementTotalDue;
   // 농특세는 정산(§111③) 축 밖에 있으므로 최종 합계에 따로 더한다 — 신고서 양식과 같은 축.
   const ruralSurtax = result.ruralSurtax ?? 0;
   // NH-38 — 농특세 미납분 납부지연가산세(엔진 totalTax에 포함 · 정산 축 밖) — 농특세와 같은 축으로 따로 더한다.
   const ruralPenalty = result.ruralSurtaxDelayedPenalty ?? 0;
   // US-29 — 지방소득세 가산세(지방세기본법 §53~§55 · 자산별 + 신고서 단위, 엔진 totalTax에 포함 · 정산 축 밖).
   const localPenalty = result.localIncomePenalty ?? 0;
-  const finalDue = totalDue + ruralSurtax + ruralPenalty + localPenalty;
+  // 「납부할 세액」 식은 정본 leaf 한 곳(결과 PDF 헤드라인·이력 카드와 공용 · RO2612 A1)
+  const finalDue = multiTransferFinalDue(result);
 
   return (
     <Card className="border-primary/20 bg-primary/5">

@@ -1,8 +1,6 @@
 import { describe, expect, it } from "vitest";
-import {
-  extractTotalTax,
-  extractResultSummaryItems,
-} from "@/components/history/HistoryDetailDrawer";
+import { extractResultSummaryItems } from "@/components/history/HistoryDetailDrawer";
+import { extractTotalTax } from "@/lib/calc/result-headline-tax";
 
 describe("extractTotalTax — Bug B 회귀 보호", () => {
   it("Anchor 4-a: 증여세·상속세 finalTax(top-level)", () => {
@@ -15,6 +13,11 @@ describe("extractTotalTax — Bug B 회귀 보호", () => {
 
   it("Anchor 4-c: 취득세 top-level totalTax 회귀", () => {
     expect(extractTotalTax({ totalTax: 5_000 })).toBe("5,000");
+  });
+
+  // history-restore-01 — 취득세 totalTax는 감면 전이다. 결과 화면 「(감면 후) 최종 납부세액」과 같은 값을 띄운다.
+  it("Anchor 4-c': 취득세 감면 후 totalTaxAfterReduction 우선", () => {
+    expect(extractTotalTax({ totalTax: 9_600_000, totalTaxAfterReduction: 4_800_000 })).toBe("4,800,000");
   });
 
   // 재산세·종부세는 결과 객체를 최상위에 직접 저장 — totalTax가 아닌 totalPayable/grandTotal.

@@ -23,7 +23,7 @@ import { waitForCalculationSaved } from "./_helpers/history-seed";
 import { gotoStockTransferTax, fillItemThroughStep3 } from "./_helpers/stock-item-fill";
 import { expectNoPageHScroll } from "./_helpers/no-page-hscroll";
 
-/** 2종목을 확정·계산하고 결과 화면의 **합계 결정세액** 텍스트를 돌려준다. */
+/** 2종목을 확정·계산하고 결과 화면의 **합계 납부세액**(결정세액 + 지방소득세) 텍스트를 돌려준다. */
 async function calcTwoItems(page: import("@playwright/test").Page): Promise<string> {
   await gotoStockTransferTax(page);
 
@@ -38,7 +38,8 @@ async function calcTwoItems(page: import("@playwright/test").Page): Promise<stri
   await page.getByRole("button", { name: "결과 보기" }).click();
   await calcResponse;
 
-  const total = page.getByTestId("stock-aggregate-total-final-tax");
+  // 이력 「납부세액」 = 결과 화면 「합계」(지방소득세 포함 · RO2612 history-restore-04)
+  const total = page.getByTestId("stock-aggregate-total-payable");
   await expect(total).toBeVisible({ timeout: 30_000 });
   // 결과 화면은 `won()`으로 「원」을 붙이고 이력 카드는 `toLocaleString()`이라 붙이지 않는다.
   // 비교 축을 **숫자**로 통일한다 — 표기 차이로 깨지면 결함이 아니라 셀렉터 문제가 된다.
