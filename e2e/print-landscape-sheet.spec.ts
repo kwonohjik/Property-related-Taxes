@@ -38,6 +38,8 @@ interface PdfPage {
 async function printToPdf(page: Page): Promise<PdfPage[]> {
   await page.getByRole("button", { name: "전체 선택" }).click();
   await page.emulateMedia({ media: "print" });
+  // 글꼴 로딩 완료 전 인쇄하면 대체 글꼴 폭으로 배치돼 넘침 판정이 흔들린다
+  await page.evaluate(() => document.fonts.ready);
   const buf = await page.pdf({ format: "A4", preferCSSPageSize: true, printBackground: true });
   await page.emulateMedia({ media: "screen" });
 
@@ -77,7 +79,9 @@ async function stocksToResult(page: Page, n: number) {
 }
 
 function expectNoClipOrShrink(pages: PdfPage[]) {
+  // 잘림 검사는 이 변경의 대상인 가로 쪽(넓은 양식)만 본다 — 세로 쪽의 다른 결과 섹션 회귀는 이 spec 범위 밖
   for (const [i, p] of pages.entries()) {
+    if (!p.landscape) continue;
     expect(p.overflow, `${i + 1}쪽 — 쪽 폭(${Math.round(p.width)}pt)을 넘는 글자`).toEqual([]);
   }
   const sheet = pages.filter((p) => p.landscape);

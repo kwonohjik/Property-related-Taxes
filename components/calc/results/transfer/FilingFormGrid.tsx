@@ -54,7 +54,7 @@ export function FilingFormGrid({
         <GridTable columns={columns} rows={rows} itemColPx={itemColPx} dataColPx={dataColPx} wrapText={wrapText} printWide className="print:hidden" />
         {printChunks.map((chunk, i) => (
           <div key={i} className="hidden print:block print:mt-2" data-testid="filing-form-print-chunk">
-            <GridTable columns={chunk} rows={rows} itemColPx={itemColPx} dataColPx={dataColPx} wrapText={wrapText} printWide />
+            <GridTable columns={chunk} rows={rows} itemColPx={itemColPx} dataColPx={dataColPx} wrapText={wrapText} printWide printCopy />
           </div>
         ))}
       </>
@@ -70,6 +70,7 @@ function GridTable({
   dataColPx,
   wrapText,
   printWide,
+  printCopy = false,
   className,
 }: {
   columns: Column[];
@@ -78,6 +79,8 @@ function GridTable({
   dataColPx: number;
   wrapText: boolean;
   printWide: boolean;
+  /** 인쇄 전용 묶음 사본 — 화면 표와 testid가 겹치지 않게 뺀다(e2e strict mode) */
+  printCopy?: boolean;
   className?: string;
 }) {
   // 화면은 종전과 같이 `width:auto` + 열 px. 인쇄 가로 양식은 `print:w-full!`로 표를 쪽 폭에 맞추고, 열은 CSS 변수에 둔
@@ -151,7 +154,7 @@ function GridTable({
                 >
                   {fmtCell(row.values[c.key])}
                   {roseNote && (
-                    <div data-testid="filing-rose-note" className="text-micro font-sans font-normal text-rose-700 leading-tight mt-0.5 whitespace-normal text-right dark:text-rose-400">
+                    <div data-testid={printCopy ? undefined : "filing-rose-note"} className="text-micro font-sans font-normal text-rose-700 leading-tight mt-0.5 whitespace-normal text-right dark:text-rose-400">
                       {roseNote}
                     </div>
                   )}

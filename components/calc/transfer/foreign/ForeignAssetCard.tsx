@@ -109,7 +109,7 @@ export function ForeignAssetCard({ index, asset, count, onChange, onRemove, erro
             type="button"
             variant="ghost"
             size="sm"
-            className="text-destructive hover:text-destructive"
+            className="text-destructive hover:text-destructive print:hidden"
             onClick={onRemove}
             aria-label={`국외자산 ${index + 1} 삭제`}
           >
