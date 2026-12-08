@@ -33,6 +33,7 @@ import { toStockTransferResultFromExitTax } from "@/lib/tax-engine/stock-transfe
 import { buildRows, deriveColumns } from "@/components/calc/stock-transfer/StockFilingFormTableHelpers";
 import { ExitTaxResultCard } from "@/components/calc/results/ExitTaxResultCard";
 import { validateStep1ExitTax } from "@/lib/calc/stock-transfer-tax-validate-exit";
+import { Step4 } from "@/app/calc/stock-transfer-tax/steps/Step4";
 
 /* jsdom에는 IndexedDB가 없다 — 결과뷰 머리말 훅의 Dexie 접근을 끊는다 */
 vi.mock("@/lib/storage/calculation-repository", () => ({ calculationRepository: { count: async () => 0, list: async () => [] } }));
@@ -246,6 +247,40 @@ describe("X-22 다종목 합산 요약 — 출력 항목 선택을 따른다", (
     const section = summary!.closest('[data-print-id="aggregate-summary"]');
     expect(section).not.toBeNull();
     expect(section!.className).toContain("print:hidden");
+  });
+});
+
+describe("X-22 Step4 배선 — Calculator가 넘긴 요약이 결과뷰 PrintSection에 닿고, 「다시 계산」은 인쇄되지 않는다", () => {
+  const form = { ...createInitialStockFormData(), marketType: "kosdaq" as const };
+
+  it("다종목 결과 — 요약이 `aggregate-summary` 안에 있고 「다시 계산」 버튼의 조상이 print:hidden", () => {
+    const agg = calculateStockTransferTaxAggregate(multiInputs as never);
+    const last = agg.items[agg.items.length - 1];
+    const { container, getByRole } = render(
+      <Step4
+        result={last}
+        form={form}
+        error={null}
+        isLoading={false}
+        onCalculate={vi.fn()}
+        aggregate={{ items: agg.items, aggregated: agg }}
+        aggregateSummary={<div data-testid="x22-step4-summary">합산 요약</div>}
+      />,
+    );
+    const summary = container.querySelector('[data-testid="x22-step4-summary"]');
+    expect(summary).not.toBeNull();
+    expect(summary!.closest('[data-print-id="aggregate-summary"]')).not.toBeNull();
+
+    const recalc = getByRole("button", { name: "다시 계산" });
+    expect(recalc.closest(".print\\:hidden")).not.toBeNull();
+  });
+
+  it("계산 오류 — 「다시 계산」 버튼이 print:hidden", () => {
+    const { getByRole } = render(
+      <Step4 result={null} form={form} error="계산 실패" isLoading={false} onCalculate={vi.fn()} />,
+    );
+    const recalc = getByRole("button", { name: "다시 계산" });
+    expect(recalc.closest(".print\\:hidden")).not.toBeNull();
   });
 });
 

@@ -69,7 +69,6 @@ const BASIC_DEDUCTION_AMOUNT = STOCK_FOREIGN_BASIC_DEDUCTION;
 /** §118② → §118의2 납세의무 요건 — 5년 이상 거주자 */
 const MIN_RESIDENT_YEARS = STOCK_FOREIGN_RESIDENT_MIN_YEARS;
 
-
 // ============================================================
 // FS-09: 분할 수령 환산 — 장기할부조건 판정 후 영 §178의5② / ①
 // ============================================================
