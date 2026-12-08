@@ -36,6 +36,7 @@ import { historyHeadlineLabel } from "@/lib/calc/result-headline-tax";
 import { extractStockValuationTotal } from "@/lib/calc/result-headline-tax";
 import { resolveStoredHeadlineTax } from "@/lib/calc/result-headline-tax";
 import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
+import { multiTransferSettlementBreakdown } from "@/lib/calc/result-headline-tax";
 
 interface Props {
   record: CalculationRecord;
@@ -168,9 +169,17 @@ export function extractResultSummaryItems(
     addNum("산출세액", "calculatedTax");
     addNum("결정세액", "determinedTax");
     const headline = resolveStoredHeadlineTax(resultData);
-    if (src === resultData && typeof src.settlementTotalDue === "number" && headline?.kind === "amount" && !headline.amendment) {
-      // 다건(연간 합산) — totalTax는 예정신고 기납부세액 정산 전이다. 헤드라인과 같은 「납부할 세액」을 함께 싣는다(history-restore-05).
-      addNum("세액 합계 (기납부 차감 전)", "totalTax");
+    // 다건(연간 합산) §111③ 정산 — 예정신고 기납부세액이 있을 때만(정본 `multiTransferSettlementBreakdown` · 결과 PDF 보조 줄과 같은 조건).
+    // 세액 합계 − 기납부 + 환급 = 헤드라인과 같은 「납부할 세액」이 드로어 행만으로 맞는다(history-restore-05 · RO2612 A1 후속).
+    // 기납부가 없으면 납부할 세액 = 세액 합계라 아래 「납부세액」 한 줄이다.
+    const settlement =
+      src === resultData && headline?.kind === "amount" && !headline.amendment
+        ? multiTransferSettlementBreakdown(src)
+        : undefined;
+    if (settlement && headline?.kind === "amount") {
+      items.push({ label: "세액 합계 (기납부 차감 전)", value: settlement.totalBeforePrior.toLocaleString() });
+      items.push({ label: "기납부세액 (국세·지방소득세) 차감", value: settlement.priorPaid.toLocaleString() });
+      if (settlement.refund > 0) items.push({ label: "환급세액 (별도 환급)", value: settlement.refund.toLocaleString() });
       items.push({ label: headline.label, value: headline.amount.toLocaleString() });
     } else {
       addNum("납부세액", "totalTax");

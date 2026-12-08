@@ -229,6 +229,8 @@ export function StockTransferTaxResultView({
   const hasAggregateSummary = aggregateSummary != null;
   const stx = result.securitiesTransactionTax;
   const hasStx = stx !== undefined && (stx.totalTax > 0 || Boolean(stx.warning));
+  // §104⑤ 조정액 카드 — 렌더 게이트와 가용 목록이 **같은 술어**를 본다(비과세 단건 화면엔 카드가 없다)
+  const showCross1045 = Boolean(result.cross1045Adjustment) && !(result.isExempt && !isMultiItem);
   const availablePrintIds = useMemo<Set<StockTransferPrintSectionId>>(
     () => {
       const ids: StockTransferPrintSectionId[] = [
@@ -238,10 +240,11 @@ export function StockTransferTaxResultView({
         "filing-form",
       ];
       if (hasStx) ids.push("securities-transaction-tax");
+      if (showCross1045) ids.push("cross-104-5-adjustment");
       if (hasAggregateSummary) ids.push("aggregate-summary");
       return new Set(ids);
     },
-    [hasStx, hasAggregateSummary],
+    [hasStx, showCross1045, hasAggregateSummary],
   );
 
   // 비과세 화면 — **단건만**. 다종목에서 대표 `result`(마지막 종목)가 비과세라고 이 화면으로 가면
@@ -708,9 +711,12 @@ export function StockTransferTaxResultView({
         </PrintSection>
       )}
 
-      {/* §104⑤ 8호·9호 의제 조정액 — 부동산 8호 과세표준이 입력된 9호 종목에서만 (C-2 / 2-3′) */}
-      {result.cross1045Adjustment && (
-        <Cross1045AdjustmentCard detail={result.cross1045Adjustment} />
+      {/* §104⑤ 8호·9호 의제 조정액 — 부동산 8호 과세표준이 입력된 9호 종목에서만 (C-2 / 2-3′).
+          「산출세액에 포함되지 않은 차이」 고지라 출력 항목으로 고를 수 있게 자기 leaf로 감싼다(RO2612 view-stock-24). */}
+      {showCross1045 && result.cross1045Adjustment && (
+        <PrintSection id="cross-104-5-adjustment" selectedIds={selectedPrintIds}>
+          <Cross1045AdjustmentCard detail={result.cross1045Adjustment} />
+        </PrintSection>
       )}
 
       {/* §104⑤ 크로스 엔진 고지 — 기타자산(§94①4호)일 때만 (계획서 C-1).

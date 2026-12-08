@@ -28,11 +28,12 @@ import {
   resolveGroupCheckState as resolveGroupGeneric,
   resolvePrintVisibilityClass as resolveVisibilityGeneric,
 } from "@/lib/print/print-sections.types";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes/transfer";
 
 export type { PrintChannel, GroupCheckState };
 
 /**
- * 선택 가능 leaf 6종 (exact 매칭)
+ * 선택 가능 leaf 8종 (exact 매칭)
  *
  * ⚠️ leaf 를 늘리면 `__tests__/print/stock-transfer-print-sections.test.ts` 의 `ALL_LEAVES`
  *   배열도 함께 늘린다 — 그 배열은 union 에서 파생되지 않아 **타입으로 강제되지 않는다**
@@ -61,7 +62,14 @@ export type StockTransferPrintSectionId =
    * 다종목 합산 요약(`StockAggregateSummaryCard` + 예정·다반기 안내) — 다종목일 때만 가용.
    * 종전에는 PrintSection 밖(Calculator)이라 선택과 무관하게 항상 인쇄됐다(RO2612 view-stock-22).
    */
-  | "aggregate-summary";
+  | "aggregate-summary"
+  /**
+   * §104⑤ 후단(§104①8호·9호 동일 자산 의제) 합산 조정액 안내(`Cross1045AdjustmentCard`) — RO2612 view-stock-24.
+   * 「차이 N원은 산출세액에 포함되어 있지 않습니다」는 고지라 출력물에도 실을 수 있어야 한다.
+   * 화면에서 증권거래세 카드 **뒤**·어느 섹션 밖에 있어, 옮기지 않고 자기 leaf로 감쌌다
+   * (`data-print-id` 유일 유지). 조정액이 있을 때만 가용.
+   */
+  | "cross-104-5-adjustment";
 
 /** 주식 양도세 leaf로 좁힌 제네릭 타입 (shared 재사용) */
 export type StockTransferPrintSectionNode = GenericNode<StockTransferPrintSectionId>;
@@ -95,6 +103,12 @@ export const STOCK_TRANSFER_PRINT_SECTIONS: StockTransferPrintSectionGroup[] = [
       { id: "calculation", label: "핵심 결과 (분류·결과표·양도가액 산식)", channel: SCREEN },
       { id: "detail-cards", label: "상세 분해·판정 (환산·누진·평가·가산세·대주주)", channel: SCREEN },
       { id: "securities-transaction-tax", label: "증권거래세 (정보용)", channel: SCREEN },
+      {
+        id: "cross-104-5-adjustment",
+        // 8·9호는 §104①의 호 — 둘을 동일 자산으로 보는 규정은 §104⑤ 본문 후단(「이 경우 제2호의 금액을…」)
+        label: `${TRANSFER.COMPARATIVE_TAXATION} 후단 — §104①8호·9호 합산 조정액 (산출세액 미포함 안내)`,
+        channel: SCREEN,
+      },
       { id: "aggregate-summary", label: "다종목 합산 요약 (종목별 소득금액·통산·합계 납부세액)", channel: SCREEN },
     ],
   },

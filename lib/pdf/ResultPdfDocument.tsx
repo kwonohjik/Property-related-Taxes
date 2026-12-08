@@ -22,6 +22,7 @@ import { buildBuildingStdReportsFromInput } from "@/lib/calc/building-std-pdf-da
 import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
 import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
 import type { HeadlineTax } from "@/lib/calc/result-headline-tax";
+import { multiTransferSettlementBreakdown } from "@/lib/calc/result-headline-tax";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { GIFT } from "@/lib/tax-engine/legal-codes/inheritance-gift";
@@ -131,15 +132,15 @@ function headlineSubLines(taxType: string, r: R, headline: HeadlineTax | undefin
       `재산세 (참고 · 별도 고지) ${fmt(num(r.totalPropertyTax) ?? 0)}`,
     ];
   }
-  const priorPaid = (num(r.priorPaidTax) ?? 0) + (num(r.priorPaidLocalTax) ?? 0);
-  if (taxType === "transfer_multi" && num(r.settlementTotalDue) !== undefined && priorPaid > 0) {
+  const settlement = taxType === "transfer_multi" ? multiTransferSettlementBreakdown(r) : undefined;
+  if (settlement) {
     // 다건 「납부할 세액」(§111③ 정산 후) — 정산 전 결정세액·지방소득세가 아니라 세액 합계에서 기납부를 뺀 구성을 적는다.
     // 기납부가 세액을 넘으면 넘는 부분은 환급이라 납부할 세액에서 빠진다(화면 「환급세액」 행).
-    const refund = (num(r.settlementRefund) ?? 0) + (num(r.settlementLocalRefund) ?? 0);
+    // 조건·값은 정본(이력 드로어 요약과 공용).
     return [
-      `세액 합계 (기납부 차감 전) ${fmt(r.totalTax)}`,
-      `기납부세액 (국세·지방소득세) 차감 ${fmt(priorPaid)}`,
-      ...(refund > 0 ? [`환급세액 (별도 환급) ${fmt(refund)}`] : []),
+      `세액 합계 (기납부 차감 전) ${fmt(settlement.totalBeforePrior)}`,
+      `기납부세액 (국세·지방소득세) 차감 ${fmt(settlement.priorPaid)}`,
+      ...(settlement.refund > 0 ? [`환급세액 (별도 환급) ${fmt(settlement.refund)}`] : []),
     ];
   }
   const determinedTax = num(r.determinedTax);

@@ -28,7 +28,6 @@ export function Cross1045AdjustmentCard({ detail }: { detail: Cross1045Adjustmen
       tone="amber"
       title="§104⑤ 비사업용 토지 합산 — 추가 확인이 필요합니다"
       titleExtra={<LawArticleModal legalBasis="소득세법 §104 ⑤" label="§104⑤" />}
-      className="print:hidden"
     >
       <p className="text-sm">
         <LawArticleModal legalBasis="소득세법 §104 ⑤" label="§104⑤" /> 본문 후단은 같은 과세기간에
