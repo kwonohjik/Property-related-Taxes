@@ -60,29 +60,29 @@ interface ExemptionCheckInput {
   propertyType: PropertyObjectType;
   acquisitionCause: AcquisitionCause;
   acquiredBy: AcquirerType;
-  /** 묘지 여부 */
-  isCemetery?: boolean;
   /** 신탁 위탁자 반환 여부 */
   isTrustReturn?: boolean;
   /** 임시건축물 (1년 내 철거 예정) 여부 */
   isTemporaryBuilding?: boolean;
-  /** 자경농지 여부 */
-  isSelfCultivatedFarmland?: boolean;
-  /** 종교·비영리 법인 용도 취득 여부 */
-  isReligiousNonprofit?: boolean;
 }
 
 /**
  * 비과세 사유 판정 — 지방세법 §9
  *
  * 비과세 우선 확인: 과세 대상이라도 비과세 사유 해당 시 취득세 없음
+ *
+ * ※ 묘지·종교·비영리 용도·자경농지는 현행 §9에 없는 사유라 여기서 판정하지 않는다 (RO2612 X-acq-nontax):
+ *   - 종교·비영리 용도 비과세는 구 지방세법 §107 1호(2010.12.31.까지) — 현행 종교단체·향교 취득은
+ *     지방세특례제한법 §50① 면제(감면). 이 계산기는 반영하지 않는다(Step0 안내).
+ *   - 자경농민 농지는 지방세특례제한법 §6① 50% 경감 — `acquisition-self-cultivation-reduction.ts` 감면 경로.
+ *   - 묘지 취득세 비과세 규정은 현행 §9·구 지방세법 §106·§107·§110에 없다.
  */
 export function checkExemption(input: ExemptionCheckInput): {
   isExempt: boolean;
   exemptionType?: AcquisitionExemptionType;
   legalBasis: string;
 } {
-  // ① 국가·지방자치단체 취득 (§9①1)
+  // ① 국가·지방자치단체 등 취득 (§9①)
   if (input.acquiredBy === "government") {
     return {
       isExempt: true,
@@ -91,7 +91,7 @@ export function checkExemption(input: ExemptionCheckInput): {
     };
   }
 
-  // ② 신탁법상 위탁자 반환 (§9①2)
+  // ② 신탁의 종료로 위탁자에게 반환 (§9③2호)
   if (input.isTrustReturn) {
     return {
       isExempt: true,
@@ -100,38 +100,11 @@ export function checkExemption(input: ExemptionCheckInput): {
     };
   }
 
-  // ③ 묘지 취득 (§9①3)
-  if (input.isCemetery) {
-    return {
-      isExempt: true,
-      exemptionType: "cemetery",
-      legalBasis: ACQUISITION.NON_TAXABLE,
-    };
-  }
-
-  // ④ 종교·비영리법인 용도 취득 (§9①4)
-  if (input.isReligiousNonprofit && input.acquiredBy === "nonprofit") {
-    return {
-      isExempt: true,
-      exemptionType: "religious_nonprofit",
-      legalBasis: ACQUISITION.NON_TAXABLE,
-    };
-  }
-
-  // ⑤ 임시건축물 (1년 내 철거 예정) (§9①5)
+  // ③ 임시건축물 (존속기간 1년 이하) (§9⑤)
   if (input.isTemporaryBuilding && (input.propertyType === "building" || input.propertyType === "housing")) {
     return {
       isExempt: true,
       exemptionType: "temporary_building",
-      legalBasis: ACQUISITION.NON_TAXABLE,
-    };
-  }
-
-  // ⑥ 자경농지 (§9①6)
-  if (input.isSelfCultivatedFarmland && input.propertyType === "land_farmland") {
-    return {
-      isExempt: true,
-      exemptionType: "self_cultivated_farmland",
       legalBasis: ACQUISITION.NON_TAXABLE,
     };
   }

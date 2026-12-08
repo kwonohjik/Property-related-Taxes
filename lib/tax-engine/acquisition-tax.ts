@@ -101,11 +101,8 @@ export function calcAcquisitionTax(input: AcquisitionTaxInput): AcquisitionTaxRe
     propertyType: input.propertyType,
     acquisitionCause: input.acquisitionCause,
     acquiredBy: input.acquiredBy,
-    isCemetery: false,
     isTrustReturn: false,
     isTemporaryBuilding: false,
-    isSelfCultivatedFarmland: false,
-    isReligiousNonprofit: false,
   });
 
   if (!taxableResult.isSubjectToTax) {
