@@ -23,7 +23,7 @@ export interface TrustBenefitInput {
   incomeAnnuityType?: "finite" | "perpetual" | "lifetime";
   /** 회차 간 연수 (할인 nₖ = k×interval). 기본 1 */
   incomeIntervalYears?: number;
-  /** 종신정기금 기대여명(연). 미입력 시 2023표 floor 조회 */
+  /** 종신정기금 기대여명(연). 미입력 시 평가기준일 현재 공표된 최신 생명표(`resolveLifeTable`) floor 조회 */
   expectedRemainingYears?: number;
   /** 종신정기금 기대여명 조회용 성별·연령 (expectedRemainingYears 미입력 시) */
   beneficiaryGender?: "male" | "female";

@@ -22,6 +22,7 @@ import { format, parseISO } from "@/lib/tax-engine/utc-date";
 import { bequestExemptedPayableTotal } from "@/lib/tax-engine/inheritance-corporate-exemption";
 import { netTaxAfterCulturalDeferral } from "@/lib/tax-engine/inheritance-cultural-heritage-deferral";
 import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
 import type {
   FilingFormRow,
   Heir,
@@ -264,7 +265,7 @@ export function buildFilingForm9Data(
       label: FF9_CALC_LABELS["㊹"],
       amount: splitPaymentAmount ?? 0,
       display: splitPaymentAmount && splitPaymentAmount > 0 ? "amount" : "dash",
-      formula: dueDates.installmentDueDate ? `분납기한 ${dueDates.installmentDueDate}` : undefined,
+      formula: dueDates.installmentDueDate ? `분납기한 ${displayDueDate(dueDates.installmentDueDate)}` : undefined,
       column: "right",
     },
     {
@@ -272,7 +273,7 @@ export function buildFilingForm9Data(
       label: FF9_CALC_LABELS["㊺"],
       amount: 0,
       display: "dash",
-      formula: dueDates.filingDueDate ? `신고기한 ${dueDates.filingDueDate}` : undefined,
+      formula: dueDates.filingDueDate ? `신고기한 ${displayDueDate(dueDates.filingDueDate)}` : undefined,
       column: "right",
     },
   ];

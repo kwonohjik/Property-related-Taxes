@@ -7,6 +7,7 @@
  */
 
 import { addDays, addYears, differenceInCalendarDays } from "../utc-date";
+import { nationalTaxDeadlineEnd } from "../civil-period";
 import {
   CURRENT_SURCHARGE_RATE,
   lookupSurchargeRate,
@@ -78,11 +79,14 @@ const GIFT_SPECIAL_TREATMENT_MAX_YEARS = 15;
 const GIFT_SPECIAL_TREATMENT_START = Date.UTC(2024, 0, 1);
 
 /**
- * 증여세 연부연납 기간 상한 (§71②2호). 신청일(=신고기한) 2024.1.1. 이후 §30의6 과세특례분 15년,
- * 그 밖에는 5년 (법률 제19932호 부칙 제5조).
+ * 증여세 연부연납 기간 상한 (§71②2호). 2024.1.1. 이후 신고기한 내 신청한 §30의6 과세특례분 15년,
+ * 그 밖에는 5년 (법률 제19932호 부칙 제5조 — 「신고기한 내에 연부연납을 신청하는 경우부터」).
+ * `filingDeadline`은 달력상 신고기한이다. 신청할 수 있는 마지막 날은 국세기본법 §5①로 늘어난
+ * 신고기한이라 그 날로 가른다(달력상 2023-12-31(일) → 2024-01-02 신청 가능 → 15년).
  */
-export function giftMaxYears(applicationDate: Date, specialTreatment: boolean): number {
-  return specialTreatment && applicationDate.getTime() >= GIFT_SPECIAL_TREATMENT_START
+export function giftMaxYears(filingDeadline: Date, specialTreatment: boolean): number {
+  const lastApplicationDate = nationalTaxDeadlineEnd(filingDeadline).end;
+  return specialTreatment && lastApplicationDate.getTime() >= GIFT_SPECIAL_TREATMENT_START
     ? GIFT_SPECIAL_TREATMENT_MAX_YEARS
     : GIFT_GENERAL_MAX_YEARS;
 }
