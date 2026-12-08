@@ -157,7 +157,8 @@ export function buildForeignFilingForm(result: ForeignRealEstateResult, meta: Fo
         } satisfies RowDef]
       : []),
     { label: "결정세액", highlight: true, values: values(result.determinedTax, () => null), separatorAfter: true },
-    { label: "지방소득세 산출세액", values: values(result.localIncomeTaxBeforeRounding, () => null) },
+    // 지방세법 §92① 산출세액 = 지특법 §97③ 공제 전 금액(화면 ForeignTaxCalcSection과 같은 되짚기 — localIncomeTaxBeforeRounding은 공제 후)
+    { label: "지방소득세 산출세액", values: values(result.localIncomeTaxBeforeRounding + result.localForeignTaxCredit, () => null) },
     ...(result.localForeignTaxCredit > 0
       ? [{ label: `외국납부세액 공제 (${TRANSFER_FOREIGN_RE.LOCAL_SPECIAL_97_3_FOREIGN_TAX_CREDIT})`, indent: true, values: values(result.localForeignTaxCredit, () => null) } satisfies RowDef]
       : []),

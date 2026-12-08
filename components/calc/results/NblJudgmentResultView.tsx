@@ -6,7 +6,7 @@
  * 세액이 아니라 사업용·비사업용 **판정**을 보인다. 결과 카드는 계산기와 같은 `NonBusinessLandResultCard`를 쓰되 `judgmentOnly`로 세율을 단정하는 문장 2곳만 판정 중심으로 바꾼다.
  *
  * 🔴 이월과세(`carryover_gift`)는 A(증여자 취득일 기산)·B(증여 등기접수일 기산) 두 판정을 **나란히** 보인다. 어느 쪽이 적용되는지는 소득세법 §97의2①·②
- *    (① 양도일부터 소급 10년 이내 증여 · ② 수용 2년 이전 증여·1세대1주택·세액 비교 배제)가 정하므로 이 화면은 단정하지 않고 「양도소득세 계산기에서 세액 비교로 정해진다」고만 알린다.
+ *    (① 양도일부터 소급 10년(2023.1.1. 전 증여는 부칙 §18 종전 5년 — `carryoverPeriodText`) 이내 증여 · ② 수용 2년 이전 증여·1세대1주택·세액 비교 배제)가 정하므로 이 화면은 단정하지 않고 「양도소득세 계산기에서 세액 비교로 정해진다」고만 알린다.
  * 🔑 판정 배지는 단일 소스(`nblVerdictOf`)를 거친다 — 요건을 여기서 다시 따지지 않는다. 날짜는 JSON 경유 문자열이다(카드가 안전 처리).
  */
 import type { ReactNode } from "react";
@@ -25,6 +25,9 @@ import { computeNblJudgmentSummary } from "@/lib/calc/nbl-judgment-summary";
 import { getOwnershipRatio } from "@/lib/calc/transfer-tax-api-asset-basics";
 import type { NblJudgmentFormData } from "@/lib/stores/nbl-judgment-form.types";
 import type { NblInputEffects } from "@/lib/tax-engine/non-business-land-menu-effects";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { TEN_YEAR_RULE_CUTOFF } from "@/lib/tax-engine/transfer-tax-carryover-eligibility";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 
 /** 결과 머리의 전제 요약에 쓰는 사이드바 항목 — 소재지·지목·취득일(원인별)·양도일·면적·지분. */
 const PREMISE_LABELS = new Set(["소재지", "지목", "취득일", "상속개시일", "증여 등기접수일", "증여자 취득일", "양도일", "면적", "공유 지분"]);
@@ -42,6 +45,17 @@ const SELF_FARMING_INCORPORATION_NOTE =
 
 const SHARE_NOTE =
   "지분율과 「나머지 지분은 타인 소유」 선언은 그대로 넘어갑니다. 계산기에서 양도가액·취득가액은 물건 전체(100%) 기준으로 입력하세요 — 시스템이 지분율을 적용합니다.";
+
+/**
+ * RO2612 view-judgment-foreign-02 — §97의2① 기간 문구를 증여 등기접수일로 가른다(엔진 `judgeCarryoverEligibility`와 같은 경계 `TEN_YEAR_RULE_CUTOFF`).
+ * 날짜가 비었거나 형식이 깨졌으면 단정하지 않고 두 기간을 병기한다.
+ */
+function carryoverPeriodText(giftRegistryDate: string | undefined): string {
+  const gift = toOptionalDate(giftRegistryDate);
+  if (!gift) return `${TRANSFER.CARRYOVER_TAXATION} ① 양도일부터 소급 10년(2023.1.1. 전 증여는 5년) 이내의 증여`;
+  if (gift < TEN_YEAR_RULE_CUTOFF) return `${TRANSFER.CARRYOVER_PERIOD_PRE2023_TRANSITION} 양도일부터 소급 5년 이내의 증여(2023.1.1. 전 증여)`;
+  return `${TRANSFER.CARRYOVER_TAXATION} ① 양도일부터 소급 10년 이내의 증여`;
+}
 
 function EffectsCard({ effects, testId, title }: { effects: NblInputEffects | undefined; testId: string; title?: string }) {
   const lines = nblInputEffectLines(effects);
@@ -96,7 +110,7 @@ export function NblJudgmentResultView({
       <div className="space-y-3" data-testid="nbl-judgment-carryover-pair">
         <ToneCard tone="violet" title="이월과세 — 두 경우를 나란히 판정했습니다">
           <p className="text-caption" data-testid="nbl-judgment-carryover-notice">
-            어느 경우가 적용되는지는 이월과세 적용 요건(소득세법 §97의2① 양도일부터 소급 10년 이내의 증여 · ② 배제 사유 — 사업인정고시일부터 소급 2년 이전 증여 후 수용, 이월과세 적용 시 1세대1주택 비과세, 세액 비교)에 따라{" "}
+            어느 경우가 적용되는지는 이월과세 적용 요건({carryoverPeriodText(asset?.carryover?.giftRegistryDate)} · ② 배제 사유 — 사업인정고시일부터 소급 2년 이전 증여 후 수용, 이월과세 적용 시 1세대1주택 비과세, 세액 비교)에 따라{" "}
             <b>양도소득세 계산기에서 세액 비교로 정해집니다.</b> 이 화면은 어느 쪽이 적용된다고 말하지 않습니다.
           </p>
         </ToneCard>

@@ -9,6 +9,7 @@ import { createInitialNblJudgmentForm } from "@/lib/stores/nbl-judgment-form.typ
 import type { NonBusinessLandJudgmentResponse } from "@/app/api/calc/non-business-land-judgment/route";
 import type { NblInputEffects } from "@/lib/tax-engine/non-business-land-menu-effects";
 import { CARD_CASES, jsonRound, judgeFromAsset } from "./_helpers/nbl-judgment-fixtures";
+import { CARRYOVER_DEFAULTS } from "@/lib/stores/calc-wizard-asset-carryover";
 
 afterEach(cleanup);
 
@@ -41,6 +42,22 @@ describe("[RV-1] 결론 머리 — 판정 3갈래 + 의제", () => {
   it("일부 비사업용 — 면적 안분 비율을 머리에 적는다", () => {
     render(<NblJudgmentResultView result={res(j("housingArea"))} form={FORM} />);
     expect(screen.getByTestId("nbl-judgment-verdict").textContent).toContain("50.0%");
+  });
+
+  it("RO2612 view-judgment-foreign-03 — 일부 비사업용이면 카드 배너도 머리 배지와 같은 결론(기준면적 초과 부분만 · 전체의 N%)", () => {
+    render(<NblJudgmentResultView result={res(j("housingArea"))} form={FORM} />);
+    const banner = screen.getByTestId("nbl-judgment-banner").textContent ?? "";
+    expect(banner).toContain("일부 비사업용");
+    expect(banner).toContain("50.0%");
+    expect(banner).not.toContain("비사업용 토지에 해당합니다.");
+  });
+
+  it.each([
+    ["비사업용 토지에 해당합니다.", "nonBusinessVacant"],
+    ["사업용 토지에 해당합니다.", "businessFarmSelf"],
+  ] as const)("전부 같은 결론이면 배너는 종전 문구 — %s ← %s", (text, name) => {
+    render(<NblJudgmentResultView result={res(j(name))} form={FORM} />);
+    expect(screen.getByTestId("nbl-judgment-banner").textContent).toContain(text);
   });
 
   it("🔴 판정 결과 화면 어디에도 세율을 단정하는 문구가 없다(단일 판정 · 이월과세 A·B 모두)", () => {
@@ -106,6 +123,28 @@ describe("[RV-3] 이월과세 — A·B를 나란히, 적용 쪽을 단정하지 
     render(<NblJudgmentResultView result={pair("nonBusinessVacant", "nonBusinessVacant")} form={FORM} />);
     expect(screen.getByTestId("nbl-judgment-verdict").textContent).toContain("비사업용");
     expect(screen.getByTestId("nbl-judgment-verdict").textContent).not.toContain("다름");
+  });
+
+  it("RO2612 view-judgment-foreign-02 — §97의2① 기간은 증여 등기접수일로 가른다: 2023.1.1. 전 5년(부칙 §18 종전 규정) · 이후 10년 · 날짜 없으면 병기", () => {
+    const withGift = (giftRegistryDate: string) => ({
+      ...FORM,
+      assets: [{ ...FORM.assets[0], acquisitionCause: "carryover_gift" as const, carryover: { ...CARRYOVER_DEFAULTS, giftRegistryDate } }],
+    });
+    const notice = (giftRegistryDate: string) => {
+      const { unmount } = render(<NblJudgmentResultView result={pair("nonBusinessVacant", "businessFarmSelf")} form={withGift(giftRegistryDate)} />);
+      const t = screen.getByTestId("nbl-judgment-carryover-notice").textContent ?? "";
+      unmount();
+      return t;
+    };
+    const pre = notice("2020-03-01");
+    expect(pre).toContain("양도일부터 소급 5년 이내의 증여");
+    expect(pre).toContain("2023.1.1. 전 증여");
+    expect(pre).not.toContain("소급 10년");
+    const post = notice("2023-01-01");
+    expect(post).toContain("양도일부터 소급 10년 이내의 증여");
+    expect(post).not.toContain("5년");
+    const unknown = notice("");
+    expect(unknown).toContain("양도일부터 소급 10년(2023.1.1. 전 증여는 5년) 이내의 증여");
   });
 
   it("B가 없으면(이월과세 아님) 나란히 보기가 없다", () => {

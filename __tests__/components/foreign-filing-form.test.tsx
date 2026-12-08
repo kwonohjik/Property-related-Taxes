@@ -176,6 +176,15 @@ describe("외국납부세액", () => {
     expect(f.rows.some((x) => x.label.startsWith("필요경비 산입"))).toBe(false);
   });
 
+  it("지방소득세 산출세액 행 = 지특법 §97③ 공제 전 금액(화면 「과세표준·세액 계산」과 같은 값) — 산출세액 − 공제 = 끝수 처리 전 결정세액", () => {
+    const r = two({ method: "credit", items: [t("a", 200_000_000), t("b", 10_000_000)] });
+    const f = buildForeignFilingForm(r);
+    expect(val(f, "지방소득세 산출세액")).toBe(18_855_000);
+    expect(val(f, "외국납부세액 공제 (지방세특례제한법")).toBe(16_343_820);
+    expect(Number(val(f, "지방소득세 산출세액")) - Number(val(f, "외국납부세액 공제 (지방세특례제한법"))).toBe(r.localIncomeTaxBeforeRounding);
+    expect(val(f, "지방세 결정세액")).toBe(2_511_180);
+  });
+
   it("필요경비 산입방법(K-1 + 외국세 40,000,000): 별도 행 40,000,000 · 양도차익 397,000,000 · 과세표준 394,500,000 · 산출세액 131,860,000 · 공제 행 없음", () => {
     const r = calc(k1Input({ foreignTax: { method: "expense", items: [t("a1", 40_000_000)] } }), rates);
     const f = buildForeignFilingForm(r);

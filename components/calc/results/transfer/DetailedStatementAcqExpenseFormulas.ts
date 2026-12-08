@@ -20,6 +20,9 @@ import {
   splitExpenseText,
 } from "./split-acq-text";
 import { fmt } from "./DetailedStatementGbFormulas";
+import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { resolveFamilyBusinessRateFraction } from "@/lib/tax-engine/family-business-applied-rate";
+import { formatFractionPercent } from "@/lib/calc/format-fraction-percent";
 
 /**
  * 취득가액 산식 — 단건은 실제 변수값(양도차익 항목과 동일 표기), 다건은 자산별 합계 요약.
@@ -101,6 +104,18 @@ export function buildAcquisitionPriceFormula(
     const splitText = splitAcqFormulaText(result.splitDetail);
     if (splitText) return splitText;
   }
+  // RO2612 r2-transfer-changed-04 — 가업상속공제 자산(§97의2④ 단서): 취득가액은 실제 거래가액이 아니라 법정 산식으로 합성한 의제 취득가액이다.
+  //   1호 피상속인 취득가액(+ 피상속인 자본적지출 — 엔진 decedentBase) × 적용률 + 2호 상속개시일 평가액 × (1 − 적용률). 분수는 비교 카드와 같은 leaf.
+  const fb = result.familyBusinessDetail;
+  if (fb) {
+    const frac = resolveFamilyBusinessRateFraction(fb.appliedRate, fb.appliedRateBasis);
+    const ratePct = formatFractionPercent(frac.numerator, frac.denominator);
+    const restPct = formatFractionPercent(frac.denominator - frac.numerator, frac.denominator);
+    const decedent = fb.decedentCapitalExpenditure
+      ? `(피상속인 취득가액 ${fmt(fb.decedentAcquisitionPrice)} + 자본적지출 ${fmt(fb.decedentCapitalExpenditure)})`
+      : `피상속인 취득가액 ${fmt(fb.decedentAcquisitionPrice)}`;
+    return `의제 취득가액 ${fmt(fb.imputedAcquisitionPrice)} = ${decedent} × ${ratePct}% + 상속개시일 평가액 ${fmt(fb.inheritanceMarketValue)} × ${restPct}%${capExStr}${depStr} — ${TRANSFER.CARRYOVER_FAMILY_BUSINESS}`;
+  }
   /**
    * §97②2호 **단서**(swap) — 취득가액 칸은 **나목(자본적지출 + 양도비)** 이다.
    *
@@ -122,18 +137,24 @@ export function buildAcquisitionPriceFormula(
    *   `estimatedDeduction`) — 표시층이 산식을 다시 계산하지 않는다.
    */
   if (result.swapApplied && result.usedEstimatedAcquisition) {
-    const direct = capEx + Math.max(0, (result.expenses ?? 0) - capEx);
-    const parts = [`자본적지출 ${capEx.toLocaleString()}`];
     const transferExp = Math.max(0, (result.expenses ?? 0) - capEx);
-    if (transferExp > 0) parts.push(`양도비 ${transferExp.toLocaleString()}`);
-    const head = `${parts.join(" + ")} = ${direct.toLocaleString()} — 「소득세법」 §97②2호 단서 적용`;
+    // RO2612 r2-transfer-new-04 — 머리는 **칸 값(자본적지출)** 으로 끝난다. 양도비는 필요경비 칸(행)이 적으므로
+    // 나목 합계(자본적지출 + 양도비)는 비교 근거 괄호에만 둔다 — 종전 「자본적지출 + 양도비 = 나목 합계」는 칸 값과 달랐다.
+    const head = `자본적지출 ${capEx.toLocaleString()} — 「소득세법」 §97②2호 단서 적용`;
+    const transferExpNote = transferExp > 0 ? ` · 양도비 ${transferExp.toLocaleString()}는 필요경비 칸에 적습니다` : "";
     const cmp = result.swapComparison;
     // `swapComparison`이 없는 경로(분리 입력이 아닌 legacy)에서는 비교 괄호를 생략한다 —
     // 없는 수를 지어내지 않는다.
+    const directText =
+      cmp == null
+        ? ""
+        : transferExp > 0
+          ? `나목 자본적지출 ${capEx.toLocaleString()} + 양도비 ${transferExp.toLocaleString()} = ${cmp.directSide.toLocaleString()}`
+          : `나목 ${cmp.directSide.toLocaleString()}`;
     const basis =
       cmp != null
-        ? ` (환산취득가액 ${(result.estimatedBase ?? 0).toLocaleString()} + 개산공제 ${(result.estimatedDeduction ?? 0).toLocaleString()} = ${cmp.estimatedSide.toLocaleString()} < ${cmp.directSide.toLocaleString()}이므로 자본적지출·양도비 합계를 필요경비로 적용 — 환산취득가액은 차감하지 않습니다)`
-        : " (가목보다 커 나목을 필요경비로 적용 — 환산취득가액은 차감하지 않습니다)";
+        ? ` (가목 환산취득가액 ${(result.estimatedBase ?? 0).toLocaleString()} + 개산공제 ${(result.estimatedDeduction ?? 0).toLocaleString()} = ${cmp.estimatedSide.toLocaleString()} < ${directText}이므로 나목을 필요경비로 적용 — 환산취득가액은 차감하지 않습니다${transferExpNote})`
+        : ` (가목보다 커 나목을 필요경비로 적용 — 환산취득가액은 차감하지 않습니다${transferExpNote})`;
     return head + basis;
   }
   if (result.usedEstimatedAcquisition) {

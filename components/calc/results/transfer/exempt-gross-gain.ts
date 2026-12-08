@@ -77,6 +77,10 @@ export function inverseAcquisitionForDisplay(a: {
  *   명세서 필요경비 산식이 「증여자 자본적지출 N」을 따로 적는다(`carryover-a-donor-capex-display.anchor.test.ts`). 종전 주석은 증여자 자본적지출도
  *   취득가액 칸에 적는다고 했으나 구현된 적이 없다(`capitalExpenditureForDisplay`는 본인 입력 `capitalExpenditure`뿐). 이번 전환 범위 밖이라 종전 표시를 유지한다.
  *
+ *   🔴 RO2612 r2-transfer-new-01 — 단, 증여자 취득가액이 **환산**이고 §97②2호 **본문(개산공제)** 이 확정된 경우는 0이다.
+ *   본문은 필요경비 = 환산취득가액 + 개산공제라 엔진이 본인 자본적지출을 차감하지 않는다(엔진 echo `scenarioA.necessaryExpenseIsLumpDeduction`).
+ *   옮기면 취득가액 칸이 부풀고 필요경비 칸이 그만큼 줄어 「개산공제 0 = 기준시가 × 3%」가 찍혔다.
+ *
  * ⚠️ 판정은 **이 함수 하나**에서 한다 — 신고서(단건·다건)·명세서 합계·자산별·산식이 각자 판정하면
  *   칸마다 갈라져 항등식(양도가액 − 취득가액 − 필요경비 = 양도차익)이 깨진다.
  */
@@ -84,8 +88,11 @@ export function capExInAcquisitionColumn(d: {
   capitalExpenditureForDisplay?: number;
   swapApplied?: boolean;
   carryoverScenarioA?: boolean;
+  /** 이월과세 A의 본문 필요경비가 개산공제로 확정됐는가(엔진 echo) — 그러면 본인 자본적지출은 차감되지 않았다 */
+  carryoverLumpDeduction?: boolean;
 }): number {
-  return d.swapApplied || d.carryoverScenarioA ? (d.capitalExpenditureForDisplay ?? 0) : 0;
+  const carryoverCapExDeducted = d.carryoverScenarioA === true && d.carryoverLumpDeduction !== true;
+  return d.swapApplied || carryoverCapExDeducted ? (d.capitalExpenditureForDisplay ?? 0) : 0;
 }
 
 /** 단건 결과 → 취득가액 칸으로 옮겨 얹는 자본적지출. */
@@ -94,6 +101,7 @@ export function capExInAcquisitionColumnOfResult(r: TransferTaxResult): number {
     capitalExpenditureForDisplay: r.capitalExpenditureForDisplay,
     swapApplied: r.swapApplied,
     carryoverScenarioA: r.carryoverTaxationDetail?.adoptedScenario === "A",
+    carryoverLumpDeduction: r.carryoverTaxationDetail?.scenarioA?.necessaryExpenseIsLumpDeduction === true,
   });
 }
 
@@ -103,6 +111,7 @@ export function capExInAcquisitionColumnOfProperty(p: PerPropertyBreakdown): num
     capitalExpenditureForDisplay: p.capitalExpenditureForDisplay,
     swapApplied: p.filingDisplay?.swapApplied,
     carryoverScenarioA: p.carryoverTaxationDetail?.adoptedScenario === "A",
+    carryoverLumpDeduction: p.carryoverTaxationDetail?.scenarioA?.necessaryExpenseIsLumpDeduction === true,
   });
 }
 

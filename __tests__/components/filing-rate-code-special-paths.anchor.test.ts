@@ -50,9 +50,13 @@ describe("겸용 — 열마다 그 파트에 적용된 호의 코드", () => {
     return { b, codes: codesOf(mixedUseToFilingResult(b), "2022-02-16") };
   };
 
-  it("전 파트 2년 이상 · 중과 없음 → 네 열 · 합계 1-10(①)", () => {
-    const { codes } = mixed();
-    expect(codes).toMatchObject({ housingLand: "1-10", housingBuilding: "1-10", commercialLand: "1-10", commercialBuilding: "1-10", total: "1-10" });
+  it("전 파트 2년 이상 · 중과 없음 → 과세되는 상가 두 열 · 합계 1-10(①) · 전액 비과세(12억 이하) 주택 열은 비운다", () => {
+    const { b, codes } = mixed();
+    // RO2612 r2-transfer-new-07 — 과세분이 0인 열(주택분 전액 비과세)에는 호를 적지 않는다(단건 비과세 결과도 「-」). 합계 열은 과세분이 있는 열들의 코드.
+    expect(b.housingPart.isExempt).toBe(true);
+    expect(codes).toMatchObject({ commercialLand: "1-10", commercialBuilding: "1-10", total: "1-10" });
+    expect(codes.housingLand ?? "-").toBe("-");
+    expect(codes.housingBuilding ?? "-").toBe("-");
   });
 
   it("미등기(§104①10호) → 네 열 · 합계 1-30(⑧)", () => {
@@ -72,11 +76,14 @@ describe("겸용 — 열마다 그 파트에 적용된 호의 코드", () => {
     expect(codes).toMatchObject({ housingLand: "1-39", housingBuilding: "1-39", commercialLand: "1-10", commercialBuilding: "1-15" });
   });
 
-  it("배율 초과 비사업용 토지(1-11)가 합산된 주택분 토지 열은 한 칸에 두 코드를 적을 수 없어 비운다 · 나머지 열은 1-10", () => {
+  it("배율 초과 비사업용 토지(1-11) — 주택분이 전액 비과세라 주택분 토지 열의 과세분이 전부 비사업용 몫이면 1-11 · 과세 0인 주택분 건물 열은 비운다 · 상가 열은 1-10", () => {
     const { b, codes } = mixed({}, mixedUseExcessLand());
     expect(b.total.partRateClauses?.find((p) => p.kind === "non_business_land")?.rateClause).toBe("104-1-8");
-    expect(codes.housingLand ?? "-").toBe("-");
-    expect(codes).toMatchObject({ housingBuilding: "1-10", commercialLand: "1-10", commercialBuilding: "1-10" });
+    // RO2612 r2-transfer-new-07 — 종전에는 이 열을 「두 코드가 섞인 열」로 보아 비웠다(섞인 열 규칙은 ro2612-e1-mixed-use-nb-columns 대조군이 지킨다).
+    expect(b.housingPart.isExempt).toBe(true);
+    expect(codes.housingLand).toBe("1-11");
+    expect(codes.housingBuilding ?? "-").toBe("-");
+    expect(codes).toMatchObject({ commercialLand: "1-10", commercialBuilding: "1-10" });
   });
 });
 

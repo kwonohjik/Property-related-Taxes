@@ -34,6 +34,7 @@ import { MixedUseOneHouseExemptRow } from "@/components/calc/results/mixed-use/M
 import { MixedUseExtensionExemptRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseExtensionProratedFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { MixedUseExtensionCommercialRow } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
+import { MixedUseExtensionBelowThresholdFormula } from "@/components/calc/results/mixed-use/MixedUseExtensionLandRows";
 import { acqApportionFormula } from "@/components/calc/results/mixed-use/MixedUseAcqApportionFormula";
 import {
   MixedUseApportionSection,
@@ -441,6 +442,12 @@ export function MixedUseCalculationSections({
                       `부수토지 양도차익 ${fmtPlain(h.landTransferGain - h.nonBusinessTransferredGain)} 전액${
                         h.nonBusinessTransferredGain > 0 ? ` (비사업용 이전분 ${fmtPlain(h.nonBusinessTransferredGain)} 제외)` : ""
                       } + 건물분 ${fmtPlain(h.buildingTransferGain)} × 0 (${baseLabel} ${fmtPlain(base)} ≤ 12억 → 건물분 12억 초과분 없음 — ${MIXED_USE.HIGH_VALUE_FORMULA_HOUSING_ONLY})`
+                    ) : base <= 1_200_000_000 && h.extensionLandPart ? (
+                      // RO2612 r2-transfer-new-06 — L-10 + 증축: 증축 증가분은 보유요건 미달로 전액 과세(엔진), 나머지 주택분은 12억 초과분이 없어 0.
+                      <MixedUseExtensionBelowThresholdFormula
+                        h={h}
+                        note={`${baseLabel} ${fmtPlain(base)} ≤ 12억 → 12억 초과분 없음 — ${MIXED_USE.HIGH_VALUE_FORMULA_HOUSING_ONLY}`}
+                      />
                     ) : base <= 1_200_000_000 ? (
                       `${baseLabel} ${fmtPlain(base)} ≤ 12억 → 12억 초과분 없음 — 산식은 주택 부분만 (${MIXED_USE.HIGH_VALUE_FORMULA_HOUSING_ONLY})`
                     ) : h.laterLandExemptExcluded ? (
@@ -677,7 +684,7 @@ export function MixedUseCalculationSections({
             }을 과세합니다 — 세율은 상가 토지 그대로`}
           />
         ) : c.deemedHouseBy154_3Main && c.extensionLandGain !== undefined ? (
-          <MixedUseExtensionCommercialRow c={c} ext={h.extensionLandPart} />
+          <MixedUseExtensionCommercialRow c={c} ext={h.extensionLandPart} commercialNbGain={nb?.commercialLandTransferredGain} />
         ) : c.deemedHouseBy154_3Main ? (
           // OH-17 — 엔진이 §154③ 본문으로 건물 전부를 주택으로 봤다(주택 연면적 > 상가 · 전체 12억 이하).
           <Row

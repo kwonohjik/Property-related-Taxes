@@ -11,6 +11,7 @@ import { propertyTaxTypeLabel } from "@/lib/tax-engine/non-business-land/propert
 import { NblStateHistoryPeriodTable } from "@/components/calc/NblStateHistoryPeriodTable";
 import { NblRevenuePeriodTable } from "@/components/calc/NblRevenuePeriodTable";
 import { NblVacantLotPeriodNote } from "@/components/calc/NblVacantLotPeriodNote";
+import { nblVerdictOf } from "@/lib/calc/nbl-judgment-verdict";
 
 interface Props {
   judgment: NonBusinessLandJudgment;
@@ -77,6 +78,12 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
   const periodEval = resolvePeriodEvaluation(judgment);
   const showPeriodTable = periodEval.basis === "usage_periods" && judgment.totalOwnershipDays > 0;
   const periodBasisLabels = periodEval.legalBasis?.join(" · ");
+  // RO2612 view-judgment-foreign-03 — 판정 메뉴 배너는 머리 배지와 같은 단일 소스(`nblVerdictOf`)로 「일부 비사업용」(면적 안분 0<r<1)을 가른다.
+  const verdict = nblVerdictOf(judgment);
+  const judgmentOnlyBanner =
+    verdict.label === "일부 비사업용"
+      ? `${verdict.label} — ${verdict.detail}`
+      : isNonBusiness ? "비사업용 토지에 해당합니다." : "사업용 토지에 해당합니다.";
 
   return (
     <div className="rounded-xl border border-border overflow-hidden">
@@ -89,9 +96,12 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
         <div className="flex items-start gap-2">
           <span className="text-lg mt-0.5">{isNonBusiness ? "⚠️" : "✅"}</span>
           <div>
-            <p className={`text-sm font-bold ${isNonBusiness ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}>
+            <p
+              className={`text-sm font-bold ${isNonBusiness ? "text-red-700 dark:text-red-400" : "text-emerald-700 dark:text-emerald-400"}`}
+              data-testid={judgmentOnly ? "nbl-judgment-banner" : undefined}
+            >
               {judgmentOnly
-                ? isNonBusiness ? "비사업용 토지에 해당합니다." : "사업용 토지에 해당합니다."
+                ? judgmentOnlyBanner
                 : isNonBusiness
                 ? nblSurchargeExcluded
                   ? nblExclusionBannerText(nblSurchargeExcludedBy, lthdExcluded, judgment.surcharge?.nonBusinessAreaRatio)

@@ -17,6 +17,7 @@
 
 import { createElement, Fragment, type ReactNode } from "react";
 import { TRANSFER } from "@/lib/tax-engine/legal-codes";
+import { TRANSFER_FB_LTHD } from "@/lib/tax-engine/legal-codes/transfer-fb-lthd";
 import { applyRate, safeMultiplyThenDivide } from "@/lib/tax-engine/tax-utils";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import { ALLOCATION_DENOMINATOR_ZERO_FULL_NOTICE, ALLOCATION_NONPOSITIVE_DENOMINATOR_BELOW_FULL_RATE_NOTICE } from "@/lib/tax-engine/transfer-reductions/new-99-3";
@@ -99,6 +100,18 @@ export function buildTaxableGainFormula(p: PerPropertyBreakdown): string {
   return `양도차익 ${fmt(tg)}과 (양도소득금액 ${fmt(inc)} + 장특공제 ${fmt(lth)}) 중 작은 금액 = ${fmt(taxable)}`;
 }
 
+/** 가업상속공제 자산 부분별 장특 산식 — 엔진 echo(`fbLthdDetail`) 그대로: 적용분 기준액 × 율 + 비적용분 기준액 × 율 (+ 거주분) = 공제액 */
+function fbSliceLthFormula(d: NonNullable<PerPropertyBreakdown["fbLthdDetail"]>, lth: number): string {
+  const rateText = (s: typeof d.decedentSlice) => `${+((s.gain < 0 ? 0 : s.holdingRate) * 100).toFixed(1)}%`;
+  const terms = [
+    `적용분 ${fmt(d.decedentSlice.taxableGain)} × ${rateText(d.decedentSlice)}`,
+    `비적용분 ${fmt(d.heirSlice.taxableGain)} × ${rateText(d.heirSlice)}`,
+    ...(d.residenceDeduction > 0 ? [`거주분 ${fmt(d.residenceDeduction)}`] : []),
+  ];
+  const cap = d.cappedToGain ? " (부분별 공제액 합이 과세 양도차익을 넘어 그 범위로 제한)" : "";
+  return `${terms.join(" + ")} = ${fmt(lth)}${cap} (가업상속공제 적용분·비적용분 부분별 공제 — ${TRANSFER_FB_LTHD.SLICE_DEDUCTION})`;
+}
+
 /** 장특공제 = 과세대상양도차익 × 율 */
 export function buildLthFormula(p: PerPropertyBreakdown): string {
   if (p.longTermHoldingDeduction === 0) {
@@ -109,6 +122,9 @@ export function buildLthFormula(p: PerPropertyBreakdown): string {
   }
   const rhBasis = rhPartialBasis(p);
   if (rhBasis) return rhPartialLthFormula(rhBasis, p.longTermHoldingDeduction);
+  // RO2612 r2-transfer-changed-02 — 가업상속공제 자산(§95④ 후단)은 부분별 공제율이라 «공제액 ÷ 과세대상양도차익» 혼합율 하나로 적지 않는다(단건 명세서·FB 카드와 같은 축).
+  const fbSlices = p.fbLthdDetail?.basis === "slice_gain" ? p.fbLthdDetail : undefined;
+  if (fbSlices) return fbSliceLthFormula(fbSlices, p.longTermHoldingDeduction);
   // 과세대상양도차익 — 자산별 정본 leaf(`assetTaxableGain`). 종전 인라인 `차손이면 transferGain`은 배율 초과분 이익 자산의 분모를 차손으로 잡았다(R-c10-02).
   const lth = p.longTermHoldingDeduction;
   const taxable = assetTaxableGain(p);

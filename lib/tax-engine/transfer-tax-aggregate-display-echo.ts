@@ -201,7 +201,13 @@ export function resolveDisplayAcquisitionAndExpense(r: {
                  *    취득가액 300,000,000 · 필요경비 420,000,000(정답 720,000,000 · 0). 역산이라 항등식은 성립해 자기검산이 가렸다(위 F-14와 같은 함정).
                  *    계획서 `docs/02-design/features/multi-inherited-acq-display-echo.plan.md` Q-1 a.
                  */
-                (r.result.inheritedAcquisitionDetail?.acquisitionPrice ?? r.singleInput.acquisitionPrice))) - (r.result.depreciationAmount ?? 0));
+                /**
+                 * RO2612 r2-transfer-changed-01 — 가업상속공제 자산(§97의2④)은 엔진 STEP 0.42가 의제 취득가액으로 재귀 계산한다. `inheritedAcquisitionDetail`은
+                 *    그 전 STEP 0.45의 평가액이 남은 값이라 의제 취득가액을 먼저 본다(지분분 echo). 종전: 평가액 750,000,000 · 필요경비 역산 −335,000,000.
+                 */
+                (r.result.familyBusinessDetail?.imputedAcquisitionPrice ??
+                  r.result.inheritedAcquisitionDetail?.acquisitionPrice ??
+                  r.singleInput.acquisitionPrice))) - (r.result.depreciationAmount ?? 0));
   // 비과세 자산: gross(exemptGrossGain)와 취득가액으로 필요경비 역산(환산 시 개산공제분).
   //   → 신고서 양식 컬럼 교차검산(양도가액 − 취득가액 − 필요경비 = 전체 양도차익) 정합.
   // 비-비과세: 엔진 transferGain으로 역산(개산공제·양도비 포함).

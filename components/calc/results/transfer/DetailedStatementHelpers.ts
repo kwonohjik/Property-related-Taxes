@@ -409,7 +409,8 @@ export function buildStatementItems(
     ...(purchasedPartNote ? { note: purchasedPartNote } : {}),
     value: isAggregate ? sumAcq : singleAcq,
     formula: acqFormulaShown,
-    legalBasis: "소득세법 §97 / 시행령 §163·§176의2",
+    // RO2612 r2-transfer-changed-04 — 단건 가업상속공제 자산은 §97의2④ 의제 취득가액이다(산식도 그 분기)
+    legalBasis: !isAggregate && result.familyBusinessDetail ? TRANSFER.CARRYOVER_FAMILY_BUSINESS : "소득세법 §97 / 시행령 §163·§176의2",
     perAsset: isAggregate
       ? buildPerAssetWithFormula(
           properties,
