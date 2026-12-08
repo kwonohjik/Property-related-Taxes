@@ -568,7 +568,7 @@
 
 ### 16.1 도달 불가 증명
 
-**진입 조건(코드 독해 — 양도 주택이 houses에 있을 때만 성립. 없을 때는 16.5).** 유추 갈래는 모두 「산입 권리 수 `countedRightCount` > 0 · 유효 주택 수 = 2 · 양도 주택이 아닌 **다른 주택이 주택 수에 든 채**」를 요건으로 한다. 유효 주택 수 = (주택 수에 든 주택 수) + (산입 권리 수) − (혼인 차감분)이므로, 권리 ≥ 1이고 유효 2이면 주택 수에 든 주택은 많아야 1채다. 그 1채가 다른 주택이면 양도 주택은 주택 수에서 빠져 있어야 한다(양도 주택이 산입되면 다른 주택이 주택 수에 들 자리가 없다). 혼인 차감(`multi-house-surcharge-marriage-subtraction.ts:314`)은 `h.id !== sellingHouseId`만 골라 양도 주택을 빼지 못한다. 양도 주택이 주택 수에서 빠지는 사유는 `countEffectiveHouses`(`multi-house-surcharge-count.ts:498~`)의 4종뿐이고, 사유마다 앞 단계가 먼저 반환한다.
+**진입 조건(코드 독해 — 양도 주택이 houses에 있을 때만 성립. 없을 때는 16.5).** 유추 갈래는 모두 「산입 권리 수 `countedRightCount` > 0 · 유효 주택 수 = 2 · 양도 주택이 아닌 **다른 주택이 주택 수에 든 채**」를 요건으로 한다. 유효 주택 수 = (주택 수에 든 주택 수) + (산입 권리 수) − (혼인 차감분)이므로, 권리 ≥ 1이고 유효 2이면 주택 수에 든 주택은 많아야 1채다. 그 1채가 다른 주택이면 양도 주택은 주택 수에서 빠져 있어야 한다(양도 주택이 산입되면 다른 주택이 주택 수에 들 자리가 없다). 혼인 차감(`multi-house-surcharge-marriage-subtraction.ts:314`)은 `h.id !== sellingHouseId`만 골라 양도 주택을 빼지 못한다. 혼인 차감된 권리도 `countedRightCount`에서 빠진다(`multi-house-surcharge.ts:352`). 격자 probe에는 혼인 축이 없었고, 이 부분은 코드 독해 근거다. 양도 주택이 주택 수에서 빠지는 사유는 `countEffectiveHouses`(`multi-house-surcharge-count.ts:498~`)의 4종뿐이고, 사유마다 앞 단계가 먼저 반환한다.
 
 | count 사유 | 먼저 반환하는 곳 |
 |---|---|
@@ -581,7 +581,7 @@
 |---|---|---|
 | (a) 오케스트레이터 `otherAnalogy` 참(부득이 기준시가 미입력 경고 근거 · NOTICE) | `multi-house-surcharge.ts` `otherAnalogy` | **도달 가능 — 삭제 안 함**(16.5). 양도 주택이 houses에 있으면 unreachable이지만, 이 블록은 sellingHouse를 요구하지 않는다 |
 | (b) 오케스트레이터 의무기간 경고 `_HOUSE_RIGHT_ONE_EACH` 선택(`countedRightCount > 0`) | 같은 파일 `only_general_two_house` 경고 | unreachable — `only_general_two_house`는 `multi-house-surcharge-exclusion.ts`의 `effectiveHouseCount === 2 && sellingHouse` 블록에서만 만들어지므로 양도 주택이 houses에 없으면 애초에 닿지 않는다 |
-| (c) `determineSurchargeExclusion`의 `analogy`(basisFor·labelFor·otherHouseExcluded·`only_general_two_house` detail) | `multi-house-surcharge-exclusion.ts` | unreachable — 호출자는 오케스트레이터뿐(lib·app·components grep). 테스트의 직접 호출은 L1 한 곳. 같은 `sellingHouse` 게이트 안이다 |
+| (c) `determineSurchargeExclusion`의 `analogy`(basisFor·labelFor·otherHouseExcluded·`only_general_two_house` detail) | `multi-house-surcharge-exclusion.ts` | unreachable — 호출자는 오케스트레이터뿐(lib·app·components grep). leaf를 직접 부르는 테스트 중 이 갈래에 닿는 것은 L1·L1b·L1c뿐이다(나머지 p04·e14ef·e14abc·g1-followups·155-15ho-count-e14는 `excludedHouseIds`가 빈 집합). throw 뮤테이션 범위에 `__tests__/tax-engine/transfer`는 없었고, 삭제 뒤 `npm run test:transfer` 통과로 갈음했다. 같은 `sellingHouse` 게이트 안이다 |
 | (d) 그룹 배제의 `DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH` 정의 | `multi-house-surcharge-group-exclusion.ts` | (b)(c)만 쓰던 상수 → 고아 |
 | (e) 술어를 공유하는 곳 | `houseRightOtherHouseAnalogyBasis`·`HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_LABEL`·`_NOTICE`(`surcharge-exclusion-basis.ts`) · `MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS` | `_LABEL`만 (c) 전용 → 고아·삭제. `houseRightOtherHouseAnalogyBasis`·`_NOTICE`·`HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS`는 (a)가 써서 **복원**(16.5). 화면 컴포넌트·판정 메뉴 narrative는 참조하지 않는다(components·app grep 0건) |
 
