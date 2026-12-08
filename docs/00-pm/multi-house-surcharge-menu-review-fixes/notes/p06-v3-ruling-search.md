@@ -67,6 +67,7 @@
   - 확인 필요 `HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE` — 판정 메뉴 「확인 필요」와 계산기 중과 카드 경고에 함께 나온다(엔진 `warnings` 경로).
 - 범위 밖: 산입 주택 0 + 권리 2 세대의 「각 1개 세대」 라벨(`twoRegimeLabel`·`twoRegimeBasis`가 `countedRightCount > 0`만 본다)은 손대지 않았다.
 - 도달성(MHS2612-COINH로 갱신): 양도 주택이 공동상속 소수지분이면 오케스트레이터 Step 4.6이 새 사유 `co_inherited_minor_share_house` 하나로 먼저 끝내므로 이 유추 분기(오케스트레이터의 `otherAnalogy`·`DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH` 선택)는 오케스트레이터로 닿지 않는다(throw 뮤테이션 실측 — 실패 0건). `determineSurchargeExclusion` leaf의 유추 문구는 leaf 직접 호출 anchor(L1)로 고정한다. 화면 입력은 양도 주택 칸(`sellingHouseExclusion.isCoInherited` + 3지선다)이 받고, 화면 표시는 폼 값 → route 응답을 결과 컴포넌트에 넣어 확인했다(`__tests__/calc/p06v3-house-right-analogy-notice.ui.test.tsx`).
+- **삭제(사용자 결정 2026-12-08)**: 이 유추 분기(`otherAnalogy`·`DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH`·leaf `analogy`와 `HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_*`·`houseRightOtherHouseAnalogyBasis`)는 #4122 뒤 도달 불가(throw 뮤테이션 + 격자 probe 77,699건)로 삭제했다. 증명·삭제 내역: `../coinh-minority-selling.plan.md` §16. 위 구현 목록은 삭제 전 기록이다.
 
 #### 5. 후속 발견 — 소수지분 양도 자체의 중과 여부 (✅ 해소 — MHS2612-COINH: 엔진 Step 4.6 + 화면 양도 주택 칸. 아래는 해소 전 실측 기록)
 
