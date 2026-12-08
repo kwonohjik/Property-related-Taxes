@@ -32,7 +32,7 @@ import {
 export type { PrintChannel, GroupCheckState };
 
 /**
- * 선택 가능 leaf 6종 (exact 매칭)
+ * 선택 가능 leaf 7종 (exact 매칭)
  *
  * ⚠️ leaf 를 늘리면 `__tests__/print/stock-transfer-print-sections.test.ts` 의 `ALL_LEAVES`
  *   배열도 함께 늘린다 — 그 배열은 union 에서 파생되지 않아 **타입으로 강제되지 않는다**
@@ -56,7 +56,14 @@ export type StockTransferPrintSectionId =
    * `filing-form`(별지 제84호 과세표준 신고서)과 **다른 서식**이라 별도 leaf 다 —
    * 하나는 세액 신고, 하나는 출국 전 현황 신고이므로 따로 고를 수 있어야 한다.
    */
-  | "exit-holding-report";
+  | "exit-holding-report"
+  /**
+   * §104⑤ 8호·9호 합산 조정액 안내(`Cross1045AdjustmentCard`) — RO2612 view-stock-24.
+   * 「차이 N원은 산출세액에 포함되어 있지 않습니다」는 고지라 출력물에도 실을 수 있어야 한다.
+   * 화면에서 증권거래세 카드 **뒤**·어느 섹션 밖에 있어, 옮기지 않고 자기 leaf로 감쌌다
+   * (`data-print-id` 유일 유지). 조정액이 있을 때만 가용.
+   */
+  | "cross-104-5-adjustment";
 
 /** 주식 양도세 leaf로 좁힌 제네릭 타입 (shared 재사용) */
 export type StockTransferPrintSectionNode = GenericNode<StockTransferPrintSectionId>;
@@ -90,6 +97,7 @@ export const STOCK_TRANSFER_PRINT_SECTIONS: StockTransferPrintSectionGroup[] = [
       { id: "calculation", label: "핵심 결과 (분류·결과표·양도가액 산식)", channel: SCREEN },
       { id: "detail-cards", label: "상세 분해·판정 (환산·누진·평가·가산세·대주주)", channel: SCREEN },
       { id: "securities-transaction-tax", label: "증권거래세 (정보용)", channel: SCREEN },
+      { id: "cross-104-5-adjustment", label: "§104⑤ 8호·9호 합산 조정액 (산출세액 미포함 안내)", channel: SCREEN },
     ],
   },
 ];
