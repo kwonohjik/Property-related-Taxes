@@ -6,6 +6,9 @@ import { expectNoPageHScroll } from "./_helpers/no-page-hscroll";
  * 종합부동산세 사례12 — 신고서 서식 4종 재현 E2E (전수 셀 검증)
  *
  * 국세청 2022 사례집 사례12 (1세대1주택, 공시 15억/14억, 67세, '12.1.1 취득)
+ * 칸 번호는 현행 서식(별지 제31호·제35호서식 <개정 2025. 3. 21.>) 기준 — 책자 p.188~194는 구 별지 제3호·제5호서식이라
+ * 번호가 다르다(값은 같다). 구→현행: 본표 ②→③ ④→⑤ ⑤→⑥ ⑥→⑦ ⑦+⑧→⑧ ㉓→⑳ · 부표 ③→② ④(+⑤)→③ ⑦→⑤ ⑧~⑪→⑥~⑨ ·
+ * 별지5호 ⑦→⑥ ⑫~⑯→⑪~⑮ ⑱~㉑→⑰~⑳ (RO2612 서식 대조)
  * 마법사 4단계(직전연도 2단계 통합) → 2단계 직전연도 자동계산 모드(cap-mode-auto) →
  *   결과 서식 펼침 → 전 칸 값 검증 + 콘솔 에러 0.
  *
@@ -91,37 +94,39 @@ test.describe("종합부동산세 사례12 신고서 서식 재현 (전수)", ()
     // 서식 펼침
     await page.getByRole("button", { name: /신고서 서식/ }).click();
 
-    // ── 신고서 본체 (comp-main) ──
-    await expectCell(page, "comp-main-②-housing", "240,000,000"); // 과세표준
-    await expectCell(page, "comp-main-④-housing", "1,440,000");   // 종합부동산세액
-    await expectCell(page, "comp-main-⑤-housing", "432,000");     // 공제할재산세액
-    await expectCell(page, "comp-main-⑥-housing", "1,008,000");   // 산출세액
-    await expectCell(page, "comp-main-⑦-housing", "302,400");     // 고령자 세액공제
-    await expectCell(page, "comp-main-⑧-housing", "403,200");     // 장기보유 세액공제
+    // ── 신고서 본체 (comp-main, 별지 제31호서식) ──
+    await expectCell(page, "comp-main-②-housing", "1,500,000,000"); // 감면 후 공시가격
+    await expectCell(page, "comp-main-③-housing", "240,000,000"); // 과세표준
+    await expectCell(page, "comp-main-⑤-housing", "1,440,000");   // 종합부동산세액
+    await expectCell(page, "comp-main-⑥-housing", "432,000");     // 공제할재산세액
+    await expectCell(page, "comp-main-⑦-housing", "1,008,000");   // 산출세액
+    await expectCell(page, "comp-main-⑧-housing", "705,600");     // 1세대 1주택자 세액공제액 (고령자+장기보유 1칸)
     await expectCell(page, "comp-main-⑩-housing", "302,400");     // 결정세액
-    await expectCell(page, "comp-main-㉓", "60,480");             // 농특세 산출세액
+    await expectCell(page, "comp-main-⑰-housing", "302,400");     // 신고기한 이내 납부할 세액
+    await expectCell(page, "comp-main-⑳", "60,480");             // 농특세 산출세액
 
-    // ── 별지 3호부표 (comp-b3) ──
-    await expectCell(page, "comp-b3-③-housing", "1,500,000,000"); // 감면후 공시가격
-    await expectCell(page, "comp-b3-⑤-housing", "500,000,000");   // 1주택 추가공제
-    await expectCell(page, "comp-b3-⑦-housing", "240,000,000");   // 과세표준
-    await expectCell(page, "comp-b3-⑧-housing", "2,070,000");     // 해당연도 재산세액
-    await expectCell(page, "comp-b3-⑨-housing", "432,000");       // 과표분 표준세율재산세
-    await expectCell(page, "comp-b3-⑩-housing", "2,070,000");     // 총표준세율재산세
-    await expectCell(page, "comp-b3-⑪-housing", "432,000");       // 공제할 재산세액
+    // ── 과세표준 계산명세서 (comp-b3, 별지 제31호서식 부표) ──
+    await expectCell(page, "comp-b3-②-housing", "1,500,000,000"); // 감면후 공시가격
+    await expectCell(page, "comp-b3-③-housing", "1,100,000,000"); // 공제금액 (2022 귀속 1세대 1주택 11억 한 칸)
+    await expectCell(page, "comp-b3-⑤-housing", "240,000,000");   // 과세표준
+    await expectCell(page, "comp-b3-⑥-housing", "2,070,000");     // 해당연도 재산세액
+    await expectCell(page, "comp-b3-⑦-housing", "432,000");       // 과표분 표준세율재산세
+    await expectCell(page, "comp-b3-⑧-housing", "2,070,000");     // 총표준세율재산세
+    await expectCell(page, "comp-b3-⑨-housing", "432,000");       // 공제할 재산세액
 
-    // ── 별지 5호 (comp-b5) ──
-    await expectCell(page, "comp-b5-⑦-housing", "1,440,000");     // 재산세공제전 종부세액
-    await expectCell(page, "comp-b5-⑫-housing", "705,600");       // 1주택 세액공제
-    await expectCell(page, "comp-b5-⑬-housing", "302,400");       // 세부담상한 전 종부세액
-    await expectCell(page, "comp-b5-⑭-housing", "2,730,000");     // 직전연도 재산세
-    await expectCell(page, "comp-b5-⑮-housing", "513,000");       // 직전연도 종부세
-    await expectCell(page, "comp-b5-⑯-housing", "3,243,000");     // 합계
-    await expectCell(page, "comp-b5-⑱-housing", "4,864,500");     // 세부담상한액
-    await expectCell(page, "comp-b5-⑲-housing", "2,372,400");     // 해당연도 총세액상당액
-    await expectCell(page, "comp-b5-㉑-housing", "0");            // 세부담상한초과세액
+    // ── 세부담 상한 초과세액 계산명세서 (comp-b5, 별지 제35호서식) ──
+    await expectCell(page, "comp-b5-⑥-housing", "1,440,000");     // 재산세 공제 전 종합부동산세액
+    await expectCell(page, "comp-b5-⑪-housing", "705,600");       // 1세대 1주택자 세액공제액
+    await expectCell(page, "comp-b5-⑫-housing", "302,400");       // 세부담상한 전 종합부동산세액
+    await expectCell(page, "comp-b5-⑬-housing", "2,730,000");     // 직전연도 재산세
+    await expectCell(page, "comp-b5-⑭-housing", "513,000");       // 직전연도 종부세
+    await expectCell(page, "comp-b5-⑮-housing", "3,243,000");     // 합계
+    await expectCell(page, "comp-b5-⑯-housing", "150%");          // 상한비율
+    await expectCell(page, "comp-b5-⑰-housing", "4,864,500");     // 세부담상한액
+    await expectCell(page, "comp-b5-⑱-housing", "2,372,400");     // 해당연도 총세액상당액
+    await expectCell(page, "comp-b5-⑳-housing", "0");            // 세부담상한초과세액
 
-    // ── 별지 5호부표 (comp-b5sub) — 직전연도 ──
+    // ── 직전연도 종합부동산세상당액 계산서 (comp-b5sub, 별지 제35호서식 부표) — 직전연도 ──
     await expectCell(page, "comp-b5sub-①-housing", "1,400,000,000"); // 공시가격
     await expectCell(page, "comp-b5sub-④-housing", "285,000,000");   // 과세표준
     await expectCell(page, "comp-b5sub-⑥-housing", "1,710,000");     // 재산세공제전 종부세액
@@ -145,7 +150,7 @@ test.describe("종합부동산세 사례12 신고서 서식 재현 (전수)", ()
     await expectNoPageHScroll(page);
   });
 
-  test("F-3: 세부담상한 적용 안 함(none) → 별지 5호부표(직전연도) 미가용", async ({ page }) => {
+  test("F-3: 세부담상한 적용 안 함(none) → 별지 제35호서식 부표(직전연도) 미가용", async ({ page }) => {
     test.setTimeout(120_000);
     await fillCase12ToStep2(page);
     // 세부담상한 적용 안 함(none 기본) — 직전공시·직접입력 모두 없음(직접입력 모드 제거됨)
@@ -155,7 +160,7 @@ test.describe("종합부동산세 사례12 신고서 서식 재현 (전수)", ()
     await expect(page.getByText(/302,400/).first()).toBeVisible({ timeout: 30_000 });
 
     await page.getByRole("button", { name: /신고서 서식/ }).click();
-    // 직전공시 미입력(none) → 직전연도 별지 5호부표 미렌더
+    // 직전공시 미입력(none) → 직전연도 별지 제35호서식 부표 미렌더
     await expect(
       page.locator('[data-besshi-cell="comp-b5sub-⑫-housing"]'),
     ).toHaveCount(0);

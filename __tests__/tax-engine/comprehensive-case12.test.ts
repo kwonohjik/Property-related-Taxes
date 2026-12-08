@@ -72,14 +72,15 @@ describe("사례12 anchor — 재산세 안분 FMR 45% (C12-A1·A2)", () => {
     expect(result.housingRuralSpecialTax).toBe(60_480); // 농특세 ㉓ = 302,400 × 20%
   });
 
-  // C12-A2b: 서식 echo — 신고서 ⑥⑦⑧·3호부표 ⑤
+  // C12-A2b: 서식 echo — 사례12 책자(2022 귀속, 구 별지 제3호서식) 신고서 ⑥⑦⑧·3호부표 ⑤
+  //   (현행 별지 제31호서식은 ⑦ 산출세액·⑧ 세액공제 1칸, 추가공제 칸 없음 — oneHouseExtraDeduction은 이력 호환 echo)
   it("C12-A2b: 서식 echo — 산출세액 ⑥ 1,008,000 / 고령자 ⑦ 302,400 / 장기보유 ⑧ 403,200 / 추가공제 500,000,000", () => {
     const result = calculateComprehensiveTax(case12Input());
     expect(result.taxAfterPropertyCredit).toBe(1_008_000);          // 신고서 ⑥ = ④ − ⑤
     expect(result.oneHouseDeduction?.seniorAmount).toBe(302_400);    // 신고서 ⑦ 고령자 (30/70 안분)
     expect(result.oneHouseDeduction?.longTermAmount).toBe(403_200);  // 신고서 ⑧ 장기보유 (잔액 흡수)
-    expect(result.oneHouseExtraDeduction).toBe(500_000_000);         // 3호부표 ⑤ = 11억 − 6억
-    expect(result.taxBeforeCap).toBe(302_400);                      // 별지5호 ⑬
+    expect(result.oneHouseExtraDeduction).toBe(500_000_000);         // 구 3호부표 ⑤ = 11억 − 6억 (현행 서식 칸 없음)
+    expect(result.taxBeforeCap).toBe(302_400);                      // 구 별지5호 ⑬ = 현행 별지 제35호서식 ⑫
   });
 });
 

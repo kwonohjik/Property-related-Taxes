@@ -17,7 +17,7 @@ import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
  *   - propertyTaxCredit.creditAmount(Step2) = 245,077
  *   - determinedHousingTax(Step6) = 294,923
  *   - housingRuralSpecialTax = 58,984
- *   - comp-b3-③-housing = 750,000,000
+ *   - comp-b3-②-housing = 750,000,000
  *
  * worktree: E2E_PORT=3003 npx playwright test e2e/comprehensive-reduction-rate.spec.ts
  */
@@ -138,13 +138,13 @@ test.describe("종합부동산세 재산세 감면율(사례2) — 폼→결과 
   });
 
   /**
-   * R-2: 과세표준 + 별지 부표3 ③ 감면후 공시가격 검증
+   * R-2: 과세표준 + 별지 제31호서식 부표 ② 감면후 공시가격 검증
    *
    * 검증:
    * - "주택분 과세표준 계산" 섹션: 공제 후 = 750,000,000 - 600,000,000 = 150,000,000 / 과세표준 90,000,000
-   * - 신고서 서식 펼침 → comp-b3-③-housing = 750,000,000 (감면후 공시가격)
+   * - 신고서 서식 펼침 → comp-b3-②-housing = 750,000,000 (감면후 공시가격)
    */
-  test("R-2: 사례2 — 과세표준 90,000,000 + 별지부표3 ③ 감면후 공시가격 검증", async ({
+  test("R-2: 사례2 — 과세표준 90,000,000 + 별지 제31호서식 부표 ② 감면후 공시가격 검증", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -177,9 +177,9 @@ test.describe("종합부동산세 재산세 감면율(사례2) — 폼→결과 
     // 신고서 서식 펼침
     await page.getByRole("button", { name: /신고서 서식/ }).click();
 
-    // 별지 부표3 ③ 감면후 공시가격 = 750,000,000
+    // 별지 제31호서식 부표 ② 감면후 공시가격 = 750,000,000
     await expect(
-      page.locator('[data-besshi-cell="comp-b3-③-housing"]'),
+      page.locator('[data-besshi-cell="comp-b3-②-housing"]'),
     ).toContainText("750,000,000");
 
     expect(consoleErrors, `콘솔 에러: ${consoleErrors.join("\n")}`).toEqual([]);

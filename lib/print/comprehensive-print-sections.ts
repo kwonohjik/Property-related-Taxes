@@ -58,7 +58,7 @@ export const COMPREHENSIVE_PRINT_SECTIONS: ComprehensivePrintSectionGroup[] = [
   //       보고 배치는 자기 JSX 순서로 고정한다.
   {
     id: "group:filing-forms",
-    label: "신고서 서식 (2022년판)",
+    label: "신고서 서식 (별지 제31호·제35호서식, 2025. 3. 21. 개정)",
     children: [
       {
         id: "filing-form-main",
@@ -67,17 +67,17 @@ export const COMPREHENSIVE_PRINT_SECTIONS: ComprehensivePrintSectionGroup[] = [
       },
       {
         id: "filing-form-buppyo3",
-        label: "과세표준 계산명세서 (별지 3호서식 부표)",
+        label: "과세표준 계산명세서 (별지 제31호서식 부표)",
         channel: SCREEN,
       },
       {
         id: "filing-form-buppyo5",
-        label: "세부담상한초과세액 계산명세서 (별지 5호서식)",
+        label: "세부담 상한 초과세액 계산명세서 (별지 제35호서식)",
         channel: SCREEN,
       },
       {
         id: "filing-form-buppyo5sub",
-        label: "직전연도 종합부동산세상당액 계산서 (부표)",
+        label: "직전연도 종합부동산세상당액 계산서 (별지 제35호서식 부표)",
         channel: SCREEN,
       },
     ],

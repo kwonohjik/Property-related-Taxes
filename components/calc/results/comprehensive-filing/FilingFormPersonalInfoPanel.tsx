@@ -23,9 +23,11 @@ interface PersonalInfo {
   mobileTel: string;
   email: string;
   filingDate: string;        // YYYY-MM-DD
-  agentName: string;         // 세무대리인 성명
-  agentBusinessNo: string;   // 세무대리인 사업자번호
-  agentTel: string;          // 세무대리인 전화
+  agentName: string;         // 세무대리인 성명(상호)
+  agentBusinessNo: string;   // 세무대리인 사업자등록번호
+  agentMgmtNo: string;       // 세무대리인 관리번호 (별지 제31호서식 작성방법 1)
+  agentBirthDate: string;    // 세무대리인 생년월일 — 관리번호가 없는 경우에만 (작성방법 2), YYYY-MM-DD
+  agentTel: string;          // 세무대리인 전화번호
 }
 
 const INITIAL: PersonalInfo = {
@@ -38,6 +40,8 @@ const INITIAL: PersonalInfo = {
   filingDate: "",
   agentName: "",
   agentBusinessNo: "",
+  agentMgmtNo: "",
+  agentBirthDate: "",
   agentTel: "",
 };
 
@@ -178,7 +182,7 @@ export function FilingFormPersonalInfoPanel({ onChange }: Props) {
         <p className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-2">세무대리인</p>
         <div className="flex flex-col sm:flex-row gap-2">
           <div className="flex-1">
-            <InputRow label="성명">
+            <InputRow label="성명(상호)">
               <input
                 className={inputCls}
                 placeholder="세무대리인 성명"
@@ -188,7 +192,7 @@ export function FilingFormPersonalInfoPanel({ onChange }: Props) {
             </InputRow>
           </div>
           <div className="flex-1">
-            <InputRow label="사업자번호">
+            <InputRow label="사업자등록번호">
               <input
                 className={inputCls}
                 placeholder="000-00-00000"
@@ -198,7 +202,7 @@ export function FilingFormPersonalInfoPanel({ onChange }: Props) {
             </InputRow>
           </div>
           <div className="flex-1">
-            <InputRow label="전화">
+            <InputRow label="전화번호">
               <input
                 className={inputCls}
                 placeholder="전화번호"
@@ -208,6 +212,27 @@ export function FilingFormPersonalInfoPanel({ onChange }: Props) {
             </InputRow>
           </div>
         </div>
+        <div className="flex flex-col sm:flex-row gap-2 mt-2">
+          <div className="flex-1">
+            <InputRow label="관리번호">
+              <input
+                className={inputCls}
+                placeholder="세무사등록부 등 관리번호"
+                value={info.agentMgmtNo}
+                onChange={(e) => update({ agentMgmtNo: e.target.value })}
+              />
+            </InputRow>
+          </div>
+          <div className="flex-1">
+            <InputRow label="생년월일">
+              <DateInput
+                value={info.agentBirthDate}
+                onChange={(v) => update({ agentBirthDate: v })}
+              />
+            </InputRow>
+            <p className="text-caption text-muted-foreground mt-0.5">관리번호가 없는 경우에만 적습니다.</p>
+          </div>
+        </div>
       </div>
 
       {/* 인쇄 전용: 실제 인적사항 표시 (화면에서는 숨김) */}
@@ -215,7 +240,7 @@ export function FilingFormPersonalInfoPanel({ onChange }: Props) {
         <p>성명: {info.name} | 주민등록번호: {info.residentId}</p>
         <p>주소: {info.address}</p>
         <p>전화: {info.officeTel} | 휴대폰: {info.mobileTel} | 이메일: {info.email}</p>
-        <p>신고일: {info.filingDate} | 세무대리인: {info.agentName} ({info.agentBusinessNo}, {info.agentTel})</p>
+        <p>신고일: {info.filingDate} | 세무대리인: {info.agentName} (사업자등록번호 {info.agentBusinessNo}, 관리번호 {info.agentMgmtNo}, 생년월일 {info.agentBirthDate}, 전화번호 {info.agentTel})</p>
       </div>
     </div>
   );

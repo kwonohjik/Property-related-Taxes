@@ -14,7 +14,7 @@ import { openHouseModal, closeHouseModal } from "./_helpers/tax-flow";
  *   - effectiveIncludedAssessedValue = 1,050,000,000 (15억 × 0.7)
  *   - taxBase = 270,000,000
  *   - determinedHousingTax = 907,200
- *   - comp-b3-③-housing = 1,050,000,000
+ *   - comp-b3-②-housing = 1,050,000,000
  *
  * worktree: E2E_PORT=3003 npx playwright test e2e/comprehensive-ownership-ratio.spec.ts
  */
@@ -131,12 +131,12 @@ test.describe("종합부동산세 공유지분(사례3) — 폼→결과 전수 
   });
 
   /**
-   * C3-E2: 별지 부표3 ③ 과세 공시가격 = 1,050,000,000 검증
+   * C3-E2: 별지 제31호서식 부표 ② 감면후 공시가격 = 1,050,000,000 검증
    *
    * 지분율 70% 적용 후 effectiveIncludedAssessedValue = 1,050,000,000.
-   * 부표3 ③칸 라벨 "과세 공시가격"(변경된 라벨) + 값 1,050,000,000.
+   * 별지 제31호서식 부표 ②칸 라벨 "감면후 공시가격"(현행 원문) + 값 1,050,000,000.
    */
-  test("C3-E2: 사례3 — 부표3 ③ 과세 공시가격 1,050,000,000 검증", async ({
+  test("C3-E2: 사례3 — 별지 제31호서식 부표 ② 감면후 공시가격 1,050,000,000 검증", async ({
     page,
   }) => {
     test.setTimeout(120_000);
@@ -165,13 +165,14 @@ test.describe("종합부동산세 공유지분(사례3) — 폼→결과 전수 
     // 신고서 서식 펼침
     await page.getByRole("button", { name: /신고서 서식/ }).click();
 
-    // 별지 부표3 ③ 과세 공시가격 = 1,050,000,000
-    await expect(
-      page.locator('[data-besshi-cell="comp-b3-③-housing"]'),
-    ).toContainText("1,050,000,000");
+    // 별지 제31호서식 부표 ② 감면후 공시가격 = 1,050,000,000
+    const b3Row2Cell = page.locator('[data-besshi-cell="comp-b3-②-housing"]');
+    await expect(b3Row2Cell).toContainText("1,050,000,000");
 
-    // 라벨 "과세 공시가격" 확인 (라벨 변경 회귀 방어)
-    await expect(page.getByText("과세 공시가격").first()).toBeVisible();
+    // 같은 행의 라벨 셀이 "감면후 공시가격"인지 확인 (서식 칸 라벨 변경 회귀 방어)
+    await expect(
+      page.locator("tr", { has: b3Row2Cell }),
+    ).toContainText("감면후 공시가격");
 
     expect(consoleErrors, `콘솔 에러: ${consoleErrors.join("\n")}`).toEqual([]);
   });

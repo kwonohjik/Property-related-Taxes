@@ -280,7 +280,7 @@ export interface LandPreviousYearEquivalent {
  */
 /**
  * 직전연도 종합부동산세상당액 자동계산 입력 (세부담상한 — 시행령 §5②).
- * previousYearTotalTax(직접입력)와 상호배타. 별지 제5호서식 부표를 재현하기 위한 입력.
+ * previousYearTotalTax(직접입력)와 상호배타. 별지 제35호서식 부표(구 별지 제5호서식 부표)를 재현하기 위한 입력.
  * 범위: 직전연도 일반/1세대1주택 + 다주택 중과 자동 판정(taxableHouseCount·isMultiHouseInAdjustedArea 입력 시).
  */
 // PreviousYearAutoInput → comprehensive-prior-year.types.ts (상단 re-export)
@@ -333,7 +333,7 @@ export interface ComprehensiveTaxInput {
   // ── 세부담 상한 (선택 — 미입력 시 상한 생략) ──
   //   두 방식 상호배타 (Zod refine 차단):
   //   (1) previousYearTotalTax: 전년도 총세액 직접 입력
-  //   (2) previousYearAuto: 직전연도 공시가격으로 상당액 자동 계산 (별지 5호서식 부표)
+  //   (2) previousYearAuto: 직전연도 공시가격으로 상당액 자동 계산 (별지 제35호서식 부표)
   previousYearTotalTax?: number;  // 전년도 총세액 (종부세 + 재산세, 농특세 제외)
   previousYearAuto?: PreviousYearAutoInput;  // 직전연도 상당액 자동계산 (주택분, 시행령 §5②)
 
@@ -396,11 +396,11 @@ export interface TaxCapResult {
  *   — §4의3 = 주택분 공제 재산세 계산식, §4의2 = 1세대1주택자 범위 (KoreanLaw 축자 정정).
  */
 export interface PropertyTaxCredit {
-  totalPropertyTax: number;      // ⓐ 재산세 부과세액 합계 (별지 3호부표 ⑧·5호 ⑧)
-  propertyTaxBase: number;       // ⑥/⑩ 총 표준세율 재산세액 (역사적 명명 — 라벨은 서식 기준)
-  comprehensiveTaxBase: number;  // ⑤/⑨ 과세표준 표준세율 재산세액
+  totalPropertyTax: number;      // ⓐ 재산세 부과세액 합계 (별지 제31호서식 부표 ⑥·제35호서식 ⑦)
+  propertyTaxBase: number;       // 총표준세율 재산세액 (별지 제31호서식 부표 ⑧·제35호서식 ⑨ — 역사적 명명, 라벨은 서식 기준)
+  comprehensiveTaxBase: number;  // 과세표준 표준세율 재산세액 (별지 제31호서식 부표 ⑦·제35호서식 ⑧)
   ratio: number;                 // 안분 비율 (≤ 1.0)
-  creditAmount: number;          // ⑪ 공제할 재산세액
+  creditAmount: number;          // 공제할 재산세액 (별지 제31호서식 부표 ⑨·제35호서식 ⑩)
   // ── 교재 p.186~187 "납부할세액의 계산" 카드 echo (계산 무변경 — 중간값 노출) ──
   propertyFairMarketRatio?: number;   // 재산세 공정시장가액비율 (②ⓐ "× 45%" — getPropertyFmrForProration)
   propertyTaxBaseAmount?: number;     // 재산세 과세표준 (②ⓐ 공시가격 × FMR — aggregatedPropertyTaxBase)
@@ -408,8 +408,8 @@ export interface PropertyTaxCredit {
 }
 
 /**
- * 직전연도 종합부동산세상당액 계산 결과 (시행령 §5② — 별지 제5호서식 부표 ①~⑫ echo).
- * previousYearAuto 입력 시에만 산출. 세부담상한 ⑭⑮⑯에 사용.
+ * 직전연도 종합부동산세상당액 계산 결과 (시행령 §5② — 별지 제35호서식 부표 ①~⑫ echo).
+ * previousYearAuto 입력 시에만 산출. 세부담상한(별지 제35호서식) ⑬⑭⑮에 사용.
  */
 // PriorPropertyTaxLine, PreviousYearEquivalentResult → comprehensive-prior-year.types.ts (상단 re-export)
 
@@ -548,7 +548,7 @@ export interface ComprehensiveTaxResult {
   totalAssessedValue: number;     // 합산배제 전 공시가격 합계 (감면전 원공시)
   includedAssessedValue: number;  // 합산배제 후 과세 대상 공시가격 합계 (감면전)
   /**
-   * 감면후 과세 공시가격 합산 (부표3 ③칸).
+   * 감면후 과세 공시가격 합산 (별지 제31호서식 부표 ②칸·신고서 ②칸).
    * reductionRate 입력 시 = Σ floor(assessedValue × (1−rate)).
    * 감면율 미적용 시 = includedAssessedValue와 동일.
    * 과세표준·재산세 비율안분공제 ②ⓒ 분모 산정에 사용.
@@ -562,14 +562,18 @@ export interface ComprehensiveTaxResult {
   // ── 주택분 세율 적용 ──
   appliedRate: number;            // 적용 세율
   progressiveDeduction: number;   // 누진공제
-  calculatedTax: number;          // 산출세액 (신고서 ④ / 별지5호 ⑦ — 재산세 공제 전)
+  calculatedTax: number;          // 산출세액 (별지 제31호서식 신고서 ⑤ / 별지 제35호서식 ⑥ — 재산세 공제 전)
   isMultiHouseRateApplied: boolean; // 다주택 중과세율 적용 여부 (echo — 결과뷰 안내)
 
-  // ── 서식 칸 echo (신고서·별지 5호) ──
-  oneHouseExtraDeduction?: number; // 3호부표 ⑤·5호 ③ 1세대1주택 추가공제 (basicDeduction − 일반공제, 1주택 시만)
-  taxAfterPropertyCredit: number;  // 신고서 ⑥ = calculatedTax − 공제 재산세액 (음수 시 0)
-  taxBeforeCap: number;            // 별지5호 ⑬ = taxAfterPropertyCredit − 세액공제 (세부담상한 전 종부세액)
-  currentYearTotalEquivalent?: number; // 별지5호 ⑲ = ⓐ + taxBeforeCap (taxCap 존재 시만)
+  // ── 서식 칸 echo (별지 제31호서식 신고서·별지 제35호서식) ──
+  /**
+   * 구 별지 제3호서식 부표 ⑤·구 별지 제5호서식 ③ 「1세대1주택자 추가공제」 (basicDeduction − 일반공제, 1주택 시만).
+   * 그 칸은 2023. 3. 20. 서식 개정으로 삭제돼 현행 서식 화면은 읽지 않는다 — 저장 이력 호환을 위해 echo만 남긴다.
+   */
+  oneHouseExtraDeduction?: number;
+  taxAfterPropertyCredit: number;  // 별지 제31호서식 ⑦ 산출세액 = calculatedTax − 공제 재산세액 (음수 시 0)
+  taxBeforeCap: number;            // 별지 제35호서식 ⑫ = taxAfterPropertyCredit − 세액공제 (세부담상한 전 종부세액)
+  currentYearTotalEquivalent?: number; // 별지 제35호서식 ⑱ = ⓐ + taxBeforeCap (taxCap 존재 시만)
 
   // ── 1세대1주택 세액공제 (isOneHouseOwner=true 일 때만) ──
   oneHouseDeduction?: OneHouseDeductionResult;
@@ -589,7 +593,7 @@ export interface ComprehensiveTaxResult {
 
   // ── 세부담 상한 (전년도 미입력 시 undefined) ──
   taxCap?: TaxCapResult;
-  previousYearEquivalent?: PreviousYearEquivalentResult; // 직전연도 자동계산 모드일 때만 (별지 5호서식 부표)
+  previousYearEquivalent?: PreviousYearEquivalentResult; // 직전연도 자동계산 모드일 때만 (별지 제35호서식 부표)
 
   // ── 주택분 최종 세액 ──
   determinedHousingTax: number;   // 결정세액 (상한 적용 후)

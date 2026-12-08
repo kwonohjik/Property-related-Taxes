@@ -1,13 +1,14 @@
 "use client";
 
 /**
- * ComprehensiveFilingFormBuppyo5Sub — 별지 제5호서식 부표 (직전연도 종합부동산세상당액 계산서, p.194)
+ * ComprehensiveFilingFormBuppyo5Sub — 직전연도 종합부동산세상당액 계산서
+ *   (현행 별지 제35호서식 부표 <개정 2025. 3. 21.> — KoreanLaw get_annexes bylSeq 003500)
  *
- * 설계: ui.design §1-4 표(1)~(2) 칸 ①~⑫
+ * 설계: ui.design §1-4 표(1)~(2) 칸 ①~⑫ (구 별지 제5호서식 부표와 번호·행 구성 같음)
  * testid prefix: comp-b5sub-{칸}-{열}  열: -housing (토지 행 빈칸)
  *
  * 자동계산 모드일 때만 출력 (직접입력 모드: 게이팅 OFF → 컨테이너에서 조건부 렌더)
- * ② 공제금액: 1주택 시 "6억 (1세대1주택: 11억)" 병기 포맷
+ * ② 공제금액: 실제 적용 공제액 한 칸 (현행 서식 주택 ②는 미리 인쇄된 금액 없는 빈칸 — 사용자 결정)
  */
 
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
@@ -45,19 +46,13 @@ export function ComprehensiveFilingFormBuppyo5Sub({ result }: Props) {
   if (!pyEquiv) return null;
 
   const d = pyEquiv.detail;
-  const is1House = d.oneHouseDeductionRate > 0;
-
-  // ② 공제금액 라벨 — 1주택 시 병기 포맷
-  const deductionLabel = is1House
-    ? `${fmtKRW(d.basicDeductionGeneral)} (1세대1주택: ${fmtKRW(d.basicDeduction)})`
-    : fmtKRW(d.basicDeduction);
 
   return (
     <div className="print:break-inside-avoid text-xs">
       {/* 헤더 */}
       <div className="text-center mb-2">
         <p className="text-sm font-bold">{header.titleTemplate(year)}</p>
-        <p className="text-micro text-gray-600 dark:text-gray-400">{header.formCode} ({header.revised})</p>
+        <p className="text-micro text-gray-600 dark:text-gray-400">{header.formCode} {header.revised}</p>
         <p className="text-micro text-amber-700 dark:text-amber-400">※ 주택만 기재 (토지 행은 빈칸)</p>
       </div>
 
@@ -98,15 +93,12 @@ export function ComprehensiveFilingFormBuppyo5Sub({ result }: Props) {
               <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>②</td>
               <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>
                 공제금액
-                {is1House && (
-                  <span className="ml-1 text-micro text-gray-600 dark:text-gray-400">(일반 / 1주택 병기)</span>
-                )}
               </td>
               <td
                 className={`border border-gray-300 ${BESSHI_CELL_AMOUNT} text-xs`}
                 data-besshi-cell={besshiTestId("comp-b5sub-", "②", "housing")}
               >
-                {deductionLabel}
+                {fmtKRW(d.basicDeduction)}
               </td>
               <td className="border border-gray-300"></td>
               <td className="border border-gray-300"></td>
