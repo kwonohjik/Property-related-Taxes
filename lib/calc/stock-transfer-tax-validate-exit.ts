@@ -26,6 +26,7 @@
 import type { ExitTaxHoldingForm, StockTransferFormData } from "@/lib/stores/calc-wizard-stock-store";
 import type { StockValidationError } from "./stock-transfer-tax-validate";
 import { isExitTaxFrom2027 } from "@/lib/tax-engine/data/exit-tax-2027-era";
+import { isExitTaxBeforeEnactment } from "@/lib/tax-engine/data/exit-tax-rate-era";
 import { isForeignValuationMode } from "@/lib/tax-engine/stock-transfer/exit-tax-fx";
 import { EXIT_TAX_MAJOR_SHAREHOLDER_FOREIGN_NOTE } from "./exit-tax-2027-copy";
 import {
@@ -104,6 +105,14 @@ export function validateStep1ExitTax(form: StockTransferFormData): StockValidati
     errors.push({
       field: "etDepartureDate",
       message: "출국일을 입력하세요",
+      severity: "error",
+    });
+  } else if (isExitTaxBeforeEnactment(form.etDepartureDate)) {
+    // 엔진(`calculateExitTax`)과 같은 술어 — 2018.1.1. 전 출국분에는 국외전출세가 없다(법률 제14389호 부칙 제9조).
+    errors.push({
+      field: "etDepartureDate",
+      message:
+        "국외전출세는 2018.1.1. 이후 출국하는 경우부터 적용됩니다(2016.12.20. 개정 소득세법 부칙 제9조) — 그 전 출국분은 계산하지 않습니다",
       severity: "error",
     });
   }

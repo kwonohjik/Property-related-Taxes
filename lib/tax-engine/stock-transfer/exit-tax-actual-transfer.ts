@@ -301,7 +301,7 @@ export function calcHoldingActualTransfers(
     let adj = 0;
     if (priceDrop > 0 && b.taxBase > 0) {
       const reduced = Math.max(0, b.taxBase - priceDrop);
-      adj = Math.min(Math.max(0, b.calculatedTax - calcBucketTax(b.bucket, reduced).tax), b.calculatedTax);
+      adj = Math.min(Math.max(0, b.calculatedTax - calcBucketTax(b.bucket, reduced, input.departureDate).tax), b.calculatedTax);
     }
     bucketAdjustments.set(b.bucket, { adjustmentDeduction: adj, priceDrop });
     adjustmentDeduction += adj;

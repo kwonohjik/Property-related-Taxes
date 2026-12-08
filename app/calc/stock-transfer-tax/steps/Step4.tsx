@@ -8,6 +8,7 @@
  */
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { StockTransferTaxResultView } from "@/components/calc/results/StockTransferTaxResultView";
 import { ForeignStockResultCard } from "@/components/calc/results/ForeignStockResultCard";
 import { ForeignStockFilingFormSection } from "@/components/calc/results/ForeignStockFilingFormSection";
@@ -40,9 +41,14 @@ interface Step4Props {
    * 미전달 시 서식이 마지막 종목만 보여주어 실제 신고 내용과 달라진다.
    */
   aggregate?: StockAggregateMeta;
+  /**
+   * 다종목 합산 요약 블록 — 결과뷰가 `aggregate-summary` PrintSection 안에 그린다(출력 항목 선택을 따른다).
+   * 종전에는 Calculator가 PrintSection 밖에 그려 선택과 무관하게 인쇄됐다(RO2612 view-stock-22).
+   */
+  aggregateSummary?: ReactNode;
 }
 
-export function Step4({ result, form, error, isLoading, onCalculate, aggregate }: Step4Props) {
+export function Step4({ result, form, error, isLoading, onCalculate, aggregate, aggregateSummary }: Step4Props) {
   const shareCount = parseInt(form.shareCount || "0", 10);
 
   // 결과 화면 진입 시 자동 계산 — result/error/loading 모두 비어 있을 때 1회 실행.
@@ -140,7 +146,7 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate }
           <p className="text-sm mt-1">{error}</p>
           <button
             onClick={onCalculate}
-            className="mt-3 px-4 py-1.5 rounded bg-rose-100 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-sm hover:bg-rose-200 dark:hover:bg-rose-900/50 transition-colors"
+            className="mt-3 print:hidden px-4 py-1.5 rounded bg-rose-100 dark:bg-rose-950/30 text-rose-700 dark:text-rose-300 text-sm hover:bg-rose-200 dark:hover:bg-rose-900/50 transition-colors"
           >
             다시 계산
           </button>
@@ -150,7 +156,8 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate }
       {/* 결과 */}
       {result && !isLoading && (
         <>
-          <div className="flex justify-end">
+          {/* 화면 조작 버튼 — 인쇄물에 나가지 않는다(RO2612 view-stock-22) */}
+          <div className="flex justify-end print:hidden">
             <button
               onClick={onCalculate}
               className="px-4 py-1.5 rounded border border-sky-300 text-sky-700 text-sm hover:bg-sky-50 transition-colors dark:text-sky-300"
@@ -166,7 +173,7 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate }
             **별지 제84호서식과 다른 종목들이 통째로 사라진다**.
           */}
           {aggregate ? (
-            <StockTransferTaxResultView {...resultViewProps} aggregate={aggregate} />
+            <StockTransferTaxResultView {...resultViewProps} aggregate={aggregate} aggregateSummary={aggregateSummary} />
           ) : /* PR-4B 국외전출세 — 별도 결과 카드 (ExitTaxResult 타입) */
           form.marketType === "exit_tax" ? (
             <>
@@ -235,7 +242,7 @@ export function Step4({ result, form, error, isLoading, onCalculate, aggregate }
               </PrintSection>
             </>
           ) : (
-            <StockTransferTaxResultView {...resultViewProps} aggregate={aggregate} />
+            <StockTransferTaxResultView {...resultViewProps} aggregate={aggregate} aggregateSummary={aggregateSummary} />
           )}
         </>
       )}

@@ -16,7 +16,7 @@ import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transf
 import type { RowDef, StockAggregateMeta } from "./StockFilingFormTableHelpers";
 import {
   isExitTaxCategory,
-  sectionLabel,
+  filingSectionLabel,
   acquisitionModeLabel,
   taxCategoryLabel,
 } from "./StockFilingFormLabels";
@@ -59,9 +59,9 @@ export function pushAssetAndCostRows(
     // 국외전출세는 §94 각 호의 「양도」가 아니라 §118의9 간주양도다 — 괄호를 붙이면 틀리다.
     label: isExitTaxCategory(result) ? "01. 적용 조문" : "01. 적용 조문 (§94)",
     values: val(
-      sectionLabel(result.appliedSection94),
+      filingSectionLabel(result),
       () => "— (종목별 상이)",
-      (item) => sectionLabel(item.appliedSection94),
+      (item) => filingSectionLabel(item),
     ),
     separatorAfter: false,
   });

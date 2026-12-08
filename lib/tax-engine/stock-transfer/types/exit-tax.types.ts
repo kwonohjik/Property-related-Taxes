@@ -413,6 +413,11 @@ export type ExitTaxResult = {
   holdingDetails: ExitTaxHoldingResult[];
 
   /** §118의11 세율 구분별 분해 — 과세 종목이 있을 때만 */
+  /**
+   * §118의11 100분의 20 **단일세율**을 적용했는가 — 2019.1.1. 전(2018년) 출국분(법률 제16104호 부칙 제13조①).
+   * 이때 `appliedRate`는 0.2, `progressiveDeduction`은 0이다. 누진표 구간이면 undefined(RO2612 view-stock-10).
+   */
+  flatRateBefore2019?: true;
   bucketDetails?: ExitTaxBucketDetail[];
   /**
    * 국외주식등 제외 판정(영 §178의8②) echo — 국외 종목이 하나라도 있을 때만.

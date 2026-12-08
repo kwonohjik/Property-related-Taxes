@@ -57,6 +57,7 @@ import {
   STOCK_FOREIGN_SME_RATE,
   STOCK_FOREIGN_RESIDENT_MIN_YEARS,
 } from "@/lib/tax-engine/legal-codes/stock";
+import { calcStockLocalIncomeTax } from "./stock-transfer-helpers";
 
 // ============================================================
 // 내부 상수
@@ -68,10 +69,6 @@ const BASIC_DEDUCTION_AMOUNT = STOCK_FOREIGN_BASIC_DEDUCTION;
 /** §118② → §118의2 납세의무 요건 — 5년 이상 거주자 */
 const MIN_RESIDENT_YEARS = STOCK_FOREIGN_RESIDENT_MIN_YEARS;
 
-/** 10원 미만 절사 (§47③ 준용 — 지방소득세) */
-function floorTen(n: number): number {
-  return Math.floor(n / 10) * 10;
-}
 
 // ============================================================
 // FS-09: 분할 수령 환산 — 장기할부조건 판정 후 영 §178의5② / ①
@@ -419,9 +416,9 @@ export function calculateForeignStockTax(input: ForeignStockInput): ForeignStock
   // ──────────────────────────────────────────────────────────
   // STEP 11: 지방소득세 §103의3 (10원 미만 절사)
   // ──────────────────────────────────────────────────────────
-  // 지방소득세 = (산출세액 - 외국납부세액공제) × 10%
+  // 지방소득세 — 지방세법 §103의2 순서: 지방 산출세액(산출세액 × 10%) − 외국납부세액공제의 10%(지특법 §97③·§167의2①) → 10원 미만 절사
   const taxAfterCredit = incomeTax - (foreignTaxCreditApplied ?? 0);
-  const localIncomeTax = floorTen(taxAfterCredit * 0.1);
+  const localIncomeTax = calcStockLocalIncomeTax(incomeTax, foreignTaxCreditApplied ?? 0);
 
   // ──────────────────────────────────────────────────────────
   // STEP 11.5: 가산세 (국세기본법 §47조의2·§47조의3·§47조의4)

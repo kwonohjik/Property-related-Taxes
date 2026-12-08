@@ -6,6 +6,9 @@
  */
 
 import { STOCK_MAJOR_PROGRESSIVE_BRACKETS } from "./stock-rate-tables";
+import { applyRate } from "@/lib/tax-engine/tax-utils";
+import { STOCK_EXIT_TAX_CONSTS } from "@/lib/tax-engine/legal-codes/stock";
+import { isExitTaxFlatRateEra } from "@/lib/tax-engine/data/exit-tax-rate-era";
 
 // ============================================================
 // §118의11 → §104①11가목2) 누진세율
@@ -13,15 +16,25 @@ import { STOCK_MAJOR_PROGRESSIVE_BRACKETS } from "./stock-rate-tables";
 // ============================================================
 
 /**
- * §118의11 → §104①11가목2) 준용 산출세액 계산
- * 3억 이하 20% / 초과 25%(누진공제 15,000,000)
+ * §118의11 산출세액 계산 — **출국일**로 세율표를 고른다(RO2612 view-stock-10).
+ *   - 2019.1.1. 전 출국: 양도소득과세표준의 100분의 20 단일세율(2018 시행본 · 법률 제16104호 부칙 제13조①)
+ *   - 2019.1.1. 이후 출국: 3억 이하 20% / 초과 25%(누진공제 15,000,000)
+ * 2018.1.1. 전 출국(국외전출세 적용 전)은 `calculateExitTax`가 먼저 막는다.
  */
-export function applyExitTaxRate(taxBase: number): {
+export function applyExitTaxRate(
+  taxBase: number,
+  departureDate: Date,
+): {
   rate: number;
   progressiveDeduction: number;
   tax: number;
 } {
   if (taxBase <= 0) return { rate: 0, progressiveDeduction: 0, tax: 0 };
+
+  if (isExitTaxFlatRateEra(departureDate)) {
+    const rate = STOCK_EXIT_TAX_CONSTS.FLAT_RATE_PRE2019;
+    return { rate, progressiveDeduction: 0, tax: applyRate(taxBase, rate) };
+  }
 
   for (const bracket of STOCK_MAJOR_PROGRESSIVE_BRACKETS) {
     const max = bracket.max ?? Infinity;

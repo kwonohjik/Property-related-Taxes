@@ -24,6 +24,7 @@ import { taxCategoryLabel } from "@/components/calc/stock-transfer/StockFilingFo
 import { StockTaxpayerHeaderCard } from "@/components/calc/stock-transfer/StockTaxpayerHeaderCard";
 import { KiwoomFetchSourceBadge } from "@/components/calc/KiwoomFetchSourceBadge";
 import { useState, useMemo } from "react";
+import type { ReactNode } from "react";
 import { useStockFilingHeaderMeta } from "@/components/calc/results/useStockFilingHeaderMeta";
 import { StockTransferPenaltySection } from "@/components/calc/results/StockTransferPenaltySection";
 import { MarketSampleDetailCard } from "@/components/calc/results/MarketSampleDetailCard";
@@ -70,6 +71,11 @@ import {
 
 interface StockTransferTaxResultViewProps {
   result: StockTransferResult;
+  /**
+   * 다종목 합산 요약 블록(Calculator가 만든다) — 결과뷰 **끝**의 `aggregate-summary` PrintSection 안에 그린다.
+   * 종전에는 PrintSection 밖이라 출력 항목 선택과 무관하게 항상 인쇄됐다(RO2612 view-stock-22).
+   */
+  aggregateSummary?: ReactNode;
   shareCount: number;
   /** 신고 위반 여부 (가산세 게이트 — none이면 가산세 0) */
   filingViolation?: "none" | "under_report" | "non_report";
@@ -163,6 +169,7 @@ export function StockTransferTaxResultView({
   unlistedValuationMode = "simple",
   acqFaceValueOnly = false,
   aggregate,
+  aggregateSummary,
 }: StockTransferTaxResultViewProps) {
   // 증권거래세는 조정 전 거래대가 기준이다(가격 조정이 적용되면 `result.transferPrice`는 조정 «후» 값) — 카드의 «양도가액 × 세율»이 엔진 값과 맞게
   const rpSaleApplied = result.relatedPartyPriceAdjustment?.sale?.applied === true;
@@ -219,6 +226,7 @@ export function StockTransferTaxResultView({
   const [selectedPrintIds, setSelectedPrintIds] = useState<Set<string>>(() => new Set());
   // 현재 결과뷰에 실제 렌더되는 leaf id
   // 증권거래세 섹션은 stx 존재 시 가용 (totalTax > 0 || warning 게이트는 렌더 조건)
+  const hasAggregateSummary = aggregateSummary != null;
   const stx = result.securitiesTransactionTax;
   const hasStx = stx !== undefined && (stx.totalTax > 0 || Boolean(stx.warning));
   const availablePrintIds = useMemo<Set<StockTransferPrintSectionId>>(
@@ -230,9 +238,10 @@ export function StockTransferTaxResultView({
         "filing-form",
       ];
       if (hasStx) ids.push("securities-transaction-tax");
+      if (hasAggregateSummary) ids.push("aggregate-summary");
       return new Set(ids);
     },
-    [hasStx],
+    [hasStx, hasAggregateSummary],
   );
 
   // 비과세 화면 — **단건만**. 다종목에서 대표 `result`(마지막 종목)가 비과세라고 이 화면으로 가면
@@ -711,6 +720,13 @@ export function StockTransferTaxResultView({
 
       {/* 경고 (항상 인쇄) */}
       <Warnings warnings={result.warnings} />
+
+      {/* 다종목 합산 요약 — 결과뷰 뒤(신고서가 먼저, SO-1). 출력 항목 선택을 따른다(view-stock-22). */}
+      {hasAggregateSummary && (
+        <PrintSection id="aggregate-summary" selectedIds={selectedPrintIds} className="mt-8">
+          {aggregateSummary}
+        </PrintSection>
+      )}
     </div>
   );
 }

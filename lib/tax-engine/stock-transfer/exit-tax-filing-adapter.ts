@@ -111,6 +111,9 @@ export function toStockTransferResultFromExitTax(
     // 국외전출세 전용 값 — 서식의 조건부 행이 읽는다.
     exitDetail: {
       departureDate: meta.departureDate,
+      // 구분이 하나일 때만 — 둘 이상이면 서식이 구분별 표(ExitTaxBucketFilingTable)로 그린다.
+      ...(r.bucketDetails?.length === 1 ? { rateBucket: r.bucketDetails[0].bucket } : {}),
+      ...(r.flatRateBefore2019 ? { flatRateBefore2019: true as const } : {}),
       adjustmentDeduction: r.adjustmentDeduction,
       foreignTaxCreditApplied: r.foreignTaxCreditApplied,
       domesticTaxCreditApplied: r.domesticTaxCreditApplied,

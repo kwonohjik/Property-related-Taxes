@@ -531,7 +531,8 @@ describe("AT-14 unlisted 1900-01-01 행 — 양도일 1998-06-01", () => {
     expect(result.appliedThreshold?.fromDate).toBe("1900-01-01");
     expect(result.appliedThreshold?.shareRatio).toBe(0.05);
     expect(result.appliedThreshold?.marketType).toBe("unlisted");
-    expect(result.appliedThreshold?.marketCap).toBe(Infinity);
+    // 시총 기준 없는 시기 — 결과 echo는 Infinity가 아니라 null(RO2612 view-stock-01: finiteJson 500·JSON null 대응)
+    expect(result.appliedThreshold?.marketCap).toBeNull();
   });
 });
 

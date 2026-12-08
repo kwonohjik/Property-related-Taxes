@@ -19,6 +19,7 @@ import {
   rateGroupLabel,
   taxCategoryLabel,
   rateLabel,
+  exitProgressiveDeductionBasis,
   isForeignStockCategory,
   isExitTaxCategory,
   isOtherAssetStock,
@@ -457,7 +458,7 @@ export function buildRows(
   rows.push({
     // 국외주식 §104①12호에는 누진 구간 자체가 없다 — §55·§104①11 가목2)를 근거로 달면 틀리다.
     label: isExit
-      ? "24.   누진공제 (§118의11 → §104①11 가목2) 준용)"
+      ? `24.   누진공제 (${exitProgressiveDeductionBasis(result)})`
       : allForeign
         ? "24.   누진공제 (§104①12 — 누진 구간 없음)"
         : filingItems.every(isOtherAssetStock)
@@ -628,6 +629,7 @@ export function buildRows(
   });
 
   // 30. 지방소득세 §103의3 — 라벨은 엔진이 실제로 곱한 기준 금액을 적는다(값과 라벨이 갈리지 않게).
+  //     공제가 있으면 지방세법 §103의2 순서(지방 산출세액 − 공제액의 10%)로 적는다(RO2612 X-stock 5).
   const exitD = isExit ? result.exitDetail : undefined;
   const exitCredited =
     (exitD?.adjustmentDeduction ?? 0) + (exitD?.foreignTaxCreditApplied ?? 0) + (exitD?.domesticTaxCreditApplied ?? 0) > 0;
@@ -636,11 +638,11 @@ export function buildRows(
       exitD?.localIncomeTaxAlternative !== undefined
         ? "30. 지방소득세 §103의3 (과세표준에 지방세법 §103의3⑧ 표 적용, 10원 절사)"
         : exitCredited
-          ? "30. 지방소득세 §103의3 (경정 후 세액(산출세액 − 조정·외국납부·비거주자 공제) × 10%, 10원 절사)"
+          ? "30. 지방소득세 §103의3 (산출세액 × 10% − 조정·외국납부·비거주자 공제 × 10%, 10원 절사)"
           : has168_2
             ? "30. 지방소득세 §103의3 (영 §168② 차감 «후» 산출세액 × 10%, 10원 절사)"
             : hasForeignCredit
-              ? "30. 지방소득세 §103의3 ((산출세액 − 외국납부세액공제) × 10%, 10원 절사)"
+              ? "30. 지방소득세 §103의3 (산출세액 × 10% − 외국납부세액공제 × 10%, 10원 절사)"
               : "30. 지방소득세 §103의3 (산출세액 × 10%, 10원 절사)",
     values: val(
       result.localIncomeTax,

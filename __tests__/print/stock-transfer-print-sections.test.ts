@@ -35,6 +35,7 @@ const ALL_LEAVES: StockTransferPrintSectionId[] = [
   "securities-transaction-tax",
   "filing-form",
   "exit-holding-report",
+  "aggregate-summary",
 ];
 
 describe("주식 양도세 선택 출력 레지스트리 — Pre-Do anchor (PR-F3)", () => {

@@ -53,6 +53,12 @@ export interface UnlistedValuationResult {
   acquisitionStdPriceTotal: number;
   /** 환산취득가 총액 = 양도가 × (취득기준시가 / 양도기준시가) */
   totalAcquisitionPrice: number;
+  /**
+   * 환산(영 §176의2②1호) echo — 실제로 나눈 분자(취득 당시 1주당 기준시가)·분모(보정·하한 후 양도 당시 1주당 기준시가).
+   * 환산이 성립한 분기에서만 실린다(신고서 12-1·12-2 — RO2612 r2-misc-output-04). 산식은 바꾸지 않는다.
+   */
+  conversionAcqStdPerShare?: number;
+  conversionTransferStd?: number;
   /** 평가 방법 — [사례 49] "acq_face_value_only" 추가 (취득만 액면가 + 양도 §165④) */
   method: "weighted_avg" | "net_asset_only" | "face_value" | "acq_face_value_only";
   /**
@@ -318,6 +324,8 @@ export function calcUnlistedValuation(
       perShareValue: transferStdPerShare,
       acquisitionStdPriceTotal,
       totalAcquisitionPrice,
+      conversionAcqStdPerShare: acqFaceValuePerShare,
+      conversionTransferStd: transferStdPerShare,
       method: "acq_face_value_only",
       netAssetFloorApplied: floor80Applied,
       transferStdPriceAfterFloor: transferStdPerShare,
@@ -435,6 +443,8 @@ export function calcUnlistedValuation(
       perShareValue: acquisitionStdPricePerShare,
       acquisitionStdPriceTotal,
       totalAcquisitionPrice,
+      conversionAcqStdPerShare: acquisitionStdPricePerShare,
+      conversionTransferStd: naOnly1659.appliedTransferStd,
       method: "net_asset_only",
       netAssetFloorApplied: false, // §165④3 단독 사유 — 80% 하한 미적용
       netAssetOnlyReason: netAssetOnlyBasis,
@@ -599,6 +609,10 @@ export function calcUnlistedValuation(
     perShareValue: acquisitionStdPricePerShare,
     acquisitionStdPriceTotal,
     totalAcquisitionPrice,
+    // 분자·분모가 0이면 환산이 성립하지 않았다(위 경고) — echo하지 않는다.
+    ...(acquisitionStdPricePerShare !== 0 && appliedTransferStd !== 0
+      ? { conversionAcqStdPerShare: acquisitionStdPricePerShare, conversionTransferStd: appliedTransferStd }
+      : {}),
     method: "weighted_avg",
     netAssetFloorApplied,
     netAssetFloorValue,

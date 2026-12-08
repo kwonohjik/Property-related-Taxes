@@ -24,6 +24,7 @@ import { applyExitTaxRate } from "./exit-tax-rate";
  * @param totalDepartureDayValue 출국일 총 간주양도가액 (전 종목 합산)
  * @param actualTransferPricePerShare 실제 양도 1주당 단가 (원화)
  * @param holdings 보유 종목 (실양도 후 전체 종목 단일 주가 적용 — v1 단순화)
+ * @param departureDate 출국일 — §118의11 세율표 연혁(2019.1.1. 전 출국 = 100분의 20 단일세율)
  */
 export function calcAdjustmentDeduction(
   taxBase: number,
@@ -31,6 +32,7 @@ export function calcAdjustmentDeduction(
   totalDepartureDayValue: number,
   actualTransferPricePerShare: number,
   holdings: ExitTaxHolding[],
+  departureDate: Date,
 ): number {
   // 실제 양도가액 합계 = actualTransferPricePerShare × 총 주수
   // (v1: 전 종목 동일 단가 적용 단순화)
@@ -57,7 +59,7 @@ export function calcAdjustmentDeduction(
    */
   const priceDrop = totalDepartureDayValue - actualTransferValue;
   const reducedTaxBase = Math.max(0, taxBase - priceDrop);
-  const deduction = incomeTax - applyExitTaxRate(reducedTaxBase).tax;
+  const deduction = incomeTax - applyExitTaxRate(reducedTaxBase, departureDate).tax;
 
   // 조정공제는 산출세액을 초과할 수 없다 (실양도가가 취득가 아래로 내려간 경우)
   return Math.min(Math.max(0, deduction), incomeTax);

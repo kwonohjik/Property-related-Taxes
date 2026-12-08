@@ -194,7 +194,7 @@ describe("D1-05 비과세 종목이 섞인 다종목 신고서", () => {
   });
 });
 
-describe("D1-13 영 §168² 행은 종목 순서와 무관", () => {
+describe("D1-13 영 §168② 행은 종목 순서와 무관", () => {
   for (const [name, order] of [
     ["과점 → 대주주", [blkInput(), lstInput]],
     ["대주주 → 과점", [lstInput, blkInput()]],
