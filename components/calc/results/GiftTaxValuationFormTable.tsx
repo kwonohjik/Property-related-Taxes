@@ -22,6 +22,7 @@ import type {
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import { PRINT_LANDSCAPE_SHEET } from "@/lib/print/landscape-sheet";
 import {
   toPriorGiftPropertyTypeCode,
@@ -37,6 +38,8 @@ import {
   buppyo1CurrentGiftResults,
   buppyo1PropertyClassCode,
   buppyo1QuantityOrArea,
+  buppyo1UnitPrice,
+  buppyo1UnitPriceDiffers,
 } from "@/lib/calc/gift-valuation-besshi";
 
 // ============================================================
@@ -82,8 +85,8 @@ export interface GiftTaxValuationFormTableProps {
   /** 특례 스트림 자산 id 엔진 echo — 본문에서 뺀다 (별지 제10호의2서식 부표 대상, RO2612 B2-04). */
   specialStreamItemIds?: string[];
   /**
-   * 가업승계 사업무관자산 비율분 엔진 echo — 일반 스트림(별지10호 ⑰)에는 들어가지만 특례 주식 행을 본문에서 빼므로
-   * ⑨에는 없다. 부표1 기재 위치는 국세청 작성 예시 대조 전이라 고지만 한다(값 불변, RO2612 B2 리뷰).
+   * 가업승계 사업무관자산 비율분 엔진 echo — 별지 제10호의2서식 부표 2 ⑬(① − ⑫)으로 계산해 별지 제10호서식 ⑰에
+   * 적는다(부표 2 작성방법 7). 부표1 ⑨에는 넣지 않으므로 안내만 한다(값 불변, RO2612 서식 대조).
    */
   familyBusinessNonBusinessPortion?: number;
   /** §47① 채무인수액 — ⑭ 사전증여가산 역산 시 차감 (별지10호 ㉓ 정합, H-48) */
@@ -197,6 +200,10 @@ export function GiftTaxValuationFormTable({
     disabledTrustExclusion,
   );
   const row9 = computeRow9(currentGiftResults);
+  // ⑥ 단가(할증 전 종가평균)와 ⑦이 ⑤ × ⑥으로 맞지 않는 상장주식 행이 있으면 각주
+  const hasUnitPriceDiff = currentGiftResults.some((vr) =>
+    buppyo1UnitPriceDiffers(itemMap.get(vr.estateItemId), vr),
+  );
   const row14 = resolveRow14(besshi10Rows, aggregatedGiftValue, grossGiftValue, exemptAmount, debtAssumed, donorPaidTax);
   const row15 = computeRow15(
     row9,
@@ -280,7 +287,7 @@ export function GiftTaxValuationFormTable({
               const propertyCode = item ? toEstateItemTypeCode(item.category) : "12";
               const methodCode = item ? toEstateItemValuationMethodCode(item, vr) : "08";
               const quantityOrArea = buppyo1QuantityOrArea(item);
-              const unitPrice = item?.listedStockAvgPrice;
+              const unitPrice = buppyo1UnitPrice(item, vr);
               return (
                 <tr key={vr.estateItemId} data-testid={`row-data-${i + 1}`}>
                   <td className={CELL_CENTER} data-testid="col-property-class">
@@ -481,14 +488,25 @@ export function GiftTaxValuationFormTable({
         210mm×297mm[백상지 80g/㎡]
       </p>
     </div>
+      {hasUnitPriceDiff && (
+        <div className="mt-2" data-testid="buppyo1-unit-price-note">
+          <ToneCard tone="sky" title="⑥ 단가는 할증 전 1주당 종가평균입니다">
+            <p className="text-xs">
+              상장주식 행의 ⑥ 단가는 할증 전 1주당 종가평균(상장주식 평가조서 ⑨)입니다. ⑦ 평가가액에는 최대주주 등
+              할증({VALUATION.LISTED_STOCK_PREMIUM})이나 증자 신주 배당차액 차감({VALUATION.CAPITAL_INCREASE_UNLISTED})이
+              반영되어 있어 ⑤ 수량 × ⑥ 단가와 다릅니다.
+            </p>
+          </ToneCard>
+        </div>
+      )}
       {familyBusinessNonBusinessPortion > 0 && (
         <div className="mt-2" data-testid="buppyo1-fb-nonbusiness-notice">
-          <ToneCard tone="amber" title="가업승계 사업무관자산 비율분 기재 위치 확인 필요">
+          <ToneCard tone="sky" title="가업승계 사업무관자산 비율분은 부표 1에 적지 않습니다">
             <p className="text-xs">
-              사업무관자산 비율분 {formatKRW(familyBusinessNonBusinessPortion)}원은 가업승계 특례 대상이 아니어서
-              ({TAX_CREDIT.FAMILY_BUSINESS_ASSET_EQUIVALENT}) 일반 증여재산가액(별지 제10호서식 ⑰)에 더해 계산했습니다.
-              이 부표 1은 특례 주식 행을 본문에서 빼므로 ⑨ 증여재산가액에는 이 비율분이 들어 있지 않습니다.
-              부표 1에 적을 위치는 국세청 작성 예시로 확인이 필요합니다.
+              가업승계 사업무관자산 비율분 {formatKRW(familyBusinessNonBusinessPortion)}원(가업자산상당액 밖 —{" "}
+              {TAX_CREDIT.FAMILY_BUSINESS_ASSET_EQUIVALENT})은 부표 1에 적지 않습니다 — 별지 제10호의2서식 부표 2
+              ⑬(① − ⑫)으로 계산해 별지 제10호서식 ⑰ 증여재산가액에 더합니다(부표 2 작성방법 7 · 한도 초과분이 있으면
+              그것도 ⑬에 포함). 그래서 이 부표 1 ⑨ 증여재산가액에는 들어가지 않습니다.
             </p>
           </ToneCard>
         </div>

@@ -26,7 +26,7 @@ const grandchildFarmland: GiftTaxInput = {
   donorRelation: "lineal_ascendant_adult",
   donor: "grandparent",
   giftItems: [
-    { id: "farm", category: "cash", name: "농지", marketValue: 500_000_000, isFarmlandGiftReduction: true },
+    { id: "farm", category: "real_estate_land", name: "농지", marketValue: 500_000_000, isFarmlandGiftReduction: true },
   ],
   priorGiftsWithin10Years: [],
   isGenerationSkip: true,

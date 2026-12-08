@@ -942,6 +942,12 @@ export interface PropertyValuationResult {
    * UI/PDF가 본 echo를 single source로 사용 — UI 재계산 금지.
    */
   besshiData?: ListedStockBesshiData;
+  /**
+   * 상장주식 보충평가(§63①1호가목)에서 엔진이 실제로 쓴 1주당 종가평균 echo(할증 전 — 상장주식 평가조서 ⑨).
+   * 일별 그룹 입력이 있으면 그 평균이다(입력칸 `listedStockAvgPrice`와 다를 수 있다).
+   * 증여 부표1 ⑥ 단가 표시 전용 — 시가·감정가 경로와 그 밖 자산은 undefined. 세액 경로는 읽지 않는다.
+   */
+  listedStockClosingAvg?: number;
 }
 
 // ============================================================

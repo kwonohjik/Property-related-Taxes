@@ -75,9 +75,10 @@ describe("#101 증여 부표1 ⑤·⑥", () => {
     expect(pdfText).toContain("84.57");
   });
 
-  it("[B1-3] 긍정 짝 — 상장주식은 종전대로 ⑤ 주식수 · ⑥ 평균단가 (화면·PDF)", () => {
+  it("[B1-3] 긍정 짝 — 상장주식은 ⑤ 주식수 · ⑥ 엔진 종가평균 echo (화면·PDF)", () => {
     const stock = { id: "s", category: "listed_stock", name: "상장주", listedStockShares: 1_234, listedStockAvgPrice: 56_789 } as EstateItem;
-    const { cells, pdfText } = renderBoth([stock], [vr("s", 70_077_626)]);
+    // ⑥은 입력칸이 아니라 엔진이 쓴 종가평균 echo(listedStockClosingAvg)를 읽는다(RO2612 서식 대조)
+    const { cells, pdfText } = renderBoth([stock], [{ ...vr("s", 70_077_626), listedStockClosingAvg: 56_789 }]);
     expect(cells(1).qty).toBe("1,234");
     expect(cells(1).unit).toBe("56,789");
     expect(pdfText).toContain("1,234");

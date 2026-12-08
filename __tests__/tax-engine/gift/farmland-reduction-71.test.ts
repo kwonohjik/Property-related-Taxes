@@ -9,7 +9,7 @@
  *   2019-05-03 농지A 153,754,000  감면신청, 산출세액 20,750,800 (100% 감면)
  *   2021-04-19 농지B 813,066,000  감면신청 — 금번 계산 대상
  *
- * 엔진은 category로 감면 게이팅 안 함(UI 전담) — 평가액 격리 위해 category "cash" 사용.
+ * 엔진은 토지(real_estate_land)에만 §71 감면을 적용한다(RO2612 서식 대조) — 시가 입력이라 평가액 = marketValue.
  * 라운딩: 해설은 천원 단위, 엔진은 원-정확 → ㉮·㉯는 원-정확 probe값을 canonical로 고정,
  *         해설 천원값(307,867 / 505,199)과 ≤2천원 tolerance 교차검증.
  */
@@ -25,7 +25,7 @@ const farmlandB: GiftTaxInput = {
   giftItems: [
     {
       id: "B",
-      category: "cash",
+      category: "real_estate_land",
       name: "농지B",
       marketValue: 813_066_000,
       isFarmlandGiftReduction: true,

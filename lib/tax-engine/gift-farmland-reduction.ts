@@ -197,7 +197,7 @@ export function calcFarmlandGiftReduction(
 /**
  * gift-tax.ts STEP 7.5 orchestrator 헬퍼 — 감면농지 평가액 집계 + 5년 기감면 필터 + 감면 계산.
  *
- * - farmlandValue = Σ valuatedAmounts[idx] (giftItems[idx].isFarmlandGiftReduction)
+ * - farmlandValue = Σ valuatedAmounts[idx] (giftItems[idx]가 토지이고 isFarmlandGiftReduction)
  * - priorReductionWithin5Years = Σ farmlandReductionAmount (giftDate 전 5년 이내, §133 수증자별 누계)
  * - 감면농지 없으면(farmlandValue=0) null 반환 → 기존 동작 불변.
  *
@@ -216,9 +216,13 @@ export function deriveFarmlandReduction(
   aggregatedComputedTax: number,
   priorComputedTax: number,
 ): FarmlandGiftReductionResult | null {
+  // 감면 대상은 토지(real_estate_land)만 — UI 토글 노출 조건과 같은 축. 카테고리를 바꾼 뒤 남은 플래그
+  // (저장된 옛 이력 포함)가 건물·현금·주식에 §71 감면을 계산하던 결함 차단(RO2612 서식 대조).
   const farmlandValue = giftItems.reduce(
     (s, item, idx) =>
-      item.isFarmlandGiftReduction ? s + (valuatedAmounts[idx] ?? 0) : s,
+      item.category === "real_estate_land" && item.isFarmlandGiftReduction
+        ? s + (valuatedAmounts[idx] ?? 0)
+        : s,
     0,
   );
   if (farmlandValue <= 0) return null; // 감면농지 미신청 — 기존 동작 불변

@@ -3,9 +3,11 @@
  *
  *   토글 제목 건수: 특례 2-스트림이면 제목이 valuationResults 전체 건수(특례 자산 포함)라
  *     펼친 본문 당기 행 수와 달랐다 → buppyo1CurrentGiftResults(…).length.
- *   가업승계 사업무관자산 비율분: 엔진은 비율분을 일반 스트림(별지10호 ⑰)에 넣지만 부표1은 특례 주식 행을
- *     통째로 빼므로 ⑨에 비율분이 없다(별지 제10호서식 작성방법 5는 ⑨ + 한도 초과분만 더한다).
- *     부표1 기재 위치는 국세청 작성 예시 대조 전이라 확인 필요 — 결과 부표1에 고지만 한다(값 불변).
+ *   가업승계 사업무관자산 비율분: 엔진은 비율분을 일반 스트림(별지10호 ⑰)에 넣고 부표1은 특례 주식 행을
+ *     통째로 빼므로 ⑨에 비율분이 없다. 서식상 비율분은 별지 제10호의2서식 부표 2 ⑬ 「증여재산가액 (① - ⑫)」
+ *     (한도 안이면 ⑫ = ⑥ 가업자산상당액이라 ⑬ = 비율분, 한도를 넘으면 초과분도 포함)이고, 부표 2 작성방법 7이
+ *     이 ⑬을 별지 제10호서식 ⑰에 적게 한다 — 부표1에는 적지 않는다는 확정 안내(정보 톤, 값 불변, RO2612 서식 대조).
+ *     별지 제10호서식 작성방법 5 나목은 「⑧ 합계액이 최대 600억원을 초과하는 경우」 조건부라 한도 안 사례 근거로 쓰지 않는다.
  */
 import { afterEach } from "vitest";
 import { describe } from "vitest";
@@ -82,7 +84,7 @@ describe("[B2 리뷰] 부표1 토글 제목 건수 = 본문 당기 행 수", () 
   });
 });
 
-describe("[B2 리뷰] 가업승계 사업무관자산 비율분 — 부표1 기재 위치 확인 필요 고지", () => {
+describe("[B2 리뷰] 가업승계 사업무관자산 비율분 — 부표1에 적지 않는다는 확정 안내", () => {
   const FB = { isFiledOnTime: true, specialTreatment: "family_business", familyBusinessYears: 15 } as never;
   const stock = (over: Partial<EstateItem>) =>
     ({ id: "s", category: "unlisted_stock", name: "가업주식", marketValue: 5_000_000_000, ...over }) as EstateItem;
@@ -98,11 +100,18 @@ describe("[B2 리뷰] 가업승계 사업무관자산 비율분 — 부표1 기�
     expect(screen.getByTestId("row-9-gross").textContent?.trim()).toBe("0");
   });
 
-  it("부표1에 금액과 함께 확인 필요 고지", () => {
+  it("부표1에 금액과 함께 확정 안내 — 부표 2 ⑬(① − ⑫) → 별지 제10호서식 ⑰ · 정보 톤", () => {
     render(<GiftTaxValuationFormTable {...tableProps(r, items)} />);
     const notice = screen.getByTestId(NOTICE);
-    expect(notice.textContent).toContain("가업승계 사업무관자산 비율분 기재 위치 확인 필요");
+    expect(notice.textContent).toContain("가업승계 사업무관자산 비율분은 부표 1에 적지 않습니다");
     expect(notice.textContent).toContain("1,000,000,000원");
+    expect(notice.textContent).toContain("부표 2 ⑬(① − ⑫)");
+    expect(notice.textContent).toContain("별지 제10호서식 ⑰");
+    expect(notice.textContent).toContain("한도 초과분");
+    expect(notice.textContent).not.toContain("확인 필요");
+    expect(notice.textContent).not.toContain("나목");
+    expect(notice.innerHTML).toContain("border-sky-200");
+    expect(notice.innerHTML).not.toContain("amber");
   });
 
   it("결과 화면이 엔진 echo를 부표1에 넘긴다", () => {

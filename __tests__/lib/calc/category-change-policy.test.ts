@@ -207,9 +207,9 @@ describe("computeLossFields", () => {
 // LOSS_FIELD_LABELS — 한국어 라벨 매트릭스
 // ============================================================
 
-describe("LOSS_FIELD_LABELS — 한국어 라벨 16건", () => {
-  it("16개 필드 모두 정의 (§61⑤ 미임대 3필드 포함)", () => {
-    expect(Object.keys(LOSS_FIELD_LABELS)).toHaveLength(16);
+describe("LOSS_FIELD_LABELS — 한국어 라벨 17건", () => {
+  it("17개 필드 모두 정의 (§61⑤ 미임대 3필드·§71 감면 플래그 포함)", () => {
+    expect(Object.keys(LOSS_FIELD_LABELS)).toHaveLength(17);
   });
 
   it("주요 라벨 sample", () => {
