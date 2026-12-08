@@ -87,11 +87,11 @@ describe("부담부증여 별지 제10호서식 행 전달", () => {
   it("BG-B10-3: 요약 8필드 ↔ 서식 행 5축 일치", () => {
     const g = calc().transferBurdenedGiftBreakdown!.giftTax!;
     const rows = g.besshi10Rows;
-    expect(amountOf(rows, "㉚")).toBe(g.taxBase); // 과세표준
-    expect(amountOf(rows, "㉜")).toBe(g.computedTax); // 산출세액
-    expect(amountOf(rows, "㊵")).toBe(g.filingCredit); // 신고세액공제 §69
-    expect(amountOf(rows, "㊺")).toBe(g.finalTax); // 자진납부할 세액(합계액)
-    expect(amountOf(rows, "㊳")).toBe(g.priorGiftCredit ?? 0); // 기납부세액 §58
+    expect(amountOf(rows, "㉞")).toBe(g.taxBase); // 과세표준
+    expect(amountOf(rows, "㊱")).toBe(g.computedTax); // 산출세액
+    expect(amountOf(rows, "㊹")).toBe(g.filingCredit); // 신고세액공제 §69
+    expect(amountOf(rows, "㊿")).toBe(g.finalTax); // 자진납부할 세액(합계액)
+    expect(amountOf(rows, "㊷")).toBe(g.priorGiftCredit ?? 0); // 기납부세액 §58
   });
 
   /**

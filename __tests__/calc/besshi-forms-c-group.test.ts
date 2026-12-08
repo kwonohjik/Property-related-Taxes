@@ -3,8 +3,8 @@
  *
  * pdf_table_row_one_to_one_mapping: 서식 각 칸 = 엔진 단일진실. 자기산식이 성립해야 한다.
  *
- * - M-11 별지10호: 조특법 §71 영농자녀 농지 감면세액이 finalTax에서만 차감(㊺)되고 어느 행에도
- *     없어 ㊲(세액공제 합계) 산식과 ㊺가 어긋남 → ㊶·㊲에 farmlandReduction 합산.
+ * - M-11 별지10호: 조특법 §71 영농자녀 농지 감면세액이 finalTax에서만 차감(㊿)되고 어느 행에도
+ *     없어 ㊶(세액공제 합계) 산식과 ㊿가 어긋남 → ㊺·㊶에 farmlandReduction 합산.
  * - M-12/M-13 별지6호의2: ⑩ 공제대상액이 §23의2 시기별 공제율(2016~ 80%·2009~ 40%) 미반영이라
  *     rate<1 상속에서 ⑫=min(⑩,⑪) 자체모순 → ⑩ = rawDeduction(base×rate)로 정합.
  */
@@ -42,16 +42,16 @@ describe("M-11 별지10호 §71 농지 감면세액 행 정합", () => {
   const rows = r.besshi10Rows ?? [];
   const amt = (n: string) => rows.find((x) => x.number === n)?.amount ?? 0;
 
-  it("[M11] ㊶ 그 밖의 공제·감면 = specialTreatment + §71 감면(79,249,200), ㊲ = totalTaxCredit + 감면", () => {
+  it("[M11] ㊺ 그 밖의 공제·감면 = specialTreatment + §71 감면(79,249,200), ㊶ = totalTaxCredit + 감면", () => {
     const farmland = r.farmlandReductionDetail?.reductionAmount ?? 0;
     expect(farmland).toBe(79_249_200);
-    expect(amt("㊶")).toBe((r.creditDetail.specialTreatmentCredit ?? 0) + farmland); // 79,249,200
-    expect(amt("㊲")).toBe(r.totalTaxCredit + farmland); // 103,901,380
+    expect(amt("㊺")).toBe((r.creditDetail.specialTreatmentCredit ?? 0) + farmland); // 79,249,200
+    expect(amt("㊶")).toBe(r.totalTaxCredit + farmland); // 103,901,380
   });
 
-  it("[M11] ㊺ 자진납부세액 = finalTax = ㉞ − ㊲ (농지감면 반영 후 자기정합)", () => {
-    expect(amt("㊺")).toBe(r.finalTax); // 126,144,620
-    expect(amt("㉞") - amt("㊲")).toBe(r.finalTax);
+  it("[M11] ㊿ 자진납부세액 = finalTax = ㊳ − ㊶ (농지감면 반영 후 자기정합)", () => {
+    expect(amt("㊿")).toBe(r.finalTax); // 126,144,620
+    expect(amt("㊳") - amt("㊶")).toBe(r.finalTax);
   });
 });
 

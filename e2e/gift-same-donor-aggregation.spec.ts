@@ -58,7 +58,7 @@ test.describe("§47② 관계가 같은 다른 사람", () => {
     await page.getByRole("textbox", { name: "10년 내 기사용 증여재산공제 합계" }).fill("10000000");
 
     await calcAndWaitResult(page, { taxType: "gift", timeout: 60_000 });
-    await expect(cell(page, "㊺")).toContainText("29,100,000");
+    await expect(cell(page, "㊿")).toContainText("29,100,000");
     await expect(page.getByTestId("gift-result-prior-different-donor-0")).toBeVisible();
   });
 
@@ -69,7 +69,7 @@ test.describe("§47② 관계가 같은 다른 사람", () => {
     await closePriorGiftModal(page);
     await nextSteps(page, 1);
     await calcAndWaitResult(page, { taxType: "gift", timeout: 60_000 });
-    await expect(cell(page, "㊺")).toContainText("37,830,000");
+    await expect(cell(page, "㊿")).toContainText("37,830,000");
     await expect(page.getByTestId("gift-result-prior-different-donor-0")).toHaveCount(0);
   });
 });
@@ -104,7 +104,7 @@ test.describe("§47② 동시증여 — 관계가 같은 다른 사람", () => {
 
     await page.getByTestId("sim-card-0-same-donor-different").check();
     await calcAndWaitResult(page, { taxType: "gift", timeout: 60_000 });
-    await expect(cell(page, "㊺")).toContainText("9,215,000");
+    await expect(cell(page, "㊿")).toContainText("9,215,000");
     await expect(page.getByTestId("sim-result-header-0")).toBeVisible();
     await expect(page.getByText("18,430,000").first()).toBeVisible();
   });

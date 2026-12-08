@@ -561,7 +561,7 @@ export function calcGiftTaxTwoStream(
     ...(totalPenalty > 0
       ? { totalPayableWithPenalty: finalTax + totalPenalty }
       : {}),
-    // 🔴 G-07 B3 — 납부지연가산세 (별지10호 ㊸). 공익법인 가산세(상증법 §78③~⑮)는 범위 밖이다.
+    // 🔴 G-07 B3 — 납부지연가산세 (별지10호 ㊽). 공익법인 가산세(상증법 §78③~⑮)는 범위 밖이다.
     latePaymentPenalty: latePaymentResult.penalty,
     ...(latePaymentResult.penalty > 0 || latePaymentResult.exclusionApplied
       ? { latePaymentPenaltyDetail: latePaymentResult }
@@ -599,8 +599,8 @@ export function calcGiftTaxTwoStream(
         }
       : {}),
   };
-  // H-47: 별지10호 ㊺ 자진납부는 서식 산식(㉞ 산출세액계 − 세액공제)상 일반 스트림 결정세액이어야 한다.
-  //   partialResult.finalTax는 특례+일반(+합산배제) combined이므로 그대로 쓰면 ㊺가 filingFormRows ⑫와 어긋난다.
+  // H-47: 별지10호 ㊿ 자진납부는 서식 산식(㊳ 산출세액 계 − 세액공제)상 일반 스트림 결정세액이어야 한다.
+  //   partialResult.finalTax는 특례+일반(+합산배제) combined이므로 그대로 쓰면 ㊿가 filingFormRows ⑫와 어긋난다.
   //   → 일반 스트림 결정세액(ordinaryFinalTax)으로 교체. 특례·합산배제는 별도 카드(specialStreamTax·aggregationExcludedDetail).
   const besshi10Rows = buildBesshi10Rows(
     input,

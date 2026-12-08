@@ -193,20 +193,20 @@ describe("B3-P2 route 관통 — ⑫가 strip 하면 RED", () => {
     expect(r.latePaymentPenaltyDetail!.exclusionApplied).toBe("revalued_after_timely_filing");
   });
 
-  it("B3-P2-4: 🔴 별지10호 ㊸ 가 dash 에서 금액으로 바뀐다", async () => {
+  it("B3-P2-4: 🔴 별지10호 ㊽ 가 dash 에서 금액으로 바뀐다", async () => {
     const none = await post();
     const late = await post(LATE_BODY);
-    const row = (r: Res) => r.besshi10Rows!.find((x) => x.number === "㊸")!;
+    const row = (r: Res) => r.besshi10Rows!.find((x) => x.number === "㊽")!;
     expect(row(none).display).toBe("dash");
     expect(row(late).display).toBe("amount");
     expect(row(late).amount).toBe(2_178_000);
   });
 
-  it("B3-P2-5: 🔑 별지10호 ㊺ 항등식이 그대로 성립한다 (㊸ 가 산식에 들어 있다)", async () => {
+  it("B3-P2-5: 🔑 별지10호 ㊿ 항등식이 그대로 성립한다 (㊽ 가 산식에 들어 있다)", async () => {
     const late = await post(LATE_BODY);
     const get = (n: string) => late.besshi10Rows!.find((x) => x.number === n)!.amount;
-    expect(get("㊺")).toBe(
-      get("㉞") + get("㉟") - get("㊱") - get("㊲") + get("㊷") + get("㊸") + get("㊹"),
+    expect(get("㊿")).toBe(
+      get("㊳") + get("㊴") - get("㊵") - get("㊶") - get("㊻") + get("㊼") + get("㊽") + get("㊾"),
     );
   });
 });

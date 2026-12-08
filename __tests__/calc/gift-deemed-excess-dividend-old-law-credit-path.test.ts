@@ -82,12 +82,12 @@ describe("구법 초과배당 소득세 상당액 — 이관 → 증여세 산�
     expect(r.finalTax).toBe(339_888_000);
   });
 
-  it("신고서 항등식: 별지10호 ㊶·㊲·㊺ · 12행 산식 문구", () => {
+  it("신고서 항등식: 별지10호 ㊺·㊶·㊿ · 12행 산식 문구", () => {
     const r = calcGiftTax(wizard([prefillItem("2019-06-01")]));
     const row = (n: string) => r.besshi10Rows!.find((x) => x.number === n)!.amount;
-    expect(row("㊶")).toBe(4_164_600_000);
-    expect(row("㊲")).toBe(r.totalTaxCredit);
-    expect(row("㊺")).toBe(row("㉞") - row("㊲"));
+    expect(row("㊺")).toBe(4_164_600_000);
+    expect(row("㊶")).toBe(r.totalTaxCredit);
+    expect(row("㊿")).toBe(row("㊳") - row("㊶"));
     const last = r.filingFormRows!.at(-1)!;
     expect(last.formula).toContain("초과배당 소득세 상당액");
   });

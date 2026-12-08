@@ -473,7 +473,7 @@ export function calcGiftTax(
     appraisalFeeTotal: appraisalFee.total,
   });
 
-  // 분납 (§70②) — finalTax 산출 후 내부 계산 (순환 회피). 별지10호 ㊼ cashDeferred echo.
+  // 분납 (§70②) — finalTax 산출 후 내부 계산 (순환 회피). 별지10호 (52) cashDeferred echo.
   const installmentSplit = calcInstallmentSplit({
     payableTax: combinedFinalTax,
     applyInstallmentSplit: input.applyInstallmentSplit ?? false,
@@ -557,14 +557,14 @@ export function calcGiftTax(
     ...(totalPenalty > 0
       ? { totalPayableWithPenalty: combinedFinalTax + totalPenalty }
       : {}),
-    // 🔴 G-07 B3 — 납부지연가산세 (별지10호 ㊸). 공익법인 가산세(상증법 §78③~⑮)는 범위 밖이다.
+    // 🔴 G-07 B3 — 납부지연가산세 (별지10호 ㊽). 공익법인 가산세(상증법 §78③~⑮)는 범위 밖이다.
     latePaymentPenalty: latePaymentResult.penalty,
     ...(latePaymentResult.penalty > 0 || latePaymentResult.exclusionApplied
       ? { latePaymentPenaltyDetail: latePaymentResult }
       : {}),
     publicInterestPenalty: 0,
     installmentPayment: 0,
-    cashDeferred: installmentSplit.splitAmount, // §70② 분납 (별지10호 ㊼)
+    cashDeferred: installmentSplit.splitAmount, // §70② 분납 (별지10호 (52))
     // 조특법 §71 농지 감면 detail (gift-farmland-reduction-71) — 미신청 시 null
     farmlandReductionDetail: farmlandReductionResult
       ? toFarmlandReductionDetail(farmlandReductionResult)
@@ -587,7 +587,7 @@ export function calcGiftTax(
 
   // H-45·H-46: 별지10호는 일반 스트림(§55①4호) 서식 — 합산배제분은 aggregationExcludedDetail 별도 카드.
   //   partialResult의 grossGiftValue·taxBase·computedTax·totalTaxCredit·finalTax는 합산배제를 더한 combined이므로
-  //   그대로 쓰면 ㉓ 사전증여가산 0붕괴(netCurrent 팽창)·㉚㉜㊲㊺가 서식 산식(㉔−공제)과 어긋난다.
+  //   그대로 쓰면 ㉓ 사전증여가산 0붕괴(netCurrent 팽창)·㉞㊱㊶㊿가 서식 산식(㉔−공제)과 어긋난다.
   //   → 일반 스트림(pre-combine) 로컬로 교체해 서식 자기정합 유지.
   const besshi10Source = aggExcl
     ? { ...partialResult, grossGiftValue, taxBase, computedTax, totalTaxCredit, finalTax }

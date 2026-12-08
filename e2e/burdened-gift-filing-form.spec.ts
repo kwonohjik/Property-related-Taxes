@@ -72,7 +72,7 @@ test.describe("부담부증여 결과탭 — 증여세 신고서 양식", () => 
     await calcTo(page, "5000000000"); // C 50억 > B 41.2억 → 무상이전분 8.8억
     await expect(page.locator(FORM)).toHaveCount(1);
     await expect(
-      page.getByText("증여세 신고서 양식 (별지 제10호서식 [2020.03.13. 개정])"),
+      page.getByText("증여세 신고서 양식 (별지 제10호서식 〈개정 2026. 3. 20.〉)"),
     ).toBeVisible();
   });
 

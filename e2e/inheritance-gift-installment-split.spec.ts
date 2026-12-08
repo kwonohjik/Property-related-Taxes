@@ -6,7 +6,7 @@
  *   SPLIT-2 (상속) 연부연납 ON → 분납 토글 disabled (배타, §70② 단서)
  *   SPLIT-3 (상속) 분납 OFF + 결정세액 1천만 초과 → 분납 안내 카드(최대 분납액)
  *   SPLIT-4 (상속) 결정세액 1천만 이하 → 분납 카드 비표시
- *   SPLIT-5 (증여) 분납 토글 ON → 분납 일정 카드 + 별지10호 "현금 분납" 연동
+ *   SPLIT-5 (증여) 분납 토글 ON → 분납 일정 카드 + 별지10호 (52) 분납 연동
  *
  * 시나리오(상속): 자녀 1명 — 토지 30억(10,000,000원/㎡ × 300㎡)
  *   → 일괄공제 5억 → 결정세액 >2천만 (분납·연부연납 적격)
@@ -136,7 +136,7 @@ test.describe("분납 §70② (상속·증여)", () => {
     await expect(page.getByTestId("split-payment-card")).toHaveCount(0);
   });
 
-  test("SPLIT-5 (증여) 분납 ON → 분납 일정 카드 + 별지10호 현금 분납", async ({
+  test("SPLIT-5 (증여) 분납 ON → 분납 일정 카드 + 별지10호 (52) 분납", async ({
     page,
   }) => {
     test.setTimeout(90_000);
@@ -159,7 +159,15 @@ test.describe("분납 §70② (상속·증여)", () => {
     await expect(page.getByTestId("split-payment-first")).toBeVisible();
     await expect(page.getByTestId("split-payment-second")).toBeVisible();
 
-    // 별지10호 ㊼ "현금 분납" 행 노출 (엔진 cashDeferred echo)
-    await expect(page.getByText("현금 분납").first()).toBeVisible();
+    // 별지10호(개정 2026. 3. 20.) (52) 분납 = 같은 화면 분납 일정 카드의 2차 분납액 (엔진 cashDeferred echo).
+    // (52) 행은 분납 0원이어도 늘 렌더되므로 행 존재가 아니라 금액을 대조한다.
+    const secondAmount = (
+      (await page.getByTestId("split-payment-second").textContent()) ?? ""
+    ).trim();
+    expect(secondAmount).toMatch(/^[1-9][\d,]*$/);
+    // 앞뒤가 숫자·콤마가 아니어야 한다 — 「5,000,000」이 「15,000,000」에 부분 일치하지 않도록.
+    await expect(page.getByTestId("besshi10-0-(52)")).toContainText(
+      new RegExp(`(?<![\\d,])${secondAmount}(?![\\d,])`),
+    );
   });
 });

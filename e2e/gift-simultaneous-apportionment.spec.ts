@@ -94,9 +94,12 @@ test.describe("동시증여 증여재산공제 안분 (상증령 §46①2호)", 
 
     await calcAndWaitResult(page, { taxType: "gift" });
 
-    // 결과: 건0 별지 제10호 ㉖ 증여재산공제 (혼인·출산공제 §53의2 안분 포함) = 97,500,000
+    // 결과: 건0 별지 제10호(개정 2026. 3. 20.) 공제 97,500,000 = ㉖ 직계존속 §53 안분 32,500,000 + ㉙ 혼인 §53의2 안분 한도 65,000,000
     await expect(
       page.locator('[data-testid="besshi10-0-㉖"]'),
-    ).toContainText("97,500,000");
+    ).toContainText("32,500,000");
+    await expect(
+      page.locator('[data-testid="besshi10-0-㉙"]'),
+    ).toContainText("65,000,000");
   });
 });

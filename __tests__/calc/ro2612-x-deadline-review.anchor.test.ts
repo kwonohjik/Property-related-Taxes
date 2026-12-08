@@ -138,7 +138,7 @@ describe("§70② 분납 신설 전 — 상속 별지9호 ㊹·⑧", () => {
   });
 });
 
-describe("§70② 분납 신설 전 — 증여 엔진 cashDeferred(별지10호 ㊼)·⑧", () => {
+describe("§70② 분납 신설 전 — 증여 엔진 cashDeferred(별지10호 (52))·⑧", () => {
   const gift = (giftDate: string): GiftTaxInput => ({
     giftDate,
     donorRelation: "lineal_ascendant_adult",

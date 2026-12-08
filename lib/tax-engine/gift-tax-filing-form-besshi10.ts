@@ -1,8 +1,10 @@
 /**
- * 별지 제10호서식 [2020.03.13. 개정] 행 빌더.
+ * 별지 제10호서식 <개정 2026. 3. 20.> 행 빌더.
  * "증여세과세표준신고 및 자진납부계산서 (기본세율 적용 증여재산 신고용)"
  *
- * 좌측 20행 (⑰~㊱) + 우측 13행 (㊲~㊺ 9 + 납부방법 헤더 1 + ㊻㊼ 2 + 신고납부 도출 1) = 총 33행.
+ * 칸 번호·행 구성은 KoreanLaw MCP get_annexes(상속세 및 증여세법 시행규칙, bylSeq 001000) 원문 기준.
+ * 좌측 23행 (⑰~㊴) + 우측 15행 (㊵~㊿ 11 + 납부방법 헤더 1 + (51)(52)(53) 3) = 총 38행.
+ * (종전 [2020.03.13. 개정] 서식은 ㉖ 「직계존비속」 하나에 혼인·출산 공제까지 담고 ㉚ 과세표준·㊺ 자진납부였다 — RO2612 pdf-besshi-gift-stock-03)
  *
  * 호출처: gift-tax.ts 의 calcGiftTax() 마지막 단계 (엔진 attach).
  * UI 는 result.besshi10Rows 만 읽는다.
@@ -19,6 +21,7 @@ import type {
 } from "./types/inheritance-gift.types";
 import type { TaxBracket } from "./types";
 import { GIFT } from "./legal-codes";
+import { TAX_CREDIT } from "./legal-codes";
 
 // ============================================================
 // donor 그룹 (GiftDonorRelation 실측 8값 — lineal_ascendant 는 enum 에 없음)
@@ -37,30 +40,58 @@ const OTHER_RELATIVE_DONORS: GiftDonorRelation[] = ["sibling", "other_relative"]
 // ============================================================
 
 /**
- * 증여재산공제 (㉕·㉖·㉗) 분기.
+ * 증여재산공제 (㉕~㉚) 분기 — 작성방법 7: ㉕~㉘은 증여자 기준.
  * - 배우자 → ㉕ (relationDeduction)
- * - 직계존속(부·모·조부모) → ㉖ (relationDeduction + marriageBirthDeduction[§53의2])
- * - 직계비속 → ㉖ (relationDeduction 만, §53의2 미적용)
- * - 기타 친족(형제자매·기타) → ㉗ (relationDeduction)
+ * - 직계존속(부·모·조부모) → ㉖ (relationDeduction) · 혼인 ㉙ · 출산 ㉚ (§53의2 — marriageBirthDeduction)
+ * - 직계비속 → ㉗ (relationDeduction, §53의2 미적용)
+ * - 기타 친족(형제자매·기타) → ㉘ (relationDeduction)
  * - 기타(other) → 모두 0
  */
 function deriveRelationDeductionSplit(
   donor: GiftDonorRelation,
   d: GiftDeductionResult,
-): { spouse: number; lineal: number; other: number } {
+): { spouse: number; ascendant: number; descendant: number; other: number } {
   const rel = d.relationDeduction;
-  const mb = d.marriageBirthDeduction;
-  if (donor === "spouse") return { spouse: rel, lineal: 0, other: 0 };
-  if (LINEAL_ASCENDANT_DONORS.includes(donor)) {
-    return { spouse: 0, lineal: rel + mb, other: 0 };
-  }
-  if (LINEAL_DESCENDANT_DONORS.includes(donor)) {
-    return { spouse: 0, lineal: rel, other: 0 };
-  }
-  if (OTHER_RELATIVE_DONORS.includes(donor)) {
-    return { spouse: 0, lineal: 0, other: rel };
-  }
-  return { spouse: 0, lineal: 0, other: 0 };
+  const zero = { spouse: 0, ascendant: 0, descendant: 0, other: 0 };
+  if (donor === "spouse") return { ...zero, spouse: rel };
+  if (LINEAL_ASCENDANT_DONORS.includes(donor)) return { ...zero, ascendant: rel };
+  if (LINEAL_DESCENDANT_DONORS.includes(donor)) return { ...zero, descendant: rel };
+  if (OTHER_RELATIVE_DONORS.includes(donor)) return { ...zero, other: rel };
+  return zero;
+}
+
+/**
+ * ㉙ 혼인 · ㉚ 출산 (작성방법 8·9 — 부표3 ⑯·⑰) 칸 배분.
+ * 엔진은 §53의2③ 통합한도(1억)를 적용한 **합계**(marriageBirthDeduction)만 낸다. 입력한 혼인·출산 금액이
+ * 그 합계와 같으면 각 칸에 그대로 싣는다. 합계가 입력보다 줄었으면(통합한도·10년 내 기공제 차감·동시증여 안분 등
+ * 원인을 가리지 않는다) 혼인 칸부터 채우고 나머지를 출산 칸에 싣는다
+ * (부표3 작성방법 3: 공제받을 수 있는 금액을 한도로 「각각 구분하여」 적는다 — 구분은 신고인이 정한다).
+ * 두 칸의 합은 항상 엔진 공제액이다(㉞ 자기정합).
+ */
+function deriveMarriageBirthSplit(
+  input: GiftTaxInput,
+  d: GiftDeductionResult,
+): { marriage: number; birth: number; capped: boolean } {
+  const total = d.marriageBirthDeduction;
+  if (total <= 0) return { marriage: 0, birth: 0, capped: false };
+  const marriageIn = Math.max(0, input.deductionInput?.marriageExemption ?? 0);
+  const birthIn = Math.max(0, input.deductionInput?.birthExemption ?? 0);
+  const marriage = Math.min(marriageIn, total);
+  const birth = total - marriage;
+  return { marriage, birth, capped: marriageIn > 0 && birthIn > 0 && marriageIn + birthIn > total };
+}
+
+/** 현행 서식 판본 — 화면·PDF 헤더 표기 단일 소스 */
+export const BESSHI10_CURRENT_EDITION = "개정 2026. 3. 20.";
+/** 종전 서식 판본 — 이 빌더 전환 전에 저장된 결과(구 번호 행 배열)용 */
+const BESSHI10_LEGACY_EDITION = "개정 2020. 3. 13.";
+
+/**
+ * 행 배열이 어느 판본의 칸 번호로 만들어졌는지 — 현행 서식에만 있는 「㊿ 자진납부할 세액」 칸으로 판별한다.
+ * 이력(IndexedDB)에 저장된 옛 결과는 구 번호 그대로 렌더되므로 헤더도 그 판본을 적어야 한다.
+ */
+export function besshi10FormEditionLabel(rows: readonly FilingFormRow[]): string {
+  return rows.some((r) => r.number === "㊿") ? BESSHI10_CURRENT_EDITION : BESSHI10_LEGACY_EDITION;
 }
 
 /**
@@ -101,7 +132,7 @@ function derivePriorGiftAddition(
 }
 
 /**
- * ㉛ 적용 세율 라벨 (예: "40%").
+ * ㉟ 적용 세율 라벨 (예: "40%").
  * brackets: { min, max: number | null, rate, deduction }.
  */
 function resolveBracketLabel(
@@ -120,7 +151,7 @@ function resolveBracketLabel(
 // ============================================================
 
 /**
- * 🔴 G-07: 가산세 3칸(㊷㊸㊹) 공용 빌더 — **0이면 「—」**.
+ * 🔴 G-07: 가산세 3칸(㊼㊽㊾)·㊻ 가업승계 납부유예 공용 빌더 — **0이면 「—」**.
  *
  * 별지9호의 `amtRow`(`lib/calc/filing-form-9-data.ts:79`)와 같은 규칙이다:
  * `display: amount > 0 ? "amount" : "dash"`. 계산하지 않은 칸에 0을 적으면
@@ -149,6 +180,7 @@ export function buildBesshi10Rows(
 ): FilingFormRow[] {
   const r = partialResult;
   const split = deriveRelationDeductionSplit(input.donor, r.deductionDetail);
+  const mbSplit = deriveMarriageBirthSplit(input, r.deductionDetail);
   const priorAddition = derivePriorGiftAddition(r);
   // §36 대납 gross-up 재차증여분(D). ㉓ 증여재산가산액은 순수 §47② 합산만 유지(대납 오귀속 방지, C-10),
   // ㉔ 증여세과세가액은 D 포함(aggregatedGiftValue)이므로 D>0이면 ㉔ 산식 라벨에 대납분을 명시해 자기정합 유지.
@@ -162,11 +194,11 @@ export function buildBesshi10Rows(
   const reportPay = Math.max(0, r.finalTax - installment - cashDef);
 
   // §71 영농자녀 농지 감면세액 — finalTax에서 totalTaxCredit과 별도로 차감되므로(gift-tax.ts),
-  // 별지10호에서는 "그 밖의 공제·감면세액(㊶)"·"세액공제 합계(㊲)"에 합산해 ㊺=finalTax 자기정합 (M-11).
+  // 별지10호에서는 "그 밖의 공제·감면세액(㊺)"·"세액공제 합계(㊶)"에 합산해 ㊿=finalTax 자기정합 (M-11).
   const farmlandReduction = r.farmlandReductionDetail?.reductionAmount ?? 0;
 
   return [
-    // ===== LEFT 20행 (⑰~㊱) =====
+    // ===== LEFT 23행 (⑰~㊴) =====
     { number: "⑰", column: "left", label: "증여재산가액",                    amount: r.grossGiftValue,                          display: "amount", lawRef: "상증법 §60" },
     { number: "⑱", column: "left", label: "비과세재산가액",                  amount: r.exemptAmount,                            display: "amount", lawRef: "§46·§46의2" },
     { number: "⑲", column: "left", label: "공익법인 출연재산가액 (불산입)",  amount: r.publicInterestExclusion ?? 0,            display: "amount", lawRef: "§48" },
@@ -175,43 +207,50 @@ export function buildBesshi10Rows(
     { number: "㉒", column: "left", label: "채무액",                          amount: r.debtAssumed ?? 0,                        display: "amount", lawRef: "§47" },
     { number: "㉓", column: "left", label: "증여재산가산액",                  amount: priorAddition,                             display: "amount", formula: "동일인 10년 합산", lawRef: "§47②" },
     { number: "㉔", column: "left", label: "증여세과세가액",                  amount: r.aggregatedGiftValue,                     display: "amount", formula: donorPaidTaxAddition > 0 ? "⑰−⑱−⑲−⑳−㉑−㉒+㉓+대납 재차증여(§36)" : "⑰−⑱−⑲−⑳−㉑−㉒+㉓", lawRef: "§47" },
-    { number: "㉕", column: "left", label: "증여재산공제 — 배우자",           amount: split.spouse,                              display: "amount", lawRef: "§53" },
-    { number: "㉖", column: "left", label: "증여재산공제 — 직계존비속",       amount: split.lineal,                              display: "amount", lawRef: "§53·§53의2" },
-    { number: "㉗", column: "left", label: "증여재산공제 — 그 밖의 친족",     amount: split.other,                               display: "amount", lawRef: "§53" },
-    { number: "㉘", column: "left", label: "재해손실공제",                    amount: r.disasterLossDeduction ?? 0,              display: "amount", lawRef: "§54" },
-    { number: "㉙", column: "left", label: "감정평가수수료",                  amount: r.appraisalFeeDeduction ?? 0,              display: "amount" },
-    { number: "㉚", column: "left", label: "과세표준",                        amount: r.taxBase,                                 display: "amount", formula: "㉔−㉕−㉖−㉗−㉘−㉙", lawRef: "§55" },
-    { number: "㉛", column: "left", label: "세율",                            amount: 0,                                         display: "rate",   formula: rateLabel, lawRef: "§56" },
-    { number: "㉜", column: "left", label: "산출세액",                        amount: r.computedTax,                             display: "amount", lawRef: "§56" },
-    { number: "㉝", column: "left", label: "세대생략가산세",                  amount: surcharge,                                 display: "amount", lawRef: "§57" },
-    { number: "㉞", column: "left", label: "산출세액계",                      amount: computedTaxTotal,                          display: "amount", formula: "㉜+㉝" },
-    { number: "㉟", column: "left", label: "이자상당액",                      amount: r.interestEquivalent ?? 0,                 display: "amount" },
-    { number: "㊱", column: "left", label: "박물관자료 등 징수유예세액",      amount: r.museumDeferredTax ?? 0,                  display: "amount", lawRef: "§75" },
+    { number: "㉕", column: "left", label: "증여재산공제 — 배우자",           amount: split.spouse,                              display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
+    { number: "㉖", column: "left", label: "증여재산공제 — 직계존속",         amount: split.ascendant,                           display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
+    { number: "㉗", column: "left", label: "증여재산공제 — 직계비속",         amount: split.descendant,                          display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
+    { number: "㉘", column: "left", label: "증여재산공제 — 그 밖의 친족",     amount: split.other,                               display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
+    { number: "㉙", column: "left", label: "증여재산공제 — 혼인",             amount: mbSplit.marriage,                          display: "amount", ...(mbSplit.capped ? { formula: "공제받을 수 있는 금액으로 줄어 혼인부터 채움 — 구분은 신고인이 정함" } : {}), lawRef: GIFT.MARRIAGE_DEDUCTION },
+    { number: "㉚", column: "left", label: "증여재산공제 — 출산",             amount: mbSplit.birth,                             display: "amount", lawRef: GIFT.MARRIAGE_DEDUCTION },
+    { number: "㉛", column: "left", label: "재해손실공제",                    amount: r.disasterLossDeduction ?? 0,              display: "amount", lawRef: "§54" },
+    // ㉜ §55①3호 합산배제증여재산 3천만원 — 이 서식 행은 일반 스트림만 담는다(H-45·H-46: 합산배제분은 aggregationExcludedDetail 별도 카드).
+    { number: "㉜", column: "left", label: "합산배제증여재산공제",            amount: 0,                                         display: "amount", lawRef: GIFT.TAX_BASE },
+    { number: "㉝", column: "left", label: "감정평가수수료",                  amount: r.appraisalFeeDeduction ?? 0,              display: "amount" },
+    { number: "㉞", column: "left", label: "과세표준",                        amount: r.taxBase,                                 display: "amount", formula: "㉔−㉕−㉖−㉗−㉘−㉙−㉚−㉛−㉜−㉝", lawRef: "§55" },
+    { number: "㉟", column: "left", label: "세율",                            amount: 0,                                         display: "rate",   formula: rateLabel, lawRef: "§56" },
+    { number: "㊱", column: "left", label: "산출세액",                        amount: r.computedTax,                             display: "amount", lawRef: "§56" },
+    { number: "㊲", column: "left", label: "세대생략가산액",                  amount: surcharge,                                 display: "amount", lawRef: "§57" },
+    { number: "㊳", column: "left", label: "산출세액 계",                     amount: computedTaxTotal,                          display: "amount", formula: "㊱+㊲" },
+    { number: "㊴", column: "left", label: "이자상당액",                      amount: r.interestEquivalent ?? 0,                 display: "amount" },
 
-    // ===== RIGHT 13행 (㊲~㊺ 9 + 납부방법 헤더 1 + ㊻ + ㊼ 2 + 신고납부 도출 1) =====
-    { number: "㊲", column: "right", label: "세액공제 합계",                  amount: r.totalTaxCredit + farmlandReduction,      display: "amount", formula: "㊳+㊴+㊵+㊶" },
-    { number: "㊳", column: "right", label: "기납부세액",                     amount: r.creditDetail.giftTaxCredit,              display: "amount", lawRef: "§58" },
-    { number: "㊴", column: "right", label: "외국납부세액공제",               amount: r.creditDetail.foreignTaxCredit,           display: "amount", lawRef: "§59" },
-    { number: "㊵", column: "right", label: "신고세액공제",                   amount: r.creditDetail.filingCredit,               display: "amount", lawRef: "§69" },
-    { number: "㊶", column: "right", label: "그 밖의 공제·감면세액",          amount: r.creditDetail.specialTreatmentCredit + farmlandReduction + (r.creditDetail.excessDividendIncomeTaxCredit ?? 0), display: "amount", lawRef: r.creditDetail.excessDividendIncomeTaxCredit ? GIFT.EXCESS_DIVIDEND_OLD_INCOME_TAX_CREDIT : "조특법 §30의5·§30의6·§71" },
+    // ===== RIGHT 15행 (㊵~㊿ 11 + 납부방법 헤더 1 + (51)(52)(53) 3) =====
+    { number: "㊵", column: "right", label: "박물관자료 등 징수유예세액",     amount: r.museumDeferredTax ?? 0,                  display: "amount", lawRef: "§75" },
+    { number: "㊶", column: "right", label: "세액공제 합계",                  amount: r.totalTaxCredit + farmlandReduction,      display: "amount", formula: "㊷+㊸+㊹+㊺" },
+    { number: "㊷", column: "right", label: "기납부세액",                     amount: r.creditDetail.giftTaxCredit,              display: "amount", lawRef: "§58" },
+    { number: "㊸", column: "right", label: "외국납부세액공제",               amount: r.creditDetail.foreignTaxCredit,           display: "amount", lawRef: "§59" },
+    { number: "㊹", column: "right", label: "신고세액공제",                   amount: r.creditDetail.filingCredit,               display: "amount", lawRef: "§69" },
+    { number: "㊺", column: "right", label: "그 밖의 공제·감면세액",          amount: r.creditDetail.specialTreatmentCredit + farmlandReduction + (r.creditDetail.excessDividendIncomeTaxCredit ?? 0), display: "amount", lawRef: r.creditDetail.excessDividendIncomeTaxCredit ? GIFT.EXCESS_DIVIDEND_OLD_INCOME_TAX_CREDIT : "조특법 §30의5·§30의6·§71" },
+    // ㊻ 조특법 §30의7 가업승계 납부유예 — 엔진이 산출하지 않는다(납부유예 신청 입력 없음) → 「—」.
+    penaltyRow("㊻", "가업승계 납부유예 세액", 0, TAX_CREDIT.PAYMENT_DEFERRAL),
     // 🔴 G-07: 이 세 칸은 **현 엔진이 산출하지 않는다**(placeholder 0). `display: "amount"`로
     //   고정돼 있어 「—」가 아니라 **「0」**을 인쇄했다 — 계산 결과처럼 읽힌다.
     //   별지9호는 같은 상태를 dash로 인쇄한다(`filing-form-9-data.ts:79` `amtRow`) — 그쪽이 옳다.
     //   ⇒ 같은 규칙으로 통일한다. 값이 실리면(B안) 자동으로 금액 표시로 돌아간다.
-    //   ㊹는 §78③~⑮ 공익법인 축이라 별개지만, 「산출하지 않는 칸」이라는 점은 같다.
-    penaltyRow("㊷", "신고불성실가산세", r.underreportPenalty ?? 0, "국기법 §47의2·§47의3"),
-    penaltyRow("㊸", "납부지연가산세", r.latePaymentPenalty ?? 0, "국기법 §47의4"),
-    penaltyRow("㊹", "공익법인 등 관련 가산세", r.publicInterestPenalty ?? 0, "상증법 §78"),
+    //   ㊾는 §78③~⑮ 공익법인 축이라 별개지만, 「산출하지 않는 칸」이라는 점은 같다.
+    penaltyRow("㊼", "신고불성실가산세", r.underreportPenalty ?? 0, "국기법 §47의2·§47의3"),
+    penaltyRow("㊽", "납부지연가산세", r.latePaymentPenalty ?? 0, "국기법 §47의4"),
+    penaltyRow("㊾", "공익법인 등 관련 가산세", r.publicInterestPenalty ?? 0, "상증법 §78"),
     /**
-     * 🔴 G-07 B1: ㊺는 **총 납부세액**이다 — 그 산식(`㉞+㉟−㊱−㊲+㊷+㊸+㊹`)에 가산세가
+     * 🔴 G-07 B1: ㊿는 **총 납부세액**이다 — 그 산식(`㊳+㊴−㊵−㊶−㊻+㊼+㊽+㊾`)에 가산세가
      * 들어 있으므로 `finalTax`(결정세액)만 실으면 **인쇄된 산식이 인쇄된 금액을 재현하지
      * 못한다**. `totalPayableWithPenalty`가 있으면 그것을, 없으면(가산세 0) `finalTax`를 쓴다.
      * anchor B10-SC4가 이 항등식을 지킨다.
      */
-    { number: "㊺", column: "right", label: "자진납부할 세액(합계액)",        amount: r.totalPayableWithPenalty ?? r.finalTax,   display: "amount", formula: "㉞+㉟−㊱−㊲+㊷+㊸+㊹" },
+    { number: "㊿", column: "right", label: "자진납부할 세액(합계액)",        amount: r.totalPayableWithPenalty ?? r.finalTax,   display: "amount", formula: "㊳+㊴−㊵−㊶−㊻+㊼+㊽+㊾" },
     { number: "",   column: "right", label: "납부방법",                       amount: 0,                                         display: "header" },
-    { number: "㊻", column: "right", label: "연부연납",                       amount: installment,                               display: "amount", lawRef: "§71" },
-    { number: "㊼", column: "right", label: "현금 분납",                      amount: cashDef,                                   display: "amount", lawRef: "§70②" },
-    { number: "",   column: "right", label: "신고납부",                       amount: reportPay,                                 display: "amount", formula: "㊺−㊻−㊼" },
+    { number: "(51)", column: "right", label: "연부연납",                     amount: installment,                               display: "amount", lawRef: "§71" },
+    { number: "(52)", column: "right", label: "분납",                         amount: cashDef,                                   display: "amount", lawRef: "§70②" },
+    { number: "(53)", column: "right", label: "신고납부",                     amount: reportPay,                                 display: "amount", formula: "㊿−(51)−(52)" },
   ];
 }

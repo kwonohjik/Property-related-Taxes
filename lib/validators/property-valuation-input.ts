@@ -630,7 +630,7 @@ export const giftTaxInputObjectSchema = z
     filingPenalty: inheritanceGiftFilingPenaltySchema.optional(),
     valuationBaseDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     appraisalFee: appraisalFeeSchema.optional(),
-    // 분납 (§70②) — 별지10호 ㊼ 연동
+    // 분납 (§70②) — 별지10호 (52) 분납 연동
     applyInstallmentSplit: z.boolean().optional(),
     requestedSplitAmount: z.number().nonnegative().optional(),
   });
