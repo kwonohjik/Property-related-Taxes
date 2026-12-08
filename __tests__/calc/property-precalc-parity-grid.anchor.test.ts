@@ -95,7 +95,8 @@ const URBAN_OBJECTS: Axis = [
     saBuildingPermit: "yes", otherSeparateAggregateValue: "0", otherComprehensiveValue: "0",
   },
 ];
-const PRIOR_URBAN: Axis = [{ previousYearUrbanTax: "" }, { previousYearUrbanTax: "50,000" }];
+// "0" = 직전 연도 도시지역분 없음(⑧·⑫가 받는 입력 — 엔진은 상한 없이 확인 필요 안내)
+const PRIOR_URBAN: Axis = [{ previousYearUrbanTax: "" }, { previousYearUrbanTax: "0" }, { previousYearUrbanTax: "50,000" }];
 
 /** 격자: [그룹 이름, 셀 목록] — 모든 셀은 INITIAL_FORM 위에 얹는다. */
 const GRID: [string, Partial<FormState>[]][] = [
@@ -335,11 +336,11 @@ describe("⑧(firstInvalidStep) ↔ ⑫(Zod) 격자", () => {
       (f.landTaxType === "separated" && f.stSeparatedType === "factory" && f.stFactoryTotalLandArea === "8000") ||
       (f.landTaxType === "separate_aggregate" && f.saZoningDistrict === "commercial");
 
-    it("격자 규모 — 물건 9 × 상한 4 × 도시지역분 칸 2", () => {
-      expect(urbanCells.length).toBe(72);
+    it("격자 규모 — 물건 9 × 상한 4 × 도시지역분 칸 3", () => {
+      expect(urbanCells.length).toBe(108);
     });
 
-    it("상한 대상 ∧ 이관분 없음 ∧ direct 직전 본세 입력 ∧ 도시지역분 빈칸 → ⑧ 차단(Step 3) ∧ ⑫ 400(previousYearUrbanTax) — 그 밖은 둘 다 통과", () => {
+    it("상한 대상 ∧ 이관분 없음 ∧ direct 직전 본세 입력 ∧ 도시지역분 빈칸 → ⑧ 차단(Step 3) ∧ ⑫ 400(previousYearUrbanTax) — 0원 포함 그 밖은 둘 다 통과", () => {
       for (const { id, form } of urbanCells) {
         const isDirectWithBase = form.taxCapMode === "direct" && form.previousYearTax === "100,000";
         const required = TARGET_NO_TRANSFER(form) && isDirectWithBase;
@@ -351,12 +352,18 @@ describe("⑧(firstInvalidStep) ↔ ⑫(Zod) 격자", () => {
       }
     });
 
-    it("④ — 직전 도시지역분은 엔진이 읽는 경우(필수 술어)에만 싣는다: recompute·이관분·선박·항공기·농지에는 실리지 않는다", () => {
+    it("④ — 직전 도시지역분은 엔진이 읽는 경우(Step3 칸이 보이는 경우)면 직전 본세 유무와 관계없이 싣는다(0원 포함): recompute·이관분·선박·항공기·농지에는 실리지 않는다", () => {
+      // 분리과세 단독(한도 안 — 공장 8000)은 recompute 경로가 없어 taxCapMode가 recompute여도 direct 칸이 보이고 실린다
+      const directPath = (f: FormState) => f.taxCapMode === "direct" || f.landTaxType === "separated";
+      let sentWithoutBase = 0;
       for (const { id, form } of urbanCells) {
         const body = buildPropertyTaxRequestBody(form);
-        const expected = TARGET_NO_TRANSFER(form) && form.taxCapMode === "direct" && form.previousYearTax === "100,000" && form.previousYearUrbanTax !== "";
-        expect(body.previousYearUrbanTax, id).toBe(expected ? 50_000 : undefined);
+        const sent = TARGET_NO_TRANSFER(form) && directPath(form) && form.previousYearUrbanTax !== "";
+        expect(body.previousYearUrbanTax, id).toBe(sent ? (form.previousYearUrbanTax === "0" ? 0 : 50_000) : undefined);
+        if (sent && form.previousYearTax === "") sentWithoutBase++;
       }
+      // 직전 본세 빈칸 × 도시지역분만 입력 — 리뷰 지적(직전 본세가 비면 조용히 버림) 회귀 가드
+      expect(sentWithoutBase).toBeGreaterThan(0);
     });
 
     it("주택 body에는 비주택 도시지역분 키가 실리지 않는다(Zod 주택 거부 refine과 충돌 없음)", () => {

@@ -82,6 +82,8 @@ describe("재산세 Zod — 비주택 도시지역분 세부담상한(previousYe
   it("건축물·도시·direct 직전 본세만 → 400(previousYearUrbanTax) · 함께 넣으면 통과", () => {
     expect(paths(propertyTaxInputSchema.safeParse({ ...building, previousYearTax: 1_000_000 }))).toEqual(["previousYearUrbanTax"]);
     expect(propertyTaxInputSchema.safeParse({ ...building, previousYearTax: 1_000_000, previousYearUrbanTax: 700_000 }).success).toBe(true);
+    // 0원 = 직전 연도 도시지역분 없음 — ⑧·④와 같이 입력으로 받는다(엔진이 상한 없이 확인 필요 안내)
+    expect(propertyTaxInputSchema.safeParse({ ...building, previousYearTax: 1_000_000, previousYearUrbanTax: 0 }).success).toBe(true);
   });
 
   it("요구하지 않는 경우 — 도시지역 아님 · recompute · 직전 본세 없음 · 2010년 과세분", () => {

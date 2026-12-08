@@ -23,6 +23,7 @@ vi.mock("@/lib/db/tax-rates", async (importOriginal) => {
 import { POST } from "@/app/api/calc/property/route";
 import { INITIAL_FORM, buildPropertyTaxRequestBody, validateStep, type FormState } from "@/components/calc/property/shared";
 import { PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE } from "@/lib/calc/property-required-inputs";
+import { NON_HOUSING_URBAN_CAP_ZERO_NOTICE } from "@/lib/tax-engine/property-tax-urban-cap";
 
 async function post(body: Record<string, unknown>) {
   const res = await POST(
@@ -64,6 +65,32 @@ describe("비주택 도시지역분 §122 각각 상한 — 화면에서 엔진�
     const r = await post({ ...buildPropertyTaxRequestBody(FORM) });
     expect(r.status).toBe(400);
     expect(r.json.error.details.previousYearUrbanTax).toEqual([PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE]);
+  });
+
+  it("직전 본세 빈칸 + 직전 도시지역분 700,000만 — ④가 버리지 않고 실어 200 · 도시지역분만 상한 1,050,000(본세 상한 없음 · 총납부세액 5,972,300)", async () => {
+    // 리뷰 지적 재현: 수정 전에는 body에 안 실려 도시지역분 1,470,000(총납부세액 6,392,300) — 안내 없이 420,000원 과대
+    const form = { ...FORM, previousYearTax: "", previousYearUrbanTax: "700,000" };
+    expect(validateStep(3, form)).toBeNull();
+    const body = buildPropertyTaxRequestBody(form);
+    expect(body.previousYearTax).toBeUndefined();
+    expect(body.previousYearUrbanTax).toBe(700_000);
+    const r = await post(body);
+    expect(r.status).toBe(200);
+    expect(r.json.data.surtax.urbanAreaTax).toBe(1_050_000);
+    expect(r.json.data.totalPayable).toBe(5_972_300);
+  });
+
+  it("직전 도시지역분 0원(직전 연도 도시지역분 없음) — ⑧·⑫ 통과 · body에 0 · 200 · 상한 없음 + 확인 필요 안내", async () => {
+    const form = { ...FORM, previousYearUrbanTax: "0" };
+    expect(validateStep(3, form)).toBeNull();
+    const body = buildPropertyTaxRequestBody(form);
+    expect(body.previousYearUrbanTax).toBe(0);
+    const r = await post(body);
+    expect(r.status).toBe(200);
+    expect(r.json.data.surtax.urbanAreaTax).toBe(1_470_000);
+    expect(r.json.data.totalPayable).toBe(5_042_300);
+    expect(r.json.data.warnings).toContain(NON_HOUSING_URBAN_CAP_ZERO_NOTICE);
+    expect(r.json.data.nonHousingUrbanCap).toBeUndefined();
   });
 
   it("recompute — 칸 없이 200 · 엔진이 직전 과세표준 × 1천분의 1.4로 재산정(도시지역분 1,260,000 · 총납부세액 5,732,300)", async () => {

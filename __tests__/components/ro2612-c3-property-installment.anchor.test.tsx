@@ -282,4 +282,25 @@ describe("RO2612 prop-118-same-sigungu-notice — 같은 시·군·구 합산 �
     const { container: c2 } = render(<PropertyInstallmentNotice installment={housing} targetDate="2026-06-01" coOwned />);
     expect(c2.textContent).toContain("공유재산이면 이 금액은 물건 전체 기준입니다");
   });
+
+  it("결과 화면 배선 — 공유 안분(coOwnershipDistribution)이 있는 결과면 카드에 공유재산 문구가 붙고, 없으면 안 붙는다", () => {
+    // 건축물 10억 — 비주택 비대상(splitBase 250만원 이하) 카드: 공유재산 문구가 붙는 자리
+    const base = { objectType: "building", publishedPrice: 1_000_000_000 };
+    const shared = installmentCard({
+      ...base,
+      taxpayerInfo: {
+        registeredOwner: "갑",
+        coOwnershipShares: [
+          { ownerId: "갑", shareRatio: 0.6 },
+          { ownerId: "을", shareRatio: 0.4 },
+        ],
+      },
+    });
+    expect(shared.result.coOwnershipDistribution).toBeDefined();
+    expect(shared.text).toContain("공유재산이면 이 금액은 물건 전체 기준입니다");
+    cleanup();
+    const sole = installmentCard(base);
+    expect(sole.result.coOwnershipDistribution).toBeUndefined();
+    expect(sole.text).not.toContain("공유재산이면");
+  });
 });

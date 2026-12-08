@@ -439,7 +439,8 @@ export const propertyTaxInputSchema = z
     }
     // 도시지역 비주택 + 직전 본세 직접 입력 → 직전 도시지역분 필수(§122 괄호 「각각의 세액」·시행령 §118 「각각 산출한 세액」).
     // 비우면 엔진이 도시지역분 상한을 건너뛰어 200 + 다른 세액이 된다. ⑧(`components/calc/property/shared.ts` step 3)과 같은 술어.
-    if (needsPriorNonHousingUrbanTaxFor(data) && !((data.previousYearUrbanTax ?? 0) > 0)) {
+    // 0원은 「직전 연도 도시지역분 없음」 입력으로 받는다(⑧·④와 같음 — 엔진이 상한 없이 확인 필요 안내).
+    if (needsPriorNonHousingUrbanTaxFor(data) && data.previousYearUrbanTax == null) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["previousYearUrbanTax"],

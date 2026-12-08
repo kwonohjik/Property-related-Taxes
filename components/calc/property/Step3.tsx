@@ -70,14 +70,15 @@ export function Step3({ form, onChange }: Props) {
     (form.landTaxType === "separate_aggregate" || form.landTaxType === "separated") &&
     landSplitRequired(form).otherComprehensive;
   // 도시지역분 §122 각각 상한 대상(건축물·토지 — 분리과세 전·답·과수원·목장용지·임야 제외, ⑧·⑫·엔진과 같은 술어)
-  const showPriorUrban =
+  const urbanCapTarget =
     form.isUrbanArea &&
-    !transferredDirect &&
     isNonHousingUrbanCapTarget({
       objectType: form.objectType,
       landTaxType: form.landTaxType,
       separateTaxationItem: form.landTaxType === "separated" ? buildSeparateTaxationItem(form) : undefined,
     });
+  // direct 직전 도시지역분 칸 — 이관분이 있으면 엔진이 읽지 않는다(④ `sendsPriorNonHousingUrbanTaxFor`와 같은 조건)
+  const showPriorUrban = urbanCapTarget && !transferredDirect;
 
   return (
     <div className="space-y-4">
@@ -128,7 +129,7 @@ export function Step3({ form, onChange }: Props) {
           <p className="text-xs text-muted-foreground">
             직전연도 세율로 세액상당액을 재산정해 150% 상한을 적용합니다.
             미입력 시 상한 없이 산출세액을 그대로 적용합니다.
-            {showPriorUrban &&
+            {urbanCapTarget &&
               " 도시지역분도 직전 과세표준에 1천분의 1.4를 적용해 따로 재산정하고 150% 상한을 적용합니다 — 조례 세율 지역·직전 연도 도시지역분 비대상 지역이거나 직전 연도에 실제 과세된 세액이 기준이 되는 경우는 결과가 다를 수 있습니다(확인 필요)."}
           </p>
           <LawArticleModal legalBasis="지방세법 §122" label="§122·§118" />
@@ -159,7 +160,8 @@ export function Step3({ form, onChange }: Props) {
               />
               <p className="text-xs text-muted-foreground">
                 전년도 고지서의 &ldquo;도시지역분&rdquo; 금액을 입력하세요. 도시지역분은 본세와 따로 150% 상한이 적용됩니다(§122
-                「각각의 세액」·시행령 §118). 직전 본세를 입력했으면 필수입니다.
+                「각각의 세액」·시행령 §118). 직전 본세를 입력했으면 필수이고, 직전 본세 없이 입력해도 도시지역분 상한에 씁니다.
+                직전 연도에 도시지역분이 없었으면 0을 입력하세요.
                 {recomputeTarget && " 모르면 「직전연도 과세표준으로 재산정」을 선택하세요."}
               </p>
             </div>

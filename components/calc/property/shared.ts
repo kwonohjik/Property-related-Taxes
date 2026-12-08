@@ -536,12 +536,12 @@ export function validateStep(step: number, form: FormState): string | null {
     if (form.previousYearTaxBase && parseAmount(form.previousYearTaxBase) === null)
       return "직전연도 과세표준을 올바른 금액으로 입력하세요.";
   }
-  // Step3(비주택): 도시지역 + 직전 본세 직접 입력 → 직전 도시지역분 필수(§122 각각 상한). ⑫와 같은 술어 — 요청 본문으로 판정.
+  // Step3(비주택): 도시지역 + 직전 본세 직접 입력 → 직전 도시지역분 필수(§122 각각 상한, 0원 허용). ⑫와 같은 술어 — 요청 본문으로 판정.
   if (step === 3 && form.objectType !== "housing") {
     const body = buildPropertyTaxRequestBody(form) as Parameters<typeof needsPriorNonHousingUrbanTaxFor>[0];
     if (needsPriorNonHousingUrbanTaxFor(body)) {
-      const prevUrban = parseAmount(form.previousYearUrbanTax);
-      if (prevUrban === null || prevUrban <= 0) return PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE;
+      // 빈칸만 막는다 — 0원 = 직전 연도 도시지역분 없음(⑫·④와 같음)
+      if (form.previousYearUrbanTax.trim() === "") return PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE;
     }
   }
   // Step3(주택): 부칙 제15조 경과조치 토글 ON 시 직전본세 필수 (자동 안분 fallback 금지 — 미입력 차단)

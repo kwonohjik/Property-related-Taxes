@@ -20,6 +20,7 @@ import {
   NON_HOUSING_URBAN_CAP_PRE_2011_NOTICE,
   NON_HOUSING_URBAN_CAP_RECOMPUTE_NOTICE,
   NON_HOUSING_URBAN_CAP_TRANSFERRED_NOTICE,
+  NON_HOUSING_URBAN_CAP_ZERO_NOTICE,
   isNonHousingUrbanCapTarget,
 } from "@/lib/tax-engine/property-tax-urban-cap";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes";
@@ -69,6 +70,16 @@ describe("건축물 — direct (시행령 §118 2호 가목 단서: 직전 연�
     const r = calc({ ...BLD, previousYearUrbanTax: 700_000 });
     expect(r.determinedTax).toBe(2_625_000);
     expect(r.surtax.urbanAreaTax).toBe(1_050_000);
+  });
+
+  it("직전 도시지역분 0원(직전 연도 도시지역분 없음) → 도시지역분 상한 없음 + 직전 연도 비대상 안내(확인 필요) · 미입력 안내는 없음", () => {
+    const r = calc({ ...BLD, previousYearTax: 1_000_000, previousYearUrbanTax: 0 });
+    expect(r.determinedTax).toBe(1_500_000);
+    expect(r.surtax.urbanAreaTax).toBe(1_470_000);
+    expect(r.totalPayable).toBe(5_042_300);
+    expect(r.warnings).toContain(NON_HOUSING_URBAN_CAP_ZERO_NOTICE);
+    expect(r.warnings).not.toContain(NON_HOUSING_URBAN_CAP_MISSING_NOTICE);
+    expect("nonHousingUrbanCap" in r).toBe(false);
   });
 
   it("직전 본세만 있고 도시지역분이 없으면(API 직접 호출 — ⑫가 막는 조합) 도시지역분 상한 없음 + 확인 필요", () => {
@@ -230,11 +241,21 @@ describe("U-8 연혁 — 2011년도분은 부칙 제6조의2①로 각각 구분
     expect(r.legalBasis).toContain(PROPERTY.TAX_CAP_URBAN_2011);
   });
 
-  it("2011 recompute — 종전 도시계획세 기준이라 자동 재산정하지 않고 상한 없음 + 확인 필요", () => {
+  // 구 지방세법 §237①(법률 제10340호, 2010.6.4. 공포·2010.7.5. 시행 — MST 105687 실독) 도시계획세 표준세율 1,000분의 1.5 → 1.4,
+  // 같은 법 부칙 제8조 「이 법 시행 후 최초로 부과ㆍ징수하는 분부터 적용」. 과세표준은 구 §236 → 구 §187(재산세 과세표준).
+  it("2011 recompute — 2010년도 도시계획세 상당액 = 직전 과세표준 × 1천분의 1.4로 다른 연도와 같이 각각 상한 + 부과 시기·조례 세율 확인 필요", () => {
     const r = calc({ ...BLD, targetDate: "2011-06-01", taxCapMode: "recompute", previousYearTaxBase: 600_000_000 });
-    expect(r.surtax.urbanAreaTax).toBe(1_470_000);
-    expect("nonHousingUrbanCap" in r).toBe(false);
+    expect(r.surtax.urbanAreaTax).toBe(1_260_000);
+    expect(r.nonHousingUrbanCap).toEqual({
+      mode: "recompute", priorUrbanTax: 840_000, priorTaxBase: 600_000_000, urbanCalculatedTax: 1_470_000,
+      urbanCapLimit: 1_260_000, urbanDeterminedTax: 1_260_000, capped: true,
+    });
     expect(r.warnings).toContain(NON_HOUSING_URBAN_CAP_2011_RECOMPUTE_NOTICE);
+    expect(r.warnings).not.toContain(NON_HOUSING_URBAN_CAP_RECOMPUTE_NOTICE);
+    expect(r.legalBasis).toContain(PROPERTY.TAX_CAP_URBAN_2011);
+    // 2012년과 같은 도시지역분(1,260,000) — 2011만 210,000원 과대였던 결함
+    const r2012 = calc({ ...BLD, targetDate: "2012-06-01", taxCapMode: "recompute", previousYearTaxBase: 600_000_000 });
+    expect(r.surtax.urbanAreaTax).toBe(r2012.surtax.urbanAreaTax);
   });
 
   it("2010 — 도시계획세 별도 세목 시기라 상한 계산 안 함 + 확인 필요", () => {

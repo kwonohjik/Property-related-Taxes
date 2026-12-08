@@ -10,8 +10,12 @@
  * 경과조치(부칙 제15조)는 `property-tax-housing-cap.ts`가 따로 처리한다.
  *
  * 직전 연도 도시지역분 상당액:
- *   - direct: 직전 연도에 실제 과세된 도시지역분(시행령 §118 1호 가목 단서·2호 가목 단서) — `previousYearUrbanTax`
- *   - recompute: 직전 과세표준 × 1천분의 1.4(시행령 §118 1호 가목 괄호 「법 제110조에 따른 토지 등의 과세표준」·2호 가목 본문)
+ *   - direct: 직전 연도에 실제 과세된 도시지역분(시행령 §118 1호 가목 단서·2호 가목 단서) — `previousYearUrbanTax`.
+ *     0원 = 직전 연도에 도시지역분이 없었음(적용대상 지역 아님·비과세 등) — 상한 없이 확인 필요 안내만(0 × 150% 상한을 걸 근거 없음)
+ *   - recompute: 직전 과세표준 × 1천분의 1.4(시행령 §118 1호 가목 괄호 「법 제110조에 따른 토지 등의 과세표준」·2호 가목 본문).
+ *     2011년도분(직전 = 2010년도 도시계획세)도 같은 산식이다 — 구 「지방세법」 §236(과세표준 = 구 §187 재산세 과세표준)·§237①
+ *     (법률 제10340호, 2010.6.4. 공포·2010.7.5. 시행, MST 105687 실독: 표준세율 1,000분의 1.5 → 1.4, 부칙 제8조 「이 법 시행 후
+ *     최초로 부과ㆍ징수하는 분부터 적용」). 2010년도분 부과 시기(구 §238① 조례)·조례 세율(구 §237②)은 확인 필요로 안내한다.
  *   - 종합합산 이관분이 있는 direct: 과세대상 구분이 직전과 달라져(시행령 §118 1호 다목) 본세처럼 상한 없이 안내만
  */
 import { applyRate } from "./tax-utils";
@@ -43,8 +47,12 @@ export const NON_HOUSING_URBAN_CAP_TRANSFERRED_NOTICE =
 export const NON_HOUSING_URBAN_CAP_2011_NOTICE =
   `2011년 과세분의 도시지역분 세부담상한 기준은 종전 「지방세법」에 따른 2010년도 도시계획세액 상당액입니다(${PROPERTY.TAX_CAP_URBAN_2011} 제1항) — 직전연도 도시지역분 칸의 금액이 그 금액인지 확인 필요.`;
 export const NON_HOUSING_URBAN_CAP_2011_RECOMPUTE_NOTICE =
-  `2011년 과세분의 도시지역분 세부담상한 기준은 종전 「지방세법」에 따른 2010년도 도시계획세액 상당액이라(${PROPERTY.TAX_CAP_URBAN_2011} 제1항) ` +
-  "직전 과세표준으로 자동 재산정하지 않았고 도시지역분에는 세부담상한을 적용하지 않았습니다 — 확인 필요.";
+  `2011년 과세분의 도시지역분 세부담상한 기준은 종전 「지방세법」에 따른 2010년도 도시계획세액 상당액입니다(${PROPERTY.TAX_CAP_URBAN_2011} 제1항). ` +
+  "2010년도 도시계획세는 재산세 과세표준을 과세표준으로 하고 2010.7.5. 이후 부과분의 표준세율이 1천분의 1.4여서, 직전 과세표준에 1천분의 1.4를 적용해 재산정했습니다. " +
+  "2010년도 도시계획세가 그 전에 부과됐거나(당시 표준세율 1천분의 1.5) 조례로 세율을 달리 정한 지역, 실제 부과된 2010년도 도시계획세액이 기준이 되는 경우에는 결과가 달라집니다 — 확인 필요.";
+export const NON_HOUSING_URBAN_CAP_ZERO_NOTICE =
+  "직전연도 도시지역분을 0원(직전 연도 도시지역분 없음)으로 입력해 도시지역분에는 세부담상한을 적용하지 않았습니다. " +
+  `직전 연도에 도시지역분 적용대상 지역이 아니었거나 비과세였던 경우의 직전 연도 상당액 산정 방법(${PROPERTY.TAX_CAP_URBAN_METHOD})은 확인 필요.`;
 export const NON_HOUSING_URBAN_CAP_PRE_2011_NOTICE =
   "2010년 이전 과세분은 도시계획세가 재산세와 별도 세목이어서 도시지역분 세부담상한을 계산하지 않았습니다 — 확인 필요.";
 
@@ -84,18 +92,18 @@ export function resolveNonHousingUrbanCap(ctx: NonHousingUrbanCapContext): NonHo
     return out;
   }
 
+  const is2011 = taxYear === PROPERTY_CONST.NON_HOUSING_URBAN_TAX_CAP_FROM_YEAR;
   let priorUrbanTax: number;
   if (recompute) {
     if (!(priorBase > 0)) return out;
-    if (taxYear === PROPERTY_CONST.NON_HOUSING_URBAN_TAX_CAP_FROM_YEAR) {
-      out.warnings.push(NON_HOUSING_URBAN_CAP_2011_RECOMPUTE_NOTICE);
-      out.legalBasis.push(PROPERTY.TAX_CAP_URBAN_2011);
-      return out;
-    }
     priorUrbanTax = applyRate(priorBase, PROPERTY_CONST.URBAN_AREA_TAX_RATE);
   } else {
     if (ctx.transferredFromSeparate) {
       if (priorUrbanInput > 0) out.warnings.push(NON_HOUSING_URBAN_CAP_TRANSFERRED_NOTICE);
+      return out;
+    }
+    if (input.previousYearUrbanTax === 0) {
+      out.warnings.push(NON_HOUSING_URBAN_CAP_ZERO_NOTICE);
       return out;
     }
     if (!(priorUrbanInput > 0)) {
@@ -111,10 +119,11 @@ export function resolveNonHousingUrbanCap(ctx: NonHousingUrbanCapContext): NonHo
   const urbanDeterminedTax = Math.min(urbanCalculatedTax, urbanCapLimit);
 
   out.legalBasis.push(PROPERTY.TAX_CAP, PROPERTY.TAX_CAP_URBAN_METHOD);
-  if (recompute) out.warnings.push(NON_HOUSING_URBAN_CAP_RECOMPUTE_NOTICE);
-  if (taxYear === PROPERTY_CONST.NON_HOUSING_URBAN_TAX_CAP_FROM_YEAR) {
-    out.warnings.push(NON_HOUSING_URBAN_CAP_2011_NOTICE);
+  if (is2011) {
+    out.warnings.push(recompute ? NON_HOUSING_URBAN_CAP_2011_RECOMPUTE_NOTICE : NON_HOUSING_URBAN_CAP_2011_NOTICE);
     out.legalBasis.push(PROPERTY.TAX_CAP_URBAN_2011);
+  } else if (recompute) {
+    out.warnings.push(NON_HOUSING_URBAN_CAP_RECOMPUTE_NOTICE);
   }
   out.overrideUrbanTax = urbanDeterminedTax;
   out.echo = {

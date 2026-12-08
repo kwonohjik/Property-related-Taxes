@@ -29,6 +29,7 @@ export function needsPriorUrbanTax(p: {
  * 법률 제10221호 부칙 제6조의2①). 직전 본세를 직접 입력(direct)했으면 직전 도시지역분도 필요하다.
  * 요구하지 않는 경우: recompute(엔진이 직전 과세표준 × 1천분의 1.4로 재산정) · 종합합산 이관분이 있는 direct(본세처럼 상한 없음 —
  * 시행령 §118 1호 다목) · 2011년 전 과세분(도시계획세 별도 세목) · 대상 아님(`isNonHousingUrbanCapTarget`).
+ * 「입력」은 0원 이상 — 0원은 「직전 연도 도시지역분 없음」으로 받아 엔진이 상한 없이 확인 필요 안내를 낸다(⑧·⑫·④ 같은 기준).
  */
 export function needsPriorNonHousingUrbanTax(p: {
   /** `isNonHousingUrbanCapTarget` 결과 */
@@ -52,35 +53,49 @@ export function needsPriorNonHousingUrbanTax(p: {
   );
 }
 
-/**
- * 와이어(요청 본문·Zod 입력) 형태에서 `needsPriorNonHousingUrbanTax`를 판정한다 — ⑧(요청 본문 미리보기)·④(전송 여부)·⑫(Zod)가 같이 쓴다.
- * 이관분 판정은 엔진과 같은 `propertyLandSplitRequiredFor`(종합합산 칸 요구 = 종합합산 이관분 있음), 과세연도는 엔진과 같은
- * `targetDate` 앞 4자리(없으면 올해 6.1.)다. 분리과세 단독(한도 안)에는 recompute 경로가 없다(엔진 `property-tax-separated.ts`).
- */
-export function needsPriorNonHousingUrbanTaxFor(
-  w: Parameters<typeof propertyLandSplitRequiredFor>[0] & {
-    objectType?: string;
-    isUrbanArea?: boolean;
-    taxCapMode?: "direct" | "recompute";
-    previousYearTax?: number;
-    previousYearTaxBase?: number;
-  },
-): boolean {
+type NonHousingUrbanWire = Parameters<typeof propertyLandSplitRequiredFor>[0] & {
+  objectType?: string;
+  isUrbanArea?: boolean;
+  taxCapMode?: "direct" | "recompute";
+  previousYearTax?: number;
+  previousYearTaxBase?: number;
+};
+
+/** 와이어 형태에서 도시지역분 상한 판정 사실을 뽑는다 — 이관분은 엔진과 같은 `propertyLandSplitRequiredFor`, 과세연도는 `targetDate` 앞 4자리(없으면 올해 6.1.) */
+function nonHousingUrbanWireFacts(w: NonHousingUrbanWire) {
   const isSplitChoice = w.objectType === "land" && (w.landTaxType === "separate_aggregate" || w.landTaxType === "separated");
   const transferred = isSplitChoice && propertyLandSplitRequiredFor(w).otherComprehensive;
+  // 분리과세 단독(한도 안)에는 recompute 경로가 없다(엔진 `property-tax-separated.ts`)
   const recomputeAvailable = !(w.objectType === "land" && w.landTaxType === "separated" && !transferred);
-  return needsPriorNonHousingUrbanTax({
+  return {
     isUrbanCapTarget: isNonHousingUrbanCapTarget(w),
     isUrbanArea: w.isUrbanArea === true,
     isRecompute: recomputeAvailable && w.taxCapMode === "recompute" && w.previousYearTaxBase != null,
     baseCapInput: (w.previousYearTax ?? 0) > 0,
     transferredFromSeparate: transferred,
     taxYear: w.targetDate ? parseInt(w.targetDate.slice(0, 4), 10) : resolvePropertyTaxBaseDate().getUTCFullYear(),
-  });
+  };
+}
+
+/**
+ * 와이어(요청 본문·Zod 입력) 형태에서 `needsPriorNonHousingUrbanTax`(필수 여부)를 판정한다 — ⑧(요청 본문 미리보기)·⑫(Zod)가 같이 쓴다.
+ */
+export function needsPriorNonHousingUrbanTaxFor(w: NonHousingUrbanWire): boolean {
+  return needsPriorNonHousingUrbanTax(nonHousingUrbanWireFacts(w));
+}
+
+/**
+ * ④ 전송 술어 — 엔진이 직전 도시지역분을 읽는 경우(상한 대상·도시지역·direct·이관분 없음)면 직전 본세 유무·과세연도와 관계없이 보낸다.
+ * 엔진은 직전 본세 없이도 도시지역분만 따로 상한을 걸고(각각), 2011년 전 과세분이면 안내를 낸다 — 화면 칸(Step3)이 보이는 조건과 같다.
+ * 필수 여부(직전 본세 > 0·2011년 이후)는 `needsPriorNonHousingUrbanTaxFor`가 따로 판정한다.
+ */
+export function sendsPriorNonHousingUrbanTaxFor(w: NonHousingUrbanWire): boolean {
+  const f = nonHousingUrbanWireFacts(w);
+  return f.isUrbanCapTarget && f.isUrbanArea && !f.isRecompute && !f.transferredFromSeparate;
 }
 
 export const PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE =
-  "도시지역 토지·건축물은 도시지역분에도 본세와 따로 세부담상한(150%)이 적용됩니다 — 전년도 고지서의 '도시지역분' 금액을 직전연도 도시지역분에 입력하세요.";
+  "도시지역 토지·건축물은 도시지역분에도 본세와 따로 세부담상한(150%)이 적용됩니다 — 전년도 고지서의 '도시지역분' 금액을 직전연도 도시지역분에 입력하세요(직전 연도에 도시지역분이 없었으면 0).";
 
 export type HouseSplitInputKey = "buildingOwner" | "landOwner" | "buildingStdValue" | "landStdValue";
 
