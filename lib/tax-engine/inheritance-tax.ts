@@ -238,9 +238,17 @@ export function calcInheritanceTax(
   // ─────────────────────────────────────────────
   // STEP 11: 세액공제 (§28~§30·§69)
   // ─────────────────────────────────────────────
+  // §28② 한도 분자는 증여재산 **과세표준** — 화면은 giftTaxBase를 보내지 않으므로 STEP 0.5와 같은
+  //   §53 도출을 creditInput.priorGifts에도 적용한다. 미적용 시 calcGiftTaxCredit이 증여재산가액으로
+  //   fallback해 한도가 부풀고(집행기준 28-20의4-2 화면 재현: 10,000,000 > 산출세액 9,500,000)
+  //   배부표(도출 과세표준 사용)와 결정세액이 어긋난다.
+  const creditInputForCredits =
+    input.creditInput.priorGifts && input.heirs && input.heirs.length > 0
+      ? { ...input.creditInput, priorGifts: derivePriorGiftTaxBase(input.creditInput.priorGifts, input.heirs) }
+      : input.creditInput;
   const runCredits = (corporateExemptionAmount: number) =>
     calcInheritanceTaxCredits({
-      creditInput: input.creditInput,
+      creditInput: creditInputForCredits,
       computedTax,
       generationSkipSurcharge,
       foreignPropertyRatio: options.foreignPropertyRatio,
