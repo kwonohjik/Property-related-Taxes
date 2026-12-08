@@ -18,6 +18,10 @@
 import { describe, it, expect } from "vitest";
 import { derivePriorGiftTaxBase } from "@/lib/tax-engine/inheritance-prior-gift-taxbase";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
+import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
+import { familyBusinessMultiDoneeAutoTaxBase } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import type {
   EstateItem,
   Heir,
@@ -95,5 +99,46 @@ describe("상속세 — 자동 도출 결과가 직접 입력(일반 9.5억·창
     const ph = Object.values(auto.heirAllocationResult!.perHeir);
     expect(ph.reduce((s, h) => s + h.preFilingCreditTax, 0)).toBe(auto.creditDetail!.filingCreditBase);
     expect(ph.reduce((s, h) => s + h.finalTax, 0)).toBe(auto.finalTax);
+  });
+});
+
+describe("조특법 §30의6② — 가업승계 특례 수증자 2인 이상이면 자동 도출을 막는다(⑧·⑫ 같은 술어)", () => {
+  // §30의6②: 「주식등을 증여받고 가업을 승계한 거주자가 2인 이상인 경우에는 각 거주자가 증여받은 주식등을 1인이 모두
+  //   증여받은 것으로 보아 증여세를 부과한다. 이 경우 각 거주자가 납부하여야 하는 증여세액은 대통령령으로 정하는 방법에
+  //   따라 계산한 금액으로 한다.」 — 자동 도출은 수증자마다 10억을 빼 합계 20억(1인 의제면 40억 − 10억 = 30억)이 된다.
+  const CH2: Heir = { id: "ch2", relation: "child", name: "차남", birthDate: "1977-01-01" };
+  const heirs = [SP, CH, CH2];
+  const fbA = spec("2024-01-01", 2_000_000_000, "family_business", 100_000_000);
+  const fbB = { ...fbA, doneeId: "ch2" } as PriorGift;
+  const mk = (gifts: PriorGift[]): InheritanceTaxInput =>
+    ({
+      decedentType: "resident", deathDate: "2026-01-01",
+      estateItems: [{ id: "a", category: "cash", name: "a", marketValue: 6e9, heirAllocations: [{ heirId: "sp", amount: 6e9 }] }],
+      funeralExpense: 0, funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs,
+      deductionInput: { heirs }, creditInput: { priorGifts: gifts, isFiledOnTime: true },
+    }) as unknown as InheritanceTaxInput;
+  const zodMessages = (v: InheritanceTaxInput) => {
+    const r = inheritanceTaxInputSchema.safeParse(JSON.parse(JSON.stringify(v)));
+    return r.success ? [] : r.error.issues.map((i) => i.message);
+  };
+
+  it("두 자녀 각 20억 가업승계(과세표준 미입력) → ⑧·⑫ 차단", () => {
+    expect(familyBusinessMultiDoneeAutoTaxBase([fbA, fbB])).toBe(true);
+    expect(validateInheritanceTaxInput(mk([fbA, fbB]))).toBe(FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
+    expect(zodMessages(mk([fbA, fbB]))).toContain(FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
+  });
+
+  it("구별력 — 과세표준을 모두 직접 입력했거나 수증자가 1명이거나 창업자금이면 막지 않는다", () => {
+    const manual = [{ ...fbA, giftTaxBase: 1_500_000_000 }, { ...fbB, giftTaxBase: 1_500_000_000 }] as PriorGift[];
+    expect(familyBusinessMultiDoneeAutoTaxBase(manual)).toBe(false);
+    expect(validateInheritanceTaxInput(mk(manual))).not.toBe(FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
+    expect(zodMessages(mk(manual))).not.toContain(FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
+    expect(familyBusinessMultiDoneeAutoTaxBase([fbA, spec("2025-01-01", 1_000_000_000, "family_business")])).toBe(false);
+    const startup = (g: PriorGift) => ({ ...g, specialTreatmentType: "startup" }) as PriorGift;
+    expect(familyBusinessMultiDoneeAutoTaxBase([startup(fbA), startup(fbB)])).toBe(false);
+  });
+
+  it("한 명만 직접 입력하고 다른 한 명은 비우면 막는다(비운 쪽이 10억을 따로 뺀다)", () => {
+    expect(familyBusinessMultiDoneeAutoTaxBase([{ ...fbA, giftTaxBase: 1_500_000_000 } as PriorGift, fbB])).toBe(true);
   });
 });

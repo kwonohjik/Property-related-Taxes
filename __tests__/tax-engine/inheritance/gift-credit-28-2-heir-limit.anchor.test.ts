@@ -125,3 +125,30 @@ describe("회귀 가드 — 상속인 수증 증여가 없으면 종전 전단",
     expect(r.creditDetail!.giftTaxCredit).toBe(0);
   });
 });
+
+describe("STEP 13.1 배부 재실행 — §28 재계산으로 §29 클램프가 바뀌면 ⑬ 안분을 다시 돌린다", () => {
+  // 위 입력 + 외국납부세액 40억(국외 과세표준 = 전체 과세표준 → §29 한도 = 산출세액).
+  //   1차(전단 §28 635,567,783) §29 클램프 = 4,537,500,000 − 635,567,783 = 3,901,932,217
+  //   재계산(후단 §28 521,278,139) §29 클램프 = min(40억, 4,016,221,861) = 4,000,000,000 → 배부 재실행 필요.
+  //   재실행을 빼면(mutation 실측) Σ⑬ 114,289,644 ≠ §69 기준 16,221,861, Σ⑮ − 결정세액 = 95,125,749.
+  const heirs = [SP, CH, CH2];
+  const gifts = [G_CH, G_CH2];
+  const r = calcInheritanceTax({
+    ...mk(heirs, ITEMS, gifts),
+    creditInput: { priorGifts: gifts, isFiledOnTime: true, foreignTaxPaid: 4_000_000_000, foreignInheritanceTaxBase: 9_995_000_000 },
+  } as InheritanceTaxInput);
+  const ph = () => Object.values(r.heirAllocationResult!.perHeir).filter((h) => h.isTaxPayer !== false);
+
+  it("요약: §28 521,278,139 · §29 4,000,000,000 · §69 기준 16,221,861 · 결정세액 15,735,205", () => {
+    expect(r.creditDetail!.giftTaxCredit).toBe(521_278_139);
+    expect(r.creditDetail!.foreignTaxCredit).toBe(4_000_000_000);
+    expect(r.creditDetail!.filingCreditBase).toBe(16_221_861);
+    expect(r.finalTax).toBe(15_735_205);
+  });
+
+  it("배부: Σ §29·§30 안분 = §29 · Σ⑬ = §69 기준 · Σ⑮ = 결정세액", () => {
+    expect(ph().reduce((s, h) => s + (h.otherCreditShare ?? 0), 0)).toBe(r.creditDetail!.foreignTaxCredit);
+    expect(sums(r).s13).toBe(r.creditDetail!.filingCreditBase);
+    expect(sums(r).s15).toBe(r.finalTax);
+  });
+});

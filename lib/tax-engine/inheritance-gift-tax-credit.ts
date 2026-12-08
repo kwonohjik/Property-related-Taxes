@@ -397,16 +397,18 @@ export function calcInheritanceTaxCredits(
   }
 
   // 4. 신고세액공제 (§69) — 나머지 금액의 3%
-  //   §69①1호: §74 징수유예액을 기준에서 차감 (결정세액에서는 빼지 않음).
+  //   §69①1호: §74 징수유예액을 기준에서 차감 (결정세액에서는 빼지 않음). 기한 내 신고가 아니면 §69 자체가 없어
+  //     기준에서 빼지 않는다(종전 기준 그대로 — 상속인별 배부도 징수유예 몫을 나누지 않는다).
   //   §69①2호: 영리법인 면제세액(§3의2②)도 "산출세액에서 공제·감면되는 금액"에 해당 → 기준에서 차감.
+  const culturalDeferralForFiling = creditInput.isFiledOnTime ? culturalHeritageDeferredTax : 0;
   const filingCreditBaseAmount = Math.max(
     0,
-    remainingTax - corporateExemptionAmount - culturalHeritageDeferredTax,
+    remainingTax - corporateExemptionAmount - culturalDeferralForFiling,
   );
-  if (culturalHeritageDeferredTax > 0) {
+  if (culturalDeferralForFiling > 0) {
     allBreakdown.push({
       label: "신고세액공제 기준에서 뺀 문화유산 등 징수유예세액",
-      amount: -culturalHeritageDeferredTax,
+      amount: -culturalDeferralForFiling,
       lawRef: TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL,
     });
   }
@@ -441,7 +443,7 @@ export function calcInheritanceTaxCredits(
     // taxBeforeFilingCredit와 동일). 증여세 경로와 달리 단기재상속공제(§30)까지 반영됨.
     filingCreditBase: filingCreditBaseAmount,
     // §69①1호로 기준에서 뺀 §74 징수유예액 echo (산식 표시용 — 옛 이력은 없음)
-    ...(culturalHeritageDeferredTax > 0 ? { filingCreditCulturalDeferral: culturalHeritageDeferredTax } : {}),
+    ...(culturalDeferralForFiling > 0 ? { filingCreditCulturalDeferral: culturalDeferralForFiling } : {}),
     filingCreditRate: filingResult.appliedRate,
     totalComputedTaxWithSurcharge: totalComputedTax,
     // 🔴 G-07: 결과 화면 「가산세 미포함」 고지 게이트 (표시 전용 echo)

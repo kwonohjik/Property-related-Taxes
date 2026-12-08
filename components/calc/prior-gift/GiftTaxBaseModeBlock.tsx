@@ -99,7 +99,9 @@ export function GiftTaxBaseModeBlock({
         <p className="text-caption text-emerald-700 dark:text-emerald-400">
           ⓘ §53 관계공제 대신 특례 공제를 뺍니다 — 창업자금 5억원({TAX_CREDIT.STARTUP_FUND}①), 가업승계 2022.12.31.까지
           증여분 5억원·2023.1.1. 이후 증여분 10억원({TAX_CREDIT.FAMILY_BUSINESS}①). 같은 특례를 여러 번 받았으면 합산해
-          공제합니다. 특례 한도를 넘는 금액이 있거나 증여세 신고서가 있으면 직접 입력을 선택하세요.
+          공제합니다. 특례 한도를 넘는 금액이 있거나 증여세 신고서가 있으면 직접 입력을 선택하세요. 가업승계 특례 증여를 받은
+          수증자가 2명 이상이면 1인이 모두 증여받은 것으로 보아 계산하므로({TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE}) 자동 도출하지
+          않습니다 — 직접 입력하세요.
         </p>
       )}
     </div>

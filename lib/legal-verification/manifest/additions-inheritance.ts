@@ -548,4 +548,15 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  // ── 조특법 §30의6② 가업승계 특례 수증자 2인 이상 1인 의제 — KoreanLaw MCP 현행(시행 2026.9.18.) 실독 2026-12-08 ──
+  {
+    // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE — 사전증여 과세표준 자동 도출 차단(⑧·⑫)
+    id: "TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE",
+    citation: "조특법 §30의6②",
+    keywords: [
+      "가업을 승계한 거주자가 2인 이상인 경우에는",
+      "1인이 모두 증여받은 것으로 보아 증여세를 부과한다",
+    ],
+    keywordMode: "ALL",
+  },
 ];

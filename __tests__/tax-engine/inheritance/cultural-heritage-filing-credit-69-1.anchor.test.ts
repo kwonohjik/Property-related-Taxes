@@ -20,6 +20,7 @@ import { describe, it, expect } from "vitest";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { calcInheritanceTaxCredits } from "@/lib/tax-engine/inheritance-gift-tax-credit";
 import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildBuppyo2Data } from "@/lib/calc/besshi-buppyo-2-data";
 import type { EstateItem, Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 const CHILD = { id: "c1", relation: "child", name: "자녀", birthDate: "1970-01-01", isHeir: true } as Heir;
@@ -121,6 +122,20 @@ describe("§69①1호 — 신고세액공제 기준에서 §74 징수유예액 �
     expect(sumPerHeir(r, (h) => h.finalTax)).toBe(r.finalTax);
   });
 
+  it("기한 내 신고가 아니면(§69 없음) 기준에서 빼지 않고 상속인별 몫도 나누지 않는다 — echo·⑭ 라벨 행 없음, Σ⑮ = 결정세액", () => {
+    const r = calcInheritanceTax(input("2026-06-01", [SPOUSE, CHILD], [
+      land("e1", 3_000_000_000, [["s1", 1_500_000_000], ["c1", 1_500_000_000]]),
+      heritage("e2", 1_000_000_000, "designated", [["c1", 1_000_000_000]]),
+    ], { creditInput: { isFiledOnTime: false } }));
+    expect(r.culturalHeritageDeferredTax).toBe(69_500_000);
+    expect(r.creditDetail.filingCredit).toBe(0);
+    expect(r.creditDetail.filingCreditCulturalDeferral).toBeUndefined();
+    expect(r.creditDetail.filingCreditBase).toBe(r.computedTax);
+    const ph = Object.values(r.heirAllocationResult!.perHeir);
+    expect(ph.every((h) => (h.culturalDeferralShare ?? 0) === 0)).toBe(true);
+    expect(sumPerHeir(r, (h) => h.finalTax)).toBe(r.finalTax);
+  });
+
   it("세액공제 단위: 영리법인 면제(§69①2호)와 징수유예(1호)를 함께 빼고 0 하한", () => {
     const base = {
       creditInput: { isFiledOnTime: true }, computedTax: 1_000_000_000, generationSkipSurcharge: 0,
@@ -177,5 +192,22 @@ describe("구 상증법 §12 2호 시기 게이트 — 2022.12.31. 이전 상속
     const r = withHeritage("2023-01-01", "designated");
     expect(r.exemptAmount).toBe(0);
     expect(r.culturalHeritageDeferredTax ?? 0).toBeGreaterThan(0);
+  });
+
+  it("별지 제9호서식 부표2: 2022 개시 국가지정 10억을 받은 자녀 비과세(기타) = 10억 · 배우자 0 — 2023 개시는 0", () => {
+    const heirs = [SPOUSE, CHILD];
+    const items = [
+      land("e1", 3_000_000_000, [["s1", 1_500_000_000], ["c1", 1_500_000_000]]),
+      heritage("e2", 1_000_000_000, "designated", [["c1", 1_000_000_000]]),
+    ];
+    const sheet = (deathDate: string) => {
+      const r = calcInheritanceTax(input(deathDate, heirs, items));
+      const d = buildBuppyo2Data(r, heirs, items, [], [], deathDate);
+      return (id: string) => d.find((x) => x.heirId === id)!.sectionTotal.nonTaxableOther;
+    };
+    const y2022 = sheet("2022-06-01");
+    expect(y2022("c1")).toBe(1_000_000_000);
+    expect(y2022("s1")).toBe(0);
+    expect(sheet("2023-01-01")("c1")).toBe(0);
   });
 });

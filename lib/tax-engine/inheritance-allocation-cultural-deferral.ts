@@ -52,7 +52,8 @@ export interface CulturalDeferralAllocationResult {
 export function allocateCulturalDeferral(
   i: CulturalDeferralAllocationInput,
 ): CulturalDeferralAllocationResult | null {
-  if (i.deferredTax <= 0) return null;
+  // 기한 내 신고가 아니면 ⑭가 0이라 나눌 이유가 없다 — 요약 경로도 이때는 §69 기준에서 빼지 않는다(정합)
+  if (i.deferredTax <= 0 || !i.isFiledOnTime) return null;
   const payers = i.payerIds.filter((id) => i.perHeir[id]);
   if (payers.length === 0) return null;
 
