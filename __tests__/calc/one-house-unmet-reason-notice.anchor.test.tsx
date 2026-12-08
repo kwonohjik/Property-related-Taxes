@@ -18,6 +18,7 @@ vi.mock("@/lib/api/rate-limit", async (importOriginal) => ({
 }));
 import { preloadTaxRates } from "@/lib/db/tax-rates";
 import { runCalc, redevAptForm, houseRow } from "./_helpers/redev-one-house-route";
+import { calcEngineParentAge } from "./_helpers/parent-age-unknown-engine";
 import { makeDefaultAsset, makeDefaultRentalUnit } from "@/lib/stores/calc-wizard-asset-factory";
 
 beforeEach(() => {
@@ -134,12 +135,30 @@ const confirmsOf = (r: Awaited<ReturnType<typeof runCalc>>) => ((r.result.warnin
 describe("리뷰 게이트 R1·R2", () => {
   it.each([
     ["UR-5 합가 전 보유자 미선택", sale(NC, "2020-06-01", "0", PARENTAL, [other("b", "2018-09-27")])],
-    ["UR-6 직계존속 연령 미선택", sale(NC, "2020-06-01", "0", { ...PARENTAL, parentalCareParentAge: "" }, [other("b", "2018-09-27", { mergeOrigin: "counterpart_side" })])],
   ] as const)("%s → 합가 확인 필요 고지 1건만 · 새 고지 0건", async (_n, form) => {
     const r = await runCalc(form);
     expect(r.result.totalTax).toBe(135_806_000);
     expect(confirmsOf(r)).toHaveLength(1);
     expect(noticesOf(r)).toEqual([]);
+  });
+
+  /**
+   * MHS2612-P10-V2(사용자 결정 2026-12-08) — 연령 미선택 본문은 ⑫가 400으로 막는다(⑧도 같은 문구로 막는다). 종전 단언(엔진 「모름」 →
+   * 확인 필요 고지 1건 · 새 고지 0건 · 세액)은 엔진 직접 호출로 옮겼다 — 엔진 분기는 직접 호출 안전망으로 남는다.
+   */
+  it("UR-6 직계존속 연령 미선택 → route 400 / 엔진 직접 호출: 합가 확인 필요 고지 1건만 · 새 고지 0건", async () => {
+    const age = (parentalCareParentAge: string) =>
+      sale(NC, "2020-06-01", "0", { ...PARENTAL, parentalCareParentAge }, [other("b", "2018-09-27", { mergeOrigin: "counterpart_side" })]);
+    const blank = await runCalc(age(""));
+    expect(blank.status).toBe(400);
+    expect(blank.json.error.fieldErrors["parentalCareMerge.parentAge"]).toHaveLength(1);
+    const picked = await runCalc(age("over_60"));
+    const r = { result: calcEngineParentAge(picked.body) } as unknown as Awaited<ReturnType<typeof runCalc>>;
+    expect(r.result.totalTax).toBe(135_806_000);
+    expect(confirmsOf(r)).toHaveLength(1);
+    expect(noticesOf(r)).toEqual([]);
+    // 짝 — 연령을 지우지 않은 엔진 직접 호출은 route와 같은 결과(도구가 route와 갈라지지 않았다)
+    expect(calcEngineParentAge(picked.body, false).totalTax).toBe(picked.result.totalTax);
   });
 
   it("UR-7 합가 기한 경과 — 기한 행은 facts만 · 「…까지 양도하면」 없음", async () => {

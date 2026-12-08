@@ -52,10 +52,27 @@ import { observeCase, buildCaseForm, type RulingCase } from "./one-house-rulings
 import { POST as POST_ONE_HOUSE } from "@/app/api/calc/one-house-exemption/route";
 import { buildOneHouseExemptionApiBody } from "@/lib/calc/one-house-exemption-api";
 import { RATE_LIMIT_BYPASS_HEADER } from "@/lib/api/rate-limit";
+import { calcEngineParentAge, judgmentEngineParentAge } from "./_helpers/parent-age-unknown-engine";
 
 beforeEach(() => {
   vi.mocked(preloadTaxRates).mockResolvedValue(makeMockRates());
 });
+
+/** MHS2612-P10-V2 — 판정 메뉴 폼(연령 있음) → ④ → ⑫ → 엔진 직접 호출(`strip`이면 `parentAge`만 지움). `observeCase`와 같은 가짜 시계·같은 폼 조립. */
+async function judgmentDirect(c: RulingCase, strip: boolean) {
+  vi.useFakeTimers({ toFake: ["Date"] });
+  vi.setSystemTime(new Date(`${c.today}T03:00:00Z`));
+  try {
+    const j = (await judgmentEngineParentAge(buildOneHouseExemptionApiBody(buildCaseForm(c)) as Record<string, unknown>, strip)).judgment;
+    return {
+      isExempt: j.isExempt,
+      undetermined: (j.undetermined ?? []).map((u) => u.id),
+      unmetReasons: Object.fromEntries((j.unmetExceptions ?? []).map((u) => [u.id, u.reasons])) as Record<string, string[]>,
+    };
+  } finally {
+    vi.useRealTimers();
+  }
+}
 
 type Age = "" | "over_60" | "care_benefit" | "none";
 
@@ -204,12 +221,26 @@ describe("G-3 ④→⑫→⑭ — 계산기 단건 route", () => {
   it("🔴 미선택(직접 호출·stale 세션) → 불성립 + 확인 필요 경고(결론을 가를 때만) — ⑧이 화면에서 막는 값이다", async () => {
     const body = await captureCalcBody(cForm(""));
     expect((body.parentalCareMerge as { parentAge?: string }).parentAge).toBeUndefined();
-    const r = await postSingle(body);
+    // MHS2612-P10-V2(사용자 결정 2026-12-08) — ⑫가 연령 없는 합가를 400으로 막는다(⑧과 같은 문구). 종전 단언(엔진 「모름」 분기)은
+    //   아래 엔진 직접 호출로 옮겼다 — 엔진 분기는 직접 호출 안전망으로 남는다.
+    const res = await POST_SINGLE(
+      new NextRequest("http://localhost/api/calc/transfer", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      }),
+    );
+    expect(res.status).toBe(400);
+    expect((await res.json()).error.fieldErrors["parentalCareMerge.parentAge"]).toEqual([PARENTAL_CARE_PARENT_AGE_REQUIRED_MESSAGE]);
+    const okBody = await captureCalcBody(cForm("over_60"));
+    const r = calcEngineParentAge(okBody);
     expect(r.isExempt).toBe(false);
     expect((r.warnings ?? []).join("\n")).toContain("직계존속 연령 요건");
-    // 긍정 짝 — 한 갈래만 고르면 경고가 사라지고 비과세
-    const picked = await postSingle(await captureCalcBody(cForm("over_60")));
+    // 긍정 짝 — 한 갈래만 고르면 경고가 사라지고 비과세(route · 엔진 직접 호출이 같은 결과 — 도구가 route와 갈라지지 않았다)
+    const picked = await postSingle(okBody);
     expect((picked.warnings ?? []).join("\n")).not.toContain("직계존속 연령 요건");
+    expect(picked.isExempt).toBe(true);
+    expect(calcEngineParentAge(okBody, false).isExempt).toBe(true);
   });
 });
 
@@ -308,9 +339,14 @@ describe("G-7 판정 메뉴 전 구간 (폼 → ④ → ⑫ → route → 엔진
     expect(none.unmetReasons["155-4-parental-care-merge"]?.join(" ")).toContain("만 60세 미만");
     expect(none.undetermined).toEqual([]);
     const blank = await observeCase(judgment(""));
-    expect(blank.isExempt).toBe(false);
     expect(blank.validationErrors.join(" ")).toContain("parentalCareParentAge");
-    expect(Object.values(blank.unmetReasons).flat().join(" ")).toContain("확인 필요");
+    // MHS2612-P10-V2 — ⑧이 막는 폼을 그대로 보내면 ⑫가 400(막다른 길 아님 — ⑧이 먼저 막는다). 엔진 「모름」 분기는 직접 호출로 본다.
+    expect(blank.status).toBe(400);
+    expect(blank.error).toContain("parentalCareMerge.parentAge");
+    const unknown = await judgmentDirect(judgment("over_60"), true);
+    expect(unknown.isExempt).toBe(false);
+    expect(Object.values(unknown.unmetReasons).flat().join(" ")).toContain("확인 필요");
+    expect((await judgmentDirect(judgment("over_60"), false)).isExempt).toBe(true); // 짝 — 연령을 지우지 않으면 route와 같은 비과세
   });
 });
 
@@ -344,7 +380,11 @@ describe("G-8 §156의2⑧2호 — 입주권·분양권 합가 경로 (요양급
   });
   it("🔴 해당 없음 → 과세 / 미선택 → 과세 + 확인 필요(89-2-confirm)", async () => {
     expect((await observeCase(rights("none"))).isExempt).toBe(false);
-    const blank = await observeCase(rights(""));
+    // MHS2612-P10-V2 — 미선택 폼은 ⑧이 막고 ⑫도 400. 엔진 「모름」 분기(89-2-confirm)는 직접 호출로 본다.
+    const blankRoute = await observeCase(rights(""));
+    expect(blankRoute.validationErrors.join(" ")).toContain("parentalCareParentAge");
+    expect(blankRoute.status).toBe(400);
+    const blank = await judgmentDirect(rights("over_60"), true);
     expect(blank.isExempt).toBe(false);
     expect(blank.undetermined.some((id) => id.startsWith("89-2-confirm"))).toBe(true);
     // 긍정 짝 — 선택하면 확인 필요가 사라진다

@@ -35,6 +35,8 @@ const form = (
     top: { marriageDate: M, marriageNewAcquisition: "no", /* MHS2612-MS-15 */ householdHousingCount: String(houses.length + 1), isRegulatedArea: true, houses, ...top } as never,
   });
 
+// MHS2612-P10-V2 — 동거봉양 합가일 시료에는 직계존속 연령을 싣는다(⑫가 합가일이 있으면 연령을 필수로 받는다 · 사용자 결정 2026-12-08).
+//   이 파일은 혼인 창을 본다 — 연령 「해당 없음」으로 바꿔도 29건 모두 같은 결과였다(실측).
 type Status = { state: "open" | "closed"; path?: string; reasons?: string[] } | undefined;
 async function engineOf(f: TransferFormData): Promise<{ status: Status; applicable?: boolean }> {
   const r = await runCalc(f);
@@ -100,14 +102,14 @@ const samples: Sample[] = [
     id: "G-20 혼인 먼저 이중 합가 + 혼인 전 입주권(출처 모름)",
     f: form(
       [row("b", "2013-01-01"), row("p", "2010-01-01", { mergeOrigin: "second_merge_side", spouseHeldAtTransfer: undefined })],
-      { parentalCareMergeDate: "2020-06-01", presaleRights: [right("r", "redevelopment_right", "2018-01-01", { spouseHeldAtTransfer: "yes" })] },
+      { parentalCareMergeDate: "2020-06-01", parentalCareParentAge: "over_60", presaleRights: [right("r", "redevelopment_right", "2018-01-01", { spouseHeldAtTransfer: "yes" })] },
     ),
     client: true,
     engine: "closed",
   },
   {
     id: "G-21 혼인 먼저 이중 합가 + 합가한 부모의 혼인 전 입주권",
-    f: form([row("b", "2013-01-01")], { parentalCareMergeDate: "2020-06-01", presaleRights: [right("rp", "redevelopment_right", "2018-01-01")] }),
+    f: form([row("b", "2013-01-01")], { parentalCareMergeDate: "2020-06-01", parentalCareParentAge: "over_60", presaleRights: [right("rp", "redevelopment_right", "2018-01-01")] }),
     client: true,
     engine: "closed",
   },
@@ -138,13 +140,13 @@ const samples: Sample[] = [
   // ── P-02-a 보완: 계획 §5.3이 요구한 나머지 시료 ──
   {
     id: "G-1 혼인 먼저 이중 합가, 혼인일 현재 2",
-    f: form([row("b", "2013-01-01"), row("p", "2010-01-01", { mergeOrigin: "second_merge_side", spouseHeldAtTransfer: undefined })], { parentalCareMergeDate: "2020-06-01" }),
+    f: form([row("b", "2013-01-01"), row("p", "2010-01-01", { mergeOrigin: "second_merge_side", spouseHeldAtTransfer: undefined })], { parentalCareMergeDate: "2020-06-01", parentalCareParentAge: "over_60" }),
     client: false,
     engine: "closed",
   },
   {
     id: "G-2 동거봉양이 먼저인 이중 합가",
-    f: form([row("b", "2013-01-01", { mergeOrigin: "second_merge_side" }), row("p", "2010-01-01")], { parentalCareMergeDate: "2019-01-01" }),
+    f: form([row("b", "2013-01-01", { mergeOrigin: "second_merge_side" }), row("p", "2010-01-01")], { parentalCareMergeDate: "2019-01-01", parentalCareParentAge: "over_60" }),
     client: true,
     engine: "open",
   },

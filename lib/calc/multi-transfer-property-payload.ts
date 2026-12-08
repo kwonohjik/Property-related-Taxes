@@ -74,6 +74,7 @@ import { rentalResidenceCandidateHouseIds } from "./temp-two-house-candidate-exc
 import { primaryReductionsWithRows } from "@/lib/calc/house-count-exclusion-rows";
 import { specialHouseExclusionsPayload } from "@/lib/calc/house-count-exclusion-rows";
 import { mergeContextOf } from "@/lib/calc/merge-house-origin";
+import { calcParentalCareMergeSendable } from "@/lib/calc/temporary-two-house-section-scope";
 
 import { phdFlagEffective } from "./phd-toggle-scope";
 import { nblDesignatedAreaPayload } from "./nbl-designated-area";
@@ -537,7 +538,8 @@ export function buildPropertyPayload(formInput: TransferFormData, filingUnitAmen
     ...(gracePeriodInScope(form) && form.gracePeriod ? { gracePeriod: form.gracePeriod } : {}),
     // MHS2612-MS-15 — 새 취득 응답·같은 날 먼저 양도 단서 날짜는 이 leaf가 싣는다
     ...marriageMergeFact({ ...form, primaryKind: primary?.assetKind }),
-    ...buildParentalCareMergeFact(form.parentalCareMergeDate, form.parentalCareParentAge),
+    // 동거봉양 — 단건 ④·⑧과 같은 게이트(MHS2612-P10-V2 — 숨은 칸의 연령 없는 합가일은 싣지 않는다)
+    ...(calcParentalCareMergeSendable(form) ? buildParentalCareMergeFact(form.parentalCareMergeDate, form.parentalCareParentAge) : {}),
     // 🔴 §154① 단서 reason 정규화 — 단건 ④(`transfer-tax-api.ts:521`)와 **같은 두 leaf**를 쓴다.
     //    종전 다건은 `form.provisoReason`을 게이트 없이 그대로 실어, 카드가 숨겨진 상태(mode=null)나
     //    일시적 2주택에서 무효인 사유(나·다목)까지 엔진에 도달했다 — 화면에 없는 선언이 계산을 바꿨다.
