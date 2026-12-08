@@ -15,7 +15,6 @@ import { TAX_CREDIT, GIFT as GIFT_LAW } from "./legal-codes";
 import { resolveExcessDividendIncomeTaxCredit } from "./excess-dividend-gift-tax-credit";
 import type { EstateItem } from "./types/inheritance-gift.types";
 import { isWithin13Cutoff } from "./inheritance-gift-common";
-import { safeMultiplyThenDivide } from "./tax-utils";
 import type {
   CalculationStep,
   InheritanceTaxCreditInput,
@@ -42,6 +41,9 @@ import {
 } from "./inheritance-gift-credit-heir-limit";
 import { isGiftCreditExcludedByEstateThreshold } from "./inheritance-gift-credit-proviso";
 import { filterCreditableGifts } from "./inheritance-gift-credit-proviso";
+import { isGiftCreditValueRatioEra } from "./inheritance-gift-credit-value-ratio";
+import { valueRatioLimit } from "./inheritance-gift-credit-value-ratio";
+import { giftPriorTaxCreditLimit } from "./inheritance-gift-credit-value-ratio";
 
 // ============================================================
 // 증여세액공제 (§28) — 10년 이내 증여재산 합산 시 중복 세부담 방지
@@ -54,6 +56,8 @@ import { filterCreditableGifts } from "./inheritance-gift-credit-proviso";
  * 한도: (가산된 증여재산 과세표준 / 상속세 과세표준) × 산출세액  [§28 ① 안분]
  * → 상증법 §28 ①: 분모는 "상속세 과세표준", 분자는 "가산된 증여재산에 대한 과세표준"
  * → taxBase(과세표준) 미제공 시 taxableEstateValue(과세가액)로 fallback
+ * → 2001.1.1. 전 상속개시분은 구 §28② 재산가액 비율: 산출세액 × 가산 증여재산가액 ÷ 상속세 과세가액
+ *   (후단 상속인별은 heirLimitBasis.valueRatio — inheritance-gift-credit-value-ratio.ts)
  *
  * §28 ① 단서 — 과세가액 5억 이하 전면 배제:
  * "다만, … 상속세 과세가액이 5억원 이하인 경우에는 그러하지 아니하다"
@@ -156,7 +160,9 @@ export function calcGiftTaxCredit(
           label: `상속인·수유자 수증분 — 상속인별 한도(${TAX_CREDIT.GIFT_TAX_CREDIT} ② 후단) 적용 증여세액공제 합계`,
           amount: heirTotal,
           lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
-          note: `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도((산출세액 배부 + 세대생략 할증) × 과세표준 상당액 중 증여 과세표준 비율) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`,
+          note: isGiftCreditValueRatioEra(deathDate)
+            ? `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도(2001.1.1. 전 상속개시분 ${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} — 산출세액 × (그 상속인 가산 증여재산가액) ÷ (상속재산 + 상속인·수유자 가산 증여재산가액) + 세대생략 할증 몫, 분모 구성 확인 필요) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`
+            : `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도((산출세액 배부 + 세대생략 할증) × 과세표준 상당액 중 증여 과세표준 비율) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`,
         },
         ...(others.creditAmount > 0 ? others.breakdown : []),
       ],
@@ -166,13 +172,17 @@ export function calcGiftTaxCredit(
   // §28 ① 안분 한도: (가산된 증여재산에 대한 과세표준 / 상속세 과세표준) × 산출세액
   // 분자: giftTaxBase(증여세 과세표준) 우선, 미제공 시 giftAmount(gross가액) fallback. 제척만료분 제외.
   // 분모: 과세표준(taxBase) 우선, 미제공 시 과세가액(taxableEstateValue) fallback
+  // 2001.1.1. 전 상속개시분 — 구 §28② 전단 재산가액 비율: 산출세액 × 가산 증여재산가액 ÷ 상속세 과세가액
+  //   (과세가액에 §13 가산 증여가 이미 들어 있다 — inheritance-gift-credit-value-ratio.ts)
+  const valueRatio = isGiftCreditValueRatioEra(deathDate) && taxableEstateValue !== undefined;
   const totalGiftTaxBase = creditableGifts.reduce(
-    (sum, g) => sum + (g.giftTaxBase ?? g.giftAmount),
+    (sum, g) => sum + (valueRatio ? g.giftAmount : (g.giftTaxBase ?? g.giftAmount)),
     0,
   );
-  const denominator = taxBase > 0 ? taxBase : (taxableEstateValue ?? 0);
-  const ratioLimit =
-    denominator > 0
+  const denominator = valueRatio ? taxableEstateValue : taxBase > 0 ? taxBase : (taxableEstateValue ?? 0);
+  const ratioLimit = valueRatio
+    ? valueRatioLimit(computedTax, totalGiftTaxBase, denominator)
+    : denominator > 0
       ? Math.floor((totalGiftTaxBase * computedTax) / denominator)  // 곱셈 먼저
       : computedTax;
   const creditAmount = Math.min(totalGiftTaxPaid, ratioLimit);
@@ -187,10 +197,14 @@ export function calcGiftTaxCredit(
   ];
 
   if (ratioLimit < computedTax) {
+    const [num, den] = valueRatio ? ["사전증여재산가액", "상속세 과세가액"] : ["사전증여 과세표준", "상속세 과세표준"];
     breakdown.push({
-      label: `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 안분 한도 (산출세액 × (증여세 과세표준) ÷ (상속세 과세표준))`,
+      label: valueRatio
+        ? `${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001} 한도 (산출세액 × (가산한 증여재산가액) ÷ (상속세 과세가액) — 2001.1.1. 전 상속개시분, 분모 구성 확인 필요)`
+        : `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 안분 한도 (산출세액 × (증여세 과세표준) ÷ (상속세 과세표준))`,
       amount: ratioLimit,
-      note: `사전증여 과세표준 ${totalGiftTaxBase.toLocaleString("ko-KR")} / 상속세 과세표준 ${denominator.toLocaleString("ko-KR")}`,
+      ...(valueRatio ? { lawRef: TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001 } : {}),
+      note: `${num} ${totalGiftTaxBase.toLocaleString("ko-KR")} / ${den} ${denominator.toLocaleString("ko-KR")}`,
     });
   }
 
@@ -508,6 +522,12 @@ export interface GiftTaxCreditParams {
    */
   aggregatedTaxBase?: number;
   /**
+   * 2001.1.1. 전 증여분의 구 §58② 재산가액 비율 한도용 — 가산한 증여재산가액 합계·10년 합산 증여가액 ③.
+   * 둘 다 주고 증여일이 2001.1.1. 전이면 한도 = 산출세액 × 가산 증여재산가액 ÷ 합산 증여가액(giftPriorTaxCreditLimit).
+   */
+  priorGiftAddedValue?: number;
+  aggregatedGiftValue?: number;
+  /**
    * 조특법 §71 농지 감면세액 (gift-farmland-reduction-71).
    * §69 신고세액공제 기준(remainingTax)에서 §58·외국납부와 함께 차감 (G-5).
    * 미입력/0 = 농지 감면 없음(기존 동작 불변).
@@ -537,6 +557,8 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
     priorGiftComputedTax = 0,
     priorGiftAddedTaxBase = 0,
     aggregatedTaxBase = 0,
+    priorGiftAddedValue,
+    aggregatedGiftValue,
     farmlandReductionAmount = 0,
     excessDividend,
   } = params;
@@ -560,13 +582,24 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
     priorGiftComputedTax > 0 && aggregatedTaxBase > 0 && priorGiftAddedTaxBase > 0;
 
   if (usePhaseAFormula) {
-    const limit58 = safeMultiplyThenDivide(computedTax, priorGiftAddedTaxBase, aggregatedTaxBase);
+    // 2001.1.1. 전 증여분은 구 §58② 재산가액 비율(inheritance-gift-credit-value-ratio.ts)
+    const { limit: limit58, valueRatio } = giftPriorTaxCreditLimit({
+      giftDate,
+      computedTax,
+      priorAddedTaxBase: priorGiftAddedTaxBase,
+      aggregatedTaxBase,
+      priorAddedValue: priorGiftAddedValue,
+      aggregatedValue: aggregatedGiftValue,
+    });
     priorPaidCredit = Math.min(priorGiftComputedTax, limit58);
+    const [num58, den58] = valueRatio ? [priorGiftAddedValue ?? 0, aggregatedGiftValue ?? 0] : [priorGiftAddedTaxBase, aggregatedTaxBase];
     allBreakdown.push({
-      label: `§58 ① 한도 — ⑦ × ⑤_prior / ⑤`,
+      label: valueRatio
+        ? `${GIFT_LAW.PRIOR_TAX_CREDIT_LIMIT_PRE2001} 한도 — ⑦ × (가산한 증여재산가액) / (합산 증여재산가액) (2001.1.1. 전 증여분, 분모 구성 확인 필요)`
+        : `§58 ① 한도 — ⑦ × ⑤_prior / ⑤`,
       amount: limit58,
-      lawRef: GIFT_LAW.PRIOR_TAX_CREDIT_LIMIT_FORMULA,
-      note: `${computedTax.toLocaleString("ko-KR")} × ${priorGiftAddedTaxBase.toLocaleString("ko-KR")} / ${aggregatedTaxBase.toLocaleString("ko-KR")}`,
+      lawRef: valueRatio ? GIFT_LAW.PRIOR_TAX_CREDIT_LIMIT_PRE2001 : GIFT_LAW.PRIOR_TAX_CREDIT_LIMIT_FORMULA,
+      note: `${computedTax.toLocaleString("ko-KR")} × ${num58.toLocaleString("ko-KR")} / ${den58.toLocaleString("ko-KR")}`,
     });
     allBreakdown.push({
       label: `§58 ① 공제액 — 가산 산출세액과 한도 중 작은 금액`,
@@ -575,7 +608,7 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
       note: `가산 산출세액 ${priorGiftComputedTax.toLocaleString("ko-KR")}, 한도 ${limit58.toLocaleString("ko-KR")}`,
     });
     appliedLaws.add(GIFT_LAW.PRIOR_TAX_CREDIT);
-    appliedLaws.add(GIFT_LAW.PRIOR_TAX_CREDIT_LIMIT_FORMULA);
+    appliedLaws.add(valueRatio ? GIFT_LAW.PRIOR_TAX_CREDIT_LIMIT_PRE2001 : GIFT_LAW.PRIOR_TAX_CREDIT_LIMIT_FORMULA);
   } else if (priorGiftTaxPaid > 0) {
     // Legacy: priorGiftTaxPaid 매개변수 (deprecated, 단순 산출세액 한도)
     priorPaidCredit = Math.min(priorGiftTaxPaid, totalComputedTax);

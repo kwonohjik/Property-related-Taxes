@@ -22,6 +22,8 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { isGiftCreditValueRatioEra } from "@/lib/tax-engine/inheritance-gift-credit-value-ratio";
+import { isWithin13Cutoff } from "@/lib/tax-engine/inheritance-gift-common";
 
 /**
  * #6 자연인 상속인의 생년월일 원천이 없다 — 생년월일도, 생년월일을 도출할 수 있는 주민등록번호도 없다.
@@ -209,6 +211,23 @@ export const PRE_1997_INHERITANCE_TAX_MESSAGE =
 export function deathDateBelowTaxFloor(deathDate: string | undefined): boolean {
   return !!deathDate && /^\d{4}-\d{2}-\d{2}$/.test(deathDate) && deathDate < INHERITANCE_TAX_MIN_DATE;
 }
+
+/**
+ * 1997.1.1.~2000.12.31. 상속개시분 증여세액공제 한도는 구 상증법 §28② 재산가액 비율이다(엔진
+ * inheritance-gift-credit-value-ratio.ts). 영리법인이 받은 사전증여의 공제·면제(현행 §3의2② 산식)를 그 시기 체계와
+ * 어떻게 맞출지 확인하지 못해 계산하지 않는다(사용자 결정 2026-12-09 — ⑧·⑫ 같은 술어). 엔진과 같이 §13 합산 회차만 센다.
+ */
+export function inheritancePre2001CorporateDoneeGift(
+  deathDate: string | undefined,
+  preGifts: readonly PriorGift[] | undefined,
+): boolean {
+  if (!deathDate || !/^\d{4}-\d{2}-\d{2}$/.test(deathDate) || deathDateBelowTaxFloor(deathDate)) return false;
+  if (!isGiftCreditValueRatioEra(deathDate)) return false;
+  return (preGifts ?? []).some((g) => g.beneficiaryType === "corporate" && isWithin13Cutoff(g, deathDate));
+}
+
+export const PRE_2001_CORPORATE_DONEE_GIFT_MESSAGE =
+  `상속개시일이 2001.1.1. 전이면서 영리법인이 받은 사전증여가 있는 계산은 지원하지 않습니다. 그 시기 증여세액공제 한도는 과세표준 비율이 아니라 재산가액 비율(${TAX_CREDIT.GIFT_TAX_CREDIT_PRE2001})이고, 영리법인 수증분의 공제·면제를 그 비율과 어떻게 맞출지 확인되지 않았습니다.`;
 
 /**
  * 조특법 §30의6②(2019.12.31. 신설): 「주식등을 증여받고 가업을 승계한 거주자가 2인 이상인 경우에는 각 거주자가 증여받은

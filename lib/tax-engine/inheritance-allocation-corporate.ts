@@ -126,6 +126,8 @@ export interface BalanceInput {
   creditTaxBaseByDonee: Map<string, number>;
   /** §28① 단서 후단(과세가액 5억원 이하) — true면 흡수자 ⑫ 재계산 없음(상속인별 루프가 이미 0) */
   giftCreditExcludedByThreshold: boolean;
+  /** 2001.1.1. 전 상속개시분(구 §28② 재산가액 비율) — 한도가 ⑪과 무관하므로 흡수자 ⑫ 한도를 다시 내지 않는다 */
+  giftCreditValueRatio: boolean;
 }
 
 /**
@@ -202,7 +204,7 @@ export function balanceAllocationTotals(b: BalanceInput): number {
     //   §28① 단서: 제척기간 만료 증여는 분자·증여세에서 빠지고, 과세가액 5억원 이하면 다시 계산하지 않는다.
     const generalAb =
       (b.creditTaxBaseByDonee.get(absorberId) ?? 0) - (b.specialTaxBaseByDonee?.get(absorberId) ?? 0);
-    if (!b.giftCreditExcludedByThreshold && ab.taxBaseShare > 0 && generalAb > 0) {
+    if (!b.giftCreditValueRatio && !b.giftCreditExcludedByThreshold && ab.taxBaseShare > 0 && generalAb > 0) {
       const newLimit = bigIntRoundDiv(
         BigInt(ab.computedTaxShare + ab.generationSkipSurcharge) * BigInt(generalAb),
         BigInt(ab.taxBaseShare),

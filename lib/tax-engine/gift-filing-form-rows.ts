@@ -79,6 +79,10 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
     exemptTotal,
     appraisalFeeTotal,
   } = input;
+  // ⑮(⑨) 한도 산식 — 2001.1.1. 전 증여분은 구 §58② 재산가액 비율(echo valueRatio)
+  const limitFormula = priorGiftCreditDetail?.valueRatio
+    ? { formula: "⑦ × (가산한 증여재산가액) / (합산 증여재산가액)", lawRef: GIFT.PRIOR_TAX_CREDIT_LIMIT_PRE2001 }
+    : { formula: "⑦ × (직전 ⑤) / (⑤)", lawRef: GIFT.PRIOR_TAX_CREDIT_LIMIT_FORMULA };
   const dividendTerm = (excessDividendCredit ?? 0) > 0 ? " − 초과배당 소득세 상당액" : "";
 
   // §69 적용율 (연도별, 미전달 이력 호환 fallback 3%).
@@ -228,8 +232,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       label: "한도",
       amount: priorGiftCreditDetail?.creditLimit ?? 0,
       display: hasPriorGifts ? "amount" : "dash",
-      formula: "⑦ × (직전 ⑤) / (⑤)",
-      lawRef: GIFT.PRIOR_TAX_CREDIT_LIMIT_FORMULA,
+      ...limitFormula,
     });
     rows.push({
       number: "⑯",
@@ -269,8 +272,7 @@ export function buildFilingFormRows(input: FilingFormRowsInput): FilingFormRow[]
       label: "한도",
       amount: priorGiftCreditDetail?.creditLimit ?? 0,
       display: hasPriorGifts ? "amount" : "dash",
-      formula: "⑦ × (직전 ⑤) / (⑤)",
-      lawRef: GIFT.PRIOR_TAX_CREDIT_LIMIT_FORMULA,
+      ...limitFormula,
     });
     rows.push({
       number: "⑩",

@@ -97,6 +97,11 @@ export interface PriorGiftCreditDetail {
   deceasedMarginalNumerator?: number;
   /** 사망 안분 분모 = 부·모 합산 증여재산가액(gross) */
   deceasedMarginalDenominator?: number;
+  /**
+   * 2001.1.1. 전 증여분 — 구 §58② 재산가액 비율 한도의 분자·분모 echo(그때 ⑮ = ⑦ × priorAddedValue / aggregatedValue).
+   * 그 밖의 시기는 undefined(⑮ = ⑦ × ⑤_prior / ⑤).
+   */
+  valueRatio?: { priorAddedValue: number; aggregatedValue: number };
 }
 
 // ============================================================

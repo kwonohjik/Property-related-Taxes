@@ -54,6 +54,7 @@ import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemptio
 import { calcHeirAllocation } from "./inheritance-allocation";
 import { reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
 import { heirGiftCreditBasisFrom } from "./inheritance-gift-credit-heir-limit";
+import { isGiftCreditValueRatioEra } from "./inheritance-gift-credit-value-ratio";
 import { computeGenerationSkipSurcharge } from "./inheritance-generation-skip";
 import { derivePriorGiftTaxBase } from "./inheritance-prior-gift-taxbase";
 import { buildSummaryCategory } from "./inheritance-asset-category";
@@ -381,6 +382,8 @@ export function calcInheritanceTax(
       },
       // §28① 단서 후단 — 요약 calcGiftTaxCredit과 같은 판정(과세가액·상속개시일)
       giftCreditExcludedByThreshold: isGiftCreditExcludedByEstateThreshold(taxableEstateValue, input.deathDate),
+      // 2001.1.1. 전 상속개시분 — 구 §28② 재산가액 비율 한도(요약 calcGiftTaxCredit과 같은 판정·같은 과세가액)
+      ...(isGiftCreditValueRatioEra(input.deathDate) ? { giftCreditValueRatio: { taxableEstateValue } } : {}),
     });
     heirAllocationResult = runAllocation();
 

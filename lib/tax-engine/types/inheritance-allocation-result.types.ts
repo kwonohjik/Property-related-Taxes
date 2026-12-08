@@ -66,6 +66,7 @@ export interface HeirTaxBreakdown {
   /**
    * ⑩b / ⑫b 공제 한도 — 한 필드 두 의미 (D-8):
    * - heir(spouse/child/...): §28② 후단 사전증여공제 한도 = round((⑪ + *4 할증) × 일반 증여 과세표준 / taxBaseShare)
+   *   (2001.1.1. 전 상속개시분은 구 §28② 재산가액 비율 — priorGiftCreditValueRatioGiftValue·giftCreditValueRatio 참조)
    * - corporate: §3의2② 면제 한도 = floor(⑦ × corporateGiftTaxBase / taxBase)
    * UI는 heir.relation으로 분기하여 ⑩b/⑫b 라벨 분리 표시.
    */
@@ -109,8 +110,16 @@ export interface HeirTaxBreakdown {
   isTaxPayer?: boolean;
   /** ⑩ 비상속인 자연인 §28② 본문 증여세액공제 = Min(증여세 산출세액, 한도). 영리법인은 corporateExemption 별도. */
   nonHeirGiftCredit?: number;
-  /** ⑩ 비상속인 자연인 §28② 본문 공제 한도 = floor(computedTax × giftTaxBase / taxBase) */
+  /**
+   * ⑩ 비상속인 자연인 §28② 본문 공제 한도 = floor(computedTax × giftTaxBase / taxBase)
+   * (2001.1.1. 전 상속개시분은 floor(computedTax × 가산 증여재산가액 / 상속세 과세가액) — 구 §28② 전단)
+   */
   nonHeirGiftCreditLimit?: number;
+  /**
+   * 2001.1.1. 전 상속개시분 — ⑩b·⑫b 한도 분자로 쓴 가산 증여재산가액(공제 대상 일반 증여, 제척기간 만료·특례 제외).
+   * 표시 전용 echo. 그 밖의 시기는 undefined.
+   */
+  priorGiftCreditValueRatioGiftValue?: number;
   /**
    * ⑫c 중 조특법 §30의5⑩·§30의6⑤ 특례 증여세액(창업자금·가업승계) 공제분 — §28② 후단 상속인별 한도를 받지 않는다
    * (「같은 조 제2항에도 불구하고」). 특례 증여세가 없으면 undefined. ⑫c(`priorGiftCredit`) = 일반분 Min(a, b) + 이 값.
@@ -203,6 +212,12 @@ export interface HeirAllocationResult {
    * 결과 카드 배제 사유 표시용 echo. 해당 없으면 undefined.
    */
   giftCreditExcludedByThreshold?: true;
+  /**
+   * 2001.1.1. 전 상속개시분 — 구 §28② 재산가액 비율 한도의 분모·산출세액 echo (⑩b·⑫b 산식 표시, §28② 후단 요약 기준값).
+   * ⑩b 분모 = taxableEstateValue(상속세 과세가액 — §13 가산 증여 포함), ⑫b 분모 = heirsEstateValue(과세가액 − 상속인·수유자
+   * 외 수증자 가산 증여, 구 §3③). computedTax = 할증 전 산출세액. 그 밖의 시기는 undefined.
+   */
+  giftCreditValueRatio?: { computedTax: number; taxableEstateValue: number; heirsEstateValue: number };
   /**
    * 영리법인 유증 몫 상한(D-5)으로 깎은 세액 합 — 상속인 과세가액 상당액이 음수(장례비 등 부담 > 받은 재산)여서
    * Σ배부가 배부대상 산출세액을 넘은 만큼. 0이면 생략. 해석례 미확인(«확인 필요» 경고 근거).

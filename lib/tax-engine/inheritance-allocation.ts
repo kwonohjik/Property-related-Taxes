@@ -37,6 +37,8 @@ import { allocateOtherCredits } from "./inheritance-allocation-other-credits";
 import { allocateCulturalDeferral } from "./inheritance-allocation-cultural-deferral";
 import { sumPriorGiftsByDonee } from "./inheritance-allocation-aggregate";
 import { filterCreditableGifts } from "./inheritance-gift-credit-proviso";
+import { heirValueRatioLimit } from "./inheritance-gift-credit-value-ratio";
+import { valueRatioLimit } from "./inheritance-gift-credit-value-ratio";
 // 800줄 정책 분리 — 기존 import 경로(inheritance-allocation) 유지용 re-export
 export {
   aggregateEstateByHeir,
@@ -126,6 +128,12 @@ export interface HeirAllocationParams {
    * (isGiftCreditExcludedByEstateThreshold — 요약 calcGiftTaxCredit과 같은 판정). true면 ⑩c·⑫c 모두 0.
    */
   giftCreditExcludedByThreshold: boolean;
+  /**
+   * 2001.1.1. 전 상속개시분 — 구 §28② 재산가액 비율 한도의 기준 상속세 과세가액(§13 가산 증여 포함).
+   * 주면 ⑩b = floor(산출세액 × 가산 증여재산가액 / 과세가액), ⑫b = heirValueRatioLimit(inheritance-gift-credit-value-ratio.ts).
+   * 미전달 = 현행 과세표준 비율.
+   */
+  giftCreditValueRatio?: { taxableEstateValue: number };
 }
 
 
@@ -163,6 +171,7 @@ export function calcHeirAllocation(
     shortTermReinheritCredit,
     culturalDeferral,
     giftCreditExcludedByThreshold,
+    giftCreditValueRatio,
   } = params;
 
   // §69 율 → 정수 퍼센트 (이산값 0.1·0.07·0.05·0.03 — 부동소수 반올림·절사 회피 위해 임계 비교).
@@ -282,12 +291,35 @@ export function calcHeirAllocation(
       ? { priorGiftTimeBarredTax: tax, priorGiftTimeBarredTaxBase: taxBaseCut }
       : {};
   };
+  // 2001.1.1. 전 상속개시분 — 구 §28② 재산가액 비율. ⑩b 분모 = 과세가액(§13 가산 증여 포함),
+  //   ⑫b 분모 = 과세가액 − 상속인·수유자가 받지 않은 가산 증여(구 §3③ — 손자 등 비상속인 증여는 빠진다).
+  const valueRatioEcho = (() => {
+    if (!giftCreditValueRatio) return undefined;
+    const payerGiftTotal = heirs
+      .filter((h) => !isForProfitCorporate(h) && isInheritanceTaxPayer(h, legalShares))
+      .reduce((s, h) => s + (amountByDonee.get(h.id) ?? 0), 0);
+    const allGiftTotal = priorGifts.reduce((s, g) => s + g.giftAmount, 0);
+    const { taxableEstateValue } = giftCreditValueRatio;
+    return { computedTax, taxableEstateValue, heirsEstateValue: taxableEstateValue - (allGiftTotal - payerGiftTotal) };
+  })();
+  /** 공제 대상 일반 증여(제척기간 만료·조특법 특례 제외)의 증여재산가액 — 구 §28② 후단 분자 */
+  const creditGeneralValueOf = (id: string) =>
+    filterCreditableGifts(priorGifts)
+      .filter((g) => g.doneeId === id && g.specialTreatmentType === undefined)
+      .reduce((s, g) => s + g.giftAmount, 0);
   /** 상속인·수유자 외 자연인 ⑩b·⑩c — 한도 분자·증여세 모두 공제 대상(제척기간 만료 제외) 증여만 */
   const nonHeirCreditOf = (id: string) => {
     const gtb = credit.taxBaseByDonee.get(id) ?? 0;
-    const limit = taxBase > 0 && gtb > 0 ? Math.floor((computedTax * gtb) / taxBase) : 0;
+    const giftValue = credit.amountByDonee.get(id) ?? 0;
+    const limit = valueRatioEcho
+      ? valueRatioLimit(computedTax, giftValue, valueRatioEcho.taxableEstateValue)
+      : taxBase > 0 && gtb > 0 ? Math.floor((computedTax * gtb) / taxBase) : 0;
     const giftTax = credit.computedTaxByDonee.get(id) ?? 0;
-    return { limit, credit: giftCreditExcludedByThreshold ? 0 : Math.min(giftTax, limit) };
+    return {
+      limit,
+      credit: giftCreditExcludedByThreshold ? 0 : Math.min(giftTax, limit),
+      ...(valueRatioEcho ? { valueRatioGiftValue: giftValue } : {}),
+    };
   };
 
   // 13-3: 직접배부 과세표준 = priorGiftTaxBase (이미 증여공제 후 값)
@@ -375,7 +407,7 @@ export function calcHeirAllocation(
     // 비상속인 자연인 (후순위 other·인척 — 며느리 등 사전증여만): §3의2① 납부의무 없음.
     //   ⑪ 산출세액 배부·⑫ 증여세액공제 제외. ⑩ §28② 본문 증여세액공제 echo (영리법인 §3의2②와 평행).
     if (!isInheritanceTaxPayer(heir, legalShares)) {
-      const { limit, credit: nonHeirCredit } = nonHeirCreditOf(heir.id);
+      const { limit, credit: nonHeirCredit, valueRatioGiftValue } = nonHeirCreditOf(heir.id);
       const giftTax = computedTaxByDonee.get(heir.id) ?? 0;
       perHeir[heir.id] = {
         heirId: heir.id,
@@ -398,6 +430,7 @@ export function calcHeirAllocation(
         isTaxPayer: false,
         nonHeirGiftCreditLimit: limit, // ⑩b §28②본문 한도
         nonHeirGiftCredit: nonHeirCredit, // ⑩c = Min(증여세, 한도) — §28① 단서면 0
+        ...(valueRatioGiftValue !== undefined ? { priorGiftCreditValueRatioGiftValue: valueRatioGiftValue } : {}),
         priorGiftComputedTax: giftTax, // ⑩a (제척기간 만료분 포함 — 서식 칸)
         ...timeBarredEcho(heir.id, giftTaxBase - (credit.taxBaseByDonee.get(heir.id) ?? 0)),
       };
@@ -471,7 +504,17 @@ export function calcHeirAllocation(
       (credit.taxBaseByDonee.get(heir.id) ?? 0) - (credit.specialTaxBaseByDonee.get(heir.id) ?? 0);
     let priorGiftCredit = 0;
     let priorGiftCreditLimitForEcho = 0; // Phase B2 echo (⑫b) — 특례만 있으면 0
-    if (!giftCreditExcludedByThreshold && taxBaseShare > 0 && generalGiftTaxBase > 0) {
+    // 2001.1.1. 전 상속개시분 — 구 §28② 후단 재산가액 비율(⑪과 무관 — 흡수자 재계산도 다시 내지 않는다)
+    const generalGiftValue = valueRatioEcho ? creditGeneralValueOf(heir.id) : 0;
+    if (valueRatioEcho) {
+      if (!giftCreditExcludedByThreshold && generalGiftValue > 0) {
+        priorGiftCreditLimitForEcho = heirValueRatioLimit(
+          { ...valueRatioEcho, surcharge: surchargeForHeir, heirValue: taxableValueShare },
+          generalGiftValue,
+        );
+        if (generalGiftTax > 0) priorGiftCredit = Math.min(generalGiftTax, priorGiftCreditLimitForEcho);
+      }
+    } else if (!giftCreditExcludedByThreshold && taxBaseShare > 0 && generalGiftTaxBase > 0) {
       // PDF 책 안분 round-half-up — BigInt floor는 1원 차이 발생
       priorGiftCreditLimitForEcho = bigIntRoundDiv(
         BigInt(computedTaxShare + surchargeForHeir) * BigInt(generalGiftTaxBase),
@@ -532,6 +575,7 @@ export function calcHeirAllocation(
       // Phase B2 echo — heir 분기
       priorGiftCreditLimit: priorGiftCreditLimitForEcho, // ⑫b
       priorGiftComputedTax: giftTaxPaid, // ⑫a
+      ...(valueRatioEcho ? { priorGiftCreditValueRatioGiftValue: generalGiftValue } : {}),
       ...timeBarredEcho(heir.id, directTaxBaseShare - specialGiftTaxBase - generalGiftTaxBase),
       burdenRatio, // *5
       isTaxPayer: true, // §3의2① 상속인·수유자 납부의무자
@@ -560,6 +604,7 @@ export function calcHeirAllocation(
     specialTaxBaseByDonee: credit.specialTaxBaseByDonee,
     creditTaxBaseByDonee: credit.taxBaseByDonee,
     giftCreditExcludedByThreshold,
+    giftCreditValueRatio: valueRatioEcho !== undefined,
   });
 
   // 13-11 보강: §29·§30 세액공제 납부비율 안분 + ⑬ 음수 재배부 (⑭·⑮ 재계산)
@@ -653,5 +698,6 @@ export function calcHeirAllocation(
     ...((cultural?.unallocated ?? 0) > 0 ? { culturalDeferralUnallocated: cultural!.unallocated } : {}),
     ...(allocationMismatch.length > 0 ? { allocationMismatch } : {}),
     ...(giftCreditExcludedByThreshold ? { giftCreditExcludedByThreshold: true as const } : {}),
+    ...(valueRatioEcho ? { giftCreditValueRatio: valueRatioEcho } : {}),
   };
 }
