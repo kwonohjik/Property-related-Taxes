@@ -43,6 +43,8 @@ import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date"
 import { judgePrelimMultiPeriod } from "@/lib/calc/stock-prelim-multi-period";
 import { StockPrelimMultiPeriodNotice } from "@/components/calc/stock-transfer/StockPrelimMultiPeriodNotice";
 import { StockRevisedFilingNotice } from "@/components/calc/stock-transfer/StockRevisedFilingNotice";
+import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { extendedFilingDeadline } from "@/lib/calc/filing-deadline";
 
 interface Step3Props {
   form: StockTransferFormData;
@@ -211,8 +213,9 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
 
   const isDeadlineNear = useMemo(() => {
     if (!filingDeadline) return false;
+    // 국세기본법 §5① — 기한이 토요일·공휴일이면 다음 날까지(리뷰 A-3)
     // eslint-disable-next-line react-hooks/purity
-    const diff = new Date(filingDeadline).getTime() - Date.now();
+    const diff = new Date(extendedFilingDeadline(filingDeadline)).getTime() - Date.now();
     return diff > 0 && diff < 10 * 24 * 60 * 60 * 1000;
   }, [filingDeadline]);
 
@@ -490,7 +493,7 @@ export function Step3({ form, onChange, savedItems = [] }: Step3Props) {
                         ? "상반기(1~6월)"
                         : "하반기(7~12월)"
                     } 말일 +2개월`}{" "}
-                = <strong>{filingDeadline}</strong>
+                = <strong>{displayDueDate(filingDeadline)}</strong>
               </p>
               {isDeadlineNear && (
                 <p className="text-xs mt-1 font-medium">신고 기한이 10일 이내입니다!</p>

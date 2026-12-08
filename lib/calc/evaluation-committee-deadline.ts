@@ -55,9 +55,24 @@ export function evaluationCommitteeApplicationDeadline(
   taxKind: EvaluationTaxKind,
   decedentType?: "resident" | "non_resident",
 ): Date {
-  return taxKind === "inheritance"
-    ? subMonths(inheritanceFilingDeadline(baseDate, decedentType), 4)
-    : subDays(giftFilingDeadline(baseDate), 70);
+  return applicationDeadlineFromFiling(
+    taxKind === "inheritance" ? inheritanceFilingDeadline(baseDate, decedentType) : giftFilingDeadline(baseDate),
+    taxKind,
+  );
+}
+
+/**
+ * 법정신고기한이 이미 정해진 경우의 신청기한(§49의2⑤) — 기준일에서 파생하면 틀리는 건:
+ * 상속 §67④ 비거주자 9개월, 증여 §68① 단서(§45의3·§45의5·§41의3·§41의5 정산) 기한.
+ * 화면은 상위(상속·증여 1단계)에서 그 기한을 계산해 넘긴다(리뷰 C-2, 2026-12-08).
+ */
+export function applicationDeadlineFromFiling(filingDeadline: Date, taxKind: EvaluationTaxKind): Date {
+  return taxKind === "inheritance" ? subMonths(filingDeadline, 4) : subDays(filingDeadline, 70);
+}
+
+/** 법정신고기한이 이미 정해진 경우의 통지기한(§49의2⑥) — 상속 −1개월 · 증여 −20일 */
+export function notificationDeadlineFromFiling(filingDeadline: Date, taxKind: EvaluationTaxKind): Date {
+  return taxKind === "inheritance" ? subMonths(filingDeadline, 1) : subDays(filingDeadline, 20);
 }
 
 /**
@@ -69,9 +84,10 @@ export function evaluationCommitteeNotificationDeadline(
   taxKind: EvaluationTaxKind,
   decedentType?: "resident" | "non_resident",
 ): Date {
-  return taxKind === "inheritance"
-    ? subMonths(inheritanceFilingDeadline(baseDate, decedentType), 1)
-    : subDays(giftFilingDeadline(baseDate), 20);
+  return notificationDeadlineFromFiling(
+    taxKind === "inheritance" ? inheritanceFilingDeadline(baseDate, decedentType) : giftFilingDeadline(baseDate),
+    taxKind,
+  );
 }
 
 /** 기한까지 남은 일수 (양수 = 미래, 음수 = 초과). */

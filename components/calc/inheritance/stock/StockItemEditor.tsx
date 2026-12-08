@@ -369,6 +369,8 @@ interface UnlistedStockCardProps {
   hideHeader?: boolean;
   /** 평가 전용 — 협의분할·공통속성·부담부채무 섹션 미렌더 (독립 도구) */
   valuationOnly?: boolean;
+  /** 법정신고기한 `YYYY-MM-DD` — 평가심의위 신청·통지 기한용(상속 §67④ 비거주자 · 증여 §68① 단서). 없으면 기준일에서 파생 */
+  filingDeadline?: string;
 }
 
 function UnlistedStockCard({
@@ -381,6 +383,7 @@ function UnlistedStockCard({
   valuationDate,
   hideHeader = false,
   valuationOnly = false,
+  filingDeadline,
 }: UnlistedStockCardProps) {
   const { activeClientId } = useProfessionalStore();
   const currentMode = resolveUnlistedDisplayMode(item);
@@ -486,6 +489,7 @@ function UnlistedStockCard({
           onChange={(next) => onUpdate({ ...item, unlistedStockValuationV2: next })}
           valuationDate={valuationDate}
           taxKind={valuationOnly ? "inheritance" : mode}
+          filingDeadline={valuationOnly ? undefined : filingDeadline}
           // U-25 — 상속·증여 마법사만 평가기준일 = 상속개시일·증여일 안내(평가 도구 valuationOnly 제외 · ⑧과 같은 범위)
           evaluationDateMustMatch={!valuationOnly}
           // 🔴 IG-063: 넘기지 않으면 UnlistedStockV2Card의 기본값 `null`이 이력 조회 모달로
@@ -540,6 +544,8 @@ export interface StockItemEditorProps {
   valuationDate?: string;
   /** 평가 전용 — 협의분할·공통속성·부담부채무 섹션 미렌더 (독립 도구) */
   valuationOnly?: boolean;
+  /** 법정신고기한 `YYYY-MM-DD` — 평가심의위 신청·통지 기한용(상속 §67④ 비거주자 · 증여 §68① 단서). 없으면 기준일에서 파생 */
+  filingDeadline?: string;
 }
 
 export function StockItemEditor({
@@ -551,6 +557,7 @@ export function StockItemEditor({
   heirs,
   valuationDate,
   valuationOnly = false,
+  filingDeadline,
 }: StockItemEditorProps) {
   if (item.category === "listed_stock") {
     return (
@@ -578,6 +585,7 @@ export function StockItemEditor({
       valuationDate={valuationDate}
       hideHeader
       valuationOnly={valuationOnly}
+      filingDeadline={filingDeadline}
     />
   );
 }

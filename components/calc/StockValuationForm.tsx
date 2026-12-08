@@ -113,6 +113,8 @@ export interface StockValuationFormProps {
    * true 시 협의분할·공통속성(저당·임대보증금)·부담부증여 채무 섹션 미렌더. (mode는 "gift" 전달 권장 → 테이블 협의분할 컬럼 자동 숨김)
    */
   valuationOnly?: boolean;
+  /** 법정신고기한 `YYYY-MM-DD` — 평가심의위 신청·통지 기한용(상속 §67④ 비거주자 · 증여 §68① 단서). 없으면 기준일에서 파생 */
+  filingDeadline?: string;
 }
 
 export function StockValuationForm({
@@ -125,6 +127,7 @@ export function StockValuationForm({
   addPanelOpen,
   onAddPanelOpenChange,
   valuationOnly = false,
+  filingDeadline,
 }: StockValuationFormProps) {
   // 부동산과다보유법인 여부는 unlistedStockData.isRealEstateHeavy(store)에 저장 — heavyMap local state 폐지.
   const [internalAddPanel, setInternalAddPanel] = useState(false);
@@ -236,6 +239,7 @@ export function StockValuationForm({
                 heirs={heirs}
                 valuationDate={valuationDate}
                 valuationOnly={valuationOnly}
+                filingDeadline={filingDeadline}
                 onUpdate={(updated) => handleUpdate(selectedIndex, updated)}
                 onRemove={() => handleRemove(selectedIndex)}
               />

@@ -38,6 +38,7 @@ import { giftDateBelowTaxFloor } from "@/lib/calc/gift-required-inputs";
 import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 import { CURRENT_SURCHARGE_RATE } from "@/lib/tax-engine/data/installment-surcharge-rates";
+import { resolveGiftFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 
 // ============================================================
 // 폼 상태 타입
@@ -577,6 +578,8 @@ export function Step1({
           onChange={(items) => set({ stockItems: items })}
           mode="gift"
           valuationDate={form.giftDate}
+          // 평가심의위 신청·통지 기한 — §68① 단서 건은 이관된 법정신고기한(리뷰 C-2)
+          filingDeadline={resolveGiftFilingDueDates(form.giftDate, form.statutoryDeadline)?.filing}
           hideHeader
           addPanelOpen={stockAddOpen}
           onAddPanelOpenChange={setStockAddOpen}

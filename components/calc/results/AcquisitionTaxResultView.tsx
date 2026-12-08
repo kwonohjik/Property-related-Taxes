@@ -40,6 +40,8 @@ import {
   ACQUISITION_PRINT_SECTIONS,
   type AcquisitionPrintSectionId,
 } from "@/lib/print/acquisition-print-sections";
+import { displayLocalDueDate } from "@/lib/calc/filing-deadline";
+import { extendedLocalFilingDeadline } from "@/lib/calc/filing-deadline";
 
 // ============================================================
 // 포맷 유틸
@@ -478,8 +480,8 @@ export function AcquisitionTaxResultView({ result, isRegulatedArea = false, isCo
           <div>
             <span className="text-muted-foreground">신고 기한</span>
             <p className="font-medium">
-              {result.filingDeadline}
-              <FilingDeadlineCounter deadline={result.filingDeadline} />
+              {displayLocalDueDate(result.filingDeadline)}
+              <FilingDeadlineCounter deadline={extendedLocalFilingDeadline(result.filingDeadline)} />
             </p>
           </div>
         </div>

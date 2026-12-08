@@ -124,6 +124,8 @@ export interface UnlistedStockV2CardProps {
    * StockValuationForm이 mode("inheritance"|"gift")를 주입. 기본 상속.
    */
   taxKind?: "inheritance" | "gift";
+  /** 법정신고기한 `YYYY-MM-DD` — 평가심의위 신청·통지 기한용(상속 §67④ 비거주자 · 증여 §68① 단서). 없으면 기준일에서 파생 */
+  filingDeadline?: string;
   /** U-25 — 상속·증여 마법사에서 true: 평가기준일 ≠ valuationDate(상속개시일·증여일) rose 안내. 평가 도구는 false. */
   evaluationDateMustMatch?: boolean;
   /**
@@ -142,6 +144,7 @@ export function UnlistedStockV2Card({
   historyExcludeIds = [],
   valuationDate,
   taxKind = "inheritance",
+  filingDeadline,
   evaluationDateMustMatch = false,
   section22Checked,
   onSection22Change,
@@ -433,7 +436,7 @@ export function UnlistedStockV2Card({
         }
         sectionNum={11}
       />
-      <EvaluationCommitteeResultPanel input={effectiveInput} taxKind={taxKind} />
+      <EvaluationCommitteeResultPanel input={effectiveInput} taxKind={taxKind} filingDeadline={filingDeadline} />
       {input.evaluationCommittee && (
         <EvaluationCommitteeFilingGuideCard taxKind={taxKind} />
       )}
@@ -450,9 +453,11 @@ export function UnlistedStockV2Card({
 function EvaluationCommitteeResultPanel({
   input,
   taxKind = "inheritance",
+  filingDeadline,
 }: {
   input: UnlistedStockValuationInput;
   taxKind?: "inheritance" | "gift";
+  filingDeadline?: string;
 }) {
   const result = useMemo(() => {
     if (!input.evaluationCommittee) return null;
@@ -472,6 +477,7 @@ function EvaluationCommitteeResultPanel({
       taxpayerPerShareValuation={result.evaluationCommitteeApplied.taxpayerPerShareValuation}
       baseDate={input.evaluationDate}
       taxKind={taxKind}
+      filingDeadline={filingDeadline}
     />
   );
 }
