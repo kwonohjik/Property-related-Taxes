@@ -15,7 +15,7 @@
  *     현행 별지 제35호서식 ⑫~⑳)에 종합합산·별도합산 칸이 있고 토지 상한비율은 150%(종부세법 §15①·②).
  *     값은 엔진 echo — ⑬ taxBeforeCap · ⑭⑮ previousYearEquivalent(자동) · ⑯ taxCap.previousYearTotalTax ·
  *     ⑱⑳ taxCap.capAmount · ⑲ currentYearTotalEquivalent · ㉑ taxBeforeCap − taxCap.cappedTax(본표 ⑨와 같은 식).
- *     상한이 없는 토지는 ⑬만 채우고 ⑭~㉑은 빈칸.
+ *     상한이 없는 토지는 ⑬만 채우고 ⑭~㉑은 빈칸. taxBeforeCap echo가 없는 옛 이력은 ⑬·㉑ 빈칸.
  */
 
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
@@ -54,14 +54,15 @@ function landCapCells(land: {
   const cap = land?.taxCap;
   const prior = land?.previousYearEquivalent;
   return {
-    c13: land ? fmtKRW(land.taxBeforeCap) : "",
+    // taxBeforeCap echo가 없는 옛 이력(2026-06-13 전 저장)은 ⑬·㉑을 「0」으로 단정하지 않고 빈칸 (RO2612 S4-comp 리뷰)
+    c13: land?.taxBeforeCap != null ? fmtKRW(land.taxBeforeCap) : "",
     c14: cap && prior ? fmtKRW(prior.propertyTaxEquiv) : "",
     c15: cap && prior ? fmtKRW(prior.comprehensiveTaxEquiv) : "",
     c16: cap ? fmtKRW(cap.previousYearTotalTax) : "",
     c17: land ? (cap ? `☑ ${fmtPct(cap.capRate)}` : "150%") : "",
     c18: cap ? fmtKRW(cap.capAmount) : "",
     c19: cap && land?.currentYearTotalEquivalent != null ? fmtKRW(land.currentYearTotalEquivalent) : "",
-    c21: cap ? fmtKRW(Math.max(0, (land?.taxBeforeCap ?? 0) - cap.cappedTax)) : "",
+    c21: cap && land?.taxBeforeCap != null ? fmtKRW(Math.max(0, land.taxBeforeCap - cap.cappedTax)) : "",
   };
 }
 

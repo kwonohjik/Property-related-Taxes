@@ -14,6 +14,8 @@ import { ComprehensiveTaxResultView } from "@/components/calc/results/Comprehens
 import { HousingPayableTaxCalcCard } from "@/components/calc/results/comprehensive-payable-calc";
 import { calculateComprehensiveTax } from "@/lib/tax-engine/comprehensive-tax";
 import type { ComprehensiveTaxInput, LandParcelInput } from "@/lib/tax-engine/types/comprehensive.types";
+import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
+import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
 
 afterEach(cleanup);
 
@@ -124,5 +126,51 @@ describe("HousingPayableTaxCalcCard ① — 감면이 없으면 「과세 공시
     expect(r.effectiveIncludedAssessedValue).toBe(1_050_000_000);
     const { container } = render(<HousingPayableTaxCalcCard result={r} />);
     expect(container.textContent).toContain("과세 공시가격 : 30억원×70%×(1−50%) = 10.5억원");
+  });
+});
+
+describe("HousingPayableTaxCalcCard ① 지분 줄 — 감면이 함께 있어도 지분만 반영한 안분 공시가격 (RO2612 S4-comp 리뷰)", () => {
+  it("30억원 · 지분 70% · 감면 50% — 지분 줄 21억원, 감면 산식 줄 10.5억원", () => {
+    const r = calculateComprehensiveTax({
+      assessmentYear: 2022,
+      isOneHouseOwner: false,
+      properties: [{ propertyId: "p1", assessedValue: 3_000_000_000, exclusionType: "none", ownershipRatio: 0.7, reductionRate: 0.5 }],
+    } as ComprehensiveTaxInput);
+    const form = [{ ownershipRatio: "70" }] as PropertyEntry[];
+    const { container } = render(<HousingPayableTaxCalcCard result={r} properties={form} />);
+    const own = container.querySelector('[data-testid="payable-step1-ownership"]')!;
+    expect(own.textContent).toContain("공시가격 × 지분율(70%) = 안분 공시가격 : 21억원");
+    expect(container.textContent).toContain("과세 공시가격 : 30억원×70%×(1−50%) = 10.5억원");
+  });
+
+  it("지분 70%만(감면 없음) — 지분 줄은 종전대로 10.5억원", () => {
+    const r = calculateComprehensiveTax({
+      assessmentYear: 2022,
+      isOneHouseOwner: false,
+      properties: [{ propertyId: "p1", assessedValue: 1_500_000_000, exclusionType: "none", ownershipRatio: 0.7 }],
+    } as ComprehensiveTaxInput);
+    const form = [{ ownershipRatio: "70" }] as PropertyEntry[];
+    const { container } = render(<HousingPayableTaxCalcCard result={r} properties={form} />);
+    const own = container.querySelector('[data-testid="payable-step1-ownership"]')!;
+    expect(own.textContent).toContain("안분 공시가격 : 10.5억원");
+  });
+});
+
+describe("별지5호 토지 열 — taxBeforeCap echo가 없는 옛 이력은 ⑬·㉑을 「0」으로 찍지 않는다 (RO2612 S4-comp 리뷰)", () => {
+  it("종합합산 토지 상한은 있으나 taxBeforeCap·currentYearTotalEquivalent echo 없음 → ⑬·㉑ 빈칸", () => {
+    const r = landOnly({ landAggregateParcels: AGG });
+    const agg = r.aggregateLandTax!;
+    expect(agg.taxCap).toBeDefined();
+    // echo 도입 전(2026-06-13 전) 저장 이력 모사
+    const legacy = {
+      ...r,
+      aggregateLandTax: { ...agg, taxBeforeCap: undefined, currentYearTotalEquivalent: undefined },
+    } as unknown as ComprehensiveTaxResult;
+    const { container } = render(<ComprehensiveTaxResultView result={legacy} />);
+    expect(container.querySelector('[data-print-id="filing-form-buppyo5"]')).not.toBeNull();
+    expect(cell(container, "comp-b5-⑬-agg-land")).toBe("");
+    expect(cell(container, "comp-b5-㉑-agg-land")).toBe("");
+    // 상한 echo(⑱⑳)는 그대로
+    expect(cell(container, "comp-b5-⑱-agg-land")).toBe("15,907,374");
   });
 });

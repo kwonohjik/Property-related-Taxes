@@ -16,6 +16,7 @@ import { Calculator } from "lucide-react";
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
 import type { PropertyEntry } from "@/lib/stores/comprehensive-wizard-store";
 import { getHousingStandardRateBracket } from "@/lib/tax-engine/property-tax";
+import { applyEffectiveFactor } from "@/lib/tax-engine/comprehensive-tax-helpers";
 import { won, eok, pct, StepLine, Bullet, GaNaDaLine } from "./payable-calc-helpers";
 import { expandToggleClass, expandToggleLabel } from "../shared/ExpandToggleButton";
 import { Frac } from "../shared/FormulaParts";
@@ -100,6 +101,13 @@ function Step1({
   // 감면율이 적용된 주택이 있을 때만 — 지분만 있으면 effective < included여도 감면 산식 줄이 아니다
   // (지분만일 때 「15억원 = 10.5억원」 등식이 찍혔다 — RO2612 S4)
   const hasReduction = result.properties.some((p) => !p.isExcluded && (p.reductionRate ?? 0) > 0);
+  // 지분 줄 = 지분만 반영한 안분 공시가격(감면 전). effective는 감면까지 반영된 값이라 감면이 있으면
+  // 주택별 echo(공시가격·지분율)로 Σ 공시가격×지분율을 엔진 헬퍼로 구한다 (RO2612 S4-comp 리뷰)
+  const shareOnlyAssessedValue = hasReduction
+    ? result.properties
+        .filter((p) => !p.isExcluded)
+        .reduce((sum, p) => sum + applyEffectiveFactor(p.assessedValue, 0, p.ownershipRatio), 0)
+    : (result.effectiveIncludedAssessedValue ?? result.includedAssessedValue);
   // 사례6: 건물·부속토지 시가표준액 안분 (form 직접 — result echo 역산 불가)
   const apProp = properties?.[0];
   const apLand = parseAmount(apProp?.landStdValue ?? "");
@@ -120,10 +128,10 @@ function Step1({
       />
       {/* 지분율 적용 시 — 지분 → 감면 순으로 독립 2줄
           includedAssessedValue = 원공시 합산(지분 전), effectiveIncludedAssessedValue = 지분·감면 후
-          지분만 적용 시: effective = 원공시 × 지분율 */}
+          지분만 적용 시: effective = 원공시 × 지분율 · 감면도 있으면 shareOnlyAssessedValue(감면 전) */}
       {hasOwnershipRatio && (
         <Bullet testId="payable-step1-ownership">
-          공시가격 × 지분율({ownershipRatioNum}%) = 안분 공시가격 : {eok(result.effectiveIncludedAssessedValue ?? result.includedAssessedValue)}
+          공시가격 × 지분율({ownershipRatioNum}%) = 안분 공시가격 : {eok(shareOnlyAssessedValue)}
         </Bullet>
       )}
       {/* 사례6: 건물·부속토지 시가표준액 비율 안분 */}
