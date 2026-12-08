@@ -452,28 +452,31 @@ export default function StockTransferTaxCalculator() {
                       ? { items: aggregateResult.items, aggregated: aggregateResult }
                       : undefined
                   }
+                  /*
+                    다종목 합산 요약 — 종목별 소득금액·통산·외국납부세액 한도.
+                    🔑 **결과뷰 뒤**다. 종전에는 Step4 앞이라 신고서 양식 표가 화면 아래로
+                    밀렸다(제보 —「신고서 양식이 맨 첫번째 위치하도록」). 신고서가 이 화면의
+                    주된 산출물이므로 먼저 오고, 종목별 분해는 그 뒤를 받친다.
+                    순서 고정: `e2e/stock-result-section-order.spec.ts` SO-1.
+                    결과뷰 끝의 `aggregate-summary` PrintSection이 감싼다 — 출력 항목 선택을 따른다(RO2612 view-stock-22).
+                  */
+                  aggregateSummary={
+                    aggregateResult ? (
+                      <>
+                        {/* V-10 — 예정 + 다반기 합산: 합계가 과세기간 누계라는 안내(세액·전송 불변) */}
+                        {prelimMultiPeriod && (
+                          <div className="mb-4">
+                            <StockPrelimMultiPeriodNotice periods={prelimMultiPeriod.periods} />
+                          </div>
+                        )}
+                        <StockAggregateSummaryCard
+                          aggregate={aggregateResult}
+                          names={[...savedItems, formData].map((f) => f.securityName)}
+                        />
+                      </>
+                    ) : undefined
+                  }
                 />
-                {/*
-                  다종목 합산 요약 — 종목별 소득금액·통산·외국납부세액 한도.
-                  🔑 **결과뷰 뒤**다. 종전에는 Step4 앞이라 신고서 양식 표가 화면 아래로
-                  밀렸다(제보 —「신고서 양식이 맨 첫번째 위치하도록」). 신고서가 이 화면의
-                  주된 산출물이므로 먼저 오고, 종목별 분해는 그 뒤를 받친다.
-                  순서 고정: `e2e/stock-result-section-order.spec.ts` SO-1.
-                */}
-                {aggregateResult && (
-                  <div className="mt-8">
-                    {/* V-10 — 예정 + 다반기 합산: 합계가 과세기간 누계라는 안내(세액·전송 불변) */}
-                    {prelimMultiPeriod && (
-                      <div className="mb-4">
-                        <StockPrelimMultiPeriodNotice periods={prelimMultiPeriod.periods} />
-                      </div>
-                    )}
-                    <StockAggregateSummaryCard
-                      aggregate={aggregateResult}
-                      names={[...savedItems, formData].map((f) => f.securityName)}
-                    />
-                  </div>
-                )}
               </>
             )}
 

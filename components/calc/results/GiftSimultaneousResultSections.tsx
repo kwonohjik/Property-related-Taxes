@@ -3,8 +3,12 @@
 /**
  * 동시증여 추가 건 결과 — 별지 제10호서식 건별 표 + 수증자 총 납부세액 합계 카드 (⑦-b 지점).
  *
- * `GiftTaxResultView.tsx` 800줄 정책 분리 — JSX와 계산을 그대로 옮겼다(동작 변경 없음).
- * 추가 건이 없으면(단건 모드) 아무것도 그리지 않는다.
+ * `GiftTaxResultView.tsx` 800줄 정책 분리. 추가 건이 없으면(단건 모드) 아무것도 그리지 않는다.
+ *
+ * 합계 카드는 제목대로 **총 납부세액**을 더한다 — 건별로 가산세가 있으면 결정세액 + 가산세
+ * (`resolveHeadlineTax` 정본, 핵심 결과 카드와 같은 축). 종전에는 결정세액만 더해 핵심 카드의
+ * 「총 납부세액」과 다른 축이었다(RO2612 view-gift-04). 합계 카드도 별지 표와 같은
+ * `simultaneous-filing-10` 섹션에 넣어 선택 출력에 걸리게 했다(print-wiring-04).
  */
 import type { GiftTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { GiftDonorRelation } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -13,9 +17,10 @@ import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { GiftTaxFilingFormTable } from "@/components/calc/results/GiftTaxFilingFormTable";
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import { GiftDeductionTransitionNote } from "@/components/calc/results/GiftDeductionTransitionNote";
+import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
 
 interface Props {
-  /** 건 0(주 건)의 결과 — 합계 카드의 건 0 결정세액 */
+  /** 건 0(주 건)의 결과 — 합계 카드의 건 0 납부세액 */
   result: GiftTaxResult;
   simultaneousResults?: GiftTaxResult[];
   /** 추가 건별 증여자 관계 레이블 — 결과 헤더 표시용 */
@@ -25,6 +30,17 @@ interface Props {
   selectedPrintIds: ReadonlySet<string>;
 }
 
+/** 건별 총 납부세액 — 결과 헤드라인 정본(가산세가 있으면 결정세액 + 가산세, RO2612 A1)과 같은 축 */
+function payable(r: GiftTaxResult): number {
+  const h = resolveHeadlineTax("gift", r as unknown as Record<string, unknown>);
+  return h?.kind === "amount" ? h.amount : r.finalTax;
+}
+
+/** 행 라벨 — 가산세가 붙은 건은 「결정세액 + 가산세」로 적는다 */
+function rowLabel(r: GiftTaxResult, prefix: string): string {
+  return r.totalPayableWithPenalty != null ? `${prefix} 총 납부세액 (결정세액 + 가산세)` : `${prefix} 결정세액`;
+}
+
 export function GiftSimultaneousResultSections({
   result,
   simultaneousResults,
@@ -32,82 +48,75 @@ export function GiftSimultaneousResultSections({
   mainDonor,
   selectedPrintIds,
 }: Props) {
+  if (!simultaneousResults || simultaneousResults.length === 0) return null;
+  const all = [result, ...simultaneousResults];
+  const anyPenalty = all.some((r) => r.totalPayableWithPenalty != null);
   return (
-    <>
+    <PrintSection id="simultaneous-filing-10" selectedIds={selectedPrintIds}>
       {/* 동시증여 추가 건 별지 제10호서식 (⑦-b 지점) */}
-      {simultaneousResults && simultaneousResults.length > 0 && (
-        <PrintSection id="simultaneous-filing-10" selectedIds={selectedPrintIds}>
-          <div className="space-y-4">
-            {simultaneousResults.map((sr, i) => (
-              <div key={i} className="space-y-2">
-                {/* 건 헤더 */}
-                <div className="flex items-center gap-2 px-1" data-testid={`sim-result-header-${i}`}>
-                  <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
-                    건 {i + 1}
-                  </span>
-                  {simultaneousResultLabels?.[i] && (
-                    <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
-                      {simultaneousResultLabels[i]}
-                    </span>
-                  )}
-                </div>
-                <GiftDeductionTransitionNote result={sr} />
-                <GiftTaxFilingFormTable
-                  rows={sr.besshi10Rows}
-                  warnings={sr.warnings}
-                  testIdPrefix={`besshi10-${i + 1}-`}
-                />
-              </div>
-            ))}
+      <div className="space-y-4">
+        {simultaneousResults.map((sr, i) => (
+          <div key={i} className="space-y-2">
+            {/* 건 헤더 */}
+            <div className="flex items-center gap-2 px-1" data-testid={`sim-result-header-${i}`}>
+              <span className="rounded-full bg-sky-100 px-2 py-0.5 text-xs font-semibold text-sky-700 dark:bg-sky-900/40 dark:text-sky-300">
+                건 {i + 1}
+              </span>
+              {simultaneousResultLabels?.[i] && (
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                  {simultaneousResultLabels[i]}
+                </span>
+              )}
+            </div>
+            <GiftDeductionTransitionNote result={sr} />
+            <GiftTaxFilingFormTable
+              rows={sr.besshi10Rows}
+              warnings={sr.warnings}
+              testIdPrefix={`besshi10-${i + 1}-`}
+            />
           </div>
-        </PrintSection>
-      )}
+        ))}
+      </div>
 
-      {/* 동시증여 수증자 총 납부세액 합계 카드 (⑦-b 지점) */}
-      {simultaneousResults && simultaneousResults.length > 0 && (
-        <div className="rounded-xl border-2 border-sky-300 bg-sky-50/60 p-4 space-y-2 dark:border-sky-700 dark:bg-sky-900/20">
-          <h3 className="text-sm font-bold text-sky-900 dark:text-sky-100">
-            수증자 총 납부세액 합계 (상증법 §4의2①)
-          </h3>
-          <table className="w-full text-xs">
-            <tbody>
-              <tr>
+      {/* 동시증여 수증자 총 납부세액 합계 카드 (⑦-b 지점) — 같은 선택 출력 섹션에 속한다(RO2612 print-wiring-04) */}
+      <div
+        data-testid="gift-simultaneous-total-card"
+        className="mt-4 rounded-xl border-2 border-sky-300 bg-sky-50/60 p-4 space-y-2 dark:border-sky-700 dark:bg-sky-900/20"
+      >
+        <h3 className="text-sm font-bold text-sky-900 dark:text-sky-100">
+          수증자 총 납부세액 합계 (상증법 §4의2①)
+        </h3>
+        <table className="w-full text-xs">
+          <tbody>
+            <tr>
+              <td className="py-0.5 text-sky-700 dark:text-sky-300">
+                {rowLabel(result, "건 0")} {mainDonor ? `(${GIFT_DONOR_LABELS[mainDonor] ?? mainDonor})` : ""}
+              </td>
+              <td className="py-0.5 text-right font-mono tabular-nums">{formatKRW(payable(result))}</td>
+            </tr>
+            {simultaneousResults.map((sr, i) => (
+              <tr key={i}>
                 <td className="py-0.5 text-sky-700 dark:text-sky-300">
-                  건 0 결정세액 {mainDonor ? `(${GIFT_DONOR_LABELS[mainDonor] ?? mainDonor})` : ""}
+                  {rowLabel(sr, `건 ${i + 1}`)}{" "}
+                  {simultaneousResultLabels?.[i] ? `(${simultaneousResultLabels[i]})` : ""}
                 </td>
-                <td className="py-0.5 text-right font-mono tabular-nums">
-                  {formatKRW(result.finalTax)}
-                </td>
+                <td className="py-0.5 text-right font-mono tabular-nums">{formatKRW(payable(sr))}</td>
               </tr>
-              {simultaneousResults.map((sr, i) => (
-                <tr key={i}>
-                  <td className="py-0.5 text-sky-700 dark:text-sky-300">
-                    건 {i + 1} 결정세액{" "}
-                    {simultaneousResultLabels?.[i]
-                      ? `(${simultaneousResultLabels[i]})`
-                      : ""}
-                  </td>
-                  <td className="py-0.5 text-right font-mono tabular-nums">
-                    {formatKRW(sr.finalTax)}
-                  </td>
-                </tr>
-              ))}
-              <tr className="border-t border-sky-300 dark:border-sky-700 font-bold">
-                <td className="pt-2 text-sky-900 dark:text-sky-100">합계</td>
-                <td className="pt-2 text-right font-mono tabular-nums text-sky-900 dark:text-sky-100">
-                  {formatKRW(
-                    result.finalTax +
-                      simultaneousResults.reduce((s, r) => s + r.finalTax, 0),
-                  )}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-          <p className="text-micro text-sky-700 dark:text-sky-400">
-            수증자 총 납부세액 합계 = 건 0 결정세액 + 건 1 결정세액 + … + 건 N 결정세액
-          </p>
-        </div>
-      )}
-    </>
+            ))}
+            <tr className="border-t border-sky-300 dark:border-sky-700 font-bold">
+              <td className="pt-2 text-sky-900 dark:text-sky-100">합계</td>
+              <td className="pt-2 text-right font-mono tabular-nums text-sky-900 dark:text-sky-100">
+                {formatKRW(all.reduce((s, r) => s + payable(r), 0))}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+        <p className="text-micro text-sky-700 dark:text-sky-400">
+          {anyPenalty
+            ? "수증자 총 납부세액 합계 = 건별 총 납부세액(가산세가 있는 건은 결정세액 + 가산세)의 합"
+            : "수증자 총 납부세액 합계 = 건 0 결정세액 + 건 1 결정세액 + … + 건 N 결정세액"}
+        </p>
+      </div>
+    </PrintSection>
   );
 }

@@ -374,7 +374,7 @@ export function ForeignStockResultCard({ result, stockName }: ForeignStockResult
         <Row
           label="지방소득세"
           value={result.localIncomeTax}
-          sub={`${hasForeignTaxCredit ? "(산출세액 − 외국납부세액공제)" : "산출세액"} × 10% (가산세 제외, 10원 미만 절사, §103의3)`}
+          sub={`${hasForeignTaxCredit ? "산출세액 × 10% − 외국납부세액공제 × 10%" : "산출세액 × 10%"} (가산세 제외, 10원 미만 절사, §103의3)`}
           indent
         />
         <Divider />

@@ -140,3 +140,64 @@ describe("교재 사례 2 — 상속인·영리법인 증여세액공제 계산 
     expect(r.perHeir.s2.finalTax).toBe(37_088_235);
   });
 });
+
+/**
+ * 집행기준 28-20의4-2 증여세액공제 계산사례 — 2009.4.1. 상속 · 배우자·장남·차남 법정상속분 · 2008.4.1. 장남 증여 1억
+ *   (과세표준 7천만 · 기납부 1,300만) · 상속재산 10억 · 과세표준 4억 · 산출세액 7천만.
+ * 교재 24,752,000 / 28,749,000 / 16,499,000 · 공제 12,249,573은 납부의무비율을 소수 4자리로 반올림한 값
+ *   (0.4107 × 7천만 = 28,749,000). 엔진은 비율을 반올림하지 않는다.
+ */
+describe("집행기준 28-20의4-2 — 증여세액공제 계산사례", () => {
+  const heirs: Heir[] = [
+    { id: "sp", name: "배우자", relation: "spouse", birthDate: "1950-01-01" },
+    { id: "s1", name: "장남", relation: "child", birthDate: "1975-01-01" },
+    { id: "s2", name: "차남", relation: "child", birthDate: "1977-01-01" },
+  ];
+  const estateItems = [{ id: "e", category: "cash", name: "현금", marketValue: 1_000_000_000 }] as unknown as EstateItem[];
+
+  it("과세표준 4억·산출세액 7천만 배부: 24,750,000 · 28,750,000 · 16,500,000 · 장남 공제 12,250,000", () => {
+    const priorGifts: PriorGift[] = [
+      { giftDate: "2008-04-01", isHeir: true, doneeId: "s1", giftAmount: 100_000_000, giftTaxBase: 70_000_000, giftTaxPaid: 13_000_000 },
+    ];
+    const r = calcHeirAllocation({
+      heirs, estateItems, presumedItems: [], debtItems: [], funeralDeduction: 0, priorGifts,
+      presumedAddedById: new Map(), valuatedAmountById: new Map([["e", 1_000_000_000]]),
+      taxBase: 400_000_000, computedTax: 70_000_000, generationSkipSurcharge: 0,
+      corporateExemption: 0, corporateGiftTaxBase: 0,
+      grossEstateWithGifts: 1_100_000_000, isFiledOnTime: false, filingCreditRate: 0,
+    });
+    expect(r.perHeir.sp.computedTaxShare).toBe(24_750_000);
+    expect(r.perHeir.s1.computedTaxShare).toBe(28_750_000);
+    expect(r.perHeir.s2.computedTaxShare).toBe(16_500_000);
+    expect(r.perHeir.s1.priorGiftCredit).toBe(12_250_000);
+  });
+
+  it("화면 경로(증여 과세표준 미입력·기납부 1,300만 > 한도): 요약 §28 = 과세표준 기준 한도 · 결정세액 = 상속인별 합", () => {
+    // 상속공제는 엔진이 일괄 5억 + 배우자 최소 5억으로 산정 → 과세표준 95,000,000 · 산출세액 9,500,000.
+    // §28② 한도 = 9,500,000 × 70,000,000 / 95,000,000 = 7,000,000 (증여재산가액 1억을 쓰면 10,000,000 > 산출세액).
+    const rows: PriorGift[] = [
+      { giftDate: "2008-04-01", isHeir: true, doneeId: "s1", doneeRelation: "lineal_descendant", giftAmount: 100_000_000, giftTaxPaid: 13_000_000 },
+    ];
+    const input = {
+      decedentType: "resident",
+      deathDate: "2009-04-01",
+      estateItems,
+      heirs,
+      preGiftsWithin10Years: rows,
+      funeralExpense: 0,
+      funeralIncludesBongan: false,
+      debts: 0,
+      deductionInput: { heirs, deathDate: "2009-04-01" },
+      creditInput: { priorGifts: rows, isFiledOnTime: true },
+    } as unknown as InheritanceTaxInput;
+    const r = calcInheritanceTax(input);
+    expect(r.taxBase).toBe(95_000_000);
+    expect(r.computedTax).toBe(9_500_000);
+    expect(r.creditDetail?.giftTaxCredit).toBe(7_000_000);
+    expect(r.creditDetail?.foreignTaxCredit).toBe(0);
+    expect(r.finalTax).toBe(2_250_000);
+    const per = Object.values(r.heirAllocationResult!.perHeir);
+    expect(per.reduce((s, h) => s + h.finalTax, 0)).toBe(r.finalTax);
+    expect(r.heirAllocationResult!.perHeir.s1.priorGiftCredit).toBe(6_999_999);
+  });
+});

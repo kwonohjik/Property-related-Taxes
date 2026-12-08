@@ -13,6 +13,7 @@ import type {
   NtsReportInstance,
   NtsReportRow,
 } from "@/lib/calc/nts-report-adapter";
+import type { AncillaryApportionment, AncillaryFacilityKind } from "@/lib/tax-engine/types/building-standard-price.types";
 
 const MARK_LABEL: Record<string, string> = {
   transfer: "양도당시",
@@ -81,8 +82,91 @@ function EvalRow({ r, isTotal }: { r: NtsReportRow; isTotal?: boolean }) {
   );
 }
 
-function InstancePage({ inst }: { inst: NtsReportInstance }) {
-  const rows = [...inst.mainRows, ...inst.ancillaryRows];
+/**
+ * Ⅲ(건물)·Ⅳ(부속시설) 평가 표 — 화면 `ReportEvalTable`처럼 절마다 따로 그리고 합계도 따로 낸다.
+ * 종전에는 Ⅳ 행을 Ⅲ 표에 합쳐 「Ⅲ」 합계에 Ⅲ+Ⅳ(건물 기준시가 ⑪)를 찍었다(pdf-core-04).
+ */
+function EvalTable({ title, rows, totalArea, total }: { title: string; rows: NtsReportRow[]; totalArea: number; total: number }) {
+  return (
+    <>
+      <Text style={t.sectionTitle}>{title}</Text>
+      <View style={t.head}>
+        <Text style={t.cFloor}>층별</Text>
+        <Text style={t.cUse}>용도</Text>
+        <Text style={t.cIdx}>구조①</Text>
+        <Text style={t.cIdx}>용도②</Text>
+        <Text style={t.cIdx}>위치⑥</Text>
+        <Text style={t.cIdx}>잔가⑦</Text>
+        <Text style={t.cAdj}>조정률(번호)</Text>
+        <Text style={t.cAmt}>㎡당⑧</Text>
+        <Text style={t.cArea}>면적⑨</Text>
+        <Text style={[t.cAmt, { width: 84 }]}>기준시가⑩</Text>
+      </View>
+      {rows.map((r, i) => (
+        <EvalRow key={i} r={r} />
+      ))}
+      <View style={t.total}>
+        <Text style={t.cFloor}>합계</Text>
+        <Text style={t.cUse}> </Text>
+        <Text style={t.cIdx}> </Text>
+        <Text style={t.cIdx}> </Text>
+        <Text style={t.cIdx}> </Text>
+        <Text style={t.cIdx}> </Text>
+        <Text style={t.cAdj}> </Text>
+        <Text style={t.cAmt}> </Text>
+        <Text style={t.cArea}>{fmt(totalArea)}</Text>
+        <Text style={[t.cAmt, { width: 84 }]}>{fmt(total)}</Text>
+      </View>
+    </>
+  );
+}
+
+const APPORTION_KINDS: { kind: AncillaryFacilityKind; label: string }[] = [
+  { kind: "parking", label: "주차장(Ci)" },
+  { kind: "machine", label: "기계실(Di)" },
+  { kind: "boiler", label: "보일러실(Ei)" },
+  { kind: "shelter", label: "대피소(Fi)" },
+  { kind: "rooftop", label: "옥탑(Gi)" },
+  { kind: "other", label: "기타(Hi)" },
+];
+const apArea = (n: number | undefined) => (n ? `${n}㎡` : "");
+
+/** Ⅴ. 주용도에 의한 부속시설 면적 안분 — 화면 `ReportSection5Apportion`과 같은 열·값(엔진 echo 그대로). */
+function ApportionTable({ ap }: { ap: AncillaryApportionment }) {
+  const cell = { flex: 1, padding: 2, fontSize: 7, textAlign: "right" as const, borderRightWidth: 0.5, borderRightColor: C.black, borderRightStyle: "solid" as const };
+  return (
+    <>
+      <Text style={t.sectionTitle}>Ⅴ. 주용도에 의한 부속시설 면적 안분</Text>
+      <Text style={{ fontSize: 7, color: "#6b7280", marginBottom: 2 }}>＊ At = ΣAi, Bi = Ai ÷ At, Ci = Ct × Bi … Hi = Ht × Bi</Text>
+      <View style={t.head}>
+        <Text style={[cell, { textAlign: "center" }]}>구분</Text>
+        <Text style={[cell, { textAlign: "center" }]}>주용도지수</Text>
+        <Text style={[cell, { textAlign: "center" }]}>해당면적(Ai)</Text>
+        <Text style={[cell, { textAlign: "center" }]}>면적비율(Bi)</Text>
+        {APPORTION_KINDS.map((k) => <Text key={k.kind} style={[cell, { textAlign: "center" }]}>{k.label}</Text>)}
+      </View>
+      <View style={t.total}>
+        <Text style={[cell, { textAlign: "center" }]}>계(t)</Text>
+        <Text style={cell}> </Text>
+        <Text style={cell}>{apArea(ap.totalArea)}</Text>
+        <Text style={[cell, { textAlign: "center" }]}>1.0</Text>
+        {APPORTION_KINDS.map((k) => <Text key={k.kind} style={cell}>{apArea(ap.totalByKind[k.kind])}</Text>)}
+      </View>
+      {ap.rows.map((row, i) => (
+        <View key={i} style={t.row}>
+          <Text style={[cell, { textAlign: "center" }]}>{row.label ?? `부분 ${i + 1}`}</Text>
+          <Text style={[cell, { textAlign: "center" }]}>{(row.usageIndex / 100).toFixed(2)}</Text>
+          <Text style={cell}>{apArea(row.areaSum)}</Text>
+          <Text style={[cell, { textAlign: "center" }]}>{row.ratio.toFixed(2)}</Text>
+          {APPORTION_KINDS.map((k) => <Text key={k.kind} style={cell}>{apArea(row.byKind[k.kind])}</Text>)}
+        </View>
+      ))}
+    </>
+  );
+}
+
+/** @param modelApportionment 상증 공용 Ⅴ(모델 1벌) — 화면처럼 마지막 시점 뒤에 한 번만 싣는다 */
+function InstancePage({ inst, modelApportionment }: { inst: NtsReportInstance; modelApportionment?: AncillaryApportionment }) {
   return (
     <Page size="A4" orientation="landscape" style={t.page}>
       <Text style={t.title}>건물 기준시가 계산서</Text>
@@ -120,34 +204,15 @@ function InstancePage({ inst }: { inst: NtsReportInstance }) {
         <MetaCell k="잔가율" v={parts(inst, (p) => (p.residualRate !== undefined ? p.residualRate.toFixed(3) : "-"))} />
       </View>
 
-      <Text style={t.sectionTitle}>Ⅲ. 건물의 평가</Text>
-      <View style={t.head}>
-        <Text style={t.cFloor}>층별</Text>
-        <Text style={t.cUse}>용도</Text>
-        <Text style={t.cIdx}>구조①</Text>
-        <Text style={t.cIdx}>용도②</Text>
-        <Text style={t.cIdx}>위치⑥</Text>
-        <Text style={t.cIdx}>잔가⑦</Text>
-        <Text style={t.cAdj}>조정률(번호)</Text>
-        <Text style={t.cAmt}>㎡당⑧</Text>
-        <Text style={t.cArea}>면적⑨</Text>
-        <Text style={[t.cAmt, { width: 84 }]}>기준시가⑩</Text>
-      </View>
-      {rows.map((r, i) => (
-        <EvalRow key={i} r={r} />
-      ))}
-      <View style={t.total}>
-        <Text style={t.cFloor}>합계</Text>
-        <Text style={t.cUse}> </Text>
-        <Text style={t.cIdx}> </Text>
-        <Text style={t.cIdx}> </Text>
-        <Text style={t.cIdx}> </Text>
-        <Text style={t.cIdx}> </Text>
-        <Text style={t.cAdj}> </Text>
-        <Text style={t.cAmt}> </Text>
-        <Text style={t.cArea}>{fmt(inst.mainTotalArea + inst.ancillaryTotalArea)}</Text>
-        <Text style={[t.cAmt, { width: 84 }]}>{fmt(inst.buildingTotal)}</Text>
-      </View>
+      <EvalTable title="Ⅲ. 건물의 평가" rows={inst.mainRows} totalArea={inst.mainTotalArea} total={inst.mainTotal} />
+      {inst.ancillaryRows.length > 0 && (
+        <EvalTable
+          title="Ⅳ. 건물부속(지하 포함) 주차장·기계실·보일러실·대피소·옥탑의 평가"
+          rows={inst.ancillaryRows}
+          totalArea={inst.ancillaryTotalArea}
+          total={inst.ancillaryTotal}
+        />
+      )}
 
       <Text style={t.sectionTitle}>Ⅵ. 평가대상 건물 기준시가 및 부속토지 평가액 합계</Text>
       <View style={t.row}>
@@ -199,6 +264,10 @@ function InstancePage({ inst }: { inst: NtsReportInstance }) {
         </>
       )}
 
+      {/* Ⅴ — 양도 복합은 시점마다(주용도지수가 시점별), 상증은 모델 공용 1벌(화면 `NtsBuildingStdPriceReport`와 같은 조건) */}
+      {inst.apportionment && inst.apportionment.rows.length > 0 && <ApportionTable ap={inst.apportionment} />}
+      {modelApportionment && modelApportionment.rows.length > 0 && <ApportionTable ap={modelApportionment} />}
+
       <Text style={t.footer}>
         ※ 국세청 「건물 기준시가 계산방법」 고시 기준. 참고용이며 법적 효력이 없습니다.
       </Text>
@@ -221,7 +290,9 @@ export function BuildingStdReportPdfPages({
   return (
     <>
       {models.flatMap((m, mi) =>
-        m.instances.map((inst, ii) => <InstancePage key={`${mi}-${ii}`} inst={inst} />),
+        m.instances.map((inst, ii) => (
+          <InstancePage key={`${mi}-${ii}`} inst={inst} modelApportionment={ii === m.instances.length - 1 ? m.apportionment : undefined} />
+        )),
       )}
     </>
   );

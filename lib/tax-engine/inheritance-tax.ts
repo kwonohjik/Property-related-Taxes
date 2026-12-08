@@ -19,6 +19,7 @@
 
 import { INH } from "./legal-codes";
 import { runEstateValuationSteps } from "./inheritance-tax-estate-steps";
+import { isNonResidentExcludedDebt } from "./inheritance-tax-estate-steps";
 import { runInheritanceDeductionStep } from "./inheritance-tax-deduction-step";
 import type {
   InheritanceTaxInput,
@@ -238,9 +239,17 @@ export function calcInheritanceTax(
   // ─────────────────────────────────────────────
   // STEP 11: 세액공제 (§28~§30·§69)
   // ─────────────────────────────────────────────
+  // §28② 한도 분자는 증여재산 **과세표준** — 화면은 giftTaxBase를 보내지 않으므로 STEP 0.5와 같은
+  //   §53 도출을 creditInput.priorGifts에도 적용한다. 미적용 시 calcGiftTaxCredit이 증여재산가액으로
+  //   fallback해 한도가 부풀고(집행기준 28-20의4-2 화면 재현: 10,000,000 > 산출세액 9,500,000)
+  //   배부표(도출 과세표준 사용)와 결정세액이 어긋난다.
+  const creditInputForCredits =
+    input.creditInput.priorGifts && input.heirs && input.heirs.length > 0
+      ? { ...input.creditInput, priorGifts: derivePriorGiftTaxBase(input.creditInput.priorGifts, input.heirs) }
+      : input.creditInput;
   const runCredits = (corporateExemptionAmount: number) =>
     calcInheritanceTaxCredits({
-      creditInput: input.creditInput,
+      creditInput: creditInputForCredits,
       computedTax,
       generationSkipSurcharge,
       foreignPropertyRatio: options.foreignPropertyRatio,
@@ -315,7 +324,14 @@ export function calcInheritanceTax(
       estateItems: input.estateItems,
       presumedItems: input.presumedItems ?? [],
       // 담보채무 §14 자동공제분을 협의분할 채무에 합산 (heirAllocations 비율 환산 완료)
-      debtItems: [...(input.debtItems ?? []), ...toCollateralDebtItems(collateralDebts)],
+      // 비거주자: §14②로 빼지 않는 무담보 일반채무는 배부에서도 제외 — STEP 3 과세가액 차감과 같은 기준
+      //   (Σ perHeir.debtShare == deductedBeforeAggregation). RO2612 view-inheritance-03.
+      debtItems: [
+        ...(input.debtItems ?? []).filter(
+          (di) => !(input.decedentType === "non_resident" && isNonResidentExcludedDebt(di)),
+        ),
+        ...toCollateralDebtItems(collateralDebts),
+      ],
       // H-34/M-8: 장례비 인별 안분 단일진실 — 엔진 총액(§9② floor·한도·비거주자 반영) 주입
       funeralDeduction,
       priorGifts: cutoffFilteredGifts,

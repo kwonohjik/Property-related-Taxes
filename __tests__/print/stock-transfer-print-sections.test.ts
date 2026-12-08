@@ -21,7 +21,7 @@ import {
   type StockTransferPrintSectionId,
 } from "@/lib/print/stock-transfer-print-sections";
 
-// 설계 §2.7 기준 leaf 7종
+// 설계 §2.7 기준 leaf 8종
 //   · securities-transaction-tax — 증권거래세 UI 통합
 //   · exit-holding-report — 국외전출자 보유현황 신고서(별지 제104호서식)
 //   · taxpayer-header — 의뢰인·종목 헤더 카드(화면 최상단으로 분리)
@@ -37,6 +37,7 @@ const ALL_LEAVES: StockTransferPrintSectionId[] = [
   "filing-form",
   "exit-holding-report",
   "cross-104-5-adjustment",
+  "aggregate-summary",
 ];
 
 describe("주식 양도세 선택 출력 레지스트리 — Pre-Do anchor (PR-F3)", () => {

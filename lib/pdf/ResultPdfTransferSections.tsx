@@ -202,8 +202,9 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
         {num(r.basicDeduction) !== undefined && (<View style={s.row}><Text style={s.lbl}>기본공제</Text><Text style={s.val}>{(r.basicDeduction as number) > 0 ? `- ${fmt(r.basicDeduction)}` : "0"}</Text></View>)}
         {num(r.taxBase) !== undefined && (<View style={s.rowBg}><Text style={s.lbl}>과세표준</Text><Text style={s.valAccent}>{fmt(r.taxBase)}</Text></View>)}
         {codeLines("세율구분 코드")}
-        {num(r.calculatedTax) !== undefined && (<View style={s.row}><Text style={s.lbl}>산출세액 ({fmtRate(r.appliedRate)}{num(r.surchargeRate) ? ` + 중과 ${fmtRate(r.surchargeRate)}` : ""})</Text><Text style={s.val}>{fmt(r.calculatedTax)}</Text></View>)}
-        {num(r.reductionAmount) !== undefined && (r.reductionAmount as number) > 0 && (<View style={s.row}><Text style={s.lbl}>감면세액 ({str(r.reductionType) ?? ""})</Text><Text style={s.val}>- {fmt(r.reductionAmount)}</Text></View>)}
+        {num(r.calculatedTax) !== undefined && (<View style={s.row}><Text style={s.lbl}>{calculatedTaxLabel(r)}</Text><Text style={s.val}>{fmt(r.calculatedTax)}</Text></View>)}
+        {/* 일괄 어댑터는 reductionType을 싣지 않는다 — 빈 괄호 «감면세액 ()»를 찍지 않는다(pdf-transfer-08) */}
+        {num(r.reductionAmount) !== undefined && (r.reductionAmount as number) > 0 && (<View style={s.row}><Text style={s.lbl}>{str(r.reductionType) ? `감면세액 (${str(r.reductionType)})` : "감면세액"}</Text><Text style={s.val}>- {fmt(r.reductionAmount)}</Text></View>)}
         <View style={s.rowBg}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(determinedTax)}</Text></View>
         {penaltyTax > 0 && (<View style={s.row}><Text style={s.lbl}>가산세액</Text><Text style={s.val}>{fmt(penaltyTax)}</Text></View>)}
         {/* 이월과세 × 증여자 신축·증축 §114조의2 — 가산세 근거·고지(화면과 같은 문장 정본). 입력이 없으면 아무것도 그리지 않는다. */}
@@ -231,6 +232,17 @@ export function TransferSection({ r, selectedSectionIds, phdApartment, headRows,
       {showLossOffset && <LossOffsetTable lossTable={aggLossTable} />}
     </>
   );
+}
+
+/**
+ * «산출세액 (율)» — 엔진 `appliedRate`는 이미 중과를 포함한 실효세율이다(transfer-tax-rate-calc `baseRate + additionalRate`).
+ * 종전 «52% + 중과 10%»는 중과를 두 번 적어 62%로 읽혔다 — 화면 신고서 ⑨(`fmtRatePct`)·상세명세서처럼 율 하나에 «(중과 포함)» 표지만 단다.
+ * 율이 0(세율군이 둘 이상인 일괄 — 단일 세율 없음)이면 «(0%)»를 찍지 않는다(pdf-transfer-03).
+ */
+function calculatedTaxLabel(r: R): string {
+  const rate = (num(r.appliedRate) ?? 0) > 0 ? fmtRate(r.appliedRate) : undefined;
+  const surcharged = (num(r.surchargeRate) ?? 0) > 0 ? " (중과 포함)" : "";
+  return rate ? `산출세액 (${rate}${surcharged})` : `산출세액${surcharged}`;
 }
 
 /** §102② 양도차손 통산 내역 표 — 다건·일괄 PDF 공용(자산 id 또는 라벨 → 받는 자산). 행이 없으면 아무것도 그리지 않는다. */
@@ -466,7 +478,10 @@ export function TransferMultiSection({ r, selectedSectionIds, codeRows }: { r: R
   const codeLines = (prefix: string) => (codeRows ?? [])
     .filter((row) => row.label === prefix || row.label.startsWith(`${prefix} `))
     .map((row, i) => (<View key={`mcr-${prefix}-${i}`} style={s.row}><Text style={s.lbl}>{row.label}</Text><Text style={s.val}>{row.value}</Text></View>));
-  const lossTable = Array.isArray(r.lossOffsetTable) ? (r.lossOffsetTable as R[]) : [];
+  // 통산 내역의 자산 id(스토어 `prop-타임스탬프-n`)를 사용자에게 보이는 자산 라벨로 — 화면 합산 표·일괄 어댑터와 같은 변환(pdf-transfer-05)
+  const labelOf = (id: unknown) => str(props.find((p) => p.propertyId === id)?.propertyLabel) ?? str(id);
+  const lossTable = (Array.isArray(r.lossOffsetTable) ? (r.lossOffsetTable as R[]) : [])
+    .map((row) => ({ ...row, fromPropertyId: labelOf(row.fromPropertyId), toPropertyId: labelOf(row.toPropertyId) }));
   const comparedTax = str(r.comparedTaxApplied) ?? "none";
 
   // Round 11 (2026-05-07): 다건 모드 신고서 양식 통일 — 자산별 §99의3 reducible · 농특세 합산

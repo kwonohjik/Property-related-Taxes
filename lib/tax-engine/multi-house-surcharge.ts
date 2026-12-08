@@ -30,6 +30,10 @@ import { redevHoldingNotices } from "./multi-house-surcharge-holding-start";
 import { resolveSurchargeCrisisAcquisition } from "./multi-house-surcharge-holding-start";
 import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
 import { MULTI_HOUSE } from "./legal-codes";
+import { CO_INHERITED_SELF_RULING } from "./legal-codes";
+import { CO_INHERITED_SELF_PURCHASED_SHARE_NOTICE } from "./legal-codes";
+import { isCoInheritedMinorShare } from "./multi-house-surcharge-co-inherited-self";
+import { coInheritedSelfBasis } from "./multi-house-surcharge-co-inherited-self";
 import { isCrisisAcqExempt } from "./legal-codes";
 import { surchargeTransitionClause } from "./legal-codes";
 import { lowPriceSelfBasis } from "./surcharge-exclusion-basis";
@@ -398,6 +402,31 @@ function computeMultiHouseSurcharge(
     };
   }
 
+  // Step 4.6 (MHS2612-COINH): 양도 주택 **자체**가 공동상속주택 소수지분이면 중과 비적용.
+  //   영 §167의3②2호 — 소수지분 상속인은 그 주택을 소유한 것으로 보지 않으므로 그 지분을 양도해도 법 §104⑦ 세율을 적용하지 않는다
+  //   (기획재정부 재산세제과-1188 · 2주택 §167의10②, 주택·권리 각 1 §167의11③, 합 3+ §167의4④ 준용). 주택 수 산정(count)과 같은 술어.
+  //   한시 유예(Step 6)·§155 의제·부칙 제14조① 세율 배제(type none이라 장기보유특별공제도 적용)보다 앞이다.
+  if (sellingHouse && isCoInheritedMinorShare(sellingHouse)) {
+    return {
+      effectiveHouseCount,
+      rawHouseCount,
+      excludedHouses,
+      excludedPresaleRights,
+      ...marriageStatusEcho,
+      isRegulatedAtTransfer,
+      surchargeApplicable: false,
+      surchargeType: "none",
+      isSurchargeSuspended: false,
+      exclusionReasons: [
+        {
+          type: "co_inherited_minor_share_house",
+          detail: `양도 주택이 공동상속주택의 소수지분(영 §167의3②2호상 소유자로 보지 않는 상속인) — 법 §104⑦ 세율 비적용 · 중과에 따른 장기보유특별공제 배제 없음 (${coInheritedSelfBasis({ effectiveHouseCount, countedRightCount })} · ${CO_INHERITED_SELF_RULING})`,
+        },
+      ],
+      warnings: [...warnings, CO_INHERITED_SELF_PURCHASED_SHARE_NOTICE],
+    };
+  }
+
   // Step 5: 3주택+ → ⑩번 "배제 후 유일한 1주택" 판정
   if (effectiveHouseCount >= 3) {
     const excludedHouseIds = new Set(excludedHouses.map((e) => e.houseId));
@@ -537,6 +566,9 @@ function computeMultiHouseSurcharge(
       //   유추는 배제 경로가 보는 다른 주택(주택 수에 든 행)이 판정 불가일 때만이다 — 주택 수에서 빠진 행은 배제 경로가 보지 않는다.
       const sellingUndecidable = undecidable.some((h) => h.id === input.sellingHouseId);
       const excludedIds = new Set(excludedHouses.map((e) => e.houseId));
+      // ⚠️ MHS2612-COINH(O-6) — `otherAnalogy` 참 갈래는 Step 4.6 뒤로 이 오케스트레이터 경로에서 닿지 않는다(양도 주택이 주택 수에서
+      //   빠지는 사유 4종 중 소수지분은 Step 4.6, 1호는 Step 4.5, 12호 가·나·다·라는 자체 배제가 먼저 반환 · throw 뮤테이션 실패 0건).
+      //   anchor 없는 도달 불가 코드로 남긴다(삭제 여부는 O-6 별도 결정 — 계획서 coinh-minority-selling.plan.md §15).
       const otherAnalogy =
         !sellingUndecidable && countedRightCount > 0 && undecidable.some((h) => !excludedIds.has(h.id));
       const unavoidableBasis = otherAnalogy
@@ -559,6 +591,8 @@ function computeMultiHouseSurcharge(
       )
     ) {
       // MHS2612-P06-V3 — 주택·권리 각 1개 세대는 10호 유추 경로다(유추 근거를 괄호에 덧붙인다)
+      // ⚠️ MHS2612-COINH(O-6) — `countedRightCount > 0` 갈래는 Step 4.6 뒤로 이 경로에서 닿지 않는다(위 `otherAnalogy`와 같은 이유).
+      //   anchor는 상수 문자열(`DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH`)만 고정한다 — 알려진 한계.
       warnings.push(countedRightCount > 0 ? DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH : DUTY_PERIOD_PENDING_WARNING);
     }
     // D4 역순(동거봉양 합가 → 혼인) 의제로 배제했으면 해석 미확보를 알린다 — 역순 D4만 `parental_care_merge`로 분류된다.

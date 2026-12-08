@@ -34,6 +34,9 @@ import { calcDomesticTaxCredit } from "./exit-tax-credit";
 import { STOCK_EXIT_TAX, STOCK_EXIT_TAX_CONSTS } from "@/lib/tax-engine/legal-codes/stock";
 import { STOCK_EXIT_TAX_2027 } from "@/lib/tax-engine/legal-codes/stock-exit-tax-2027";
 import { isExitTaxFrom2027 } from "@/lib/tax-engine/data/exit-tax-2027-era";
+import { isExitTaxBeforeEnactment } from "@/lib/tax-engine/data/exit-tax-rate-era";
+import { isExitTaxFlatRateEra } from "@/lib/tax-engine/data/exit-tax-rate-era";
+import { isExitTaxSmeProvisoEra } from "@/lib/tax-engine/data/exit-tax-rate-era";
 import { applyRate } from "@/lib/tax-engine/tax-utils";
 import { isForeignValuationMode } from "./exit-tax-fx";
 import { resolveForeignHoldingKrw } from "./exit-tax-fx";
@@ -42,6 +45,7 @@ import { fxRateProblem } from "./exit-tax-fx";
 import { TaxCalculationError } from "@/lib/tax-engine/tax-errors";
 import { TaxErrorCode } from "@/lib/tax-engine/tax-errors";
 import { calcLocalIncomeTaxTable, floorTen } from "./exit-tax-bucket";
+import { calcStockLocalIncomeTax } from "./stock-transfer-helpers";
 import { calcBuckets } from "./exit-tax-multi-bucket";
 import { assertHoldingActualInputs } from "./exit-tax-actual-transfer";
 import { calcHoldingActualTransfers } from "./exit-tax-actual-transfer";
@@ -146,6 +150,15 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
   const warnings: string[] = [];
   const appliedRules: string[] = [];
 
+  // 국외전출세는 2018.1.1. 이후 출국분부터 적용된다(법률 제14389호 부칙 제9조) — 그 전 출국은 계산하지 않는다.
+  if (isExitTaxBeforeEnactment(input.departureDate)) {
+    throw new TaxCalculationError(
+      TaxErrorCode.INVALID_INPUT,
+      "국외전출세(소득세법 §118의9~§118의18)는 2018.1.1. 이후 출국하는 경우부터 적용됩니다(2016.12.20. 개정 소득세법 부칙 제9조) — 그 전 출국분은 계산하지 않습니다",
+      { path: "departureDate" },
+    );
+  }
+
   // 출국일 연혁 게이트 — 기준은 실제 양도일이 아니라 **출국일**이다(소득세법 부칙 제8조).
   const regime: ExitTaxRegime = isExitTaxFrom2027(input.departureDate) ? "from2027" : "pre2027";
 
@@ -247,7 +260,26 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
   // (별지 제84호서식 23·24행. 산식은 그대로다). 구분이 둘 이상이면 단일 값이 성립하지 않아 0이고 `bucketDetails`를 읽는다.
   const appliedRate = isMultiBucket ? 0 : (calc.details[0]?.appliedRate ?? 0);
   const progressiveDeduction = isMultiBucket ? 0 : (calc.details[0]?.progressiveDeduction ?? 0);
-  appliedRules.push(STOCK_EXIT_TAX.SECTION_118_11_TAX_RATE);
+  // §118의11 연혁 — 2019.1.1. 전 출국은 100분의 20 단일세율(법률 제16104호 부칙 제13조①). `applyExitTaxRate`가 출국일로 고른다.
+  // 그때는 §104①11가목2) 「준용」 인용이 성립하지 않는다 — 단일세율 조문과 부칙을 싣는다.
+  const flatRateBefore2019 = isExitTaxFlatRateEra(input.departureDate);
+  if (flatRateBefore2019) {
+    appliedRules.push(STOCK_EXIT_TAX.SECTION_118_11_FLAT_RATE_PRE2019);
+    appliedRules.push(STOCK_EXIT_TAX.ADDENDUM_16104_13);
+  } else {
+    appliedRules.push(STOCK_EXIT_TAX.SECTION_118_11_TAX_RATE);
+  }
+  // 2019년 출국 + 비상장(§94①3호나목) 종목 — 중소기업 주식등이면 누진 개정규정이 2020.1.1. 시행이라 종전 20% 단일세율이다.
+  // 국내 종목에는 중소기업 입력이 없어 누진으로 계산하고 확인 필요를 알린다.
+  if (
+    isExitTaxSmeProvisoEra(input.departureDate) &&
+    taxedDetails.some((d) => input.holdings.find((h) => h.id === d.id)?.marketType === "unlisted")
+  ) {
+    appliedRules.push(STOCK_EXIT_TAX.ADDENDUM_16104_1);
+    warnings.push(
+      "2019년 출국분의 비상장 주식(§94①3호나목)이 중소기업 주식등이면 §118의11 누진 개정규정이 2020.1.1.부터 시행되어(2018.12.31. 개정 소득세법 부칙 제1조 단서) 종전 100분의 20 단일세율이 적용됩니다 — 중소기업 여부를 입력받지 않아 누진세율로 계산했으므로 확인 필요",
+    );
+  }
 
   // ──────────────────────────────────────────────────────────
   // STEP 6: 납부유예 §118의16
@@ -301,6 +333,7 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
       totalDepartureDayValue,
       input.actualTransferPricePerShare!,
       taxedHoldings,
+      input.departureDate,
     );
     adjustmentDeduction = adj;
     if (adj > 0) {
@@ -469,7 +502,9 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
     ? multiLocal.primary
     : isClause2
       ? calcLocalIncomeTaxTable(taxBase)
-      : floorTen(taxForLocal * 0.1);
+      : // 1호 — 지방세법 §103의2 순서: 지방 산출세액(§103의3⑧ = 산출세액의 1/10) − 경정 공제(조정·외국납부·비거주자)의 10%
+        //        (지특법 §167의2①) → 10원 미만 절사(RO2612 X-stock 5). 공제가 없으면 종전과 같다.
+        calcStockLocalIncomeTax(incomeTax, incomeTax - taxForLocal);
   const localIncomeTaxAlternative = multiLocal
     ? multiLocal.alternative
     : isClause2
@@ -550,6 +585,7 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
     incomeTax,
     appliedRate,
     progressiveDeduction,
+    ...(flatRateBefore2019 ? { flatRateBefore2019: true as const } : {}),
     localIncomeTax,
     ...(localIncomeTaxAlternative != null ? { localIncomeTaxAlternative } : {}),
 

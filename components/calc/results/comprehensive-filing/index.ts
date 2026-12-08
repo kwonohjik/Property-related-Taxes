@@ -8,6 +8,7 @@ export { ComprehensiveFilingFormSection } from "./ComprehensiveFilingFormSection
 export { ComprehensiveFilingFormMain } from "./ComprehensiveFilingFormMain";
 export { ComprehensiveFilingFormBuppyo3 } from "./ComprehensiveFilingFormBuppyo3";
 export { ComprehensiveFilingFormBuppyo5 } from "./ComprehensiveFilingFormBuppyo5";
+export { hasBuppyo5TaxCap } from "./ComprehensiveFilingFormBuppyo5";
 export { ComprehensiveFilingFormBuppyo5Sub } from "./ComprehensiveFilingFormBuppyo5Sub";
 export { FilingFormPersonalInfoPanel } from "./FilingFormPersonalInfoPanel";
 export * from "./comprehensive-filing-constants";

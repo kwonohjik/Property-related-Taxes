@@ -21,6 +21,8 @@ import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalSc
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { INH } from "@/lib/tax-engine/legal-codes";
 
 interface Props {
   result: InheritanceTaxResult;
@@ -76,6 +78,17 @@ export function HeirAllocationSummaryTable({
           />
           자동 안분 적용. 영리법인·수유자(자연인)는 안분 대상에서 제외됩니다.
         </div>
+      )}
+
+      {/* §29·§30 세액공제는 상속인별로 배부하지 않는다 — ⑬~⑮ 합계 ≠ 결정세액 고지 (RO2612 X-inh) */}
+      {data.unallocatedCreditTotal > 0 && (
+        <ToneCard tone="amber" className="mb-3" bodyClassName="space-y-1">
+          <p className="text-xs" data-testid="heir-summary-unallocated-credit-note">
+            외국납부세액공제(§29)·단기재상속세액공제(§30) {fmt(data.unallocatedCreditTotal)}원은
+            상속인별로 나누지 않아 ⑬~⑮에 빠져 있습니다. 그래서 ⑭·⑮ 합계가 결정세액
+            {" "}{fmt(result.finalTax)}원과 다릅니다. 이 공제를 상속인별로 나누는 기준은 확인 필요입니다.
+          </p>
+        </ToneCard>
       )}
 
       {/* 2-B: 사전증여 수증자 미지정 안내 배지
@@ -223,10 +236,18 @@ export function HeirAllocationSummaryTable({
       <p className="mt-3 text-micro text-violet-700 dark:text-violet-300">
         산출 근거:
         <LawArticleModal
-          legalBasis="상증법 §3의2②"
-          label="§3의2②"
+          legalBasis={INH.TAXPAYER_SHARE}
+          label="§3의2①"
           className="ml-1"
         />
+        {/* §3의2②(영리법인 주주등 지분상당액)는 영리법인 열이 있을 때만 근거가 된다 */}
+        {data.hasCorporate && (
+          <LawArticleModal
+            legalBasis={INH.TAXPAYER_CORPORATE_SHAREHOLDER}
+            label="§3의2②"
+            className="ml-1"
+          />
+        )}
         <LawArticleModal
           legalBasis="상증법 §27"
           label="§27"
@@ -235,6 +256,11 @@ export function HeirAllocationSummaryTable({
         <LawArticleModal
           legalBasis="상증법 §28"
           label="§28"
+          className="ml-1"
+        />
+        <LawArticleModal
+          legalBasis={INH.TAXPAYER_SHARE_RATIO}
+          label="상증령 §3①"
           className="ml-1"
         />
         ·집행기준 19-17-1

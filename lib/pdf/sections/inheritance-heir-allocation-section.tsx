@@ -8,6 +8,7 @@
 import React from "react";
 import { Text, View, StyleSheet } from "@react-pdf/renderer";
 import { BESSHI_FONT_STACK } from "@/lib/pdf/fonts";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import type {
   Heir,
   InheritanceTaxResult,
@@ -86,6 +87,14 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
         </Text>
       )}
 
+      {data.unallocatedCreditTotal > 0 && (
+        <Text style={{ fontSize: 7, color: "#b45309", marginBottom: 3 }}>
+          ⓘ 외국납부세액공제(§29)·단기재상속세액공제(§30) {fmt(data.unallocatedCreditTotal)}원은 상속인별로
+          나누지 않아 ⑬~⑮에 빠져 있습니다 — ⑭·⑮ 합계가 결정세액 {fmt(result.finalTax)}원과 다릅니다(상속인별
+          배부 기준 확인 필요).
+        </Text>
+      )}
+
       <View style={s.table}>
         {/* 헤더 */}
         <View style={[s.row, s.headerRow]}>
@@ -136,7 +145,7 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
       </View>
 
       <Text style={s.footer}>
-        산출 근거: 상증법 §3의2②·§27·§28·집행기준 19-17-1
+        산출 근거: {INH.TAXPAYER_SHARE}{data.hasCorporate ? "·②" : ""}·§27·§28 · {INH.TAXPAYER_SHARE_RATIO} · 집행기준 19-17-1
       </Text>
     </View>
   );

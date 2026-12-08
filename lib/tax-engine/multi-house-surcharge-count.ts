@@ -15,6 +15,9 @@ import { isSeparateHouseholdGiftOfCancelledRental } from "./rental-cancellation-
 import { calcLongTermRentalPeriodYears } from "./multi-house-rental-period";
 import { calcTaxIncentiveRentalPeriodYears } from "./multi-house-rental-period";
 import { MULTI_HOUSE } from "./legal-codes";
+import { CO_INHERITED_SHARE_STATUS_UNCONFIRMED_NOTICE } from "./legal-codes";
+import { isCoInheritedMinorShare } from "./multi-house-surcharge-co-inherited-self";
+import { isCoInheritedShareStatusUnconfirmed } from "./multi-house-surcharge-co-inherited-self";
 import { isWithinDeadline } from "./civil-period";
 import { isSmallNewHouseSpecial, resolvePopulationDeclineSecondHome } from "./multi-house-surcharge-12ho";
 import { isCapitalAreaHouse } from "./multi-house-surcharge-12ho";
@@ -532,7 +535,11 @@ export function countEffectiveHouses(
           ")으로 보지 않고 주택 수에 넣었습니다 — 직접 해석이 없어 확인이 필요합니다.",
       );
     }
-    if (isHeirInheritedHouse(house) && house.isCoInherited && house.isLargestCoInheritedShareholder !== true) {
+    // MHS2612-COINH — 「모름」 표지는 소수지분으로 보지 않고 산입한다(모름 = 혜택 불성립). 확인 필요 1건.
+    if (isCoInheritedShareStatusUnconfirmed(house) && !warnings.includes(CO_INHERITED_SHARE_STATUS_UNCONFIRMED_NOTICE)) {
+      warnings.push(CO_INHERITED_SHARE_STATUS_UNCONFIRMED_NOTICE);
+    }
+    if (isCoInheritedMinorShare(house)) {
       excluded.push({
         houseId: house.id,
         reason: "co_inherited_minor_share",

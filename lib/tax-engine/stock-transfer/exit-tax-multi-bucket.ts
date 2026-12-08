@@ -156,7 +156,7 @@ export function calcBuckets(input: ExitTaxInput, taxedDetails: ExitTaxHoldingRes
 
   const details: ExitTaxBucketDetail[] = buckets.map((b) => {
     const taxBase = Math.max(0, gainByBucket[b] - alloc[b]);
-    const t = calcBucketTax(b, taxBase);
+    const t = calcBucketTax(b, taxBase, input.departureDate);
     return {
       bucket: b,
       transferGain: gainByBucket[b],

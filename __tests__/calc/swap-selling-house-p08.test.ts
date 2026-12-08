@@ -216,11 +216,12 @@ describe("SW-13 MHS2612-MS-50 비운 입력 고지 라벨", () => {
     f.houses[1] = { ...f.houses[1], addressLookupFilled: true };
     expect(swapSellingHouse(f, "h2").cleared).toEqual(["예상 양도가액"]);
   });
-  it("[50-4] 공동상속·재상속·증여 사실 라벨 · 별도세대 답은 고지하지 않는다(자산으로 옮김)", () => {
+  it("[50-4] 재상속·증여 사실 라벨 · 공동상속 지위·별도세대 답은 고지하지 않는다(MHS2612-COINH — 공동상속 지위는 양도 주택 칸으로 옮김)", () => {
     const f = form();
     f.houses[1] = { ...f.houses[1], isInherited: true, inheritedDate: "2014-01-01", isCoInherited: true, isLargestCoInheritedShareholder: true, reInheritedFromSeparateHousehold: true, decedentHouseholdSeparate: true };
     const { cleared, form: next } = swapSellingHouse(f, "h2");
-    expect(cleared).toContain("공동상속 지분(최대 지분 상속인 여부)");
+    expect(cleared).not.toContain("공동상속 지분(최대 지분 상속인 여부)");
+    expect(next.sellingHouseExclusion).toMatchObject({ isCoInherited: true, coInheritedShareAnswer: "owner" });
     expect(cleared).toContain("상속 주택 세부(재상속·증여 사실)");
     expect(cleared.join("|")).not.toContain("1세대1주택 판정 칸");
     expect(cleared).not.toContain("피상속인 세대 답(동일·별도 세대)");

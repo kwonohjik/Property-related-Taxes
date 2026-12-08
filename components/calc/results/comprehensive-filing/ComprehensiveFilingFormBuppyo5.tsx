@@ -11,9 +11,16 @@
  *   - 자동모드: previousYearEquivalent echo 사용
  *   - ㉑ = 0이면 "0" 표시 (빈칸 아님, U-M5)
  *   - ⑲ = result.currentYearTotalEquivalent (산식값 채택 — PDF 인쇄본 오기)
+ *   - 토지 열 ⑬~㉑ (RO2612 S4 · view-acq-prop-comp-03 잔여): 서식 원문(2022.9.23. 시행 별지 제5호서식 ·
+ *     현행 별지 제35호서식 ⑫~⑳)에 종합합산·별도합산 칸이 있고 토지 상한비율은 150%(종부세법 §15①·②).
+ *     값은 엔진 echo — ⑬ taxBeforeCap · ⑭⑮ previousYearEquivalent(자동) · ⑯ taxCap.previousYearTotalTax ·
+ *     ⑱⑳ taxCap.capAmount · ⑲ currentYearTotalEquivalent · ㉑ taxBeforeCap − taxCap.cappedTax(본표 ⑨와 같은 식).
+ *     상한이 없는 토지는 ⑬만 채우고 ⑭~㉑은 빈칸. taxBeforeCap echo가 없는 옛 이력은 ⑬·㉑ 빈칸.
  */
 
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
+import type { TaxCapResult } from "@/lib/tax-engine/types/comprehensive.types";
+import type { LandPreviousYearEquivalent } from "@/lib/tax-engine/types/comprehensive.types";
 import {
   BESSHI_ROW,
   BESSHI_ROW_TOTAL,
@@ -28,6 +35,66 @@ import {
   DASH,
   besshiTestId,
 } from "./comprehensive-filing-constants";
+
+/**
+ * 별지5호 표시 여부 — 주택·종합합산토지·별도합산토지 중 하나라도 세부담 상한(전년도 총세액 입력·자동계산)이 있으면.
+ * 종전에는 주택 상한(result.taxCap)만 봐서 토지 상한만 걸린 납세자에게 서식이 나오지 않았다 (RO2612 S4).
+ */
+export function hasBuppyo5TaxCap(result: ComprehensiveTaxResult): boolean {
+  return !!(result.taxCap || result.aggregateLandTax?.taxCap || result.separateLandTax?.taxCap);
+}
+
+/** 토지 열 ⑬~㉑ 값 — 엔진 echo만 읽는다 (land 없으면 전부 빈칸) */
+function landCapCells(land: {
+  taxBeforeCap?: number;
+  taxCap?: TaxCapResult;
+  previousYearEquivalent?: LandPreviousYearEquivalent;
+  currentYearTotalEquivalent?: number;
+} | undefined) {
+  const cap = land?.taxCap;
+  const prior = land?.previousYearEquivalent;
+  return {
+    // taxBeforeCap echo가 없는 옛 이력(2026-06-13 전 저장)은 ⑬·㉑을 「0」으로 단정하지 않고 빈칸 (RO2612 S4-comp 리뷰)
+    c13: land?.taxBeforeCap != null ? fmtKRW(land.taxBeforeCap) : "",
+    c14: cap && prior ? fmtKRW(prior.propertyTaxEquiv) : "",
+    c15: cap && prior ? fmtKRW(prior.comprehensiveTaxEquiv) : "",
+    c16: cap ? fmtKRW(cap.previousYearTotalTax) : "",
+    c17: land ? (cap ? `☑ ${fmtPct(cap.capRate)}` : "150%") : "",
+    c18: cap ? fmtKRW(cap.capAmount) : "",
+    c19: cap && land?.currentYearTotalEquivalent != null ? fmtKRW(land.currentYearTotalEquivalent) : "",
+    c21: cap && land?.taxBeforeCap != null ? fmtKRW(Math.max(0, land.taxBeforeCap - cap.cappedTax)) : "",
+  };
+}
+
+type LandCellKey = keyof ReturnType<typeof landCapCells>;
+
+/** 종합합산·별도합산 두 칸 */
+function LandCells({
+  no,
+  k,
+  agg,
+  sep,
+  border = "border-gray-300",
+  cellClass = BESSHI_CELL_AMOUNT,
+}: {
+  no: string;
+  k: LandCellKey;
+  agg: ReturnType<typeof landCapCells>;
+  sep: ReturnType<typeof landCapCells>;
+  border?: string;
+  cellClass?: string;
+}) {
+  return (
+    <>
+      <td className={`border ${border} ${cellClass}`} data-besshi-cell={besshiTestId("comp-b5-", no, "agg-land")}>
+        {agg[k]}
+      </td>
+      <td className={`border ${border} ${cellClass}`} data-besshi-cell={besshiTestId("comp-b5-", no, "sep-land")}>
+        {sep[k]}
+      </td>
+    </>
+  );
+}
 
 // ============================================================
 // Props
@@ -74,6 +141,10 @@ export function ComprehensiveFilingFormBuppyo5({
 
   // ⑲ 해당연도 총세액상당액 = result.currentYearTotalEquivalent
   const currTotalEquiv = result.currentYearTotalEquivalent;
+
+  // 토지 열 ⑬~㉑ (RO2612 S4)
+  const aggCells = landCapCells(aggLand);
+  const sepCells = landCapCells(sepLand);
 
   // ㉑ = max(0, ⑲ − ⑳) ≡ taxBeforeCap − taxCap.cappedTax
   const capExcess = taxCap
@@ -391,8 +462,7 @@ export function ComprehensiveFilingFormBuppyo5({
               >
                 {fmtKRW(result.taxBeforeCap)}
               </td>
-              <td className="border border-gray-400"></td>
-              <td className="border border-gray-400"></td>
+              <LandCells no="⑬" k="c13" agg={aggCells} sep={sepCells} border="border-gray-400" />
             </tr>
 
             {/* (3) 전년도 세액 */}
@@ -412,8 +482,7 @@ export function ComprehensiveFilingFormBuppyo5({
                 {/* 직접입력 모드: 빈칸, 자동모드: echo */}
                 {!isDirectMode && prevPropertyTax != null ? fmtKRW(prevPropertyTax) : ""}
               </td>
-              <td className="border border-gray-300"></td>
-              <td className="border border-gray-300"></td>
+              <LandCells no="⑭" k="c14" agg={aggCells} sep={sepCells} />
             </tr>
 
             <tr className={BESSHI_ROW}>
@@ -425,8 +494,7 @@ export function ComprehensiveFilingFormBuppyo5({
               >
                 {!isDirectMode && prevCompTax != null ? fmtKRW(prevCompTax) : ""}
               </td>
-              <td className="border border-gray-300"></td>
-              <td className="border border-gray-300"></td>
+              <LandCells no="⑮" k="c15" agg={aggCells} sep={sepCells} />
             </tr>
 
             <tr className={BESSHI_ROW}>
@@ -438,8 +506,7 @@ export function ComprehensiveFilingFormBuppyo5({
               >
                 {prevTotal != null ? fmtKRW(prevTotal) : ""}
               </td>
-              <td className="border border-gray-300"></td>
-              <td className="border border-gray-300"></td>
+              <LandCells no="⑯" k="c16" agg={aggCells} sep={sepCells} />
             </tr>
 
             {/* ⑰ 상한비율 — 150%/200%/300% 행 고정 출력 */}
@@ -452,8 +519,8 @@ export function ComprehensiveFilingFormBuppyo5({
               >
                 {capRate === 1.5 ? "☑ 150%" : "150%"}
               </td>
-              <td className="border border-gray-300"></td>
-              <td className="border border-gray-300"></td>
+              {/* 토지 상한비율 150% (서식 원문 — 종합합산·별도합산 공통) */}
+              <LandCells no="⑰-150" k="c17" agg={aggCells} sep={sepCells} cellClass={BESSHI_CELL_RATE} />
             </tr>
             <tr className={BESSHI_ROW}>
               <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>상한비율 — 200% (구 다주택)</td>
@@ -489,8 +556,7 @@ export function ComprehensiveFilingFormBuppyo5({
               >
                 {capAmount != null ? fmtKRW(capAmount) : ""}
               </td>
-              <td className="border border-gray-400"></td>
-              <td className="border border-gray-400"></td>
+              <LandCells no="⑱" k="c18" agg={aggCells} sep={sepCells} border="border-gray-400" />
             </tr>
 
             {/* (4) 세부담상한초과 */}
@@ -512,8 +578,7 @@ export function ComprehensiveFilingFormBuppyo5({
                 {/* result.currentYearTotalEquivalent 우선 (산식값) */}
                 {currTotalEquiv != null ? fmtKRW(currTotalEquiv) : ""}
               </td>
-              <td className="border border-gray-300"></td>
-              <td className="border border-gray-300"></td>
+              <LandCells no="⑲" k="c19" agg={aggCells} sep={sepCells} />
             </tr>
 
             <tr className={BESSHI_ROW}>
@@ -525,8 +590,8 @@ export function ComprehensiveFilingFormBuppyo5({
               >
                 {capAmount != null ? fmtKRW(capAmount) : ""}
               </td>
-              <td className="border border-gray-300"></td>
-              <td className="border border-gray-300"></td>
+              {/* ⑳ = ⑱ */}
+              <LandCells no="⑳" k="c18" agg={aggCells} sep={sepCells} />
             </tr>
 
             <tr className={BESSHI_ROW_TOTAL}>
@@ -538,11 +603,10 @@ export function ComprehensiveFilingFormBuppyo5({
                 className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
                 data-besshi-cell={besshiTestId("comp-b5-", "㉑", "housing")}
               >
-                {/* 0이면 "0" 표시 (빈칸 아님, U-M5) */}
-                {fmtKRW(capExcess)}
+                {/* 0이면 "0" 표시 (빈칸 아님, U-M5). 주택 상한이 없으면(토지 상한으로만 서식이 나온 경우) 빈칸 — RO2612 S4 */}
+                {taxCap ? fmtKRW(capExcess) : ""}
               </td>
-              <td className="border border-gray-400"></td>
-              <td className="border border-gray-400"></td>
+              <LandCells no="㉑" k="c21" agg={aggCells} sep={sepCells} border="border-gray-400" />
             </tr>
           </tbody>
         </table>

@@ -408,9 +408,10 @@
     "totalPayable": 3360000,
     "installment": {
       "eligible": true,
-      "firstPayment": 1400000,
-      "secondPayment": 1400000,
-      "basis": "non_housing"
+      "firstPayment": 2500000,
+      "secondPayment": 300000,
+      "basis": "non_housing",
+      "splitAmountRule": "decree_116_1"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -447,9 +448,10 @@
     "totalPayable": 3458000,
     "installment": {
       "eligible": true,
-      "firstPayment": 1400000,
-      "secondPayment": 1400000,
-      "basis": "non_housing"
+      "firstPayment": 2500000,
+      "secondPayment": 300000,
+      "basis": "non_housing",
+      "splitAmountRule": "decree_116_1"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [

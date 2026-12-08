@@ -336,7 +336,7 @@ function buildSection69Formula(
       )}
       {special > 0 && (
         <div className="text-micro text-amber-700 dark:text-amber-400">
-          ※ 조특 특례 절감 분 차감 후 {filingRatePct}% 적용
+          ※ 조특 특례 세액공제분 차감 후 {filingRatePct}% 적용
         </div>
       )}
     </>
@@ -495,7 +495,7 @@ export function TaxCreditBreakdownCard({
             - {formatKRW(credit.totalCredit)}
           </p>
           <p className="text-xs text-blue-700 dark:text-blue-400">
-            세액 대비 {creditRate}% 절감
+            세액공제 전 세액의 {creditRate}%
           </p>
         </div>
       </div>

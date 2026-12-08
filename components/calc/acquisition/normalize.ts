@@ -130,6 +130,8 @@ export function normalizeAcquisitionForm(
     jibun: (legacy.jibun as string) ?? INITIAL_FORM.jibun,
     road: (legacy.road as string) ?? INITIAL_FORM.road,
     building: (legacy.building as string) ?? INITIAL_FORM.building,
+    dong: (legacy.dong as string) ?? INITIAL_FORM.dong,
+    ho: (legacy.ho as string) ?? INITIAL_FORM.ho,
 
     // 신규 필드 — legacy에 있으면 사용, 없으면 INITIAL_FORM 기본값
     isRuralRegion: typeof legacy.isRuralRegion === "boolean"
@@ -244,6 +246,10 @@ export function normalizeAcquisitionForm(
       ? (legacy.acquiredViaRight as boolean)
       : INITIAL_FORM.acquiredViaRight,
     rightAcquisitionDate: (legacy.rightAcquisitionDate as string) ?? INITIAL_FORM.rightAcquisitionDate,
+    acquiredViaPreMarriageRight: typeof legacy.acquiredViaPreMarriageRight === "boolean"
+      ? (legacy.acquiredViaPreMarriageRight as boolean)
+      : INITIAL_FORM.acquiredViaPreMarriageRight,
+    marriageDate: (legacy.marriageDate as string) ?? INITIAL_FORM.marriageDate,
 
     isHansiBenefitNewBuild: typeof legacy.isHansiBenefitNewBuild === "boolean"
       ? (legacy.isHansiBenefitNewBuild as boolean)
@@ -299,6 +305,11 @@ export function normalizeAcquisitionForm(
       (legacy.deemedLandPrevStandardValue as string) ?? INITIAL_FORM.deemedLandPrevStandardValue,
     deemedLandNewStandardValue:
       (legacy.deemedLandNewStandardValue as string) ?? INITIAL_FORM.deemedLandNewStandardValue,
+    deemedLandActualPriceKnown: typeof legacy.deemedLandActualPriceKnown === "boolean"
+      ? (legacy.deemedLandActualPriceKnown as boolean)
+      : INITIAL_FORM.deemedLandActualPriceKnown,
+    deemedLandActualPrice:
+      (legacy.deemedLandActualPrice as string | undefined) ?? INITIAL_FORM.deemedLandActualPrice,
 
     // 간주취득 — 건물 개수
     deemedRenovationType:

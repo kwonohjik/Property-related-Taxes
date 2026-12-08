@@ -34,6 +34,7 @@ import { employeeHousingEndAfterTransferIssue } from "./employee-housing-usage-s
 import { employeeHousingUsageStatusIssue } from "./employee-housing-usage-status";
 import { judgmentSaleIsHousing } from "@/lib/stores/one-house-judgment-form.types";
 import { withDerivedHouseCount } from "@/lib/stores/one-house-judgment-form.types";
+import { collectSellingCoInheritedIssues } from "./selling-co-inherited";
 import type { OneHouseJudgmentFormData } from "@/lib/stores/one-house-judgment-form.types";
 
 type Errors = OneHouseJudgmentValidationError[];
@@ -92,6 +93,8 @@ function surchargeRosterIssues(form: OneHouseJudgmentFormData, oneHouse: Errors)
     if (sellingEmployeeIssue) out.push(err(`sellingHouseExclusion.${sellingEmployeeIssue.field}`, `양도 주택 ${sellingEmployeeIssue.message}`));
     // MHS2612-MS-05 — 양도 주택 9호 단서 3상태·12호 가·나목 칸. 메뉴 폼엔 주택 수 스칼라가 없어 ⑤(파생 뷰 `Step2` `viewForm`)와 같은 파생 폼으로 판정한다.
     for (const issue of collectSellingSmallHouseFactsIssues(withDerivedHouseCount(form), { judgmentMenu: true })) out.push(err(issue.field, issue.message));
+    // MHS2612-COINH — 양도 주택 공동상속 지위 3지선다 미답. 계산기 ⑧과 같은 leaf · 파생 주택 수 폼(⑤ `Step2` viewForm과 같다).
+    for (const issue of collectSellingCoInheritedIssues(withDerivedHouseCount(form))) out.push(err(issue.field, issue.message));
     for (const issue of collectGracePeriodIssues(withDerivedHouseCount(form))) out.push(err(issue.field ?? "gracePeriod", issue.message));
   }
   return out;

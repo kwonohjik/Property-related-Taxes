@@ -62,6 +62,8 @@ export interface MultiHouseGracePeriodInput {
 }
 // HouseInfo(기존)의 inheritedDate·isRegisteredRental·rentalRegistrationDate·
 // businessRegistrationDate·rentalPeriodYears·rentalCancelledDate 는 이미 존재 — route 매핑만 추가.
+// MHS2612-COINH: HouseInfo.coInheritedShareStatusUnconfirmed(「모름」 표지) 추가 — ⑫ Zod·⑭ route 매핑 · 양도 행의 isCoInherited/isLargestCoInheritedShareholder는
+//   화면 양도 주택 칸(sellingHouseExclusion.isCoInherited + 3지선다)이 ④(lib/calc/selling-co-inherited.ts)로 싣는다.
 ```
 
 ## 엔진 result 타입

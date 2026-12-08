@@ -7,6 +7,9 @@
  *
  * @param byAggregation 합산 어댑터가 아닌 단건·구 이력에서만 율을 적는 기존 규칙(`ResultPdfTransferSections`)의 판정값
  */
-export function lthdRateShownInPdf(r: { fbLthdDetail?: unknown }, byAggregation: boolean): boolean {
-  return byAggregation && r.fbLthdDetail === undefined;
+export function lthdRateShownInPdf(r: { fbLthdDetail?: unknown; redevelopmentDetail?: unknown; parcelDetails?: unknown }, byAggregation: boolean): boolean {
+  // 재개발·재건축은 분기별 율(`redevelopmentDetail`)이고 최상위 율은 0이다 — «(0%)»가 된다.
+  // 다필지(2필지 이상)는 공제액 ÷ 과세대상 합이라 어느 필지의 율도 아니다(pdf-transfer-04). 필지별 율은 필지 카드가 싣는다.
+  const multiParcel = Array.isArray(r.parcelDetails) && r.parcelDetails.length >= 2;
+  return byAggregation && r.fbLthdDetail === undefined && r.redevelopmentDetail === undefined && !multiParcel;
 }

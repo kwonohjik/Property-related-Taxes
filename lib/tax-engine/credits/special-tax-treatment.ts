@@ -172,7 +172,7 @@ export function calcStartupFundSpecialTax(
 
   const creditAmount = Math.max(0, normalComputedTax - specialTax);
   breakdown.push({
-    label: `일반세액 대비 절감 (공제 인정액)`,
+    label: `일반세액 − 특례세액 (공제 인정액)`,
     amount: creditAmount,
     note: `일반 ${normalComputedTax.toLocaleString()} - 특례 ${specialTax.toLocaleString()}`,
   });
@@ -286,7 +286,7 @@ export function calcFamilyBusinessSpecialTax(
 
   const creditAmount = Math.max(0, normalComputedTax - specialTax);
   breakdown.push({
-    label: "일반세액 대비 절감 (공제 인정액)",
+    label: "일반세액 − 특례세액 (공제 인정액)",
     amount: creditAmount,
     note: `일반 ${normalComputedTax.toLocaleString()} - 특례 ${specialTax.toLocaleString()}`,
   });

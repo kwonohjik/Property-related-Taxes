@@ -22,8 +22,10 @@ export function floorTen(n: number): number {
 export function calcBucketTax(
   bucket: ExitTaxRateBucket,
   taxBase: number,
+  /** 출국일 — 1호(종전 표)는 2019.1.1. 전 출국이면 100분의 20 단일세율이다(`applyExitTaxRate`) */
+  departureDate: Date,
 ): { rate: number; progressiveDeduction: number; tax: number } {
-  if (bucket === "clause1") return applyExitTaxRate(taxBase);
+  if (bucket === "clause1") return applyExitTaxRate(taxBase, departureDate);
   const rate =
     bucket === "clause2a" ? STOCK_EXIT_TAX_2027_CONSTS.SME_RATE : STOCK_EXIT_TAX_2027_CONSTS.OTHER_RATE;
   if (taxBase <= 0) return { rate: 0, progressiveDeduction: 0, tax: 0 };

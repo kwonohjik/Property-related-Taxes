@@ -341,9 +341,9 @@ export interface PropertySurtaxDetail {
 export interface InstallmentInfo {
   /** 분납 가능 여부 (산출세액 > 200,000) */
   eligible: boolean;
-  /** 1차 납부액 (7월) */
+  /** 1차 납부액 — 주택: 7월 / 비주택: 납부기한까지 납부할 세액 */
   firstPayment: number;
-  /** 2차 납부액 (9월) */
+  /** 2차 납부액 — 주택: 9월 / 비주택: 분할납부세액(납부기한이 지난 날부터 3개월 이내) */
   secondPayment: number;
   /**
    * 분납 근거 echo (세액 무관 — 결과 화면 문구 분기용, RO2612 view-acq-prop-comp-07).
@@ -351,6 +351,12 @@ export interface InstallmentInfo {
    * 이 필드 이전에 저장된 이력에는 없다.
    */
   basis?: "housing" | "non_housing";
+  /**
+   * 비주택 분할납부세액 산정 기준 echo — 분할납부 대상(eligible) 비주택에만 "decree_116_1".
+   * firstPayment = 납부기한까지 납부할 세액, secondPayment = 시행령 §116① 분할납부세액(500만원 이하: 250만원 초과 금액 /
+   * 500만원 초과: 100분의 50 — 최대 금액). 이 필드가 없는 비주택 이력은 종전 1/2 균등 금액이라 화면이 금액을 싣지 않는다.
+   */
+  splitAmountRule?: "decree_116_1";
 }
 
 /**

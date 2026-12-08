@@ -199,6 +199,9 @@ export function resolveAcquisitionBasis(
         acquisitionNetAssetOnlyReason: unlistedResult.acquisitionNetAssetOnlyReason,
         acquisitionStdPriceTotal: unlistedResult.acquisitionStdPriceTotal,
         section1659Detail: unlistedResult.section1659Detail,
+        // 신고서 12-1·12-2 — 환산 분자·분모 echo(RO2612 r2-misc-output-04). 환산이 성립한 분기에서만 실린다.
+        conversionAcqStdPerShare: unlistedResult.conversionAcqStdPerShare,
+        conversionTransferStd: unlistedResult.conversionTransferStd,
       };
       if (unlistedResult.netAssetFloorApplied) {
         appliedRulesDelta.push("80%하한");
@@ -249,6 +252,9 @@ export function resolveAcquisitionBasis(
         acquisitionStdPriceTotal: unlistedResult.acquisitionStdPriceTotal,
         // [B-4 §165⑨ 본체] 양도·취득 기준시가 동일 월할 보정 echo
         section1659Detail: unlistedResult.section1659Detail,
+        // 신고서 12-1·12-2 — 환산 분자·분모 echo(RO2612 r2-misc-output-04). 환산이 성립한 분기에서만 실린다.
+        conversionAcqStdPerShare: unlistedResult.conversionAcqStdPerShare,
+        conversionTransferStd: unlistedResult.conversionTransferStd,
       };
       if (unlistedResult.netAssetFloorApplied) {
         appliedRulesDelta.push("80%하한");
@@ -319,6 +325,13 @@ export function resolveAcquisitionBasis(
         netAssetFloorApplied: false,
         // ★ Bug-A 정정: 환산 후 1주당 취득가 (기존: 양도시 기준시가 그대로 = 잘못된 값)
         finalPerShareValue: listedResult.perShareAcquisitionPrice,
+        // 신고서 12-1·12-2 — 환산 분자·분모 echo(RO2612 r2-misc-output-04). 입력 누락으로 환산이 0이면 싣지 않는다.
+        ...(listedResult.perShareAcquisitionStdPrice > 0 && listedResult.perShareTransferStdPrice > 0
+          ? {
+              conversionAcqStdPerShare: listedResult.perShareAcquisitionStdPrice,
+              conversionTransferStd: listedResult.perShareTransferStdPrice,
+            }
+          : {}),
       };
       // 입력 누락 방어 분기의 사유를 응답에 남긴다 — 형제 분기(취득일 거래정지·비상장 보충평가)와 대칭.
       warningsDelta.push(...listedResult.warnings);

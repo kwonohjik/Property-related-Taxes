@@ -44,6 +44,30 @@ export function sectionLabel(appliedSection94: StockTransferResult["appliedSecti
   return map[appliedSection94] ?? `§94 ${appliedSection94}`;
 }
 
+/** 국외전출세 2호(2027.1.1. 이후 출국 국외주식등 — §118의11 2호) 단일 구분인가. 엔진 echo(`exitDetail.rateBucket`)로만 판정한다. */
+function exitClause2Bucket(result: StockTransferResult): "clause2a" | "clause2b" | undefined {
+  const b = result.exitDetail?.rateBucket;
+  return b === "clause2a" || b === "clause2b" ? b : undefined;
+}
+
+/**
+ * 01행 조문 라벨 — 국외전출세 2호(국외주식) 단일 구분이면 대상이 §94①3 **다목**이다(RO2612 view-stock-08).
+ * 그 밖에는 `sectionLabel` 그대로.
+ */
+export function filingSectionLabel(result: StockTransferResult): string {
+  if (isExitTaxCategory(result) && exitClause2Bucket(result)) {
+    return "§118의9 — 국외전출 간주양도 (§94①3 다목 국외주식)";
+  }
+  return sectionLabel(result.appliedSection94);
+}
+
+/** 24행(누진공제) 라벨의 국외전출세 근거 — 연혁(2018 단일세율)·구분(2호 단일세율)에 따라 고른다. */
+export function exitProgressiveDeductionBasis(result: StockTransferResult): string {
+  if (result.exitDetail?.flatRateBefore2019) return "§118의11 단일세율 — 누진공제 없음";
+  if (exitClause2Bucket(result)) return "§118의11 2호 — 단일세율, 누진공제 없음";
+  return "§118의11 → §104①11 가목2) 준용";
+}
+
 /**
  * ③ 세율구분 그룹 라벨 — 별지 제84호서식 작성요령 4번의 「세율이 같은 자산」 축.
  *
@@ -173,6 +197,12 @@ export function rateLabel(result: StockTransferResult): string {
   // 국외전출세 §118의11 — §104①11가목2) 세율을 **준용**한다(3억 이하 20% / 초과 25%).
   // 세율 숫자는 같아도 근거 조문이 다르므로 값만 보고 §104①11을 직접 인용하면 틀리다.
   if (isExitTaxCategory(result)) {
+    // 2019.1.1. 전 출국 — §118의11 2018 시행본 「100분의 20」 단일세율(엔진 echo).
+    if (result.exitDetail?.flatRateBefore2019) return "20% (§118의11 단일세율 — 2019.1.1. 전 출국분)";
+    // 2027.1.1. 이후 출국 국외주식등 — §118의11 2호(가목 중소기업 10% / 나목 그 밖 20%).
+    const clause2 = exitClause2Bucket(result);
+    if (clause2 === "clause2a") return "10% (§118의11 2호가목 — 중소기업의 주식등)";
+    if (clause2 === "clause2b") return "20% (§118의11 2호나목 — 그 밖의 주식등)";
     if (result.appliedRate === 0.20) return "20% (§118의11 → §104①11 가목2) 준용)";
     if (result.appliedRate === 0.25) return "25% (§118의11 → §104①11 가목2) 준용)";
     return `${pct}% (§118의11)`;

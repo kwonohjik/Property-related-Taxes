@@ -17,6 +17,7 @@
  */
 
 import { calcFuneralExpenseDeduction } from "@/lib/tax-engine/inheritance-gift-common";
+import { isNonResidentExcludedDebt } from "@/lib/tax-engine/inheritance-tax-estate-steps";
 import { useState } from "react";
 import type {
   DebtItem,
@@ -86,6 +87,14 @@ export function DebtAllocationResultCard({
   // ── 상속인별 채무 분담 (UI display — 카테고리별 sum) ──
   // 엔진 진실: 상속인별 산출세액은 HeirAllocationSummaryTable (heirAllocationResult)에 노출.
   // 여기서는 사용자 입력 debtItems.heirAllocations 자체를 카테고리별 합산.
+  // 비거주자는 §14②로 공제되는 항목만 싣는다 — 엔진 상속인별 배부(isNonResidentExcludedDebt)와 같은 술어 +
+  //   장례비는 엔진이 0으로 처리하므로 제외. 그래야 아래 집계표 ㉡와 숫자가 같다.
+  const isAllocated = (di: DebtItem) =>
+    !isNonResident || (!isNonResidentExcludedDebt(di) && di.category !== "funeral");
+  const allocTotals = isNonResident
+    ? { financial: 0, tax: totals.tax, personal: 0, funeral: 0 }
+    : totals;
+  const allocTotalInput = allocTotals.financial + allocTotals.tax + allocTotals.personal + allocTotals.funeral;
   const heirSums = new Map<
     string,
     { financial: number; tax: number; personal: number; funeral: number }
@@ -94,6 +103,7 @@ export function DebtAllocationResultCard({
     heirSums.set(h.id, { financial: 0, tax: 0, personal: 0, funeral: 0 });
   }
   for (const di of debtItems) {
+    if (!isAllocated(di)) continue;
     if (!di.heirAllocations || di.heirAllocations.length === 0) continue;
     for (const a of di.heirAllocations) {
       const s = heirSums.get(a.heirId);
@@ -255,26 +265,29 @@ export function DebtAllocationResultCard({
                 <tr className="font-semibold bg-sky-50 dark:bg-sky-950/30">
                   <td className="py-1.5 pr-2">합계</td>
                   <td className="text-right py-1.5 px-2 font-mono tabular-nums">
-                    {formatKRW(totals.financial)}
+                    {formatKRW(allocTotals.financial)}
                   </td>
                   <td className="text-right py-1.5 px-2 font-mono tabular-nums">
-                    {formatKRW(totals.tax)}
+                    {formatKRW(allocTotals.tax)}
                   </td>
                   <td className="text-right py-1.5 px-2 font-mono tabular-nums">
-                    {formatKRW(totals.personal)}
+                    {formatKRW(allocTotals.personal)}
                   </td>
                   <td className="text-right py-1.5 px-2 font-mono tabular-nums">
-                    {formatKRW(totals.funeral)}
+                    {formatKRW(allocTotals.funeral)}
                   </td>
                   <td className="text-right py-1.5 pl-2 font-mono tabular-nums">
-                    {formatKRW(totalInput)}
+                    {formatKRW(allocTotalInput)}
                   </td>
                 </tr>
               </tbody>
             </table>
           </div>
-          <p className="text-micro text-gray-600 dark:text-gray-400 italic">
-            장례비는 한도 적용 전 입력값 기준. 상속인별 산출세액 배부는 아래 상속인별 배부 표 참조.
+          <p className="text-micro text-gray-600 dark:text-gray-400 italic" data-testid="debt-card-heir-share-note">
+            {isNonResident
+              ? "비거주자는 §14②로 공제되는 공과금만 싣습니다(금융채무·사적채무·장례비 제외 — 상속인별 상속세부담액 집계 ㉡와 같은 기준)."
+              : "장례비는 한도 적용 전 입력값 기준."}
+            {" "}상속인별 산출세액 배부는 아래 상속인별 배부 표 참조.
           </p>
         </div>
       )}

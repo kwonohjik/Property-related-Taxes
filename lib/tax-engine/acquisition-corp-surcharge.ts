@@ -129,6 +129,22 @@ export interface CorpSurchargeResult {
   isCorpMetroContext: boolean;
 }
 
+/**
+ * 법인·공장 중과 유형 한국어 라벨 — 내부 id(surchargeType)를 화면·계산 과정 산식에 그대로 내보내지 않는다.
+ * 결과 카드(view-18)와 계산 과정 본세 산식(acquisition-tax-steps)이 같은 표를 쓴다 (RO2612 S4).
+ */
+export const CORP_SURCHARGE_TYPE_LABELS = {
+  pre17473_metro_corp_housing: "대도시 법인 주택 취득 (2020.8.12. 전 종전 규정)",
+  pre17473_metro_corp_gratuitous: "대도시 법인 주택 무상취득 (2020.8.12. 전 종전 규정)",
+  headquarters_new_build: "과밀억제권역 본점·주사무소 신축·증축",
+  metro_corp_5yr: "대도시 법인 설립·전입 5년 이내 취득",
+  headquarters_metro_combined: "본점·주사무소 신축·증축 + 대도시 법인 동시 중과",
+  factory_land: "공장 신설·증설 — 토지",
+  factory_building: "공장 신설·증설 — 건축물",
+  excluded: "중과 제외 업종",
+  not_applicable: "해당 없음",
+} satisfies Record<CorpSurchargeResult["surchargeType"], string>;
+
 // ============================================================
 // 메인 함수: assessCorpSurcharge
 // ============================================================

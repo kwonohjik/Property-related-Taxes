@@ -48,9 +48,13 @@ export function ForeignTransferSection({ r, inputData, selectedSectionIds }: { r
                 </Text>
               ))}
             </View>
-            {row.notes && Object.values(row.notes).map((n, k) => (
-              <Text key={k} style={{ fontSize: 7, color: C.muted, paddingLeft: 10, marginBottom: 2 }}>※ {n}</Text>
-            ))}
+            {/* 화면 격자는 주석을 그 열 칸에 붙인다 — PDF는 행 아래에 나열하므로 어느 열(자산)의 것인지 라벨을 앞에 단다(view-judgment-foreign-04) */}
+            {row.notes && Object.entries(row.notes).map(([key, n], k) => {
+              const col = dataCols.find((c) => c.key === key)?.label;
+              return (
+                <Text key={k} style={{ fontSize: 7, color: C.muted, paddingLeft: 10, marginBottom: 2 }}>{col ? `※ ${col}: ${n}` : `※ ${n}`}</Text>
+              );
+            })}
           </View>
         ))}
       </View>

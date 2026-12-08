@@ -144,6 +144,13 @@ export interface HouseInfo {
    */
   isLargestCoInheritedShareholder?: boolean;
   /**
+   * 공동상속주택에서 소수지분 상속인인지 소유로 보는 상속인인지 **모르거나 답하지 않았다**(MHS2612-COINH · 양도 주택 3지선다의 「모름」)
+   * — 모름 = 혜택 불성립 + 확인 필요. `isLargestCoInheritedShareholder`가 비어 있을 때만 의미(답이 있으면 그 답이 우선).
+   * true면 소수지분으로 보지 않고 주택 수에 **산입**하며 양도 주택이어도 중과 비적용을 주지 않는다(확인 필요 1건).
+   * ⚠️ 이 키가 없는 입력(직접 호출·구 저장분)은 종전대로 `isLargestCoInheritedShareholder` 미제공 = 소수지분으로 읽는다.
+   */
+  coInheritedShareStatusUnconfirmed?: boolean;
+  /**
    * 상속개시 당시 피상속인과 동일세대였는지 — 소득세법 시행령 §155② 단서.
    * true = 동일세대 → 상속주택 특례(주택수 제외) 원칙 배제(parentalCareMergeInheritedHouse로만 예외 허용).
    * false·미제공 = 별도세대 → 특례 적용(제외). §155③ 공동상속에도 준용.
@@ -941,6 +948,7 @@ export interface ExclusionReason {
     | "rural_house"                 // §155⑦ 농어촌주택 의제 (소령 §167-10 ① 15호)
     | "low_price_two_house"        // ⑩ 2주택 기준시가 1억 이하 소형 (소령 §167-10 ⑩)
     | "litigation_housing_two_house" // ⑦ 2주택 소송 취득/진행 중 주택 (소령 §167의10①7호)
+    | "co_inherited_minor_share_house" // 양도 주택 자체가 공동상속주택 소수지분 — 영 §167의3②2호(2주택 §167의10②·1+1 §167의11③·합 3+ §167의4④ 준용) · MHS2612-COINH
     | "inherited_house_5years"      // 양도 주택 자체가 §155② 상속주택 5년 이내 (§167의3①7호 · 2주택 §167의10①2호) — D16
     | "long_term_rental_house"      // 양도 주택 자체가 장기임대주택 (§167의3①2호 · 2주택 §167의10①2호) — D16
     | "only_general_two_house"      // 2주택 — 다른 주택이 1~7호라 1주택만 소유 (§167의10①10호) — D16

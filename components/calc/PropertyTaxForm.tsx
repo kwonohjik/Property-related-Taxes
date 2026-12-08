@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { StepIndicator } from "@/components/calc/StepIndicator";
 import { PropertyTaxResultView } from "@/components/calc/results/PropertyTaxResultView";
 import { useAutoSaveCalculation } from "@/lib/storage/use-auto-save-calculation";
@@ -29,6 +29,25 @@ export function PropertyTaxForm() {
   const [publishedPricePerSqm, setPublishedPricePerSqm] = useState("");
 
   const { activeClientId } = useProfessionalStore();
+
+  // 이력 「이 조건으로 재계산」·「편집」 hydration — 마운트 시 1회, sessionStorage 키 즉시 소비
+  // (증여·상속세와 같은 패턴 · `lib/calc/history-resume-entry.ts`). 옛 이력의 누락 칸은 INITIAL_FORM 기본값으로 채운다.
+  // `buildingStdSnapshots`는 폼 칸이 아니다 — 재개 진입점이 스냅샷 store로 따로 복원한다.
+  useEffect(() => {
+    const raw = sessionStorage.getItem("propertyTaxResumeInput");
+    if (!raw) return;
+    sessionStorage.removeItem("propertyTaxResumeInput");
+    try {
+      const { buildingStdSnapshots: _snapshots, ...saved } = JSON.parse(raw) as Partial<FormState> & {
+        buildingStdSnapshots?: unknown;
+      };
+      void _snapshots;
+      setForm({ ...INITIAL_FORM, ...saved });
+      setStep(0);
+    } catch {
+      // JSON 파싱 실패 시 무시 (빈 폼 유지)
+    }
+  }, []);
 
   // 로컬 이력 자동 저장 — 결과 화면 진입 시 1회
   const autoSave = useAutoSaveCalculation({

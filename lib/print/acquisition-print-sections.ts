@@ -7,8 +7,9 @@
  * 화면 표시 불변 원칙: 선택은 "인쇄 대상"만 제어. 미선택이어도 화면엔 그대로 보이고
  * 인쇄(print)에서만 print:hidden으로 제거 → 기존 화면 동작 회귀 0.
  *
- * pdf 채널 = tax-detail(계산표 대표) 1종.
+ * pdf 채널 = tax-detail(계산표 대표) · steps(계산 단계 표) 2종.
  *   AcquisitionSection(ResultPdfDocument)은 단일 계산표 → 분리 경계 없음(검토 U1).
+ *   PDF 「계산 단계」 표는 종전에 선택과 무관하게 늘 실렸다 — steps를 골랐을 때만 싣는다(RO2612 print-wiring-03).
  *   별지 없음. 비과세(isExempt)는 전용 화면 → 선택 트리 비대상(결과뷰 early return).
  */
 
@@ -74,7 +75,8 @@ export const ACQUISITION_PRINT_SECTIONS: AcquisitionPrintSectionGroup[] = [
     label: "기타",
     children: [
       { id: "installment", label: "연부취득 신고 일정", channel: SCREEN },
-      { id: "steps", label: "계산 과정", channel: SCREEN },
+      // 서버 PDF: ResultPdfDocument 「계산 단계」 표(엔진 steps)로 표현 → pdf 채널
+      { id: "steps", label: "계산 과정", channel: SCREEN_PDF },
       { id: "warnings", label: "유의사항", channel: SCREEN },
       { id: "legal-basis", label: "적용 법령", channel: SCREEN },
     ],
@@ -91,7 +93,7 @@ export function flattenPrintSectionIds(
   return flattenGeneric(groups);
 }
 
-/** channel에 "pdf" 포함 leaf만 (tax-detail 1종) */
+/** channel에 "pdf" 포함 leaf만 (tax-detail · steps) */
 export function pdfEligibleIds(
   groups: AcquisitionPrintSectionGroup[] = ACQUISITION_PRINT_SECTIONS
 ): AcquisitionPrintSectionId[] {

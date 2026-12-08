@@ -6,7 +6,7 @@
  * 설계: ui.design §2
  * - 펼침 토글: 화면에서 hidden, 클릭 시 expand, 인쇄 시 항상 표시 (print:block)
  * - CSS-only 인쇄: useEffect·isPrinting 금지 → Tailwind print: 클래스만
- * - 게이팅: main·buppyo3 항상 / buppyo5 = taxCap 존재 / buppyo5sub = previousYearEquivalent 존재
+ * - 게이팅: main·buppyo3 항상 / buppyo5 = 주택·토지 중 taxCap 존재(hasBuppyo5TaxCap) / buppyo5sub = previousYearEquivalent 존재
  * - 인적사항 패널: 로컬 useState만 (주민번호 민감정보)
  *
  * print:break-after-page 각 서식 구분 (CSS 인쇄 페이지 분할)
@@ -20,6 +20,7 @@ import { FilingFormPersonalInfoPanel } from "./FilingFormPersonalInfoPanel";
 import { ComprehensiveFilingFormMain } from "./ComprehensiveFilingFormMain";
 import { ComprehensiveFilingFormBuppyo3 } from "./ComprehensiveFilingFormBuppyo3";
 import { ComprehensiveFilingFormBuppyo5 } from "./ComprehensiveFilingFormBuppyo5";
+import { hasBuppyo5TaxCap } from "./ComprehensiveFilingFormBuppyo5";
 import { ComprehensiveFilingFormBuppyo5Sub } from "./ComprehensiveFilingFormBuppyo5Sub";
 import { PrintSection } from "../shared/PrintSection";
 
@@ -57,7 +58,7 @@ export function ComprehensiveFilingFormSection({
   const [expanded, setExpanded] = useState(false);
 
   // 게이팅
-  const showBuppyo5 = !!result.taxCap;
+  const showBuppyo5 = hasBuppyo5TaxCap(result);
   const showBuppyo5Sub = !!result.previousYearEquivalent;
 
   return (
@@ -110,7 +111,7 @@ export function ComprehensiveFilingFormSection({
           />
         </PrintSection>
 
-        {/* 별지5호 — taxCap 있을 때만 */}
+        {/* 별지5호 — 주택·토지 중 세부담 상한이 있을 때만 (RO2612 S4) */}
         {showBuppyo5 && (
           <>
             <hr className="border-blue-200 print:hidden" />

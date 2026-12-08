@@ -1496,7 +1496,12 @@ export type StockTransferResult = {
    */
   appliedThreshold?: {
     shareRatio: number;
-    marketCap: number;
+    /**
+     * 시총 기준(원). **null = 그 시기 임계표에 시총 기준이 없다**(지분율만으로 판정 — 코스피 2014.1.1. 전 등).
+     * 엔진 내부 임계표는 Infinity로 두지만 결과에는 싣지 않는다 — route `finiteJson` 가드가 Infinity를
+     * 500으로 끊고, JSON 직렬화도 null로 바꾸기 때문이다(RO2612 view-stock-01).
+     */
+    marketCap: number | null;
     marketType: "kospi" | "kosdaq" | "konex" | "unlisted";
     /** 직전 사업연도 종료일 (ISO YYYY-MM-DD) */
     priorYearEndDate: string;
@@ -1754,6 +1759,13 @@ export type StockTransferResult = {
   exitDetail?: {
     /** 출국일 = 간주양도일 (§118의9①) */
     departureDate: Date;
+    /**
+     * 세율 구분이 **하나**일 때 그 구분(`ExitTaxResult.bucketDetails[0].bucket`) echo — 서식 01·23·24행 조문 라벨용.
+     * 2호(국외주식)면 §118의11 2호 가목/나목·§94①3 다목을 인용한다(RO2612 view-stock-08). 구분 없음(전부 제외 등)이면 undefined.
+     */
+    rateBucket?: "clause1" | "clause2a" | "clause2b";
+    /** §118의11 100분의 20 단일세율(2019.1.1. 전 출국) echo — `ExitTaxResult.flatRateBefore2019` (RO2612 view-stock-10) */
+    flatRateBefore2019?: true;
     /** §118의12① 조정공제 — 실양도가 < 출국일 시가일 때만 */
     adjustmentDeduction?: number;
     /** §118의13① 외국납부세액공제 */
