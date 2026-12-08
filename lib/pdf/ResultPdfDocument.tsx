@@ -144,6 +144,7 @@ import { TransferSection, TransferMultiSection, RegulatedAssumptionPdfNote } fro
 import { ForeignTransferSection } from "./ResultPdfForeignSections";
 import type { RegulatedAssumptionPdfGroup } from "@/lib/calc/regulated-area-assumption-text";
 import type { FilingHeadPdfRow } from "@/components/calc/results/transfer/filing-head-pdf-rows";
+import { displayLocalDueDate } from "@/lib/calc/filing-deadline";
 
 
 function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionIds?: string[] }) {
@@ -221,7 +222,7 @@ function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionId
         )}
       </View>
       {str(r.filingDeadline) && (
-        <Text style={{ fontSize: 8, color: C.muted, marginTop: 3 }}>신고기한: {str(r.filingDeadline)}</Text>
+        <Text style={{ fontSize: 8, color: C.muted, marginTop: 3 }}>신고기한: {displayLocalDueDate(str(r.filingDeadline)!)}</Text>
       )}
     </>
   );

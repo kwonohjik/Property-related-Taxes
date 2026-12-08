@@ -24,6 +24,9 @@ import {
   evaluationCommitteeNotificationDeadline,
   daysUntilDeadline,
 } from "@/lib/calc/evaluation-committee-deadline";
+import { applicationDeadlineFromFiling } from "@/lib/calc/evaluation-committee-deadline";
+import { notificationDeadlineFromFiling } from "@/lib/calc/evaluation-committee-deadline";
+import { toOptionalDate } from "@/lib/api/date-coerce";
 
 function formatLocalDate(d: Date): string {
   const y = d.getUTCFullYear();
@@ -40,6 +43,11 @@ export interface EvaluationCommitteeResultCardProps {
   baseDate?: Date;
   /** 기한 산정 분기 */
   taxKind?: "inheritance" | "gift";
+  /**
+   * 법정신고기한 `YYYY-MM-DD` — 상위 화면이 계산해 넘긴다(상속 §67④ 비거주자 9개월 · 증여 §68① 단서).
+   * 없으면 기준일에서 본문 기한(상속 6개월 · 증여 3개월)을 파생한다.
+   */
+  filingDeadline?: string;
   /** 오늘 날짜 (테스트 주입용) */
   today?: Date;
 }
@@ -49,18 +57,28 @@ export function EvaluationCommitteeResultCard({
   taxpayerPerShareValuation,
   baseDate,
   taxKind,
+  filingDeadline,
   today,
 }: EvaluationCommitteeResultCardProps) {
   // 신청기한은 «신고기한 그 자체»가 아니다 (상증령 §49의2⑤ — IG-058).
   //   상속 = 신고기한 − 4개월 · 증여 = 신고기한 − 70일
   // 종전에는 신고기한을 그대로 D-N으로 찍어 상속은 4개월·증여는 70일 늦은 날짜를 안내했다.
   const deadlineInfo = useMemo(() => {
-    if (!baseDate || !taxKind) return null;
-    const deadline = evaluationCommitteeApplicationDeadline(baseDate, taxKind);
-    const notifyBy = evaluationCommitteeNotificationDeadline(baseDate, taxKind);
+    if (!taxKind) return null;
+    const filing = toOptionalDate(filingDeadline);
+    let deadline: Date;
+    let notifyBy: Date;
+    if (filing) {
+      deadline = applicationDeadlineFromFiling(filing, taxKind);
+      notifyBy = notificationDeadlineFromFiling(filing, taxKind);
+    } else {
+      if (!baseDate) return null;
+      deadline = evaluationCommitteeApplicationDeadline(baseDate, taxKind);
+      notifyBy = evaluationCommitteeNotificationDeadline(baseDate, taxKind);
+    }
     const days = daysUntilDeadline(deadline, today);
     return { deadline, notifyBy, days };
-  }, [baseDate, taxKind, today]);
+  }, [baseDate, taxKind, filingDeadline, today]);
 
   if (!result) return null;
 

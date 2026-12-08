@@ -30,6 +30,7 @@ import {
   expandToggleLabel,
 } from "@/components/calc/results/shared/ExpandToggleButton";
 import { calcPreliminaryDeadline } from "@/lib/calc/stock-filing-type";
+import { displayDueDate } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { effectiveTransferDate } from "@/lib/calc/stock-effective-transfer-date";
 
 export function PenaltyDetailBlock({
@@ -167,7 +168,7 @@ function paymentDeadlineHint(
 ): string {
   const suffix = "④ 신고 유형에서 고른 신고의 기한을 입력하세요";
   const preliminary = calcPreliminaryDeadline(transferDate, marketType);
-  if (preliminary) return `예정신고 기한 ${preliminary} · 확정신고 기한은 다음 해 5월 31일 — ${suffix}`;
+  if (preliminary) return `예정신고 기한 ${displayDueDate(preliminary)} · 확정신고 기한은 다음 해 5월 31일 — ${suffix}`;
   return `확정신고 기한은 다음 해 5월 31일 — ${suffix}`;
 }
 

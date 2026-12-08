@@ -12,6 +12,8 @@
  */
 
 import { nationalTaxDeadlineEnd } from "@/lib/tax-engine/civil-period";
+import { localTaxDeadlineEnd } from "@/lib/tax-engine/civil-period";
+import { LOCAL_PENALTY } from "@/lib/tax-engine/legal-codes/common";
 import { parseISO } from "@/lib/tax-engine/utc-date";
 
 /**
@@ -67,6 +69,20 @@ export function isFilingOverdue(
 /** 역상 신고기한(YYYY-MM-DD) → 국세기본법 §5① 토·일·공휴일 연장 후 기한. 기한 초과 판정은 이 값과 비교한다. */
 export function extendedFilingDeadline(deadline: string): string {
   return nationalTaxDeadlineEnd(parseISO(deadline)).end.toISOString().slice(0, 10);
+}
+
+/**
+ * 지방세 신고기한(YYYY-MM-DD) → 지방세기본법 §24① 연장 후 기한(토요일·공휴일·근로자의 날이면 다음 날).
+ * 국세 §5①과 달리 근로자의 날도 건너뛴다(리뷰 A-3, 2026-12-08).
+ */
+export function extendedLocalFilingDeadline(deadline: string): string {
+  return localTaxDeadlineEnd(parseISO(deadline)).end.toISOString().slice(0, 10);
+}
+
+/** 지방세 신고기한 표시 — 연장되면 원 기한과 근거를 함께 적는다(국세 `displayDueDate`의 지방세판) */
+export function displayLocalDueDate(iso: string): string {
+  const ext = extendedLocalFilingDeadline(iso);
+  return ext === iso ? iso : `${ext} (${iso}이 토요일·공휴일·근로자의 날이라 다음 날, ${LOCAL_PENALTY.DEADLINE_SPECIAL})`;
 }
 
 /** derivePenaltyFields가 읽는 현재 가산세 상태 (cross-field 파생용) */

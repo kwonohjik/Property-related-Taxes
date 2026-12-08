@@ -17,6 +17,7 @@ import {
   sumPresumedItems,
 } from "@/lib/stores/inheritance-summary";
 import type { FormState, FormSet } from "./shared";
+import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 
 /** 섹션 헤더 우측 "+ 추가" 버튼 — 상속인 추가 버튼(HeirComposition)과 동형 스타일 */
 function SectionAddButton({
@@ -123,6 +124,8 @@ export function Step1({ form, set }: { form: FormState; set: FormSet }) {
           onChange={(items) => set({ stockItems: items })}
           mode="inheritance"
           valuationDate={form.deathDate}
+          // 평가심의위 신청·통지 기한 — §67④ 비거주자 9개월 반영(리뷰 C-2)
+          filingDeadline={getInheritanceFilingDueDates(form.deathDate, form.decedentType).filing || undefined}
           heirs={form.heirs}
           hideHeader
           addPanelOpen={stockAddOpen}
