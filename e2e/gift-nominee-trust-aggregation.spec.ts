@@ -82,9 +82,9 @@ test.describe("§45의2 2004~2018 의제분 — §47② 10년 합산", () => {
 
     for (const [no, amount] of [
       ["㉓", "8,644,168,000"],
-      ["㉚", "10,679,856,512"],
-      ["㉜", "4,879,928,256"],
-      ["㊳", "3,949,764,645"],
+      ["㉞", "10,679,856,512"],
+      ["㊱", "4,879,928,256"],
+      ["㊷", "3,949,764,645"],
     ]) {
       await expect(page.getByTestId(`besshi10-0-${no}`)).toContainText(amount);
     }
@@ -101,7 +101,7 @@ test.describe("§45의2 2004~2018 의제분 — §47② 10년 합산", () => {
     await calcAndWaitResult(page, { taxType: "gift" });
     await expect(page.getByTestId("nominee-basis-no-deduction")).toContainText("§55①1호");
     await expect(page.getByTestId("nominee-basis-aggregated")).toContainText("합산 대상 사전증여가 없습니다.");
-    await expect(page.getByTestId("besshi10-0-㉚")).toContainText("500,000,000");
+    await expect(page.getByTestId("besshi10-0-㉞")).toContainText("500,000,000");
     await expect(page.getByTestId("aggregation-excluded-card")).toHaveCount(0);
   });
 

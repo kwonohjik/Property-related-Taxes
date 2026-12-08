@@ -2,11 +2,12 @@
 
 /**
  * GiftTaxFilingFormTable — 증여세 신고서 양식 표
- * 별지 제10호서식 [2020.03.13. 개정]
+ * 별지 제10호서식 <개정 2026. 3. 20.>
  * "증여세과세표준신고 및 자진납부계산서 (기본세율 적용 증여재산 신고용)"
  *
- * 좌측 컬럼: ⑰~㊱ (과세가액 → 과세표준 → 산출세액)
- * 우측 컬럼: ㊲~㊼ + 납부방법 헤더 + 신고납부 도출
+ * 좌측 컬럼: ⑰~㊴ (과세가액 → 과세표준 → 산출세액 계 → 이자상당액)
+ * 우측 컬럼: ㊵~㊿ + 납부방법 헤더 + (51) 연부연납 · (52) 분납 · (53) 신고납부
+ * 판본 표기는 행 배열에서 판별한다 — 이력에 저장된 옛 결과(구 번호)는 구 판본으로 표기.
  *
  * 출처: docs/02-design/features/gift-tax-filing-form-besshi-10.engine.design.md
  */
@@ -14,6 +15,7 @@
 import { useState } from "react";
 import type { FilingFormRow } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { BesshiColumn } from "@/components/calc/results/shared/BesshiRow";
+import { besshi10FormEditionLabel } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 
 /**
  * ⚠️ props는 `GiftTaxResult` 전체가 아니라 **실제로 읽는 두 가지**만 받는다.
@@ -41,7 +43,7 @@ export function GiftTaxFilingFormTable({ rows, warnings, testIdPrefix }: Props) 
     <div className="rounded-lg border-2 border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 p-4 space-y-3 print:border-black">
       <header className="border-b-2 border-gray-400 dark:border-gray-600 pb-2 space-y-0.5 text-center relative">
         <h3 className="text-base font-bold text-gray-900 dark:text-gray-100">
-          증여세 신고서 양식 (별지 제10호서식 [2020.03.13. 개정])
+          증여세 신고서 양식 (별지 제10호서식 〈{besshi10FormEditionLabel(rows)}〉)
         </h3>
         <p className="text-xs text-gray-600 dark:text-gray-400">
           증여세과세표준신고 및 자진납부계산서 (기본세율 적용 증여재산 신고용)

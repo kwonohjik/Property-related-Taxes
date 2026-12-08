@@ -183,26 +183,26 @@ describe("B1-4 별지 제10호서식 자기정합", () => {
   const get = (r: ReturnType<typeof calcGiftTax>, n: string) =>
     r.besshi10Rows.find((x) => x.number === n)!.amount;
 
-  it("B1-4-1: 🔴 ㊺ = ㉞+㉟−㊱−㊲+㊷+㊸+㊹ — 가산세가 있어도 성립한다", () => {
+  it("B1-4-1: 🔴 ㊿ = ㊳+㊴−㊵−㊶−㊻+㊼+㊽+㊾ — 가산세가 있어도 성립한다", () => {
     const r = calcGiftTax(gi({ filingStatus: "none" }, false));
-    expect(get(r, "㊷")).toBe(45_000_000);
-    expect(get(r, "㊺")).toBe(
-      get(r, "㉞") + get(r, "㉟") - get(r, "㊱") - get(r, "㊲") + get(r, "㊷") + get(r, "㊸") + get(r, "㊹"),
+    expect(get(r, "㊼")).toBe(45_000_000);
+    expect(get(r, "㊿")).toBe(
+      get(r, "㊳") + get(r, "㊴") - get(r, "㊵") - get(r, "㊶") - get(r, "㊻") + get(r, "㊼") + get(r, "㊽") + get(r, "㊾"),
     );
-    // ㊺는 총 납부세액이다 — 결정세액(finalTax)이 아니다
-    expect(get(r, "㊺")).toBe(270_000_000);
-    expect(get(r, "㊺")).not.toBe(r.finalTax);
+    // ㊿는 총 납부세액이다 — 결정세액(finalTax)이 아니다
+    expect(get(r, "㊿")).toBe(270_000_000);
+    expect(get(r, "㊿")).not.toBe(r.finalTax);
   });
 
-  it("B1-4-2: ㊷가 0이면 dash 로 돌아간다 (A안 규칙 유지)", () => {
+  it("B1-4-2: ㊼가 0이면 dash 로 돌아간다 (A안 규칙 유지)", () => {
     const r = calcGiftTax(gi());
-    const row = r.besshi10Rows.find((x) => x.number === "㊷")!;
+    const row = r.besshi10Rows.find((x) => x.number === "㊼")!;
     expect(row.amount).toBe(0);
     expect(row.display).toBe("dash");
   });
 
-  it("B1-4-3: ㊷가 실리면 금액 표시가 된다", () => {
+  it("B1-4-3: ㊼가 실리면 금액 표시가 된다", () => {
     const r = calcGiftTax(gi({ filingStatus: "none" }, false));
-    expect(r.besshi10Rows.find((x) => x.number === "㊷")!.display).toBe("amount");
+    expect(r.besshi10Rows.find((x) => x.number === "㊼")!.display).toBe("amount");
   });
 });

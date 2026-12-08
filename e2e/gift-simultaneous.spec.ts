@@ -121,14 +121,14 @@ test.describe("동시증여 다건 세액 계산 (gift-simultaneous.spec.ts)", (
     });
 
     // ⑥ 결과 검증
-    // 건0 공제 ㉖ = 18,750,000 (별지 제10호서식 행번호 ㉖ = 증여재산공제 직계존비속)
+    // 건0 공제 ㉖ = 18,750,000 (별지 제10호서식 행번호 ㉖ = 증여재산공제 직계존속)
     await expect(
       page.locator('[data-testid="besshi10-0-㉖"]'),
     ).toContainText("18,750,000");
 
-    // 건0 납부세액 ㊺ = 4,001,250 (별지 제10호서식 행번호 ㊺ = 자진납부할 세액)
+    // 건0 납부세액 ㊿ = 4,001,250 (별지 제10호서식 행번호 ㊿ = 자진납부할 세액)
     await expect(
-      page.locator('[data-testid="besshi10-0-㊺"]'),
+      page.locator('[data-testid="besshi10-0-㊿"]'),
     ).toContainText("4,001,250");
 
     // 건1 헤더 배지 "건 1" 표시

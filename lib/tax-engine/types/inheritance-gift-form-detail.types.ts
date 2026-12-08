@@ -155,7 +155,7 @@ export interface InheritanceGenerationSkipDetail {
 // ============================================================
 
 export interface FilingFormRow {
-  /** "①" ~ "⑱" (사례 1·2) 또는 "⑰" ~ "㊼" (별지 제10호서식) PDF 표 행 번호. 헤더·도출 행은 빈 문자열 */
+  /** "①" ~ "⑱" (사례 1·2) 또는 "⑰" ~ "㊿"·"(51)"~"(53)" (별지 제10호서식 <개정 2026. 3. 20.>) PDF 표 행 번호. 헤더·도출 행은 빈 문자열 */
   number: string;
   label: string;
   amount: number;

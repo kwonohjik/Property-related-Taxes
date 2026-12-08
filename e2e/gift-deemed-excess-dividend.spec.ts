@@ -175,9 +175,9 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
     await calcAndWaitResult(page, { taxType: "gift" });
 
-    await expect(page.getByTestId("besshi10-0-㉜")).toContainText("4,515,000,000");
-    await expect(page.getByTestId("besshi10-0-㊵")).toContainText("10,512,000");
-    await expect(page.getByTestId("besshi10-0-㊶")).toContainText("4,164,600,000");
+    await expect(page.getByTestId("besshi10-0-㊱")).toContainText("4,515,000,000");
+    await expect(page.getByTestId("besshi10-0-㊹")).toContainText("10,512,000");
+    await expect(page.getByTestId("besshi10-0-㊺")).toContainText("4,164,600,000");
     await expect(page.getByText("초과배당 소득세 상당액 공제").first()).toBeVisible();
     await expect(page.getByText("339,888,000").first()).toBeVisible();
   });
@@ -206,8 +206,8 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
     await calcAndWaitResult(page, { taxType: "gift" });
 
-    await expect(page.getByTestId("besshi10-0-㉜")).toContainText("4,540,000,000");
-    await expect(page.getByTestId("besshi10-0-㊶")).toContainText("4,164,600,000");
+    await expect(page.getByTestId("besshi10-0-㊱")).toContainText("4,540,000,000");
+    await expect(page.getByTestId("besshi10-0-㊺")).toContainText("4,164,600,000");
     await expect(page.getByText("364,138,000").first()).toBeVisible();
   });
 
@@ -240,7 +240,7 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
     await calcAndWaitResult(page, { taxType: "gift" });
 
-    await expect(page.getByTestId("besshi10-0-㊶")).toContainText("1,020,000,000");
+    await expect(page.getByTestId("besshi10-0-㊺")).toContainText("1,020,000,000");
     await expect(page.getByText("284,580,000").first()).toBeVisible();
     await expect(page.getByText("§56 산출세액(기납부세액공제 후)", { exact: false }).first()).toBeVisible();
     await expect(page.getByText("확인 필요 — 2017.12.31. 이전 배당의 세대생략 할증", { exact: false }).first()).toBeVisible();
@@ -277,7 +277,7 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
     await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
     await calcAndWaitResult(page, { taxType: "gift" });
-    await expect(page.getByTestId("besshi10-0-㊶")).toContainText("2,940,000");
+    await expect(page.getByTestId("besshi10-0-㊺")).toContainText("2,940,000");
     await expect(page.getByText("1,222,200").first()).toBeVisible();
   });
 
@@ -476,7 +476,7 @@ test.describe("§41의2 초과배당 — E2E spec", () => {
     await page.getByRole("button", { name: /^다음/ }).click(); // → 비과세·합산
     await page.getByRole("button", { name: /^다음/ }).click(); // → 공제·세액공제
     await calcAndWaitResult(page, { taxType: "gift" });
-    await expect(page.getByTestId("besshi10-0-㊶")).toContainText("2,100,000,000");
+    await expect(page.getByTestId("besshi10-0-㊺")).toContainText("2,100,000,000");
   });
 
   test("비과세를 고른 뒤 2019 배당으로 바꾸면 선택지가 사라지고 율표로 계산한다", async ({ page }) => {

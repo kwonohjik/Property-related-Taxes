@@ -5,7 +5,7 @@
  *
  * "증여세과세표준신고 및 자진납부계산서 (기본세율 적용 증여재산 신고용)"
  * 단일 출처: 화면(`GiftTaxFilingFormTable`)과 동일 `result.besshi10Rows`(FilingFormRow[]) 소비.
- *   계산값(좌 ⑰~㊱ · 우 ㊲~㊼)은 엔진 산출 → dual-truth 0. 폰트 per-glyph fallback.
+ *   계산값(좌 ⑰~㊴ · 우 ㊵~(53) — 현행 <개정 2026. 3. 20.> 칸 번호)은 엔진 산출 → dual-truth 0. 폰트 per-glyph fallback.
  * CalcRow 렌더러는 별지9호(InheritanceFilingForm9PdfDocument)와 동일 패턴 (데이터는 단일).
  *
  * 설계: docs/02-design/features/selective-print-6tax.ui.design.md §4
@@ -16,12 +16,15 @@ import { Document, Page, View, Text } from "@react-pdf/renderer";
 import { registerFonts } from "./fonts";
 import { s } from "./besshi-pdf-styles";
 import type { FilingFormRow } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { besshi10FormEditionLabel } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
 
 registerFonts();
 
 const FF10_TITLE = "증여세과세표준신고 및 자진납부계산서";
-const FF10_SUBTITLE =
-  "[별지 제10호서식] 기본세율 적용 증여재산 신고용 — 상속세 및 증여세법 시행규칙";
+/** 판본은 행 배열에서 판별 — 이력에 저장된 옛 결과(구 번호)는 구 판본으로 적는다 (RO2612 pdf-besshi-gift-stock-03) */
+function ff10Subtitle(rows: FilingFormRow[]): string {
+  return `[별지 제10호서식] <${besshi10FormEditionLabel(rows)}> 기본세율 적용 증여재산 신고용 — 상속세 및 증여세법 시행규칙`;
+}
 
 function fmtAmt(n: number): string {
   return n.toLocaleString("ko-KR");
@@ -63,10 +66,10 @@ export function FilingForm10PdfPage({ rows }: { rows: FilingFormRow[] }) {
   const rightRows = rows.filter((r) => r.column === "right");
   return (
     <Page size="A4" style={s.page}>
-      <Text style={s.subtitle}>{FF10_SUBTITLE}</Text>
+      <Text style={s.subtitle}>{ff10Subtitle(rows)}</Text>
       <Text style={s.title}>{FF10_TITLE}</Text>
 
-      {/* 세액 계산 (좌 ⑰~㊱ → 우 ㊲~㊼ 순차) */}
+      {/* 세액 계산 (좌 ⑰~㊴ → 우 ㊵~(53) 순차) */}
       <Text style={s.sectionTitle}>세액 계산</Text>
       <View style={s.tableHeader}>
         <Text style={s.cellNum}>번호</Text>

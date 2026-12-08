@@ -183,7 +183,7 @@ export interface FormState extends AppraisalFeeFormFields {
    * DecimalInput 규약 string. 빈값 → 엔진 기본 10년(300억 한도). family_business 선택 시 노출.
    */
   familyBusinessYears: string;
-  // 분납 (Step3 끝, 상증법 §70②) — 결정세액 미영향 투영, 별지10호 ㊼ 연동
+  // 분납 (Step3 끝, 상증법 §70②) — 결정세액 미영향 투영, 별지10호 (52) 분납 연동
   /** 분납 신청 여부 */
   splitPaymentEnabled: boolean;
   /** 분납 희망액 (원, 빈 문자열 허용 — 미입력 시 최대 분납액) */

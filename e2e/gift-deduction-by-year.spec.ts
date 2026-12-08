@@ -45,7 +45,7 @@ test.describe("연도별 증여재산공제", () => {
 
     await calc(page);
     await expect(cell(page, "㉖")).toContainText("30,000,000");
-    await expect(cell(page, "㊺")).toContainText("6,300,000");
+    await expect(cell(page, "㊿")).toContainText("6,300,000");
   });
 
   test("DY-2: 2005년 배우자 10억 — 부칙 §10 칸 미입력 차단 → 0 입력 → 공제 3억", async ({ page }) => {
@@ -60,7 +60,7 @@ test.describe("연도별 증여재산공제", () => {
     await field.getByRole("textbox").fill("0");
     await calc(page);
     await expect(cell(page, "㉕")).toContainText("300,000,000");
-    await expect(cell(page, "㊺")).toContainText("135,000,000");
+    await expect(cell(page, "㊿")).toContainText("135,000,000");
     await expect(page.getByTestId("gift-spouse-transition-note")).toHaveCount(0);
   });
 
@@ -72,7 +72,7 @@ test.describe("연도별 증여재산공제", () => {
     await currency(page, "10년 내 기사용 증여재산공제 합계").fill("500000000");
 
     await calc(page);
-    await expect(cell(page, "㊺")).toContainText("81,000,000");
+    await expect(cell(page, "㊿")).toContainText("81,000,000");
     await expect(page.getByTestId("gift-spouse-transition-note")).toContainText("500,000,000원 적용");
   });
 
@@ -98,7 +98,7 @@ test.describe("연도별 증여재산공제", () => {
     await expect(page.getByTestId("gift-marriage-birth-block")).toHaveCount(0);
     await calc(page);
     await expect(cell(page, "㉖")).toContainText("50,000,000");
-    await expect(cell(page, "㊺")).toContainText("4,850,000");
+    await expect(cell(page, "㊿")).toContainText("4,850,000");
   });
 
   test("DY-5: 동시증여 추가 건 — 첫 건 증여일 표시 · 배우자 칸은 접힘 밖", async ({ page }) => {
@@ -166,7 +166,7 @@ test.describe("연도별 증여재산공제", () => {
     await closePriorGiftModal(page);
     await nextSteps(page, 1);
     await calc(page);
-    await expect(cell(page, "㊺")).toContainText("7,200,000");
+    await expect(cell(page, "㊿")).toContainText("7,200,000");
   });
 
   test("DY-8: 1999.12.31. 사전증여의 자동 채움 값은 차단 → 신고서 값 입력 요구", async ({ page }) => {

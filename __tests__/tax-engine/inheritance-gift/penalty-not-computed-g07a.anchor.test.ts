@@ -6,7 +6,7 @@
  * 마법사는 「무신고 / 기한후신고」를 **입력받는데**(`Step4Deductions.tsx` 3-state ·
  * `GiftCreditChecklist.tsx` 토글) 엔진은 그 선택으로 §69 신고세액공제만 제거할 뿐
  * 「국세기본법」 §47의2·§47의4 가산세를 산출하지 않는다. 그 상태에서 별지 제10호서식은
- * ㊷㊸㊹ 칸에 **「—」가 아니라 「0」**을 인쇄했다 — 계산 결과처럼 읽힌다.
+ * ㊼㊽㊾ 칸에 **「—」가 아니라 「0」**을 인쇄했다 — 계산 결과처럼 읽힌다.
  *
  * 별지9호는 같은 상태를 dash 로 인쇄한다(`filing-form-9-data.ts:79` `amtRow`).
  * **같은 제품의 두 서식이 같은 상태를 다르게 인쇄**하고 있었다.
@@ -15,7 +15,7 @@
  *
  * 「상속세 및 증여세법」 §78①②는 **삭제**됐다(KoreanLaw MST 276123 실측) — 상속·증여의
  * 신고불성실·납부지연은 「국세기본법」 §47의2·§47의3·§47의4가 유일 근거다. 현행 §78③~⑮는
- * 공익법인 축(㊹)이라 별개다.
+ * 공익법인 축(㊾)이라 별개다.
  *
  * ## 범위
  *
@@ -55,7 +55,7 @@ describe("G-07 A-1 별지10호 가산세 3칸 — 0이면 「—」 (별지9호�
   const r = calcGiftTax(giftInput(false));
   const rows = r.besshi10Rows;
 
-  it.each(["㊷", "㊸", "㊹"])("A1-1: %s 은 산출하지 않으므로 dash 다", (num) => {
+  it.each(["㊼", "㊽", "㊾"])("A1-1: %s 은 산출하지 않으므로 dash 다", (num) => {
     const row = rows.find((x) => x.number === num);
     expect(row, `${num} 행이 없다`).toBeDefined();
     expect(row!.amount).toBe(0);
@@ -69,15 +69,15 @@ describe("G-07 A-1 별지10호 가산세 3칸 — 0이면 「—」 (별지9호�
       { ...r, underreportPenalty: 45_000_000 },
       DEFAULT_INHERITANCE_GIFT_BRACKETS,
     );
-    const row = withPenalty.find((x) => x.number === "㊷")!;
+    const row = withPenalty.find((x) => x.number === "㊼")!;
     expect(row.amount).toBe(45_000_000);
     expect(row.display).toBe("amount");
   });
 
-  it("A1-3: ⛔ ㊺ 항등식은 그대로 성립한다 (amount 는 건드리지 않았다)", () => {
+  it("A1-3: ⛔ ㊿ 항등식은 그대로 성립한다 (amount 는 건드리지 않았다)", () => {
     const get = (n: string) => rows.find((x) => x.number === n)!.amount;
-    expect(get("㊺")).toBe(
-      get("㉞") + get("㉟") - get("㊱") - get("㊲") + get("㊷") + get("㊸") + get("㊹"),
+    expect(get("㊿")).toBe(
+      get("㊳") + get("㊴") - get("㊵") - get("㊶") - get("㊻") + get("㊼") + get("㊽") + get("㊾"),
     );
   });
 
