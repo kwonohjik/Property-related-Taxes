@@ -9,7 +9,8 @@
  *   칸 없음)·해석례는 찾지 못했다(확인 필요). §74②·③·④가 징수유예를 그 재산을 「상속받은 상속인 또는 수유자」와
  *   「징수유예를 받으려는 자」에 묶어 두므로:
  *   1. 징수유예 대상 자산을 받은 상속인에게 그 자산 협의분할(heirAllocations — 미입력이면 배부 엔진과 같은 법정상속분)
- *      비율로 귀속한다(round-half-up, 잔차는 가장 많이 받은 상속인).
+ *      비율로 귀속한다(round-half-up, 잔차는 가장 많이 받은 상속인). 세대생략 할증 중 문화유산 몫(서면4팀-1746)은
+ *      그 할증을 부담한 상속인에게 직접 귀속하고, 위 비율 배부는 나머지 기본 몫에만 한다(사용자 결정 2026-12-09).
  *   2. 몫이 그 상속인의 ⑬(0 하한)을 넘거나 받은 자가 납세의무자가 아니면(영리법인 등) 넘는 부분은 다른 자연인 납세의무자에게
  *      납부비율(과세표준상당액)로 다시 배부한다 — §29·§30 안분과 같은 distribute 재사용, 넘으면 반복.
  *   3. ⑭ = round((⑬ − 몫) × 율), ⑮ = ⑬ − ⑭. ⑬ 자체와 ⑮의 정의는 바꾸지 않는다(결정세액에서 징수유예를 빼지 않는 설계 —
@@ -33,8 +34,10 @@ export interface CulturalDeferralAllocationInput {
   items: EstateItem[];
   valuatedAmountById: Map<string, number>;
   legalShares: LegalShareResult;
-  /** 요약 경로 §74 징수유예액 (상증령 §76①) */
+  /** 요약 경로 §74 징수유예액 (상증령 §76① 기본 몫 + 세대생략 할증 중 문화유산 몫) */
   deferredTax: number;
+  /** 세대생략 할증 중 문화유산 몫 — 그 할증을 부담한 상속인에게 직접 귀속(사용자 결정 2026-12-09) */
+  surchargeShares?: { heirId: string; share: number }[];
   isFiledOnTime: boolean;
   /** §69 연도율(정수 퍼센트) */
   filingRatePct: number;
@@ -57,25 +60,29 @@ export function allocateCulturalDeferral(
   const payers = i.payerIds.filter((id) => i.perHeir[id]);
   if (payers.length === 0) return null;
 
-  // 1. 수령 상속인 귀속 — 자산 협의분할(미입력은 법정상속분) 비율
+  // 1. 수령 상속인 귀속 — 기본 몫은 자산 협의분할(미입력은 법정상속분) 비율, 할증 몫은 그 세대생략 상속인에게 직접
   const received = resolveAllocationsByHeir(
     i.items,
     (it) => i.valuatedAmountById.get(it.id) ?? 0,
     i.legalShares,
   );
   const recipients = [...received.keys()].filter((id) => (received.get(id) ?? 0) > 0);
-  const primaryRaw = recipients.length > 0 ? proRata(i.deferredTax, recipients, received) : new Map<string, number>();
+  const surchargeTotal = (i.surchargeShares ?? []).reduce((s, r) => s + r.share, 0);
+  const baseTax = i.deferredTax - surchargeTotal;
+  const primaryRaw = recipients.length > 0 ? proRata(baseTax, recipients, received) : new Map<string, number>();
+  for (const r of i.surchargeShares ?? []) primaryRaw.set(r.heirId, (primaryRaw.get(r.heirId) ?? 0) + r.share);
 
   const capOf = (id: string) => Math.max(0, i.perHeir[id]?.preFilingCreditTax ?? 0);
   const share = new Map(payers.map((id) => [id, 0]));
-  let overflow = recipients.length > 0 ? 0 : i.deferredTax;
+  let overflow = recipients.length > 0 ? 0 : baseTax;
   for (const [id, v] of primaryRaw) {
     const take = payers.includes(id) ? Math.min(v, capOf(id)) : 0;
     share.set(id, take);
     overflow += v - take;
   }
 
-  // 2. 넘는 부분 — 다른 납세의무자에게 납부비율로 (남은 ⑬ 한도 안에서)
+  // 2. 넘는 부분 — 다른 납세의무자에게 납부비율로 (남은 ⑬ 한도 안에서). 할증 몫이 그 상속인 ⑬을 넘으면 넘는 부분도
+  //    여기서 다른 납세의무자에게 간다 — 요약 공제(Σ⑭)와 맞추기 위한 종전 규칙 그대로(귀속 명문 규정 없음 — 확인 필요).
   const weight = new Map(payers.map((id) => [id, i.perHeir[id].taxBaseShare]));
   const re = distribute(overflow, payers, weight, (id) => capOf(id) - (share.get(id) ?? 0));
   for (const [id, v] of re.alloc) share.set(id, (share.get(id) ?? 0) + v);

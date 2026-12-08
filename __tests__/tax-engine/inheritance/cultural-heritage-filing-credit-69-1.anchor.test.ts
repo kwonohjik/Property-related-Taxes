@@ -47,34 +47,35 @@ const sumPerHeir = (r: ReturnType<typeof calcInheritanceTax>, f: (h: { finalTax:
   Object.values(r.heirAllocationResult?.perHeir ?? {}).reduce((s, h) => s + f(h), 0);
 
 describe("§69①1호 — 신고세액공제 기준에서 §74 징수유예액 차감", () => {
-  it("P1 자녀 단독, 토지 30억 + 국가지정 10억(2026-06-01): 기준 965,625,000 · 공제 28,968,750 · 결정세액 1,258,531,250", () => {
+  it("P1 자녀 단독, 토지 30억 + 국가지정 10억(2026-06-01): 기준 965,222,153 · 공제 28,956,665 · 결정세액 1,258,543,335", () => {
     const r = calcInheritanceTax(input("2026-06-01", [CHILD], [
       land("e1", 3_000_000_000, [["c1", 3_000_000_000]]),
       heritage("e2", 1_000_000_000, "designated", [["c1", 1_000_000_000]]),
     ]));
-    expect(r.culturalHeritageDeferredTax).toBe(321_875_000);
-    expect(r.creditDetail.filingCreditBase).toBe(965_625_000);
-    expect(r.creditDetail.filingCredit).toBe(28_968_750);
-    expect(r.finalTax).toBe(1_258_531_250);
+    // §76① 분모 = 상속세 과세가액 3,995,000,000 (서일46014-10683) — 종전 평가액 4,000,000,000 분모는 321,875,000
+    expect(r.culturalHeritageDeferredTax).toBe(322_277_847);
+    expect(r.creditDetail.filingCreditBase).toBe(965_222_153);
+    expect(r.creditDetail.filingCredit).toBe(28_956_665);
+    expect(r.finalTax).toBe(1_258_543_335);
     const f9 = buildFilingForm9Data(r, [CHILD], "2026-06-01").values ?? {};
-    expect(f9["㉞"]).toBe(28_968_750);
-    expect(f9["㊶"]).toBe(936_656_250);
-    expect(r.heirAllocationResult?.perHeir.c1.culturalDeferralShare).toBe(321_875_000);
+    expect(f9["㉞"]).toBe(28_956_665);
+    expect(f9["㊶"]).toBe(936_265_488);
+    expect(r.heirAllocationResult?.perHeir.c1.culturalDeferralShare).toBe(322_277_847);
     expect(sumPerHeir(r, (h) => h.finalTax)).toBe(r.finalTax);
   });
 
-  it("P2 배우자 + 자녀, 문화유산 10억은 자녀 수령: 요약 공제 6,255,000 = Σ⑭ · 자녀 ⑭ 3,129,849 · 배우자 ⑭ 3,125,151", () => {
+  it("P2 배우자 + 자녀, 문화유산 10억은 자녀 수령: 요약 공제 6,252,390 = Σ⑭ · 자녀 ⑭ 3,127,239 · 배우자 ⑭ 3,125,151", () => {
     const r = calcInheritanceTax(input("2026-06-01", [SPOUSE, CHILD], [
       land("e1", 3_000_000_000, [["s1", 1_500_000_000], ["c1", 1_500_000_000]]),
       heritage("e2", 1_000_000_000, "designated", [["c1", 1_000_000_000]]),
     ]));
-    expect(r.culturalHeritageDeferredTax).toBe(69_500_000);
-    expect(r.creditDetail.filingCredit).toBe(6_255_000);
-    expect(r.finalTax).toBe(271_745_000);
+    expect(r.culturalHeritageDeferredTax).toBe(69_586_983);
+    expect(r.creditDetail.filingCredit).toBe(6_252_390);
+    expect(r.finalTax).toBe(271_747_610);
     const ph = r.heirAllocationResult!.perHeir;
-    expect(ph.c1.culturalDeferralShare).toBe(69_500_000);
+    expect(ph.c1.culturalDeferralShare).toBe(69_586_983);
     expect(ph.s1.culturalDeferralShare ?? 0).toBe(0);
-    expect(ph.c1.filingCredit).toBe(3_129_849);
+    expect(ph.c1.filingCredit).toBe(3_127_239);
     expect(ph.s1.filingCredit).toBe(3_125_151);
     expect(ph.c1.finalTax).toBe(ph.c1.preFilingCreditTax - ph.c1.filingCredit); // ⑮ = ⑬ − ⑭ 유지
     expect(sumPerHeir(r, (h) => h.filingCredit)).toBe(r.creditDetail.filingCredit);
@@ -91,14 +92,14 @@ describe("§69①1호 — 신고세액공제 기준에서 §74 징수유예액 �
     expect(buildFilingForm9Data(r, [CHILD], "2026-06-01").values?.["㊶"]).toBe(0);
   });
 
-  it("시기별 율: 2016-06-01 상속개시(10%) — 1호 문화유산자료 10억: 공제 96,562,500 · 결정세액 1,190,937,500", () => {
+  it("시기별 율: 2016-06-01 상속개시(10%) — 1호 문화유산자료 10억: 공제 96,522,215 · 결정세액 1,190,977,785", () => {
     const r = calcInheritanceTax(input("2016-06-01", [CHILD], [
       land("e1", 3_000_000_000, [["c1", 3_000_000_000]]),
       heritage("e2", 1_000_000_000, "heritage_data", [["c1", 1_000_000_000]]),
     ]));
-    expect(r.culturalHeritageDeferredTax).toBe(321_875_000);
-    expect(r.creditDetail.filingCredit).toBe(96_562_500);
-    expect(r.finalTax).toBe(1_190_937_500);
+    expect(r.culturalHeritageDeferredTax).toBe(322_277_847);
+    expect(r.creditDetail.filingCredit).toBe(96_522_215);
+    expect(r.finalTax).toBe(1_190_977_785);
   });
 
   it("넘침 재배부: 문화유산을 받은 자녀 ⑬이 0(특례 증여세액 공제)이면 징수유예 몫 전액을 배우자에게 납부비율로 다시 배부", () => {
@@ -109,15 +110,15 @@ describe("§69①1호 — 신고세액공제 기준에서 §74 징수유예액 �
       heritage("e2", 1_000_000_000, "designated", [["c1", 1_000_000_000]]),
     ], { preGiftsWithin10Years: [gift], creditInput: { isFiledOnTime: true, priorGifts: [gift] } }));
     const a = r.heirAllocationResult!;
-    expect(r.culturalHeritageDeferredTax).toBe(121_071_428);
+    expect(r.culturalHeritageDeferredTax).toBe(121_179_624);
     expect(a.perHeir.c1.preFilingCreditTax).toBe(0);
     expect(a.perHeir.c1.culturalDeferralShare ?? 0).toBe(0);
-    expect(a.perHeir.s1.culturalDeferralShare).toBe(121_071_428);
-    expect(a.culturalDeferralRedistributed).toBe(121_071_428);
+    expect(a.perHeir.s1.culturalDeferralShare).toBe(121_179_624);
+    expect(a.culturalDeferralRedistributed).toBe(121_179_624);
     expect(a.culturalDeferralUnallocated).toBeUndefined();
-    expect(r.creditDetail.filingCreditBase).toBe(206_928_572);
-    expect(r.creditDetail.filingCredit).toBe(6_207_857);
-    expect(r.finalTax).toBe(321_792_143);
+    expect(r.creditDetail.filingCreditBase).toBe(206_820_376);
+    expect(r.creditDetail.filingCredit).toBe(6_204_611);
+    expect(r.finalTax).toBe(321_795_389);
     expect(sumPerHeir(r, (h) => h.filingCredit)).toBe(r.creditDetail.filingCredit);
     expect(sumPerHeir(r, (h) => h.finalTax)).toBe(r.finalTax);
   });
@@ -127,7 +128,7 @@ describe("§69①1호 — 신고세액공제 기준에서 §74 징수유예액 �
       land("e1", 3_000_000_000, [["s1", 1_500_000_000], ["c1", 1_500_000_000]]),
       heritage("e2", 1_000_000_000, "designated", [["c1", 1_000_000_000]]),
     ], { creditInput: { isFiledOnTime: false } }));
-    expect(r.culturalHeritageDeferredTax).toBe(69_500_000);
+    expect(r.culturalHeritageDeferredTax).toBe(69_586_983);
     expect(r.creditDetail.filingCredit).toBe(0);
     expect(r.creditDetail.filingCreditCulturalDeferral).toBeUndefined();
     expect(r.creditDetail.filingCreditBase).toBe(r.computedTax);

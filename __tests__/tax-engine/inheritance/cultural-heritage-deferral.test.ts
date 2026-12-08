@@ -6,7 +6,7 @@ import {
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // 상속세 §74 지정문화유산 등 징수유예 — 비례 방식(상증령 §76①, 조심 940708)
-// 징수유예세액 = 산출세액 × (해당 재산가액 ÷ [grossEstate + priorGift])
+// 징수유예세액 = 산출세액 × 해당 재산가액 / 상속세 과세가액 상당액(서일46014-10683·서면4팀-1746 — §13 가산증여 포함)
 
 function estate(
   id: string,
@@ -23,24 +23,22 @@ describe("§74 지정문화유산 등 징수유예 — calcCulturalHeritageDefer
       estateItems: [estate("e1", 1_500_000_000), estate("e2", 500_000_000, "designated")],
       valuatedAmountById: new Map([["e1", 1_500_000_000], ["e2", 500_000_000]]),
       computedTax: 440_000_000,
-      grossEstateValue: 2_000_000_000,
-      priorGiftAggregated: 0,
+      taxableEstateValue: 2_000_000_000,
     });
     expect(r.deferredTax).toBe(110_000_000);
     expect(r.detail?.qualifyingAssetValue).toBe(500_000_000);
-    expect(r.detail?.totalEstateWithPriorGifts).toBe(2_000_000_000);
+    expect(r.detail?.denominatorTaxableValue).toBe(2_000_000_000);
     expect(r.detail?.hasCollateralExemption).toBe(true); // 3호 담보면제
     expect(r.detail?.items[0].collateralExemptible).toBe(true);
   });
 
-  // CHD-04: 4호 + §13 사전증여 5억/25억 → floor(4.4억 × 5억/25억) = 0.88억 (BigInt 경로)
+  // CHD-04: 4호 5억 / 과세가액 25억(§13 사전증여 5억 포함) → floor(4.4억 × 5억/25억) = 0.88억 (BigInt 경로)
   it("CHD-04: §13 사전증여 분모 포함 (BigInt 경로)", () => {
     const r = calcCulturalHeritageDeferral({
       estateItems: [estate("e1", 1_500_000_000), estate("e2", 500_000_000, "natural_monument")],
       valuatedAmountById: new Map([["e1", 1_500_000_000], ["e2", 500_000_000]]),
       computedTax: 440_000_000,
-      grossEstateValue: 2_000_000_000,
-      priorGiftAggregated: 500_000_000,
+      taxableEstateValue: 2_500_000_000,
     });
     expect(r.deferredTax).toBe(88_000_000);
   });
@@ -51,8 +49,7 @@ describe("§74 지정문화유산 등 징수유예 — calcCulturalHeritageDefer
       estateItems: [estate("e1", 1_000_000_000)],
       valuatedAmountById: new Map([["e1", 1_000_000_000]]),
       computedTax: 200_000_000,
-      grossEstateValue: 1_000_000_000,
-      priorGiftAggregated: 0,
+      taxableEstateValue: 1_000_000_000,
     });
     expect(r.deferredTax).toBe(0);
     expect(r.detail).toBeNull();
@@ -64,10 +61,22 @@ describe("§74 지정문화유산 등 징수유예 — calcCulturalHeritageDefer
       estateItems: [estate("e1", 1_000_000_000, "heritage_data")],
       valuatedAmountById: new Map([["e1", 1_000_000_000]]),
       computedTax: 200_000_000,
-      grossEstateValue: 1_000_000_000,
-      priorGiftAggregated: 0,
+      taxableEstateValue: 1_000_000_000,
     });
     expect(r.deferredTax).toBe(200_000_000);
+    expect(r.detail?.notices).toBeUndefined(); // 분자 = 분모(비율 정확히 1.0) — 상한에 걸린 것이 아님
+  });
+
+  // CHD-02b 짝: 분자 > 분모(채무 등으로 과세가액이 더 작음) → 비율 상한 1.0 + 확인 필요 고지
+  it("CHD-02b: 분자 10억 > 과세가액 9억 → 산출세액 전액 + 상한 고지", () => {
+    const r = calcCulturalHeritageDeferral({
+      estateItems: [estate("e1", 1_000_000_000, "heritage_data")],
+      valuatedAmountById: new Map([["e1", 1_000_000_000]]),
+      computedTax: 200_000_000,
+      taxableEstateValue: 900_000_000,
+    });
+    expect(r.deferredTax).toBe(200_000_000);
+    expect(r.detail?.notices?.some((n) => n.includes("관련 채무를 빼는지 해석례 없음 — 확인 필요"))).toBe(true);
   });
 
   // CHD-06: 복수(1호 3억 + 3호 2억) 합산 분자 5억 / 20억
@@ -84,8 +93,7 @@ describe("§74 지정문화유산 등 징수유예 — calcCulturalHeritageDefer
         ["e3", 1_500_000_000],
       ]),
       computedTax: 440_000_000,
-      grossEstateValue: 2_000_000_000,
-      priorGiftAggregated: 0,
+      taxableEstateValue: 2_000_000_000,
     });
     expect(r.deferredTax).toBe(110_000_000); // (3억+2억)/20억
     expect(r.detail?.items.length).toBe(2);
@@ -97,8 +105,7 @@ describe("§74 지정문화유산 등 징수유예 — calcCulturalHeritageDefer
       estateItems: [estate("e1", 500_000_000, "heritage_data"), estate("e2", 1_500_000_000)],
       valuatedAmountById: new Map([["e1", 500_000_000], ["e2", 1_500_000_000]]),
       computedTax: 440_000_000,
-      grossEstateValue: 2_000_000_000,
-      priorGiftAggregated: 0,
+      taxableEstateValue: 2_000_000_000,
     });
     expect(r.detail?.items[0].collateralExemptible).toBe(false);
     expect(r.detail?.hasCollateralExemption).toBe(false);
@@ -110,8 +117,7 @@ describe("§74 지정문화유산 등 징수유예 — calcCulturalHeritageDefer
       estateItems: [estate("e1", 0, "designated")],
       valuatedAmountById: new Map([["e1", 0]]),
       computedTax: 200_000_000,
-      grossEstateValue: 1_000_000_000,
-      priorGiftAggregated: 0,
+      taxableEstateValue: 1_000_000_000,
     });
     expect(r.deferredTax).toBe(0);
   });
@@ -122,8 +128,7 @@ describe("§74 지정문화유산 등 징수유예 — calcCulturalHeritageDefer
       estateItems: [estate("e1", 500_000_000, "designated")],
       valuatedAmountById: new Map([["e1", 500_000_000]]),
       computedTax: 0,
-      grossEstateValue: 1_000_000_000,
-      priorGiftAggregated: 0,
+      taxableEstateValue: 1_000_000_000,
     });
     expect(r.deferredTax).toBe(0);
   });
@@ -134,8 +139,7 @@ describe("§74 지정문화유산 등 징수유예 — calcCulturalHeritageDefer
       estateItems: [estate("e1", 500_000_000, "museum"), estate("e2", 1_500_000_000)],
       valuatedAmountById: new Map([["e1", 500_000_000], ["e2", 1_500_000_000]]),
       computedTax: 440_000_000,
-      grossEstateValue: 2_000_000_000,
-      priorGiftAggregated: 0,
+      taxableEstateValue: 2_000_000_000,
     });
     expect(r.deferredTax).toBe(110_000_000);
     expect(r.detail?.items[0].heritageType).toBe("museum");

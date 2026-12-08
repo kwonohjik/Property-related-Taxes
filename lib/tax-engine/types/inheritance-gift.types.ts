@@ -466,8 +466,29 @@ export interface AppraisalFeeBreakdownItem {
 export interface CulturalHeritageDeferralDetail {
   /** §76① 분자: §74①각호 재산 평가액 합 */
   qualifyingAssetValue: number;
-  /** §76① 분모: grossEstateValue + priorGiftAggregated (§15 추정상속재산 제외) */
-  totalEstateWithPriorGifts: number;
+  /**
+   * @deprecated 옛 이력 복원용 — 종전 분모(grossEstateValue + priorGiftAggregated). 새 결과에는 없다.
+   *   분모는 상속세 과세가액 상당액으로 바뀌었다(서일46014-10683·서면4팀-1746) → denominatorTaxableValue.
+   */
+  totalEstateWithPriorGifts?: number;
+  /** §76① 분모: 상속세 과세가액 상당액 (taxableEstateValue — §15 추정 포함, 비과세·불산입 제외, §14 차감 후) */
+  denominatorTaxableValue?: number;
+  /** 기본 몫 = 산출세액(§27 할증 전) × 분자 / 분모 (비율 상한 1.0) */
+  baseDeferredTax?: number;
+  /**
+   * 세대생략 할증 중 문화유산 몫(서면4팀-1746) — 상속인별 §27 경로만.
+   * share = 그 상속인 §27 할증 × 그 상속인 문화유산 수령액 / 그 상속인 §27 분자. 징수유예세액 = 기본 몫 + Σshare.
+   */
+  surchargeShares?: {
+    heirId: string;
+    heirName?: string;
+    culturalValue: number;
+    numerator: number;
+    surcharge: number;
+    share: number;
+  }[];
+  /** 결과 화면 확인 필요 고지 (비율 상한 1.0 · 옛 전역 세대생략 입력의 할증 몫 미반영) */
+  notices?: string[];
   /** 분자 ÷ 분모 (표시용) */
   deferralRatio: number;
   /** = computedTax (§26 산출세액, §27 할증 전) */

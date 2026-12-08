@@ -59,15 +59,15 @@ const mk = (items: EstateItem[], deathDate = "2026-06-01") => ({
 describe("상속인별 집계표 — 징수유예 행·⑭ 라벨·고지", () => {
   const r = calcInheritanceTax(mk([land, heritage]));
 
-  it("D-1 ⑬·⑭ 사이 징수유예 행(자녀 69,500,000), ⑭ 라벨, Σ⑮ = 결정세액", () => {
+  it("D-1 ⑬·⑭ 사이 징수유예 행(자녀 69,586,983), ⑭ 라벨, Σ⑮ = 결정세액", () => {
     const d = buildSummaryTable(r, HEIRS);
     const ids = d.rows.map((x) => x.rowId);
     const i13 = ids.indexOf("row-13-preFiling");
     expect(ids[i13 + 1]).toBe("row-cultural-deferral");
     expect(ids[i13 + 2]).toBe("row-14-filingCredit");
     const row = d.rows[i13 + 1];
-    expect(row.total).toBe(69_500_000);
-    expect(row.perHeir.c1).toBe(69_500_000);
+    expect(row.total).toBe(69_586_983);
+    expect(row.perHeir.c1).toBe(69_586_983);
     expect(row.perHeir.s1).toBeNull();
     expect(d.rows[i13 + 2].label).toBe("신고세액공제 ((⑬ − 징수유예) × 3%)");
     expect(d.rows[i13 + 2].total).toBe(r.creditDetail.filingCredit);
@@ -95,7 +95,7 @@ describe("상속인별 집계표 — 징수유예 행·⑭ 라벨·고지", () =
 describe("세액공제 카드 §69 산식", () => {
   const r = calcInheritanceTax(mk([land, heritage]));
 
-  it("D-4 「− 문화유산 등 징수유예(상증법 §74)」 항과 금액, 등식 = 기준 208,500,000", () => {
+  it("D-4 「− 문화유산 등 징수유예(상증법 §74)」 항과 금액, 등식 = 기준 208,413,017", () => {
     const { container } = render(
       <TaxCreditBreakdownCard
         credit={r.creditDetail}
@@ -106,9 +106,9 @@ describe("세액공제 카드 §69 산식", () => {
     );
     for (const b of screen.queryAllByRole("button", { name: /펼치기/ })) fireEvent.click(b);
     const t = container.textContent ?? "";
-    expect(r.creditDetail.filingCreditCulturalDeferral).toBe(69_500_000);
+    expect(r.creditDetail.filingCreditCulturalDeferral).toBe(69_586_983);
     expect(t).toContain("− 문화유산 등 징수유예(상증법 §74)");
-    expect(t).toContain("278,000,000 − 0 − 69,500,000 = 208,500,000");
+    expect(t).toContain("278,000,000 − 0 − 69,586,983 = 208,413,017");
   });
 
   it("D-5 옛 이력(echo 없음)은 징수유예 항 없음", () => {

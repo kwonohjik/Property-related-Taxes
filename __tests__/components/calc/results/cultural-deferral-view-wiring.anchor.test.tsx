@@ -62,16 +62,16 @@ const calc = (isFiledOnTime: boolean) =>
   } as unknown as InheritanceTaxInput);
 
 describe("W-1 결과 화면 → 세액공제 카드 §69 산식", () => {
-  it("「− 문화유산 등 징수유예(상증법 §74)」 항과 금액 69,500,000", () => {
+  it("「− 문화유산 등 징수유예(상증법 §74)」 항과 금액 69,586,983", () => {
     const r = calc(true);
-    expect(r.creditDetail.filingCreditCulturalDeferral).toBe(69_500_000);
+    expect(r.creditDetail.filingCreditCulturalDeferral).toBe(69_586_983);
     const { container } = render(
       <InheritanceTaxResultView result={wire(r)} onReset={() => {}} onBack={() => {}} heirs={HEIRS} estateItems={ITEMS} deathDate={DEATH} />,
     );
     for (const b of screen.queryAllByRole("button", { name: /펼치기/ })) fireEvent.click(b);
     const t = container.textContent ?? "";
     expect(t).toContain("− 문화유산 등 징수유예(상증법 §74)");
-    expect(t).toContain("278,000,000 − 0 − 69,500,000 = 208,500,000");
+    expect(t).toContain("278,000,000 − 0 − 69,586,983 = 208,413,017");
   });
 });
 
@@ -105,7 +105,7 @@ describe("W-3 징수유예 카드 — §69 기준 차감 문장", () => {
 
   it("기한 후 신고(§69 없음) → 카드는 있고 문장은 없음", () => {
     const r = calc(false);
-    expect(r.culturalHeritageDeferredTax).toBe(69_500_000);
+    expect(r.culturalHeritageDeferredTax).toBe(69_586_983);
     const { container } = render(<CulturalHeritageDeferralCard result={wire(r)} />);
     expect(container.textContent).toContain("징수유예세액");
     expect(screen.queryByTestId(id)).toBeNull();

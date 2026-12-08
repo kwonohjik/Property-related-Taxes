@@ -121,8 +121,13 @@ export interface HeirAllocationParams {
   /**
    * §74 징수유예액(요약 경로)과 그 대상 자산 id — §69①1호로 신고세액공제 기준에서 뺄 상속인별 몫을 정한다
    * (inheritance-allocation-cultural-deferral.ts). 미전달·0이면 종전 동작.
+   * surchargeShares = 세대생략 할증 중 문화유산 몫(서면4팀-1746) — 그 세대생략 상속인에게 직접 귀속.
    */
-  culturalDeferral?: { deferredTax: number; itemIds: string[] };
+  culturalDeferral?: {
+    deferredTax: number;
+    itemIds: string[];
+    surchargeShares?: { heirId: string; share: number }[];
+  };
   /**
    * §28① 단서 후단 — 상속세 과세가액 5억원 이하(2016.1.1. 이후 개시분)라 증여세액공제를 하지 않는다
    * (isGiftCreditExcludedByEstateThreshold — 요약 calcGiftTaxCredit과 같은 판정). true면 ⑩c·⑫c 모두 0.
@@ -643,6 +648,7 @@ export function calcHeirAllocation(
     valuatedAmountById,
     legalShares,
     deferredTax: culturalDeferral?.deferredTax ?? 0,
+    surchargeShares: culturalDeferral?.surchargeShares,
     isFiledOnTime,
     filingRatePct,
   });

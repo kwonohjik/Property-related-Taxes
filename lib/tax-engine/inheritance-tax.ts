@@ -241,14 +241,16 @@ export function calcInheritanceTax(
 
   // STEP 10.5: §74 지정문화유산 등 징수유예 (상증령 §76① 비례 방식) — §69①1호 신고세액공제 기준에서 빼야 하므로
   //   세액공제 전에 계산한다. 결정세액(finalTax)에서는 빼지 않는다(별지9호 ㉗ 표시 + ㊲에서만 차감).
+  //   분모 = 상속세 과세가액(서일46014-10683) · 세대생략 할증 중 문화유산 몫 포함(서면4팀-1746) — STEP 8.5 genSkip 이후.
   //   2022.12.31. 이전 개시분 3호·4호는 구 §12 2호 비과세라 STEP 2에서 빠졌다(deathDate 게이트). breakdown은 STEP 12 뒤 push.
   const culturalHeritageDeferral = calcCulturalHeritageDeferral({
     estateItems: input.estateItems,
     valuatedAmountById,
     computedTax,
-    grossEstateValue,
-    priorGiftAggregated,
+    taxableEstateValue,
     deathDate: input.deathDate,
+    heirs: input.heirs,
+    generationSkipDetail,
   });
 
   // ─────────────────────────────────────────────
@@ -379,6 +381,7 @@ export function calcInheritanceTax(
       culturalDeferral: {
         deferredTax: culturalHeritageDeferral.deferredTax,
         itemIds: (culturalHeritageDeferral.detail?.items ?? []).map((it) => it.estateItemId),
+        surchargeShares: culturalHeritageDeferral.detail?.surchargeShares,
       },
       // §28① 단서 후단 — 요약 calcGiftTaxCredit과 같은 판정(과세가액·상속개시일)
       giftCreditExcludedByThreshold: isGiftCreditExcludedByEstateThreshold(taxableEstateValue, input.deathDate),

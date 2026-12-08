@@ -61,7 +61,9 @@ INH.CULTURAL_HERITAGE_DEFERRAL_CALC = "상증령 §76①"    // 징수유예액 
   징수유예 상속세액 = 상속세산출세액 × [ §74①각호 재산가액 ÷ 상속재산(§13 가산 증여재산 포함) ]
 ```
 
-> ⚠️ **인용 정책**([[korean-law-citation-verify]]): 분모 "상속재산"은 §76① 괄호가 **§13 가산증여만 명시** → §15 추정상속재산 **미포함**(Q-1 확정, 재결례 940708 "총 상속재산가액"). "상속세산출세액"은 §27 할증 전 `computedTax`.
+> ⚠️ **2026-12-09 정정(사용자 결정 A)**: 분모 "상속재산" = 상속세 과세가액 상당액(`taxableEstateValue` — §15 추정 포함·비과세/불산입 제외·§14 차감 후·§13 가산증여 포함. 국세청 서일46014-10683·서면인터넷방문상담4팀-1746). 징수유예세액 = 기본 몫(§27 할증 전 `computedTax` × 분자 / 과세가액) + Σ 세대생략 상속인 할증 몫(그 상속인 §27 할증 × 그 상속인 문화유산 수령액 / 그 상속인 §27 분자 — 산식은 해석례에 없어 설계 선택). 분자 > 분모(비율 상한 1.0)면 「관련 채무를 빼는지 해석례 없음 — 확인 필요」 고지. 아래 §2~§3의 `grossEstateValue + priorGiftAggregated` 분모 기술은 종전 설계 기록이다.
+>
+> ~~⚠️ **인용 정책**([[korean-law-citation-verify]]): 분모 "상속재산"은 §76① 괄호가 **§13 가산증여만 명시** → §15 추정상속재산 **미포함**(Q-1 확정, 재결례 940708 "총 상속재산가액"). "상속세산출세액"은 §27 할증 전 `computedTax`.~~
 
 ---
 
@@ -92,7 +94,11 @@ culturalHeritageDeferralDetail?: CulturalHeritageDeferralDetail;
 // 신규 인터페이스 (types/inheritance-gift.types.ts)
 export interface CulturalHeritageDeferralDetail {
   qualifyingAssetValue: number;        // §76① 분자: §74①각호 재산 평가액 합
-  totalEstateWithPriorGifts: number;   // §76① 분모: grossEstateValue + priorGiftAggregated (§15 제외)
+  totalEstateWithPriorGifts?: number;  // (종전·옛 이력용) grossEstateValue + priorGiftAggregated
+  denominatorTaxableValue?: number;    // §76① 분모 = taxableEstateValue (2026-12-09 정정)
+  baseDeferredTax?: number;            // 기본 몫
+  surchargeShares?: { heirId; heirName?; culturalValue; numerator; surcharge; share }[]; // 세대생략 할증 몫
+  notices?: string[];                  // 확인 필요 고지
   deferralRatio: number;               // 분자 ÷ 분모 (표시용 echo)
   computedTaxBase: number;             // = computedTax (§26, §27 할증 전)
   items: {
@@ -124,7 +130,7 @@ calcCulturalHeritageDeferral(params: {
 ```
 1. `culturalHeritageType` 설정 자산 필터 → 없으면 `{ deferredTax: 0, detail: null, ... }` 조기 반환 (CHD-01).
 2. **분자** = `Σ valuatedAmountById.get(item.id)` (해당 자산. Map 키=estateItemId=EstateItem.id, CHD-06 호 무관 합산).
-3. **분모** = `grossEstateValue + priorGiftAggregated` (§76① "상속재산 + §13 가산증여". **§15 presumedTotal 제외** — Q-1).
+3. **분모** = `taxableEstateValue`(2026-12-09 정정 — 서일46014-10683·서면4팀-1746). ~~종전: `grossEstateValue + priorGiftAggregated` (§15 presumedTotal 제외 — Q-1)~~
 4. **징수유예세액** = `calculateProration(computedTax, 분자, 분모)` (tax-utils.ts:106).
    - div0 방어(분모 0 → 0, CHD 이론상 불가) + 비율 1.0 상한(분자≥분모 → computedTax 전액, CHD-02) + floor + BigInt overflow(분자×산출세액 2.2×10¹⁷ > MAX_SAFE) 내장.
    - 입력 3값 모두 원단위 정수 → Number/BigInt 경로 일치([[feedback_safemul_decimal_apportion_precision]]). **차액 방식 금지 — 비례 곱셈만**.
@@ -151,7 +157,7 @@ const chd = calcCulturalHeritageDeferral({
 ## Silent fallback / 자동 안분 후보 식별
 
 - **`culturalHeritageType` 미설정 → 공제 0**(CHD-01). 자동 채움 아님 — 회귀 0([[feedback_no_silent_apportion_fallback]]).
-- **분모 = grossEstateValue + priorGiftAggregated** — `taxableEstateValue`(과세가액) 자동 대입 금지. §15 추정상속재산 미포함(Q-1, dual-truth 회피).
+- **분모 = `taxableEstateValue`**(2026-12-09 정정 — §27 분모와 같은 과세가액 기준, 서일46014-10683). ~~종전: grossEstateValue + priorGiftAggregated, taxableEstateValue 대입 금지~~
 - **분자 = valuatedAmountById 단일 도출** — 사용자 별도 가액 입력 없음([[feedback_ui_engine_dual_truth_avoidance]]).
 - **§12 비과세 자산이 type 설정된 경우**(CHD-11) — 분자·분모 모두 차감 전 평가액으로 일관 산입(Q-3). 이중혜택 정정은 별도 PDCA.
 - validation(⑧): `culturalHeritageType` 선택은 자산 식별이라 미선택=미적용(에러 아님). 음수 가액은 기존 EstateItem 평가에서 차단.
