@@ -462,6 +462,7 @@ export function InheritanceTaxResultView({
         <PrintSection id="split-payment" selectedIds={selectedPrintIds}>
           <SplitPaymentCard
             finalTax={result.finalTax}
+            totalPayableWithPenalty={result.totalPayableWithPenalty}
             filingDeadline={splitDueDates?.filing}
             installmentDueDate={splitDueDates?.installment}
             splitPaymentEnabled={splitPaymentEnabled}
