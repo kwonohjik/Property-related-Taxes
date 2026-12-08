@@ -132,3 +132,30 @@ describe("⑫c 산식 라벨·계산 근거 카드 — 특례분은 한도(ⓑ) 
     expect(card).not.toContain("ⓓ");
   });
 });
+
+describe("ⓑ 한도 분자 = 일반 증여 과세표준 (특례 과세표준 제외 — 조특법 §30의5⑩)", () => {
+  const GEN_M: PriorGift = {
+    giftDate: "2022-01-01", isHeir: true, doneeId: "ch", giftAmount: 1_000_000_000, giftTaxPaid: 600_000_000,
+    giftTaxBase: 950_000_000, priorGiftTaxBaseInputMode: "manual",
+  } as PriorGift;
+  const SPEC_M: PriorGift = { ...SPECIAL, giftTaxBase: 2_500_000_000 } as PriorGift;
+
+  it("일반 + 특례: 분자 「일반 증여 과세표준 950,000,000 (직접배부 − 특례)」 · 산출세액 배부 × 분자 / 분모 = ⓑ", () => {
+    const r = calcInheritanceTax(mk(HEIRS, [apt(6e9), cash("b", "ch", 4e9)], [GEN_M, SPEC_M]));
+    const card = txt(show(HeirGiftCreditDetailCard, { result: r, heirs: HEIRS }));
+    expect(card).toContain(
+      "일반 증여 과세표준 950,000,000 (직접배부 3,450,000,000 − 특례 증여 과세표준 2,500,000,000)",
+    );
+    expect(card).toContain("산출세액 배부 2,859,271,081");
+    expect(card).toContain("과세표준상당액 6,268,000,000");
+    // round-half-up(2,859,271,081 × 950,000,000 / 6,268,000,000) = 433,361,124 (python 별도 계산)
+    expect(card).toContain("장남 ⓑ 공제 한도 433,361,124");
+  });
+
+  it("특례만: ⓑ 0 · 분자 일반 증여 과세표준 0", () => {
+    const r = calcInheritanceTax(mk(HEIRS, [apt(6e9), cash("b", "ch", 4e9)], [SPECIAL]));
+    const card = txt(show(HeirGiftCreditDetailCard, { result: r, heirs: HEIRS }));
+    expect(card).toContain("장남 ⓑ 공제 한도 0");
+    expect(card).toContain("일반 증여 과세표준 0 (직접배부 500,000,000 − 특례 증여 과세표준 500,000,000)");
+  });
+});

@@ -117,6 +117,12 @@ export interface HeirTaxBreakdown {
    */
   priorGiftSpecialCredit?: number;
   /**
+   * 직접배부(`directTaxBaseShare`) 중 조특법 §30의5·§30의6 특례 증여의 과세표준 — 표시 전용 echo.
+   * ⑫b 한도 분자 = 직접배부 − 이 값(일반 증여 과세표준). 특례 증여세는 §28② 한도 밖(§30의5⑩)이라 분자에서 뺀다.
+   * 특례 증여가 없으면 undefined.
+   */
+  priorGiftSpecialTaxBase?: number;
+  /**
    * 특례 증여세액이 이 상속인의 ⑪ + 할증을 넘어 ⑫c에서 잘라 낸 금액(잘라 낸 뒤 ⑫c 특례분 = priorGiftSpecialCredit).
    * 잘라 낸 금액은 다른 납세의무자에게 납부비율로 배부한다(그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
    */
