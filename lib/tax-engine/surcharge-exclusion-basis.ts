@@ -117,7 +117,7 @@ export const HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_LABEL = "주택과 조합원입주�
 
 /** 다른 주택 경로가 닿으면 결과 `warnings`에 싣는 확인 필요 — 판정 메뉴 「확인 필요」(narrative checks)와 계산기 중과 카드 경고가 함께 그린다. */
 export const HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE =
-  "주택과 조합원입주권·분양권을 각각 1개씩 보유한 세대에서 다른 주택이 소송·부득이한 사유·장기임대주택 등에 해당하는지로 중과 배제 여부를 판정했습니다. " +
+  "주택과 조합원입주권·분양권을 각각 1개씩 보유한 세대에서 다른 주택이 소송·부득이한 사유·장기임대주택 등에 해당하는지에 따라 중과 배제 여부를 판정합니다. " +
   `이 세대의 중과 배제 조문(${MULTI_HOUSE.HOUSE_RIGHT_ONE_EACH_EXCLUSION_ITEMS})에는 그 주택을 제외하고 1개의 주택만 소유하는 경우의 호가 없어 ` +
   `2주택 세대의 조문(${MULTI_HOUSE.TWO_HOUSE_ONLY_GENERAL})을 유추 적용했습니다. ` +
   "국세청·기획재정부 해석례와 조세심판원 결정례를 찾아보았으나(2026.12.8. 검색) 이 세대 구성을 직접 다룬 사례는 확인하지 못했습니다 — 확인 필요.";
