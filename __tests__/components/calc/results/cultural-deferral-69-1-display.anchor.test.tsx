@@ -7,7 +7,7 @@
  * | D-1 | 상속인별 집계표: ⑬과 ⑭ 사이 「문화유산 등 징수유예」 행(상속인별 몫), ⑭ 라벨 「(⑬ − 징수유예) × 3%」, Σ⑮ = 결정세액 |
  * | D-2 | 귀속 방식 확인 필요 고지가 화면·PDF에 같은 문구로 나온다 |
  * | D-3 | 징수유예가 없으면 행·고지가 없고 ⑭ 라벨은 종전 「(⑬ × 3%)」 |
- * | D-4 | 세액공제 카드 §69 펼침: 「− 문화유산 등 징수유예(§74)」 항과 금액, 등식 = 기준 |
+ * | D-4 | 세액공제 카드 §69 펼침: 「− 문화유산 등 징수유예(상증법 §74)」 항과 금액, 등식 = 기준 |
  * | D-5 | 옛 이력(echo 없음)은 §69 산식에 징수유예 항을 그리지 않는다 |
  * | D-6 | 입력 화면: 2022.12.31. 이전 상속개시 + 3호는 구 §12 2호 비과세 안내, 2023.1.1. 이후는 없음 |
  * | D-7 | 사이드바(결과 전): 2022.12.31. 이전 개시 3호 평가액을 비과세 추정에 넣는다 |
@@ -95,7 +95,7 @@ describe("상속인별 집계표 — 징수유예 행·⑭ 라벨·고지", () =
 describe("세액공제 카드 §69 산식", () => {
   const r = calcInheritanceTax(mk([land, heritage]));
 
-  it("D-4 「− 문화유산 등 징수유예(§74)」 항과 금액, 등식 = 기준 208,500,000", () => {
+  it("D-4 「− 문화유산 등 징수유예(상증법 §74)」 항과 금액, 등식 = 기준 208,500,000", () => {
     const { container } = render(
       <TaxCreditBreakdownCard
         credit={r.creditDetail}
@@ -107,7 +107,7 @@ describe("세액공제 카드 §69 산식", () => {
     for (const b of screen.queryAllByRole("button", { name: /펼치기/ })) fireEvent.click(b);
     const t = container.textContent ?? "";
     expect(r.creditDetail.filingCreditCulturalDeferral).toBe(69_500_000);
-    expect(t).toContain("− 문화유산 등 징수유예(§74)");
+    expect(t).toContain("− 문화유산 등 징수유예(상증법 §74)");
     expect(t).toContain("278,000,000 − 0 − 69,500,000 = 208,500,000");
   });
 

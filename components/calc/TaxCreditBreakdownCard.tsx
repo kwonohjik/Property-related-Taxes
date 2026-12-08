@@ -11,6 +11,7 @@
  */
 
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
+import { INH } from "@/lib/tax-engine/legal-codes";
 import { useState } from "react";
 import type {
   TaxCreditResult,
@@ -313,7 +314,7 @@ function buildSection69Formula(
       <div className="flex flex-wrap items-baseline gap-x-1 text-gray-600 dark:text-gray-400 mt-1">
         신고분 세액 = (산출세액 + 세대생략 할증) − 증여세액공제
         {corp > 0 && <> − 영리법인 공제·면제</>}
-        {cultural > 0 && <> − 문화유산 등 징수유예(§74)</>}
+        {cultural > 0 && <> − 문화유산 등 징수유예({INH.CULTURAL_HERITAGE_DEFERRAL})</>}
         {foreign > 0 && <> − 외국납부세액공제</>}
         {shortTerm > 0 && <> − 단기재상속세액공제</>}
         {special > 0 && <> − 조특 특례공제</>}

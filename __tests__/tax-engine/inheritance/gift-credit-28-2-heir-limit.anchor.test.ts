@@ -224,4 +224,38 @@ describe("세대생략 수유자(손자) 수증 — 후단 「각자가 납부�
     expect(r.creditDetail!.filingCredit).toBe(ph.reduce((s, h) => s + h.filingCredit, 0));
     expect(sums(r).s15).toBe(r.finalTax);
   });
+
+  it("손자가 잔차 흡수자가 아닐 때(배우자 흡수) ⑫b = round((⑪ + *4) × 9.5억 / ⑥) = 490,934,080 — inheritance-allocation.ts 일반 경로", () => {
+    // 입력: 배우자 30억 · 자녀 20억 · 손자 수유자 10억 · 영리법인 유증 20억, 손자 2022 증여 10억(과세표준 9.5억 · 증여세 6억).
+    // 실측: 손자 ⑪ 632,124,420 · *4 152,584,769 · ⑥ 1,518,480,300 → ⑫b 490,934,080 < 증여세 6억(한도가 공제를 제한).
+    //   일반 경로 분자에서 *4를 빼면 ⑫b = round(632,124,420 × 9.5억 / ⑥) = 395,473,158 → 이 단언이 깨진다.
+    const CORP: Heir = { id: "corp", relation: "corporate", name: "법인", isHeir: false, isForProfit: true };
+    const G_GS6: PriorGift = { ...G_GS, giftTaxPaid: 600_000_000 } as PriorGift;
+    const heirs4 = [SP, CH, GS, CORP];
+    const r3 = calcInheritanceTax(
+      mk(heirs4, [cash("a", "sp", 3e9), cash("b", "ch", 2e9), cash("c", "gs", 1e9), cash("d", "corp", 2e9)], [G_GS6]),
+    );
+    const g = per(r3, "gs");
+    const ph = Object.values(r3.heirAllocationResult!.perHeir).filter((h) => h.isTaxPayer !== false);
+    const absorber = ph.reduce((a, h) => (h.taxBaseShare > a.taxBaseShare ? h : a));
+    expect(absorber.heirId).toBe("sp");
+    expect(absorber.heirId).not.toBe("gs");
+    expect(r3.heirAllocationResult!.perHeir.corp.isTaxPayer).toBe(false);
+
+    expect(g.computedTaxShare).toBe(632_124_420);
+    expect(g.generationSkipSurcharge).toBe(152_584_769);
+    expect(g.taxBaseShare).toBe(1_518_480_300);
+    expect(g.priorGiftCreditLimit).toBe(490_934_080);
+    const num = BigInt(g.computedTaxShare + g.generationSkipSurcharge) * 950_000_000n;
+    const den = BigInt(g.taxBaseShare);
+    const q = num / den;
+    expect(g.priorGiftCreditLimit).toBe(Number(2n * (num % den) >= den ? q + 1n : q));
+    expect(g.priorGiftCredit).toBe(490_934_080); // Min(6억, ⑫b)
+
+    expect(r3.creditDetail!.giftTaxCredit).toBe(ph.reduce((s, h) => s + h.priorGiftCredit, 0));
+    expect(r3.creditDetail!.giftTaxCredit).toBe(490_934_080);
+    expect(sums(r3).s13).toBe(r3.creditDetail!.filingCreditBase);
+    expect(sums(r3).s15).toBe(r3.finalTax);
+    expect(r3.finalTax).toBe(1_431_572_719);
+  });
 });

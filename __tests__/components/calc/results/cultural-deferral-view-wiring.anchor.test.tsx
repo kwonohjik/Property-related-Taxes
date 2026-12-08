@@ -4,7 +4,7 @@
  * 결과 화면 배선 anchor — 카드를 직접 렌더하는 테스트(cultural-deferral-69-1-display)가 못 잡는 prop 한 줄 (RO2612 리뷰 반영)
  * | # | 주장 |
  * |---|---|
- * | W-1 | InheritanceTaxResultView → TaxCreditBreakdownCard: §69 산식에 「− 문화유산 등 징수유예(§74)」 항 (culturalDeferral prop) |
+ * | W-1 | InheritanceTaxResultView → TaxCreditBreakdownCard: §69 산식에 「− 문화유산 등 징수유예(상증법 §74)」 항 (culturalDeferral prop) |
  * | W-2 | DeductionLimitDetailCard: 특례 증여 제외 행은 specialPriorGiftExcluded > 0 일 때만 |
  * | W-3 | CulturalHeritageDeferralCard: 「신고세액공제는 … 뺀 금액을 기준」 문장은 엔진이 실제로 뺐을 때만
  *         (echo 있음 + 기한 내 신고) — 기한 후 신고·옛 이력(echo 없음)은 없음 |
@@ -62,7 +62,7 @@ const calc = (isFiledOnTime: boolean) =>
   } as unknown as InheritanceTaxInput);
 
 describe("W-1 결과 화면 → 세액공제 카드 §69 산식", () => {
-  it("「− 문화유산 등 징수유예(§74)」 항과 금액 69,500,000", () => {
+  it("「− 문화유산 등 징수유예(상증법 §74)」 항과 금액 69,500,000", () => {
     const r = calc(true);
     expect(r.creditDetail.filingCreditCulturalDeferral).toBe(69_500_000);
     const { container } = render(
@@ -70,7 +70,7 @@ describe("W-1 결과 화면 → 세액공제 카드 §69 산식", () => {
     );
     for (const b of screen.queryAllByRole("button", { name: /펼치기/ })) fireEvent.click(b);
     const t = container.textContent ?? "";
-    expect(t).toContain("− 문화유산 등 징수유예(§74)");
+    expect(t).toContain("− 문화유산 등 징수유예(상증법 §74)");
     expect(t).toContain("278,000,000 − 0 − 69,500,000 = 208,500,000");
   });
 });
