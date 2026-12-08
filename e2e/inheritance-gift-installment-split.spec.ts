@@ -159,7 +159,15 @@ test.describe("분납 §70② (상속·증여)", () => {
     await expect(page.getByTestId("split-payment-first")).toBeVisible();
     await expect(page.getByTestId("split-payment-second")).toBeVisible();
 
-    // 별지10호(개정 2026. 3. 20.) (52) 분납 행 노출 (엔진 cashDeferred echo)
-    await expect(page.getByTestId("besshi10-0-(52)")).toBeVisible();
+    // 별지10호(개정 2026. 3. 20.) (52) 분납 = 같은 화면 분납 일정 카드의 2차 분납액 (엔진 cashDeferred echo).
+    // (52) 행은 분납 0원이어도 늘 렌더되므로 행 존재가 아니라 금액을 대조한다.
+    const secondAmount = (
+      (await page.getByTestId("split-payment-second").textContent()) ?? ""
+    ).trim();
+    expect(secondAmount).toMatch(/^[1-9][\d,]*$/);
+    // 앞뒤가 숫자·콤마가 아니어야 한다 — 「5,000,000」이 「15,000,000」에 부분 일치하지 않도록.
+    await expect(page.getByTestId("besshi10-0-(52)")).toContainText(
+      new RegExp(`(?<![\\d,])${secondAmount}(?![\\d,])`),
+    );
   });
 });

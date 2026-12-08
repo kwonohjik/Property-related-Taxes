@@ -63,7 +63,8 @@ function deriveRelationDeductionSplit(
 /**
  * ㉙ 혼인 · ㉚ 출산 (작성방법 8·9 — 부표3 ⑯·⑰) 칸 배분.
  * 엔진은 §53의2③ 통합한도(1억)를 적용한 **합계**(marriageBirthDeduction)만 낸다. 입력한 혼인·출산 금액이
- * 그 합계와 같으면 각 칸에 그대로 싣는다. 한도로 줄었으면 혼인 칸부터 채우고 나머지를 출산 칸에 싣는다
+ * 그 합계와 같으면 각 칸에 그대로 싣는다. 합계가 입력보다 줄었으면(통합한도·10년 내 기공제 차감·동시증여 안분 등
+ * 원인을 가리지 않는다) 혼인 칸부터 채우고 나머지를 출산 칸에 싣는다
  * (부표3 작성방법 3: 공제받을 수 있는 금액을 한도로 「각각 구분하여」 적는다 — 구분은 신고인이 정한다).
  * 두 칸의 합은 항상 엔진 공제액이다(㉞ 자기정합).
  */
@@ -206,11 +207,11 @@ export function buildBesshi10Rows(
     { number: "㉒", column: "left", label: "채무액",                          amount: r.debtAssumed ?? 0,                        display: "amount", lawRef: "§47" },
     { number: "㉓", column: "left", label: "증여재산가산액",                  amount: priorAddition,                             display: "amount", formula: "동일인 10년 합산", lawRef: "§47②" },
     { number: "㉔", column: "left", label: "증여세과세가액",                  amount: r.aggregatedGiftValue,                     display: "amount", formula: donorPaidTaxAddition > 0 ? "⑰−⑱−⑲−⑳−㉑−㉒+㉓+대납 재차증여(§36)" : "⑰−⑱−⑲−⑳−㉑−㉒+㉓", lawRef: "§47" },
-    { number: "㉕", column: "left", label: "증여재산공제 — 배우자",           amount: split.spouse,                              display: "amount", lawRef: "§53" },
-    { number: "㉖", column: "left", label: "증여재산공제 — 직계존속",         amount: split.ascendant,                           display: "amount", lawRef: "§53" },
-    { number: "㉗", column: "left", label: "증여재산공제 — 직계비속",         amount: split.descendant,                          display: "amount", lawRef: "§53" },
-    { number: "㉘", column: "left", label: "증여재산공제 — 그 밖의 친족",     amount: split.other,                               display: "amount", lawRef: "§53" },
-    { number: "㉙", column: "left", label: "증여재산공제 — 혼인",             amount: mbSplit.marriage,                          display: "amount", ...(mbSplit.capped ? { formula: "합계 한도로 줄어 혼인부터 채움 — 구분은 신고인이 정함" } : {}), lawRef: GIFT.MARRIAGE_DEDUCTION },
+    { number: "㉕", column: "left", label: "증여재산공제 — 배우자",           amount: split.spouse,                              display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
+    { number: "㉖", column: "left", label: "증여재산공제 — 직계존속",         amount: split.ascendant,                           display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
+    { number: "㉗", column: "left", label: "증여재산공제 — 직계비속",         amount: split.descendant,                          display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
+    { number: "㉘", column: "left", label: "증여재산공제 — 그 밖의 친족",     amount: split.other,                               display: "amount", lawRef: GIFT.GIFT_DEDUCTION },
+    { number: "㉙", column: "left", label: "증여재산공제 — 혼인",             amount: mbSplit.marriage,                          display: "amount", ...(mbSplit.capped ? { formula: "공제받을 수 있는 금액으로 줄어 혼인부터 채움 — 구분은 신고인이 정함" } : {}), lawRef: GIFT.MARRIAGE_DEDUCTION },
     { number: "㉚", column: "left", label: "증여재산공제 — 출산",             amount: mbSplit.birth,                             display: "amount", lawRef: GIFT.MARRIAGE_DEDUCTION },
     { number: "㉛", column: "left", label: "재해손실공제",                    amount: r.disasterLossDeduction ?? 0,              display: "amount", lawRef: "§54" },
     // ㉜ §55①3호 합산배제증여재산 3천만원 — 이 서식 행은 일반 스트림만 담는다(H-45·H-46: 합산배제분은 aggregationExcludedDetail 별도 카드).

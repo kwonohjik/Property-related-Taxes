@@ -16,6 +16,7 @@
 import { describe, it, expect } from "vitest";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import { besshi10FormEditionLabel } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
+import { GIFT } from "@/lib/tax-engine/legal-codes";
 import type {
   GiftTaxInput,
   FilingFormRow,
@@ -80,6 +81,11 @@ describe("별지10호 현행 서식 — 칸 번호 순서", () => {
     expect(row(rows, "(53)")?.formula).toBe("㊿−(51)−(52)");
   });
 
+  it("[Q1-LAWREF] ㉕~㉘ 증여재산공제 근거 = 상증법 §53 상수(㉙·㉚ §53의2와 같은 표기)", () => {
+    for (const n of ["㉕", "㉖", "㉗", "㉘"]) expect(row(rows, n)?.lawRef).toBe(GIFT.GIFT_DEDUCTION);
+    expect(GIFT.GIFT_DEDUCTION).toBe("상증법 §53");
+  });
+
   it("[Q1-UNCOMPUTED] ㊻ 가업승계 납부유예(조특법 §30의7)는 산출하지 않으므로 「—」", () => {
     expect(row(rows, "㊻")?.display).toBe("dash");
   });
@@ -88,6 +94,8 @@ describe("별지10호 현행 서식 — 칸 번호 순서", () => {
     expect(besshi10FormEditionLabel(rows)).toBe("개정 2026. 3. 20.");
   });
 });
+
+const CAPPED_NOTE = "공제받을 수 있는 금액으로 줄어 혼인부터 채움 — 구분은 신고인이 정함";
 
 describe("별지10호 현행 서식 — 증여재산공제 칸 배분(작성방법 7·8·9)", () => {
   it("[Q1-FS] 부 → 자녀 3억 + 혼인 1억: ㉖ 5천만 · ㉙ 1억 · ㉞ 1.5억 · ㊿ = 결정세액", () => {
@@ -147,6 +155,28 @@ describe("별지10호 현행 서식 — 증여재산공제 칸 배분(작성방�
     expect(amt(rows, "㉙")).toBe(80_000_000);
     expect(amt(rows, "㉚")).toBe(20_000_000);
     expect(amt(rows, "㉙")! + amt(rows, "㉚")!).toBe(r.deductionDetail.marriageBirthDeduction);
+    expect(row(rows, "㉙")?.formula).toBe(CAPPED_NOTE);
+  });
+
+  // 엔진값이 줄어드는 원인은 §53의2③ 1억 한도만이 아니다(10년 내 기공제 차감·동시증여 안분도 있다) —
+  // ㉙ 산식 칸 안내는 원인을 단정하지 않는다(RO2612 Q1 리뷰).
+  it("[Q1-CAP-PRIOR] 10년 내 기공제로 줄어도 같은 원인 중립 안내 — 「합계 한도」라 적지 않는다", () => {
+    const r = calcGiftTax(
+      cashGift({
+        amount: 300_000_000,
+        deductionInput: {
+          donorRelation: "lineal_ascendant_adult",
+          marriageExemption: 80_000_000,
+          birthExemption: 10_000_000,
+          priorUsedMarriageBirthDeduction: 30_000_000,
+        },
+      }),
+    );
+    const rows = r.besshi10Rows;
+    expect(amt(rows, "㉙")! + amt(rows, "㉚")!).toBe(r.deductionDetail.marriageBirthDeduction);
+    expect(amt(rows, "㉙")).toBe(70_000_000);
+    expect(row(rows, "㉙")?.formula).toBe(CAPPED_NOTE);
+    expect(row(rows, "㉙")?.formula).not.toContain("합계 한도");
   });
 
   it("[Q1-DESC] 직계비속(자녀 → 부모) 증여 → ㉗ 직계비속, ㉖ 0", () => {
