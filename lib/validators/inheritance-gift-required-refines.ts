@@ -25,6 +25,8 @@ import { PRE_2000_GIFT_TAX_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { inheritancePre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
 import { giftPre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
 import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "@/lib/calc/pre-2000-gift-rate-transition";
+import { familyBusinessMultiDoneeAutoTaxBase } from "@/lib/calc/inheritance-required-inputs";
+import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "@/lib/calc/inheritance-required-inputs";
 import { spouseDeductedBefore2003Required } from "@/lib/calc/gift-required-inputs";
 import { spouseDeductedBefore2003Issue } from "@/lib/calc/gift-required-inputs";
 import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
@@ -97,7 +99,7 @@ interface InheritanceRequiredShape {
     heirs: Pick<Heir, "relation" | "birthDate" | "residentNumber" | "name" | "isDisabled" | "lifeExpectancyOverride">[];
     cohabitantDependents?: Pick<CohabitantDependent, "name" | "isDisabled" | "lifeExpectancyOverride">[];
   };
-  creditInput: Parameters<typeof shortTermReinheritIssue>[0];
+  creditInput: Parameters<typeof shortTermReinheritIssue>[0] & { priorGifts?: readonly unknown[] };
 }
 
 /** 상속세 본체(`inheritanceTaxInputSchema`) superRefine 에서 호출 */
@@ -105,6 +107,11 @@ export function refineInheritanceRequiredInputs(d: InheritanceRequiredShape, ctx
   if (deathDateBelowTaxFloor(d.deathDate)) add(ctx, ["deathDate"], PRE_1997_INHERITANCE_TAX_MESSAGE);
   if (inheritancePre2000GiftsOver30B(d.deathDate, d.preGiftsWithin10Years as PriorGift[] | undefined))
     add(ctx, ["preGiftsWithin10Years"], PRE_2000_GIFTS_OVER_30B_MESSAGE);
+  // 조특법 §30의6② — ⑧ validateInheritanceTaxInput과 같은 술어
+  if (familyBusinessMultiDoneeAutoTaxBase(d.preGiftsWithin10Years as PriorGift[] | undefined))
+    add(ctx, ["preGiftsWithin10Years"], FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
+  if (familyBusinessMultiDoneeAutoTaxBase(d.creditInput?.priorGifts as PriorGift[] | undefined))
+    add(ctx, ["creditInput", "priorGifts"], FAMILY_BUSINESS_MULTI_DONEE_MESSAGE);
   refineStockPremiumEra(d.estateItems, d.deathDate, "estateItems", ctx);
   refineTrustFirstIncome(d.estateItems, d.deathDate, "estateItems", ctx);
   // #6 생년월일 — 엔진은 상위 `heirs`(세대생략 미성년·사전증여 미성년)와 `deductionInput.heirs`

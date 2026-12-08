@@ -235,7 +235,8 @@ describe("조특법 §30의5⑩ 특례 증여세액 — ⑫c에서 §28② 후�
   it("특례분 ⑫c = 증여세 전액(250,000,000) · 요약 specialTreatmentCredit과 같음 · Σ⑮ = 결정세액", () => {
     const r = calcInheritanceTax(mk({ gifts: [SPECIAL] }));
     expect(r.creditDetail!.specialTreatmentCredit).toBe(250_000_000);
-    expect(per(r, "ch").priorGiftCreditLimit).toBe(225_776_725); // ⑫b는 한도 echo 그대로
+    // ⑫b = §28② 후단 한도(일반 증여 과세표준 분자) — 특례 과세표준은 분자에서 빠져(조특법 §30의5⑩) 특례만 있으면 0
+    expect(per(r, "ch").priorGiftCreditLimit).toBe(0);
     expect(per(r, "ch").priorGiftCredit).toBe(250_000_000);
     expect(per(r, "ch").priorGiftSpecialCredit).toBe(250_000_000);
     const s = sums(r);

@@ -52,6 +52,7 @@ import { bequestExemptedPayableTotal } from "./inheritance-corporate-exemption";
 import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemption-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
 import { reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
+import { heirGiftCreditBasisFrom } from "./inheritance-gift-credit-heir-limit";
 import { computeGenerationSkipSurcharge } from "./inheritance-generation-skip";
 import { derivePriorGiftTaxBase } from "./inheritance-prior-gift-taxbase";
 import { buildSummaryCategory } from "./inheritance-asset-category";
@@ -236,6 +237,18 @@ export function calcInheritanceTax(
   allBreakdown.push(...corpStep.breakdown);
   for (const law of corpStep.appliedLaws) allLaws.add(law);
 
+  // STEP 10.5: §74 지정문화유산 등 징수유예 (상증령 §76① 비례 방식) — §69①1호 신고세액공제 기준에서 빼야 하므로
+  //   세액공제 전에 계산한다. 결정세액(finalTax)에서는 빼지 않는다(별지9호 ㉗ 표시 + ㊲에서만 차감).
+  //   2022.12.31. 이전 개시분 3호·4호는 구 §12 2호 비과세라 STEP 2에서 빠졌다(deathDate 게이트). breakdown은 STEP 12 뒤 push.
+  const culturalHeritageDeferral = calcCulturalHeritageDeferral({
+    estateItems: input.estateItems,
+    valuatedAmountById,
+    computedTax,
+    grossEstateValue,
+    priorGiftAggregated,
+    deathDate: input.deathDate,
+  });
+
   // ─────────────────────────────────────────────
   // STEP 11: 세액공제 (§28~§30·§69)
   // ─────────────────────────────────────────────
@@ -247,6 +260,8 @@ export function calcInheritanceTax(
     input.creditInput.priorGifts && input.heirs && input.heirs.length > 0
       ? { ...input.creditInput, priorGifts: derivePriorGiftTaxBase(input.creditInput.priorGifts, input.heirs) }
       : input.creditInput;
+  // §28② 후단 상속인별 한도 기준값 — STEP 13.1에서 배부 결과로 채운 뒤 재계산(미설정 = 전단 합산 한도)
+  let heirGiftCreditBasis: ReturnType<typeof heirGiftCreditBasisFrom> | undefined;
   const runCredits = (corporateExemptionAmount: number) =>
     calcInheritanceTaxCredits({
       creditInput: creditInputForCredits,
@@ -258,6 +273,9 @@ export function calcInheritanceTax(
       deathDate: input.deathDate,
       // §69①2호 — 영리법인 면제(§3의2②)를 신고세액공제 기준에서 차감 (Path B fallback)
       corporateExemptionAmount,
+      // §69①1호 — §74 징수유예액도 신고세액공제 기준에서 차감 (STEP 13.1·13.2 재계산도 같은 클로저)
+      culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
+      heirGiftCreditBasis,
     });
   let creditResult = runCredits(corporateExemption?.amount ?? 0);
 
@@ -319,7 +337,7 @@ export function calcInheritanceTax(
 
     // 2-C 수정: calcHeirAllocation에 cutoff-필터된 증여만 전달 (§13 도과분 제외).
     //   cutoffFilteredGifts는 STEP 4.5에서 이미 계산 (단일 진실).
-    heirAllocationResult = calcHeirAllocation({
+    const runAllocation = () => calcHeirAllocation({
       heirs: input.heirs,
       estateItems: input.estateItems,
       presumedItems: input.presumedItems ?? [],
@@ -350,11 +368,41 @@ export function calcInheritanceTax(
       foreignTaxCredit: creditResult.foreignTaxCredit,
       shortTermReinheritCredit: creditResult.shortTermReinheritCredit,
       // 작업4: 비과세 협의분할 — 인정 비과세액(itemResults[].exemptAmount)을 ruleId 키로 주입
-      exemptionItems: input.exemptions ?? [],
+      // 구 §12 2호 비과세 문화재(2022.12.31. 이전 개시분)도 같은 비과세 차감 경로로 상속인별에서 뺀다
+      exemptionItems: [...(input.exemptions ?? []), ...estate.legacyCulturalNonTaxable.exemptionItems],
       recognizedExemptByRuleId: new Map(
         (exemptionDetail?.itemResults ?? []).map((r) => [r.ruleId, r.exemptAmount]),
       ),
+      // §69①1호 — 징수유예 상속인별 몫(⑭ 기준 차감)
+      culturalDeferral: {
+        deferredTax: culturalHeritageDeferral.deferredTax,
+        itemIds: (culturalHeritageDeferral.detail?.items ?? []).map((it) => it.estateItemId),
+      },
     });
+    heirAllocationResult = runAllocation();
+
+    // STEP 13.1: §28② 후단 — 상속인·수유자가 받은 증여는 상속인별 한도((⑪ + *4 할증) × 증여 과세표준 / 과세표준 상당액)의
+    //   합으로 공제한다(전단 합산 한도 아님). 상속인별 값은 배부 결과에서만 나오므로 배부 후 §28~§69를 다시 계산.
+    //   §28이 바뀌면 §29·§30 잔액 클램프가 바뀔 수 있어, 그 값이 달라졌을 때만 배부(⑬ 안분)를 다시 돌린다.
+    const basis = heirGiftCreditBasisFrom(heirAllocationResult);
+    if ((creditInputForCredits.priorGifts ?? []).some((g) => g.doneeId && basis.has(g.doneeId))) {
+      heirGiftCreditBasis = basis;
+      const prev = creditResult;
+      creditResult = runCredits(corporateExemption?.amount ?? 0);
+      allBreakdown.splice(creditBreakdownAt, prev.breakdown.length, ...creditResult.breakdown);
+      for (const law of creditResult.appliedLaws) allLaws.add(law);
+      totalTaxCredit = creditResult.totalCredit;
+      finalTax = Math.max(
+        0,
+        computedTax + generationSkipSurcharge - (corporateExemption?.amount ?? 0) - totalTaxCredit,
+      );
+      if (
+        prev.foreignTaxCredit !== creditResult.foreignTaxCredit ||
+        prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit
+      ) {
+        heirAllocationResult = runAllocation();
+      }
+    }
     allBreakdown.push(...heirAllocationResult.breakdown);
 
     // STEP 13.2: 영리법인 유증분 면제 합산 → §69 기준·결정세액 재산정
@@ -449,15 +497,7 @@ export function calcInheritanceTax(
     baseTaxableAmount: taxBase, // §18의2⑤ 추징 재계산 base (가업공제 적용 후 과세표준)
   });
 
-  // STEP 12.5: §74 지정문화유산 등 징수유예 (상증령 §76① 비례 방식) — appended.
-  //   finalTax(결정세액) 불변 — echo 필드로만 반환. 별지9호 ㉗ 표시 + ㊲(납부세액)에서만 차감.
-  const culturalHeritageDeferral = calcCulturalHeritageDeferral({
-    estateItems: input.estateItems,
-    valuatedAmountById,
-    computedTax,
-    grossEstateValue,
-    priorGiftAggregated,
-  });
+  // STEP 12.5: §74 징수유예 breakdown — 계산은 STEP 10.5. 결정세액에서는 빼지 않고(echo) §69 기준에서만 뺐다.
   if (culturalHeritageDeferral.lawApplied) {
     allBreakdown.push(...culturalHeritageDeferral.breakdown);
     allLaws.add(INH.CULTURAL_HERITAGE_DEFERRAL);
@@ -530,7 +570,7 @@ export function calcInheritanceTax(
     collateralDebtDetail: collateralDebts.length > 0 ? collateralDebts : undefined,
     // Phase B5 echo
     summaryTable,
-    // §74 징수유예 (echo — finalTax 불변, 별지9호 ㉗·㊲)
+    // §74 징수유예 (echo — 결정세액에서는 빼지 않음 · §69 기준에서만 차감, 별지9호 ㉗·㊲)
     culturalHeritageDeferredTax: culturalHeritageDeferral.deferredTax,
     culturalHeritageDeferralDetail: culturalHeritageDeferral.detail ?? undefined,
     // 🔴 G-07 B1 — 신고불성실가산세 (별지9호 ㊴). 입력이 없으면 0(종전 동작 보존).

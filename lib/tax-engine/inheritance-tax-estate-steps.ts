@@ -10,10 +10,13 @@
  *    (반환하지 않는다) — 종전 순서를 지키기 위함이다.
  */
 import { INH } from "./legal-codes";
+import { EXEMPTION } from "./legal-codes";
 import type { InheritanceTaxInput, CalculationStep } from "./types/inheritance-gift.types";
 import type { DebtItem } from "./types/inheritance-gift.types";
 import { evaluateAllEstateItems } from "./property-valuation";
 import { evaluateExemptions } from "./exemption-evaluator";
+import { buildLegacyCulturalNonTaxable } from "./inheritance-legacy-cultural-nontaxable";
+import { mergeLegacyCulturalIntoExemption } from "./inheritance-legacy-cultural-nontaxable";
 import {
   aggregatePriorGiftsForInheritance,
   isWithin13Cutoff,
@@ -69,6 +72,19 @@ export function runEstateValuationSteps(
     exemptAmount = exemptResult.totalExemptAmount;
     allBreakdown.push(...exemptResult.breakdown);
     exemptionDetail = exemptResult;
+  }
+  // 구 §12 2호 — 2022.12.31. 이전 상속개시분 국가·시도지정문화재(천연기념물 포함)는 §74 징수유예가 아니라 비과세
+  //   (법률 제19195호 부칙 §6). 사용자 비과세 항목과 같은 exemptionDetail 경로로 합친다.
+  const legacyCulturalNonTaxable = buildLegacyCulturalNonTaxable(
+    input.estateItems,
+    new Map(valuationResults.map((v) => [v.estateItemId, v.valuatedAmount])),
+    input.deathDate,
+  );
+  if (legacyCulturalNonTaxable.total > 0) {
+    exemptionDetail = mergeLegacyCulturalIntoExemption(exemptionDetail, legacyCulturalNonTaxable);
+    exemptAmount += legacyCulturalNonTaxable.total;
+    allBreakdown.push(...legacyCulturalNonTaxable.itemResults.flatMap((r) => r.breakdown));
+    allLaws.add(EXEMPTION.INH_LEGACY_CULTURAL_NONTAXABLE);
   }
 
   // ─────────────────────────────────────────────
@@ -216,6 +232,7 @@ export function runEstateValuationSteps(
     deductedBeforeAggregation,
     exemptAmount,
     exemptionDetail,
+    legacyCulturalNonTaxable,
     funeralDeduction,
     grossEstateValue,
     nonFuneralDebts,

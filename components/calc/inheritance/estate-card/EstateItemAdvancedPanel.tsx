@@ -106,7 +106,7 @@ export function EstateItemAdvancedPanel({
       {/* §74 지정문화유산 등 징수유예 (상증법 §74) — 부동산·기타 노출, 주식·금융 제외 */}
       {chVisibility !== "hidden_permanent" && (
         <div className="border-t border-slate-200 dark:border-slate-700 pt-2">
-          <CulturalHeritageSection item={item} onUpdate={onUpdate} />
+          <CulturalHeritageSection item={item} onUpdate={onUpdate} deathDate={deathDate} />
         </div>
       )}
 

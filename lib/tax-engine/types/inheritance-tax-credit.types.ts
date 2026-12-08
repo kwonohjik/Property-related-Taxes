@@ -137,6 +137,11 @@ export interface TaxCreditResult {
    */
   filingCreditBase?: number;
   /**
+   * 상증법 §69①1호 — 신고세액공제 기준에서 뺀 §74 징수유예액 (상속세, > 0일 때만). 산식 표시용 echo.
+   * 이 차감 전에 저장된 옛 이력에는 없다 — 표시 측은 이 값이 있을 때만 「− 징수유예」 항을 그린다.
+   */
+  filingCreditCulturalDeferral?: number;
+  /**
    * §69 적용 신고세액공제율 (연도별, 상속개시일/증여일 기준).
    * 결과카드·신고서 양식 율 표시용 echo. 미전달 이력 호환: 표시 측 `?? 0.03` fallback.
    */

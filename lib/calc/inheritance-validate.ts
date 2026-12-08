@@ -13,6 +13,8 @@ import { deathDateBelowTaxFloor } from "./inheritance-required-inputs";
 import { PRE_1997_INHERITANCE_TAX_MESSAGE } from "./inheritance-required-inputs";
 import { inheritancePre2000GiftsOver30B } from "./pre-2000-gift-rate-transition";
 import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "./pre-2000-gift-rate-transition";
+import { familyBusinessMultiDoneeAutoTaxBase } from "./inheritance-required-inputs";
+import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
 import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import type {
   InheritanceTaxInput,
@@ -104,6 +106,12 @@ export function validateInheritanceTaxInput(
   if (deathDateBelowTaxFloor(input.deathDate)) return PRE_1997_INHERITANCE_TAX_MESSAGE;
   // 법률 제6048호 부칙 §5 1호 — ⑫와 같은 술어
   if (inheritancePre2000GiftsOver30B(input.deathDate, input.preGiftsWithin10Years)) return PRE_2000_GIFTS_OVER_30B_MESSAGE;
+  // 조특법 §30의6② — ⑫와 같은 술어 (사전증여 목록·세액공제 목록 어느 쪽이든)
+  if (
+    familyBusinessMultiDoneeAutoTaxBase(input.preGiftsWithin10Years) ||
+    familyBusinessMultiDoneeAutoTaxBase(input.creditInput?.priorGifts)
+  )
+    return FAMILY_BUSINESS_MULTI_DONEE_MESSAGE;
   if (input.estateItems.length === 0) return "상속재산을 1개 이상 입력하세요.";
 
   // ⑧ 장례비 음수 가드 (상증령 §9②) — Zod min(0) 통과 후에도 방어적 검증

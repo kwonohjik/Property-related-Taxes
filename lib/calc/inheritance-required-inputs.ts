@@ -20,6 +20,8 @@ import type {
   InheritanceDeductionInput,
   InheritanceTaxCreditInput,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { PriorGift } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 
 /**
  * #6 자연인 상속인의 생년월일 원천이 없다 — 생년월일도, 생년월일을 도출할 수 있는 주민등록번호도 없다.
@@ -207,3 +209,20 @@ export const PRE_1997_INHERITANCE_TAX_MESSAGE =
 export function deathDateBelowTaxFloor(deathDate: string | undefined): boolean {
   return !!deathDate && /^\d{4}-\d{2}-\d{2}$/.test(deathDate) && deathDate < INHERITANCE_TAX_MIN_DATE;
 }
+
+/**
+ * 조특법 §30의6②(2019.12.31. 신설): 「주식등을 증여받고 가업을 승계한 거주자가 2인 이상인 경우에는 각 거주자가 증여받은
+ * 주식등을 1인이 모두 증여받은 것으로 보아 증여세를 부과한다. 이 경우 각 거주자가 납부하여야 하는 증여세액은 대통령령으로
+ * 정하는 방법에 따라 계산한 금액으로 한다.」 — 특례 공제는 수증자를 합쳐 하나다. 사전증여 과세표준 자동 도출
+ * (derivePriorGiftTaxBase)은 수증자마다 특례 공제를 따로 빼므로, 가업승계 특례 수증자가 2명 이상이고 과세표준을 비운
+ * 회차가 있으면 막고 직접 입력받는다(각자 몫 계산은 대통령령 위임 — 확인 필요). 수증자 구분은 엔진과 같이 doneeId
+ * (없으면 회차마다 다른 수증자). ⑧·⑫ 같은 술어.
+ */
+export function familyBusinessMultiDoneeAutoTaxBase(gifts: readonly PriorGift[] | undefined): boolean {
+  const fb = (gifts ?? []).filter((g) => g.specialTreatmentType === "family_business");
+  if (!fb.some((g) => g.giftTaxBase === undefined)) return false;
+  return new Set(fb.map((g, i) => g.doneeId ?? `__fb_${i}__`)).size >= 2;
+}
+
+export const FAMILY_BUSINESS_MULTI_DONEE_MESSAGE =
+  `가업승계 특례 증여를 받은 수증자가 2명 이상이면 과세표준을 자동 도출하지 않습니다. 이 경우 1인이 모두 증여받은 것으로 보아 증여세를 부과하고 각자 세액은 대통령령으로 정하는 방법으로 나누므로(${TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE}) 수증자마다 특례 공제를 따로 뺄 수 없습니다. 가업승계 특례 증여의 과세표준을 증여세 신고서대로 직접 입력하세요.`;

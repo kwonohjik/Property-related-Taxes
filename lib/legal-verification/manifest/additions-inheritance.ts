@@ -209,7 +209,7 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
   {
     id: "INH.FILING_TAX_CREDIT",
     citation: "상증법 §69",
-    keywords: ["상속세 과세표준을 신고한 경우", "100분의 3에 상당하는 금액을 공제", "산출세액에서 공제되거나 감면되는 금액"],
+    keywords: ["상속세 과세표준을 신고한 경우", "100분의 3에 상당하는 금액을 공제", "산출세액에서 공제되거나 감면되는 금액", "제74조에 따라 징수를 유예받은 금액"],
     keywordMode: "ALL",
   },
   {
@@ -545,6 +545,17 @@ export const INHERITANCE_ADDITIONS: VerificationRule[] = [
     keywords: [
       "공익신탁으로서 종교ㆍ자선ㆍ학술 또는 그 밖의 공익을 목적으로 하는 신탁",
       "공익법인등에 출연하는 재산의 가액은 증여세 과세가액에 산입하지 아니한다",
+    ],
+    keywordMode: "ALL",
+  },
+  // ── 조특법 §30의6② 가업승계 특례 수증자 2인 이상 1인 의제 — KoreanLaw MCP 현행(시행 2026.9.18.) 실독 2026-12-08 ──
+  {
+    // inheritance-gift.ts TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE — 사전증여 과세표준 자동 도출 차단(⑧·⑫)
+    id: "TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE",
+    citation: "조특법 §30의6②",
+    keywords: [
+      "가업을 승계한 거주자가 2인 이상인 경우에는",
+      "1인이 모두 증여받은 것으로 보아 증여세를 부과한다",
     ],
     keywordMode: "ALL",
   },

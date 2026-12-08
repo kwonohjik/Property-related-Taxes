@@ -241,9 +241,17 @@ export function runInheritanceDeductionStep(
   // override가 명시되어 있으면 그대로, 없으면 자동 계산값 사용
   const resolvedSpouseLegalShareOverride =
     input.deductionInput.spouseLegalShareOverride ?? computedSpouseLegalShare;
+  // 조특법 §30의5⑨ 후단(가업승계 §30의6⑤ 준용): 특례 증여는 §24 3호를 적용할 때 「상속세 과세가액에 가산한
+  //   증여재산가액으로 보지 아니한다」 — 가액·공제 모두 §24 3호에서 뺀다(공제 쪽은 computePriorGiftDeductionForLimit).
+  //   제정(2007.1.1. ⑧·2008.1.1. §30의6③ 준용)부터 같은 문언이라 시기 구분 없음. §19 배우자 법정상속분 분자(C)·
+  //   과세가액에는 그대로 남는다(⑨ 후단은 §24 3호에만).
+  const specialPriorGiftExcluded = (cutoffFilteredGifts ?? []).reduce(
+    (s, g) => s + (g.specialTreatmentType !== undefined ? g.giftAmount : 0),
+    0,
+  );
   // Phase D §24 — 한도 분자 보정 정보 (PASS1·PASS2 공유)
   const deductionLimitParams = {
-    totalPriorGiftAmount: priorGiftAggregated,
+    totalPriorGiftAmount: priorGiftAggregated - specialPriorGiftExcluded,
     // §24 3호 증여재산공제: 명시 입력 우선(override), 미입력 시 사전증여 내역(§53 관계/giftTaxBase)에서 자동 도출.
     priorGiftDeductionTotal:
       input.deductionInput.priorGiftDeductionTotal ??
@@ -308,6 +316,10 @@ export function runInheritanceDeductionStep(
   // (b) financialDeductionDetail — rows[] 주입 (estateItems/debtItems 종류별 집계)
   if (deductionResult.financialDeductionDetail) {
     deductionResult.financialDeductionDetail.rows = phaseDFinancialRows;
+  }
+  // (c) §24 3호에서 뺀 조특법 특례 증여가액 echo (표시 전용)
+  if (deductionResult.deductionLimitDetail && specialPriorGiftExcluded > 0) {
+    deductionResult.deductionLimitDetail.specialPriorGiftExcluded = specialPriorGiftExcluded;
   }
 
   const totalDeduction = deductionResult.totalDeduction;

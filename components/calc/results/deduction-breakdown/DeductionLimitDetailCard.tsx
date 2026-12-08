@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { DeductionLimitCeilingDetail } from "@/lib/tax-engine/types/inheritance-deduction-detail.types";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { DetailTable, DetailRow, SubTotalRow, ExpandButton, PrintExpandable } from "./shared";
 
 interface Props {
@@ -123,6 +124,14 @@ function DeductionLimitContent({
             deduction
           />
         </>
+      )}
+      {(detail.specialPriorGiftExcluded ?? 0) > 0 && (
+        <DetailRow
+          label={`창업자금·가업승계 특례 증여 — 과세가액에는 가산, §24 3호에서는 제외 (${TAX_CREDIT.STARTUP_FUND_AGGREGATION}, 가업승계는 ${TAX_CREDIT.FAMILY_BUSINESS}⑤ 준용)`}
+          value={formatKRW(detail.specialPriorGiftExcluded ?? 0)}
+          indent
+          muted
+        />
       )}
       <SubTotalRow
         label="§24 한도 (ceiling)"

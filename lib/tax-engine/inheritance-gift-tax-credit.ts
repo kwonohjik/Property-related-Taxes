@@ -36,6 +36,10 @@ import {
 import {
   calcSpecialTaxTreatment,
 } from "./credits/special-tax-treatment";
+import {
+  calcHeirLimitedGiftCredits,
+  type HeirGiftCreditBasis,
+} from "./inheritance-gift-credit-heir-limit";
 
 // ============================================================
 // 증여세액공제 (§28) — 10년 이내 증여재산 합산 시 중복 세부담 방지
@@ -61,12 +65,15 @@ import {
  * @param computedTax 상속세 산출세액 (세대생략 할증 포함)
  * @param taxBase 상속세 과세표준 (§28 ① 안분 분모, 법령 준수)
  * @param taxableEstateValue 상속세 과세가액 (taxBase 미제공 시 fallback용 + §28① 단서 임계 비교)
+ * @param heirLimitBasis §28② 후단 — 상속인·수유자별 (⑪ + §27 할증)·과세표준 상당액(배부 엔진 산출). 주면 그 수증자의 증여는
+ *   상속인별 한도 합으로, 나머지(상속인·수유자 외 수증자)만 전단 한도로 공제한다. 없으면 전부 전단(배부 전 1차 계산).
  */
 export function calcGiftTaxCredit(
   priorGifts: PriorGift[],
   computedTax: number,
   taxBase: number,
   taxableEstateValue?: number,
+  heirLimitBasis?: ReadonlyMap<string, HeirGiftCreditBasis>,
 ): { creditAmount: number; breakdown: CalculationStep[] } {
   // §28 ① 단서: 상속세 과세가액 ≤ 5억이면 증여세액공제 전면 배제
   // taxableEstateValue 미제공(undefined) 시 단서 미적용(보수적 처리 — 과대공제 방향)
@@ -122,6 +129,32 @@ export function calcGiftTaxCredit(
           amount: 0,
           lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
         },
+      ],
+    };
+  }
+
+  // §28② 후단 — 상속인·수유자가 받은 증여는 상속인별 한도의 합(inheritance-gift-credit-heir-limit.ts)
+  const isHeirGift = (g: PriorGift) => Boolean(g.doneeId && heirLimitBasis?.has(g.doneeId));
+  if (heirLimitBasis && creditableGifts.some(isHeirGift)) {
+    const heirCredits = calcHeirLimitedGiftCredits(creditableGifts.filter(isHeirGift), heirLimitBasis);
+    const others = calcGiftTaxCredit(
+      creditableGifts.filter((g) => !isHeirGift(g)),
+      computedTax,
+      taxBase,
+      taxableEstateValue,
+    );
+    const heirTotal = heirCredits.reduce((s, h) => s + h.credit, 0);
+    return {
+      creditAmount: heirTotal + others.creditAmount,
+      breakdown: [
+        ...timeBarredBreakdown,
+        {
+          label: `상속인·수유자 수증분 — 상속인별 한도(${TAX_CREDIT.GIFT_TAX_CREDIT} ② 후단) 적용 증여세액공제 합계`,
+          amount: heirTotal,
+          lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
+          note: `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도((산출세액 배부 + 세대생략 할증) × 과세표준 상당액 중 증여 과세표준 비율) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`,
+        },
+        ...(others.creditAmount > 0 ? others.breakdown : []),
       ],
     };
   }
@@ -199,6 +232,17 @@ export interface InheritanceTaxCreditParams {
    * 기본 0 (영리법인 사전증여 없음).
    */
   corporateExemptionAmount?: number;
+  /**
+   * §74 징수유예액 — §69①1호 「제74조에 따라 징수를 유예받은 금액」을 신고세액공제 기준에서 차감.
+   * 결정세액(finalTax)에서는 빼지 않는다(별지9호 ㊲에서만 뺀다). 기본 0.
+   * 증여세 §69②1호(§75 박물관자료 징수유예)는 증여세 엔진에 §75 경로가 없어 범위 밖 — §75를 구현할 때 같이 넣는다.
+   */
+  culturalHeritageDeferredTax?: number;
+  /**
+   * §28② 후단 상속인별 한도 기준값(상속인별 배부 산출 — heirGiftCreditBasisFrom). 배부 후 재계산에서만 준다.
+   * 미전달 시 전단(전체 합산) 한도 — 배부 전 1차 계산·배부 미발동(Path B).
+   */
+  heirGiftCreditBasis?: ReadonlyMap<string, HeirGiftCreditBasis>;
 }
 
 /**
@@ -217,6 +261,8 @@ export function calcInheritanceTaxCredits(
     taxBase,
     deathDate,
     corporateExemptionAmount = 0,
+    culturalHeritageDeferredTax = 0,
+    heirGiftCreditBasis,
   } = params;
 
   const totalComputedTax = computedTax + generationSkipSurcharge;
@@ -257,6 +303,7 @@ export function calcInheritanceTaxCredits(
       totalComputedTax,
       taxBase ?? 0,          // §28 ① 분모: 과세표준 우선
       taxableEstateValue,    // 과세표준 0이면 과세가액 fallback
+      heirGiftCreditBasis,   // §28② 후단 상속인별 한도 (배부 후 재계산)
     );
   allBreakdown.push(...giftBreakdown);
   appliedLaws.add(TAX_CREDIT.GIFT_TAX_CREDIT);
@@ -350,8 +397,21 @@ export function calcInheritanceTaxCredits(
   }
 
   // 4. 신고세액공제 (§69) — 나머지 금액의 3%
+  //   §69①1호: §74 징수유예액을 기준에서 차감 (결정세액에서는 빼지 않음). 기한 내 신고가 아니면 §69 자체가 없어
+  //     기준에서 빼지 않는다(종전 기준 그대로 — 상속인별 배부도 징수유예 몫을 나누지 않는다).
   //   §69①2호: 영리법인 면제세액(§3의2②)도 "산출세액에서 공제·감면되는 금액"에 해당 → 기준에서 차감.
-  const filingCreditBaseAmount = Math.max(0, remainingTax - corporateExemptionAmount);
+  const culturalDeferralForFiling = creditInput.isFiledOnTime ? culturalHeritageDeferredTax : 0;
+  const filingCreditBaseAmount = Math.max(
+    0,
+    remainingTax - corporateExemptionAmount - culturalDeferralForFiling,
+  );
+  if (culturalDeferralForFiling > 0) {
+    allBreakdown.push({
+      label: "신고세액공제 기준에서 뺀 문화유산 등 징수유예세액",
+      amount: -culturalDeferralForFiling,
+      lawRef: TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL,
+    });
+  }
   const filingResult = calcFilingCredit({
     isFiledOnTime: creditInput.isFiledOnTime,
     taxBeforeFilingCredit: filingCreditBaseAmount,
@@ -382,6 +442,8 @@ export function calcInheritanceTaxCredits(
     // §28·§29·§30 + 영리법인 면제(§3의2②) 차감 후·§69 적용 전 값(calcFilingCredit의
     // taxBeforeFilingCredit와 동일). 증여세 경로와 달리 단기재상속공제(§30)까지 반영됨.
     filingCreditBase: filingCreditBaseAmount,
+    // §69①1호로 기준에서 뺀 §74 징수유예액 echo (산식 표시용 — 옛 이력은 없음)
+    ...(culturalDeferralForFiling > 0 ? { filingCreditCulturalDeferral: culturalDeferralForFiling } : {}),
     filingCreditRate: filingResult.appliedRate,
     totalComputedTaxWithSurcharge: totalComputedTax,
     // 🔴 G-07: 결과 화면 「가산세 미포함」 고지 게이트 (표시 전용 echo)

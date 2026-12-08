@@ -65,7 +65,7 @@ export interface HeirTaxBreakdown {
   excludedFromTaxation?: number;
   /**
    * ⑩b / ⑫b 공제 한도 — 한 필드 두 의미 (D-8):
-   * - heir(spouse/child/...): §28 사전증여공제 한도 = floor(⑪ × directTaxBaseShare / taxBaseShare)
+   * - heir(spouse/child/...): §28② 후단 사전증여공제 한도 = round((⑪ + *4 할증) × 일반 증여 과세표준 / taxBaseShare)
    * - corporate: §3의2② 면제 한도 = floor(⑦ × corporateGiftTaxBase / taxBase)
    * UI는 heir.relation으로 분기하여 ⑩b/⑫b 라벨 분리 표시.
    */
@@ -117,6 +117,12 @@ export interface HeirTaxBreakdown {
    */
   priorGiftSpecialCredit?: number;
   /**
+   * 직접배부(`directTaxBaseShare`) 중 조특법 §30의5·§30의6 특례 증여의 과세표준 — 표시 전용 echo.
+   * ⑫b 한도 분자 = 직접배부 − 이 값(일반 증여 과세표준). 특례 증여세는 §28② 한도 밖(§30의5⑩)이라 분자에서 뺀다.
+   * 특례 증여가 없으면 undefined.
+   */
+  priorGiftSpecialTaxBase?: number;
+  /**
    * 특례 증여세액이 이 상속인의 ⑪ + 할증을 넘어 ⑫c에서 잘라 낸 금액(잘라 낸 뒤 ⑫c 특례분 = priorGiftSpecialCredit).
    * 잘라 낸 금액은 다른 납세의무자에게 납부비율로 배부한다(그쪽 priorGiftOverflowShare). 잘림이 없으면 undefined.
    */
@@ -129,6 +135,12 @@ export interface HeirTaxBreakdown {
    * 직접 정한 해석례는 없다(확인 필요) — 결과 화면이 고지한다.
    */
   otherCreditShare?: number;
+  /**
+   * 상증법 §69①1호 — 이 납세의무자 ⑭ 기준에서 뺀 §74 징수유예 몫. ⑭ = round((⑬ − 이 값) × 율), ⑮ = ⑬ − ⑭.
+   * 문화유산을 받은 상속인에게 귀속하고 넘치면 다른 납세의무자에게 납부비율로 재배부(귀속 방식 확인 필요).
+   * 0보다 클 때만 채운다 — 옛 이력은 없다.
+   */
+  culturalDeferralShare?: number;
   /**
    * 영리법인 유증분 §3의2② 면제세액 (부표 5 ⑤의 유증분) — 영리법인 행에서만 채운다.
    * = 유증분 과세표준상당액 기준 상증령 §3① 비율 세액(= 이 행의 computedTaxShare).
@@ -195,6 +207,12 @@ export interface HeirAllocationResult {
   otherCreditUnallocated?: number;
   /** 특례 ⑫c가 수증 상속인 세액을 넘어 다른 납세의무자에게 배부한 ⑫c 초과분 합(조특법 §30의5⑩·§30의6⑤). 0이면 생략. */
   priorGiftOverflowTotal?: number;
+  /** §69①1호 — 납세의무자에게 귀속한 §74 징수유예 몫 합(징수유예가 있을 때만) */
+  culturalDeferralTotal?: number;
+  /** 징수유예 몫 중 수령 상속인 ⑬을 넘거나 비납세자가 받아 다른 납세의무자에게 다시 배부한 금액 합. 0이면 생략 */
+  culturalDeferralRedistributed?: number;
+  /** 납세의무자 ⑬을 모두 써도 남아 배부하지 못한 징수유예 몫. 0이면 생략 */
+  culturalDeferralUnallocated?: number;
   breakdown: CalculationStep[];
 }
 

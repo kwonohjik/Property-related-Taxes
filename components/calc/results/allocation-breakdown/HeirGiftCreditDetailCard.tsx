@@ -2,9 +2,10 @@
 
 /**
  * ⑥ 상속인 및 수유자의 증여세액 공제 (⑫) — HeirGiftCreditDetailCard (§28)
- * ⓐ 증여세 산출세액 / ⓑ 한도(⑪×직접배부÷⑥㉢) / ⓒ Min. 영리법인 제외.
+ * ⓐ 증여세 산출세액 / ⓑ 한도((⑪ + *4 세대생략 할증) × 일반 증여 과세표준 / ⑥㉢) / ⓒ Min. 영리법인 제외.
+ *   일반 증여 과세표준 = 직접배부 − 특례 증여 과세표준(조특법 §30의5⑩ — 특례분은 §28② 한도 밖).
  * echo: perHeir[h].priorGiftComputedTax/priorGiftCreditLimit/priorGiftCredit/computedTaxShare/
- *       directTaxBaseShare/taxBaseShare
+ *       directTaxBaseShare/priorGiftSpecialTaxBase/taxBaseShare
  */
 
 import { useState } from "react";
@@ -57,6 +58,13 @@ export function HeirGiftCreditDetailCard({
             const specialKept = p.priorGiftSpecialCredit ?? 0;
             const specialFull = specialKept + specialCut;
             const name = labelOf(h.id, heirs);
+            // ⓑ 각자가 납부할 상속세액 = ⑪ + 그 상속인 §27 할증(*4) — 할증이 있으면 두 항을 나눠 보인다(엔진 ⑫b와 같음).
+            // ⓑ 분자 = 일반 증여 과세표준. 특례 과세표준이 있으면 직접배부에서 뺀 값을 보인다(엔진 ⑫b 분자와 같음).
+            const specialTaxBase = p.priorGiftSpecialTaxBase ?? 0;
+            const numerator =
+              specialTaxBase > 0
+                ? `일반 증여 과세표준 ${formatKRW(p.directTaxBaseShare - specialTaxBase)} (직접배부 ${formatKRW(p.directTaxBaseShare)} − 특례 증여 과세표준 ${formatKRW(specialTaxBase)})`
+                : `직접배부 ${formatKRW(p.directTaxBaseShare)}`;
             return (
               <div key={h.id}>
                 <DetailRow
@@ -67,9 +75,13 @@ export function HeirGiftCreditDetailCard({
                 <DetailRow
                   label={
                     <>
-                      = 산출세액 배부 {formatKRW(p.computedTaxShare)} ×{" "}
+                      ={" "}
+                      {p.generationSkipSurcharge > 0
+                        ? `(산출세액 배부 ${formatKRW(p.computedTaxShare)} + 세대생략 할증 ${formatKRW(p.generationSkipSurcharge)})`
+                        : `산출세액 배부 ${formatKRW(p.computedTaxShare)}`}{" "}
+                      ×{" "}
                       <Frac
-                        top={`직접배부 ${formatKRW(p.directTaxBaseShare)}`}
+                        top={numerator}
                         bottom={`과세표준상당액 ${formatKRW(p.taxBaseShare)}`}
                       />
                     </>

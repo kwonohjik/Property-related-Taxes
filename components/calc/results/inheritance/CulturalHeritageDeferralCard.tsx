@@ -11,6 +11,7 @@
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 
 const HERITAGE_LABEL: Record<string, string> = {
   heritage_data: "1호 문화유산자료등",
@@ -55,6 +56,8 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
   const exemptedPayable = bequestCorporateExemptedPayable(result);
   const afterDeferral = Math.max(0, result.finalTax - deferred);
   const payable = afterDeferral + exemptedPayable + underreportPenalty + latePaymentPenalty;
+  const deductedFromFilingBase =
+    result.creditDetail?.filingCreditCulturalDeferral !== undefined && result.creditDetail?.isFiledOnTime === true;
 
   return (
     <div className="rounded-xl border border-emerald-200 bg-emerald-50/40 p-4 dark:border-emerald-800 dark:bg-emerald-950/30">
@@ -112,6 +115,14 @@ export function CulturalHeritageDeferralCard({ result }: { result: InheritanceTa
             </tbody>
           </table>
         </div>
+      )}
+
+      {/* 엔진이 실제로 §69 기준에서 뺐을 때만(echo) — 옛 이력(echo 없음)·기한 내 신고가 아닌 경우(§69 없음)는 표시하지 않는다 */}
+      {deductedFromFilingBase && (
+        <p className="mt-2 text-xs text-emerald-800 dark:text-emerald-200" data-testid="cultural-deferral-filing-base-note">
+          신고세액공제는 이 징수유예세액을 뺀 금액을 기준으로 계산합니다 ({TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL}). 결정세액에서는
+          빼지 않고 납부할 세액에서만 뺍니다.
+        </p>
       )}
 
       <div className="mt-3 rounded-md border border-amber-200 bg-amber-50/70 p-2 text-xs text-amber-800 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">

@@ -90,11 +90,12 @@ describe("R2 — 안분 전부터 ⑬ 음수인 상속인: 음수 ⑬ 유지(Σ�
   const G: PriorGift = { giftDate: "2022-01-01", isHeir: true, doneeId: "ch", giftAmount: 1_000_000_000, giftTaxPaid: 300_000_000 } as PriorGift;
   const items = [cash("a", "sp", 3e9)];
 
-  it("[대조군] 공제 없음 — 종전 그대로(장남 ⑬ −24,583·Σ⑮ − 결정세액 = −2)", () => {
+  it("[대조군] 공제 없음 — 장남 ⑬ −24,583 · Σ⑮ = 결정세액(요약 §28이 상속인별 후단 한도 합이라 가드 통과)", () => {
     const r = calcInheritanceTax(mk({ items, gifts: [G] }));
     expect(per(r, "ch").preFilingCreditTax).toBe(-24_583);
     expect(per(r, "ch").otherCreditShare).toBeUndefined();
-    expect(sum(r, "finalTax") - r.finalTax).toBe(-2);
+    // 종전 −2: 요약 §28이 전단 floor라 Σ⑬ ≠ 요약 §69 기준 → 가드 미통과. §28② 후단 상속인별 한도 합으로 같아졌다.
+    expect(sum(r, "finalTax") - r.finalTax).toBe(0);
   });
 
   it("§29 3천만: 장남 ⑬ 음수 유지 · 배우자가 3천만 전부 흡수 · 장남 몫 이동 26,024,744 재배부 · Σ⑬·Σ⑮ 항등식 ±2", () => {

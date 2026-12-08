@@ -44,6 +44,7 @@ import { Step4DeductionGroup } from "./Step4DeductionGroup";
 import { CasualtyLossSection } from "./CasualtyLossSection";
 import { InheritanceReviewSummary } from "./InheritanceReviewSummary";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import { Step4DeductionChecklist } from "./Step4DeductionChecklist";
 import { isManualItemActive } from "@/lib/calc/inheritance-deduction-checklist";
 import { resolveInheritanceFilingStatus } from "./shared";
@@ -469,7 +470,7 @@ export function Step4({
                 label="사전증여 증여재산공제 합계 (§24 분자 차감)"
                 value={form.priorGiftDeductionTotal}
                 onChange={(v) => set({ priorGiftDeductionTotal: v })}
-                hint="사전증여마다 그 증여일의 한도로 적용받은 증여재산공제의 합"
+                hint={`사전증여마다 그 증여일의 한도로 적용받은 증여재산공제의 합. 창업자금·가업승계 특례 증여에서 공제한 금액은 넣지 않습니다 — 특례 증여는 §24 3호에서 가산한 증여재산으로 보지 않아 가액과 공제가 함께 빠집니다(${TAX_CREDIT.STARTUP_FUND_AGGREGATION}, 가업승계는 ${TAX_CREDIT.FAMILY_BUSINESS}⑤ 준용).`}
               />
             )}
 

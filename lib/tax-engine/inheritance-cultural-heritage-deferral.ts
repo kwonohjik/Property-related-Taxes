@@ -6,13 +6,19 @@
  *   징수유예세액 = 상속세산출세액 × [ §74①각호 재산가액 ÷ 상속재산(§13 가산증여 포함) ]
  *   - 분모는 §13 사전증여 포함, §15 추정상속재산 제외(시행령 §76① 문언).
  *   - 차액 방식(문화재 포함/제외 산출세액 차감)은 명시적으로 배척 → 비례 곱셈만.
- *   - finalTax(결정세액) 불변 — echo. 별지9호 ㉗ 표시 + ㊲(납부세액)에서만 차감.
+ *   - finalTax(결정세액)에서는 빼지 않는다 — 별지9호 ㉗ 표시 + ㊲(납부세액)에서만 차감.
+ *     단 §69①1호에 따라 신고세액공제 기준에서는 뺀다(calcInheritanceTaxCredits culturalHeritageDeferredTax).
+ *   - 2022.12.31. 이전 상속개시분의 3호·4호 항목은 구 §12 2호 비과세라 여기서 빼고
+ *     (inheritance-legacy-cultural-nontaxable.ts) 분모(상속재산)에는 그대로 둔다 — 다른 비과세 재산과 같은 처리다.
+ *     분모에 비과세·과세가액 불산입 재산을 넣을지는 §76① 분모 해석례(서일46014-10683 — 과세가액 상당액) 별건과
+ *     함께 정한다(확인 필요). 같은 상속에 1호·2호 징수유예 자산이 함께 있으면 그 결정에 따라 징수유예액이 달라진다.
  *
  * 사후관리(§74② 유상양도 즉시징수)·담보 입력(§74④⑤)은 본 PR 범위 외(안내 warning만).
  */
 
 import { calculateProration } from "./tax-utils";
 import { INH } from "./legal-codes";
+import { isLegacyNonTaxableCulturalHeritage } from "./inheritance-legacy-cultural-nontaxable";
 import type {
   CalculationStep,
   CulturalHeritageDeferralDetail,
@@ -30,7 +36,8 @@ const COLLATERAL_EXEMPTIBLE: ReadonlySet<HeritageType> = new Set<HeritageType>([
 /**
  * 징수유예 차감 후 납부할세액 — 0 하한 (별지9호 ㊶ b41 정합).
  * 징수유예(§76① 산출세액 기준)가 결정세액(finalTax, 세액공제 반영) 초과 시 음수 방지.
- * finalTax·deferredTax는 서로 다른 기준(결정세액 vs 산출세액)이라 deferred > finalTax 가능.
+ * §69 기준에서는 징수유예를 빼므로 신고세액공제 때문에 넘치지는 않지만, §28 등 다른 공제가 크면
+ * deferred > finalTax가 될 수 있다.
  */
 export function netTaxAfterCulturalDeferral(
   finalTax: number,
@@ -49,6 +56,8 @@ export interface CulturalHeritageDeferralParams {
   grossEstateValue: number;
   /** §13 사전증여 합 */
   priorGiftAggregated: number;
+  /** 상속개시일 — 2023.1.1. 전이면 3호·4호 항목은 구 §12 2호 비과세라 징수유예 대상에서 뺀다. 미전달 시 게이트 없음 */
+  deathDate?: string;
 }
 
 export interface CulturalHeritageDeferralResult {
@@ -70,9 +79,12 @@ export function calcCulturalHeritageDeferral(
     computedTax,
     grossEstateValue,
     priorGiftAggregated,
+    deathDate,
   } = params;
 
-  const culturalItems = estateItems.filter((i) => i.culturalHeritageType != null);
+  const culturalItems = estateItems.filter(
+    (i) => i.culturalHeritageType != null && !isLegacyNonTaxableCulturalHeritage(i, deathDate),
+  );
   if (culturalItems.length === 0) {
     return { deferredTax: 0, detail: null, breakdown: [], lawApplied: false };
   }

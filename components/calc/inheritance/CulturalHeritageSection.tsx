@@ -14,6 +14,9 @@ import { ToggleCard } from "@/components/calc/inputs/ToggleCard";
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { RadioCardGroup } from "@/components/calc/inputs/RadioCardGroup";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { isLegacyNonTaxableCulturalHeritage } from "@/lib/tax-engine/inheritance-legacy-cultural-nontaxable";
+import { EXEMPTION } from "@/lib/tax-engine/legal-codes";
 
 type HeritageType = NonNullable<EstateItem["culturalHeritageType"]>;
 
@@ -43,11 +46,14 @@ const HERITAGE_OPTIONS: { value: HeritageType; label: string; description: strin
 export interface CulturalHeritageSectionProps {
   item: EstateItem;
   onUpdate: (updated: EstateItem) => void;
+  /** 상속개시일 — 2023.1.1. 전이면 3호·4호는 구 §12 2호 비과세 안내 (엔진과 같은 판정 헬퍼) */
+  deathDate?: string;
 }
 
-export function CulturalHeritageSection({ item, onUpdate }: CulturalHeritageSectionProps) {
+export function CulturalHeritageSection({ item, onUpdate, deathDate }: CulturalHeritageSectionProps) {
   const type = item.culturalHeritageType;
-  const isCollateralExemptible = type === "designated" || type === "natural_monument";
+  const isLegacyNonTaxable = isLegacyNonTaxableCulturalHeritage(item, deathDate);
+  const isCollateralExemptible = !isLegacyNonTaxable && (type === "designated" || type === "natural_monument");
 
   return (
     <ToggleCard
@@ -71,6 +77,14 @@ export function CulturalHeritageSection({ item, onUpdate }: CulturalHeritageSect
         onChange={(v) => onUpdate({ ...item, culturalHeritageType: v })}
         options={HERITAGE_OPTIONS}
       />
+      {isLegacyNonTaxable && (
+        <ToneCard tone="amber" className="mt-2">
+          <p data-testid={`cultural-heritage-legacy-nontaxable-${item.id}`} className="text-xs">
+            2022.12.31. 이전 상속개시분의 국가지정·시도지정문화재(천연기념물 포함)는 징수유예가 아니라{" "}
+            {EXEMPTION.INH_LEGACY_CULTURAL_NONTAXABLE} 비과세로 상속세 과세가액에서 뺍니다 (법률 제19195호 부칙 §6 경과조치).
+          </p>
+        </ToneCard>
+      )}
       {isCollateralExemptible && (
         <div className="mt-2 rounded-md border border-sky-200 bg-sky-50/70 p-2 text-xs text-sky-800 dark:border-sky-800 dark:bg-sky-950/40 dark:text-sky-200">
           3·4호 재산은 담보 제공이 면제될 수 있습니다 (상증법 §74⑤). 세무서에 신청 시 확인하세요.
