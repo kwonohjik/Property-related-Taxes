@@ -79,7 +79,7 @@ export function calcGiftTaxCredit(
       breakdown: [
         {
           label:
-            `증여세액공제 배제 — 상속세 과세가액(${taxableEstateValue.toLocaleString()}) ≤ 5억원 (${TAX_CREDIT.GIFT_TAX_CREDIT} ① 단서)`,
+            `증여세액공제 배제 — 상속세 과세가액(${taxableEstateValue.toLocaleString("ko-KR")}) ≤ 5억원 (${TAX_CREDIT.GIFT_TAX_CREDIT} ① 단서)`,
           amount: 0,
           lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
           note:
@@ -153,7 +153,7 @@ export function calcGiftTaxCredit(
     breakdown.push({
       label: `${TAX_CREDIT.GIFT_TAX_CREDIT} ① 안분 한도 (산출세액 × (증여세 과세표준) ÷ (상속세 과세표준))`,
       amount: ratioLimit,
-      note: `사전증여 과세표준 ${totalGiftTaxBase.toLocaleString()} / 상속세 과세표준 ${denominator.toLocaleString()}`,
+      note: `사전증여 과세표준 ${totalGiftTaxBase.toLocaleString("ko-KR")} / 상속세 과세표준 ${denominator.toLocaleString("ko-KR")}`,
     });
   }
 
@@ -161,7 +161,7 @@ export function calcGiftTaxCredit(
     breakdown.push({
       label: "안분 한도 적용 후 증여세액공제",
       amount: creditAmount,
-      note: `초과 ${(totalGiftTaxPaid - ratioLimit).toLocaleString()} 불공제`,
+      note: `초과 ${(totalGiftTaxPaid - ratioLimit).toLocaleString("ko-KR")} 불공제`,
     });
   }
 
@@ -489,13 +489,13 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
       label: `§58 ① 한도 — ⑦ × ⑤_prior / ⑤`,
       amount: limit58,
       lawRef: GIFT_LAW.PRIOR_TAX_CREDIT_LIMIT_FORMULA,
-      note: `${computedTax.toLocaleString()} × ${priorGiftAddedTaxBase.toLocaleString()} / ${aggregatedTaxBase.toLocaleString()}`,
+      note: `${computedTax.toLocaleString("ko-KR")} × ${priorGiftAddedTaxBase.toLocaleString("ko-KR")} / ${aggregatedTaxBase.toLocaleString("ko-KR")}`,
     });
     allBreakdown.push({
       label: `§58 ① 공제액 — 가산 산출세액과 한도 중 작은 금액`,
       amount: -priorPaidCredit,
       lawRef: GIFT_LAW.PRIOR_TAX_CREDIT,
-      note: `가산 산출세액 ${priorGiftComputedTax.toLocaleString()}, 한도 ${limit58.toLocaleString()}`,
+      note: `가산 산출세액 ${priorGiftComputedTax.toLocaleString("ko-KR")}, 한도 ${limit58.toLocaleString("ko-KR")}`,
     });
     appliedLaws.add(GIFT_LAW.PRIOR_TAX_CREDIT);
     appliedLaws.add(GIFT_LAW.PRIOR_TAX_CREDIT_LIMIT_FORMULA);
@@ -506,7 +506,7 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
       label: `기납부세액공제 (${GIFT_LAW.PRIOR_TAX_CREDIT} ①) — Legacy 단순 차감`,
       amount: -priorPaidCredit,
       lawRef: GIFT_LAW.PRIOR_TAX_CREDIT,
-      note: `과거 납부액 ${priorGiftTaxPaid.toLocaleString()}, 산출세액 한도 적용 (Phase A 산식 미사용)`,
+      note: `과거 납부액 ${priorGiftTaxPaid.toLocaleString("ko-KR")}, 산출세액 한도 적용 (Phase A 산식 미사용)`,
     });
     appliedLaws.add(GIFT_LAW.PRIOR_TAX_CREDIT);
   }

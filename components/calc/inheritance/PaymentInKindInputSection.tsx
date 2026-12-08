@@ -44,7 +44,7 @@ function SecuritiesAcceptanceFields({ form, set }: { form: FormState; set: FormS
     .filter((o) => o.shares > 0)
     .map(({ item, shares }) => ({
       value: item.id,
-      label: `${item.name || "이름 없는 주식"} (${shares.toLocaleString()}주)`,
+      label: `${item.name || "이름 없는 주식"} (${shares.toLocaleString("ko-KR")}주)`,
     }));
   return (
     <ToggleCard

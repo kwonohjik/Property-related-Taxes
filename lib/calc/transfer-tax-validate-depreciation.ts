@@ -45,7 +45,7 @@ export function validateDepreciation(
   if (a.assetKind !== "general_building" && !isMixed && isActualPurchase && acquisition > 0 && dep > acquisition) {
     return fieldError(
       "depreciationAmount",
-      `${label}: 감가상각비(${dep.toLocaleString()})가 취득가액(${acquisition.toLocaleString()})보다 클 수 없습니다. 취득가액에서 공제할 수 있는 한도는 취득가액까지입니다 (소득세법 §97③).`,
+      `${label}: 감가상각비(${dep.toLocaleString("ko-KR")})가 취득가액(${acquisition.toLocaleString("ko-KR")})보다 클 수 없습니다. 취득가액에서 공제할 수 있는 한도는 취득가액까지입니다 (소득세법 §97③).`,
     );
   }
   return null;

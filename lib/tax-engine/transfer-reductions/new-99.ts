@@ -365,7 +365,7 @@ export function evaluateNew99(input: New99Input): New99Result {
     formulaSteps.push({
       label: "5년 이내 양도 — 양도소득금액 전액 차감",
       value: reducible,
-      formula: `취득일부터 양도일까지 발생한 양도소득금액 ${input.transferIncome.toLocaleString()} 전체를 과세대상소득금액에서 차감 (조특령 §99①1호)`,
+      formula: `취득일부터 양도일까지 발생한 양도소득금액 ${input.transferIncome.toLocaleString("ko-KR")} 전체를 과세대상소득금액에서 차감 (조특령 §99①1호)`,
     });
   } else {
     // 안분 — 필요 기준시가 검증
@@ -388,7 +388,7 @@ export function evaluateNew99(input: New99Input): New99Result {
     formulaSteps.push({
       label: variant ? "재개발·재건축 신축주택 안분 (조특령 §99①)" : "5년간 발생 양도소득금액 안분 (조특령 §99①2호)",
       value: reducible,
-      formula: `양도소득금액 ${input.transferIncome.toLocaleString()} × (${numerLabel} ${numerator.toLocaleString()}) ÷ (양도 당시 기준시가 − ${denomLabel} ${denominator.toLocaleString()})`,
+      formula: `양도소득금액 ${input.transferIncome.toLocaleString("ko-KR")} × (${numerLabel} ${numerator.toLocaleString("ko-KR")}) ÷ (양도 당시 기준시가 − ${denomLabel} ${denominator.toLocaleString("ko-KR")})`,
     });
   }
 

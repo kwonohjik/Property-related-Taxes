@@ -205,8 +205,8 @@ export function evaluateRental974(input: Rental97EvaluationInput): Rental97Resul
       reasons.push({
         code: "OFFICIAL_PRICE_OVER_CAP",
         message:
-          `임대개시일 당시 기준시가 합계 ${std.toLocaleString()}원 — ` +
-          `한도 ${cap.toLocaleString()}원 초과 (소령 §167의3①2호 ${isPurchase ? "가목" : "다목"}). ` +
+          `임대개시일 당시 기준시가 합계 ${std.toLocaleString("ko-KR")}원 — ` +
+          `한도 ${cap.toLocaleString("ko-KR")}원 초과 (소령 §167의3①2호 ${isPurchase ? "가목" : "다목"}). ` +
           "장기임대주택에 해당하지 않아 §97의4를 적용할 수 없습니다.",
         legalBasis: "소득세법 시행령 §167의3①2호",
       });

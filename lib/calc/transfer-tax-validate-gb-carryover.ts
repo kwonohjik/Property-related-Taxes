@@ -148,7 +148,7 @@ export function validateGbCarryover(asset: AssetForm, label: string, formTransfe
     // 영 §163의2②2호 분자 = 평가액 − 당초 증여 때 인수한 채무(「상속세 및 증여세법」 제47조 제1항).
     const sum = parts.reduce((s, [p]) => s + carryoverGiftTaxedValue(parseAmount(p?.giftDateValuation), carryoverAssumedDebt(c, p)), 0);
     if (sum > giftTaxBase)
-      return `${label}: 파트별 증여세 과세가액(증여 당시 평가액 − 당초 증여 때 인수한 채무) 합계(${sum.toLocaleString()}원)가 증여세 과세가액(${giftTaxBase.toLocaleString()}원)을 초과합니다${c.giftDebtAssumed ? "" : DEBT_HINT}.`;
+      return `${label}: 파트별 증여세 과세가액(증여 당시 평가액 − 당초 증여 때 인수한 채무) 합계(${sum.toLocaleString("ko-KR")}원)가 증여세 과세가액(${giftTaxBase.toLocaleString("ko-KR")}원)을 초과합니다${c.giftDebtAssumed ? "" : DEBT_HINT}.`;
   }
   return null;
 }
@@ -180,7 +180,7 @@ function validateGbBgGiftTax(asset: AssetForm, label: string, onBuilding: boolea
     if (debtIssue) return debtIssue;
     // 토지분 칸 자산 전체 — PR-2(#2592) 전 화면은 이 칸을 자산 전체로 받았다. 저장 시점으로 골라낼 수 없어 문구로만 알린다(계획서 V-5 · a).
     if (numerator > base)
-      return fieldError("buildingCarryover.giftDateValuation", `${label}: 토지분·건물분 증여세 과세가액(증여 당시 평가액 − 당초 증여 때 인수한 채무) 합계(지분 몫 ${numerator.toLocaleString()}원)가 증여세 과세가액(${base.toLocaleString()}원)을 초과합니다 — 토지분 칸에 자산 전체 평가액을 넣었는지 확인하세요${debtHint}.`);
+      return fieldError("buildingCarryover.giftDateValuation", `${label}: 토지분·건물분 증여세 과세가액(증여 당시 평가액 − 당초 증여 때 인수한 채무) 합계(지분 몫 ${numerator.toLocaleString("ko-KR")}원)가 증여세 과세가액(${base.toLocaleString("ko-KR")}원)을 초과합니다 — 토지분 칸에 자산 전체 평가액을 넣었는지 확인하세요${debtHint}.`);
     return null;
   }
   const debtIssue = assumedDebtIssue(c, c, label, onBuilding);
@@ -188,7 +188,7 @@ function validateGbBgGiftTax(asset: AssetForm, label: string, onBuilding: boolea
   if (!(numerator > 0))
     return fieldError(onBuilding ? "buildingCarryover.giftDateValuation" : "carryover.giftDateValuation", `${label}: 증여 당시 평가액을 입력하세요 — 증여세 상당액 안분의 분자입니다 (「소득세법 시행령」 제163조의2 제2항 제2호).`);
   if (numerator > base)
-    return fieldError(onBuilding ? "buildingCarryover.giftDateValuation" : "carryover.giftDateValuation", `${label}: 증여세 과세가액(증여 당시 평가액 − 당초 증여 때 인수한 채무, 지분 몫 ${numerator.toLocaleString()}원)이 신고서의 증여세 과세가액(${base.toLocaleString()}원)을 초과합니다${debtHint}.`);
+    return fieldError(onBuilding ? "buildingCarryover.giftDateValuation" : "carryover.giftDateValuation", `${label}: 증여세 과세가액(증여 당시 평가액 − 당초 증여 때 인수한 채무, 지분 몫 ${numerator.toLocaleString("ko-KR")}원)이 신고서의 증여세 과세가액(${base.toLocaleString("ko-KR")}원)을 초과합니다${debtHint}.`);
   return null;
 }
 

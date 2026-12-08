@@ -96,7 +96,7 @@ function validateLot(h: ExitTaxHolding, detail: ExitTaxHoldingResult | undefined
   }
   if (at.shareCount > h.shareCount) {
     throw invalid(
-      `${name}: 실제 양도 주식 수 ${at.shareCount.toLocaleString()}주가 보유 주식 수 ${h.shareCount.toLocaleString()}주보다 많습니다`,
+      `${name}: 실제 양도 주식 수 ${at.shareCount.toLocaleString("ko-KR")}주가 보유 주식 수 ${h.shareCount.toLocaleString("ko-KR")}주보다 많습니다`,
       `${base}.shareCount`,
     );
   }
@@ -361,14 +361,14 @@ export function calcHoldingActualTransfers(
   if (partial.length > 0) {
     warnings.push(
       `일부만 양도한 종목(${partial
-        .map((l) => `${l.h.stockName} ${l.h.actualTransfer?.shareCount.toLocaleString()}/${l.h.shareCount.toLocaleString()}주`)
+        .map((l) => `${l.h.stockName} ${l.h.actualTransfer?.shareCount.toLocaleString("ko-KR")}/${l.h.shareCount.toLocaleString("ko-KR")}주`)
         .join(", ")})은 양도한 주식 수만큼만 조정공제·외국납부세액공제를 계산했고 양도하지 않은 주식은 계산에 넣지 않았습니다`,
     );
   }
   if (bucketDetails.length >= 2 && lots.length > 0) {
     warnings.push(
       `조정공제는 구분별 세율로 계산했습니다(${[...bucketAdjustments]
-        .map(([b, v]) => `${BUCKET_LABEL[b]} ${v.adjustmentDeduction.toLocaleString()}원`)
+        .map(([b, v]) => `${BUCKET_LABEL[b]} ${v.adjustmentDeduction.toLocaleString("ko-KR")}원`)
         .join(", ")}) — §118의12①이 「제118조의11에 따른 세율」이라고만 하고 호가 섞일 때의 적용 방식을 정하지 않아 확인 필요`,
     );
   }

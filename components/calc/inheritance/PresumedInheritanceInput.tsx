@@ -155,7 +155,7 @@ function PresumedTable({ items, deathDate, selectedId, onSelect }: PresumedTable
                 </td>
                 <td className="pr-2 py-1.5 text-xs text-right font-mono tabular-nums whitespace-nowrap">
                   {result.addedAmount > 0 ? (
-                    result.addedAmount.toLocaleString()
+                    result.addedAmount.toLocaleString("ko-KR")
                   ) : (
                     <span className="text-gray-600 dark:text-gray-400">0</span>
                   )}

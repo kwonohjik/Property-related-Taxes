@@ -109,14 +109,14 @@ export function PaymentInKindAcceptanceBlock({
       <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">
         유가증권 수납가액 ({TAX_CREDIT.PAYMENT_IN_KIND_ACCEPTANCE})
       </p>
-      <Row label={`종목 · 주식 수`} value={`${item.name || "이름 없는 주식"} · ${shares.toLocaleString()}주`} />
+      <Row label={`종목 · 주식 수`} value={`${item.name || "이름 없는 주식"} · ${shares.toLocaleString("ko-KR")}주`} />
       <Row
         label={requestedFromLimit ? "물납신청세액 (희망 물납액 미입력 → 허용한도)" : "물납신청세액"}
         value={formatKRW(requestedTax)}
       />
       <Row label="평가기준일 현재 가액 (상속재산 평가액)" value={formatKRW(baseTotalValue)} />
       <Row
-        label={`발송일 전일 전체평가액 = ${formatKRW(noticeUnitValue)}원 × ${shares.toLocaleString()}주`}
+        label={`발송일 전일 전체평가액 = ${formatKRW(noticeUnitValue)}원 × ${shares.toLocaleString("ko-KR")}주`}
         value={formatKRW(r.noticeTotalValue)}
       />
       {r.thresholdPercent != null && (
@@ -156,7 +156,7 @@ export function PaymentInKindAcceptanceBlock({
             물납할 주식 수 = <Frac top="물납신청세액 × 주식 수" bottom="수납가액" /> (1주 미만 버림)
           </>
         }
-        value={`${r.sharesToPay.toLocaleString()}주`}
+        value={`${r.sharesToPay.toLocaleString("ko-KR")}주`}
         strong
       />
       <Row label="물납할 주식의 수납가액" value={formatKRW(r.paidValue)} />

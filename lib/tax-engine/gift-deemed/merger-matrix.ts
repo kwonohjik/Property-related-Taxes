@@ -95,7 +95,7 @@ export function calcMergerMatrix(input: MergerInput): DeemedGiftResult {
         ? `${r.name} 제외 전 산출 이익 (${r.excludedReason === NOT_MAJOR_SHAREHOLDER_REASON ? "대주주등 아님" : "영리법인 수증자"} — 과세 제외)`
         : `${r.name} 증여재산가액${r.applied ? "" : " (기준금액 미만 제외)"}`,
       amount: r.applied || r.excludedReason ? r.netGain : 0,
-      note: r.selfGift > 0 ? `차감전 ${r.grossGain.toLocaleString()} − 자기증여 ${r.selfGift.toLocaleString()}` : undefined,
+      note: r.selfGift > 0 ? `차감전 ${r.grossGain.toLocaleString("ko-KR")} − 자기증여 ${r.selfGift.toLocaleString("ko-KR")}` : undefined,
     })),
     { label: "증여재산가액 합계", amount: totalDeemedGift, lawRef: GIFT.MERGER, note: "§38 주주 매트릭스" },
   ];

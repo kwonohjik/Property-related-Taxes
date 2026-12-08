@@ -205,8 +205,8 @@ function calcInstallmentTaxBase(
     const stdValue = input.standardValue ?? 0;
     if (stdValue > 0 && totalInstallment < Math.floor(stdValue * ACQUISITION_CONST.RELATED_PARTY_MIN_RATIO)) {
       warnings.push(
-        `특수관계인 간 연부취득으로, 합산금액(${totalInstallment.toLocaleString()}이 ` +
-        `시가표준액의 70%(${Math.floor(stdValue * ACQUISITION_CONST.RELATED_PARTY_MIN_RATIO).toLocaleString()}에 미달합니다. ` +
+        `특수관계인 간 연부취득으로, 합산금액(${totalInstallment.toLocaleString("ko-KR")}이 ` +
+        `시가표준액의 70%(${Math.floor(stdValue * ACQUISITION_CONST.RELATED_PARTY_MIN_RATIO).toLocaleString("ko-KR")}에 미달합니다. ` +
         `과세관청이 시가인정액으로 과세표준을 경정할 수 있습니다 (§10의3②).`
       );
     }
@@ -216,14 +216,14 @@ function calcInstallmentTaxBase(
   const stdValue = input.standardValue ?? 0;
   if (!input.isRelatedParty && stdValue > 0 && totalInstallment < stdValue) {
     warnings.push(
-      `연부취득 합산금액(${totalInstallment.toLocaleString()}이 ` +
-      `시가표준액(${stdValue.toLocaleString()}보다 낮습니다.`
+      `연부취득 합산금액(${totalInstallment.toLocaleString("ko-KR")}이 ` +
+      `시가표준액(${stdValue.toLocaleString("ko-KR")}보다 낮습니다.`
     );
   }
 
   warnings.push(
     `연부취득(일괄 신고 기준): ${installments.length}회차 합산 ` +
-    `${totalInstallment.toLocaleString()}원을 과세표준으로 사용합니다. ` +
+    `${totalInstallment.toLocaleString("ko-KR")}원을 과세표준으로 사용합니다. ` +
     `각 회차마다 지급일로부터 60일 이내 별도 신고·납부 의무가 있습니다 (§10의3, 시행령 §20⑤).`
   );
 
@@ -248,7 +248,7 @@ function calcOnerousTaxBase(
   // 실거래가가 시가표준액보다 낮으면 경고 (과세관청이 시가표준액으로 경정 가능)
   if (input.reportedPrice < standardValue && standardValue > 0) {
     warnings.push(
-      `신고가액(${input.reportedPrice.toLocaleString()}이 시가표준액(${standardValue.toLocaleString()} 미만입니다. 과세관청이 시가표준액으로 경정할 수 있습니다.`
+      `신고가액(${input.reportedPrice.toLocaleString("ko-KR")}이 시가표준액(${standardValue.toLocaleString("ko-KR")} 미만입니다. 과세관청이 시가표준액으로 경정할 수 있습니다.`
     );
   }
 
@@ -282,7 +282,7 @@ function calcGratuitousTaxBase(
 
   if (!useStandardPrice && input.marketValue && input.marketValue > 0) {
     // 시가인정액(매매사례가액·감정가) 사용 — 지방세법 §10의2(무상취득 과세표준)
-    warnings.push(`무상취득 — 시가인정액(${input.marketValue.toLocaleString()}) 적용`);
+    warnings.push(`무상취득 — 시가인정액(${input.marketValue.toLocaleString("ko-KR")}) 적용`);
     return {
       method: "recognized_market",
       taxBase: input.marketValue,
@@ -345,8 +345,8 @@ function calcRelatedPartyTaxBase(
   if (!isUnfairLowPrice) {
     warnings.push(
       gap > 0
-        ? `특수관계인 거래 — 시가(${marketBase.toLocaleString()})와 신고가(${input.reportedPrice.toLocaleString()})의 차액 ${gap.toLocaleString()}원이 3억원 미만이고 시가의 5% 미만이라 부당행위계산 대상이 아닙니다. 신고가를 과세표준으로 사용합니다.`
-        : `특수관계인 거래 — 신고가(${input.reportedPrice.toLocaleString()})가 시가(${marketBase.toLocaleString()}) 이상이라 §10의3① 사실상취득가격을 과세표준으로 사용합니다.`
+        ? `특수관계인 거래 — 시가(${marketBase.toLocaleString("ko-KR")})와 신고가(${input.reportedPrice.toLocaleString("ko-KR")})의 차액 ${gap.toLocaleString("ko-KR")}원이 3억원 미만이고 시가의 5% 미만이라 부당행위계산 대상이 아닙니다. 신고가를 과세표준으로 사용합니다.`
+        : `특수관계인 거래 — 신고가(${input.reportedPrice.toLocaleString("ko-KR")})가 시가(${marketBase.toLocaleString("ko-KR")}) 이상이라 §10의3① 사실상취득가격을 과세표준으로 사용합니다.`
     );
     return {
       method: "actual_price",
@@ -359,7 +359,7 @@ function calcRelatedPartyTaxBase(
 
   // 저가취득 → 시가인정액 사용 (§10의3② 부당행위계산 · 시행령 §18의2)
   warnings.push(
-    `특수관계인 거래 — 시가(${marketBase.toLocaleString()})와 신고가(${input.reportedPrice.toLocaleString()})의 차액 ${gap.toLocaleString()}원이 3억원 이상이거나 시가의 5% 이상이라 부당행위계산 대상입니다(저가취득). 시가인정액(${marketBase.toLocaleString()})을 과세표준으로 사용합니다.`
+    `특수관계인 거래 — 시가(${marketBase.toLocaleString("ko-KR")})와 신고가(${input.reportedPrice.toLocaleString("ko-KR")})의 차액 ${gap.toLocaleString("ko-KR")}원이 3억원 이상이거나 시가의 5% 이상이라 부당행위계산 대상입니다(저가취득). 시가인정액(${marketBase.toLocaleString("ko-KR")})을 과세표준으로 사용합니다.`
   );
   return {
     method: "recognized_market",
@@ -444,12 +444,12 @@ function calcBurdenedGiftTaxBase(
   // 채무액이 취득가액 초과: 과세 실무상 채무액을 취득가액으로 간주 (경고 표시)
   if (encumbrance > totalValue && totalValue > 0) {
     warnings.push(
-      `채무액(${encumbrance.toLocaleString()}이 취득가액(${totalValue.toLocaleString()}을 초과합니다. 부담부증여 유상 부분을 취득가액 전액으로 처리합니다.`
+      `채무액(${encumbrance.toLocaleString("ko-KR")}이 취득가액(${totalValue.toLocaleString("ko-KR")}을 초과합니다. 부담부증여 유상 부분을 취득가액 전액으로 처리합니다.`
     );
   }
 
   warnings.push(
-    `부담부증여: 유상 부분(채무 ${encumbrance.toLocaleString()}) → 매매세율 / 무상 부분(${Math.max(0, totalValue - encumbrance).toLocaleString()}) → 증여세율`
+    `부담부증여: 유상 부분(채무 ${encumbrance.toLocaleString("ko-KR")}) → 매매세율 / 무상 부분(${Math.max(0, totalValue - encumbrance).toLocaleString("ko-KR")}) → 증여세율`
   );
 
   return {

@@ -230,7 +230,7 @@ export function New993InputForm({
         <p className="text-xs text-amber-900 dark:text-amber-200">
           최초공시 전 환산 자동 계산(§164⑦):{" "}
           <span className="font-semibold font-mono tabular-nums">
-            {phdEchoAcqStdPrice != null ? `${phdEchoAcqStdPrice.toLocaleString()} 원` : "위 환산 입력을 완료하세요"}
+            {phdEchoAcqStdPrice != null ? `${phdEchoAcqStdPrice.toLocaleString("ko-KR")} 원` : "위 환산 입력을 완료하세요"}
           </span>
         </p>
         <p className="mt-0.5 text-micro text-amber-800 dark:text-amber-300">

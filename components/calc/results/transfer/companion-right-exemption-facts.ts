@@ -60,8 +60,8 @@ export function companionRightStatementText(detail: CompanionRightDetail | undef
   if (!facts) return undefined;
   if (facts.kind === "highValue") {
     return (
-      `§89①4호 ${facts.label} — ${facts.threshold} 초과 안분: 이 입주권 몫의 양도가액 ${transferPrice.toLocaleString()}이 ${facts.threshold}을 넘어 ` +
-      `넘는 비율(${(facts.taxableRatio * 100).toFixed(2)}%)만 과세 — 비과세 양도차익 ${facts.nontaxableGain.toLocaleString()} · 과세 양도차익 ${facts.taxableGain.toLocaleString()} ` +
+      `§89①4호 ${facts.label} — ${facts.threshold} 초과 안분: 이 입주권 몫의 양도가액 ${transferPrice.toLocaleString("ko-KR")}이 ${facts.threshold}을 넘어 ` +
+      `넘는 비율(${(facts.taxableRatio * 100).toFixed(2)}%)만 과세 — 비과세 양도차익 ${facts.nontaxableGain.toLocaleString("ko-KR")} · 과세 양도차익 ${facts.taxableGain.toLocaleString("ko-KR")} ` +
       `(${facts.threshold} 비교는 함께 양도 가액을 안분한 입주권 몫의 양도가액으로 했습니다 — 확인 필요)`
     );
   }

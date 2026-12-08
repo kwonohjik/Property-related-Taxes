@@ -7,11 +7,11 @@
  */
 export function deemedGiftHeadline(resultData: Record<string, unknown> | null | undefined): string {
   const v = resultData?.deemedGiftValue;
-  if (typeof v === "number") return v.toLocaleString();
+  if (typeof v === "number") return v.toLocaleString("ko-KR");
   const per = resultData?.perBeneficiary;
   if (Array.isArray(per) && per.length > 0) {
     const sum = per.reduce((a: number, b: { total?: unknown }) => a + (typeof b?.total === "number" ? b.total : 0), 0);
-    return sum.toLocaleString();
+    return sum.toLocaleString("ko-KR");
   }
   return "-";
 }

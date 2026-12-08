@@ -112,7 +112,7 @@ export function validateDonorBuiltBg(
   if (cap > 0 && extensionAppraisal > cap)
     return fieldError(
       "bgPresumedExtensionAppraisal",
-      `${label}: 증축한 부분의 감정가액이 당초 증여자의 ${kind === "split" ? "건물 감정가액" : "감정가액 총액"}(${cap.toLocaleString()}원)보다 클 수 없습니다.`,
+      `${label}: 증축한 부분의 감정가액이 당초 증여자의 ${kind === "split" ? "건물 감정가액" : "감정가액 총액"}(${cap.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`,
     );
   return null;
 }

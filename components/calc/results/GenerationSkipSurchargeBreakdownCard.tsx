@@ -21,7 +21,7 @@ import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 import { Frac, FormulaText } from "./shared/FormulaParts";
 
 function Amt({ val }: { val: number }) {
-  return <span className="font-mono tabular-nums">{val.toLocaleString()}</span>;
+  return <span className="font-mono tabular-nums">{val.toLocaleString("ko-KR")}</span>;
 }
 
 export interface GenerationSkipSurchargeBreakdownCardProps {
@@ -71,7 +71,7 @@ export function GenerationSkipSurchargeBreakdownCard({
         </div>
         <div className="flex items-center gap-3">
           <p className="text-base font-bold text-rose-700 dark:text-rose-300 font-mono tabular-nums">
-            + {detail.additionalSurcharge.toLocaleString()}
+            + {detail.additionalSurcharge.toLocaleString("ko-KR")}
           </p>
           <ExpandToggleButton
             open={expanded}
@@ -343,7 +343,7 @@ function Row({ number, label, amount, highlight, muted, formula }: RowProps) {
                 : "text-gray-800 dark:text-gray-200"
           }`}
         >
-          {amount === null ? "—" : amount.toLocaleString()}
+          {amount === null ? "—" : amount.toLocaleString("ko-KR")}
         </span>
       </div>
       {/* 접혀 있어도 DOM에 남겨 인쇄에서 펼친다 — 조건부 언마운트면 print:block이 무효다 (RO2612 view-gift-09) */}

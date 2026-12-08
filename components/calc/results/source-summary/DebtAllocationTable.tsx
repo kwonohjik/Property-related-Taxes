@@ -109,7 +109,7 @@ export function DebtAllocationTable({ debtItems, heirs, deathDate }: Props) {
               합계
             </td>
             <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-              {totalAmount.toLocaleString()}
+              {totalAmount.toLocaleString("ko-KR")}
             </td>
             {heirs.map((h) => (
               <td
@@ -150,7 +150,7 @@ function DebtGroupRows({
           </td>
           <td className="border border-slate-200 px-2 py-1.5">{item.name}</td>
           <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-            {item.amount.toLocaleString()}
+            {item.amount.toLocaleString("ko-KR")}
           </td>
           {heirs.map((h) => (
             <td
@@ -173,7 +173,7 @@ function DebtGroupRows({
           {DEBT_CATEGORY_LABEL[category]} 소계
         </td>
         <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-          {groupAmount.toLocaleString()}
+          {groupAmount.toLocaleString("ko-KR")}
         </td>
         {heirs.map((h) => (
           <td

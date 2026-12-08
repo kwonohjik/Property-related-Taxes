@@ -255,7 +255,7 @@ export function NetAssetCalculationTable({
         })}
         <div className="border-t border-emerald-300 pt-1 mt-1 flex justify-between text-caption font-bold text-emerald-900 dark:text-emerald-200">
           <span>⑧ 자산총액 소계</span>
-          <span className="font-mono tabular-nums">{totalAssets.toLocaleString()}원</span>
+          <span className="font-mono tabular-nums">{totalAssets.toLocaleString("ko-KR")}원</span>
         </div>
       </div>
 
@@ -286,7 +286,7 @@ export function NetAssetCalculationTable({
         ))}
         <div className="border-t border-rose-300 pt-1 mt-1 flex justify-between text-caption font-bold text-rose-900 dark:text-rose-200">
           <span>⑲ 부채총액 소계</span>
-          <span className="font-mono tabular-nums">{totalLiabilities.toLocaleString()}원</span>
+          <span className="font-mono tabular-nums">{totalLiabilities.toLocaleString("ko-KR")}원</span>
         </div>
       </div>
 
@@ -356,7 +356,7 @@ export function NetAssetCalculationTable({
           <p className="text-micro text-violet-700 dark:text-violet-300">= 자산총액 ⑧ − 부채총액 ⑲ {netAssetBeforeGoodwill < 0 && "(음수 — 영업권을 합산한 뒤 0 이하이면 0, §55①·③)"}</p>
         </div>
         <span className="font-mono tabular-nums text-sm font-bold text-violet-900 dark:text-violet-200">
-          {netAssetBeforeGoodwill.toLocaleString()}원
+          {netAssetBeforeGoodwill.toLocaleString("ko-KR")}원
         </span>
       </div>
     </ToneCard>

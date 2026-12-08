@@ -84,7 +84,7 @@ export function runSameAdjustmentPeriodStep(
         label: "동일조정기간 양도 — 환산 미적용 (§80①2호)",
         formula:
           `취득일(${fmtDate(input.acquisitionDate)})이 속하는 연도의 다음 연도 말일 이후 양도 → ` +
-          `양도당시 기준시가 = 취득당시 기준시가 ${acq.toLocaleString()}`,
+          `양도당시 기준시가 = 취득당시 기준시가 ${acq.toLocaleString("ko-KR")}`,
         amount: acq,
         legalBasis: `${TRANSFER.SAME_ADJ_PERIOD_BASE} · ${TRANSFER.SAME_ADJ_PERIOD_CLAUSE_2}`,
       },
@@ -132,15 +132,15 @@ export function runSameAdjustmentPeriodStep(
   const clauseLabel = formula === "prev" ? "가목" : "나목";
   const deltaText =
     formula === "prev"
-      ? `(취득당시 ${acq.toLocaleString()} − 전기 ${counterpart.toLocaleString()})`
-      : `(새로운 ${counterpart.toLocaleString()} − 취득당시 ${acq.toLocaleString()})`;
+      ? `(취득당시 ${acq.toLocaleString("ko-KR")} − 전기 ${counterpart.toLocaleString("ko-KR")})`
+      : `(새로운 ${counterpart.toLocaleString("ko-KR")} − 취득당시 ${acq.toLocaleString("ko-KR")})`;
 
   const formulaText = converted.flooredToAcquisition
     ? `${deltaText}이 0 이하 → 계산값이 취득당시 기준시가보다 적으므로 ` +
-      `취득당시 기준시가 ${acq.toLocaleString()}을 양도당시 기준시가로 한다 (§80①1호 단서)`
-    : `취득당시 ${acq.toLocaleString()} + ${deltaText} × ` +
+      `취득당시 기준시가 ${acq.toLocaleString("ko-KR")}을 양도당시 기준시가로 한다 (§80①1호 단서)`
+    : `취득당시 ${acq.toLocaleString("ko-KR")} + ${deltaText} × ` +
       `보유월수 ${holdingMonths}${converted.capApplied ? `(조정월수 ${adjustmentMonths} 한도 적용)` : ""}` +
-      ` ÷ 조정월수 ${adjustmentMonths} = ${converted.value.toLocaleString()}`;
+      ` ÷ 조정월수 ${adjustmentMonths} = ${converted.value.toLocaleString("ko-KR")}`;
 
   return {
     updatedInput: { ...input, standardPriceAtTransfer: converted.value },

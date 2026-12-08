@@ -19,7 +19,7 @@ interface Props {
 }
 
 function formatN(n: number): string {
-  return n.toLocaleString();
+  return n.toLocaleString("ko-KR");
 }
 
 /** 산정방법 한국어 라벨 (내부 enum 노출 금지) */

@@ -164,7 +164,7 @@ export function evaluateReceivable(item: EstateItem): PropertyValuationResult {
     const total = discounted.total;
     const ratePct = (rate.numer * 100) / rate.denom;
     const lines: CalculationStep[] = discounted.lines.map((l) => ({
-      label: `${deemed ? "회수기간 미정 입회금·보증금(5년 간주) " : ""}${l.dateISO} 회수 ${l.amount.toLocaleString()} ÷ (1+${ratePct}%)^${l.n}`,
+      label: `${deemed ? "회수기간 미정 입회금·보증금(5년 간주) " : ""}${l.dateISO} 회수 ${l.amount.toLocaleString("ko-KR")} ÷ (1+${ratePct}%)^${l.n}`,
       amount: l.pv,
       lawRef: VALUATION.RECEIVABLE_DISCOUNT,
     }));

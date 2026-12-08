@@ -408,7 +408,7 @@ export function validateRentalHousingException(
      *    계산 방식을 정할 해석례가 없어 계산기 미지원(하위 결정 다). 12억 판정가를 모르면 12억 초과로 보아 막는다.
      */
     if (pTransfer < pAcq) {
-      return fieldError(linked ? "standardPriceAtTransfer" : "rentalHousingException.standardPriceAtTransferForPhrp", `${label}: PHRP 시나리오 — 현 양도 당시 기준시가(${pTransfer.toLocaleString()})가 취득 당시(${pAcq.toLocaleString()})보다 작아 §161 안분 분모가 음수입니다 — 계산기 미지원(해석례 미확보)입니다.`);
+      return fieldError(linked ? "standardPriceAtTransfer" : "rentalHousingException.standardPriceAtTransferForPhrp", `${label}: PHRP 시나리오 — 현 양도 당시 기준시가(${pTransfer.toLocaleString("ko-KR")})가 취득 당시(${pAcq.toLocaleString("ko-KR")})보다 작아 §161 안분 분모가 음수입니다 — 계산기 미지원(해석례 미확보)입니다.`);
     }
     if (pPrior < pAcq) {
       const withinHighValue =
@@ -416,7 +416,7 @@ export function validateRentalHousingException(
         !!formTransferDate &&
         resolveHighValuePriceCheck(highValuePrice) <= resolveHighValueHouseThreshold(new Date(formTransferDate));
       if (!withinHighValue) {
-        return fieldError("rentalHousingException.standardPriceAtPriorTransfer", `${label}: PHRP 시나리오 — 직전 양도 당시 기준시가(${pPrior.toLocaleString()})가 취득 당시(${pAcq.toLocaleString()})보다 작습니다 — 양도가액이 고가주택 기준을 넘거나 알 수 없는 경우 계산기 미지원(해석례 미확보)입니다.`);
+        return fieldError("rentalHousingException.standardPriceAtPriorTransfer", `${label}: PHRP 시나리오 — 직전 양도 당시 기준시가(${pPrior.toLocaleString("ko-KR")})가 취득 당시(${pAcq.toLocaleString("ko-KR")})보다 작습니다 — 양도가액이 고가주택 기준을 넘거나 알 수 없는 경우 계산기 미지원(해석례 미확보)입니다.`);
       }
     }
 

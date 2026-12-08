@@ -72,22 +72,22 @@ export function unsold982FormulaStepsOf(echo: Unsold982LthdEcho): UnsoldHybridRe
     return [{
       label: unsold982OutcomeLabel(echo.outcome),
       value: 0,
-      formula: `1세대1주택 표2(보유+거주 합산) 공제율이 적용되어 장기보유특별공제 ${echo.appliedDeduction.toLocaleString()}원을 유지했습니다 (법 §98의2①은 「각 표 외의 부분 본문」만 배제) ${tail}`,
+      formula: `1세대1주택 표2(보유+거주 합산) 공제율이 적용되어 장기보유특별공제 ${echo.appliedDeduction.toLocaleString("ko-KR")}원을 유지했습니다 (법 §98의2①은 「각 표 외의 부분 본문」만 배제) ${tail}`,
     }];
   }
   if (echo.outcome === "rental97_kept") {
     return [{
       label: unsold982OutcomeLabel(echo.outcome),
       value: 0,
-      formula: `${rate}로 계산한 장기보유특별공제 ${echo.holdingDeduction.toLocaleString()}원보다 §97의3 특례 공제액 ${echo.appliedDeduction.toLocaleString()}원이 커서 그 공제액을 적용했습니다 ${tail}`,
+      formula: `${rate}로 계산한 장기보유특별공제 ${echo.holdingDeduction.toLocaleString("ko-KR")}원보다 §97의3 특례 공제액 ${echo.appliedDeduction.toLocaleString("ko-KR")}원이 커서 그 공제액을 적용했습니다 ${tail}`,
     }];
   }
   return [{
     label: unsold982OutcomeLabel(echo.outcome),
     value: 0,
     formula:
-      `양도차익 × ${rate} = ${echo.appliedDeduction.toLocaleString()}원 ${tail}` +
-      (echo.rental97Deduction !== undefined ? ` (§97의3 특례 공제액 ${echo.rental97Deduction.toLocaleString()}원은 적용하지 않음)` : ""),
+      `양도차익 × ${rate} = ${echo.appliedDeduction.toLocaleString("ko-KR")}원 ${tail}` +
+      (echo.rental97Deduction !== undefined ? ` (§97의3 특례 공제액 ${echo.rental97Deduction.toLocaleString("ko-KR")}원은 적용하지 않음)` : ""),
   }];
 }
 

@@ -23,7 +23,7 @@ import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggl
 import { fmtRpAmount } from "@/components/calc/stock-transfer/RelatedPartyPricePreview";
 import { rpNotAppliedLine } from "@/components/calc/stock-transfer/RelatedPartyPricePreview";
 
-const fmt = (n: number): string => n.toLocaleString();
+const fmt = (n: number): string => n.toLocaleString("ko-KR");
 
 /** 적용된 조정의 산식 한 줄 — basis별 풀어쓰기. `stacked` = 취득가액에 다른 가산·차감이 더 겹친다 */
 export function relatedPartyFormula(r: RelatedPartyPriceAdjustment, stacked = false): string {

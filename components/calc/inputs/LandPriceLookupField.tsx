@@ -387,7 +387,7 @@ export function LandPriceLookupField({
             data-testid={landStdPriceTestId}
           >
             {landStdPrice !== null
-              ? landStdPrice.toLocaleString()
+              ? landStdPrice.toLocaleString("ko-KR")
               : <span className="text-muted-foreground text-xs">면적 입력 후 자동 계산</span>}
           </div>
         </FieldCard>

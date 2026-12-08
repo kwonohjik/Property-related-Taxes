@@ -233,11 +233,11 @@ export function calcPublicInterestStockAcquisition(
   steps.push({
     label: "보유비율 초과 판정",
     formula:
-      `취득 ${acquiredShares.toLocaleString()} + 가목 ${heldShares.toLocaleString()}` +
-      ` + 나목 ${otherDonated.toLocaleString()} + 다목 ${otherHeld.toLocaleString()}` +
-      ` = ${totalCountedShares.toLocaleString()}주` +
-      ` / 한도 ${totalShares.toLocaleString()} × ${ratioPercent}% = ${limitShares.toLocaleString()}주` +
-      ` → 초과 ${excessShares.toLocaleString()}주`,
+      `취득 ${acquiredShares.toLocaleString("ko-KR")} + 가목 ${heldShares.toLocaleString("ko-KR")}` +
+      ` + 나목 ${otherDonated.toLocaleString("ko-KR")} + 다목 ${otherHeld.toLocaleString("ko-KR")}` +
+      ` = ${totalCountedShares.toLocaleString("ko-KR")}주` +
+      ` / 한도 ${totalShares.toLocaleString("ko-KR")} × ${ratioPercent}% = ${limitShares.toLocaleString("ko-KR")}주` +
+      ` → 초과 ${excessShares.toLocaleString("ko-KR")}주`,
     amount: 0,
     legalBasis: "상증법 §48②2호 각 목",
   });
@@ -246,7 +246,7 @@ export function calcPublicInterestStockAcquisition(
     steps.push({
       label: "과세 단위 — 추가로 취득한 주식",
       formula:
-        `초과 ${excessShares.toLocaleString()}주가 이번 취득 ${acquiredShares.toLocaleString()}주를` +
+        `초과 ${excessShares.toLocaleString("ko-KR")}주가 이번 취득 ${acquiredShares.toLocaleString("ko-KR")}주를` +
         ` 넘어 취득분으로 제한 (취득하지 않은 주식에는 취득자금이 없다)`,
       amount: 0,
       legalBasis: "상증령 §40①2호",
@@ -267,9 +267,9 @@ export function calcPublicInterestStockAcquisition(
   steps.push({
     label: "과세가액",
     formula: usedChapter4Value
-      ? `취득가액 산정이 곤란해 초과분 ${taxableShares.toLocaleString()}주를 법 §60~§66 평가방법으로 평가 (상증칙 §13①)`
-      : `취득에 사용한 재산의 가액 ${acquisitionCost.toLocaleString()} ×` +
-        ` (과세대상 ${taxableShares.toLocaleString()}주 ÷ 취득 ${acquiredShares.toLocaleString()}주)`,
+      ? `취득가액 산정이 곤란해 초과분 ${taxableShares.toLocaleString("ko-KR")}주를 법 §60~§66 평가방법으로 평가 (상증칙 §13①)`
+      : `취득에 사용한 재산의 가액 ${acquisitionCost.toLocaleString("ko-KR")} ×` +
+        ` (과세대상 ${taxableShares.toLocaleString("ko-KR")}주 ÷ 취득 ${acquiredShares.toLocaleString("ko-KR")}주)`,
     amount: clawbackBase,
     legalBasis: usedChapter4Value ? "상증칙 §13①" : "상증령 §40①2호",
   });
@@ -279,7 +279,7 @@ export function calcPublicInterestStockAcquisition(
 
   if (belowMinimumTaxBase) {
     warnings.push(
-      `과세표준이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `과세표준이 ${minimum.toLocaleString("ko-KR")}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 
@@ -287,8 +287,8 @@ export function calcPublicInterestStockAcquisition(
     label: "추징 증여세",
     formula:
       taxBase > 0
-        ? `과세표준 ${taxBase.toLocaleString()} × ${(rate * 100).toFixed(0)}%` +
-          (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString()}` : "")
+        ? `과세표준 ${taxBase.toLocaleString("ko-KR")} × ${(rate * 100).toFixed(0)}%` +
+          (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString("ko-KR")}` : "")
         : "과세표준 0 — 부과 세액 없음",
     amount: giftTax,
     legalBasis: "상증법 §56",

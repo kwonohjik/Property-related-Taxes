@@ -28,11 +28,11 @@ function AcqCell({ owned, part, testId, hideNotOwned = false }: { owned: boolean
     ? "font-mono tabular-nums text-right"
     : "font-mono tabular-nums text-right text-muted-foreground line-through";
   if (!part.swapApplied) {
-    return <span className={cls} data-testid={testId}>{part.acquisitionPrice.toLocaleString()}</span>;
+    return <span className={cls} data-testid={testId}>{part.acquisitionPrice.toLocaleString("ko-KR")}</span>;
   }
   return (
     <span className={cls} data-testid={testId}>
-      <span className="line-through">{part.acquisitionPrice.toLocaleString()}</span>
+      <span className="line-through">{part.acquisitionPrice.toLocaleString("ko-KR")}</span>
       <span className="block text-caption font-normal text-rose-700 dark:text-rose-400">
         차감 안 됨 (§97②2호 단서 — 자본적지출·양도비 택일)
       </span>
@@ -213,8 +213,8 @@ export function SplitGainDetailSection({
               </div>
             )}
             <span className="text-muted-foreground">양도가액</span>
-            {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitDetail.land.transferPrice.toLocaleString()}</span>}
-            {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitDetail.building.transferPrice.toLocaleString()}</span>}
+            {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitDetail.land.transferPrice.toLocaleString("ko-KR")}</span>}
+            {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitDetail.building.transferPrice.toLocaleString("ko-KR")}</span>}
             {/*
               🔴 **§97②2호 단서 swap이 발동한 파트는 취득가액이 차감되지 않는다**
                  (2026-09-07 UI 리뷰). 엔진은 그 파트에서 취득가액을 **전혀 빼지 않는다**
@@ -237,20 +237,20 @@ export function SplitGainDetailSection({
                   {acqBasis.partLabel} 취득가액 비교 ({acqBasis.legalBasis} — 많은 금액)
                 </span>
                 <FLine>
-                  {acqBasis.reportedLabel} <span className="font-mono tabular-nums" data-testid="split-card-acq-basis-reported">{acqBasis.reported.toLocaleString()}</span>
+                  {acqBasis.reportedLabel} <span className="font-mono tabular-nums" data-testid="split-card-acq-basis-reported">{acqBasis.reported.toLocaleString("ko-KR")}</span>
                   {" · "}
-                  {acqBasis.sec164Label} <span className="font-mono tabular-nums" data-testid="split-card-acq-basis-sec164">{acqBasis.sec164.toLocaleString()}</span>
+                  {acqBasis.sec164Label} <span className="font-mono tabular-nums" data-testid="split-card-acq-basis-sec164">{acqBasis.sec164.toLocaleString("ko-KR")}</span>
                   {/* 1985.1.1. 전 토지 파트 — ③(환산취득가액)도 비교한다(3자 max). 채택되면 그 파트는 추계(개산공제·§97②2호 단서). */}
                   {acqBasis.converted !== undefined && (
                     <>
                       {" · "}
-                      {acqBasis.convertedLabel} <span className="font-mono tabular-nums" data-testid="split-card-acq-basis-converted">{acqBasis.converted.toLocaleString()}</span>
+                      {acqBasis.convertedLabel} <span className="font-mono tabular-nums" data-testid="split-card-acq-basis-converted">{acqBasis.converted.toLocaleString("ko-KR")}</span>
                     </>
                   )}
                 </FLine>
                 <FLine>
                   채택: <span className="font-medium text-foreground/80" data-testid="split-card-acq-basis-adopted">{acqBasis.adoptedLabel}</span>{" "}
-                  <span className="font-mono tabular-nums">{acqBasis.adoptedValue.toLocaleString()}</span>
+                  <span className="font-mono tabular-nums">{acqBasis.adoptedValue.toLocaleString("ko-KR")}</span>
                 </FLine>
                 {acqBasis.uncomparedNote && (
                   <span className="block" data-testid="split-card-acq-basis-uncompared">{acqBasis.uncomparedNote}</span>
@@ -259,17 +259,17 @@ export function SplitGainDetailSection({
             )}
             <span className="text-muted-foreground">필요경비 (개산공제)</span>
             {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>
-              {splitDetail.land.appraisalDeduction.toLocaleString()}
+              {splitDetail.land.appraisalDeduction.toLocaleString("ko-KR")}
               {/* base는 엔진이 실제로 쓴 값(지분 기준시가)을 노출한다 — 100% 값을 쓰면
                   지분 자산에서 산식이 표시된 개산공제를 못 만든다. */}
               {splitDetail.land.swapApplied ? <LumpSwapNote testId="split-card-lump-swap-land" /> : splitDetail.land.stdPriceAtAcq != null && (
-                <span className="block text-muted-foreground font-normal" data-testid="split-card-lump-base-land">취득시 기준시가 {(splitDetail.land.lumpDeductionBase ?? splitDetail.land.stdPriceAtAcq).toLocaleString()} × {lumpRateLabel(splitDetail.land.lumpDeductionRate)}</span>
+                <span className="block text-muted-foreground font-normal" data-testid="split-card-lump-base-land">취득시 기준시가 {(splitDetail.land.lumpDeductionBase ?? splitDetail.land.stdPriceAtAcq).toLocaleString("ko-KR")} × {lumpRateLabel(splitDetail.land.lumpDeductionRate)}</span>
               )}
             </span>}
             {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>
-              {splitDetail.building.appraisalDeduction.toLocaleString()}
+              {splitDetail.building.appraisalDeduction.toLocaleString("ko-KR")}
               {splitDetail.building.swapApplied ? <LumpSwapNote testId="split-card-lump-swap-building" /> : splitDetail.building.stdPriceAtAcq != null && (
-                <span className="block text-muted-foreground font-normal" data-testid="split-card-lump-base-building">취득시 기준시가 {(splitDetail.building.lumpDeductionBase ?? splitDetail.building.stdPriceAtAcq).toLocaleString()} × {lumpRateLabel(splitDetail.building.lumpDeductionRate)}</span>
+                <span className="block text-muted-foreground font-normal" data-testid="split-card-lump-base-building">취득시 기준시가 {(splitDetail.building.lumpDeductionBase ?? splitDetail.building.stdPriceAtAcq).toLocaleString("ko-KR")} × {lumpRateLabel(splitDetail.building.lumpDeductionRate)}</span>
               )}
             </span>}
             {/*
@@ -284,17 +284,17 @@ export function SplitGainDetailSection({
                   개별주택가격 분할 (취득시 — 소득세법 §99①1호 라목·시행령 §166⑥)
                 </span>
                 <FLine>
-                  토지분 기준시가 = 개별주택가격 {splitDetail.stdSplit.housingTotal.toLocaleString()} ×{" "}
+                  토지분 기준시가 = 개별주택가격 {splitDetail.stdSplit.housingTotal.toLocaleString("ko-KR")} ×{" "}
                   <Frac
-                    top={`토지 기준시가 ${splitDetail.stdSplit.landStd.toLocaleString()}`}
-                    bottom={`토지 기준시가 ${splitDetail.stdSplit.landStd.toLocaleString()} + 건물 기준시가 ${splitDetail.stdSplit.buildingStd.toLocaleString()}`}
+                    top={`토지 기준시가 ${splitDetail.stdSplit.landStd.toLocaleString("ko-KR")}`}
+                    bottom={`토지 기준시가 ${splitDetail.stdSplit.landStd.toLocaleString("ko-KR")} + 건물 기준시가 ${splitDetail.stdSplit.buildingStd.toLocaleString("ko-KR")}`}
                   />{" "}
-                  = <span className="font-mono tabular-nums" data-testid="split-std-split-land">{splitDetail.stdSplit.landBasis.toLocaleString()}</span>
+                  = <span className="font-mono tabular-nums" data-testid="split-std-split-land">{splitDetail.stdSplit.landBasis.toLocaleString("ko-KR")}</span>
                 </FLine>
                 <FLine>
-                  건물분 기준시가 = 개별주택가격 {splitDetail.stdSplit.housingTotal.toLocaleString()} − 토지분{" "}
-                  {splitDetail.stdSplit.landBasis.toLocaleString()} ={" "}
-                  <span className="font-mono tabular-nums" data-testid="split-std-split-building">{splitDetail.stdSplit.buildingBasis.toLocaleString()}</span>
+                  건물분 기준시가 = 개별주택가격 {splitDetail.stdSplit.housingTotal.toLocaleString("ko-KR")} − 토지분{" "}
+                  {splitDetail.stdSplit.landBasis.toLocaleString("ko-KR")} ={" "}
+                  <span className="font-mono tabular-nums" data-testid="split-std-split-building">{splitDetail.stdSplit.buildingBasis.toLocaleString("ko-KR")}</span>
                 </FLine>
               </div>
             )}
@@ -327,13 +327,13 @@ export function SplitGainDetailSection({
             {(splitDetail.land.directExpenses > 0 || splitDetail.building.directExpenses > 0) && (
               <>
                 <span className="text-muted-foreground">자본적지출·양도비</span>
-                {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitDetail.land.directExpenses.toLocaleString()}</span>}
-                {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitDetail.building.directExpenses.toLocaleString()}</span>}
+                {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitDetail.land.directExpenses.toLocaleString("ko-KR")}</span>}
+                {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitDetail.building.directExpenses.toLocaleString("ko-KR")}</span>}
               </>
             )}
             <span className="text-muted-foreground">양도차익</span>
-            {hideLand ? <NotOwnedCell /> : <span className={cn(colCls(landIsOwned), landIsOwned && "font-semibold")}>{splitDetail.land.gain.toLocaleString()}</span>}
-            {hideBuilding ? <NotOwnedCell /> : <span className={cn(colCls(buildingIsOwned), buildingIsOwned && "font-semibold")}>{splitDetail.building.gain.toLocaleString()}</span>}
+            {hideLand ? <NotOwnedCell /> : <span className={cn(colCls(landIsOwned), landIsOwned && "font-semibold")}>{splitDetail.land.gain.toLocaleString("ko-KR")}</span>}
+            {hideBuilding ? <NotOwnedCell /> : <span className={cn(colCls(buildingIsOwned), buildingIsOwned && "font-semibold")}>{splitDetail.building.gain.toLocaleString("ko-KR")}</span>}
             {/*
               🔴 **장특공제액의 base는 12억 안분 후 과세 양도차익이다** (2026-09-07 UI 리뷰).
                  `calcLongTermHoldingDeduction`의 split 분기는
@@ -348,10 +348,10 @@ export function SplitGainDetailSection({
               <>
                 <span className="text-muted-foreground">과세 양도차익 (비과세분 제외 후)</span>
                 {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>
-                  {(splitDetail.land.taxableGainAfterProration ?? splitDetail.land.gain).toLocaleString()}
+                  {(splitDetail.land.taxableGainAfterProration ?? splitDetail.land.gain).toLocaleString("ko-KR")}
                 </span>}
                 {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>
-                  {(splitDetail.building.taxableGainAfterProration ?? splitDetail.building.gain).toLocaleString()}
+                  {(splitDetail.building.taxableGainAfterProration ?? splitDetail.building.gain).toLocaleString("ko-KR")}
                 </span>}
               </>
             )}
@@ -363,8 +363,8 @@ export function SplitGainDetailSection({
             {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{(splitDetail.land.longTermRate * 100).toFixed(0)}%</span>}
             {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{(splitDetail.building.longTermRate * 100).toFixed(0)}%</span>}
             <span className="text-muted-foreground">장특공제액</span>
-            {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitDetail.land.longTermDeduction.toLocaleString()}</span>}
-            {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitDetail.building.longTermDeduction.toLocaleString()}</span>}
+            {hideLand ? <NotOwnedCell /> : <span className={colCls(landIsOwned)}>{splitDetail.land.longTermDeduction.toLocaleString("ko-KR")}</span>}
+            {hideBuilding ? <NotOwnedCell /> : <span className={colCls(buildingIsOwned)}>{splitDetail.building.longTermDeduction.toLocaleString("ko-KR")}</span>}
             {isExempt && (
               <span className="col-span-3 text-caption text-muted-foreground leading-snug" data-testid="split-card-exempt-lthd-note">
                 비과세 — 장기보유특별공제 없음

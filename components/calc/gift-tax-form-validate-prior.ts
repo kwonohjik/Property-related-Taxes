@@ -73,7 +73,7 @@ export function priorUsedDeductionError(form: GiftSubFormState): string | null {
   );
   if (belowThresholdAmount > 0) {
     return (
-      `동일인 사전증여 합계 ${belowThresholdAmount.toLocaleString()}원이 1천만원 미만이라 과세가액에 합산되지 않지만, ` +
+      `동일인 사전증여 합계 ${belowThresholdAmount.toLocaleString("ko-KR")}원이 1천만원 미만이라 과세가액에 합산되지 않지만, ` +
       "그때 받은 증여재산공제는 10년 공제 한도에 들어갑니다. 「10년 내 기사용 공제」에 그 회차에서 공제받은 금액을 입력하세요(없었으면 0). (상증법 §53 후단)"
     );
   }
@@ -87,7 +87,7 @@ export function priorUsedDeductionError(form: GiftSubFormState): string | null {
   );
   if (otherGroupAmount > 0) {
     return (
-      `다른 증여자(같은 공제 구분)로부터 10년 내 받은 사전증여 ${otherGroupAmount.toLocaleString()}원은 합산되지 않지만, ` +
+      `다른 증여자(같은 공제 구분)로부터 10년 내 받은 사전증여 ${otherGroupAmount.toLocaleString("ko-KR")}원은 합산되지 않지만, ` +
       "그때 받은 증여재산공제는 같은 10년 공제 한도에 들어갑니다. 「10년 내 기사용 공제」에 그 회차에서 공제받은 금액을 입력하세요(없었으면 0). (상증법 §53 후단)"
     );
   }
@@ -100,7 +100,7 @@ export function priorUsedDeductionError(form: GiftSubFormState): string | null {
   );
   if (deceasedAmount > 0) {
     return (
-      `증여자 사망으로 합산되지 않는 10년 내 사전증여 ${deceasedAmount.toLocaleString()}원도 그때 받은 증여재산공제는 ` +
+      `증여자 사망으로 합산되지 않는 10년 내 사전증여 ${deceasedAmount.toLocaleString("ko-KR")}원도 그때 받은 증여재산공제는 ` +
       "10년 공제 한도에 들어갑니다. 「10년 내 기사용 공제」에 그 회차에서 공제받은 금액을 입력하세요(없었으면 0). (상증법 §53 후단)"
     );
   }

@@ -42,7 +42,7 @@ export interface GoodwillCalculationTableProps {
  */
 
 function fmt(n: number): string {
-  return n.toLocaleString();
+  return n.toLocaleString("ko-KR");
 }
 
 export function GoodwillCalculationTable({ goodwill, sectionNum = 6 }: GoodwillCalculationTableProps) {

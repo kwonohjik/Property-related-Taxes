@@ -114,7 +114,7 @@ export function fmt(v: number | null | undefined): string {
   // 이슈3: 값 0만 "0", 구조적 미배부(null/undefined)는 빈칸 — 대시("—") 제거.
   if (v === null || v === undefined) return "";
   if (v === 0) return "0";
-  return v.toLocaleString();
+  return v.toLocaleString("ko-KR");
 }
 
 /**

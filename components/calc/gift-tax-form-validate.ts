@@ -401,7 +401,7 @@ export function validateStep(step: number, form: FormState): string | null {
       // (자동 보정 금지 — 미입력·불일치는 차단이 이 저장소의 정답).
       const bgDebtDetail = (bgItem.leaseDeposit ?? 0) + (bgItem.mortgageAmount ?? 0);
       if (bgDebtDetail !== assumedDebt) {
-        return `${itemLabel}: 수증자 인수 채무액(§47① ${assumedDebt.toLocaleString()}원)과 임대보증금·저당권 채무액의 합계(${bgDebtDetail.toLocaleString()}원)가 일치하지 않습니다. 양도소득세 §159 양도가액은 임대보증금·저당권 채무액 칸에서 산정되므로, 인수한 채무의 내역을 두 칸에 나누어 §47① 금액과 같아지도록 입력하세요.`;
+        return `${itemLabel}: 수증자 인수 채무액(§47① ${assumedDebt.toLocaleString("ko-KR")}원)과 임대보증금·저당권 채무액의 합계(${bgDebtDetail.toLocaleString("ko-KR")}원)가 일치하지 않습니다. 양도소득세 §159 양도가액은 임대보증금·저당권 채무액 칸에서 산정되므로, 인수한 채무의 내역을 두 칸에 나누어 §47① 금액과 같아지도록 입력하세요.`;
       }
     }
     // ─── end 부동산 부담부증여 양도소득세 ───
@@ -504,7 +504,7 @@ export function validateStep(step: number, form: FormState): string | null {
         valuation = computeEffectiveValuation(it, form.giftDate);
       }
       if (valuation > 0 && debtForGift > valuation) {
-        return `${it.name.trim() || `재산 ${i + 1}`}: 채무인수액(${debtForGift.toLocaleString()}원)이 평가액(${valuation.toLocaleString()}원)을 초과합니다. 입력값을 확인하세요. (과세가액 0으로 처리됩니다)`;
+        return `${it.name.trim() || `재산 ${i + 1}`}: 채무인수액(${debtForGift.toLocaleString("ko-KR")}원)이 평가액(${valuation.toLocaleString("ko-KR")}원)을 초과합니다. 입력값을 확인하세요. (과세가액 0으로 처리됩니다)`;
       }
     }
   }

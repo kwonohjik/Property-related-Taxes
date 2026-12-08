@@ -94,7 +94,7 @@ export function assertGbBgDonorBuiltInput(
     const cap = info.carryoverDonorBasis?.presumedBuildingAcquisitionPrice ?? 0;
     if (!(ext > 0))
       reject(`당초 증여자가 증축한 건물을 증축일부터 5년 이내에 양도하면서 취득가액을 감정가액으로 산정하면 ${law} 가산세 기준은 증축한 부분의 감정가액입니다 — 입력이 필요합니다(건물 전체로 대신할 수 없습니다).`);
-    if (ext > cap) reject(`증축한 부분의 감정가액이 당초 증여자의 건물 감정가액(${cap.toLocaleString()}원)보다 클 수 없습니다.`);
+    if (ext > cap) reject(`증축한 부분의 감정가액이 당초 증여자의 건물 감정가액(${cap.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`);
   }
 }
 

@@ -84,12 +84,12 @@ export function calcLongTermHoldingDeductionByNblPart(
   const nbNet = nonBusinessGain - nb.deduction;
   const anchored = usesNbl2016LthdAnchor(input.transferDate, input.acquisitionDate);
   const nbText = nb.exclusionReason
-    ? `비사업용 파트 양도차익 ${nonBusinessGain.toLocaleString()} × 0% (${LTHD_EXCLUSION_LABEL[nb.exclusionReason]})`
-    : `비사업용 파트 양도차익 ${nonBusinessGain.toLocaleString()} × ${pct(nb.rate)}` +
+    ? `비사업용 파트 양도차익 ${nonBusinessGain.toLocaleString("ko-KR")} × 0% (${LTHD_EXCLUSION_LABEL[nb.exclusionReason]})`
+    : `비사업용 파트 양도차익 ${nonBusinessGain.toLocaleString("ko-KR")} × ${pct(nb.rate)}` +
       (anchored ? ` (보유기간 ${NBL_LTHD_EXCLUSION_LIFTED} 기산 — 구 §95④ 단서)` : "");
   const formula =
-    `${nbText} + 그 밖의 파트 양도차익 ${businessGain.toLocaleString()} × ${pct(biz.rate)}` +
-    ` (보유 ${biz.holdingPeriod.years}년, 취득일 기산) = ${deduction.toLocaleString()}`;
+    `${nbText} + 그 밖의 파트 양도차익 ${businessGain.toLocaleString("ko-KR")} × ${pct(biz.rate)}` +
+    ` (보유 ${biz.holdingPeriod.years}년, 취득일 기산) = ${deduction.toLocaleString("ko-KR")}`;
 
   return {
     ...biz,

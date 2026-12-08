@@ -201,7 +201,7 @@ export function InstallmentReceiptsMatrix({
             <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-200">
               양도가액(원화 환산 참고): {currency}{" "}
               {totalForeign.toLocaleString("ko-KR", { maximumFractionDigits: 4 })} × {fmtRate(rate)} ={" "}
-              {longTermKrw.toLocaleString()}
+              {longTermKrw.toLocaleString("ko-KR")}
             </p>
           )}
         </FieldCard>

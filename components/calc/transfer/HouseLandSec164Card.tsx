@@ -57,7 +57,7 @@ const HOUSE_KIND_OPTIONS = [
   { value: "house_apart", label: "공동주택 — 아파트·연립·다세대 (공동주택가격 공시)" },
 ];
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("ko-KR");
 
 export function HouseLandSec164Card(props: {
   asset: AssetForm;

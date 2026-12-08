@@ -110,25 +110,25 @@ export function PresumedInheritanceTable({
                     {PRESUMED_CATEGORY_LABEL[item.category]}
                   </td>
                   <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {item.amountWithin1Y.toLocaleString()}
+                    {item.amountWithin1Y.toLocaleString("ko-KR")}
                   </td>
                   <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {item.amountWithin2Y.toLocaleString()}
+                    {item.amountWithin2Y.toLocaleString("ko-KR")}
                   </td>
                   <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {scrutiny.toLocaleString()}
+                    {scrutiny.toLocaleString("ko-KR")}
                   </td>
                   <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {item.verifiedUseAmount.toLocaleString()}
+                    {item.verifiedUseAmount.toLocaleString("ko-KR")}
                   </td>
                   <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
                     {calcRatio(item.verifiedUseAmount, scrutiny)}
                   </td>
                   <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {(r?.baseDeduction ?? 0).toLocaleString()}
+                    {(r?.baseDeduction ?? 0).toLocaleString("ko-KR")}
                   </td>
                   <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                    {(r?.addedAmount ?? 0).toLocaleString()}
+                    {(r?.addedAmount ?? 0).toLocaleString("ko-KR")}
                   </td>
                 </tr>
               );
@@ -142,17 +142,17 @@ export function PresumedInheritanceTable({
               </td>
               <td className="border border-slate-200" colSpan={2}></td>
               <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                {totalScrutiny.toLocaleString()}
+                {totalScrutiny.toLocaleString("ko-KR")}
               </td>
               <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                {totalVerified.toLocaleString()}
+                {totalVerified.toLocaleString("ko-KR")}
               </td>
               <td className="border border-slate-200"></td>
               <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                {totalBase.toLocaleString()}
+                {totalBase.toLocaleString("ko-KR")}
               </td>
               <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                {totalAdded.toLocaleString()}
+                {totalAdded.toLocaleString("ko-KR")}
               </td>
             </tr>
           </tbody>

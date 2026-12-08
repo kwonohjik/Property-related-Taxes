@@ -169,11 +169,11 @@ export function SpecificCorpFields({ form, set }: Props) {
               >
                 차액{" "}
                 <span className="font-mono font-bold tabular-nums">
-                  {significanceEcho.diff.toLocaleString()}
+                  {significanceEcho.diff.toLocaleString("ko-KR")}
                 </span>
                 원 · 시가의 100분의 30 ={" "}
                 <span className="font-mono tabular-nums">
-                  {significanceEcho.rateThreshold.toLocaleString()}
+                  {significanceEcho.rateThreshold.toLocaleString("ko-KR")}
                 </span>
                 원 · 3억원 → {significanceEcho.met ? "현저성 충족" : "현저성 미달 (이익 0원)"}
                 <span className="ml-1 opacity-70">(실계산은 엔진)</span>
@@ -310,7 +310,7 @@ export function SpecificCorpFields({ form, set }: Props) {
             {corpTaxEcho !== null && (
               <div className="rounded-md bg-amber-100/60 border border-amber-200 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 dark:bg-amber-900/40">
                 안분 법인세 상당액 (표시용) ≈{" "}
-                <span className="font-mono tabular-nums font-bold" data-testid="sc-corp-tax-echo">{corpTaxEcho.toLocaleString()}</span>원
+                <span className="font-mono tabular-nums font-bold" data-testid="sc-corp-tax-echo">{corpTaxEcho.toLocaleString("ko-KR")}</span>원
                 <span className="ml-1 text-amber-700 dark:text-amber-400">(실계산은 엔진)</span>
               </div>
             )}

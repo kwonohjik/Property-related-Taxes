@@ -157,10 +157,10 @@ export function fillRedev4SplitBranchData(
     const exemptedGain = r.exemptedGain ?? 0;
     const exemptedLthd = r.exemptedLthd ?? 0;
     if (exemptedGain > 0) {
-      setRoseNote("transferGain", "settlement", `§89①3호 비과세 차감: ${exemptedGain.toLocaleString()}`);
+      setRoseNote("transferGain", "settlement", `§89①3호 비과세 차감: ${exemptedGain.toLocaleString("ko-KR")}`);
     }
     if (exemptedLthd > 0) {
-      setRoseNote("ltDeduction", "settlement", `§89①3호 비과세 장기보유특별공제 차감: ${exemptedLthd.toLocaleString()}`);
+      setRoseNote("ltDeduction", "settlement", `§89①3호 비과세 장기보유특별공제 차감: ${exemptedLthd.toLocaleString("ko-KR")}`);
     }
   }
 }

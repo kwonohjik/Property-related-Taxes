@@ -109,16 +109,16 @@ export function calcPublicInterestVotingRights(
     steps.push({
       label: "10% 초과 보유 주식등",
       formula:
-        `보유 ${heldShares.toLocaleString()}주 − 발행주식총수등 ${totalShares.toLocaleString()}주 ×` +
-        ` ${TAXABLE_THRESHOLD_PERCENT}%(= ${tenPercentShares.toLocaleString()}주)` +
-        ` = ${excessShares.toLocaleString()}주`,
+        `보유 ${heldShares.toLocaleString("ko-KR")}주 − 발행주식총수등 ${totalShares.toLocaleString("ko-KR")}주 ×` +
+        ` ${TAXABLE_THRESHOLD_PERCENT}%(= ${tenPercentShares.toLocaleString("ko-KR")}주)` +
+        ` = ${excessShares.toLocaleString("ko-KR")}주`,
       amount: 0,
       legalBasis: "상증령 §40①3의2호",
     });
     steps.push({
       label: "과세가액",
       formula:
-        `${excessShares.toLocaleString()}주 × 1주당 평가액 ${pricePerShare.toLocaleString()}` +
+        `${excessShares.toLocaleString("ko-KR")}주 × 1주당 평가액 ${pricePerShare.toLocaleString("ko-KR")}` +
         ` (${input.exerciseDate} 현재)`,
       amount: clawbackBase,
       legalBasis: "상증령 §40①3의2호",
@@ -130,7 +130,7 @@ export function calcPublicInterestVotingRights(
 
   if (belowMinimumTaxBase) {
     warnings.push(
-      `과세표준이 ${minimum.toLocaleString()}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
+      `과세표준이 ${minimum.toLocaleString("ko-KR")}원 미만이라 증여세를 부과하지 않습니다(상증법 §55②).`,
     );
   }
 
@@ -138,8 +138,8 @@ export function calcPublicInterestVotingRights(
     label: "추징 증여세",
     formula:
       taxBase > 0
-        ? `과세표준 ${taxBase.toLocaleString()} × ${(rate * 100).toFixed(0)}%` +
-          (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString()}` : "")
+        ? `과세표준 ${taxBase.toLocaleString("ko-KR")} × ${(rate * 100).toFixed(0)}%` +
+          (deduction > 0 ? ` − 누진공제 ${deduction.toLocaleString("ko-KR")}` : "")
         : "과세표준 0 — 부과 세액 없음",
     amount: giftTax,
     legalBasis: "상증법 §56",

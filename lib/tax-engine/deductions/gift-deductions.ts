@@ -331,7 +331,7 @@ export function calcRelationDeduction(
     breakdown.push({
       label: DEDUCTIBLE_VALUE_STEP_LABEL,
       amount: deductibleValue,
-      note: `합산 과세가액 ${grossGiftValue.toLocaleString()}원 − 합산 사전증여 중 당시 공제받지 못한 ${priorUndeducted.toLocaleString()}원`,
+      note: `합산 과세가액 ${grossGiftValue.toLocaleString("ko-KR")}원 − 합산 사전증여 중 당시 공제받지 못한 ${priorUndeducted.toLocaleString("ko-KR")}원`,
       lawRef: GIFT.GIFT_DEDUCTION,
     });
   }
@@ -393,7 +393,7 @@ export function calcRelationDeduction(
     breakdown.push({
       label: "동시증여 안분",
       amount: apportioned,
-      note: `${apportionTarget.toLocaleString()} × ${grossGiftValue.toLocaleString()} ÷ ${denominator.toLocaleString()}`,
+      note: `${apportionTarget.toLocaleString("ko-KR")} × ${grossGiftValue.toLocaleString("ko-KR")} ÷ ${denominator.toLocaleString("ko-KR")}`,
       lawRef: GIFT.SIMULTANEOUS_APPORTIONMENT,
     });
     if (redistributed !== 0) {
@@ -410,7 +410,7 @@ export function calcRelationDeduction(
       breakdown.push({
         label: "과세가액 한도 적용",
         amount: capAdjustment,
-        note: `공제 대상 증여가액 ${deductibleValue.toLocaleString()}원 초과분 차감`,
+        note: `공제 대상 증여가액 ${deductibleValue.toLocaleString("ko-KR")}원 초과분 차감`,
       });
     }
   }
@@ -532,7 +532,7 @@ export function calcMarriageBirthDeduction(
     breakdown.push({
       label: "혼인·출산공제 동시증여 안분",
       amount: apportionedLimit,
-      note: `${remainingMBLimit.toLocaleString()} × ${currentNetGiftValue.toLocaleString()} ÷ ${mbDenominator.toLocaleString()}`,
+      note: `${remainingMBLimit.toLocaleString("ko-KR")} × ${currentNetGiftValue.toLocaleString("ko-KR")} ÷ ${mbDenominator.toLocaleString("ko-KR")}`,
       lawRef: GIFT.SIMULTANEOUS_APPORTIONMENT,
     });
   }

@@ -46,7 +46,7 @@ export function computeNblJudgmentSummary(form: NblJudgmentFormData): NblJudgmen
   push("양도일", form.transferDate ? ymd(form.transferDate) : undefined);
 
   const area = parseFloat(a.acquisitionArea);
-  if (Number.isFinite(area) && area > 0) push("면적", `${area.toLocaleString()} ㎡`);
+  if (Number.isFinite(area) && area > 0) push("면적", `${area.toLocaleString("ko-KR")} ㎡`);
   const ratio = getOwnershipRatio(a);
   if (ratio < 1) push("공유 지분", `${parseFloat((ratio * 100).toFixed(4))}%`);
 

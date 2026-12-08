@@ -39,7 +39,7 @@ const MARKET_LABEL: Record<string, string> = {
 /** 종목 1건 요약 — 목록 카드에 보일 최소 정보 */
 function itemSummary(f: StockTransferFormData): string {
   const parts: string[] = [];
-  if (f.shareCount) parts.push(`${Number(f.shareCount).toLocaleString()}주`);
+  if (f.shareCount) parts.push(`${Number(f.shareCount).toLocaleString("ko-KR")}주`);
   if (f.transferDate) parts.push(`${f.transferDate} 양도`);
   if (f.marketType === "foreign_stock" && f.fgCountryCode) parts.push(f.fgCountryCode);
   return parts.join(" · ");

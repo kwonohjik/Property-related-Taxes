@@ -172,7 +172,7 @@ export function runInheritanceDeductionStep(
         label: "§19 배우자 법정상속분 자동 산정",
         amount: computedSpouseLegalShare,
         lawRef: INH.SPOUSE_DEDUCTION,
-        note: `분자 ${numeratorCorrected.toLocaleString()} × ${spouseRatio.toFixed(4)} − 배우자 사전증여 과세표준 ${spouseGiftTaxBase.toLocaleString()}`,
+        note: `분자 ${numeratorCorrected.toLocaleString("ko-KR")} × ${spouseRatio.toFixed(4)} − 배우자 사전증여 과세표준 ${spouseGiftTaxBase.toLocaleString("ko-KR")}`,
       });
 
       // E7(a): Phase D closure 값으로 legalShareTable 조립 (7행)

@@ -19,7 +19,7 @@ export function describeAllocationFormula(args: {
   rate?: number;
 }): string {
   const { signCase, transferIncome, stdAtAcq, stdAt5Y, stdAtTransfer } = args;
-  const incomeText = transferIncome.toLocaleString();
+  const incomeText = transferIncome.toLocaleString("ko-KR");
   if ((signCase === "pos_neg" || signCase === "pos_zero") && (args.rate ?? 1) < 1) {
     const why = signCase === "pos_neg" ? "양도시 기준시가가 취득시 기준시가보다 낮아 분모가 음수" : "양도시 기준시가가 취득시 기준시가와 같아 분모가 0";
     return `${why}이므로 5년간 발생분을 양도소득금액 ${incomeText} 이상으로 보아 감면율 적용 후 양도소득금액 ${incomeText} 전액 공제 — ${ALLOCATION_NONPOSITIVE_DENOMINATOR_BELOW_FULL_RATE_NOTICE}`;
@@ -34,7 +34,7 @@ export function describeAllocationFormula(args: {
     case "all_negative":
       return "분자와 분모가 모두 음수이거나 0이어서 5년간 발생분은 0원으로 봄";
     default:
-      return `양도소득금액 ${incomeText} × (5년시점 기준시가 ${stdAt5Y.toLocaleString()} − 취득시 기준시가 ${stdAtAcq.toLocaleString()}) ÷ (양도시 기준시가 ${stdAtTransfer.toLocaleString()} − 취득시 기준시가 ${stdAtAcq.toLocaleString()})`;
+      return `양도소득금액 ${incomeText} × (5년시점 기준시가 ${stdAt5Y.toLocaleString("ko-KR")} − 취득시 기준시가 ${stdAtAcq.toLocaleString("ko-KR")}) ÷ (양도시 기준시가 ${stdAtTransfer.toLocaleString("ko-KR")} − 취득시 기준시가 ${stdAtAcq.toLocaleString("ko-KR")})`;
   }
 }
 

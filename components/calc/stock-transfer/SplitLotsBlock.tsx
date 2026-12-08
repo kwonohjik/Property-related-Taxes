@@ -245,14 +245,14 @@ export function SplitLotsBlock({ form, onChange }: SplitLotsBlockProps) {
       {/* ⓒ 합계 미리보기 */}
       <div className={`rounded-lg border p-3 text-sm ${summary.excess ? "border-red-300 bg-red-50/60 text-red-800 dark:text-red-200 dark:bg-red-950/40" : "border-sky-200 bg-sky-50/40 text-sky-900 dark:text-sky-200 dark:bg-sky-950/40"}`}>
         <p>
-          총 매수 <strong>{summary.totalAcq.toLocaleString()}주</strong> / 총 매도{" "}
-          <strong>{summary.totalTrn.toLocaleString()}주</strong> / 잔량{" "}
-          <strong>{summary.remaining.toLocaleString()}주</strong>{" "}
+          총 매수 <strong>{summary.totalAcq.toLocaleString("ko-KR")}주</strong> / 총 매도{" "}
+          <strong>{summary.totalTrn.toLocaleString("ko-KR")}주</strong> / 잔량{" "}
+          <strong>{summary.remaining.toLocaleString("ko-KR")}주</strong>{" "}
           {summary.excess ? "⚠️ 매도 > 매수 (FIFO 매칭 불가)" : "✓"}
         </p>
         {summary.weightedAvg !== null && (
           <p className="text-xs mt-1 text-sky-700 dark:text-sky-300">
-            가중평균 단가: <strong>{summary.weightedAvg.toLocaleString()}원</strong>
+            가중평균 단가: <strong>{summary.weightedAvg.toLocaleString("ko-KR")}원</strong>
           </p>
         )}
       </div>

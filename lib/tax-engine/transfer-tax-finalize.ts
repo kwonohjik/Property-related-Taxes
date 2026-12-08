@@ -214,7 +214,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
     if (surtax.taxReduction > 0 && !activeIncomeDeduction.isExempt) {
       steps.push({
         label: `${activeIncomeDeduction.articleLabel} 농어촌특별세 (감면세액 × 20%)`,
-        formula: `(감면 전 산출세액 ${taxResultBefore993.calculatedTax.toLocaleString()} − 감면 후 산출세액 ${taxResult.calculatedTax.toLocaleString()}) × 20% = ${ruralSurtax993.toLocaleString()}`,
+        formula: `(감면 전 산출세액 ${taxResultBefore993.calculatedTax.toLocaleString("ko-KR")} − 감면 후 산출세액 ${taxResult.calculatedTax.toLocaleString("ko-KR")}) × 20% = ${ruralSurtax993.toLocaleString("ko-KR")}`,
         amount: ruralSurtax993,
         legalBasis: ruralSurtaxDeductionBasis(input.transferDate),
       });
@@ -261,7 +261,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   );
   steps.push({
     label: "감면세액",
-    formula: reductionType ? `${reductionType} 감면 ${reductionAmount.toLocaleString()}` : "감면 없음",
+    formula: reductionType ? `${reductionType} 감면 ${reductionAmount.toLocaleString("ko-KR")}` : "감면 없음",
     amount: reductionAmount,
     // D1-12 — **id**를 넘긴다. `reductionType`은 화면 라벨이라 조회 키가 될 수 없다.
     legalBasis: getReductionLegalBasis(
@@ -296,7 +296,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   if (hybridSurtax.applies && !hybridSurtax.isExempt) {
     steps.push({
       label: `${hybridSurtax.articleLabel} 농어촌특별세 (감면세액 × 20%)`,
-      formula: `감면세액 ${cappedReductionAmount.toLocaleString()} × 20% = ${ruralSurtaxHybrid.toLocaleString()}`,
+      formula: `감면세액 ${cappedReductionAmount.toLocaleString("ko-KR")} × 20% = ${ruralSurtaxHybrid.toLocaleString("ko-KR")}`,
       amount: ruralSurtaxHybrid,
       legalBasis: TRANSFER.RURAL_SURTAX_REDUCTION,
     });
@@ -306,7 +306,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   const determinedTax = truncateToWon(Math.max(0, taxResult.calculatedTax - cappedReductionAmount));
   steps.push({
     label: "결정세액",
-    formula: `산출세액 ${taxResult.calculatedTax.toLocaleString()} - 감면 ${cappedReductionAmount.toLocaleString()} (원 미만 절사)`,
+    formula: `산출세액 ${taxResult.calculatedTax.toLocaleString("ko-KR")} - 감면 ${cappedReductionAmount.toLocaleString("ko-KR")} (원 미만 절사)`,
     amount: determinedTax,
     legalBasis: TRANSFER.FINAL_TAX,
   });
@@ -376,7 +376,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
   const localIncomeTax = applyRate(determinedTaxWithPenalty, 0.1);
   steps.push({
     label: "지방소득세",
-    formula: `${determinedTaxWithPenalty.toLocaleString()} × 10%`,
+    formula: `${determinedTaxWithPenalty.toLocaleString("ko-KR")} × 10%`,
     amount: localIncomeTax,
     legalBasis:
       penaltyTax > 0
@@ -423,7 +423,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
     if (verdict.surtax > 0) {
       steps.push({
         label: "농어촌특별세 (감면세액 × 20%)",
-        formula: `감면세액 ${cappedReductionAmount.toLocaleString()} × 20% = ${verdict.surtax.toLocaleString()} — ${verdict.reason}`,
+        formula: `감면세액 ${cappedReductionAmount.toLocaleString("ko-KR")} × 20% = ${verdict.surtax.toLocaleString("ko-KR")} — ${verdict.reason}`,
         amount: verdict.surtax,
         legalBasis: verdict.legalBasis,
       });
@@ -445,7 +445,7 @@ export function finalizeTransferTax(args: FinalizeArgs): FinalizeResult {
     determinedTaxWithPenalty + localIncomeTax + filingDelayedPenalty + ruralSurtaxTotal + ruralPenalty + (localIncomePenalty?.total ?? 0);
   steps.push({
     label: "총 납부세액",
-    formula: `${totalAllPenalty > 0 ? "총결정세액" : "결정세액"} ${(determinedTax + totalAllPenalty).toLocaleString()} + 지방소득세 ${localIncomeTax.toLocaleString()}${ruralSurtaxTotal > 0 ? ` + 농특세 ${ruralSurtaxTotal.toLocaleString()}` : ""}${ruralPenalty > 0 ? ` + 농특세 납부지연가산세 ${ruralPenalty.toLocaleString()}` : ""}${localIncomePenaltyTotalSuffix(localIncomePenalty)}`,
+    formula: `${totalAllPenalty > 0 ? "총결정세액" : "결정세액"} ${(determinedTax + totalAllPenalty).toLocaleString("ko-KR")} + 지방소득세 ${localIncomeTax.toLocaleString("ko-KR")}${ruralSurtaxTotal > 0 ? ` + 농특세 ${ruralSurtaxTotal.toLocaleString("ko-KR")}` : ""}${ruralPenalty > 0 ? ` + 농특세 납부지연가산세 ${ruralPenalty.toLocaleString("ko-KR")}` : ""}${localIncomePenaltyTotalSuffix(localIncomePenalty)}`,
     amount: totalTax,
     legalBasis: `${TRANSFER.FINAL_TAX} + ${TRANSFER.LOCAL_INCOME_TAX}`,
   });

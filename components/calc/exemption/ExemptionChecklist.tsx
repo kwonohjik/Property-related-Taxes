@@ -103,7 +103,7 @@ function ExemptionRow({
             해당 자산 가액
             {rule.limitType === "fixed" && rule.limitAmount && (
               <span className="ml-1 text-amber-700 dark:text-amber-400">
-                (최대 {rule.limitAmount.toLocaleString()})
+                (최대 {rule.limitAmount.toLocaleString("ko-KR")})
               </span>
             )}
             {rule.limitType === "social_norm" && (
@@ -148,7 +148,7 @@ function ExemptionRow({
             <label className="block text-xs text-gray-600 dark:text-gray-400 mb-1">
               해당 면적 (㎡)
               {rule.limitAreaM2 && (
-                <span className="ml-1 text-gray-600 dark:text-gray-400">한도 {rule.limitAreaM2.toLocaleString()}㎡</span>
+                <span className="ml-1 text-gray-600 dark:text-gray-400">한도 {rule.limitAreaM2.toLocaleString("ko-KR")}㎡</span>
               )}
             </label>
             <DecimalInput

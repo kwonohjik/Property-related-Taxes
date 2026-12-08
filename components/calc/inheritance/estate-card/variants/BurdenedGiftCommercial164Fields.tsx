@@ -159,7 +159,7 @@ export function BurdenedGiftCommercial164Fields({ item, bgt, set, jibun, transfe
       {std !== null && (
         <FieldCard label="§164⑥ 취득당시 기준시가">
           <p data-testid="bg-c164-std" className="font-mono tabular-nums text-sm">
-            {std.toLocaleString()}
+            {std.toLocaleString("ko-KR")}
           </p>
         </FieldCard>
       )}

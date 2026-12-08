@@ -233,7 +233,7 @@ export function SelfFarmingIncorporationInput({
                 effectiveAcqPrice > 0 ? (
                   <div className="rounded-md border border-amber-200 bg-amber-50/60 px-3 py-2 space-y-1 dark:bg-amber-950/40">
                     <div className="text-right font-mono tabular-nums whitespace-nowrap text-sm font-medium">
-                      {effectiveAcqPrice.toLocaleString()}
+                      {effectiveAcqPrice.toLocaleString("ko-KR")}
                     </div>
                     <p className="text-caption text-amber-700 dark:text-amber-300">
                       1985.1.1. 이전 취득(취득시기 의제) — 자산 목록의 취득시 기준시가를 자동 적용합니다.

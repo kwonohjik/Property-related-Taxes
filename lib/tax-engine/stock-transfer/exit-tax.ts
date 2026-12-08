@@ -253,7 +253,7 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
   appliedRules.push(STOCK_EXIT_TAX.SECTION_118_10_4_BASIC_DEDUCTION);
 
   if (totalTransferGain <= 0) {
-    warnings.push(`양도차익 합산 ${totalTransferGain.toLocaleString()}원 — 과세표준 0 (양도손실 또는 차익 없음)`);
+    warnings.push(`양도차익 합산 ${totalTransferGain.toLocaleString("ko-KR")}원 — 과세표준 0 (양도손실 또는 차익 없음)`);
   }
 
   // rate·progressiveDeduction 은 종전에도 계산되고 있었다 — 버리지 않고 결과에 echo 한다
@@ -309,7 +309,7 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
     const rate = input.deferralInterestDailyRate;
     if (days != null && days > 0 && rate != null && rate > 0) {
       deferralInterest = Math.floor(deferredTaxAmount * days * rate);
-      deferralInterestNote = `이자상당액 = 유예세액 ${deferredTaxAmount.toLocaleString()} × ${days}일 × ${rate} (국기령 §43의3② 1일당 이자율)`;
+      deferralInterestNote = `이자상당액 = 유예세액 ${deferredTaxAmount.toLocaleString("ko-KR")} × ${days}일 × ${rate} (국기령 §43의3② 1일당 이자율)`;
     }
   }
 
@@ -517,7 +517,7 @@ export function calculateExitTax(input: ExitTaxInput): ExitTaxResult {
     warnings.push(...multiBucketNotices(calc.details, multiLocal));
   } else if (isClause2) {
     warnings.push(
-      `2호(국외주식) 지방소득세는 지방세법 §103의3⑧ 표를 과세표준에 직독한 ${localIncomeTax.toLocaleString()}원이 주값이고, 소득세 산출세액의 10%는 ${(localIncomeTaxAlternative ?? 0).toLocaleString()}원입니다 — 표가 호 구분 없는 단일표라 두 값이 다를 수 있어 확인 필요`,
+      `2호(국외주식) 지방소득세는 지방세법 §103의3⑧ 표를 과세표준에 직독한 ${localIncomeTax.toLocaleString("ko-KR")}원이 주값이고, 소득세 산출세액의 10%는 ${(localIncomeTaxAlternative ?? 0).toLocaleString("ko-KR")}원입니다 — 표가 호 구분 없는 단일표라 두 값이 다를 수 있어 확인 필요`,
     );
   }
 

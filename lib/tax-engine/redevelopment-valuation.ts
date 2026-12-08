@@ -321,9 +321,9 @@ export function computeRedevelopmentValuation(
         denominator: approvalLandPrice,
         lumpBaseIsLandPrice: true, // 표시 echo — 개산공제 근거가 §163⑥1호(토지)다
         rationale:
-          `§166③ 토지 출자 환산 — 평가액 ${info.rightsValue.toLocaleString()} × ` +
-          `(취득당시 개별공시지가 ${acqLandPrice.toLocaleString()} ÷ ` +
-          `인가당시 개별공시지가 ${approvalLandPrice.toLocaleString()})`,
+          `§166③ 토지 출자 환산 — 평가액 ${info.rightsValue.toLocaleString("ko-KR")} × ` +
+          `(취득당시 개별공시지가 ${acqLandPrice.toLocaleString("ko-KR")} ÷ ` +
+          `인가당시 개별공시지가 ${approvalLandPrice.toLocaleString("ko-KR")})`,
       },
     };
   }

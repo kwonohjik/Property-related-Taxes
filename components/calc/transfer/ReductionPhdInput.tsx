@@ -351,12 +351,12 @@ export function ReductionPhdInput({
                 {result.formulaSteps.map((s, i) => (
                   <p key={i}>
                     <span className="opacity-70">{s.label}: </span>
-                    {s.formula ?? s.value.toLocaleString()}
+                    {s.formula ?? s.value.toLocaleString("ko-KR")}
                   </p>
                 ))}
               </div>
               <p className="mt-1.5 text-sm font-bold text-amber-900 dark:text-amber-100">
-                → 환산 공동주택가격 (소득세법 시행령 §164⑦ 산식) = {result.estimatedAcquisitionStdPrice.toLocaleString()}원
+                → 환산 공동주택가격 (소득세법 시행령 §164⑦ 산식) = {result.estimatedAcquisitionStdPrice.toLocaleString("ko-KR")}원
               </p>
               {onApplyResult && (
                 <button

@@ -233,7 +233,7 @@ export function assessGiftSurcharge(input: {
     return {
       isSurcharged: false,
       appliedBranch: "basic",
-      reason: `시가표준액 ${wholeStdValue.toLocaleString()}원이 3억원 미만 — 일반 증여 표준세율 적용 (${ACQUISITION.GIFT_SURCHARGE})`,
+      reason: `시가표준액 ${wholeStdValue.toLocaleString("ko-KR")}원이 3억원 미만 — 일반 증여 표준세율 적용 (${ACQUISITION.GIFT_SURCHARGE})`,
       legalBasis: [ACQUISITION.GIFT_SURCHARGE],
     };
   }
@@ -286,7 +286,7 @@ export function assessGiftSurcharge(input: {
     isSurcharged: true,
     surchargeRate: SURCHARGE_RATES.GIFT_12,
     appliedBranch: "gift_12",
-    reason: `조정대상지역 + 시가표준액 ${wholeStdValue.toLocaleString()}원(3억 이상) 증여 중과 (${ACQUISITION.GIFT_SURCHARGE}) — 12%`,
+    reason: `조정대상지역 + 시가표준액 ${wholeStdValue.toLocaleString("ko-KR")}원(3억 이상) 증여 중과 (${ACQUISITION.GIFT_SURCHARGE}) — 12%`,
     legalBasis: [ACQUISITION.GIFT_SURCHARGE],
   };
 }

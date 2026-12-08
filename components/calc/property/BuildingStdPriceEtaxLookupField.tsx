@@ -168,9 +168,9 @@ export function BuildingStdPriceEtaxLookupField({
       {/* 조회 내역 보조표시 (건축물/시설) */}
       {breakdown && (breakdown.building != null || breakdown.facility != null) && (
         <p className="text-xs text-muted-foreground">
-          건축물 {(breakdown.building ?? 0).toLocaleString()}원
+          건축물 {(breakdown.building ?? 0).toLocaleString("ko-KR")}원
           {breakdown.facility != null && (
-            <> + 시설 {breakdown.facility.toLocaleString()}원</>
+            <> + 시설 {breakdown.facility.toLocaleString("ko-KR")}원</>
           )}
         </p>
       )}
@@ -204,10 +204,10 @@ export function BuildingStdPriceEtaxLookupField({
                     <td className="px-2 py-1.5">{r.name}</td>
                     <td className="px-2 py-1.5">{r.ho}</td>
                     <td className="px-2 py-1.5 text-right tabular-nums">
-                      {r.area != null ? r.area.toLocaleString() : "-"}
+                      {r.area != null ? r.area.toLocaleString("ko-KR") : "-"}
                     </td>
                     <td className="px-2 py-1.5 text-right tabular-nums font-mono">
-                      {r.total.toLocaleString()}
+                      {r.total.toLocaleString("ko-KR")}
                     </td>
                     <td className="px-2 py-1.5">
                       <button

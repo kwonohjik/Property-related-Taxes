@@ -59,13 +59,13 @@ function WeightedAvgRow({
     <>
       {basis.netIncomeValueRaw !== undefined && !netAssetOnlyReason && (
         <p className="text-caption">
-          순손익가치 {basis.netIncomeValueRaw.toLocaleString()} → {basis.netIncomeValue.toLocaleString()} (
+          순손익가치 {basis.netIncomeValueRaw.toLocaleString("ko-KR")} → {basis.netIncomeValue.toLocaleString("ko-KR")} (
           {STOCK.INH_DECREE_56_1_NET_INCOME_ZERO_FLOOR} 후단 준용)
         </p>
       )}
       {basis.netAssetValueRaw !== undefined && (
         <p className="text-caption">
-          순자산가치 {basis.netAssetValueRaw.toLocaleString()} → {basis.netAssetValue.toLocaleString()} (
+          순자산가치 {basis.netAssetValueRaw.toLocaleString("ko-KR")} → {basis.netAssetValue.toLocaleString("ko-KR")} (
           {STOCK.INH_DECREE_55_1_NET_ASSET_ZERO_FLOOR} 후단 준용)
         </p>
       )}
@@ -77,7 +77,7 @@ function WeightedAvgRow({
       <div className="space-y-0.5">
         {zeroFloorNotes}
         <p>
-          {label} = 순자산가치 단독 {basis.netAssetValue.toLocaleString()} = <strong>{value.toLocaleString()}</strong>{" "}
+          {label} = 순자산가치 단독 {basis.netAssetValue.toLocaleString("ko-KR")} = <strong>{value.toLocaleString("ko-KR")}</strong>{" "}
           <span className="text-caption">({netAssetOnlyRuleRef(netAssetOnlyReason)} — 가중평균·80% 하한 대신 순자산가치)</span>
         </p>
       </div>
@@ -87,7 +87,7 @@ function WeightedAvgRow({
   if (!basis || niWeight === undefined || naWeight === undefined) {
     return (
       <p>
-        {label} = <strong>{value.toLocaleString()}</strong>
+        {label} = <strong>{value.toLocaleString("ko-KR")}</strong>
       </p>
     );
   }
@@ -98,8 +98,8 @@ function WeightedAvgRow({
       <div className="space-y-0.5">
         {zeroFloorNotes}
         <p>
-          {label} = 순손익가치 {basis.netIncomeValue.toLocaleString()}·순자산가치{" "}
-          {basis.netAssetValue.toLocaleString()} 중 큰 금액 = <strong>{value.toLocaleString()}</strong>{" "}
+          {label} = 순손익가치 {basis.netIncomeValue.toLocaleString("ko-KR")}·순자산가치{" "}
+          {basis.netAssetValue.toLocaleString("ko-KR")} 중 큰 금액 = <strong>{value.toLocaleString("ko-KR")}</strong>{" "}
           <span className="text-caption">({UNLISTED_MESSAGES.MAX_MODEL_CAPTION})</span>
         </p>
       </div>
@@ -110,15 +110,15 @@ function WeightedAvgRow({
     <div className="space-y-0.5">
       {zeroFloorNotes}
       <p>
-        {label} = 순손익가치 {basis.netIncomeValue.toLocaleString()} ×{" "}
-        <Frac top={niWeight} bottom={5} /> + 순자산가치 {basis.netAssetValue.toLocaleString()} ×{" "}
+        {label} = 순손익가치 {basis.netIncomeValue.toLocaleString("ko-KR")} ×{" "}
+        <Frac top={niWeight} bottom={5} /> + 순자산가치 {basis.netAssetValue.toLocaleString("ko-KR")} ×{" "}
         <Frac top={naWeight} bottom={5} /> ={" "}
-        <strong>{basis.weightedRaw.toLocaleString()}</strong>
+        <strong>{basis.weightedRaw.toLocaleString("ko-KR")}</strong>
       </p>
       {floorApplied && (
         <p>
-          → 순자산가치 {basis.netAssetValue.toLocaleString()} × <Frac top={80} bottom={100} /> ={" "}
-          <strong>{value.toLocaleString()}</strong>{" "}
+          → 순자산가치 {basis.netAssetValue.toLocaleString("ko-KR")} × <Frac top={80} bottom={100} /> ={" "}
+          <strong>{value.toLocaleString("ko-KR")}</strong>{" "}
           <span className="text-caption">
             (가중평균이 순자산가치의 80%에 미달 — 소득세법 시행령 §165④1 단서)
           </span>
@@ -150,10 +150,10 @@ export function PostListingDetailCard({ result }: PostListingDetailCardProps) {
           <p>
             상장일 이후 1개월 종가평균 ={" "}
             <Frac
-              top={`합계 ${post.detail.closing.sum.toLocaleString()}`}
+              top={`합계 ${post.detail.closing.sum.toLocaleString("ko-KR")}`}
               bottom={`거래일 ${post.detail.closing.tradingDays}일`}
             />{" "}
-            = <strong>{post.detail.closing.avg.toLocaleString()}</strong>
+            = <strong>{post.detail.closing.avg.toLocaleString("ko-KR")}</strong>
           </p>
         )}
         {post.capitalEventTruncation && (
@@ -191,20 +191,20 @@ export function PostListingDetailCard({ result }: PostListingDetailCardProps) {
             <p className="font-medium">월할 가산 보정 (소칙 §81④ 1호 — 같은 사업연도 취득·상장)</p>
             <p>
               {post.netAssetOnlyReason?.listing ? "전전사업연도 1주당 평가액 (순자산가치 단독)" : "전전사업연도 1주당 가중평균"} ={" "}
-              <strong>{post.monthlyAccrualDetail.prePriorYearPerShareValue.toLocaleString()}</strong>
+              <strong>{post.monthlyAccrualDetail.prePriorYearPerShareValue.toLocaleString("ko-KR")}</strong>
             </p>
             <p>
               보유월수 = <strong>{post.monthlyAccrualDetail.holdingMonths}</strong>개월
               {" "}(취득일~상장일, 1개월 미만 절상)
             </p>
             <p>
-              보정 상장일 평가액 = 직전 {post.acquisitionYearPerShareValue.toLocaleString()}
+              보정 상장일 평가액 = 직전 {post.acquisitionYearPerShareValue.toLocaleString("ko-KR")}
               {" "}+ (직전 − 전전) ×{" "}
               <Frac
                 top="보유월수"
                 bottom={`직전사업연도 월수 ${post.monthlyAccrualDetail.priorBizYearMonths}`}
               />{" "}
-              = <strong>{post.monthlyAccrualDetail.adjustedListingYearPerShareValue.toLocaleString()}</strong>
+              = <strong>{post.monthlyAccrualDetail.adjustedListingYearPerShareValue.toLocaleString("ko-KR")}</strong>
             </p>
           </div>
         )}
@@ -222,34 +222,34 @@ export function PostListingDetailCard({ result }: PostListingDetailCardProps) {
           {post.listingClosingAvg1Month !== undefined ? (
             <>
               상장일 이후 1개월 종가평균{" "}
-              <strong>{post.listingClosingAvg1Month.toLocaleString()}</strong> × 환산비율{" "}
+              <strong>{post.listingClosingAvg1Month.toLocaleString("ko-KR")}</strong> × 환산비율{" "}
               <strong>{post.conversionRatio.toFixed(5)}</strong>
             </>
           ) : (
             <>종가평균 × 환산비율</>
           )}{" "}
-          (절사) = <strong>{post.finalPerShareValue.toLocaleString()}</strong>{" "}
+          (절사) = <strong>{post.finalPerShareValue.toLocaleString("ko-KR")}</strong>{" "}
           <span className="text-violet-700 dark:text-violet-400">(§163⑨ 분자)</span>
         </p>
         <p className="font-medium text-violet-900 dark:text-violet-200">
           §163⑨ 환산취득가 = 양도가 × <Frac top="1주당 취득기준" bottom="1주당 양도기준" />
           <br />
           {/* 당회차분 — 기신고 합산(영 §158②) 시 `transferPrice`·`acquisitionPrice` 는 합계라 이 산식의 항이 아니다 · 구 이력은 own 이 없다 */}
-          = <strong>{(result.ownTransferPrice ?? result.transferPrice).toLocaleString()}</strong> ×{" "}
+          = <strong>{(result.ownTransferPrice ?? result.transferPrice).toLocaleString("ko-KR")}</strong> ×{" "}
           <Frac
             top={
               <strong>
-                {(result.valuationDetail?.conversionAcqStdPerShare ?? post.finalPerShareValue).toLocaleString()}
+                {(result.valuationDetail?.conversionAcqStdPerShare ?? post.finalPerShareValue).toLocaleString("ko-KR")}
               </strong>
             }
-            bottom={<strong>{(result.valuationDetail?.conversionTransferStd ?? 0).toLocaleString()}</strong>}
+            bottom={<strong>{(result.valuationDetail?.conversionTransferStd ?? 0).toLocaleString("ko-KR")}</strong>}
           />{" "}
-          = <strong>{(result.ownAcquisitionPrice ?? result.acquisitionPrice).toLocaleString()}</strong>
+          = <strong>{(result.ownAcquisitionPrice ?? result.acquisitionPrice).toLocaleString("ko-KR")}</strong>
         </p>
         {result.valuationDetail?.transferDailyModeUsed && (
           <p className="text-caption text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded px-2 py-1 mt-1">
             ✓ 양도일 이전 1개월 종가 일자별 입력 모드 — 자동 산정 평균{" "}
-            <strong>{(result.valuationDetail?.transferDailyAverage ?? 0).toLocaleString()}</strong>
+            <strong>{(result.valuationDetail?.transferDailyAverage ?? 0).toLocaleString("ko-KR")}</strong>
             {" "}을 §163⑨ 환산 분모로 사용
           </p>
         )}
@@ -260,7 +260,7 @@ export function PostListingDetailCard({ result }: PostListingDetailCardProps) {
         {result.valuationDetail?.listingDailyModeUsed && (
           <p className="text-caption text-amber-800 dark:text-amber-200 bg-amber-50 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded px-2 py-1 mt-1">
             ✓ 상장일 이후 1개월 종가 일자별 입력 모드 — 자동 산정 평균{" "}
-            <strong>{(post.listingClosingAvg1Month ?? 0).toLocaleString()}</strong>
+            <strong>{(post.listingClosingAvg1Month ?? 0).toLocaleString("ko-KR")}</strong>
             {" "}을 §165⑤ 계산식 첫 항으로 사용
           </p>
         )}

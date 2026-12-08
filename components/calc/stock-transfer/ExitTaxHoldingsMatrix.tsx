@@ -383,8 +383,8 @@ export function ExitTaxHoldingsMatrix({ holdings, onChange, departureDate }: Exi
             if (val <= 0) return null;
             return (
               <div className="rounded bg-amber-100/60 border border-amber-200 px-3 py-1.5 text-xs text-amber-800 dark:text-amber-200 dark:bg-amber-900/40">
-                간주양도가액 참고: {shares.toLocaleString()}주 × {price.toLocaleString()} ={" "}
-                <span className="font-semibold">{val.toLocaleString()}</span>
+                간주양도가액 참고: {shares.toLocaleString("ko-KR")}주 × {price.toLocaleString("ko-KR")} ={" "}
+                <span className="font-semibold">{val.toLocaleString("ko-KR")}</span>
               </div>
             );
           })()}
@@ -421,13 +421,13 @@ export function ExitTaxHoldingsMatrix({ holdings, onChange, departureDate }: Exi
               <span className="font-semibold">
                 {hasForeignRow ? "국내주식 합계 간주양도가액 (참고):" : "보유 종목 합계 간주양도가액 (참고):"}
               </span>{" "}
-              {totalDepartureDayValue.toLocaleString()}
+              {totalDepartureDayValue.toLocaleString("ko-KR")}
             </>
           )}
           {foreignDepartureTotal > 0 && (
             <div>
               <span className="font-semibold">국외주식 합계 간주양도가액 (환산 참고):</span>{" "}
-              {foreignDepartureTotal.toLocaleString()}
+              {foreignDepartureTotal.toLocaleString("ko-KR")}
             </div>
           )}
         </div>

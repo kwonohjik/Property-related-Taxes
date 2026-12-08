@@ -438,10 +438,10 @@ export function splitCarryoverStepLines(detail: SplitCarryoverDetail): { label: 
     if (!e) continue;
     const formula = e.judgment === "applied"
       ? e.comparison
-        ? `${noun} 이월과세 적용 — 결정세액 ${e.comparison.determinedTaxWithCarryover.toLocaleString()} vs 미적용 ${e.comparison.determinedTaxWithout.toLocaleString()}`
+        ? `${noun} 이월과세 적용 — 결정세액 ${e.comparison.determinedTaxWithCarryover.toLocaleString("ko-KR")} vs 미적용 ${e.comparison.determinedTaxWithout.toLocaleString("ko-KR")}`
         : `${noun} 이월과세 적용`
       : e.exclusionReason === "tax_comparison" && e.comparison
-        ? `${noun} 이월과세 미적용 — 적용 ${e.comparison.determinedTaxWithCarryover.toLocaleString()} < 미적용 ${e.comparison.determinedTaxWithout.toLocaleString()} (②3호)`
+        ? `${noun} 이월과세 미적용 — 적용 ${e.comparison.determinedTaxWithCarryover.toLocaleString("ko-KR")} < 미적용 ${e.comparison.determinedTaxWithout.toLocaleString("ko-KR")} (②3호)`
         : `${noun} 이월과세 미적용 (사유: ${carryoverExclusionReasonLabel(e.exclusionReason as Parameters<typeof carryoverExclusionReasonLabel>[0])})`;
     lines.push({ label: `${noun} 파트 이월과세 판정`, formula, legalBasis: TRANSFER.CARRYOVER_COMPARISON });
   }

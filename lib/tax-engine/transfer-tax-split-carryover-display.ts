@@ -162,7 +162,7 @@ export function splitCarryoverView(sd: SplitGainResult | undefined): SplitCarryo
   };
 }
 
-const won = (n: number) => n.toLocaleString();
+const won = (n: number) => n.toLocaleString("ko-KR");
 
 /** 영 §163의2②2호 분자 문구 — 인수채무가 있으면 「증여 신고가액 − 당초 증여 때 인수한 채무」(그 자산의 증여세 과세가액). 카드·상세명세서 공용. */
 export function splitCarryoverNumeratorText(p: Pick<SplitCarryoverPartView, "label" | "giftDateValuation" | "giftAssumedDebt">): string {

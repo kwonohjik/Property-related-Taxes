@@ -383,7 +383,7 @@ export function calculatePublicExpropriationReduction(
 
   if (cappedByAnnualLimit) {
     warnings.push(
-      `감면세액이 연간 한도 ${annualLimit.toLocaleString()}원을 초과하여 한도로 capping되었습니다 (조특법 §133②)`,
+      `감면세액이 연간 한도 ${annualLimit.toLocaleString("ko-KR")}원을 초과하여 한도로 capping되었습니다 (조특법 §133②)`,
     );
   }
   if (useLegacyRates) {

@@ -132,32 +132,32 @@ export function calcReductionAcquisitionStdPrice(
     {
       label: "취득시 토지 기준시가",
       value: landStdAtAcquisition,
-      formula: `공시지가 ${landPricePerSqmAtAcquisition.toLocaleString()}/㎡ × 면적 ${landAreaSqm}㎡ = ${landStdAtAcquisition.toLocaleString()}`,
+      formula: `공시지가 ${landPricePerSqmAtAcquisition.toLocaleString("ko-KR")}/㎡ × 면적 ${landAreaSqm}㎡ = ${landStdAtAcquisition.toLocaleString("ko-KR")}`,
     },
     {
       label: "최초공시 토지 기준시가",
       value: landStdAtFirstDisclosure,
-      formula: `공시지가 ${landPricePerSqmAtFirstDisclosure.toLocaleString()}/㎡ × 면적 ${landAreaSqm}㎡ = ${landStdAtFirstDisclosure.toLocaleString()}`,
+      formula: `공시지가 ${landPricePerSqmAtFirstDisclosure.toLocaleString("ko-KR")}/㎡ × 면적 ${landAreaSqm}㎡ = ${landStdAtFirstDisclosure.toLocaleString("ko-KR")}`,
     },
     {
       label: "취득시 합계 (Sum_A)",
       value: sumAtAcquisition,
-      formula: `토지 ${landStdAtAcquisition.toLocaleString()} + 건물 ${buildingStdPriceAtAcquisition.toLocaleString()}`,
+      formula: `토지 ${landStdAtAcquisition.toLocaleString("ko-KR")} + 건물 ${buildingStdPriceAtAcquisition.toLocaleString("ko-KR")}`,
     },
     {
       label: "최초공시 합계 (Sum_F)",
       value: sumAtFirstDisclosure,
-      formula: `토지 ${landStdAtFirstDisclosure.toLocaleString()} + 건물 ${buildingStdPriceAtFirstDisclosure.toLocaleString()}`,
+      formula: `토지 ${landStdAtFirstDisclosure.toLocaleString("ko-KR")} + 건물 ${buildingStdPriceAtFirstDisclosure.toLocaleString("ko-KR")}`,
     },
     {
       label: "환산 비율 (Sum_A / Sum_F)",
       value: ratio,
-      formula: `${sumAtAcquisition.toLocaleString()} / ${sumAtFirstDisclosure.toLocaleString()} = ${(ratio * 100).toFixed(4)}%`,
+      formula: `${sumAtAcquisition.toLocaleString("ko-KR")} / ${sumAtFirstDisclosure.toLocaleString("ko-KR")} = ${(ratio * 100).toFixed(4)}%`,
     },
     {
       label: "환산 공동주택가격 (소득세법 시행령 §164⑦ 산식)",
       value: estimatedAcquisitionStdPrice,
-      formula: `최초공시 ${firstDisclosurePrice.toLocaleString()} × ${(ratio * 100).toFixed(4)}% = ${estimatedAcquisitionStdPrice.toLocaleString()}`,
+      formula: `최초공시 ${firstDisclosurePrice.toLocaleString("ko-KR")} × ${(ratio * 100).toFixed(4)}% = ${estimatedAcquisitionStdPrice.toLocaleString("ko-KR")}`,
     },
   ];
 

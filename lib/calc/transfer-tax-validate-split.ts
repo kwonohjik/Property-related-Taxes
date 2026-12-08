@@ -410,8 +410,8 @@ export function validateSplitDirectInputs(
         const building = opt(asset.buildingTransferPrice);
         if (isSplitPairOverflow(totalTransfer, land, building)) {
           return fieldError(land != null ? "landTransferPrice" : "buildingTransferPrice", land != null && building != null
-            ? `${label}: 토지·건물 양도가액의 합이 양도가액(${totalTransfer.toLocaleString()}원)을 초과합니다.`
-            : `${label}: ${land != null ? "토지" : "건물"} 양도가액이 양도가액(${totalTransfer.toLocaleString()}원)을 초과합니다 — 나머지가 음수가 됩니다.`);
+            ? `${label}: 토지·건물 양도가액의 합이 양도가액(${totalTransfer.toLocaleString("ko-KR")}원)을 초과합니다.`
+            : `${label}: ${land != null ? "토지" : "건물"} 양도가액이 양도가액(${totalTransfer.toLocaleString("ko-KR")}원)을 초과합니다 — 나머지가 음수가 됩니다.`);
         }
       }
     }
@@ -451,8 +451,8 @@ export function validateSplitDirectInputs(
       const building = opt(asset.buildingAcquisitionPrice);
       if (isSplitPairOverflow(totalAcq, land, building)) {
         return fieldError(land != null ? "landAcquisitionPrice" : "buildingAcquisitionPrice", land != null && building != null
-          ? `${label}: 토지·건물 취득가액의 합이 취득가액(${totalAcq.toLocaleString()}원)을 초과합니다.`
-          : `${label}: ${land != null ? "토지" : "건물"} 취득가액이 취득가액(${totalAcq.toLocaleString()}원)을 초과합니다 — 나머지가 음수가 됩니다.`);
+          ? `${label}: 토지·건물 취득가액의 합이 취득가액(${totalAcq.toLocaleString("ko-KR")}원)을 초과합니다.`
+          : `${label}: ${land != null ? "토지" : "건물"} 취득가액이 취득가액(${totalAcq.toLocaleString("ko-KR")}원)을 초과합니다 — 나머지가 음수가 됩니다.`);
       }
     }
   }
@@ -468,7 +468,7 @@ export function validateSplitDirectInputs(
   if (totalExp > 0 && legacyExpenseMovesToParts(rawAsset)) {
     return fieldError(
       "directExpenses",
-      `${label}: 이전 입력 형식으로 저장된 필요경비 ${totalExp.toLocaleString()}원이 있습니다. 토지·건물을 나눠 계산하는 자산은 자본적지출을 토지분·건물분 칸에 각각, 양도비는 양도비 칸에 옮겨 입력하고 이 칸은 비우세요 (소득세법 §97②2호는 실가 파트는 가산, 환산 파트는 가목·나목 택일이라 귀속 파트를 알아야 하고, §100② 후문은 자본적지출을 안분 대상으로 열거하지 않습니다).`,
+      `${label}: 이전 입력 형식으로 저장된 필요경비 ${totalExp.toLocaleString("ko-KR")}원이 있습니다. 토지·건물을 나눠 계산하는 자산은 자본적지출을 토지분·건물분 칸에 각각, 양도비는 양도비 칸에 옮겨 입력하고 이 칸은 비우세요 (소득세법 §97②2호는 실가 파트는 가산, 환산 파트는 가목·나목 택일이라 귀속 파트를 알아야 하고, §100② 후문은 자본적지출을 안분 대상으로 열거하지 않습니다).`,
     );
   }
   // P2 C — ④가 `expenses: 0`을 싣는다(자산 단위 총액은 파트에 안분하지 않는다). 보이는 잔재는 `validateSplitCarryoverInputs`가 먼저 막는다.
@@ -476,7 +476,7 @@ export function validateSplitDirectInputs(
     const land = opt(asset.landDirectExpenses);
     const building = opt(asset.buildingDirectExpenses);
     if (isSplitPairOverflow(totalExp, land, building)) {
-      return fieldError("landDirectExpenses", `${label}: 토지·건물 자본적지출이 총 자본적지출(${totalExp.toLocaleString()}원)과 맞지 않습니다.`);
+      return fieldError("landDirectExpenses", `${label}: 토지·건물 자본적지출이 총 자본적지출(${totalExp.toLocaleString("ko-KR")}원)과 맞지 않습니다.`);
     }
   }
 

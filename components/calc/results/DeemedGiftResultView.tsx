@@ -437,7 +437,7 @@ export function DeemedGiftResultView({
                     <tr key={i} className="border-t border-violet-100">
                       <td className="py-1.5 pr-2 text-muted-foreground">{row.party}</td>
                       <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                        {row.preShares.toLocaleString()}주
+                        {row.preShares.toLocaleString("ko-KR")}주
                       </td>
                       <td className="py-1.5 text-right font-mono tabular-nums whitespace-nowrap text-xs">
                         {row.ratioLabel}

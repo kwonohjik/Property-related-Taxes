@@ -22,7 +22,7 @@ export function giftTaxBaseMinimum(giftDate: string): number {
 
 /** 과세최저한 미만 안내 문구 — 「20만원 미만(150,000) — 과세 없음」 */
 export function belowTaxBaseMinimumNote(rawTaxBase: number, minimum: number): string {
-  return `${minimum / 10_000}만원 미만(${rawTaxBase.toLocaleString()}) — 과세 없음`;
+  return `${minimum / 10_000}만원 미만(${rawTaxBase.toLocaleString("ko-KR")}) — 과세 없음`;
 }
 
 export interface GiftTaxEngineOptions {

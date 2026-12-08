@@ -122,8 +122,8 @@ export function calcFarmlandGiftReduction(
     amount: farmlandComputedTax,
     lawRef: GIFT.FARMLAND_REDUCTION,
     note: isMixed
-      ? `(${aggregatedComputedTax.toLocaleString()} − ${priorComputedTax.toLocaleString()}) × ${farmlandValue.toLocaleString()}/${currentTotalGiftValue.toLocaleString()}`
-      : `${aggregatedComputedTax.toLocaleString()} − ${priorComputedTax.toLocaleString()}`,
+      ? `(${aggregatedComputedTax.toLocaleString("ko-KR")} − ${priorComputedTax.toLocaleString("ko-KR")}) × ${farmlandValue.toLocaleString("ko-KR")}/${currentTotalGiftValue.toLocaleString("ko-KR")}`
+      : `${aggregatedComputedTax.toLocaleString("ko-KR")} − ${priorComputedTax.toLocaleString("ko-KR")}`,
   });
 
   // 5년 감면한도 잔여
@@ -143,7 +143,7 @@ export function calcFarmlandGiftReduction(
     label: "농지 감면세액 ㉤ = ㉣ 농지분 산출세액과 5년 한도 잔여 중 작은 금액",
     amount: reductionAmount,
     lawRef: limitLawRef,
-    note: `${farmlandComputedTax.toLocaleString()}과 ${reductionLimitRemaining.toLocaleString()} 중 작은 금액`,
+    note: `${farmlandComputedTax.toLocaleString("ko-KR")}과 ${reductionLimitRemaining.toLocaleString("ko-KR")} 중 작은 금액`,
   });
 
   // ㉮ 감면농지가액(감면범위) = farmlandValue × ㉤ / ㉣ — BigInt 안전 안분
@@ -164,7 +164,7 @@ export function calcFarmlandGiftReduction(
         label: "감면받은 농지가액(감면범위) ㉮ = 농지가액 × (㉤) / (㉣)",
         amount: reducedFarmlandValue,
         lawRef: GIFT.FARMLAND_REDUCTION,
-        note: `${farmlandValue.toLocaleString()} × ${reductionAmount.toLocaleString()} / ${farmlandComputedTax.toLocaleString()}`,
+        note: `${farmlandValue.toLocaleString("ko-KR")} × ${reductionAmount.toLocaleString("ko-KR")} / ${farmlandComputedTax.toLocaleString("ko-KR")}`,
       },
       {
         label: "감면한도 초과분 농지가액 ㉯ (일반 증여재산과 합산과세)",

@@ -372,7 +372,7 @@ export function calculateLandClassTax(i: LandClassTaxInput): LandClassTaxResult 
   warnings.push(...cap.notices);
   if (cap.applied) {
     warnings.push(
-      `세부담상한(150%) 적용: 산출세액 ${taxBeforeCap.toLocaleString()} → ${cap.taxAfterCap.toLocaleString()}`,
+      `세부담상한(150%) 적용: 산출세액 ${taxBeforeCap.toLocaleString("ko-KR")} → ${cap.taxAfterCap.toLocaleString("ko-KR")}`,
     );
   }
 

@@ -54,7 +54,7 @@ export function FamilyBusinessShareBasisBlock({ asset, fb, onChange }: Props) {
                 <tr key={r.key} data-testid={`fb-share-scale-${r.key}`}>
                   <td className="py-0.5 pr-2 text-amber-800 dark:text-amber-300">{r.label}</td>
                   <td className="py-0.5 text-right font-mono tabular-nums">
-                    {r.whole.toLocaleString()} × {pct} = <strong>{r.share.toLocaleString()}</strong>
+                    {r.whole.toLocaleString("ko-KR")} × {pct} = <strong>{r.share.toLocaleString("ko-KR")}</strong>
                   </td>
                 </tr>
               ))}

@@ -131,7 +131,7 @@ export function PriorGiftSummaryTable({ priorGifts }: Props) {
                   {resolveDetailLabel(gift)}
                 </td>
                 <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-                  {gift.giftAmount.toLocaleString()}
+                  {gift.giftAmount.toLocaleString("ko-KR")}
                 </td>
                 {/* 상속세 마법사의 기본은 auto 모드이고, 그때 giftTaxBase는 undefined다
                     — 엔진이 derivePriorGiftTaxBase로 내부 도출한다(inheritance-tax.ts:94-96).
@@ -160,7 +160,7 @@ export function PriorGiftSummaryTable({ priorGifts }: Props) {
               소계
             </td>
             <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-              {totalAmount.toLocaleString()}
+              {totalAmount.toLocaleString("ko-KR")}
             </td>
             {/* 소계는 «직접 입력한 회차»만 더한 부분합이다. auto 회차뿐이면 0이 되는데,
                 종전에는 formatCellOrDash를 거치지 않아 그 0이 그대로 찍혔다. */}
@@ -171,7 +171,7 @@ export function PriorGiftSummaryTable({ priorGifts }: Props) {
               {allAutoDerived ? AUTO_DERIVED : formatCellOrDash(totalBase)}
             </td>
             <td className="border border-slate-200 px-2 py-1.5 text-right font-mono tabular-nums whitespace-nowrap">
-              {totalComputed.toLocaleString()}
+              {totalComputed.toLocaleString("ko-KR")}
             </td>
             <td className="border border-slate-200"></td>
           </tr>

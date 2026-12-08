@@ -426,7 +426,7 @@ export function calculateMultiParcelTransfer(input: MultiParcelInput): MultiParc
 
     if (rawGain < 0) {
       warnings.push(
-        `필지 ${parcel.id}: 양도손실 발생 (차익 ${rawGain.toLocaleString()}) — 이익 필지와 통산 (§102②)`,
+        `필지 ${parcel.id}: 양도손실 발생 (차익 ${rawGain.toLocaleString("ko-KR")}) — 이익 필지와 통산 (§102②)`,
       );
     }
 

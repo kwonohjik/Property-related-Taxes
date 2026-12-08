@@ -159,7 +159,7 @@ function computeRuralSurtaxCorrection(
   if (additional > 0) {
     steps.push({
       label: "농어촌특별세 추가 납부",
-      formula: `${amendedLabel} 농어촌특별세 ${ruralSurtax.toLocaleString()} − 당초 농어촌특별세 ${original.toLocaleString()}`,
+      formula: `${amendedLabel} 농어촌특별세 ${ruralSurtax.toLocaleString("ko-KR")} − 당초 농어촌특별세 ${original.toLocaleString("ko-KR")}`,
       amount: additional,
       legalBasis: RURAL_SURTAX_FILING_7_1,
     });
@@ -193,7 +193,7 @@ function computeRuralSurtaxCorrection(
   if (refund > 0) {
     steps.push({
       label: "농어촌특별세 환급",
-      formula: `당초 농어촌특별세 ${original.toLocaleString()} − ${amendedLabel} 농어촌특별세 ${ruralSurtax.toLocaleString()} (양도소득세와 별도 계산)`,
+      formula: `당초 농어촌특별세 ${original.toLocaleString("ko-KR")} − ${amendedLabel} 농어촌특별세 ${ruralSurtax.toLocaleString("ko-KR")} (양도소득세와 별도 계산)`,
       amount: refund,
       legalBasis: RURAL_SURTAX_FILING_7_1,
     });
@@ -202,7 +202,7 @@ function computeRuralSurtaxCorrection(
   if (totalPayable > 0) {
     steps.push({
       label: "농어촌특별세 납부세액",
-      formula: `추가 납부 ${additional.toLocaleString()}${latePaymentPenalty > 0 ? ` + 납부지연가산세 ${latePaymentPenalty.toLocaleString()}` : ""} (양도소득세와 별도 계산)`,
+      formula: `추가 납부 ${additional.toLocaleString("ko-KR")}${latePaymentPenalty > 0 ? ` + 납부지연가산세 ${latePaymentPenalty.toLocaleString("ko-KR")}` : ""} (양도소득세와 별도 계산)`,
       amount: totalPayable,
       legalBasis: RURAL_SURTAX_FILING_7_1,
     });
@@ -263,13 +263,13 @@ function computeRefundClaim(a: AmendmentInput, determinedTax: number): Amendment
     },
     {
       label: "환급세액",
-      formula: `당초 결정세액 ${a.originalDeterminedTax.toLocaleString()} − 경정 결정세액 ${determinedTax.toLocaleString()}`,
+      formula: `당초 결정세액 ${a.originalDeterminedTax.toLocaleString("ko-KR")} − 경정 결정세액 ${determinedTax.toLocaleString("ko-KR")}`,
       amount: refundTax,
       legalBasis: CORRECTION_CLAIM_45_2,
     },
     {
       label: "참고 · 지방소득세 환급 (지자체 별도 경정청구)",
-      formula: `환급세액 ${refundTax.toLocaleString()} × 10%`,
+      formula: `환급세액 ${refundTax.toLocaleString("ko-KR")} × 10%`,
       amount: refundLocalIncomeTax,
       legalBasis: TRANSFER.LOCAL_INCOME_TAX_CLAIM,
       sub: true,
@@ -325,7 +325,7 @@ function computeIncomeTaxAmendment(
   const additionalTax = Math.max(0, determinedTax - amendment.originalDeterminedTax);
   steps.push({
     label: "추가 납부 본세",
-    formula: `수정 결정세액 ${determinedTax.toLocaleString()} − 당초 결정세액 ${amendment.originalDeterminedTax.toLocaleString()}`,
+    formula: `수정 결정세액 ${determinedTax.toLocaleString("ko-KR")} − 당초 결정세액 ${amendment.originalDeterminedTax.toLocaleString("ko-KR")}`,
     amount: additionalTax,
     legalBasis: AMENDMENT_45,
   });
@@ -375,7 +375,7 @@ function computeIncomeTaxAmendment(
         : "";
     steps.push({
       label: "신고불성실가산세",
-      formula: `추가납부세액 ${additionalTax.toLocaleString()} × ${(
+      formula: `추가납부세액 ${additionalTax.toLocaleString("ko-KR")} × ${(
         (grossUnder / additionalTax) * 100
       ).toFixed(0)}%${reductionLabel}`,
       amount: underReportingPenalty,
@@ -435,9 +435,9 @@ function computeIncomeTaxAmendment(
 
   steps.push({
     label: "수정신고 총 납부세액",
-    formula: `추가본세 ${additionalTax.toLocaleString()}${
-      underReportingPenalty > 0 ? ` + 신고불성실 ${underReportingPenalty.toLocaleString()}` : ""
-    }${latePaymentPenalty > 0 ? ` + 납부지연 ${latePaymentPenalty.toLocaleString()}` : ""}`,
+    formula: `추가본세 ${additionalTax.toLocaleString("ko-KR")}${
+      underReportingPenalty > 0 ? ` + 신고불성실 ${underReportingPenalty.toLocaleString("ko-KR")}` : ""
+    }${latePaymentPenalty > 0 ? ` + 납부지연 ${latePaymentPenalty.toLocaleString("ko-KR")}` : ""}`,
     amount: totalPayable,
     legalBasis: AMENDMENT_45,
   });

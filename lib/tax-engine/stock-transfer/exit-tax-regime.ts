@@ -140,7 +140,7 @@ function exclusionWarning(reason: ExitTaxExcludedReason, total: number): string 
     case "pre2027_foreign_not_covered":
       return "2026.12.31. 이전 출국분은 국외주식등(§94①3다목)이 국외전출세 과세 대상이 아니어서 제외했습니다 — 적용 기준은 실제 양도일이 아니라 출국일입니다(소득세법 부칙 제8조)";
     case "foreign_total_le_500m":
-      return `국외주식등 출국일 양도가액 합계 ${total.toLocaleString()}원이 5억원 이하라 국외전출자 주식등에서 제외했습니다 (시행령 §178의8②1호) — 합계는 소유한 국외주식등 전부를 문언대로 합산한 값이며, 외국인근로자 해당분 포함 여부는 확인 필요`;
+      return `국외주식등 출국일 양도가액 합계 ${total.toLocaleString("ko-KR")}원이 5억원 이하라 국외전출자 주식등에서 제외했습니다 (시행령 §178의8②1호) — 합계는 소유한 국외주식등 전부를 문언대로 합산한 값이며, 외국인근로자 해당분 포함 여부는 확인 필요`;
     case "foreign_worker_owned":
       return "외국인근로자 소유 국외주식등으로 제외했습니다 (시행령 §178의8②2호) — 요건은 입력한 선언대로 판정했으며 근로 기간 80%·6개월 산정은 확인 필요";
     case "foreign_worker_family_pre_work":

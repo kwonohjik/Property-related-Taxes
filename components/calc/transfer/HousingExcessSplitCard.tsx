@@ -175,7 +175,7 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
               <p className="text-xs font-semibold text-amber-900 dark:text-amber-200">취득 당시 계약서 토지·건물 구분금액 (선택)</p>
               <p className="text-caption text-amber-900 leading-relaxed dark:text-amber-200">
                 계약서에 토지 금액과 건물 금액이 따로 적혀 있으면 입력하세요. 비우면 위 기준시가 비율로 취득가액을 나눕니다. 입력하면 두 칸을 모두 채워야 하고
-                합이 취득가액({contract.total.toLocaleString()})과 같아야 합니다.
+                합이 취득가액({contract.total.toLocaleString("ko-KR")})과 같아야 합니다.
                 {contractEra === "none"
                   ? " 양도일이 2016년 1월 1일 전이라 「소득세법」 제100조 제3항의 30% 판정을 하지 않고 입력한 금액을 그대로 씁니다."
                   : " 구분 기재한 가액이 기준시가로 안분계산한 가액과 100분의 30 이상 차이가 있으면 가액 구분이 불분명한 때로 보아 안분 가액을 씁니다(「소득세법」 제100조 제3항). " +
@@ -211,8 +211,8 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
               </FieldCard>
               {contract.entered && contract.land !== null && contract.building !== null && (
                 <p className="text-caption text-amber-900 dark:text-amber-200" data-testid="housing-excess-acq-contract-sum">
-                  토지 금액 + 건물 금액 = <strong>{(contract.land + contract.building).toLocaleString()}</strong>
-                  {contract.land + contract.building === contract.total ? " (취득가액과 같음)" : ` (취득가액 ${contract.total.toLocaleString()}과 다름)`}
+                  토지 금액 + 건물 금액 = <strong>{(contract.land + contract.building).toLocaleString("ko-KR")}</strong>
+                  {contract.land + contract.building === contract.total ? " (취득가액과 같음)" : ` (취득가액 ${contract.total.toLocaleString("ko-KR")}과 다름)`}
                 </p>
               )}
               {housingExcessAcqContractAsksProviso(asset, transferDate) && (
@@ -252,7 +252,7 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
               label="그중 토지분 자본적지출"
               required
               unit="원"
-              hint={`필요경비 칸의 자본적지출 ${capex.total.toLocaleString()} 중 토지에 들인 금액입니다 (전부 건물분이면 0). 자본적지출은 공통 비용 안분 대상이 아니어서 귀속을 나눠 입력합니다 (소득세법 §100② 후문).`}
+              hint={`필요경비 칸의 자본적지출 ${capex.total.toLocaleString("ko-KR")} 중 토지에 들인 금액입니다 (전부 건물분이면 0). 자본적지출은 공통 비용 안분 대상이 아니어서 귀속을 나눠 입력합니다 (소득세법 §100② 후문).`}
             >
               <CurrencyInput
                 label=""
@@ -263,8 +263,8 @@ export function HousingExcessSplitCard({ asset, onChange, transferDate, isNonPri
               />
             </FieldCard>
             <p className="text-caption text-amber-900 dark:text-amber-200" data-testid="housing-excess-building-capex">
-              건물분 자본적지출 = {capex.total.toLocaleString()} − 토지분 ={" "}
-              <strong>{capex.building === null ? "토지분 입력 후 표시" : capex.building.toLocaleString()}</strong>
+              건물분 자본적지출 = {capex.total.toLocaleString("ko-KR")} − 토지분 ={" "}
+              <strong>{capex.building === null ? "토지분 입력 후 표시" : capex.building.toLocaleString("ko-KR")}</strong>
             </p>
           </div>
         )}

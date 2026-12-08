@@ -51,12 +51,12 @@ function formatKoreanAmountShort(amount: number): string {
   const man = Math.floor((amount % 100_000_000) / 10_000);
   if (eok > 0) {
     return man > 0
-      ? `${eok}억 ${man.toLocaleString()}만`
+      ? `${eok}억 ${man.toLocaleString("ko-KR")}만`
       : `${eok}억`;
   }
-  if (man > 0) return `${man.toLocaleString()}만`;
+  if (man > 0) return `${man.toLocaleString("ko-KR")}만`;
   // 1만 미만 잔액 — 원 단위 콤마
-  return `${amount.toLocaleString()}`;
+  return `${amount.toLocaleString("ko-KR")}`;
 }
 
 interface CollapsibleEstateGroupProps {

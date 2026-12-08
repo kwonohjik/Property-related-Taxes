@@ -301,8 +301,8 @@ function ListedStockEditor({
 
           {capInc && avgPrice > 0 && (
             <p className="text-xs text-violet-700 dark:text-violet-300 bg-violet-50 dark:bg-violet-900/20 rounded px-3 py-2">
-              1주당 = 가목 {avgPrice.toLocaleString()} − 배당차액 {capInc.effectiveDividendDifference.toLocaleString()} ={" "}
-              <span className="font-semibold">{capInc.perShareValue.toLocaleString()}</span>
+              1주당 = 가목 {avgPrice.toLocaleString("ko-KR")} − 배당차액 {capInc.effectiveDividendDifference.toLocaleString("ko-KR")} ={" "}
+              <span className="font-semibold">{capInc.perShareValue.toLocaleString("ko-KR")}</span>
             </p>
           )}
         </div>

@@ -109,11 +109,11 @@ export function handleMultiParcelBranch(
     const pr = mpResult.parcelResults[pi];
     const parcelLabel = `필지 ${pi + 1}`;
     const expenseDesc = pr.estimatedDeduction > 0
-      ? `개산공제 ${pr.estimatedDeduction.toLocaleString()}`
+      ? `개산공제 ${pr.estimatedDeduction.toLocaleString("ko-KR")}`
       : pr.swapApplied
-        ? `자본적지출+양도비 ${pr.expenses.toLocaleString()} (§97②단서)`
-        : pr.expenses.toLocaleString();
-    steps.push({ label: `[${parcelLabel}] 양도차익`, formula: `안분가 ${pr.allocatedTransferPrice.toLocaleString()} - 취득가 ${pr.acquisitionPrice.toLocaleString()} - 경비 ${expenseDesc}`, amount: pr.transferGain });
+        ? `자본적지출+양도비 ${pr.expenses.toLocaleString("ko-KR")} (§97②단서)`
+        : pr.expenses.toLocaleString("ko-KR");
+    steps.push({ label: `[${parcelLabel}] 양도차익`, formula: `안분가 ${pr.allocatedTransferPrice.toLocaleString("ko-KR")} - 취득가 ${pr.acquisitionPrice.toLocaleString("ko-KR")} - 경비 ${expenseDesc}`, amount: pr.transferGain });
     steps.push({ label: `[${parcelLabel}] 장특공제`, formula: `${(pr.longTermHoldingRate * 100).toFixed(0)}%`, amount: pr.longTermHoldingDeduction, sub: true });
   }
   const mpTaxableGain = mpResult.totalTransferGain;
@@ -122,14 +122,14 @@ export function handleMultiParcelBranch(
   // 명세서 «전체 양도차익» 산식이 이 step을 고른다 — 필지별 값을 그대로 적어 문구만으로 합계를 검산하게 한다(음수 필지는 뺀다).
   const mpGainFormula = mpResult.parcelResults
     .map((pr, pi) => {
-      const term = `필지 ${pi + 1} ${Math.abs(pr.transferGain).toLocaleString()}`;
-      if (pi === 0) return pr.transferGain < 0 ? `필지 1 -${Math.abs(pr.transferGain).toLocaleString()}` : term;
+      const term = `필지 ${pi + 1} ${Math.abs(pr.transferGain).toLocaleString("ko-KR")}`;
+      if (pi === 0) return pr.transferGain < 0 ? `필지 1 -${Math.abs(pr.transferGain).toLocaleString("ko-KR")}` : term;
       return pr.transferGain < 0 ? ` - ${term}` : ` + ${term}`;
     })
     .join("");
   steps.push({ label: "양도차익 합계", formula: mpGainFormula, amount: mpTaxableGain, legalBasis: TRANSFER.TRANSFER_GAIN });
   steps.push({ label: "장기보유특별공제 합계", formula: "필지별 합산", amount: mpLtd, legalBasis: TRANSFER.LONG_TERM_DEDUCTION, sub: true });
-  steps.push({ label: "양도소득금액 합계", formula: `${mpTaxableGain.toLocaleString()} - ${mpLtd.toLocaleString()}`, amount: mpTransferIncome });
+  steps.push({ label: "양도소득금액 합계", formula: `${mpTaxableGain.toLocaleString("ko-KR")} - ${mpLtd.toLocaleString("ko-KR")}`, amount: mpTransferIncome });
 
   const mpBasicDeduction = input.skipBasicDeduction
     ? 0
@@ -137,12 +137,12 @@ export function handleMultiParcelBranch(
   const mpTaxBase = Math.max(0, mpTransferIncome - mpBasicDeduction);
   // 집계가 skipBasicDeduction으로 부르면 단계를 넣지 않는다 — 일반(`transfer-tax-income-steps.ts`)·재개발 경로와 같다(결과뷰 리뷰 후속 4번).
   if (!input.skipBasicDeduction) {
-    steps.push({ label: "기본공제", formula: `${mpBasicDeduction.toLocaleString()}`, amount: mpBasicDeduction, legalBasis: TRANSFER.BASIC_DEDUCTION });
+    steps.push({ label: "기본공제", formula: `${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpBasicDeduction, legalBasis: TRANSFER.BASIC_DEDUCTION });
   }
-  steps.push({ label: "과세표준", formula: `${mpTransferIncome.toLocaleString()} - ${mpBasicDeduction.toLocaleString()}`, amount: mpTaxBase, legalBasis: TRANSFER.TAX_BASE_CALC });
+  steps.push({ label: "과세표준", formula: `${mpTransferIncome.toLocaleString("ko-KR")} - ${mpBasicDeduction.toLocaleString("ko-KR")}`, amount: mpTaxBase, legalBasis: TRANSFER.TAX_BASE_CALC });
 
   const mpTaxResult = calcTax(mpTaxBase, parsedRates, effectiveInput, multiHouseSurchargeResult);
-  steps.push({ label: "산출세액", formula: `${mpTaxBase.toLocaleString()} × ${Math.round(mpTaxResult.appliedRate * 100)}%${mpTaxResult.progressiveDeduction ? ` - 누진공제 ${mpTaxResult.progressiveDeduction.toLocaleString()}` : ""}`, amount: mpTaxResult.calculatedTax, legalBasis: TRANSFER.TAX_RATE });
+  steps.push({ label: "산출세액", formula: `${mpTaxBase.toLocaleString("ko-KR")} × ${Math.round(mpTaxResult.appliedRate * 100)}%${mpTaxResult.progressiveDeduction ? ` - 누진공제 ${mpTaxResult.progressiveDeduction.toLocaleString("ko-KR")}` : ""}`, amount: mpTaxResult.calculatedTax, legalBasis: TRANSFER.TAX_RATE });
 
   const {
     reductionAmount: mpReduction,
@@ -225,7 +225,7 @@ export function handleMultiParcelBranch(
     if (mpRuralSurtax > 0) {
       steps.push({
         label: `${HYBRID_ARTICLE[mpReductionTypeApplied]} 농어촌특별세 (감면세액 × 20%)`,
-        formula: `감면세액 ${mpCappedReduction.toLocaleString()} × 20% = ${mpRuralSurtax.toLocaleString()}`,
+        formula: `감면세액 ${mpCappedReduction.toLocaleString("ko-KR")} × 20% = ${mpRuralSurtax.toLocaleString("ko-KR")}`,
         amount: mpRuralSurtax,
         legalBasis: ruralSurtaxDeductionBasis(effectiveInput.transferDate),
       });
@@ -259,7 +259,7 @@ export function handleMultiParcelBranch(
     if (verdict.surtax > 0) {
       steps.push({
         label: "농어촌특별세 (감면세액 × 20%)",
-        formula: `감면세액 ${mpCappedReduction.toLocaleString()} × 20% = ${verdict.surtax.toLocaleString()} — ${verdict.reason}`,
+        formula: `감면세액 ${mpCappedReduction.toLocaleString("ko-KR")} × 20% = ${verdict.surtax.toLocaleString("ko-KR")} — ${verdict.reason}`,
         amount: verdict.surtax,
         legalBasis: verdict.legalBasis,
       });

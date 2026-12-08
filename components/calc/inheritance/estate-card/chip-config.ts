@@ -138,7 +138,7 @@ export function resolveChips({ item, mode, heirsCount, showMajorShareholderChip,
   const value = computeEffectiveValuation(item, valuationDate);
   chips.push({
     key: "estimated-value",
-    label: value > 0 ? `평가액 ${value.toLocaleString()}` : "평가액 미입력",
+    label: value > 0 ? `평가액 ${value.toLocaleString("ko-KR")}` : "평가액 미입력",
     tone: "gray",
     isExpandable: false,
     isToggle: false,

@@ -19,7 +19,7 @@ interface Props {
   onChange: (patch: Partial<StockTransferFormData>) => void;
 }
 
-const fmt = (n: number): string => n.toLocaleString();
+const fmt = (n: number): string => n.toLocaleString("ko-KR");
 
 export function DeemedProfit453Card({ form, onChange }: Props) {
   if (!isDeemedProfit453CardVisible(form)) return null;

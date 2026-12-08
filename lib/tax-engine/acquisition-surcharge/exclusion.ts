@@ -170,7 +170,7 @@ export function assessUnsoldApt17hoExclusion(input: {
     return { excluded: false, warnings };
   }
   if (input.acquisitionValue > ACQUISITION_CONST.HANSI_UNSOLD_PRICE_LIMIT) {
-    warnings.push(`미분양 아파트 중과 배제(${basis}) — 취득당시가액 ${input.acquisitionValue.toLocaleString()}원이 6억원을 넘어 적용되지 않습니다.`);
+    warnings.push(`미분양 아파트 중과 배제(${basis}) — 취득당시가액 ${input.acquisitionValue.toLocaleString("ko-KR")}원이 6억원을 넘어 적용되지 않습니다.`);
     return { excluded: false, warnings };
   }
   return { excluded: true, warnings };

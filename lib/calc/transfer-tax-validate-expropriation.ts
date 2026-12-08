@@ -128,7 +128,7 @@ export function validateExprValuationAsset(
       return fieldError(areaField, `${label}: 공익수용 환산 특례 — 양도 당시 면적(㎡)을 입력하세요.`);
     // ③ 분모(양도시 기준시가 총액)와 특례 분모의 원값(㎡당 × 면적)은 같은 값이어야 한다(토지 = 개별공시지가 × 면적 · ⑫ 같은 규칙).
     if (parseAmount(asset.standardPriceAtTransfer) !== multiplyByArea(perSqm, round2(area)))
-      return fieldError("standardPriceAtTransfer", `${label}: 양도시 기준시가가 「양도시 ㎡당 공시지가 × 면적」(${multiplyByArea(perSqm, round2(area)).toLocaleString()})과 다릅니다 — 같은 값으로 맞추세요.`);
+      return fieldError("standardPriceAtTransfer", `${label}: 양도시 기준시가가 「양도시 ㎡당 공시지가 × 면적」(${multiplyByArea(perSqm, round2(area)).toLocaleString("ko-KR")})과 다릅니다 — 같은 값으로 맞추세요.`);
   }
   if (!parseAmount(asset.compensationPerSqm))
     return fieldError("compensationPerSqm", `${label}: 공익수용 환산 특례 — 보상가액(원/㎡)을 입력하세요.`);

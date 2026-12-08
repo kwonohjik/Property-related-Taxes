@@ -58,7 +58,7 @@ const HOUSE_KIND_OPTIONS = [
   { value: "house_apart", label: "공동주택 — 아파트·연립·다세대 (공동주택가격 공시)" },
 ];
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("ko-KR");
 
 function yearOf(d?: string): number | undefined {
   const y = d && /^\d{4}/.test(d) ? Number(d.slice(0, 4)) : undefined;

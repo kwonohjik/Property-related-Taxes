@@ -216,8 +216,8 @@ export function runBurdenedGiftStep(
         throw new TaxCalculationError(
           TaxErrorCode.INVALID_INPUT,
           isSplitInput
-            ? `[burdened_gift] 증축한 부분의 감정가액이 건물 감정가액(${extensionCap.toLocaleString()}원)보다 클 수 없습니다.`
-            : `[burdened_gift] 증축한 부분의 감정가액이 감정가액 총액(${extensionCap.toLocaleString()}원)보다 클 수 없습니다.`,
+            ? `[burdened_gift] 증축한 부분의 감정가액이 건물 감정가액(${extensionCap.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`
+            : `[burdened_gift] 증축한 부분의 감정가액이 감정가액 총액(${extensionCap.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`,
         );
       }
       extensionAppraisalPenaltyBase = apportionAcquisitionPrice(
@@ -344,11 +344,11 @@ export function runBurdenedGiftStep(
     steps.push({
       label: "부담부증여 양도차익 산정 (소령 §159)",
       formula:
-        `양도가 = 인수채무 ${transferBurdenedGiftBreakdown.assumedDebtAmount.toLocaleString()} ` +
+        `양도가 = 인수채무 ${transferBurdenedGiftBreakdown.assumedDebtAmount.toLocaleString("ko-KR")} ` +
         `(${
           // 모드는 영문 키 대신 결과 카드 ①②③과 같은 한국어로 적는다. 소유자 분리면 평가액은 물건 전체가 아니라 증여한 부분의 값이다(「소득세법 시행령」 제159조 제1항 A·C).
           `${ownerSplit ? `증여한 ${ownerSplit === "building_only" ? "건물" : "토지"}분 ` : ""}${bgModeLabel(transferBurdenedGiftBreakdown.sangjeungbeopValuation.selectedMode, rawInput.burdenedGiftInfo.valuationMode === "sangjeungbeop_market")}`
-        } ${transferBurdenedGiftBreakdown.sangjeungbeopValuation.max.toLocaleString()} 중 ` +
+        } ${transferBurdenedGiftBreakdown.sangjeungbeopValuation.max.toLocaleString("ko-KR")} 중 ` +
         `${(transferBurdenedGiftBreakdown.debtRatio * 100).toFixed(4)}% 안분)`,
       amount: totalTransferPrice,
       legalBasis: BURDENED_GIFT_TRANSFER.VALUATION_159,

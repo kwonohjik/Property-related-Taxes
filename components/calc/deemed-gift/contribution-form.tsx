@@ -303,7 +303,7 @@ export function ContributionFields({ form, set }: Props) {
           </button>
           {parties.length > 0 && (
             <p className="text-xs text-muted-foreground text-right">
-              합계 주식수: {sumShares.toLocaleString()}주
+              합계 주식수: {sumShares.toLocaleString("ko-KR")}주
               {sumExceedsBase && (
                 <span className="ml-1 text-rose-700 dark:text-rose-400">(기준 주식수 초과)</span>
               )}

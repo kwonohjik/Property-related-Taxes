@@ -336,7 +336,7 @@ export function aggregatePriorGiftsForGift(
   if (rawAggregatedTotal < GIFT.AGGREGATION_THRESHOLD) {
     if (matched.length > 0) {
       warnings.push(
-        `동일인 10년 이내 사전증여 합계 ${rawAggregatedTotal.toLocaleString()}원 < 1천만원 → §47② 미달로 합산 제외 (기납부세액공제·세대생략 한도 연계값 무력화). 그 회차에서 받은 증여재산공제는 §53 후단 10년 한도에 들어가므로 「10년 내 기사용 공제」로 입력해야 합니다.`,
+        `동일인 10년 이내 사전증여 합계 ${rawAggregatedTotal.toLocaleString("ko-KR")}원 < 1천만원 → §47② 미달로 합산 제외 (기납부세액공제·세대생략 한도 연계값 무력화). 그 회차에서 받은 증여재산공제는 §53 후단 10년 한도에 들어가므로 「10년 내 기사용 공제」로 입력해야 합니다.`,
       );
       belowThresholdExcludedAmount = rawAggregatedTotal;
       matched.length = 0;

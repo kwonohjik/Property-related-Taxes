@@ -166,7 +166,7 @@ export function judgeFirstHomeEligibility(args: {
       return {
         isEligible: false,
         warnings: [
-          `생애최초 감면 불가 — 2022.6.20. 이전 취득은 취득 당시의 가액 ${limit.toLocaleString()}원(${args.isMetropolitanRegion ? "수도권" : "수도권 외"}) 이하만 감면합니다(종전 ${ACQUISITION.FIRST_HOME_REDUCTION}①). 취득가액 ${acquisitionValue.toLocaleString()}원.`,
+          `생애최초 감면 불가 — 2022.6.20. 이전 취득은 취득 당시의 가액 ${limit.toLocaleString("ko-KR")}원(${args.isMetropolitanRegion ? "수도권" : "수도권 외"}) 이하만 감면합니다(종전 ${ACQUISITION.FIRST_HOME_REDUCTION}①). 취득가액 ${acquisitionValue.toLocaleString("ko-KR")}원.`,
         ],
       };
     }
@@ -191,7 +191,7 @@ export function judgeFirstHomeEligibility(args: {
       isEligible: false,
       maxReductionAmount: C.FIRST_HOME_MAX_REDUCTION,
       warnings: [
-        `생애최초 감면 불가 — 취득가액(${acquisitionValue.toLocaleString()}원)이 한도(${C.FIRST_HOME_PRICE_LIMIT.toLocaleString()}원) 초과`,
+        `생애최초 감면 불가 — 취득가액(${acquisitionValue.toLocaleString("ko-KR")}원)이 한도(${C.FIRST_HOME_PRICE_LIMIT.toLocaleString("ko-KR")}원) 초과`,
       ],
     };
   }
@@ -251,14 +251,14 @@ export function calcFirstHomeReductionAmount(args: {
       return {
         amount: acquisitionTax,
         reductionRate: 1,
-        formula: `취득 당시의 가액 1억5천만원 이하 — 취득세 본세 전액 면제 = ${acquisitionTax.toLocaleString()} (종전 ${ACQUISITION.FIRST_HOME_REDUCTION}①1호)`,
+        formula: `취득 당시의 가액 1억5천만원 이하 — 취득세 본세 전액 면제 = ${acquisitionTax.toLocaleString("ko-KR")} (종전 ${ACQUISITION.FIRST_HOME_REDUCTION}①1호)`,
       };
     }
     const amount = applyRate(acquisitionTax, C.FIRST_HOME_PRE_19232_REDUCTION_RATE);
     return {
       amount,
       reductionRate: C.FIRST_HOME_PRE_19232_REDUCTION_RATE,
-      formula: `취득세 본세 ${acquisitionTax.toLocaleString()} × 50% = ${amount.toLocaleString()} (종전 ${ACQUISITION.FIRST_HOME_REDUCTION}①2호)`,
+      formula: `취득세 본세 ${acquisitionTax.toLocaleString("ko-KR")} × 50% = ${amount.toLocaleString("ko-KR")} (종전 ${ACQUISITION.FIRST_HOME_REDUCTION}①2호)`,
     };
   }
   const cap = args.maxReductionAmount ?? C.FIRST_HOME_MAX_REDUCTION;
@@ -266,11 +266,11 @@ export function calcFirstHomeReductionAmount(args: {
     return {
       amount: acquisitionTax,
       reductionRate: 1,
-      formula: `산출세액 ${acquisitionTax.toLocaleString()} ≤ ${cap.toLocaleString()}원 — 취득세 전액 감면(면제) = ${acquisitionTax.toLocaleString()}`,
+      formula: `산출세액 ${acquisitionTax.toLocaleString("ko-KR")} ≤ ${cap.toLocaleString("ko-KR")}원 — 취득세 전액 감면(면제) = ${acquisitionTax.toLocaleString("ko-KR")}`,
     };
   }
   return {
     amount: cap,
-    formula: `산출세액 ${acquisitionTax.toLocaleString()} > ${cap.toLocaleString()}원 — ${cap.toLocaleString()}원 공제 감면 = ${cap.toLocaleString()}`,
+    formula: `산출세액 ${acquisitionTax.toLocaleString("ko-KR")} > ${cap.toLocaleString("ko-KR")}원 — ${cap.toLocaleString("ko-KR")}원 공제 감면 = ${cap.toLocaleString("ko-KR")}`,
   };
 }

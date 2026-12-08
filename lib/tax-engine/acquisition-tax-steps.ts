@@ -63,7 +63,7 @@ export function buildMainTaxSteps(ctx: {
       : specialRateResult.isApplied
         ? `§15 세율특례 ${(finalRate * 100).toFixed(4).replace(/\.?0+$/, "")}%`
         : basicRateDecision.rateType === "linear_interpolation"
-          ? `선형보간세율 ${(basicRateDecision.appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}% (6~9억 구간${shareRateBasis !== undefined ? ` — 지분 취득: 전체 주택 ${shareRateBasis.toLocaleString()}원 기준` : ""}, ${ACQUISITION.LINEAR_RATE})`
+          ? `선형보간세율 ${(basicRateDecision.appliedRate * 100).toFixed(4).replace(/\.?0+$/, "")}% (6~9억 구간${shareRateBasis !== undefined ? ` — 지분 취득: 전체 주택 ${shareRateBasis.toLocaleString("ko-KR")}원 기준` : ""}, ${ACQUISITION.LINEAR_RATE})`
           : `${(finalRate * 100).toFixed(1)}%`;
   steps.push(
     {
@@ -76,7 +76,7 @@ export function buildMainTaxSteps(ctx: {
     },
     {
       label: "취득세 본세",
-      formula: `과세표준 ${taxBase.toLocaleString()} × ${bonseRateExpr} = ${acquisitionTax.toLocaleString()}`,
+      formula: `과세표준 ${taxBase.toLocaleString("ko-KR")} × ${bonseRateExpr} = ${acquisitionTax.toLocaleString("ko-KR")}`,
       amount: acquisitionTax,
       legalBasis: corpSurchargeResult.isSurcharged
         ? corpSurchargeResult.legalBasis[0]
@@ -92,7 +92,7 @@ export function buildMainTaxSteps(ctx: {
   if (ruralSpecialTax > 0) {
     steps.push({
       label: "농어촌특별세",
-      formula: `(표준세율 2% + 중과분) × 과세표준 ${taxBase.toLocaleString()} × 10% = ${ruralSpecialTax.toLocaleString()} (${ACQUISITION.RURAL_SPECIAL_TAX})`,
+      formula: `(표준세율 2% + 중과분) × 과세표준 ${taxBase.toLocaleString("ko-KR")} × 10% = ${ruralSpecialTax.toLocaleString("ko-KR")} (${ACQUISITION.RURAL_SPECIAL_TAX})`,
       amount: ruralSpecialTax,
       legalBasis: ACQUISITION.RURAL_SPECIAL_TAX_RATE_BASIS,
     });
@@ -101,14 +101,14 @@ export function buildMainTaxSteps(ctx: {
     // [C-3] 지방교육세 표시 산식을 실제 분기(§151①1)에 맞춰 동적 생성 (하드코딩 0.4% 제거).
     steps.push({
       label: "지방교육세",
-      formula: `${buildLocalEducationTaxFormula(surchargeTypeForEdu, input.propertyType, effectiveInput.acquisitionCause)} = ${additional.localEducationTax.toLocaleString()}`,
+      formula: `${buildLocalEducationTaxFormula(surchargeTypeForEdu, input.propertyType, effectiveInput.acquisitionCause)} = ${additional.localEducationTax.toLocaleString("ko-KR")}`,
       amount: additional.localEducationTax,
       legalBasis: ACQUISITION.LOCAL_EDUCATION_TAX,
     });
   }
   steps.push({
     label: "합계 납부세액 (감면 전)",
-    formula: `취득세 ${acquisitionTax.toLocaleString()} + 농특세 ${ruralSpecialTax.toLocaleString()} + 지방교육세 ${additional.localEducationTax.toLocaleString()} = ${totalTax.toLocaleString()}`,
+    formula: `취득세 ${acquisitionTax.toLocaleString("ko-KR")} + 농특세 ${ruralSpecialTax.toLocaleString("ko-KR")} + 지방교육세 ${additional.localEducationTax.toLocaleString("ko-KR")} = ${totalTax.toLocaleString("ko-KR")}`,
     amount: totalTax,
   });
   if (reductionAmount > 0) {
@@ -116,9 +116,9 @@ export function buildMainTaxSteps(ctx: {
       label: bestReduction.label,
       formula: reductionType === "self_cultivation"
         ? (selfCultivationShare
-          ? `취득세 본세 ${acquisitionTax.toLocaleString()} 중 경감대상(${selfCultivationShareText(selfCultivationShare)}) × 50% = ${reductionAmount.toLocaleString()} (${ACQUISITION.SELF_CULTIVATION_REDUCTION})`
-          : `취득세 본세 ${acquisitionTax.toLocaleString()} × 50% = ${reductionAmount.toLocaleString()} (${ACQUISITION.SELF_CULTIVATION_REDUCTION})`)
-        : bestReduction.formula ?? `취득세 본세 감면 = ${reductionAmount.toLocaleString()}`,
+          ? `취득세 본세 ${acquisitionTax.toLocaleString("ko-KR")} 중 경감대상(${selfCultivationShareText(selfCultivationShare)}) × 50% = ${reductionAmount.toLocaleString("ko-KR")} (${ACQUISITION.SELF_CULTIVATION_REDUCTION})`
+          : `취득세 본세 ${acquisitionTax.toLocaleString("ko-KR")} × 50% = ${reductionAmount.toLocaleString("ko-KR")} (${ACQUISITION.SELF_CULTIVATION_REDUCTION})`)
+        : bestReduction.formula ?? `취득세 본세 감면 = ${reductionAmount.toLocaleString("ko-KR")}`,
       amount: -reductionAmount,
       legalBasis: bestReduction.legalBasis,
     });
@@ -131,8 +131,8 @@ export function buildMainTaxSteps(ctx: {
       steps.push({
         label: "지방교육세 감면",
         formula: reductionSurtax.eligibleEducationTax !== undefined && selfCultivationShare
-          ? `지방교육세 ${additional.localEducationTax.toLocaleString()} 중 경감대상(${selfCultivationShareText(selfCultivationShare)}) ${reductionSurtax.eligibleEducationTax.toLocaleString()} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString()}`
-          : `지방교육세 ${additional.localEducationTax.toLocaleString()} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString()}`,
+          ? `지방교육세 ${additional.localEducationTax.toLocaleString("ko-KR")} 중 경감대상(${selfCultivationShareText(selfCultivationShare)}) ${reductionSurtax.eligibleEducationTax.toLocaleString("ko-KR")} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString("ko-KR")}`
+          : `지방교육세 ${additional.localEducationTax.toLocaleString("ko-KR")} × 취득세 감면율 ${Math.floor((reductionSurtax.reductionRate ?? 0) * 100)}% = ${eduCut.toLocaleString("ko-KR")}`,
         amount: -eduCut,
         legalBasis: ACQUISITION.LOCAL_EDU_REDUCTION_LINK,
       });
@@ -140,7 +140,7 @@ export function buildMainTaxSteps(ctx: {
     if (ruralCut > 0) {
       steps.push({
         label: "농어촌특별세 부과분 감면",
-        formula: `감면 전 농어촌특별세 ${ruralSpecialTax.toLocaleString()} − 2%로 계산한 취득세에 생애최초 감면을 다시 적용한 농어촌특별세 ${(ruralSpecialTax - ruralCut).toLocaleString()} = ${ruralCut.toLocaleString()}`,
+        formula: `감면 전 농어촌특별세 ${ruralSpecialTax.toLocaleString("ko-KR")} − 2%로 계산한 취득세에 생애최초 감면을 다시 적용한 농어촌특별세 ${(ruralSpecialTax - ruralCut).toLocaleString("ko-KR")} = ${ruralCut.toLocaleString("ko-KR")}`,
         amount: -ruralCut,
         legalBasis: ACQUISITION.RURAL_BASE_AFTER_REDUCTION,
       });
@@ -148,16 +148,16 @@ export function buildMainTaxSteps(ctx: {
     if (ruralAdd > 0) {
       steps.push({
         label: "감면분 농어촌특별세",
-        formula: `취득세 감면세액 ${reductionAmount.toLocaleString()} × 20% = ${ruralAdd.toLocaleString()}`,
+        formula: `취득세 감면세액 ${reductionAmount.toLocaleString("ko-KR")} × 20% = ${ruralAdd.toLocaleString("ko-KR")}`,
         amount: ruralAdd,
         legalBasis: ACQUISITION.RURAL_ON_REDUCTION,
       });
     }
     steps.push({
       label: "감면 후 최종 납부세액",
-      formula: `합계 ${totalTax.toLocaleString()} − ${bestReduction.label} ${reductionAmount.toLocaleString()}${
-        eduCut > 0 ? ` − 지방교육세 감면 ${eduCut.toLocaleString()}` : ""
-      }${ruralCut > 0 ? ` − 농어촌특별세 부과분 감면 ${ruralCut.toLocaleString()}` : ""}${ruralAdd > 0 ? ` + 감면분 농어촌특별세 ${ruralAdd.toLocaleString()}` : ""} = ${totalTaxAfterReduction.toLocaleString()}`,
+      formula: `합계 ${totalTax.toLocaleString("ko-KR")} − ${bestReduction.label} ${reductionAmount.toLocaleString("ko-KR")}${
+        eduCut > 0 ? ` − 지방교육세 감면 ${eduCut.toLocaleString("ko-KR")}` : ""
+      }${ruralCut > 0 ? ` − 농어촌특별세 부과분 감면 ${ruralCut.toLocaleString("ko-KR")}` : ""}${ruralAdd > 0 ? ` + 감면분 농어촌특별세 ${ruralAdd.toLocaleString("ko-KR")}` : ""} = ${totalTaxAfterReduction.toLocaleString("ko-KR")}`,
       amount: totalTaxAfterReduction,
     });
   }

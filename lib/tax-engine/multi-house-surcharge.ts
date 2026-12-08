@@ -394,7 +394,7 @@ function computeMultiHouseSurcharge(
       exclusionReasons: [
         {
           type: "low_price_local_house",
-          detail: `양도 주택이 지방 저가주택(양도 당시 기준시가 ${price.toLocaleString()}, 3억 이하) — 중과 배제 (${selfLowPriceBasis})`,
+          detail: `양도 주택이 지방 저가주택(양도 당시 기준시가 ${price.toLocaleString("ko-KR")}, 3억 이하) — 중과 배제 (${selfLowPriceBasis})`,
         },
       ],
       lowPriceSelfBasis: selfLowPriceBasis,

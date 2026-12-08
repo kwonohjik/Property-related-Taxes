@@ -19,7 +19,7 @@ export function rpNotAppliedLine(sideLabel: string, message: string | undefined)
 }
 
 export function fmtRpAmount(n: number): string {
-  return n < 0 ? `−${Math.abs(n).toLocaleString()}` : n.toLocaleString();
+  return n < 0 ? `−${Math.abs(n).toLocaleString("ko-KR")}` : n.toLocaleString("ko-KR");
 }
 
 export function RelatedPartyPricePreview({
@@ -48,7 +48,7 @@ export function RelatedPartyPricePreview({
   return (
     <div className={`rounded-md px-3 py-2 text-xs space-y-1 ${chip}`} data-testid={testId}>
       <p className="font-semibold">
-        조정 후 {label} {echo.adjustedPrice.toLocaleString()}
+        조정 후 {label} {echo.adjustedPrice.toLocaleString("ko-KR")}
       </p>
       <BreakdownRows echo={echo} />
       {echo.needsConfirmation && echo.message && <p data-testid={`${testId}-confirm`}>{echo.message}</p>}

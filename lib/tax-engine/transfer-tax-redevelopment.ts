@@ -236,7 +236,7 @@ export function calculateRedevelopmentTax(
   const transferIncomeBefore993 = redevAfterRight.total.taxableIncome;
   steps.push({
     label: "양도소득금액",
-    formula: `양도차익 ${redevAfterRight.total.gain.toLocaleString()} - 장기보유공제 ${redevAfterRight.total.lthd.toLocaleString()}`,
+    formula: `양도차익 ${redevAfterRight.total.gain.toLocaleString("ko-KR")} - 장기보유공제 ${redevAfterRight.total.lthd.toLocaleString("ko-KR")}`,
     amount: transferIncomeBefore993,
     legalBasis: REDEVELOPMENT.GAIN_BASE,
   });
@@ -300,7 +300,7 @@ export function calculateRedevelopmentTax(
   if (!input.skipBasicDeduction) {
     steps.push({
       label: "기본공제",
-      formula: `연 한도 ${parsedRates.basicDeductionRules.annualLimit.toLocaleString()} - 기사용 ${input.annualBasicDeductionUsed.toLocaleString()}`,
+      formula: `연 한도 ${parsedRates.basicDeductionRules.annualLimit.toLocaleString("ko-KR")} - 기사용 ${input.annualBasicDeductionUsed.toLocaleString("ko-KR")}`,
       amount: basicDeduction,
       legalBasis: TRANSFER.BASIC_DEDUCTION,
     });
@@ -310,7 +310,7 @@ export function calculateRedevelopmentTax(
   const taxBase = Math.max(0, transferIncome - basicDeduction);
   steps.push({
     label: "과세표준",
-    formula: `양도소득금액 ${transferIncome.toLocaleString()} - 기본공제 ${basicDeduction.toLocaleString()}`,
+    formula: `양도소득금액 ${transferIncome.toLocaleString("ko-KR")} - 기본공제 ${basicDeduction.toLocaleString("ko-KR")}`,
     amount: taxBase,
     legalBasis: TRANSFER.TAX_BASE_CALC,
   });
@@ -339,7 +339,7 @@ export function calculateRedevelopmentTax(
   const fmtPct = (r: number) => `${Math.round(r * 100)}%`;
   steps.push({
     label: "산출세액",
-    formula: `과세표준 ${taxBase.toLocaleString()} × 세율 ${fmtPct(taxResult.appliedRate)}${taxResult.progressiveDeduction ? ` - 누진공제 ${taxResult.progressiveDeduction.toLocaleString()}` : ""}`,
+    formula: `과세표준 ${taxBase.toLocaleString("ko-KR")} × 세율 ${fmtPct(taxResult.appliedRate)}${taxResult.progressiveDeduction ? ` - 누진공제 ${taxResult.progressiveDeduction.toLocaleString("ko-KR")}` : ""}`,
     amount: taxResult.calculatedTax,
     legalBasis: TRANSFER.TAX_RATE,
   });
@@ -369,7 +369,7 @@ export function calculateRedevelopmentTax(
   if (cappedReductionAmount > 0) {
     steps.push({
       label: "결정세액",
-      formula: `산출세액 ${taxResult.calculatedTax.toLocaleString()} - 감면 ${cappedReductionAmount.toLocaleString()} (원 미만 절사)`,
+      formula: `산출세액 ${taxResult.calculatedTax.toLocaleString("ko-KR")} - 감면 ${cappedReductionAmount.toLocaleString("ko-KR")} (원 미만 절사)`,
       amount: determinedTax,
       legalBasis: TRANSFER.FINAL_TAX,
     });
@@ -378,7 +378,7 @@ export function calculateRedevelopmentTax(
   if (determinedTax > 0) {
     steps.push({
       label: "지방소득세",
-      formula: `${determinedTax.toLocaleString()} × 10%`,
+      formula: `${determinedTax.toLocaleString("ko-KR")} × 10%`,
       amount: localIncomeTax,
       legalBasis: TRANSFER.LOCAL_INCOME_TAX,
     });
@@ -410,10 +410,10 @@ export function calculateRedevelopmentTax(
   steps.push({
     label: "세액합계",
     formula: (filingDelayedPenalty > 0
-      ? `총결정세액 ${(determinedTax + totalAllPenalty).toLocaleString()} + 지방소득세 ${localIncomeTax.toLocaleString()}`
-      : `${cappedReductionAmount > 0 ? "결정세액" : "산출세액"} ${determinedTax.toLocaleString()} + 지방소득세 ${localIncomeTax.toLocaleString()}`)
-      + (ruralSurtaxTotal > 0 ? ` + 농특세 ${ruralSurtaxTotal.toLocaleString()}` : "")
-      + (ruralPenalty > 0 ? ` + 농특세 납부지연가산세 ${ruralPenalty.toLocaleString()}` : "")
+      ? `총결정세액 ${(determinedTax + totalAllPenalty).toLocaleString("ko-KR")} + 지방소득세 ${localIncomeTax.toLocaleString("ko-KR")}`
+      : `${cappedReductionAmount > 0 ? "결정세액" : "산출세액"} ${determinedTax.toLocaleString("ko-KR")} + 지방소득세 ${localIncomeTax.toLocaleString("ko-KR")}`)
+      + (ruralSurtaxTotal > 0 ? ` + 농특세 ${ruralSurtaxTotal.toLocaleString("ko-KR")}` : "")
+      + (ruralPenalty > 0 ? ` + 농특세 납부지연가산세 ${ruralPenalty.toLocaleString("ko-KR")}` : "")
       + localIncomePenaltyTotalSuffix(localIncomePenalty),
     amount: totalTax,
     legalBasis: REDEVELOPMENT.GAIN_BASE,

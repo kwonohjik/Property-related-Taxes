@@ -421,7 +421,7 @@ export function evaluateNew993(input: New993Input): New993Result {
     formulaSteps.push({
       label: "5년 이내 양도 — 양도소득금액 전액 차감",
       value: reducibleTransferIncome,
-      formula: `양도소득금액 ${input.transferIncome.toLocaleString()} 전체를 양도소득세 과세대상소득금액에서 차감`,
+      formula: `양도소득금액 ${input.transferIncome.toLocaleString("ko-KR")} 전체를 양도소득세 과세대상소득금액에서 차감`,
     });
   } else {
     // 안분 산식 — 조특령 §99의3② (KoreanLaw 원문 실측)
@@ -496,12 +496,12 @@ export function evaluateNew993(input: New993Input): New993Result {
     formulaSteps.push({
       label: numerLabel,
       value: numerator,
-      formula: `${numerLhs.toLocaleString()} − ${input.standardPriceAtAcquisition.toLocaleString()} = ${numerator.toLocaleString()}`,
+      formula: `${numerLhs.toLocaleString("ko-KR")} − ${input.standardPriceAtAcquisition.toLocaleString("ko-KR")} = ${numerator.toLocaleString("ko-KR")}`,
     });
     formulaSteps.push({
       label: denomLabel,
       value: denominator,
-      formula: `${input.standardPriceAtTransfer.toLocaleString()} − ${denomRhs.toLocaleString()} = ${denominator.toLocaleString()}`,
+      formula: `${input.standardPriceAtTransfer.toLocaleString("ko-KR")} − ${denomRhs.toLocaleString("ko-KR")} = ${denominator.toLocaleString("ko-KR")}`,
     });
     if (variant) {
       formulaSteps.push({
@@ -515,12 +515,12 @@ export function evaluateNew993(input: New993Input): New993Result {
       formulaSteps.push({
         label: "5년 안분 비율",
         value: fiveYearRatio,
-        formula: `${numerator.toLocaleString()} / ${denominator.toLocaleString()} = ${(fiveYearRatio * 100).toFixed(4)}%`,
+        formula: `${numerator.toLocaleString("ko-KR")} / ${denominator.toLocaleString("ko-KR")} = ${(fiveYearRatio * 100).toFixed(4)}%`,
       });
       formulaSteps.push({
         label: "감면 양도소득금액",
         value: reducibleTransferIncome,
-        formula: `${input.transferIncome.toLocaleString()} × ${(fiveYearRatio * 100).toFixed(4)}% = ${reducibleTransferIncome.toLocaleString()}`,
+        formula: `${input.transferIncome.toLocaleString("ko-KR")} × ${(fiveYearRatio * 100).toFixed(4)}% = ${reducibleTransferIncome.toLocaleString("ko-KR")}`,
       });
     } else if (signCase === "pos_zero") {
       formulaSteps.push({
@@ -558,12 +558,12 @@ export function evaluateNew993(input: New993Input): New993Result {
   formulaSteps.push({
     label: "양도세 감면세액 (농특세 기준)",
     value: taxReductionForRuralSurtax,
-    formula: `감면 전 산출세액 ${input.calculatedTaxBeforeReduction.toLocaleString()} − 감면 후 산출세액 ${input.calculatedTaxAfterReduction.toLocaleString()}`,
+    formula: `감면 전 산출세액 ${input.calculatedTaxBeforeReduction.toLocaleString("ko-KR")} − 감면 후 산출세액 ${input.calculatedTaxAfterReduction.toLocaleString("ko-KR")}`,
   });
   formulaSteps.push({
     label: "농어촌특별세 (20%)",
     value: ruralSurtax,
-    formula: `감면세액 ${taxReductionForRuralSurtax.toLocaleString()} × 20%`,
+    formula: `감면세액 ${taxReductionForRuralSurtax.toLocaleString("ko-KR")} × 20%`,
   });
 
   // STEP 5: §99의3 ②항 1세대1주택 비과세 시 주택수 제외 판정

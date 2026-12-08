@@ -94,9 +94,9 @@ export function resolveTaxableGain(args: {
     steps.push({
       label: `과세 양도차익 (${label} 초과분 — 재산세제과-915 회신 방식)`,
       formula:
-        `고가주택(기준금액 초과) + 배율 초과 부수토지 — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식: 전체 부수토지 양도차익 ${whole.toLocaleString()}` +
-        `(이 카드 ${transferGain.toLocaleString()} + 같은 단위 배율 초과분${unitShare < 0 ? " 양도차손" : ""} 몫 ${unitShare.toLocaleString()})의 안분 후 과세분 ${prorated.toLocaleString()} (분모 ${denom.toLocaleString()}, ${label}) − ` +
-        `배율 초과분 ${unitShare.toLocaleString()} = 기준면적 이내 토지분 과세 양도차익 ${taxable.toLocaleString()}` +
+        `고가주택(기준금액 초과) + 배율 초과 부수토지 — 기획재정부 재산세제과-915(2011.10.27.) 회신 방식: 전체 부수토지 양도차익 ${whole.toLocaleString("ko-KR")}` +
+        `(이 카드 ${transferGain.toLocaleString("ko-KR")} + 같은 단위 배율 초과분${unitShare < 0 ? " 양도차손" : ""} 몫 ${unitShare.toLocaleString("ko-KR")})의 안분 후 과세분 ${prorated.toLocaleString("ko-KR")} (분모 ${denom.toLocaleString("ko-KR")}, ${label}) − ` +
+        `배율 초과분 ${unitShare.toLocaleString("ko-KR")} = 기준면적 이내 토지분 과세 양도차익 ${taxable.toLocaleString("ko-KR")}` +
         (taxable !== prorated - unitShare ? (whole < 0 ? " (토지 차손인데 양수여서 0)" : " (음수여서 0)") : ""),
       amount: taxable,
       legalBasis: TRANSFER.ONE_HOUSE_EXEMPT,
@@ -135,7 +135,7 @@ export function resolveTaxableGain(args: {
   );
   steps.push({
     label: `과세 양도차익 (${thresholdLabel} 초과분)`,
-    formula: `${transferGain.toLocaleString()} × (${denomLabel} ${denom.toLocaleString()} - ${thresholdLabel}) / (${denomLabel} ${denom.toLocaleString()})`,
+    formula: `${transferGain.toLocaleString("ko-KR")} × (${denomLabel} ${denom.toLocaleString("ko-KR")} - ${thresholdLabel}) / (${denomLabel} ${denom.toLocaleString("ko-KR")})`,
     amount: taxableGain,
     legalBasis: TRANSFER.ONE_HOUSE_EXEMPT,
   });
@@ -170,27 +170,27 @@ export function buildGainFormula(args: {
     const splitFormula = buildSplitGainFormula(splitDetail);
     if (splitFormula) return splitFormula;
   }
-  const depNote = depreciation > 0 && !swapApplied ? ` − 감가상각비 ${depreciation.toLocaleString()}` : "";
+  const depNote = depreciation > 0 && !swapApplied ? ` − 감가상각비 ${depreciation.toLocaleString("ko-KR")}` : "";
   const effectiveInput = { transferPrice, acquisitionPrice, useEstimatedAcquisition };
   let gainFormula: string;
   if (swapApplied) {
     // §97② 2호 단서: 필요경비 = 자본적지출+양도비 단독 → 환산취득가액은 차감·표시에서 제외.
     // 상가(CB) swap은 effectiveInput.useEstimatedAcquisition=false라 최상위에서 분기(환산·상가 공통).
     gainFormula = [
-      `양도가(${effectiveInput.transferPrice.toLocaleString()})`,
-      `필요경비(자본적지출+양도비 ${appliedExpenses.toLocaleString()})`,
+      `양도가(${effectiveInput.transferPrice.toLocaleString("ko-KR")})`,
+      `필요경비(자본적지출+양도비 ${appliedExpenses.toLocaleString("ko-KR")})`,
     ].join(" - ");
   } else if (effectiveInput.useEstimatedAcquisition) {
     gainFormula = [
-      `양도가(${effectiveInput.transferPrice.toLocaleString()})`,
-      `취득가(환산 ${estimatedBase.toLocaleString()}${depNote})`,
-      `경비(개산공제 ${appliedExpenses.toLocaleString()})`,
+      `양도가(${effectiveInput.transferPrice.toLocaleString("ko-KR")})`,
+      `취득가(환산 ${estimatedBase.toLocaleString("ko-KR")}${depNote})`,
+      `경비(개산공제 ${appliedExpenses.toLocaleString("ko-KR")})`,
     ].join(" - ");
   } else {
     gainFormula = [
-      `양도가(${effectiveInput.transferPrice.toLocaleString()})`,
-      `취득가(${effectiveInput.acquisitionPrice.toLocaleString()}${depNote})`,
-      `경비(${appliedExpenses.toLocaleString()})`,
+      `양도가(${effectiveInput.transferPrice.toLocaleString("ko-KR")})`,
+      `취득가(${effectiveInput.acquisitionPrice.toLocaleString("ko-KR")}${depNote})`,
+      `경비(${appliedExpenses.toLocaleString("ko-KR")})`,
     ].join(" - ");
   }
   return gainFormula;

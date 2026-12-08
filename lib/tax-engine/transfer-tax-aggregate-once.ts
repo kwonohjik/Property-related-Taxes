@@ -155,7 +155,7 @@ export function computeAggregateOnce(
 
   steps.push({
     label: "양도차손 통산 (§102② · 시행령 §167의2)",
-    formula: `그룹 내 통산 + 타군 pro-rata 안분 (잔여 차손 ${unusedLoss.toLocaleString()} 소멸, 이월 불인정)`,
+    formula: `그룹 내 통산 + 타군 pro-rata 안분 (잔여 차손 ${unusedLoss.toLocaleString("ko-KR")} 소멸, 이월 불인정)`,
     amount: lossOffsetTable.reduce((s, r) => s + r.amount, 0),
     legalBasis: TRANSFER.LOSS_OFFSET,
   });
@@ -254,7 +254,7 @@ export function computeAggregateOnce(
   ].join("");
   steps.push({
     label: "기본공제",
-    formula: `연 한도 ${annualLimit.toLocaleString()} - 기사용 ${input.annualBasicDeductionUsed.toLocaleString()} = ${totalBasicDeduction.toLocaleString()} (${BASIC_DEDUCTION_ALLOCATION_LABEL[allocationAxis]} 배분)${basicDeductionTieNote}`,
+    formula: `연 한도 ${annualLimit.toLocaleString("ko-KR")} - 기사용 ${input.annualBasicDeductionUsed.toLocaleString("ko-KR")} = ${totalBasicDeduction.toLocaleString("ko-KR")} (${BASIC_DEDUCTION_ALLOCATION_LABEL[allocationAxis]} 배분)${basicDeductionTieNote}`,
     amount: totalBasicDeduction,
     legalBasis: TRANSFER.BASIC_DEDUCTION,
   });
@@ -320,7 +320,7 @@ export function computeAggregateOnce(
 
   steps.push({
     label: "비교과세 (§104⑤)",
-    formula: `세율군별 ${calculatedTaxByGroups.toLocaleString()} vs 전체누진 ${calculatedTaxByGeneral.toLocaleString()} → ${comparedTaxApplied === "none" ? "비교 불필요 (중과·단기 없음)" : decidedAfterReduction ? `감면세액 차감 후 큰 쪽 = ${calculatedTax.toLocaleString()} (${comparedTaxApplied === "groups" ? "세율군별" : "전체누진"})` : `MAX = ${calculatedTax.toLocaleString()} (${comparedTaxApplied === "groups" ? "세율군별" : "전체누진"})`}`,
+    formula: `세율군별 ${calculatedTaxByGroups.toLocaleString("ko-KR")} vs 전체누진 ${calculatedTaxByGeneral.toLocaleString("ko-KR")} → ${comparedTaxApplied === "none" ? "비교 불필요 (중과·단기 없음)" : decidedAfterReduction ? `감면세액 차감 후 큰 쪽 = ${calculatedTax.toLocaleString("ko-KR")} (${comparedTaxApplied === "groups" ? "세율군별" : "전체누진"})` : `MAX = ${calculatedTax.toLocaleString("ko-KR")} (${comparedTaxApplied === "groups" ? "세율군별" : "전체누진"})`}`,
     amount: calculatedTax,
     legalBasis: TRANSFER.COMPARATIVE_TAXATION,
   });
@@ -354,7 +354,7 @@ export function computeAggregateOnce(
     if (ruralSurtax > 0) {
       steps.push({
         label: "농어촌특별세 (감면세액 × 20%)",
-        formula: `(감면 전 산출세액 ${beforeTax.toLocaleString()} − 감면 후 산출세액 ${calculatedTax.toLocaleString()}) × 20% = ${ruralSurtax.toLocaleString()}`,
+        formula: `(감면 전 산출세액 ${beforeTax.toLocaleString("ko-KR")} − 감면 후 산출세액 ${calculatedTax.toLocaleString("ko-KR")}) × 20% = ${ruralSurtax.toLocaleString("ko-KR")}`,
         amount: ruralSurtax,
         legalBasis: ruralSurtaxDeductionBasis(...assetRecords.map((r) => r.item.transferDate)),
       });
@@ -498,7 +498,7 @@ export function computeAggregateOnce(
 
   steps.push({
     label: "총 납부세액",
-    formula: `결정세액 ${determinedTaxBeforePenalty.toLocaleString()} + 가산세 ${penaltyTax.toLocaleString()} + 지방소득세 ${localIncomeTax.toLocaleString()}${ruralSurtaxAll > 0 ? ` + 농특세 ${ruralSurtaxAll.toLocaleString()}` : ""}${ruralPenaltyAll > 0 ? ` + 농특세 납부지연가산세 ${ruralPenaltyAll.toLocaleString()}` : ""}${localPenaltyAll > 0 ? ` + 지방소득세 가산세 ${localPenaltyAll.toLocaleString()}` : ""}`,
+    formula: `결정세액 ${determinedTaxBeforePenalty.toLocaleString("ko-KR")} + 가산세 ${penaltyTax.toLocaleString("ko-KR")} + 지방소득세 ${localIncomeTax.toLocaleString("ko-KR")}${ruralSurtaxAll > 0 ? ` + 농특세 ${ruralSurtaxAll.toLocaleString("ko-KR")}` : ""}${ruralPenaltyAll > 0 ? ` + 농특세 납부지연가산세 ${ruralPenaltyAll.toLocaleString("ko-KR")}` : ""}${localPenaltyAll > 0 ? ` + 지방소득세 가산세 ${localPenaltyAll.toLocaleString("ko-KR")}` : ""}`,
     amount: totalTax,
   });
 

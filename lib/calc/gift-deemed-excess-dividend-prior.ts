@@ -60,7 +60,7 @@ function validateBelowThresholdDeduction(form: DeemedFormState): string | null {
   );
   if (amount <= 0) return null;
   return (
-    `사전증여 합계 ${amount.toLocaleString()}원이 1천만원 미만이라 합산되지 않지만, 그때 받은 증여재산공제는 10년 공제 한도에 ` +
+    `사전증여 합계 ${amount.toLocaleString("ko-KR")}원이 1천만원 미만이라 합산되지 않지만, 그때 받은 증여재산공제는 10년 공제 한도에 ` +
     "들어갑니다. 「10년 내 기적용 공제 누계」에 그 회차에서 공제받은 금액을 입력하세요(없었으면 0). (상증법 §53 후단)"
   );
 }

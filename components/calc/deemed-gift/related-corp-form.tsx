@@ -316,7 +316,7 @@ export function RelatedCorpFields({ form, set }: Props) {
             className={`ml-auto text-xs font-mono ${summary.totalSales > 0 && summary.salesSum !== summary.totalSales ? "text-rose-700 dark:text-rose-400" : "text-violet-700 dark:text-violet-300"}`}
             data-testid="rc-sales-sum"
           >
-            매출합계 {summary.salesSum.toLocaleString()}
+            매출합계 {summary.salesSum.toLocaleString("ko-KR")}
           </span>
         }
       >

@@ -36,7 +36,7 @@ import type { PerPropertyBreakdown } from "@/lib/tax-engine/types/transfer-aggre
 import type { SplitGainResult } from "@/lib/tax-engine/types/transfer-split-gain.types";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
 
-const fmt = (n: number) => n.toLocaleString();
+const fmt = (n: number) => n.toLocaleString("ko-KR");
 
 /**
  * 자산 단위 이월과세 A 채택 × 소유자 분리(토지만·건물만) — 상세명세서가 이월과세 A 분기 대신 분리 합·분리 산식을 쓰는 조건.

@@ -125,7 +125,7 @@ function AssetBasis({
           <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{name}</span>
           <span className="flex items-center gap-2">
             <span className="font-mono tabular-nums whitespace-nowrap text-sm font-semibold text-emerald-800 dark:text-emerald-200">
-              {valuatedAmount.toLocaleString()}
+              {valuatedAmount.toLocaleString("ko-KR")}
             </span>
             <span className={expandToggleClass("emerald")} aria-hidden>{expandToggleLabel(open)}</span>
           </span>
@@ -134,7 +134,7 @@ function AssetBasis({
         <div className="flex items-center justify-between gap-2 px-3 py-2">
           <span className="text-sm font-medium text-gray-800 dark:text-gray-200">{name}</span>
           <span className="font-mono tabular-nums whitespace-nowrap text-sm font-semibold text-emerald-800 dark:text-emerald-200">
-            {valuatedAmount.toLocaleString()}
+            {valuatedAmount.toLocaleString("ko-KR")}
           </span>
         </div>
       )}
@@ -202,7 +202,7 @@ function BasisRow({ step }: { step: CalculationStep }) {
               : "text-gray-700 dark:text-gray-300"
         }`}
       >
-        {step.amount.toLocaleString()}
+        {step.amount.toLocaleString("ko-KR")}
       </span>
     </div>
   );

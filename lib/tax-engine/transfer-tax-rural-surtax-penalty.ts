@@ -62,7 +62,7 @@ export function computeRuralSurtaxDelayedPenalty(
 export function ruralSurtaxDelayedPenaltyStep(d: RuralSurtaxDelayedPenaltyDetail): CalculationStep {
   const unpaidFormula =
     d.paidRuralSurtax > 0
-      ? `(농어촌특별세 ${d.ruralSurtax.toLocaleString()} − 기납부 농어촌특별세 ${d.paidRuralSurtax.toLocaleString()}) → `
+      ? `(농어촌특별세 ${d.ruralSurtax.toLocaleString("ko-KR")} − 기납부 농어촌특별세 ${d.paidRuralSurtax.toLocaleString("ko-KR")}) → `
       : "";
   return {
     label: `농어촌특별세 ${formatDelayedPaymentLabel(d.delayed)}`,

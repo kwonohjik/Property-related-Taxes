@@ -105,7 +105,7 @@ export function assertSelfBuiltHousingInput(input: TransferTaxInput): void {
   if (input.acquisitionMethod === "appraisal") {
     if (positive(sb.buildingAppraisalValue)) {
       if (positive(input.appraisalValue) && sb.buildingAppraisalValue > input.appraisalValue)
-        invalid(`건물 감정가액(${sb.buildingAppraisalValue.toLocaleString()}원)이 감정가액 총액(${input.appraisalValue.toLocaleString()}원)보다 클 수 없습니다.`, `${FIELD}.buildingAppraisalValue`);
+        invalid(`건물 감정가액(${sb.buildingAppraisalValue.toLocaleString("ko-KR")}원)이 감정가액 총액(${input.appraisalValue.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`, `${FIELD}.buildingAppraisalValue`);
       return;
     }
     // 건물 감정가액이 따로 없으면 취득 당시 토지·건물 기준시가 비례(영 §166⑥ · 부가령 §64①) — 그 입력이 있어야 한다

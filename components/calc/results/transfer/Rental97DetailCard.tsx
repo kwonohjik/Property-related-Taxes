@@ -39,7 +39,7 @@ interface Props {
 }
 
 function formatN(n: number): string {
-  return n.toLocaleString();
+  return n.toLocaleString("ko-KR");
 }
 
 function formatRate(rate: number): string {

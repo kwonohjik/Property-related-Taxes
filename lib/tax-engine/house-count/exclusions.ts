@@ -159,7 +159,7 @@ export function getExclusionReasonsForHouse(
       assetType: "house",
       reason,
       legalBasis: ACQUISITION.HOUSE_COUNT_LOW_VALUE,
-      description: `시가표준액 ${house.standardValue.toLocaleString()} ≤ ${limit.toLocaleString()}원(${describeLowValueHouseLimit(house.isMetropolitan, taxableHouseAcquisitionDate)} 기준) → 주택 수 제외`,
+      description: `시가표준액 ${house.standardValue.toLocaleString("ko-KR")} ≤ ${limit.toLocaleString("ko-KR")}원(${describeLowValueHouseLimit(house.isMetropolitan, taxableHouseAcquisitionDate)} 기준) → 주택 수 제외`,
     });
     return excluded; // 저가 기준 해당 시 다른 제외 사유와 중복 검사 불필요
   }
@@ -195,7 +195,7 @@ export function getExclusionReasonsForHouse(
       assetType: "house",
       reason: "farmland_rural",
       legalBasis: ACQUISITION.HOUSE_COUNT_FARMLAND_RURAL,
-      description: `농어촌 주택 (대지 ${ACQUISITION_CONST.FARMLAND_RURAL_MAX_LAND_AREA}㎡·연면적 ${ACQUISITION_CONST.FARMLAND_RURAL_MAX_FLOOR_AREA}㎡·${ACQUISITION_CONST.FARMLAND_RURAL_MAX_VALUE.toLocaleString()} 이내) → 주택 수 제외`,
+      description: `농어촌 주택 (대지 ${ACQUISITION_CONST.FARMLAND_RURAL_MAX_LAND_AREA}㎡·연면적 ${ACQUISITION_CONST.FARMLAND_RURAL_MAX_FLOOR_AREA}㎡·${ACQUISITION_CONST.FARMLAND_RURAL_MAX_VALUE.toLocaleString("ko-KR")} 이내) → 주택 수 제외`,
     });
     return excluded;
   }
@@ -494,7 +494,7 @@ function getHansiOfficeExclusion(office: OfficeAsset): ExcludedItem | null {
     ? ACQUISITION_CONST.HANSI_PRICE_LIMIT_METRO
     : ACQUISITION_CONST.HANSI_PRICE_LIMIT_NON_METRO;
   if (acquisitionValue > limit) return null;
-  const facts = `취득일 ${acquisitionDate} · 전용 ${exclusiveAreaSqm}㎡ ≤ 60㎡ · 취득당시가액 ${acquisitionValue.toLocaleString()} ≤ ${limit.toLocaleString()}원(${office.isMetropolitan ? "수도권" : "수도권 외"})`;
+  const facts = `취득일 ${acquisitionDate} · 전용 ${exclusiveAreaSqm}㎡ ≤ 60㎡ · 취득당시가액 ${acquisitionValue.toLocaleString("ko-KR")} ≤ ${limit.toLocaleString("ko-KR")}원(${office.isMetropolitan ? "수도권" : "수도권 외"})`;
 
   if (kind === "new_build") {
     const approval = office.buildingApprovalDate;
@@ -573,7 +573,7 @@ export function getExclusionReasonsForOffice(
       assetType: "office",
       reason: "low_value_office",
       legalBasis: ACQUISITION.HOUSE_COUNT_LOW_VALUE,
-      description: `주거형 오피스텔 시가표준액 ${office.standardValue.toLocaleString()} ≤ 1억원 → 주택 수 카운트 제외`,
+      description: `주거형 오피스텔 시가표준액 ${office.standardValue.toLocaleString("ko-KR")} ≤ 1억원 → 주택 수 카운트 제외`,
     });
     return excluded;
   }

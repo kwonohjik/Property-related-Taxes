@@ -142,7 +142,7 @@ export function calcForeignTaxCredit(
       label: "공제 한도 — 산출세액 × (국외 상속재산 과세표준) ÷ (상속세 과세표준)",
       amount: creditLimit,
       lawRef: limitLawRef,
-      note: `${computedTax.toLocaleString()} × (${numerator.toLocaleString()} ÷ ${overallTaxBase.toLocaleString()})`,
+      note: `${computedTax.toLocaleString("ko-KR")} × (${numerator.toLocaleString("ko-KR")} ÷ ${overallTaxBase.toLocaleString("ko-KR")})`,
     });
   }
 
@@ -152,7 +152,7 @@ export function calcForeignTaxCredit(
     breakdown.push({
       label: "공제 한도 적용 후 외국납부세액공제",
       amount: creditAmount,
-      note: `한도 초과액 ${(foreignTaxPaid - creditLimit).toLocaleString()}은(는) 공제 불가`,
+      note: `한도 초과액 ${(foreignTaxPaid - creditLimit).toLocaleString("ko-KR")}은(는) 공제 불가`,
     });
   }
 

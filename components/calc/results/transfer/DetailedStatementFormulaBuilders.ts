@@ -338,7 +338,7 @@ export function buildSurtaxAndLocalTaxItems(
       ? "해당 없음"
       : ruralSteps.length > 0 && ruralSteps.reduce((n, st) => n + st.amount, 0) === ruralSurtaxValue
       ? ruralSteps.map((st) => st.formula).join("\n")
-      : `(감면 전 산출세액 − 감면 후 산출세액) × 20% = ${ruralSurtaxValue.toLocaleString()} (§99의3·§99·§98의8 등 소득금액차감 감면 적용 시)`;
+      : `(감면 전 산출세액 − 감면 후 산출세액) × 20% = ${ruralSurtaxValue.toLocaleString("ko-KR")} (§99의3·§99·§98의8 등 소득금액차감 감면 적용 시)`;
   items.set("ruralSurtax", {
     label: "농어촌특별세",
     value: ruralSurtaxValue,
@@ -383,7 +383,7 @@ export function buildSurtaxAndLocalTaxItems(
   items.set("localDeterminedTax", {
     label: "지방세 결정세액",
     value: result.localIncomeTax,
-    formula: `지방소득세 산출세액 ${localCalc.toLocaleString()} − 지방세 감면세액 0 = ${result.localIncomeTax.toLocaleString()} (원 미만 절사)`,
+    formula: `지방소득세 산출세액 ${localCalc.toLocaleString("ko-KR")} − 지방세 감면세액 0 = ${result.localIncomeTax.toLocaleString("ko-KR")} (원 미만 절사)`,
     /**
      * 🔴 종전에는 **「과세표준」** 조문을 인용해(실측) 「산출세액 − 감면세액」의 근거가
      *   아니었다. 산출세액은 §103의3(세율), 감면은 §103의4(세액공제 및 세액감면)다.
@@ -468,7 +468,7 @@ export function buildIncomeDeductionReducibleFormula(
     return `해당 없음 (${article} — 장기보유특별공제·세율 특칙으로 5년간 발생분을 소득금액에서 차감하지 않음)`;
   }
   if (src.isWithin5Years && !variant) {
-    return `양도소득금액 ${base.toLocaleString()} 전액 차감 (취득 후 5년 이내 양도 — ${article})`;
+    return `양도소득금액 ${base.toLocaleString("ko-KR")} 전액 차감 (취득 후 5년 이내 양도 — ${article})`;
   }
   const acq = src.standardPriceAtAcquisition;
   // 5년 이내 변형은 분자가 「양도시 − 신축주택 취득시」다 — 5년시점 기준시가를 쓰지 않는다.
@@ -478,7 +478,7 @@ export function buildIncomeDeductionReducibleFormula(
   // echo가 없는 구 저장 이력 — 값 없이 결과만 (graceful fallback)
   if (acq == null || y5 == null || tr == null) {
     return reducible > 0
-      ? `양도소득금액 ${base.toLocaleString()} × 5년 안분비율 = ${reducible.toLocaleString()} (${article} §90② 소득금액차감)`
+      ? `양도소득금액 ${base.toLocaleString("ko-KR")} × 5년 안분비율 = ${reducible.toLocaleString("ko-KR")} (${article} §90② 소득금액차감)`
       : `감면 대상 없음 (${article} — 5년 안분 결과 0)`;
   }
   // 분모 — 재개발 변형(§99·§99의3)은 종전주택 취득시 기준시가 (NH-67)
@@ -487,15 +487,15 @@ export function buildIncomeDeductionReducibleFormula(
   const numerator = y5 - acq;
   const denominator = tr - denomBase;
   const frac = createElement(Frac, {
-    top: `${y5Label} ${y5.toLocaleString()} − 취득시 ${acq.toLocaleString()} = ${numerator.toLocaleString()}`,
-    bottom: `양도시 기준시가 ${tr.toLocaleString()} − ${denomLabel} ${denomBase.toLocaleString()} = ${denominator.toLocaleString()}`,
+    top: `${y5Label} ${y5.toLocaleString("ko-KR")} − 취득시 ${acq.toLocaleString("ko-KR")} = ${numerator.toLocaleString("ko-KR")}`,
+    bottom: `양도시 기준시가 ${tr.toLocaleString("ko-KR")} − ${denomLabel} ${denomBase.toLocaleString("ko-KR")} = ${denominator.toLocaleString("ko-KR")}`,
   });
   // 감면 0 — 값은 그대로 보이고 사유를 덧붙인다
   if (reducible <= 0) {
     return createElement(
       Fragment,
       null,
-      `양도소득금액 ${base.toLocaleString()} × `,
+      `양도소득금액 ${base.toLocaleString("ko-KR")} × `,
       frac,
       ` = 0 (${article} — ${describeZeroReason(src)})`,
     );
@@ -507,7 +507,7 @@ export function buildIncomeDeductionReducibleFormula(
     // 분자 > 0 · 분모 ≤ 0 — 5년간 발생분을 상한 없는 값으로 보아 율 적용 후 양도소득금액 전액 (엔진과 같은 정책)
     if (src.signCase === "pos_neg" || src.signCase === "pos_zero") {
       const why = src.signCase === "pos_zero" ? "양도시 기준시가가 취득시 기준시가와 같아 분모가 0" : "양도시 기준시가가 취득시 기준시가보다 낮아 분모가 음수";
-      return `${why}이므로 5년간 발생분 × ${ratePct}%가 양도소득금액 ${base.toLocaleString()}을 넘는 것으로 보아 초과금액은 없는 것으로 하여 ${reducible.toLocaleString()} (${article} §90② 소득금액차감) — ${ALLOCATION_NONPOSITIVE_DENOMINATOR_BELOW_FULL_RATE_NOTICE}`;
+      return `${why}이므로 5년간 발생분 × ${ratePct}%가 양도소득금액 ${base.toLocaleString("ko-KR")}을 넘는 것으로 보아 초과금액은 없는 것으로 하여 ${reducible.toLocaleString("ko-KR")} (${article} §90② 소득금액차감) — ${ALLOCATION_NONPOSITIVE_DENOMINATOR_BELOW_FULL_RATE_NOTICE}`;
     }
     // 5년간 발생분 = 령 §40① 산식 값(양도소득금액 한도 전) — 엔진이 쓴 부호 정책과 같다.
     const fiveYear =
@@ -517,28 +517,28 @@ export function buildIncomeDeductionReducibleFormula(
     const applied = applyRate(fiveYear, rate);
     const tail =
       applied > base
-        ? ` = ${applied.toLocaleString()}이나 양도소득금액 ${base.toLocaleString()}을 넘는 초과금액은 없는 것으로 하여 ${reducible.toLocaleString()} (${article} §90② 소득금액차감)`
-        : ` = ${reducible.toLocaleString()} (${article} §90② 소득금액차감)`;
+        ? ` = ${applied.toLocaleString("ko-KR")}이나 양도소득금액 ${base.toLocaleString("ko-KR")}을 넘는 초과금액은 없는 것으로 하여 ${reducible.toLocaleString("ko-KR")} (${article} §90② 소득금액차감)`
+        : ` = ${reducible.toLocaleString("ko-KR")} (${article} §90② 소득금액차감)`;
     return createElement(
       Fragment,
       null,
-      `양도소득금액 ${base.toLocaleString()} × `,
+      `양도소득금액 ${base.toLocaleString("ko-KR")} × `,
       frac,
-      ` = 5년간 발생분 ${fiveYear.toLocaleString()} × ${ratePct}%${tail}`,
+      ` = 5년간 발생분 ${fiveYear.toLocaleString("ko-KR")} × ${ratePct}%${tail}`,
     );
   }
   // 전액 감면 — 분수 표기가 부적합(비율 ≥ 1)
   if (reducible >= base && src.signCase === "pos_zero") {
-    return `양도소득금액 ${base.toLocaleString()} 전액 감면 (${article} — ${ALLOCATION_DENOMINATOR_ZERO_FULL_NOTICE})`;
+    return `양도소득금액 ${base.toLocaleString("ko-KR")} 전액 감면 (${article} — ${ALLOCATION_DENOMINATOR_ZERO_FULL_NOTICE})`;
   }
   if (reducible >= base) {
-    return `양도소득금액 ${base.toLocaleString()} 전액 감면 (${src.isWithin5Years ? "안분 비율 1 이상" : "양도시 기준시가가 5년시점 이하"} — ${article})`;
+    return `양도소득금액 ${base.toLocaleString("ko-KR")} 전액 감면 (${src.isWithin5Years ? "안분 비율 1 이상" : "양도시 기준시가가 5년시점 이하"} — ${article})`;
   }
   return createElement(
     Fragment,
     null,
-    `양도소득금액 ${base.toLocaleString()} × `,
+    `양도소득금액 ${base.toLocaleString("ko-KR")} × `,
     frac,
-    ` = ${reducible.toLocaleString()} (${article} §90② 소득금액차감)`,
+    ` = ${reducible.toLocaleString("ko-KR")} (${article} §90② 소득금액차감)`,
   );
 }

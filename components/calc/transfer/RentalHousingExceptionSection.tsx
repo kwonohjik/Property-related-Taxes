@@ -383,8 +383,8 @@ export function RentalHousingExceptionSection({
                     <p className="font-semibold mb-1">취득·양도시 기준시가 — 취득 정보의 환산 입력과 자동 연동</p>
                     {linkedAcq > 0 || linkedTransfer > 0 ? (
                       <p>
-                        취득시 {linkedAcq > 0 ? linkedAcq.toLocaleString() : "미입력"} · 양도시{" "}
-                        {linkedTransfer > 0 ? linkedTransfer.toLocaleString() : "미입력"}
+                        취득시 {linkedAcq > 0 ? linkedAcq.toLocaleString("ko-KR") : "미입력"} · 양도시{" "}
+                        {linkedTransfer > 0 ? linkedTransfer.toLocaleString("ko-KR") : "미입력"}
                       </p>
                     ) : null}
                     {linkedAcq <= 0 || linkedTransfer <= 0 ? (
@@ -457,14 +457,14 @@ export function RentalHousingExceptionSection({
                       <Frac
                         top={
                           <>
-                            직전 양도 당시 기준시가 {pPrior.toLocaleString()} − 취득 당시 기준시가{" "}
-                            {pAcq.toLocaleString()}
+                            직전 양도 당시 기준시가 {pPrior.toLocaleString("ko-KR")} − 취득 당시 기준시가{" "}
+                            {pAcq.toLocaleString("ko-KR")}
                           </>
                         }
                         bottom={
                           <>
-                            현 양도 당시 기준시가 {pTransfer.toLocaleString()} − 취득 당시 기준시가{" "}
-                            {pAcq.toLocaleString()}
+                            현 양도 당시 기준시가 {pTransfer.toLocaleString("ko-KR")} − 취득 당시 기준시가{" "}
+                            {pAcq.toLocaleString("ko-KR")}
                           </>
                         }
                       />

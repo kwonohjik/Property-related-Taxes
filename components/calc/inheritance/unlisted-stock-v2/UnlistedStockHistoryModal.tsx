@@ -218,7 +218,7 @@ interface CandidateCardProps {
 
 function CandidateCard({ candidate, onSelect, variant = "same" }: CandidateCardProps) {
   const taxTypeLabel = candidate.sourceTaxType === "inheritance" ? "상속" : "증여";
-  const fmt = (n: number) => n.toLocaleString();
+  const fmt = (n: number) => n.toLocaleString("ko-KR");
   const tone =
     variant === "same"
       ? "border-indigo-200 bg-indigo-50/40 hover:bg-indigo-50 dark:bg-indigo-950/40"

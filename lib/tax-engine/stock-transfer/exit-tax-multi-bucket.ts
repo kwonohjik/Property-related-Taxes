@@ -80,7 +80,7 @@ function validateAllocation(
     }
     if (taxed && v > gainByBucket[b]) {
       throw invalid(
-        `기본공제 배분: ${BUCKET_LABEL[b]}의 배분액 ${v.toLocaleString()}원이 그 구분 양도소득금액 ${gainByBucket[b].toLocaleString()}원을 넘습니다`,
+        `기본공제 배분: ${BUCKET_LABEL[b]}의 배분액 ${v.toLocaleString("ko-KR")}원이 그 구분 양도소득금액 ${gainByBucket[b].toLocaleString("ko-KR")}원을 넘습니다`,
         path,
       );
     }
@@ -89,7 +89,7 @@ function validateAllocation(
   const sum = out.clause1 + out.clause2a + out.clause2b;
   if (sum !== expectedTotal) {
     throw invalid(
-      `기본공제 배분 합계 ${sum.toLocaleString()}원이 공제액 ${expectedTotal.toLocaleString()}원과 다릅니다 — 연 250만원(합산 양도소득금액이 더 적으면 그 금액)을 구분별로 나눠 합계를 맞춰야 합니다 (소득세법 §118의10④)`,
+      `기본공제 배분 합계 ${sum.toLocaleString("ko-KR")}원이 공제액 ${expectedTotal.toLocaleString("ko-KR")}원과 다릅니다 — 연 250만원(합산 양도소득금액이 더 적으면 그 금액)을 구분별로 나눠 합계를 맞춰야 합니다 (소득세법 §118의10④)`,
       "basicDeductionAllocation",
     );
   }
@@ -128,7 +128,7 @@ export function calcBuckets(input: ExitTaxInput, taxedDetails: ExitTaxHoldingRes
       if (gainByBucket[b] < 0) {
         throw new TaxCalculationError(
           TaxErrorCode.INVALID_INPUT,
-          `${BUCKET_LABEL[b]} 양도소득금액이 ${gainByBucket[b].toLocaleString()}원(손실)입니다 — 구분 간 손실 상계 규정이 법령에 없어 계산하지 않습니다 (같은 구분 안 종목 간 통산만 반영)`,
+          `${BUCKET_LABEL[b]} 양도소득금액이 ${gainByBucket[b].toLocaleString("ko-KR")}원(손실)입니다 — 구분 간 손실 상계 규정이 법령에 없어 계산하지 않습니다 (같은 구분 안 종목 간 통산만 반영)`,
           { path: "holdings", bucket: b },
         );
       }
@@ -213,9 +213,9 @@ export function multiBucketNotices(
 ): string[] {
   const notices = [
     `과세 구분이 둘 이상이라 §118의10④ 기본공제 250만원을 구분별로 나눈 값(${details
-      .map((d) => `${BUCKET_LABEL[d.bucket]} ${d.basicDeductionAllocated.toLocaleString()}원`)
+      .map((d) => `${BUCKET_LABEL[d.bucket]} ${d.basicDeductionAllocated.toLocaleString("ko-KR")}원`)
       .join(", ")})으로 계산했습니다 — 법령에 구분별 배분 규정이 없어 입력값 기준이며, 배분에 따라 산출세액이 달라집니다`,
-    `지방소득세는 구분별로 계산했습니다(1호 구분은 소득세 산출세액의 10%, 2호 구분은 지방세법 §103의3⑧ 표를 그 구분 과세표준에 적용) ${local.primary.toLocaleString()}원 — §103의3⑧ 표를 합산 과세표준에 한 번 적용하면 ${local.aggregateTable.toLocaleString()}원, 모두 소득세 산출세액의 10%로 보면 ${local.alternative.toLocaleString()}원으로 달라지므로 확인 필요`,
+    `지방소득세는 구분별로 계산했습니다(1호 구분은 소득세 산출세액의 10%, 2호 구분은 지방세법 §103의3⑧ 표를 그 구분 과세표준에 적용) ${local.primary.toLocaleString("ko-KR")}원 — §103의3⑧ 표를 합산 과세표준에 한 번 적용하면 ${local.aggregateTable.toLocaleString("ko-KR")}원, 모두 소득세 산출세액의 10%로 보면 ${local.alternative.toLocaleString("ko-KR")}원으로 달라지므로 확인 필요`,
   ];
   if (details.some((d) => d.bucket === "clause1")) {
     notices.push(

@@ -233,9 +233,9 @@ export function calcGenerationSkipSurcharge(
         generationSkipAssetAmount!,
         adjustedDenominator,
       ),
-      note: `${generationSkipAssetAmount!.toLocaleString()} / ${adjustedDenominator.toLocaleString()}${
+      note: `${generationSkipAssetAmount!.toLocaleString("ko-KR")} / ${adjustedDenominator.toLocaleString("ko-KR")}${
         denominatorAdjustment > 0
-          ? ` (총상속 ${totalEstateValue!.toLocaleString()} − 영리법인 등 ${denominatorAdjustment.toLocaleString()})`
+          ? ` (총상속 ${totalEstateValue!.toLocaleString("ko-KR")} − 영리법인 등 ${denominatorAdjustment.toLocaleString("ko-KR")})`
           : ""
       }`,
       lawRef,
@@ -408,7 +408,7 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
           label: "⑧ 할증과세 (2016.1.1. 전 증여분 30% + 그 밖의 증여분 40%)",
           amount: surchargeBase,
           lawRef: GIFT.SURCHARGE_MINOR_PRE2016_ADDENDA,
-          note: `${pre2016Split.pre2016Surcharge.toLocaleString()} + ${pre2016Split.laterSurcharge.toLocaleString()}`,
+          note: `${pre2016Split.pre2016Surcharge.toLocaleString("ko-KR")} + ${pre2016Split.laterSurcharge.toLocaleString("ko-KR")}`,
         }
       : {
           label: `⑧ 할증과세 (⑦ × ${(ratio * 100).toFixed(0)}% × ${surchargeRate * 100}%)`,

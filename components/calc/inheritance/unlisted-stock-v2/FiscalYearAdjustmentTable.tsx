@@ -321,7 +321,7 @@ export function FiscalYearAdjustmentTable({
                     </div>
                     {perYear.map((p, idx) => (
                       <div key={idx} className="text-right font-mono tabular-nums font-semibold text-sky-900 dark:text-sky-200">
-                        {p.add.toLocaleString()}
+                        {p.add.toLocaleString("ko-KR")}
                       </div>
                     ))}
                   </div>
@@ -338,7 +338,7 @@ export function FiscalYearAdjustmentTable({
                     </div>
                     {perYear.map((p, idx) => (
                       <div key={idx} className="text-right font-mono tabular-nums font-semibold text-rose-900 dark:text-rose-200">
-                        {p.sub.toLocaleString()}
+                        {p.sub.toLocaleString("ko-KR")}
                       </div>
                     ))}
                   </div>
@@ -358,7 +358,7 @@ export function FiscalYearAdjustmentTable({
             </div>
             {previewAdjustedIncomes.map((val, idx) => (
               <div key={idx} className="text-right font-mono tabular-nums font-semibold text-emerald-900 dark:text-emerald-200">
-                {val.toLocaleString()}
+                {val.toLocaleString("ko-KR")}
                 <span className="ml-1 text-micro">원</span>
               </div>
             ))}

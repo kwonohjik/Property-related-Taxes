@@ -209,11 +209,11 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
         const scTotal = parseAmount(form.scTotalShares);
         for (let i = 0; i < form.scShareholders.length; i++) {
           if (parseAmount(form.scShareholders[i].shares) > scTotal)
-            return `주주 ${i + 1}의 주식수가 발행주식 총수(${scTotal.toLocaleString()}주)를 초과합니다`;
+            return `주주 ${i + 1}의 주식수가 발행주식 총수(${scTotal.toLocaleString("ko-KR")}주)를 초과합니다`;
         }
         const scSum = form.scShareholders.reduce((a, sh) => a + parseAmount(sh.shares), 0);
         if (scSum > scTotal)
-          return `주주 주식수 합계(${scSum.toLocaleString()}주)가 발행주식 총수(${scTotal.toLocaleString()}주)를 초과합니다`;
+          return `주주 주식수 합계(${scSum.toLocaleString("ko-KR")}주)가 발행주식 총수(${scTotal.toLocaleString("ko-KR")}주)를 초과합니다`;
         // 법 §45의5①은 「거래한 날을 증여일로 하여」라고 거래 단위로 증여를 본다 ⇒ 증여자가 2인이면
         // 그것은 **별개의 두 거래**다. 합산해 한 번에 넣으면 두 행이 서로 donor_self로 상쇄돼 0원이 된다.
         if (form.scShareholders.filter((sh) => sh.isDonor).length > 1)
@@ -425,7 +425,7 @@ export function validateDeemedPhase3(form: DeemedFormState): string | null {
       const salesSum = form.rcSalesPartners.reduce((s, r) => s + parseAmount(r.salesAmountStr), 0);
       const totalSales = parseAmount(form.rcTotalSalesStr);
       if (totalSales > 0 && salesSum !== totalSales)
-        return `매출처 합계(${salesSum.toLocaleString()})가 총매출액(${totalSales.toLocaleString()})과 다릅니다`;
+        return `매출처 합계(${salesSum.toLocaleString("ko-KR")})가 총매출액(${totalSales.toLocaleString("ko-KR")})과 다릅니다`;
       // R-8 §⑮ 배당공제 — ⑤ 고급 토글과 «같은 술어»로 태운다(3중 패턴).
       //   조문 계산식의 **분모가 배당가능이익**이다. 배당소득만 받고 배당가능이익을 0으로
       //   두면 산식이 정의되지 않는데, 엔진은 0을 돌려주므로(공제 소멸) 여기가 실제 관문이다.

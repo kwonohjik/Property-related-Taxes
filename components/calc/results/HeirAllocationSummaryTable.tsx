@@ -132,8 +132,8 @@ export function HeirAllocationSummaryTable({
             <ul className="mt-1 list-disc pl-4">
               {mm.map((m) => (
                 <li key={m.assetId}>
-                  자산 {m.assetId}: 인별 합 {m.actual.toLocaleString()} ≠ 평가액{" "}
-                  {m.expected.toLocaleString()} (차이 {m.delta.toLocaleString()})
+                  자산 {m.assetId}: 인별 합 {m.actual.toLocaleString("ko-KR")} ≠ 평가액{" "}
+                  {m.expected.toLocaleString("ko-KR")} (차이 {m.delta.toLocaleString("ko-KR")})
                 </li>
               ))}
             </ul>

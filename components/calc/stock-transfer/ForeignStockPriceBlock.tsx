@@ -172,7 +172,7 @@ export function ForeignStockPriceBlock({ form, onChange }: ForeignStockSectionPr
               if (krw === null) return null;
               return (
                 <div className="rounded bg-emerald-100/60 border border-emerald-200 px-3 py-2 text-xs text-emerald-800 dark:text-emerald-200 dark:bg-emerald-900/40">
-                  양도가액(원화 환산 참고): {krw.toLocaleString()}
+                  양도가액(원화 환산 참고): {krw.toLocaleString("ko-KR")}
                 </div>
               );
             })()}
@@ -263,7 +263,7 @@ export function ForeignStockPriceBlock({ form, onChange }: ForeignStockSectionPr
           if (krw === null) return null;
           return (
             <div className="rounded bg-amber-100/60 border border-amber-200 px-3 py-2 text-xs text-amber-800 dark:text-amber-200 dark:bg-amber-900/40">
-              취득가액(원화 환산 참고): {krw.toLocaleString()}
+              취득가액(원화 환산 참고): {krw.toLocaleString("ko-KR")}
             </div>
           );
         })()}

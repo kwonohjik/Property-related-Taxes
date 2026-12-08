@@ -91,7 +91,7 @@ export function VerifyCitationsTab() {
           {loading ? "검증 중..." : "인용 검증 실행"}
         </button>
         <span className="text-xs text-muted-foreground">
-          {text.length.toLocaleString()} / 10,000자 · 최대 20건 검증
+          {text.length.toLocaleString("ko-KR")} / 10,000자 · 최대 20건 검증
         </span>
       </div>
 

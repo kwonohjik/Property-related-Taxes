@@ -166,7 +166,7 @@ export function computeGenerationSkipSurcharge(
           .map((r) =>
             r.excludedBySubstitution
               ? `${r.heirName ?? r.heirId}: 대습상속(민법§1001) §27 단서 배제`
-              : `${r.heirName ?? r.heirId}: ${r.numerator.toLocaleString()} × ${r.rate * 100}% / ${adjustedDenominator.toLocaleString()} = ${r.surcharge.toLocaleString()}`,
+              : `${r.heirName ?? r.heirId}: ${r.numerator.toLocaleString("ko-KR")} × ${r.rate * 100}% / ${adjustedDenominator.toLocaleString("ko-KR")} = ${r.surcharge.toLocaleString("ko-KR")}`,
           )
           .join("; "),
       });

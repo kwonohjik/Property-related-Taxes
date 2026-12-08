@@ -66,7 +66,7 @@ export function sameClauseAggregateNote(
   labels: SameClauseLabels = DEFAULT_LABELS,
 ): string {
   const excluded = agg.excludedCount > 0 ? ` · 1년 밖 ${agg.excludedCount}건 제외` : "";
-  return `당해 ${current.toLocaleString()} + 1년 이내 ${labels.unit} 선행 ${agg.priorTotal.toLocaleString()}${excluded} — 금액기준(${labels.amount}) 판정에만 합산, 과세는 당해 건`;
+  return `당해 ${current.toLocaleString("ko-KR")} + 1년 이내 ${labels.unit} 선행 ${agg.priorTotal.toLocaleString("ko-KR")}${excluded} — 금액기준(${labels.amount}) 판정에만 합산, 과세는 당해 건`;
 }
 
 /**

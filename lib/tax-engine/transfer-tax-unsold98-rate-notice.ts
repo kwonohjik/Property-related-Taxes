@@ -27,8 +27,8 @@ export const UNSOLD_98_SURCHARGE_PRECEDENCE_NOTICE =
 export function unsold98GeneralRateComparisonNotice(flatRateTax: number, generalRateTax: number): string {
   return (
     `조세특례제한법 §98①은 선택하여 적용받는 특례입니다(조세특례제한법 시행령 §98④ — 과세특례적용신고서 제출). ` +
-    `같은 과세표준에 세율 20%를 적용한 산출세액은 ${flatRateTax.toLocaleString()}원이고, 소득세법 §104① 기본세율을 적용한 산출세액은 ` +
-    `${generalRateTax.toLocaleString()}원입니다(다주택 중과 판정은 같은 조건). §98 감면 선택을 해제하면 기본세율로 계산합니다.`
+    `같은 과세표준에 세율 20%를 적용한 산출세액은 ${flatRateTax.toLocaleString("ko-KR")}원이고, 소득세법 §104① 기본세율을 적용한 산출세액은 ` +
+    `${generalRateTax.toLocaleString("ko-KR")}원입니다(다주택 중과 판정은 같은 조건). §98 감면 선택을 해제하면 기본세율로 계산합니다.`
   );
 }
 

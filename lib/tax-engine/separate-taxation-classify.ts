@@ -343,7 +343,7 @@ export function classifyLowRate(
         `분리과세(가축별 기준면적 ${areaCheck.standardArea.toFixed(2)}㎡ 이내 — ` +
         `${areaCheck.includedLabels.join("·")} 반영), ` +
         `${areaCheck.excessArea.toFixed(2)}㎡(시가표준액 ` +
-        `${areaCheck.excessAssessedValue.toLocaleString()}원)는 기준면적 초과로 ` +
+        `${areaCheck.excessAssessedValue.toLocaleString("ko-KR")}원)는 기준면적 초과로 ` +
         "종합합산과세대상으로 이관되어 같은 지방자치단체 관할구역의 종합합산 토지와 합산 과세합니다(「지방세법」 제113조 제1항 제1호).",
       );
     }
@@ -498,7 +498,7 @@ export function classifyStandard(
         `공장 부속토지 ${areaCheck.totalArea}㎡ 중 ${areaCheck.recognizedArea.toFixed(2)}㎡는 ` +
         `분리과세(공장입지기준면적 ${areaCheck.standardArea.toFixed(2)}㎡ 이내), ` +
         `${areaCheck.excessArea.toFixed(2)}㎡(시가표준액 ` +
-        `${areaCheck.excessAssessedValue.toLocaleString()}원)는 기준면적 초과로 ` +
+        `${areaCheck.excessAssessedValue.toLocaleString("ko-KR")}원)는 기준면적 초과로 ` +
         "종합합산과세대상으로 이관되어 같은 지방자치단체 관할구역의 종합합산 토지와 합산 과세합니다(「지방세법」 제113조 제1항 제1호).",
       );
     }

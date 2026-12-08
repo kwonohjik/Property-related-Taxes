@@ -175,7 +175,7 @@ export function PartialAcqApportionSection({ asset, onChange, onApply }: Props) 
                     <Frac top={`양도분 ${basisLabel}`} bottom={`(양도분 + 잔여분 ${basisLabel})`} />
                   </p>
                   <p className="font-semibold tabular-nums">
-                    {computed.toLocaleString()} 원
+                    {computed.toLocaleString("ko-KR")} 원
                   </p>
                 </div>
               )}

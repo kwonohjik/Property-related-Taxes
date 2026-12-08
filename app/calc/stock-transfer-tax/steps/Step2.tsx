@@ -252,9 +252,9 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
                   />
                   {transferTotal && (
                     <div className="rounded border border-emerald-200 bg-emerald-50/60 px-3 py-2 text-sm text-emerald-700 dark:text-emerald-300 dark:bg-emerald-950/40">
-                      양도가액 합계: {parseAmount(form.perShareTransferPrice).toLocaleString()} ×{" "}
-                      {parseInt(form.shareCount || "0", 10).toLocaleString()}주 ={" "}
-                      <strong>{transferTotal.toLocaleString()}</strong>
+                      양도가액 합계: {parseAmount(form.perShareTransferPrice).toLocaleString("ko-KR")} ×{" "}
+                      {parseInt(form.shareCount || "0", 10).toLocaleString("ko-KR")}주 ={" "}
+                      <strong>{transferTotal.toLocaleString("ko-KR")}</strong>
                     </div>
                   )}
                 </>
@@ -310,7 +310,7 @@ export function Step2({ form, onChange, isMultiFiling = false }: Step2Props) {
               {exchangeTotal > 0 && (
                 <div className="rounded border border-amber-200 bg-amber-50/60 px-3 py-2 text-sm text-amber-700 dark:text-amber-300 dark:bg-amber-950/40">
                   교환 양도가액 합계:{" "}
-                  <strong>{exchangeTotal.toLocaleString()}</strong>원
+                  <strong>{exchangeTotal.toLocaleString("ko-KR")}</strong>원
                 </div>
               )}
             </div>
@@ -726,13 +726,13 @@ function ReversePerShareNote({
       : "border-amber-200 bg-amber-50/60 text-amber-700 dark:text-amber-300 dark:bg-amber-950/40";
   return info.isExact ? (
     <div className={`rounded border px-3 py-2 text-sm ${ok}`}>
-      참고: 1주당 단가 = <strong>{info.perShare.toLocaleString()}</strong>{" "}
-      ({info.total.toLocaleString()} ÷ {info.count.toLocaleString()}주)
+      참고: 1주당 단가 = <strong>{info.perShare.toLocaleString("ko-KR")}</strong>{" "}
+      ({info.total.toLocaleString("ko-KR")} ÷ {info.count.toLocaleString("ko-KR")}주)
     </div>
   ) : (
     <div className="rounded border border-slate-200 dark:border-slate-700 bg-slate-50/60 dark:bg-slate-800/20 px-3 py-2 text-sm text-slate-600 dark:text-slate-400">
       참고: 1주당 단가 = <strong>{info.perShare.toFixed(4)}</strong>{" "}
-      ({info.total.toLocaleString()} ÷ {info.count.toLocaleString()}주) — 정확히 떨어지지 않음.
+      ({info.total.toLocaleString("ko-KR")} ÷ {info.count.toLocaleString("ko-KR")}주) — 정확히 떨어지지 않음.
       총액 그대로 사용합니다.
     </div>
   );

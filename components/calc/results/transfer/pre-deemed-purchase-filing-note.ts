@@ -17,10 +17,10 @@ export function preDeemedAcqDateNote(d: PreDeemedPurchaseDetail): string {
 }
 
 export function preDeemedAcqPriceNote(d: PreDeemedPurchaseDetail): string {
-  const clause2 = `실지거래가액 ${d.actualBase.toLocaleString()} + 생산자물가상승분 ${(d.clause2Amount - d.actualBase).toLocaleString()} = ${d.clause2Amount.toLocaleString()}`;
+  const clause2 = `실지거래가액 ${d.actualBase.toLocaleString("ko-KR")} + 생산자물가상승분 ${(d.clause2Amount - d.actualBase).toLocaleString("ko-KR")} = ${d.clause2Amount.toLocaleString("ko-KR")}`;
   const part = d.part === "land" ? "토지 " : d.part === "building" ? "건물 " : "";
-  if (d.selected === "clause1") return `${part}${TRANSFER.PRE_DEEMED_PURCHASE_MAX} ① 채택: 의제취득일 현재 ${(d.clause1Amount ?? 0).toLocaleString()} (② ${clause2})`;
-  const c1 = d.clause1Amount === undefined ? "① 미산정" : `① ${d.clause1Amount.toLocaleString()}`;
+  if (d.selected === "clause1") return `${part}${TRANSFER.PRE_DEEMED_PURCHASE_MAX} ① 채택: 의제취득일 현재 ${(d.clause1Amount ?? 0).toLocaleString("ko-KR")} (② ${clause2})`;
+  const c1 = d.clause1Amount === undefined ? "① 미산정" : `① ${d.clause1Amount.toLocaleString("ko-KR")}`;
   return `${part}${TRANSFER.PRE_DEEMED_PURCHASE_MAX} ② 채택: ${clause2} (${c1})`;
 }
 

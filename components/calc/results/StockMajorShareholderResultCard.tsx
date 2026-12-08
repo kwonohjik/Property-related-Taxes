@@ -62,7 +62,7 @@ export function MajorShareholderResultCard({
         {/* F-15·F-16 (2026-05-19) — 대차/사모펀드 자동 가산 적용 배지 */}
         {t.shareAugmentationApplied && (
           <span className="inline-flex items-center rounded-full bg-amber-200 px-2 py-0.5 text-micro font-bold text-amber-900">
-            대차·사모펀드 자동 가산 ({t.augmentedShares?.toLocaleString() ?? 0}주)
+            대차·사모펀드 자동 가산 ({t.augmentedShares?.toLocaleString("ko-KR") ?? 0}주)
           </span>
         )}
         {/* F-09/F-10/F-14/F-23 (2026-05-19) — 판정 기준일 override 배지 */}
@@ -85,7 +85,7 @@ export function MajorShareholderResultCard({
         <div>· 지분율 기준: <strong>{(t.shareRatio * 100).toFixed(1)}%</strong></div>
         {/* null = 그 시기 임계표에 시총 기준이 없다(지분율만으로 판정) */}
         {t.marketCap != null && Number.isFinite(t.marketCap) ? (
-          <div>· 시총 기준: <strong>{t.marketCap.toLocaleString()}</strong></div>
+          <div>· 시총 기준: <strong>{t.marketCap.toLocaleString("ko-KR")}</strong></div>
         ) : (
           <div>· 시총 기준: 없음 (이 시기는 지분율 기준만 적용)</div>
         )}

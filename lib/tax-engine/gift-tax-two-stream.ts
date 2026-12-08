@@ -120,7 +120,7 @@ export function calcGiftTaxTwoStream(
       label: "가업자산상당액 = 주식가액 × (법인 총자산 − 사업무관자산) ÷ (법인 총자산)",
       amount: specialItemsValue,
       lawRef: TAX_CREDIT.FAMILY_BUSINESS_ASSET_EQUIVALENT,
-      note: `주식 평가액 ${specialItemsGrossValue.toLocaleString()} 중 사업무관자산 비율분 ${fbEquivalent.nonBusinessPortion.toLocaleString()}은 특례 대상 아님`,
+      note: `주식 평가액 ${specialItemsGrossValue.toLocaleString("ko-KR")} 중 사업무관자산 비율분 ${fbEquivalent.nonBusinessPortion.toLocaleString("ko-KR")}은 특례 대상 아님`,
     });
   }
   const ordinaryItemsGrossValue = partition.ordinaryItems.reduce(
@@ -191,7 +191,7 @@ export function calcGiftTaxTwoStream(
   if (specialDebtExcessToOrdinary > 0) {
     allWarnings.push(
       `특례 자산의 인수 채무액이 특례 증여재산가액을 초과합니다 — 특례 스트림 과세가액은 0이고, 초과 채무 ` +
-        `${specialDebtExcessToOrdinary.toLocaleString()}원은 ${GIFT_LAW.TAXABLE_VALUE}(인수 채무 차감)에 따라 일반 증여 과세가액에서 차감했습니다.`,
+        `${specialDebtExcessToOrdinary.toLocaleString("ko-KR")}원은 ${GIFT_LAW.TAXABLE_VALUE}(인수 채무 차감)에 따라 일반 증여 과세가액에서 차감했습니다.`,
     );
   }
   // 사업무관자산 비율분 — 특례 적격일 때만 일반 스트림 이관 (미적격은 아래 폴백이 gross 전액을 넣는다)
@@ -248,7 +248,7 @@ export function calcGiftTaxTwoStream(
       amount: -assumedDebtTotal,
       lawRef: GIFT_LAW.TAXABLE_VALUE,
       ...(specialDebtExcessToOrdinary > 0
-        ? { note: `특례 과세가액을 넘는 특례 자산 채무 ${specialDebtExcessToOrdinary.toLocaleString()} 포함` }
+        ? { note: `특례 과세가액을 넘는 특례 자산 채무 ${specialDebtExcessToOrdinary.toLocaleString("ko-KR")} 포함` }
         : {}),
     });
   }
@@ -273,7 +273,7 @@ export function calcGiftTaxTwoStream(
     label: "일반 스트림 합산 증여가액",
     amount: aggregatedOrdinaryValue,
     lawRef: GIFT_LAW.TAXABLE_VALUE,
-    note: `일반 자산 ${ordinaryNetValue.toLocaleString()} + 일반 prior ${priorAggregation.totalAmount.toLocaleString()}`,
+    note: `일반 자산 ${ordinaryNetValue.toLocaleString("ko-KR")} + 일반 prior ${priorAggregation.totalAmount.toLocaleString("ko-KR")}`,
   });
 
   // ─────────────────────────────────────────────

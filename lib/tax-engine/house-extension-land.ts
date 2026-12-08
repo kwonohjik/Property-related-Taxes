@@ -144,7 +144,7 @@ export function mixedUseExtensionLandNotice(p: {
   return (
     `주택 부분 증축으로 늘어난 주택부수토지 ${p.area.addedArea.toFixed(2)}㎡(한도 내 ${p.area.withinLimitArea.toFixed(2)}㎡ 중)는 증축일부터 ` +
     "「소득세법 시행령」 제154조 제1항 보유요건에 못 미쳐 1세대1주택 비과세에서 제외하고 그 몫의 양도차익 " +
-    `${total.toLocaleString()}원을 고가주택 안분 없이 과세했습니다(국세청 재일46014-2028 · 재일46014-1298). 증축 전 주택분 토지는 ` +
+    `${total.toLocaleString("ko-KR")}원을 고가주택 안분 없이 과세했습니다(국세청 재일46014-2028 · 재일46014-1298). 증축 전 주택분 토지는 ` +
     "토지 면적에 증축 전 주택 연면적이 현재 전체 연면적에서 차지하는 비율을 곱해 셉니다(재일46014-2028 질의 산식)" +
     (p.commercialGain !== undefined
       ? " — 증축으로 건물 전부가 주택이 된 경우 늘어난 몫만 뺐습니다(재일46014-1298은 범위를 적지 않음)"

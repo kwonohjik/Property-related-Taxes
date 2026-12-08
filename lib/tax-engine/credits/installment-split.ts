@@ -136,7 +136,7 @@ export function calcInstallmentSplit(
       label: "최대 분납액 (2천만 이하)",
       amount: maxSplitAmount,
       lawRef: SPLIT_PAYMENT,
-      note: `${payableTax.toLocaleString()} − 10,000,000 = ${maxSplitAmount.toLocaleString()}`,
+      note: `${payableTax.toLocaleString("ko-KR")} − 10,000,000 = ${maxSplitAmount.toLocaleString("ko-KR")}`,
     });
   } else {
     // 구간2: 2천만 초과 → 세액의 50% 이하
@@ -145,7 +145,7 @@ export function calcInstallmentSplit(
       label: "최대 분납액 (2천만 초과)",
       amount: maxSplitAmount,
       lawRef: SPLIT_PAYMENT,
-      note: `${payableTax.toLocaleString()} × 50% = ${maxSplitAmount.toLocaleString()}`,
+      note: `${payableTax.toLocaleString("ko-KR")} × 50% = ${maxSplitAmount.toLocaleString("ko-KR")}`,
     });
   }
 
@@ -158,7 +158,7 @@ export function calcInstallmentSplit(
   let desired = requestedSplitAmount ?? maxSplitAmount;
   if (desired > maxSplitAmount) {
     warnings.push(
-      `입력하신 분납 희망액(${desired.toLocaleString()})이 최대 분납액(${maxSplitAmount.toLocaleString()})을 초과하여 최대 분납액으로 조정합니다.`,
+      `입력하신 분납 희망액(${desired.toLocaleString("ko-KR")})이 최대 분납액(${maxSplitAmount.toLocaleString("ko-KR")})을 초과하여 최대 분납액으로 조정합니다.`,
     );
     desired = maxSplitAmount;
   }
@@ -175,7 +175,7 @@ export function calcInstallmentSplit(
     label: "1차 납부액 (신고기한 이내)",
     amount: firstPayment,
     lawRef: SPLIT_PAYMENT,
-    note: `${payableTax.toLocaleString()} − ${splitAmount.toLocaleString()} = ${firstPayment.toLocaleString()}`,
+    note: `${payableTax.toLocaleString("ko-KR")} − ${splitAmount.toLocaleString("ko-KR")} = ${firstPayment.toLocaleString("ko-KR")}`,
   });
   breakdown.push({
     label: "2차 분납액 (분납기한 이내)",

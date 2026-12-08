@@ -126,7 +126,7 @@ export function PostListingAmountInputSection({ title, axisLabel, form, onChange
   const shares = parseAmount(raw.shareCount);
   const showIncome = shares > 0 && raw.netIncomeAmount !== "";
   const showAsset = shares > 0 && raw.netAssetAmount !== "";
-  const won = (n: number) => n.toLocaleString();
+  const won = (n: number) => n.toLocaleString("ko-KR");
 
   return (
     <ToneCard tone="amber" title={title} bodyClassName="space-y-3">

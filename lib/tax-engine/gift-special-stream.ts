@@ -311,7 +311,7 @@ function calcStartupStream(
       label: `과세가액 한도 (${(giftLimit / 100_000_000).toFixed(0)}억) 적용`,
       amount: eligibleAmount,
       lawRef: TAX_CREDIT.STARTUP_FUND,
-      note: `한도 초과분 중 신규 증여분 ${excessToOrdinary.toLocaleString()}원은 일반 스트림으로 이전`,
+      note: `한도 초과분 중 신규 증여분 ${excessToOrdinary.toLocaleString("ko-KR")}원은 일반 스트림으로 이전`,
     });
     warnings.push(
       `창업자금 과세가액 ${(giftLimit / 100_000_000).toFixed(0)}억 한도 초과 — 초과분은 일반 증여세 적용 (§30의5①)`,
@@ -336,7 +336,7 @@ function calcStartupStream(
   // 10% 단일세율
   const grossSpecialTax = applyRate(taxBase, STARTUP_RATE);
   breakdown.push({
-    label: `창업자금 특례 산출세액 (과세표준 ${taxBase.toLocaleString()} × 10%)`,
+    label: `창업자금 특례 산출세액 (과세표준 ${taxBase.toLocaleString("ko-KR")} × 10%)`,
     amount: grossSpecialTax,
     lawRef: TAX_CREDIT.STARTUP_FUND,
   });
@@ -351,7 +351,7 @@ function calcStartupStream(
       label: `과거 창업자금 특례세액 기납부 차감 (§30의5①후단)`,
       amount: -priorSpecialTaxPaid,
       lawRef: TAX_CREDIT.STARTUP_FUND,
-      note: `기납부 합계 ${priorSpecialTaxPaid.toLocaleString()}원`,
+      note: `기납부 합계 ${priorSpecialTaxPaid.toLocaleString("ko-KR")}원`,
     });
   }
 
@@ -452,7 +452,7 @@ function calcFamilyBusinessStream(
       label: `가업승계 특례 한도 (${(limit / 100_000_000).toFixed(0)}억, 영위 ${businessYears}년)`,
       amount: eligibleAmount,
       lawRef: TAX_CREDIT.FAMILY_BUSINESS,
-      note: `한도 초과분 중 신규 증여분 ${excessToOrdinary.toLocaleString()}원은 일반 스트림으로 이전`,
+      note: `한도 초과분 중 신규 증여분 ${excessToOrdinary.toLocaleString("ko-KR")}원은 일반 스트림으로 이전`,
     });
     warnings.push(
       `가업승계 과세가액 한도 초과 — 초과분은 일반 증여세 적용 (§30의6①)`,
@@ -479,7 +479,7 @@ function calcFamilyBusinessStream(
   if (taxBase <= FAMILY_BUSINESS_120B_THRESHOLD) {
     grossSpecialTax = applyRate(taxBase, FAMILY_BUSINESS_RATE_LOW);
     breakdown.push({
-      label: `가업승계 특례 산출세액 (과세표준 ${taxBase.toLocaleString()} × 10%)`,
+      label: `가업승계 특례 산출세액 (과세표준 ${taxBase.toLocaleString("ko-KR")} × 10%)`,
       amount: grossSpecialTax,
       lawRef: TAX_CREDIT.FAMILY_BUSINESS,
     });
@@ -492,12 +492,12 @@ function calcFamilyBusinessStream(
     grossSpecialTax = lowPart + excessPart;
     breakdown.push(
       {
-        label: `가업승계 특례 산출세액 (120억 이하 10%: ${lowPart.toLocaleString()})`,
+        label: `가업승계 특례 산출세액 (120억 이하 10%: ${lowPart.toLocaleString("ko-KR")})`,
         amount: lowPart,
         lawRef: TAX_CREDIT.FAMILY_BUSINESS,
       },
       {
-        label: `가업승계 특례 산출세액 (120억 초과 20%: ${excessPart.toLocaleString()})`,
+        label: `가업승계 특례 산출세액 (120억 초과 20%: ${excessPart.toLocaleString("ko-KR")})`,
         amount: excessPart,
         lawRef: TAX_CREDIT.FAMILY_BUSINESS,
       },
@@ -514,7 +514,7 @@ function calcFamilyBusinessStream(
       label: "과거 가업승계 특례세액 기납부 차감 (§30의6⑤)",
       amount: -priorSpecialTaxPaid,
       lawRef: TAX_CREDIT.FAMILY_BUSINESS,
-      note: `기납부 합계 ${priorSpecialTaxPaid.toLocaleString()}원`,
+      note: `기납부 합계 ${priorSpecialTaxPaid.toLocaleString("ko-KR")}원`,
     });
   }
 
@@ -637,7 +637,7 @@ export function calcOrdinaryGiftStream(params: {
     label: "일반 스트림 합산 증여가액",
     amount: aggregatedValue,
     lawRef: GIFT_LAW.TAXABLE_VALUE,
-    note: `일반 자산 ${ordinaryNetValue.toLocaleString()} + 일반 prior ${ordinaryPriorTotal.toLocaleString()}`,
+    note: `일반 자산 ${ordinaryNetValue.toLocaleString("ko-KR")} + 일반 prior ${ordinaryPriorTotal.toLocaleString("ko-KR")}`,
   });
 
   // §53 공제
@@ -657,7 +657,7 @@ export function calcOrdinaryGiftStream(params: {
     amount: taxBase,
     lawRef: GIFT_LAW.TAX_BASE,
     note: taxBase === 0 && rawTaxBase > 0
-      ? `50만원 미만(${rawTaxBase.toLocaleString()}) — 과세 없음`
+      ? `50만원 미만(${rawTaxBase.toLocaleString("ko-KR")}) — 과세 없음`
       : undefined,
   });
 

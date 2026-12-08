@@ -134,7 +134,7 @@ function ReductionRecalculationSection({
                   {reductionTypeLabelOf(entry.type)}
                   {entry.cappedByLimit && (
                     <span className="ml-2 text-xs text-amber-700 dark:text-amber-300">
-                      ⚠ 한도 적용 ({entry.annualLimit.toLocaleString()})
+                      ⚠ 한도 적용 ({entry.annualLimit.toLocaleString("ko-KR")})
                     </span>
                   )}
                 </p>
@@ -145,7 +145,7 @@ function ReductionRecalculationSection({
                     <>
                       <span className="text-muted-foreground">{taxLabel}</span>
                       <span className="text-right font-mono tabular-nums whitespace-nowrap">
-                        {entry.aggregateCalculatedTax.toLocaleString()}
+                        {entry.aggregateCalculatedTax.toLocaleString("ko-KR")}
                       </span>
                     </>
                   )}
@@ -160,7 +160,7 @@ function ReductionRecalculationSection({
                   {/* 옛 저장 결과(IndexedDB)에는 신규 필드가 없다 — 종전 값으로 폴백한다. */}
                   <span className="text-muted-foreground">합산 감면대상소득 (감면율 前)</span>
                   <span className="text-right font-mono tabular-nums whitespace-nowrap">
-                    {(entry.eligibleIncomeBeforeRate ?? entry.totalReducibleIncome).toLocaleString()}
+                    {(entry.eligibleIncomeBeforeRate ?? entry.totalReducibleIncome).toLocaleString("ko-KR")}
                   </span>
                   {/*
                     양도소득 기본공제 — 「소득세법」 §90①의 C. §103②이 「감면소득금액 외의
@@ -171,7 +171,7 @@ function ReductionRecalculationSection({
                     <>
                       <span className="text-muted-foreground">양도소득 기본공제</span>
                       <span className="text-right font-mono tabular-nums whitespace-nowrap">
-                        −{entry.basicDeductionApplied.toLocaleString()}
+                        −{entry.basicDeductionApplied.toLocaleString("ko-KR")}
                       </span>
                     </>
                   )}
@@ -205,7 +205,7 @@ function ReductionRecalculationSection({
                           {RATED_REDUCIBLE_INCOME_LABEL}
                         </span>
                         <span className="text-right font-mono tabular-nums whitespace-nowrap">
-                          {entry.reducibleIncomeAfterBasicDeduction.toLocaleString()}
+                          {entry.reducibleIncomeAfterBasicDeduction.toLocaleString("ko-KR")}
                         </span>
                       </>
                     )}
@@ -213,17 +213,17 @@ function ReductionRecalculationSection({
                     <>
                       <span className="text-muted-foreground">{baseLabel}</span>
                       <span className="text-right font-mono tabular-nums whitespace-nowrap">
-                        {entry.aggregateTaxBase.toLocaleString()}
+                        {entry.aggregateTaxBase.toLocaleString("ko-KR")}
                       </span>
                     </>
                   )}
                   <span className="text-muted-foreground">재계산 원시 감면</span>
                   <span className="text-right font-mono tabular-nums whitespace-nowrap">
-                    {entry.rawAggregateReduction.toLocaleString()}
+                    {entry.rawAggregateReduction.toLocaleString("ko-KR")}
                   </span>
                   <span className="text-muted-foreground font-medium">최종 감면세액</span>
                   <span className="text-right font-mono tabular-nums whitespace-nowrap font-medium text-primary">
-                    {entry.cappedAggregateReduction.toLocaleString()}
+                    {entry.cappedAggregateReduction.toLocaleString("ko-KR")}
                   </span>
                 </div>
 
@@ -246,10 +246,10 @@ function ReductionRecalculationSection({
                         {clauseRows.map((row) => (
                           <tr key={row.clauseLabel}>
                             <td>{row.clauseLabel}</td>
-                            <td className="text-right font-mono tabular-nums whitespace-nowrap">{row.calculatedTax.toLocaleString()}</td>
-                            <td className="text-right font-mono tabular-nums whitespace-nowrap">{row.numerator.toLocaleString()}</td>
-                            <td className="text-right font-mono tabular-nums whitespace-nowrap">{row.taxBase.toLocaleString()}</td>
-                            <td className="text-right font-mono tabular-nums whitespace-nowrap">{row.raw.toLocaleString()}</td>
+                            <td className="text-right font-mono tabular-nums whitespace-nowrap">{row.calculatedTax.toLocaleString("ko-KR")}</td>
+                            <td className="text-right font-mono tabular-nums whitespace-nowrap">{row.numerator.toLocaleString("ko-KR")}</td>
+                            <td className="text-right font-mono tabular-nums whitespace-nowrap">{row.taxBase.toLocaleString("ko-KR")}</td>
+                            <td className="text-right font-mono tabular-nums whitespace-nowrap">{row.raw.toLocaleString("ko-KR")}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -282,10 +282,10 @@ function ReductionRecalculationSection({
                               있으므로 아코디언과 같은 가드(`resolveRefCalculatedTax`)를 쓴다.
                             */}
                             <td className="text-right font-mono tabular-nums whitespace-nowrap">
-                              {resolveRefCalculatedTax(p).toLocaleString()}
+                              {resolveRefCalculatedTax(p).toLocaleString("ko-KR")}
                             </td>
                             <td className="text-right font-mono tabular-nums whitespace-nowrap">
-                              {p.reductionAmount.toLocaleString()}
+                              {p.reductionAmount.toLocaleString("ko-KR")}
                             </td>
                             {/*
                               🔴 `p.reducibleIncome`을 직접 그리면 §77 계열에서 **감면율이 곱해진**
@@ -300,10 +300,10 @@ function ReductionRecalculationSection({
                                 p.replacementLandDetail?.eligibleTransferIncome,
                                 p.eligibleIncomeAfterLoss,
                                 p.publicExpropriationDetail?.partWise?.eligibleIncome,
-                              ).toLocaleString()}
+                              ).toLocaleString("ko-KR")}
                             </td>
                             <td className="text-right font-mono tabular-nums whitespace-nowrap font-medium">
-                              {p.reductionAggregated.toLocaleString()}
+                              {p.reductionAggregated.toLocaleString("ko-KR")}
                             </td>
                           </tr>
                         ))}

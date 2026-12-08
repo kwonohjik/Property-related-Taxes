@@ -87,7 +87,7 @@ export function setLongTermDeductionItems(
       ? "자산별 장기보유특별공제 합계 (공제율은 자산마다 다름 — 자산별 펼침 참고)"
       : lthStep?.formula ??
       (mu
-        ? `주택분 ${mu.housingPart.longTermDeductionAmount.toLocaleString()} + 비주택분(상가) ${mu.commercialPart.longTermDeductionAmount.toLocaleString()}${mu.nonBusinessLandPart ? ` + 배율초과 부수토지(비사업용) ${mu.nonBusinessLandPart.longTermDeductionAmount.toLocaleString()}` : ""} = ${(mu.housingPart.longTermDeductionAmount + mu.commercialPart.longTermDeductionAmount + (mu.nonBusinessLandPart?.longTermDeductionAmount ?? 0)).toLocaleString()} (부분별 공제율 상이 — 아래 부분별 분리)`
+        ? `주택분 ${mu.housingPart.longTermDeductionAmount.toLocaleString("ko-KR")} + 비주택분(상가) ${mu.commercialPart.longTermDeductionAmount.toLocaleString("ko-KR")}${mu.nonBusinessLandPart ? ` + 배율초과 부수토지(비사업용) ${mu.nonBusinessLandPart.longTermDeductionAmount.toLocaleString("ko-KR")}` : ""} = ${(mu.housingPart.longTermDeductionAmount + mu.commercialPart.longTermDeductionAmount + (mu.nonBusinessLandPart?.longTermDeductionAmount ?? 0)).toLocaleString("ko-KR")} (부분별 공제율 상이 — 아래 부분별 분리)`
         : result.fbLthdDetail
         ? "가업상속공제 적용분·비적용분 부분별 양도차익 × 부분별 공제율 (소득세법 §95④ 후단)"
         : `과세대상 양도차익 × ${(result.longTermHoldingRate * 100).toFixed(0)}% (보유 + 거주)`),
@@ -157,7 +157,7 @@ export function setLongTermDeductionItems(
         )
       : undefined;
   const aggSumFormula = (pick: (s: { holdingAmount: number; residenceAmount: number }) => number) =>
-    `자산별 합계 — ${properties.map((p) => `${p.propertyLabel} ${pick(splitForAsset(p)).toLocaleString()}`).join(" + ")}`;
+    `자산별 합계 — ${properties.map((p) => `${p.propertyLabel} ${pick(splitForAsset(p)).toLocaleString("ko-KR")}`).join(" + ")}`;
   const ltHoldingPerAsset = isAggregate
     ? properties.map((p) => ({ label: p.propertyLabel, value: splitForAsset(p).holdingAmount }))
     : undefined;
@@ -206,7 +206,7 @@ export function setLongTermDeductionItems(
     const cYears = c.holdingYears ?? Math.floor(totalHoldingMs / 12);
     // 토지·건물 공제율이 다르면 대표 연수·율(건물 기준) 한 줄로는 실제 공제액을 설명하지 못한다 —
     //   엔진 파트 echo(`partLthd`)로 토지분·건물분을 풀어 쓴다. 공제율이 같거나 echo가 없는 옛 결과는 종전 한 줄 그대로.
-    const amt = (n: number) => n.toLocaleString();
+    const amt = (n: number) => n.toLocaleString("ko-KR");
     const years = (y: number | undefined) => (y === undefined ? "" : ` ${y}년`);
     const hRates = mixedPartLthdRates(h);
     if (hRates) {
@@ -264,21 +264,21 @@ export function setLongTermDeductionItems(
         label: " 주택분 장특",
         value: h.longTermDeductionAmount,
         formula: hT2
-          ? `주택분 과세대상 양도차익 × 표2 [보유 ${hHoldYears}년 ${pct(hHoldRate)} + 거주 ${hResYears}년 ${pct(hResRate)}] = ${h.longTermDeductionAmount.toLocaleString()}`
-          : `주택분 과세대상 양도차익 × 표1 [보유 ${hHoldYears}년 ${pct(hHoldRate)}] = ${h.longTermDeductionAmount.toLocaleString()}`,
+          ? `주택분 과세대상 양도차익 × 표2 [보유 ${hHoldYears}년 ${pct(hHoldRate)} + 거주 ${hResYears}년 ${pct(hResRate)}] = ${h.longTermDeductionAmount.toLocaleString("ko-KR")}`
+          : `주택분 과세대상 양도차익 × 표1 [보유 ${hHoldYears}년 ${pct(hHoldRate)}] = ${h.longTermDeductionAmount.toLocaleString("ko-KR")}`,
         legalBasis: hBasis,
       });
       items.set("ltHousingHolding", {
         label: " · 주택 보유 기간분",
         value: hSplit.holdingAmount,
-        formula: `주택분 과세대상 양도차익 × 보유 ${pct(hHoldRate)}(보유 ${hHoldYears}년) = ${hSplit.holdingAmount.toLocaleString()}`,
+        formula: `주택분 과세대상 양도차익 × 보유 ${pct(hHoldRate)}(보유 ${hHoldYears}년) = ${hSplit.holdingAmount.toLocaleString("ko-KR")}`,
         legalBasis: hBasis,
       });
       items.set("ltHousingResidence", {
         label: " · 주택 거주 기간분",
         value: hSplit.residenceAmount,
         formula: hT2
-          ? `주택분 과세대상 양도차익 × 거주 ${pct(hResRate)}(거주 ${hResYears}년) = ${hSplit.residenceAmount.toLocaleString()}`
+          ? `주택분 과세대상 양도차익 × 거주 ${pct(hResRate)}(거주 ${hResYears}년) = ${hSplit.residenceAmount.toLocaleString("ko-KR")}`
           : "0 (표1 — 거주기간 공제 대상 아님)",
         legalBasis: hBasis,
       });
@@ -292,7 +292,7 @@ export function setLongTermDeductionItems(
         ? `토지분 ${amt(cRates.land.echo.taxableGain)} × 표1 [보유${years(cRates.land.echo.holdingYears)} ${pct(cRates.land.echo.longTermRate)}] = ${amt(cRates.land.echo.longTermDeduction)}` +
           ` + 건물분 ${amt(cRates.building.echo.taxableGain)} × 표1 [보유${years(cRates.building.echo.holdingYears)} ${pct(cRates.building.echo.longTermRate)}] = ${amt(cRates.building.echo.longTermDeduction)}` +
           ` → ${amt(c.longTermDeductionAmount)} (거주기간 공제 없음)`
-        : `상가분 과세대상 양도차익 × 표1 [보유 ${cYears}년 ${pct(c.longTermDeductionRate)}] = ${c.longTermDeductionAmount.toLocaleString()} (거주기간 공제 없음)`,
+        : `상가분 과세대상 양도차익 × 표1 [보유 ${cYears}년 ${pct(c.longTermDeductionRate)}] = ${c.longTermDeductionAmount.toLocaleString("ko-KR")} (거주기간 공제 없음)`,
       legalBasis: "소득세법 §95② 표1",
     });
     // 배율초과 부수토지(비사업용) — 1세대1주택 비과세 안분 대상이 아니라 전액 과세되므로
@@ -302,7 +302,7 @@ export function setLongTermDeductionItems(
       items.set("ltNonBusinessPart", {
         label: " 배율초과 부수토지(비사업용) 장특",
         value: nbPart.longTermDeductionAmount,
-        formula: `배율초과 부수토지 양도차익 ${nbPart.transferGain.toLocaleString()} × 표1 ${pct(nbPart.longTermDeductionRate)} = ${nbPart.longTermDeductionAmount.toLocaleString()} (거주기간 공제 없음)`,
+        formula: `배율초과 부수토지 양도차익 ${nbPart.transferGain.toLocaleString("ko-KR")} × 표1 ${pct(nbPart.longTermDeductionRate)} = ${nbPart.longTermDeductionAmount.toLocaleString("ko-KR")} (거주기간 공제 없음)`,
         legalBasis: "소득세법 §95② 표1",
       });
     }

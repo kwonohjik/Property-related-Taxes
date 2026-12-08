@@ -165,7 +165,7 @@ export function RelatedStockLimitInput({ item, onPatch }: RelatedStockLimitInput
             data-testid="pi-excess-preview"
             className="rounded-md border border-violet-200 bg-violet-100/60 p-2 text-xs text-violet-800 dark:border-violet-800 dark:bg-violet-900/30 dark:text-violet-200"
           >
-            한도 {preview.limitShares.toLocaleString()}주 · 초과 {preview.excessShares.toLocaleString()}주 → 과세가액 산입{" "}
+            한도 {preview.limitShares.toLocaleString("ko-KR")}주 · 초과 {preview.excessShares.toLocaleString("ko-KR")}주 → 과세가액 산입{" "}
             <strong>{formatKRW(preview.excessStockAmount)}</strong>
             {preview.excessShares === 0 && " (한도 이내 — 전액 불산입)"}
           </div>

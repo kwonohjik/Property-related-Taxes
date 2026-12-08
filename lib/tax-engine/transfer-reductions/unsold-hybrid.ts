@@ -328,7 +328,7 @@ export function computeHybridEffect(input: HybridEffectInput): UnsoldHybridResul
   const applied = isNonPositiveDenominator ? incomeCap : applyRate(allocated, rate);
   const reducible = Math.min(applied, incomeCap);
   const isCappedByIncome = applied > incomeCap;
-  const incomeText = input.transferIncome.toLocaleString();
+  const incomeText = input.transferIncome.toLocaleString("ko-KR");
   const allocationFormula = describeAllocationFormula({
     signCase: allocation.signCase,
     transferIncome: input.transferIncome,
@@ -344,7 +344,7 @@ export function computeHybridEffect(input: HybridEffectInput): UnsoldHybridResul
   });
   const noticeWarnings = allocationNoticeWarnings(allocation.signCase, rate);
   const capText = isCappedByIncome
-    ? `이나 공제하는 금액이 양도소득금액 ${incomeText}을 넘으므로 그 초과금액은 없는 것으로 하여 ${reducible.toLocaleString()}을 과세대상소득금액에서 공제`
+    ? `이나 공제하는 금액이 양도소득금액 ${incomeText}을 넘으므로 그 초과금액은 없는 것으로 하여 ${reducible.toLocaleString("ko-KR")}을 과세대상소득금액에서 공제`
     : `을 과세대상소득금액에서 공제`;
   formulaSteps.push({
     label: rate === 1
@@ -352,10 +352,10 @@ export function computeHybridEffect(input: HybridEffectInput): UnsoldHybridResul
       : `과세대상소득금액에서 공제 (5년간 발생분 × ${ratePct}%, 초과금액은 없는 것)`,
     value: reducible,
     formula: isNonPositiveDenominator && rate < 1
-      ? `5년간 발생분 × ${ratePct}% 후 양도소득금액 ${incomeText} 상한 = ${reducible.toLocaleString()}을 과세대상소득금액에서 공제 (양도소득금액 전액)`
+      ? `5년간 발생분 × ${ratePct}% 후 양도소득금액 ${incomeText} 상한 = ${reducible.toLocaleString("ko-KR")}을 과세대상소득금액에서 공제 (양도소득금액 전액)`
       : rate === 1
-      ? `5년간 발생분 ${allocated.toLocaleString()}${isCappedByIncome ? `이 양도소득금액 ${incomeText}을 넘으므로 그 초과금액은 없는 것으로 하여 ${reducible.toLocaleString()}을 과세대상소득금액에서 공제` : "을 과세대상소득금액에서 공제"}`
-      : `5년간 발생분 ${allocated.toLocaleString()} × ${ratePct}% = ${applied.toLocaleString()}${capText}`,
+      ? `5년간 발생분 ${allocated.toLocaleString("ko-KR")}${isCappedByIncome ? `이 양도소득금액 ${incomeText}을 넘으므로 그 초과금액은 없는 것으로 하여 ${reducible.toLocaleString("ko-KR")}을 과세대상소득금액에서 공제` : "을 과세대상소득금액에서 공제"}`
+      : `5년간 발생분 ${allocated.toLocaleString("ko-KR")} × ${ratePct}% = ${applied.toLocaleString("ko-KR")}${capText}`,
   });
   return {
     id: input.id,

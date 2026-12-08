@@ -193,7 +193,7 @@ export function ForeignDatedAmountRows({
               <div className="w-20 flex flex-col items-end gap-1">
                 {hideRate ? null : krw !== null ? (
                   <span className="text-xs tabular-nums text-fuchsia-700 font-medium dark:text-fuchsia-300">
-                    {krw.toLocaleString()}
+                    {krw.toLocaleString("ko-KR")}
                   </span>
                 ) : (
                   <span className="text-xs text-slate-600 dark:text-slate-300">—</span>
@@ -225,7 +225,7 @@ export function ForeignDatedAmountRows({
             {labels.totalLabel} ({rows.length}건)
           </span>
           <span className="text-fuchsia-800 font-bold tabular-nums dark:text-fuchsia-200">
-            {totalKrw.toLocaleString()}
+            {totalKrw.toLocaleString("ko-KR")}
           </span>
         </div>
       )}

@@ -117,15 +117,15 @@ function rtmiNonSupplementaryWinnerIssue(
   if (bgSuccessorRightStdForced(asset, formTransferDate, isFractionalSplit)) return undefined;
   const mortgage = wholeValuation.selectedMode === "mortgage";
   const decided = mortgage
-    ? `담보평가액(${wholeValuation.value.toLocaleString()}원 — 「상속세 및 증여세법」 제66조)${asset.bgValuationMode === "sangjeungbeop_market" ? "이 시가보다 커서 증여가액이 담보평가액이 됩니다" : "으로 증여재산 평가가 결정됩니다"}`
-    : `임대료 환산액(${wholeValuation.value.toLocaleString()}원 — 「상속세 및 증여세법」 제61조 제5항)으로 증여재산 평가가 결정됩니다`;
+    ? `담보평가액(${wholeValuation.value.toLocaleString("ko-KR")}원 — 「상속세 및 증여세법」 제66조)${asset.bgValuationMode === "sangjeungbeop_market" ? "이 시가보다 커서 증여가액이 담보평가액이 됩니다" : "으로 증여재산 평가가 결정됩니다"}`
+    : `임대료 환산액(${wholeValuation.value.toLocaleString("ko-KR")}원 — 「상속세 및 증여세법」 제61조 제5항)으로 증여재산 평가가 결정됩니다`;
   // 열거 시기의 승계 입주권은 위 `bgSuccessorRightStdForced`로 이미 걸러져 여기 오는 입주권은 원조합원이다.
   return fieldError(mortgage ? "bgMortgageDebtAmount" : "bgLendingDepositTotal", `${label}: ${decided}. ${BG_RTMI_ORIGINAL_CAUSE}`);
 }
 
 /** B/C > 1 차단 문구 — 시가 모드·기준시가 모드가 같은 사실을 말한다(엔진 `EXCESS_BURDENED_GIFT` 와 같은 조건). */
 function debtExceedsGiftValueMessage(label: string, assumedDebt: number, giftValuation: number, scaleNote: string): string {
-  return `${label}: 채무액(${assumedDebt.toLocaleString()}원)이 증여가액(${giftValuation.toLocaleString()}원)${scaleNote}을 초과합니다. 채무액÷증여가액이 1을 넘으면 증여가액을 초과하는 부분까지 양도로 보게 되어 계산할 수 없습니다(소득세법 §88 1호 후단, 소령 §159①). 양도 형태를 "일반 양도"로 변경하거나 평가액·채무액을 재확인하세요.`;
+  return `${label}: 채무액(${assumedDebt.toLocaleString("ko-KR")}원)이 증여가액(${giftValuation.toLocaleString("ko-KR")}원)${scaleNote}을 초과합니다. 채무액÷증여가액이 1을 넘으면 증여가액을 초과하는 부분까지 양도로 보게 되어 계산할 수 없습니다(소득세법 §88 1호 후단, 소령 §159①). 양도 형태를 "일반 양도"로 변경하거나 평가액·채무액을 재확인하세요.`;
 }
 
 /**
@@ -434,7 +434,7 @@ export function validateBurdenedGiftAsset(
         if (cap > 0 && extensionAppraisal > cap) {
           return fieldError(
             "bgPresumedExtensionAppraisal",
-            `${label}: 증축한 부분의 감정가액이 ${kind === "split" ? "건물 감정가액" : "감정가액 총액"}(${cap.toLocaleString()}원)보다 클 수 없습니다.`,
+            `${label}: 증축한 부분의 감정가액이 ${kind === "split" ? "건물 감정가액" : "감정가액 총액"}(${cap.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`,
           );
         }
       }
@@ -523,9 +523,9 @@ export function validateBurdenedGiftAsset(
     if (giftValuation > 0 && assumedDebt > giftValuation) {
       const scaleNote =
         ratio < 1 && !isFractionalSplitAxis
-          ? ` (지분 ${formatOwnershipPercent(asset.ownershipNumerator, asset.ownershipDenominator)} 해당분 — 물건 전체 ${marketWhole.toLocaleString()}원)`
+          ? ` (지분 ${formatOwnershipPercent(asset.ownershipNumerator, asset.ownershipDenominator)} 해당분 — 물건 전체 ${marketWhole.toLocaleString("ko-KR")}원)`
           : wholeValuation?.selectedMode === "mortgage"
-            ? ` (시가 ${marketWhole.toLocaleString()}원보다 큰 담보평가액 — 「상속세 및 증여세법」 제66조: 임대보증금 + 채권최고액과 담보채무 중 적은 금액)`
+            ? ` (시가 ${marketWhole.toLocaleString("ko-KR")}원보다 큰 담보평가액 — 「상속세 및 증여세법」 제66조: 임대보증금 + 채권최고액과 담보채무 중 적은 금액)`
             : "";
       return debtExceedsGiftValueMessage(label, assumedDebt, giftValuation, scaleNote);
     }

@@ -188,7 +188,7 @@ export function BlockShareholderPriorTransferModal({
                     )}
                   </div>
                   <div className="mt-1 grid grid-cols-2 gap-x-4 gap-y-0.5 text-caption text-slate-600 dark:text-slate-400 sm:grid-cols-4">
-                    <span>주식수 {c.shareCount.toLocaleString()}주</span>
+                    <span>주식수 {c.shareCount.toLocaleString("ko-KR")}주</span>
                     <span className="font-mono tabular-nums">양도 {formatKRW(c.transferPrice)}</span>
                     <span className="font-mono tabular-nums">취득 {formatKRW(c.acquisitionPrice)}</span>
                     <span className="font-mono tabular-nums">산출 {formatKRW(c.calculatedTax)}</span>
@@ -213,7 +213,7 @@ export function BlockShareholderPriorTransferModal({
               <span className="font-mono tabular-nums">양도가액 {formatKRW(preview.priorTransferPrice)}</span>
               <span className="font-mono tabular-nums">취득가액 {formatKRW(preview.priorAcquisitionPrice)}</span>
               <span className="font-mono tabular-nums">필요경비 {formatKRW(preview.priorExpenses)}</span>
-              <span>주식수 {preview.priorShareCount.toLocaleString()}주</span>
+              <span>주식수 {preview.priorShareCount.toLocaleString("ko-KR")}주</span>
               <span className="font-mono tabular-nums">
                 기납부(영 §168②) {formatKRW(preview.priorMajorShareholderTax)}
               </span>

@@ -69,7 +69,7 @@ function RowGroup({ r, split }: { r: RecaptureAnnualInterest; split: boolean }) 
         <td className="px-2 py-1.5 font-medium whitespace-nowrap">{r.taxYear}년분</td>
         <td className={`px-2 py-1.5 ${NUM}`}>{formatKRW(r.amount)}</td>
         <td className={`px-2 py-1.5 ${NUM}`}>{dotDate(r.interestFrom)}</td>
-        <td className={`px-2 py-1.5 ${NUM}`}>{r.days.toLocaleString()}일</td>
+        <td className={`px-2 py-1.5 ${NUM}`}>{r.days.toLocaleString("ko-KR")}일</td>
         <td className="px-2 py-1.5 text-right whitespace-nowrap text-xs">
           {only ? rateText(only.ratePer100k) : split ? "구간별(아래)" : "—"}
         </td>
@@ -81,7 +81,7 @@ function RowGroup({ r, split }: { r: RecaptureAnnualInterest; split: boolean }) 
             <td colSpan={3} className="px-2 py-1 pl-6 text-muted-foreground">
               {dotDate(g.from)}~{dotDate(g.to)}
             </td>
-            <td className={`px-2 py-1 ${NUM}`}>{g.days.toLocaleString()}일</td>
+            <td className={`px-2 py-1 ${NUM}`}>{g.days.toLocaleString("ko-KR")}일</td>
             <td className="px-2 py-1 text-right whitespace-nowrap">× {rateText(g.ratePer100k)}</td>
             <td className={`px-2 py-1 ${NUM}`}>{formatKRW(g.interest)}</td>
           </tr>

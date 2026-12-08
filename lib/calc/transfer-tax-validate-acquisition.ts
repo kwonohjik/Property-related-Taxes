@@ -707,7 +707,7 @@ function validateAssetAcquisitionBranches(
       // 상한 = 그 건물의 감정가액 — 토지·건물 분리 자산은 건물 파트 감정가액(자산 단위 감정가액 칸이 아니다)
       const appraisal = parseAmount(asset.isAppraisalAcquisition ? asset.fixedAcquisitionPrice : splitBuildingAcqPriceInput(asset));
       if (appraisal > 0 && extensionAppraisal > appraisal)
-        return fieldError("extensionAppraisalValue", `${label}: 증축한 부분의 감정가액이 감정가액(${appraisal.toLocaleString()}원)보다 클 수 없습니다.`);
+        return fieldError("extensionAppraisalValue", `${label}: 증축한 부분의 감정가액이 감정가액(${appraisal.toLocaleString("ko-KR")}원)보다 클 수 없습니다.`);
     }
   }
 

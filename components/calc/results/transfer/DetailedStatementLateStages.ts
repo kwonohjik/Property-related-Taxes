@@ -105,7 +105,7 @@ export function appendLateStageItems(
     applyRate(result.taxBase, result.appliedRate) - result.progressiveDeduction,
   );
   const closedFormHolds = closedFormTax === result.calculatedTax;
-  const closedFormText = `과세표준 × 세율(${formatRatePct(result.appliedRate)}) − 누진공제 ${result.progressiveDeduction.toLocaleString()}`;
+  const closedFormText = `과세표준 × 세율(${formatRatePct(result.appliedRate)}) − 누진공제 ${result.progressiveDeduction.toLocaleString("ko-KR")}`;
   const comparative = isAggregate && aggregate ? comparativeTaxView(aggregate.aggregated) : null;
   items.set("calculatedTax", {
     label: "산출세액",
@@ -147,7 +147,7 @@ export function appendLateStageItems(
           properties,
           (p) => p.reductionAggregated,
           (p) => p.reductionAggregated > 0
-            ? `합산 재계산 후 ${reductionTypeLabelOf(p.reductionType)} 배분 = ${p.reductionAggregated.toLocaleString()}`
+            ? `합산 재계산 후 ${reductionTypeLabelOf(p.reductionType)} 배분 = ${p.reductionAggregated.toLocaleString("ko-KR")}`
             : "감면 없음",
         )
       : undefined,
@@ -207,30 +207,30 @@ export function appendLateStageItems(
       // 집계(일반건물·일괄·다건) — 카드마다 echo 가 따로다. 증여자·본인 신축분은 카드별로 밝히고, 나머지는 남은 금액으로 둔다.
       for (const { label, echo } of aggDonor) {
         const method = echo.burdenedGift?.method === "appraisal" ? "감정가액" : "환산취득가액";
-        penaltyParts.push(`§114조의2 증여자 신축·증축 ${method} 가산세 ${echo.penalty!.toLocaleString()} [${label}] — ${donorBuiltPenaltyView(echo)!.formulaLines.join(" · ")}`);
+        penaltyParts.push(`§114조의2 증여자 신축·증축 ${method} 가산세 ${echo.penalty!.toLocaleString("ko-KR")} [${label}] — ${donorBuiltPenaltyView(echo)!.formulaLines.join(" · ")}`);
       }
       for (const { label, echo } of result.selfBuiltPenaltyEchoes ?? []) {
         const method = echo.method === "appraisal" ? "감정가액" : "환산취득가액";
-        penaltyParts.push(`§114조의2 본인 신축 건물 ${method} 가산세 ${echo.penalty.toLocaleString()} [${label}] — ${selfBuiltPenaltyView(echo)!.formulaLines.join(" · ")}`);
+        penaltyParts.push(`§114조의2 본인 신축 건물 ${method} 가산세 ${echo.penalty.toLocaleString("ko-KR")} [${label}] — ${selfBuiltPenaltyView(echo)!.formulaLines.join(" · ")}`);
       }
       const rest =
         section114_2Penalty -
         aggDonor.reduce((sum, { echo }) => sum + (echo.penalty ?? 0), 0) -
         (result.selfBuiltPenaltyEchoes ?? []).reduce((sum, { echo }) => sum + echo.penalty, 0);
-      if (rest > 0) penaltyParts.push(`§114조의2 ${penaltyMethod} 가산세 ${rest.toLocaleString()}`);
+      if (rest > 0) penaltyParts.push(`§114조의2 ${penaltyMethod} 가산세 ${rest.toLocaleString("ko-KR")}`);
     } else if (donorView?.applied) {
-      penaltyParts.push(`§114조의2 증여자 신축·증축 ${penaltyMethod} 가산세 ${section114_2Penalty.toLocaleString()} — ${donorView.formulaLines.join(" · ")}`);
+      penaltyParts.push(`§114조의2 증여자 신축·증축 ${penaltyMethod} 가산세 ${section114_2Penalty.toLocaleString("ko-KR")} — ${donorView.formulaLines.join(" · ")}`);
     } else if (selfEchoes.length > 0) {
-      penaltyParts.push(`§114조의2 본인 신축 건물 ${penaltyMethod} 가산세 ${section114_2Penalty.toLocaleString()} — ${selfBuiltPenaltyView(selfEchoes[0].echo)!.formulaLines.join(" · ")}`);
+      penaltyParts.push(`§114조의2 본인 신축 건물 ${penaltyMethod} 가산세 ${section114_2Penalty.toLocaleString("ko-KR")} — ${selfBuiltPenaltyView(selfEchoes[0].echo)!.formulaLines.join(" · ")}`);
     } else penaltyParts.push(
       result.penaltyBase > 0
-        ? `§114조의2 ${penaltyMethod} 가산세 ${section114_2Penalty.toLocaleString()} (= ${result.penaltyBase.toLocaleString()} × 5%)`
-        : `§114조의2 ${penaltyMethod} 가산세 ${section114_2Penalty.toLocaleString()}`,
+        ? `§114조의2 ${penaltyMethod} 가산세 ${section114_2Penalty.toLocaleString("ko-KR")} (= ${result.penaltyBase.toLocaleString("ko-KR")} × 5%)`
+        : `§114조의2 ${penaltyMethod} 가산세 ${section114_2Penalty.toLocaleString("ko-KR")}`,
     );
   }
   if (statutoryPenalty > 0) {
     penaltyParts.push(
-      `신고불성실·납부지연 가산세 ${statutoryPenalty.toLocaleString()} (국세기본법 §47의2·§47의3·§47의4)`,
+      `신고불성실·납부지연 가산세 ${statutoryPenalty.toLocaleString("ko-KR")} (국세기본법 §47의2·§47의3·§47의4)`,
     );
   }
   items.set("penaltyTax", {
@@ -254,7 +254,7 @@ export function appendLateStageItems(
   items.set("totalDeterminedTax", {
     label: "총결정세액",
     value: result.determinedTax + totalPenalty,
-    formula: `결정세액 ${result.determinedTax.toLocaleString()} + 가산세액 ${totalPenalty.toLocaleString()} = ${(result.determinedTax + totalPenalty).toLocaleString()}`,
+    formula: `결정세액 ${result.determinedTax.toLocaleString("ko-KR")} + 가산세액 ${totalPenalty.toLocaleString("ko-KR")} = ${(result.determinedTax + totalPenalty).toLocaleString("ko-KR")}`,
     // §92③3호 — 「결정세액에 §114의2, §115 및 「국세기본법」 §47의2부터 §47의4까지에 따른
     // 가산세를 더하여 계산」. 같은 화면 신고서 양식이 이미 그렇게 설명하고 있다(#028).
     legalBasis: "소득세법 §92③3호",

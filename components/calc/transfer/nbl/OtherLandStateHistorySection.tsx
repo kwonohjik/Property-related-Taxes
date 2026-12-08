@@ -169,8 +169,8 @@ function rowTaxTypeText(row: Pick<StateHistoryPreviewRow, "hasBuilding" | "prope
     const bare = bareIntervalTaxTypeText(row);
     // E3f-2 — 근거 «철거ㆍ멸실»을 받아들인 구간은 구간 전체가 아니라 한시 지위 인정 창만 별도합산이다(창은 엔진 구간 해석이 낸 echo).
     // E3f-3 — 제한 없는 창과 공용 사용 단서 창이 떨어져 있으면 두 창의 합집합이므로 둘째 창도 보인다.
-    const extra = row.temporaryStatusPublicUseWindow ? ` + 공용 사용 단서 ${row.temporaryStatusPublicUseWindow.start} ~ ${row.temporaryStatusPublicUseWindow.lastDay}(${row.temporaryStatusPublicUseWindow.days.toLocaleString()}일)` : "";
-    if (bare) return row.temporaryStatusWindow ? `${bare} · 인정 ${row.temporaryStatusWindow.start} ~ ${row.temporaryStatusWindow.lastDay}(${row.temporaryStatusWindow.days.toLocaleString()}일)${extra}` : bare;
+    const extra = row.temporaryStatusPublicUseWindow ? ` + 공용 사용 단서 ${row.temporaryStatusPublicUseWindow.start} ~ ${row.temporaryStatusPublicUseWindow.lastDay}(${row.temporaryStatusPublicUseWindow.days.toLocaleString("ko-KR")}일)` : "";
+    if (bare) return row.temporaryStatusWindow ? `${bare} · 인정 ${row.temporaryStatusWindow.start} ~ ${row.temporaryStatusWindow.lastDay}(${row.temporaryStatusWindow.days.toLocaleString("ko-KR")}일)${extra}` : bare;
     return row.propertyTaxType === "unknown" ? `${PROPERTY_TAX_TYPE_LABEL.comprehensive}(나대지 — 선언 없음 · 확인 필요)` : `${PROPERTY_TAX_TYPE_LABEL.comprehensive}(나대지 — 고정)`;
   }
   if (row.propertyTaxType === "unknown") return `${PROPERTY_TAX_TYPE_LABEL.comprehensive}(선언 없음 — 확인 필요)`;
@@ -526,7 +526,7 @@ export function OtherLandStateHistorySection({ asset, onAssetChange, transferDat
                       {preview.rows.map((r, i) => (
                         <tr key={i} data-testid={`nbl-state-history-preview-row-${i}`} className="border-t border-sky-200/60 dark:border-sky-800/60 align-top">
                           <td className="py-1 pr-2 font-mono tabular-nums">{r.start} ~ {r.lastDay}</td>
-                          <td className="py-1 pr-2 text-right font-mono tabular-nums">{r.days.toLocaleString()}일</td>
+                          <td className="py-1 pr-2 text-right font-mono tabular-nums">{r.days.toLocaleString("ko-KR")}일</td>
                           <td className="py-1 pr-2">{r.hasBuilding ? (!house && r.buildingKind === "house" ? "있음(주택)" : "있음") : house ? "없음(나대지)" : "없음"}</td>
                           <td className="py-1 pr-2">{rowTaxTypeText(r)}</td>
                           <td className="py-1">{r.meetsBuildingRequirement === null ? "결과 계산 후 확정" : r.temporaryStatusWindow ? "한시 지위 창만 충족" : r.meetsBuildingRequirement ? "충족" : "미충족"}</td>
@@ -536,7 +536,7 @@ export function OtherLandStateHistorySection({ asset, onAssetChange, transferDat
                   </table>
                 </div>
                 <p className="text-caption text-muted-foreground leading-snug" data-testid="nbl-state-history-preview-total">
-                  합계 {preview.totalDays.toLocaleString()}일 = 소유기간. «사업용 토지 요건»은 {house ? "주택 유무(나대지 구간은 재산세 구분 선언)와 철거 전 배율 이내 여부" : previewHasHouse ? "건축물과 재산세 구분(철거된 주택 구간은 배율 이내 여부)" : "건축물과 재산세 구분"}만 본 것이며, 소유기간 전체의 비사업용 여부는 계산 결과에서 확정합니다.
+                  합계 {preview.totalDays.toLocaleString("ko-KR")}일 = 소유기간. «사업용 토지 요건»은 {house ? "주택 유무(나대지 구간은 재산세 구분 선언)와 철거 전 배율 이내 여부" : previewHasHouse ? "건축물과 재산세 구분(철거된 주택 구간은 배율 이내 여부)" : "건축물과 재산세 구분"}만 본 것이며, 소유기간 전체의 비사업용 여부는 계산 결과에서 확정합니다.
                 </p>
               </ToneCard>
             ) : (

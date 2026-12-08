@@ -60,7 +60,7 @@ export function StatementCalcRow({
             className={`${TD} ${AMOUNT_CELL_CLASS} text-xs`}
             data-testid={`${testIdPrefix}-calc-${c.col}`}
           >
-            {v === undefined ? "" : v.toLocaleString()}
+            {v === undefined ? "" : v.toLocaleString("ko-KR")}
             {v !== undefined && row.unit ? <span className="ml-0.5">{row.unit}</span> : null}
           </td>
         );

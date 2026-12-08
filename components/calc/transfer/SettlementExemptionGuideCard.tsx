@@ -46,7 +46,7 @@ export function SettlementExemptionGuideCard({ asset, effective }: Props) {
       <ToneCard tone="emerald" title="청산금 수령분 1세대1주택 비과세" className="mt-2 text-caption">
         <p>
           권리가액{" "}
-          <span className="font-mono tabular-nums whitespace-nowrap">{rights.toLocaleString()}</span> ≤{" "}
+          <span className="font-mono tabular-nums whitespace-nowrap">{rights.toLocaleString("ko-KR")}</span> ≤{" "}
           {thresholdLabel}(청산금분 양도일 기준) + 종전주택 보유 요건 충족 → 청산금분 양도일(소유권이전 고시일
           다음날) 현재 1세대1주택이면 청산금 수령분은 비과세로 차감되어 양도소득금액 합산에서 제외됩니다.
         </p>
@@ -61,7 +61,7 @@ export function SettlementExemptionGuideCard({ asset, effective }: Props) {
       <ToneCard tone="amber" title="권리가액 기준 고가주택 — 청산금 수령분 안분 과세" className="mt-2 text-caption">
         <p>
           권리가액{" "}
-          <span className="font-mono tabular-nums whitespace-nowrap">{rights.toLocaleString()}</span> {">"}{" "}
+          <span className="font-mono tabular-nums whitespace-nowrap">{rights.toLocaleString("ko-KR")}</span> {">"}{" "}
           {thresholdLabel}(청산금분 양도일 기준)이면 청산금 수령분은 고가주택으로 보아 기준금액 초과분만
           과세합니다(권리가액 기준 안분 — 신축주택 양도가액의 안분 비율과 따로 계산).
         </p>

@@ -99,13 +99,13 @@ export function apportionBundledSale(
 
   if (residualSale < 0) {
     throw new Error(
-      `구분 기재된 양도가액 합(${sumFixedSale.toLocaleString()})이 ` +
-      `총 양도가액(${totalSalePrice.toLocaleString()})을 초과합니다`,
+      `구분 기재된 양도가액 합(${sumFixedSale.toLocaleString("ko-KR")})이 ` +
+      `총 양도가액(${totalSalePrice.toLocaleString("ko-KR")})을 초과합니다`,
     );
   }
   if (variableIndices.length === 0 && residualSale > 0) {
     throw new Error(
-      `잔여 양도가액(${residualSale.toLocaleString()})이 있으나 안분 대상 자산이 없습니다`,
+      `잔여 양도가액(${residualSale.toLocaleString("ko-KR")})이 있으나 안분 대상 자산이 없습니다`,
     );
   }
 

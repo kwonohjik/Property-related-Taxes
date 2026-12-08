@@ -75,7 +75,7 @@ export function PreDeemedConversionFields({ asset, onChange, transferDate, baseD
         label={showHouseValuation ? "의제취득일(1985.1.1.) 시점 합계 기준시가" : "의제취득일(1985.1.1.) 시점 기준시가"}
         hint={
           stdPriceAtAcqAutoActive
-            ? `자동 계산값: ${autoStdPriceAtAcq!.toLocaleString()} (${isCommercial ? "아래 §164⑥ 취득당시 기준시가" : "위 환산 결과"} 사용 중). 직접 입력하려면 아래 직접 입력 토글을 켜세요.`
+            ? `자동 계산값: ${autoStdPriceAtAcq!.toLocaleString("ko-KR")} (${isCommercial ? "아래 §164⑥ 취득당시 기준시가" : "위 환산 결과"} 사용 중). 직접 입력하려면 아래 직접 입력 토글을 켜세요.`
             : showHouseValuation
               ? "위 3-시점 환산 결과(토지+주택 합계)가 있으면 자동 계산됩니다. 또는 직접 입력."
               : stdPriceHint
@@ -142,7 +142,7 @@ export function PreDeemedConversionFields({ asset, onChange, transferDate, baseD
         unit="원"
         hint={
           stdPriceAtTransferAutoActive
-            ? `자동 계산값: ${autoStdPriceAtTransfer!.toLocaleString()} (양도 당시 공시된 개별주택가격 사용). 직접 입력하려면 아래 직접 입력 토글을 켜세요.`
+            ? `자동 계산값: ${autoStdPriceAtTransfer!.toLocaleString("ko-KR")} (양도 당시 공시된 개별주택가격 사용). 직접 입력하려면 아래 직접 입력 토글을 켜세요.`
             : "환산취득가 공식 분모 — 양도일 직전 공시된 기준시가."
         }
         disabled={stdPriceAtTransferAutoActive}

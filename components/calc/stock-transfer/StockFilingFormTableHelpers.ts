@@ -685,7 +685,7 @@ export function buildRows(
         settlement.settlementRefund > 0 || settlement.settlementLocalRefund > 0
           ? `31-3. 이번에 납부할 세액 (환급 ${(
               settlement.settlementRefund + settlement.settlementLocalRefund
-            ).toLocaleString()})`
+            ).toLocaleString("ko-KR")})`
           : "31-3. 이번에 납부할 세액",
       values: val(null, () => settlement.settlementTotalDue, () => null),
       highlight: true,

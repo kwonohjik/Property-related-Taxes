@@ -146,7 +146,7 @@ export function OtherLandHouseholdHousePeriods({ asset, onAssetChange, transferD
           {/* 표시 전용 — 엔진 leaf가 낸 일수(재계산 없음). 행에 ⑧ 결함이 있으면 그리지 않는다. */}
           {preview && (
             <p className="text-xs text-muted-foreground px-1 leading-snug" data-testid="nbl-other-household-house-preview">
-              13호로 인정되는 기간(예상): {preview.businessDays.toLocaleString()}일 / 소유기간 {preview.ownershipDays.toLocaleString()}일 · 세대 주택 소유로 제외한 기간 {preview.houseOwnedDays.toLocaleString()}일 — 최종 판정은 결과에서 확정합니다.
+              13호로 인정되는 기간(예상): {preview.businessDays.toLocaleString("ko-KR")}일 / 소유기간 {preview.ownershipDays.toLocaleString("ko-KR")}일 · 세대 주택 소유로 제외한 기간 {preview.houseOwnedDays.toLocaleString("ko-KR")}일 — 최종 판정은 결과에서 확정합니다.
             </p>
           )}
 

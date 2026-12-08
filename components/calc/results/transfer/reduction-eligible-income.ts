@@ -201,7 +201,7 @@ export function eligibleIncomeBasisText(
   /** §77 5B — 감면대상으로 한정된 파트(`publicExpropriationDetail.partWise.eligiblePart`). 있으면 그 파트분임을 밝힌다. */
   partWiseEligiblePart?: "land" | "building",
 ): string {
-  const v = value.toLocaleString();
+  const v = value.toLocaleString("ko-KR");
   switch (reductionTypeApplied) {
     case "public_expropriation":
       if (partWiseEligiblePart) {

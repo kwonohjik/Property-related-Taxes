@@ -23,7 +23,7 @@ import type { StockTransferAggregateResult } from "@/lib/tax-engine/stock-transf
 import { sumBasicDeductionByGroup } from "@/lib/tax-engine/stock-transfer/stock-basic-deduction-total";
 
 export function fmt(n: number): string {
-  return n.toLocaleString();
+  return n.toLocaleString("ko-KR");
 }
 
 // ── ResultRow ──
@@ -51,7 +51,7 @@ export function ResultRow({
           highlight ? "font-semibold text-slate-900 dark:text-slate-100" : "text-slate-700 dark:text-slate-300"
         }`}
       >
-        {value.toLocaleString()}
+        {value.toLocaleString("ko-KR")}
       </span>
     </div>
   );
@@ -510,7 +510,7 @@ export function TransferPriceFormulaCard({
             const reverse = own / shareCount;
             return (
               <p className="text-xs text-emerald-700 mt-1 dark:text-emerald-300">
-                참고: 역산 1주당 단가 = {exact ? reverse.toLocaleString() : reverse.toFixed(4)}
+                참고: 역산 1주당 단가 = {exact ? reverse.toLocaleString("ko-KR") : reverse.toFixed(4)}
                 {!exact && " (정확히 떨어지지 않음 — 계산에 미사용)"}
               </p>
             );
@@ -518,7 +518,7 @@ export function TransferPriceFormulaCard({
         </>
       ) : (
         <p className="text-emerald-900 dark:text-emerald-200">
-          1주당 양도가액 {perShareTransferPrice.toLocaleString()} × {shareCount.toLocaleString()}주
+          1주당 양도가액 {perShareTransferPrice.toLocaleString("ko-KR")} × {shareCount.toLocaleString("ko-KR")}주
           = <strong>{fmt(own)}</strong>
         </p>
       )}

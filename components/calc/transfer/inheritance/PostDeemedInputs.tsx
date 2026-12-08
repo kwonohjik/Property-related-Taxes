@@ -119,7 +119,7 @@ export function PostDeemedInputs({ asset, onChange, transferDate }: Props) {
   const landTotal = useMemo(() => {
     const unitPrice = parseAmount(asset.supplementaryLandUnitPrice);
     const area = parseFloat(asset.supplementaryLandArea) || 0;
-    return unitPrice > 0 && area > 0 ? multiplyByArea(unitPrice, area).toLocaleString() : "";
+    return unitPrice > 0 && area > 0 ? multiplyByArea(unitPrice, area).toLocaleString("ko-KR") : "";
   }, [asset.supplementaryLandUnitPrice, asset.supplementaryLandArea]);
 
   // 보충적평가 보조계산: 합산 → publishedValueAtInheritance(① 상증법 평가액, 엔진 실경로) 동기화.
@@ -129,13 +129,13 @@ export function PostDeemedInputs({ asset, onChange, transferDate }: Props) {
     if (!asset.useSupplementaryHelper || !isSupplementary) return {};
     // 토지=개별공시지가×면적. 주택=고시주택가격 단일(부수토지 일체 → 토지 별도가산 금지, 상증법 §61①4호).
     const total = isLand ? parseAmount(landTotalStr) : parseAmount(buildingStr);
-    return { publishedValueAtInheritance: total > 0 ? total.toLocaleString() : "" };
+    return { publishedValueAtInheritance: total > 0 ? total.toLocaleString("ko-KR") : "" };
   }
 
   function handleLandUnitPriceChange(v: string) {
     const unitPrice = parseAmount(v);
     const area = parseFloat(asset.supplementaryLandArea) || 0;
-    const newLandTotal = unitPrice > 0 && area > 0 ? multiplyByArea(unitPrice, area).toLocaleString() : "";
+    const newLandTotal = unitPrice > 0 && area > 0 ? multiplyByArea(unitPrice, area).toLocaleString("ko-KR") : "";
     onChange({
       supplementaryLandUnitPrice: v,
       ...reportedPatch(newLandTotal, asset.supplementaryBuildingValue),
@@ -145,7 +145,7 @@ export function PostDeemedInputs({ asset, onChange, transferDate }: Props) {
   function handleLandAreaChange(v: string) {
     const unitPrice = parseAmount(asset.supplementaryLandUnitPrice);
     const area = parseFloat(v.replace(/,/g, "")) || 0;
-    const newLandTotal = unitPrice > 0 && area > 0 ? multiplyByArea(unitPrice, area).toLocaleString() : "";
+    const newLandTotal = unitPrice > 0 && area > 0 ? multiplyByArea(unitPrice, area).toLocaleString("ko-KR") : "";
     onChange({
       supplementaryLandArea: v,
       ...reportedPatch(newLandTotal, asset.supplementaryBuildingValue),
@@ -263,7 +263,7 @@ export function PostDeemedInputs({ asset, onChange, transferDate }: Props) {
                 : parseAmount(asset.supplementaryBuildingValue);
               onChange({
                 useSupplementaryHelper: true,
-                publishedValueAtInheritance: total > 0 ? total.toLocaleString() : "",
+                publishedValueAtInheritance: total > 0 ? total.toLocaleString("ko-KR") : "",
               });
             } else {
               onChange({ useSupplementaryHelper: v });
@@ -329,7 +329,7 @@ export function PostDeemedInputs({ asset, onChange, transferDate }: Props) {
                 return (
                   <div className="rounded-md bg-primary/5 border border-primary/20 p-2.5">
                     <p className="text-sm font-semibold">
-                      {label}: {previewTotal.toLocaleString()}
+                      {label}: {previewTotal.toLocaleString("ko-KR")}
                     </p>
                     <p className="text-caption text-muted-foreground mt-0.5">
                       위 금액이 신고가액 필드에 자동 반영됩니다

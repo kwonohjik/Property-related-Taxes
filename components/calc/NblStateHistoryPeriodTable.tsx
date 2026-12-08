@@ -51,13 +51,13 @@ function temporaryStatusText(iv: StateHistoryIntervalEcho): string | null {
   const start = toDate(w.start, "temporaryStatusWindow.start");
   const end = toDate(w.end, "temporaryStatusWindow.end");
   const months = iv.temporaryStatusMonths ? ` · 한시 기간 ${TEMPORARY_STATUS_MONTHS_TEXT[iv.temporaryStatusMonths]}` : "";
-  const base = `한시 지위 인정 ${iso(start)} ~ ${iso(addDays(end, -1))}(${differenceInDays(end, start).toLocaleString()}일${months})`;
+  const base = `한시 지위 인정 ${iso(start)} ~ ${iso(addDays(end, -1))}(${differenceInDays(end, start).toLocaleString("ko-KR")}일${months})`;
   // E3f-3 — 제한 없는 창과 공용 사용 단서 창이 떨어져 있으면 둘째 창도 보인다(두 창의 합집합이 사업용).
   const pu = iv.temporaryStatusPublicUseWindow;
   if (!pu) return base;
   const puStart = toDate(pu.start, "temporaryStatusPublicUseWindow.start");
   const puEnd = toDate(pu.end, "temporaryStatusPublicUseWindow.end");
-  return `${base} + 공용 사용 단서 인정 ${iso(puStart)} ~ ${iso(addDays(puEnd, -1))}(${differenceInDays(puEnd, puStart).toLocaleString()}일 · 국가 등 공용 사용 기간만)`;
+  return `${base} + 공용 사용 단서 인정 ${iso(puStart)} ~ ${iso(addDays(puEnd, -1))}(${differenceInDays(puEnd, puStart).toLocaleString("ko-KR")}일 · 국가 등 공용 사용 기간만)`;
 }
 
 /**
@@ -96,7 +96,7 @@ interface CriterionRow {
 function criterionRows(h: StateHistoryEcho, total: number): CriterionRow[] {
   const c = h.criteria;
   const rows: CriterionRow[] = [];
-  const day = (n: number) => `${n.toLocaleString()}일`;
+  const day = (n: number) => `${n.toLocaleString("ko-KR")}일`;
   if (c.limitGa !== null) {
     const bucket1 = c.ownershipBucket === 1;
     const value = bucket1 ? c.nonBizInWindow5 : c.nonBizTotal;
@@ -159,17 +159,17 @@ export function NblStateHistoryPeriodTable({ stateHistory, totalOwnershipDays, e
                     <td className="py-1 pr-2 font-mono tabular-nums whitespace-nowrap">
                       {iso(start)} ~ {iso(addDays(start, iv.days - 1))}
                     </td>
-                    <td className="py-1 pr-2 text-right font-mono tabular-nums">{iv.days.toLocaleString()}일</td>
+                    <td className="py-1 pr-2 text-right font-mono tabular-nums">{iv.days.toLocaleString("ko-KR")}일</td>
                     <td className="py-1 pr-2">{iv.hasBuilding ? (mixedHouse && isHouse(iv) ? "있음(주택)" : "있음") : house ? "없음(나대지)" : "없음"}</td>
                     <td className="py-1 pr-2">
                       {taxTypeText(iv, i === intervals.length - 1)}
                       {temporaryStatusText(iv) && <span data-testid={`nbl-state-history-interval-${i}-temporary-status`}> · {temporaryStatusText(iv)}</span>}
                       {/* E3-④ C-3 — 이 구간 중 13호(무주택 1세대 1필지 나지)로 사업용이 된 일수(엔진 echo `vacantLotDays` — 재계산 없음). 키가 없는 구간은 종전과 바이트 동일. 라벨은 호 메타 표 단일 소스. */}
                       {iv.vacantLotDays !== undefined && (
-                        <span data-testid={`nbl-state-history-interval-${i}-vacant-lot`}> · {OTHER_LAND_HO_META.vacant_lot_1household.option.label} 인정 {iv.vacantLotDays.toLocaleString()}일</span>
+                        <span data-testid={`nbl-state-history-interval-${i}-vacant-lot`}> · {OTHER_LAND_HO_META.vacant_lot_1household.option.label} 인정 {iv.vacantLotDays.toLocaleString("ko-KR")}일</span>
                       )}
                     </td>
-                    <td className="py-1 pr-2 text-right font-mono tabular-nums">{iv.businessDays.toLocaleString()}일</td>
+                    <td className="py-1 pr-2 text-right font-mono tabular-nums">{iv.businessDays.toLocaleString("ko-KR")}일</td>
                     <td className="py-1 whitespace-nowrap">{businessText(iv)}</td>
                   </tr>
                 );
@@ -179,15 +179,15 @@ export function NblStateHistoryPeriodTable({ stateHistory, totalOwnershipDays, e
                   <td className="py-1 pr-2" colSpan={4}>
                     유예기간 가산 ({NBL.UNAVOIDABLE_PERIOD})
                   </td>
-                  <td className="py-1 pr-2 text-right font-mono tabular-nums">{gracePeriodDays.toLocaleString()}일</td>
+                  <td className="py-1 pr-2 text-right font-mono tabular-nums">{gracePeriodDays.toLocaleString("ko-KR")}일</td>
                   <td className="py-1" />
                 </tr>
               )}
               <tr data-testid="nbl-state-history-total-row" className="border-t border-sky-300 dark:border-sky-700 font-medium">
                 <td className="py-1 pr-2">소유기간</td>
-                <td className="py-1 pr-2 text-right font-mono tabular-nums">{totalOwnershipDays.toLocaleString()}일</td>
+                <td className="py-1 pr-2 text-right font-mono tabular-nums">{totalOwnershipDays.toLocaleString("ko-KR")}일</td>
                 <td className="py-1 pr-2" colSpan={2} />
-                <td className="py-1 pr-2 text-right font-mono tabular-nums">{effectiveBusinessDays.toLocaleString()}일</td>
+                <td className="py-1 pr-2 text-right font-mono tabular-nums">{effectiveBusinessDays.toLocaleString("ko-KR")}일</td>
                 <td className="py-1" />
               </tr>
             </tbody>
@@ -208,10 +208,10 @@ export function NblStateHistoryPeriodTable({ stateHistory, totalOwnershipDays, e
         ) : (
           <div className="space-y-1" data-testid="nbl-state-history-criteria">
             <p className="text-xs font-medium">
-              소유기간 {totalOwnershipDays.toLocaleString()}일({BUCKET_LABEL[criteria.ownershipBucket]} — {NBL.CRITERIA})에서 사업용으로 본 기간{" "}
-              {effectiveBusinessDays.toLocaleString()}일
-              {gracePeriodDays > 0 && `(사업용 구간 ${businessOnlyDays.toLocaleString()}일 + 유예기간 가산 ${gracePeriodDays.toLocaleString()}일)`}, 비사업용으로 본 기간{" "}
-              {criteria.nonBizTotal.toLocaleString()}일
+              소유기간 {totalOwnershipDays.toLocaleString("ko-KR")}일({BUCKET_LABEL[criteria.ownershipBucket]} — {NBL.CRITERIA})에서 사업용으로 본 기간{" "}
+              {effectiveBusinessDays.toLocaleString("ko-KR")}일
+              {gracePeriodDays > 0 && `(사업용 구간 ${businessOnlyDays.toLocaleString("ko-KR")}일 + 유예기간 가산 ${gracePeriodDays.toLocaleString("ko-KR")}일)`}, 비사업용으로 본 기간{" "}
+              {criteria.nonBizTotal.toLocaleString("ko-KR")}일
             </p>
             <ul className="space-y-0.5">
               {rows.map((r) => (

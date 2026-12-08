@@ -206,11 +206,11 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
   const rentalHead =
     rentalView?.kind === "special"
       ? [
-          `임대기간 분 양도차익 ${rentalView.rentalGain.toLocaleString()} × ${pctOf(rentalView.overrideRate)}%`,
+          `임대기간 분 양도차익 ${rentalView.rentalGain.toLocaleString("ko-KR")} × ${pctOf(rentalView.overrideRate)}%`,
           ...(rentalView.nonRentalGain > 0
-            ? [`그 밖의 양도차익 ${rentalView.nonRentalGain.toLocaleString()} × ${tableRatePct}%`]
+            ? [`그 밖의 양도차익 ${rentalView.nonRentalGain.toLocaleString("ko-KR")} × ${tableRatePct}%`]
             : []),
-        ].join(" + ") + ` = ${longTermHoldingDeduction.toLocaleString()}`
+        ].join(" + ") + ` = ${longTermHoldingDeduction.toLocaleString("ko-KR")}`
       : undefined;
   const formulaRateText =
     rentalView?.kind === "special"
@@ -245,7 +245,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       : fbLthdDetail
       ? lthdFormulaRate // 부분별 공제 문구가 head(`양도차익 × N%`)를 대신한다 — 실효 공제율로 쓰면 부분별 합과 어긋난다
       : [
-          rentalHead ?? `${taxableGain.toLocaleString()} × ${pctOf(longTermHoldingRate)}%`,
+          rentalHead ?? `${taxableGain.toLocaleString("ko-KR")} × ${pctOf(longTermHoldingRate)}%`,
           formulaRateText,
           holdingPeriodStr,
         ].filter(Boolean).join(" | "),
@@ -264,7 +264,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
     // 2021 이후 방식(보유 4%/년 + 거주 4%/년)으로 총액을 다시 쪼개 보유분·거주분을 반반으로 적던 자리다. §98의2 특칙은 자기 경로.
     steps.push({
       label: LTHD_HOLDING_STEP_LABEL,
-      formula: `총 장기보유특별공제 ${longTermHoldingDeduction.toLocaleString()} 전액 (표2 보유 ${holdingPeriod.years}년×8% = ${tableRatePct}%, 80% 한도 — 2020.12.31. 이전 양도분은 보유기간별 공제율 한 열뿐)`,
+      formula: `총 장기보유특별공제 ${longTermHoldingDeduction.toLocaleString("ko-KR")} 전액 (표2 보유 ${holdingPeriod.years}년×8% = ${tableRatePct}%, 80% 한도 — 2020.12.31. 이전 양도분은 보유기간별 공제율 한 열뿐)`,
       amount: longTermHoldingDeduction,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       sub: true,
@@ -304,16 +304,16 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
     steps.push({
       label: LTHD_HOLDING_STEP_LABEL,
       formula:
-        `적용분 ${ds.taxableGain.toLocaleString()} × ${pctOf(ds.holdingRate)}% (피상속인 취득일부터 ${ds.holdingYears}년)` +
-        ` + 비적용분 ${hs.taxableGain.toLocaleString()} × ${pctOf(hs.holdingRate)}% (상속개시일부터 ${hs.holdingYears}년) = ${(ds.deduction + hs.deduction).toLocaleString()}` +
-        (fbLthdDetail.cappedToGain ? ` → 양도차익 범위로 제한 = ${holdingAmt.toLocaleString()}` : ""),
+        `적용분 ${ds.taxableGain.toLocaleString("ko-KR")} × ${pctOf(ds.holdingRate)}% (피상속인 취득일부터 ${ds.holdingYears}년)` +
+        ` + 비적용분 ${hs.taxableGain.toLocaleString("ko-KR")} × ${pctOf(hs.holdingRate)}% (상속개시일부터 ${hs.holdingYears}년) = ${(ds.deduction + hs.deduction).toLocaleString("ko-KR")}` +
+        (fbLthdDetail.cappedToGain ? ` → 양도차익 범위로 제한 = ${holdingAmt.toLocaleString("ko-KR")}` : ""),
       amount: holdingAmt,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       sub: true,
     });
     steps.push({
       label: LTHD_RESIDENCE_STEP_LABEL,
-      formula: `${taxableGain.toLocaleString()} × ${residencePct}% = ${residenceAmt.toLocaleString()} (거주 ${residenceYearsForStep}년 × 4%, 40% 한도 — 상속개시일 이후 실거주 기준)`,
+      formula: `${taxableGain.toLocaleString("ko-KR")} × ${residencePct}% = ${residenceAmt.toLocaleString("ko-KR")} (거주 ${residenceYearsForStep}년 × 4%, 40% 한도 — 상속개시일 이후 실거주 기준)`,
       amount: residenceAmt,
       legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
       sub: true,
@@ -330,12 +330,12 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       steps.push({
         label: LTHD_HOLDING_STEP_LABEL,
         formula:
-          `임대기간 분 양도차익 ${rentalView.rentalGain.toLocaleString()} × ${pctOf(rentalView.overrideRate)}%` +
+          `임대기간 분 양도차익 ${rentalView.rentalGain.toLocaleString("ko-KR")} × ${pctOf(rentalView.overrideRate)}%` +
           ` (${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3})` +
           (rentalView.nonRentalGain > 0
-            ? ` + 그 밖의 양도차익 ${rentalView.nonRentalGain.toLocaleString()} × ${holdingPct}% (보유 ${holdingPeriod.years}년 × 4%, 40% 한도)`
+            ? ` + 그 밖의 양도차익 ${rentalView.nonRentalGain.toLocaleString("ko-KR")} × ${holdingPct}% (보유 ${holdingPeriod.years}년 × 4%, 40% 한도)`
             : "") +
-          ` = ${holdingAmt.toLocaleString()}`,
+          ` = ${holdingAmt.toLocaleString("ko-KR")}`,
         amount: holdingAmt,
         legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
         sub: true,
@@ -343,7 +343,7 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
       steps.push({
         label: LTHD_RESIDENCE_STEP_LABEL,
         formula:
-          `그 밖의 양도차익 ${rentalView.nonRentalGain.toLocaleString()} × ${residencePct}% = ${residenceAmt.toLocaleString()}` +
+          `그 밖의 양도차익 ${rentalView.nonRentalGain.toLocaleString("ko-KR")} × ${residencePct}% = ${residenceAmt.toLocaleString("ko-KR")}` +
           ` (거주 ${residenceYearsForStep}년 × 4%, 40% 한도 — 임대기간 분 양도차익은 ${TRANSFER_REDUCTION_ARTICLE.RENTAL_97_3} 특례 공제율만 적용)`,
         amount: residenceAmt,
         legalBasis: TRANSFER.LONG_TERM_DEDUCTION,
@@ -363,14 +363,14 @@ export function pushLongTermHoldingSteps(args: LthdStepArgs): void {
         : `거주 ${residenceYearsForStep}년 × 4%, 40% 한도`;
       steps.push({
         label: LTHD_HOLDING_STEP_LABEL,
-        formula: `${longTermHoldingDeduction.toLocaleString()} × ${holdingPct}% / ${totalRate}% = ${holdingAmt.toLocaleString()} (${holdingDesc})`,
+        formula: `${longTermHoldingDeduction.toLocaleString("ko-KR")} × ${holdingPct}% / ${totalRate}% = ${holdingAmt.toLocaleString("ko-KR")} (${holdingDesc})`,
         amount: holdingAmt,
         legalBasis: basis,
         sub: true,
       });
       steps.push({
         label: LTHD_RESIDENCE_STEP_LABEL,
-        formula: `${longTermHoldingDeduction.toLocaleString()} × ${residencePct}% / ${totalRate}% = ${residenceAmt.toLocaleString()} (${residenceDesc})`,
+        formula: `${longTermHoldingDeduction.toLocaleString("ko-KR")} × ${residencePct}% / ${totalRate}% = ${residenceAmt.toLocaleString("ko-KR")} (${residenceDesc})`,
         amount: residenceAmt,
         legalBasis: basis,
         sub: true,

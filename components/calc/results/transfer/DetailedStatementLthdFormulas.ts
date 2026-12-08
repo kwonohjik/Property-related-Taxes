@@ -39,7 +39,7 @@ interface LthdFallbackArgs {
 
 /** §98의2 특칙 보유분·거주분 문구 — 공제율은 엔진 echo 값이다(양도일 시행 표2: 2020.12.31.까지 연 8%, 이후 연 4%) */
 export function lthd982HoldingFormula(totalLth: number, holdingAmount: number, ratePct: number): string {
-  return `총 장특공제 ${totalLth.toLocaleString()} = 보유 기간분 전액 ${holdingAmount.toLocaleString()} (${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 — §95② 표2 보유기간별 공제율 ${ratePct}%만 적용, 거주기간분 없음)`;
+  return `총 장특공제 ${totalLth.toLocaleString("ko-KR")} = 보유 기간분 전액 ${holdingAmount.toLocaleString("ko-KR")} (${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 — §95② 표2 보유기간별 공제율 ${ratePct}%만 적용, 거주기간분 없음)`;
 }
 export const LTHD_982_RESIDENCE_FORMULA = `0 (${TRANSFER_REDUCTION_ARTICLE.UNSOLD_98_2}① 특칙 — 표2 보유기간별 공제율만 적용, 거주기간 공제 대상 아님)`;
 
@@ -80,17 +80,17 @@ export function buildLthdFallbackFormulas(args: LthdFallbackArgs): LthdFallbackF
   const holdingFormula = exclusionLabel
     ? `0 — ${exclusionLabel}`
     : holdingOnlyTable2
-      ? `총 장특공제 ${totalLth.toLocaleString()} = 보유 기간분 전액 ${lthSplit.holdingAmount.toLocaleString()} (§95② 표2 — 2020.12.31. 이전 양도분은 보유기간별 연 8%·80% 한도 한 열뿐, 거주기간분 없음)`
+      ? `총 장특공제 ${totalLth.toLocaleString("ko-KR")} = 보유 기간분 전액 ${lthSplit.holdingAmount.toLocaleString("ko-KR")} (§95② 표2 — 2020.12.31. 이전 양도분은 보유기간별 연 8%·80% 한도 한 열뿐, 거주기간분 없음)`
     : useTable2
-      ? `총 장특공제 ${totalLth.toLocaleString()} − 거주 기간분 ${lthSplit.residenceAmount.toLocaleString()} = ${lthSplit.holdingAmount.toLocaleString()} (§95② 표2 — 거주분 직접 산정 후 잔액을 보유분에 귀속, 보유 ${holdingYears}년 공제율 ${holdingPct}%)`
-      : `총 장특공제 ${totalLth.toLocaleString()} = 보유 기간분 전액 ${lthSplit.holdingAmount.toLocaleString()} (§95② 표1 — 보유기간별 공제만, 거주기간분 없음)`;
+      ? `총 장특공제 ${totalLth.toLocaleString("ko-KR")} − 거주 기간분 ${lthSplit.residenceAmount.toLocaleString("ko-KR")} = ${lthSplit.holdingAmount.toLocaleString("ko-KR")} (§95② 표2 — 거주분 직접 산정 후 잔액을 보유분에 귀속, 보유 ${holdingYears}년 공제율 ${holdingPct}%)`
+      : `총 장특공제 ${totalLth.toLocaleString("ko-KR")} = 보유 기간분 전액 ${lthSplit.holdingAmount.toLocaleString("ko-KR")} (§95② 표1 — 보유기간별 공제만, 거주기간분 없음)`;
 
   const residenceFormula = exclusionLabel
     ? `0 — ${exclusionLabel}`
     : holdingOnlyTable2
       ? "0 (§95② 표2 — 2020.12.31. 이전 양도분은 거주기간별 공제율이 없음, 거주기간 공제 대상 아님)"
     : useTable2
-      ? `총 장특공제 ${totalLth.toLocaleString()} × 거주율 ${residencePct}% ÷ (보유율 ${holdingPct}% + 거주율 ${residencePct}%) = ${lthSplit.residenceAmount.toLocaleString()} (§95② 표2 — 거주 ${residenceYears}년 직접 산정)`
+      ? `총 장특공제 ${totalLth.toLocaleString("ko-KR")} × 거주율 ${residencePct}% ÷ (보유율 ${holdingPct}% + 거주율 ${residencePct}%) = ${lthSplit.residenceAmount.toLocaleString("ko-KR")} (§95② 표2 — 거주 ${residenceYears}년 직접 산정)`
       : `0 (§95② 표1 적용 — 거주기간 공제 대상 아님)`;
 
   return { exclusionLabel, holdingFormula, residenceFormula };

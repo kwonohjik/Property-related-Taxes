@@ -15,7 +15,7 @@ import { Frac } from "@/components/calc/results/shared/FormulaParts";
  *    화면에서 사라지는 값이 없어야 표시층 수정이 감사 가능성을 깎지 않는다.
  */
 function ratioCell(f: { numer: number; denom: number }): { pct: string; raw: string } {
-  const raw = `${f.numer.toLocaleString()}/${f.denom.toLocaleString()}`;
+  const raw = `${f.numer.toLocaleString("ko-KR")}/${f.denom.toLocaleString("ko-KR")}`;
   if (f.denom <= 0) return { pct: "—", raw };
   const pct = (f.numer / f.denom) * 100;
   // 0이 아닌데 소수점 아래로 사라지면 오해를 부른다 — 유효자리를 살린다.
@@ -96,7 +96,7 @@ export function RelatedCorpResultSection({
             )}
             <tr>
               <td className="text-muted-foreground">
-                거래비율 <Frac top={(result.tradeRatioNumer ?? 0).toLocaleString()} bottom={(result.tradeRatioDenom ?? 0).toLocaleString()} />
+                거래비율 <Frac top={(result.tradeRatioNumer ?? 0).toLocaleString("ko-KR")} bottom={(result.tradeRatioDenom ?? 0).toLocaleString("ko-KR")} />
               </td>
               <td className="text-right">
                 {tradeRatio.denom > 0 ? ((tradeRatio.numer / tradeRatio.denom) * 100).toFixed(2) : "0.00"}%

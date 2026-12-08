@@ -82,10 +82,10 @@ export function resolveExcessDividendIncomeTaxCredit(args: {
       surcharge: args.generationSkipSurcharge,
     });
     const check = needsPre2018SurchargeCheck(args.giftDate, args.generationSkipSurcharge)
-      ? `${EXCESS_DIVIDEND_PRE2018_SURCHARGE_CHECK} 이번 계산의 세대생략 할증액은 ${args.generationSkipSurcharge.toLocaleString()}원입니다.`
+      ? `${EXCESS_DIVIDEND_PRE2018_SURCHARGE_CHECK} 이번 계산의 세대생략 할증액은 ${args.generationSkipSurcharge.toLocaleString("ko-KR")}원입니다.`
       : undefined;
     if (creditable >= carry.amount) return { amount: carry.amount, ...(check && { warning: check }) };
-    const limited = `2017.12.31. 이전 증여분이라 초과배당 소득세 상당액을 §56 산출세액(기납부세액공제 후) ${creditable.toLocaleString()}원까지만 공제했습니다. 세대생략 할증액은 공제하지 않습니다 (2017.12.19. 개정 전 상증법 §41의2②).`;
+    const limited = `2017.12.31. 이전 증여분이라 초과배당 소득세 상당액을 §56 산출세액(기납부세액공제 후) ${creditable.toLocaleString("ko-KR")}원까지만 공제했습니다. 세대생략 할증액은 공제하지 않습니다 (2017.12.19. 개정 전 상증법 §41의2②).`;
     return { amount: creditable, warning: check ? `${limited} ${check}` : limited };
   }
 

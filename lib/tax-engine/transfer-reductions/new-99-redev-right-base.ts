@@ -51,7 +51,7 @@ export function attachRightBaseNotice(resolution: IncomeDeductionResolution, b: 
   if (!detail || !detail.isEligible || b.base >= b.totalIncome) return;
   const notice =
     `조합원입주권 양도 — 감면은 당초 취득한 신축주택에 대한 양도소득 범위에서만 적용되므로, 관리처분계획 인가 전 양도소득금액 ` +
-    `${b.base.toLocaleString()}을 기초로 계산했습니다. 입주권 양도소득금액 ${b.totalIncome.toLocaleString()} 중 인가 후 권리 가치 상승분과 ` +
-    `청산금 납부분 ${Math.max(0, b.totalIncome - b.base).toLocaleString()}은 감면 대상이 아닙니다 (${RIGHT_BASE_RULINGS}).`;
+    `${b.base.toLocaleString("ko-KR")}을 기초로 계산했습니다. 입주권 양도소득금액 ${b.totalIncome.toLocaleString("ko-KR")} 중 인가 후 권리 가치 상승분과 ` +
+    `청산금 납부분 ${Math.max(0, b.totalIncome - b.base).toLocaleString("ko-KR")}은 감면 대상이 아닙니다 (${RIGHT_BASE_RULINGS}).`;
   detail.warnings = [...(detail.warnings ?? []), notice];
 }

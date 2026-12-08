@@ -12,7 +12,7 @@ import { NB_EXCESS_CITATION } from "./FilingFormTableFinancials";
 import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 export function SplitNonBusinessLandBlock({ nb }: { nb: SplitNonBusinessLandPart }) {
-  const f = (n: number) => n.toLocaleString();
+  const f = (n: number) => n.toLocaleString("ko-KR");
   const taxable = nb.taxableGainAfterProration ?? nb.gain;
   return (
     // `ToneCard`는 `data-testid`를 DOM으로 흘리지 않는다 — 래퍼 div에 단다.

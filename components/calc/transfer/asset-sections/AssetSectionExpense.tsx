@@ -189,7 +189,7 @@ export function AssetSectionExpense({ asset, onChange, totalTransferExpense, isS
               hint={
                 useFormLevel
                   ? fractional
-                    ? `자동 안분 ${allocated.toLocaleString()} = 총 양도비 ${formTotal.toLocaleString()} × 지분 ${num}/${den}. 폼 상단 "총 양도비"를 비우면 직접 입력 가능`
+                    ? `자동 안분 ${allocated.toLocaleString("ko-KR")} = 총 양도비 ${formTotal.toLocaleString("ko-KR")} × 지분 ${num}/${den}. 폼 상단 "총 양도비"를 비우면 직접 입력 가능`
                     : /**
                        * 🔴 종전 문구는 「자동 적용 {총액}」이었다 — 컴패니언에는 지분율 축이 없어
                        *   `ratio = 1.0`이 되는 탓에 **모든 카드가 총액을 그대로** 보여 줬고,
@@ -200,7 +200,7 @@ export function AssetSectionExpense({ asset, onChange, totalTransferExpense, isS
                        *   정하므로 이 화면에서 금액을 확정할 수 없다 — 지어내지 않고
                        *   배분 규칙만 밝힌다(결과 화면의 안분 표에 자산별 금액이 나온다).
                        */
-                      `총 양도비 ${formTotal.toLocaleString()}을 자산별 양도가액에 비례하여 안분합니다 (소득세법 §100② 후단). 폼 상단 "총 양도비"를 비우면 자산별 직접 입력 가능`
+                      `총 양도비 ${formTotal.toLocaleString("ko-KR")}을 자산별 양도가액에 비례하여 안분합니다 (소득세법 §100② 후단). 폼 상단 "총 양도비"를 비우면 자산별 직접 입력 가능`
                   : isPartial
                     ? PARTIAL_TRANSFER_EXPENSE_NOTE
                     : fractional

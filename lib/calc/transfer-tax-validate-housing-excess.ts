@@ -104,7 +104,7 @@ export function validateHousingExcessSplitInputs(
       if (c.land + c.building !== c.total) {
         return fieldError(
           "acqContractLandPrice",
-          `${contractHead} 토지 금액 ${c.land.toLocaleString()} + 건물 금액 ${c.building.toLocaleString()} = ${(c.land + c.building).toLocaleString()}이 취득가액 ${c.total.toLocaleString()}과 다릅니다.`,
+          `${contractHead} 토지 금액 ${c.land.toLocaleString("ko-KR")} + 건물 금액 ${c.building.toLocaleString("ko-KR")} = ${(c.land + c.building).toLocaleString("ko-KR")}이 취득가액 ${c.total.toLocaleString("ko-KR")}과 다릅니다.`,
         );
       }
     }
@@ -119,9 +119,9 @@ export function validateHousingExcessSplitInputs(
   if (housingExcessNeedsCapexSplit(a, transferDate, isNonPrimary)) {
     const { total, land, building } = housingExcessCapexParts(a);
     const capexHead =
-      `${label}: 배율 초과분을 나눠 계산하므로 자본적지출 ${total.toLocaleString()}의 토지분·건물분 귀속이 필요합니다 — 자본적지출은 공통 비용 안분 대상이 아닙니다 (소득세법 §100② 후문 · §97②2호).`;
+      `${label}: 배율 초과분을 나눠 계산하므로 자본적지출 ${total.toLocaleString("ko-KR")}의 토지분·건물분 귀속이 필요합니다 — 자본적지출은 공통 비용 안분 대상이 아닙니다 (소득세법 §100② 후문 · §97②2호).`;
     if (land === null) return fieldError("housingExcessLandCapex", `${capexHead} 그중 토지분 자본적지출을 입력하세요 (전부 건물분이면 0).`);
-    if (building === null) return fieldError("housingExcessLandCapex", `${capexHead} 토지분은 0 이상 ${total.toLocaleString()} 이하여야 합니다.`);
+    if (building === null) return fieldError("housingExcessLandCapex", `${capexHead} 토지분은 0 이상 ${total.toLocaleString("ko-KR")} 이하여야 합니다.`);
   }
   return null;
 }

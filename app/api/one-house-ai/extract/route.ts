@@ -41,7 +41,7 @@ import { checkSourceCitations, type SourceCitation } from "@/lib/one-house-ai/so
 export const maxDuration = 120;
 
 const bodySchema = z.object({
-  text: z.string().trim().min(1, "원문을 입력하세요.").max(ONE_HOUSE_AI_TEXT_MAX, `원문은 ${ONE_HOUSE_AI_TEXT_MAX.toLocaleString()}자 이하로 입력하세요.`),
+  text: z.string().trim().min(1, "원문을 입력하세요.").max(ONE_HOUSE_AI_TEXT_MAX, `원문은 ${ONE_HOUSE_AI_TEXT_MAX.toLocaleString("ko-KR")}자 이하로 입력하세요.`),
 });
 
 /** `field` = 질문이 가리키는 칸(사전에 있을 때) — 화면이 그 자리에서 답을 받는다(`answerTargetOf`) */

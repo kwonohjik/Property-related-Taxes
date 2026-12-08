@@ -139,7 +139,7 @@ export function calcStartupFundSpecialTax(
       label: `과세가액 한도 (${(giftLimit / 100_000_000).toFixed(0)}억) 적용`,
       amount: eligibleAmount,
       lawRef: TAX_CREDIT.STARTUP_FUND,
-      note: `한도 초과분 ${excessAmount.toLocaleString()}원은 일반 증여세 적용`,
+      note: `한도 초과분 ${excessAmount.toLocaleString("ko-KR")}원은 일반 증여세 적용`,
     });
   }
 
@@ -165,7 +165,7 @@ export function calcStartupFundSpecialTax(
   // D1: 단일 10% (2단계 구분 없음)
   specialTax = applyRate(taxBase, STARTUP_RATE);
   breakdown.push({
-    label: `특례세액 (단일 10% × 과세표준 ${taxBase.toLocaleString()})`,
+    label: `특례세액 (단일 10% × 과세표준 ${taxBase.toLocaleString("ko-KR")})`,
     amount: specialTax,
     lawRef: TAX_CREDIT.STARTUP_FUND,
   });
@@ -174,7 +174,7 @@ export function calcStartupFundSpecialTax(
   breakdown.push({
     label: `일반세액 − 특례세액 (공제 인정액)`,
     amount: creditAmount,
-    note: `일반 ${normalComputedTax.toLocaleString()} - 특례 ${specialTax.toLocaleString()}`,
+    note: `일반 ${normalComputedTax.toLocaleString("ko-KR")} - 특례 ${specialTax.toLocaleString("ko-KR")}`,
   });
 
   return { specialTax, creditAmount, breakdown };
@@ -236,7 +236,7 @@ export function calcFamilyBusinessSpecialTax(
     breakdown.push({
       label: `가업승계 특례 한도 (${(limit / 1_0000_0000).toFixed(0)}억)`,
       amount: eligibleAmount,
-      note: `한도 초과 ${(giftAmount - eligibleAmount).toLocaleString()}원은 일반 증여세`,
+      note: `한도 초과 ${(giftAmount - eligibleAmount).toLocaleString("ko-KR")}원은 일반 증여세`,
     });
   }
 
@@ -261,7 +261,7 @@ export function calcFamilyBusinessSpecialTax(
     // 120억 이하: 단일 10%
     specialTax = applyRate(taxBase, FAMILY_BUSINESS_RATE_LOW);
     breakdown.push({
-      label: `가업승계 특례세액 (10% × ${taxBase.toLocaleString()})`,
+      label: `가업승계 특례세액 (10% × ${taxBase.toLocaleString("ko-KR")})`,
       amount: specialTax,
       lawRef: TAX_CREDIT.FAMILY_BUSINESS,
     });
@@ -272,12 +272,12 @@ export function calcFamilyBusinessSpecialTax(
     specialTax = lowPart + excessPart;
     breakdown.push(
       {
-        label: `특례세액 (120억 이하 10%: ${lowPart.toLocaleString()})`,
+        label: `특례세액 (120억 이하 10%: ${lowPart.toLocaleString("ko-KR")})`,
         amount: lowPart,
         lawRef: TAX_CREDIT.FAMILY_BUSINESS,
       },
       {
-        label: `특례세액 (120억 초과 20%: ${excessPart.toLocaleString()})`,
+        label: `특례세액 (120억 초과 20%: ${excessPart.toLocaleString("ko-KR")})`,
         amount: excessPart,
         lawRef: TAX_CREDIT.FAMILY_BUSINESS,
       },
@@ -288,7 +288,7 @@ export function calcFamilyBusinessSpecialTax(
   breakdown.push({
     label: "일반세액 − 특례세액 (공제 인정액)",
     amount: creditAmount,
-    note: `일반 ${normalComputedTax.toLocaleString()} - 특례 ${specialTax.toLocaleString()}`,
+    note: `일반 ${normalComputedTax.toLocaleString("ko-KR")} - 특례 ${specialTax.toLocaleString("ko-KR")}`,
   });
 
   return { specialTax, creditAmount, breakdown };

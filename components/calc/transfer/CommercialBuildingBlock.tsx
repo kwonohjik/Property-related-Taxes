@@ -304,8 +304,8 @@ export function CommercialBuildingBlock({ asset, onChange, transferDate, shareCa
                   data-testid="cb-unit-price-inversion-warning"
                 >
                   {isPreDisclosure ? `최초고시${firstTag}` : "취득시"} ㎡당 고시가(
-                  {unitPriceInversion.past.toLocaleString()})가 양도시(
-                  {unitPriceInversion.transfer.toLocaleString()})보다 <b>높습니다</b> — 자릿수를
+                  {unitPriceInversion.past.toLocaleString("ko-KR")})가 양도시(
+                  {unitPriceInversion.transfer.toLocaleString("ko-KR")})보다 <b>높습니다</b> — 자릿수를
                   확인하세요. 이 경우 환산취득가가 양도가액 이상이 되어 <b>양도차익이 0</b>으로
                   계산될 수 있습니다.
                 </p>

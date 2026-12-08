@@ -45,7 +45,7 @@ export function validateMixedSaleSplit(
     const building = parseAmount(a.buildingTransferPrice);
     const total = parseAmount(form.contractTotalPrice);
     if (total > 0 && land + building !== total) {
-      return fieldError("landTransferPrice", `${label}: 토지 양도가액(${land.toLocaleString()})과 건물 양도가액(${building.toLocaleString()})의 합(${(land + building).toLocaleString()})이 양도가액(${total.toLocaleString()})과 같아야 합니다.`);
+      return fieldError("landTransferPrice", `${label}: 토지 양도가액(${land.toLocaleString("ko-KR")})과 건물 양도가액(${building.toLocaleString("ko-KR")})의 합(${(land + building).toLocaleString("ko-KR")})이 양도가액(${total.toLocaleString("ko-KR")})과 같아야 합니다.`);
     }
     if (saleSplitProvisoApplies(form.transferDate) && a.saleSplitExemption && !a.saleSplitExemptionNote?.trim()) {
       return fieldError("saleSplitExemptionNote", `${label}: 「소득세법 시행령」 제166조 제8항 예외를 선택했으면 그 근거를 입력하세요 — 구분 기재한 가액을 그대로 인정받는 사유이므로 신고서에 기재해야 합니다.`);

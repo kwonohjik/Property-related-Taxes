@@ -246,7 +246,7 @@ export function splitNonBusinessLandNotes(
   land: SplitPartResult,
   nb: SplitNonBusinessLandPart,
 ): SplitNonBusinessLandNotes {
-  const f = (n: number) => n.toLocaleString();
+  const f = (n: number) => n.toLocaleString("ko-KR");
   const nbTaxable = nb.taxableGainAfterProration ?? nb.gain;
   const landTaxable = land.taxableGainAfterProration ?? land.gain;
   const income =

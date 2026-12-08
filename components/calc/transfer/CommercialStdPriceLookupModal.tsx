@@ -487,10 +487,10 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                           </span>
                           <span>{u.ho}</span>
                           <span className="text-right font-mono tabular-nums whitespace-nowrap">
-                            {first ? first.ea.toLocaleString() : "—"}
+                            {first ? first.ea.toLocaleString("ko-KR") : "—"}
                           </span>
                           <span className="text-right font-mono tabular-nums whitespace-nowrap">
-                            {first ? first.sa.toLocaleString() : "—"}
+                            {first ? first.sa.toLocaleString("ko-KR") : "—"}
                           </span>
                           <span>{u.kind}</span>
                         </button>
@@ -500,7 +500,7 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                 </HorizontalScrollContainer>
                 {!showAll && filtered.length > RENDER_LIMIT && (
                   <Button type="button" variant="modalLauncher" size="xs" onClick={() => setShowAll(true)}>
-                    나머지 {(filtered.length - RENDER_LIMIT).toLocaleString()}건 더 보기
+                    나머지 {(filtered.length - RENDER_LIMIT).toLocaleString("ko-KR")}건 더 보기
                   </Button>
                 )}
               </ToneCard>
@@ -569,10 +569,10 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                         <span className="text-amber-700 dark:text-amber-300">{p.label}</span>
                         <span className="text-muted-foreground">{p.noticeDate ?? "—"}</span>
                         <span className="text-right font-mono tabular-nums whitespace-nowrap">
-                          {price ? `${price.price.toLocaleString()} 원/㎡` : "해당 고시분에 이 호가 없습니다"}
+                          {price ? `${price.price.toLocaleString("ko-KR")} 원/㎡` : "해당 고시분에 이 호가 없습니다"}
                         </span>
                         <span className="text-right font-mono tabular-nums whitespace-nowrap">
-                          {price ? `${price.ea.toLocaleString()} ㎡` : ""}
+                          {price ? `${price.ea.toLocaleString("ko-KR")} ㎡` : ""}
                         </span>
                       </div>
                     );
@@ -583,10 +583,10 @@ export function CommercialStdPriceLookupModal({ asset, onChange, transferDate, v
                     <p data-testid="cb-stdprice-area-mismatch" className="text-caption text-amber-900 dark:text-amber-200">
                       시점마다 고시 면적이 다릅니다 —{" "}
                       {areasByPoint
-                        .map((a) => `${a.label} 전용 ${a.ea.toLocaleString()}㎡ · 공유 ${a.sa.toLocaleString()}㎡`)
+                        .map((a) => `${a.label} 전용 ${a.ea.toLocaleString("ko-KR")}㎡ · 공유 ${a.sa.toLocaleString("ko-KR")}㎡`)
                         .join(" / ")}
                       . 환산은 면적 하나로 모든 시점을 계산합니다 — 자동으로 채우는 면적은 양도시 고시분 우선으로 전용{" "}
-                      {area.ea.toLocaleString()}㎡ · 공유 {area.sa.toLocaleString()}㎡입니다. 증축·분할 등 물건 변동이 있었는지 확인하세요.
+                      {area.ea.toLocaleString("ko-KR")}㎡ · 공유 {area.sa.toLocaleString("ko-KR")}㎡입니다. 증축·분할 등 물건 변동이 있었는지 확인하세요.
                     </p>
                   </ToneCard>
                 )}

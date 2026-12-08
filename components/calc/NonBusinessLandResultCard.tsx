@@ -151,7 +151,7 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
                   </>
                 )}
                 <span>당해 연간환산 수입 (원)</span>
-                <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.annualizedCurrentRevenue.toLocaleString()}</span>
+                <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.annualizedCurrentRevenue.toLocaleString("ko-KR")}</span>
                 {judgment.revenueTestDetail.priorBusinessDays !== undefined && (
                   <>
                     <span>직전 영위일수</span>
@@ -161,7 +161,7 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
                 {judgment.revenueTestDetail.annualizedPriorRevenue !== undefined && (
                   <>
                     <span>직전 연간환산 수입 (원)</span>
-                    <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.annualizedPriorRevenue.toLocaleString()}</span>
+                    <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.annualizedPriorRevenue.toLocaleString("ko-KR")}</span>
                   </>
                 )}
               </div>
@@ -176,11 +176,11 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
               <p className="font-medium">§168의11③1호 간주임대료 합산</p>
               <div className="grid grid-cols-2 gap-x-6 gap-y-0.5">
                 <span>당해 간주임대료 (원)</span>
-                <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.deemedRentCurrent.toLocaleString()}</span>
+                <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.deemedRentCurrent.toLocaleString("ko-KR")}</span>
                 {judgment.revenueTestDetail.deemedRentPrior > 0 && (
                   <>
                     <span>직전 간주임대료 (원)</span>
-                    <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.deemedRentPrior.toLocaleString()}</span>
+                    <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.deemedRentPrior.toLocaleString("ko-KR")}</span>
                   </>
                 )}
               </div>
@@ -191,11 +191,11 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
               <p className="font-medium">§168의11③2호 공통수입 안분</p>
               <div className="grid grid-cols-2 gap-x-6 gap-y-0.5">
                 <span>당해 안분액 (원)</span>
-                <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.commonApportionedCurrent.toLocaleString()}</span>
+                <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.commonApportionedCurrent.toLocaleString("ko-KR")}</span>
                 {judgment.revenueTestDetail.commonApportionedPrior > 0 && (
                   <>
                     <span>직전 안분액 (원)</span>
-                    <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.commonApportionedPrior.toLocaleString()}</span>
+                    <span className="font-mono tabular-nums text-right">{judgment.revenueTestDetail.commonApportionedPrior.toLocaleString("ko-KR")}</span>
                   </>
                 )}
               </div>
@@ -260,15 +260,15 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
           <p className="text-xs font-medium text-muted-foreground mb-2">기간 분석</p>
           <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-xs">
             <span className="text-muted-foreground">전체 보유일수</span>
-            <span className="font-mono tabular-nums text-right">{judgment.totalOwnershipDays.toLocaleString()}일</span>
+            <span className="font-mono tabular-nums text-right">{judgment.totalOwnershipDays.toLocaleString("ko-KR")}일</span>
             <span className="text-muted-foreground">사업용 사용일수</span>
-            <span className="font-mono tabular-nums text-right">{judgment.effectiveBusinessDays.toLocaleString()}일</span>
+            <span className="font-mono tabular-nums text-right">{judgment.effectiveBusinessDays.toLocaleString("ko-KR")}일</span>
             <span className="text-muted-foreground">사업용 비율</span>
             <span className="font-mono tabular-nums text-right">{(judgment.businessUseRatio * 100).toFixed(1)}%</span>
             {judgment.gracePeriodDays > 0 && (
               <>
                 <span className="text-muted-foreground">유예기간 가산</span>
-                <span className="font-mono tabular-nums text-right">{judgment.gracePeriodDays.toLocaleString()}일</span>
+                <span className="font-mono tabular-nums text-right">{judgment.gracePeriodDays.toLocaleString("ko-KR")}일</span>
               </>
             )}
           </div>
@@ -294,14 +294,14 @@ export function NonBusinessLandResultCard({ judgment, nblSurchargeExcluded, nblS
           {judgment.revenueTestDetail?.businessStartJudged && (
             // NBL2611-D1 (DM-01) — 수입금액비율 업종은 전 기간이 아니라 「당해 사업개시일 ~ 양도일」을 사업 구간으로 판정했다(엔진 echo).
             <p className="text-caption text-muted-foreground leading-snug mt-1" data-testid="nbl-period-revenue-start-judged-notice">
-              수입금액비율 업종에 사용한 구간은 당해 사업개시일({judgment.revenueTestDetail.businessStartJudged.startDate})부터 양도일까지 {judgment.revenueTestDetail.businessStartJudged.businessDays.toLocaleString()}일(소유기간 {judgment.revenueTestDetail.businessStartJudged.totalOwnershipDays.toLocaleString()}일 중)로 보아 {NBL.CRITERIA}의 기간기준을 판정했습니다 —{" "}
+              수입금액비율 업종에 사용한 구간은 당해 사업개시일({judgment.revenueTestDetail.businessStartJudged.startDate})부터 양도일까지 {judgment.revenueTestDetail.businessStartJudged.businessDays.toLocaleString("ko-KR")}일(소유기간 {judgment.revenueTestDetail.businessStartJudged.totalOwnershipDays.toLocaleString("ko-KR")}일 중)로 보아 {NBL.CRITERIA}의 기간기준을 판정했습니다 —{" "}
               {judgment.revenueTestDetail.businessStartJudged.meets ? "충족합니다." : "충족하지 않습니다."}
             </p>
           )}
           {periodEval.graceJudged && (
             // NBL2611-V2-C1 — 유예기간을 «빈 사업기간 + 유예»로 실제 판정에 쓴 사실(엔진 echo). 충족하면 그 덕에 비사업용 잔여분이 사업용이 된 것이다.
             <p className="text-caption text-muted-foreground leading-snug mt-1" data-testid="nbl-period-grace-judged-notice">
-              {NBL.UNAVOIDABLE_PERIOD}의 유예기간 {periodEval.graceJudged.gracePeriodDays.toLocaleString()}일(소유기간 {periodEval.graceJudged.totalOwnershipDays.toLocaleString()}일 중)을 사업용으로 보아 {NBL.CRITERIA}의 기간기준을 판정했습니다 —{" "}
+              {NBL.UNAVOIDABLE_PERIOD}의 유예기간 {periodEval.graceJudged.gracePeriodDays.toLocaleString("ko-KR")}일(소유기간 {periodEval.graceJudged.totalOwnershipDays.toLocaleString("ko-KR")}일 중)을 사업용으로 보아 {NBL.CRITERIA}의 기간기준을 판정했습니다 —{" "}
               {periodEval.graceJudged.meets ? "충족하여 비사업용 잔여분이 없는 것으로 봅니다." : "그래도 충족하지 않습니다."}
             </p>
           )}

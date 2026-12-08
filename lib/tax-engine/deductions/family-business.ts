@@ -565,7 +565,7 @@ function buildPhase2Breakdown(args: {
   });
   if (guard?.exceeded) {
     steps.push({
-      label: `§18의2② 200% 가드 — 외산 net ${guard.otherEstateNet.toLocaleString()} > 200% cap ${guard.cap200pct.toLocaleString()} → 공제 배제`,
+      label: `§18의2② 200% 가드 — 외산 net ${guard.otherEstateNet.toLocaleString("ko-KR")} > 200% cap ${guard.cap200pct.toLocaleString("ko-KR")} → 공제 배제`,
       amount: 0,
       lawRef,
     });
@@ -580,5 +580,5 @@ function buildPhase2Breakdown(args: {
 function formatBillion(amount: number): string {
   if (amount === 0) return "0";
   const eok = amount / 100_000_000;
-  return `${eok.toLocaleString()}억`;
+  return `${eok.toLocaleString("ko-KR")}억`;
 }

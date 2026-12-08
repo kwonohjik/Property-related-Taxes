@@ -60,12 +60,12 @@ function tryResolveGrade(mode: "number" | "value", input: string | undefined): {
   if (!Number.isFinite(n) || n <= 0) return null;
   if (mode === "number") {
     try {
-      return { value: getGradeValue(Math.trunc(n)), note: `등급 ${Math.trunc(n)} → 등급가액 ${getGradeValue(Math.trunc(n)).toLocaleString()}` };
+      return { value: getGradeValue(Math.trunc(n)), note: `등급 ${Math.trunc(n)} → 등급가액 ${getGradeValue(Math.trunc(n)).toLocaleString("ko-KR")}` };
     } catch {
       return null;
     }
   }
-  return { value: n, note: `등급가액 직접 입력: ${n.toLocaleString()}` };
+  return { value: n, note: `등급가액 직접 입력: ${n.toLocaleString("ko-KR")}` };
 }
 
 function parseAmount(s: string | undefined): number {
@@ -156,7 +156,7 @@ export function Pre1990LandValuationInput({
       const price1990 = await fetchLandPrice("1990");
       if (price1990 > 0) {
         onChange({ pre1990PricePerSqm_1990: String(price1990) });
-        setLookupMsg({ text: `1990년 개별공시지가: ${price1990.toLocaleString()}/㎡`, kind: "ok" });
+        setLookupMsg({ text: `1990년 개별공시지가: ${price1990.toLocaleString("ko-KR")}/㎡`, kind: "ok" });
         return;
       }
 
@@ -164,7 +164,7 @@ export function Pre1990LandValuationInput({
       if (price1991 > 0) {
         setLookupMsg({
           text:
-            `⚠ 이 필지는 1990년 개별공시지가 자동조회 자료가 없어 칸을 채우지 않았습니다(참고: 1991년 공시분 ${price1991.toLocaleString()}/㎡). ` +
+            `⚠ 이 필지는 1990년 개별공시지가 자동조회 자료가 없어 칸을 채우지 않았습니다(참고: 1991년 공시분 ${price1991.toLocaleString("ko-KR")}/㎡). ` +
             "1990.1.1. 기준 개별공시지가(1990.8.30. 고시)를 부동산공시가격 알리미(realtyprice.kr)에서 확인해 직접 입력하세요.",
           kind: "warn",
         });
@@ -184,7 +184,7 @@ export function Pre1990LandValuationInput({
           {/* 면적 — 상위 자산 취득 당시 면적 자동 연동 (직접 수정 불필요) */}
           {acquisitionArea && (
             <p className="text-xs text-muted-foreground">
-              환산 면적: <strong>{parseAmount(acquisitionArea).toLocaleString()}㎡</strong>
+              환산 면적: <strong>{parseAmount(acquisitionArea).toLocaleString("ko-KR")}㎡</strong>
               <span className="ml-1">(취득 당시 면적 자동 적용)</span>
             </p>
           )}
@@ -345,7 +345,7 @@ function GradeField({
         {/* 등급번호 모드에서만 환산된 등급가액을 옆에 표시 (직접입력 모드는 입력값이 곧 등급가액) */}
         {mode === "number" && preview && (
           <span className="text-xs text-muted-foreground whitespace-nowrap">
-            등급가액 {preview.value.toLocaleString()}
+            등급가액 {preview.value.toLocaleString("ko-KR")}
           </span>
         )}
       </div>

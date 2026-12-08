@@ -285,7 +285,7 @@ export function ExpropriationBlock({
                   ① 공시지가 (양도시 기준시가)
                 </label>
                 <div className="flex min-h-[2.5rem] items-center justify-end rounded-md border border-amber-300/60 bg-amber-100/50 px-3 font-mono text-sm tabular-nums text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-200">
-                  {stdPerSqm > 0 ? stdPerSqm.toLocaleString() : "—"}
+                  {stdPerSqm > 0 ? stdPerSqm.toLocaleString("ko-KR") : "—"}
                 </div>
                 <p className="text-xs text-muted-foreground">위 ‘양도가액’의 양도시 기준시가 (원/㎡)</p>
               </div>
@@ -312,7 +312,7 @@ export function ExpropriationBlock({
           {allThreePresent && (
             <p className="text-xs font-semibold text-amber-800 dark:text-amber-300">
               → 적용 양도시 기준시가 ={" "}
-              <span className="font-mono tabular-nums">{minPerSqm.toLocaleString()}</span> 원/㎡ (셋 중 최소)
+              <span className="font-mono tabular-nums">{minPerSqm.toLocaleString("ko-KR")}</span> 원/㎡ (셋 중 최소)
             </p>
           )}
         </div>

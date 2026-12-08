@@ -683,7 +683,7 @@ export function determineSurchargeExclusion(
       exclusionReasons.push({
         type: "low_price_two_house",
         detail:
-          `양도 당시 기준시가 ${sellingTransferPrice.toLocaleString()}원(1억 이하) — ` +
+          `양도 당시 기준시가 ${sellingTransferPrice.toLocaleString("ko-KR")}원(1억 이하) — ` +
           `${twoRegimeLabel(hh)} (${twoRegimeBasis("small_house", hh)})`, // MHS2612-MS-41
       });
       return { isExcluded: true, exclusionReasons, isSuspended: false };

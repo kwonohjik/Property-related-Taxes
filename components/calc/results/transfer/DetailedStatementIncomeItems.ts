@@ -132,7 +132,7 @@ export function setIncomeAndBasicDeductionItems(
     value: aggNontaxableIncome ?? (result.nontaxableGainAmount ?? 0),
     formula:
       aggNontaxableIncome
-        ? `자산별 (§95① 양도소득금액 − 과세대상 양도소득금액) 합계 = ${aggNontaxableIncome.toLocaleString()}`
+        ? `자산별 (§95① 양도소득금액 − 과세대상 양도소득금액) 합계 = ${aggNontaxableIncome.toLocaleString("ko-KR")}`
         : (nontaxStep?.formula ??
           "§95① 양도소득금액 − 과세대상 양도소득금액 — §155⑳ + §161 안분 비과세 부분"),
     // 다건·일괄은 자산 엔진 step의 근거(단건과 같은 판정 조문) — 시나리오 A에 §161을 적지 않는다. 혼재·구 이력은 종전 폴백.
@@ -175,14 +175,14 @@ export function setIncomeAndBasicDeductionItems(
     // ⑲는 **감면율을 곱하기 前** 대상 소득금액이다(부표1 작성방법 14번 — 감면율은 16번 별도 칸).
     // 조문마다 기준이 달라(전액/대토보상분/임대기간 안분) 그 근거를 함께 보인다.
     formula: isAggregate
-      ? `자산별 감면 적용 대상 양도소득금액 합계 = ${eligibleValue.toLocaleString()} (§90① 세액감면방식 — 감면율·기본공제 前)`
+      ? `자산별 감면 적용 대상 양도소득금액 합계 = ${eligibleValue.toLocaleString("ko-KR")} (§90① 세액감면방식 — 감면율·기본공제 前)`
       : `${eligibleIncomeBasisText(result.reductionTypeApplied, eligibleValue, result.publicExpropriationDetail?.partWise?.eligiblePart)}${rhTaxableGainIsEligible ? " · 위 비과세 양도소득금액을 뺀 과세대상 양도소득금액 기준" : ""} — §90① 세액감면방식이라 감면율·기본공제를 곱하기 전 금액이며, 소득금액에서 차감하지 않습니다`,
     legalBasis: "소득세법 §90① · 조세특례제한법 §127",
     perAsset: isAggregate
       ? buildPerAssetWithFormula(
           properties,
           eligibleIncomeOf,
-          (p) => (eligibleIncomeOf(p) > 0 ? `감면 대상 양도소득금액 = ${eligibleIncomeOf(p).toLocaleString()}` : "감면 대상 없음"),
+          (p) => (eligibleIncomeOf(p) > 0 ? `감면 대상 양도소득금액 = ${eligibleIncomeOf(p).toLocaleString("ko-KR")}` : "감면 대상 없음"),
         )
       : undefined,
   });
@@ -223,13 +223,13 @@ export function setIncomeAndBasicDeductionItems(
     // 다건 §155⑳ 부분과세 자산의 양도소득금액 행은 비과세 양도소득금액 차감 전이라(R-c06-04) 그 몫을 산식에 적는다 — 값은 같다.
     formula: isAggregate
       ? aggNontaxableIncome
-        ? `자산별 (양도소득금액 − 비과세 양도소득금액 − 소득금액 감면대상) 합계 = ${incomeAfterValue.toLocaleString()}`
-        : `자산별 (양도소득금액 − 소득금액 감면대상) 합계 = ${incomeAfterValue.toLocaleString()}`
+        ? `자산별 (양도소득금액 − 비과세 양도소득금액 − 소득금액 감면대상) 합계 = ${incomeAfterValue.toLocaleString("ko-KR")}`
+        : `자산별 (양도소득금액 − 소득금액 감면대상) 합계 = ${incomeAfterValue.toLocaleString("ko-KR")}`
       : isRH
         ? singleIncomeDeduction > 0
-          ? `과세대상 양도소득금액 ${result.taxableGain.toLocaleString()} (§161 안분 후) − 소득금액 감면대상 ${singleIncomeDeduction.toLocaleString()} = ${incomeAfterValue.toLocaleString()}`
-          : `과세대상 양도소득금액 ${result.taxableGain.toLocaleString()} (§161 안분 후 — 세액감면방식 소득금액 미차감)`
-        : `양도소득금액 ${singleIncome.toLocaleString()} − 소득금액 감면대상 ${singleIncomeDeduction.toLocaleString()} = ${incomeAfterValue.toLocaleString()}`,
+          ? `과세대상 양도소득금액 ${result.taxableGain.toLocaleString("ko-KR")} (§161 안분 후) − 소득금액 감면대상 ${singleIncomeDeduction.toLocaleString("ko-KR")} = ${incomeAfterValue.toLocaleString("ko-KR")}`
+          : `과세대상 양도소득금액 ${result.taxableGain.toLocaleString("ko-KR")} (§161 안분 후 — 세액감면방식 소득금액 미차감)`
+        : `양도소득금액 ${singleIncome.toLocaleString("ko-KR")} − 소득금액 감면대상 ${singleIncomeDeduction.toLocaleString("ko-KR")} = ${incomeAfterValue.toLocaleString("ko-KR")}`,
     legalBasis: "소득세법 §95·§90②",
     note: "소득금액차감 감면 반영 후 소득금액 (세액감면방식은 소득금액 미차감)",
   });

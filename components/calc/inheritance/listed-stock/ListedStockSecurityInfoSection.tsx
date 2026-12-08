@@ -96,7 +96,7 @@ export function ListedStockSecurityInfoSection({
           <input
             type="text"
             inputMode="numeric"
-            value={shares > 0 ? shares.toLocaleString() : ""}
+            value={shares > 0 ? shares.toLocaleString("ko-KR") : ""}
             onChange={(e) => {
               const v = parseInt(e.target.value.replace(/,/g, "") || "0", 10);
               set({ listedStockShares: v || undefined });

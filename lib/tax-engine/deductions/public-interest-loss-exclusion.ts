@@ -33,7 +33,7 @@ export function applyLossExclusion(base: number, excludedAmount: number | undefi
 export function lossExclusionStep(label: string, base: number, excluded: number): PublicInterestStep {
   return {
     label: `${label} (§38⑨ 차감 후)`,
-    formula: `${base.toLocaleString()} − 사용할 수 없게 된 금액 ${excluded.toLocaleString()}`,
+    formula: `${base.toLocaleString("ko-KR")} − 사용할 수 없게 된 금액 ${excluded.toLocaleString("ko-KR")}`,
     amount: base - excluded,
     legalBasis: EXEMPTION.PUBLIC_INTEREST_LOSS_EXCLUSION,
   };

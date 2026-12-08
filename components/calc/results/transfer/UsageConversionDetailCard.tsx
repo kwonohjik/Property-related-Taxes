@@ -32,7 +32,7 @@ export function UsageConversionDetailCard({
           비주택 → 주택 용도변경 장기보유특별공제
         </p>
         <span className="font-mono tabular-nums whitespace-nowrap text-sm font-semibold">
-          {deduction.toLocaleString()}
+          {deduction.toLocaleString("ko-KR")}
         </span>
       </div>
       <p className="text-xs text-muted-foreground">

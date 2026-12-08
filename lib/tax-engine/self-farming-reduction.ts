@@ -382,7 +382,7 @@ export function calculateSelfFarmingReduction(
   if (denom <= 0) {
     // 양도시 기준시가 ≤ 취득시 기준시가 (기준시가 하락) → 감면대상 비율 0 처리 (가치 증가 없음)
     breakdown.push(
-      `양도시 기준시가(${stdTransfer.toLocaleString()}) ≤ 취득시 기준시가(${stdAcq.toLocaleString()}) → 감면대상 비율 0`,
+      `양도시 기준시가(${stdTransfer.toLocaleString("ko-KR")}) ≤ 취득시 기준시가(${stdAcq.toLocaleString("ko-KR")}) → 감면대상 비율 0`,
     );
     return {
       qualifies: true,
@@ -414,9 +414,9 @@ export function calculateSelfFarmingReduction(
   const nonReducibleIncome = transferIncome - reducibleIncome;
 
   breakdown.push(
-    `편입일까지 비율 = (편입기준시가 ${stdIncorp.toLocaleString()} - 취득기준시가 ${stdAcq.toLocaleString()}) / (양도기준시가 ${stdTransfer.toLocaleString()} - 취득기준시가 ${stdAcq.toLocaleString()})`,
-    `감면비율 = ${numerator.toLocaleString()} / ${denom.toLocaleString()} = ${(ratio * 100).toFixed(4)}%`,
-    `감면대상 양도소득금액 = ${transferIncome.toLocaleString()} × ${(ratio * 100).toFixed(4)}% = ${reducibleIncome.toLocaleString()}`,
+    `편입일까지 비율 = (편입기준시가 ${stdIncorp.toLocaleString("ko-KR")} - 취득기준시가 ${stdAcq.toLocaleString("ko-KR")}) / (양도기준시가 ${stdTransfer.toLocaleString("ko-KR")} - 취득기준시가 ${stdAcq.toLocaleString("ko-KR")})`,
+    `감면비율 = ${numerator.toLocaleString("ko-KR")} / ${denom.toLocaleString("ko-KR")} = ${(ratio * 100).toFixed(4)}%`,
+    `감면대상 양도소득금액 = ${transferIncome.toLocaleString("ko-KR")} × ${(ratio * 100).toFixed(4)}% = ${reducibleIncome.toLocaleString("ko-KR")}`,
   );
 
   return {

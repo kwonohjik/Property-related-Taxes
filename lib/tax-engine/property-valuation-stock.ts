@@ -474,7 +474,7 @@ export function evaluateUnlistedStock(
               label: "영업권 (§59②)",
               amount: goodwill.goodwillFinal,
               lawRef: VALUATION.GOODWILL_FORMULA,
-              note: `3년 가중평균 순손익 ${goodwill.weightedAvg3y.toLocaleString()} × 50% − 자기자본 ${goodwill.selfCapital.toLocaleString()} × 10% → 초과이익 ${goodwill.annualExcessProfit.toLocaleString()} × 5년 연금현가`,
+              note: `3년 가중평균 순손익 ${goodwill.weightedAvg3y.toLocaleString("ko-KR")} × 50% − 자기자본 ${goodwill.selfCapital.toLocaleString("ko-KR")} × 10% → 초과이익 ${goodwill.annualExcessProfit.toLocaleString("ko-KR")} × 5년 연금현가`,
             },
           ]
         : []),
