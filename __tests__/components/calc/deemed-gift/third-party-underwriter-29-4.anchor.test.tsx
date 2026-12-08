@@ -54,7 +54,8 @@ describe("「제3자 직접배정 (다목)」 선택지 — 인수인 경유 포
 
   it("[U294-2] 조문 배지 — §9⑫는 자본시장법, §29④는 상증령으로 귀속된다(「」로 감싸면 §9⑫가 상증법으로 새는 것을 막는다)", () => {
     const refs = extractInlineLawRefs(THIRD_PARTY_UNDERWRITER_NOTE, "상증법").map((r) => r.legalBasis);
-    expect(refs).toContain("자본시장법 §9⑫");
+    // 약칭 「자본시장법」은 별칭 사전에서 정식명으로 풀린다(RO2612 r2-pdf-robust-06)
+    expect(refs).toContain("자본시장과 금융투자업에 관한 법률 §9⑫");
     expect(refs).toContain("상속세및증여세법 시행령 §29④");
     expect(refs.some((r) => /^상속세및증여세법 §(9|5)/.test(r))).toBe(false);
   });
