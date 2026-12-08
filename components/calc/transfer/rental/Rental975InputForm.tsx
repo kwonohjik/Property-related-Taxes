@@ -24,7 +24,7 @@ import { RentalCommonFields, TaxRegistrationToggle } from "./RentalCommonFields"
 import { Rental975DeemedPeriodsField } from "./Rental975DeemedPeriodsField";
 import { Clause4GrandfatherQuestion } from "./Clause4GrandfatherQuestion";
 import type { RentalReductionFormVariant, RentalCommonFormFields } from "@/lib/stores/calc-wizard-asset-reduction";
-import { addMonths } from "@/lib/tax-engine/utc-date";
+import { isWithinDeadlineMonths } from "@/lib/tax-engine/civil-period";
 import { RENTAL_97_5_REGISTRATION_MONTHS } from "@/lib/tax-engine/transfer-reductions";
 import { evaluateRental975Continuity } from "@/lib/tax-engine/transfer-reductions/rental-97-5-period";
 import { rental975InheritanceInScope } from "@/lib/calc/rental-97-5-inheritance";
@@ -50,38 +50,24 @@ interface Props {
 }
 
 /**
- * 3개월 기한 — **엔진과 같은 함수**(`date-fns` `addMonths`)를 쓴다.
+ * 취득일 대비 3개월 이내인가 — 지자체 등록일·세무서 사업자등록일 공용. 날짜가 없으면 배지 없음.
  *
- * 🔴 종전에는 `d.setMonth(d.getMonth() + 3)`이었다. 그것은 **말일을 넘긴다**:
- *    2018-11-30 + 3개월 → 2019-03-02(2월이 28일뿐이라 오버플로). 반면 엔진
- *    (`rental-97-5.ts:70`)의 `date-fns addMonths`는 말일로 **clamp** 한다 → 2019-02-28.
- *
- *    그래서 취득 2018-11-30 · 등록 2019-03-01이면 화면에는 emerald 「✓ 취득 후 3개월 내 등록」이
- *    뜨는데 엔진은 `REGISTRATION_AFTER_3_MONTHS`로 §97의5①1호 불충족을 잡아 **100% 세액감면을
- *    전액 배제**한다. §97의5는 2018.12.31.까지 취득분이 대상이라 말일 취득이 실제로 흔하다.
- *
- * 개월수도 엔진 상수(`RENTAL_97_5_REGISTRATION_MONTHS`)를 그대로 쓴다 — 두 곳이 갈릴 수 없다.
+ * **엔진과 같은 함수**(`isWithinDeadlineMonths` — 민법 §157·§160 말일 응당일 + §161 휴일 연장)와 같은 개월수
+ * 상수(`RENTAL_97_5_REGISTRATION_MONTHS`)를 쓴다 — 두 곳이 갈릴 수 없다.
+ * 🔴 종전 `setMonth`(2018-11-30 + 3개월 → 3.2. 오버플로) → `addMonths`(4.30. → 7.30. 하루 짧음, 리뷰 C-1) 순으로 어긋났었다.
  */
-function registrationDeadline(dateStr: string): Date | null {
-  if (!dateStr) return null;
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return null;
-  return addMonths(d, RENTAL_97_5_REGISTRATION_MONTHS);
-}
-
-/** 취득일 대비 3개월 이내인가 — 지자체 등록일·세무서 사업자등록일 공용. 날짜가 없으면 배지 없음. */
 function threeMonthBadge(
   acquisitionDate: string | undefined,
   dateStr: string,
   okText: string,
   failText: string,
 ): { ok: boolean; text: string } | null {
-  if (!acquisitionDate || !dateStr) return null;
-  const deadline = registrationDeadline(acquisitionDate);
-  if (!deadline) return null;
-  const d = new Date(dateStr);
-  if (isNaN(d.getTime())) return null;
-  return d <= deadline ? { ok: true, text: okText } : { ok: false, text: failText };
+  const acq = toOptionalDate(acquisitionDate);
+  const d = toOptionalDate(dateStr);
+  if (!acq || !d) return null;
+  return isWithinDeadlineMonths(acq, RENTAL_97_5_REGISTRATION_MONTHS, d)
+    ? { ok: true, text: okText }
+    : { ok: false, text: failText };
 }
 
 function ThreeMonthBadge({ badge }: { badge: { ok: boolean; text: string } | null }) {
