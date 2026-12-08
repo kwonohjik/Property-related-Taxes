@@ -70,19 +70,25 @@ export function multiTransferSettlementBreakdown(
   return { totalBeforePrior: total, priorPaid, refund: (n(r.settlementRefund) ?? 0) + (n(r.settlementLocalRefund) ?? 0) };
 }
 
+/** 수정신고·경정청구 맨 위 금액의 라벨·값 — 결과 화면 `AmendmentResultCard` 히어로도 이 함수를 쓴다. */
+export function amendmentHeadlineOf(d: AmendmentDetail): { label: string; amount: number } {
+  const scope = d.ruralSurtax ? " (양도소득세)" : "";
+  return d.correctionKind === "refund_claim"
+    ? { label: `환급 청구세액${scope}`, amount: d.refundTax ?? 0 }
+    : { label: `수정신고 추가 납부세액${scope}`, amount: d.totalPayable };
+}
+
 /** 수정신고·경정청구 — `AmendmentResultCard` 맨 위 금액과 같은 라벨·값. */
 function amendmentHeadline(r: R): HeadlineTax | undefined {
   const d = r.amendmentDetail as AmendmentDetail | undefined;
   if (!d || typeof d !== "object") return undefined;
-  const scope = d.ruralSurtax ? " (양도소득세)" : "";
-  return d.correctionKind === "refund_claim"
-    ? amount(`환급 청구세액${scope}`, d.refundTax ?? 0, d)
-    : amount(`수정신고 추가 납부세액${scope}`, d.totalPayable, d);
+  const h = amendmentHeadlineOf(d);
+  return amount(h.label, h.amount, d);
 }
 
 /**
- * 상속 — 별지9호 ㊶(`inheritanceForm9TotalPayable`). 라벨은 화면 과세 요약 「총 납부세액 (…)」과 같은 구성이다
- * (`InheritanceTaxSummaryCard`·`buildInheritanceSummaryRows`). ㉗·㊱·가산세가 모두 없으면 ㊶ = 결정세액이라 기본 라벨.
+ * 상속 — 별지9호 ㊶(`inheritanceForm9TotalPayable`). 화면 과세 요약 「총 납부세액 (…)」 행(`InheritanceTaxSummaryCard`)이
+ * 이 라벨·값을 그대로 쓴다. PDF 과세 요약(`buildInheritanceSummaryRows`)도 같은 구성이다. ㉗·㊱·가산세가 모두 없으면 ㊶ = 결정세액이라 기본 라벨.
  */
 function inheritanceHeadline(r: R): HeadlineTax | undefined {
   if (n(r.finalTax) === undefined) return undefined;

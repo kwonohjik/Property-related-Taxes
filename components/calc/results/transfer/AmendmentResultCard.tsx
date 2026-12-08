@@ -10,6 +10,7 @@ import { FormulaText } from "@/components/calc/results/shared/FormulaParts";
 import { LocalIncomePenaltyNotice } from "@/components/calc/results/shared/LocalIncomePenaltyNotice";
 import { AmendmentRuralSurtaxNotice } from "@/components/calc/results/shared/AmendmentRuralSurtaxNotice";
 import { shouldShowAmendmentRuralSurtaxNotice } from "@/lib/calc/amendment-rural-surtax-notice";
+import { amendmentHeadlineOf } from "@/lib/calc/result-headline-tax";
 import { RURAL_SURTAX_FILING_7_1 } from "@/lib/tax-engine/legal-codes";
 import { CLAIM_PERIOD_ORDINARY_YEARS } from "@/lib/tax-engine/legal-codes";
 import { CLAIM_PERIOD_POSTERIOR_MONTHS } from "@/lib/tax-engine/legal-codes";
@@ -103,6 +104,8 @@ export function AmendmentResultCard({
 }) {
   const totalScope = totalScopeNote ? ` (${totalScopeNote})` : "";
   const [open, setOpen] = useState(false);
+  // 히어로 라벨·값 = 정본 헤드라인(결과 PDF·이력 카드·드로어와 공용 · RO2612 A1)
+  const hero = amendmentHeadlineOf(detail);
 
   // ── 경정청구(세액 감소·환급) 분기 — hero=환급세액, emerald ──
   if (detail.correctionKind === "refund_claim") {
@@ -114,9 +117,9 @@ export function AmendmentResultCard({
         className="rounded-xl border-2 border-emerald-400 bg-emerald-50/40 p-5 dark:border-emerald-700 dark:bg-emerald-950/20"
       >
         <p className="text-sm font-medium text-emerald-800 dark:text-emerald-300 mb-1">
-          환급 청구세액{detail.ruralSurtax ? " (양도소득세)" : ""}
+          {hero.label}
         </p>
-        <p className="text-3xl font-bold">{formatKRW(refund)}</p>
+        <p className="text-3xl font-bold">{formatKRW(hero.amount)}</p>
         {noRefund && (
           <p className="mt-1 text-xs text-muted-foreground">
             환급액 없음 — 경정 결정세액이 당초 결정세액 이상입니다.
@@ -193,9 +196,9 @@ export function AmendmentResultCard({
       className="rounded-xl border-2 border-amber-400 bg-amber-50/40 p-5 dark:border-amber-700 dark:bg-amber-950/20"
     >
       <p className="text-sm font-medium text-amber-800 dark:text-amber-300 mb-1">
-        수정신고 추가 납부세액{detail.ruralSurtax ? " (양도소득세)" : ""}
+        {hero.label}
       </p>
-      <p className="text-3xl font-bold">{formatKRW(detail.totalPayable)}</p>
+      <p className="text-3xl font-bold">{formatKRW(hero.amount)}</p>
 
       <div className="mt-4 space-y-1">
         <Row label="당초 결정세액" value={formatKRW(detail.originalDeterminedTax)} />
