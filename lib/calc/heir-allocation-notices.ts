@@ -56,7 +56,7 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
         : "";
     out.push({
       key: "cultural-deferral-note",
-      text: `문화유산 등 징수유예(${INH.CULTURAL_HERITAGE_DEFERRAL})는 ${TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL}에 따라 신고세액공제 기준에서 뺍니다 — 상속인별로는 그 재산을 받은 상속인에게 귀속했습니다.${moved}${left} 징수유예를 상속인별로 나누는 방식을 정한 명문 규정·해석례는 없습니다(확인 필요). ⑮는 징수유예를 빼기 전 금액이고, 실제 납부할 세액은 별지 제9호서식 ㊲에서 징수유예를 뺀 금액입니다.`,
+      text: `문화유산 등 징수유예(${INH.CULTURAL_HERITAGE_DEFERRAL})는 ${TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL}에 따라 신고세액공제 기준에서 뺍니다 — 상속인별로는 그 재산을 받은 상속인에게 귀속했습니다.${moved}${left} 징수유예를 상속인별로 나누는 방식을 정한 명문 규정·해석례를 찾지 못했습니다(확인 필요). ⑮는 징수유예를 빼기 전 금액이고, 실제 납부할 세액은 별지 제9호서식 ㊲에서 징수유예를 뺀 금액입니다.`,
     });
   }
 

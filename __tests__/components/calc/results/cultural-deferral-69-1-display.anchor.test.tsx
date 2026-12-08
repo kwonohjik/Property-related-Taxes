@@ -77,7 +77,7 @@ describe("상속인별 집계표 — 징수유예 행·⑭ 라벨·고지", () =
   it("D-2 귀속 방식 확인 필요 고지 — 화면·PDF 같은 문구", () => {
     const html = renderToStaticMarkup(createElement(HeirAllocationSummaryTable, { result: r, heirs: HEIRS }));
     expect(html).toContain('data-testid="heir-summary-cultural-deferral-note"');
-    const msg = "징수유예를 상속인별로 나누는 방식을 정한 명문 규정·해석례는 없습니다(확인 필요)";
+    const msg = "징수유예를 상속인별로 나누는 방식을 정한 명문 규정·해석례를 찾지 못했습니다(확인 필요)";
     expect(txt(html)).toContain(msg);
     expect(txt(html)).toContain("상증법 §69①1호에 따라 신고세액공제 기준에서 뺍니다");
     expect(collectText(createElement(InheritanceHeirAllocationSection, { result: r, heirs: HEIRS })).join("")).toContain(msg);

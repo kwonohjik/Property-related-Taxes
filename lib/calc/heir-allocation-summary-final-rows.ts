@@ -8,6 +8,7 @@ import type { HeirTaxBreakdown, InheritanceTaxResult } from "@/lib/tax-engine/ty
 import type { SummaryTableRow } from "@/lib/calc/heir-allocation-summary";
 import { ratePercent } from "@/lib/tax-engine/tax-utils";
 import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
+import { INH } from "@/lib/tax-engine/legal-codes";
 
 export interface FinalRowsContext {
   result: InheritanceTaxResult;
@@ -70,7 +71,7 @@ export function buildFinalRows({ result, sumByHeirNoCorp, perHeirOf, get }: Fina
     rows.push({
       rowId: "row-cultural-deferral",
       groupId: "final",
-      label: `문화유산 등 징수유예 (${TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL} · 상증법 §74)`,
+      label: `문화유산 등 징수유예 (${TAX_CREDIT.FILING_CREDIT_CULTURAL_DEFERRAL} · ${INH.CULTURAL_HERITAGE_DEFERRAL})`,
       total: culturalDeferralTotal,
       perHeir: perHeirOf((id) => get(id)?.culturalDeferralShare),
     });
