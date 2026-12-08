@@ -61,7 +61,11 @@ export interface InstallmentSplitResult {
   maxSplitAmount: number;
   /** 실제 분납액 (2차 납부) */
   splitAmount: number;
-  /** 1차 납부액 (= payableTax - splitAmount, 신고기한 이내) ≡ 신고서 신고납부칸 */
+  /**
+   * 1차 납부액 (= payableTax - splitAmount) — **가산세 제외**.
+   * 신고서 신고납부칸(별지10호 (53))은 가산세를 포함한 합계액(㊿)에서 분납액을 뺀 값이라
+   * 가산세가 있으면 이 값과 다르다(가산세만큼 크다). 화면 1차 납부는 SplitPaymentCard가 가산세를 더한다.
+   */
   firstPayment: number;
   /** 2차 분납액 (= splitAmount, 분납기한 이내) */
   secondPayment: number;

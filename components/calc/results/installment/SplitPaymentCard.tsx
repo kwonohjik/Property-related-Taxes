@@ -5,6 +5,8 @@
  *
  * 결정세액에 영향을 주지 않는 투영 — finalTax + 폼 입력(신청 여부·희망액)을 받아
  * 순수 엔진 calcInstallmentSplit 호출(단일 진실, dual-truth 회피).
+ * 분납 기준은 가산세를 뺀 결정세액이다(§70①②). 가산세가 있으면 1차 납부에 더한다 —
+ * 신고서 신고납부칸(별지10호 (53) = ㊿ − (51) − (52))과 같은 값.
  * 연부연납(§71)과 배타이며, 상속에서는 applyLongTermInstallment(연부연납 ON) 시 비표시.
  *
  * 설계: docs/02-design/features/inheritance-gift-installment-split.ui.design.md
@@ -20,6 +22,8 @@ import {
 export interface SplitPaymentCardProps {
   /** 납부할 세액 (= 결정세액, payableTax) */
   finalTax: number;
+  /** 결정세액 + 가산세(신고불성실·납부지연) — 가산세가 없으면 undefined */
+  totalPayableWithPenalty?: number;
   /** 신고기한 YYYY-MM-DD (달력상 — 표시할 때 §5① 연장, `displayDueDate`) */
   filingDeadline?: string;
   /** 분납기한 YYYY-MM-DD (연장 전 신고기한 + 2개월 · 2009.1.1. 전 상속개시·증여분은 + 45일 — 표시할 때 §5① 연장) */
@@ -38,6 +42,7 @@ const amountCell = "text-right font-mono tabular-nums whitespace-nowrap";
 
 export function SplitPaymentCard({
   finalTax,
+  totalPayableWithPenalty,
   filingDeadline,
   installmentDueDate,
   splitPaymentEnabled,
@@ -56,6 +61,9 @@ export function SplitPaymentCard({
     applyLongTermInstallment,
     filingDeadline,
   });
+
+  const penalty = (totalPayableWithPenalty ?? finalTax) - finalTax;
+  const firstPayment = split.firstPayment + penalty;
 
   // ── 미신청: 적격 안내 요약 ──────────────────────────────────────
   if (!split.applied) {
@@ -99,7 +107,7 @@ export function SplitPaymentCard({
           분납 일정 (상증법 §70②)
         </h4>
         <p className="mt-0.5 text-xs text-sky-700 dark:text-sky-400">
-          신고기한 내 납부 + 분납기한 이내 분납
+          {penalty > 0 ? "신고할 때 납부 + 분납기한 이내 분납" : "신고기한 내 납부 + 분납기한 이내 분납"}
         </p>
       </div>
       <div className="p-3 space-y-2 text-sm">
@@ -107,16 +115,24 @@ export function SplitPaymentCard({
           <span>납부할 세액 (결정세액)</span>
           <span className={amountCell}>{formatKRW(finalTax)}</span>
         </div>
+        {penalty > 0 && (
+          <div className="flex items-center justify-between text-gray-700 dark:text-gray-200">
+            <span>가산세 (신고불성실·납부지연)</span>
+            <span className={amountCell} data-testid="split-payment-penalty">
+              {formatKRW(penalty)}
+            </span>
+          </div>
+        )}
 
         <div className="border-t border-sky-100 dark:border-sky-800 pt-2">
           <div className="flex items-center justify-between font-medium">
-            <span>1차 납부 (신고기한 이내)</span>
+            <span>{penalty > 0 ? "1차 납부 (가산세 포함)" : "1차 납부 (신고기한 이내)"}</span>
             <span className={amountCell} data-testid="split-payment-first">
-              {formatKRW(split.firstPayment)}
+              {formatKRW(firstPayment)}
             </span>
           </div>
           <div className="mt-0.5 flex items-center justify-between text-caption text-gray-600 dark:text-gray-400">
-            <span>= 납부할 세액 − 분납액</span>
+            <span>{penalty > 0 ? "= 결정세액 + 가산세 − 분납액" : "= 납부할 세액 − 분납액"}</span>
             {filingDeadline && <span>기한 {displayDueDate(filingDeadline)}</span>}
           </div>
         </div>

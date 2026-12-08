@@ -620,6 +620,7 @@ export function GiftTaxResultView({
       <PrintSection id="split-payment" selectedIds={selectedPrintIds}>
         <SplitPaymentCard
           finalTax={result.finalTax}
+          totalPayableWithPenalty={result.totalPayableWithPenalty}
           filingDeadline={giftDueDates?.filing}
           installmentDueDate={giftDueDates?.installment}
           splitPaymentEnabled={splitPaymentEnabled}

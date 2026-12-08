@@ -191,7 +191,12 @@ export function buildBesshi10Rows(
 
   const installment = r.installmentPayment ?? 0;
   const cashDef = r.cashDeferred ?? 0;
-  const reportPay = Math.max(0, r.finalTax - installment - cashDef);
+  // ㊿ 자진납부할 세액(합계액) — 가산세(㊼㊽㊾) 포함. (53) 신고납부도 같은 값에서 뺀다:
+  //   납부방법 (51)·(52)·(53)은 ㊿을 나눈 칸이므로 (51)+(52)+(53)=㊿(국기법 §46①③·§47③ 가산세는 함께 납부).
+  //   (52) 분납 기준은 가산세를 뺀 결정세액 그대로다(§70①②, gift-tax.ts calcInstallmentSplit).
+  //   합산배제·특례 병존 시 ㊿·(52) 축 불일치는 설계 재검토 중.
+  const selfPayable = r.totalPayableWithPenalty ?? r.finalTax;
+  const reportPay = Math.max(0, selfPayable - installment - cashDef);
 
   // §71 영농자녀 농지 감면세액 — finalTax에서 totalTaxCredit과 별도로 차감되므로(gift-tax.ts),
   // 별지10호에서는 "그 밖의 공제·감면세액(㊺)"·"세액공제 합계(㊶)"에 합산해 ㊿=finalTax 자기정합 (M-11).
@@ -247,7 +252,7 @@ export function buildBesshi10Rows(
      * 못한다**. `totalPayableWithPenalty`가 있으면 그것을, 없으면(가산세 0) `finalTax`를 쓴다.
      * anchor B10-SC4가 이 항등식을 지킨다.
      */
-    { number: "㊿", column: "right", label: "자진납부할 세액(합계액)",        amount: r.totalPayableWithPenalty ?? r.finalTax,   display: "amount", formula: "㊳+㊴−㊵−㊶−㊻+㊼+㊽+㊾" },
+    { number: "㊿", column: "right", label: "자진납부할 세액(합계액)",        amount: selfPayable,                               display: "amount", formula: "㊳+㊴−㊵−㊶−㊻+㊼+㊽+㊾" },
     { number: "",   column: "right", label: "납부방법",                       amount: 0,                                         display: "header" },
     { number: "(51)", column: "right", label: "연부연납",                     amount: installment,                               display: "amount", lawRef: "§71" },
     { number: "(52)", column: "right", label: "분납",                         amount: cashDef,                                   display: "amount", lawRef: "§70②" },
