@@ -19,13 +19,22 @@
 
 import { resolveLawAlias } from "@/lib/korean-law/aliases";
 
-const ARTICLE_RE = /(?:§|제)\s*(\d+)(?:조)?(?:의\s*(\d+))?/;
+// 조문 번호는 「§N」 또는 「제N조」만. 「제N호」(공포번호 — 「법률 제16855호」)는 조문이 아니다
+// (종전엔 `제\s*(\d+)(?:조)?` 라 「지방세법 법률 제16855호 부칙 제3조」를 「제16855조」로 읽었다).
+const ARTICLE_RE = /(?:§\s*(\d+)(?:조)?|제\s*(\d+)\s*조)(?:의\s*(\d+))?/;
+
+/**
+ * 공포번호로 특정한 개정본·부칙 인용(「X 법률 제N호 §K」「X 대통령령 제N호 부칙 제M조」「X 부칙<제N호>」)과
+ * 「구 X」 인용. 조문 팝업(/api/law/article)은 **현행** 본문만 돌려주므로 이런 조각은 ref를 만들지 않는다
+ * — 현행 조문을 그 인용의 본문처럼 보여 주면 안 된다. (RO2612 r2-pdf-robust-05·06)
+ */
+const VERSIONED_SEGMENT_RE = /^구\s|부칙|(?:법률|령)\s*제\s*\d+\s*호/;
 
 /** 조각에서 조문번호 추출: "§18의2"→"18의2", "제19조"→"19", "§49②④"→"49" */
 function extractArticleNum(chunk: string): string | null {
   const m = chunk.match(ARTICLE_RE);
   if (!m) return null;
-  return m[1] + (m[2] ? "의" + m[2] : "");
+  return (m[1] ?? m[2]) + (m[3] ? "의" + m[3] : "");
 }
 
 /** 조각에서 법령명 부분(§·제N조 앞)만 추출. "상증법 §60"→"상증법", "§56⑤"→"" */
@@ -33,29 +42,55 @@ function extractNamePart(chunk: string): string {
   return chunk.split(/§|제\s*\d+\s*조|제\s*\d+/)[0].trim();
 }
 
-/**
- * 복합 인용 → 모달 조회용 ref 배열.
- * 구분자: , ; · + 줄바꿈. "시행령"/"시행규칙" 단독은 직전 본법명을 상속.
- */
-export function parseLawRefsForModal(
-  legalBasis: string,
-): { lawName: string; articleNum: string }[] {
-  if (!legalBasis) return [];
-  const segments = legalBasis
+/** 개정본·부칙·「구」 인용에서 법령명만: "지방세법 법률 제16855호 부칙 제3조"→"지방세법", "구 상증법 §63"→"상증법" */
+function extractVersionlessNamePart(chunk: string): string {
+  return extractNamePart(
+    chunk
+      .trim()
+      .replace(/^구\s+/, "")
+      .replace(/\s+(?:법률|대통령령|총리령|[가-힣]*부령)\s*제\s*\d+\s*호[\s\S]*$/, "")
+      .replace(/\s*부칙[\s\S]*$/, ""),
+  );
+}
+
+function splitSegments(legalBasis: string): string[] {
+  return legalBasis
     .split(/[,;·+\n]/)
     .map((s) => s.trim())
     .filter(Boolean);
+}
 
-  const refs: { lawName: string; articleNum: string }[] = [];
+/** 인용 문자열에 개정본·부칙·「구」 조각이 있는가 — 조문 팝업 안내 문구용 */
+export function isVersionedCitation(legalBasis: string): boolean {
+  return splitSegments(legalBasis ?? "").some((seg) => VERSIONED_SEGMENT_RE.test(seg));
+}
+
+type ParsedSegment = {
+  text: string;
+  namePart: string;
+  articleNum: string | null;
+  ref: { lawName: string; articleNum: string } | null;
+};
+
+function parseSegments(legalBasis: string): ParsedSegment[] {
+  if (!legalBasis) return [];
+  const out: ParsedSegment[] = [];
   let baseLaw = ""; // 직전 본법 정식명 (시행령/시행규칙 접미 제외)
 
-  for (const seg of segments) {
+  for (const seg of splitSegments(legalBasis)) {
     const articleNum = extractArticleNum(seg);
+    const namePart = extractNamePart(seg);
+    const parsed: ParsedSegment = { text: seg, namePart, articleNum, ref: null };
+    out.push(parsed);
     if (!articleNum) continue; // 조문 없는 조각 skip
 
-    const namePart = extractNamePart(seg);
-    let lawName: string;
+    if (VERSIONED_SEGMENT_RE.test(seg)) {
+      // 개정본·부칙·「구」 — 현행 조문으로 열지 않는다. 뒤 단독 「시행령」이 현행 본법에 붙지 않게 끊는다.
+      baseLaw = "";
+      continue;
+    }
 
+    let lawName: string;
     if (!namePart) {
       // 법령명 없는 단독 § → 본법 불명. 직전 상속은 본법↔시행령 오인 위험 → skip
       continue;
@@ -68,10 +103,21 @@ export function parseLawRefsForModal(
       baseLaw = lawName.replace(/\s*시행(령|규칙)$/, "");
     }
 
-    refs.push({ lawName, articleNum });
+    parsed.ref = { lawName, articleNum };
   }
 
-  return refs;
+  return out;
+}
+
+/**
+ * 복합 인용 → 모달 조회용 ref 배열.
+ * 구분자: , ; · + 줄바꿈. "시행령"/"시행규칙" 단독은 직전 본법명을 상속.
+ * 개정본·부칙·「구」 조각은 ref를 만들지 않는다(VERSIONED_SEGMENT_RE).
+ */
+export function parseLawRefsForModal(
+  legalBasis: string,
+): { lawName: string; articleNum: string }[] {
+  return parseSegments(legalBasis).flatMap((s) => (s.ref ? [s.ref] : []));
 }
 
 /**
@@ -91,8 +137,10 @@ export function buildLawUrl(legalBasis: string): string {
   if (ref) {
     return `https://www.law.go.kr/법령/${encodeURIComponent(ref.lawName)}`;
   }
-  // 조문 없는 법령명만 — 약칭 해석 후 URL
-  const namePart = extractNamePart(legalBasis) || legalBasis.trim();
+  // 조문 없는 법령명만(또는 개정본·부칙·「구」 인용) — 약칭 해석 후 URL
+  const namePart = isVersionedCitation(legalBasis)
+    ? extractVersionlessNamePart(legalBasis)
+    : extractNamePart(legalBasis) || legalBasis.trim();
   const name = namePart ? resolveLawAlias(namePart) : "";
   return name ? `https://www.law.go.kr/법령/${encodeURIComponent(name)}` : "";
 }
@@ -121,6 +169,30 @@ export function extractClauseMarkers(text: string): string[] {
     if (CLAUSE_MARKERS.includes(ch) && !found.includes(ch)) found.push(ch);
   }
   return found;
+}
+
+/**
+ * 조문 팝업 하이라이트 마커 — **첫 ref가 가리키는 조문 범위**에서만 모은다.
+ *
+ * 팝업은 첫 ref 조문 하나만 여는데 마커를 legalBasis 전체에서 모으면, 「농어촌특별세법 §5①1호·③,
+ * 농어촌특별세법 시행령 §5②」에서 시행령의 ②가 법 §5의 ②(조합법인 등)로 강조됐다(RO2612 r2-pdf-robust-07).
+ * 첫 ref 조각 뒤로는 조문 없는 이어짐 조각(「③」)과 같은 조문을 이름 없이 되풀이한 조각(「§66⑦」)만 잇는다.
+ * ref가 없으면 종전대로 문자열 전체.
+ */
+export function extractFirstRefClauseMarkers(legalBasis: string): string[] {
+  const segs = parseSegments(legalBasis);
+  const first = segs.findIndex((s) => s.ref);
+  if (first < 0) return extractClauseMarkers(legalBasis);
+  const firstArticle = segs[first].ref?.articleNum;
+  const parts = [segs[first].text];
+  for (const s of segs.slice(first + 1)) {
+    if (s.articleNum === null || (!s.namePart && s.articleNum === firstArticle)) {
+      parts.push(s.text);
+      continue;
+    }
+    break;
+  }
+  return extractClauseMarkers(parts.join(" "));
 }
 
 /**

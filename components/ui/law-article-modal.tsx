@@ -12,6 +12,8 @@ import {
   parseLawRef,
   buildLawUrl,
   extractClauseMarkers,
+  extractFirstRefClauseMarkers,
+  isVersionedCitation,
   CLAUSE_MARKERS,
 } from "@/lib/utils/law-url";
 
@@ -117,10 +119,15 @@ export function LawArticleModal({ legalBasis, label, className }: Props) {
 
   const ref = parseLawRef(legalBasis);
   // 인용 항(項) 마커 — 본문 하이라이트용 (label 우선, 없으면 legalBasis). G-5.
+  // legalBasis는 팝업이 여는 첫 ref 조문 범위에서만 모은다 — 복합 인용의 다른 조문 항이 섞이지 않게.
   const highlightMarkers = useMemo(
-    () => new Set(extractClauseMarkers(label ?? legalBasis)),
+    () =>
+      new Set(
+        label != null ? extractClauseMarkers(label) : extractFirstRefClauseMarkers(legalBasis),
+      ),
     [label, legalBasis],
   );
+  const lawUrl = buildLawUrl(legalBasis);
 
   async function handleOpen() {
     setOpen(true);
@@ -129,7 +136,13 @@ export function LawArticleModal({ legalBasis, label, className }: Props) {
     // 리마운트 전까지 영영 "조회 실패" 로 남았다.
     if (state.status === "loading" || state.status === "ok") return;
     if (!ref) {
-      setState({ status: "error", message: "조문 정보를 파싱할 수 없습니다." });
+      setState({
+        status: "error",
+        // 개정본·부칙·「구」 인용은 현행 조문 팝업으로 열지 않는다(lib/utils/law-url.ts VERSIONED_SEGMENT_RE)
+        message: isVersionedCitation(legalBasis)
+          ? "개정 전 법령·부칙 인용은 현행 조문과 다를 수 있어 조문 팝업으로 열지 않습니다."
+          : "조문 정보를 파싱할 수 없습니다.",
+      });
       return;
     }
     setState({ status: "loading" });
@@ -189,14 +202,16 @@ export function LawArticleModal({ legalBasis, label, className }: Props) {
         </div>
 
         <DialogFooter className="border-t-0 bg-transparent pt-2">
-          <a
-            href={buildLawUrl(legalBasis)}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-xs text-primary hover:underline"
-          >
-            국가법령정보센터에서 보기 ↗
-          </a>
+          {lawUrl && (
+            <a
+              href={lawUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-xs text-primary hover:underline"
+            >
+              국가법령정보센터에서 보기 ↗
+            </a>
+          )}
         </DialogFooter>
       </DialogContent>
     </Dialog>
