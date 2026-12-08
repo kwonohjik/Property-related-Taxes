@@ -609,6 +609,8 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
   // (§63③ 할증·1997~1999 「평가기준일 전 3개월」 확인 필요 등)가 결과에서 사라졌다.
   // 간편평가(V1)는 §54①·④ 연혁(U-19) + §63③ 할증 고지 — 결과 화면 간편 평가조서와 같은 목록.
   let engineNotices: string[] = [];
+  // 부표1 ⑥ 단가 echo — 보충평가(§63①1호가목)로 평가했을 때만 엔진이 쓴 종가평균(할증 전)
+  let listedStockClosingAvg: number | undefined;
   // §60② 시가(시가·감정가액·매매사례가액) — 최대주주 할증·연혁 고지는 평가액과 같은 헬퍼(resolveEstateItemValue)
   const stockMv = resolveStockMarketValuePremium(item, valuationDate);
   const mvSuffix = stockMv && stockMv.percent > 0 ? ` (최대주주 할증 ${stockMv.percent}% 포함)` : "";
@@ -628,7 +630,9 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
     // 상장 §63①1호가목 평균액 = §60①1호 「시가로 본다」 / 비상장 §63①1호나목 순손익·순자산 = 보충적 평가(장부가액 아님)
     method = isListed ? "market_value" : "standard_price";
     label = isListed ? "상장주식 평가액" : "비상장주식 평가액(간편)";
-    engineNotices = computeStockValuationDetail(item, valuationDate).notices;
+    const detail = computeStockValuationDetail(item, valuationDate);
+    engineNotices = detail.notices;
+    listedStockClosingAvg = detail.listedStockClosingAvg;
   }
 
   return {
@@ -648,6 +652,7 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
         : []),
       ...engineNotices,
     ],
+    ...(listedStockClosingAvg !== undefined ? { listedStockClosingAvg } : {}),
   };
 }
 

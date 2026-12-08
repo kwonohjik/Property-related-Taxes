@@ -18,13 +18,13 @@ import { describe, it, expect } from "vitest";
 import { calcGiftTax } from "@/lib/tax-engine/gift-tax";
 import type { GiftTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
 
-// category "cash"는 평가 단순화용 (엔진은 isFarmlandGiftReduction을 종류로 게이트하지 않음 — 기존 §71 테스트 동일).
+// 감면 농지는 real_estate_land — 엔진은 토지에만 §71 감면을 적용한다(RO2612 서식 대조). 시가 입력이라 평가액 = marketValue.
 const mixed: GiftTaxInput = {
   giftDate: "2024-05-01",
   donorRelation: "lineal_ascendant_adult",
   donor: "father",
   giftItems: [
-    { id: "farm", category: "cash", name: "농지", marketValue: 200_000_000, isFarmlandGiftReduction: true },
+    { id: "farm", category: "real_estate_land", name: "농지", marketValue: 200_000_000, isFarmlandGiftReduction: true },
     { id: "etc", category: "cash", name: "현금(비농지)", marketValue: 800_000_000 },
   ],
   priorGiftsWithin10Years: [],
@@ -71,7 +71,7 @@ describe("R-2 — 혼합 + 한도 구속 (㉮ 부분감면)", () => {
   const r = calcGiftTax({
     ...mixed,
     giftItems: [
-      { id: "farm", category: "cash", name: "농지", marketValue: 800_000_000, isFarmlandGiftReduction: true },
+      { id: "farm", category: "real_estate_land", name: "농지", marketValue: 800_000_000, isFarmlandGiftReduction: true },
       { id: "etc", category: "cash", name: "현금(비농지)", marketValue: 200_000_000 },
     ],
   });

@@ -10,6 +10,7 @@
  */
 
 import { computePriorGiftAddition } from "@/lib/tax-engine/gift-tax-filing-form-besshi10";
+import { safeMultiply } from "@/lib/tax-engine/tax-utils";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { FilingFormRow } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { PropertyValuationResult } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -83,8 +84,10 @@ export function resolveRow14(
 
 /**
  * 본문 당기 증여재산 행 — 조특법 특례 스트림 자산은 뺀다(RO2612 B2-04).
- * 「상증칙」 별지 제10호서식 작성방법 5: ⑰ = 부표1 ⑨ + 별지 제10호의2서식 부표의 특례 한도 초과분 —
- * 특례 자산은 별지 제10호의2서식 부표에 적고 기본세율 신고용 부표1에는 일반 증여재산만 적는다.
+ * 특례 자산은 별지 제10호의2서식(부표)에 적고 기본세율 신고용 부표1에는 일반 증여재산만 적는다.
+ * 가업승계 주식의 기본세율 적용분(사업무관자산 비율분 + 한도 초과분)은 별지 제10호의2서식 부표 2
+ * ⑬ 「증여재산가액 (① - ⑫)」으로 계산해 같은 부표 2 작성방법 7에 따라 별지 제10호서식 ⑰에 적는다 —
+ * 그래서 부표1 ⑨에는 들어가지 않는다(RO2612 서식 대조).
  * `specialStreamItemIds`는 엔진 echo(특례 적격일 때만) — 미적격이면 전 자산이 일반 과세라 그대로 둔다.
  */
 export function buppyo1CurrentGiftResults(
@@ -123,7 +126,8 @@ export function computeRow15(
  * 「영농농지 = §71 감면 농지」는 코드표 문언에서 읽은 것이다 — 국세청 작성 예시 대조는 확인 필요.
  */
 export function buppyo1PropertyClassCode(item: EstateItem | undefined): "A11" | "A14" {
-  return item?.isFarmlandGiftReduction ? "A14" : "A11";
+  // 감면 토글은 토지에만 노출된다 — 카테고리를 바꾼 뒤 남은 플래그는 엔진도 보지 않는다(RO2612 서식 대조)
+  return item?.category === "real_estate_land" && item.isFarmlandGiftReduction ? "A14" : "A11";
 }
 
 /**
@@ -140,7 +144,34 @@ export function buppyo1PropertyClassCode(item: EstateItem | undefined): "A11" | 
  */
 export function buppyo1QuantityOrArea(item: EstateItem | undefined): number | undefined {
   if (!item) return undefined;
-  if (item.listedStockShares) return item.listedStockShares;
+  // 상장주식일 때만 — 카테고리를 바꿔도 `listedStockShares`가 남는다(RO2612 서식 대조)
+  if (item.category === "listed_stock") return item.listedStockShares || undefined;
   if (item.category.startsWith("real_estate") && item.areaSqm) return item.areaSqm;
   return undefined;
+}
+
+/**
+ * ⑥ 단가 — 상장주식만, 엔진이 실제로 쓴 1주당 종가평균(할증 전 · 상장주식 평가조서 ⑨) echo.
+ * 입력칸 `listedStockAvgPrice`는 쓰지 않는다 — 일별 그룹 입력이 있으면 엔진은 그 평균을 쓰고,
+ * 카테고리를 바꾼 뒤에도 값이 남는다. 시가·감정가로 평가한 행은 echo가 없어 공란이다.
+ * 서식 작성방법에 ⑥ 정의 문언은 없다 — 할증 전 값은 사용자 결정(2026-12-08).
+ */
+export function buppyo1UnitPrice(
+  item: EstateItem | undefined,
+  vr: PropertyValuationResult,
+): number | undefined {
+  if (item?.category !== "listed_stock") return undefined;
+  return vr.listedStockClosingAvg || undefined;
+}
+
+/**
+ * ⑥ 단가 각주 대상 — ⑤ × ⑥ ≠ ⑦인 상장주식 행(§63③ 최대주주 할증·§63②3호 증자 신주 배당차액이 ⑦에 반영).
+ */
+export function buppyo1UnitPriceDiffers(
+  item: EstateItem | undefined,
+  vr: PropertyValuationResult,
+): boolean {
+  const qty = buppyo1QuantityOrArea(item);
+  const unit = buppyo1UnitPrice(item, vr);
+  return qty !== undefined && unit !== undefined && safeMultiply(qty, unit) !== vr.valuatedAmount;
 }

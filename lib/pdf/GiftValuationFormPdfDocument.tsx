@@ -28,7 +28,10 @@ import {
   buppyo1CurrentGiftResults,
   buppyo1PropertyClassCode,
   buppyo1QuantityOrArea,
+  buppyo1UnitPrice,
+  buppyo1UnitPriceDiffers,
 } from "@/lib/calc/gift-valuation-besshi";
+import { VALUATION } from "@/lib/tax-engine/legal-codes";
 import type {
   EstateItem,
   FilingFormRow,
@@ -137,6 +140,7 @@ const t = StyleSheet.create({
     padding: 4,
     fontSize: 7,
   },
+  footnote: { fontSize: 6.5, marginTop: 3 },
   footer: { fontSize: 6.5, textAlign: "right", marginTop: 3, color: "#374151" },
 });
 
@@ -212,6 +216,8 @@ export interface GiftValuationFormPdfProps {
   besshi10Rows?: FilingFormRow[];
   /** 특례 스트림 자산 id 엔진 echo — 본문에서 뺀다 (화면과 같다, RO2612 B2-04) */
   specialStreamItemIds?: string[];
+  /** 가업승계 사업무관자산 비율분 엔진 echo — 있으면 부표 2 ⑬ → 별지10호 ⑰ 각주 한 줄 (화면 안내와 같다, RO2612 서식 대조) */
+  familyBusinessNonBusinessPortion?: number;
   publicInterestExclusion?: number;
   publicTrustExclusion?: number;
   disabledTrustExclusion?: number;
@@ -234,6 +240,7 @@ export function GiftValuationFormPdfPage({
   donorPaidTax = 0,
   besshi10Rows,
   specialStreamItemIds,
+  familyBusinessNonBusinessPortion = 0,
   publicInterestExclusion = 0,
   publicTrustExclusion = 0,
   disabledTrustExclusion = 0,
@@ -258,6 +265,10 @@ export function GiftValuationFormPdfPage({
     disabledTrustExclusion,
   );
   const row9 = computeRow9(currentGiftResults);
+  // ⑥ 단가(할증 전 종가평균)와 ⑦이 ⑤ × ⑥으로 맞지 않는 상장주식 행이 있으면 각주 (화면과 같은 판정)
+  const hasUnitPriceDiff = currentGiftResults.some((vr) =>
+    buppyo1UnitPriceDiffers(itemMap.get(vr.estateItemId), vr),
+  );
   const row14 = resolveRow14(besshi10Rows, aggregatedGiftValue, grossGiftValue, exemptAmount, debtAssumed, donorPaidTax);
   const row15 = computeRow15(
     row9,
@@ -273,7 +284,7 @@ export function GiftValuationFormPdfPage({
     const propertyCode = item ? toEstateItemTypeCode(item.category) : "12";
     const methodCode = item ? toEstateItemValuationMethodCode(item, vr) : "08";
     const quantityOrArea = buppyo1QuantityOrArea(item);
-    const unitPrice = item?.listedStockAvgPrice;
+    const unitPrice = buppyo1UnitPrice(item, vr);
     return [
       buppyo1PropertyClassCode(item),
       propertyTypeText(propertyCode),
@@ -340,6 +351,21 @@ export function GiftValuationFormPdfPage({
         <SumRow label="⑭ 증여재산가산액" amount={row14} />
         <SumRow label="⑮ 합계" amount={row15} total />
       </View>
+
+      {hasUnitPriceDiff && (
+        <Text style={t.footnote}>
+          ※ 상장주식 행의 ⑥ 단가는 할증 전 1주당 종가평균(상장주식 평가조서 ⑨)입니다. ⑦ 평가가액에는 최대주주 등
+          할증({VALUATION.LISTED_STOCK_PREMIUM})이나 증자 신주 배당차액 차감({VALUATION.CAPITAL_INCREASE_UNLISTED})이
+          반영되어 있어 ⑤ 수량 × ⑥ 단가와 다릅니다.
+        </Text>
+      )}
+      {familyBusinessNonBusinessPortion > 0 && (
+        <Text style={t.footnote}>
+          ※ 가업승계 사업무관자산 비율분 {fmt(familyBusinessNonBusinessPortion)}원은 이 부표 1에 적지 않습니다 — 별지
+          제10호의2서식 부표 2 ⑬(① − ⑫)으로 계산해 별지 제10호서식 ⑰ 증여재산가액에 더합니다(한도 초과분이 있으면
+          그것도 ⑬에 포함).
+        </Text>
+      )}
 
       <View style={t.attach}>
         <Text>첨부서류: 증여재산 증명서류 (예: 잔고증명서, 예금통장 사본 등)</Text>

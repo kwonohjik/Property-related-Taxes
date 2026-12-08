@@ -140,6 +140,11 @@ export function CategoryChangeDialog({
             <div className="rounded-md border border-emerald-200 bg-emerald-50/40 dark:bg-emerald-900/20 dark:border-emerald-800 p-3 text-xs text-emerald-800 dark:text-emerald-200">
               ✓ 그룹 내 변경 — 자산명·평가액·소재지·기준시가·임대보증금·저당권·§14
               토글 등 모든 필드가 보존됩니다.
+              {item.isFarmlandGiftReduction && newCategory !== "real_estate_land" && (
+                <span data-testid={`category-change-farmland-cleared-${item.id}`}>
+                  {" "}단, 영농자녀 농지 증여세 감면 신청은 토지에서만 할 수 있어 해제됩니다.
+                </span>
+              )}
             </div>
           )}
 

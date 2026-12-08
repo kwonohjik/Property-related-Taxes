@@ -28,7 +28,7 @@ const grandchild = {
   ...base,
   donor: "grandparent",
   isGenerationSkip: true,
-  giftItems: [{ id: "farm", category: "cash", name: "농지", marketValue: 500_000_000, isFarmlandGiftReduction: true }],
+  giftItems: [{ id: "farm", category: "real_estate_land", name: "농지", marketValue: 500_000_000, isFarmlandGiftReduction: true }],
 } as unknown as GiftTaxInput;
 
 const mixed = {
@@ -36,7 +36,7 @@ const mixed = {
   donor: "father",
   isGenerationSkip: false,
   giftItems: [
-    { id: "farm", category: "cash", name: "농지", marketValue: 200_000_000, isFarmlandGiftReduction: true },
+    { id: "farm", category: "real_estate_land", name: "농지", marketValue: 200_000_000, isFarmlandGiftReduction: true },
     { id: "etc", category: "cash", name: "현금", marketValue: 800_000_000 },
   ],
 } as unknown as GiftTaxInput;

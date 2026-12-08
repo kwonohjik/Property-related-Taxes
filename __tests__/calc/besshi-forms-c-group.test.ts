@@ -25,7 +25,7 @@ const farmlandB: GiftTaxInput = {
   donorRelation: "lineal_ascendant_adult",
   donor: "father",
   giftItems: [
-    { id: "B", category: "cash", name: "농지B", marketValue: 813_066_000, isFarmlandGiftReduction: true },
+    { id: "B", category: "real_estate_land", name: "농지B", marketValue: 813_066_000, isFarmlandGiftReduction: true },
   ],
   priorGiftsWithin10Years: [
     { giftDate: "2015-01-19", giftAmount: 50_000_000, donor: "father", giftTaxPaid: 0, giftTaxBase: 0, computedTax: 0, isHeir: false },

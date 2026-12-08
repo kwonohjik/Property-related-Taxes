@@ -745,7 +745,7 @@ export interface EstateItem extends EstateLocationFields, EstateItemSavingsField
    */
   isSpecialTreatmentAsset?: boolean;
 
-  /** 조특법 §71① 영농자녀 농지 증여세 감면 대상 자산 (gift-farmland-reduction-71). UI 노출은 농지만. undefined=일반. */
+  /** 조특법 §71① 영농자녀 농지 증여세 감면 대상 자산 (gift-farmland-reduction-71). UI 노출은 농지만. undefined=일반. 엔진(deriveFarmlandReduction)도 real_estate_land만 감면 대상으로 본다 — 다른 카테고리의 true는 무시. */
   isFarmlandGiftReduction?: boolean;
   /** §47① 합산배제증여재산(§41의3·§41의5 등). true→§47② 10년합산 격리 + §55①3호 과세표준(증여이익−3천만, §53·§54 미적용) + §56 일반세율. false/undef→일반(현행 보존). */
   isAggregationExcludedGift?: boolean;
@@ -942,6 +942,12 @@ export interface PropertyValuationResult {
    * UI/PDF가 본 echo를 single source로 사용 — UI 재계산 금지.
    */
   besshiData?: ListedStockBesshiData;
+  /**
+   * 상장주식 보충평가(§63①1호가목)에서 엔진이 실제로 쓴 1주당 종가평균 echo(할증 전 — 상장주식 평가조서 ⑨).
+   * 일별 그룹 입력이 있으면 그 평균이다(입력칸 `listedStockAvgPrice`와 다를 수 있다).
+   * 증여 부표1 ⑥ 단가 표시 전용 — 시가·감정가 경로와 그 밖 자산은 undefined. 세액 경로는 읽지 않는다.
+   */
+  listedStockClosingAvg?: number;
 }
 
 // ============================================================

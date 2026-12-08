@@ -120,6 +120,7 @@ export function GiftSelectedBesshiPages({
           donorPaidTax={giftResult.donorPaidTaxGrossUp?.donorPaidTax}
           besshi10Rows={besshi10Rows}
           specialStreamItemIds={giftResult.specialStreamItemIds}
+          familyBusinessNonBusinessPortion={giftResult.familyBusinessNonBusinessPortion}
           publicInterestExclusion={giftResult.publicInterestExclusion}
           publicTrustExclusion={giftResult.publicTrustExclusion}
           disabledTrustExclusion={giftResult.disabledTrustExclusion}

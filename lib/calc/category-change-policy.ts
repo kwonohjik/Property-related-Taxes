@@ -5,7 +5,7 @@
  *
  * 정책:
  *   - id·name·heirAllocations: 항상 보존
- *   - 그룹 내 변경: 전 필드 보존
+ *   - 그룹 내 변경: 전 필드 보존 (단, 토지 전용 §71 감면 플래그는 토지가 아니면 지운다)
  *   - 그룹 간 변경: marketValue ↔ leaseDeposit 매핑 + 비호환 필드 자동 손실
  *   - deemedCategory: isDeemedCategoryCompatible 호환 시만 보존
  *
@@ -59,9 +59,14 @@ export function pickPreservedFields({
   const oldGroup = getCategoryGroup(item.category);
   const newGroup = getCategoryGroup(newCategory);
 
+  // 조특법 §71 영농자녀 농지 감면 토글은 토지에만 노출된다(EstateItemEditor) — 토지가 아닌 카테고리로 바꾸면
+  // 사용자가 끌 수 없는 잔존 플래그가 되므로 지운다(그룹 내 변경 포함, RO2612 서식 대조).
+  const farmlandFlag: Partial<EstateItem> =
+    newCategory === "real_estate_land" ? {} : { isFarmlandGiftReduction: undefined };
+
   // 그룹 내 변경 — 전 필드 보존
   if (oldGroup === newGroup) {
-    return { ...item, category: newCategory };
+    return { ...item, category: newCategory, ...farmlandFlag };
   }
 
   // 그룹 간 변경 — 호환 필드만
@@ -128,6 +133,7 @@ const LOSS_TRACKED_KEYS = [
   "deemedCategory",
   "farmingCategory",
   "familyBusinessCategory",
+  "isFarmlandGiftReduction",
 ] as const satisfies ReadonlyArray<keyof EstateItem>;
 
 export type LossFieldKey = (typeof LOSS_TRACKED_KEYS)[number];
@@ -150,6 +156,7 @@ export const LOSS_FIELD_LABELS: Record<LossFieldKey, string> = {
   deemedCategory: "간주상속재산 분류",
   farmingCategory: "영농상속 자산 분류",
   familyBusinessCategory: "가업상속 자산 분류",
+  isFarmlandGiftReduction: "영농자녀 농지 증여세 감면",
 };
 
 /**
@@ -164,6 +171,10 @@ export function computeLossFields(
   preserved: Partial<EstateItem>,
 ): LossFieldKey[] {
   return LOSS_TRACKED_KEYS.filter(
-    (k) => item[k] !== undefined && preserved[k] === undefined,
+    (k) =>
+      item[k] !== undefined &&
+      preserved[k] === undefined &&
+      // §71 감면 토글을 끈 토지(false)는 지울 신청이 없다 — 「감면 삭제」로 띄우지 않는다.
+      !(k === "isFarmlandGiftReduction" && item[k] !== true),
   );
 }

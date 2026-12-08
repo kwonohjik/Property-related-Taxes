@@ -76,6 +76,8 @@ export interface StockValuationDetail {
    * 산식 폴백·계산 불가는 빈 배열.
    */
   notices: string[];
+  /** 상장주식 보충평가에서 엔진이 쓴 1주당 종가평균 echo(할증 전 — 평가조서 ⑨). 그 밖 경로는 undefined. */
+  listedStockClosingAvg?: number;
 }
 
 /**
@@ -98,7 +100,7 @@ export function computeStockValuationDetail(item: EstateItem, valuationDate?: st
     //    여기만 `{}`였다(대장 IG-053 근거가 예고한 지점).
     try {
       const r = evaluateListedStock(item, { valuationDate });
-      return { amount: r.valuatedAmount, notices: r.warnings };
+      return { amount: r.valuatedAmount, notices: r.warnings, listedStockClosingAvg: r.besshiData?.page1Values.closingAvg };
     } catch {
       // 산식 폴백 — §63②3호만 우선 (기존 동작 호환)
       if (item.isCapitalIncreaseUnlistedShare) {
