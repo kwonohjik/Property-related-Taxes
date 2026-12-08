@@ -517,7 +517,10 @@ export function evaluateEstateItem(
         breakdown: [
           { label: "기타재산 평가액", amount, lawRef: VALUATION.INTANGIBLE },
         ],
-        warnings: ["기타재산 — 유형에 맞는 평가 방법 세무사 확인 권장"],
+        // 증여이익 계산기 이관분(§33~§45의5 법정 산식 산정액)은 평가 방법을 고를 재산이 아니다 — 경고 없음.
+        warnings: item.isStatutoryFormulaValue
+          ? []
+          : ["기타재산 — 유형에 맞는 평가 방법 세무사 확인 권장"],
       };
     }
   }
