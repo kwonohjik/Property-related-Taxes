@@ -2,7 +2,7 @@
  * RO2612 A1 — 결과 맨 위 금액(헤드라인) 축 단일화: 결과 PDF·이력 카드·이력 드로어가 결과 화면과 같은 값을 띄운다.
  * 정본: `lib/calc/result-headline-tax.ts`. 각 케이스는 실제 엔진 결과(저장 왕복 근사 JSON)로 잰다.
  *
- * pdf-core-02 / pdf-core-03 / pdf-transfer-01·02·06 / history-restore-01·02·03·05·07·08·09
+ * pdf-core-02 / pdf-core-03 / pdf-transfer-01·02·06 / history-restore-01·02·03·04·05·07·08·09
  */
 import { describe, it, expect } from "vitest";
 import type { ReactElement } from "react";
@@ -17,6 +17,13 @@ import { extractResultSummaryItems } from "@/components/history/HistoryDetailDra
 import { extractTotalTax } from "@/lib/calc/result-headline-tax";
 import { historyHeadlineLabel } from "@/lib/calc/result-headline-tax";
 import { extractStockValuationTotal } from "@/lib/calc/result-headline-tax";
+import { aggregateToFilingResult } from "@/components/calc/results/BundledAllocationCard";
+import { calculateStockTransferTax } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
+import { calculateStockTransferTaxAggregate } from "@/lib/tax-engine/stock-transfer/stock-transfer-tax";
+import type { StockTransferInput } from "@/lib/tax-engine/stock-transfer/types/stock-transfer.types";
+import type { EstateItem, Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import { buildInheritanceSummaryRows } from "@/lib/pdf/inheritance-summary-rows";
 import { EXAMPLE_INPUT } from "../tax-engine/inheritance/fixtures/comprehensive-case-pdf.fixture";
 import { makeMockRates, baseTransferInput } from "../tax-engine/_helpers/mock-rates";
 
@@ -39,6 +46,8 @@ const pdf = (taxType: string, r: unknown, selectedSectionIds?: string[]) =>
   collect(ResultPdfDocument({ taxType, taxTypeLabel: "BADGE", createdAt: "2026-12-08", resultData: rt(r), inputData: {}, selectedSectionIds }));
 /** 맨 위 카드 = 「세금 계산 결과서」 배지 뒤 첫 두 문자열(라벨·금액) */
 const hero = (t: string[]) => { const i = t.indexOf("BADGE"); return t.slice(i + 1, i + 3); };
+/** 맨 위 카드 보조 줄 — 라벨·금액 바로 뒤 n개 */
+const heroSub = (t: string[], count: number) => { const i = t.indexOf("BADGE"); return t.slice(i + 3, i + 3 + count); };
 const after = (t: string[], label: string) => { const i = t.indexOf(label); return i < 0 ? undefined : t[i + 1]; };
 const won = (v: number) => v.toLocaleString();
 
@@ -167,6 +176,13 @@ describe("양도 다건 — 경정청구·§111③ 기납부 정산·가산세 2
     expect(after(t, "이번에 납부할 세액")).toBe(won(agg.settlementAdditionalPayable));
     expect(after(t, "이번에 납부할 지방소득세")).toBe(won(agg.settlementLocalPayable));
     expect(t.filter((x) => x === "납부할 세액").length).toBe(2); // 맨 위 + 표 마지막
+    // 보조 줄 — 정산 전 「결정세액·지방소득세」가 아니라 헤드라인이 어떻게 나왔는지(세액 합계 − 기납부)
+    expect(heroSub(t, 2)).toEqual([
+      `세액 합계 (기납부 차감 전) ${won(agg.totalTax)}`,
+      `기납부세액 (국세·지방소득세) 차감 ${won(22_000_000)}`,
+    ]);
+    expect(agg.totalTax - 22_000_000).toBe(screen);
+    expect(t).not.toContain(`지방소득세 ${won(agg.localIncomeTax)}`);
     expect(extractTotalTax(rt(agg))).toBe(won(screen));
     const items = extractResultSummaryItems(rt(agg), "transfer");
     expect(items.find((i) => i.label === "납부할 세액")?.value).toBe(won(screen));
@@ -209,9 +225,8 @@ describe("종부세 — 종합 납부 합계와 재산세(참고) 보조 줄 (pd
 });
 
 describe("이력 드로어 — 카드와 같은 정본 (history-restore-03·08·09)", () => {
-  it("겸용주택·주식 다종목: 드로어가 쓰는 extractTotalTax도 값이 나온다(사본 제거)", () => {
+  it("겸용주택: 드로어가 쓰는 extractTotalTax도 값이 나온다(사본 제거)", () => {
     expect(extractTotalTax({ mode: "mixed-use", result: { total: { totalPayable: 241_893_287 } } })).toBe(won(241_893_287));
-    expect(extractTotalTax({ totalFinalTax: 17_900_000, settlementTotalDue: 17_900_000 })).toBe(won(17_900_000));
   });
 
   it("양도 단건 요약에 장기보유특별공제 행(longTermHoldingDeduction)", () => {
@@ -223,5 +238,126 @@ describe("이력 드로어 — 카드와 같은 정본 (history-restore-03·08·
 
   it("주식 평가: 평가액 leaf가 카드·드로어 공용", () => {
     expect(extractStockValuationTotal({ totalValuationAmount: 123_456_789 })).toBe(won(123_456_789));
+  });
+});
+
+describe("종부세 보조 줄 — 주택분은 주택분 과세 대상일 때만 (pdf-core-03 후속)", () => {
+  it("토지만(주택분 과세 대상 아님): 「주택분 총납부세액」 줄이 없다", () => {
+    const r = calculateComprehensiveTax({ assessmentYear: 2024, isOneHouseOwner: false, properties: [],
+      landAggregate: { landList: [{ id: "l1", officialLandPrice: 3_000_000_000, propertyTaxBase: 0, propertyTaxAmount: 0 }] },
+    } as never);
+    expect(r.isSubjectToHousingTax).toBe(false);
+    const t = pdf("comprehensive_property", r);
+    expect(t.some((x) => x.startsWith("주택분 총납부세액 "))).toBe(false); // 보조 줄(「라벨 금액」 한 문자열)
+  });
+});
+
+describe("양도 일괄(bundled) 수정신고·경정청구 — 어댑터 경유 PDF도 같은 축 (pdf-transfer-01 일괄)", () => {
+  const props = [land("A", { transferPrice: 600_000_000, acquisitionPrice: 300_000_000, acquisitionDate: new Date("2014-01-01"), transferDate: new Date("2024-05-01") })];
+
+  it("일괄 경정청구: aggregateToFilingResult → PDF 맨 위 = 환급 청구세액", () => {
+    const agg = calculateTransferTaxAggregate({ taxYear: 2024, annualBasicDeductionUsed: 0, properties: props,
+      amendment: am({ originalDeterminedTax: 150_000_000, correctionKind: "refund_claim", claimReasonType: "ordinary" }),
+    } as never, rates);
+    const refund = agg.amendmentDetail!.refundTax!;
+    expect(refund).toBeGreaterThan(0);
+    expect(hero(pdf("transfer", aggregateToFilingResult(agg)))).toEqual(["환급 청구세액", won(refund)]);
+  });
+
+  it("일괄 수정신고: PDF 맨 위 = 수정신고 추가 납부세액 · 참고 줄은 전체 세액", () => {
+    const agg = calculateTransferTaxAggregate({ taxYear: 2024, annualBasicDeductionUsed: 0, properties: props,
+      amendment: am({ originalDeterminedTax: 10_000_000 }),
+    } as never, rates);
+    const d = agg.amendmentDetail!;
+    expect(d.totalPayable).not.toBe(agg.totalTax);
+    const t = pdf("transfer", aggregateToFilingResult(agg));
+    expect(hero(t)).toEqual(["수정신고 추가 납부세액", won(d.totalPayable)]);
+    expect(t).toContain(`참고 · 수정 후 전체 세액 ${won(agg.totalTax)}`);
+  });
+
+  it("부담부증여 결과면 참고 줄을 「(양도세분)」으로 한정한다 — 화면 AmendmentResultCard totalScopeNote와 같은 문구", () => {
+    const agg = calculateTransferTaxAggregate({ taxYear: 2024, annualBasicDeductionUsed: 0, properties: props,
+      amendment: am({ originalDeterminedTax: 10_000_000 }),
+    } as never, rates);
+    const withBg = { ...aggregateToFilingResult(agg), transferBurdenedGiftBreakdown: { cards: [] } };
+    expect(pdf("transfer", withBg)).toContain(`참고 · 수정 후 전체 세액 (양도세분) ${won(agg.totalTax)}`);
+  });
+});
+
+describe("상속 §74 징수유예 + 과소신고 — PDF·이력 헤드라인 = 별지9호 ㊶ (pdf-core-02 부수 시나리오)", () => {
+  const DEATH = "2026-06-01";
+  const GAP = { id: "gap", relation: "child", name: "갑", birthDate: "1970-01-01", isHeir: true } as Heir;
+  const items = [
+    { id: "e1", category: "real_estate_land", name: "토지", marketValue: 3_000_000_000, heirAllocations: [{ heirId: "gap", amount: 3_000_000_000 }] },
+    { id: "e2", category: "other", name: "국가지정문화유산", marketValue: 1_000_000_000, culturalHeritageType: "designated", heirAllocations: [{ heirId: "gap", amount: 1_000_000_000 }] },
+  ] as EstateItem[];
+  const input = (over: Partial<InheritanceTaxInput>) => ({
+    decedentType: "resident", deathDate: DEATH, estateItems: items, funeralExpense: 0, funeralIncludesBongan: false, debts: 0,
+    preGiftsWithin10Years: [], heirs: [GAP], deductionInput: { heirs: [GAP], deathDate: DEATH }, creditInput: { isFiledOnTime: true }, ...over,
+  }) as InheritanceTaxInput;
+
+  it("징수유예 + 과소신고가산세: PDF 맨 위 = ㊶ = 과세 요약 마지막 행 · 이력 카드·드로어도 같은 값", () => {
+    const h = calcInheritanceTax(input({ filingPenalty: { filingStatus: "on_time", isUnderReported: true, originalFiledTax: 0 } } as Partial<InheritanceTaxInput>));
+    const deferred = h.culturalHeritageDeferredTax ?? 0;
+    expect(deferred, "전제: 징수유예").toBeGreaterThan(0);
+    expect(h.underreportPenalty ?? 0, "전제: 과소신고가산세").toBeGreaterThan(0);
+    const b41 = buildFilingForm9Data(h, [GAP], DEATH).values?.["㊶"] as number;
+    expect(b41).not.toBe(h.totalPayableWithPenalty); // 종전 헤드라인(결정세액 + 가산세)과 다른 값이어야 시나리오가 성립
+    const summaryTotal = buildInheritanceSummaryRows(h).filter((x) => x.label.startsWith("총 납부세액")).at(-1);
+    expect(summaryTotal?.amount).toBe(b41);
+    const t = pdf("inheritance", h);
+    expect(hero(t)).toEqual([summaryTotal!.label, won(b41)]);
+    expect(heroSub(t, 3)).toEqual([
+      `결정세액 ${won(h.finalTax)}`,
+      `징수유예 차감 ${won(Math.min(deferred, h.finalTax))}`,
+      `가산세 ${won((h.underreportPenalty ?? 0) + (h.latePaymentPenalty ?? 0))}`,
+    ]);
+    expect(extractTotalTax(rt(h))).toBe(won(b41));
+    const items2 = extractResultSummaryItems(rt(h), "inheritance");
+    expect(items2.find((i) => i.label === summaryTotal!.label)?.value).toBe(won(b41));
+  });
+
+  it("징수유예만(가산세 없음): 맨 위 = 결정세액 − 징수유예(㊶)", () => {
+    const h = calcInheritanceTax(input({}));
+    expect(h.culturalHeritageDeferredTax ?? 0).toBeGreaterThan(0);
+    expect(h.totalPayableWithPenalty).toBeUndefined();
+    const b41 = buildFilingForm9Data(h, [GAP], DEATH).values?.["㊶"] as number;
+    expect(b41).toBeLessThan(h.finalTax);
+    expect(hero(pdf("inheritance", h))[1]).toBe(won(b41));
+    expect(extractTotalTax(rt(h))).toBe(won(b41));
+  });
+});
+
+describe("주식 이력 「납부세액」 = 결과 화면 총 납부세액(지방소득세 포함) (history-restore-04 · 사용자 결정)", () => {
+  const base = (o: Partial<StockTransferInput> = {}): StockTransferInput => ({
+    marketType: "unlisted", isMajorShareholder: false, selfShareRatio: 0, selfMarketCap: 0, isLargestShareholderGroup: false,
+    combinedShareRatio: 0, combinedMarketCap: 0, priorYearEndDate: new Date("2023-12-31"), isQualifyingBlockShareholder: false,
+    isHeavyRealEstateForRate: false, isHeavyRealEstateForValuation: false, isSmallMediumEnterprise: false, isMidsizeEnterprise: false,
+    isListedSmallShareholder: false, isVentureCompany: false, isKOTCTrading: false, acquisitionDate: new Date("2021-01-01"),
+    transferDate: new Date("2024-06-01"), shareCount: 100, totalIssuedShares: 1_000_000, acquisitionCause: "purchase",
+    transferPriceMode: "actual", perShareTransferPrice: 500_000, acquisitionMode: "actual", perShareAcquisitionPrice: 100_000,
+    acquiredBeforeListing: false, tradingHaltAtTransfer: false, bookLost: false, expenseMode: "actual", actualExpenses: 0,
+    filingType: "preliminary", filingDate: new Date("2024-08-31"), isElectronicFiling: false, filingViolation: "none",
+    isFraudulent: false, isInternationalTransaction: false, realEstateGroupBasicDeductionUsed: 0, ...o,
+  } as StockTransferInput);
+
+  it("단건: finalTax + localIncomeTax (화면 「총 납부세액 (양도세 + 지방세)」)", () => {
+    const r = calculateStockTransferTax(base());
+    expect(r.localIncomeTax, "전제: 지방소득세 있음").toBeGreaterThan(0);
+    expect(extractTotalTax(rt(r))).toBe(won(r.finalTax + r.localIncomeTax));
+  });
+
+  it("단건 무신고(가산세는 finalTax에 포함): 화면 총액과 같다", () => {
+    const r = calculateStockTransferTax(base({ filingViolation: "non_report" }));
+    expect(r.underReportPenalty ?? 0, "전제: 가산세").toBeGreaterThan(0);
+    expect(extractTotalTax(rt(r))).toBe(won(r.finalTax + r.localIncomeTax));
+  });
+
+  it("다종목: totalFinalTax + totalLocalIncomeTax (화면 「합계」) · 실제 모양은 settlement 중첩", () => {
+    const agg = calculateStockTransferTaxAggregate([base({ transferDate: new Date("2024-02-01") }), base({ transferDate: new Date("2024-09-01"), filingDate: new Date("2024-11-30") })], "aggregate");
+    expect(agg.totalLocalIncomeTax).toBeGreaterThan(0);
+    const stored = rt(agg);
+    expect(stored.settlementTotalDue, "실제 모양: 최상위 settlementTotalDue 없음").toBeUndefined();
+    expect(extractTotalTax(stored)).toBe(won(agg.totalFinalTax + agg.totalLocalIncomeTax));
   });
 });

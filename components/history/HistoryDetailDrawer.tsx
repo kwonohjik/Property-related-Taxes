@@ -35,6 +35,7 @@ import { extractTotalTax } from "@/lib/calc/result-headline-tax";
 import { historyHeadlineLabel } from "@/lib/calc/result-headline-tax";
 import { extractStockValuationTotal } from "@/lib/calc/result-headline-tax";
 import { resolveStoredHeadlineTax } from "@/lib/calc/result-headline-tax";
+import { DEFAULT_HEADLINE_LABEL } from "@/lib/calc/result-headline-tax";
 
 interface Props {
   record: CalculationRecord;
@@ -136,8 +137,12 @@ export function extractResultSummaryItems(
     addNum("과세표준", "taxBase");
     addNum("산출세액", "computedTax");
     addNum("결정세액", "finalTax");
-    // 가산세가 있으면 결과 화면과 같은 「총 납부세액 (결정세액 + 가산세)」 행(history-restore-02)
-    addNum("총 납부세액 (결정세액 + 가산세)", "totalPayableWithPenalty");
+    // 결정세액과 다른 납부 총액이 있으면 헤드라인과 같은 라벨·값의 행 — 증여 「결정세액 + 가산세」(history-restore-02),
+    // 상속 별지9호 ㊶(징수유예·면제분 납부세액·가산세 반영) — 결과 화면 과세 요약 마지막 행과 같다.
+    const headline = resolveStoredHeadlineTax(resultData);
+    if (headline?.kind === "amount" && headline.label !== DEFAULT_HEADLINE_LABEL) {
+      items.push({ label: headline.label, value: headline.amount.toLocaleString() });
+    }
   } else if (taxType === "acquisition") {
     // 취득세 — 양도세 라벨(「양도소득 과세표준」)로 떨어지지 않게 전용 분기(history-restore-07).
     // 최종 납부세액은 감면 후 값(totalTaxAfterReduction) — 결과 화면 「(감면 후) 최종 납부세액」과 같다(history-restore-01).

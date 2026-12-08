@@ -139,6 +139,9 @@ export function aggregateToFilingResult(a: AggregateTransferResult): TransferTax
     // US-29 — 신고서 단위 지방소득세 가산세(지방세기본법 §53~§55 · totalTax에 포함) — 승계하지 않으면 명세서·결과 안내가 합계와 어긋난다.
     ...(a.filingUnitLocalIncomePenalty ? { localIncomePenalty: a.filingUnitLocalIncomePenalty } : {}),
     totalTax: a.totalTax,
+    // 수정신고·경정청구 정정 상세 — 싣지 않으면 일괄 PDF 맨 위 금액이 화면 AmendmentResultCard(추가 납부세액/환급 청구세액)와
+    // 달리 「총 납부세액 = totalTax」로 찍혔다(RO2612 pdf-transfer-01 일괄 경로). 신고서 표·명세서는 이 키를 읽지 않는다.
+    ...(a.amendmentDetail ? { amendmentDetail: a.amendmentDetail } : {}),
     steps: a.steps,
     // UI 자산별 산식 인라인 표시용 — 사례 31·33 일반건물 일괄 모드만 채워짐.
     generalBuildingValuationDetail: a.generalBuildingValuationDetail,
@@ -233,7 +236,11 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
         taxType: "transfer",
         taxTypeLabel: "양도소득세",
         // 합산 결과를 단건 result 형태로 어댑팅(신고서 표와 같은 어댑터 — 단일 소스).
-        resultData: aggregateToFilingResult(aggregated) as unknown as Record<string, unknown>,
+        // 부담부증여 breakdown은 화면 신고서 표 어댑터(adaptedResult)처럼 덧붙인다 — PDF 정정 참고 줄 「(양도세분)」 한정용.
+        resultData: {
+          ...aggregateToFilingResult(aggregated),
+          ...(transferBurdenedGiftBreakdown ? { transferBurdenedGiftBreakdown } : {}),
+        } as unknown as Record<string, unknown>,
         // 건물 기준시가 계산서 PDF는 inputData.buildingStdSnapshots에서 재유도.
         inputData: {
           buildingStdSnapshots: extractRelevantBuildingStdSnapshots({ assets: formData.assets }),

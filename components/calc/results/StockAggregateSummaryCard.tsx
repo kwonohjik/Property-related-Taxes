@@ -362,7 +362,6 @@ export function StockAggregateSummaryCard({
           )}
           <div className="flex justify-between">
             <dt>양도소득세 결정세액</dt>
-            {/* 이력에 저장되는 값과 대조하는 E2E 셀렉터 — stock-multi-history-record.spec.ts */}
             <dd data-testid="stock-aggregate-total-final-tax" className="font-mono tabular-nums font-semibold">{won(aggregate.totalFinalTax)}</dd>
           </div>
           <div className="flex justify-between">
@@ -371,7 +370,8 @@ export function StockAggregateSummaryCard({
           </div>
           <div className="flex justify-between border-t pt-1 text-base font-semibold">
             <dt>합계</dt>
-            <dd className="font-mono tabular-nums">
+            {/* 이력 카드 「납부세액」과 같은 값(지방소득세 포함 · history-restore-04) — stock-multi-history-record.spec.ts가 대조한다 */}
+            <dd data-testid="stock-aggregate-total-payable" className="font-mono tabular-nums">
               {won(aggregate.totalFinalTax + aggregate.totalLocalIncomeTax)}
             </dd>
           </div>

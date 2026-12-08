@@ -3,15 +3,20 @@
  *
  * 결과 PDF 헤드라인(`ResultPdfDocument`)·이력 카드(`HistoryClient`)·이력 드로어(`HistoryDetailDrawer`)가
  * 이 한 곳을 함께 쓴다. 종전에는 세 곳이 각자 필드를 골라 화면과 어긋났다.
- *  - 상속·증여: 가산세가 있으면 결정세액 + 가산세(`totalPayableWithPenalty`) — 화면 G-07 B1·IG-068과 같은 축
+ *  - 상속: 별지9호 ㊶ 납부할 세액(`inheritanceForm9TotalPayable` — 결정세액 − §74 징수유예 + 면제분 납부세액 + 가산세)
+ *    — 화면 과세 요약·PDF 과세 요약·별지9호와 같은 값
+ *  - 증여: 가산세가 있으면 결정세액 + 가산세(`totalPayableWithPenalty`) — 화면 G-07 B1·IG-068과 같은 축
  *  - 취득세: 감면 후 최종 납부세액(`totalTaxAfterReduction`) — `totalTax`는 감면 전
  *  - 양도 수정신고·경정청구: `AmendmentResultCard`와 같은 축(추가 납부세액 / 환급 청구세액)
  *  - 양도 다건(연간 합산): 예정신고 기납부세액 정산(소득세법 §111③) 후 「납부할 세액」
  *  - 종부세: `grandTotal`(별도 고지 재산세 포함) — 화면 라벨 「종합 납부 합계」
- *
- * ⛔ 주식 양도세의 지방소득세 포함 여부는 사용자 결정 대기(history-restore-04)라 종전 값 그대로 둔다.
+ *  - 주식(이력): 결과 화면 「총 납부세액」과 같은 지방소득세 포함 값 — 단건 `finalTax + localIncomeTax`,
+ *    다종목 `totalFinalTax + totalLocalIncomeTax`(가산세는 엔진이 finalTax에 이미 넣는다 · history-restore-04 사용자 결정)
  */
 import type { AmendmentDetail } from "@/lib/tax-engine/types/transfer-amendment.types";
+import type { InheritanceTaxResult } from "@/lib/tax-engine/types/inheritance-gift.types";
+import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
+import { bequestCorporateExemptedPayable } from "@/lib/calc/filing-form-9-data";
 
 type R = Record<string, unknown>;
 
@@ -60,6 +65,28 @@ function amendmentHeadline(r: R): HeadlineTax | undefined {
     : amount(`수정신고 추가 납부세액${scope}`, d.totalPayable, d);
 }
 
+/**
+ * 상속 — 별지9호 ㊶(`inheritanceForm9TotalPayable`). 라벨은 화면 과세 요약 「총 납부세액 (…)」과 같은 구성이다
+ * (`InheritanceTaxSummaryCard`·`buildInheritanceSummaryRows`). ㉗·㊱·가산세가 모두 없으면 ㊶ = 결정세액이라 기본 라벨.
+ */
+function inheritanceHeadline(r: R): HeadlineTax | undefined {
+  if (n(r.finalTax) === undefined) return undefined;
+  const result = r as unknown as InheritanceTaxResult;
+  const deferred = n(r.culturalHeritageDeferredTax) ?? 0;
+  const exempted = bequestCorporateExemptedPayable(result);
+  const penalty = (n(r.underreportPenalty) ?? 0) + (n(r.latePaymentPenalty) ?? 0);
+  const total = inheritanceForm9TotalPayable(result);
+  if (deferred <= 0 && exempted <= 0 && penalty <= 0) return amount(DEFAULT_HEADLINE_LABEL, total);
+  const label =
+    "총 납부세액 (결정세액" +
+    (deferred > 0 ? " − 징수유예" : "") +
+    (exempted > 0 ? " + 면제분 납부세액" : "") +
+    (penalty > 0 ? " + 가산세" : "") +
+    (deferred > 0 || exempted > 0 ? " · 별지9호 ㊶" : "") +
+    ")";
+  return amount(label, total);
+}
+
 const isRefundClaim = (r: R) =>
   (r.amendmentDetail as AmendmentDetail | undefined)?.correctionKind === "refund_claim";
 
@@ -92,6 +119,7 @@ export function resolveHeadlineTax(taxType: string, r: R): HeadlineTax | undefin
     case "acquisition":
       return pick(n(r.totalTaxAfterReduction) ?? n(r.totalTax));
     case "inheritance":
+      return inheritanceHeadline(r) ?? pick(n(r.totalTax));
     case "gift": {
       const withPenalty = n(r.totalPayableWithPenalty);
       if (withPenalty !== undefined) return amount("총 납부세액 (결정세액 + 가산세)", withPenalty);
@@ -131,7 +159,12 @@ export function resolveStoredHeadlineTax(resultData: R | null | undefined): Head
     if (typeof agg.totalTax === "number") return amount(DEFAULT_HEADLINE_LABEL, agg.totalTax);
   }
   if (resultData.isExempt && !isRefundClaim(resultData)) return { kind: "exempt" };
-  // 다건 양도(AggregateTransferResult 최상위) — 주식 다종목 합산(totalFinalTax)도 settlementTotalDue를 싣으므로 그쪽은 뺀다.
+  // 상속 — 별지9호 ㊶(징수유예·면제분 납부세액·가산세 반영). grossEstateValue는 상속 결과에만 있는 키다.
+  if (typeof resultData.grossEstateValue === "number" && typeof resultData.finalTax === "number") {
+    return resolveHeadlineTax("inheritance", resultData);
+  }
+  // 다건 양도(AggregateTransferResult 최상위). 주식 다종목(totalFinalTax)은 정산을 `settlement` 객체 안에만 실어
+  // 최상위 settlementTotalDue가 없다 — 아래 totalFinalTax 가드는 방어용이다.
   if (
     typeof resultData.totalTax === "number" &&
     typeof resultData.settlementTotalDue === "number" &&
@@ -145,10 +178,17 @@ export function resolveStoredHeadlineTax(resultData: R | null | undefined): Head
   // 주식 다종목 합산 — StockTransferAggregateResult는 최상위에 totalFinalTax를 싣는다.
   // finalTax보다 **먼저** 본다: 종전에는 합산 이력이 마지막 종목 per-item 결과로 저장돼
   // 차손 종목이 마지막이면 「납부세액 0」이 떴다(계획서 §2 G-B).
-  if (typeof resultData.totalFinalTax === "number") return amount(DEFAULT_HEADLINE_LABEL, resultData.totalFinalTax);
-  // 상속·증여 — 가산세가 있으면 결정세액 + 가산세(주식 단건 finalTax는 이 키가 없어 아래로 간다)
+  // 값은 화면 「합계 납부세액」 카드의 「합계」 = 결정세액(가산세 포함) + 지방소득세(history-restore-04).
+  if (typeof resultData.totalFinalTax === "number") {
+    return amount(DEFAULT_HEADLINE_LABEL, resultData.totalFinalTax + (n(resultData.totalLocalIncomeTax) ?? 0));
+  }
+  // 증여 — 가산세가 있으면 결정세액 + 가산세(주식 단건 finalTax는 이 키가 없어 아래로 간다)
   if (typeof resultData.totalPayableWithPenalty === "number") return resolveHeadlineTax("gift", resultData);
-  if (typeof resultData.finalTax === "number") return amount(DEFAULT_HEADLINE_LABEL, resultData.finalTax);
+  // 주식 단건 — 화면 「총 납부세액 (양도세 + 지방세)」 = finalTax(가산세 포함) + localIncomeTax(history-restore-04).
+  // 증여는 localIncomeTax 키가 없어 결정세액 그대로다.
+  if (typeof resultData.finalTax === "number") {
+    return amount(DEFAULT_HEADLINE_LABEL, resultData.finalTax + (n(resultData.localIncomeTax) ?? 0));
+  }
   // 재산세(totalPayable) · 종부세(grandTotal) — 결과 객체를 최상위에 직접 저장(래핑 없음)
   if (typeof resultData.totalPayable === "number") return amount(DEFAULT_HEADLINE_LABEL, resultData.totalPayable);
   if (typeof resultData.grandTotal === "number") return resolveHeadlineTax("comprehensive_property", resultData);
