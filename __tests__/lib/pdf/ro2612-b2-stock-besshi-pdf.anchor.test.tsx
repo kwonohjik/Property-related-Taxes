@@ -119,12 +119,12 @@ describe("[pdf-besshi-gift-stock-08] 비상장 별지 PDF 제1쪽 — §63② �
   it("PDF 제1쪽에 화면과 같은 안내가 찍힌다", () => {
     const text = collectText(UnlistedStockBesshiPages({ input: withIpo, taxKind: "gift" }));
     expect(text).toContain("§63②1호(기업공개 준비) + 상증령 §57①");
-    expect(text).toContain("MAX(공모가격 50,000, 보충적평가)를 반영했습니다");
+    expect(text).toContain("공모가격 50,000과 보충적평가액 중 큰 금액을 반영했습니다");
   });
 
   it("대조군: 적용 안 되면 안내가 없다", () => {
     const text = collectText(UnlistedStockBesshiPages({ input: v2Base, taxKind: "gift" }));
-    expect(text).not.toContain("MAX(공모가격");
+    expect(text).not.toContain("공모가격 50,000과 보충적평가액");
   });
 });
 

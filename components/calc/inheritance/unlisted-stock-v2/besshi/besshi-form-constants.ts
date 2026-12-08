@@ -449,5 +449,5 @@ export function preIpoFinalPerShareNote(r: PreIpoListingResult | undefined): str
     r.preparationType === "association_registration"
       ? "§63②2호(거래소 상장신청·협회 등록 준비) + 상증령 §57②"
       : "§63②1호(기업공개 준비) + 상증령 §57①";
-  return `⑥ 최종 1주당 평가액은 ${clause}에 따라 MAX(공모가격 ${r.publicOfferingPrice.toLocaleString("ko-KR")}, 보충적평가)를 반영했습니다.`;
+  return `⑥ 최종 1주당 평가액은 ${clause}에 따라 공모가격 ${r.publicOfferingPrice.toLocaleString("ko-KR")}과 보충적평가액 중 큰 금액을 반영했습니다.`;
 }
