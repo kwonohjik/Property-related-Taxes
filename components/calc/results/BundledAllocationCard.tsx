@@ -204,6 +204,27 @@ import { aggregateNontaxableIncomeLabel } from "./transfer/DetailedStatementRhPa
 
 // ─── 메인 컴포넌트 ────────────────────────────────────────────
 
+/**
+ * 토지 자산 성격(부수토지·독립 나대지) — 신고서 열 라벨 suffix용(propertyId → landNature). 없으면 undefined.
+ * 화면 신고서 표와 PDF 머리·코드 행이 **같은 맵**을 쓴다 — 종전 PDF는 맵을 넘기지 않아 «자산 2»로만 찍혔다(pdf-transfer-09).
+ */
+export function bundledLandNatureMap(
+  aggregated: AggregateTransferResult,
+  formData: TransferFormData,
+): Map<string, "appurtenant" | "standalone"> | undefined {
+  const map = new Map<string, "appurtenant" | "standalone">();
+  for (const p of aggregated.properties) {
+    const asset =
+      p.propertyId === "primary"
+        ? formData.assets[0]
+        : formData.assets.find((a) => a.assetId === p.propertyId);
+    if (asset?.assetKind === "land" && asset.landNature) {
+      map.set(p.propertyId, asset.landNature);
+    }
+  }
+  return map.size > 0 ? map : undefined;
+}
+
 export function BundledAllocationCard({ apportionment, aggregated, ownershipMap, formData, transferBurdenedGiftBreakdown, onBack, onReset }: Props) {
   const gbViews = useMemo(() => gbBlockViewsOf(aggregated, apportionment, formData), [aggregated, apportionment, formData]);
   // 겸용주택 × 부담부증여 × 함께 양도 — 자산별 4부분 명세(증여세는 계약 단위 1회라 아래 §159 명세 카드에 있다 · PR-B Q-7)
@@ -247,13 +268,13 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
           filingHeadRows: buildFilingHeadPdfRows({
             result: aggregateToFilingResult(aggregated),
             formData,
-            aggregate: { properties: aggregated.properties, aggregated, ownershipMap },
+            aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
           }),
           // ③ 세율구분 코드 등 — 화면 신고서 표(집계 열)와 같은 행(Q-27)
           filingCodeRows: buildFilingCodePdfRows({
             result: aggregateToFilingResult(aggregated),
             formData,
-            aggregate: { properties: aggregated.properties, aggregated, ownershipMap },
+            aggregate: { properties: aggregated.properties, aggregated, ownershipMap, landNatureMap: bundledLandNatureMap(aggregated, formData) },
           }),
           // 화면의 「조정대상지역 판정 — 확인 필요」 줄과 같은 leaf — PDF에도 항상 싣는다.
           regulatedAreaAssumptions: regulatedAssumptionPdfGroups([{ form: formData }]),
@@ -403,22 +424,11 @@ export function BundledAllocationCard({ apportionment, aggregated, ownershipMap,
 
       {/* 합산 신고서 양식 — 단건과 동일한 32행, 합계 + 자산별 컬럼 */}
       {(() => {
-        // landNatureMap: propertyId → "appurtenant" | "standalone" (토지 자산 성격 라벨 suffix용)
-        const landNatureMap = new Map<string, "appurtenant" | "standalone">();
-        for (const p of aggregated.properties) {
-          const asset =
-            p.propertyId === "primary"
-              ? formData.assets[0]
-              : formData.assets.find((a) => a.assetId === p.propertyId);
-          if (asset?.assetKind === "land" && asset.landNature) {
-            landNatureMap.set(p.propertyId, asset.landNature);
-          }
-        }
         const aggregateMeta = {
           properties: aggregated.properties,
           aggregated,
           ownershipMap,
-          landNatureMap: landNatureMap.size > 0 ? landNatureMap : undefined,
+          landNatureMap: bundledLandNatureMap(aggregated, formData),
         };
         // 부담부증여 §159 배지·결과 카드 통합 — adapt 후 breakdown 추가 주입.
         const adaptedResult = {

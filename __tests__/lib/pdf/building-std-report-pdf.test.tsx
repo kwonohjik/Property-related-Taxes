@@ -8,6 +8,7 @@
  * - 어댑터 빈 입력 graceful
  */
 import { describe, it, expect } from "vitest";
+import { isValidElement, type ReactElement } from "react";
 import { calcBuildingStandardPrice } from "@/lib/tax-engine/building-standard-price";
 import { buildNtsReportModel, type NtsReportContext } from "@/lib/calc/nts-report-adapter";
 import { BuildingStdReportPdfPages } from "@/lib/pdf/BuildingStdReportPdfPages";
@@ -178,5 +179,56 @@ describe("건물 기준시가 계산서 PDF — 시점 전용 키 필터", () =>
       },
     }).flatMap((m) => m.instances.map((i) => i.markCell));
     expect(marks).toEqual(["transfer"]);
+  });
+});
+
+/**
+ * RO2612 pdf-core-04 — Ⅲ(건물)·Ⅳ(부속시설) 표를 나누고 Ⅴ(부속시설 면적 안분) 표를 싣는다(화면 `NtsBuildingStdPriceReport`와 같은 절).
+ * 종전: Ⅳ 행을 Ⅲ 표에 합쳐 Ⅲ 합계에 Ⅲ+Ⅳ(390㎡·200,540,000)를 찍고 Ⅳ 제목·Ⅴ 표가 없었다.
+ */
+describe("건물 기준시가 계산서 PDF — Ⅲ·Ⅳ 분리 + Ⅴ 안분표 (작성례(3) 상속 복합)", () => {
+  const parts = [
+    { label: "지상1", structureKey: "rc", usageNo: 41, floorArea: 100, adjustmentNos: [9, 20], sharedAdjustmentNos: [9, 24] },
+    { label: "지상2", structureKey: "rc", usageNo: 2, floorArea: 100, sharedAdjustmentNos: [24] },
+    { label: "지상3", structureKey: "rc", usageNo: 2, floorArea: 100, sharedAdjustmentNos: [24] },
+  ];
+  const composite = buildNtsReportModel(
+    { ...ctx, address: "종로구 ○○○", builtYear: 2000, floorsAbove: 3, landAreaM2: 130, valuation: { dateLabel: "2023.1.1", landPricePerM2: 2_500_000, year: 2023 } },
+    calcBuildingStandardPrice({
+      taxType: "inheritance_gift", floorArea: 300, builtYear: 2000, valuationYear: 2023,
+      valuation: { structureKey: "rc", usageNo: 2, landPricePerM2: 2_500_000 },
+      compositeParts: parts as never, sharedFacilityArea: 90,
+    }),
+  );
+  /** react-pdf 트리 → 줄 단위 문자열(Text 하나 = 한 줄) */
+  const lines = (node: unknown, out: string[] = []): string[] => {
+    if (node === null || node === undefined || typeof node === "boolean") return out;
+    if (typeof node === "string" || typeof node === "number") { out.push(String(node)); return out; }
+    if (Array.isArray(node)) { for (const c of node) lines(c, out); return out; }
+    if (!isValidElement(node)) return out;
+    const el = node as ReactElement<{ children?: unknown }>;
+    if (typeof el.type === "function") return lines((el.type as (p: unknown) => unknown)(el.props), out);
+    const got = lines(el.props.children, []);
+    if (el.type === "TEXT") out.push(got.join("")); else out.push(...got);
+    return out;
+  };
+  const t = lines(BuildingStdReportPdfPages({ models: [composite], selectedSectionIds: ["building-std-report"] }));
+  /** 제목 뒤 첫 「합계」 행의 [면적, 금액] */
+  const totalAfter = (title: string) => { const i = t.indexOf(title); const j = t.indexOf("합계", i); return t.slice(j + 8, j + 10); };
+
+  it("Ⅲ 합계 = Ⅲ(mainTotal) · Ⅳ 합계 = Ⅳ(ancillaryTotal) · Ⅵ 건물 기준시가 = Ⅲ+Ⅳ", () => {
+    const inst = composite.instances[0];
+    expect([inst.mainTotal, inst.ancillaryTotal, inst.buildingTotal]).toEqual([171_500_000, 29_040_000, 200_540_000]);
+    expect(totalAfter("Ⅲ. 건물의 평가")).toEqual([inst.mainTotalArea.toLocaleString("ko-KR"), "171,500,000"]);
+    expect(totalAfter("Ⅳ. 건물부속(지하 포함) 주차장·기계실·보일러실·대피소·옥탑의 평가")).toEqual([inst.ancillaryTotalArea.toLocaleString("ko-KR"), "29,040,000"]);
+    expect(t[t.indexOf("건물 기준시가") + 1]).toBe("200,540,000");
+  });
+
+  it("Ⅴ 안분표 — 계(t) 기타(Hi) 90㎡ · 부분 행 수 = 엔진 echo", () => {
+    expect(t).toContain("Ⅴ. 주용도에 의한 부속시설 면적 안분");
+    expect(t.filter((x) => x === "Ⅴ. 주용도에 의한 부속시설 면적 안분")).toHaveLength(1);
+    const i = t.indexOf("계(t)");
+    expect(t.slice(i, i + 10)).toContain("90㎡");
+    for (const row of composite.apportionment!.rows) expect(t).toContain(row.label!);
   });
 });

@@ -4,7 +4,7 @@
  *
  * ⚠️ 구현 전 작성 — `lib/print/acquisition-print-sections.ts` 미존재 시 RED(import 실패).
  *
- * pdf 채널 = tax-detail(계산표 대표) 1종. AcquisitionSection은 단일 계산표라 분리 경계 없음(검토 U1).
+ * pdf 채널 = tax-detail(계산표 대표) · steps(계산 단계 표, RO2612 print-wiring-03). AcquisitionSection은 단일 계산표라 분리 경계 없음(검토 U1).
  *   별지 없음. 비과세(isExempt)는 전용 화면 → 선택 트리 비대상.
  */
 import { describe, it, expect } from "vitest";
@@ -33,8 +33,8 @@ const ALL_LEAVES: AcquisitionPrintSectionId[] = [
   "legal-basis",
 ];
 
-// PDF 채널: AcquisitionSection 단일 계산표 대표 tax-detail 1종.
-const PDF_LEAVES: AcquisitionPrintSectionId[] = ["tax-detail"];
+// PDF 채널: AcquisitionSection 단일 계산표 대표 tax-detail + 「계산 단계」 표 steps.
+const PDF_LEAVES: AcquisitionPrintSectionId[] = ["tax-detail", "steps"];
 
 describe("취득세 선택 출력 레지스트리 — Pre-Do anchor (PR-C)", () => {
   it("PD-acq-1: 선택 0건이면 모든 섹션이 print:hidden", () => {
@@ -63,7 +63,7 @@ describe("취득세 선택 출력 레지스트리 — Pre-Do anchor (PR-C)", () 
     }
   });
 
-  it("PD-acq-4: pdfEligibleIds는 tax-detail 1종 (계산표 대표)", () => {
+  it("PD-acq-4: pdfEligibleIds는 tax-detail(계산표 대표) · steps(계산 단계 표)", () => {
     const ids = pdfEligibleIds();
     expect([...ids].sort()).toEqual([...PDF_LEAVES].sort());
   });
