@@ -449,6 +449,10 @@ function GrandTotalSection({
 }: {
   result: ComprehensiveTaxResult;
 }) {
+  const hasLandPropertyTax =
+    (result.aggregateLandTax?.referencePropertyTaxAmount ?? 0) +
+      (result.separateLandTax?.referencePropertyTaxAmount ?? 0) >
+    0;
   return (
     <section>
       <div className="rounded-md border bg-primary/5 divide-y">
@@ -464,8 +468,13 @@ function GrandTotalSection({
         {result.separateLandTax?.isSubjectToTax && (
           <TaxRow label="별도합산 토지분 합계" amount={result.separateLandTax.totalTax} />
         )}
-        {/* totalPropertyTax·grandTotal은 주택분 재산세만 담는다(엔진) — 토지분 재산세는 들어가지 않는다 (RO2612 view-16) */}
-        <TaxRow label="주택분 재산세 (참고)" amount={result.totalPropertyTax} note="재산세 별도 고지" />
+        {/* totalPropertyTax = 주택분 재산세 + 토지분 재산세(참고 echo, 종부세 비대상 토지 포함) — 공제용 재산세와 별개인 참고 값 (RO2612 view-16 · X-comp-total)
+            비고는 토지분 재산세가 실제로 합계에 들어갈 때만 「주택분·토지분」 */}
+        <TaxRow
+          label="재산세 (참고)"
+          amount={result.totalPropertyTax}
+          note={hasLandPropertyTax ? "주택분·토지분 재산세 별도 고지" : "재산세 별도 고지"}
+        />
         <TaxRow label="종합 납부 합계" amount={result.grandTotal} highlight />
       </div>
     </section>

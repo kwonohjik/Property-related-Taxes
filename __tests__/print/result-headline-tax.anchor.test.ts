@@ -250,6 +250,16 @@ describe("종부세 보조 줄 — 주택분은 주택분 과세 대상일 때�
     const t = pdf("comprehensive_property", r);
     expect(t.some((x) => x.startsWith("주택분 총납부세액 "))).toBe(false); // 보조 줄(「라벨 금액」 한 문자열)
   });
+
+  it("토지만(별도합산 과세): 재산세(참고) 보조 줄에 토지분 재산세(②ⓐ)가 들어간다 (X-comp-total)", () => {
+    const r = calculateComprehensiveTax({ assessmentYear: 2022, isOneHouseOwner: false, properties: [],
+      landSeparate: [{ landId: "x", publicPrice: 51_000_000_000, propertyTaxBase: 35_700_000_000, propertyTaxAmount: 140_400_000 }],
+    } as never);
+    expect(r.separateLandTax!.isSubjectToTax, "전제: 별도합산 과세").toBe(true);
+    const t = pdf("comprehensive_property", r);
+    expect(t).toContain(`재산세 (참고 · 별도 고지) ${won(140_400_000)}`);
+    expect(hero(t)).toEqual(["종합 납부 합계", won(r.separateLandTax!.totalTax + 140_400_000)]);
+  });
 });
 
 describe("양도 일괄(bundled) 수정신고·경정청구 — 어댑터 경유 PDF도 같은 축 (pdf-transfer-01 일괄)", () => {
