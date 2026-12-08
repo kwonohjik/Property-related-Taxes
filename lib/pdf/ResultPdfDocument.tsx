@@ -33,12 +33,28 @@ import type {
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 
 // ─── 공통 타입 ──────────────────────────────────────────────────
+// 양도·취득 `steps`는 {formula, legalBasis}, 상속·증여 `breakdown`은 {note, lawRef}다 — 둘 다 읽는다(pdf-core-06).
 interface CalcStep {
   label: string;
-  formula: string;
+  formula?: string;
+  note?: string;
   amount: number;
   legalBasis?: string;
+  lawRef?: string;
 }
+
+/**
+ * 「계산 단계」 표의 대표 leaf — 선택 출력이면 이 중 하나를 골랐을 때만 싣는다(print-wiring-03).
+ * 종전에는 선택과 무관하게 늘 실려 별지·계산서만 골라도 1쪽에 계산 단계 전체가 나왔다.
+ * 표가 없는 세목(재산·종부·국외)은 비워 둔다.
+ */
+const STEPS_LEAF_IDS: Record<string, string[]> = {
+  transfer: ["calculation"],
+  transfer_multi: ["summary", "form-table"],
+  acquisition: ["steps"],
+  inheritance: ["tax-summary"],
+  gift: ["tax-summary"],
+};
 
 // result_data를 Record로 받아 각 세금 유형에 맞게 필드 접근
 
@@ -176,7 +192,8 @@ function AcquisitionSection({ r, selectedSectionIds }: { r: R; selectedSectionId
         {num(r.appliedRate) !== undefined && !bgSplit && (
           <View style={s.row}>
             <Text style={s.lbl}>적용 세율{bool(r.isSurcharged) ? " (중과)" : ""}</Text>
-            <Text style={s.val}>{fmtRate(r.appliedRate)}</Text>
+            {/* 엔진 세율 정밀도 그대로 — 6~9억 선형보간(1.67%)을 소수 첫째 자리로 반올림하면 과세표준 × 세율 ≠ 본세(pdf-core-07) */}
+            <Text style={s.val}>{fmtRatePrecise(r.appliedRate)}</Text>
           </View>
         )}
         {/* 부담부증여 분리 계산 — 부분별 세율 (V-3) */}
@@ -261,7 +278,11 @@ function InheritanceGiftSection({
           <View style={s.row}><Text style={s.lbl}>10년 합산 증여가액</Text><Text style={s.val}>{fmt(r.aggregatedGiftValue)}</Text></View>
         )}
         {num(r.totalDeduction) !== undefined && (
-          <View style={s.row}><Text style={s.lbl}>증여재산공제</Text><Text style={s.val}>- {fmt(r.totalDeduction)}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>증여재산공제</Text><Text style={s.val}>{(num(r.totalDeduction) ?? 0) > 0 ? `- ${fmt(r.totalDeduction)}` : "0"}</Text></View>
+        )}
+        {/* 과세표준 = 10년 합산 − 증여재산공제 − 감정평가수수료(gift-tax.ts) — 빠지면 표 안에서 과세표준이 맞지 않는다(pdf-core-11) */}
+        {(num(r.appraisalFeeDeduction) ?? 0) > 0 && (
+          <View style={s.row}><Text style={s.lbl}>감정평가수수료 공제</Text><Text style={s.val}>- {fmt(r.appraisalFeeDeduction)}</Text></View>
         )}
         {num(r.taxBase) !== undefined && (
           <View style={s.rowBg}><Text style={s.lbl}>과세표준</Text><Text style={s.valAccent}>{fmt(r.taxBase)}</Text></View>
@@ -274,6 +295,14 @@ function InheritanceGiftSection({
         )}
         {num(r.totalTaxCredit) !== undefined && (r.totalTaxCredit as number) > 0 && (
           <View style={s.row}><Text style={s.lbl}>세액공제</Text><Text style={s.val}>- {fmt(r.totalTaxCredit)}</Text></View>
+        )}
+        {/* 조특법 특례 2-스트림 — 위 행들은 일반 스트림 값이고 결정세액에는 특례(·합산배제) 스트림 세액이 더해진다(gift-tax-two-stream.ts, pdf-core-11) */}
+        {(num(r.specialStreamTax) ?? 0) > 0 && (
+          <View style={s.row}><Text style={s.lbl}>특례 스트림 세액{giftSpecialLawLabel(r.specialTreatmentType)}</Text><Text style={s.val}>+ {fmt(r.specialStreamTax)}</Text></View>
+        )}
+        {/* 합산배제 스트림은 단일 경로에선 산출세액에 이미 합쳐져 있다 — 2-스트림(특례 유형 echo가 있는 결과)에서만 따로 더한다 */}
+        {r.specialTreatmentType !== undefined && isRecord(r.aggregationExcludedDetail) && (
+          <View style={s.row}><Text style={s.lbl}>합산배제 증여재산 세액 (§47①)</Text><Text style={s.val}>+ {fmt(r.aggregationExcludedDetail.finalTax)}</Text></View>
         )}
         {num(r.finalTax) !== undefined && (
           <View style={num(r.totalPayableWithPenalty) !== undefined ? s.rowBg : s.rowLast}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.finalTax)}</Text></View>
@@ -299,6 +328,13 @@ function InheritanceGiftSection({
       )}
     </>
   );
+}
+
+/** 증여세 특례 스트림 조문 — 화면 `GiftTwoStreamDetailSection`과 같은 구분(창업자금 §30의5 · 가업승계 §30의6) */
+function giftSpecialLawLabel(type: unknown): string {
+  if (type === "startup") return " (조특법 §30의5 창업자금)";
+  if (type === "family_business") return " (조특법 §30의6 가업승계)";
+  return "";
 }
 
 /** 상속세 「계산 내역」 — 결과 카드 「상속세 과세 요약」과 같은 행 구성(buildInheritanceSummaryRows). */
@@ -392,6 +428,16 @@ function PropertyLandSplitPdf({ r }: { r: R }) {
   );
 }
 
+/**
+ * 재산세 「적용 세율」 칸 — 화면(`PropertyTaxResultView`)처럼 landSplit이 있으면 분류별 합산 문구다.
+ * 이 필지 과세표준 옆에 「누진세율」을 적으면 산출세액(합산 세액 중 이 필지 몫)과 맞지 않는다(pdf-core-08).
+ */
+function propertyRateText(r: R): string {
+  if (isRecord(r.landSplit) && isRecord(r.landSplit.separated)) return num(r.appliedRate) === 0 ? "분류별 (위 표)" : fmtRatePrecise(r.appliedRate);
+  if (isRecord(r.landSplit)) return "분류별 합산 과세 — 같은 관할구역 합산 세액 중 이 필지 몫의 합계";
+  return num(r.appliedRate) === 0 ? "누진세율 (구간별)" : fmtRatePrecise(r.appliedRate);
+}
+
 function PropertyCalcPdf({ r }: { r: R }) {
   return (
     <>
@@ -407,7 +453,7 @@ function PropertyCalcPdf({ r }: { r: R }) {
           <View style={s.rowBg}><Text style={s.lbl}>과세표준</Text><Text style={s.valAccent}>{fmt(r.taxBase)}</Text></View>
         )}
         {num(r.appliedRate) !== undefined && (
-          <View style={s.row}><Text style={s.lbl}>적용 세율</Text><Text style={s.val}>{num(r.appliedRate) === 0 ? (isRecord(r.landSplit) && isRecord(r.landSplit.separated) ? "분류별 (위 표)" : "누진세율 (구간별)") : fmtRatePrecise(r.appliedRate)}</Text></View>
+          <View style={s.row}><Text style={s.lbl}>적용 세율</Text><Text style={s.val}>{propertyRateText(r)}</Text></View>
         )}
         {num(r.calculatedTax) !== undefined && (
           <View style={s.row}><Text style={s.lbl}>산출세액</Text><Text style={s.val}>{fmt(r.calculatedTax)}</Text></View>
@@ -427,6 +473,10 @@ function PropertyCalcPdf({ r }: { r: R }) {
       )}
     </>
   );
+}
+
+function oneHouseDeductionAmount(r: R): number {
+  return isRecord(r.oneHouseDeduction) ? num(r.oneHouseDeduction.deductionAmount) ?? 0 : 0;
 }
 
 function ComprehensiveSection({ r, selectedSectionIds }: { r: R; selectedSectionIds?: string[] }) {
@@ -451,8 +501,24 @@ function ComprehensiveSection({ r, selectedSectionIds }: { r: R; selectedSection
         {num(r.appliedRate) !== undefined && (
           <View style={s.row}><Text style={s.lbl}>적용 세율</Text><Text style={s.val}>{num(r.appliedRate) === 0 ? "누진세율 (구간별)" : fmtRate(r.appliedRate)}</Text></View>
         )}
+        {/* 산출세액 → 결정세액 사이 행 — 화면 「주택분 세액 계산」(같은 print id housing-tax)과 같은 엔진 echo(pdf-core-10) */}
+        {(num(r.progressiveDeduction) ?? 0) > 0 && (
+          <View style={s.row}><Text style={s.lbl}>누진공제</Text><Text style={s.val}>- {fmt(r.progressiveDeduction)}</Text></View>
+        )}
         {num(r.calculatedTax) !== undefined && (
           <View style={s.row}><Text style={s.lbl}>산출세액</Text><Text style={s.val}>{fmt(r.calculatedTax)}</Text></View>
+        )}
+        {isRecord(r.propertyTaxCredit) && num(r.propertyTaxCredit.creditAmount) !== undefined && (
+          <View style={s.row}><Text style={s.lbl}>재산세 비율 안분 공제</Text><Text style={s.val}>{(num(r.propertyTaxCredit.creditAmount) ?? 0) > 0 ? `- ${fmt(r.propertyTaxCredit.creditAmount)}` : "0"}</Text></View>
+        )}
+        {oneHouseDeductionAmount(r) > 0 && (
+          <View style={s.row}><Text style={s.lbl}>1세대1주택 세액공제</Text><Text style={s.val}>- {fmt(oneHouseDeductionAmount(r))}</Text></View>
+        )}
+        {isRecord(r.taxCap) && (
+          <View style={s.row}>
+            <Text style={s.lbl}>세부담 상한 ({fmtRate(r.taxCap.capRate)} = {fmt(r.taxCap.capAmount)}, {bool(r.taxCap.isApplied) ? "상한 적용됨" : "상한 미도달"})</Text>
+            <Text style={s.val}>{fmt(r.taxCap.cappedTax)}</Text>
+          </View>
         )}
         {num(r.determinedHousingTax) !== undefined && (
           <View style={s.rowBg}><Text style={s.lbl}>결정세액</Text><Text style={s.valAccent}>{fmt(r.determinedHousingTax)}</Text></View>
@@ -464,7 +530,8 @@ function ComprehensiveSection({ r, selectedSectionIds }: { r: R; selectedSection
           <View style={s.rowLast}><Text style={s.lbl}>주택분 총납부세액</Text><Text style={s.val}>{fmt(r.totalHousingTax)}</Text></View>
         )}
       </View>
-      {bool(r.isOneHouseOwner) && (
+      {/* 공제액이 있을 때만 — 1주택이어도 고령자·장기보유 공제율이 0이면 공제가 없다(화면 세액공제 행과 같은 게이트, pdf-core-09) */}
+      {oneHouseDeductionAmount(r) > 0 && (
         <Text style={{ fontSize: 8, color: C.success, marginTop: 3 }}>1세대1주택자 세액공제 적용됨</Text>
       )}
     </>
@@ -556,7 +623,10 @@ export function ResultPdfDocument({
   const headline = resolveHeadlineTax(taxType, r);
   const isExempt = headline?.kind === "exempt";
   const subLines = headlineSubLines(taxType, r, headline);
-  const steps = Array.isArray(r.steps) ? (r.steps as CalcStep[])
+  const stepsSelected = selectedSectionIds === undefined
+    || (STEPS_LEAF_IDS[taxType] ?? []).some((id) => selectedSectionIds.includes(id));
+  const steps = !stepsSelected ? []
+    : Array.isArray(r.steps) ? (r.steps as CalcStep[])
     : Array.isArray(r.breakdown) ? (r.breakdown as CalcStep[])
     : [];
 
@@ -617,8 +687,8 @@ export function ResultPdfDocument({
                 <View key={i} style={i === steps.length - 1 ? s.stepRowLast : s.stepRow}>
                   <View style={s.stepInfo}>
                     <Text style={s.stepLabel}>{step.label}</Text>
-                    <Text style={s.stepFormula}>{step.formula}</Text>
-                    {step.legalBasis && <Text style={s.stepLegal}>{step.legalBasis}</Text>}
+                    <Text style={s.stepFormula}>{step.formula ?? step.note}</Text>
+                    {(step.legalBasis ?? step.lawRef) && <Text style={s.stepLegal}>{step.legalBasis ?? step.lawRef}</Text>}
                   </View>
                   <Text style={s.stepAmount}>{fmt(step.amount)}</Text>
                 </View>
