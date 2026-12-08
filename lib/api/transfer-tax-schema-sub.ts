@@ -255,6 +255,8 @@ export const houseSchema = z.object({
   // §155③ 공동상속 (2-A2)
   isCoInherited: z.boolean().optional(),
   isLargestCoInheritedShareholder: z.boolean().optional(),
+  /** ⑫ MHS2612-COINH — 소수지분 상속인인지 소유로 보는 상속인인지 모르거나 답하지 않았다 — 산입·중과 + 확인 필요. 위 boolean이 비어 있을 때만 의미 */
+  coInheritedShareStatusUnconfirmed: z.boolean().optional(),
   // §155② 단서(동거봉양·동일세대)·1~4호 순위 게이트
   decedentSameHouseholdAtInheritance: z.boolean().optional(),
   /** ⑫ 피상속인 세대를 모르거나 답하지 않았다 — 불성립 + 확인 필요(#42-2). 위 boolean이 비어 있을 때만 의미 */

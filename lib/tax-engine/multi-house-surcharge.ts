@@ -30,6 +30,10 @@ import { redevHoldingNotices } from "./multi-house-surcharge-holding-start";
 import { resolveSurchargeCrisisAcquisition } from "./multi-house-surcharge-holding-start";
 import type { SurchargeSpecialRulesData } from "./schemas/rate-table.schema";
 import { MULTI_HOUSE } from "./legal-codes";
+import { CO_INHERITED_SELF_RULING } from "./legal-codes";
+import { CO_INHERITED_SELF_PURCHASED_SHARE_NOTICE } from "./legal-codes";
+import { isCoInheritedMinorShare } from "./multi-house-surcharge-co-inherited-self";
+import { coInheritedSelfBasis } from "./multi-house-surcharge-co-inherited-self";
 import { isCrisisAcqExempt } from "./legal-codes";
 import { surchargeTransitionClause } from "./legal-codes";
 import { lowPriceSelfBasis } from "./surcharge-exclusion-basis";
@@ -395,6 +399,31 @@ function computeMultiHouseSurcharge(
       ],
       lowPriceSelfBasis: selfLowPriceBasis,
       warnings,
+    };
+  }
+
+  // Step 4.6 (MHS2612-COINH): 양도 주택 **자체**가 공동상속주택 소수지분이면 중과 비적용.
+  //   영 §167의3②2호 — 소수지분 상속인은 그 주택을 소유한 것으로 보지 않으므로 그 지분을 양도해도 법 §104⑦ 세율을 적용하지 않는다
+  //   (기획재정부 재산세제과-1188 · 2주택 §167의10②, 주택·권리 각 1 §167의11③, 합 3+ §167의4④ 준용). 주택 수 산정(count)과 같은 술어.
+  //   한시 유예(Step 6)·§155 의제·부칙 제14조① 세율 배제(type none이라 장기보유특별공제도 적용)보다 앞이다.
+  if (sellingHouse && isCoInheritedMinorShare(sellingHouse)) {
+    return {
+      effectiveHouseCount,
+      rawHouseCount,
+      excludedHouses,
+      excludedPresaleRights,
+      ...marriageStatusEcho,
+      isRegulatedAtTransfer,
+      surchargeApplicable: false,
+      surchargeType: "none",
+      isSurchargeSuspended: false,
+      exclusionReasons: [
+        {
+          type: "co_inherited_minor_share_house",
+          detail: `양도 주택이 공동상속주택의 소수지분(영 §167의3②2호상 소유자로 보지 않는 상속인) — 법 §104⑦ 세율 비적용 · 장기보유특별공제 적용 (${coInheritedSelfBasis({ effectiveHouseCount, countedRightCount })} · ${CO_INHERITED_SELF_RULING})`,
+        },
+      ],
+      warnings: [...warnings, CO_INHERITED_SELF_PURCHASED_SHARE_NOTICE],
     };
   }
 

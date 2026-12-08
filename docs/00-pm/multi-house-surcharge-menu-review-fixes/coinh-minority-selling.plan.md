@@ -528,3 +528,12 @@
 | 7 | 케이스 누락 추가: E17(A+분양권2 — 현재 중과 → 배제, 근거 표기 V-12) · E18(A+분양권1) · E16 현재값 · E14 시료 구성 주의 · 겸용주택 경로 | §4.2 · §6 · §7.1 · §9 |
 | 8 | §10에서 사용자 결정이 아닌 O-7·O-8을 뺐다. O-1에 대안 (c)와 실측(E16)을 보탰다 | §10 |
 | 9 | 인용 줄 번호 정정: `exclusion.ts` analogy :601→:602 · 2주택 블록 :563 · `EXCLUDED_REASON_LABEL` :44 · field-catalog hint :121 · HouseEntryEditor :193 · judgment-menu-flags :32-35 · validate-step1·Step2·Step3 전체 경로 · p08 [50-4] :219-223 · 조심2008부0852 일자 | 해당 절 |
+
+## §13 Do 기록 — 엔진 단계 (2026-12-08 · MHS2612-COINH)
+
+- 구현: 술어 `lib/tax-engine/multi-house-surcharge-co-inherited-self.ts`(`isCoInheritedMinorShare`·`isCoInheritedShareStatusUnconfirmed`·`coInheritedSelfBasis`), count 술어 교체, Step 4.6, `ExclusionReason` + `EXCLUSION_REASON_LABEL` 키, ⑫ Zod·⑭ route의 모름 표지 `coInheritedShareStatusUnconfirmed`(O-1 (a)).
+- O-1 (a) 엔진 규약: 모름 표지는 `isLargestCoInheritedShareholder`가 비어 있을 때만 의미(답이 있으면 그 답이 우선 — `decedentHouseholdUnconfirmed` 선례). 표지가 있으면 count가 그 행을 산입하고 확인 필요 1건(`CO_INHERITED_SHARE_STATUS_UNCONFIRMED_NOTICE`), Step 4.6은 서지 않는다(중과 유지). 값이 모두 없으면 기존 계약(미제공 = 소수지분).
+- V-12 결정: 다른 주택 0 · 권리 2(E17)는 형제 규약(`selfExclusionBasis`)대로 「주택·권리 각 1」(§167의11③) 근거로 적는다. 세액 영향 없음.
+- V-2 실측(throw 뮤테이션): `determineSurchargeExclusion`의 유추 두 갈래(basisFor·otherHouseExcluded) → **L1만 실패**, 오케스트레이터 `otherAnalogy` 분기(:569~) throw → 실패 테스트 0건(도달 불가 코드 확정, O-6대로 삭제하지 않음).
+- 뮤테이션: Step 4.6 끄기 → E1~E4·E6·E7·E9·E13·E15~E17·R1~R3 실패. count와 Step 4.6이 같은 술어라 어긋난 술어는 E16a만 잡는다.
+- 정정: ms41 V3~V3d·p06v3 M1·C1은 새 사유 하나 + 매입 지분 확인 필요 1건으로 바꿨다(V3d는 중과에서 배제로, 미입력 경고 소멸 — 계획 §4.5 예측과 일치). R1~R4 세액은 계획 §8 수치와 원 단위로 일치했고, 피상속인 취득일은 상속개시일 하루 전(`decedentAcquisitionDate`)을 썼다.
