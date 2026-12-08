@@ -80,6 +80,28 @@ describe("RO2612 r2-transfer-changed-04 — 명세서 취득가액 산식은 §9
     expect(s.formula).toContain("(피상속인 취득가액 500,000,000 + 자본적지출 100,000,000) × 70.00%");
   });
 
+  it("감가상각비(§97③) 5천만 — 감가상각은 등식 밖: 의제 800,000,000(= …) − 감가상각비 50,000,000 = 750,000,000", () => {
+    // 리뷰 지적: 종전 산식 꼬리에 「− 감가상각비」를 붙여 「의제 800,000,000 = … − 감가상각비 50,000,000」(우변 750,000,000)이 됐다.
+    const r = calculateTransferTax(baseTransferInput({
+      propertyType: "building", transferPrice: 1_800_000_000, acquisitionPrice: 1_500_000_000,
+      acquisitionDate: new Date("2022-04-10"), transferDate: new Date("2026-10-15"), acquisitionCause: "inheritance",
+      decedentAcquisitionDate: new Date("2012-03-08"), isOneHousehold: false, householdHousingCount: 0, residencePeriodMonths: 0,
+      expenses: 0, transferExpense: 30_000_000, reductions: [], annualBasicDeductionUsed: 0, depreciationAmount: 50_000_000,
+      familyBusinessInheritance: {
+        decedentAcquisitionPrice: 500_000_000, inheritanceMarketValue: 1_500_000_000, fbDeductionAppliedRate: 0.7, inheritanceDate: "2022-04-10",
+        fbRateBasis: { kind: "deduction_ratio", deductionAmount: 700_000_000, businessEstateValue: 1_000_000_000 },
+      },
+    } as Partial<TransferTaxInput>), R);
+    expect(r.familyBusinessDetail?.imputedAcquisitionPrice).toBe(800_000_000);
+    expect(r.depreciationAmount).toBe(50_000_000);
+    const s = stmtAcq(r);
+    expect(s.value).toBe(750_000_000);
+    expect(s.formula).toContain(
+      "의제 취득가액 800,000,000(= 피상속인 취득가액 500,000,000 × 70.00% + 상속개시일 평가액 1,500,000,000 × 30.00%) − 감가상각비 50,000,000 = 750,000,000",
+    );
+    expect(s.formula).not.toContain("의제 취득가액 800,000,000 =");
+  });
+
   it("대조군 — 가업상속 아닌 일반 상속은 종전 문구(시행령 §163⑨ 평가액 = 실지거래가액 간주)", () => {
     const r = calculateTransferTax(baseTransferInput({
       propertyType: "land", transferPrice: 1_800_000_000, acquisitionPrice: 1_500_000_000,

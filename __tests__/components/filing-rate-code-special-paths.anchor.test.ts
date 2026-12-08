@@ -14,6 +14,8 @@ import { buildRows } from "@/components/calc/results/transfer/FilingFormTableHel
 import { deriveColumns } from "@/components/calc/results/transfer/FilingFormTableHelpers";
 import { createDefaultTransferFormData } from "@/lib/stores/calc-wizard-store";
 import { makeMockRates } from "../tax-engine/_helpers/mock-rates";
+import { baseTransferInput } from "../tax-engine/_helpers/mock-rates";
+import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { mixedUseCase14, mixedUseExcessLand } from "../tax-engine/_helpers/mixed-use-fixture";
 import { CASE14_TRANSFER_PRICE, CASE14_TRANSFER_DATE } from "../tax-engine/_helpers/mixed-use-fixture";
 import type { TransferTaxResult } from "@/lib/tax-engine/transfer-tax";
@@ -49,6 +51,19 @@ describe("겸용 — 열마다 그 파트에 적용된 호의 코드", () => {
     const b = calcMixedUseTransferTax(CASE14_TRANSFER_PRICE, CASE14_TRANSFER_DATE, input as never, rates);
     return { b, codes: codesOf(mixedUseToFilingResult(b), "2022-02-16") };
   };
+
+  it("기준 — 단건 1세대1주택 비과세(12억 이하)는 엔진이 호를 싣지 않아 ③이 「-」다(겸용 과세 0 열 빈칸의 근거 표기)", () => {
+    // 리뷰(RO2612 E1) — 「과세분 0 열 → 빈칸」이 NB 없는 12억 이하 겸용에도 걸린다. 단건 비과세 결과의 ③ 표기와 같은지 고정한다.
+    const r = calculateTransferTax(baseTransferInput({
+      propertyType: "housing", transferPrice: 900_000_000, acquisitionPrice: 500_000_000,
+      acquisitionDate: new Date("2015-04-10"), transferDate: new Date("2026-10-15"),
+      isOneHousehold: true, householdHousingCount: 1, residencePeriodMonths: 60,
+      expenses: 0, reductions: [], annualBasicDeductionUsed: 0,
+    } as never), rates);
+    expect(r.isExempt).toBe(true);
+    expect(r.rateClause).toBeUndefined();
+    expect(codesOf(r, "2026-10-15", "housing").total ?? "-").toBe("-");
+  });
 
   it("전 파트 2년 이상 · 중과 없음 → 과세되는 상가 두 열 · 합계 1-10(①) · 전액 비과세(12억 이하) 주택 열은 비운다", () => {
     const { b, codes } = mixed();

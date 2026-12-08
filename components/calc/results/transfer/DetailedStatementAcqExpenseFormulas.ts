@@ -114,7 +114,14 @@ export function buildAcquisitionPriceFormula(
     const decedent = fb.decedentCapitalExpenditure
       ? `(피상속인 취득가액 ${fmt(fb.decedentAcquisitionPrice)} + 자본적지출 ${fmt(fb.decedentCapitalExpenditure)})`
       : `피상속인 취득가액 ${fmt(fb.decedentAcquisitionPrice)}`;
-    return `의제 취득가액 ${fmt(fb.imputedAcquisitionPrice)} = ${decedent} × ${ratePct}% + 상속개시일 평가액 ${fmt(fb.inheritanceMarketValue)} × ${restPct}%${capExStr}${depStr} — ${TRANSFER.CARRYOVER_FAMILY_BUSINESS}`;
+    const imputedTerms = `${decedent} × ${ratePct}% + 상속개시일 평가액 ${fmt(fb.inheritanceMarketValue)} × ${restPct}%`;
+    // 자본적지출 가산·감가상각비(§97③) 공제는 의제 취득가액 등식 **밖**이다 — 꼬리에 붙이면 「의제 = … − 감가상각비」로 등식이 깨진다(칸 값 = 공제 후).
+    if (capExStr || depStr) {
+      const depTail = depreciation > 0 ? ` − 감가상각비 ${depreciation.toLocaleString()}` : "";
+      const depBasis = depreciation > 0 ? " (감가상각비 소득세법 §97③)" : "";
+      return `의제 취득가액 ${fmt(fb.imputedAcquisitionPrice)}(= ${imputedTerms})${capExStr}${depTail} = ${singleAcq.toLocaleString()}${depBasis} — ${TRANSFER.CARRYOVER_FAMILY_BUSINESS}`;
+    }
+    return `의제 취득가액 ${fmt(fb.imputedAcquisitionPrice)} = ${imputedTerms} — ${TRANSFER.CARRYOVER_FAMILY_BUSINESS}`;
   }
   /**
    * §97②2호 **단서**(swap) — 취득가액 칸은 **나목(자본적지출 + 양도비)** 이다.
