@@ -22,7 +22,7 @@ export interface SplitPaymentCardProps {
   finalTax: number;
   /** 신고기한 YYYY-MM-DD (달력상 — 표시할 때 §5① 연장, `displayDueDate`) */
   filingDeadline?: string;
-  /** 분납기한 YYYY-MM-DD (연장 전 신고기한 + 2개월 — 표시할 때 §5① 연장) */
+  /** 분납기한 YYYY-MM-DD (연장 전 신고기한 + 2개월 · 2009.1.1. 전 상속개시·증여분은 + 45일 — 표시할 때 §5① 연장) */
   installmentDueDate?: string;
   /** 분납 신청 여부 */
   splitPaymentEnabled: boolean;
@@ -44,8 +44,8 @@ export function SplitPaymentCard({
   splitPaymentAmount,
   applyLongTermInstallment,
 }: SplitPaymentCardProps) {
-  // 부적격(1천만원 이하) 또는 연부연납 신청 시 비표시
-  if (!isInstallmentSplitEligible(finalTax) || applyLongTermInstallment) {
+  // 부적격(1천만원 이하·분납 신설(2001.1.1.) 전 신고기한분) 또는 연부연납 신청 시 비표시
+  if (!isInstallmentSplitEligible(finalTax, filingDeadline) || applyLongTermInstallment) {
     return null;
   }
 
@@ -54,6 +54,7 @@ export function SplitPaymentCard({
     applyInstallmentSplit: splitPaymentEnabled,
     requestedSplitAmount: splitPaymentAmount,
     applyLongTermInstallment,
+    filingDeadline,
   });
 
   // ── 미신청: 적격 안내 요약 ──────────────────────────────────────
@@ -98,7 +99,7 @@ export function SplitPaymentCard({
           분납 일정 (상증법 §70②)
         </h4>
         <p className="mt-0.5 text-xs text-sky-700 dark:text-sky-400">
-          신고기한 내 납부 + 2개월 이내 분납
+          신고기한 내 납부 + 분납기한 이내 분납
         </p>
       </div>
       <div className="p-3 space-y-2 text-sm">

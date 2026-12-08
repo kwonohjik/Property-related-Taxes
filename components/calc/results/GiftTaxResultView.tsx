@@ -238,12 +238,6 @@ export function GiftTaxResultView({
     }
   }
 
-  // 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §2.1)
-  const availablePrintIds = useMemo(
-    () => buildGiftAvailablePrintIds({ result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults }),
-    [result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults],
-  );
-
   // 신고기한 §68①(증여일 속하는 달의 말일 + 3개월) · 분납기한 §70②(+2개월). giftDate 없으면 undefined.
   // 🔴 SC-K·RC-P: §68①에는 **단서**가 있다 — §45의3·§45의5는 「수혜법인 또는 특정법인의
   //    법인세법 §60①에 따른 과세표준의 신고기한이 속하는 달의 말일부터 3개월」이라
@@ -252,6 +246,12 @@ export function GiftTaxResultView({
   const giftDueDates = useMemo(
     () => resolveGiftFilingDueDates(giftDate, statutoryDeadline),
     [giftDate, statutoryDeadline],
+  );
+
+  // 현재 결과뷰에 실제 렌더되는 leaf id (각 섹션 렌더 가드와 1:1 — 설계 §2.1)
+  const availablePrintIds = useMemo(
+    () => buildGiftAvailablePrintIds({ result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults, filingDeadline: giftDueDates?.filing }),
+    [result, estateItems, priorGifts, transferTaxResults, transferTaxError, stockTransferTaxResults, simpleGiftResult, simultaneousResults, giftDueDates],
   );
 
   return (

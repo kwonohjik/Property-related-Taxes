@@ -24,6 +24,7 @@ export function buildGiftAvailablePrintIds({
   stockTransferTaxResults,
   simpleGiftResult,
   simultaneousResults,
+  filingDeadline,
 }: {
   result: GiftTaxResult;
   estateItems: EstateItem[];
@@ -33,6 +34,8 @@ export function buildGiftAvailablePrintIds({
   stockTransferTaxResults: StockTransferResult[];
   simpleGiftResult?: GiftTaxResult;
   simultaneousResults?: GiftTaxResult[];
+  /** 신고기한(연장 전) — 분납 신설(2001.1.1.) 전이면 분납 카드가 렌더되지 않는다(SplitPaymentCard와 같은 술어) */
+  filingDeadline?: string;
 }): Set<GiftPrintSectionId> {
   const s = new Set<GiftPrintSectionId>();
   const items = estateItems ?? [];
@@ -59,7 +62,7 @@ export function buildGiftAvailablePrintIds({
   )
     s.add("listed-stock-besshi");
   if (isInstallmentEligible(result.finalTax)) s.add("installment");
-  if (isInstallmentSplitEligible(result.finalTax)) s.add("split-payment");
+  if (isInstallmentSplitEligible(result.finalTax, filingDeadline)) s.add("split-payment");
   if (result.donorPaidTaxGrossUp?.applied) s.add("donor-paid-grossup");
   if (result.farmlandReductionDetail) s.add("farmland-reduction");
   if (result.warnings.length > 0) s.add("warnings");

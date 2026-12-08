@@ -22,6 +22,8 @@ import type { FormState } from "@/components/calc/inheritance/shared";
 import { installmentMaxYearsFor } from "@/components/calc/inheritance/shared";
 import { acceptanceStockShares } from "@/lib/tax-engine/credits/payment-in-kind-acceptance";
 import { isRealIsoDate } from "@/lib/tax-engine/utc-date";
+import { isSplitPaymentBeforeEnactment } from "@/lib/calc/inheritance-gift-filing-deadline";
+import { getInheritanceFilingDueDates } from "@/lib/calc/inheritance-gift-filing-deadline";
 
 
 
@@ -281,6 +283,15 @@ export function collectStepErrors(step: number, form: FormState): string[] {
     if (form.splitPaymentEnabled && form.installmentEnabled) {
       errors.push(
         "연부연납(§71)과 분납(§70②)은 동시에 신청할 수 없습니다. 하나만 선택하세요.",
+      );
+    }
+    // 분납 신설(2001.1.1.) 전 신고기한분 — 분납 카드·별지9호 ㊹·calcInstallmentSplit과 같은 술어
+    if (
+      form.splitPaymentEnabled &&
+      isSplitPaymentBeforeEnactment(getInheritanceFilingDueDates(form.deathDate, form.decedentType).filing)
+    ) {
+      errors.push(
+        "분납(§70②)은 2001. 1. 1. 전 신고기한분에는 제도가 없어 신청할 수 없습니다 — 분납 신청을 끄세요.",
       );
     }
     // 물납 (§73) — 활성 시 보정액·희망액 음수 차단(빈 문자열 허용, 허용한도 초과는 경고만)

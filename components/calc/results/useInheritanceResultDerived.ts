@@ -103,7 +103,11 @@ export function useInheritanceResultDerived({
     )
       s.add("listed-stock-besshi");
     if (isInstallmentEligible(result.finalTax)) s.add("installment-guide");
-    if (isInstallmentSplitEligible(result.finalTax) && !installmentEnabled)
+    // 분납 카드와 같은 술어 — 신고기한이 분납 신설(2001.1.1.) 전이면 카드가 렌더되지 않는다
+    if (
+      isInstallmentSplitEligible(result.finalTax, getInheritanceFilingDueDates(deathDate, decedentType).filing) &&
+      !installmentEnabled
+    )
       s.add("split-payment");
     if (paymentInKindEnabled) s.add("payment-in-kind");
     // §74 문화유산 징수유예 카드(PrintSection id="cultural-heritage-deferral")는 결과뷰에 렌더되나
@@ -111,7 +115,7 @@ export function useInheritanceResultDerived({
     if ((result.culturalHeritageDeferredTax ?? 0) > 0) s.add("cultural-heritage-deferral");
     // 주의 사항(warnings) 섹션 삭제 — 인쇄 선택 집합에서도 제외
     return s;
-  }, [result, heirs, estateItems, priorGifts, deathDate, installmentEnabled, paymentInKindEnabled, hasDebtOrCollateral]);
+  }, [result, heirs, estateItems, priorGifts, deathDate, decedentType, installmentEnabled, paymentInKindEnabled, hasDebtOrCollateral]);
 
   // 협의분할 표(3) 전용 — debtItems + §14 담보채무 merge (부표3·④카드 전달 금지: 이중 표시 방지)
   const debtItemsWithCollateral = useMemo(

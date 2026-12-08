@@ -20,8 +20,7 @@
  * Date 직접 비교 금지: parseISO → format → YYYY-MM-DD string 비교 (CLAUDE.md date-coerce 정책)
  */
 
-import { format, parseISO } from "../utc-date";
-import { monthEndPeriodEnd } from "../civil-period";
+import { filingDeadlineIsoFrom } from "../inheritance-gift-filing-era";
 import type { CasualtyLossInput } from "../types/inheritance-gift.types";
 import type { CasualtyLossDeductionDetail } from "../types/inheritance-deduction-detail.types";
 import { INH } from "../legal-codes/inheritance-gift";
@@ -43,14 +42,14 @@ export interface CasualtyLossDeductionResult {
 
 /**
  * §67 상속세 신고기한 산정.
- * 거주자: 상속개시일이 속하는 달의 말일부터 6개월.
- * 비거주자: 9개월 (현재 v1은 거주자 기준만 — 비거주자는 isWithinFilingDeadline override로 처리).
+ * 거주자: 6개월 · 비거주자: 9개월(§67④).
  *
- * 상속개시월 말일부터 N개월 = 만료 월의 말일(민법 §157·§160①) → YYYY-MM-DD string 반환.
- * Date 직접 비교 금지 (CLAUDE.md date-coerce 정책).
+ * 2009.1.1. 이후 상속개시 = 「상속개시일이 속하는 달의 말일부터」(만료 월의 말일), 그 전 = 구 §67①
+ * 「상속개시일부터」(법률 제9269호 부칙 제2조) — 시기 구분은 `filingDeadlineIsoFrom` 단일 소스.
+ * YYYY-MM-DD string 반환 — Date 직접 비교 금지 (CLAUDE.md date-coerce 정책).
  */
 function calcFilingDeadline(deathDate: string, monthsToAdd: number): string {
-  return format(monthEndPeriodEnd(parseISO(deathDate), monthsToAdd), "yyyy-MM-dd");
+  return filingDeadlineIsoFrom(deathDate, monthsToAdd);
 }
 
 /**

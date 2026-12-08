@@ -6,12 +6,17 @@
  */
 import { calcInstallmentSplit } from "@/lib/tax-engine/credits/installment-split";
 import { parseAmount } from "@/lib/calc/number-parse";
+import { getInheritanceFilingDueDates } from "./inheritance-gift-filing-deadline";
 
 export interface InheritanceSplitPaymentSlice {
   installmentEnabled: boolean;
   splitPaymentEnabled: boolean;
   /** 분납 희망액(빈칸이면 최대 분납액) */
   splitPaymentAmount: string;
+  /** 상속개시일 — 신고기한이 분납 신설(2001.1.1.) 전이면 분납 없음. 미전달이면 시기 판정 안 함 */
+  deathDate?: string;
+  /** §67④ 비거주자 9개월 */
+  decedentType?: "resident" | "non_resident";
 }
 
 /** 분납 카드(SplitPaymentCard)와 같은 calcInstallmentSplit 호출 — 연부연납 ON·분납 OFF면 null */
@@ -21,6 +26,7 @@ export function inheritanceSplitPaymentResult(finalTax: number, slice: Inheritan
     payableTax: finalTax,
     applyInstallmentSplit: true,
     requestedSplitAmount: slice.splitPaymentAmount ? parseAmount(slice.splitPaymentAmount) : undefined,
+    filingDeadline: getInheritanceFilingDueDates(slice.deathDate, slice.decedentType).filing,
   });
 }
 

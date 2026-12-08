@@ -17,7 +17,7 @@ import {
   localTodayAsUtc,
   parseISO,
 } from "@/lib/tax-engine/utc-date";
-import { monthEndPeriodEnd } from "@/lib/tax-engine/civil-period";
+import { filingDeadlineFrom } from "@/lib/calc/inheritance-gift-filing-deadline";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
 import { ExpandToggleButton } from "@/components/calc/results/shared/ExpandToggleButton";
 import {
@@ -89,7 +89,7 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
     const filingDeadline =
       props.filingDeadline && isRealIsoDate(props.filingDeadline)
         ? parseISO(props.filingDeadline)
-        : monthEndPeriodEnd(eventDate, 3);
+        : filingDeadlineFrom(eventDate, 3);
     const max = giftMaxYears(filingDeadline, props.giftSpecialTreatment);
     return {
       finalTax: props.finalTax,
@@ -109,7 +109,7 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
   // 상속개시일 — §71② 기간 상한 시기 구분(2022.1.1.). 미입력이면 오늘(신고기한 산정과 같은 기준)
   const eventDate = props.deathDate ? parseISO(props.deathDate) : localTodayAsUtc();
   const generalMaxYears = inheritanceGeneralMaxYears(eventDate);
-  // 신고기한 = 상속개시일이 속하는 달의 말일부터 6개월(거주자) / 9개월(비거주자, §67④)
+  // 신고기한 = 상속개시일이 속하는 달의 말일부터 6개월(거주자) / 9개월(비거주자, §67④) — 2009.1.1. 전 개시는 상속개시일부터(`filingDeadlineFrom`)
   const filingMonths = props.decedentType === "non_resident" ? 9 : 6;
   const fbValue = result.deductionDetail.familyBusinessDetail?.finalValue ?? 0;
   const useFb = props.familyBusiness && fbValue > 0;
@@ -120,7 +120,7 @@ function scheduleBase(props: InstallmentScheduleCardProps): {
     input: {
       finalTax: result.finalTax,
       eventDate,
-      filingDeadline: monthEndPeriodEnd(eventDate, filingMonths),
+      filingDeadline: filingDeadlineFrom(eventDate, filingMonths),
       familyBusiness: useFb
         ? {
             familyBusinessValue: fbValue,
@@ -311,7 +311,7 @@ export function InstallmentScheduleCard(props: InstallmentScheduleCardProps) {
       {/* 주석 */}
       <div className="space-y-1 border-t border-border p-3 text-caption text-muted-foreground">
         {decedentType === "non_resident" && (
-          <p>※ 비거주자 — 신고기한을 상속개시월 말일부터 9개월로 산정했습니다(§67④).</p>
+          <p>※ 비거주자 — 신고기한을 6개월 대신 9개월로 산정했습니다(§67④).</p>
         )}
         {schedule.notes.map((n, i) => (
           <p key={i}>※ {n}</p>

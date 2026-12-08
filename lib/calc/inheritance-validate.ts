@@ -33,7 +33,7 @@ import { isCompleteResidentNumber } from "@/lib/calc/resident-number";
 import { format } from "@/lib/tax-engine/utc-date";
 import { isLateFilingWithinDeadline } from "@/lib/tax-engine/late-filing-reduction";
 import { lateFilingWithinDeadlineMessage } from "@/lib/tax-engine/late-filing-reduction";
-import { monthEndPeriodEnd } from "@/lib/tax-engine/civil-period";
+import { filingDeadlineFrom } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { heirLacksBirthDateSource } from "@/lib/calc/inheritance-required-inputs";
 import { casualtyLossDateMissing } from "@/lib/calc/inheritance-required-inputs";
 import { ancillaryLandMissingKeys } from "@/lib/calc/inheritance-required-inputs";
@@ -290,11 +290,12 @@ export function validateInheritanceTaxInput(
     if (input.deathDate && casualtyLoss.disasterDate && casualtyLoss.disasterDate < input.deathDate) {
       return "재난은 상속개시일 이후 발생해야 합니다. (§23 — 상속개시 후 신고기한 이내)";
     }
-    // 4. 재난 발생일 ≤ 신고기한(상속개시월 말일 + 6개월) (상한)
+    // 4. 재난 발생일 ≤ 신고기한(상속개시월 말일 + 6개월 · 2009.1.1. 전 개시는 상속개시일부터 6월) (상한)
+    //    엔진 calcCasualtyLossDeduction과 같은 시기 구분(`filingDeadlineFrom`)
     if (input.deathDate && casualtyLoss.disasterDate) {
       const deathDateObj = toOptionalDate(input.deathDate);
       if (deathDateObj) {
-        const filingDeadline = format(monthEndPeriodEnd(deathDateObj, 6), "yyyy-MM-dd");
+        const filingDeadline = format(filingDeadlineFrom(deathDateObj, 6), "yyyy-MM-dd");
         if (casualtyLoss.disasterDate > filingDeadline) {
           return `§23 요건: 신고기한(${filingDeadline}) 이내 발생한 재난이어야 합니다.`;
         }
