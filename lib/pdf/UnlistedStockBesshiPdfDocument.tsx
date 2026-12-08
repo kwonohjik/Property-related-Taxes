@@ -482,7 +482,7 @@ function Page5Goodwill({
         </Text>
       )}
       {goodwill.excludedByLaw && (
-        <Text style={s.badge}>⚠ {GOODWILL_EXCLUSION_LABELS[goodwill.excludedByLaw]}</Text>
+        <Text style={s.badge}>※ {GOODWILL_EXCLUSION_LABELS[goodwill.excludedByLaw]}</Text>
       )}
       {showZeroAnomalyFooter && (
         <Text style={s.amberFooter}>

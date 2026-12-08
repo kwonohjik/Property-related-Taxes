@@ -419,7 +419,7 @@ export function calcGiftGenerationSkipSurchargeWithLimit(
               : GIFT.GENERATION_SKIP,
         },
     {
-      label: "⑨ 누적 기할증과세액 (Σ⑫_prior)",
+      label: "⑨ 누적 기할증과세액 (직전 증여 ⑫의 합계)",
       amount: priorAggregation.totalAdditionalSurcharge,
     },
     surchargeCreditLimit === null

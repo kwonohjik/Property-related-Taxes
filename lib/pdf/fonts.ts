@@ -4,14 +4,36 @@
  * - BesshiEnclosed (IBM Plex Sans KR) — fallback. NanumGothic이 결여한 enclosed 글리프 전용.
  *   react-pdf 4.x는 `fontFamily` 배열 per-glyph fallback 지원(textkit fontSubstitution) →
  *   본문은 NanumGothic 유지(시각 변화 0), enclosed 마커만 자동 치환. → `BESSHI_FONT_STACK` 사용.
+ * - HanjaFallback (Noto Sans KR, KR 서브셋 OTF · SIL OFL 1.1) — 맨 끝 fallback. 앞의 두 글꼴에 한자가
+ *   하나도 없어 사용자가 입력한 한자(법인명·대표자·피상속인·상속인 성명)가 저바이트 라틴 글자로 깨졌다(RO2612 r2-pdf-robust-03).
+ *   KS X 1001 한자 4,888자 중 4,885자 보유(fontkit 실측 — 없는 것: U+9699·U+F95F·U+F9AA).
  *
  * 비상장주식 평가서(별지 제4호 부표3) PDF 전용 — 저바이트 절단 폴백(b/c/d…) 정정.
  * Plan: docs/00-pm/inheritance-besshi-pdf-2025-revision-parity.plan.md §3
  */
 import { Font } from "@react-pdf/renderer";
 
-/** 본문 NanumGothic + enclosed 글리프 fallback 스택 (react-pdf fontFamily 배열) */
-export const BESSHI_FONT_STACK = ["NanumGothic", "BesshiEnclosed"] as const;
+/** 본문 NanumGothic + enclosed 글리프 fallback + 한자 fallback 스택 (react-pdf fontFamily 배열) */
+export const BESSHI_FONT_STACK = ["NanumGothic", "BesshiEnclosed", "HanjaFallback"] as const;
+
+/**
+ * 로드에 실패한 글꼴 원본을 다시 받을 수 있게 한다 (RO2612 pdf-core-12).
+ * react-pdf `FontSource.load`는 첫 로드 promise를 `loadResultPromise`에 캐시하는데, 거부된 promise도 그대로 남겨
+ * 다시 fetch하지 않는다 → CDN이 잠깐 끊겨 한 번 실패하면 새로 고치기 전까지 PDF가 계속 실패했다.
+ * 실패하면 캐시를 비워 다음 시도에서 다시 받는다(성공한 원본은 그대로 캐시).
+ */
+function retryFailedLoads() {
+  for (const family of Object.values(Font.getRegisteredFonts())) {
+    for (const source of family.sources) {
+      const load = source.load.bind(source);
+      source.load = () =>
+        load().catch((e: unknown) => {
+          source.loadResultPromise = null;
+          throw e;
+        });
+    }
+  }
+}
 
 let registered = false;
 
@@ -45,6 +67,18 @@ export function registerFonts() {
       },
     ],
   });
+  // 한자 fallback — KR 서브셋 OTF(CFF) 약 4.6MB(brotli 전송 약 3.9MB). react-pdf는 스택의 family를 글리프가
+  // 쓰이지 않아도 모두 받으므로(layout loadFonts) 세션의 첫 PDF 생성 때 그만큼 더 받는다(이후 캐시). 고정 태그(Sans2.004)로 받는다 — main 브랜치 재구성에 흔들리지 않게.
+  Font.register({
+    family: "HanjaFallback",
+    fonts: [
+      {
+        src: "https://cdn.jsdelivr.net/gh/notofonts/noto-cjk@Sans2.004/Sans/SubsetOTF/KR/NotoSansKR-Regular.otf",
+        fontWeight: 400,
+      },
+    ],
+  });
   Font.registerHyphenationCallback((word) => [word]); // 한국어 자동 하이픈 비활성화
+  retryFailedLoads();
   registered = true;
 }

@@ -659,17 +659,17 @@ export function calcHeirAllocation(
       lawRef: INH.TAXPAYER,
     },
     {
-      label: "간접배부 분자 (taxBase − Σ상속인 직접 − 영리법인 사전증여 과세표준)",
+      label: "간접배부 분자 (과세표준 − 상속인 직접배부 과세표준 합계 − 영리법인 사전증여 과세표준)",
       amount: indirectNumerator,
       lawRef: INH.TAXPAYER,
     },
     {
-      label: "간접배부 분모 (grossEstateWithGifts − Σ사전증여 가액)",
+      label: "간접배부 분모 (상속세 과세가액 − 사전증여재산가액 합계)",
       amount: indirectDenominator,
       lawRef: INH.TAXPAYER,
     },
     {
-      label: "산출세액상당액 분모 (taxBase − 영리법인 사전증여 과세표준)",
+      label: "산출세액상당액 분모 (과세표준 − 영리법인 사전증여 과세표준)",
       amount: computedTaxShareDenominator,
       lawRef: INH.TAXPAYER,
     },

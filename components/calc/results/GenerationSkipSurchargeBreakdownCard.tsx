@@ -156,7 +156,7 @@ export function GenerationSkipSurchargeBreakdownCard({
             muted={detail.priorAdditionalCumulative === 0}
             formula={
               <div>
-                ⑨ = 사전증여 회차들의 추가 할증세액 ⑫ 누계 (Σ⑫_prior)
+                ⑨ = 사전증여 회차들의 추가 할증세액 ⑫ 누계
               </div>
             }
           />
