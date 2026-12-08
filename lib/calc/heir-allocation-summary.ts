@@ -46,6 +46,12 @@ export interface SummaryTableData {
   hasCorporate: boolean;
   hasGenerationSkip: boolean;
   usedLegalShareFallback: boolean;
+  /**
+   * 상속인별로 배부하지 않은 세액공제 합 — §29 외국납부 + §30 단기재상속.
+   * 배부 엔진은 ⑬ = ⑪ + *4 − ⑫c(§28)까지만 상속인별로 빼므로, 이 값이 있으면 ⑬~⑮ 합계가
+   * 결정세액과 다르다. 상속인별 배부 기준(상증법 §3의2①·상증령 §3①)은 확인 필요 — 화면·PDF가 고지.
+   */
+  unallocatedCreditTotal: number;
 }
 
 /**
@@ -675,5 +681,8 @@ export function buildSummaryTable(
     hasCorporate,
     hasGenerationSkip,
     usedLegalShareFallback,
+    unallocatedCreditTotal:
+      (result.creditDetail?.foreignTaxCredit ?? 0) +
+      (result.creditDetail?.shortTermReinheritCredit ?? 0),
   };
 }

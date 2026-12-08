@@ -21,6 +21,7 @@ import { HorizontalScrollContainer } from "@/components/calc/shared/HorizontalSc
 import { LawArticleModal } from "@/components/ui/law-article-modal";
 import { ExpandToggleButton } from "./shared/ExpandToggleButton";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
 
 interface Props {
   result: InheritanceTaxResult;
@@ -76,6 +77,17 @@ export function HeirAllocationSummaryTable({
           />
           자동 안분 적용. 영리법인·수유자(자연인)는 안분 대상에서 제외됩니다.
         </div>
+      )}
+
+      {/* §29·§30 세액공제는 상속인별로 배부하지 않는다 — ⑬~⑮ 합계 ≠ 결정세액 고지 (RO2612 X-inh) */}
+      {data.unallocatedCreditTotal > 0 && (
+        <ToneCard tone="amber" className="mb-3" bodyClassName="space-y-1">
+          <p className="text-xs" data-testid="heir-summary-unallocated-credit-note">
+            외국납부세액공제(§29)·단기재상속세액공제(§30) {fmt(data.unallocatedCreditTotal)}원은
+            상속인별로 나누지 않아 ⑬~⑮에 빠져 있습니다. 그래서 ⑭·⑮ 합계가 결정세액
+            {" "}{fmt(result.finalTax)}원과 다릅니다. 이 공제를 상속인별로 나누는 기준은 확인 필요입니다.
+          </p>
+        </ToneCard>
       )}
 
       {/* 2-B: 사전증여 수증자 미지정 안내 배지
