@@ -53,7 +53,8 @@ export const URBAN_AREA_TAX_VESSEL_AIRCRAFT_NOTICE =
   `도시지역분은 토지·건축물·주택에만 부과합니다(${PROPERTY.URBAN_AREA_TAX} 제1항) — 선박·항공기는 대상이 아니어서 도시지역분을 계산하지 않았습니다.`;
 export const URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE =
   `전·답·과수원·목장용지·임야는 도시지역분 대상 토지에서 제외되어 도시지역분을 계산하지 않았습니다(${PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호). ` +
-  "다만 「도시개발법」에 따라 환지 방식으로 시행하는 도시개발구역의 토지로서 환지처분의 공고가 된 토지는 지목과 관계없이 도시지역분 대상입니다 — 확인 필요.";
+  "다만 「도시개발법」에 따라 환지 방식으로 시행하는 도시개발구역의 토지로서 환지처분의 공고가 된 토지는 지목과 관계없이 도시지역분 대상이 될 수 있습니다" +
+  `(${PROPERTY.URBAN_AREA_TAX} 제3항에 따라 과세대상에서 제외되는 토지는 제외) — 확인 필요.`;
 export const URBAN_AREA_TAX_AGGREGATE_LAND_NOTICE =
   `지목이 전·답·과수원·목장용지·임야이면 도시지역분 대상이 아닙니다(${PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호) — 지목 판단 기준(공부상·사실상) 확인 필요.`;
 

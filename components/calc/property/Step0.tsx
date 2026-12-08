@@ -15,6 +15,7 @@ import { DecimalInput } from "@/components/calc/inputs/DecimalInput";
 import { DateInput } from "@/components/ui/date-input";
 import { useStandardPriceLookup } from "@/lib/hooks/useStandardPriceLookup";
 import { useState } from "react";
+import { PROPERTY } from "@/lib/tax-engine/legal-codes";
 import {
   OBJECT_TYPE_LABELS,
   BUILDING_TYPE_LABELS,
@@ -254,7 +255,11 @@ export function Step0({
           <ToggleCard
             tone="rose"
             title="도시지역 내 소재"
-            description="도시지역분 0.14% 추가 과세 (지방세법 §112)"
+            description={
+              form.objectType === "land"
+                ? `도시지역분 0.14% 추가 과세 (지방세법 §112) — 지목이 전·답·과수원·목장용지·임야인 토지는 원칙적으로 대상 아님 (${PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호)`
+                : "도시지역분 0.14% 추가 과세 (지방세법 §112)"
+            }
             checked={form.isUrbanArea}
             onCheckedChange={(v) => onChange({ isUrbanArea: v })}
           />

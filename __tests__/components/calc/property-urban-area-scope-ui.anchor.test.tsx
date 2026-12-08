@@ -37,6 +37,18 @@ describe("⑤ Step0 — 도시지역 토글", () => {
   });
 });
 
+describe("⑤ Step0 — 토지 토글 설명에 시행령 §111 1호 지목 제외 안내", () => {
+  const qualifier = "지목이 전·답·과수원·목장용지·임야인 토지는 원칙적으로 대상 아님";
+  it("land — 지목 제외 안내 있음", () => {
+    renderStep0(form({ objectType: "land" }));
+    expect(screen.getByText(qualifier, { exact: false })).toBeTruthy();
+  });
+  it.each(["housing", "building"] as const)("%s — 지목 제외 안내 없음", (objectType) => {
+    renderStep0(form({ objectType }));
+    expect(screen.queryByText(qualifier, { exact: false })).toBeNull();
+  });
+});
+
 describe("④ request-body — 선박·항공기는 isUrbanArea false(stale true 차단)", () => {
   it.each([
     ["vessel", false],

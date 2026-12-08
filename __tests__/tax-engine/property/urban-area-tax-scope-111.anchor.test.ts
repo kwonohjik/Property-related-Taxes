@@ -68,7 +68,10 @@ describe("분리과세 저율 토지(전·답·과수원·목장용지·임야) 
 
   it("저율 토지 고지 — 시행령 §111 1호 법령 상수 · 환지처분 공고 단서 확인 필요 · 「보전산지」 표현 없음 · 토글 OFF면 고지 없음", () => {
     expect(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE).toContain(`${PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호`);
-    expect(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE).toContain("환지처분의 공고가 된 토지는 지목과 관계없이 도시지역분 대상입니다 — 확인 필요");
+    // 환지 단서도 지방세법 §112③(공공시설 미집행·개발제한구역 무이용 토지) 제외가 남으므로 단정하지 않는다
+    expect(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE).toContain("환지처분의 공고가 된 토지는 지목과 관계없이 도시지역분 대상이 될 수 있습니다");
+    expect(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE).toContain(`${PROPERTY.URBAN_AREA_TAX} 제3항에 따라 과세대상에서 제외되는 토지는 제외) — 확인 필요`);
+    expect(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE).not.toContain("도시지역분 대상입니다");
     expect(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE).not.toContain("보전산지");
     const off = calc({ ...SEP, publishedPrice: 1_000_000_000, isUrbanArea: false, separateTaxationItem: { isFarmland: true } });
     expect(off.warnings).not.toContain(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE);
