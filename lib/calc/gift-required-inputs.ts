@@ -25,6 +25,8 @@ import type { DonorRelation } from "@/lib/tax-engine/types/inheritance-gift.type
 import type { GiftSubFormState } from "@/components/calc/gift-tax-form-shared";
 import { parseAmount } from "@/lib/calc/number-parse";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
+import { giftPre2000GiftsOver30B } from "@/lib/calc/pre-2000-gift-rate-transition";
+import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "@/lib/calc/pre-2000-gift-rate-transition";
 
 /** 사전증여 회차에서 누락을 판정하는 필드 — 반환 순서가 ⑧ 메시지 우선순위다. */
 export type PriorRoundRequiredField =
@@ -278,6 +280,8 @@ export function parseSpouseDeductedBefore2003(text: string | undefined): number 
 export function giftDeductionEraError(form: GiftSubFormState): string | undefined {
   if (giftDateBelowTaxFloor(form.giftDate)) return PRE_2000_GIFT_TAX_MESSAGE;
   if (!form.donor) return undefined;
+  // 법률 제6048호 부칙 §5 1호 — ⑫ `refineGiftDateEraInputs`와 같은 술어
+  if (giftPre2000GiftsOver30B(form.giftDate, form.donor, form.priorGifts)) return PRE_2000_GIFTS_OVER_30B_MESSAGE;
   const relation = deriveDonorRelation(form.donor, resolveIsMinorDonee(form));
   if (spouseDeductedBefore2003Required([...form.giftItems, ...form.stockItems], relation, form.giftDate)) {
     const issue = spouseDeductedBefore2003Issue(parseSpouseDeductedBefore2003(form.spouseDeductedBefore2003));
