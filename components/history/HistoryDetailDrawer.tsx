@@ -158,9 +158,9 @@ export function extractResultSummaryItems(
     addNum("부가세 합계", "totalSurtax");
     addNum("납부세액", "totalPayable");
   } else if (taxType === "comprehensive_property") {
-    // 종부세: 주택분 / 토지분 / 총 납부세액(grandTotal)
+    // 종부세: 주택분 / 종합 납부 합계(grandTotal = 종부세 + 재산세(참고 · 주택분·토지분)) — 화면·헤드라인 라벨과 같다
     addNum("주택분 종부세", "totalHousingTax");
-    addNum("납부세액", "grandTotal");
+    addNum("종합 납부 합계", "grandTotal");
   } else {
     addNum("양도차익", "transferGain");
     addNum("장기보유특별공제", "longTermHoldingDeduction");

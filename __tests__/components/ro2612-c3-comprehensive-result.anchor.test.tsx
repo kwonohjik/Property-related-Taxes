@@ -8,7 +8,7 @@
  * - view-04 주택분 과세표준 섹션이 지분·감면 전 공시가격으로 「공제 후 금액」을 다시 계산했다
  * - view-05 별지5호 ①·별지5호부표 ① 「감면후 공시가격」에 원공시가 들어갔다
  * - view-15 산출근거 억원·퍼센트가 소수 셋째 자리에서 반올림됐다
- * - view-16 「재산세 (참고)」가 주택분만인데 범위를 밝히지 않았다
+ * - view-16 「재산세 (참고)」가 주택분만인데 범위를 밝히지 않았다 → X-comp-total에서 토지분 재산세도 포함(사용자 결정)
  * - view-23 부표3 재산세 공제 소제목이 주택분 조문(§4의3)만 인용했다
  */
 import { describe, it, expect, afterEach } from "vitest";
@@ -157,10 +157,15 @@ describe("view-15 — 억원·퍼센트 표기는 반올림하지 않는다", ()
   });
 });
 
-describe("view-16 — 재산세 (참고)는 주택분임을 밝힌다", () => {
-  it("합계 섹션 라벨 「주택분 재산세 (참고)」", () => {
+describe("view-16 — 재산세 (참고)에 토지분 재산세도 넣는다 (사용자 결정 · X-comp-total)", () => {
+  it("토지만(사례11 별도합산): 「재산세 (참고)」 140,400,000 · 「종합 납부 합계」 101,520,000 + 140,400,000", () => {
     const sec = render(<ComprehensiveTaxResultView result={case11Capped()} />).container.querySelector('[data-print-id="grand-total"]')!;
-    expect(sec.textContent).toContain("주택분 재산세 (참고)");
+    const t = sec.textContent ?? "";
+    expect(t).not.toContain("주택분 재산세 (참고)");
+    expect(t).toContain("재산세 (참고)");
+    expect(t).toContain("주택분·토지분");
+    expect(t).toContain("140,400,000");
+    expect(t).toContain((101_520_000 + 140_400_000).toLocaleString());
   });
 });
 

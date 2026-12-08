@@ -591,7 +591,7 @@ export interface ComprehensiveTaxResult {
   determinedHousingTax: number;   // 결정세액 (상한 적용 후)
   housingRuralSpecialTax: number; // 농어촌특별세 (결정세액 × 20%)
   totalHousingTax: number;        // 주택분 총납부세액 (결정세액 + 농특세)
-  totalPropertyTax: number;       // 재산세 총납부세액 (참고 표시)
+  totalPropertyTax: number;       // 재산세 총납부세액 (참고 표시) = 주택분 재산세 + 토지분 ②ⓐ(종합합산·별도합산) — 공제용 ⓐ 아님
 
   // ── 토지분 (해당 시) ──
   aggregateLandTax?: AggregateLandTaxResult;

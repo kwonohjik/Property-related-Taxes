@@ -101,7 +101,8 @@ describe("extractResultSummaryItems — taxType 분기 (Bug B 확장)", () => {
       { totalHousingTax: 8_000_000, grandTotal: 9_876_543 },
       "comprehensive_property"
     );
-    expect(items.find((i) => i.label === "납부세액")?.value).toBe("9,876,543");
+    // grandTotal은 재산세(참고 · 주택분·토지분)까지 더한 값 — 화면·헤드라인과 같은 「종합 납부 합계」 (X-comp-total)
+    expect(items.find((i) => i.label === "종합 납부 합계")?.value).toBe("9,876,543");
     expect(items.find((i) => i.label === "주택분 종부세")?.value).toBe("8,000,000");
   });
 

@@ -311,7 +311,7 @@ export function calculateComprehensiveTax(
       propertyId: prop.propertyId,
       assessedValue: prop.assessedValue,
       isExcluded,
-      // 감면후 실부과 재산세 — 최상위 totalPropertyTax("재산세 참고")·grandTotal 집계용
+      // 감면후 실부과 재산세 — 최상위 totalPropertyTax("재산세 참고", 토지분 ⓐ와 합산)·grandTotal 집계용
       propertyTax: imposedTax,
       // ② ⓐ 재산세 주택별 산출근거 표시용 echo (감면·지분·감면후 공시 — 계산 무변경)
       reductionRate: rate,
@@ -654,10 +654,13 @@ export function calculateComprehensiveTax(
       : undefined;
 
   // ── 최종 합계 ──
-  const totalPropertyTaxFinal = propertyResults.reduce(
-    (sum, p) => sum + p.propertyTax,
-    0,
-  );
+  // 참고 표시용 재산세 = 주택분(주택별 실부과) + 토지분 ②ⓐ 재산세 부과세액(종합합산·별도합산) — RO2612 view-16.
+  // 비율안분 공제용 ⓐ(propertyTaxCredit)와 별개다 — 종부세 세액에는 쓰지 않는다.
+  // 기본공제 이하 토지는 토지 엔진이 ⓐ를 0으로 돌려주므로 여기에도 들어가지 않는다.
+  const totalPropertyTaxFinal =
+    propertyResults.reduce((sum, p) => sum + p.propertyTax, 0) +
+    (aggregateLandTax?.propertyTaxCredit.propertyTaxAmount ?? 0) +
+    (separateLandTax?.propertyTaxCredit.propertyTaxAmount ?? 0);
   const grandTotal =
     totalHousingTax +
     totalPropertyTaxFinal +
