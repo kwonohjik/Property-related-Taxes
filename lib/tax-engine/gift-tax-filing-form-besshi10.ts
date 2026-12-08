@@ -173,6 +173,9 @@ function penaltyRow(
   };
 }
 
+/** 병존(일반분 + 합산배제·명의신탁·특례분) 시 (52) 칸 안내 — 화면·PDF가 formula를 그대로 보인다 */
+export const BESSHI10_SPLIT_COEXIST_NOTE = "분납은 합계 기준 — 결과 화면 분납 카드 참고";
+
 export function buildBesshi10Rows(
   input: GiftTaxInput,
   partialResult: Omit<GiftTaxResult, "besshi10Rows">,
@@ -190,12 +193,20 @@ export function buildBesshi10Rows(
   const rateLabel = resolveBracketLabel(r.taxBase, brackets);
 
   const installment = r.installmentPayment ?? 0;
-  const cashDef = r.cashDeferred ?? 0;
+  // 한 계산에 신고서가 둘 이상(일반분 + 합산배제·명의신탁·특례분)이면 이 서식은 **일반분 몫만** 담는다:
+  //   ㊼·㊽ = 일반분 가산세, ㊿ = 일반분 결정세액 + 일반분 가산세(서식 산식 ㊳+㊴−㊵−㊶−㊻+㊼+㊽+㊾와 자기정합).
+  //   분납 (52)는 합계 기준(합산배제·특례분 포함 결정세액)이라 이 서식에 싣지 않는다 — 결과 화면 분납 카드.
+  const coexisting = r.penaltyStreams !== undefined;
+  const ordinaryShare = r.penaltyStreams?.find((s) => s.key === "ordinary");
+  const underreport = coexisting ? ordinaryShare?.filingPenalty ?? 0 : r.underreportPenalty ?? 0;
+  const latePayment = coexisting ? ordinaryShare?.latePaymentPenalty ?? 0 : r.latePaymentPenalty ?? 0;
+  const cashDef = coexisting ? 0 : r.cashDeferred ?? 0;
   // ㊿ 자진납부할 세액(합계액) — 가산세(㊼㊽㊾) 포함. (53) 신고납부도 같은 값에서 뺀다:
   //   납부방법 (51)·(52)·(53)은 ㊿을 나눈 칸이므로 (51)+(52)+(53)=㊿(국기법 §46①③·§47③ 가산세는 함께 납부).
-  //   (52) 분납 기준은 가산세를 뺀 결정세액 그대로다(§70①②, gift-tax.ts calcInstallmentSplit).
-  //   합산배제·특례 병존 시 ㊿·(52) 축 불일치는 설계 재검토 중.
-  const selfPayable = r.totalPayableWithPenalty ?? r.finalTax;
+  //   (52) 분납 기준은 가산세를 뺀 결정세액 그대로다(§70①②, gift-penalty-streams.ts).
+  const selfPayable = coexisting
+    ? r.finalTax + (ordinaryShare?.totalPenalty ?? 0)
+    : r.totalPayableWithPenalty ?? r.finalTax;
   const reportPay = Math.max(0, selfPayable - installment - cashDef);
 
   // §71 영농자녀 농지 감면세액 — finalTax에서 totalTaxCredit과 별도로 차감되므로(gift-tax.ts),
@@ -243,8 +254,8 @@ export function buildBesshi10Rows(
     //   별지9호는 같은 상태를 dash로 인쇄한다(`filing-form-9-data.ts:79` `amtRow`) — 그쪽이 옳다.
     //   ⇒ 같은 규칙으로 통일한다. 값이 실리면(B안) 자동으로 금액 표시로 돌아간다.
     //   ㊾는 §78③~⑮ 공익법인 축이라 별개지만, 「산출하지 않는 칸」이라는 점은 같다.
-    penaltyRow("㊼", "신고불성실가산세", r.underreportPenalty ?? 0, "국기법 §47의2·§47의3"),
-    penaltyRow("㊽", "납부지연가산세", r.latePaymentPenalty ?? 0, "국기법 §47의4"),
+    penaltyRow("㊼", "신고불성실가산세", underreport, "국기법 §47의2·§47의3"),
+    penaltyRow("㊽", "납부지연가산세", latePayment, "국기법 §47의4"),
     penaltyRow("㊾", "공익법인 등 관련 가산세", r.publicInterestPenalty ?? 0, "상증법 §78"),
     /**
      * 🔴 G-07 B1: ㊿는 **총 납부세액**이다 — 그 산식(`㊳+㊴−㊵−㊶−㊻+㊼+㊽+㊾`)에 가산세가
@@ -255,7 +266,9 @@ export function buildBesshi10Rows(
     { number: "㊿", column: "right", label: "자진납부할 세액(합계액)",        amount: selfPayable,                               display: "amount", formula: "㊳+㊴−㊵−㊶−㊻+㊼+㊽+㊾" },
     { number: "",   column: "right", label: "납부방법",                       amount: 0,                                         display: "header" },
     { number: "(51)", column: "right", label: "연부연납",                     amount: installment,                               display: "amount", lawRef: "§71" },
-    { number: "(52)", column: "right", label: "분납",                         amount: cashDef,                                   display: "amount", lawRef: "§70②" },
-    { number: "(53)", column: "right", label: "신고납부",                     amount: reportPay,                                 display: "amount", formula: "㊿−(51)−(52)" },
+    coexisting
+      ? { number: "(52)", column: "right", label: "분납", amount: 0, display: "dash", formula: BESSHI10_SPLIT_COEXIST_NOTE, lawRef: "§70②" }
+      : { number: "(52)", column: "right", label: "분납",                         amount: cashDef,                                   display: "amount", lawRef: "§70②" },
+    { number: "(53)", column: "right", label: "신고납부",                     amount: reportPay,                                 display: "amount", formula: coexisting ? "㊿−(51)" : "㊿−(51)−(52)" },
   ];
 }

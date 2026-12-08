@@ -7,8 +7,10 @@
  * 순수 엔진 calcInstallmentSplit 호출(단일 진실, dual-truth 회피).
  * 분납 기준은 가산세를 뺀 결정세액이다(§70①②). 가산세가 있으면 1차 납부에 더한다 —
  * 증여 일반 경로에서는 별지10호 (53) 신고납부(= ㊿ − (51) − (52))와 같은 값이다.
- * (합산배제·특례 병존 시 ㊿·(52) 축은 설계 재검토 중 · 상속 별지9호는 신고납부칸 미계산이고,
- *  ㉗ 징수유예·㊱ 면제분 납부세액이 있으면 이 카드 합계가 별지9호 ㊶과 다르다 — 확인 필요)
+ * 일반분과 합산배제·특례분이 함께 있으면 분납은 결정세액 합계(가산세 제외) 기준이고 별지10호 (52)는 「—」다 —
+ * 이 카드가 합계 기준 분납이다. 2019+ 명의신탁 몫(실제소유자 납부)은 `heading`을 달리해 이 카드를 한 번 더 그린다.
+ * (상속 별지9호는 신고납부칸 미계산이고, ㉗ 징수유예·㊱ 면제분 납부세액이 있으면 이 카드 합계가
+ *  별지9호 ㊶과 다르다 — 확인 필요)
  * 연부연납(§71)과 배타이며, 상속에서는 applyLongTermInstallment(연부연납 ON) 시 비표시.
  *
  * 설계: docs/02-design/features/inheritance-gift-installment-split.ui.design.md
@@ -36,6 +38,9 @@ export interface SplitPaymentCardProps {
   splitPaymentAmount?: number;
   /** 연부연납(§71) 신청 여부 — true면 분납 비표시 (상속 전용, 증여는 생략) */
   applyLongTermInstallment?: boolean;
+  /** 같은 카드를 몫별로 여러 번 그릴 때의 몫 이름 — 제목 뒤에 붙고 testid 접미사가 된다 */
+  heading?: string;
+  testIdSuffix?: string;
 }
 
 const cardWrap =
@@ -50,6 +55,8 @@ export function SplitPaymentCard({
   splitPaymentEnabled,
   splitPaymentAmount,
   applyLongTermInstallment,
+  heading,
+  testIdSuffix = "",
 }: SplitPaymentCardProps) {
   // 부적격(1천만원 이하·분납 신설(2001.1.1.) 전 신고기한분) 또는 연부연납 신청 시 비표시
   if (!isInstallmentSplitEligible(finalTax, filingDeadline) || applyLongTermInstallment) {
@@ -70,10 +77,10 @@ export function SplitPaymentCard({
   // ── 미신청: 적격 안내 요약 ──────────────────────────────────────
   if (!split.applied) {
     return (
-      <div className={cardWrap} data-testid="split-payment-card">
+      <div className={cardWrap} data-testid={`split-payment-card${testIdSuffix}`}>
         <div className="bg-sky-50 dark:bg-sky-900/20 px-4 py-3">
           <h4 className="text-sm font-medium text-sky-800 dark:text-sky-200">
-            분납 안내 (상증법 §70②)
+            분납 안내 (상증법 §70②){heading ? ` — ${heading}` : ""}
           </h4>
           <p className="mt-0.5 text-xs text-sky-700 dark:text-sky-400">
             결정세액 1천만원 초과 — 분납 신청 가능
@@ -82,14 +89,14 @@ export function SplitPaymentCard({
         <div className="p-3 space-y-2 text-xs text-gray-600 dark:text-gray-300">
           <div className="flex items-center justify-between">
             <span>최대 분납 가능액</span>
-            <span className={amountCell} data-testid="split-payment-max">
+            <span className={amountCell} data-testid={`split-payment-max${testIdSuffix}`}>
               {formatKRW(split.maxSplitAmount)}
             </span>
           </div>
           {installmentDueDate && (
             <div className="flex items-center justify-between">
               <span>분납기한</span>
-              <span data-testid="split-payment-due-date">{displayDueDate(installmentDueDate)}</span>
+              <span data-testid={`split-payment-due-date${testIdSuffix}`}>{displayDueDate(installmentDueDate)}</span>
             </div>
           )}
           <p className="pt-1">
@@ -103,10 +110,10 @@ export function SplitPaymentCard({
 
   // ── 신청: 분납 일정 ───────────────────────────────────────────
   return (
-    <div className={cardWrap} data-testid="split-payment-card">
+    <div className={cardWrap} data-testid={`split-payment-card${testIdSuffix}`}>
       <div className="bg-sky-50 dark:bg-sky-900/20 px-4 py-3">
         <h4 className="text-sm font-medium text-sky-800 dark:text-sky-200">
-          분납 일정 (상증법 §70②)
+          분납 일정 (상증법 §70②){heading ? ` — ${heading}` : ""}
         </h4>
         <p className="mt-0.5 text-xs text-sky-700 dark:text-sky-400">
           {penalty > 0 ? "1차 납부(가산세 포함) + 분납기한 이내 분납" : "신고기한 내 납부 + 분납기한 이내 분납"}
@@ -120,7 +127,7 @@ export function SplitPaymentCard({
         {penalty > 0 && (
           <div className="flex items-center justify-between text-gray-700 dark:text-gray-200">
             <span>가산세</span>
-            <span className={amountCell} data-testid="split-payment-penalty">
+            <span className={amountCell} data-testid={`split-payment-penalty${testIdSuffix}`}>
               {formatKRW(penalty)}
             </span>
           </div>
@@ -129,7 +136,7 @@ export function SplitPaymentCard({
         <div className="border-t border-sky-100 dark:border-sky-800 pt-2">
           <div className="flex items-center justify-between font-medium">
             <span>{penalty > 0 ? "1차 납부 (가산세 포함)" : "1차 납부 (신고기한 이내)"}</span>
-            <span className={amountCell} data-testid="split-payment-first">
+            <span className={amountCell} data-testid={`split-payment-first${testIdSuffix}`}>
               {formatKRW(firstPayment)}
             </span>
           </div>
@@ -146,14 +153,14 @@ export function SplitPaymentCard({
         <div className="border-t border-sky-100 dark:border-sky-800 pt-2">
           <div className="flex items-center justify-between font-medium">
             <span>2차 분납 (분납기한 이내)</span>
-            <span className={amountCell} data-testid="split-payment-second">
+            <span className={amountCell} data-testid={`split-payment-second${testIdSuffix}`}>
               {formatKRW(split.secondPayment)}
             </span>
           </div>
           <div className="mt-0.5 flex items-center justify-between text-caption text-gray-600 dark:text-gray-400">
             <span>= 분납 신청액 (최대 50%)</span>
             {installmentDueDate && (
-              <span data-testid="split-payment-due-date">
+              <span data-testid={`split-payment-due-date${testIdSuffix}`}>
                 기한 {displayDueDate(installmentDueDate)}
               </span>
             )}

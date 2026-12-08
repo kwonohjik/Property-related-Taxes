@@ -18,6 +18,8 @@ import { BurdenedStockTransferTaxResultCard } from "@/components/calc/results/Bu
 import { BurdenedGiftComparisonCard } from "@/components/calc/results/BurdenedGiftComparisonCard";
 import { GiftSimultaneousResultSections } from "@/components/calc/results/GiftSimultaneousResultSections";
 import { DisclaimerBanner } from "@/components/calc/shared/DisclaimerBanner";
+import { GiftPenaltyStreamsCard } from "@/components/calc/results/GiftPenaltyStreamsCard";
+import { isNomineeTransitionDate } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { FilingPenaltyDetailCard } from "@/components/calc/results/shared/FilingPenaltyDetailCard";
 import { LatePaymentPenaltyDetailCard } from "@/components/calc/results/shared/LatePaymentPenaltyDetailCard";
 import { LoginPromptBanner } from "@/components/calc/shared/LoginPromptBanner";
@@ -224,6 +226,9 @@ export function GiftTaxResultView({
   const ordinaryComputedTax = result.computedTax - (aggExclInCombined?.computedTax ?? 0);
   const ordinaryTaxBeforeCredit =
     ordinaryComputedTax + result.generationSkipSurcharge - (aggExclInCombined?.generationSkipSurcharge ?? 0);
+  // 분납 카드 — 2019+ 명의신탁 몫(실제소유자 납부)은 수증자 몫과 따로 그린다(gift-penalty-streams.ts)
+  const nomineeShare = result.penaltyStreams?.find((x) => x.key === "nominee_trust");
+  const penaltyTotal = (result.totalPayableWithPenalty ?? result.finalTax) - result.finalTax;
   const hasFilingFormTable =
     result.filingFormRows && result.filingFormRows.length > 0;
 
@@ -300,6 +305,9 @@ export function GiftTaxResultView({
       {result.filingPenaltyDetail && (
         <FilingPenaltyDetailCard detail={result.filingPenaltyDetail} />
       )}
+
+      {/* 일반분 + 합산배제·명의신탁·특례분 병존 — 가산세는 서식(신고)별 몫 (합계 카드와 같은 echo) */}
+      {result.penaltyStreams && <GiftPenaltyStreamsCard shares={result.penaltyStreams} giftDate={giftDate ?? result.appliedLawDate} />}
 
       {/* 🔴 G-07 B3: 납부지연가산세 산출근거 — 「국세기본법」 §47의4 */}
       {result.latePaymentPenaltyDetail && (
@@ -618,16 +626,49 @@ export function GiftTaxResultView({
 
       {/* 분납 일정 (§70②) — 연부연납과 배타(§70② 단서, 4단계 입력에서 차단) */}
       <PrintSection id="split-payment" selectedIds={selectedPrintIds}>
-        <SplitPaymentCard
-          finalTax={result.finalTax}
-          totalPayableWithPenalty={result.totalPayableWithPenalty}
-          filingDeadline={giftDueDates?.filing}
-          installmentDueDate={giftDueDates?.installment}
-          splitPaymentEnabled={splitPaymentEnabled}
-          splitPaymentAmount={
-            splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
-          }
-        />
+        {nomineeShare ? (
+          <>
+            {/* 2019+ 명의신탁 의제분은 실제소유자가 납세의무자(§4의2②) — 수증자 몫과 분납·가산세를 따로 본다 */}
+            <SplitPaymentCard
+              finalTax={result.finalTax - nomineeShare.finalTax}
+              totalPayableWithPenalty={
+                result.finalTax - nomineeShare.finalTax + (penaltyTotal - nomineeShare.totalPenalty)
+              }
+              filingDeadline={giftDueDates?.filing}
+              installmentDueDate={giftDueDates?.installment}
+              splitPaymentEnabled={splitPaymentEnabled}
+              splitPaymentAmount={
+                splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
+              }
+              heading="수증자 몫 (일반·합산배제·특례분 합계)"
+              testIdSuffix="-donee"
+            />
+            <SplitPaymentCard
+              finalTax={nomineeShare.finalTax}
+              totalPayableWithPenalty={nomineeShare.finalTax + nomineeShare.totalPenalty}
+              filingDeadline={giftDueDates?.filing}
+              installmentDueDate={giftDueDates?.installment}
+              splitPaymentEnabled={splitPaymentEnabled}
+              heading={
+                isNomineeTransitionDate(giftDate ?? result.appliedLawDate)
+                  ? "명의신탁 의제분 (실제소유자) — 2018.12.31. 개정 부칙 §6 해당 시 종전 규정(확인 필요)"
+                  : "명의신탁 의제분 (실제소유자)"
+              }
+              testIdSuffix="-nominee"
+            />
+          </>
+        ) : (
+          <SplitPaymentCard
+            finalTax={result.finalTax}
+            totalPayableWithPenalty={result.totalPayableWithPenalty}
+            filingDeadline={giftDueDates?.filing}
+            installmentDueDate={giftDueDates?.installment}
+            splitPaymentEnabled={splitPaymentEnabled}
+            splitPaymentAmount={
+              splitPaymentAmount ? parseAmount(splitPaymentAmount) : undefined
+            }
+          />
+        )}
       </PrintSection>
 
       {/* 경고 */}

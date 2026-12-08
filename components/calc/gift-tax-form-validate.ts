@@ -15,6 +15,7 @@ import type { FormState } from "@/components/calc/gift-tax-form-shared";
 import { DONOR_LABELS } from "@/components/calc/gift-tax-form-shared";
 import { parseAmount } from "@/components/calc/inputs/CurrencyInput";
 import { validateLatePaymentFields } from "@/lib/calc/inheritance-gift-filing-penalty-input";
+import { giftPenaltyStreamFormIssue } from "@/lib/calc/gift-penalty-stream-gate";
 import { parseDecimal } from "@/components/calc/inputs/DecimalInput";
 import { evaluateAllEstateItems } from "@/lib/tax-engine/property-valuation";
 import { computeEffectiveValuation } from "@/lib/calc/estate-item-valuation";
@@ -581,6 +582,14 @@ export function validateStep(step: number, form: FormState): string | null {
     const lateErr = validateLatePaymentFields(form);
     if (lateErr) return lateErr;
 
+    /**
+     * 일반분 + 합산배제·명의신탁·과세특례분 병존 — 가산세·분납은 서식(신고)별로 산정한다. 서식별로 나눌 수 없는
+     * 입력(과소신고 당초 신고세액, 납부지연 미납세액, 분납 희망액, 신고기한이 다른 건의 기한후신고)은 안분하지 않고
+     * 막는다. ⑩ `gift-tax-input-refine.ts`·엔진과 같은 술어(`giftPenaltyStreamInputIssue`).
+     */
+    const streamErr = giftPenaltyStreamFormIssue(form);
+    if (streamErr) return streamErr;
+
     // §53의2③ 기공제액 — 엔진이 min(입력값, 1억) 가드를 처리하므로 UI 단계에서는 차단하지 않음.
     // 단, 음수 입력은 의미 없으므로 차단.
     const cumUsed = parseAmount(form.priorUsedMarriageBirthDeduction);
@@ -671,6 +680,9 @@ export function validateStep(step: number, form: FormState): string | null {
         if (subPriorRowError) return `동시증여 건 ${i + 1}: ${subPriorRowError}`;
         const subPrefillIssue = firstPrefilledPriorRoundIssue(sub);
         if (subPrefillIssue) return `동시증여 건 ${i + 1}: ${subPrefillIssue}`;
+        // 추가 건 서브폼도 같은 가산세·분납 입력(신고 상태·과소신고·분납 희망액)을 가진다 — 주 건과 같은 술어
+        const subStreamErr = giftPenaltyStreamFormIssue(sub as FormState);
+        if (subStreamErr) return `동시증여 건 ${i + 1}: ${subStreamErr}`;
         const subNomineeBlock = giftNomineeBlockMessage(sub, true);
         if (subNomineeBlock) return `동시증여 건 ${i + 1}: ${subNomineeBlock}`;
         const subEraErr = giftDeductionEraError(sub);

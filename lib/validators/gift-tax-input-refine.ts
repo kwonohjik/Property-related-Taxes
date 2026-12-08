@@ -19,6 +19,9 @@ import type { AssetCategory } from "@/lib/tax-engine/types/inheritance-gift.type
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 // 대납(代納) gross-up 차단 판정 — donorGroup=B 시 세대생략 할증 ↔ 대납 fold-back 미지원
 import { getDonorGroup } from "@/lib/tax-engine/gift-prior-aggregation";
+// 가산세·분납 서식(신고)별 산정 — 병존 시 서식별로 나눌 수 없는 입력 차단 (⑧ gift-penalty-stream-gate.ts와 같은 술어)
+import { giftPenaltyStreamInputIssue } from "@/lib/tax-engine/gift-penalty-streams";
+import type { GiftStreamKeyFacts } from "@/lib/tax-engine/gift-penalty-streams";
 
 type GiftTaxInputData = z.infer<typeof giftTaxInputObjectSchema>;
 
@@ -26,6 +29,24 @@ export function refineGiftTaxInput(data: GiftTaxInputData, ctx: z.RefinementCtx)
   // 사전증여(§47② 합산)·외국납부세액 필수 입력 — ⑧ `gift-tax-form-validate.ts`와 같은 술어(2026-09-30).
   // 비우면 증여자 없는 회차는 합산에서 빠지고 동일 그룹 회차는 §58 한도가 0이 됐다(동일인 회차는 존재만 요구).
   refineGiftRequiredInputs(data, ctx);
+
+  // 일반분 + 합산배제·명의신탁·특례분 병존 — 가산세·분납은 서식(신고)별. 서식별로 나눌 수 없는 입력은 안분하지 않고 거부한다.
+  //   ⑧ `gift-tax-form-validate.ts`(giftPenaltyStreamFormIssue)·엔진과 같은 술어 — UI 통과 ↔ API 거부 모순 금지.
+  const streamIssue = giftPenaltyStreamInputIssue({
+    giftDate: data.giftDate,
+    giftItems: data.giftItems,
+    specialTreatment: data.creditInput?.specialTreatment,
+    // 특례 단건이 일반 스트림으로 새는지(사업무관자산 비율분·한도 초과) — 엔진과 같은 평가·한도 계산에 필요
+    // 특례 한도 판정은 prior의 specialTreatmentType·giftAmount만 읽는다 — Zod 출력의 optional(isHeir 등)은 영향 없음
+    priorGiftsWithin10Years: data.priorGiftsWithin10Years as GiftStreamKeyFacts["priorGiftsWithin10Years"],
+    creditInput: data.creditInput,
+    filingPenalty: data.filingPenalty,
+    applyInstallmentSplit: data.applyInstallmentSplit,
+    requestedSplitAmount: data.requestedSplitAmount,
+  });
+  if (streamIssue) {
+    ctx.addIssue({ code: z.ZodIssueCode.custom, path: ["filingPenalty"], message: streamIssue });
+  }
 
   // T-12 (동기화 지점 ⑩): 조특법 특례 2-스트림 — 혼합 자산 귀속 미설정 차단
   // §30의5⑪: 창업자금 외 자산은 특례 스트림 과세가액에 §47② 합산 금지.

@@ -28,11 +28,12 @@ import { evaluateExemptions } from "./exemption-evaluator";
 import { calcGiftDeductions } from "./deductions/gift-deductions";
 import { priorUndeductedAmount } from "./deductions/gift-prior-undeducted";
 import { calcAppraisalFeeDeduction } from "./deductions/appraisal-fee-deduction";
-import { calcInstallmentSplit } from "./credits/installment-split";
 import {
-  calcInheritanceGiftFilingPenalty,
-  calcInheritanceGiftLatePayment,
-} from "./inheritance-gift-penalty";
+  assessGiftPenaltyAndSplit,
+  giftPenaltyResultFields,
+  splitAggregationExcludedTaxes,
+} from "./gift-penalty-streams";
+import type { GiftStreamTaxes } from "./gift-penalty-streams";
 import {
   DEFAULT_INHERITANCE_GIFT_BRACKETS,
   calcInheritanceGiftTax,
@@ -61,7 +62,6 @@ import { isNomineeGeneralStreamFiling } from "./gift-nominee-trust-era";
 import { nomineeNoDeduction } from "./gift-nominee-trust-era";
 import { nomineeIgnoredInputWarnings } from "./gift-nominee-trust-era";
 import { buildNomineeAggregationDetail } from "./gift-nominee-trust-era";
-import { filingDeadlineIsoFrom } from "./inheritance-gift-filing-era";
 
 // 대납 gross-up 엔진 re-export (분리 파일 — 800줄 정책)
 export { calcGiftTaxWithDonorPaidTax } from "./gift-tax-grossup";
@@ -473,35 +473,22 @@ export function calcGiftTax(
     appraisalFeeTotal: appraisalFee.total,
   });
 
-  // 분납 (§70②) — finalTax 산출 후 내부 계산 (순환 회피). 별지10호 (52) cashDeferred echo.
-  const installmentSplit = calcInstallmentSplit({
-    payableTax: combinedFinalTax,
-    applyInstallmentSplit: input.applyInstallmentSplit ?? false,
-    requestedSplitAmount: input.requestedSplitAmount,
-    // 분납 신설(2001.1.1.) 전 신고기한분은 분납 없음 — 화면 카드·⑧과 같은 술어 (§68① 증여일 기준 3개월)
-    filingDeadline: filingDeadlineIsoFrom(input.giftDate, 3),
-    applyLongTermInstallment: false, // 증여 연부연납 미구현 → 배타 대상 없음
-  });
-
-  /**
-   * 🔴 G-07 B1: 신고불성실가산세 — **신고 단위 1회** (국세기본법 §47의2·§47의3).
-   *
-   * base 는 결정세액(`combinedFinalTax`)이다 — §47의2①·§47의3①의 「납부하여야 할 세액」은
-   * 세액공제를 반영한 뒤의 금액이다(주식 정본 `stock-transfer-finalize.ts`와 같은 근거).
-   * 무신고면 §69 신고세액공제가 애초에 0이라 이중차감 우려가 없다.
-   */
-  const filingPenaltyResult = calcInheritanceGiftFilingPenalty(
+  // 가산세(국기법 §47의2·§47의3·§47의4)·분납(§70②) — 스트림(신고서)이 하나면 신고 단위 1회,
+  // 일반분과 합산배제분·명의신탁분이 함께 있으면 서식(신고)별 (gift-penalty-streams.ts).
+  //   · 신고불성실 base = 그 스트림 결정세액(§47의2①·§47의3① 「납부하여야 할 세액」은 세액공제 반영 후).
+  //   · 분납은 결정세액(가산세 제외) 합계 기준 — 2019+ 명의신탁 몫만 따로(§4의2② 실제소유자).
+  //   · 분납 신설(2001.1.1.) 전 신고기한분은 분납 없음 — 화면 카드·⑧과 같은 술어(§68① 증여일 기준 3개월).
+  const penaltyTaxes: GiftStreamTaxes = {
+    ...(ordinaryGiftItems.length > 0 ? { ordinary: finalTax } : {}),
+    ...(aggExcl
+      ? splitAggregationExcludedTaxes(aggExclItems, aggExcl, input, brackets, hasAppraisalValuation)
+      : {}),
+  };
+  const penalty = assessGiftPenaltyAndSplit({
+    taxes: Object.keys(penaltyTaxes).length > 0 ? penaltyTaxes : { ordinary: finalTax },
     combinedFinalTax,
-    input.filingPenalty ?? { filingStatus: "on_time" },
-  );
-
-  // 🔴 G-07 B3 — 납부지연가산세(「국세기본법」 §47의4). 신고불성실과 **독립**이다:
-  //    §47의4①1호는 「법정납부기한까지 납부하지 아니한」 사실만 요건으로 하므로,
-  //    정기·정확 신고를 했어도 납부가 늦으면 붙는다.
-  const latePaymentResult = calcInheritanceGiftLatePayment(
-    input.filingPenalty ?? { filingStatus: "on_time" },
-  );
-  const totalPenalty = filingPenaltyResult.filingPenalty + latePaymentResult.penalty;
+    input,
+  });
 
   const partialResult = {
     grossGiftValue: grossGiftValue + (aggExcl?.grossValue ?? 0),
@@ -547,24 +534,12 @@ export function calcGiftTax(
     interestEquivalent: 0,
     museumDeferredTax: 0,
     /**
-     * 🔴 G-07 B1: 신고불성실가산세 — 「국세기본법」 §47의2·§47의3.
-     * 입력(`input.filingPenalty`)이 없으면 0이다(종전 동작 보존).
+     * 🔴 G-07 B1·B3: 가산세(㊼신고불성실·㊽납부지연)·총 납부세액·(52) 분납 — 입력(`input.filingPenalty`)이
+     * 없으면 0이다. 스트림이 둘 이상이면 서식별 몫을 `penaltyStreams`로 싣는다.
      */
-    underreportPenalty: filingPenaltyResult.filingPenalty,
-    ...(filingPenaltyResult.filingPenalty > 0 || filingPenaltyResult.exclusionApplied
-      ? { filingPenaltyDetail: filingPenaltyResult }
-      : {}),
-    ...(totalPenalty > 0
-      ? { totalPayableWithPenalty: combinedFinalTax + totalPenalty }
-      : {}),
-    // 🔴 G-07 B3 — 납부지연가산세 (별지10호 ㊽). 공익법인 가산세(상증법 §78③~⑮)는 범위 밖이다.
-    latePaymentPenalty: latePaymentResult.penalty,
-    ...(latePaymentResult.penalty > 0 || latePaymentResult.exclusionApplied
-      ? { latePaymentPenaltyDetail: latePaymentResult }
-      : {}),
+    ...giftPenaltyResultFields(penalty, combinedFinalTax),
     publicInterestPenalty: 0,
     installmentPayment: 0,
-    cashDeferred: installmentSplit.splitAmount, // §70② 분납 (별지10호 (52))
     // 조특법 §71 농지 감면 detail (gift-farmland-reduction-71) — 미신청 시 null
     farmlandReductionDetail: farmlandReductionResult
       ? toFarmlandReductionDetail(farmlandReductionResult)
