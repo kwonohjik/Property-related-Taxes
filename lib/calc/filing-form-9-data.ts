@@ -158,8 +158,13 @@ export function buildFilingForm9Data(
   const b23 = result.computedTax;
   const b24 = result.generationSkipSurcharge;
   const b25 = b23 + b24;
-  // ㉚ §28 = ⑩c(영리법인 사전증여분 §28) + ⑫c(상속인분)
-  const b30 = rowTotal("row-10c-corpCredit") + rowTotal("row-12c-credit");
+  // ㉚ §28 = ⑩c(영리법인 사전증여분 §28) + ⑫c(상속인분) − ⑫c 중 조특법 특례분(㉛에 따로 적는다 — 이중 계상 방지)
+  //   ⑫c는 일반 §28 공제 + 특례 증여세(§28② 후단 한도 없음)를 합한 값이다.
+  const specialInTwelveC = Object.values(result.heirAllocationResult?.perHeir ?? {}).reduce(
+    (sum, p) => (p.isTaxPayer === false ? sum : sum + (p.priorGiftSpecialCredit ?? 0)),
+    0,
+  );
+  const b30 = rowTotal("row-10c-corpCredit") + rowTotal("row-12c-credit") - specialInTwelveC;
   // ㉛ 조특법 §30의5·§30의6 특례 증여세액공제 — 엔진이 상속세 산출세액에서 직접 공제한 값(작성방법 13: 구분하여 각각)
   const b31 = result.creditDetail.specialTreatmentCredit ?? 0;
   const b29 = b30 + b31; // ㉙ 소계 = ㉚ + ㉛

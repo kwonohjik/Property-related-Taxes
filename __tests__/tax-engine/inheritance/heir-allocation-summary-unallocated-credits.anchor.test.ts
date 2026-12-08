@@ -1,10 +1,11 @@
 /**
- * 상속인별 집계표 ⑬~⑮ ↔ §29 외국납부·§30 단기재상속 세액공제 (RO2612 B1 지적)
+ * 상속인별 집계표 ⑬~⑮ ↔ §29 외국납부·§30 단기재상속 세액공제 (RO2612 B1 지적 → 2026-12-08 안분 결정)
  *
- * 상속인별 배부(calcHeirAllocation)는 ⑬ = ⑪ + *4 − ⑫c(§28)까지만 상속인별로 빼고, §29·§30·조특법 특례
- * 세액공제는 상속인별로 배부하지 않는다. 그래서 그 공제가 있으면 집계표 ⑭·⑮ 합계가 엔진 결정세액과 다르다.
- * 상속인별 배부 기준은 상증법 §3의2①·상증령 §3①(과세표준 상당액 비율) 원문에 이 공제들의 배부 방법이
- * 적혀 있지 않아 「확인 필요」로 남기고, 표에 미반영 금액과 결정세액을 고지한다(표시 정합).
+ * 종전: 배부 엔진이 ⑬ = ⑪ + *4 − ⑫c(§28)까지만 빼고 §29·§30은 배부하지 않아, 공제가 있으면 집계표 ⑭·⑮ 합계가
+ * 엔진 결정세액과 달랐다(상속인별 배부 기준을 직접 정한 해석례가 없어 「확인 필요」로 고지만 했다).
+ * 지금: 사용자 결정(2026-12-08)으로 §29·§30 합계를 상증령 §3① 납부비율(⑪ 배부와 같은 과세표준상당액 비율)로
+ * 납세의무자에게 안분해 ⑬에서 뺀다 → 「⑮ 합계 = 결정세액」으로 **의도적으로 반전**했다.
+ * 안분 값의 정밀 anchor는 heir-allocation-other-credits-29-30.anchor.test.ts.
  */
 import { describe, it, expect } from "vitest";
 import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
@@ -46,20 +47,23 @@ function makeInput(foreignTaxPaid: number): InheritanceTaxInput {
 const rowTotal = (d: ReturnType<typeof buildSummaryTable>, id: string) =>
   d.rows.find((r) => r.rowId === id)?.total ?? 0;
 
-describe("집계표 — 상속인별로 배부하지 않은 §29·§30 세액공제 고지", () => {
+describe("집계표 — §29·§30 세액공제 상속인별 안분", () => {
   it("공제 없음 → 미반영 0, ⑮ 합계 = 결정세액", () => {
     const r = calcInheritanceTax(makeInput(0));
     const d = buildSummaryTable(r, HEIRS);
     expect(d.unallocatedCreditTotal).toBe(0);
+    expect(d.otherCreditAllocatedTotal).toBe(0);
     expect(rowTotal(d, "row-15-finalTax")).toBe(r.finalTax);
   });
 
-  it("외국납부세액공제 → 미반영 금액 = §29 공제액, ⑮ 합계 ≠ 결정세액", () => {
+  it("외국납부세액공제 → 납부비율 안분액 = §29 공제액, 미배부 0, ⑮ 합계 = 결정세액", () => {
     const r = calcInheritanceTax(makeInput(50_000_000));
     expect(r.creditDetail?.foreignTaxCredit).toBeGreaterThan(0);
     const d = buildSummaryTable(r, HEIRS);
-    expect(d.unallocatedCreditTotal).toBe(r.creditDetail!.foreignTaxCredit);
-    // 집계표 ⑮ 합계는 §29를 빼지 않은 값이라 결정세액과 다르다 — 그래서 고지가 필요하다
-    expect(rowTotal(d, "row-15-finalTax")).not.toBe(r.finalTax);
+    expect(d.otherCreditAllocatedTotal).toBe(r.creditDetail!.foreignTaxCredit);
+    expect(d.unallocatedCreditTotal).toBe(0);
+    // 종전에는 ⑮ 합계 ≠ 결정세액(§29 미배부)이었다. 안분으로 합계가 결정세액과 같아진다(반올림 ±상속인 수 원).
+    expect(Math.abs(rowTotal(d, "row-15-finalTax") - r.finalTax)).toBeLessThanOrEqual(HEIRS.length);
+    expect(rowTotal(d, "row-15-finalTax")).toBe(r.finalTax);
   });
 });

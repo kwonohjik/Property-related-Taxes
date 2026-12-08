@@ -112,6 +112,17 @@ export interface HeirTaxBreakdown {
   /** ⑩ 비상속인 자연인 §28② 본문 공제 한도 = floor(computedTax × giftTaxBase / taxBase) */
   nonHeirGiftCreditLimit?: number;
   /**
+   * ⑫c 중 조특법 §30의5⑩·§30의6⑤ 특례 증여세액(창업자금·가업승계) 공제분 — §28② 후단 상속인별 한도를 받지 않는다
+   * (「같은 조 제2항에도 불구하고」). 특례 증여세가 없으면 undefined. ⑫c(`priorGiftCredit`) = 일반분 Min(a, b) + 이 값.
+   */
+  priorGiftSpecialCredit?: number;
+  /**
+   * §29 외국납부·§30 단기재상속 세액공제의 이 납세의무자 안분액 — 상증령 §3① 납부비율(과세표준상당액 비율).
+   * ⑬ = ⑪ + 할증 − ⑫c − 이 값. 이 값이 0보다 클 때만 채운다(공제 없는 결과는 종전과 같다).
+   * 직접 정한 해석례는 없다(확인 필요) — 결과 화면이 고지한다.
+   */
+  otherCreditShare?: number;
+  /**
    * 영리법인 유증분 §3의2② 면제세액 (부표 5 ⑤의 유증분) — 영리법인 행에서만 채운다.
    * = 유증분 과세표준상당액 기준 상증령 §3① 비율 세액(= 이 행의 computedTaxShare).
    * 사전증여분 면제(Min(증여세, 한도))는 포함하지 않는다 — corporateExemption에서 합산.
@@ -163,6 +174,18 @@ export interface HeirAllocationResult {
    * Σ배부가 배부대상 산출세액을 넘은 만큼. 0이면 생략. 해석례 미확인(«확인 필요» 경고 근거).
    */
   corporateBequestOverflowCapped?: number;
+  /**
+   * §29 외국납부 + §30 단기재상속 세액공제 실제 공제액 합(요약 경로 한도·§30③ 클램프 후)을 상속인별로 안분했다는 echo.
+   * 정의돼 있으면(0 포함) 안분 방식으로 계산한 결과이고, 없으면(옛 이력) 종전 「미배부」 결과다.
+   */
+  otherCreditTotal?: number;
+  /**
+   * 안분 몫이 그 상속인 ⑬을 넘어 ⑬을 0으로 두고 나머지 납세의무자에게 같은 비율로 다시 안분한 금액 합.
+   * 0이면 생략.
+   */
+  otherCreditRedistributed?: number;
+  /** 납세의무자 ⑬을 모두 0으로 만들어도 남아 배부하지 못한 공제 합(영리법인 면제 등). 0이면 생략. */
+  otherCreditUnallocated?: number;
   breakdown: CalculationStep[];
 }
 

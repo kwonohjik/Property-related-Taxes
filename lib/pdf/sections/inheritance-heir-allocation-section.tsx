@@ -87,6 +87,16 @@ export function InheritanceHeirAllocationSection({ result, heirs }: Props) {
         </Text>
       )}
 
+      {data.otherCreditAllocatedTotal > 0 && (
+        <Text style={{ fontSize: 7, color: "#b45309", marginBottom: 3 }}>
+          ⓘ 외국납부세액공제(§29)·단기재상속세액공제(§30)는 상속인별 납부비율({INH.TAXPAYER_SHARE_RATIO})로 안분해
+          ⑬에서 뺐습니다 — 이 배부 방식을 직접 정한 해석례는 없습니다(확인 필요).
+          {data.otherCreditRedistributed > 0
+            ? ` 일부 상속인은 안분 몫이 ⑬을 넘어 ⑬을 0원으로 두고, 다 빼지 못한 ${fmt(data.otherCreditRedistributed)}원을 나머지 납세의무자에게 같은 비율로 다시 안분했습니다.`
+            : ""}
+        </Text>
+      )}
+
       {data.unallocatedCreditTotal > 0 && (
         <Text style={{ fontSize: 7, color: "#b45309", marginBottom: 3 }}>
           ⓘ 외국납부세액공제(§29)·단기재상속세액공제(§30) {fmt(data.unallocatedCreditTotal)}원은 상속인별로

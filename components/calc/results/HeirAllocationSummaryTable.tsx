@@ -80,7 +80,23 @@ export function HeirAllocationSummaryTable({
         </div>
       )}
 
-      {/* §29·§30 세액공제는 상속인별로 배부하지 않는다 — ⑬~⑮ 합계 ≠ 결정세액 고지 (RO2612 X-inh) */}
+      {/* §29·§30 세액공제 — 납세의무자 ⑬에서 납부비율(상증령 §3①)로 안분. 직접 정한 해석례 없음(확인 필요) */}
+      {data.otherCreditAllocatedTotal > 0 && (
+        <ToneCard tone="amber" className="mb-3" bodyClassName="space-y-1">
+          <p className="text-xs" data-testid="heir-summary-other-credit-note">
+            외국납부세액공제(§29)·단기재상속세액공제(§30)는 상속인별 납부비율({INH.TAXPAYER_SHARE_RATIO})로
+            안분해 ⑬에서 뺐습니다 — 이 배부 방식을 직접 정한 해석례는 없습니다(확인 필요).
+          </p>
+          {data.otherCreditRedistributed > 0 && (
+            <p className="text-xs" data-testid="heir-summary-other-credit-redistributed-note">
+              일부 상속인은 안분 몫이 ⑬을 넘어 ⑬을 0원으로 두고, 다 빼지 못한 {fmt(data.otherCreditRedistributed)}원을
+              나머지 납세의무자에게 같은 비율로 다시 안분했습니다.
+            </p>
+          )}
+        </ToneCard>
+      )}
+
+      {/* 안분 echo가 없는 옛 이력 — §29·§30을 상속인별로 배부하지 않은 결과 고지 / 안분 후에도 남은 잔액 고지 */}
       {data.unallocatedCreditTotal > 0 && (
         <ToneCard tone="amber" className="mb-3" bodyClassName="space-y-1">
           <p className="text-xs" data-testid="heir-summary-unallocated-credit-note">

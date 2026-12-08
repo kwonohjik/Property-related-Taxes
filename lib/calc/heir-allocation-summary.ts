@@ -47,11 +47,15 @@ export interface SummaryTableData {
   hasGenerationSkip: boolean;
   usedLegalShareFallback: boolean;
   /**
-   * 상속인별로 배부하지 않은 세액공제 합 — §29 외국납부 + §30 단기재상속.
-   * 배부 엔진은 ⑬ = ⑪ + *4 − ⑫c(§28)까지만 상속인별로 빼므로, 이 값이 있으면 ⑬~⑮ 합계가
-   * 결정세액과 다르다. 상속인별 배부 기준(상증법 §3의2①·상증령 §3①)은 확인 필요 — 화면·PDF가 고지.
+   * 상속인별로 배부하지 못한 세액공제 합 — §29 외국납부 + §30 단기재상속.
+   *  - 안분 echo가 있는 결과(2026-12-08 이후): 납세의무자 ⑬을 모두 0으로 만들어도 남은 금액(보통 0).
+   *  - 안분 echo가 없는 옛 이력: §29 + §30 전액(⑬에서 빼지 않았다 — ⑬~⑮ 합계가 결정세액과 다르다).
    */
   unallocatedCreditTotal: number;
+  /** §29·§30을 상속인별 납부비율(상증령 §3①)로 안분해 ⑬에서 뺀 금액 합. 안분 없으면 0 */
+  otherCreditAllocatedTotal: number;
+  /** 안분 몫이 ⑬을 넘어 나머지 납세의무자에게 다시 안분한 금액 합. 없으면 0 */
+  otherCreditRedistributed: number;
 }
 
 /**
@@ -637,18 +641,37 @@ export function buildSummaryTable(
     rowId: "row-12c-credit",
     groupId: "credit12",
     rowNo: "c",
-    label: "사전증여세액공제 = Min(a, b)",
+    // 조특법 특례 증여세(창업자금·가업승계)는 §28② 후단 한도 없이 전액 공제 — 있으면 라벨에 밝힌다
+    label:
+      sumByHeirNoCorp((id) => get(id)?.priorGiftSpecialCredit) > 0
+        ? "사전증여세액공제 = Min(a, b) + 특례 증여세(한도 없음)"
+        : "사전증여세액공제 = Min(a, b)",
     isGroupChild: true,
     total: sumByHeirNoCorp((id) => get(id)?.priorGiftCredit) || null,
     perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.priorGiftCredit)),
   });
+
+  // §29·§30 세액공제 납부비율 안분 — 안분액이 있을 때만 (⑫c와 ⑬ 사이)
+  const otherCreditAllocatedTotal = sumByHeirNoCorp((id) => get(id)?.otherCreditShare);
+  if (otherCreditAllocatedTotal > 0) {
+    rows.push({
+      rowId: "row-other-credit-alloc",
+      groupId: "final",
+      label: "§29·§30 세액공제 안분 (납부비율)",
+      total: otherCreditAllocatedTotal,
+      perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.otherCreditShare)),
+    });
+  }
 
   // ⑬ 차가감세액
   rows.push({
     rowId: "row-13-preFiling",
     groupId: "final",
     rowNo: "⑬",
-    label: "차가감세액 (⑪ + *4 − ⑫c)",
+    label:
+      otherCreditAllocatedTotal > 0
+        ? "차가감세액 (⑪ + *4 − ⑫c − §29·§30 안분)"
+        : "차가감세액 (⑪ + *4 − ⑫c)",
     total: sumByHeirNoCorp((id) => get(id)?.preFilingCreditTax) || null,
     perHeir: buildPerHeir(sorted, payerOnly((h) => get(h.id)?.preFilingCreditTax)),
   });
@@ -681,8 +704,13 @@ export function buildSummaryTable(
     hasCorporate,
     hasGenerationSkip,
     usedLegalShareFallback,
+    // 안분 echo(otherCreditTotal)가 있으면 안분하지 못한 잔액만, 옛 이력(echo 없음)은 종전대로 §29+§30 전액
     unallocatedCreditTotal:
-      (result.creditDetail?.foreignTaxCredit ?? 0) +
-      (result.creditDetail?.shortTermReinheritCredit ?? 0),
+      result.heirAllocationResult?.otherCreditTotal !== undefined
+        ? (result.heirAllocationResult.otherCreditUnallocated ?? 0)
+        : (result.creditDetail?.foreignTaxCredit ?? 0) +
+          (result.creditDetail?.shortTermReinheritCredit ?? 0),
+    otherCreditAllocatedTotal,
+    otherCreditRedistributed: result.heirAllocationResult?.otherCreditRedistributed ?? 0,
   };
 }

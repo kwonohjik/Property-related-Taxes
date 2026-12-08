@@ -346,6 +346,9 @@ export function calcInheritanceTax(
       grossEstateWithGifts: taxableEstateValue,
       isFiledOnTime: input.creditInput.isFiledOnTime,
       filingCreditRate: creditResult.filingCreditRate!, // §69 연도율 — 요약 단일진실(항상 설정·3% 고정 회귀 방지)
+      // §29·§30 실제 공제액(한도·§30③ 클램프 후) — 납세의무자 ⑬에서 납부비율로 안분 (영리법인 면제 재계산과 무관한 값)
+      foreignTaxCredit: creditResult.foreignTaxCredit,
+      shortTermReinheritCredit: creditResult.shortTermReinheritCredit,
       // 작업4: 비과세 협의분할 — 인정 비과세액(itemResults[].exemptAmount)을 ruleId 키로 주입
       exemptionItems: input.exemptions ?? [],
       recognizedExemptByRuleId: new Map(
