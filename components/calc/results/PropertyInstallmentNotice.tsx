@@ -10,6 +10,10 @@
  *   echo(`splitThreshold` 등)가 없는 옛 이력은 결과의 과세연도(`targetDate`)로 엔진 연혁 헬퍼(`resolveInstallmentSplitEra`)에서 기준 문구만 채운다(금액은 싣지 않음).
  * - 운영 예규 법118-1은 2019.6.1. 시행 제정본부터 있다 — 그 전 과세연도 결과는 예규 대신 지방세법 §112①을 근거로 표기한다.
  * - `basis`가 없는 옛 이력은 종전(주택) 문구로 그린다.
+ * - 같은 시·군·구 합산 안내(운영예규 법118-1 1.① 「"동일 시ㆍ군ㆍ구"별로 납세자가 납부할 재산세의 세액」): 이 물건만으로는 기준액 이하인
+ *   비주택(`hasNonHousingBelowThresholdNotice` — 엔진 echo가 있을 때만, 옛 이력은 안내 없음)은 금액 그리드 없는 카드 한 장,
+ *   각 기분 재산세액이 기준액 이하인 §115 주택은 그 카드 안 한 줄(연 재산세액이 기준액을 넘으면 판정 단위에 따라 결론이 갈림을 밝힌다).
+ *   합산 단위(납기별 고지서 기준인지)는 법령·예규에 명문이 없어 「확인 필요」. 화면·인쇄만(PDF 미출력).
  */
 import type { InstallmentInfo } from "@/lib/tax-engine/types/property.types";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes";
@@ -33,7 +37,33 @@ function parseTaxYear(targetDate: string | undefined): number | undefined {
   return Number.isNaN(year) ? undefined : year;
 }
 
-export function PropertyInstallmentNotice({ installment, targetDate }: { installment: InstallmentInfo; targetDate?: string }) {
+/**
+ * 이 물건만으로는 §118 기준액 이하인 비주택 — 같은 시·군·구 합산 안내 카드를 그릴지.
+ * 엔진 echo(`splitThreshold`·`splitBase`)가 있을 때만(옛 이력의 firstPayment는 본세만일 수 있어 안내하지 않는다).
+ * 결과 화면의 렌더 가드·인쇄 항목 가드가 이 술어를 함께 쓴다.
+ */
+export function hasNonHousingBelowThresholdNotice(installment: InstallmentInfo): boolean {
+  return (
+    installment.basis === "non_housing" &&
+    !installment.eligible &&
+    installment.splitThreshold !== undefined &&
+    (installment.splitBase ?? 0) > 0
+  );
+}
+
+const CO_OWNED_NOTE = "공유재산이면 이 금액은 물건 전체 기준입니다 — 공유자별 재산세액은 「공유 지분별 세액 안분」 표를 참고하세요.";
+const AGGREGATION_UNIT_NOTE = "합산 단위(납기별 고지서 기준인지)는 관할 시·군·구 확인 필요.";
+
+export function PropertyInstallmentNotice({
+  installment,
+  targetDate,
+  coOwned = false,
+}: {
+  installment: InstallmentInfo;
+  targetDate?: string;
+  /** 공유 지분 안분 결과가 있는 결과 — 안내 금액이 물건 전체 기준임을 덧붙인다(지방세법 §107①1호 지분권자별 납세의무) */
+  coOwned?: boolean;
+}) {
   const taxYear = parseTaxYear(targetDate);
   // echo 없는 옛 이력 — 과세연도 연혁 헬퍼로 기준 문구만 채운다(금액은 새 기준과 다를 수 있어 싣지 않음)
   const legacyEra = installment.splitThreshold === undefined && taxYear !== undefined ? resolveInstallmentSplitEra(taxYear) : undefined;
@@ -45,6 +75,27 @@ export function PropertyInstallmentNotice({ installment, targetDate }: { install
   const rulingApplies = taxYear === undefined || taxYear >= PROPERTY_CONST.INSTALLMENT_RULING_FROM_YEAR;
   const urbanBasisCite = rulingApplies ? `${PROPERTY.INSTALLMENT_SPLIT_RULING} 1.①` : `${PROPERTY.URBAN_AREA_TAX}①`;
   const educationTaxCite = rulingApplies ? `(${PROPERTY.INSTALLMENT_SPLIT_RULING} 1.②)` : "";
+
+  // 2019.6.1. 예규 제정 전 과세연도 — 같은 시·군·구 합산 판단 근거 미확인
+  const aggregationEraNote = rulingApplies
+    ? ""
+    : ` ${PROPERTY.INSTALLMENT_SPLIT_RULING}(2019.6.1. 시행) 전 과세연도의 같은 시·군·구 합산 판단 근거는 확인 필요.`;
+
+  if (hasNonHousingBelowThresholdNotice(installment)) {
+    // 비대상 전용 — 분할 금액·구간 문구·종전 기준 문구로 새지 않도록 eligible 카드와 분리된 return
+    return (
+      <ToneCard tone="sky" title={`분할납부 안내 (${PROPERTY.INSTALLMENT_SPLIT})`}>
+        <p className="text-xs">
+          이 물건의 재산세액(도시지역분 포함) {formatKRW(installment.splitBase ?? 0)}원은 {threshold} 이하라 이 물건만으로는 분할납부 대상이 아닙니다.
+          {coOwned ? ` ${CO_OWNED_NOTE}` : ""}
+        </p>
+        <p className="text-xs">
+          같은 시·군·구 안의 다른 재산세 물건과 합산해 납세자가 납부할 재산세의 세액(도시지역분 포함, {urbanBasisCite})이 {threshold}을 초과하면 납부할 세액의 일부를 납부기한이 지난 날부터 {period} 이내에 분할납부할 수 있습니다. {AGGREGATION_UNIT_NOTE}
+          {aggregationEraNote}
+        </p>
+      </ToneCard>
+    );
+  }
 
   if (installment.basis === "non_housing") {
     const withAmounts = installment.splitAmountRule === "decree_116_1_incl_urban";
@@ -129,6 +180,16 @@ export function PropertyInstallmentNotice({ installment, targetDate }: { install
             </p>
           )}
         </>
+      )}
+      {!installment.housingSplitNotice && installment.splitThreshold !== undefined && installment.splitBase !== undefined && (
+        <p className="text-xs">
+          {installment.splitBase > installment.splitThreshold
+            ? `이 물건의 연 재산세액(도시지역분 포함) ${formatKRW(installment.splitBase)}원은 ${threshold}을 넘지만 각 기분(7월분·9월분) 재산세액은 ${threshold} 이하입니다 — 연세액으로 판정하면 이 물건만으로도, 기분별로 판정하면 같은 시·군·구 안의 다른 재산세 물건과 합산해 ${threshold}을 초과할 때`
+            : `이 물건의 연 재산세액(도시지역분 포함) ${formatKRW(installment.splitBase)}원은 ${threshold} 이하라 이 물건만으로는 분할납부 대상이 아닙니다 — 같은 시·군·구 안의 다른 재산세 물건과 합산한 재산세액이 ${threshold}을 초과하면`}{" "}
+          납부기한이 지난 날부터 {period} 이내에 분할납부할 수 있습니다({PROPERTY.INSTALLMENT_SPLIT}). 판정 단위(기분별·연세액)와 {AGGREGATION_UNIT_NOTE}
+          {coOwned ? ` ${CO_OWNED_NOTE}` : ""}
+          {aggregationEraNote}
+        </p>
       )}
     </ToneCard>
   );

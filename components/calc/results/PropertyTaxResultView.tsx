@@ -28,6 +28,7 @@ import { PrintSelectionPanel } from "@/components/calc/results/PrintSelectionPan
 import { PrintSection } from "@/components/calc/results/shared/PrintSection";
 import { PropertyLandSplitCard, LAND_SPLIT_CARD_NOTICES } from "@/components/calc/results/PropertyLandSplitCard";
 import { PropertyInstallmentNotice } from "@/components/calc/results/PropertyInstallmentNotice";
+import { hasNonHousingBelowThresholdNotice } from "@/components/calc/results/PropertyInstallmentNotice";
 import {
   PROPERTY_PRINT_SECTIONS,
   type PropertyPrintSectionId,
@@ -354,6 +355,7 @@ export function PropertyTaxResultView({ result }: Props) {
     taxCapBasisTax,
     recomputeDetail,
     housingTransitionalCap,
+    nonHousingUrbanCap,
   } = result;
 
   // 토지 합산 과세 고지는 «토지 과세 구분별 세액» 카드가 보여 준다 — 경고 목록에서는 중복을 뺀다
@@ -361,6 +363,8 @@ export function PropertyTaxResultView({ result }: Props) {
 
   const taxpayer = result.taxpayer;
   const coOwnershipDistribution = result.coOwnershipDistribution;
+  // 분납 안내 — 대상(eligible) 또는 이 물건만으론 기준액 이하인 비주택의 같은 시·군·구 합산 안내. 인쇄 항목·렌더 가드 1:1
+  const showInstallment = installment.eligible || hasNonHousingBelowThresholdNotice(installment);
   const houseSplitDistribution = result.houseSplitDistribution;
 
   const capApplied = determinedTax < calculatedTaxBeforeCap;
@@ -397,13 +401,13 @@ export function PropertyTaxResultView({ result }: Props) {
     s.add("computed-tax");
     s.add("surtax");
     s.add("total-payable");
-    if (installment.eligible) s.add("installment");
+    if (showInstallment) s.add("installment");
     if (warnings.length > 0) s.add("warnings");
     if (legalBasis.length > 0) s.add("legal-basis");
     if (taxpayer) s.add("taxpayer");
     if (coOwnershipDistribution) s.add("co-ownership");
     return s;
-  }, [installment, warnings, legalBasis, taxpayer, coOwnershipDistribution, landSplit]);
+  }, [showInstallment, warnings, legalBasis, taxpayer, coOwnershipDistribution, landSplit]);
 
   return (
     <div className="space-y-6">
@@ -603,6 +607,16 @@ export function PropertyTaxResultView({ result }: Props) {
                   sub
                 />
               </>
+            ) : nonHousingUrbanCap ? (
+              <>
+                <TaxRow label="도시지역분 산출" amount={nonHousingUrbanCap.urbanCalculatedTax} note="과세표준 × 0.14%" sub />
+                <TaxRow
+                  label="도시지역분 세부담상한 (상한율 150%)"
+                  amount={surtax.urbanAreaTax}
+                  note={`${nonHousingUrbanCap.priorTaxBase != null ? `직전 과세표준 ${formatKRW(nonHousingUrbanCap.priorTaxBase)} × 0.14%(재산정)` : `직전 도시지역분 ${formatKRW(nonHousingUrbanCap.priorUrbanTax)}`} × 150%${nonHousingUrbanCap.capped ? "" : " — 산출이 상한 이내"} (§122 각각의 세액·시행령 §118)`}
+                  sub
+                />
+              </>
             ) : (
               <TaxRow
                 label="도시지역분"
@@ -660,9 +674,9 @@ export function PropertyTaxResultView({ result }: Props) {
       </PrintSection>
 
       {/* ─── 분납 안내 ─── */}
-      {installment.eligible && (
+      {showInstallment && (
         <PrintSection id="installment" selectedIds={selectedPrintIds}>
-          <PropertyInstallmentNotice installment={installment} targetDate={result.targetDate} />
+          <PropertyInstallmentNotice installment={installment} targetDate={result.targetDate} coOwned={coOwnershipDistribution !== undefined} />
         </PrintSection>
       )}
 

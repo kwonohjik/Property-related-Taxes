@@ -20,6 +20,7 @@ import { applyTaxCap } from "./property-tax-housing-cap";
 import { calcSurtax, calcInstallment } from "./property-tax-surtax";
 import { installmentWarnings } from "./property-tax-surtax";
 import { buildCapEcho } from "./property-tax-cap-echo";
+import { resolveNonHousingUrbanCap } from "./property-tax-urban-cap";
 import { buildTaxpayerOutcome } from "./property-taxpayer";
 import type { LandSplitBranchContext } from "./property-tax-land-split";
 import type { PropertyTaxResult } from "./types/property.types";
@@ -96,7 +97,16 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
     legalBasis.push(...r.legalBasis);
     if (r.cap.basisTax === undefined && input.previousYearTax === undefined) warnings.push(NO_PREVIOUS_TAX_NOTICE);
 
-    const surtaxEx = calcSurtax(r.determinedTax, r.ownTaxBase, input.publishedPrice, input.objectType, input.isUrbanArea ?? false);
+    // 도시지역분 세부담상한 — 이관분이 있어 direct는 본세처럼 안내만, recompute는 직전 과세표준 × 1천분의 1.4(저율 토지는 대상 아님)
+    const urbanCapEx = resolveNonHousingUrbanCap({
+      input, taxYear, urbanTaxBase: r.ownTaxBase, recomputeAvailable: true, transferredFromSeparate: true,
+    });
+    warnings.push(...urbanCapEx.warnings);
+    legalBasis.push(...urbanCapEx.legalBasis);
+    const surtaxEx = calcSurtax(
+      r.determinedTax, r.ownTaxBase, input.publishedPrice, input.objectType, input.isUrbanArea ?? false,
+      undefined, undefined, urbanCapEx.overrideUrbanTax,
+    );
     legalBasis.push(...surtaxEx.legalBasis);
     const totalPayableEx = r.determinedTax + surtaxEx.totalSurtax;
     const installmentEx = calcInstallment(r.determinedTax, input.objectType, {
@@ -125,6 +135,7 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
       warnings,
       targetDate,
       landSplit: r.landSplit,
+      ...(urbanCapEx.echo && { nonHousingUrbanCap: urbanCapEx.echo }),
       ...buildCapEcho(input, r.cap.basisTax ?? (cap.mode === "recompute" ? 0 : input.previousYearTax), taxYear - 1),
       ...buildTaxpayerOutcome(taxpayerResult, coShares, r.determinedTax, totalPayableEx),
     };
@@ -139,6 +150,13 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
   warnings.push(...capResult.warnings);
   legalBasis.push(capResult.legalBasis);
 
+  // 도시지역분 세부담상한 — 본세와 각각(direct만 — 이 분기는 recompute 경로가 없다). 저율 토지(시행령 §111 1호)는 대상 아님
+  const urbanCapSep = resolveNonHousingUrbanCap({
+    input, taxYear, urbanTaxBase: separatedTaxBase, recomputeAvailable: false, transferredFromSeparate: false,
+  });
+  warnings.push(...urbanCapSep.warnings);
+  legalBasis.push(...urbanCapSep.legalBasis);
+
   // 부가세
   const surtaxSep = calcSurtax(
     capResult.determinedTax,
@@ -146,6 +164,9 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
     input.publishedPrice,
     input.objectType,
     input.isUrbanArea ?? false,
+    undefined,
+    undefined,
+    urbanCapSep.overrideUrbanTax,
   );
   legalBasis.push(...surtaxSep.legalBasis);
   const installmentSep = calcInstallment(capResult.determinedTax, input.objectType, {
@@ -179,6 +200,7 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
     legalBasis: [...new Set(legalBasis)],
     warnings,
     targetDate,
+    ...(urbanCapSep.echo && { nonHousingUrbanCap: urbanCapSep.echo }),
     ...buildCapEcho(input, input.previousYearTax, taxYear - 1),
     ...buildTaxpayerOutcome(taxpayerResult, coShares, capResult.determinedTax, totalPayableSep),
   };

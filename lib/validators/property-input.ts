@@ -11,6 +11,9 @@ import {
   missingHouseSplitInputs,
   needsPriorUrbanTax,
 } from "@/lib/calc/property-required-inputs";
+import { needsPriorNonHousingUrbanTaxFor } from "@/lib/calc/property-required-inputs";
+import { PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE } from "@/lib/calc/property-required-inputs";
+import { isNonHousingUrbanCapTarget } from "@/lib/tax-engine/property-tax-urban-cap";
 import {
   PROPERTY_LAND_SPLIT_INPUT_MESSAGE,
   missingLandSplitInputs,
@@ -92,11 +95,21 @@ export const propertyTaxInputSchema = z
       .enum(["none", "fire_hazard", "large_fire_hazard"])
       .optional(),
 
-    /** 전년도 재산세 납부세액 (원, 세부담상한 계산용) */
+    /** 직전연도 재산세 본세(§112①1호) 세액 (원, 본세 세부담상한 계산용 — 도시지역분·지방교육세·지역자원시설세 제외) */
     previousYearTax: z
       .number()
       .int({ message: "전년도 납부세액은 원 단위 정수여야 합니다." })
       .nonnegative({ message: "전년도 납부세액은 0원 이상이어야 합니다." })
+      .optional(),
+
+    /**
+     * 직전연도 도시지역분(§112①2호·②) 세액 (원) — 비주택(건축물·토지, 분리과세 저율 토지 제외) 도시지역분 세부담상한(§122 괄호 「각각의 세액」).
+     * 2011년 과세분은 종전 2010년도 도시계획세액 상당액(법률 제10221호 부칙 제6조의2①). recompute 모드에서는 엔진이 읽지 않는다.
+     */
+    previousYearUrbanTax: z
+      .number()
+      .int({ message: "직전연도 도시지역분은 원 단위 정수여야 합니다." })
+      .nonnegative({ message: "직전연도 도시지역분은 0원 이상이어야 합니다." })
       .optional(),
 
     /** 직전연도 과세표준 (원) — recompute 모드(§118 본문) 직전 세율 재산정용 */
@@ -413,6 +426,25 @@ export const propertyTaxInputSchema = z
         code: z.ZodIssueCode.custom,
         path: ["previousYearHousingUrbanTax"],
         message: PRIOR_URBAN_TAX_MISSING_MESSAGE,
+      });
+    }
+    // previousYearUrbanTax는 도시지역분 상한 대상(건축물·토지 — 분리과세 저율 토지 제외)일 때만 유효 — 주택은 previousYearHousingUrbanTax,
+    // 선박·항공기는 §112① 「토지등」이 아니고 전·답·과수원·목장용지·임야는 시행령 §111 1호가 도시지역분 대상에서 뺀다.
+    if (data.previousYearUrbanTax != null && !isNonHousingUrbanCapTarget(data)) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["previousYearUrbanTax"],
+        message: "previousYearUrbanTax는 도시지역분 세부담상한 대상(건축물·토지, 분리과세 전·답·과수원·목장용지·임야 제외)일 때만 적용됩니다.",
+      });
+    }
+    // 도시지역 비주택 + 직전 본세 직접 입력 → 직전 도시지역분 필수(§122 괄호 「각각의 세액」·시행령 §118 「각각 산출한 세액」).
+    // 비우면 엔진이 도시지역분 상한을 건너뛰어 200 + 다른 세액이 된다. ⑧(`components/calc/property/shared.ts` step 3)과 같은 술어.
+    // 0원은 「직전 연도 도시지역분 없음」 입력으로 받는다(⑧·④와 같음 — 엔진이 상한 없이 확인 필요 안내).
+    if (needsPriorNonHousingUrbanTaxFor(data) && data.previousYearUrbanTax == null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["previousYearUrbanTax"],
+        message: PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE,
       });
     }
     // 주택 건물·부속토지 소유자 분리(§107①2호) — 두 소유자·두 시가표준액 필수 (P5a).

@@ -19,7 +19,10 @@
       "eligible": false,
       "firstPayment": 1120000,
       "secondPayment": 0,
-      "basis": "non_housing"
+      "basis": "non_housing",
+      "splitBase": 1120000,
+      "splitThreshold": 2500000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -58,7 +61,10 @@
       "eligible": false,
       "firstPayment": 1120000,
       "secondPayment": 0,
-      "basis": "non_housing"
+      "basis": "non_housing",
+      "splitBase": 1120000,
+      "splitThreshold": 2500000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -97,7 +103,10 @@
       "eligible": false,
       "firstPayment": 1904000,
       "secondPayment": 0,
-      "basis": "non_housing"
+      "basis": "non_housing",
+      "splitBase": 1904000,
+      "splitThreshold": 2500000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -137,7 +146,10 @@
       "eligible": false,
       "firstPayment": 750000,
       "secondPayment": 0,
-      "basis": "non_housing"
+      "basis": "non_housing",
+      "splitBase": 750000,
+      "splitThreshold": 2500000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -176,7 +188,10 @@
       "eligible": false,
       "firstPayment": 1680000,
       "secondPayment": 0,
-      "basis": "non_housing"
+      "basis": "non_housing",
+      "splitBase": 1680000,
+      "splitThreshold": 2500000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -215,7 +230,10 @@
       "eligible": false,
       "firstPayment": 14700,
       "secondPayment": 0,
-      "basis": "non_housing"
+      "basis": "non_housing",
+      "splitBase": 14700,
+      "splitThreshold": 2500000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -254,7 +272,10 @@
       "eligible": false,
       "firstPayment": 49000,
       "secondPayment": 0,
-      "basis": "non_housing"
+      "basis": "non_housing",
+      "splitBase": 49000,
+      "splitThreshold": 2500000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -293,7 +314,10 @@
       "eligible": false,
       "firstPayment": 49000,
       "secondPayment": 0,
-      "basis": "non_housing"
+      "basis": "non_housing",
+      "splitBase": 49000,
+      "splitThreshold": 2500000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -332,7 +356,10 @@
       "eligible": false,
       "firstPayment": 140000,
       "secondPayment": 0,
-      "basis": "non_housing"
+      "basis": "non_housing",
+      "splitBase": 140000,
+      "splitThreshold": 2500000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -371,7 +398,10 @@
       "eligible": false,
       "firstPayment": 140000,
       "secondPayment": 0,
-      "basis": "non_housing"
+      "basis": "non_housing",
+      "splitBase": 140000,
+      "splitThreshold": 2500000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
