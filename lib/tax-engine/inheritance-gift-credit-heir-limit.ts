@@ -12,9 +12,12 @@
  *     상속세 과세표준 상당액을 말한다.」
  *
  * 그래서 상속인·수유자가 받은 증여는 전단(전체 합산) 한도가 아니라 상속인별 한도의 합으로 공제한다.
- * 상속인별 「각자가 납부할 상속세액」(⑪ 산출세액 배부)·「과세표준 상당액」은 상속인별 배부 엔진
- * (inheritance-allocation.ts)이 만든 값을 쓰고, 한도 산식·반올림도 배부표 ⑫b와 같게 둔다
- * (round-half-up — PDF 책 1867). 그래야 Σ⑬ = 요약 §69 기준이 되어 배부표와 결정세액이 맞는다.
+ * 상속인별 「각자가 납부할 상속세액」 = ⑪ 산출세액 배부 + 그 상속인의 §27 세대생략 할증 몫(*4).
+ *   상증법 §3의2①은 상속인·수유자가 상속세 중 각자 몫을 납부할 의무를 정하고, §27 할증은 그 세대생략
+ *   상속인·수유자에게만 귀속된다. 전단도 산출세액 + 할증을 쓰므로, 후단에서 할증을 빼면 근거 없이 공제가
+ *   줄어든다(세대생략 수증자만 불리) — 할증을 넣는다(사용자 결정 2026-12-09).
+ * ⑪·*4·「과세표준 상당액」은 상속인별 배부 엔진(inheritance-allocation.ts)이 만든 값을 쓰고, 한도 산식·반올림도
+ * 배부표 ⑫b와 같게 둔다(round-half-up — PDF 책 1867). 그래야 Σ⑬ = 요약 §69 기준이 되어 배부표와 결정세액이 맞는다.
  *
  * 한도 분자에는 조특법 특례(창업자금·가업승계) 과세표준을 넣지 않는다(호출부가 일반 증여만 넘긴다 —
  * 조특법 §30의5⑩ 「같은 조 제2항에도 불구하고」).
@@ -28,8 +31,8 @@ import type { PriorGift } from "./types/inheritance-gift.types";
 
 /** 상속인·수유자별 §28② 후단 한도 기준값 (배부 엔진 산출) */
 export interface HeirGiftCreditBasis {
-  /** ⑪ 산출세액 배부(각자가 납부할 상속세액) */
-  computedTaxShare: number;
+  /** 각자가 납부할 상속세액 = ⑪ 산출세액 배부 + 그 상속인 §27 할증(*4) */
+  payableTaxShare: number;
   /** ⑥ 과세표준 상당액(상증령 §3①1호) */
   taxBaseShare: number;
 }
@@ -41,7 +44,7 @@ export interface HeirLimitedGiftCredit {
   giftTax: number;
   /** 같은 증여의 과세표준 합 (한도 분자) */
   giftTaxBase: number;
-  /** §28② 후단 한도 = round(⑪ × 증여 과세표준 / 과세표준 상당액) */
+  /** §28② 후단 한도 = round((⑪ + *4) × 증여 과세표준 / 과세표준 상당액) */
   limit: number;
   /** Min(증여세, 한도) */
   credit: number;
@@ -56,7 +59,10 @@ export function heirGiftCreditBasisFrom(
   const basis = new Map<string, HeirGiftCreditBasis>();
   for (const p of Object.values(allocation.perHeir)) {
     if (p.isTaxPayer !== true) continue;
-    basis.set(p.heirId, { computedTaxShare: p.computedTaxShare, taxBaseShare: p.taxBaseShare });
+    basis.set(p.heirId, {
+      payableTaxShare: p.computedTaxShare + p.generationSkipSurcharge,
+      taxBaseShare: p.taxBaseShare,
+    });
   }
   return basis;
 }
@@ -82,7 +88,7 @@ export function calcHeirLimitedGiftCredits(
     const b = basis.get(doneeId)!;
     const limit =
       b.taxBaseShare > 0 && giftTaxBase > 0
-        ? bigIntRoundDiv(BigInt(b.computedTaxShare) * BigInt(giftTaxBase), BigInt(b.taxBaseShare))
+        ? bigIntRoundDiv(BigInt(b.payableTaxShare) * BigInt(giftTaxBase), BigInt(b.taxBaseShare))
         : 0;
     return { doneeId, giftTax, giftTaxBase, limit, credit: Math.min(giftTax, limit) };
   });

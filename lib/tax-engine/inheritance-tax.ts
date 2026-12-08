@@ -381,7 +381,7 @@ export function calcInheritanceTax(
     });
     heirAllocationResult = runAllocation();
 
-    // STEP 13.1: §28② 후단 — 상속인·수유자가 받은 증여는 상속인별 한도(⑪ × 증여 과세표준 / 과세표준 상당액)의
+    // STEP 13.1: §28② 후단 — 상속인·수유자가 받은 증여는 상속인별 한도((⑪ + *4 할증) × 증여 과세표준 / 과세표준 상당액)의
     //   합으로 공제한다(전단 합산 한도 아님). 상속인별 값은 배부 결과에서만 나오므로 배부 후 §28~§69를 다시 계산.
     //   §28이 바뀌면 §29·§30 잔액 클램프가 바뀔 수 있어, 그 값이 달라졌을 때만 배부(⑬ 안분)를 다시 돌린다.
     const basis = heirGiftCreditBasisFrom(heirAllocationResult);

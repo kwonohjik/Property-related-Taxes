@@ -438,7 +438,8 @@ export function calcHeirAllocation(
       : (heir.isGenerationSkipBeneficiary ? generationSkipSurcharge : 0);
 
     // 13-10: 사전증여세액공제 (§28 안분 한도)
-    //   한도 = round(상속인별 산출세액상당액 × 일반 증여 과세표준 / 과세표준상당액)
+    //   한도 = round((상속인별 산출세액상당액 + 그 상속인 §27 할증) × 일반 증여 과세표준 / 과세표준상당액)
+    //   §28② 후단 「각자가 납부할 상속세액」(§3의2①) = ⑪ + *4 — 할증은 그 세대생략 상속인·수유자에게만 귀속.
     //   공제 = Min(일반 증여세 산출세액, 한도) + 특례 증여세액
     //   조특법 §30의5⑩·§30의6⑤ 특례분은 「같은 조 제2항에도 불구하고」 §28② 후단 한도를 받지 않는다.
     //   그래서 한도 분자(가산한 증여재산의 과세표준)도 일반 증여분만 — 특례 과세표준을 넣으면 특례 몫의
@@ -453,7 +454,7 @@ export function calcHeirAllocation(
     if (taxBaseShare > 0 && generalGiftTaxBase > 0) {
       // PDF 책 안분 round-half-up — BigInt floor는 1원 차이 발생
       priorGiftCreditLimitForEcho = bigIntRoundDiv(
-        BigInt(computedTaxShare) * BigInt(generalGiftTaxBase),
+        BigInt(computedTaxShare + surchargeForHeir) * BigInt(generalGiftTaxBase),
         BigInt(taxBaseShare),
       );
       if (generalGiftTax > 0) {

@@ -65,7 +65,7 @@ import {
  * @param computedTax 상속세 산출세액 (세대생략 할증 포함)
  * @param taxBase 상속세 과세표준 (§28 ① 안분 분모, 법령 준수)
  * @param taxableEstateValue 상속세 과세가액 (taxBase 미제공 시 fallback용 + §28① 단서 임계 비교)
- * @param heirLimitBasis §28② 후단 — 상속인·수유자별 ⑪·과세표준 상당액(배부 엔진 산출). 주면 그 수증자의 증여는
+ * @param heirLimitBasis §28② 후단 — 상속인·수유자별 (⑪ + §27 할증)·과세표준 상당액(배부 엔진 산출). 주면 그 수증자의 증여는
  *   상속인별 한도 합으로, 나머지(상속인·수유자 외 수증자)만 전단 한도로 공제한다. 없으면 전부 전단(배부 전 1차 계산).
  */
 export function calcGiftTaxCredit(
@@ -152,7 +152,7 @@ export function calcGiftTaxCredit(
           label: `상속인·수유자 수증분 — 상속인별 한도(${TAX_CREDIT.GIFT_TAX_CREDIT} ② 후단) 적용 증여세액공제 합계`,
           amount: heirTotal,
           lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
-          note: `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도(산출세액 배부 × 과세표준 상당액 중 증여 과세표준 비율) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`,
+          note: `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도((산출세액 배부 + 세대생략 할증) × 과세표준 상당액 중 증여 과세표준 비율) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`,
         },
         ...(others.creditAmount > 0 ? others.breakdown : []),
       ],

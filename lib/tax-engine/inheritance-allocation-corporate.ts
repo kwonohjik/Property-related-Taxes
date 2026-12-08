@@ -193,11 +193,11 @@ export function balanceAllocationTotals(b: BalanceInput): number {
     ab.computedTaxShare += computedResidual;
 
     // 흡수 상속인 하류 재계산 (preFiling → filing → final → burden → §28 한도 echo)
-    //   한도 분자 = 일반 증여 과세표준(직접배부 − 특례 과세표준) — 조특법 §30의5⑩·§30의6⑤
+    //   한도 = (⑪ + *4) × 일반 증여 과세표준(직접배부 − 특례 과세표준) / ⑥ — §28② 후단·조특법 §30의5⑩·§30의6⑤
     const generalAb = ab.directTaxBaseShare - (b.specialTaxBaseByDonee?.get(absorberId) ?? 0);
     if (ab.taxBaseShare > 0 && generalAb > 0) {
       const newLimit = bigIntRoundDiv(
-        BigInt(ab.computedTaxShare) * BigInt(generalAb),
+        BigInt(ab.computedTaxShare + ab.generationSkipSurcharge) * BigInt(generalAb),
         BigInt(ab.taxBaseShare),
       );
       ab.priorGiftCreditLimit = newLimit;

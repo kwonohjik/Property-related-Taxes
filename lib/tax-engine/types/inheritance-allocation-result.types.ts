@@ -65,7 +65,7 @@ export interface HeirTaxBreakdown {
   excludedFromTaxation?: number;
   /**
    * ⑩b / ⑫b 공제 한도 — 한 필드 두 의미 (D-8):
-   * - heir(spouse/child/...): §28 사전증여공제 한도 = floor(⑪ × directTaxBaseShare / taxBaseShare)
+   * - heir(spouse/child/...): §28② 후단 사전증여공제 한도 = round((⑪ + *4 할증) × 일반 증여 과세표준 / taxBaseShare)
    * - corporate: §3의2② 면제 한도 = floor(⑦ × corporateGiftTaxBase / taxBase)
    * UI는 heir.relation으로 분기하여 ⑩b/⑫b 라벨 분리 표시.
    */

@@ -644,7 +644,7 @@ export function buildSummaryTable(
     rowId: "row-12b-limit",
     groupId: "credit12",
     rowNo: "b",
-    label: "공제 한도",
+    label: "공제 한도 ((⑪ + *4) × 증여 과세표준 비율)",
     isGroupChild: true,
     total: sumByHeirNoCorp((id) => get(id)?.priorGiftCreditLimit) || null,
     perHeir: buildPerHeir(
