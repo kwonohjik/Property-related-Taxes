@@ -143,7 +143,6 @@ import {
   dutyPeriodPendingReason,
   DUTY_PERIOD_PENDING_WARNING,
   DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT,
-  DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH,
   soleGeneralDetail,
   determineSurchargeExclusion,
   resolveLowPriceLocalHouse,
@@ -489,7 +488,7 @@ function computeMultiHouseSurcharge(
     // E-14f 구 §167의11①6·7호 — 「합침으로써 1주택과 1권리」: 산입 권리의 취득일을 본다.
     countedRights,
   );
-  // 판정하지 못한 배제 호(예: 11호 공고일 표 누락) — 중과가 남는 경로에서 실린다. 배제 경로는 P-06-V3 유추 확인 필요만 싣는다.
+  // 판정하지 못한 배제 호(예: 11호 공고일 표 누락) — 중과가 남는 경로에서 실린다.
   if (exclusionWarnings) warnings.push(...exclusionWarnings);
 
   // 1호(가액기준 · 양도 당시 기준시가 3억 이하)를 판정할 값이 없으면 산입·중과하되 그 사실을 알린다(9호와 같은 규약).
@@ -561,14 +560,16 @@ function computeMultiHouseSurcharge(
   if (!isExcluded && effectiveHouseCount === 2) {
     const undecidable = input.houses.filter(isUnavoidableReasonUndecidable);
     if (undecidable.length > 0) {
-      // MHS2612-MS-41 — 양도 주택이 판정 불가일 때만 세대 구성으로 호를 고른다. 다른 주택이면 배제 경로(`basisFor`)와 같은 규칙이다(P-06-V3):
-      //   2주택은 §167의10①3호, 주택·권리 각 1개 세대는 2주택 조문 유추(사용자 결정 2026-12-08 (가)) + 확인 필요.
-      //   유추는 배제 경로가 보는 다른 주택(주택 수에 든 행)이 판정 불가일 때만이다 — 주택 수에서 빠진 행은 배제 경로가 보지 않는다.
+      // MHS2612-MS-41 — 양도 주택이 판정 불가일 때만 세대 구성으로 호를 고른다. 다른 주택이면 2주택(권리 0)은 §167의10①3호,
+      //   주택·권리 각 1개 세대는 2주택 조문 유추(P-06-V3 · 사용자 결정 2026-12-08 (가)) + 확인 필요.
+      //   유추는 주택 수에 든 다른 주택이 판정 불가일 때만이다 — 주택 수에서 빠진 행은 보지 않는다.
       const sellingUndecidable = undecidable.some((h) => h.id === input.sellingHouseId);
       const excludedIds = new Set(excludedHouses.map((e) => e.houseId));
-      // ⚠️ MHS2612-COINH(O-6) — `otherAnalogy` 참 갈래는 Step 4.6 뒤로 이 오케스트레이터 경로에서 닿지 않는다(양도 주택이 주택 수에서
-      //   빠지는 사유 4종 중 소수지분은 Step 4.6, 1호는 Step 4.5, 12호 가·나·다·라는 자체 배제가 먼저 반환 · throw 뮤테이션 실패 0건).
-      //   anchor 없는 도달 불가 코드로 남긴다(삭제 여부는 O-6 별도 결정 — 계획서 coinh-minority-selling.plan.md §15).
+      // ⚠️ MHS2612-COINH — `otherAnalogy` 참 갈래는 양도 주택이 houses에 **있으면** 닿지 않는다(유효 2 · 권리 1이면 양도 주택이 주택 수에서
+      //   빠져야 하는데, 그 사유 4종 중 소수지분은 Step 4.6, 1호는 Step 4.5, 12호 가·나·다·라는 자체 배제가 먼저 반환한다).
+      //   이 블록은 sellingHouse를 요구하지 않아 sellingHouseId가 houses에 없는 엔진 직접 호출에서는 닿는다 — 그래서 삭제하지 않았다
+      //   (계획서 coinh-minority-selling.plan.md §16 · anchor ms41 [V3g]). route로는 닿지 않는다(독해): 부득이 행의 취득 당시 기준시가 미입력을
+      //   Zod ⑫ `refineHouseExclusionInputs`(lib/api/transfer-tax-schema-required-refines.ts:93-97)가 400으로 막는다.
       const otherAnalogy =
         !sellingUndecidable && countedRightCount > 0 && undecidable.some((h) => !excludedIds.has(h.id));
       const unavoidableBasis = otherAnalogy
@@ -590,10 +591,7 @@ function computeMultiHouseSurcharge(
         (h) => h.id !== input.sellingHouseId && usesDutyPeriodPending(h, input.transferDate),
       )
     ) {
-      // MHS2612-P06-V3 — 주택·권리 각 1개 세대는 10호 유추 경로다(유추 근거를 괄호에 덧붙인다)
-      // ⚠️ MHS2612-COINH(O-6) — `countedRightCount > 0` 갈래는 Step 4.6 뒤로 이 경로에서 닿지 않는다(위 `otherAnalogy`와 같은 이유).
-      //   anchor는 상수 문자열(`DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH`)만 고정한다 — 알려진 한계.
-      warnings.push(countedRightCount > 0 ? DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH : DUTY_PERIOD_PENDING_WARNING);
+      warnings.push(DUTY_PERIOD_PENDING_WARNING);
     }
     // D4 역순(동거봉양 합가 → 혼인) 의제로 배제했으면 해석 미확보를 알린다 — 역순 D4만 `parental_care_merge`로 분류된다.
     if (input.deemedOneHouseBy155 === "double_merge" && exclusionReasons.some((r) => r.type === "parental_care_merge")) {

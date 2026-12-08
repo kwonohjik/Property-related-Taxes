@@ -15,6 +15,7 @@
  * | B2·P6 | 2+1 양도 주택 자기 배제 → §167의3①N호·§167의4③2호 · 3주택(B2c)은 불변 |
  * | V3~V3d | 양도 주택이 공동상속 소수지분인 1+1 — 다른 주택 사유와 무관하게 새 사유(co_inherited_minor_share_house) 하나로 배제(MHS2612-COINH) |
  * | V3e·V3f | 회귀 — 2주택 다른 주택 경로·1+1 양도 주택 자신 경로는 종전 그대로 · 확인 필요 없음 |
+ * | V3g | 엔진 직접 호출 — sellingHouseId가 houses에 없는 1+1 · 다른 주택 부득이 기준시가 미입력 → 미입력 경고가 2주택 조문 유추 근거 + 확인 필요(`otherAnalogy` · 삭제하지 않은 갈래) |
  * | L | leaf 단위 표(D-6 두 형식) |
  */
 import { describe, it, expect } from "vitest";
@@ -23,7 +24,6 @@ import type { HouseInfo } from "@/lib/tax-engine/multi-house-surcharge";
 import { MULTI_HOUSE } from "@/lib/tax-engine/legal-codes/transfer";
 import * as leaf from "@/lib/tax-engine/surcharge-exclusion-basis";
 import { CO_INHERITED_SELF_PURCHASED_SHARE_NOTICE } from "@/lib/tax-engine/legal-codes";
-import { HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE as NOTICE } from "@/lib/tax-engine/surcharge-exclusion-basis";
 import { DUTY_PERIOD_PENDING_WARNING } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
 const { surchargeExclusionBasis } = leaf;
 import { defaultRules, mockRegulatedHistory, suspensionNone, makeHouse, makeInput } from "../_helpers/multi-house-mock";
@@ -199,7 +199,8 @@ describe("MS-41 엔진 — 주택 2 + 권리 1(합 3) 세대", () => {
 
 // MHS2612-P06-V3 → MHS2612-COINH — 양도 주택이 공동상속 소수지분이면 양도 주택 자체가 영 §167의3②2호로 중과 비적용이라
 //   (Step 4.6) 다른 주택이 소송·부득이·10호·의무기간 전 임대여도 **새 사유 하나**로 끝난다. 종전 P-06-V3 (가)의 「다른 주택 경로
-//   유추 표기 + 확인 필요」는 이 시료로는 닿지 않는다(유추 문구 자체는 co-inherited-self-minority-surcharge.anchor L1이 leaf로 고정).
+//   유추 표기 + 확인 필요」 중 배제 경로 분기는 이 시료로는 닿지 않아 삭제했다. 오케스트레이터의 부득이 미입력 경고 유추(`otherAnalogy`)는
+//   sellingHouseId가 houses에 없는 엔진 직접 호출에서 닿아 남겼다 — [V3g](계획서 coinh-minority-selling.plan.md §16).
 describe("MS-41 V3 — 양도 주택이 공동상속 소수지분인 1+1 — 다른 주택 사유와 무관하게 새 사유 하나 (MHS2612-COINH)", () => {
   const sellCo = () => selling({ isInherited: true, inheritedDate: new Date("2010-01-01"), isCoInherited: true, isLargestCoInheritedShareholder: false });
   const rental = {
@@ -212,16 +213,17 @@ describe("MS-41 V3 — 양도 주택이 공동상속 소수지분인 1+1 — 다
     rentIncreaseUnder5Pct: true,
     rentalPeriodYears: 3,
   };
-  const notices = (r: { warnings: string[] }) => r.warnings.filter((w) => w === NOTICE);
+  // 유추 문구(2주택 조문 유추·확인 필요)는 양도 주택이 houses에 있는 시료에서는 나오지 않는다(계획서 coinh-minority-selling.plan.md §16 · 예외 [V3g])
+  const analogyWarnings = (r: { warnings: string[] }) => r.warnings.filter((w) => w.includes("유추"));
   const only = (r: { exclusionReasons: { type: string; detail: string }[]; surchargeApplicable: boolean; warnings: string[] }) => {
     expect(types(r)).toEqual(["co_inherited_minor_share_house"]);
     expect(r.surchargeApplicable).toBe(false);
-    expect(r.warnings).not.toContain(NOTICE);
+    expect(analogyWarnings(r)).toHaveLength(0);
     expect(detail(r)).not.toContain("유추");
     expect(r.warnings.some((w) => w.includes("의무임대기간") || w.includes("취득 당시 기준시가"))).toBe(false);
     expect(r.warnings).toEqual([CO_INHERITED_SELF_PURCHASED_SHARE_NOTICE]);
   };
-  it("[V3] 다른 주택 소송 진행 중 — 새 사유 하나 · 유추 NOTICE 없음", () => {
+  it("[V3] 다른 주택 소송 진행 중 — 새 사유 하나 · 유추 문구 없음", () => {
     only(run([sellCo(), other({ isLitigationHousing: true, litigationPending: true })], oneRight));
   });
   it("[V3b] 다른 주택 부득이 사유 — 새 사유 하나", () => {
@@ -245,33 +247,48 @@ describe("MS-41 V3 — 양도 주택이 공동상속 소수지분인 1+1 — 다
     expect(types(lit)).toEqual(["litigation_housing_two_house"]);
     expect(lit.surchargeApplicable).toBe(false);
     expect(detail(lit)).toBe(`소송 진행 중인 주택 — 해당 주택 보유 · 2주택 중과배제 (${D}§167의10①7호·${D}§167의10①10호)`);
-    expect(notices(lit)).toHaveLength(0);
+    expect(analogyWarnings(lit)).toHaveLength(0);
     const una = run([selling(), other({ isUnavoidableReason: true, unavoidableResidenceYears: 2, acquisitionOfficialPrice: 200_000_000, unavoidableReasonUnresolved: true })]);
     expect(types(una)).toEqual(["unavoidable_reason_two_house"]);
     expect(detail(una)).toContain(`해당 주택 보유 · 2주택 중과배제 (${D}§167의10①3호·${D}§167의10①10호)`);
-    expect(notices(una)).toHaveLength(0);
+    expect(analogyWarnings(una)).toHaveLength(0);
     const gen = run([selling(), other(rental)], {}, "2024-06-01");
     expect(types(gen)).toEqual(["only_general_two_house"]);
     expect(gen.surchargeApplicable).toBe(false);
     expect(detail(gen)).toMatch(new RegExp(`그 주택을 제외하고 1주택만 소유 \\(${D}§167의10①10호\\)$`));
     expect(gen.warnings.find((x) => x.includes("의무임대기간"))).toBe(DUTY_PERIOD_PENDING_WARNING);
-    expect(notices(gen)).toHaveLength(0);
+    expect(analogyWarnings(gen)).toHaveLength(0);
     const und = run([selling(), other({ isUnavoidableReason: true, unavoidableResidenceYears: 2, unavoidableReasonUnresolved: true })]);
     expect(und.surchargeApplicable).toBe(true);
     expect(und.warnings.find((x) => x.includes("취득 당시 기준시가"))).toContain(`(${D}§167의10①3호)`);
-    expect(notices(und)).toHaveLength(0);
+    expect(analogyWarnings(und)).toHaveLength(0);
   });
   it("[V3f] 1+1 양도 주택 자신의 소송·부득이 — §167의11①8·4호 그대로 · 확인 필요 없음", () => {
     const lit = run([selling({ isLitigationHousing: true, litigationPending: true })], oneRight);
     expect(detail(lit)).toContain(`${LABEL_RIGHT} (${D}§167의11①8호)`);
     expect(detail(lit)).not.toContain("유추");
-    expect(notices(lit)).toHaveLength(0);
+    expect(analogyWarnings(lit)).toHaveLength(0);
     const una = run(
       [selling({ isUnavoidableReason: true, unavoidableResidenceYears: 2, acquisitionOfficialPrice: 200_000_000, unavoidableReasonUnresolved: true })],
       oneRight,
     );
     expect(detail(una)).toContain(`${LABEL_RIGHT} (${D}§167의11①4호)`);
-    expect(notices(una)).toHaveLength(0);
+    expect(analogyWarnings(una)).toHaveLength(0);
+  });
+  it("[V3g] sellingHouseId가 houses에 없는 1+1 · 다른 주택 부득이 기준시가 미입력 — 유추 근거 경고 + 확인 필요 1건(엔진 직접 호출 전용)", () => {
+    // route로는 닿지 않는다(독해) — Zod ⑫ `refineHouseExclusionInputs`(transfer-tax-schema-required-refines.ts:93-97)가 부득이 행 기준시가 미입력을 막는다.
+    const und = run([other({ isUnavoidableReason: true, unavoidableResidenceYears: 2, unavoidableReasonUnresolved: true })], {
+      ...oneRight,
+      sellingHouseId: "rightX",
+    });
+    expect(und.effectiveHouseCount).toBe(2);
+    expect(und.surchargeApplicable).toBe(true);
+    expect(und.exclusionReasons).toEqual([]);
+    expect(und.warnings).toEqual([
+      `부득이한 사유로 취득한 주택의 **취득 당시 기준시가**가 입력되지 않아 3억원 이하 중과배제` +
+        `(${D}§167의10①3호·${D}§167의10①10호 유추 — ${D}§167의11①에 대응 호 없음) 해당 여부를 판정하지 못했습니다`,
+      leaf.HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE,
+    ]);
   });
 });
 

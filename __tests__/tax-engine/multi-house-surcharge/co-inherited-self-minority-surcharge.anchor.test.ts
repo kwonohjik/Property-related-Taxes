@@ -17,14 +17,10 @@
  * | E14 | 양도 주택이 1호(지방 저가)에도 해당 — Step 4.5 `low_price_local_house`가 먼저 |
  * | T5 | 표 ⑤ 행별 간이 판정 — 소수지분 명부 행은 「배제」(새 사유) · headline은 중과 그대로 |
  * | MU | 겸용주택 양도 — 같은 오케스트레이터라 양도 겸용주택이 소수지분이면 함께 배제 |
- * | L1 | leaf `determineSurchargeExclusion` 직접 호출 — 유추 detail 전문(소송·부득이·10호)·NOTICE 고정 · 오케스트레이터 쪽은 상수만 |
  */
 import { describe, it, expect } from "vitest";
 import { determineMultiHouseSurcharge } from "@/lib/tax-engine/multi-house-surcharge";
 import type { HouseInfo } from "@/lib/tax-engine/multi-house-surcharge";
-import { determineSurchargeExclusion } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
-import { DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH } from "@/lib/tax-engine/multi-house-surcharge-exclusion";
-import { HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE } from "@/lib/tax-engine/surcharge-exclusion-basis";
 import { CO_INHERITED_SELF } from "@/lib/tax-engine/legal-codes";
 import { CO_INHERITED_SELF_PURCHASED_SHARE_NOTICE } from "@/lib/tax-engine/legal-codes";
 import { CO_INHERITED_SHARE_STATUS_UNCONFIRMED_NOTICE } from "@/lib/tax-engine/legal-codes";
@@ -284,55 +280,5 @@ describe("MHS2612-COINH MU — 겸용주택 양도(같은 오케스트레이터)
     const plain = runMixed({});
     expect(plain.multiHouseSurcharge!.surchargeType).toBe("multi_house_3plus");
     expect(minor.total.transferTax).toBeLessThan(plain.total.transferTax);
-  });
-});
-
-describe("MHS2612-COINH L1 — leaf 직접 호출 (P-06-V3 유추 분기 고정)", () => {
-  // 종전 ms41 V3·V3b·V3c(base af05ed554)가 오케스트레이터로 단언하던 detail 전문을 leaf 직접 호출로 옮겼다 —
-  //   Step 4.6 뒤로 오케스트레이터는 이 갈래에 닿지 않는다(O-6: 삭제하지 않음). basis·label 뮤테이션을 이 블록이 잡는다.
-  const D = "소득세법 시행령 ";
-  const TAIL = `유추 — ${D}§167의11①에 대응 호 없음`;
-  const LABEL = "주택과 조합원입주권·분양권 각 1개 세대 — 2주택 중과배제 유추";
-  const rental = {
-    isLongTermRental: true,
-    rentalType: "E" as const,
-    isRegisteredRental: true,
-    rentalRegistrationDate: new Date("2019-01-01"),
-    businessRegistrationDate: new Date("2019-01-01"),
-    rentalStartOfficialPrice: 500_000_000,
-    rentIncreaseUnder5Pct: true,
-    rentalPeriodYears: 3,
-  };
-  const leaf = (b: HouseInfo, td = "2026-08-01") => {
-    const input = makeInput([sellMinor(), b], { sellingHouseId: "sell", transferDate: new Date(td), presaleRights: [presale()] });
-    return determineSurchargeExclusion(input, 2, suspensionNone, null, new Set(["sell"]), false, 1, [presale()]);
-  };
-  const noticeCount = (r: { warnings?: string[] }) => (r.warnings ?? []).filter((w) => w === HOUSE_RIGHT_OTHER_HOUSE_ANALOGY_NOTICE).length;
-  it("[L1] 다른 주택 소송 진행 중 — detail 전문(§167의10①7호·10호 유추) · NOTICE 1건", () => {
-    const r = leaf(other("b", { isLitigationHousing: true, litigationPending: true }));
-    expect(r.isExcluded).toBe(true);
-    expect(r.exclusionReasons.map((e) => e.type)).toEqual(["litigation_housing_two_house"]);
-    expect(r.exclusionReasons[0].detail).toBe(
-      `소송 진행 중인 주택 — 해당 주택 보유 · ${LABEL} (${D}§167의10①7호·${D}§167의10①10호 ${TAIL})`,
-    );
-    expect(noticeCount(r)).toBe(1);
-  });
-  it("[L1b] 다른 주택 부득이 사유 — detail(§167의10①3호·10호 유추) · NOTICE 1건", () => {
-    const r = leaf(
-      other("b", { isUnavoidableReason: true, unavoidableResidenceYears: 2, acquisitionOfficialPrice: 200_000_000, unavoidableReasonUnresolved: true }),
-    );
-    expect(r.exclusionReasons.map((e) => e.type)).toEqual(["unavoidable_reason_two_house"]);
-    expect(r.exclusionReasons[0].detail).toContain(`해당 주택 보유 · ${LABEL} (${D}§167의10①3호·${D}§167의10①10호 ${TAIL})`);
-    expect(noticeCount(r)).toBe(1);
-  });
-  it("[L1c] 다른 주택 의무기간 충족 전 임대(10호 only_general) — detail(§167의10①10호 유추) · NOTICE 1건", () => {
-    const r = leaf(other("b", rental), "2024-06-01");
-    expect(r.exclusionReasons.map((e) => e.type)).toEqual(["only_general_two_house"]);
-    expect(r.exclusionReasons[0].detail).toContain(`그 주택을 제외하고 1주택만 소유 · ${LABEL} (${D}§167의10①10호 ${TAIL})`);
-    expect(noticeCount(r)).toBe(1);
-  });
-  it("[L1d] 오케스트레이터 쪽(의무기간 경고 선택·otherAnalogy)은 닿지 않는다 — 상수 문자열만 고정(알려진 한계)", () => {
-    expect(DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH).toContain(`(${D}§167의3④ · ${D}§167의10①10호 ${TAIL})`);
-    expect(DUTY_PERIOD_PENDING_WARNING_HOUSE_RIGHT_ONE_EACH).not.toContain("§167의4④");
   });
 });
