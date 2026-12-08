@@ -87,14 +87,15 @@ export function buildInheritanceSummaryRows(result: InheritanceTaxResult): Inher
   if (latePayment > 0) {
     push({ label: "납부지연가산세 (국세기본법 §47의4)", amount: latePayment, sign: "+", sub: true });
   }
-  if (underreport > 0 || latePayment > 0) {
+  // ㊱ 면제분 납부세액만 있어도(가산세 0) ㊶ ≠ 결정세액이라 행을 그린다 — 화면 과세 요약과 같은 게이트(RO2612 S4-misc)
+  if (exemptedPayable > 0 || underreport > 0 || latePayment > 0) {
     // 화면 과세 요약·별지9호 ㊶과 같은 값·같은 라벨 (RO2612 view-inheritance-01)
     push({
       label:
         "총 납부세액 (결정세액" +
         (deferred > 0 ? " − 징수유예" : "") +
         (exemptedPayable > 0 ? " + 면제분 납부세액" : "") +
-        " + 가산세" +
+        (underreport > 0 || latePayment > 0 ? " + 가산세" : "") +
         (deferred > 0 || exemptedPayable > 0 ? " · 별지9호 ㊶" : "") +
         ")",
       amount: inheritanceForm9TotalPayable(result),

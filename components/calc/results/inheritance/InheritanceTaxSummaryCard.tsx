@@ -23,10 +23,19 @@ export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxRe
   // 총 납부세액 = 별지9호 ㊶ = max(0, 결정세액 − ㉗ 징수유예) + ㊱ 면제분 납부세액 + ㊴·㊵ 가산세.
   //   엔진 totalPayableWithPenalty(= 결정세액 + 가산세)는 ㉗·㊱을 반영하지 않아 같은 화면의 별지9호와
   //   달랐다(RO2612 view-inheritance-01). ㉗·㊱이 없으면 두 값은 같다.
-  //   라벨·값은 정본 헤드라인(결과 PDF·이력과 공용 · RO2612 A1) — 아래 행은 가산세가 있을 때만 그린다.
+  //   라벨·값은 정본 헤드라인(결과 PDF·이력과 공용 · RO2612 A1).
   const headline = resolveHeadlineTax("inheritance", result as unknown as Record<string, unknown>);
+  // 아래 대체 분기는 도달하지 않는다 — 상속 엔진 결과는 finalTax가 늘 숫자이고 isExempt 필드가 없어
+  // 정본은 항상 amount다. 타입상 undefined·exempt를 받아야 해서 둔 방어값이다.
   const totalPayable = headline?.kind === "amount" ? headline.amount : inheritanceForm9TotalPayable(result);
   const totalPayableLabel = headline?.kind === "amount" ? headline.label : "총 납부세액";
+  // 총 납부세액 행은 ㊶이 바로 위 납부 금액(결정세액, 징수유예가 있으면 「납부할세액」)과 다를 때 — 곧 ㊱ 면제분
+  //   납부세액이나 가산세가 있을 때 그린다. 가산세 없이 ㊱만 있어도 ㊶ ≠ 결정세액이라 PDF 맨 위·이력 금액과 맞춘다.
+  //   PDF 계산 내역(`buildInheritanceSummaryRows`)도 같은 게이트다.
+  const showTotalPayable =
+    bequestCorporateExemptedPayable(result) > 0 ||
+    (result.underreportPenalty ?? 0) > 0 ||
+    (result.latePaymentPenalty ?? 0) > 0;
   return (
     <div className="border rounded-xl overflow-hidden">
       <div className="bg-muted/30 px-4 py-3">
@@ -164,8 +173,7 @@ export function InheritanceTaxSummaryCard({ result }: { result: InheritanceTaxRe
             sub
           />
         )}
-        {((result.underreportPenalty ?? 0) > 0 ||
-          (result.latePaymentPenalty ?? 0) > 0) && (
+        {showTotalPayable && (
           <SummaryRow
             label={totalPayableLabel}
             value={formatKRW(totalPayable)}

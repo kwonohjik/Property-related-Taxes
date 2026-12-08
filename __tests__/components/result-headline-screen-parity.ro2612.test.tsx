@@ -17,8 +17,11 @@ import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
 import { calculateTransferTax } from "@/lib/tax-engine/transfer-tax";
 import { resolveHeadlineTax } from "@/lib/calc/result-headline-tax";
 import { InheritanceTaxSummaryCard } from "@/components/calc/results/inheritance/InheritanceTaxSummaryCard";
+import { buildInheritanceSummaryRows } from "@/lib/pdf/inheritance-summary-rows";
+import { inheritanceForm9TotalPayable } from "@/lib/calc/filing-form-9-data";
 import { AmendmentResultCard } from "@/components/calc/results/transfer/AmendmentResultCard";
 import type { EstateItem, Heir, InheritanceTaxInput } from "@/lib/tax-engine/types/inheritance-gift.types";
+import type { ShareholderInfo } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { EXAMPLE_INPUT } from "../tax-engine/inheritance/fixtures/comprehensive-case-pdf.fixture";
 import { makeMockRates, baseTransferInput } from "../tax-engine/_helpers/mock-rates";
 
@@ -56,10 +59,41 @@ describe("상속 과세 요약 「총 납부세액」 = 정본 헤드라인", ()
     expect(summaryTotalRow(container)).toEqual([head.label, won(head.amount)]);
   });
 
-  it("가산세 없음: 총 납부세액 행을 그리지 않는다(종전과 같음)", () => {
+  it("징수유예만(면제분·가산세 없음): 총 납부세액 행을 따로 그리지 않는다 — 바로 위 「납부할세액」이 ㊶", () => {
     const h = calcInheritanceTax(input({}));
+    expect(h.culturalHeritageDeferredTax ?? 0, "전제: 징수유예").toBeGreaterThan(0);
     const { container } = render(<InheritanceTaxSummaryCard result={h} />);
     expect(summaryTotalRow(container)).toBeUndefined();
+    const payable = Array.from(container.querySelectorAll("span")).find((s) => s.textContent === "납부할세액 (징수유예 차감)");
+    expect(payable?.nextElementSibling?.textContent).toBe(won(inheritanceForm9TotalPayable(h)));
+    expect(buildInheritanceSummaryRows(h).some((x) => x.label.startsWith("총 납부세액"))).toBe(false);
+  });
+
+  // 면제분 납부세액(㊱)만 있고 가산세가 없으면 ㊶ = 결정세액 + ㊱ ≠ 결정세액이다. 종전 카드·PDF 계산 내역은 가산세가 있을 때만
+  // 총 납부세액 행을 그려, 요약이 결정세액(여기서는 0)에서 끝나고 PDF 맨 위·이력 금액(㊶)과 달랐다.
+  it("면제분 납부세액(㊱)만(가산세 없음): 카드·PDF 계산 내역에 정본 라벨·㊶ 금액 행이 있다", () => {
+    const SH: ShareholderInfo[] = [
+      { id: "gap", relation: "heir", heirRef: "gap", name: "갑", shareRatio: 0.4 },
+      { id: "eul", relation: "lineal_descendant_of_heir", name: "을", shareRatio: 0.3 },
+    ];
+    const CORP = { id: "daehan", relation: "corporate", name: "법인daehan", isHeir: false, isForProfit: true, shareholders: SH } as Heir;
+    const heirs = [GAP, CORP];
+    const h = calcInheritanceTax(input({
+      estateItems: [{ id: "c1", category: "real_estate_land", name: "토지", marketValue: 500_000_000, heirAllocations: [{ heirId: "daehan", amount: 500_000_000 }] }] as EstateItem[],
+      heirs,
+      deductionInput: { heirs, deathDate: DEATH, legateeAmountNonHeir: 500_000_000 },
+    }));
+    expect(h.finalTax, "전제: 결정세액 0(영리법인 면제)").toBe(0);
+    expect((h.underreportPenalty ?? 0) + (h.latePaymentPenalty ?? 0), "전제: 가산세 없음").toBe(0);
+    const total = inheritanceForm9TotalPayable(h);
+    expect(total, "전제: ㊶ = ㊱ 15,600,000 + 11,700,000").toBe(27_300_000);
+    const head = resolveHeadlineTax("inheritance", h as never);
+    expect(head).toMatchObject({ kind: "amount", amount: total, label: "총 납부세액 (결정세액 + 면제분 납부세액 · 별지9호 ㊶)" });
+    if (head?.kind !== "amount") return;
+    const { container } = render(<InheritanceTaxSummaryCard result={h} />);
+    expect(summaryTotalRow(container)).toEqual([head.label, won(total)]);
+    const pdfTotal = buildInheritanceSummaryRows(h).filter((x) => x.label.startsWith("총 납부세액"));
+    expect(pdfTotal.map((x) => [x.label, x.amount])).toEqual([[head.label, total]]);
   });
 });
 
