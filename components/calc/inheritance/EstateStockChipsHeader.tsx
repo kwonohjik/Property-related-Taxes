@@ -54,6 +54,8 @@ export interface EstateStockChipsHeaderProps {
   icon: string;
   categoryLabel: string;
   index: number;
+  /** 상속개시일 `YYYY-MM-DD` — 「평가액」 칩이 정식평가(V2) 평가기준일 빈칸을 이 날로 채운다(R-1 · 협의분할·⑧과 같은 값) */
+  valuationDate?: string;
 }
 
 export function EstateStockChipsHeader({
@@ -65,6 +67,7 @@ export function EstateStockChipsHeader({
   icon,
   categoryLabel,
   index,
+  valuationDate,
 }: EstateStockChipsHeaderProps) {
   const [inlineExpandedKey, setInlineExpandedKey] = useState<ChipKey | null>(null);
   const [advancedOpen, setAdvancedOpen] = useState(false);
@@ -79,8 +82,9 @@ export function EstateStockChipsHeader({
         mode: "inheritance",
         heirsCount,
         showMajorShareholderChip,
+        valuationDate,
       }).filter((c) => !SERIAL_RENDERED_CHIPS.has(c.key)),
-    [item, heirsCount, showMajorShareholderChip],
+    [item, heirsCount, showMajorShareholderChip, valuationDate],
   );
 
   const advancedBadgeCount = useMemo(

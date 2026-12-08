@@ -149,6 +149,7 @@ function EstateCommonAttributesSectionInner({
         icon={STOCK_CATEGORY_ICONS[item.category as StockCategory] ?? "📊"}
         categoryLabel={STOCK_CATEGORY_LABELS[item.category as StockCategory] ?? "주식"}
         index={0}
+        valuationDate={deathDate}
       />
 
       {/* 영농상속 자산 분류 — 카테고리별 자동 노출 */}

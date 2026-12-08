@@ -12,6 +12,7 @@
 import { VALUATION } from "./legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { safeMultiply } from "./tax-utils";
+import { coerceOptionalDate } from "./tax-utils";
 import type {
   EstateItem,
   PropertyValuationResult,
@@ -554,7 +555,7 @@ export function evaluateAllEstateItems(
       resolveUnlistedDisplayMode(i) === "formal" &&
       i.unlistedStockValuationV2
     ) {
-      return evaluateUnlistedStockV2AsPropertyResult(i);
+      return evaluateUnlistedStockV2AsPropertyResult(i, valuationDate);
     }
     if (i.category === "listed_stock" || i.category === "unlisted_stock") {
       return evaluateStockAsPropertyResult(i, valuationDate);
@@ -664,6 +665,7 @@ function evaluateStockAsPropertyResult(item: EstateItem, valuationDate?: string)
  */
 function evaluateUnlistedStockV2AsPropertyResult(
   item: EstateItem,
+  valuationDate?: string,
 ): PropertyValuationResult {
   if (!item.unlistedStockValuationV2) {
     throw new TaxCalculationError(
@@ -671,7 +673,10 @@ function evaluateUnlistedStockV2AsPropertyResult(
       "evaluateUnlistedStockV2AsPropertyResult: unlistedStockValuationV2 필요",
     );
   }
-  const v2 = evaluateUnlistedStockV2(item.unlistedStockValuationV2);
+  // U-06 — 평가기준일 칸이 비면 상속개시일·증여일(computeStockValuation·④ injectUnlistedV2EvaluationDate와 같은 fallback, R-1)
+  const raw = item.unlistedStockValuationV2;
+  const fallbackDate = coerceOptionalDate(raw.evaluationDate) ? undefined : coerceOptionalDate(valuationDate);
+  const v2 = evaluateUnlistedStockV2(fallbackDate ? { ...raw, evaluationDate: fallbackDate } : raw);
   return {
     estateItemId: item.id,
     method: "standard_price", // §63①1호나목 보충적 평가 (장부가액 아님)
