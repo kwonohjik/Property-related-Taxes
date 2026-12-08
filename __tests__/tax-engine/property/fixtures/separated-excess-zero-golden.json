@@ -95,7 +95,7 @@
     "totalPayable": 2128000,
     "installment": {
       "eligible": false,
-      "firstPayment": 1120000,
+      "firstPayment": 1904000,
       "secondPayment": 0,
       "basis": "non_housing"
     },
@@ -411,7 +411,12 @@
       "firstPayment": 2500000,
       "secondPayment": 300000,
       "basis": "non_housing",
-      "splitAmountRule": "decree_116_1"
+      "splitAmountRule": "decree_116_1_incl_urban",
+      "splitBase": 2800000,
+      "splitUrbanAreaTax": 0,
+      "splitThreshold": 2500000,
+      "splitUpper": 5000000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [
@@ -449,9 +454,14 @@
     "installment": {
       "eligible": true,
       "firstPayment": 2500000,
-      "secondPayment": 300000,
+      "secondPayment": 398000,
       "basis": "non_housing",
-      "splitAmountRule": "decree_116_1"
+      "splitAmountRule": "decree_116_1_incl_urban",
+      "splitBase": 2898000,
+      "splitUrbanAreaTax": 98000,
+      "splitThreshold": 2500000,
+      "splitUpper": 5000000,
+      "splitPeriodText": "3개월"
     },
     "oneHouseSpecialApplied": false,
     "legalBasis": [

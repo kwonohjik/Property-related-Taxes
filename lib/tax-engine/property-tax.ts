@@ -19,7 +19,7 @@
  */
 
 import { applyRate, applyFairMarketRatio } from "./tax-utils";
-import { calcSurtax, calcInstallment } from "./property-tax-surtax";
+import { calcSurtax, calcInstallment, installmentWarnings } from "./property-tax-surtax";
 import { PROPERTY, PROPERTY_CONST } from "./legal-codes";
 import { TaxCalculationError, TaxErrorCode } from "./tax-errors";
 import { calculateLandSplitPropertyTax } from "./property-tax-land-split";
@@ -546,11 +546,13 @@ export function calculatePropertyTax(
   legalBasis.push(...surtaxResult.legalBasis);
 
   // ── Step 5: 분납 안내 ──
-  const installment = calcInstallment(
-    determinedTax,
-    input.objectType,
-    surtaxResult.totalSurtax,
-  );
+  //   비주택 분할납부(§118) 기준 세액 = 본세 + 세부담상한 적용 후 도시지역분(§112①·운영예규 법118-1) · 과세연도별 기준(시행령 §116①)
+  const installment = calcInstallment(determinedTax, input.objectType, {
+    totalSurtax: surtaxResult.totalSurtax,
+    urbanAreaTax: surtaxResult.surtax.urbanAreaTax,
+    taxYear,
+  });
+  warnings.push(...installmentWarnings(installment));
 
   // ── Step 6: 최종 합산 ──
   const totalPayable = determinedTax + surtaxResult.totalSurtax;

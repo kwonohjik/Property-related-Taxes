@@ -6,7 +6,8 @@
  */
 
 import { applyRate } from "./tax-utils";
-import { PROPERTY, PROPERTY_CONST } from "./legal-codes";
+import { PROPERTY, PROPERTY_CONST, PROPERTY_INSTALLMENT_SPLIT_ERAS } from "./legal-codes";
+import type { PropertyInstallmentSplitEra } from "./legal-codes";
 import type {
   PropertyTaxInput,
   PropertySurtaxDetail,
@@ -153,43 +154,96 @@ export function calcSurtax(
 // 분납 계산 (주택 지방세법 §115①3호 · 비주택 §118·시행령 §116①) — property-tax.ts 에서 분리 (800줄 정책)
 // ============================================================
 
+/** 과세연도에 맞는 §118 분할납부 기준 구간 — 2011년 전은 근거 미확보라 undefined (조용한 현행 적용 금지) */
+export function resolveInstallmentSplitEra(taxYear: number): PropertyInstallmentSplitEra | undefined {
+  let found: PropertyInstallmentSplitEra | undefined;
+  for (const era of PROPERTY_INSTALLMENT_SPLIT_ERAS) {
+    if (taxYear >= era.fromYear) found = era;
+  }
+  return found;
+}
+
+/** 2011년 전 과세연도 — §118 분할납부 기준 근거 미확보 경고 (`splitEraUnverified` echo가 있을 때 호출처가 warnings에 싣는다) */
+export const INSTALLMENT_ERA_UNVERIFIED_WARNING =
+  "과세연도 기준 확인 필요: 2011년 전 과세연도의 재산세 분할납부(지방세법 §118) 기준은 확인하지 못해 분할납부 안내·금액을 싣지 않았습니다.";
+
+export function installmentWarnings(installment: InstallmentInfo): string[] {
+  return installment.splitEraUnverified ? [INSTALLMENT_ERA_UNVERIFIED_WARNING] : [];
+}
+
+export interface InstallmentContext {
+  /** 도시지역분·지방교육세·지역자원시설세 합계 — 주택 7·9월 각 기분 실납부액(총 납부세액 ÷ 2) 산정용 */
+  totalSurtax: number;
+  /** 세부담상한 적용 후 결정된 §112 도시지역분 — 비주택 분할납부 기준 세액(재산세액)에 포함 */
+  urbanAreaTax: number;
+  /** 과세연도(재산세 납세의무 성립일 6.1. 기준) — §118·시행령 §116① 연혁 구간 선택 */
+  taxYear: number;
+}
+
 export function calcInstallment(
   determinedTax: number,
   objectType: PropertyTaxInput["objectType"],
-  totalSurtax = 0,
+  { totalSurtax, urbanAreaTax, taxYear }: InstallmentContext,
 ): InstallmentInfo {
-  // 주택 20만원 초과(지방세법 §115①3호), 토지·건축물 등 비주택 250만원 초과(§118) 시 분납 가능
-  const threshold =
-    objectType === "housing"
-      ? PROPERTY_CONST.INSTALLMENT_THRESHOLD
-      : PROPERTY_CONST.INSTALLMENT_THRESHOLD_NON_HOUSE;
+  const era = resolveInstallmentSplitEra(taxYear);
 
-  // 분납 판정은 재산세 본세(§115①3호 "부과·징수할 세액") 기준.
-  const eligible = determinedTax > threshold;
-
-  // 주택(§115①3호)은 본세를 7·9월 1/2씩 분할 고지하며, 도시지역분(§112)·지역자원시설세(§147)·
-  // 지방교육세(§152)도 동일 납기로 함께 분할 고지된다 → 각 기분 실납부액 = 총 납부세액 ÷ 2.
-  // 비주택(토지·건축물 등)은 본세만 기준(§118 분할납부).
-  const installmentBase =
-    objectType === "housing" ? determinedTax + totalSurtax : determinedTax;
-
-  const basis = objectType === "housing" ? "housing" : "non_housing";
-  if (!eligible) {
-    return { eligible: false, firstPayment: installmentBase, secondPayment: 0, basis };
-  }
   if (objectType === "housing") {
+    // 주택 20만원 초과(지방세법 §115①3호) 시 7·9월 1/2씩 분할 고지 — 도시지역분(§112)·지역자원시설세(§147)·
+    // 지방교육세(§152)도 동일 납기로 함께 분할 고지된다 → 각 기분 실납부액 = 총 납부세액 ÷ 2.
+    const installmentBase = determinedTax + totalSurtax;
+    if (determinedTax <= PROPERTY_CONST.INSTALLMENT_THRESHOLD) {
+      return { eligible: false, firstPayment: installmentBase, secondPayment: 0, basis: "housing" };
+    }
     // 균등 분납: 홀수 원은 1차에 포함
     const secondPayment = Math.floor(installmentBase / 2);
     const firstPayment = installmentBase - secondPayment;
-    return { eligible: true, firstPayment, secondPayment, basis };
+    // §118은 과세대상을 한정하지 않는다 — 각 기분 재산세액(본세 + 도시지역분, §112①)이 기준액을 넘으면 분할납부 안내만(금액 계산 없음 —
+    // 판정 단위(기분별·연세액) 근거 미확보). 7·9월 1/2 금액은 그대로.
+    const perInstallmentTax = determinedTax + urbanAreaTax;
+    const perInstallmentFirst = perInstallmentTax - Math.floor(perInstallmentTax / 2);
+    return {
+      eligible: true,
+      firstPayment,
+      secondPayment,
+      basis: "housing",
+      ...(era
+        ? perInstallmentFirst > era.threshold && {
+            housingSplitNotice: true as const,
+            splitThreshold: era.threshold,
+            splitPeriodText: era.periodText,
+          }
+        : { splitEraUnverified: true as const }),
+    };
   }
-  // 비주택 분할납부세액 (지방세법 시행령 §116①):
-  //   1호 납부할 세액 500만원 이하 → 250만원을 초과하는 금액
-  //   2호 500만원 초과 → 그 세액의 100분의 50 이하의 금액(최대 금액 — 원 미만 버림, 나머지는 납기 내 납부)
+
+  // 비주택(토지·건축물 등) §118 분할납부 — 기준 세액은 재산세액 = 본세 + §112 도시지역분(§112① 「합산하여 산출한 세액을 재산세액으로 부과」,
+  // 운영예규 법118-1 1.①). 지방교육세·지역자원시설세는 병기 고지되는 별도 세목이라 기준 세액에 넣지 않는다.
+  const splitBase = determinedTax + urbanAreaTax;
+  if (!era) {
+    return { eligible: false, firstPayment: splitBase, secondPayment: 0, basis: "non_housing", splitEraUnverified: true };
+  }
+  // 법문 「납부세액이 N원을 초과하는 경우」 — 정확히 N원은 비대상
+  if (splitBase <= era.threshold) {
+    return { eligible: false, firstPayment: splitBase, secondPayment: 0, basis: "non_housing" };
+  }
+  // 분할납부세액 (지방세법 시행령 §116①):
+  //   1호 납부할 세액이 구간 경계 이하 → 기준액을 초과하는 금액
+  //   2호 구간 경계 초과 → 그 세액의 100분의 50 이하의 금액(최대 금액 — 원 미만 버림, 나머지는 납기 내 납부)
   const secondPayment =
-    installmentBase <= PROPERTY_CONST.INSTALLMENT_SPLIT_UPPER_NON_HOUSE
-      ? installmentBase - threshold
-      : Math.floor(installmentBase / 2);
-  const firstPayment = installmentBase - secondPayment;
-  return { eligible: true, firstPayment, secondPayment, basis, splitAmountRule: "decree_116_1" };
+    splitBase <= era.splitUpper ? splitBase - era.threshold : Math.floor(splitBase / 2);
+  return {
+    eligible: true,
+    firstPayment: splitBase - secondPayment,
+    secondPayment,
+    basis: "non_housing",
+    splitAmountRule: "decree_116_1_incl_urban",
+    splitBase,
+    splitUrbanAreaTax: urbanAreaTax,
+    splitThreshold: era.threshold,
+    splitUpper: era.splitUpper,
+    splitPeriodText: era.periodText,
+    // 소방분 지역자원시설세는 2022.1.1.~ 「재산세를 분할납부하는 경우에만」 §118 준용(§147②) — 건축물·선박분
+    ...((objectType === "building" || objectType === "vessel") &&
+      taxYear >= PROPERTY_CONST.INSTALLMENT_FIRE_SERVICE_FROM_YEAR && { fireServiceSplitNotice: true as const }),
+  };
 }

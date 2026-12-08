@@ -17,7 +17,7 @@ import { NO_PREVIOUS_TAX_NOTICE } from "./property-tax-land-split";
 import { resolveCap } from "./property-tax-land-split";
 import { getPropertyRateSet } from "./data/property-rate-history";
 import { applyTaxCap } from "./property-tax-housing-cap";
-import { calcSurtax, calcInstallment } from "./property-tax-surtax";
+import { calcSurtax, calcInstallment, installmentWarnings } from "./property-tax-surtax";
 import { buildCapEcho } from "./property-tax-cap-echo";
 import { buildTaxpayerOutcome } from "./property-taxpayer";
 import type { LandSplitBranchContext } from "./property-tax-land-split";
@@ -98,6 +98,12 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
     const surtaxEx = calcSurtax(r.determinedTax, r.ownTaxBase, input.publishedPrice, input.objectType, input.isUrbanArea ?? false);
     legalBasis.push(...surtaxEx.legalBasis);
     const totalPayableEx = r.determinedTax + surtaxEx.totalSurtax;
+    const installmentEx = calcInstallment(r.determinedTax, input.objectType, {
+      totalSurtax: surtaxEx.totalSurtax,
+      urbanAreaTax: surtaxEx.surtax.urbanAreaTax,
+      taxYear,
+    });
+    warnings.push(...installmentWarnings(installmentEx));
     if (isExcluded) warnings.push(PROPERTY_LAND_SPLIT_EXCESS_COMPREHENSIVE_NOTICE);
 
     return {
@@ -112,7 +118,7 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
       surtax: surtaxEx.surtax,
       totalSurtax: surtaxEx.totalSurtax,
       totalPayable: totalPayableEx,
-      installment: calcInstallment(r.determinedTax, input.objectType),
+      installment: installmentEx,
       oneHouseSpecialApplied: false,
       legalBasis: [...new Set(legalBasis)],
       warnings,
@@ -141,7 +147,12 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
     input.isUrbanArea ?? false,
   );
   legalBasis.push(...surtaxSep.legalBasis);
-  const installmentSep = calcInstallment(capResult.determinedTax, input.objectType);
+  const installmentSep = calcInstallment(capResult.determinedTax, input.objectType, {
+    totalSurtax: surtaxSep.totalSurtax,
+    urbanAreaTax: surtaxSep.surtax.urbanAreaTax,
+    taxYear,
+  });
+  warnings.push(...installmentWarnings(installmentSep));
   const totalPayableSep = capResult.determinedTax + surtaxSep.totalSurtax;
 
   if (isExcluded) {

@@ -263,7 +263,8 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
   {
     id: "PROPERTY.URBAN_AREA_RATE",
     citation: "지방세법 §112",
-    keywords: ["재산세 도시지역분", "도시지역", "1천분의 1.4", "지방의회의 의결"],
+    // RO2612 prop-118-installment — §118 분할납부 기준 세액이 도시지역분을 포함하는 근거(「합산하여 산출한 세액을 재산세액으로 부과」).
+    keywords: ["재산세 도시지역분", "도시지역", "1천분의 1.4", "지방의회의 의결", "합산하여 산출한 세액을 재산세액으로 부과"],
     keywordMode: "ALL",
   },
   {
@@ -298,6 +299,13 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     id: "PROPERTY.INSTALLMENT_SPLIT",
     citation: "지방세법 §118",
     keywords: ["재산세의 납부세액이 250만원을 초과하는 경우", "납부기한이 지난 날부터 3개월 이내에 분할납부"],
+    keywordMode: "ALL",
+  },
+  {
+    // RO2612 prop-118-installment — 소방분 지역자원시설세의 §118 준용(`PROPERTY.INSTALLMENT_SPLIT_FIRE_SERVICE`). KoreanLaw 2026.7.1. 시행본 실독(2026-12-08).
+    id: "PROPERTY.INSTALLMENT_SPLIT_FIRE_SERVICE",
+    citation: "지방세법 §147",
+    keywords: ["소방분 지역자원시설세는 재산세의 규정 중", "제118조(같은 조에 따라 재산세를 분할납부하는 경우에만 해당한다)"],
     keywordMode: "ALL",
   },
   {
