@@ -150,7 +150,7 @@ const ALLOWLIST: { file: string; snippet: string; 사유: string }[] = [
   },
   {
     file: "transfer/RedevelopmentValuationSection.tsx",
-    snippet: "formula: `${rights.toLocaleString()} × ${acq.toLocaleString()}",
+    snippet: "formula: `${rights.toLocaleString(\"ko-KR\")} × ${acq.toLocaleString(\"ko-KR\")}",
     사유: "같은 파일 :528이 FormulaText로 렌더 (preview.formula)",
   },
 ];

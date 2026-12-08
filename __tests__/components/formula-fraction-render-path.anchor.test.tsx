@@ -280,7 +280,7 @@ describe("C. 산식 나눗셈은 분수 변환 대상이다 (표현 축)", () =>
    */
   it("🔑 `${denomLabel}` 분모는 괄호로 감싸져 있다 (스캐너 사각지대 — 소스 고정)", () => {
     const src = readFileSync("lib/tax-engine/transfer-tax-taxable-gain.ts", "utf-8");
-    expect(src).toContain("/ (${denomLabel} ${denom.toLocaleString()})");
+    expect(src).toContain("/ (${denomLabel} ${denom.toLocaleString(\"ko-KR\")})");
   });
 
   /**
