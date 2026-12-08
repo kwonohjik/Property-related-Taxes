@@ -26,6 +26,7 @@ import {
 } from "@/lib/calc/evaluation-committee-deadline";
 import { applicationDeadlineFromFiling } from "@/lib/calc/evaluation-committee-deadline";
 import { notificationDeadlineFromFiling } from "@/lib/calc/evaluation-committee-deadline";
+import { EVALUATION_COMMITTEE_HOLIDAY_NOTE } from "@/lib/calc/evaluation-committee-deadline";
 import { toOptionalDate } from "@/lib/api/date-coerce";
 
 function formatLocalDate(d: Date): string {
@@ -165,6 +166,9 @@ export function EvaluationCommitteeResultCard({
             통지기한 (§49의2⑥ —{" "}
             {taxKind === "inheritance" ? "신고기한 만료 1개월 전" : "신고기한 만료 20일 전"}):{" "}
             {formatLocalDate(deadlineInfo.notifyBy)}
+          </p>
+          <p className="mt-0.5 text-micro opacity-80" data-testid="evaluation-committee-deadline-holiday-note">
+            {EVALUATION_COMMITTEE_HOLIDAY_NOTE}
           </p>
         </div>
       )}
