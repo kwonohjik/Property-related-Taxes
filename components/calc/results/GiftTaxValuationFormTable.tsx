@@ -20,6 +20,8 @@ import type {
   PriorGift,
 } from "@/lib/tax-engine/types/inheritance-gift.types";
 import { formatKRW } from "@/components/calc/inputs/CurrencyInput";
+import { ToneCard } from "@/components/calc/shared/ToneCard";
+import { TAX_CREDIT } from "@/lib/tax-engine/legal-codes";
 import {
   toPriorGiftPropertyTypeCode,
   toEstateItemTypeCode,
@@ -78,6 +80,11 @@ export interface GiftTaxValuationFormTableProps {
   besshi10Rows?: FilingFormRow[];
   /** 특례 스트림 자산 id 엔진 echo — 본문에서 뺀다 (별지 제10호의2서식 부표 대상, RO2612 B2-04). */
   specialStreamItemIds?: string[];
+  /**
+   * 가업승계 사업무관자산 비율분 엔진 echo — 일반 스트림(별지10호 ⑰)에는 들어가지만 특례 주식 행을 본문에서 빼므로
+   * ⑨에는 없다. 부표1 기재 위치는 국세청 작성 예시 대조 전이라 고지만 한다(값 불변, RO2612 B2 리뷰).
+   */
+  familyBusinessNonBusinessPortion?: number;
   /** §47① 채무인수액 — ⑭ 사전증여가산 역산 시 차감 (별지10호 ㉓ 정합, H-48) */
   debtAssumed?: number;
   /** §36 대납가산분 — ⑭ 역산 시 제거 (별지10호 ㉓ 정합, H-48) */
@@ -160,6 +167,7 @@ export function GiftTaxValuationFormTable({
   donorPaidTax = 0,
   besshi10Rows,
   specialStreamItemIds,
+  familyBusinessNonBusinessPortion = 0,
   publicInterestExclusion = 0,
   publicTrustExclusion = 0,
   disabledTrustExclusion = 0,
@@ -199,6 +207,7 @@ export function GiftTaxValuationFormTable({
   );
 
   return (
+    <>
     <div
       className="border-2 border-black bg-white p-3 text-black print:bg-white print:text-black"
       style={{ width: "277mm" }}
@@ -469,5 +478,18 @@ export function GiftTaxValuationFormTable({
         210mm×297mm[백상지 80g/㎡]
       </p>
     </div>
+      {familyBusinessNonBusinessPortion > 0 && (
+        <div className="mt-2" data-testid="buppyo1-fb-nonbusiness-notice">
+          <ToneCard tone="amber" title="가업승계 사업무관자산 비율분 기재 위치 확인 필요">
+            <p className="text-xs">
+              사업무관자산 비율분 {formatKRW(familyBusinessNonBusinessPortion)}원은 가업승계 특례 대상이 아니어서
+              ({TAX_CREDIT.FAMILY_BUSINESS_ASSET_EQUIVALENT}) 일반 증여재산가액(별지 제10호서식 ⑰)에 더해 계산했습니다.
+              이 부표 1은 특례 주식 행을 본문에서 빼므로 ⑨ 증여재산가액에는 이 비율분이 들어 있지 않습니다.
+              부표 1에 적을 위치는 국세청 작성 예시로 확인이 필요합니다.
+            </p>
+          </ToneCard>
+        </div>
+      )}
+    </>
   );
 }

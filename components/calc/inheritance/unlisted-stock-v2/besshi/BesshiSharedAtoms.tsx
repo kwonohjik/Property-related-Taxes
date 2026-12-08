@@ -10,7 +10,7 @@
 import type React from "react";
 
 export function fmt(n: number): string {
-  return n.toLocaleString();
+  return n.toLocaleString("ko-KR");
 }
 
 export function renderDelta(n: number): string {

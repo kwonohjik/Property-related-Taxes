@@ -8,6 +8,8 @@
  *   r2-pdf-robust-01: PDF 금액 포맷터가 인자 없는 toLocaleString() — 브라우저 로케일이 fr-FR 등이면
  *     구분자(U+202F)가 글꼴에 없어 「2/710/030」처럼 깨져 찍혔다. → "ko-KR" 고정.
  *     (같은 PDF에 실리는 비상장 제5쪽 「환산 전」 문구·양도 분리취득 산식 문구 포함)
+ *     리뷰 반영: 공용 BesshiSharedAtoms.fmt/renderDelta도 ko-KR 고정 — 제5쪽 합병 행 부기(mergerRowNote)·
+ *     제6쪽 합병 부기·제1쪽 자기주식 각주(buildTreasuryFormNotes)가 이 헬퍼로 PDF에 찍힌다.
  */
 import { describe, it, expect, afterEach, vi } from "vitest";
 import { isValidElement, type ReactElement, type ReactNode } from "react";
@@ -15,6 +17,8 @@ import { ListedStockBesshiPages } from "@/lib/pdf/ListedStockBesshiPdfDocument";
 import { UnlistedStockBesshiPages } from "@/lib/pdf/UnlistedStockBesshiPdfDocument";
 import { evaluateUnlistedStockV2 } from "@/lib/tax-engine/property-valuation/unlisted-orchestrator";
 import { resolveP5FiscalYearRows } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
+import { BESSHI_P5_SECTION6 } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-form-constants";
+import { buildTreasuryFormNotes } from "@/components/calc/inheritance/unlisted-stock-v2/besshi/besshi-treasury-notes";
 import { splitAcqBasisFormula } from "@/lib/tax-engine/transfer-tax-split-display";
 import type { ListedStockBesshiData } from "@/lib/tax-engine/types/listed-stock-valuation.types";
 import type { UnlistedStockValuationInput } from "@/lib/tax-engine/types/unlisted-stock-valuation.types";
@@ -146,6 +150,22 @@ describe("[r2-pdf-robust-01] 평가조서 PDF 금액은 브라우저 로케일�
       [6_000_000, 2_000_000, 1_000_000],
     );
     expect(rows[0].extraLines[0]).toContain("환산 전 3,000,000");
+  });
+
+  it("비상장 제5쪽 합병 행 부기(mergerRowNote — 공용 fmt/renderDelta 경유)", () => {
+    simulateFrenchBrowser();
+    const note = BESSHI_P5_SECTION6.mergerRowNote(1_234_567, -2_345_678);
+    expect(note).toContain("합병법인 1,234,567 − 피합병법인 안분 2,345,678");
+    expect(BESSHI_P5_SECTION6.mergerRowNote(-1_234_567, 100)).toContain("△1,234,567");
+  });
+
+  it("비상장 제1쪽 자기주식 각주(buildTreasuryFormNotes — 공용 fmt 경유)", () => {
+    simulateFrenchBrowser();
+    const notes = buildTreasuryFormNotes(
+      { totalShares: 1_000_000 } as never,
+      { treasuryStockApplied: { purpose: "cancellation", shares: 100_000, effectiveTotalShares: 900_000 } } as never,
+    );
+    expect(notes[0]).toBe("① 발행주식총수 900,000주 = 발행주식총수 1,000,000주 − 소각·감자 목적 자기주식 100,000주");
   });
 
   it("양도 분리취득 산식 문구(PDF 산출근거에 실린다)", () => {
