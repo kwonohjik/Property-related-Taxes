@@ -52,6 +52,7 @@ import { bequestExemptedPayableTotal } from "./inheritance-corporate-exemption";
 import { mergeCorporateBequestExemption } from "./inheritance-corporate-exemption-step";
 import { calcHeirAllocation } from "./inheritance-allocation";
 import { reconcileSummaryWithAllocation } from "./inheritance-summary-reconcile";
+import { heirGiftCreditBasisFrom } from "./inheritance-gift-credit-heir-limit";
 import { computeGenerationSkipSurcharge } from "./inheritance-generation-skip";
 import { derivePriorGiftTaxBase } from "./inheritance-prior-gift-taxbase";
 import { buildSummaryCategory } from "./inheritance-asset-category";
@@ -247,6 +248,8 @@ export function calcInheritanceTax(
     input.creditInput.priorGifts && input.heirs && input.heirs.length > 0
       ? { ...input.creditInput, priorGifts: derivePriorGiftTaxBase(input.creditInput.priorGifts, input.heirs) }
       : input.creditInput;
+  // §28② 후단 상속인별 한도 기준값 — STEP 13.1에서 배부 결과로 채운 뒤 재계산(미설정 = 전단 합산 한도)
+  let heirGiftCreditBasis: ReturnType<typeof heirGiftCreditBasisFrom> | undefined;
   const runCredits = (corporateExemptionAmount: number) =>
     calcInheritanceTaxCredits({
       creditInput: creditInputForCredits,
@@ -258,6 +261,7 @@ export function calcInheritanceTax(
       deathDate: input.deathDate,
       // §69①2호 — 영리법인 면제(§3의2②)를 신고세액공제 기준에서 차감 (Path B fallback)
       corporateExemptionAmount,
+      heirGiftCreditBasis,
     });
   let creditResult = runCredits(corporateExemption?.amount ?? 0);
 
@@ -319,7 +323,7 @@ export function calcInheritanceTax(
 
     // 2-C 수정: calcHeirAllocation에 cutoff-필터된 증여만 전달 (§13 도과분 제외).
     //   cutoffFilteredGifts는 STEP 4.5에서 이미 계산 (단일 진실).
-    heirAllocationResult = calcHeirAllocation({
+    const runAllocation = () => calcHeirAllocation({
       heirs: input.heirs,
       estateItems: input.estateItems,
       presumedItems: input.presumedItems ?? [],
@@ -355,6 +359,30 @@ export function calcInheritanceTax(
         (exemptionDetail?.itemResults ?? []).map((r) => [r.ruleId, r.exemptAmount]),
       ),
     });
+    heirAllocationResult = runAllocation();
+
+    // STEP 13.1: §28② 후단 — 상속인·수유자가 받은 증여는 상속인별 한도(⑪ × 증여 과세표준 / 과세표준 상당액)의
+    //   합으로 공제한다(전단 합산 한도 아님). 상속인별 값은 배부 결과에서만 나오므로 배부 후 §28~§69를 다시 계산.
+    //   §28이 바뀌면 §29·§30 잔액 클램프가 바뀔 수 있어, 그 값이 달라졌을 때만 배부(⑬ 안분)를 다시 돌린다.
+    const basis = heirGiftCreditBasisFrom(heirAllocationResult);
+    if ((creditInputForCredits.priorGifts ?? []).some((g) => g.doneeId && basis.has(g.doneeId))) {
+      heirGiftCreditBasis = basis;
+      const prev = creditResult;
+      creditResult = runCredits(corporateExemption?.amount ?? 0);
+      allBreakdown.splice(creditBreakdownAt, prev.breakdown.length, ...creditResult.breakdown);
+      for (const law of creditResult.appliedLaws) allLaws.add(law);
+      totalTaxCredit = creditResult.totalCredit;
+      finalTax = Math.max(
+        0,
+        computedTax + generationSkipSurcharge - (corporateExemption?.amount ?? 0) - totalTaxCredit,
+      );
+      if (
+        prev.foreignTaxCredit !== creditResult.foreignTaxCredit ||
+        prev.shortTermReinheritCredit !== creditResult.shortTermReinheritCredit
+      ) {
+        heirAllocationResult = runAllocation();
+      }
+    }
     allBreakdown.push(...heirAllocationResult.breakdown);
 
     // STEP 13.2: 영리법인 유증분 면제 합산 → §69 기준·결정세액 재산정

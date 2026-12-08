@@ -1,0 +1,89 @@
+/**
+ * 상증법 §28② 후단 — 상속인·수유자가 받은 증여재산의 증여세액공제 상속인별 한도 (요약 경로).
+ *
+ * 법령(KoreanLaw MCP 2026-12-08 재확인):
+ *   상증법 §28②(시행 2026.1.2.) 전단: 「…상속세산출세액에 상속재산 … 의 과세표준에 대하여 가산한 증여재산의
+ *     과세표준이 차지하는 비율을 곱하여 계산한 금액을 한도로 한다.」
+ *   후단: 「이 경우 그 증여재산의 수증자가 상속인이거나 수유자이면 그 상속인이나 수유자 각자가 납부할 상속세액에
+ *     그 상속인 또는 수유자가 받았거나 받을 상속재산에 대하여 대통령령으로 정하는 바에 따라 계산한 과세표준에
+ *     대하여 가산한 증여재산의 과세표준이 차지하는 비율을 곱하여 계산한 금액을 한도로 각자가 납부할 상속세액에서
+ *     공제한다.」
+ *   상증령 §20의4: 「…"대통령령으로 정하는 바에 따라 계산한 과세표준"이란 제3조제1항제1호에 따른 상속인별
+ *     상속세 과세표준 상당액을 말한다.」
+ *
+ * 그래서 상속인·수유자가 받은 증여는 전단(전체 합산) 한도가 아니라 상속인별 한도의 합으로 공제한다.
+ * 상속인별 「각자가 납부할 상속세액」(⑪ 산출세액 배부)·「과세표준 상당액」은 상속인별 배부 엔진
+ * (inheritance-allocation.ts)이 만든 값을 쓰고, 한도 산식·반올림도 배부표 ⑫b와 같게 둔다
+ * (round-half-up — PDF 책 1867). 그래야 Σ⑬ = 요약 §69 기준이 되어 배부표와 결정세액이 맞는다.
+ *
+ * 한도 분자에는 조특법 특례(창업자금·가업승계) 과세표준을 넣지 않는다(호출부가 일반 증여만 넘긴다 —
+ * 조특법 §30의5⑩ 「같은 조 제2항에도 불구하고」).
+ *
+ * Pure Engine.
+ */
+
+import { bigIntRoundDiv } from "./inheritance-allocation-corporate";
+import type { HeirAllocationResult } from "./types/inheritance-allocation-result.types";
+import type { PriorGift } from "./types/inheritance-gift.types";
+
+/** 상속인·수유자별 §28② 후단 한도 기준값 (배부 엔진 산출) */
+export interface HeirGiftCreditBasis {
+  /** ⑪ 산출세액 배부(각자가 납부할 상속세액) */
+  computedTaxShare: number;
+  /** ⑥ 과세표준 상당액(상증령 §3①1호) */
+  taxBaseShare: number;
+}
+
+/** 상속인별 공제 1행 */
+export interface HeirLimitedGiftCredit {
+  doneeId: string;
+  /** 이 상속인이 받은 일반 증여의 증여세 산출세액 합 */
+  giftTax: number;
+  /** 같은 증여의 과세표준 합 (한도 분자) */
+  giftTaxBase: number;
+  /** §28② 후단 한도 = round(⑪ × 증여 과세표준 / 과세표준 상당액) */
+  limit: number;
+  /** Min(증여세, 한도) */
+  credit: number;
+}
+
+/**
+ * 배부 결과에서 §3의2① 납부의무자(상속인·수유자 — 영리법인·상속인 외 자연인 제외)의 후단 한도 기준값을 모은다.
+ */
+export function heirGiftCreditBasisFrom(
+  allocation: HeirAllocationResult,
+): Map<string, HeirGiftCreditBasis> {
+  const basis = new Map<string, HeirGiftCreditBasis>();
+  for (const p of Object.values(allocation.perHeir)) {
+    if (p.isTaxPayer !== true) continue;
+    basis.set(p.heirId, { computedTaxShare: p.computedTaxShare, taxBaseShare: p.taxBaseShare });
+  }
+  return basis;
+}
+
+/**
+ * 상속인·수유자 수증 증여(호출부가 걸러 넘긴 일반 증여)를 수증자별로 묶어 §28② 후단 한도로 공제한다.
+ * 입력 순서대로 처음 나온 수증자 순서를 유지한다.
+ */
+export function calcHeirLimitedGiftCredits(
+  gifts: PriorGift[],
+  basis: ReadonlyMap<string, HeirGiftCreditBasis>,
+): HeirLimitedGiftCredit[] {
+  const byDonee = new Map<string, { giftTax: number; giftTaxBase: number }>();
+  for (const g of gifts) {
+    if (!g.doneeId || !basis.has(g.doneeId)) continue;
+    const prev = byDonee.get(g.doneeId) ?? { giftTax: 0, giftTaxBase: 0 };
+    byDonee.set(g.doneeId, {
+      giftTax: prev.giftTax + g.giftTaxPaid,
+      giftTaxBase: prev.giftTaxBase + (g.giftTaxBase ?? g.giftAmount),
+    });
+  }
+  return [...byDonee].map(([doneeId, { giftTax, giftTaxBase }]) => {
+    const b = basis.get(doneeId)!;
+    const limit =
+      b.taxBaseShare > 0 && giftTaxBase > 0
+        ? bigIntRoundDiv(BigInt(b.computedTaxShare) * BigInt(giftTaxBase), BigInt(b.taxBaseShare))
+        : 0;
+    return { doneeId, giftTax, giftTaxBase, limit, credit: Math.min(giftTax, limit) };
+  });
+}

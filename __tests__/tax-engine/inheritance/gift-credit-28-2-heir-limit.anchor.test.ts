@@ -1,0 +1,127 @@
+/**
+ * 요약 경로 §28 증여세액공제 — 상속인·수유자 수증분은 §28② 후단 상속인별 한도의 합
+ * (RO2612 법령 근거 inh-28 별건 A, 사용자 결정 2026-12-08)
+ *
+ * 법령(KoreanLaw MCP 재확인 2026-12-08):
+ *  - 상증법 §28②(시행 2026.1.2.) 후단: 「이 경우 그 증여재산의 수증자가 상속인이거나 수유자이면 그 상속인이나
+ *    수유자 각자가 납부할 상속세액에 그 상속인 또는 수유자가 받았거나 받을 상속재산에 대하여 대통령령으로 정하는
+ *    바에 따라 계산한 과세표준에 대하여 가산한 증여재산의 과세표준이 차지하는 비율을 곱하여 계산한 금액을 한도로
+ *    각자가 납부할 상속세액에서 공제한다.」
+ *  - 상증령 §20의4: 그 과세표준 = §3①1호 상속인별 상속세 과세표준 상당액.
+ *
+ * 종전 요약 경로는 상속인 수증분까지 전단(산출세액 × 증여 과세표준 합 / 과세표준) 한 번으로 공제해,
+ * 한 상속인의 한도 여유가 다른 상속인의 초과 증여세를 흡수했다(과다공제).
+ *
+ * 입력: 배우자 현금 60억 · 장남 현금 40억 · 차남 현금 20억, 2026-01-01 개시, 기한 내 신고.
+ *       장남 2022 증여 10억(증여세 6억) · 차남 2022 증여 5억(증여세 9천만). 과세표준은 §53 자동(9.5억·4.5억).
+ * 기대값은 배부 엔진의 ⑪·과세표준 상당액(이 수정과 무관 — 수정 전 실측과 같음)으로 python에서 따로 계산했다.
+ *   장남 한도 round(1,731,999,663 × 950,000,000 / 3,815,170,607) = 431,278,139 → Min(6억, ·) = 431,278,139
+ *   차남 한도 round(854,418,052 × 450,000,000 / 1,882,073,483) = 204,289,645 → Min(9천만, ·) = 90,000,000
+ *   합 521,278,139 (종전 전단 4,537,500,000 × 14억 / 9,995,000,000 = 635,567,783 — 114,289,644 과다)
+ */
+import { describe, it, expect } from "vitest";
+import { calcInheritanceTax } from "@/lib/tax-engine/inheritance-tax";
+import { buildFilingForm9Data } from "@/lib/calc/filing-form-9-data";
+import type {
+  EstateItem,
+  Heir,
+  InheritanceTaxInput,
+  InheritanceTaxResult,
+  PriorGift,
+} from "@/lib/tax-engine/types/inheritance-gift.types";
+
+const SP: Heir = { id: "sp", relation: "spouse", name: "배우자" };
+const CH: Heir = { id: "ch", relation: "child", name: "장남", birthDate: "1975-01-01" };
+const CH2: Heir = { id: "ch2", relation: "child", name: "차남", birthDate: "1977-01-01" };
+const INLAW: Heir = { id: "inlaw", relation: "other", name: "며느리", isHeir: false };
+const cash = (id: string, heirId: string, v: number): EstateItem =>
+  ({ id, category: "cash", name: id, marketValue: v, heirAllocations: [{ heirId, amount: v }] }) as EstateItem;
+
+function mk(heirs: Heir[], items: EstateItem[], gifts: PriorGift[]): InheritanceTaxInput {
+  return {
+    decedentType: "resident", deathDate: "2026-01-01", estateItems: items, funeralExpense: 0,
+    funeralIncludesBongan: false, debts: 0, preGiftsWithin10Years: gifts, heirs,
+    deductionInput: { heirs }, creditInput: { priorGifts: gifts, isFiledOnTime: true },
+  } as InheritanceTaxInput;
+}
+
+const G_CH: PriorGift = { giftDate: "2022-01-01", isHeir: true, doneeId: "ch", giftAmount: 1_000_000_000, giftTaxPaid: 600_000_000 } as PriorGift;
+const G_CH2: PriorGift = { giftDate: "2022-01-01", isHeir: true, doneeId: "ch2", giftAmount: 500_000_000, giftTaxPaid: 90_000_000 } as PriorGift;
+const ITEMS = [cash("a", "sp", 6e9), cash("b", "ch", 4e9), cash("c", "ch2", 2e9)];
+
+const per = (r: InheritanceTaxResult, id: string) => r.heirAllocationResult!.perHeir[id];
+function sums(r: InheritanceTaxResult) {
+  const ph = Object.values(r.heirAllocationResult!.perHeir).filter((h) => h.isTaxPayer !== false);
+  return {
+    s13: ph.reduce((s, h) => s + h.preFilingCreditTax, 0),
+    s15: ph.reduce((s, h) => s + h.finalTax, 0),
+  };
+}
+
+describe("상속인 2명 수증 — 요약 §28 = 상속인별 후단 한도 합", () => {
+  const r = calcInheritanceTax(mk([SP, CH, CH2], ITEMS, [G_CH, G_CH2]));
+
+  it("전제: ⑪·과세표준 상당액(수정과 무관)", () => {
+    expect(r.taxBase).toBe(9_995_000_000);
+    expect(r.computedTax).toBe(4_537_500_000);
+    expect(per(r, "ch").computedTaxShare).toBe(1_731_999_663);
+    expect(per(r, "ch").taxBaseShare).toBe(3_815_170_607);
+    expect(per(r, "ch2").computedTaxShare).toBe(854_418_052);
+    expect(per(r, "ch2").taxBaseShare).toBe(1_882_073_483);
+  });
+
+  it("요약 §28 = 431,278,139 + 90,000,000 = 521,278,139 (종전 전단 합산 635,567,783)", () => {
+    expect(r.creditDetail!.giftTaxCredit).toBe(521_278_139);
+    expect(per(r, "ch").priorGiftCredit).toBe(431_278_139);
+    expect(per(r, "ch2").priorGiftCredit).toBe(90_000_000);
+  });
+
+  it("Σ⑬ = 요약 §69 기준 → §69 상속인별 round 합 · 결정세액 3,895,735,204 · Σ⑮ = 결정세액", () => {
+    const s = sums(r);
+    expect(r.creditDetail!.filingCreditBase).toBe(4_016_221_861); // 4,537,500,000 − 521,278,139
+    expect(s.s13).toBe(4_016_221_861);
+    // round(1,951,082,285 × 3%) + round(1,300,721,524 × 3%) + round(764,418,052 × 3%)
+    //   = 58,532,469 + 39,021,646 + 22,932,542
+    expect(r.creditDetail!.filingCredit).toBe(120_486_657);
+    expect(r.finalTax).toBe(3_895_735_204);
+    expect(s.s15).toBe(r.finalTax);
+  });
+
+  it("별지 제9호 ㉚ = 요약 §28 · ㉕ − ㉘ = ㊲", () => {
+    const v = buildFilingForm9Data(r, [SP, CH, CH2], "2026-01-01").values;
+    expect(v["㉚"]).toBe(521_278_139);
+    expect(v["㉕"] - v["㉘"]).toBe(r.finalTax);
+    expect(v["㊲"]).toBe(r.finalTax);
+  });
+});
+
+describe("상속인 외 수증자(며느리)는 전단 그대로 — 상속인 수증분만 후단", () => {
+  // 며느리 2022 증여 2억(증여세 3천만 · 과세표준 1.9억 — §53 4촌 이내 인척 1천만은 자동 도출이 아니라 직접 입력)
+  const G_INLAW: PriorGift = {
+    giftDate: "2022-01-01", isHeir: false, doneeId: "inlaw", giftAmount: 200_000_000, giftTaxPaid: 30_000_000,
+    giftTaxBase: 190_000_000, priorGiftTaxBaseInputMode: "manual",
+  } as PriorGift;
+  const heirs = [SP, CH, CH2, INLAW];
+  const r = calcInheritanceTax(mk(heirs, ITEMS, [G_CH, G_CH2, G_INLAW]));
+
+  it("며느리 공제 = Min(3천만, floor(산출세액 × 1.9억 / 과세표준)) · 상속인분 = 각자 ⑫c · 합이 요약 §28", () => {
+    const inlaw = per(r, "inlaw");
+    expect(inlaw.isTaxPayer).toBe(false);
+    // 전단 한도 = floor(computedTax × 190,000,000 / taxBase) ≥ 3천만 → 3천만 전액
+    expect(Math.floor((r.computedTax * 190_000_000) / r.taxBase)).toBeGreaterThan(30_000_000);
+    expect(inlaw.nonHeirGiftCredit).toBe(30_000_000);
+    expect(r.creditDetail!.giftTaxCredit).toBe(
+      30_000_000 + per(r, "ch").priorGiftCredit + per(r, "ch2").priorGiftCredit,
+    );
+    const s = sums(r);
+    expect(s.s13).toBe(r.creditDetail!.filingCreditBase);
+    expect(s.s15).toBe(r.finalTax);
+  });
+});
+
+describe("회귀 가드 — 상속인 수증 증여가 없으면 종전 전단", () => {
+  it("증여 없음: 요약 §28 = 0", () => {
+    const r = calcInheritanceTax(mk([SP, CH, CH2], ITEMS, []));
+    expect(r.creditDetail!.giftTaxCredit).toBe(0);
+  });
+});

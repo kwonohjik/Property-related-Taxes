@@ -193,7 +193,9 @@ describe("집행기준 28-20의4-2 — 증여세액공제 계산사례", () => {
     const r = calcInheritanceTax(input);
     expect(r.taxBase).toBe(95_000_000);
     expect(r.computedTax).toBe(9_500_000);
-    expect(r.creditDetail?.giftTaxCredit).toBe(7_000_000);
+    // §28② 후단 — 상속인(장남) 수증분은 상속인별 한도: round(⑪ × 70,000,000 / 과세표준 상당액) = 6,999,999
+    //   (전단 합산 9,500,000 × 7천만/9,500만 = 7,000,000과의 1원 차는 ⑪ 배부 반올림 — 배부표 ⑫c와 같은 값)
+    expect(r.creditDetail?.giftTaxCredit).toBe(6_999_999);
     expect(r.creditDetail?.foreignTaxCredit).toBe(0);
     expect(r.finalTax).toBe(2_250_000);
     const per = Object.values(r.heirAllocationResult!.perHeir);

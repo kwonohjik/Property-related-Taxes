@@ -36,6 +36,10 @@ import {
 import {
   calcSpecialTaxTreatment,
 } from "./credits/special-tax-treatment";
+import {
+  calcHeirLimitedGiftCredits,
+  type HeirGiftCreditBasis,
+} from "./inheritance-gift-credit-heir-limit";
 
 // ============================================================
 // 증여세액공제 (§28) — 10년 이내 증여재산 합산 시 중복 세부담 방지
@@ -61,12 +65,15 @@ import {
  * @param computedTax 상속세 산출세액 (세대생략 할증 포함)
  * @param taxBase 상속세 과세표준 (§28 ① 안분 분모, 법령 준수)
  * @param taxableEstateValue 상속세 과세가액 (taxBase 미제공 시 fallback용 + §28① 단서 임계 비교)
+ * @param heirLimitBasis §28② 후단 — 상속인·수유자별 ⑪·과세표준 상당액(배부 엔진 산출). 주면 그 수증자의 증여는
+ *   상속인별 한도 합으로, 나머지(상속인·수유자 외 수증자)만 전단 한도로 공제한다. 없으면 전부 전단(배부 전 1차 계산).
  */
 export function calcGiftTaxCredit(
   priorGifts: PriorGift[],
   computedTax: number,
   taxBase: number,
   taxableEstateValue?: number,
+  heirLimitBasis?: ReadonlyMap<string, HeirGiftCreditBasis>,
 ): { creditAmount: number; breakdown: CalculationStep[] } {
   // §28 ① 단서: 상속세 과세가액 ≤ 5억이면 증여세액공제 전면 배제
   // taxableEstateValue 미제공(undefined) 시 단서 미적용(보수적 처리 — 과대공제 방향)
@@ -122,6 +129,32 @@ export function calcGiftTaxCredit(
           amount: 0,
           lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
         },
+      ],
+    };
+  }
+
+  // §28② 후단 — 상속인·수유자가 받은 증여는 상속인별 한도의 합(inheritance-gift-credit-heir-limit.ts)
+  const isHeirGift = (g: PriorGift) => Boolean(g.doneeId && heirLimitBasis?.has(g.doneeId));
+  if (heirLimitBasis && creditableGifts.some(isHeirGift)) {
+    const heirCredits = calcHeirLimitedGiftCredits(creditableGifts.filter(isHeirGift), heirLimitBasis);
+    const others = calcGiftTaxCredit(
+      creditableGifts.filter((g) => !isHeirGift(g)),
+      computedTax,
+      taxBase,
+      taxableEstateValue,
+    );
+    const heirTotal = heirCredits.reduce((s, h) => s + h.credit, 0);
+    return {
+      creditAmount: heirTotal + others.creditAmount,
+      breakdown: [
+        ...timeBarredBreakdown,
+        {
+          label: `상속인·수유자 수증분 — 상속인별 한도(${TAX_CREDIT.GIFT_TAX_CREDIT} ② 후단) 적용 증여세액공제 합계`,
+          amount: heirTotal,
+          lawRef: TAX_CREDIT.GIFT_TAX_CREDIT,
+          note: `상속인 ${heirCredits.length}명 각자 증여세 산출세액과 상속인별 한도(산출세액 배부 × 과세표준 상당액 중 증여 과세표준 비율) 중 작은 금액 — 상속인별 금액은 상속인별 배부표 ⑫`,
+        },
+        ...(others.creditAmount > 0 ? others.breakdown : []),
       ],
     };
   }
@@ -199,6 +232,11 @@ export interface InheritanceTaxCreditParams {
    * 기본 0 (영리법인 사전증여 없음).
    */
   corporateExemptionAmount?: number;
+  /**
+   * §28② 후단 상속인별 한도 기준값(상속인별 배부 산출 — heirGiftCreditBasisFrom). 배부 후 재계산에서만 준다.
+   * 미전달 시 전단(전체 합산) 한도 — 배부 전 1차 계산·배부 미발동(Path B).
+   */
+  heirGiftCreditBasis?: ReadonlyMap<string, HeirGiftCreditBasis>;
 }
 
 /**
@@ -217,6 +255,7 @@ export function calcInheritanceTaxCredits(
     taxBase,
     deathDate,
     corporateExemptionAmount = 0,
+    heirGiftCreditBasis,
   } = params;
 
   const totalComputedTax = computedTax + generationSkipSurcharge;
@@ -257,6 +296,7 @@ export function calcInheritanceTaxCredits(
       totalComputedTax,
       taxBase ?? 0,          // §28 ① 분모: 과세표준 우선
       taxableEstateValue,    // 과세표준 0이면 과세가액 fallback
+      heirGiftCreditBasis,   // §28② 후단 상속인별 한도 (배부 후 재계산)
     );
   allBreakdown.push(...giftBreakdown);
   appliedLaws.add(TAX_CREDIT.GIFT_TAX_CREDIT);
