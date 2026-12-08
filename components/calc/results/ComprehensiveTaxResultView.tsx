@@ -30,6 +30,7 @@ import {
 } from "@/lib/print/comprehensive-print-sections";
 import { useComprehensiveWizardStore } from "@/lib/stores/comprehensive-wizard-store";
 import { ComprehensiveFilingFormSection } from "@/components/calc/results/comprehensive-filing";
+import { hasBuppyo5TaxCap } from "@/components/calc/results/comprehensive-filing";
 import { Frac } from "@/components/calc/results/shared/FormulaParts";
 import {
   HousingPayableTaxCalcCard,
@@ -537,7 +538,7 @@ export function ComprehensiveTaxResultView({ result }: Props) {
     // 서식 4종 — 항상 가용 (taxCap·previousYearEquivalent 조건은 ComprehensiveFilingFormSection 내부 게이팅)
     s.add("filing-form-main");
     s.add("filing-form-buppyo3");
-    if (result.taxCap) s.add("filing-form-buppyo5");
+    if (hasBuppyo5TaxCap(result)) s.add("filing-form-buppyo5"); // 토지 상한만 있어도 (RO2612 S4)
     if (result.previousYearEquivalent) s.add("filing-form-buppyo5sub");
     // 산출근거 카드 — 주택가 있으면 가용(비대상도 "납세의무 없음" 표기). 0채(토지전용)는 제외
     if (hasHouses) s.add("housing-payable-calc");

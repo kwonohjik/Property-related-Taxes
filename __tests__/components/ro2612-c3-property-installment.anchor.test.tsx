@@ -11,6 +11,7 @@ import { describe, it, expect, afterEach } from "vitest";
 import { render, cleanup } from "@testing-library/react";
 import { PropertyTaxResultView } from "@/components/calc/results/PropertyTaxResultView";
 import { calculatePropertyTax } from "@/lib/tax-engine/property-tax";
+import { TONE } from "@/components/calc/shared/tones";
 
 type Input = Parameters<typeof calculatePropertyTax>[0];
 afterEach(cleanup);
@@ -72,5 +73,16 @@ describe("view-07 — 재산세 분납 안내 카드", () => {
     expect(text).toContain("20만원을 초과하여 7월과 9월에 나누어 납부");
     expect(text).toContain("1차 (7월)");
     expect(text).toContain("2차 (9월)");
+  });
+
+  it("주택·비주택 두 분기 모두 ToneCard(sky) 톤 — 인라인 blue 톤 하드코딩 없음 (RO2612 C3 리뷰)", () => {
+    for (const objectType of ["building", "housing"]) {
+      const result = calculatePropertyTax({ objectType, publishedPrice: 2_000_000_000 } as unknown as Input);
+      const { container } = render(<PropertyTaxResultView result={result} />);
+      const card = container.querySelector('[data-print-id="installment"]')!.firstElementChild as HTMLElement;
+      expect(card.className).toContain(TONE.sky.card);
+      expect(card.innerHTML).not.toMatch(/(bg|text|border)-blue-/);
+      cleanup();
+    }
   });
 });
