@@ -61,6 +61,7 @@ import { isNomineeGeneralStreamFiling } from "./gift-nominee-trust-era";
 import { nomineeNoDeduction } from "./gift-nominee-trust-era";
 import { nomineeIgnoredInputWarnings } from "./gift-nominee-trust-era";
 import { buildNomineeAggregationDetail } from "./gift-nominee-trust-era";
+import { filingDeadlineIsoFrom } from "./inheritance-gift-filing-era";
 
 // 대납 gross-up 엔진 re-export (분리 파일 — 800줄 정책)
 export { calcGiftTaxWithDonorPaidTax } from "./gift-tax-grossup";
@@ -477,6 +478,8 @@ export function calcGiftTax(
     payableTax: combinedFinalTax,
     applyInstallmentSplit: input.applyInstallmentSplit ?? false,
     requestedSplitAmount: input.requestedSplitAmount,
+    // 분납 신설(2001.1.1.) 전 신고기한분은 분납 없음 — 화면 카드·⑧과 같은 술어 (§68① 증여일 기준 3개월)
+    filingDeadline: filingDeadlineIsoFrom(input.giftDate, 3),
     applyLongTermInstallment: false, // 증여 연부연납 미구현 → 배타 대상 없음
   });
 

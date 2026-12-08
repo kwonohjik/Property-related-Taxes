@@ -49,6 +49,7 @@ import { calcAggregationExcludedStream } from "./gift-aggregation-excluded-strea
 import { applyFamilyBusinessAssetEquivalent } from "./gift-family-business-asset-equivalent";
 import { FAMILY_BUSINESS_TOTAL_ASSETS_MISSING_WARNING } from "./gift-family-business-asset-equivalent";
 import { formatBracketRate, giftTaxBaseMinimum, type GiftTaxEngineOptions } from "./gift-tax-helpers";
+import { filingDeadlineIsoFrom } from "./inheritance-gift-filing-era";
 
 /**
  * 2-스트림 분리과세:
@@ -488,6 +489,8 @@ export function calcGiftTaxTwoStream(
     payableTax: finalTax,
     applyInstallmentSplit: input.applyInstallmentSplit ?? false,
     requestedSplitAmount: input.requestedSplitAmount,
+    // 분납 신설(2001.1.1.) 전 신고기한분은 분납 없음 — 화면 카드·⑧과 같은 술어 (§68① 증여일 기준 3개월)
+    filingDeadline: filingDeadlineIsoFrom(input.giftDate, 3),
     applyLongTermInstallment: false,
   });
 

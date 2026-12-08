@@ -104,6 +104,8 @@ export function InheritanceTaxResultView({
     installmentEnabled,
     splitPaymentEnabled,
     splitPaymentAmount,
+    deathDate,
+    decedentType,
   });
 
   // 선택 항목 PDF 다운로드 — 클라이언트 react-pdf 생성(로컬 result 기준, savedId 비의존).

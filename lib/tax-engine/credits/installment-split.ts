@@ -17,6 +17,7 @@
 
 import { applyRate } from "../tax-utils";
 import { TAX_CREDIT } from "../legal-codes";
+import { isSplitPaymentBeforeEnactment } from "../inheritance-gift-filing-era";
 import type { CalculationStep } from "../types/inheritance-gift.types";
 
 const SPLIT_PAYMENT = TAX_CREDIT.SPLIT_PAYMENT;
@@ -44,6 +45,11 @@ export interface InstallmentSplitInput {
   requestedSplitAmount?: number;
   /** 연부연납(§71) 허가 여부 — true면 분납 불가 (§70② 단서) */
   applyLongTermInstallment?: boolean;
+  /**
+   * 신고기한 "YYYY-MM-DD"(연장 전). §70② 분납 신설(2001.1.1.) 전 신고기한분이면 분납 불가
+   * (`isSplitPaymentBeforeEnactment`). 미전달이면 시기 판정을 하지 않는다.
+   */
+  filingDeadline?: string;
 }
 
 export interface InstallmentSplitResult {
@@ -64,11 +70,12 @@ export interface InstallmentSplitResult {
 }
 
 /**
- * 분납 적격 여부 단일 판정 (§70② 임계).
- * 결과뷰 카드·availablePrintIds 공용 — dual-truth 방지.
+ * 분납 적격 여부 단일 판정 (§70② 임계 + 분납 신설 시기).
+ * 결과뷰 카드·availablePrintIds 공용 — dual-truth 방지. `filingDeadline`(연장 전 신고기한)이
+ * 분납 신설(2001.1.1.) 전이면 부적격 — calcInstallmentSplit과 같은 술어.
  */
-export function isInstallmentSplitEligible(finalTax: number): boolean {
-  return finalTax > SPLIT_MIN_TAX;
+export function isInstallmentSplitEligible(finalTax: number, filingDeadline?: string): boolean {
+  return finalTax > SPLIT_MIN_TAX && !isSplitPaymentBeforeEnactment(filingDeadline);
 }
 
 /**
@@ -82,6 +89,7 @@ export function calcInstallmentSplit(
     applyInstallmentSplit,
     requestedSplitAmount,
     applyLongTermInstallment = false,
+    filingDeadline,
   } = input;
 
   const breakdown: CalculationStep[] = [];
@@ -108,6 +116,14 @@ export function calcInstallmentSplit(
 
   // 2. 임계 판정 (§70② "1천만원을 초과")
   if (payableTax <= SPLIT_MIN_TAX) {
+    return notApplied(false);
+  }
+
+  // 2-1. 분납 신설 전 (법률 제6301호 부칙 제6조 — 2001.1.1. 이후 신청분부터)
+  if (isSplitPaymentBeforeEnactment(filingDeadline)) {
+    if (applyInstallmentSplit) {
+      warnings.push(`${SPLIT_PAYMENT}: 신고기한이 2001. 1. 1. 전이라 분납 제도가 없어 분납하지 않습니다.`);
+    }
     return notApplied(false);
   }
 

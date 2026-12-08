@@ -44,8 +44,8 @@ export function SplitPaymentCard({
   splitPaymentAmount,
   applyLongTermInstallment,
 }: SplitPaymentCardProps) {
-  // 부적격(1천만원 이하) 또는 연부연납 신청 시 비표시
-  if (!isInstallmentSplitEligible(finalTax) || applyLongTermInstallment) {
+  // 부적격(1천만원 이하·분납 신설(2001.1.1.) 전 신고기한분) 또는 연부연납 신청 시 비표시
+  if (!isInstallmentSplitEligible(finalTax, filingDeadline) || applyLongTermInstallment) {
     return null;
   }
 
@@ -54,6 +54,7 @@ export function SplitPaymentCard({
     applyInstallmentSplit: splitPaymentEnabled,
     requestedSplitAmount: splitPaymentAmount,
     applyLongTermInstallment,
+    filingDeadline,
   });
 
   // ── 미신청: 적격 안내 요약 ──────────────────────────────────────

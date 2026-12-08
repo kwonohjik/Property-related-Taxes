@@ -15,13 +15,19 @@
  * 구법(2008.2.29. 시행본)대로 §67① 「상속개시일부터 6월」(§67④ 9월)·§68① 「증여받은 날부터 3월」
  * (초일불산입 — `periodEndFromMonths`)·§70② 「납부기한 경과후 45일」이다. §70② 분납은 법률
  * 제6301호(2001.1.1. 시행)로 신설됐고 부칙 제6조가 「시행후 최초로 분납 …을 신청하는 분부터」
- * 적용하므로, 신고기한(분납 신청 시한)이 2001.1.1. 전이면 분납기한이 없다(빈 문자열).
+ * 적용하므로, 국세기본법 §5①로 늘어난 신고기한(분납 신청 시한)이 2001.1.1. 전이면 분납기한이 없다(빈 문자열).
  */
 import { format, parseISO } from "@/lib/tax-engine/utc-date";
 import { addDays } from "@/lib/tax-engine/utc-date";
 import { monthEndPeriodEnd, periodEndFromMonths } from "@/lib/tax-engine/civil-period";
 import { NATIONAL_TAX_DEADLINE_SPECIAL_5 } from "@/lib/tax-engine/legal-codes/common";
+import { filingDeadlineFrom } from "@/lib/tax-engine/inheritance-gift-filing-era";
+import { isPre2009InheritanceGiftEvent } from "@/lib/tax-engine/inheritance-gift-filing-era";
+import { isSplitPaymentBeforeEnactment } from "@/lib/tax-engine/inheritance-gift-filing-era";
 import { extendedFilingDeadline } from "./filing-deadline";
+
+// 시기 구분 판정은 엔진 단일 소스(`inheritance-gift-filing-era.ts`)다 — 화면·검증이 같은 술어를 쓰게 다시 내보낸다.
+export { filingDeadlineFrom, isSplitPaymentBeforeEnactment };
 
 export interface FilingDueDates {
   /** 신고기한 "YYYY-MM-DD" */
@@ -30,30 +36,14 @@ export interface FilingDueDates {
   installment: string;
 }
 
-/** 법률 제9269호 시행일 — 이날부터 상속이 개시되거나 증여받는 분은 「말일부터」·분납 2개월(부칙 제2조) */
-const MONTH_END_RULE_START = "2009-01-01";
-/** §70② 분납 신설(법률 제6301호) 시행일 — 이날부터 신청하는 분부터 분납(부칙 제6조) */
-const SPLIT_PAYMENT_START = "2001-01-01";
 /** 구 §70② 「납부기한 경과후 45일 이내」(2009.1.1. 전 상속개시·증여분) */
 const PRE2009_SPLIT_PAYMENT_DAYS = 45;
-
-function isPre2009Event(event: Date): boolean {
-  return format(event, "yyyy-MM-dd") < MONTH_END_RULE_START;
-}
-
-/**
- * 상속개시일·증여일 `event`에서 `months`개월 신고기한(연장 전 달력상 날짜) — 시기 구분 포함.
- * 2009.1.1. 이후 = 「속하는 달의 말일부터」(`monthEndPeriodEnd`), 그 전 = 「날부터」(`periodEndFromMonths`).
- */
-export function filingDeadlineFrom(event: Date, months: number): Date {
-  return isPre2009Event(event) ? periodEndFromMonths(event, months) : monthEndPeriodEnd(event, months);
-}
 
 function buildDueDates(base: Date, months: number): FilingDueDates {
   const filing = filingDeadlineFrom(base, months);
   const filingIso = format(filing, "yyyy-MM-dd");
-  if (filingIso < SPLIT_PAYMENT_START) return { filing: filingIso, installment: "" };
-  const installment = isPre2009Event(base)
+  if (isSplitPaymentBeforeEnactment(filingIso)) return { filing: filingIso, installment: "" };
+  const installment = isPre2009InheritanceGiftEvent(base)
     ? // 구 §70② 「납부기한 경과후 45일」 — 납부기한 다음날부터 45일째
       addDays(filing, PRE2009_SPLIT_PAYMENT_DAYS)
     : // §70② 「납부기한이 지난 후 2개월」 — 납부기한(말일) 다음날부터 → 만료 월의 말일
@@ -156,6 +146,10 @@ export function getInheritanceFilingDueDates(
  * 배우자상속재산분할기한 (상증법 §19②) — 「§67에 따른 상속세과세표준신고기한의 다음날부터
  * 9개월이 되는 날」. 신고기한 다음날부터 기산한다(민법 §157·§160 — `periodEndFromMonths`).
  * filingDeadline 미입력·오류 시 undefined.
+ *
+ * 연혁(확인 필요 — 시기 구분 미구현): 9개월은 법률 제17654호(2021.1.1. 시행) 개정이고 그 전은 6개월이다.
+ * 부칙 제4조는 「이 법 시행 이후 결정ㆍ경정하는 분부터 적용」 — 상속개시일이 아니라 **결정·경정 시점**
+ * 기준이라 상속개시일로 가를 수 없다(2021년 전 상속개시라도 2021년 이후 결정이면 9개월).
  */
 export function getSpouseDivisionDeadline(filingDeadline?: string): string | undefined {
   if (!filingDeadline) return undefined;

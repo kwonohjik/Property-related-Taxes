@@ -7,6 +7,7 @@
 import { giftMaxYears } from "@/lib/tax-engine/credits/installment-payment";
 import { isRealIsoDate, localTodayAsUtc, parseISO } from "@/lib/tax-engine/utc-date";
 import { resolveGiftFilingDueDates } from "./inheritance-gift-filing-deadline";
+import { isSplitPaymentBeforeEnactment } from "./inheritance-gift-filing-deadline";
 
 export interface GiftInstallmentSlice {
   giftDate: string;
@@ -43,6 +44,10 @@ export function giftInstallmentMaxYearsFor(
 export function giftInstallmentError(slice: GiftInstallmentSlice): string | null {
   if (slice.splitPaymentEnabled && slice.installmentEnabled) {
     return "연부연납(§71)과 분납(§70②)은 동시에 신청할 수 없습니다. 하나만 선택하세요.";
+  }
+  // 분납 신설(2001.1.1.) 전 신고기한분 — 분납 카드·엔진 cashDeferred와 같은 술어
+  if (slice.splitPaymentEnabled && isSplitPaymentBeforeEnactment(giftInstallmentFilingDeadline(slice))) {
+    return "분납(§70②)은 2001. 1. 1. 전 신고기한분에는 제도가 없어 신청할 수 없습니다 — 분납 신청을 끄세요.";
   }
   if (!slice.installmentEnabled) return null;
   const years = parseInt(slice.installmentYears, 10);
