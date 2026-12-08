@@ -1,7 +1,7 @@
 /**
  * 직전연도 종합부동산세상당액 계산 (세부담상한 — 종합부동산세법 시행령 §5②)
  *
- * 별지 제5호서식 부표("직전연도 종합부동산세상당액 계산서") 재현 모듈.
+ * 별지 제35호서식 부표("직전연도 종합부동산세상당액 계산서", 구 별지 제5호서식 부표 — 칸 번호 ①~⑫ 같음) 재현 모듈.
  * 직전연도 공시가격으로부터 직전연도 세법(공정시장가액비율·세율·기본공제)을 적용해
  * 재산세상당액 + 종합부동산세상당액을 산출한다.
  *
@@ -179,7 +179,7 @@ export function calcPreviousYearEquivalent(
     detail: {
       assessedValue: priorSum,  // echo = 직전 공시 합산 (priorHouseValues 입력 시도 정확)
       basicDeduction,
-      basicDeductionGeneral: p.basicDeductionGeneral, // 연도별 일반 기본공제(6억/9억) echo — 별지5호 병기 라벨용
+      basicDeductionGeneral: p.basicDeductionGeneral, // 연도별 일반 기본공제(6억/9억) echo — 구 병기 라벨용(현행 서식 화면은 ② 한 칸만 — 이력 호환)
 
       fairMarketRatio,
       taxBase,

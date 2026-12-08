@@ -172,7 +172,7 @@ const NON_DIVISION_ALLOWLIST: { file: string; snippet: string; 사유: string }[
   { file: "GeneralBuildingValuationDetailCard.tsx", snippet: "취득시 토지 기준시가 / 양도시 토지 기준시가", 사유: "dead component" },
   { file: "GeneralBuildingValuationDetailCard.tsx", snippet: "취득시 건물기준시가 / 양도시 건물기준시가", 사유: "dead component" },
   { file: "GenerationSkipFormulaRows.tsx", snippet: "30% / 미성년", 사유: "선택지 병기 — 나눗셈 아님" },
-  { file: "ComprehensiveFilingFormBuppyo5.tsx", snippet: "⑧×⑨/⑩", 사유: "별지 서식 replica — 원본 재현(표준 예외)" },
+  { file: "ComprehensiveFilingFormBuppyo5.tsx", snippet: "⑦×⑧/⑨", 사유: "별지 서식 replica — 원본 재현(표준 예외) · 현행 별지 제35호서식 ⑩" },
   { file: "public-interest-post-mgmt.ts", snippet: "/ 판정일", 사유: "구분자 — 나눗셈 아님" },
   { file: "metadata.ts", snippet: "5년 후 = 5년간 발생분 차감", 사유: "구분자 — 나눗셈 아님" },
   { file: "new-99-3.ts", snippet: "부호 음수/양수", 사유: "부호 병기 — 나눗셈 아님" },

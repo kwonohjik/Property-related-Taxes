@@ -463,7 +463,7 @@ export function calculateComprehensiveTax(
     isMultiHouseRateApplied = useMultiRate;
   }
 
-  // ── Step 5.5: 직전연도 종합부동산세상당액 (세부담상한 — 시행령 §5②, 별지 5호서식 부표) ──
+  // ── Step 5.5: 직전연도 종합부동산세상당액 (세부담상한 — 시행령 §5②, 별지 제35호서식 부표) ──
   //   previousYearAuto 입력 시에만 산출. previousYearTotalTax(직접입력)와 상호배타(Zod refine).
   const previousYearEquivalent =
     !isCorporate && input.previousYearAuto
@@ -598,7 +598,7 @@ export function calculateComprehensiveTax(
       ? undefined
       : applyTaxCap(
           comprehensiveTaxAfterCredit,
-          aValue, // ⓐ(Min 후) — 별지5호 ⑲ = ⑧(ⓐ) + ⑬(taxBeforeCap) 정합
+          aValue, // ⓐ(Min 후) — 별지 제35호서식 ⑱ = ⑦(ⓐ) + ⑫(taxBeforeCap) 정합
           prevTotalForCap,
           capRate,
         );
@@ -612,11 +612,12 @@ export function calculateComprehensiveTax(
   const determinedHousingTax = taxCap ? taxCap.cappedTax : comprehensiveTaxAfterCredit;
 
   // ── 서식 칸 echo ──
-  // 3호부표 ⑤·5호 ③ 1세대1주택 추가공제 = 기본공제 − 일반공제 (1세대1주택 취급 시만)
+  // 구 별지 제3호서식 부표 ⑤·구 별지 제5호서식 ③ 1세대1주택 추가공제 = 기본공제 − 일반공제 (1세대1주택 취급 시만)
+  //   — 현행 서식(2023. 3. 20. 개정 이후)에는 칸이 없어 화면은 읽지 않는다. 이력 호환 echo.
   const oneHouseExtraDeduction = oneHouseTreatment
     ? Math.max(basicDeduction - yearParams.basicDeductionGeneral, 0)
     : undefined;
-  // 별지5호 ⑲ 해당연도 총세액상당액 = ⓐ + 세부담상한 전 종부세액 (taxCap 산정 시만)
+  // 별지 제35호서식 ⑱ 해당연도 총세액상당액 = ⓐ + 세부담상한 전 종부세액 (taxCap 산정 시만)
   const currentYearTotalEquivalent = taxCap
     ? aValue + comprehensiveTaxAfterCredit
     : undefined;
@@ -687,7 +688,7 @@ export function calculateComprehensiveTax(
     properties: propertyResults,
     totalAssessedValue,
     includedAssessedValue,
-    effectiveIncludedAssessedValue,  // T-04 echo: 감면후 과세 공시가격 합산 (부표3 ③칸)
+    effectiveIncludedAssessedValue,  // T-04 echo: 감면후 과세 공시가격 합산 (별지 제31호서식 부표 ②칸)
     basicDeduction,
     fairMarketRatio,
     taxBase,

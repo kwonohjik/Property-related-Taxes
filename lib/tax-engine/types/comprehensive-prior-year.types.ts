@@ -84,8 +84,8 @@ export interface PreviousYearEquivalentResult {
   total: number;                   // ⑯ = propertyTaxEquiv + comprehensiveTaxEquiv
   detail: {
     assessedValue: number;         // 부표 ① 직전연도 공시가격
-    basicDeduction: number;        // 부표 ② 공제금액 (1주택 시 추가공제 포함)
-    basicDeductionGeneral: number; // 부표 ② 병기용 일반 기본공제 (연도별 6억/9억) — 1주택 라벨 비교값
+    basicDeduction: number;        // 부표 ② 공제금액 (실제 적용 공제액 — 1주택이면 1세대 1주택자 공제액)
+    basicDeductionGeneral: number; // 일반 기본공제 (연도별 6억/9억) — 구 부표 ② 병기 라벨용. 현행 서식 화면은 ② 실제 공제액 한 칸만 표시(이력 호환 echo)
     fairMarketRatio: number;       // 부표 ③ 공정시장가액비율 (2021 = 0.95)
     taxBase: number;               // 부표 ④ 종부세 과세표준
     appliedRate: number;           // 부표 ⑤ 세율

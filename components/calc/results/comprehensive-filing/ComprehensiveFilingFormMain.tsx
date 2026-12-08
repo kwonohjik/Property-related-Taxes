@@ -1,18 +1,23 @@
 "use client";
 
 /**
- * ComprehensiveFilingFormMain — 종합부동산세 신고서 본체 (p.188)
+ * ComprehensiveFilingFormMain — 종합부동산세 신고서 본체
+ *   (현행 별지 제31호서식 <개정 2025. 3. 21.> — KoreanLaw get_annexes bylSeq 003100)
  *
- * 설계: ui.design §1-1 셀 ①~㉘
+ * 칸: ①~⑰ 종합부동산세 + ⑱~㉕ 농어촌특별세 납부계산서
  * testid prefix: comp-main-
  * 열: 합계 / 주택 / 종합합산토지 / 별도합산토지
  *
  * 빈칸 정책:
- *   - 가산세·분납·토지 열 미해당 칸: 빈칸
+ *   - 가산세(⑪⑫⑬㉑)·납부유예(⑮㉓)·분납(⑯㉔)·토지 열 미해당 칸: 빈칸 — 가산세 0 전제(종전과 같음)
+ *   - ⑰ = ⑭ − ⑮ − ⑯, ㉕ = ㉒ − ㉓ − ㉔ (빈칸 0 전제 → ⑭·㉒와 같은 값)
  *   - 상한초과 0이면 "0" 표시 (빈칸 아님)
- *   - ①~③: 합계 열 미기재 (PDF 실측)
+ *   - ①~④·⑧·⑨: 합계 열 미기재
+ *   - ⑧ 1세대 1주택자 세액공제액 = oneHouseDeduction.deductionAmount 한 칸
+ *     (작성방법 9 「⑦ 산출세액 × 1주택의 공시가격 안분비율 × 세액공제율」 — 엔진 applyOneHouseDeduction과 같은 산식)
  */
 
+import type { ReactNode } from "react";
 import type { ComprehensiveTaxResult } from "@/lib/tax-engine/types/comprehensive.types";
 import {
   BESSHI_ROW,
@@ -25,24 +30,57 @@ import {
   FORM_HEADER,
   REQUIRED_DOCS,
   PAPER_SPEC,
+  FILING_TYPE_LINE,
+  FILING_DECLARATION,
+  AGENT_DECLARATION,
   fmtKRW,
   fmtPct,
   besshiTestId,
 } from "./comprehensive-filing-constants";
 
 // ============================================================
-// 내부 셀 컴포넌트
-// ============================================================
-
-function BlankCell() {
-  return <td className={BESSHI_CELL_AMOUNT}></td>;
-}
-
-// ============================================================
 // 파생 헬퍼: 과세물건수 (합산배제 제외 후 includedCount)
 // ============================================================
 function countIncluded(result: ComprehensiveTaxResult): number {
   return result.aggregationExclusion?.includedCount ?? result.properties?.length ?? 0;
+}
+
+// ============================================================
+// 행 컴포넌트 — 칸 번호 · 라벨 · 합계 · 주택 · 종합합산 · 별도합산
+// ============================================================
+
+interface RowProps {
+  no: string;
+  label: string;
+  /** 합계 열 값 — undefined면 testid 없는 빈칸 */
+  total?: ReactNode;
+  housing?: ReactNode;
+  agg?: ReactNode;
+  sep?: ReactNode;
+  /** 합계·강조 행 (⑩⑭⑰⑳㉒㉕) */
+  strong?: boolean;
+  /** 세율 칸 (가운데 정렬) */
+  rate?: boolean;
+}
+
+function FormRow({ no, label, total, housing, agg, sep, strong, rate }: RowProps) {
+  const border = strong ? "border-gray-400" : "border-gray-300";
+  const valueCls = rate ? BESSHI_CELL_RATE : BESSHI_CELL_AMOUNT;
+  const cell = (col: string | undefined, v: ReactNode) => (
+    <td className={`border ${border} ${valueCls}`} data-besshi-cell={besshiTestId("comp-main-", no, col)}>
+      {v}
+    </td>
+  );
+  return (
+    <tr className={strong ? BESSHI_ROW_TOTAL : BESSHI_ROW}>
+      <td className={`border ${border} ${BESSHI_CELL_NO}`}>{no}</td>
+      <td className={`border ${border} ${BESSHI_CELL_LABEL}${strong ? " font-semibold" : ""}`}>{label}</td>
+      {total === undefined ? <td className={`border ${border}`}></td> : cell(undefined, total)}
+      {cell("housing", housing ?? "")}
+      {cell("agg-land", agg ?? "")}
+      {cell("sep-land", sep ?? "")}
+    </tr>
+  );
 }
 
 // ============================================================
@@ -61,48 +99,41 @@ export function ComprehensiveFilingFormMain({ result }: Props) {
   const h = result;
   const aggLand = result.aggregateLandTax;
   const sepLand = result.separateLandTax;
+  const agg = aggLand?.isSubjectToTax ? aggLand : undefined;
+  const sep = sepLand?.isSubjectToTax ? sepLand : undefined;
 
   // ⑨ 세부담상한초과 = taxCap이 있을 때: taxBeforeCap - taxCap.cappedTax (≥0)
-  const housingCapExcess =
-    h.taxCap
-      ? Math.max(0, h.taxBeforeCap - h.taxCap.cappedTax)
-      : 0;
+  const housingCapExcess = h.taxCap ? Math.max(0, h.taxBeforeCap - h.taxCap.cappedTax) : 0;
 
-  // ㉑ 농특세 과세표준 = 결정세액 합계
-  const ruralTaxBase =
-    h.determinedHousingTax +
-    (aggLand?.determinedTax ?? 0) +
-    (sepLand?.determinedTax ?? 0);
+  // ⑱ 농특세 과세표준 = 결정세액 합계 (⑪ 이자상당가산액 빈칸 전제)
+  const ruralTaxBase = h.determinedHousingTax + (aggLand?.determinedTax ?? 0) + (sepLand?.determinedTax ?? 0);
 
-  // ㉓ 농특세 산출세액
+  // ⑳ 농특세 산출세액
   const ruralTaxAmount =
-    h.housingRuralSpecialTax +
-    (aggLand?.ruralSpecialTax ?? 0) +
-    (sepLand?.ruralSpecialTax ?? 0);
+    h.housingRuralSpecialTax + (aggLand?.ruralSpecialTax ?? 0) + (sepLand?.ruralSpecialTax ?? 0);
 
-  // 합계 열 금액 계산 (주택+종합합산+별도합산)
-  function sumCols(
-    hVal: number,
-    aggVal: number | undefined,
-    sepVal: number | undefined,
-  ): number {
-    return hVal + (aggVal ?? 0) + (sepVal ?? 0);
-  }
+  const calcTaxTotal = h.calculatedTax + (aggLand?.calculatedTax ?? 0) + (sepLand?.calculatedTax ?? 0);
+  const creditTotal =
+    h.propertyTaxCredit.creditAmount +
+    (aggLand?.propertyTaxCredit.creditAmount ?? 0) +
+    (sepLand?.propertyTaxCredit.creditAmount ?? 0);
+  const determinedTotal = ruralTaxBase; // ⑩ 합계 = 결정세액 합계 (가산세 0 전제로 ⑭·⑰도 같음)
 
-  const col4total = sumCols(h.calculatedTax, aggLand?.calculatedTax, sepLand?.calculatedTax);
-  const col5total = sumCols(
-    h.propertyTaxCredit.creditAmount,
-    aggLand?.propertyTaxCredit.creditAmount,
-    sepLand?.propertyTaxCredit.creditAmount,
-  );
-  const col6total = sumCols(h.taxAfterPropertyCredit, 0, 0); // 토지 해당 없음
-  const col10total = sumCols(
-    h.determinedHousingTax,
-    aggLand?.determinedTax ?? 0,
-    sepLand?.determinedTax ?? 0,
-  );
-  const col14total = col10total; // 가산세 0 가정
-  const col20total = col14total;
+  const blank = { total: "", housing: "", agg: "", sep: "" };
+  // ⑩·⑭·⑰ 공통 — 결정세액
+  const determined = {
+    total: fmtKRW(determinedTotal),
+    housing: fmtKRW(h.determinedHousingTax),
+    agg: agg ? fmtKRW(agg.determinedTax) : "",
+    sep: sep ? fmtKRW(sep.determinedTax) : "",
+  };
+  // ⑳·㉒·㉕ 공통 — 농특세
+  const rural = {
+    total: fmtKRW(ruralTaxAmount),
+    housing: fmtKRW(h.housingRuralSpecialTax),
+    agg: agg ? fmtKRW(agg.ruralSpecialTax) : "",
+    sep: sep ? fmtKRW(sep.ruralSpecialTax) : "",
+  };
 
   return (
     <div className="print:break-after-page print:break-inside-avoid text-xs">
@@ -110,17 +141,15 @@ export function ComprehensiveFilingFormMain({ result }: Props) {
       <div className="text-center mb-2">
         <p className="text-sm font-bold">{header.titleTemplate(year)}</p>
         <p className="text-micro text-gray-600 dark:text-gray-400">
-          {header.formCode} ({header.revised})
+          {header.formCode} {header.revised}
           <span className="ml-2 text-amber-700 dark:text-amber-400">※ {header.hint}</span>
         </p>
-        <p className="text-micro text-gray-600 dark:text-gray-400 mt-0.5">
-          정기신고 ☑ (정기신고란에 체크)
-        </p>
+        <p className="text-micro text-gray-600 dark:text-gray-400 mt-0.5">{FILING_TYPE_LINE}</p>
       </div>
 
-      {/* 신고 구분 안내 */}
+      {/* 과세기준일 안내 */}
       <div className="mb-2 text-micro text-gray-600 dark:text-gray-400 border border-gray-300 rounded px-2 py-1">
-        신고 구분: 정기신고 / 과세기준일: {result.assessmentDate}
+        과세기준일: {result.assessmentDate}
       </div>
 
       {/* 본체 표 */}
@@ -137,521 +166,115 @@ export function ComprehensiveFilingFormMain({ result }: Props) {
             </tr>
           </thead>
           <tbody>
-            {/* ① 과세물건수 */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>①</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>과세물건수</td>
-              <td className="border border-gray-300"></td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "①", "housing")}
-              >
-                {countIncluded(h)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "①", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? "1" : ""}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "①", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? "1" : ""}
-              </td>
-            </tr>
+            <FormRow no="①" label="과세물건수" housing={countIncluded(h)} agg={agg ? "1" : ""} sep={sep ? "1" : ""} />
+            {/* ② 감면 후 공시가격 = 부표 ② (지분·감면 반영) */}
+            <FormRow
+              no="②"
+              label="감면 후 공시가격"
+              housing={fmtKRW(h.effectiveIncludedAssessedValue ?? h.includedAssessedValue)}
+              agg={agg ? fmtKRW(agg.totalOfficialValue) : ""}
+              sep={sep ? fmtKRW(sep.totalPublicPrice) : ""}
+            />
+            <FormRow
+              no="③"
+              label="과세표준"
+              housing={fmtKRW(h.taxBase)}
+              agg={agg ? fmtKRW(agg.taxBase) : ""}
+              sep={sep ? fmtKRW(sep.taxBase) : ""}
+            />
+            <FormRow
+              no="④"
+              label="세율"
+              rate
+              housing={fmtPct(h.appliedRate, 2)}
+              agg={agg ? fmtPct(agg.appliedRate, 2) : ""}
+              sep={sep ? fmtPct(sep.appliedRate, 2) : ""}
+            />
+            <FormRow
+              no="⑤"
+              label="종합부동산세액"
+              total={fmtKRW(calcTaxTotal)}
+              housing={fmtKRW(h.calculatedTax)}
+              agg={agg ? fmtKRW(agg.calculatedTax) : ""}
+              sep={sep ? fmtKRW(sep.calculatedTax) : ""}
+            />
+            <FormRow
+              no="⑥"
+              label="공제할 재산세액"
+              total={fmtKRW(creditTotal)}
+              housing={fmtKRW(h.propertyTaxCredit.creditAmount)}
+              agg={agg ? fmtKRW(agg.propertyTaxCredit.creditAmount) : ""}
+              sep={sep ? fmtKRW(sep.propertyTaxCredit.creditAmount) : ""}
+            />
+            {/* 토지 열은 종전과 같이 빈칸 */}
+            <FormRow
+              no="⑦"
+              label="산출세액 (⑤-⑥)"
+              total={fmtKRW(h.taxAfterPropertyCredit)}
+              housing={fmtKRW(h.taxAfterPropertyCredit)}
+            />
+            <FormRow
+              no="⑧"
+              label="1세대 1주택자 세액공제액"
+              housing={h.oneHouseDeduction ? fmtKRW(h.oneHouseDeduction.deductionAmount) : ""}
+            />
+            {/* 별도합산도 §15② 세부담상한 대상 (엔진 G-3) — 종합합산 열과 같은 식 (RO2612 view-03) */}
+            <FormRow
+              no="⑨"
+              label="세부담상한초과세액"
+              housing={fmtKRW(housingCapExcess)}
+              agg={aggLand?.taxCap ? fmtKRW(Math.max(0, (aggLand.taxBeforeCap ?? 0) - aggLand.taxCap.cappedTax)) : ""}
+              sep={sepLand?.taxCap ? fmtKRW(Math.max(0, (sepLand.taxBeforeCap ?? 0) - sepLand.taxCap.cappedTax)) : ""}
+            />
+            <FormRow no="⑩" label="결정세액 (⑤-⑥-⑧-⑨)" strong {...determined} />
+            <FormRow no="⑪" label="이자상당가산액" {...blank} />
+            <FormRow no="⑫" label="과소신고가산세" {...blank} />
+            <FormRow no="⑬" label="납부지연가산세" {...blank} />
+            <FormRow no="⑭" label="납부할총세액 (⑩+⑪+⑫+⑬)" strong {...determined} />
+            <FormRow no="⑮" label="납부유예세액" {...blank} />
+            <FormRow no="⑯" label="분납할세액" {...blank} />
+            <FormRow no="⑰" label="신고기한 이내 납부할 세액 (⑭-⑮-⑯)" strong {...determined} />
 
-            {/* ② 과세표준 */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>②</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>과세표준</td>
-              <td className="border border-gray-300"></td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "②", "housing")}
-              >
-                {fmtKRW(h.taxBase)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "②", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtKRW(aggLand.taxBase) : ""}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "②", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtKRW(sepLand.taxBase) : ""}
-              </td>
-            </tr>
-
-            {/* ③ 세율 */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>③</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>세율</td>
-              <td className="border border-gray-300"></td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_RATE}`}
-                data-besshi-cell={besshiTestId("comp-main-", "③", "housing")}
-              >
-                {fmtPct(h.appliedRate, 2)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_RATE}`}
-                data-besshi-cell={besshiTestId("comp-main-", "③", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtPct(aggLand.appliedRate, 2) : ""}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_RATE}`}
-                data-besshi-cell={besshiTestId("comp-main-", "③", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtPct(sepLand.appliedRate, 2) : ""}
-              </td>
-            </tr>
-
-            {/* ④ 종합부동산세액 */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>④</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>종합부동산세액</td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "④")}
-              >
-                {fmtKRW(col4total)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "④", "housing")}
-              >
-                {fmtKRW(h.calculatedTax)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "④", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtKRW(aggLand.calculatedTax) : ""}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "④", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtKRW(sepLand.calculatedTax) : ""}
-              </td>
-            </tr>
-
-            {/* ⑤ 공제할재산세액 */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>⑤</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>공제할 재산세액</td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑤")}
-              >
-                {fmtKRW(col5total)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑤", "housing")}
-              >
-                {fmtKRW(h.propertyTaxCredit.creditAmount)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑤", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtKRW(aggLand.propertyTaxCredit.creditAmount) : ""}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑤", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtKRW(sepLand.propertyTaxCredit.creditAmount) : ""}
-              </td>
-            </tr>
-
-            {/* ⑥ 산출세액(④−⑤) */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>⑥</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>산출세액 (④−⑤)</td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑥")}
-              >
-                {fmtKRW(col6total)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑥", "housing")}
-              >
-                {fmtKRW(h.taxAfterPropertyCredit)}
-              </td>
-              <BlankCell />
-              <BlankCell />
-            </tr>
-
-            {/* ⑦ 세액공제 — 고령자 */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>⑦</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>세액공제 — 고령자</td>
-              <td className="border border-gray-300"></td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑦", "housing")}
-              >
-                {h.oneHouseDeduction ? fmtKRW(h.oneHouseDeduction.seniorAmount) : ""}
-              </td>
-              <BlankCell />
-              <BlankCell />
-            </tr>
-
-            {/* ⑧ 세액공제 — 장기보유 */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>⑧</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>세액공제 — 장기보유</td>
-              <td className="border border-gray-300"></td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑧", "housing")}
-              >
-                {h.oneHouseDeduction ? fmtKRW(h.oneHouseDeduction.longTermAmount) : ""}
-              </td>
-              <BlankCell />
-              <BlankCell />
-            </tr>
-
-            {/* ⑨ 세부담상한초과세액 */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>⑨</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>세부담 상한초과세액</td>
-              <td className="border border-gray-300"></td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑨", "housing")}
-              >
-                {/* taxCap 없을 때도 0 표시 (U-M5) */}
-                {fmtKRW(housingCapExcess)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑨", "agg-land")}
-              >
-                {aggLand?.taxCap ? fmtKRW(Math.max(0, (aggLand.taxBeforeCap ?? 0) - (aggLand.taxCap as { cappedTax: number }).cappedTax)) : ""}
-              </td>
-              {/* 별도합산도 §15② 세부담상한 대상 (엔진 G-3) — 종합합산 열과 같은 식 (RO2612 view-03) */}
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑨", "sep-land")}
-              >
-                {sepLand?.taxCap ? fmtKRW(Math.max(0, (sepLand.taxBeforeCap ?? 0) - sepLand.taxCap.cappedTax)) : ""}
-              </td>
-            </tr>
-
-            {/* ⑩ 결정세액 */}
-            <tr className={BESSHI_ROW_TOTAL}>
-              <td className={`border border-gray-400 ${BESSHI_CELL_NO}`}>⑩</td>
-              <td className={`border border-gray-400 ${BESSHI_CELL_LABEL} font-semibold`}>결정세액 (⑥−⑦−⑧−⑨)</td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑩")}
-              >
-                {fmtKRW(col10total)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑩", "housing")}
-              >
-                {fmtKRW(h.determinedHousingTax)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑩", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtKRW(aggLand.determinedTax) : ""}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑩", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtKRW(sepLand.determinedTax) : ""}
-              </td>
-            </tr>
-
-            {/* ⑪⑫⑬ 가산세 (빈칸 고정) */}
-            {["⑪ 이자상당가산액", "⑫ 과소신고가산세", "⑬ 납부지연가산세"].map((lbl, idx) => (
-              <tr key={idx} className={BESSHI_ROW}>
-                <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>{lbl.slice(0, 1)}</td>
-                <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>{lbl.slice(1)}</td>
-                <td className="border border-gray-300"></td>
-                <BlankCell />
-                <BlankCell />
-                <BlankCell />
-              </tr>
-            ))}
-
-            {/* ⑭ 자진납부할세액 */}
-            <tr className={BESSHI_ROW_TOTAL}>
-              <td className={`border border-gray-400 ${BESSHI_CELL_NO}`}>⑭</td>
-              <td className={`border border-gray-400 ${BESSHI_CELL_LABEL} font-semibold`}>자진납부할세액 (⑩+⑪+⑫+⑬)</td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑭")}
-              >
-                {fmtKRW(col14total)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑭", "housing")}
-              >
-                {fmtKRW(h.determinedHousingTax)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑭", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtKRW(aggLand.determinedTax) : ""}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑭", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtKRW(sepLand.determinedTax) : ""}
-              </td>
-            </tr>
-
-            {/* ⑮⑯⑰ 분납 (빈칸 고정) */}
-            {["⑮ 분납할세액 현금", "⑯ 분납할세액 물납", "⑰ 분납할세액 계"].map((lbl, idx) => (
-              <tr key={idx} className={BESSHI_ROW}>
-                <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>{lbl.slice(0, 1)}</td>
-                <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>{lbl.slice(1)}</td>
-                <td className="border border-gray-300"></td>
-                <BlankCell />
-                <BlankCell />
-                <BlankCell />
-              </tr>
-            ))}
-
-            {/* ⑱⑲⑳ 차감납부 */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>⑱</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>차감납부세액 현금</td>
-              <td className="border border-gray-300"></td>
-              <BlankCell />
-              <BlankCell />
-              <BlankCell />
-            </tr>
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>⑲</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>차감납부세액 물납</td>
-              <td className="border border-gray-300"></td>
-              <BlankCell />
-              <BlankCell />
-              <BlankCell />
-            </tr>
-            <tr className={BESSHI_ROW_TOTAL}>
-              <td className={`border border-gray-400 ${BESSHI_CELL_NO}`}>⑳</td>
-              <td className={`border border-gray-400 ${BESSHI_CELL_LABEL} font-semibold`}>차감납부세액 계</td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑳")}
-              >
-                {fmtKRW(col20total)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑳", "housing")}
-              >
-                {fmtKRW(h.determinedHousingTax)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑳", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtKRW(aggLand.determinedTax) : ""}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "⑳", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtKRW(sepLand.determinedTax) : ""}
-              </td>
-            </tr>
-
-            {/* ㉑㉒㉓ 농특세 */}
+            {/* 농어촌특별세 납부계산서 ⑱~㉕ */}
             <tr className={BESSHI_ROW_HEADER}>
               <td colSpan={6} className="border border-gray-400 px-2 py-1 font-semibold text-center">
-                농어촌특별세 (결정세액 × 20%)
+                농어촌특별세 납부계산서
               </td>
             </tr>
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>㉑</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>농특세 과세표준</td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉑")}
-              >
-                {fmtKRW(ruralTaxBase)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉑", "housing")}
-              >
-                {fmtKRW(h.determinedHousingTax)}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉑", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtKRW(aggLand.determinedTax) : ""}
-              </td>
-              <td
-                className={`border border-gray-300 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉑", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtKRW(sepLand.determinedTax) : ""}
-              </td>
-            </tr>
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>㉒</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>농특세 세율</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_RATE}`} data-besshi-cell={besshiTestId("comp-main-", "㉒")}>20%</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_RATE}`} data-besshi-cell={besshiTestId("comp-main-", "㉒", "housing")}>20%</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_RATE}`} data-besshi-cell={besshiTestId("comp-main-", "㉒", "agg-land")}>20%</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_RATE}`} data-besshi-cell={besshiTestId("comp-main-", "㉒", "sep-land")}>20%</td>
-            </tr>
-            <tr className={BESSHI_ROW_TOTAL}>
-              <td className={`border border-gray-400 ${BESSHI_CELL_NO}`}>㉓</td>
-              <td className={`border border-gray-400 ${BESSHI_CELL_LABEL} font-semibold`}>농특세 산출세액 (㉑×㉒)</td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉓")}
-              >
-                {fmtKRW(ruralTaxAmount)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉓", "housing")}
-              >
-                {fmtKRW(h.housingRuralSpecialTax)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉓", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtKRW(aggLand.ruralSpecialTax) : ""}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉓", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtKRW(sepLand.ruralSpecialTax) : ""}
-              </td>
-            </tr>
-
-            {/* ㉔㉕ 농특세 가산세 (빈칸) */}
-            {["㉔ 이자상당가산액", "㉕ 과소신고가산세"].map((lbl, idx) => (
-              <tr key={idx} className={BESSHI_ROW}>
-                <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>{lbl.slice(0, 1)}</td>
-                <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>{lbl.slice(1)}</td>
-                <td className="border border-gray-300"></td>
-                <BlankCell />
-                <BlankCell />
-                <BlankCell />
-              </tr>
-            ))}
-
-            {/* ㉖ 납부할세액 */}
-            <tr className={BESSHI_ROW_TOTAL}>
-              <td className={`border border-gray-400 ${BESSHI_CELL_NO}`}>㉖</td>
-              <td className={`border border-gray-400 ${BESSHI_CELL_LABEL} font-semibold`}>납부할세액 (㉓+㉔+㉕)</td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉖")}
-              >
-                {fmtKRW(ruralTaxAmount)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉖", "housing")}
-              >
-                {fmtKRW(h.housingRuralSpecialTax)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉖", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtKRW(aggLand.ruralSpecialTax) : ""}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉖", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtKRW(sepLand.ruralSpecialTax) : ""}
-              </td>
-            </tr>
-
-            {/* ㉗ 분납 (빈칸) */}
-            <tr className={BESSHI_ROW}>
-              <td className={`border border-gray-300 ${BESSHI_CELL_NO}`}>㉗</td>
-              <td className={`border border-gray-300 ${BESSHI_CELL_LABEL}`}>분납할세액</td>
-              <td className="border border-gray-300"></td>
-              <BlankCell />
-              <BlankCell />
-              <BlankCell />
-            </tr>
-
-            {/* ㉘ 차감납부세액 */}
-            <tr className={BESSHI_ROW_TOTAL}>
-              <td className={`border border-gray-400 ${BESSHI_CELL_NO}`}>㉘</td>
-              <td className={`border border-gray-400 ${BESSHI_CELL_LABEL} font-semibold`}>차감납부세액</td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉘")}
-              >
-                {fmtKRW(ruralTaxAmount)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉘", "housing")}
-              >
-                {fmtKRW(h.housingRuralSpecialTax)}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉘", "agg-land")}
-              >
-                {aggLand?.isSubjectToTax ? fmtKRW(aggLand.ruralSpecialTax) : ""}
-              </td>
-              <td
-                className={`border border-gray-400 ${BESSHI_CELL_AMOUNT}`}
-                data-besshi-cell={besshiTestId("comp-main-", "㉘", "sep-land")}
-              >
-                {sepLand?.isSubjectToTax ? fmtKRW(sepLand.ruralSpecialTax) : ""}
-              </td>
-            </tr>
+            <FormRow
+              no="⑱"
+              label="과세표준 (⑩+⑪)"
+              total={fmtKRW(ruralTaxBase)}
+              housing={fmtKRW(h.determinedHousingTax)}
+              agg={agg ? fmtKRW(agg.determinedTax) : ""}
+              sep={sep ? fmtKRW(sep.determinedTax) : ""}
+            />
+            <FormRow no="⑲" label="세율" rate total="20%" housing="20%" agg="20%" sep="20%" />
+            <FormRow no="⑳" label="산출세액 (⑱×⑲)" strong {...rural} />
+            <FormRow no="㉑" label="납부지연가산세" {...blank} />
+            <FormRow no="㉒" label="납부할총세액 (⑳+㉑)" strong {...rural} />
+            <FormRow no="㉓" label="납부유예세액" {...blank} />
+            <FormRow no="㉔" label="분납할세액" {...blank} />
+            <FormRow no="㉕" label="신고기한 이내 납부할 세액 (㉒-㉓-㉔)" strong {...rural} />
           </tbody>
         </table>
       </div>
 
-      {/* 구비서류 안내 */}
+      {/* 신고 확인 문구·서명란 */}
+      <div className="mt-3 space-y-2 text-micro text-gray-600 dark:text-gray-400">
+        <p>{FILING_DECLARATION}</p>
+        <p className="text-right">년 월 일 · 신고인: (서명 또는 인)</p>
+        <p>{AGENT_DECLARATION}</p>
+        <p className="text-right">세무대리인: (서명 또는 인)</p>
+        <p className="font-semibold">세무서장 귀하</p>
+      </div>
+
+      {/* 제출 서류 */}
       <div className="mt-3 border border-gray-300 rounded px-2 py-1.5 text-micro text-gray-600 dark:text-gray-400">
-        <p className="font-semibold mb-1">구비서류</p>
+        <p className="font-semibold mb-1">제출 서류</p>
         <ol className="list-decimal pl-4 space-y-0.5">
           {REQUIRED_DOCS.map((doc, i) => <li key={i}>{doc}</li>)}
         </ol>
-      </div>
-
-      {/* 서명란 */}
-      <div className="mt-2 flex justify-between items-end text-micro text-gray-600 dark:text-gray-400">
-        <div>
-          <p>위와 같이 신고합니다.</p>
-          <p>신고인 (서명 또는 인) ___________</p>
-        </div>
-        <div className="text-right">
-          <p>세무서장 귀하</p>
-        </div>
       </div>
 
       {/* 용지규격 */}

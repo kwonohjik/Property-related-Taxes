@@ -59,7 +59,9 @@ describe("print-wiring-01 — 신고서 서식 4종은 각자 인쇄 선택 단�
     // 부표3은 본표 래퍼 안에 있지 않다(본표만 골라도 부표3이 따라 인쇄되지 않게)
     const main = container.querySelector('[data-print-id="filing-form-main"]')!;
     expect(main.querySelector('[data-print-id="filing-form-buppyo3"]')).toBeNull();
-    expect(main.textContent).not.toContain("과세표준 계산명세서");
+    // 본표 「제출 서류」 1항에 「종합부동산세 과세표준 계산명세서 1부」가 원문으로 있으므로 글자가 아니라 부표 칸으로 본다 (RO2612 서식 대조)
+    expect(main.querySelector('[data-besshi-cell^="comp-b3-"]')).toBeNull();
+    expect(main.textContent).not.toContain("과세표준 계산명세서 (");
   });
 
   it("부표3만 선택 — 부표3 래퍼는 인쇄 대상, 본표 래퍼는 print:hidden, 서식 컨테이너는 숨기지 않는다", () => {

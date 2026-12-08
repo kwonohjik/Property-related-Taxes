@@ -30,14 +30,10 @@ import { PrintSection } from "../shared/PrintSection";
 
 interface Props {
   result: ComprehensiveTaxResult;
-  /** store의 landArea (서식 표시 전용, 엔진 미전송) */
-  landArea?: string;
-  /** store의 area (건물면적 서식 표시 전용) */
-  buildingArea?: string;
   /**
    * 직전연도 세액 직접입력 값 (previousYearTotalTax)
    * 자동모드: undefined → previousYearEquivalent 사용
-   * 직접모드: 이 값 사용 (b5 ⑯에만)
+   * 직접모드: 이 값 사용 (b5 ⑮에만)
    */
   previousYearTotalTaxDirect?: number;
   /** 인쇄 선택 id — 서식마다 자기 id(filing-form-main·buppyo3·buppyo5·buppyo5sub)의 PrintSection으로 감싼다 */
@@ -50,8 +46,6 @@ interface Props {
 
 export function ComprehensiveFilingFormSection({
   result,
-  landArea,
-  buildingArea,
   previousYearTotalTaxDirect,
   selectedPrintIds,
 }: Props) {
@@ -71,7 +65,7 @@ export function ComprehensiveFilingFormSection({
       >
         <span className="flex items-center gap-2">
           <FileText className="h-4 w-4" />
-          신고서 서식 (2022년판)
+          신고서 서식 (별지 제31호·제35호서식, 2025. 3. 21. 개정)
           <span className="text-xs font-normal text-gray-600 dark:text-gray-400">
             — 화면에서 펼쳐 확인·인쇄 가능
           </span>
@@ -79,9 +73,9 @@ export function ComprehensiveFilingFormSection({
         <span className={expandToggleClass("blue")}>{expandToggleLabel(expanded)}</span>
       </button>
 
-      {/* 현행판 상이 안내 */}
+      {/* 판본 안내 */}
       <div className="px-4 pb-2 text-xs text-amber-700 dark:text-amber-400 print:hidden">
-        ※ 현행 시행규칙 서식(2025.3.21 개정)과 별지 번호·양식이 다를 수 있습니다.
+        ※ 2025. 6. 4. 시행 현행 종합부동산세법 시행규칙 서식(별지 제31호·제35호서식) 기준입니다. 그 전 귀속분도 현행 서식의 칸 번호로 그립니다.
         국세청 홈택스 최신 서식과 비교하여 사용하세요.
       </div>
 
@@ -102,16 +96,12 @@ export function ComprehensiveFilingFormSection({
         {/* 구분선 (화면 전용) */}
         <hr className="border-blue-200 print:hidden" />
 
-        {/* 별지3호부표 */}
+        {/* 별지 제31호서식 부표 */}
         <PrintSection id="filing-form-buppyo3" selectedIds={selectedPrintIds}>
-          <ComprehensiveFilingFormBuppyo3
-            result={result}
-            landArea={landArea}
-            buildingArea={buildingArea}
-          />
+          <ComprehensiveFilingFormBuppyo3 result={result} />
         </PrintSection>
 
-        {/* 별지5호 — 주택·토지 중 세부담 상한이 있을 때만 (RO2612 S4) */}
+        {/* 별지 제35호서식 — 주택·토지 중 세부담 상한이 있을 때만 (RO2612 S4) */}
         {showBuppyo5 && (
           <>
             <hr className="border-blue-200 print:hidden" />
@@ -124,7 +114,7 @@ export function ComprehensiveFilingFormSection({
           </>
         )}
 
-        {/* 별지5호부표 — previousYearEquivalent 있을 때만 (자동모드) */}
+        {/* 별지 제35호서식 부표 — previousYearEquivalent 있을 때만 (자동모드) */}
         {showBuppyo5Sub && (
           <>
             <hr className="border-blue-200 print:hidden" />

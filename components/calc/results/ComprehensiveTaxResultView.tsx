@@ -498,11 +498,8 @@ export function ComprehensiveTaxResultView({ result }: Props) {
     () => new Set()
   );
 
-  // 서식 표시용 store 값 (landArea·buildingArea) — 서식 전용, 엔진 계산 미영향
+  // 산출근거 카드 지분율 표시용 store 값 — 엔진 계산 미영향
   const { formData } = useComprehensiveWizardStore();
-  // 첫 번째 주택의 landArea를 서식 표시용으로 사용 (사례12 단일 주택 기준)
-  const filingLandArea = formData.properties[0]?.landArea ?? "";
-  const filingBuildingArea = formData.properties[0]?.area ?? "";
   // 직전 세액 직접입력 제거(2단계 통합) — 직전 세부담상한은 엔진 previousYearEquivalent.total 사용
 
   // 선택 항목 PDF 다운로드 — 클라이언트 react-pdf 생성 (로컬 result 기반).
@@ -603,14 +600,12 @@ export function ComprehensiveTaxResultView({ result }: Props) {
         <GrandTotalSection result={result} />
       </PrintSection>
 
-      {/* 신고서 서식 4종 (2022년판)
+      {/* 신고서 서식 4종 (현행 별지 제31호·제35호서식, 2025. 3. 21. 개정)
           인쇄 선택: 4개 id 중 하나라도 선택되면 컨테이너 표시, 서식은 ComprehensiveFilingFormSection 안에서
           각자 자기 id의 PrintSection으로 감싸 고른 서식만 인쇄된다 (RO2612 print-wiring-01). */}
       <div className={FILING_FORM_PRINT_IDS.some((id) => selectedPrintIds.has(id)) ? undefined : "print:hidden"}>
         <ComprehensiveFilingFormSection
           result={result}
-          landArea={filingLandArea}
-          buildingArea={filingBuildingArea}
           selectedPrintIds={selectedPrintIds}
         />
       </div>
