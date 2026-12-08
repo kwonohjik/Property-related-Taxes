@@ -36,6 +36,8 @@ import {
   LATE_FILING_45_3,
   LATE_FILING_REDUCTION_48_2_2,
   LATE_FILING_REDUCTION_48_2_2_TABLE,
+  LATE_FILING_REDUCTION_48_2_2_TABLE_2007,
+  LATE_FILING_REDUCTION_48_2_2_TABLE_2012,
   LATE_FILING_REDUCTION_48_2_3_RA,
   LATE_FILING_REDUCTION_48_2_3_RA_RATE,
   NATIONAL_TAX_DEADLINE_SPECIAL_5,
@@ -104,21 +106,43 @@ export function resolveLateFilingReduction(
   // ── §48②3호라목 — 「제2호에도 불구하고」 확정신고기한 이내면 일률 50% ──
   const calendarFinal = toDateOrNull(input.finalReturnDeadline);
   const finalDeadline = calendarFinal ? nationalTaxDeadlineEnd(calendarFinal).end : null;
-  if (finalDeadline && !isAfter(filingDate, finalDeadline)) {
+  // 라목은 2017.12.19. 개정 부칙 §5 — 2018.1.1. 이후 도래하는 확정신고기한분부터(2017 시행본엔 다·라목이 없다).
+  if (finalDeadline && finalDeadline.getTime() >= RA_FROM && !isAfter(filingDate, finalDeadline)) {
     return {
       rate: LATE_FILING_REDUCTION_48_2_3_RA_RATE,
       ruleRef: `${LATE_FILING_REDUCTION_48_2_3_RA} (${LATE_FILING_45_3})`,
     };
   }
 
-  // ── §48②2호 — 1개월 50% · 3개월 30% · 6개월 20% (오름차순 순차 매칭) ──
-  for (const { maxMonths, rate } of LATE_FILING_REDUCTION_48_2_2_TABLE) {
+  // ── §48②2호 — 기한 후 신고일 시기별 표(오름차순 순차 매칭) ──
+  for (const { maxMonths, rate } of lateFilingReductionTable(deadline, filingDate)) {
     if (!isAfter(filingDate, reductionPeriodEnd(deadline, maxMonths))) {
       return { rate, ruleRef: `${LATE_FILING_REDUCTION_48_2_2} (${LATE_FILING_45_3})` };
     }
   }
 
   return NONE; // 6개월 초과 — 감면 없음
+}
+
+const RA_FROM = Date.UTC(2018, 0, 1);
+const TABLE_2020_FROM = Date.UTC(2020, 0, 1);
+const TABLE_2012_FROM = Date.UTC(2012, 0, 1);
+const TABLE_2007_FROM = Date.UTC(2007, 0, 1);
+
+/**
+ * §48②2호 감면표 — **기한 후 신고일** 시기별(각 시행본 본문 · 부칙은 `legal-codes/common.ts` 표 주석).
+ * 2020.1.1. 이후 50/30/20 · 2012.1.1.~2019.12.31. 50/20 · 2007~2011 1개월 50% ·
+ * 법정신고기한이 2007.1.1. 전이면 감면 조문 없음(2006.12.30. 개정 부칙 §8①).
+ * 기한이 2020 전이어도 2020.1.1. 이후 처음 기한 후 신고하면 현행 표다(2019.12.31. 개정 부칙 §8).
+ */
+export function lateFilingReductionTable(
+  deadline: Date,
+  filingDate: Date,
+): readonly { readonly maxMonths: number; readonly rate: number }[] {
+  if (deadline.getTime() < TABLE_2007_FROM) return [];
+  const t = filingDate.getTime();
+  if (t >= TABLE_2020_FROM) return LATE_FILING_REDUCTION_48_2_2_TABLE;
+  return t >= TABLE_2012_FROM ? LATE_FILING_REDUCTION_48_2_2_TABLE_2012 : LATE_FILING_REDUCTION_48_2_2_TABLE_2007;
 }
 
 /**
