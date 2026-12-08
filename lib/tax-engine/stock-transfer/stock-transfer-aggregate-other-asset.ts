@@ -32,6 +32,7 @@
 import type { StockTransferInput, StockTransferResult } from "./types/stock-transfer.types";
 import { calculateStockTransferTaxInternal } from "./stock-transfer-tax";
 import { floorTen } from "./stock-transfer-helpers";
+import { applyClause168_2 } from "./stock-transfer-helpers";
 import { applyStockTaxRate } from "./stock-transfer-rate-calc";
 import { finalizeStockTax } from "./stock-transfer-finalize";
 import { NBL_HEAVY_CORP_CATEGORIES } from "./stock-rate-tables";
@@ -81,7 +82,20 @@ export function processOtherAssetItem(
     raw.isShortTermHolding,
     raw.isExempt, // 비과세 분기 산식 echo — 호출자가 먼저 조기 반환하므로 항상 false
   );
-  const calculatedTax = floorTen(rateResult.calculatedTax);
+  const grossCalculatedTax = floorTen(rateResult.calculatedTax);
+  /**
+   * 영 §168② — 단건 STEP 9와 **같은 술어·같은 함수**로 차감한다(RO2612 view-stock-02).
+   * 종전에는 여기서 차감 없이 세액을 다시 내고 `...recalc`의 차감 echo만 남겨, 기타자산이 1건이라
+   * §104⑤ 비교(2건 이상)가 서지 않는 합산(과점 1건 + 주식)에서 차감이 통째로 사라졌다.
+   * 기타자산 2건 이상이면 총계는 `aggregatedTax − itemSumTax − clause168_2Total`이라 종목 세액이
+   * 상쇄되므로 이 차감이 두 번 빠지지 않는다(anchor A-15).
+   */
+  const clause168_2 = applyClause168_2(
+    grossCalculatedTax,
+    raw.appliedSection94 === "①4다" && !raw.isExempt,
+    input.priorMajorShareholderTax,
+  );
+  const calculatedTax = clause168_2.calculatedTax;
   const finalize = finalizeStockTax(calculatedTax, input);
 
   /** §104①9호(비사업용토지 과다소유법인) 버킷인가 — 영 §167의7 「100분의 50 이상」 */
@@ -97,6 +111,15 @@ export function processOtherAssetItem(
       appliedRate: rateResult.appliedRate,
       progressiveDeduction: rateResult.progressiveDeduction,
       calculatedTax,
+      // 통산 후 세액 기준으로 다시 쓴다 — `recalc`의 echo는 통산 전 세액이라 차감 전 값이 다르다.
+      clause168_2Credit:
+        clause168_2.deducted > 0
+          ? {
+              grossCalculatedTax,
+              deducted: clause168_2.deducted,
+              localDeducted: floorTen(Math.floor(clause168_2.deducted * 0.1)),
+            }
+          : undefined,
       underReportPenalty: finalize.underReportPenalty,
       latePaymentPenalty: finalize.latePaymentPenalty,
       electronicFilingCredit: finalize.electronicFilingCredit,

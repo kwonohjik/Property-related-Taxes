@@ -362,7 +362,7 @@ export function buildRows(
   if (hasExemptColumn) {
     const exemptCell = (item: StockTransferResult) => (item.isExempt ? -incomeBeforeOffset(item) : null);
     rows.push({
-      label: "18-3. △ 비과세 종목 양도차익 (합산 제외)",
+      label: "18-3. 비과세 종목 양도차익(차손) 합산 제외분 (차익은 빼고 차손은 되돌림)",
       values: val(null, (agg) => agg.items.reduce((s, r) => s + (exemptCell(r) ?? 0), 0), exemptCell),
     });
   }
@@ -480,11 +480,20 @@ export function buildRows(
       label: "24-1. 산출세액 (차감 전)",
       values: val(
         result.clause168_2Credit?.grossCalculatedTax ?? null,
-        // 24-3 보정은 따로 한 행으로 싣는다 — 24-1 + 24-2 + 24-3 = 25가 성립해야 하므로 여기서는 뺀다.
-        (agg) =>
-          agg.totalCalculatedTax +
-          (agg.totalClause168_2Deducted ?? 0) -
-          (agg.majorProgressiveGroupTax?.adjustment ?? 0),
+        // 합계 열 = 종목 열 24-1의 합 — 25행 합계에서 역산하지 않는다(역산하면 엔진이 차감을 빠뜨려도
+        // 24-1 + 24-2 = 25가 맞아 보인다 — RO2612 view-stock-02). 24-3 보정은 따로 한 행이다.
+        // 기타자산 2건 이상이면 §104⑤가 기타자산 버킷 세액을 다시 정하므로(합계 열에만 있는 값),
+        // 그 종목들의 차감 전 세액 대신 비교과세 결정액(`aggregatedTax`)을 쓴다.
+        (agg) => {
+          const gross = (r: StockTransferResult) =>
+            r.isExempt ? 0 : (r.clause168_2Credit?.grossCalculatedTax ?? r.calculatedTax);
+          const cmp = agg.otherAssetComparativeTax;
+          const inCmp = (r: StockTransferResult) =>
+            !!cmp && r.basicDeductionGroup === "real_estate_and_other_asset";
+          return (
+            agg.items.reduce((s, r) => s + (inCmp(r) ? 0 : gross(r)), 0) + (cmp?.aggregatedTax ?? 0)
+          );
+        },
         taxable((item) => item.clause168_2Credit?.grossCalculatedTax ?? item.calculatedTax),
       ),
     });

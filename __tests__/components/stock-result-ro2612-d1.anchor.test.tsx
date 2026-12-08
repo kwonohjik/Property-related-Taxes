@@ -15,8 +15,9 @@
  *   D1-09  비과세 고지 근거 = 비과세 사유별
  *   D1-11  누진 분해 등식 우변 = 영 §168② 차감 «전» 산출세액
  *   D1-12  사례 49 산식 카드 = 당회차분(own*) 양도가액·취득가액
- *   D1-13  24-1·24-2(영 §168②) 행이 종목 순서와 무관하게 나온다
+ *   D1-13  24-1·24-2(영 §168②) 행이 종목 순서와 무관하게 나오고 24-1 + 24-2 (+ 24-3) = 25 (view-stock-02 엔진 수정 후)
  *   D1-15  비과세 정보용 표의 지방소득세 행 라벨이 0과 모순되지 않는다
+ *   D1-18  납부지연 이자율 문구 = 기간별 이자율(국기령 §27조의4)
  *   D1-16  분할(lot) 모드에서 양도가액 산식 카드를 그리지 않는다
  *   D1-19  21행 합계 열 = 종목 열의 합(§94② 미적용 기타자산은 비움)
  *   D1-20  다종목 머리말에 마지막 종목의 종목명·증권사를 싣지 않는다
@@ -136,6 +137,18 @@ describe("D1-03·04 다종목 결과 화면 = 엔진 합계", () => {
     expect(container.textContent).toContain("2종목 합산");
   });
 
+  it("D1-04: 대표 종목 고지는 순번(「2번째(마지막)」)이고 화면에 한 번만 보인다", () => {
+    const { last, meta } = aggOf([A, C]);
+    const { container } = render(<StockTransferTaxResultView result={last} shareCount={100} aggregate={meta} />);
+    const notices = Array.from(container.querySelectorAll("p")).filter((p) =>
+      (p.textContent ?? "").startsWith("분류 배지·산식·상세 카드는"),
+    );
+    expect(notices.length).toBeGreaterThan(0);
+    expect(notices[0].textContent).toContain("2번째(마지막으로 입력한) 종목");
+    const screenVisible = notices.filter((p) => !p.closest(".hidden"));
+    expect(screenVisible).toHaveLength(1);
+  });
+
   it("D1-20: 다종목 머리말·신고서 메타에 마지막 종목의 종목명·증권사를 싣지 않는다", () => {
     const { last, meta } = aggOf([A, C]);
     const { container } = render(
@@ -167,6 +180,18 @@ describe("D1-05 비과세 종목이 섞인 다종목 신고서", () => {
     const v183 = row("18-3.")!.values.total as number;
     expect(v18 + v183).toBe(row("19.")!.values.total);
   });
+  it("비과세 종목이 차손이면 18-3은 양수(되돌림)이고 라벨이 「△」로 단정하지 않는다", () => {
+    const Bloss = input({
+      isMajorShareholder: false, selfShareRatio: 0.0001, combinedShareRatio: 0.0001,
+      transferDate: D("2024-07-01"), perShareTransferPrice: 50_000,
+    });
+    const r = rowsOf([A, Bloss]);
+    const r183 = r.row("18-3.")!;
+    expect(r.meta.items[1].isExempt).toBe(true); // 전제
+    expect(r183.values.total as number).toBeGreaterThan(0);
+    expect(r183.label).not.toContain("△");
+    expect((r.row("18. 양도차익")!.values.total as number) + (r183.values.total as number)).toBe(r.row("19.")!.values.total);
+  });
 });
 
 describe("D1-13 영 §168² 행은 종목 순서와 무관", () => {
@@ -180,7 +205,30 @@ describe("D1-13 영 §168² 행은 종목 순서와 무관", () => {
       expect(row("24-2.")).toBeDefined();
       expect(row("25.")!.label).toContain("영 §168② 차감 후");
     });
+    // view-stock-02(엔진) 수정 후 — 24-1 + 24-2 (+ 24-3) = 25가 합계 열·종목 열 모두에서 성립한다.
+    it(`${name}: 24-1 + 24-2 = 25 (합계 열·종목 열)`, () => {
+      const { row, columns, meta } = rowsOf([...order]);
+      const n = (p: string, k: string) => (row(p)?.values[k] as number | null | undefined) ?? 0;
+      for (const c of columns) {
+        expect(n("24-1.", c.key) + n("24-2.", c.key) + n("24-3.", c.key)).toBe(n("25.", c.key));
+      }
+      // 합계 열 24-1은 종목 열 24-1의 합(역산값이 아니다)
+      const itemKeys = columns.filter((c) => c.key !== "total").map((c) => c.key);
+      expect(n("24-1.", "total")).toBe(itemKeys.reduce((s, k) => s + n("24-1.", k), 0));
+      expect(n("25.", "total")).toBe(meta.aggregated.totalCalculatedTax);
+      // 과점 종목 열의 25 = 단건 산출세액
+      const blkKey = `stock${meta.items.findIndex((i) => i.clause168_2Credit)}`;
+      expect(n("25.", blkKey)).toBe(calculateStockTransferTax(blkInput()).calculatedTax);
+    });
   }
+  it("기타자산 2건(§104⑤ 비교과세) + 차감 — 합계 열 24-1 + 24-2 = 25", () => {
+    const { row, meta } = rowsOf([blkInput(), blkInput({ priorMajorShareholderTax: 0, transferDate: D("2025-04-14") })]);
+    expect(meta.aggregated.otherAssetComparativeTax).toBeDefined(); // 전제
+    const t = (p: string) => (row(p)?.values.total as number | null | undefined) ?? 0;
+    expect(t("24-2.")).toBe(-15_000_000);
+    expect(t("24-1.") + t("24-2.") + t("24-3.")).toBe(t("25."));
+    expect(t("24-1.")).toBe(meta.aggregated.otherAssetComparativeTax!.aggregatedTax);
+  });
 });
 
 describe("D1-06 신고기한 — 기타자산 주식은 §105①1호", () => {
@@ -206,6 +254,14 @@ describe("D1-06 신고기한 — 기타자산 주식은 §105①1호", () => {
     const { container } = render(<StockTransferPenaltySection result={r} />);
     expect(container.textContent).toContain("주식 양도세 신고기한 (§105①1호)");
     expect(container.textContent).not.toContain("반기 말일");
+  });
+  it("D1-18: 납부지연 이자율은 고정값이 아니라 기간별(국기령 §27조의4) — 「1일 22/100,000」 단정 없음", () => {
+    const r = calculateStockTransferTax(blkInput({ isElectronicFiling: true }));
+    const { container } = render(<StockTransferPenaltySection result={r} />);
+    const text = container.textContent ?? "";
+    expect(text).toContain("기간별 1일 이자율");
+    expect(text).toContain("현행 1일 10만분의 22, 이자율 개정 전 기간은 당시 이자율로 나눠 계산 (국기령 §27조의4)");
+    expect(text).not.toContain("1일 22/100,000");
   });
 });
 
@@ -326,6 +382,16 @@ describe("D1-S02·S05 사이드바 (⑥)", () => {
     const text = sidebarText(r);
     expect(text).not.toContain("산출세액");
     expect(text).toContain("비과세 — 최종 납부세액");
+    // 기본공제도 정보용 echo(가상)다 — 비과세인데 공제를 쓴 것처럼 보이지 않게 한다
+    expect(r.basicDeduction).toBeGreaterThan(0); // 전제
+    expect(text).not.toContain("기본공제");
+  });
+  it("S05: 전자신고 세액공제만 있으면 공제 줄이 결정세액 줄과 함께 나온다", () => {
+    const r = calculateStockTransferTax(input({ isElectronicFiling: true }));
+    expect(r.electronicFilingCredit).toBeGreaterThan(0); // 전제
+    const text = sidebarText(r);
+    expect(text).toContain(`△ 전자신고 세액공제-${won(r.electronicFilingCredit)}`);
+    expect(text).toContain(`결정세액${won(r.finalTax)}`);
   });
   it("S05: 무신고 가산세가 있으면 가산세·결정세액 줄", () => {
     const r = calculateStockTransferTax(input({ filingViolation: "non_report", filingDate: D("2025-03-31") }));

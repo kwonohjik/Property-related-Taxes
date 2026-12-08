@@ -183,7 +183,7 @@ export function StockTransferTaxResultView({
   const lastItemNotice = isMultiItem ? (
     <ToneCard tone="amber">
       <p className="text-xs">
-      분류 배지·산식·상세 카드는 종목 {aggregate.items.length}({taxCategoryLabel(result.taxCategory)} — 마지막으로 입력한 종목) 하나의
+      분류 배지·산식·상세 카드는 {aggregate.items.length}번째(마지막으로 입력한) 종목({taxCategoryLabel(result.taxCategory)}) 하나의
       것입니다. 「계산 결과」 표와 신고서 합계 열은 {aggregate.items.length}종목 합산이고, 다른 종목의 금액은 신고서 종목 열에 있습니다.
       </p>
     </ToneCard>
@@ -550,7 +550,8 @@ export function StockTransferTaxResultView({
 
       {/* ── 상세 분해·판정 (환산·누진·매매·자본·가산세·보유기간·로트·취득후상장·사례49·대주주) ── */}
       <PrintSection id="detail-cards" selectedIds={selectedPrintIds} className="space-y-6">
-      {isMultiItem && lastItemNotice}
+      {/* 같은 고지가 「calculation」에 있다 — 화면에는 한 번만, 인쇄는 그 항목을 고르지 않았을 때만 여기서 낸다 */}
+      {isMultiItem && !selectedPrintIds.has("calculation") && <div className="hidden print:block">{lastItemNotice}</div>}
       {/* 환산 취득가 분해 (사례 48) */}
       {result.usedEstimatedAcquisition && result.valuationDetail && (
         <EstimatedValuationBreakdown result={result} />
