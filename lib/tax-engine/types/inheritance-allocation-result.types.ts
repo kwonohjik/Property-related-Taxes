@@ -86,7 +86,7 @@ export interface HeirTaxBreakdown {
   // ============================================================
   // 과세제외·채무 행 분리 echo — 집계표 ㉠ 2행·㉡ 3행 분리용 (산식 영향 0)
   // 불변식: nonTaxableShare+notIncludedShare === excludedFromTaxation
-  //         debtPrincipalShare+publicChargeShare+funeralShare === debtShare
+  //         debtPrincipalShare+publicChargeShare+funeralShare+(aggregateDebtShare ?? 0) === debtShare
   // ============================================================
   /** 비과세(§11·§12, non_taxable treatment) 상속인별 차감 */
   nonTaxableShare?: number;
@@ -98,6 +98,11 @@ export interface HeirTaxBreakdown {
   publicChargeShare?: number;
   /** 장례비 §14①2호 (funeral category, 한도 적용 후) 상속인별 분담 */
   funeralShare?: number;
+  /**
+   * 공과금·채무 합산 입력(debtItems 없음·거주자)의 상속인별 분담 — 법정상속분(민법 §1009 · 대법원 97다8809).
+   * 0이면 생략. 공과금·채무 구분이 없어 debtPrincipalShare·publicChargeShare와 따로 둔다.
+   */
+  aggregateDebtShare?: number;
 
   // ============================================================
   // 비상속인(상속인·수유자 외) 배부·공제 분리 echo (§3의2①·§28②)
@@ -207,6 +212,11 @@ export interface HeirAllocationResult {
   computedTaxShareDenominator: number;
   /** 협의분할 미입력 자산이 법정상속분으로 자동 배분되었는지 (결과 카드 안내용 echo) */
   usedLegalShareFallback: boolean;
+  /**
+   * 공과금·채무 합산 입력액 — 상속인별로 법정상속분 배분한 총액(Σ perHeir.aggregateDebtShare 대상).
+   * 배부표 ㉡ 「공과금·채무 합산 입력」 행의 표시 조건·합계. 합산 입력이 없거나 비거주자면 undefined.
+   */
+  aggregateDebtTotal?: number;
   /**
    * §28① 단서 후단 — 상속세 과세가액 5억원 이하(2016.1.1. 이후 상속개시분)라 ⑩c·⑫c 증여세액공제를 모두 하지 않았다.
    * 결과 카드 배제 사유 표시용 echo. 해당 없으면 undefined.

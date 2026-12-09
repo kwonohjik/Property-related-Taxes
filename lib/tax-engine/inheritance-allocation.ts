@@ -77,6 +77,11 @@ export interface HeirAllocationParams {
   debtItems: DebtItem[];
   /** 엔진 총 장례비 공제(§9② floor·한도·비거주자 §14② 반영). 장례비 인별 안분 단일진실(Σ==이 값). */
   funeralDeduction: number;
+  /**
+   * 공과금·채무 합산 입력액(debtItems 없음·거주자 — STEP 3 legacy debts). 법정상속분(민법 §1009)으로 배분한다.
+   * 미전달·0이면 배분하지 않는다(debtItems 경로·비거주자).
+   */
+  aggregateDebt?: number;
   priorGifts: PriorGift[];
   /** 추정상속재산 항목별 가산액 — items가 PresumedInheritanceItemResult 매핑된 결과 (id→addedAmount) */
   presumedAddedById: Map<string, number>;
@@ -158,6 +163,7 @@ export function calcHeirAllocation(
     presumedItems,
     debtItems,
     funeralDeduction,
+    aggregateDebt = 0,
     priorGifts,
     presumedAddedById,
     valuatedAmountById,
@@ -208,6 +214,7 @@ export function calcHeirAllocation(
     legalShares.shares.length > 0 &&
     (estateItems.some(isUnallocated) ||
       debtItems.some(isUnallocated) ||
+      aggregateDebt > 0 ||
       presumedItems.some(
         (pi) => (presumedAddedById.get(pi.id) ?? 0) > 0 && isUnallocated(pi),
       ));
@@ -232,8 +239,9 @@ export function calcHeirAllocation(
   //   funeral을 식대/봉안 category별로 raw 분배 → capped로 scaleAllocations(잔액 흡수)하여 병합.
   // ㉡ 분리: 채무(financial+personal) / 공과금(tax) / 장례비(funeral, capped) 3맵.
   //   debtShare(합)는 heir 분기에서 재구성 → 기존 산식 불변.
-  const { debtPrincipalByHeir, publicChargeByHeir, funeralByHeir } =
-    computeDebtByHeirWithFuneralCap(debtItems, legalShares, funeralDeduction);
+  //   합산 입력 공과금·채무는 4번째 맵(aggregateDebtByHeir) — 공과금이 섞여 「채무 §14①3호」 행에 넣지 않는다.
+  const { debtPrincipalByHeir, publicChargeByHeir, funeralByHeir, aggregateDebtByHeir } =
+    computeDebtByHeirWithFuneralCap(debtItems, legalShares, funeralDeduction, aggregateDebt);
 
   // 추정상속재산 분배 — heirAllocations 입력 항목은 개별 비율 안분, 미입력 항목은 법정상속분.
   // ★ 미입력 항목이 여럿이면 added를 합산한 뒤 **1회만** distributeByLegalShares 적용.
@@ -449,7 +457,8 @@ export function calcHeirAllocation(
     const debtPrincipalShare = debtPrincipalByHeir.get(heir.id) ?? 0;
     const publicChargeShare = publicChargeByHeir.get(heir.id) ?? 0;
     const funeralShare = funeralByHeir.get(heir.id) ?? 0;
-    const debtShare = debtPrincipalShare + publicChargeShare + funeralShare;
+    const aggregateDebtShare = aggregateDebtByHeir.get(heir.id) ?? 0;
+    const debtShare = debtPrincipalShare + publicChargeShare + funeralShare + aggregateDebtShare;
     // ㉠ 2분할 재구성 → exemptShare(합) 불변
     const nonTaxableShare = nonTaxableByHeir.get(heir.id) ?? 0;
     const notIncludedShare = notIncludedByHeir.get(heir.id) ?? 0;
@@ -565,6 +574,7 @@ export function calcHeirAllocation(
       debtPrincipalShare,
       publicChargeShare,
       funeralShare,
+      ...(aggregateDebtShare > 0 ? { aggregateDebtShare } : {}),
       taxableValueShare,
       directTaxBaseShare,
       indirectTaxBaseShare,
@@ -708,6 +718,8 @@ export function calcHeirAllocation(
     indirectNumerator,
     computedTaxShareDenominator,
     usedLegalShareFallback,
+    // 법정상속인이 없으면(영리법인·수유자만) 배분되지 않으므로 echo하지 않는다 — 배부표 행·고지가 사실과 맞게
+    ...(aggregateDebt > 0 && legalShares.shares.length > 0 ? { aggregateDebtTotal: aggregateDebt } : {}),
     breakdown,
     ...(corporateBequestOverflowCapped > 0 ? { corporateBequestOverflowCapped } : {}),
     ...(otherCreditTotal !== undefined ? { otherCreditTotal } : {}),
