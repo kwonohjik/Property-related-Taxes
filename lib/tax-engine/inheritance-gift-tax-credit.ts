@@ -595,9 +595,11 @@ export function calcGiftTaxCredits(params: GiftTaxCreditParams): TaxCreditResult
   // 1. 외국납부세액공제 (§59) — 상증령 §48→§21① 점유비 한도 (H-32).
   //    foreignGiftTaxBase(국외 증여재산 과세표준) 입력 시 한도 = 산출세액 × (국외분 ÷ 전체 과세표준),
   //    미입력 시 overallTaxBase undefined → 산출세액 전액 한도(하위호환·validate가 입력 요구).
+  //    한도 기준 = 증여세산출세액(할증 前) — §59 「증여세산출세액에서 공제」·§57 「산출세액에 가산」(§58 ①과 같은 기준).
+  //    집행기준 59-0-1. 할증 포함(totalComputedTax)을 넣으면 세대생략 증여에서 한도가 부풀려진다.
   const foreignResult = calcForeignTaxCredit({
     foreignTaxPaid: creditInput.foreignTaxPaid ?? 0,
-    computedTax: totalComputedTax,
+    computedTax,
     foreignInheritanceTaxBase: creditInput.foreignGiftTaxBase,
     overallTaxBase:
       creditInput.foreignGiftTaxBase !== undefined ? aggregatedTaxBase : undefined,
