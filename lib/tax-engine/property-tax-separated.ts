@@ -65,7 +65,7 @@ export function calculateSeparatedPropertyTax(ctx: LandSplitBranchContext): Prop
   }
 
   // 도시지역분 대상 — 저율 토지(전·답·과수원·목장용지·임야)는 시행령 §111 1호가 제외(한도 초과 이관분도 지목이 같아 필지 전체)
-  const urbanScope = resolveUrbanAreaTaxScope(input);
+  const urbanScope = resolveUrbanAreaTaxScope(input, taxYear);
   warnings.push(...urbanScope.warnings);
 
   const separatedTaxBase = sepResult.taxBase ?? 0;

@@ -97,6 +97,16 @@ const URBAN_OBJECTS: Axis = [
 ];
 // "0" = 직전 연도 도시지역분 없음(⑧·⑫가 받는 입력 — 엔진은 상한 없이 확인 필요 안내)
 const PRIOR_URBAN: Axis = [{ previousYearUrbanTax: "" }, { previousYearUrbanTax: "0" }, { previousYearUrbanTax: "50,000" }];
+/**
+ * RO2612 별건 3 — 도시지역 종합합산·별도합산 지목 질문(시행령 §111 1호). 미선택 `""`은 ⑧(Step 1)·⑫ 400, 「예」면 상한 대상이 아니라
+ * 직전 도시지역분 칸이 사라진다. 다른 물건·분리과세·도시지역 아님에 남은 답(stale)은 ④가 보내지 않고 ⑫도 거부하지 않는다.
+ */
+const LAND_CATEGORY: Axis = [
+  { urbanExcludedLandCategory: "" },
+  { urbanExcludedLandCategory: "yes" },
+  { urbanExcludedLandCategory: "no" },
+  { urbanExcludedLandCategory: "unknown" },
+];
 
 /** 격자: [그룹 이름, 셀 목록] — 모든 셀은 INITIAL_FORM 위에 얹는다. */
 const GRID: [string, Partial<FormState>[]][] = [
@@ -188,7 +198,20 @@ const GRID: [string, Partial<FormState>[]][] = [
     ]),
   ],
   ["토지-유형미선택", product({ objectType: "land", landTaxType: "" }, [PRICE])],
-  ["비주택-도시지역분", product({ publishedPrice: "300,000,000", isUrbanArea: true }, [URBAN_OBJECTS, CAP_NONLAND, PRIOR_URBAN])],
+  ["비주택-도시지역분", product({ publishedPrice: "300,000,000", isUrbanArea: true }, [URBAN_OBJECTS, CAP_NONLAND, PRIOR_URBAN, LAND_CATEGORY])],
+  [
+    // 지목 답이 남은 채 도시지역을 끄거나 분리과세로 바꾼 경우 — ④ 미전송 · ⑫ 무시(400 회귀 금지)
+    "토지-지목질문-stale",
+    product({ objectType: "land", publishedPrice: "300,000,000", previousYearTax: "100,000", previousYearUrbanTax: "50,000" }, [
+      [
+        { landTaxType: "comprehensive_aggregate", otherComprehensiveValue: "0" },
+        { landTaxType: "separated", stSeparatedType: "farmland" },
+        { landTaxType: "separated", ...FACTORY_OK, stFactoryTotalLandArea: "8000" },
+      ],
+      [{ isUrbanArea: false }, { isUrbanArea: true }],
+      LAND_CATEGORY,
+    ]),
+  ],
   [
     // PSE-E3 — 분리과세 공장·목장 면적 한도: 초과 > 0이면 종합합산 칸 요구(⑧·⑫ 같은 술어), 초과 0·판정 불가는 요구 없음
     "토지-분리과세-면적한도",
@@ -239,7 +262,7 @@ describe("⑧(firstInvalidStep) ↔ ⑫(Zod) 격자", () => {
   );
 
   it("격자 규모 — 셀 수가 줄면 축이 빠진 것", () => {
-    expect(cells.length).toBeGreaterThanOrEqual(460);
+    expect(cells.length).toBeGreaterThanOrEqual(1358);
   });
 
   it("⑧ 통과 ∧ ⑫ 400 = 0건 (화면 통과 → 서버 일반 문구 막다른 길 없음)", () => {
@@ -330,25 +353,46 @@ describe("⑧(firstInvalidStep) ↔ ⑫(Zod) 격자", () => {
 
   describe("RO2612 prop-122-urban-cap — 비주택 도시지역분 셀 (⑧ ≡ ⑫ ≡ ④)", () => {
     const urbanCells = cells.filter((c) => c.id.startsWith("비주택-도시지역분#"));
+    const isAggregate = (f: FormState) =>
+      f.objectType === "land" && (f.landTaxType === "comprehensive_aggregate" || f.landTaxType === "separate_aggregate");
+    // 지목 질문 「예」 — 시행령 §111 1호 제외 지목이라 상한 대상이 아니다
+    const excludedCategory = (f: FormState) => isAggregate(f) && f.urbanExcludedLandCategory === "yes";
     const TARGET_NO_TRANSFER = (f: FormState) =>
-      f.objectType === "building" ||
-      f.landTaxType === "comprehensive_aggregate" ||
-      (f.landTaxType === "separated" && f.stSeparatedType === "factory" && f.stFactoryTotalLandArea === "8000") ||
-      (f.landTaxType === "separate_aggregate" && f.saZoningDistrict === "commercial");
+      !excludedCategory(f) &&
+      (f.objectType === "building" ||
+        f.landTaxType === "comprehensive_aggregate" ||
+        (f.landTaxType === "separated" && f.stSeparatedType === "factory" && f.stFactoryTotalLandArea === "8000") ||
+        (f.landTaxType === "separate_aggregate" && f.saZoningDistrict === "commercial"));
 
-    it("격자 규모 — 물건 9 × 상한 4 × 도시지역분 칸 3", () => {
-      expect(urbanCells.length).toBe(108);
+    it("격자 규모 — 물건 9 × 상한 4 × 도시지역분 칸 3 × 지목 답 4", () => {
+      expect(urbanCells.length).toBe(432);
     });
 
     it("상한 대상 ∧ 이관분 없음 ∧ direct 직전 본세 입력 ∧ 도시지역분 빈칸 → ⑧ 차단(Step 3) ∧ ⑫ 400(previousYearUrbanTax) — 0원 포함 그 밖은 둘 다 통과", () => {
       for (const { id, form } of urbanCells) {
+        const categoryMissing = isAggregate(form) && form.urbanExcludedLandCategory === "";
         const isDirectWithBase = form.taxCapMode === "direct" && form.previousYearTax === "100,000";
         const required = TARGET_NO_TRANSFER(form) && isDirectWithBase;
         const blocked = required && form.previousYearUrbanTax === "";
         const z = propertyTaxInputSchema.safeParse(buildPropertyTaxRequestBody(form));
-        expect(firstInvalidStep(form)?.step ?? null, id).toBe(blocked ? 3 : null);
-        expect(z.success, id).toBe(!blocked);
-        if (!z.success) expect(Object.keys(z.error.flatten().fieldErrors), id).toEqual(["previousYearUrbanTax"]);
+        expect(firstInvalidStep(form)?.step ?? null, id).toBe(categoryMissing ? 1 : blocked ? 3 : null);
+        expect(z.success, id).toBe(!categoryMissing && !blocked);
+        if (z.success) continue;
+        const keys = Object.keys(z.error.flatten().fieldErrors);
+        if (categoryMissing) {
+          expect(keys, id).toContain("urbanExcludedLandCategory");
+          expect(keys.filter((k) => k !== "urbanExcludedLandCategory" && k !== "previousYearUrbanTax"), id).toEqual([]);
+        } else {
+          expect(keys, id).toEqual(["previousYearUrbanTax"]);
+        }
+      }
+    });
+
+    it("④ 지목 답 — 도시지역 종합합산·별도합산이고 답이 있을 때만 싣는다(다른 물건·분리과세에 남은 답은 미전송)", () => {
+      for (const { id, form } of urbanCells) {
+        const body = buildPropertyTaxRequestBody(form);
+        const sent = isAggregate(form) && form.urbanExcludedLandCategory !== "";
+        expect(body.urbanExcludedLandCategory, id).toBe(sent ? form.urbanExcludedLandCategory : undefined);
       }
     });
 
@@ -428,7 +472,8 @@ describe("⑧(firstInvalidStep) ↔ ⑫(Zod) 격자", () => {
         ...stale,
         objectType,
         publishedPrice: "300,000,000",
-        ...(objectType === "land" ? { landTaxType: "comprehensive_aggregate" as const, otherComprehensiveValue: "0" } : {}),
+        // 도시지역 종합합산은 지목 질문(시행령 §111 1호 — RO2612 별건 3)이 필수다 — 이 테스트의 축(주택 전용 키)과 무관하게 답을 채운다
+        ...(objectType === "land" ? { landTaxType: "comprehensive_aggregate" as const, otherComprehensiveValue: "0", urbanExcludedLandCategory: "no" as const } : {}),
       });
       for (const k of HOUSING_ONLY) {
         const v = body[k];

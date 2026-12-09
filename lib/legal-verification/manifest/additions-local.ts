@@ -230,6 +230,9 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
       "철거ㆍ멸실된 건축물 또는 주택의 부속토지로서 대통령령으로 정하는 부속토지",
       // PSE-E1 — 분리과세 면적 한도 초과분의 종합합산 귀속(`PROPERTY_LAND_SPLIT.SEPARATED_EXCESS_TO_COMPREHENSIVE`) 문언.
       "별도합산과세대상 또는 분리과세대상이 되는 토지를 제외한 토지",
+      // RO2612 별건 3 — 도시지역분 지목(시행령 §111 1호) 판정 기준(`PROPERTY.ACTUAL_STATUS_TAXATION`): ③ 본문(사실상의 현황)·단서(공부상 등재현황). 2026.7.1. 시행본 실독.
+      "공부상 등재현황과 사실상의 현황이 다른 경우에는 사실상의 현황에 따라 재산세를 부과한다",
+      "재산세 부담이 낮아지는 경우 등 대통령령으로 정하는 경우에는 공부상 등재현황에 따라 재산세를 부과한다",
     ],
     keywordMode: "ALL",
   },
@@ -269,7 +272,12 @@ export const LOCAL_ADDITIONS: VerificationRule[] = [
     id: "PROPERTY.URBAN_AREA_RATE",
     citation: "지방세법 §112",
     // RO2612 prop-118-installment — §118 분할납부 기준 세액이 도시지역분을 포함하는 근거(「합산하여 산출한 세액을 재산세액으로 부과」).
-    keywords: ["재산세 도시지역분", "도시지역", "1천분의 1.4", "지방의회의 의결", "합산하여 산출한 세액을 재산세액으로 부과"],
+    keywords: [
+      "재산세 도시지역분", "도시지역", "1천분의 1.4", "지방의회의 의결", "합산하여 산출한 세액을 재산세액으로 부과",
+      // RO2612 별건 3 — §112③·④ 연도별 안내(`property-tax-urban-cap.ts` urbanExclusion1123Notice). 2026.1.1. 이후 납세의무 성립분(법률 제21308호 부칙 제15조). 2026.7.1. 시행본 실독.
+      "과세기준일 현재 미집행된 토지",
+      "개발제한구역으로 지정된 토지 중 지상건축물, 골프장, 유원지, 그 밖의 이용시설이 없는 토지",
+    ],
     keywordMode: "ALL",
   },
   {
