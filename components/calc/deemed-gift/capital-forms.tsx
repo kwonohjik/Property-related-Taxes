@@ -428,7 +428,7 @@ export function CapitalIncreaseAllocationFields({ form, set }: Props) {
         <p className="text-caption text-muted-foreground">증자 후 1주당 평가가액·증여재산가액은 입력값으로 자동 계산(자동 안분 없음). 특수관계인 없는 자에게 귀속된 이익은 과세 제외.</p>
         <p className="text-caption text-muted-foreground">특수관계는 한쪽 주주에만 표시해도 두 주주 모두 서로의 특수관계인으로 봅니다(상증법 §2제10호 후단).</p>
         <p className="text-caption text-muted-foreground">
-          실권처리(나목) 3억 금액기준은 증여자·수증자별로 판정합니다.
+          실권처리(나목) 금액기준(3억원 — 2004.1.1. 전 증여는 1억원)은 증여자·수증자별로 판정합니다.
           {form.ciAllocDirection === "low" && " 소액주주 증여자 2명 이상(액면 입력 시)은 1명으로 봅니다(상증법 §39② — 저가 발행만)."}
         </p>
       </ToneCard>
