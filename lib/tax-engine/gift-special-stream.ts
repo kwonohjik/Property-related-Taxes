@@ -10,7 +10,7 @@
  *
  * 2-스트림 아키텍처:
  *   특례 스트림: 특례 자산(isSpecialTreatmentAsset=true) + 특례 prior (기간무관)
- *               → 5억/10억 공제 → 10%(가업 120억 초과 20%) → §69 배제
+ *               → 증여일 구간의 한도·공제·세율(special-treatment-eras.ts) → §69 배제
  *               → 기납부 특례세액 차감 (priorSpecialTaxPaid)
  *   일반 스트림: 일반 자산(isSpecialTreatmentAsset=false) + 일반 prior (10년 cutoff)
  *               → §53·§53의2 공제 → §56 누진 → §57 → §58 → §69
@@ -29,38 +29,16 @@ import type {
 } from "./types/inheritance-gift.types";
 import type { PriorGift } from "./types/inheritance-prior-gift.types";
 import type { TaxBracket } from "./types";
+import { familyBusinessEraAt } from "./special-treatment-eras";
+import { familyBusinessLimit } from "./special-treatment-eras";
+import { startupFundEraAt } from "./special-treatment-eras";
+import { startupFundLimit } from "./special-treatment-eras";
 
-// ============================================================
-// 창업자금 특례 상수 (§30의5) — special-tax-treatment.ts와 동일값, 독립 정의
-// ============================================================
+// 창업자금(§30의5)·가업승계(§30의6) 한도·공제·세율은 증여일 기준 연혁표(special-treatment-eras.ts)에서 읽는다.
 
-/** 창업자금 기본 공제: 5억원 (§30의5①) */
-const STARTUP_BASE_DEDUCTION = 500_000_000;
-
-/** 창업자금 과세가액 한도 — 일반 (§30의5①): 50억원 */
-const STARTUP_GIFT_LIMIT_NORMAL = 5_000_000_000;
-
-/** 창업자금 과세가액 한도 — 10인 이상 신규고용 (§30의5①): 100억원 */
-const STARTUP_GIFT_LIMIT_HIGH_HIRES = 10_000_000_000;
-
-/** 창업자금 특례 세율: 10% (단일) */
-const STARTUP_RATE = 0.1;
-
-// ============================================================
-// 가업승계 특례 상수 (§30의6) — special-tax-treatment.ts와 동일값, 독립 정의
-// ============================================================
-
-/** 가업승계 기본 공제: 10억원 (§30의6①) */
-const FAMILY_BUSINESS_BASE_DEDUCTION = 1_000_000_000;
-
-/** 가업승계 특례 세율 (120억 이하): 10% */
-const FAMILY_BUSINESS_RATE_LOW = 0.1;
-
-/** 가업승계 특례 세율 (120억 초과분): 20% (D3 정정 유지) */
-const FAMILY_BUSINESS_RATE_HIGH = 0.2;
-
-/** 가업승계 120억 구간 임계 (D3): 120억원 */
-const FAMILY_BUSINESS_120B_THRESHOLD = 12_000_000_000;
+/** 억원 단위 표시 (한도·공제·문턱은 모두 억원 단위 정수) */
+const eok = (amount: number): string => `${amount / 100_000_000}억`;
+const pct = (rate: number): string => `${rate * 100}%`;
 
 // ============================================================
 // 자산 귀속 분류
@@ -214,7 +192,9 @@ export const SPECIAL_TREATMENT_CATEGORY_BLOCK_REASON: Record<
 export interface SpecialStreamResult {
   /** 특례 스트림 합산 과세가액 = 신규 특례가액 + 과거 특례 prior 가액(기간무관) */
   aggregatedValue: number;
-  /** 특례 과세표준 = aggregatedValue - 법정공제(5억/10억) */
+  /** 한도 안 과세가액 = min(aggregatedValue, 증여일 구간 한도) — 결과 ⑦ 산식 표시용(미적격 0) */
+  eligibleValue: number;
+  /** 특례 과세표준 = eligibleValue - 법정공제(5억/10억) */
   taxBase: number;
   /** 특례 산출세액(합산 기준) */
   grossSpecialTax: number;
@@ -242,8 +222,7 @@ export interface SpecialStreamResult {
  * 창업자금 특례 스트림 계산 (§30의5).
  *
  * 합산: 신규 특례가액 + 과거 특례 prior 가액 (기간무관, §30의5①후단)
- * 공제: 5억원 (§30의5①)
- * 세율: 10% 단일 (D1 정정)
+ * 한도·공제·세율: 증여일 구간(startupFundEraAt) — 한도 30억(2016~ 고용 10명 이상 50억)·2023~ 50억(100억), 공제 5억, 10%
  * §69 배제: 호출자(gift-tax.ts)가 처리
  * 기납부 차감: Σ priorSpecialTaxPaid
  */
@@ -251,7 +230,9 @@ function calcStartupStream(
   specialItemsValue: number,
   specialPriors: PriorGift[],
   creditInput: GiftTaxCreditInput,
+  giftDate: string,
 ): SpecialStreamResult {
+  const era = startupFundEraAt(giftDate);
   const breakdown: CalculationStep[] = [];
   const warnings: string[] = [];
 
@@ -262,6 +243,7 @@ function calcStartupStream(
     );
     return {
       aggregatedValue: 0,
+      eligibleValue: 0,
       taxBase: 0,
       grossSpecialTax: 0,
       priorSpecialTaxPaid: 0,
@@ -296,10 +278,8 @@ function calcStartupStream(
     lawRef: TAX_CREDIT.STARTUP_FUND,
   });
 
-  // 한도 적용 (§30의5①)
-  const giftLimit = creditInput.startupNewHiresAtLeast10
-    ? STARTUP_GIFT_LIMIT_HIGH_HIRES
-    : STARTUP_GIFT_LIMIT_NORMAL;
+  // 한도 적용 (§30의5① — 증여일 시행본. 고용 분기는 2016.1.1. 이후 증여분부터)
+  const giftLimit = startupFundLimit(era, creditInput.startupNewHiresAtLeast10);
   const eligibleAmount = Math.min(aggregatedValue, giftLimit);
   // 한도 초과분 중 신규 증여분만 일반 스트림 이관 (prior 기인분은 과거 신고분 — 이중과세 방지)
   const excessToOrdinary = Math.min(
@@ -308,22 +288,22 @@ function calcStartupStream(
   );
   if (eligibleAmount < aggregatedValue) {
     breakdown.push({
-      label: `과세가액 한도 (${(giftLimit / 100_000_000).toFixed(0)}억) 적용`,
+      label: `과세가액 한도 (${eok(giftLimit)}) 적용`,
       amount: eligibleAmount,
       lawRef: TAX_CREDIT.STARTUP_FUND,
       note: `한도 초과분 중 신규 증여분 ${excessToOrdinary.toLocaleString("ko-KR")}원은 일반 스트림으로 이전`,
     });
     warnings.push(
-      `창업자금 과세가액 ${(giftLimit / 100_000_000).toFixed(0)}억 한도 초과 — 초과분은 일반 증여세 적용 (§30의5①)`,
+      `창업자금 과세가액 ${eok(giftLimit)} 한도 초과 — 초과분은 일반 증여세 적용 (§30의5①)`,
     );
   }
 
-  // 특례 과세표준 = 한도 내 금액 - 5억 공제
-  const taxBase = Math.max(0, eligibleAmount - STARTUP_BASE_DEDUCTION);
+  // 특례 과세표준 = 한도 내 금액 - 공제
+  const taxBase = Math.max(0, eligibleAmount - era.deduction);
   breakdown.push(
     {
-      label: "창업자금 기본 공제 (5억, §30의5①)",
-      amount: -STARTUP_BASE_DEDUCTION,
+      label: `창업자금 기본 공제 (${eok(era.deduction)}, §30의5①)`,
+      amount: -era.deduction,
       lawRef: TAX_CREDIT.STARTUP_FUND,
     },
     {
@@ -333,10 +313,10 @@ function calcStartupStream(
     },
   );
 
-  // 10% 단일세율
-  const grossSpecialTax = applyRate(taxBase, STARTUP_RATE);
+  // 단일세율
+  const grossSpecialTax = applyRate(taxBase, era.rate);
   breakdown.push({
-    label: `창업자금 특례 산출세액 (과세표준 ${taxBase.toLocaleString("ko-KR")} × 10%)`,
+    label: `창업자금 특례 산출세액 (과세표준 ${taxBase.toLocaleString("ko-KR")} × ${pct(era.rate)})`,
     amount: grossSpecialTax,
     lawRef: TAX_CREDIT.STARTUP_FUND,
   });
@@ -364,6 +344,7 @@ function calcStartupStream(
 
   return {
     aggregatedValue,
+    eligibleValue: eligibleAmount,
     taxBase,
     grossSpecialTax,
     priorSpecialTaxPaid,
@@ -379,33 +360,30 @@ function calcStartupStream(
  * 가업승계 특례 스트림 계산 (§30의6).
  *
  * 합산: 신규 특례가액 + 과거 특례 prior 가액 (기간무관, §30의6⑤→§30의5①후단 준용)
- * 공제: 10억원 (§30의6①)
- * 세율: 120억 이하 10% / 초과분 20% (D3 정정 유지)
- * 한도: 영위기간별 (10년 이상 300억, 20년 이상 400억, 30년 이상 600억)
+ * 한도·공제·세율: 증여일 구간(familyBusinessEraAt)
+ *   2008~2014 한도 30억·공제 5억·단일 10% / 2015~2022 한도 100억·5억·과세표준 30억 초과분 20%
+ *   2023 영위기간별 300/400/600억·10억·60억 초과분 20% / 2024~ 120억 초과분 20%
+ * 영위 10년 미만은 전 구간 특례 불가(일반 과세 폴백)
  * §69 배제: 호출자(gift-tax.ts)가 처리
  */
 function calcFamilyBusinessStream(
   specialItemsValue: number,
   specialPriors: PriorGift[],
   creditInput: GiftTaxCreditInput,
+  giftDate: string,
 ): SpecialStreamResult {
   const breakdown: CalculationStep[] = [];
   const warnings: string[] = [];
+  const era = familyBusinessEraAt(giftDate);
 
-  // 가업승계 한도 계산 (special-tax-treatment.ts getFamilyBusinessLimit과 동일 로직)
   const businessYears = creditInput.familyBusinessYears ?? 10;
-  let limit: number;
-  if (businessYears >= 30) {
-    limit = 60_000_000_000; // 600억
-  } else if (businessYears >= 20) {
-    limit = 40_000_000_000; // 400억 (D4 정정)
-  } else if (businessYears >= 10) {
-    limit = 30_000_000_000; // 300억
-  } else {
+  const limit = familyBusinessLimit(era, businessYears);
+  if (businessYears < 10) {
     // 10년 미만 특례 불가 — 폴백
     warnings.push("가업승계 특례 불가 — 가업 영위기간 10년 미만 (§30의6①)");
     return {
       aggregatedValue: 0,
+      eligibleValue: 0,
       taxBase: 0,
       grossSpecialTax: 0,
       priorSpecialTaxPaid: 0,
@@ -449,7 +427,9 @@ function calcFamilyBusinessStream(
   );
   if (eligibleAmount < aggregatedValue) {
     breakdown.push({
-      label: `가업승계 특례 한도 (${(limit / 100_000_000).toFixed(0)}억, 영위 ${businessYears}년)`,
+      label: era.limitByYears
+        ? `가업승계 특례 한도 (${eok(limit)}, 영위 ${businessYears}년)`
+        : `가업승계 특례 한도 (${eok(limit)})`,
       amount: eligibleAmount,
       lawRef: TAX_CREDIT.FAMILY_BUSINESS,
       note: `한도 초과분 중 신규 증여분 ${excessToOrdinary.toLocaleString("ko-KR")}원은 일반 스트림으로 이전`,
@@ -459,12 +439,12 @@ function calcFamilyBusinessStream(
     );
   }
 
-  // 특례 과세표준 = 한도 내 금액 - 10억 공제
-  const taxBase = Math.max(0, eligibleAmount - FAMILY_BUSINESS_BASE_DEDUCTION);
+  // 특례 과세표준 = 한도 내 금액 - 공제
+  const taxBase = Math.max(0, eligibleAmount - era.deduction);
   breakdown.push(
     {
-      label: "가업승계 기본 공제 (10억, §30의6①)",
-      amount: -FAMILY_BUSINESS_BASE_DEDUCTION,
+      label: `가업승계 기본 공제 (${eok(era.deduction)}, §30의6①)`,
+      amount: -era.deduction,
       lawRef: TAX_CREDIT.FAMILY_BUSINESS,
     },
     {
@@ -474,30 +454,28 @@ function calcFamilyBusinessStream(
     },
   );
 
-  // D3: 120억 이하 10% / 초과분 20%
+  // 문턱 이하 10% / 초과분 20% (2015.1.1. 이후 — 문턱 30억 → 2023 60억 → 2024 120억). 2014년까지는 단일 10%.
   let grossSpecialTax: number;
-  if (taxBase <= FAMILY_BUSINESS_120B_THRESHOLD) {
-    grossSpecialTax = applyRate(taxBase, FAMILY_BUSINESS_RATE_LOW);
+  const threshold = era.highRateThreshold;
+  if (threshold === undefined || era.highRate === undefined || taxBase <= threshold) {
+    grossSpecialTax = applyRate(taxBase, era.lowRate);
     breakdown.push({
-      label: `가업승계 특례 산출세액 (과세표준 ${taxBase.toLocaleString("ko-KR")} × 10%)`,
+      label: `가업승계 특례 산출세액 (과세표준 ${taxBase.toLocaleString("ko-KR")} × ${pct(era.lowRate)})`,
       amount: grossSpecialTax,
       lawRef: TAX_CREDIT.FAMILY_BUSINESS,
     });
   } else {
-    const lowPart = applyRate(FAMILY_BUSINESS_120B_THRESHOLD, FAMILY_BUSINESS_RATE_LOW);
-    const excessPart = applyRate(
-      taxBase - FAMILY_BUSINESS_120B_THRESHOLD,
-      FAMILY_BUSINESS_RATE_HIGH,
-    );
+    const lowPart = applyRate(threshold, era.lowRate);
+    const excessPart = applyRate(taxBase - threshold, era.highRate);
     grossSpecialTax = lowPart + excessPart;
     breakdown.push(
       {
-        label: `가업승계 특례 산출세액 (120억 이하 10%: ${lowPart.toLocaleString("ko-KR")})`,
+        label: `가업승계 특례 산출세액 (${eok(threshold)} 이하 ${pct(era.lowRate)}: ${lowPart.toLocaleString("ko-KR")})`,
         amount: lowPart,
         lawRef: TAX_CREDIT.FAMILY_BUSINESS,
       },
       {
-        label: `가업승계 특례 산출세액 (120억 초과 20%: ${excessPart.toLocaleString("ko-KR")})`,
+        label: `가업승계 특례 산출세액 (${eok(threshold)} 초과 ${pct(era.highRate)}: ${excessPart.toLocaleString("ko-KR")})`,
         amount: excessPart,
         lawRef: TAX_CREDIT.FAMILY_BUSINESS,
       },
@@ -527,6 +505,7 @@ function calcFamilyBusinessStream(
 
   return {
     aggregatedValue,
+    eligibleValue: eligibleAmount,
     taxBase,
     grossSpecialTax,
     priorSpecialTaxPaid,
@@ -544,16 +523,19 @@ function calcFamilyBusinessStream(
  * @param specialItemsValue 특례 귀속 자산 평가액 합계
  * @param specialPriors 특례 prior 배열 (specialTreatmentType 일치분)
  * @param creditInput 증여세 세액공제 입력
+ * @param giftDate 증여일 — 한도·공제·세율 구간(special-treatment-eras.ts)
  */
 export function calcSpecialTreatmentStream(
   specialItemsValue: number,
   specialPriors: PriorGift[],
   creditInput: GiftTaxCreditInput,
+  giftDate: string,
 ): SpecialStreamResult {
   if (!creditInput.specialTreatment) {
     // specialTreatment 미선택: 이 함수에 도달하면 안 됨 (방어 코드)
     return {
       aggregatedValue: 0,
+      eligibleValue: 0,
       taxBase: 0,
       grossSpecialTax: 0,
       priorSpecialTaxPaid: 0,
@@ -567,9 +549,9 @@ export function calcSpecialTreatmentStream(
   }
 
   if (creditInput.specialTreatment === "startup") {
-    return calcStartupStream(specialItemsValue, specialPriors, creditInput);
+    return calcStartupStream(specialItemsValue, specialPriors, creditInput, giftDate);
   }
-  return calcFamilyBusinessStream(specialItemsValue, specialPriors, creditInput);
+  return calcFamilyBusinessStream(specialItemsValue, specialPriors, creditInput, giftDate);
 }
 
 // ============================================================

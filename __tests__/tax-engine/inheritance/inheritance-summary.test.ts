@@ -275,7 +275,8 @@ describe("computeInheritanceSummary — 사전증여 §13 합산 기간 컷오�
     const summary = computeInheritanceSummary(
       {
         ...base,
-        priorGifts: [{ ...gift("2001-01-01", true, 300_000_000), specialTreatmentType: "startup" }],
+        // 2006-06-01 — §30의5 신설(2006.1.1.) 뒤이면서 상속인 10년 경계(2013-03-05) 밖. 신설 전 날짜는 ⑧·⑫가 막는다.
+        priorGifts: [{ ...gift("2006-06-01", true, 300_000_000), specialTreatmentType: "startup" }],
       },
       null,
     );

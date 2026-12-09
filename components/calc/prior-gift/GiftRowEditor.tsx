@@ -43,6 +43,7 @@ import { isReplaceablePriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
+import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { GiftRowSameDonorBlock } from "@/components/calc/prior-gift/GiftRowSameDonorBlock";
@@ -630,6 +631,12 @@ export function GiftRowEditor({
               { value: "family_business", label: "가업승계 §30의6" },
             ]}
           />
+          {/* 신설 전 증여일 + 특례 — ⑧·⑫가 막는 조합을 미리 알린다(값은 그대로 둔다) */}
+          {checkSpecialTreatmentEraRule(gift) && (
+            <p data-testid="prior-gift-special-before-enactment" className="text-caption text-amber-700 dark:text-amber-400">
+              ⚠️ {checkSpecialTreatmentEraRule(gift)}
+            </p>
+          )}
           {gift.specialTreatmentType === "startup" && (
             <p className="text-caption text-emerald-700 dark:text-emerald-400">
               {showGiftPhaseA

@@ -344,9 +344,15 @@ describe("§28② 후단 한도 ≤ 각자가 납부할 상속세액 — 채무�
 });
 
 describe("증여세 §58② 2-스트림(조특법 특례 선택) — 일반 스트림도 2001.1.1. 전 증여는 재산가액 비율 (리뷰 지적 M15)", () => {
-  // 특례 선택에 증여일 연혁 게이트가 없어(⑧·⑫) 2000년 증여 + 창업자금 특례 입력이 2-스트림 엔진까지 온다.
-  // 父 1998-06-01 2억(그 회차 산출세액 38,000,000 입력·과세표준 1.7억) 뒤 2000-06-01 현금 55억 창업자금 특례 →
+  // 엔진 단독 방어 anchor — 2006.1.1. 전 증여 + 창업자금 특례는 조특법 §30의5 신설 전(법률 제7839호 부칙 §2④)이라
+  // ⑧·⑫가 막는 조합이다(`special-treatment-era-floor-parity.anchor.test.ts`). 화면·API로는 들어오지 않고,
+  // 엔진을 직접 부를 때 일반 스트림 재산가액 비율 산식(2001.1.1. 전)만 고정한다.
+  // 엔진은 신설 전 증여일에 연혁표 첫 구간(2006.1.1. 신설본 — 한도 30억·공제 5억·10%)을 쓴다(special-treatment-eras.ts).
+  //   종전 입력 55억(현행 한도 50억 기준)은 한도 30억에서 초과분이 25억이 돼 이 anchor의 일반 스트림이 달라지므로,
+  //   같은 초과분 5억을 남기도록 35억으로 바꿨다(일반 스트림 수치·한도·공제는 그대로, 특례분만 4.5억 → 2.5억).
+  // 父 1998-06-01 2억(그 회차 산출세액 38,000,000 입력·과세표준 1.7억) 뒤 2000-06-01 현금 35억 창업자금 특례 →
   //   특례 한도 초과 5억이 일반 스트림으로: 일반 합산 증여가액 7억 · 과세표준 6.7억 · 산출세액 141,000,000
+  //   특례분 (30억 − 5억) × 10% = 250,000,000 · 일반분 141,000,000 − 공제 − §69 10%
   //   한도 = floor(141,000,000 × 2억 ÷ 7억) = 40,285,714 → 공제 Min(38,000,000, 40,285,714) = 38,000,000
   //   (과세표준 비율이면 floor(141,000,000 × 1.7억 ÷ 6.7억) = 35,776,119 → 공제 35,776,119)
   const prior = {
@@ -356,27 +362,27 @@ describe("증여세 §58② 2-스트림(조특법 특례 선택) — 일반 스�
   const calc = (giftDate: string) =>
     calcGiftTax({
       giftDate, donorRelation: "lineal_ascendant_adult", donor: "father",
-      giftItems: [{ id: "g", category: "cash", name: "현금", marketValue: 5_500_000_000 }],
+      giftItems: [{ id: "g", category: "cash", name: "현금", marketValue: 3_500_000_000 }],
       priorGiftsWithin10Years: [prior], isGenerationSkip: false, isMinorDonee: false,
       deductionInput: { donorRelation: "lineal_ascendant_adult" },
       creditInput: { isFiledOnTime: true, specialTreatment: "startup" },
     } as GiftTaxInput);
 
-  it("2000-06-01 — ⑮ 한도 40,285,714 · echo valueRatio · 공제 38,000,000 · 결정 542,700,000", () => {
+  it("2000-06-01 — ⑮ 한도 40,285,714 · echo valueRatio · 공제 38,000,000 · 결정 342,700,000", () => {
     const r = calc("2000-06-01");
     expect(r.computedTax).toBe(141_000_000);
     expect(r.priorGiftCreditDetail?.creditLimit).toBe(40_285_714);
     expect(r.priorGiftCreditDetail?.valueRatio).toEqual({ priorAddedValue: 200_000_000, aggregatedValue: 700_000_000 });
     expect(r.creditDetail!.giftTaxCredit).toBe(38_000_000);
-    expect(r.finalTax).toBe(542_700_000);
+    expect(r.finalTax).toBe(342_700_000); // 특례 250,000,000 + 일반 92,700,000
   });
 
-  it("2001-01-01 — 과세표준 비율 그대로(한도 35,776,119 · 결정 544,701,493)", () => {
+  it("2001-01-01 — 과세표준 비율 그대로(한도 35,776,119 · 결정 344,701,493)", () => {
     const r = calc("2001-01-01");
     expect(r.priorGiftCreditDetail?.creditLimit).toBe(35_776_119);
     expect(r.priorGiftCreditDetail?.valueRatio).toBeUndefined();
     expect(r.creditDetail!.giftTaxCredit).toBe(35_776_119);
-    expect(r.finalTax).toBe(544_701_493);
+    expect(r.finalTax).toBe(344_701_493); // 특례 250,000,000 + 일반 94,701,493
   });
 });
 

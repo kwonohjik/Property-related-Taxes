@@ -43,6 +43,10 @@ import {
 } from "@/lib/calc/gift-credit-checklist";
 import { SpouseBefore2003Field, MarriageBirthBlock } from "@/components/calc/gift/GiftDeductionEraFields";
 import { priorUsedClauseHint } from "@/lib/calc/gift-deduction-era-notes";
+import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
+import { startupHasHiringBranch } from "@/lib/calc/special-treatment-era-rule";
+import { startupLimitNotice } from "@/lib/calc/special-treatment-era-rule";
+import { familyBusinessYearsHint } from "@/lib/calc/special-treatment-era-rule";
 import { deriveDonorRelation } from "@/lib/calc/prior-gift-donee-derive";
 import { resolveIsMinorDonee } from "@/lib/calc/gift-donee-minor";
 import { filingCreditPercent } from "@/lib/tax-engine/credits/filing-credit";
@@ -597,6 +601,13 @@ export function GiftCreditChecklist({
                 { value: "family_business", label: "가업승계 증여세 과세특례 (§30의6)" },
               ]}
             />
+            {/* 신설 전 증여일 + 특례 — ⑧·⑫가 막는 조합을 미리 알린다(값은 그대로 둔다).
+                동시증여 추가 건은 호출부가 첫 건 증여일을 넣은 form을 넘긴다(⑧과 같은 날짜) */}
+            {specialTreatmentEraMessage(form.specialTreatment, form.giftDate) && (
+              <p data-testid="gift-special-before-enactment" className="text-caption text-amber-700 dark:text-amber-400">
+                ⚠️ {specialTreatmentEraMessage(form.specialTreatment, form.giftDate)}
+              </p>
+            )}
           </div>
 
           {/* 특례 귀속 자산 선택 — 자산 1개:자동귀속, N개:멀티선택 */}
@@ -637,22 +648,28 @@ export function GiftCreditChecklist({
             />
           )}
 
-          {/* 10명 이상 신규 고용 (§30의5①) — startup 선택 시 */}
-          {form.specialTreatment === "startup" && (
+          {/* 10명 이상 신규 고용 (§30의5①) — startup 선택 시. 고용 분기는 2016.1.1. 이후 증여분부터(엔진과 같은 연혁표) —
+              그 전 증여일이면 칸 대신 한도 안내만(값은 그대로 두고 엔진도 읽지 않는다) */}
+          {form.specialTreatment === "startup" && startupHasHiringBranch(form.giftDate) && (
             <ToggleCard
               tone="emerald"
               title="창업을 통하여 10명 이상 신규 고용 (§30의5①)"
-              description="창업자금 증여세 과세특례 적용 한도: 10명 이상 신규 고용 시 100억원, 그 외 50억원 (조특법 §30의5①)."
+              description={startupLimitNotice(form.giftDate)}
               checked={form.startupNewHiresAtLeast10}
               onCheckedChange={(v) => set({ startupNewHiresAtLeast10: v })}
             />
+          )}
+          {form.specialTreatment === "startup" && !startupHasHiringBranch(form.giftDate) && (
+            <p data-testid="gift-startup-limit-era" className="text-caption text-muted-foreground">
+              {startupLimitNotice(form.giftDate)}
+            </p>
           )}
 
           {/* 가업 영위기간 (§30의6①) — family_business 선택 시 */}
           {form.specialTreatment === "family_business" && (
             <FieldCard
               label="부모 가업 영위기간 (§30의6①)"
-              hint="부모가 계속하여 경영한 기간(년). 과세가액 한도: 10년 이상 300억 / 20년 이상 400억 / 30년 이상 600억. 비워두면 10년(300억 한도)으로 계산하며, 10년 미만 입력 시 특례 미적용(일반 증여세)으로 계산합니다."
+              hint={familyBusinessYearsHint(form.giftDate)}
             >
               <DecimalInput
                 value={form.familyBusinessYears}

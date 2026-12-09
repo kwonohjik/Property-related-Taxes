@@ -13,10 +13,11 @@ import { findFamilyBusinessItemsMissingTotalAssets } from "@/lib/tax-engine/gift
 
 /**
  * U-17 ⑧ — 가업승계 특례 주식의 법인 총자산 미입력 여부. 엔진 입력(④ buildGiftTaxInput)과 같은
- * allItems·specialTreatment·familyBusinessYears 파생으로 엔진 술어를 부른다.
+ * allItems·specialTreatment·familyBusinessYears 파생으로 엔진 술어를 부른다. 증여일이 2014.1.1. 전이면 가업자산상당액이
+ * 없어 막지 않는다(⑫ 같은 술어 — 동시증여 추가 건은 호출부가 첫 건 증여일을 넣는다).
  */
 export function familyBusinessTotalAssetsMissing(
-  f: Pick<FormState, "giftItems" | "stockItems" | "specialTreatment" | "familyBusinessYears">,
+  f: Pick<FormState, "giftItems" | "stockItems" | "specialTreatment" | "familyBusinessYears" | "giftDate">,
 ): boolean {
   return (
     findFamilyBusinessItemsMissingTotalAssets([...f.giftItems, ...f.stockItems], {
@@ -25,7 +26,7 @@ export function familyBusinessTotalAssetsMissing(
         f.specialTreatment === "family_business" && f.familyBusinessYears !== ""
           ? parseDecimal(f.familyBusinessYears)
           : undefined,
-    }).length > 0
+    }, f.giftDate).length > 0
   );
 }
 

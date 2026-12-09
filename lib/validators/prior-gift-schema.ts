@@ -8,6 +8,7 @@ import { z } from "zod";
 import { checkCorporateGiftRule } from "@/lib/calc/prior-gift-corporate-rule";
 import { checkMarriageBirthGiftRule } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { checkDeceasedDonorRule } from "@/lib/calc/prior-gift-deceased-rule";
+import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
 
 /** Phase A: 증여자 관계 enum (7그룹 8값, gift-prior-aggregation.ts와 동일) */
 export const giftDonorRelationSchema = z.enum([
@@ -140,6 +141,15 @@ export const priorGiftSchema = z
         code: z.ZodIssueCode.custom,
         message: deceasedError,
         path: ["donorDeceasedDate"],
+      });
+    }
+    // 조특법 §30의5·§30의6 신설 전 증여 + 특례 — 상속 ⑧ validatePriorGift · 증여 ⑧ priorGiftRowsError와 단일진실 헬퍼 공용
+    const specialEraError = checkSpecialTreatmentEraRule(data);
+    if (specialEraError !== null) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        message: specialEraError,
+        path: ["specialTreatmentType"],
       });
     }
   });

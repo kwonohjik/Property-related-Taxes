@@ -231,6 +231,16 @@ export interface GiftTaxResult extends TaxResultMeta {
   specialStreamAggregatedValue?: number;
 
   /**
+   * 특례 스트림 한도 안 과세가액 = min(합산 과세가액, 증여일 구간 한도) (조특법 §30의5①·§30의6①).
+   * 결과 ⑦ 특례 세액 산식 줄이 이 값으로 손계산되게 echo한다. 이 필드가 없는 이전 저장 결과는 산식을 풀어 쓰지 않는다.
+   * specialTreatment 미선택 시 undefined.
+   */
+  specialStreamEligibleValue?: number;
+
+  /** 특례 스트림에서 뺀 종전 특례 기납부세액 합계(§30의5①후단 기간 무관 합산분). 0이면 undefined. */
+  specialStreamPriorTaxPaid?: number;
+
+  /**
    * 특례 스트림 §47① 인수 채무 (한도 차감 적용분 = min(특례 자산 채무, 특례 자산가액)).
    *
    * 별지 ㉒ debtAssumed는 일반 스트림 채무만 담으므로(besshi10·결과뷰 요약 = 일반 스트림 컨텍스트),
