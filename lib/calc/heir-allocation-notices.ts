@@ -60,6 +60,13 @@ export function buildAllocationNotices(data: SummaryTableData, finalTax: number)
     });
   }
 
+  if (data.aggregateDebtTotal > 0) {
+    out.push({
+      key: "aggregate-debt-legal-share-note",
+      text: `공과금·채무를 합산 입력한 ${fmt(data.aggregateDebtTotal)}원은 법정상속분(${INH.CIVIL_LEGAL_SHARE} · 대법원 97다8809)으로 상속인별로 나눴습니다. 합산 입력에 공과금(국세)이 섞여 있으면 그 몫은 ${INH.NATIONAL_TAX_SUCCESSION_SHARE}의 비율(협의분할 상속분·수유자 등이 있으면 받은 재산 비율)과 다를 수 있습니다(확인 필요). 채무 협의분할 입력으로 공과금·채무를 항목별로 넣으면 정확히 나눕니다.`,
+    });
+  }
+
   if (data.negativeIndirectNumerator !== null) {
     out.push({
       key: "negative-indirect-note",

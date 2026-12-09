@@ -36,6 +36,27 @@ export const COMMON_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // inheritance-gift.ts INH.CIVIL_LEGAL_SHARE — 합산 입력 공과금·채무 상속인별 배분(RO2612 확인 필요 1 · 2026-12-09 현행 본문 실독)
+    id: "CIVIL.LEGAL_SHARE",
+    citation: "민법 §1009",
+    keywords: ["법정상속분", "동순위의 상속인이 수인인 때에는 그 상속분은 균분으로 한다"],
+    keywordMode: "ALL",
+  },
+  {
+    // inheritance-gift.ts INH.NATIONAL_TAX_SUCCESSION_SHARE — 국세 승계 비율(2026.10.2. 시행본 실독 2026-12-09)
+    id: "NTBL.TAX_SUCCESSION_SHARE",
+    citation: "국세기본법 §24",
+    keywords: ["상속으로 인한 납세의무의 승계", "제1009조ㆍ제1010조ㆍ제1012조 및 제1013조에 따른 상속분"],
+    keywordMode: "ALL",
+  },
+  {
+    // inheritance-gift.ts INH.NATIONAL_TAX_SUCCESSION_SHARE — §24③ 「대통령령으로 정하는 비율」(2026.7.1. 시행본 실독 2026-12-09)
+    id: "NTBL_DECREE.TAX_SUCCESSION_SHARE",
+    citation: "국세기본법 시행령 §11",
+    keywords: ["상속재산의 가액", "상속으로 받은 재산 가액의 합계액으로 나누어 계산한 비율"],
+    keywordMode: "ALL",
+  },
+  {
     // common.ts NATIONAL_TAX_DEADLINE_SPECIAL_5(신고·납부 기한 연장 — civil-period nationalTaxDeadlineEnd) · comprehensive.ts COMPREHENSIVE_EXCL.RECAPTURE_DEADLINE_CARRY_BASIS·RECAPTURE_HOLIDAY_TABLE_*_NOTICE 가 인용 — 납부 기한이 토요일·일요일·공휴일이면 그 다음날(종부세 추징 이자 기산일 · 2026-11-17 현행 본문 실독)
     // 연혁(2009.2.6.·2018.4.1. 시행본)은 「공휴일, 토요일」 문언이라 12월 기한에는 같은 결과다.
     id: "NTBL.DEADLINE_SPECIAL",
