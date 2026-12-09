@@ -47,9 +47,10 @@ import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-r
 import { priorSpecialTreatmentAgeNotice } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { isAutoPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
 import { applySpecialPriorGiftTaxMigration } from "@/lib/calc/prior-gift-auto-tax";
-import { familyBusinessMultiDonee } from "@/lib/calc/inheritance-required-inputs";
+import { specialPriorGiftDirectTaxReason } from "@/lib/calc/prior-gift-auto-tax";
 import { GiftTaxBaseModeBlock } from "@/components/calc/prior-gift/GiftTaxBaseModeBlock";
 import { needsSameDonorAnswer } from "@/lib/tax-engine/gift-prior-aggregation";
 import { GiftRowSameDonorBlock } from "@/components/calc/prior-gift/GiftRowSameDonorBlock";
@@ -254,6 +255,11 @@ export function GiftRowEditor({
     siblings && !userTouchedTax && index < siblings.length
       ? applySpecialPriorGiftTaxMigration(siblings.map((g, i) => (i === index ? gift : g)))[index].giftTaxPaid
       : gift.giftTaxPaid;
+  // 특례 행인데 자동값을 계산하지 않는 이유(§30의6② 다수 수증자·수증자 미선택) — ⑧·⑫가 같은 술어로 직접 입력을 요구한다
+  const specialDirectTaxReason =
+    !showGiftPhaseA && siblings && index < siblings.length
+      ? specialPriorGiftDirectTaxReason(siblings.map((g, i) => (i === index ? gift : g)), index)
+      : null;
 
   // 세액 입력란 수동 수정 — userTouchedTax 플래그 set 후 자동 덮어쓰기 차단
   function handleTaxAmountChange(v: string) {
@@ -580,7 +586,7 @@ export function GiftRowEditor({
           : isCorporate
             ? gift.corporateGiftComputedTax ?? 0
             : displayGiftTaxPaid;
-        const showAutoBadge = !userTouchedTax && taxValue > 0;
+        const showAutoBadge = !userTouchedTax && taxValue > 0 && specialDirectTaxReason === null;
         return (
           <div className="space-y-1">
             <CurrencyInput
@@ -686,9 +692,14 @@ export function GiftRowEditor({
               ⓘ §30의5⑩ — 창업자금·가업승계 특례 증여세액은 상속세 산출세액에서 전액 직접 공제됩니다 (§28 안분 한도 미적용). 증여 당시 납부한 증여세를 아래 &quot;기납부 증여세&quot; 란에 입력하세요.
             </p>
           )}
-          {!showGiftPhaseA && gift.specialTreatmentType === "family_business" && familyBusinessMultiDonee(siblings) && (
+          {specialDirectTaxReason === "multi_donee" && (
             <p data-testid="prior-gift-special-multi-donee" className="text-caption text-amber-700 dark:text-amber-400">
               ⚠️ {SPECIAL_PRIOR_MULTI_DONEE_NOTE}
+            </p>
+          )}
+          {specialDirectTaxReason === "no_donee" && (
+            <p data-testid="prior-gift-special-no-donee" className="text-caption text-amber-700 dark:text-amber-400">
+              ⚠️ {SPECIAL_PRIOR_NO_DONEE_NOTE}
             </p>
           )}
           {/* 기납부 특례세액 — 특례 타입 선택 시 노출 (증여세 모드: §30의5①후단 차감 / 상속세 모드: §30의5⑩ 공제 분자) */}

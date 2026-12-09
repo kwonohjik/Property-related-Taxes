@@ -31,6 +31,8 @@ import { calcSpecialTreatmentStream } from "@/lib/tax-engine/gift-special-stream
 import { earlierSameDoneeSpecialIndices } from "@/lib/calc/special-treatment-era-rule";
 import { specialTreatmentBeforeEnactment } from "@/lib/calc/special-treatment-era-rule";
 import { familyBusinessMultiDonee } from "@/lib/calc/inheritance-required-inputs";
+import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
+import { SPECIAL_PRIOR_NO_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import type {
   DonorRelation,
   GiftDonorRelation,
@@ -222,34 +224,44 @@ function isSpecialAutoRow(g: PriorGift): boolean {
 }
 
 /**
- * 특례 행 자동값을 계산할 수 있는가 — 증여일이 있고 신설 후이며, §30의6②(가업승계 수증자 2명 이상: 1인이 모두 받은 것으로
- * 보아 과세하고 각자 세액은 대통령령으로 정하는 방법)에 걸리지 않는 행. 다수 수증자 각자 세액은 계산하지 않는다(확인 필요).
+ * 조특법 §30의6②(수증자 2명 이상 1인 의제) 적용 시작일 — 법률 제16835호(2019.12.31. 신설, 2020.1.1. 시행, MST 212779)
+ * 부칙 §2④ 「이 법 중 상속세 및 증여세에 관한 개정규정은 이 법 시행 이후 상속이 개시되거나 증여받는 경우부터 적용한다」.
+ * 그 전 시행본 §30의6에는 이 조항이 없다(2026-12-09 KoreanLaw MCP 원문). 그 전 2인 이상 증여의 처리는 확인 필요.
  */
+const FAMILY_BUSINESS_MULTI_DONEE_FROM = "2020-01-01";
+
+/** 특례 행인데 자동값을 계산하지 않고 기납부 증여세를 직접 입력받아야 하는 이유 */
+export type SpecialPriorDirectTaxReason = "no_donee" | "multi_donee";
+
+/**
+ * 증여일이 있고 신설 후인 특례 행 중 자동값을 계산하지 않는 행과 그 이유.
+ *   - no_donee: 수증자를 고르지 않았다 — 같은 수증자의 앞 특례 증여(합산)와 다른 수증자를 가릴 수 없다.
+ *   - multi_donee: §30의6②(2020.1.1. 이후 증여) 가업승계 수증자 2명 이상 — 1인이 모두 받은 것으로 보아 과세하고 각자 세액은
+ *     대통령령으로 정하는 방법으로 나눈다. 각자 세액은 계산하지 않는다(확인 필요). 수증자 구분은 `familyBusinessMultiDonee`.
+ */
+export function specialPriorGiftDirectTaxReason(
+  gifts: readonly PriorGift[],
+  index: number,
+): SpecialPriorDirectTaxReason | null {
+  const g = gifts[index];
+  if (!isSpecialAutoRow(g) || !g.giftDate || specialTreatmentBeforeEnactment(g.specialTreatmentType, g.giftDate)) return null;
+  if (!g.doneeId) return "no_donee";
+  return g.specialTreatmentType === "family_business" &&
+    g.giftDate >= FAMILY_BUSINESS_MULTI_DONEE_FROM &&
+    familyBusinessMultiDonee(gifts)
+    ? "multi_donee"
+    : null;
+}
+
+/** 특례 행 자동값을 계산할 수 있는가 — 증여일이 있고 신설 후이며, 직접 입력 사유(`specialPriorGiftDirectTaxReason`)가 없는 행 */
 export function specialPriorGiftAutoTaxApplies(gifts: readonly PriorGift[], index: number): boolean {
   const g = gifts[index];
   if (!isSpecialAutoRow(g) || !g.giftDate || specialTreatmentBeforeEnactment(g.specialTreatmentType, g.giftDate)) return false;
-  return !(g.specialTreatmentType === "family_business" && familyBusinessMultiDonee(gifts));
+  return specialPriorGiftDirectTaxReason(gifts, index) === null;
 }
 
-/**
- * 상속세 사전증여 특례 행의 기납부 증여세 자동값 — 상증법 §28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」.
- *
- * 증여세 계산기와 같은 산식(gift-special-stream.ts calcSpecialTreatmentStream · 연혁표 special-treatment-eras.ts)을
- * 그 행 증여일로 부른다. 같은 수증자·같은 유형 앞 회차(증여일 순, 같은 날이면 입력 순)는 합산하고 그 행에 입력된
- * 기납부 증여세를 기납부 특례세액으로 뺀다(창업자금 §30의5① 후단. 가업승계 합산 근거는 확인 필요 —
- * `earlierSameDoneeSpecialIndices`).
- * 한도는 증여일 구간에서 가능한 가장 큰 한도(10명 이상 신규 고용·영위 30년)로 둔다 — 그보다 큰 금액은 ⑧·⑫가 막고
- * (`checkSpecialTreatmentLimitRule`), 가장 작은 한도와 가장 큰 한도 사이 금액은 특례 세율 산식이 한도와 무관하므로
- * 최소 한도로 자르면 자동값이 과소해진다.
- * 증여일이 비었거나 신설 전, §30의6② 다수 수증자면 0.
- */
-export function specialPriorGiftTaxAt(gifts: readonly PriorGift[], index: number): number {
-  if (!specialPriorGiftAutoTaxApplies(gifts, index)) return 0;
-  const t = gifts[index];
-  const priors = earlierSameDoneeSpecialIndices(gifts, index).map((i) => ({
-    ...gifts[i],
-    priorSpecialTaxPaid: gifts[i].giftTaxPaid ?? 0,
-  }));
+/** 특례 스트림 세액 — 증여일 구간 가장 큰 한도 옵션 · 사전증여 행은 연령 요건을 다시 묻지 않는다 */
+function specialStreamTax(t: PriorGift, priors: PriorGift[]): number {
   return calcSpecialTreatmentStream(
     t.giftAmount ?? 0,
     priors,
@@ -263,6 +275,53 @@ export function specialPriorGiftTaxAt(gifts: readonly PriorGift[], index: number
     // 사전증여 행은 「특례로 과세된 회차」의 기록이다 — 연령 요건(§30의5①·§30의6①)을 다시 묻지 않는다.
     { ageRequirementRecorded: true },
   ).finalTax;
+}
+
+/**
+ * ⑧·⑫ 단일 술어 — 자동값을 계산하지 않는 특례 행의 기납부 증여세가 비었거나 예전 일반 산식 자동값이면 직접 입력을 요구하는 문구.
+ * 빈 값은 그 행 혼자 특례 세액이 0보다 클 때만 막는다 — 같은 수증자 합산 세액(앞 회차 공제 사용)이나 1인 의제 안분 세액은
+ * 그보다 작을 수 없어 0이 될 수 없고, 혼자 세액이 0인 금액(공제 이하)은 0이 맞을 수 있다.
+ * 이력에서 불러온 행·직접 입력한 값은 막지 않는다.
+ */
+export function specialPriorGiftDirectTaxIssue(gifts: readonly PriorGift[], index: number): string | null {
+  const reason = specialPriorGiftDirectTaxReason(gifts, index);
+  if (!reason) return null;
+  const g = gifts[index];
+  const stale = g.giftTaxPaid ? isLegacyGeneralAutoTax(g) : specialStreamTax(g, []) > 0;
+  if (!stale) return null;
+  return reason === "multi_donee" ? SPECIAL_PRIOR_MULTI_DONEE_NOTE : SPECIAL_PRIOR_NO_DONEE_NOTE;
+}
+
+/** 사전증여 목록 — 첫 위반 회차를 「사전증여 N: …」으로 (⑧). ⑫는 회차 경로마다 같은 문구 */
+export function priorGiftsSpecialDirectTaxError(gifts: readonly PriorGift[] | undefined): string | null {
+  const list = gifts ?? [];
+  for (let i = 0; i < list.length; i++) {
+    const m = specialPriorGiftDirectTaxIssue(list, i);
+    if (m) return `사전증여 ${i + 1}: ${m}`;
+  }
+  return null;
+}
+
+/**
+ * 상속세 사전증여 특례 행의 기납부 증여세 자동값 — 상증법 §28① 「증여 당시의 그 증여재산에 대한 증여세산출세액」.
+ *
+ * 증여세 계산기와 같은 산식(gift-special-stream.ts calcSpecialTreatmentStream · 연혁표 special-treatment-eras.ts)을
+ * 그 행 증여일로 부른다. 같은 수증자·같은 유형 앞 회차(증여일 순, 같은 날이면 입력 순)는 합산하고 그 행에 입력된
+ * 기납부 증여세를 기납부 특례세액으로 뺀다(창업자금 §30의5① 후단. 가업승계 합산 근거는 확인 필요 —
+ * `earlierSameDoneeSpecialIndices`).
+ * 한도는 증여일 구간에서 가능한 가장 큰 한도(10명 이상 신규 고용·영위 30년)로 둔다 — 그보다 큰 금액은 ⑧·⑫가 막고
+ * (`checkSpecialTreatmentLimitRule`), 가장 작은 한도와 가장 큰 한도 사이 금액은 특례 세율 산식이 한도와 무관하므로
+ * 최소 한도로 자르면 자동값이 과소해진다.
+ * 증여일이 비었거나 신설 전이면 0, 직접 입력 사유(`specialPriorGiftDirectTaxReason`)가 있으면 0 — 그 값은 ⑧·⑫
+ * (`specialPriorGiftDirectTaxIssue`)가 직접 입력을 요구한다.
+ */
+export function specialPriorGiftTaxAt(gifts: readonly PriorGift[], index: number): number {
+  if (!specialPriorGiftAutoTaxApplies(gifts, index)) return 0;
+  const priors = earlierSameDoneeSpecialIndices(gifts, index).map((i) => ({
+    ...gifts[i],
+    priorSpecialTaxPaid: gifts[i].giftTaxPaid ?? 0,
+  }));
+  return specialStreamTax(gifts[index], priors);
 }
 
 /**
@@ -300,6 +359,15 @@ export function applySpecialPriorGiftTaxMigration(gifts: PriorGift[]): PriorGift
 }
 
 /**
+ * 상속세 사전증여 — 엔진 입력(④ buildInput)과 결과 화면·PDF가 함께 쓰는 정제본 (store 불변).
+ * 영리법인 산출세액 상당액 fallback → 특례 행 예전 일반 산식 자동값 교체. 두 곳이 다른 값을 읽으면 결과 명세의 기납부
+ * 증여세 칸과 §28·§30의5⑩ 공제가 어긋난다.
+ */
+export function normalizeInheritancePriorGifts(gifts: PriorGift[]): PriorGift[] {
+  return applySpecialPriorGiftTaxMigration(applyCorporateGiftTaxFallback(gifts));
+}
+
+/**
  * 목록이 바뀐 뒤, 바뀌기 전에 자동값이던 다른 행의 기납부 증여세를 다시 계산한다 (상속세 모드).
  *
  * 앞 증여를 추가·수정·삭제하면 같은 수증자 뒤 회차의 합산 세액이 달라진다. 그 행 카드는 열려 있지
@@ -308,7 +376,9 @@ export function applySpecialPriorGiftTaxMigration(gifts: PriorGift[]): PriorGift
  * 앞 회차 값이 뒤 회차 계산에 쓰이므로 증여일 순서로 갱신한다.
  */
 export function refreshAggregatedPriorGiftTaxes(prev: PriorGift[], next: PriorGift[]): PriorGift[] {
-  // 특례 행도 — 앞 회차 특례 증여가 바뀌면 같은 수증자 뒤 회차 특례 자동값이 달라진다(§30의5① 후단 합산)
+  // 특례 행도 — 앞 회차 특례 증여가 바뀌면 같은 수증자 뒤 회차 특례 자동값이 달라진다(§30의5① 후단 합산).
+  // 자동값이던 특례 행이 직접 입력 사유(§30의6② 다수 수증자 등)에 걸리면 그 자동값은 더 이상 맞지 않아 0으로 비우고,
+  // ⑧·⑫(`specialPriorGiftDirectTaxIssue`)가 직접 입력을 요구한다 — 옛 단독 자동값을 남기면 막을 표지가 없다.
   const wasAuto = new Set(
     prev.filter((_, i) => (isAggregatable(prev[i]) || isSpecialAutoRow(prev[i])) && isAutoPriorGiftTax(prev, i)),
   );

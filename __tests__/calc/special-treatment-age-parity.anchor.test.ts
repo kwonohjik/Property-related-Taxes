@@ -53,7 +53,8 @@ function zodAgeIssue(f: FormState): string | null {
   return hit ? hit.message : null;
 }
 
-const CASES: { label: string; type: "startup" | "family_business"; date: string; ages: Partial<Ages>; blocked: boolean }[] = [
+// zodOwnMessage: ⑫는 스키마 범위 문구(int·min(0))로 막는다 — 차단 여부만 같으면 된다
+const CASES: { label: string; type: "startup" | "family_business"; date: string; ages: Partial<Ages>; blocked: boolean; zodOwnMessage?: boolean }[] = [
   // 2025 창업 — 18/60
   { label: "2025 창업 · 둘 다 빈칸", type: "startup", date: "2025-01-15", ages: {}, blocked: true },
   { label: "2025 창업 · 수증자만", type: "startup", date: "2025-01-15", ages: { specialTreatmentDoneeAge: "30" }, blocked: true },
@@ -63,7 +64,10 @@ const CASES: { label: string; type: "startup" | "family_business"; date: string;
   { label: "2025 창업 · 수증자 빈칸이지만 부모 59세(이미 미충족)", type: "startup", date: "2025-01-15", ages: { specialTreatmentDonorAge: "59" }, blocked: false },
   { label: "2025 창업 · 주민번호 + 부모", type: "startup", date: "2025-01-15", ages: { doneeResidentNumber: "950116-1", specialTreatmentDonorAge: "65" }, blocked: false },
   { label: "2025 창업 · 주민번호만", type: "startup", date: "2025-01-15", ages: { doneeResidentNumber: "950116-1" }, blocked: true },
-  { label: "2025 창업 · 소수 나이", type: "startup", date: "2025-01-15", ages: { specialTreatmentDoneeAge: "30.5", specialTreatmentDonorAge: "65" }, blocked: true },
+  { label: "2025 창업 · 소수 나이", type: "startup", date: "2025-01-15", ages: { specialTreatmentDoneeAge: "30.5", specialTreatmentDonorAge: "65" }, blocked: true, zodOwnMessage: true },
+  // 리뷰 반영 — 주민번호 출생일(2030-01-01)이 증여일보다 뒤면 자동 나이 −5: ⑫ min(0)과 같이 ⑧도 막는다(종전 ⑧ 통과·⑫ 400)
+  { label: "2025 창업 · 주민번호 출생일이 증여일 뒤(음수 나이)", type: "startup", date: "2025-01-15", ages: { doneeResidentNumber: "300101-3", specialTreatmentDonorAge: "65" }, blocked: true, zodOwnMessage: true },
+  { label: "2025 창업 · 부모 나이 음수", type: "startup", date: "2025-01-15", ages: { specialTreatmentDoneeAge: "30", specialTreatmentDonorAge: "-1" }, blocked: true, zodOwnMessage: true },
   // 2007 창업 — 30세 이상이거나 혼인 / 65
   { label: "2007 창업 · 혼인 + 부모(나이 빈칸)", type: "startup", date: "2007-06-01", ages: { specialTreatmentDoneeMarried: true, specialTreatmentDonorAge: "66" }, blocked: false },
   { label: "2007 창업 · 미혼 + 부모(나이 빈칸)", type: "startup", date: "2007-06-01", ages: { specialTreatmentDonorAge: "66" }, blocked: true },
@@ -87,7 +91,7 @@ describe("⑧ validateStep(3) ↔ ⑫ giftTaxInputSchema — 연령 미입력 �
       const z12 = zodAgeIssue(f);
       expect(fe8 !== null).toBe(c.blocked);
       expect(z12 !== null).toBe(c.blocked);
-      if (fe8 && z12 && !c.ages.specialTreatmentDoneeAge?.includes(".")) expect(z12).toBe(fe8);
+      if (fe8 && z12 && !c.zodOwnMessage) expect(z12).toBe(fe8);
       // validateStep(3) 전체 — 이 픽스처는 연령 말고 막히는 입력이 없다
       expect(validateStep(3, f)).toBe(fe8);
     });

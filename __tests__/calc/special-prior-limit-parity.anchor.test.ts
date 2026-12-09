@@ -16,14 +16,9 @@
  */
 import { describe, expect, it } from "vitest";
 
-import { INITIAL_FORM } from "@/components/calc/gift-tax-form-shared";
-import type { FormState } from "@/components/calc/gift-tax-form-shared";
-import { validateStep } from "@/components/calc/gift-tax-form-validate";
-import { buildSimultaneousGiftInputs } from "@/lib/calc/gift-api";
 import { validateInheritanceTaxInput } from "@/lib/calc/inheritance-validate";
 import { checkSpecialTreatmentLimitRule } from "@/lib/calc/special-treatment-era-rule";
 import { specialTreatmentMaxLimit } from "@/lib/calc/special-treatment-era-rule";
-import { giftSimultaneousRequestSchema } from "@/lib/validators/property-valuation-input";
 import { inheritanceTaxInputSchema } from "@/lib/validators/property-valuation-input";
 import type { EstateItem } from "@/lib/tax-engine/types/inheritance-gift.types";
 import type { Heir } from "@/lib/tax-engine/types/inheritance-gift.types";
@@ -138,46 +133,5 @@ describe("상속 사전증여 — ⑧ validateInheritanceTaxInput = ⑫ preGifts
   });
 });
 
-// ── 증여 계산기 사전증여 행 ─────────────────────────────
-const plainForm = (over: Partial<FormState> = {}): FormState => ({
-  ...INITIAL_FORM,
-  giftDate: "2025-06-01",
-  donor: "father",
-  giftItems: [cash(1_000_000_000)],
-  ...over,
-});
-const giftPrior = (giftDate: string, giftAmount: number, kind: Kind, donor: PriorGift["donor"] = "father"): PriorGift => ({
-  giftDate,
-  isHeir: false,
-  giftAmount,
-  giftTaxPaid: 0,
-  donor,
-  specialTreatmentType: kind,
-});
-const body = (f: FormState) => {
-  const [first, ...rest] = buildSimultaneousGiftInputs(f);
-  return JSON.parse(JSON.stringify(rest.length ? { ...first, simultaneousGiftForms: rest } : first));
-};
-const zodIssues = (b: unknown) => {
-  const r = giftSimultaneousRequestSchema.safeParse(b);
-  return r.success ? [] : r.error.issues.map((i) => ({ path: i.path.join("."), message: i.message }));
-};
-
-describe("증여 사전증여 행 — ⑧ Step 2·Step 3 = ⑫ priorGiftsWithin10Years.i.specialTreatmentType (사전증여는 모두 이번 수증자)", () => {
-  it("창업 2012 부 20억 + 2013 모 20억 — 부모 각각도 합산(§30의5① 후단) → 2회차 차단", () => {
-    const priors = [giftPrior("2012-06-01", 20 * EOK, "startup"), giftPrior("2013-06-01", 20 * EOK, "startup", "mother")];
-    const msg = checkSpecialTreatmentLimitRule(priors, 1, true)!;
-    expect(msg).not.toBeNull();
-    const f = plainForm({ priorGifts: priors });
-    expect(validateStep(2, f)).toBe(`사전증여 2: ${msg}`);
-    expect(validateStep(3, f)).toBe(`사전증여 2: ${msg}`);
-    expect(zodIssues(body(f))).toContainEqual({ path: "priorGiftsWithin10Years.1.specialTreatmentType", message: msg });
-  });
-
-  it("한도 안이면 이 문구로 막지 않는다", () => {
-    const f = plainForm({ priorGifts: [giftPrior("2016-06-01", 40 * EOK, "startup")] });
-    expect(validateStep(2, f) ?? "").not.toContain("한도를 넘는 부분은 일반 증여");
-    expect(validateStep(3, f) ?? "").not.toContain("한도를 넘는 부분은 일반 증여");
-    expect(zodIssues(body(f)).map((i) => i.message).join()).not.toContain("한도를 넘는 부분은 일반 증여");
-  });
-});
+// 증여세 계산기 사전증여 행에는 이 차단을 걸지 않는다 — 사용자 결정 2-1 ①의 범위는 상속 사전증여 특례 행이다
+// (증여세 계산기 사전증여 행까지 막을지는 확인 필요).

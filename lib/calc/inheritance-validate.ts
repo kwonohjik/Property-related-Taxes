@@ -17,6 +17,7 @@ import { inheritancePre2000GiftsOver30B } from "./pre-2000-gift-rate-transition"
 import { PRE_2000_GIFTS_OVER_30B_MESSAGE } from "./pre-2000-gift-rate-transition";
 import { familyBusinessMultiDoneeAutoTaxBase } from "./inheritance-required-inputs";
 import { priorGiftsSpecialTreatmentLimitError } from "./special-treatment-era-rule";
+import { priorGiftsSpecialDirectTaxError } from "./prior-gift-auto-tax";
 import { FAMILY_BUSINESS_MULTI_DONEE_MESSAGE } from "./inheritance-required-inputs";
 import { presumedEraIssue } from "@/lib/tax-engine/presumed-inheritance";
 import type {
@@ -250,6 +251,11 @@ export function validateInheritanceTaxInput(
     priorGiftsSpecialTreatmentLimitError(input.preGiftsWithin10Years) ??
     priorGiftsSpecialTreatmentLimitError(input.creditInput?.priorGifts ?? []);
   if (specialLimitErr) return specialLimitErr;
+  // 자동값을 계산하지 않는 특례 행(§30의6② 다수 수증자·수증자 미선택)의 빈·예전 기납부 증여세 — ⑫와 같은 술어
+  const specialDirectErr =
+    priorGiftsSpecialDirectTaxError(input.preGiftsWithin10Years) ??
+    priorGiftsSpecialDirectTaxError(input.creditInput?.priorGifts);
+  if (specialDirectErr) return specialDirectErr;
   // 비상장주식 V2 입력 검증 (Phase 5-A)
   // ctx.evaluationDateFallback = deathDate — UI display fallback과 동일 fallback 인식 (CLAUDE.md ⑧)
   const evalCtx = { evaluationDateFallback: input.deathDate, requireEvaluationDateMatch: true }; // U-25

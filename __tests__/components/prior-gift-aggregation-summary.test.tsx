@@ -78,3 +78,22 @@ describe("AggregationSummary — §13 합산 기간 컷오프", () => {
     expect(screen.queryByTestId("prior-gift-out-of-window")).toBeNull();
   });
 });
+
+describe("AggregationSummary — 특례 행 예전 일반 산식 자동값(결정 2-2 ② — ④ buildInput과 같은 헬퍼)", () => {
+  const legacySpecial: PriorGift = {
+    giftDate: "2012-06-01",
+    isHeir: true,
+    beneficiaryType: "heir",
+    doneeId: "c1",
+    doneeRelation: "lineal_descendant",
+    giftAmount: 2_000_000_000,
+    giftTaxPaid: 628_000_000, // 예전 일반 산식 자동값
+    specialTreatmentType: "family_business",
+  };
+
+  it("상속세 모드 기납부 증여세 합계는 특례 자동값(150,000,000)이다 — store 값(628,000,000)이 아니다", () => {
+    render(<AggregationSummary mode="inheritance" deathDate="2020-06-01" gifts={[legacySpecial]} />);
+    expect(valueOf("기납부 증여세 합계 (§28 공제 대상)")).toBe("150,000,000");
+  });
+});
+

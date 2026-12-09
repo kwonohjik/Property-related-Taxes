@@ -245,7 +245,8 @@ export function familyBusinessMultiDoneeAutoTaxBase(gifts: readonly PriorGift[] 
 
 /**
  * 가업승계 특례 수증자가 2명 이상인가(위 술어의 수증자 구분 — doneeId, 없으면 회차마다 다른 수증자).
- * 기납부 증여세 자동값(prior-gift-auto-tax.ts)도 이 경우 각자 세액을 계산하지 않는다 — 대통령령 위임, 확인 필요.
+ * 기납부 증여세 자동값(prior-gift-auto-tax.ts `specialPriorGiftDirectTaxReason`)도 2020.1.1. 이후 증여 행은 이 경우 각자 세액을
+ * 계산하지 않는다 — 대통령령 위임, 확인 필요.
  */
 export function familyBusinessMultiDonee(gifts: readonly PriorGift[] | undefined): boolean {
   const fb = (gifts ?? []).filter((g) => g.specialTreatmentType === "family_business");

@@ -12,7 +12,6 @@ import { otherGroupSamePoolPriorNeedsUsedDeduction } from "@/lib/calc/gift-requi
 import { deceasedDonorPriorNeedsUsedDeduction } from "@/lib/calc/gift-required-inputs";
 import { isNomineeGeneralStreamFiling } from "@/lib/tax-engine/gift-nominee-trust-era";
 import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
-import { checkSpecialTreatmentLimitRule } from "@/lib/calc/special-treatment-era-rule";
 
 /** 사전증여 회차별 필수 입력·값 범위. 문제가 없으면 null. */
 export function priorGiftRowsError(form: GiftSubFormState): string | null {
@@ -26,9 +25,6 @@ export function priorGiftRowsError(form: GiftSubFormState): string | null {
     // 조특법 §30의5·§30의6 신설 전 증여 + 특례 — ⑫ priorGiftSchema와 같은 헬퍼(Step 3 재검사는 `giftDeductionEraError`)
     const specialEra = checkSpecialTreatmentEraRule(p);
     if (specialEra) return `사전증여 ${i + 1}: ${specialEra}`;
-    // 특례 한도 초과(같은 수증자 — 사전증여는 모두 이번 수증자) — ⑫ refineGiftDateEraInputs와 같은 술어
-    const specialLimit = checkSpecialTreatmentLimitRule(form.priorGifts, i, true);
-    if (specialLimit) return `사전증여 ${i + 1}: ${specialLimit}`;
     const missing = missingPriorRoundInputs(p, form.donor, form.giftDate);
     if (missing.includes("donor")) {
       return `사전증여 ${i + 1}: 증여자를 선택하세요 (§47 합산 그룹 판정).`;

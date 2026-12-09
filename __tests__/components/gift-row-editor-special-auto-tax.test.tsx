@@ -98,4 +98,17 @@ describe("표시 — 예전 일반 산식 자동값이 남은 특례 행", () =>
     renderInh(g, [g, { ...g, doneeId: "c2" }]);
     expect(screen.getByTestId("prior-gift-special-multi-donee").textContent).toContain("조특법 §30의6②");
   });
+
+  it("2020.1.1. 전 가업승계 증여는 수증자가 2명이어도 다수 수증자 안내를 내지 않는다(§30의6② 신설 전)", () => {
+    const g = { ...base, specialTreatmentType: "family_business" as const, giftDate: "2015-06-01" };
+    renderInh(g, [g, { ...g, doneeId: "c2" }]);
+    expect(screen.queryByTestId("prior-gift-special-multi-donee")).toBeNull();
+  });
+
+  it("수증자를 고르지 않은 특례 행 — 직접 입력 안내, 예전 값에 특례 자동계산 배지를 붙이지 않는다", () => {
+    const g = { ...base, specialTreatmentType: "family_business" as const, doneeId: undefined };
+    renderInh(g);
+    expect(screen.getByTestId("prior-gift-special-no-donee").textContent).toContain("수증자를 선택하거나");
+    expect(screen.queryByText(/증여일 시행본의 특례 공제·세율/)).toBeNull();
+  });
 });

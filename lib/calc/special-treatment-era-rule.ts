@@ -98,21 +98,17 @@ function isCountableSpecialRow(g: SpecialPriorRow): boolean {
 }
 
 /**
- * 같은 수증자·같은 특례 유형의 앞 회차(증여일 순, 같은 날이면 입력 순).
- * 수증자 구분 — `allSameDonee`(증여세 계산기: 사전증여가 모두 이번 수증자의 것)면 전부 같은 수증자, 아니면 doneeId
- * (없으면 그 회차만 — `familyBusinessMultiDoneeAutoTaxBase`와 같은 관례).
+ * 같은 수증자·같은 특례 유형의 앞 회차(증여일 순, 같은 날이면 입력 순). 수증자 구분은 doneeId
+ * (없으면 그 회차만 — `familyBusinessMultiDoneeAutoTaxBase`와 같은 관례. 수증자 미선택 특례 행은 자동값을 계산하지 않는다 —
+ * prior-gift-auto-tax.ts `specialPriorGiftDirectTaxReason`. 한도 검사의 같은 수증자 누적도 그 행은 혼자만 센다 — 한계).
  * 창업자금은 §30의5① 후단 「창업자금을 2회 이상 증여받거나 부모로부터 각각 증여받는 경우에는 각각의 증여세 과세가액을
  * 합산하여 적용한다」. 가업승계는 증여세 계산기 특례 스트림(gift-special-stream.ts)과 같이 합산한다 — §30의6⑤는
  * §30의5 ⑧~⑬만 준용해 ① 후단 준용 근거는 확인 필요.
  */
-export function earlierSameDoneeSpecialIndices(
-  gifts: readonly SpecialPriorRow[],
-  index: number,
-  allSameDonee = false,
-): number[] {
+export function earlierSameDoneeSpecialIndices(gifts: readonly SpecialPriorRow[], index: number): number[] {
   const t = gifts[index];
   if (!isCountableSpecialRow(t)) return [];
-  const sameDonee = (g: SpecialPriorRow) => allSameDonee || (t.doneeId !== undefined && g.doneeId === t.doneeId);
+  const sameDonee = (g: SpecialPriorRow) => t.doneeId !== undefined && g.doneeId === t.doneeId;
   return gifts
     .map((_, i) => i)
     .filter((i) => {
@@ -137,16 +133,12 @@ export function specialTreatmentMaxLimit(type: SpecialTreatmentKind, giftDate: s
  * 차단 문구(사용자 결정 2-1 ①). 한도를 넘는 부분은 특례가 아니라 일반 증여다(§30의5①·§30의6① 「…을 한도로 한다」).
  * 가장 작은 한도와 가장 큰 한도 사이 금액은 고용 인원·영위기간에 달려 있어 막지 않는다.
  */
-export function checkSpecialTreatmentLimitRule(
-  gifts: readonly SpecialPriorRow[],
-  index: number,
-  allSameDonee = false,
-): string | null {
+export function checkSpecialTreatmentLimitRule(gifts: readonly SpecialPriorRow[], index: number): string | null {
   const g = gifts[index];
   if (!isCountableSpecialRow(g)) return null;
   const type = g.specialTreatmentType as SpecialTreatmentKind;
   const limit = specialTreatmentMaxLimit(type, g.giftDate as string);
-  const cumulative = earlierSameDoneeSpecialIndices(gifts, index, allSameDonee).reduce(
+  const cumulative = earlierSameDoneeSpecialIndices(gifts, index).reduce(
     (s, i) => s + (gifts[i].giftAmount ?? 0),
     g.giftAmount ?? 0,
   );
@@ -163,13 +155,10 @@ export function checkSpecialTreatmentLimitRule(
   );
 }
 
-/** 사전증여 목록 — 첫 한도 초과 회차를 「사전증여 N: …」으로 (⑧). ⑫는 회차 경로마다 같은 문구 */
-export function priorGiftsSpecialTreatmentLimitError(
-  gifts: readonly SpecialPriorRow[],
-  allSameDonee = false,
-): string | null {
+/** 상속세 사전증여 목록 — 첫 한도 초과 회차를 「사전증여 N: …」으로 (⑧). ⑫는 회차 경로마다 같은 문구 */
+export function priorGiftsSpecialTreatmentLimitError(gifts: readonly SpecialPriorRow[]): string | null {
   for (let i = 0; i < gifts.length; i++) {
-    const m = checkSpecialTreatmentLimitRule(gifts, i, allSameDonee);
+    const m = checkSpecialTreatmentLimitRule(gifts, i);
     if (m) return `사전증여 ${i + 1}: ${m}`;
   }
   return null;
@@ -184,6 +173,11 @@ export const SPECIAL_PRIOR_AUTO_TAX_NOTE =
 export const SPECIAL_PRIOR_MULTI_DONEE_NOTE =
   `가업승계 특례 증여를 받은 수증자가 2명 이상이면 1인이 모두 증여받은 것으로 보아 과세하고 각자 세액은 대통령령으로 정하는 방법으로 나누므로(${TAX_CREDIT.FAMILY_BUSINESS_MULTI_DONEE}) ` +
   "기납부 증여세를 자동 계산하지 않습니다. 증여세 신고서의 산출세액을 직접 입력하세요(각자 세액 계산 방법은 확인 필요).";
+
+/** ⑤·⑧·⑫ 수증자를 고르지 않은 특례 행 — 자동값을 채우지 않는 이유 */
+export const SPECIAL_PRIOR_NO_DONEE_NOTE =
+  "수증자를 선택하지 않은 창업자금·가업승계 특례 증여는 같은 수증자의 앞 특례 증여(합산 대상)를 가릴 수 없어 기납부 증여세를 " +
+  "자동 계산하지 않습니다. 수증자를 선택하거나 증여세 신고서의 산출세액을 직접 입력하세요.";
 
 // ─── ⑤ 입력 화면 안내 — 증여일 구간의 한도·공제·세율(엔진 special-treatment-eras.ts와 같은 표) ───
 
@@ -251,7 +245,7 @@ export interface SpecialTreatmentAgeInput {
 }
 
 /**
- * 특례를 골랐는데 증여일 시행본 연령 요건을 판정할 나이가 비었거나 정수가 아니면 차단 문구와 칸.
+ * 특례를 골랐는데 증여일 시행본 연령 요건을 판정할 나이가 비었거나 0 이상의 정수가 아니면 차단 문구와 칸.
  * 미충족(나이가 문턱 미만)은 막지 않는다 — 엔진이 특례 불성립(일반 증여세)으로 계산하고 경고한다(영위기간 10년 미만과 같은 정책).
  * 증여일 공란·형식 오류·신설 전은 다른 검사가 막는다.
  */
@@ -265,8 +259,14 @@ export function specialTreatmentAgeInputIssue(
   const law = specialTreatmentAgeLaw(type, giftDate);
   for (const field of ["specialTreatmentDoneeAge", "specialTreatmentDonorAge"] as const) {
     const v = facts[field];
-    if (v !== undefined && !Number.isInteger(v)) {
-      return { field, message: `과세특례 연령 요건(${law})의 만 나이는 정수(세)로 입력하세요.` };
+    // ⑫ giftTaxCreditInputSchema int().min(0)과 같은 범위 — 주민등록번호 출생일이 증여일보다 뒤면 자동 나이가 음수다
+    if (v !== undefined && (!Number.isInteger(v) || v < 0)) {
+      return {
+        field,
+        message:
+          `과세특례 연령 요건(${law})의 만 나이는 0 이상의 정수(세)로 입력하세요` +
+          (field === "specialTreatmentDoneeAge" ? " (주민등록번호로 계산한 나이가 0 미만이면 주민등록번호와 증여일을 확인하세요)." : "."),
+      };
     }
   }
   const status = specialTreatmentAgeMet(type, giftDate, {
