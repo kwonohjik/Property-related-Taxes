@@ -613,8 +613,12 @@ export function ValueIncreaseFields({ form, set }: Props) {
             { value: "gift", label: "특수관계인으로부터 증여 (①1호)" },
             { value: "inside_info", label: "내부정보 제공받아 유상취득 (①2호)" },
             { value: "borrowed_funds", label: "차입·담보차입 자금으로 취득 (①3호)" },
+            { value: "non_related", label: "특수관계인이 아닌 자로부터 취득 (③)" },
           ]}
         />
+        <p className="text-xs text-muted-foreground" data-testid="deemed-vi-self-means-hint">
+          직업·연령·소득·재산상태로 보아 자력으로 해당 행위를 할 수 없다고 인정되는 자가 받은 이익만 과세됩니다 (§42의3①).
+        </p>
       </div>
 
       {/* ② 재산가치증가사유 (시행령 §32의3①) */}
@@ -647,12 +651,26 @@ export function ValueIncreaseFields({ form, set }: Props) {
       <CurrencyInput label="가치상승기여분" value={form.viContribution} onChange={(v) => set({ viContribution: v })} hint="자본적지출액 등" />
 
       {/* ④ 기간 (5년 요건 echo) */}
-      <FieldCard label="취득일" hint="취득일부터 5년 이내 가치증가사유 발생 여부 표시">
-        <DateInput value={form.viAcqDate} onChange={(v) => set({ viAcqDate: v })} />
+      <FieldCard label="취득일" hint="취득일부터 5년이 지나 사유가 발생하면 과세 제외 (거짓·부정한 방법 제외)">
+        <div data-testid="deemed-vi-acq-date">
+          <DateInput value={form.viAcqDate} onChange={(v) => set({ viAcqDate: v })} />
+        </div>
       </FieldCard>
-      <FieldCard label="사유발생일">
-        <DateInput value={form.viEventDate} onChange={(v) => set({ viEventDate: v })} />
+      <FieldCard label="사유발생일" hint="사유 발생 전에 양도했으면 양도일 (§42의3②)">
+        <div data-testid="deemed-vi-event-date">
+          <DateInput value={form.viEventDate} onChange={(v) => set({ viEventDate: v })} />
+        </div>
       </FieldCard>
+
+      {/* ⑤ §42의3③ — 기간 제한·특수관계 요건을 푼다 */}
+      <ToggleCard
+        tone="rose"
+        checked={form.viFraud}
+        onCheckedChange={(v) => set({ viFraud: v })}
+        title="거짓이나 그 밖의 부정한 방법으로 증여세를 감소시킨 것으로 인정됨 (§42의3③)"
+        description="5년 기간 제한이 없고, 특수관계인이 아닌 자로부터 취득한 경우에도 과세됩니다"
+        data-testid="deemed-vi-fraud-toggle"
+      />
     </ToneCard>
   );
 }

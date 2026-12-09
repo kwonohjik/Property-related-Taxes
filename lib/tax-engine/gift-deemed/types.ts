@@ -629,7 +629,8 @@ export interface DeemedGiftResult {
   valueIncreaseDetail?: {
     acquisitionCauseLabel?: string; // 취득사유 라벨 (cause 입력 시)
     reasonLabel?: string; // 가치증가사유 라벨 (reason 입력 시)
-    withinFiveYears?: boolean; // acqDate·eventDate 둘 다 입력 시만; undefined=미입력 (echo만, applied 차단 안 함)
+    withinFiveYears?: boolean; // acqDate·eventDate 둘 다 입력 시만; undefined=미입력. false면 §42의3③이 아닌 한 과세 제외
+    isFraudulent?: boolean; // §42의3③ 해당 — 기간 제한 없음·비특수관계인에도 적용
     holdingYears?: number; // 취득~사유발생 연수 echo
     isExchangeListingNotice?: boolean; // reason==="similar" → 결과뷰 §41의3 경계 amber
   };

@@ -125,10 +125,11 @@ export interface DeemedPhase3Fields {
   viAcqCost: string;
   viNormalIncrease: string;
   viContribution: string;
-  viAcqCause: ValueIncreaseAcquisitionCause | ""; // 취득사유 ①1·2·3호 (미선택="")
+  viAcqCause: ValueIncreaseAcquisitionCause | ""; // 취득사유 ①1·2·3호·③ 비특수관계인 (미선택="")
   viReason: ValueIncreaseReason; // 가치증가사유 영①호 (기본 form_change=1호)
   viAcqDate: string; // 취득일 (5년 echo)
   viEventDate: string; // 사유발생일
+  viFraud: boolean; // §42의3③ 거짓·부정한 방법 — 5년 기간 제한 없음·비특수관계인에도 과세
   // 특정법인 §45의5
   scTransactionBenefit: string;
   scCorporateTax: string;
@@ -302,6 +303,7 @@ export const INITIAL_DEEMED_PHASE3: DeemedPhase3Fields = {
   viReason: "form_change",
   viAcqDate: "",
   viEventDate: "",
+  viFraud: false,
   scTransactionBenefit: "",
   scCorporateTax: "",
   scCounterparty: "",

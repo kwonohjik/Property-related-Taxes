@@ -228,6 +228,7 @@ export function buildPhase3DeemedInput(form: DeemedFormState): DeemedGiftInput |
         valueIncreaseReason: form.viReason,
         acquisitionDate: form.viAcqDate || undefined,
         eventDate: form.viEventDate || undefined,
+        isFraudulent: form.viFraud || undefined,
       };
     case "specific_corp": {
       const isRoster = form.scMode === "roster";

@@ -286,8 +286,11 @@ export interface OrgChangeInput {
   hasJustifiableReason?: boolean;
 }
 
-/** §42의3 취득사유 (①1·2·3호) */
-export type ValueIncreaseAcquisitionCause = "gift" | "inside_info" | "borrowed_funds";
+/**
+ * §42의3 취득사유 (①1·2·3호). `non_related`=특수관계인이 아닌 자로부터 취득 —
+ * §42의3③(거짓이나 그 밖의 부정한 방법)일 때만 과세된다.
+ */
+export type ValueIncreaseAcquisitionCause = "gift" | "inside_info" | "borrowed_funds" | "non_related";
 
 /** §42의3 재산가치증가사유 (시행령 §32의3①). 1호는 4개 세분(UI 라벨용 — 법령상 동일 1호) */
 export type ValueIncreaseReason =
@@ -309,7 +312,13 @@ export interface ValueIncreaseInput {
   acquisitionCause?: ValueIncreaseAcquisitionCause; // §42의3①1·2·3호
   valueIncreaseReason?: ValueIncreaseReason; // 시행령 §32의3①
   acquisitionDate?: string; // ISO. 취득일
-  eventDate?: string; // ISO. 재산가치증가사유 발생일(§42의3② 전단: 사유발생 전 양도 시 양도일)
+  eventDate?: string; // ISO. 재산가치증가사유 발생일(§42의3② 후단: 사유발생 전 양도 시 양도일)
+  /**
+   * §42의3③ 거짓이나 그 밖의 부정한 방법으로 증여세를 감소시킨 것으로 인정되는 경우.
+   * true면 ① 5년 기간 제한이 없고 특수관계인이 아닌 자 간의 증여에도 과세한다.
+   * 취득일·사유발생일·non_related와 함께 과세요건을 가른다(이 필드만 applied에 영향).
+   */
+  isFraudulent?: boolean;
 }
 
 /**
