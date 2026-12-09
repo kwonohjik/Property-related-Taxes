@@ -24,6 +24,10 @@ describe("§37② 적정이자율 — 담보 이용 개시일 기준", () => {
     expect(r.deemedGiftValue).toBe(85_000_000);
     expect(r.breakdown.some((s) => s.label.includes("8.5%"))).toBe(true);
   });
+  it("2016-03-20 개시 → 8.5% · 2016-03-21 개시 → 4.6% (상증칙 §10의5 제557호 부칙 §2)", () => {
+    expect(collateral("2016-03-20").deemedGiftValue).toBe(85_000_000);
+    expect(collateral("2016-03-21").deemedGiftValue).toBe(46_000_000);
+  });
   it("2026-01-01 개시 → 4.6% · 46,000,000 (현행 회귀 0)", () => {
     const r = collateral("2026-01-01");
     expect(r.deemedGiftValue).toBe(46_000_000);

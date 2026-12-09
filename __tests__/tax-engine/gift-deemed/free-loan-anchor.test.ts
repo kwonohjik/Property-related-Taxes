@@ -26,4 +26,12 @@ describe("금전 무상대출 §41의4", () => {
     expect(resolveFreeLoanRate("2020-01-01")).toEqual({ numer: 46, denom: 1000 });
     expect(resolveFreeLoanRate("2015-06-01")).toEqual({ numer: 85, denom: 1000 });
   });
+
+  // 4.6%의 상증 근거 = 상증칙 §10의5(법인세법 시행규칙 §43② 연동) — 기획재정부령 제557호(2016.3.21.)
+  //   신설, 부칙 §1·§2 「이 규칙 시행 이후 … 증여받는 경우부터」. 2016.3.7.은 법인세법 시행규칙의 날짜다.
+  it("[LOAN-RATE-0321] 4.6% 시작 = 2016-03-21 · 그 전날까지 8.5%", () => {
+    expect(resolveFreeLoanRate("2016-03-07")).toEqual({ numer: 85, denom: 1000 });
+    expect(resolveFreeLoanRate("2016-03-20")).toEqual({ numer: 85, denom: 1000 });
+    expect(resolveFreeLoanRate("2016-03-21")).toEqual({ numer: 46, denom: 1000 });
+  });
 });

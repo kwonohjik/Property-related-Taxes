@@ -476,7 +476,7 @@ function FreeLoanFields({ form, set }: { form: DeemedFormState; set: SetFn }) {
         </div>
       )}
 
-      <p className="text-xs text-muted-foreground">적정이자율은 증여일 기준 자동 적용 (2016.3.7~ 연 4.6%)</p>
+      <p className="text-xs text-muted-foreground">적정이자율은 증여일 기준 자동 적용 (2016.3.21.~ 연 4.6%)</p>
       <ToggleCard
         lawLinks="상증법"
         tone="violet"

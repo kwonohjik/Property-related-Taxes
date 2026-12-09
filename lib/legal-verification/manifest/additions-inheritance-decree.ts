@@ -275,6 +275,13 @@ export const INHERITANCE_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    id: "INH_DECREE.FREE_LOAN_RATE_RULE_10_5",
+    citation: "상증칙 §10의5",
+    // `gift-deemed-rates.ts` FREE_LOAN_RATE_HISTORY — 4.6% 구간 시작(2016.3.21., 제557호 부칙 §2)의 근거.
+    keywords: ["「법인세법 시행규칙」 제43조제2항에 따른 이자율"],
+    keywordMode: "ALL",
+  },
+  {
     id: "INH_DECREE.RELATED_PARTY_KIN",
     citation: "상증령 §2의2",
     // `gift-deemed-input-types.ts` — 영 §27② 대표사용자 판정의 「제2조의2제1항제1호의 관계」(친족 등).
