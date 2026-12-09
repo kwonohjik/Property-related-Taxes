@@ -46,9 +46,9 @@ test.describe("합병 §38 — 평가 보조·주주 매트릭스", () => {
     await openDetail(page, "merger");
     await page.getByTestId("mrg-over-price").fill("30000"); // 과대평가(B) 1주평가
     await page.getByPlaceholder("합병 전 주식수").fill("100000");
-    await page.getByPlaceholder("교부받은 주식수").fill("100000");
+    await page.getByPlaceholder("주주 전체 교부 주식수").fill("100000");
     await page.getByLabel("합병 후 1주당 평가가액", { exact: true }).fill("36666"); // 단순평균액(직접입력)
-    await page.getByPlaceholder("대주주등 주식수").fill("70000"); // 병
+    await page.getByPlaceholder("대주주등 교부 주식수").fill("70000"); // 병
     await closeDetail(page);
     await page.getByTestId("deemed-calc-btn").click();
     await expect(page.getByTestId("deemed-result-value")).toContainText("466,620,000");
@@ -115,9 +115,9 @@ test.describe("합병 §38 — 평가 보조·주주 매트릭스", () => {
     await openDetail(page, "merger");
     await page.getByTestId("mrg-over-price").fill("30000");
     await page.getByPlaceholder("합병 전 주식수").fill("100000");
-    await page.getByPlaceholder("교부받은 주식수").fill("100000");
+    await page.getByPlaceholder("주주 전체 교부 주식수").fill("100000");
     await page.getByLabel("합병 후 1주당 평가가액", { exact: true }).fill("36666");
-    await page.getByPlaceholder("대주주등 주식수").fill("70000");
+    await page.getByPlaceholder("대주주등 교부 주식수").fill("70000");
     await page.getByRole("switch", { name: /수증자가 영리법인/ }).click();
     await closeDetail(page);
     await page.getByTestId("deemed-calc-btn").click();
@@ -137,12 +137,69 @@ test.describe("합병 §38 — 평가 보조·주주 매트릭스", () => {
     await page.getByTestId("mrg-split-bna").fill("3000000000");
     await page.getByTestId("mrg-split-cna").fill("10000000000");
     await page.getByPlaceholder("합병 전 주식수").fill("100000");
-    await page.getByPlaceholder("교부받은 주식수").fill("100000");
+    await page.getByPlaceholder("주주 전체 교부 주식수").fill("100000");
     await page.getByLabel("합병 후 1주당 평가가액", { exact: true }).fill("20000");
-    await page.getByPlaceholder("대주주등 주식수").fill("70000");
+    await page.getByPlaceholder("대주주등 교부 주식수").fill("70000");
     await closeDetail(page);
     await page.getByTestId("deemed-calc-btn").click();
     await expect(page.getByTestId("deemed-result-value")).toContainText("350,000,000");
+  });
+
+  // 집행기준 38-28-2 — 합병등기일 · 교부받은 주식수 · 의제배당 차감(§4의2③) · 특수관계 요건(§28①)
+  async function fillSingleCase1(page: Page) {
+    await page.getByTestId("mrg-over-price").fill("30000");
+    await page.getByPlaceholder("합병 전 주식수").fill("100000");
+    await page.getByPlaceholder("주주 전체 교부 주식수").fill("100000");
+    await page.getByLabel("합병 후 1주당 평가가액", { exact: true }).fill("36666");
+    await page.getByPlaceholder("대주주등 교부 주식수").fill("70000");
+  }
+
+  test("38-28-2 단일 — 합병등기일 라벨 · 의제배당 1억 차감 → 366,620,000", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "merger");
+    await expect(page.getByText("증여일 — 합병등기일 (§38①)")).toBeVisible();
+    await fillSingleCase1(page);
+    await page.getByTestId("mrg-dividend").fill("100000000");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("366,620,000");
+    await expect(page.getByText("의제배당 과세분 (차감)").first()).toBeVisible();
+  });
+
+  test("38-28-2 특수관계 토글 OFF → 과세대상 아님(§28①)", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "merger");
+    await fillSingleCase1(page);
+    await page.getByRole("switch", { name: "특수관계 법인 간 합병 (§28①)" }).click();
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-exclusion")).toContainText("특수관계에 있는 법인 간의 합병이 아님");
+    await expect(page.getByTestId("deemed-to-wizard")).toHaveCount(0);
+  });
+
+  test("38-28-2 매트릭스 — 갑 의제배당 1억 → 합계 900,000,000 · 의제배당 열", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "merger");
+    await fillMatrixCase2(page);
+    await page.getByTestId("mrg-over-dividend-0").fill("100000000");
+    await closeDetail(page);
+    await page.getByTestId("deemed-calc-btn").click();
+    await expect(page.getByTestId("deemed-result-value")).toContainText("900,000,000");
+    const matrix = page.getByTestId("merger-matrix");
+    await expect(matrix.getByRole("columnheader", { name: "의제배당" })).toBeVisible();
+    await expect(matrix.getByRole("row").filter({ hasText: "갑" }).first()).toContainText("300,000,000");
+    await expectNoPageHScroll(page);
+  });
+
+  test("매트릭스를 켠 뒤 주식 외 교부로 바꾸면 단일 모드 토글·의제배당 칸이 보인다", async ({ page }) => {
+    await page.goto("/calc/gift-deemed");
+    await openDetail(page, "merger");
+    await page.getByText("다수 대주주·동일인 자기증여 입력").click();
+    await page.getByTestId("mrg-case-non_stock").click();
+    await expect(page.getByTestId("deemed-donee-for-profit-corp")).toBeVisible();
+    await expect(page.getByTestId("deemed-donee-income-taxed")).toBeVisible();
+    await expect(page.getByTestId("deemed-donee-income-taxed-roster-notice")).toHaveCount(0);
+    await expect(page.getByTestId("mrg-dividend")).toBeVisible();
   });
 
   // 교재 문제06(불공정자본거래 — 합병) 물음1: 갑(1주 50만·2,000주)이 을(1주 10만·1,500주·액면 5만)을 3주당 1주로 흡수합병.

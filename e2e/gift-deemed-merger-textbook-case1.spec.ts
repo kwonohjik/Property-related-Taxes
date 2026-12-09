@@ -40,7 +40,7 @@ test("교재 합병 사례1 — 병 466,620,000 과세 · 정 199,980,000 제외
   test.setTimeout(90_000);
   await openMerger(page);
   await page.getByPlaceholder("합병 전 주식수").fill("100000"); // B 합병 전 주식수
-  await page.getByPlaceholder("교부받은 주식수").fill("100000"); // 1:1 교부
+  await page.getByPlaceholder("주주 전체 교부 주식수").fill("100000"); // 1:1 교부
   await fillCase1Matrix(page);
   await page.getByTestId("deemed-detail-confirm").click();
   await page.getByTestId("deemed-calc-btn").click();
@@ -59,7 +59,7 @@ test("교재 합병 사례1 — 증여자 안분: 병 ← 갑 279,972,000 · 을
   test.setTimeout(90_000);
   await openMerger(page);
   await page.getByPlaceholder("합병 전 주식수").fill("100000");
-  await page.getByPlaceholder("교부받은 주식수").fill("100000");
+  await page.getByPlaceholder("주주 전체 교부 주식수").fill("100000");
   await fillCase1Matrix(page);
   await page.getByTestId("deemed-detail-confirm").click();
   await page.getByTestId("deemed-calc-btn").click();
@@ -74,7 +74,7 @@ test("교재 합병 사례1 — 정 45,100주(300,636,600 ≥ 3억)면 정도 �
   test.setTimeout(90_000);
   await openMerger(page);
   await page.getByPlaceholder("합병 전 주식수").fill("100000");
-  await page.getByPlaceholder("교부받은 주식수").fill("100000");
+  await page.getByPlaceholder("주주 전체 교부 주식수").fill("100000");
   await fillCase1Matrix(page, "54900", "45100");
   await page.getByTestId("deemed-detail-confirm").click();
   await page.getByTestId("deemed-calc-btn").click();

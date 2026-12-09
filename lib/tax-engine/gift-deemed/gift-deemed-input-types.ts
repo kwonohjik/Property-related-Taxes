@@ -159,8 +159,11 @@ export interface MergerInput {
   postMergerTotalShares?: number; // 합병후 존속법인 주식수 (합병비율 반영 — Σpre 추정 금지)
   listedPostAvgPrice?: number; // 상장 합병등기일후 2월 종가평균 (입력 시 Min)
   isListed?: boolean; // 상장 여부 (§28⑤ Min 분기)
-  // ── G0 echo (차단 아님, §28①②) ──
-  isRelatedCompany?: boolean; // 특수관계 (사용자 전제)
+  /** 「상증법」§38① · 「상증령」§28① 과세요건 — false면 과세대상 아님. 미지정 = 특수관계 법인 간 합병 */
+  isRelatedCompany?: boolean;
+  /** 단일 모드 — 합병 의제배당(「소득세법」§17②4호)으로 소득세가 과세되는 금액. 증여이익에서 뺀다(「상증법」§4의2③) */
+  deemedDividendAmount?: number;
+  // ── G0 echo (차단 아님, §28②) ──
   shareholderOwnedShares?: number; // 대주주 판정 echo — 보유주식수
   shareholderTotalShares?: number; // 발행주식총수
   faceValueSum?: number; // 액면 합계 (대주주 판정)
@@ -197,6 +200,8 @@ export interface MergerShareholders {
     name: string;
     shares: number;
     isForProfitCorp?: boolean;
+    /** 이 수증자의 합병 의제배당 과세금액(「소득세법」§17②4호) — 과세되는 행에서만 뺀다(「상증법」§4의2③) */
+    deemedDividendAmount?: number;
     /** §43² — 이 수증자의 소급 1년 이내 합병 이익 합계(윈도는 입력자가 거른 값). 3억 판정에만 합산 */
     priorSameClauseGain?: number;
     /** 「상증령」§28② — 같은 법인(과대평가법인)의 특수관계인 보유 주식수. 대주주등 판정에만 더한다 */

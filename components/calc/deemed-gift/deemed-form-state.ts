@@ -107,13 +107,14 @@ export interface DeemedFormState extends DeemedPhase3Fields {
   mrgPostMergerTotalShares: string; // 합병후 존속법인 주식수(합병비율 반영)
   mrgIsListed: boolean; // 상장 여부 (Min 분기)
   mrgListedPostAvgPrice: string; // 상장 합병등기일후 2월 종가평균
-  mrgIsRelatedCompany: boolean; // G0 특수관계 전제 (기본 true)
+  mrgIsRelatedCompany: boolean; // §28① 과세요건 (기본 true) — false면 과세대상 아님
+  mrgDeemedDividend: string; // 단일 모드 — 합병 의제배당 과세금액(§4의2③ 차감). 빈 칸 = 차감 없음
   // Phase B 주주 매트릭스 (다수 대주주·동일인 자기증여). id=name.trim() 매칭
   mrgUseShareholders: boolean; // ON 시 주주 테이블 모드 (majorShares 무시·auto 강제)
   // isForProfitCorp — 수증자가 영리법인(「상증법」§2 9호·§4의2①·③). 미지정 = 개인. 증여자측 행에는 없다
   // relatedShares — 같은 법인 특수관계인 보유 주식수(「상증령」§28② 대주주등 판정에만 쓴다)
   // newCompanyRelatedShares — 신설합병일 때 신설법인의 합병 후 특수관계인 보유 주식수(§28② 신설법인 판정)
-  mrgOverShareholders: { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string; relatedShares?: string; newCompanyRelatedShares?: string }[]; // 과대평가(이익측) 법인 주주 · priorSameClauseGain = §43² 1년 이내 합병 이익 합계(매트릭스)
+  mrgOverShareholders: { name: string; shares: string; isForProfitCorp?: boolean; priorSameClauseGain?: string; relatedShares?: string; newCompanyRelatedShares?: string; deemedDividend?: string }[]; // 과대평가(이익측) 법인 주주 · priorSameClauseGain = §43² 1년 이내 합병 이익 합계(매트릭스)
   mrgUnderShareholders: { name: string; shares: string; relatedShares?: string }[]; // 과소평가(증여자측) 법인 주주
   mrgExchangeNumer: string; // 교부 환산비 분자
   mrgExchangeDenom: string; // 교부 환산비 분모
@@ -372,6 +373,7 @@ export const INITIAL_DEEMED: DeemedFormState = {
   mrgIsListed: false,
   mrgListedPostAvgPrice: "",
   mrgIsRelatedCompany: true,
+  mrgDeemedDividend: "",
   mrgUseShareholders: false,
   mrgOverShareholders: [],
   mrgUnderShareholders: [],

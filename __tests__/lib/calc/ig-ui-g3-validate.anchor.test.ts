@@ -60,7 +60,7 @@ describe("[G3-A] IG-017 — 합병 대주주등 주식수는 이익에 곱해지
         mrgMajorShares: "",
       }),
     );
-    expect(err).toBe("대주주등 주식수를 입력하세요");
+    expect(err).toBe("대주주등이 합병으로 교부받은 주식수를 입력하세요");
   });
 
   it("A-4: 양성 쌍둥이 — 주주 매트릭스 ON 경로는 이 칸을 요구하지 않는다 (④가 0을 보낸다)", () => {
@@ -73,7 +73,7 @@ describe("[G3-A] IG-017 — 합병 대주주등 주식수는 이익에 곱해지
         mrgMajorShares: "",
       }),
     );
-    expect(err).not.toBe("대주주등 주식수를 입력하세요");
+    expect(err).not.toBe("대주주등이 합병으로 교부받은 주식수를 입력하세요");
   });
 });
 

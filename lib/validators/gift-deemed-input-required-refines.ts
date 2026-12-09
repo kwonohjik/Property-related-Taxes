@@ -170,7 +170,7 @@ export function refineDeemedRequired(data: DeemedGiftUnionData, ctx: z.Refinemen
         break;
       }
       // 단일 대주주 — 합병 전·교부 주식수는 union superRefine이 이미 요구한다
-      need(pos(data.majorShares), ["majorShares"], "대주주등 주식수가 필요합니다 (상증령 §28③1호)");
+      need(pos(data.majorShares), ["majorShares"], "대주주등이 합병으로 교부받은 주식수가 필요합니다 (상증령 §28③1호)");
       if ((data.mergedPriceMode ?? "direct") === "auto") {
         need(pos(data.underSharePrice), ["underSharePrice"], "과소평가법인 1주당 평가가액이 필요합니다 (상증령 §28⑤)");
         need(pos(data.underPreShares), ["underPreShares"], "과소평가법인 합병 전 주식수가 필요합니다 (상증령 §28⑤)");

@@ -37,6 +37,20 @@ export function freeJointUse(form: DeemedFormState) {
 
 /** 폼 상태 → 와이어 입력 (단건 의제 + 증자 cap-table은 캐스트 — route가 Zod 재검증 후 dispatch) */
 /**
+ * 합병이 주주 매트릭스 모드인가 — 매트릭스 토글은 주식 교부 화면에만 있다. 켠 뒤 「주식 외 재산 교부」로
+ * 바꾸면 값이 남으므로 `mrgUseShareholders`만 보면 안 된다(단일 모드 토글·입력이 숨는다).
+ */
+export function isMergerMatrixMode(form: DeemedFormState): boolean {
+  return form.mrgCaseType !== "non_stock" && form.mrgUseShareholders;
+}
+
+/** 단일 모드 합병 의제배당 과세금액 — 빈 칸·0은 싣지 않는다 */
+function mergerDeemedDividend(form: DeemedFormState): { deemedDividendAmount?: number } {
+  const v = parseAmount(form.mrgDeemedDividend ?? "");
+  return v > 0 && !isMergerMatrixMode(form) ? { deemedDividendAmount: v } : {};
+}
+
+/**
  * 합병 §38 주주 매트릭스 — 폼 행 → 엔진 `MergerShareholders`. ④와 ⑧(대주주등 판정 불가 차단)이 같이 쓴다.
  * 특수관계인 주식수·1주당 액면가액은 비우면 싣지 않는다(「상증령」§28② 판정 입력 — 0과 미입력을 구별).
  */
@@ -48,6 +62,7 @@ export function buildMergerShareholders(form: DeemedFormState): MergerShareholde
       shares: parseAmount(s.shares),
       // 수증자(과대평가) 행만 — 증여자(과소평가) 행에는 싣지 않는다
       ...(s.isForProfitCorp === true && { isForProfitCorp: true }),
+      ...(parseAmount(s.deemedDividend ?? "") > 0 && { deemedDividendAmount: parseAmount(s.deemedDividend ?? "") }),
       priorSameClauseGain: rowPriorSameClauseGain(s.priorSameClauseGain),
       ...(parseAmount(s.relatedShares ?? "") > 0 && { relatedShares: parseAmount(s.relatedShares ?? "") }),
       // 신설합병일 때만 — 토글을 끈 뒤 남은 값이 판정에 새지 않게 한다
@@ -125,7 +140,7 @@ export function incomeTaxedToggleVisible(form: DeemedFormState): boolean {
 export function incomeTaxedRosterNotice(form: DeemedFormState): boolean {
   switch (form.type) {
     case "merger":
-      return form.mrgUseShareholders;
+      return isMergerMatrixMode(form);
     case "capital_decrease":
       return form.cdMode === "multi";
     case "contribution":
@@ -150,7 +165,7 @@ export function forProfitDoneeToggleVisible(form: DeemedFormState): boolean {
   if (commonForProfitDoneeGateApplies(form.type)) return true;
   switch (form.type) {
     case "merger":
-      return !form.mrgUseShareholders;
+      return !isMergerMatrixMode(form);
     case "capital_decrease":
       return form.cdMode !== "multi";
     case "contribution":
@@ -285,6 +300,8 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
           // 0은 nullish가 아니라서 발동하지 않고 `base = Math.min(face, 0) = 0` → 증여이익이
           // 항상 0원이 된다. 같은 파일의 다른 분기 관례(`|| undefined`)를 적용해 `?? face`를 살린다.
           mergeConsideration: parseAmount(form.mrgConsideration) || undefined,
+          isRelatedCompany: form.mrgIsRelatedCompany,
+          ...mergerDeemedDividend(form),
           ...sameClauseFields(form, "mrgPriorSameClauseRows"),
         };
       }
@@ -304,6 +321,7 @@ function buildDeemedGiftInputByType(form: DeemedFormState): DeemedGiftInput {
           majorShares: useSh ? 0 : parseAmount(form.mrgMajorShares),
           mergedPriceMode: autoEval ? "auto" : "direct",
           isRelatedCompany: form.mrgIsRelatedCompany,
+          ...mergerDeemedDividend(form),
           ...(autoEval
             ? {
                 underSharePrice: parseAmount(form.mrgUnderSharePrice),

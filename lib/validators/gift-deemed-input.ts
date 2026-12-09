@@ -178,8 +178,9 @@ const mergerSchema = z.object({
   postMergerTotalShares: z.number().nonnegative().optional(),
   listedPostAvgPrice: z.number().nonnegative().optional(),
   isListed: z.boolean().optional(),
-  // G0 echo §28①②
-  isRelatedCompany: z.boolean().optional(),
+  isRelatedCompany: z.boolean().optional(), // §28① 과세요건 — false면 과세대상 아님
+  deemedDividendAmount: z.number().nonnegative().optional(), // 합병 의제배당 과세금액(§4의2③ 차감)
+  // G0 echo §28②
   shareholderOwnedShares: z.number().nonnegative().optional(),
   shareholderTotalShares: z.number().nonnegative().optional(),
   faceValueSum: z.number().nonnegative().optional(),
@@ -190,6 +191,7 @@ const mergerSchema = z.object({
       overvalued: z.array(
         mergerShareholderSchema.extend({
           isForProfitCorp: z.boolean().optional(),
+          deemedDividendAmount: z.number().nonnegative().optional(),
           priorSameClauseGain: rowPriorSameClauseGain,
           newCompanyRelatedShares: z.number().nonnegative().optional(), // 신설합병 — 신설법인 특수관계인 주식수
         }),
