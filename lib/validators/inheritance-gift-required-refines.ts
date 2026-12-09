@@ -35,6 +35,7 @@ import { marriageBirthBeforeEra } from "@/lib/calc/gift-required-inputs";
 import { MARRIAGE_BIRTH_BEFORE_ERA_MESSAGE } from "@/lib/calc/gift-required-inputs";
 import { specialTreatmentEraMessage } from "@/lib/calc/special-treatment-era-rule";
 import { checkSpecialTreatmentLimitRule } from "@/lib/calc/special-treatment-era-rule";
+import { specialTreatmentAgeInputIssue } from "@/lib/calc/special-treatment-era-rule";
 import { vacancyPortionIssue } from "@/lib/calc/estate-item-vacancy-validate";
 import { trustDateIssue } from "@/lib/calc/estate-item-trust-validate";
 import { disabledLifeTableMessage } from "@/lib/calc/disabled-life-table-validate";
@@ -176,7 +177,14 @@ interface GiftRequiredShape {
   giftItems: Parameters<typeof nomineeAggregationGate>[0]["giftItems"];
   priorGiftsWithin10Years: (Parameters<typeof missingPriorRoundInputs>[0] &
     Parameters<typeof nomineeAggregationGate>[0]["priorGifts"][number])[];
-  creditInput: { foreignTaxPaid?: number; foreignGiftTaxBase?: number; specialTreatment?: "startup" | "family_business" };
+  creditInput: {
+    foreignTaxPaid?: number;
+    foreignGiftTaxBase?: number;
+    specialTreatment?: "startup" | "family_business";
+    specialTreatmentDoneeAge?: number;
+    specialTreatmentDonorAge?: number;
+    specialTreatmentDoneeMarried?: boolean;
+  };
   deductionInput: Pick<GiftDeductionInput, "donorRelation" | "spouseDeductedBefore2003" | "marriageExemption" | "birthExemption">;
   donorPaysGiftTax?: boolean;
   donorHasJointLiability?: boolean;
@@ -219,6 +227,9 @@ function refineGiftDateEraInputs(data: GiftRequiredShape, ctx: Ctx): void {
   // 조특법 §30의5·§30의6 신설 전 증여 + 특례 — ⑧ `giftDeductionEraError`와 같은 술어(사전증여 행은 `priorGiftSchema`)
   const specialEra = specialTreatmentEraMessage(data.creditInput.specialTreatment, data.giftDate);
   if (specialEra) add(ctx, ["creditInput", "specialTreatment"], specialEra);
+  // §30의5①·§30의6① 연령 요건 — 특례 선택 시 만 나이 미입력 차단(⑧ `specialTreatmentAgeMissingMessage`와 같은 술어)
+  const ageIssue = specialTreatmentAgeInputIssue(data.creditInput.specialTreatment, data.giftDate, data.creditInput);
+  if (ageIssue) add(ctx, ["creditInput", ageIssue.field], ageIssue.message);
   // 사전증여 특례 행 한도 초과 — ⑧ `priorGiftRowsError`·`giftDeductionEraError`와 같은 술어 (결정 2-1 ①)
   refineSpecialTreatmentLimit(data.priorGiftsWithin10Years as PriorGift[], ["priorGiftsWithin10Years"], true, ctx);
   // 법률 제6048호 부칙 §5 1호 — ⑧ `giftDeductionEraError`와 같은 술어

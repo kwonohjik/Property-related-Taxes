@@ -44,6 +44,7 @@ import { autoComputePriorGiftTaxInList } from "@/lib/calc/prior-gift-auto-tax";
 import { isReplaceablePriorGiftBaseTax } from "@/lib/calc/prior-gift-auto-tax";
 import { isInheritancePriorGiftMarriageBirthEligible } from "@/lib/calc/prior-gift-marriage-birth-rule";
 import { checkSpecialTreatmentEraRule } from "@/lib/calc/special-treatment-era-rule";
+import { priorSpecialTreatmentAgeNotice } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_AUTO_TAX_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { SPECIAL_PRIOR_MULTI_DONEE_NOTE } from "@/lib/calc/special-treatment-era-rule";
 import { isAutoPriorGiftTax } from "@/lib/calc/prior-gift-auto-tax";
@@ -657,6 +658,12 @@ export function GiftRowEditor({
           {checkSpecialTreatmentEraRule(gift) && (
             <p data-testid="prior-gift-special-before-enactment" className="text-caption text-amber-700 dark:text-amber-400">
               ⚠️ {checkSpecialTreatmentEraRule(gift)}
+            </p>
+          )}
+          {/* 2008.1.1. 전 창업자금 행 — 그 시행본 연령 요건 안내만(과세 사실 기록 행이라 나이를 묻지 않는다) */}
+          {priorSpecialTreatmentAgeNotice(gift) && (
+            <p data-testid="prior-gift-special-age-era" className="text-caption text-muted-foreground">
+              {priorSpecialTreatmentAgeNotice(gift)}
             </p>
           )}
           {gift.specialTreatmentType === "startup" && (

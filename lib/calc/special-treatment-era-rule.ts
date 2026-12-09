@@ -17,6 +17,10 @@ import { STARTUP_FUND_ERAS } from "@/lib/tax-engine/special-treatment-eras";
 import { FAMILY_BUSINESS_ERAS } from "@/lib/tax-engine/special-treatment-eras";
 import { startupFundEraAt } from "@/lib/tax-engine/special-treatment-eras";
 import { familyBusinessEraAt } from "@/lib/tax-engine/special-treatment-eras";
+import { specialTreatmentAgeMet } from "@/lib/tax-engine/special-treatment-eras";
+import { specialTreatmentAgeEraAt } from "@/lib/tax-engine/special-treatment-eras";
+import { specialTreatmentAgeRequirementText } from "@/lib/tax-engine/special-treatment-eras";
+import { specialTreatmentAgeLaw } from "@/lib/tax-engine/gift-special-age-gate";
 
 type SpecialTreatmentKind = "startup" | "family_business";
 
@@ -235,4 +239,75 @@ export function specialStreamFormulaLabel(
   return era.highRateThreshold !== undefined && era.highRate !== undefined
     ? `${base}, 과세표준 ${eok(era.highRateThreshold)} 초과분은 ${era.highRate * 100}%${prior}`
     : `${base}${prior}`;
+}
+
+// ─── 금번 증여 특례 연령 요건(§30의5①·§30의6①) — 특례 선택 시 나이 미입력 차단 (⑧·⑫ 단일 소스 · RO2612 확인 필요 4) ───
+
+/** 엔진 creditInput과 같은 모양의 연령 사실(④ `buildSpecialTreatmentFacts` 결과·⑫ 파싱 결과) */
+export interface SpecialTreatmentAgeInput {
+  specialTreatmentDoneeAge?: number;
+  specialTreatmentDonorAge?: number;
+  specialTreatmentDoneeMarried?: boolean;
+}
+
+/**
+ * 특례를 골랐는데 증여일 시행본 연령 요건을 판정할 나이가 비었거나 정수가 아니면 차단 문구와 칸.
+ * 미충족(나이가 문턱 미만)은 막지 않는다 — 엔진이 특례 불성립(일반 증여세)으로 계산하고 경고한다(영위기간 10년 미만과 같은 정책).
+ * 증여일 공란·형식 오류·신설 전은 다른 검사가 막는다.
+ */
+export function specialTreatmentAgeInputIssue(
+  type: SpecialTreatmentKind | "" | undefined,
+  giftDate: string | undefined,
+  facts: SpecialTreatmentAgeInput,
+): { field: "specialTreatmentDoneeAge" | "specialTreatmentDonorAge"; message: string } | null {
+  if (type !== "startup" && type !== "family_business") return null;
+  if (!giftDate || !ISO_DATE.test(giftDate) || specialTreatmentBeforeEnactment(type, giftDate)) return null;
+  const law = specialTreatmentAgeLaw(type, giftDate);
+  for (const field of ["specialTreatmentDoneeAge", "specialTreatmentDonorAge"] as const) {
+    const v = facts[field];
+    if (v !== undefined && !Number.isInteger(v)) {
+      return { field, message: `과세특례 연령 요건(${law})의 만 나이는 정수(세)로 입력하세요.` };
+    }
+  }
+  const status = specialTreatmentAgeMet(type, giftDate, {
+    doneeAge: facts.specialTreatmentDoneeAge,
+    donorAge: facts.specialTreatmentDonorAge,
+    doneeMarried: facts.specialTreatmentDoneeMarried,
+  });
+  if (status !== "missing") return null;
+  const name = type === "startup" ? "창업자금" : "가업승계";
+  const requirement = specialTreatmentAgeRequirementText(type, giftDate);
+  // 「missing」이면 문턱 미만인 나이는 없다 — 수증자 쪽이 비었는지(혼인한 거주자로 충족한 구간 제외)만 가린다
+  const marriedOk =
+    specialTreatmentAgeEraAt(type, giftDate).marriedDoneeQualifies && facts.specialTreatmentDoneeMarried === true;
+  const doneeMissing = facts.specialTreatmentDoneeAge === undefined && !marriedOk;
+  return !doneeMissing
+    ? {
+        field: "specialTreatmentDonorAge",
+        message: `${name} 증여세 과세특례의 연령 요건(${law} — ${requirement})을 확인하려면 증여자(부모)의 증여일 현재 만 나이를 입력하세요.`,
+      }
+    : {
+        field: "specialTreatmentDoneeAge",
+        message:
+          `${name} 증여세 과세특례의 연령 요건(${law} — ${requirement})을 확인하려면 수증자의 증여일 현재 만 나이를 입력하세요 ` +
+          "(수증자 주민등록번호를 입력하면 자동으로 계산합니다).",
+      };
+}
+
+/**
+ * ⑤ 사전증여 특례 행 — 그 증여일 시행본의 연령 요건이 지금과 다른 창업자금 행(2006.1.1.~2007.12.31.)에만 안내 1줄.
+ * 과거에 과세특례를 받은 사실을 기록하는 행이라 나이를 다시 묻지 않는다(입력 칸 없음).
+ */
+export function priorSpecialTreatmentAgeNotice(gift: {
+  giftDate?: string;
+  specialTreatmentType?: SpecialTreatmentKind;
+}): string | null {
+  const type = gift.specialTreatmentType;
+  if (type !== "startup" || !gift.giftDate || !ISO_DATE.test(gift.giftDate)) return null;
+  if (specialTreatmentBeforeEnactment(type, gift.giftDate)) return null;
+  if (!specialTreatmentAgeEraAt(type, gift.giftDate).marriedDoneeQualifies) return null;
+  return (
+    `이 증여일(2008.1.1. 전) 시행본의 창업자금 특례 연령 요건은 ${specialTreatmentAgeRequirementText(type, gift.giftDate)}입니다 ` +
+    `(${TAX_CREDIT.STARTUP_FUND_AGE_PRE_2008}). 그 요건으로 과세특례를 받은 증여만 특례로 입력하세요.`
+  );
 }

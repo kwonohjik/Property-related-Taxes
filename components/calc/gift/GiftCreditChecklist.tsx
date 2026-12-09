@@ -32,6 +32,7 @@ import { AppraisalFeeSection } from "@/components/calc/deductions/AppraisalFeeSe
 import { SpecialTreatmentAssetSelector } from "@/components/calc/gift/SpecialTreatmentAssetSelector";
 import { GiftFamilyBusinessAssetEquivalentSection } from "@/components/calc/gift/GiftFamilyBusinessAssetEquivalentSection";
 import { GiftInstallmentSection } from "@/components/calc/gift/GiftInstallmentSection";
+import { GiftSpecialTreatmentAgeFields } from "@/components/calc/gift/GiftSpecialTreatmentAgeFields";
 import { resolveValuationMethod } from "@/lib/tax-engine/property-valuation";
 import {
   isCreditItemActive,
@@ -609,6 +610,9 @@ export function GiftCreditChecklist({
               </p>
             )}
           </div>
+
+          {/* 연령 요건(§30의5①·§30의6①) — 엔진 특례 판정 맨 앞이라 귀속 선택보다 먼저 */}
+          <GiftSpecialTreatmentAgeFields form={form} set={set} />
 
           {/* 특례 귀속 자산 선택 — 자산 1개:자동귀속, N개:멀티선택 */}
           {form.specialTreatment !== "" && (

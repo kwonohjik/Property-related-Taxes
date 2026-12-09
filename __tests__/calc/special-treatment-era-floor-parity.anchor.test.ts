@@ -53,6 +53,9 @@ const specialForm = (kind: Kind, giftDate: string): FormState => ({
   giftDate,
   donor: "father",
   specialTreatment: kind,
+  // 연령 요건(§30의5①·§30의6①) — 2006~2007 창업(30세·65세)까지 전 구간 충족값
+  specialTreatmentDoneeAge: "30",
+  specialTreatmentDonorAge: "65",
   ...(kind === "startup"
     ? { startupInvestmentCompleted: true, giftItems: [cash(1_000_000_000)] }
     : { familyBusinessYears: "15", giftItems: [fbStock()] }),
