@@ -10,6 +10,8 @@ import {
 } from "@/lib/calc/property-required-inputs";
 import { needsPriorNonHousingUrbanTaxFor } from "@/lib/calc/property-required-inputs";
 import { PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE } from "@/lib/calc/property-required-inputs";
+import { needsUrbanLandCategoryAnswer } from "@/lib/calc/property-required-inputs";
+import { URBAN_LAND_CATEGORY_MISSING_MESSAGE } from "@/lib/calc/property-required-inputs";
 import { firstLandSplitIssue } from "@/lib/calc/property-land-split-inputs";
 import { buildingFactIssueOf } from "@/lib/calc/property-separate-requirements";
 import { demolishedFactIssueOf } from "@/lib/calc/property-separate-requirements";
@@ -177,6 +179,8 @@ export interface FormState {
   /** 직전연도 주택 도시지역분 — 부칙 제15조 v2 도시지역분 세부담상한(§118 본문) 직접입력 (주택+도시지역 전용) */
   housingPreviousUrbanTax: string;
   landTaxType: "comprehensive_aggregate" | "separate_aggregate" | "separated" | "";
+  /** 도시지역 종합합산·별도합산 토지 지목 질문(시행령 §111 1호) — 미선택 `""` = ⑧ 차단 + ⑫ 400(기본값 없음), 「모름」 = 계산 + 확인 필요. 묻지 않는 조건이면 남은 값은 ④가 보내지 않는다 */
+  urbanExcludedLandCategory: PropertyRequirementFact;
   saZoningDistrict: string;
   saLandArea: string;
   saBuildingFloorArea: string;
@@ -289,6 +293,7 @@ export const INITIAL_FORM: FormState = {
   housingPreviousYearTax: "",
   housingPreviousUrbanTax: "",
   landTaxType: "",
+  urbanExcludedLandCategory: "",
   saZoningDistrict: "",
   saLandArea: "",
   saBuildingFloorArea: "",
@@ -434,6 +439,8 @@ export function validateStep(step: number, form: FormState): string | null {
   }
   if (step === 1 && form.objectType === "land") {
     if (!form.landTaxType) return "토지 과세 유형을 선택하세요.";
+    // 도시지역 종합합산·별도합산 — 지목 질문 필수(시행령 §111 1호). ⑫와 같은 술어 — `lib/calc/property-required-inputs.ts`.
+    if (needsUrbanLandCategoryAnswer(form) && form.urbanExcludedLandCategory === "") return URBAN_LAND_CATEGORY_MISSING_MESSAGE;
   }
   if (step === 2) {
     if (form.landTaxType === "separate_aggregate") {

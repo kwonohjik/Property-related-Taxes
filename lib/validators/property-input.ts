@@ -13,6 +13,8 @@ import {
 } from "@/lib/calc/property-required-inputs";
 import { needsPriorNonHousingUrbanTaxFor } from "@/lib/calc/property-required-inputs";
 import { PRIOR_NON_HOUSING_URBAN_TAX_MISSING_MESSAGE } from "@/lib/calc/property-required-inputs";
+import { needsUrbanLandCategoryAnswer } from "@/lib/calc/property-required-inputs";
+import { URBAN_LAND_CATEGORY_MISSING_MESSAGE } from "@/lib/calc/property-required-inputs";
 import { isNonHousingUrbanCapTarget } from "@/lib/tax-engine/property-tax-urban-cap";
 import {
   PROPERTY_LAND_SPLIT_INPUT_MESSAGE,
@@ -79,6 +81,13 @@ export const propertyTaxInputSchema = z
 
     /** 도시지역 여부 */
     isUrbanArea: z.boolean().optional(),
+
+    /**
+     * 도시지역 종합합산·별도합산 토지 지목 질문(시행령 §111 1호 — 과세기준일 현재 사실상 지목이 전·답·과수원·목장용지·임야인가).
+     * ⚠️ Zod는 선언 없는 키를 조용히 제거한다 — 빠지면 엔진이 늘 미입력(계산 + 확인 필요)으로 받아 「예」여도 도시지역분이 붙는다(침묵 stripping).
+     * 요구될 때(`needsUrbanLandCategoryAnswer`) 비어 있으면 아래 superRefine이 400, 요구되지 않을 때 들어온 값은 무시한다(엔진 술어가 도시지역일 때만 읽음).
+     */
+    urbanExcludedLandCategory: z.enum(["yes", "no", "unknown"]).optional(),
 
     /** 건축물 유형 (objectType==="building" 시 유효) */
     buildingType: z
@@ -429,12 +438,13 @@ export const propertyTaxInputSchema = z
       });
     }
     // previousYearUrbanTax는 도시지역분 상한 대상(건축물·토지 — 분리과세 저율 토지 제외)일 때만 유효 — 주택은 previousYearHousingUrbanTax,
-    // 선박·항공기는 §112① 「토지등」이 아니고 전·답·과수원·목장용지·임야는 시행령 §111 1호가 도시지역분 대상에서 뺀다.
+    // 선박·항공기는 §112① 「토지등」이 아니고 전·답·과수원·목장용지·임야는 시행령 §111 1호가 도시지역분 대상에서 뺀다
+    // (도시지역 종합합산·별도합산 지목 질문 「예」 포함 — 술어가 도시지역일 때만 그 답을 읽어 OFF 본문의 남은 답은 거부 사유가 아니다).
     if (data.previousYearUrbanTax != null && !isNonHousingUrbanCapTarget(data)) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["previousYearUrbanTax"],
-        message: "previousYearUrbanTax는 도시지역분 세부담상한 대상(건축물·토지, 분리과세 전·답·과수원·목장용지·임야 제외)일 때만 적용됩니다.",
+        message: "previousYearUrbanTax는 도시지역분 세부담상한 대상(건축물·토지 — 분리과세 전·답·과수원·목장용지·임야와 사실상 지목이 이에 해당한다고 답한 도시지역 토지 제외)일 때만 적용됩니다.",
       });
     }
     // 도시지역 비주택 + 직전 본세 직접 입력 → 직전 도시지역분 필수(§122 괄호 「각각의 세액」·시행령 §118 「각각 산출한 세액」).
@@ -473,6 +483,14 @@ export const propertyTaxInputSchema = z
         message:
           "토지(land) 계산 시 landTaxType이 필요합니다: " +
           "'comprehensive_aggregate' | 'separate_aggregate' | 'separated'",
+      });
+    }
+    // 도시지역 종합합산·별도합산 토지 지목 질문(시행령 §111 1호) — 필수 3지선다, 기본값 없음. ⑧(`components/calc/property/shared.ts` step 1)과 같은 술어.
+    if (needsUrbanLandCategoryAnswer(data) && data.urbanExcludedLandCategory === undefined) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["urbanExcludedLandCategory"],
+        message: URBAN_LAND_CATEGORY_MISSING_MESSAGE,
       });
     }
     // separateAggregateItem은 landTaxType==="separate_aggregate" 시 필수

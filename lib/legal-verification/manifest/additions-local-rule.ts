@@ -31,4 +31,15 @@ export const LOCAL_RULE_ADDITIONS: VerificationRule[] = [
     ],
     keywordMode: "ALL",
   },
+  {
+    // RO2612 별건 3 — 도시지역분 과세대상 토지의 범위(`PROPERTY.URBAN_AREA_TAX_LAND_RULE`): 1호 제외 지목 · 3호 개발제한구역은 이용시설이 있는 토지만. 2026.7.1. 시행본 실독.
+    id: "LOCAL_RULE.PROPERTY_URBAN_AREA_TAX_LAND",
+    citation: "지방세법 시행규칙 §57",
+    keywords: [
+      "재산세 도시지역분 과세대상 토지는 다음 각 호의 어느 하나에 해당하는 토지로 한다",
+      "전ㆍ답ㆍ과수원ㆍ목장용지 및 임야를 제외한 모든 토지",
+      "지상건축물, 영 제28조에 따른 고급주택, 골프장, 유원지, 그 밖의 이용시설이 있는 토지",
+    ],
+    keywordMode: "ALL",
+  },
 ];

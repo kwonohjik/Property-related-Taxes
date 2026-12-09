@@ -127,7 +127,7 @@ export function calculateLandSplitPropertyTax(ctx: LandSplitBranchContext): Prop
   });
   warnings.push(...urbanCap.warnings);
   legalBasis.push(...urbanCap.legalBasis);
-  const urbanScope = resolveUrbanAreaTaxScope(input); // 종합합산·별도합산은 대상 — 지목(시행령 §111 1호) 안내만
+  const urbanScope = resolveUrbanAreaTaxScope(input, taxYear); // 종합합산·별도합산 — 지목 질문(시행령 §111 1호) 「예」면 제외
   warnings.push(...urbanScope.warnings);
   const surtax = calcSurtax(
     r.determinedTax, r.ownTaxBase, input.publishedPrice, input.objectType, urbanScope.applies,

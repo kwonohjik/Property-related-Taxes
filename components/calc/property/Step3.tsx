@@ -69,13 +69,15 @@ export function Step3({ form, onChange }: Props) {
     form.objectType === "land" &&
     (form.landTaxType === "separate_aggregate" || form.landTaxType === "separated") &&
     landSplitRequired(form).otherComprehensive;
-  // 도시지역분 §122 각각 상한 대상(건축물·토지 — 분리과세 전·답·과수원·목장용지·임야 제외, ⑧·⑫·엔진과 같은 술어)
+  // 도시지역분 §122 각각 상한 대상(건축물·토지 — 분리과세 전·답·과수원·목장용지·임야와 지목 질문 「예」 제외, ⑧·⑫·엔진과 같은 술어)
   const urbanCapTarget =
     form.isUrbanArea &&
     isNonHousingUrbanCapTarget({
       objectType: form.objectType,
       landTaxType: form.landTaxType,
       separateTaxationItem: form.landTaxType === "separated" ? buildSeparateTaxationItem(form) : undefined,
+      isUrbanArea: form.isUrbanArea,
+      urbanExcludedLandCategory: form.urbanExcludedLandCategory,
     });
   // direct 직전 도시지역분 칸 — 이관분이 있으면 엔진이 읽지 않는다(④ `sendsPriorNonHousingUrbanTaxFor`와 같은 조건)
   const showPriorUrban = urbanCapTarget && !transferredDirect;

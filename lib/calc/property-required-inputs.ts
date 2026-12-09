@@ -53,9 +53,26 @@ export function needsPriorNonHousingUrbanTax(p: {
   );
 }
 
+/**
+ * 시행령 §111 1호 지목 질문(`urbanExcludedLandCategory`)을 묻는가 — 도시지역 종합합산·별도합산 토지.
+ * ④ 전송 = ⑤ Step1 노출 = ⑧ 차단 = ⑫ 400이 이 술어 하나를 쓴다. 도시지역이 아니거나 분리과세면 묻지 않고, 남은 값(stale)은 보내지 않으며 ⑫는 무시한다.
+ * 분리과세는 유형 선택으로 저율 토지(제외 지목)를 이미 가르므로 묻지 않는다.
+ */
+export function needsUrbanLandCategoryAnswer(w: { objectType?: string; landTaxType?: string; isUrbanArea?: boolean }): boolean {
+  return (
+    w.objectType === "land" &&
+    w.isUrbanArea === true &&
+    (w.landTaxType === "comprehensive_aggregate" || w.landTaxType === "separate_aggregate")
+  );
+}
+
+export const URBAN_LAND_CATEGORY_MISSING_MESSAGE =
+  "도시지역 종합합산·별도합산 토지는 과세기준일 현재 사실상 지목이 전·답·과수원·목장용지·임야인지 선택하세요(예·아니오·모름).";
+
 type NonHousingUrbanWire = Parameters<typeof propertyLandSplitRequiredFor>[0] & {
   objectType?: string;
   isUrbanArea?: boolean;
+  urbanExcludedLandCategory?: string;
   taxCapMode?: "direct" | "recompute";
   previousYearTax?: number;
   previousYearTaxBase?: number;

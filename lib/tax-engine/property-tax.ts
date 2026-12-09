@@ -553,7 +553,7 @@ export function calculatePropertyTax(
 
   // ── Step 4: 부가세 합산 (도시지역분은 상한 적용 후 effectiveTaxBase 기준) ──
   //   도시지역분은 §112① 「토지등」만 — 선박·항공기 제외(고지)
-  const urbanScope = resolveUrbanAreaTaxScope(input);
+  const urbanScope = resolveUrbanAreaTaxScope(input, taxYear);
   warnings.push(...urbanScope.warnings);
   const surtaxResult = calcSurtax(
     determinedTax,

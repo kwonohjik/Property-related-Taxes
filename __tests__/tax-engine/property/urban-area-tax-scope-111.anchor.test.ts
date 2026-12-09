@@ -20,11 +20,11 @@
 import { describe, it, expect } from "vitest";
 import { calculatePropertyTax } from "@/lib/tax-engine/property-tax";
 import {
-  URBAN_AREA_TAX_AGGREGATE_LAND_NOTICE,
   URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE,
   URBAN_AREA_TAX_VESSEL_AIRCRAFT_NOTICE,
   isNonHousingUrbanCapTarget,
   isUrbanAreaTaxTarget,
+  urbanLandCategoryUnknownNotice,
 } from "@/lib/tax-engine/property-tax-urban-cap";
 import { PROPERTY } from "@/lib/tax-engine/legal-codes";
 import { FACTORY, PASTURE } from "./fixtures/separated-excess-zero-cases";
@@ -127,22 +127,26 @@ describe("회귀 기준 — 도시지역분 대상은 그대로", () => {
   });
 });
 
-describe("종합합산·별도합산 토지 — 대상 유지 + 지목 안내(시행령 §111 1호)", () => {
-  it("종합합산 + 도시지역 → 지목 안내 · 도시지역 아님 → 안내 없음 · 분리과세 공장·건축물 → 안내 없음", () => {
+describe("종합합산·별도합산 토지 — 지목 질문 미입력은 대상 유지 + 확인 필요(시행령 §111 1호 · RO2612 별건 3)", () => {
+  // 지목 질문(`urbanExcludedLandCategory`)을 거치지 않는 내부 호출(미입력)은 종전처럼 도시지역분을 계산하고 「모름」과 같은 확인 필요 고지를 싣는다.
+  // 「예」·「아니오」 분기 수치는 urban-aggregate-land-category-111.anchor.test.ts가 고정한다.
+  const UNKNOWN_2026 = urbanLandCategoryUnknownNotice(2026);
+  it("종합합산 + 도시지역 → 지목 확인 필요 고지 · 도시지역 아님 → 고지 없음 · 분리과세 공장·건축물 → 고지 없음", () => {
     const agg = { objectType: "land", landTaxType: "comprehensive_aggregate", publishedPrice: 1_000_000_000, targetDate: "2026-06-01" };
-    expect(calc({ ...agg, isUrbanArea: true }).warnings).toContain(URBAN_AREA_TAX_AGGREGATE_LAND_NOTICE);
-    expect(calc({ ...agg, isUrbanArea: false }).warnings).not.toContain(URBAN_AREA_TAX_AGGREGATE_LAND_NOTICE);
+    expect(calc({ ...agg, isUrbanArea: true }).warnings).toContain(UNKNOWN_2026);
+    expect(calc({ ...agg, isUrbanArea: false }).warnings).not.toContain(UNKNOWN_2026);
     const factory = calc({ ...SEP, publishedPrice: 800_000_000, isUrbanArea: true, separateTaxationItem: FACTORY });
-    expect(factory.warnings).not.toContain(URBAN_AREA_TAX_AGGREGATE_LAND_NOTICE);
+    expect(factory.warnings).not.toContain(UNKNOWN_2026);
     expect(factory.warnings).not.toContain(URBAN_AREA_TAX_LOW_RATE_LAND_NOTICE);
     const bld = calc({ objectType: "building", buildingType: "general", publishedPrice: 1_000_000_000, targetDate: "2026-06-01", isUrbanArea: true });
-    expect(bld.warnings).not.toContain(URBAN_AREA_TAX_AGGREGATE_LAND_NOTICE);
+    expect(bld.warnings).not.toContain(UNKNOWN_2026);
   });
 
-  it("고지 문구 — 지목 판단 기준(공부상·사실상) 확인 필요 · 법령 상수", () => {
-    expect(URBAN_AREA_TAX_AGGREGATE_LAND_NOTICE).toBe(
-      `지목이 전·답·과수원·목장용지·임야이면 도시지역분 대상이 아닙니다(${PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호) — 지목 판단 기준(공부상·사실상) 확인 필요.`,
-    );
+  it("고지 문구 — 「공부상·사실상 확인 필요」 대신 판정 기준(사실상 현황)을 밝히고 법령 상수로 인용", () => {
+    expect(UNKNOWN_2026).toContain(`${PROPERTY.URBAN_AREA_TAX_SCOPE} 제1호`);
+    expect(UNKNOWN_2026).toContain(`${PROPERTY.ACTUAL_STATUS_TAXATION} 본문`);
+    expect(UNKNOWN_2026).not.toContain("공부상·사실상");
+    expect(UNKNOWN_2026.endsWith("확인 필요.")).toBe(true);
     expect(URBAN_AREA_TAX_VESSEL_AIRCRAFT_NOTICE).toContain(`${PROPERTY.URBAN_AREA_TAX} 제1항`);
   });
 });

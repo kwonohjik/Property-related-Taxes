@@ -92,6 +92,8 @@ export interface PropertyTaxInput {
 
   /** 도시지역 내 토지·건축물 여부 → 도시지역분(0.14%) 과세 (지방세법 §112) */
   isUrbanArea?: boolean;
+  /** 도시지역 종합합산·별도합산 토지 — 과세기준일 현재 사실상 지목이 전·답·과수원·목장용지·임야인가(시행령 §111 1호). 「예」 = 도시지역분 제외, 「모름」·미입력 = 계산 + 확인 필요 */
+  urbanExcludedLandCategory?: "yes" | "no" | "unknown";
 
   /** 건축물 세율 구분 — objectType==="building" 일 때 필수 */
   buildingType?: BuildingTaxType;

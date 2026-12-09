@@ -12,6 +12,7 @@ import {
   landSplitRequiredFromForm,
 } from "@/lib/calc/property-land-split-inputs";
 import { sendsPriorNonHousingUrbanTaxFor } from "@/lib/calc/property-required-inputs";
+import { needsUrbanLandCategoryAnswer } from "@/lib/calc/property-required-inputs";
 import type { FormState } from "./shared";
 
 /** 이 폼이 연 합산 칸 — 별도합산 필지·분리과세(공장·목장) 필지는 ④와 같은 객체로 분류 면적을 미리 판정한다. */
@@ -205,6 +206,11 @@ export function buildPropertyTaxRequestBody(form: FormState): Record<string, unk
 
   if (form.objectType === "land" && form.landTaxType) {
     body.landTaxType = form.landTaxType;
+    // 지목 질문(시행령 §111 1호) — 도시지역 종합합산·별도합산일 때만 전송(⑧·⑫와 같은 술어). 도시지역을 끄거나 분리과세로 바꾼 뒤 남은 답(stale)은 보내지 않는다.
+    // 직전 도시지역분 전송(아래 `sendsPriorNonHousingUrbanTaxFor`)보다 앞에 있어야 「예」면 직전 도시지역분도 보내지 않는다.
+    if (needsUrbanLandCategoryAnswer(form) && form.urbanExcludedLandCategory !== "") {
+      body.urbanExcludedLandCategory = form.urbanExcludedLandCategory;
+    }
 
     if (form.landTaxType === "separate_aggregate") {
       body.separateAggregateItem = buildSeparateAggregateItem(form);

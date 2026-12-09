@@ -292,6 +292,17 @@ export const LOCAL_DECREE_ADDITIONS: VerificationRule[] = [
     keywordMode: "ALL",
   },
   {
+    // RO2612 별건 3 — §106③ 단서의 공부상 등재현황 부과 사유(`PROPERTY.ACTUAL_STATUS_REGISTERED_EXCEPTION`) — 도시지역분 지목 질문 안내(2022년분부터). KoreanLaw 2026.12.3. 시행본 실독.
+    id: "LOCAL_DECREE.PROPERTY_REGISTERED_STATUS_EXCEPTION",
+    citation: "지방세법 시행령 §105의2",
+    keywords: [
+      "법 제106조제3항 단서에서",
+      "허가 등을 받지 않고 재산세의 과세대상 물건을 이용하는 경우로서 사실상 현황에 따라 재산세를 부과하면 오히려 재산세 부담이 낮아지는 경우",
+      "일시적으로 공부상 등재현황과 달리 사용하는 것으로 인정되는 경우",
+    ],
+    keywordMode: "ALL",
+  },
+  {
     // RO2612 view-acq-prop-comp-07 — 비주택 재산세 분할납부 금액 기준(`PROPERTY.INSTALLMENT_SPLIT_AMOUNT`). KoreanLaw 2026.12.3. 시행본 실독.
     id: "LOCAL_DECREE.PROPERTY_INSTALLMENT_SPLIT_AMOUNT",
     citation: "지방세법 시행령 §116",
